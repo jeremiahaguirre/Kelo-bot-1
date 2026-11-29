@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-11-29T07:42:06.119Z",
-  "runs": 54,
+  "updatedAt": "2026-11-29T20:41:49.994Z",
+  "runs": 55,
   "curiosities": [
-    "A Coruña"
+    "Above sea level"
   ],
   "entries": [
     {
@@ -1907,6 +1907,43 @@
       },
       "shapeFrom": "Activism",
       "nextCuriosity": "A Coruña",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1795984909994",
+      "at": 1795984909994,
+      "brain": "procedural",
+      "topic": "A Coruña",
+      "title": "Dreaming of Alcalá de Guadaíra",
+      "text": "Dear Diary, while nobody was around I looked up \"A Coruña\" and drifted from A Coruña to Algeciras to Alcalá de Guadaíra. Alcalá de Guadaíra is a town located approximately 17 km southeast of Seville, Spain; in recent years the expansion of Seville has meant that Alcalá has become a suburb of that city. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "A Coruña",
+          "url": "https://en.wikipedia.org/wiki/A_Coru%C3%B1a",
+          "extract": "A Coruña is a city and municipality in Galicia, Spain. With a population of 251,277, it is the 2nd-largest city in Galicia behind Vigo. The city is the capital of the Province of A Coruña, having also been the political capital of the Kingdom of Galicia from the 16th to the 19th "
+        },
+        {
+          "title": "Algeciras",
+          "url": "https://en.wikipedia.org/wiki/Algeciras",
+          "extract": "Algeciras is a city and a municipality of Spain belonging to the province of Cádiz, Andalusia. With a registered population as of 2020 of 123,078, it is the most populated municipality of the Campo de Gibraltar. The city is located in the western shore of the Bay of Gibraltar opp"
+        },
+        {
+          "title": "Alcalá de Guadaíra",
+          "url": "https://en.wikipedia.org/wiki/Alcal%C3%A1_de_Guada%C3%ADra",
+          "extract": "Alcalá de Guadaíra is a town located approximately 17 km southeast of Seville, Spain; in recent years the expansion of Seville has meant that Alcalá has become a suburb of that city. Alcalá used to be known as Alcalá de los Panaderos because it provided most of Seville's bread. T"
+        }
+      ],
+      "concept": {
+        "name": "Coru Alcal Rhythm",
+        "emoji": "🌀",
+        "definition": "The idea that a coruña and alcalá de guadaíra share a hidden pattern.",
+        "builtFrom": [
+          "A Coruña",
+          "Alcalá de Guadaíra"
+        ]
+      },
+      "shapeFrom": "Alcalá de Guadaíra",
+      "nextCuriosity": "Above sea level",
       "coreMemory": null
     }
   ]

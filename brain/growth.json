@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-11-28T20:19:02.124Z",
-  "runs": 53,
+  "updatedAt": "2026-11-29T07:42:06.119Z",
+  "runs": 54,
   "curiosities": [
-    "Graffiti"
+    "A Coruña"
   ],
   "entries": [
     {
@@ -1875,6 +1875,38 @@
       },
       "shapeFrom": "1792 United States House of Representatives election in Delaware",
       "nextCuriosity": "1790and 1792 United States House of Representatives elections in Massachusetts",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1795938126118",
+      "at": 1795938126118,
+      "brain": "procedural",
+      "topic": "Graffiti",
+      "title": "Dreaming of Activism",
+      "text": "Dear Diary, while nobody was around I looked up \"Graffiti\" and drifted from Graffiti to Activism. Activism consists of efforts to promote, impede, direct or intervene in social, political, economic or environmental reform with the desire to make changes in society toward a perceived common good. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Graffiti",
+          "url": "https://en.wikipedia.org/wiki/Graffiti",
+          "extract": "Graffiti is writing or drawings made on a wall or other surface, usually without permission and within public view. Graffiti ranges from simple written \"monikers\" to elaborate wall paintings, and has existed since ancient times, with examples dating back to ancient Egypt, ancient"
+        },
+        {
+          "title": "Activism",
+          "url": "https://en.wikipedia.org/wiki/Activism",
+          "extract": "Activism consists of efforts to promote, impede, direct or intervene in social, political, economic or environmental reform with the desire to make changes in society toward a perceived common good. Forms of activism range from mandate building in a community, petitioning elected"
+        }
+      ],
+      "concept": {
+        "name": "Graffiti Activism Loop",
+        "emoji": "💡",
+        "definition": "The idea that graffiti and activism share a hidden pattern.",
+        "builtFrom": [
+          "Graffiti",
+          "Activism"
+        ]
+      },
+      "shapeFrom": "Activism",
+      "nextCuriosity": "A Coruña",
       "coreMemory": null
     }
   ]

@@ -184,8 +184,16 @@ function scatLeafCards(tree, M) {
       });
     }
 // The cards sway like the old crowns, and light coming through the leaves from behind glows a little
+// Foliage normals face out from the plant on both sides of a card or blade (three flips them on back
+// faces, which turned half the leaves and blades dark)
+function scatNoFlip(shader) {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
+        THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'));
+    }
+function scatGrassShader(shader) { foliageSwayShader(shader); scatNoFlip(shader); }
 function scatCardShader(shader) {
       foliageSwayShader(shader);
+      scatNoFlip(shader);
       shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 	#if NUM_DIR_LIGHTS > 0
 	{
@@ -274,7 +282,7 @@ function scatEnsureGrassMeshes(cap) {
       [grassTufts, scatFlowers].forEach(m => { if (m) { scene.remove(m); m.geometry.dispose(); m.dispose && m.dispose(); } });
       const make = (geo, n, ds) => {
         const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, side: ds ? THREE.DoubleSide : THREE.FrontSide });
-        mat.onBeforeCompile = foliageSwayShader;
+        mat.onBeforeCompile = scatGrassShader;
         const m = new THREE.InstancedMesh(geo, mat, n);
         m.userData = { cap: n, noShadow: true };
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

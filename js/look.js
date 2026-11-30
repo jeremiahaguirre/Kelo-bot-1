@@ -51,7 +51,7 @@ const LOOK = {
 // Sunlight scattered by the air (Medium and High, from the depth buffer): a warm glow in the haze
 // around the sun. day / low = strength with a high / low sun; density per unit of distance.
 LOOK.scatter = { day: 0.35, low: 2.4, density: 0.0035 };
-LOOK.ao = { radius: 1.5, falloff: 1.0, intensity: 2.6,
+LOOK.ao = { radius: 1.3, falloff: 1.0, intensity: 2.0,
   high: { mode: 'Medium', halfRes: false }, balanced: { mode: 'Performance', halfRes: true } };
 
 // What each level turns on (merged into realism.js's GRAPHICS_LEVELS). Labels are what Settings shows.
@@ -450,6 +450,8 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 		diffuseColor.rgb *= 1.0 - keloCloudAmt * kCl;
 	}
 	float kRough = (`)
+            // the derivative bump turns to pixel noise far away: fade it out with distance
+            .replace('vec2( dFdx( kHeight ), dFdy( kHeight ) ) * ( 0.06 - 0.04 * wSnow )', 'vec2( dFdx( kHeight ), dFdy( kHeight ) ) * ( 0.06 - 0.04 * wSnow ) * ( 1.0 - smoothstep( 14.0, 45.0, length( vViewPosition ) ) )')
             .replace('roughnessFactor = kRough;', `roughnessFactor = kRough;
 	#if KELO_BLEND > 0
 	roughnessFactor = mix( roughnessFactor, 0.35, kWet * 0.8 );

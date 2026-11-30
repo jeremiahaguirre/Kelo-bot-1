@@ -46,12 +46,19 @@ const LOOK = {
   // Town life
   life: { people: 5, carsParked: 3 }
 };
+// Ambient occlusion (N8AO, Medium and High): soft contact darkening in corners, under eaves, between
+// boards, where the ground meets walls and trees. radius is in world units (1 unit = 0.625 m).
+// Sunlight scattered by the air (Medium and High, from the depth buffer): a warm glow in the haze
+// around the sun. day / low = strength with a high / low sun; density per unit of distance.
+LOOK.scatter = { day: 0.35, low: 2.4, density: 0.0035 };
+LOOK.ao = { radius: 1.5, falloff: 1.0, intensity: 2.6,
+  high: { mode: 'Medium', halfRes: false }, balanced: { mode: 'Performance', halfRes: true } };
 
 // What each level turns on (merged into realism.js's GRAPHICS_LEVELS). Labels are what Settings shows.
 (function lookLevels() {
-      Object.assign(GRAPHICS_LEVELS.high, { label: 'High', grade: true, shafts: true, bloom: true, mist: true, cloudShadows: true, groundBlend: 2, contactShadows: true, grassRadius: 24, flowers: true, airParticles: 260, townLife: 2, smoke: true, flags: true, normalDetail: true });
-      Object.assign(GRAPHICS_LEVELS.balanced, { label: 'Medium', grade: true, shafts: false, bloom: true, mist: true, cloudShadows: true, groundBlend: 1, contactShadows: true, grassRadius: 15, flowers: true, airParticles: 140, townLife: 2, smoke: true, flags: true, normalDetail: true });
-      Object.assign(GRAPHICS_LEVELS.fast, { label: 'Low', grade: false, shafts: false, bloom: false, mist: true, cloudShadows: true, groundBlend: 0, contactShadows: true, grassRadius: 7, flowers: false, airParticles: 0, townLife: 1, smoke: true, flags: true, normalDetail: false });
+      Object.assign(GRAPHICS_LEVELS.high, { label: 'High', ao: true, grade: true, shafts: true, bloom: true, mist: true, cloudShadows: true, groundBlend: 2, contactShadows: true, grassRadius: 24, flowers: true, airParticles: 260, townLife: 2, smoke: true, flags: true, normalDetail: true });
+      Object.assign(GRAPHICS_LEVELS.balanced, { label: 'Medium', ao: true, grade: true, shafts: false, bloom: true, mist: true, cloudShadows: true, groundBlend: 1, contactShadows: true, grassRadius: 15, flowers: true, airParticles: 140, townLife: 2, smoke: true, flags: true, normalDetail: true });
+      Object.assign(GRAPHICS_LEVELS.fast, { label: 'Low', ao: false, grade: false, shafts: false, bloom: false, mist: true, cloudShadows: true, groundBlend: 0, contactShadows: true, grassRadius: 7, flowers: false, airParticles: 0, townLife: 1, smoke: true, flags: true, normalDetail: false });
     })();
 
 // --- 2. The quick benchmark: pick a level the first time on a device ------------------------------
@@ -190,16 +197,39 @@ const LOOK_FINAL_SHADER = {
     gradeHighlights: { value: new THREE.Vector3() },
     gradeContrast: { value: 1 }, gradeSaturation: { value: 1 }, gradeVignette: { value: 0 },
     shaftSun: { value: new THREE.Vector2(0.5, 0.5) }, shaftAmount: { value: 0 }, shaftColor: { value: new THREE.Vector3(1, 0.8, 0.55) },
-    aspect: { value: 1 }
+    aspect: { value: 1 },
+    tDepth: { value: null }, camNear: { value: 0.1 }, camFar: { value: 1000 },
+    projInv: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() },
+    sunDirW: { value: new THREE.Vector3(0, 1, 0) }, scatterCol: { value: new THREE.Vector3() }, scatterDensity: { value: 0 }
   },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
 uniform vec3 gradeTint; uniform vec3 gradeShadows; uniform vec3 gradeHighlights;
 uniform float gradeContrast; uniform float gradeSaturation; uniform float gradeVignette;
 uniform vec2 shaftSun; uniform float shaftAmount; uniform vec3 shaftColor; uniform float aspect;
+#ifdef KELO_DEPTH
+uniform sampler2D tDepth; uniform float camNear; uniform float camFar; uniform mat4 projInv; uniform mat4 camWorld;
+uniform vec3 sunDirW; uniform vec3 scatterCol; uniform float scatterDensity;
+#endif
 vec3 keloSRGB( vec3 c ) { c = max( c, vec3( 0.0 ) ); return mix( c * 12.92, 1.055 * pow( c, vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) ); }
 void main() {
 	vec3 c = texture2D( tDiffuse, vUv ).rgb;
+	#ifdef KELO_DEPTH
+	{
+		// Light scattered toward the eye by the air between it and what it sees: the haze glows warm
+		// around the sun (strongest when it is low) and the far hills soften into it.
+		float d = texture2D( tDepth, vUv ).x;
+		vec4 vp = projInv * vec4( vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 );
+		vec3 vpos = vp.xyz / vp.w;
+		float dist = d >= 0.99999 ? 4000.0 : length( vpos );
+		vec3 rayW = normalize( mat3( camWorld ) * vpos );
+		float mu = dot( rayW, sunDirW );
+		// Henyey-Greenstein forward lobe plus a broad term
+		float g = 0.76, hg = ( 1.0 - g * g ) / pow( 1.0 + g * g - 2.0 * g * mu, 1.5 ) * 0.0796;
+		float amount = 1.0 - exp( - dist * scatterDensity );
+		c += scatterCol * amount * ( hg + 0.04 );
+	}
+	#endif
 	#ifdef TONE_MAPPING
 	c = toneMapping( c );
 	#endif
@@ -239,7 +269,7 @@ void main() {
 	gl_FragColor = vec4( clamp( s, 0.0, 1.0 ), 1.0 );
 }`
 };
-let lookFinalPass = null;
+let lookFinalPass = null, lookAOPass = null;
 // Replaces realism.js's setupPostProcessing: the composer is used when any of bloom, grading or shafts is on
 (function lookHookPost() {
       setupPostProcessing = function () {
@@ -258,7 +288,26 @@ let lookFinalPass = null;
         // linear HDR, 4x MSAA (three r187: WebGL2 only, samples on the target)
         const target = new THREE.WebGLRenderTarget(postSize.x, postSize.y, { type: THREE.HalfFloatType, samples: 4 });
         postComposer = new THREE.EffectComposer(renderer, target);
-        postComposer.addPass(new THREE.RenderPass(scene, camera));
+        lookAOPass = null;
+        if (q.ao && THREE.N8AOPass) {
+          // N8AO draws the scene itself (in place of RenderPass) into our 4x MSAA target with a depth texture
+          const A = LOOK.ao, L = LOOK.ao[graphicsLevel] || LOOK.ao.balanced;
+          const ao = new THREE.N8AOPass(scene, camera, postSize.x, postSize.y);
+          if (ao.beautyRenderTarget) ao.beautyRenderTarget.dispose();
+          const beauty = new THREE.WebGLRenderTarget(postSize.x, postSize.y, { type: THREE.HalfFloatType, samples: 4 });
+          beauty.depthTexture = new THREE.DepthTexture(postSize.x, postSize.y, THREE.UnsignedIntType);
+          beauty.depthTexture.format = THREE.DepthFormat;
+          ao.beautyRenderTarget = beauty;
+          const c = ao.configuration;
+          c.transparencyAware = false; // no second draw of the see-through things (water, glass)
+          c.gammaCorrection = false;   // linear HDR in, tone mapped later in the final pass
+          ao.setQualityMode(L.mode);
+          c.halfRes = !!L.halfRes;
+          c.aoRadius = A.radius; c.distanceFalloff = A.falloff; c.intensity = A.intensity;
+          c.color = new THREE.Color(0, 0, 0);
+          lookAOPass = ao;
+          postComposer.addPass(ao);
+        } else postComposer.addPass(new THREE.RenderPass(scene, camera));
         if (q.bloom && THREE.UnrealBloomPass) {
           const B = LOOK.bloom;
           // bloom sees linear light before tone mapping, so its threshold is the HDR one from js/lighting.js
@@ -270,6 +319,10 @@ let lookFinalPass = null;
         final.material.defines = {};
         if (q.grade) final.material.defines.KELO_GRADE = '';
         if (q.shafts) final.material.defines.KELO_SHAFTS = '';
+        if (lookAOPass && lookAOPass.beautyRenderTarget.depthTexture) {
+          final.material.defines.KELO_DEPTH = '';
+          final.material.uniforms.tDepth.value = lookAOPass.beautyRenderTarget.depthTexture;
+        }
         final.material.needsUpdate = true;
         lookFinalPass = final;
         postComposer.addPass(final);
@@ -310,6 +363,15 @@ function lookUpdateFinal() {
         }
       }
       u.shaftAmount.value = amt;
+      if (u.tDepth.value) {
+        u.projInv.value.copy(camera.projectionMatrixInverse);
+        u.camWorld.value.copy(camera.matrixWorld);
+        u.sunDirW.value.copy(s.sunDir);
+        const S = LOOK.scatter, low = Math.max(0, 1 - Math.max(0, s.sinElev) * 2.2), up = s.sinElev > -0.06 ? 1 : 0;
+        const k = up * (S.day + (S.low - S.day) * low) * (1 - 0.7 * (s.overcast || 0)) * (1 - night);
+        u.scatterCol.value.set(sunLight.color.r * k, sunLight.color.g * k, sunLight.color.b * k);
+        u.scatterDensity.value = S.density;
+      }
       u.shaftColor.value.set(sunLight.color.r, sunLight.color.g * 0.92, sunLight.color.b * 0.8);
       if (bloomPass) bloomPass.strength = LOOK.bloom.strength + (LOOK.bloom.nightStrength - LOOK.bloom.strength) * night;
     }

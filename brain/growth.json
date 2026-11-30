@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-11-29T20:41:49.994Z",
-  "runs": 55,
+  "updatedAt": "2026-11-30T08:42:30.242Z",
+  "runs": 56,
   "curiosities": [
-    "Above sea level"
+    "GPS"
   ],
   "entries": [
     {
@@ -1945,6 +1945,41 @@
       "shapeFrom": "Alcalá de Guadaíra",
       "nextCuriosity": "Above sea level",
       "coreMemory": null
+    },
+    {
+      "id": "dream-1796028150242",
+      "at": 1796028150242,
+      "brain": "procedural",
+      "topic": "Above sea level",
+      "title": "Dreaming of Imperial units",
+      "text": "Dear Diary, while nobody was around I looked up \"Above sea level\" and drifted from Height above mean sea level to Imperial units. The imperial system of units, imperial system or imperial units is the system of units first defined in the British Weights and Measures Act 1824 and which continued to be developed through a series of Weights and Measures Acts and amendments. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Height above mean sea level",
+          "url": "https://en.wikipedia.org/wiki/Height_above_mean_sea_level",
+          "extract": "\nHeight above mean sea level is a measure of a location's vertical distance in reference to a vertical datum based on a historic mean sea level. In geodesy, it is formalized as orthometric height. The zero level varies from country to country due to differences in reference point"
+        },
+        {
+          "title": "Imperial units",
+          "url": "https://en.wikipedia.org/wiki/Imperial_units",
+          "extract": "The imperial system of units, imperial system or imperial units is the system of units first defined in the British Weights and Measures Act 1824 and which continued to be developed through a series of Weights and Measures Acts and amendments."
+        }
+      ],
+      "concept": {
+        "name": "Height Imperial Craft",
+        "emoji": "💡",
+        "definition": "The idea that height above mean sea level and imperial units share a hidden pattern.",
+        "builtFrom": [
+          "Height above mean sea level",
+          "Imperial units"
+        ]
+      },
+      "shapeFrom": "Imperial units",
+      "nextCuriosity": "GPS",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about 1792–93 United States House of Representatives elections. The 1792–93 United States House of Representatives elections were held on various dates in various states between August 27, 1792, and September 6, 1793. I keep coming back to it.",
+        "emoji": "🌙"
+      }
     }
   ]
 }

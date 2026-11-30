@@ -43,6 +43,7 @@ function surfNormalFor(tex) {
       let canvas = surfNormalByImage.get(tex.image);
       if (!canvas) { canvas = surfNormalCanvas(tex.image, 1); surfNormalByImage.set(tex.image, canvas); }
       const n = new THREE.CanvasTexture(canvas);
+      n.colorSpace = THREE.NoColorSpace; // a normal map is data, never a picture to colour-decode (three r187)
       n.wrapS = tex.wrapS; n.wrapT = tex.wrapT;
       n.repeat.copy(tex.repeat); n.offset.copy(tex.offset);
       n.anisotropy = Math.min(4, (typeof renderer !== 'undefined' && renderer) ? renderer.capabilities.getMaxAnisotropy() : 1);

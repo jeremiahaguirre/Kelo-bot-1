@@ -234,7 +234,7 @@ updateGrassTufts = function scatUpdateGrass() {
       grassTufts.count = k;
       scatFlowers.count = kf;
       // culled as one patch around where they were laid
-      [grassTufts, scatFlowers].forEach(mm => { mm.frustumCulled = true; mm.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(tg.x, getAnalyticalGroundHeight(tg.x, tg.z), tg.z), R + 2); });
+      [grassTufts, scatFlowers].forEach(mm => { mm.frustumCulled = true; mm.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(tg.x, getAnalyticalGroundHeight(tg.x, tg.z), tg.z), R + 2); mm.boundingSphere = mm.geometry.boundingSphere.clone(); }); // (three r187 culls an InstancedMesh by its own sphere)
       [grassTufts, scatFlowers].forEach(mm => { mm.instanceMatrix.needsUpdate = true; if (mm.instanceColor) mm.instanceColor.needsUpdate = true; });
     };
 
@@ -333,7 +333,7 @@ function scatBuildContact() {
         if (scatContact) { scene.remove(scatContact); scatContact.dispose && scatContact.dispose(); }
         const geo = new THREE.PlaneGeometry(1, 1);
         geo.rotateX(-Math.PI / 2);
-        const mat = new THREE.MeshBasicMaterial({ map: scatContactTexture(), transparent: true, depthWrite: false, blending: THREE.MultiplyBlending, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+        const mat = new THREE.MeshBasicMaterial({ map: scatContactTexture(), transparent: true, depthWrite: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
         // strength: lighten the texture toward white
         mat.onBeforeCompile = (sh) => {
           sh.uniforms.contactK = scatContactK;
@@ -369,6 +369,7 @@ function scatBuildContact() {
       if (spots.length) {
         const xs = spots.map(p => p.x), zs = spots.map(p => p.z), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
         scatContact.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, 0, cz), Math.hypot(Math.max(...xs) - cx, Math.max(...zs) - cz) + 12);
+        scatContact.boundingSphere = scatContact.geometry.boundingSphere.clone(); // (three r187 culls an InstancedMesh by its own sphere)
         scatContact.frustumCulled = true;
       }
       scatContact.instanceMatrix.needsUpdate = true;

@@ -122,19 +122,19 @@ async function lookRunBenchmark() {
 // fogFar; fogNear carries the usual density (lookSyncFog copies it each frame).
 const LOOK_FOG_OK = (function lookPatchFog() {
       const C = THREE.ShaderChunk;
-      if (!/fogDepth = - mvPosition\.z/.test(C.fog_vertex || '') || !/fogDensity \* fogDensity \* fogDepth/.test(C.fog_fragment || '')) return false;
-      C.fog_pars_vertex = '#ifdef USE_FOG\n\tvarying float fogDepth;\n\tvarying float keloFogY;\n#endif';
-      C.fog_vertex = '#ifdef USE_FOG\n\tfogDepth = - mvPosition.z;\n\tkeloFogY = ( ( mvPosition.xyz - viewMatrix[ 3 ].xyz ) * mat3( viewMatrix ) ).y;\n#endif';
-      C.fog_pars_fragment = '#ifdef USE_FOG\n\tuniform vec3 fogColor;\n\tvarying float fogDepth;\n\tvarying float keloFogY;\n\tuniform float fogNear;\n\tuniform float fogFar;\n#endif';
+      if (!/v?[fF]ogDepth = - mvPosition\.z/.test(C.fog_vertex || '') || !/fogDensity \* fogDensity \* v?[fF]ogDepth/.test(C.fog_fragment || '')) return false;
+      C.fog_pars_vertex = '#ifdef USE_FOG\n\tvarying float vFogDepth;\n\tvarying float keloFogY;\n#endif';
+      C.fog_vertex = '#ifdef USE_FOG\n\tvFogDepth = - mvPosition.z;\n\tkeloFogY = ( ( mvPosition.xyz - viewMatrix[ 3 ].xyz ) * mat3( viewMatrix ) ).y;\n#endif';
+      C.fog_pars_fragment = '#ifdef USE_FOG\n\tuniform vec3 fogColor;\n\tvarying float vFogDepth;\n\tvarying float keloFogY;\n\tuniform float fogNear;\n\tuniform float fogFar;\n#endif';
       C.fog_fragment = `#ifdef USE_FOG
 	#ifdef FOG_EXP2
-		float fogFactor = 1.0 - exp( - fogNear * fogNear * fogDepth * fogDepth );
+		float fogFactor = 1.0 - exp( - fogNear * fogNear * vFogDepth * vFogDepth );
 		// valley mist: thick near the lake and the valley floor, thinning with height
 		float keloMistH = exp( - max( keloFogY - ${LOOK.mist.base.toFixed(3)}, 0.0 ) * ${LOOK.mist.falloff.toFixed(3)} );
-		float keloMist = ( 1.0 - exp( - fogFar * fogDepth ) ) * keloMistH * ${LOOK.mist.max.toFixed(3)};
+		float keloMist = ( 1.0 - exp( - fogFar * vFogDepth ) ) * keloMistH * ${LOOK.mist.max.toFixed(3)};
 		fogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - keloMist );
 	#else
-		float fogFactor = smoothstep( fogNear, fogFar, fogDepth );
+		float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
 	#endif
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
 #endif`;
@@ -200,6 +200,9 @@ uniform vec2 shaftSun; uniform float shaftAmount; uniform vec3 shaftColor; unifo
 vec3 keloSRGB( vec3 c ) { c = max( c, vec3( 0.0 ) ); return mix( c * 12.92, 1.055 * pow( c, vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) ); }
 void main() {
 	vec3 c = texture2D( tDiffuse, vUv ).rgb;
+	#ifdef TONE_MAPPING
+	c = toneMapping( c );
+	#endif
 	#ifdef KELO_SHAFTS
 	if ( shaftAmount > 0.002 ) {
 		// march toward the sun on screen, adding up bright sky (geometry in between blocks it)
@@ -210,6 +213,9 @@ void main() {
 		for ( int i = 0; i < ${LOOK.shafts.samples}; i++ ) {
 			p += dir;
 			vec3 s = texture2D( tDiffuse, clamp( p, 0.001, 0.999 ) ).rgb;
+			#ifdef TONE_MAPPING
+			s = toneMapping( s );
+			#endif
 			// only the bright, pale sky counts (not lit rock or roofs)
 			float sl = max( s.r, max( s.g, s.b ) ), sn = min( s.r, min( s.g, s.b ) );
 			acc += smoothstep( ${LOOK.shafts.threshold.toFixed(3)}, 1.0, sl ) * smoothstep( 0.25, 0.6, sn / max( sl, 0.001 ) ) * w;
@@ -238,23 +244,26 @@ let lookFinalPass = null;
 (function lookHookPost() {
       setupPostProcessing = function () {
         if (postComposer) {
-          postComposer.renderTarget1.dispose();
-          postComposer.renderTarget2.dispose();
+          postComposer.dispose();
           if (bloomPass) bloomPass.dispose();
           postComposer = bloomPass = lookFinalPass = null;
+          SKY_STATE.envKey = '';
         }
         const q = graphics();
-        if (!renderer || !(q.bloom || q.grade || q.shafts) || !THREE.EffectComposer || !THREE.ShaderPass) return;
+        if (!renderer || !(q.bloom || q.grade || q.shafts) || !THREE.EffectComposer || !THREE.ShaderPass) {
+          if (typeof applyTimeOfDay === 'function' && skyMesh) applyTimeOfDay(); // back to the screen path's haze
+          return;
+        }
         renderer.getDrawingBufferSize(postSize);
-        const opts = { format: THREE.RGBAFormat, type: renderer.capabilities.isWebGL2 ? THREE.HalfFloatType : THREE.UnsignedByteType };
-        const target = renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget
-          ? new THREE.WebGLMultisampleRenderTarget(postSize.x, postSize.y, opts)
-          : new THREE.WebGLRenderTarget(postSize.x, postSize.y, opts);
+        // linear HDR, 4x MSAA (three r187: WebGL2 only, samples on the target)
+        const target = new THREE.WebGLRenderTarget(postSize.x, postSize.y, { type: THREE.HalfFloatType, samples: 4 });
         postComposer = new THREE.EffectComposer(renderer, target);
         postComposer.addPass(new THREE.RenderPass(scene, camera));
         if (q.bloom && THREE.UnrealBloomPass) {
           const B = LOOK.bloom;
-          bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(postSize.x / 2, postSize.y / 2), B.strength, B.radius, B.threshold);
+          // bloom sees linear light before tone mapping, so its threshold is the HDR one from js/lighting.js
+          const thr = (typeof KELO_LIGHTING !== 'undefined' && KELO_LIGHTING.bloom) ? KELO_LIGHTING.bloom.threshold : B.threshold;
+          bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(postSize.x / 2, postSize.y / 2), B.strength, B.radius, thr);
           postComposer.addPass(bloomPass);
         }
         const final = new THREE.ShaderPass(LOOK_FINAL_SHADER);
@@ -265,6 +274,7 @@ let lookFinalPass = null;
         lookFinalPass = final;
         postComposer.addPass(final);
         resizePostProcessing();
+        if (typeof applyTimeOfDay === 'function') applyTimeOfDay(); // the haze density depends on the path
       };
     })();
 

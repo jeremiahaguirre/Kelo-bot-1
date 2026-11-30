@@ -13,10 +13,10 @@
 //     (2/4/8 Hz on Low/Medium/High), the needles and levers are only rotated.
 //   - Through his eyes (js/eyecam.js) the view tips down a little in a cab so the dash and the controls
 //     are in sight.
-// Seat-relative layout (x forward, y up, z to his left), measured from his seated body:
-// his eyes sit about (-0.5, 0.84, 0) from the seat point, his shoulders (-0.5, 0.42, +-0.33).
+// Seat-relative layout (x forward, y up, z to his right), measured from his seated body:
+// his eyes sit about (0.1, 1.3, 0) from the seat point, his shoulders (0.06, 0.83, +-0.33).
 
-const CAB_EYE = { x: -0.5, y: 0.84, z: 0 };
+const CAB_EYE = { x: 0.1, y: 1.3, z: 0 };
 const CAB_NEAR = 16;                 // build and animate a parked cab when the camera is this close
 const CAB_SCREEN_MS = { fast: 500, balanced: 250, high: 125 };
 const CAB_DIALS = {
@@ -165,7 +165,7 @@ function cabBuild(m, v) {
       const open = spec.steer === 'bars';
       // The dash: a panel ahead of him with the dials and the screen on it
       if (!open && spec.steer !== null || spec.dials.length > 1 || spec.screen) {
-        const dash = cabBox(0.1, 0.24, 0.9, 'dash', 0.46, 0.46, 0);
+        const dash = cabBox(0.1, 0.26, 0.95, 'dash', 0.92, 0.8, 0);
         dash.rotation.z = 0.35;
         root.add(dash);
       }
@@ -176,7 +176,7 @@ function cabBuild(m, v) {
           // (a wheel out of reach is moved to where his hands are; the column follows it)
           m.updateMatrixWorld(true);
           const p = m.worldToLocal(wh.getWorldPosition(new THREE.Vector3()));
-          const far = Math.hypot(p.x - (seat.x + 0.08), p.y - (seat.y + 0.36), p.z - seat.z);
+          const far = Math.hypot(p.x - (seat.x + 0.55), p.y - (seat.y + 0.72), p.z - seat.z);
           if (far > 0.35) wh = null;
         }
         if (!wh) {
@@ -184,7 +184,7 @@ function cabBuild(m, v) {
           if (old) { old.userData.steeringWheel = false; old.visible = false; }
           wh = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 8, 22), cabMat('black'));
           wh.rotation.y = Math.PI / 2; wh.rotation.x = 0.5;
-          wh.position.set(0.08, 0.36, 0);
+          wh.position.set(0.55, 0.72, 0);
           wh.userData.steeringWheel = true;
           const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.025, 0.012), cabMat('black'));
           wh.add(spoke);
@@ -193,7 +193,7 @@ function cabBuild(m, v) {
           wh.add(hub);
           root.add(wh);
           const col = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.42, 8), cabMat('dash'));
-          col.position.set(0.26, 0.24, 0); col.rotation.z = 1.0;
+          col.position.set(0.72, 0.62, 0); col.rotation.z = 1.0;
           root.add(col);
           // The ride code turns every steering wheel with the front wheels (js/vehicles.js)
           if (typeof vehicleRideStates !== 'undefined' && vehicleRideStates.has(m)) vehicleRideStates.get(m).steering.push({ o: wh, base: wh.rotation.z });
@@ -202,7 +202,7 @@ function cabBuild(m, v) {
         cab.wheel = wh;
       } else if (spec.steer === 'bars') {
         const bars = new THREE.Group();
-        bars.position.set(0.32, 0.3, 0);
+        bars.position.set(0.62, 0.75, 0);
         const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.62, 8), cabMat('metal'));
         bar.rotation.x = Math.PI / 2;
         bars.add(bar);
@@ -210,30 +210,30 @@ function cabBuild(m, v) {
         root.add(bars);
         cab.bars = bars;
       } else if (spec.steer === 'stick') {
-        cab.ctrls.push(cabMakeCtrl(root, { id: 'stick', label: 'STICK', side: 'r', kind: 'stick' }, { x: 0.14, y: 0.06, z: -0.12 }, 0.32));
+        cab.ctrls.push(cabMakeCtrl(root, { id: 'stick', label: 'STICK', side: 'r', kind: 'stick' }, { x: 0.45, y: 0.42, z: 0.12 }, 0.32));
       }
       // Levers, joysticks and buttons: a bank either side of the wheel, buttons under the screen
       const slots = { l: 0, r: 0, b: 0 };
       spec.ctrls.forEach(id => {
         const c = CAB_CTRL[id];
         if (!c) return;
-        const s = c.side === 'l' ? 1 : -1;
+        const s = c.side === 'l' ? -1 : 1;
         let at;
-        if (c.kind === 'button') { at = { x: 0.4, y: 0.38, z: -0.18 - slots.b * 0.065 }; slots.b++; }
-        else if (c.kind === 'shift') at = { x: -0.12, y: 0.16, z: s * 0.36 };
-        else if (c.kind === 'stick' && spec.steer === null) { at = { x: 0.02 + slots[c.side] * 0.1, y: 0.18, z: s * 0.34 }; slots[c.side]++; }
-        else { at = { x: 0.1 - slots[c.side] * 0.02, y: 0.24, z: s * (0.25 + slots[c.side] * 0.065) }; slots[c.side]++; }
+        if (c.kind === 'button') { at = { x: 0.86, y: 0.74, z: 0.18 + slots.b * 0.065 }; slots.b++; }
+        else if (c.kind === 'shift') at = { x: 0.3, y: 0.5, z: s * 0.4 };
+        else if (c.kind === 'stick' && spec.steer === null) { at = { x: 0.42 + slots[c.side] * 0.1, y: 0.52, z: s * 0.34 }; slots[c.side]++; }
+        else { at = { x: 0.56 - slots[c.side] * 0.02, y: 0.62, z: s * (0.26 + slots[c.side] * 0.065) }; slots[c.side]++; }
         cab.ctrls.push(cabMakeCtrl(root, { id, ...c }, at, c.kind === 'shift' ? 0.24 : 0.17));
       });
       // Pedals: throttle on the right, brake beside it
       if (spec.pedals) {
-        cab.pedals = [-0.08, 0.08].map(z => { const p = new THREE.Group(); p.position.set(0.52, -0.42, z); const pad = cabBox(0.04, 0.16, 0.07, 'black', 0, 0.08, 0); p.add(pad); root.add(p); return p; });
+        cab.pedals = [-0.08, 0.08].map(z => { const p = new THREE.Group(); p.position.set(0.9, -0.55, z); const pad = cabBox(0.04, 0.16, 0.07, 'black', 0, 0.08, 0); p.add(pad); root.add(p); return p; });
       }
       // Dials, left of the screen
       spec.dials.forEach((kind, i) => {
         const g = new THREE.Group();
-        const zz = open ? 0.06 - i * 0.12 : 0.12 + i * 0.15;
-        cabFaceEye(g, open ? 0.36 : 0.4, open ? 0.36 : 0.56, zz);
+        const zz = open ? -0.06 + i * 0.12 : -0.12 - i * 0.15;
+        cabFaceEye(g, open ? 0.64 : 0.85, open ? 0.82 : 0.9, zz);
         const face = new THREE.Mesh(new THREE.CircleGeometry(0.06, 28), new THREE.MeshBasicMaterial({ map: cabDialFace(kind) }));
         g.add(face);
         const rim = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.006, 6, 28), cabMat('bezel'));
@@ -256,7 +256,7 @@ function cabBuild(m, v) {
         tex.colorSpace = THREE.SRGBColorSpace;
         const w = tiny ? 0.09 : 0.27, h = tiny ? 0.056 : 0.17;
         const g = new THREE.Group();
-        cabFaceEye(g, tiny ? 0.32 : 0.39, tiny ? 0.36 : 0.58, tiny ? 0 : -0.3);
+        cabFaceEye(g, tiny ? 0.64 : 0.84, tiny ? 0.84 : 0.95, tiny ? 0 : 0.3);
         g.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, h + 0.02, 0.012), cabMat('bezel')));
         const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
         glass.position.z = 0.007;
@@ -275,7 +275,7 @@ function cabBuild(m, v) {
 function cabMakeCtrl(root, c, at, len) {
       const pivot = new THREE.Group();
       pivot.position.set(at.x, at.y, at.z);
-      const ctrl = { id: c.id, c, pivot, len, deflect: 0, last: null, active: 0, knob: null };
+      const ctrl = { id: c.id, c, pivot, len, deflect: 0, last: null, active: 0, knob: null, hand: at.z < 0 ? 'r' : 'l' };
       if (c.kind === 'button') {
         const base = cabBox(0.05, 0.02, 0.05, 'bezel', 0, 0, 0);
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 12), cabMat('lampOff'));
@@ -462,14 +462,15 @@ function cabUpdate(m, v, cab, riding, dt, now) {
         }
         ct.active = on && busy ? now : ct.active;
       });
-      // His hands: on the wheel unless a control is in use on that side
+      // His hands: on the wheel unless a control is in use on that side ('l'/'r' are his two arms:
+      // keloLeftArm hangs on the vehicle's +z side, so a control on -z is reached with keloRightArm)
       if (riding) {
         cab.hand.l = cab.hand.r = null;
         ['l', 'r'].forEach(side => {
           let best = null;
-          cab.ctrls.forEach(ct => { if ((ct.c.side || 'r') === side && ct.active && now - ct.active < 450 && (!best || ct.active > best.active)) best = ct; });
+          cab.ctrls.forEach(ct => { if (ct.hand === side && ct.active && now - ct.active < 450 && (!best || ct.active > best.active)) best = ct; });
           // no wheel to hold: a hand rests on its side's stick
-          if (!best && !cab.wheel && !cab.bars) best = cab.ctrls.find(ct => (ct.c.side || 'r') === side && ct.c.kind !== 'button') || null;
+          if (!best && !cab.wheel && !cab.bars) best = cab.ctrls.find(ct => ct.hand === side && ct.c.kind !== 'button') || null;
           if (best) {
             best.knob.updateMatrixWorld(true);
             const p = (side === 'l' ? _cabHandL : _cabHandR).setFromMatrixPosition(best.knob.matrixWorld);

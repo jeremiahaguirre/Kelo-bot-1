@@ -8,10 +8,12 @@ Each helper agent works in its own git worktree at `/home/user/wt/<name>` on bra
 - If the worktree is gone, the branch may still exist locally; otherwise redo the task from this description.
 - Merge each branch into `main`, run the regression tests (reload, chat, water, gear, haul, skills, printshop), look at the screenshots, then push.
 
-## Vehicles that really work, pilot: cabs + motor grader (branch `agent/vehicles`, results on `qa-results-vehicles`) — IN PROGRESS
+## Vehicles that really work, pilot: cabs + motor grader (branch `agent/vehicles`, results on `qa-results-vehicles`) — PHASE 1 DONE, waiting for the owner (not merged to main)
 - Owner's ask: thorough review of what is missing/broken; machines more complicated: through Kelo's eyes he steers and works the right levers/buttons with live screens and dials; vehicles really do their function (grader pushes dirt and changes the ground); then the same for all vehicles. Owner chose PILOT FIRST (grader), then roll out.
 - Built: js/cabs.js (cab per vehicle kind from CAB_SPECS: wheel/bars/stick, levers tied to machine values, pedals, CanvasTexture screen, analog dials; hands go to the control that moves; built lazily when riding or the camera is near), js/grading.js (moldboard lift/angle/tilt/bank, articulation, dirt roll on the blade; road grading = 2 passes: cut to a straight grade + windrow, then spread + 4% crown; stored on the road edit `e.grade`, applied in groundAboveNatural via gradeRaiseAt). roadRibbon has 5 points across on graded roads. Eye cam tips down 0.3 in a cab.
 - Fixed: new device wiped its first session on the 2nd load (fresh-start stamp, js/agent.js); ambience parked-car obstacles never removed.
+- Verified (REPORT.md): real grading step, ground before/after numbers, crown, windrow, reload, old save from main, harness reload/ui/chat/vehicle/haul/basement clean, build passes; screenshots at 2x.
+- Also fixed: soil-textured road stages were near-white (rwMat).
 - Open (REVIEW.md): road jobs almost never find a route (trees); dozer/rollers/paver/excavator ditching don't animate or change anything; farm machines lack hitch/PTO/header parts; rollout of real function to all kinds.
 
 ## Owner's fresh start and menu reset (2026-11-17 / 2026-11-30): merged to main

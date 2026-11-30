@@ -57,6 +57,14 @@ async function wikiFetchJSON(url) {
       return res.json();
     }
 
+// The page's real title if Wikipedia has it (following redirects), else null; unlike the summary
+// endpoint this never answers 404, so a miss leaves no error in the console
+async function wikiExistingTitle(query) {
+      const d = await wikiFetchJSON(`${WIKI_API}?action=query&format=json&origin=*&redirects=1&titles=${encodeURIComponent(String(query).trim())}`);
+      const page = Object.values(d?.query?.pages || {})[0];
+      return page && !('missing' in page) && !('invalid' in page) && page.title ? page.title : null;
+    }
+
 async function wikiSearch(query) {
       const url = `${WIKI_API}?action=query&list=search&format=json&origin=*&srlimit=5&srsearch=${encodeURIComponent(query)}`;
       const d = await wikiFetchJSON(url);
@@ -87,7 +95,8 @@ async function duckDuckGoAnswer(query) {
 
 // Look anything up: Wikipedia first, then the dictionary, then DuckDuckGo
 async function lookUpAnywhere(query) {
-      const tries = [() => wikiSummary(query), () => wiktionaryDefinition(query), () => duckDuckGoAnswer(query),
+      const tries = [async () => { const t = await wikiExistingTitle(query); return t ? wikiSummary(t) : null; },
+        () => (/^[\p{L}'-]+$/u.test(String(query).trim()) ? wiktionaryDefinition(query) : null), () => duckDuckGoAnswer(query),
         async () => { const t = await wikiSearch(query); return t[0] ? wikiSummary(t[0]) : null; }];
       for (const attempt of tries) {
         try { const r = await attempt(); if (r && r.extract) return r; } catch (e) {}

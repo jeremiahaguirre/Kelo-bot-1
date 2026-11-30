@@ -452,6 +452,11 @@ let organicTimeoutId = null;
 // so they don't break when a specific version is retired. The lite model is the fallback
 // when the main one is overloaded or unavailable.
 const GEMINI_MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
+// A model that is busy (503), rate-limited (429), erroring (500) or timing out is left alone for a while
+// (1 min, doubling to 10 min while it keeps failing; cleared on the first success), so he doesn't keep
+// waiting on it: callers fall straight back to Claude or his built-in brain
+const geminiCooldown = {};
+function geminiRest(model) { const c = geminiCooldown[model] || { wait: 30000 }; c.wait = Math.min(600000, c.wait * 2); c.until = Date.now() + c.wait; geminiCooldown[model] = c; }
 
 // Caps so the in-memory brain and the 3D world don't grow forever
 const MAX_DIARY_ENTRIES = 40;
@@ -551,6 +556,7 @@ function trimBrainState() {
 async function callGeminiJSON(parts) {
       if (!apiKey || !apiKey.trim()) return null;
       for (const model of GEMINI_MODELS) {
+        if (geminiCooldown[model] && Date.now() < geminiCooldown[model].until) continue;
         try {
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
             method: 'POST',
@@ -567,14 +573,17 @@ async function callGeminiJSON(parts) {
           if (!res.ok) {
             console.warn(`Gemini ${model} request failed:`, res.status);
             // Busy, rate-limited or retired: try the next model. Anything else (e.g. bad key) won't improve.
+            if ([429, 500, 503].includes(res.status)) geminiRest(model);
             if ([404, 429, 500, 503].includes(res.status)) continue;
             return null;
           }
+          delete geminiCooldown[model];
           const d = await res.json();
           const parsed = JSON.parse(d?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
           return (parsed && typeof parsed === 'object') ? parsed : null;
         } catch (err) {
           console.warn(`Gemini ${model} error:`, err);
+          if (err && (err.name === 'TimeoutError' || err.name === 'TypeError')) geminiRest(model);
         }
       }
       console.warn('All Gemini models failed.');

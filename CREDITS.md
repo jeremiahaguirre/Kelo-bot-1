@@ -37,3 +37,11 @@ at runtime; no outside images, models or sounds were added:
   (`js/scatter.js`).
 - The townspeople, cars, roof pennants (an original design in the town's colours), chimney smoke, air
   motes and lamplight pools are simple shapes and canvas drawings made in `js/ambience.js`.
+
+## Look 2026 pass: ambient occlusion
+
+- **N8AO** by N8python (https://github.com/N8python/n8ao), version 2.1.0 from npm, package licence ISC,
+  repository licence CC0 1.0. Bundled into `js/vendor/three/three-global.js` by `scripts/vendor-three.mjs`
+  (only `N8AOPass` is used; its `postprocessing`-library variant is given an empty stand-in base class).
+  Gives the soft contact shading (ambient occlusion) on Medium and High.
+- Leaf cards, grass blades and the sun in-scatter are original, drawn by the game's own code.

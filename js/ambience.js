@@ -354,7 +354,12 @@ function ambCarModel(color) {
     }
 function ambBuildCars(level) {
       if (ambCar) { scene.remove(ambCar.model); ambCar = null; }
-      ambParked.forEach(p => { scene.remove(p.model); if (p.obstacle && typeof removeObstacle === 'function') removeObstacle(p.obstacle); });
+      ambParked.forEach(p => {
+        scene.remove(p.model);
+        // (its obstacle goes too, or a level change leaves invisible cars in the way: js/scene.js worldObstacles)
+        const i = p.obstacle && typeof worldObstacles !== 'undefined' ? worldObstacles.indexOf(p.obstacle) : -1;
+        if (i >= 0) { worldObstacles.splice(i, 1); obstacleVersion++; }
+      });
       ambParked = [];
       if (!level) return;
       // passing car on Main Street (south lane), only on Medium and High

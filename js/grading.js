@@ -114,7 +114,7 @@ function gradePlan(e) {
         let net = 0;
         for (let j = -4; j <= 4; j++) net += (N(s, half * j / 4) - T) * (half / 4);
         cum = Math.max(0, cum * 0.82 + (net > 0 ? net * 0.8 : net * 0.35) + 0.05);
-        wr.push(Math.round(Math.max(0.18, Math.min(0.5, 0.18 + cum * 0.2)) * 100) / 100);
+        wr.push(Math.round(Math.max(0.18, Math.min(0.5, 0.18 + cum * 0.08)) * 100) / 100);
       }
       // the earth moved: every cut and fill between the edges, in m³
       let vol = 0;

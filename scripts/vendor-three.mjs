@@ -29,6 +29,11 @@ if (want !== have) throw new Error(`package.json wants three ${want} but ${have}
 function resolveSpec(spec, from) {
   if (spec === 'three') return join(THREE_DIR, 'build', 'three.module.js');
   if (spec.startsWith('three/addons/')) return join(THREE_DIR, 'examples', 'jsm', spec.slice('three/addons/'.length));
+  if (spec.startsWith('three/examples/jsm/')) return join(THREE_DIR, 'examples', 'jsm', spec.slice('three/examples/jsm/'.length));
+  // N8AO (ambient occlusion, ISC/CC0, version pinned in package.json): its one-file build
+  if (spec === 'n8ao') return join(ROOT, 'node_modules', 'n8ao', 'dist', 'N8AO.js');
+  // N8AO also defines a pass for the 'postprocessing' library, which the game does not use: a stand-in base class
+  if (spec === 'postprocessing') return join(ROOT, 'scripts', 'shims', 'postprocessing.mjs');
   if (spec.startsWith('./') || spec.startsWith('../')) return resolve(dirname(from), spec);
   throw new Error(`${relative(ROOT, from)}: cannot resolve '${spec}'`);
 }
@@ -49,16 +54,16 @@ function load(file) {
   let src = readFileSync(file, 'utf8');
   const head = [], exportsList = [];
   const dep = (spec) => load(resolveSpec(spec, file)).id;
-  src = src.replace(/^import\s*\{([^}]*)\}\s*from\s*'([^']+)';?/gm, (m, list, spec) => {
+  src = src.replace(/^import\s*\{([^}]*)\}\s*from\s*['"]([^'"]+)['"];?/gm, (m, list, spec) => {
     const id = dep(spec);
     head.push(`const { ${names(list).map(([a, b]) => (a === b ? a : `${a}: ${b}`)).join(', ')} } = __kelo3[${id}];`);
     return '';
   });
-  src = src.replace(/^import\s*\*\s*as\s*([\w$]+)\s*from\s*'([^']+)';?/gm, (m, ns, spec) => {
+  src = src.replace(/^import\s*\*\s*as\s*([\w$]+)\s*from\s*['"]([^'"]+)['"];?/gm, (m, ns, spec) => {
     head.push(`const ${ns} = __kelo3[${dep(spec)}];`);
     return '';
   });
-  src = src.replace(/^export\s*\{([^}]*)\}\s*from\s*'([^']+)';?/gm, (m, list, spec) => {
+  src = src.replace(/^export\s*\{([^}]*)\}\s*from\s*['"]([^'"]+)['"];?/gm, (m, list, spec) => {
     const id = dep(spec);
     names(list).forEach(([a, b]) => exportsList.push(`${b}: __kelo3[${id}].${a}`));
     return '';
@@ -103,7 +108,7 @@ function trim(code) {
 load(ENTRY);
 modules.forEach(m => { m.code = trim(m.code); });
 const out =`/* three.js r${have.split('.')[1]} (${have}, MIT licence, https://threejs.org) with OrbitControls, GLTFLoader, HDRLoader,\n` +
-  ` Sky, EffectComposer, RenderPass, ShaderPass, UnrealBloomPass and OutputPass from its examples/jsm.\n` +
+  ` Sky, EffectComposer, RenderPass, ShaderPass, UnrealBloomPass and OutputPass from its examples/jsm,\n and N8AOPass (n8ao, ISC/CC0, https://github.com/N8python/n8ao).\n` +
   ` Built by scripts/vendor-three.mjs from js/three-global.mjs (it sets window.THREE). Do not edit. */\n` +
   `(function () {\nconst __kelo3 = [];\n${[...modules.values()].sort((a, b) => a.id - b.id).map(m => m.code).join('\n')}})();\n`;
 if (/\beval\s*\(|new Function\s*\(/.test(out)) throw new Error('the bundle uses eval or new Function, which the CSP forbids');

@@ -25,13 +25,16 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { LuminosityHighPassShader } from 'three/addons/shaders/LuminosityHighPassShader.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+// Ambient occlusion from the depth buffer (N8AO by N8python, ISC / CC0, https://github.com/N8python/n8ao)
+import { N8AOPass } from 'n8ao';
 
 // A module namespace is read-only; the game's scripts expect an ordinary object, as with r128's
 // three.min.js (they never add to it, but old saves' code paths and the add-ons' r128 names live here).
 const THREE = Object.assign({}, THREE_NS, {
   OrbitControls, GLTFLoader, HDRLoader, Sky,
   EffectComposer, RenderPass, ShaderPass, UnrealBloomPass, OutputPass,
-  CopyShader, LuminosityHighPassShader
+  CopyShader, LuminosityHighPassShader, Pass, FullScreenQuad, N8AOPass
 });
 
 // The Windows app opens the game from file:// (Electron's loadFile). Since r155 three's FileLoader

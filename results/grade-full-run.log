@@ -1,0 +1,26 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+setup {"route":{"x":-40,"z":-2,"toX":-64,"toZ":-2},"before":[0.297,0.312,0.305,0.277,0.23,0.167,0.092,0.011,-0.071,-0.148,-0.214],"vid":"veh-1796056558404-105"}
+shot terrain-before
+0 {"riding":null,"mode":"carry","lift":0,"angle":0.45,"load":0,"pass":null,"prog":null,"title":"Walking to the motor grader with a 14 ft moldboard","lev":"","handL":0,"handR":0,"cam":"eyes"}
+5 {"riding":null,"mode":"carry","lift":0,"angle":0.45,"load":0,"pass":null,"prog":null,"title":"Walking to the motor grader with a 14 ft moldboard","lev":"liftL:0.00 artic:0.00 circle:0.00 tilt:0.00 liftR:0.00 gear:0.00","handL":0,"handR":0,"cam":"eyes"}
+10 {"riding":null,"mode":"carry","lift":0,"angle":0.45,"load":0,"pass":null,"prog":null,"title":"Walking to the motor grader with a 14 ft moldboard","lev":"liftL:0.00 artic:0.00 circle:0.00 tilt:0.00 liftR:0.00 gear:0.00","handL":0,"handR":0,"cam":"eyes"}
+15 {"riding":"veh-1796056558404-105","mode":"carry","lift":0,"angle":0.45,"load":0,"pass":null,"prog":null,"title":"Bringing the motor grader to the start","lev":"liftL:0.00 artic:0.00 circle:0.00 tilt:0.00 liftR:0.00 gear:0.00","handL":0,"handR":0,"cam":"eyes"}
+20 {"riding":"veh-1796056558404-105","mode":"carry","lift":0,"angle":0.45,"load":0,"pass":null,"prog":null,"title":"Bringing the motor grader to the start","lev":"liftL:0.00 artic:0.00 circle:0.00 tilt:0.00 liftR:0.00 gear:0.01","handL":0,"handR":0,"cam":"eyes"}
+25 {"riding":"veh-1796056558404-105","mode":"carry","lift":0,"angle":0.45,"load":0,"pass":null,"prog":null,"title":"Bringing the motor grader to the start","lev":"liftL:0.00 artic:0.59 circle:0.00 tilt:0.00 liftR:0.00 gear:0.49","handL":0,"handR":1,"cam":"eyes"}
+30 {"riding":"veh-1796056558404-105","mode":"carry","lift":0,"angle":0.45,"load":0,"pass":1,"prog":0,"gdone":0,"title":"Rough grade (motor grader): first pass, cutting","lev":"liftL:0.00 artic:0.60 circle:0.00 tilt:0.00 liftR:0.00 gear:0.50","handL":0,"handR":1,"cam":"eyes"}
+35 {"riding":"veh-1796056558404-105","mode":"carry","lift":0,"angle":0.45,"load":0,"pass":1,"prog":0,"gdone":0,"title":"Rough grade (motor grader): first pass, cutting","lev":"liftL:0.00 artic:0.09 circle:0.00 tilt:0.00 liftR:0.00 gear:0.32","handL":0,"handR":0,"cam":"eyes"}
+40 {"riding":"veh-1796056558404-105","mode":"cut","lift":0.28,"angle":0.61,"load":0.32,"pass":1,"prog":0.07,"gdone":0,"title":"Rough grade (motor grader): first pass, cutting","lev":"liftL:-0.57 artic:-0.57 circle:-0.57 tilt:-0.57 liftR:-0.57 gear:0.50","handL":1,"handR":1,"cam":"eyes"}
+45 {"riding":"veh-1796056558404-105","mode":"cut","lift":0.63,"angle":0.62,"load":0.59,"pass":1,"prog":0.28,"gdone":0,"title":"Rough grade (motor grader): first pass, cutting","lev":"liftL:-0.60 artic:-0.60 circle:-0.02 tilt:-0.08 liftR:-0.60 gear:0.50","handL":1,"handR":1,"cam":"eyes"}
+shot cab-mid-pass
+shot outside-windrow-pass1
+50 {"riding":"veh-1796056558404-105","mode":"carry","lift":0.57,"angle":0.45,"load":0.25,"pass":2,"prog":1,"gdone":1,"title":"Rough grade (motor grader): second pass, crowning","lev":"liftL:0.60 artic:0.60 circle:0.13 tilt:0.60 liftR:0.60 gear:0.00","handL":1,"handR":1,"cam":"eyes"}
+55 {"riding":"veh-1796056558404-105","mode":"spread","lift":0.78,"angle":0.5,"load":0.32,"pass":2,"prog":0.96,"gdone":1,"title":"Rough grade (motor grader): second pass, crowning","lev":"liftL:-0.54 artic:0.60 circle:-0.10 tilt:0.19 liftR:-0.54 gear:0.50","handL":1,"handR":1,"cam":"eyes"}
+60 {"riding":"veh-1796056558404-105","mode":"spread","lift":0.85,"angle":0.5,"load":0.38,"pass":2,"prog":0.78,"gdone":1,"title":"Rough grade (motor grader): second pass, crowning","lev":"liftL:-0.05 artic:-0.19 circle:-0.00 tilt:0.00 liftR:-0.01 gear:0.50","handL":0,"handR":1,"cam":"eyes"}
+shot cab-pass2
+65 {"riding":"veh-1796056558404-105","mode":"spread","lift":0.85,"angle":0.5,"load":0.44,"pass":2,"prog":0.11,"gdone":1,"title":"Rough grade (motor grader): second pass, crowning (carrying on)","lev":"liftL:-0.00 artic:-0.01 circle:-0.00 tilt:0.00 liftR:-0.00 gear:0.50","handL":0,"handR":0,"cam":"eyes"}
+result {"after":[0.418,0.367,0.317,0.266,0.216,0.165,0.114,0.064,0.013,-0.037,-0.088],"before":[0.297,0.312,0.305,0.277,0.23,0.167,0.092,0.011,-0.071,-0.148,-0.214],"windrowLine":[0.368,0.362,0.36,0.346,0.319,0.276,0.215,0.142,0.064,-0.018,-0.094],"crown":0.101,"grade":{"v":1,"m3":3,"h0":0.294,"h1":-0.212,"side":1,"wr":[0.18,0.2,0.22,0.25,0.29,0.32,0.35,0.38,0.41,0.43,0.45,0.46,0.47,0.47,0.46,0.45,0.44,0.42,0.41,0.38,0.36,0.34,0.32,0.3],"done":2,"cur":null},"mesh":0.16396781182908393}
+shot terrain-after
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+after reload {"prof":[0.418,0.367,0.317,0.266,0.216,0.165,0.114,0.064,0.013,-0.037,-0.088],"mesh":0.16396781182908393,"analytic":0.16499999999999998,"windrowMesh":true}
+shot terrain-after-reload
+page errors: none

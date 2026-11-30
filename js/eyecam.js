@@ -240,7 +240,7 @@ function eyeCamFrame(dt) {
       const focus = named || eyeCamWorkFocus(dt);
       // (in a cab, a little lower so the dash, the dials and the levers are in sight: js/cabs.js)
       const inCab = state.riding && typeof cabRiding === 'function' && cabRiding();
-      let wantYaw = r.yaw, wantPitch = Math.max(-0.7, Math.min(0.95, r.pitch)) + (busy ? 0.42 : inCab ? 0.3 : 0.1);
+      let wantYaw = r.yaw, wantPitch = Math.max(-0.7, Math.min(0.95, r.pitch)) + (busy ? 0.42 : inCab ? 0.38 : 0.1);
       if (focus) {
         const dx = focus.x - eyeCam.pos.x, dy = focus.y - eyeCam.pos.y, dz = focus.z - eyeCam.pos.z;
         const flat = Math.hypot(dx, dz);

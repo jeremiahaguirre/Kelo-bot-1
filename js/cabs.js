@@ -222,7 +222,7 @@ function cabBuild(m, v) {
         if (c.kind === 'button') { at = { x: 0.86, y: 0.74, z: 0.18 + slots.b * 0.065 }; slots.b++; }
         else if (c.kind === 'shift') at = { x: 0.3, y: 0.5, z: s * 0.4 };
         else if (c.kind === 'stick' && spec.steer === null) { at = { x: 0.42 + slots[c.side] * 0.1, y: 0.52, z: s * 0.34 }; slots[c.side]++; }
-        else { at = { x: 0.56 - slots[c.side] * 0.02, y: 0.62, z: s * (0.26 + slots[c.side] * 0.065) }; slots[c.side]++; }
+        else { at = { x: 0.6 - slots[c.side] * 0.02, y: 0.68, z: s * (0.26 + slots[c.side] * 0.065) }; slots[c.side]++; }
         cab.ctrls.push(cabMakeCtrl(root, { id, ...c }, at, c.kind === 'shift' ? 0.24 : 0.17));
       });
       // Pedals: throttle on the right, brake beside it
@@ -393,7 +393,16 @@ function cabFrame(now) {
 
 function cabUpdate(m, v, cab, riding, dt, now) {
       const rs = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
-      const speed = rs ? rs.speed : 0, acc = rs ? rs.acc : 0;
+      const acc = rs ? rs.acc : 0;
+      // (speed from the real clock: the ride state's step is capped at 0.1 s, which overstates it on slow frames)
+      const realDt = cab.lastT ? Math.min(1, (now - cab.lastT) / 1000) : 0;
+      if (realDt > 0) {
+        const fx = Math.cos(m.rotation.y), fz = -Math.sin(m.rotation.y);
+        const along = cab.lastP ? ((m.position.x - cab.lastP.x) * fx + (m.position.z - cab.lastP.z) * fz) : 0;
+        cab.spd = dampTo(cab.spd || 0, Math.abs(along) > 6 ? 0 : along / realDt, 6, realDt);
+      }
+      cab.lastT = now; cab.lastP = cab.lastP || { x: 0, z: 0 }; cab.lastP.x = m.position.x; cab.lastP.z = m.position.z;
+      const speed = cab.spd || 0;
       if (riding && !cab.t0) { cab.t0 = now; cab.trip = 0; }
       if (!riding) cab.t0 = 0;
       const on = riding;

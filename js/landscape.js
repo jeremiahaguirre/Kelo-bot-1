@@ -266,6 +266,8 @@ function roadRibbon(e, width, lift, step = 0.3, keep = null) {
       if (len < 0.05) return null;
       const dx = (e.toX - e.x) / len, dz = (e.toZ - e.z) / len;
       const px = dz, pz = -dx; // across the road
+      // A graded road has a crown (js/grading.js): more points across so the surface follows it
+      const cols = e.grade ? [-1, -0.5, 0, 0.5, 1] : [-1, 1];
       const pos = [], uv = [], idx = [];
       let prev = -1;
       for (let d = 0; d <= len + 1e-6; d += step) {
@@ -274,12 +276,12 @@ function roadRibbon(e, width, lift, step = 0.3, keep = null) {
         const on = !offLimits(cx, cz, -0.6) && (!keep || keep(dd));
         if (!on) { prev = -1; continue; }
         const base = pos.length / 3;
-        [-1, 1].forEach(sd => {
+        cols.forEach(sd => {
           const x = cx + px * sd * width / 2, z = cz + pz * sd * width / 2;
           pos.push(x, getIslandGroundHeight(x, z) + lift(dd), z);
-          uv.push(sd < 0 ? 0 : 1, dd / 1.5);
+          uv.push((sd + 1) / 2, dd / 1.5);
         });
-        if (prev >= 0) idx.push(prev, prev + 1, base, prev + 1, base + 1, base);
+        if (prev >= 0) for (let j = 0; j < cols.length - 1; j++) idx.push(prev + j, prev + j + 1, base + j, prev + j + 1, base + j + 1, base + j);
         prev = base;
       }
       if (!idx.length) return null;

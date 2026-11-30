@@ -325,7 +325,15 @@ function farm2SupplyOrder(keys, why) {
       const X = farm2State(), d = Math.floor(farmDayNow()), key = 'mixed-sup-' + keys.join('-');
       if ((X.supOrders || {})[key] && d - X.supOrders[key] < 20) return null;
       X.supOrders = X.supOrders || {}; X.supOrders[key] = d;
-      return farm2SendList(key + '-' + d, 'Farm list: supplies for the animals', '🧰', why, keys.map(k => farm2Line(k, 1, FARM_SUPPLIES[k].label)));
+      const lines = keys.map(k => farm2Line(k, 1, FARM_SUPPLIES[k].label));
+      // One open supplies list at a time: anything new goes onto the list you already have
+      const open = (state.requestsToUser || []).find(r => r.category === 'joblist' && r.farm && /^mixed-sup-/.test(String(r.farmList || '')) && !r.declined && !r.fulfilled);
+      if (open && Array.isArray(open.lines)) {
+        const added = lines.filter(l => !open.lines.some(o => o.id === l.id) && farmLineGot({ ...l, got: 0 }) < l.qty).map(l => ({ ...l, sent: 0, got: 0 }));
+        if (added.length) { open.lines.push(...added); open.listRev = Date.now(); savePersistentBrainState(); }
+        return open;
+      }
+      return farm2SendList(key + '-' + d, 'Farm list: supplies for the animals', '🧰', why, lines);
     }
 
 // --- Health, calving and the daily look ------------------------------------------------------------------------
@@ -696,8 +704,31 @@ async function farm2Sell() {
         await farmPause(2500);
       }
       farm2ListOnWebsite();
+      farm2SellWholesale();
       X.lastSell = Math.floor(farmDayNow());
       return true;
+    }
+// More than the stand can sell before it spoils: anything past half its keeping time goes to a wholesale
+// buyer at 40% of the stand price; two cases of each stay back for the stand and the website
+function farm2SellWholesale() {
+      const X = farm2State(), d = Math.floor(farmDayNow()), cool = farm2Done('packshed'), sold = [];
+      let total = 0;
+      ['apple', 'cherry', 'potato', 'carrot', 'squash', 'bean', 'eggs', 'milk'].forEach(k => {
+        const s = X.store[k], C = FARM_CROPS[k], R = FARM_RETAIL[k];
+        if (!s || !(s.n > 0) || !R) return;
+        const keep = C ? C.keepDays * (cool ? 1 : 0.2) : k === 'eggs' ? 35 : k === 'milk' ? 10 : 0;
+        if (!keep || d - (s.day || d) < keep * 0.5) return;
+        const extra = Math.floor(farm2StoreUnits(k) - FARM2_CASE[k] * 2);
+        if (extra < 1) return;
+        const got = farm2TakeUnits(k, extra), pay = Math.round(got * R.price * 0.4 * 100) / 100;
+        if (!(got > 0)) return;
+        total += pay; sold.push(`${Math.round(got)} × ${R.label.replace(/^(A|An)\s+/i, '').toLowerCase()}`);
+      });
+      if (!sold.length) return;
+      total = Math.round(total * 100) / 100;
+      farm2Earn(total, 'wholesale produce');
+      farmLog(`Sold to the wholesale buyer before it spoils: ${sold.join(', ')} (${farm2Money(total)})`);
+      farmSay('Selling the surplus', '🚚', `More than the stand can sell before it goes off, so the wholesale buyer takes ${sold.slice(0, 3).join(', ')}${sold.length > 3 ? ' and more' : ''} for ${farm2Money(total)}.`);
     }
 function farm2ListOnWebsite() {
       const shop = typeof ensureShop === 'function' ? ensureShop() : null;

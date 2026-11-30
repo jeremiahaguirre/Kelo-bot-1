@@ -8,6 +8,12 @@ Each helper agent works in its own git worktree at `/home/user/wt/<name>` on bra
 - If the worktree is gone, the branch may still exist locally; otherwise redo the task from this description.
 - Merge each branch into `main`, run the regression tests (reload, chat, water, gear, haul, skills, printshop), look at the screenshots, then push.
 
+## Farm stage 2: orchard, vegetables, livestock, hay and feed (branch `agent/farm2`, results on `qa-results-farm2`) — DONE, waiting for merge (2026-11-18)
+- Owner's ask (via the parent session): stage 2 of the big mechanized farm in the same style and systems: orchard and vegetables (stand and website), livestock (dairy, beef, hens; pasture, stalls, water, feeding, health, births, milk/eggs/beef; animals move and graze, instanced), hay and feed (cut, ted, rake, round/square bale, haul, stack; feed mixed from his own grain and hay; feed stock drives decisions). Laptops first, heavy effects behind Low/Medium/High.
+- Built: js/farmlife.js, js/farm2models.js, js/farm2.js (plan "Grow a mixed farm", 17 steps), js/farm2year.js (yearly task, he picks the most urgent chore), js/farm2view.js; registries at the end of js/farmdata.js. Stage-1 fixes: diesel deadlock in `farmVehicleBlock`.
+- Verified (REPORT.md on qa-results-farm2): plan end to end; 1.5 years of chores (hay x5 cuts, all four plots, calving, health, milk, eggs, feed budgets, sales, year rollover); orchard prune/cherries/apples in year 5; hens on bought ration after a winter that starved them (bug fixed); stage-1 qa/farm cycle passes on the branch; pre-farm and real stage-1 saves load; harness reload/ui/chat/vehicle/haul/basement clean; build passes; draw calls measured.
+- Open: real GPU/laptop/phone untested; beef-steer path and orchard spray not reached in a run; many small supply lists over years; produce surplus spoils; see REPORT.md.
+
 ## Farm stage 1: land, buildings, grain (branch `agent/farm`, results on `qa-results-farm`) — DONE, merged to main (2026-11-17)
 - Owner's ask: a big mechanized farm from scratch (land, buildings, machines, grain), designed for stage 2 (orchard, vegetables, livestock, hay, feed) on another machine.
 - Built: js/farmdata.js (registries + `state.farm` + crop sim), js/farmland.js (site, grading, ditches, lane, fence, paths), js/farmmodels.js (models, instanced crops), js/farm.js (agenda goal "Build the farm", lists, buildings, field work, harvest, dryer, sales, flour, diary, Brain-tab Farm panel).

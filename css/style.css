@@ -741,7 +741,9 @@ body.shopvisit-on #btnShowMinimap, body.shopvisit-on [data-where-kelo], body.sho
 .brain-count { flex-shrink: 0; margin-left: auto; min-width: 24px; padding: 1px 8px; border-radius: var(--hud-r-pill); background: rgb(var(--hud-n-800) / 0.95); color: var(--hud-text-2); font-size: var(--hud-fs-2xs); font-weight: var(--hud-fw-semibold); text-align: center; font-variant-numeric: tabular-nums; }
 .brain-head-btn { flex-shrink: 0; padding: 2px 10px; border-radius: var(--hud-r-pill); background: var(--hud-surface-2); border: 1px solid var(--hud-line-strong); color: var(--hud-text); font-size: var(--hud-fs-2xs); font-weight: var(--hud-fw-semibold); }
 .brain-head-btn:hover { border-color: var(--hud-accent-line); }
-.brain-body { padding: 2px 12px 12px; display: grid; gap: 8px; }
+.brain-body { padding: 2px 12px 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+/* long words and links (web titles, dream entries) wrap instead of widening the menu */
+#sideMenu .brain-body, #sideMenu .ui-note, #sideMenu .ui-card { overflow-wrap: anywhere; min-width: 0; }
 .brain-section-empty:not([open]) .brain-head { color: var(--hud-muted); }
 .brain-searching .brain-miss { display: none !important; }
 .brain-card { padding: 10px 12px; border-radius: var(--hud-r-md); background: var(--m-card-2); font-size: var(--hud-fs-xs); color: var(--m-text); }

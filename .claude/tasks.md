@@ -8,7 +8,16 @@ Each helper agent works in its own git worktree at `/home/user/wt/<name>` on bra
 - If the worktree is gone, the branch may still exist locally; otherwise redo the task from this description.
 - Merge each branch into `main`, run the regression tests (reload, chat, water, gear, haul, skills, printshop), look at the screenshots, then push.
 
-## Farm stage 2: orchard, vegetables, livestock, hay and feed (branch `agent/farm2`, results on `qa-results-farm2`) — DONE, waiting for merge (2026-11-18)
+## Owner's fresh start and menu reset (2026-11-17 / 2026-11-30): merged to main
+- One-time fresh start (2039156): js/agent.js freshWorldOnce, stamp key kelo1_fresh_world_2026_11_17. On each device's next load it empties the Museum (inventedCreations, murals), the Storehouse shelves (shelf items only; vehicles, set-up machines and weld-studio kit stay) and the map (worldEdits, roads, fills, digs, plantings, builds, upgrades, concrete, farm incl. stage 2), and drops farm/build agenda tasks and farm goals. Diary, memories, skills, know-how, vehicles, skins, settings and keys stay. Verified incl. a real tree/hill/road and once-only.
+- Menu reset (055a042): Menu > World > "Start the world over…" opens a warning ("You will lose this progress…", Keep everything is the default) and runs the same freshWorldReset, saves and reloads. Verified: cancel keeps all; confirm empties Museum/shelves/map and keeps diary and vehicles.
+
+## Three.js r187 with the graphics pass (2026-11-30, 5aac54a): merged to main
+- look.js ported to r187: final pass tone maps (r187 only tone maps to the screen), bloom uses the HDR threshold from KELO_LIGHTING, mist patch works with vFogDepth, 4x MSAA target, sky/haze refreshed after a level change. scatter.js: contact shadows use premultipliedAlpha (r187 multiply blending), InstancedMesh culling spheres set on the mesh; same for townspeople (ambience.js). surfacedetail.js normal maps are NoColorSpace.
+- Verified: noon and night views on Medium/High within a few % of r128 (pictures sent to owner), mist on, no page errors or THREE warnings; brain.js 122/122, built site reload/chat, regressions clean.
+- Not verified: Windows app (owner to run `npm start` once; r187 needs WebGL2), phones, real GPU.
+
+## Farm stage 2: orchard, vegetables, livestock, hay and feed (branch `agent/farm2`, results on `qa-results-farm2`) — DONE, merged to main (2026-11-30, edf7c5d)
 - Owner's ask (via the parent session): stage 2 of the big mechanized farm in the same style and systems: orchard and vegetables (stand and website), livestock (dairy, beef, hens; pasture, stalls, water, feeding, health, births, milk/eggs/beef; animals move and graze, instanced), hay and feed (cut, ted, rake, round/square bale, haul, stack; feed mixed from his own grain and hay; feed stock drives decisions). Laptops first, heavy effects behind Low/Medium/High.
 - Built: js/farmlife.js, js/farm2models.js, js/farm2.js (plan "Grow a mixed farm", 17 steps), js/farm2year.js (yearly task, he picks the most urgent chore), js/farm2view.js; registries at the end of js/farmdata.js. Stage-1 fixes: diesel deadlock in `farmVehicleBlock`.
 - Verified (REPORT.md on qa-results-farm2): plan end to end; 1.5 years of chores (hay x5 cuts, all four plots, calving, health, milk, eggs, feed budgets, sales, year rollover); orchard prune/cherries/apples in year 5; hens on bought ration after a winter that starved them (bug fixed); stage-1 qa/farm cycle passes on the branch; pre-farm and real stage-1 saves load; harness reload/ui/chat/vehicle/haul/basement clean; build passes; draw calls measured.
@@ -36,10 +45,10 @@ Each helper agent works in its own git worktree at `/home/user/wt/<name>` on bra
 - Owner added: "make him super adaptable through real learning" (context-aware outcome stats, decay, exploration, learned fixes, favourites).
 - Tests: qa/brain2.js (memory/goals/learn/nokey/reload), qa/soak.js (2 game days, KEY=0/1, seeded), qa/brain.js, harness regressions. Numbers in REPORT.md on qa-results-brain2.
 
-## North yard fixes (owner's annotated screenshot, 2026-11-12): branch agent/northyard, waiting for merge
+## North yard fixes (owner's annotated screenshot, 2026-11-12): branch agent/northyard, merged to main
 - Arrow 1 (drive through the range), arrow 2 (land inside the buildings), arrow 3 (road between the hall and the hangar): fixed (far lands sunk under the finer meshes; paved Pass Road, Yard Street, Hangar Lane, North Apron). Report: qa-results-northyard/REPORT.md.
 
-## Reference-photo paintings (branch `agent/refpaint`, not merged; QA on `qa-results-refpaint`)
+## Reference-photo paintings (branch `agent/refpaint`, merged; QA on `qa-results-refpaint`)
 
 ## Reference-photo paintings (merged to `main`; QA on `qa-results-refpaint`)
 - Owner: "Enable Kelo on Netnode to search DuckDuckGo for live reference images rather than using pre-programmed paintings. Kelo should be able to paint directly from a single search result or creatively combine two different search results into one original painting."
@@ -244,7 +253,7 @@ Each step merges, passes the regression tests and is pushed before the next star
       - The Workshop machines on all floors look like the real machines, with footprints, stand spots and job animations unchanged.
       - The menu UI and UX, especially the Brain and Diary tabs (owner, 2026-11-09): a journal-style Diary and an at-a-glance Brain dashboard, plus a consistency pass on every tab, on desktop and phone.
 
-- **DONE, waiting for merge (2026-11-16): Three.js r128 → r187** on branch agent/threejs (origin/main 5b0c4df merged in). Report, screenshots, logs and the updated test kit: qa-results-threejs/REPORT.md. Open: run the Windows app once (`npm start`: file:// fallback unverified in real Electron), phones and a real GPU untested; graphics machine may flip KELO_GPU_DECODES_PICTURES.
+- **DONE, merged to main (2026-11-30, 5aac54a): Three.js r128 → r187** on branch agent/threejs (origin/main 5b0c4df merged in). Report, screenshots, logs and the updated test kit: qa-results-threejs/REPORT.md. Open: run the Windows app once (`npm start`: file:// fallback unverified in real Electron), phones and a real GPU untested; graphics machine may flip KELO_GPU_DECODES_PICTURES.
 - (Original order) **upgrade Three.js from r128 to the latest release** (owner, 2026-11-12): Start only after the five running machines are merged (anim3, runway + map redesign, hudux, shopview, engine), on its own machine. Needs: an ES-module loader shim that sets window.THREE before the classic scripts run (no build step, CSP-safe, works in the Windows/Capacitor wrappers); OrbitControls etc. from the matching examples/jsm version; colour management (outputColorSpace/SRGBColorSpace) and the physically based light intensities (re-tune every light, material, sky and water so it looks at least as good); renamed/removed APIs; vendor copies in qa-tools updated; full regression set, perf numbers, before/after screenshots.
 
 - **Security audit (2026-11-12) merged.** Open items for the owner (details on branch qa-results-audit-security, REPORT.md): R1 stop importing the Anthropic SDK from jsdelivr at run time (call the API with fetch or vendor the SDK; then pin jsdelivr in script-src; also makes Claude work in the phone apps); R2 Subresource Integrity on the four CDN scripts; R3 Electron fuses and no devtools menu in release builds (needs a Windows build); R5 type-check nested save numbers on load (after the bug audits merge); R7 Android allowBackup (owner's choice). Run `npm ci && npm start` once before the next Windows build (Electron 44.11.2).

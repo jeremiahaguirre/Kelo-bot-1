@@ -11,6 +11,10 @@ He must **discover** how his world works by himself. That covers:
 Everything he gets (tools, vehicles, seeds, materials) arrives **only** through his own requests at the Post Office, which the visitor gifts.
 He may change the world freely. He can never move or change the buildings, and he can't build new ones.
 
+## Cabs and the working motor grader (branch `agent/vehicles`)
+- js/cabs.js and js/grading.js load after farm2view.js. `CAB_SPECS[kind]` = { steer, ctrls, dials, screen, pedals }; `CAB_CTRL[id].get(m, v, rs)` returns the machine value a lever follows (rate -> deflection, hand to it). Seat-relative layout: eyes (0.1, 1.3, 0), shoulders (0.06, 0.83, +-0.33), +z is his right; keloLeftArm hangs on +z. `keloClipRideReach` is wrapped so a moving control takes that hand.
+- Grading: `e.grade = { v, m3, h0, h1, side, wr[24], done, cur }` on the road world edit; `gradeRaiseAt(x, z, base)` in scene.js groundAboveNatural. `rwPass` is wrapped: grader + stage 'graded' on a road -> `gradeRoadPasses`; other grader passes lower the blade (spread). `gradeWork` says which pass is live.
+
 ## Graphics "richer stylized" pass (branch `agent/graphics`, QA and REPORT.md on `qa-results-graphics`)
 - Four new files, loaded right after realism.js in index.html: `look.js`, `scatter.js`, `ambience.js`, `surfacedetail.js`. They hook realism.js/materials.js functions by reassigning the globals (`finishRealisticWorld`, `applySkyForHour`, `applyGraphicsLevel`, `setupPostProcessing`, `makeRealisticTerrainMaterial`, `makeRealisticWaterMaterial`, `updateGrassTufts`, `buildNaturalLeafyTree`, `buildNaturalFir`, `finishMaterial`), so realism.js itself is unchanged. scene.js: only the 70 valley flowers go to `scatValleyFlowers` (one instanced mesh).
 - **`LOOK`** (look.js) is the one tunable look config: golden-hour warmth, shadow PCF radius per level, valley mist (density by time of day, falloff, max), grading (contrast, saturation, vignette, day/dusk/night tint and split toning), bloom, light shafts (strength, samples, decay, threshold), cloud shadows, ground blending, contact shadows, grass, air, town life. The Three.js upgrade should retune here.

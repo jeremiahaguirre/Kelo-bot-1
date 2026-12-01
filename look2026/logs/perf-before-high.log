@@ -1,0 +1,13 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+[0s] booted
+[22s] street
+PERF high street {"calls":1278,"tris":317125,"js":30.3,"frame":6915.3,"frames":5,"tex":76,"geo":933}
+[106s] meadow
+PERF high meadow {"calls":522,"tris":274458,"js":13.6,"frame":5974.6,"frames":5,"tex":76,"geo":935}
+[176s] shore
+PERF high shore {"calls":1205,"tris":286940,"js":21.1,"frame":7828.4,"frames":5,"tex":129,"geo":974}
+[270s] golden
+PERF high golden {"calls":1329,"tris":309149,"js":22.4,"frame":8098.8,"frames":5,"tex":130,"geo":993}
+[445s] workshop
+PERF high workshop {"calls":1318,"tris":354693,"js":19.9,"frame":6954.7,"frames":5,"tex":138,"geo":1500}
+page errors: none

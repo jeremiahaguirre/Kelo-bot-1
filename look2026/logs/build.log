@@ -1,0 +1,16 @@
+
+> kelo-1-world@1.0.0 build:site
+> node scripts/build-site.mjs
+
+[build:site] copied the game files
+[build:site] shrank 3 HDR skies from 4.34 MB to 1.10 MB
+Browserslist: caniuse-lite is outdated. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+
+Rebuilding...
+
+Done in 3446ms.
+[build:site] compiled css/tailwind.f4bdfd9d8a.css, local Phosphor icons and fonts
+[build:site] bundled 126 scripts (4.80 MB) into js/kelo.ebeee8a379.js (2.98 MB) + source map
+[build:site] _site/ is ready (34.0 MB)

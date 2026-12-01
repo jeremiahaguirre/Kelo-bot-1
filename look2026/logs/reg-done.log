@@ -1,0 +1,7 @@
+reload exit=0
+ui exit=0
+chat exit=0
+vehicle exit=0
+haul exit=0
+basement exit=0
+REG_DONE

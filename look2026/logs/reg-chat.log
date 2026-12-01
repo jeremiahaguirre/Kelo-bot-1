@@ -1,0 +1,20 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+> hi
+< Hi curiousWanderer! I was just thinking about the lake.  (11070ms)
+> How are you?
+< I feel good! Energy 80%, and my wonder is at 90%.  (10512ms)
+> What are you doing?
+< Right now: found a workshop.  (11925ms)
+> Where are you?
+< I'm at Workshop.  (11223ms)
+> What do you have?
+< Nothing yet. Everything I own comes through the post office.  (11585ms)
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+> I saw a quokka at the zoo yesterday
+< I searched for "quokka" but couldn't find anything. Could you explain it to me, curiousWanderer?  (515006ms)
+> Did you know the lake is deep?
+< The lake is deep? Thank you for telling me that, curiousWanderer. I'll think about it.  (7616ms)
+vocab: {"quokka":{"meaning":"I looked but could not find it.","from":null,"at":1796088749929}}
+unknown in "the lake is beautiful": []
+page errors: none

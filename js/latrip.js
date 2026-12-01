@@ -601,13 +601,12 @@ function laTrainFaceYaw(at) {
 
 // At the ticket machine: walk up, reach for the screen, pay, the ticket comes out and he takes it
 async function laBuyTicket(tm, y, to) {
-      if (!tm.stand) {
-        // (the home map's own machine: work out where to stand from where it is)
-        const f = tm.rotY || 0;
-        tm.stand = { x: tm.x + Math.sin(f) * 0.85, z: tm.z + Math.cos(f) * 0.85, faceY: f + Math.PI };
-        tm.screen = { x: tm.x + Math.sin(f) * 0.34, y: y + 1.5, z: tm.z + Math.cos(f) * 0.34 };
-        tm.slot = { x: tm.x + Math.sin(f) * 0.36, y: y + 1.08, z: tm.z + Math.cos(f) * 0.36 };
-      }
+      // (the home map's own machine: its stand spot if it gives one, else worked out from where it is)
+      const f = tm.rotY || 0;
+      if (!tm.stand) tm.stand = { x: tm.x + Math.sin(f) * 0.85, z: tm.z + Math.cos(f) * 0.85, faceY: f + Math.PI };
+      if (tm.stand.faceY === undefined) tm.stand.faceY = Number.isFinite(tm.stand.rotY) ? tm.stand.rotY : Math.atan2(tm.x - tm.stand.x, tm.z - tm.stand.z);
+      if (!tm.screen) tm.screen = { x: tm.x + Math.sin(f) * 0.34, y: y + 1.5, z: tm.z + Math.cos(f) * 0.34 };
+      if (!tm.slot) tm.slot = { x: tm.x + Math.sin(f) * 0.36, y: y + 1.08, z: tm.z + Math.cos(f) * 0.36 };
       await laWalk([{ x: tm.stand.x, z: tm.stand.z, y }]);
       laFace(tm.stand.faceY);
       const scr = new THREE.Vector3(tm.screen.x, tm.screen.y, tm.screen.z), slot = new THREE.Vector3(tm.slot.x, tm.slot.y, tm.slot.z);

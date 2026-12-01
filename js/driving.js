@@ -48,7 +48,7 @@ function drvSize(v, m) {
         // (the body's own width: the bounding box also holds mirrors, a blade's ends and the like)
         const real = DRV_WIDTH_M[v.kind];
         const len = Math.max(1.2, Math.min(18, s.x || 3)), wid = real ? real * 1.6 : Math.max(1, Math.min(7, (s.z || 2) * 0.85));
-        d = drvDims[v.id] = { v, kind: v.kind, len, wid, half: wid / 2, tracked: DRV_TRACKED.has(v.kind), turnR: Math.max(2.2, len * 0.85), cx: (box.min.x + box.max.x) / 2 - m.position.x };
+        d = drvDims[v.id] = { v, kind: v.kind, len, wid, half: wid / 2, tracked: DRV_TRACKED.has(v.kind), turnR: Math.max(2.2, len * 0.62), cx: (box.min.x + box.max.x) / 2 - m.position.x };
       }
       d.v = v;
       return d;
@@ -163,6 +163,9 @@ function drvFindPath(from, to) {
       const me = drvRiding();
       const N = PATH_COLS * PATH_ROWS, C = PATH_COLS;
       const t0 = performance.now();
+      // (just found blocked to this same goal: wait a few seconds before planning again)
+      const B = drvState.blockedFor;
+      if (B && t0 - B.at < 3000 && Math.hypot(B.x - to.x, B.z - to.z) < 0.5) { currentPathPartial = true; return [{ x: from.x, z: from.z }]; }
       const k = Math.max(0, Math.round((me.half - 0.25) / PATH_CELL));
       const terrain = drvTerrainWide(k), roads = drvRoads(), zones = drvWorkZones();
       const base = pathBlockedGrid(to, from), solid = drvDilate(base, Math.max(0, k - 1));
@@ -175,8 +178,10 @@ function drvFindPath(from, to) {
         const reach = Math.hypot(b.hl, b.hw) + me.half + 1;
         const c0 = Math.max(0, Math.floor((b.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(C - 1, Math.floor((b.x + reach - PATH_MIN_X) / PATH_CELL));
         const r0 = Math.max(0, Math.floor((b.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((b.z + reach - PATH_MIN_Z) / PATH_CELL));
-        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (drvInBox(b, cx(c), cz(r), me.half + 0.6)) blocked[r * C + c] = 1;
+        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (drvInBox(b, cx(c), cz(r), me.half + 1.0)) blocked[r * C + c] = 1;
       });
+      if (!drvBuf.room || drvBuf.room.length !== N) drvBuf.room = new Uint8Array(N);
+      drvBuf.room.set(blocked);
       // Where it stands and where it stops are its own room
       const clearAround = (p, rad) => { for (let r = -rad; r <= rad; r++) for (let c = -rad; c <= rad; c++) { const i = drvCell(p.x + c * PATH_CELL, p.z + r * PATH_CELL); if (i >= 0 && !base[i]) blocked[i] = 0; } };
       clearAround(from, Math.min(3, k + 1));
@@ -249,12 +254,76 @@ function drvFindPath(from, to) {
       let off = 0, on = 0;
       cells.forEach(c => { if (roads[c]) on++; else off++; });
       drvNote('route', { found, cells: cells.length, road: on, offroad: off, goal: [goal.x, goal.z].map(n => +n.toFixed(1)) });
-      if (!found) currentPathPartial = true;
+      if (!found) {
+        // no way through (a machine parked across the road, the road not built yet): it stays put and waits
+        // rather than strike out across open ground or the beach
+        currentPathPartial = true;
+        drvNote('blocked', { goal: [goal.x, goal.z].map(n => +n.toFixed(1)) });
+        drvState.blockedFor = { x: to.x, z: to.z, at: performance.now() };
+        if (state.riding && !drvState.saidBlocked) { drvState.saidBlocked = true; state.speechBubble = 'The way is blocked. I will wait here rather than drive off the road.'; }
+        return [{ x: from.x, z: from.z }];
+      }
+      drvState.saidBlocked = false;
+      // A wheeled machine facing away from its way, with no room to turn where it stands: first to the
+      // nearest spot wide enough to turn in (ahead of it if there is one), and it turns round there
+      if (!me.tracked && out.length && state.riding) {
+        const w = out[0], d = Math.atan2(w.x - from.x, w.z - from.z) - (state.botRotY || 0), dd = Math.atan2(Math.sin(d), Math.cos(d));
+        if (Math.abs(dd) > 1.4 && !drvRoom(from.x, from.z, me)) {
+          const spot = drvTurnSpot(from, state.botRotY || 0, me);
+          if (spot) {
+            drvState.turnSpot = spot;
+            drvNote('turn-spot', { at: [spot.x, spot.z].map(n => +n.toFixed(1)) });
+            drvLastRoute = { from: { x: from.x, z: from.z }, goal: spot, pts: [spot], found: true, road: on, offroad: off, turnSpot: true };
+            return [spot];
+          }
+        }
+      }
       const ms = performance.now() - t0; drvStats.plans++; drvStats.ms += ms; drvStats.maxMs = Math.max(drvStats.maxMs, ms);
       drvLastRoute = { from: { x: from.x, z: from.z }, goal, pts: out.slice(), found, road: on, offroad: off };
       return out.length ? out : [{ x: goal.x, z: goal.z }];
     }
 let drvLastRoute = null;
+// Room to turn round here: a clear circle about half its length across, on the planner's grid
+function drvRoom(x, z, me) {
+      const grid = drvBuf.room;
+      if (!grid) return true;
+      const r = Math.max(1, me.len * 0.5 - me.half + 0.5), n = Math.ceil(r / PATH_CELL);
+      for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) {
+        if ((a * a + b * b) * PATH_CELL * PATH_CELL > r * r) continue;
+        const i = drvCell(x + a * PATH_CELL, z + b * PATH_CELL);
+        if (i < 0 || grid[i]) return false;
+      }
+      return true;
+    }
+// The nearest such spot it can reach, ahead of it rather than behind
+function drvTurnSpot(from, heading, me) {
+      const grid = drvBuf.blocked, C = PATH_COLS, N = C * PATH_ROWS, start = drvCell(from.x, from.z);
+      if (!grid || start < 0) return null;
+      const dist = new Float32Array(N).fill(-1), queue = [start];
+      dist[start] = 0;
+      const fx = Math.sin(heading), fz = Math.cos(heading);
+      let best = null, bestScore = Infinity;
+      for (let q = 0; q < queue.length; q++) {
+        const cur = queue[q], d = dist[cur];
+        if (d > 110) break;
+        const x = PATH_MIN_X + (cur % C + 0.5) * PATH_CELL, z = PATH_MIN_Z + (((cur / C) | 0) + 0.5) * PATH_CELL;
+        if (d > 4 && (q % 3 === 0)) {
+          const ahead = (x - from.x) * fx + (z - from.z) * fz >= 0;
+          const score = d * PATH_CELL + (ahead ? 0 : 40);
+          if (score < bestScore && drvRoom(x, z, me)) { best = { x, z }; bestScore = score; }
+        }
+        if (best && d * PATH_CELL > bestScore) break;
+        const c0 = cur % C, r0 = (cur / C) | 0;
+        for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nc = c0 + dc, nr = r0 + dr;
+          if (nc < 0 || nr < 0 || nc >= C || nr >= PATH_ROWS) continue;
+          const n = nr * C + nc;
+          if (grid[n] || dist[n] >= 0) continue;
+          dist[n] = d + 1; queue.push(n);
+        }
+      }
+      return best;
+    }
 if (typeof findPath === 'function') {
   const drvBaseFindPath = findPath;
   findPath = function (from, to) {
@@ -297,7 +366,7 @@ function drvClearBehind(p, heading, me) {
       if (now - drvBehind.at < 250) return drvBehind.ok;
       drvBehind.at = now;
       // (the ground widened a cell less than the planner's, so a machine already close to an edge may still back up)
-      const grid = drvTerrainWide(Math.max(0, Math.round((me.half - 0.25) / PATH_CELL) - 1));
+      const grid = drvTerrainWide(Math.max(0, Math.round((me.half - 0.25) / PATH_CELL)));
       const others = drvOtherVehicles(me), bx = -Math.sin(heading), bz = -Math.cos(heading);
       let ok = true;
       for (let d = me.len * 0.5; d <= me.len * 0.5 + (drvState.rev ? 2.5 : 5) && ok; d += 0.5) {
@@ -336,20 +405,33 @@ function drvStep(m, err, p, dist, dt) {
         if (!hold && typeof currentPathKey !== 'undefined') currentPathKey = '';
       } else S.holdSince = 0;
       if (me.tracked) return { rev: false, rateCap: 0.9, creep: 0, hold };
-      // A wheeled machine turns no tighter than its turning circle; a big turn is a three-point turn
-      // (a forward leg goes on until it has made some way or its front is stopped, then it may back up again)
-      const big = Math.abs(err) > 1.65;
-      const fwdDone = !S.fwdFrom || S.frontStuck || Math.hypot(p.x - S.fwdFrom.x, p.z - S.fwdFrom.z) > Math.min(4, me.len * 0.4);
-      if (!S.rev && big && dist > 2 && fwdDone && drvClearBehind(p, m.heading, me)) { S.rev = true; S.revFrom = { x: p.x, z: p.z }; S.revMax = me.len * 1.4; S.frontStuck = false; drvNote('reverse', { err: +err.toFixed(2) }); }
-      // stopped by the ground ahead on its way: back off a little and plan again
-      if (!S.rev && !big && S.frontStuck && drvClearBehind(p, m.heading, me)) { S.rev = true; S.revFrom = { x: p.x, z: p.z }; S.revMax = 3; S.frontStuck = false; drvNote('back-off'); if (typeof currentPathKey !== 'undefined') currentPathKey = ''; }
-      if (S.rev) {
-        const back = Math.hypot(p.x - S.revFrom.x, p.z - S.revFrom.z);
-        const why = (S.revMax > 3 && Math.abs(err) < 0.5) ? 'lined-up' : back > (S.revMax || me.len * 1.4) ? 'far' : !drvClearBehind(p, m.heading, me) ? 'behind-blocked:' + drvBehind.why : '';
-        if (why) { S.rev = false; S.fwdFrom = { x: p.x, z: p.z }; drvNote('forward', { back: +back.toFixed(1), why }); }
+      // At the spot chosen for turning round: plan again from here (it has room now)
+      if (S.turnSpot && Math.hypot(p.x - S.turnSpot.x, p.z - S.turnSpot.z) < 1.6) { S.turnSpot = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; drvNote('at-turn-spot'); }
+      // A wheeled machine turns no tighter than its turning circle. A big change of direction is a
+      // many-point turn: short legs forward and back, each ending before its leading end would leave clear
+      // ground (the planner's grid, widened by half its width), turning the same way on every leg.
+      const big = Math.abs(err) > 1.4;
+      if (!S.turning && big && dist > 2) { S.turning = true; S.rev = false; S.legs = 0; S.legFrom = { x: p.x, z: p.z }; drvNote('turn-start', { err: +err.toFixed(2) }); }
+      if (S.turning) {
+        if (Math.abs(err) < 0.45 || dist < 1.5) { S.turning = false; S.rev = false; drvNote('turn-done', { legs: S.legs }); }
+        else {
+          const leg = Math.hypot(p.x - S.legFrom.x, p.z - S.legFrom.z);
+          if (leg > 3.2 || drvLegBlocked(p, m.heading, me, S.rev)) {
+            S.rev = !S.rev; S.legs++; S.legFrom = { x: p.x, z: p.z };
+            drvNote(S.rev ? 'reverse-leg' : 'forward-leg', { leg: +leg.toFixed(1) });
+            if (S.legs > 30) { S.turning = false; S.rev = false; drvNote('turn-gave-up'); if (typeof walkGiveUp === 'function') walkGiveUp('no-room-to-turn'); }
+          }
+        }
       }
-      if (!big && !S.rev) S.fwdFrom = null;
-      return { rev: S.rev, rateCap: Math.max(big ? 0.4 : 0.1, m.speed) / me.turnR, creep: big && !S.rev ? 1.0 : 0, hold };
+      return { rev: !!(S.turning && S.rev), rateCap: Math.max(S.turning ? 0.7 : 0.1, m.speed) / me.turnR, creep: S.turning ? 0.9 : 0, hold: hold || (S.turning && drvLegBlocked(p, m.heading, me, S.rev)) };
+    }
+// The leading end (front, or back when reversing) within half a metre of leaving clear ground
+function drvLegBlocked(p, heading, me, rev) {
+      const grid = drvBuf.room;
+      if (!grid) return false;
+      const s = rev ? -1 : 1, d = me.len * 0.5 + 0.5;
+      const i = drvCell(p.x + Math.sin(heading) * d * s, p.z + Math.cos(heading) * d * s);
+      return i < 0 || grid[i] === 1;
     }
 // Would this piece of movement put its leading end onto ground it must not drive on? (It may always
 // move off such ground: only a step from good ground onto bad is refused.)

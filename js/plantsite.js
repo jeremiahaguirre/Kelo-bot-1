@@ -373,7 +373,7 @@ aggregatePlantObstacles = function () {
       });
       // the weighbridge's scale house, the office and the washout's tank
       const P = SITE.plants;
-      out.push({ x: P.office.x, z: P.office.z, r: 3.6 }, { x: P.weighbridge.x, z: P.weighbridge.z - 6.4, r: 2.2 }, { x: P.washout.x + 6, z: P.washout.z, r: 2.4 });
+      out.push({ x: P.office.x, z: P.office.z, r: 3.6 }, { x: P.weighbridge.x, z: P.weighbridge.z - 8.8, r: 2.6 }, { x: P.washout.x + 6, z: P.washout.z, r: 2.4 });
       return out;
     };
 // The Map tab: each plant's solids as footprints
@@ -411,9 +411,9 @@ buildAggregatePlantGround = function () {
       k.box(M.concrete, W.l + 1.2, 0.3, W.w + 1.2, W.x, y + 0.02, W.z, 'Weighbridge pit (concrete)');
       k.box(M.galv, W.l, 0.08, W.w, W.x, y + 0.15, W.z, 'Weighbridge deck (18 m, 60 t)');
       for (let x = W.x - W.l / 2 + 1.6; x < W.x + W.l / 2; x += 3.2) k.box(M.dark, 0.12, 0.02, W.w, x, y + 0.2, W.z, 'Weighbridge deck plate joint');
-      k.box(M.cabin, 5, 2.6 * PU, 3.6, W.x, y + 1.3 * PU, W.z - 6.4, 'Scale house');
-      k.box(M.dark, 5.4, 0.2, 4, W.x, y + 2.6 * PU + 0.1, W.z - 6.4, 'Scale house roof');
-      k.box(M.glass, 3, 1.2 * PU, 0.08, W.x, y + 1.6 * PU, W.z - 4.56, 'Scale house window (over the weighbridge)');
+      k.box(M.cabin, 5, 2.6 * PU, 3.6, W.x, y + 1.3 * PU, W.z - 8.8, 'Scale house');
+      k.box(M.dark, 5.4, 0.2, 4, W.x, y + 2.6 * PU + 0.1, W.z - 8.8, 'Scale house roof');
+      k.box(M.glass, 3, 1.2 * PU, 0.08, W.x, y + 1.6 * PU, W.z - 6.96, 'Scale house window (over the weighbridge)');
       const readout = makeSignMesh('00.0 t', { bg: '#111827', fg: '#f87171', width: 3.0, height: 1.0 });
       readout.position.set(W.x + W.l / 2 + 2, y + 3.2, W.z - 4.2); readout.userData.plantLabel = 'Weighbridge display';
       g.add(readout);

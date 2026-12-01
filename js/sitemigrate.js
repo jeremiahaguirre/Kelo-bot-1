@@ -63,7 +63,13 @@ function siteMigrate() {
       const jobEdits = new Set(tasks.filter(t => t && t.kind === 'roadwork' && t.data && t.data.editId).map(t => t.data.editId));
       const edits = Array.isArray(state.worldEdits) ? state.worldEdits : [];
       const keep = edits.filter(e => e && (e.pro || e.runway || jobEdits.has(e.id)));
-      keep.forEach(e => { if (e.runway) ['z', 'toZ'].forEach(k => { if (Number.isFinite(e[k])) e[k] = siteRunwayZ(e[k]); }); });
+      keep.forEach(e => {
+        if (!e.runway) return;
+        // (the runway's own edit gets the same strip as its job: the new field's, at the same fractions)
+        if (typeof runwayStripGeometry === 'function') { const g = runwayStripGeometry(); Object.assign(e, { x: g.x, z: g.z, toX: g.toX, toZ: g.toZ, width: g.width }); }
+        else ['z', 'toZ'].forEach(k => { if (Number.isFinite(e[k])) e[k] = siteRunwayZ(e[k]); });
+        r.moved.runwayEdit = { prog: e.prog, stage: e.stage, surface: e.surface };
+      });
       r.kept.jobEdits = keep.length;
       r.reset.landscaping = edits.length - keep.length;
       state.worldEdits = keep;

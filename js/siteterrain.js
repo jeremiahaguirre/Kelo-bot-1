@@ -29,7 +29,7 @@ function siteHillRise(d) {
       // (a soft start so the foot of the slope doesn't show as a crease)
       const soft = d < 12 ? d * d / 24 : d - 6;
       if (d <= T.footDepth) return soft * T.footGrade;
-      return (T.footDepth - 6) * T.footGrade + Math.pow(d - T.footDepth, 1.25) * T.mountainK;
+      return (T.footDepth - 6) * T.footGrade + Math.min(150, Math.pow(d - T.footDepth, 1.18) * T.mountainK);
     }
 
 // The ground before anything is built or dug: valley floor, foothills, mountains and the lake bed

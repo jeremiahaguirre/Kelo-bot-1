@@ -819,6 +819,9 @@ function buildOuterLands3D() {
             let r = Math.random() * area, f = boxes[0];
             for (const b of boxes) { const a = (b.maxX - b.minX) * (b.maxZ - b.minZ); if (r < a) { f = b; break; } r -= a; }
             x = f.minX + Math.random() * (f.maxX - f.minX); z = f.minZ + Math.random() * (f.maxZ - f.minZ);
+            // (ragged, natural edges: thinning out over the last 30 units, with a wavy line)
+            const edge = Math.min(x - f.minX, f.maxX - x, z - f.minZ, f.maxZ - z) + 10 * Math.sin(x * 0.05 + z * 0.07);
+            if (edge < 30 && Math.random() > Math.max(0, edge) / 30) continue;
           } else {
             x = SITE.valley.minX + Math.random() * (SITE.valley.maxX - SITE.valley.minX); z = SITE.valley.minZ + Math.random() * (SITE.valley.maxZ - SITE.valley.minZ);
           }
@@ -827,7 +830,7 @@ function buildOuterLands3D() {
           const y = outerTerrainHeight(x, z);
           if (y < 0.5 || y > 34) continue;
           if (k % 4 === 0 && y < 7) continue;   // the open meadows stay open
-          spots.push([x, y - 0.2, z, 0.9 + Math.random() * 0.8, Math.random() * 6.28, Math.random()]);
+          spots.push([x, y - 0.4, z, 2.6 + Math.random() * 2.6, Math.random() * 6.28, Math.random()]);   // (real firs: 13-27 m)
         }
         buildDistantForest(spots);
         buildMeadowTrees3D();   // (map 2026: broadleaf clumps on the open meadows, js/siteterrain.js)
@@ -933,8 +936,8 @@ function buildFarLands3D(material) {
       };
       // (a line exactly on the outer lands' edges, so the seam is at true height; finer only where the
       // field blends into the hills and along the coast)
-      const xs = lines(F.minX, F.maxX, 60, 6, [[R.minX - b - 6, R.minX + 6], [R.maxX - 6, R.maxX + b + 6], [SITE.valley.minX, SITE.valley.minX], [SITE.valley.maxX, SITE.valley.maxX]]);
-      const zs = lines(F.minZ, F.maxZ, 60, 6, [[R.minZ - b - 6, R.minZ + 6], [R.maxZ - b - 6, R.maxZ + 6], [SITE.valley.minZ, SITE.valley.minZ], [-10, F.maxZ]]);
+      const xs = lines(F.minX, F.maxX, 60, 6, [[R.minX - b - 6, R.minX + 6], [R.maxX - 6, R.maxX + b + 6], [SITE.valley.minX - 200, SITE.valley.minX], [SITE.valley.maxX, SITE.valley.maxX + 200]]);
+      const zs = lines(F.minZ, F.maxZ, 60, 6, [[R.minZ - b - 6, R.minZ + 6], [R.maxZ - b - 6, R.maxZ + 6], [SITE.valley.minZ - 200, SITE.valley.minZ], [-10, F.maxZ]]);
       const under = (x, z) => siteInBox(SITE.valley, x, z, -3) || inRectXZ(NORTH_PATCH, x, z, 3) || islandContains(x, z);
       // (sunk well down where a finer mesh covers it: a 60-unit cell between a sunken point in the pass or
       // the yard and a high ridge point would otherwise slope up through the pass, the gap between the

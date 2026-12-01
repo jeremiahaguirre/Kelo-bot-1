@@ -25,7 +25,7 @@ const SITE = {
     eastFoot: 640,                     // low hills past the farm (x)
     footGrade: 1 / 7,                  // the foothills' grade
     footDepth: 150,                    // how far in they stay foothills before the mountains
-    mountainK: 0.32                    // the mountains' extra steepness past that
+    mountainK: 0.16                    // the mountains' extra rise past that (about 1:3 at first, capped)
   },
   // Town (unchanged): the buildings and the streets between them; Kelo-1 doesn't build here
   town: { minX: -24.5, maxX: 19, minZ: -20.5, maxZ: 7.8 },

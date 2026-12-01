@@ -193,10 +193,9 @@ function flyPeople() {
 
 // --- Helicopter and balloon ----------------------------------------------------------------------------
 // They fly straight to where they are going (js/scene.js nextPathDirection). Their height now follows
-// whatever stands under them and ahead (FLY_LOOK units toward the target, the rotor disc or envelope wide):
+// one flight level per leg (below), over whatever stands under the whole way, the rotor disc or envelope wide:
 // never less than the cruise height, and FLY_CLEAR over the highest top. Forward flight waits while it is
 // still too low for what is just ahead (it climbs first).
-const FLY_LOOK = 30;
 // Rotor disc / envelope radius (units), and the steepest ground each may set down on
 const FLY_RADIUS = { helicopter: 5.4, balloon: 3.6 };   // (fallbacks: flyRadiusOf measures the model)
 const FLY_SLOPE = { helicopter: 0.18, balloon: 0.25 };
@@ -224,22 +223,27 @@ function flyTopDisc(x, z, r) {
     }
 // How high it must be (above the floor under it now): `here` for the next few units, `ahead` for the look
 // ahead; cached for a quarter second
-const flyNeedCache = new Map();
+// One flight level for each leg (planned when the target changes, like the airplane's floor): the highest
+// top under the rotor disc or envelope along the whole straight line to the target, plus FLY_CLEAR. It
+// climbs to it before going anywhere, cruises level, and comes straight down at the end. `here`/`ahead` are
+// that level above the floor under it now.
+const flyLevels = new Map();
 function flyNeed(v) {
-      const kind = flyKindOf(v), now = performance.now(), c = flyNeedCache.get(v.id);
-      if (c && now - c.at < 250) return c;
-      const riding = state.riding === v.id, P = riding ? state.botPos : { x: v.x, z: v.z }, T = riding && state.targetPos ? state.targetPos : P;
-      const floor = Math.max(getAnalyticalGroundHeight(P.x, P.z), WATER_LEVEL), r = flyRadiusOf(v), clear = FLY_CLEAR[kind] || 4;
-      const dx = T.x - P.x, dz = T.z - P.z, L = Math.hypot(dx, dz);
-      let here = flyTopDisc(P.x, P.z, r), ahead = here;
-      for (let d = 3; d <= Math.min(FLY_LOOK, L); d += 3) {
-        const t = flyTopDisc(P.x + dx / L * d, P.z + dz / L * d, r);
-        if (d <= 8) here = Math.max(here, t);
-        ahead = Math.max(ahead, t);
+      const kind = flyKindOf(v), riding = state.riding === v.id, P = riding ? state.botPos : { x: v.x, z: v.z }, T = riding && state.targetPos ? state.targetPos : P;
+      const floor = Math.max(getAnalyticalGroundHeight(P.x, P.z), WATER_LEVEL);
+      const key = `${T.x.toFixed(1)},${T.z.toFixed(1)}`;
+      let lv = flyLevels.get(v.id);
+      if (!lv || lv.key !== key) {
+        const r = flyRadiusOf(v), clear = FLY_CLEAR[kind] || 4, dx = T.x - P.x, dz = T.z - P.z, L = Math.hypot(dx, dz);
+        let top = flyTopDisc(P.x, P.z, r);
+        for (let d = 2; d < L; d += 2) top = Math.max(top, flyTopDisc(P.x + dx / L * d, P.z + dz / L * d, r));
+        top = Math.max(top, flyTopDisc(T.x, T.z, r));
+        lv = { key, level: top + clear, from: [+P.x.toFixed(1), +P.z.toFixed(1)] };
+        flyLevels.set(v.id, lv);
+        flyNote('level', { id: v.id, to: key, level: +lv.level.toFixed(1), len: Math.round(L) });
       }
-      const out = { at: now, here: here + clear - floor, ahead: ahead + clear - floor };
-      flyNeedCache.set(v.id, out);
-      return out;
+      const need = lv.level - floor;
+      return { here: need, ahead: need };
     }
 if (typeof airAltitude === 'function') {
   const flyBaseAltitude = airAltitude;

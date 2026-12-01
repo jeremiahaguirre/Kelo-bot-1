@@ -1484,6 +1484,7 @@ function freshWorldReset() {
       fresh('worldUpgrades', []);
       fresh('plantings', []);
       fresh('digSites', []);
+      fresh('quarry', null);   // (map 2026: the quarry is a build on the map too)
       if (typeof farmDefaultState === 'function') state.farm = farmDefaultState();
       // Plans that pointed at those builds would now point at nothing, so they go too
       if (state.agenda && Array.isArray(state.agenda.tasks)) {

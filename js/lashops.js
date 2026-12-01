@@ -317,3 +317,23 @@ window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
       try { if (state.la && state.la.wearing && Object.keys(state.la.wearing).length) laDressKelo(); } catch (e) {}
       setInterval(() => { try { if ((state.la && state.la.wearing && Object.keys(state.la.wearing).length) || laDressed.group) laDressKelo(); } catch (e) {} }, 3000);
     }, 2000));
+
+// One warm light that goes into whichever room he is in (rooms are lit from their ceilings): always in
+// the LA world so the count of lights never changes (no shader rebuilds), off while he is outdoors
+function laInteriorLight(shop) {
+      const W = laWorld;
+      if (!W) return;
+      if (!W.roomLight) {
+        W.roomLight = new THREE.PointLight(0xfff1dc, 0, 46, 1.1);
+        W.roomLight.layers.enable(LA_LAYER);
+        W.group.add(W.roomLight);
+      }
+      const L = W.roomLight;
+      if (!shop) { L.intensity = 0; return; }
+      const r = (W.roofs || []).find(x => x.group === (shop.g || shop.frame));
+      const D = r && r.D ? r.D : 14, H = shop.H || (r && r.H) || 6;
+      const c = laShopToLocal(shop, 0, -D / 2);
+      L.position.set(c.x, Math.max(3.5, H - 1.2), c.z);
+      L.intensity = 90;
+    }
+LA_BUILDERS.push(function laRoomLight(W) { W.roomLight = new THREE.PointLight(0xfff1dc, 0, 46, 1.1); W.group.add(W.roomLight); });

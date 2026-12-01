@@ -4,7 +4,7 @@
 //   - Two wide work bays in the vehicle yard for the dump truck and the excavator (they work in the valley
 //     most): side by side, noses east toward the open ground and Workshop Road, 5.3 units apart.
 //   - The Machine Park in the north yard: two rows of bays 6.4 units apart for the road machines (dozer,
-//     grader, rollers, paver, the mixer), noses north, inside the route planner's grid (x <= 86): three bays
+//     grader, rollers, paver, the mixer), noses south toward the apron (they drive straight out), inside the route planner's grid (x <= 86): three bays
 //     on the North Apron's north side (x 64-86) and two west of the taxiway reserve (x -2..12). The apron and
 //     the open yard are in front of them to turn in. Overflow for the yard bays too.
 //   - Small vehicles keep the old yard bays, except one that a parked heavy machine now covers.
@@ -13,7 +13,7 @@
 //   - Old saves: a heavy machine left on an old bay is moved to its new bay once (state.machineParkV).
 
 const MACHINE_PARK = [{ x0: 63, x1: 85, z0: -171, z1: -151 }, { x0: -3, x1: 12, z0: -171, z1: -151 }];
-const MACHINE_PARK_BAYS = [[67, -161, Math.PI / 2], [73.4, -161, Math.PI / 2], [79.8, -161, Math.PI / 2], [1.6, -161, Math.PI / 2], [8, -161, Math.PI / 2]];
+const MACHINE_PARK_BAYS = [[67, -161, -Math.PI / 2], [73.4, -161, -Math.PI / 2], [79.8, -161, -Math.PI / 2], [1.6, -161, -Math.PI / 2], [8, -161, -Math.PI / 2]];
 const YARD_HEAVY_BAYS = [[25.6, -4.4, 0], [25.6, 0.9, 0]];
 const PARK_HEAVY = new Set(['truck', 'excavator', 'dozer', 'grader', 'soilroller', 'tandemroller', 'paver', 'mixer']);
 const PARK_VALLEY = new Set(['truck', 'excavator']);

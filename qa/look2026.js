@@ -37,10 +37,18 @@ const path = require('path'), fs = require('fs');
     ['street', 11, [3.5, -8.2, -1.2], [12.5, 2.6, -4.2, -6, 1.6, -9.5]],
     ['meadow', 10, [-31, -2, 2.4], [-22, 8, 7, -36, 0.5, -6]],
     ['shore', 9.5, [-7, 6.8, 0.6], [-15, 3, 15, 4, 0.6, 4]],
-    ['golden', 20.4, [3.5, -7.4, -1.2], [16, 3.4, -5.5, -14, 2.6, -9.5]]
+    ['golden', 20.4, [3.5, -7.4, -1.2], [16, 3.4, -5.5, -14, 2.6, -9.5]],
+    ['night', 22.6, [3.5, -7.4, -1.2], [16, 3.4, -5.5, -14, 2.6, -9.5]],
+    ['lake', 19.6, [-7, 6.8, 0.6], [8, 3.5, 34, -4, 3, -8]],
+    ['storeout', 10.5, [7.5, -10.4, 0.4], [17.5, 3.4, -4.6, 9.6, 1.6, -14.9]],
+    ['storein', 10.5, [9.0, -14.4, 2.8], [9.9, 2.6, -11.6, 9.4, 1.0, -17.2]],
+    ['cafe', 16.5, [-12.2, 9.2, 0.8], [-9, 3.0, 12, -16.8, 1.6, 5.5]],
+    ['postoffice', 11.5, [14.6, 7.6, -0.6], [18, 3.2, 9.5, 11.1, 1.6, 1.2]],
+    ['house', 15.5, [-7.5, -11.5, 0.5], [-2.5, 3.4, -5.5, -9.5, 1.8, -15.2]]
   ];
+  const EXTRA = ['night', 'lake', 'storeout', 'storein', 'cafe', 'postoffice', 'house'];
   for (const [name, hour, bot, cam] of V) {
-    if (only && !only.includes(name)) continue;
+    if (only ? !only.includes(name) : EXTRA.includes(name)) continue;
     await setHour(hour); await placeBot(...bot); await look(...cam); await take(name);
   }
   if (!only || only.includes('workshop')) {

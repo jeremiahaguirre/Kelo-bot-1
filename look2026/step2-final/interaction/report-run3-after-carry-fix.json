@@ -1,0 +1,53 @@
+{
+ "putaway": {
+  "result": true,
+  "shelf": {
+   "overlaps": [],
+   "floating": [],
+   "sunk": [],
+   "items": 2
+  }
+ },
+ "fetch": {
+  "got": "claw hammer",
+  "carrying": null
+ },
+ "putback": {
+  "result": false,
+  "shelf": {
+   "overlaps": [],
+   "floating": [],
+   "sunk": [],
+   "items": 2
+  },
+  "outCopies": 0
+ },
+ "netnode": false,
+ "cafe": true,
+ "sampler": {
+  "samples": 88,
+  "handoffSamples": 21,
+  "carriedSamples": 16,
+  "maxHandGap": 0.67,
+  "floating": [
+   {
+    "gap": 0.67,
+    "item": "tape measure",
+    "title": "Putting away 2 things"
+   },
+   {
+    "gap": 0.37,
+    "item": "tape measure",
+    "title": "Putting away 2 things"
+   },
+   {
+    "gap": 0.25,
+    "item": "claw hammer",
+    "title": "Putting the claw hammer back"
+   }
+  ],
+  "floatingCount": 3,
+  "walls": [],
+  "wallCount": 0
+ }
+}

@@ -1,0 +1,6 @@
+shot before tools
+shot before belongings
+shot before bigitem
+dumped [["sc1","moon lamp",0],["sc2","Cracked wicker basket",1],["sc3","Bent burner frame",2],["sc4","reading glasses",3],["sc5","teddy bear",4],["sc6","drill press",5],["sc7","MIG welder",6],["sc8","welding helmet",7],["sc9","tape measure",8],["sc10","socket wrench set",9],["sc11","claw hammer",10]]
+in the save: {"storeCopies":11,"tools":["claw hammer","socket wrench set","tape measure","welding helmet","MIG welder","drill press"],"toys":1,"belongings":4}
+page errors: none

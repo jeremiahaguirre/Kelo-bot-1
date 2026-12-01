@@ -1,0 +1,7 @@
+loaded {"copies":[["sc1","moon lamp",0,false],["sc2","Cracked wicker basket",1,false],["sc3","Bent burner frame",2,false],["sc4","reading glasses",3,false],["sc5","teddy bear",4,false],["sc6","drill press",5,false],["sc7","MIG welder",6,false],["sc8","welding helmet",7,false],["sc9","tape measure",8,false],["sc10","socket wrench set",9,false],["sc11","claw hammer",10,false]],"ids":11,"look":[["moon lamp",2,2],["Cracked wicker basket",12,12],["Bent burner frame",7,7],["reading glasses",7,7],["teddy bear",14,14],["drill press",10,10],["MIG welder",7,7],["welding helmet",8,8],["tape measure",4,4],["socket wrench set",3,3],["claw hammer",5,5]],"tools":["claw hammer","socket wrench set","tape measure","welding helmet","MIG welder","drill press"],"designs":["moon lamp"]}
+shot after tools
+shot after belongings
+shot after bigitem
+RESULT {"copies":11,"uniqueIds":11,"allNewLook":true,"notNew":[],"reload1Same":true,"reload2Same":true}
+page errors: none
+ITEMSAVE2_DONE

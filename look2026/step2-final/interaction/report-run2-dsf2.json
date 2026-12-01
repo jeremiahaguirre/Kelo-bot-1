@@ -1,0 +1,58 @@
+{
+ "putaway": {
+  "result": null,
+  "shelf": {
+   "overlaps": [],
+   "floating": [],
+   "sunk": [],
+   "items": 2
+  }
+ },
+ "fetch": {
+  "got": "claw hammer",
+  "carrying": "claw hammer"
+ },
+ "putback": {
+  "result": false,
+  "shelf": {
+   "overlaps": [],
+   "floating": [],
+   "sunk": [],
+   "items": 1
+  },
+  "outCopies": 1
+ },
+ "netnode": true,
+ "cafe": true,
+ "sampler": {
+  "samples": 44,
+  "handoffSamples": 25,
+  "carriedSamples": 10,
+  "maxHandGap": 1.56,
+  "floating": [
+   {
+    "gap": 1.56,
+    "item": "claw hammer",
+    "title": "Putting away 2 things"
+   },
+   {
+    "gap": 0.24,
+    "item": "claw hammer",
+    "title": "Putting away 2 things"
+   },
+   {
+    "gap": 0.73,
+    "item": "tape measure",
+    "title": "Putting away 2 things"
+   },
+   {
+    "gap": 0.32,
+    "item": "claw hammer",
+    "title": "Grabbing the claw hammer from the Storehouse"
+   }
+  ],
+  "floatingCount": 4,
+  "walls": [],
+  "wallCount": 0
+ }
+}

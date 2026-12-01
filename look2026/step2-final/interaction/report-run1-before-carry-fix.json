@@ -1,0 +1,97 @@
+{
+ "putaway": {
+  "result": true,
+  "shelf": {
+   "overlaps": [],
+   "floating": [],
+   "sunk": [],
+   "items": 2
+  }
+ },
+ "fetch": {
+  "got": "claw hammer",
+  "carrying": null
+ },
+ "putback": {
+  "result": false,
+  "shelf": {
+   "overlaps": [],
+   "floating": [],
+   "sunk": [],
+   "items": 2
+  },
+  "outCopies": 0
+ },
+ "netnode": true,
+ "cafe": true,
+ "sampler": {
+  "samples": 113,
+  "carriedSamples": 29,
+  "maxHandGap": 0.8,
+  "floating": [
+   {
+    "gap": 0.57,
+    "item": "claw hammer",
+    "title": "Putting away 2 things"
+   },
+   {
+    "gap": 0.42,
+    "item": "claw hammer",
+    "title": "Putting away 2 things"
+   },
+   {
+    "gap": 0.4,
+    "item": "claw hammer",
+    "title": "Putting away 2 things"
+   },
+   {
+    "gap": 0.24,
+    "item": "claw hammer",
+    "title": "Putting away 2 things"
+   },
+   {
+    "gap": 0.35,
+    "item": "claw hammer",
+    "title": "Putting away 2 things"
+   },
+   {
+    "gap": 0.24,
+    "item": "claw hammer",
+    "title": "Putting away 2 things"
+   },
+   {
+    "gap": 0.3,
+    "item": "claw hammer",
+    "title": "Putting away 2 things"
+   },
+   {
+    "gap": 0.8,
+    "item": "tape measure",
+    "title": "Putting away 2 things"
+   },
+   {
+    "gap": 0.74,
+    "item": "tape measure",
+    "title": "Putting away 2 things"
+   },
+   {
+    "gap": 0.78,
+    "item": "tape measure",
+    "title": "Putting away 2 things"
+   },
+   {
+    "gap": 0.19,
+    "item": "tape measure",
+    "title": "Putting away 2 things"
+   },
+   {
+    "gap": 0.66,
+    "item": "claw hammer",
+    "title": "Putting the claw hammer back"
+   }
+  ],
+  "floatingCount": 17,
+  "walls": [],
+  "wallCount": 0
+ }
+}

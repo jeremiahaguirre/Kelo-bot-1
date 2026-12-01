@@ -1353,9 +1353,9 @@ function initAggregatePlant3D() {
         if (typeof perfWatchBuilding === 'function') {
           perfWatchBuilding({
             key: 'plant-' + kind,
-            center: () => new THREE.Vector3(o.x, 4, o.z),
-            radius: 8,
-            forced: () => (typeof plantBusyWith === 'function' && plantBusyWith() === kind && Math.hypot(camera.position.x - o.x, camera.position.z - o.z) < 70),
+            center: () => new THREE.Vector3(o.x, 10, o.z - 12),
+            radius: 30,   // (map 2026: the plants are real size, js/plantsite.js)
+            forced: () => (typeof plantBusyWith === 'function' && plantBusyWith() === kind && Math.hypot(camera.position.x - o.x, camera.position.z - o.z) < 160),
             show: near => showPlantDetail(kind, near),
             tick: near => { if (near) updatePlantViz(kind); if (kind === 'batch') plantTrucksTick(); }
           });

@@ -187,6 +187,7 @@ function gradeFrame(now) {
             here = getAnalyticalGroundHeight(bx, bz) - (e.grade.h0 + (e.grade.h1 - e.grade.h0) * f);
           }
         }
+        if (d.demo) mode = d.demo;            // (a set mode, for showing the controls)
         d.mode = mode;
         // The operator's small lift corrections, every few seconds, not continuously
         if (mode === 'cut' && now - d.adjAt > 3200) { d.adjAt = now; d.adj = Math.max(-0.12, Math.min(0.12, here * 0.6)); }

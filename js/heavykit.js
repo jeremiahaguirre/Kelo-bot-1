@@ -145,7 +145,7 @@ function hvMat(key) {
           m = S({ color: col || 0x3b3f46, roughness: 0.8, metalness: 0.05 });
           break;
         case 'glass':
-          m = S({ color: 0x9fb4c4, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.26, envMapIntensity: 1.8, side: THREE.DoubleSide, depthWrite: false });
+          m = S({ color: 0xffffff, map: hvGlassDirt(), roughness: 0.05, metalness: 0.1, transparent: true, opacity: 1, envMapIntensity: 1.8, side: THREE.DoubleSide, depthWrite: false });
           break;
         case 'mirror':
           m = S({ color: 0xdfe6ec, roughness: 0.03, metalness: 1 });
@@ -169,6 +169,29 @@ function hvMat(key) {
       m.name = 'hv-' + key;
       hvMats[k] = m;
       return m;
+    }
+
+// Cab glass: a faint blue-grey tint, dust thicker toward the bottom and the corners, a cleaner arc where the
+// wiper sweeps (alpha carries the tint and the dirt; the material's opacity is 1)
+let hvGlassTex = null;
+function hvGlassDirt() {
+      if (hvGlassTex) return hvGlassTex;
+      const N = 256, c = document.createElement('canvas'); c.width = c.height = N;
+      const g = c.getContext('2d');
+      g.fillStyle = 'rgba(150,175,192,0.2)'; g.fillRect(0, 0, N, N);
+      let seed = 99; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      for (let i = 0; i < 1400; i++) {
+        const x = rnd() * N, y = rnd() * N, edge = Math.max(y / N, Math.abs(x / N - 0.5) * 1.6), a = 0.05 + 0.25 * Math.pow(edge, 2.5) * rnd();
+        g.fillStyle = `rgba(120,100,78,${a.toFixed(3)})`; g.beginPath(); g.arc(x, y, 1 + rnd() * 4 * edge, 0, Math.PI * 2); g.fill();
+      }
+      const grad = g.createLinearGradient(0, N * 0.72, 0, N); grad.addColorStop(0, 'rgba(110,92,70,0)'); grad.addColorStop(1, 'rgba(110,92,70,0.45)');
+      g.fillStyle = grad; g.fillRect(0, 0, N, N);
+      g.globalCompositeOperation = 'destination-out'; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = N * 0.3;
+      g.beginPath(); g.arc(N * 0.5, N * 1.02, N * 0.55, Math.PI * 1.12, Math.PI * 1.88); g.stroke();
+      g.globalCompositeOperation = 'source-over';
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      hvGlassTex = t;
+      return t;
     }
 
 // --- The decal atlas: hazard stripes, grilles, tread plate, lettering, labels, reflective tape ---------
@@ -295,14 +318,14 @@ function hvRailGeos(points, h, r = 0.022) {
 
 // --- Collecting parts and merging them per material ------------------------------------------------
 const _hvM = new THREE.Matrix4(), _hvQ = new THREE.Quaternion(), _hvE = new THREE.Euler(), _hvS = new THREE.Vector3(), _hvP = new THREE.Vector3();
-function hvParts() {
-      const list = [];
+function hvParts(scale = HV_U) {
+      const list = [], U = scale;
       const P = {
         list,
         // add a geometry authored in metres at (x, y, z) metres, rotated (rx, ry, rz), scaled
         add(geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
           _hvE.set(rx, ry, rz); _hvQ.setFromEuler(_hvE);
-          _hvM.compose(_hvP.set(x * HV_U, y * HV_U, z * HV_U), _hvQ, _hvS.set(sx * HV_U, sy * HV_U, sz * HV_U));
+          _hvM.compose(_hvP.set(x * U, y * U, z * U), _hvQ, _hvS.set(sx * U, sy * U, sz * U));
           list.push({ geo, mat, m: _hvM.clone() });
           return P;
         },

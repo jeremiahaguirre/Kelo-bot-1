@@ -367,7 +367,7 @@ function farmGroundColour(c, x, y, z) {
     }
 function farmSinkOldGround() {
       const C = farmCoverage(), m = 4;
-      const meshes = [typeof farLandsMesh !== 'undefined' ? farLandsMesh : null, typeof northPatchMesh !== 'undefined' ? northPatchMesh : null, scene.getObjectByName('outerLands')].filter(Boolean);
+      const meshes = [typeof farLandsMesh !== 'undefined' ? farLandsMesh : null, typeof northPatchMesh !== 'undefined' ? northPatchMesh : null, ...(typeof siteValleyMeshes === 'function' ? siteValleyMeshes() : [scene.getObjectByName('outerLands')])].filter(m => m && m.geometry);
       meshes.forEach(mesh => {
         if (farmSunk.has(mesh)) return;
         const pos = mesh.geometry.attributes.position;
@@ -401,7 +401,7 @@ function farmBuildGround() {
       const C = farmCoverage();
       const xs = farmGroundLines(C.minX, C.maxX, Math.min(S.minX, S.id === 'west' ? S.minX : 100) - FARM_BLEND - 4, Math.max(S.maxX, S.id === 'west' ? -100 : 0) + FARM_BLEND + 4);
       const zs = farmGroundLines(C.minZ, C.maxZ, S.minZ - FARM_BLEND - 4, C.maxZ);
-      const mat = (scene.getObjectByName('outerLands') || {}).material || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+      const mat = (typeof siteValleyMaterial !== 'undefined' && siteValleyMaterial) || (scene.getObjectByName('outerLands') || {}).material || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
       const mesh = groundGridMesh(xs, zs, (x, z) => getAnalyticalGroundHeight(x, z), farmGroundColour, mat);
       mesh.name = 'farmGround';
       mesh.userData.farm = true;

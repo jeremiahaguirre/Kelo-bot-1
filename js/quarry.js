@@ -78,27 +78,37 @@ function quarryCutAt(x, z, natural) {
     }
 // The valley mesh round the quarry is redrawn when its ground changes
 function siteRefreshValley(box) {
-      const mesh = typeof scene !== 'undefined' && scene && scene.getObjectByName('outerLands');
-      if (!mesh) return;
-      const pos = mesh.geometry.attributes.position, col = mesh.geometry.attributes.color, c = new THREE.Color();
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), z = pos.getZ(i);
-        if (x < box.minX || x > box.maxX || z < box.minZ || z > box.maxZ) continue;
-        const y = getAnalyticalGroundHeight(x, z);
-        pos.setY(i, y);
-        siteLandColour(c, x, y, z);
-        const cut = quarryNaturalNoCut(x, z) - siteNaturalHeight(x, z);
-        if (cut > 0.3) {
-          // a fresh rock face where the cut stands steep, crushed stone on the benches and the floor
-          const steep = Math.max(Math.abs(getAnalyticalGroundHeight(x + 1.5, z) - y), Math.abs(getAnalyticalGroundHeight(x, z + 1.5) - y)) / 1.5;
-          if (steep > 0.8) c.setHex(0x7d756a).lerp(new THREE.Color(0x5e5850), Math.abs(Math.sin(y * 2.1 + x * 0.3)) * 0.6);   // (horizontal bands: the rock's beds)
-          else c.setHex(0xa39c90).lerp(new THREE.Color(0x8a8378), Math.abs(Math.sin(x * 0.7 + z * 1.1)) * 0.5);
+      const meshes = typeof siteValleyMeshes === 'function' ? siteValleyMeshes() : [];
+      const c = new THREE.Color();
+      meshes.forEach(mesh => {
+        const g = mesh.geometry, pos = g.attributes.position, col = g.attributes.color, G = g.userData.siteGrid;
+        if (!G || !g.boundingSphere) return;
+        const S = g.boundingSphere;
+        if (S.center.x + S.radius < box.minX || S.center.x - S.radius > box.maxX || S.center.z + S.radius < box.minZ || S.center.z - S.radius > box.maxZ) return;
+        let changed = false;
+        for (let i = 0; i < G.n; i++) {
+          const x = pos.getX(i), z = pos.getZ(i);
+          if (x < box.minX || x > box.maxX || z < box.minZ || z > box.maxZ) continue;
+          const y = getAnalyticalGroundHeight(x, z);
+          pos.setY(i, y);
+          siteLandColour(c, x, y, z);
+          const cut = quarryNaturalNoCut(x, z) - siteNaturalHeight(x, z);
+          if (cut > 0.3) {
+            // a fresh rock face where the cut stands steep, crushed stone on the benches and the floor
+            const steep = Math.max(Math.abs(getAnalyticalGroundHeight(x + 1.5, z) - y), Math.abs(getAnalyticalGroundHeight(x, z + 1.5) - y)) / 1.5;
+            if (steep > 0.8) c.setHex(0x7d756a).lerp(new THREE.Color(0x5e5850), Math.abs(Math.sin(y * 2.1 + x * 0.3)) * 0.6);   // (horizontal bands: the rock's beds)
+            else c.setHex(0xa39c90).lerp(new THREE.Color(0x8a8378), Math.abs(Math.sin(x * 0.7 + z * 1.1)) * 0.5);
+          }
+          col.setXYZ(i, c.r, c.g, c.b);
+          changed = true;
         }
-        col.setXYZ(i, c.r, c.g, c.b);
-      }
-      pos.needsUpdate = true; col.needsUpdate = true;
-      mesh.geometry.computeVertexNormals();
-      mesh.geometry.computeBoundingSphere();
+        if (!changed) return;
+        // (the skirt follows its edge)
+        G.border.forEach((k, j) => pos.setY(G.n + j, pos.getY(k) - G.drop));
+        pos.needsUpdate = true; col.needsUpdate = true;
+        g.computeVertexNormals();
+        g.computeBoundingSphere();
+      });
     }
 
 // --- 3D: stakes, the crusher, screens and stackers, stockpiles, the office and weighbridge ------------

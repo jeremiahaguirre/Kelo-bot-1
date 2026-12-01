@@ -771,27 +771,103 @@ function outerNaturalHeight(x, z) {
       return edge + (target - edge) * blend;
     }
 
+// Map 2026: the valley's ground (SITE.valley) in 120-unit tiles, each with three levels of detail: fine
+// cells near the camera (2 units on High, 3 on Medium, 4 on Low), 12-unit cells further out and 24-unit
+// cells far away (the runway gap and the west mountains start at 6). Each tile hides the cracks to its
+// neighbours with a skirt, and is culled when off screen. Every level is in world coordinates, so the
+// farm, the quarry and the railway can edit any of them (siteValleyMeshes).
+const SITE_TILE = 120;
+let siteValleyTiles = [], siteValleyMaterial = null;
+function siteValleyMeshes() { return siteValleyTiles.flatMap(t => t.levels); }
+function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt) {
+      const xs = rangeSteps(x0, x1, step), zs = rangeSteps(z0, z1, step), W = xs.length, H = zs.length, n = W * H;
+      // the grid, then a skirt: each border vertex again, a little lower
+      const border = [];
+      for (let q = 0; q < W; q++) border.push(q);
+      for (let r = 1; r < H; r++) border.push(r * W + W - 1);
+      for (let q = W - 2; q >= 0; q--) border.push((H - 1) * W + q);
+      for (let r = H - 2; r > 0; r--) border.push(r * W);
+      const total = n + border.length, pos = new Float32Array(total * 3), col = new Float32Array(total * 3), uv = new Float32Array(total * 2), c = new THREE.Color();
+      let i = 0;
+      for (const z of zs) for (const x of xs) {
+        const y = heightAt(x, z);
+        pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+        siteLandColour(c, x, y, z);
+        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+        uv[i * 2] = x / 20; uv[i * 2 + 1] = z / 20;
+        i++;
+      }
+      const drop = step * 0.8 + 1;
+      border.forEach((k, j) => {
+        const o = n + j;
+        pos[o * 3] = pos[k * 3]; pos[o * 3 + 1] = pos[k * 3 + 1] - drop; pos[o * 3 + 2] = pos[k * 3 + 2];
+        col[o * 3] = col[k * 3]; col[o * 3 + 1] = col[k * 3 + 1]; col[o * 3 + 2] = col[k * 3 + 2];
+        uv[o * 2] = uv[k * 2]; uv[o * 2 + 1] = uv[k * 2 + 1];
+      });
+      const idx = [];
+      for (let r = 0; r < H - 1; r++) for (let q = 0; q < W - 1; q++) { const a = r * W + q, b = a + W; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+      // skirt quads, both faces drawn by winding both ways (it is only ever glimpsed edge-on)
+      for (let j = 0; j < border.length; j++) {
+        const a = border[j], b = border[(j + 1) % border.length], a2 = n + j, b2 = n + (j + 1) % border.length;
+        idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setIndex(total > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+      geo.computeVertexNormals();
+      // (the skirt shares its edge's normal, so it lights like the ground above it)
+      const nr = geo.attributes.normal;
+      border.forEach((k, j) => nr.setXYZ(n + j, nr.getX(k), nr.getY(k), nr.getZ(k)));
+      geo.computeBoundingSphere();
+      geo.userData.siteGrid = { x0, z0, step, W, H, n, border, drop };
+      return geo;
+    }
+// Which level each tile shows: by its distance from the camera (checked a few times a second)
+function siteValleyLodTick() {
+      if (!camera || !siteValleyTiles.length) return;
+      const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y;
+      siteValleyTiles.forEach(t => {
+        const d = Math.hypot(Math.max(0, t.x0 - cx, cx - t.x1), Math.max(0, t.z0 - cz, cz - t.z1), Math.max(0, cy - 40) * 0.5);
+        const want = d < 150 ? 0 : d < 480 ? 1 : 2;
+        if (want === t.shown) return;
+        t.levels.forEach((m, k) => { m.visible = k === want; });
+        t.shown = want;
+      });
+    }
 function buildOuterLands3D() {
-      // Map 2026: one mesh over the whole valley (SITE.valley, js/sitedata.js): fine cells over the town's
-      // surroundings, the campus, the plants, the quarry and the lake shore (2 units on High, 3 on Medium,
-      // 4 on Low), coarser over the far east meadows, the west mountains and the runway's long gap
-      const lvl = typeof perfActiveLevel === 'function' ? perfActiveLevel() : 'balanced';
+      const lvl = typeof graphicsLevel !== 'undefined' && graphicsLevel ? graphicsLevel : 'balanced';
       const fine = lvl === 'high' ? 2 : lvl === 'fast' ? 4 : 3, V = SITE.valley;
-      const join = parts => [...new Set(parts.flatMap(([a, b, st]) => rangeSteps(a, b, st)))].sort((p, q) => p - q);
-      const xs = join([[V.minX, -336, 12], [-336, 300, fine], [300, V.maxX, 6]]);   // (lines on every multiple of 12, for the farm's mesh edges)
-      const zs = join([[V.minZ, -360, 10], [-360, V.maxZ, fine]]);
-      const size = 0;   // (the old 340-unit square's size; the sea below still measures from it)
-      const geo = groundGridMesh(xs, zs, (x, z) => {
+      const heightAt = (x, z) => {
         const inside = islandContains(x, z) || inRectXZ(NORTH_PATCH, x, z);
         // Under the island (and the north patch) it only matters at the seam; deeper in, it drops well below so holes and the pit stay open
         const nearSeam = islandContains(x, z) ? !islandContains(x, z, 3) : !inRectXZ(NORTH_PATCH, x, z, 3);
         return inside ? getAnalyticalGroundHeight(x, z) - (nearSeam ? 0.4 : 8) : getAnalyticalGroundHeight(x, z);
-      }, siteLandColour, null).geometry;
+      };
+      const size = 0;   // (the old 340-unit square's size; the sea below still measures from it)
       // The same textured ground as the island (js/realism.js), so the seam doesn't show
-      const outer = new THREE.Mesh(geo, terrainGroundMesh && terrainGroundMesh.material.userData.keloTerrain ? terrainGroundMesh.material : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+      siteValleyMaterial = terrainGroundMesh && terrainGroundMesh.material.userData.keloTerrain ? terrainGroundMesh.material : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+      const outer = new THREE.Group();
       outer.name = 'outerLands';
-      outer.receiveShadow = true;
+      outer.material = siteValleyMaterial;   // (older code reads the ground's material from here)
+      siteValleyTiles = [];
+      for (let x0 = V.minX; x0 < V.maxX; x0 += SITE_TILE) for (let z0 = V.minZ; z0 < V.maxZ; z0 += SITE_TILE) {
+        const x1 = Math.min(V.maxX, x0 + SITE_TILE), z1 = Math.min(V.maxZ, z0 + SITE_TILE);
+        const rough = z1 <= -360 || x1 <= -336;   // (the runway's long gap and the west mountains)
+        const steps = [rough ? 6 : fine, 12, 24];
+        const t = { x0, x1, z0, z1, shown: -1, levels: steps.map((st, k) => {
+          const m = new THREE.Mesh(siteValleyTileGeometry(x0, x1, z0, z1, st, heightAt), siteValleyMaterial);
+          m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = k === 2;
+          m.name = 'outerLands'; m.userData.siteTile = true; m.userData.lod = k;
+          outer.add(m);
+          return m;
+        }) };
+        siteValleyTiles.push(t);
+      }
       scene.add(outer);
+      siteValleyLodTick();
+      setInterval(() => { try { siteValleyLodTick(); } catch (e) {} }, 250);
       buildNorthPatch3D(outer.material);
       buildFarLands3D(outer.material);
 

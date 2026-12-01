@@ -107,7 +107,7 @@ function laBuildPier(W) {
       for (let i = 0; i < 5; i++) laBox(g, 2.4, 0.5, 0.6, deck, walk.a.x + 5 + i * 6.5, Y + 0.25, walk.b.z - 1.2);
       // The Ferris wheel on the square: two A-frames holding the axle, a lit rim and spokes that turn,
       // sixteen gondolas that hang level; a loading platform at the bottom
-      const wc = S(118, 742), R = 10.5, hang = 2.2, hubY = Y + 0.05 + hang + R;
+      const wc = S(118, 742), R = 10.5, hang = 3.1, hubY = Y + 0.05 + hang + R;
       const frame = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.4, metalness: 0.6 });
       [-1.6, 1.6].forEach(dz => [-1, 1].forEach(sd => { const leg = laBox(g, 0.4, hubY + 0.5, 0.4, frame, wc.x + sd * 3.2, (Y + hubY) / 2, wc.z + dz, { rz: sd * 0.24 }); }));
       laCyl(g, 0.35, 0.35, 3.6, frame, wc.x, hubY, wc.z, 12, { rx: Math.PI / 2 });

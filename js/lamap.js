@@ -154,8 +154,8 @@ function laBuildGround(W, ext) {
         const y = laGroundLocal(x, z);
         pos.setXYZ(i, x, y, z);
         const px = x / LA_K + 1000, py = z / LA_K + 746;
-        if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.05 ? 0xc9b47f : 0xe4cf9b);
-        else if (py < LA_PLAN.hillsFoot) c.setHex(y > 8 ? 0xa59c63 : 0x8a9a52);
+        if (py < LA_PLAN.hillsFoot && y > 0.4) c.setHex(y > 8 ? 0xa59c63 : 0x8a9a52);
+        else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.05 ? 0xc9b47f : 0xe4cf9b);
         else if (laCuttingAt(px, py) !== null) c.setHex(0x77726a);
         else c.setHex(0x8f8b84);
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;

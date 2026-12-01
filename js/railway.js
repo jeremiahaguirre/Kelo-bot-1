@@ -71,8 +71,10 @@ function railHomeStationInfo(force = false) {
         name: 'Valley Station (LA line)', platformX,
         stop: { x: S.x, y: y + RAIL_TOP, z: S.z, rotY: Math.PI },   // (y: the rail top)          // the train's centre; it leaves north (-z) toward the portal
         platformY, doorSide: +1,                                        // the platform is east of the track: the right side going north
-        ticketMachine: { x: platformX + 2.2, y: platformY, z: S.z + S.len / 2 - 5, rotY: -Math.PI / 2 },   // faces the platform (west)
-        waitSpot: { x: platformX, z: S.z + 4 },
+        // the ticket machine stands against the platform's back edge, mid-platform between two canopy columns,
+        // well away from the level crossing at the south end; he stands 1.6 units in front of it, facing east
+        ticketMachine: { x: platformX + 2.6, y: platformY, z: S.z - 6, rotY: -Math.PI / 2, stand: { x: platformX + 1.0, z: S.z - 6, rotY: Math.PI / 2 } },   // faces the platform (west)
+        waitSpot: { x: platformX - 0.6, z: S.z + 6 },                   // (clear of the columns, 2.6 back from the edge)
         entrance: { x: platformX, z: S.z + S.len / 2 + 13.2 }           // the foot of the ramp, on East Road
       };
     }
@@ -175,7 +177,7 @@ function railBuild3D() {
         // (each light gets its own material so the pair can flash alternately)
         add(new THREE.BoxGeometry(4.2 * PU, 0.1, 9), M.concrete, cx, y + 0.3, cz, 0, 'Level crossing deck');
         [-1, 1].forEach(sd => {
-          const px = cx + sd * 6.2, pz = cz + sd * 5;
+          const px = cx + sd * 10.5, pz = cz + sd * 5;   // (10.5 out from the track: clear of Valley Station's ramp)
           add(new THREE.CylinderGeometry(0.14, 0.14, 4.2), M.white, px, y + 2.1, pz, 0, 'Crossing light post');
           const l1 = add(new THREE.SphereGeometry(0.32, 12, 8), M.red.clone(), px - 0.5, y + 3.2, pz, 0, 'Crossing light');
           const l2 = add(new THREE.SphereGeometry(0.32, 12, 8), M.red.clone(), px + 0.5, y + 3.2, pz, 0, 'Crossing light');

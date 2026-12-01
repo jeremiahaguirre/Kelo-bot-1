@@ -48,7 +48,7 @@ function drvSize(v, m) {
         // (the body's own width: the bounding box also holds mirrors, a blade's ends and the like)
         const real = DRV_WIDTH_M[v.kind];
         const len = Math.max(1.2, Math.min(18, s.x || 3)), wid = real ? real * 1.6 : Math.max(1, Math.min(7, (s.z || 2) * 0.85));
-        d = drvDims[v.id] = { v, kind: v.kind, len, wid, half: wid / 2, tracked: DRV_TRACKED.has(v.kind), turnR: Math.max(2.2, len * 0.85), cx: (box.min.x + box.max.x) / 2 };
+        d = drvDims[v.id] = { v, kind: v.kind, len, wid, half: wid / 2, tracked: DRV_TRACKED.has(v.kind), turnR: Math.max(2.2, len * 0.85), cx: (box.min.x + box.max.x) / 2 - m.position.x };
       }
       d.v = v;
       return d;
@@ -175,7 +175,7 @@ function drvFindPath(from, to) {
         const reach = Math.hypot(b.hl, b.hw) + me.half + 1;
         const c0 = Math.max(0, Math.floor((b.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(C - 1, Math.floor((b.x + reach - PATH_MIN_X) / PATH_CELL));
         const r0 = Math.max(0, Math.floor((b.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((b.z + reach - PATH_MIN_Z) / PATH_CELL));
-        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (drvInBox(b, cx(c), cz(r), me.half + 0.25)) blocked[r * C + c] = 1;
+        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (drvInBox(b, cx(c), cz(r), me.half + 0.6)) blocked[r * C + c] = 1;
       });
       // Where it stands and where it stops are its own room
       const clearAround = (p, rad) => { for (let r = -rad; r <= rad; r++) for (let c = -rad; c <= rad; c++) { const i = drvCell(p.x + c * PATH_CELL, p.z + r * PATH_CELL); if (i >= 0 && !base[i]) blocked[i] = 0; } };
@@ -340,10 +340,12 @@ function drvStep(m, err, p, dist, dt) {
       // (a forward leg goes on until it has made some way or its front is stopped, then it may back up again)
       const big = Math.abs(err) > 1.65;
       const fwdDone = !S.fwdFrom || S.frontStuck || Math.hypot(p.x - S.fwdFrom.x, p.z - S.fwdFrom.z) > Math.min(4, me.len * 0.4);
-      if (!S.rev && big && dist > 2 && fwdDone && drvClearBehind(p, m.heading, me)) { S.rev = true; S.revFrom = { x: p.x, z: p.z }; S.frontStuck = false; drvNote('reverse', { err: +err.toFixed(2) }); }
+      if (!S.rev && big && dist > 2 && fwdDone && drvClearBehind(p, m.heading, me)) { S.rev = true; S.revFrom = { x: p.x, z: p.z }; S.revMax = me.len * 1.4; S.frontStuck = false; drvNote('reverse', { err: +err.toFixed(2) }); }
+      // stopped by the ground ahead on its way: back off a little and plan again
+      if (!S.rev && !big && S.frontStuck && drvClearBehind(p, m.heading, me)) { S.rev = true; S.revFrom = { x: p.x, z: p.z }; S.revMax = 3; S.frontStuck = false; drvNote('back-off'); if (typeof currentPathKey !== 'undefined') currentPathKey = ''; }
       if (S.rev) {
         const back = Math.hypot(p.x - S.revFrom.x, p.z - S.revFrom.z);
-        const why = Math.abs(err) < 0.5 ? 'lined-up' : back > me.len * 1.4 ? 'far' : !drvClearBehind(p, m.heading, me) ? 'behind-blocked:' + drvBehind.why : '';
+        const why = (S.revMax > 3 && Math.abs(err) < 0.5) ? 'lined-up' : back > (S.revMax || me.len * 1.4) ? 'far' : !drvClearBehind(p, m.heading, me) ? 'behind-blocked:' + drvBehind.why : '';
         if (why) { S.rev = false; S.fwdFrom = { x: p.x, z: p.z }; drvNote('forward', { back: +back.toFixed(1), why }); }
       }
       if (!big && !S.rev) S.fwdFrom = null;
@@ -356,7 +358,7 @@ function drvBlockedMove(p, nx, nz, sx, sz) {
       if (!me) return false;
       const lead = me.len * 0.48, px = sz, pz = -sx;
       for (const s of [-1, 0, 1]) {
-        const ox = px * s * me.half * 0.85, oz = pz * s * me.half * 0.85;
+        const ox = px * s * me.half * 0.5, oz = pz * s * me.half * 0.5;
         const was = drvBadGround(p.x + sx * lead + ox, p.z + sz * lead + oz);
         const will = drvBadGround(nx + sx * lead + ox, nz + sz * lead + oz);
         if (will && !was) {

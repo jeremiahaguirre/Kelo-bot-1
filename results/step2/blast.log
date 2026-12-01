@@ -1,0 +1,10 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+ROUTES {"ok":20,"of":20,"trees":81,"blasts":14}
+SPOT {"x":-42.25283191491829,"z":-57.20341569578835,"sx":-42.25630642452435,"sz":-82.20341545434401,"h":41.203014588627326}
+shot blast-1-charge
+shot blast-2-blast
+BLAST {"res":{"ok":true,"m3":71},"before":[39.97,40.73,41.2,40.66,39.05],"after":[39.97,35.97,35.97,35.97,40.15],"edits":1}
+shot blast-3-after
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+RELOAD {"blasts":1,"mid":35.97}
+page errors: none

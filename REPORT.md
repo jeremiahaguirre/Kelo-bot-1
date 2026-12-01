@@ -107,3 +107,41 @@ truck box rising, excavator boom lowering, dozer blade lifting, grader moldboard
 - The display's ENGINE/CAMERA/SETUP tabs are drawn only; the truck's rear-camera tile is a guide-line graphic,
   not a camera image.
 - The interior reads dark at midday (the cab is shadowed); no interior light added.
+
+---
+# Step 2, chunk 1 (in progress): driving rules, earthworks, blasting, doors
+
+Code on agent/vehicles2: js/driving.js, js/earthworks.js, js/blasting.js, js/boarding.js (+ small hooks in
+motion.js, vehicles.js, heavymodels.js/heavykit.js doors). Logs in results/step2, pictures in shots/step2.
+
+## Working (measured)
+| What | Result |
+|---|---|
+| New road jobs find a line (REVIEW High #1) | `rwPickRoute` 20 of 20 (was 0 of 15); the lines pass 81 trees (felled by the clear step, kept as chops) and need 14 blasts in all |
+| Road-only route, yard -> plant (drvtest road) | 54 road cells, 0 off-road; arrived (0.44) |
+| Turnaround by the cliff (truck facing up the east road, goal behind it) | drives on to the nearest wide spot, turns there in 5-8 short forward/back legs, comes back down the road, arrives; no centre point on steep ground (badCorners 0 at low res; 3-5 earlier versions) |
+| Machine across the only road | the truck waits ("blocked"), re-plans every 3 s, does not leave the road |
+| Dynamite (blasttest) | safe spot found on the mountain (-42, -57), he carried the charge, set it, walked 22+ units back, blast; ground at the face 41.20 -> 35.97 (about 71 m³), a 'blast' edit; after a reload the edit and the cut are still there |
+| Excavator dig cycle | three bucketfuls: the ditch point 0.05 -> -0.41, the spoil pile 0.05 -> 0.39; survives a reload |
+| Truck tipping | box up, load slides out, pile behind: -1.23 -> -0.80 |
+| Doors | open as he walks up / climbs in or out, shut after (all four machines' logs) |
+| Page errors | none in every run |
+
+## Not working yet (the interaction check fails, honestly)
+`qa/interact.js` (enter, drive 15-25 units, exit, back, for each heavy machine) reports **fail for all four**:
+- the real-size machines do not fit the old parking: in the vehicle yard (bays 3.4 units apart) the second machine
+  sits inside the first one's clearance, so the dozer is "blocked" at once, the truck/grader stop short
+  (ended 9-31 units from the goal) and the excavator's corners touch the parked truck (corner hits 21-37 samples);
+- on foot he passed through a parked machine's footprint 4-7 times (walking to the door between parked machines);
+- the dozer test strip sat on flattened ground, so its cut does not show on the centre line there (the cut is
+  recorded: 7.4 units³ moved, a berm, side change -0.30);
+- the meeting test (excavator parked beside the truck's way): the truck needed many turning legs and touched the
+  excavator's bounding box (2 samples) before arriving;
+- pictures: the blast dust reads as dark spheres, and two camera spots (blast after, excavator dig) ended inside the
+  mountain / the hangar stairs, so those frames are not useful yet.
+
+## Next (in this order)
+1. Parking and roads for real-size machines: new bays (yard + a machine park by the plant) with room to turn,
+   turnaround pads at road ends, road links to the job sites; walking paths keep out of machines' footprints.
+2. Re-run the interaction check until all four pass; then the review shots (enter/exit, meeting, turnaround).
+3. Better blast effect (dust sprites, debris) and camera framing; all other vehicles.

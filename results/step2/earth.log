@@ -1,0 +1,14 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+DOZER before {"H":[0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05]}
+shot earth-dozer-pass
+DOZER after {"H":[0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05,0.05],"side":[0.05,-0.25],"moved":7.41,"berms":1,"patches":6}
+EXC before {"dig0":0.05,"dump0":0.05}
+shot earth-excavator-dig
+EXC after {"dig1":-0.413,"dump1":0.39}
+shot earth-excavator-after
+shot earth-truck-tipping
+TRUCK {"back0":-1.234,"back1":-0.804}
+shot earth-truck-pile
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+RELOAD {"patches":7,"mid":0.05,"dug":-0.413}
+page errors: none

@@ -50,10 +50,10 @@ const LOOK = {
 // boards, where the ground meets walls and trees. radius is in world units (1 unit = 0.625 m).
 // Sunlight scattered by the air (Medium and High, from the depth buffer): a warm glow in the haze
 // around the sun. day / low = strength with a high / low sun; density per unit of distance.
-LOOK.scatter = { day: 0.35, low: 2.4, density: 0.0035 };
+LOOK.scatter = { day: 0.35, low: 1.9, density: 0.0032 };
 // Water reflections (Medium, High): steps and growth of the reflected ray's march, how much the ripples
 // bend the reflection, and how strong it is looking straight down (fresnel adds more toward the horizon)
-LOOK.water = { ssrSteps: 24, ssrGrow: 1.3, ssrRipple: 0.07, ssrBase: 0.22, strength: { high: 1, balanced: 0.85 } };
+LOOK.water = { ssrSteps: 24, ssrGrow: 1.3, ssrRipple: 0.045, ssrBase: 0.22, strength: { high: 1, balanced: 0.85 } };
 // Window glass glows warm after dusk (colour is sRGB, glow is the emissive intensity at night)
 LOOK.windows = { colour: [1.0, 0.72, 0.4], glow: 0.9 };
 // Kelo-1's rim of sky light (strength, and how tight it hugs his edges)
@@ -592,7 +592,8 @@ const LOOK_WATER_U = { lookSunDir: { value: new THREE.Vector3(0, 1, 0) }, lookSu
 				kT *= ${LOOK.water.ssrGrow.toFixed(3)};
 			}
 			float kF = 0.02 + 0.98 * pow( 1.0 - clamp( dot( - kV, kRN ), 0.0, 1.0 ), 5.0 );
-			float kK = kHit * clamp( kF * 1.3 + ${LOOK.water.ssrBase.toFixed(3)}, 0.0, 0.9 ) * lookSSR * ( 1.0 - keloFoam );
+			// thin, fast-changing hits close to the camera speckle: fade them in over the first few units
+			float kK = kHit * clamp( kF * 1.3 + ${LOOK.water.ssrBase.toFixed(3)}, 0.0, 0.9 ) * lookSSR * ( 1.0 - keloFoam ) * smoothstep( 2.5, 9.0, length( vKeloW - cameraPosition ) ) * smoothstep( 0.6, 3.0, kT );
 			outgoingLight = mix( outgoingLight, kCol, kK );
 			diffuseColor.a = max( diffuseColor.a, kK );
 		}

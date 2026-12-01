@@ -31,14 +31,15 @@ function manFootprint(me) {
       for (let a = 0; a <= nl; a++) for (let b = 0; b <= nw; b++) pts.push([cx - L / 2 + L * a / nl, -W / 2 + W * b / nw]);
       return pts;
     }
-function manPoseFree(x, z, h, me, hard, others, fp) {
+function manPoseHits(x, z, h, me, hard, others, fp) {
       const fx = Math.sin(h), fz = Math.cos(h), px = fz, pz = -fx;
+      let n = 0;
       for (const [a, b] of fp) {
         const X = x + fx * a + px * b, Z = z + fz * a + pz * b, i = drvCell(X, Z);
-        if (i < 0 || hard[i]) return false;
-        for (const o of others) if (drvInBox(o, X, Z, 0.25)) return false;
+        if (i < 0 || hard[i]) { n++; continue; }
+        for (const o of others) if (drvInBox(o, X, Z, 0.25)) { n++; break; }
       }
-      return true;
+      return n;
     }
 // The plain route distance to the goal from every cell (round the widened obstacles), for the heuristic
 function manDistMap(goal, blocked, cost) {
@@ -89,6 +90,9 @@ function manPlan(s, goal, me, opts = {}) {
         if (goal.h !== null && goal.h !== undefined && e < R * 2) hh += Math.abs(manWrap(goal.h - h)) * R * 0.5;
         return hh;
       };
+      // (a machine parked a little over an edge may move off it: near the start a pose may touch no more than it did)
+      const h0 = manPoseHits(s.x, s.z, s.h, me, hard, others, fp);
+      const okPose = (x, z, h) => { const n = manPoseHits(x, z, h, me, hard, others, fp); return n === 0 || (n <= h0 && Math.hypot(x - s.x, z - s.z) < 3); };
       nodes.push({ x: s.x, z: s.z, h: s.h, g: 0, p: -1, rev: false, st: 0 });
       push(heur(s.x, s.z, s.h), 0);
       const tolP = opts.tol || 1.0, tolH = opts.tolH || 0.3;
@@ -106,7 +110,7 @@ function manPlan(s, goal, me, opts = {}) {
             const l = MAN_STEP / 3;
             h += d * st * l / R;
             x += Math.sin(h) * l * d; z += Math.cos(h) * l * d;
-            if (sub === 3 || sub === 2) ok = manPoseFree(x, z, h, me, hard, others, fp);
+            if (sub === 3 || sub === 2) ok = okPose(x, z, h);
           }
           if (!ok) continue;
           const ci = drvCell(x, z);

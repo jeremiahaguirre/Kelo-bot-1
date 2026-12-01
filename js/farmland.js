@@ -10,11 +10,9 @@
 
 // The places he looks at (both outside the world bounds of the valley, on the far lands). Each is
 // ~200 m x 219 m. He surveys each (earthwork, distance to a road, the land rules) and picks one.
-const FARM_SITE_CANDIDATES = [
-  { id: 'east', name: 'the east benchland past the north yard', minX: 180, maxX: 500, minZ: -462, maxZ: -112 },
-  { id: 'west', name: 'the west benchland past the runway field', minX: -500, maxX: -180, minZ: -462, maxZ: -112 }
-];
-const FARM_Y = 6;            // the lowest level he would grade to (each site's own level is chosen by the survey: farmSiteY)
+// (map 2026: from js/sitedata.js, SITE.farmSites: the east meadows past the plants and the north-east benchland)
+const FARM_SITE_CANDIDATES = SITE.farmSites.map(f => ({ ...f }));
+const FARM_Y = 0.3;          // the lowest level he would grade to (map 2026: the east meadows run down to the lake, so just above the water) (each site's own level is chosen by the survey: farmSiteY)
 const FARM_BLEND = 30;       // the cut and fill banks round it
 const FARM_GATE_DM = 10;     // the gate and the farm lane: 10 m in from the south fence
 const FARM_FIELD_ROAD_XM = 74;
@@ -24,14 +22,15 @@ const FARM_FIELDS_LAYOUT = [
   { id: 'f2', name: 'Middle field', x0: 78, x1: 196, d0: 76, d1: 142 },
   { id: 'f3', name: 'North field', x0: 78, x1: 196, d0: 146, d1: 212 }
 ];
-// The lane from the end of Yard Street (js/roads.js) to the gate (east site); the west site's lane
-// comes from the west end of Yard Street
+// The lane to the gate: from the end of Farm Road past the plants (east site), or from Helipad Lane
+// up to the north-east benchland (the second site, id 'west' as in older saves)
 function farmLanePoints() {
       const S = farmSite();
       if (!S) return [];
       const gz = S.maxZ - FARM_GATE_DM * FARM_U;
-      if (S.id === 'west') return [[18, -106], [-6, -110], [-60, -118], [-120, -124], [S.maxX, gz]];
-      return [[106, -106], [126, -108], [152, -117], [S.minX, gz]];
+      // (map 2026: from the end of Farm Road past the plants, or up Helipad Lane to the benchland)
+      if (S.id === 'west') return [[182, -170], [236, -250], [272, -330], [S.minX, gz]];
+      return [[262, -22], [290, -20], [S.minX, gz]];
     }
 
 // The level a site is graded to: its own (cut balanced against fill), from the survey
@@ -177,7 +176,7 @@ function farmSurveySite(R) {
       let cut = 0, fill = 0;
       const a = (cell / FARM_U) ** 2;
       ys.forEach(y => { const dy = (y - level) / FARM_U; if (dy > 0) cut += dy * a; else fill -= dy * a; });
-      const lane = R.id === 'west' ? Math.hypot(R.maxX - 18, -128 + 106) : Math.hypot(R.minX - 106, -128 + 106);
+      const lane = R.id === 'west' ? Math.hypot(R.minX - 182, R.maxZ - 16 + 170) : Math.hypot(R.minX - 262, -22 - (R.maxZ - 16));   // (from where its lane leaves the valley's roads)
       const problems = farmSiteProblems(R);
       const ha = farmHa(R.maxX - R.minX, R.maxZ - R.minZ);
       // the lane has to climb from the yard (y 0.05) to the farm's level: steeper than 1 in 8 is no good for a loaded truck
@@ -326,14 +325,17 @@ if (typeof findPath === 'function') {
 }
 
 // --- 3D: the ground, the wild land, the lane, the fence ----------------------------------------------
-// The farm's own ground mesh covers x 100..580 and z -560..-80 for the east site (lines of the far
-// lands' grid, so where it stops both meshes are at true height) with 3-unit cells over the site and
+// The farm's own ground mesh covers the site and its lane (farmCoverage: lines of the valley's grid,
+// so where it stops both meshes are at true height) with 3-unit cells over the site and
 // lane, coarser outside; the meshes under it (far lands, outer lands, north patch) are sunk there.
 let farmGroundMesh = null, farmGroup = null, farmWildMeshes = null, farmFenceGroup = null, farmLaneMesh = null, farmStakeMesh = null;
 const farmSunk = new WeakSet();
 function farmCoverage() {
-      const S = farmSite();
-      return S.id === 'west' ? { minX: -580, maxX: -100, minZ: -560, maxZ: -80 } : { minX: 100, maxX: 580, minZ: -560, maxZ: -80 };
+      // (map 2026: round the site and its lane, out to whole multiples of 60 so its edges sit on lines of
+      // the valley's mesh, js/scene.js buildOuterLands3D; never further into the lake than the shallows)
+      const S = farmSite(), lane = farmLanePoints(), r60 = (v, up) => (up ? Math.ceil(v / 60) : Math.floor(v / 60)) * 60;
+      const xs = [S.minX, S.maxX, ...lane.map(p => p[0])], zs = [S.minZ, S.maxZ, ...lane.map(p => p[1])];
+      return { minX: r60(Math.min(...xs) - 40), maxX: r60(Math.max(...xs) + 40, true), minZ: r60(Math.min(...zs) - 40), maxZ: Math.min(60, r60(Math.max(...zs) + 40, true)) };
     }
 function farmGroundLines(a, b, fine0, fine1) {
       const set = new Set([a, b]);

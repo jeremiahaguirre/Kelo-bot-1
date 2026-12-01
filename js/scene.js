@@ -19,57 +19,11 @@ let terrainGroundMesh = null;
 const hoverPointer = { x: 0, y: 0, active: false, touchUntil: 0 };
 const downRaycaster = new THREE.Raycaster();
 
+// The ground's height at (x, z): the natural valley, foothills, mountains and lake bed of the 2026 map
+// (siteNaturalHeight, js/siteterrain.js, laid out by SITE in js/sitedata.js) with everything made of it
+// on top (groundAboveNatural: the runway field, the Workshop's pad, his digs, hills, piles and new land)
 function getAnalyticalGroundHeight(x, z) {
-      // North of the island's own mesh (the back of the mountains, the Workshop's north yard and the
-      // runway field) the ground is the backdrop lands' shape, so walking matches what is drawn there
-      // ...and the same east and west of it (the hills a flight or the camera passes over)
-      if (z < -ISLAND_HALF_Z || x < ISLAND_MIN_X || x > ISLAND_MAX_X) return groundAboveNatural(x, z, outerNaturalHeight(x, z));
-      let h = Math.sin(x * 0.11) * Math.cos(z * 0.11) * 0.32;
-      // Gently slope down toward Okanagan Lake shoreline in the south (z > 7)
-      if (z > 7.5) {
-        h -= (z - 7.5) * 0.12;
-        // Past the beach the lake bed drops away: deep water a few steps out (water is at -0.18)
-        if (z > 9.2) h -= Math.min(5.5, (z - 9.2) * 0.75);
-      }
-      // Northern & Eastern Alpine Mountain Massif elevation, from the valley's foot (valleyFootZ: z -12,
-      // and further north behind the town, where the north row stands); the col over the Workshop's pass
-      // lowers both the range and the eastern cliff (passSaddle)
-      const foot = valleyFootZ(x), sad = 1 - 0.8 * passSaddle(x, z);
-      if (z < foot) {
-        const depthIntoMtn = foot - z;
-        const ridgeWave = Math.cos(x * 0.16) * 2.2 + Math.sin(x * 0.08) * 3.0;
-        const mtnRise = Math.pow(depthIntoMtn, 1.32) * 0.42 + Math.max(0, ridgeWave) * (depthIntoMtn * 0.12);
-        h += mtnRise * sad;
-      }
-      // Eastern cliff overlook rise. East of the Workshop (the land added for the concrete plant) it
-      // climbs out of the meadow over a few units instead of standing up as a wall at z -6.
-      if (x > 14 && z < -6) {
-        const east = Math.max(0, Math.min(1, (x - 58) / 4)), t = Math.min(1, (-6 - z) / 5);
-        h += (x - 14) * 0.28 * Math.max(0.2, Math.abs(z) / 14) * (1 - east + east * t * t * (3 - 2 * t)) * sad;
-      }
-      // The valley floor never dips below the waterline; the lake bed does
-      return groundAboveNatural(x, z, z > 7.5 ? h : Math.max(-0.25, h));
-    }
-
-// Map layout (2026-11): behind the town the mountain's foot is further north (z -19 instead of -12,
-// x -45 to 14, easing back by x -61 and x 26), so the town's north row stands on level ground with a
-// proper street in front of it. East of x 22 (the hangar, the Workshop, the Disposal Pit) it is unchanged.
-const VALLEY_FOOT = { z: -12, townZ: -19, x0: -45, x1: 14, easeW: 16, easeE: 12 };
-function valleyFootZ(x) {
-      const F = VALLEY_FOOT;
-      const a = Math.min(1, Math.max(0, (x - (F.x0 - F.easeW)) / F.easeW)), b = Math.min(1, Math.max(0, (F.x1 + F.easeE - x) / F.easeE));
-      const k = Math.min(a, b), s = k * k * (3 - 2 * k);
-      return F.z + (F.townZ - F.z) * s;
-    }
-// The col over the range behind the Workshop: 1 along the pass (x about 52 to 72, z -24 to -100), easing
-// to 0 over 14 units round it; the range and the cliff there are lowered to a fifth of their height
-const PASS_SADDLE = { x0: 52, x1: 72, z0: -100, z1: -24, ease: 22 };
-function passSaddle(x, z) {
-      const P = PASS_SADDLE;
-      if (z > P.z1 + P.ease) return 0;
-      const dx = Math.max(0, P.x0 - x, x - P.x1), dz = Math.max(0, P.z0 - z, z - P.z1);
-      const k = Math.max(0, 1 - Math.hypot(dx, dz) / P.ease);
-      return k * k * (3 - 2 * k);
+      return groundAboveNatural(x, z, siteNaturalHeight(x, z));
     }
 
 // What is made of the natural ground: the runway field and the Workshop's levelled land, holes,
@@ -158,7 +112,7 @@ function initDiorama3D() {
       scene.background = new THREE.Color(AMBIANCE_PRESETS[0].bg);
       scene.fog = new THREE.FogExp2(AMBIANCE_PRESETS[0].fog, AMBIANCE_PRESETS[0].fogDensity);
 
-      camera = new THREE.PerspectiveCamera(45, w / h, 0.25, 900); // (near 0.25: the camera never comes closer than 4 units, and 2.5x the depth precision of 0.1 keeps close trims from flickering)
+      camera = new THREE.PerspectiveCamera(45, w / h, 0.25, 2400);   // (far 2,400: the 2026 valley and its runway gap) // (near 0.25: the camera never comes closer than 4 units, and 2.5x the depth precision of 0.1 keeps close trims from flickering)
       camera.position.set(0, 18, 24);
 
       renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -383,7 +337,7 @@ function buildAlpineTerrainAndMountains3D() {
       for (let i = 0; i < 38; i++) {
         const tx = (Math.random() - 0.5) * 68;
         const tz = -11 - Math.random() * 24;
-        if (Math.hypot(tx - (-15.5), tz - (-26.5)) < 4.0) continue; // Keep gold vein clear
+        if (Math.hypot(tx - SITE.goldVein.x, tz - SITE.goldVein.z) < 4.0) continue; // Keep gold vein clear
         if (typeof DISPOSAL_PIT !== 'undefined' && Math.hypot(tx - DISPOSAL_PIT.x, tz - DISPOSAL_PIT.z) < DISPOSAL_PIT.r + 1.5) continue; // Keep the pit clear
         // Not on a near-vertical face (the cliffs and the Workshop's cut behind town) and not on the
         // Workshop's or hangar's levelled land and its cut slopes, where a tree would hang in the air
@@ -782,7 +736,7 @@ const ISLAND_MIN_X = -64, ISLAND_MAX_X = 90, ISLAND_HALF_Z = 48;
 // the far lands are a coarse mesh (cells 6 to 60 units, fine only where the field's edges blend) under
 // everything else out to FAR_LANDS: the runway field, the hills either side of it and the coast.
 const NORTH_PATCH = { minX: -6, maxX: 124, minZ: -180, maxZ: -48, cell: 1.5 };
-const FAR_LANDS = { minX: -620, maxX: 640, minZ: -3440, maxZ: 22 };
+const FAR_LANDS = { minX: SITE.far.minX, maxX: SITE.far.maxX, minZ: SITE.far.minZ, maxZ: 22 };
 const OUTER_LANDS_HALF = 170;
 // How far the far lands sink where the outer lands, the north patch or the island cover them
 const FAR_LANDS_SINK = 80;
@@ -798,8 +752,8 @@ function islandContains(x, z, pad = 0) {
 // Height beyond the main terrain: the mountain's back side falls away into further ranges,
 // hills roll off east and west, and south of the shore the land drops into open water
 function outerTerrainHeight(x, z) {
-      // North of the island this is the ground itself (the field, the Workshop's north yard)
-      return z < -ISLAND_HALF_Z ? getAnalyticalGroundHeight(x, z) : outerNaturalHeight(x, z);
+      // (map 2026: one ground everywhere, js/siteterrain.js)
+      return getAnalyticalGroundHeight(x, z);
     }
 
 function outerNaturalHeight(x, z) {
@@ -818,24 +772,21 @@ function outerNaturalHeight(x, z) {
     }
 
 function buildOuterLands3D() {
-      const size = 340, segs = 150;
-      const geo = new THREE.PlaneGeometry(size, size, segs, segs);
-      geo.rotateX(-Math.PI / 2);
-      const pos = geo.attributes.position;
-      const colors = [];
-      const c = new THREE.Color();
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), z = pos.getZ(i);
+      // Map 2026: one mesh over the whole valley (SITE.valley, js/sitedata.js): fine cells over the town's
+      // surroundings, the campus, the plants, the quarry and the lake shore (2 units on High, 3 on Medium,
+      // 4 on Low), coarser over the far east meadows, the west mountains and the runway's long gap
+      const lvl = typeof perfActiveLevel === 'function' ? perfActiveLevel() : 'balanced';
+      const fine = lvl === 'high' ? 2 : lvl === 'fast' ? 4 : 3, V = SITE.valley;
+      const join = parts => [...new Set(parts.flatMap(([a, b, st]) => rangeSteps(a, b, st)))].sort((p, q) => p - q);
+      const xs = join([[V.minX, -336, 12], [-336, 300, fine], [300, V.maxX, 6]]);   // (lines on every multiple of 12, for the farm's mesh edges)
+      const zs = join([[V.minZ, -360, 10], [-360, V.maxZ, fine]]);
+      const size = 0;   // (the old 340-unit square's size; the sea below still measures from it)
+      const geo = groundGridMesh(xs, zs, (x, z) => {
         const inside = islandContains(x, z) || inRectXZ(NORTH_PATCH, x, z);
         // Under the island (and the north patch) it only matters at the seam; deeper in, it drops well below so holes and the pit stay open
         const nearSeam = islandContains(x, z) ? !islandContains(x, z, 3) : !inRectXZ(NORTH_PATCH, x, z, 3);
-        const y = inside ? getAnalyticalGroundHeight(x, z) - (nearSeam ? 0.4 : 8) : outerTerrainHeight(x, z);
-        pos.setY(i, y);
-        outerLandColour(c, x, y, z);
-        colors.push(c.r, c.g, c.b);
-      }
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-      geo.computeVertexNormals();
+        return inside ? getAnalyticalGroundHeight(x, z) - (nearSeam ? 0.4 : 8) : getAnalyticalGroundHeight(x, z);
+      }, siteLandColour, null).geometry;
       // The same textured ground as the island (js/realism.js), so the seam doesn't show
       const outer = new THREE.Mesh(geo, terrainGroundMesh && terrainGroundMesh.material.userData.keloTerrain ? terrainGroundMesh.material : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
       outer.name = 'outerLands';
@@ -845,7 +796,7 @@ function buildOuterLands3D() {
       buildFarLands3D(outer.material);
 
       // The lake opens into a wide sea to the south, east and west
-      const seaDepth = size / 2 + 10;
+      const seaDepth = 180;
       // (as wide as the far lands, so the coast never ends in the air)
       const sea = new THREE.Mesh(new THREE.PlaneGeometry(FAR_LANDS.maxX - FAR_LANDS.minX, seaDepth + 120),
         typeof makeRealisticWaterMaterial === 'function' ? makeRealisticWaterMaterial()
@@ -859,11 +810,23 @@ function buildOuterLands3D() {
       if (typeof buildDistantForest === 'function') {
         // Hundreds of firs in one instanced mesh (js/realism.js), thickest on the lower slopes
         const spots = [];
-        for (let k = 0; k < 2600 && spots.length < 900; k++) {
-          const x = (Math.random() - 0.5) * size * 0.9, z = (Math.random() - 0.5) * size * 0.9;
-          if (islandContains(x, z, -2) || inRectXZ(NORTH_PATCH, x, z, -2) || onRunwayReserve(x, z, 8)) continue;
+        // (map 2026: the forests on the west and north hillsides, SITE.forests, and scattered stands on
+        // the higher hills; none on the runway field, its approach, the sites or the rail corridor)
+        const boxes = SITE.forests, area = boxes.reduce((a, f) => a + (f.maxX - f.minX) * (f.maxZ - f.minZ), 0);
+        for (let k = 0; k < 9000 && spots.length < 1400; k++) {
+          let x, z;
+          if (k % 4) {
+            let r = Math.random() * area, f = boxes[0];
+            for (const b of boxes) { const a = (b.maxX - b.minX) * (b.maxZ - b.minZ); if (r < a) { f = b; break; } r -= a; }
+            x = f.minX + Math.random() * (f.maxX - f.minX); z = f.minZ + Math.random() * (f.maxZ - f.minZ);
+          } else {
+            x = SITE.valley.minX + Math.random() * (SITE.valley.maxX - SITE.valley.minX); z = SITE.valley.minZ + Math.random() * (SITE.valley.maxZ - SITE.valley.minZ);
+          }
+          if (islandContains(x, z, -2) || inRectXZ(NORTH_PATCH, x, z, -2) || onRunwayReserve(x, z, 8) || onReservedSite(x, z, 6) || onRailCorridor(x, z, 4)) continue;
+          if (Math.abs(x - SITE.runway.centerX) < 160 && z < SITE.runway.maxZ) continue;   // the approach and the gap stay clear
           const y = outerTerrainHeight(x, z);
-          if (y < 0.5 || y > 16 || Math.random() < y / 22) continue;
+          if (y < 0.5 || y > 34) continue;
+          if (k % 4 === 0 && y < 7) continue;   // the open meadows stay open
           spots.push([x, y - 0.2, z, 0.9 + Math.random() * 0.8, Math.random() * 6.28, Math.random()]);
         }
         buildDistantForest(spots);
@@ -967,9 +930,9 @@ function buildFarLands3D(material) {
       };
       // (a line exactly on the outer lands' edges, so the seam is at true height; finer only where the
       // field blends into the hills and along the coast)
-      const xs = lines(F.minX, F.maxX, 60, 6, [[R.minX - b - 6, R.minX + 6], [R.maxX - 6, R.maxX + b + 6], [-OUTER_LANDS_HALF, -OUTER_LANDS_HALF], [OUTER_LANDS_HALF, OUTER_LANDS_HALF]]);
-      const zs = lines(F.minZ, F.maxZ, 60, 6, [[R.minZ - b - 6, R.minZ + 6], [R.maxZ - b - 6, R.maxZ + 6], [-OUTER_LANDS_HALF, -OUTER_LANDS_HALF], [-10, F.maxZ]]);
-      const under = (x, z) => (Math.abs(x) < OUTER_LANDS_HALF - 3 && z > -OUTER_LANDS_HALF + 3) || inRectXZ(NORTH_PATCH, x, z, 3) || islandContains(x, z);
+      const xs = lines(F.minX, F.maxX, 60, 6, [[R.minX - b - 6, R.minX + 6], [R.maxX - 6, R.maxX + b + 6], [SITE.valley.minX, SITE.valley.minX], [SITE.valley.maxX, SITE.valley.maxX]]);
+      const zs = lines(F.minZ, F.maxZ, 60, 6, [[R.minZ - b - 6, R.minZ + 6], [R.maxZ - b - 6, R.maxZ + 6], [SITE.valley.minZ, SITE.valley.minZ], [-10, F.maxZ]]);
+      const under = (x, z) => siteInBox(SITE.valley, x, z, -3) || inRectXZ(NORTH_PATCH, x, z, 3) || islandContains(x, z);
       // (sunk well down where a finer mesh covers it: a 60-unit cell between a sunken point in the pass or
       // the yard and a high ridge point would otherwise slope up through the pass, the gap between the
       // north yard's buildings and the garage hall's floor; FAR_LANDS_SINK keeps every such slope under)

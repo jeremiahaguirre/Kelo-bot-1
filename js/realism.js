@@ -1191,7 +1191,13 @@ function grassGroundColour(x, z, out) {
       if (!mesh || typeof terrainGrid === 'undefined' || !terrainGrid || terrainGrid.geo !== mesh.geometry) return null;
       const g = terrainGrid, col = mesh.geometry.attributes.color, nrm = mesh.geometry.attributes.normal;
       const ix = Math.round((x - mesh.position.x - g.x0) / g.dx), iz = Math.round((z - mesh.position.z - g.z0) / g.dz);
-      if (ix < 0 || iz < 0 || ix >= g.cols || iz >= g.rows) return null;
+      if (ix < 0 || iz < 0 || ix >= g.cols || iz >= g.rows) {
+        // (map 2026: past the island mesh, the valley's own colour where the ground is gentle enough)
+        if (typeof siteLandColour !== 'function' || typeof SITE === 'undefined' || !siteInBox(SITE.valley, x, z)) return null;
+        const h = getAnalyticalGroundHeight(x, z);
+        if (Math.abs(getAnalyticalGroundHeight(x + 1, z) - h) > 0.7 || Math.abs(getAnalyticalGroundHeight(x, z + 1) - h) > 0.7) return null;
+        return siteLandColour(out, x, h, z);
+      }
       const i = ix + g.cols * iz;
       if (nrm && nrm.getY(i) < 0.8) return null;
       return out.setRGB(col.getX(i), col.getY(i), col.getZ(i));

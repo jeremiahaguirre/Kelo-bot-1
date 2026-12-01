@@ -49,6 +49,10 @@ function offLimits(x, z, pad = 0) {
       if (typeof keloRoadAt === 'function') { const road = keloRoadAt(x, z, pad); if (road) return road.name; }
       // The runway field and its taxiway are kept for the runway (only a runway job may work on them)
       if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, pad) && !runwayJobActive) return 'the runway field';
+      // Map 2026 (js/sitedata.js): the railway's reserved corridor is never built on (it must stay free
+      // for the LA expansion), and the plants', quarry's, helipad's and balloon field's ground is theirs
+      if (typeof onRailCorridor === 'function' && onRailCorridor(x, z, pad)) return 'the reserved rail corridor';
+      if (typeof onReservedSite === 'function' && onReservedSite(x, z, pad) && !(typeof quarryJobActive !== 'undefined' && quarryJobActive)) return 'a works site';
       return null;
     }
 // Set by a runway job (future) while it works the field, so offLimits lets it clear, grade and pave

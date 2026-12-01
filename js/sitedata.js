@@ -1,0 +1,147 @@
+// Kelo-bot-1 — js/sitedata.js
+// Map 2026: the one place every site of the home map is laid out (loaded before js/agent.js).
+// World units: 1.6 units = 1 m; north is -z; the lake is south (z above SITE.lake.shoreZ).
+// The town, the Workshop campus and the north yard keep their coordinates from before, so their
+// buildings, interiors and every spot inside them are unchanged; the land round them opens into a
+// broad valley (foothills no steeper than about 1:6, mountains only at the map's edges), with the
+// new sites (quarry, plants at real size, balloon field, farm site, helipad) and the roads between.
+// Other files read their positions from here (MAP_LAYOUT, TOWN, RUNWAY_FIELD, the plants, the farm's
+// candidate sites, the quarry, roads) and the vehicles session's planners can too.
+
+const SITE = {
+  version: 1,                          // the map's layout version (old saves migrate up to it, js/sitemigrate.js)
+  unitsPerMetre: 1.6,
+  // The playable valley (what the explore camera, the Map tab and flights cover) and the lands beyond
+  valley: { minX: -360, maxX: 660, minZ: -1500, maxZ: 40 },
+  far: { minX: -900, maxX: 1200, minZ: -2100, maxZ: 420 },
+  // The lake along the south of the map (its shore is where it always was, south of the town)
+  lake: { shoreZ: 7.5, bedZ: 9.2, waterY: -0.18 },
+  // The ground: a gently rolling valley floor; foothills rise toward the west and north edges at
+  // about 1:7 (never steeper than 1:6 inside the valley) and steepen into mountains past the edges
+  terrain: {
+    roll: 0.9,                         // the valley floor's broad swell (units)
+    westFoot: -200,                    // the west foothills start here (x)
+    northFoot: -260,                   // the north foothills start here (z), except where the runway field cuts its gap
+    eastFoot: 640,                     // low hills past the farm (x)
+    footGrade: 1 / 7,                  // the foothills' grade
+    footDepth: 150,                    // how far in they stay foothills before the mountains
+    mountainK: 0.32                    // the mountains' extra steepness past that
+  },
+  // Town (unchanged): the buildings and the streets between them; Kelo-1 doesn't build here
+  town: { minX: -24.5, maxX: 19, minZ: -20.5, maxZ: 7.8 },
+  layout: {
+    house: { x: -9.5, z: -15.2 }, storehouse: { x: 9.6, z: -14.9 }, weld: { x: -1.2, z: -14.7 }, workBench: { x: 2.3, z: -12.3 },
+    museum: { x: -23, z: -15.5 }, windSock: { x: -36, z: -2.5 }, stove: { x: -15.6, z: -12.6 }, campfire: { x: -33, z: -12.5 },
+    garden: { x: -10.7, z: 1.6 }
+  },
+  // Workshop campus (unchanged): the Workshop, its hangar, the vehicle yard and the Disposal Pit
+  campus: { minX: 17, maxX: 90, minZ: -28, maxZ: 8 },
+  // North yard (unchanged): the big hangar and the garage hall, reached up the valley by Pass Road
+  northYard: { minX: 4, maxX: 110, minZ: -152, maxZ: -98 },
+  // The runway field: north-south from the north yard into a low gap in the foothills. 800 m long
+  // (1,280 units), 150 m wide; the strip built on it is the field less a margin at each end (720 m).
+  // The approach beyond its north end is kept clear of hills and trees.
+  runway: { centerX: 10, minX: -110, maxX: 130, maxZ: -172, metres: { length: 800, width: 150 }, approach: 240 },
+  // Helipad with 30 m (48 units) clear all round, east of the north yard (for the vehicles session)
+  helipad: { x: 205, z: -182, r: 7.5, clear: 48 },
+  // The concrete batch plant and the asphalt plant at real size, on one levelled site north-east of the
+  // campus. Trucks run one way round it: in at the gate, over the weighbridge, along the queue lane,
+  // under a load bay, out past the washout and back over the weighbridge (no reversing in the plant).
+  plants: {
+    minX: 132, maxX: 272, minZ: -118, maxZ: -12, y: 0.05,
+    gate: { x: 132, z: -22 },
+    weighbridge: { x: 150, z: -22, w: 5, l: 29 },          // 18 m x 3 m deck (lengthwise along the lane)
+    batch: { x: 175, z: -72, loadBay: { x: 175, z: -56 } },   // the batch plant: silos, mixer tower, drive-under bay
+    asphalt: { x: 232, z: -72, loadBay: { x: 232, z: -56 } }, // the asphalt plant: drum, baghouse, bitumen tanks, silos
+    washout: { x: 258, z: -28 },
+    // The truck loop (one way, clockwise seen from above): a 10 m (16 unit) lane
+    loop: [[132, -22], [262, -22], [262, -40], [262, -104], [140, -104], [140, -40], [150, -40], [175, -40], [232, -40], [252, -40]],
+    laneW: 16, turnR: 24
+  },
+  // The stone quarry in the north-west foothills: benches cut by his jobs (state.quarry), a haul road
+  // at 8 % or less, the crusher and screens, stockpiles, a weighbridge and the site office
+  quarry: {
+    minX: -310, maxX: -150, minZ: -330, maxZ: -170,
+    face: { x: -270, z: -290 },        // where the first face is opened
+    floorY: 0.6,
+    crusher: { x: -190, z: -205 }, screens: { x: -175, z: -192 }, office: { x: -160, z: -178 },
+    weighbridge: { x: -170, z: -165 },
+    stockpiles: [{ id: 'gravel', x: -215, z: -180 }, { id: 'aggregate', x: -235, z: -180 }, { id: 'fines', x: -255, z: -180 }]
+  },
+  // The gold vein he drills for: up the north-west foothills, just north of the quarry
+  goldVein: { x: -240, z: -345 },
+  // The balloon field: the open west meadow by the forest
+  balloonField: { x: -100, z: -62, r: 30 },
+  // The farm's candidate sites (each 200 m x 219 m, chosen and surveyed by him: js/farmland.js).
+  // East of the plants, down to the lake shore; the second sits north of it on the east benchland.
+  farmSites: [
+    { id: 'east', name: 'the east meadows past the plants', minX: 300, maxX: 620, minZ: -356, maxZ: -6 },
+    { id: 'west', name: 'the north-east benchland', minX: 300, maxX: 620, minZ: -740, maxZ: -390 }
+  ],
+  // Forests on the west and north hillsides (no building there; scatter fills them)
+  forests: [
+    { minX: -360, maxX: -215, minZ: -150, maxZ: 6 },
+    { minX: -360, maxX: -160, minZ: -620, maxZ: -350 },
+    { minX: 170, maxX: 330, minZ: -620, maxZ: -420 }
+  ],
+  // Reserved for the LA expansion's railway (js/sitedata.js offLimits): always kept free of anything
+  // he builds, plants, digs or parks, so turning the expansion on always fits. Rails, stations, the
+  // tunnel portal and the level crossing exist only while the expansion is on.
+  railCorridor: {
+    w: 14,
+    pts: [[116, -16], [116, -160], [150, -250], [152, -1500]],
+    portal: { x: 152, z: -1500 },
+    platform: { x: 116, z: -128, len: 70 },  // the north station's platform, east of the north yard
+    laStop: { x: 116, z: -34 },              // the LA stop beside the campus
+    crossing: { x: 116, z: -12 }             // where it crosses the east road
+  },
+  // Flat pads the ground is levelled to (y), blending back to the natural slope over `blend`
+  // (gentle banks or 1-2 m retaining walls where a site meets a slope)
+  pads: [
+    { id: 'plants', minX: 128, maxX: 276, minZ: -122, maxZ: -8, y: 0.05, blend: 24 },
+    { id: 'balloon', minX: -132, maxX: -68, minZ: -94, maxZ: -30, y: 0.2, blend: 20 },
+    { id: 'quarryYard', minX: -262, maxX: -150, minZ: -212, maxZ: -160, y: 0.6, blend: 22 },
+    { id: 'helipad', minX: 180, maxX: 230, minZ: -207, maxZ: -157, y: 0.1, blend: 20 }
+  ],
+  // Roads he didn't build (the valley's own): main road 7.5 m (12 units), haul roads 10 m (16 units)
+  roads: [
+    { id: 'west_road', name: 'West Road', kind: 'paved', w: 7.2, through: true, pts: [[-34, -7.4], [-60, -9], [-84, -14]] },
+    { id: 'quarry_road', name: 'Quarry Haul Road', kind: 'gravel', w: 8.0, through: true, pts: [[-84, -14], [-130, -40], [-150, -100], [-160, -150], [-170, -165]] },
+    { id: 'balloon_lane', name: 'Balloon Field Lane', kind: 'gravel', w: 4.2, pts: [[-84, -14], [-90, -32]] },
+    { id: 'east_road', name: 'East Road', kind: 'paved', w: 7.2, through: true, pts: [[65, 5.2], [92, 2], [112, -12], [132, -22]] },
+    { id: 'farm_road', name: 'Farm Road', kind: 'gravel', w: 6.4, through: true, pts: [[262, -22], [290, -20], [300, -60]] },
+    { id: 'helipad_lane', name: 'Helipad Lane', kind: 'paved', w: 5.2, pts: [[106, -106], [140, -120], [182, -170]] }
+  ]
+};
+
+// Is (x, z) inside a box like SITE.plants (pad grows it)?
+function siteInBox(b, x, z, pad = 0) {
+      return x > b.minX - pad && x < b.maxX + pad && z > b.minZ - pad && z < b.maxZ + pad;
+    }
+
+// Distance from (x, z) to a polyline of [x, z] points
+function sitePolylineDistance(pts, x, z) {
+      let best = Infinity;
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
+        const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
+        const d = Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+        if (d < best) best = d;
+      }
+      return best;
+    }
+
+// Is (x, z) on the reserved rail corridor (pad widens it)? Nothing he builds, plants, digs or parks goes here.
+function onRailCorridor(x, z, pad = 0) {
+      const R = SITE.railCorridor;
+      return sitePolylineDistance(R.pts, x, z) < R.w / 2 + pad;
+    }
+
+// Is (x, z) inside a site he may not build on (the plants' and quarry's working ground, the helipad's
+// clear zone, the balloon field)?
+function onReservedSite(x, z, pad = 0) {
+      const H = SITE.helipad, B = SITE.balloonField;
+      return siteInBox(SITE.plants, x, z, pad) || siteInBox(SITE.quarry, x, z, pad)
+        || Math.hypot(x - H.x, z - H.z) < H.clear + pad || Math.hypot(x - B.x, z - B.z) < B.r + pad;
+    }

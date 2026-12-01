@@ -2,8 +2,8 @@
 // Loaded after boarding.js. Room for the real-size heavy machines (js/heavymodels.js: an 8 m truck, a 9 m
 // grader...), which no longer fit the old bays (the vehicle yard's are 3.4 units apart, the plant row's 4):
 //   - Two wide work bays in the vehicle yard for the dump truck and the excavator (they work in the valley
-//     most): side by side 5.2 units apart, noses west toward Main Street (the yard's way out), so their doors
-//     (on the driver's left) face south, away from the slope behind the yard.
+//     most): side by side 5.3 units apart, the truck nose east, the excavator nose west, so both doors (on the
+//     driver's left) open into the gap between them, away from the slope behind the yard.
 //   - The Machine Park in the north yard: two rows of bays 6.4 units apart for the road machines (dozer,
 //     grader, rollers, paver, the mixer), noses south toward the apron (they drive straight out), inside the route planner's grid (x <= 86): three bays
 //     on the North Apron's north side (x 64-86) and two west of the taxiway reserve (x -2..12). The apron and
@@ -15,12 +15,15 @@
 
 const MACHINE_PARK = [{ x0: 63, x1: 85, z0: -171, z1: -151 }, { x0: -3, x1: 12, z0: -171, z1: -151 }];
 const MACHINE_PARK_BAYS = [[67, -161, -Math.PI / 2], [73.4, -161, -Math.PI / 2], [79.8, -161, -Math.PI / 2], [1.6, -161, -Math.PI / 2], [8, -161, -Math.PI / 2]];
-const YARD_HEAVY_BAYS = [[26.5, 0.6, Math.PI], [26.5, -4.6, Math.PI]];
+// (the truck's door, on its left, faces the gap between the two; so does the excavator's, its nose the other way)
+const YARD_HEAVY_BAYS = [[25.6, 0.9, 0], [25.6, -4.4, Math.PI]];
 const PARK_HEAVY = new Set(['truck', 'excavator', 'dozer', 'grader', 'soilroller', 'tandemroller', 'paver', 'mixer']);
 const PARK_VALLEY = new Set(['truck', 'excavator']);
 
 function parkBaysFor(kind) {
-      return PARK_VALLEY.has(kind) ? [...YARD_HEAVY_BAYS, ...MACHINE_PARK_BAYS] : MACHINE_PARK_BAYS;
+      if (kind === 'truck') return [YARD_HEAVY_BAYS[0], ...MACHINE_PARK_BAYS];
+      if (kind === 'excavator') return [YARD_HEAVY_BAYS[1], ...MACHINE_PARK_BAYS];
+      return MACHINE_PARK_BAYS;
     }
 // The footprint a parked heavy machine covers (for keeping small vehicles' bays clear)
 function parkCovers(v, x, z, pad = 0.5) {
@@ -57,8 +60,8 @@ if (typeof registerVehicle === 'function') {
 }
 // Old saves: heavy machines on old bays go to their new ones (once)
 function parkMoveOld() {
-      if (!state.vehicles || state.machineParkV === 2) return;
-      const oldSpots = [[25.6, -4.4], [25.6, 0.9], ...(typeof YARD_SLOTS !== 'undefined' ? YARD_SLOTS : []), ...((typeof rwParkingSlots === 'function' && rwParkingSlots()) || [])];
+      if (!state.vehicles || state.machineParkV === 3) return;
+      const oldSpots = [[26.5, 0.6], [26.5, -4.6], ...(typeof YARD_SLOTS !== 'undefined' ? YARD_SLOTS : []), ...((typeof rwParkingSlots === 'function' && rwParkingSlots()) || [])];
       state.vehicles.forEach(v => {
         if (!PARK_HEAVY.has(v.kind)) return;
         if (!oldSpots.some(([x, z]) => Math.hypot(v.x - x, v.z - z) < 0.6)) return;
@@ -66,7 +69,7 @@ function parkMoveOld() {
         const bay = parkBaysFor(v.kind).find(([x, z]) => !used.has(`${x},${z}`));
         if (bay) Object.assign(v, { x: bay[0], z: bay[1], rotY: bay[2] });
       });
-      state.machineParkV = 2;
+      state.machineParkV = 3;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
     }
 window.addEventListener('DOMContentLoaded', () => { setTimeout(() => { try { parkMoveOld(); } catch (e) { console.warn('machinepark:', e); } }, 50); });

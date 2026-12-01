@@ -25,7 +25,8 @@
 
 const LA_ORIGIN = { x: 12000, z: 0 };
 const LA_LAYER = 5;
-const LA_FARE = 4.5;                        // dollars each way (the expansion's travel pass covers it if he is short)
+// Tickets (owner's rule): he needs one in each direction and it is free (a $0.00 "free pass"); the fare never
+// touches his balance. No ticket, no boarding: he goes back to the machine first.
 const LA_TRAIN_SPEED = 26;                  // world units a second at line speed (~58 km/h)
 const LA_WALK = 1.9;                        // his walking pace on the trip's scripted paths
 // Tests on slow machines shorten rides and pauses with this (1 = real time)
@@ -156,9 +157,19 @@ function laBuildTicketMachine(parent, at) {
       return g;
     }
 
+// Used tickets: kept as one stack of stubs (a count), not a pile of items
+function laKeepStub() {
+      const L = laState();
+      L.stubs = (L.stubs || 0) + 1;
+      const name = 'Stack of Valley–LA train ticket stubs';
+      if (Array.isArray(state.belongings) && !state.belongings.some(b => b && b.name === name)) {
+        state.belongings.unshift({ name, category: 'other', emoji: '🎫', from: 'the LA line' });
+        if (Array.isArray(state.unstoredItems)) state.unstoredItems.push(name);
+      }
+    }
 // His paper ticket (carried in his hands, then pocketed)
 function laTicketMesh() {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.012, 0.12), new THREE.MeshStandardMaterial({ map: laSignTexture('VALLEY ⇄ LA', { bg: '#fef3c7', fg: '#1d4ed8', w: 256, h: 128, font: 'bold 38px Inter, Arial, sans-serif' }), roughness: 0.8 }));
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.012, 0.12), new THREE.MeshStandardMaterial({ map: laSignTexture('VALLEY ⇄ LA · FREE PASS $0.00', { bg: '#fef3c7', fg: '#1d4ed8', w: 512, h: 128, font: 'bold 34px Inter, Arial, sans-serif' }), roughness: 0.8 }));
       m.scale.setScalar(1.001);
       m.userData.laTicket = true;
       return m;
@@ -288,8 +299,24 @@ async function laBoard(platformY, side) {
       const gapAisle = W(gapX, F, 0), gapSeat = W(gapX, F, seat.z);
       out.y = platformY;
       await laWalk([out]);
-      // ticket away before stepping in
+      // no ticket, no boarding: back to the machine first
+      if (!laTrip.ticket && laTrip.ticketMachine) {
+        state.speechBubble = 'Oops, no ticket. Back to the machine.';
+        const here = { x: indoorTrip.pos.x, z: indoorTrip.pos.z, y: platformY };
+        await laBuyTicket(laTrip.ticketMachine.tm, platformY, laTrip.ticketMachine.to, laTrip.ticketMachine.via);
+        await laWalk([here, out]);
+      }
+      // he shows the ticket at the door's validator (his hand to the yellow reader by the door)
+      const reader = new THREE.Vector3(); laCarToWorld(car, d.x + 1.45, F + 1.2, side * (LA_CAR.w / 2 + 0.12), reader);
+      const tap = () => ({ l: null, r: reader });
+      laFace(Math.atan2(reader.x - indoorTrip.pos.x, reader.z - indoorTrip.pos.z));
+      if (typeof setKeloReach === 'function') setKeloReach(tap);
+      await laCaption('Validator: ✓ Free pass accepted', 1300);
+      if (typeof clearKeloReach === 'function') clearKeloReach(tap);
+      // the used ticket goes in his pocket: one keepsake stack of stubs
       if (typeof setCarriedObject === 'function' && carriedObject && carriedObject.userData.laTicket) setCarriedObject(null, 0, { stow: true });
+      laKeepStub();
+      laTrip.ticket = null;
       await laWalk([sill, aisle, gapAisle, gapSeat], 1.5);
       seat.taken = true;
       laTrip.seat = seat;
@@ -501,6 +528,7 @@ async function laTripStart(reason = 'Off to LA') {
         laSetPhase('ticket');
         state.moodTitle = 'Buying a ticket';
         await laBuyTicket(st.ticketMachine, py, 'LA');
+        laTrip.ticketMachine = { tm: st.ticketMachine, to: 'LA' };
         // Wait on the platform
         laSetPhase('waiting');
         state.moodTitle = 'Waiting for the train';
@@ -584,7 +612,8 @@ async function laBuyTicket(tm, y, to) {
       if (typeof setKeloReach === 'function') setKeloReach(reachScr);
       state.speechBubble = `One ticket to ${to}, please.`;
       await laWait(1600);
-      const paid = walletSpend(LA_FARE, `Train ticket to ${to}`, 'fare');
+      // the screen: a free pass, $0.00 (nothing is taken from his balance)
+      laCaption(`Ticket machine: ${to === 'LA' ? 'Valley → LA' : 'LA → Valley'} · Free pass · $0.00 · printing…`, 1800);
       laState().fares++;
       const reachSlot = () => ({ l: null, r: slot });
       if (typeof setKeloReach === 'function') setKeloReach(reachSlot);
@@ -592,7 +621,8 @@ async function laBuyTicket(tm, y, to) {
       if (typeof clearKeloReach === 'function') { clearKeloReach(reachScr); clearKeloReach(reachSlot); }
       if (typeof clearKeloFocus === 'function') clearKeloFocus();
       if (typeof setCarriedObject === 'function') setCarriedObject(laTicketMesh(), 0, { from: slot.clone() });
-      state.speechBubble = paid ? `Ticket to ${to}: ${walletMoney(LA_FARE)}.` : `My expansion pass covers the fare to ${to}.`;
+      laTrip.ticket = { to, at: Date.now() };
+      state.speechBubble = `My free pass to ${to}. Got it!`;
       await laWait(700);
     }
 
@@ -653,6 +683,7 @@ async function laTripReturn() {
         state.speechBubble = 'Time to go home.';
         await laWalk(L.fromPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));
         await laBuyTicket(L.ticketMachine, L.platformY, 'the Valley');
+        laTrip.ticketMachine = { tm: L.ticketMachine, to: 'the Valley' };
         await laWalk([...L.toPlatform, { x: L.waitSpot.x, z: L.waitSpot.z, y: L.platformY }]);
         // the train is waiting; it leaves the way it came (back into the tunnel), its other cab leading
         const side = laPlatformSide(laTrip.train, L.waitSpot);

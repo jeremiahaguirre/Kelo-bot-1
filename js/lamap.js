@@ -112,6 +112,15 @@ function laBuildWorld() {
       (typeof LA_BUILDERS !== 'undefined' ? LA_BUILDERS : []).forEach(fn => { try { fn(W); } catch (e) { console.warn('LA build', fn.name, e); } });
       // whatever no detailed builder has done yet stands as a plain massing
       if (typeof laBuildMassings === 'function') try { laBuildMassings(W); } catch (e) { console.warn('LA massings', e); }
+      // lamps, string lights and windows glow after dark (his clock: js/worldclock.js)
+      let nextNight = 0;
+      W.ticks.push(t => {
+        if (t < nextNight) return;
+        nextNight = t + 1;
+        const h = typeof worldNow === 'function' ? worldNow().hour : 12;
+        const night = h < 6 || h > 20 ? 1 : h < 7.5 ? (7.5 - h) / 1.5 : h > 18.5 ? (h - 18.5) / 1.5 : 0;
+        (W.nightMats || []).forEach(n => { n.mat[n.prop || 'emissiveIntensity'] = n.on * night + (n.day || 0) * (1 - night); });
+      });
       return W;
     }
 
@@ -119,11 +128,14 @@ function laWorldDispose(W) {
       if (W.group.parent) W.group.parent.remove(W.group);
       if (W.floors.parent) W.floors.parent.remove(W.floors);
       const shared = new Set(Object.values(laMaterials()).concat(Object.values(laTrainMaterials())));
-      [W.group, W.floors].forEach(root => root.traverse(o => {
+      const drop = o => {
+        if (o.userData && o.userData.laShared) return;
         if (o.geometry) o.geometry.dispose();
         const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-        mats.forEach(m => { if (!shared.has(m)) { if (m.map) m.map.dispose(); m.dispose(); } });
-      }));
+        mats.forEach(m => { if (!shared.has(m)) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); } });
+        o.children.forEach(drop);
+      };
+      [W.group, W.floors].forEach(drop);
       if (typeof W.dispose === 'function') try { W.dispose(); } catch (e) {}
     }
 

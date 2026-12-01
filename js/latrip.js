@@ -414,8 +414,8 @@ function laShowLayers(inLA) {
         typeof moonSprite !== 'undefined' ? moonSprite : null, typeof cloudGroup !== 'undefined' ? cloudGroup : null].forEach(o => { if (o && o.traverse) o.traverse(c => c.layers.enable(LA_LAYER)); });
       laKeloOnLayer();
       // the home map's pins and labels
-      const pins = document.getElementById('poiContainer') || document.getElementById('poiLayer');
-      if (pins) pins.style.visibility = inLA ? 'hidden' : '';
+      // the home map's pins, labels and minimap are not shown in LA
+      ['poiLabelsContainer', 'exploreMinimapWrap', 'btnShowMinimap'].forEach(id => { const el = document.getElementById(id); if (el) el.style.visibility = inLA ? 'hidden' : ''; });
     }
 function laKeloOnLayer() {
       if (typeof keloGroup !== 'undefined' && keloGroup) keloGroup.traverse(o => o.layers.enable(LA_LAYER));
@@ -845,6 +845,15 @@ function laInstallHooks() {
         const orig = getIslandGroundHeight;
         getIslandGroundHeight = function (x, z) {
           if (laTrip.inLA && laWorld && laInLaArea(x, z)) return laWorld.ground(x, z);
+          return orig.apply(this, arguments);
+        };
+      }
+      // where he is, in the diary and the panels
+      if (typeof currentPlaceLabel === 'function') {
+        const orig = currentPlaceLabel;
+        currentPlaceLabel = function () {
+          if (laTrip.inLA) { const W = laWorld, at = typeof laLifeNow !== 'undefined' && W && W.places && W.places[laLifeNow.at]; return at ? `${at.name}, Los Angeles` : 'Los Angeles'; }
+          if (laIsAway()) return 'the train to LA';
           return orig.apply(this, arguments);
         };
       }

@@ -8,6 +8,10 @@ module.exports = async (page, h) => {
   await h.ev(() => { trySetHour(11.5); state.isPracticing = true; const st = document.createElement('style'); st.textContent = 'body *:not(canvas){visibility:hidden !important} canvas{visibility:visible !important}'; document.head.appendChild(st); });
   // (software rendering runs a few frames a second: the game's arrival timeouts are stretched x8, as in qa routes.js)
   await h.ev(() => { if (!window.__wf) { window.__wf = waitForArrival; waitForArrival = (ms, ...a) => window.__wf((ms || 60000) * 8, ...a); } });
+  // (his "notice a new place" walk starts on its own 20 s after load and holds isBusy: let it finish, and mark
+  // the places seen, before driving, as a job would wait for him)
+  await h.ev(() => { if (typeof NEW_PLACES_TO_NOTICE !== 'undefined') { state.placesNoticed = state.placesNoticed || {}; NEW_PLACES_TO_NOTICE.forEach(p => { state.placesNoticed[p.key] = Date.now(); }); } });
+  for (let i = 0; i < 120 && await h.ev(() => state.isBusy); i++) await h.wait(1000);
   const report = [];
   for (const [k, name] of KINDS) {
     if (only.length && !only.includes(k)) continue;
@@ -16,18 +20,24 @@ module.exports = async (page, h) => {
       ['A dump truck', 'An excavator'].filter(n => n !== name).slice(0, 1).forEach(n => { state.toolInventory.push(n); const o = registerVehicle(n); o.fuel = 50; });
       state.toolInventory.push(name); const v = registerVehicle(name); v.fuel = 80; renderVehicles3D();
       window.__v = v; window.__home = { x: v.x, z: v.z };
+      state.isBusy = true; // (as the jobs that call driveVehicle do: his idle routines stay out of the test)
       state.botPos = { x: v.x - 3, z: v.z - 7 }; state.targetPos = { ...state.botPos };
-      const T = window.__T = { n: 0, inside: 0, float: 0, hit: 0, ridingN: 0, lastChange: 0, wasRiding: null, maxFloat: 0 };
+      const T = window.__T = { n: 0, inside: 0, float: 0, hit: 0, ridingN: 0, lastChange: performance.now(), wasRiding: null, maxFloat: 0, game: 0, gameAt: 0 };
+      if (!window.__gameHook) { window.__gameHook = 1; keloEveryFrame(() => { if (window.__T) window.__T.game += keloAnim.dt || 0; }); }
       window.__iv = setInterval(() => {
         T.n++;
+        if (T.n % 16 === 1) (T.track = T.track || []).push([+window.__v.x.toFixed(1), +window.__v.z.toFixed(1), +state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1), state.riding ? 'R' : 'w', state.targetPos && [+state.targetPos.x.toFixed(0), +state.targetPos.z.toFixed(0)], (state.moodTitle || '').slice(0, 30), !!state.isBusy]);
         const now = performance.now();
-        if (state.riding !== T.wasRiding) { T.wasRiding = state.riding; T.lastChange = now; }
-        const settled = now - T.lastChange > 2500;
+        if (state.riding !== T.wasRiding) { T.wasRiding = state.riding; T.lastChange = now; T.gameAt = T.game; }
+        // (settled: 2.5 s of game time since he got in or out; the landing eases over game time, and a slow test
+        // frame counts at most 0.1 s of it)
+        const settled = now - T.lastChange > 2500 && T.game - T.gameAt > 2.5;
         if (!state.riding) {
           const p = state.botPos;
-          if (drvOtherVehicles(null).some(b => drvInBox(b, p.x, p.z, -0.25))) T.inside++;
+          // (a parked machine's body box, plus its bucket: the boom at rest is walked under, parkBody)
+          if (worldObstacles.some(o => o.parkedMachine && obstacleProbe(o, p.x, p.z).d < -0.25)) { T.inside++; T.insideAt = [+p.x.toFixed(1), +p.z.toFixed(1)]; }
           const g = getIslandGroundHeight(p.x, p.z), dy = keloGroup.position.y - g;
-          if (settled && !state.isWalking && Math.abs(dy) > 0.3) { T.float++; T.maxFloat = Math.max(T.maxFloat, +dy.toFixed(2)); T.floatAt = [+p.x.toFixed(1), +p.z.toFixed(1), +g.toFixed(2), +keloGroup.position.y.toFixed(2), state.microPose, typeof keloAnim !== 'undefined' ? keloAnim.mode : '']; }
+          if (settled && !state.isWalking && Math.abs(dy) > 0.3) { T.float++; T.maxFloat = Math.max(T.maxFloat, +dy.toFixed(2)); T.floatAt = [+p.x.toFixed(1), +p.z.toFixed(1), +g.toFixed(2), +keloGroup.position.y.toFixed(2), state.microPose, typeof keloAnim !== 'undefined' ? keloAnim.mode : '', Math.round(now - T.lastChange), state.moodTitle]; }
         } else {
           T.ridingN++;
           const me = drvRiding();
@@ -53,12 +63,12 @@ module.exports = async (page, h) => {
       const end = await h.ev(to => +Math.hypot(window.__v.x - to.x, window.__v.z - to.z).toFixed(2), to);
       return { r, end, secs: Math.round((Date.now() - t0) / 1000) };
     };
-    const out = await go(await h.ev(() => window.__v.kind === 'truck' || window.__v.kind === 'excavator' ? { x: 46, z: 5.4 } : { x: 60, z: -150.5 }), 'out');
-    if (process.env.SHOTS) { await h.ev(() => { const v = window.__v, b = boardingSpot(v); state.cameraMode = 'none'; const y = getAnalyticalGroundHeight(b.x, b.z); camera.position.set(b.x - 5, y + 4, b.z - 5); controls.target.set(b.x, y + 1.5, b.z); controls.update(); }); await h.wait(600); await h.shot(`int-${k}-exit`); }
+    const out = await go(await h.ev(() => window.__v.kind === 'truck' ? { x: 46, z: 5.4 } : { x: 60, z: -150.5 }), 'out');
+    if (process.env.SHOTS) { await h.ev(() => { const v = window.__v, b = boardingSpot(v); state.cameraMode = 'none'; const y = getAnalyticalGroundHeight(b.x, b.z), P = state.botPos; let ux = P.x - v.x, uz = P.z - v.z; const L = Math.hypot(ux, uz) || 1; ux /= L; uz /= L; camera.position.set(P.x + ux * 7 - uz * 3, y + 3.2, P.z + uz * 7 + ux * 3); controls.target.set(P.x - ux * 1.5, y + 1.6, P.z - uz * 1.5); controls.update(); }); await h.wait(600); await h.shot(`int-${k}-exit`); }
     const back = await go(await h.ev(() => window.__home), 'back');
     const T = await h.ev(() => { clearInterval(window.__iv); return { ...window.__T, doors: boardLog.filter(e => /door|climbed/.test(e.what)).map(e => e.what), drv: drvLog.filter(e => !/route/.test(e.what)).map(e => e.what + (e.legs !== undefined ? `(legs ${e.legs} ${e.ms}ms exp ${e.exp})` : e.exp !== undefined ? `(exp ${e.exp})` : "")).slice(-14) }; });
     boardClear = await h.ev(() => { boardLog.length = 0; drvLog.length = 0; });
-    const row = { kind: k, floatAt: T.floatAt, out, back, samples: T.n, onFootInsideFootprint: T.inside, floatingOnFoot: T.float, maxFloat: T.maxFloat, cornerHits: T.hit, doorEvents: T.doors, drv: T.drv };
+    const row = { kind: k, floatAt: T.floatAt, out, back, samples: T.n, onFootInsideFootprint: T.inside, insideAt: T.insideAt, track: process.env.TRACK ? T.track : undefined, floatingOnFoot: T.float, maxFloat: T.maxFloat, cornerHits: T.hit, doorEvents: T.doors, drv: T.drv };
     console.log('INTERACT', JSON.stringify(row));
     report.push(row);
   }

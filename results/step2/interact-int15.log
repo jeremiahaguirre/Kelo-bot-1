@@ -1,0 +1,19 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+shot int-truck-out-enter
+shot int-truck-exit
+shot int-truck-back-enter
+INTERACT {"kind":"truck","out":{"r":"done","end":0.2,"secs":57},"back":{"r":"done","end":0.41,"secs":56},"samples":91,"onFootInsideFootprint":0,"floatingOnFoot":0,"maxFloat":0,"cornerHits":0,"doorEvents":["door open","climbed in","door shut","climbed out","door open","door shut","climbed in","door open","door shut","climbed out","door open"],"drv":["manoeuvre(legs 0 141ms exp 241)","manoeuvre(legs 0 97ms exp 258)","manoeuvre-done","turn-spot","manoeuvre(legs 0 310ms exp 1581)","turn-spot","manoeuvre(legs 0 362ms exp 1600)"]}
+shot int-excavator-out-enter
+shot int-excavator-exit
+shot int-excavator-back-enter
+INTERACT {"kind":"excavator","out":{"r":"done","end":0.57,"secs":28},"back":{"r":"done","end":0.5,"secs":52},"samples":67,"onFootInsideFootprint":0,"floatingOnFoot":0,"maxFloat":0,"cornerHits":0,"doorEvents":["door open","climbed in","door shut","climbed out","door open","door shut","climbed in","door open","door shut","climbed out","door open"],"drv":["manoeuvre(legs 0 37ms exp 278)","manoeuvre(legs 0 37ms exp 286)"]}
+shot int-dozer-out-enter
+shot int-dozer-exit
+shot int-dozer-back-enter
+INTERACT {"kind":"dozer","out":{"r":"done","end":0.57,"secs":34},"back":{"r":"done","end":0.54,"secs":104},"samples":102,"onFootInsideFootprint":0,"floatingOnFoot":0,"maxFloat":0,"cornerHits":0,"doorEvents":["door open","climbed in","door shut","climbed out","door open","door shut","climbed in","door open","door shut","climbed out","door open"],"drv":["manoeuvre(legs 2 498ms exp 13739)","manoeuvre(legs 2 390ms exp 16136)","forward","reverse"]}
+shot int-grader-out-enter
+shot int-grader-exit
+shot int-grader-back-enter
+INTERACT {"kind":"grader","out":{"r":"done","end":0.22,"secs":41},"back":{"r":"done","end":0.58,"secs":50},"samples":74,"onFootInsideFootprint":0,"floatingOnFoot":0,"maxFloat":0,"cornerHits":0,"doorEvents":["door open","climbed in","door shut","climbed out","door open","door shut","climbed in","door open","door shut","climbed out","door open"],"drv":["turn-spot","manoeuvre(legs 2 120ms exp 3526)","turn-start","turn-spot","manoeuvre(legs 1 46ms exp 623)","turn-start"]}
+SUMMARY [{"kind":"truck","ok":true},{"kind":"excavator","ok":true},{"kind":"dozer","ok":true},{"kind":"grader","ok":true}]
+page errors: none

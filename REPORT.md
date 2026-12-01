@@ -158,3 +158,30 @@ motion.js, vehicles.js, heavymodels.js/heavykit.js doors). Logs in results/step2
   the boom; not yet confirmed); **excavator** fails: from its valley bay it found no route out ("blocked") in this
   run (it passed in an earlier layout), corner hits 15.
 - The valley yard is the tight spot: about 13 x 9 units of level ground for an 8 m truck and an 8 t excavator.
+
+## Update: interact.js passes for all 4 heavy machines (agent/vehicles2 614278f)
+Owner's rules: Kelo walks to the door, gets in and out cleanly, never stands inside a machine; parked machines stay clear.
+
+**interact.js** (`results/step2/interact-int15.log`, one run with all 4, 640x400 software render): enter, drive to a target, get out, get back in, drive home, get out.
+
+| machine | out (end, s) | back (end, s) | on foot inside a body | floating on foot | corner hits | doors open/shut |
+|---|---|---|---|---|---|---|
+| dump truck (valley bay to 46, 5.4) | 0.20, 57 | 0.41, 56 | 0 | 0 | 0 | 4 / 3 |
+| excavator (Machine Park) | 0.57, 28 | 0.50, 52 | 0 | 0 | 0 | 4 / 3 |
+| dozer (Machine Park) | 0.57, 34 | 0.54, 104 | 0 | 0 | 0 | 4 / 3 |
+| grader (Machine Park) | 0.22, 41 | 0.58, 50 | 0 | 0 | 0 | 4 / 3 |
+
+(4 opens / 3 shuts: the last "door open" is him getting out at the end, the run stops before it closes.)
+
+What was found and fixed on the way:
+- **Grader/excavator "floating" samples**: a test fault. The test teleports him to his start spot and the first sample was taken before a frame moved his body there; with 2x shots the seat-to-ground landing (eased over game time) was also still running 2.5 wall-clock seconds after he got out. The check now waits 2.5 s of game time. Not a game bug.
+- **Truck under the excavator's boom**: walking under a parked boom is legitimate. Parked machines are now one turned box over the **body** (drawn parts minus the boom; excavator 5.66 units long instead of 11.26 with its reach), plus a round obstacle under the raised bucket (its lowest point 1.73 units up, lower than Kelo). The boom's underside at rest is 3.09 units up, so he walks under it; a boom lower than 2.4 units would count as body. The test checks the same footprint.
+- **A real bug**: a manoeuvre still loaded when one ride ended was played on the next machine he got into (it dragged the excavator to the valley). Now every new ride (and getting out) starts clean.
+- **Dithering near the goal**: the excavator re-planned a manoeuvre each time the route was asked for near its goal and shuffled back and forth for ~80 s; now the plain driving finishes the last few units.
+- Test isolation: his own "notice a new place" walk (starts 20 s after load and holds isBusy) took over the walk to the machine; the test now lets it finish first, as a job would.
+
+**Valley yard, option (a) vs (b)**: measured, the yard only falls ~0.5 units toward the helipad (0.29 at x 18 to -0.25 at x 38-40, 0.05 at x 42+): levelling gains no room. So (b): the excavator parks in the Machine Park, only the truck keeps a valley bay; the helipad is unchanged. Old saves: a save from main and a save from this branch's previous version (excavator in the old valley bay) both load with no page errors; the excavator ends in the Machine Park (`machineParkV` 4) and the old-save grader cab builds (6 controls, 2 dials, screen).
+
+**Regression harness** (`results/step2/reg4-*.log`): reload, ui, chat, vehicle, haul (4 loads hauled), basement: no page errors. `npm run build:site` passes.
+
+**Shots** `shots/step2/interact/`: enter and exit frames per machine. These are 640x400 (the 2x setting did not take in this driver), test frames rather than review shots. The truck's exit frame is blocked by a building beside its target. Excavator, dozer and grader exits show him standing on the ground at the cab door.

@@ -126,6 +126,7 @@ function manPlan(s, goal, me, opts = {}) {
       }
       manStats.lastExp = exp; manStats.ms += performance.now() - t0;
       if (found < 0) { drvNote('manoeuvre-failed', { exp }); return null; }
+      if (found === 0) return null;   // already there
       manStats.ok++;
       const out = [];
       for (let i = found; i >= 0; i = nodes[i].p) out.push({ x: nodes[i].x, z: nodes[i].z, h: nodes[i].h, rev: nodes[i].rev });
@@ -139,7 +140,7 @@ function manPlan(s, goal, me, opts = {}) {
 // --- When to manoeuvre, and following one -------------------------------------------------------------
 const manState = { traj: null, i: 0, s: 0, v: 0, pause: 0, goal: null, tried: '' };
 // Called from the route planner (driving.js findPath wrapper) with the route it found
-function manConsider(from, route, to) {
+function manConsider(from, route, to, force = false) {
       const me = drvRiding();
       if (!me || !route || !route.length || manState.traj) return;
       const h = state.botRotY || 0;
@@ -155,18 +156,19 @@ function manConsider(from, route, to) {
       // the route starts well off its heading, or it stands in a bay: a manoeuvre onto the route
       const w = route[0], off = Math.abs(manWrap(Math.atan2(w.x - from.x, w.z - from.z) - h));
       const inBay = typeof inParkingArea === 'function' && inParkingArea(from.x, from.z, 0);
-      if (off < 0.6 && !inBay) return;
+      if (off < 0.6 && !inBay && !force) return;
       // a point on the route about one and a half lengths on, and the route's direction there
       const ahead = Math.max(8, me.len * 1.5);
       let ax = from.x, az = from.z, left = ahead, P = null, dirH = null;
       for (const q of route) { const L = Math.hypot(q.x - ax, q.z - az); if (L >= left) { const f = left / L; P = { x: ax + (q.x - ax) * f, z: az + (q.z - az) * f }; dirH = Math.atan2(q.x - ax, q.z - az); break; } left -= L; ax = q.x; az = q.z; }
       if (!P) { const q = route[route.length - 1]; P = { x: q.x, z: q.z }; dirH = Math.atan2(q.x - from.x, q.z - from.z); }
       const key = `${Math.round(from.x)},${Math.round(from.z)}>${Math.round(P.x)},${Math.round(P.z)}`;
-      if (manState.tried === key) return;
+      if (manState.tried === key && !force) return;
       manState.tried = key;
-      if (off < 0.6 && inBay) return;
+      if (off < 0.6 && inBay && !force) return;
       const traj = manPlan({ x: from.x, z: from.z, h }, { x: P.x, z: P.z, h: dirH }, me, { tol: 1.5, tolH: 0.45 });
       if (traj) Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to });
+      return !!traj;
     }
 // Each movement step while a manoeuvre runs: the next pose along it (null when none)
 function manPose(dt) {
@@ -189,7 +191,7 @@ function manPose(dt) {
       }
       if (M.i >= T.length - 1) {
         const e = T[T.length - 1];
-        M.traj = null; M.tried = '';
+        M.traj = null;
         if (typeof currentPathKey !== 'undefined') currentPathKey = '';
         drvNote('manoeuvre-done');
         return { x: e.x, z: e.z, h: e.h, v: 0, rev: e.rev, done: true };
@@ -206,3 +208,11 @@ if (typeof findPath === 'function') {
       return r;
     };
 }
+// A sharp turn on the way (js/driving.js drvStep asks before falling back to forward/back legs)
+const manTurnTried = { at: 0 };
+function manTurnNow(p) {
+      const now = performance.now();
+      if (manState.traj || now - manTurnTried.at < 2500 || typeof currentPath === 'undefined' || !currentPath.length) return false;
+      manTurnTried.at = now;
+      return manConsider({ x: p.x, z: p.z }, currentPath, state.targetPos, true);
+    }

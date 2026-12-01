@@ -418,6 +418,7 @@ function drvStep(m, err, p, dist, dt) {
         else return { rev: true, rateCap: 0.05, creep: 0.8, hold };
       }
       const big = Math.abs(err) > 0.85;
+      if (!S.turning && big && dist > 2 && typeof manTurnNow === 'function' && manTurnNow(p)) return { rev: false, rateCap: 0, creep: 0, hold: true };
       if (!S.turning && big && dist > 2) { S.turning = true; S.rev = false; S.legs = 0; S.legFrom = { x: p.x, z: p.z }; drvNote('turn-start', { err: +err.toFixed(2) }); }
       if (S.turning) {
         if (Math.abs(err) < 0.45 || dist < 1.5) { S.turning = false; S.rev = false; drvNote('turn-done', { legs: S.legs }); }

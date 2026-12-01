@@ -51,6 +51,16 @@ function flySolids() {
       });
       return (flySolidList = list);
     }
+// A vehicle (any, parked or flying: they are added inside a group, so the list above can be older than
+// them) or Kelo himself: never an obstacle for the flight
+let flyMovers = null, flyMoversAt = 0;
+function flyIsMover(o) {
+      const now = performance.now();
+      if (!flyMovers || now - flyMoversAt > 500) { flyMovers = new Set(typeof vehicleMeshes !== 'undefined' ? Object.values(vehicleMeshes) : []); flyMoversAt = now; }
+      const roots = flyMovers;
+      for (let q = o; q; q = q.parent) if (roots.has(q) || (typeof keloGroup !== 'undefined' && q === keloGroup)) return true;
+      return false;
+    }
 const flyRay = typeof THREE !== 'undefined' ? new THREE.Raycaster() : null;
 const flyDown = typeof THREE !== 'undefined' ? new THREE.Vector3(0, -1, 0) : null;
 const flyFrom = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
@@ -64,7 +74,7 @@ function flyTopAt(x, z) {
       // (the cell's middle and its four corners: a thin mast or a roof edge is not missed)
       for (const [dx, dz] of [[0, 0], [0.9, 0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9]]) {
         flyRay.set(flyFrom.set(X + dx, 160, Z + dz), flyDown); flyRay.far = 260;
-        const hit = flyRay.intersectObjects(solids, false)[0];
+        const hit = flyRay.intersectObjects(solids, false).find(h => !flyIsMover(h.object));
         if (hit && hit.point.y > t) t = hit.point.y;
       }
       flyTops.set(key, t);
@@ -188,12 +198,23 @@ function flyPeople() {
 // still too low for what is just ahead (it climbs first).
 const FLY_LOOK = 30;
 // Rotor disc / envelope radius (units), and the steepest ground each may set down on
-const FLY_RADIUS = { helicopter: 4.2, balloon: 4.2 };
+const FLY_RADIUS = { helicopter: 5.4, balloon: 3.6 };   // (fallbacks: flyRadiusOf measures the model)
 const FLY_SLOPE = { helicopter: 0.18, balloon: 0.25 };
 function flyKindOf(v) {
       const t = v && vehicleTypeFor(v.name);
       if (!t || t.mode !== 'air') return null;
       return t.kind === 'plane' ? 'plane' : /balloon/i.test(v.name) ? 'balloon' : 'helicopter';
+    }
+// Half the craft's widest extent seen from above (rotor disc, envelope), from its drawn model
+const flyRadii = {};
+function flyRadiusOf(v) {
+      if (flyRadii[v.id]) return flyRadii[v.id];
+      const m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id], kind = flyKindOf(v);
+      if (!m) return FLY_RADIUS[kind] || 4;
+      const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true);
+      const s = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
+      m.rotation.y = r; m.updateMatrixWorld(true);
+      return (flyRadii[v.id] = Math.max(1.5, Math.max(s.x, s.z) / 2));
     }
 // The highest top in a disc of radius r round (x, z)
 function flyTopDisc(x, z, r) {
@@ -208,7 +229,7 @@ function flyNeed(v) {
       const kind = flyKindOf(v), now = performance.now(), c = flyNeedCache.get(v.id);
       if (c && now - c.at < 250) return c;
       const riding = state.riding === v.id, P = riding ? state.botPos : { x: v.x, z: v.z }, T = riding && state.targetPos ? state.targetPos : P;
-      const floor = Math.max(getAnalyticalGroundHeight(P.x, P.z), WATER_LEVEL), r = FLY_RADIUS[kind] || 4, clear = FLY_CLEAR[kind] || 4;
+      const floor = Math.max(getAnalyticalGroundHeight(P.x, P.z), WATER_LEVEL), r = flyRadiusOf(v), clear = FLY_CLEAR[kind] || 4;
       const dx = T.x - P.x, dz = T.z - P.z, L = Math.hypot(dx, dz);
       let here = flyTopDisc(P.x, P.z, r), ahead = here;
       for (let d = 3; d <= Math.min(FLY_LOOK, L); d += 3) {
@@ -258,13 +279,15 @@ if (typeof drvStep === 'function') {
 // --- Where a helicopter or balloon may set down ------------------------------------------------------
 // Dry, gentle (FLY_SLOPE), nothing on it: no building, tree or anything else drawn higher than the ground,
 // no vehicle and nobody walking within the rotor disc or envelope (plus a margin)
-function flyLandingOk(x, z, kind, pad = false) {
-      const r = FLY_RADIUS[kind] || 4;
+function flyLandingOk(x, z, kind, pad = false, self = null) {
+      const sv = self || (state.vehicles || []).find(o => o.id === state.riding);
+      const r = sv ? flyRadiusOf(sv) : FLY_RADIUS[kind] || 4;
+      if (!pad && typeof runwayKeepOff === 'function') { const k = runwayKeepOff({ x, z }); if (Math.hypot(k.x - x, k.z - z) > 0.01) return false; }
       if (!pad && !openGroundAt(x, z, r, { slope: FLY_SLOPE[kind] || 0.2 })) return false;
       const g = getAnalyticalGroundHeight(x, z);
       if (g < WATER_LEVEL + 0.08) return false;
       if (flyTopDisc(x, z, r) - Math.max(g, WATER_LEVEL) > 0.6) return false;
-      if ((state.vehicles || []).some(o => o.id !== state.riding && Math.hypot(o.x - x, o.z - z) < r + 3)) return false;
+      if ((state.vehicles || []).some(o => o.id !== state.riding && (!sv || o.id !== sv.id) && Math.hypot(o.x - x, o.z - z) < r + 3)) return false;
       if (flyPeople().some(([px, pz]) => Math.hypot(px - x, pz - z) < r + 1.5)) return false;
       return true;
     }
@@ -279,11 +302,14 @@ function flyLandingNear(near, kind) {
 if (typeof vehicleDestination === 'function') {
   const flyBaseDestination = vehicleDestination;
   vehicleDestination = function (v, type, target) {
-      const dest = flyBaseDestination(v, type, target), kind = flyKindOf(v);
-      if (!kind || kind === 'plane') return dest;
-      const pad = [...AIR_SLOTS, ...BALLOON_SLOTS].some(([x, z]) => Math.hypot(dest.x - x, dest.z - z) < 0.2);
-      if (flyLandingOk(dest.x, dest.z, kind, pad)) return dest;
-      const alt = flyLandingNear(dest, kind);
+      const kind = flyKindOf(v);
+      if (!kind || kind === 'plane') return flyBaseDestination(v, type, target);
+      // (its own pad when the target is the pad; otherwise anywhere on the map: the target, or the nearest
+      // spot to it that passes the landing check; the base's choice only if none does)
+      const slot = [...AIR_SLOTS, ...BALLOON_SLOTS].find(([x, z]) => Math.hypot(target.x - x, target.z - z) < 1.5);
+      const dest = slot ? { x: slot[0], z: slot[1] } : { x: target.x, z: target.z };
+      if (flyLandingOk(dest.x, dest.z, kind, !!slot)) return dest;
+      const alt = flyLandingNear(dest, kind) || flyBaseDestination(v, type, target);
       flyNote('landing-spot', { from: [+dest.x.toFixed(1), +dest.z.toFixed(1)], to: alt });
       return alt || dest;
     };

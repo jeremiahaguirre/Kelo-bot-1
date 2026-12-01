@@ -101,6 +101,17 @@ function laMergeStatic(root) {
           out.setAttribute(n, new THREE.BufferAttribute(arr, size));
         });
         parts.forEach(p => p.dispose());
+        // world-scale texture coordinates (box projection) for tiled materials
+        const tile = set.mat.userData && set.mat.userData.laTile;
+        if (tile && out.attributes.position && out.attributes.normal) {
+          const P = out.attributes.position, N = out.attributes.normal, uv = new Float32Array(P.count * 2);
+          for (let i = 0; i < P.count; i++) {
+            const nx = Math.abs(N.getX(i)), ny = Math.abs(N.getY(i)), nz = Math.abs(N.getZ(i));
+            const a = ny >= nx && ny >= nz ? P.getX(i) : nx >= nz ? P.getZ(i) : P.getX(i), b = ny >= nx && ny >= nz ? P.getZ(i) : P.getY(i);
+            uv[i * 2] = a / tile; uv[i * 2 + 1] = b / tile;
+          }
+          out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        }
         out.computeBoundingSphere();
         const mesh = new THREE.Mesh(out, set.mat);
         mesh.castShadow = set.cast; mesh.receiveShadow = set.recv;

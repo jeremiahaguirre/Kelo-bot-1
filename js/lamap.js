@@ -91,7 +91,45 @@ function laMaterials() {
         steel: std(0x5f6670, 0.4, 0.7), boardwalk: std(0x9c7a55, 0.85), white: std(0xf1f2f4, 0.6), canopy: std(0x2f3d4c, 0.55, 0.4), brick: std(0xa65f45, 0.9), stucco: std(0xefe2cc, 0.9),
         proxy: new THREE.MeshBasicMaterial({ visible: false })
       };
+      laPbrMaterials(laMats);
       return laMats;
+    }
+
+// Real surfaces (CC0 Poly Haven sets in assets/textures/cc0, see CREDITS.md): colour, normal and roughness
+// maps on the shared LA materials, tiled by world size (laMergeStatic writes world-scale UVs for any
+// material with userData.laTile). Loaded once, only when LA is first built; the plain colours stand in
+// until they arrive and on the low graphics level.
+const LA_PBR = {
+  asphalt: ['asphalt_02', 9], sidewalk: ['gravel_embedded_concrete', 4], concrete: ['concrete_wall_003', 6], concreteDark: ['concrete_wall_003', 6],
+  stucco: ['beige_wall_001', 5], boardwalk: ['wood_table_worn', 2.5], brick: ['red_brick', 3]
+};
+const laPbrCache = {};
+function laPbrMaterials(M) {
+      const low = typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
+      Object.entries(LA_PBR).forEach(([k, [set, tile]]) => {
+        const mat = M[k];
+        if (!mat) return;
+        mat.userData.laTile = tile;
+        if (low) return;
+        const load = (kind, color) => {
+          const key = set + '_' + kind;
+          if (!laPbrCache[key]) {
+            const t = new THREE.TextureLoader().load(`assets/textures/cc0/${set}_${kind}_1k.webp`, () => { mat.needsUpdate = true; });
+            t.wrapS = t.wrapT = THREE.RepeatWrapping;
+            t.anisotropy = 4;
+            if (color && typeof keloPictureTexture === 'function') keloPictureTexture(t);
+            else t.colorSpace = THREE.NoColorSpace;
+            laPbrCache[key] = t;
+          }
+          return laPbrCache[key];
+        };
+        mat.map = load('diff', true);
+        mat.normalMap = load('nor_gl', false);
+        mat.roughnessMap = load('rough', false);
+        // (the old flat colour becomes a tint, a little lighter so the photo's own colour shows)
+        mat.color.lerp(new THREE.Color(0xffffff), 0.55);
+        mat.needsUpdate = true;
+      });
     }
 
 // --- The world ----------------------------------------------------------------------------------------

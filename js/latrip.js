@@ -927,7 +927,7 @@ function laInstallHooks() {
         window[name] = function () { if (laIsAway() || laTrip.busy) return undefined; return orig.apply(this, arguments); };
       };
       ['farmSimulate', 'pcSyncAll', 'agendaTick', 'goalsTick', 'runAutonomousLifeTick', 'runFamiliarRoutineTick', 'plantCareJobNow', 'runFreeQueue',
-        'decideNextAction', 'directKeloToActivity', 'synthesizeUnboundedExperience', 'checkDeepWater'].forEach(pauseWhileAway);
+        'decideNextAction', 'directKeloToActivity', 'synthesizeUnboundedExperience', 'checkDeepWater', 'noticeNewPlaces', 'catchUpOnGrowth'].forEach(pauseWhileAway);
       // (the deep-water watcher runs on its own timer: on the train or in LA there is no lake under him)
       if (typeof waterDepthAt === 'function') {
         const orig = waterDepthAt;

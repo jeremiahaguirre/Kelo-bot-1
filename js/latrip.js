@@ -879,6 +879,19 @@ function laInstallHooks() {
           return orig.apply(this, arguments);
         };
       }
+      // A save made on the train or in LA: he is saved at the home station's door (his bag is unpacked
+      // when the save loads), so a reload always wakes him at home
+      if (typeof indoorTripSaveSpot === 'function') {
+        const orig = indoorTripSaveSpot;
+        indoorTripSaveSpot = function () {
+          if (laTrip.busy || laIsAway() || laTrip.inLA) {
+            const st = laTrip.station || (laUnlocked() ? laHomeStation() : null);
+            if (st && st.entrance) return { x: st.entrance.x, z: st.entrance.z };
+            return { x: -9.5, z: -4.6 };
+          }
+          return orig.apply(this, arguments);
+        };
+      }
       // where he is, in the diary and the panels
       if (typeof currentPlaceLabel === 'function') {
         const orig = currentPlaceLabel;
@@ -928,4 +941,11 @@ window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
       try { laState(); laInstallHooks(); } catch (e) { console.warn('LA hooks', e); }
       // A save from partway through a trip: he is at the home station's door and what he bought is home
       try { if (laState().bag.length) laUnpackBag(); } catch (e) {}
+      // (a save from a build without the rule above, or a crash: never leave him out in the LA area)
+      try {
+        if (state.botPos && state.botPos.x > LA_ORIGIN.x - 2000) {
+          const st = laUnlocked() ? laHomeStation() : null, at = st && st.entrance ? st.entrance : { x: -9.5, z: -4.6 };
+          state.botPos = { x: at.x, z: at.z }; state.targetPos = { ...state.botPos };
+        }
+      } catch (e) {}
     }, 0));

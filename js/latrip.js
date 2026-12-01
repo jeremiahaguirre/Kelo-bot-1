@@ -924,7 +924,9 @@ function laInstallHooks() {
       const pauseWhileAway = name => {
         if (typeof window[name] !== 'function') return;
         const orig = window[name];
-        window[name] = function () { if (laIsAway() || laTrip.busy) return undefined; return orig.apply(this, arguments); };
+        // (async ones hand back a settled promise, since callers chain .then/.catch on them)
+        const isAsync = orig.constructor && orig.constructor.name === 'AsyncFunction';
+        window[name] = function () { if (laIsAway() || laTrip.busy) return isAsync ? Promise.resolve(undefined) : undefined; return orig.apply(this, arguments); };
       };
       ['farmSimulate', 'pcSyncAll', 'agendaTick', 'goalsTick', 'runAutonomousLifeTick', 'runFamiliarRoutineTick', 'plantCareJobNow', 'runFreeQueue',
         'decideNextAction', 'directKeloToActivity', 'synthesizeUnboundedExperience', 'checkDeepWater', 'noticeNewPlaces', 'catchUpOnGrowth'].forEach(pauseWhileAway);

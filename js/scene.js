@@ -896,7 +896,8 @@ function buildOuterLands3D() {
         // (map 2026: the forests on the west and north hillsides, SITE.forests, and scattered stands on
         // the higher hills; none on the runway field, its approach, the sites or the rail corridor)
         const boxes = SITE.forests, area = boxes.reduce((a, f) => a + (f.maxX - f.minX) * (f.maxZ - f.minZ), 0);
-        for (let k = 0; k < 9000 && spots.length < 1000; k++) {
+        const firCap = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'high' ? 1000 : graphicsLevel === 'fast' ? 450 : 750;   // (by the chosen graphics level)
+        for (let k = 0; k < 9000 && spots.length < firCap; k++) {
           let x, z;
           if (k % 4) {
             let r = Math.random() * area, f = boxes[0];
@@ -1019,8 +1020,8 @@ function buildFarLands3D(material) {
       };
       // (a line exactly on the outer lands' edges, so the seam is at true height; finer only where the
       // field blends into the hills and along the coast)
-      const xs = lines(F.minX, F.maxX, 60, 6, [[R.minX - b - 6, R.minX + 6], [R.maxX - 6, R.maxX + b + 6], [SITE.valley.minX - 200, SITE.valley.minX], [SITE.valley.maxX, SITE.valley.maxX + 200]]);
-      const zs = lines(F.minZ, F.maxZ, 60, 6, [[R.minZ - b - 6, R.minZ + 6], [R.maxZ - b - 6, R.maxZ + 6], [SITE.valley.minZ - 200, SITE.valley.minZ], [-10, F.maxZ]]);
+      const xs = lines(F.minX, F.maxX, 60, 12, [[R.minX - b - 6, R.minX + 6], [R.maxX - 6, R.maxX + b + 6], [SITE.valley.minX - 200, SITE.valley.minX], [SITE.valley.maxX, SITE.valley.maxX + 200]]);
+      const zs = lines(F.minZ, F.maxZ, 60, 12, [[R.minZ - b - 6, R.minZ + 6], [R.maxZ - b - 6, R.maxZ + 6], [SITE.valley.minZ - 200, SITE.valley.minZ], [-10, F.maxZ]]);
       const under = (x, z) => siteInBox(SITE.valley, x, z, -3) || inRectXZ(NORTH_PATCH, x, z, 3) || islandContains(x, z);
       // (sunk well down where a finer mesh covers it: a 60-unit cell between a sunken point in the pass or
       // the yard and a high ridge point would otherwise slope up through the pass, the gap between the

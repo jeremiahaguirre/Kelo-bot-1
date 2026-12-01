@@ -272,25 +272,42 @@ function laBuildHills(W) {
       bushes.count = k;
       bushes.castShadow = true;
       g.add(bushes);
-      // The sign: big white letters standing on the hillside, facing the city (south)
-      const word = 'HOLLYWOOD', letterH = 9.5, letterW = 6.2, gap = 1.3, total = word.length * letterW + (word.length - 1) * gap;
-      const c0 = laSheet(1040, 70), white = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 0.6 }), frame = laMaterials().steel;
+      // The sign: big white letters standing on the hillside, facing the city (south). The word is one
+      // setting (LA_SIGN_WORD) so it can be changed in one place.
+      const word = LA_SIGN_WORD, letterH = 9.5, letterW = 6.4, gap = 1.1, total = word.length * letterW + (word.length - 1) * gap;
+      const c0 = laSheet(1040, 70), frame = laMaterials().steel;
       const sign = new THREE.Group();
       for (let i = 0; i < word.length; i++) {
         const x = c0.x - total / 2 + letterW / 2 + i * (letterW + gap), z = c0.z + Math.sin(i * 0.9) * 0.8;
-        const y = Math.max(laGroundLocal(x - letterW / 2, z), laGroundLocal(x + letterW / 2, z), laGroundLocal(x, z + 1)) + 0.4;
-        const L = laLetterMesh(word[i], letterW, letterH, 0.35, white);
+        const y = Math.max(laGroundLocal(x - letterW / 2, z), laGroundLocal(x + letterW / 2, z), laGroundLocal(x, z + 1)) + 0.6;
+        const L = laLetterPanel(word[i], letterW, letterH);
         L.position.set(x, y, z);
         L.rotation.x = -0.08;
         sign.add(L);
-        // the scaffolding behind
+        // the scaffolding behind, down into the hillside
         [-0.3, 0.3].forEach(o => laBox(sign, 0.15, letterH * 0.95, 0.15, frame, x + o * letterW, y + letterH * 0.47, z - 0.8, { rx: 0.25 }));
+        laBox(sign, letterW * 0.8, 0.12, 0.12, frame, x, y + letterH * 0.3, z - 0.6);
       }
       g.add(sign);
       laMergeStatic(g);
       W.group.add(g);
     }
 
+// The hillside sign's word (one place to change it)
+const LA_SIGN_WORD = 'HOLLYWOOD';
+// A letter cut from a white panel: the system's bold font drawn on a canvas, alpha-cut, three layers deep
+function laLetterPanel(ch, w, h) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 384;
+      const x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.font = '900 360px Arial Black, Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+      x.fillText(ch, 128, 360, 250);
+      const tex = new THREE.CanvasTexture(c);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6 });
+      const g = new THREE.Group();
+      for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(0, h / 2, -k * 0.12); m.castShadow = true; m.userData.laKeep = true; g.add(m); }
+      g.userData.laKeep = true;
+      return g;
+    }
 // One block letter as an extruded shape, from a small stroke font (no font files)
 function laLetterMesh(ch, w, h, depth, mat) {
       // strokes on a 4 x 6 grid

@@ -56,8 +56,9 @@ function siteNaturalHeight(x, z) {
       const ridges = (Math.sin(x * 0.045 + 0.6) * Math.cos(z * 0.04) * 0.6 + Math.abs(Math.sin(x * 0.11 + z * 0.07)) * 0.4 - 0.2)
         * Math.min(1, (rise + both) / 14) * 4.5;
       h += rise + both + ridges;
-      // Levelled pads
+      // Levelled pads, and the quarry's cut (js/quarry.js) once he has opened it
       h = sitePadHeight(x, z, h);
+      if (typeof quarryCutAt === 'function') h -= quarryCutAt(x, z, h);
       // The lake: a gentle beach, then the bed drops away a few steps out (water at -0.18)
       if (z > L.shoreZ) {
         h -= (z - L.shoreZ) * 0.12;

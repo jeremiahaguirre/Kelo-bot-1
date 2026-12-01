@@ -114,6 +114,12 @@ function laBuildStudioNorth(W) {
       const sc = S(1122, 485);
       laBox(g, 22, 9, 13, new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.6, metalness: 0.3 }), sc.x, 4.5, sc.z);
       const sct = laSignPlane('SCENIC SHOP · PROP STORAGE', 9, 0.9, { bg: '#1f2937', fg: '#e5e7eb' }); sct.position.set(sc.x, 7.6, sc.z + 6.55); g.add(sct);
+      // staff and cast parking along the lot's west side: painted bays and cars (C-103)
+      const pk = { x0: L.x0 + 1.5, x1: L.x0 + 14, z0: L.z0 + 3, z1: S(0, 700).z };
+      laBox(g, pk.x1 - pk.x0, 0.04, pk.z1 - pk.z0, M.asphalt, (pk.x0 + pk.x1) / 2, 0.12, (pk.z0 + pk.z1) / 2, { shadow: false });
+      const spots = [];
+      for (let z = pk.z0 + 2; z < pk.z1 - 2; z += 3.4) { laBox(g, 5.2, 0.02, 0.1, M.paint, pk.x0 + 3, 0.15, z - 1.7, { shadow: false }); if ((Math.round(z) * 7) % 5 !== 0) spots.push({ x: pk.x0 + 3.2, z, r: 0, y: 0.14 }); }
+      if (typeof laParkedCars === 'function') laParkedCars(W, spots, g);
       laMergeStatic(g);
       W.group.add(g);
       W.studio = W.studio || {};

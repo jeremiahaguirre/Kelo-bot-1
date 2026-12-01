@@ -469,7 +469,28 @@ function laNavNearest(W, x, z) {
     }
 
 LA_BUILDERS.push(function laCityStreets(W) { laBuildStreets(W); laNavBuild(W); });
-LA_BUILDERS.push(function laCityTrees(W) { laBuildStreetTrees(W); laBuildSignals(W); });
+LA_BUILDERS.push(function laCityTrees(W) { laBuildStreetTrees(W); laBuildSignals(W); laBuildStreetFurniture(W); });
+
+// Benches and litter bins along the sidewalks (instanced), and a bus shelter on each long street
+function laBuildStreetFurniture(W) {
+      const M = laMaterials(), H = LA_ROAD_HALF, SW = LA_WALK_W, { hs, vs } = W.streets, spots = [];
+      const clear = (x, z) => !W.streets.crossings.some(c => Math.abs(c.x - x) < H + SW + 4 && Math.abs(c.z - z) < H + SW + 4);
+      // (on the outer edge of the sidewalk, away from the line people walk)
+      hs.forEach(s => [-1, 1].forEach(sd => { for (let x = s.a + 9; x < s.b - 4; x += 19) { const z = s.z + sd * (H + SW - 0.35); if (clear(x, z)) spots.push({ x, z, r: sd > 0 ? 0 : Math.PI }); } }));
+      vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 9; z < s.b - 4; z += 19) { const x = s.x + sd * (H + SW - 0.35); if (clear(x, z)) spots.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
+      const seat = new THREE.BoxGeometry(2.0, 0.08, 0.5).translate(0, 0.62, 0), back = new THREE.BoxGeometry(2.0, 0.5, 0.06).translate(0, 0.95, -0.22), legs = new THREE.BoxGeometry(1.8, 0.6, 0.4).translate(0, 0.3, 0);
+      const bin = new THREE.CylinderGeometry(0.28, 0.24, 0.95, 10).translate(1.6, 0.48, 0);
+      const wood = M.boardwalk, metal = new THREE.MeshStandardMaterial({ color: 0x2f3b36, roughness: 0.6, metalness: 0.4 });
+      const parts = [[seat, wood], [back, wood], [legs, metal], [bin, metal]].map(([geo, mat]) => new THREE.InstancedMesh(geo, mat, spots.length));
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+      spots.forEach((p, i) => { q.setFromAxisAngle(up, p.r); m4.compose(v.set(p.x, LA_CURB, p.z), q, sc); parts.forEach(m => m.setMatrixAt(i, m4)); });
+      parts.forEach(m => { m.castShadow = true; m.receiveShadow = true; W.group.add(m); });
+      // bus shelters (one per long street, mid-block)
+      const g = new THREE.Group();
+      hs.forEach(s => { const x = (s.a + s.b) / 2 + 7, z = s.z + H + SW - 0.6; laBox(g, 3.6, 0.1, 1.4, M.canopy, x, 2.7, z); laBox(g, 3.6, 2.4, 0.06, M.glass, x, 1.4, z + 0.68, { shadow: false }); [-1.7, 1.7].forEach(dx => laBox(g, 0.1, 2.6, 0.1, M.steel, x + dx, 1.4, z + 0.6)); laBox(g, 2.6, 0.08, 0.45, M.steel, x, LA_CURB + 0.55, z + 0.4); const sg = laSignPlane('BUS', 0.8, 0.4, { bg: '#1d4ed8' }); sg.position.set(x + 1.9, 2.4, z - 0.2); g.add(sg); });
+      laMergeStatic(g);
+      W.group.add(g);
+    }
 
 // Traffic signals on the corners of every crossing: a pole, a mast arm over the lanes, a signal head
 // with its red and green lamps lit (decoration; the cars' own rule is one car in a crossing at a time)

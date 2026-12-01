@@ -78,7 +78,8 @@ function hvDozerModel() {
       P.add(hvCyl(0.11, 0.11, 0.2, 16), 'black', 1.05, 2.08, -0.28);
       P.add(hvCyl(0.13, 0.1, 0.06, 16), 'black', 1.05, 2.21, -0.28);
       // --- Cab (ROPS), the seat and consoles inside, handholds and steps
-      hvCab(P, { x0: -1.42, x1: -0.16, z0: -0.7, z1: 0.7, y0: 1.52, y1: 2.92, paint, roof: paintC, frontTilt: 0.06, seat: [-0.8, 2.0, 0], consoles: true, backGlass: 0.6 });
+      const dz = {};
+      hvCab(P, { x0: -1.42, x1: -0.16, z0: -0.7, z1: 0.7, y0: 1.52, y1: 2.92, paint, roof: paintC, frontTilt: 0.06, seat: [-0.8, 2.0, 0], consoles: true, backGlass: 0.6, doorInto: dz });
       [-0.72, 0.72].forEach(z => P.add(hvTubeGeo([[-1.36, 1.7, z * 1.04], [-1.42, 1.72, z * 1.1], [-1.42, 2.5, z * 1.1], [-1.36, 2.52, z * 1.04]], 0.018), 'black'));
       hvSteps(P, -0.9, 0.72, -1.3, 2, 0.36, 0.36, 0.2);
       // --- Rear: fuel tank, lights, the ripper frame and shank
@@ -89,6 +90,7 @@ function hvDozerModel() {
       P.add(hvRBox(0.32, 0.28, 0.3, 0.05), paint, -2.32, 0.72, 0);
       P.add(hvExt([[0, 0.25], [0.16, 0.25], [0.14, -0.35], [0.06, -0.62], [-0.03, -0.6], [0.02, -0.3]], 0.1, 0.02), 'iron', -2.4, 0.62, 0);
       P.build(root);
+      root.add(dz.door);
       // --- Sprockets turn as it drives
       [-0.95, 0.95].forEach(z => root.add(hvSprocket(-0.82, 1.08, z, 0.4, 0.3, 11, paint)));
       // --- The six-way blade on push arms, pivoting at the track frames
@@ -111,7 +113,7 @@ function hvDozerModel() {
       root.add(blade);
       // lift rams from the hood sides down to the blade
       [-0.58, 0.58].forEach(z => hvRam(root, root, root, [1.3, 1.62, z], blade, [1.58, 0.42, z], 0.075, 0.045, 'paint:' + HV_YELLOW + '@0.3', 0.6));
-      return miniature(root, { seat: HV_SEAT(-0.8, 2.0, 0), blade });
+      return miniature(root, { seat: HV_SEAT(-0.8, 2.0, 0), blade, door: dz.door });
     }
 
 // ========================================== Motor grader ============================================
@@ -142,7 +144,8 @@ function hvGraderModel() {
       // rear axles (two, each turning both sides)
       const rearAxles = [-1.85, -3.35].map(x => hvAxle(x, 0.66, 0.66, 0.4, 2.06, rim, 'chevron', false));
       // --- Cab over the articulation, steps and rails up the left side
-      hvCab(P, { x0: -1.55, x1: 0.3, z0: -0.78, z1: 0.78, y0: 1.5, y1: 3.12, paint, roof: paintC, frontTilt: 0.22, seat: [-0.75, 2.0, 0], consoles: true, backGlass: 0.7, midPillar: 0.45 });
+      const dg = {};
+      hvCab(P, { x0: -1.55, x1: 0.3, z0: -0.78, z1: 0.78, y0: 1.5, y1: 3.12, paint, roof: paintC, frontTilt: 0.22, seat: [-0.75, 2.0, 0], consoles: true, backGlass: 0.7, midPillar: 0.45, doorInto: dg });
       P.add(hvRBox(2.0, 0.08, 1.9, 0.03), 'steel', -0.62, 1.44, 0);                            // cab deck
       P.add(hvUV(new THREE.BoxGeometry(1.7, 0.012, 0.3), 'tread'), 'atlas', -0.6, 1.49, -0.95);
       hvSteps(P, -1.0, 0.5, -1.0, 3, 0.32, 0.4, 0.2);
@@ -152,6 +155,7 @@ function hvGraderModel() {
       P.add(hvCyl(0.12, 0.12, 0.7, 14), 'iron', PIV, 1.05, 0);
       P.add(hvRBox(0.5, 0.22, 0.6, 0.05), 'steel', PIV - 0.1, 0.92, 0);
       P.build(root);
+      root.add(dg.door);
       rearAxles.forEach(a => root.add(a));
       // --- Front frame (articulates): arch, front axle and wheels, drawbar, circle, moldboard
       const front = hvGroup(PIV, 0, 0), F = hvParts(), fx = x => x - PIV;
@@ -189,7 +193,7 @@ function hvGraderModel() {
       root.add(front);
       // lift rams from the saddle down to the blade hangers, the side-shift ram
       [-0.42, 0.42].forEach(z => hvRam(root, front, front, [fx(1.55), 2.1, z], board, [-0.06, 0.42, z * 1.3], 0.07, 0.042, paint + '@0.3', 0.55));
-      return miniature(root, { seat: HV_SEAT(-0.75, 2.0, 0), blade: board, front, bladeLen: 4.27 * HV_U });
+      return miniature(root, { seat: HV_SEAT(-0.75, 2.0, 0), blade: board, front, bladeLen: 4.27 * HV_U, door: dg.door });
     }
 
 // ============================================ Excavator =============================================
@@ -242,10 +246,12 @@ function hvExcavatorModel() {
       // boom foot
       [-1, 1].forEach(s => H.add(hvExt([[0.55, 0.15], [1.18, 0.15], [1.2, 0.82], [0.85, 0.82]], 0.07, 0.015), paint + '@1.1', 0, 0, 0.22 + s * 0.2));
       // cab on the left, with joystick consoles
-      hvCab(H, { x0: -0.48, x1: 0.98, z0: -1.12, z1: -0.14, y0: 0.2, y1: 1.72, paint: paint + '@1.1', roof: paintC, frontTilt: 0.06, seat: [0.04, 0.68, -0.63], consoles: true, backGlass: 0.5, lights: false });
+      const dx = {};
+      hvCab(H, { x0: -0.48, x1: 0.98, z0: -1.12, z1: -0.14, y0: 0.2, y1: 1.72, paint: paint + '@1.1', roof: paintC, frontTilt: 0.06, seat: [0.04, 0.68, -0.63], consoles: true, backGlass: 0.5, lights: false, doorInto: dx });
       hvWorkLight(H, 1.08, 1.78, -0.25, 1); hvWorkLight(H, 1.08, 1.78, -1.0, 1); hvBeacon(H, -0.35, 1.86, -0.3);
       hvMirror(H, 1.02, 1.25, -1.24, 0.95, 1.1, -1.12, 0.14, 0.22);
       H.build(house);
+      house.add(dx.door);
       // --- Boom, stick and bucket, each on its own pin
       const boom = hvGroup(1.05, 0.62, 0.22), BM = hvParts();
       const bp = [[-0.1, 0], [0.9, 0.2], [1.7, 0.34], [2.25, 0.18], [2.85, -0.25], [3.15, -0.5]];
@@ -286,7 +292,7 @@ function hvExcavatorModel() {
       hvRam(root, house, house, [1.05, 0.28, 0.22], boom, [1.1, -0.16, 0], 0.085, 0.05, paint + '@0.3', 0.58);
       hvRam(root, boom, boom, [1.6, 0.48, 0], stick, [-0.34, 0.1, 0], 0.075, 0.045, paint + '@0.3', 0.6);
       hvRam(root, stick, stick, [0.05, 0.2, 0], bucket, [0.06, 0.12, 0], 0.065, 0.04, paint + '@0.3', 0.58);
-      return miniature(root, { seat: HV_SEAT(0.04, 0.91 + 0.68, -0.63), house, boom, stick, bucket });
+      return miniature(root, { seat: HV_SEAT(0.04, 0.91 + 0.68, -0.63), house, boom, stick, bucket, door: dx.door });
     }
 
 // ============================================= Dump truck ===========================================
@@ -332,13 +338,16 @@ function hvDumpTruckModel() {
       const x0 = 0.62, x1 = 2.08, zw = 1.15, fl = 1.32, belt = 1.98, roofY = 2.78;
       const cx = (x0 + x1) / 2, L = x1 - x0;
       P.add(hvRBox(L, 0.08, zw * 2, 0.03), 'steel', cx, fl - 0.04, 0);
+      const tdoor = hvGroup(x1 - 0.05, 0, -zw), TD = hvParts();
       [-1, 1].forEach(s => {
-        P.add(hvRBox(L, belt - fl + 0.12, 0.07, 0.035), red, cx, (fl + belt) / 2 - 0.06, s * zw);           // door panel
+        const Q = s < 0 ? { add: (g, m, x = 0, y = 0, z = 0, ...r) => TD.add(g, m, x - (x1 - 0.05), y, z + zw, ...r) } : P;   // the left door's parts go on the door
+        Q.add(hvRBox(L - 0.1, belt - fl + 0.12, 0.07, 0.035), red, cx, (fl + belt) / 2 - 0.06, s * zw);       // door panel
         P.add(hvRBox(0.08, roofY - belt, 0.08, 0.03), red, x0 + 0.04, (belt + roofY) / 2, s * (zw - 0.02));    // B pillar
         P.add(hvRodGeo([x1 - 0.02, belt, s * (zw - 0.04)], [x1 - 0.2, roofY, s * (zw - 0.06)], 0.045), red);  // A pillar
-        P.add(new THREE.PlaneGeometry(L - 0.12, roofY - belt - 0.04), 'glass', cx - 0.03, (belt + roofY) / 2, s * zw);
-        P.add(hvTubeGeo([[x0 + 0.1, belt + 0.02, s * zw * 1.01], [x0 + 0.1, roofY - 0.04, s * zw * 1.01], [x1 - 0.22, roofY - 0.04, s * zw * 1.01], [x1 - 0.06, belt + 0.02, s * zw * 1.01]], 0.015, false), 'black');
-        P.add(hvRBox(0.03, 0.03, 0.2, 0.01), 'chrome', x0 + 0.3, belt - 0.12, s * (zw + 0.04));                // door handle
+        Q.add(new THREE.PlaneGeometry(L - 0.12, roofY - belt - 0.04), 'glass', cx - 0.03, (belt + roofY) / 2, s * zw);
+        Q.add(hvTubeGeo([[x0 + 0.1, belt + 0.02, s * zw * 1.01], [x0 + 0.1, roofY - 0.04, s * zw * 1.01], [x1 - 0.22, roofY - 0.04, s * zw * 1.01], [x1 - 0.06, belt + 0.02, s * zw * 1.01]], 0.015, false), 'black');
+        Q.add(hvRBox(0.03, 0.03, 0.2, 0.01), 'chrome', x0 + 0.3, belt - 0.12, s * (zw + 0.04));                // door handle
+        if (s < 0) TD.add(hvRBox(0.03, 0.03, 0.16, 0.01), 'chrome', x0 + 0.3 - (x1 - 0.05), belt - 0.12, 0.07); // inside handle
         P.add(hvRodGeo([x0 + 0.05, 1.45, s * (zw + 0.06)], [x0 + 0.05, 2.3, s * (zw + 0.06)], 0.018), 'chrome'); // grab handle
         hvMirror(P, x1 + 0.12, 2.25, s * 1.48, x1 - 0.05, 2.3, s * zw, 0.18, 0.38);
         P.add(hvRodGeo([x1 + 0.12, 2.0, s * 1.45], [x1 - 0.05, 1.9, s * zw], 0.012), 'black');
@@ -367,6 +376,7 @@ function hvDumpTruckModel() {
       P.add(hvRBox(0.2, 0.7, 0.05, 0.02), 'alu', x0 - 0.02, 2.0, 1.44);                                        // heat shield
       P.add(hvCyl(0.18, 0.18, 0.55, 20), 'black', x0 - 0.04, 1.75, -1.38);
       P.build(root);
+      TD.build(tdoor); root.add(tdoor);
       // --- Wheels: steered fronts, two driven rear axles with duals
       [-1, 1].forEach(s => { const w = hvWheel(0.52, 0.3, 'alu', 'block', s); w.position.set(2.95 * HV_U, 0.52 * HV_U, s * 1.02 * HV_U); root.add(w); });
       [-1.32, -2.68].forEach(x => root.add(hvAxle(x, 0.52, 0.52, 0.28, 1.56, 'alu', 'block', true)));
@@ -402,7 +412,7 @@ function hvDumpTruckModel() {
       root.add(bed);
       // the front-mounted hoist (telescopic ram from the frame to the box)
       hvRam(root, root, root, [0.42, 0.9, 0], bed, [3.85, 0.0, 0], 0.12, 0.09, 'steel', 0.92);
-      return miniature(root, { seat: HV_SEAT(0.98, 1.83, -0.5), bed, loadMesh: load });
+      return miniature(root, { seat: HV_SEAT(0.98, 1.83, -0.5), bed, loadMesh: load, door: tdoor, doorHinge: 'front' });
     }
 
 // The game's model rules call these by name: point them at the new models

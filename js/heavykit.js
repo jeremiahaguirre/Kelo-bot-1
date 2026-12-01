@@ -660,10 +660,16 @@ function hvCab(P, o) {
       if (tilt) P.list[P.list.length - 1].m = new THREE.Matrix4().compose(new THREE.Vector3((x1 + ft / 2) * HV_U, (y0 + H / 2) * HV_U, cz * HV_U), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), tilt)), new THREE.Vector3(HV_U, HV_U / Math.cos(tilt), HV_U));
       P.add(new THREE.PlaneGeometry(W - 2 * r, H * (o.backGlass || 0.55)), 'glass', x0, y1 - H * (o.backGlass || 0.55) / 2, cz, 0, Math.PI / 2, 0);
       P.add(hvRBox(0.05, H * (1 - (o.backGlass || 0.55)), W - 0.04, 0.02), o.backPanel || paint, x0, y0 + H * (1 - (o.backGlass || 0.55)) / 2, cz);
-      [z0, z1].forEach(z => P.add(new THREE.PlaneGeometry(L, H), 'glass', cx + ft / 4, y0 + H / 2, z));
-      // window seals and the door frame
-      P.add(hvTubeGeo([[x0 + 0.05, y0 + 0.03, z0], [x0 + 0.05, y1 - 0.03, z0], [x1 - 0.05, y1 - 0.03, z0], [x1 + ft * 0.9, y0 + 0.05, z0]], 0.016, false), 'black');
-      P.add(hvRBox(0.05, 0.035, 0.05, 0.01), 'chrome', x0 + 0.16, y0 + H * 0.45, z0 - 0.03);
+      P.add(new THREE.PlaneGeometry(L, H), 'glass', cx + ft / 4, y0 + H / 2, z1);
+      // the door on the -z side: its own node hinged at the back pillar (a glass door in a black frame,
+      // a handle outside and in); o.door receives it so the model can open it
+      const door = hvGroup(x0 + 0.05, 0, z0 - 0.01), D = hvParts(), dl = L * 0.82;
+      D.add(new THREE.PlaneGeometry(dl, H - 0.06), 'glass', dl / 2, y0 + H / 2, 0);
+      D.add(hvTubeGeo([[0, y0 + 0.03, 0], [0, y1 - 0.03, 0], [dl, y1 - 0.03, 0], [dl + ft * 0.3, y0 + 0.05, 0], [0, y0 + 0.03, 0]], 0.018, false), 'black');
+      D.add(hvRBox(0.12, 0.035, 0.05, 0.01), 'chrome', 0.18, y0 + H * 0.45, -0.035);
+      D.add(hvRBox(0.12, 0.035, 0.05, 0.01), 'chrome', 0.18, y0 + H * 0.45, 0.035);
+      D.build(door);
+      if (o.doorInto) o.doorInto.door = door;
       // wiper on the front glass
       P.add(new THREE.BoxGeometry(0.012, H * 0.55, 0.012), 'black', x1 + ft * 0.6 + 0.02, y0 + H * 0.3, cz + W * 0.12, 0.35, 0, -tilt);
       // inside: a padded suspension seat, armrest consoles, floor mat, a dash pod and the rear trim

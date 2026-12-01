@@ -56,6 +56,8 @@ LOOK.scatter = { day: 0.35, low: 2.4, density: 0.0035 };
 LOOK.water = { ssrSteps: 24, ssrGrow: 1.3, ssrRipple: 0.07, ssrBase: 0.22, strength: { high: 1, balanced: 0.85 } };
 // Window glass glows warm after dusk (colour is sRGB, glow is the emissive intensity at night)
 LOOK.windows = { colour: [1.0, 0.72, 0.4], glow: 0.9 };
+// Kelo-1's rim of sky light (strength, and how tight it hugs his edges)
+LOOK.kelo = { rim: 0.35, rimPower: 3.0 };
 // Clouds in the sky dome (three's Sky shader clouds; the game's own cloud puffs stay too)
 LOOK.skyClouds = { coverage: 0.34, overcast: 0.5, density: 0.45, scale: 0.00022, elevation: 0.55 };
 LOOK.ao = { radius: 1.3, falloff: 1.0, intensity: 2.0,
@@ -682,6 +684,28 @@ function lookUpdateWindows(now) {
       });
     }
 
+// --- 6e. Kelo-1: a soft rim of sky light round his edges ------------------------------------------
+// Every material of every skin (keloMaterials makes them) gets a thin fresnel rim lit by the sky, so he
+// reads clearly against the ground and the haze. Skins keep their own colours and finishes.
+const LOOK_KELO_U = { lookRimCol: { value: new THREE.Color(0, 0, 0) } };
+(function lookHookKelo() {
+      if (typeof keloMaterials !== 'function') return;
+      const orig = keloMaterials;
+      keloMaterials = function () {
+        const M = orig.apply(this, arguments);
+        Object.values(M).forEach(m => {
+          if (!m || m.isMeshBasicMaterial || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
+          m.onBeforeCompile = (shader) => {
+            Object.assign(shader.uniforms, LOOK_KELO_U);
+            shader.fragmentShader = 'uniform vec3 lookRimCol;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+	totalEmissiveRadiance += lookRimCol * pow( 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 ), ${LOOK.kelo.rimPower.toFixed(2)} );`);
+          };
+          m.customProgramCacheKey = () => 'lookKeloRim';
+        });
+        return M;
+      };
+    })();
+
 // --- 7. Each frame -----------------------------------------------------------------------------------
 let lookTime = 0;
 function lookFrame(now) {
@@ -693,6 +717,7 @@ function lookFrame(now) {
       const s = SKY_STATE, q = graphics();
       LOOK_GROUND_U.keloTime.value = lookTime;
       lookUpdateWindows(now);
+      if (hemiLight) LOOK_KELO_U.lookRimCol.value.copy(hemiLight.color).multiplyScalar(LOOK.kelo.rim * (0.25 + 0.75 * s.day) * (q.grade ? 1 : 0.6));
       LOOK_GROUND_U.keloSunW.value.copy(s.sunDir);
       LOOK_GROUND_U.keloHShadow.value = LOOK_GROUND_U.keloHMap.value && q.groundBlend > 0 ? 1 : 0;
       // Clouds painted into the sky dome (three's Sky, lit by its own sun): Medium and High

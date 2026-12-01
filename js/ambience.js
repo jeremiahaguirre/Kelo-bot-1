@@ -260,7 +260,8 @@ function ambBuildPeople(n) {
         parts[2].setColorAt(i, c.setHex(L.hat));
         parts[3].setColorAt(i * 2, c.setHex(L.pants)); parts[3].setColorAt(i * 2 + 1, c.setHex(L.pants));
         parts[4].setColorAt(i * 2, c.setHex(L.shirt)); parts[4].setColorAt(i * 2 + 1, c.setHex(L.shirt));
-        ambPeople.push({ route: r, u: (i * 0.37) % 1, dir: i % 2 ? -1 : 1, speed: 1.0 + (i % 3) * 0.18, phase: i * 1.3, wait: 0, H });
+        // each person their own build: a little taller or shorter, broader or slimmer
+        ambPeople.push({ route: r, u: (i * 0.37) % 1, dir: i % 2 ? -1 : 1, speed: 1.0 + (i % 3) * 0.18, phase: i * 1.3, wait: 0, H, tall: 0.92 + ((i * 7) % 5) * 0.04, broad: 0.9 + ((i * 3) % 4) * 0.06 });
       }
       // culled as one: a sphere around all the routes (out of view in the north yard, the Workshop...)
       const xs = routes.flat().map(p => p[0]), zs = routes.flat().map(p => p[1]);
@@ -307,7 +308,7 @@ function ambUpdatePeople(dt) {
         const sw = walking ? Math.sin(p.walkT) : 0;
         const yaw = Math.atan2(hx, hz) + (p.wait > 0 ? Math.sin(AMB_U.ambTime.value * 0.4 + i) * 0.6 : 0);
         const hide = night > 0.85 && i % 2 === 1; // fewer people out late at night
-        ambS.setScalar(hide ? 0.0001 : 1);
+        if (hide) ambS.setScalar(0.0001); else ambS.set(p.broad || 1, p.tall || 1, p.broad || 1);
         const bob = Math.abs(sw) * 0.04;
         ambQ.setFromEuler(ambE.set(0, yaw, 0));
         ambM.compose(ambP.set(x, y + bob, z), ambQ, ambS);
@@ -317,11 +318,11 @@ function ambUpdatePeople(dt) {
           // hips and shoulders, in the person's own frame turned to the world
           const ox = side * 0.11;
           ambQ.setFromEuler(ambE.set(sw * 0.55 * side, yaw, 0, 'YXZ'));
-          ambM.compose(ambP.set(x + ox * cs, y + bob + H * 0.5, z - ox * sn), ambQ, ambS);
+          ambM.compose(ambP.set(x + ox * cs * (p.broad || 1), y + bob + H * 0.5 * (p.tall || 1), z - ox * sn * (p.broad || 1)), ambQ, ambS);
           legs.setMatrixAt(i * 2 + k, ambM);
           const ax = side * 0.28;
           ambQ.setFromEuler(ambE.set(-sw * 0.45 * side, yaw, side * 0.08, 'YXZ'));
-          ambM.compose(ambP.set(x + ax * cs, y + bob + H * 0.84, z - ax * sn), ambQ, ambS);
+          ambM.compose(ambP.set(x + ax * cs * (p.broad || 1), y + bob + H * 0.84 * (p.tall || 1), z - ax * sn * (p.broad || 1)), ambQ, ambS);
           arms.setMatrixAt(i * 2 + k, ambM);
         });
       });

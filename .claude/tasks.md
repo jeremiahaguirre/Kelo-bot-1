@@ -18,7 +18,8 @@ Each helper agent works in its own git worktree at `/home/user/wt/<name>` on bra
 
 ## Look 2026 (branch `agent/look2026`, results on `qa-results-look2026`) — STEP 1 showcase, waiting for the owner's go-ahead
 - Owner: "vehicle graphics ... very sloppy, looks like a game from 2009", "use any open source repos or dependencies", "for the entire game". Vehicles are on another machine (`agent/vehicles2`); this branch is everything else (light, post, sky, terrain, water, foliage, rocks, buildings/props, interiors, Kelo-1's look; not UI).
-- Step 1 (done when the report is sent): 5 views (street, meadow, shore, Workshop interior, golden hour) on High and Medium, before/after at DSF 2, plan with costs. Then STOP until the owner approves; step 2 rolls it out game-wide.
+- Step 1 DONE (qa-results-look2026/look2026/REPORT.md, 9ba6eea): regressions reload ui chat vehicle haul basement clean, old save loads, build passes. Owner to approve before step 2 (plan in the report).
+- Step 1 scope was: 5 views (street, meadow, shore, Workshop interior, golden hour) on High and Medium, before/after at DSF 2, plan with costs. Then STOP until the owner approves; step 2 rolls it out game-wide.
 - Built so far: N8AO ambient occlusion (vendored into three-global.js), sun in-scatter from depth, sky-dome clouds (Medium/High), leaf-card tree crowns with canopy light, curved grass blades, rounded townspeople, calmer far terrain grain, softer near bump, richer grade.
 - Blocked hosts (proxy 403): ambientcg.com, dl.polyhaven.org, api.polyhaven.com. npm and raw.githubusercontent.com work.
 

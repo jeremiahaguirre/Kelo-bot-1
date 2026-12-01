@@ -554,7 +554,8 @@ function storehouseSlotFor(index) {
       const slot = shelfSlots[index % shelfSlots.length];
       return {
         level: Math.floor(index / shelfSlots.length), slot,
-        stand: { x: slot.x + Math.sin(slot.rotY) * 0.6, z: slot.z + Math.cos(slot.rotY) * 0.6 }
+        // (close enough that his hands reach the shelf's middle; still clear of the rack's front beam)
+        stand: { x: slot.x + Math.sin(slot.rotY) * 0.47, z: slot.z + Math.cos(slot.rotY) * 0.47 }
       };
     }
 

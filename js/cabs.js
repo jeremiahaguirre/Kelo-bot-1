@@ -95,7 +95,7 @@ const cabMats = {};
 function cabMat(key) {
       if (cabMats[key]) return cabMats[key];
       const M = {
-        dash: () => new THREE.MeshStandardMaterial({ color: 0x1f2329, roughness: 0.8 }),
+        dash: () => new THREE.MeshStandardMaterial({ color: 0x2a2e35, roughness: 0.7, metalness: 0.05 }),
         metal: () => new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.35, metalness: 0.8 }),
         black: () => new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.6 }),
         red: () => new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.45 }),
@@ -165,7 +165,8 @@ function cabBuild(m, v) {
       const open = spec.steer === 'bars';
       // The dash: a panel ahead of him with the dials and the screen on it
       if (!open && spec.steer !== null || spec.dials.length > 1 || spec.screen) {
-        const dash = cabBox(0.1, 0.26, 0.95, 'dash', 0.92, 0.8, 0);
+        const dash = typeof hvRBox === 'function' ? new THREE.Mesh(hvRBox(0.12, 0.26, 0.9, 0.05), cabMat('dash')) : cabBox(0.1, 0.26, 0.95, 'dash', 0.92, 0.8, 0);
+        dash.position.set(0.92, 0.8, 0);
         dash.rotation.z = 0.35;
         root.add(dash);
       }
@@ -182,12 +183,11 @@ function cabBuild(m, v) {
         if (!wh) {
           const old = typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null;
           if (old) { old.userData.steeringWheel = false; old.visible = false; }
-          wh = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 8, 22), cabMat('black'));
+          wh = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.026, 10, 40), cabMat('black'));
           wh.rotation.y = Math.PI / 2; wh.rotation.x = 0.5;
           wh.position.set(0.55, 0.72, 0);
           wh.userData.steeringWheel = true;
-          const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.025, 0.012), cabMat('black'));
-          wh.add(spoke);
+          [0, 2.2, -2.2].forEach(a => { const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.03, 0.014), cabMat('black')); spoke.position.set(Math.cos(a) * 0.085, Math.sin(a) * 0.085, 0); spoke.rotation.z = a; wh.add(spoke); });
           const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12), cabMat('yellow'));
           hub.rotation.x = Math.PI / 2;
           wh.add(hub);

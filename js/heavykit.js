@@ -106,25 +106,25 @@ function hvMat(key) {
       if (hvMats[k]) return hvMats[k];
       const [mk, topS] = key.split('@');
       const [kind, arg] = mk.split(':');
-      const col = arg ? parseInt(arg, 16) : 0xffffff;
+      const col = arg ? parseInt(arg, 16) : null;
       const S = p => new THREE.MeshStandardMaterial(p);
       let m;
       switch (kind) {
         case 'paint':     // painted body panels: clear-coated paint, dirty low down, worn edges
           m = low ? S({ color: col, roughness: 0.42, metalness: 0.15 })
             : new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.42, metalness: 0.15, clearcoat: 0.6, clearcoatRoughness: 0.18 });
-          hvGrime(m, { top: 2.6, dirt: 0.85, wear: 0.9 });
+          hvGrime(m, { top: 2.4, dirt: 0.5, wear: 0.8 });
           break;
         case 'paintc':    // clean paint high on the machine (cab roof, hood top)
           m = low ? S({ color: col, roughness: 0.4, metalness: 0.15 })
             : new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.4, metalness: 0.15, clearcoat: 0.7, clearcoatRoughness: 0.15 });
-          hvGrime(m, { top: 1.2, dirt: 0.5, wear: 0.6 });
+          hvGrime(m, { top: 1.2, dirt: 0.3, wear: 0.5 });
           break;
         case 'steel':     // dark frame steel, undercarriage
-          m = hvGrime(S({ color: col || 0x2c2e33, roughness: 0.55, metalness: 0.55 }), { top: 3.0, dirt: 0.95, wear: 0.9, wearColor: 0x9a968f });
+          m = hvGrime(S({ color: col || 0x2c2e33, roughness: 0.55, metalness: 0.55 }), { top: 2.0, dirt: 0.6, wear: 0.8, wearColor: 0x9a968f });
           break;
         case 'iron':      // bare worn steel: cutting edges, track shoes, teeth
-          m = hvGrime(S({ color: col || 0x55575c, roughness: 0.48, metalness: 0.85 }), { top: 2.0, dirt: 0.75, wear: 1, wearColor: 0xb8b6b0, dirtColor: 0x5e4c38 });
+          m = hvGrime(S({ color: col || 0x55575c, roughness: 0.48, metalness: 0.85 }), { top: 1.6, dirt: 0.55, wear: 1, wearColor: 0xb8b6b0, dirtColor: 0x5e4c38 });
           break;
         case 'chrome':    // hydraulic rods, stacks, trim
           m = S({ color: col || 0xe9edf1, roughness: 0.12, metalness: 1 });
@@ -133,7 +133,7 @@ function hvMat(key) {
           m = S({ color: col || 0xc9ced4, roughness: 0.3, metalness: 0.9 });
           break;
         case 'rubber':    // tyres and hoses
-          m = hvGrime(S({ color: col || 0x1b1c1f, roughness: 0.9, metalness: 0 }), { top: 1.4, dirt: 0.7, wear: 0, dirtColor: 0x73604a, mottle: 0.25 });
+          m = hvGrime(S({ color: col || 0x1b1c1f, roughness: 0.9, metalness: 0 }), { top: 1.0, dirt: 0.45, wear: 0, dirtColor: 0x73604a, mottle: 0.25 });
           break;
         case 'black':     // plastic trim, seals, grab handles
           m = S({ color: col || 0x16171a, roughness: 0.6, metalness: 0.05 });
@@ -163,7 +163,7 @@ function hvMat(key) {
           m = S({ map: hvAtlas(), roughness: 0.45, metalness: 0.1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
           break;
         default:
-          m = S({ color: col, roughness: 0.5 });
+          m = S({ color: col === null ? 0xffffff : col, roughness: 0.5 });
       }
       if (topS && m.userData.hv) m.userData.hv.hvTop.value = +topS;
       m.name = 'hv-' + key;
@@ -189,7 +189,7 @@ function hvAtlas() {
       // hazard stripes (yellow/black at 45°), a little worn
       { const [x, y, w, h] = R.hazard; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = '#f2b705'; g.fillRect(x, y, w, h); g.fillStyle = '#141414'; for (let i = -h; i < w; i += 64) { g.beginPath(); g.moveTo(x + i, y + h); g.lineTo(x + i + 32, y + h); g.lineTo(x + i + 32 + h, y); g.lineTo(x + i + h, y); g.fill(); } g.globalAlpha = 0.18; for (let i = 0; i < 300; i++) { g.fillStyle = i % 2 ? '#fff' : '#5a4630'; g.fillRect(x + Math.random() * w, y + Math.random() * h, 1 + Math.random() * 6, 1 + Math.random() * 2); } g.restore(); }
       // grille: a dark frame with horizontal slots that catch light on their lower lip
-      const slots = (x, y, w, h, n, vert) => { g.fillStyle = '#26282c'; g.fillRect(x, y, w, h); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; if (vert) { const xx = x + 10 + t * (w - 20); g.fillStyle = '#060607'; g.fillRect(xx - 5, y + 12, 10, h - 24); g.fillStyle = '#4a4d53'; g.fillRect(xx + 4, y + 12, 2, h - 24); } else { const yy = y + 10 + t * (h - 20); g.fillStyle = '#060607'; g.fillRect(x + 12, yy - 5, w - 24, 10); g.fillStyle = '#55585e'; g.fillRect(x + 12, yy + 4, w - 24, 2); } } g.strokeStyle = '#3c3f45'; g.lineWidth = 6; g.strokeRect(x + 3, y + 3, w - 6, h - 6); };
+      const slots = (x, y, w, h, n, vert) => { g.fillStyle = '#4a4d52'; g.fillRect(x, y, w, h); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; if (vert) { const xx = x + 10 + t * (w - 20); g.fillStyle = '#0a0a0b'; g.fillRect(xx - 6, y + 12, 9, h - 24); g.fillStyle = '#8a8d92'; g.fillRect(xx + 4, y + 12, 2, h - 24); } else { const yy = y + 10 + t * (h - 20); g.fillStyle = '#0a0a0b'; g.fillRect(x + 12, yy - 6, w - 24, 9); g.fillStyle = '#8a8d92'; g.fillRect(x + 12, yy + 4, w - 24, 2); } } g.strokeStyle = '#3c3f45'; g.lineWidth = 6; g.strokeRect(x + 3, y + 3, w - 6, h - 6); };
       slots(...R.grille, 14, false);
       slots(...R.louvre, 9, true);
       // perforated vent
@@ -235,7 +235,7 @@ function hvDecalGeo(w, h, region) { return hvUV(new THREE.PlaneGeometry(w, h), r
 // --- Geometry (metres) ---------------------------------------------------------------------------
 // A box with rounded edges and corners (radius r), like three's RoundedBoxGeometry
 function hvRBox(w, h, d, r, segs) {
-      const s = segs || (hvLow() ? 1 : 2), seg = s * 2 + 1;
+      const s = segs || (hvLow() || Math.min(w, h, d) < 0.22 ? 1 : 2), seg = s * 2 + 1;
       r = Math.max(0.0001, Math.min(r, w / 2, h / 2, d / 2) * 0.999);
       const g = new THREE.BoxGeometry(1, 1, 1, seg, seg, seg);
       const p = g.attributes.position, n = g.attributes.normal, half = [w / 2 - r, h / 2 - r, d / 2 - r];
@@ -391,7 +391,7 @@ function hvTyreGeos(r, w, kind = 'block') {
         const a = (i / n) * Math.PI * 2;
         if (kind === 'chevron') {
           [-1, 1].forEach(s => {
-            const g = hvRBox(lug * 2.2, w * 0.5, lug * 2, lug * 0.5, 1);
+            const g = new THREE.BoxGeometry(lug * 2.2, w * 0.5, lug * 2);
             g.rotateX(s * 0.5);                                         // the chevron's angled bars
             g.translate(0, 0, s * w * 0.24);
             g.translate(rr + lug * 0.3, 0, 0);

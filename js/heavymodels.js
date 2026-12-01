@@ -51,7 +51,6 @@ function hvDozerModel() {
         for (let i = 0; i < 6; i++) { const g = hvCyl(0.1, 0.1, 0.36, 12); g.rotateX(Math.PI / 2); P.add(g, 'steel', -0.95 + i * 0.38, 0.16, z); }
         const fd = hvCyl(0.3, 0.3, 0.22, 18); fd.rotateX(Math.PI / 2); P.add(fd, 'steel', -0.82, 1.08, z * 0.82);   // final drive
         // guards over the front idler and the track top
-        P.add(hvRBox(0.9, 0.05, 0.55, 0.02), paint, 1.05, 0.92, z, 0, 0, -0.42);
       });
       // --- Main frame, fenders, engine hood
       P.add(hvRBox(2.7, 0.5, 1.32, 0.08), 'steel', 0.1, 0.72, 0);
@@ -94,25 +93,24 @@ function hvDozerModel() {
       [-0.95, 0.95].forEach(z => root.add(hvSprocket(-0.82, 1.08, z, 0.4, 0.3, 11, paint)));
       // --- The six-way blade on push arms, pivoting at the track frames
       const blade = hvGroup(0.15, 0.4, 0), B = hvParts();
-      B.add(hvExt(hvArcPlate(2.55, 0.08, 0.86, hvDeg(143), hvDeg(217), 0.07, low ? 6 : 14), 3.0, 0.02), paint, 0, 0, 0);
+      B.add(hvExt(hvArcPlate(2.55, 0.08, 0.86, hvDeg(143), hvDeg(217), 0.07, low ? 6 : 14), 3.0, 0.02), paint + '@2.0', 0, 0, 0);
       B.add(hvRBox(0.07, 0.13, 3.02, 0.02), 'iron', 1.9, -0.37, 0, 0, 0, 0.6);              // cutting edge
-      [-1.5, 1.5].forEach(z => { B.add(hvRBox(0.3, 1.02, 0.05, 0.02), paint, 1.73, 0.08, z); B.add(hvRBox(0.18, 0.2, 0.08, 0.03), 'iron', 1.88, -0.36, z * 1.005); });
-      [-0.22, 0.2].forEach(y => B.add(hvRBox(0.1, 0.12, 2.8, 0.03), paint, 1.62, y, 0));     // back ribs
-      [-1.1, -0.4, 0.4, 1.1].forEach(z => B.add(hvRBox(0.16, 0.85, 0.06, 0.02), paint, 1.6, 0.05, z));
+      [-1.5, 1.5].forEach(z => { B.add(hvRBox(0.3, 1.02, 0.05, 0.02), paint + '@2.0', 1.73, 0.08, z); B.add(hvRBox(0.18, 0.2, 0.08, 0.03), 'iron', 1.88, -0.36, z * 1.005); });
+      [-0.22, 0.2].forEach(y => B.add(hvRBox(0.1, 0.12, 2.8, 0.03), paint + '@2.0', 1.62, y, 0));     // back ribs
+      [-1.1, -0.4, 0.4, 1.1].forEach(z => B.add(hvRBox(0.16, 0.85, 0.06, 0.02), paint + '@2.0', 1.6, 0.05, z));
       [-1, 1].forEach(s => {
         // push arm from the trunnion to the blade, with the tilt brace above it
         const a = [0, 0, s * 1.2], b = [1.62, 0.02, s * 1.0], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
         const g = hvRBox(L, 0.2, 0.14, 0.05); g.rotateZ(Math.atan2(b[1] - a[1], b[0] - a[0])); g.rotateY(-Math.atan2(b[2] - a[2], b[0] - a[0]));
-        B.add(g, paint, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+        B.add(g, paint + '@2.0', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
         const trun = hvCyl(0.13, 0.13, 0.16, 16); trun.rotateX(Math.PI / 2); B.add(trun, 'iron', 0, 0, s * 1.2);
         B.add(hvRodGeo([0.75, 0.22, s * 1.12], [1.58, 0.42, s * 1.05], 0.05), s > 0 ? 'steel' : 'chrome');
         if (!low) B.add(hvTubeGeo([[0.8, 0.3, s * 1.05], [1.2, 0.45, s * 0.95], [1.55, 0.5, s * 0.8]], 0.018), 'rubber');
       });
-      B.add(hvDecalGeo(2.0, 0.12, 'hazard'), 'atlas', 1.95, 0.6, 0, 0, Math.PI / 2, 0, 1, 1, 1);
       B.build(blade);
       root.add(blade);
       // lift rams from the hood sides down to the blade
-      [-0.58, 0.58].forEach(z => hvRam(root, root, root, [1.3, 1.62, z], blade, [1.58, 0.42, z], 0.075, 0.045, paint, 0.6));
+      [-0.58, 0.58].forEach(z => hvRam(root, root, root, [1.3, 1.62, z], blade, [1.58, 0.42, z], 0.075, 0.045, 'paint:' + HV_YELLOW + '@0.3', 0.6));
       return miniature(root, { seat: HV_SEAT(-0.8, 2.0, 0), blade });
     }
 
@@ -180,17 +178,17 @@ function hvGraderModel() {
       [-1, 1].forEach(s => { const w = hvWheel(0.66, 0.4, rim, 'chevron', s); w.position.set(fx(4.45) * HV_U, 0.66 * HV_U, s * 1.03 * HV_U); w.userData.wheelAxis = 'z'; front.add(w); });
       // the moldboard (grading.js moves it: origin 0.28 m up, cutting edge 0.225 m below that)
       const board = hvGroup(fx(1.5), 0.28, 0), M = hvParts();
-      M.add(hvExt(hvArcPlate(0.56, 0.06, 0.5, hvDeg(143), hvDeg(217), 0.045, low ? 6 : 12), 4.27, 0.015), paint, 0, 0, 0);
+      M.add(hvExt(hvArcPlate(0.56, 0.06, 0.5, hvDeg(143), hvDeg(217), 0.045, low ? 6 : 12), 4.27, 0.015), paint + '@2.1', 0, 0, 0);
       M.add(hvRBox(0.05, 0.11, 4.28, 0.015), 'iron', 0.17, -0.2, 0, 0, 0, 0.6);
-      [-2.12, 2.12].forEach(z => { M.add(hvRBox(0.2, 0.64, 0.04, 0.015), paint, 0.12, 0.06, z); M.add(hvRBox(0.16, 0.16, 0.06, 0.02), 'iron', 0.17, -0.18, z); });
+      [-2.12, 2.12].forEach(z => { M.add(hvRBox(0.2, 0.64, 0.04, 0.015), paint + '@2.1', 0.12, 0.06, z); M.add(hvRBox(0.16, 0.16, 0.06, 0.02), 'iron', 0.17, -0.18, z); });
       [0.2, -0.05].forEach(y => M.add(hvCyl(0.035, 0.035, 3.6, 10), 'chrome', -0.02, y, 0, Math.PI / 2, 0, 0));   // slide rails
-      [-0.55, 0.55].forEach(z => M.add(hvRBox(0.12, 0.42, 0.1, 0.03), paint, -0.06, 0.25, z));                 // hangers
+      [-0.55, 0.55].forEach(z => M.add(hvRBox(0.12, 0.42, 0.1, 0.03), paint + '@2.1', -0.06, 0.25, z));                 // hangers
       M.build(board);
       board.rotation.y = 0.45;
       front.add(board);
       root.add(front);
       // lift rams from the saddle down to the blade hangers, the side-shift ram
-      [-0.42, 0.42].forEach(z => hvRam(root, front, front, [fx(1.55), 2.1, z], board, [-0.06, 0.42, z * 1.3], 0.07, 0.042, paint, 0.55));
+      [-0.42, 0.42].forEach(z => hvRam(root, front, front, [fx(1.55), 2.1, z], board, [-0.06, 0.42, z * 1.3], 0.07, 0.042, paint + '@0.3', 0.55));
       return miniature(root, { seat: HV_SEAT(-0.75, 2.0, 0), blade: board, front, bladeLen: 4.27 * HV_U });
     }
 
@@ -227,31 +225,31 @@ function hvExcavatorModel() {
       for (let i = 0; i <= 14; i++) { const a = hvDeg(132 + i * (96 / 14)); cw.push([1.45 * Math.cos(a), 1.45 * Math.sin(a)]); }
       cw.push([-0.7, -1.08], [-0.7, 1.08]);
       const cwg = hvExt(cw, 0.72, 0.06); cwg.rotateX(-Math.PI / 2);
-      H.add(cwg, paint, 0, 0.52, 0);
+      H.add(cwg, paint + '@1.1', 0, 0.52, 0);
       H.add(hvDecalGeo(0.7, 0.17, 'logo'), 'decal', -1.452, 0.6, 0, 0, -Math.PI / 2, 0);
       [-0.8, 0.8].forEach(z => H.add(hvRBox(0.05, 0.08, 0.14, 0.02), 'lamp:ff2a1a', -1.25 + Math.abs(z) * 0.14, 0.72, z * 1.04, 0, z > 0 ? -0.7 : 0.7, 0));
       // engine hood (right rear) and the tank and tool box ahead of it
-      H.add(hvRBox(0.95, 0.7, 1.0, 0.09), paint, -0.62, 0.52, 0.6);
+      H.add(hvRBox(0.95, 0.7, 1.0, 0.09), paint + '@1.1', -0.62, 0.52, 0.6);
       H.add(hvRBox(0.8, 0.06, 0.85, 0.03), paintC, -0.62, 0.88, 0.6);
       H.add(hvDecalGeo(0.55, 0.5, 'vent'), 'atlas', -0.6, 0.915, 0.6, -Math.PI / 2, 0, 0);
       H.add(hvDecalGeo(0.7, 0.42, 'louvre'), 'atlas', -0.62, 0.5, 1.102);
       hvExhaust(H, -0.45, 0.9, 0.85, 0.32, 0.045);
-      H.add(hvRBox(0.92, 0.66, 0.56, 0.08), paint, 0.52, 0.5, 0.82);
+      H.add(hvRBox(0.92, 0.66, 0.56, 0.08), paint + '@1.1', 0.52, 0.5, 0.82);
       H.add(hvDecalGeo(0.36, 0.18, 'placard'), 'decal', 0.6, 0.55, 1.102);
       H.add(hvDecalGeo(0.11, 0.11, 'warn'), 'decal', 0.25, 0.6, 1.102);
       H.add(hvUV(new THREE.BoxGeometry(0.8, 0.012, 0.5), 'tread'), 'atlas', 0.52, 0.84, 0.82);
       H.add(hvTubeGeo([[0.1, 0.84, 1.08], [0.1, 1.18, 1.08], [0.95, 1.18, 1.08], [0.95, 0.84, 1.08]], 0.018, false), 'black');
       // boom foot
-      [-1, 1].forEach(s => H.add(hvExt([[0.55, 0.15], [1.18, 0.15], [1.2, 0.82], [0.85, 0.82]], 0.07, 0.015), paint, 0, 0, 0.22 + s * 0.2));
+      [-1, 1].forEach(s => H.add(hvExt([[0.55, 0.15], [1.18, 0.15], [1.2, 0.82], [0.85, 0.82]], 0.07, 0.015), paint + '@1.1', 0, 0, 0.22 + s * 0.2));
       // cab on the left, with joystick consoles
-      hvCab(H, { x0: -0.48, x1: 0.98, z0: -1.12, z1: -0.14, y0: 0.2, y1: 1.72, paint: paint, roof: paintC, frontTilt: 0.06, seat: [0.04, 0.68, -0.63], consoles: true, backGlass: 0.5, lights: false });
+      hvCab(H, { x0: -0.48, x1: 0.98, z0: -1.12, z1: -0.14, y0: 0.2, y1: 1.72, paint: paint + '@1.1', roof: paintC, frontTilt: 0.06, seat: [0.04, 0.68, -0.63], consoles: true, backGlass: 0.5, lights: false });
       hvWorkLight(H, 1.08, 1.78, -0.25, 1); hvWorkLight(H, 1.08, 1.78, -1.0, 1); hvBeacon(H, -0.35, 1.86, -0.3);
       hvMirror(H, 1.02, 1.25, -1.24, 0.95, 1.1, -1.12, 0.14, 0.22);
       H.build(house);
       // --- Boom, stick and bucket, each on its own pin
       const boom = hvGroup(1.05, 0.62, 0.22), BM = hvParts();
       const bp = [[-0.1, 0], [0.9, 0.2], [1.7, 0.34], [2.25, 0.18], [2.85, -0.25], [3.15, -0.5]];
-      BM.add(hvExt(hvBeamProfile(bp, [0.18, 0.2, 0.22, 0.2, 0.16, 0.14]), 0.3, 0.035), paint, 0, 0, 0);
+      BM.add(hvExt(hvBeamProfile(bp, [0.18, 0.2, 0.22, 0.2, 0.16, 0.14]), 0.3, 0.035), paint + '@0.3', 0, 0, 0);
       [[0, 0, 0.36, 0.14], [3.12, -0.48, 0.36, 0.11], [1.7, 0.5, 0.2, 0.08]].forEach(([x, y, w, r]) => { const g = hvCyl(r, r, w, 16); g.rotateX(Math.PI / 2); BM.add(g, 'iron', x, y, 0); });
       [-1, 1].forEach(s => {
         BM.add(hvDecalGeo(0.75, 0.13, 'KX308'), 'decal', 1.1, 0.18, s * 0.152, 0, s > 0 ? 0 : Math.PI, 0.18);
@@ -263,7 +261,7 @@ function hvExcavatorModel() {
       boom.rotation.z = 0.75;
       house.add(boom);
       const stick = hvGroup(3.12, -0.48, 0), SK = hvParts();
-      SK.add(hvExt([[-0.38, 0.14], [0, 0.17], [1.72, 0.08], [1.78, -0.03], [1.72, -0.09], [0, -0.14], [-0.38, -0.04]], 0.24, 0.03), paint, 0, 0, 0);
+      SK.add(hvExt([[-0.38, 0.14], [0, 0.17], [1.72, 0.08], [1.78, -0.03], [1.72, -0.09], [0, -0.14], [-0.38, -0.04]], 0.24, 0.03), paint + '@0.3', 0, 0, 0);
       [[1.74, -0.02, 0.3, 0.07], [-0.34, 0.08, 0.2, 0.06]].forEach(([x, y, w, r]) => { const g = hvCyl(r, r, w, 14); g.rotateX(Math.PI / 2); SK.add(g, 'iron', x, y, 0); });
       if (!low) [-0.05, 0.05].forEach(z => SK.add(hvTubeGeo([[-0.25, 0.2, z], [0.4, 0.2, z], [1.2, 0.14, z]], 0.02), 'rubber'));
       SK.build(stick);
@@ -275,8 +273,8 @@ function hvExcavatorModel() {
       BK.add(hvExt(sh, 0.6, 0.012), 'iron', 0, 0, 0);
       const side = [];
       for (let i = 0; i <= 12; i++) { const a = hvDeg(105 + i * (225 / 12)); side.push([0.22 + 0.43 * Math.cos(a), -0.32 + 0.43 * Math.sin(a)]); }
-      [-1, 1].forEach(s => BK.add(hvExt(side, 0.03, 0.008), paint, 0, 0, s * 0.31));
-      BK.add(hvRBox(0.16, 0.12, 0.66, 0.03), paint, 0.06, 0.06, 0);
+      [-1, 1].forEach(s => BK.add(hvExt(side, 0.03, 0.008), paint + '@0.6', 0, 0, s * 0.31));
+      BK.add(hvRBox(0.16, 0.12, 0.66, 0.03), paint + '@0.6', 0.06, 0.06, 0);
       const lip = [0.22 + 0.4 * Math.cos(hvDeg(330)), -0.32 + 0.4 * Math.sin(hvDeg(330))];
       for (let i = 0; i < 5; i++) { const t = new THREE.ConeGeometry(0.035, 0.15, 4); t.rotateZ(-hvDeg(30)); BK.add(t, 'iron', lip[0] + 0.06, lip[1] + 0.1, -0.24 + i * 0.12); }
       BK.add(hvRBox(0.08, 0.04, 0.62, 0.01), 'iron', lip[0] + 0.01, lip[1] + 0.02, 0, 0, 0, hvDeg(60));
@@ -285,16 +283,16 @@ function hvExcavatorModel() {
       stick.add(bucket);
       root.add(house);
       // the rams: boom (house to boom), crowd (boom to stick), bucket (stick to bucket)
-      hvRam(root, house, house, [1.05, 0.28, 0.22], boom, [1.1, -0.16, 0], 0.085, 0.05, paint, 0.58);
-      hvRam(root, boom, boom, [1.6, 0.48, 0], stick, [-0.34, 0.1, 0], 0.075, 0.045, paint, 0.6);
-      hvRam(root, stick, stick, [0.05, 0.2, 0], bucket, [0.06, 0.12, 0], 0.065, 0.04, paint, 0.58);
+      hvRam(root, house, house, [1.05, 0.28, 0.22], boom, [1.1, -0.16, 0], 0.085, 0.05, paint + '@0.3', 0.58);
+      hvRam(root, boom, boom, [1.6, 0.48, 0], stick, [-0.34, 0.1, 0], 0.075, 0.045, paint + '@0.3', 0.6);
+      hvRam(root, stick, stick, [0.05, 0.2, 0], bucket, [0.06, 0.12, 0], 0.065, 0.04, paint + '@0.3', 0.58);
       return miniature(root, { seat: HV_SEAT(0.04, 0.91 + 0.68, -0.63), house, boom, stick, bucket });
     }
 
 // ============================================= Dump truck ===========================================
 function hvDumpTruckModel() {
       const root = new THREE.Group(), P = hvParts(), low = hvLow();
-      const red = 'paint:a3121a', redC = 'paintc:a8151d', bedP = 'paint:34373c';
+      const red = 'paint:a3121a', redC = 'paintc:a8151d', bedP = 'paint:34373c@0.8';
       // --- Chassis: frame rails, axles, tanks, steps
       [-0.46, 0.46].forEach(z => P.add(hvRBox(7.3, 0.26, 0.1, 0.02), 'steel', -0.15, 0.95, z));
       [-3.0, -0.5, 1.6, 3.2].forEach(x => P.add(hvRBox(0.1, 0.18, 0.92, 0.02), 'steel', x, 0.95, 0));

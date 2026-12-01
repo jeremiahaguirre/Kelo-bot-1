@@ -820,11 +820,26 @@ function lookExplosivesBox() {
       });
       return K.done(...parts);
     }
+// A folded pair of glasses (reading glasses, eyeglasses, spectacles had no model and came out as panes)
+function lookSpectacles() {
+      const K = imKit(), frame = 0x2b2420, f = { roughness: 0.35, metalness: 0.1 };
+      const lens = { roughness: 0.03, metalness: 0, transparent: true, opacity: 0.25 };
+      const parts = [];
+      [-1, 1].forEach(sx => {
+        const rim = K.torus(0.026, 0.0035, frame, sx * 0.033, 0.03, 0, f); rim.scale.set(1.15, 0.85, 1); parts.push(rim);
+        const glass = K.cyl(0.025, 0.025, 0.002, 0xdfe9ee, sx * 0.033, 0.03, 0, lens, 24); glass.rotation.x = Math.PI / 2; glass.scale.set(1.15, 1, 0.85); parts.push(glass);
+        // the arms folded back behind the lenses
+        parts.push(K.rod([sx * 0.062, 0.035, -0.004], [-sx * 0.02, 0.03, -0.014], 0.0025, frame, f));
+      });
+      parts.push(K.rod([-0.008, 0.036, 0], [0.008, 0.036, 0], 0.003, frame, f)); // bridge
+      return K.done(...parts);
+    }
 window.addEventListener('DOMContentLoaded', () => {
   if (typeof singleItemModel === 'function') {
     const origSingle = singleItemModel;
     singleItemModel = function (lower) {
       if (/\b(dynamite|explosives?|blasting (caps?|powder))\b/.test(String(lower || '')) && typeof imKit === 'function') return lookExplosivesBox();
+      if (/\b(reading glasses|eyeglasses|spectacles|glasses case)\b/.test(String(lower || '')) && !/safety|sun|opera|field|drinking|wine/.test(String(lower || '')) && typeof imKit === 'function') return lookSpectacles();
       return origSingle.apply(this, arguments);
     };
   }

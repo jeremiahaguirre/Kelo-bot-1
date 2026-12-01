@@ -52,7 +52,7 @@ const LOOK = {
 // boards, where the ground meets walls and trees. radius is in world units (1 unit = 0.625 m).
 // Sunlight scattered by the air (Medium and High, from the depth buffer): a warm glow in the haze
 // around the sun. day / low = strength with a high / low sun; density per unit of distance.
-LOOK.scatter = { day: 0.35, low: 1.9, density: 0.0032 };
+LOOK.scatter = { day: 0.35, low: 1.9, density: 0.0012 };
 // Water reflections (Medium, High): steps and growth of the reflected ray's march, how much the ripples
 // bend the reflection, and how strong it is looking straight down (fresnel adds more toward the horizon)
 LOOK.water = { ssrSteps: 24, ssrGrow: 1.3, ssrRipple: 0.045, ssrBase: 0.22, strength: { high: 1, balanced: 0.85 } };

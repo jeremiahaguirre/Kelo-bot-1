@@ -86,6 +86,7 @@ function siteMigrate() {
         r.moved.farm = { from: old.id, to: R.id, dx, dz, y, buildings: Object.keys(F.buildings || {}).length, fields: (F.fields || []).length };
       }
       // --- Vehicles left where the new sites now stand, and Kelo-1 himself -----------------------------
+      if (typeof plantSiteMoveTrucks === 'function') try { plantSiteMoveTrucks(); } catch (e) {}
       if (typeof reparkOldVehicles === 'function') try { reparkOldVehicles(); } catch (e) {}
       (state.vehicles || []).forEach(v => {
         if (!v || !Number.isFinite(v.x)) return;

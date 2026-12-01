@@ -12,7 +12,7 @@ const SITE = {
   version: 1,                          // the map's layout version (old saves migrate up to it, js/sitemigrate.js)
   unitsPerMetre: 1.6,
   // The playable valley (what the explore camera, the Map tab and flights cover) and the lands beyond
-  valley: { minX: -360, maxX: 660, minZ: -1500, maxZ: 40 },
+  valley: { minX: -360, maxX: 680, minZ: -1500, maxZ: 40 },
   far: { minX: -900, maxX: 1200, minZ: -2100, maxZ: 420 },
   // The lake along the south of the map (its shore is where it always was, south of the town)
   lake: { shoreZ: 7.5, bedZ: 9.2, waterY: -0.18 },
@@ -22,7 +22,7 @@ const SITE = {
     roll: 0.9,                         // the valley floor's broad swell (units)
     westFoot: -200,                    // the west foothills start here (x)
     northFoot: -260,                   // the north foothills start here (z), except where the runway field cuts its gap
-    eastFoot: 640,                     // low hills past the farm (x)
+    eastFoot: 660,                     // low hills past the farm (x)
     footGrade: 1 / 7,                  // the foothills' grade
     footDepth: 150,                    // how far in they stay foothills before the mountains
     mountainK: 0.16                    // the mountains' extra rise past that (about 1:3 at first, capped)
@@ -48,15 +48,21 @@ const SITE = {
   // campus. Trucks run one way round it: in at the gate, over the weighbridge, along the queue lane,
   // under a load bay, out past the washout and back over the weighbridge (no reversing in the plant).
   plants: {
-    minX: 132, maxX: 272, minZ: -118, maxZ: -12, y: 0.05,
+    minX: 128, maxX: 304, minZ: -124, maxZ: -12, y: 0.05,
+    // Each plant's origin is its load point: the middle of the load lane under the mixer chute (batch)
+    // or the hot silo's gate (asphalt). The load lane runs west to east at z -57.45; machines stand north of it.
+    batch: { x: 172, z: -57.45 },
+    asphalt: { x: 240, z: -57.45 },
+    laneZ: -57.45,
     gate: { x: 132, z: -22 },
-    weighbridge: { x: 150, z: -22, w: 5, l: 29 },          // 18 m x 3 m deck (lengthwise along the lane)
-    batch: { x: 175, z: -72, loadBay: { x: 175, z: -56 } },   // the batch plant: silos, mixer tower, drive-under bay
-    asphalt: { x: 232, z: -72, loadBay: { x: 232, z: -56 } }, // the asphalt plant: drum, baghouse, bitumen tanks, silos
-    washout: { x: 258, z: -28 },
-    // The truck loop (one way, clockwise seen from above): a 10 m (16 unit) lane
-    loop: [[132, -22], [262, -22], [262, -40], [262, -104], [140, -104], [140, -40], [150, -40], [175, -40], [232, -40], [252, -40]],
-    laneW: 16, turnR: 24
+    office: { x: 138, z: -14 },
+    weighbridge: { x: 196, z: -22, w: 4.8, l: 28.8 },   // 18 m x 3 m deck on the way out (loaded trucks are weighed)
+    washout: { x: 276, z: -36 },
+    // The one-way truck loop: in at the gate, north up the queue lane (west side), east along the load
+    // lane under the batch plant and the asphalt plant, south down the east side, west along the exit
+    // lane over the weighbridge and out. 7 m (11 units) lanes; 15 m (24 units) turning radius at the corners.
+    loop: [[132, -22], [146, -22], [146, -57.45], [292, -57.45], [292, -22], [146, -22]],
+    laneW: 11, turnR: 24
   },
   // The stone quarry in the north-west foothills: benches cut by his jobs (state.quarry), a haul road
   // at 8 % or less, the crusher and screens, stockpiles, a weighbridge and the site office
@@ -75,8 +81,8 @@ const SITE = {
   // The farm's candidate sites (each 200 m x 219 m, chosen and surveyed by him: js/farmland.js).
   // East of the plants, down to the lake shore; the second sits north of it on the east benchland.
   farmSites: [
-    { id: 'east', name: 'the east meadows past the plants', minX: 300, maxX: 620, minZ: -356, maxZ: -6 },
-    { id: 'west', name: 'the north-east benchland', minX: 300, maxX: 620, minZ: -740, maxZ: -390 }
+    { id: 'east', name: 'the east meadows past the plants', minX: 320, maxX: 640, minZ: -356, maxZ: -6 },
+    { id: 'west', name: 'the north-east benchland', minX: 320, maxX: 640, minZ: -740, maxZ: -390 }
   ],
   // Forests on the west and north hillsides (no building there; scatter fills them)
   forests: [
@@ -98,7 +104,7 @@ const SITE = {
   // Flat pads the ground is levelled to (y), blending back to the natural slope over `blend`
   // (gentle banks or 1-2 m retaining walls where a site meets a slope)
   pads: [
-    { id: 'plants', minX: 128, maxX: 276, minZ: -122, maxZ: -8, y: 0.05, blend: 24 },
+    { id: 'plants', minX: 124, maxX: 308, minZ: -128, maxZ: -8, y: 0.05, blend: 24 },
     { id: 'balloon', minX: -132, maxX: -68, minZ: -94, maxZ: -30, y: 0.2, blend: 20 },
     { id: 'quarryYard', minX: -262, maxX: -150, minZ: -212, maxZ: -160, y: 0.6, blend: 22 },
     { id: 'helipad', minX: 180, maxX: 230, minZ: -207, maxZ: -157, y: 0.1, blend: 20 }
@@ -109,7 +115,9 @@ const SITE = {
     { id: 'quarry_road', name: 'Quarry Haul Road', kind: 'gravel', w: 8.0, through: true, pts: [[-84, -14], [-130, -40], [-150, -100], [-160, -150], [-170, -165]] },
     { id: 'balloon_lane', name: 'Balloon Field Lane', kind: 'gravel', w: 4.2, pts: [[-84, -14], [-90, -32]] },
     { id: 'east_road', name: 'East Road', kind: 'paved', w: 7.2, through: true, pts: [[65, 5.2], [92, 2], [112, -12], [132, -22]] },
-    { id: 'farm_road', name: 'Farm Road', kind: 'gravel', w: 6.4, through: true, pts: [[262, -22], [290, -20], [300, -60]] },
+    { id: 'farm_road', name: 'Farm Road', kind: 'gravel', w: 6.4, through: true, pts: [[298, -22], [312, -24]] },
+    { id: 'plant_loop', name: 'Plant truck loop (one way)', kind: 'paved', w: 11, through: true, oneWay: true, pts: [[132, -22], [146, -22], [146, -57.45], [292, -57.45], [292, -22], [146, -22]] },
+    { id: 'plant_exit', name: 'Plant exit to Farm Road', kind: 'paved', w: 7.2, through: true, pts: [[292, -22], [298, -22]] },
     { id: 'helipad_lane', name: 'Helipad Lane', kind: 'paved', w: 5.2, pts: [[106, -106], [140, -120], [182, -170]] }
   ]
 };

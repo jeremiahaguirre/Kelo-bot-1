@@ -30,7 +30,7 @@ function farmLanePoints() {
       const gz = S.maxZ - FARM_GATE_DM * FARM_U;
       // (map 2026: from the end of Farm Road past the plants, or up Helipad Lane to the benchland)
       if (S.id === 'west') return [[182, -170], [236, -250], [272, -330], [S.minX, gz]];
-      return [[262, -22], [290, -20], [S.minX, gz]];
+      return [[312, -24], [S.minX, gz]];
     }
 
 // The level a site is graded to: its own (cut balanced against fill), from the survey
@@ -176,7 +176,7 @@ function farmSurveySite(R) {
       let cut = 0, fill = 0;
       const a = (cell / FARM_U) ** 2;
       ys.forEach(y => { const dy = (y - level) / FARM_U; if (dy > 0) cut += dy * a; else fill -= dy * a; });
-      const lane = R.id === 'west' ? Math.hypot(R.minX - 182, R.maxZ - 16 + 170) : Math.hypot(R.minX - 262, -22 - (R.maxZ - 16));   // (from where its lane leaves the valley's roads)
+      const lane = R.id === 'west' ? Math.hypot(R.minX - 182, R.maxZ - 16 + 170) : Math.hypot(R.minX - 312, -24 - (R.maxZ - 16));   // (from where its lane leaves the valley's roads)
       const problems = farmSiteProblems(R);
       const ha = farmHa(R.maxX - R.minX, R.maxZ - R.minZ);
       // the lane has to climb from the yard (y 0.05) to the farm's level: steeper than 1 in 8 is no good for a loaded truck

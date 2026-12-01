@@ -596,7 +596,7 @@ async function putAwayItems() {
         const items = state.unstoredItems.slice();
         const returns = storeCopiesOut().slice();
         const names = [...items, ...returns.map(c => c.name)];
-        if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(names[0], { label: false }));
+        if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(names[0], { label: false }), 0, { inHand: true }); // (already his, in his arms: no reach to the ground)
         state.currentLocKey = 'custom';
         state.customPlaceName = 'his Storehouse';
         state.microPose = 'normal';

@@ -44,7 +44,9 @@ const LOOK = {
   // Particles in the air (dust, pollen, leaves, snowflakes are separate in weather.js)
   air: { radius: 22, height: 9 },
   // Town life
-  life: { people: 5, carsParked: 3 }
+  // homeTown false: the owner wants no townspeople or town cars on the home map (the Kenney people are kept
+  // for the LA expansion; nothing loads them here)
+  life: { people: 5, carsParked: 3, homeTown: false }
 };
 // Ambient occlusion (N8AO, Medium and High): soft contact darkening in corners, under eaves, between
 // boards, where the ground meets walls and trees. radius is in world units (1 unit = 0.625 m).

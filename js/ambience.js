@@ -507,10 +507,12 @@ function ambApplyLevel() {
       if (ambWant.smoke !== Boolean(q.smoke)) { ambWant.smoke = Boolean(q.smoke); if (q.smoke) ambBuildSmoke(); else if (ambSmoke) ambSmoke.visible = false; }
       if (ambWant.flags !== Boolean(q.flags)) { ambWant.flags = Boolean(q.flags); if (q.flags) ambBuildFlags(); else if (ambFlags) { scene.remove(ambFlags); ambFlags = null; } }
       if (!ambPools) ambBuildPools();
-      if (ambWant.life !== (q.townLife || 0)) {
-        ambWant.life = q.townLife || 0;
+      // (the owner's choice: nobody lives in the home town but Kelo-1: no walkers, no town cars; LOOK.life.homeTown)
+      const lifeWanted = LOOK.life.homeTown ? (q.townLife || 0) : 0;
+      if (ambWant.life !== lifeWanted) {
+        ambWant.life = lifeWanted;
         ambBuildPeople(ambWant.life ? (ambWant.life >= 2 ? LOOK.life.people : 3) : 0);
-        ambKenney.want = typeof graphicsLevel !== 'undefined' && graphicsLevel !== 'fast';
+        ambKenney.want = Boolean(ambWant.life) && typeof graphicsLevel !== 'undefined' && graphicsLevel !== 'fast';
         if (ambKenney.want && !ambKenney.ready.length) ambLoadKenneyPeople(ambKenneyBuild); else ambKenneyBuild();
         ambBuildCars(ambWant.life);
       }

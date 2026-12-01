@@ -17,7 +17,7 @@ function hudSetText(el, text) {
 
 function renderAllUI() {
       // The roof button names the saved roof style (it is kept across reloads)
-      hudSetText(document.querySelector('#btnToggleRoof span'), state.roofCutaway ? 'Roofs: Cutaway' : 'Roofs: Solid');
+      hudSetText(document.querySelector('#btnToggleRoof span'), typeof lookRoofLabel === 'function' ? lookRoofLabel() : (state.roofCutaway ? 'Roofs: Cutaway' : 'Roofs: Solid'));
       // How he feels: six small meters in the status block (numbers in its pop-up)
       [['Health', state.health], ['Fullness', state.fullness], ['Happy', state.happiness],
         ['Wonder', state.wonderLevel], ['Calm', state.calmLevel]].forEach(([k, v]) => {
@@ -683,11 +683,8 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  document.getElementById('btnToggleRoof')?.addEventListener('click', (e) => {
-    state.roofCutaway = !state.roofCutaway;
-    cutawayRoofMeshes.forEach(r => { r.material.opacity = state.roofCutaway ? 0.18 : 0.95; });
-    e.currentTarget.querySelector('span').textContent = state.roofCutaway ? 'Roofs: Cutaway' : 'Roofs: Solid';
-  });
+  // Roofs: Auto / Off / On, kept per viewer (js/look.js lookRoofCycle; the T key does the same)
+  document.getElementById('btnToggleRoof')?.addEventListener('click', () => { if (typeof lookRoofCycle === 'function') lookRoofCycle(); });
 
   // Brain tab sections remember whether you left them open or closed (js/menuui.js)
   // The Browse button sits in a section heading: don't fold the section when it's pressed

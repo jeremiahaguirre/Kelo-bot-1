@@ -669,6 +669,7 @@ function lookCopyPrev() {
 (function lookHookRender() {
       const orig = renderWorld;
       renderWorld = function () {
+        try { lookRoofApply(); } catch (e) {}
         orig.apply(this, arguments);
         if (postComposer && lookAOPass) lookCopyPrev();
         else LOOK_WATER_U.lookSSR.value = 0;
@@ -890,6 +891,70 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 });
 
+// --- 6h. Roofs: On / Off / Auto (per viewer, not saved in the game) --------------------------------
+// localStorage 'kelo-roofs'. Off: every roof (cutawayRoofMeshes, the town interiors' roof groups) is
+// hidden, and so are upper floors and their roof-top things; in the building Kelo-1 is in, only what is
+// above his floor. Auto (the default): only the building he is inside, or the one the camera is in.
+// On: nothing is hidden. Hidden = not drawn (a clean cutaway); collision and gameplay never change.
+// The T key and the Roofs button cycle Auto -> Off -> On. The old see-through roof setting is retired.
+const LOOK_ROOF_KEY = 'kelo-roofs', LOOK_ROOF_MODES = ['auto', 'off', 'on'];
+const lookRoof = { mode: 'auto', hidden: new Set(), boxes: new Map(), at: 0 };
+try { const m = localStorage.getItem(LOOK_ROOF_KEY); if (LOOK_ROOF_MODES.includes(m)) lookRoof.mode = m; } catch (e) {}
+function lookRoofLabel() { return 'Roofs: ' + { auto: 'Auto', off: 'Off', on: 'On' }[lookRoof.mode]; }
+function lookRoofCycle() {
+      lookRoof.mode = LOOK_ROOF_MODES[(LOOK_ROOF_MODES.indexOf(lookRoof.mode) + 1) % LOOK_ROOF_MODES.length];
+      try { localStorage.setItem(LOOK_ROOF_KEY, lookRoof.mode); } catch (e) {}
+      const b = document.querySelector('#btnToggleRoof span'); if (b) b.textContent = lookRoofLabel();
+      lookRoof.at = 0;
+    }
+// the building a roof belongs to: its ancestor hanging straight off the scene
+function lookRoofRoot(o) { let r = o; while (r.parent && r.parent !== scene) r = r.parent; return r; }
+function lookRoofBox(root) {
+      let b = lookRoof.boxes.get(root);
+      if (!b) { b = new THREE.Box3().setFromObject(root); lookRoof.boxes.set(root, b); }
+      return b;
+    }
+function lookRoofParts() {
+      const list = (typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : []).slice();
+      if (typeof interiorRooms !== 'undefined') Object.values(interiorRooms).forEach(r => { if (r && r.roof) list.push(r.roof); });
+      return list.filter(o => o && o.parent);
+    }
+const lookRoofV = new THREE.Vector3(), lookRoofB = new THREE.Box3();
+function lookRoofApply() {
+      const now = performance.now();
+      if (now - lookRoof.at < 250) { lookRoof.hidden.forEach(o => { o.visible = false; }); return; }
+      lookRoof.at = now;
+      const mode = lookRoof.mode, want = new Set();
+      if (mode !== 'on' && typeof scene !== 'undefined') {
+        const k = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.position : null;
+        // which building he is in: an indoor trip's or a town interior's, else the one whose box holds him
+        let hisRoot = null;
+        if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.group) hisRoot = lookRoofRoot(indoorTrip.site.group);
+        else if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow && typeof interiorRooms !== 'undefined' && interiorRooms[interiorVisitNow.key]) hisRoot = lookRoofRoot(interiorRooms[interiorVisitNow.key].root);
+        lookRoofParts().forEach(o => {
+          const root = lookRoofRoot(o), box = lookRoofBox(root);
+          const kIn = k && (root === hisRoot || (box.containsPoint(lookRoofV.set(k.x, Math.max(box.min.y, Math.min(box.max.y, k.y + 0.5)), k.z))));
+          const camIn = box.containsPoint(camera.position);
+          if (mode === 'auto' && !kIn && !camIn) return;
+          // in his building, only what is above his floor; elsewhere (Off) everything in the list
+          if (kIn) { lookRoofB.setFromObject(o); if (!lookRoofB.isEmpty() && lookRoofB.min.y < k.y + 0.9) return; }
+          want.add(o);
+        });
+      }
+      lookRoof.hidden.forEach(o => { if (!want.has(o)) o.visible = true; });
+      want.forEach(o => { o.visible = false; });
+      lookRoof.hidden = want;
+      // roof-top things on hidden buildings: chimney smoke and the pennants
+      const anyHidden = want.size > 0;
+      if (typeof ambFlags !== 'undefined' && ambFlags) ambFlags.visible = !(mode === 'off' || (anyHidden && mode === 'auto'));
+      if (typeof ambSmoke !== 'undefined' && ambSmoke && graphics().smoke) ambSmoke.visible = !(mode === 'off');
+    }
+window.addEventListener('keydown', e => {
+  if (e.code !== 'KeyT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  lookRoofCycle();
+});
+
 // --- 7. Each frame -----------------------------------------------------------------------------------
 let lookTime = 0;
 function lookFrame(now) {
@@ -923,6 +988,9 @@ function lookFrame(now) {
 
 function lookAfterWorldReady() {
       if (typeof keloEveryFrame === 'function') keloEveryFrame(lookFrame);
+      // roofs are solid now (hidden cleanly by the roof setting instead of see-through)
+      if (state.roofCutaway) { state.roofCutaway = false; (typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : []).forEach(r => { if (r.material && r.material.opacity < 0.9) r.material.opacity = 0.95; }); }
+      const rb = document.querySelector('#btnToggleRoof span'); if (rb) rb.textContent = lookRoofLabel();
       setTimeout(lookBakeHeights, 3000);
       lookApplyLevelExtras();
     }

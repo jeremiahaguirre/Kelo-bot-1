@@ -99,6 +99,18 @@ function keloLocomote(dist, dt, t) {
         m.speed = 0; m.acc = 0;
       }
 
+      // A planned manoeuvre (js/manoeuvre.js: leaving a bay, turning round, backing in): follow its poses exactly
+      if (state.riding && typeof manPose === 'function' && manState.traj) {
+        const P = manPose(dt);
+        if (P) {
+          const x0 = p.x, z0 = p.z;
+          p.x = P.x; p.z = P.z; m.heading = P.h; m.speed = P.v; m.yawRate = 0; m.acc = 0;
+          const mx = p.x - x0, mz = p.z - z0, moved = Math.hypot(mx, mz);
+          m.lastX = p.x; m.lastZ = p.z; m.lastStep = [mx, mz];
+          state.botRotY = m.heading;
+          return [moved > 1e-9 ? mx / moved : Math.sin(m.heading), moved > 1e-9 ? mz / moved : Math.cos(m.heading), moved];
+        }
+      }
       // Which way the path wants him to go: a point a little way along it, so corners are rounded
       const [dx, dz] = nextPathDirection(p.x, p.z, state.targetPos, dt);
       let wantX = dx, wantZ = dz;

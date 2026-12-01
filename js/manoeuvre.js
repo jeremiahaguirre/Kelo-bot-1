@@ -1,0 +1,204 @@
+// Kelo-bot-1 — js/manoeuvre.js
+// Loaded after driving.js and machinepark.js. Precise manoeuvres for the big machines: leaving a bay, turning
+// round, and backing into a bay. A small hybrid A* (the planner used for car-like robots and vehicles): it
+// searches poses (x, z, heading) by driving short arcs forward and in reverse at full lock left, straight or
+// full lock right, within the machine's turning circle; every pose's whole footprint (its length x width,
+// sampled) is checked against steep ground, the lake, buildings and other solid things, and other machines.
+// The cost prefers roads, forward driving and few direction changes; the heuristic is the plain route
+// distance to the goal round obstacles (a Dijkstra map on the route planner's grid), so it heads the
+// right way at once. The machine then follows the planned poses exactly (js/motion.js asks drvStep for a
+// pose), stopping between forward and reverse. The ordinary route takes over after the manoeuvre.
+// Used when: it has just climbed in and stands in a bay, or the route starts more than ~35° off its heading
+// (planned to a point on the route a little way on, lined up with it); and the last stretch into a parking
+// bay (planned to the bay with the bay's heading).
+
+const MAN_HEADINGS = 36;           // heading bins (10°)
+const MAN_STEP = 1.1;              // arc length of one move (units)
+const MAN_MAX_EXP = 45000;         // search budget
+const manStats = { plans: 0, ok: 0, ms: 0, lastExp: 0 };
+let manBuf = null;
+function manWrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+// Hard cells: the ground itself (steep, lake) and solid obstacles (the walking grid, not widened)
+function manHardGrid(to, from) {
+      const T = drvTerrain(), B = pathBlockedGrid(to, from), N = T.length, g = new Uint8Array(N);
+      for (let i = 0; i < N; i++) g[i] = T[i] | B[i];
+      return g;
+    }
+// Footprint points of a pose (len along the heading, wid across), in a reusable array
+function manFootprint(me) {
+      const pts = [], L = me.len, W = me.half * 2, cx = me.cx || 0;
+      const nl = Math.max(3, Math.ceil(L / 1.2)), nw = Math.max(2, Math.ceil(W / 1.2));
+      for (let a = 0; a <= nl; a++) for (let b = 0; b <= nw; b++) pts.push([cx - L / 2 + L * a / nl, -W / 2 + W * b / nw]);
+      return pts;
+    }
+function manPoseFree(x, z, h, me, hard, others, fp) {
+      const fx = Math.sin(h), fz = Math.cos(h), px = fz, pz = -fx;
+      for (const [a, b] of fp) {
+        const X = x + fx * a + px * b, Z = z + fz * a + pz * b, i = drvCell(X, Z);
+        if (i < 0 || hard[i]) return false;
+        for (const o of others) if (drvInBox(o, X, Z, 0.25)) return false;
+      }
+      return true;
+    }
+// The plain route distance to the goal from every cell (round the widened obstacles), for the heuristic
+function manDistMap(goal, blocked, cost) {
+      const C = PATH_COLS, N = C * PATH_ROWS, d = new Float32Array(N).fill(Infinity), g = drvCell(goal.x, goal.z);
+      if (g < 0) return d;
+      d[g] = 0;
+      const hf = [0], hi = [g];
+      const push = (f, i) => { let q = hf.length; hf.push(f); hi.push(i); while (q > 0) { const p = (q - 1) >> 1; if (hf[p] <= f) break; hf[q] = hf[p]; hi[q] = hi[p]; q = p; } hf[q] = f; hi[q] = i; };
+      const pop = () => { const top = hi[0], tf = hf[0], lf = hf.pop(), li = hi.pop(), n = hf.length; if (n) { let q = 0; for (;;) { const a = 2 * q + 1, b = a + 1; let m = q, mf = lf; if (a < n && hf[a] < mf) { m = a; mf = hf[a]; } if (b < n && hf[b] < mf) { m = b; mf = hf[b]; } if (m === q) break; hf[q] = hf[m]; hi[q] = hi[m]; q = m; } hf[q] = lf; hi[q] = li; } return [top, tf]; };
+      let it = 0;
+      while (hf.length && it++ < N * 3) {
+        const [cur, f] = pop();
+        if (f > d[cur] + 1e-6) continue;
+        if (f > 90) break;
+        const c0 = cur % C, r0 = (cur / C) | 0;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          const nc = c0 + dc, nr = r0 + dr;
+          if (nc < 0 || nr < 0 || nc >= C || nr >= PATH_ROWS) continue;
+          const n = nr * C + nc;
+          if (blocked[n]) continue;
+          const nd = f + (dr && dc ? 1.414 : 1) * PATH_CELL * Math.min(cost ? cost[n] : 1, 3);
+          if (nd < d[n]) { d[n] = nd; push(nd, n); }
+        }
+      }
+      return d;
+    }
+// Plan from pose `s` ({x, z, h}) to `goal` ({x, z, h or null}); returns [{x, z, h, rev}] or null
+function manPlan(s, goal, me, opts = {}) {
+      const t0 = performance.now();
+      manStats.plans++;
+      const hard = manHardGrid(goal, s), others = drvOtherVehicles(me), fp = manFootprint(me);
+      const k = Math.max(0, Math.round((me.half - 0.25) / PATH_CELL));
+      const wide = drvDilate(hard, Math.max(0, k - 1));
+      const roads = drvRoads();
+      const dist = manDistMap(goal, wide, null);
+      const R = me.tracked ? Math.max(1.6, me.len * 0.32) : me.turnR;
+      const N = PATH_COLS * PATH_ROWS;
+      if (!manBuf || manBuf.length !== N * MAN_HEADINGS) manBuf = new Float32Array(N * MAN_HEADINGS);
+      const best = manBuf.fill(Infinity);
+      const hbin = h => ((Math.round(manWrap(h) / (Math.PI * 2) * MAN_HEADINGS) % MAN_HEADINGS) + MAN_HEADINGS) % MAN_HEADINGS;
+      const nodes = [], hf = [], hi = [];
+      const push = (f, i) => { let q = hf.length; hf.push(f); hi.push(i); while (q > 0) { const p = (q - 1) >> 1; if (hf[p] <= f) break; hf[q] = hf[p]; hi[q] = hi[p]; q = p; } hf[q] = f; hi[q] = i; };
+      const pop = () => { const top = hi[0], lf = hf.pop(), li = hi.pop(), n = hf.length; if (n) { let q = 0; for (;;) { const a = 2 * q + 1, b = a + 1; let m = q, mf = lf; if (a < n && hf[a] < mf) { m = a; mf = hf[a]; } if (b < n && hf[b] < mf) { m = b; mf = hf[b]; } if (m === q) break; hf[q] = hf[m]; hi[q] = hi[m]; q = m; } hf[q] = lf; hi[q] = li; } return top; };
+      const heur = (x, z, h) => {
+        const i = drvCell(x, z), dm = i >= 0 ? dist[i] : Infinity, e = Math.hypot(goal.x - x, goal.z - z);
+        let hh = Number.isFinite(dm) ? Math.max(dm, e) : e * 2.5;
+        if (goal.h !== null && goal.h !== undefined && e < R * 2) hh += Math.abs(manWrap(goal.h - h)) * R * 0.5;
+        return hh;
+      };
+      nodes.push({ x: s.x, z: s.z, h: s.h, g: 0, p: -1, rev: false, st: 0 });
+      push(heur(s.x, s.z, s.h), 0);
+      const tolP = opts.tol || 1.0, tolH = opts.tolH || 0.3;
+      let found = -1, exp = 0;
+      const moves = [];
+      for (const rev of [false, true]) for (const st of [-1, 0, 1]) moves.push([rev, st]);
+      while (hi.length && exp < (opts.maxExp || MAN_MAX_EXP)) {
+        const ni = pop(), n = nodes[ni];
+        exp++;
+        if (Math.hypot(n.x - goal.x, n.z - goal.z) < tolP && (goal.h === null || goal.h === undefined || Math.abs(manWrap(n.h - goal.h)) < tolH)) { found = ni; break; }
+        for (const [rev, st] of moves) {
+          const d = rev ? -1 : 1;
+          let x = n.x, z = n.z, h = n.h, ok = true;
+          for (let sub = 1; sub <= 3 && ok; sub++) {
+            const l = MAN_STEP / 3;
+            h += d * st * l / R;
+            x += Math.sin(h) * l * d; z += Math.cos(h) * l * d;
+            if (sub === 3 || sub === 2) ok = manPoseFree(x, z, h, me, hard, others, fp);
+          }
+          if (!ok) continue;
+          const ci = drvCell(x, z);
+          if (ci < 0) continue;
+          const key = ci * MAN_HEADINGS + hbin(h);
+          const road = roads[ci] ? 1 : 1.6;
+          const g = n.g + MAN_STEP * (rev ? 2.0 : 1) * road + (rev !== n.rev && n.p >= 0 ? 3.5 : 0) + (st !== n.st ? 0.25 : 0) + (st ? 0.08 : 0);
+          if (g >= best[key]) continue;
+          best[key] = g;
+          nodes.push({ x, z, h, g, p: ni, rev, st });
+          push(g + heur(x, z, h) * 1.15, nodes.length - 1);
+        }
+      }
+      manStats.lastExp = exp; manStats.ms += performance.now() - t0;
+      if (found < 0) { drvNote('manoeuvre-failed', { exp }); return null; }
+      manStats.ok++;
+      const out = [];
+      for (let i = found; i >= 0; i = nodes[i].p) out.push({ x: nodes[i].x, z: nodes[i].z, h: nodes[i].h, rev: nodes[i].rev });
+      out.reverse();
+      if (out.length > 1) out[0].rev = out[1].rev;
+      const legs = out.reduce((a, p, i) => a + (i && p.rev !== out[i - 1].rev ? 1 : 0), 0);
+      drvNote('manoeuvre', { poses: out.length, legs, exp, ms: Math.round(performance.now() - t0) });
+      return out;
+    }
+
+// --- When to manoeuvre, and following one -------------------------------------------------------------
+const manState = { traj: null, i: 0, s: 0, v: 0, pause: 0, goal: null, tried: '' };
+// Called from the route planner (driving.js findPath wrapper) with the route it found
+function manConsider(from, route, to) {
+      const me = drvRiding();
+      if (!me || !route || !route.length || manState.traj) return;
+      const h = state.botRotY || 0;
+      // a parking bay: the last stretch is planned into the bay with the bay's heading
+      const bay = typeof MACHINE_PARK_BAYS !== 'undefined' ? [...(typeof YARD_HEAVY_BAYS !== 'undefined' ? YARD_HEAVY_BAYS : []), ...MACHINE_PARK_BAYS].find(([x, z]) => Math.hypot(x - to.x, z - to.z) < 1) : null;
+      if (bay && Math.hypot(from.x - bay[0], from.z - bay[1]) < 26) {
+        const key = 'bay' + bay[0] + bay[1];
+        if (manState.tried === key) return;
+        manState.tried = key;
+        const traj = manPlan({ x: from.x, z: from.z, h }, { x: bay[0], z: bay[1], h: bay[2] + Math.PI / 2 }, me, { tol: 0.8, tolH: 0.2 });
+        if (traj) { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to }); return; }
+      }
+      // the route starts well off its heading, or it stands in a bay: a manoeuvre onto the route
+      const w = route[0], off = Math.abs(manWrap(Math.atan2(w.x - from.x, w.z - from.z) - h));
+      const inBay = typeof inParkingArea === 'function' && inParkingArea(from.x, from.z, 0);
+      if (off < 0.6 && !inBay) return;
+      // a point on the route about one and a half lengths on, and the route's direction there
+      const ahead = Math.max(8, me.len * 1.5);
+      let ax = from.x, az = from.z, left = ahead, P = null, dirH = null;
+      for (const q of route) { const L = Math.hypot(q.x - ax, q.z - az); if (L >= left) { const f = left / L; P = { x: ax + (q.x - ax) * f, z: az + (q.z - az) * f }; dirH = Math.atan2(q.x - ax, q.z - az); break; } left -= L; ax = q.x; az = q.z; }
+      if (!P) { const q = route[route.length - 1]; P = { x: q.x, z: q.z }; dirH = Math.atan2(q.x - from.x, q.z - from.z); }
+      const key = `${Math.round(from.x)},${Math.round(from.z)}>${Math.round(P.x)},${Math.round(P.z)}`;
+      if (manState.tried === key) return;
+      manState.tried = key;
+      if (off < 0.6 && inBay) return;
+      const traj = manPlan({ x: from.x, z: from.z, h }, { x: P.x, z: P.z, h: dirH }, me, { tol: 1.5, tolH: 0.45 });
+      if (traj) Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to });
+    }
+// Each movement step while a manoeuvre runs: the next pose along it (null when none)
+function manPose(dt) {
+      const M = manState, T = M.traj;
+      if (!T) return null;
+      if (!state.riding || !drvRiding()) { M.traj = null; return null; }
+      if (M.pause > 0) { M.pause -= dt; return { x: T[M.i].x, z: T[M.i].z, h: T[M.i].h, v: 0, rev: T[M.i].rev }; }
+      // speed: easing up, slowing to a stop before a change of direction and at the end
+      let toStop = 0;
+      for (let j = M.i + 1; j < T.length; j++) { toStop += Math.hypot(T[j].x - T[j - 1].x, T[j].z - T[j - 1].z); if (T[j].rev !== T[M.i + 1 < T.length ? M.i + 1 : M.i].rev || toStop > 4) break; }
+      const vmax = (T[Math.min(T.length - 1, M.i + 1)].rev ? 0.9 : 1.4) * Math.min(1.6, state.ridingSpeed || 1);
+      const want = Math.min(vmax, Math.sqrt(2 * 1.5 * Math.max(0.05, toStop)));
+      M.v += Math.max(-3 * dt, Math.min(1.5 * dt, want - M.v));
+      let step = Math.max(0.05, M.v) * dt;
+      while (step > 0 && M.i < T.length - 1) {
+        const a = T[M.i], b = T[M.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6;
+        if (M.s + step < L) { M.s += step; step = 0; break; }
+        step -= L - M.s; M.s = 0; M.i++;
+        if (M.i < T.length - 1 && T[M.i + 1].rev !== T[M.i].rev) { M.pause = 0.6; M.v = 0; drvNote(T[M.i + 1].rev ? 'reverse' : 'forward'); break; }
+      }
+      if (M.i >= T.length - 1) {
+        const e = T[T.length - 1];
+        M.traj = null; M.tried = '';
+        if (typeof currentPathKey !== 'undefined') currentPathKey = '';
+        drvNote('manoeuvre-done');
+        return { x: e.x, z: e.z, h: e.h, v: 0, rev: e.rev, done: true };
+      }
+      const a = T[M.i], b = T[M.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6, f = M.s / L;
+      return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, h: a.h + manWrap(b.h - a.h) * f, v: M.v, rev: b.rev };
+    }
+// Hook into the route planner: after a route is found, see whether it needs a manoeuvre first
+if (typeof findPath === 'function') {
+  const manBaseFindPath = findPath;
+  findPath = function (from, to) {
+      const r = manBaseFindPath(from, to);
+      try { if (drvRiding() && !currentPathPartial) manConsider(from, r, to); } catch (e) { console.warn('manoeuvre:', e); manState.traj = null; }
+      return r;
+    };
+}

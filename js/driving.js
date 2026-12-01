@@ -404,12 +404,6 @@ function drvStep(m, err, p, dist, dt) {
         hold = now - S.holdSince < 8000;
         if (!hold && typeof currentPathKey !== 'undefined') currentPathKey = '';
       } else S.holdSince = 0;
-      // Just climbed in and it stands in a bay: straight out of the bay first (no turning between its neighbours)
-      if (S.rideId !== state.riding) { S.rideId = state.riding; S.turning = false; S.rev = false; S.exit = typeof inParkingArea === 'function' && inParkingArea(p.x, p.z, 0) ? { x: p.x, z: p.z } : null; if (S.exit) drvNote('leave-bay'); }
-      if (S.exit) {
-        if (Math.hypot(p.x - S.exit.x, p.z - S.exit.z) > me.len * 0.75 || drvLegBlocked(p, m.heading, me, false) || dist < me.len) S.exit = null;
-        else return { rev: false, rateCap: 0.02, creep: 1.0, hold };
-      }
       // a crawler pivots on its tracks where it has room to swing its length round; elsewhere it turns in legs
       if (me.tracked && (S.turning ? false : drvRoom(p.x, p.z, me))) return { rev: false, rateCap: 0.9, creep: 0, hold };
       // At the spot chosen for turning round: plan again from here (it has room now)

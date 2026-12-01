@@ -922,7 +922,7 @@ function lookRoofParts() {
 const lookRoofV = new THREE.Vector3(), lookRoofB = new THREE.Box3();
 function lookRoofApply() {
       const now = performance.now();
-      if (now - lookRoof.at < 250) { lookRoof.hidden.forEach(o => { o.visible = false; }); return; }
+      if (now - lookRoof.at < 250 && lookRoof.mode !== 'on') { lookRoof.hidden.forEach(o => { o.visible = false; }); return; }
       lookRoof.at = now;
       const mode = lookRoof.mode, want = new Set();
       if (mode !== 'on' && typeof scene !== 'undefined') {
@@ -941,6 +941,8 @@ function lookRoofApply() {
           want.add(o);
         });
       }
+      // On: roofs stay solid even while he is inside (visits drop their opacity; this wins, just before drawing)
+      if (mode === 'on') lookRoofParts().forEach(o => o.traverse(m => { const mm = m.material; if (mm && !Array.isArray(mm) && mm.transparent && mm.opacity < 0.9) mm.opacity = 0.95; }));
       lookRoof.hidden.forEach(o => { if (!want.has(o)) o.visible = true; });
       want.forEach(o => { o.visible = false; });
       lookRoof.hidden = want;

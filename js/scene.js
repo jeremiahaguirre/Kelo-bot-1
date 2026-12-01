@@ -779,7 +779,13 @@ function outerNaturalHeight(x, z) {
 const SITE_TILE = 120;
 let siteValleyTiles = [], siteValleyMaterial = null;
 function siteValleyMeshes() { return siteValleyTiles.flatMap(t => t.levels); }
-function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt) {
+function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = false) {
+      // (coarseBorder: the edge follows the ground sampled every 24 units, straight between, so the medium
+      // and far levels of neighbouring tiles meet exactly; the near level keeps its true edge, under skirts)
+      const B = 24, edgeH = (x, z) => {
+        if (x === x0 || x === x1) { const a = Math.floor((z - z0) / B) * B + z0, b = Math.min(z1, a + B), t = b > a ? (z - a) / (b - a) : 0; return heightAt(x, a) + (heightAt(x, b) - heightAt(x, a)) * t; }
+        const a = Math.floor((x - x0) / B) * B + x0, b = Math.min(x1, a + B), t = b > a ? (x - a) / (b - a) : 0; return heightAt(a, z) + (heightAt(b, z) - heightAt(a, z)) * t;
+      };
       const xs = rangeSteps(x0, x1, step), zs = rangeSteps(z0, z1, step), W = xs.length, H = zs.length, n = W * H;
       // the grid, then a skirt: each border vertex again, a little lower
       const border = [];
@@ -790,14 +796,15 @@ function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt) {
       const total = n + border.length, pos = new Float32Array(total * 3), col = new Float32Array(total * 3), uv = new Float32Array(total * 2), c = new THREE.Color();
       let i = 0;
       for (const z of zs) for (const x of xs) {
-        const y = heightAt(x, z);
+        const onEdge = x === x0 || x === x1 || z === z0 || z === z1;
+        const y = coarseBorder && onEdge ? edgeH(x, z) : heightAt(x, z);
         pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
         siteLandColour(c, x, y, z);
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
         uv[i * 2] = x / 20; uv[i * 2 + 1] = z / 20;
         i++;
       }
-      const drop = step * 0.8 + 1;
+      const drop = step * 0.5 + 0.6;
       border.forEach((k, j) => {
         const o = n + j;
         pos[o * 3] = pos[k * 3]; pos[o * 3 + 1] = pos[k * 3 + 1] - drop; pos[o * 3 + 2] = pos[k * 3 + 2];
@@ -821,7 +828,7 @@ function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt) {
       const nr = geo.attributes.normal;
       border.forEach((k, j) => nr.setXYZ(n + j, nr.getX(k), nr.getY(k), nr.getZ(k)));
       geo.computeBoundingSphere();
-      geo.userData.siteGrid = { x0, z0, step, W, H, n, border, drop };
+      geo.userData.siteGrid = { x0, z0, x1, z1, step, W, H, n, border, drop, coarse: coarseBorder };
       return geo;
     }
 // Which level each tile shows: by its distance from the camera (checked a few times a second)
@@ -857,7 +864,7 @@ function buildOuterLands3D() {
         const rough = z1 <= -360 || x1 <= -336;   // (the runway's long gap and the west mountains)
         const steps = [rough ? 6 : fine, 12, 24];
         const t = { x0, x1, z0, z1, shown: -1, levels: steps.map((st, k) => {
-          const m = new THREE.Mesh(siteValleyTileGeometry(x0, x1, z0, z1, st, heightAt), siteValleyMaterial);
+          const m = new THREE.Mesh(siteValleyTileGeometry(x0, x1, z0, z1, st, heightAt, k > 0), siteValleyMaterial);
           m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = k === 2;
           m.name = 'outerLands'; m.userData.siteTile = true; m.userData.lod = k;
           outer.add(m);

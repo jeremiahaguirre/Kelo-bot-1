@@ -89,6 +89,7 @@ function siteRefreshValley(box) {
         for (let i = 0; i < G.n; i++) {
           const x = pos.getX(i), z = pos.getZ(i);
           if (x < box.minX || x > box.maxX || z < box.minZ || z > box.maxZ) continue;
+          if (G.coarse && (x === G.x0 || x === G.x1 || z === G.z0 || z === G.z1)) continue;   // (coarse edges stay matched to their neighbours)
           const y = getAnalyticalGroundHeight(x, z);
           pos.setY(i, y);
           siteLandColour(c, x, y, z);

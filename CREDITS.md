@@ -47,3 +47,10 @@ coast_sand_rocks_02, concrete_floor_worn_001, concrete_wall_003, corrugated_iron
 gravel_embedded_concrete, green_metal_rust, grey_plaster, grey_roof_01, laminate_floor_02, metal_plate,
 oak_veneer_01, plastered_wall, plywood, red_brick, red_brick_03, rock_face_03, roof_09, roof_slates_03,
 rusty_metal_02, wood_table_worn. Credit is not required by CC0; it is given here with thanks.
+
+## Kenney 3D kits (CC0)
+
+`assets/models/cc0/kenney/` holds GLB models from [Kenney](https://kenney.nl) (www.kenney.nl), released
+under CC0 (public domain); each kit folder keeps Kenney's own `License.txt`. Kits: Furniture Kit, Car Kit,
+City Kit (Industrial), City Kit (Commercial), Mini Characters, Survival Kit. Credit is not required by
+CC0; it is given here with thanks.

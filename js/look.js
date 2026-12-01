@@ -60,6 +60,8 @@ LOOK.windows = { colour: [1.0, 0.72, 0.4], glow: 0.9 };
 LOOK.kelo = { rim: 0.35, rimPower: 3.0 };
 // Weathered walls: grime near the ground (strength, height in the building's own units) and rain streaks
 LOOK.weather = { grime: 0.3, grimeH: 0.9, streaks: 0.07 };
+// Items: fine wear on surfaces that have no texture of their own (relief strength of the scuffs)
+LOOK.items = { wear: true, bump: 0.006 };
 // Clouds in the sky dome (three's Sky shader clouds; the game's own cloud puffs stay too)
 LOOK.skyClouds = { coverage: 0.34, overcast: 0.5, density: 0.45, scale: 0.00022, elevation: 0.55 };
 LOOK.ao = { radius: 1.3, falloff: 1.0, intensity: 2.0,
@@ -748,6 +750,88 @@ window.addEventListener('DOMContentLoaded', () => {
     try { lookWeatherMaterial(m, key); } catch (e) {}
     return m;
   };
+});
+
+// --- 6g. Items: worn real surfaces, and a locked explosives box --------------------------------------
+// Every item model (js/items3d.js buildItemModel3D: tools, belongings, toys, kit, machines, wreck
+// pieces...) keeps its shape and its material look (js/materials.js) and gains surface wear: a fine
+// roughness and relief variation (finger marks, scuffs, dust) where the material has none of its own.
+// Item ids, names and saved state are untouched. Dynamite (and other explosives) are stored in a red
+// steel magazine box with hazard labels and a padlock.
+let lookWearTex = null;
+function lookWearTexture() {
+      if (lookWearTex) return lookWearTex;
+      const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N;
+      const g = cv.getContext('2d'), img = g.createImageData(N, N);
+      let seed = 5; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      const v = new Float32Array(N * N);
+      // smudges and scuffs: blurred blobs plus a few fine scratches, wrapped at the edges
+      for (let k = 0; k < 70; k++) {
+        const cx = r() * N, cy = r() * N, rad = 3 + r() * 12, a = (r() - 0.5) * 0.5;
+        for (let y = -rad; y <= rad; y++) for (let x = -rad; x <= rad; x++) {
+          const d = Math.hypot(x, y) / rad; if (d > 1) continue;
+          const i = ((Math.floor(cy + y) + N) % N) * N + ((Math.floor(cx + x) + N) % N); v[i] += a * (1 - d * d);
+        }
+      }
+      for (let k = 0; k < 24; k++) {
+        let x = r() * N, y = r() * N; const dx = r() - 0.5, dy = r() - 0.5, len = 10 + r() * 30;
+        for (let t = 0; t < len; t++) { v[((Math.floor(y) + N) % N) * N + ((Math.floor(x) + N) % N)] += 0.25; x += dx * 2; y += dy * 2; }
+      }
+      for (let i = 0; i < N * N; i++) { const q = Math.max(0, Math.min(255, 150 + v[i] * 150 + (r() - 0.5) * 18)); img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = q; img.data[i * 4 + 3] = 255; }
+      g.putImageData(img, 0, 0);
+      lookWearTex = new THREE.CanvasTexture(cv);
+      lookWearTex.colorSpace = THREE.NoColorSpace;
+      lookWearTex.wrapS = lookWearTex.wrapT = THREE.RepeatWrapping;
+      lookWearTex.repeat.set(2, 2);
+      return lookWearTex;
+    }
+function lookWearItem(model) {
+      if (!model || !LOOK.items.wear) return model;
+      const tex = lookWearTexture();
+      model.traverse(o => {
+        const m = o.isMesh && o.material;
+        if (!m || Array.isArray(m) || !m.isMeshStandardMaterial || m.userData.lookWear || m.transparent || !o.geometry.attributes.uv) return;
+        m.userData.lookWear = true;
+        if (!m.roughnessMap) { m.roughnessMap = tex; m.roughness = Math.min(1, m.roughness * 1.15 + 0.03); }
+        if (!m.bumpMap && !m.normalMap) { m.bumpMap = tex; m.bumpScale = LOOK.items.bump; }
+        m.needsUpdate = true;
+      });
+      return model;
+    }
+function lookExplosivesBox() {
+      const K = imKit();
+      const lab = document.createElement('canvas'); lab.width = 128; lab.height = 128;
+      const g = lab.getContext('2d');
+      g.fillStyle = '#f2a20c'; g.translate(64, 64); g.rotate(Math.PI / 4); g.fillRect(-40, -40, 80, 80); g.setTransform(1, 0, 0, 1, 0, 0);
+      g.strokeStyle = '#111'; g.lineWidth = 4; g.translate(64, 64); g.rotate(Math.PI / 4); g.strokeRect(-36, -36, 72, 72); g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = '#111'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.fillText('1.1D', 64, 58); g.font = 'bold 15px sans-serif'; g.fillText('EXPLOSIVE', 64, 84);
+      const labelMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(lab), transparent: true, alphaTest: 0.1, roughness: 0.6 });
+      const red = 0xb3261e, steel = { metalness: 0.75, roughness: 0.35 };
+      const parts = [
+        K.rr(0.5, 0.32, 0.26, 0.02, red, 0, 0, 0, { roughness: 0.5, metalness: 0.3 }),
+        K.box(0.52, 0.03, 0.34, 0x8f1d17, 0, 0.27, 0, { roughness: 0.5, metalness: 0.3 }),   // lid
+        K.box(0.06, 0.05, 0.02, 0x9aa3ab, 0, 0.24, 0.17, steel),                           // hasp
+        K.box(0.05, 0.05, 0.02, 0xc9a227, 0, 0.19, 0.185, steel),                          // padlock body
+        K.torus(0.016, 0.004, 0x9aa3ab, 0, 0.225, 0.185, steel, Math.PI),                  // shackle
+        K.box(0.02, 0.03, 0.1, 0x30353b, -0.26, 0.15, 0, steel), K.box(0.02, 0.03, 0.1, 0x30353b, 0.26, 0.15, 0, steel)
+      ];
+      [[0, 0.13, 0.161, 0], [0.251, 0.13, 0, Math.PI / 2]].forEach(([x, y, z, ry]) => {
+        const l = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), labelMat); l.position.set(x, y, z); l.rotation.y = ry; parts.push(l);
+      });
+      return K.done(...parts);
+    }
+window.addEventListener('DOMContentLoaded', () => {
+  if (typeof singleItemModel === 'function') {
+    const origSingle = singleItemModel;
+    singleItemModel = function (lower) {
+      if (/\b(dynamite|explosives?|blasting (caps?|powder))\b/.test(String(lower || '')) && typeof imKit === 'function') return lookExplosivesBox();
+      return origSingle.apply(this, arguments);
+    };
+  }
+  if (typeof buildItemModel3D === 'function') {
+    const origBuild = buildItemModel3D;
+    buildItemModel3D = function () { return lookWearItem(origBuild.apply(this, arguments)); };
+  }
 });
 
 // --- 7. Each frame -----------------------------------------------------------------------------------

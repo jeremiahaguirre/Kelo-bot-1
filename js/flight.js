@@ -1,0 +1,329 @@
+// Kelo-bot-1 — js/flight.js
+// Loaded after manoeuvre.js. Flying without going through things (owner, 2026-12-01: "fix the airplane
+// flying through the shop, and he always flies the same course, allow him to fly anywhere he wants on the
+// map just not through stuff or into the water and doesn't land on top of other things").
+//   - flyTopAt(x, z): the highest thing drawn there (buildings, trees, cranes, the ground; never lower than
+//     the lake), from a ray straight down, cached on a 2-unit grid and dropped when the world changes.
+//   - The airplane (planeCircuitFor, js/assembly.js) now flies a new course every time: off the strip as
+//     before, a tour of places picked from FLY_SIGHTS and anywhere on the map (FLY_BOUNDS), and home on a
+//     long straight-in final over the lake. Under the whole route the floor it follows is raised to the
+//     top of whatever stands under the fuselage and both wing tips plus FLY_CLEAR, with climbs and
+//     descents no steeper than FLY_GRADE, so it climbs over the workshop hangar instead of through it.
+//   - Before it commits to the landing it looks at the strip: a vehicle, a person or anything else on it
+//     and it goes round (one more loop out over the lake) and looks again.
+
+// How far above the highest thing under it each aircraft stays (units)
+const FLY_CLEAR = { plane: 5, helicopter: 4, balloon: 5 };
+// The steepest climb or descent of the airplane's floor (rise per unit flown)
+const FLY_GRADE = 0.3;
+// Where he may fly: the whole map (js/agent.js) and a margin over the lake
+const FLY_BOUNDS = () => ({ x0: WORLD_MIN_X + 6, x1: WORLD_MAX_X - 4, z0: WORLD_MIN_Z + 6, z1: WORLD_MAX_Z + 30 });
+// Places worth flying over (data: each a name and a point or a function giving one); the tour mixes these
+// with random points anywhere inside FLY_BOUNDS
+const FLY_SIGHTS = [
+  { name: 'the pass', at: () => ({ x: 63, z: -50 }) },
+  { name: 'the north yard', at: () => ({ x: 60, z: -128 }) },
+  { name: 'the town', at: () => ({ x: -10, z: -4 }) },
+  { name: 'the west hills', at: () => ({ x: -45, z: -60 }) },
+  { name: 'the runway field', at: () => ({ x: 30, z: -162 }) }
+];
+
+// --- What stands where ------------------------------------------------------------------------------
+const FLY_CELL = 2;
+const flyTops = new Map();
+let flyTopsKey = '', flySolidList = null;
+function flyWorldKey() {
+      return `${typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0}|${(state.worldEdits || []).length}|${scene ? scene.children.length : 0}`;
+    }
+function flySolids() {
+      const key = flyWorldKey();
+      if (key !== flyTopsKey) { flyTopsKey = key; flyTops.clear(); flySolidList = null; }
+      if (flySolidList) return flySolidList;
+      const skip = new Set(), mark = o => o && o.traverse(c => skip.add(c));
+      if (typeof keloGroup !== 'undefined') mark(keloGroup);
+      if (typeof vehicleMeshes !== 'undefined') Object.values(vehicleMeshes).forEach(mark);
+      const list = [];
+      scene.traverse(o => {
+        if (!(o.isMesh && o.visible) || skip.has(o) || o === terrainGroundMesh) return;
+        if (/sky|cloud|water|lake|fog|grass|tuft|flower|shadow|contact|mist|air|smoke|pollen/i.test(o.name || '')) return;
+        if (o.material && o.material.transparent && o.material.opacity < 0.35) return;
+        list.push(o);
+      });
+      return (flySolidList = list);
+    }
+const flyRay = typeof THREE !== 'undefined' ? new THREE.Raycaster() : null;
+const flyDown = typeof THREE !== 'undefined' ? new THREE.Vector3(0, -1, 0) : null;
+const flyFrom = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+function flyTopAt(x, z) {
+      const solids = flySolids();
+      const cx = Math.round(x / FLY_CELL), cz = Math.round(z / FLY_CELL), key = cx * 100003 + cz;
+      let t = flyTops.get(key);
+      if (t !== undefined) return t;
+      const X = cx * FLY_CELL, Z = cz * FLY_CELL;
+      t = Math.max(getAnalyticalGroundHeight(X, Z), WATER_LEVEL);
+      // (the cell's middle and its four corners: a thin mast or a roof edge is not missed)
+      for (const [dx, dz] of [[0, 0], [0.9, 0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9]]) {
+        flyRay.set(flyFrom.set(X + dx, 160, Z + dz), flyDown); flyRay.far = 260;
+        const hit = flyRay.intersectObjects(solids, false)[0];
+        if (hit && hit.point.y > t) t = hit.point.y;
+      }
+      flyTops.set(key, t);
+      return t;
+    }
+
+// --- The airplane's course -----------------------------------------------------------------------------
+// A tour for this flight: one to three places, at least one well away from the strip
+function flyPickTour(start) {
+      const B = FLY_BOUNDS(), n = 1 + Math.floor(Math.random() * 3), out = [];
+      const sights = FLY_SIGHTS.map(s => ({ name: s.name, ...s.at() })).filter(p => p.x > B.x0 && p.x < B.x1 && p.z > B.z0 && p.z < B.z1);
+      for (let i = 0; i < n; i++) {
+        let p;
+        if (sights.length && Math.random() < 0.5) p = sights.splice(Math.floor(Math.random() * sights.length), 1)[0];
+        else p = { name: 'somewhere new', x: B.x0 + Math.random() * (B.x1 - B.x0), z: B.z0 + Math.random() * (B.z1 - B.z0) };
+        out.push(p);
+      }
+      if (!out.some(p => Math.hypot(p.x - start.x, p.z - start.z) > 60)) out.push({ name: 'the far end of the map', x: start.x > (B.x0 + B.x1) / 2 ? B.x0 + 10 : B.x1 - 10, z: B.z0 + 20 });
+      return out;
+    }
+// The corners of this flight in strip coordinates ([a along the strip, b across it to the west]): climb out
+// along the strip, the tour, a base turn over the lake and a straight-in final (glide 0.25 from cruise
+// needs ~52 units, so the final starts 64 out)
+const FLY_FINAL = 64, FLY_BASE_B = 22;
+function flyCorners(start, u, tour) {
+      const w = { x: -u.z, z: u.x }, toStrip = p => { const dx = p.x - start.x, dz = p.z - start.z; return [dx * u.x + dz * u.z, dx * w.x + dz * w.z]; };
+      const pts = [[0, 0], [30, 0], [42, 0], ...tour.map(toStrip)];
+      const last = pts[pts.length - 1], side = last[1] >= 0 ? 1 : -1;
+      pts.push([FLY_FINAL + 16, FLY_BASE_B * side], [FLY_FINAL, 0]);
+      return pts;
+    }
+// The floor raised over everything under the fuselage and the wing tips (plus FLY_CLEAR), then limited to
+// FLY_GRADE both ways so the climb starts early and the descent never drops onto a roof
+function flyRaiseFloor(plan, half, clear) {
+      const n = plan.X.length, need = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const j = Math.min(n - 1, i + 1), k = Math.max(0, i - 1), hx = plan.X[j] - plan.X[k], hz = plan.Z[j] - plan.Z[k], L = Math.hypot(hx, hz) || 1, wx = -hz / L, wz = hx / L;
+        let top = -Infinity;
+        for (const o of [0, half * 0.5, -half * 0.5, half, -half]) top = Math.max(top, flyTopAt(plan.X[i] + wx * o, plan.Z[i] + wz * o));
+        need[i] = top;
+      }
+      plan.top = need;
+      const s = i => i * plan.STEP, cruise = PLANE_FLIGHT.cruise;
+      // (only where it flies: on the wheels and in the last of the flare it is on the strip itself)
+      for (let i = 0; i < n; i++) {
+        const alt = planeAltAt(plan, s(i));
+        if (alt < 1.5) continue;
+        plan.B[i] = Math.max(plan.B[i], need[i] + clear - Math.min(alt, cruise));
+      }
+      const d = FLY_GRADE * plan.STEP;
+      for (let i = n - 2; i >= 0; i--) plan.B[i] = Math.max(plan.B[i], plan.B[i + 1] - d);
+      for (let i = 1; i < n; i++) plan.B[i] = Math.max(plan.B[i], plan.B[i - 1] - d);
+      // (the floor is never under the ground or the water)
+      for (let i = 0; i < n; i++) plan.B[i] = Math.max(plan.B[i], Math.max(plan.G[i], WATER_LEVEL));
+      return plan;
+    }
+// Anything on the landing strip: a vehicle, a person (the town folk), an obstacle
+function flyStripClear(start, u, half) {
+      const len = PLANE_FLIGHT.stopAt + PLANE_FLIGHT.rollout + 26, w = { x: -u.z, z: u.x };
+      const onStrip = (x, z) => { const dx = x - start.x, dz = z - start.z, a = dx * u.x + dz * u.z, b = dx * w.x + dz * w.z; return a > -1 && a < len && Math.abs(b) < half + 1; };
+      const plane = typeof builtAirplane === 'function' && builtAirplane();
+      const pid = plane && plane.v ? plane.v.id : null;
+      const v = (state.vehicles || []).find(o => o.id !== pid && o.id !== state.riding && onStrip(o.x, o.z));
+      if (v) return { clear: false, why: v.name };
+      if (flyPeople().some(([x, z]) => onStrip(x, z))) return { clear: false, why: 'someone walking' };
+      return { clear: true };
+    }
+
+if (typeof planeCircuitFor === 'function') {
+  const flyBaseCircuit = planeCircuitFor;
+  // (PLANE_FLIGHT.corners is what the base planner reads: swapped for this flight's corners while it plans)
+  planeCircuitFor = function (start, u, tour) {
+      const F = PLANE_FLIGHT, keep = F.corners;
+      const half = (typeof buildFootprint === 'function' ? buildFootprint('ultralight').width : 16) / 2;
+      tour = tour || flyPickTour(start);
+      F.corners = flyCorners(start, u, tour);
+      let plan;
+      try { plan = flyBaseCircuit(start, u); } finally { F.corners = keep; }
+      flyRaiseFloor(plan, half, FLY_CLEAR.plane);
+      plan.tour = tour; plan.start = start; plan.u = u; plan.half = half;
+      flyNote('plan', { tour: tour.map(p => p.name), len: Math.round(plan.sEnd), maxTop: +Math.max(...plan.top).toFixed(1) });
+      return plan;
+    };
+}
+
+// Going round: on the approach, a strip that is not clear sends it out over the lake on one more loop
+// (the plan is lengthened from the approach on, flown at circuit height, and looked at again next time)
+if (typeof planeFlightAdvance === 'function') {
+  const flyBaseAdvance = planeFlightAdvance;
+  planeFlightAdvance = function (f, dt) {
+      const plan = f.plan;
+      if (plan && plan.start && !f.done && !f.goneRound && plan.sTouch - f.s < 70 && plan.sTouch - f.s > 60) {
+        const c = flyStripClear(plan.start, plan.u, plan.half);
+        if (!c.clear) {
+          f.goneRound = true;
+          state.speechBubble = `Going around: ${c.why} on the strip.`;
+          flyNote('go-around', { why: c.why });
+          // one more loop: back over the lake and in again (a fresh plan from here, flown from the same s)
+          const here = planePoseAt(plan, f.s), extra = [{ name: 'a loop over the lake', x: plan.start.x + plan.u.x * 90 + plan.u.z * 30, z: plan.start.z + plan.u.z * 90 - plan.u.x * 30 }];
+          const fresh = planeCircuitFor(plan.start, plan.u, [...plan.tour, { name: 'here', x: here.x, z: here.z }, ...extra]);
+          // (keep flying from the same point of the new line: the nearest sample to where it is now)
+          let best = 0, bd = Infinity;
+          for (let i = 0; i < fresh.X.length; i++) { const d = Math.hypot(fresh.X[i] - here.x, fresh.Z[i] - here.z); if (d < bd && i * fresh.STEP > fresh.sLift + 40) { bd = d; best = i; } }
+          f.plan = fresh; f.s = f.sPrev = best * fresh.STEP;
+        }
+      }
+      return flyBaseAdvance(f, dt);
+    };
+}
+
+// Where the townspeople are (js/ambience.js: a route and how far along it)
+function flyPeople() {
+      if (typeof ambPeople === 'undefined') return [];
+      return ambPeople.filter(q => q.route).map(q => { const [a, b] = q.route; return [a[0] + (b[0] - a[0]) * q.u, a[1] + (b[1] - a[1]) * q.u]; });
+    }
+
+// --- Helicopter and balloon ----------------------------------------------------------------------------
+// They fly straight to where they are going (js/scene.js nextPathDirection). Their height now follows
+// whatever stands under them and ahead (FLY_LOOK units toward the target, the rotor disc or envelope wide):
+// never less than the cruise height, and FLY_CLEAR over the highest top. Forward flight waits while it is
+// still too low for what is just ahead (it climbs first).
+const FLY_LOOK = 30;
+// Rotor disc / envelope radius (units), and the steepest ground each may set down on
+const FLY_RADIUS = { helicopter: 4.2, balloon: 4.2 };
+const FLY_SLOPE = { helicopter: 0.18, balloon: 0.25 };
+function flyKindOf(v) {
+      const t = v && vehicleTypeFor(v.name);
+      if (!t || t.mode !== 'air') return null;
+      return t.kind === 'plane' ? 'plane' : /balloon/i.test(v.name) ? 'balloon' : 'helicopter';
+    }
+// The highest top in a disc of radius r round (x, z)
+function flyTopDisc(x, z, r) {
+      let t = flyTopAt(x, z);
+      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; t = Math.max(t, flyTopAt(x + Math.cos(a) * r, z + Math.sin(a) * r)); }
+      return t;
+    }
+// How high it must be (above the floor under it now): `here` for the next few units, `ahead` for the look
+// ahead; cached for a quarter second
+const flyNeedCache = new Map();
+function flyNeed(v) {
+      const kind = flyKindOf(v), now = performance.now(), c = flyNeedCache.get(v.id);
+      if (c && now - c.at < 250) return c;
+      const riding = state.riding === v.id, P = riding ? state.botPos : { x: v.x, z: v.z }, T = riding && state.targetPos ? state.targetPos : P;
+      const floor = Math.max(getAnalyticalGroundHeight(P.x, P.z), WATER_LEVEL), r = FLY_RADIUS[kind] || 4, clear = FLY_CLEAR[kind] || 4;
+      const dx = T.x - P.x, dz = T.z - P.z, L = Math.hypot(dx, dz);
+      let here = flyTopDisc(P.x, P.z, r), ahead = here;
+      for (let d = 3; d <= Math.min(FLY_LOOK, L); d += 3) {
+        const t = flyTopDisc(P.x + dx / L * d, P.z + dz / L * d, r);
+        if (d <= 8) here = Math.max(here, t);
+        ahead = Math.max(ahead, t);
+      }
+      const out = { at: now, here: here + clear - floor, ahead: ahead + clear - floor };
+      flyNeedCache.set(v.id, out);
+      return out;
+    }
+if (typeof airAltitude === 'function') {
+  const flyBaseAltitude = airAltitude;
+  // (the same climb and descent as js/vehicles.js, with the height it climbs to raised over what is below)
+  airAltitude = function (m, v, t) {
+      const u = m.userData;
+      if (u.fixedWing) return flyBaseAltitude(m, v, t);
+      const balloon = /balloon/i.test(v.name), cruise = balloon ? CRUISE_ALTITUDE.balloon : CRUISE_ALTITUDE.helicopter;
+      const want = u.landing ? 0 : Math.max(cruise, state.riding === v.id ? flyNeed(v).ahead : 0);
+      u.flyWant = want;
+      const rate = balloon ? 1.6 : 3.2;
+      const shown = airAltSteps(u, h => { const alt = u.alt || 0; u.alt = alt < want ? Math.min(want, alt + rate * h) : Math.max(want, alt - rate * 0.8 * h); });
+      if (u.flame) {
+        const roar = u.alt < want - 0.2 ? 2.4 : u.alt > 0.5 ? 1.2 : 0.6;
+        u.flame.scale.set(1, roar + Math.sin(t * 23) * 0.25 * roar, 1);
+      }
+      const bob = shown > 1 ? Math.sin(t * (balloon ? 0.8 : 1.3)) * (balloon ? 0.45 : 0.3) * Math.min(1, shown / 4) : 0;
+      return (u.lift ?? 1) * (shown + bob);
+    };
+}
+// Too low for what is just ahead: hover and climb before going on (keloLocomote asks drvStep each step)
+if (typeof drvStep === 'function') {
+  const flyBaseStep = drvStep;
+  drvStep = function (m, err, p, dist, dt) {
+      const v = state.riding && (state.vehicles || []).find(o => o.id === state.riding);
+      const kind = flyKindOf(v);
+      if (kind && kind !== 'plane') {
+        const mesh = vehicleMeshes[v.id], u = mesh && mesh.userData;
+        if (u && !u.landing && (u.alt || 0) < flyNeed(v).here - 0.3) { if (!u.flyHeld) { u.flyHeld = true; flyNote('climb-first', { id: v.id, alt: +(u.alt || 0).toFixed(1), need: +flyNeed(v).here.toFixed(1) }); } return { hold: true }; }
+        if (u) u.flyHeld = false;
+        return null;
+      }
+      return flyBaseStep(m, err, p, dist, dt);
+    };
+}
+
+// --- Where a helicopter or balloon may set down ------------------------------------------------------
+// Dry, gentle (FLY_SLOPE), nothing on it: no building, tree or anything else drawn higher than the ground,
+// no vehicle and nobody walking within the rotor disc or envelope (plus a margin)
+function flyLandingOk(x, z, kind, pad = false) {
+      const r = FLY_RADIUS[kind] || 4;
+      if (!pad && !openGroundAt(x, z, r, { slope: FLY_SLOPE[kind] || 0.2 })) return false;
+      const g = getAnalyticalGroundHeight(x, z);
+      if (g < WATER_LEVEL + 0.08) return false;
+      if (flyTopDisc(x, z, r) - Math.max(g, WATER_LEVEL) > 0.6) return false;
+      if ((state.vehicles || []).some(o => o.id !== state.riding && Math.hypot(o.x - x, o.z - z) < r + 3)) return false;
+      if (flyPeople().some(([px, pz]) => Math.hypot(px - x, pz - z) < r + 1.5)) return false;
+      return true;
+    }
+function flyLandingNear(near, kind) {
+      if (flyLandingOk(near.x, near.z, kind)) return { x: near.x, z: near.z };
+      for (let r = 2; r <= 60; r += 2) {
+        const n = Math.max(8, Math.round(r * 2 * Math.PI / 2.5));
+        for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, x = near.x + Math.cos(a) * r, z = near.z + Math.sin(a) * r; if (flyLandingOk(x, z, kind)) return { x: +x.toFixed(1), z: +z.toFixed(1) }; }
+      }
+      return null;
+    }
+if (typeof vehicleDestination === 'function') {
+  const flyBaseDestination = vehicleDestination;
+  vehicleDestination = function (v, type, target) {
+      const dest = flyBaseDestination(v, type, target), kind = flyKindOf(v);
+      if (!kind || kind === 'plane') return dest;
+      const pad = [...AIR_SLOTS, ...BALLOON_SLOTS].some(([x, z]) => Math.hypot(dest.x - x, dest.z - z) < 0.2);
+      if (flyLandingOk(dest.x, dest.z, kind, pad)) return dest;
+      const alt = flyLandingNear(dest, kind);
+      flyNote('landing-spot', { from: [+dest.x.toFixed(1), +dest.z.toFixed(1)], to: alt });
+      return alt || dest;
+    };
+}
+// Going round: coming down onto a spot that is no longer clear (someone walked onto it, a vehicle parked)
+// it climbs back up, picks the nearest clear spot and comes down there; driveVehicle's wait for the touchdown
+// keeps waiting while it does
+function flyLandingFrame() {
+      if (!state.riding || state.ridingMode !== 'air') return;
+      const v = (state.vehicles || []).find(o => o.id === state.riding), kind = flyKindOf(v);
+      if (!kind || kind === 'plane') return;
+      const u = vehicleMeshes[v.id] && vehicleMeshes[v.id].userData;
+      if (!u) return;
+      const P = state.botPos;
+      if (u.landing && (u.alt || 0) > 1.2 && !u.reland) {
+        const pad = [...AIR_SLOTS, ...BALLOON_SLOTS].some(([x, z]) => Math.hypot(P.x - x, P.z - z) < 0.6);
+        if (!flyLandingOk(P.x, P.z, kind, pad)) {
+          const to = flyLandingNear(P, kind);
+          if (to) { u.landing = false; u.reland = to; state.targetPos = { ...to }; state.speechBubble = 'Not clear down there. Going round to land over there.'; flyNote('go-around', { kind, at: [+P.x.toFixed(1), +P.z.toFixed(1)], to }); }
+        }
+      } else if (u.reland && Math.hypot(P.x - u.reland.x, P.z - u.reland.z) < 0.6) { u.reland = null; u.landing = true; }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(flyLandingFrame);
+if (typeof waitForAltitude === 'function') {
+  const flyBaseWait = waitForAltitude;
+  waitForAltitude = async function (v, test, ms) {
+      await flyBaseWait(v, test, ms);
+      // (a go-around in progress: wait for it to come down at the new spot)
+      for (let i = 0; i < 400; i++) {
+        const u = vehicleMeshes[v.id] && vehicleMeshes[v.id].userData;
+        if (!u || !u.reland) break;
+        await new Promise(r => setTimeout(r, 150));
+        if (!u.reland) await flyBaseWait(v, test, ms);
+      }
+    };
+}
+
+// What the flights decided (tests read it)
+const flyLog = [];
+function flyNote(what, extra = {}) {
+      flyLog.push({ t: Math.round(performance.now()), what, ...extra });
+      if (flyLog.length > 80) flyLog.shift();
+    }

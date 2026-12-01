@@ -851,7 +851,8 @@ async function runIndoorTrip(siteKey, jobs) {
           active: true, site, pos: { x: state.botPos.x, y: getIslandGroundHeight(state.botPos.x, state.botPos.z), z: state.botPos.z },
           rotY: state.botRotY, path: null, pose: null, crouch: 0, crouchTarget: 0, lastT: null, door: { x: outside.x, z: outside.z }
         });
-        roofs.forEach(r => { r.material.opacity = 0.12; });
+        // (the viewer's roof setting, js/look.js: On keeps the roof solid while he is inside; Auto/Off hide it there)
+        if (!(typeof lookRoof !== 'undefined' && lookRoof.mode === 'on')) roofs.forEach(r => { r.material.opacity = 0.12; });
         await tripWalk([outside, ...site.walkIn.map(p => siteToWorld(site, p.x, p.z, p.y))]);
         const hub = site.walkIn[site.walkIn.length - 1];
         let cur = { x: hub.x, z: hub.z }, level = 0;
@@ -859,7 +860,7 @@ async function runIndoorTrip(siteKey, jobs) {
         const sorted = walked.slice().sort((a, b) => (a.level || 0) - (b.level || 0));
         for (const job of sorted) {
           const want = job.level || 0;
-          if (job.mode === 'place' && job.carry && typeof setCarriedObject === 'function') setCarriedObject(job.carry());
+          if (job.mode === 'place' && job.carry && typeof setCarriedObject === 'function') setCarriedObject(job.carry(), 0, { inHand: true }); // (the next thing he brought: already in his arms)
           if (want !== level) {
             const entry = stairEntry(site);
             if (!basementBuilt) {

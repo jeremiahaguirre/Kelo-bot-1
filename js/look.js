@@ -25,10 +25,10 @@ const LOOK = {
   mist: { base: -0.2, falloff: 0.42, day: 0.0015, dawn: 0.008, dusk: 0.0035, night: 0.004, rain: 0.006, max: 0.4 },
   // Colour grading (display space). Tints are multipliers; split toning adds to shadows/highlights.
   grade: {
-    contrast: 1.06, saturation: 1.1, vignette: 0.2,
+    contrast: 1.1, saturation: 1.14, vignette: 0.22,
     day: { tint: [1.0, 1.0, 0.985], shadows: [-0.006, 0.0, 0.012], highlights: [0.012, 0.006, -0.008] },
     dusk: { tint: [1.1, 0.99, 0.84], shadows: [0.01, -0.004, 0.02], highlights: [0.03, 0.01, -0.02] },
-    night: { tint: [0.9, 0.96, 1.1], shadows: [-0.004, 0.0, 0.018], highlights: [0.0, 0.0, 0.0] }
+    night: { tint: [0.95, 1.0, 1.12], shadows: [0.012, 0.018, 0.04], highlights: [0.0, 0.0, 0.0] }, nightContrast: 0.98
   },
   bloom: { strength: 0.26, radius: 0.5, threshold: 0.84, nightStrength: 0.42 },
   // Light shafts from the sun when it is low (High): screen-space rays from the bright sky
@@ -36,7 +36,7 @@ const LOOK = {
   // Shadows of the clouds drifting over the ground
   cloudShadow: { strength: 0.2, scale: 0.011, speed: 0.9 },
   // Ground blending
-  ground: { noiseScale: 0.09, dirtPatches: 0.22, rockByHeight: [2.0, 4.5], shoreSand: 0.32, wetSand: 0.35 },
+  ground: { noiseScale: 0.09, dirtPatches: 0.22, rockByHeight: [2.0, 4.5], shoreSand: 0.32, wetSand: 0.35, rockNScale: 0.11, rockNStrength: 0.9, groundNScale: 0.5, groundNStrength: 0.45 },
   // Contact shadows under buildings, trees, rocks and props
   contact: { strength: 0.5, treeR: 1.25, buildingPad: 0.7 },
   // Grass and flowers near the camera
@@ -44,14 +44,45 @@ const LOOK = {
   // Particles in the air (dust, pollen, leaves, snowflakes are separate in weather.js)
   air: { radius: 22, height: 9 },
   // Town life
-  life: { people: 5, carsParked: 3 }
+  // homeTown false: the owner wants no townspeople or town cars on the home map (the Kenney people are kept
+  // for the LA expansion; nothing loads them here)
+  life: { people: 5, carsParked: 3, homeTown: false }
 };
+// Ambient occlusion (N8AO, Medium and High): soft contact darkening in corners, under eaves, between
+// boards, where the ground meets walls and trees. radius is in world units (1 unit = 0.625 m).
+// Sunlight scattered by the air (Medium and High, from the depth buffer): a warm glow in the haze
+// around the sun. day / low = strength with a high / low sun; density per unit of distance.
+LOOK.scatter = { day: 0.35, low: 1.9, density: 0.0032 };
+// Water reflections (Medium, High): steps and growth of the reflected ray's march, how much the ripples
+// bend the reflection, and how strong it is looking straight down (fresnel adds more toward the horizon)
+LOOK.water = { ssrSteps: 24, ssrGrow: 1.3, ssrRipple: 0.045, ssrBase: 0.22, strength: { high: 1, balanced: 0.85 } };
+// Window glass glows warm after dusk (colour is sRGB, glow is the emissive intensity at night)
+LOOK.windows = { colour: [1.0, 0.72, 0.4], glow: 0.9 };
+// Kelo-1's rim of sky light (strength, and how tight it hugs his edges)
+LOOK.kelo = { rim: 0.35, rimPower: 3.0 };
+// Weathered walls: grime near the ground (strength, height in the building's own units) and rain streaks
+LOOK.weather = { grime: 0.3, grimeH: 0.9, streaks: 0.07 };
+// Items: fine wear on surfaces that have no texture of their own (relief strength of the scuffs)
+LOOK.items = { wear: true, bump: 0.006 };
+// Photo-scanned finishes (Poly Haven, CC0; Medium/High): set, repeats per UV unit, relief strength,
+// metalness, the set's average sRGB colour (the material's own colour tints relative to it)
+LOOK.cc0 = {
+  brick: { set: 'red_brick_03', repeat: 0.6, normal: 1.0, mean: [0.416, 0.328, 0.294] },
+  plaster: { set: 'plastered_wall', repeat: 0.5, normal: 0.8, mean: [0.689, 0.661, 0.613] },
+  metalroof: { set: 'corrugated_iron', repeat: 0.7, normal: 1.0, metal: 0.55, mean: [0.666, 0.702, 0.684] },
+  shingles: { set: 'roof_slates_03', repeat: 0.6, normal: 1.0, mean: [0.442, 0.433, 0.407] },
+  concretefloor: { set: 'concrete_floor_worn_001', repeat: 0.4, normal: 0.7, mean: [0.336, 0.341, 0.329] }
+};
+// Clouds in the sky dome (three's Sky shader clouds; the game's own cloud puffs stay too)
+LOOK.skyClouds = { coverage: 0.34, overcast: 0.5, density: 0.45, scale: 0.00022, elevation: 0.55 };
+LOOK.ao = { radius: 1.3, falloff: 1.0, intensity: 2.0,
+  high: { mode: 'Medium', halfRes: false }, balanced: { mode: 'Performance', halfRes: true } };
 
 // What each level turns on (merged into realism.js's GRAPHICS_LEVELS). Labels are what Settings shows.
 (function lookLevels() {
-      Object.assign(GRAPHICS_LEVELS.high, { label: 'High', grade: true, shafts: true, bloom: true, mist: true, cloudShadows: true, groundBlend: 2, contactShadows: true, grassRadius: 24, flowers: true, airParticles: 260, townLife: 2, smoke: true, flags: true, normalDetail: true });
-      Object.assign(GRAPHICS_LEVELS.balanced, { label: 'Medium', grade: true, shafts: false, bloom: true, mist: true, cloudShadows: true, groundBlend: 1, contactShadows: true, grassRadius: 15, flowers: true, airParticles: 140, townLife: 2, smoke: true, flags: true, normalDetail: true });
-      Object.assign(GRAPHICS_LEVELS.fast, { label: 'Low', grade: false, shafts: false, bloom: false, mist: true, cloudShadows: true, groundBlend: 0, contactShadows: true, grassRadius: 7, flowers: false, airParticles: 0, townLife: 1, smoke: true, flags: true, normalDetail: false });
+      Object.assign(GRAPHICS_LEVELS.high, { label: 'High', ao: true, skyClouds: true, waterSSR: true, grade: true, shafts: true, bloom: true, mist: true, cloudShadows: true, groundBlend: 2, contactShadows: true, grassRadius: 24, flowers: true, airParticles: 260, townLife: 2, smoke: true, flags: true, normalDetail: true });
+      Object.assign(GRAPHICS_LEVELS.balanced, { label: 'Medium', ao: true, skyClouds: true, waterSSR: true, grade: true, shafts: false, bloom: true, mist: true, cloudShadows: true, groundBlend: 1, contactShadows: true, grassRadius: 15, flowers: true, airParticles: 140, townLife: 2, smoke: true, flags: true, normalDetail: true });
+      Object.assign(GRAPHICS_LEVELS.fast, { label: 'Low', ao: false, grade: false, shafts: false, bloom: false, mist: true, cloudShadows: true, groundBlend: 0, contactShadows: true, grassRadius: 7, flowers: false, airParticles: 0, townLife: 1, smoke: true, flags: true, normalDetail: false });
     })();
 
 // --- 2. The quick benchmark: pick a level the first time on a device ------------------------------
@@ -190,16 +221,39 @@ const LOOK_FINAL_SHADER = {
     gradeHighlights: { value: new THREE.Vector3() },
     gradeContrast: { value: 1 }, gradeSaturation: { value: 1 }, gradeVignette: { value: 0 },
     shaftSun: { value: new THREE.Vector2(0.5, 0.5) }, shaftAmount: { value: 0 }, shaftColor: { value: new THREE.Vector3(1, 0.8, 0.55) },
-    aspect: { value: 1 }
+    aspect: { value: 1 },
+    tDepth: { value: null }, camNear: { value: 0.1 }, camFar: { value: 1000 },
+    projInv: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() },
+    sunDirW: { value: new THREE.Vector3(0, 1, 0) }, scatterCol: { value: new THREE.Vector3() }, scatterDensity: { value: 0 }
   },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
 uniform vec3 gradeTint; uniform vec3 gradeShadows; uniform vec3 gradeHighlights;
 uniform float gradeContrast; uniform float gradeSaturation; uniform float gradeVignette;
 uniform vec2 shaftSun; uniform float shaftAmount; uniform vec3 shaftColor; uniform float aspect;
+#ifdef KELO_DEPTH
+uniform sampler2D tDepth; uniform float camNear; uniform float camFar; uniform mat4 projInv; uniform mat4 camWorld;
+uniform vec3 sunDirW; uniform vec3 scatterCol; uniform float scatterDensity;
+#endif
 vec3 keloSRGB( vec3 c ) { c = max( c, vec3( 0.0 ) ); return mix( c * 12.92, 1.055 * pow( c, vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) ); }
 void main() {
 	vec3 c = texture2D( tDiffuse, vUv ).rgb;
+	#ifdef KELO_DEPTH
+	{
+		// Light scattered toward the eye by the air between it and what it sees: the haze glows warm
+		// around the sun (strongest when it is low) and the far hills soften into it.
+		float d = texture2D( tDepth, vUv ).x;
+		vec4 vp = projInv * vec4( vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 );
+		vec3 vpos = vp.xyz / vp.w;
+		float dist = d >= 0.99999 ? 4000.0 : length( vpos );
+		vec3 rayW = normalize( mat3( camWorld ) * vpos );
+		float mu = dot( rayW, sunDirW );
+		// Henyey-Greenstein forward lobe plus a broad term
+		float g = 0.76, hg = ( 1.0 - g * g ) / pow( 1.0 + g * g - 2.0 * g * mu, 1.5 ) * 0.0796;
+		float amount = 1.0 - exp( - dist * scatterDensity );
+		c += scatterCol * amount * ( hg + 0.04 );
+	}
+	#endif
 	#ifdef TONE_MAPPING
 	c = toneMapping( c );
 	#endif
@@ -239,7 +293,7 @@ void main() {
 	gl_FragColor = vec4( clamp( s, 0.0, 1.0 ), 1.0 );
 }`
 };
-let lookFinalPass = null;
+let lookFinalPass = null, lookAOPass = null;
 // Replaces realism.js's setupPostProcessing: the composer is used when any of bloom, grading or shafts is on
 (function lookHookPost() {
       setupPostProcessing = function () {
@@ -258,7 +312,26 @@ let lookFinalPass = null;
         // linear HDR, 4x MSAA (three r187: WebGL2 only, samples on the target)
         const target = new THREE.WebGLRenderTarget(postSize.x, postSize.y, { type: THREE.HalfFloatType, samples: 4 });
         postComposer = new THREE.EffectComposer(renderer, target);
-        postComposer.addPass(new THREE.RenderPass(scene, camera));
+        lookAOPass = null;
+        if (q.ao && THREE.N8AOPass) {
+          // N8AO draws the scene itself (in place of RenderPass) into our 4x MSAA target with a depth texture
+          const A = LOOK.ao, L = LOOK.ao[graphicsLevel] || LOOK.ao.balanced;
+          const ao = new THREE.N8AOPass(scene, camera, postSize.x, postSize.y);
+          if (ao.beautyRenderTarget) ao.beautyRenderTarget.dispose();
+          const beauty = new THREE.WebGLRenderTarget(postSize.x, postSize.y, { type: THREE.HalfFloatType, samples: 4 });
+          beauty.depthTexture = new THREE.DepthTexture(postSize.x, postSize.y, THREE.UnsignedIntType);
+          beauty.depthTexture.format = THREE.DepthFormat;
+          ao.beautyRenderTarget = beauty;
+          const c = ao.configuration;
+          c.transparencyAware = false; // no second draw of the see-through things (water, glass)
+          c.gammaCorrection = false;   // linear HDR in, tone mapped later in the final pass
+          ao.setQualityMode(L.mode);
+          c.halfRes = !!L.halfRes;
+          c.aoRadius = A.radius; c.distanceFalloff = A.falloff; c.intensity = A.intensity;
+          c.color = new THREE.Color(0, 0, 0);
+          lookAOPass = ao;
+          postComposer.addPass(ao);
+        } else postComposer.addPass(new THREE.RenderPass(scene, camera));
         if (q.bloom && THREE.UnrealBloomPass) {
           const B = LOOK.bloom;
           // bloom sees linear light before tone mapping, so its threshold is the HDR one from js/lighting.js
@@ -270,6 +343,10 @@ let lookFinalPass = null;
         final.material.defines = {};
         if (q.grade) final.material.defines.KELO_GRADE = '';
         if (q.shafts) final.material.defines.KELO_SHAFTS = '';
+        if (lookAOPass && lookAOPass.beautyRenderTarget.depthTexture) {
+          final.material.defines.KELO_DEPTH = '';
+          final.material.uniforms.tDepth.value = lookAOPass.beautyRenderTarget.depthTexture;
+        }
         final.material.needsUpdate = true;
         lookFinalPass = final;
         postComposer.addPass(final);
@@ -293,7 +370,8 @@ function lookUpdateFinal() {
         u.gradeShadows.value.lerp(lookSunScreen.set(G.night.shadows[0], G.night.shadows[1], G.night.shadows[2]), night);
         u.gradeHighlights.value.lerp(lookSunScreen.set(0, 0, 0), night);
       }
-      u.gradeContrast.value = G.contrast;
+      // at night less contrast and a little lift in the shadows, so the dark town stays readable
+      u.gradeContrast.value = G.contrast + (G.nightContrast - G.contrast) * night;
       u.gradeSaturation.value = G.saturation * (1 - 0.25 * (s.overcast || 0));
       u.gradeVignette.value = G.vignette;
       const el = renderer.domElement;
@@ -310,6 +388,15 @@ function lookUpdateFinal() {
         }
       }
       u.shaftAmount.value = amt;
+      if (u.tDepth.value) {
+        u.projInv.value.copy(camera.projectionMatrixInverse);
+        u.camWorld.value.copy(camera.matrixWorld);
+        u.sunDirW.value.copy(s.sunDir);
+        const S = LOOK.scatter, low = Math.max(0, 1 - Math.max(0, s.sinElev) * 2.2), up = s.sinElev > -0.06 ? 1 : 0;
+        const k = up * (S.day + (S.low - S.day) * low) * (1 - 0.7 * (s.overcast || 0)) * (1 - night);
+        u.scatterCol.value.set(sunLight.color.r * k, sunLight.color.g * k, sunLight.color.b * k);
+        u.scatterDensity.value = S.density;
+      }
       u.shaftColor.value.set(sunLight.color.r, sunLight.color.g * 0.92, sunLight.color.b * 0.8);
       if (bloomPass) bloomPass.strength = LOOK.bloom.strength + (LOOK.bloom.nightStrength - LOOK.bloom.strength) * night;
     }
@@ -319,7 +406,45 @@ function lookUpdateFinal() {
 // colour and turns steep ground rocky). Here: noisy edges between surfaces, dirt patches in the meadow,
 // scree and rock with height, sand along the lake by height, darker wet sand at the waterline, and
 // soft shadows of the clouds drifting by.
-const LOOK_GROUND_U = { keloTime: { value: 0 }, keloCloudAmt: { value: 0 }, keloWind: { value: new THREE.Vector2(1, 0.3) } };
+const LOOK_GROUND_U = { keloTime: { value: 0 }, keloCloudAmt: { value: 0 }, keloWind: { value: new THREE.Vector2(1, 0.3) },
+  keloRockN: { value: null }, keloGroundN: { value: null },
+  keloHMap: { value: null }, keloHBox: { value: new THREE.Vector4(-160, -220, 350, 330) }, keloSunW: { value: new THREE.Vector3(0, 1, 0) }, keloHShadow: { value: 0 } };
+// Long shadows of the land itself (Medium, High): the ground's heights round the valley are baked once
+// into a small texture, and the terrain shader looks toward the sun through it, so at golden hour the
+// mountains shade the valley far past the sun's shadow map.
+const LOOK_HMAP_N = 256;
+function lookBakeHeights() {
+      if (LOOK_GROUND_U.keloHMap.value || typeof getAnalyticalGroundHeight !== 'function') return;
+      const B = LOOK_GROUND_U.keloHBox.value, N = LOOK_HMAP_N, data = new Uint16Array(N * N);
+      let j = 0;
+      const step = () => {
+        const until = performance.now() + 8;
+        for (; j < N && performance.now() < until; j++) {
+          const z = B.y + (j + 0.5) / N * B.w;
+          for (let i = 0; i < N; i++) data[j * N + i] = THREE.DataUtils.toHalfFloat(getAnalyticalGroundHeight(B.x + (i + 0.5) / N * B.z, z));
+        }
+        if (j < N) { setTimeout(step, 30); return; }
+        const t = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.HalfFloatType);
+        t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+        LOOK_GROUND_U.keloHMap.value = t;
+      };
+      step();
+    }
+// The cliffs' rock is a photo-scanned rock face (Poly Haven rock_face_03, CC0): colour for every level,
+// its relief map on Medium/High (below)
+if (typeof TERRAIN_TEXTURE_FILES !== 'undefined') { TERRAIN_TEXTURE_FILES.rock = 'assets/textures/cc0/rock_face_03_diff_1k.webp'; TERRAIN_TEXTURE_MEANS.rock = [0.513, 0.412, 0.315]; }
+// Relief maps for rock (wrapped round cliffs from three sides) and for bare ground: original tileable
+// normal maps made for the game (assets/textures/terrain/rock_n.webp, ground_n.webp; scratch script in
+// the qa results). Medium and High.
+function lookTerrainNormals() {
+      if (LOOK_GROUND_U.keloRockN.value) return;
+      const L = new THREE.TextureLoader();
+      ['keloRockN', 'keloGroundN'].forEach((k, i) => {
+        const t = L.load(i ? 'assets/textures/terrain/ground_n.webp' : 'assets/textures/cc0/rock_face_03_nor_gl_1k.webp');
+        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
+        LOOK_GROUND_U[k].value = t;
+      });
+    }
 (function lookHookTerrain() {
       if (typeof makeRealisticTerrainMaterial !== 'function') return;
       const orig = makeRealisticTerrainMaterial;
@@ -327,12 +452,13 @@ const LOOK_GROUND_U = { keloTime: { value: 0 }, keloCloudAmt: { value: 0 }, kelo
         const mat = orig.apply(this, arguments);
         const prev = mat.onBeforeCompile;
         mat.defines.KELO_BLEND = graphics().groundBlend || 0;
+        lookTerrainNormals();
         mat.onBeforeCompile = (shader) => {
           prev(shader);
           Object.assign(shader.uniforms, LOOK_GROUND_U);
           const L = LOOK.ground, f = (v) => v.toFixed(3);
           shader.fragmentShader = shader.fragmentShader
-            .replace('vec3 keloTex( sampler2D m, vec2 uv )', `uniform float keloTime; uniform float keloCloudAmt; uniform vec2 keloWind;
+            .replace('vec3 keloTex( sampler2D m, vec2 uv )', `uniform float keloTime; uniform float keloCloudAmt; uniform vec2 keloWind; uniform sampler2D keloRockN; uniform sampler2D keloGroundN; uniform sampler2D keloHMap; uniform vec4 keloHBox; uniform vec3 keloSunW; uniform float keloHShadow;
 float keloHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float keloNoise( vec2 p ) {
 	vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
@@ -366,6 +492,9 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 	}
 	#endif
 	float kSum = wSnow + wGrass + wSand + wDirt + wRock;`)
+            .replace('kDetail = clamp( kDetail / max( kSum, 0.001 ), 0.25, 2.2 );', `kDetail = clamp( kDetail / max( kSum, 0.001 ), 0.25, 2.2 );
+	// far away the photo grain turns to speckle: keep its colour, calm its contrast
+	kDetail = mix( kDetail, vec3( dot( kDetail, vec3( 0.333 ) ) ) * 0.25 + 0.75, smoothstep( 22.0, 120.0, length( vViewPosition ) ) * 0.75 );`)
             .replace('float kRough = (', `
 	#if KELO_BLEND > 0
 	// wet, darker sand where the lake laps
@@ -377,6 +506,8 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 		float kStrata = keloNoise( vec2( vKeloW.y * 1.1 + keloNoise( vKeloW.xz * 0.05 ) * 3.0, 0.5 ) );
 		vec3 kRockTint = mix( vec3( 0.84, 0.78, 0.7 ), vec3( 1.1, 1.03, 0.94 ), kStrata );
 		float kMoss = smoothstep( 0.5, 0.82, normalize( vKeloN ).y ) * smoothstep( 0.35, 0.7, keloFbm( vKeloW.xz * 0.2 ) ) * ( 1.0 - wSnow );
+		// big lighter and darker patches across a cliff face, so a mountain is not one even grey
+		kRockTint *= mix( 0.78, 1.18, keloFbm( vKeloW.xz * 0.018 + vKeloW.y * 0.01 ) );
 		diffuseColor.rgb *= mix( vec3( 1.0 ), kRockTint, kRockW );
 		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.72, 1.02, 0.5 ), kMoss * kRockW * 0.65 );
 	}
@@ -388,6 +519,47 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 		diffuseColor.rgb *= 1.0 - keloCloudAmt * kCl;
 	}
 	float kRough = (`)
+            // relief: rock normal map wrapped round the cliffs from three sides, ground map on bare earth
+            .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+	#if KELO_BLEND > 0
+	{
+		vec3 kWN = normalize( vKeloN );
+		vec3 kBw = pow( abs( kWN ), vec3( 4.0 ) ); kBw /= ( kBw.x + kBw.y + kBw.z );
+		float kRk = wRock / max( kSum, 0.001 ), kGd = ( wDirt + wSand * 0.6 + wGrass * 0.25 ) / max( kSum, 0.001 );
+		vec3 kP = vec3( 0.0 );
+		if ( kRk > 0.01 ) {
+			vec2 nx = texture2D( keloRockN, vKeloW.zy * ${f(L.rockNScale)} ).xy * 2.0 - 1.0;
+			vec2 ny = texture2D( keloRockN, vKeloW.xz * ${f(L.rockNScale)} ).xy * 2.0 - 1.0;
+			vec2 nz = texture2D( keloRockN, vKeloW.xy * ${f(L.rockNScale)} ).xy * 2.0 - 1.0;
+			kP += ( vec3( 0.0, nx.y, nx.x ) * kBw.x + vec3( ny.x, 0.0, ny.y ) * kBw.y + vec3( nz.x, nz.y, 0.0 ) * kBw.z ) * kRk * ${f(L.rockNStrength)};
+		}
+		if ( kGd > 0.01 ) {
+			vec2 ng = texture2D( keloGroundN, vKeloW.xz * ${f(L.groundNScale)} ).xy * 2.0 - 1.0;
+			kP += vec3( ng.x, 0.0, ng.y ) * kGd * ${f(L.groundNStrength)} * ( 1.0 - smoothstep( 20.0, 60.0, length( vViewPosition ) ) );
+		}
+		normal = normalize( normal + mat3( viewMatrix ) * kP );
+	}
+	#endif`)
+            .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+	#if KELO_BLEND > 0
+	if ( keloHShadow > 0.001 && keloSunW.y > 0.0 ) {
+		// march toward the sun over the baked heights; soft where the ray only just clears a ridge
+		float kSh = 1.0, kT = 1.5;
+		for ( int i = 0; i < 14; i ++ ) {
+			vec3 kQ = vKeloW + keloSunW * kT;
+			vec2 kH = ( kQ.xz - keloHBox.xy ) / keloHBox.zw;
+			if ( kH.x < 0.0 || kH.y < 0.0 || kH.x > 1.0 || kH.y > 1.0 ) break;
+			float kGap = kQ.y - texture2D( keloHMap, kH ).r;
+			kSh = min( kSh, smoothstep( -0.6, 1.2 + kT * 0.04, kGap ) );
+			kT *= 1.42;
+		}
+		// near the camera the sun's own shadow map does this (with trees and buildings)
+		kSh = mix( 1.0, kSh, keloHShadow * smoothstep( 18.0, 40.0, length( vViewPosition ) ) );
+		reflectedLight.directDiffuse *= kSh; reflectedLight.directSpecular *= kSh;
+	}
+	#endif`)
+            // the derivative bump turns to pixel noise far away: fade it out with distance
+            .replace('vec2( dFdx( kHeight ), dFdy( kHeight ) ) * ( 0.06 - 0.04 * wSnow )', 'vec2( dFdx( kHeight ), dFdy( kHeight ) ) * ( 0.03 - 0.02 * wSnow ) * ( 1.0 - smoothstep( 10.0, 40.0, length( vViewPosition ) ) )')
             .replace('roughnessFactor = kRough;', `roughnessFactor = kRough;
 	#if KELO_BLEND > 0
 	roughnessFactor = mix( roughnessFactor, 0.35, kWet * 0.8 );
@@ -400,7 +572,8 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 // --- 6b. The lake: sun glitter and a brighter shore line ------------------------------------------
 // Adds to realism.js's water shader: sparkles where the moving ripples tilt toward the sun (strong at
 // golden hour), and a wider, whiter band of foam where the water meets the beach.
-const LOOK_WATER_U = { lookSunDir: { value: new THREE.Vector3(0, 1, 0) }, lookSunCol: { value: new THREE.Color(1, 1, 1) }, lookGlitter: { value: 0 } };
+const LOOK_WATER_U = { lookSunDir: { value: new THREE.Vector3(0, 1, 0) }, lookSunCol: { value: new THREE.Color(1, 1, 1) }, lookGlitter: { value: 0 },
+  lookPrev: { value: null }, lookPrevView: { value: new THREE.Matrix4() }, lookPrevProj: { value: new THREE.Matrix4() }, lookSSR: { value: 0 } };
 (function lookHookWater() {
       if (typeof makeRealisticWaterMaterial !== 'function') return;
       const orig = makeRealisticWaterMaterial;
@@ -410,7 +583,40 @@ const LOOK_WATER_U = { lookSunDir: { value: new THREE.Vector3(0, 1, 0) }, lookSu
         mat.onBeforeCompile = (shader) => {
           prev(shader);
           Object.assign(shader.uniforms, LOOK_WATER_U);
-          shader.fragmentShader = 'uniform vec3 lookSunDir; uniform vec3 lookSunCol; uniform float lookGlitter;\n' + shader.fragmentShader
+          shader.fragmentShader = 'uniform vec3 lookSunDir; uniform vec3 lookSunCol; uniform float lookGlitter;\nuniform sampler2D lookPrev; uniform mat4 lookPrevView; uniform mat4 lookPrevProj; uniform float lookSSR;\n' + shader.fragmentShader
+            // Reflections of the hills, trees and buildings (Medium, High): march the reflected ray through
+            // last frame's picture and its distances (lookCopyPrev); where nothing is hit the sky reflection stays
+            .replace('#include <opaque_fragment>', `if ( lookSSR > 0.001 ) {
+		vec3 kV = normalize( vKeloW - cameraPosition );
+		vec3 kRN = normalize( vec3( keloWave.x * ${LOOK.water.ssrRipple.toFixed(3)}, 1.0, keloWave.y * ${LOOK.water.ssrRipple.toFixed(3)} ) );
+		vec3 kR = reflect( kV, kRN );
+		if ( kR.y > 0.0 ) {
+			float kT = 0.5, kHit = 0.0; vec3 kCol = vec3( 0.0 );
+			for ( int i = 0; i < ${LOOK.water.ssrSteps}; i ++ ) {
+				vec3 kP = vKeloW + kR * kT;
+				vec4 kVp = lookPrevView * vec4( kP, 1.0 );
+				vec4 kCp = lookPrevProj * kVp;
+				if ( kCp.w <= 0.0 ) break;
+				vec2 kUv = kCp.xy / kCp.w * 0.5 + 0.5;
+				if ( kUv.x < 0.0 || kUv.y < 0.0 || kUv.x > 1.0 || kUv.y > 1.0 ) break;
+				vec4 kS = texture2D( lookPrev, kUv );
+				float kRay = - kVp.z;
+				if ( kRay > kS.a + 0.05 && kRay - kS.a < kT * 0.4 + 0.8 ) {
+					vec2 kE = smoothstep( 0.0, 0.1, kUv ) * smoothstep( 0.0, 0.1, 1.0 - kUv );
+					kHit = kE.x * kE.y * ( 1.0 - smoothstep( 0.6, 1.0, kR.y ) );
+					kCol = kS.rgb;
+					break;
+				}
+				kT *= ${LOOK.water.ssrGrow.toFixed(3)};
+			}
+			float kF = 0.02 + 0.98 * pow( 1.0 - clamp( dot( - kV, kRN ), 0.0, 1.0 ), 5.0 );
+			// thin, fast-changing hits close to the camera speckle: fade them in over the first few units
+			float kK = kHit * clamp( kF * 1.3 + ${LOOK.water.ssrBase.toFixed(3)}, 0.0, 0.9 ) * lookSSR * ( 1.0 - keloFoam ) * smoothstep( 2.5, 9.0, length( vKeloW - cameraPosition ) ) * smoothstep( 0.6, 3.0, kT );
+			outgoingLight = mix( outgoingLight, kCol, kK );
+			diffuseColor.a = max( diffuseColor.a, kK );
+		}
+	}
+	#include <opaque_fragment>`)
             .replace('keloFoam = max( keloFoam, keloLap * 0.55 );', `keloFoam = max( keloFoam, keloLap * 0.55 );
 	// a soft white band right at the beach
 	keloFoam = max( keloFoam, ( 1.0 - smoothstep( 0.0, 0.05, keloDepth ) ) * 0.55 * smoothstep( 0.3, 0.6, keloRipple ) );`)
@@ -427,6 +633,330 @@ const LOOK_WATER_U = { lookSunDir: { value: new THREE.Vector3(0, 1, 0) }, lookSu
       };
     })();
 
+// --- 6c. Last frame's picture and distances, for the water's reflections --------------------------
+// After each frame on Medium/High: the AO pass's picture (linear light) and its depth go into one
+// half-size target (rgb = colour, a = distance along the view), with the camera matrices of that frame.
+let lookPrevRT = null, lookPrevQuad = null;
+const lookPrevMat = new THREE.ShaderMaterial({
+  uniforms: { tColor: { value: null }, tDepth: { value: null }, cNear: { value: 0.1 }, cFar: { value: 1000 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+  fragmentShader: `#include <packing>
+uniform sampler2D tColor; uniform sampler2D tDepth; uniform float cNear; uniform float cFar; varying vec2 vUv;
+void main() {
+	float d = texture2D( tDepth, vUv ).x;
+	gl_FragColor = vec4( texture2D( tColor, vUv ).rgb, - perspectiveDepthToViewZ( d, cNear, cFar ) );
+}`,
+  depthTest: false, depthWrite: false
+});
+function lookCopyPrev() {
+      const q = graphics();
+      if (!lookAOPass || !q.waterSSR || !THREE.FullScreenQuad) { LOOK_WATER_U.lookSSR.value = 0; return; }
+      const b = lookAOPass.beautyRenderTarget, w = Math.max(1, b.width >> 1), h = Math.max(1, b.height >> 1);
+      if (!lookPrevRT) lookPrevRT = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
+      else if (lookPrevRT.width !== w || lookPrevRT.height !== h) lookPrevRT.setSize(w, h);
+      if (!lookPrevQuad) lookPrevQuad = new THREE.FullScreenQuad(lookPrevMat);
+      const u = lookPrevMat.uniforms;
+      u.tColor.value = b.texture; u.tDepth.value = b.depthTexture; u.cNear.value = camera.near; u.cFar.value = camera.far;
+      const was = renderer.getRenderTarget();
+      renderer.setRenderTarget(lookPrevRT);
+      lookPrevQuad.render(renderer);
+      renderer.setRenderTarget(was);
+      LOOK_WATER_U.lookPrev.value = lookPrevRT.texture;
+      LOOK_WATER_U.lookPrevView.value.copy(camera.matrixWorldInverse);
+      LOOK_WATER_U.lookPrevProj.value.copy(camera.projectionMatrix);
+      LOOK_WATER_U.lookSSR.value = LOOK.water.strength[graphicsLevel] || 0;
+    }
+(function lookHookRender() {
+      const orig = renderWorld;
+      renderWorld = function () {
+        try { lookRoofApply(); } catch (e) {}
+        orig.apply(this, arguments);
+        if (postComposer && lookAOPass) lookCopyPrev();
+        else LOOK_WATER_U.lookSSR.value = 0;
+      };
+    })();
+
+// --- 6d. Lit windows after dusk --------------------------------------------------------------------
+// The town's window glass (static, see-through, glossy, no glow of its own) takes a warm glow from dusk
+// on, as if the rooms behind were lit. Glass that already has its own lamp logic (his house) is left
+// alone; vehicles are never touched (only meshes the chunk system holds as static scenery count).
+const lookWindows = { mats: [], at: 0 };
+function lookFindWindows() {
+      const out = new Set();
+      if (typeof KeloChunkLayers === 'undefined' || typeof inTown !== 'function') return [];
+      const p = new THREE.Vector3();
+      scene.traverse(o => {
+        const m = o.material;
+        if (!o.isMesh || !m || Array.isArray(m) || !(o.layers instanceof KeloChunkLayers)) return;
+        if (!m.transparent || m.opacity > 0.75 || m.roughness > 0.25 || !m.emissive || (m.emissive.getHex() !== 0 && !m.userData.lookWin) || m === seaMaterial) return;
+        o.getWorldPosition(p);
+        if (!inTown(p.x, p.z)) return;
+        out.add(m);
+      });
+      return [...out];
+    }
+function lookUpdateWindows(now) {
+      const s = SKY_STATE, W = LOOK.windows;
+      if (now - lookWindows.at > 12000) { lookWindows.at = now; lookWindows.mats = lookFindWindows(); }
+      const lit = Math.min(1, Math.max(s.night, s.dusk * (s.hour > 12 ? 0.7 : 0.2))) * W.glow;
+      lookWindows.mats.forEach(m => {
+        if (!m.userData.lookWin) { m.userData.lookWin = true; m.emissive.setRGB(W.colour[0], W.colour[1], W.colour[2]); }
+        m.emissiveIntensity = lit;
+      });
+    }
+
+// --- 6e. Kelo-1: a soft rim of sky light round his edges ------------------------------------------
+// Every material of every skin (keloMaterials makes them) gets a thin fresnel rim lit by the sky, so he
+// reads clearly against the ground and the haze. Skins keep their own colours and finishes.
+const LOOK_KELO_U = { lookRimCol: { value: new THREE.Color(0, 0, 0) } };
+(function lookHookKelo() {
+      if (typeof keloMaterials !== 'function') return;
+      const orig = keloMaterials;
+      keloMaterials = function () {
+        const M = orig.apply(this, arguments);
+        Object.values(M).forEach(m => {
+          if (!m || m.isMeshBasicMaterial || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
+          m.onBeforeCompile = (shader) => {
+            Object.assign(shader.uniforms, LOOK_KELO_U);
+            shader.fragmentShader = 'uniform vec3 lookRimCol;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+	totalEmissiveRadiance += lookRimCol * pow( 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 ), ${LOOK.kelo.rimPower.toFixed(2)} );`);
+          };
+          m.customProgramCacheKey = () => 'lookKeloRim';
+        });
+        return M;
+      };
+    })();
+
+// --- 6f. Weathered walls ------------------------------------------------------------------------------
+// Building finishes (js/materials.js finishMaterial: siding, brick, plaster, cladding, painted wood,
+// stone, concrete...) get the wear real walls have: darker and rougher splash and grime near the ground,
+// faint rain streaks running down, a little colour variation board to board. Shader only, all levels.
+const LOOK_WEATHER_KEYS = new Set(['siding', 'brick', 'plaster', 'cladding', 'paintedwood', 'stone', 'riverstone', 'concrete', 'shingles', 'metalroof']);
+function lookWeatherMaterial(m, key) {
+      if (!m || !m.isMeshStandardMaterial || m.userData.lookWeather || !LOOK_WEATHER_KEYS.has(key)) return;
+      m.userData.lookWeather = true;
+      const prev = m.onBeforeCompile, W = LOOK.weather, roof = key === 'metalroof' || key === 'shingles';
+      m.onBeforeCompile = function (shader, r) {
+        if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(this, shader, r);
+        shader.vertexShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\nvarying float vLookUp;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvLookObj = transformed;\n\tvLookW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n\tvLookUp = abs( normalize( objectNormal ).y );');
+        shader.fragmentShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\nvarying float vLookUp;\n' + shader.fragmentShader
+          .replace('#include <color_fragment>', `#include <color_fragment>
+	{
+		float lh = fract( sin( dot( floor( vLookW.xz * 3.1 ) + floor( vLookW.y * 0.7 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+		float streak = fract( sin( floor( ( vLookW.x + vLookW.z ) * 9.0 ) * 91.7 ) * 4375.85 );
+		${roof ? `diffuseColor.rgb *= 0.94 + 0.08 * lh;` : `
+		float grime = ( 1.0 - smoothstep( 0.0, ${W.grimeH.toFixed(2)}, vLookObj.y ) ) * ( 1.0 - smoothstep( 0.5, 0.8, vLookUp ) ); // walls, not floors
+		diffuseColor.rgb *= 1.0 - ${W.grime.toFixed(2)} * grime * ( 0.75 + 0.25 * lh );
+		diffuseColor.rgb *= 1.0 - ${W.streaks.toFixed(3)} * smoothstep( 0.6, 1.0, streak ) * ( 0.5 + 0.5 * sin( vLookW.y * 1.3 + streak * 6.0 ) );
+		diffuseColor.rgb *= 0.96 + 0.06 * lh;`}
+	}`)
+          .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+	${roof ? '' : `roughnessFactor = min( 1.0, roughnessFactor + 0.12 * ( 1.0 - smoothstep( 0.0, ${W.grimeH.toFixed(2)}, vLookObj.y ) ) * ( 1.0 - smoothstep( 0.5, 0.8, vLookUp ) ) );`}`);
+      };
+      const key0 = m.customProgramCacheKey;
+      m.customProgramCacheKey = function () { return (key0 ? key0.call(this) : '') + '|lookWeather' + (roof ? 'R' : 'W'); };
+      m.needsUpdate = true;
+    }
+// --- 6f2. Real photo-scanned surfaces (Poly Haven, CC0) for the building finishes (Medium, High) ----
+// assets/textures/cc0/<set>_diff|nor_gl|rough_1k.webp. A finish listed in LOOK.cc0 takes its set's colour,
+// relief and roughness in place of the drawn texture; the material keeps its own colour as a tint
+// (relative to the set's average colour, so a red barn stays red), its weathering and its UVs (world
+// scaled, js/materials.js worldScaleUVs). Low keeps the light drawn textures.
+const lookCC0Tex = {};
+function lookCC0Set(name) {
+      if (lookCC0Tex[name]) return lookCC0Tex[name];
+      const L = new THREE.TextureLoader(), base = 'assets/textures/cc0/' + name;
+      const load = (suffix, picture) => { const t = L.load(base + suffix); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (picture) keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace; return t; };
+      lookCC0Tex[name] = { map: load('_diff_1k.webp', true), normal: load('_nor_gl_1k.webp'), rough: load('_rough_1k.webp') };
+      return lookCC0Tex[name];
+    }
+function lookCC0Material(m, key) {
+      const C = LOOK.cc0[key];
+      if (!C || !m || !m.isMeshStandardMaterial || m.userData.lookCC0 || typeof graphics !== 'function' || !graphics().normalDetail) return;
+      const T = lookCC0Set(C.set);
+      m.userData.lookCC0 = C.set;
+      ['map', 'normal', 'rough'].forEach(k => { T[k].repeat.set(C.repeat, C.repeat); });
+      m.map = T.map; m.normalMap = T.normal; m.roughnessMap = T.rough; m.bumpMap = null;
+      m.normalScale.set(C.normal, C.normal);
+      m.roughness = 1; m.metalness = C.metal || 0;
+      // the material's own colour tints the photo: divided by the photo's average so the hue stays the game's
+      if (C.mean && !m.userData.lookCC0Tint) { m.userData.lookCC0Tint = true; m.color.setRGB(Math.min(2, m.color.r / C.mean[0]), Math.min(2, m.color.g / C.mean[1]), Math.min(2, m.color.b / C.mean[2])); }
+      m.needsUpdate = true;
+    }
+window.addEventListener('DOMContentLoaded', () => {
+  if (typeof finishMaterial !== 'function') return;
+  const orig = finishMaterial;
+  finishMaterial = function (mat, key) {
+    const m = orig.apply(this, arguments);
+    try { lookCC0Material(m, key); } catch (e) {}
+    try { lookWeatherMaterial(m, key); } catch (e) {}
+    return m;
+  };
+});
+
+// --- 6g. Items: worn real surfaces, and a locked explosives box --------------------------------------
+// Every item model (js/items3d.js buildItemModel3D: tools, belongings, toys, kit, machines, wreck
+// pieces...) keeps its shape and its material look (js/materials.js) and gains surface wear: a fine
+// roughness and relief variation (finger marks, scuffs, dust) where the material has none of its own.
+// Item ids, names and saved state are untouched. Dynamite (and other explosives) are stored in a red
+// steel magazine box with hazard labels and a padlock.
+let lookWearTex = null;
+function lookWearTexture() {
+      if (lookWearTex) return lookWearTex;
+      const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N;
+      const g = cv.getContext('2d'), img = g.createImageData(N, N);
+      let seed = 5; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      const v = new Float32Array(N * N);
+      // smudges and scuffs: blurred blobs plus a few fine scratches, wrapped at the edges
+      for (let k = 0; k < 70; k++) {
+        const cx = r() * N, cy = r() * N, rad = 3 + r() * 12, a = (r() - 0.5) * 0.5;
+        for (let y = -rad; y <= rad; y++) for (let x = -rad; x <= rad; x++) {
+          const d = Math.hypot(x, y) / rad; if (d > 1) continue;
+          const i = ((Math.floor(cy + y) + N) % N) * N + ((Math.floor(cx + x) + N) % N); v[i] += a * (1 - d * d);
+        }
+      }
+      for (let k = 0; k < 24; k++) {
+        let x = r() * N, y = r() * N; const dx = r() - 0.5, dy = r() - 0.5, len = 10 + r() * 30;
+        for (let t = 0; t < len; t++) { v[((Math.floor(y) + N) % N) * N + ((Math.floor(x) + N) % N)] += 0.25; x += dx * 2; y += dy * 2; }
+      }
+      for (let i = 0; i < N * N; i++) { const q = Math.max(0, Math.min(255, 150 + v[i] * 150 + (r() - 0.5) * 18)); img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = q; img.data[i * 4 + 3] = 255; }
+      g.putImageData(img, 0, 0);
+      lookWearTex = new THREE.CanvasTexture(cv);
+      lookWearTex.colorSpace = THREE.NoColorSpace;
+      lookWearTex.wrapS = lookWearTex.wrapT = THREE.RepeatWrapping;
+      lookWearTex.repeat.set(2, 2);
+      return lookWearTex;
+    }
+function lookWearItem(model) {
+      if (!model || !LOOK.items.wear) return model;
+      const tex = lookWearTexture();
+      model.traverse(o => {
+        const m = o.isMesh && o.material;
+        if (!m || Array.isArray(m) || !m.isMeshStandardMaterial || m.userData.lookWear || m.transparent || !o.geometry.attributes.uv) return;
+        m.userData.lookWear = true;
+        if (!m.roughnessMap) { m.roughnessMap = tex; m.roughness = Math.min(1, m.roughness * 1.15 + 0.03); }
+        if (!m.bumpMap && !m.normalMap) { m.bumpMap = tex; m.bumpScale = LOOK.items.bump; }
+        m.needsUpdate = true;
+      });
+      return model;
+    }
+function lookExplosivesBox() {
+      const K = imKit();
+      const lab = document.createElement('canvas'); lab.width = 128; lab.height = 128;
+      const g = lab.getContext('2d');
+      g.fillStyle = '#f2a20c'; g.translate(64, 64); g.rotate(Math.PI / 4); g.fillRect(-40, -40, 80, 80); g.setTransform(1, 0, 0, 1, 0, 0);
+      g.strokeStyle = '#111'; g.lineWidth = 4; g.translate(64, 64); g.rotate(Math.PI / 4); g.strokeRect(-36, -36, 72, 72); g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = '#111'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.fillText('1.1D', 64, 58); g.font = 'bold 15px sans-serif'; g.fillText('EXPLOSIVE', 64, 84);
+      const labelMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(lab), transparent: true, alphaTest: 0.1, roughness: 0.6 });
+      const red = 0xb3261e, steel = { metalness: 0.75, roughness: 0.35 };
+      const parts = [
+        K.rr(0.5, 0.32, 0.26, 0.02, red, 0, 0, 0, { roughness: 0.5, metalness: 0.3 }),
+        K.box(0.52, 0.03, 0.34, 0x8f1d17, 0, 0.27, 0, { roughness: 0.5, metalness: 0.3 }),   // lid
+        K.box(0.06, 0.05, 0.02, 0x9aa3ab, 0, 0.24, 0.17, steel),                           // hasp
+        K.box(0.05, 0.05, 0.02, 0xc9a227, 0, 0.19, 0.185, steel),                          // padlock body
+        K.torus(0.016, 0.004, 0x9aa3ab, 0, 0.225, 0.185, steel, Math.PI),                  // shackle
+        K.box(0.02, 0.03, 0.1, 0x30353b, -0.26, 0.15, 0, steel), K.box(0.02, 0.03, 0.1, 0x30353b, 0.26, 0.15, 0, steel)
+      ];
+      [[0, 0.13, 0.161, 0], [0.251, 0.13, 0, Math.PI / 2]].forEach(([x, y, z, ry]) => {
+        const l = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), labelMat); l.position.set(x, y, z); l.rotation.y = ry; parts.push(l);
+      });
+      return K.done(...parts);
+    }
+// A folded pair of glasses (reading glasses, eyeglasses, spectacles had no model and came out as panes)
+function lookSpectacles() {
+      const K = imKit(), frame = 0x2b2420, f = { roughness: 0.35, metalness: 0.1 };
+      const lens = { roughness: 0.03, metalness: 0, transparent: true, opacity: 0.25 };
+      const parts = [];
+      [-1, 1].forEach(sx => {
+        const rim = K.torus(0.026, 0.0035, frame, sx * 0.033, 0.03, 0, f); rim.scale.set(1.15, 0.85, 1); parts.push(rim);
+        const glass = K.cyl(0.025, 0.025, 0.002, 0xdfe9ee, sx * 0.033, 0.03, 0, lens, 24); glass.rotation.x = Math.PI / 2; glass.scale.set(1.15, 1, 0.85); parts.push(glass);
+        // the arms folded back behind the lenses
+        parts.push(K.rod([sx * 0.062, 0.035, -0.004], [-sx * 0.02, 0.03, -0.014], 0.0025, frame, f));
+      });
+      parts.push(K.rod([-0.008, 0.036, 0], [0.008, 0.036, 0], 0.003, frame, f)); // bridge
+      return K.done(...parts);
+    }
+window.addEventListener('DOMContentLoaded', () => {
+  if (typeof singleItemModel === 'function') {
+    const origSingle = singleItemModel;
+    singleItemModel = function (lower) {
+      if (/\b(dynamite|explosives?|blasting (caps?|powder))\b/.test(String(lower || '')) && typeof imKit === 'function') return lookExplosivesBox();
+      if (/\b(reading glasses|eyeglasses|spectacles|glasses case)\b/.test(String(lower || '')) && !/safety|sun|opera|field|drinking|wine/.test(String(lower || '')) && typeof imKit === 'function') return lookSpectacles();
+      return origSingle.apply(this, arguments);
+    };
+  }
+  if (typeof buildItemModel3D === 'function') {
+    const origBuild = buildItemModel3D;
+    buildItemModel3D = function () { return lookWearItem(origBuild.apply(this, arguments)); };
+  }
+});
+
+// --- 6h. Roofs: On / Off / Auto (per viewer, not saved in the game) --------------------------------
+// localStorage 'kelo-roofs'. Off: every roof (cutawayRoofMeshes, the town interiors' roof groups) is
+// hidden, and so are upper floors and their roof-top things; in the building Kelo-1 is in, only what is
+// above his floor. Auto (the default): only the building he is inside, or the one the camera is in.
+// On: nothing is hidden. Hidden = not drawn (a clean cutaway); collision and gameplay never change.
+// The T key and the Roofs button cycle Auto -> Off -> On. The old see-through roof setting is retired.
+const LOOK_ROOF_KEY = 'kelo-roofs', LOOK_ROOF_MODES = ['auto', 'off', 'on'];
+const lookRoof = { mode: 'auto', hidden: new Set(), boxes: new Map(), at: 0 };
+try { const m = localStorage.getItem(LOOK_ROOF_KEY); if (LOOK_ROOF_MODES.includes(m)) lookRoof.mode = m; } catch (e) {}
+function lookRoofLabel() { return 'Roofs: ' + { auto: 'Auto', off: 'Off', on: 'On' }[lookRoof.mode]; }
+function lookRoofCycle() {
+      lookRoof.mode = LOOK_ROOF_MODES[(LOOK_ROOF_MODES.indexOf(lookRoof.mode) + 1) % LOOK_ROOF_MODES.length];
+      try { localStorage.setItem(LOOK_ROOF_KEY, lookRoof.mode); } catch (e) {}
+      const b = document.querySelector('#btnToggleRoof span'); if (b) b.textContent = lookRoofLabel();
+      lookRoof.at = 0;
+    }
+// the building a roof belongs to: its ancestor hanging straight off the scene
+function lookRoofRoot(o) { let r = o; while (r.parent && r.parent !== scene) r = r.parent; return r; }
+function lookRoofBox(root) {
+      let b = lookRoof.boxes.get(root);
+      if (!b) { b = new THREE.Box3().setFromObject(root); lookRoof.boxes.set(root, b); }
+      return b;
+    }
+function lookRoofParts() {
+      const list = (typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : []).slice();
+      if (typeof interiorRooms !== 'undefined') Object.values(interiorRooms).forEach(r => { if (r && r.roof) list.push(r.roof); });
+      return list.filter(o => o && o.parent);
+    }
+const lookRoofV = new THREE.Vector3(), lookRoofB = new THREE.Box3();
+function lookRoofApply() {
+      const now = performance.now();
+      if (now - lookRoof.at < 250 && lookRoof.mode !== 'on') { lookRoof.hidden.forEach(o => { o.visible = false; }); return; }
+      lookRoof.at = now;
+      const mode = lookRoof.mode, want = new Set();
+      if (mode !== 'on' && typeof scene !== 'undefined') {
+        const k = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.position : null;
+        // which building he is in: an indoor trip's or a town interior's, else the one whose box holds him
+        let hisRoot = null;
+        if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.group) hisRoot = lookRoofRoot(indoorTrip.site.group);
+        else if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow && typeof interiorRooms !== 'undefined' && interiorRooms[interiorVisitNow.key]) hisRoot = lookRoofRoot(interiorRooms[interiorVisitNow.key].root);
+        lookRoofParts().forEach(o => {
+          const root = lookRoofRoot(o), box = lookRoofBox(root);
+          const kIn = k && (root === hisRoot || (box.containsPoint(lookRoofV.set(k.x, Math.max(box.min.y, Math.min(box.max.y, k.y + 0.5)), k.z))));
+          const camIn = box.containsPoint(camera.position);
+          if (mode === 'auto' && !kIn && !camIn) return;
+          // in his building, only what is above his floor; elsewhere (Off) everything in the list
+          if (kIn) { lookRoofB.setFromObject(o); if (!lookRoofB.isEmpty() && lookRoofB.min.y < k.y + 0.9) return; }
+          want.add(o);
+        });
+      }
+      // On: roofs stay solid even while he is inside (visits drop their opacity; this wins, just before drawing)
+      if (mode === 'on') lookRoofParts().forEach(o => o.traverse(m => { const mm = m.material; if (mm && !Array.isArray(mm) && mm.transparent && mm.opacity < 0.9) mm.opacity = 0.95; }));
+      lookRoof.hidden.forEach(o => { if (!want.has(o)) o.visible = true; });
+      want.forEach(o => { o.visible = false; });
+      lookRoof.hidden = want;
+      // roof-top things on hidden buildings: chimney smoke and the pennants
+      const anyHidden = want.size > 0;
+      if (typeof ambFlags !== 'undefined' && ambFlags) ambFlags.visible = !(mode === 'off' || (anyHidden && mode === 'auto'));
+      if (typeof ambSmoke !== 'undefined' && ambSmoke && graphics().smoke) ambSmoke.visible = !(mode === 'off');
+    }
+window.addEventListener('keydown', e => {
+  if (e.code !== 'KeyT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  lookRoofCycle();
+});
+
 // --- 7. Each frame -----------------------------------------------------------------------------------
 let lookTime = 0;
 function lookFrame(now) {
@@ -437,6 +967,17 @@ function lookFrame(now) {
       lookUpdateFinal();
       const s = SKY_STATE, q = graphics();
       LOOK_GROUND_U.keloTime.value = lookTime;
+      lookUpdateWindows(now);
+      if (hemiLight) LOOK_KELO_U.lookRimCol.value.copy(hemiLight.color).multiplyScalar(LOOK.kelo.rim * (0.25 + 0.75 * s.day) * (q.grade ? 1 : 0.6));
+      LOOK_GROUND_U.keloSunW.value.copy(s.sunDir);
+      LOOK_GROUND_U.keloHShadow.value = LOOK_GROUND_U.keloHMap.value && q.groundBlend > 0 ? 1 : 0;
+      // Clouds painted into the sky dome (three's Sky, lit by its own sun): Medium and High
+      if (typeof skyMesh !== 'undefined' && skyMesh && skyMesh.material.uniforms.cloudCoverage) {
+        const su = skyMesh.material.uniforms, C = LOOK.skyClouds;
+        su.cloudCoverage.value = q.skyClouds ? Math.min(0.95, C.coverage + C.overcast * (s.overcast || 0)) : 0;
+        su.cloudDensity.value = C.density; su.cloudScale.value = C.scale; su.cloudElevation.value = C.elevation;
+        su.time.value = lookTime;
+      }
       LOOK_WATER_U.lookSunDir.value.copy(s.sunDir);
       if (sunLight) LOOK_WATER_U.lookSunCol.value.copy(sunLight.color);
       LOOK_WATER_U.lookGlitter.value = s.sinElev > 0 ? (6 + 30 * s.dusk) * s.day * (1 - (s.overcast || 0)) * (q.groundBlend > 0 ? 1 : 0) : 0;
@@ -449,6 +990,10 @@ function lookFrame(now) {
 
 function lookAfterWorldReady() {
       if (typeof keloEveryFrame === 'function') keloEveryFrame(lookFrame);
+      // roofs are solid now (hidden cleanly by the roof setting instead of see-through)
+      if (state.roofCutaway) { state.roofCutaway = false; (typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : []).forEach(r => { if (r.material && r.material.opacity < 0.9) r.material.opacity = 0.95; }); }
+      const rb = document.querySelector('#btnToggleRoof span'); if (rb) rb.textContent = lookRoofLabel();
+      setTimeout(lookBakeHeights, 3000);
       lookApplyLevelExtras();
     }
 

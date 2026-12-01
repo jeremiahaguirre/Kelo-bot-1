@@ -854,6 +854,8 @@ function setCarriedObject(object3d, holdMs = 0, opts = null) {
       if (carriedObject && keloGroup && !handed && carriedObject.parent !== keloGroup) {
         carriedObject.position.set(0, 1.05, 0.62);
         keloGroup.add(carriedObject);
+        // straight into his hands (not one frame floating in front of him first)
+        if (typeof keloHoldInHands === 'function' && typeof keloLeftHand !== 'undefined' && keloLeftHand && keloRightHand) { try { keloHoldInHands('walk'); } catch (e) {} }
       }
     }
 

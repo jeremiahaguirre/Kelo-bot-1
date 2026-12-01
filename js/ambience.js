@@ -234,12 +234,15 @@ function ambBuildPeople(n) {
       ambPeople.length = 0;
       if (!n) return;
       const H = 2.5; // about 1.6 m (1 unit = 62.5 cm)
-      const torso = new THREE.CylinderGeometry(0.2, 0.24, H * 0.36, 8); torso.translate(0, H * 0.5 + H * 0.18, 0);
-      const head = new THREE.SphereGeometry(0.2, 10, 8); head.translate(0, H * 0.92, 0);
+      // rounded figures (capsules): a torso broader at the shoulders, a neck, thicker limbs
+      const torso = new THREE.CapsuleGeometry(0.2, H * 0.24, 4, 10); torso.scale(1.25, 1, 0.78); torso.translate(0, H * 0.5 + H * 0.2, 0);
+      const headBall = new THREE.SphereGeometry(0.19, 14, 10); headBall.scale(0.95, 1.08, 1); headBall.translate(0, H * 0.92, 0);
+      const neck = new THREE.CylinderGeometry(0.075, 0.085, 0.2, 8); neck.translate(0, H * 0.84, 0);
+      const head = joinGeometries([headBall, neck]);
       const brim = new THREE.CylinderGeometry(0.27, 0.27, 0.03, 10); brim.translate(0, H * 0.98, 0);
       const crown = new THREE.CylinderGeometry(0.17, 0.19, 0.16, 10); crown.translate(0, H * 1.04, 0);
-      const leg = new THREE.CylinderGeometry(0.075, 0.07, H * 0.5, 6); leg.translate(0, -H * 0.25, 0);
-      const arm = new THREE.CylinderGeometry(0.055, 0.05, H * 0.34, 6); arm.translate(0, -H * 0.17, 0);
+      const leg = new THREE.CapsuleGeometry(0.095, H * 0.42, 3, 8); leg.translate(0, -H * 0.24, 0);
+      const arm = new THREE.CapsuleGeometry(0.065, H * 0.28, 3, 8); arm.translate(0, -H * 0.16, 0);
       const hat = joinGeometries([brim, crown]);
       const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ color: 0xffffff, roughness: 0.75 }, o));
       const parts = [
@@ -257,7 +260,8 @@ function ambBuildPeople(n) {
         parts[2].setColorAt(i, c.setHex(L.hat));
         parts[3].setColorAt(i * 2, c.setHex(L.pants)); parts[3].setColorAt(i * 2 + 1, c.setHex(L.pants));
         parts[4].setColorAt(i * 2, c.setHex(L.shirt)); parts[4].setColorAt(i * 2 + 1, c.setHex(L.shirt));
-        ambPeople.push({ route: r, u: (i * 0.37) % 1, dir: i % 2 ? -1 : 1, speed: 1.0 + (i % 3) * 0.18, phase: i * 1.3, wait: 0, H });
+        // each person their own build: a little taller or shorter, broader or slimmer
+        ambPeople.push({ route: r, u: (i * 0.37) % 1, dir: i % 2 ? -1 : 1, speed: 1.0 + (i % 3) * 0.18, phase: i * 1.3, wait: 0, H, tall: 0.92 + ((i * 7) % 5) * 0.04, broad: 0.9 + ((i * 3) % 4) * 0.06 });
       }
       // culled as one: a sphere around all the routes (out of view in the north yard, the Workshop...)
       const xs = routes.flat().map(p => p[0]), zs = routes.flat().map(p => p[1]);
@@ -273,6 +277,53 @@ function ambBuildPeople(n) {
       });
       parts.forEach(m => { m.userData.fx = 'townspeople'; });
       ambPeopleMesh = parts;
+    }
+// Medium and High: the townspeople are Kenney "Mini Characters" (CC0, assets/models/cc0/kenney/mini-characters),
+// one file each, walking and idling with their own animations. The instanced figures above stay as the
+// fallback while they load, and on Low.
+const AMB_KENNEY_PEOPLE = ['character-female-a', 'character-male-b', 'character-female-c', 'character-male-e', 'character-worker'];
+const ambKenney = { want: false, loading: false, ready: [], people: [] };
+function ambLoadKenneyPeople(onReady) {
+      if (ambKenney.loading || ambKenney.ready.length || !THREE.GLTFLoader) return;
+      ambKenney.loading = true;
+      const L = new THREE.GLTFLoader();
+      let left = AMB_KENNEY_PEOPLE.length;
+      AMB_KENNEY_PEOPLE.forEach((name, i) => L.load('assets/models/cc0/kenney/mini-characters/' + name + '.glb', g => {
+        g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (typeof matchRendererEncoding === 'function') matchRendererEncoding(o.material); } });
+        ambKenney.ready[i] = g;
+        if (--left === 0) { ambKenney.loading = false; onReady(); }
+      }, undefined, () => { if (--left === 0) { ambKenney.loading = false; onReady(); } }));
+    }
+function ambKenneyBuild() {
+      ambKenney.people.forEach(k => { scene.remove(k.root); });
+      ambKenney.people = [];
+      if (!ambKenney.want || !ambPeopleMesh) return;
+      ambPeople.forEach((p, i) => {
+        const g = ambKenney.ready[i % AMB_KENNEY_PEOPLE.length];
+        if (!g || i >= AMB_KENNEY_PEOPLE.length) return;
+        const root = new THREE.Group();
+        const model = g.scene; model.scale.setScalar(p.H / 0.78 * (p.tall || 1));
+        root.add(model);
+        root.userData.fx = 'townspeople';
+        const mixer = new THREE.AnimationMixer(model);
+        const clip = n => g.animations.find(a => a.name === n);
+        const walk = clip('walk') && mixer.clipAction(clip('walk')), idle = clip('idle') && mixer.clipAction(clip('idle'));
+        if (walk) walk.play(); if (idle) { idle.play(); idle.weight = 0; }
+        if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) root.traverse(o => chunkDynamic.add(o));
+        scene.add(root);
+        ambKenney.people.push({ root, mixer, walk, idle, p, w: 1 });
+      });
+      ambPeopleMesh.forEach(m => { m.visible = !ambKenney.people.length; });
+    }
+function ambKenneyFrame(dt) {
+      ambKenney.people.forEach(k => {
+        const p = k.p, R = k.root;
+        R.position.set(p.kx, p.ky, p.kz); R.rotation.y = p.kyaw; R.visible = !p.khide;
+        const want = p.kwalking ? 1 : 0;
+        k.w += (want - k.w) * Math.min(1, dt * 6);
+        if (k.walk) k.walk.weight = k.w; if (k.idle) k.idle.weight = 1 - k.w;
+        k.mixer.update(dt * (p.kwalking ? p.speed * 0.9 : 1));
+      });
     }
 const ambM = new THREE.Matrix4(), ambQ = new THREE.Quaternion(), ambE = new THREE.Euler(), ambP = new THREE.Vector3(), ambS = new THREE.Vector3(1, 1, 1), ambP2 = new THREE.Vector3();
 function ambSomeoneInTheWay(x, z, hx, hz, near) {
@@ -304,8 +355,9 @@ function ambUpdatePeople(dt) {
         const sw = walking ? Math.sin(p.walkT) : 0;
         const yaw = Math.atan2(hx, hz) + (p.wait > 0 ? Math.sin(AMB_U.ambTime.value * 0.4 + i) * 0.6 : 0);
         const hide = night > 0.85 && i % 2 === 1; // fewer people out late at night
-        ambS.setScalar(hide ? 0.0001 : 1);
+        if (hide) ambS.setScalar(0.0001); else ambS.set(p.broad || 1, p.tall || 1, p.broad || 1);
         const bob = Math.abs(sw) * 0.04;
+        p.kx = x; p.ky = y; p.kz = z; p.kyaw = yaw; p.kwalking = walking; p.khide = hide;
         ambQ.setFromEuler(ambE.set(0, yaw, 0));
         ambM.compose(ambP.set(x, y + bob, z), ambQ, ambS);
         torso.setMatrixAt(i, ambM); head.setMatrixAt(i, ambM); hat.setMatrixAt(i, ambM);
@@ -314,15 +366,16 @@ function ambUpdatePeople(dt) {
           // hips and shoulders, in the person's own frame turned to the world
           const ox = side * 0.11;
           ambQ.setFromEuler(ambE.set(sw * 0.55 * side, yaw, 0, 'YXZ'));
-          ambM.compose(ambP.set(x + ox * cs, y + bob + H * 0.5, z - ox * sn), ambQ, ambS);
+          ambM.compose(ambP.set(x + ox * cs * (p.broad || 1), y + bob + H * 0.5 * (p.tall || 1), z - ox * sn * (p.broad || 1)), ambQ, ambS);
           legs.setMatrixAt(i * 2 + k, ambM);
           const ax = side * 0.28;
           ambQ.setFromEuler(ambE.set(-sw * 0.45 * side, yaw, side * 0.08, 'YXZ'));
-          ambM.compose(ambP.set(x + ax * cs, y + bob + H * 0.84, z - ax * sn), ambQ, ambS);
+          ambM.compose(ambP.set(x + ax * cs * (p.broad || 1), y + bob + H * 0.84 * (p.tall || 1), z - ax * sn * (p.broad || 1)), ambQ, ambS);
           arms.setMatrixAt(i * 2 + k, ambM);
         });
       });
       ambPeopleMesh.forEach(m => { m.instanceMatrix.needsUpdate = true; });
+      if (ambKenney.people.length) ambKenneyFrame(dt);
     }
 
 // A small rounded car (original design), body colour per car
@@ -454,9 +507,13 @@ function ambApplyLevel() {
       if (ambWant.smoke !== Boolean(q.smoke)) { ambWant.smoke = Boolean(q.smoke); if (q.smoke) ambBuildSmoke(); else if (ambSmoke) ambSmoke.visible = false; }
       if (ambWant.flags !== Boolean(q.flags)) { ambWant.flags = Boolean(q.flags); if (q.flags) ambBuildFlags(); else if (ambFlags) { scene.remove(ambFlags); ambFlags = null; } }
       if (!ambPools) ambBuildPools();
-      if (ambWant.life !== (q.townLife || 0)) {
-        ambWant.life = q.townLife || 0;
+      // (the owner's choice: nobody lives in the home town but Kelo-1: no walkers, no town cars; LOOK.life.homeTown)
+      const lifeWanted = LOOK.life.homeTown ? (q.townLife || 0) : 0;
+      if (ambWant.life !== lifeWanted) {
+        ambWant.life = lifeWanted;
         ambBuildPeople(ambWant.life ? (ambWant.life >= 2 ? LOOK.life.people : 3) : 0);
+        ambKenney.want = Boolean(ambWant.life) && typeof graphicsLevel !== 'undefined' && graphicsLevel !== 'fast';
+        if (ambKenney.want && !ambKenney.ready.length) ambLoadKenneyPeople(ambKenneyBuild); else ambKenneyBuild();
         ambBuildCars(ambWant.life);
       }
     }

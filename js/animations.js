@@ -537,15 +537,18 @@ function keloHoldInHands(mode) {
         obj.position.copy(_keloHandL).sub(_keloGrip);
         return;
       }
-      if (mode !== 'dig' && mode !== 'walk' && mode !== 'idle') {
+      if (mode !== 'dig' && mode !== 'walk' && mode !== 'idle' && !(keloLeftHand && keloRightHand)) {
         obj.position.x = 0;
         obj.position.z = 0.62;
         obj.rotation.set(0, 0, 0);
         return;
       }
+      // (every other pose holds it between his palms like walking does, so it never floats in front of him)
+      if (mode !== 'dig' && mode !== 'walk' && mode !== 'idle') mode = 'walk';
       keloGroup.updateMatrixWorld(true);
       keloPalmLocal(keloLeftHand, _keloHandL);
       keloPalmLocal(keloRightHand, _keloHandR);
+      const handGap = _keloHandL.distanceTo(_keloHandR);
       _keloHandL.add(_keloHandR).multiplyScalar(0.5);
       if (mode === 'dig') {
         // Grip it near the top: the handle sits in his hands and the business end points down
@@ -562,8 +565,13 @@ function keloHoldInHands(mode) {
         obj.position.copy(_keloHandL).sub(_keloGrip);
       } else {
         // Something small or wide sits between his palms; something tall is held a third of the way up
-        const h = keloCarrySize(obj).y;
+        const size = keloCarrySize(obj), h = size.y;
         obj.rotation.set(0, 0, 0);
+        if (Math.max(size.x, size.z) < handGap * 0.7) {
+          // too small to span his hands: it sits in his right palm instead of floating between them
+          obj.position.set(_keloHandR.x, _keloHandR.y - h * 0.5, _keloHandR.z);
+          return;
+        }
         obj.position.set(_keloHandL.x, _keloHandL.y - Math.min(h * 0.45, h > 0.9 ? h * 0.33 : 0.3), _keloHandL.z);
       }
     }

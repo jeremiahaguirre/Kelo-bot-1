@@ -58,6 +58,8 @@ LOOK.water = { ssrSteps: 24, ssrGrow: 1.3, ssrRipple: 0.045, ssrBase: 0.22, stre
 LOOK.windows = { colour: [1.0, 0.72, 0.4], glow: 0.9 };
 // Kelo-1's rim of sky light (strength, and how tight it hugs his edges)
 LOOK.kelo = { rim: 0.35, rimPower: 3.0 };
+// Weathered walls: grime near the ground (strength, height in the building's own units) and rain streaks
+LOOK.weather = { grime: 0.3, grimeH: 0.9, streaks: 0.07 };
 // Clouds in the sky dome (three's Sky shader clouds; the game's own cloud puffs stay too)
 LOOK.skyClouds = { coverage: 0.34, overcast: 0.5, density: 0.45, scale: 0.00022, elevation: 0.55 };
 LOOK.ao = { radius: 1.3, falloff: 1.0, intensity: 2.0,
@@ -707,6 +709,46 @@ const LOOK_KELO_U = { lookRimCol: { value: new THREE.Color(0, 0, 0) } };
         return M;
       };
     })();
+
+// --- 6f. Weathered walls ------------------------------------------------------------------------------
+// Building finishes (js/materials.js finishMaterial: siding, brick, plaster, cladding, painted wood,
+// stone, concrete...) get the wear real walls have: darker and rougher splash and grime near the ground,
+// faint rain streaks running down, a little colour variation board to board. Shader only, all levels.
+const LOOK_WEATHER_KEYS = new Set(['siding', 'brick', 'plaster', 'cladding', 'paintedwood', 'stone', 'riverstone', 'concrete', 'shingles', 'metalroof']);
+function lookWeatherMaterial(m, key) {
+      if (!m || !m.isMeshStandardMaterial || m.userData.lookWeather || !LOOK_WEATHER_KEYS.has(key)) return;
+      m.userData.lookWeather = true;
+      const prev = m.onBeforeCompile, W = LOOK.weather, roof = key === 'metalroof' || key === 'shingles';
+      m.onBeforeCompile = function (shader, r) {
+        if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(this, shader, r);
+        shader.vertexShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvLookObj = transformed;\n\tvLookW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+        shader.fragmentShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\n' + shader.fragmentShader
+          .replace('#include <color_fragment>', `#include <color_fragment>
+	{
+		float lh = fract( sin( dot( floor( vLookW.xz * 3.1 ) + floor( vLookW.y * 0.7 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+		float streak = fract( sin( floor( ( vLookW.x + vLookW.z ) * 9.0 ) * 91.7 ) * 4375.85 );
+		${roof ? `diffuseColor.rgb *= 0.94 + 0.08 * lh;` : `
+		float grime = 1.0 - smoothstep( 0.0, ${W.grimeH.toFixed(2)}, vLookObj.y );
+		diffuseColor.rgb *= 1.0 - ${W.grime.toFixed(2)} * grime * ( 0.75 + 0.25 * lh );
+		diffuseColor.rgb *= 1.0 - ${W.streaks.toFixed(3)} * smoothstep( 0.6, 1.0, streak ) * ( 0.5 + 0.5 * sin( vLookW.y * 1.3 + streak * 6.0 ) );
+		diffuseColor.rgb *= 0.96 + 0.06 * lh;`}
+	}`)
+          .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+	${roof ? '' : `roughnessFactor = min( 1.0, roughnessFactor + 0.12 * ( 1.0 - smoothstep( 0.0, ${W.grimeH.toFixed(2)}, vLookObj.y ) ) );`}`);
+      };
+      const key0 = m.customProgramCacheKey;
+      m.customProgramCacheKey = function () { return (key0 ? key0.call(this) : '') + '|lookWeather' + (roof ? 'R' : 'W'); };
+      m.needsUpdate = true;
+    }
+window.addEventListener('DOMContentLoaded', () => {
+  if (typeof finishMaterial !== 'function') return;
+  const orig = finishMaterial;
+  finishMaterial = function (mat, key) {
+    const m = orig.apply(this, arguments);
+    try { lookWeatherMaterial(m, key); } catch (e) {}
+    return m;
+  };
+});
 
 // --- 7. Each frame -----------------------------------------------------------------------------------
 let lookTime = 0;

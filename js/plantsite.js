@@ -44,6 +44,9 @@ plantSpot = function (kind, what) {
       return { ...p };
     };
 
+// A long conveyor gets a support about every 12 m, not every 2 m
+function plantFewBents(list, n = 3) { if (list.length <= n) return list; const out = []; for (let i = 1; i <= n; i++) out.push(list[Math.min(list.length - 1, Math.round(i * (list.length + 1) / (n + 1)) - 1)]); return out; }
+
 // --- The solids list ------------------------------------------------------------------------------
 // { kind, x, z (local to that plant's origin), w, d, h, y0, round, color, label } — boxes or cylinders
 const PLANT_SOLIDS = { batch: [], asphalt: [] };
@@ -238,7 +241,7 @@ buildAsphaltPlantModel = function () {
       const dz = L - 26, dx0 = 2, dx1 = 18, dyc = 4.6;      // drum: 10 m long (16 units), axis at 2.9 m
       const inc = plantConveyor([-7, 1.2, bz + 3.6], [-1.2, 8.2, dz], 1.1, 'Inclined charging conveyor', { frameMat: M.orange });
       root.add(inc.group); parts.belts.push(inc);
-      inc.bents.forEach(p => k.legs(M.orange, p.x - 0.7, p.x + 0.7, p.z - 0.7, p.z + 0.7, 0, p.y - 0.6, 0.3, 'Conveyor support bent', { braceZ: false }));
+      plantFewBents(inc.bents, 2).forEach(p => k.legs(M.orange, p.x - 0.7, p.x + 0.7, p.z - 0.7, p.z + 0.7, 0, p.y - 0.6, 0.3, 'Conveyor support bent', { braceZ: false }));
       const screen = plantPart(new THREE.BoxGeometry(2.4, 1.2, 2.4), M.orange, 'Scalping screen (rejects oversize)', -0.8, 8.8, dz);
       root.add(screen); parts.screen = screen;
       k.legs(M.orange, -2, 0.4, dz - 1.2, dz + 1.2, 0, 8.2, 0.3, 'Scalping screen support');
@@ -299,7 +302,7 @@ buildAsphaltPlantModel = function () {
       const silR = 1.8 * PU, silLeg = 4.5 * PU, silH = 9 * PU;
       const slat = plantConveyor([dx1 - 1.6, 2.2, L - 18], [silR * 0.4, silLeg + silH + 1.6, L - 1.5], 1.0, 'Slat (drag) conveyor to the silo', { frameMat: M.orange, cover: true });
       root.add(slat.group); parts.belts.push(slat); parts.slat = slat;
-      slat.bents.forEach(p => { k.legs(M.orange, p.x - 0.6, p.x + 0.6, p.z - 0.6, p.z + 0.6, 0, p.y - 0.6, 0.3, 'Slat conveyor support', { braceZ: false }); plantSolid('asphalt', { x: p.x, z: p.z, w: 1.6, d: 1.6, h: p.y, label: 'Slat conveyor support' }); });
+      plantFewBents(slat.bents, 3).forEach(p => { k.legs(M.orange, p.x - 0.6, p.x + 0.6, p.z - 0.6, p.z + 0.6, 0, p.y - 0.6, 0.3, 'Slat conveyor support', { braceZ: false }); plantSolid('asphalt', { x: p.x, z: p.z, w: 1.6, d: 1.6, h: p.y, label: 'Slat conveyor support' }); });
       // 7. Hot storage silo (3.6 m, insulated) on legs over the lane, 4.5 m clear, with the clam gate
       const lx = silR + 0.8, lz = 4.6;
       k.legs(M.orange, -lx, lx, L - lz, L + lz, 0, silLeg, 0.5, 'Hot storage silo legs', { braceX: false });

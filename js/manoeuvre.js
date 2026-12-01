@@ -151,7 +151,7 @@ function manConsider(from, route, to, force = false) {
         if (manState.tried === key) return;
         manState.tried = key;
         const traj = manPlan({ x: from.x, z: from.z, h }, { x: bay[0], z: bay[1], h: bay[2] + Math.PI / 2 }, me, { tol: 0.5, tolH: 0.08, maxExp: 70000 });
-        if (traj) { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to }); return; }
+        if (traj) { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding }); return; }
       }
       // the route starts well off its heading, or it stands in a bay: a manoeuvre onto the route
       const w = route[0], off = Math.abs(manWrap(Math.atan2(w.x - from.x, w.z - from.z) - h));
@@ -172,14 +172,15 @@ function manConsider(from, route, to, force = false) {
       manState.tried = key;
       if (off < 0.6 && inBay && !force) return;
       const traj = manPlan({ x: from.x, z: from.z, h }, { x: P.x, z: P.z, h: dirH }, me, { tol: 1.5, tolH: 0.45 });
-      if (traj) Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to });
+      if (traj) Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding });
       return !!traj;
     }
 // Each movement step while a manoeuvre runs: the next pose along it (null when none)
 function manPose(dt) {
       const M = manState, T = M.traj;
       if (!T) return null;
-      if (!state.riding || !drvRiding()) { M.traj = null; return null; }
+      // (a manoeuvre belongs to the ride it was planned for: one left over when he got out is dropped)
+      if (!state.riding || !drvRiding() || M.rider !== state.riding) { M.traj = null; return null; }
       if (M.pause > 0) { M.pause -= dt; return { x: T[M.i].x, z: T[M.i].z, h: T[M.i].h, v: 0, rev: T[M.i].rev }; }
       // speed: easing up, slowing to a stop before a change of direction and at the end
       let toStop = 0;
@@ -221,3 +222,13 @@ function manTurnNow(p) {
       manTurnTried.at = now;
       return manConsider({ x: p.x, z: p.z }, currentPath, state.targetPos, true);
     }
+
+// A new ride (or getting out) starts clean: no manoeuvre, turn, back-off or hold left over from the last one
+let manLastRide;
+function manRideReset() {
+      if (state.riding === manLastRide) return;
+      manLastRide = state.riding;
+      Object.assign(manState, { traj: null, i: 0, s: 0, v: 0, pause: 0, goal: null, tried: '', rider: null });
+      if (typeof drvState !== 'undefined') Object.assign(drvState, { rev: false, revFrom: null, holdSince: 0, holdFor: null, turning: false, legs: 0, legFrom: null, turnSpot: null, backoff: null, frontStuck: false, blockedFor: null, saidBlocked: false });
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(manRideReset);

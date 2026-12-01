@@ -28,7 +28,7 @@ const SITE = {
     mountainK: 0.09,                   // the mountains' extra rise past that (about 1:4, capped at 70 more)
     // Single hills: the one east of the runway's approach holds the tunnel portal (a plain hillside while
     // the LA expansion is off)
-    hills: [{ x: 262, z: -1500, r: 150, h: 32 }]
+    hills: [{ x: 262, z: -1500, r: 150, h: 32 }, { x: -292, z: -296, r: 115, h: 24 }]   // (the second: the rocky knoll the quarry cuts into)
   },
   // Town (unchanged): the buildings and the streets between them; Kelo-1 doesn't build here
   town: { minX: -24.5, maxX: 19, minZ: -20.5, maxZ: 7.8 },

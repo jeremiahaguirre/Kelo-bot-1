@@ -25,7 +25,10 @@ const SITE = {
     eastFoot: 660,                     // low hills past the farm (x)
     footGrade: 1 / 7,                  // the foothills' grade
     footDepth: 150,                    // how far in they stay foothills before the mountains
-    mountainK: 0.16                    // the mountains' extra rise past that (about 1:3 at first, capped)
+    mountainK: 0.16,                   // the mountains' extra rise past that (about 1:3 at first, capped)
+    // Single hills: the one east of the runway's approach holds the tunnel portal (a plain hillside while
+    // the LA expansion is off)
+    hills: [{ x: 262, z: -1500, r: 150, h: 32 }]
   },
   // Town (unchanged): the buildings and the streets between them; Kelo-1 doesn't build here
   town: { minX: -24.5, maxX: 19, minZ: -20.5, maxZ: 7.8 },
@@ -95,8 +98,8 @@ const SITE = {
   // tunnel portal and the level crossing exist only while the expansion is on.
   railCorridor: {
     w: 14,
-    pts: [[116, -16], [116, -160], [150, -250], [152, -1500]],
-    portal: { x: 152, z: -1500 },
+    pts: [[116, -16], [116, -160], [150, -250], [152, -1400], [176, -1462]],
+    portal: { x: 176, z: -1462, ry: 0.38 },
     platform: { x: 116, z: -128, len: 70 },  // the north station's platform, east of the north yard
     laStop: { x: 116, z: -34 },              // the LA stop beside the campus
     crossing: { x: 116, z: -12 }             // where it crosses the east road

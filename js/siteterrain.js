@@ -56,9 +56,12 @@ function siteNaturalHeight(x, z) {
       const ridges = (Math.sin(x * 0.045 + 0.6) * Math.cos(z * 0.04) * 0.6 + Math.abs(Math.sin(x * 0.11 + z * 0.07)) * 0.4 - 0.2)
         * Math.min(1, (rise + both) / 14) * 4.5;
       h += rise + both + ridges;
+      // single hills (SITE.terrain.hills)
+      for (const H of T.hills || []) { const d = Math.hypot(x - H.x, z - H.z) / H.r; if (d < 1) h += H.h * (1 - d * d) * (1 - d * d); }
       // Levelled pads, and the quarry's cut (js/quarry.js) once he has opened it
       h = sitePadHeight(x, z, h);
       if (typeof quarryCutAt === 'function') h -= quarryCutAt(x, z, h);
+      if (typeof railCutAt === 'function') h -= railCutAt(x, z, h);   // (the railway's cutting: only with the LA expansion, js/railway.js)
       // The lake: a gentle beach, then the bed drops away a few steps out (water at -0.18)
       if (z > L.shoreZ) {
         h -= (z - L.shoreZ) * 0.12;

@@ -19,7 +19,7 @@ const VEHICLE_TYPES = [
 const VEHICLE_YARD = { minX: 17.4, maxX: 32.2, minZ: -6.2, maxZ: 3.8 };
 const YARD_SLOTS = [[21.4, -4.6], [21.4, -1.2], [21.4, 2.2], [28.4, -4.6], [28.4, -1.2], [28.4, 2.2]];
 // Helicopters need room for their rotors: a helipad past the yard. Balloons launch from the meadow.
-const AIR_SLOTS = [[38.5, -2.0]];
+const AIR_SLOTS = [[SITE.helipad.x, SITE.helipad.z]];   // (map 2026: the helipad's own site, js/sitedata.js SITE.helipad; it was at 38.5, -2)
 // (map 2026: the balloon field is the open west meadow, js/sitedata.js SITE.balloonField; the spots it
 // had before, west of the Bean & Byte, are old: a balloon parked there moves to the field)
 const BALLOON_SLOTS = [[SITE.balloonField.x, SITE.balloonField.z]];

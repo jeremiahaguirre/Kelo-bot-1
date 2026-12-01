@@ -93,6 +93,11 @@ function siteMigrate() {
       }
       // --- Vehicles left where the new sites now stand, and Kelo-1 himself -----------------------------
       if (typeof plantSiteMoveTrucks === 'function') try { plantSiteMoveTrucks(); } catch (e) {}
+      // a helicopter (or any aircraft but a balloon) parked on the old helipad by the campus moves to the new one
+      (state.vehicles || []).forEach(v => {
+        const type = v && typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
+        if (type && type.mode === 'air' && !/balloon/i.test(v.name) && Math.hypot(v.x - 38.5, v.z + 2.0) < 6) { v.x = SITE.helipad.x; v.z = SITE.helipad.z; r.moved.helicopter = true; }
+      });
       if (typeof reparkOldVehicles === 'function') try { reparkOldVehicles(); } catch (e) {}
       (state.vehicles || []).forEach(v => {
         if (!v || !Number.isFinite(v.x)) return;

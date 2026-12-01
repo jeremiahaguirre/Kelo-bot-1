@@ -387,7 +387,29 @@ function lookUpdateFinal() {
 // scree and rock with height, sand along the lake by height, darker wet sand at the waterline, and
 // soft shadows of the clouds drifting by.
 const LOOK_GROUND_U = { keloTime: { value: 0 }, keloCloudAmt: { value: 0 }, keloWind: { value: new THREE.Vector2(1, 0.3) },
-  keloRockN: { value: null }, keloGroundN: { value: null } };
+  keloRockN: { value: null }, keloGroundN: { value: null },
+  keloHMap: { value: null }, keloHBox: { value: new THREE.Vector4(-160, -220, 350, 330) }, keloSunW: { value: new THREE.Vector3(0, 1, 0) }, keloHShadow: { value: 0 } };
+// Long shadows of the land itself (Medium, High): the ground's heights round the valley are baked once
+// into a small texture, and the terrain shader looks toward the sun through it, so at golden hour the
+// mountains shade the valley far past the sun's shadow map.
+const LOOK_HMAP_N = 256;
+function lookBakeHeights() {
+      if (LOOK_GROUND_U.keloHMap.value || typeof getAnalyticalGroundHeight !== 'function') return;
+      const B = LOOK_GROUND_U.keloHBox.value, N = LOOK_HMAP_N, data = new Uint16Array(N * N);
+      let j = 0;
+      const step = () => {
+        const until = performance.now() + 8;
+        for (; j < N && performance.now() < until; j++) {
+          const z = B.y + (j + 0.5) / N * B.w;
+          for (let i = 0; i < N; i++) data[j * N + i] = THREE.DataUtils.toHalfFloat(getAnalyticalGroundHeight(B.x + (i + 0.5) / N * B.z, z));
+        }
+        if (j < N) { setTimeout(step, 30); return; }
+        const t = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.HalfFloatType);
+        t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+        LOOK_GROUND_U.keloHMap.value = t;
+      };
+      step();
+    }
 // Relief maps for rock (wrapped round cliffs from three sides) and for bare ground: original tileable
 // normal maps made for the game (assets/textures/terrain/rock_n.webp, ground_n.webp; scratch script in
 // the qa results). Medium and High.
@@ -413,7 +435,7 @@ function lookTerrainNormals() {
           Object.assign(shader.uniforms, LOOK_GROUND_U);
           const L = LOOK.ground, f = (v) => v.toFixed(3);
           shader.fragmentShader = shader.fragmentShader
-            .replace('vec3 keloTex( sampler2D m, vec2 uv )', `uniform float keloTime; uniform float keloCloudAmt; uniform vec2 keloWind; uniform sampler2D keloRockN; uniform sampler2D keloGroundN;
+            .replace('vec3 keloTex( sampler2D m, vec2 uv )', `uniform float keloTime; uniform float keloCloudAmt; uniform vec2 keloWind; uniform sampler2D keloRockN; uniform sampler2D keloGroundN; uniform sampler2D keloHMap; uniform vec4 keloHBox; uniform vec3 keloSunW; uniform float keloHShadow;
 float keloHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float keloNoise( vec2 p ) {
 	vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
@@ -493,6 +515,24 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 			kP += vec3( ng.x, 0.0, ng.y ) * kGd * ${f(L.groundNStrength)} * ( 1.0 - smoothstep( 20.0, 60.0, length( vViewPosition ) ) );
 		}
 		normal = normalize( normal + mat3( viewMatrix ) * kP );
+	}
+	#endif`)
+            .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+	#if KELO_BLEND > 0
+	if ( keloHShadow > 0.001 && keloSunW.y > 0.0 ) {
+		// march toward the sun over the baked heights; soft where the ray only just clears a ridge
+		float kSh = 1.0, kT = 1.5;
+		for ( int i = 0; i < 14; i ++ ) {
+			vec3 kQ = vKeloW + keloSunW * kT;
+			vec2 kH = ( kQ.xz - keloHBox.xy ) / keloHBox.zw;
+			if ( kH.x < 0.0 || kH.y < 0.0 || kH.x > 1.0 || kH.y > 1.0 ) break;
+			float kGap = kQ.y - texture2D( keloHMap, kH ).r;
+			kSh = min( kSh, smoothstep( -0.6, 1.2 + kT * 0.04, kGap ) );
+			kT *= 1.42;
+		}
+		// near the camera the sun's own shadow map does this (with trees and buildings)
+		kSh = mix( 1.0, kSh, keloHShadow * smoothstep( 18.0, 40.0, length( vViewPosition ) ) );
+		reflectedLight.directDiffuse *= kSh; reflectedLight.directSpecular *= kSh;
 	}
 	#endif`)
             // the derivative bump turns to pixel noise far away: fade it out with distance
@@ -621,6 +661,8 @@ function lookFrame(now) {
       lookUpdateFinal();
       const s = SKY_STATE, q = graphics();
       LOOK_GROUND_U.keloTime.value = lookTime;
+      LOOK_GROUND_U.keloSunW.value.copy(s.sunDir);
+      LOOK_GROUND_U.keloHShadow.value = LOOK_GROUND_U.keloHMap.value && q.groundBlend > 0 ? 1 : 0;
       // Clouds painted into the sky dome (three's Sky, lit by its own sun): Medium and High
       if (typeof skyMesh !== 'undefined' && skyMesh && skyMesh.material.uniforms.cloudCoverage) {
         const su = skyMesh.material.uniforms, C = LOOK.skyClouds;
@@ -640,6 +682,7 @@ function lookFrame(now) {
 
 function lookAfterWorldReady() {
       if (typeof keloEveryFrame === 'function') keloEveryFrame(lookFrame);
+      setTimeout(lookBakeHeights, 3000);
       lookApplyLevelExtras();
     }
 

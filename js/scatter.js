@@ -87,6 +87,8 @@ function scatHash(n, k) { const s = Math.sin(n * 91.7 + k * 47.3) * 43758.5453; 
         const origFir = buildNaturalFir;
         buildNaturalFir = function () {
           const tree = origFir.apply(this, arguments);
+          scatFirCards(tree, naturalTreeMaterials());
+          (scatFirMats || []).forEach(m => { if (!m.userData.scatSway) { m.userData.scatSway = true; m.onBeforeCompile = scatCardShader; m.needsUpdate = true; } });
           scatJoinByMaterial(tree, null);
           scatVaryTree(tree, 0.9, 1.12, 0.035);
           return tree;
@@ -181,6 +183,86 @@ function scatLeafCards(tree, M) {
         c.geometry.dispose();
         c.geometry = geo;
         c.material = byLeaf.get(c.material);
+      });
+    }
+// Firs: each tier's cone shrinks to a dark core and gets a skirt of drooping needle-branch cards
+// (alpha-cut, painted twig with needles), so the outline is feathery instead of a stack of cones.
+let scatFirMats = null, scatFirTex = null;
+function scatFirBranchTexture() {
+      if (scatFirTex) return scatFirTex;
+      const W = 128, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      const g = cv.getContext('2d');
+      let seed = 11; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      g.lineCap = 'round';
+      // the twig runs from the bottom (trunk end) to the top (tip); needles splay to both sides
+      const twig = (x0, y0, x1, y1, len, n) => {
+        for (let i = 0; i < n; i++) {
+          const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, l = len * (1 - t * 0.6);
+          [-1, 1].forEach(side => {
+            const a = -Math.PI / 2 + side * (0.9 + r() * 0.35), sh = 150 + Math.floor(r() * 100);
+            g.strokeStyle = `rgb(${Math.round(sh * 0.86)},${sh},${Math.round(sh * 0.82)})`; g.lineWidth = 1.6;
+            g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l * 0.6); g.stroke();
+          });
+        }
+        g.strokeStyle = 'rgb(120,105,80)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      };
+      twig(W / 2, H - 4, W / 2, 8, W * 0.42, 46);
+      for (let k = 0; k < 5; k++) { const y = H - 40 - k * 40; twig(W / 2, y, W / 2 + (k % 2 ? 1 : -1) * W * 0.28, y - 50, W * 0.2, 12); }
+      scatFirTex = new THREE.CanvasTexture(cv);
+      scatFirTex.anisotropy = 4;
+      return scatFirTex;
+    }
+function scatFirCards(tree, M) {
+      if (!scatFirMats) {
+        const tex = scatFirBranchTexture();
+        scatFirMats = M.needles.map(m => {
+          const c = m.clone();
+          c.map = tex; c.bumpMap = null; c.alphaTest = 0.4; c.side = THREE.DoubleSide; c.roughness = 0.8;
+          c.color.multiplyScalar(1.25);
+          c.userData.scatCard = true; delete c.userData.scatSway; delete c.userData.baseColor;
+          return c;
+        });
+      }
+      const byMat = new Map(M.needles.map((m, i) => [m, scatFirMats[i]]));
+      const cones = tree.children.filter(c => c.isMesh && byMat.has(c.material) && c.geometry.parameters);
+      if (!cones.length) return;
+      let top = 0; cones.forEach(c => { top = Math.max(top, c.position.y + c.geometry.parameters.height / 2); });
+      let seed = (scatTreeCount + 1) * 4241 + 7;
+      const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      cones.forEach(c => {
+        const R = c.geometry.parameters.radius, Hc = c.geometry.parameters.height, mat = byMat.get(c.material);
+        const n = Math.round(9 + 16 * R);
+        const pos = [], nor = [], uv = [], sway = [], idx = [];
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * Math.PI * 2 + rnd() * 0.5, ca = Math.cos(a), sa = Math.sin(a);
+          // from near the trunk, high on the tier, out and down to past the cone's rim
+          const y0 = Hc * (0.25 + rnd() * 0.2), y1 = -Hc * (0.45 + rnd() * 0.15), r0 = R * 0.12, r1 = R * (1.0 + rnd() * 0.18);
+          const w = R * (0.42 + rnd() * 0.12);
+          const tx = -sa * w, tz = ca * w; // across the branch, horizontal
+          const base = pos.length / 3;
+          const pts = [[r0, y0, -1], [r0, y0, 1], [r1, y1, 1], [r1, y1, -1]];
+          pts.forEach(([rr, yy, side], j) => {
+            const x = ca * rr + tx * side * (j < 2 ? 0.35 : 1), z = sa * rr + tz * side * (j < 2 ? 0.35 : 1);
+            pos.push(x, yy, z);
+            const nn = new THREE.Vector3(ca, 0.9, sa).normalize();
+            nor.push(nn.x, nn.y, nn.z);
+            uv.push(side < 0 ? 0 : 1, j < 2 ? 0 : 1);
+            const u = Math.max(0, Math.min(1, (c.position.y + yy) / top)); sway.push(u * u * 0.6);
+          });
+          idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setAttribute('keloSway', new THREE.Float32BufferAttribute(sway, 1));
+        geo.setIndex(idx);
+        const skirt = new THREE.Mesh(geo, mat);
+        skirt.position.copy(c.position); skirt.rotation.copy(c.rotation);
+        skirt.castShadow = true;
+        tree.add(skirt);
+        // the cone stays as a slimmer, darker core
+        c.geometry.scale(0.72, 0.92, 0.72);
       });
     }
 // The cards sway like the old crowns, and light coming through the leaves from behind glows a little

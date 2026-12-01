@@ -132,6 +132,7 @@ function laBuildPier(W) {
         [-1, 1].forEach(sd => laBox(gd, 0.08, 0.9, 1.6, col, sd * 0.98, -hang + 0.5, 0));
         laBox(gd, 2.2, 0.12, 1.8, col, 0, -0.35, 0);
         laBox(gd, 1.6, 0.1, 0.5, M.white, 0, -hang + 0.12 + 0.55, -0.5);
+        laMergeStatic(gd);
         g.add(gd);
         gondolas.push(gd);
       }
@@ -184,6 +185,7 @@ function laBuildPier(W) {
         const body = new THREE.Group(); body.position.y = 1.2;
         laBox(body, 0.4, 0.5, 1.2, horseMat[i % 3], 0, 0, 0); laBox(body, 0.3, 0.6, 0.3, horseMat[i % 3], 0, 0.4, 0.55); laBox(body, 0.25, 0.25, 0.45, horseMat[i % 3], 0, 0.7, 0.75);
         [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a2, b]) => laBox(body, 0.1, 0.6, 0.1, horseMat[i % 3], a2 * 0.13, -0.5, b * 0.45));
+        laMergeStatic(body);
         h.add(body); spin.add(h); horses.push(body);
       }
       g.add(spin);

@@ -26,6 +26,8 @@ function laCarModel(color, opts = {}) {
       else { laBox(g, 4.0, 0.95, Wd - 0.25, body, -0.2, 1.95, 0); laBox(g, 4.1, 0.65, Wd - 0.2, glass, -0.2, 1.95, 0, { shadow: false }); }
       [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([a, b]) => laCyl(g, 0.55, 0.55, 0.45, dark, a * (L / 2 - 1.3), 0.55, b * (Wd / 2 - 0.1), 14, { rx: Math.PI / 2 }));
       laBox(g, 0.06, 0.25, 0.5, laShopLampMat(), L / 2, 1.2, 0.9, { shadow: false }); laBox(g, 0.06, 0.25, 0.5, laShopLampMat(), L / 2, 1.2, -0.9, { shadow: false });
+      // (one mesh per material: a car is a handful of draw calls)
+      laMergeStatic(g);
       return g;
     }
 

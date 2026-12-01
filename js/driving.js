@@ -65,7 +65,7 @@ function drvTerrainKeyNow() {
       const E = state.worldEdits || [];
       let s = E.length;
       for (const e of E) s += (e.grade ? (e.grade.done || 0) + 1 : 0) + (e.blast ? 7 : 0) + (e.cut ? 3 : 0);
-      return String(s);
+      return String(s) + ':' + (typeof earthVersion !== 'undefined' ? Math.floor(earthVersion / 40) : 0);
     }
 let drvKeyAt = 0, drvKeyLast = '';
 function drvTerrain() {

@@ -288,7 +288,7 @@ function updateVehicles(t) {
 //    pace toward wherever the code puts them, instead of jumping;
 //  - rotors and propellers spool up when he flies and wind down after he lands.
 const vehicleRideStates = new WeakMap();
-const HYDRAULIC_PARTS = [['bed', 'rotation', 'z', 0.9], ['boom', 'rotation', 'z', 0.8], ['house', 'rotation', 'y', 1.2], ['mast', 'rotation', 'z', 0.5], ['carriage', 'position', 'y', 0.9]];
+const HYDRAULIC_PARTS = [['bed', 'rotation', 'z', 0.9], ['boom', 'rotation', 'z', 0.8], ['stick', 'rotation', 'z', 1.0], ['bucket', 'rotation', 'z', 1.6], ['house', 'rotation', 'y', 1.2], ['mast', 'rotation', 'z', 0.5], ['carriage', 'position', 'y', 0.9]];
 let vehicleRideLastNow = 0;
 
 function vehicleRideStateFor(m) {
@@ -570,12 +570,16 @@ async function haulDirt(site) {
       const exMesh = vehicleMeshes[excavator.id];
       const amount = Math.min(site.dirt - 1, 4);
       for (let i = 0; i < 4; i++) {
-        if (exMesh && exMesh.userData.house) {
+        if (exMesh && exMesh.userData.house && typeof excavatorCycle === 'function') {
+          // A whole bucketful: reach into the pile, curl, lift, swing over the truck's box, dump (js/earthworks.js)
+          const tm = vehicleMeshes[truck.id];
+          await excavatorCycle(excavator, { x: pile.x, z: pile.z }, { x: tm ? tm.position.x : truck.x, z: tm ? tm.position.z : truck.z, truck }, 0.5, true);
+        } else if (exMesh && exMesh.userData.house) {
           // Turn the house toward the pile, dip the boom, then swing over the truck bed
           exMesh.userData.house.rotation.y = i % 2 ? 1.2 : -0.3;
           exMesh.userData.boom.rotation.z = i % 2 ? 0.95 : 0.35;
-        } else if (exMesh) exMesh.rotation.y = (excavator.rotY || 0) + (i % 2 ? 0.9 : -0.6);
-        await new Promise(r => setTimeout(r, 1100));
+          await new Promise(r => setTimeout(r, 1100));
+        } else if (exMesh) { exMesh.rotation.y = (excavator.rotY || 0) + (i % 2 ? 0.9 : -0.6); await new Promise(r => setTimeout(r, 1100)); }
         site.dirt = Math.max(1, Math.round((site.dirt - amount / 4) * 100) / 100);
         truck.load = (truck.load || 0) + amount / 4;
         if (typeof updateDirtPile3D === 'function') updateDirtPile3D(site);

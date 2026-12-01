@@ -152,8 +152,8 @@ function laCrowdTick(W, dt) {
             p.walking = !blocked;
           }
           if (p.wait > 0 || !p.path.length) p.walking = false;
-          // (a little to the right of the sidewalk's middle line, so two passing don't meet head on)
-          const side = 0.55 * ((i % 2) ? 1 : -1);
+          // (keep to the right of the sidewalk's middle line, so two passing never meet head on)
+          const side = -0.6;
           p.root.position.set(p.pos.x + Math.cos(p.yaw) * side, p.pos.y, p.pos.z - Math.sin(p.yaw) * side);
           p.root.rotation.y = p.yaw;
           const want = p.walking ? 1 : 0;

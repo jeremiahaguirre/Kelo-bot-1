@@ -1,16 +1,17 @@
 // Kelo-bot-1 — js/machinepark.js
 // Loaded after boarding.js. Room for the real-size heavy machines (js/heavymodels.js: an 8 m truck, a 9 m
 // grader...), which no longer fit the old bays (the vehicle yard's are 3.4 units apart, the plant row's 4):
-//   - Two wide work bays in the vehicle yard for the dump truck and the excavator (they work in the valley
-//     most): side by side 5.3 units apart, the truck nose east, the excavator nose west, so both doors (on the
-//     driver's left) open into the gap between them, away from the slope behind the yard.
+//   - A wide work bay in the vehicle yard for the dump truck (it hauls in the valley most), nose east. The
+//     excavator parks in the Machine Park: with its boom it is 11 units long, too long to turn between the
+//     yard's slope and a second bay (the yard is not levelled: the ground there only falls 0.5 units to the
+//     helipad, so levelling gains no room, and the helipad stays as it is). Its second bay is kept free.
 //   - The Machine Park in the north yard: two rows of bays 6.4 units apart for the road machines (dozer,
 //     grader, rollers, paver, the mixer), noses south toward the apron (they drive straight out), inside the route planner's grid (x <= 86): three bays
 //     on the North Apron's north side (x 64-86) and two west of the taxiway reserve (x -2..12). The apron and
 //     the open yard are in front of them to turn in. Overflow for the yard bays too.
 //   - Small vehicles keep the old yard bays, except one that a parked heavy machine now covers.
-//   - Parked machines are solid for him on foot (round obstacles along each one, rebuilt when one moves or
-//     when he gets in), so he walks round them to the door, never through them.
+//   - Parked machines are solid for him on foot (a turned box over each body, plus the bucket where it meets
+//     the ground; rebuilt when one moves or when he gets in), so he walks round them to the door.
 //   - Old saves: a heavy machine left on an old bay is moved to its new bay once (state.machineParkV).
 
 const MACHINE_PARK = [{ x0: 63, x1: 85, z0: -171, z1: -151 }, { x0: -3, x1: 12, z0: -171, z1: -151 }];
@@ -18,11 +19,10 @@ const MACHINE_PARK_BAYS = [[67, -161, -Math.PI / 2], [73.4, -161, -Math.PI / 2],
 // (the truck's door, on its left, faces the gap between the two; so does the excavator's, its nose the other way)
 const YARD_HEAVY_BAYS = [[25.6, 0.9, 0], [25.6, -4.4, Math.PI]];
 const PARK_HEAVY = new Set(['truck', 'excavator', 'dozer', 'grader', 'soilroller', 'tandemroller', 'paver', 'mixer']);
-const PARK_VALLEY = new Set(['truck', 'excavator']);
+const PARK_VALLEY = new Set(['truck']);
 
 function parkBaysFor(kind) {
       if (kind === 'truck') return [YARD_HEAVY_BAYS[0], ...MACHINE_PARK_BAYS];
-      if (kind === 'excavator') return [YARD_HEAVY_BAYS[1], ...MACHINE_PARK_BAYS];
       return MACHINE_PARK_BAYS;
     }
 // The footprint a parked heavy machine covers (for keeping small vehicles' bays clear)
@@ -60,16 +60,18 @@ if (typeof registerVehicle === 'function') {
 }
 // Old saves: heavy machines on old bays go to their new ones (once)
 function parkMoveOld() {
-      if (!state.vehicles || state.machineParkV === 3) return;
+      if (!state.vehicles || state.machineParkV === 4) return;
       const oldSpots = [[26.5, 0.6], [26.5, -4.6], ...(typeof YARD_SLOTS !== 'undefined' ? YARD_SLOTS : []), ...((typeof rwParkingSlots === 'function' && rwParkingSlots()) || [])];
       state.vehicles.forEach(v => {
         if (!PARK_HEAVY.has(v.kind)) return;
-        if (!oldSpots.some(([x, z]) => Math.hypot(v.x - x, v.z - z) < 0.6)) return;
+        // (v3 parked the excavator in the yard's second bay: it now lives in the Machine Park)
+        const spots = v.kind === 'excavator' ? [...oldSpots, YARD_HEAVY_BAYS[1]] : oldSpots;
+        if (!spots.some(([x, z]) => Math.hypot(v.x - x, v.z - z) < 0.6)) return;
         const used = new Set(state.vehicles.filter(o => o !== v).map(o => `${o.x},${o.z}`));
         const bay = parkBaysFor(v.kind).find(([x, z]) => !used.has(`${x},${z}`));
         if (bay) Object.assign(v, { x: bay[0], z: bay[1], rotY: bay[2] });
       });
-      state.machineParkV = 3;
+      state.machineParkV = 4;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
     }
 window.addEventListener('DOMContentLoaded', () => { setTimeout(() => { try { parkMoveOld(); } catch (e) { console.warn('machinepark:', e); } }, 50); });
@@ -82,6 +84,36 @@ if (typeof inParkingArea === 'function') {
 }
 
 // --- Parked machines are solid on foot ------------------------------------------------------------------
+// One turned box over each machine's body (tracks/wheels, house, cab, blade or bed), from its drawn parts with
+// the boom arm left out. The excavator's boom at rest is high enough to walk under (parkBody measures its
+// underside), so only where the bucket meets the ground is solid (a round obstacle there); a boom that is too
+// low counts as body.
+const parkBodies = {};
+function parkBody(v, m) {
+      if (parkBodies[v.id]) return parkBodies[v.id];
+      const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true);
+      const arm = m.userData && m.userData.boom, inArm = o => { for (let q = o; q && q !== m; q = q.parent) if (q === arm) return true; return false; };
+      const body = new THREE.Box3(), boom = new THREE.Box3(), tmp = new THREE.Box3();
+      m.traverse(o => {
+        if (!o.isMesh || !o.visible || o.name === 'cab' || (o.parent && o.parent.name === 'cab')) return;
+        (inArm(o) ? boom : body).expandByObject(o);
+      });
+      let bucket = null, clear = null;
+      if (arm && !boom.isEmpty()) {
+        // the boom's lowest point beyond the body, and where the bucket stands
+        clear = boom.min.y - m.position.y;
+        const bk = m.userData.bucket;
+        if (bk) { tmp.setFromObject(bk); bucket = { lx: (tmp.min.x + tmp.max.x) / 2 - m.position.x, r: Math.max(0.6, (tmp.max.x - tmp.min.x) / 2 + 0.3), low: tmp.min.y - m.position.y };
+          // the arm between the body and the bucket: its underside over the gap
+          const gap = new THREE.Box3(); m.traverse(o => { if (o.isMesh && inArm(o) && !(bk && (o === bk || o.parent === bk))) { tmp.setFromObject(o); if (tmp.min.x > body.max.x - 0.1) gap.union(tmp); } });
+          clear = gap.isEmpty() ? null : gap.min.y - m.position.y; }
+      }
+      m.rotation.y = r; m.updateMatrixWorld(true);
+      const d = typeof drvSize === 'function' ? drvSize(v, m) : { half: 1.5 };
+      // (Kelo stands about 2.2 units tall: a boom whose underside is lower than that is body)
+      if (clear !== null && clear < 2.4) body.union(boom);
+      return (parkBodies[v.id] = { cx: (body.min.x + body.max.x) / 2 - m.position.x, len: body.max.x - body.min.x, half: d.half, bucket: clear !== null && clear >= 2.4 ? bucket : null, clear });
+    }
 let parkObs = [], parkObsKey = '';
 function parkObstaclesFrame() {
       if (!state.vehicles || typeof worldObstacles === 'undefined' || typeof vehicleMeshes === 'undefined') return;
@@ -91,13 +123,9 @@ function parkObstaclesFrame() {
       parkObsKey = key;
       if (parkObs.length) { worldObstacles = worldObstacles.filter(o => !o.parkedMachine); parkObs = []; }
       list.forEach(v => {
-        const m = vehicleMeshes[v.id], d = typeof drvSize === 'function' ? drvSize(v, m) : { len: 6, half: 1.5, cx: 0 };
-        const a = v.rotY || 0, fx = Math.cos(a), fz = -Math.sin(a), n = Math.max(2, Math.ceil(d.len / (d.half * 1.6)));
-        for (let i = 0; i < n; i++) {
-          const s = d.cx - d.len / 2 + d.half * 0.9 + (d.len - d.half * 1.8) * (n > 1 ? i / (n - 1) : 0.5);
-          const o = { x: v.x + fx * s, z: v.z + fz * s, r: d.half * 0.95, parkedMachine: v.id };
-          parkObs.push(o);
-        }
+        const b = parkBody(v, vehicleMeshes[v.id]), a = v.rotY || 0, fx = Math.cos(a), fz = -Math.sin(a);
+        parkObs.push(obstacleBox(v.x + fx * b.cx, v.z + fz * b.cx, b.len / 2, b.half, { rot: a, parkedMachine: v.id }));
+        if (b.bucket) parkObs.push({ x: v.x + fx * b.bucket.lx, z: v.z + fz * b.bucket.lx, r: b.bucket.r, parkedMachine: v.id });
       });
       if (parkObs.length) addObstacle(parkObs); else obstacleVersion++;
     }

@@ -209,6 +209,9 @@ function laShowRoomOf(shop, inside) {
       const r = (laWorld.roofs || []).find(x => x.group === (shop.g || shop.frame));
       if (r) { r.roof.visible = !inside; if (r.frontExtra) r.frontExtra.visible = !inside; }
       laWorld.inside = inside ? shop.id : null;
+      // the follow view looks down into the room while he is in it, then hands back to the usual view
+      laTrip.room = inside ? shop : null;
+      if (!inside) { laTrip.camCur = null; if (typeof exploreSyncFromCamera === 'function' && typeof exploreCam !== 'undefined' && exploreCam.ready) try { exploreSyncFromCamera(); } catch (e) {} }
       if (typeof laInteriorLight === 'function') laInteriorLight(inside ? shop : null);
     }
 

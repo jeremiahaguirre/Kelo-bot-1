@@ -24,7 +24,7 @@ function laWS(px, py, y = 0) { const p = laSheet(px, py); return laW(p.x, p.z, y
 // Where things are, in sheet pixels (C-102)
 const LA_PLAN = {
   shore: 270, sandEnd: 345,                       // the waterline and the top of the beach (px x)
-  hillsFoot: 292,                                 // the hills rise north of here (px y)
+  hillsFoot: 160,                                 // the hills rise north of here (px y), behind the shops
   station: { trackA: 1775, trackB: 1858, platformW: [1742, 1762], island: [1790, 1843], y0: 880, y1: 1168, hall: [1668, 1738, 1000, 1110] },
   portal: { px: 1882, py: 1430 }
 };
@@ -43,7 +43,7 @@ function laGroundLocal(x, z) {
       // the hills (north)
       if (py < LA_PLAN.hillsFoot) {
         const d = (LA_PLAN.hillsFoot - py) * LA_K;
-        y += Math.min(26, d * 0.42 + Math.max(0, d - 20) * 0.25) * (0.85 + 0.15 * Math.sin(px * 0.012) * Math.cos(py * 0.02));
+        y += Math.min(30, d * 0.75 + Math.max(0, d - 12) * 0.3) * (0.85 + 0.15 * Math.sin(px * 0.012) * Math.cos(py * 0.02));
       }
       // the rail cutting
       const c = laCuttingAt(px, py);
@@ -103,7 +103,7 @@ function laBuildWorld() {
       const floors = new THREE.Group();
       floors.name = 'la-floors';
       floors.position.copy(group.position);
-      const W = { group, floors, parts: {}, ground: laGroundWorld, lights: [] };
+      const W = { group, floors, parts: {}, ground: laGroundWorld, lights: [], ticks: [] };
       const ext = { minX: laSheet(0, 0).x, maxX: laSheet(2000, 0).x, minZ: laSheet(0, 0).z, maxZ: laSheet(0, 1493).z };
       W.bounds = { minX: LA_ORIGIN.x + ext.minX, maxX: LA_ORIGIN.x + ext.maxX, minZ: LA_ORIGIN.z + ext.minZ, maxZ: LA_ORIGIN.z + ext.maxZ };
       laBuildGround(W, ext);

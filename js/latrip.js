@@ -324,6 +324,7 @@ async function laAlight(platformY, side) {
 // Everywhere else the game's own follow and explore views work (the LA ground and bounds are known).
 const laCamTmp = { p: new THREE.Vector3(), t: new THREE.Vector3() };
 function laCamFrame(dt) {
+      if (laTrip.room && state.cameraMode === 'follow') return laRoomCamFrame(dt);
       if (laTrip.cam !== 'ride' || !laTrip.train || state.cameraMode !== 'follow') return false;
       const seat = laTrip.seat, car = laTrip.train.cars[seat ? seat.car : 0];
       // (from the open side of the train, away from the platform)
@@ -336,6 +337,26 @@ function laCamFrame(dt) {
       const k = 1 - Math.exp(-6 * dt);
       laTrip.camCur.p.lerp(want, k);
       laTrip.camCur.t.lerp(look, k);
+      camera.position.copy(laTrip.camCur.p);
+      controls.target.copy(laTrip.camCur.t);
+      return true;
+    }
+// Inside a building in LA (follow view): from above its open roof and a little out in front, looking
+// down at him, so the room he is in is seen
+function laRoomCamFrame(dt) {
+      const r = laTrip.room, g = r.g || r.frame, k = indoorTrip.pos;
+      if (!g || !k) return false;
+      g.updateMatrixWorld(true);
+      const inv = laCamTmp.inv || (laCamTmp.inv = new THREE.Matrix4());
+      inv.copy(g.matrixWorld).invert();
+      const loc = laCamTmp.loc || (laCamTmp.loc = new THREE.Vector3());
+      loc.set(k.x, k.y, k.z).applyMatrix4(inv);
+      const want = g.localToWorld(laCamTmp.p.set(loc.x * 0.6, (r.camH || 15), loc.z + (r.camOut || 11)));
+      const look = laCamTmp.t.set(k.x, k.y + 1.0, k.z);
+      if (!laTrip.camCur) laTrip.camCur = { p: camera.position.clone(), t: controls.target.clone() };
+      const e = 1 - Math.exp(-4 * dt);
+      laTrip.camCur.p.lerp(want, e);
+      laTrip.camCur.t.lerp(look, e);
       camera.position.copy(laTrip.camCur.p);
       controls.target.copy(laTrip.camCur.t);
       return true;
@@ -380,7 +401,9 @@ function laShowLayers(inLA) {
       scene.traverse(o => {
         if (o.isDirectionalLight || o.isHemisphereLight || o.isAmbientLight || o === (typeof skyDome !== 'undefined' ? skyDome : null) || (o.isMesh && o.material && o.material.type === 'ShaderMaterial' && /sky/i.test(o.name || ''))) o.layers.enable(LA_LAYER);
       });
-      if (typeof skyDome !== 'undefined' && skyDome) skyDome.traverse(o => o.layers.enable(LA_LAYER));
+      // the sky (three's Sky, the old dome, stars, the moon, the clouds) is drawn over both worlds
+      [typeof skyDome !== 'undefined' ? skyDome : null, typeof skyMesh !== 'undefined' ? skyMesh : null, typeof starField !== 'undefined' ? starField : null,
+        typeof moonSprite !== 'undefined' ? moonSprite : null, typeof cloudGroup !== 'undefined' ? cloudGroup : null].forEach(o => { if (o && o.traverse) o.traverse(c => c.layers.enable(LA_LAYER)); });
       laKeloOnLayer();
       // the home map's pins and labels
       const pins = document.getElementById('poiContainer') || document.getElementById('poiLayer');
@@ -721,6 +744,7 @@ function laTripAbortHome(quiet) {
       const st = laTrip.station || (laUnlocked() ? laHomeStation() : null);
       laTrip.seat = null;
       laTrip.cam = null;
+      laTrip.room = null;
       laFade(false, '');
       laUnpackBag();
       if (laTrip.train) { laDisposeTrain(laTrip.train); laTrip.train = null; }
@@ -787,7 +811,7 @@ function laInstallHooks() {
       if (typeof exploreCameraUpdate === 'function') {
         const orig = exploreCameraUpdate;
         exploreCameraUpdate = function () {
-          if (laTrip.cam) {
+          if (laTrip.cam || laTrip.room) {
             const now = performance.now(), dt = laTrip.camLast ? Math.min(0.2, (now - laTrip.camLast) / 1000) : 1 / 60;
             laTrip.camLast = now;
             if (laCamFrame(dt)) return true;
@@ -833,6 +857,16 @@ function laInstallHooks() {
         'decideNextAction', 'directKeloToActivity', 'synthesizeUnboundedExperience', 'checkDeepWater'].forEach(pauseWhileAway);
       // and nothing else counts him free while the trip has him
       setInterval(() => { if (laTrip.busy || laIsAway()) state.isBusy = true; }, 400);
+      // LA's moving things (the wheel, the coaster, the crowds...) move in the frame that draws them
+      if (typeof keloEveryFrame === 'function') {
+        let last = 0;
+        keloEveryFrame(now => {
+          const dt = last ? Math.min(0.25, (now - last) / 1000) : 1 / 60;
+          last = now;
+          if (!laTrip.inLA || !laWorld || !laWorld.ticks) return;
+          for (const f of laWorld.ticks) { try { f(now / 1000, dt); } catch (e) { if (!f.failed) { f.failed = true; console.warn('LA tick', e); } } }
+        });
+      }
       // keep him on the LA layer as things are added to him (a carried thing, a new skin)
       setInterval(() => { if (laTrip.inLA) laKeloOnLayer(); }, 500);
     }

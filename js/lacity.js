@@ -247,7 +247,7 @@ function laBuildHills(W) {
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3();
       let k = 0;
       for (let i = 0; i < 2000 && k < n; i++) {
-        const px = 380 + ((i * 7919) % 1600), py = 20 + ((i * 104729) % 260);
+        const px = 380 + ((i * 7919) % 1600), py = 10 + ((i * 104729) % 150);
         if (py > LA_PLAN.hillsFoot - 10) continue;
         const p = laSheet(px, py), y = laGroundLocal(p.x, p.z), r = 0.6 + ((i * 31) % 10) / 10;
         q.setFromEuler(new THREE.Euler(0, i, 0));
@@ -356,6 +356,22 @@ function laNavBuild(W) {
       W.nav = N;
       W.navLines = sideLines;
       return N;
+    }
+
+// An extra walking line (the beach promenade, a pier deck...): nodes along the points, joined in order;
+// each end (and any point within `join` of an existing node) is joined to the nearest network node
+function laNavAddLine(W, pts, join = 9) {
+      const N = W.nav, list = [];
+      const link = (a, b) => { const d = Math.hypot(a.x - b.x, a.z - b.z); N.adj.get(a).push({ n: b, d }); N.adj.get(b).push({ n: a, d }); };
+      const old = N.nodes.slice();
+      pts.forEach((p, i) => { const n = { id: 'line' + N.nodes.length, x: p.x, z: p.z, y: p.y !== undefined ? p.y : LA_CURB }; N.nodes.push(n); N.adj.set(n, []); if (list.length) link(list[list.length - 1], n); list.push(n); });
+      list.forEach((n, i) => {
+        let best = null, bd = Infinity;
+        old.forEach(o => { const d = Math.hypot(o.x - n.x, o.z - n.z); if (d < bd) { bd = d; best = o; } });
+        if (best && (bd < join || ((i === 0 || i === list.length - 1) && bd < join * 2.5))) link(n, best);
+      });
+      W.navLines.push({ axis: 'free', list });
+      return list;
     }
 
 // A place's door joins the network: a node at the door, one on the nearest sidewalk line, and (if the

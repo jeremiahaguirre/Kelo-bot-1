@@ -93,6 +93,8 @@ const SITE = {
     { minX: -360, maxX: -160, minZ: -620, maxZ: -350 },
     { minX: 170, maxX: 330, minZ: -620, maxZ: -420 }
   ],
+  // The Trade Counter (LA expansion only): just west of town on West Road, its door facing the road (south)
+  tradeCounter: { x: -54, z: -24, w: 14, d: 10, door: { x: -54, z: -18.4 } },
   // Reserved for the LA expansion's railway (js/sitedata.js offLimits): always kept free of anything
   // he builds, plants, digs or parks, so turning the expansion on always fits. Rails, stations, the
   // tunnel portal and the level crossing exist only while the expansion is on.
@@ -153,7 +155,8 @@ function onRailCorridor(x, z, pad = 0) {
 // clear zone, the balloon field)?
 function onReservedSite(x, z, pad = 0) {
       const H = SITE.helipad, B = SITE.balloonField;
-      return siteInBox(SITE.plants, x, z, pad) || siteInBox(SITE.quarry, x, z, pad)
+      const T = SITE.tradeCounter;
+      return siteInBox(SITE.plants, x, z, pad) || siteInBox(SITE.quarry, x, z, pad) || siteInBox({ minX: T.x - T.w / 2 - 3, maxX: T.x + T.w / 2 + 3, minZ: T.z - T.d / 2 - 3, maxZ: T.z + T.d / 2 + 5 }, x, z, pad)
         || Math.hypot(x - H.x, z - H.z) < H.clear + pad || Math.hypot(x - B.x, z - B.z) < B.r + pad;
     }
 

@@ -50,7 +50,12 @@ function railCutAt(x, z, h) {
       return Math.max(0, h - allowed);
     }
 
-let railGroup = null, railShown = false, railLightMats = [];
+let railGroup = null, railShown = false, railLightMats = [], railTradeObstacle = null;
+// For the LA expansion (built on its own branch): where its pieces stand on the home map. Each returns
+// null while the expansion is off.
+function laHomeStationSpot() { if (!laExpansionOn()) return null; const P = SITE.railCorridor.laStop; return { x: P.x + RAIL_GAUGE / 2 + 2.6 * SITE.unitsPerMetre, z: P.z, platformY: (railProfile ? (railProfile.reduce((b, p) => (Math.abs(p.z - P.z) < Math.abs(b.z - P.z) ? p : b), railProfile[0])).y : 0) + 1.1, trackX: P.x, name: 'Valley Station (LA line)' }; }
+function laTunnelPortalSpot() { if (!laExpansionOn()) return null; const P = SITE.railCorridor.portal; return { x: P.x, z: P.z }; }
+function laTradeCounterSpot() { if (!laExpansionOn()) return null; const T = SITE.tradeCounter; return { x: T.door.x - 4.6, z: T.door.z + 1.6, inside: { x: T.x, z: T.z }, name: 'Trade Counter' }; }
 function railBuild3D() {
       if (typeof scene === 'undefined' || !scene) return;
       railRemove3D();
@@ -115,10 +120,25 @@ function railBuild3D() {
       };
       crossing(R.crossing.x, R.crossing.z);
       crossing(116, -112);
+      // The Trade Counter: a small shopfront west of town (its counter and trading are the LA expansion's)
+      {
+        const T = SITE.tradeCounter, y = gy(T.x, T.z), H = 3.4 * PU;
+        add(new THREE.BoxGeometry(T.w + 0.6, 0.4, T.d + 0.6), M.concrete, T.x, y + 0.2, T.z, 0, 'Trade Counter: base');
+        add(new THREE.BoxGeometry(T.w, H, T.d), std(0xe8dcc4, 0.85), T.x, y + 0.4 + H / 2, T.z, 0, 'Trade Counter');
+        add(new THREE.BoxGeometry(T.w + 1.2, 0.35, T.d + 1.2), M.canopy, T.x, y + 0.4 + H + 0.18, T.z, 0, 'Trade Counter: roof');
+        add(new THREE.BoxGeometry(T.w * 0.6, 2.2 * PU, 0.1), std(0x9ec5e8, 0.15, 0.3), T.x + 2, y + 0.4 + 1.3 * PU, T.z + T.d / 2 + 0.06, 0, 'Trade Counter: shop window');
+        add(new THREE.BoxGeometry(1.0 * PU, 2.2 * PU, 0.12), M.dark, T.door.x - 4.6, y + 0.4 + 1.1 * PU, T.z + T.d / 2 + 0.08, 0, 'Trade Counter: door');
+        add(new THREE.BoxGeometry(T.w + 1.2, 0.2, 2.4), std(0x2f6f4f, 0.7), T.x, y + 0.4 + 2.8 * PU, T.z + T.d / 2 + 1.1, 0, 'Trade Counter: awning');
+        if (typeof makeSignMesh === 'function') { const s = makeSignMesh('TRADE COUNTER', { bg: '#2f6f4f', fg: '#ffffff', width: 7.2, height: 1.1 }); s.position.set(T.x, y + 0.4 + H - 0.9, T.z + T.d / 2 + 0.12); railGroup.add(s); }
+        railTradeObstacle = { x: T.x, z: T.z, r: Math.max(T.w, T.d) / 2, tradeCounter: true };
+        if (typeof worldObstacles !== 'undefined') worldObstacles.push(railTradeObstacle);
+      }
       scene.add(railGroup);
       railShown = true;
     }
 function railRemove3D() {
+      if (railTradeObstacle && typeof worldObstacles !== 'undefined') worldObstacles = worldObstacles.filter(o => o !== railTradeObstacle);
+      railTradeObstacle = null;
       if (railGroup) { scene.remove(railGroup); railGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); railGroup = null; }
       railShown = false;
     }

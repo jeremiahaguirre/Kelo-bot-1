@@ -324,6 +324,14 @@ async function laAlight(platformY, side) {
 // Everywhere else the game's own follow and explore views work (the LA ground and bounds are known).
 const laCamTmp = { p: new THREE.Vector3(), t: new THREE.Vector3() };
 function laCamFrame(dt) {
+      if (laTrip.shot && state.cameraMode === 'follow') {
+        // a framed shot (the film set): eased to it
+        if (!laTrip.camCur) laTrip.camCur = { p: camera.position.clone(), t: controls.target.clone() };
+        const e = 1 - Math.exp(-3 * dt);
+        laTrip.camCur.p.lerp(laTrip.shot.pos, e); laTrip.camCur.t.lerp(laTrip.shot.look, e);
+        camera.position.copy(laTrip.camCur.p); controls.target.copy(laTrip.camCur.t);
+        return true;
+      }
       if (laTrip.room && state.cameraMode === 'follow') return laRoomCamFrame(dt);
       if (laTrip.cam !== 'ride' || !laTrip.train || state.cameraMode !== 'follow') return false;
       const seat = laTrip.seat, car = laTrip.train.cars[seat ? seat.car : 0];
@@ -811,7 +819,7 @@ function laInstallHooks() {
       if (typeof exploreCameraUpdate === 'function') {
         const orig = exploreCameraUpdate;
         exploreCameraUpdate = function () {
-          if (laTrip.cam || laTrip.room) {
+          if (laTrip.cam || laTrip.room || laTrip.shot) {
             const now = performance.now(), dt = laTrip.camLast ? Math.min(0.2, (now - laTrip.camLast) / 1000) : 1 / 60;
             laTrip.camLast = now;
             if (laCamFrame(dt)) return true;
@@ -855,6 +863,11 @@ function laInstallHooks() {
       };
       ['farmSimulate', 'pcSyncAll', 'agendaTick', 'goalsTick', 'runAutonomousLifeTick', 'runFamiliarRoutineTick', 'plantCareJobNow', 'runFreeQueue',
         'decideNextAction', 'directKeloToActivity', 'synthesizeUnboundedExperience', 'checkDeepWater'].forEach(pauseWhileAway);
+      // (the deep-water watcher runs on its own timer: on the train or in LA there is no lake under him)
+      if (typeof waterDepthAt === 'function') {
+        const orig = waterDepthAt;
+        waterDepthAt = function () { if (laIsAway() || (laTrip.busy && indoorTrip.active)) return -1; return orig.apply(this, arguments); };
+      }
       // and nothing else counts him free while the trip has him
       setInterval(() => { if (laTrip.busy || laIsAway()) state.isBusy = true; }, 400);
       // LA's moving things (the wheel, the coaster, the crowds...) move in the frame that draws them

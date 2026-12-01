@@ -896,7 +896,7 @@ function buildOuterLands3D() {
         // (map 2026: the forests on the west and north hillsides, SITE.forests, and scattered stands on
         // the higher hills; none on the runway field, its approach, the sites or the rail corridor)
         const boxes = SITE.forests, area = boxes.reduce((a, f) => a + (f.maxX - f.minX) * (f.maxZ - f.minZ), 0);
-        const firCap = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'high' ? 1000 : graphicsLevel === 'fast' ? 450 : 750;   // (by the chosen graphics level)
+        const firCap = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'high' ? 1000 : graphicsLevel === 'fast' ? 450 : 520;   // (by the chosen graphics level)
         for (let k = 0; k < 9000 && spots.length < firCap; k++) {
           let x, z;
           if (k % 4) {

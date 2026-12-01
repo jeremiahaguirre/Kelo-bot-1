@@ -51,13 +51,15 @@ const LOOK = {
 // Sunlight scattered by the air (Medium and High, from the depth buffer): a warm glow in the haze
 // around the sun. day / low = strength with a high / low sun; density per unit of distance.
 LOOK.scatter = { day: 0.35, low: 2.4, density: 0.0035 };
+// Clouds in the sky dome (three's Sky shader clouds; the game's own cloud puffs stay too)
+LOOK.skyClouds = { coverage: 0.34, overcast: 0.5, density: 0.45, scale: 0.00022, elevation: 0.55 };
 LOOK.ao = { radius: 1.3, falloff: 1.0, intensity: 2.0,
   high: { mode: 'Medium', halfRes: false }, balanced: { mode: 'Performance', halfRes: true } };
 
 // What each level turns on (merged into realism.js's GRAPHICS_LEVELS). Labels are what Settings shows.
 (function lookLevels() {
-      Object.assign(GRAPHICS_LEVELS.high, { label: 'High', ao: true, grade: true, shafts: true, bloom: true, mist: true, cloudShadows: true, groundBlend: 2, contactShadows: true, grassRadius: 24, flowers: true, airParticles: 260, townLife: 2, smoke: true, flags: true, normalDetail: true });
-      Object.assign(GRAPHICS_LEVELS.balanced, { label: 'Medium', ao: true, grade: true, shafts: false, bloom: true, mist: true, cloudShadows: true, groundBlend: 1, contactShadows: true, grassRadius: 15, flowers: true, airParticles: 140, townLife: 2, smoke: true, flags: true, normalDetail: true });
+      Object.assign(GRAPHICS_LEVELS.high, { label: 'High', ao: true, skyClouds: true, grade: true, shafts: true, bloom: true, mist: true, cloudShadows: true, groundBlend: 2, contactShadows: true, grassRadius: 24, flowers: true, airParticles: 260, townLife: 2, smoke: true, flags: true, normalDetail: true });
+      Object.assign(GRAPHICS_LEVELS.balanced, { label: 'Medium', ao: true, skyClouds: true, grade: true, shafts: false, bloom: true, mist: true, cloudShadows: true, groundBlend: 1, contactShadows: true, grassRadius: 15, flowers: true, airParticles: 140, townLife: 2, smoke: true, flags: true, normalDetail: true });
       Object.assign(GRAPHICS_LEVELS.fast, { label: 'Low', ao: false, grade: false, shafts: false, bloom: false, mist: true, cloudShadows: true, groundBlend: 0, contactShadows: true, grassRadius: 7, flowers: false, airParticles: 0, townLife: 1, smoke: true, flags: true, normalDetail: false });
     })();
 
@@ -504,6 +506,13 @@ function lookFrame(now) {
       lookUpdateFinal();
       const s = SKY_STATE, q = graphics();
       LOOK_GROUND_U.keloTime.value = lookTime;
+      // Clouds painted into the sky dome (three's Sky, lit by its own sun): Medium and High
+      if (typeof skyMesh !== 'undefined' && skyMesh && skyMesh.material.uniforms.cloudCoverage) {
+        const su = skyMesh.material.uniforms, C = LOOK.skyClouds;
+        su.cloudCoverage.value = q.skyClouds ? Math.min(0.95, C.coverage + C.overcast * (s.overcast || 0)) : 0;
+        su.cloudDensity.value = C.density; su.cloudScale.value = C.scale; su.cloudElevation.value = C.elevation;
+        su.time.value = lookTime;
+      }
       LOOK_WATER_U.lookSunDir.value.copy(s.sunDir);
       if (sunLight) LOOK_WATER_U.lookSunCol.value.copy(sunLight.color);
       LOOK_WATER_U.lookGlitter.value = s.sinElev > 0 ? (6 + 30 * s.dusk) * s.day * (1 - (s.overcast || 0)) * (q.groundBlend > 0 ? 1 : 0) : 0;

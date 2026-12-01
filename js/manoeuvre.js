@@ -157,6 +157,11 @@ function manConsider(from, route, to, force = false) {
       const w = route[0], off = Math.abs(manWrap(Math.atan2(w.x - from.x, w.z - from.z) - h));
       const inBay = typeof inParkingArea === 'function' && inParkingArea(from.x, from.z, 0);
       if (off < 0.6 && !inBay && !force) return;
+      // (nearly there: the plain driving finishes it; re-planning a manoeuvre each time the route is asked for
+      // near the goal only shuffled the machine back and forth)
+      let rest = 0, rx = from.x, rz = from.z;
+      for (const q of route) { rest += Math.hypot(q.x - rx, q.z - rz); rx = q.x; rz = q.z; }
+      if (rest < Math.max(4, me.len * 0.6) && !force) return;
       // a point on the route about one and a half lengths on, and the route's direction there
       const ahead = Math.max(8, me.len * 1.5);
       let ax = from.x, az = from.z, left = ahead, P = null, dirH = null;

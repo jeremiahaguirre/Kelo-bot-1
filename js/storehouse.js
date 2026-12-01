@@ -270,11 +270,11 @@ function buildStorehouse3D() {
       const ledMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, emissive: 0xf4f1e8, emissiveIntensity: 1.6, roughness: 0.4 });
       [-1.2, 1.2].forEach(x => {
         const led = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 1.8), ledMat);
-        led.position.set(x, wallH + 0.55, -0.2);
+        led.position.set(x, wallH - 0.12, -0.2);
         storehouseGroup.add(led);
         [-0.7, 0.7].forEach(z => {
-          const hang = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.6, 4), steel);
-          hang.position.set(x, wallH + 0.85, -0.2 + z);
+          const hang = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.2, 4), steel);
+          hang.position.set(x, wallH + 0.0, -0.2 + z);
           storehouseGroup.add(hang);
         });
       });
@@ -328,7 +328,7 @@ function buildStorehouse3D() {
       overflowGroup = new THREE.Group();
       storehouseGroup.add(shelfItemsGroup, overflowGroup);
       // Real board siding, painted trim and a steel roof (js/materials.js)
-      if (typeof dressBuilding === 'function') dressBuilding(storehouseGroup, [[barnRed, 'siding', 2], [trim, 'paintedwood'], [roofMat, 'metalroof', 2], [woodFloor, 'plaster', 3]]);
+      if (typeof dressBuilding === 'function') dressBuilding(storehouseGroup, [[barnRed, 'siding', 2], [trim, 'paintedwood'], [roofMat, 'metalroof', 2]]);
       scene.add(storehouseGroup);
       // Static parts joined per material (the shelves' contents, the roof, the hatch and the sign stay apart)
       if (typeof bldFinish === 'function') bldFinish(storehouseGroup, () => [shelfItemsGroup, overflowGroup, roof, hatch, sign]);

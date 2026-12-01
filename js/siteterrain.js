@@ -114,3 +114,57 @@ function siteWrapCloud(c) {
       if (p.x > x1) p.x = x0; else if (p.x < x0) p.x = x1;
       if (p.z > z1) p.z = z0; else if (p.z < z0) p.z = z1;
     }
+
+// --- Broadleaf clumps on the open meadows ---------------------------------------------------------
+// Seeded clumps of 3-8 broadleaf trees (and a few loners) across the valley floor and the lower
+// foothills, never on his roads, the works sites, the runway field, the rail corridor, the farm sites
+// (the farm clears its own land), the forests (firs there) or the island's own ground (its trees are
+// the choppable ones, js/scene.js). Instanced: one crown mesh and one trunk mesh, swaying on the GPU.
+function siteMeadowTreeSpots() {
+      const rng = typeof makeRng === 'function' ? makeRng('kelo1-meadow-trees-2026') : Math.random, V = SITE.valley, spots = [];
+      const ok = (x, z) => !islandContains(x, z, -6) && !inRectXZ(NORTH_PATCH, x, z, -4) && !siteInBox(SITE.northYard, x, z, 10)
+        && !onRunwayReserve(x, z, 12) && !(Math.abs(x - SITE.runway.centerX) < 160 && z < SITE.runway.maxZ)
+        && !onReservedSite(x, z, 8) && !onRailCorridor(x, z, 6) && !SITE.farmSites.some(f => siteInBox(f, x, z, 6))
+        && !SITE.forests.some(f => siteInBox(f, x, z)) && !(typeof onKeloRoad === 'function' && onKeloRoad(x, z, 4))
+        && z < SITE.lake.shoreZ - 4;
+      for (let c = 0; c < 70 && spots.length < 320; c++) {
+        const cx = V.minX + 40 + rng() * (V.maxX - V.minX - 80), cz = -700 + rng() * 690, n = rng() < 0.2 ? 1 : 3 + Math.floor(rng() * 6);
+        for (let k = 0; k < n; k++) {
+          const x = cx + (rng() - 0.5) * 26, z = cz + (rng() - 0.5) * 18;
+          if (!ok(x, z)) continue;
+          const y = getAnalyticalGroundHeight(x, z);
+          if (y < 0.1 || y > 26 || Math.abs(getAnalyticalGroundHeight(x + 2, z) - y) > 1.2) continue;
+          spots.push([x, y - 0.1, z, 1.4 + rng() * 1.3, rng() * 6.28, rng(), Math.floor(rng() * 3)]);
+        }
+      }
+      return spots;
+    }
+function buildMeadowTrees3D() {
+      if (typeof naturalTreeMaterials !== 'function' || typeof roughen !== 'function' || typeof joinGeometries !== 'function') return null;
+      const spots = siteMeadowTreeSpots();
+      if (!spots.length) return null;
+      const M = naturalTreeMaterials();
+      const lumps = [[0, 4.6, 0, 1.9], [1.1, 4.0, 0.4, 1.4], [-1.0, 4.1, -0.3, 1.5], [0.2, 5.4, -0.6, 1.3], [-0.4, 3.6, 0.9, 1.2]].map(([x, y, z, r], i) => {
+        const g = roughen(new THREE.IcosahedronGeometry(r, 1), 0.18, i * 5 + 3);
+        g.translate(x, y, z);
+        return g;
+      });
+      let crown = joinGeometries(lumps);
+      if (typeof markSway === 'function') crown = markSway(crown, -3, 3.7, 0.45);
+      const trunk = new THREE.CylinderGeometry(0.14, 0.26, 3.6, 6);
+      trunk.translate(0, 1.8, 0);
+      const crowns = new THREE.InstancedMesh(crown, M.leaves[1], spots.length), trunks = new THREE.InstancedMesh(trunk, M.bark, spots.length);
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
+      spots.forEach(([x, y, z, k, turn, shade], i) => {
+        q.setFromAxisAngle(up, turn);
+        m.compose(p.set(x, y, z), q, s.set(k, k * (0.85 + shade * 0.35), k));
+        crowns.setMatrixAt(i, m); trunks.setMatrixAt(i, m);
+        c.setRGB(0.8 + shade * 0.35, 0.88 + shade * 0.22, 0.78 + shade * 0.2);
+        crowns.setColorAt(i, c);
+      });
+      crowns.castShadow = trunks.castShadow = true;
+      crowns.receiveShadow = trunks.receiveShadow = true;
+      crowns.name = 'meadowTrees';
+      scene.add(crowns, trunks);
+      return crowns;
+    }

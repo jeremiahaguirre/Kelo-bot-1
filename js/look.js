@@ -666,10 +666,20 @@ function lookCopyPrev() {
       LOOK_WATER_U.lookPrevProj.value.copy(camera.projectionMatrix);
       LOOK_WATER_U.lookSSR.value = LOOK.water.strength[graphicsLevel] || 0;
     }
+// Map 2026: the haze thins as the camera climbs (a high view over the valley looks through less of
+// it). The time of day sets the base density (js/realism.js); this scales what it last set.
+const lookFog = { base: 0, applied: -1 };
+function lookFogForHeight() {
+      if (!scene || !scene.fog || !camera) return;
+      if (scene.fog.density !== lookFog.applied) lookFog.base = scene.fog.density;
+      const k = 1 / (1 + Math.max(0, camera.position.y - 30) / 90);
+      lookFog.applied = scene.fog.density = lookFog.base * k;
+    }
 (function lookHookRender() {
       const orig = renderWorld;
       renderWorld = function () {
         try { lookRoofApply(); } catch (e) {}
+        lookFogForHeight();
         orig.apply(this, arguments);
         if (postComposer && lookAOPass) lookCopyPrev();
         else LOOK_WATER_U.lookSSR.value = 0;

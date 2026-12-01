@@ -11,6 +11,10 @@ He must **discover** how his world works by himself. That covers:
 Everything he gets (tools, vehicles, seeds, materials) arrives **only** through his own requests at the Post Office, which the visitor gifts.
 He may change the world freely. He can never move or change the buildings, and he can't build new ones.
 
+## Modern heavy machines (branch `agent/vehicles2`)
+- js/heavykit.js + js/heavymodels.js load right after roadworks.js. Author in METRES; `hvParts().add(geo, matKey, x, y, z, rx, ry, rz)` scales by HV_U (1.6) and `.build(group)` merges one mesh per material. Material keys `kind:hex@top` (kinds paint, paintc, steel, iron, chrome, alu, rubber, black, seat, interior, glass, mirror, lamp, lens, atlas, decal); `@top` = height (units, in the part's own space) below which dirt builds up. `hvGrime` is an onBeforeCompile patch (triplanar noise, dirt low and on upward faces, wear on rounded edges).
+- Moving parts: dozer `blade` (pivots at the push-arm trunnions), grader `front` (articulation at x -0.375 m) + `blade` (moldboard, origin 0.28 m up), excavator `house`/`boom`/`stick`/`bucket`, truck `bed`/`loadMesh`. Rams (`hvRam`) are re-aimed by `hvFrame` when their parts move (list in the WeakMap `hvRamsOf`, not userData, so three can clone). Sprockets/rear axles carry `noSteer`.
+
 ## Cabs and the working motor grader (branch `agent/vehicles`)
 - js/cabs.js and js/grading.js load after farm2view.js. `CAB_SPECS[kind]` = { steer, ctrls, dials, screen, pedals }; `CAB_CTRL[id].get(m, v, rs)` returns the machine value a lever follows (rate -> deflection, hand to it). Seat-relative layout: eyes (0.1, 1.3, 0), shoulders (0.06, 0.83, +-0.33), +z is his right; keloLeftArm hangs on +z. `keloClipRideReach` is wrapped so a moving control takes that hand.
 - Grading: `e.grade = { v, m3, h0, h1, side, wr[24], done, cur }` on the road world edit; `gradeRaiseAt(x, z, base)` in scene.js groundAboveNatural. `rwPass` is wrapped: grader + stage 'graded' on a road -> `gradeRoadPasses`; other grader passes lower the blade (spread). `gradeWork` says which pass is live.

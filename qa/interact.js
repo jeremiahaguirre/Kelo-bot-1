@@ -6,6 +6,8 @@ const KINDS = [['truck', 'A dump truck'], ['excavator', 'An excavator'], ['dozer
 module.exports = async (page, h) => {
   const only = (process.env.ONLY || '').split(',').filter(Boolean);
   await h.ev(() => { trySetHour(11.5); state.isPracticing = true; const st = document.createElement('style'); st.textContent = 'body *:not(canvas){visibility:hidden !important} canvas{visibility:visible !important}'; document.head.appendChild(st); });
+  // (software rendering runs a few frames a second: the game's arrival timeouts are stretched x8, as in qa routes.js)
+  await h.ev(() => { if (!window.__wf) { window.__wf = waitForArrival; waitForArrival = (ms, ...a) => window.__wf((ms || 60000) * 8, ...a); } });
   const report = [];
   for (const [k, name] of KINDS) {
     if (only.length && !only.includes(k)) continue;
@@ -25,7 +27,7 @@ module.exports = async (page, h) => {
           const p = state.botPos;
           if (drvOtherVehicles(null).some(b => drvInBox(b, p.x, p.z, -0.25))) T.inside++;
           const g = getIslandGroundHeight(p.x, p.z), dy = keloGroup.position.y - g;
-          if (settled && !state.isWalking && Math.abs(dy) > 0.3) { T.float++; T.maxFloat = Math.max(T.maxFloat, +dy.toFixed(2)); }
+          if (settled && !state.isWalking && Math.abs(dy) > 0.3) { T.float++; T.maxFloat = Math.max(T.maxFloat, +dy.toFixed(2)); T.floatAt = [+p.x.toFixed(1), +p.z.toFixed(1), +g.toFixed(2), +keloGroup.position.y.toFixed(2), state.microPose, typeof keloAnim !== 'undefined' ? keloAnim.mode : '']; }
         } else {
           T.ridingN++;
           const me = drvRiding();
@@ -51,12 +53,12 @@ module.exports = async (page, h) => {
       const end = await h.ev(to => +Math.hypot(window.__v.x - to.x, window.__v.z - to.z).toFixed(2), to);
       return { r, end, secs: Math.round((Date.now() - t0) / 1000) };
     };
-    const out = await go({ x: 40, z: 5.5 }, 'out');
+    const out = await go(await h.ev(() => window.__v.kind === 'truck' || window.__v.kind === 'excavator' ? { x: 46, z: 5.4 } : { x: 60, z: -150.5 }), 'out');
     if (process.env.SHOTS) { await h.ev(() => { const v = window.__v, b = boardingSpot(v); state.cameraMode = 'none'; const y = getAnalyticalGroundHeight(b.x, b.z); camera.position.set(b.x - 5, y + 4, b.z - 5); controls.target.set(b.x, y + 1.5, b.z); controls.update(); }); await h.wait(600); await h.shot(`int-${k}-exit`); }
     const back = await go(await h.ev(() => window.__home), 'back');
-    const T = await h.ev(() => { clearInterval(window.__iv); return { ...window.__T, doors: boardLog.filter(e => /door|climbed/.test(e.what)).map(e => e.what), drv: drvLog.filter(e => !/route/.test(e.what)).map(e => e.what).slice(-12) }; });
+    const T = await h.ev(() => { clearInterval(window.__iv); return { ...window.__T, doors: boardLog.filter(e => /door|climbed/.test(e.what)).map(e => e.what), drv: drvLog.filter(e => !/route/.test(e.what)).map(e => e.what + (e.legs !== undefined ? `(legs ${e.legs} ${e.ms}ms exp ${e.exp})` : e.exp !== undefined ? `(exp ${e.exp})` : "")).slice(-14) }; });
     boardClear = await h.ev(() => { boardLog.length = 0; drvLog.length = 0; });
-    const row = { kind: k, out, back, samples: T.n, onFootInsideFootprint: T.inside, floatingOnFoot: T.float, maxFloat: T.maxFloat, cornerHits: T.hit, doorEvents: T.doors, drv: T.drv };
+    const row = { kind: k, floatAt: T.floatAt, out, back, samples: T.n, onFootInsideFootprint: T.inside, floatingOnFoot: T.float, maxFloat: T.maxFloat, cornerHits: T.hit, doorEvents: T.doors, drv: T.drv };
     console.log('INTERACT', JSON.stringify(row));
     report.push(row);
   }

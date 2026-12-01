@@ -145,3 +145,16 @@ motion.js, vehicles.js, heavymodels.js/heavykit.js doors). Logs in results/step2
    turnaround pads at road ends, road links to the job sites; walking paths keep out of machines' footprints.
 2. Re-run the interaction check until all four pass; then the review shots (enter/exit, meeting, turnaround).
 3. Better blast effect (dust sprites, debris) and camera framing; all other vehicles.
+
+## Update: parking, manoeuvres, interaction check (latest run: results/step2/int8.log)
+- New: js/machinepark.js (valley bays for truck/excavator, a Machine Park in the north yard for the road machines,
+  parked machines solid on foot, old saves moved once), js/manoeuvre.js (hybrid A* manoeuvres: forward/reverse arcs
+  at the machine's turning circle, whole footprint checked; used to leave a bay, turn onto the route, sharp turns,
+  backing square into a bay). The game's own arrival timeouts are stretched x8 in the check (software rendering).
+- interact.js now: **dozer passes**; **grader** arrives both ways with no collisions, fails only on one "floating"
+  sample (Kelo 0.42 above the analytic ground at (64, -168), west edge of the Machine Park: not yet looked into);
+  **truck** arrives both ways (0.2 / 0.54 from the goal) with no corner hits, fails on one sample of him on foot
+  inside a parked machine's bounding box (the box includes the excavator's boom reach, so this may be a walk under
+  the boom; not yet confirmed); **excavator** fails: from its valley bay it found no route out ("blocked") in this
+  run (it passed in an earlier layout), corner hits 15.
+- The valley yard is the tight spot: about 13 x 9 units of level ground for an 8 m truck and an 8 t excavator.

@@ -1,0 +1,5 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+INTERACT {"kind":"truck","floatAt":[47.2,2.4,0.05,1.57,"normal","idle"],"out":{"r":"done","end":0.2,"secs":81},"back":{"r":"done","end":0.45,"secs":146},"samples":92,"onFootInsideFootprint":1,"floatingOnFoot":1,"maxFloat":1.52,"cornerHits":0,"doorEvents":["climbed in","door open","door shut","climbed out","door open","climbed in","door shut","climbed out","door open"],"drv":["goal-moved","turn-spot","manoeuvre(legs 2 502ms exp 2729)","forward","reverse"]}
+INTERACT {"kind":"excavator","floatAt":[22.6,-11.4,0.51,0.84,"normal","idle"],"out":{"r":"done","end":21.83,"secs":98},"back":{"r":"done","end":4.55,"secs":4},"samples":57,"onFootInsideFootprint":0,"floatingOnFoot":1,"maxFloat":0.33,"cornerHits":3,"doorEvents":["door shut","climbed in","door open","door shut","climbed out","door open","climbed in","climbed out"],"drv":["manoeuvre-done","blocked","turn-start","reverse-leg","goal-moved","blocked","forward-leg"]}
+SUMMARY [{"kind":"truck","ok":false},{"kind":"excavator","ok":false}]
+page errors: none

@@ -51,7 +51,7 @@ function offLimits(x, z, pad = 0) {
       if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, pad) && !runwayJobActive) return 'the runway field';
       // Map 2026 (js/sitedata.js): the railway's reserved corridor is never built on (it must stay free
       // for the LA expansion), and the plants', quarry's, helipad's and balloon field's ground is theirs
-      if (typeof onRailCorridor === 'function' && onRailCorridor(x, z, pad)) return 'the reserved rail corridor';
+      if (typeof onRailCorridor === 'function' && onRailCorridor(x, z, pad)) return 'the reserved strip';   // (no mention of a railway while the LA expansion is off)
       if (typeof onReservedSite === 'function' && onReservedSite(x, z, pad) && !(typeof quarryJobActive !== 'undefined' && quarryJobActive)) return 'a works site';
       return null;
     }

@@ -153,3 +153,14 @@ function onReservedSite(x, z, pad = 0) {
       return siteInBox(SITE.plants, x, z, pad) || siteInBox(SITE.quarry, x, z, pad)
         || Math.hypot(x - H.x, z - H.z) < H.clear + pad || Math.hypot(x - B.x, z - B.z) < B.r + pad;
     }
+
+// The map in a few lines, for the AI's prompt
+function siteMapForAI() {
+      const R = SITE.runway, P = SITE.plants, Q = SITE.quarry, B = SITE.balloonField, H = SITE.helipad, V = SITE.valley;
+      return `the valley runs x ${V.minX} to ${V.maxX}, z ${V.minZ} to ${SITE.lake.shoreZ} (north is -z; the lake is south of z ${SITE.lake.shoreZ}); `
+        + `the town and the Workshop campus are by the lake (x -25 to 90); the north yard (garage hall, big hangar) is up the valley at z about -128; `
+        + `north of z ${R.maxZ} the runway field (x ${R.minX} to ${R.maxX}) runs ${R.metres.length} m up a low gap in the foothills: nothing is built, planted, dug or parked there; `
+        + `your concrete and asphalt plants are north-east at x ${P.minX} to ${P.maxX}, z ${P.minZ} to ${P.maxZ}; the stone quarry is in the north-west foothills at x ${Q.minX} to ${Q.maxX}, z ${Q.minZ} to ${Q.maxZ}; `
+        + `the balloon field is the west meadow at (${B.x}, ${B.z}); the helipad is at (${H.x}, ${H.z}); foothills rise gently to the west and north, with forests on them; `
+        + `a strip from (116, -16) north is reserved land: never build, plant or dig there`;
+    }

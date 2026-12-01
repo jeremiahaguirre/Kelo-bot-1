@@ -1115,7 +1115,7 @@ async function synthesizeUnboundedExperience(promptOrImpulse = null, originLabel
         // LIVE MULTIMODAL GEMINI AI AGENT CALL (Supports text + uploaded base64 image + custom 3D primitive assembly!)
         if (hasLLMKey()) {
           {
-            const llmPrompt = `MOMENT: an unscripted experience. You may roam anywhere (x ${WORLD_MIN_X} to ${WORLD_MAX_X}, z ${WORLD_MIN_Z} to ${WORLD_MAX_Z}; z < -14 is the snowy mountains and the crest is near z ${WORLD_VALLEY_MIN_Z}; the pass behind your Workshop, x 51 to 73, leads over the range to the Workshop's north yard, x 0 to 118 and z -100 to ${RUNWAY_FIELD.maxZ}, with the garage hall and the big hangar; north of z ${RUNWAY_FIELD.maxZ} is the runway field, kept clear for a runway).
+            const llmPrompt = `MOMENT: an unscripted experience. You may roam anywhere (${siteMapForAI()}).
 Tools: ${JSON.stringify(state.toolInventory)}.
 What each of your things is for: ${typeof itemUseSummaryForAI === 'function' ? itemUseSummaryForAI() : 'unknown'}.
 What sparked it: ${promptOrImpulse ? brainUntrusted(promptOrImpulse, 600) : 'nothing: invent your own task (dig in the mountains, shape the land, weld a new structure...)'}
@@ -2069,7 +2069,7 @@ Current state (the most relevant parts of your life right now):
 ${ranked.lines.join('\n')}${ranked.summary ? '\n' + ranked.summary : ''}
 - Your most recent decisions: ${typeof recentDecisionsForAI === 'function' ? recentDecisionsForAI() : 'none yet'}. Choose something genuinely DIFFERENT this time: don't repeat or rephrase any of them, and don't retry something you are still waiting on (tools, materials, fuel or a delivery), or something that failed the same way before (see what you learned). Do something else meanwhile.
 - Welding: ${recentlyWelded() ? 'you welded a piece within the last 15 minutes, so "build" must be null this time' : 'one of many things you do; most decisions have no "build"'}. Pieces stand outdoors (never in town); only overflow goes to your Museum.
-- The town (x ${TOWN.minX} to ${TOWN.maxX}, z ${TOWN.minZ} to ${TOWN.maxZ}) is not yours to build in: creations, plantings, roads and digs go out of town or on the beach; art for a spot in town goes to your Museum. World: x ${WORLD_MIN_X} to ${WORLD_MAX_X}, z ${WORLD_MIN_Z} to ${WORLD_MAX_Z} (z below -14 is the mountain range, crest near z ${WORLD_VALLEY_MIN_Z}; the pass behind the Workshop, x 51 to 73, leads to the north yard, x 0 to 118, z -100 to ${RUNWAY_FIELD.maxZ}; z above 8 is the lake shore; north of z ${RUNWAY_FIELD.maxZ} is the runway field, x ${RUNWAY_FIELD.minX} to ${RUNWAY_FIELD.maxX}: nothing is built, planted, dug or parked there)
+- The town (x ${TOWN.minX} to ${TOWN.maxX}, z ${TOWN.minZ} to ${TOWN.maxZ}) is not yours to build in: creations, plantings, roads and digs go out of town or on the beach; art for a spot in town goes to your Museum. World: ${siteMapForAI()}
 ${trigger ? `- Something just prompted you (you may follow it, reinterpret it, or decline): ${brainUntrusted(trigger, 800)}` : '- Nothing prompted you. This is purely your own impulse.'}
 
 Return JSON:

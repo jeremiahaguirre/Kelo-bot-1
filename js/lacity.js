@@ -463,5 +463,25 @@ function laNavNearest(W, x, z) {
     }
 
 LA_BUILDERS.push(function laCityStreets(W) { laBuildStreets(W); laNavBuild(W); });
-LA_BUILDERS.push(function laCityTrees(W) { laBuildStreetTrees(W); });
+LA_BUILDERS.push(function laCityTrees(W) { laBuildStreetTrees(W); laBuildSignals(W); });
+
+// Traffic signals on the corners of every crossing: a pole, a mast arm over the lanes, a signal head
+// whose red/green glow follows the cars' turn at the crossing (one direction green at a time)
+function laBuildSignals(W) {
+      const M = laMaterials(), cs = W.streets.crossings, n = cs.length * 4, H = LA_ROAD_HALF + LA_WALK_W - 0.6;
+      const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.12, 5.2, 8).translate(0, 2.6, 0), M.steel, n);
+      const arm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.1, 3.6).translate(0, 5.0, 1.8), M.steel, n);
+      const head = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 1.0, 0.35).translate(0, 4.5, 3.4), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.5 }), n);
+      const red = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2a2a, emissiveIntensity: 1.6 }), green = new THREE.MeshStandardMaterial({ color: 0x003000, emissive: 0x22ff66, emissiveIntensity: 1.6 });
+      const lampR = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6).translate(-0.2, 4.8, 3.4), red, n), lampG = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6).translate(-0.2, 4.2, 3.4), green, n);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+      let i = 0;
+      cs.forEach(c => [[-1, -1, 0], [1, -1, -Math.PI / 2], [1, 1, Math.PI], [-1, 1, Math.PI / 2]].forEach(([sx, sz, r]) => {
+        q.setFromAxisAngle(up, r);
+        m4.compose(v.set(c.x + sx * H, LA_CURB, c.z + sz * H), q, sc);
+        [pole, arm, head, lampR, lampG].forEach(m => m.setMatrixAt(i, m4));
+        i++;
+      }));
+      [pole, arm, head, lampR, lampG].forEach(m => { m.castShadow = m !== lampR && m !== lampG; W.group.add(m); });
+    }
 LA_BUILDERS.push(function laCityHills(W) { laBuildHills(W); });

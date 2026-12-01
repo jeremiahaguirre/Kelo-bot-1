@@ -28,7 +28,7 @@ const LOOK = {
     contrast: 1.1, saturation: 1.14, vignette: 0.22,
     day: { tint: [1.0, 1.0, 0.985], shadows: [-0.006, 0.0, 0.012], highlights: [0.012, 0.006, -0.008] },
     dusk: { tint: [1.1, 0.99, 0.84], shadows: [0.01, -0.004, 0.02], highlights: [0.03, 0.01, -0.02] },
-    night: { tint: [0.9, 0.96, 1.1], shadows: [-0.004, 0.0, 0.018], highlights: [0.0, 0.0, 0.0] }
+    night: { tint: [0.95, 1.0, 1.12], shadows: [0.012, 0.018, 0.04], highlights: [0.0, 0.0, 0.0] }, nightContrast: 0.98
   },
   bloom: { strength: 0.26, radius: 0.5, threshold: 0.84, nightStrength: 0.42 },
   // Light shafts from the sun when it is low (High): screen-space rays from the bright sky
@@ -355,7 +355,8 @@ function lookUpdateFinal() {
         u.gradeShadows.value.lerp(lookSunScreen.set(G.night.shadows[0], G.night.shadows[1], G.night.shadows[2]), night);
         u.gradeHighlights.value.lerp(lookSunScreen.set(0, 0, 0), night);
       }
-      u.gradeContrast.value = G.contrast;
+      // at night less contrast and a little lift in the shadows, so the dark town stays readable
+      u.gradeContrast.value = G.contrast + (G.nightContrast - G.contrast) * night;
       u.gradeSaturation.value = G.saturation * (1 - 0.25 * (s.overcast || 0));
       u.gradeVignette.value = G.vignette;
       const el = renderer.domElement;

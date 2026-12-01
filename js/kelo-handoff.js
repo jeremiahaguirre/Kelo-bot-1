@@ -241,7 +241,8 @@ function keloHandoffUpFrame(U, dt) {
       obj.quaternion.copy(_hoQ);
       // (his hands let the reach go as the carrying grip takes over)
       keloHandoffSides(obj, 0.1, 1);
-      _hoReach.w *= 1 - smoothstep(U.k / 0.6);
+      // (his hands stay on its sides until it has nearly reached the grip, so it never drifts on its own)
+      _hoReach.w *= 1 - smoothstep(Math.max(0, (U.k - 0.75) / 0.25));
       if (U.k >= 1) H.up = null;
     }
 

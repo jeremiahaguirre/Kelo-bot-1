@@ -38,9 +38,9 @@ function cabdPanelDraw(P, st) {
       // warning lamps: dark until lit
       CABD_LAMPS.forEach(([t, col], i) => {
         const x = 34 + i * 62, y = 34, on = st.lamps[i];
-        g.fillStyle = on ? col : '#262a30'; g.beginPath(); g.arc(x, y, 20, 0, Math.PI * 2); g.fill();
+        g.fillStyle = on ? col : '#3a4049'; g.beginPath(); g.arc(x, y, 20, 0, Math.PI * 2); g.fill();
         if (on) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(x - 6, y - 6, 6, 0, Math.PI * 2); g.fill(); }
-        g.fillStyle = on ? '#0b0b0b' : '#59606a'; g.font = 'bold 12px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y + 1);
+        g.fillStyle = on ? '#0b0b0b' : '#9aa3ad'; g.font = 'bold 12px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y + 1);
       });
       // rocker switches with their own little LEDs and labels
       CABD_SWITCHES.forEach((t, i) => {
@@ -49,7 +49,7 @@ function cabdPanelDraw(P, st) {
         const grd = g.createLinearGradient(0, y + 6, 0, y + 66); grd.addColorStop(0, on ? '#3a3f47' : '#2a2e35'); grd.addColorStop(1, on ? '#22262c' : '#3a3f47');
         g.fillStyle = grd; g.fillRect(x + 6, y + 6, 54, 62);
         g.fillStyle = on ? (i === 3 ? '#f97316' : i === 4 ? '#ef4444' : '#4ade80') : '#3b4048'; g.fillRect(x + 26, y + (on ? 12 : 56), 14, 5);
-        g.fillStyle = '#c9ced6'; g.font = 'bold 13px Arial'; g.textAlign = 'center'; g.fillText(t, x + 33, y + 92);
+        g.fillStyle = '#f1f5f9'; g.font = 'bold 15px Arial'; g.textAlign = 'center'; g.fillText(t, x + 33, y + 92);
       });
       P.tex.needsUpdate = true;
     }
@@ -201,9 +201,9 @@ function cabdBuild(m, v, cab) {
       root.children.forEach(o => { if (o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.width === 0.12 && o.geometry.parameters.depth === 0.9) o.visible = false; });
       if (B.wheel) {
         // dash: a moulded top, the instrument cluster under a visor, the centre stack, two air vents
-        P.add(hvRBox(0.34, 0.24, 1.5, 0.08), 'interior', 1.0, 0.72, cz * 0.4, 0, 0, 0.2);
-        P.add(hvRBox(0.2, 0.3, 0.52, 0.06), 'black', 0.93, 0.86, -0.2, 0, 0, 0.35);
-        P.add(hvRBox(0.16, 0.035, 0.58, 0.015), 'black', 0.84, 1.05, -0.2, 0, 0, -0.15);
+        P.add(hvRBox(0.34, 0.24, 1.5, 0.08), 'interior', 1.06, 0.64, cz * 0.4, 0, 0, 0.2);
+        P.add(hvRBox(0.1, 0.3, 0.52, 0.04), 'black', 0.99, 0.9, -0.2, 0, 0, 0.35);
+        P.add(hvRBox(0.18, 0.035, 0.58, 0.015), 'black', 0.9, 1.06, -0.2, 0, 0, -0.15);
         [-0.5, 0.42].forEach(z => {
           P.add(hvCyl(0.045, 0.05, 0.03, 16), 'black', 0.9, 0.86, z, 0, 0, Math.PI / 2 + 0.3);
           for (let i = 0; i < 4; i++) P.add(new THREE.BoxGeometry(0.006, 0.07, 0.006), 'alu', 0.885, 0.86, z - 0.03 + i * 0.02, 0, 0, 0.3);

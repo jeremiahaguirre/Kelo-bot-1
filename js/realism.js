@@ -546,7 +546,10 @@ function buildRealisticClouds() {
           puff.userData.noShadow = true;
           cloud.add(puff);
         }
-        cloud.position.set((rng() - 0.5) * 160, 38 + rng() * 16, -70 + rng() * 90);
+        // (map 2026: high over the whole valley, three times the size, so the views over it stay clear)
+        const V = SITE.valley;
+        cloud.position.set(V.minX - 60 + rng() * (V.maxX - V.minX + 120), 150 + rng() * 50, V.minZ + rng() * (V.maxZ - V.minZ + 60));
+        cloud.scale.setScalar(3);
         cloud.userData.speed = 0.4 + rng() * 0.6;
         cloudGroup.add(cloud);
       }

@@ -848,6 +848,8 @@ function buildOuterLands3D() {
 // rock, sand or snow): snow on the high peaks, forest giving way to rock, sand at the shore, meadow
 const outerRock = new THREE.Color(0x77736a), outerForest = new THREE.Color(0x3d5a28), outerMown = new THREE.Color(0x6a8a3a);
 function outerLandColour(c, x, y, z) {
+      // (map 2026: inside the valley, the same colours as the valley's own mesh)
+      if (siteInBox(SITE.valley, x, z)) return siteLandColour(c, x, y, z);
       if (y > 26) c.setHex(0xeef1f5);
       else if (y > 7) c.setHex(0x4c5a35).lerp(outerRock, Math.min(1, (y - 7) / 12));
       else if (y < 0.2 && z > 0) c.setHex(0xc8b48c);
@@ -945,7 +947,7 @@ function updateClouds(dt) {
       if (!cloudGroup) return;
       cloudGroup.children.forEach(c => {
         c.position.x += c.userData.speed * dt;
-        if (c.position.x > 80) c.position.x = -80;
+        siteWrapCloud(c);
       });
     }
 

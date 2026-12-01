@@ -82,13 +82,15 @@ function sitePadHeight(x, z, base) {
 // The colour of the open land (the terrain material reads it to choose grass, forest floor, rock,
 // sand or snow): meadow on the valley floor, darker forest ground in the forests and on the hills,
 // rock on the mountains and the quarry's faces, snow on the high peaks, sand at the shore
-const siteMeadow = new THREE.Color(0x5d7d33), siteDryGrass = new THREE.Color(0x87884a), siteForest = new THREE.Color(0x3d5a28),
+const siteMeadow = new THREE.Color(0x5d7d33), siteMeadowDeep = new THREE.Color(0x46662a), siteDryGrass = new THREE.Color(0x87884a), siteForest = new THREE.Color(0x3d5a28),
   siteRock = new THREE.Color(0x77736a), siteMown = new THREE.Color(0x6a8a3a), siteQuarryRock = new THREE.Color(0x8a8378);
 function siteLandColour(c, x, y, z) {
       if (y > 40) return c.setHex(0xeef1f5);
       if (z > SITE.lake.shoreZ + 0.7 && y < 0.3) return c.setHex(0xc8b48c);
-      const dry = Math.max(0, Math.sin(x * 0.013 - z * 0.021) * Math.cos(z * 0.009 + x * 0.005));
-      c.copy(siteMeadow).lerp(siteDryGrass, dry * 0.5);
+      // (the same wobble and dry patches as the island's own mesh, js/scene.js, so the meshes meet unseen)
+      const wobble = Math.sin(x * 0.9) * Math.cos(z * 0.7) * 0.5 + Math.sin(x * 0.23 + z * 0.31) * 0.5;
+      const dry = Math.max(0, Math.sin(x * 0.13 - z * 0.21) * Math.cos(z * 0.09 + x * 0.05));
+      c.copy(siteMeadow).lerp(siteMeadowDeep, Math.max(0, wobble)).lerp(siteDryGrass, dry * 0.55);
       const inForest = SITE.forests.some(f => siteInBox(f, x, z, -4));
       if (inForest || y > 6) c.lerp(siteForest, inForest ? 0.85 : Math.min(0.8, (y - 6) / 14));
       if (y > 24) c.lerp(siteRock, Math.min(1, (y - 24) / 12));
@@ -104,4 +106,11 @@ function siteLandColour(c, x, y, z) {
 // the north foothills' foot, or everywhere in the west foothills
 function valleyFootZ(x) {
       return x < SITE.terrain.westFoot ? Infinity : SITE.terrain.northFoot;
+    }
+
+// A drifting cloud that leaves the sky over the valley comes back in on the other side
+function siteWrapCloud(c) {
+      const V = SITE.valley, x0 = V.minX - 60, x1 = V.maxX + 60, z0 = V.minZ, z1 = V.maxZ + 60, p = c.position;
+      if (p.x > x1) p.x = x0; else if (p.x < x0) p.x = x1;
+      if (p.z > z1) p.z = z0; else if (p.z < z0) p.z = z1;
     }

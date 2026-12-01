@@ -772,7 +772,7 @@ function outerNaturalHeight(x, z) {
     }
 
 // Map 2026: the valley's ground (SITE.valley) in 120-unit tiles, each with three levels of detail: fine
-// cells near the camera (2 units on High, 3 on Medium, 4 on Low), 12-unit cells further out and 24-unit
+// cells near the camera (3 units on High, 4 on Medium, 6 on Low), 12-unit cells further out and 24-unit
 // cells far away (the runway gap and the west mountains start at 6). Each tile hides the cracks to its
 // neighbours with a skirt, and is culled when off screen. Every level is in world coordinates, so the
 // farm, the quarry and the railway can edit any of them (siteValleyMeshes).
@@ -830,7 +830,7 @@ function siteValleyLodTick() {
       const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y;
       siteValleyTiles.forEach(t => {
         const d = Math.hypot(Math.max(0, t.x0 - cx, cx - t.x1), Math.max(0, t.z0 - cz, cz - t.z1), Math.max(0, cy - 40) * 0.5);
-        const want = d < 150 ? 0 : d < 480 ? 1 : 2;
+        const want = d < 120 ? 0 : d < 420 ? 1 : 2;
         if (want === t.shown) return;
         t.levels.forEach((m, k) => { m.visible = k === want; });
         t.shown = want;
@@ -838,7 +838,7 @@ function siteValleyLodTick() {
     }
 function buildOuterLands3D() {
       const lvl = typeof graphicsLevel !== 'undefined' && graphicsLevel ? graphicsLevel : 'balanced';
-      const fine = lvl === 'high' ? 2 : lvl === 'fast' ? 4 : 3, V = SITE.valley;
+      const fine = lvl === 'high' ? 3 : lvl === 'fast' ? 6 : 4, V = SITE.valley;   // (the island's own 0.6-unit mesh carries the town's fine detail)
       const heightAt = (x, z) => {
         const inside = islandContains(x, z) || inRectXZ(NORTH_PATCH, x, z);
         // Under the island (and the north patch) it only matters at the seam; deeper in, it drops well below so holes and the pit stay open

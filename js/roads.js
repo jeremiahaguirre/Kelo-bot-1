@@ -32,7 +32,14 @@ const KELO_ROADS = [
   { id: 'pass_road', name: 'Pass Road', kind: 'paved', w: 5.2, through: true, pts: [[65.5, -26], [63.5, -44], [62, -62], [62, -106]] },
   { id: 'yard_street', name: 'Yard Street', kind: 'paved', w: 5.6, through: true, pts: [[18, -106], [106, -106]] },
   { id: 'hangar_lane', name: 'Hangar Lane', kind: 'paved', w: 5.2, through: true, pts: [[68, -106], [68, -150]] },
-  { id: 'north_apron', name: 'North Apron', kind: 'paved', w: 5.6, through: true, pts: [[50, -150], [84, -150]] }
+  { id: 'north_apron', name: 'North Apron', kind: 'paved', w: 5.6, through: true, pts: [[50, -150], [84, -150]] },
+  // Heavy machines (js/machinepark.js, js/driving.js): a lane from the Machine Park's west bays along the
+  // south edge of the runway field's keep-off to the North Apron, and gravel turning pads where a
+  // real-size machine had no room to turn: Yard Street's west end and two beside the Pass Road
+  { id: 'park_lane', name: 'Park Lane', kind: 'gravel', w: 5, through: true, pts: [[10, -151], [16, -146.5], [46, -146.5], [51, -149.5]] },
+  { id: 'yard_street_pad', name: 'Yard Street turning pad', kind: 'gravel', w: 10, through: true, pts: [[12, -106], [22, -106]] },
+  { id: 'pass_pad_north', name: 'Pass Road turning pad', kind: 'gravel', w: 9, through: true, pts: [[53, -58], [60, -58]] },
+  { id: 'pass_pad_south', name: 'Pass foot turning pad', kind: 'gravel', w: 7, through: true, pts: [[54, -21.5], [60.5, -21.5]] }
 ];
 
 // Distance from (x, z) to a road's centre line

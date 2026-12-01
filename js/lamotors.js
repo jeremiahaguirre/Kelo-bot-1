@@ -100,7 +100,7 @@ function laBuildMotors(W) {
       [35.5, 40].forEach(x => laBox(g, 0.15, 3.4, 4.6, white, x, 1.7, B.z0 + 2.6));
       [35.5, 40].forEach(x => laBox(g, 0.15, 3.4, 4.6, white, x, 1.7, B.z1 - 2.6));
       // office fronts on the corridor, a door into each office
-      [B.z0 + 5.0, B.z1 - 5.0].forEach(z => [[31, 32.4], [34.0, 36.9], [38.5, 41.4], [43.0, 44]].forEach(([a, b]) => laBox(g, b - a, 3.4, 0.15, white, (a + b) / 2, 1.7, z)));
+      [B.z0 + 5.0, B.z1 - 5.0].forEach(z => [[31, 33.6], [35.2, 36.9], [38.5, 41.4], [43.0, 44]].forEach(([a, b]) => laBox(g, b - a, 3.4, 0.15, white, (a + b) / 2, 1.7, z)));
       // desks and chairs in the sales offices
       const desk = new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.6 });
       [[33.2, B.z0 + 2.4], [37.8, B.z0 + 2.4], [33.2, B.z1 - 2.4], [37.8, B.z1 - 2.4]].forEach(([x, z]) => { laBox(g, 2.2, 0.08, 1.0, desk, x, F + 1.1, z); laBox(g, 1.9, 1.05, 0.9, desk, x, F + 0.52, z); intChairLA(g, x, z + (z < 8 ? 1.2 : -1.2), z < 8 ? Math.PI : 0); });
@@ -108,11 +108,11 @@ function laBuildMotors(W) {
       laBox(g, 3.0, 0.08, 1.4, desk, 42, F + 1.05, B.z1 - 2.5);
       // showroom: three cars on the floor (one turning on a plinth), reception desk, waiting lounge
       const cars = [laCarModel(0xb91c1c), laCarModel(0x1d4ed8, { pickup: true }), laCarModel(0xf8fafc)];
-      [[20, 5.0, 0.5], [27.3, 10.6, Math.PI / 2 + 0.15], [19.0, 11.4, -0.3]].forEach(([x, z, r], i) => { cars[i].position.set(x, F, z); cars[i].rotation.y = r; g.add(cars[i]); });
-      laCyl(g, 4.2, 4.2, 0.15, white, 20, F + 0.02, 5.0, 32);
+      [[19.0, 5.4, 0.45], [26.4, 12.4, 0], [18.8, 11.4, -0.25]].forEach(([x, z, r], i) => { cars[i].position.set(x, F, z); cars[i].rotation.y = r; g.add(cars[i]); });
+      laCyl(g, 4.2, 4.2, 0.15, white, 19.0, F + 0.02, 5.4, 32);
       laCounter(g, 28.2, 4.2, 3.2, 1.0, Math.PI / 2, blue, white);
       // the waiting lounge: chairs looking at the cars
-      [11.0, 12.6].forEach(z => intChairLA(g, 29.3, z, -Math.PI / 2));
+      [6.5, 8.1].forEach(z => intChairLA(g, 29.6, z, -Math.PI / 2));
       // service reception counter (east)
       laCounter(g, 50.5, 9.5, 4.4, 1.0, 0, blue, white);
       // Service workshop: five bays, four with two-post lifts, bay 5 wash/alignment; workbench and tire
@@ -175,10 +175,10 @@ function laBuildMotors(W) {
       // the shop: lot-local points
       const shop = {
         id: 'motors', name: 'Pacific Motors', g, frame: g, door: { x: 24, z: -0.4 }, entryIn: { x: 24, z: 3.0 },
-        counter: { x: 34.5, z: B.z0 + 3.9, faceY: Math.PI, via: [{ x: 29, z: 7.75 }, { x: 33.2, z: 7.75 }] },
+        counter: { x: 34.4, z: B.z0 + 3.6, faceY: Math.PI, via: [{ x: 24, z: 9.6 }, { x: 30.4, z: 9.6 }, { x: 31.8, z: 7.75 }, { x: 34.4, z: 7.75 }] },
         browse: [
-          { x: 23.6, z: 5.2, faceY: -Math.PI / 2, reach: { x: 22.6, y: 1.6, z: 5.2 }, items: ['pm-pickup'] },
-          { x: 23.0, z: 10.0, faceY: Math.PI / 2, reach: { x: 24.4, y: 1.6, z: 10.4 }, items: ['pm-ebike', 'pm-scooter'] }
+          { x: 24.0, z: 5.6, faceY: -Math.PI / 2, via: [{ x: 24, z: 3 }], reach: { x: 22.8, y: 1.6, z: 5.6 }, items: ['pm-ebike', 'pm-scooter'] },
+          { x: 24.0, z: 9.6, faceY: Math.PI / 2 + 0.6, via: [{ x: 24, z: 3 }], reach: { x: 25.2, y: 1.6, z: 11.2 }, items: ['pm-pickup'] }
         ],
         catalog: [
           { id: 'pm-pickup', name: 'Pacific Motors pickup truck', price: 24900, kind: 'vehicle', model: 'Pickup truck' },
@@ -198,21 +198,21 @@ function laBuildMotors(W) {
           await laGoTo('motors', W2);
           const s = W2.shops.motors, P = (x, z, y) => { const p = laShopToLocal(s, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.06 }; };
           laShowRoomOf(s, true);
-          await laWalkLocal([P(24, -0.4, LA_CURB), P(24, 3.0), P(28.0, 7.0), P(28.4, 11.0)]);
+          await laWalkLocal([P(24, -0.4, LA_CURB), P(24, 3.0), P(28.4, 7.3)]);
           laFace(laShopYaw(s, -Math.PI / 2));
           await laWait(300);
           // into the lounge chair, looking at the cars
-          const seatW = P(29.3, 11.0);
+          const seatW = P(29.6, 7.3);
           indoorTrip.pos.x = seatW.x + LA_ORIGIN.x; indoorTrip.pos.z = seatW.z + LA_ORIGIN.z;
           indoorTrip.pos.y = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
           indoorTrip.pose = () => keloAction('sit');
           state.speechBubble = 'One day, maybe. That red one\'s my favourite.';
           await laWait(6000);
           indoorTrip.pose = null;
-          const out = P(28.4, 11.0);
+          const out = P(28.4, 7.3);
           indoorTrip.pos.x = out.x + LA_ORIGIN.x; indoorTrip.pos.z = out.z + LA_ORIGIN.z; indoorTrip.pos.y = out.y;
           await laWait(1200);
-          await laWalkLocal([P(28.0, 7.0), P(24, 3.0), P(24, -0.4, LA_CURB)]);
+          await laWalkLocal([P(24, 3.0), P(24, -0.4, LA_CURB)]);
           laShowRoomOf(s, false);
         }
       });

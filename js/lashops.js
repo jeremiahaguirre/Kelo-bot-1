@@ -203,6 +203,8 @@ async function laShopVisit(shopId, wantId = null) {
 // along it, then straight across to the spot (the fixtures stand either side of the aisle)
 function laAisleWay(shop, to) {
       const here = laShopToLocalInv(shop, laHere()), ax = (shop.aisleX !== undefined ? shop.aisleX : shop.entryIn.x);
+      // (shops with fixtures across their depth have a cross aisle at crossZ to get round them)
+      if (shop.crossZ !== undefined) return [{ x: here.x, z: shop.crossZ }, { x: ax, z: shop.crossZ }, { x: ax, z: to.z }];
       return [{ x: ax, z: here.z }, { x: ax, z: to.z }];
     }
 // A treat eaten on the spot (ice cream): fuller and happier

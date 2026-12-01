@@ -139,7 +139,7 @@ function laBuildBrightByte(W, lot) {
       for (let x = -12; x <= 12.01; x += 6) laBox(front, 0.18, 3.9, 0.2, alu, x, 8.4, 0.12);
       [6.5, 10.3].forEach(y => laBox(front, Wd - 4, 0.18, 0.2, alu, 0, y, 0.12));
       // composite panel joints
-      for (let x = -14; x <= 14.01; x += 3.5) laBox(front, 0.05, H, 0.05, alu, x, H / 2, 0.02, { shadow: false });
+      for (let x = -14; x <= 14.01; x += 3.5) if (Math.abs(x) > 2.6) laBox(front, 0.05, H, 0.05, alu, x, H / 2, 0.02, { shadow: false });
       // glass double doors
       [-1.15, 1.15].forEach(x => { laBox(front, 2.2, 4.3, 0.06, glassDark, x + Math.sign(x) * 2.0, 2.15, -0.45, { shadow: false }); laBox(front, 0.06, 1.2, 0.06, alu, x + Math.sign(x) * 2.9, 2.2, -0.35); });
       // the neon sign band
@@ -302,7 +302,7 @@ function laBuildStarLane(W, lot) {
       laBox(inner, Wd - 1.2, 3.4, 0.15, blue, 0, 1.7, -16.2);
       laMergeStatic(g);
       return {
-        id: 'starLane', name: 'Star Lane Souvenirs', g, door: { x: 0, z: 0.8 }, entryIn: { x: 0, z: -2.6 },
+        id: 'starLane', name: 'Star Lane Souvenirs', g, door: { x: 0, z: 0.8 }, entryIn: { x: 0, z: -2.6 }, crossZ: -4.5,
         counter: { x: 0, z: -13.2, faceY: Math.PI },
         browse: [
           { x: -6.75, z: -8.0, faceY: -Math.PI / 2, via: [{ x: 0, z: -4.5 }, { x: -6.75, z: -4.5 }], reach: { x: -8.0, y: 1.2, z: -8.0 }, items: ['sl-globe', 'sl-magnet', 'sl-mug'] },

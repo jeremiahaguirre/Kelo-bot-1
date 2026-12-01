@@ -96,11 +96,11 @@ function laBuildBank(g, W, L, front) {
       for (let i = 0; i < 3; i++) laBox(g, 3.2 - i * 0.8, 0.33, L.d - 2, stone, fx - 1.6 + i * 0.4, 0.17 + i * 0.33, z);
       const sg = laSignPlane('PACIFIC SAVINGS BANK', 8, 0.9, { bg: '#e7dfd1', fg: '#1f2937', family: 'Georgia, serif' }); sg.position.set(fx - 2.65, h - 1.2, z); sg.rotation.y = -Math.PI / 2; g.add(sg);
       laBox(g, 0.2, 4.2, 3.4, M.dark, fx - 0.1, 3.1, z, { shadow: false });
-      // the ATM
-      const atmZ = z + 5.5;
-      laBox(g, 0.5, 2.0, 1.1, M.steel, fx - 0.3, 1.0, atmZ);
-      laBox(g, 0.05, 0.5, 0.6, new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x22c55e, emissiveIntensity: 0.8 }), fx - 0.56, 1.55, atmZ, { shadow: false });
-      return { door: { x: fx - 3.5, z: atmZ }, atm: { x: fx - 0.6, y: 1.5, z: atmZ } };
+      // the ATM: a kiosk on the paving in front of the steps
+      const atmZ = z + 5.5, ax = fx - 4.4;
+      laBox(g, 0.6, 2.0, 1.1, M.steel, ax, 1.0, atmZ);
+      laBox(g, 0.05, 0.5, 0.6, new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x22c55e, emissiveIntensity: 0.8 }), ax - 0.31, 1.55, atmZ, { shadow: false });
+      return { door: { x: ax - 2.4, z: atmZ }, atm: { x: ax - 0.31, y: 1.5, z: atmZ } };
     }
 
 // The cafe: warm glass corners, a patio with umbrellas and tables (he has a coffee there)

@@ -40,10 +40,11 @@ function laBuildStudioNorth(W) {
       const fence = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.5 });
       const gx = S(965, 0).x;
       [[L.x0, L.z0, L.x1, L.z0], [L.x0, L.z0, L.x0, L.z1], [L.x1, L.z0, L.x1, L.z1], [L.x0, L.z1, gx - 6, L.z1], [gx + 6, L.z1, L.x1, L.z1]].forEach(([ax, az, bx, bz]) => { const l = Math.hypot(bx - ax, bz - az); laBox(g, ax === bx ? 0.12 : l, 2.6, ax === bx ? l : 0.12, fence, (ax + bx) / 2, 1.3, (az + bz) / 2, { shadow: false }); });
-      laBox(g, 2.4, 3.0, 2.4, M.white, gx - 4.4, 1.5, L.z1 - 2.0);
-      laBox(g, 2.0, 1.0, 0.05, M.glass, gx - 4.4, 2.0, L.z1 - 0.79, { shadow: false });
-      laBox(g, 3.0, 0.2, 3.0, M.canopy, gx - 4.4, 3.1, L.z1 - 2.0);
-      const arm = laBox(g, 5.2, 0.15, 0.15, new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 }), gx + 0.4, 1.1, L.z1 - 0.5);
+      // the gatehouse just inside, east of the gate (the walk along the fronts runs west), the barrier raised
+      laBox(g, 2.4, 3.0, 2.4, M.white, gx + 4.4, 1.5, L.z1 - 1.6);
+      laBox(g, 2.0, 1.0, 0.05, M.glass, gx + 4.4, 2.0, L.z1 - 0.39, { shadow: false });
+      laBox(g, 3.0, 0.2, 3.0, M.canopy, gx + 4.4, 3.1, L.z1 - 1.6);
+      const arm = laBox(g, 0.15, 5.2, 0.15, new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 }), gx + 3.0, 3.6, L.z1 + 0.4);
       const gs = laSignPlane('KELO STUDIOS · SECURITY GATE', 7, 0.8, { bg: '#0f172a', fg: '#fde68a' }); gs.position.set(gx, 4.6, L.z1 + 0.3); g.add(gs);
       laBox(g, 0.3, 4.6, 0.3, M.steel, gx - 3.4, 2.3, L.z1 + 0.2); laBox(g, 0.3, 4.6, 0.3, M.steel, gx + 3.4, 2.3, L.z1 + 0.2);
       // the backlot street sets: false fronts round a square, braced from behind
@@ -324,7 +325,7 @@ async function laAudition(W) {
       state.speechBubble = `"${role.title}"… I could do that!`;
       // wait his turn on a lobby chair
       const ch = S(-of.Wd / 2 + 3.2, -7.7);
-      await laWalkLocal([S(-of.Wd / 2 + 4.2, -7.7)]);
+      await laWalkLocal([S(-of.Wd / 2 + 4.6, -4.2), S(-of.Wd / 2 + 4.2, -7.7)]);
       laFace(laShopYaw(of, -Math.PI / 2));
       indoorTrip.pos.x = ch.x + LA_ORIGIN.x; indoorTrip.pos.z = ch.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.05 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
       indoorTrip.pose = () => keloAction('sit');

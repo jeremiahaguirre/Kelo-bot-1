@@ -126,7 +126,8 @@ function laBuildPier(W) {
         const gd = new THREE.Group(), col = new THREE.MeshStandardMaterial({ color: gCols[i % 4], roughness: 0.5 });
         gd.userData.laKeep = true;
         // pivot at the group's origin; the cab hangs below it: floor at -hang
-        laBox(gd, 0.1, hang - 0.4, 0.1, frame, 0, -(hang - 0.4) / 2, 0);
+        // (the hanger rod stops at the cabin roof)
+        laBox(gd, 0.1, 0.35, 0.1, frame, 0, -0.175, 0);
         laBox(gd, 2.0, 0.12, 1.6, col, 0, -hang + 0.06, 0);
         // (open on the +z side: that is where he steps in)
         laBox(gd, 2.0, 0.9, 0.08, col, 0, -hang + 0.5, -0.78);
@@ -341,7 +342,7 @@ function laBuildAmusements(W) {
       W.done.pierShops = true;
       // places on the walking network
       const doorA = laShopToLocal(arcade, 0, 3.0);
-      laPlace(W, 'arcade', 'the Arcade Hall', { x: doorA.x, z: doorA.z, y: LA_CURB });
+      laPlace(W, 'arcade', 'the Arcade Hall', { x: doorA.x, z: doorA.z, y: LA_CURB }, [{ x: doorA.x, z: A.z1 + 10.5, y: LA_CURB }]);
       laPlace(W, 'foodStalls', 'the food stalls', { x: W.stalls[1].x, z: W.stalls[1].z + 2.5, y: LA_CURB });
     }
 
@@ -397,6 +398,7 @@ async function laSnack(W) {
       indoorTrip.pose = null;
       indoorTrip.pos.x = tb.x - 2.2 + LA_ORIGIN.x; indoorTrip.pos.y = LA_CURB;
       await laWait(1200);
+      await laWalkLocal([{ x: tb.x - 2.3, z: tb.z + 0.8 }, { x: W.places.foodStalls.door.x, z: W.places.foodStalls.door.z }]);
     }
 
 // --- The four beach shops (A-106, I-101): a row facing the beach, fronts on the promenade plaza ----------------
@@ -448,7 +450,7 @@ function laBeachSurf(W, fx, z, Wd, D) {
       laCounter(inner, 1.5, -12.8, 4.2, 1.0, 0, new THREE.MeshStandardMaterial({ color: 0xc8a27a, roughness: 0.7 }), M.white);
       laBox(inner, Wd - 1.2, 3.0, 0.15, wood, 0, 1.5, -14.6);
       laMergeStatic(g);
-      return { id: 'pacificSurf', name: 'Pacific Surf Co.', g, door: { x: 0, z: 0.8 }, entryIn: { x: 0, z: -2.2 }, counter: { x: 1.5, z: -11.3, faceY: Math.PI, via: [{ x: 3.2, z: -5.6 }, { x: 3.2, z: -11.3 }] },
+      return { id: 'pacificSurf', name: 'Pacific Surf Co.', g, door: { x: 0, z: 0.8 }, entryIn: { x: 0, z: -2.2 }, crossZ: -5.6, counter: { x: 1.5, z: -11.3, faceY: Math.PI, via: [{ x: 3.2, z: -5.6 }, { x: 3.2, z: -11.3 }] },
         browse: [
           { x: 0, z: -6.4, faceY: Math.PI, reach: { x: 0, y: 1.5, z: -7.8 }, items: ['ps-board', 'ps-boogie'] },
           { x: -4.4, z: -7.5, faceY: -Math.PI / 2, reach: { x: -5.6, y: 1.5, z: -7.5 }, items: ['ps-tee', 'ps-wax'] }
@@ -533,6 +535,8 @@ async function laEatIceCream(W) {
       indoorTrip.pose = null;
       indoorTrip.pos.x = before.x + LA_ORIGIN.x; indoorTrip.pos.z = before.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB;
       await laWait(1200);
+      // back the way he came (round the chair), to the shop's door on the walk
+      await laWalkLocal([{ x: before.x - 0.6, z: before.z, y: LA_CURB }, P(-2.2, 2.6), P(0, 3.2)]);
     }
 
 // Coastal Beach Gear & Souvenirs: sandy stucco, a blue sign board, a big open canopy front with racks

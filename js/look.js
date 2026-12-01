@@ -36,7 +36,7 @@ const LOOK = {
   // Shadows of the clouds drifting over the ground
   cloudShadow: { strength: 0.2, scale: 0.011, speed: 0.9 },
   // Ground blending
-  ground: { noiseScale: 0.09, dirtPatches: 0.22, rockByHeight: [2.0, 4.5], shoreSand: 0.32, wetSand: 0.35 },
+  ground: { noiseScale: 0.09, dirtPatches: 0.22, rockByHeight: [2.0, 4.5], shoreSand: 0.32, wetSand: 0.35, rockNScale: 0.11, rockNStrength: 0.9, groundNScale: 0.5, groundNStrength: 0.45 },
   // Contact shadows under buildings, trees, rocks and props
   contact: { strength: 0.5, treeR: 1.25, buildingPad: 0.7 },
   // Grass and flowers near the camera
@@ -51,6 +51,9 @@ const LOOK = {
 // Sunlight scattered by the air (Medium and High, from the depth buffer): a warm glow in the haze
 // around the sun. day / low = strength with a high / low sun; density per unit of distance.
 LOOK.scatter = { day: 0.35, low: 2.4, density: 0.0035 };
+// Water reflections (Medium, High): steps and growth of the reflected ray's march, how much the ripples
+// bend the reflection, and how strong it is looking straight down (fresnel adds more toward the horizon)
+LOOK.water = { ssrSteps: 24, ssrGrow: 1.3, ssrRipple: 0.07, ssrBase: 0.22, strength: { high: 1, balanced: 0.85 } };
 // Clouds in the sky dome (three's Sky shader clouds; the game's own cloud puffs stay too)
 LOOK.skyClouds = { coverage: 0.34, overcast: 0.5, density: 0.45, scale: 0.00022, elevation: 0.55 };
 LOOK.ao = { radius: 1.3, falloff: 1.0, intensity: 2.0,
@@ -58,8 +61,8 @@ LOOK.ao = { radius: 1.3, falloff: 1.0, intensity: 2.0,
 
 // What each level turns on (merged into realism.js's GRAPHICS_LEVELS). Labels are what Settings shows.
 (function lookLevels() {
-      Object.assign(GRAPHICS_LEVELS.high, { label: 'High', ao: true, skyClouds: true, grade: true, shafts: true, bloom: true, mist: true, cloudShadows: true, groundBlend: 2, contactShadows: true, grassRadius: 24, flowers: true, airParticles: 260, townLife: 2, smoke: true, flags: true, normalDetail: true });
-      Object.assign(GRAPHICS_LEVELS.balanced, { label: 'Medium', ao: true, skyClouds: true, grade: true, shafts: false, bloom: true, mist: true, cloudShadows: true, groundBlend: 1, contactShadows: true, grassRadius: 15, flowers: true, airParticles: 140, townLife: 2, smoke: true, flags: true, normalDetail: true });
+      Object.assign(GRAPHICS_LEVELS.high, { label: 'High', ao: true, skyClouds: true, waterSSR: true, grade: true, shafts: true, bloom: true, mist: true, cloudShadows: true, groundBlend: 2, contactShadows: true, grassRadius: 24, flowers: true, airParticles: 260, townLife: 2, smoke: true, flags: true, normalDetail: true });
+      Object.assign(GRAPHICS_LEVELS.balanced, { label: 'Medium', ao: true, skyClouds: true, waterSSR: true, grade: true, shafts: false, bloom: true, mist: true, cloudShadows: true, groundBlend: 1, contactShadows: true, grassRadius: 15, flowers: true, airParticles: 140, townLife: 2, smoke: true, flags: true, normalDetail: true });
       Object.assign(GRAPHICS_LEVELS.fast, { label: 'Low', ao: false, grade: false, shafts: false, bloom: false, mist: true, cloudShadows: true, groundBlend: 0, contactShadows: true, grassRadius: 7, flowers: false, airParticles: 0, townLife: 1, smoke: true, flags: true, normalDetail: false });
     })();
 
@@ -383,7 +386,20 @@ function lookUpdateFinal() {
 // colour and turns steep ground rocky). Here: noisy edges between surfaces, dirt patches in the meadow,
 // scree and rock with height, sand along the lake by height, darker wet sand at the waterline, and
 // soft shadows of the clouds drifting by.
-const LOOK_GROUND_U = { keloTime: { value: 0 }, keloCloudAmt: { value: 0 }, keloWind: { value: new THREE.Vector2(1, 0.3) } };
+const LOOK_GROUND_U = { keloTime: { value: 0 }, keloCloudAmt: { value: 0 }, keloWind: { value: new THREE.Vector2(1, 0.3) },
+  keloRockN: { value: null }, keloGroundN: { value: null } };
+// Relief maps for rock (wrapped round cliffs from three sides) and for bare ground: original tileable
+// normal maps made for the game (assets/textures/terrain/rock_n.webp, ground_n.webp; scratch script in
+// the qa results). Medium and High.
+function lookTerrainNormals() {
+      if (LOOK_GROUND_U.keloRockN.value) return;
+      const L = new THREE.TextureLoader();
+      ['keloRockN', 'keloGroundN'].forEach((k, i) => {
+        const t = L.load(i ? 'assets/textures/terrain/ground_n.webp' : 'assets/textures/terrain/rock_n.webp');
+        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
+        LOOK_GROUND_U[k].value = t;
+      });
+    }
 (function lookHookTerrain() {
       if (typeof makeRealisticTerrainMaterial !== 'function') return;
       const orig = makeRealisticTerrainMaterial;
@@ -391,12 +407,13 @@ const LOOK_GROUND_U = { keloTime: { value: 0 }, keloCloudAmt: { value: 0 }, kelo
         const mat = orig.apply(this, arguments);
         const prev = mat.onBeforeCompile;
         mat.defines.KELO_BLEND = graphics().groundBlend || 0;
+        lookTerrainNormals();
         mat.onBeforeCompile = (shader) => {
           prev(shader);
           Object.assign(shader.uniforms, LOOK_GROUND_U);
           const L = LOOK.ground, f = (v) => v.toFixed(3);
           shader.fragmentShader = shader.fragmentShader
-            .replace('vec3 keloTex( sampler2D m, vec2 uv )', `uniform float keloTime; uniform float keloCloudAmt; uniform vec2 keloWind;
+            .replace('vec3 keloTex( sampler2D m, vec2 uv )', `uniform float keloTime; uniform float keloCloudAmt; uniform vec2 keloWind; uniform sampler2D keloRockN; uniform sampler2D keloGroundN;
 float keloHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float keloNoise( vec2 p ) {
 	vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
@@ -444,6 +461,8 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 		float kStrata = keloNoise( vec2( vKeloW.y * 1.1 + keloNoise( vKeloW.xz * 0.05 ) * 3.0, 0.5 ) );
 		vec3 kRockTint = mix( vec3( 0.84, 0.78, 0.7 ), vec3( 1.1, 1.03, 0.94 ), kStrata );
 		float kMoss = smoothstep( 0.5, 0.82, normalize( vKeloN ).y ) * smoothstep( 0.35, 0.7, keloFbm( vKeloW.xz * 0.2 ) ) * ( 1.0 - wSnow );
+		// big lighter and darker patches across a cliff face, so a mountain is not one even grey
+		kRockTint *= mix( 0.78, 1.18, keloFbm( vKeloW.xz * 0.018 + vKeloW.y * 0.01 ) );
 		diffuseColor.rgb *= mix( vec3( 1.0 ), kRockTint, kRockW );
 		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.72, 1.02, 0.5 ), kMoss * kRockW * 0.65 );
 	}
@@ -455,6 +474,27 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 		diffuseColor.rgb *= 1.0 - keloCloudAmt * kCl;
 	}
 	float kRough = (`)
+            // relief: rock normal map wrapped round the cliffs from three sides, ground map on bare earth
+            .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+	#if KELO_BLEND > 0
+	{
+		vec3 kWN = normalize( vKeloN );
+		vec3 kBw = pow( abs( kWN ), vec3( 4.0 ) ); kBw /= ( kBw.x + kBw.y + kBw.z );
+		float kRk = wRock / max( kSum, 0.001 ), kGd = ( wDirt + wSand * 0.6 + wGrass * 0.25 ) / max( kSum, 0.001 );
+		vec3 kP = vec3( 0.0 );
+		if ( kRk > 0.01 ) {
+			vec2 nx = texture2D( keloRockN, vKeloW.zy * ${f(L.rockNScale)} ).xy * 2.0 - 1.0;
+			vec2 ny = texture2D( keloRockN, vKeloW.xz * ${f(L.rockNScale)} ).xy * 2.0 - 1.0;
+			vec2 nz = texture2D( keloRockN, vKeloW.xy * ${f(L.rockNScale)} ).xy * 2.0 - 1.0;
+			kP += ( vec3( 0.0, nx.y, nx.x ) * kBw.x + vec3( ny.x, 0.0, ny.y ) * kBw.y + vec3( nz.x, nz.y, 0.0 ) * kBw.z ) * kRk * ${f(L.rockNStrength)};
+		}
+		if ( kGd > 0.01 ) {
+			vec2 ng = texture2D( keloGroundN, vKeloW.xz * ${f(L.groundNScale)} ).xy * 2.0 - 1.0;
+			kP += vec3( ng.x, 0.0, ng.y ) * kGd * ${f(L.groundNStrength)} * ( 1.0 - smoothstep( 20.0, 60.0, length( vViewPosition ) ) );
+		}
+		normal = normalize( normal + mat3( viewMatrix ) * kP );
+	}
+	#endif`)
             // the derivative bump turns to pixel noise far away: fade it out with distance
             .replace('vec2( dFdx( kHeight ), dFdy( kHeight ) ) * ( 0.06 - 0.04 * wSnow )', 'vec2( dFdx( kHeight ), dFdy( kHeight ) ) * ( 0.03 - 0.02 * wSnow ) * ( 1.0 - smoothstep( 10.0, 40.0, length( vViewPosition ) ) )')
             .replace('roughnessFactor = kRough;', `roughnessFactor = kRough;
@@ -469,7 +509,8 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 // --- 6b. The lake: sun glitter and a brighter shore line ------------------------------------------
 // Adds to realism.js's water shader: sparkles where the moving ripples tilt toward the sun (strong at
 // golden hour), and a wider, whiter band of foam where the water meets the beach.
-const LOOK_WATER_U = { lookSunDir: { value: new THREE.Vector3(0, 1, 0) }, lookSunCol: { value: new THREE.Color(1, 1, 1) }, lookGlitter: { value: 0 } };
+const LOOK_WATER_U = { lookSunDir: { value: new THREE.Vector3(0, 1, 0) }, lookSunCol: { value: new THREE.Color(1, 1, 1) }, lookGlitter: { value: 0 },
+  lookPrev: { value: null }, lookPrevView: { value: new THREE.Matrix4() }, lookPrevProj: { value: new THREE.Matrix4() }, lookSSR: { value: 0 } };
 (function lookHookWater() {
       if (typeof makeRealisticWaterMaterial !== 'function') return;
       const orig = makeRealisticWaterMaterial;
@@ -479,7 +520,39 @@ const LOOK_WATER_U = { lookSunDir: { value: new THREE.Vector3(0, 1, 0) }, lookSu
         mat.onBeforeCompile = (shader) => {
           prev(shader);
           Object.assign(shader.uniforms, LOOK_WATER_U);
-          shader.fragmentShader = 'uniform vec3 lookSunDir; uniform vec3 lookSunCol; uniform float lookGlitter;\n' + shader.fragmentShader
+          shader.fragmentShader = 'uniform vec3 lookSunDir; uniform vec3 lookSunCol; uniform float lookGlitter;\nuniform sampler2D lookPrev; uniform mat4 lookPrevView; uniform mat4 lookPrevProj; uniform float lookSSR;\n' + shader.fragmentShader
+            // Reflections of the hills, trees and buildings (Medium, High): march the reflected ray through
+            // last frame's picture and its distances (lookCopyPrev); where nothing is hit the sky reflection stays
+            .replace('#include <opaque_fragment>', `if ( lookSSR > 0.001 ) {
+		vec3 kV = normalize( vKeloW - cameraPosition );
+		vec3 kRN = normalize( vec3( keloWave.x * ${LOOK.water.ssrRipple.toFixed(3)}, 1.0, keloWave.y * ${LOOK.water.ssrRipple.toFixed(3)} ) );
+		vec3 kR = reflect( kV, kRN );
+		if ( kR.y > 0.0 ) {
+			float kT = 0.5, kHit = 0.0; vec3 kCol = vec3( 0.0 );
+			for ( int i = 0; i < ${LOOK.water.ssrSteps}; i ++ ) {
+				vec3 kP = vKeloW + kR * kT;
+				vec4 kVp = lookPrevView * vec4( kP, 1.0 );
+				vec4 kCp = lookPrevProj * kVp;
+				if ( kCp.w <= 0.0 ) break;
+				vec2 kUv = kCp.xy / kCp.w * 0.5 + 0.5;
+				if ( kUv.x < 0.0 || kUv.y < 0.0 || kUv.x > 1.0 || kUv.y > 1.0 ) break;
+				vec4 kS = texture2D( lookPrev, kUv );
+				float kRay = - kVp.z;
+				if ( kRay > kS.a + 0.05 && kRay - kS.a < kT * 0.4 + 0.8 ) {
+					vec2 kE = smoothstep( 0.0, 0.1, kUv ) * smoothstep( 0.0, 0.1, 1.0 - kUv );
+					kHit = kE.x * kE.y * ( 1.0 - smoothstep( 0.6, 1.0, kR.y ) );
+					kCol = kS.rgb;
+					break;
+				}
+				kT *= ${LOOK.water.ssrGrow.toFixed(3)};
+			}
+			float kF = 0.02 + 0.98 * pow( 1.0 - clamp( dot( - kV, kRN ), 0.0, 1.0 ), 5.0 );
+			float kK = kHit * clamp( kF * 1.3 + ${LOOK.water.ssrBase.toFixed(3)}, 0.0, 0.9 ) * lookSSR * ( 1.0 - keloFoam );
+			outgoingLight = mix( outgoingLight, kCol, kK );
+			diffuseColor.a = max( diffuseColor.a, kK );
+		}
+	}
+	#include <opaque_fragment>`)
             .replace('keloFoam = max( keloFoam, keloLap * 0.55 );', `keloFoam = max( keloFoam, keloLap * 0.55 );
 	// a soft white band right at the beach
 	keloFoam = max( keloFoam, ( 1.0 - smoothstep( 0.0, 0.05, keloDepth ) ) * 0.55 * smoothstep( 0.3, 0.6, keloRipple ) );`)
@@ -493,6 +566,48 @@ const LOOK_WATER_U = { lookSunDir: { value: new THREE.Vector3(0, 1, 0) }, lookSu
 	}`);
         };
         return mat;
+      };
+    })();
+
+// --- 6c. Last frame's picture and distances, for the water's reflections --------------------------
+// After each frame on Medium/High: the AO pass's picture (linear light) and its depth go into one
+// half-size target (rgb = colour, a = distance along the view), with the camera matrices of that frame.
+let lookPrevRT = null, lookPrevQuad = null;
+const lookPrevMat = new THREE.ShaderMaterial({
+  uniforms: { tColor: { value: null }, tDepth: { value: null }, cNear: { value: 0.1 }, cFar: { value: 1000 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+  fragmentShader: `#include <packing>
+uniform sampler2D tColor; uniform sampler2D tDepth; uniform float cNear; uniform float cFar; varying vec2 vUv;
+void main() {
+	float d = texture2D( tDepth, vUv ).x;
+	gl_FragColor = vec4( texture2D( tColor, vUv ).rgb, - perspectiveDepthToViewZ( d, cNear, cFar ) );
+}`,
+  depthTest: false, depthWrite: false
+});
+function lookCopyPrev() {
+      const q = graphics();
+      if (!lookAOPass || !q.waterSSR || !THREE.FullScreenQuad) { LOOK_WATER_U.lookSSR.value = 0; return; }
+      const b = lookAOPass.beautyRenderTarget, w = Math.max(1, b.width >> 1), h = Math.max(1, b.height >> 1);
+      if (!lookPrevRT) lookPrevRT = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
+      else if (lookPrevRT.width !== w || lookPrevRT.height !== h) lookPrevRT.setSize(w, h);
+      if (!lookPrevQuad) lookPrevQuad = new THREE.FullScreenQuad(lookPrevMat);
+      const u = lookPrevMat.uniforms;
+      u.tColor.value = b.texture; u.tDepth.value = b.depthTexture; u.cNear.value = camera.near; u.cFar.value = camera.far;
+      const was = renderer.getRenderTarget();
+      renderer.setRenderTarget(lookPrevRT);
+      lookPrevQuad.render(renderer);
+      renderer.setRenderTarget(was);
+      LOOK_WATER_U.lookPrev.value = lookPrevRT.texture;
+      LOOK_WATER_U.lookPrevView.value.copy(camera.matrixWorldInverse);
+      LOOK_WATER_U.lookPrevProj.value.copy(camera.projectionMatrix);
+      LOOK_WATER_U.lookSSR.value = LOOK.water.strength[graphicsLevel] || 0;
+    }
+(function lookHookRender() {
+      const orig = renderWorld;
+      renderWorld = function () {
+        orig.apply(this, arguments);
+        if (postComposer && lookAOPass) lookCopyPrev();
+        else LOOK_WATER_U.lookSSR.value = 0;
       };
     })();
 

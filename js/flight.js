@@ -17,7 +17,29 @@ const FLY_CLEAR = { plane: 5, helicopter: 4, balloon: 5 };
 // The steepest climb or descent of the airplane's floor (rise per unit flown)
 const FLY_GRADE = 0.3;
 // Where he may fly: the whole map (js/agent.js) and a margin over the lake
-const FLY_BOUNDS = () => ({ x0: WORLD_MIN_X + 6, x1: WORLD_MAX_X - 4, z0: WORLD_MIN_Z + 6, z1: WORLD_MAX_Z + 30 });
+// (with the 2026 map's site data, the extent of every site in it, so tours reach the whole new map)
+let flyBoundsCache = null;
+const FLY_BOUNDS = () => {
+      const b = { x0: WORLD_MIN_X + 6, x1: WORLD_MAX_X - 4, z0: WORLD_MIN_Z + 6, z1: WORLD_MAX_Z + 30 };
+      if (typeof SITE === 'undefined' || !SITE) return b;
+      if (flyBoundsCache) return flyBoundsCache;
+      flySiteCentres().forEach(c => { b.x0 = Math.min(b.x0, c.x); b.x1 = Math.max(b.x1, c.x); b.z0 = Math.min(b.z0, c.z); b.z1 = Math.max(b.z1, c.z); });
+      return (flyBoundsCache = b);
+    };
+// Every site in SITE with a place: a point (x, z) or a rectangle (minX..maxX, minZ..maxZ), as its centre
+function flySiteCentres() {
+      const out = [], seen = new Set();
+      const walk = (o, name, depth) => {
+        if (!o || typeof o !== 'object' || depth > 3 || seen.has(o)) return;
+        seen.add(o);
+        if (Number.isFinite(o.x) && Number.isFinite(o.z)) out.push({ name: o.name || o.id || name, x: o.x, z: o.z });
+        else if (Number.isFinite(o.minX) && Number.isFinite(o.maxX) && Number.isFinite(o.minZ) && Number.isFinite(o.maxZ)) out.push({ name: o.name || o.id || name, x: (o.minX + o.maxX) / 2, z: (o.minZ + o.maxZ) / 2 });
+        if (Array.isArray(o)) o.forEach((c, i) => walk(c, name + ' ' + i, depth + 1));
+        else for (const [k, c] of Object.entries(o)) if (c && typeof c === 'object' && !Array.isArray(c.pts)) walk(c, k, depth + 1);
+      };
+      walk(SITE, 'site', 0);
+      return out.filter(c => Math.abs(c.x) < 2000 && Math.abs(c.z) < 2000);
+    }
 // Places worth flying over (data: each a name and a point or a function giving one); the tour mixes these
 // with random points anywhere inside FLY_BOUNDS
 // (with the 2026 map's site data, js/sitedata.js SITE, its named sites are the sights instead)
@@ -86,8 +108,7 @@ function flyTopAt(x, z) {
 // A tour for this flight: one to three places, at least one well away from the strip
 function flySights() {
       if (typeof SITE !== 'undefined' && SITE && typeof SITE === 'object') {
-        const out = [];
-        for (const [name, s] of Object.entries(SITE)) if (s && Number.isFinite(s.x) && Number.isFinite(s.z)) out.push({ name: name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(), at: () => ({ x: s.x, z: s.z }) });
+        const out = flySiteCentres().map(c => ({ name: String(c.name).replace(/[_-]/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(), at: () => ({ x: c.x, z: c.z }) }));
         if (out.length) return out;
       }
       return FLY_SIGHTS_DEFAULT;

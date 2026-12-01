@@ -192,7 +192,7 @@ function flyStripClear(start, u, half) {
 
 // The heights along a planned line, found a few milliseconds a frame (the first look at new ground casts rays;
 // on a big map that would hold one frame for seconds), before the plan that needs them
-async function flyPrewarm(points, half, budgetMs = 6) {
+async function flyPrewarm(points, half, budgetMs = (typeof window !== "undefined" && window.FLY_PREWARM_MS) || 6) {
       flySolids();
       let t0 = performance.now(), n = 0;
       for (let i = 1; i < points.length; i++) {

@@ -15,6 +15,8 @@ function laExpansionOn() {
 // The track's level along the corridor: the valley floor smoothed out (a railway climbs gently), level
 // for the last stretch into the tunnel
 const RAIL_GAUGE = 1.435 * SITE.unitsPerMetre;
+const RAIL_TOP = 0.325;                         // the rail top above the profile's y (rails 0.17 tall, centred 0.24 up)
+const RAIL_PLATFORM_H = 1.1 * SITE.unitsPerMetre; // platform top above the rail top: 1.1 m, level boarding
 let railProfile = null;
 function railBuildProfile() {
       const R = SITE.railCorridor, pts = [];
@@ -64,21 +66,21 @@ function railTrackY(z) {
 function railHomeStationInfo(force = false) {
       if (!force && !laExpansionOn()) return null;
       const S = SITE.railCorridor.laStop, PU = SITE.unitsPerMetre, y = railTrackY(S.z);
-      const platformX = S.x + RAIL_GAUGE / 2 + 2.6 * PU, platformY = y + 1.1;
+      const platformX = S.x + RAIL_GAUGE / 2 + 2.6 * PU, platformY = y + RAIL_TOP + RAIL_PLATFORM_H;   // (1.1 m above the rail top)
       return {
         name: 'Valley Station (LA line)', platformX,
-        stop: { x: S.x, y: y + 0.32, z: S.z, rotY: Math.PI },          // the train's centre; it leaves north (-z) toward the portal
+        stop: { x: S.x, y: y + RAIL_TOP, z: S.z, rotY: Math.PI },   // (y: the rail top)          // the train's centre; it leaves north (-z) toward the portal
         platformY, doorSide: +1,                                        // the platform is east of the track: the right side going north
         ticketMachine: { x: platformX + 2.2, y: platformY, z: S.z + S.len / 2 - 5, rotY: -Math.PI / 2 },   // faces the platform (west)
         waitSpot: { x: platformX, z: S.z + 4 },
-        entrance: { x: platformX, z: S.z + S.len / 2 + 4.6 }            // the foot of the ramp, on East Road
+        entrance: { x: platformX, z: S.z + S.len / 2 + 13.2 }           // the foot of the ramp, on East Road
       };
     }
 // The line from Valley Station to 40 units inside the portal, in order
 function railLinePoints() {
       if (!laExpansionOn()) return null;
       if (!railProfile) railBuildProfile();
-      const S = SITE.railCorridor.laStop, pts = railProfile.filter(p => p.z <= S.z + 0.01).map(p => ({ x: p.x, y: p.y + 0.32, z: p.z }));
+      const S = SITE.railCorridor.laStop, pts = railProfile.filter(p => p.z <= S.z + 0.01).map(p => ({ x: p.x, y: p.y + RAIL_TOP, z: p.z }));   // (y: the rail top)
       const a = pts[pts.length - 2], b = pts[pts.length - 1], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
       for (let k = 4; k <= 40; k += 4) pts.push({ x: b.x + dx / l * k, y: b.y, z: b.z + dz / l * k });
       return pts;
@@ -148,18 +150,21 @@ function railBuild3D() {
       // The north platform beside the north yard, and the LA stop beside the campus
       const platform = (cx, cz, len, name) => {
         const y = (railProfile.reduce((b, p) => (Math.abs(p.z - cz) < Math.abs(b.z - cz) ? p : b), railProfile[0])).y;
-        add(new THREE.BoxGeometry(4 * PU, 1.1 * PU / 1.6 * 1.6, len), M.concrete, cx + RAIL_GAUGE / 2 + 2.6 * PU, y + 0.5, cz, 0, `${name}: platform`);
-        add(new THREE.BoxGeometry(0.3, 0.02, len), M.yellow, cx + RAIL_GAUGE / 2 + 0.95 * PU, y + 1.12, cz, 0, 'Platform edge line');
-        for (let z = cz - len / 2 + 4; z < cz + len / 2; z += 8) add(new THREE.CylinderGeometry(0.16, 0.16, 4.4), M.canopy, cx + RAIL_GAUGE / 2 + 4 * PU, y + 3.3, z, 0, `${name}: canopy column`);
-        add(new THREE.BoxGeometry(3.6 * PU, 0.25, len * 0.7), M.canopy, cx + RAIL_GAUGE / 2 + 3 * PU, y + 5.6, cz, 0, `${name}: canopy`);
-        if (typeof makeSignMesh === 'function') { const s = makeSignMesh(name.toUpperCase(), { bg: '#1e3a5f', fg: '#ffffff', width: 6.4, height: 1.0 }); s.position.set(cx + RAIL_GAUGE / 2 + 4 * PU, y + 4.6, cz + len * 0.36); s.rotation.y = Math.PI / 2; railGroup.add(s); }
+        const top = y + RAIL_TOP + RAIL_PLATFORM_H, depth = top - y + 0.6;
+        add(new THREE.BoxGeometry(4 * PU, depth, len), M.concrete, cx + RAIL_GAUGE / 2 + 2.6 * PU, top - depth / 2, cz, 0, `${name}: platform`);
+        add(new THREE.BoxGeometry(0.3, 0.02, len), M.yellow, cx + RAIL_GAUGE / 2 + 0.95 * PU, top + 0.01, cz, 0, 'Platform edge line');
+        for (let z = cz - len / 2 + 4; z < cz + len / 2; z += 8) add(new THREE.CylinderGeometry(0.16, 0.16, 4.4), M.canopy, cx + RAIL_GAUGE / 2 + 4 * PU, top + 2.2, z, 0, `${name}: canopy column`);
+        add(new THREE.BoxGeometry(3.6 * PU, 0.25, len * 0.7), M.canopy, cx + RAIL_GAUGE / 2 + 3 * PU, top + 4.5, cz, 0, `${name}: canopy`);
+        if (typeof makeSignMesh === 'function') { const s = makeSignMesh(name.toUpperCase(), { bg: '#1e3a5f', fg: '#ffffff', width: 6.4, height: 1.0 }); s.position.set(cx + RAIL_GAUGE / 2 + 4 * PU, top + 3.4, cz + len * 0.36); s.rotation.y = Math.PI / 2; railGroup.add(s); }
       };
       platform(R.platform.x, R.platform.z, R.platform.len, 'North Yard Station');
       platform(R.laStop.x, R.laStop.z, R.laStop.len, 'Valley Station (LA line)');
       // Valley Station's ramp up from East Road, and its ticket machine
       {
         const I = railHomeStationInfo(true);
-        add(new THREE.BoxGeometry(4 * PU, 0.3, 5), M.concrete, I.platformX, I.platformY - 0.55, R.laStop.z + R.laStop.len / 2 + 2.2, 0, 'Valley Station: ramp from East Road').rotation.x = -0.2;
+        const z0 = R.laStop.z + R.laStop.len / 2, rl = 12, g = gy(I.platformX, z0 + rl), rise = I.platformY - g;
+        const ramp = add(new THREE.BoxGeometry(4 * PU, 0.3, Math.hypot(rl, rise)), M.concrete, I.platformX, (I.platformY + g) / 2 - 0.15, z0 + rl / 2, 0, 'Valley Station: ramp from East Road');
+        ramp.rotation.x = Math.atan2(rise, rl);   // (up toward the platform, -z)
         const tm = add(new THREE.BoxGeometry(1.1, 2.6, 0.8), std(0x1e3a5f, 0.5, 0.3), I.ticketMachine.x, I.platformY + 1.3, I.ticketMachine.z, I.ticketMachine.rotY, 'Ticket machine (LA line)');
         add(new THREE.BoxGeometry(0.7, 0.5, 0.05), std(0x93c5fd, 0.2, 0.1), I.ticketMachine.x - 0.42, I.platformY + 1.8, I.ticketMachine.z, Math.PI / 2, 'Ticket machine screen');
         tm.userData.ticketMachine = true;

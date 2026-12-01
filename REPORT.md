@@ -55,3 +55,55 @@ side glass, the levers, dials and a hand rather than the view ahead.
   frame (as before); to fix with the excavator's real digging in step 2.
 - Tracks do not run (sprockets turn, the chain is static).
 - Not run: real GPU/laptop/phone frame rates, Windows app.
+
+---
+# Step 1b: cab detail (owner: "More cab detail and realism")
+
+New **js/cabdetail.js** (loaded after grading.js) adds a real operator's cab to the working cab of the dozer,
+grader, excavator and dump truck, built only when he rides or the camera is near (as before):
+- **Dashboard:** moulded dash top, instrument cluster under a visor (the analog dials with moving needles stay),
+  two round air vents, a **switch panel** (LIGHTS, BEACON, WIPER, HAZARD, P BRAKE, A/C rockers with LEDs)
+  and a **row of 8 warning lamps** (PARK, ENG, TEMP, FUEL, BATT, BEAC, LAMP, BELT) lit from the machine's state
+  (park brake when stopped, fuel under 15 %, coolant over 105 °C, lights after dark...). Redrawn only when a lamp
+  or switch changes.
+- **Colour display** (512 x 320, redrawn 2/4/8 times a second on Low/Medium/High while he rides): top bar
+  (model, game clock, gear, km/h), engine column (rpm and coolant arcs, fuel and DEF bars), and a live
+  machine page: grader = moldboard plan, CUT/SPREAD, edge cm, cross slope, a cut/fill bar; excavator = side view
+  drawn from the real boom/stick/bucket pin angles, bucket-pin height above ground, boom angle, swing compass;
+  dozer = blade height, tilt, machine pitch; truck = box angle, payload, a rear-camera guide tile. Tabs along the
+  bottom (WORK highlighted; the other tabs are drawn, not working).
+- **Controls:** joysticks get contoured grips with three coloured buttons and a trigger; every lever and
+  stick gets a ribbed rubber boot; three pedals with rubber pads (decelerator/inching, brake, accelerator);
+  steering column shroud with indicator and wiper stalks (wheel machines); a labelled keypad on the right
+  console (joystick machines); armrests (wheel machines) and an orange lap belt.
+- **Cab:** door handle and pull strap, fire extinguisher with bracket and hose, coat hook, two speakers, a dome
+  light, a sun visor, a ribbed floor mat. Glass is now tinted and dusty (thicker toward the bottom, a cleaner
+  wiper arc). The **driver's-side mirror shows the world behind** (a 224 x 336 render target on Medium,
+  320 x 480 on High, updated every 6th / 3rd frame, only in Eyes mode while riding; plain mirror finish on Low).
+  The dozer got a mirror on its left front pillar.
+- grading.js: `grd.demo` sets the blade mode (used to show the levers working).
+
+## Pictures (shots/cabs/, deviceScaleFactor 2, Medium, morning)
+Per machine: `cab-<m>-ahead` (Eyes mode, looking ahead), `cab-<m>-action` (Eyes mode while the machine acts:
+truck box rising, excavator boom lowering, dozer blade lifting, grader moldboard cutting) and `cab-<m>-console`
+(a free camera just ahead of his face, looking at the console and screen).
+- Hands: truck ahead = both hands on the wheel; grader action = both hands on the moldboard levers with the
+  screen reading CUT; excavator = hands on both joysticks; dozer console = hand on the right joystick.
+  The dozer *action* frame looks ahead at the blade and his hands are below the frame.
+- The "ahead" and "action" shots use the Eyes-mode look offset (`eyeCam.lookPitch` 0.18-0.3, what dragging the
+  view down does) so the controls are in frame; without it the in-cab view sits a little higher.
+- Logged during the run (cabfinal.log): which hands were on controls (`cab.hand.l/r`).
+
+## Checks (after the cab detail)
+| Check | Result |
+|---|---|
+| Harness reload ui chat vehicle haul basement | page errors: none (results/reg2-*.log) |
+| `npm run build:site` | passes |
+| Duplicate top-level names | none |
+| Cab-shot run | page errors: none |
+
+## Not verified / open
+- Cost of the live mirror on a real laptop GPU (an extra small scene render every 6th frame on Medium).
+- The display's ENGINE/CAMERA/SETUP tabs are drawn only; the truck's rear-camera tile is a guide-line graphic,
+  not a camera image.
+- The interior reads dark at midday (the cab is shadowed); no interior light added.

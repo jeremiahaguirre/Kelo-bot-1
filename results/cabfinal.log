@@ -1,0 +1,30 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+AHEAD truck {"dir":[0.94,-0.29,-0.2],"hands":[false,false]}
+shot cab-truck-ahead
+GRD null
+ACTION truck {"hands":[true,false],"active":[]}
+shot cab-truck-action
+console.error: LOCK [[60.81,3.76,0.78],[61.39,3.41,0.67],[58.97,0.05,2.01],[1.57,2.63,-0.8]]
+shot cab-truck-console
+AHEAD excavator {"dir":[0.94,-0.33,0.1],"hands":[true,true]}
+shot cab-excavator-ahead
+GRD null
+ACTION excavator {"hands":[true,true],"active":[]}
+shot cab-excavator-action
+console.error: LOCK [[42.79,3.44,4.62],[42.29,3.04,4.97],[42,0.05,4],[0.06,2.24,-1.01]]
+shot cab-excavator-console
+AHEAD dozer {"dir":[0.94,-0.33,0.1],"hands":[true,false]}
+shot cab-dozer-ahead
+GRD null
+ACTION dozer {"hands":[true,false],"active":[]}
+shot cab-dozer-action
+console.error: LOCK [[42.31,4.1,3.02],[41.81,3.7,3.36],[42,0.05,4],[-1.28,2.9,0]]
+shot cab-dozer-console
+AHEAD grader {"dir":[0.94,-0.33,0.04],"hands":[false,false]}
+shot cab-grader-ahead
+GRD {"mode":"cut","lift":0.13999999999999999,"demo":"cut"}
+ACTION grader {"hands":[true,true],"active":[]}
+shot cab-grader-action
+console.error: LOCK [[42.36,4.13,3.17],[42.15,3.81,3.74],[42,0.05,4],[-1.2,2.9,0]]
+shot cab-grader-console
+page errors: none

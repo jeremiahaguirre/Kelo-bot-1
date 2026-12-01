@@ -280,7 +280,8 @@ function laBuildHills(W) {
       for (let i = 0; i < word.length; i++) {
         const x = c0.x - total / 2 + letterW / 2 + i * (letterW + gap), z = c0.z + Math.sin(i * 0.9) * 0.8;
         const y = Math.max(laGroundLocal(x - letterW / 2, z), laGroundLocal(x + letterW / 2, z), laGroundLocal(x, z + 1)) + 0.6;
-        const L = laLetterPanel(word[i], letterW, letterH);
+        const ch = word[i], lw = ch === '-' ? letterW * 0.6 : letterW;
+        const L = laLetterPanel(ch, lw, letterH);
         L.position.set(x, y, z);
         L.rotation.x = -0.08;
         sign.add(L);
@@ -289,20 +290,25 @@ function laBuildHills(W) {
         laBox(sign, letterW * 0.8, 0.12, 0.12, frame, x, y + letterH * 0.3, z - 0.6);
       }
       g.add(sign);
+      W.nightMats = W.nightMats || [];
+      laLetterMats.splice(0).forEach(mat => W.nightMats.push({ mat, on: 0.9 }));
       laMergeStatic(g);
       W.group.add(g);
     }
 
-// The hillside sign's word (one place to change it)
-const LA_SIGN_WORD = 'HOLLYWOOD';
+// The hillside sign's word (one place to change it); its letters are floodlit after dark
+const laLetterMats = [];
+const LA_SIGN_WORD = 'KELO-HOLLYWOOD';   // the owner's choice
 // A letter cut from a white panel: the system's bold font drawn on a canvas, alpha-cut, three layers deep
 function laLetterPanel(ch, w, h) {
       const c = document.createElement('canvas'); c.width = 256; c.height = 384;
       const x = c.getContext('2d');
       x.fillStyle = '#fff'; x.font = '900 360px Arial Black, Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-      x.fillText(ch, 128, 360, 250);
+      // (the hyphen is a short, solid block at mid-height)
+      if (ch === '-') x.fillRect(48, 170, 160, 70); else x.fillText(ch, 128, 360, 250);
       const tex = new THREE.CanvasTexture(c);
-      const mat = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6 });
+      const mat = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6, emissive: 0xfff8e8, emissiveMap: tex, emissiveIntensity: 0 });
+      laLetterMats.push(mat);
       const g = new THREE.Group();
       for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(0, h / 2, -k * 0.12); m.castShadow = true; m.userData.laKeep = true; g.add(m); }
       g.userData.laKeep = true;

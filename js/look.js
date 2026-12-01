@@ -54,6 +54,8 @@ LOOK.scatter = { day: 0.35, low: 2.4, density: 0.0035 };
 // Water reflections (Medium, High): steps and growth of the reflected ray's march, how much the ripples
 // bend the reflection, and how strong it is looking straight down (fresnel adds more toward the horizon)
 LOOK.water = { ssrSteps: 24, ssrGrow: 1.3, ssrRipple: 0.07, ssrBase: 0.22, strength: { high: 1, balanced: 0.85 } };
+// Window glass glows warm after dusk (colour is sRGB, glow is the emissive intensity at night)
+LOOK.windows = { colour: [1.0, 0.72, 0.4], glow: 0.9 };
 // Clouds in the sky dome (three's Sky shader clouds; the game's own cloud puffs stay too)
 LOOK.skyClouds = { coverage: 0.34, overcast: 0.5, density: 0.45, scale: 0.00022, elevation: 0.55 };
 LOOK.ao = { radius: 1.3, falloff: 1.0, intensity: 2.0,
@@ -651,6 +653,35 @@ function lookCopyPrev() {
       };
     })();
 
+// --- 6d. Lit windows after dusk --------------------------------------------------------------------
+// The town's window glass (static, see-through, glossy, no glow of its own) takes a warm glow from dusk
+// on, as if the rooms behind were lit. Glass that already has its own lamp logic (his house) is left
+// alone; vehicles are never touched (only meshes the chunk system holds as static scenery count).
+const lookWindows = { mats: [], at: 0 };
+function lookFindWindows() {
+      const out = new Set();
+      if (typeof KeloChunkLayers === 'undefined' || typeof inTown !== 'function') return [];
+      const p = new THREE.Vector3();
+      scene.traverse(o => {
+        const m = o.material;
+        if (!o.isMesh || !m || Array.isArray(m) || !(o.layers instanceof KeloChunkLayers)) return;
+        if (!m.transparent || m.opacity > 0.75 || m.roughness > 0.25 || !m.emissive || (m.emissive.getHex() !== 0 && !m.userData.lookWin) || m === seaMaterial) return;
+        o.getWorldPosition(p);
+        if (!inTown(p.x, p.z)) return;
+        out.add(m);
+      });
+      return [...out];
+    }
+function lookUpdateWindows(now) {
+      const s = SKY_STATE, W = LOOK.windows;
+      if (now - lookWindows.at > 12000) { lookWindows.at = now; lookWindows.mats = lookFindWindows(); }
+      const lit = Math.min(1, Math.max(s.night, s.dusk * (s.hour > 12 ? 0.7 : 0.2))) * W.glow;
+      lookWindows.mats.forEach(m => {
+        if (!m.userData.lookWin) { m.userData.lookWin = true; m.emissive.setRGB(W.colour[0], W.colour[1], W.colour[2]); }
+        m.emissiveIntensity = lit;
+      });
+    }
+
 // --- 7. Each frame -----------------------------------------------------------------------------------
 let lookTime = 0;
 function lookFrame(now) {
@@ -661,6 +692,7 @@ function lookFrame(now) {
       lookUpdateFinal();
       const s = SKY_STATE, q = graphics();
       LOOK_GROUND_U.keloTime.value = lookTime;
+      lookUpdateWindows(now);
       LOOK_GROUND_U.keloSunW.value.copy(s.sunDir);
       LOOK_GROUND_U.keloHShadow.value = LOOK_GROUND_U.keloHMap.value && q.groundBlend > 0 ? 1 : 0;
       // Clouds painted into the sky dome (three's Sky, lit by its own sun): Medium and High

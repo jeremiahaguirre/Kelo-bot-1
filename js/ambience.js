@@ -234,12 +234,15 @@ function ambBuildPeople(n) {
       ambPeople.length = 0;
       if (!n) return;
       const H = 2.5; // about 1.6 m (1 unit = 62.5 cm)
-      const torso = new THREE.CylinderGeometry(0.2, 0.24, H * 0.36, 8); torso.translate(0, H * 0.5 + H * 0.18, 0);
-      const head = new THREE.SphereGeometry(0.2, 10, 8); head.translate(0, H * 0.92, 0);
+      // rounded figures (capsules): a torso broader at the shoulders, a neck, thicker limbs
+      const torso = new THREE.CapsuleGeometry(0.2, H * 0.24, 4, 10); torso.scale(1.25, 1, 0.78); torso.translate(0, H * 0.5 + H * 0.2, 0);
+      const headBall = new THREE.SphereGeometry(0.19, 14, 10); headBall.scale(0.95, 1.08, 1); headBall.translate(0, H * 0.92, 0);
+      const neck = new THREE.CylinderGeometry(0.075, 0.085, 0.2, 8); neck.translate(0, H * 0.84, 0);
+      const head = joinGeometries([headBall, neck]);
       const brim = new THREE.CylinderGeometry(0.27, 0.27, 0.03, 10); brim.translate(0, H * 0.98, 0);
       const crown = new THREE.CylinderGeometry(0.17, 0.19, 0.16, 10); crown.translate(0, H * 1.04, 0);
-      const leg = new THREE.CylinderGeometry(0.075, 0.07, H * 0.5, 6); leg.translate(0, -H * 0.25, 0);
-      const arm = new THREE.CylinderGeometry(0.055, 0.05, H * 0.34, 6); arm.translate(0, -H * 0.17, 0);
+      const leg = new THREE.CapsuleGeometry(0.095, H * 0.42, 3, 8); leg.translate(0, -H * 0.24, 0);
+      const arm = new THREE.CapsuleGeometry(0.065, H * 0.28, 3, 8); arm.translate(0, -H * 0.16, 0);
       const hat = joinGeometries([brim, crown]);
       const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ color: 0xffffff, roughness: 0.75 }, o));
       const parts = [

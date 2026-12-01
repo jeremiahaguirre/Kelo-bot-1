@@ -428,6 +428,9 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 	}
 	#endif
 	float kSum = wSnow + wGrass + wSand + wDirt + wRock;`)
+            .replace('kDetail = clamp( kDetail / max( kSum, 0.001 ), 0.25, 2.2 );', `kDetail = clamp( kDetail / max( kSum, 0.001 ), 0.25, 2.2 );
+	// far away the photo grain turns to speckle: keep its colour, calm its contrast
+	kDetail = mix( kDetail, vec3( dot( kDetail, vec3( 0.333 ) ) ) * 0.25 + 0.75, smoothstep( 22.0, 120.0, length( vViewPosition ) ) * 0.75 );`)
             .replace('float kRough = (', `
 	#if KELO_BLEND > 0
 	// wet, darker sand where the lake laps

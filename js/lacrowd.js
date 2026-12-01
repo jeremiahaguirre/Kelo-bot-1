@@ -102,7 +102,7 @@ function laDressCrew(W) {
         if (!p) return;
         p.root.position.copy(fig.position);
         p.root.rotation.y = fig.rotation.y;
-        if (sit) p.root.position.y -= 0.55;
+        // (no sitting animation in these characters: they stand at their places)
         p.idleOnly = true; p.fixed = true;
         if (p.walk) p.walk.weight = 0; if (p.idle) p.idle.weight = 1; p.w = 0;
         fig.visible = false;

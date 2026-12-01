@@ -137,7 +137,13 @@ function laCrowdTick(W, dt) {
             const n = p.path[0], dx = n.x - p.pos.x, dz = n.z - p.pos.z, d = Math.hypot(dx, dz);
             // Kelo-1 just ahead: wait for him
             const ax = kx - p.pos.x, az = kz - p.pos.z, ad = Math.hypot(ax, az);
-            const blocked = ad < 1.8 && d > 0.01 && (ax * dx + az * dz) / d > 0.2;
+            let blocked = ad < 1.8 && d > 0.01 && (ax * dx + az * dz) / d > 0.2;
+            // someone just ahead on the same side of the sidewalk: slow to their pace (wait)
+            if (!blocked && d > 0.01) for (const o of C.people) {
+              if (o === p || !o.root.visible) continue;
+              const ox = o.root.position.x - p.root.position.x, oz = o.root.position.z - p.root.position.z, along = (ox * dx + oz * dz) / d, across = Math.abs(ox * dz - oz * dx) / d;
+              if (along > 0.1 && along < 1.1 && across < 0.6) { blocked = true; break; }
+            }
             if (!blocked) {
               const step = Math.min(d, p.speed * dt);
               if (d > 0.001) { p.pos.x += dx / d * step; p.pos.z += dz / d * step; p.pos.y += (n.y - p.pos.y) * Math.min(1, step / Math.max(d, 0.001)); p.yaw = Math.atan2(dx, dz); }

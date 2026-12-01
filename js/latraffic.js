@@ -1,0 +1,98 @@
+// Kelo-bot-1 — js/latraffic.js
+// A little traffic on LA's streets. Cars drive loops round the blocks in the right-hand lane only, turn
+// with rounded corners at the crossings, keep their distance from the car ahead, enter a crossing only
+// when it is clear, and stop for Kelo-1 and for people on the crossings. Nothing else drives: the parked
+// cars, the bus and the taxis stand in their bays. Visual only (they never touch his walks).
+
+// Loops on street centre lines (sheet px corners, in driving order); dir: +1 clockwise on the map
+const LA_TRAFFIC_LOOPS = [
+  { pts: [[625, 395], [1230, 395], [1230, 845], [625, 845]], cars: 3 },
+  { pts: [[1230, 845], [1620, 845], [1620, 1205], [1230, 1205]], cars: 2 },
+  { pts: [[625, 1205], [1620, 1205], [1620, 395], [625, 395]], cars: 4 }
+];
+
+// A loop as a lane path: each corner rounded, offset into the right-hand lane of travel
+function laTrafficPath(loop) {
+      const P = loop.pts.map(([x, y]) => laSheet(x, y)), n = P.length, lane = LA_ROAD_HALF / 2, R = LA_ROAD_HALF * 0.9, out = [];
+      for (let i = 0; i < n; i++) {
+        const a = P[(i + n - 1) % n], b = P[i], c = P[(i + 1) % n];
+        const d1 = { x: Math.sign(b.x - a.x), z: Math.sign(b.z - a.z) }, d2 = { x: Math.sign(c.x - b.x), z: Math.sign(c.z - b.z) };
+        // right of travel direction (x, z) is (-z, x) in this frame (north = -z)
+        const r1 = { x: -d1.z, z: d1.x }, r2 = { x: -d2.z, z: d2.x };
+        const p1 = { x: b.x + r1.x * lane - d1.x * R, z: b.z + r1.z * lane - d1.z * R }, p2 = { x: b.x + r2.x * lane + d2.x * R, z: b.z + r2.z * lane + d2.z * R };
+        const ctrl = { x: b.x + (r1.x + r2.x) * lane, z: b.z + (r1.z + r2.z) * lane };
+        for (let k = 0; k <= 6; k++) { const t = k / 6, u = 1 - t; out.push({ x: u * u * p1.x + 2 * u * t * ctrl.x + t * t * p2.x, z: u * u * p1.z + 2 * u * t * ctrl.z + t * t * p2.z, corner: b }); }
+      }
+      out.push({ ...out[0] });
+      const path = laMakePath(out.map(p => ({ x: p.x, z: p.z, y: 0.06 })));
+      path.corners = P;
+      return path;
+    }
+
+function laBuildTraffic(W) {
+      const level = typeof graphicsLevel === 'string' ? graphicsLevel : 'balanced';
+      const g = new THREE.Group(); g.name = 'la-traffic';
+      const cols = [0xdc2626, 0x2563eb, 0xf8fafc, 0x111827, 0x16a34a, 0xf59e0b, 0x6b7280, 0x7c3aed, 0x0ea5e9];
+      const cars = [];
+      LA_TRAFFIC_LOOPS.forEach((loop, li) => {
+        const path = laTrafficPath(loop);
+        const count = level === 'fast' ? Math.ceil(loop.cars / 2) : loop.cars;
+        for (let i = 0; i < count; i++) {
+          const m = laCarModel(cols[(li * 3 + i) % cols.length]);
+          m.scale.setScalar(0.85);
+          g.add(m);
+          cars.push({ m, path, loop: li, s: path.len * i / count, v: 0, max: 7 + (i % 3), len: 7.2 * 0.85 });
+        }
+      });
+      W.group.add(g);
+      W.traffic = { cars, crossings: W.streets.crossings };
+      W.ticks.push((t, dt) => laTrafficTick(W, dt));
+    }
+
+// Is anyone (Kelo-1, a person) in the way: on the stretch just ahead, or in the crossing the car is about to enter
+function laTrafficBlocked(W, car, pos, ahead) {
+      const T = W.traffic, kp = indoorTrip.pos;
+      const people = [];
+      if (kp) people.push({ x: kp.x - LA_ORIGIN.x, z: kp.z - LA_ORIGIN.z });
+      if (W.crowd && W.crowd.people) W.crowd.people.forEach(p => { if (p.pos && !p.fixed) people.push(p.root.position); });
+      for (const q of people) {
+        const dx = q.x - pos.x, dz = q.z - pos.z, along = dx * ahead.x + dz * ahead.z, across = Math.abs(dx * ahead.z - dz * ahead.x);
+        if (along > 0 && along < car.len / 2 + 6 && across < 2.6) return 'person';
+      }
+      // the car ahead (any loop) too close in front
+      for (const o of T.cars) {
+        if (o === car) continue;
+        const dx = o.m.position.x - pos.x, dz = o.m.position.z - pos.z, along = dx * ahead.x + dz * ahead.z, across = Math.abs(dx * ahead.z - dz * ahead.x);
+        if (along > 0 && along < car.len + 3.5 && across < 2.2) return 'car';
+      }
+      // a crossing just ahead with another car inside it: wait at the line
+      const next = { x: pos.x + ahead.x * (car.len / 2 + 3), z: pos.z + ahead.z * (car.len / 2 + 3) };
+      const box = LA_ROAD_HALF + 0.5;
+      const cx = T.crossings.find(c => Math.abs(c.x - next.x) < box && Math.abs(c.z - next.z) < box);
+      if (cx && !(Math.abs(cx.x - pos.x) < box && Math.abs(cx.z - pos.z) < box)) {
+        if (T.cars.some(o => o !== car && Math.abs(o.m.position.x - cx.x) < box && Math.abs(o.m.position.z - cx.z) < box)) return 'crossing';
+      }
+      return null;
+    }
+
+const laTrafTmp = {}, laTrafTmp2 = {};
+function laTrafficTick(W, dt) {
+      const T = W.traffic;
+      if (!T) return;
+      T.cars.forEach(car => {
+        const p = laPathAt(car.path, car.s % car.path.len, laTrafTmp), q = laPathAt(car.path, (car.s + 0.5) % car.path.len, laTrafTmp2);
+        const hl = Math.hypot(q.x - p.x, q.z - p.z) || 1, ahead = { x: (q.x - p.x) / hl, z: (q.z - p.z) / hl };
+        const block = laTrafficBlocked(W, car, p, ahead);
+        // slower through the corners
+        const turning = Math.abs(ahead.x) > 0.05 && Math.abs(ahead.z) > 0.05;
+        const want = block ? 0 : turning ? 3.5 : car.max;
+        car.v += Math.max(-14 * dt, Math.min(4 * dt, want - car.v));
+        if (block === 'person' || block === 'crossing') car.v = Math.min(car.v, Math.max(0, car.v - 18 * dt));
+        car.s += Math.max(0, car.v) * dt;
+        car.m.position.set(p.x, 0.06, p.z);
+        car.m.rotation.y = Math.atan2(-ahead.z, ahead.x);
+        car.blocked = block;
+      });
+    }
+
+LA_BUILDERS.push(function laTraffic(W) { laBuildTraffic(W); });

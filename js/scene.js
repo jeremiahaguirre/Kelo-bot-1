@@ -81,7 +81,8 @@ function groundAboveNatural(x, z, natural) {
       const base = typeof workshopPadAt === 'function' ? workshopPadAt(x, z, natural) : natural;
       // Holes Kelo-1 has dug (js/mining.js) and the Disposal Pit (js/disposal.js) lower the ground;
       // hills he has raised (js/landscape.js) lift it
-      const ground = base - groundDugAt(x, z) + (typeof landscapeRaiseAt === 'function' ? landscapeRaiseAt(x, z) : 0)
+      // A road he has graded (js/grading.js): cut and filled to grade from the natural ground, with its windrow
+      const ground = base + (typeof gradeRaiseAt === 'function' ? gradeRaiseAt(x, z, base) : 0) - groundDugAt(x, z) + (typeof landscapeRaiseAt === 'function' ? landscapeRaiseAt(x, z) : 0)
         + (typeof dirtPileRaiseAt === 'function' ? dirtPileRaiseAt(x, z) : 0);
       // Dirt he has dumped into the lake builds up on the bed below it, and new land meets the old shore (js/landfill.js)
       return typeof landFillRaiseAt === 'function' && z > 4 ? ground + landFillRaiseAt(x, z, ground) : ground;

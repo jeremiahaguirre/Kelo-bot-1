@@ -1027,7 +1027,8 @@ const rwMatCache = {};
 function rwMat(key, look) {
       if (rwMatCache[key]) return rwMatCache[key];
       const real = typeof finishMaterial === 'function';
-      let m = new THREE.MeshStandardMaterial({ color: look.finish && real ? 0xffffff : look.color, roughness: look.rough });
+      // (the gravel texture is in colour, so its material is white; the soil texture is grey, tinted by the stage's colour)
+      let m = new THREE.MeshStandardMaterial({ color: look.finish === 'gravel' && real ? 0xffffff : look.color, roughness: look.rough });
       if (look.finish && real) m = finishMaterial(m, look.finish);
       rwMatCache[key] = m;
       return m;

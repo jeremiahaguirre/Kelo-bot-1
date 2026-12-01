@@ -1,0 +1,316 @@
+// Kelo-bot-1 — js/lashops.js
+// Shopping in LA: the shops' shared building kit, and how Kelo-1 buys something. Shops sell EXTRAS
+// only (looks, gadgets, decor, souvenirs, beach gear, treats, vehicles): his workshop and farm supplies
+// still come only from the owner, through the Post Office.
+//
+// A shop (W.shops[id]) = { id, name, place, frame (its group: front centre on the street side, +z out
+// of the door, x across), entryIn (just inside the door, shop-local), counter { x, z, faceY },
+// browse: [{ x, z, faceY, reach: { x, y, z }, items: [catalog ids] }], catalog: [...] }
+// A catalog item = { id, name, price, kind: 'wear'|'thing'|'toy'|'decor'|'food'|'vehicle'|'rental', wear?, ... }
+//
+// Buying: he walks in, looks at a display or two (reaching out to it), picks something he can afford
+// and hasn't got, carries it to the counter, pays from his balance (walletSpend), and walks out with it
+// in his hands. It goes in his bag (state.la.bag) and comes home with him on the train (laUnpackBag,
+// js/latrip.js), where it is put with his other things (laDeliverPurchase).
+
+// --- The building kit ---------------------------------------------------------------------------------
+// A shop shell: floor, side and back walls, a roof (hidden while he is inside), the front left to the
+// shop's own facade code. Frame: origin at the middle of the front wall on the ground, the shop runs
+// back to z = -D, x from -Wd/2 to Wd/2.
+function laShopShell(W, opts) {
+      const M = laMaterials(), g = new THREE.Group();
+      const { Wd, D, H = 6.4, wall = M.stucco, floor = M.concrete, x, z, ry = 0, name } = opts;
+      g.position.set(x, 0, z);
+      g.rotation.y = ry;
+      g.name = 'la-shop-' + (opts.id || name);
+      const F = LA_CURB + 0.05;
+      laBox(g, Wd, F, D, floor, 0, F / 2, -D / 2, { shadow: false });
+      const inMat = opts.inner || M.white;
+      // side and back walls (outside colour outside, a lighter lining in)
+      [-1, 1].forEach(sd => { laBox(g, 0.3, H, D, wall, sd * (Wd / 2 - 0.15), H / 2, -D / 2); laBox(g, 0.02, H - 0.4, D - 0.4, inMat, sd * (Wd / 2 - 0.31), H / 2, -D / 2, { shadow: false }); });
+      laBox(g, Wd, H, 0.3, wall, 0, H / 2, -D + 0.15);
+      laBox(g, Wd - 0.6, H - 0.4, 0.02, inMat, 0, H / 2, -D + 0.31, { shadow: false });
+      // the ceiling and the roof above it
+      const roof = new THREE.Group();
+      roof.userData.laKeep = true;
+      roof.userData.laRoof = true;
+      laBox(roof, Wd + 0.4, 0.35, D + 0.4, opts.roof || M.concreteDark, 0, H + 0.18, -D / 2);
+      laBox(roof, Wd - 0.6, 0.05, D - 0.6, opts.ceiling || M.white, 0, H - 0.05, -D / 2, { shadow: false });
+      g.add(roof);
+      // light panels in the ceiling (glow all the time: shops are lit)
+      const lit = laShopLampMat();
+      for (let lx = -Wd / 2 + 3; lx < Wd / 2 - 2; lx += 4.5) for (let lz = -2.5; lz > -D + 2; lz -= 4.5) laBox(roof, 1.4, 0.06, 1.4, lit, lx, H - 0.1, lz, { shadow: false });
+      // walkable floor proxy
+      const fp = new THREE.Mesh(new THREE.BoxGeometry(Wd - 0.6, 0.1, D - 0.6), laMaterials().proxy);
+      fp.position.set(0, F - 0.05, -D / 2);
+      fp.userData.laKeep = true;
+      g.add(fp);
+      W.group.add(g);
+      W.roofs = W.roofs || [];
+      W.roofs.push({ roof, group: g, Wd, D, frontExtra: opts.frontExtra || null });
+      return { g, roof, F, H, Wd, D };
+    }
+let laShopLamp = null;
+function laShopLampMat() {
+      return laShopLamp || (laShopLamp = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4e0, emissiveIntensity: 1.3 }));
+    }
+
+// Shop-local to LA-local
+function laShopToLocal(shop, x, z) {
+      const g = shop.g || shop.frame, c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y);
+      return { x: g.position.x + x * c + z * s, z: g.position.z - x * s + z * c };
+    }
+function laShopYaw(shop, faceY) { return (shop.g || shop.frame).rotation.y + faceY; }
+
+// A sign plane on a canvas (text, colours, font)
+function laSignPlane(text, w, h, opts = {}) {
+      const px = Math.max(256, Math.min(1024, Math.round(512 * w / Math.max(h, 0.1) / 4) * 4));
+      const tex = laSignTexture(text, { bg: opts.bg === undefined ? '#111827' : opts.bg, fg: opts.fg || '#ffffff', w: px, h: Math.round(px * h / w), font: opts.font || `bold ${Math.round(px * h / w * 0.6)}px ${opts.family || 'Inter, Arial, sans-serif'}` });
+      const mat = opts.glow ? new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: opts.glow, transparent: opts.bg === null, roughness: 0.4 })
+        : new THREE.MeshStandardMaterial({ map: tex, transparent: opts.bg === null, roughness: 0.6 });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+      m.userData.laKeep = true;
+      return m;
+    }
+
+// Shelves of small product boxes (instanced): along a run from (x0,z0) to (x1,z1) facing faceY
+function laProducts(parent, x0, z0, x1, z1, y0, rows, colors, size = [0.3, 0.36, 0.22], step = 0.42) {
+      const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.floor(len / step));
+      const geo = new THREE.BoxGeometry(...size);
+      const mats = colors.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
+      const per = mats.map(() => []);
+      for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) per[(i + r * 3) % mats.length].push([x0 + (x1 - x0) * (i + 0.5) / n, y0 + r * 0.62, z0 + (z1 - z0) * (i + 0.5) / n]);
+      const m4 = new THREE.Matrix4();
+      per.forEach((list, k) => {
+        if (!list.length) return;
+        const im = new THREE.InstancedMesh(geo, mats[k], list.length);
+        list.forEach(([x, y, z], i) => { m4.makeTranslation(x, y + size[1] / 2, z); im.setMatrixAt(i, m4); });
+        im.castShadow = false; im.receiveShadow = true;
+        im.userData.laKeep = true;
+        parent.add(im);
+      });
+    }
+
+// A simple dress form / mannequin (torso on a stand), coloured clothes
+function laMannequin(parent, x, z, ry, cloth, y = 0) {
+      const g = new THREE.Group(), M = laMaterials();
+      g.position.set(x, y, z); g.rotation.y = ry;
+      const skin = new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.5 });
+      laCyl(g, 0.03, 0.03, 1.2, M.steel, 0, 0.6, 0, 6);
+      laCyl(g, 0.18, 0.2, 0.04, M.steel, 0, 0.02, 0, 12);
+      const body = laCyl(g, 0.2, 0.17, 0.8, cloth, 0, 1.5, 0, 12);
+      body.scale.z = 0.7;
+      laCyl(g, 0.24, 0.2, 0.75, cloth, 0, 0.95, 0, 12).scale.z = 0.75;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), skin);
+      head.position.y = 2.05; head.castShadow = true; g.add(head);
+      laCyl(g, 0.05, 0.05, 0.12, skin, 0, 1.93, 0, 8);
+      parent.add(g);
+      return g;
+    }
+
+// A shop counter with a till
+function laCounter(parent, x, z, w, d, ry, mat, top) {
+      const g = new THREE.Group(), M = laMaterials();
+      g.position.set(x, LA_CURB + 0.05, z); g.rotation.y = ry;
+      laBox(g, w, 1.0, d, mat, 0, 0.5, 0);
+      laBox(g, w + 0.1, 0.06, d + 0.1, top || M.white, 0, 1.03, 0);
+      laBox(g, 0.36, 0.26, 0.3, M.dark, w / 2 - 0.4, 1.19, 0);
+      const scr = laBox(g, 0.32, 0.22, 0.02, new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x38bdf8, emissiveIntensity: 0.5 }), w / 2 - 0.4, 1.45, 0.02, { rx: -0.3 });
+      parent.add(g);
+      return g;
+    }
+
+// --- Buying -------------------------------------------------------------------------------------------
+// What he might buy here: affordable, not already his (wearables and things), and not more than one
+// of each kind of vehicle he's allowed
+function laShopChoices(shop) {
+      const L = laState();
+      return shop.catalog.filter(it => {
+        if (!walletCanAfford(it.price)) return false;
+        if (it.kind === 'food' || it.kind === 'rental') return true;
+        return !L.bought.some(b => b.id === it.id) && !L.bag.some(b => b.id === it.id);
+      });
+    }
+
+// Buy one thing (a chosen id, or his own pick). Assumes he is at the shop's door.
+async function laShopVisit(shopId, wantId = null) {
+      const W = laWorld, shop = W && W.shops && W.shops[shopId];
+      if (!shop) return false;
+      const S = (x, z, y) => { const p = laShopToLocal(shop, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
+      laShowRoomOf(shop, true);
+      state.moodTitle = `In ${shop.name}`;
+      // in through the door
+      await laWalkLocal([S(shop.door.x, shop.door.z + 1.2, LA_CURB), S(shop.entryIn.x, shop.entryIn.z)]);
+      // look at a display or two
+      const picks = laShopChoices(shop);
+      let item = wantId ? shop.catalog.find(c => c.id === wantId && walletCanAfford(c.price)) : null;
+      if (!item && picks.length) item = picks[Math.floor(Math.random() * picks.length)];
+      const spots = shop.browse.slice().sort(() => Math.random() - 0.5);
+      const look = item ? [shop.browse.find(b => b.items.includes(item.id)) || spots[0]] : spots.slice(0, 2);
+      if (item && spots[0] !== look[0] && Math.random() < 0.6) look.unshift(spots[0]);
+      for (const b of look) {
+        if (!b) continue;
+        await laWalkLocal([...(b.via || []).map(v => S(v.x, v.z)), S(b.x, b.z)]);
+        laFace(laShopYaw(shop, b.faceY));
+        const rp = laShopToLocal(shop, b.reach.x, b.reach.z), reach = new THREE.Vector3(rp.x + LA_ORIGIN.x, b.reach.y, rp.z + LA_ORIGIN.z);
+        const fn = () => reach;
+        if (typeof setKeloFocus === 'function') setKeloFocus(fn);
+        await laWait(1200);
+        if (typeof setKeloReach === 'function') setKeloReach(() => ({ l: null, r: reach }));
+        await laWait(1100);
+        if (typeof clearKeloReach === 'function') clearKeloReach();
+        if (typeof clearKeloFocus === 'function') clearKeloFocus(fn);
+        if (item && b.items.includes(item.id)) {
+          // the thing comes off the display into his hands
+          if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel(item), 0, { from: reach.clone() });
+          state.speechBubble = `${item.name}. ${walletMoney(item.price)}… I can afford that.`;
+          await laWait(900);
+        }
+      }
+      let bought = null;
+      if (item) {
+        // to the counter, and pay
+        const c = shop.counter;
+        await laWalkLocal([...(c.via || []).map(v => S(v.x, v.z)), S(c.x, c.z)]);
+        laFace(laShopYaw(shop, c.faceY));
+        await laWait(800);
+        if (walletSpend(item.price, `${item.name} (${shop.name})`, 'la-shop')) {
+          bought = { id: item.id, name: item.name, kind: item.kind, price: item.price, shop: shop.name, at: Date.now(), wear: item.wear || null, category: item.category || null };
+          const L = laState();
+          if (item.kind === 'food') laEatTreat(item);
+          else if (item.kind !== 'rental') { L.bag.push(bought); L.bought.unshift(bought); if (L.bought.length > 120) L.bought.length = 120; }
+          state.speechBubble = item.kind === 'food' ? `Thank you! ${item.name}.` : `Thank you! ${item.name} — it's coming home with me.`;
+          if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'In LA', location: shop.name + ', Los Angeles', mood: '🛍️ Bought something',
+            vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, at ${shop.name} in LA I bought ${item.name} for ${walletMoney(item.price)} with money I earned myself. ${item.kind === 'food' ? 'I enjoyed it right there.' : 'It\'s in my bag for the train home.'}` });
+          await laWait(900);
+          if (item.kind === 'food' && typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
+          if (item.kind === 'wear') laWearNow(bought);
+        } else if (typeof setCarriedObject === 'function') setCarriedObject(null);
+      } else {
+        state.speechBubble = picks.length ? 'Just looking today.' : `Nothing I can afford here right now (${walletMoney(walletBalance())}).`;
+        await laWait(1000);
+      }
+      // out again, his purchase in his hands (into his bag at the door)
+      await laWalkLocal([S(shop.entryIn.x, shop.entryIn.z), S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
+      laShowRoomOf(shop, false);
+      if (bought && bought.kind !== 'food' && typeof setCarriedObject === 'function' && carriedObject) setCarriedObject(null, 0, { stow: true });
+      if (typeof renderAllUI === 'function') renderAllUI();
+      return Boolean(bought);
+    }
+
+// A treat eaten on the spot (ice cream): fuller and happier
+function laEatTreat(item) {
+      state.fullness = Math.min(100, (state.fullness || 0) + (item.fill || 12));
+      state.happiness = Math.min(100, (state.happiness || 0) + 5);
+    }
+
+// The roof of the building he is in is hidden so the camera sees him inside; back on as he leaves
+function laShowRoomOf(shop, inside) {
+      const r = (laWorld.roofs || []).find(x => x.group === (shop.g || shop.frame));
+      if (r) { r.roof.visible = !inside; if (r.frontExtra) r.frontExtra.visible = !inside; }
+      laWorld.inside = inside ? shop.id : null;
+      if (typeof laInteriorLight === 'function') laInteriorLight(inside ? shop : null);
+    }
+
+// A model of something he bought (for his hands and, at home, the Storehouse): the game's own item
+// models where it knows the thing, a small wrapped box otherwise
+function laItemModel(item) {
+      let m = null;
+      try { if (typeof buildItemModel3D === 'function') m = buildItemModel3D(item.model || item.name, { label: false }); } catch (e) { m = null; }
+      if (!m) {
+        m = new THREE.Group();
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.24), new THREE.MeshStandardMaterial({ color: item.color || 0xd97706, roughness: 0.6 }));
+        box.castShadow = true;
+        m.add(box);
+      }
+      return m;
+    }
+
+// --- Home with him --------------------------------------------------------------------------------------
+// Bought things become his like anything else he owns: wearables, gadgets, decor and souvenirs go in his
+// belongings and to the Storehouse to be put away; a vehicle is parked at home. A note in his diary.
+function laDeliverPurchase(it) {
+      const name = String(it.name || '').slice(0, 80);
+      if (!name) return;
+      const cat = it.category || (typeof categorizeItem === 'function' ? categorizeItem(name, it.kind === 'toy' ? 'toy' : 'other') : 'other');
+      if (it.kind === 'vehicle') {
+        if (!state.toolInventory.includes(name)) state.toolInventory.unshift(name);
+        if (typeof registerVehicle === 'function') registerVehicle(name);
+      } else if (it.kind === 'toy' || cat === 'toy') {
+        state.toys.unshift({ name, emoji: '🎁', from: 'LA' });
+        state.unstoredItems.push(name);
+      } else {
+        state.belongings.unshift({ name, category: cat, emoji: it.kind === 'wear' ? '🕶️' : '🛍️', from: `${it.shop || 'a shop'} in LA` });
+        state.unstoredItems.push(name);
+      }
+      if (it.kind === 'wear') { const L = laState(); L.wardrobe = L.wardrobe || []; if (!L.wardrobe.some(w => w.id === it.id)) L.wardrobe.push({ id: it.id, name, wear: it.wear }); }
+    }
+
+// --- Wearables: hats, glasses and the like on his head, from the LA shops -------------------------------------
+// state.la.wardrobe [{ id, name, wear: { slot, kind, color } }], state.la.wearing { slot: id }
+function laWearNow(it) {
+      const L = laState();
+      L.wardrobe = L.wardrobe || [];
+      if (!L.wardrobe.some(w => w.id === it.id)) L.wardrobe.push({ id: it.id, name: it.name, wear: it.wear });
+      L.wearing = L.wearing || {};
+      if (it.wear) L.wearing[it.wear.slot] = it.id;
+      laDressKelo();
+    }
+let laDressed = { group: null, sig: '' };
+function laDressKelo() {
+      if (typeof keloHead === 'undefined' || !keloHead) return;
+      // (with the expansion off, nothing of it is on him)
+      if (!laUnlocked()) { if (laDressed.group && laDressed.group.parent) laDressed.group.parent.remove(laDressed.group); laDressed = { group: null, sig: '' }; return; }
+      const L = laState(), wearing = L.wearing || {}, ward = L.wardrobe || [];
+      const list = Object.values(wearing).map(id => ward.find(w => w.id === id)).filter(Boolean);
+      const sig = list.map(w => w.id).join('|') + '|' + keloHead.uuid;
+      if (sig === laDressed.sig && laDressed.group && laDressed.group.parent === keloHead) return;
+      if (laDressed.group && laDressed.group.parent) laDressed.group.parent.remove(laDressed.group);
+      const g = new THREE.Group();
+      g.name = 'la-wearables';
+      list.forEach(w => { const m = laWearableMesh(w.wear || {}); if (m) g.add(m); });
+      keloHead.add(g);
+      laDressed = { group: g, sig };
+    }
+// Simple, readable shapes sized to his head (head top about 0.62 above the neck joint, face +z)
+function laWearableMesh(w) {
+      const col = new THREE.MeshStandardMaterial({ color: w.color || 0x222222, roughness: 0.55, metalness: w.metal ? 0.6 : 0.05 });
+      const g = new THREE.Group();
+      if (w.kind === 'fedora' || w.kind === 'hat') {
+        laCyl(g, 0.36, 0.36, 0.03, col, 0, 0.66, 0, 24);
+        laCyl(g, 0.22, 0.25, 0.2, col, 0, 0.77, 0, 20);
+        laCyl(g, 0.255, 0.255, 0.05, new THREE.MeshStandardMaterial({ color: w.band || 0x7a2335 }), 0, 0.69, 0, 20);
+      } else if (w.kind === 'cap') {
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.27, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), col);
+        dome.position.y = 0.6; g.add(dome);
+        laBox(g, 0.34, 0.025, 0.22, col, 0, 0.6, 0.3);
+      } else if (w.kind === 'sunglasses') {
+        const lens = new THREE.MeshStandardMaterial({ color: 0x0b0b0b, roughness: 0.1, metalness: 0.5 });
+        [-1, 1].forEach(s => laBox(g, 0.13, 0.08, 0.02, lens, s * 0.09, 0.34, 0.31));
+        laBox(g, 0.36, 0.02, 0.02, col, 0, 0.37, 0.31);
+      } else if (w.kind === 'bandana' || w.kind === 'scarf') {
+        laCyl(g, 0.2, 0.22, 0.1, col, 0, 0.02, 0, 16);
+      } else if (w.kind === 'headphones') {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.025, 6, 20, Math.PI), col);
+        band.position.y = 0.32; g.add(band);
+        [-1, 1].forEach(s => laCyl(g, 0.08, 0.08, 0.06, col, s * 0.3, 0.3, 0, 12, { rz: Math.PI / 2 }));
+      } else return null;
+      g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.layers.enable(LA_LAYER); } });
+      return g;
+    }
+
+// A shopping trip as an LA activity, for each shop
+function laShopActivity(id, weight = 1) {
+      if (LA_ACTIVITIES.some(a => a.key === 'shop:' + id)) return;
+      LA_ACTIVITIES.push({
+        key: 'shop:' + id, place: id,
+        weight: W => (W.shops && W.shops[id] && laShopChoices(W.shops[id]).length ? weight : weight * 0.25),
+        async run(W) { await laGoTo(id, W); await laShopVisit(id); }
+      });
+    }
+
+window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+      // he wears what he chose in LA at home too
+      try { if (state.la && state.la.wearing && Object.keys(state.la.wearing).length) laDressKelo(); } catch (e) {}
+      setInterval(() => { try { if ((state.la && state.la.wearing && Object.keys(state.la.wearing).length) || laDressed.group) laDressKelo(); } catch (e) {} }, 3000);
+    }, 2000));

@@ -25,7 +25,7 @@ function laWS(px, py, y = 0) { const p = laSheet(px, py); return laW(p.x, p.z, y
 const LA_PLAN = {
   shore: 270, sandEnd: 345,                       // the waterline and the top of the beach (px x)
   hillsFoot: 292,                                 // the hills rise north of here (px y)
-  station: { trackA: 1775, trackB: 1858, platformW: [1742, 1762], island: [1790, 1843], y0: 880, y1: 1168, hall: [1655, 1738, 1000, 1110] },
+  station: { trackA: 1775, trackB: 1858, platformW: [1742, 1762], island: [1790, 1843], y0: 880, y1: 1168, hall: [1668, 1738, 1000, 1110] },
   portal: { px: 1882, py: 1430 }
 };
 
@@ -88,7 +88,7 @@ function laMaterials() {
         grass: std(0x6f9a46, 1), sand: std(0xe4cf9b, 1), sea: new THREE.MeshStandardMaterial({ color: 0x2f7fa8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.88 }),
         hill: std(0x9a9a5e, 1), hillDry: std(0xb0a46e, 1), paint: std(0xf3f4f6, 0.6), yellow: std(0xf2c230, 0.6), ballast: std(0x77726a, 1), sleeper: std(0x5b5650, 0.9),
         rail: std(0x8e9196, 0.35, 0.85), dark: std(0x0b0c0e, 1), glass: new THREE.MeshStandardMaterial({ color: 0x7fa6c2, roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.45, depthWrite: false }),
-        steel: std(0x5f6670, 0.4, 0.7), white: std(0xf1f2f4, 0.6), canopy: std(0x2f3d4c, 0.55, 0.4), brick: std(0xa65f45, 0.9), stucco: std(0xefe2cc, 0.9),
+        steel: std(0x5f6670, 0.4, 0.7), boardwalk: std(0x9c7a55, 0.85), white: std(0xf1f2f4, 0.6), canopy: std(0x2f3d4c, 0.55, 0.4), brick: std(0xa65f45, 0.9), stucco: std(0xefe2cc, 0.9),
         proxy: new THREE.MeshBasicMaterial({ visible: false })
       };
       return laMats;
@@ -110,6 +110,8 @@ function laBuildWorld() {
       laBuildStation(W);
       // more of LA (js/lacity.js and the rest), each in its own function
       (typeof LA_BUILDERS !== 'undefined' ? LA_BUILDERS : []).forEach(fn => { try { fn(W); } catch (e) { console.warn('LA build', fn.name, e); } });
+      // whatever no detailed builder has done yet stands as a plain massing
+      if (typeof laBuildMassings === 'function') try { laBuildMassings(W); } catch (e) { console.warn('LA massings', e); }
       return W;
     }
 
@@ -300,15 +302,15 @@ function laBuildStation(W) {
       for (let s = 0; s <= W.line.len; s += 0.5) { const p = laPathAt(W.line, s); const d = Math.abs(p.z - (LA_ORIGIN.z + stopZ)) + Math.abs(p.x - (LA_ORIGIN.x + ax)) * 0.2; if (d < bd) { bd = d; stopS = s; } }
       const T = 2 * LA_CAR.len + LA_CAR.gap;
       const waitL = { x: side.x1 - 1.6, z: cz };
-      const street = laW(hx0 - 3.4, hcz, 0);
+      const street = laW(hx0 - 3.0, hcz, 0.15);
       W.station = {
         platformY: PY, stopS: stopS + T / 2,
         waitSpot: laW(waitL.x, waitL.z, PY),
         ticketMachine,
         hallDoorEast: laW(hx1 + 0.2, hcz, PY), hallDoorWest: laW(hx0 - 0.1, hcz, PY), street,
         // from getting off the train to the street outside, and back
-        toPlaza: [laW(side.x1 - 2.2, hcz + 6, PY), laW(hx1 + 1.0, hcz, PY), laW(hcx, hcz, PY), laW(hx0 + 0.6, hcz, PY), laW(hx0 - 0.4, hcz, PY), laW(hx0 - 2.6, hcz, 0), street],
-        fromPlaza: [laW(hx0 - 2.6, hcz, 0), laW(hx0 - 0.4, hcz, PY), laW(hcx, hcz + 2, PY)],
+        toPlaza: [laW(side.x1 - 2.2, hcz + 6, PY), laW(hx1 + 1.0, hcz, PY), laW(hcx, hcz, PY), laW(hx0 + 0.6, hcz, PY), laW(hx0 - 0.4, hcz, PY), laW(hx0 - 2.2, hcz, 0.15), street],
+        fromPlaza: [laW(hx0 - 2.2, hcz, 0.15), laW(hx0 - 0.4, hcz, PY), laW(hcx, hcz + 2, PY)],
         toPlatform: [laW(hcx, hcz, PY), laW(hx1 - 0.6, hcz, PY), laW(hx1 + 1.2, hcz, PY)],
         hall: { x0: hx0, x1: hx1, z0: hz0, z1: hz1 }
       };

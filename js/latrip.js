@@ -28,6 +28,8 @@ const LA_LAYER = 5;
 const LA_FARE = 4.5;                        // dollars each way (the expansion's travel pass covers it if he is short)
 const LA_TRAIN_SPEED = 26;                  // world units a second at line speed (~58 km/h)
 const LA_WALK = 1.9;                        // his walking pace on the trip's scripted paths
+// Tests on slow machines shorten rides and pauses with this (1 = real time)
+let LA_TIME_SCALE = 1;
 
 function laDefault() {
       return { v: 1, trips: 0, bag: [], bought: [], roles: [], lastTripAt: 0, fares: 0 };
@@ -207,7 +209,7 @@ function laWalk(points, speed = LA_WALK) {
       return tripWalk(points.map(p => ({ x: p.x, y: p.y !== undefined ? p.y : indoorTrip.pos.y, z: p.z })), speed);
     }
 function laFace(yaw) { indoorTrip.rotY = yaw; }
-const laWait = ms => new Promise(r => setTimeout(r, ms));
+const laWait = ms => new Promise(r => setTimeout(r, ms * LA_TIME_SCALE));
 // Run fn(k) every frame for ms (k 0..1 by the clock); keeps going in a hidden tab
 function laTween(ms, fn) {
       return typeof keloTween === 'function' ? keloTween(ms, k => fn(k)) : new Promise(r => { fn(1); r(); });
@@ -218,7 +220,7 @@ function laTween(ms, fn) {
 // 'go' eases in (departing), 'both' (a whole run). onFrame(k, s) runs each frame after it moves.
 function laRun(path, s0, s1, ms, profile = 'both', onFrame = null) {
       const ease = profile === 'stop' ? (t => 1 - Math.pow(1 - t, 2.2)) : profile === 'go' ? (t => Math.pow(t, 1.9)) : (t => tripRideEase(t));
-      return tripRide(ms, (e, t) => {
+      return tripRide(ms * LA_TIME_SCALE, (e, t) => {
         const s = s0 + (s1 - s0) * ease(t);
         laTrainPlace(laTrip.train, path, s);
         laSeatFollow();
@@ -324,9 +326,12 @@ const laCamTmp = { p: new THREE.Vector3(), t: new THREE.Vector3() };
 function laCamFrame(dt) {
       if (laTrip.cam !== 'ride' || !laTrip.train || state.cameraMode !== 'follow') return false;
       const seat = laTrip.seat, car = laTrip.train.cars[seat ? seat.car : 0];
-      const side = laTrip.camSide || 1;
+      // (from the open side of the train, away from the platform)
+      const side = -(laTrip.camSide || 1);
       const want = laCarToWorld(car, seat ? seat.x + 5.5 : 6, LA_CAR.floor + 3.2, side * 9.5, laCamTmp.p);
       const look = laCarToWorld(car, seat ? seat.x : 0, LA_CAR.floor + 1.0, seat ? seat.z : 0, laCamTmp.t);
+      const gy = getIslandGroundHeight(want.x, want.z);
+      if (want.y < gy + 2.5) want.y = gy + 2.5;
       if (!laTrip.camCur) laTrip.camCur = { p: want.clone(), t: look.clone() };
       const k = 1 - Math.exp(-6 * dt);
       laTrip.camCur.p.lerp(want, k);
@@ -606,6 +611,13 @@ async function laTripReturn() {
         laSetPhase('leaving-la');
         if (typeof laLifeStop === 'function') await laLifeStop();
         const W = laWorld, L = W.station;
+        // (no train in the station yet: one is waiting on platform 1)
+        if (!laTrip.train) {
+          laTrip.train = laBuildTrain();
+          laTrip.walkRoot.add(laTrip.train.group);
+          laOnLayers(laTrip.train.group);
+          laTrainPlace(laTrip.train, W.line, L.stopS);
+        }
         state.moodTitle = 'Going home';
         state.speechBubble = 'Time to go home.';
         await laWalk(L.fromPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));
@@ -736,6 +748,30 @@ function laUnpackBag() {
       if (bag.length && typeof savePersistentBrainState === 'function') savePersistentBrainState();
     }
 
+// For tests and the owner's checks only: straight to LA Station's street door, no train (the LA world is
+// built, home hidden, his life in LA starts). laTripAbortHome() brings him back.
+function laTripTeleport() {
+      if (!laUnlocked() || laTrip.phase !== 'home' || laTrip.busy) return false;
+      const W = laSceneEnter();
+      if (!W) return false;
+      laTrip.station = laHomeStation();
+      const st = W.station.street;
+      laTrip.walkRoot = new THREE.Group();
+      laTrip.walkRoot.name = 'la-walk-la';
+      laTrip.walkRoot.add(W.floors);
+      scene.add(laTrip.walkRoot);
+      state.botPos = { x: st.x, z: st.z };
+      state.botAltitudeY = st.y;
+      laTakeOver({ key: 'la-station', name: 'LA Station', group: laTrip.walkRoot, w: 20, d: 60, camDist: 12, cutFlat: 4, floorY: st.y }, null);
+      indoorTrip.pos.y = st.y;
+      laSetPhase('la');
+      state.isBusy = true;
+      laCamCut({ x: st.x - 8, y: st.y + 7, z: st.z + 10 }, { x: st.x, y: st.y + 1.2, z: st.z });
+      laKeloOnLayer();
+      if (typeof laLife === 'function') laLife();
+      return true;
+    }
+
 // The train on the home line (for crossing lights): null when it isn't there
 function laTrainOnLine() {
       const t = laTrip.train;
@@ -780,6 +816,13 @@ function laInstallHooks() {
           return orig.apply(this, arguments);
         };
       }
+      if (typeof getAnalyticalGroundHeight === 'function') {
+        const orig = getAnalyticalGroundHeight;
+        getAnalyticalGroundHeight = function (x, z) {
+          if (laTrip.inLA && laWorld && laInLaArea(x, z)) return laWorld.ground(x, z);
+          return orig.apply(this, arguments);
+        };
+      }
       // Home life waits while he is away
       const pauseWhileAway = name => {
         if (typeof window[name] !== 'function') return;
@@ -787,7 +830,7 @@ function laInstallHooks() {
         window[name] = function () { if (laIsAway() || laTrip.busy) return undefined; return orig.apply(this, arguments); };
       };
       ['farmSimulate', 'pcSyncAll', 'agendaTick', 'goalsTick', 'runAutonomousLifeTick', 'runFamiliarRoutineTick', 'plantCareJobNow', 'runFreeQueue',
-        'decideNextAction', 'directKeloToActivity', 'synthesizeUnboundedExperience'].forEach(pauseWhileAway);
+        'decideNextAction', 'directKeloToActivity', 'synthesizeUnboundedExperience', 'checkDeepWater'].forEach(pauseWhileAway);
       // and nothing else counts him free while the trip has him
       setInterval(() => { if (laTrip.busy || laIsAway()) state.isBusy = true; }, 400);
       // keep him on the LA layer as things are added to him (a carried thing, a new skin)

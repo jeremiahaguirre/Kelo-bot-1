@@ -141,8 +141,8 @@ buildBatchPlantModel = function () {
         for (let y = legH + coneH + 2.4; y < legH + coneH + shellH; y += 2.4) k.cyl(M.galv, sR * 1.01, 0.12, x, y, z, `Silo ${n} stiffener ring`);
         const top = legH + coneH + shellH + 0.8;
         k.box(M.grey, 1.4, 1.1, 1.1, x, top + 0.55, z, `Silo ${n} dust collector (filter cartridges)`);
-        k.rail([x - sR, z - sR], [x + sR, z - sR], top, `Silo ${n} roof rail`, PLANT_RAIL_H);
-        k.rail([x - sR, z + sR], [x + sR, z + sR], top, `Silo ${n} roof rail`, PLANT_RAIL_H);
+        const rr = sR * 0.68;
+        [[-rr, -rr, rr, -rr], [-rr, rr, rr, rr], [-rr, -rr, -rr, rr], [rr, -rr, rr, rr]].forEach(([ax, az, bx, bz]) => k.rail([x + ax, z + az], [x + bx, z + bz], top - 0.2, `Silo ${n} roof rail`, PLANT_RAIL_H));
         plantLadder(k, x - sR - 0.4, z, legH, top + 1.2, Math.PI / 2, `Silo ${n} caged ladder`);
         k.pipe(M.galv, [x + sR + 0.15, 1.6, z], [x + sR + 0.15, top - 0.4, z], 0.12, `Silo ${n} pneumatic fill pipe (cement tanker connection)`);
         k.cyl(M.dark, 0.2, 0.3, x + sR + 0.15, 1.5, z, `Silo ${n} tanker coupling`);
@@ -313,8 +313,9 @@ buildAsphaltPlantModel = function () {
       k.cyl(M.cladding, silR * 1.03, 0.9, 0, silLeg + silH + 0.45, L, 'Hot storage silo roof', { geo: 'cone', rx: Math.PI });
       [silLeg + 4.5, silLeg + 9.5].forEach(y => k.cyl(M.galv, silR * 1.01, 0.14, 0, y, L, 'Silo cladding band'));
       k.box(M.dark, 1.2, 0.7, 1.2, 0, silLeg - 0.4, L, 'Silo clam gate');
-      k.rail([-silR, L - silR], [silR, L - silR], silLeg + silH + 0.9, 'Silo roof rail', PLANT_RAIL_H);
-      k.rail([-silR, L + silR], [silR, L + silR], silLeg + silH + 0.9, 'Silo roof rail', PLANT_RAIL_H);
+      // (a square of rail inside the round roof's edge, standing on the roof)
+      const rr = silR * 0.68;
+      [[-rr, -rr, rr, -rr], [-rr, rr, rr, rr], [-rr, -rr, -rr, rr], [rr, -rr, rr, rr]].forEach(([ax, az, bx, bz]) => k.rail([ax, L + az], [bx, L + bz], silLeg + silH + 0.6, 'Silo roof rail', PLANT_RAIL_H));
       plantLadder(k, -silR - 0.5, L - 2, silLeg, silLeg + silH + 1.2, Math.PI / 2, 'Silo ladder');
       parts.gateTip = new THREE.Vector3(0, silLeg - 0.8, L);
       parts.siloTop = new THREE.Vector3(0, silLeg + silH + 1.2, L);

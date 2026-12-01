@@ -67,8 +67,9 @@ function laBuildSunsetThreads(W, lot) {
       laBox(front, Wd, 0.7, 0.14, maroonDark, 0, 0.35, 0.05);
       [-13.6, -2.3, 2.3, 13.6].forEach(x => { laBox(front, 0.7, GF, 0.3, maroonDark, x, GF / 2, 0.12); laBox(front, 0.85, 0.3, 0.38, gold, x, GF + 0.05, 0.14); });
       [[-11.2, -3.2], [3.2, 11.2]].forEach(([a, b]) => { [[a, 0.8, b - a, 0.1], [a, 4.6, b - a, 0.1]].forEach(([x, y, w]) => laBox(front, w, 0.12, 0.12, gold, (a + b) / 2, y, 0.05)); [a, b].forEach(x => laBox(front, 0.12, 3.8, 0.12, gold, x, 2.7, 0.05)); });
-      laBox(front, 3.0, 4.6, 0.12, gold, 0, 2.3, -0.9);
-      laBox(front, 2.6, 4.3, 0.06, laMaterials().glass, 0, 2.15, -0.86, { shadow: false });
+      // the gold door frame (posts and a head) with the door standing open against the recess
+      [-1.45, 1.45].forEach(x => laBox(front, 0.12, 4.6, 0.12, gold, x, 2.3, -0.9)); laBox(front, 3.0, 0.2, 0.12, gold, 0, 4.5, -0.9);
+      laBox(front, 0.06, 4.3, 1.3, laMaterials().glass, 1.32, 2.15, -0.25, { shadow: false });
       // door recess sides and soffit
       [-1.45, 1.45].forEach(x => laBox(front, 0.1, 4.4, 0.9, maroonDark, x, 2.2, -0.45));
       // the awning: cream, sloping out over the ground floor, with a scalloped valance and the shop's name
@@ -140,7 +141,7 @@ function laBuildBrightByte(W, lot) {
       // composite panel joints
       for (let x = -14; x <= 14.01; x += 3.5) laBox(front, 0.05, H, 0.05, alu, x, H / 2, 0.02, { shadow: false });
       // glass double doors
-      [-1.15, 1.15].forEach(x => { laBox(front, 2.2, 4.3, 0.06, glassDark, x, 2.15, -0.2, { shadow: false }); laBox(front, 0.06, 1.2, 0.06, alu, x - Math.sign(x) * 0.9, 2.2, 0.0); });
+      [-1.15, 1.15].forEach(x => { laBox(front, 2.2, 4.3, 0.06, glassDark, x + Math.sign(x) * 2.0, 2.15, -0.45, { shadow: false }); laBox(front, 0.06, 1.2, 0.06, alu, x + Math.sign(x) * 2.9, 2.2, -0.35); });
       // the neon sign band
       laBox(front, Wd - 2, 1.3, 0.35, steel, 0, GF + 0.2, 0.2);
       const neon = laSignPlane('BRIGHT BYTE', 12, 1.1, { bg: null, fg: '#7dd3fc', glow: 2.6, family: 'Arial Black, Arial, sans-serif' });
@@ -208,9 +209,11 @@ function laBuildCasaLuz(W, lot) {
       // arches over the windows and the door (half-rings), columns, terracotta base band
       [[-8, 3.4], [0, 1.6], [8, 3.4]].forEach(([x, r]) => { const a = new THREE.Mesh(new THREE.TorusGeometry(r, 0.18, 6, 24, Math.PI), terra); a.position.set(x, x ? 4.8 : 4.9, 0.12); front.add(a); });
       [-1.6, 1.6].forEach(x => laCyl(front, 0.2, 0.24, 4.9, stucco, x * 1.15, 2.45, 0.25, 12));
-      laBox(front, Wd, 0.8, 0.12, terra, 0, 0.4, 0.06);
+      // (the tile base runs either side of the doorway)
+      [[-Wd / 2, -1.6], [1.6, Wd / 2]].forEach(([a, b]) => laBox(front, b - a, 0.8, 0.12, terra, (a + b) / 2, 0.4, 0.06));
       // the arched wooden door
-      laBox(front, 3.1, 4.9, 0.12, wood, 0, 2.45, -0.3);
+      // the wooden door stands open, swung in against the wall
+      laBox(front, 0.12, 4.9, 3.1, wood, -1.7, 2.45, -1.75);
       laCyl(front, 0.06, 0.06, 0.3, iron, 1.0, 2.4, -0.2, 8, { rx: Math.PI / 2 });
       // the arched sign
       const sign = laSignPlane('CASA LUZ', 8, 1.2, { bg: '#f6efe2', fg: '#9a3412', family: 'Georgia, serif' });

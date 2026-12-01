@@ -79,7 +79,8 @@ function laBuildPier(W) {
       g.name = 'la-pier';
       const S = laSheet, Y = LA_PIER_Y;
       const deck = new THREE.MeshStandardMaterial({ color: 0x8b6b4a, roughness: 0.85 }), pile = new THREE.MeshStandardMaterial({ color: 0x4a3b2c, roughness: 0.9 });
-      const walk = { a: S(180, 700), b: S(345, 790) }, sq = { a: S(60, 615), b: S(180, 835) };
+      // (the deck ends on the sand west of the promenade; a ramp runs up to it from the promenade)
+      const walk = { a: S(180, 700), b: S(298, 790) }, sq = { a: S(60, 615), b: S(180, 835) };
       const plank = (a, b) => {
         laBox(g, b.x - a.x, 0.3, b.z - a.z, deck, (a.x + b.x) / 2, Y - 0.15, (a.z + b.z) / 2);
         laBox(W.floors, b.x - a.x, 0.1, b.z - a.z, M.proxy, (a.x + b.x) / 2, Y - 0.05, (a.z + b.z) / 2, { shadow: false });
@@ -88,8 +89,9 @@ function laBuildPier(W) {
       plank(walk.a, walk.b);
       plank(sq.a, sq.b);
       // the ramp up from the promenade
-      const r0 = S(345, 700), r1 = S(372, 790), rl = r1.x - r0.x;
-      const ramp = laBox(g, Math.hypot(rl, Y - 0.2), 0.3, r1.z - r0.z, deck, (r0.x + r1.x) / 2, (Y + 0.2) / 2 - 0.15, (r0.z + r1.z) / 2, { rz: Math.atan2(Y - 0.2, rl) });
+      const r0 = S(298, 715), r1 = S(318, 775), rl = r1.x - r0.x, ry0 = laGroundLocal(r1.x + 0.5, 0) + 0.2;
+      const ramp = laBox(g, Math.hypot(rl, Y - ry0), 0.3, r1.z - r0.z, deck, (r0.x + r1.x) / 2, (Y + ry0) / 2 - 0.15, (r0.z + r1.z) / 2, { rz: -Math.atan2(Y - ry0, rl) });
+      laBox(W.floors, Math.hypot(rl, Y - ry0), 0.1, r1.z - r0.z, M.proxy, (r0.x + r1.x) / 2, (Y + ry0) / 2 - 0.05, (r0.z + r1.z) / 2, { rz: -Math.atan2(Y - ry0, rl), shadow: false });
       // railings round the edges (open at the land end)
       const rail = M.white;
       const railRun = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(-(z1 - z0), x1 - x0); laBox(g, l, 0.08, 0.08, rail, (x0 + x1) / 2, Y + 1.1, (z0 + z1) / 2, { ry: yaw }); for (let k = 0; k <= l; k += 1.6) laBox(g, 0.07, 1.1, 0.07, rail, x0 + (x1 - x0) * k / l, Y + 0.55, z0 + (z1 - z0) * k / l, { shadow: false }); };
@@ -98,13 +100,13 @@ function laBuildPier(W) {
       railRun(sq.b.x, sq.a.z, sq.b.x, walk.a.z); railRun(sq.b.x, walk.b.z, sq.b.x, sq.b.z);
       // food and retail stalls along the walkway (north side), benches (south side)
       const stallCols = [0xef4444, 0x3b82f6, 0x22c55e, 0xfacc15];
-      for (let i = 0; i < 4; i++) {
-        const x = walk.a.x + 6 + i * 8, z = walk.a.z + 2.2, col = new THREE.MeshStandardMaterial({ color: stallCols[i], roughness: 0.6 });
+      for (let i = 0; i < 3; i++) {
+        const x = walk.a.x + 5 + i * 7.5, z = walk.a.z + 2.2, col = new THREE.MeshStandardMaterial({ color: stallCols[i], roughness: 0.6 });
         laBox(g, 6, 3.0, 3.2, M.white, x, Y + 1.5, z);
         laBox(g, 6.4, 0.2, 3.8, col, x, Y + 3.1, z + 0.2);
         for (let k = 0; k < 6; k++) laBox(g, 1.0, 0.05, 1.4, k % 2 ? M.white : col, x - 2.5 + k, Y + 2.7, z + 2.3, { rx: 0.45, shadow: false });
       }
-      for (let i = 0; i < 5; i++) laBox(g, 2.4, 0.5, 0.6, deck, walk.a.x + 5 + i * 6.5, Y + 0.25, walk.b.z - 1.2);
+      for (let i = 0; i < 3; i++) laBox(g, 2.4, 0.5, 0.6, deck, walk.a.x + 4 + i * 6.5, Y + 0.25, walk.b.z - 1.0);
       // The Ferris wheel on the square: two A-frames holding the axle, a lit rim and spokes that turn,
       // sixteen gondolas that hang level; a loading platform at the bottom
       const wc = S(118, 742), R = 10.5, hang = 3.1, hubY = Y + 0.05 + hang + R;
@@ -310,8 +312,10 @@ function laBuildAmusements(W) {
       const stalls = [['CORN DOGS', 0xfacc15, 'corn dog', 6], ['FUNNEL CAKE', 0xf472b6, 'funnel cake', 7], ['SEAFOOD', 0x38bdf8, 'fish tacos', 11]];
       const sz = A.z1 + 4.0;
       W.stalls = [];
+      const doorX = (A.x0 + A.x1) / 2;
       stalls.forEach(([label, col, food, price], i) => {
-        const x = lot.x0 + 8 + i * 13, c = new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 });
+        // (two west of the arcade's door, one east of it: the way in stays open)
+        const x = i < 2 ? doorX - 12 - (1 - i) * 11 : doorX + 12, c = new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 });
         laBox(g, 9, 3.2, 4, M.white, x, 1.6, sz);
         laBox(g, 9.6, 0.25, 5.4, c, x, 3.3, sz + 0.5);
         laBox(g, 7, 1.1, 0.6, c, x, 0.55, sz + 2.3);
@@ -336,7 +340,7 @@ function laBuildAmusements(W) {
       laStringLights(W, pts, 4.8, 0.8);
       W.done.pierShops = true;
       // places on the walking network
-      const doorA = laShopToLocal(arcade, 0, 2.6);
+      const doorA = laShopToLocal(arcade, 0, 3.0);
       laPlace(W, 'arcade', 'the Arcade Hall', { x: doorA.x, z: doorA.z, y: LA_CURB });
       laPlace(W, 'foodStalls', 'the food stalls', { x: W.stalls[1].x, z: W.stalls[1].z + 2.5, y: LA_CURB });
     }
@@ -415,7 +419,7 @@ function laBuildBeachShops(W) {
       const g = new THREE.Group(), x0 = laSheet(345, 0).x, z1 = zStart + 4 * (Wd + 0.4);
       laBox(g, fx - x0, LA_CURB, z1 - zStart + 4, M.sidewalk, (x0 + fx) / 2, LA_CURB / 2, (zStart + z1) / 2, { shadow: false });
       W.group.add(g);
-      const pts = []; for (let z = zStart; z <= z1 + 0.1; z += 8) pts.push({ x: fx - 7.5, y: LA_CURB, z });
+      const pts = []; for (let k = 0; k <= 4; k++) pts.push({ x: fx - 7.5, y: LA_CURB, z: zStart - 0.2 + k * (Wd + 0.4) });
       laStringLights(W, pts, 4.6, 0.7);
       W.palmExtra = (W.palmExtra || []).concat([0, 1, 2, 3, 4].map(k => ({ x: LA_ORIGIN.x + fx - 9.5, z: LA_ORIGIN.z + zStart + k * (Wd + 0.4) - 0.2 })));
       W.done.beachShops = true;
@@ -444,7 +448,7 @@ function laBeachSurf(W, fx, z, Wd, D) {
       laCounter(inner, 1.5, -12.8, 4.2, 1.0, 0, new THREE.MeshStandardMaterial({ color: 0xc8a27a, roughness: 0.7 }), M.white);
       laBox(inner, Wd - 1.2, 3.0, 0.15, wood, 0, 1.5, -14.6);
       laMergeStatic(g);
-      return { id: 'pacificSurf', name: 'Pacific Surf Co.', g, door: { x: 0, z: 0.8 }, entryIn: { x: 0, z: -2.2 }, counter: { x: 1.5, z: -11.3, faceY: Math.PI },
+      return { id: 'pacificSurf', name: 'Pacific Surf Co.', g, door: { x: 0, z: 0.8 }, entryIn: { x: 0, z: -2.2 }, counter: { x: 1.5, z: -11.3, faceY: Math.PI, via: [{ x: 3.2, z: -5.6 }, { x: 3.2, z: -11.3 }] },
         browse: [
           { x: 0, z: -6.4, faceY: Math.PI, reach: { x: 0, y: 1.5, z: -7.8 }, items: ['ps-board', 'ps-boogie'] },
           { x: -4.4, z: -7.5, faceY: -Math.PI / 2, reach: { x: -5.6, y: 1.5, z: -7.5 }, items: ['ps-tee', 'ps-wax'] }
@@ -517,7 +521,7 @@ async function laEatIceCream(W) {
       if (typeof setCarriedObject === 'function') setCarriedObject(cone, 0, { from: new THREE.Vector3(win.x + LA_ORIGIN.x, 1.1, win.z + LA_ORIGIN.z) });
       const tb = s.tables[Math.floor(Math.random() * s.tables.length)];
       // to the chair on the north side of the table (it faces the table, +z), then sit
-      const seat = { x: tb.x, z: tb.z - 1.3 }, before = { x: tb.x - 0.95, z: tb.z - 1.5 };
+      const seat = { x: tb.x, z: tb.z - 1.3 }, before = { x: tb.x - 1.25, z: tb.z - 1.3 };
       await laWalkLocal([{ x: before.x, z: before.z, y: LA_CURB }]);
       laFace(0);
       indoorTrip.pos.x = seat.x + LA_ORIGIN.x; indoorTrip.pos.z = seat.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
@@ -529,11 +533,6 @@ async function laEatIceCream(W) {
       indoorTrip.pose = null;
       indoorTrip.pos.x = before.x + LA_ORIGIN.x; indoorTrip.pos.z = before.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB;
       await laWait(1200);
-    }
-// LA-local back into a shop's frame
-function laShopToLocalInv(shop, p) {
-      const g = shop.g || shop.frame, c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y), dx = p.x - g.position.x, dz = p.z - g.position.z;
-      return { x: dx * c - dz * s, z: dx * s + dz * c };
     }
 
 // Coastal Beach Gear & Souvenirs: sandy stucco, a blue sign board, a big open canopy front with racks
@@ -583,7 +582,7 @@ function laBeachBikes(W, fx, z, Wd, D) {
       g.add(f);
       // beach cruisers on a rack outside and inside
       const bikes = [];
-      for (let i = 0; i < 5; i++) { const b = laCruiser([0x0ea5e9, 0xf97316, 0x10b981, 0xf43f5e, 0xfacc15][i]); b.position.set(-5.4 + i * 1.0, 0, 2.0); b.rotation.y = Math.PI / 2; f.add(b); bikes.push(b); }
+      for (let i = 0; i < 4; i++) { const b = laCruiser([0x0ea5e9, 0xf97316, 0x10b981, 0xf43f5e][i]); b.position.set(-5.8 + i * 0.75, 0, 2.0); b.rotation.y = Math.PI / 2; f.add(b); bikes.push(b); }
       const inner = laInteriorGroup(g, sh.F);
       laBox(inner, 4.4, 1.0, 0.9, new THREE.MeshStandardMaterial({ color: 0xc8a27a, roughness: 0.7 }), 2.8, 0.5, -10.5);
       laBox(inner, 0.2, 2.0, 5, M.white, -Wd / 2 + 0.5, 1.3, -6);
@@ -618,7 +617,7 @@ async function laRentBike(W) {
       state.speechBubble = 'One cruiser for an hour, please.';
       await laWait(1500);
       walletSpend(12, 'Beach cruiser rental (Surfside)', 'la-fun');
-      await laWalkLocal([P(2.8, -2.2, LA_CURB + 0.05), P(-1.4, 2.4)]);
+      await laWalkLocal([P(2.8, -2.2, LA_CURB + 0.05), P(2.8, 3.4), P(-1.8, 3.4)]);
       // take a bike off the rack: it rides under him
       const bike = s.bikes[2], wp = new THREE.Vector3();
       bike.getWorldPosition(wp);
@@ -652,7 +651,8 @@ LA_BUILDERS.push(function laCoast(W) {
       for (let z = pr.z0 + 2; z <= pr.z1 - 2; z += 6) pts.push({ x, z, y: py });
       laNavAddLine(W, pts, 12);
       const pz = W.pier.walk.b.z - 2.6, wc = W.wheel.c;
-      laNavAddLine(W, [{ x: x + 2, z: pz, y: py }, { x: W.pier.walk.b.x - 4, z: pz, y: LA_PIER_Y }, { x: W.pier.walk.a.x + 2, z: pz, y: LA_PIER_Y }, { x: wc.x + 4, z: pz, y: LA_PIER_Y }], 6);
+      const rz = (laSheet(0, 715).z + laSheet(0, 775).z) / 2;
+      laNavAddLine(W, [{ x, z: rz, y: py }, { x: laSheet(318, 0).x - 0.4, z: rz, y: py }, { x: W.pier.walk.b.x - 0.8, z: rz, y: LA_PIER_Y }, { x: W.pier.walk.b.x - 3, z: pz, y: LA_PIER_Y }, { x: W.pier.walk.a.x + 2, z: pz, y: LA_PIER_Y }, { x: wc.x + 4, z: pz, y: LA_PIER_Y }], 6);
       laPlace(W, 'wheel', 'the Ferris wheel', { x: wc.x + 4.5, z: wc.z + 3.5, y: LA_PIER_Y });
       laPlace(W, 'beach', 'the beach', { x: laSheet(300, 1100).x, z: laSheet(300, 1100).z, y: laGroundLocal(laSheet(300, 0).x, 0) });
       [['wheel', 0.8, laRideWheel], ['arcade', 0.7, laPlayArcade], ['foodStalls', 0.6, laSnack], ['iceCream', 1.0, laEatIceCream], ['bikeRental', 0.6, laRentBike]].forEach(([place, w, fn]) => {

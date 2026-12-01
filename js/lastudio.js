@@ -62,7 +62,9 @@ function laBuildStudioNorth(W) {
         g.add(f);
       });
       // the casting and production offices (lobby with the casting board, the audition room)
-      const co = { x0: S(715, 0).x, x1: S(900, 0).x, z1: S(0, 805).z };
+      // (fronts 4 units inside the fence: the lot's own walk runs along them from the gate)
+      const inZ = L.z1 - 4.5;
+      const co = { x0: S(715, 0).x, x1: S(900, 0).x, z1: inZ };
       const offices = laShopShell(W, { id: 'casting', name: 'Casting & Production Offices', Wd: co.x1 - co.x0, D: 15, H: 6.0, x: (co.x0 + co.x1) / 2, z: co.z1, wall: new THREE.MeshStandardMaterial({ color: 0xe7e2d9, roughness: 0.8 }), inner: new THREE.MeshStandardMaterial({ color: 0xf8f5ef, roughness: 0.9 }), floor: new THREE.MeshStandardMaterial({ color: 0x9a8f80, roughness: 0.6 }) });
       const of = new THREE.Group(), ow = offices.Wd;
       laFrontWall(of, ow, 6.0, [{ x0: -12, x1: -3, y0: 1.0, y1: 4.2, glass: true }, { x0: -1.5, x1: 1.5, y0: 0, y1: 3.6 }], new THREE.MeshStandardMaterial({ color: 0xe7e2d9, roughness: 0.8 }));
@@ -85,7 +87,7 @@ function laBuildStudioNorth(W) {
       casters.forEach((c, i) => { const p = laShopToLocal({ g: offices.g }, 8.2 + i * 1.6, -13.0); c.position.set(p.x, offices.F, p.z); c.rotation.y = 0; c.userData.seated = true; W.group.add(c); });
       // costume and make-up, and the camera and grip store (a row facing the lot's south road)
       const cm = { x0: S(1010, 0).x, x1: S(1120, 0).x };
-      const costume = laShopShell(W, { id: 'costume', name: 'Costume & Make-up', Wd: cm.x1 - cm.x0, D: 12, H: 5.4, x: (cm.x0 + cm.x1) / 2, z: S(0, 805).z, wall: new THREE.MeshStandardMaterial({ color: 0xf3d9e6, roughness: 0.8 }), inner: M.white });
+      const costume = laShopShell(W, { id: 'costume', name: 'Costume & Make-up', Wd: cm.x1 - cm.x0, D: 12, H: 5.4, x: (cm.x0 + cm.x1) / 2, z: inZ, wall: new THREE.MeshStandardMaterial({ color: 0xf3d9e6, roughness: 0.8 }), inner: M.white });
       const cf = new THREE.Group(), cw = costume.Wd;
       laFrontWall(cf, cw, 5.4, [{ x0: -1.4, x1: 1.4, y0: 0, y1: 3.4 }, { x0: 3, x1: cw / 2 - 1.5, y0: 1.0, y1: 3.6, glass: true }], new THREE.MeshStandardMaterial({ color: 0xf3d9e6, roughness: 0.8 }));
       const cs = laSignPlane('COSTUME & MAKE-UP', 7, 0.7, { bg: '#831843', fg: '#fdf2f8' }); cs.position.set(0, 4.4, 0.08); cf.add(cs);
@@ -98,7 +100,7 @@ function laBuildStudioNorth(W) {
       intChairLA(ci, -4.0, -9.2, Math.PI);
       laClothesRun(ci, 2.0, -3.0, 2.0, -10.5, 2.0, [0x7c3aed, 0x0ea5e9, 0xf59e0b, 0x1f2937, 0xdc2626].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })));
       laMergeStatic(costume.g);
-      const cam = laShopShell(W, { id: 'grip', name: 'Camera & Grip Equipment', Wd: S(1200, 0).x - S(1125, 0).x, D: 12, H: 5.4, x: (S(1125, 0).x + S(1200, 0).x) / 2, z: S(0, 805).z, wall: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }) });
+      const cam = laShopShell(W, { id: 'grip', name: 'Camera & Grip Equipment', Wd: S(1200, 0).x - S(1125, 0).x, D: 12, H: 5.4, x: (S(1125, 0).x + S(1200, 0).x) / 2, z: inZ, wall: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }) });
       const kf = new THREE.Group();
       laFrontWall(kf, cam.Wd, 5.4, [{ x0: -3.5, x1: 3.5, y0: 0, y1: 4.2 }], new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }));
       const ks = laSignPlane('CAMERA & GRIP', 6, 0.7, { bg: '#0f172a', fg: '#fbbf24' }); ks.position.set(0, 4.75, 0.08); kf.add(ks);
@@ -117,12 +119,13 @@ function laBuildStudioNorth(W) {
       W.studio = W.studio || {};
       W.studio.offices = offices; W.studio.casters = casters; W.studio.costume = costume;
       W.done.studioNorth = true;
-      const door = laShopToLocal({ g: offices.g }, 0, 2.2);
-      laPlace(W, 'casting', 'the casting office', { x: door.x, z: door.z, y: LA_CURB });
-      const cdoor = laShopToLocal({ g: costume.g }, 0, 2.2);
-      laPlace(W, 'costume', 'Costume & Make-up', { x: cdoor.x, z: cdoor.z, y: LA_CURB });
-      // the gate: the studio is entered from Beachfront Boulevard
+      // the gate: the studio is entered from Beachfront Boulevard; inside, a walk along the fronts
       laPlace(W, 'studioGate', 'the studio gate', { x: gx, z: L.z1 + 2.2, y: LA_CURB });
+      const walkZ = L.z1 - 2.2, gateIn = [{ x: gx, z: L.z1 + 1.0, y: LA_CURB }, { x: gx, z: walkZ, y: 0.1 }];
+      const door = laShopToLocal({ g: offices.g }, 0, 2.2);
+      laPlace(W, 'casting', 'the casting office', { x: door.x, z: door.z, y: 0.1 }, [...gateIn, { x: door.x, z: walkZ, y: 0.1 }]);
+      const cdoor = laShopToLocal({ g: costume.g }, 0, 2.2);
+      laPlace(W, 'costume', 'Costume & Make-up', { x: cdoor.x, z: cdoor.z, y: 0.1 }, [...gateIn, { x: cdoor.x, z: walkZ, y: 0.1 }]);
     }
 
 // A crew member / casting person (a simple figure until the LA crowds dress them, js/lacrowd.js)

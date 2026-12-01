@@ -88,9 +88,9 @@ function laBuildDowntown(W) {
 function laBuildBank(g, W, L, front) {
       const M = laMaterials(), stone = new THREE.MeshStandardMaterial({ color: 0xe7dfd1, roughness: 0.75 });
       const h = 12, x = L.cx, z = L.cz;
-      laBox(g, L.w - 1, h, L.d - 1, stone, x, h / 2, z);
-      // the front faces west (onto the plaza)
-      const fx = L.x0 + 0.2;
+      // the front faces west (onto the plaza); the portico and steps stay inside the lot, off the sidewalk
+      laBox(g, L.w - 4, h, L.d - 1, stone, x + 1.5, h / 2, z);
+      const fx = L.x0 + 3.5;
       for (let k = 0; k < 6; k++) laCyl(g, 0.45, 0.5, h - 2.4, stone, fx - 1.4, (h - 2.4) / 2 + 1.0, L.z0 + 2.5 + k * (L.d - 5) / 5, 14);
       laBox(g, 2.6, 0.5, L.d - 1, stone, fx - 1.3, h - 1.2, z);
       for (let i = 0; i < 3; i++) laBox(g, 3.2 - i * 0.8, 0.33, L.d - 2, stone, fx - 1.6 + i * 0.4, 0.17 + i * 0.33, z);

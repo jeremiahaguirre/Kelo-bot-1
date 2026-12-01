@@ -150,7 +150,7 @@ async function laShopVisit(shopId, wantId = null) {
       if (item && spots[0] !== look[0] && Math.random() < 0.6) look.unshift(spots[0]);
       for (const b of look) {
         if (!b) continue;
-        await laWalkLocal([...(b.via || []).map(v => S(v.x, v.z)), S(b.x, b.z)]);
+        await laWalkLocal([...(b.via ? b.via : laAisleWay(shop, b)).map(v => S(v.x, v.z)), S(b.x, b.z)]);
         laFace(laShopYaw(shop, b.faceY));
         const rp = laShopToLocal(shop, b.reach.x, b.reach.z), reach = new THREE.Vector3(rp.x + LA_ORIGIN.x, b.reach.y, rp.z + LA_ORIGIN.z);
         const fn = () => reach;
@@ -171,7 +171,7 @@ async function laShopVisit(shopId, wantId = null) {
       if (item) {
         // to the counter, and pay
         const c = shop.counter;
-        await laWalkLocal([...(c.via || []).map(v => S(v.x, v.z)), S(c.x, c.z)]);
+        await laWalkLocal([...(c.via ? c.via : laAisleWay(shop, c)).map(v => S(v.x, v.z)), S(c.x, c.z)]);
         laFace(laShopYaw(shop, c.faceY));
         await laWait(800);
         if (walletSpend(item.price, `${item.name} (${shop.name})`, 'la-shop')) {
@@ -190,14 +190,21 @@ async function laShopVisit(shopId, wantId = null) {
         state.speechBubble = picks.length ? 'Just looking today.' : `Nothing I can afford here right now (${walletMoney(walletBalance())}).`;
         await laWait(1000);
       }
-      // out again, his purchase in his hands (into his bag at the door)
-      await laWalkLocal([S(shop.entryIn.x, shop.entryIn.z), S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
+      // out again, his purchase in his hands (into his bag at the door), back along the aisle
+      const hereL = laShopToLocalInv(shop, laHere());
+      await laWalkLocal([S(shop.entryIn.x, hereL.z), S(shop.entryIn.x, shop.entryIn.z), S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
       laShowRoomOf(shop, false);
       if (bought && bought.kind !== 'food' && typeof setCarriedObject === 'function' && carriedObject) setCarriedObject(null, 0, { stow: true });
       if (typeof renderAllUI === 'function') renderAllUI();
       return Boolean(bought);
     }
 
+// From where he stands to a spot in the shop: back to the shop's middle aisle (the line through its door),
+// along it, then straight across to the spot (the fixtures stand either side of the aisle)
+function laAisleWay(shop, to) {
+      const here = laShopToLocalInv(shop, laHere()), ax = (shop.aisleX !== undefined ? shop.aisleX : shop.entryIn.x);
+      return [{ x: ax, z: here.z }, { x: ax, z: to.z }];
+    }
 // A treat eaten on the spot (ice cream): fuller and happier
 function laEatTreat(item) {
       state.fullness = Math.min(100, (state.fullness || 0) + (item.fill || 12));
@@ -364,4 +371,10 @@ function laFinishInteriors(W) {
           g.visible = dc < 70 || dk < 30;
         });
       });
+    }
+
+// LA-local back into a shop's frame
+function laShopToLocalInv(shop, p) {
+      const g = shop.g || shop.frame, c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y), dx = p.x - g.position.x, dz = p.z - g.position.z;
+      return { x: dx * c - dz * s, z: dx * s + dz * c };
     }

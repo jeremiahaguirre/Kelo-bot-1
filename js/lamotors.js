@@ -108,7 +108,7 @@ function laBuildMotors(W) {
       laBox(g, 3.0, 0.08, 1.4, desk, 42, F + 1.05, B.z1 - 2.5);
       // showroom: three cars on the floor (one turning on a plinth), reception desk, waiting lounge
       const cars = [laCarModel(0xb91c1c), laCarModel(0x1d4ed8, { pickup: true }), laCarModel(0xf8fafc)];
-      [[20, 5.0, 0.5], [26, 10.5, Math.PI / 2 + 0.3], [19.5, 11, -0.4]].forEach(([x, z, r], i) => { cars[i].position.set(x, F, z); cars[i].rotation.y = r; g.add(cars[i]); });
+      [[20, 5.0, 0.5], [27.3, 10.6, Math.PI / 2 + 0.15], [19.0, 11.4, -0.3]].forEach(([x, z, r], i) => { cars[i].position.set(x, F, z); cars[i].rotation.y = r; g.add(cars[i]); });
       laCyl(g, 4.2, 4.2, 0.15, white, 20, F + 0.02, 5.0, 32);
       laCounter(g, 28.2, 4.2, 3.2, 1.0, Math.PI / 2, blue, white);
       // the waiting lounge: chairs looking at the cars

@@ -1,0 +1,363 @@
+// Kelo-bot-1 — js/latrain.js
+// The LA line's train: a modern two-car electric commuter train (made-up livery, "Valley–LA Line"),
+// built only when a trip starts (state.unlockedFeatures.laExpansion on) and thrown away after.
+//
+// Scale: 1.6 world units = 1 metre, like the rest of the world. Each car is 15 m long and 2.9 m wide,
+// its floor 1.1 m above the rail (level with the platforms), 2.2 m of headroom inside.
+//
+// Car frame (each car's own group): +x is forward (towards the front of the train), +z is the car's
+// right side, y = 0 is the top of the rail. The train's group has the two cars; laTrainPlace() puts
+// each car on the track by distance along a path, so on a curve each car follows the rails.
+//
+// What the trip code uses (js/latrip.js):
+//   train.cars[i].group, .seats [{ x, z, dir, h, side }], .doors [{ x, side, leaves, open }]
+//   train.floor   the floors Kelo-1 stands on (invisible proxies; js/kelo-ik.js rays hit them)
+//   laTrainSetDoors(train, side, k)   slide the doors on one side open (k 0..1)
+//   laTrainPlace(train, path, s)      the front of the train at distance s along a path
+
+const LA_U = 1.6;                       // world units per metre
+const LA_CAR = { len: 24, w: 4.64, floor: 1.76, inside: 3.5, gap: 0.8, doorX: 6.2, doorW: 2.24, doorH: 3.1 };
+const LA_SEAT_H = 0.69;                 // seat top above the floor (the town's chairs are the same height)
+const LA_SEAT_Z = [1.06, 1.82];         // aisle and window seat centres, either side of the middle
+const LA_BAYS = [-9.1, -2.8, 0, 2.8, 9.1];  // the middle of each bay of face-to-face seats (car x)
+
+// One set of materials for every train (built once)
+let laTrainMats = null;
+function laTrainMaterials() {
+      if (laTrainMats) return laTrainMats;
+      const std = (color, rough = 0.6, metal = 0.1, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
+      laTrainMats = {
+        body: std(0xe9edf1, 0.32, 0.35), stripe: std(0x1d4ed8, 0.4, 0.2), accent: std(0xf59e0b, 0.45, 0.1), roof: std(0xc9cfd6, 0.5, 0.45),
+        under: std(0x2b2f36, 0.8, 0.4), bogie: std(0x1b1d22, 0.7, 0.5), wheel: std(0x6b6f76, 0.35, 0.9),
+        glass: new THREE.MeshStandardMaterial({ color: 0x1c2a36, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }),
+        doorGlass: new THREE.MeshStandardMaterial({ color: 0x23323f, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }),
+        floor: std(0x8d949c, 0.85, 0.02), floorLine: std(0xf2c230, 0.6), wall: std(0xdfe4ea, 0.6, 0.05), ceiling: std(0xf1f3f5, 0.7),
+        lamp: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6e0, emissiveIntensity: 1.6, roughness: 0.4 }),
+        seat: std(0x234a8c, 0.9, 0.0), seatTrim: std(0x3b3f46, 0.5, 0.4), pole: std(0xf2c230, 0.35, 0.6), rail: std(0xb8bec6, 0.3, 0.85),
+        head: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3c4, emissiveIntensity: 2.2 }),
+        tail: new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2a2a, emissiveIntensity: 1.6 }),
+        sign: new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffb020, emissiveIntensity: 1.2 }),
+        proxy: new THREE.MeshBasicMaterial({ visible: false })
+      };
+      return laTrainMats;
+    }
+
+// A box in a group (centre x, y, z)
+function laBox(g, w, h, d, mat, x, y, z, opts = {}) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      if (opts.rx) m.rotation.x = opts.rx;
+      if (opts.ry) m.rotation.y = opts.ry;
+      if (opts.rz) m.rotation.z = opts.rz;
+      m.castShadow = opts.shadow !== false && mat.transparent !== true;
+      m.receiveShadow = true;
+      g.add(m);
+      return m;
+    }
+function laCyl(g, r0, r1, h, mat, x, y, z, seg = 12, opts = {}) {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), mat);
+      m.position.set(x, y, z);
+      if (opts.rx) m.rotation.x = opts.rx;
+      if (opts.rz) m.rotation.z = opts.rz;
+      m.castShadow = opts.shadow !== false;
+      m.receiveShadow = true;
+      g.add(m);
+      return m;
+    }
+
+// Join every plain mesh under `root` (recursively) into one mesh per material, in root's frame.
+// Meshes with userData.laKeep (doors, lamps that change) and their children are left alone.
+function laMergeStatic(root) {
+      root.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+      const sets = new Map(), drop = [];
+      const m4 = new THREE.Matrix4();
+      const walk = o => {
+        if (o !== root && o.userData && o.userData.laKeep) return;
+        if (o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position && o !== root) {
+          const names = Object.keys(o.geometry.attributes).filter(n => n === 'position' || n === 'normal' || n === 'uv').sort().join(',');
+          const key = o.material.uuid + '|' + o.castShadow + '|' + names;
+          if (!sets.has(key)) sets.set(key, { mat: o.material, cast: o.castShadow, recv: o.receiveShadow, list: [] });
+          sets.get(key).list.push(o);
+        }
+        o.children.forEach(walk);
+      };
+      walk(root);
+      sets.forEach(set => {
+        if (set.list.length < 2) return;
+        const parts = set.list.map(o => {
+          const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+          ['color', 'uv1', 'uv2', 'tangent'].forEach(n => g.deleteAttribute && g.attributes[n] && g.deleteAttribute(n));
+          m4.multiplyMatrices(inv, o.matrixWorld);
+          return g.applyMatrix4(m4);
+        });
+        const out = new THREE.BufferGeometry();
+        Object.keys(parts[0].attributes).forEach(n => {
+          if (!parts.every(p => p.attributes[n])) return;
+          const size = parts[0].attributes[n].itemSize;
+          const arr = new Float32Array(parts.reduce((t, p) => t + p.attributes[n].array.length, 0));
+          let off = 0;
+          parts.forEach(p => { arr.set(p.attributes[n].array, off); off += p.attributes[n].array.length; });
+          out.setAttribute(n, new THREE.BufferAttribute(arr, size));
+        });
+        parts.forEach(p => p.dispose());
+        out.computeBoundingSphere();
+        const mesh = new THREE.Mesh(out, set.mat);
+        mesh.castShadow = set.cast; mesh.receiveShadow = set.recv;
+        set.list.forEach(o => { drop.push(o); });
+        root.add(mesh);
+      });
+      drop.forEach(o => { if (o.parent) o.parent.remove(o); o.geometry.dispose(); });
+      // empty groups left behind
+      const empties = [];
+      root.traverse(o => { if (o !== root && o.isGroup && !o.children.length && !(o.userData && o.userData.laKeep)) empties.push(o); });
+      empties.forEach(o => o.parent && o.parent.remove(o));
+      return root;
+    }
+
+// A canvas sign texture (text on a colour)
+function laSignTexture(text, { bg = '#111827', fg = '#ffffff', w = 512, h = 128, font = 'bold 64px Inter, Arial, sans-serif', align = 'center' } = {}) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
+      g.fillStyle = fg;
+      g.font = font;
+      g.textAlign = align;
+      g.textBaseline = 'middle';
+      g.fillText(text, align === 'left' ? 16 : w / 2, h / 2 + 2, w - 24);
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+// One car. cab: +1 a driving cab at the front (+x), -1 at the back, 0 none
+function laBuildCar(cab, label) {
+      const M = laTrainMaterials(), C = LA_CAR, L = C.len, W = C.w, F = C.floor, H = C.inside;
+      const g = new THREE.Group();
+      g.name = 'la-train-car';
+      const half = L / 2, hw = W / 2, top = F + H;
+      // Underframe, skirts and the two bogies
+      laBox(g, L - 1.2, 0.9, W - 0.5, M.under, 0, 1.0, 0);
+      [-1, 1].forEach(sd => {
+        const bx = sd * (half - 4.2);
+        laBox(g, 3.6, 0.5, W - 1.0, M.bogie, bx, 0.7, 0);
+        [-1, 1].forEach(ax => [-1, 1].forEach(zs => laCyl(g, 0.46, 0.46, 0.18, M.wheel, bx + ax * 1.1, 0.46, zs * 1.15, 14, { rx: Math.PI / 2 })));
+      });
+      // Floor slab and its top (yellow line by each door)
+      laBox(g, L, 0.16, W - 0.12, M.floor, 0, F - 0.08, 0);
+      // Side walls with window and door openings
+      const doors = [-C.doorX, C.doorX];
+      const isDoor = x => doors.some(d => Math.abs(x - d) < C.doorW / 2);
+      const cabEnd = cab ? cab * (half - 2.6) : null;
+      const sill = F + 1.2, head = F + 2.75;
+      [-1, 1].forEach(sd => {
+        const z = sd * (hw - 0.06);
+        // spans of wall between the doors (x from..to)
+        const cuts = [-half + 0.1, ...doors.flatMap(d => [d - C.doorW / 2, d + C.doorW / 2]), half - 0.1];
+        for (let i = 0; i < cuts.length; i += 2) {
+          const a = cuts[i], b = cuts[i + 1], len = b - a, mid = (a + b) / 2;
+          laBox(g, len, sill - 0.75, 0.12, M.body, mid, (sill + 0.75) / 2, z);
+          laBox(g, len, 0.34, 0.13, M.stripe, mid, sill - 0.32, z + sd * 0.01);
+          laBox(g, len, top - head, 0.12, M.body, mid, (head + top) / 2, z);
+          // window piers and glass
+          const nWin = Math.max(1, Math.round(len / 2.6)), step = len / nWin;
+          for (let k = 0; k <= nWin; k++) laBox(g, 0.26, head - sill, 0.12, M.body, a + k * step, (sill + head) / 2, z);
+          const glass = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.1, head - sill), M.glass);
+          glass.position.set(mid, (sill + head) / 2, z + sd * 0.02);
+          glass.rotation.y = sd > 0 ? 0 : Math.PI;
+          g.add(glass);
+        }
+        // above each door
+        doors.forEach(d => laBox(g, C.doorW, top - (F + C.doorH), 0.12, M.body, d, (F + C.doorH + top) / 2, z));
+        doors.forEach(d => laBox(g, C.doorW + 0.3, 0.06, 0.02, M.accent, d, F + C.doorH + 0.08, z + sd * 0.07));
+      });
+      // Roof (a low curve) and the ceiling with two light strips
+      const roofGeo = new THREE.CylinderGeometry(hw, hw, L, 20, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.22, 1);
+      const roof = new THREE.Mesh(roofGeo, M.roof);
+      roof.position.set(0, top, 0);
+      roof.castShadow = true;
+      g.add(roof);
+      laBox(g, L - 0.2, 0.05, W - 0.3, M.ceiling, 0, top - 0.02, 0, { shadow: false });
+      [-0.9, 0.9].forEach(z => laBox(g, L - 1.4, 0.04, 0.22, M.lamp, 0, top - 0.06, z, { shadow: false }));
+      // Grab rails along the ceiling and poles by the doors
+      [-1.0, 1.0].forEach(z => laCyl(g, 0.035, 0.035, L - 1.6, M.rail, 0, top - 0.5, z, 8, { rz: Math.PI / 2, shadow: false }));
+      doors.forEach(d => [-1, 1].forEach(ox => laCyl(g, 0.04, 0.04, H, M.pole, d + ox * 1.45, F + H / 2, 0.55 * ox, 10)));
+      // Ends: a plain end wall with a gangway door, or the driving cab with its sloped nose
+      [-1, 1].forEach(sd => {
+        const x = sd * (half - 0.08);
+        if (cab === sd) {
+          // the cab wall behind the driver, with a window in its door
+          laBox(g, 0.12, H, W - 0.2, M.wall, cabEnd, F + H / 2, 0);
+          const nose = new THREE.Group();
+          nose.position.x = sd * half;
+          nose.scale.x = sd;
+          laBox(nose, 1.2, top - 0.75, W - 0.1, M.body, 0.6, (top + 0.75) / 2, 0);
+          laBox(nose, 1.0, 1.6, W - 0.4, M.body, 1.5, 1.6, 0);
+          const ws = laBox(nose, 0.12, 2.2, W - 0.5, M.glass, 1.3, F + 1.9, 0, { rz: -0.38, shadow: false });
+          ws.userData.glass = true;
+          laBox(nose, 0.1, 0.36, W - 0.4, M.stripe, 2.0, 1.85, 0);
+          [-1, 1].forEach(zs => { laBox(nose, 0.08, 0.2, 0.55, cab > 0 ? M.head : M.tail, 2.03, 1.35, zs * 1.5, { shadow: false }); });
+          // destination sign over the windscreen
+          const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.42), new THREE.MeshBasicMaterial({ map: laSignTexture(label || 'VALLEY – LA', { bg: '#0a0a0a', fg: '#ffb020', font: 'bold 70px Inter, Arial, sans-serif' }) }));
+          sign.position.set(1.4, top - 0.35, 0);
+          sign.rotation.y = Math.PI / 2;
+          sign.userData.laKeep = true;
+          nose.add(sign);
+          g.add(nose);
+        } else {
+          laBox(g, 0.12, top - 0.75, W - 0.12, M.body, x, (top + 0.75) / 2, 0);
+          // gangway door (a window in it) inside
+          laBox(g, 0.05, 2.6, 1.3, M.doorGlass, x - sd * 0.07, F + 1.6, 0, { shadow: false });
+          laBox(g, 0.5, H + 0.4, 1.9, M.under, x + sd * 0.3, F + H / 2, 0);
+        }
+      });
+      // Seats: bays of four facing four (two each side of the aisle, two rows facing each other)
+      const seats = [];
+      const pass0 = cab ? Math.min(Math.abs(cabEnd) - 0.3, half - 0.4) : half - 0.4;
+      LA_BAYS.forEach(c => {
+        if (Math.abs(c) + 1.4 > pass0) return;
+        [-1, 1].forEach(dir => {
+          // dir: the way the row faces (+x or -x); its cushion is 0.8 from the bay's middle
+          const rx = c - dir * 0.8;
+          [-1, 1].forEach(side => {
+            const zc = side * (LA_SEAT_Z[0] + LA_SEAT_Z[1]) / 2;
+            laBox(g, 0.66, 0.16, 1.5, M.seat, rx, F + LA_SEAT_H - 0.08, zc);
+            laBox(g, 0.14, 0.86, 1.5, M.seat, rx - dir * 0.36, F + LA_SEAT_H + 0.38, zc, { rz: dir * 0.12 });
+            laBox(g, 0.5, LA_SEAT_H - 0.16, 1.3, M.seatTrim, rx, F + (LA_SEAT_H - 0.16) / 2, zc);
+            laBox(g, 0.12, 0.12, 1.5, M.seatTrim, rx - dir * 0.36, F + LA_SEAT_H + 0.86, zc);
+            LA_SEAT_Z.forEach(sz => seats.push({ x: rx, z: side * sz, dir, h: LA_SEAT_H, side, aisle: sz === LA_SEAT_Z[0], taken: false }));
+          });
+        });
+        // a little table under the windows between facing rows
+        [-1, 1].forEach(side => laBox(g, 0.7, 0.06, 0.4, M.seatTrim, c, F + 0.9, side * (hw - 0.4)));
+      });
+      // Yellow lines on the floor at each door
+      doors.forEach(d => laBox(g, C.doorW, 0.012, 0.12, M.floorLine, d, F + 0.006, 0, { shadow: false }));
+      // Doors: two leaves each side of each doorway, sliding apart along the outside of the body
+      const doorList = [];
+      doors.forEach(d => [-1, 1].forEach(side => {
+        const leaves = [-1, 1].map(lr => {
+          const leaf = new THREE.Group();
+          leaf.userData.laKeep = true;
+          const w = C.doorW / 2;
+          laBox(leaf, w - 0.02, C.doorH, 0.07, M.body, 0, C.doorH / 2, 0);
+          laBox(leaf, w - 0.3, 1.5, 0.08, M.doorGlass, 0, C.doorH * 0.62, 0, { shadow: false });
+          laBox(leaf, w - 0.02, 0.1, 0.08, M.stripe, 0, 0.95, 0);
+          leaf.userData.closedX = d + lr * w / 2;
+          leaf.userData.openX = d + lr * (w / 2 + w - 0.1);
+          leaf.position.set(leaf.userData.closedX, F, side * (hw + 0.02));
+          g.add(leaf);
+          return leaf;
+        });
+        doorList.push({ x: d, side, leaves, open: 0 });
+      }));
+      // Car number and a line name on each side
+      const tex = laSignTexture(`${label || 'VALLEY – LA LINE'}`, { bg: null, fg: '#1d4ed8', font: 'bold 60px Inter, Arial, sans-serif' });
+      [-1, 1].forEach(sd => {
+        const p = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+        p.position.set(-2.2, F + 0.62, sd * (hw + 0.005));
+        p.rotation.y = sd > 0 ? 0 : Math.PI;
+        p.userData.laKeep = true;
+        g.add(p);
+      });
+      // The floor he stands on (an invisible proxy, so foot rays find a flat floor)
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(cab ? L - 3.2 : L - 0.4, 0.1, W - 0.3), M.proxy);
+      floor.position.set(cab ? -cab * 1.4 : 0, F - 0.05, 0);
+      floor.userData.laKeep = true;
+      floor.userData.laFloor = true;
+      g.add(floor);
+      // doorway thresholds are floor too
+      doors.forEach(d => [-1, 1].forEach(sd => { const t = laBox(g, C.doorW, 0.1, 0.4, M.proxy, d, F - 0.05, sd * (hw - 0.05), { shadow: false }); t.userData.laKeep = true; t.userData.laFloor = true; }));
+      laMergeStatic(g);
+      return { group: g, seats, doors: doorList, cab, floor };
+    }
+
+// The whole train: two cars, cabs at both ends
+function laBuildTrain(label = 'VALLEY – LA LINE') {
+      const group = new THREE.Group();
+      group.name = 'la-train';
+      const cars = [laBuildCar(1, label), laBuildCar(-1, label)];
+      cars.forEach(c => group.add(c.group));
+      // A ring of soft light inside each car so the seats read in the tunnel and at night
+      cars.forEach(c => {
+        const l = new THREE.PointLight(0xfff3dd, 0, 18, 1.6);
+        l.position.set(0, LA_CAR.floor + LA_CAR.inside - 0.4, 0);
+        c.group.add(l);
+        c.light = l;
+      });
+      return { group, cars, len: cars.length * LA_CAR.len + (cars.length - 1) * LA_CAR.gap, s: 0, path: null };
+    }
+
+function laDisposeTrain(train) {
+      if (!train) return;
+      if (train.group.parent) train.group.parent.remove(train.group);
+      train.group.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material && o.material.map && !Object.values(laTrainMaterials()).includes(o.material)) { o.material.map.dispose(); o.material.dispose(); }
+      });
+    }
+
+// Slide the doors on one side (+1 = the car's right, -1 = left; 0 = both) to k (0 shut, 1 open)
+function laTrainSetDoors(train, side, k) {
+      train.cars.forEach(c => c.doors.forEach(d => {
+        if (side && d.side !== side) return;
+        d.open = k;
+        // the leaves first step out of the body a little, then slide
+        const out = Math.min(1, k * 4), slide = Math.max(0, (k - 0.15) / 0.85);
+        d.leaves.forEach(l => {
+          l.position.x = l.userData.closedX + (l.userData.openX - l.userData.closedX) * slide;
+          l.position.z = d.side * (LA_CAR.w / 2 + 0.02 + out * 0.07);
+        });
+      }));
+    }
+
+// --- Paths ----------------------------------------------------------------------------------------
+// A path is { pts: [{ x, y, z, s }], len }: a polyline with its distance along it at each point
+function laMakePath(points) {
+      const pts = points.map(p => ({ x: p.x, y: p.y || 0, z: p.z, s: 0 }));
+      for (let i = 1; i < pts.length; i++) pts[i].s = pts[i - 1].s + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+      return { pts, len: pts[pts.length - 1].s };
+    }
+// The point at distance s along a path (clamped to its ends, or carried on straight past them),
+// and the way it heads (yaw, as three's rotation.y for something whose forward is +x)
+function laPathAt(path, s, out = {}) {
+      const P = path.pts, n = P.length;
+      let i = 1;
+      if (s <= 0) i = 1;
+      else if (s >= path.len) i = n - 1;
+      else { let lo = 1, hi = n - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (P[mid].s < s) lo = mid + 1; else hi = mid; } i = lo; }
+      const a = P[i - 1], b = P[i], seg = Math.max(1e-6, b.s - a.s), k = (s - a.s) / seg;
+      out.x = a.x + (b.x - a.x) * k;
+      out.y = a.y + (b.y - a.y) * k;
+      out.z = a.z + (b.z - a.z) * k;
+      out.yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
+      return out;
+    }
+
+// The front of the train at distance s along the path: each car's middle sits on the rails at its own
+// distance behind (s - half a car, s - a car and a half and the gap...), facing along the track there
+const laTrainTmpA = {}, laTrainTmpB = {};
+function laTrainPlace(train, path, s) {
+      train.path = path;
+      train.s = s;
+      const C = LA_CAR;
+      train.cars.forEach((car, i) => {
+        const front = s - i * (C.len + C.gap), back = front - C.len;
+        const a = laPathAt(path, front, laTrainTmpA), b = laPathAt(path, back, laTrainTmpB);
+        car.group.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+        car.group.rotation.set(0, Math.atan2(-(a.z - b.z), a.x - b.x), 0);
+      });
+      train.group.updateMatrixWorld(true);
+    }
+
+// A point in a car's own frame, in the world
+function laCarToWorld(car, x, y, z, out = new THREE.Vector3()) {
+      car.group.updateMatrixWorld(true);
+      return car.group.localToWorld(out.set(x, y, z));
+    }
+// His heading in the world when he faces `dir` (+1 forward, -1 back) along a car, or across it (dz)
+function laCarYaw(car, dx, dz = 0) {
+      // in the car frame a heading (dx, dz) is atan2(dx, dz) as three's rotation.y for +z-forward things
+      return car.group.rotation.y + Math.atan2(dx, dz);
+    }

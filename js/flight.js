@@ -293,7 +293,6 @@ function flyLandingOk(x, z, kind, pad = false, self = null) {
         for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; if (getAnalyticalGroundHeight(x + Math.cos(a) * r, z + Math.sin(a) * r) < WATER_LEVEL + 0.08) return false; }
         if (typeof groundTooSteep === 'function' && groundTooSteep(x, z, FLY_SLOPE[kind] || 0.2, Math.max(0.8, r * 0.6))) return false;
         if (typeof obstacleClearAt === 'function' && !obstacleClearAt(x, z, r)) return false;
-        if (typeof inWorkshopSite === 'function' && inWorkshopSite(x, z, 0)) return false;
       }
       const g = getAnalyticalGroundHeight(x, z);
       if (g < WATER_LEVEL + 0.08) return false;
@@ -320,7 +319,9 @@ if (typeof vehicleDestination === 'function') {
       const slot = [...AIR_SLOTS, ...BALLOON_SLOTS].find(([x, z]) => Math.hypot(target.x - x, target.z - z) < 1.5);
       const dest = slot ? { x: slot[0], z: slot[1] } : { x: target.x, z: target.z };
       if (flyLandingOk(dest.x, dest.z, kind, !!slot)) return dest;
-      const alt = flyLandingNear(dest, kind) || flyBaseDestination(v, type, target);
+      // (none near it: the game's own valley spot, itself checked, or the nearest checked spot to that)
+      let alt = flyLandingNear(dest, kind);
+      if (!alt) { const b = flyBaseDestination(v, type, target); alt = flyLandingNear(b, kind) || b; }
       flyNote('landing-spot', { from: [+dest.x.toFixed(1), +dest.z.toFixed(1)], to: alt });
       return alt || dest;
     };
@@ -348,6 +349,13 @@ if (typeof waitForAltitude === 'function') {
   const flyBaseWait = waitForAltitude;
   waitForAltitude = async function (v, test, ms) {
       await flyBaseWait(v, test, ms);
+      // (still coming down when the wait ran out, on a slow device: keep waiting, he never steps out in
+      // the air; up to three more minutes)
+      for (let i = 0; i < 1200; i++) {
+        const u = vehicleMeshes[v.id] && vehicleMeshes[v.id].userData;
+        if (!u || !u.landing || u.reland || (u.alt || 0) < 0.05 || test(u.alt || 0)) break;
+        await new Promise(r => setTimeout(r, 150));
+      }
       // (a go-around in progress: wait for it to come down at the new spot)
       for (let i = 0; i < 400; i++) {
         const u = vehicleMeshes[v.id] && vehicleMeshes[v.id].userData;

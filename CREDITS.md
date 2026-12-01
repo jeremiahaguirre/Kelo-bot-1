@@ -37,3 +37,13 @@ at runtime; no outside images, models or sounds were added:
   (`js/scatter.js`).
 - The townspeople, cars, roof pennants (an original design in the town's colours), chimney smoke, air
   motes and lamplight pools are simple shapes and canvas drawings made in `js/ambience.js`.
+
+## Poly Haven textures (CC0)
+
+`assets/textures/cc0/` holds texture sets from [Poly Haven](https://polyhaven.com), released under
+CC0 (public domain): colour (`_diff`), normal (`_nor_gl`, OpenGL) and roughness (`_rough`) maps at 1k,
+converted to WebP. Sets: aerial_grass_rock, asphalt_01, asphalt_02, beige_wall_001, brown_mud_leaves_01,
+coast_sand_rocks_02, concrete_floor_worn_001, concrete_wall_003, corrugated_iron, factory_wall,
+gravel_embedded_concrete, green_metal_rust, grey_plaster, grey_roof_01, laminate_floor_02, metal_plate,
+oak_veneer_01, plastered_wall, plywood, red_brick, red_brick_03, rock_face_03, roof_09, roof_slates_03,
+rusty_metal_02, wood_table_worn. Credit is not required by CC0; it is given here with thanks.

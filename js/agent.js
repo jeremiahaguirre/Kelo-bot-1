@@ -395,6 +395,9 @@ const state = {
   "lastUpgradeAt": 0,
   "upgradeLog": [],
   "unlockedFeatures": {},
+  // Map 2026: his stone quarry (js/quarry.js, null until he starts it) and the map version the save is on (js/sitemigrate.js)
+  "quarry": null,
+  "siteVersion": 0,
   "wildlifeNotes": [],
   "fishLog": [],
   "mealsCooked": [],

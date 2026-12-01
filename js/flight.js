@@ -5,7 +5,7 @@
 //   - flyTopAt(x, z): the highest thing drawn there (buildings, trees, cranes, the ground; never lower than
 //     the lake), from a ray straight down, cached on a 2-unit grid and dropped when the world changes.
 //   - The airplane (planeCircuitFor, js/assembly.js) now flies a new course every time: off the strip as
-//     before, a tour of places picked from FLY_SIGHTS and anywhere on the map (FLY_BOUNDS), and home on a
+//     before, a tour of places picked from flySights() (FLY_SIGHTS_DEFAULT, or the SITE data) and anywhere on the map (FLY_BOUNDS), and home on a
 //     long straight-in final over the lake. Under the whole route the floor it follows is raised to the
 //     top of whatever stands under the fuselage and both wing tips plus FLY_CLEAR, with climbs and
 //     descents no steeper than FLY_GRADE, so it climbs over the workshop hangar instead of through it.
@@ -20,7 +20,8 @@ const FLY_GRADE = 0.3;
 const FLY_BOUNDS = () => ({ x0: WORLD_MIN_X + 6, x1: WORLD_MAX_X - 4, z0: WORLD_MIN_Z + 6, z1: WORLD_MAX_Z + 30 });
 // Places worth flying over (data: each a name and a point or a function giving one); the tour mixes these
 // with random points anywhere inside FLY_BOUNDS
-const FLY_SIGHTS = [
+// (with the 2026 map's site data, js/sitedata.js SITE, its named sites are the sights instead)
+const FLY_SIGHTS_DEFAULT = [
   { name: 'the pass', at: () => ({ x: 63, z: -50 }) },
   { name: 'the north yard', at: () => ({ x: 60, z: -128 }) },
   { name: 'the town', at: () => ({ x: -10, z: -4 }) },
@@ -83,9 +84,17 @@ function flyTopAt(x, z) {
 
 // --- The airplane's course -----------------------------------------------------------------------------
 // A tour for this flight: one to three places, at least one well away from the strip
+function flySights() {
+      if (typeof SITE !== 'undefined' && SITE && typeof SITE === 'object') {
+        const out = [];
+        for (const [name, s] of Object.entries(SITE)) if (s && Number.isFinite(s.x) && Number.isFinite(s.z)) out.push({ name: name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(), at: () => ({ x: s.x, z: s.z }) });
+        if (out.length) return out;
+      }
+      return FLY_SIGHTS_DEFAULT;
+    }
 function flyPickTour(start) {
       const B = FLY_BOUNDS(), n = 1 + Math.floor(Math.random() * 3), out = [];
-      const sights = FLY_SIGHTS.map(s => ({ name: s.name, ...s.at() })).filter(p => p.x > B.x0 && p.x < B.x1 && p.z > B.z0 && p.z < B.z1);
+      const sights = flySights().map(s => ({ name: s.name, ...s.at() })).filter(p => p.x > B.x0 && p.x < B.x1 && p.z > B.z0 && p.z < B.z1);
       for (let i = 0; i < n; i++) {
         let p;
         if (sights.length && Math.random() < 0.5) p = sights.splice(Math.floor(Math.random() * sights.length), 1)[0];

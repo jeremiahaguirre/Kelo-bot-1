@@ -21,10 +21,11 @@ const FLY_GRADE = 0.3;
 let flyBoundsCache = null;
 const FLY_BOUNDS = () => {
       const b = { x0: WORLD_MIN_X + 6, x1: WORLD_MAX_X - 4, z0: WORLD_MIN_Z + 6, z1: WORLD_MAX_Z + 30 };
-      if (typeof SITE === 'undefined' || !SITE) return b;
+      if (typeof SITE === 'undefined' || !SITE || !SITE.valley) return b;
       if (flyBoundsCache) return flyBoundsCache;
-      flySiteCentres().forEach(c => { b.x0 = Math.min(b.x0, c.x); b.x1 = Math.max(b.x1, c.x); b.z0 = Math.min(b.z0, c.z); b.z1 = Math.max(b.z1, c.z); });
-      return (flyBoundsCache = b);
+      // (SITE.valley: "the playable valley, what the explore camera, the Map tab and flights cover")
+      const V = SITE.valley;
+      return (flyBoundsCache = { x0: V.minX + 10, x1: V.maxX - 10, z0: V.minZ + 10, z1: V.maxZ });
     };
 // Every site in SITE with a place: a point (x, z) or a rectangle (minX..maxX, minZ..maxZ), as its centre
 function flySiteCentres() {
@@ -37,7 +38,8 @@ function flySiteCentres() {
         if (Array.isArray(o)) o.forEach((c, i) => walk(c, name + ' ' + i, depth + 1));
         else for (const [k, c] of Object.entries(o)) if (c && typeof c === 'object' && !Array.isArray(c.pts)) walk(c, k, depth + 1);
       };
-      walk(SITE, 'site', 0);
+      // (the named sites themselves, one level down: not the map's extent, the terrain or furniture)
+      for (const [k, c] of Object.entries(SITE)) if (!['valley', 'far', 'lake', 'terrain', 'layout', 'flats', 'roads', 'rail'].includes(k) && c && typeof c === 'object' && !Array.isArray(c)) walk(c, k, 2);
       return out.filter(c => Math.abs(c.x) < 2000 && Math.abs(c.z) < 2000);
     }
 // Places worth flying over (data: each a name and a point or a function giving one); the tour mixes these
@@ -188,19 +190,48 @@ function flyStripClear(start, u, half) {
       return { clear: true };
     }
 
+// The heights along a planned line, found a few milliseconds a frame (the first look at new ground casts rays;
+// on a big map that would hold one frame for seconds), before the plan that needs them
+async function flyPrewarm(points, half, budgetMs = 6) {
+      flySolids();
+      let t0 = performance.now(), n = 0;
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1], b = points[i], L = Math.hypot(b.x - a.x, b.z - a.z), hx = (b.x - a.x) / (L || 1), hz = (b.z - a.z) / (L || 1);
+        for (let d = 0; d <= L; d += FLY_CELL) {
+          for (let o = -half; o <= half; o += FLY_CELL) { flyTopAt(a.x + hx * d - hz * o, a.z + hz * d + hx * o); n++; }
+          if (performance.now() - t0 > budgetMs) { await (typeof keloNextFrame === 'function' ? keloNextFrame() : new Promise(r => setTimeout(r, 16))); t0 = performance.now(); }
+        }
+      }
+      return n;
+    }
+// The airplane: its tour picked and the ground under it looked at before he climbs in (flyPlaneCircuit plans
+// with that tour)
+let flyNextTour = null;
+if (typeof flyPlaneCircuit === 'function') {
+  const flyBaseFlyCircuit = flyPlaneCircuit;
+  flyPlaneCircuit = async function (v, start, u) {
+      const tour = flyPickTour(start), w = { x: -u.z, z: u.x }, at = ([a, b]) => ({ x: start.x + u.x * a + w.x * b, z: start.z + u.z * a + w.z * b });
+      const t0 = performance.now(), half = (typeof buildFootprint === 'function' ? buildFootprint('ultralight').width : 16) / 2;
+      const cells = await flyPrewarm(flyCorners(start, u, tour).map(at), half + FLY_CELL);
+      flyNote('prewarm', { cells, ms: Math.round(performance.now() - t0) });
+      flyNextTour = tour;
+      return flyBaseFlyCircuit(v, start, u);
+    };
+}
 if (typeof planeCircuitFor === 'function') {
   const flyBaseCircuit = planeCircuitFor;
   // (PLANE_FLIGHT.corners is what the base planner reads: swapped for this flight's corners while it plans)
   planeCircuitFor = function (start, u, tour) {
       const F = PLANE_FLIGHT, keep = F.corners;
       const half = (typeof buildFootprint === 'function' ? buildFootprint('ultralight').width : 16) / 2;
-      tour = tour || flyPickTour(start);
+      tour = tour || flyNextTour || flyPickTour(start); flyNextTour = null;
       F.corners = flyCorners(start, u, tour);
+      const tPlan = performance.now();
       let plan;
       try { plan = flyBaseCircuit(start, u); } finally { F.corners = keep; }
       flyRaiseFloor(plan, half, FLY_CLEAR.plane);
       plan.tour = tour; plan.start = start; plan.u = u; plan.half = half;
-      flyNote('plan', { tour: tour.map(p => p.name), len: Math.round(plan.sEnd), maxTop: +Math.max(...plan.top).toFixed(1) });
+      flyNote('plan', { tour: tour.map(p => p.name), len: Math.round(plan.sEnd), maxTop: +Math.max(...plan.top).toFixed(1), ms: Math.round(performance.now() - tPlan) });
       return plan;
     };
 }
@@ -279,16 +310,19 @@ function flyNeed(v) {
       const key = `${T.x.toFixed(1)},${T.z.toFixed(1)}`;
       let lv = flyLevels.get(v.id);
       if (!lv || lv.key !== key) {
-        const r = flyRadiusOf(v), clear = FLY_CLEAR[kind] || 4, dx = T.x - P.x, dz = T.z - P.z, L = Math.hypot(dx, dz);
-        let top = flyTopDisc(P.x, P.z, r);
-        for (let d = 2; d < L; d += 2) top = Math.max(top, flyTopDisc(P.x + dx / L * d, P.z + dz / L * d, r));
-        top = Math.max(top, flyTopDisc(T.x, T.z, r));
-        lv = { key, level: top + clear, from: [+P.x.toFixed(1), +P.z.toFixed(1)] };
+        const dx = T.x - P.x, dz = T.z - P.z, L = Math.hypot(dx, dz);
+        lv = { key, P: { x: P.x, z: P.z }, T: { x: T.x, z: T.z }, L, d: 0, top: -Infinity, r: flyRadiusOf(v), clear: FLY_CLEAR[kind] || 4, done: false, t0: performance.now() };
         flyLevels.set(v.id, lv);
-        flyNote('level', { id: v.id, to: key, level: +lv.level.toFixed(1), len: Math.round(L) });
       }
-      const need = lv.level - floor;
-      return { here: need, ahead: need };
+      // (a few milliseconds of the line each time it is asked, until the whole leg is looked at)
+      if (!lv.done) {
+        const t0 = performance.now(), { P: A, T: B, L, r } = lv;
+        while (lv.d <= L && performance.now() - t0 < 4) { const k = L ? Math.min(1, lv.d / L) : 1; lv.top = Math.max(lv.top, flyTopDisc(A.x + (B.x - A.x) * k, A.z + (B.z - A.z) * k, r)); lv.d += 2; }
+        if (lv.d > L) { lv.top = Math.max(lv.top, flyTopDisc(B.x, B.z, r)); lv.done = true; lv.level = lv.top + lv.clear; flyNote('level', { id: v.id, to: key, level: +lv.level.toFixed(1), len: Math.round(L), ms: Math.round(performance.now() - lv.t0) }); }
+      }
+      // (until then: at least the height for what it has looked at so far, and it waits to go on)
+      const need = (lv.done ? lv.level : Math.max(lv.top, floor) + lv.clear) - floor;
+      return { here: lv.done ? need : Infinity, ahead: need, ready: lv.done };
     }
 if (typeof airAltitude === 'function') {
   const flyBaseAltitude = airAltitude;

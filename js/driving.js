@@ -178,7 +178,7 @@ function drvFindPath(from, to) {
         const reach = Math.hypot(b.hl, b.hw) + me.half + 1;
         const c0 = Math.max(0, Math.floor((b.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(C - 1, Math.floor((b.x + reach - PATH_MIN_X) / PATH_CELL));
         const r0 = Math.max(0, Math.floor((b.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((b.z + reach - PATH_MIN_Z) / PATH_CELL));
-        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (drvInBox(b, cx(c), cz(r), me.half + 1.6)) blocked[r * C + c] = 1;
+        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (drvInBox(b, cx(c), cz(r), me.half + 0.8)) blocked[r * C + c] = 1;
       });
       if (!drvBuf.room || drvBuf.room.length !== N) drvBuf.room = new Uint8Array(N);
       drvBuf.room.set(blocked);

@@ -468,3 +468,38 @@ function drvBlockedMove(p, nx, nz, sx, sz) {
       }
       return false;
     }
+
+// --- For map streaming (owner: load the world in pieces as he goes) ----------------------------------------
+// vehicleMotionHint(): the vehicle or aircraft he is in: where it is, its velocity (units/s, smoothed) and
+// the route still ahead as points ({x, z}); null when he is not riding. Read from gameplay state only
+// (planned path, manoeuvre, flight plan or target), never from anything drawn.
+const drvMotion = { x: 0, z: 0, vx: 0, vz: 0, t: 0, id: null };
+function drvMotionFrame() {
+      if (!state.riding) { drvMotion.id = null; return; }
+      const now = performance.now() / 1000, p = state.botPos;
+      if (drvMotion.id !== state.riding || !drvMotion.t) Object.assign(drvMotion, { x: p.x, z: p.z, vx: 0, vz: 0, t: now, id: state.riding });
+      const dt = now - drvMotion.t;
+      if (dt < 0.05) return;
+      const k = Math.min(1, dt * 3);
+      drvMotion.vx += ((p.x - drvMotion.x) / dt - drvMotion.vx) * k;
+      drvMotion.vz += ((p.z - drvMotion.z) / dt - drvMotion.vz) * k;
+      Object.assign(drvMotion, { x: p.x, z: p.z, t: now });
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(drvMotionFrame);
+function vehicleMotionHint() {
+      if (!state.riding || !state.botPos) return null;
+      const p = state.botPos, route = [];
+      const m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[state.riding];
+      const f = m && m.userData.flight;
+      if (f && f.plan) {
+        // the airplane: its planned line from here on, every 10 units
+        for (let s = f.s; s <= f.plan.sEnd; s += 10) route.push({ x: +planeSample(f.plan, f.plan.X, s).toFixed(1), z: +planeSample(f.plan, f.plan.Z, s).toFixed(1) });
+      } else if (typeof manState !== 'undefined' && manState.traj) {
+        for (let i = manState.i; i < manState.traj.length; i += 3) route.push({ x: +manState.traj[i].x.toFixed(1), z: +manState.traj[i].z.toFixed(1) });
+      } else if (state.ridingMode === 'land' && typeof currentPath !== 'undefined' && currentPath.length) {
+        currentPath.forEach(q => route.push({ x: +q.x.toFixed(1), z: +q.z.toFixed(1) }));
+      }
+      if (state.targetPos && !route.length) route.push({ x: +state.targetPos.x.toFixed(1), z: +state.targetPos.z.toFixed(1) });
+      const vx = drvMotion.id === state.riding ? drvMotion.vx : 0, vz = drvMotion.id === state.riding ? drvMotion.vz : 0;
+      return { x: +p.x.toFixed(2), z: +p.z.toFixed(2), vx: +vx.toFixed(2), vz: +vz.toFixed(2), speed: +Math.hypot(vx, vz).toFixed(2), mode: state.ridingMode, route };
+    }

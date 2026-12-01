@@ -75,6 +75,7 @@ function laStoreSectionHtml() {
           <button type="button" class="ui-btn" data-la-trade ${tradeCounterWhere() ? '' : 'disabled title="The Trade Counter is not on the map yet"'}><i class="ph-bold ph-storefront" data-hud-emoji="🏪" aria-hidden="true"></i>Trade Counter</button>
           ${ent && ent.via !== 'purchase' ? '<button type="button" class="ui-btn ui-btn-quiet" data-la-test-lock title="For the owner: switches the expansion off again">Turn off (testing)</button>' : ''}
         </div>
+        ${(laState().roles || []).length ? `<div class="mt-3"><div class="ui-section-title">His films</div><ul class="mt-1 space-y-1">${laState().roles.slice(0, 8).map(r => `<li class="flex items-center justify-between gap-2 text-xs text-slate-300"><span>${escapeHtml(r.title)} · ${escapeHtml(walletMoney(r.fee))}</span><button type="button" class="ui-btn ui-btn-sm" data-la-play="${r.at}">▶ Play</button></li>`).join('')}</ul></div>` : ''}
         <div class="mt-3"><div class="ui-section-title">Balance <span class="text-white font-semibold" id="laBalance">${escapeHtml(walletMoney(W.balance))}</span></div>
           <ul class="mt-1 space-y-0.5">${W.ledger.slice(0, 5).map(e => `<li class="text-2xs text-slate-400">${e.amount > 0 ? '+' : '−'}${escapeHtml(walletMoney(Math.abs(e.amount)))} · ${escapeHtml(e.note || e.source)}</li>`).join('') || '<li class="text-2xs text-slate-400">Nothing earned or spent yet.</li>'}</ul></div>`;
       return html;
@@ -106,6 +107,7 @@ function initLaStoreUI() {
         else if (b.hasAttribute('data-la-go')) { if (typeof laTripStart === 'function') laTripStart('Asked to visit LA'); renderLaStorePanel(); }
         else if (b.hasAttribute('data-la-home')) { if (typeof laTripReturn === 'function') laTripReturn(); renderLaStorePanel(); }
         else if (b.hasAttribute('data-la-trade')) tradeCounterOpenUI();
+        else if (b.dataset.laPlay) { const r = (laState().roles || []).find(x => String(x.at) === b.dataset.laPlay); if (r && typeof laClipOpen === 'function') laClipOpen(r); }
       });
       window.addEventListener('kelo:la', () => renderLaStorePanel());
       document.addEventListener('kelo-menu-shown', e => { if (e.detail && e.detail.tab === 'world') renderLaStorePanel(); });

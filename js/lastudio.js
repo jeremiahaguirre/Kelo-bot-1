@@ -431,7 +431,7 @@ async function laShoot(W, role) {
         // paid, and the role goes in his books and his Museum
         const L = laState();
         L.roles = L.roles || [];
-        const rec = { id: role.id, title: role.title, genre: role.genre, at: Date.now(), fee: role.fee, takes, still };
+        const rec = { id: role.id, title: role.title, genre: role.genre, at: Date.now(), fee: role.fee, takes, still, clip: { v: 1, role: role.id, takes, skin: typeof keloEquippedSkinId === 'function' ? keloEquippedSkinId() : 'classic' } };
         L.roles.unshift(rec);
         if (L.roles.length > 24) L.roles.length = 24;
         walletEarn(role.fee, 'acting', `Acting fee: ${role.title}`);
@@ -481,7 +481,7 @@ function laFilmStill(st) {
 
 // --- The poster in his Museum ----------------------------------------------------------------------------------
 function laAddPoster(rec, role) {
-      const m = { wallId: 'la-poster-' + rec.id + '-' + rec.at, id: 'la-poster-' + rec.at, kind: 'laPoster', title: rec.title, text: rec.title, genre: rec.genre, at: rec.at, still: rec.still || null, colors: role.poster, seed: 'la-' + rec.at };
+      const m = { wallId: 'la-poster-' + rec.id + '-' + rec.at, id: 'la-poster-' + rec.at, roleAt: rec.at, kind: 'laPoster', title: rec.title, text: rec.title, genre: rec.genre, at: rec.at, still: rec.still || null, colors: role.poster, seed: 'la-' + rec.at };
       state.murals = [m, ...(state.murals || [])];
       try { if (typeof renderMuseum3D === 'function') renderMuseum3D(); } catch (e) {}
     }
@@ -492,6 +492,9 @@ function laPosterCanvas(m, cb) {
         x.fillStyle = bg; x.fillRect(0, 0, 384, 256);
         if (img) { x.drawImage(img, 16, 16, 352, 198); x.strokeStyle = fg; x.lineWidth = 3; x.strokeRect(16, 16, 352, 198); }
         else { x.fillStyle = fg; x.globalAlpha = 0.25; x.beginPath(); x.arc(192, 110, 70, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
+        // the play button (press the poster to play the scene)
+        x.fillStyle = 'rgba(0,0,0,0.55)'; x.beginPath(); x.arc(192, 115, 28, 0, Math.PI * 2); x.fill();
+        x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(182, 99); x.lineTo(208, 115); x.lineTo(182, 131); x.closePath(); x.fill();
         x.fillStyle = fg; x.font = 'bold 26px Georgia, serif'; x.textAlign = 'center'; x.fillText(m.title, 192, 240, 360);
         x.font = '600 12px Inter, Arial, sans-serif'; x.fillStyle = '#f8fafc'; x.fillText(`${(m.genre || '').toUpperCase()} · STARRING KELO-1`, 192, 30, 340);
         if (cb) cb(c);
@@ -512,6 +515,7 @@ if (typeof buildMuseumFrame === 'function') {
       canvas.position.z = 0.035;
       frame.add(border, canvas);
       frame.userData.muralSeed = m.seed;
+      frame.userData.laPosterAt = m.roleAt || m.at;
       return frame;
     };
 }

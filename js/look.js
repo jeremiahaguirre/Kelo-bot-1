@@ -721,20 +721,20 @@ function lookWeatherMaterial(m, key) {
       const prev = m.onBeforeCompile, W = LOOK.weather, roof = key === 'metalroof' || key === 'shingles';
       m.onBeforeCompile = function (shader, r) {
         if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(this, shader, r);
-        shader.vertexShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvLookObj = transformed;\n\tvLookW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-        shader.fragmentShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\n' + shader.fragmentShader
+        shader.vertexShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\nvarying float vLookUp;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvLookObj = transformed;\n\tvLookW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n\tvLookUp = abs( normalize( objectNormal ).y );');
+        shader.fragmentShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\nvarying float vLookUp;\n' + shader.fragmentShader
           .replace('#include <color_fragment>', `#include <color_fragment>
 	{
 		float lh = fract( sin( dot( floor( vLookW.xz * 3.1 ) + floor( vLookW.y * 0.7 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
 		float streak = fract( sin( floor( ( vLookW.x + vLookW.z ) * 9.0 ) * 91.7 ) * 4375.85 );
 		${roof ? `diffuseColor.rgb *= 0.94 + 0.08 * lh;` : `
-		float grime = 1.0 - smoothstep( 0.0, ${W.grimeH.toFixed(2)}, vLookObj.y );
+		float grime = ( 1.0 - smoothstep( 0.0, ${W.grimeH.toFixed(2)}, vLookObj.y ) ) * ( 1.0 - smoothstep( 0.5, 0.8, vLookUp ) ); // walls, not floors
 		diffuseColor.rgb *= 1.0 - ${W.grime.toFixed(2)} * grime * ( 0.75 + 0.25 * lh );
 		diffuseColor.rgb *= 1.0 - ${W.streaks.toFixed(3)} * smoothstep( 0.6, 1.0, streak ) * ( 0.5 + 0.5 * sin( vLookW.y * 1.3 + streak * 6.0 ) );
 		diffuseColor.rgb *= 0.96 + 0.06 * lh;`}
 	}`)
           .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-	${roof ? '' : `roughnessFactor = min( 1.0, roughnessFactor + 0.12 * ( 1.0 - smoothstep( 0.0, ${W.grimeH.toFixed(2)}, vLookObj.y ) ) );`}`);
+	${roof ? '' : `roughnessFactor = min( 1.0, roughnessFactor + 0.12 * ( 1.0 - smoothstep( 0.0, ${W.grimeH.toFixed(2)}, vLookObj.y ) ) * ( 1.0 - smoothstep( 0.5, 0.8, vLookUp ) ) );`}`);
       };
       const key0 = m.customProgramCacheKey;
       m.customProgramCacheKey = function () { return (key0 ? key0.call(this) : '') + '|lookWeather' + (roof ? 'R' : 'W'); };

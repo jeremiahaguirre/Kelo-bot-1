@@ -158,8 +158,12 @@ function buildStorehouse3D() {
 
       const barnRed = new THREE.MeshStandardMaterial({ color: 0xa63d2a, roughness: 0.85 });
       const trim = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
-      const woodFloor = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.9 });
-      const shelfWood = new THREE.MeshStandardMaterial({ color: 0xc8955a, roughness: 0.8 });
+      // a sealed concrete floor and steel pallet racking (blue uprights, orange beams, galvanised decks)
+      const woodFloor = new THREE.MeshStandardMaterial({ color: 0xa9a59c, roughness: 0.55 });
+      const shelfWood = new THREE.MeshStandardMaterial({ color: 0xb9bec4, roughness: 0.45, metalness: 0.6 });
+      const rackBlue = new THREE.MeshStandardMaterial({ color: 0x1f4e9c, roughness: 0.45, metalness: 0.35 });
+      const rackOrange = new THREE.MeshStandardMaterial({ color: 0xe0631c, roughness: 0.45, metalness: 0.3 });
+      const lineYellow = new THREE.MeshStandardMaterial({ color: 0xf2c418, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 });
 
       const floor = new THREE.Mesh(floorWithStairwell(w, d, 0.15, STOREHOUSE_HATCH_LOCAL), woodFloor);
       floor.receiveShadow = true;
@@ -206,25 +210,99 @@ function buildStorehouse3D() {
       const levels = [0.3, 0.85, 1.4]; // (about 0.3, 0.85 and 1.4 m up: the top one at his reach)
       const addRack = (x0, z0, along, length, faceRotY) => {
         const slots = Math.floor(length / SHELF_SLOT);
-        levels.forEach(y => {
+        // which way the rack's front faces (into the room)
+        const fx = along === 'x' ? 0 : -Math.sign(x0), fz = along === 'x' ? -Math.sign(z0) || 1 : 0;
+        levels.forEach((y, li) => {
           const plank = new THREE.Mesh(new THREE.BoxGeometry(along === 'x' ? length : 0.5, 0.06, along === 'x' ? 0.5 : length), shelfWood);
           plank.position.set(x0, y, z0);
           plank.castShadow = true;
           storehouseGroup.add(plank);
+          // orange step beams front and back, and a label strip on the front one
+          [1, -1].forEach(side => {
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(along === 'x' ? length : 0.05, 0.08, along === 'x' ? 0.05 : length), rackOrange);
+            beam.position.set(x0 + fx * side * 0.26, y - 0.02, z0 + fz * side * 0.26);
+            storehouseGroup.add(beam);
+          });
+          const lab = storeRackLabels(rackLetter, li, Math.floor(length / SHELF_SLOT), length);
+          lab.position.set(x0 + fx * 0.29, y - 0.02, z0 + fz * 0.29);
+          lab.rotation.y = Math.atan2(fx, fz);
+          storehouseGroup.add(lab);
+        });
+        // a yellow safety line on the floor along the rack's front
+        const line = new THREE.Mesh(new THREE.PlaneGeometry(along === 'x' ? length : 0.05, along === 'x' ? 0.05 : length), lineYellow);
+        line.rotation.x = -Math.PI / 2;
+        line.position.set(x0 + fx * 0.42, 0.158, z0 + fz * 0.42);
+        storehouseGroup.add(line);
+        rackLetter = String.fromCharCode(rackLetter.charCodeAt(0) + 1);
+        levels.forEach(y => {
           for (let k = 0; k < slots; k++) {
             const offset = -length / 2 + SHELF_SLOT * (k + 0.5);
             shelfSlots.push({ x: along === 'x' ? x0 + offset : x0, y: y + 0.04, z: along === 'x' ? z0 : z0 + offset, rotY: faceRotY });
           }
         });
-        [-length / 2, length / 2].forEach(end => {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.6, 0.07), shelfWood);
-          post.position.set(along === 'x' ? x0 + end : x0, 0.8, along === 'x' ? z0 : z0 + end);
-          storehouseGroup.add(post);
-        });
+        // blue upright frames at the ends and every ~1.4 along, front and back
+        const bays = Math.max(1, Math.round(length / 1.4));
+        for (let b = 0; b <= bays; b++) {
+          const at = -length / 2 + length * b / bays;
+          [1, -1].forEach(side => {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.6, 0.06), rackBlue);
+            post.position.set((along === 'x' ? x0 + at : x0) + fx * side * 0.26, 0.8, (along === 'x' ? z0 : z0 + at) + fz * side * 0.26);
+            storehouseGroup.add(post);
+          });
+        }
       };
+      let rackLetter = 'A';
       addRack(0, -d / 2 + 0.35, 'x', w - 1.0, 0);
       addRack(-w / 2 + 0.35, -0.15, 'z', d - 1.3, Math.PI / 2);
       addRack(w / 2 - 0.35, -0.15, 'z', d - 1.3, -Math.PI / 2);
+
+      // A roller door rolled up in its drum over the doorway, with its guide rails
+      const steel = new THREE.MeshStandardMaterial({ color: 0x8d959e, roughness: 0.4, metalness: 0.7 });
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 2.7, 16), steel);
+      drum.rotation.z = Math.PI / 2; drum.position.set(0, wallH - 0.72, d / 2 - 0.2);
+      storehouseGroup.add(drum);
+      [-1.33, 1.33].forEach(x => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, wallH - 0.7, 0.08), steel);
+        rail.position.set(x, (wallH - 0.7) / 2, d / 2 - 0.12);
+        storehouseGroup.add(rail);
+      });
+      // LED work lights under the roof
+      const ledMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, emissive: 0xf4f1e8, emissiveIntensity: 1.6, roughness: 0.4 });
+      [-1.2, 1.2].forEach(x => {
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 1.8), ledMat);
+        led.position.set(x, wallH + 0.55, -0.2);
+        storehouseGroup.add(led);
+        [-0.7, 0.7].forEach(z => {
+          const hang = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.6, 4), steel);
+          hang.position.set(x, wallH + 0.85, -0.2 + z);
+          storehouseGroup.add(hang);
+        });
+      });
+      // Pallets of boxed stock in the front corners, out of the walkway
+      const pallet = new THREE.MeshStandardMaterial({ color: 0xb08a5a, roughness: 0.85 });
+      const carton = new THREE.MeshStandardMaterial({ color: 0xc49a66, roughness: 0.9 });
+      const wrap = new THREE.MeshStandardMaterial({ color: 0xdfe6ec, roughness: 0.25, transparent: true, opacity: 0.35 });
+      [-1, 1].forEach(sx => {
+        const px = sx * (w / 2 - 0.55), pz = d / 2 - 0.45;
+        [0.03, 0.09].forEach(y => { const deck = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.025, 0.55), pallet); deck.position.set(px, 0.15 + y, pz); storehouseGroup.add(deck); });
+        [-0.28, 0, 0.28].forEach(ox => { const blk = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.55), pallet); blk.position.set(px + ox, 0.21, pz); storehouseGroup.add(blk); });
+        const rows = sx < 0 ? 2 : 3;
+        for (let r = 0; r < rows; r++) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+          const box = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.25), carton);
+          box.position.set(px - 0.17 + i * 0.34, 0.37 + r * 0.225, pz - 0.13 + j * 0.27);
+          box.castShadow = true;
+          storehouseGroup.add(box);
+        }
+        const film = new THREE.Mesh(new THREE.BoxGeometry(0.7, rows * 0.225 + 0.02, 0.56), wrap);
+        film.position.set(px, 0.26 + rows * 0.225 / 2, pz);
+        storehouseGroup.add(film);
+      });
+      // a walkway marked in from the doorway
+      [-1.0, 1.0].forEach(x => {
+        const l = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 1.6), lineYellow);
+        l.rotation.x = -Math.PI / 2; l.position.set(x, 0.158, d / 2 - 0.9);
+        storehouseGroup.add(l);
+      });
 
       // Details at the house's level (js/materials.js kit): a stone base, corner boards, a barn-door
       // track with its hangers, a lamp over the doorway, fascia and gutters, side windows
@@ -250,7 +328,7 @@ function buildStorehouse3D() {
       overflowGroup = new THREE.Group();
       storehouseGroup.add(shelfItemsGroup, overflowGroup);
       // Real board siding, painted trim and a steel roof (js/materials.js)
-      if (typeof dressBuilding === 'function') dressBuilding(storehouseGroup, [[barnRed, 'siding', 2], [trim, 'paintedwood'], [roofMat, 'metalroof', 2], [woodFloor, 'wood']]);
+      if (typeof dressBuilding === 'function') dressBuilding(storehouseGroup, [[barnRed, 'siding', 2], [trim, 'paintedwood'], [roofMat, 'metalroof', 2], [woodFloor, 'plaster', 3]]);
       scene.add(storehouseGroup);
       // Static parts joined per material (the shelves' contents, the roof, the hatch and the sign stay apart)
       if (typeof bldFinish === 'function') bldFinish(storehouseGroup, () => [shelfItemsGroup, overflowGroup, roof, hatch, sign]);
@@ -265,6 +343,21 @@ function buildStorehouse3D() {
           show: showStorehouseModels, tick: storehouseModelsTick
         });
       } else showStorehouseModels(true);
+    }
+
+// A rack beam's label strip: bay codes (A1-01, A1-02...) printed on a white strip, one per shelf slot
+function storeRackLabels(letter, level, slots, length) {
+      const W = 64 * Math.max(1, slots), cv = document.createElement('canvas'); cv.width = W; cv.height = 24;
+      const g = cv.getContext('2d');
+      g.fillStyle = '#e0631c'; g.fillRect(0, 0, W, 24);
+      for (let k = 0; k < slots; k++) {
+        g.fillStyle = '#f8fafc'; g.fillRect(k * 64 + 6, 3, 52, 18);
+        g.fillStyle = '#111827'; g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(`${letter}${level + 1}-${String(k + 1).padStart(2, '0')}`, k * 64 + 32, 12.5);
+      }
+      const tex = new THREE.CanvasTexture(cv);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(length, 0.075), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
+      return m;
     }
 
 // A floor slab (sitting on y = 0, `thick` high) with the round stairwell hole cut through it

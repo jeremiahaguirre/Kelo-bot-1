@@ -147,7 +147,12 @@ function laBuildWorld() {
       laBuildGround(W, ext);
       laBuildStation(W);
       // more of LA (js/lacity.js and the rest), each in its own function
-      (typeof LA_BUILDERS !== 'undefined' ? LA_BUILDERS : []).forEach(fn => { try { fn(W); } catch (e) { console.warn('LA build', fn.name, e); } });
+      W.buildTimes = {};
+      (typeof LA_BUILDERS !== 'undefined' ? LA_BUILDERS : []).forEach(fn => {
+        const t0 = performance.now();
+        try { fn(W); } catch (e) { console.warn('LA build', fn.name, e); }
+        W.buildTimes[fn.name] = Math.round(performance.now() - t0);
+      });
       if (typeof laFinishInteriors === 'function') try { laFinishInteriors(W); } catch (e) { console.warn('LA interiors', e); }
       // whatever no detailed builder has done yet stands as a plain massing
       if (typeof laBuildMassings === 'function') try { laBuildMassings(W); } catch (e) { console.warn('LA massings', e); }

@@ -51,6 +51,10 @@ const laTrip = {
 };
 
 function laTripPhase() { return laTrip.phase; }
+// toasts from home held while he is away (LA's own toasts pass through laToast)
+let laToastOk = false;
+const laToastHeld = [];
+function laToast(msg) { laToastOk = true; try { if (typeof showToast === 'function') showToast(msg); } finally { laToastOk = false; } }
 function laIsAway() { return !['home', 'to-station', 'ticket', 'waiting'].includes(laTrip.phase); }
 function laSetPhase(p) {
       laTrip.phase = p;
@@ -661,6 +665,7 @@ async function laArriveLA(W) {
       laSetPhase('la');
       state.moodTitle = 'In Los Angeles';
       state.speechBubble = 'Los Angeles! Where first?';
+      state.currentLocKey = 'custom'; state.customPlaceName = null;
       if (typeof laLife === 'function') laLife();
     }
 
@@ -829,6 +834,9 @@ function laTripTeleport() {
       indoorTrip.pos.y = st.y;
       laSetPhase('la');
       state.isBusy = true;
+      state.moodTitle = 'In Los Angeles';
+      state.speechBubble = 'Los Angeles! Where first?';
+      state.currentLocKey = 'custom'; state.customPlaceName = null;
       laCamCut({ x: st.x - 8, y: st.y + 7, z: st.z + 10 }, { x: st.x, y: st.y + 1.2, z: st.z });
       laKeloOnLayer();
       if (typeof laLife === 'function') laLife();
@@ -891,6 +899,11 @@ function laInstallHooks() {
           }
           return orig.apply(this, arguments);
         };
+      }
+      // home-only news (discoveries, dreams, the farm) waits while he is away: no toasts about home in LA
+      if (typeof showToast === 'function') {
+        const orig = showToast;
+        showToast = function (msg) { if (laIsAway() && !laToastOk) { laToastHeld.push(msg); if (laToastHeld.length > 6) laToastHeld.shift(); return; } return orig.apply(this, arguments); };
       }
       // where he is, in the diary and the panels
       if (typeof currentPlaceLabel === 'function') {

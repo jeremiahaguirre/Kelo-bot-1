@@ -38,7 +38,7 @@ async function buyLaExpansion() {
       if (laOwned()) return { ok: true, already: true };
       if (typeof skinPayment === 'undefined') return { ok: false, reason: 'unavailable' };
       if (skinPayment === mockPayment && !KELO_DEV_UNLOCK) {
-        if (typeof showToast === 'function') showToast('Payments coming soon');
+        if (typeof laToast === 'function') laToast('Payments coming soon');
         return { ok: false, reason: 'unavailable' };
       }
       if (laBuying) return { ok: false, reason: 'busy' };
@@ -48,7 +48,7 @@ async function buyLaExpansion() {
       finally { laBuying = false; }
       if (!res || !res.ok || !res.receipt) return { ok: false, reason: (res && res.reason) || 'declined' };
       laSetUnlocked(true, 'purchase', res.receipt);
-      if (typeof showToast === 'function') showToast(`${LA_EXPANSION.name} unlocked`);
+      if (typeof laToast === 'function') laToast(`${LA_EXPANSION.name} unlocked`);
       return { ok: true, receipt: res.receipt };
     }
 

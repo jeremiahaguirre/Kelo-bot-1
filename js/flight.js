@@ -54,7 +54,8 @@ const FLY_SIGHTS_DEFAULT = [
 // --- What stands where ------------------------------------------------------------------------------
 const FLY_CELL = 2;
 const flyTops = new Map();
-let flyTopsKey = '', flySolidList = null;
+let flyTopsKey = '', flySolidList = null, flyBins = new Map(), flyBig = [];
+const FLY_BIN = 16;
 function flyWorldKey() {
       return `${typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0}|${(state.worldEdits || []).length}|${scene ? scene.children.length : 0}`;
     }
@@ -72,6 +73,17 @@ function flySolids() {
         if (o.material && o.material.transparent && o.material.opacity < 0.35) return;
         list.push(o);
       });
+      // (an index: each mesh's box from above, binned on a FLY_BIN grid, so a ray straight down only tests
+      // the few meshes whose box covers its spot; huge ones, like a merged chunk, go in a short list of their own)
+      flyBins = new Map(); flyBig = [];
+      const box = new THREE.Box3();
+      for (const o of list) {
+        box.setFromObject(o);
+        if (box.isEmpty()) continue;
+        const x0 = Math.floor(box.min.x / FLY_BIN), x1 = Math.floor(box.max.x / FLY_BIN), z0 = Math.floor(box.min.z / FLY_BIN), z1 = Math.floor(box.max.z / FLY_BIN);
+        if ((x1 - x0 + 1) * (z1 - z0 + 1) > 64) { flyBig.push(o); continue; }
+        for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const k = i * 100003 + j; let b = flyBins.get(k); if (!b) flyBins.set(k, b = []); b.push(o); }
+      }
       return (flySolidList = list);
     }
 // A vehicle (any, parked or flying: they are added inside a group, so the list above can be older than
@@ -97,7 +109,10 @@ function flyTopAt(x, z) {
       // (the cell's middle and its four corners: a thin mast or a roof edge is not missed)
       for (const [dx, dz] of [[0, 0], [0.9, 0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9]]) {
         flyRay.set(flyFrom.set(X + dx, 160, Z + dz), flyDown); flyRay.far = 260;
-        const hit = flyRay.intersectObjects(solids, false).find(h => !flyIsMover(h.object));
+        const bin = flyBins.get(Math.floor((X + dx) / FLY_BIN) * 100003 + Math.floor((Z + dz) / FLY_BIN));
+        const cand = bin ? (flyBig.length ? bin.concat(flyBig) : bin) : flyBig;
+        if (!cand.length) continue;
+        const hit = flyRay.intersectObjects(cand, false).find(h => !flyIsMover(h.object));
         if (hit && hit.point.y > t) t = hit.point.y;
       }
       flyTops.set(key, t);

@@ -52,7 +52,22 @@ const LA_LOTS = [
 
 function laLotLocal(lot) {
       const a = laSheet(lot.r[0], lot.r[2]), b = laSheet(lot.r[1], lot.r[3]);
-      return { x0: a.x, x1: b.x, z0: a.z, z1: b.z, cx: (a.x + b.x) / 2, cz: (a.z + b.z) / 2, w: b.x - a.x, d: b.z - a.z };
+      let x0 = a.x, x1 = b.x, z0 = a.z, z1 = b.z;
+      // (the sheet's lots run a little into the sidewalks: they stop at the back of the sidewalk)
+      const band = LA_ROAD_HALF + LA_WALK_W + 0.3;
+      LA_STREETS.h.forEach(st => {
+        const sz = laSheet(0, st.y).z, sa = laSheet(st.x0, 0).x, sb = laSheet(st.x1, 0).x;
+        if (x1 < sa || x0 > sb) return;
+        if (sz < z0 && sz + band > z0) z0 = sz + band;
+        if (sz > z1 && sz - band < z1) z1 = sz - band;
+      });
+      LA_STREETS.v.forEach(st => {
+        const sx = laSheet(st.x, 0).x, sa = laSheet(0, st.y0).z, sb = laSheet(0, st.y1).z;
+        if (z1 < sa || z0 > sb) return;
+        if (sx < x0 && sx + band > x0) x0 = sx + band;
+        if (sx > x1 && sx - band < x1) x1 = sx - band;
+      });
+      return { x0, x1, z0, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 };
     }
 function laLot(key) { const l = LA_LOTS.find(x => x.key === key); return l ? laLotLocal(l) : null; }
 

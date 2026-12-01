@@ -1,0 +1,5 @@
+METRIC {"kind":"dozer","id":"veh-1796087798172-442","size":[4.6,3.34,3.1],"sizeUnits":[7.36,5.34,4.95],"calls":26,"tris":10728,"meshes":25}
+METRIC {"kind":"grader","id":"veh-1796087801120-391","size":[10.2,3.45,4.02],"sizeUnits":[16.32,5.52,6.44],"calls":40,"tris":9978,"meshes":39}
+METRIC {"kind":"excavator","id":"veh-1796087803445-868","size":[7.03,4.35,2.48],"sizeUnits":[11.26,6.95,3.98],"calls":40,"tris":9148,"meshes":39}
+METRIC {"kind":"truck","id":"veh-1796087805869-279","size":[8.02,3.2,3.14],"sizeUnits":[12.83,5.12,5.02],"calls":34,"tris":14238,"meshes":34}
+page errors: none

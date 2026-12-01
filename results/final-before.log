@@ -1,0 +1,42 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+METRIC {"kind":"dozer","id":"veh-1796085228881-363","size":[3.56,2.13,2.19],"sizeUnits":[5.69,3.41,3.5],"calls":75,"tris":1632,"meshes":74}
+WHEELS dozer {"rot":[0,0],"y":0.05,"out":[]}
+shot before-dozer-outside
+EYE dozer {"cl":[-1.32,2.8,-0.19],"dir":[0,-0.4,-0.92],"seat":[-1.3,1.65,0],"keloY":0.83,"mY":0.05}
+EYE dozer {"cl":[-1.27,2.87,-0.2],"dir":[0.1,-0.39,-0.92],"seat":[-1.3,1.65,0],"keloY":0.9,"mY":0.05}
+EYE dozer {"cl":[-1.28,2.93,-0.22],"dir":[0.31,-0.37,-0.88],"seat":[-1.3,1.65,0],"keloY":0.97,"mY":0.05}
+EYE dozer {"cl":[-1.26,2.98,-0.26],"dir":[0.45,-0.41,-0.79],"seat":[-1.3,1.65,0],"keloY":1.06,"mY":0.05}
+EYE dozer {"cl":[-1.26,3.02,-0.28],"dir":[0.53,-0.48,-0.7],"seat":[-1.3,1.65,0],"keloY":1.12,"mY":0.06}
+EYE dozer {"cl":[-1.31,3.07,-0.24],"dir":[0.56,-0.49,-0.67],"seat":[-1.3,1.65,0],"keloY":1.13,"mY":0.04}
+EYE dozer {"cl":[-1.36,3.06,-0.12],"dir":[0.65,-0.4,-0.65],"seat":[-1.3,1.65,0],"keloY":1.11,"mY":0.05}
+EYE dozer {"cl":[-1.44,3.03,-0.07],"dir":[0.84,-0.29,-0.46],"seat":[-1.3,1.65,0],"keloY":1.08,"mY":0.05}
+EYE dozer {"cl":[-1.43,3.04,-0.05],"dir":[0.94,-0.26,-0.24],"seat":[-1.3,1.65,0],"keloY":1.06,"mY":0.04}
+CAB dozer {"cabMeshes":17,"ctrls":2}
+shot before-dozer-cab
+METRIC {"kind":"grader","id":"veh-1796085376313-33","size":[5.51,2.1,2.53],"sizeUnits":[8.82,3.36,4.04],"calls":84,"tris":2952,"meshes":83}
+WHEELS grader {"rot":[0,0],"y":0.05,"out":[[39.6,0],[39.6,0],[38.4,0],[38.4,0],[45.9,0],[45.9,0]]}
+shot before-grader-outside
+EYE grader {"cl":[-1.26,2.78,-0.19],"dir":[-0.1,-0.41,-0.91],"seat":[-1.3,1.5,0],"keloY":0.75,"mY":0.05}
+EYE grader {"cl":[-1.25,2.8,-0.19],"dir":[-0.05,-0.41,-0.91],"seat":[-1.3,1.5,0],"keloY":0.77,"mY":0.05}
+EYE grader {"cl":[-1.21,2.85,-0.22],"dir":[0.02,-0.43,-0.9],"seat":[-1.3,1.5,0],"keloY":0.83,"mY":0.05}
+EYE grader {"cl":[-1.14,2.88,-0.28],"dir":[0.14,-0.5,-0.86],"seat":[-1.3,1.5,0],"keloY":0.88,"mY":0.05}
+EYE grader {"cl":[-1.07,2.94,-0.29],"dir":[0.31,-0.56,-0.77],"seat":[-1.3,1.5,0],"keloY":0.96,"mY":0.05}
+EYE grader {"cl":[-1.02,2.98,-0.24],"dir":[0.42,-0.58,-0.69],"seat":[-1.3,1.5,0],"keloY":0.98,"mY":0.05}
+EYE grader {"cl":[-1.07,3,-0.12],"dir":[0.6,-0.53,-0.6],"seat":[-1.3,1.5,0],"keloY":0.96,"mY":0.05}
+EYE grader {"cl":[-1.13,3,0.01],"dir":[0.83,-0.46,-0.32],"seat":[-1.3,1.5,0],"keloY":0.93,"mY":0.05}
+EYE grader {"cl":[-1.13,2.98,0.03],"dir":[0.9,-0.43,-0.01],"seat":[-1.3,1.5,0],"keloY":0.91,"mY":0.05}
+CAB grader {"cabMeshes":33,"ctrls":6}
+shot before-grader-cab
+METRIC {"kind":"excavator","id":"veh-1796085497704-87","size":[4.5,2.48,1.71],"sizeUnits":[7.19,3.96,2.74],"calls":71,"tris":1692,"meshes":70}
+WHEELS excavator {"rot":[0,0],"y":0.05,"out":[]}
+shot before-excavator-outside
+EYE excavator {"cl":[0.17,1.95,0.01],"dir":[0.88,-0.48,-0.04],"seat":[0.75,1.03,-0.62],"keloY":-0.04,"mY":0.05}
+CAB excavator {"cabMeshes":17,"ctrls":2}
+shot before-excavator-cab
+METRIC {"kind":"truck","id":"veh-1796085591909-507","size":[4.96,2.5,2.19],"sizeUnits":[7.94,4,3.5],"calls":108,"tris":3236,"meshes":108}
+WHEELS truck {"rot":[0,0],"y":0.05,"out":[[44.5,0],[44.5,0],[40.4,0],[40.4,0],[39.2,0],[39.2,0]]}
+shot before-truck-outside
+EYE truck {"cl":[0.21,1.96,0.03],"dir":[0.86,-0.52,-0.02],"seat":[2.2,0.95,-0.45],"keloY":-0.04,"mY":0.05}
+CAB truck {"cabMeshes":21,"ctrls":2}
+shot before-truck-cab
+page errors: none

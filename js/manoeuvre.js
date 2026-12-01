@@ -150,7 +150,7 @@ function manConsider(from, route, to, force = false) {
         const key = 'bay' + bay[0] + bay[1];
         if (manState.tried === key) return;
         manState.tried = key;
-        const traj = manPlan({ x: from.x, z: from.z, h }, { x: bay[0], z: bay[1], h: bay[2] + Math.PI / 2 }, me, { tol: 0.8, tolH: 0.2 });
+        const traj = manPlan({ x: from.x, z: from.z, h }, { x: bay[0], z: bay[1], h: bay[2] + Math.PI / 2 }, me, { tol: 0.5, tolH: 0.08, maxExp: 70000 });
         if (traj) { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to }); return; }
       }
       // the route starts well off its heading, or it stands in a bay: a manoeuvre onto the route

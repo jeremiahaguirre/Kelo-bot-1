@@ -62,6 +62,15 @@ LOOK.kelo = { rim: 0.35, rimPower: 3.0 };
 LOOK.weather = { grime: 0.3, grimeH: 0.9, streaks: 0.07 };
 // Items: fine wear on surfaces that have no texture of their own (relief strength of the scuffs)
 LOOK.items = { wear: true, bump: 0.006 };
+// Photo-scanned finishes (Poly Haven, CC0; Medium/High): set, repeats per UV unit, relief strength,
+// metalness, the set's average sRGB colour (the material's own colour tints relative to it)
+LOOK.cc0 = {
+  brick: { set: 'red_brick_03', repeat: 0.6, normal: 1.0, mean: [0.416, 0.328, 0.294] },
+  plaster: { set: 'plastered_wall', repeat: 0.5, normal: 0.8, mean: [0.689, 0.661, 0.613] },
+  metalroof: { set: 'corrugated_iron', repeat: 0.7, normal: 1.0, metal: 0.55, mean: [0.666, 0.702, 0.684] },
+  shingles: { set: 'roof_slates_03', repeat: 0.6, normal: 1.0, mean: [0.442, 0.433, 0.407] },
+  concretefloor: { set: 'concrete_floor_worn_001', repeat: 0.4, normal: 0.7, mean: [0.336, 0.341, 0.329] }
+};
 // Clouds in the sky dome (three's Sky shader clouds; the game's own cloud puffs stay too)
 LOOK.skyClouds = { coverage: 0.34, overcast: 0.5, density: 0.45, scale: 0.00022, elevation: 0.55 };
 LOOK.ao = { radius: 1.3, falloff: 1.0, intensity: 2.0,
@@ -419,6 +428,9 @@ function lookBakeHeights() {
       };
       step();
     }
+// The cliffs' rock is a photo-scanned rock face (Poly Haven rock_face_03, CC0): colour for every level,
+// its relief map on Medium/High (below)
+if (typeof TERRAIN_TEXTURE_FILES !== 'undefined') { TERRAIN_TEXTURE_FILES.rock = 'assets/textures/cc0/rock_face_03_diff_1k.webp'; TERRAIN_TEXTURE_MEANS.rock = [0.513, 0.412, 0.315]; }
 // Relief maps for rock (wrapped round cliffs from three sides) and for bare ground: original tileable
 // normal maps made for the game (assets/textures/terrain/rock_n.webp, ground_n.webp; scratch script in
 // the qa results). Medium and High.
@@ -426,7 +438,7 @@ function lookTerrainNormals() {
       if (LOOK_GROUND_U.keloRockN.value) return;
       const L = new THREE.TextureLoader();
       ['keloRockN', 'keloGroundN'].forEach((k, i) => {
-        const t = L.load(i ? 'assets/textures/terrain/ground_n.webp' : 'assets/textures/terrain/rock_n.webp');
+        const t = L.load(i ? 'assets/textures/terrain/ground_n.webp' : 'assets/textures/cc0/rock_face_03_nor_gl_1k.webp');
         t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
         LOOK_GROUND_U[k].value = t;
       });
@@ -742,11 +754,38 @@ function lookWeatherMaterial(m, key) {
       m.customProgramCacheKey = function () { return (key0 ? key0.call(this) : '') + '|lookWeather' + (roof ? 'R' : 'W'); };
       m.needsUpdate = true;
     }
+// --- 6f2. Real photo-scanned surfaces (Poly Haven, CC0) for the building finishes (Medium, High) ----
+// assets/textures/cc0/<set>_diff|nor_gl|rough_1k.webp. A finish listed in LOOK.cc0 takes its set's colour,
+// relief and roughness in place of the drawn texture; the material keeps its own colour as a tint
+// (relative to the set's average colour, so a red barn stays red), its weathering and its UVs (world
+// scaled, js/materials.js worldScaleUVs). Low keeps the light drawn textures.
+const lookCC0Tex = {};
+function lookCC0Set(name) {
+      if (lookCC0Tex[name]) return lookCC0Tex[name];
+      const L = new THREE.TextureLoader(), base = 'assets/textures/cc0/' + name;
+      const load = (suffix, picture) => { const t = L.load(base + suffix); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (picture) keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace; return t; };
+      lookCC0Tex[name] = { map: load('_diff_1k.webp', true), normal: load('_nor_gl_1k.webp'), rough: load('_rough_1k.webp') };
+      return lookCC0Tex[name];
+    }
+function lookCC0Material(m, key) {
+      const C = LOOK.cc0[key];
+      if (!C || !m || !m.isMeshStandardMaterial || m.userData.lookCC0 || typeof graphics !== 'function' || !graphics().normalDetail) return;
+      const T = lookCC0Set(C.set);
+      m.userData.lookCC0 = C.set;
+      ['map', 'normal', 'rough'].forEach(k => { T[k].repeat.set(C.repeat, C.repeat); });
+      m.map = T.map; m.normalMap = T.normal; m.roughnessMap = T.rough; m.bumpMap = null;
+      m.normalScale.set(C.normal, C.normal);
+      m.roughness = 1; m.metalness = C.metal || 0;
+      // the material's own colour tints the photo: divided by the photo's average so the hue stays the game's
+      if (C.mean && !m.userData.lookCC0Tint) { m.userData.lookCC0Tint = true; m.color.setRGB(Math.min(2, m.color.r / C.mean[0]), Math.min(2, m.color.g / C.mean[1]), Math.min(2, m.color.b / C.mean[2])); }
+      m.needsUpdate = true;
+    }
 window.addEventListener('DOMContentLoaded', () => {
   if (typeof finishMaterial !== 'function') return;
   const orig = finishMaterial;
   finishMaterial = function (mat, key) {
     const m = orig.apply(this, arguments);
+    try { lookCC0Material(m, key); } catch (e) {}
     try { lookWeatherMaterial(m, key); } catch (e) {}
     return m;
   };

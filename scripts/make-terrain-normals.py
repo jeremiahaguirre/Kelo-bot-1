@@ -1,4 +1,4 @@
-# Makes assets/textures/terrain/rock_n.webp and ground_n.webp (original, no outside assets): python3 scripts/make-terrain-normals.py assets/textures/terrain
+# Makes assets/textures/terrain/ground_n.webp (original, no outside assets): python3 scripts/make-terrain-normals.py assets/textures/terrain
 # Original tileable normal maps for the terrain (made here, no outside assets). FFT noise wraps by construction.
 import numpy as np, sys
 from PIL import Image

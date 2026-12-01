@@ -21,9 +21,16 @@ const YARD_HEAVY_BAYS = [[25.6, 0.9, 0], [25.6, -4.4, Math.PI]];
 const PARK_HEAVY = new Set(['truck', 'excavator', 'dozer', 'grader', 'soilroller', 'tandemroller', 'paver', 'mixer']);
 const PARK_VALLEY = new Set(['truck']);
 
+// The longest machine (units, as drawn) each Machine Park bay can leave from: the west bays (x < 30) have
+// only ~5 units of open ground between the park and Park Lane, too little to swing a long machine round
+const PARK_BAY_MAX_LEN = b => (b[0] < 30 ? 10 : 18);
+// Each kind's length (units, its drawn bounding box; the excavator with its boom at rest)
+const PARK_KIND_LEN = { grader: 16.5, truck: 12.9, excavator: 11.3, dozer: 7.4 };
 function parkBaysFor(kind) {
-      if (kind === 'truck') return [YARD_HEAVY_BAYS[0], ...MACHINE_PARK_BAYS];
-      return MACHINE_PARK_BAYS;
+      const len = PARK_KIND_LEN[kind] || 9, fit = MACHINE_PARK_BAYS.filter(b => len <= PARK_BAY_MAX_LEN(b));
+      const bays = fit.length ? [...fit, ...MACHINE_PARK_BAYS.filter(b => !fit.includes(b))] : MACHINE_PARK_BAYS;
+      if (kind === 'truck') return [YARD_HEAVY_BAYS[0], ...bays];
+      return bays;
     }
 // The footprint a parked heavy machine covers (for keeping small vehicles' bays clear)
 function parkCovers(v, x, z, pad = 0.5) {

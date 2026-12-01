@@ -55,3 +55,11 @@ converted to WebP (fetched for this project on branch `assets/cc0-textures`). Se
 (brick walls), plastered_wall (stucco), corrugated_iron (steel roofs), roof_slates_03 (shingle roofs),
 concrete_floor_worn_001 (the Storehouse floor), rock_face_03 (cliffs). Credit is not required by CC0;
 it is given here with thanks.
+
+## Kenney Mini Characters (CC0)
+
+`assets/models/cc0/kenney/mini-characters/` holds five characters (female-a, male-b, female-c, male-e,
+worker) and their shared `Textures/colormap.png` from Kenney's Mini Characters kit
+([Kenney](https://kenney.nl), www.kenney.nl), released under CC0 (public domain); Kenney's own
+`License.txt` is kept beside them. They are the townspeople on Medium and High. Credit is not required
+by CC0; it is given here with thanks.

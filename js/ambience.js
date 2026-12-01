@@ -278,6 +278,53 @@ function ambBuildPeople(n) {
       parts.forEach(m => { m.userData.fx = 'townspeople'; });
       ambPeopleMesh = parts;
     }
+// Medium and High: the townspeople are Kenney "Mini Characters" (CC0, assets/models/cc0/kenney/mini-characters),
+// one file each, walking and idling with their own animations. The instanced figures above stay as the
+// fallback while they load, and on Low.
+const AMB_KENNEY_PEOPLE = ['character-female-a', 'character-male-b', 'character-female-c', 'character-male-e', 'character-worker'];
+const ambKenney = { want: false, loading: false, ready: [], people: [] };
+function ambLoadKenneyPeople(onReady) {
+      if (ambKenney.loading || ambKenney.ready.length || !THREE.GLTFLoader) return;
+      ambKenney.loading = true;
+      const L = new THREE.GLTFLoader();
+      let left = AMB_KENNEY_PEOPLE.length;
+      AMB_KENNEY_PEOPLE.forEach((name, i) => L.load('assets/models/cc0/kenney/mini-characters/' + name + '.glb', g => {
+        g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (typeof matchRendererEncoding === 'function') matchRendererEncoding(o.material); } });
+        ambKenney.ready[i] = g;
+        if (--left === 0) { ambKenney.loading = false; onReady(); }
+      }, undefined, () => { if (--left === 0) { ambKenney.loading = false; onReady(); } }));
+    }
+function ambKenneyBuild() {
+      ambKenney.people.forEach(k => { scene.remove(k.root); });
+      ambKenney.people = [];
+      if (!ambKenney.want || !ambPeopleMesh) return;
+      ambPeople.forEach((p, i) => {
+        const g = ambKenney.ready[i % AMB_KENNEY_PEOPLE.length];
+        if (!g || i >= AMB_KENNEY_PEOPLE.length) return;
+        const root = new THREE.Group();
+        const model = g.scene; model.scale.setScalar(p.H / 0.78 * (p.tall || 1));
+        root.add(model);
+        root.userData.fx = 'townspeople';
+        const mixer = new THREE.AnimationMixer(model);
+        const clip = n => g.animations.find(a => a.name === n);
+        const walk = clip('walk') && mixer.clipAction(clip('walk')), idle = clip('idle') && mixer.clipAction(clip('idle'));
+        if (walk) walk.play(); if (idle) { idle.play(); idle.weight = 0; }
+        if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) root.traverse(o => chunkDynamic.add(o));
+        scene.add(root);
+        ambKenney.people.push({ root, mixer, walk, idle, p, w: 1 });
+      });
+      ambPeopleMesh.forEach(m => { m.visible = !ambKenney.people.length; });
+    }
+function ambKenneyFrame(dt) {
+      ambKenney.people.forEach(k => {
+        const p = k.p, R = k.root;
+        R.position.set(p.kx, p.ky, p.kz); R.rotation.y = p.kyaw; R.visible = !p.khide;
+        const want = p.kwalking ? 1 : 0;
+        k.w += (want - k.w) * Math.min(1, dt * 6);
+        if (k.walk) k.walk.weight = k.w; if (k.idle) k.idle.weight = 1 - k.w;
+        k.mixer.update(dt * (p.kwalking ? p.speed * 0.9 : 1));
+      });
+    }
 const ambM = new THREE.Matrix4(), ambQ = new THREE.Quaternion(), ambE = new THREE.Euler(), ambP = new THREE.Vector3(), ambS = new THREE.Vector3(1, 1, 1), ambP2 = new THREE.Vector3();
 function ambSomeoneInTheWay(x, z, hx, hz, near) {
       // Kelo-1 (and whatever he drives) a little ahead
@@ -310,6 +357,7 @@ function ambUpdatePeople(dt) {
         const hide = night > 0.85 && i % 2 === 1; // fewer people out late at night
         if (hide) ambS.setScalar(0.0001); else ambS.set(p.broad || 1, p.tall || 1, p.broad || 1);
         const bob = Math.abs(sw) * 0.04;
+        p.kx = x; p.ky = y; p.kz = z; p.kyaw = yaw; p.kwalking = walking; p.khide = hide;
         ambQ.setFromEuler(ambE.set(0, yaw, 0));
         ambM.compose(ambP.set(x, y + bob, z), ambQ, ambS);
         torso.setMatrixAt(i, ambM); head.setMatrixAt(i, ambM); hat.setMatrixAt(i, ambM);
@@ -327,6 +375,7 @@ function ambUpdatePeople(dt) {
         });
       });
       ambPeopleMesh.forEach(m => { m.instanceMatrix.needsUpdate = true; });
+      if (ambKenney.people.length) ambKenneyFrame(dt);
     }
 
 // A small rounded car (original design), body colour per car
@@ -461,6 +510,8 @@ function ambApplyLevel() {
       if (ambWant.life !== (q.townLife || 0)) {
         ambWant.life = q.townLife || 0;
         ambBuildPeople(ambWant.life ? (ambWant.life >= 2 ? LOOK.life.people : 3) : 0);
+        ambKenney.want = typeof graphicsLevel !== 'undefined' && graphicsLevel !== 'fast';
+        if (ambKenney.want && !ambKenney.ready.length) ambLoadKenneyPeople(ambKenneyBuild); else ambKenneyBuild();
         ambBuildCars(ambWant.life);
       }
     }

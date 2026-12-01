@@ -178,7 +178,7 @@ function drvFindPath(from, to) {
         const reach = Math.hypot(b.hl, b.hw) + me.half + 1;
         const c0 = Math.max(0, Math.floor((b.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(C - 1, Math.floor((b.x + reach - PATH_MIN_X) / PATH_CELL));
         const r0 = Math.max(0, Math.floor((b.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((b.z + reach - PATH_MIN_Z) / PATH_CELL));
-        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (drvInBox(b, cx(c), cz(r), me.half + 1.0)) blocked[r * C + c] = 1;
+        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (drvInBox(b, cx(c), cz(r), me.half + 1.6)) blocked[r * C + c] = 1;
       });
       if (!drvBuf.room || drvBuf.room.length !== N) drvBuf.room = new Uint8Array(N);
       drvBuf.room.set(blocked);
@@ -410,7 +410,13 @@ function drvStep(m, err, p, dist, dt) {
       // A wheeled machine turns no tighter than its turning circle. A big change of direction is a
       // many-point turn: short legs forward and back, each ending before its leading end would leave clear
       // ground (the planner's grid, widened by half its width), turning the same way on every leg.
-      const big = Math.abs(err) > 1.4;
+      // stopped by the ground ahead: back off one short leg and plan again
+      if (S.frontStuck && !S.turning && !S.backoff) { S.backoff = { x: p.x, z: p.z }; S.frontStuck = false; drvNote('back-off'); }
+      if (S.backoff) {
+        if (Math.hypot(p.x - S.backoff.x, p.z - S.backoff.z) > 3 || drvLegBlocked(p, m.heading, me, true)) { S.backoff = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; }
+        else return { rev: true, rateCap: 0.05, creep: 0.8, hold };
+      }
+      const big = Math.abs(err) > 0.85;
       if (!S.turning && big && dist > 2) { S.turning = true; S.rev = false; S.legs = 0; S.legFrom = { x: p.x, z: p.z }; drvNote('turn-start', { err: +err.toFixed(2) }); }
       if (S.turning) {
         if (Math.abs(err) < 0.45 || dist < 1.5) { S.turning = false; S.rev = false; drvNote('turn-done', { legs: S.legs }); }
@@ -429,9 +435,17 @@ function drvStep(m, err, p, dist, dt) {
 function drvLegBlocked(p, heading, me, rev) {
       const grid = drvBuf.room;
       if (!grid) return false;
-      const s = rev ? -1 : 1, d = me.len * 0.5 + 0.5;
-      const i = drvCell(p.x + Math.sin(heading) * d * s, p.z + Math.cos(heading) * d * s);
-      return i < 0 || grid[i] === 1;
+      const s = rev ? -1 : 1, d = me.len * 0.5 + 0.5, fx = Math.sin(heading) * s, fz = Math.cos(heading) * s;
+      const i = drvCell(p.x + fx * d, p.z + fz * d);
+      if (i < 0 || grid[i] === 1) return true;
+      // ...and its leading corners, against the ground itself, other machines and buildings
+      const others = drvOtherVehicles(me);
+      for (const side of [-1, 1]) {
+        const x = p.x + fx * (d - 0.3) + fz * side * me.half, z = p.z + fz * (d - 0.3) - fx * side * me.half;
+        if (drvBadGround(x, z) || others.some(b => drvInBox(b, x, z, 0.3))) return true;
+        if (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => o.building && obstacleProbe(o, x, z).d < 0.3)) return true;
+      }
+      return false;
     }
 // Would this piece of movement put its leading end onto ground it must not drive on? (It may always
 // move off such ground: only a step from good ground onto bad is refused.)

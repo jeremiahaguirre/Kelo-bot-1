@@ -466,7 +466,7 @@ LA_BUILDERS.push(function laCityStreets(W) { laBuildStreets(W); laNavBuild(W); }
 LA_BUILDERS.push(function laCityTrees(W) { laBuildStreetTrees(W); laBuildSignals(W); });
 
 // Traffic signals on the corners of every crossing: a pole, a mast arm over the lanes, a signal head
-// whose red/green glow follows the cars' turn at the crossing (one direction green at a time)
+// with its red and green lamps lit (decoration; the cars' own rule is one car in a crossing at a time)
 function laBuildSignals(W) {
       const M = laMaterials(), cs = W.streets.crossings, n = cs.length * 4, H = LA_ROAD_HALF + LA_WALK_W - 0.6;
       const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.12, 5.2, 8).translate(0, 2.6, 0), M.steel, n);

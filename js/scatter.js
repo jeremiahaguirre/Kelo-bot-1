@@ -201,6 +201,9 @@ function scatCardShader(shader) {
 		vec3 kL = directionalLights[ 0 ].direction;
 		float kBack = pow( clamp( dot( - normalize( vViewPosition ), kL ), 0.0, 1.0 ), 3.0 );
 		reflectedLight.indirectDiffuse += directionalLights[ 0 ].color * diffuseColor.rgb * kBack * 0.35;
+		// light scattered through the canopy: the shaded side of a crown is never as dark as solid wood
+		reflectedLight.indirectDiffuse *= 1.7;
+		reflectedLight.directDiffuse += directionalLights[ 0 ].color * diffuseColor.rgb * 0.06;
 	}
 	#endif`);
     }

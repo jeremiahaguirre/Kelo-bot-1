@@ -25,7 +25,7 @@ const LOOK = {
   mist: { base: -0.2, falloff: 0.42, day: 0.0015, dawn: 0.008, dusk: 0.0035, night: 0.004, rain: 0.006, max: 0.4 },
   // Colour grading (display space). Tints are multipliers; split toning adds to shadows/highlights.
   grade: {
-    contrast: 1.06, saturation: 1.1, vignette: 0.2,
+    contrast: 1.1, saturation: 1.14, vignette: 0.22,
     day: { tint: [1.0, 1.0, 0.985], shadows: [-0.006, 0.0, 0.012], highlights: [0.012, 0.006, -0.008] },
     dusk: { tint: [1.1, 0.99, 0.84], shadows: [0.01, -0.004, 0.02], highlights: [0.03, 0.01, -0.02] },
     night: { tint: [0.9, 0.96, 1.1], shadows: [-0.004, 0.0, 0.018], highlights: [0.0, 0.0, 0.0] }
@@ -456,7 +456,7 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 	}
 	float kRough = (`)
             // the derivative bump turns to pixel noise far away: fade it out with distance
-            .replace('vec2( dFdx( kHeight ), dFdy( kHeight ) ) * ( 0.06 - 0.04 * wSnow )', 'vec2( dFdx( kHeight ), dFdy( kHeight ) ) * ( 0.06 - 0.04 * wSnow ) * ( 1.0 - smoothstep( 14.0, 45.0, length( vViewPosition ) ) )')
+            .replace('vec2( dFdx( kHeight ), dFdy( kHeight ) ) * ( 0.06 - 0.04 * wSnow )', 'vec2( dFdx( kHeight ), dFdy( kHeight ) ) * ( 0.03 - 0.02 * wSnow ) * ( 1.0 - smoothstep( 10.0, 40.0, length( vViewPosition ) ) )')
             .replace('roughnessFactor = kRough;', `roughnessFactor = kRough;
 	#if KELO_BLEND > 0
 	roughnessFactor = mix( roughnessFactor, 0.35, kWet * 0.8 );

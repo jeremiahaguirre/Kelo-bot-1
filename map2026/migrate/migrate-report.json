@@ -1,0 +1,384 @@
+{
+ "phaseA": {
+  "early": {
+   "edits": 3,
+   "vehicles": [
+    [
+     "A dump truck",
+     72.5,
+     1.5
+    ],
+    [
+     "A pickup truck",
+     21.4,
+     -1.2
+    ]
+   ],
+   "farm": {
+    "site": null,
+    "buildings": {},
+    "earnings": 0
+   },
+   "runway": null,
+   "errors": 0
+  },
+  "mid": {
+   "edits": 5,
+   "vehicles": [
+    [
+     "A dump truck",
+     72.5,
+     1.5
+    ],
+    [
+     "A pickup truck",
+     21.4,
+     -1.2
+    ],
+    [
+     "A big farm tractor",
+     220,
+     -142
+    ]
+   ],
+   "farm": {
+    "site": {
+     "id": "east",
+     "minX": 180,
+     "maxZ": -112,
+     "y": 6.2
+    },
+    "buildings": {
+     "farmhouse": {
+      "stage": "done"
+     },
+     "shed": {
+      "stage": "done"
+     },
+     "bin1": {
+      "stage": "frame"
+     }
+    },
+    "earnings": 1200
+   },
+   "runway": {
+    "x": 10,
+    "z": -332,
+    "toX": 10,
+    "toZ": -3212,
+    "width": 72,
+    "runway": true,
+    "sec": 4,
+    "editId": "road-rwy"
+   },
+   "errors": 0
+  },
+  "late": {
+   "edits": 5,
+   "vehicles": [
+    [
+     "A dump truck",
+     72.5,
+     1.5
+    ],
+    [
+     "A pickup truck",
+     21.4,
+     -1.2
+    ],
+    [
+     "A big farm tractor",
+     220,
+     -142
+    ]
+   ],
+   "farm": {
+    "site": {
+     "id": "east",
+     "minX": 180,
+     "maxZ": -112,
+     "y": 6.2
+    },
+    "buildings": {
+     "farmhouse": {
+      "stage": "done"
+     },
+     "shed": {
+      "stage": "done"
+     },
+     "bin1": {
+      "stage": "frame"
+     },
+     "barnstalls": {
+      "stage": "done"
+     },
+     "coop": {
+      "stage": "done"
+     }
+    },
+    "earnings": 48000
+   },
+   "runway": {
+    "x": 10,
+    "z": -332,
+    "toX": 10,
+    "toZ": -3212,
+    "width": 72,
+    "runway": true,
+    "sec": 8,
+    "editId": "road-rwy"
+   },
+   "errors": 0
+  }
+ },
+ "phaseB": {
+  "early": {
+   "first": {
+    "siteVersion": 1,
+    "stamp": true,
+    "edits": [],
+    "pours": 0,
+    "runwayTask": null,
+    "runwayEdit": null,
+    "strip": {
+     "z": -236,
+     "toZ": -1388
+    },
+    "farm": {
+     "site": null,
+     "buildings": {},
+     "fields": 0,
+     "animals": null,
+     "earnings": 0,
+     "land": {
+      "cleared": 0,
+      "graded": 0,
+      "drained": 0,
+      "fenced": 0,
+      "lane": 0,
+      "stones": 0
+     }
+    },
+    "farmTask": null,
+    "vehicles": [
+     [
+      "A dump truck",
+      21.4,
+      -4.6
+     ],
+     [
+      "A pickup truck",
+      21.4,
+      -1.2
+     ]
+    ],
+    "bot": {
+     "x": -9.477967604846667,
+     "z": -9.695918468394881
+    },
+    "quarry": 0
+   },
+   "second": {
+    "same": true,
+    "bot": {
+     "x": 19.16205846385285,
+     "z": 7.9540432152857825
+    }
+   },
+   "errors": []
+  },
+  "mid": {
+   "first": {
+    "siteVersion": 1,
+    "stamp": true,
+    "edits": [
+     "road-rwy",
+     "road-pro"
+    ],
+    "pours": 0,
+    "runwayTask": {
+     "step": 10,
+     "status": "paused",
+     "sec": 4,
+     "z": -236,
+     "toZ": -1388,
+     "onField": true
+    },
+    "runwayEdit": {
+     "stage": "pave",
+     "prog": 4,
+     "surface": "works",
+     "sameAsTask": true
+    },
+    "strip": {
+     "z": -236,
+     "toZ": -1388
+    },
+    "farm": {
+     "site": {
+      "id": "east",
+      "minX": 320,
+      "maxX": 640,
+      "minZ": -356,
+      "maxZ": -6,
+      "y": 2.9
+     },
+     "buildings": {
+      "farmhouse": {
+       "stage": "done"
+      },
+      "shed": {
+       "stage": "done"
+      },
+      "bin1": {
+       "stage": "frame"
+      }
+     },
+     "fields": 1,
+     "animals": null,
+     "earnings": 1200,
+     "land": {
+      "cleared": 1,
+      "graded": 1,
+      "drained": 1,
+      "fenced": 1,
+      "lane": 1,
+      "stones": 1
+     }
+    },
+    "farmTask": 1,
+    "vehicles": [
+     [
+      "A dump truck",
+      21.4,
+      -4.6
+     ],
+     [
+      "A pickup truck",
+      21.4,
+      -1.2
+     ],
+     [
+      "A big farm tractor",
+      360,
+      -36
+     ]
+    ],
+    "bot": {
+     "x": -8.233175919013423,
+     "z": -9.1977909829174
+    },
+    "quarry": 0
+   },
+   "second": {
+    "same": true,
+    "bot": {
+     "x": 20.52834094110909,
+     "z": 7.92014289100209
+    }
+   },
+   "errors": []
+  },
+  "late": {
+   "first": {
+    "siteVersion": 1,
+    "stamp": true,
+    "edits": [
+     "road-rwy",
+     "road-pro"
+    ],
+    "pours": 0,
+    "runwayTask": {
+     "step": 14,
+     "status": "done",
+     "sec": 8,
+     "z": -236,
+     "toZ": -1388,
+     "onField": true
+    },
+    "runwayEdit": {
+     "stage": "lights",
+     "prog": 8,
+     "surface": "asphalt",
+     "sameAsTask": true
+    },
+    "strip": {
+     "z": -236,
+     "toZ": -1388
+    },
+    "farm": {
+     "site": {
+      "id": "east",
+      "minX": 320,
+      "maxX": 640,
+      "minZ": -356,
+      "maxZ": -6,
+      "y": 2.9
+     },
+     "buildings": {
+      "farmhouse": {
+       "stage": "done"
+      },
+      "shed": {
+       "stage": "done"
+      },
+      "bin1": {
+       "stage": "frame"
+      },
+      "barnstalls": {
+       "stage": "done"
+      },
+      "coop": {
+       "stage": "done"
+      }
+     },
+     "fields": 1,
+     "animals": {
+      "cows": 12,
+      "hens": 40
+     },
+     "earnings": 48000,
+     "land": {
+      "cleared": 1,
+      "graded": 1,
+      "drained": 1,
+      "fenced": 1,
+      "lane": 1,
+      "stones": 1
+     }
+    },
+    "farmTask": 2,
+    "vehicles": [
+     [
+      "A dump truck",
+      21.4,
+      -4.6
+     ],
+     [
+      "A pickup truck",
+      21.4,
+      -1.2
+     ],
+     [
+      "A big farm tractor",
+      360,
+      -36
+     ]
+    ],
+    "bot": {
+     "x": -8.265129520209296,
+     "z": -9.157627346417161
+    },
+    "quarry": 0
+   },
+   "second": {
+    "same": true,
+    "bot": {
+     "x": 20.411873744444293,
+     "z": 7.923445043151832
+    }
+   },
+   "errors": []
+  }
+ }
+}

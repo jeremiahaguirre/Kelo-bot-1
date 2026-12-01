@@ -14,12 +14,16 @@
 // shows the sheet the camera looks at; the Map tab has a button for each.
 const MINIMAP_SHEETS = {
   valley: { x0: ISLAND_MIN_X, z0: -ISLAND_HALF_Z, w: ISLAND_MAX_X - ISLAND_MIN_X, h: ISLAND_HALF_Z * 2, res: 1.5, label: 'Valley' },
-  north: { x0: -125, z0: -232, w: 270, h: 270 * (ISLAND_HALF_Z * 2) / (ISLAND_MAX_X - ISLAND_MIN_X), res: 0.9, label: 'North yard & runway field' }
+  north: { x0: -125, z0: -232, w: 270, h: 270 * (ISLAND_HALF_Z * 2) / (ISLAND_MAX_X - ISLAND_MIN_X), res: 0.9, label: 'North yard & runway field' },
+  // (map 2026: the whole valley: the town, the campus, the plants, the quarry, the balloon field, the farm sites)
+  map: { x0: SITE.valley.minX, z0: SITE.lake.shoreZ + 22 - (SITE.valley.maxX - SITE.valley.minX) * (ISLAND_HALF_Z * 2) / (ISLAND_MAX_X - ISLAND_MIN_X),
+    w: SITE.valley.maxX - SITE.valley.minX, h: (SITE.valley.maxX - SITE.valley.minX) * (ISLAND_HALF_Z * 2) / (ISLAND_MAX_X - ISLAND_MIN_X), res: 0.25, label: 'Whole valley' }
 };
 // (the current sheet's box: minimapUseSheet sets these)
 let MINIMAP_X0 = MINIMAP_SHEETS.valley.x0, MINIMAP_Z0 = MINIMAP_SHEETS.valley.z0;
 let MINIMAP_W = MINIMAP_SHEETS.valley.w, MINIMAP_H = MINIMAP_SHEETS.valley.h;
 let MINIMAP_RES = 1.5;                        // terrain samples per world unit for the base picture
+const minimapTmpColour = new THREE.Color();
 const minimap = { canvas: null, ctx: null, base: null, baseSig: '', zoom: 1, lastDraw: 0, sheet: 'valley', bases: {} };
 
 // Switch the map to a sheet (its terrain picture is kept per sheet and built when first needed)
@@ -38,8 +42,11 @@ function minimapUseSheet(key) {
     }
 
 // The sheet the camera is over (north of the range's crest: the north sheet)
-function minimapSheetFor(z) {
-      return z < -60 ? 'north' : 'valley';
+function minimapSheetFor(z, x = 0) {
+      const inSheet = S => x >= S.x0 && x <= S.x0 + S.w && z >= S.z0 && z <= S.z0 + S.h;
+      if (inSheet(MINIMAP_SHEETS.valley) && z > -60) return 'valley';
+      if (inSheet(MINIMAP_SHEETS.north)) return 'north';
+      return 'map';
     }
 
 // The north sheet's own marks: the runway field (mown, its centre line dashed, labelled and running on
@@ -153,16 +160,14 @@ function minimapBuildBase() {
           const gz = (hs[Math.min(ch - 1, j + 1) * cw + i] - hs[Math.max(0, j - 1) * cw + i]) * MINIMAP_RES / 2;
           const snowy = typeof snowHoldsOn === 'function' ? snowHoldsOn(1 / Math.sqrt(1 + gx * gx + gz * gz)) > 0.5 : true;
           if (z > 7.5 && h < water) c = frozen ? mix([228, 238, 247], [176, 200, 222], (water - h) / 6) : mix([120, 190, 222], [24, 70, 120], (water - h) / 5);
-          // past the range (the north sheet): plain bands as drawn in 3D, forest, then rock, snow only on the tops
-          else if (z < -ISLAND_HALF_Z && h > 2.6) c = h > 30 ? [228, 233, 240] : h > 20 ? mix([112, 118, 108], [150, 154, 150], (h - 20) / 10) : mix([62, 112, 52], [92, 108, 80], (h - 2.6) / 18);
           else if (z < 7.8 && h > snowLine && snowy) c = [238, 243, 250];
           else if (typeof groundDugAt === 'function' && groundDugAt(x, z) > 0.05) c = [122, 75, 42];
-          else if (h > 8.5 && snowy && (z > -ISLAND_HALF_Z || h > 26)) c = [236, 241, 250];
-          // (past the range the hills are forest up to the bare tops, as drawn in 3D)
-          else if (z < -ISLAND_HALF_Z && h > 2.6 && h < 22) c = mix([62, 112, 52], [96, 104, 92], (h - 8) / 14);
-          else if (h > 2.6) c = mix([128, 136, 152], [92, 99, 118], (h - 2.6) / 6);
-          else if (z > 8.2) c = [236, 217, 160];
-          else c = mix([96, 196, 70], [60, 150, 50], (h + 0.3) / 2.6);
+          else if (z > 8.2 && h < 0.4) c = [236, 217, 160];
+          else {
+            // (map 2026: the same colours as the 3D ground, js/siteterrain.js, a little brighter for the map)
+            siteLandColour(minimapTmpColour, x, h, z);
+            c = [minimapTmpColour.r * 330, minimapTmpColour.g * 360, minimapTmpColour.b * 320];
+          }
           // Light from the north-west: slopes facing it are brighter
           const hl = hs[j * cw + Math.max(0, i - 1)], hu = hs[Math.max(0, j - 1) * cw + i];
           const shade = Math.max(0.65, Math.min(1.3, 1 + ((hl - h) + (hu - h)) * -0.35));
@@ -197,7 +202,7 @@ function minimapNeedsDraw() {
       const r = v => Math.round(v / q);
       const t = controls ? controls.target : { x: 0, z: 0 }, cp = camera ? camera.position : t;
       const k = keloGroup ? keloGroup.position : state.botPos;
-      let key = `${minimapSheetFor(t.z)}|${minimap.zoom}|${cv.width}|${r(t.x)},${r(t.z)}|${r(cp.x)},${r(cp.y)},${r(cp.z)}|${r(k.x)},${r(k.z)},${Math.round((state.botRotY || 0) * 20)}`;
+      let key = `${minimapSheetFor(t.z, t.x)}|${minimap.zoom}|${cv.width}|${r(t.x)},${r(t.z)}|${r(cp.x)},${r(cp.y)},${r(cp.z)}|${r(k.x)},${r(k.z)},${Math.round((state.botRotY || 0) * 20)}`;
       (state.vehicles || []).forEach(v => { key += `|${r(v.x)},${r(v.z)}`; });
       const now = performance.now();
       if (key === minimapDrawKey && now - minimapDrawnAt < 1000) return false;
@@ -209,7 +214,7 @@ function minimapNeedsDraw() {
 function minimapDraw() {
       const cv = minimap.canvas, ctx = minimap.ctx;
       if (!cv || !ctx) return;
-      minimapUseSheet(minimapSheetFor(controls ? controls.target.z : state.botPos.z));
+      minimapUseSheet(controls ? minimapSheetFor(controls.target.z, controls.target.x) : minimapSheetFor(state.botPos.z, state.botPos.x));
       if (!minimap.base) return;
       const W = cv.width, H = cv.height, v = minimapView();
       const sx = W / v.w, sz = H / v.h;

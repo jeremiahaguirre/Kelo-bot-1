@@ -175,7 +175,7 @@ function railBuild3D() {
           const l1 = add(new THREE.SphereGeometry(0.32, 12, 8), M.red.clone(), px - 0.5, y + 3.2, pz, 0, 'Crossing light');
           const l2 = add(new THREE.SphereGeometry(0.32, 12, 8), M.red.clone(), px + 0.5, y + 3.2, pz, 0, 'Crossing light');
           l1.userData.blink = 0; l2.userData.blink = 1;
-          const pivot = new THREE.Group(); pivot.position.set(px, y + 1.6, pz); railGroup.add(pivot);
+          const pivot = new THREE.Group(); pivot.position.set(px, y + 1.6, pz); pivot.rotation.x = sd * 1.3; railGroup.add(pivot);   // (raised: no train)
           const arm = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 8), M.white); arm.position.z = -sd * 4.2; arm.castShadow = true; arm.userData.plantLabel = 'Crossing barrier arm'; pivot.add(arm);
           railCrossings.push({ x: cx, z: cz, lights: [l1, l2], pivot, sd });
         });

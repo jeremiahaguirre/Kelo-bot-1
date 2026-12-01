@@ -132,14 +132,18 @@ function gradeSetup(m) {
       const board = m.userData.blade, b = board && board.parent;
       if (!board || !b) { m.userData.grd = null; return; }
       // The front frame (the arch, the circle and blade, the front axle) swings on the articulation joint
-      const pivot = new THREE.Group();
-      pivot.position.set(-0.6, 0, 0);
-      b.children.slice().forEach(c => { if (c.position.x > -0.3) { b.remove(c); c.position.x += 0.6; pivot.add(c); } });
-      b.add(pivot);
+      // (a model with its own front frame, js/heavymodels.js, gives it as userData.front)
+      let pivot = m.userData.front;
+      if (!pivot || !pivot.isObject3D) {
+        pivot = new THREE.Group();
+        pivot.position.set(-0.6, 0, 0);
+        b.children.slice().forEach(c => { if (c.position.x > -0.3) { b.remove(c); c.position.x += 0.6; pivot.add(c); } });
+        b.add(pivot);
+      }
       // A roll of dirt in front of the moldboard, bigger at the trailing end, shown while it cuts
       const roll = new THREE.Group();
       roll.position.set(0.42, -0.24, 0);
-      const dirt = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.27, 3.6, 10, 3), new THREE.MeshStandardMaterial({ color: 0x6f4b2c, roughness: 1, flatShading: true }));
+      const dirt = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.27, m.userData.bladeLen ? m.userData.bladeLen * 0.84 : 3.6, 10, 3), new THREE.MeshStandardMaterial({ color: 0x6f4b2c, roughness: 1, flatShading: true }));
       dirt.rotation.x = Math.PI / 2;
       roll.add(dirt);
       roll.visible = false;

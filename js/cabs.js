@@ -39,7 +39,7 @@ const CAB_CTRL = {
   forks: { label: 'LIFT', side: 'r', get: cabHyd('carriage', 'position', 'y'), gain: 1.5 },
   chute: { label: 'CHUTE', side: 'r', get: cabHyd('chute', 'rotation', 'y'), gain: 1.2 },
   drum: { label: 'DRUM', side: 'r', kind: 'button', get: m => m.userData.drum ? 1 : 0 },
-  blade: { label: 'BLADE', side: 'r', kind: 'stick', get: cabHyd('blade', 'position', 'y'), gain: 3 },
+  blade: { label: 'BLADE', side: 'r', kind: 'stick', get: m => { const p = m.userData.blade; return p && p.isObject3D ? p.position.y + p.rotation.z : 0; }, gain: 3 },
   screed: { label: 'SCREED', side: 'r', get: cabHyd('screed', 'position', 'y'), gain: 3 },
   vibe: { label: 'VIB', side: 'r', kind: 'button', get: (m, v) => state.riding === v.id ? 1 : 0 },
   hitch: { label: 'HITCH', side: 'r', get: cabHyd('hitch', 'position', 'y'), gain: 3 },

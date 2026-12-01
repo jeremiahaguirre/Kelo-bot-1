@@ -301,7 +301,7 @@ function vehicleRideStateFor(m) {
         if (o.userData && o.userData.steeringWheel) rs.steering.push({ o, base: o.rotation.z });
       });
       // The front axle steers (wheels whose own axle is along z, from wheel() in gearmodels.js)
-      if (rs.wheels.length >= 3) rs.front = rs.wheels.filter(w => w.position.x > maxX - 0.3 && w.userData.wheelAxis !== 'y');
+      if (rs.wheels.length >= 3) rs.front = rs.wheels.filter(w => w.position.x > maxX - 0.3 && w.userData.wheelAxis !== 'y' && !w.userData.noSteer);
       const xs = rs.wheels.map(w => w.position.x);
       rs.halfBase = xs.length ? Math.max(0.6, (Math.max(...xs) - Math.min(...xs)) / 2) : 1.2;
       HYDRAULIC_PARTS.forEach(([key, prop, axis, rate]) => {

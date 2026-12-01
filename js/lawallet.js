@@ -221,11 +221,18 @@ async function tradeCounterVisit(why = 'Selling at the Trade Counter') {
         state.botRotY = Number.isFinite(spot.rotY) ? spot.rotY : state.botRotY;
         const sold = [];
         let total = 0;
+        // his hand on the counter while the buyer weighs and pays
+        const ct = spot.counter ? new THREE.Vector3(spot.counter.x, spot.counter.y + 0.1, spot.counter.z) : null;
+        const reach = () => (ct ? { l: null, r: ct } : null);
+        if (ct && typeof setKeloReach === 'function') setKeloReach(reach);
+        if (ct && typeof setKeloFocus === 'function') setKeloFocus(() => ct);
         for (const lot of lots) {
           const r = tradeCounterSell(lot.id);
           if (r.ok) { sold.push(`${Math.round(r.got * 10) / 10} ${r.unit} ${r.label.toLowerCase()}`); total += r.cash; }
           await new Promise(res => setTimeout(res, 900));
         }
+        if (typeof clearKeloReach === 'function') clearKeloReach(reach);
+        if (typeof clearKeloFocus === 'function') clearKeloFocus();
         if (sold.length) {
           state.speechBubble = `Sold ${sold.slice(0, 2).join(' and ')}${sold.length > 2 ? ' and more' : ''} for ${walletMoney(total)}. I have ${walletMoney(walletBalance())} now.`;
           if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'Trade Counter', location: 'the Trade Counter', mood: '💵 Sold my surplus',

@@ -537,12 +537,14 @@ function keloHoldInHands(mode) {
         obj.position.copy(_keloHandL).sub(_keloGrip);
         return;
       }
-      if (mode !== 'dig' && mode !== 'walk' && mode !== 'idle') {
+      if (mode !== 'dig' && mode !== 'walk' && mode !== 'idle' && !(keloLeftHand && keloRightHand)) {
         obj.position.x = 0;
         obj.position.z = 0.62;
         obj.rotation.set(0, 0, 0);
         return;
       }
+      // (every other pose holds it between his palms like walking does, so it never floats in front of him)
+      if (mode !== 'dig' && mode !== 'walk' && mode !== 'idle') mode = 'walk';
       keloGroup.updateMatrixWorld(true);
       keloPalmLocal(keloLeftHand, _keloHandL);
       keloPalmLocal(keloRightHand, _keloHandR);

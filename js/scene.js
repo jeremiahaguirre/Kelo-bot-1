@@ -889,7 +889,7 @@ function buildOuterLands3D() {
         // (map 2026: the forests on the west and north hillsides, SITE.forests, and scattered stands on
         // the higher hills; none on the runway field, its approach, the sites or the rail corridor)
         const boxes = SITE.forests, area = boxes.reduce((a, f) => a + (f.maxX - f.minX) * (f.maxZ - f.minZ), 0);
-        for (let k = 0; k < 9000 && spots.length < 1400; k++) {
+        for (let k = 0; k < 9000 && spots.length < 1000; k++) {
           let x, z;
           if (k % 4) {
             let r = Math.random() * area, f = boxes[0];

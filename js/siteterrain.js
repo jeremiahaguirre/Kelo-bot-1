@@ -149,7 +149,7 @@ function buildMeadowTrees3D() {
       if (!spots.length) return null;
       const M = naturalTreeMaterials();
       const lumps = [[0, 4.6, 0, 1.9], [1.1, 4.0, 0.4, 1.4], [-1.0, 4.1, -0.3, 1.5], [0.2, 5.4, -0.6, 1.3], [-0.4, 3.6, 0.9, 1.2]].map(([x, y, z, r], i) => {
-        const g = roughen(new THREE.IcosahedronGeometry(r, 1), 0.18, i * 5 + 3);
+        const g = roughen(new THREE.IcosahedronGeometry(r, 0), 0.12, i * 5 + 3);   // (20 faces a lump: about 100 a crown, so 300 trees stay cheap)
         g.translate(x, y, z);
         return g;
       });

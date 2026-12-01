@@ -50,7 +50,58 @@ function railCutAt(x, z, h) {
       return Math.max(0, h - allowed);
     }
 
-let railGroup = null, railShown = false, railLightMats = [], railTradeObstacle = null;
+let railGroup = null, railShown = false, railLightMats = [], railTradeObstacle = null, railCrossings = [];
+
+// --- For the LA expansion's train (branch agent/la): the home station, the line and the Trade Counter ---
+// Conventions: rotY is a heading as Math.atan2(dx, dz) (forward = (sin rotY, 0, cos rotY)); doorSide +1
+// means the platform is on the right of a train travelling toward the portal (-1: on its left).
+// Valley Station (SITE.railCorridor.laStop, beside the campus) is the LA line's home stop; North Yard
+// Station is a second platform on the same line that the train passes. All null while the expansion is off.
+function railTrackY(z) {
+      if (!railProfile) railBuildProfile();
+      return railProfile.reduce((b, p) => (Math.abs(p.z - z) < Math.abs(b.z - z) ? p : b), railProfile[0]).y;
+    }
+function railHomeStationInfo(force = false) {
+      if (!force && !laExpansionOn()) return null;
+      const S = SITE.railCorridor.laStop, PU = SITE.unitsPerMetre, y = railTrackY(S.z);
+      const platformX = S.x + RAIL_GAUGE / 2 + 2.6 * PU, platformY = y + 1.1;
+      return {
+        name: 'Valley Station (LA line)', platformX,
+        stop: { x: S.x, y: y + 0.32, z: S.z, rotY: Math.PI },          // the train's centre; it leaves north (-z) toward the portal
+        platformY, doorSide: +1,                                        // the platform is east of the track: the right side going north
+        ticketMachine: { x: platformX + 2.2, y: platformY, z: S.z + S.len / 2 - 5, rotY: -Math.PI / 2 },   // faces the platform (west)
+        waitSpot: { x: platformX, z: S.z + 4 },
+        entrance: { x: platformX, z: S.z + S.len / 2 + 4.6 }            // the foot of the ramp, on East Road
+      };
+    }
+// The line from Valley Station to 40 units inside the portal, in order
+function railLinePoints() {
+      if (!laExpansionOn()) return null;
+      if (!railProfile) railBuildProfile();
+      const S = SITE.railCorridor.laStop, pts = railProfile.filter(p => p.z <= S.z + 0.01).map(p => ({ x: p.x, y: p.y + 0.32, z: p.z }));
+      const a = pts[pts.length - 2], b = pts[pts.length - 1], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
+      for (let k = 4; k <= 40; k += 4) pts.push({ x: b.x + dx / l * k, y: b.y, z: b.z + dz / l * k });
+      return pts;
+    }
+// Where he stands at the Trade Counter: outside its door (facing it), and the counter inside
+function tradeCounterSpot() {
+      if (!laExpansionOn()) return null;
+      const T = SITE.tradeCounter, y = getAnalyticalGroundHeight(T.x, T.z) + 0.4;
+      return { x: T.door.x - 4.6, z: T.door.z + 1.6, rotY: Math.PI, counter: { x: T.x, y: y + 1.1 * SITE.unitsPerMetre, z: T.z + T.d / 2 - 2.2 }, name: 'Trade Counter' };
+    }
+// Crossing lights and barriers follow the LA train (laTrainOnLine, from the LA branch): within 140 units
+// the lights flash alternately and the arms come down; otherwise dark and up
+function railCrossingsTick() {
+      if (!railShown || !railCrossings.length) return;
+      const tr = typeof laTrainOnLine === 'function' ? laTrainOnLine() : null;
+      const now = performance.now(), flash = Math.floor(now / 500) % 2;
+      railCrossings.forEach(c => {
+        const near = tr && Math.hypot(tr.x - c.x, tr.z - c.z) < 140;
+        c.lights.forEach((l, i) => { l.material.emissiveIntensity = near ? (i === flash ? 2.4 : 0.1) : 0; });
+        const want = near ? 0 : c.sd * 1.3;
+        c.pivot.rotation.x += (want - c.pivot.rotation.x) * 0.2;
+      });
+    }
 // For the LA expansion (built on its own branch): where its pieces stand on the home map. Each returns
 // null while the expansion is off.
 function laHomeStationSpot() { if (!laExpansionOn()) return null; const P = SITE.railCorridor.laStop; return { x: P.x + RAIL_GAUGE / 2 + 2.6 * SITE.unitsPerMetre, z: P.z, platformY: (railProfile ? (railProfile.reduce((b, p) => (Math.abs(p.z - P.z) < Math.abs(b.z - P.z) ? p : b), railProfile[0])).y : 0) + 1.1, trackX: P.x, name: 'Valley Station (LA line)' }; }
@@ -104,18 +155,29 @@ function railBuild3D() {
         if (typeof makeSignMesh === 'function') { const s = makeSignMesh(name.toUpperCase(), { bg: '#1e3a5f', fg: '#ffffff', width: 6.4, height: 1.0 }); s.position.set(cx + RAIL_GAUGE / 2 + 4 * PU, y + 4.6, cz + len * 0.36); s.rotation.y = Math.PI / 2; railGroup.add(s); }
       };
       platform(R.platform.x, R.platform.z, R.platform.len, 'North Yard Station');
-      platform(R.laStop.x, R.laStop.z, 50, 'Valley Station (LA line)');
+      platform(R.laStop.x, R.laStop.z, R.laStop.len, 'Valley Station (LA line)');
+      // Valley Station's ramp up from East Road, and its ticket machine
+      {
+        const I = railHomeStationInfo(true);
+        add(new THREE.BoxGeometry(4 * PU, 0.3, 5), M.concrete, I.platformX, I.platformY - 0.55, R.laStop.z + R.laStop.len / 2 + 2.2, 0, 'Valley Station: ramp from East Road').rotation.x = -0.2;
+        const tm = add(new THREE.BoxGeometry(1.1, 2.6, 0.8), std(0x1e3a5f, 0.5, 0.3), I.ticketMachine.x, I.platformY + 1.3, I.ticketMachine.z, I.ticketMachine.rotY, 'Ticket machine (LA line)');
+        add(new THREE.BoxGeometry(0.7, 0.5, 0.05), std(0x93c5fd, 0.2, 0.1), I.ticketMachine.x - 0.42, I.platformY + 1.8, I.ticketMachine.z, Math.PI / 2, 'Ticket machine screen');
+        tm.userData.ticketMachine = true;
+      }
       // Level crossings: boards across the rails, a light post each side, barrier arms
       const crossing = (cx, cz) => {
         const y = gy(cx, cz);
+        // (each light gets its own material so the pair can flash alternately)
         add(new THREE.BoxGeometry(4.2 * PU, 0.1, 9), M.concrete, cx, y + 0.3, cz, 0, 'Level crossing deck');
         [-1, 1].forEach(sd => {
           const px = cx + sd * 6.2, pz = cz + sd * 5;
           add(new THREE.CylinderGeometry(0.14, 0.14, 4.2), M.white, px, y + 2.1, pz, 0, 'Crossing light post');
-          const l1 = add(new THREE.SphereGeometry(0.32, 12, 8), M.red, px - 0.5, y + 3.2, pz, 0, 'Crossing light');
-          const l2 = add(new THREE.SphereGeometry(0.32, 12, 8), M.red, px + 0.5, y + 3.2, pz, 0, 'Crossing light');
+          const l1 = add(new THREE.SphereGeometry(0.32, 12, 8), M.red.clone(), px - 0.5, y + 3.2, pz, 0, 'Crossing light');
+          const l2 = add(new THREE.SphereGeometry(0.32, 12, 8), M.red.clone(), px + 0.5, y + 3.2, pz, 0, 'Crossing light');
           l1.userData.blink = 0; l2.userData.blink = 1;
-          add(new THREE.BoxGeometry(0.25, 0.25, 8), M.white, px, y + 1.6, pz - sd * 4.2, 0, 'Crossing barrier arm (raised when no train)').rotation.x = sd * 1.3;
+          const pivot = new THREE.Group(); pivot.position.set(px, y + 1.6, pz); railGroup.add(pivot);
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 8), M.white); arm.position.z = -sd * 4.2; arm.castShadow = true; arm.userData.plantLabel = 'Crossing barrier arm'; pivot.add(arm);
+          railCrossings.push({ x: cx, z: cz, lights: [l1, l2], pivot, sd });
         });
       };
       crossing(R.crossing.x, R.crossing.z);
@@ -137,6 +199,7 @@ function railBuild3D() {
       railShown = true;
     }
 function railRemove3D() {
+      railCrossings = [];
       if (railTradeObstacle && typeof worldObstacles !== 'undefined') worldObstacles = worldObstacles.filter(o => o !== railTradeObstacle);
       railTradeObstacle = null;
       if (railGroup) { scene.remove(railGroup); railGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); railGroup = null; }
@@ -157,5 +220,6 @@ function railSync() {
     }
 window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
       try { railSync(); } catch (e) { console.warn('railway', e); }
-      setInterval(() => { try { railSync(); } catch (e) {} }, 2000);   // (the crossing lights stay dark and the arms up: no trains run in the valley yet)
+      setInterval(() => { try { railSync(); } catch (e) {} }, 2000);
+      setInterval(() => { try { railCrossingsTick(); } catch (e) {} }, 100);
     }, 1500));

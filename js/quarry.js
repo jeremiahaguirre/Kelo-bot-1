@@ -208,6 +208,7 @@ function quarryAskForGear() {
 
 async function quarryRunPlan(t) {
       if (quarryBusy || !t || agendaClosed(t)) return false;
+      if (typeof laIsAway === 'function' && laIsAway()) return false;   // (away in LA: nothing at home runs)
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || state.isCollectingMail) return false;
       const Q = quarryState(), key = QUARRY_PLAN[t.step][0], S = SITE.quarry;
       if (key === 'research') {
@@ -332,13 +333,14 @@ function quarrySell() {
 // Once open, a shift whenever stock runs low (or every couple of days)
 function quarryShiftCheck() {
       const Q = quarryState();
-      if (Q.stage < 5 || agendaGet('quarry:shift')) return;
+      if (Q.stage < 5 || agendaGet('quarry:shift') || (typeof laIsAway === 'function' && laIsAway())) return;
       const low = Object.values(Q.stock).some(v => v < 150);
       const last = Q.log.length ? Q.log[0].at : 0;
       if (!low && Date.now() - last < 2 * 86400000) return;
       agendaAdd({ ref: 'quarry:shift', kind: 'quarryshift', title: `Quarry shift ${Q.shifts + 1}`, emoji: '🪨', priority: 2, why: 'The stockpiles are getting low', steps: QUARRY_SHIFT_STEPS.map(s => s[1]), data: {}, quiet: true });
     }
 async function quarryRunShift(t) {
+      if (typeof laIsAway === 'function' && laIsAway()) return false;
       if (quarryBusy || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       quarryBusy = t.id; state.isPracticing = true;
       try {

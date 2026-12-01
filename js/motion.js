@@ -202,9 +202,11 @@ function keloLocomote(dist, dt, t) {
       // obstacles, so nothing slips through a thin wall between one step and the next
       const x0 = p.x, z0 = p.z, pieces = Math.max(1, Math.ceil(step / KELO_SUBSTEP)), piece = step / pieces;
       const obstacles = typeof worldObstacles !== 'undefined' ? worldObstacles : [];
+      // (flying: buildings, trees and walls are below him, js/flight.js keeps the height over them)
+      const aloft = typeof flyAloft === 'function' && flyAloft();
       for (let k = 0; k < pieces; k++) {
         // Brushing past something solid: slide along its edge rather than being shoved back out
-        for (const o of obstacles) {
+        if (!aloft) for (const o of obstacles) {
           if (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, state.targetPos)) continue;
           const P = obstacleProbe(o, p.x + sx * piece, p.z + sz * piece);
           if (P.d < KELO_RADIUS + 0.02) {
@@ -215,7 +217,7 @@ function keloLocomote(dist, dt, t) {
         if (drv && drvBlockedMove(p, p.x + sx * piece, p.z + sz * piece, sx, sz)) { m.speed = 0; m.acc = 0; break; }
         p.x += sx * piece;
         p.z += sz * piece;
-        pushOutOfObstacles(p, state.targetPos);
+        if (!aloft) pushOutOfObstacles(p, state.targetPos);
       }
       const mx = p.x - x0, mz = p.z - z0, moved = Math.hypot(mx, mz);
       if (moved > 1e-9) { sx = mx / moved; sz = mz / moved; }

@@ -287,7 +287,14 @@ function flyLandingOk(x, z, kind, pad = false, self = null) {
       const sv = self || (state.vehicles || []).find(o => o.id === state.riding);
       const r = sv ? flyRadiusOf(sv) : FLY_RADIUS[kind] || 4;
       if (!pad && typeof runwayKeepOff === 'function') { const k = runwayKeepOff({ x, z }); if (Math.hypot(k.x - x, k.z - z) > 0.01) return false; }
-      if (!pad && !openGroundAt(x, z, r, { slope: FLY_SLOPE[kind] || 0.2 })) return false;
+      // (not openGroundAt: that one keeps to the valley island, and he may fly anywhere on the map)
+      if (!pad) {
+        if (x < WORLD_MIN_X + r || x > WORLD_MAX_X - r || z < WORLD_MIN_Z + r || z > WORLD_MAX_Z + 2) return false;
+        for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; if (getAnalyticalGroundHeight(x + Math.cos(a) * r, z + Math.sin(a) * r) < WATER_LEVEL + 0.08) return false; }
+        if (typeof groundTooSteep === 'function' && groundTooSteep(x, z, FLY_SLOPE[kind] || 0.2, Math.max(0.8, r * 0.6))) return false;
+        if (typeof obstacleClearAt === 'function' && !obstacleClearAt(x, z, r)) return false;
+        if (typeof inWorkshopSite === 'function' && inWorkshopSite(x, z, 0)) return false;
+      }
       const g = getAnalyticalGroundHeight(x, z);
       if (g < WATER_LEVEL + 0.08) return false;
       if (flyTopDisc(x, z, r) - Math.max(g, WATER_LEVEL) > 0.6) return false;
@@ -350,6 +357,13 @@ if (typeof waitForAltitude === 'function') {
       }
     };
 }
+
+// Riding an aircraft that is off the ground (js/motion.js then lets him pass over what is below)
+function flyAloft() {
+      if (!state.riding || state.ridingMode !== 'air' || typeof vehicleMeshes === 'undefined') return false;
+      const m = vehicleMeshes[state.riding];
+      return !!(m && (m.userData.alt || 0) > 1);
+    }
 
 // What the flights decided (tests read it)
 const flyLog = [];

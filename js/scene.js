@@ -1987,6 +1987,9 @@ function pathPassRoute(from, to) {
       const E = WORKSHOP_LAND.eastRoad, P = WORKSHOP_LAND.pass, ex = (E.minX + E.maxX) / 2;
       // (along the Pass Road's centre line, js/roads.js)
       const route = [{ x: ex, z: E.maxZ + 1 }, { x: ex, z: E.minZ + 1 }, { x: ex - 2, z: -44 }, { x: (P.minX + P.maxX) / 2, z: -62 }, { x: (P.minX + P.maxX) / 2, z: P.minZ - 1 }];
+      // (map 2026: the valley is open now; only trips between the campus and the north yard keep to Pass Road)
+      const corridor = p => p.x > 14 && p.x < 112;
+      if (!corridor(from) || !corridor(to)) return null;
       if (valley(from) && north(to)) return route;
       if (north(from) && valley(to)) return route.reverse();
       return null;

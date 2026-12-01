@@ -34,6 +34,8 @@ async function boot(opts = {}) {
     // The frame-rate tests build the same world every run: Math.random from a fixed seed
     if (seed) { let a = seed >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   }, [opts.gfx || "balanced", opts.seed || 0]);
+  // A save to start from (localStorage dump), seeded once per tab
+  if (opts.init) await page.addInitScript(([st]) => { if (!sessionStorage.getItem('__seeded')) { Object.entries(st).forEach(([k, v]) => { if (k !== 'kelo-graphics') localStorage.setItem(k, v); }); sessionStorage.setItem('__seeded', '1'); } }, [opts.init]);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') console.log('console.error:', m.text()); });

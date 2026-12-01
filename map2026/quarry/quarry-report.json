@@ -1,0 +1,121 @@
+{
+ "setup": {
+  "task": "Open a stone quarry",
+  "step": 0,
+  "missing": [],
+  "blocker": null
+ },
+ "log": [
+  {
+   "step": 1,
+   "status": "active",
+   "stage": 0,
+   "shifts": 0,
+   "bot": [
+    -180,
+    -170
+   ],
+   "res": "true"
+  },
+  {
+   "step": 2,
+   "status": "active",
+   "stage": 0,
+   "shifts": 0,
+   "bot": [
+    -180,
+    -170
+   ],
+   "res": "true"
+  },
+  {
+   "step": 3,
+   "status": "active",
+   "stage": 1,
+   "shifts": 0,
+   "bot": [
+    -232,
+    -238
+   ],
+   "res": "true"
+  },
+  {
+   "step": 4,
+   "status": "active",
+   "stage": 2,
+   "shifts": 0,
+   "bot": [
+    -228,
+    -225
+   ],
+   "res": "true"
+  },
+  {
+   "step": 5,
+   "status": "active",
+   "stage": 3,
+   "shifts": 0,
+   "bot": [
+    -206,
+    -202
+   ],
+   "res": "true"
+  },
+  {
+   "step": 6,
+   "status": "active",
+   "stage": 4,
+   "shifts": 0,
+   "bot": [
+    -184,
+    -199
+   ],
+   "res": "true"
+  },
+  {
+   "step": 6,
+   "status": "done",
+   "stage": 5,
+   "shifts": 1,
+   "bot": [
+    -186,
+    -199
+   ],
+   "res": "true"
+  }
+ ],
+ "second": "true",
+ "Q": {
+  "stage": 5,
+  "benches": 0,
+  "shifts": 2,
+  "stock": {
+   "aggregate": 200,
+   "gravel": 200,
+   "fines": 100
+  },
+  "toPlants": 140,
+  "sold": 160,
+  "earnings": 3600,
+  "batchStock": {
+   "cement": 0,
+   "sand": 30,
+   "stone": 40,
+   "admix": 0,
+   "water": 8000
+  },
+  "asphaltStock": {
+   "coarse": 40,
+   "fine": 30,
+   "bitumen": 0,
+   "fuel": 0
+  },
+  "cut": 0.6,
+  "diary": [
+   "My Open Tasks",
+   "Quarry shift 2",
+   "My Open Tasks",
+   "Quarry shift 1"
+  ]
+ }
+}

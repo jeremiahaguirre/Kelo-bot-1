@@ -182,6 +182,6 @@ What was found and fixed on the way:
 
 **Valley yard, option (a) vs (b)**: measured, the yard only falls ~0.5 units toward the helipad (0.29 at x 18 to -0.25 at x 38-40, 0.05 at x 42+): levelling gains no room. So (b): the excavator parks in the Machine Park, only the truck keeps a valley bay; the helipad is unchanged. Old saves: a save from main and a save from this branch's previous version (excavator in the old valley bay) both load with no page errors; the excavator ends in the Machine Park (`machineParkV` 4) and the old-save grader cab builds (6 controls, 2 dials, screen).
 
-**Regression harness** (`results/step2/reg4-*.log`): reload, ui, chat, vehicle, haul (4 loads hauled), basement: no page errors. `npm run build:site` passes.
+**Regression harness** (`results/step2/reg5-*.log`, on 614278f; reg4 on 2c21371 the same): reload, ui, chat, vehicle, haul (4 loads hauled), basement: no page errors. `npm run build:site` passes.
 
 **Shots** `shots/step2/interact/`: enter and exit frames per machine. These are 640x400 (the 2x setting did not take in this driver), test frames rather than review shots. The truck's exit frame is blocked by a building beside its target. Excavator, dozer and grader exits show him standing on the ground at the cab door.

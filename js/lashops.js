@@ -337,3 +337,31 @@ function laInteriorLight(shop) {
       L.intensity = 90;
     }
 LA_BUILDERS.push(function laRoomLight(W) { W.roomLight = new THREE.PointLight(0xfff1dc, 0, 46, 1.1); W.group.add(W.roomLight); });
+
+// A building's inside (fixtures, stock): kept out of the building's own merge, merged by itself after
+// LA is built, and only drawn while the camera is near (or he is inside): far away it is just the shell
+let laInteriorList = [];
+function laInteriorGroup(parent, floorY) {
+      const g = new THREE.Group();
+      g.position.y = floorY;
+      g.userData.laKeep = true;
+      g.userData.laInterior = true;
+      parent.add(g);
+      laInteriorList.push(g);
+      return g;
+    }
+function laFinishInteriors(W) {
+      // (called after all the buildings are built: their interiors are merged now, then shown by distance)
+      W.interiors = laInteriorList.splice(0);
+      W.interiors.forEach(g => { try { laMergeStatic(g); } catch (e) {} g.userData.wp = g.getWorldPosition(new THREE.Vector3()); });
+      let next = 0;
+      W.ticks.push(t => {
+        if (t < next) return;
+        next = t + 0.4;
+        const c = camera.position, k = indoorTrip.pos;
+        W.interiors.forEach(g => {
+          const p = g.userData.wp, dc = Math.hypot(p.x - c.x, p.z - c.z), dk = k ? Math.hypot(p.x - k.x, p.z - k.z) : 1e9;
+          g.visible = dc < 70 || dk < 30;
+        });
+      });
+    }

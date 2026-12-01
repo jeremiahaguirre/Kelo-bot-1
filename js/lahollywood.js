@@ -92,7 +92,7 @@ function laBuildSunsetThreads(W, lot) {
       // the cash wrap, three fitting rooms (back right) and the back stock room (back left)
       const cl = [0x7a2335, 0xc9a14a, 0x1f2937, 0xe5d3b3, 0x445e7a, 0x8a3b4b].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }));
       const F = sh.F;
-      const inner = new THREE.Group(); inner.position.y = F; g.add(inner);
+      const inner = laInteriorGroup(g, F);
       [-7.2, 7.2].forEach(x => { laBox(inner, 6.5, 0.4, 1.8, maroonDark, x, 0.2, -1.2); laMannequin(inner, x - 1.6, -1.3, 0.3, cl[0], 0.4); laMannequin(inner, x + 1.6, -1.3, -0.3, cl[1], 0.4); });
       laDisplayTable(inner, -5.2, -7.0, 2.6, 1.4, maroon, cl);
       laDisplayTable(inner, 5.2, -7.0, 2.6, 1.4, maroon, cl);
@@ -151,7 +151,7 @@ function laBuildBrightByte(W, lot) {
       g.add(front);
       // Inside: wall shelving with lit screens, four demo tables, the desk counter and checkout at the front,
       // the repair desk and demo counter at the back, stock storage behind
-      const F = sh.F, inner = new THREE.Group(); inner.position.y = F; g.add(inner);
+      const F = sh.F, inner = laInteriorGroup(g, F);
       const shelf = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.5 }), scr = new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x4f9dff, emissiveIntensity: 0.9 });
       [-1, 1].forEach(sd => {
         laBox(inner, 0.6, 3.4, 11, shelf, sd * (Wd / 2 - 0.7), 1.7, -9.5);
@@ -222,7 +222,7 @@ function laBuildCasaLuz(W, lot) {
       [-1, 1].forEach(sd => { const r = laBox(roofG, Wd / 2 + 0.8, 0.3, D + 0.6, terra, sd * Wd / 4, H + 2.2, -D / 2, { rz: -sd * 0.31 }); });
       // Inside (A-102): furniture vignettes on rugs, a dining set, a bedroom, display and textile racks,
       // the checkout at the back right, rear storage
-      const F = sh.F, inner = new THREE.Group(); inner.position.y = F; g.add(inner);
+      const F = sh.F, inner = laInteriorGroup(g, F);
       const fab = [0xd6c3a3, 0x6b8fb3, 0x9a3412, 0x55704e].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
       const sofa = (x, z, ry, mat) => { const s = new THREE.Group(); s.position.set(x, 0, z); s.rotation.y = ry; laBox(s, 2.6, 0.5, 1.0, mat, 0, 0.35, 0); laBox(s, 2.6, 0.7, 0.25, mat, 0, 0.85, -0.4); [-1, 1].forEach(e => laBox(s, 0.25, 0.65, 1.0, mat, e * 1.3, 0.5, 0)); inner.add(s); };
       laBox(inner, 5, 0.02, 3.6, fab[1], -7.5, 0.01, -5.5, { shadow: false }); sofa(-7.5, -6.6, 0, fab[0]); laBox(inner, 1.4, 0.4, 0.8, wood, -7.5, 0.2, -5.2);
@@ -289,7 +289,7 @@ function laBuildStarLane(W, lot) {
       big.position.set(0, H + 4.6, 0.7); front.add(big);
       g.add(front);
       // Inside: T-shirt walls, souvenir aisles, glass memorabilia cases by the entry, a 3-lane checkout
-      const F = sh.F, inner = new THREE.Group(); inner.position.y = F; g.add(inner);
+      const F = sh.F, inner = laInteriorGroup(g, F);
       const tees = [0xef4444, 0x3b82f6, 0xf8fafc, 0xfacc15, 0x22c55e, 0x1f2937].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
       [-1, 1].forEach(sd => { for (let z = -4; z > -15; z -= 1.2) [1.4, 2.6].forEach((y, r) => laBox(inner, 0.06, 0.9, 0.8, tees[(Math.round(-z) + r + (sd > 0 ? 2 : 0)) % tees.length], sd * (Wd / 2 - 0.4), y, z, { shadow: false })); });
       const shelfM = new THREE.MeshStandardMaterial({ color: 0xd8b98a, roughness: 0.7 });

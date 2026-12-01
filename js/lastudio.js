@@ -68,7 +68,7 @@ function laBuildStudioNorth(W) {
       laFrontWall(of, ow, 6.0, [{ x0: -12, x1: -3, y0: 1.0, y1: 4.2, glass: true }, { x0: -1.5, x1: 1.5, y0: 0, y1: 3.6 }], new THREE.MeshStandardMaterial({ color: 0xe7e2d9, roughness: 0.8 }));
       const os = laSignPlane('CASTING & PRODUCTION', 9, 0.8, { bg: '#0f172a', fg: '#f8fafc' }); os.position.set(0, 4.9, 0.08); of.add(os);
       offices.g.add(of);
-      const oi = new THREE.Group(); oi.position.y = offices.F; offices.g.add(oi);
+      const oi = laInteriorGroup(offices.g, offices.F);
       // the casting board (cork, pinned notices) on the lobby's west wall
       laBox(oi, 0.12, 2.0, 4.0, new THREE.MeshStandardMaterial({ color: 0xb08968, roughness: 0.9 }), -ow / 2 + 0.45, 1.8, -4.0);
       LA_ROLES.forEach((r, i) => { const n = laSignPlane(r.title, 1.0, 0.7, { bg: '#fffbeb', fg: '#1f2937', font: 'bold 34px Georgia, serif' }); n.position.set(-ow / 2 + 0.53, 1.6 + (i % 2) * 0.8, -5.4 + Math.floor(i / 2) * 1.4 + (i % 2) * 0.3); n.rotation.y = Math.PI / 2; oi.add(n); });
@@ -90,7 +90,7 @@ function laBuildStudioNorth(W) {
       laFrontWall(cf, cw, 5.4, [{ x0: -1.4, x1: 1.4, y0: 0, y1: 3.4 }, { x0: 3, x1: cw / 2 - 1.5, y0: 1.0, y1: 3.6, glass: true }], new THREE.MeshStandardMaterial({ color: 0xf3d9e6, roughness: 0.8 }));
       const cs = laSignPlane('COSTUME & MAKE-UP', 7, 0.7, { bg: '#831843', fg: '#fdf2f8' }); cs.position.set(0, 4.4, 0.08); cf.add(cs);
       costume.g.add(cf);
-      const ci = new THREE.Group(); ci.position.y = costume.F; costume.g.add(ci);
+      const ci = laInteriorGroup(costume.g, costume.F);
       // the make-up mirror with its bulbs and the chair in front of it; costume rails
       laBox(ci, 3.0, 1.6, 0.1, M.glass, -4.0, 1.9, -10.9, { shadow: false });
       for (let k = 0; k < 7; k++) laCyl(ci, 0.07, 0.07, 0.05, laShopLampMat(), -5.4 + k * 0.47, 2.8, -10.8, 8, { rx: Math.PI / 2 });
@@ -181,7 +181,7 @@ function laBuildStageTwo(W, st, H) {
       const lamp = laCyl(f, 0.22, 0.22, 0.12, red, 7.0, 4.3, 0.12, 12, { rx: Math.PI / 2 });
       lamp.userData.laKeep = true;
       g.add(f);
-      const inner = new THREE.Group(); inner.position.y = sh.F; g.add(inner);
+      const inner = laInteriorGroup(g, sh.F);
       // lighting grid overhead and lamps hanging from it
       for (let x = -w / 2 + 3; x < w / 2 - 2; x += 4) laBox(inner, 0.15, 0.15, d - 4, M.steel, x, H - 2.5, -d / 2);
       for (let z = -3; z > -d + 2; z -= 4) laBox(inner, w - 4, 0.15, 0.15, M.steel, 0, H - 2.5, z);

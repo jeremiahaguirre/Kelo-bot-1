@@ -289,7 +289,7 @@ function laBuildAmusements(W) {
       const neon = laSignPlane('ARCADE', 10, 2.0, { bg: null, fg: '#f472b6', glow: 2.6, family: 'Arial Black, Arial, sans-serif' }); neon.position.set(0, 5.9, 0.12); front.add(neon);
       sh.g.add(front);
       // game cabinets in rows, screens glowing
-      const inner = new THREE.Group(); inner.position.y = sh.F; sh.g.add(inner);
+      const inner = laInteriorGroup(sh.g, sh.F);
       const cab = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 }), scr = [0x22d3ee, 0xf472b6, 0xa3e635, 0xfacc15].map(c => new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: c, emissiveIntensity: 1.1 }));
       const machines = [];
       for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) {
@@ -433,7 +433,7 @@ function laBeachSurf(W, fx, z, Wd, D) {
       [-4, 0, 4].forEach(x => { const aw = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.2), canvas); aw.position.set(x, 3.75, 0.5); aw.rotation.x = -0.9; f.add(aw); });
       [[0xf59e0b, -0.45], [0x38bdf8, 0.45]].forEach(([c, o], k) => { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 2.4, 4, 10), new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 })); b.scale.z = 0.25; b.position.set(-6.1 + o * 0, 1.8 + o, 0.3); b.rotation.z = 0.08; f.add(b); });
       g.add(f);
-      const inner = new THREE.Group(); inner.position.y = sh.F; g.add(inner);
+      const inner = laInteriorGroup(g, sh.F);
       // surfboard showcase in the middle, wetsuits on the right wall, apparel racks, the rental desk
       const boardCols = [0xfef3c7, 0x7dd3fc, 0xfda4af, 0xbef264, 0xfde68a];
       boardCols.forEach((c, i) => { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 2.6, 4, 10), new THREE.MeshStandardMaterial({ color: c, roughness: 0.35 })); b.scale.x = 0.25; b.position.set(-1.6 + i * 0.8, 1.7, -8.0); inner.add(b); });
@@ -474,7 +474,7 @@ function laBeachIceCream(W, fx, z, Wd, D) {
       const menu = laSignPlane('CONES · CUPS · FLOATS', 2.4, 0.8, { bg: '#1f2937', fg: '#fde68a' }); menu.position.set(-4.0, 2.2, 0.06); f.add(menu);
       g.add(f);
       // inside: the L-shaped freezer display cases, waffle cone makers, prep area
-      const inner = new THREE.Group(); inner.position.y = sh.F; g.add(inner);
+      const inner = laInteriorGroup(g, sh.F);
       laBox(inner, 8, 1.1, 1.0, white, 0, 0.55, -1.6); laBox(inner, 8, 0.4, 1.0, M.glass, 0, 1.3, -1.6, { shadow: false });
       laProducts(inner, -3.6, -1.6, 3.6, -1.6, 0.95, 1, [0xfbcfe8, 0xfef3c7, 0x86efac, 0x7c2d12, 0xfde68a], [0.5, 0.12, 0.6], 0.62);
       laBox(inner, Wd - 1.2, 1.0, 0.8, M.steel, 0, 0.5, -8);
@@ -550,7 +550,7 @@ function laBeachGear(W, fx, z, Wd, D) {
       const cols = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf472b6];
       [-4, 4].forEach((x, k) => { laBox(f, 1.6, 0.7, 1.0, new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 }), x, 0.35, 1.4); for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 8), new THREE.MeshStandardMaterial({ color: cols[(i + k) % 5], roughness: 0.5 })); b.position.set(x - 0.5 + (i % 3) * 0.5, 0.85, 1.2 + Math.floor(i / 3) * 0.4); f.add(b); } });
       g.add(f);
-      const inner = new THREE.Group(); inner.position.y = sh.F; g.add(inner);
+      const inner = laInteriorGroup(g, sh.F);
       [-2.5, 2.5].forEach(x => { laBox(inner, 1.0, 1.6, 6, new THREE.MeshStandardMaterial({ color: 0xd8b98a, roughness: 0.7 }), x, 0.8, -8); [-1, 1].forEach(sd => laProducts(inner, x + sd * 0.55, -5.4, x + sd * 0.55, -10.6, 0.4, 2, cols, [0.2, 0.25, 0.2], 0.4)); });
       laClothesRun(inner, -Wd / 2 + 0.8, -3.5, -Wd / 2 + 0.8, -12, 2.0, cols.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })));
       laCounter(inner, 3.6, -13, 3.4, 1.0, 0, new THREE.MeshStandardMaterial({ color: 0xc8a27a, roughness: 0.7 }), M.white);
@@ -584,7 +584,7 @@ function laBeachBikes(W, fx, z, Wd, D) {
       // beach cruisers on a rack outside and inside
       const bikes = [];
       for (let i = 0; i < 5; i++) { const b = laCruiser([0x0ea5e9, 0xf97316, 0x10b981, 0xf43f5e, 0xfacc15][i]); b.position.set(-5.4 + i * 1.0, 0, 2.0); b.rotation.y = Math.PI / 2; f.add(b); bikes.push(b); }
-      const inner = new THREE.Group(); inner.position.y = sh.F; g.add(inner);
+      const inner = laInteriorGroup(g, sh.F);
       laBox(inner, 4.4, 1.0, 0.9, new THREE.MeshStandardMaterial({ color: 0xc8a27a, roughness: 0.7 }), 2.8, 0.5, -10.5);
       laBox(inner, 0.2, 2.0, 5, M.white, -Wd / 2 + 0.5, 1.3, -6);
       for (let i = 0; i < 6; i++) { const sk = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 0.24), new THREE.MeshStandardMaterial({ color: [0xef4444, 0x3b82f6, 0xfacc15][i % 3], roughness: 0.5 })); sk.position.set(-Wd / 2 + 0.7, 1.4, -4 - i * 0.7); inner.add(sk); }

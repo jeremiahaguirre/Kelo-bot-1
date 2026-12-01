@@ -148,6 +148,7 @@ function laBuildWorld() {
       laBuildStation(W);
       // more of LA (js/lacity.js and the rest), each in its own function
       (typeof LA_BUILDERS !== 'undefined' ? LA_BUILDERS : []).forEach(fn => { try { fn(W); } catch (e) { console.warn('LA build', fn.name, e); } });
+      if (typeof laFinishInteriors === 'function') try { laFinishInteriors(W); } catch (e) { console.warn('LA interiors', e); }
       // whatever no detailed builder has done yet stands as a plain massing
       if (typeof laBuildMassings === 'function') try { laBuildMassings(W); } catch (e) { console.warn('LA massings', e); }
       // lamps, string lights and windows glow after dark (his clock: js/worldclock.js)

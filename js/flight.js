@@ -486,9 +486,14 @@ function flyBalloonFrame() {
       // (down: the next flight starts afresh)
       if (u.landing) { if (u.balloon && (u.alt || 0) < 0.1) { u.balloon = null; u.balloonWant = 0; } return; }
       const now = performance.now() / 1000, P = state.botPos;
+      const T = state.targetPos;
+      // (the goal is where driveVehicle sends it: a target well away from here that is neither its own drift
+      // point nor its landing spot; while it lifts off the target is the launch spot itself)
+      const mine = B0 => B0 && T && ((B0.carrot && Math.hypot(T.x - B0.carrot.x, T.z - B0.carrot.z) < 0.5) || (B0.landingAt && Math.hypot(T.x - B0.landingAt.x, T.z - B0.landingAt.z) < 0.5));
+      if (u.balloon && T && !mine(u.balloon) && Math.hypot(T.x - u.balloon.goal.x, T.z - u.balloon.goal.z) > 0.5 && Math.hypot(T.x - P.x, T.z - P.z) > 8) u.balloon = null;
       if (!u.balloon) {
-        if ((u.alt || 0) < 2 || !state.targetPos) return;
-        u.balloon = { goal: { ...state.targetPos }, t0: now, best: Infinity, bestAt: now, speed0: state.ridingSpeed, at: 0 };
+        if ((u.alt || 0) < 2 || !T || Math.hypot(T.x - P.x, T.z - P.z) < 8) return;
+        u.balloon = { goal: { ...T }, t0: now, best: Infinity, bestAt: now, speed0: state.ridingSpeed, at: 0 };
         flyNote('balloon-up', { goal: [+u.balloon.goal.x.toFixed(1), +u.balloon.goal.z.toFixed(1)], wind: +(flyWindAt(0).s).toFixed(2) });
       }
       const B = u.balloon;
@@ -512,7 +517,8 @@ function flyBalloonFrame() {
       // drift: with the wind at the height it is at now, at the wind's speed
       const w = flyWindAt(u.alt || 0);
       state.ridingSpeed = 0.35 + 1.6 * w.s;
-      state.targetPos = { x: Math.round((P.x + w.dx * 14) / 2) * 2, z: Math.round((P.z + w.dz * 14) / 2) * 2 };
+      B.carrot = { x: Math.round((P.x + w.dx * 14) / 2) * 2, z: Math.round((P.z + w.dz * 14) / 2) * 2 };
+      state.targetPos = { ...B.carrot };
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(flyBalloonFrame);
 

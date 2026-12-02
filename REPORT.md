@@ -75,3 +75,14 @@
   offices, Pacific Motors) were textured with a stained wall photo (concrete_wall_003) that read as mud from above; they now
   use a light gravel-ballast roof (gravel_embedded_concrete, CC0, already in the repo). 0 page errors.
   Not done vs C-103: equipment yard contents, honeywagon/trailer parking, Stage 1 and 3 detail.
+
+## 2026-12-02 — full scale (agent/la 2823f96)
+- Hollywood Blvd street fixes (shots/sheets/hollywood/looks-street3-high-hollywood-row.png, looks-street2-high-hollywood-west.png):
+  real palms (15-22 m, ringed tapered curved trunks, leafleted arching fronds, dead-frond skirt; ~12 m apart; none in front of
+  a shop's centre bay so the signs stay in sight), chaparral clumps + dry grass on the hills (replacing faceted boulders),
+  sidewalk slab joints and kerb lines, Walk of Fame paver grid with two full rows of 0.9 m stars, tyre-worn lanes and asphalt
+  patches, real-size lamps/signals/benches/bins (they were ~0.6x), promenade planters, benches, bins, bike racks, signs.
+- Full walk-through audit at full scale (all 19 activities): 2 hits at one spot (a coaster support on the walk to the wheel;
+  the grip store over a sidewalk was found and fixed just before) -> fixed; wheel + arcade re-run: 0 walk-throughs; 0 page errors.
+- Known: paving still reads mid-grey in daylight; other districts keep their old building sizes inside the full-scale map
+  until their turn (owner approval of Hollywood first).

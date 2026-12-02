@@ -1,0 +1,26 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+32s teleport true
+35s activities stroll shop:sunsetThreads shop:brightByte shop:casaLuz shop:starLane shop:motors motors:lounge shop:pacificSurf shop:beachGear shop:bikeRental coast:wheel coast:arcade coast:foodStalls coast:iceCream coast:bikeRental studio:act city:cafe city:bank city:park
+119s stroll {"ok":true,"s":82.804} carry false
+254s shop:sunsetThreads {"ok":true,"s":133.457} carry false
+391s shop:brightByte {"ok":true,"s":135.517} carry false
+539s shop:casaLuz {"ok":true,"s":147.038} carry false
+674s shop:starLane {"ok":true,"s":134.505} carry false
+802s shop:motors {"ok":true,"s":126.721} carry false
+831s motors:lounge {"ok":true,"s":27.489} carry false
+961s shop:pacificSurf {"ok":true,"s":128.956} carry false
+1038s shop:beachGear {"ok":true,"s":75.342} carry false
+1128s shop:bikeRental {"ok":true,"s":88.764} carry false
+1346s coast:wheel {"ok":true,"s":217.489} carry false
+1487s coast:arcade {"ok":true,"s":139.531} carry false
+1598s coast:foodStalls {"ok":true,"s":110.179} carry false
+1712s coast:iceCream {"ok":true,"s":113.215} carry false
+1878s coast:bikeRental {"ok":true,"s":164.813} carry false
+2451s studio:act {"ok":true,"s":571.811} carry false
+2569s city:cafe {"ok":true,"s":117.108} carry false
+2645s city:bank {"ok":true,"s":74.334} carry false
+2783s city:park {"ok":true,"s":137.463} carry false
+2784s segments 352 solids 728 walk-throughs 2
+2784s    coast:wheel 1 [{"act":"coast:wheel","at":[-347,16],"h":0.5,"mat":"f1f2f4","seg":[[-339.1,15.7],[-362.4,15.7]]}]
+2784s    coast:arcade 1 [{"act":"coast:arcade","at":[-347,16],"h":0.5,"mat":"f1f2f4","seg":[[-362.4,15.7],[-339.1,15.7]]}]
+2784s errors 0 []

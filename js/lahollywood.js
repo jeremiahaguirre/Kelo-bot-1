@@ -127,7 +127,8 @@ function laBuildSunsetThreads(W, lot) {
       for (let x = HW / 2 + laM(0.6) + laM(2.0); x + laM(2.0) <= Wd / 2 - laM(1.0); x += laM(4.6)) { wing.push({ kind: 'win', c: x, w: laM(4.0) }); wing.push({ kind: 'win', c: -x, w: laM(4.0) }); }
       const bays = hero.concat(wing);
       laFrontWall(front, Wd, FH, bays.map(b => b.kind === 'door' ? { x0: b.c - b.w / 2, x1: b.c + b.w / 2, y0: 0, y1: laM(2.8) } : { x0: b.c - b.w / 2, x1: b.c + b.w / 2, y0: laM(0.5), y1: laM(3.4), glass: true }), maroon);
-      laBox(front, Wd, laM(0.5), laM(0.12), maroonDark, 0, laM(0.25), laM(0.06));
+      // (the plinth stops either side of the door)
+      [-1, 1].forEach(sd => laBox(front, Wd / 2 - laM(1.3), laM(0.5), laM(0.12), maroonDark, sd * (Wd / 4 + laM(0.65)), laM(0.25), laM(0.06)));
       bays.forEach(b => {
         const a = b.c - b.w / 2, c = b.c + b.w / 2, top = b.kind === 'door' ? laM(2.8) : laM(3.4);
         [a, c].forEach(x => laBox(front, laM(0.1), top - (b.kind === 'door' ? 0 : laM(0.5)), laM(0.1), gold, x, b.kind === 'door' ? top / 2 : (top + laM(0.5)) / 2, laM(0.05)));
@@ -322,7 +323,8 @@ function laBuildCasaLuz(W, lot) {
       for (let x = HW / 2 + laM(1.0) + laM(1.6); x + laM(1.6) <= Wd / 2 - laM(1.2); x += laM(4.4)) { wing.push({ kind: 'win', c: x, w: laM(3.2) }); wing.push({ kind: 'win', c: -x, w: laM(3.2) }); }
       const bays = hero.concat(wing), spring = laM(2.4);
       laFrontWall(front, Wd, H, bays.map(b => b.kind === 'door' ? { x0: b.c - b.w / 2, x1: b.c + b.w / 2, y0: 0, y1: laM(2.4) } : { x0: b.c - b.w / 2, x1: b.c + b.w / 2, y0: laM(0.6), y1: spring, glass: true }), stucco);
-      laBox(front, Wd, laM(0.6), laM(0.1), terra, 0, laM(0.3), laM(0.05));
+      // (the tile base stops either side of the door)
+      [-1, 1].forEach(sd => laBox(front, Wd / 2 - laM(1.05), laM(0.6), laM(0.1), terra, sd * (Wd / 4 + laM(0.525)), laM(0.3), laM(0.05)));
       bays.forEach(b => { if (b.kind === 'win') laArchHead(front, b.c, spring, b.w / 2, terra, laMaterials().glass); });
       // wings: a terracotta coping and tiled roofs sloping back from it
       [-1, 1].forEach(sd => {

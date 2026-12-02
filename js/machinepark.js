@@ -124,7 +124,8 @@ function parkBody(v, m) {
 let parkObs = [], parkObsKey = '';
 function parkObstaclesFrame() {
       if (!state.vehicles || typeof worldObstacles === 'undefined' || typeof vehicleMeshes === 'undefined') return;
-      const list = state.vehicles.filter(v => PARK_HEAVY.has(v.kind) && v.id !== state.riding && vehicleMeshes[v.id]);
+      // (a machine on the tow chain, js/maintenance.js, moves every frame behind the one pulling it: not a parked obstacle)
+      const list = state.vehicles.filter(v => PARK_HEAVY.has(v.kind) && v.id !== state.riding && vehicleMeshes[v.id] && !(typeof maintTow !== 'undefined' && maintTow && maintTow.v.id === v.id));
       const key = list.map(v => `${v.id}:${v.x},${v.z},${v.rotY || 0}`).join('|') + '|' + state.riding;
       if (key === parkObsKey) return;
       parkObsKey = key;

@@ -482,3 +482,108 @@ if (typeof garageHallVisit === 'function') {
       try { return await maintOilBaseVisit(v, service, bay, job); } finally { maintPropsClear(); maintOilJob = null; if (typeof setCarriedObject === 'function') setCarriedObject(null); }
     };
 }
+
+// --- Towing a broken-down machine to the shop --------------------------------------------------------------
+// A machine that has broken down where it stands cannot drive to the shop. He brings another machine strong
+// enough to pull it (MAINT_TOWERS: the dozer first, then the dump truck, the excavator, the grader), parks it
+// in front, walks the chain over and hooks it on both ends (and a safety chain), drives it to the shop by the
+// road rules (js/driving.js), the broken machine following in its tracks the chain's length behind (it only ever
+// goes where the tow machine has just been), unhooks at the shop and leaves it there for the repair.
+const MAINT_TOWERS = ['dozer', 'truck', 'excavator', 'grader'];
+const MAINT_CHAIN = 3;   // units of chain between the two
+let maintTow = null;     // { tow, v, trail: [{x,z,s}], s, chain: Mesh, D }
+function maintTowerFor(v) {
+      const ok = o => o.id !== v.id && !o.broken && vehicleTypeFor(o.name) && vehicleTypeFor(o.name).mode === 'land';
+      for (const k of MAINT_TOWERS) { const o = (state.vehicles || []).find(x => x.kind === k && ok(x)); if (o) return o; }
+      return (state.vehicles || []).find(ok) || null;
+    }
+function maintTowFrame() {
+      const T = maintTow;
+      if (!T || !T.following) return;
+      const tm = vehicleMeshes[T.tow.id], vm = vehicleMeshes[T.v.id];
+      if (!tm || !vm) return;
+      // the tow machine's rear hitch: its middle, back half its length
+      const tb = parkBody(T.tow, tm), a = tm.rotation.y, fx = Math.cos(a), fz = -Math.sin(a);
+      const hx = tm.position.x + fx * (tb.cx - tb.len / 2), hz = tm.position.z + fz * (tb.cx - tb.len / 2);
+      const last = T.trail[T.trail.length - 1];
+      if (!last || Math.hypot(hx - last.x, hz - last.z) > 0.15) T.trail.push({ x: hx, z: hz, s: (last ? last.s + Math.hypot(hx - last.x, hz - last.z) : 0) });
+      // the towed one's front sits the chain's length back along the trail; it faces along the trail
+      const end = T.trail[T.trail.length - 1].s, want = end - MAINT_CHAIN;
+      let i = T.trail.length - 1;
+      while (i > 0 && T.trail[i - 1].s > want) i--;
+      const p = T.trail[Math.max(0, i - 1)], q = T.trail[i];
+      if (!p || !q || q.s - p.s < 1e-6 || want < 0) return;
+      const k = Math.max(0, Math.min(1, (want - p.s) / (q.s - p.s))), fxp = p.x + (q.x - p.x) * k, fzp = p.z + (q.z - p.z) * k;
+      const head = Math.atan2(q.x - p.x, q.z - p.z), rotY = head - Math.PI / 2, vb = parkBody(T.v, vm), cfx = Math.cos(rotY), cfz = -Math.sin(rotY);
+      // its own front at the chain's end: its middle is half its length behind that
+      const front = vb.cx + vb.len / 2;
+      T.v.x = fxp - cfx * front; T.v.z = fzp - cfz * front; T.v.rotY = rotY;
+      vm.position.x = T.v.x; vm.position.z = T.v.z; vm.rotation.y = rotY;
+      if (typeof vehicleGroundY === 'function') vm.position.y = vehicleGroundY(T.v);
+      // the chain between the hitch and its front
+      if (T.chain) { const mx = (hx + fxp) / 2, mz = (hz + fzp) / 2, L = Math.hypot(hx - fxp, hz - fzp); T.chain.position.set(mx, vm.position.y + 0.8, mz); T.chain.scale.set(1, Math.max(0.1, L), 1); T.chain.rotation.set(Math.PI / 2, Math.atan2(hx - fxp, hz - fzp), 0, 'YXZ'); }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(maintTowFrame);
+// While a machine is on the chain it is not an obstacle for the one pulling it (it is behind it, in its tracks)
+if (typeof drvOtherVehicles === 'function') {
+  const maintBaseOthers = drvOtherVehicles;
+  drvOtherVehicles = function (me) {
+      const list = maintBaseOthers(me);
+      return maintTow && maintTow.following ? list.filter(b => !(b.v && b.v.id === maintTow.v.id) && b.id !== maintTow.v.id) : list;
+    };
+}
+async function maintTowIn(v) {
+      if (!v || !v.broken) return 'not-broken';
+      const to = maintShopSpot(v);
+      const tow = maintTowerFor(v);
+      const plain = n => plainItem(n.name).toLowerCase();
+      if (!tow) {
+        state.speechBubble = `The ${plain(v)} has broken down and I have nothing to tow it with. I'll ask for a tow truck.`;
+        if (typeof addItemRequest === 'function') addItemRequest('A tow truck (or a lowboy trailer and tractor)', 'tool', `To bring the broken-down ${plain(v)} to the shop.`, 'Maintenance');
+        maintNote('tow-none', { id: v.id });
+        return 'no-tow';
+      }
+      const vm = vehicleMeshes[v.id], vb = parkBody(v, vm), a = v.rotY || 0, fx = Math.cos(a), fz = -Math.sin(a);
+      // 1. the tow machine in front of it, facing away (so the chain runs straight from its hitch)
+      const tb = parkBody(tow, vehicleMeshes[tow.id]);
+      const ahead = vb.cx + vb.len / 2 + MAINT_CHAIN + tb.len / 2 - tb.cx;
+      const spot = { x: v.x + fx * ahead, z: v.z + fz * ahead };
+      maintNote('tow-start', { id: v.id, tow: tow.id, spot: [+spot.x.toFixed(1), +spot.z.toFixed(1)] });
+      await driveVehicle(tow, spot, `Bringing the ${plain(tow)} to tow the ${plain(v)}`);
+      // 2. hook up: the chain from the tow machine's hitch to the broken one's tow point, then the safety chain
+      const hitch = { x: tow.x - Math.cos(tow.rotY || 0) * (tb.len / 2 - tb.cx + 0.6), z: tow.z + Math.sin(tow.rotY || 0) * (tb.len / 2 - tb.cx + 0.6) };
+      const eye = { x: v.x + fx * (vb.cx + vb.len / 2 + 0.6), z: v.z + fz * (vb.cx + vb.len / 2 + 0.6) };
+      const chainProp = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.05, 6, 12), new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.5, metalness: 0.8 }));
+      chainProp.name = 'tow chain'; chainProp.scale.set(1.001, 1.001, 1.001);
+      if (typeof setCarriedObject === 'function') setCarriedObject(chainProp);
+      state.moodTitle = 'Hooking up the tow chain';
+      state.targetPos = { ...hitch }; await waitForArrival(30000);
+      state.speechBubble = `Chain shackle on the ${plain(tow)}'s hitch, pin in, clip on.`;
+      await new Promise(r => setTimeout(r, 1500));
+      state.targetPos = { ...eye }; await waitForArrival(30000);
+      state.speechBubble = `Other end on the ${plain(v)}'s tow eye. Safety chain crossed under. Brakes off, it's in neutral.`;
+      await new Promise(r => setTimeout(r, 1800));
+      if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { placed: true });
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 6), new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.5, metalness: 0.8 }));
+      chain.name = 'tow chain'; scene.add(chain);
+      maintTow = { tow, v, trail: [], chain, following: true };
+      maintNote('hooked', { id: v.id, tow: tow.id });
+      let r;
+      try {
+        // 3. to the shop: the tow machine stops so the towed one ends at the shop spot
+        const dest = to ? { x: to.x, z: to.z } : null;
+        r = dest ? await driveVehicle(tow, dest, `Towing the ${plain(v)} to ${to.name}`) : null;
+      } finally {
+        maintTow.following = false;
+        if (chain.parent) chain.parent.remove(chain);
+        chain.geometry.dispose();
+        maintTow = null;
+        if (typeof renderVehicles3D === 'function') renderVehicles3D();
+      }
+      // 4. unhook at the shop; it waits there for its repair
+      state.targetPos = boardingSpot(v); await waitForArrival(30000);
+      state.speechBubble = `Unhooked. The ${plain(v)} is at ${to ? to.name : 'the shop'} for its repair.`;
+      v.broken.towed = true;
+      maintNote('towed-in', { id: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: to && [to.x, to.z] });
+      return 'towed';
+    }

@@ -205,15 +205,27 @@ function writeResults(file) {
     'Version 1.0.0 could not read its own memory marker');
   await saveScreenshot(launched.win, outputDir, '01-installed-1.0.0.png');
   await closeApp(launched.app);
-  record('installed-1.0.0', { exeVersion: exeProductVersion(oldVersionExe), userData: oldUserData, markerWritten: true });
+  const markerFile = path.join(oldUserData, 'kelo-memory', `${marker}.json`);
+  const beforeUpgradeDisk = { exists: fs.existsSync(markerFile), value: fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8') : null };
+  record('installed-1.0.0', { exeVersion: exeProductVersion(oldVersionExe), userData: oldUserData, markerWritten: true, markerFile, beforeUpgradeDisk });
 
   // 2. Install 1.1.0 over the same directory and prove app identity / userData survived.
   installNsis(currentInstaller, installDir);
+  const afterInstallDisk = { exists: fs.existsSync(markerFile), value: fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8') : null };
+  record('memory-file-after-1.1.0-install-before-launch', afterInstallDisk);
   const currentExe = path.join(installDir, 'Kelo-1 World.exe');
   assert(exeProductVersion(currentExe).startsWith('1.1.0'), 'The in-place installer did not replace 1.0.0 with 1.1.0');
   launched = await launchPackaged(currentExe);
   const newUserData = await launched.app.evaluate(({ app }) => app.getPath('userData'));
-  const recovered = await launched.win.evaluate(key => window.keloDesktop.memory.getItem(key), marker);
+  const memoryAccess = await launched.win.evaluate(key => ({
+    value: window.keloDesktop.memory.getItem(key),
+    keys: window.keloDesktop.memory.keys(),
+    usage: window.keloDesktop.memory.usage(),
+    href: location.href
+  }), marker);
+  const recovered = memoryAccess.value;
+  const afterLaunchDisk = { exists: fs.existsSync(markerFile), value: fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8') : null };
+  record('memory-diagnostic-after-1.1.0-launch', { oldUserData, newUserData, memoryAccess, afterLaunchDisk });
   assert(newUserData === oldUserData, 'userData path changed during the 1.0.0 -> 1.1.0 upgrade');
   assert(recovered === markerValue, 'The memory marker was not preserved by the 1.0.0 -> 1.1.0 upgrade');
   await saveScreenshot(launched.win, outputDir, '02-upgraded-1.1.0.png');

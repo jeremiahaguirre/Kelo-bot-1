@@ -235,6 +235,12 @@ void main() {
 		vec4 q = texture2D( tDiffuse, vUv + o );
 		if ( !keloBad( q ) ) { sum += q; n += 1.0; }
 	}
+	// (a clump of bad pixels: look one ring further out, on the diagonals two pixels away)
+	if ( n == 0.0 ) for ( int k = 0; k < 4; k++ ) {
+		vec2 o = vec2( k < 2 ? 2.0 : -2.0, ( k == 0 || k == 2 ) ? 2.0 : -2.0 ) * px;
+		vec4 q = texture2D( tDiffuse, vUv + o );
+		if ( !keloBad( q ) ) { sum += q; n += 1.0; }
+	}
 	gl_FragColor = n > 0.0 ? sum / n : vec4( 0.0, 0.0, 0.0, 1.0 );
 }`
 };

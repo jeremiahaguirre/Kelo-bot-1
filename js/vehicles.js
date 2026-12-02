@@ -503,6 +503,8 @@ async function driveVehicle(v, target, label) {
       }
       // A balloon in strong wind is blown off course and comes down in pieces (js/wind.js)
       if (typeof windWillCrash === 'function' && windWillCrash(v)) return crashInWind(v, target);
+      // (round the plants' one-way truck loop first, when the trip goes into, out of or about it: js/plantsite.js)
+      for (const wp of (typeof plantLoopWaypoints === 'function' ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
       state.targetPos = vehicleDestination(v, type, target);
       await waitForArrival(90000);
       if (air && mesh) {

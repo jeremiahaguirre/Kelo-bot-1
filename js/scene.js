@@ -1000,6 +1000,7 @@ function rangeSteps(a, b, step) {
 // The Workshop's pass over the range and its north yard: 1.5-unit cells (the island's own are 0.6),
 // so the cut slopes and the yard's edges look as they walk (getAnalyticalGroundHeight)
 let northPatchMesh = null;
+const northWorn = new THREE.Color(0x8a8070);
 function buildNorthPatch3D(material) {
       const P = NORTH_PATCH;
       northPatchMesh = groundGridMesh(rangeSteps(P.minX, P.maxX, P.cell), rangeSteps(P.minZ, P.maxZ, P.cell),
@@ -1009,6 +1010,12 @@ function buildNorthPatch3D(material) {
           outerLandColour(c, x, y, z);
           if (keloRoadColour(c, x, z)) return c;
           if (typeof inWorkshopSite === 'function' && inWorkshopSite(x, z) && y < 0.6) c.setHex(0x8a8070);
+          // (the worn ground feathers out into the grass, a ragged edge rather than a ruler line)
+          else if (typeof inWorkshopSite === 'function' && y < 1.2 && inWorkshopSite(x, z, -7)) {
+            const rag = 0.5 + 0.5 * Math.sin(x * 0.9 + z * 0.4) * Math.cos(z * 0.7 - x * 0.3);
+            const k = inWorkshopSite(x, z, -2.5) ? 0.7 : inWorkshopSite(x, z, -4.5) ? 0.45 : 0.2;
+            c.lerp(northWorn, Math.min(0.85, k * (0.6 + 0.8 * rag)));
+          }
           else if (y > 1.2 && typeof inWorkshopSite === 'function' && inWorkshopSite(x, z, -14)) c.lerp(outerRock, 0.6);
           return c;
         }, material);

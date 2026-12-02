@@ -43,8 +43,8 @@ function meadowGroundColour(c, x, z) {
       if (lush > 0.75) c.lerp(meadowClover, Math.min(0.45, (lush - 0.75) * 0.9));
       const f = Math.sin(x * 0.071 + 1.3) * Math.sin(z * 0.083 - 0.7) * Math.sin((x + z) * 0.029 + 0.5);
       if (f < 0.32) return c;
-      // (not near the island, whose own mesh has no flowers: the seam would show)
-      if (islandContains(x, z, -24)) return c;
+      // (not near the island, whose own mesh has no flowers: the seam would show; nor by the yards and works sites)
+      if (islandContains(x, z, -24) || inRectXZ(NORTH_PATCH, x, z, -14) || onReservedSite(x, z, 12)) return c;
       const k = Math.abs(Math.floor(x / 37) * 7 + Math.floor(z / 41) * 13) % meadowFlowerCols.length;
       return c.lerp(meadowFlowerCols[k], Math.min(0.42, (f - 0.32) * 1.6));
     }

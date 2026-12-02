@@ -161,7 +161,7 @@ function wnShed(o) {
         g.add(roof);
         roofs.push(roof);
         // narrow translucent rooflight strips running up each slope (one every other bay), and the ridge cap
-        const sky = new THREE.MeshStandardMaterial({ color: 0xaebbc6, roughness: 0.25, metalness: 0.1, transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95, side: THREE.DoubleSide });
+        const sky = new THREE.MeshStandardMaterial({ color: 0x95a3af, roughness: 0.25, metalness: 0.1, transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95, side: THREE.DoubleSide });
         const n = Math.max(2, Math.round(o.w / 9));
         for (let k = 0; k < n; k++) {
           const p = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.04, Math.hypot(hz, o.rise) * 0.62), sky);

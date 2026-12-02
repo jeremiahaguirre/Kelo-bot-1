@@ -928,6 +928,7 @@ function buildOuterLands3D() {
         }
         buildDistantForest(spots);
         buildMeadowTrees3D();   // (map 2026: broadleaf clumps on the open meadows, js/siteterrain.js)
+        if (typeof buildMeadowLife3D === 'function') buildMeadowLife3D();   // (shrubs, rocks, pastures, footpaths: js/meadowlife.js)
         return;
       }
       const pineMat = new THREE.MeshStandardMaterial({ color: 0x1f9a4b, roughness: 0.75 });

@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-01T02:36:47.199Z",
-  "runs": 57,
+  "updatedAt": "2026-12-02T03:03:10.375Z",
+  "runs": 58,
   "curiosities": [
-    "466L Electromagnetic Intelligence System"
+    "20th Space Surveillance Squadron"
   ],
   "entries": [
     {
@@ -2011,6 +2011,43 @@
       },
       "shapeFrom": "AGM-28 Hound Dog",
       "nextCuriosity": "466L Electromagnetic Intelligence System",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1796180590375",
+      "at": 1796180590375,
+      "brain": "procedural",
+      "topic": "466L Electromagnetic Intelligence System",
+      "title": "Dreaming of Lockheed AC-130",
+      "text": "Dear Diary, while nobody was around I looked up \"466L Electromagnetic Intelligence System\" and drifted from United States Space Surveillance Network to List of military electronics of the United States: A–G to Lockheed AC-130. The Lockheed AC-130 gunship is a heavily armed, long-endurance, ground-attack variant of the C-130 Hercules transport, fixed-wing aircraft. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "United States Space Surveillance Network",
+          "url": "https://en.wikipedia.org/wiki/United_States_Space_Surveillance_Network",
+          "extract": "The United States Space Surveillance Network (SSN) detects, tracks, identifies, and catalogs artificial objects orbiting Earth. Examples include satellites, abandoned launch vehicle stages, and other space debris. The SSN is the responsibility of United States Space Command and i"
+        },
+        {
+          "title": "List of military electronics of the United States: A–G",
+          "url": "https://en.wikipedia.org/wiki/List_of_military_electronics_of_the_United_States%3A_A%E2%80%93G",
+          "extract": "This subpage lists American military electronic instruments/systems along with brief descriptions. This stand-alone list specifically identifies electronic devices which are assigned designations (names) according to the Joint Electronics Type Designation System (JETDS) beginning"
+        },
+        {
+          "title": "Lockheed AC-130",
+          "url": "https://en.wikipedia.org/wiki/Lockheed_AC-130",
+          "extract": "The Lockheed AC-130 gunship is a heavily armed, long-endurance, ground-attack variant of the C-130 Hercules transport, fixed-wing aircraft. It carries a wide array of ground-attack weapons that are integrated with sensors, navigation, and fire-control systems. Since its large pro"
+        }
+      ],
+      "concept": {
+        "name": "Surveillance Lockheed Loop",
+        "emoji": "🌀",
+        "definition": "The idea that united states space surveillance network and lockheed ac-130 share a hidden pattern.",
+        "builtFrom": [
+          "United States Space Surveillance Network",
+          "Lockheed AC-130"
+        ]
+      },
+      "shapeFrom": "Lockheed AC-130",
+      "nextCuriosity": "20th Space Surveillance Squadron",
       "coreMemory": null
     }
   ]

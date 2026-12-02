@@ -1,0 +1,17 @@
+home-baseline {"geo":814,"tex":66,"progs":55,"sceneObjs":1999,"heapMB":65,"phase":"home","laWorld":false}
+trip1-in-LA {"geo":1401,"tex":147,"progs":85,"sceneObjs":3377,"heapMB":65,"phase":"la","laWorld":true}
+trip1-home {"geo":864,"tex":83,"progs":71,"sceneObjs":1999,"heapMB":65,"phase":"home","laWorld":false}
+  delta vs baseline: geo 50, tex 17, progs 16, sceneObjs 0, heapMB 0
+trip2-in-LA {"geo":1442,"tex":167,"progs":86,"sceneObjs":3377,"heapMB":65,"phase":"la","laWorld":true}
+trip2-home {"geo":877,"tex":85,"progs":72,"sceneObjs":1999,"heapMB":65,"phase":"home","laWorld":false}
+  delta vs baseline: geo 63, tex 19, progs 17, sceneObjs 0, heapMB 0
+trip3-in-LA {"geo":1456,"tex":168,"progs":86,"sceneObjs":3377,"heapMB":65,"phase":"la","laWorld":true}
+trip3-home {"geo":882,"tex":85,"progs":72,"sceneObjs":1999,"heapMB":65,"phase":"home","laWorld":false}
+  delta vs baseline: geo 68, tex 19, progs 17, sceneObjs 0, heapMB 0
+trip4-in-LA {"geo":1460,"tex":168,"progs":86,"sceneObjs":3377,"heapMB":65,"phase":"la","laWorld":true}
+trip4-home {"geo":884,"tex":85,"progs":72,"sceneObjs":1999,"heapMB":65,"phase":"home","laWorld":false}
+  delta vs baseline: geo 70, tex 19, progs 17, sceneObjs 0, heapMB 0
+trip5-in-LA {"geo":1455,"tex":158,"progs":86,"sceneObjs":3377,"heapMB":65,"phase":"la","laWorld":true}
+trip5-home {"geo":884,"tex":86,"progs":72,"sceneObjs":1999,"heapMB":65,"phase":"home","laWorld":false}
+  delta vs baseline: geo 70, tex 20, progs 17, sceneObjs 0, heapMB 0
+errors 0 []

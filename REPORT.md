@@ -26,3 +26,15 @@
 - Home activity card no longer shows home text in LA ("Found a Workshop" / dream summary): it now refreshes while he is away.
 - Gates on 498f0c8: node --check all js, no duplicate top-level names, npm run build:site passes (142 scripts).
 - Shots: shots/2026-12-02 (dsf 2), 8 districts × Low/Medium/High. Note: the 2026-12-02 shots were taken before the card fix, so they still show the stale home card.
+
+## 2026-12-02 (later) — on agent/la merged with main 5bc95a0 (map2026)
+- Merge of origin/main: no conflicts; node --check all js, no duplicate top-level names. Stand-in station removed: LA uses
+  railHomeStationInfo + railLinePoints only (guard: no station/line = no trip, laTripTeleport refuses).
+- Real trip on the home map's station (merged.js, dsf 2): locked = 0 LA objects; Valley Station (LA line), line 730 points;
+  to-station → ticket → waiting → boarding → riding-out → tunnel → LA; bought LA snow globe ($14, Star Lane); acting job
+  "Diner at Dawn" (+$380): 5000 → 5366; train home → home: LA world gone, 0 LA objects, camera layer mask 1, isBusy false,
+  snow globe + ticket stubs unpacked into his things; 0 page errors. Shots merged-arrive-LA / merged-back-home.
+- Full walk-through audit on 498f0c8: 1 (Star Lane exit diagonal) → fixed (exits keep to the aisle); 6 aisle shops × 2 runs: 0, 0 errors.
+- 5 round trips (rounds2.log): scene objects and JS heap back to baseline every time; textures +17..+20, geometries +50..+70,
+  programs +16..+17, flattening from trip 4. Found and fixed a real leak first: each crowd clone's skeleton bone texture
+  (8x8 DataTexture) was never disposed, +26 textures per trip (textures were +238 after 5 trips before the fix).

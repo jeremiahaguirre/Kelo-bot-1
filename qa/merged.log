@@ -1,0 +1,25 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+31s locked {"unlocked":false,"laObjects":0,"station":false}
+33s station {"own":true,"name":"Valley Station (LA line)","line":730,"entrance":{"x":121.30799999999999,"z":-4.800000000000001}}
+36s phase to-station
+160s phase ticket
+200s phase waiting
+249s phase boarding
+279s phase riding-out
+392s phase tunnel-out
+414s phase arriving-la
+448s phase la
+448s reached LA true
+shot /tmp/claude-0/-home-user-Kelo-bot-1/06ca9d33-646a-5dad-8e57-1614bb0a2557/scratchpad/qa/shots/merged-arrive-LA.png
+453s before {"bal":5000,"bag":0,"roles":0,"unstored":1}
+576s shop {"ok":true,"item":"LA snow globe"}
+1071s acting {"ok":true}
+1072s after shop+acting {"bal":5366,"bag":["LA snow globe"],"roles":["Diner at Dawn"]}
+1072s phase leaving-la
+1210s phase riding-back
+1227s phase arriving
+1510s phase home
+1510s home true
+shot /tmp/claude-0/-home-user-Kelo-bot-1/06ca9d33-646a-5dad-8e57-1614bb0a2557/scratchpad/qa/shots/merged-back-home.png
+1517s at home {"laWorld":false,"laObjects":0,"bag":0,"unstoredTail":["Stack of Valley–LA train ticket stubs","LA snow globe"],"busy":false,"camLayers":1}
+1517s errors 0 []

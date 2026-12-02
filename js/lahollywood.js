@@ -55,6 +55,39 @@ function laDisplayTable(g, x, z, w, d, top, cols, y = 0.85) {
       for (let i = 0; i < 6; i++) laBox(g, w / 4, 0.12, d / 3.2, cols[i % cols.length], x - w / 2 + w / 8 + (i % 3) * w / 3.2, y + 0.1, z + (i < 3 ? -d / 4 : d / 4), { shadow: false });
     }
 
+// The side bays either side of a shop's front (sheet A-101: each storefront has bays beside its main front, so the
+// boulevard reads as one continuous row): closed wings on the rest of the lot, in the shop's own materials, a lit
+// display window, plinth, cornice and a small awning. Outside the shop (not enterable), behind the sidewalk.
+function laShopWings(W, lot, Wd, D, o) {
+      const ww = (lot.w - Wd) / 2 - 0.5;
+      if (ww < 2.5) return;
+      const g = new THREE.Group(); g.name = 'la-shop-wings';
+      const H = o.h, Dw = Math.min(D - 2, lot.d - 1), z1 = lot.z1 - 0.3;
+      const win = laWingWindowMat();
+      [-1, 1].forEach(sd => {
+        const cx = lot.cx + sd * (Wd / 2 + 0.25 + ww / 2);
+        laBox(g, ww, H, Dw, o.wall, cx, H / 2, z1 - Dw / 2);
+        laBox(g, ww + 0.1, 0.6, 0.25, o.trim, cx, 0.3, z1 + 0.1);
+        laBox(g, ww - 1.6, 3.2, 0.08, win, cx, 2.5, z1 + 0.05, { shadow: false });
+        [[ww - 1.2, 0.18, 0, 4.2], [ww - 1.2, 0.18, 0, 0.82]].forEach(([w, h, x, y]) => laBox(g, w, h, 0.2, o.trim, cx + x, y, z1 + 0.1));
+        [-1, 1].forEach(e => laBox(g, 0.18, 3.6, 0.2, o.trim, cx + e * (ww / 2 - 0.6), 2.5, z1 + 0.1));
+        laBox(g, ww + 0.3, 0.4, 0.6, o.trim, cx, H - 0.2, z1 + 0.15);
+        if (o.awning) laBox(g, ww - 1.0, 0.08, 1.3, o.awning, cx, 4.7, z1 + 0.6, { rx: 0.32, shadow: false });
+        if (o.extra) o.extra(g, cx, z1, ww, H);
+      });
+      laMergeStatic(g);
+      W.group.add(g);
+    }
+// The wings' display glass: a warm lit shop window, glowing a little more after dark
+let laWingWin = null;
+function laWingWindowMat() {
+      if (!laWingWin || laWingWin.userData.disposed) {
+        laWingWin = new THREE.MeshStandardMaterial({ color: 0x66727e, roughness: 0.2, metalness: 0.2, emissive: 0xffe0b0, emissiveIntensity: 0.4 });
+        laWingWin.addEventListener('dispose', () => { laWingWin.userData.disposed = true; });
+      }
+      return laWingWin;
+    }
+
 // --- Sunset Threads -------------------------------------------------------------------------------------
 function laBuildSunsetThreads(W, lot) {
       const M = laMaterials(), Wd = LA_SHOP_W, D = LA_SHOP_D, H = 9.6, GF = 5.6;
@@ -111,6 +144,7 @@ function laBuildSunsetThreads(W, lot) {
       laBox(inner, 10, 3.4, 0.15, maroonDark, -9, 1.7, -15.6);
       const st = laSignPlane('STOCK', 1.6, 0.4, { bg: '#4a1220', fg: '#c9a14a' }); st.position.set(-9, 2.9, -15.5); inner.add(st);
       laMergeStatic(g);
+      laShopWings(W, lot, Wd, D, { h: H * 0.82, wall: maroon, trim: gold, awning: cream });
       return {
         id: 'sunsetThreads', name: 'Sunset Threads', g, door: { x: 0, z: 0.8 }, entryIn: { x: 0, z: -2.6 },
         counter: { x: -2.6, z: -12.9, faceY: Math.PI },
@@ -174,6 +208,7 @@ function laBuildBrightByte(W, lot) {
       laBox(inner, Wd - 1.2, 3.6, 0.15, steel, 0, 1.8, -15.6);
       const rd = laSignPlane('REPAIR DESK · DEMO COUNTER', 5, 0.5, { bg: '#111827', fg: '#7dd3fc' }); rd.position.set(0, 3.0, -15.5); inner.add(rd);
       laMergeStatic(g);
+      laShopWings(W, lot, Wd, D, { h: H * 0.7, wall: steel, trim: alu });
       return {
         id: 'brightByte', name: 'Bright Byte', g, door: { x: 0, z: 0.8 }, entryIn: { x: 0, z: -2.4 },
         counter: { x: 9.5, z: -4.0, faceY: Math.PI },
@@ -242,6 +277,7 @@ function laBuildCasaLuz(W, lot) {
       laCounter(inner, 7.0, -15.0, 3.4, 1.0, 0, wood, terra);
       laBox(inner, Wd - 1.2, 3.4, 0.15, stucco, 0, 1.7, -16.4);
       laMergeStatic(g);
+      laShopWings(W, lot, Wd, D, { h: H * 0.85, wall: stucco, trim: terra, awning: terra });
       return {
         id: 'casaLuz', name: 'Casa Luz', g, door: { x: 0, z: 0.8 }, entryIn: { x: 0, z: -2.4 },
         counter: { x: 7.0, z: -13.6, faceY: Math.PI },
@@ -303,6 +339,7 @@ function laBuildStarLane(W, lot) {
       [-3.6, 0, 3.6].forEach(x => laCounter(inner, x, -14.6, 2.6, 0.8, 0, blue, white));
       laBox(inner, Wd - 1.2, 3.4, 0.15, blue, 0, 1.7, -16.2);
       laMergeStatic(g);
+      laShopWings(W, lot, Wd, D, { h: H * 0.85, wall: blue, trim: white, extra: (g2, cx, z1, ww, h) => { [-0.3, 0.3].forEach(f => { const st = new THREE.Mesh(new THREE.ExtrudeGeometry(starShape, { depth: 0.06, bevelEnabled: false }), starM); st.position.set(cx + f * ww, h - 1.4, z1 + 0.12); g2.add(st); }); } });
       return {
         id: 'starLane', name: 'Star Lane Souvenirs', g, door: { x: 0, z: 0.8 }, entryIn: { x: 0, z: -2.6 }, crossZ: -4.5,
         counter: { x: 0, z: -13.2, faceY: Math.PI },

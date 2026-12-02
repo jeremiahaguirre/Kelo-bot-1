@@ -83,6 +83,21 @@ let bundledFiles = [];
   log(`bundled ${b.files.length} scripts (${(b.rawBytes / 1048576).toFixed(2)} MB) into js/${b.fileName} (${(b.bytes / 1048576).toFixed(2)} MB) + source map`);
 }
 
+// --- 3b. The service worker (web only: js/swreg.js registers it over https) ------------------------
+// Cached at install: the page and what its first frame needs (the scripts, styles and the icon); the
+// rest is cached as it is used. The cache is named after the build, so a new build replaces it.
+{
+  let html = readFileSync(join(OUT, 'index.html'), 'utf8');
+  const shell = ['./', './index.html', ...[...html.matchAll(/<(?:script|link)[^>]+(?:src|href)="(\.\/[^"]+)"/g)].map(m => m[1]).filter(u => !/^\.\/(index\.html)?$/.test(u))];
+  const unique = [...new Set(shell)].filter(u => u === './' || existsSync(join(OUT, u.slice(2))));
+  const version = shortHash(Buffer.from(unique.map(u => u === './' ? '' : readFileSync(join(OUT, u.slice(2)))).join('|') + readFileSync(join(ROOT, 'scripts', 'sw-template.js'), 'utf8')));
+  const sw = readFileSync(join(ROOT, 'scripts', 'sw-template.js'), 'utf8').replace('__KELO_VERSION__', version).replace('__KELO_SHELL__', JSON.stringify(unique));
+  writeFileSync(join(OUT, 'sw.js'), sw);
+  html = swap(html, '</head>', `  <meta name="kelo-sw" content="./sw.js" />\n</head>`, 'index.html');
+  writeFileSync(join(OUT, 'index.html'), html);
+  log(`service worker sw.js (build ${version}, ${unique.length} files cached at install)`);
+}
+
 // --- 4. shop.html: the same styles (its one script, js/shop.js, stays as it is) -----------------
 if (existsSync(join(OUT, 'shop.html'))) {
   const page = 'shop.html';

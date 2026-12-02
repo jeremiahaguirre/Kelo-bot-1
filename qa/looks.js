@@ -11,9 +11,9 @@ const GFX = process.env.GFX || 'high', TAG = process.env.TAG || 'before', ONLY =
   const V = await page.evaluate(() => {
     const S = laSheet, z0 = S(0, 395).z;
     return {
-      'hollywood-west': [[-22, 4.5, z0 - 2], [-22, 5, z0 - 26]],
-      'hollywood-east': [[72, 4.5, z0 - 2], [72, 5, z0 - 26]],
-      'hollywood-row': [[26, 16, z0 + 22], [26, 4, z0 - 26]],
+      'hollywood-west': [[laLot('sunsetThreads').x1 + 3, 6, laLot('sunsetThreads').z1 + 34], [laLot('sunsetThreads').x1 + 3, 6, laLot('sunsetThreads').z1]],
+      'hollywood-east': [[laLot('casaLuz').x1 + 3, 6, laLot('casaLuz').z1 + 34], [laLot('casaLuz').x1 + 3, 6, laLot('casaLuz').z1]],
+      'hollywood-row': [[0, 40, z0 + 40], [0, 6, laLot('casaLuz').z1 - 10]],
       'studio-backlot-north': [[-11.5, 3.2, -18], [-11.5, 4.5, -42]],
       'studio-backlot-south': [[-11.5, 3.2, -34], [-11.5, 4.5, -9.7]],
       'studio-overview': [[laLot('studioNorth').cx, 40, laLot('studioNorth').z1 + 45], [laLot('studioNorth').cx, 2, laLot('studioNorth').cz]]

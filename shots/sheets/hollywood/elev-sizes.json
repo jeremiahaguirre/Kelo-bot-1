@@ -1,0 +1,30 @@
+{
+ "sunsetThreads": {
+  "width": 50.5,
+  "height": 9.5,
+  "depth": 25.2,
+  "lotW": 50.7,
+  "lotD": 24.2
+ },
+ "brightByte": {
+  "width": 50.5,
+  "height": 11.1,
+  "depth": 25,
+  "lotW": 50.7,
+  "lotD": 24.2
+ },
+ "casaLuz": {
+  "width": 50.5,
+  "height": 11.3,
+  "depth": 24.6,
+  "lotW": 50.7,
+  "lotD": 24.2
+ },
+ "starLane": {
+  "width": 57,
+  "height": 13.2,
+  "depth": 25,
+  "lotW": 57.2,
+  "lotD": 24.2
+ }
+}

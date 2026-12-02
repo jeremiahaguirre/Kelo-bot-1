@@ -508,12 +508,15 @@ function flyBalloonFrame() {
       // (the clock for 'blown away' starts once it is up at the height it chose)
       if (!B.up) { if ((u.alt || 0) >= (u.balloonWant || CRUISE_ALTITUDE.balloon) - 1) { B.up = true; B.bestAt = now; B.best = d; } else B.bestAt = now; }
       if (d < B.best - 0.5) { B.best = d; B.bestAt = now; }
-      // time to come down: close, or blown away for a while, or long enough up
-      if (d < 6 || now - B.bestAt > 12 || now - B.t0 > FLY_BALLOON_MAX_S) {
+      // time to come down: close, or blown away for a while, or long enough up, or the wind would take it out
+      // over the water or off the map (a balloon cannot come back against the wind: it lands while over land)
+      const wn = flyWindAt(u.alt || 0), ax = P.x + wn.dx * 20, az = P.z + wn.dz * 20, Bd = FLY_BOUNDS();
+      const shore = B.up && (getAnalyticalGroundHeight(ax, az) < WATER_LEVEL + 0.08 || ax < Bd.x0 || ax > Bd.x1 || az < Bd.z0 || az > Bd.z1);
+      if (d < 6 || shore || now - B.bestAt > 12 || now - B.t0 > FLY_BALLOON_MAX_S) {
         const spot = flyLandingNear(P, 'balloon') || { x: P.x, z: P.z };
         B.landingAt = spot; state.targetPos = { ...spot }; state.ridingSpeed = B.speed0;
         u.balloonWant = 0;
-        flyNote('balloon-down', { why: d < 6 ? 'there' : now - B.t0 > FLY_BALLOON_MAX_S ? 'long enough' : 'blown away', at: [+P.x.toFixed(1), +P.z.toFixed(1)], to: spot, goalOff: +d.toFixed(1) });
+        flyNote('balloon-down', { why: d < 6 ? 'there' : shore ? 'water or edge ahead' : now - B.t0 > FLY_BALLOON_MAX_S ? 'long enough' : 'blown away', at: [+P.x.toFixed(1), +P.z.toFixed(1)], to: spot, goalOff: +d.toFixed(1) });
         return;
       }
       // the height whose wind points most toward the goal

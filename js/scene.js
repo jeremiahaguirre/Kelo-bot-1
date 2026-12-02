@@ -804,7 +804,10 @@ function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = f
         uv[i * 2] = x / 20; uv[i * 2 + 1] = z / 20;
         i++;
       }
-      const drop = step * 0.5 + 0.6;
+      // (deep enough to close any crack to a neighbour of another level: more on hilly edges)
+      let eLo = Infinity, eHi = -Infinity;
+      border.forEach(k => { const y = pos[k * 3 + 1]; if (y < eLo) eLo = y; if (y > eHi) eHi = y; });
+      const drop = Math.min(30, step * 0.5 + 0.6 + 0.35 * (eHi - eLo));
       border.forEach((k, j) => {
         const o = n + j;
         pos[o * 3] = pos[k * 3]; pos[o * 3 + 1] = pos[k * 3 + 1] - drop; pos[o * 3 + 2] = pos[k * 3 + 2];

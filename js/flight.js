@@ -92,7 +92,8 @@ function flySolids() {
           for (let n = 0; n < o.count; n++) {
             o.getMatrixAt(n, mat); mat.premultiply(o.matrixWorld);
             ib.copy(o.geometry.boundingBox).applyMatrix4(mat);
-            if (ib.isEmpty() || ib.max.x - ib.min.x > 60 || ib.max.z - ib.min.z > 60) continue;
+            // (grass, flowers, small stones: under 1.5 units tall they are no obstacle to fly over or set down on)
+            if (ib.isEmpty() || ib.max.x - ib.min.x > 60 || ib.max.z - ib.min.z > 60 || ib.max.y - ib.min.y < 1.5) continue;
             binAdd(flyBoxes, ib.min.x, ib.max.x, ib.min.z, ib.max.z, { x0: ib.min.x, x1: ib.max.x, z0: ib.min.z, z1: ib.max.z, top: ib.max.y });
           }
           continue;

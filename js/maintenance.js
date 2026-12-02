@@ -330,3 +330,39 @@ if (typeof sendRoadworkList === 'function') {
       return entry;
     };
 }
+
+// --- Into the garage hall: transport pose (measured against the hall door 5.8 x 6.2) -----------------------
+// At rest the excavator's boom stands 6.95 high and the grader's moldboard is 6.44 wide: through the hall door
+// (5.8 wide, 6.2 high) they go the way an operator takes them in, the excavator with its boom down and bucket
+// curled (5.51 high), the grader with its moldboard swung round (4.21 wide); back to work pose afterwards
+const MAINT_TRANSPORT_POSE = {
+  excavator: { boom: 0.35, stick: -2.5, bucket: 1.7 },
+  grader: { bladeYaw: 1.0 }
+};
+function maintTransportPose(v, on) {
+      const m = vehicleMeshes[v.id], u = m && m.userData, P = MAINT_TRANSPORT_POSE[v.kind];
+      if (!u || !P) return;
+      if (on) {
+        if (u.transportSaved) return;
+        u.transportSaved = { boom: u.boom && u.boom.rotation.z, stick: u.stick && u.stick.rotation.z, bucket: u.bucket && u.bucket.rotation.z, bladeYaw: u.blade && u.blade.rotation.y };
+        if (P.boom !== undefined && u.boom) u.boom.rotation.z = P.boom;
+        if (P.stick !== undefined && u.stick) u.stick.rotation.z = P.stick;
+        if (P.bucket !== undefined && u.bucket) u.bucket.rotation.z = P.bucket;
+        if (P.bladeYaw !== undefined && u.blade) u.blade.rotation.y = P.bladeYaw;
+        maintNote('transport-pose', { id: v.id, kind: v.kind });
+      } else if (u.transportSaved) {
+        const S = u.transportSaved;
+        if (u.boom && S.boom !== undefined) u.boom.rotation.z = S.boom;
+        if (u.stick && S.stick !== undefined) u.stick.rotation.z = S.stick;
+        if (u.bucket && S.bucket !== undefined) u.bucket.rotation.z = S.bucket;
+        if (u.blade && S.bladeYaw !== undefined) u.blade.rotation.y = S.bladeYaw;
+        u.transportSaved = null;
+      }
+    }
+if (typeof garageHallVisit === 'function') {
+  const maintBaseHallVisit = garageHallVisit;
+  garageHallVisit = async function (v, service, bay, job) {
+      maintTransportPose(v, true);
+      try { return await maintBaseHallVisit(v, service, bay, job); } finally { maintTransportPose(v, false); }
+    };
+}

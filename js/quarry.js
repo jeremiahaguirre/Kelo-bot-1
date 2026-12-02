@@ -118,7 +118,7 @@ function quarryMats() {
       if (quarryMats.m) return quarryMats.m;
       const std = (color, rough = 0.7, metal = 0.2) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
       quarryMats.m = { yellow: std(0xe0a526, 0.55, 0.35), steel: std(0x6b7280, 0.5, 0.6), dark: std(0x2a2d31, 0.6, 0.4), belt: std(0x1f2124, 0.9, 0.1),
-        stake: std(0xf97316, 0.6, 0), cabin: std(0xe5e7eb, 0.6, 0.1), concrete: std(0x9ca3af, 0.9, 0), glass: std(0x9ec5e8, 0.15, 0.3),
+        stake: std(0xf97316, 0.6, 0), cabin: std(0xc9ccd0, 0.7, 0.1), concrete: std(0x9ca3af, 0.9, 0), glass: std(0x9ec5e8, 0.15, 0.3),
         aggregate: std(0x8d877c, 0.95, 0), gravel: std(0xa39a8c, 0.95, 0), fines: std(0xb8ab94, 0.95, 0) };
       return quarryMats.m;
     }

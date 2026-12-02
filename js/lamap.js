@@ -3,7 +3,7 @@
 // Laid out from the owner's sheet C-102 (docs/design/la/la-whole-map-C102-FINAL.jpg on design/map-plan):
 // a sheet point (px, py) in its 2000 x 1493 picture is LA-local (x, z) = ((px - 1000) * LA_K, (py - 746) * LA_K),
 // north up the sheet is -z. LA_K is the sheet's own scale bar (real size): about 832 x 621 units (520 x 388 m).
-// walk end to end. LA-local is offset by LA_ORIGIN (js/latrip.js) in the world.
+// LA-local is offset by LA_ORIGIN (js/latrip.js) in the world.
 //
 // laBuildWorld() returns { group, floors, ground(x, z), bounds, station, line, ... }:
 //   floors   invisible walkable surfaces (platforms, hall floors, shop floors) for his feet

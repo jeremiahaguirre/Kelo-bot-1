@@ -351,7 +351,7 @@ if (typeof airAltitude === 'function') {
       const u = m.userData;
       if (u.fixedWing) return flyBaseAltitude(m, v, t);
       const balloon = /balloon/i.test(v.name), cruise = balloon ? CRUISE_ALTITUDE.balloon : CRUISE_ALTITUDE.helicopter;
-      const want = u.landing ? 0 : Math.max(cruise, state.riding === v.id ? flyNeed(v).ahead : 0);
+      const want = u.landing ? 0 : Math.max(cruise, state.riding === v.id ? flyNeed(v).ahead : 0, balloon && u.balloonWant ? u.balloonWant : 0);
       u.flyWant = want;
       const rate = balloon ? 1.6 : 3.2;
       const shown = airAltSteps(u, h => { const alt = u.alt || 0; u.alt = alt < want ? Math.min(want, alt + rate * h) : Math.max(want, alt - rate * 0.8 * h); });
@@ -464,6 +464,57 @@ if (typeof waitForAltitude === 'function') {
       }
     };
 }
+
+// --- The balloon goes where the wind takes it ---------------------------------------------------------
+// A balloon cannot steer: it drifts with the wind at its height. The wind veers (turns clockwise) and
+// strengthens with height (flyWindAt), so he steers by choosing the height whose wind blows most toward
+// where he wants to go (never lower than the flight level over what is below, never higher than
+// FLY_BALLOON_TOP above it). He comes down at the nearest spot that passes the landing check when he is
+// close, when the wind keeps carrying him away, or when the flight has gone on long enough.
+const FLY_BALLOON_TOP = 24, FLY_BALLOON_MAX_S = 70;
+function flyWindAt(h) {
+      const w = typeof windNow === 'function' ? windNow() : { angle: 0, strength: 0.3 };
+      const a = w.angle + h * 0.035, s = Math.min(1, (w.strength || 0) * (0.6 + h / 40));
+      return { dx: Math.cos(a), dz: Math.sin(a), s, a };
+    }
+function flyBalloonFrame() {
+      if (!state.riding || state.ridingMode !== 'air') return;
+      const v = (state.vehicles || []).find(o => o.id === state.riding);
+      if (flyKindOf(v) !== 'balloon') return;
+      const m = vehicleMeshes[v.id], u = m && m.userData;
+      if (!u) return;
+      // (down: the next flight starts afresh)
+      if (u.landing) { if (u.balloon && (u.alt || 0) < 0.1) { u.balloon = null; u.balloonWant = 0; } return; }
+      const now = performance.now() / 1000, P = state.botPos;
+      if (!u.balloon) {
+        if ((u.alt || 0) < 2 || !state.targetPos) return;
+        u.balloon = { goal: { ...state.targetPos }, t0: now, best: Infinity, bestAt: now, speed0: state.ridingSpeed, at: 0 };
+        flyNote('balloon-up', { goal: [+u.balloon.goal.x.toFixed(1), +u.balloon.goal.z.toFixed(1)], wind: +(flyWindAt(0).s).toFixed(2) });
+      }
+      const B = u.balloon;
+      if (B.landingAt || now - B.at < 1) return;
+      B.at = now;
+      const gx = B.goal.x - P.x, gz = B.goal.z - P.z, d = Math.hypot(gx, gz);
+      if (d < B.best - 0.5) { B.best = d; B.bestAt = now; }
+      // time to come down: close, or blown away for a while, or long enough up
+      if (d < 6 || now - B.bestAt > 12 || now - B.t0 > FLY_BALLOON_MAX_S) {
+        const spot = flyLandingNear(P, 'balloon') || { x: P.x, z: P.z };
+        B.landingAt = spot; state.targetPos = { ...spot }; state.ridingSpeed = B.speed0;
+        u.balloonWant = 0;
+        flyNote('balloon-down', { why: d < 6 ? 'there' : now - B.t0 > FLY_BALLOON_MAX_S ? 'long enough' : 'blown away', at: [+P.x.toFixed(1), +P.z.toFixed(1)], to: spot, goalOff: +d.toFixed(1) });
+        return;
+      }
+      // the height whose wind points most toward the goal
+      const base = Math.max(CRUISE_ALTITUDE.balloon, flyNeed(v).ready === false ? 0 : flyNeed(v).ahead);
+      let bestH = base, bestS = -2;
+      for (let h = base; h <= base + FLY_BALLOON_TOP; h += 3) { const w = flyWindAt(h), sc = (w.dx * gx + w.dz * gz) / (d || 1); if (sc > bestS + 0.02) { bestS = sc; bestH = h; } }
+      u.balloonWant = bestH;
+      // drift: with the wind at the height it is at now, at the wind's speed
+      const w = flyWindAt(u.alt || 0);
+      state.ridingSpeed = 0.35 + 1.6 * w.s;
+      state.targetPos = { x: Math.round((P.x + w.dx * 14) / 2) * 2, z: Math.round((P.z + w.dz * 14) / 2) * 2 };
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(flyBalloonFrame);
 
 // Riding an aircraft that is off the ground (js/motion.js then lets him pass over what is below)
 function flyAloft() {

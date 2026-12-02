@@ -39,7 +39,9 @@ const KELO_ROADS = [
   { id: 'park_lane', name: 'Park Lane', kind: 'gravel', w: 5, through: true, pts: [[10, -151], [16, -146.5], [46, -146.5], [51, -149.5]] },
   { id: 'yard_street_pad', name: 'Yard Street turning pad', kind: 'gravel', w: 10, through: true, pts: [[12, -106], [22, -106]] },
   { id: 'pass_pad_north', name: 'Pass Road turning pad', kind: 'gravel', w: 9, through: true, pts: [[53, -58], [60, -58]] },
-  { id: 'pass_pad_south', name: 'Pass foot turning pad', kind: 'gravel', w: 7, through: true, pts: [[54, -21.5], [60.5, -21.5]] }
+  { id: 'pass_pad_south', name: 'Pass foot turning pad', kind: 'gravel', w: 7, through: true, pts: [[54, -21.5], [60.5, -21.5]] },
+  // Map 2026: the valley's roads to the new sites (js/sitedata.js SITE.roads)
+  ...SITE.roads
 ];
 
 // Distance from (x, z) to a road's centre line
@@ -157,6 +159,7 @@ function buildRoadSurfaces3D() {
       const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       m.name = 'roadSurfaces';
       m.receiveShadow = true;
+      m.userData.castLocked = true;   // (flat on the ground: its shadow would only fall on itself)
       m.matrixAutoUpdate = false;
       scene.add(m);
       roadSurfaceMesh = m;

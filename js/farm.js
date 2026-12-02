@@ -1615,7 +1615,14 @@ function farmVisibilityFrame() {
       const S = farmSite(); if (!S) return;
       const cx = Math.max(S.minX - 60, Math.min(S.maxX + 60, camera.position.x)), cz = Math.max(S.minZ - 60, Math.min(S.maxZ + 60, camera.position.z));
       const d = Math.hypot(camera.position.x - cx, camera.position.z - cz);
-      farmGroup.visible = d < 420;
+      // (map 2026: the farm is in the open valley now, so its ground always shows: the valley's mesh is sunk
+      // under it. Only the rest of it (buildings, crops, animals, machines) is hidden when far.)
+      const near = d < 420;
+      farmGroup.visible = true;
+      if (farmGroup.userData.near !== near) {
+        farmGroup.userData.near = near;
+        farmGroup.children.forEach(c => { if (c !== farmGroundMesh) c.visible = near; });
+      }
     }
 window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {

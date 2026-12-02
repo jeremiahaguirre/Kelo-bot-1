@@ -52,15 +52,8 @@ const AMBIANCE_PRESETS = [
 // (mapLayoutMigrate, js/town.js). The north row faces Main Street (MAIN_STREET, js/roads.js) across
 // the valley floor that the mountain's foot moved back to make (valleyFootZ, js/scene.js).
 const MAP_LAYOUT = {
-  house: { x: -9.5, z: -15.2 },
-  storehouse: { x: 9.6, z: -14.9 },
-  weld: { x: -1.2, z: -14.7 },              // the welding studio's table; the 3D printer bench is beside it
-  workBench: { x: 2.3, z: -12.3 },          // where he stands at it (the top is 1.4 units behind)
-  museum: { x: -23, z: -15.5 },
-  windSock: { x: -36, z: -2.5 },
-  stove: { x: -15.6, z: -12.6 },            // his outdoor wood stove, beside the house
-  campfire: { x: -33, z: -12.5 },
-  garden: { x: -10.7, z: 1.6 },             // the first raised planter (four in a 2 x 2 grid, 2.4 x 1.8 apart)           // the fire ring, at the west end of Main Street by the Museum
+  // (the positions live in js/sitedata.js: SITE.layout)
+  ...SITE.layout,
   was: {
     house: { x: -9.5, z: -8.7 }, storehouse: { x: 7.6, z: -8.4 }, weld: { x: -1.2, z: -8.2 },
     workBench: { x: -3.2, z: -3.0 }, museum: { x: -40, z: -5 }, windSock: { x: -19.6, z: -6.4 },
@@ -177,10 +170,10 @@ const TOWN_LOCATIONS = {
   "mountain_peak": {
     "id": "mountain_peak",
     "name": "Alpine Gold Vein Ridge",
-    "building": "Northern Mountain Summit (-15.5, -26.5)",
+    "building": "North-West Foothills (-240, -345)",
     "icon": "⛏️",
-    "x": -15.5,
-    "z": -26.5,
+    "x": SITE.goldVein.x,
+    "z": SITE.goldVein.z,
     "showPin": true,
     "pinColor": "from-yellow-400/90 to-amber-600/90",
     "groundY": 14.642003059387207
@@ -402,6 +395,9 @@ const state = {
   "lastUpgradeAt": 0,
   "upgradeLog": [],
   "unlockedFeatures": {},
+  // Map 2026: his stone quarry (js/quarry.js, null until he starts it) and the map version the save is on (js/sitemigrate.js)
+  "quarry": null,
+  "siteVersion": 0,
   "wildlifeNotes": [],
   "fishLog": [],
   "mealsCooked": [],
@@ -685,16 +681,18 @@ const WORLD_MIN_X = -60, WORLD_MAX_X = 86, WORLD_MIN_Z = -172, WORLD_MAX_Z = 10;
 // The old north edge (the crest of the mountain range): random wandering and "somewhere open" picks
 // stay south of it, so he doesn't keep heading over the back of the mountains
 const WORLD_VALLEY_MIN_Z = -44;
-// The runway field (task 7b): a 2,000 m undeveloped field north of the Workshop, past the range and
-// its north yard, running north along the valley like Kelowna's real runway (16/34). 1.6 world units
-// a metre: 3,200 units long and 240 wide (150 m: a 45 m strip, shoulders and the graded safety area).
+// The runway field (task 7b; map 2026: 800 m): an undeveloped field north of the Workshop's north yard,
+// running north up a low gap in the foothills like Kelowna's real runway (16/34). 1.6 world units a
+// metre: 1,280 units long and 240 wide (150 m: a 45 m strip, shoulders and the graded safety area).
 // Plain grass for now, reserved for his future runway jobs (clear, grade, compact, base, asphalt from
 // his plant, markings, lights): nothing else is built, planted, landscaped, dug or parked on it
 // (offLimits, js/landscape.js; runwayJobActive lets a runway job work it). Its south edge meets the big
 // hangar's apron through `taxiway` (reserved ground, not paved yet).
 const RUNWAY_FIELD = {
-  minX: -110, maxX: 130, minZ: -3372, maxZ: -172,
-  centerX: 10, unitsPerMetre: 1.6, metres: { length: 2000, width: 150 },
+  // Map 2026 (js/sitedata.js SITE.runway): 800 m north from the north yard up a low gap in the foothills
+  minX: SITE.runway.minX, maxX: SITE.runway.maxX,
+  minZ: SITE.runway.maxZ - SITE.runway.metres.length * SITE.unitsPerMetre, maxZ: SITE.runway.maxZ,
+  centerX: SITE.runway.centerX, unitsPerMetre: SITE.unitsPerMetre, metres: { ...SITE.runway.metres },
   y: 0.05,                       // its ground level (the Workshop's pad level)
   blend: 34,                     // the ground blends back to the hills this far round it
   heading: 'north-south',        // the strip's centre line runs along x = centerX (runway 16/34)
@@ -730,7 +728,7 @@ function runwayKeepOff(p) {
 const WORLD_EXTENT = { minX: Math.min(WORLD_MIN_X, RUNWAY_FIELD.minX), maxX: Math.max(WORLD_MAX_X, RUNWAY_FIELD.maxX), minZ: RUNWAY_FIELD.minZ, maxZ: WORLD_MAX_Z };
 // The town: the buildings and the streets between them. Kelo-1 doesn't build, plant or dig here;
 // the beach south of it (z above TOWN.maxZ) is his to use.
-const TOWN = { minX: -24.5, maxX: 19, minZ: -20.5, maxZ: 7.8 };   // (north edge behind the north row, MAP_LAYOUT)
+const TOWN = { ...SITE.town };   // (north edge behind the north row, MAP_LAYOUT)
 // The town buildings at real size (1.6 units a metre: doors about 2.1 m, storeys about 3 m). Each one is
 // modelled in its own small units and its group is scaled up by `scale`; x, z is its centre and w, d its
 // footprint in world units. Furniture inside is drawn at `furniture` (js/interiors.js), so chairs, desks and
@@ -837,8 +835,8 @@ const OPEN_ENDED_EMERGENT_SEEDS = [
     "actionTitle": "Drilling for Gold on the Alpine Peak",
     "placeName": "North-West Alpine Gold Vein",
     "emoji": "⛏️",
-    "x": -15.5,
-    "z": -26.5,
+    "x": SITE.goldVein.x,
+    "z": SITE.goldVein.z,
     "archetype": "gold_drill_rig",
     "colorHex": "#facc15",
     "motion": {
@@ -853,8 +851,8 @@ const OPEN_ENDED_EMERGENT_SEEDS = [
       "sparkBurst": true
     },
     "wondering": "\"Why do humans value gold for its scarcity, while I value gold because it never corrodes on high-altitude circuit contacts?\"",
-    "speech": "I hiked all the way up the northern mountain ridge to (-15.5, -26.5) and set up a core drill rig! Just unearthed five gleaming gold-quartz nuggets!",
-    "diary": "Dear Diary, today I climbed far beyond the town clearing up onto the steep mountain ridge at (-15.5, -26.5). Using my core drill, I tapped into a hydrothermal quartz vein and extracted raw Okanagan gold!",
+    "speech": "I hiked all the way up the north-west foothills past the quarry to (-240, -345) and set up a core drill rig! Just unearthed five gleaming gold-quartz nuggets!",
+    "diary": "Dear Diary, today I climbed far beyond the town clearing up into the north-west foothills at (-240, -345). Using my core drill, I tapped into a hydrothermal quartz vein and extracted raw Okanagan gold!",
     "opinionTopic": "On Exploring Beyond Boundaries",
     "opinionStance": "The Whole Island & Mountains Are Mine to Roam",
     "opinionReasoning": "Why stay on paved paths when the steep granite ridges hold ancient gold veins and panoramic views of Okanagan Lake?",
@@ -1120,7 +1118,7 @@ async function synthesizeUnboundedExperience(promptOrImpulse = null, originLabel
         // LIVE MULTIMODAL GEMINI AI AGENT CALL (Supports text + uploaded base64 image + custom 3D primitive assembly!)
         if (hasLLMKey()) {
           {
-            const llmPrompt = `MOMENT: an unscripted experience. You may roam anywhere (x ${WORLD_MIN_X} to ${WORLD_MAX_X}, z ${WORLD_MIN_Z} to ${WORLD_MAX_Z}; z < -14 is the snowy mountains and the crest is near z ${WORLD_VALLEY_MIN_Z}; the pass behind your Workshop, x 51 to 73, leads over the range to the Workshop's north yard, x 0 to 118 and z -100 to ${RUNWAY_FIELD.maxZ}, with the garage hall and the big hangar; north of z ${RUNWAY_FIELD.maxZ} is the runway field, kept clear for a runway).
+            const llmPrompt = `MOMENT: an unscripted experience. You may roam anywhere (${siteMapForAI()}).
 Tools: ${JSON.stringify(state.toolInventory)}.
 What each of your things is for: ${typeof itemUseSummaryForAI === 'function' ? itemUseSummaryForAI() : 'unknown'}.
 What sparked it: ${promptOrImpulse ? brainUntrusted(promptOrImpulse, 600) : 'nothing: invent your own task (dig in the mountains, shape the land, weld a new structure...)'}
@@ -1363,7 +1361,7 @@ function loadPersistentBrainState() {
         const raw = keloStore.getItem(BRAIN_KEY);
         // A brand-new device has nothing to start over from: stamp it now, or its next load would wipe
         // the first session's map, Museum and shelves (freshWorldOnce below only runs with a save)
-        if (!raw) { try { keloStore.setItem(FRESH_WORLD_KEY, String(Date.now())); } catch (e) {} return; }
+        if (!raw) { try { keloStore.setItem(FRESH_WORLD_KEY, String(Date.now())); } catch (e) {} if (typeof siteMigrateOnce === 'function') siteMigrateOnce(false); return; }
         const saved = JSON.parse(raw);
         // The big rarely-changing parts live under their own keys (older saves kept them in the main one)
         BRAIN_PARTS.forEach(part => {
@@ -1438,6 +1436,8 @@ function loadPersistentBrainState() {
       // Anything he added in town earlier moves out (js/town.js)
       if (typeof tidyTown === 'function') tidyTown();
       freshWorldOnce();
+      // Map 2026: an older save moves onto the new map once (js/sitemigrate.js)
+      if (typeof siteMigrateOnce === 'function') siteMigrateOnce(true);
     }
 
 // One-time reset asked for by the owner (2026-11-17): every browser starts again with an empty Museum,
@@ -1484,6 +1484,7 @@ function freshWorldReset() {
       fresh('worldUpgrades', []);
       fresh('plantings', []);
       fresh('digSites', []);
+      fresh('quarry', null);   // (map 2026: the quarry is a build on the map too)
       if (typeof farmDefaultState === 'function') state.farm = farmDefaultState();
       // Plans that pointed at those builds would now point at nothing, so they go too
       if (state.agenda && Array.isArray(state.agenda.tasks)) {
@@ -2072,7 +2073,7 @@ Current state (the most relevant parts of your life right now):
 ${ranked.lines.join('\n')}${ranked.summary ? '\n' + ranked.summary : ''}
 - Your most recent decisions: ${typeof recentDecisionsForAI === 'function' ? recentDecisionsForAI() : 'none yet'}. Choose something genuinely DIFFERENT this time: don't repeat or rephrase any of them, and don't retry something you are still waiting on (tools, materials, fuel or a delivery), or something that failed the same way before (see what you learned). Do something else meanwhile.
 - Welding: ${recentlyWelded() ? 'you welded a piece within the last 15 minutes, so "build" must be null this time' : 'one of many things you do; most decisions have no "build"'}. Pieces stand outdoors (never in town); only overflow goes to your Museum.
-- The town (x ${TOWN.minX} to ${TOWN.maxX}, z ${TOWN.minZ} to ${TOWN.maxZ}) is not yours to build in: creations, plantings, roads and digs go out of town or on the beach; art for a spot in town goes to your Museum. World: x ${WORLD_MIN_X} to ${WORLD_MAX_X}, z ${WORLD_MIN_Z} to ${WORLD_MAX_Z} (z below -14 is the mountain range, crest near z ${WORLD_VALLEY_MIN_Z}; the pass behind the Workshop, x 51 to 73, leads to the north yard, x 0 to 118, z -100 to ${RUNWAY_FIELD.maxZ}; z above 8 is the lake shore; north of z ${RUNWAY_FIELD.maxZ} is the runway field, x ${RUNWAY_FIELD.minX} to ${RUNWAY_FIELD.maxX}: nothing is built, planted, dug or parked there)
+- The town (x ${TOWN.minX} to ${TOWN.maxX}, z ${TOWN.minZ} to ${TOWN.maxZ}) is not yours to build in: creations, plantings, roads and digs go out of town or on the beach; art for a spot in town goes to your Museum. World: ${siteMapForAI()}
 ${trigger ? `- Something just prompted you (you may follow it, reinterpret it, or decline): ${brainUntrusted(trigger, 800)}` : '- Nothing prompted you. This is purely your own impulse.'}
 
 Return JSON:

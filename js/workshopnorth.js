@@ -752,7 +752,7 @@ if (typeof workshopSummaryForAI === 'function') {
 // mesh (the island, the outer lands, the north patch, the far lands) over a 1-unit grid in each
 // footprint, against its floor. { hall: { top, floor, ok, at }, hangar: {...}, ok }. (QA and the console.)
 function northYardGroundProbe(step = 1) {
-      const meshes = [terrainGroundMesh, northPatchMesh, farLandsMesh, scene.getObjectByName('outerLands')].filter(Boolean);
+      const meshes = [terrainGroundMesh, northPatchMesh, farLandsMesh, ...(typeof siteValleyMeshes === 'function' ? siteValleyMeshes() : [])].filter(m => m && m.geometry);
       const vis = meshes.map(m => m.visible);
       meshes.forEach(m => { m.visible = true; m.updateMatrixWorld(); });
       const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), o = new THREE.Vector3();

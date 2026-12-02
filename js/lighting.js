@@ -110,7 +110,8 @@ const KELO_LIGHTING = {
   // postFactor: on High (post-processing) three r187 tone maps at the very end, so haze is blended before
   // tone mapping and half-hazed hills come out lighter; this scales the density there so High keeps its
   // r128 look (measured: north yard view, mean brightness 170 at 1.0, 137 for r128's High at about 0.65)
-  fog: { base: 0.0042, dusk: 0.0022, night: 0.002, overcast: 0.0045, nightColour: 0x0d1422, postFactor: 0.65 },
+  fog: { base: 0.0013, dusk: 0.0009, night: 0.0009, overcast: 0.0026,   // (map 2026: thinner, for a valley about 1 km across)
+         nightColour: 0x0d1422, postFactor: 0.65 },
   // Sun shadows
   shadow: { bias: -0.00025, normalBias: 0.035 },
   // Glow around bright lights (High only). The threshold is in linear light before tone mapping

@@ -521,3 +521,10 @@ Make sure everything looks right when it is built, removed or invented. Check ea
 
 - Windows Actions run #46930284118, commit `6ac0be60b169cbc8aaa1a2206defb4a77925e800`: packaged validation passed (1.0.0 install, in-place 1.1.0 install with memory marker retained, temporary local-feed shell updater installation/restart to 1.1.1, broken but correctly checksummed content build fallback, bad-build suppression on next start). The required seven regression scenarios are still running sequentially. Inspect the logs/screenshots artifact after upload.
 - Run #46930332714 will validate the final version of the path canonicalization using the ordinary `fs.realpathSync` API; the first green E2E commit used `fs.realpathSync.native`. Do not merge until the final run, required scenarios and screenshots are reviewed.
+
+
+## Windows validation handoff (2026-12-02)
+- First packaged run #46930284118 on `6ac0be6` passed the historical 1.0.0 install, in-place 1.1.0 upgrade with userData marker preserved, temporary loopback shell update to 1.1.1, and load-failure fallback with bad-build retry suppression. It uploaded `windows-updater-validation` (screenshots and logs).
+- Its regression sequence passed `reload`, `chat`, `water`, `gear`, `haul`, and `skills`. `printshop` failed in the QA harness: the harness cleared `state.isCollectingMail` (which it had set to pause autonomous life) before driving the shop manually, then checked after a fixed 90-second delay. The shop path itself waits up to 90 seconds for arrival, plus the remaining listing work. `tendShop` also discarded `listForSale`'s Promise and returned `true` immediately.
+- Corrected `tendShop` to return the `listForSale` result in `js/shopkeeping.js` (commit `cda927e`). Updated `qa-tools/qa/harness.js` on branch `qa-tools` (commit `f3d67e5`) to keep autonomous life paused, await each listing, and assert both the result and listing count.
+- The follow-up run #46930332714 was still running an earlier source revision at handoff. Current branch commits after that run must be tested by a fresh Windows validation run. Keep PR #4 draft; no merge, tag, or release.

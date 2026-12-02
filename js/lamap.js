@@ -173,7 +173,8 @@ function laWorldDispose(W) {
       if (W.floors.parent) W.floors.parent.remove(W.floors);
       const shared = new Set(Object.values(laMaterials()).concat(Object.values(laTrainMaterials())));
       const drop = o => {
-        if (o.userData && o.userData.laShared) return;
+        // (crowd people share their meshes and materials, but each clone has its own skeleton: its bone texture goes)
+        if (o.userData && o.userData.laShared) { o.traverse(c => { if (c.isSkinnedMesh && c.skeleton) c.skeleton.dispose(); }); return; }
         if (o.geometry) o.geometry.dispose();
         const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
         mats.forEach(m => { if (!shared.has(m)) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); } });

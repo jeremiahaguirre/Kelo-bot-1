@@ -445,8 +445,8 @@ function cabUpdate(m, v, cab, riding, dt, now) {
           want = on ? -Math.min(0.7, kmh * 0.04) : 0;
         } else if (ct.id === 'stick') {
           // (an aircraft's stick follows its bank and pitch, js/aircockpit.js cabAirStick)
-          const air = !rs && typeof cabAirStick === 'function' ? cabAirStick(m, v) : null;
-          const lat = rs ? rs.steer : air ? air.lat : 0;
+          const air = typeof cabAirStick === 'function' && typeof flyKindOf === 'function' && flyKindOf(v) ? cabAirStick(m, v) : null;
+          const lat = air ? air.lat : rs ? rs.steer : 0;
           want = lat;
           ct.pivot.rotation.x = on ? -lat * 0.8 : 0;
           if (air) ct.pivot.rotation.z = on ? -air.lon * 0.5 : 0;

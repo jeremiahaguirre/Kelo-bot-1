@@ -11,6 +11,12 @@ He must **discover** how his world works by himself. That covers:
 Everything he gets (tools, vehicles, seeds, materials) arrives **only** through his own requests at the Post Office, which the visitor gifts.
 He may change the world freely. He can never move or change the buildings, and he can't build new ones.
 
+## Visual 2026 follow-up (branch `agent/visual2026`)
+- Haze: LOOK.mist.day, LOOK.scatter.density, KELO_LIGHTING fog.base thinned; LOOK.edgeFade fades everything into the sky before the far plane (in the patched fog chunk); shafts need a low sun (lowSun in look.js).
+- North Yard: wnShed adds plinth, eaves glazing, mullions, door lamps, rooflights and ridge (in the roofs list, so they fade with the cutaway), canopies, backSign; g.userData.shedLook feeds wnFarWallTexture, which paints the far stand-ins.
+- js/meadowlife.js: MEADOW config (pastures, paths, counts per level), meadowFree (where nothing may go), meadowGroundColour (called from siteLandColour), meadowLife.cells (visibility by distance, 300 ms).
+- plantLoopWaypoints(v, type, from, to) in plantsite.js; driveVehicle drives them first. Test: scratchpad qa/loopdrive.js (set state.isBusy, as on a real job).
+
 ## Cabs and the working motor grader (branch `agent/vehicles`)
 - js/cabs.js and js/grading.js load after farm2view.js. `CAB_SPECS[kind]` = { steer, ctrls, dials, screen, pedals }; `CAB_CTRL[id].get(m, v, rs)` returns the machine value a lever follows (rate -> deflection, hand to it). Seat-relative layout: eyes (0.1, 1.3, 0), shoulders (0.06, 0.83, +-0.33), +z is his right; keloLeftArm hangs on +z. `keloClipRideReach` is wrapped so a moving control takes that hand.
 - Grading: `e.grade = { v, m3, h0, h1, side, wr[24], done, cur }` on the road world edit; `gradeRaiseAt(x, z, base)` in scene.js groundAboveNatural. `rwPass` is wrapped: grader + stage 'graded' on a road -> `gradeRoadPasses`; other grader passes lower the blade (spread). `gradeWork` says which pass is live.

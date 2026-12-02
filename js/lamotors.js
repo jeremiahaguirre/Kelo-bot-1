@@ -89,7 +89,7 @@ function laBuildMotors(W) {
       laBox(g, 0.3, H, B.z1 - B.z0, white, B.x1, H / 2, (B.z0 + B.z1) / 2);
       laBox(g, sx1 - B.x0, 0.12, B.z1 - B.z0, white, (sx1 + B.x0) / 2, H, (B.z0 + B.z1) / 2);
       const roof = new THREE.Group(); roof.userData.laKeep = true;
-      laBox(roof, B.x1 - B.x0 + 0.6, 0.4, B.z1 - B.z0 + 0.6, M.concreteDark, (B.x0 + B.x1) / 2, H + 0.2, (B.z0 + B.z1) / 2);
+      laBox(roof, B.x1 - B.x0 + 0.6, 0.4, B.z1 - B.z0 + 0.6, M.roof, (B.x0 + B.x1) / 2, H + 0.2, (B.z0 + B.z1) / 2);
       laBox(roof, B.x1 - B.x0, 1.1, 0.4, blue, (B.x0 + B.x1) / 2, H + 0.55, B.z0 - 0.15);
       g.add(roof);
       const name = laSignPlane('PACIFIC MOTORS', 14, 1.1, { bg: '#1e4f8a', fg: '#ffffff', glow: 0.5 }); name.position.set((B.x0 + B.x1) / 2 - 6, H + 0.55, B.z0 - 0.37); name.rotation.y = Math.PI; roof.add(name);
@@ -139,7 +139,7 @@ function laBuildMotors(W) {
       laBox(g, 12, 1.0, 1.2, M.steel, 14, F + 0.5, S.z0 + 1.2); laBox(g, 12.1, 0.08, 1.3, desk, 14, F + 1.04, S.z0 + 1.2);
       for (let k = 0; k < 8; k++) laCyl(g, 0.55, 0.55, 0.35, new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 }), 5.5 + k * 0.9, F + 1.0, S.z0 + 1.0, 14, { rx: Math.PI / 2 });
       const wroof = new THREE.Group(); wroof.userData.laKeep = true;
-      laBox(wroof, S.x1 - S.x0 + 0.6, 0.35, S.z1 - S.z0 + 0.6, M.concreteDark, (S.x0 + S.x1) / 2, HS + 0.18, (S.z0 + S.z1) / 2);
+      laBox(wroof, S.x1 - S.x0 + 0.6, 0.35, S.z1 - S.z0 + 0.6, M.roof, (S.x0 + S.x1) / 2, HS + 0.18, (S.z0 + S.z1) / 2);
       g.add(wroof);
       // Service staging lane (drive-through, east) with parts racks
       laBox(g, 10, 0.08, 26, new THREE.MeshStandardMaterial({ color: 0x8ea2bd, roughness: 0.6 }), 63, 0.12, 13, { shadow: false });

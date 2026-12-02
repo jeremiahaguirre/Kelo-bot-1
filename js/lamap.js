@@ -84,7 +84,7 @@ function laMaterials() {
       if (laMats) return laMats;
       const std = (color, rough = 0.85, metal = 0.02, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
       laMats = {
-        asphalt: std(0x3a3d42, 0.95), sidewalk: std(0xc8c2b6, 0.9), curb: std(0xa9a49a, 0.85), concrete: std(0xbdb8ae, 0.9), concreteDark: std(0x8f8a82, 0.9),
+        asphalt: std(0x3a3d42, 0.95), sidewalk: std(0xc8c2b6, 0.9), curb: std(0xa9a49a, 0.85), concrete: std(0xbdb8ae, 0.9), concreteDark: std(0x8f8a82, 0.9), roof: std(0xb4b3ae, 0.95),
         grass: std(0x6f9a46, 1), sand: std(0xe4cf9b, 1), sea: new THREE.MeshStandardMaterial({ color: 0x2f7fa8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.88 }),
         hill: std(0x9a9a5e, 1), hillDry: std(0xb0a46e, 1), paint: std(0xf3f4f6, 0.6), yellow: std(0xf2c230, 0.6), ballast: std(0x77726a, 1), sleeper: std(0x5b5650, 0.9),
         rail: std(0x8e9196, 0.35, 0.85), dark: std(0x0b0c0e, 1), glass: new THREE.MeshStandardMaterial({ color: 0x7fa6c2, roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.45, depthWrite: false }),
@@ -100,7 +100,7 @@ function laMaterials() {
 // material with userData.laTile). Loaded once, only when LA is first built; the plain colours stand in
 // until they arrive and on the low graphics level.
 const LA_PBR = {
-  asphalt: ['asphalt_02', 9], sidewalk: ['gravel_embedded_concrete', 4], concrete: ['concrete_wall_003', 6], concreteDark: ['concrete_wall_003', 6],
+  asphalt: ['asphalt_02', 9], sidewalk: ['gravel_embedded_concrete', 4], concrete: ['concrete_wall_003', 6], concreteDark: ['concrete_wall_003', 6], roof: ['gravel_embedded_concrete', 3],
   stucco: ['beige_wall_001', 5], boardwalk: ['wood_table_worn', 2.5], brick: ['red_brick', 3]
 };
 const laPbrCache = {};

@@ -34,7 +34,7 @@ function laShopShell(W, opts) {
       const roof = new THREE.Group();
       roof.userData.laKeep = true;
       roof.userData.laRoof = true;
-      laBox(roof, Wd + 0.4, 0.35, D + 0.4, opts.roof || M.concreteDark, 0, H + 0.18, -D / 2);
+      laBox(roof, Wd + 0.4, 0.35, D + 0.4, opts.roof || M.roof, 0, H + 0.18, -D / 2);
       laBox(roof, Wd - 0.6, 0.05, D - 0.6, opts.ceiling || M.white, 0, H - 0.05, -D / 2, { shadow: false });
       g.add(roof);
       // light panels in the ceiling (glow all the time: shops are lit)

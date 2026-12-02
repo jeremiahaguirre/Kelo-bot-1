@@ -50,13 +50,27 @@ function laBuildStudioNorth(W) {
       // the backlot street sets: false fronts round a square, braced from behind
       const fronts = [['SALOON', 0x8b5a2b], ['DINER', 0xef4444], ['HOTEL', 0x6b7280], ['GENERAL STORE', 0x15803d], ['BANK', 0xd6d3d1], ['THEATRE', 0x7c3aed], ['POST OFFICE', 0x1d4ed8], ['BAKERY', 0xf59e0b]];
       const bl = { x0: S(770, 0).x, x1: S(1120, 0).x, z0: S(0, 545).z, z1: S(0, 700).z };
+      const plywood = new THREE.MeshStandardMaterial({ color: 0xc9a978, roughness: 0.95 }), trimM = new THREE.MeshStandardMaterial({ color: 0xf2eadb, roughness: 0.7 });
+      const setGlass = new THREE.MeshStandardMaterial({ color: 0x3a4a56, roughness: 0.1, metalness: 0.4 }), canopyM = new THREE.MeshStandardMaterial({ color: 0x5b3a22, roughness: 0.8 });
       fronts.forEach(([name, col], i) => {
         const side = i < 4 ? 0 : 1, k = i % 4, w = (bl.x1 - bl.x0) / 4 - 1.2, x = bl.x0 + w / 2 + 0.6 + k * ((bl.x1 - bl.x0) / 4), z = side ? bl.z1 : bl.z0, ry = side ? Math.PI : 0;
         const f = new THREE.Group(); f.position.set(x, 0, z); f.rotation.y = ry;
         const h = 6 + (i % 3) * 1.3, mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 });
-        laBox(f, w, h, 0.25, mat, 0, h / 2, 0);
-        laBox(f, w * 0.32, 3.0, 0.1, M.dark, -w * 0.18, 1.5, 0.15, { shadow: false });
-        laBox(f, w * 0.28, 1.6, 0.1, M.glass, w * 0.25, 2.2, 0.15, { shadow: false });
+        // painted face, bare plywood behind (a set flat): from the street a town, from behind the bracing
+        laBox(f, w, h, 0.12, mat, 0, h / 2, 0.06);
+        laBox(f, w, h, 0.12, plywood, 0, h / 2, -0.06);
+        // pilasters at the ends, a door in a frame, a shop window, and upstairs windows with sills
+        [-1, 1].forEach(e => laBox(f, 0.45, h, 0.22, trimM, e * (w / 2 - 0.22), h / 2, 0.14));
+        laBox(f, w * 0.2, 3.0, 0.1, M.dark, -w * 0.2, 1.5, 0.15, { shadow: false });
+        laBox(f, w * 0.2 + 0.4, 0.25, 0.2, trimM, -w * 0.2, 3.1, 0.18);
+        [-1, 1].forEach(e => laBox(f, 0.2, 3.0, 0.2, trimM, -w * 0.2 + e * (w * 0.1 + 0.1), 1.5, 0.18));
+        laBox(f, w * 0.34, 1.9, 0.08, setGlass, w * 0.2, 2.0, 0.14, { shadow: false });
+        laBox(f, w * 0.34 + 0.3, 0.2, 0.25, trimM, w * 0.2, 0.95, 0.2);
+        if (h > 6.5) [-0.3, 0, 0.3].forEach(fx => { laBox(f, w * 0.14, 1.3, 0.08, setGlass, fx * w, h - 2.9, 0.14, { shadow: false }); laBox(f, w * 0.14 + 0.25, 0.15, 0.25, trimM, fx * w, h - 3.6, 0.2); });
+        // a canopy on brackets over the walk (above head height)
+        laBox(f, w * 0.9, 0.12, 1.4, canopyM, 0, 3.35, 0.8, { rx: -0.08 });
+        laBox(f, w * 0.9, 0.32, 0.08, canopyM, 0, 3.28, 1.5);
+        [-0.4, 0, 0.4].forEach(fx => laBox(f, 0.1, 0.1, 1.3, trimM, fx * w, 3.2, 0.75, { rx: 0.6 }));
         laBox(f, w + 0.4, 0.4, 0.5, M.white, 0, h - 0.3, 0.2);
         const sg = laSignPlane(name, Math.min(w - 1, 5.5), 0.8, { bg: '#f8fafc', fg: '#1f2937', family: 'Georgia, serif' }); sg.position.set(0, h - 1.4, 0.16); f.add(sg);
         [-w / 3, w / 3].forEach(bx => laBox(f, 0.2, h * 1.05, 0.2, M.boardwalk, bx, h / 2, -h * 0.3, { rx: -0.55 }));

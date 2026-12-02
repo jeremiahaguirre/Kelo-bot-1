@@ -28,7 +28,7 @@ function localTestFeed() {
   try {
     const raw = process.env.KELO_SHELL_UPDATE_BASE || '';
     const url = new URL(raw);
-    if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !/^\\d+$/.test(url.port) ||
+    if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !/^\d+$/.test(url.port) ||
         url.username || url.password || url.search || url.hash || url.pathname !== '/') return false;
     return url.href;
   } catch (e) {

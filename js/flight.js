@@ -112,8 +112,11 @@ let flyMovers = null, flyMoversAt = 0;
 function flyIsMover(o) {
       const now = performance.now();
       if (!flyMovers || now - flyMoversAt > 500) { flyMovers = new Set(typeof vehicleMeshes !== 'undefined' ? Object.values(vehicleMeshes) : []); flyMoversAt = now; }
-      const roots = flyMovers;
-      for (let q = o; q; q = q.parent) if (roots.has(q) || (typeof keloGroup !== 'undefined' && q === keloGroup)) return true;
+      const inSet = set => { for (let q = o; q; q = q.parent) if (set.has(q) || (typeof keloGroup !== 'undefined' && q === keloGroup)) return true; return false; };
+      if (inSet(flyMovers)) return true;
+      // (not in the list: it may be a vehicle drawn since the list was made, a new one just bought or one
+      // rebuilt; look again with a fresh list before counting it as something to fly over)
+      if (now - flyMoversAt > 0) { flyMovers = new Set(typeof vehicleMeshes !== 'undefined' ? Object.values(vehicleMeshes) : []); flyMoversAt = now; return inSet(flyMovers); }
       return false;
     }
 const flyRay = typeof THREE !== 'undefined' ? new THREE.Raycaster() : null;
@@ -555,6 +558,14 @@ if (typeof driveVehicle === 'function') {
   const flyBaseDrive = driveVehicle;
   driveVehicle = async function (v, target, label) {
       if (flyKindOf(v) === 'balloon' && !(state.riding === v.id)) {
+        // (once he has crashed it in strong wind, the story event in js/wind.js, he always checks the wind)
+        if (state.knowsWindDanger && typeof windWillCrash === 'function' && windWillCrash(v)) {
+          const w = windNow();
+          state.speechBubble = `${w.label} today. I learned the hard way: no balloon in that.`;
+          flyNote('balloon-no-go', { at: [+v.x.toFixed(1), +v.z.toFixed(1)], wind: w.key, why: 'strong wind' });
+          if (typeof renderAllUI === 'function') renderAllUI();
+          return false;
+        }
         const c = flyBalloonCanGo({ x: v.x, z: v.z });
         if (!c.go) {
           const w = typeof windNow === 'function' ? windNow() : null;

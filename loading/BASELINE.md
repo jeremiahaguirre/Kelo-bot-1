@@ -65,3 +65,18 @@ Every game script was checked for work done at load time (code that runs beyond 
 3. **Build the valley lazily:** only the far level of each tile at start, with the near levels and the meadow cells built in a per-frame budget as the camera comes near. That's the streaming framework's first piece.
 4. **Service worker** (https only): second visits instant and offline; the plan's P3.
 5. **Code split** (loader, manifest, `loadChunk`): first for whole features that are self-contained (the LA chunk when it lands, then the painting studio once its load-time hooks are moved behind stubs).
+
+## After the first changes (agent/loading)
+- **Sky photo for the hour first; shaders compiled before the first frame** (397e2a5). Same-time A/B, desktop Low, Fast 4G, two runs each:
+  - first frame 4.9–5.1 s → 3.2–3.3 s;
+  - main-thread work before it 2.9–3.2 s → 1.2–1.3 s;
+  - HDRs fetched by first frame + 3 s: 3 → 1.
+
+  SwiftShader has no parallel shader compile, so here that work moves to just after the first frame. The real-GPU gain is unverified. Lighting is unchanged (valley-high and town-north differ by 0.4–0.7 levels on average).
+- **Service worker** (built `_site/sw.js`, registered by js/swreg.js over https only). `qa/swtest.js`, localhost with `?sw=1`:
+  - first visit: registered, controlling, 27 files cached;
+  - second visit: **2 requests, 37 kB** (the page and growth.json) instead of about 4 MB;
+  - offline (server shut): the game starts, with no page errors;
+  - update: the new worker installs, waits, and the toast offers a reload.
+
+  The first visit downloaded about twice the usual in this test, because Playwright's request interception turns the HTTP cache off; in a real browser the worker's fetches can come from the HTTP cache (unverified).

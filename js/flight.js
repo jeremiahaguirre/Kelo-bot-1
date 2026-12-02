@@ -334,6 +334,11 @@ function flyNeed(v) {
         lv = { key, P: { x: P.x, z: P.z }, T: { x: T.x, z: T.z }, L, d: 0, top: -Infinity, r: flyRadiusOf(v), clear: FLY_CLEAR[kind] || 4, done: false, t0: performance.now() };
         flyLevels.set(v.id, lv);
       }
+      // (the balloon's next 14 units with the wind: a handful of discs, looked at at once, no waiting)
+      if (!lv.done && kind === 'balloon' && lv.L < 20) {
+        for (let d = 0; d <= lv.L; d += 2) { const k = lv.L ? d / lv.L : 1; lv.top = Math.max(lv.top, flyTopDisc(lv.P.x + (lv.T.x - lv.P.x) * k, lv.P.z + (lv.T.z - lv.P.z) * k, lv.r)); }
+        lv.done = true; lv.level = lv.top + lv.clear;
+      }
       // (a few milliseconds of the line each time it is asked, until the whole leg is looked at)
       if (!lv.done) {
         const t0 = performance.now(), { P: A, T: B, L, r } = lv;
@@ -500,6 +505,8 @@ function flyBalloonFrame() {
       if (B.landingAt || now - B.at < 1) return;
       B.at = now;
       const gx = B.goal.x - P.x, gz = B.goal.z - P.z, d = Math.hypot(gx, gz);
+      // (the clock for 'blown away' starts once it is up at the height it chose)
+      if (!B.up) { if ((u.alt || 0) >= (u.balloonWant || CRUISE_ALTITUDE.balloon) - 1) { B.up = true; B.bestAt = now; B.best = d; } else B.bestAt = now; }
       if (d < B.best - 0.5) { B.best = d; B.bestAt = now; }
       // time to come down: close, or blown away for a while, or long enough up
       if (d < 6 || now - B.bestAt > 12 || now - B.t0 > FLY_BALLOON_MAX_S) {

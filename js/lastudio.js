@@ -115,7 +115,9 @@ function laBuildStudioNorth(W) {
       intChairLA(ci, -4.0, -9.2, Math.PI);
       laClothesRun(ci, 2.0, -3.0, 2.0, -10.5, 2.0, [0x7c3aed, 0x0ea5e9, 0xf59e0b, 0x1f2937, 0xdc2626].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })));
       laMergeStatic(costume.g);
-      const cam = laShopShell(W, { id: 'grip', name: 'Camera & Grip Equipment', Wd: S(1200, 0).x - S(1125, 0).x, D: 12, H: 5.4, x: (S(1125, 0).x + S(1200, 0).x) / 2, z: inZ, wall: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }) });
+      // (the store's east end stops at the lot's edge, behind the sidewalk of the street beside it)
+      const gx1 = Math.min(S(1200, 0).x, L.x1 - 0.5);
+      const cam = laShopShell(W, { id: 'grip', name: 'Camera & Grip Equipment', Wd: gx1 - S(1125, 0).x, D: 12, H: 5.4, x: (S(1125, 0).x + gx1) / 2, z: inZ, wall: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }) });
       const kf = new THREE.Group();
       laFrontWall(kf, cam.Wd, 5.4, [{ x0: -3.5, x1: 3.5, y0: 0, y1: 4.2 }], new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }));
       const ks = laSignPlane('CAMERA & GRIP', 6, 0.7, { bg: '#0f172a', fg: '#fbbf24' }); ks.position.set(0, 4.75, 0.08); kf.add(ks);

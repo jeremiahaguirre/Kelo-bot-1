@@ -11,6 +11,13 @@ He must **discover** how his world works by himself. That covers:
 Everything he gets (tools, vehicles, seeds, materials) arrives **only** through his own requests at the Post Office, which the visitor gifts.
 He may change the world freely. He can never move or change the buildings, and he can't build new ones.
 
+## Map 2026 (branch `agent/map2026`, head 5bc95a0, report qa-results-look2026 map2026/REPORT.md)
+- Data: js/sitedata.js `SITE` is the single source for every site, pad, road, runway field (800 m), helipad, plants, quarry, farm sites, forests, rail corridor and Trade Counter plot; `siteMapForAI()` is the AI's map text. Terrain: js/siteterrain.js `siteNaturalHeight` (hooks quarryCutAt, railCutAt). Valley ground: 120-unit tiles (`SITE_TILE`, `siteValleyMeshes()`, `siteValleyLodTick`) with 3 LODs and skirts; edits go through `siteRefreshValley(box)` (js/quarry.js).
+- Migration: js/sitemigrate.js `siteMigrateOnce` (stamp kelo1_map2026_v1 + state.siteVersion). The loader only restores keys present in the default state, so new state keys need a default in agent.js (quarry, siteVersion were added).
+- Railway (js/railway.js) draws only with state.unlockedFeatures.laExpansion; LA hooks railHomeStationInfo, railLinePoints, tradeCounterSpot, laHomeStationSpot, laTunnelPortalSpot.
+- Shadows: `userData.castLocked` makes realism.js updateShadowCasters keep the builder's castShadow (ground, firs, meadow trees cast on High only; roads never). Look: LOOK_SANITIZE_SHADER replaces NaN/inf/negative/out-of-range pixels before bloom.
+- Test scripts (scratchpad qa/): migrate.js, quarryrun.js (virtual clock), maprenders.js, look2026.js MODE=perf, trisbreak.js / instprobe.js (VIEW env) for triangle and shadow-caster breakdowns.
+
 ## Cabs and the working motor grader (branch `agent/vehicles`)
 - js/cabs.js and js/grading.js load after farm2view.js. `CAB_SPECS[kind]` = { steer, ctrls, dials, screen, pedals }; `CAB_CTRL[id].get(m, v, rs)` returns the machine value a lever follows (rate -> deflection, hand to it). Seat-relative layout: eyes (0.1, 1.3, 0), shoulders (0.06, 0.83, +-0.33), +z is his right; keloLeftArm hangs on +z. `keloClipRideReach` is wrapped so a moving control takes that hand.
 - Grading: `e.grade = { v, m3, h0, h1, side, wr[24], done, cur }` on the road world edit; `gradeRaiseAt(x, z, base)` in scene.js groundAboveNatural. `rwPass` is wrapped: grader + stage 'graded' on a road -> `gradeRoadPasses`; other grader passes lower the blade (spread). `gradeWork` says which pass is live.

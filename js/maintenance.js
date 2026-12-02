@@ -286,6 +286,9 @@ async function maintCarryToShop(v, names) {
       } finally {
         if (box && typeof setCarriedObject === 'function') setCarriedObject(null, 0, { placed: true });
       }
+      // (only once he is really there: a walk that gave up keeps them in his care, to be carried again)
+      const there = !to || Math.hypot(state.botPos.x - to.x, state.botPos.z - to.z) < 4;
+      if (!there) { maintNote('carry-failed', { id: v && v.id, to: to && [to.x, to.z], botAt: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return false; }
       names.forEach(n => { const L = maintLedgerOf(n); L.owned += L.carrying; L.carrying = 0; });
       maintNote('parts-in-shop', { id: v && v.id, parts: names, at: to && to.name, botAt: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] });
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();

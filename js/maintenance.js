@@ -200,3 +200,120 @@ if (typeof garageVehicles === 'function') {
       return [...base, ...more];
     };
 }
+
+// --- Parts through the Post Office (owner: parts come only from him; Kelo asks, the owner sends, the parcel
+// comes to the Post Office, Kelo collects it there and carries it to the shop before it counts) -----------
+// The parts a service needs, for this machine (names from MAINT_PARTS)
+const MAINT_SERVICE_PARTS = {
+  oil: v => [['oil', 1], ['oilFilter', 1]],
+  engine: v => [['oil', 1], ['oilFilter', 1], ['airFilter', 1]],
+  tires: v => MAINT_TRACKED.has(v.kind) ? [] : [],
+  brakes: v => [],
+  body: v => []
+};
+function maintPartsLedger() {
+      if (!state.serviceParts || typeof state.serviceParts !== 'object') state.serviceParts = {};
+      return state.serviceParts;
+    }
+function maintLedgerOf(name) { const L = maintPartsLedger(); return L[name] || (L[name] = { owned: 0, carrying: 0 }); }
+// The list lines for a service on this machine: one line per part, by its real name
+function maintServiceLines(v, service) {
+      const P = maintParts(v), want = (MAINT_SERVICE_PARTS[service] || (() => []))(v);
+      return want.filter(([k]) => P[k]).map(([k, qty]) => ({ id: 'svc-' + k, fk: 'svc', key: P[k], name: P[k], qty, unit: '', kind: 'part', why: `${service} service on the ${typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name}` }));
+    }
+// (the list card counts a part as got only once it is in the shop: carried there, not just in the mailbox)
+if (typeof rwLineGot === 'function') {
+  const maintBaseLineGot = rwLineGot;
+  rwLineGot = function (l) { return l && l.fk === 'svc' ? Math.min(l.qty, maintLedgerOf(l.key).owned) : maintBaseLineGot(l); };
+}
+function maintPartsMissing(v, service) {
+      return maintServiceLines(v, service).filter(l => maintLedgerOf(l.key).owned < l.qty);
+    }
+function maintListRequest(v, service) {
+      return (state.requestsToUser || []).find(r => r.category === 'joblist' && r.service && r.svcVehicle === v.id && r.svcKind === service && !r.declined && !r.used) || null;
+    }
+// One list per job (the joblist card, Send all), not one request per part
+function maintSendList(v, service) {
+      let req = maintListRequest(v, service);
+      if (req) return req;
+      const need = maintPartsMissing(v, service).map(l => ({ ...l, sent: 0, got: 0 }));
+      if (!need.length) return null;
+      const plain = typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name;
+      req = { id: 'req-svc-' + v.id + '-' + service + '-' + Date.now().toString(36), category: 'joblist', service: true, svcVehicle: v.id, svcKind: service, icon: '🔧', urgency: 'Parts list',
+        title: `Parts for the ${plain} (${service})`.slice(0, 80), question: `The ${plain} needs ${GARAGE_SERVICES[service] ? GARAGE_SERVICES[service].title : service}. Could you send these parts?`,
+        jobTask: null, lines: need, listRev: Date.now(), fulfilled: false, declined: false, userAnswer: '' };
+      state.requestsToUser.unshift(req);
+      if (typeof showToast === 'function') showToast(`🔧 Kelo-1 sent you a parts list for the ${plain}`);
+      maintNote('parts-asked', { id: v.id, service, lines: need.map(l => l.name) });
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      return req;
+    }
+// Opened at the Post Office: the parts are in his arms (carrying), not yet in the shop
+if (typeof openRoadworkKit === 'function') {
+  const maintBaseOpenKit = openRoadworkKit;
+  openRoadworkKit = async function (parcel) {
+      const req = (state.requestsToUser || []).find(r => r.id === parcel.jobKit.reqId);
+      if (!req || !req.service) return maintBaseOpenKit(parcel);
+      const got = [];
+      (parcel.jobKit.lines || []).forEach(([id, qty]) => { const l = req.lines.find(x => x.id === id); if (!l) return; maintLedgerOf(l.key).carrying += qty; got.push(l.name); });
+      req.listRev = Date.now();
+      const v = (state.vehicles || []).find(x => x.id === req.svcVehicle);
+      state.speechBubble = `The parts for the ${v ? plainItem(v.name).toLowerCase() : 'machine'}: ${got.join(', ')}. Thank you, ${parcel.from}! Off to the shop with them.`.slice(0, 400);
+      maintNote('parcel-opened', { id: req.svcVehicle, parts: got });
+      if (typeof renderAllUI === 'function') renderAllUI();
+      await maintCarryToShop(v, got);
+      return true;
+    };
+}
+// Where the parts go: the garage hall for what does not fit the Workshop's door 1, else the Workshop
+function maintShopSpot(v) {
+      if (v && typeof garageHallWanted === 'function' && garageHallWanted(v) && typeof garageHallBays === 'function') { const b = garageHallBays()[0]; if (b && b.front) return { ...b.front, name: 'the garage hall' }; }
+      if (typeof workshopAssemblyBay === 'function') { const o = workshopAssemblyBay(1).outside; if (o) return { x: o.x, z: o.z, name: 'the Workshop' }; }
+      return null;
+    }
+// He carries the parcel (a box in his arms) to the shop; there the parts count as his
+async function maintCarryToShop(v, names) {
+      const to = maintShopSpot(v);
+      const box = typeof THREE !== 'undefined' ? new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.4, 0.45), new THREE.MeshStandardMaterial({ color: 0xb08350, roughness: 0.9 })) : null;
+      if (box) { box.name = 'parts parcel'; box.scale.set(1.001, 1.001, 1.001); if (typeof setCarriedObject === 'function') setCarriedObject(box); }
+      try {
+        if (to) {
+          state.moodEmoji = '📦'; state.moodTitle = `Carrying the parts to ${to.name}`;
+          state.targetPos = { x: to.x, z: to.z };
+          if (typeof renderAllUI === 'function') renderAllUI();
+          await waitForArrival(120000);
+        }
+      } finally {
+        if (box && typeof setCarriedObject === 'function') setCarriedObject(null, 0, { placed: true });
+      }
+      names.forEach(n => { const L = maintLedgerOf(n); L.owned += L.carrying; L.carrying = 0; });
+      maintNote('parts-in-shop', { id: v && v.id, parts: names, at: to && to.name, botAt: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] });
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+    }
+// A garage job needs this machine's own parts in the shop; until then he sends the list and waits
+if (typeof runMachineJob === 'function') {
+  const maintBaseRunJob = runMachineJob;
+  runMachineJob = async function (key, job = {}, originLabel) {
+      if (key === 'garage') {
+        const v = job.vehicle || (typeof garageVehicles === 'function' ? garageVehicles()[0] : null);
+        const service = typeof garageServiceFor === 'function' ? garageServiceFor(job) : job.service;
+        if (v && service && maintPartsMissing(v, service).length) {
+          maintSendList(v, service);
+          const plain = plainItem(v.name).toLowerCase();
+          state.speechBubble = `I can't do the ${service} service on the ${plain} without its parts: ${maintPartsMissing(v, service).map(l => l.name).join(', ')}. I've sent the list.`.slice(0, 380);
+          if (typeof renderAllUI === 'function') renderAllUI();
+          return 'waiting-parts';
+        }
+        const r = await maintBaseRunJob(key, job, originLabel);
+        // used up: this machine's parts leave the ledger, and its list is done with
+        if (r === true && v && service) { maintServiceLines(v, service).forEach(l => { const L = maintLedgerOf(l.key); L.owned = Math.max(0, L.owned - l.qty); }); const req = maintListRequest(v, service); if (req) req.used = true; maintNote('parts-used', { id: v.id, service }); }
+        return r;
+      }
+      return maintBaseRunJob(key, job, originLabel);
+    };
+}
+// (the garage's generic oil and filter give way to the machine's own; gloves and the rest stay)
+if (typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.garage && typeof WORKSHOP_MACHINES.garage.needsFor === 'function') {
+  const maintBaseNeeds = WORKSHOP_MACHINES.garage.needsFor;
+  WORKSHOP_MACHINES.garage.needsFor = job => maintBaseNeeds(job).filter(k => !['engineOil', 'oilFilter'].includes(k));
+}

@@ -1,0 +1,8 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+FIT excavator {"pose":true,"size":[9.65,5.51,3.98],"door1":false,"carElevator":false,"garageLift":false,"hallWanted":true,"hallDoor":{"w":5.8,"h":6.2,"sideGap":0.91,"headroom":0.69},"bay":{"w":7.4,"d":24,"sideGap":1.71,"endGap":14.35},"tonnes":8,"heavyLiftOk":true}
+DRIVE excavator {"res":"true,true,true","samplesNearHall":90,"cornerHits":0,"minWallGap":0.9,"bayCentre":[86,-125.8],"log":["transport-pose","transport-pose"]}
+FIT dozer {"pose":true,"size":[7.36,5.34,4.95],"door1":false,"carElevator":false,"garageLift":false,"hallWanted":true,"hallDoor":{"w":5.8,"h":6.2,"sideGap":0.42,"headroom":0.86},"bay":{"w":7.4,"d":24,"sideGap":1.22,"endGap":16.64},"tonnes":9,"heavyLiftOk":true}
+DRIVE dozer {"res":"true,true,true","samplesNearHall":37,"cornerHits":0,"minWallGap":0.5,"bayCentre":[86,-125.8],"log":["transport-pose","transport-pose"]}
+FIT grader {"pose":true,"size":[16.32,5.52,4.21],"door1":false,"carElevator":false,"garageLift":false,"hallWanted":true,"hallDoor":{"w":5.8,"h":6.2,"sideGap":0.8,"headroom":0.68},"bay":{"w":7.4,"d":24,"sideGap":1.6,"endGap":7.68},"tonnes":14,"heavyLiftOk":true}
+DRIVE grader {"res":"true,true,true","samplesNearHall":49,"cornerHits":3,"minWallGap":-0.21,"bayCentre":[86,-125.8],"log":["transport-pose","transport-pose"]}
+page errors: none

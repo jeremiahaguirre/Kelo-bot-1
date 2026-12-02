@@ -1,0 +1,5 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+MID plane {"screen":"air","size":[512,320],"stick":[-0.18,0.44],"ctrls":["stick:l","throttleL:r"],"hands":{"l":{"x":33.64868731571474,"y":10.319171130092041,"z":31.79760214386363},"r":{"x":34.054557244976095,"y":10.388919591916812,"z":32.043938779762634}},"alt":9.6,"read":{"t":630.31,"hdg":0.32,"spd":10,"alt":9.64,"vsi":0.59,"bank":-0.27,"pitch":0.3,"envT":60}}
+shot cockpit-plane
+END plane {"res":"done","preflight":1,"log":["preflight","prewarm","plan"]}
+page errors: none

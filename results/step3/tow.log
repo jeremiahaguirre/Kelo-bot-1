@@ -1,0 +1,7 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+BREAK {"broken":{"at":1796198273723,"why":"low oil pressure","part":"oil","x":60,"z":-150.5},"status":"broken"}
+REFUSE {"r":false,"speech":"The motor grader with a 14 ft moldboard has broken down (low oil pressure). It has to be repaired, or towed to the shop first."}
+TOW 323s {"r":"towed","samples":118,"minCentreGap":9.53,"at":[64.5,-112.9],"shop":{"x":78,"z":-105,"name":"the garage hall"},"towed":true,"log":["tow-start","hooked","towed-in [64.5,-112.9]"]}
+FIX {"broken":null,"level":"ok"}
+DRIVE {"r":"undefined","moved":true}
+page errors: none

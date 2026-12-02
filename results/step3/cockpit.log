@@ -1,0 +1,11 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+MID helicopter {"screen":"air","size":[512,320],"stick":[0,0],"ctrls":["stick:l","collective:r"],"hands":{"l":{"x":204.78801403359083,"y":11.182661608586885,"z":-182.41468295123573},"r":{"x":204.3372507508755,"y":11.231222026133178,"z":-182.34735572161628}},"alt":9.6,"read":{"t":356.39,"hdg":-2.41,"spd":0,"alt":9.07,"vsi":1.06,"bank":0,"pitch":0,"envT":60}}
+shot cockpit-helicopter
+END helicopter {"res":"done","preflight":1,"log":["climb-first","climb-first","climb-first"]}
+MID balloon {"screen":"balloon","size":[256,160],"stick":null,"ctrls":["burner:l"],"hands":{"l":null,"r":null},"alt":8.5,"read":{"t":520.27,"hdg":-2.58,"spd":0,"alt":8.27,"vsi":0.7,"bank":0,"pitch":0,"envT":108.49}}
+shot cockpit-balloon
+END balloon {"res":"done","preflight":2,"log":["climb-first","balloon-up","balloon-down"]}
+MID plane {"screen":"air","size":[512,320],"stick":[0,0],"ctrls":["stick:l","throttleL:r"],"hands":{"l":{"x":33.64816073485458,"y":10.351286915631789,"z":31.946510499296778},"r":{"x":34.040532182994,"y":10.391964821796437,"z":32.04666596528765}},"alt":9.6,"read":{"t":894.27,"hdg":0.33,"spd":10,"alt":9.64,"vsi":0.53,"bank":-0.27,"pitch":0.3,"envT":60}}
+shot cockpit-plane
+END plane {"res":"done","preflight":3,"log":["preflight","prewarm","plan"]}
+page errors: none

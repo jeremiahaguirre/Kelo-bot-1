@@ -16,6 +16,8 @@ const srv = http.createServer((req, res) => {
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
   const ctx = await browser.newContext({ viewport: { width: +process.env.VW || 1280, height: +process.env.VH || 800 }, deviceScaleFactor: +process.env.DSF || 1 });
   if (process.env.STORAGE) await ctx.addInitScript(s => { if (!sessionStorage.getItem('__seeded')) { const o = JSON.parse(s); localStorage.clear(); Object.entries(o).forEach(([k, v]) => localStorage.setItem(k, v)); sessionStorage.setItem('__seeded', '1'); } }, fs.readFileSync(process.env.STORAGE, 'utf8'));
+  // GFX=high|balanced|fast: the game's graphics setting for this run (High draws at the device's 2x, Medium caps at 1.5)
+  if (process.env.GFX) await ctx.addInitScript(g => { try { localStorage.setItem('kelo-graphics', g); } catch (e) {} }, process.env.GFX);
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
   const errors = [];

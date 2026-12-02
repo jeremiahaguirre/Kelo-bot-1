@@ -1,0 +1,7 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+ASK {"r":"waiting-parts","r2":"waiting-parts","lists":1,"lines":["A 20 L pail of 15W-40 diesel engine oil","A KD5 dozer engine oil filter"],"single":0,"speech":"I can't do the oil service on the crawler bulldozer with a six-way blade without its parts: A 20 L pail of 15W-40 diesel engine oil, A KD5 dozer engine oil filter. I've sent the list."}
+SEND {"parcel":"Parts kit for the crawler bulldozer with a six-way blade (oil)","mailbox":2,"gotBefore":[0,0],"owned":2}
+OPEN {"r":true,"before":2,"from":[82.7,-75.2],"after":0,"shop":{"x":78,"z":-105,"name":"the garage hall"}} 19s
+JOB {"r":"not-ready","speech":"I've never used the Garage lift bay. I'll read up on how it's really done at NetNode before I touch it."}
+AFTER {"missing":[],"got":[1,1],"ledger":{"A 20 L pail of 15W-40 diesel engine oil":{"owned":1,"carrying":0},"A KD5 dozer engine oil filter":{"owned":1,"carrying":0}},"log":[{"t":240639,"what":"parts-asked","id":"veh-1796193066948-286","service":"oil","lines":["A 20 L pail of 15W-40 diesel engine oil","A KD5 dozer engine oil filter"]},{"t":241882,"what":"parcel-opened","id":"veh-1796193066948-286","parts":["A 20 L pail of 15W-40 diesel engine oil","A KD5 dozer engine oil filter"]},{"t":260680,"what":"parts-in-shop","id":"veh-1796193066948-286","parts":["A 20 L pail of 15W-40 diesel engine oil","A KD5 dozer engine oil filter"],"at":"the garage hall","botAt":[78.1,-104.5]}],"carrying":null,"bot":[78.1,-104.8]}
+page errors: none

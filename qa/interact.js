@@ -64,7 +64,13 @@ module.exports = async (page, h) => {
       return { r, end, secs: Math.round((Date.now() - t0) / 1000) };
     };
     const out = await go(await h.ev(() => window.__v.kind === 'truck' ? { x: 46, z: 5.4 } : { x: 60, z: -150.5 }), 'out');
-    if (process.env.SHOTS) { await h.ev(() => { const v = window.__v, b = boardingSpot(v); state.cameraMode = 'none'; const y = getAnalyticalGroundHeight(b.x, b.z), P = state.botPos; let ux = P.x - v.x, uz = P.z - v.z; const L = Math.hypot(ux, uz) || 1; ux /= L; uz /= L; camera.position.set(P.x + ux * 7 - uz * 3, y + 3.2, P.z + uz * 7 + ux * 3); controls.target.set(P.x - ux * 1.5, y + 1.6, P.z - uz * 1.5); controls.update(); }); await h.wait(600); await h.shot(`int-${k}-exit`); }
+    if (process.env.SHOTS) { await h.ev(() => { const v = window.__v, b = boardingSpot(v); state.cameraMode = 'none'; const y = getAnalyticalGroundHeight(b.x, b.z), P = state.botPos; let ux = P.x - v.x, uz = P.z - v.z; const L = Math.hypot(ux, uz) || 1; ux /= L; uz /= L;
+        // (the camera on his side of the machine, turned round him until nothing stands between it and him)
+        const eye = new THREE.Vector3(P.x, y + 1.6, P.z), rc = new THREE.Raycaster(), solid = []; scene.traverse(o => { if (o.isMesh && o.visible && !o.isInstancedMesh) { let k = o; while (k && k !== keloGroup) k = k.parent; if (!k && o.geometry && o.geometry.boundingSphere !== undefined) solid.push(o); } });
+        let pick = null;
+        for (const da of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.75, -1.75, 2.1, -2.1, 2.45, -2.45, 2.8, -2.8]) { const c = Math.cos(da), s = Math.sin(da), dx = ux * c - uz * s, dz = ux * s + uz * c; const cam = new THREE.Vector3(P.x + dx * 7 - dz * 2, y + 3.2, P.z + dz * 7 + dx * 2); const dir = eye.clone().sub(cam), D = dir.length(); if (worldObstacles.some(o => !o.parkedMachine && obstacleProbe(o, cam.x, cam.z).d < 1.2)) continue; rc.set(cam, dir.normalize()); rc.far = D - 0.6; if (!rc.intersectObjects(solid, false).length) { pick = cam; break; } }
+        window.__camClear = !!pick; pick = pick || new THREE.Vector3(P.x + ux * 7, y + 3.2, P.z + uz * 7);
+        camera.position.copy(pick); controls.target.set(P.x - ux * 1.5, y + 1.6, P.z - uz * 1.5); controls.update(); }); await h.wait(600); await h.shot(`int-${k}-exit`); }
     const back = await go(await h.ev(() => window.__home), 'back');
     const T = await h.ev(() => { clearInterval(window.__iv); return { ...window.__T, doors: boardLog.filter(e => /door|climbed/.test(e.what)).map(e => e.what), drv: drvLog.filter(e => !/route/.test(e.what)).map(e => e.what + (e.legs !== undefined ? `(legs ${e.legs} ${e.ms}ms exp ${e.exp})` : e.exp !== undefined ? `(exp ${e.exp})` : "")).slice(-14) }; });
     boardClear = await h.ev(() => { boardLog.length = 0; drvLog.length = 0; });

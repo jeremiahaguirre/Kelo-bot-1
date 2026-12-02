@@ -213,6 +213,12 @@ function lookSyncFog(dt) {
     })();
 
 // --- 5. The final picture: grading, vignette, light shafts, bloom ----------------------------------
+// (one full-screen pass: keep only finite colours)
+const LOOK_SANITIZE_SHADER = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main() { vec4 c = texture2D(tDiffuse, vUv); bvec4 bad = bvec4(isnan(c.r) || isinf(c.r), isnan(c.g) || isinf(c.g), isnan(c.b) || isinf(c.b), isnan(c.a) || isinf(c.a)); gl_FragColor = any(bad) ? vec4(0.0, 0.0, 0.0, 1.0) : c; }'
+};
 const LOOK_FINAL_SHADER = {
   uniforms: {
     tDiffuse: { value: null },
@@ -332,6 +338,9 @@ let lookFinalPass = null, lookAOPass = null;
           lookAOPass = ao;
           postComposer.addPass(ao);
         } else postComposer.addPass(new THREE.RenderPass(scene, camera));
+        // A guard: any pixel that comes out as NaN or infinity (a degenerate normal somewhere) is made black here,
+        // before the bloom's blur could spread it over the whole frame
+        postComposer.addPass(new THREE.ShaderPass(LOOK_SANITIZE_SHADER));
         if (q.bloom && THREE.UnrealBloomPass) {
           const B = LOOK.bloom;
           // bloom sees linear light before tone mapping, so its threshold is the HDR one from js/lighting.js

@@ -385,7 +385,9 @@ function cabdPanelFrame() {
       const moving = (cab.spd || 0) > 0.15, fuel = Number(v.fuel) || 0;
       let hh = 12; try { hh = worldNow().hour; } catch (e) {}
       const dark = hh < 6.5 || hh > 19.5;
-      const lamps = [!moving, false, (cab.temp || 0) > 105, fuel < 15, (cab.rpm || 0) < 300, true, dark, false];
+      // (ENG and BATT also light from wear: js/maintenance.js maintLamps)
+      const ml = typeof maintLamps === 'function' ? maintLamps(v) : null;
+      const lamps = [!moving, !!(ml && ml.eng), (cab.temp || 0) > 105, fuel < 15, (cab.rpm || 0) < 300 || !!(ml && ml.batt), true, dark, false];
       const sw = [dark, true, false, false, !moving, true];
       const key = lamps.map(Number).join('') + sw.map(Number).join('');
       if (key === cab.panel.key) return;

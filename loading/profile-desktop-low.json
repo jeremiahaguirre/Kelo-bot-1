@@ -1,0 +1,146 @@
+{
+ "functions": [
+  [
+   "(program) :0",
+   54781
+  ],
+  [
+   "onFirstUse three-global.js:25576",
+   2036
+  ],
+  [
+   "(idle) :0",
+   295
+  ],
+  [
+   "fromBufferAttribute three-global.js:1601",
+   164
+  ],
+  [
+   "texSubImage2D three-global.js:27820",
+   118
+  ],
+  [
+   "getX three-global.js:5669",
+   111
+  ],
+  [
+   "(anon) kelo.a64e39bda8.js:1072",
+   100
+  ],
+  [
+   "siteNaturalHeight kelo.a64e39bda8.js:291",
+   96
+  ],
+  [
+   "(garbage collector) :0",
+   91
+  ],
+  [
+   "computeVertexNormals three-global.js:6383",
+   89
+  ],
+  [
+   "refreshTerrainAround kelo.a64e39bda8.js:293",
+   60
+  ],
+  [
+   "getZ three-global.js:5689",
+   55
+  ],
+  [
+   "setXYZ three-global.js:5719",
+   42
+  ],
+  [
+   "makeSignMesh kelo.a64e39bda8.js:293",
+   40
+  ],
+  [
+   "obstacleProbe kelo.a64e39bda8.js:298",
+   39
+  ],
+  [
+   "mmLabel kelo.a64e39bda8.js:1071",
+   37
+  ],
+  [
+   "getY three-global.js:5679",
+   35
+  ],
+  [
+   "subVectors three-global.js:1321",
+   33
+  ],
+  [
+   "add three-global.js:1285",
+   32
+  ],
+  [
+   "roadCentreDistance kelo.a64e39bda8.js:180",
+   28
+  ],
+  [
+   "a kelo.a64e39bda8.js:291",
+   28
+  ],
+  [
+   "createBuffer three-global.js:21756",
+   28
+  ],
+  [
+   "traverse three-global.js:4049",
+   26
+  ],
+  [
+   "(anon) kelo.a64e39bda8.js:821",
+   26
+  ],
+  [
+   "WebGLRenderer.setSize three-global.js:30823",
+   26
+  ]
+ ],
+ "files": [
+  [
+   "(program)",
+   54781
+  ],
+  [
+   "three-global.js",
+   3976
+  ],
+  [
+   "kelo.a64e39bda8.js",
+   1304
+  ],
+  [
+   "(idle)",
+   295
+  ],
+  [
+   "(garbage collector)",
+   91
+  ],
+  [
+   "RegExp: ^[ \\t]*#include +<([\\w\\d./]+)>",
+   13
+  ],
+  [
+   "RegExp: (?:\\s+(?:at|to|near|from|around|towards?|over|up to))?\\s*\\(\\s*-?\\d+(?:\\.\\d+)?\\s*,\\s*-?\\d+(?:\\.\\d+)?\\s*\\)",
+   5
+  ],
+  [
+   "",
+   4
+  ],
+  [
+   "RegExp: #pragma unroll_loop_start\\s+for\\s*\\(\\s*int\\s+i\\s*=\\s*(\\d+)\\s*;\\s*i\\s*<\\s*(\\d+)\\s*;\\s*i\\s*\\+\\+\\s*\\)\\s*{([\\s\\S]+?)}\\s+#pragma unroll_loop_end",
+   4
+  ],
+  [
+   "querySelectorAll",
+   2
+  ]
+ ]
+}

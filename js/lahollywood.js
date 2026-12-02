@@ -248,7 +248,7 @@ function laBuildBrightByte(W, lot) {
       [-1, 1].forEach(sd => laBox(front, laM(0.8), laM(2.6), laM(0.04), M.glass, sd * laM(1.9), laM(1.3), -laM(0.32), { shadow: false }));
       laBox(front, laM(1.0), laM(2.15), laM(0.06), steel, svcX, laM(1.08), -laM(0.05));
       // the blue neon sign, sconces and the slim canopy with pendant down-lights
-      const neon = laSignPlane('BRIGHT BYTE', laM(18), laM(2.2), { bg: null, fg: '#38bdf8', glow: 2.6, family: 'Arial Black, Arial, sans-serif' });
+      const neon = laSignPlane('BRIGHT BYTE', laM(18), laM(2.2), { bg: null, fg: '#38bdf8', glow: 1.1, family: 'Arial Black, Arial, sans-serif' });
       neon.position.set(0, GF + laM(1.9), laM(0.16)); front.add(neon);
       laBox(front, Wd - laM(2), laM(0.12), laM(1.2), steel, 0, laM(4.35), laM(0.6));
       for (let x = -Wd / 2 + laM(3); x <= Wd / 2 - laM(3); x += laM(4.5)) { laBox(front, laM(0.02), laM(0.4), laM(0.02), M.dark, x, laM(4.1), laM(0.9), { shadow: false }); laCyl(front, laM(0.16), laM(0.22), laM(0.18), steel, x, laM(3.85), laM(0.9), 10); laBox(front, laM(0.25), laM(0.03), laM(0.25), laShopLampMat(), x, laM(3.76), laM(0.9), { shadow: false }); }

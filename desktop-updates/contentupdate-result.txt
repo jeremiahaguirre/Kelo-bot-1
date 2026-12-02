@@ -1,0 +1,9 @@
+RUN1 {"seeded":10,"userDataOk":true,"href":"eapp/index.html","farm":"east","cows":12,"marker":false,"check":"ready","available":"b27199b748a53fe3","error":null,"downloaded":[]}
+CURRENT {"build":"b27199b748a53fe3","builtAt":"2026-12-02T08:07:00.709049Z","complete":true,"at":"2026-12-02T08:21:38.062Z","downloaded":1}
+RUN2 {"href":"content/b27199b748a53fe3/index.html","marker":true,"tab":"talk","farm":"east","cows":12,"desktop":true,"source":"downloaded","build":"b27199b748a53fe3","app":"1.1.0"}
+BADHASH {"state":"error","error":"index.html did not match its checksum","current":"b27199b748a53fe3","staging":["b27199b748a53fe3","current.json"]}
+OFFLINE {"state":"offline","rendering":true}
+NEWAPP {"state":"needs-app-update","needsApp":"9.9.9","shell":"unsupported"}
+SETTINGS {"shown":true,"line":"Kelo-1 World 1.1.0 · game b27199b7 (updated from the website)","status":"The latest game needs app 9.9.9 or newer; the app update comes from the download page or arrives here when it is published."}
+
+[exited with code 0]

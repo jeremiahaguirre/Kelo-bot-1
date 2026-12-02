@@ -1,0 +1,10 @@
+A-check {"state":"ready","available":"c35d973a16d7242d"}
+A-restart {"kept":true,"testBuild":true,"at":"content/c35d973a16d7242d/index.html"}
+B-check {"state":"ready","available":"bb5d973a16d7242d"}
+B-fallback {"at":"eapp/index.html","bad":["bb5d973a16d7242d"],"source":"installed","build":"315d973a16d7242d"}
+B-recheck {"state":"up-to-date","note":"the newest game build failed to start here before; waiting for the next one","downloaded":0}
+B-nextstart {"at":"eapp/index.html"}
+C-malformed {"state":"error","error":"the update list could not be read"}
+D-unpackaged {"at":"eapp/index.html","state":"unsupported"}
+
+[exited with code 0]

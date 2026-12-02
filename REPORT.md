@@ -38,3 +38,7 @@
 - 5 round trips (rounds2.log): scene objects and JS heap back to baseline every time; textures +17..+20, geometries +50..+70,
   programs +16..+17, flattening from trip 4. Found and fixed a real leak first: each crowd clone's skeleton bone texture
   (8x8 DataTexture) was never disposed, +26 textures per trip (textures were +238 after 5 trips before the fix).
+- Regressions on agent/la 72cb5d5 (qa-tools harness.js, unlock off): reload, ui, chat, vehicle, haul, basement — each "page errors: none"
+  (regress.log; chat's mocked unknown-word lookup took 486 s in one reply, not compared with main).
+- Save in LA, reload (saveinla.js): saved in LA with a snow globe in the bag ($486, botPos on LA coordinates) → after reload: phase home,
+  botPos (103,-3) at the home station (not LA), 0 LA objects, camera layers 1, unlocked, wallet $486, snow globe unpacked into his things, 0 page errors.

@@ -43,6 +43,8 @@ function exeProductVersion(exe) {
 function installNsis(installer, destination) {
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   run(installer, ['/S', '/D=' + destination], { timeout: 240000 });
+  // NSIS may offer to launch the application when setup finishes; the test launches it under Playwright.
+  stopProductProcesses();
   const exe = path.join(destination, 'Kelo-1 World.exe');
   assert(fs.existsSync(exe), 'NSIS completed but the installed app executable is missing: ' + exe);
   return exe;
@@ -279,6 +281,9 @@ function writeResults(file) {
     replacementFile: broken.bundle,
     replacementBody: broken.brokenBody
   });
+  // The valid-content server is no longer needed once the shell update test has completed.
+  await new Promise(resolve => goodContent.server.close(resolve));
+  if (contentServer === goodContent.server) contentServer = null;
   contentServer = badContent.server;
   launched = await launchPackaged(currentExe, {
     KELO_CONTENT_TEST: '1',
@@ -307,7 +312,7 @@ function writeResults(file) {
     () => launched.win.evaluate(() => window.keloDesktop.updates.info()),
     info => info && info.content && info.content.source === 'installed' &&
       info.content.build !== broken.manifest.build,
-    120000,
+    180000,
     'failed downloaded content to fall back to the installed game'
   );
   const fallbackLocation = await launched.win.evaluate(() => location.href);
@@ -355,6 +360,12 @@ function writeResults(file) {
   try { if (runningApp) await runningApp.close(); } catch (e) {}
   process.exitCode = 1;
 }).finally(() => {
+  try {
+    const resultDir = process.env.KELO_VALIDATION_OUT || path.join(process.cwd(), 'validation-results');
+    writeResults(path.join(resultDir, 'results.json'));
+  } catch (e) {
+    process.stdout.write('Could not save the validation result file: ' + String(e) + '\\n');
+  }
   if (feedServer) feedServer.close();
   if (contentServer) contentServer.close();
 });

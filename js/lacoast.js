@@ -157,7 +157,8 @@ function laBuildPier(W) {
         const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 240, 0.08, 6, true), trackMat);
         tube.castShadow = true; g.add(tube);
       });
-      curve.getSpacedPoints(26).forEach(p => laBox(g, 0.25, p.y - Y, 0.25, M.white, p.x, (p.y + Y) / 2, p.z));
+      // (no support on the walk from the pier walkway to the wheel, which runs at walk.b.z - 2.6)
+      curve.getSpacedPoints(26).forEach(p => { if (Math.abs(p.z - (walk.b.z - 2.6)) < laM(1.2) && p.x < walk.a.x + 3) return; laBox(g, 0.25, p.y - Y, 0.25, M.white, p.x, (p.y + Y) / 2, p.z); });
       const coaster = new THREE.Group(); coaster.userData.laKeep = true;
       const carMats = [0xdc2626, 0x2563eb, 0xdc2626, 0x2563eb].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.3 }));
       const cars = carMats.map(m => { const c = new THREE.Group(); laBox(c, 1.4, 0.6, 1.1, m, 0, 0.35, 0); laBox(c, 0.3, 0.5, 1.0, m, -0.55, 0.75, 0); coaster.add(c); return c; });

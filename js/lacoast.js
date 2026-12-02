@@ -386,7 +386,8 @@ async function laSnack(W) {
       walletSpend(st.price, `${st.food} (pier food stall)`, 'la-food');
       if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: st.food, model: st.food, color: 0xd97706 }), 0, { from: new THREE.Vector3(st.x + LA_ORIGIN.x, 1.2, st.z - 1.2 + LA_ORIGIN.z) });
       const tb = W.tables[Math.floor(Math.random() * W.tables.length)];
-      await laWalkLocal([{ x: tb.x - 2.3, z: tb.z + 0.8 }, { x: tb.x - 2.2, z: tb.z }]);
+      // (along the stalls' row, then straight down beside the table column: clear of the chairs)
+      await laWalkLocal([{ x: tb.x - 2.3, z: st.z }, { x: tb.x - 2.3, z: tb.z + 0.8 }, { x: tb.x - 2.2, z: tb.z }]);
       laFace(Math.PI / 2);
       indoorTrip.pos.x = tb.x - 1.4 + LA_ORIGIN.x; indoorTrip.pos.z = tb.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
       indoorTrip.pose = () => keloAction('sit');

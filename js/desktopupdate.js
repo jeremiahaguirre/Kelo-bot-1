@@ -34,9 +34,24 @@ function desktopUpdateRender(info) {
         showToast('An update for Kelo-1 is ready: restart from Settings to use it.');
       }
     }
+// The app trusts a downloaded game build once its game loop runs (desktop/main.js falls back otherwise);
+// before a restart it asks the page to save, as closing the window would
+function desktopUpdateBootWatch(U) {
+      if (typeof U.booted !== 'function') return;
+      const t = setInterval(() => {
+        try {
+          if (typeof renderer !== 'undefined' && renderer && renderer.info.render.frame > 2 && typeof keloGroup !== 'undefined' && keloGroup) { clearInterval(t); U.booted(); }
+        } catch (e) {}
+      }, 1000);
+      if (typeof U.onFlush === 'function') U.onFlush(() => {
+        if (typeof savePersistentBrainStateNow === 'function') savePersistentBrainStateNow();
+        if (typeof flushMemoryArchive === 'function') flushMemoryArchive();
+      });
+    }
 window.addEventListener('DOMContentLoaded', () => {
       const U = window.keloDesktop && window.keloDesktop.updates;
       if (!U) return;
+      desktopUpdateBootWatch(U);
       const $ = id => document.getElementById(id);
       if ($('desktopUpdateSection')) $('desktopUpdateSection').classList.remove('hidden');
       U.onStatus(desktopUpdateRender);

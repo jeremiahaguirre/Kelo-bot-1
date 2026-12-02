@@ -28,6 +28,12 @@ const MAX_FILE_BYTES = 64 * 1024 * 1024;
 
 const CONTENT_DIR = () => path.join(app.getPath('userData'), 'content');
 const CURRENT_FILE = () => path.join(CONTENT_DIR(), 'current.json');
+// builds that failed to start here: never taken again (kept apart from current.json, which each download rewrites)
+const BAD_FILE = () => path.join(CONTENT_DIR(), 'bad-builds.json');
+function badBuilds() { const b = readJson(BAD_FILE()); return Array.isArray(b) ? b : []; }
+
+// Only the installed (packaged) app updates its game; "npm start" runs the repo as it is (tests opt in)
+function enabled() { return app.isPackaged || process.env.KELO_CONTENT_TEST === '1'; }
 
 // (tests point these elsewhere: KELO_CONTENT_BASE=http://127.0.0.1:PORT/ only when KELO_CONTENT_TEST=1)
 function siteBase() {
@@ -64,8 +70,8 @@ function sha256(buf) { return crypto.createHash('sha256').update(buf).digest('he
 function chooseContentDir(installedDir) {
   status.appVersion = app.getVersion();
   const installed = readJson(path.join(installedDir, 'content-manifest.json'));
-  const cur = readJson(CURRENT_FILE());
-  if (cur && cur.build && !cur.bad && cur.complete) {
+  const cur = enabled() ? readJson(CURRENT_FILE()) : null;
+  if (cur && cur.build && !cur.bad && cur.complete && !badBuilds().includes(cur.build)) {
     const dir = path.join(CONTENT_DIR(), cur.build);
     const m = readJson(path.join(dir, 'content-manifest.json'));
     const newer = !installed || !installed.builtAt || (m && m.builtAt && m.builtAt > installed.builtAt);
@@ -78,20 +84,31 @@ function chooseContentDir(installedDir) {
   return installedDir;
 }
 
-// The copy that is running failed to load: don't use it again
+// The copy that is running failed to load: never use (or download) that build again
 function markBad(build) {
-  const cur = readJson(CURRENT_FILE());
-  if (cur && cur.build === build) { cur.bad = true; fs.writeFileSync(CURRENT_FILE(), JSON.stringify(cur)); }
+  if (!build) return;
+  try {
+    fs.mkdirSync(CONTENT_DIR(), { recursive: true });
+    const bad = badBuilds(); if (!bad.includes(build)) bad.push(build);
+    fs.writeFileSync(BAD_FILE(), JSON.stringify(bad.slice(-50)));
+    const cur = readJson(CURRENT_FILE());
+    if (cur && cur.build === build) { cur.bad = true; fs.writeFileSync(CURRENT_FILE(), JSON.stringify(cur)); }
+  } catch (e) {}
+}
+// After a fallback: Settings and the next check see the installed game as the one running
+function useInstalled(installedDir) {
+  const installed = readJson(path.join(installedDir, 'content-manifest.json'));
+  status.build = installed ? installed.build : null; status.source = 'installed';
 }
 
-async function fetchChecked(url, { json = false } = {}) {
+async function fetchChecked(url) {
   if (!allowedUrl(url)) throw new Error(`not the game's website: ${url}`);
   const res = await net.fetch(url, { redirect: 'error', cache: 'no-store' });
   if (!res.ok) throw new Error(`${res.status} for ${url}`);
   if (!allowedUrl(res.url || url)) throw new Error(`moved off the game's website: ${res.url}`);
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.length > MAX_FILE_BYTES) throw new Error(`too large: ${url}`);
-  return json ? JSON.parse(buf.toString('utf8')) : buf;
+  return buf;
 }
 
 // Check the website; download a newer build into its own folder (nothing changes until the next start)
@@ -99,16 +116,20 @@ let running = null;
 function checkForContentUpdate(runningDir) {
   if (running) return running;
   running = (async () => {
+    if (!enabled()) { setStatus({ state: 'unsupported' }); return { ...status }; }
     setStatus({ state: 'checking', error: null, checkedAt: new Date().toISOString() });
-    let m;
-    try { m = await fetchChecked(siteBase() + 'content-manifest.json', { json: true }); }
+    let raw, m;
+    try { raw = await fetchChecked(siteBase() + 'content-manifest.json'); }
     catch (e) { setStatus({ state: 'offline', error: String(e.message || e) }); return { ...status }; }
+    // (reached the site, but the list is cut short or not JSON: an error, not "offline")
+    try { m = JSON.parse(raw.toString('utf8')); } catch (e) { setStatus({ state: 'error', error: 'the update list could not be read' }); return { ...status }; }
     if (!m || m.format !== 'kelo1-content' || !/^[0-9a-f]{8,64}$/.test(m.build || '') || !m.files || typeof m.files !== 'object') { setStatus({ state: 'error', error: 'the update list is not valid' }); return { ...status }; }
     const runningManifest = readJson(path.join(runningDir, 'content-manifest.json')) || { files: {} };
     if (m.build === status.build || (runningManifest.builtAt && m.builtAt && m.builtAt <= runningManifest.builtAt)) { setStatus({ state: 'up-to-date', available: null }); return { ...status }; }
+    if (badBuilds().includes(m.build)) { setStatus({ state: 'up-to-date', available: null, error: 'the newest game build failed to start here before; waiting for the next one' }); return { ...status }; }
     if (!versionAtLeast(app.getVersion(), m.minShell || '0')) { setStatus({ state: 'needs-app-update', needsApp: m.minShell, available: m.build }); return { ...status }; }
     const done = readJson(CURRENT_FILE());
-    if (done && done.build === m.build && done.complete && !done.bad) { setStatus({ state: 'ready', available: m.build }); return { ...status }; }
+    if (done && done.build === m.build && done.complete && !done.bad && fs.existsSync(path.join(CONTENT_DIR(), m.build, 'index.html'))) { setStatus({ state: 'ready', available: m.build }); return { ...status }; }
     // download into a staging folder; it becomes the build's folder only when every file checks out
     const stage = path.join(CONTENT_DIR(), `.staging-${m.build}`), final = path.join(CONTENT_DIR(), m.build);
     try {
@@ -138,7 +159,7 @@ function checkForContentUpdate(runningDir) {
       fs.writeFileSync(CURRENT_FILE(), JSON.stringify({ build: m.build, builtAt: m.builtAt, complete: true, at: new Date().toISOString(), downloaded }));
       // keep the running copy and this one; drop older downloads
       for (const d of fs.readdirSync(CONTENT_DIR())) {
-        if (d === m.build || d === status.build || d === 'current.json') continue;
+        if (d === m.build || d === status.build || d === 'current.json' || d === 'bad-builds.json') continue;
         fs.rmSync(path.join(CONTENT_DIR(), d), { recursive: true, force: true });
       }
       setStatus({ state: 'ready', available: m.build, progress: 1 });
@@ -151,4 +172,4 @@ function checkForContentUpdate(runningDir) {
   return running;
 }
 
-module.exports = { chooseContentDir, checkForContentUpdate, markBad, onStatus, status, versionAtLeast, SITE_BASE };
+module.exports = { chooseContentDir, checkForContentUpdate, markBad, useInstalled, onStatus, status, versionAtLeast, SITE_BASE };

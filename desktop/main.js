@@ -206,20 +206,30 @@ function createWindow() {
 
   // The game: the last checked update if there is one, else the installed game. If the update fails to
   // load, it is marked bad and the installed game loads instead (desktop/content.js).
-  let firstLoad = true;
+  // A downloaded build must start its game: the page says "booted" once the game loop runs. A load
+  // failure, a crash, an uncaught error before that, or no "booted" within 2 minutes: the build is
+  // marked bad (never taken again) and the installed game loads instead.
+  let firstLoad = true, booted = false, bootTimer = null;
   const fallBack = (why) => {
-    if (RUN_DIR === APP_DIR) return;
-    console.warn('game update failed to load, back to the installed game:', why);
+    if (RUN_DIR === APP_DIR || booted) return;
+    console.warn('game update failed to start, back to the installed game:', why);
+    clearTimeout(bootTimer);
     content.markBad(content.status.build);
     RUN_DIR = APP_DIR; RUN_URL_PREFIX = APP_URL_PREFIX;
-    content.status.source = 'installed';
+    content.useInstalled(APP_DIR);
+    firstLoad = true;
     win.loadFile(path.join(APP_DIR, 'index.html'));
   };
+  bootWatch = { fallBack, booted: () => { booted = true; clearTimeout(bootTimer); } };
+  if (RUN_DIR !== APP_DIR) bootTimer = setTimeout(() => fallBack('no boot signal in 2 minutes'), 120000);
   win.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => { if (isMain && firstLoad) fallBack(`${code} ${desc}`); });
-  win.webContents.on('render-process-gone', (_e, details) => { if (firstLoad) fallBack(details && details.reason); });
+  win.webContents.on('render-process-gone', (_e, details) => { if (!booted) fallBack(details && details.reason); });
+  let checksStarted = false;
   win.webContents.on('did-finish-load', () => {
     if (!firstLoad) return;
     firstLoad = false;
+    if (checksStarted) return;
+    checksStarted = true;
     // look for updates once the game is running (not during its start), then every few hours
     setTimeout(() => content.checkForContentUpdate(RUN_DIR), 15000);
     setInterval(() => content.checkForContentUpdate(RUN_DIR), 4 * 60 * 60 * 1000);
@@ -241,11 +251,34 @@ ipcMain.handle('kelo:updates-check', async (event) => {
   await Promise.all([content.checkForContentUpdate(RUN_DIR), shellUpdater.checkShell()]);
   return updatesInfo();
 });
+// The page tells us its game is running (and, before that, if it hit an uncaught error)
+let bootWatch = null;
+ipcMain.on('kelo:booted', (event) => { if (fromAppPage(event) && bootWatch) bootWatch.booted(); });
+ipcMain.on('kelo:boot-error', (event, msg) => { if (fromAppPage(event) && bootWatch) bootWatch.fallBack(`error before start: ${String(msg).slice(0, 200)}`); });
+// Before a restart the page saves his state and memory (as it does when closed), then the app quits
+// normally (before-quit, pagehide) and starts again
+function flushPage(win) {
+  return new Promise(resolve => {
+    if (!win || win.isDestroyed()) return resolve(false);
+    const done = (event) => { if (event.sender === win.webContents) { clearTimeout(t); ipcMain.removeListener('kelo:flushed', done); resolve(true); } };
+    const t = setTimeout(() => { ipcMain.removeListener('kelo:flushed', done); resolve(false); }, 5000);
+    ipcMain.on('kelo:flushed', done);
+    win.webContents.send('kelo:flush');
+  });
+}
 // Restart: the app installer if one is ready, else start again on the downloaded game
-ipcMain.handle('kelo:updates-restart', (event) => {
+ipcMain.handle('kelo:updates-restart', async (event) => {
   if (!fromAppPage(event)) return false;
-  if (shellUpdater.installShellUpdate()) return true;
-  if (content.status.state === 'ready') { app.relaunch(); app.exit(0); return true; }
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (shellUpdater.status.state === 'ready') { await flushPage(win); return shellUpdater.installShellUpdate(); }
+  if (content.status.state === 'ready') {
+    const saved = await flushPage(win);
+    console.log('restart to update: page saved', saved);
+    // (tests start the app again themselves: KELO_CONTENT_TEST + KELO_NO_RELAUNCH)
+    if (!(process.env.KELO_CONTENT_TEST === '1' && process.env.KELO_NO_RELAUNCH === '1')) app.relaunch();
+    app.quit();
+    return true;
+  }
   return false;
 });
 ipcMain.handle('kelo:updates-open-page', (event) => { if (fromAppPage(event)) shell.openExternal(shellUpdater.RELEASES_PAGE); return true; });

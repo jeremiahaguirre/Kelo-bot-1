@@ -506,3 +506,12 @@ Make sure everything looks right when it is built, removed or invented. Check ea
 - `js/goals.js` + `js/goaltemplates.js`: `state.goals {list, history, lastPickAt}`; each goal is an agenda task kind 'goal' (ref `goal:<id>`); `goalStep` is its resume; blockers via `goalBlock`/`goalBlockerOver`; quiet waits carry `waitingFor.quiet` (agendaReady writes no diary then). API in GOALS.md.
 - `js/outcomes.js`: `state.outcomes {log, stats, lessons, ctx, fixes, prefs}`; hooked in loopguard `tryActivity`/`canTry` and agent `canTryKey`; `outcomeFavouriteNow()` early in the life tick.
 - `js/procbrain.js`: `smartProceduralDecision` is called first by `generateProceduralDecision` (which now accepts context.verb/subject/revisit/raw).
+
+
+## Windows updater validation (branch `agent/loading-validation`)
+- Owner requested validation of the Windows shell updater, in-place install over the historical 1.0.0 installer, the downloaded-content load-failure fallback, and a loading-strategy decision.
+- Do not push a tag or create a GitHub Release. The production shell provider stays GitHub. E2E automation may override the provider only when `KELO_SHELL_UPDATE_TEST=1` and `KELO_SHELL_UPDATE_BASE` is an `http://127.0.0.1:<port>/` URL; no other hosts or schemes are accepted.
+- Build historical app from source commit `dd96d9e96a4f475b3265bf3a7373ccdfe11095c1` (package version 1.0.0), install it, preserve a test memory key, and install current 1.1.0 over the same directory. Validate same appId / userData retention.
+- Build an ephemeral 1.1.1 package solely for a loopback generic update feed; do not edit the committed app version or publish assets. Verify electron-updater downloads it and the NSIS install applies it.
+- Test load fallback with a local manifest and a broken bundle whose SHA-256 is correct for that manifest. Verify `markBad`, `useInstalled`, and that the bad content build is not retried.
+- Keep the validation in a separate `agent/loading-validation` branch and draft PR. Parent/owner reviews and merges. The previous `agent/loading` PR #3 is already merged and must not be used as the new validation branch.

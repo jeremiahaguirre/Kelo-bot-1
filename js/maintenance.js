@@ -20,6 +20,7 @@ const MAINT_PARTS = {
   excavator: { oil: 'A 20 L pail of 15W-40 diesel engine oil', oilLitres: 14, oilFilter: 'A KX308 excavator engine oil filter', airFilter: 'A KX308 excavator air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', battery: 'A 12 V heavy-duty battery' },
   dozer: { oil: 'A 20 L pail of 15W-40 diesel engine oil', oilLitres: 18, oilFilter: 'A KD5 dozer engine oil filter', airFilter: 'A KD5 dozer air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', battery: 'A 12 V heavy-duty battery' },
   grader: { oil: 'A 20 L pail of 15W-40 diesel engine oil', oilLitres: 20, oilFilter: 'A KG140 grader engine oil filter', airFilter: 'A KG140 grader air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', battery: 'A 12 V heavy-duty battery' },
+  pickup: { oil: 'A 6 L jug of 5W-30 engine oil', oilLitres: 6, oilFilter: 'A pickup truck oil filter', airFilter: 'A pickup truck engine air filter', hydraulics: null, battery: 'A 12 V truck battery' },
   plane: { oil: 'A 4 L jug of aviation oil (W100)', oilLitres: 3.5, oilFilter: 'An aircraft engine oil filter', airFilter: 'An aircraft engine air filter', hydraulics: null, battery: 'A 12 V aircraft battery' },
   air: { oil: 'A 6 L jug of turbine/aero engine oil', oilLitres: 5, oilFilter: 'A helicopter engine oil filter', airFilter: 'A helicopter engine air filter', hydraulics: 'A 1 L can of aviation hydraulic fluid', battery: 'A 24 V aircraft battery' }
 };
@@ -440,7 +441,10 @@ async function maintOilSequence(stepBase, which) {
         const nw = maintPropsAdd('filterNew', fxp, under - 0.25, fzp);
         maintHold(null);
         await stepBase('New filter on, hand-tight plus three quarters', 2000, k => { nw.position.y = under - 0.25 + k * 0.2; nw.rotation.y = k * Math.PI * 3; }, 'Hand tight, then three quarters of a turn. No wrench on a new filter.');
-        // up out of the pit: refill through the filler with a funnel, from the machine's own oil
+        return;
+      }
+      if (which === 'refill') {
+        // at the filler (on top): refill through a funnel, from the machine's own oil
         maintHold('jug');
         const fill = { x: m.position.x + fx * (body.cx - body.len * 0.1) - fz * (body.half - 0.3), y: m.position.y + 2.2, z: m.position.z + fz * (body.cx - body.len * 0.1) + fx * (body.half - 0.3) };
         const funnel = maintPropsAdd('funnel', fill.x, fill.y, fill.z);
@@ -469,7 +473,7 @@ if (typeof wnStep === 'function') {
   const maintBaseStep = wnStep;
   wnStep = async function (title, ms, fn, say) {
       if (maintOilJob && /^Draining the sump/.test(title)) return maintOilSequence(maintBaseStep, 'drain');
-      if (maintOilJob && /^New filter, fresh oil/.test(title)) return maintOilSequence(maintBaseStep, 'filter');
+      if (maintOilJob && /^New filter, fresh oil/.test(title)) { await maintOilSequence(maintBaseStep, 'filter'); return maintOilSequence(maintBaseStep, 'refill'); }
       if (maintOilJob && /^Checking the level/.test(title)) return maintOilSequence(maintBaseStep, 'check');
       return maintBaseStep(title, ms, fn, say);
     };
@@ -587,3 +591,27 @@ async function maintTowIn(v) {
       maintNote('towed-in', { id: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: to && [to.x, to.z] });
       return 'towed';
     }
+
+// The same steps on the Workshop's floor-2 lift (small vehicles): drain plug, filter while it is up; refill and
+// checks once it is back down
+if (typeof machineStep === 'function') {
+  const maintBaseMachineStep = machineStep;
+  machineStep = async function (ctx, title, ms, anim, speech) {
+      const step = (t, m, f, s2) => maintBaseMachineStep(ctx, t, m, f, s2);
+      if (maintOilJob && /^Pulling the drain plug/.test(title)) return maintOilSequence(step, 'drain');
+      if (maintOilJob && /^Changing the oil filter/.test(title)) return maintOilSequence(step, 'filter');
+      if (maintOilJob && /^Filling with fresh/.test(title)) { await maintOilSequence(step, 'refill'); return maintOilSequence(step, 'check'); }
+      return maintBaseMachineStep(ctx, title, ms, anim, speech);
+    };
+}
+// An oil change in either garage runs the full sequence
+if (typeof runMachineJob === 'function') {
+  const maintOilBaseRun = runMachineJob;
+  runMachineJob = async function (key, job = {}, originLabel) {
+      const v = key === 'garage' ? (job.vehicle || (typeof garageVehicles === 'function' ? garageVehicles()[0] : null)) : null;
+      const oil = v && (typeof garageServiceFor === 'function' ? garageServiceFor(job) : job.service) === 'oil';
+      if (!oil || maintOilJob) return maintOilBaseRun(key, job, originLabel);
+      maintOilJob = { v, props: [] };
+      try { return await maintOilBaseRun(key, job, originLabel); } finally { maintPropsClear(); maintOilJob = null; }
+    };
+}

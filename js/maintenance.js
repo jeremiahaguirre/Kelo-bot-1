@@ -317,3 +317,13 @@ if (typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.garage && type
   const maintBaseNeeds = WORKSHOP_MACHINES.garage.needsFor;
   WORKSHOP_MACHINES.garage.needsFor = job => maintBaseNeeds(job).filter(k => !['engineOil', 'oilFilter'].includes(k));
 }
+// (the kit is named for what it is: the parts for that machine)
+if (typeof sendRoadworkList === 'function') {
+  const maintBaseSendList = sendRoadworkList;
+  sendRoadworkList = function (reqId, lineIds = null, visitor = 'curiousWanderer') {
+      const req = (state.requestsToUser || []).find(r => r.id === reqId);
+      const entry = maintBaseSendList(reqId, lineIds, visitor);
+      if (entry && req && req.service) { entry.name = req.title.replace(/^Parts for/, 'Parts kit for').slice(0, 80); entry.emoji = '🔧'; }
+      return entry;
+    };
+}

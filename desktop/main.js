@@ -14,7 +14,7 @@ const shellUpdater = require('./shell-updater');
 // update downloaded and checked by desktop/content.js; nothing else is trusted
 const APP_DIR = path.join(__dirname, '..');
 function realPath(p) {
-  try { return fs.realpathSync.native ? fs.realpathSync.native(p) : fs.realpathSync(p); }
+  try { return fs.realpathSync(p); }
   catch (e) { return null; }
 }
 const APP_DIR_REAL = realPath(APP_DIR);

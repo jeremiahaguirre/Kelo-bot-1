@@ -196,7 +196,7 @@ async function laShopVisit(shopId, wantId = null) {
       }
       // out again, his purchase in his hands (into his bag at the door), back along the aisle
       const hereL = laShopToLocalInv(shop, laHere());
-      const out = back.length ? back.slice().reverse() : [{ x: shop.entryIn.x, z: hereL.z }];
+      const out = back.length ? back.filter(v => !v.start).reverse() : [{ x: shop.entryIn.x, z: hereL.z }];
       await laWalkLocal([...out.map(v => S(v.x, v.z)), S(shop.entryIn.x, shop.entryIn.z), S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
       laShowRoomOf(shop, false);
       if (bought && bought.kind !== 'food' && typeof setCarriedObject === 'function' && carriedObject) setCarriedObject(null, 0, { stow: true });
@@ -209,8 +209,9 @@ async function laShopVisit(shopId, wantId = null) {
 function laAisleWay(shop, to) {
       const here = laShopToLocalInv(shop, laHere()), ax = (shop.aisleX !== undefined ? shop.aisleX : shop.entryIn.x);
       // (shops with fixtures across their depth have a cross aisle at crossZ to get round them)
-      if (shop.crossZ !== undefined) return [{ x: here.x, z: shop.crossZ }, { x: ax, z: shop.crossZ }, { x: ax, z: to.z }];
-      return [{ x: ax, z: here.z }, { x: ax, z: to.z }];
+      // (the first point depends on where he started: marked, so a way back out leaves it out and keeps to the aisle)
+      if (shop.crossZ !== undefined) return [{ x: here.x, z: shop.crossZ, start: true }, { x: ax, z: shop.crossZ }, { x: ax, z: to.z }];
+      return [{ x: ax, z: here.z, start: true }, { x: ax, z: to.z }];
     }
 // A treat eaten on the spot (ice cream): fuller and happier
 function laEatTreat(item) {

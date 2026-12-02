@@ -317,3 +317,11 @@ Six owner requests the audit (REPORT.md on `qa-results-audit-cleanup`, section 3
   - end-to-end runs of a cast concrete item, a garage hitch and an EDM part (routing is tested, the run path is shared);
   - food can't be handed to the visitor yet (no outbox).
 See handoff.md and REPORT.md on `qa-results-gaps` for what is left.
+
+## Windows updater validation (branch `agent/loading-validation`) — IN PROGRESS
+- Owner asked to close the three Windows validation gaps and choose the loading direction. Follow the existing branch/PR process; do not merge from the helper branch, push a tag, or create a GitHub Release.
+- Validate the packaged Windows shell updater through a local-only generic feed (test environment override must accept only loopback HTTP and must never alter the production GitHub provider). Verify update check, download, ready state and installer handoff/restart.
+- Build the exact historical 1.0.0 source commit and install it, then install the current 1.1.0 build over the same directory. Verify the app version and an existing userData memory value survive.
+- Run a packaged-app load-failure test using a locally served, checksum-valid but deliberately broken content build. Verify the installed content is restored, the bad build is recorded, and it is not downloaded again.
+- Loading decision: keep the sky-first + shader warm-up + service worker work. Revisit lazy valley construction next, before broad code splitting; the old prototype was reverted. Measure again against current Map 2026 and retain code splitting only for features with a safe, explicit load boundary. No implementation of lazy valley or code splitting is authorised by this validation task.
+- Do not mark any test as passed until a Windows Actions run supplies the logs and artifacts. Note that the GitHub provider's real release lookup remains untested unless an owner-approved release exists; never create one for this test.

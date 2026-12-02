@@ -5,8 +5,8 @@
 // (js/la*.js) hasn't replaced. And the walking network Kelo-1 uses in LA (laNav*): sidewalk corners,
 // crosswalks, and the doors of the places he goes, joined into a graph he finds his way on.
 
-const LA_ROAD_HALF = 5.4;      // half the width of a four-lane street (units)
-const LA_WALK_W = 2.6;         // sidewalk width
+const LA_ROAD_HALF = 11.6;     // half a four-lane street: 2 lanes of 3.5 m each way + gutter (7.25 m = 11.6 units)
+const LA_WALK_W = 6.4;         // sidewalk width (4 m)
 const LA_CURB = 0.15;          // sidewalk height
 
 // Street centre lines in sheet px: horizontal (y, x0, x1) and vertical (x, y0, y1)

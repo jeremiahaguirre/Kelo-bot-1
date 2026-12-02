@@ -2,7 +2,7 @@
 // The LA world, built when he arrives (laSceneEnter, js/latrip.js) and thrown away when he leaves.
 // Laid out from the owner's sheet C-102 (docs/design/la/la-whole-map-C102-FINAL.jpg on design/map-plan):
 // a sheet point (px, py) in its 2000 x 1493 picture is LA-local (x, z) = ((px - 1000) * LA_K, (py - 746) * LA_K),
-// north up the sheet is -z. LA_K makes it compact: about 420 x 313 units (260 x 196 m), 2-3 minutes'
+// north up the sheet is -z. LA_K is the sheet's own scale bar (real size): about 832 x 621 units (520 x 388 m).
 // walk end to end. LA-local is offset by LA_ORIGIN (js/latrip.js) in the world.
 //
 // laBuildWorld() returns { group, floors, ground(x, z), bounds, station, line, ... }:
@@ -10,7 +10,7 @@
 //   station  { platformY, stopS, waitSpot, ticketMachine, toPlaza, fromPlaza } (world points)
 //   line     the LA line's path (world), from inside the tunnel to past the platforms
 
-const LA_K = 0.21;
+const LA_K = 0.416;                       // C-102's scale bar: 100 m = 385 px; 1.6 units per metre (as at home)
 const LA_RAIL_Y = -1.46;                 // rail top in the station (the tracks run in a shallow cutting)
 const LA_PLATFORM_Y = LA_RAIL_Y + 1.76;  // = 0.3, a step up from the street
 const LA_PORTAL_RAIL_Y = -7.2;           // rail top at the tunnel mouth

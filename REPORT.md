@@ -69,3 +69,9 @@
   own materials (maroon+gold, steel+aluminium, stucco+terracotta, blue+white with gold stars), lit display windows, plinth,
   cornice, awning; closed (not enterable), on the lot behind the sidewalk. Gaps now ~6 m as on C-102. 0 page errors.
   Not done yet vs A-101: Star Lane's tall deco marquee fins; Sunset Threads' ornamental frieze.
+- Studio lot (C-103), agent/la 2624c70: backlot false fronts were flat colour slabs (black door, grey patch) with the same colour
+  on the back. Now painted set flats: pilasters, framed door, shop window with sill, upstairs windows with sills, a canopy on
+  brackets above head height with a fascia, cornice and sign; behind, bare plywood with the bracing. All flat roofs (shops,
+  offices, Pacific Motors) were textured with a stained wall photo (concrete_wall_003) that read as mud from above; they now
+  use a light gravel-ballast roof (gravel_embedded_concrete, CC0, already in the repo). 0 page errors.
+  Not done vs C-103: equipment yard contents, honeywagon/trailer parking, Stage 1 and 3 detail.

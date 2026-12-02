@@ -138,23 +138,32 @@ function laCrowdTick(W, dt) {
             // Kelo-1 just ahead: wait for him
             const ax = kx - p.pos.x, az = kz - p.pos.z, ad = Math.hypot(ax, az);
             let blocked = ad < 1.8 && d > 0.01 && (ax * dx + az * dz) / d > 0.2;
-            // someone just ahead on the same side of the sidewalk: slow to their pace (wait)
+            // someone just ahead on the same side of the sidewalk: slow to their pace (wait); someone standing
+            // still there (they will not move on): after a moment, step out and pass them on the other side
+            let still = false;
+            if (p.passT > 0) p.passT -= dt;
             if (!blocked && d > 0.01) for (const o of C.people) {
               if (o === p || !o.root.visible) continue;
+              const standing = o.fixed || o.idleOnly || (!o.walking && o.wait > 0);
+              if (standing && p.passT > 0) continue;
               const ox = o.root.position.x - p.root.position.x, oz = o.root.position.z - p.root.position.z, along = (ox * dx + oz * dz) / d, across = Math.abs(ox * dz - oz * dx) / d;
-              if (along > 0.1 && along < 1.1 && across < 0.6) { blocked = true; break; }
+              if (along > 0.1 && along < 1.1 && across < 0.6) { blocked = true; still = standing; break; }
             }
+            p.blockT = blocked && still ? (p.blockT || 0) + dt : 0;
+            if (p.blockT > 1.5) { p.passT = 3; p.blockT = 0; }
             if (!blocked) {
               const step = Math.min(d, p.speed * dt);
               if (d > 0.001) { p.pos.x += dx / d * step; p.pos.z += dz / d * step; p.pos.y += (n.y - p.pos.y) * Math.min(1, step / Math.max(d, 0.001)); p.yaw = Math.atan2(dx, dz); }
-              if (d - step < 0.05) { p.path.shift(); if (!p.path.length) p.wait = 2 + Math.random() * 6; }
+              // (at the end of the way: a pause there, unless someone is already standing on that spot)
+              if (d - step < 0.05) { p.path.shift(); if (!p.path.length) p.wait = C.people.some(o => o !== p && Math.hypot(o.root.position.x - p.root.position.x, o.root.position.z - p.root.position.z) < 1.0) ? 0 : 2 + Math.random() * 6; }
             }
             p.walking = !blocked;
           }
           if (p.wait > 0 || !p.path.length) p.walking = false;
           // (keep to the right of the sidewalk's middle line, so two passing never meet head on)
-          const side = -0.6;
-          p.root.position.set(p.pos.x + Math.cos(p.yaw) * side, p.pos.y, p.pos.z - Math.sin(p.yaw) * side);
+          const side = p.passT > 0 ? 0.6 : -0.6;
+          p.sideNow = (p.sideNow === undefined ? side : p.sideNow + (side - p.sideNow) * Math.min(1, dt * 3));
+          p.root.position.set(p.pos.x + Math.cos(p.yaw) * p.sideNow, p.pos.y, p.pos.z - Math.sin(p.yaw) * p.sideNow);
           p.root.rotation.y = p.yaw;
           const want = p.walking ? 1 : 0;
           p.w += (want - p.w) * Math.min(1, dt * 6);
@@ -169,6 +178,20 @@ function laCrowdTick(W, dt) {
         const every = far < 60 ? 1 : far < 140 ? 3 : 6;
         if (p.root.visible && (laCrowdFrame + i) % every === 0) p.mixer.update(dt * every * (p.walking ? p.speed * 0.8 : 1));
       });
+      // nobody stands inside anybody: a walker closer than LA_PERSON_GAP to another person eases away from them
+      // (the other way along their sidewalk only ever a few centimetres)
+      C.people.forEach(p => {
+        if (p.fixed || p.idleOnly || !p.pos) return;
+        for (const o of C.people) {
+          if (o === p) continue;
+          const dx = p.root.position.x - o.root.position.x, dz = p.root.position.z - o.root.position.z, d = Math.hypot(dx, dz);
+          if (d >= LA_PERSON_GAP || d < 1e-4) continue;
+          const k = (LA_PERSON_GAP - d) * (o.fixed || o.idleOnly ? 1 : 0.5) / d;
+          p.pos.x += dx * k; p.pos.z += dz * k;
+          p.root.position.x += dx * k; p.root.position.z += dz * k;
+        }
+      });
     }
+const LA_PERSON_GAP = 0.55;
 
 LA_BUILDERS.push(function laCrowd(W) { laBuildCrowd(W); });

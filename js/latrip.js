@@ -45,7 +45,7 @@ function laState() {
     }
 
 const laTrip = {
-  phase: 'home', busy: false, train: null, homePath: null, homeStopS: 0, station: null, standIn: null,
+  phase: 'home', busy: false, train: null, homePath: null, homeStopS: 0, station: null,
   walkRoot: null, inLA: false, cam: null, camCur: null, reason: '', abort: false, ticket: null,
   saved: null, homeHidden: false
 };
@@ -63,82 +63,16 @@ function laSetPhase(p) {
 
 // --- The home station: the home map's own, or a stand-in -----------------------------------------
 function laHomeStation() {
+      // the home map's own station (js/railway.js) and its line; without them there is no trip (guard: null)
       try {
-        if (typeof railHomeStationInfo === 'function') {
-          const s = railHomeStationInfo();
-          if (s && s.stop && s.entrance) return { ...s, own: true };
+        if (typeof railHomeStationInfo === 'function' && typeof railLinePoints === 'function') {
+          const s = railHomeStationInfo(), line = s && railLinePoints();
+          if (s && s.stop && s.entrance && line && line.length >= 2) return { ...s, own: true, line };
         }
-      } catch (e) { console.warn('railHomeStationInfo', e); }
-      return laStandInStation();
+      } catch (e) { console.warn('LA: home station', e); }
+      return null;
     }
 
-// A small stand-in station on open ground in the north yard (only until the home map has its own):
-// a track running north, a raised platform on its west side with a ramp at the south end, a
-// ticket machine and a shelter. Built only while a trip needs it.
-const LA_STANDIN = { x: 116.5, z0: -112, z1: -158 };
-function laStandInStation() {
-      const S = LA_STANDIN, gy = (x, z) => getIslandGroundHeight(x, z);
-      const rail = Math.max(gy(S.x, S.z0), gy(S.x, S.z1)) + 0.3;
-      const platformY = rail + LA_CAR.floor, px = S.x - LA_CAR.w / 2 - 0.15 - 2.0;
-      return {
-        own: false, standIn: true,
-        stop: { x: S.x, y: rail, z: (S.z0 + S.z1) / 2 - 4, rotY: Math.PI / 2 },
-        platformY, doorSide: -1, platform: { x: px, z0: S.z1, z1: S.z0, w: 4 },
-        ticketMachine: { x: px - 1.4, y: platformY, z: S.z0 - 6, rotY: Math.PI / 2 },
-        waitSpot: { x: px + 0.4, z: (S.z0 + S.z1) / 2 - 4 },
-        entrance: { x: px, z: S.z0 + 7 }, ramp: [{ x: px, z: S.z0 + 6 }, { x: px, z: S.z0 }],
-        line: [{ x: S.x, y: rail, z: S.z0 + 10 }, { x: S.x, y: rail, z: -170 }, { x: S.x + 4, y: rail, z: -260 }, { x: S.x + 14, y: rail, z: -420 }]
-      };
-    }
-function laBuildStandIn(st) {
-      if (laTrip.standIn || !st.standIn) return;
-      const M = laTrainMaterials(), g = new THREE.Group();
-      g.name = 'la-standin-station';
-      const P = st.platform, len = P.z1 - P.z0, cz = (P.z0 + P.z1) / 2, y0 = st.stop.y - 0.3;
-      const concrete = new THREE.MeshStandardMaterial({ color: 0xb9b5ad, roughness: 0.9 });
-      const ballast = new THREE.MeshStandardMaterial({ color: 0x77726a, roughness: 1 });
-      const floors = new THREE.Group();
-      // platform, edge line, ramp
-      laBox(g, P.w, st.platformY - y0, len, concrete, P.x, (st.platformY + y0) / 2, cz);
-      laBox(g, 0.3, 0.02, len, M.floorLine, P.x + P.w / 2 - 0.4, st.platformY + 0.01, cz, { shadow: false });
-      const f = laBox(floors, P.w, 0.1, len, M.proxy, P.x, st.platformY - 0.05, cz, { shadow: false });
-      const rampLen = 7, ramp = laBox(g, 2.4, 0.2, Math.hypot(rampLen, st.platformY - y0), concrete, P.x, (st.platformY + y0) / 2 - 0.1, P.z1 + rampLen / 2, { rx: -Math.atan2(st.platformY - y0, rampLen) });
-      const rf = laBox(floors, 2.4, 0.1, Math.hypot(rampLen, st.platformY - y0), M.proxy, P.x, (st.platformY + y0) / 2, P.z1 + rampLen / 2, { rx: -Math.atan2(st.platformY - y0, rampLen), shadow: false });
-      // track: ballast, sleepers, rails along the stand-in line
-      const path = laMakePath(st.line);
-      for (let s = 0; s < path.len; s += 1.0) {
-        const p = laPathAt(path, s);
-        const sl = laBox(g, 0.4, 0.16, 4.2, M.seatTrim, p.x, p.y - 0.22, p.z, { ry: p.yaw, shadow: false });
-        sl.rotation.y = p.yaw + Math.PI / 2;
-      }
-      for (let i = 1; i < path.pts.length; i++) {
-        const a = path.pts[i - 1], b = path.pts[i], l = Math.hypot(b.x - a.x, b.z - a.z), yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
-        laBox(g, l, 0.3, 4.6, ballast, (a.x + b.x) / 2, a.y - 0.45, (a.z + b.z) / 2, { ry: yaw, shadow: false });
-        [-1, 1].forEach(sd => {
-          const ox = Math.sin(yaw) * sd * 1.15, oz = Math.cos(yaw) * sd * 1.15;
-          laBox(g, l, 0.16, 0.12, M.rail, (a.x + b.x) / 2 + ox, a.y - 0.08, (a.z + b.z) / 2 + oz, { ry: yaw, shadow: false });
-        });
-      }
-      // shelter and sign
-      laBox(g, 3.4, 0.16, 10, M.roof, P.x - 0.3, st.platformY + 3.6, cz, {});
-      [-4, 4].forEach(dz => laCyl(g, 0.1, 0.1, 3.6, M.rail, P.x - 1.6, st.platformY + 1.8, cz + dz, 8));
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.7), new THREE.MeshBasicMaterial({ map: laSignTexture('HOME STATION · LA LINE', { bg: '#1e3a5f' }) }));
-      sign.position.set(P.x - 1.55, st.platformY + 3.1, cz + 1.5);
-      sign.rotation.y = Math.PI / 2;
-      g.add(sign);
-      laBuildTicketMachine(g, st.ticketMachine);
-      laMergeStatic(g);
-      g.add(floors);
-      scene.add(g);
-      laTrip.standIn = { group: g, floors };
-    }
-function laRemoveStandIn() {
-      const s = laTrip.standIn;
-      if (!s) return;
-      scene.remove(s.group);
-      s.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-      laTrip.standIn = null;
-    }
 
 // A ticket machine: a blue cabinet with a lit screen, a slot and a little light; faces +z of rotY
 function laBuildTicketMachine(parent, at) {
@@ -182,8 +116,7 @@ function laTicketMesh() {
 // --- The home line -----------------------------------------------------------------------------------
 function laHomeLine(st) {
       let pts = null;
-      try { if (st.own && typeof railLinePoints === 'function') pts = railLinePoints(); } catch (e) { console.warn('railLinePoints', e); }
-      if (!pts || pts.length < 2) pts = st.line;
+      pts = st.line;
       const path = laMakePath(pts);
       // the stop: the distance along the line nearest the station's stop point
       let best = 0, bd = Infinity;
@@ -503,6 +436,7 @@ function laInLaArea(x, z) {
 async function laTripStart(reason = 'Off to LA') {
       if (!laUnlocked() || laTrip.busy || laTrip.phase !== 'home') return false;
       if (state.isSleeping || state.riding || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return false;
+      if (!laHomeStation()) { console.warn('LA: no home station on this map, no trip'); return false; }
       laTrip.busy = true;
       laTrip.abort = false;
       laTrip.reason = reason;
@@ -514,7 +448,6 @@ async function laTripStart(reason = 'Off to LA') {
         state.speechBubble = 'I\'m taking the train to LA!';
         const st = laHomeStation();
         laTrip.station = st;
-        if (st.standIn) laBuildStandIn(st);
         const line = laHomeLine(st);
         laTrip.homePath = line.path; laTrip.homeStopS = line.stopS;
         if (!(await laWalkTo(st.entrance))) throw new Error('could not reach the station');
@@ -522,8 +455,7 @@ async function laTripStart(reason = 'Off to LA') {
         // From the entrance the trip walks him (up the ramp, along the platform)
         laTrip.walkRoot = new THREE.Group();
         laTrip.walkRoot.name = 'la-walk-home';
-        if (laTrip.standIn) laTrip.walkRoot.add(laTrip.standIn.floors);
-        else if (st.floors) laTrip.walkRoot.add(st.floors);
+        if (st.floors) laTrip.walkRoot.add(st.floors);
         scene.add(laTrip.walkRoot);
         laTakeOver({ key: 'la-home-station', name: 'Station', group: laTrip.walkRoot, w: 6, d: 60, camDist: 10, cutFlat: 4, floorY: st.platformY }, { x: st.entrance.x, z: st.entrance.z });
         const py = st.platformY;
@@ -576,7 +508,6 @@ async function laTripStart(reason = 'Off to LA') {
         laSetPhase('tunnel-out');
         await laWait(400);
         if (laTrip.walkRoot.parent) scene.remove(laTrip.walkRoot);
-        if (laTrip.standIn && laTrip.standIn.floors.parent) laTrip.standIn.floors.parent.remove(laTrip.standIn.floors);
         const W = laSceneEnter();
         if (!W) throw new Error('LA did not build');
         await laArriveLA(W);
@@ -721,14 +652,14 @@ async function laTripReturn() {
 
 async function laArriveHome() {
       const st = laHomeStation();
+      // (no home station after all, e.g. a different map: straight home without the train)
+      if (!st) { laTripAbortHome(true); return; }
       laTrip.station = st;
-      if (st.standIn) laBuildStandIn(st);
       const line = laHomeLine(st);
       laTrip.homePath = line.path; laTrip.homeStopS = line.stopS;
       laTrip.walkRoot = new THREE.Group();
       laTrip.walkRoot.name = 'la-walk-home';
-      if (laTrip.standIn) laTrip.walkRoot.add(laTrip.standIn.floors);
-      else if (st.floors) laTrip.walkRoot.add(st.floors);
+      if (st.floors) laTrip.walkRoot.add(st.floors);
       laTrip.walkRoot.add(laTrip.train.group);
       scene.add(laTrip.walkRoot);
       indoorTrip.site = { key: 'la-home-station', name: 'Station', group: laTrip.walkRoot, w: 6, d: 60, camDist: 10, cutFlat: 4, floorY: st.platformY };
@@ -764,7 +695,6 @@ function laClearTrain() {
       if (laTrip.train) { laDisposeTrain(laTrip.train); laTrip.train = null; }
       if (laTrip.walkRoot && laTrip.walkRoot.parent) laTrip.walkRoot.parent.remove(laTrip.walkRoot);
       laTrip.walkRoot = null;
-      if (laTrip.phase === 'home') laRemoveStandIn();
     }
 
 function laFinishHome(at) {
@@ -794,7 +724,6 @@ function laTripAbortHome(quiet) {
       if (laTrip.walkRoot && laTrip.walkRoot.parent) laTrip.walkRoot.parent.remove(laTrip.walkRoot);
       laTrip.walkRoot = null;
       if (indoorTrip.active && indoorTrip.site && /^la-/.test(indoorTrip.site.key)) laRelease(st ? st.entrance : null);
-      laRemoveStandIn();
       if (typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.laTicket) setCarriedObject(null, 0, { stow: true });
       const was = laTrip.phase;
       laSetPhase('home');
@@ -818,7 +747,7 @@ function laUnpackBag() {
 // For tests and the owner's checks only: straight to LA Station's street door, no train (the LA world is
 // built, home hidden, his life in LA starts). laTripAbortHome() brings him back.
 function laTripTeleport() {
-      if (!laUnlocked() || laTrip.phase !== 'home' || laTrip.busy) return false;
+      if (!laUnlocked() || laTrip.phase !== 'home' || laTrip.busy || !laHomeStation()) return false;
       const W = laSceneEnter();
       if (!W) return false;
       laTrip.station = laHomeStation();

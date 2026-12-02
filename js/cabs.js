@@ -444,8 +444,12 @@ function cabUpdate(m, v, cab, riding, dt, now) {
         } else if (c.kind === 'throttle') {
           want = on ? -Math.min(0.7, kmh * 0.04) : 0;
         } else if (ct.id === 'stick') {
-          want = rs ? rs.steer : 0;
-          ct.pivot.rotation.x = on ? -(rs ? rs.steer : 0) * 0.8 : 0;
+          // (an aircraft's stick follows its bank and pitch, js/aircockpit.js cabAirStick)
+          const air = !rs && typeof cabAirStick === 'function' ? cabAirStick(m, v) : null;
+          const lat = rs ? rs.steer : air ? air.lat : 0;
+          want = lat;
+          ct.pivot.rotation.x = on ? -lat * 0.8 : 0;
+          if (air) ct.pivot.rotation.z = on ? -air.lon * 0.5 : 0;
           busy = on;
         } else if (c.get) {
           const val = c.get(m, v, rs);

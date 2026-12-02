@@ -11,9 +11,9 @@
 
 const MEADOW = {
   cell: 240,
-  near: 420,                       // cells further than this from the camera are not drawn
-  shrubs: { high: 520, balanced: 300, fast: 150 },
-  rocks: { high: 300, balanced: 180, fast: 90 },
+  near: { high: 420, balanced: 330, fast: 270 },   // cells further than this from the camera are not drawn
+  shrubs: { high: 520, balanced: 220, fast: 120 },
+  rocks: { high: 300, balanced: 120, fast: 70 },
   pastures: [
     { id: 'west', minX: -125, maxX: -55, minZ: -165, maxZ: -108, gate: { side: 'north', at: -90, w: 4 } },
     { id: 'east', minX: 180, maxX: 300, minZ: -410, maxZ: -300, gate: { side: 'south', at: 245, w: 4 } }
@@ -84,51 +84,55 @@ function meadowCellMeshes(name, geo, mat, items, place) {
       });
     }
 
-// Post-and-rail fences round the pastures (a gate gap each), instanced posts and rails
-function meadowFenceRuns() {
+// Post-and-rail fences round the pastures (a gate gap each): posts and rails instanced per pasture, so
+// each joins the near-camera cells; two rails on High, one below it
+function meadowFenceRuns(P) {
       const runs = [];
-      MEADOW.pastures.forEach(P => {
-        const sides = { north: [[P.minX, P.minZ], [P.maxX, P.minZ]], east: [[P.maxX, P.minZ], [P.maxX, P.maxZ]], south: [[P.maxX, P.maxZ], [P.minX, P.maxZ]], west: [[P.minX, P.maxZ], [P.minX, P.minZ]] };
-        Object.entries(sides).forEach(([side, [a, b]]) => {
-          const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(len / 2.4));
-          for (let i = 0; i < n; i++) {
-            const t0 = i / n, t1 = (i + 1) / n;
-            const x0 = a[0] + (b[0] - a[0]) * t0, z0 = a[1] + (b[1] - a[1]) * t0, x1 = a[0] + (b[0] - a[0]) * t1, z1 = a[1] + (b[1] - a[1]) * t1;
-            const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-            if (P.gate && P.gate.side === side && Math.abs((side === 'north' || side === 'south' ? mx : mz) - P.gate.at) < P.gate.w / 2) continue;
-            if (typeof onKeloRoad === 'function' && onKeloRoad(mx, mz, 1)) continue;
-            runs.push([x0, z0, x1, z1]);
-          }
-        });
+      const sides = { north: [[P.minX, P.minZ], [P.maxX, P.minZ]], east: [[P.maxX, P.minZ], [P.maxX, P.maxZ]], south: [[P.maxX, P.maxZ], [P.minX, P.maxZ]], west: [[P.minX, P.maxZ], [P.minX, P.minZ]] };
+      Object.entries(sides).forEach(([side, [a, b]]) => {
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(len / 3.2));
+        for (let i = 0; i < n; i++) {
+          const t0 = i / n, t1 = (i + 1) / n;
+          const x0 = a[0] + (b[0] - a[0]) * t0, z0 = a[1] + (b[1] - a[1]) * t0, x1 = a[0] + (b[0] - a[0]) * t1, z1 = a[1] + (b[1] - a[1]) * t1;
+          const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+          if (P.gate && P.gate.side === side && Math.abs((side === 'north' || side === 'south' ? mx : mz) - P.gate.at) < P.gate.w / 2) continue;
+          if (typeof onKeloRoad === 'function' && onKeloRoad(mx, mz, 1)) continue;
+          runs.push([x0, z0, x1, z1]);
+        }
       });
       return runs;
     }
 function buildMeadowFences3D() {
-      const runs = meadowFenceRuns();
-      if (!runs.length) return;
       const wood = new THREE.MeshStandardMaterial({ color: 0x8a6f52, roughness: 0.9 });
       const postGeo = new THREE.BoxGeometry(0.16, 1.35, 0.16); postGeo.translate(0, 0.62, 0);
       const railGeo = new THREE.BoxGeometry(1, 0.1, 0.06);
-      const posts = new THREE.InstancedMesh(postGeo, wood, runs.length + MEADOW.pastures.length * 4);
-      const rails = new THREE.InstancedMesh(railGeo, wood, runs.length * 2);
-      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-      let np = 0, nr = 0;
-      const postAt = (x, z) => { m.compose(p.set(x, getAnalyticalGroundHeight(x, z) - 0.15, z), q.identity(), s.set(1, 1, 1)); posts.setMatrixAt(np++, m); };
-      runs.forEach(([x0, z0, x1, z1]) => {
-        postAt(x0, z0);
-        const y0 = getAnalyticalGroundHeight(x0, z0), y1 = getAnalyticalGroundHeight(x1, z1), len = Math.hypot(x1 - x0, z1 - z0);
-        [0.55, 1.05].forEach(h => {
-          q.setFromAxisAngle(up, -Math.atan2(z1 - z0, x1 - x0));
-          const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.atan2(y1 - y0, len));
-          q.multiply(tilt);
-          m.compose(p.set((x0 + x1) / 2, (y0 + y1) / 2 + h, (z0 + z1) / 2), q, s.set(len, 1, 1));
-          rails.setMatrixAt(nr++, m);
+      const hi = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'high', heights = hi ? [0.55, 1.05] : [0.8];
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), zAxis = new THREE.Vector3(0, 0, 1), tilt = new THREE.Quaternion();
+      MEADOW.pastures.forEach(P => {
+        const runs = meadowFenceRuns(P);
+        if (!runs.length) return;
+        const posts = new THREE.InstancedMesh(postGeo, wood, runs.length * 2), rails = new THREE.InstancedMesh(railGeo, wood, runs.length * heights.length);
+        let np = 0, nr = 0;
+        const postAt = (x, z) => { m.compose(p.set(x, getAnalyticalGroundHeight(x, z) - 0.15, z), q.identity(), s.set(1, 1, 1)); posts.setMatrixAt(np++, m); };
+        runs.forEach(([x0, z0, x1, z1], i) => {
+          postAt(x0, z0);
+          // the far post where the next run doesn't start here (corners, gates, road gaps)
+          const nx = runs[i + 1];
+          if (!nx || Math.hypot(nx[0] - x1, nx[1] - z1) > 0.1) postAt(x1, z1);
+          const y0 = getAnalyticalGroundHeight(x0, z0), y1 = getAnalyticalGroundHeight(x1, z1), len = Math.hypot(x1 - x0, z1 - z0);
+          heights.forEach(h => {
+            q.setFromAxisAngle(up, -Math.atan2(z1 - z0, x1 - x0)).multiply(tilt.setFromAxisAngle(zAxis, Math.atan2(y1 - y0, len)));
+            m.compose(p.set((x0 + x1) / 2, (y0 + y1) / 2 + h, (z0 + z1) / 2), q, s.set(len, 1, 1));
+            rails.setMatrixAt(nr++, m);
+          });
+        });
+        posts.count = np; rails.count = nr;
+        [posts, rails].forEach(o => {
+          o.computeBoundingSphere(); o.name = 'meadowFences'; o.castShadow = hi; o.receiveShadow = true; o.userData.castLocked = true;
+          meadowLife.cells.push({ mesh: o, x0: P.minX, z0: P.minZ, x1: P.maxX, z1: P.maxZ });
+          scene.add(o);
         });
       });
-      // the corner posts and the far post of each run
-      runs.forEach(([, , x1, z1]) => { if (np < posts.count) postAt(x1, z1); });
-      posts.count = np; rails.count = nr;
-      [posts, rails].forEach(o => { o.computeBoundingSphere(); o.name = 'meadowFences'; o.castShadow = graphicsLevel === 'high'; o.receiveShadow = true; o.userData.castLocked = true; scene.add(o); });
       // a hedge of shrubs along the south side of each pasture
       const rng = makeRng('kelo1-meadow-hedges');
       return MEADOW.pastures.flatMap(P => { const out = []; for (let x = P.minX + 3; x < P.maxX - 3; x += 2.2 + rng() * 2.6) { if (rng() < 0.25) { x += 4; continue; } const z = P.maxZ + 1.2 + rng() * 0.8; if (meadowFree(x, z, 0)) out.push([x, getAnalyticalGroundHeight(x, z), z, rng() * 0.8, rng(), rng()]); } return out; });
@@ -205,6 +209,7 @@ function buildMeadowLife3D() {
 // Only the cells near the camera are drawn
 function meadowLifeTick() {
       if (typeof camera === 'undefined' || !camera) return;
-      const cx = camera.position.x, cz = camera.position.z, near = MEADOW.near + Math.max(0, camera.position.y - 40) * 0.5;
+      const lvl = typeof graphicsLevel !== 'undefined' && MEADOW.near[graphicsLevel] ? graphicsLevel : 'balanced';
+      const cx = camera.position.x, cz = camera.position.z, near = MEADOW.near[lvl] + Math.max(0, camera.position.y - 40) * 0.5;
       meadowLife.cells.forEach(c => { c.mesh.visible = Math.hypot(Math.max(0, c.x0 - cx, cx - c.x1), Math.max(0, c.z0 - cz, cz - c.z1)) < near; });
     }

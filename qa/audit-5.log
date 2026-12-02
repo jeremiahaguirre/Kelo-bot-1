@@ -1,0 +1,10 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+33s teleport true
+36s activities shop:pacificSurf coast:arcade coast:foodStalls studio:act
+151s shop:pacificSurf {"ok":true,"s":113.848} carry false
+250s coast:arcade {"ok":true,"s":98.172} carry false
+364s coast:foodStalls {"ok":true,"s":113.755} carry false
+828s studio:act {"ok":true,"s":463.608} carry false
+829s segments 117 solids 1141 walk-throughs 1
+829s    coast:foodStalls 1 [{"act":"coast:foodStalls","at":[-106,-13],"h":0.5,"mat":"5f6670","seg":[[-100.3,-18.1],[-106.9,-11.9]]}]
+829s errors 0 []

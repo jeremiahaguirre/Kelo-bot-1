@@ -1,0 +1,33 @@
+== fast
+build {"total":353,"parts":{"laCityStreets":50,"laCityTrees":11,"laCityHills":9,"laLifePlaces":1,"laRoomLight":0,"laHollywoodShops":51,"laMotors":18,"laCoast":57,"laStudio":28,"laDowntown":25,"laCrowd":2,"laTraffic":2}}
+view hollywood {"callsPerFrame":267,"trisPerFrame":255802,"renders":3,"mem":{"geo":1013,"tex":126}}
+view studio {"callsPerFrame":459,"trisPerFrame":274879,"renders":3,"mem":{"geo":1148,"tex":150}}
+view downtown {"callsPerFrame":297,"trisPerFrame":278906,"renders":3,"mem":{"geo":1204,"tex":152}}
+view station {"callsPerFrame":266,"trisPerFrame":283674,"renders":3,"mem":{"geo":1209,"tex":156}}
+view pier {"callsPerFrame":378,"trisPerFrame":276866,"renders":3,"mem":{"geo":1378,"tex":160}}
+view beachShops {"callsPerFrame":664,"trisPerFrame":294264,"renders":3,"mem":{"geo":1475,"tex":171}}
+view motors {"callsPerFrame":271,"trisPerFrame":272992,"renders":3,"mem":{"geo":1495,"tex":176}}
+view park {"callsPerFrame":227,"trisPerFrame":246236,"renders":3,"mem":{"geo":1513,"tex":177}}
+errors 0 []
+== balanced
+build {"total":371,"parts":{"laCityStreets":71,"laCityTrees":8,"laCityHills":7,"laLifePlaces":0,"laRoomLight":0,"laHollywoodShops":33,"laMotors":23,"laCoast":63,"laStudio":37,"laDowntown":25,"laCrowd":2,"laTraffic":3}}
+view hollywood {"callsPerFrame":12,"trisPerFrame":10792,"renders":66,"mem":{"geo":1097,"tex":129}}
+view studio {"callsPerFrame":26,"trisPerFrame":14014,"renders":66,"mem":{"geo":1253,"tex":235}}
+view downtown {"callsPerFrame":20,"trisPerFrame":14408,"renders":66,"mem":{"geo":1312,"tex":239}}
+view station {"callsPerFrame":17,"trisPerFrame":14314,"renders":66,"mem":{"geo":1317,"tex":243}}
+view pier {"callsPerFrame":25,"trisPerFrame":14395,"renders":66,"mem":{"geo":1529,"tex":246}}
+view beachShops {"callsPerFrame":37,"trisPerFrame":15265,"renders":66,"mem":{"geo":1589,"tex":257}}
+view motors {"callsPerFrame":19,"trisPerFrame":14407,"renders":66,"mem":{"geo":1612,"tex":260}}
+view park {"callsPerFrame":16,"trisPerFrame":12871,"renders":66,"mem":{"geo":1619,"tex":261}}
+errors 0 []
+== high
+build {"total":404,"parts":{"laCityStreets":63,"laCityTrees":12,"laCityHills":9,"laLifePlaces":0,"laRoomLight":0,"laHollywoodShops":41,"laMotors":21,"laCoast":71,"laStudio":28,"laDowntown":27,"laCrowd":2,"laTraffic":3}}
+view hollywood {"callsPerFrame":13,"trisPerFrame":11341,"renders":63,"mem":{"geo":1128,"tex":126}}
+view studio {"callsPerFrame":30,"trisPerFrame":15497,"renders":63,"mem":{"geo":1275,"tex":252}}
+view downtown {"callsPerFrame":23,"trisPerFrame":15810,"renders":63,"mem":{"geo":1339,"tex":256}}
+view station {"callsPerFrame":20,"trisPerFrame":15565,"renders":63,"mem":{"geo":1346,"tex":260}}
+view pier {"callsPerFrame":28,"trisPerFrame":15712,"renders":63,"mem":{"geo":1570,"tex":262}}
+view beachShops {"callsPerFrame":41,"trisPerFrame":16686,"renders":63,"mem":{"geo":1617,"tex":273}}
+view motors {"callsPerFrame":22,"trisPerFrame":15812,"renders":63,"mem":{"geo":1635,"tex":276}}
+view park {"callsPerFrame":20,"trisPerFrame":14327,"renders":63,"mem":{"geo":1637,"tex":277}}
+errors 0 []

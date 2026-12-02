@@ -1127,13 +1127,15 @@ function joinGeometries(geos) {
 function buildDistantForest(spots) {
       const M = naturalTreeMaterials();
       const tiers = [];
-      for (let i = 0; i < 4; i++) {
-        const t = i / 3;
-        const g = roughen(new THREE.ConeGeometry(1.25 - 0.85 * t, 1.9 - 0.4 * t, 8, 1), 0.12, i * 7 + 1);
+      // (map 2026: the forests fill the foothills, so below High each fir is lighter: 3 tiers of 5-sided cones)
+      const rich = graphicsLevel === 'high', nT = rich ? 4 : 3, segs = rich ? 8 : 5;
+      for (let i = 0; i < nT; i++) {
+        const t = i / (nT - 1);
+        const g = roughen(new THREE.ConeGeometry(1.25 - 0.85 * t, (1.9 - 0.4 * t) * (rich ? 1 : 1.3), segs, 1), 0.12, i * 7 + 1);
         g.translate(0, 1.1 + t * 2.4, 0);
         tiers.push(g);
       }
-      const trunk = new THREE.CylinderGeometry(0.1, 0.18, 1.4, 5);
+      const trunk = new THREE.CylinderGeometry(0.1, 0.18, 1.4, rich ? 5 : 4);
       trunk.translate(0, 0.7, 0);
       const crown = markSway(joinGeometries(tiers), 0, 4.6, 0.7);
       const foliage = new THREE.InstancedMesh(crown, M.needles[0], spots.length);

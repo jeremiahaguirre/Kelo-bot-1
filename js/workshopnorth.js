@@ -86,14 +86,31 @@ function wnShed(o) {
       wsWallWithOpenings(g, 'x', -hz, -hx, hx, wallH, t, mats.back.clad, [...backs, ...(o.backWindows ? [{ c: o.backWindows.c, w: o.backWindows.w, ...win }] : [])], 1.28);
       wsWallWithOpenings(g, 'z', -hx, -hz, hz, wallH, t, mats.west.clad, [{ c: 0, w: o.d - 4, ...win }], 1.28);
       wsWallWithOpenings(g, 'z', hx, -hz, hz, wallH, t, mats.east.clad, [{ c: 0, w: o.d - 4, ...win }], 1.28);
-      const top = mmGroup(g, 0, wallH, 0);
-      wsWallWithOpenings(top, 'x', hz, -hx, hx, 1.5, t, mats.front.band, [], 1.28);
-      wsWallWithOpenings(top, 'x', -hz, -hx, hx, 1.5, t, mats.back.band, [], 1.28);
-      wsWallWithOpenings(top, 'z', -hx, -hz, hz, 1.5, t, mats.west.band, [], 1.28);
-      wsWallWithOpenings(top, 'z', hx, -hz, hz, 1.5, t, mats.east.band, [], 1.28);
+      // The dark band under the eaves carries a glazed strip all round, as on the Workshop
+      const top = mmGroup(g, 0, wallH, 0), strip = { h: 0.9, y0: 0.3 };
+      wsWallWithOpenings(top, 'x', hz, -hx, hx, 1.5, t, mats.front.band, [{ c: 0, w: o.w - 1.2, ...strip }], 1.28);
+      wsWallWithOpenings(top, 'x', -hz, -hx, hx, 1.5, t, mats.back.band, [{ c: 0, w: o.w - 1.2, ...strip }], 1.28);
+      wsWallWithOpenings(top, 'z', -hx, -hz, hz, 1.5, t, mats.west.band, [{ c: 0, w: o.d - 1.2, ...strip }], 1.28);
+      wsWallWithOpenings(top, 'z', hx, -hz, hz, 1.5, t, mats.east.band, [{ c: 0, w: o.d - 1.2, ...strip }], 1.28);
       const glass = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.38 });
-      [-hx, hx].forEach(x => mmBox(g, 0.04, win.h, o.d - 4, glass, x, win.y0, 0));
-      if (o.backWindows) mmBox(g, o.backWindows.w, win.h, 0.04, glass, o.backWindows.c, win.y0, -hz);
+      // Glazing with mullions and a sill and head (navy), like the Workshop's windows
+      const glaze = (axis, fixed, c, w, y0, h) => {
+        if (axis === 'x') mmBox(g, w, h, 0.04, glass, c, y0, fixed); else mmBox(g, 0.04, h, w, glass, fixed, y0, c);
+        const n = Math.max(1, Math.round(w / 1.6));
+        for (let i = 0; i <= n; i++) { const u = c - w / 2 + i * w / n; if (axis === 'x') mmBox(g, 0.07, h, 0.1, navy, u, y0, fixed); else mmBox(g, 0.1, h, 0.07, navy, fixed, y0, u); }
+        [y0, y0 + h - 0.06].forEach(y => { if (axis === 'x') mmBox(g, w, 0.06, 0.12, navy, c, y, fixed); else mmBox(g, 0.12, 0.06, w, navy, fixed, y, c); });
+      };
+      [-hx, hx].forEach(x => glaze('z', x, 0, o.d - 4, win.y0, win.h));
+      if (o.backWindows) glaze('x', -hz, o.backWindows.c, o.backWindows.w, win.y0, win.h);
+      glaze('x', hz, 0, o.w - 1.2, wallH + strip.y0, strip.h);
+      glaze('x', -hz, 0, o.w - 1.2, wallH + strip.y0, strip.h);
+      [-hx, hx].forEach(x => glaze('z', x, 0, o.d - 1.2, wallH + strip.y0, strip.h));
+      // A concrete plinth course round the foot of the walls (open at the doors)
+      const pt = t + 0.06, foot = list => list.map(d => ({ c: d.c, w: d.w, h: 0.9 }));
+      wsWallWithOpenings(g, 'x', hz, -hx, hx, 0.9, pt, plinth, foot(fronts), 2.4);
+      wsWallWithOpenings(g, 'x', -hz, -hx, hx, 0.9, pt, plinth, foot(backs), 2.4);
+      wsWallWithOpenings(g, 'z', -hx, -hz, hz, 0.9, pt, plinth, [], 2.4);
+      wsWallWithOpenings(g, 'z', hx, -hz, hz, 0.9, pt, plinth, [], 2.4);
       // Doors: a header and guide rails each, the rolled-up curtain, bollards outside
       const doorRow = (z, list) => list.forEach(d => {
         const c = d.c;
@@ -111,12 +128,28 @@ function wnShed(o) {
       const sign = makeSignMesh(o.sign, { bg: '#1e3a5f', fg: '#f8fafc', width: o.signW || 6.4, height: 0.8 });
       sign.position.set(o.signX || 0, o.h - 0.75, hz + 0.1);
       g.add(sign);
+      // the back wall's own sign (the side that faces the town or the field), on the cladding below the band
+      if (o.backSign) {
+        const bs = makeSignMesh(o.backSign, { bg: '#1e3a5f', fg: '#f8fafc', width: o.backSignW || 10, height: o.backSignH || 1.1 });
+        bs.position.set(o.backSignX || 0, o.backSignY || wallH - 1.0, -hz - 0.12);
+        bs.rotation.y = Math.PI;
+        g.add(bs);
+      }
+      // small doors get a steel canopy over them
+      [...fronts.map(d => [d, 1]), ...backs.map(d => [d, -1])].forEach(([d, s]) => {
+        if (d.w > 2.2) return;
+        const c = mmBox(g, d.w + 1.0, 0.12, 1.1, navy, d.c, d.h + 0.35, s * (hz + 0.55));
+        c.rotation.x = -s * 0.12;
+      });
       wsExteriorDetail(g, { W: o.w, D: o.d, eave: o.h, rise: o.rise, trim: navy,
         walls: [{ side: 'west', a: -hz, b: hz, y0: 0.35, flash: true }, { side: 'east', a: -hz, b: hz, y0: 0.35, flash: true },
           { side: 'back', a: -hx, b: hx, y0: 0.35, flash: true, skip: backs.map(d => [d.c - d.w / 2, d.c + d.w / 2]) },
           { side: 'front', a: -hx, b: hx, y0: 0.35, flash: true, skip: fronts.map(d => [d.c - d.w / 2, d.c + d.w / 2]) }],
         spouts: [[-hx, hz - 0.45, -1, 0], [hx, hz - 0.45, 1, 0], [-hx, -hz + 0.45, -1, 0], [hx, -hz + 0.45, 1, 0]],
-        lamps: [['west', -o.d / 4, 5], ['west', o.d / 4, 5], ['east', -o.d / 4, 5], ['east', o.d / 4, 5]] });
+        lamps: [['west', -o.d / 4, 5], ['west', o.d / 4, 5], ['east', -o.d / 4, 5], ['east', o.d / 4, 5],
+          // and over each door, either side (wall packs that light the aprons after dusk)
+          ...fronts.flatMap(d => [-1, 1].map(s => ['front', d.c + s * (d.w / 2 + 0.7), Math.min(wallH - 0.6, d.h + 0.9)])),
+          ...backs.flatMap(d => [-1, 1].map(s => ['back', d.c + s * (d.w / 2 + 0.7), Math.min(wallH - 0.6, d.h + 0.9)]))] });
       // The roof (see-through with the cutaway switch), trusses and columns
       const roofMat = new THREE.MeshStandardMaterial({ color: 0x8b98a6, roughness: 0.55, metalness: 0.5, transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95, side: THREE.DoubleSide });
       const pitch = Math.atan2(o.rise, hz);
@@ -127,7 +160,20 @@ function wnShed(o) {
         roof.rotation.x = s * pitch;
         g.add(roof);
         roofs.push(roof);
+        // narrow translucent rooflight strips running up each slope (one every other bay), and the ridge cap
+        const sky = new THREE.MeshStandardMaterial({ color: 0xaebbc6, roughness: 0.25, metalness: 0.1, transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95, side: THREE.DoubleSide });
+        const n = Math.max(2, Math.round(o.w / 9));
+        for (let k = 0; k < n; k++) {
+          const p = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.04, Math.hypot(hz, o.rise) * 0.62), sky);
+          p.position.set(-o.w / 2 + (k + 0.5) * o.w / n, 0.06, 0.04 * s);
+          roof.add(p);
+          roofs.push(p);
+        }
       });
+      const ridge = new THREE.Mesh(new THREE.BoxGeometry(o.w + 0.9, 0.16, 0.7), roofMat);
+      ridge.position.set(0, o.h + o.rise + 0.02, 0);
+      g.add(ridge);
+      roofs.push(ridge);
       const bays = Math.max(4, Math.round(o.w / 8));
       for (let k = 0; k <= bays; k++) {
         const x = -hx + 0.3 + k * (o.w - 0.6) / bays;
@@ -148,6 +194,9 @@ function wnShed(o) {
         [-o.d / 4, o.d / 4].forEach(z => { const m = new THREE.Mesh(fixGeo, wnLightMat); m.scale.set(0.7, 1, 0.4); m.position.set(x, o.h - 0.95, z); g.add(m); });
       }
       if (typeof dressBuilding === 'function') dressBuilding(g, [[roofMat, 'metalroof', 1.2], [plinth, 'stone', 2]]);
+      // (what the far stand-in paints: js wnFarBox)
+      g.userData.shedLook = { w: o.w, d: o.d, h: o.h, wallH, win, strip, fronts, backs, backWindows: o.backWindows || null, sign: o.sign, signW: o.signW || 6.4, signX: o.signX || 0,
+        backSign: o.backSign || null, backSignW: o.backSignW || 10, backSignX: o.backSignX || 0, backSignY: o.backSignY || wallH - 1.0 };
       return { g, roofs, sides, roofMat, floorMat };
     }
 
@@ -183,7 +232,7 @@ function buildGarageHall3D() {
       const G = GARAGE_HALL, hz = G.d / 2;
       const fronts = GARAGE_HALL_BAYS.map(b => b.x), backs = GARAGE_HALL_BAYS.filter(b => b.back).map(b => b.x);
       const s = wnShed({ w: G.w, d: G.d, h: G.h, rise: G.rise, front: fronts, back: backs, doorW: G.door.w, doorH: G.door.h,
-        sign: 'GARAGE HALL', signW: 5.6, signX: 0, backWindows: { c: 4, w: 18 } });
+        sign: 'GARAGE HALL', signW: 5.6, signX: 0, backWindows: { c: 4, w: 18 }, backSign: 'GARAGE HALL  •  BAY 1', backSignW: 5.2, backSignH: 0.8, backSignX: -12, backSignY: G.door.h + 1.0 });
       const g = s.g;
       g.position.set(G.x, WORKSHOP_PAD_Y, G.z);
       g.userData.isWorkshop = true;
@@ -301,7 +350,8 @@ function buildNorthHangar3D() {
       const H = NORTH_HANGAR, hx = H.w / 2, hz = H.d / 2;
       // a back door for people (and the forklift) on the south face, by the lane
       const s = wnShed({ w: H.w, d: H.d, h: H.h, rise: H.rise, front: [0], back: [{ c: 0, w: 4.4, h: 4.9 }, { c: -14, w: 1.5, h: 3.1 }], doorW: H.door.w, doorH: H.door.h,
-        sign: 'HANGAR 2  •  ASSEMBLY & PARKING', signW: 9, bollards: false, backWindows: { c: 14, w: 20 } });
+        sign: 'HANGAR 2  •  ASSEMBLY & PARKING', signW: 9, bollards: false, backWindows: { c: 14, w: 20 },
+        backSign: 'KELO-1 WORKSHOP  •  NORTH YARD', backSignW: 13, backSignX: -4.5, backSignY: H.h - 1.5 - 3.4 });
       const g = s.g;
       g.position.set(H.x, WORKSHOP_PAD_Y, H.z);
       g.rotation.y = Math.PI;
@@ -346,6 +396,10 @@ function buildNorthHangar3D() {
       const apronMat = new THREE.MeshStandardMaterial({ color: 0xa8a49b, roughness: 0.9, map: wsConcreteTexture() });
       wsPanel(g, H.door.w + 4, 0.06, 6, apronMat, 0, -0.05, hz + 3, 3.2).castShadow = false;
       for (let z = hz + 1; z < hz + 6; z += 1.4) mmBox(g, 0.18, 0.012, 0.8, yellow, 0, 0.02, z);
+      // and a smaller apron at the back door, with a walk to the people door
+      wsPanel(g, 8, 0.06, 4.5, apronMat, 0, -0.05, -hz - 2.25, 3.2).castShadow = false;
+      wsPanel(g, 13, 0.06, 1.6, apronMat, -8.5, -0.05, -hz - 0.8, 3.2).castShadow = false;
+      [-1, 1].forEach(s => mmCyl(g, 0.13, 1.0, yellow, s * 2.9, 0.5, -hz - 1.0));
       g.userData.inside = inside;
       wsMergeStatic(inside, new Set(), []);
       wsMergeStatic(g, new Set(s.roofs), [inside, crane]);
@@ -390,9 +444,59 @@ function wnInSight() {
 // Far away each building is a plain box and roof (two draw calls instead of its whole shell)
 const WN_FAR = 110;
 const wnFar = { hall: null, hangar: null };
-function wnFarBox(B, rotY, clad, roof) {
+// The stand-in's walls are painted from the shed's own layout (cladding ribs, plinth, the window bands,
+// the dark band with its glazed strip, doors and signs), so from the town it reads as the same building
+const WN_FAR_PX = 14;   // pixels a unit
+function wnFarWallTexture(L, face) {
+      const along = face === 'front' || face === 'back', len = along ? L.w : L.d, px = WN_FAR_PX;
+      const cw = Math.min(1024, Math.ceil(len * px)), ch = Math.ceil(L.h * px), sx = cw / len, sy = ch / L.h;
+      const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+      const x = c.getContext('2d');
+      const Y = y => ch - y * sy;                                 // wall height (units) to canvas y
+      // u along the wall as seen from outside: front runs -x..+x, back +x..-x, east +z..-z, west -z..+z
+      const U = v => (face === 'front' || face === 'west' ? v + len / 2 : len / 2 - v) * sx;
+      const rect = (v0, v1, y0, y1, col) => { x.fillStyle = col; const a = U(v0), b = U(v1); x.fillRect(Math.min(a, b), Y(y1), Math.abs(b - a), (y1 - y0) * sy); };
+      // cladding with its ribs
+      x.fillStyle = '#cfd5dc'; x.fillRect(0, 0, cw, ch);
+      x.fillStyle = 'rgba(70,80,95,0.16)';
+      for (let u = 0; u < cw; u += 0.3 * sx * 2) x.fillRect(u, Y(L.wallH), Math.max(1, 0.06 * sx), (L.wallH - 0.9) * sy);
+      // panel joints (navy) every fifth of the wall
+      for (let k = 1; k < 5; k++) { x.fillStyle = '#26364d'; x.fillRect(k * cw / 5 - 1, Y(L.wallH), 2, (L.wallH - 0.9) * sy); }
+      // dark band and its glazed strip with mullions
+      rect(-len / 2, len / 2, L.wallH, L.h, '#3b4a5e');
+      const g0 = L.wallH + L.strip.y0, g1 = g0 + L.strip.h;
+      rect(-len / 2 + 0.6, len / 2 - 0.6, g0, g1, '#6f8ea8');
+      for (let v = -len / 2 + 0.6; v <= len / 2 - 0.6; v += 1.6) rect(v - 0.04, v + 0.04, g0, g1, '#1e3a5f');
+      // window bands (sides, and the back windows)
+      const band = (c0, w) => { rect(c0 - w / 2, c0 + w / 2, L.win.y0, L.win.y0 + L.win.h, '#6f8ea8'); for (let v = c0 - w / 2; v <= c0 + w / 2 + 0.01; v += w / Math.max(1, Math.round(w / 1.6))) rect(v - 0.04, v + 0.04, L.win.y0, L.win.y0 + L.win.h, '#1e3a5f'); };
+      if (!along) band(0, L.d - 4);
+      if (face === 'back' && L.backWindows) band(L.backWindows.c, L.backWindows.w);
+      // plinth course
+      rect(-len / 2, len / 2, 0, 0.9, '#8f8f8a');
+      // doors: the big ones stand open (the dark hall inside), the small ones are steel; a navy header each
+      (face === 'front' ? L.fronts : face === 'back' ? L.backs : []).forEach(d => {
+        rect(d.c - d.w / 2, d.c + d.w / 2, 0, d.h, d.w > 2.2 ? '#2b3138' : '#9aa3ad');
+        if (d.w > 2.2) { rect(d.c - d.w / 2, d.c + d.w / 2, d.h - 0.6, d.h, '#dfe3e8'); for (let y = d.h - 0.6; y < d.h; y += 0.15) rect(d.c - d.w / 2, d.c + d.w / 2, y, y + 0.03, '#b9c0c8'); }
+        rect(d.c - d.w / 2 - 0.3, d.c + d.w / 2 + 0.3, d.h, d.h + 0.7, '#1e3a5f');
+      });
+      // signs
+      const sign = (text, c0, w, y, h) => {
+        rect(c0 - w / 2, c0 + w / 2, y - h / 2, y + h / 2, '#1e3a5f');
+        x.fillStyle = '#f8fafc'; x.font = `bold ${Math.round(h * sy * 0.62)}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillText(text, U(c0), Y(y), w * sx * 0.94);
+      };
+      if (face === 'front' && L.sign) sign(L.sign, L.signX, L.signW, L.h - 0.75, 0.8);
+      if (face === 'back' && L.backSign) sign(L.backSign, L.backSignX, L.backSignW, L.backSignY, 1.1);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      return t;
+    }
+function wnFarBox(B, rotY, clad, roof, look) {
       const g = new THREE.Group();
-      const walls = new THREE.Mesh(new THREE.BoxGeometry(B.w, B.h, B.d), clad);
+      // painted walls when the shed's layout is known (BoxGeometry faces: +x east, -x west, +y, -y, +z front, -z back)
+      const mats = look ? ['east', 'west', null, null, 'front', 'back'].map(f => f ? new THREE.MeshStandardMaterial({ map: wnFarWallTexture(look, f), roughness: 0.55, metalness: 0.15 }) : roof) : clad;
+      const walls = new THREE.Mesh(new THREE.BoxGeometry(B.w, B.h, B.d), mats);
       walls.position.y = B.h / 2;
       const shape = new THREE.Shape([new THREE.Vector2(-B.d / 2 - 0.5, 0), new THREE.Vector2(B.d / 2 + 0.5, 0), new THREE.Vector2(0, B.rise)]);
       const r = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: B.w + 0.8, bevelEnabled: false }), roof);
@@ -782,8 +886,9 @@ function buildWorkshopNorth3D() {
       try { buildNorthHangar3D(); } catch (e) { console.warn('big hangar', e); }
       try {
         const clad = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.6, metalness: 0.2 }), roof = new THREE.MeshStandardMaterial({ color: 0x8b98a6, roughness: 0.6, metalness: 0.4 });
-        wnFar.hall = wnFarBox(GARAGE_HALL, 0, clad, roof);
-        wnFar.hangar = wnFarBox(NORTH_HANGAR, Math.PI, clad, roof);
+        const look = k => wnBuilt[k] && wnBuilt[k].userData && wnBuilt[k].userData.shedLook;
+        wnFar.hall = wnFarBox(GARAGE_HALL, 0, clad, roof, look('hall'));
+        wnFar.hangar = wnFarBox(NORTH_HANGAR, Math.PI, clad, roof, look('hangar'));
       } catch (e) { console.warn('north far boxes', e); }
       wnShowInsides(false);
       if (typeof perfWatchBuilding === 'function') {

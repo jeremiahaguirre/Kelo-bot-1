@@ -342,7 +342,7 @@ function laBuildAmusements(W) {
       W.done.pierShops = true;
       // places on the walking network
       const doorA = laShopToLocal(arcade, 0, 3.0);
-      laPlace(W, 'arcade', 'the Arcade Hall', { x: doorA.x, z: doorA.z, y: LA_CURB }, [{ x: doorA.x, z: A.z1 + 10.5, y: LA_CURB }]);
+      laPlace(W, 'arcade', 'the Arcade Hall', { x: doorA.x, z: doorA.z, y: LA_CURB }, [{ x: doorA.x + 27, z: A.z1 + 10.5, y: LA_CURB }, { x: doorA.x, z: A.z1 + 10.5, y: LA_CURB }]);
       laPlace(W, 'foodStalls', 'the food stalls', { x: W.stalls[1].x, z: W.stalls[1].z + 2.5, y: LA_CURB });
     }
 
@@ -452,8 +452,8 @@ function laBeachSurf(W, fx, z, Wd, D) {
       laMergeStatic(g);
       return { id: 'pacificSurf', name: 'Pacific Surf Co.', g, door: { x: 0, z: 0.8 }, entryIn: { x: 0, z: -2.2 }, crossZ: -5.6, counter: { x: 1.5, z: -11.3, faceY: Math.PI, via: [{ x: 3.2, z: -5.6 }, { x: 3.2, z: -11.3 }] },
         browse: [
-          { x: 0, z: -6.4, faceY: Math.PI, reach: { x: 0, y: 1.5, z: -7.8 }, items: ['ps-board', 'ps-boogie'] },
-          { x: -4.4, z: -7.5, faceY: -Math.PI / 2, reach: { x: -5.6, y: 1.5, z: -7.5 }, items: ['ps-tee', 'ps-wax'] }
+          { x: 0, z: -6.4, faceY: Math.PI, via: [{ x: 0, z: -5.6 }], reach: { x: 0, y: 1.5, z: -7.8 }, items: ['ps-board', 'ps-boogie'] },
+          { x: -4.4, z: -7.5, faceY: -Math.PI / 2, via: [{ x: -3.2, z: -5.6 }, { x: -3.2, z: -7.5 }], reach: { x: -5.6, y: 1.5, z: -7.5 }, items: ['ps-tee', 'ps-wax'] }
         ],
         catalog: [
           { id: 'ps-board', name: 'Pacific Surf Co. longboard', price: 420, kind: 'thing', model: 'Surfboard' },
@@ -536,7 +536,7 @@ async function laEatIceCream(W) {
       indoorTrip.pos.x = before.x + LA_ORIGIN.x; indoorTrip.pos.z = before.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB;
       await laWait(1200);
       // back the way he came (round the chair), to the shop's door on the walk
-      await laWalkLocal([{ x: before.x - 0.6, z: before.z, y: LA_CURB }, P(-2.2, 2.6), P(0, 3.2)]);
+      await laWalkLocal([P(-2.2, 1.6), P(0, 3.2)]);
     }
 
 // Coastal Beach Gear & Souvenirs: sandy stucco, a blue sign board, a big open canopy front with racks

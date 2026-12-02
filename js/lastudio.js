@@ -40,10 +40,10 @@ function laBuildStudioNorth(W) {
       const fence = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.5 });
       const gx = S(965, 0).x;
       [[L.x0, L.z0, L.x1, L.z0], [L.x0, L.z0, L.x0, L.z1], [L.x1, L.z0, L.x1, L.z1], [L.x0, L.z1, gx - 6, L.z1], [gx + 6, L.z1, L.x1, L.z1]].forEach(([ax, az, bx, bz]) => { const l = Math.hypot(bx - ax, bz - az); laBox(g, ax === bx ? 0.12 : l, 2.6, ax === bx ? l : 0.12, fence, (ax + bx) / 2, 1.3, (az + bz) / 2, { shadow: false }); });
-      // the gatehouse just inside, east of the gate (the walk along the fronts runs west), the barrier raised
-      laBox(g, 2.4, 3.0, 2.4, M.white, gx + 4.4, 1.5, L.z1 - 1.6);
-      laBox(g, 2.0, 1.0, 0.05, M.glass, gx + 4.4, 2.0, L.z1 - 0.39, { shadow: false });
-      laBox(g, 3.0, 0.2, 3.0, M.canopy, gx + 4.4, 3.1, L.z1 - 1.6);
+      // the guard booth in the gate opening, east of the drive (clear of the walk along the fronts inside), the barrier raised
+      laBox(g, 2.0, 3.0, 2.0, M.white, gx + 4.7, 1.5, L.z1);
+      laBox(g, 0.05, 1.0, 1.6, M.glass, gx + 3.69, 2.0, L.z1, { shadow: false });
+      laBox(g, 2.6, 0.2, 2.6, M.canopy, gx + 4.7, 3.1, L.z1);
       const arm = laBox(g, 0.15, 5.2, 0.15, new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 }), gx + 3.0, 3.6, L.z1 + 0.4);
       const gs = laSignPlane('KELO STUDIOS · SECURITY GATE', 7, 0.8, { bg: '#0f172a', fg: '#fde68a' }); gs.position.set(gx, 4.6, L.z1 + 0.3); g.add(gs);
       laBox(g, 0.3, 4.6, 0.3, M.steel, gx - 3.4, 2.3, L.z1 + 0.2); laBox(g, 0.3, 4.6, 0.3, M.steel, gx + 3.4, 2.3, L.z1 + 0.2);

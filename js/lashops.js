@@ -148,9 +148,12 @@ async function laShopVisit(shopId, wantId = null) {
       const spots = shop.browse.slice().sort(() => Math.random() - 0.5);
       const look = item ? [shop.browse.find(b => b.items.includes(item.id)) || spots[0]] : spots.slice(0, 2);
       if (item && spots[0] !== look[0] && Math.random() < 0.6) look.unshift(spots[0]);
+      // (the way back out retraces the last way in: every way in is clear of the fixtures)
+      let back = [];
       for (const b of look) {
         if (!b) continue;
-        await laWalkLocal([...(b.via ? b.via : laAisleWay(shop, b)).map(v => S(v.x, v.z)), S(b.x, b.z)]);
+        back = b.via ? b.via : laAisleWay(shop, b);
+        await laWalkLocal([...back.map(v => S(v.x, v.z)), S(b.x, b.z)]);
         laFace(laShopYaw(shop, b.faceY));
         const rp = laShopToLocal(shop, b.reach.x, b.reach.z), reach = new THREE.Vector3(rp.x + LA_ORIGIN.x, b.reach.y, rp.z + LA_ORIGIN.z);
         const fn = () => reach;
@@ -171,7 +174,8 @@ async function laShopVisit(shopId, wantId = null) {
       if (item) {
         // to the counter, and pay
         const c = shop.counter;
-        await laWalkLocal([...(c.via ? c.via : laAisleWay(shop, c)).map(v => S(v.x, v.z)), S(c.x, c.z)]);
+        back = c.via ? c.via : laAisleWay(shop, c);
+        await laWalkLocal([...back.map(v => S(v.x, v.z)), S(c.x, c.z)]);
         laFace(laShopYaw(shop, c.faceY));
         await laWait(800);
         if (walletSpend(item.price, `${item.name} (${shop.name})`, 'la-shop')) {
@@ -192,7 +196,8 @@ async function laShopVisit(shopId, wantId = null) {
       }
       // out again, his purchase in his hands (into his bag at the door), back along the aisle
       const hereL = laShopToLocalInv(shop, laHere());
-      await laWalkLocal([S(shop.entryIn.x, hereL.z), S(shop.entryIn.x, shop.entryIn.z), S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
+      const out = back.length ? back.slice().reverse() : [{ x: shop.entryIn.x, z: hereL.z }];
+      await laWalkLocal([...out.map(v => S(v.x, v.z)), S(shop.entryIn.x, shop.entryIn.z), S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
       laShowRoomOf(shop, false);
       if (bought && bought.kind !== 'food' && typeof setCarriedObject === 'function' && carriedObject) setCarriedObject(null, 0, { stow: true });
       if (typeof renderAllUI === 'function') renderAllUI();

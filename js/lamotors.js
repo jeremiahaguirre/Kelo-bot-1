@@ -175,7 +175,7 @@ function laBuildMotors(W) {
       // the shop: lot-local points
       const shop = {
         id: 'motors', name: 'Pacific Motors', g, frame: g, door: { x: 24, z: -0.4 }, entryIn: { x: 24, z: 3.0 },
-        counter: { x: 34.4, z: B.z0 + 3.6, faceY: Math.PI, via: [{ x: 24, z: 9.6 }, { x: 30.4, z: 9.6 }, { x: 31.8, z: 7.75 }, { x: 34.4, z: 7.75 }] },
+        counter: { x: 34.4, z: B.z0 + 3.6, faceY: Math.PI, via: [{ x: 24, z: 7.3 }, { x: 28.4, z: 7.3 }, { x: 34.4, z: 7.3 }] },
         browse: [
           { x: 24.0, z: 5.6, faceY: -Math.PI / 2, via: [{ x: 24, z: 3 }], reach: { x: 22.8, y: 1.6, z: 5.6 }, items: ['pm-ebike', 'pm-scooter'] },
           { x: 24.0, z: 9.6, faceY: Math.PI / 2 + 0.6, via: [{ x: 24, z: 3 }], reach: { x: 25.2, y: 1.6, z: 11.2 }, items: ['pm-pickup'] }

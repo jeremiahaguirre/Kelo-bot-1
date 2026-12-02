@@ -12,6 +12,8 @@ const LA_SHOP_W = 28, LA_SHOP_D = 18.6;
 
 // A front wall with openings: [{ x0, x1, y0, y1, glass: bool }] (shop frame, the wall's face at z = 0)
 function laFrontWall(g, Wd, H, openings, mat, t = 0.3, glassMat = null) {
+      // (openings in any order: sorted left to right, so a wall piece never spans an opening)
+      openings = openings.slice().sort((a, b) => a.x0 - b.x0);
       const xs = [-Wd / 2, ...openings.flatMap(o => [o.x0, o.x1]), Wd / 2];
       for (let i = 0; i < xs.length - 1; i++) {
         const a = xs[i], b = xs[i + 1];

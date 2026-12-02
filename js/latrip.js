@@ -445,6 +445,7 @@ async function laTripStart(reason = 'Off to LA') {
       try {
         laSetPhase('to-station');
         state.moodTitle = 'Going to the station';
+        state.moodEmoji = '🚉';
         state.speechBubble = 'I\'m taking the train to LA!';
         const st = laHomeStation();
         laTrip.station = st;
@@ -494,6 +495,7 @@ async function laTripStart(reason = 'Off to LA') {
         laState().trips++;
         laState().lastTripAt = Date.now();
         state.moodTitle = 'On the train to LA';
+        state.moodEmoji = '🚆';
         state.speechBubble = 'Next stop, Los Angeles.';
         laTrainLights(laTrip.train, 1);
         laTrip.cam = 'ride';
@@ -594,6 +596,7 @@ async function laArriveLA(W) {
       indoorTrip.door = null;
       laSetPhase('la');
       state.moodTitle = 'In Los Angeles';
+      state.moodEmoji = '🌴';
       state.speechBubble = 'Los Angeles! Where first?';
       state.currentLocKey = 'custom'; state.customPlaceName = null;
       if (typeof laLife === 'function') laLife();
@@ -704,6 +707,7 @@ function laFinishHome(at) {
       laSetPhase('home');
       state.isBusy = false;
       state.moodTitle = 'Back home';
+      state.moodEmoji = '🏡';
       state.speechBubble = 'Home again.';
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
     }
@@ -763,6 +767,7 @@ function laTripTeleport() {
       laSetPhase('la');
       state.isBusy = true;
       state.moodTitle = 'In Los Angeles';
+      state.moodEmoji = '🌴';
       state.speechBubble = 'Los Angeles! Where first?';
       state.currentLocKey = 'custom'; state.customPlaceName = null;
       laCamCut({ x: st.x - 8, y: st.y + 7, z: st.z + 10 }, { x: st.x, y: st.y + 1.2, z: st.z });

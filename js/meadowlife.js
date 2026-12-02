@@ -29,7 +29,7 @@ const meadowLife = { cells: [], tick: 0 };
 function meadowFree(x, z, m = 4) {
       return !islandContains(x, z, -6 - m) && !inRectXZ(NORTH_PATCH, x, z, -4 - m) && !siteInBox(SITE.northYard, x, z, 10 + m)
         && !onRunwayReserve(x, z, 10 + m) && !(Math.abs(x - SITE.runway.centerX) < 160 && z < SITE.runway.maxZ)
-        && !onReservedSite(x, z, 6 + m) && !onRailCorridor(x, z, 4 + m) && !SITE.farmSites.some(f => siteInBox(f, x, z, 4 + m))
+        && !onReservedSite(x, z, 6 + m) && !onRailCorridor(x, z, 4 + m) && !SITE.farmSites.some(f => siteInBox(f, x, z, 34 + m))
         && !SITE.forests.some(f => siteInBox(f, x, z)) && !(typeof onKeloRoad === 'function' && onKeloRoad(x, z, 2 + m))
         && !siteInBox(SITE.quarry, x, z, 8) && z < SITE.lake.shoreZ - 4;
     }

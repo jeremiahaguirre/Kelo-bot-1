@@ -343,10 +343,8 @@ function farmGroundLines(a, b, fine0, fine1) {
       for (let v = Math.max(a, fine0); v <= Math.min(b, fine1); v += 3) set.add(Math.round(v * 10) / 10);
       return [...set].sort((p, q) => p - q);
     }
-// (yard: warm enough that the ground shader, which picks its textures from the colour, reads it as
-// earth; a greyer brown came out as streaky rock strata)
 const farmGroundColours = {
-      yard: new THREE.Color(0x93826a), soil: new THREE.Color(0x6b5236), meadow: new THREE.Color(0x6f8f3c), ditch: new THREE.Color(0x4e5a34), lane: new THREE.Color(0x9a8f7c),
+      yard: new THREE.Color(0x8d8270), soil: new THREE.Color(0x6b5236), meadow: new THREE.Color(0x6f8f3c), ditch: new THREE.Color(0x4e5a34), lane: new THREE.Color(0x9a8f7c),
       cut: new THREE.Color(0x8a7458)
     };
 function farmGroundColour(c, x, y, z) {

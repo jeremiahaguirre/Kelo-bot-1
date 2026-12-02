@@ -144,18 +144,20 @@ function laBuildStreets(W) {
       const hb = { a: laSheet(688, 266), b: laSheet(1572, 372) };
       laBox(g, hb.b.x - hb.a.x, C, hb.b.z - hb.a.z, M.sidewalk, (hb.a.x + hb.b.x) / 2, C / 2, (hb.a.z + hb.b.z) / 2);
       const starTex = laStarTexture(), starMat = new THREE.MeshStandardMaterial({ map: starTex, roughness: 0.35, metalness: 0.2 });
-      const stars = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), starMat, 80);
+      // (two rows of 0.9 m stars about 2 m apart, the whole length of the boulevard, as on the real Walk of Fame)
+      const stars = new THREE.InstancedMesh(new THREE.PlaneGeometry(laM(0.9), laM(0.9)).rotateX(-Math.PI / 2), starMat, 420);
       const m4 = new THREE.Matrix4();
       let n = 0;
-      for (let x = hb.a.x + 1.5; x < hb.b.x - 1 && n < 80; x += 2.4) {
+      [0.66, 0.84].forEach((row, ri) => { for (let x = hb.a.x + laM(1.2) + ri * laM(1.0); x < hb.b.x - laM(1) && n < 420; x += laM(2.0)) {
         if (Math.abs(x - laSheet(1230, 0).x) < H + 1) continue;
-        m4.makeTranslation(x, C + 0.006, hb.a.z + (hb.b.z - hb.a.z) * 0.72);
+        m4.makeTranslation(x, C + 0.006, hb.a.z + (hb.b.z - hb.a.z) * row);
         stars.setMatrixAt(n++, m4);
-      }
+      } });
       stars.count = n;
       stars.receiveShadow = true;
       g.add(stars);
       W.walkOfFame = { x0: hb.a.x, x1: hb.b.x, z0: hb.a.z, z1: hb.b.z };
+      laPavingDetail(W, g, hs, vs, hb);
       // the beach promenade (a boardwalk along the top of the sand) and the street back from the beach
       const pr = { x0: laSheet(318, 0).x, x1: laSheet(345, 0).x, z0: laSheet(0, 380).z, z1: laSheet(0, 1450).z };
       laBox(g, pr.x1 - pr.x0, 0.2, pr.z1 - pr.z0, M.boardwalk, (pr.x0 + pr.x1) / 2, laGroundLocal(pr.x1, 0) + 0.1, (pr.z0 + pr.z1) / 2);
@@ -186,47 +188,77 @@ function laBuildStreetTrees(W) {
       const spots = [], lamps = [];
       const H = LA_ROAD_HALF, SW = LA_WALK_W, C = LA_CURB;
       const { hs, vs } = W.streets;
-      const clear = (x, z) => !W.streets.crossings.some(c => Math.abs(c.x - x) < H + SW + 2.5 && Math.abs(c.z - z) < H + SW + 2.5);
-      hs.forEach(s => [-1, 1].forEach(sd => { for (let x = s.a + 4; x < s.b - 2; x += 9.5) { const z = s.z + sd * (H + 0.55); if (clear(x, z)) (Math.round(x / 9.5) % 3 === 1 ? lamps : spots).push({ x, z, r: sd > 0 ? 0 : Math.PI }); } }));
-      vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 4; z < s.b - 2; z += 9.5) { const x = s.x + sd * (H + 0.55); if (clear(x, z)) (Math.round(z / 9.5) % 3 === 1 ? lamps : spots).push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
+      // (palms ~12 m apart, every third spot a street light; none in front of a Hollywood shop's centre bay, so its
+      // sign is in sight from across the boulevard)
+      const sight = ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'].map(k => laLot(k)).filter(Boolean);
+      const clear = (x, z) => !W.streets.crossings.some(c => Math.abs(c.x - x) < H + SW + 2.5 && Math.abs(c.z - z) < H + SW + 2.5) && !sight.some(l => Math.abs(x - l.cx) < laM(9) && z > l.z1 && z < l.z1 + laM(40));
+      const step = laM(12);
+      hs.forEach(s => [-1, 1].forEach(sd => { for (let x = s.a + 6; x < s.b - 3; x += step) { const z = s.z + sd * (H + 0.9); if (clear(x, z)) (Math.round(x / step) % 3 === 1 ? lamps : spots).push({ x, z, r: sd > 0 ? 0 : Math.PI }); } }));
+      vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 6; z < s.b - 3; z += step) { const x = s.x + sd * (H + 0.9); if (clear(x, z)) (Math.round(z / step) % 3 === 1 ? lamps : spots).push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
       // the tall palms of Sunset Boulevard
       LA_STREETS.diag.forEach(d => {
         const a = laSheet(...d.a), b = laSheet(...d.b), l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
-        for (let s = 6; s < l - 4; s += 8) [-1, 1].forEach(sd => spots.push({ x: a.x + (b.x - a.x) * s / l + nx * sd * (H + 1.2), z: a.z + (b.z - a.z) * s / l + nz * sd * (H + 1.2), tall: 1.35 }));
+        for (let s = 8; s < l - 6; s += laM(10)) [-1, 1].forEach(sd => spots.push({ x: a.x + (b.x - a.x) * s / l + nx * sd * (H + 1.6), z: a.z + (b.z - a.z) * s / l + nz * sd * (H + 1.6), tall: 1.25 }));
       });
       W.palmSpots = spots;
       laPalms(W, spots);
       laStreetLamps(W, lamps);
     }
 
-// Fan palms: an instanced trunk (a slightly curved tapered column) and an instanced crown of fronds
+// Palms at real size (15-22 m; Sunset Blvd's taller): a tapered trunk ringed with old leaf scars and a slight
+// curve, a crown of ~20 long arching fronds with leaflets either side of the rib (green to yellow-green at the
+// tips), and a skirt of brown dead fronds under it. Instanced: two draw calls for every palm in LA.
+function laPalmTrunkTexture() {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d');
+      x.fillStyle = '#8a7458'; x.fillRect(0, 0, 64, 256);
+      for (let y = 0; y < 256; y += 8) { x.fillStyle = y % 16 ? '#6f5c44' : '#9b8566'; x.fillRect(0, y, 64, 3); x.fillStyle = 'rgba(40,30,20,0.25)'; x.fillRect(0, y + 3, 64, 1); }
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 9); return t;
+    }
+function laPalmCrownGeometry() {
+      const pos = [], col = [], green = new THREE.Color(0x3f6e2a), tip = new THREE.Color(0x9aa84a), dead = new THREE.Color(0x7a5a34);
+      const frond = (yaw, pitch, len, colA, colB, droop) => {
+        const segs = 9, ca = Math.cos(yaw), sa = Math.sin(yaw);
+        let prev = null;
+        for (let k = 0; k <= segs; k++) {
+          const t = k / segs, d = len * t, y = Math.sin(pitch) * d - droop * t * t * len;
+          const r = Math.cos(pitch) * d, P = [r * ca, y, r * sa];
+          if (prev) {
+            // leaflets either side of the rib, longest mid-frond, hanging a little
+            const w = laM(0.75) * Math.sin(Math.PI * Math.min(1, t * 1.15)) + laM(0.05), hang = laM(0.25) * t;
+            const cc = colA.clone().lerp(colB, t);
+            [-1, 1].forEach(sd => {
+              const o = [-sa * sd * w, -hang, ca * sd * w];
+              const a = prev, b = P, c2 = [b[0] + o[0], b[1] + o[1], b[2] + o[2]];
+              pos.push(...a, ...b, ...c2); for (let q = 0; q < 3; q++) col.push(cc.r, cc.g, cc.b);
+            });
+          }
+          prev = P;
+        }
+      };
+      for (let i = 0; i < 20; i++) frond(i * 2.4 + (i % 3) * 0.2, 0.55 - (i % 4) * 0.12, laM(4.2 + (i % 5) * 0.25), green, tip, 0.55);
+      for (let i = 0; i < 12; i++) frond(i * 0.52, -1.25, laM(2.2), dead, dead, 0.05);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      g.computeVertexNormals();
+      return g;
+    }
 function laPalms(W, spots) {
-      const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 1, 7, 6).translate(0, 0.5, 0);
+      const trunkGeo = new THREE.CylinderGeometry(laM(0.24), laM(0.36), 1, 10, 12).translate(0, 0.5, 0);
       const p = trunkGeo.attributes.position;
-      for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) + Math.sin(y * 1.4) * 0.12); }
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) + y * y * laM(0.9)); }
       trunkGeo.computeVertexNormals();
-      const frond = new THREE.BufferGeometry();
-      const verts = [], N = 11;
-      for (let i = 0; i < N; i++) {
-        const a = (i / N) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-        // a long drooping leaf: base, two sides, a tip that hangs down
-        const L = 2.6, w = 0.42, droop = -1.1;
-        const pts = [[0, 0, 0], [L * 0.5, 0.25, -w], [L * 0.5, 0.25, w], [L, droop, 0]];
-        const rot = ([x, y, z]) => [x * ca - z * sa, y, x * sa + z * ca];
-        const [b0, s1, s2, tip] = pts.map(rot);
-        verts.push(...b0, ...s1, ...tip, ...b0, ...tip, ...s2);
-      }
-      frond.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-      frond.computeVertexNormals();
-      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8a7458, roughness: 0.95 });
-      const leafMat = new THREE.MeshStandardMaterial({ color: 0x4f7d34, roughness: 0.8, side: THREE.DoubleSide });
-      const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length), crowns = new THREE.InstancedMesh(frond, leafMat, spots.length);
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: laPalmTrunkTexture(), roughness: 0.95 });
+      const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
+      const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length), crowns = new THREE.InstancedMesh(laPalmCrownGeometry(), leafMat, spots.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
       spots.forEach((sp, i) => {
-        const h = (9.5 + ((i * 37) % 7) * 0.6) * (sp.tall || 1), y = laGroundLocal(sp.x, sp.z) + LA_CURB;
-        q.setFromAxisAngle(up, i * 1.7);
+        const h = laM(15 + ((i * 37) % 8)) * (sp.tall || 1), y = laGroundLocal(sp.x, sp.z) + LA_CURB, lean = i * 1.7;
+        q.setFromAxisAngle(up, lean);
         m4.compose(v.set(sp.x, y, sp.z), q, s.set(1, h, 1)); trunks.setMatrixAt(i, m4);
-        m4.compose(v.set(sp.x + Math.sin(h * 1.4) * 0.12, y + h, sp.z), q, s.set(1, 1, 1)); crowns.setMatrixAt(i, m4);
+        // (the crown sits on the trunk's bent top)
+        const bend = laM(0.9), tx = Math.cos(lean) * bend, tz = -Math.sin(lean) * bend;
+        q.setFromAxisAngle(up, i * 0.9);
+        m4.compose(v.set(sp.x + tx, y + h, sp.z + tz), q, s.set(1, 1, 1)); crowns.setMatrixAt(i, m4);
       });
       trunks.castShadow = crowns.castShadow = true;
       trunks.receiveShadow = true;
@@ -244,6 +276,7 @@ function laStreetLamps(W, spots) {
       W.nightMats.push({ mat: lampMat, on: 2.4 });
       const meshes = [new THREE.InstancedMesh(pole, M.steel, spots.length), new THREE.InstancedMesh(arm, M.steel, spots.length), new THREE.InstancedMesh(head, lampMat, spots.length)];
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+      s.setScalar(LA_U * 1.4);
       spots.forEach((sp, i) => {
         q.setFromAxisAngle(up, sp.r);
         m4.compose(v.set(sp.x, LA_CURB + laGroundLocal(sp.x, sp.z), sp.z), q, s);
@@ -252,26 +285,80 @@ function laStreetLamps(W, spots) {
       meshes.forEach(m => { m.castShadow = true; W.group.add(m); });
     }
 
+// Paving detail at real size (instanced: one draw call each): sidewalk slab joints every 1.5 m with a kerb line,
+// the Walk of Fame's paver grid, and on the asphalt darker tyre-worn bands in each lane and repair patches
+function laPavingDetail(W, g, hs, vs, hb) {
+      const H = LA_ROAD_HALF, SW = LA_WALK_W, C = LA_CURB, J = [], P = [], B = [];
+      const jointMat = new THREE.MeshStandardMaterial({ color: 0x6f6a62, roughness: 1 }), wearMat = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.9 }), patchMat = new THREE.MeshStandardMaterial({ color: 0x34373c, roughness: 0.95 });
+      const slab = laM(1.5);
+      hs.forEach(s => [-1, 1].forEach(sd => { const z = s.z + sd * (H + SW / 2); for (let x = s.a; x < s.b; x += slab) J.push({ x, z, sx: laM(0.04), sz: SW }); J.push({ x: (s.a + s.b) / 2, z: s.z + sd * (H + laM(0.3)), sx: s.b - s.a, sz: laM(0.05) }); }));
+      vs.forEach(s => [-1, 1].forEach(sd => { const x = s.x + sd * (H + SW / 2); for (let z = s.a; z < s.b; z += slab) J.push({ x, z, sx: SW, sz: laM(0.04) }); J.push({ x: s.x + sd * (H + laM(0.3)), z: (s.a + s.b) / 2, sx: laM(0.05), sz: s.b - s.a }); }));
+      for (let x = hb.a.x; x < hb.b.x; x += laM(2.0)) J.push({ x, z: (hb.a.z + hb.b.z) / 2, sx: laM(0.04), sz: hb.b.z - hb.a.z });
+      for (let z = hb.a.z; z < hb.b.z; z += laM(2.0)) J.push({ x: (hb.a.x + hb.b.x) / 2, z, sx: hb.b.x - hb.a.x, sz: laM(0.04) });
+      // tyre wear: two darker bands per lane (lanes centred at +/-H/4 and +/-3H/4)
+      hs.forEach(s => [-3, -1, 1, 3].forEach(k => [-1, 1].forEach(w => B.push({ x: (s.a + s.b) / 2, z: s.z + k * H / 4 + w * laM(0.85), sx: s.b - s.a, sz: laM(0.5) }))));
+      vs.forEach(s => [-3, -1, 1, 3].forEach(k => [-1, 1].forEach(w => B.push({ x: s.x + k * H / 4 + w * laM(0.85), z: (s.a + s.b) / 2, sx: laM(0.5), sz: s.b - s.a }))));
+      // patches: rectangles of newer asphalt here and there
+      let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      hs.forEach(s => { for (let i = 0; i < (s.b - s.a) / laM(30); i++) P.push({ x: s.a + rnd() * (s.b - s.a), z: s.z + (rnd() - 0.5) * H * 1.6, sx: laM(1.5 + rnd() * 3), sz: laM(1 + rnd() * 2.5) }); });
+      vs.forEach(s => { for (let i = 0; i < (s.b - s.a) / laM(30); i++) P.push({ x: s.x + (rnd() - 0.5) * H * 1.6, z: s.a + rnd() * (s.b - s.a), sx: laM(1 + rnd() * 2.5), sz: laM(1.5 + rnd() * 3) }); });
+      const put = (list, mat, y) => {
+        if (!list.length) return;
+        const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+        list.forEach((r, i) => { m4.compose(v.set(r.x, y, r.z), q, sc.set(r.sx, 1, r.sz)); m.setMatrixAt(i, m4); });
+        m.receiveShadow = true; m.userData.laKeep = true; g.add(m);
+      };
+      put(J, jointMat, C + 0.004); put(B, wearMat, 0.062); put(P, patchMat, 0.063);
+    }
+
+// Several geometries into one (position, normal, colour; indices expanded)
+function laMergeGeos(list) {
+      const parts = list.map(g => (g.index ? g.toNonIndexed() : g));
+      parts.forEach(g => { if (!g.attributes.normal) g.computeVertexNormals(); });
+      const out = new THREE.BufferGeometry();
+      ['position', 'normal', 'color'].forEach(n => {
+        if (!parts.every(g => g.attributes[n])) return;
+        const size = parts[0].attributes[n].itemSize, arr = new Float32Array(parts.reduce((t, g) => t + g.attributes[n].array.length, 0));
+        let off = 0; parts.forEach(g => { arr.set(g.attributes[n].array, off); off += g.attributes[n].array.length; });
+        out.setAttribute(n, new THREE.BufferAttribute(arr, size));
+      });
+      return out;
+    }
+
 // --- The hills and the sign ------------------------------------------------------------------------------
 function laBuildHills(W) {
       const g = new THREE.Group();
       g.name = 'la-hills';
-      // scrub and a few trees on the slopes
-      const bushGeo = new THREE.IcosahedronGeometry(1, 0), bushMat = new THREE.MeshStandardMaterial({ color: 0x6b7a3e, roughness: 1, flatShading: true });
-      const n = 260, bushes = new THREE.InstancedMesh(bushGeo, bushMat, n);
-      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3();
-      let k = 0;
-      for (let i = 0; i < 2000 && k < n; i++) {
-        const px = 380 + ((i * 7919) % 1600), py = 10 + ((i * 104729) % 150);
-        if (py > LA_PLAN.hillsFoot - 10) continue;
-        const p = laSheet(px, py), y = laGroundLocal(p.x, p.z), r = 0.6 + ((i * 31) % 10) / 10;
+      // chaparral on the slopes: clumps of several soft lumps (sage, olive, dry brown, varied), 1-3 m across, and dry
+      // grass tufts between them; instanced, so two draw calls for the whole hillside
+      const clump = (lumps, cols) => {
+        const parts = [];
+        for (let k = 0; k < lumps; k++) {
+          const ge = new THREE.IcosahedronGeometry(1, 1), c = new THREE.Color(cols[k % cols.length]), arr = [];
+          const a = k * 2.4, r = k ? 0.55 + (k % 3) * 0.12 : 0, sc = k ? 0.55 + (k % 2) * 0.2 : 0.8;
+          ge.scale(sc, sc * 0.7, sc); ge.translate(Math.cos(a) * r, sc * 0.45, Math.sin(a) * r);
+          const pp = ge.attributes.position; for (let i = 0; i < pp.count; i++) { const n = Math.sin(pp.getX(i) * 5.1 + pp.getZ(i) * 3.7) * 0.06; pp.setXYZ(i, pp.getX(i) * (1 + n), pp.getY(i) * (1 - n), pp.getZ(i) * (1 + n)); const sh = 0.85 + 0.25 * ((i * 7) % 5) / 5; arr.push(c.r * sh, c.g * sh, c.b * sh); }
+          ge.setAttribute('color', new THREE.Float32BufferAttribute(arr, 3)); ge.deleteAttribute('uv'); parts.push(ge);
+        }
+        return laMergeGeos(parts);
+      };
+      const shrubMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
+      const shrubGeo = clump(5, [0x6f7d4c, 0x7f8a5e, 0x5b6a3a, 0x8e865a, 0x6a7448]);
+      const tuftGeo = new THREE.ConeGeometry(0.6, 0.55, 9, 1, true).translate(0, 0.27, 0), tuftMat = new THREE.MeshStandardMaterial({ color: 0xa3986c, roughness: 1, side: THREE.DoubleSide });
+      const n = 900, bushes = new THREE.InstancedMesh(shrubGeo, shrubMat, n), tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, n);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), tint = new THREE.Color();
+      let k = 0, t = 0;
+      for (let i = 0; i < 6000 && (k < n || t < n); i++) {
+        const px = 380 + ((i * 7919) % 1620), py = 6 + ((i * 104729) % 154);
+        if (py > LA_PLAN.hillsFoot - 6) continue;
+        const p = laSheet(px + ((i * 13) % 7) / 7, py + ((i * 29) % 5) / 5), y = laGroundLocal(p.x, p.z);
         q.setFromEuler(new THREE.Euler(0, i, 0));
-        m4.compose(v.set(p.x, y + r * 0.3, p.z), q, s.set(r * 1.4, r, r * 1.2));
-        bushes.setMatrixAt(k++, m4);
+        if (i % 3 && k < n) { const r = laM(0.6 + ((i * 31) % 12) / 10); m4.compose(v.set(p.x, y - r * 0.15, p.z), q, s.set(r, r * (0.8 + (i % 4) * 0.1), r)); bushes.setMatrixAt(k, m4); bushes.setColorAt(k, tint.setHSL(0.17 + ((i * 11) % 7) / 100, 0.18, 0.62 + ((i * 17) % 9) / 40)); k++; }
+        else if (t < n) { const r = laM(0.35 + ((i * 7) % 6) / 10); m4.compose(v.set(p.x, y - 0.05, p.z), q, s.set(r, r * 0.9, r)); tufts.setMatrixAt(t++, m4); }
       }
-      bushes.count = k;
+      bushes.count = k; tufts.count = t;
       bushes.castShadow = true;
-      g.add(bushes);
+      g.add(bushes, tufts);
       // The sign: big white letters standing on the hillside, facing the city (south). The word is one
       // setting (LA_SIGN_WORD) so it can be changed in one place.
       const word = LA_SIGN_WORD, letterH = 9.5, letterW = 6.4, gap = 1.1, total = word.length * letterW + (word.length - 1) * gap;
@@ -493,13 +580,13 @@ function laBuildStreetFurniture(W) {
       const M = laMaterials(), H = LA_ROAD_HALF, SW = LA_WALK_W, { hs, vs } = W.streets, spots = [];
       const clear = (x, z) => !W.streets.crossings.some(c => Math.abs(c.x - x) < H + SW + 4 && Math.abs(c.z - z) < H + SW + 4);
       // (on the outer edge of the sidewalk, away from the line people walk)
-      hs.forEach(s => [-1, 1].forEach(sd => { for (let x = s.a + 9; x < s.b - 4; x += 19) { const z = s.z + sd * (H + SW - 0.35); if (clear(x, z)) spots.push({ x, z, r: sd > 0 ? 0 : Math.PI }); } }));
-      vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 9; z < s.b - 4; z += 19) { const x = s.x + sd * (H + SW - 0.35); if (clear(x, z)) spots.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
+      hs.forEach(s => [-1, 1].forEach(sd => { for (let x = s.a + 9; x < s.b - 4; x += laM(24)) { const z = s.z + sd * (H + SW - 0.6); if (clear(x, z)) spots.push({ x, z, r: sd > 0 ? 0 : Math.PI }); } }));
+      vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 9; z < s.b - 4; z += laM(24)) { const x = s.x + sd * (H + SW - 0.6); if (clear(x, z)) spots.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
       const seat = new THREE.BoxGeometry(2.0, 0.08, 0.5).translate(0, 0.62, 0), back = new THREE.BoxGeometry(2.0, 0.5, 0.06).translate(0, 0.95, -0.22), legs = new THREE.BoxGeometry(1.8, 0.6, 0.4).translate(0, 0.3, 0);
       const bin = new THREE.CylinderGeometry(0.28, 0.24, 0.95, 10).translate(1.6, 0.48, 0);
       const wood = M.boardwalk, metal = new THREE.MeshStandardMaterial({ color: 0x2f3b36, roughness: 0.6, metalness: 0.4 });
       const parts = [[seat, wood], [back, wood], [legs, metal], [bin, metal]].map(([geo, mat]) => new THREE.InstancedMesh(geo, mat, spots.length));
-      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(LA_U, LA_U, LA_U), up = new THREE.Vector3(0, 1, 0);
       spots.forEach((p, i) => { q.setFromAxisAngle(up, p.r); m4.compose(v.set(p.x, LA_CURB, p.z), q, sc); parts.forEach(m => m.setMatrixAt(i, m4)); });
       parts.forEach(m => { m.castShadow = true; m.receiveShadow = true; W.group.add(m); });
       // bus shelters (one per long street, mid-block)
@@ -518,7 +605,7 @@ function laBuildSignals(W) {
       const head = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 1.0, 0.35).translate(0, 4.5, 3.4), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.5 }), n);
       const red = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2a2a, emissiveIntensity: 1.6 }), green = new THREE.MeshStandardMaterial({ color: 0x003000, emissive: 0x22ff66, emissiveIntensity: 1.6 });
       const lampR = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6).translate(-0.2, 4.8, 3.4), red, n), lampG = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6).translate(-0.2, 4.2, 3.4), green, n);
-      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(LA_U, LA_U, LA_U), up = new THREE.Vector3(0, 1, 0);
       let i = 0;
       cs.forEach(c => [[-1, -1, 0], [1, -1, -Math.PI / 2], [1, 1, Math.PI], [-1, 1, Math.PI / 2]].forEach(([sx, sz, r]) => {
         q.setFromAxisAngle(up, r);

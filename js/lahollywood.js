@@ -485,6 +485,31 @@ function laBuildStarLane(W, lot) {
       };
     }
 
+// The Walk of Fame promenade in front of the shops: a row of planters, benches with bins, bike racks and a
+// wayfinding sign about 6 m out from each front, all at real size; nothing within 7 m of a shop's door line, so the
+// walk to every door (and the view of every centre bay) stays clear
+function laHollywoodPromenade(W) {
+      const M = laMaterials(), g = new THREE.Group(); g.name = 'la-promenade';
+      const conc = new THREE.MeshStandardMaterial({ color: 0xc9c3b6, roughness: 0.9 }), wood = new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.8 });
+      const metal = new THREE.MeshStandardMaterial({ color: 0x2f3b36, roughness: 0.55, metalness: 0.5 }), leaf = new THREE.MeshStandardMaterial({ color: 0x55703a, roughness: 0.9, flatShading: true });
+      const y0 = LA_CURB;
+      const planter = (x, z) => { laBox(g, laM(2.4), laM(0.7), laM(1.0), conc, x, y0 + laM(0.35), z); laBox(g, laM(2.2), laM(0.05), laM(0.8), new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 1 }), x, y0 + laM(0.68), z, { shadow: false }); [-0.7, 0, 0.7].forEach((dx, k) => { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(laM(0.42 + (k % 2) * 0.1), 1), leaf); b.position.set(x + laM(dx), y0 + laM(0.95), z); b.scale.y = 0.8; b.castShadow = true; g.add(b); }); };
+      const bench = (x, z, ry) => { const b = new THREE.Group(); b.position.set(x, y0, z); b.rotation.y = ry; for (let k = 0; k < 4; k++) laBox(b, laM(1.8), laM(0.04), laM(0.1), wood, 0, laM(0.45), -laM(0.18) + k * laM(0.12)); for (let k = 0; k < 3; k++) laBox(b, laM(1.8), laM(0.1), laM(0.03), wood, 0, laM(0.62 + k * 0.13), -laM(0.25), { rx: -0.15 }); [-0.75, 0.75].forEach(dx => { laBox(b, laM(0.06), laM(0.45), laM(0.45), metal, laM(dx), laM(0.22), 0); laBox(b, laM(0.06), laM(0.5), laM(0.05), metal, laM(dx), laM(0.7), -laM(0.25)); }); g.add(b); };
+      const bin = (x, z) => { laCyl(g, laM(0.28), laM(0.25), laM(0.95), metal, x, y0 + laM(0.48), z, 12); laCyl(g, laM(0.3), laM(0.3), laM(0.06), metal, x, y0 + laM(0.98), z, 12); };
+      const rack = (x, z) => { for (let k = 0; k < 5; k++) { const h = new THREE.Mesh(new THREE.TorusGeometry(laM(0.38), laM(0.025), 6, 12, Math.PI), metal); h.position.set(x + k * laM(0.8), y0 + laM(0.42), z); g.add(h); [-1, 1].forEach(sd => laCyl(g, laM(0.025), laM(0.025), laM(0.42), metal, x + k * laM(0.8) + sd * laM(0.38), y0 + laM(0.21), z, 6)); } };
+      const sign = (x, z) => { laCyl(g, laM(0.05), laM(0.05), laM(2.6), metal, x, y0 + laM(1.3), z, 8); const pl = laSignPlane('WALK OF FAME  ·  HOLLYWOOD BLVD', laM(1.6), laM(0.45), { bg: '#1e293b', fg: '#fde68a' }); pl.position.set(x, y0 + laM(2.35), z + laM(0.06)); g.add(pl); laBox(g, laM(1.7), laM(0.55), laM(0.05), metal, x, y0 + laM(2.35), z); };
+      ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'].forEach((key, li) => {
+        const lot = laLot(key); if (!lot) return;
+        const z = lot.z1 + laM(6.5), xs = [];
+        for (let x = lot.x0 + laM(3); x <= lot.x1 - laM(3); x += laM(6.5)) if (Math.abs(x - lot.cx) > laM(7)) xs.push(x);
+        xs.forEach((x, k) => { if (k % 3 === 1) { bench(x, z, 0); bin(x + laM(1.4), z + laM(0.2)); } else planter(x, z); });
+        rack(lot.x1 - laM(9), lot.z1 + laM(2.2));
+        if (li % 2 === 0) sign(lot.cx + laM(8.5), z + laM(1.6));
+      });
+      laMergeStatic(g);
+      W.group.add(g);
+    }
+
 // Build all four on their lots, register them as shops and as places on the walking network
 LA_BUILDERS.push(function laHollywoodShops(W) {
       W.done = W.done || {};
@@ -500,4 +525,5 @@ LA_BUILDERS.push(function laHollywoodShops(W) {
           laShopActivity(shop.id, 1.2);
         } catch (e) { console.warn('LA shop', key, e); }
       });
+      try { laHollywoodPromenade(W); } catch (e) { console.warn('LA promenade', e); }
     });

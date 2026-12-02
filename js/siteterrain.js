@@ -131,7 +131,8 @@ function siteMeadowTreeSpots() {
         && !onReservedSite(x, z, 8) && !onRailCorridor(x, z, 6) && !SITE.farmSites.some(f => siteInBox(f, x, z, 6))
         && !SITE.forests.some(f => siteInBox(f, x, z)) && !(typeof onKeloRoad === 'function' && onKeloRoad(x, z, 4))
         && z < SITE.lake.shoreZ - 4;
-      for (let c = 0; c < 70 && spots.length < 320; c++) {
+      const cap = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'high' ? 320 : graphicsLevel === 'fast' ? 140 : 220;   // (by the chosen graphics level)
+      for (let c = 0; c < 70 && spots.length < cap; c++) {
         const cx = V.minX + 40 + rng() * (V.maxX - V.minX - 80), cz = -700 + rng() * 690, n = rng() < 0.2 ? 1 : 3 + Math.floor(rng() * 6);
         for (let k = 0; k < n; k++) {
           const x = cx + (rng() - 0.5) * 26, z = cz + (rng() - 0.5) * 18;

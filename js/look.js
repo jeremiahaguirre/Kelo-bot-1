@@ -52,7 +52,7 @@ const LOOK = {
 // boards, where the ground meets walls and trees. radius is in world units (1 unit = 0.625 m).
 // Sunlight scattered by the air (Medium and High, from the depth buffer): a warm glow in the haze
 // around the sun. day / low = strength with a high / low sun; density per unit of distance.
-LOOK.scatter = { day: 0.35, low: 1.9, density: 0.0032 };
+LOOK.scatter = { day: 0.35, low: 1.9, density: 0.0008 };
 // Water reflections (Medium, High): steps and growth of the reflected ray's march, how much the ripples
 // bend the reflection, and how strong it is looking straight down (fresnel adds more toward the horizon)
 LOOK.water = { ssrSteps: 24, ssrGrow: 1.3, ssrRipple: 0.045, ssrBase: 0.22, strength: { high: 1, balanced: 0.85 } };
@@ -213,6 +213,28 @@ function lookSyncFog(dt) {
     })();
 
 // --- 5. The final picture: grading, vignette, light shafts, bloom ----------------------------------
+// (one full-screen pass: keep only finite colours)
+const LOOK_SANITIZE_SHADER = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  // (bad: NaN, infinite, negative or beyond half-float range. Under 4x MSAA a ground tile's edge strip seen
+  // almost edge-on can give a garbage sample, a bright dot along the tile seams; such a pixel takes the
+  // average of its good neighbours, or black if it has none)
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+bool keloBad( vec4 c ) { return any( isnan( c ) ) || any( isinf( c ) ) || any( lessThan( c.rgb, vec3( -0.001 ) ) ) || any( greaterThan( c.rgb, vec3( 60000.0 ) ) ); }
+void main() {
+	vec4 c = texture2D( tDiffuse, vUv );
+	if ( !keloBad( c ) ) { gl_FragColor = c; return; }
+	vec2 px = 1.0 / vec2( textureSize( tDiffuse, 0 ) );
+	vec4 sum = vec4( 0.0 ); float n = 0.0;
+	for ( int k = 0; k < 4; k++ ) {
+		vec2 o = k == 0 ? vec2( px.x, 0.0 ) : k == 1 ? vec2( -px.x, 0.0 ) : k == 2 ? vec2( 0.0, px.y ) : vec2( 0.0, -px.y );
+		vec4 q = texture2D( tDiffuse, vUv + o );
+		if ( !keloBad( q ) ) { sum += q; n += 1.0; }
+	}
+	gl_FragColor = n > 0.0 ? sum / n : vec4( 0.0, 0.0, 0.0, 1.0 );
+}`
+};
 const LOOK_FINAL_SHADER = {
   uniforms: {
     tDiffuse: { value: null },
@@ -332,6 +354,9 @@ let lookFinalPass = null, lookAOPass = null;
           lookAOPass = ao;
           postComposer.addPass(ao);
         } else postComposer.addPass(new THREE.RenderPass(scene, camera));
+        // A guard: any pixel that comes out as NaN or infinity (a degenerate normal somewhere) is made black here,
+        // before the bloom's blur could spread it over the whole frame
+        postComposer.addPass(new THREE.ShaderPass(LOOK_SANITIZE_SHADER));
         if (q.bloom && THREE.UnrealBloomPass) {
           const B = LOOK.bloom;
           // bloom sees linear light before tone mapping, so its threshold is the HDR one from js/lighting.js
@@ -666,10 +691,20 @@ function lookCopyPrev() {
       LOOK_WATER_U.lookPrevProj.value.copy(camera.projectionMatrix);
       LOOK_WATER_U.lookSSR.value = LOOK.water.strength[graphicsLevel] || 0;
     }
+// Map 2026: the haze thins as the camera climbs (a high view over the valley looks through less of
+// it). The time of day sets the base density (js/realism.js); this scales what it last set.
+const lookFog = { base: 0, applied: -1 };
+function lookFogForHeight() {
+      if (!scene || !scene.fog || !camera) return;
+      if (scene.fog.density !== lookFog.applied) lookFog.base = scene.fog.density;
+      const k = 1 / (1 + Math.max(0, camera.position.y - 30) / 90);
+      lookFog.applied = scene.fog.density = lookFog.base * k;
+    }
 (function lookHookRender() {
       const orig = renderWorld;
       renderWorld = function () {
         try { lookRoofApply(); } catch (e) {}
+        lookFogForHeight();
         orig.apply(this, arguments);
         if (postComposer && lookAOPass) lookCopyPrev();
         else LOOK_WATER_U.lookSSR.value = 0;

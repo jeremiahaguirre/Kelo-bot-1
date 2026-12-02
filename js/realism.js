@@ -160,6 +160,8 @@ function updateShadowCasters() {
       scene.traverse(o => {
         if (!o.isMesh || shadowCastersChecked.has(o)) return;
         shadowCastersChecked.add(o);
+        // (castLocked: the builder already chose its shadows, e.g. ground and far trees that cast on High only)
+        if (o.userData.castLocked) return;
         const m = Array.isArray(o.material) ? o.material[0] : o.material;
         if (!m || m.isMeshBasicMaterial || m.isShaderMaterial || (m.transparent && m.opacity < 0.9) || o.userData.noShadow) return;
         if (o === terrainGroundMesh || (o.geometry && o.geometry.parameters && o.geometry.parameters.width >= 300)) return;
@@ -546,7 +548,10 @@ function buildRealisticClouds() {
           puff.userData.noShadow = true;
           cloud.add(puff);
         }
-        cloud.position.set((rng() - 0.5) * 160, 38 + rng() * 16, -70 + rng() * 90);
+        // (map 2026: high over the whole valley, three times the size, so the views over it stay clear)
+        const V = SITE.valley;
+        cloud.position.set(V.minX - 60 + rng() * (V.maxX - V.minX + 120), 150 + rng() * 50, V.minZ + rng() * (V.maxZ - V.minZ + 60));
+        cloud.scale.setScalar(3);
         cloud.userData.speed = 0.4 + rng() * 0.6;
         cloudGroup.add(cloud);
       }
@@ -1124,13 +1129,15 @@ function joinGeometries(geos) {
 function buildDistantForest(spots) {
       const M = naturalTreeMaterials();
       const tiers = [];
-      for (let i = 0; i < 4; i++) {
-        const t = i / 3;
-        const g = roughen(new THREE.ConeGeometry(1.25 - 0.85 * t, 1.9 - 0.4 * t, 8, 1), 0.12, i * 7 + 1);
+      // (map 2026: the forests fill the foothills, so below High each fir is lighter: 3 tiers of 5-sided cones)
+      const rich = graphicsLevel === 'high', nT = rich ? 4 : 3, segs = rich ? 8 : 5;
+      for (let i = 0; i < nT; i++) {
+        const t = i / (nT - 1);
+        const g = roughen(new THREE.ConeGeometry(1.25 - 0.85 * t, (1.9 - 0.4 * t) * (rich ? 1 : 1.3), segs, 1), 0.12, i * 7 + 1);
         g.translate(0, 1.1 + t * 2.4, 0);
         tiers.push(g);
       }
-      const trunk = new THREE.CylinderGeometry(0.1, 0.18, 1.4, 5);
+      const trunk = new THREE.CylinderGeometry(0.1, 0.18, 1.4, rich ? 5 : 4);
       trunk.translate(0, 0.7, 0);
       const crown = markSway(joinGeometries(tiers), 0, 4.6, 0.7);
       const foliage = new THREE.InstancedMesh(crown, M.needles[0], spots.length);
@@ -1145,8 +1152,10 @@ function buildDistantForest(spots) {
         c.setRGB(0.85 + shade * 0.3, 0.9 + shade * 0.2, 0.85 + shade * 0.25);
         foliage.setColorAt(i, c);
       });
-      foliage.castShadow = trunks.castShadow = false;
+      // (on High only: below it the forests' shadow pass cost more than the whole town's)
+      foliage.castShadow = trunks.castShadow = rich;
       foliage.receiveShadow = true;
+      foliage.userData.castLocked = trunks.userData.castLocked = true;
       scene.add(foliage, trunks);
       return foliage;
     }
@@ -1191,7 +1200,13 @@ function grassGroundColour(x, z, out) {
       if (!mesh || typeof terrainGrid === 'undefined' || !terrainGrid || terrainGrid.geo !== mesh.geometry) return null;
       const g = terrainGrid, col = mesh.geometry.attributes.color, nrm = mesh.geometry.attributes.normal;
       const ix = Math.round((x - mesh.position.x - g.x0) / g.dx), iz = Math.round((z - mesh.position.z - g.z0) / g.dz);
-      if (ix < 0 || iz < 0 || ix >= g.cols || iz >= g.rows) return null;
+      if (ix < 0 || iz < 0 || ix >= g.cols || iz >= g.rows) {
+        // (map 2026: past the island mesh, the valley's own colour where the ground is gentle enough)
+        if (typeof siteLandColour !== 'function' || typeof SITE === 'undefined' || !siteInBox(SITE.valley, x, z)) return null;
+        const h = getAnalyticalGroundHeight(x, z);
+        if (Math.abs(getAnalyticalGroundHeight(x + 1, z) - h) > 0.7 || Math.abs(getAnalyticalGroundHeight(x, z + 1) - h) > 0.7) return null;
+        return siteLandColour(out, x, h, z);
+      }
       const i = ix + g.cols * iz;
       if (nrm && nrm.getY(i) < 0.8) return null;
       return out.setRGB(col.getX(i), col.getY(i), col.getZ(i));

@@ -205,7 +205,7 @@ function farm2EnsureAnimalMeshes() {
     }
 const farm2Tmp = { m: new THREE.Matrix4(), h: new THREE.Matrix4(), t: new THREE.Matrix4(), r: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
 function farm2AnimalsFrame(now) {
-      if (!farm2V.anim || !farm2Group || !farmGroup.visible || !camera) return;
+      if (!farm2V.anim || !farm2Group || farmGroup.userData.near === false || !camera) return;
       const lv = farm2Level(), dtMs = now - farm2V.lastAnim;
       if (dtMs < 1000 / lv.animHz) return;
       const dt = Math.min(0.5, dtMs / 1000);
@@ -264,7 +264,7 @@ function farm2Refresh3D(force = false) {
       } catch (e) { console.warn('farm2 3D', e); }
     }
 function farm2FieldsFrame(now) {
-      if (!farm2Started() || !farmGroup || !farmGroup.visible) return;
+      if (!farm2Started() || !farmGroup || farmGroup.userData.near === false) return;
       farm2State().plots.forEach(p => { if (farmFieldMeshes[p.id]) farmFillCrop(p); });
       farm2AnimalsFrame(now);
       // the hay wagon's load, the airblast fan

@@ -19,57 +19,11 @@ let terrainGroundMesh = null;
 const hoverPointer = { x: 0, y: 0, active: false, touchUntil: 0 };
 const downRaycaster = new THREE.Raycaster();
 
+// The ground's height at (x, z): the natural valley, foothills, mountains and lake bed of the 2026 map
+// (siteNaturalHeight, js/siteterrain.js, laid out by SITE in js/sitedata.js) with everything made of it
+// on top (groundAboveNatural: the runway field, the Workshop's pad, his digs, hills, piles and new land)
 function getAnalyticalGroundHeight(x, z) {
-      // North of the island's own mesh (the back of the mountains, the Workshop's north yard and the
-      // runway field) the ground is the backdrop lands' shape, so walking matches what is drawn there
-      // ...and the same east and west of it (the hills a flight or the camera passes over)
-      if (z < -ISLAND_HALF_Z || x < ISLAND_MIN_X || x > ISLAND_MAX_X) return groundAboveNatural(x, z, outerNaturalHeight(x, z));
-      let h = Math.sin(x * 0.11) * Math.cos(z * 0.11) * 0.32;
-      // Gently slope down toward Okanagan Lake shoreline in the south (z > 7)
-      if (z > 7.5) {
-        h -= (z - 7.5) * 0.12;
-        // Past the beach the lake bed drops away: deep water a few steps out (water is at -0.18)
-        if (z > 9.2) h -= Math.min(5.5, (z - 9.2) * 0.75);
-      }
-      // Northern & Eastern Alpine Mountain Massif elevation, from the valley's foot (valleyFootZ: z -12,
-      // and further north behind the town, where the north row stands); the col over the Workshop's pass
-      // lowers both the range and the eastern cliff (passSaddle)
-      const foot = valleyFootZ(x), sad = 1 - 0.8 * passSaddle(x, z);
-      if (z < foot) {
-        const depthIntoMtn = foot - z;
-        const ridgeWave = Math.cos(x * 0.16) * 2.2 + Math.sin(x * 0.08) * 3.0;
-        const mtnRise = Math.pow(depthIntoMtn, 1.32) * 0.42 + Math.max(0, ridgeWave) * (depthIntoMtn * 0.12);
-        h += mtnRise * sad;
-      }
-      // Eastern cliff overlook rise. East of the Workshop (the land added for the concrete plant) it
-      // climbs out of the meadow over a few units instead of standing up as a wall at z -6.
-      if (x > 14 && z < -6) {
-        const east = Math.max(0, Math.min(1, (x - 58) / 4)), t = Math.min(1, (-6 - z) / 5);
-        h += (x - 14) * 0.28 * Math.max(0.2, Math.abs(z) / 14) * (1 - east + east * t * t * (3 - 2 * t)) * sad;
-      }
-      // The valley floor never dips below the waterline; the lake bed does
-      return groundAboveNatural(x, z, z > 7.5 ? h : Math.max(-0.25, h));
-    }
-
-// Map layout (2026-11): behind the town the mountain's foot is further north (z -19 instead of -12,
-// x -45 to 14, easing back by x -61 and x 26), so the town's north row stands on level ground with a
-// proper street in front of it. East of x 22 (the hangar, the Workshop, the Disposal Pit) it is unchanged.
-const VALLEY_FOOT = { z: -12, townZ: -19, x0: -45, x1: 14, easeW: 16, easeE: 12 };
-function valleyFootZ(x) {
-      const F = VALLEY_FOOT;
-      const a = Math.min(1, Math.max(0, (x - (F.x0 - F.easeW)) / F.easeW)), b = Math.min(1, Math.max(0, (F.x1 + F.easeE - x) / F.easeE));
-      const k = Math.min(a, b), s = k * k * (3 - 2 * k);
-      return F.z + (F.townZ - F.z) * s;
-    }
-// The col over the range behind the Workshop: 1 along the pass (x about 52 to 72, z -24 to -100), easing
-// to 0 over 14 units round it; the range and the cliff there are lowered to a fifth of their height
-const PASS_SADDLE = { x0: 52, x1: 72, z0: -100, z1: -24, ease: 22 };
-function passSaddle(x, z) {
-      const P = PASS_SADDLE;
-      if (z > P.z1 + P.ease) return 0;
-      const dx = Math.max(0, P.x0 - x, x - P.x1), dz = Math.max(0, P.z0 - z, z - P.z1);
-      const k = Math.max(0, 1 - Math.hypot(dx, dz) / P.ease);
-      return k * k * (3 - 2 * k);
+      return groundAboveNatural(x, z, siteNaturalHeight(x, z));
     }
 
 // What is made of the natural ground: the runway field and the Workshop's levelled land, holes,
@@ -158,7 +112,7 @@ function initDiorama3D() {
       scene.background = new THREE.Color(AMBIANCE_PRESETS[0].bg);
       scene.fog = new THREE.FogExp2(AMBIANCE_PRESETS[0].fog, AMBIANCE_PRESETS[0].fogDensity);
 
-      camera = new THREE.PerspectiveCamera(45, w / h, 0.25, 900); // (near 0.25: the camera never comes closer than 4 units, and 2.5x the depth precision of 0.1 keeps close trims from flickering)
+      camera = new THREE.PerspectiveCamera(45, w / h, 0.25, 2400);   // (far 2,400: the 2026 valley and its runway gap) // (near 0.25: the camera never comes closer than 4 units, and 2.5x the depth precision of 0.1 keeps close trims from flickering)
       camera.position.set(0, 18, 24);
 
       renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -383,7 +337,7 @@ function buildAlpineTerrainAndMountains3D() {
       for (let i = 0; i < 38; i++) {
         const tx = (Math.random() - 0.5) * 68;
         const tz = -11 - Math.random() * 24;
-        if (Math.hypot(tx - (-15.5), tz - (-26.5)) < 4.0) continue; // Keep gold vein clear
+        if (Math.hypot(tx - SITE.goldVein.x, tz - SITE.goldVein.z) < 4.0) continue; // Keep gold vein clear
         if (typeof DISPOSAL_PIT !== 'undefined' && Math.hypot(tx - DISPOSAL_PIT.x, tz - DISPOSAL_PIT.z) < DISPOSAL_PIT.r + 1.5) continue; // Keep the pit clear
         // Not on a near-vertical face (the cliffs and the Workshop's cut behind town) and not on the
         // Workshop's or hangar's levelled land and its cut slopes, where a tree would hang in the air
@@ -782,7 +736,7 @@ const ISLAND_MIN_X = -64, ISLAND_MAX_X = 90, ISLAND_HALF_Z = 48;
 // the far lands are a coarse mesh (cells 6 to 60 units, fine only where the field's edges blend) under
 // everything else out to FAR_LANDS: the runway field, the hills either side of it and the coast.
 const NORTH_PATCH = { minX: -6, maxX: 124, minZ: -180, maxZ: -48, cell: 1.5 };
-const FAR_LANDS = { minX: -620, maxX: 640, minZ: -3440, maxZ: 22 };
+const FAR_LANDS = { minX: SITE.far.minX, maxX: SITE.far.maxX, minZ: SITE.far.minZ, maxZ: 22 };
 const OUTER_LANDS_HALF = 170;
 // How far the far lands sink where the outer lands, the north patch or the island cover them
 const FAR_LANDS_SINK = 80;
@@ -798,8 +752,8 @@ function islandContains(x, z, pad = 0) {
 // Height beyond the main terrain: the mountain's back side falls away into further ranges,
 // hills roll off east and west, and south of the shore the land drops into open water
 function outerTerrainHeight(x, z) {
-      // North of the island this is the ground itself (the field, the Workshop's north yard)
-      return z < -ISLAND_HALF_Z ? getAnalyticalGroundHeight(x, z) : outerNaturalHeight(x, z);
+      // (map 2026: one ground everywhere, js/siteterrain.js)
+      return getAnalyticalGroundHeight(x, z);
     }
 
 function outerNaturalHeight(x, z) {
@@ -817,35 +771,125 @@ function outerNaturalHeight(x, z) {
       return edge + (target - edge) * blend;
     }
 
+// Map 2026: the valley's ground (SITE.valley) in 120-unit tiles, each with three levels of detail: fine
+// cells near the camera (3 units on High, 4 on Medium, 6 on Low), 12-unit cells further out and 24-unit
+// cells far away (the runway gap and the west mountains start at 6). Each tile hides the cracks to its
+// neighbours with a skirt, and is culled when off screen. Every level is in world coordinates, so the
+// farm, the quarry and the railway can edit any of them (siteValleyMeshes).
+const SITE_TILE = 120;
+let siteValleyTiles = [], siteValleyMaterial = null;
+function siteValleyMeshes() { return siteValleyTiles.flatMap(t => t.levels); }
+function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = false) {
+      // (coarseBorder: the edge follows the ground sampled every 24 units, straight between, so the medium
+      // and far levels of neighbouring tiles meet exactly; the near level keeps its true edge, under skirts)
+      const B = 24, edgeH = (x, z) => {
+        if (x === x0 || x === x1) { const a = Math.floor((z - z0) / B) * B + z0, b = Math.min(z1, a + B), t = b > a ? (z - a) / (b - a) : 0; return heightAt(x, a) + (heightAt(x, b) - heightAt(x, a)) * t; }
+        const a = Math.floor((x - x0) / B) * B + x0, b = Math.min(x1, a + B), t = b > a ? (x - a) / (b - a) : 0; return heightAt(a, z) + (heightAt(b, z) - heightAt(a, z)) * t;
+      };
+      const xs = rangeSteps(x0, x1, step), zs = rangeSteps(z0, z1, step), W = xs.length, H = zs.length, n = W * H;
+      // the grid, then a skirt: each border vertex again, a little lower
+      const border = [];
+      for (let q = 0; q < W; q++) border.push(q);
+      for (let r = 1; r < H; r++) border.push(r * W + W - 1);
+      for (let q = W - 2; q >= 0; q--) border.push((H - 1) * W + q);
+      for (let r = H - 2; r > 0; r--) border.push(r * W);
+      const total = n + border.length, pos = new Float32Array(total * 3), col = new Float32Array(total * 3), uv = new Float32Array(total * 2), c = new THREE.Color();
+      let i = 0;
+      for (const z of zs) for (const x of xs) {
+        const onEdge = x === x0 || x === x1 || z === z0 || z === z1;
+        const y = coarseBorder && onEdge ? edgeH(x, z) : heightAt(x, z);
+        pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+        siteLandColour(c, x, y, z);
+        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+        uv[i * 2] = x / 20; uv[i * 2 + 1] = z / 20;
+        i++;
+      }
+      // (deep enough to close any crack to a neighbour of another level: more on hilly edges)
+      let eLo = Infinity, eHi = -Infinity;
+      border.forEach(k => { const y = pos[k * 3 + 1]; if (y < eLo) eLo = y; if (y > eHi) eHi = y; });
+      const drop = Math.min(40, step * 0.5 + 0.6 + (eHi - eLo));
+      border.forEach((k, j) => {
+        const o = n + j;
+        pos[o * 3] = pos[k * 3]; pos[o * 3 + 1] = pos[k * 3 + 1] - drop; pos[o * 3 + 2] = pos[k * 3 + 2];
+        col[o * 3] = col[k * 3]; col[o * 3 + 1] = col[k * 3 + 1]; col[o * 3 + 2] = col[k * 3 + 2];
+        uv[o * 2] = uv[k * 2]; uv[o * 2 + 1] = uv[k * 2 + 1];
+      });
+      const idx = [];
+      for (let r = 0; r < H - 1; r++) for (let q = 0; q < W - 1; q++) { const a = r * W + q, b = a + W; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+      // skirt quads, both faces drawn by winding both ways (it is only ever glimpsed edge-on)
+      for (let j = 0; j < border.length; j++) {
+        const a = border[j], b = border[(j + 1) % border.length], a2 = n + j, b2 = n + (j + 1) % border.length;
+        idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setIndex(total > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+      geo.computeVertexNormals();
+      // (the skirt shares its edge's normal, so it lights like the ground above it)
+      const nr = geo.attributes.normal;
+      border.forEach((k, j) => nr.setXYZ(n + j, nr.getX(k), nr.getY(k), nr.getZ(k)));
+      geo.computeBoundingSphere();
+      geo.userData.siteGrid = { x0, z0, x1, z1, step, W, H, n, border, drop, coarse: coarseBorder };
+      return geo;
+    }
+// Which level each tile shows: by its distance from the camera (checked a few times a second)
+// The valley's ground receives shadows; its hills cast them on High only (below High that pass cost more
+// than the whole town's)
+function siteGroundShadows(m) {
+      m.receiveShadow = true;
+      m.castShadow = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'high';
+      m.userData.castLocked = true;
+    }
+function siteValleyLodTick() {
+      if (!camera || !siteValleyTiles.length) return;
+      const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y;
+      siteValleyTiles.forEach(t => {
+        const d = Math.hypot(Math.max(0, t.x0 - cx, cx - t.x1), Math.max(0, t.z0 - cz, cz - t.z1), Math.max(0, cy - 40) * 0.5);
+        const want = d < 120 ? 0 : d < 420 ? 1 : 2;
+        if (want === t.shown) return;
+        t.levels.forEach((m, k) => { m.visible = k === want; });
+        t.shown = want;
+      });
+    }
 function buildOuterLands3D() {
-      const size = 340, segs = 150;
-      const geo = new THREE.PlaneGeometry(size, size, segs, segs);
-      geo.rotateX(-Math.PI / 2);
-      const pos = geo.attributes.position;
-      const colors = [];
-      const c = new THREE.Color();
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), z = pos.getZ(i);
+      const lvl = typeof graphicsLevel !== 'undefined' && graphicsLevel ? graphicsLevel : 'balanced';
+      const fine = lvl === 'high' ? 3 : lvl === 'fast' ? 6 : 4, V = SITE.valley;   // (the island's own 0.6-unit mesh carries the town's fine detail)
+      const heightAt = (x, z) => {
         const inside = islandContains(x, z) || inRectXZ(NORTH_PATCH, x, z);
         // Under the island (and the north patch) it only matters at the seam; deeper in, it drops well below so holes and the pit stay open
         const nearSeam = islandContains(x, z) ? !islandContains(x, z, 3) : !inRectXZ(NORTH_PATCH, x, z, 3);
-        const y = inside ? getAnalyticalGroundHeight(x, z) - (nearSeam ? 0.4 : 8) : outerTerrainHeight(x, z);
-        pos.setY(i, y);
-        outerLandColour(c, x, y, z);
-        colors.push(c.r, c.g, c.b);
-      }
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-      geo.computeVertexNormals();
+        return inside ? getAnalyticalGroundHeight(x, z) - (nearSeam ? 0.4 : 8) : getAnalyticalGroundHeight(x, z);
+      };
+      const size = 0;   // (the old 340-unit square's size; the sea below still measures from it)
       // The same textured ground as the island (js/realism.js), so the seam doesn't show
-      const outer = new THREE.Mesh(geo, terrainGroundMesh && terrainGroundMesh.material.userData.keloTerrain ? terrainGroundMesh.material : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+      siteValleyMaterial = terrainGroundMesh && terrainGroundMesh.material.userData.keloTerrain ? terrainGroundMesh.material : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+      const outer = new THREE.Group();
       outer.name = 'outerLands';
-      outer.receiveShadow = true;
+      outer.material = siteValleyMaterial;   // (older code reads the ground's material from here)
+      siteValleyTiles = [];
+      for (let x0 = V.minX; x0 < V.maxX; x0 += SITE_TILE) for (let z0 = V.minZ; z0 < V.maxZ; z0 += SITE_TILE) {
+        const x1 = Math.min(V.maxX, x0 + SITE_TILE), z1 = Math.min(V.maxZ, z0 + SITE_TILE);
+        const rough = z1 <= -360 || x1 <= -336;   // (the runway's long gap and the west mountains)
+        const steps = [rough ? 6 : fine, 12, 24];
+        const t = { x0, x1, z0, z1, shown: -1, levels: steps.map((st, k) => {
+          const m = new THREE.Mesh(siteValleyTileGeometry(x0, x1, z0, z1, st, heightAt, k > 0), siteValleyMaterial);
+          m.matrixAutoUpdate = false; m.visible = k === 2; siteGroundShadows(m);
+          m.name = 'outerLands'; m.userData.siteTile = true; m.userData.lod = k;
+          outer.add(m);
+          return m;
+        }) };
+        siteValleyTiles.push(t);
+      }
       scene.add(outer);
+      siteValleyLodTick();
+      setInterval(() => { try { siteValleyLodTick(); } catch (e) {} }, 250);
       buildNorthPatch3D(outer.material);
       buildFarLands3D(outer.material);
 
       // The lake opens into a wide sea to the south, east and west
-      const seaDepth = size / 2 + 10;
+      const seaDepth = 180;
       // (as wide as the far lands, so the coast never ends in the air)
       const sea = new THREE.Mesh(new THREE.PlaneGeometry(FAR_LANDS.maxX - FAR_LANDS.minX, seaDepth + 120),
         typeof makeRealisticWaterMaterial === 'function' ? makeRealisticWaterMaterial()
@@ -859,14 +903,31 @@ function buildOuterLands3D() {
       if (typeof buildDistantForest === 'function') {
         // Hundreds of firs in one instanced mesh (js/realism.js), thickest on the lower slopes
         const spots = [];
-        for (let k = 0; k < 2600 && spots.length < 900; k++) {
-          const x = (Math.random() - 0.5) * size * 0.9, z = (Math.random() - 0.5) * size * 0.9;
-          if (islandContains(x, z, -2) || inRectXZ(NORTH_PATCH, x, z, -2) || onRunwayReserve(x, z, 8)) continue;
+        // (map 2026: the forests on the west and north hillsides, SITE.forests, and scattered stands on
+        // the higher hills; none on the runway field, its approach, the sites or the rail corridor)
+        const boxes = SITE.forests, area = boxes.reduce((a, f) => a + (f.maxX - f.minX) * (f.maxZ - f.minZ), 0);
+        const firCap = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'high' ? 1000 : graphicsLevel === 'fast' ? 250 : 520;   // (by the chosen graphics level)
+        for (let k = 0; k < 9000 && spots.length < firCap; k++) {
+          let x, z;
+          if (k % 4) {
+            let r = Math.random() * area, f = boxes[0];
+            for (const b of boxes) { const a = (b.maxX - b.minX) * (b.maxZ - b.minZ); if (r < a) { f = b; break; } r -= a; }
+            x = f.minX + Math.random() * (f.maxX - f.minX); z = f.minZ + Math.random() * (f.maxZ - f.minZ);
+            // (ragged, natural edges: thinning out over the last 30 units, with a wavy line)
+            const edge = Math.min(x - f.minX, f.maxX - x, z - f.minZ, f.maxZ - z) + 10 * Math.sin(x * 0.05 + z * 0.07);
+            if (edge < 30 && Math.random() > Math.max(0, edge) / 30) continue;
+          } else {
+            x = SITE.valley.minX + Math.random() * (SITE.valley.maxX - SITE.valley.minX); z = SITE.valley.minZ + Math.random() * (SITE.valley.maxZ - SITE.valley.minZ);
+          }
+          if (islandContains(x, z, -2) || inRectXZ(NORTH_PATCH, x, z, -2) || onRunwayReserve(x, z, 8) || onReservedSite(x, z, 6) || onRailCorridor(x, z, 4)) continue;
+          if (Math.abs(x - SITE.runway.centerX) < 160 && z < SITE.runway.maxZ) continue;   // the approach and the gap stay clear
           const y = outerTerrainHeight(x, z);
-          if (y < 0.5 || y > 16 || Math.random() < y / 22) continue;
-          spots.push([x, y - 0.2, z, 0.9 + Math.random() * 0.8, Math.random() * 6.28, Math.random()]);
+          if (y < 0.5 || y > 34) continue;
+          if (k % 4 === 0 && y < 7) continue;   // the open meadows stay open
+          spots.push([x, y - 0.4, z, 2.6 + Math.random() * 2.6, Math.random() * 6.28, Math.random()]);   // (real firs: 13-27 m)
         }
         buildDistantForest(spots);
+        buildMeadowTrees3D();   // (map 2026: broadleaf clumps on the open meadows, js/siteterrain.js)
         return;
       }
       const pineMat = new THREE.MeshStandardMaterial({ color: 0x1f9a4b, roughness: 0.75 });
@@ -885,6 +946,8 @@ function buildOuterLands3D() {
 // rock, sand or snow): snow on the high peaks, forest giving way to rock, sand at the shore, meadow
 const outerRock = new THREE.Color(0x77736a), outerForest = new THREE.Color(0x3d5a28), outerMown = new THREE.Color(0x6a8a3a);
 function outerLandColour(c, x, y, z) {
+      // (map 2026: inside the valley, the same colours as the valley's own mesh)
+      if (siteInBox(SITE.valley, x, z)) return siteLandColour(c, x, y, z);
       if (y > 26) c.setHex(0xeef1f5);
       else if (y > 7) c.setHex(0x4c5a35).lerp(outerRock, Math.min(1, (y - 7) / 12));
       else if (y < 0.2 && z > 0) c.setHex(0xc8b48c);
@@ -949,6 +1012,7 @@ function buildNorthPatch3D(material) {
           return c;
         }, material);
       northPatchMesh.name = 'northPatch';
+      siteGroundShadows(northPatchMesh);
       scene.add(northPatchMesh);
       // The paved roads over the pass and through the yard (js/roads.js)
       if (typeof buildRoadSurfaces3D === 'function') buildRoadSurfaces3D();
@@ -967,14 +1031,15 @@ function buildFarLands3D(material) {
       };
       // (a line exactly on the outer lands' edges, so the seam is at true height; finer only where the
       // field blends into the hills and along the coast)
-      const xs = lines(F.minX, F.maxX, 60, 6, [[R.minX - b - 6, R.minX + 6], [R.maxX - 6, R.maxX + b + 6], [-OUTER_LANDS_HALF, -OUTER_LANDS_HALF], [OUTER_LANDS_HALF, OUTER_LANDS_HALF]]);
-      const zs = lines(F.minZ, F.maxZ, 60, 6, [[R.minZ - b - 6, R.minZ + 6], [R.maxZ - b - 6, R.maxZ + 6], [-OUTER_LANDS_HALF, -OUTER_LANDS_HALF], [-10, F.maxZ]]);
-      const under = (x, z) => (Math.abs(x) < OUTER_LANDS_HALF - 3 && z > -OUTER_LANDS_HALF + 3) || inRectXZ(NORTH_PATCH, x, z, 3) || islandContains(x, z);
+      const xs = lines(F.minX, F.maxX, 60, 12, [[R.minX - b - 6, R.minX + 6], [R.maxX - 6, R.maxX + b + 6], [SITE.valley.minX - 200, SITE.valley.minX], [SITE.valley.maxX, SITE.valley.maxX + 200]]);
+      const zs = lines(F.minZ, F.maxZ, 60, 12, [[R.minZ - b - 6, R.minZ + 6], [R.maxZ - b - 6, R.maxZ + 6], [SITE.valley.minZ - 200, SITE.valley.minZ], [-10, F.maxZ]]);
+      const under = (x, z) => siteInBox(SITE.valley, x, z, -3) || inRectXZ(NORTH_PATCH, x, z, 3) || islandContains(x, z);
       // (sunk well down where a finer mesh covers it: a 60-unit cell between a sunken point in the pass or
       // the yard and a high ridge point would otherwise slope up through the pass, the gap between the
       // north yard's buildings and the garage hall's floor; FAR_LANDS_SINK keeps every such slope under)
       farLandsMesh = groundGridMesh(xs, zs, (x, z) => outerTerrainHeight(x, z) - (under(x, z) ? FAR_LANDS_SINK : 0), outerLandColour, material);
       farLandsMesh.name = 'farLands';
+      siteGroundShadows(farLandsMesh);
       scene.add(farLandsMesh);
     }
 
@@ -982,7 +1047,7 @@ function updateClouds(dt) {
       if (!cloudGroup) return;
       cloudGroup.children.forEach(c => {
         c.position.x += c.userData.speed * dt;
-        if (c.position.x > 80) c.position.x = -80;
+        siteWrapCloud(c);
       });
     }
 
@@ -2018,6 +2083,9 @@ function pathPassRoute(from, to) {
       const E = WORKSHOP_LAND.eastRoad, P = WORKSHOP_LAND.pass, ex = (E.minX + E.maxX) / 2;
       // (along the Pass Road's centre line, js/roads.js)
       const route = [{ x: ex, z: E.maxZ + 1 }, { x: ex, z: E.minZ + 1 }, { x: ex - 2, z: -44 }, { x: (P.minX + P.maxX) / 2, z: -62 }, { x: (P.minX + P.maxX) / 2, z: P.minZ - 1 }];
+      // (map 2026: the valley is open now; only trips between the campus and the north yard keep to Pass Road)
+      const corridor = p => p.x > 14 && p.x < 112;
+      if (!corridor(from) || !corridor(to)) return null;
       if (valley(from) && north(to)) return route;
       if (north(from) && valley(to)) return route.reverse();
       return null;

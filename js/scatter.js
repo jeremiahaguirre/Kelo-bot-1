@@ -430,7 +430,7 @@ updateGrassTufts = function scatUpdateGrass() {
             if (!(c.g > c.r * 0.97 && c.g > c.b * 1.25)) continue;
             const ym = typeof terrainMeshHeightAt === 'function' ? terrainMeshHeightAt(x, z) : null;
             const y = ym === null ? getAnalyticalGroundHeight(x, z) : ym;
-            if (y < 0.02 || y > 3.2) continue;
+            if (y < 0.02 || y > (islandContains(x, z) ? 3.2 : 30)) continue;   // (map 2026: the valley's foothills grow grass too)
             if (grassBlockedAt(x, z)) continue;
             const fade = Math.min(1, (R - d) / (R * 0.25));
             const hs = grassHash(gi, gj, 4 + layer * 10);

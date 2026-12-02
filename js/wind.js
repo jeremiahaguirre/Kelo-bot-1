@@ -187,10 +187,7 @@ function updateWindLook(t, dt) {
         cloudGroup.children.forEach(c => {
           c.position.x += dx * push;
           c.position.z += dz * push;
-          if (c.position.x > 80) c.position.x = -80;
-          if (c.position.x < -80) c.position.x = 80;
-          if (c.position.z > 20) c.position.z = -70;
-          if (c.position.z < -70) c.position.z = 20;
+          siteWrapCloud(c);
         });
       }
       // The wind sock turns downwind; it hangs limp in a calm and stands straight out in a gale

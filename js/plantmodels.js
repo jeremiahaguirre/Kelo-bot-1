@@ -57,7 +57,7 @@ function plantMats() {
         toteBlue: std(0x3b82f6, 0.3, 0, { transparent: true, opacity: 0.8 }),
         wood: std(0x9a7448, 0.8, 0),
         glass: std(0xbfdbfe, 0.06, 0.1, { transparent: true, opacity: 0.38 }),
-        cabin: std(0xf4f4f5, 0.6, 0.15),
+        cabin: std(0xd6d8db, 0.65, 0.15),
         screen: std(0x0f172a, 0.3, 0.1, { emissive: 0x38bdf8, emissiveIntensity: 0.55 }),
         flame: new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.9, depthWrite: false }),
         flameCore: new THREE.MeshBasicMaterial({ color: 0xfff1b8, transparent: true, opacity: 0.95, depthWrite: false }),
@@ -1353,9 +1353,9 @@ function initAggregatePlant3D() {
         if (typeof perfWatchBuilding === 'function') {
           perfWatchBuilding({
             key: 'plant-' + kind,
-            center: () => new THREE.Vector3(o.x, 4, o.z),
-            radius: 8,
-            forced: () => (typeof plantBusyWith === 'function' && plantBusyWith() === kind && Math.hypot(camera.position.x - o.x, camera.position.z - o.z) < 70),
+            center: () => new THREE.Vector3(o.x, 10, o.z - 12),
+            radius: 30,   // (map 2026: the plants are real size, js/plantsite.js)
+            forced: () => (typeof plantBusyWith === 'function' && plantBusyWith() === kind && Math.hypot(camera.position.x - o.x, camera.position.z - o.z) < 160),
             show: near => showPlantDetail(kind, near),
             tick: near => { if (near) updatePlantViz(kind); if (kind === 'batch') plantTrucksTick(); }
           });

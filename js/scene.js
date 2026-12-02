@@ -788,7 +788,7 @@ function outerNaturalHeight(x, z) {
 // farm, the quarry and the railway can edit any of them (siteValleyMeshes).
 const SITE_TILE = 120;
 let siteValleyTiles = [], siteValleyMaterial = null;
-function siteValleyMeshes() { return siteValleyTiles.flatMap(t => t.levels); }
+function siteValleyMeshes() { return siteValleyTiles.flatMap(t => t.levels).filter(Boolean); }
 function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = false) {
       // (coarseBorder: the edge follows the ground sampled every 24 units, straight between, so the medium
       // and far levels of neighbouring tiles meet exactly; the near level keeps its true edge, under skirts)
@@ -844,24 +844,57 @@ function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = f
       geo.userData.siteGrid = { x0, z0, x1, z1, step, W, H, n, border, drop, coarse: coarseBorder };
       return geo;
     }
-// Which level each tile shows: by its distance from the camera (checked a few times a second)
-// The valley's ground receives shadows; its hills cast them on High only (below High that pass cost more
-// than the whole town's)
-function siteGroundShadows(m) {
-      m.receiveShadow = true;
-      m.castShadow = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'high';
-      m.userData.castLocked = true;
+// Which level each tile shows: by its distance from the camera (checked a few times a second). The near
+// level is built only when a tile first needs it (loading: building it for all ~120 tiles up front was
+// the biggest part of the world's start-up); until then the tile shows its middle level.
+function siteValleyWant(t) {
+      const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y;
+      const d = Math.hypot(Math.max(0, t.x0 - cx, cx - t.x1), Math.max(0, t.z0 - cz, cz - t.z1), Math.max(0, cy - 40) * 0.5);
+      return { want: d < 120 ? 0 : d < 420 ? 1 : 2, d };
     }
 function siteValleyLodTick() {
       if (!camera || !siteValleyTiles.length) return;
-      const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y;
       siteValleyTiles.forEach(t => {
-        const d = Math.hypot(Math.max(0, t.x0 - cx, cx - t.x1), Math.max(0, t.z0 - cz, cz - t.z1), Math.max(0, cy - 40) * 0.5);
-        const want = d < 120 ? 0 : d < 420 ? 1 : 2;
-        if (want === t.shown) return;
-        t.levels.forEach((m, k) => { m.visible = k === want; });
-        t.shown = want;
+        const { want, d } = siteValleyWant(t);
+        if (!t.levels[want]) { t.wantD = d; siteValleyQueue.add(t); }
+        let show = want;
+        while (!t.levels[show]) show++;
+        if (show === t.shown) return;
+        t.levels.forEach((m, k) => { if (m) m.visible = k === show; });
+        t.shown = show;
       });
+    }
+// Building the missing near levels: nearest first, a few milliseconds a frame
+const siteValleyQueue = new Set();
+let siteValleyBuild = null;
+function siteValleyBuildLevel(t, k) {
+      if (t.levels[k] || !siteValleyBuild) return null;
+      const B = siteValleyBuild;
+      const m = new THREE.Mesh(siteValleyTileGeometry(t.x0, t.x1, t.z0, t.z1, t.steps[k], B.heightAt, k > 0), siteValleyMaterial);
+      m.matrixAutoUpdate = false; m.visible = false; siteGroundShadows(m);
+      m.name = 'outerLands'; m.userData.siteTile = true; m.userData.lod = k;
+      B.group.add(m);
+      t.levels[k] = m;
+      // the ground's own later changes, for a level built after them: the farm sinks the valley under its
+      // ground (js/farmland.js), the quarry cuts its pit and faces (js/quarry.js)
+      try { if (typeof farmSinkOldGround === 'function' && typeof farmGroundMesh !== 'undefined' && farmGroundMesh) farmSinkOldGround(); } catch (e) {}
+      try {
+        const Q = SITE.quarry;
+        if (typeof siteRefreshValley === 'function' && typeof state !== 'undefined' && state && state.quarry && t.x1 > Q.minX - 20 && t.x0 < Q.maxX + 20 && t.z1 > Q.minZ - 20 && t.z0 < Q.maxZ + 20) siteRefreshValley({ minX: Q.minX - 20, maxX: Q.maxX + 20, minZ: Q.minZ - 20, maxZ: Q.maxZ + 20 });
+      } catch (e) {}
+      return m;
+    }
+function siteValleyBuildTick() {
+      if (!siteValleyQueue.size || !camera) return;
+      const t0 = performance.now();
+      const list = [...siteValleyQueue].sort((a, b) => a.wantD - b.wantD);
+      for (const t of list) {
+        if (performance.now() - t0 > 4) break;
+        siteValleyQueue.delete(t);
+        const { want } = siteValleyWant(t);
+        for (let k = 2; k >= want; k--) siteValleyBuildLevel(t, k);
+      }
+      siteValleyLodTick();
     }
 function buildOuterLands3D() {
       const lvl = typeof graphicsLevel !== 'undefined' && graphicsLevel ? graphicsLevel : 'balanced';
@@ -883,18 +916,19 @@ function buildOuterLands3D() {
         const x1 = Math.min(V.maxX, x0 + SITE_TILE), z1 = Math.min(V.maxZ, z0 + SITE_TILE);
         const rough = z1 <= -360 || x1 <= -336;   // (the runway's long gap and the west mountains)
         const steps = [rough ? 6 : fine, 12, 24];
-        const t = { x0, x1, z0, z1, shown: -1, levels: steps.map((st, k) => {
-          const m = new THREE.Mesh(siteValleyTileGeometry(x0, x1, z0, z1, st, heightAt, k > 0), siteValleyMaterial);
-          m.matrixAutoUpdate = false; m.visible = k === 2; siteGroundShadows(m);
-          m.name = 'outerLands'; m.userData.siteTile = true; m.userData.lod = k;
-          outer.add(m);
-          return m;
-        }) };
-        siteValleyTiles.push(t);
+        siteValleyTiles.push({ x0, x1, z0, z1, steps, shown: -1, wantD: Infinity, levels: [null, null, null] });
       }
+      siteValleyBuild = { heightAt, group: outer };
+      // the far and middle levels of every tile now (cheap), the near level only where the camera is
+      siteValleyTiles.forEach(t => {
+        siteValleyBuildLevel(t, 2); siteValleyBuildLevel(t, 1);
+        if (camera && siteValleyWant(t).want === 0) siteValleyBuildLevel(t, 0);
+      });
       scene.add(outer);
       siteValleyLodTick();
       setInterval(() => { try { siteValleyLodTick(); } catch (e) {} }, 250);
+      if (typeof keloEveryFrame === 'function') keloEveryFrame(() => { try { siteValleyBuildTick(); } catch (e) {} });
+      else setInterval(() => { try { siteValleyBuildTick(); } catch (e) {} }, 50);
       buildNorthPatch3D(outer.material);
       buildFarLands3D(outer.material);
 

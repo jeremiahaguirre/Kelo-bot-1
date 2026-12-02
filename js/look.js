@@ -217,7 +217,23 @@ function lookSyncFog(dt) {
 const LOOK_SANITIZE_SHADER = {
   uniforms: { tDiffuse: { value: null } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main() { vec4 c = texture2D(tDiffuse, vUv); bvec4 bad = bvec4(isnan(c.r) || isinf(c.r), isnan(c.g) || isinf(c.g), isnan(c.b) || isinf(c.b), isnan(c.a) || isinf(c.a)); gl_FragColor = any(bad) ? vec4(0.0, 0.0, 0.0, 1.0) : c; }'
+  // (bad: NaN, infinite, negative or beyond half-float range. Under 4x MSAA a ground tile's edge strip seen
+  // almost edge-on can give a garbage sample, a bright dot along the tile seams; such a pixel takes the
+  // average of its good neighbours, or black if it has none)
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+bool keloBad( vec4 c ) { return any( isnan( c ) ) || any( isinf( c ) ) || any( lessThan( c.rgb, vec3( -0.001 ) ) ) || any( greaterThan( c.rgb, vec3( 60000.0 ) ) ); }
+void main() {
+	vec4 c = texture2D( tDiffuse, vUv );
+	if ( !keloBad( c ) ) { gl_FragColor = c; return; }
+	vec2 px = 1.0 / vec2( textureSize( tDiffuse, 0 ) );
+	vec4 sum = vec4( 0.0 ); float n = 0.0;
+	for ( int k = 0; k < 4; k++ ) {
+		vec2 o = k == 0 ? vec2( px.x, 0.0 ) : k == 1 ? vec2( -px.x, 0.0 ) : k == 2 ? vec2( 0.0, px.y ) : vec2( 0.0, -px.y );
+		vec4 q = texture2D( tDiffuse, vUv + o );
+		if ( !keloBad( q ) ) { sum += q; n += 1.0; }
+	}
+	gl_FragColor = n > 0.0 ? sum / n : vec4( 0.0, 0.0, 0.0, 1.0 );
+}`
 };
 const LOOK_FINAL_SHADER = {
   uniforms: {

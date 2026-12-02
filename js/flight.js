@@ -281,6 +281,13 @@ if (typeof planeFlightAdvance === 'function') {
     };
 }
 
+// The lake (as js/trips.js has it: south of the shore line and under the water level; parts of the town lie
+// lower than the water level but are dry land)
+function flyWet(x, z) {
+      const shoreZ = typeof SITE !== 'undefined' && SITE && SITE.lake && Number.isFinite(SITE.lake.shoreZ) ? SITE.lake.shoreZ : 7.5;
+      return z > shoreZ && getAnalyticalGroundHeight(x, z) < WATER_LEVEL - 0.05;
+    }
+
 // Where the townspeople are (js/ambience.js: a route and how far along it)
 function flyPeople() {
       if (typeof ambPeople === 'undefined') return [];
@@ -356,7 +363,7 @@ if (typeof airAltitude === 'function') {
       const u = m.userData;
       if (u.fixedWing) return flyBaseAltitude(m, v, t);
       const balloon = /balloon/i.test(v.name), cruise = balloon ? CRUISE_ALTITUDE.balloon : CRUISE_ALTITUDE.helicopter;
-      const want = u.landing ? 0 : Math.max(cruise, state.riding === v.id ? flyNeed(v).ahead : 0, balloon && u.balloonWant ? u.balloonWant : 0);
+      const want = u.landing ? 0 : Math.max(balloon && u.balloonWant ? 0 : cruise, state.riding === v.id ? flyNeed(v).ahead : 0, balloon && u.balloonWant ? u.balloonWant : 0);
       u.flyWant = want;
       const rate = balloon ? 1.6 : 3.2;
       const shown = airAltSteps(u, h => { const alt = u.alt || 0; u.alt = alt < want ? Math.min(want, alt + rate * h) : Math.max(want, alt - rate * 0.8 * h); });
@@ -394,12 +401,12 @@ function flyLandingOk(x, z, kind, pad = false, self = null) {
       // (not openGroundAt: that one keeps to the valley island, and he may fly anywhere on the map)
       if (!pad) {
         if (x < WORLD_MIN_X + r || x > WORLD_MAX_X - r || z < WORLD_MIN_Z + r || z > WORLD_MAX_Z + 2) return false;
-        for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; if (getAnalyticalGroundHeight(x + Math.cos(a) * r, z + Math.sin(a) * r) < WATER_LEVEL + 0.08) return false; }
+        for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; if (flyWet(x + Math.cos(a) * r, z + Math.sin(a) * r)) return false; }
         if (typeof groundTooSteep === 'function' && groundTooSteep(x, z, FLY_SLOPE[kind] || 0.2, Math.max(0.8, r * 0.6))) return false;
         if (typeof obstacleClearAt === 'function' && !obstacleClearAt(x, z, r)) return false;
       }
       const g = getAnalyticalGroundHeight(x, z);
-      if (g < WATER_LEVEL + 0.08) return false;
+      if (flyWet(x, z)) return false;
       if (flyTopDisc(x, z, r) - Math.max(g, WATER_LEVEL) > 0.6) return false;
       if ((state.vehicles || []).some(o => o.id !== state.riding && (!sv || o.id !== sv.id) && Math.hypot(o.x - x, o.z - z) < r + 3)) return false;
       if (flyPeople().some(([px, pz]) => Math.hypot(px - x, pz - z) < r + 1.5)) return false;
@@ -476,10 +483,11 @@ if (typeof waitForAltitude === 'function') {
 // where he wants to go (never lower than the flight level over what is below, never higher than
 // FLY_BALLOON_TOP above it). He comes down at the nearest spot that passes the landing check when he is
 // close, when the wind keeps carrying him away, or when the flight has gone on long enough.
-const FLY_BALLOON_TOP = 24, FLY_BALLOON_MAX_S = 70;
+const FLY_BALLOON_TOP = 24, FLY_BALLOON_MAX_S = 70, FLY_BALLOON_LOW = 10;
 function flyWindAt(h) {
       const w = typeof windNow === 'function' ? windNow() : { angle: 0, strength: 0.3 };
-      const a = w.angle + h * 0.035, s = Math.min(1, (w.strength || 0) * (0.6 + h / 40));
+      // (the reported wind is the wind at the balloon's cruise height; it backs below it and veers above it)
+      const a = w.angle + (h - CRUISE_ALTITUDE.balloon) * 0.035, s = Math.min(1, (w.strength || 0) * (0.6 + h / 40));
       return { dx: Math.cos(a), dz: Math.sin(a), s, a };
     }
 function flyBalloonFrame() {
@@ -511,7 +519,7 @@ function flyBalloonFrame() {
       // time to come down: close, or blown away for a while, or long enough up, or the wind would take it out
       // over the water or off the map (a balloon cannot come back against the wind: it lands while over land)
       const wn = flyWindAt(u.alt || 0), ax = P.x + wn.dx * 20, az = P.z + wn.dz * 20, Bd = FLY_BOUNDS();
-      const shore = B.up && (getAnalyticalGroundHeight(ax, az) < WATER_LEVEL + 0.08 || ax < Bd.x0 || ax > Bd.x1 || az < Bd.z0 || az > Bd.z1);
+      const shore = B.up && (flyWet(ax, az) || ax < Bd.x0 || ax > Bd.x1 || az < Bd.z0 || az > Bd.z1);
       if (d < 6 || shore || now - B.bestAt > 12 || now - B.t0 > FLY_BALLOON_MAX_S) {
         const spot = flyLandingNear(P, 'balloon') || { x: P.x, z: P.z };
         B.landingAt = spot; state.targetPos = { ...spot }; state.ridingSpeed = B.speed0;
@@ -520,7 +528,7 @@ function flyBalloonFrame() {
         return;
       }
       // the height whose wind points most toward the goal
-      const base = Math.max(CRUISE_ALTITUDE.balloon, flyNeed(v).ready === false ? 0 : flyNeed(v).ahead);
+      const base = Math.max(FLY_BALLOON_LOW, flyNeed(v).ready === false ? 0 : flyNeed(v).ahead);
       let bestH = base, bestS = -2;
       for (let h = base; h <= base + FLY_BALLOON_TOP; h += 3) { const w = flyWindAt(h), sc = (w.dx * gx + w.dz * gz) / (d || 1); if (sc > bestS + 0.02) { bestS = sc; bestH = h; } }
       u.balloonWant = bestH;
@@ -531,6 +539,34 @@ function flyBalloonFrame() {
       state.targetPos = { ...B.carrot };
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(flyBalloonFrame);
+
+// Before going up: is there any height whose wind takes it over land (not straight out over the water or off
+// the map)? If not he does not take off, and says why (a pilot's call, as he does for strong wind)
+function flyBalloonCanGo(at) {
+      const Bd = FLY_BOUNDS();
+      for (let h = FLY_BALLOON_LOW; h <= CRUISE_ALTITUDE.balloon + FLY_BALLOON_TOP; h += 3) {
+        const w = flyWindAt(h); let ok = true;
+        for (let d = 5; d <= 25 && ok; d += 5) { const x = at.x + w.dx * d, z = at.z + w.dz * d; if (flyWet(x, z) || x < Bd.x0 || x > Bd.x1 || z < Bd.z0 || z > Bd.z1) ok = false; }
+        if (ok) return { go: true, h };
+      }
+      return { go: false };
+    }
+if (typeof driveVehicle === 'function') {
+  const flyBaseDrive = driveVehicle;
+  driveVehicle = async function (v, target, label) {
+      if (flyKindOf(v) === 'balloon' && !(state.riding === v.id)) {
+        const c = flyBalloonCanGo({ x: v.x, z: v.z });
+        if (!c.go) {
+          const w = typeof windNow === 'function' ? windNow() : null;
+          state.speechBubble = `The wind${w ? ' from the ' + w.from : ''} would carry the balloon straight out over the water. Not today.`;
+          flyNote('balloon-no-go', { at: [+v.x.toFixed(1), +v.z.toFixed(1)], wind: w ? w.from : null });
+          if (typeof renderAllUI === 'function') renderAllUI();
+          return false;
+        }
+      }
+      return flyBaseDrive(v, target, label);
+    };
+}
 
 // Riding an aircraft that is off the ground (js/motion.js then lets him pass over what is below)
 function flyAloft() {

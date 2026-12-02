@@ -363,6 +363,12 @@ if (typeof garageHallVisit === 'function') {
   const maintBaseHallVisit = garageHallVisit;
   garageHallVisit = async function (v, service, bay, job) {
       maintTransportPose(v, true);
-      try { return await maintBaseHallVisit(v, service, bay, job); } finally { maintTransportPose(v, false); }
+      // (a long machine lines up with the bay further out, so it turns onto the bay line clear of the door
+      // pillars: the grader's 16.45 swept the pillar from the hall's own line-up spot 9 out)
+      const m = vehicleMeshes[v.id], b = m && typeof parkBody === 'function' ? parkBody(v, m) : null;
+      const extra = b ? Math.max(0, b.len / 2 - 4) : 0;
+      const B = bay && bay.front && extra > 0 ? { ...bay, front: { x: bay.front.x, z: bay.front.z + extra } } : bay;
+      if (B !== bay) maintNote('hall-lineup', { id: v.id, extra: +extra.toFixed(1) });
+      try { return await maintBaseHallVisit(v, service, B, job); } finally { maintTransportPose(v, false); }
     };
 }

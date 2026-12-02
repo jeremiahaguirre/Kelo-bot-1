@@ -937,6 +937,14 @@ function laInstallHooks() {
       }
       // and nothing else counts him free while the trip has him
       setInterval(() => { if (laTrip.busy || laIsAway()) state.isBusy = true; }, 400);
+      // the home routines that usually refresh the activity card are paused while he is away: keep it in step
+      // with what he is doing (only when it shows something else)
+      setInterval(() => {
+        if (!(laTrip.busy || laIsAway()) || typeof renderAllUI !== 'function') return;
+        const t = document.getElementById('bubbleMoodTitle'), sp = document.getElementById('bubbleSpeech');
+        const want = typeof stripCoords === 'function' ? stripCoords(state.moodTitle || '') : (state.moodTitle || '');
+        if ((t && t.textContent !== want) || (sp && state.speechBubble && !sp.textContent.includes(String(state.speechBubble).slice(0, 24)))) try { renderAllUI(); } catch (e) {}
+      }, 1000);
       // LA's moving things (the wheel, the coaster, the crowds...) move in the frame that draws them
       if (typeof keloEveryFrame === 'function') {
         let last = 0;

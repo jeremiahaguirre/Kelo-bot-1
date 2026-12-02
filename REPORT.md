@@ -62,3 +62,10 @@
   still waited for ever; two walkers stopping on one spot), person-Kelo 0, cars through solids 0, off road 0, car-car 0, car-person 0, car-Kelo 0.
   Fixes: walkers pass people standing still on the other side, never stop on an occupied spot, keep a 0.55 gap (0.9 from Kelo).
   final run (crowd3.log): every count 0; 0 page errors.
+
+## Looks pass (to the owner's sheets), High, dsf 2, HUD hidden — shots/looks/looks-{before,after}-high-*.png
+- Hollywood (A-101, C-102), agent/la 3b14eed: the four storefronts stood 28 m wide on ~41 m lots, so the boulevard showed
+  ~18 m gaps of bare hillside between shops. Added side bays either side of each front (A-101's flanking bays) in each shop's
+  own materials (maroon+gold, steel+aluminium, stucco+terracotta, blue+white with gold stars), lit display windows, plinth,
+  cornice, awning; closed (not enterable), on the lot behind the sidewalk. Gaps now ~6 m as on C-102. 0 page errors.
+  Not done yet vs A-101: Star Lane's tall deco marquee fins; Sunset Threads' ornamental frieze.

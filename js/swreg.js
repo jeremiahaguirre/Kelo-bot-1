@@ -19,7 +19,7 @@ function keloRegisterServiceWorker() {
         const offer = () => {
           if (!navigator.serviceWorker.controller || keloSW.updateReady) return;   // (first install: nothing to replace)
           keloSW.updateReady = true;
-          if (typeof showToast === 'function') showToast('A new version of Kelo-1 is ready: reload the page to use it.');
+          keloOfferSwReload(reg);
         };
         if (reg.waiting) offer();
         // what this page loaded before the worker took over goes into its cache too (in the background)
@@ -32,6 +32,28 @@ function keloRegisterServiceWorker() {
           if (w) w.addEventListener('statechange', () => { if (w.state === 'installed') offer(); });
         });
       }).catch(e => { keloSW.error = String(e && e.message || e); });
+    }
+// A small notice with a Reload button: the waiting worker takes over, then the page reloads on it
+function keloOfferSwReload(reg) {
+      if (document.getElementById('keloSwUpdate')) return;
+      const bar = document.createElement('div');
+      bar.id = 'keloSwUpdate';
+      bar.className = 'ui-toast';
+      bar.setAttribute('role', 'status');
+      bar.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;max-width:calc(100vw - 32px)';
+      const text = document.createElement('span');
+      text.textContent = 'A new version of Kelo-1 is ready.';
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'ui-btn'; btn.textContent = 'Reload';
+      btn.addEventListener('click', () => {
+        btn.disabled = true;
+        let reloading = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) return; reloading = true; if (typeof savePersistentBrainStateNow === 'function') savePersistentBrainStateNow(); location.reload(); });
+        const w = reg.waiting;
+        if (w) w.postMessage('kelo-activate-update'); else location.reload();
+      });
+      bar.append(text, btn);
+      document.body.appendChild(bar);
     }
 // (after the page has loaded, so it never competes with the first frame's downloads)
 window.addEventListener('load', () => setTimeout(keloRegisterServiceWorker, 3000));

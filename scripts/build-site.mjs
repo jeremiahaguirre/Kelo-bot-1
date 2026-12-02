@@ -91,7 +91,14 @@ let bundledFiles = [];
   let html = readFileSync(join(OUT, 'index.html'), 'utf8');
   const shell = ['./', './index.html', ...[...html.matchAll(/<(?:script|link)[^>]+(?:src|href)="(\.\/[^"]+)"/g)].map(m => m[1]).filter(u => !/^\.\/(index\.html)?$/.test(u))];
   const unique = [...new Set(shell)].filter(u => u === './' || existsSync(join(OUT, u.slice(2))));
-  const version = shortHash(Buffer.from(unique.map(u => u === './' ? '' : readFileSync(join(OUT, u.slice(2)))).join('|') + readFileSync(join(ROOT, 'scripts', 'sw-template.js'), 'utf8')));
+  // (the cache is named after every file the worker can serve, so any changed file means a new cache)
+  const all = [];
+  const walk = dir => { for (const e of readdirSync(dir, { withFileTypes: true })) { const p = join(dir, e.name); if (e.isDirectory()) walk(p); else if (!/\.map$/.test(e.name)) all.push(p); } };
+  walk(OUT);
+  const h = createHash('sha256');
+  all.sort().forEach(p => { h.update(relative(OUT, p)); h.update(readFileSync(p)); });
+  h.update(readFileSync(join(ROOT, 'scripts', 'sw-template.js')));
+  const version = h.digest('hex').slice(0, 10);
   const sw = readFileSync(join(ROOT, 'scripts', 'sw-template.js'), 'utf8').replace('__KELO_VERSION__', version).replace('__KELO_SHELL__', JSON.stringify(unique));
   writeFileSync(join(OUT, 'sw.js'), sw);
   html = swap(html, '</head>', `  <meta name="kelo-sw" content="./sw.js" />\n</head>`, 'index.html');

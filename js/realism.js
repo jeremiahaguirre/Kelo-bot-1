@@ -160,6 +160,8 @@ function updateShadowCasters() {
       scene.traverse(o => {
         if (!o.isMesh || shadowCastersChecked.has(o)) return;
         shadowCastersChecked.add(o);
+        // (castLocked: the builder already chose its shadows, e.g. ground and far trees that cast on High only)
+        if (o.userData.castLocked) return;
         const m = Array.isArray(o.material) ? o.material[0] : o.material;
         if (!m || m.isMeshBasicMaterial || m.isShaderMaterial || (m.transparent && m.opacity < 0.9) || o.userData.noShadow) return;
         if (o === terrainGroundMesh || (o.geometry && o.geometry.parameters && o.geometry.parameters.width >= 300)) return;
@@ -1150,8 +1152,10 @@ function buildDistantForest(spots) {
         c.setRGB(0.85 + shade * 0.3, 0.9 + shade * 0.2, 0.85 + shade * 0.25);
         foliage.setColorAt(i, c);
       });
-      foliage.castShadow = trunks.castShadow = false;
+      // (on High only: below it the forests' shadow pass cost more than the whole town's)
+      foliage.castShadow = trunks.castShadow = rich;
       foliage.receiveShadow = true;
+      foliage.userData.castLocked = trunks.userData.castLocked = true;
       scene.add(foliage, trunks);
       return foliage;
     }

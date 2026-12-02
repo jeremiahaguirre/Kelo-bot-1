@@ -169,6 +169,7 @@ function buildMeadowTrees3D() {
       });
       crowns.castShadow = trunks.castShadow = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'high';   // (shadows from the meadow trees on High only: the shadow pass covers the valley)
       crowns.receiveShadow = trunks.receiveShadow = true;
+      crowns.userData.castLocked = trunks.userData.castLocked = true;
       crowns.name = 'meadowTrees';
       scene.add(crowns, trunks);
       return crowns;

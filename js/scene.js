@@ -835,6 +835,13 @@ function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = f
       return geo;
     }
 // Which level each tile shows: by its distance from the camera (checked a few times a second)
+// The valley's ground receives shadows; its hills cast them on High only (below High that pass cost more
+// than the whole town's)
+function siteGroundShadows(m) {
+      m.receiveShadow = true;
+      m.castShadow = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'high';
+      m.userData.castLocked = true;
+    }
 function siteValleyLodTick() {
       if (!camera || !siteValleyTiles.length) return;
       const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y;
@@ -868,7 +875,7 @@ function buildOuterLands3D() {
         const steps = [rough ? 6 : fine, 12, 24];
         const t = { x0, x1, z0, z1, shown: -1, levels: steps.map((st, k) => {
           const m = new THREE.Mesh(siteValleyTileGeometry(x0, x1, z0, z1, st, heightAt, k > 0), siteValleyMaterial);
-          m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = k === 2;
+          m.matrixAutoUpdate = false; m.visible = k === 2; siteGroundShadows(m);
           m.name = 'outerLands'; m.userData.siteTile = true; m.userData.lod = k;
           outer.add(m);
           return m;
@@ -1005,6 +1012,7 @@ function buildNorthPatch3D(material) {
           return c;
         }, material);
       northPatchMesh.name = 'northPatch';
+      siteGroundShadows(northPatchMesh);
       scene.add(northPatchMesh);
       // The paved roads over the pass and through the yard (js/roads.js)
       if (typeof buildRoadSurfaces3D === 'function') buildRoadSurfaces3D();
@@ -1031,6 +1039,7 @@ function buildFarLands3D(material) {
       // north yard's buildings and the garage hall's floor; FAR_LANDS_SINK keeps every such slope under)
       farLandsMesh = groundGridMesh(xs, zs, (x, z) => outerTerrainHeight(x, z) - (under(x, z) ? FAR_LANDS_SINK : 0), outerLandColour, material);
       farLandsMesh.name = 'farLands';
+      siteGroundShadows(farLandsMesh);
       scene.add(farLandsMesh);
     }
 

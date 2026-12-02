@@ -152,6 +152,7 @@ function buildRoadSurfaces3D() {
       const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       m.name = 'roadSurfaces';
       m.receiveShadow = true;
+      m.userData.castLocked = true;   // (flat on the ground: its shadow would only fall on itself)
       m.matrixAutoUpdate = false;
       scene.add(m);
       roadSurfaceMesh = m;

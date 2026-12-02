@@ -600,7 +600,8 @@ function updateRealism(t, dt) {
         camForward.y = 0;
         if (camForward.lengthSq() < 1e-6) camForward.set(0, 0, -1);
         camForward.normalize();
-        skyColourToward(camForward.x * 0.995, 0.1, camForward.z * 0.995, skyScratch);
+        // (visual 2026: the sky a little above the horizon, a clearer blue than the white band right at it)
+        skyColourToward(camForward.x * 0.98, 0.2, camForward.z * 0.98, skyScratch);
         // Drawn straight out, fog is mixed into the finished (tone mapped, sRGB) picture, so it is the
         // sky's finished colour. With post-processing (High) it is mixed before OutputPass tone maps,
         // so it is the sky's colour before tone mapping.

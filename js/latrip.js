@@ -396,7 +396,18 @@ function laSceneEnter() {
       if (!laWorld) {
         const t0 = performance.now();
         laWorld = typeof laBuildWorld === 'function' ? laBuildWorld() : null;
-        if (laWorld) { laOnLayers(laWorld.group); scene.add(laWorld.group); }
+        if (laWorld) {
+          laOnLayers(laWorld.group);
+          // LA chose its own shadows (interiors and, on Low, small props and people cast none): the home caster sweep
+          // (updateShadowCasters) leaves them as they are
+          const lowShadows = typeof laLowShadows === 'function' && laLowShadows();
+          laWorld.group.traverse(o => {
+            if (!o.isMesh) return;
+            if (lowShadows && o.isSkinnedMesh) o.castShadow = false;
+            o.userData.castLocked = true;
+          });
+          scene.add(laWorld.group);
+        }
         laTrip.buildMs = Math.round(performance.now() - t0);
       }
       laTrip.inLA = true;

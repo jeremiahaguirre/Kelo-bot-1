@@ -77,18 +77,23 @@ function laSignPlane(text, w, h, opts = {}) {
 function laProducts(parent, x0, z0, x1, z1, y0, rows, colors, size = [0.3, 0.36, 0.22], step = 0.42) {
       const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.floor(len / step));
       const geo = new THREE.BoxGeometry(...size);
-      const mats = colors.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
-      const per = mats.map(() => []);
-      for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) per[(i + r * 3) % mats.length].push([x0 + (x1 - x0) * (i + 0.5) / n, y0 + r * 0.62, z0 + (z1 - z0) * (i + 0.5) / n]);
-      const m4 = new THREE.Matrix4();
-      per.forEach((list, k) => {
-        if (!list.length) return;
-        const im = new THREE.InstancedMesh(geo, mats[k], list.length);
-        list.forEach(([x, y, z], i) => { m4.makeTranslation(x, y + size[1] / 2, z); im.setMatrixAt(i, m4); });
-        im.castShadow = false; im.receiveShadow = true;
-        im.userData.laKeep = true;
-        parent.add(im);
-      });
+      // (one instanced mesh per shelf run, each item its own colour: one draw call, not one per colour)
+      const pts = [];
+      for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * (i + 0.5) / n, y0 + r * 0.62, z0 + (z1 - z0) * (i + 0.5) / n, colors[(i + r * 3) % colors.length]]);
+      const im = new THREE.InstancedMesh(geo, laProductMat(), pts.length), m4 = new THREE.Matrix4(), c = new THREE.Color();
+      pts.forEach(([x, y, z, col], i) => { m4.makeTranslation(x, y + size[1] / 2, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(col)); });
+      im.castShadow = false; im.receiveShadow = true;
+      im.userData.laKeep = true;
+      parent.add(im);
+    }
+// The goods' shared material (white: each item's colour is its instance colour); made afresh for each LA build
+let laProductMatCache = null;
+function laProductMat() {
+      if (!laProductMatCache || laProductMatCache.userData.disposed) {
+        laProductMatCache = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+        laProductMatCache.addEventListener('dispose', () => { laProductMatCache.userData.disposed = true; });
+      }
+      return laProductMatCache;
     }
 
 // A simple dress form / mannequin (torso on a stand), coloured clothes

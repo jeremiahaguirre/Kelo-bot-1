@@ -71,6 +71,8 @@ function laCyl(g, r0, r1, h, mat, x, y, z, seg = 12, opts = {}) {
 // one, so the merge below folds them into one mesh: far fewer draw calls. Materials that glow or carry
 // a texture are left as they are (some are changed at runtime: night lights, tally lamps).
 const laMatCanon = new Map();
+const laTmpScale = new THREE.Vector3();
+function laLowShadows() { return typeof graphicsLevel === 'string' && graphicsLevel === 'fast'; }
 function laCanonMaterial(m) {
       if (!m || !m.isMeshStandardMaterial || m.map || m.normalMap || m.roughnessMap || m.emissiveMap || m.alphaMap || m.envMap) return m;
       if (m.emissive && m.emissive.getHex() !== 0) return m;
@@ -90,6 +92,13 @@ function laMergeStatic(root) {
         if (o !== root && o.userData && o.userData.laKeep) return;
         if (o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position && o !== root) {
           if (!Array.isArray(o.material)) o.material = laCanonMaterial(o.material);
+          // on Low, small props (a bench, a bin, a chair, the goods on a shelf) cast no shadow: a third of the draw calls
+          // were the shadow pass, mostly these
+          if (o.castShadow && laLowShadows()) {
+            if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+            const sc = o.getWorldScale(laTmpScale), r = o.geometry.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z);
+            if (r < 1.2) o.castShadow = false;
+          }
           const names = Object.keys(o.geometry.attributes).filter(n => n === 'position' || n === 'normal' || n === 'uv').sort().join(',');
           const key = o.material.uuid + '|' + o.castShadow + '|' + names;
           if (!sets.has(key)) sets.set(key, { mat: o.material, cast: o.castShadow, recv: o.receiveShadow, list: [] });

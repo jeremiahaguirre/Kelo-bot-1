@@ -56,7 +56,7 @@ const FLY_SIGHTS_DEFAULT = [
 // --- What stands where ------------------------------------------------------------------------------
 const FLY_CELL = 2;
 const flyTops = new Map();
-let flyTopsKey = '', flySolidList = null, flyBins = new Map(), flyBig = [];
+let flyTopsKey = '', flySolidList = null, flyBins = new Map(), flyBig = [], flyBoxes = new Map();
 const FLY_BIN = 16;
 function flyWorldKey() {
       return `${typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0}|${(state.worldEdits || []).length}|${scene ? scene.children.length : 0}`;
@@ -77,14 +77,31 @@ function flySolids() {
       });
       // (an index: each mesh's box from above, binned on a FLY_BIN grid, so a ray straight down only tests
       // the few meshes whose box covers its spot; huge ones, like a merged chunk, go in a short list of their own)
-      flyBins = new Map(); flyBig = [];
-      const box = new THREE.Box3();
+      // Instanced things (trees and the like) go in per instance as plain boxes, no ray at all (flyBoxes). A
+      // huge single mesh is ground, water, roads or sky (the far lands are 240 000 triangles): left out, the
+      // ground's own height comes from getAnalyticalGroundHeight.
+      flyBins = new Map(); flyBig = []; flyBoxes = new Map();
+      const box = new THREE.Box3(), ib = new THREE.Box3(), mat = new THREE.Matrix4();
+      const binAdd = (map, x0, x1, z0, z1, item) => {
+        for (let i = Math.floor(x0 / FLY_BIN); i <= Math.floor(x1 / FLY_BIN); i++) for (let j = Math.floor(z0 / FLY_BIN); j <= Math.floor(z1 / FLY_BIN); j++) { const k = i * 100003 + j; let b = map.get(k); if (!b) map.set(k, b = []); b.push(item); }
+      };
       for (const o of list) {
+        if (o.isInstancedMesh) {
+          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+          o.updateMatrixWorld(true);
+          for (let n = 0; n < o.count; n++) {
+            o.getMatrixAt(n, mat); mat.premultiply(o.matrixWorld);
+            ib.copy(o.geometry.boundingBox).applyMatrix4(mat);
+            if (ib.isEmpty() || ib.max.x - ib.min.x > 60 || ib.max.z - ib.min.z > 60) continue;
+            binAdd(flyBoxes, ib.min.x, ib.max.x, ib.min.z, ib.max.z, { x0: ib.min.x, x1: ib.max.x, z0: ib.min.z, z1: ib.max.z, top: ib.max.y });
+          }
+          continue;
+        }
         box.setFromObject(o);
         if (box.isEmpty()) continue;
-        const x0 = Math.floor(box.min.x / FLY_BIN), x1 = Math.floor(box.max.x / FLY_BIN), z0 = Math.floor(box.min.z / FLY_BIN), z1 = Math.floor(box.max.z / FLY_BIN);
-        if ((x1 - x0 + 1) * (z1 - z0 + 1) > 64) { flyBig.push(o); continue; }
-        for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const k = i * 100003 + j; let b = flyBins.get(k); if (!b) flyBins.set(k, b = []); b.push(o); }
+        const nx = Math.floor(box.max.x / FLY_BIN) - Math.floor(box.min.x / FLY_BIN) + 1, nz = Math.floor(box.max.z / FLY_BIN) - Math.floor(box.min.z / FLY_BIN) + 1;
+        if (nx * nz > 64) { flyBig.push(o); continue; }
+        binAdd(flyBins, box.min.x, box.max.x, box.min.z, box.max.z, o);
       }
       return (flySolidList = list);
     }
@@ -111,9 +128,11 @@ function flyTopAt(x, z) {
       // (the cell's middle and its four corners: a thin mast or a roof edge is not missed)
       for (const [dx, dz] of [[0, 0], [0.9, 0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9]]) {
         flyRay.set(flyFrom.set(X + dx, 160, Z + dz), flyDown); flyRay.far = 260;
-        const bin = flyBins.get(Math.floor((X + dx) / FLY_BIN) * 100003 + Math.floor((Z + dz) / FLY_BIN));
-        const cand = bin ? (flyBig.length ? bin.concat(flyBig) : bin) : flyBig;
-        if (!cand.length) continue;
+        const bk = Math.floor((X + dx) / FLY_BIN) * 100003 + Math.floor((Z + dz) / FLY_BIN);
+        for (const b of flyBoxes.get(bk) || []) if (X + dx >= b.x0 && X + dx <= b.x1 && Z + dz >= b.z0 && Z + dz <= b.z1 && b.top > t) t = b.top;
+        // (flyBig, the ground/water/sky-sized meshes, is not cast against)
+        const cand = flyBins.get(bk);
+        if (!cand || !cand.length) continue;
         const hit = flyRay.intersectObjects(cand, false).find(h => !flyIsMover(h.object));
         if (hit && hit.point.y > t) t = hit.point.y;
       }

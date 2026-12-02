@@ -12,6 +12,14 @@ contextBridge.exposeInMainWorld('keloDesktop', {
   fetchImage: (url) => ipcRenderer.invoke('kelo:image-fetch', String(url || '').slice(0, 2048)),
   onOpenSettings: (callback) => ipcRenderer.on('kelo:open-settings', () => callback()),
   onToggleMenu: (callback) => ipcRenderer.on('kelo:toggle-menu', () => callback()),
+  // Updates: the game from the website, the app from its GitHub Releases (desktop/content.js, desktop/shell-updater.js)
+  updates: {
+    info: () => ipcRenderer.invoke('kelo:updates-info'),
+    check: () => ipcRenderer.invoke('kelo:updates-check'),
+    restart: () => ipcRenderer.invoke('kelo:updates-restart'),
+    openReleasesPage: () => ipcRenderer.invoke('kelo:updates-open-page'),
+    onStatus: (callback) => ipcRenderer.on('kelo:updates-status', (_e, info) => callback(info))
+  },
   // His memory, stored as files on disk with a 10 GB budget (synchronous, like localStorage)
   memory: {
     getItem: (key) => ipcRenderer.sendSync('kelo:memory-get', key),

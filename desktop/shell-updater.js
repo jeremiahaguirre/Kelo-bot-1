@@ -1,0 +1,60 @@
+// Kelo-1 World — updates of the app itself (Electron and the installer), main process.
+//
+// Game changes come from the website (desktop/content.js). This is only for the rare app releases: a
+// GitHub Release from a v* tag, published by the owner, with the installer and latest.yml
+// (.github/workflows/desktop.yml). electron-updater checks on start and every few hours, downloads in
+// the background (only the changed blocks, from the installer's .blockmap, where it can) and the game
+// shows "Update ready: restart". The portable .exe can't replace itself: it only says a new version is
+// out, with the download page.
+
+const { app } = require('electron');
+
+const RELEASES_PAGE = 'https://github.com/jeremiahaguirre/Kelo-bot-1/releases/latest';
+const EVERY_MS = 4 * 60 * 60 * 1000;
+
+const status = { state: 'idle', version: null, portable: Boolean(process.env.PORTABLE_EXECUTABLE_DIR), error: null, progress: 0, page: RELEASES_PAGE };
+let listeners = [];
+function setStatus(patch) {
+  Object.assign(status, patch);
+  listeners.forEach(fn => { try { fn({ ...status }); } catch (e) {} });
+}
+function onStatus(fn) { listeners.push(fn); }
+
+let updater = null;
+function getUpdater() {
+  if (updater !== null) return updater;
+  // only a packaged Windows app updates itself (not "npm start", not other systems)
+  if (!app.isPackaged || process.platform !== 'win32') { updater = false; return updater; }
+  try { updater = require('electron-updater').autoUpdater; } catch (e) { updater = false; status.error = 'updater not available'; return updater; }
+  updater.autoDownload = !status.portable;          // the portable app only hears about it
+  updater.autoInstallOnAppQuit = true;
+  updater.allowPrerelease = false;
+  updater.on('checking-for-update', () => setStatus({ state: 'checking', error: null }));
+  updater.on('update-available', info => setStatus({ state: status.portable ? 'available-portable' : 'downloading', version: info && info.version }));
+  updater.on('update-not-available', () => setStatus({ state: 'up-to-date' }));
+  updater.on('download-progress', p => setStatus({ state: 'downloading', progress: p && p.percent ? p.percent / 100 : 0 }));
+  updater.on('update-downloaded', info => setStatus({ state: 'ready', version: info && info.version, progress: 1 }));
+  updater.on('error', e => setStatus({ state: 'error', error: String(e && e.message || e) }));
+  return updater;
+}
+
+function checkShell() {
+  const u = getUpdater();
+  if (!u) { setStatus({ state: 'unsupported' }); return Promise.resolve({ ...status }); }
+  return u.checkForUpdates().then(() => ({ ...status }), e => { setStatus({ state: 'error', error: String(e && e.message || e) }); return { ...status }; });
+}
+
+function startShellChecks() {
+  if (!getUpdater()) return;
+  setTimeout(checkShell, 20000);
+  setInterval(checkShell, EVERY_MS);
+}
+
+// "Restart to update": the downloaded installer runs and the app starts again
+function installShellUpdate() {
+  const u = getUpdater();
+  if (u && status.state === 'ready') { setImmediate(() => u.quitAndInstall(false, true)); return true; }
+  return false;
+}
+
+module.exports = { checkShell, startShellChecks, installShellUpdate, onStatus, status, RELEASES_PAGE };

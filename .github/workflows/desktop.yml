@@ -1,6 +1,8 @@
 # Builds the Kelo-1 World Windows app (installer + portable .exe).
 # Run it from the Actions tab ("Build Windows app" -> Run workflow) and download the files from
-# the run's Artifacts, or push a tag like v1.0.0 to also publish them on a GitHub Release.
+# the run's Artifacts, or push a tag like v1.1.0 to also publish them on a GitHub Release: installed
+# apps (1.1.0 and later) find it there and update themselves. Bump "version" in package.json for each
+# app release. Game-only changes need no release: the app takes them from the website.
 name: Build Windows app
 
 on:
@@ -36,6 +38,8 @@ jobs:
           name: Kelo-1-World-Windows
           path: |
             dist/*.exe
+            dist/*.blockmap
+            dist/latest.yml
           if-no-files-found: error
 
       - name: Publish a release (tags only)
@@ -43,4 +47,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
-        run: gh release create "${GITHUB_REF_NAME}" dist/*.exe --title "Kelo-1 World ${GITHUB_REF_NAME}" --notes "Windows installer and portable app for Kelo-1 World."
+        # latest.yml and the installer's .blockmap are what the installed app's updater reads
+        # (desktop/shell-updater.js): without them it can't find or patch-download the new version
+        run: gh release create "${GITHUB_REF_NAME}" dist/*.exe dist/*.blockmap dist/latest.yml --title "Kelo-1 World ${GITHUB_REF_NAME}" --notes "Windows installer and portable app for Kelo-1 World."

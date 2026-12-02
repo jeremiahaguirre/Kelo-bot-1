@@ -7,16 +7,24 @@ const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
 const imageSearch = require('./imagesearch');
+const content = require('./content');
+const shellUpdater = require('./shell-updater');
 
-// The app's own pages (index.html, shop.html...) live in this folder; nothing else is trusted
+// The app's own pages (index.html, shop.html...) live in the installed folder, or in the last game
+// update downloaded and checked by desktop/content.js; nothing else is trusted
 const APP_DIR = path.join(__dirname, '..');
 const APP_URL_PREFIX = pathToFileURL(APP_DIR + path.sep).href;
+let RUN_DIR = APP_DIR;
+let RUN_URL_PREFIX = APP_URL_PREFIX;
 const MAX_MEMORY_ITEM_BYTES = 256 * 1024 * 1024;
+function isAppUrl(url) {
+  return typeof url === 'string' && (url.startsWith(APP_URL_PREFIX) || url.startsWith(RUN_URL_PREFIX));
+}
 
 // Only answer requests that come from the app's own page in its own window
 function fromAppPage(event) {
   const url = event.senderFrame ? event.senderFrame.url : '';
-  return typeof url === 'string' && url.startsWith(APP_URL_PREFIX);
+  return isAppUrl(url);
 }
 
 // Only https links leave the app, and only to the normal browser
@@ -156,13 +164,13 @@ function createWindow() {
   // Links (Wikipedia articles, GitHub) open in the normal browser, never inside the app
   win.webContents.setWindowOpenHandler(({ url }) => {
     // His own shop page opens in a window of its own; everything else goes to the normal browser
-    if (url.startsWith(APP_URL_PREFIX)) return { action: 'allow', overrideBrowserWindowOptions: { webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
+    if (isAppUrl(url)) return { action: 'allow', overrideBrowserWindowOptions: { webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
     openExternalSafely(url);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (event, url) => {
     // Only the app's own files may load in the window
-    if (!url.startsWith(APP_URL_PREFIX)) {
+    if (!isAppUrl(url)) {
       event.preventDefault();
       openExternalSafely(url);
     }
@@ -196,8 +204,51 @@ function createWindow() {
   ]);
   Menu.setApplicationMenu(menu);
 
-  win.loadFile(path.join(__dirname, '..', 'index.html'));
+  // The game: the last checked update if there is one, else the installed game. If the update fails to
+  // load, it is marked bad and the installed game loads instead (desktop/content.js).
+  let firstLoad = true;
+  const fallBack = (why) => {
+    if (RUN_DIR === APP_DIR) return;
+    console.warn('game update failed to load, back to the installed game:', why);
+    content.markBad(content.status.build);
+    RUN_DIR = APP_DIR; RUN_URL_PREFIX = APP_URL_PREFIX;
+    content.status.source = 'installed';
+    win.loadFile(path.join(APP_DIR, 'index.html'));
+  };
+  win.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => { if (isMain && firstLoad) fallBack(`${code} ${desc}`); });
+  win.webContents.on('render-process-gone', (_e, details) => { if (firstLoad) fallBack(details && details.reason); });
+  win.webContents.on('did-finish-load', () => {
+    if (!firstLoad) return;
+    firstLoad = false;
+    // look for updates once the game is running (not during its start), then every few hours
+    setTimeout(() => content.checkForContentUpdate(RUN_DIR), 15000);
+    setInterval(() => content.checkForContentUpdate(RUN_DIR), 4 * 60 * 60 * 1000);
+    shellUpdater.startShellChecks();
+  });
+  const send = (s) => { if (!win.isDestroyed()) win.webContents.send('kelo:updates-status', updatesInfo()); };
+  content.onStatus(send);
+  shellUpdater.onStatus(send);
+  win.loadFile(path.join(RUN_DIR, 'index.html'));
 }
+
+// What Settings shows: the app's version, which game build runs and where from, and both updaters
+function updatesInfo() {
+  return { appVersion: app.getVersion(), content: { ...content.status }, shell: { ...shellUpdater.status } };
+}
+ipcMain.handle('kelo:updates-info', (event) => (fromAppPage(event) ? updatesInfo() : null));
+ipcMain.handle('kelo:updates-check', async (event) => {
+  if (!fromAppPage(event)) return null;
+  await Promise.all([content.checkForContentUpdate(RUN_DIR), shellUpdater.checkShell()]);
+  return updatesInfo();
+});
+// Restart: the app installer if one is ready, else start again on the downloaded game
+ipcMain.handle('kelo:updates-restart', (event) => {
+  if (!fromAppPage(event)) return false;
+  if (shellUpdater.installShellUpdate()) return true;
+  if (content.status.state === 'ready') { app.relaunch(); app.exit(0); return true; }
+  return false;
+});
+ipcMain.handle('kelo:updates-open-page', (event) => { if (fromAppPage(event)) shell.openExternal(shellUpdater.RELEASES_PAGE); return true; });
 
 ipcMain.handle('kelo:get-keys', (event) => (fromAppPage(event) ? readKeys() : { gemini: '', anthropic: '' }));
 ipcMain.handle('kelo:set-keys', (event, keys) => (fromAppPage(event) ? writeKeys(keys) : false));
@@ -216,6 +267,8 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
   loadMemorySizes();
+  RUN_DIR = content.chooseContentDir(APP_DIR);
+  RUN_URL_PREFIX = pathToFileURL(RUN_DIR + path.sep).href;
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

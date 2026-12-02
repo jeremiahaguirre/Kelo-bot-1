@@ -1,12 +1,15 @@
 {
   "name": "kelo-1-world",
   "productName": "Kelo-1 World",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "An autonomous AI robot living on a 3D island near Kelowna, BC.",
   "main": "desktop/main.js",
   "author": "jeremiahaguirre",
   "license": "UNLICENSED",
   "private": true,
+  "kelo": {
+    "minShell": "1.1.0"
+  },
   "scripts": {
     "start": "electron .",
     "dist:win": "npm run build:site && electron-builder --win --publish never",
@@ -46,6 +49,14 @@
   "build": {
     "appId": "io.github.jeremiahaguirre.kelo1world",
     "productName": "Kelo-1 World",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "jeremiahaguirre",
+        "repo": "Kelo-bot-1",
+        "releaseType": "release"
+      }
+    ],
     "directories": {
       "output": "dist"
     },
@@ -88,5 +99,8 @@
     "portable": {
       "artifactName": "Kelo-1-World-Portable-${version}.${ext}"
     }
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }

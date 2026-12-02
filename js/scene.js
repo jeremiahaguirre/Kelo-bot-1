@@ -255,7 +255,7 @@ function initDiorama3D() {
       const startLoop = () => { if (loopStarted) return; loopStarted = true; keloShaderWarmup.ms = Math.round(performance.now() - keloShaderWarmup.t0); animateDiorama(); };
       try {
         keloShaderWarmup.t0 = performance.now();
-        keloShaderWarmup.parallel = Boolean(renderer.extensions && renderer.extensions.get('KHR_parallel_shader_compile'));
+        keloShaderWarmup.parallel = Boolean(renderer.extensions && renderer.extensions.has('KHR_parallel_shader_compile'));
         if (typeof renderer.compileAsync === 'function') { renderer.compileAsync(scene, camera).then(startLoop, startLoop); setTimeout(startLoop, 6000); }
         else startLoop();
       } catch (e) { startLoop(); }

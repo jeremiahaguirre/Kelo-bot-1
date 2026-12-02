@@ -58,8 +58,14 @@ async function readRabbitHole(topic, maxHops) {
   return { hops, unfollowed };
 }
 
+// His dreams, without the notices for old Windows builds (desktopUpdateNotice entries: not dreams, never
+// fed back into his dreaming, never trimmed)
+function dreamEntries(growth) {
+  return growth.entries.filter(e => !(e && e.desktopUpdateNotice));
+}
+
 function buildPrompt(topic, hops, growth) {
-  const recent = growth.entries.slice(-4).map(e => e.text).join(' | ');
+  const recent = dreamEntries(growth).slice(-4).map(e => e.text).join(' | ');
   return `Nobody is watching right now: you are "dreaming", quietly exploring ideas on your own. You looked up "${topic}" and read these real Wikipedia articles:
 ${brainUntrusted(hops.map((h, i) => `Article ${i + 1}: "${h.title}"\n${String(h.extract).slice(0, 1200)}`).join('\n\n'), 4000)}
 
@@ -189,7 +195,7 @@ async function main() {
       coreMemory: null
     };
     growth.runs = (growth.runs || 0) + 1;
-    if (growth.runs % 4 === 0 && growth.entries.length >= 3) entry.coreMemory = proceduralCoreMemory(growth.entries.slice(-4));
+    if (growth.runs % 4 === 0 && dreamEntries(growth).length >= 3) entry.coreMemory = proceduralCoreMemory(dreamEntries(growth).slice(-4));
     growth.entries.push(entry);
     const known = new Set([...growth.curiosities, ...growth.entries.map(e => e.topic)].map(t => String(t).toLowerCase()));
     if (entry.nextCuriosity && !known.has(entry.nextCuriosity.toLowerCase())) growth.curiosities.push(entry.nextCuriosity);
@@ -197,7 +203,9 @@ async function main() {
   }
 
   growth.curiosities = growth.curiosities.slice(-10);
-  growth.entries = growth.entries.slice(-MAX_ENTRIES);
+  // Notices for old Windows builds (desktopUpdateNotice: true) stay pinned; only dreams are trimmed
+  const notices = growth.entries.filter(e => e && e.desktopUpdateNotice);
+  growth.entries = [...dreamEntries(growth).slice(-MAX_ENTRIES), ...notices].sort((a, b) => (Number(a.at) || 0) - (Number(b.at) || 0));
   growth.updatedAt = new Date().toISOString();
   await writeFile(FILE, JSON.stringify(growth, null, 2) + '\n');
 }

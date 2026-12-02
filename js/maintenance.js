@@ -301,6 +301,9 @@ if (typeof runMachineJob === 'function') {
       if (key === 'garage') {
         const v = job.vehicle || (typeof garageVehicles === 'function' ? garageVehicles()[0] : null);
         const service = typeof garageServiceFor === 'function' ? garageServiceFor(job) : job.service;
+        // (parts still in his care, a carry that did not get there: carried to the shop now)
+        const inCare = v && service ? maintServiceLines(v, service).filter(l => maintLedgerOf(l.key).carrying > 0).map(l => l.key) : [];
+        if (inCare.length) await maintCarryToShop(v, inCare);
         if (v && service && maintPartsMissing(v, service).length) {
           maintSendList(v, service);
           const plain = plainItem(v.name).toLowerCase();

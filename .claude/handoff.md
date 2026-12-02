@@ -11,7 +11,7 @@ He must **discover** how his world works by himself. That covers:
 Everything he gets (tools, vehicles, seeds, materials) arrives **only** through his own requests at the Post Office, which the visitor gifts.
 He may change the world freely. He can never move or change the buildings, and he can't build new ones.
 
-## Windows updates and loading (branch `agent/loading`)
+## Windows updates and loading (branch `agent/loading`, PR #3 merged to main)
 - desktop/content.js: chooseContentDir (newest complete, checked download in userData/content/<build>, else the installed game), checkForContentUpdate (manifest from https://jeremiahaguirre.github.io/Kelo-bot-1/ only; copies unchanged files, downloads changed ones, sha256 each; staging then rename; current.json), markBad. Tests may point it at http://127.0.0.1 with KELO_CONTENT_TEST=1 + KELO_CONTENT_BASE.
 - desktop/shell-updater.js: electron-updater (packaged win32 only); main.js IPC kelo:updates-info/check/restart/open-page; preload keloDesktop.updates; js/desktopupdate.js renders Settings.
 - Origin stays file:// (all file:// pages share localStorage in Electron 44, checked); saves are files in userData/kelo-memory.

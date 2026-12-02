@@ -398,7 +398,9 @@ async function laSnack(W) {
       indoorTrip.pose = null;
       indoorTrip.pos.x = tb.x - 2.2 + LA_ORIGIN.x; indoorTrip.pos.y = LA_CURB;
       await laWait(1200);
-      await laWalkLocal([{ x: tb.x - 2.3, z: tb.z + 0.8 }, { x: W.places.foodStalls.door.x, z: W.places.foodStalls.door.z }]);
+      // (out between the table columns to the stalls' row, then along it: never across the chairs)
+      const fd = W.places.foodStalls.door;
+      await laWalkLocal([{ x: tb.x - 2.3, z: tb.z + 0.8 }, { x: tb.x - 2.3, z: fd.z }, { x: fd.x, z: fd.z }]);
     }
 
 // --- The four beach shops (A-106, I-101): a row facing the beach, fronts on the promenade plaza ----------------

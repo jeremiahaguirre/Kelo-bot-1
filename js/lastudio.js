@@ -128,7 +128,7 @@ function laBuildStudioNorth(W) {
       W.done.studioNorth = true;
       // the gate: the studio is entered from Beachfront Boulevard; inside, a walk along the fronts
       laPlace(W, 'studioGate', 'the studio gate', { x: gx, z: L.z1 + 2.2, y: LA_CURB });
-      const walkZ = L.z1 - 2.2, gateIn = [{ x: gx, z: L.z1 + 1.0, y: LA_CURB }, { x: gx, z: walkZ, y: 0.1 }];
+      const walkZ = L.z1 - 2.2, gateIn = [{ x: gx, z: L.z1 + 2.2, y: LA_CURB }, { x: gx, z: L.z1 + 1.0, y: LA_CURB }, { x: gx, z: walkZ, y: 0.1 }];
       const door = laShopToLocal({ g: offices.g }, 0, 2.2);
       laPlace(W, 'casting', 'the casting office', { x: door.x, z: door.z, y: 0.1 }, [...gateIn, { x: door.x, z: walkZ, y: 0.1 }]);
       const cdoor = laShopToLocal({ g: costume.g }, 0, 2.2);

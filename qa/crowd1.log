@@ -1,0 +1,90 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+61s crowd 45 cars 9
+901s result {
+ "personSolid": {
+  "n": 0,
+  "eg": []
+ },
+ "personPerson": {
+  "n": 60,
+  "eg": [
+   {
+    "i": 3,
+    "j": 16,
+    "at": [
+     -8,
+     13
+    ]
+   },
+   {
+    "i": 3,
+    "j": 16,
+    "at": [
+     -8,
+     13
+    ]
+   },
+   {
+    "i": 3,
+    "j": 16,
+    "at": [
+     -8,
+     13
+    ]
+   },
+   {
+    "i": 3,
+    "j": 16,
+    "at": [
+     -8,
+     13
+    ]
+   },
+   {
+    "i": 3,
+    "j": 16,
+    "at": [
+     -8,
+     13
+    ]
+   }
+  ]
+ },
+ "personKelo": {
+  "n": 0,
+  "eg": []
+ },
+ "carSolid": {
+  "n": 0,
+  "eg": []
+ },
+ "carOffRoad": {
+  "n": 0,
+  "eg": []
+ },
+ "carCar": {
+  "n": 0,
+  "eg": []
+ },
+ "carPerson": {
+  "n": 0,
+  "eg": []
+ },
+ "carKelo": {
+  "n": 0,
+  "eg": []
+ },
+ "samples": 480,
+ "moving": [
+  246,
+  254,
+  656,
+  1238,
+  1519,
+  1520,
+  1816,
+  1823,
+  2163
+ ]
+}
+901s errors 0 []

@@ -42,3 +42,23 @@
   (regress.log; chat's mocked unknown-word lookup took 486 s in one reply, not compared with main).
 - Save in LA, reload (saveinla.js): saved in LA with a snow globe in the bag ($486, botPos on LA coordinates) → after reload: phase home,
   botPos (103,-3) at the home station (not LA), 0 LA objects, camera layers 1, unlocked, wallet $486, snow globe unpacked into his things, 0 page errors.
+
+## 2026-12-02 (evening) — agent/la 98aa09d
+- Draw calls per frame (q-after3*.log; Medium/High = total over 3 frames / 3, their post-processing renders ~22 times a frame):
+  | view | Low before→after | Medium before→after | High before→after |
+  | hollywood | 267→186 | 264→230 | 273→176 |
+  | studio | 459→363 | 572→437 | 630→550 |
+  | downtown | 297→244 | 440→322 | 483→440 |
+  | station | 266→248 | 374→322 | 420→396 |
+  | pier | 378→316 | 550→460 | 588→506 |
+  | beachShops | 664→534 | 814→667 | 861→704 |
+  | motors | 271→226 | 418→322 | 462→396 |
+  | park | 227→187 | 352→276 | 420→352 |
+  Causes: the home caster sweep (updateShadowCasters) was turning every LA mesh's shadow back on (LA meshes now castLocked);
+  on Low small props (<1.2 radius) and people cast none; shop goods one instanced mesh per shelf. Shadow pass at beachShops Low ~300 → ~144.
+  Sign letters unchanged on Low (bright glow on High is bloom). 0 page errors at all levels.
+- Crowds and traffic (crowdtest.js, 120 s while Kelo strolls, Medium, 45 people, 9 cars; distinct events):
+  first run: people through solids 0, person-person overlap 60 (one pair stuck at the studio gate: a walker blocked by a person standing
+  still waited for ever; two walkers stopping on one spot), person-Kelo 0, cars through solids 0, off road 0, car-car 0, car-person 0, car-Kelo 0.
+  Fixes: walkers pass people standing still on the other side, never stop on an occupied spot, keep a 0.55 gap (0.9 from Kelo).
+  final run (crowd3.log): every count 0; 0 page errors.

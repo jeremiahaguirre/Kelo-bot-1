@@ -1,0 +1,22 @@
+== balanced
+build {"total":331,"parts":{"laCityStreets":69,"laCityTrees":9,"laCityHills":7,"laLifePlaces":0,"laRoomLight":0,"laHollywoodShops":39,"laMotors":22,"laCoast":56,"laStudio":22,"laDowntown":21,"laCrowd":1,"laTraffic":3}}
+view hollywood {"callsPerFrame":10,"trisPerFrame":9961,"renders":69,"mem":{"geo":1057,"tex":224}}
+view studio {"callsPerFrame":19,"trisPerFrame":11009,"renders":69,"mem":{"geo":1212,"tex":245}}
+view downtown {"callsPerFrame":14,"trisPerFrame":11144,"renders":69,"mem":{"geo":1260,"tex":247}}
+view station {"callsPerFrame":14,"trisPerFrame":11601,"renders":69,"mem":{"geo":1276,"tex":251}}
+view pier {"callsPerFrame":20,"trisPerFrame":11960,"renders":69,"mem":{"geo":1442,"tex":253}}
+view beachShops {"callsPerFrame":29,"trisPerFrame":12954,"renders":69,"mem":{"geo":1549,"tex":265}}
+view motors {"callsPerFrame":14,"trisPerFrame":11444,"renders":69,"mem":{"geo":1581,"tex":270}}
+view park {"callsPerFrame":12,"trisPerFrame":10423,"renders":69,"mem":{"geo":1592,"tex":271}}
+errors 0 []
+== high
+build {"total":350,"parts":{"laCityStreets":49,"laCityTrees":9,"laCityHills":8,"laLifePlaces":1,"laRoomLight":0,"laHollywoodShops":37,"laMotors":22,"laCoast":56,"laStudio":30,"laDowntown":27,"laCrowd":2,"laTraffic":3}}
+view hollywood {"callsPerFrame":8,"trisPerFrame":9313,"renders":66,"mem":{"geo":1069,"tex":126}}
+view studio {"callsPerFrame":25,"trisPerFrame":13487,"renders":66,"mem":{"geo":1235,"tex":252}}
+view downtown {"callsPerFrame":20,"trisPerFrame":13584,"renders":66,"mem":{"geo":1286,"tex":254}}
+view station {"callsPerFrame":18,"trisPerFrame":13439,"renders":66,"mem":{"geo":1302,"tex":258}}
+view pier {"callsPerFrame":23,"trisPerFrame":13437,"renders":66,"mem":{"geo":1467,"tex":260}}
+view beachShops {"callsPerFrame":32,"trisPerFrame":14097,"renders":66,"mem":{"geo":1570,"tex":272}}
+view motors {"callsPerFrame":18,"trisPerFrame":13436,"renders":66,"mem":{"geo":1598,"tex":277}}
+view park {"callsPerFrame":16,"trisPerFrame":12431,"renders":66,"mem":{"geo":1606,"tex":278}}
+errors 0 []

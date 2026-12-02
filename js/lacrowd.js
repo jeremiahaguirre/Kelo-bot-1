@@ -182,6 +182,11 @@ function laCrowdTick(W, dt) {
       // (the other way along their sidewalk only ever a few centimetres)
       C.people.forEach(p => {
         if (p.fixed || p.idleOnly || !p.pos) return;
+        // and from Kelo-1 (he is a little wider than a person), whichever way he comes
+        if (kp && laTrip.inLA) {
+          const dx = p.root.position.x - kx, dz = p.root.position.z - kz, d = Math.hypot(dx, dz), gap = LA_PERSON_GAP + 0.35;
+          if (d < gap && d > 1e-4) { const k = (gap - d) / d; p.pos.x += dx * k; p.pos.z += dz * k; p.root.position.x += dx * k; p.root.position.z += dz * k; }
+        }
         for (const o of C.people) {
           if (o === p) continue;
           const dx = p.root.position.x - o.root.position.x, dz = p.root.position.z - o.root.position.z, d = Math.hypot(dx, dz);

@@ -361,8 +361,8 @@ function shopChance() {
 function tendShop(originLabel = 'Working on His Shop') {
       const c = pick(sellableCandidates());
       if (!c) return false;
-      listForSale(c, guessPrice(c), writeDescription(c), originLabel);
-      return true;
+      // Keep the asynchronous result so callers (including tryActivity) can observe completion or failure.
+      return listForSale(c, guessPrice(c), writeDescription(c), originLabel);
     }
 
 // The AI decided to sell something: {"item", "price", "description"}

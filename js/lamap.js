@@ -180,6 +180,7 @@ function laWorldDispose(W) {
         o.children.forEach(drop);
       };
       [W.group, W.floors].forEach(drop);
+      if (typeof laMatCanon !== 'undefined') laMatCanon.clear();
       if (typeof W.dispose === 'function') try { W.dispose(); } catch (e) {}
     }
 

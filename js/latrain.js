@@ -67,6 +67,20 @@ function laCyl(g, r0, r1, h, mat, x, y, z, seg = 12, opts = {}) {
 
 // Join every plain mesh under `root` (recursively) into one mesh per material, in root's frame.
 // Meshes with userData.laKeep (doors, lamps that change) and their children are left alone.
+// Identical plain materials (same look, no texture maps, no glow) made separately in different places share
+// one, so the merge below folds them into one mesh: far fewer draw calls. Materials that glow or carry
+// a texture are left as they are (some are changed at runtime: night lights, tally lamps).
+const laMatCanon = new Map();
+function laCanonMaterial(m) {
+      if (!m || !m.isMeshStandardMaterial || m.map || m.normalMap || m.roughnessMap || m.emissiveMap || m.alphaMap || m.envMap) return m;
+      if (m.emissive && m.emissive.getHex() !== 0) return m;
+      if (m.userData && (m.userData.laTile || m.userData.laNoShare)) return m;
+      const key = [m.color.getHex(), m.roughness.toFixed(3), m.metalness.toFixed(3), m.transparent ? 1 : 0, m.opacity.toFixed(3), m.side, m.depthWrite ? 1 : 0, m.vertexColors ? 1 : 0, m.flatShading ? 1 : 0, m.visible ? 1 : 0].join('|');
+      const c = laMatCanon.get(key);
+      if (c) return c;
+      laMatCanon.set(key, m);
+      return m;
+    }
 function laMergeStatic(root) {
       root.updateMatrixWorld(true);
       const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
@@ -75,6 +89,7 @@ function laMergeStatic(root) {
       const walk = o => {
         if (o !== root && o.userData && o.userData.laKeep) return;
         if (o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position && o !== root) {
+          if (!Array.isArray(o.material)) o.material = laCanonMaterial(o.material);
           const names = Object.keys(o.geometry.attributes).filter(n => n === 'position' || n === 'normal' || n === 'uv').sort().join(',');
           const key = o.material.uuid + '|' + o.castShadow + '|' + names;
           if (!sets.has(key)) sets.set(key, { mat: o.material, cast: o.castShadow, recv: o.receiveShadow, list: [] });

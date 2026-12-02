@@ -119,6 +119,7 @@ function laBuildPier(W) {
       const rimMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xfff1c2, emissiveIntensity: 0.25, roughness: 0.4, metalness: 0.5 });
       [-0.9, 0.9].forEach(dz => { const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.12, 6, 64), rimMat); rim.position.z = dz; wheel.add(rim); const inner = new THREE.Mesh(new THREE.TorusGeometry(R * 0.55, 0.08, 6, 48), rimMat); inner.position.z = dz; wheel.add(inner); });
       for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; [-0.9, 0.9].forEach(dz => { const sp = new THREE.Mesh(new THREE.BoxGeometry(R, 0.07, 0.07), frame); sp.position.set(Math.cos(a) * R / 2, Math.sin(a) * R / 2, dz); sp.rotation.z = a; wheel.add(sp); }); }
+      laMergeStatic(wheel);
       g.add(wheel);
       const gondolas = [];
       const gCols = [0xef4444, 0xfacc15, 0x3b82f6, 0x22c55e];

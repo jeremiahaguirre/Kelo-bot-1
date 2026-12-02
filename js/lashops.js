@@ -367,7 +367,10 @@ function laInteriorGroup(parent, floorY) {
 function laFinishInteriors(W) {
       // (called after all the buildings are built: their interiors are merged now, then shown by distance)
       W.interiors = laInteriorList.splice(0);
-      W.interiors.forEach(g => { try { laMergeStatic(g); } catch (e) {} g.userData.wp = g.getWorldPosition(new THREE.Vector3()); });
+      // (under a roof: the sun never reaches in, so interiors cast no shadows; only the shop light lights them)
+      W.interiors.forEach(g => { g.traverse(o => { if (o.isMesh) o.castShadow = false; }); try { laMergeStatic(g); } catch (e) {} g.userData.wp = g.getWorldPosition(new THREE.Vector3()); });
+      // each roof (slab, ceiling, light panels) folded into a few meshes; it still hides as one when he goes in
+      (W.roofs || []).forEach(r => { if (r.roof && !r.roof.userData.laMerged) { r.roof.userData.laMerged = true; try { laMergeStatic(r.roof); } catch (e) {} } });
       let next = 0;
       W.ticks.push(t => {
         if (t < next) return;

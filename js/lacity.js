@@ -292,6 +292,7 @@ function laBuildHills(W) {
       g.add(sign);
       W.nightMats = W.nightMats || [];
       laLetterMats.splice(0).forEach(mat => W.nightMats.push({ mat, on: 0.9 }));
+      laLetterAtlas = null;
       laMergeStatic(g);
       W.group.add(g);
     }
@@ -300,18 +301,34 @@ function laBuildHills(W) {
 const laLetterMats = [];
 const LA_SIGN_WORD = 'KELO-HOLLYWOOD';   // the owner's choice
 // A letter cut from a white panel: the system's bold font drawn on a canvas, alpha-cut, three layers deep
-function laLetterPanel(ch, w, h) {
-      const c = document.createElement('canvas'); c.width = 256; c.height = 384;
+// The sign's letters share one texture (an atlas of the word's characters) and one material, so the
+// whole word merges into a single mesh
+let laLetterAtlas = null;
+function laLetterAtlasFor(word) {
+      if (laLetterAtlas && laLetterAtlas.word === word) return laLetterAtlas;
+      const chars = Array.from(new Set(word.split(''))), n = chars.length;
+      const c = document.createElement('canvas'); c.width = 256 * n; c.height = 384;
       const x = c.getContext('2d');
       x.fillStyle = '#fff'; x.font = '900 360px Arial Black, Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-      // (the hyphen is a short, solid block at mid-height)
-      if (ch === '-') x.fillRect(48, 170, 160, 70); else x.fillText(ch, 128, 360, 250);
+      chars.forEach((ch, i) => {
+        // (the hyphen is a short, solid block at mid-height)
+        if (ch === '-') x.fillRect(i * 256 + 48, 170, 160, 70); else x.fillText(ch, i * 256 + 128, 360, 250);
+      });
       const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
       const mat = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6, emissive: 0xfff8e8, emissiveMap: tex, emissiveIntensity: 0 });
       laLetterMats.push(mat);
+      laLetterAtlas = { word, chars, n, mat };
+      return laLetterAtlas;
+    }
+function laLetterPanel(ch, w, h, word = LA_SIGN_WORD) {
+      const A = laLetterAtlasFor(word), cell = Math.max(0, A.chars.indexOf(ch));
       const g = new THREE.Group();
-      for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(0, h / 2, -k * 0.12); m.castShadow = true; m.userData.laKeep = true; g.add(m); }
-      g.userData.laKeep = true;
+      for (let k = 0; k < 3; k++) {
+        const geo = new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setX(i, (cell + uv.getX(i)) / A.n);
+        const m = new THREE.Mesh(geo, A.mat); m.position.set(0, h / 2, -k * 0.12); m.castShadow = true; g.add(m);
+      }
       return g;
     }
 // One block letter as an extruded shape, from a small stroke font (no font files)

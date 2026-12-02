@@ -249,8 +249,18 @@ function initDiorama3D() {
         if (typeof resizePostProcessing === 'function') resizePostProcessing();
       });
 
-      animateDiorama();
+      // The world's shaders compile before the first frame; where the GPU driver compiles in parallel
+      // (KHR_parallel_shader_compile) that no longer blocks the page. At most 6 s, then the loop starts anyway.
+      let loopStarted = false;
+      const startLoop = () => { if (loopStarted) return; loopStarted = true; keloShaderWarmup.ms = Math.round(performance.now() - keloShaderWarmup.t0); animateDiorama(); };
+      try {
+        keloShaderWarmup.t0 = performance.now();
+        keloShaderWarmup.parallel = Boolean(renderer.extensions && renderer.extensions.get('KHR_parallel_shader_compile'));
+        if (typeof renderer.compileAsync === 'function') { renderer.compileAsync(scene, camera).then(startLoop, startLoop); setTimeout(startLoop, 6000); }
+        else startLoop();
+      } catch (e) { startLoop(); }
     }
+const keloShaderWarmup = { t0: 0, ms: null, parallel: null };
 
 // The 3D view fades in once its first frames are drawn and the ground textures are in (at most a
 // few seconds), instead of popping in half-built over the dark page

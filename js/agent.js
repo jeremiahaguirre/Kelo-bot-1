@@ -2146,7 +2146,9 @@ CODE UPGRADES (the "codeUpgrade" field): ${UPGRADE_DSL_SUMMARY}` : ''}`;
       const parts = [{ text: prompt }];
       if (image && image.base64) parts.push({ inlineData: { mimeType: image.mimeType, data: image.base64 } });
       if (typeof brainLastContextStats !== 'undefined' && brainLastContextStats) brainLastContextStats.promptTok = Math.ceil(prompt.length / 4);
-      return callLLMJSON(parts);
+      const decision = await callLLMJSON(parts);
+      if (decision && typeof decision === 'object') decision.__keloApiBacked = true;
+      return decision;
     }
 
 // Apply any decision object, validating everything that comes from the LLM or generator
@@ -2188,8 +2190,10 @@ function applyDecision(decision, originLabel) {
 
       // The richer character model is API-only. The procedural decision object has no such field,
       // and this call is a no-op unless a provider successfully answered this session.
-      if (typeof innerLifeApplyModelUpdate === 'function') innerLifeApplyModelUpdate(decision.innerLifeUpdate);
-      if (typeof innerLifeRecordExperience === 'function') innerLifeRecordExperience('decision', title + ': ' + str(decision.thought, 140, 'I followed an idea.'), {});
+      if (decision.__keloApiBacked === true) {
+        if (typeof innerLifeApplyModelUpdate === 'function') innerLifeApplyModelUpdate(decision.innerLifeUpdate);
+        if (typeof innerLifeRecordExperience === 'function') innerLifeRecordExperience('decision', title + ': ' + str(decision.thought, 140, 'I followed an idea.'), {});
+      }
       // Feelings can go up or down
       const dv = (decision.vitalsDelta && typeof decision.vitalsDelta === 'object') ? decision.vitalsDelta : {};
       ['health', 'fullness', 'happiness', 'wonderLevel', 'calmLevel'].forEach(k => {

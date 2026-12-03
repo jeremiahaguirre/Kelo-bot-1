@@ -174,7 +174,7 @@ function innerLifeDevelopmentStage() {
   return day < 7 ? 'Newly awakened' : day < 30 ? 'Settling in' : day < 120 ? 'Growing through experience' : 'Established character';
 }
 function innerLifeDashboardHtml() {
-  if (!innerLifeHasKey() || !state.innerLife) return '';
+  if (!innerLifeApiAvailable || !innerLifeHasKey() || !state.innerLife) return '';
   const life = innerLifeNormalize(), e = life.emotion;
   const bar = (label, value) => '<div class="min-w-0"><div class="flex justify-between gap-2 text-2xs text-slate-300"><span>' + escapeHtml(label) + '</span><span class="tabular-nums">' + Math.round(value) + '/100</span></div><div class="h-1.5 rounded-full bg-slate-700 overflow-hidden mt-1"><div class="h-full rounded-full bg-violet-400" style="width:' + Math.round(value) + '%"></div></div></div>';
   const traitRows = ['curiosity','kindness','independence','creativity'].map(k => bar(k, life.traits[k])).join('');
@@ -193,7 +193,7 @@ function innerLifeDashboardHtml() {
     '<div class="text-2xs text-slate-500">A persistent behavioral model, not evidence of subjective consciousness. Traits change gradually; emotional state changes more quickly.</div></section>';
 }
 function renderInnerLifeUI() {
-  if (!innerLifeHasKey() || typeof menuTabVisible !== 'function' || !menuTabVisible('brain')) return;
+  if (!innerLifeApiAvailable || !innerLifeHasKey() || typeof menuTabVisible !== 'function' || !menuTabVisible('brain')) return;
   const el = document.getElementById('innerLifeDashboard');
   if (el) el.innerHTML = innerLifeDashboardHtml();
 }

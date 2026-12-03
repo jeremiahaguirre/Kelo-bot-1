@@ -520,8 +520,7 @@ Make sure everything looks right when it is built, removed or invented. Check ea
 
 - Latest implementation commit before this handoff update: `b9d59ccd2257c91fa31cff88ec7bb01ab7b42f8f` (check current branch HEAD; docs may be newer).
 
-## Follow-up validation workflow (2026-12-03)
-- Added `.github/workflows/validate.yml` on `agent/inner-life`. On pull requests touching game/build files it runs `npm ci`, Node syntax checks for every `js/*.js`, `npm run build:site`, and `npm run build:web`.
-- Latest workflow commit: `b2f187c3d59544640fb47867de977ce1f0a03fa4`.
-- The commit is the PR #5 head, but GitHub returned no workflow run and no commit status for it at inspection. Treat build validation as pending, not passed. Need check Actions again; if no run appears, run the workflow manually or execute both build commands in a real checkout.
-- PR #5 remains draft/unmerged. Do not merge, release, or tag.
+## Validation environment note (2026-12-03)
+- Attempted a local shallow clone of `agent/inner-life` to run `npm ci`, `npm run build:site`, and `npm run build:web`; the container has no DNS/network access, so clone failed before any files were retrieved. No build command was claimed as run.
+- A PR-only workflow file was briefly tested but removed: GitHub does not execute a newly introduced `pull_request` workflow until the workflow exists on the base branch. Do not leave an untriggerable workflow in this draft PR.
+- The GitHub connector exposes no workflow-dispatch action. No CI runs/statuses are available for the current PR head. Build and browser validation remain pending.

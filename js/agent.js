@@ -322,6 +322,8 @@ const state = {
   "life": {
     "bornAt": null
   },
+  // API-backed character model; declared before loadPersistentBrainState so old/new saves restore it.
+  "innerLife": null,
   "lettersReceived": 0,
   "isBrowsing": false,
   "concepts": [],

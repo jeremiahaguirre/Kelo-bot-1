@@ -90,7 +90,7 @@ The API-backed mind has an additional persistent character model in `js/innerlif
 - **Emotional appraisal:** a named primary state plus intensity, valence, arousal, confidence, curiosity, frustration, connection and motivation. A slow homeostasis function lets intensity/arousal/frustration settle over elapsed time.
 - **Drives:** exploration, mastery, creativity, connection, care and rest. These influence the API model through persistent prompt context.
 - **Relationships:** visitor familiarity, trust, visit counts, recent shared moments and a short note. Respectful refusals are not treated as betrayal.
-- **Autobiography:** bounded episode and milestone lists, plus a first-person self-narrative and latest reflection. Real activity outcomes from `js/outcomes.js` feed the event record.
+- **Autobiography and self-model:** bounded episode and milestone lists, first-person self-narrative, strengths the model believes are demonstrated, evidence-based growth areas and latest reflection. Real activity outcomes from `js/outcomes.js` feed the event record.
 - **Model integration:** `callLLMJSON` appends a compact inner-life context when an API key is configured and offline mode is not selected. The autonomous decision schema accepts a small, validated `innerLifeUpdate`; values are clamped, trait/drive deltas are rate-limited, and this data cannot issue game actions.
 - **Dashboard:** the Brain tab displays emotional appraisal, traits, drives, self-understanding, reflection, relationships and milestones only after an API provider has successfully answered during the current session.
 

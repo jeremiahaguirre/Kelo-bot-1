@@ -69,7 +69,7 @@ function innerLifeNormalize() {
 }
 if (typeof state !== 'undefined' && !state.innerLife) state.innerLife = innerLifeFreshState();
 
-function innerLifeHasKey() { return typeof hasLLMKey === 'function' && hasLLMKey(); }
+function innerLifeHasKey() { return !(state && state.aiOffline) && typeof hasLLMKey === 'function' && hasLLMKey(); }
 
 function innerLifeRecordExperience(kind, summary, options) {
   if (!innerLifeApiAvailable || !innerLifeHasKey()) return false;

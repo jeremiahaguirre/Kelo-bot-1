@@ -519,3 +519,9 @@ Make sure everything looks right when it is built, removed or invented. Check ea
 - Validation: V8 source parsing passed for `js/innerlife.js`, `js/agent.js`, `js/outcomes.js`, `js/menuui.js`, `js/braincharter.js`, and `js/procbrain.js`. The `js/procbrain.js` content fetched from `main` and `agent/inner-life` is byte-for-byte identical. Isolated module checks passed: no-API and explicit-offline hooks are no-ops; API updates change emotional/reflective/self-model state; trait and drive per-update changes are capped exactly at 0.25 and 1.5; visitor relationship recording works; dashboard HTML renders expected model data; JSON serialization preserves inner-life data. Still not run: full Node project lint/build, actual mocked Gemini/Claude request path, browser save/load and import/export integration, dashboard screenshots on desktop/phone, and reload/chat/water/gear/haul/skills/printshop regressions. Do not call this complete or merge before those checks. No release/tag actions.
 
 - Latest implementation commit before this handoff update: `b9d59ccd2257c91fa31cff88ec7bb01ab7b42f8f` (check current branch HEAD; docs may be newer).
+
+## Follow-up validation workflow (2026-12-03)
+- Added `.github/workflows/validate.yml` on `agent/inner-life`. On pull requests touching game/build files it runs `npm ci`, Node syntax checks for every `js/*.js`, `npm run build:site`, and `npm run build:web`.
+- Latest workflow commit: `b2f187c3d59544640fb47867de977ce1f0a03fa4`.
+- The commit is the PR #5 head, but GitHub returned no workflow run and no commit status for it at inspection. Treat build validation as pending, not passed. Need check Actions again; if no run appears, run the workflow manually or execute both build commands in a real checkout.
+- PR #5 remains draft/unmerged. Do not merge, release, or tag.

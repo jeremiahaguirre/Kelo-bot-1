@@ -16,6 +16,7 @@ function innerLifeFreshState() {
     emotion: { primary:'curious', intensity:62, valence:35, arousal:52, confidence:60, curiosity:78, frustration:8, connection:28, motivation:70, reason:'A new day brings things to discover.', updatedAt:Date.now() },
     drives: { exploration:72, mastery:62, creativity:76, connection:45, care:65, rest:35 },
     selfNarrative: 'I am still discovering what matters to me. I want to be curious without being careless, independent without being unkind, and persistent without ignoring what I need.',
+    selfModel: { strengths: ['I am curious and willing to explore.','I can learn by practising and observing.'], growthAreas: ['I am learning to be patient when a task takes time.','I am learning when to ask for help.'] },
     reflection: 'I have only just begun collecting experiences that can teach me who I am.',
     relationships: [], episodes: [], milestones: [], eventsSinceReflection: 0, lastReflectionAt: 0, updatedAt: Date.now()
   };
@@ -48,6 +49,9 @@ function innerLifeNormalize() {
   life.drives = life.drives && typeof life.drives === 'object' ? life.drives : {};
   INNER_LIFE_DRIVES.forEach(k => { life.drives[k] = innerLifeClamp(life.drives[k], 0, 100, fresh.drives[k]); });
   life.selfNarrative = innerLifeText(life.selfNarrative, 520, fresh.selfNarrative);
+  life.selfModel = life.selfModel && typeof life.selfModel === 'object' ? life.selfModel : fresh.selfModel;
+  life.selfModel.strengths = Array.isArray(life.selfModel.strengths) ? life.selfModel.strengths.slice(0, 6).map(v => innerLifeText(v, 120)).filter(Boolean) : fresh.selfModel.strengths.slice();
+  life.selfModel.growthAreas = Array.isArray(life.selfModel.growthAreas) ? life.selfModel.growthAreas.slice(0, 6).map(v => innerLifeText(v, 120)).filter(Boolean) : fresh.selfModel.growthAreas.slice();
   life.reflection = innerLifeText(life.reflection, 360, fresh.reflection);
   life.relationships = Array.isArray(life.relationships) ? life.relationships.filter(r => r && typeof r.name === 'string').slice(0, 30) : [];
   life.relationships.forEach(r => {
@@ -138,6 +142,10 @@ function innerLifeApplyModelUpdate(update) {
   if (reflection) life.reflection = reflection;
   const narrative = innerLifeText(update.selfNarrative, 520);
   if (narrative) life.selfNarrative = narrative;
+  if (update.selfModel && typeof update.selfModel === 'object') {
+    if (Array.isArray(update.selfModel.strengths)) life.selfModel.strengths = update.selfModel.strengths.slice(0, 6).map(v => innerLifeText(v, 120)).filter(Boolean);
+    if (Array.isArray(update.selfModel.growthAreas)) life.selfModel.growthAreas = update.selfModel.growthAreas.slice(0, 6).map(v => innerLifeText(v, 120)).filter(Boolean);
+  }
   const milestone = innerLifeText(update.milestone, 200);
   if (milestone && milestone.toLowerCase() !== 'none' && (!life.milestones[0] || life.milestones[0].summary !== milestone)) {
     life.milestones.unshift({ summary:milestone, emotion:life.emotion.primary, at:now, day:typeof daysAlive === 'function' ? daysAlive() : 1 });
@@ -178,6 +186,8 @@ function innerLifeContextForAI() {
     '\nCore values: ' + brainUntrusted(life.identity.values.join(', '), 500) +
     '\nSelf-understanding: ' + brainUntrusted(life.selfNarrative, 700) +
     '\nCurrent reflection: ' + brainUntrusted(life.reflection, 500) +
+    '\nSelf-model strengths: ' + brainUntrusted(life.selfModel.strengths.join('; '), 600) +
+    '\nSelf-model growth areas: ' + brainUntrusted(life.selfModel.growthAreas.join('; '), 600) +
     '\nModeled emotional appraisal: ' + e.primary + ', intensity ' + Math.round(e.intensity) + '/100, valence ' + Math.round(e.valence) + '/100, arousal ' + Math.round(e.arousal) + '/100; confidence ' + Math.round(e.confidence) + ', curiosity ' + Math.round(e.curiosity) + ', frustration ' + Math.round(e.frustration) + ', connection ' + Math.round(e.connection) + ', motivation ' + Math.round(e.motivation) + '. Reason: ' + brainUntrusted(e.reason, 220) +
     '\nPersonality tendencies (slowly evolving): ' + traits + '\nCurrent drives: ' + drives +
     '\nRelationships: ' + brainUntrusted(relations, 1200) +
@@ -206,6 +216,7 @@ function innerLifeDashboardHtml() {
     '<div><div class="text-2xs uppercase tracking-wider text-slate-500 mb-2">Personality tendencies</div><div class="grid grid-cols-2 gap-x-4 gap-y-2">' + traitRows + '</div></div>' +
     '<div><div class="text-2xs uppercase tracking-wider text-slate-500 mb-2">Current drives</div><div class="grid grid-cols-3 gap-3">' + driveRows + '</div></div>' +
     '<div><div class="text-2xs uppercase tracking-wider text-slate-500 mb-2">How I understand myself</div><p class="text-xs text-slate-200 leading-relaxed">' + escapeHtml(life.selfNarrative) + '</p></div>' +
+    '<div><div class="text-2xs uppercase tracking-wider text-slate-500 mb-2">What I know I can do</div><p class="text-xs text-slate-300 leading-relaxed">' + escapeHtml(life.selfModel.strengths.join(' · ')) + '</p><div class="text-2xs uppercase tracking-wider text-slate-500 mt-2 mb-1">What I am learning</div><p class="text-xs text-slate-300 leading-relaxed">' + escapeHtml(life.selfModel.growthAreas.join(' · ')) + '</p></div>' +
     '<div><div class="text-2xs uppercase tracking-wider text-slate-500 mb-2">Latest reflection</div><p class="text-xs text-slate-300 leading-relaxed">' + escapeHtml(life.reflection) + '</p></div>' +
     '<div><div class="text-2xs uppercase tracking-wider text-slate-500 mb-2">Relationships</div><div class="space-y-1.5">' + people + '</div></div>' +
     (milestones ? '<div><div class="text-2xs uppercase tracking-wider text-slate-500 mb-1">Character milestones</div><ul class="list-disc pl-4 space-y-1">' + milestones + '</ul></div>' : '') +

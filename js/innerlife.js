@@ -85,14 +85,16 @@ function innerLifeRecordExperience(kind, summary, options) {
   life.episodes.unshift({ kind:safeKind, summary:text, emotion:emotion, at:now, day:typeof daysAlive === 'function' ? daysAlive() : 1 });
   if (life.episodes.length > 60) life.episodes.length = 60;
   life.eventsSinceReflection = Math.min(100000, life.eventsSinceReflection + 1);
-  const e = life.emotion, bump = opts.weight === 'high' ? 7 : 3;
+  const e = life.emotion, bump = opts.weight === 'high' ? 5 : 1;
   if (safeKind === 'discovery') { e.curiosity = Math.min(100, e.curiosity + bump); e.motivation = Math.min(100, e.motivation + 2); }
   if (safeKind === 'achievement') { e.confidence = Math.min(100, e.confidence + bump); e.valence = Math.min(100, e.valence + 3); e.frustration = Math.max(0, e.frustration - 3); }
   if (safeKind === 'setback') { e.frustration = Math.min(100, e.frustration + bump); e.confidence = Math.max(0, e.confidence - 2); }
   if (safeKind === 'social' || safeKind === 'gift') { e.connection = Math.min(100, e.connection + bump); e.valence = Math.min(100, e.valence + 2); }
   if (safeKind === 'creative') { e.motivation = Math.min(100, e.motivation + bump); e.curiosity = Math.min(100, e.curiosity + 2); }
   if (safeKind === 'care' || safeKind === 'rest') { e.arousal = Math.max(0, e.arousal - 3); e.frustration = Math.max(0, e.frustration - 2); }
-  e.primary = emotion; e.intensity = innerLifeClamp(e.intensity + (opts.weight === 'high' ? 4 : 1), 0, 100, 50); e.updatedAt = now;
+  e.primary = emotion;
+  if (safeKind !== 'decision') e.intensity = innerLifeClamp(e.intensity + (opts.weight === 'high' ? 2 : 0.4), 0, 100, 50);
+  e.updatedAt = now;
   life.updatedAt = now;
   if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
   if (typeof renderBrainDashboard === 'function') renderBrainDashboard(false);

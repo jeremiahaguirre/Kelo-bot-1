@@ -132,11 +132,11 @@ function innerLifeApplyModelUpdate(update) {
   life.emotion.reason = innerLifeText(update.emotionReason, 180, life.emotion.reason);
   if (update.traitDeltas && typeof update.traitDeltas === 'object') INNER_LIFE_TRAITS.forEach(k => {
     const d = innerLifeClamp(update.traitDeltas[k], -0.25, 0.25, 0);
-    life.traits[k] = Math.round(innerLifeClamp(life.traits[k] + d, 0, 100, life.traits[k]) * 10) / 10;
+    life.traits[k] = Math.round(innerLifeClamp(life.traits[k] + d, 0, 100, life.traits[k]) * 100) / 100;
   });
   if (update.driveDeltas && typeof update.driveDeltas === 'object') INNER_LIFE_DRIVES.forEach(k => {
     const d = innerLifeClamp(update.driveDeltas[k], -1.5, 1.5, 0);
-    life.drives[k] = Math.round(innerLifeClamp(life.drives[k] + d, 0, 100, life.drives[k]));
+    life.drives[k] = Math.round(innerLifeClamp(life.drives[k] + d, 0, 100, life.drives[k]) * 10) / 10;
   });
   const reflection = innerLifeText(update.reflection, 360);
   if (reflection) life.reflection = reflection;

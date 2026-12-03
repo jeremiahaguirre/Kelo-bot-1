@@ -148,8 +148,25 @@ function innerLifeApplyModelUpdate(update) {
   return true;
 }
 
+function innerLifeHomeostasis() {
+  if (!innerLifeApiAvailable) return false;
+  const life = innerLifeNormalize(), e = life.emotion;
+  const now = Date.now(), elapsed = Math.min(1440, Math.max(0, (now - e.updatedAt) / 60000));
+  if (elapsed < 5) return false;
+  const approach = (value, target, amount) => value < target ? Math.min(target, value + amount) : Math.max(target, value - amount);
+  e.intensity = approach(e.intensity, 42, elapsed * 0.12);
+  e.arousal = approach(e.arousal, 44, elapsed * 0.08);
+  e.frustration = Math.max(0, e.frustration - elapsed * 0.06);
+  e.valence = approach(e.valence, 0, elapsed * 0.015);
+  e.updatedAt = now;
+  life.updatedAt = now;
+  if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+  return true;
+}
+
 function innerLifeContextForAI() {
   if (!innerLifeHasKey()) return '';
+  innerLifeHomeostasis();
   const life = innerLifeNormalize(), e = life.emotion;
   const traits = INNER_LIFE_TRAITS.map(k => k + ' ' + Math.round(life.traits[k]) + '/100').join(', ');
   const drives = INNER_LIFE_DRIVES.map(k => k + ' ' + Math.round(life.drives[k]) + '/100').join(', ');

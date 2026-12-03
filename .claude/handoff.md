@@ -506,3 +506,14 @@ Make sure everything looks right when it is built, removed or invented. Check ea
 - `js/goals.js` + `js/goaltemplates.js`: `state.goals {list, history, lastPickAt}`; each goal is an agenda task kind 'goal' (ref `goal:<id>`); `goalStep` is its resume; blockers via `goalBlock`/`goalBlockerOver`; quiet waits carry `waitingFor.quiet` (agendaReady writes no diary then). API in GOALS.md.
 - `js/outcomes.js`: `state.outcomes {log, stats, lessons, ctx, fixes, prefs}`; hooked in loopguard `tryActivity`/`canTry` and agent `canTryKey`; `outcomeFavouriteNow()` early in the life tick.
 - `js/procbrain.js`: `smartProceduralDecision` is called first by `generateProceduralDecision` (which now accepts context.verb/subject/revisit/raw).
+
+
+## API-backed inner life (branch `agent/inner-life`, 2026-12-03)
+- Owner requested a persistent emotional/character-development brain and then explicitly required: **leave the offline brain as is**.
+- Branch created from current `main`: `agent/inner-life`.
+- New `js/innerlife.js` owns `state.innerLife`: stable identity/values, gradual personality traits, modeled emotion dimensions, emotional homeostasis, drives, visitor relationships, episodic records, milestones, self-narrative and reflection. State is persisted through the existing generic brain snapshot; old saves receive defaults because the module initializes the field before `loadPersistentBrainState()`.
+- API wiring: `callLLMJSON` adds inner-life context when a key is configured and `state.aiOffline` is false. A successful parsed/key-safe provider response sets `innerLifeApiAvailable`. `generateLLMDecision` adds an internal `__keloApiBacked` marker to its returned decision; only marked decisions can apply model updates. Updates accept a fixed schema and clamp all values; traits move at most 0.25 points and drives at most 1.5 points per update.
+- Visitor events flow through `recordVisitorMemory`; completed/failed tracked activities flow through `outcomeRecord`. The Brain dashboard adds the inner-life panel only when an API provider has answered successfully in the current session.
+- **Offline guarantee:** `js/procbrain.js` has not been edited. No-key/provider-failure/explicit-offline execution does not update the inner-life state; shared hooks are guarded and return without side effects when API mode is not active. API state cannot bypass existing game action validation.
+- Commits so far: `2bae73e` initial module; subsequent integration commits are on branch head. Inspect the final branch head for exact file versions.
+- Validation not yet run: browser execution, Node syntax checks, built site, save/backup round trip, mocked Gemini/Claude, mobile/desktop dashboard, screenshots, and reload/chat/water/gear/haul/skills/printshop regression suite. Do not call this complete or merge before those checks. No release/tag actions.

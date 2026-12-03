@@ -107,7 +107,7 @@ function innerLifeRecordVisitor(name, summary) {
   const text = innerLifeText(summary, 160);
   rel.visits = Math.min(10000, rel.visits + 1); rel.familiarity = innerLifeClamp(rel.familiarity + 2.5, 0, 100, 4);
   if (/gave me|gift|sent me|helped|kindly|answered my question/i.test(text)) rel.trust = innerLifeClamp(rel.trust + 1.5, 0, 100, 50);
-  if (/said no|declined|not now/i.test(text)) rel.trust = innerLifeClamp(rel.trust - 0.2, 0, 100, 50);
+  // A respectful refusal is not treated as betrayal; boundaries are part of a healthy relationship.
   rel.lastSeenAt = Date.now(); rel.note = text;
   if (text) rel.sharedMoments.unshift(text);
   rel.sharedMoments = rel.sharedMoments.slice(0, 6);
@@ -125,11 +125,11 @@ function innerLifeApplyModelUpdate(update) {
   life.emotion.valence = innerLifeClamp(update.valence, -100, 100, life.emotion.valence);
   life.emotion.reason = innerLifeText(update.emotionReason, 180, life.emotion.reason);
   if (update.traitDeltas && typeof update.traitDeltas === 'object') INNER_LIFE_TRAITS.forEach(k => {
-    const d = innerLifeClamp(update.traitDeltas[k], -1, 1, 0);
+    const d = innerLifeClamp(update.traitDeltas[k], -0.25, 0.25, 0);
     life.traits[k] = Math.round(innerLifeClamp(life.traits[k] + d, 0, 100, life.traits[k]) * 10) / 10;
   });
   if (update.driveDeltas && typeof update.driveDeltas === 'object') INNER_LIFE_DRIVES.forEach(k => {
-    const d = innerLifeClamp(update.driveDeltas[k], -3, 3, 0);
+    const d = innerLifeClamp(update.driveDeltas[k], -1.5, 1.5, 0);
     life.drives[k] = Math.round(innerLifeClamp(life.drives[k] + d, 0, 100, life.drives[k]));
   });
   const reflection = innerLifeText(update.reflection, 360);

@@ -2576,8 +2576,6 @@ function runAutonomousLifeTick() {
         putAwayItems();
         return;
       }
-      // Something a visitor asked him to go and do (js/skills.js)
-      if (typeof takeSkillAsk === 'function' && takeSkillAsk()) return;
       // What he was waiting for is at the Post Office: he goes for it, then carries on (js/agenda.js)
       if (typeof agendaMailWaiting === 'function' && typeof pickUpMail === 'function' && agendaMailWaiting() && canTryKey('mail')) { tryKey('mail', () => pickUpMail('What I Was Waiting For Came')); return; }
       // Focus: the next step of the task he committed to comes before any whim (js/agenda.js)

@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-02T03:03:10.375Z",
-  "runs": 58,
+  "updatedAt": "2026-12-03T07:49:43.922Z",
+  "runs": 59,
   "curiosities": [
-    "20th Space Surveillance Squadron"
+    "1st Space Launch Squadron"
   ],
   "entries": [
     {
@@ -2048,6 +2048,38 @@
       },
       "shapeFrom": "Lockheed AC-130",
       "nextCuriosity": "20th Space Surveillance Squadron",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1796284183921",
+      "at": 1796284183921,
+      "brain": "procedural",
+      "topic": "20th Space Surveillance Squadron",
+      "title": "Dreaming of 222d Command and Control Squadron",
+      "text": "Dear Diary, while nobody was around I looked up \"20th Space Surveillance Squadron\" and drifted from 20th Space Surveillance Squadron to 222d Command and Control Squadron. The 222d Command and Control Squadron is an Air National Guard command and control squadron located at Rome, New York and Chantilly, Virginia. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "20th Space Surveillance Squadron",
+          "url": "https://en.wikipedia.org/wiki/20th_Space_Surveillance_Squadron",
+          "extract": "The 20th Space Surveillance Squadron is a Space Delta 2 unit located at Eglin Air Force Base, Florida with the mission to execute multiplatform, tactical space warfighting domain characterization, recognition, and responsiveness to achieve 21st Space Wing and United States Space "
+        },
+        {
+          "title": "222d Command and Control Squadron",
+          "url": "https://en.wikipedia.org/wiki/222d_Command_and_Control_Squadron",
+          "extract": "The 222d Command and Control Squadron is an Air National Guard command and control squadron located at Rome, New York and Chantilly, Virginia."
+        }
+      ],
+      "concept": {
+        "name": "Surveillance Squadron Loop",
+        "emoji": "🧩",
+        "definition": "The idea that 20th space surveillance squadron and 222d command and control squadron share a hidden pattern.",
+        "builtFrom": [
+          "20th Space Surveillance Squadron",
+          "222d Command and Control Squadron"
+        ]
+      },
+      "shapeFrom": "222d Command and Control Squadron",
+      "nextCuriosity": "1st Space Launch Squadron",
       "coreMemory": null
     }
   ]

@@ -172,8 +172,8 @@ function innerLifeContextForAI() {
   const drives = INNER_LIFE_DRIVES.map(k => k + ' ' + Math.round(life.drives[k]) + '/100').join(', ');
   const relations = life.relationships.slice(0, 5).map(r => r.name + ': familiarity ' + Math.round(r.familiarity) + '/100, trust ' + Math.round(r.trust) + '/100; ' + (r.note || 'no recent shared moment')).join('\n') || 'No developed relationships yet.';
   const episodes = life.episodes.slice(0, 4).map(ep => '- ' + ep.summary + ' [' + ep.emotion + ']').join('\n') || 'No notable episodes recorded yet.';
-  return '\n\nPERSISTENT INNER-LIFE CONTEXT:\nIdentity: ' + life.identity.essence +
-    '\nCore values: ' + life.identity.values.join(', ') +
+  return '\n\nPERSISTENT INNER-LIFE CONTEXT:\nIdentity: ' + brainUntrusted(life.identity.essence, 320) +
+    '\nCore values: ' + brainUntrusted(life.identity.values.join(', '), 500) +
     '\nSelf-understanding: ' + brainUntrusted(life.selfNarrative, 700) +
     '\nCurrent reflection: ' + brainUntrusted(life.reflection, 500) +
     '\nModeled emotional appraisal: ' + e.primary + ', intensity ' + Math.round(e.intensity) + '/100, valence ' + Math.round(e.valence) + '/100, arousal ' + Math.round(e.arousal) + '/100; confidence ' + Math.round(e.confidence) + ', curiosity ' + Math.round(e.curiosity) + ', frustration ' + Math.round(e.frustration) + ', connection ' + Math.round(e.connection) + ', motivation ' + Math.round(e.motivation) + '. Reason: ' + brainUntrusted(e.reason, 220) +

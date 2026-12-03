@@ -524,3 +524,9 @@ Make sure everything looks right when it is built, removed or invented. Check ea
 - Attempted a local shallow clone of `agent/inner-life` to run `npm ci`, `npm run build:site`, and `npm run build:web`; the container has no DNS/network access, so clone failed before any files were retrieved. No build command was claimed as run.
 - A PR-only workflow file was briefly tested but removed: GitHub does not execute a newly introduced `pull_request` workflow until the workflow exists on the base branch. Do not leave an untriggerable workflow in this draft PR.
 - The GitHub connector exposes no workflow-dispatch action. No CI runs/statuses are available for the current PR head. Build and browser validation remain pending.
+
+
+## Save migration correction (2026-12-03)
+- Source inspection found a real ordering issue: `agent.js` calls `loadPersistentBrainState()` before `innerlife.js` is loaded. The loader only restores keys already declared on the initial `state` object, so an undeclared `innerLife` property would be ignored on reload.
+- Fixed by declaring `state.innerLife: null` in the initial `state` object in `js/agent.js`. This leaves procedural decision logic unchanged and allows the generic loader to restore the saved object before the inner-life module loads.
+- Verified relevant source syntax with V8 and simulated the loader's own-property/type gate against a saved inner-life object; it restored correctly. Actual browser reload and backup export/import still need testing.

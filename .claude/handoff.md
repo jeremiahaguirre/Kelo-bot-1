@@ -1,5 +1,12 @@
 # Kelo-bot-1 handoff
 
+## Inner-life verification update (2026-12-03)
+- Re-read `.claude/tasks.md` first. PR #5 remains draft/open/unmerged at head `cb14106e90a289d1f32de9aafbfc6c1819203e26`; its nine changed files exclude `js/procbrain.js`.
+- Fresh V8 parse checks passed for branch `js/agent.js`, `js/innerlife.js`, and `js/procbrain.js`; script load order is valid. Branch `js/procbrain.js` is byte-identical to `main`.
+- Isolated inner-life harness passed API/no-API/offline gates, emotion bounds, trait/drive caps, visitor relationship creation, bounded history, context/dashboard output. Source inspection confirms save snapshot includes `innerLife` and loader recognizes it via the declared initial-state property.
+- Full builds and live browser/provider/backup/device/gameplay regression checks remain open. GitHub Actions has no runs for the PR head. A fresh shallow clone again failed because this runtime cannot resolve `github.com`; do not describe build/browser checks as passed.
+
+
 ## Current goal
 Kelo-1 is an autonomous robot who lives in a 3D low-poly Kelowna valley (static GitHub Pages site plus a Windows Electron app).
 He must **discover** how his world works by himself. That covers:

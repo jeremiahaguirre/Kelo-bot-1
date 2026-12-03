@@ -153,7 +153,6 @@ function innerLifeApplyModelUpdate(update) {
   }
   life.emotion.updatedAt = now; life.updatedAt = now; life.lastReflectionAt = now; life.eventsSinceReflection = 0;
   if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
-  if (typeof renderInnerLifeUI === 'function') renderInnerLifeUI();
   if (typeof renderBrainDashboard === 'function') renderBrainDashboard(false);
   return true;
 }
@@ -221,9 +220,4 @@ function innerLifeDashboardHtml() {
     '<div><div class="text-2xs uppercase tracking-wider text-slate-500 mb-2">Relationships</div><div class="space-y-1.5">' + people + '</div></div>' +
     (milestones ? '<div><div class="text-2xs uppercase tracking-wider text-slate-500 mb-1">Character milestones</div><ul class="list-disc pl-4 space-y-1">' + milestones + '</ul></div>' : '') +
     '<div class="text-2xs text-slate-500">A persistent behavioral model, not evidence of subjective consciousness. Traits change gradually; emotional state changes more quickly.</div></section>';
-}
-function renderInnerLifeUI() {
-  if (!innerLifeApiAvailable || !innerLifeHasKey() || typeof menuTabVisible !== 'function' || !menuTabVisible('brain')) return;
-  const el = document.getElementById('innerLifeDashboard');
-  if (el) el.innerHTML = innerLifeDashboardHtml();
 }

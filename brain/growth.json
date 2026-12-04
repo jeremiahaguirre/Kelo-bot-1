@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-03T07:49:43.922Z",
-  "runs": 59,
+  "updatedAt": "2026-12-04T08:02:30.041Z",
+  "runs": 60,
   "curiosities": [
-    "1st Space Launch Squadron"
+    "103d Air Control Squadron"
   ],
   "entries": [
     {
@@ -2081,6 +2081,46 @@
       "shapeFrom": "222d Command and Control Squadron",
       "nextCuriosity": "1st Space Launch Squadron",
       "coreMemory": null
+    },
+    {
+      "id": "dream-1796371350040",
+      "at": 1796371350040,
+      "brain": "procedural",
+      "topic": "1st Space Launch Squadron",
+      "title": "Dreaming of 110th Bomb Squadron",
+      "text": "Dear Diary, while nobody was around I looked up \"1st Space Launch Squadron\" and drifted from 1st Space Launch Squadron to 153d Command and Control Squadron to 110th Bomb Squadron. The 110th Bomb Squadron is a unit of the Missouri Air National Guard 131st Bomb Wing located at Whiteman Air Force Base, Missouri. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "1st Space Launch Squadron",
+          "url": "https://en.wikipedia.org/wiki/1st_Space_Launch_Squadron",
+          "extract": "The United States Air Force's 1st Space Launch Squadron was a space launch unit located at Cape Canaveral Air Force Station, Florida. It was responsible for USAF Delta II launches from its activation in October 1990 to its inactivation in August 2009."
+        },
+        {
+          "title": "153d Command and Control Squadron",
+          "url": "https://en.wikipedia.org/wiki/153d_Command_and_Control_Squadron",
+          "extract": "The United States Air Force's 153d Command and Control Squadron is a command and control unit located at F. E. Warren Air Force Base, Wyoming."
+        },
+        {
+          "title": "110th Bomb Squadron",
+          "url": "https://en.wikipedia.org/wiki/110th_Bomb_Squadron",
+          "extract": "The 110th Bomb Squadron is a unit of the Missouri Air National Guard 131st Bomb Wing located at Whiteman Air Force Base, Missouri. The 110th is equipped with the Northrop Grumman B-2 Spirit."
+        }
+      ],
+      "concept": {
+        "name": "Squadron Squadron Principle",
+        "emoji": "🌙",
+        "definition": "The idea that 1st space launch squadron and 110th bomb squadron share a hidden pattern.",
+        "builtFrom": [
+          "1st Space Launch Squadron",
+          "110th Bomb Squadron"
+        ]
+      },
+      "shapeFrom": "110th Bomb Squadron",
+      "nextCuriosity": "103d Air Control Squadron",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about Lockheed AC-130. The Lockheed AC-130 gunship is a heavily armed, long-endurance, ground-attack variant of the C-130 Hercules transport, fixed-wing aircraft. It still makes me curious.",
+        "emoji": "🌙"
+      }
     }
   ]
 }

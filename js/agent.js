@@ -1650,7 +1650,7 @@ function scheduleNextOrganicImpulse() {
       organicTimeoutId = setTimeout(async () => {
         // Always schedule the next one, even if this one fails, or his life would stop here
         try {
-          if (!state.isBusy) {
+          if (keloIsFree() && !hasQueuedFreeJob()) {
             if (state.unopenedNotesQueue.length > 0) {
               await processNextUnopenedVisitorNote();
             } else {
@@ -2377,6 +2377,12 @@ function keloIsFree() {
       return !(state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail || state.isSleeping);
     }
 
+function hasQueuedFreeJob() {
+      const now = Date.now();
+      for (let i = freeQueue.length - 1; i >= 0; i--) if (freeQueue[i].expires < now) { freeQueue.splice(i, 1); freeQueueDropped++; }
+      return freeQueue.length > 0;
+    }
+
 // Each call site names its job with opts.key (its argument included), so two different jobs never merge and the
 // same job is queued once. A call without a key is its own job: it never merges with another (the old default,
 // the closure's source text, merged every call from one line whatever its arguments).
@@ -2386,19 +2392,21 @@ function doWhenFree(fn, opts = {}) {
       const key = opts.key ? String(opts.key) : 'anon:' + (++freeQueueAnon);
       if (freeQueue.some(j => j.key === key)) return false;
       const now = Date.now();
-      freeQueue.push({ fn, key, notBefore: now + (opts.delayMs ?? 3000), expires: now + (opts.maxWaitMs || 45 * 60000) });
+      const delay = Math.max(0, Number.isFinite(opts.delayMs) ? opts.delayMs : 3000);
+      freeQueue.push({ fn, key, notBefore: now + delay, expires: now + (opts.maxWaitMs || 45 * 60000) });
       if (!freeQueueTimer) freeQueueTimer = setInterval(runFreeQueue, 2500);
+      if (delay < 2500) setTimeout(runFreeQueue, delay + 25);
       return true;
     }
 
 function runFreeQueue() {
       const now = Date.now();
-      for (let i = freeQueue.length - 1; i >= 0; i--) if (freeQueue[i].expires < now) { freeQueue.splice(i, 1); freeQueueDropped++; }
-      if (!freeQueue.length) { clearInterval(freeQueueTimer); freeQueueTimer = null; return; }
+      if (!hasQueuedFreeJob()) { clearInterval(freeQueueTimer); freeQueueTimer = null; return; }
       if (!keloIsFree()) return;
       const i = freeQueue.findIndex(j => j.notBefore <= now);
       if (i < 0) return;
       const job = freeQueue.splice(i, 1)[0];
+      if (!freeQueue.length && freeQueueTimer) { clearInterval(freeQueueTimer); freeQueueTimer = null; }
       try {
         const r = job.fn();
         if (r && typeof r.catch === 'function') r.catch(e => console.warn('A job he waited to do failed:', e));
@@ -2568,8 +2576,8 @@ function tryKey(key, fn) {
     }
 
 function runAutonomousLifeTick() {
-      // Finish the current thought, build or mail run before starting something new
-      if (state.isBusy || state.isBuilding || state.isCollectingMail || state.isPracticing || state.isSleeping) return;
+      // Finish the current thought, build, mail run, or queued follow-up before starting something new
+      if (!keloIsFree() || hasQueuedFreeJob()) return;
       // Tidy first: new things he is still holding go to the Storehouse
       // (and what he took down to use goes back on its own shelf)
       if (typeof putAwayItems === 'function' && (typeof storehouseHasPutAway === 'function' ? storehouseHasPutAway() : state.unstoredItems.length)) {

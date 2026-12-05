@@ -77,6 +77,13 @@ function farmTractorModel(big = false) {
         fBox(1.9 * U, 0.3 * U, 1.75 * U, dark, -0.4 * U, 2.3 * U, 0, b);
         fCyl(0.08 * U, 0.08 * U, 1.2 * U, 10, farmMat(0xb0b5ba, { metalness: 0.9, roughness: 0.25 }), 1.0 * U, 3.0 * U, 0.55 * U, b);
         [-1, 1].forEach(s => fBox(2.4 * U, 0.08 * U, 0.6 * U, paint, x0, 2.15 * U, s * 0.83 * U, b));
+        // 3-point hitch arms, top link, and PTO stub with yellow safety shield
+        const yellow = farmMat(FARM_PAINT.yellow, { roughness: 0.45 }), steel = farmMat(FARM_PAINT.steel, { metalness: 0.75, roughness: 0.35 });
+        [-1, 1].forEach(s => fRod([-2.0 * U, 0.95 * U, s * 0.28 * U], [-2.75 * U, 0.7 * U, s * 0.45 * U], 0.055 * U, dark, b));
+        fRod([-2.0 * U, 1.45 * U, 0], [-2.75 * U, 1.3 * U, 0], 0.045 * U, dark, b);
+        fCyl(0.05 * U, 0.05 * U, 0.22 * U, 10, steel, -2.75 * U, 0.92 * U, 0, b, 'z');
+        fCyl(0.12 * U, 0.14 * U, 0.16 * U, 10, yellow, -2.66 * U, 0.92 * U, 0, b, 'z');
+        fBox(0.18 * U, 0.06 * U, 0.28 * U, yellow, -2.68 * U, 1.03 * U, 0, b);
         const hitch = new THREE.Object3D(); hitch.position.set(-2.8 * U, 0.7 * U, 0); b.add(hitch);
         const seat = { x: -0.5 * U, y: 2.5 * U - KELO_SIT_OFFSET, z: 0 };
         return miniature(farmJoin(b), { seat, hitch, farm: 'bigtractor' });
@@ -113,8 +120,12 @@ function farmTractorModel(big = false) {
       steer.rotation.y = Math.PI / 2; steer.rotation.x = 0.6; steer.position.set(-0.75 * U, cy + 0.75 * U, 0); steer.userData.steeringWheel = true; b.add(steer);
       fCyl(0.05 * U, 0.06 * U, 1.3 * U, 10, farmMat(0x30343a, { roughness: 0.4, metalness: 0.6 }), 0.5 * U, 2.6 * U, 0.33 * U, b);   // exhaust
       // 3-point hitch arms and the PTO
+      const yellow = farmMat(FARM_PAINT.yellow, { roughness: 0.45 }), steel = farmMat(FARM_PAINT.steel, { metalness: 0.75, roughness: 0.35 });
       [-1, 1].forEach(s => fRod([-1.85 * U, 0.85 * U, s * 0.25 * U], [-2.6 * U, 0.6 * U, s * 0.42 * U], 0.05 * U, dark, b));
       fRod([-1.85 * U, 1.35 * U, 0], [-2.6 * U, 1.25 * U, 0], 0.04 * U, dark, b);
+      fCyl(0.045 * U, 0.045 * U, 0.2 * U, 10, steel, -2.6 * U, 0.85 * U, 0, b, 'z');
+      fCyl(0.11 * U, 0.13 * U, 0.14 * U, 10, yellow, -2.52 * U, 0.85 * U, 0, b, 'z');
+      fBox(0.16 * U, 0.06 * U, 0.24 * U, yellow, -2.54 * U, 0.94 * U, 0, b);
       const hitch = new THREE.Object3D(); hitch.position.set(-2.65 * U, 0.6 * U, 0); b.add(hitch);
       const seat = { x: -1.3 * U, y: cy + 0.38 * U - KELO_SIT_OFFSET, z: 0 };
       const root = miniature(farmJoin(b), { seat, hitch, fronts, farm: 'tractor' });
@@ -133,6 +144,14 @@ function farmCombineModel() {
       fBox(3.4 * U, 1.1 * U, 2.8 * U, paint, -0.7 * U, 4.35 * U, 0, b);                           // grain tank
       for (let i = 0; i < 4; i++) fBox(3.2 * U, 0.05 * U, 0.05 * U, dark, -0.7 * U, 4.95 * U, (i - 1.5) * 0.7 * U, b);
       fBox(1.1 * U, 1.6 * U, 1.3 * U, paint, 2.5 * U, 1.9 * U, 0, b);                             // feeder house
+      // feeder-house hydraulic lift cylinders and PTO drive coupler
+      const chrome = farmMat(FARM_PAINT.steel, { metalness: 0.85, roughness: 0.2 }), yellow = farmMat(FARM_PAINT.yellow, { roughness: 0.45 });
+      [-1, 1].forEach(s => {
+        fRod([1.75 * U, 1.05 * U, s * 0.72 * U], [2.4 * U, 1.55 * U, s * 0.72 * U], 0.055 * U, dark, b);
+        fRod([2.35 * U, 1.51 * U, s * 0.72 * U], [2.75 * U, 1.83 * U, s * 0.72 * U], 0.032 * U, chrome, b);
+      });
+      fCyl(0.055 * U, 0.055 * U, 0.28 * U, 10, chrome, 3.12 * U, 1.25 * U, -0.68 * U, b, 'z');
+      fCyl(0.1 * U, 0.12 * U, 0.18 * U, 10, yellow, 3.04 * U, 1.25 * U, -0.68 * U, b, 'z');
       fBox(0.5 * U, 1.2 * U, 2.0 * U, dark, -3.75 * U, 2.0 * U, 0, b);                           // straw chopper / spreader
       // cab, high at the front
       fBox(1.7 * U, 0.3 * U, 1.8 * U, dark, 2.25 * U, 3.75 * U, 0, b);
@@ -153,7 +172,7 @@ function farmCombineModel() {
       load.position.set(-0.7 * U, 4.4 * U, 0); load.scale.y = 0.01; load.visible = false; load.userData.grain = true; b.add(load);
       const front = new THREE.Object3D(); front.position.set(3.4 * U, 0.6 * U, 0); b.add(front);
       const seat = { x: 2.1 * U, y: 4.12 * U - KELO_SIT_OFFSET, z: 0 };
-      return miniature(farmJoin(b), { seat, front, auger, spout, grainMesh: load, farm: 'combine' });
+      return miniature(farmJoin(b), { seat, front, header: front, auger, spout, grainMesh: load, farm: 'combine' });
     }
 
 function farmGrainTruckModel() {
@@ -199,6 +218,12 @@ function farmImplementModel(key) {
       const paint = farmMat(FARM_PAINT.body, { roughness: 0.35, metalness: 0.15 }), dark = farmMat(FARM_PAINT.dark, { roughness: 0.7 }), steel = farmMat(FARM_PAINT.steel, { metalness: 0.75, roughness: 0.35 });
       const W = (I.widthM || 3) * U;
       const parts = g.userData;
+      const yellow = farmMat(FARM_PAINT.yellow, { roughness: 0.45 });
+      const addPto = (len = 0.95, y0 = 0.94, y1 = 0.94) => {
+        fRod([0.05 * U, y0 * U, 0], [-len * U, y1 * U, 0], 0.038 * U, steel, g);
+        fRod([-0.08 * U, (y0 + (y1 - y0) * 0.08 / len) * U, 0], [-(len - 0.12) * U, (y1 - (y1 - y0) * 0.12 / len) * U, 0], 0.065 * U, yellow, g);
+        fCyl(0.095 * U, 0.065 * U, 0.16 * U, 10, yellow, -0.05 * U, y0 * U, 0, g, 'z');
+      };
       if (key === 'plough') {
         // six bottoms on a diagonal beam, a land wheel, the headstock on the hitch
         fBox(0.4 * U, 0.6 * U, 0.8 * U, paint, -0.2 * U, 0.6 * U, 0, g);
@@ -236,9 +261,11 @@ function farmImplementModel(key) {
         fBox(2.4 * U, 0.12 * U, 2.0 * U, paint, -4.8 * U, 2.85 * U, 0, g);
         const fan = fCyl(0.3 * U, 0.3 * U, 0.2 * U, 12, dark, -3.6 * U, 1.2 * U, 0.9 * U, g, 'x');
         [-1, 1].forEach(s => { const w = fWheel(0.6 * U, 0.4 * U); w.position.set(-4.8 * U, 0.6 * U, s * 1.15 * U); g.add(w); });
+        addPto(1.4, 0.98, 1.0);
         parts.fan = fan; parts.len = 6.2 * U;
       } else if (key === 'sprayer') {
         fRod([0, 0.8 * U, 0], [-1.6 * U, 0.8 * U, 0], 0.07 * U, dark, g);
+        addPto(1.3, 0.94, 0.94);
         fCyl(0.95 * U, 0.95 * U, 2.6 * U, 18, farmMat(0xe8e6df, { roughness: 0.35 }), -3.2 * U, 1.6 * U, 0, g, 'z');
         fBox(2.9 * U, 0.15 * U, 1.6 * U, paint, -3.2 * U, 0.65 * U, 0, g);
         [-1, 1].forEach(s => { const w = fWheel(0.7 * U, 0.3 * U); w.position.set(-3.4 * U, 0.7 * U, s * 1.0 * U); g.add(w); });
@@ -258,6 +285,7 @@ function farmImplementModel(key) {
         parts.booms = booms; parts.mist = mist; parts.len = 5.2 * U;
       } else if (key === 'spreader') {
         fRod([0, 0.8 * U, 0], [-0.8 * U, 1.0 * U, 0], 0.06 * U, dark, g);
+        addPto(0.85, 0.92, 1.08);
         const hop = new THREE.Mesh(new THREE.CylinderGeometry(1.1 * U, 0.35 * U, 1.3 * U, 4), farmMat(0xe2e0d8, { roughness: 0.4 }));
         hop.rotation.y = Math.PI / 4; hop.position.set(-1.6 * U, 1.7 * U, 0); hop.castShadow = true; g.add(hop);
         fBox(1.6 * U, 0.15 * U, 1.6 * U, paint, -1.6 * U, 0.85 * U, 0, g);
@@ -272,6 +300,7 @@ function farmImplementModel(key) {
         parts.spinners = spinners; parts.mist = dust; parts.len = 2.5 * U;
       } else if (key === 'cart') {
         fRod([0, 0.8 * U, 0], [-1.8 * U, 0.9 * U, 0], 0.08 * U, dark, g);
+        addPto(1.4, 0.94, 1.04);
         const hop = new THREE.Mesh(new THREE.BoxGeometry(4.2 * U, 2.2 * U, 2.9 * U), paint);
         hop.position.set(-4.0 * U, 2.3 * U, 0); hop.castShadow = true; g.add(hop);
         fBox(3.6 * U, 0.8 * U, 2.0 * U, paint, -4.0 * U, 1.0 * U, 0, g);
@@ -289,6 +318,16 @@ function farmImplementModel(key) {
         fBox(1.5 * U, 0.06 * U, W, farmMat(0x3a4b2e, { roughness: 0.9 }), 0.9 * U, 0.18 * U, 0, g);
         fBox(0.15 * U, 0.8 * U, W, paint, 0.0, 0.6 * U, 0, g);
         [-1, 1].forEach(s => fBox(1.6 * U, 0.9 * U, 0.08 * U, paint, 0.8 * U, 0.6 * U, s * W / 2, g));
+        // rear feeder-house mounting frame/hooks and PTO drive coupler
+        [-1, 1].forEach(s => {
+          fBox(0.22 * U, 0.72 * U, 0.08 * U, dark, -0.14 * U, 0.62 * U, s * 0.65 * U, g);
+          fBox(0.14 * U, 0.12 * U, 0.12 * U, steel, -0.22 * U, 0.92 * U, s * 0.65 * U, g);
+          fBox(0.12 * U, 0.1 * U, 0.1 * U, steel, -0.2 * U, 0.32 * U, s * 0.65 * U, g);
+        });
+        fBox(0.1 * U, 0.1 * U, 1.38 * U, dark, -0.18 * U, 0.95 * U, 0, g);
+        fBox(0.1 * U, 0.1 * U, 1.38 * U, dark, -0.18 * U, 0.28 * U, 0, g);
+        fCyl(0.05 * U, 0.05 * U, 0.28 * U, 10, steel, -0.22 * U, 0.62 * U, -0.68 * U, g, 'z');
+        fCyl(0.095 * U, 0.11 * U, 0.18 * U, 10, yellow, -0.16 * U, 0.62 * U, -0.68 * U, g, 'z');
         const reel = new THREE.Group(); reel.position.set(1.3 * U, 1.3 * U, 0);
         fCyl(0.06 * U, 0.06 * U, W, 8, dark, 0, 0, 0, reel, 'x');
         for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; fCyl(0.03 * U, 0.03 * U, W, 6, farmMat(FARM_PAINT.yellow, { roughness: 0.5 }), Math.cos(a) * 0.55 * U, Math.sin(a) * 0.55 * U, 0, reel, 'x'); }

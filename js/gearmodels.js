@@ -18,8 +18,20 @@ function glassMat() {
     }
 
 function glass(geometry) {
-      const m = mesh(geometry, 0xbfdbfe, glassMat());
+      const m = typeof hvMat === 'function'
+        ? new THREE.Mesh(geometry, hvMat('glass'))
+        : mesh(geometry, 0xbfdbfe, glassMat());
       m.castShadow = false;
+      return m;
+    }
+
+function gRBox(w, h, d, r) {
+      return typeof hvRBox === 'function' ? hvRBox(w, h, d, r) : new THREE.BoxGeometry(w, h, d);
+    }
+
+function gMatSet(m, hvKey, grime) {
+      if (hvKey && typeof hvMat === 'function') m.material = hvMat(hvKey);
+      else if (grime && typeof hvGrime === 'function') hvGrime(m.material, grime);
       return m;
     }
 
@@ -245,8 +257,8 @@ function rowboatModel() {
       const len = 4.6, beam = 1.7, depth = 0.75, sheer = 0.25, lift = 0.35;
       const b = group();
       const geo = hullGeometry(len, beam, depth, sheer);
-      b.add(at(mesh(geo, 0xf8fafc, { side: THREE.FrontSide }), 0, lift, 0));
-      b.add(at(mesh(geo, 0xb7793e, { side: THREE.BackSide, roughness: 0.8 }), 0, lift, 0));
+      b.add(at(gMatSet(mesh(geo, 0xf8fafc, { side: THREE.FrontSide }), null, { top: 0.8, dirt: 0.25, wear: 0.35 }), 0, lift, 0));
+      b.add(at(gMatSet(mesh(geo, 0xb7793e, { side: THREE.BackSide, roughness: 0.8 }), null, { top: 0.8, dirt: 0.25, wear: 0.35 }), 0, lift, 0));
       // Teal stripe and wooden gunwales along the top edges
       const { nx, nu, pos } = geo.userData;
       [0, nu].forEach(j => {
@@ -256,13 +268,17 @@ function rowboatModel() {
           pts.push(new THREE.Vector3(pos[k], pos[k + 1] + lift, pos[k + 2]));
           stripe.push(new THREE.Vector3(pos[k], pos[k + 1] + lift - 0.18, pos[k + 2] * 0.97));
         }
-        b.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.06, 6), new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.8 })));
-        b.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(stripe), 40, 0.035, 6), new THREE.MeshStandardMaterial({ color: 0x0d9488 })));
+        const gunwale = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.06, 6), new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.8 }));
+        gMatSet(gunwale, null, { top: 0.8, dirt: 0.2, wear: 0.4 });
+        b.add(gunwale);
+        const band = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(stripe), 40, 0.035, 6), new THREE.MeshStandardMaterial({ color: 0x0d9488 }));
+        gMatSet(band, 'paint:0d9488@0.8');
+        b.add(band);
       });
       // Flat transom at the stern
       const stern = [];
       for (let j = 0; j <= nu; j++) stern.push(new THREE.Vector2(pos[j * 3 + 2], pos[j * 3 + 1]));
-      const transom = mesh(new THREE.ShapeGeometry(new THREE.Shape(stern)), 0xf8fafc, { side: THREE.DoubleSide });
+      const transom = gMatSet(mesh(new THREE.ShapeGeometry(new THREE.Shape(stern)), 0xf8fafc, { side: THREE.DoubleSide }), null, { top: 0.8, dirt: 0.25, wear: 0.35 });
       transom.rotation.y = Math.PI / 2;
       b.add(at(transom, -len / 2, lift, 0));
       // Floorboards just above the waterline, cut to the hull's shape, so the lake doesn't show inside the boat
@@ -279,20 +295,20 @@ function rowboatModel() {
       }
       if (side.length > 2) {
         const outline = new THREE.Shape([...side.map(([x, w]) => new THREE.Vector2(x, w)), ...side.slice().reverse().map(([x, w]) => new THREE.Vector2(x, -w))]);
-        const floor = mesh(new THREE.ShapeGeometry(outline), 0x9a6b3f, { side: THREE.DoubleSide, roughness: 0.85 });
+        const floor = gMatSet(mesh(new THREE.ShapeGeometry(outline), 0x9a6b3f, { side: THREE.DoubleSide, roughness: 0.85 }), null, { top: 0.5, dirt: 0.3, wear: 0.3 });
         floor.rotation.x = -Math.PI / 2;
         b.add(at(floor, 0, floorY, 0));
-        for (let k = -2; k <= 2; k++) b.add(at(mesh(new THREE.BoxGeometry(len * 0.7, 0.012, 0.025), 0x7c5230), 0, floorY + 0.007, k * 0.12));
+        for (let k = -2; k <= 2; k++) b.add(at(gMatSet(mesh(new THREE.BoxGeometry(len * 0.7, 0.012, 0.025), 0x7c5230), null, { top: 0.5, dirt: 0.3, wear: 0.3 }), 0, floorY + 0.007, k * 0.12));
       }
       // Thwarts (seats), oarlocks and a pair of oars
-      [[-0.9, 1.3], [0.5, 1.45]].forEach(([x, w]) => b.add(at(mesh(new THREE.BoxGeometry(0.32, 0.07, w), 0xa16207), x, 0.05 + lift * 0.2, 0)));
+      [[-0.9, 1.3], [0.5, 1.45]].forEach(([x, w]) => b.add(at(gMatSet(mesh(gRBox(0.32, 0.07, w, 0.02), 0xa16207), null, { top: 0.6, dirt: 0.2, wear: 0.45 }), x, 0.05 + lift * 0.2, 0)));
       [-1, 1].forEach(s => {
-        b.add(rod([0.05, 0.52, s * 0.8], [-0.7, -0.05, s * 2.3], 0.04, 0xd6a35c));
-        const blade = mesh(new THREE.BoxGeometry(0.55, 0.03, 0.2), 0xd6a35c);
+        b.add(gMatSet(rod([0.05, 0.52, s * 0.8], [-0.7, -0.05, s * 2.3], 0.04, 0xd6a35c), null, { top: 0.8, dirt: 0.15, wear: 0.3 }));
+        const blade = gMatSet(mesh(gRBox(0.55, 0.03, 0.2, 0.01), 0xd6a35c), null, { top: 0.8, dirt: 0.15, wear: 0.3 });
         blade.rotation.y = Math.atan2(0.75, 1.5) * s + Math.PI / 2;
         blade.rotation.z = 0.3;
         b.add(at(blade, -0.82, -0.12, s * 2.55));
-        b.add(at(mesh(new THREE.TorusGeometry(0.06, 0.015, 6, 12), 0x64748b, { metalness: 0.8 }), 0.05, 0.6, s * 0.8));
+        b.add(at(gMatSet(mesh(new THREE.TorusGeometry(0.06, 0.015, 6, 12), 0x64748b, { metalness: 0.8 }), 'steel:64748b'), 0.05, 0.6, s * 0.8));
       });
       return miniature(b, { seat: { x: -0.9, y: 0.13 - KELO_SIT_OFFSET, z: 0 } });
     }
@@ -301,43 +317,44 @@ function bicycleModel() {
       const frameColor = 0x0d9488, dark = 0x111827, silver = 0xcbd5e1;
       const b = group();
       [-0.85, 0.85].forEach(x => {
-        const tyre = mesh(new THREE.TorusGeometry(0.52, 0.06, 10, 32), dark, { roughness: 0.95 });
-        const rim = mesh(new THREE.TorusGeometry(0.46, 0.025, 6, 32), silver, { metalness: 0.8 });
+        const tyre = gMatSet(mesh(new THREE.TorusGeometry(0.52, 0.06, 10, 32), dark, { roughness: 0.95 }), 'rubber:111827@0.8');
+        const rim = gMatSet(mesh(new THREE.TorusGeometry(0.46, 0.025, 6, 32), silver, { metalness: 0.8 }), 'alu:cbd5e1');
         const w = group(tyre, rim);
+        w.userData.wheelRadius = 0.34; // js/vehicles.js spins it to match the ground speed
         for (let i = 0; i < 8; i++) {
           const a = (i / 8) * Math.PI;
-          w.add(rod([Math.cos(a) * 0.45, Math.sin(a) * 0.45, 0], [-Math.cos(a) * 0.45, -Math.sin(a) * 0.45, 0], 0.008, silver));
+          w.add(gMatSet(rod([Math.cos(a) * 0.45, Math.sin(a) * 0.45, 0], [-Math.cos(a) * 0.45, -Math.sin(a) * 0.45, 0], 0.008, silver), 'alu:cbd5e1'));
         }
-        const hub = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 10), silver, { metalness: 0.8 });
+        const hub = gMatSet(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 10), silver, { metalness: 0.8 }), 'alu:cbd5e1');
         hub.rotation.x = Math.PI / 2;
         w.add(hub);
         b.add(at(w, x, 0.58, 0));
       });
       const rear = [-0.85, 0.58], bb = [-0.05, 0.5], seatTop = [-0.3, 1.28], headTop = [0.62, 1.3], headLow = [0.68, 1.02], front = [0.85, 0.58];
-      const tube = (a, c, r = 0.04, z = 0) => b.add(rod([a[0], a[1], z], [c[0], c[1], z], r, frameColor, { metalness: 0.4, roughness: 0.4 }));
+      const tube = (a, c, r = 0.04, z = 0) => b.add(gMatSet(rod([a[0], a[1], z], [c[0], c[1], z], r, frameColor, { metalness: 0.4, roughness: 0.4 }), 'paint:0d9488@1.4'));
       tube(seatTop, headTop);
       tube(headLow, bb, 0.05);
       tube(bb, seatTop);
       [-0.08, 0.08].forEach(z => {
         tube(bb, rear, 0.025, z);
         tube(seatTop, rear, 0.025, z);
-        b.add(rod([headLow[0], headLow[1], z], [front[0], front[1], z], 0.025, silver, { metalness: 0.8 }));
+        b.add(gMatSet(rod([headLow[0], headLow[1], z], [front[0], front[1], z], 0.025, silver, { metalness: 0.8 }), 'alu:cbd5e1'));
       });
       tube(headLow, headTop, 0.045);
       // Stem, handlebar and grips; seatpost and saddle
-      b.add(rod([0.62, 1.3, 0], [0.6, 1.5, 0], 0.035, silver, { metalness: 0.8 }));
-      b.add(rod([0.6, 1.5, -0.38], [0.6, 1.5, 0.38], 0.03, silver, { metalness: 0.8 }));
-      [-0.38, 0.38].forEach(z => b.add(rod([0.6, 1.5, z], [0.6, 1.5, z + Math.sign(z) * 0.12], 0.045, dark)));
-      b.add(rod([-0.3, 1.28, 0], [-0.33, 1.42, 0], 0.03, silver, { metalness: 0.8 }));
-      const saddle = slab([[-0.2, 0], [0.25, 0.01], [0.28, 0.05], [-0.18, 0.08], [-0.25, 0.05]], 0.2, dark);
+      b.add(gMatSet(rod([0.62, 1.3, 0], [0.6, 1.5, 0], 0.035, silver, { metalness: 0.8 }), 'alu:cbd5e1'));
+      b.add(gMatSet(rod([0.6, 1.5, -0.38], [0.6, 1.5, 0.38], 0.03, silver, { metalness: 0.8 }), 'alu:cbd5e1'));
+      [-0.38, 0.38].forEach(z => b.add(gMatSet(rod([0.6, 1.5, z], [0.6, 1.5, z + Math.sign(z) * 0.12], 0.045, dark), 'rubber:111827@1.5')));
+      b.add(gMatSet(rod([-0.3, 1.28, 0], [-0.33, 1.42, 0], 0.03, silver, { metalness: 0.8 }), 'alu:cbd5e1'));
+      const saddle = gMatSet(slab([[-0.2, 0], [0.25, 0.01], [0.28, 0.05], [-0.18, 0.08], [-0.25, 0.05]], 0.2, dark), 'seat:111827');
       b.add(at(saddle, -0.33, 1.42, 0));
       // Crank, chainring and pedals
-      const ring = mesh(new THREE.TorusGeometry(0.13, 0.02, 6, 20), silver, { metalness: 0.9 });
+      const ring = gMatSet(mesh(new THREE.TorusGeometry(0.13, 0.02, 6, 20), silver, { metalness: 0.9 }), 'alu:cbd5e1');
       b.add(at(ring, -0.05, 0.5, 0.11));
-      b.add(rod([-0.05, 0.5, 0.13], [0.1, 0.3, 0.13], 0.025, silver));
-      b.add(rod([-0.05, 0.5, -0.13], [-0.2, 0.7, -0.13], 0.025, silver));
-      b.add(at(mesh(new THREE.BoxGeometry(0.16, 0.04, 0.14), dark), 0.1, 0.3, 0.22));
-      b.add(at(mesh(new THREE.BoxGeometry(0.16, 0.04, 0.14), dark), -0.2, 0.7, -0.22));
+      b.add(gMatSet(rod([-0.05, 0.5, 0.13], [0.1, 0.3, 0.13], 0.025, silver), 'alu:cbd5e1'));
+      b.add(gMatSet(rod([-0.05, 0.5, -0.13], [-0.2, 0.7, -0.13], 0.025, silver), 'alu:cbd5e1'));
+      b.add(at(gMatSet(mesh(gRBox(0.16, 0.04, 0.14, 0.012), dark), 'rubber:111827@0.8'), 0.1, 0.3, 0.22));
+      b.add(at(gMatSet(mesh(gRBox(0.16, 0.04, 0.14, 0.012), dark), 'rubber:111827@0.8'), -0.2, 0.7, -0.22));
       return miniature(b, { seat: { x: -0.35, y: 1.5 - KELO_SIT_OFFSET, z: 0 } });
     }
 
@@ -346,26 +363,27 @@ function snowmobileModel() {
       const b = group();
       // Skis with upturned tips, on struts
       [-0.6, 0.6].forEach(z => {
-        b.add(at(mesh(new THREE.BoxGeometry(1.5, 0.05, 0.2), dark), 1.25, 0.05, z));
+        b.add(at(gMatSet(mesh(gRBox(1.5, 0.05, 0.2, 0.015), dark), 'steel:111827@0.6'), 1.25, 0.05, z));
         const tip = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
           new THREE.Vector3(1.95, 0.05, z), new THREE.Vector3(2.15, 0.12, z), new THREE.Vector3(2.25, 0.3, z)]), 8, 0.05, 6), new THREE.MeshStandardMaterial({ color: dark }));
+        gMatSet(tip, 'steel:111827@0.6');
         b.add(tip);
-        b.add(rod([1.2, 0.08, z], [1.0, 0.5, z * 0.7], 0.04, silver, { metalness: 0.8 }));
+        b.add(gMatSet(rod([1.2, 0.08, z], [1.0, 0.5, z * 0.7], 0.04, silver, { metalness: 0.8 }), 'alu:94a3b8'));
       });
       // Track under a tunnel
-      b.add(at(mesh(new THREE.BoxGeometry(2.3, 0.35, 0.8), 0x0b0f17, { roughness: 1 }), -0.75, 0.2, 0));
-      for (let i = 0; i < 10; i++) b.add(at(mesh(new THREE.BoxGeometry(0.06, 0.06, 0.82), 0x374151), -1.8 + i * 0.23, 0.02, 0));
-      b.add(at(mesh(new THREE.BoxGeometry(2.4, 0.12, 1.0), dark), -0.75, 0.45, 0));
+      b.add(at(gMatSet(mesh(new THREE.BoxGeometry(2.3, 0.35, 0.8), 0x0b0f17, { roughness: 1 }), 'rubber:0b0f17@0.6'), -0.75, 0.2, 0));
+      for (let i = 0; i < 10; i++) b.add(at(gMatSet(mesh(new THREE.BoxGeometry(0.06, 0.06, 0.82), 0x374151), 'steel:374151@0.6'), -1.8 + i * 0.23, 0.02, 0));
+      b.add(at(gMatSet(mesh(gRBox(2.4, 0.12, 1.0, 0.04), dark), 'steel:111827@1.0'), -0.75, 0.45, 0));
       // Hood, windshield, handlebar and a long padded seat
-      const hood = slab([[-0.1, 0.4], [1.55, 0.45], [1.8, 0.68], [1.3, 1.02], [0.3, 1.08], [-0.1, 0.92]], 1.1, red, { metalness: 0.3 });
+      const hood = gMatSet(slab([[-0.1, 0.4], [1.55, 0.45], [1.8, 0.68], [1.3, 1.02], [0.3, 1.08], [-0.1, 0.92]], 1.1, red, { metalness: 0.3 }), 'paint:dc2626@1.2');
       b.add(hood);
-      b.add(at(mesh(new THREE.BoxGeometry(0.4, 0.06, 1.12), 0xffffff), 1.0, 0.98, 0));
+      b.add(at(gMatSet(mesh(gRBox(0.4, 0.06, 1.12, 0.02), 0xffffff), 'paintc:ffffff@1.2'), 1.0, 0.98, 0));
       const shield = glass(new THREE.BoxGeometry(0.04, 0.5, 0.9));
       shield.rotation.z = 0.6;
       b.add(at(shield, 0.42, 1.3, 0));
-      b.add(rod([0.15, 1.2, -0.45], [0.15, 1.2, 0.45], 0.03, silver, { metalness: 0.8 }));
-      b.add(at(mesh(new THREE.BoxGeometry(1.4, 0.26, 0.6), dark), -0.8, 0.98, 0));
-      const light = mesh(new THREE.BoxGeometry(0.05, 0.12, 0.5), 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.5 });
+      b.add(gMatSet(rod([0.15, 1.2, -0.45], [0.15, 1.2, 0.45], 0.03, silver, { metalness: 0.8 }), 'alu:94a3b8'));
+      b.add(at(gMatSet(mesh(gRBox(1.4, 0.26, 0.6, 0.08), dark), 'seat:111827'), -0.8, 0.98, 0));
+      const light = gMatSet(mesh(gRBox(0.05, 0.12, 0.5, 0.02), 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.5 }), 'lamp:ef4444');
       b.add(at(light, -1.96, 0.55, 0));
       return miniature(b, { seat: { x: -0.6, y: 1.11 - KELO_SIT_OFFSET, z: 0 } });
     }
@@ -375,37 +393,39 @@ function helicopterModel() {
       const b = group();
       // Skids on struts
       [-0.95, 0.95].forEach(z => {
-        b.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-          new THREE.Vector3(-1.6, 0.12, z), new THREE.Vector3(1.6, 0.12, z), new THREE.Vector3(1.95, 0.35, z)]), 16, 0.06, 6), new THREE.MeshStandardMaterial({ color: silver, metalness: 0.8 })));
-        [-0.9, 0.9].forEach(x => b.add(rod([x, 0.12, z], [x * 0.8, 0.9, z * 0.6], 0.05, silver, { metalness: 0.8 })));
+        const skid = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-1.6, 0.12, z), new THREE.Vector3(1.6, 0.12, z), new THREE.Vector3(1.95, 0.35, z)]), 16, 0.06, 6), new THREE.MeshStandardMaterial({ color: silver, metalness: 0.8 }));
+        gMatSet(skid, 'alu:cbd5e1');
+        b.add(skid);
+        [-0.9, 0.9].forEach(x => b.add(gMatSet(rod([x, 0.12, z], [x * 0.8, 0.9, z * 0.6], 0.05, silver, { metalness: 0.8 }), 'alu:cbd5e1')));
       });
       // Cabin: painted belly and a glass bubble big enough for Kelo-1
-      const belly = mesh(new THREE.SphereGeometry(1.6, 24, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), body, { metalness: 0.3 });
+      const belly = gMatSet(mesh(new THREE.SphereGeometry(1.6, 24, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), body, { metalness: 0.3 }), 'paint:2563eb@2.2');
       belly.scale.set(1.25, 0.6, 0.85);
       b.add(at(belly, 0, 1.6, 0));
       const bubble = glass(new THREE.SphereGeometry(1.6, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2));
       bubble.scale.set(1.25, 1.45, 0.85);
       b.add(at(bubble, 0, 1.6, 0));
-      b.add(at(mesh(new THREE.BoxGeometry(1.4, 1.0, 1.6), body), -1.3, 2.2, 0));
-      b.add(at(mesh(new THREE.BoxGeometry(0.7, 0.22, 1.0), dark), -0.2, 1.38, 0));
+      b.add(at(gMatSet(mesh(gRBox(1.4, 1.0, 1.6, 0.22), body), 'paint:2563eb@2.8'), -1.3, 2.2, 0));
+      b.add(at(gMatSet(mesh(gRBox(0.7, 0.22, 1.0, 0.06), dark), 'black:1f2937'), -0.2, 1.38, 0));
       // Tail boom, fin and tail rotor
-      b.add(rod([-1.8, 2.4, 0], [-5.6, 2.7, 0], 0.16, body, { metalness: 0.3 }));
-      const fin = slab([[-5.9, 2.4], [-5.4, 2.6], [-5.6, 3.6], [-6.0, 3.6]], 0.08, body);
+      b.add(gMatSet(rod([-1.8, 2.4, 0], [-5.6, 2.7, 0], 0.16, body, { metalness: 0.3 }), 'paintc:2563eb@3.2'));
+      const fin = gMatSet(slab([[-5.9, 2.4], [-5.4, 2.6], [-5.6, 3.6], [-6.0, 3.6]], 0.08, body), 'paintc:2563eb@3.2');
       b.add(fin);
-      b.add(at(mesh(new THREE.BoxGeometry(0.8, 0.06, 1.3), body), -5.4, 2.7, 0));
+      b.add(at(gMatSet(mesh(gRBox(0.8, 0.06, 1.3, 0.025), body), 'paintc:2563eb@3.2'), -5.4, 2.7, 0));
       const tailRotor = at(group(), -5.75, 2.9, 0.12);
       [0, Math.PI / 2].forEach(a => {
-        const blade = mesh(new THREE.BoxGeometry(1.1, 0.12, 0.03), dark);
+        const blade = gMatSet(mesh(gRBox(1.1, 0.12, 0.03, 0.01), dark), 'black:1f2937');
         blade.rotation.z = a;
         tailRotor.add(blade);
       });
       b.add(tailRotor);
       // Mast and the main rotor
-      b.add(at(mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.9, 10), silver, { metalness: 0.8 }), -0.6, 3.55, 0));
+      b.add(at(gMatSet(mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.9, 10), silver, { metalness: 0.8 }), 'alu:cbd5e1'), -0.6, 3.55, 0));
       const rotor = at(group(), -0.6, 4.05, 0);
-      rotor.add(mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.15, 12), dark));
+      rotor.add(gMatSet(mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.15, 12), dark), 'black:1f2937'));
       [0, Math.PI].forEach(a => {
-        const blade = at(mesh(new THREE.BoxGeometry(5.0, 0.05, 0.32), dark), Math.cos(a) * 2.6, 0, Math.sin(a) * 2.6);
+        const blade = at(gMatSet(mesh(gRBox(5.0, 0.05, 0.32, 0.015), dark), 'black:1f2937'), Math.cos(a) * 2.6, 0, Math.sin(a) * 2.6);
         blade.rotation.y = a;
         rotor.add(blade);
       });
@@ -416,17 +436,17 @@ function helicopterModel() {
 function hotAirBalloonModel() {
       const b = group();
       // Wicker basket with a padded rim
-      b.add(at(mesh(new THREE.BoxGeometry(1.7, 1.15, 1.7), 0x9a6b3f, { roughness: 1 }), 0, 0.58, 0));
-      for (let i = 0; i < 6; i++) b.add(at(mesh(new THREE.BoxGeometry(1.72, 0.04, 1.72), 0x7c5230), 0, 0.15 + i * 0.18, 0));
-      const rim = mesh(new THREE.TorusGeometry(1.2, 0.08, 6, 4), 0x5b3a1e);
+      b.add(at(gMatSet(mesh(gRBox(1.7, 1.15, 1.7, 0.12), 0x9a6b3f, { roughness: 1 }), null, { top: 1.2, dirt: 0.3, wear: 0.35 }), 0, 0.58, 0));
+      for (let i = 0; i < 6; i++) b.add(at(gMatSet(mesh(gRBox(1.72, 0.04, 1.72, 0.015), 0x7c5230), null, { top: 1.2, dirt: 0.25, wear: 0.3 }), 0, 0.15 + i * 0.18, 0));
+      const rim = gMatSet(mesh(new THREE.TorusGeometry(1.2, 0.08, 6, 4), 0x5b3a1e), 'seat:5b3a1e');
       rim.rotation.set(Math.PI / 2, 0, Math.PI / 4);
       b.add(at(rim, 0, 1.17, 0));
       // Burner frame, burner, and cables up to the envelope
       [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(([x, z]) => {
-        b.add(rod([x, 1.15, z], [x * 0.45, 3.4, z * 0.45], 0.025, 0x94a3b8, { metalness: 0.8 }));
-        b.add(rod([x * 0.45, 3.4, z * 0.45], [x * 0.9, 4.1, z * 0.9], 0.015, 0x334155));
+        b.add(gMatSet(rod([x, 1.15, z], [x * 0.45, 3.4, z * 0.45], 0.025, 0x94a3b8, { metalness: 0.8 }), 'alu:94a3b8'));
+        b.add(gMatSet(rod([x * 0.45, 3.4, z * 0.45], [x * 0.9, 4.1, z * 0.9], 0.015, 0x334155), 'steel:334155@1.0'));
       });
-      b.add(at(mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.4, 14), 0x94a3b8, { metalness: 0.9, roughness: 0.25 }), 0, 3.45, 0));
+      b.add(at(gMatSet(mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.4, 14), 0x94a3b8, { metalness: 0.9, roughness: 0.25 }), 'alu:94a3b8'), 0, 3.45, 0));
       const flame = mesh(new THREE.ConeGeometry(0.16, 0.5, 10), 0xfb923c, { emissive: 0xf97316, emissiveIntensity: 0.9 });
       b.add(at(flame, 0, 3.85, 0));
       // Envelope: alternating coloured gores spun from one profile
@@ -434,7 +454,7 @@ function hotAirBalloonModel() {
       const gores = 12;
       for (let i = 0; i < gores; i++) {
         const geo = new THREE.LatheGeometry(profile, 3, (i / gores) * Math.PI * 2, (Math.PI * 2) / gores);
-        b.add(at(mesh(geo, i % 2 ? 0xfacc15 : 0xdc2626, { side: THREE.DoubleSide }), 0, 4.1, 0));
+        b.add(at(gMatSet(mesh(geo, i % 2 ? 0xfacc15 : 0xdc2626, { side: THREE.DoubleSide }), null, { top: 2.0, dirt: 0.12, wear: 0.2, mottle: 0.12 }), 0, 4.1, 0));
       }
       return miniature(b, { seat: { x: 0, y: 0.75 - KELO_SIT_OFFSET, z: 0 }, flame });
     }

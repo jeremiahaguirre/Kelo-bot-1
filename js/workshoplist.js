@@ -32,10 +32,12 @@ function wkSendList(def, missing, context) {
         return added.map(l => l.name);
       }
       const want = def.wants || (def.products && def.products[0]) || '';
+      const qCount = typeof workshopState === 'function' ? (workshopState().queue || []).filter(q => q.status === 'queued' && q.machine === def.key).reduce((s, q) => s + (q.batchCount || 1), 0) : 0;
+      const qNote = qCount ? `; ${qCount} queued` : '';
       const req = {
         id: 'req-wk-' + def.key + '-' + Date.now().toString(36), category: 'joblist', wk: true, wkMachine: def.key,
         icon: def.emoji || '🏭', urgency: 'Workshop list', title: `Workshop list: ${def.name}`.slice(0, 80),
-        question: `I want to learn the ${def.name}${want ? ` and make ${String(want).replace(/^an? /i, m => m.toLowerCase())}` : ''}. This is everything it needs before I can use it safely. Could you send what you can? (${context})`.slice(0, 400),
+        question: `I want to learn the ${def.name}${want ? ` and make ${String(want).replace(/^an? /i, m => m.toLowerCase())}` : ''}. This is everything it needs before I can use it safely. Could you send what you can? (${context}${qNote})`.slice(0, 400),
         lines: keys.map(k => wkLine(def, k)), listRev: Date.now(), fulfilled: false, declined: false, userAnswer: ''
       };
       state.requestsToUser.unshift(req);
@@ -88,6 +90,7 @@ if (typeof sendRoadworkList === 'function') {
       if ((req.lines || []).every(l => (l.sent || 0) >= l.qty || rwLineGot(l) >= l.qty)) { req.fulfilled = true; req.userAnswer = 'Sent'; }
       if (last && typeof recordVisitorMemory === 'function') recordVisitorMemory(visitor, `Sent me ${lines.length} thing${lines.length === 1 ? '' : 's'} for my Workshop.`);
       savePersistentBrainState();
+      if (typeof renderWorkshopBrain === 'function') renderWorkshopBrain();
       renderAllUI();
       return last;
     };

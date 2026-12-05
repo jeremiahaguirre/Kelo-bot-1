@@ -1630,6 +1630,19 @@ function abandonBuildProject(id) {
       if (!p || p.status === 'finished' || p.status === 'abandoned') return false;
       p.status = 'abandoned';
       p.abandonedAt = Date.now();
+      assemblyQueued.delete(id);
+      if (Array.isArray(state.makerOrders)) {
+        state.makerOrders.forEach(o => {
+          if ((o.buildId === id || o.projectId === id) && o.status !== 'done' && o.status !== 'cancelled') {
+            o.status = 'cancelled';
+            o.cancelledAt = Date.now();
+          }
+        });
+      }
+      if (Array.isArray(state.makerCastings)) {
+        state.makerCastings = state.makerCastings.filter(c => !(c.line && c.line.project === id));
+        if (typeof makerShowCastings === 'function') makerShowCastings();
+      }
       (state.requestsToUser || []).forEach(r => {
         if (r.category === 'bomlist' && r.listProject === p.id && !r.fulfilled) {
           Object.assign(r, { fulfilled: true, declined: true, userAnswer: 'Abandoned', listRev: Date.now() });
@@ -1639,6 +1652,7 @@ function abandonBuildProject(id) {
       savePersistentBrainState();
       renderBuildProjectsList();
       renderBuildPlanner();
+      if (typeof renderWorkshopBrain === 'function') renderWorkshopBrain();
       renderAllUI();
       return true;
     }
@@ -1651,6 +1665,7 @@ function ensureBuildQueue() {
 
 function queueBuildEntry(entry) {
       const q = ensureBuildQueue();
+      const prio = entry.priority === 'high' || entry.priority === 'low' ? entry.priority : 'normal';
       const item = {
         id: 'bq-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1000),
         kind: entry.kind === 'plan' ? 'plan' : 'bom',
@@ -1659,6 +1674,7 @@ function queueBuildEntry(entry) {
         name: String(entry.name || entry.target || '').trim().slice(0, 60),
         emoji: entry.emoji || '🛠️',
         site: entry.site || null,
+        priority: prio,
         addedAt: Date.now()
       };
       if (!item.name) return null;
@@ -1701,10 +1717,15 @@ function startOrQueueBuild(entry, queueOnly = false) {
 function processBuildQueue() {
       const q = ensureBuildQueue();
       if (!q.length || assemblyJobRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
-      const idx = q.findIndex(item => item.kind === 'plan'
-        ? (!projectPlanningPending && typeof activeProject === 'function' && !activeProject())
-        : (!assemblyPlanningPending && !activeBuild()));
-      if (idx < 0) return false;
+      const prioRank = { high: 0, normal: 1, low: 2 };
+      const eligible = q
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => item.kind === 'plan'
+          ? (!projectPlanningPending && typeof activeProject === 'function' && !activeProject())
+          : (!assemblyPlanningPending && !activeBuild()));
+      if (!eligible.length) return false;
+      eligible.sort((a, b) => (prioRank[a.item.priority || 'normal'] ?? 1) - (prioRank[b.item.priority || 'normal'] ?? 1) || a.idx - b.idx);
+      const idx = eligible[0].idx;
       const [item] = q.splice(idx, 1);
       savePersistentBrainState();
       renderBuildPlanner();
@@ -1763,19 +1784,38 @@ function renderBuildPlanner() {
             const list = ensureBuildQueue(), i = list.findIndex(x => x.id === id);
             if (i < 0) return;
             if (act === 'up' && i > 0) { [list[i - 1], list[i]] = [list[i], list[i - 1]]; }
+            else if (act === 'down' && i < list.length - 1) { [list[i + 1], list[i]] = [list[i], list[i + 1]]; }
             else if (act === 'rm') { list.splice(i, 1); }
             savePersistentBrainState();
             renderBuildPlanner();
           });
+          qEl.addEventListener('change', e => {
+            const sel = e.target.closest('select[data-bq-prio]');
+            if (!sel) return;
+            const id = sel.getAttribute('data-bq-id');
+            const list = ensureBuildQueue(), item = list.find(x => x.id === id);
+            if (!item) return;
+            item.priority = sel.value === 'high' || sel.value === 'low' ? sel.value : 'normal';
+            savePersistentBrainState();
+            renderBuildPlanner();
+          });
         }
-        const qHtml = q.length ? `<div class="space-y-1"><div class="text-2xs font-semibold text-slate-400">Queued (${q.length})</div>${q.map((item, idx) => `
-          <div class="brain-card brain-row gap-1.5">
+        const qHtml = q.length ? `<div class="space-y-1"><div class="text-2xs font-semibold text-slate-400">Queued (${q.length})</div>${q.map((item, idx) => {
+          const prio = item.priority === 'high' || item.priority === 'low' ? item.priority : 'normal';
+          return `<div class="brain-card brain-row gap-1.5">
             <span class="brain-card-icon" aria-hidden="true">${escapeHtml(item.emoji)}</span>
             <span class="brain-card-title flex-1 truncate">${escapeHtml(item.name)}</span>
             <span class="brain-pill">${item.kind === 'plan' ? 'valley' : 'BOM'}</span>
+            <select data-bq-prio="1" data-bq-id="${escapeHtml(item.id)}" class="ui-input text-2xs py-0 px-1 bg-slate-950 border-slate-700" aria-label="Queued build priority">
+              <option value="high"${prio === 'high' ? ' selected' : ''}>high</option>
+              <option value="normal"${prio === 'normal' ? ' selected' : ''}>normal</option>
+              <option value="low"${prio === 'low' ? ' selected' : ''}>low</option>
+            </select>
             ${idx > 0 ? `<button type="button" data-bq-act="up" data-bq-id="${escapeHtml(item.id)}" class="ui-btn ui-btn-sm" title="Move up">↑</button>` : ''}
+            ${idx < q.length - 1 ? `<button type="button" data-bq-act="down" data-bq-id="${escapeHtml(item.id)}" class="ui-btn ui-btn-sm" title="Move down">↓</button>` : ''}
             <button type="button" data-bq-act="rm" data-bq-id="${escapeHtml(item.id)}" class="ui-btn ui-btn-sm ui-btn-quiet" title="Remove">✕</button>
-          </div>`).join('')}</div>` : '';
+          </div>`;
+        }).join('')}</div>` : '';
         if (typeof perfSetHtml === 'function') perfSetHtml(qEl, qHtml); else qEl.innerHTML = qHtml;
       }
       if (catEl) {
@@ -1824,6 +1864,8 @@ function renderBuildPlanner() {
       }
     }
 
+let showAllBuildProjects = false;
+
 function renderBuildProjectsList() {
       const el = document.getElementById('buildProjectsContainer');
       if (!el) return;
@@ -1836,10 +1878,15 @@ function renderBuildProjectsList() {
           if (act === 'pause') pauseBuildProject(id);
           else if (act === 'resume') resumeBuildProject(id);
           else if (act === 'abandon') abandonBuildProject(id);
+          else if (act === 'toggle-all') { showAllBuildProjects = !showAllBuildProjects; renderBuildProjectsList(); }
         });
       }
       const order = { gathering: 0, testing: 1, complete: 2, paused: 3, finished: 4, abandoned: 5 };
-      const list = (state.buildProjects || []).slice().sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9)).slice(0, 6);
+      const sorted = (state.buildProjects || []).slice().sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
+      const list = showAllBuildProjects ? sorted : sorted.slice(0, 6);
+      const toggleBtn = sorted.length > 6
+        ? `<div class="pt-1"><button type="button" data-build-act="toggle-all" class="ui-btn ui-btn-sm ui-btn-quiet w-full">${showAllBuildProjects ? 'Show fewer' : `Show all (${sorted.length})`}</button></div>`
+        : '';
       const badge = document.getElementById('buildProjectsBadge');
       if (badge) badge.textContent = String((state.buildProjects || []).filter(p => p.status !== 'finished' && p.status !== 'abandoned' && p.status !== 'paused').length);
       if (badge) badge.title = 'Active build projects';
@@ -1869,7 +1916,7 @@ function renderBuildProjectsList() {
           <div class="w-full h-2 rounded bg-slate-800 overflow-hidden"><span class="block h-full bg-amber-500" style="width:${pct}%"></span></div>
           <div class="space-y-0.5">${subs}</div>${tests}${controls}
         </div>`;
-      }).join('') : '<div class="text-2xs text-slate-500 italic">No big builds yet. He can build anything with the right parts.</div>';
+      }).join('') + toggleBtn : '<div class="text-2xs text-slate-500 italic">No big builds yet. He can build anything with the right parts.</div>';
       if (typeof perfSetHtml === 'function') perfSetHtml(el, html); else el.innerHTML = html;
     }
 
@@ -1959,15 +2006,50 @@ function assemblyWork() {
       return null;
     }
 
+function bomTemplateInventoryScore(key) {
+      const t = BOM_TEMPLATES[key];
+      if (!t) return -999;
+      let score = 0;
+      const owned = typeof ownedItemNames === 'function' ? ownedItemNames() : [];
+      (t.tools || []).forEach(tl => {
+        try {
+          const re = new RegExp(tl.re || tl.name || '', 'i');
+          if (owned.some(n => re.test(n))) score += 8;
+        } catch (e) {}
+      });
+      const hasSaw = owned.some(n => ASSEMBLY_SAW_RE.test(n));
+      const hasLogs = owned.some(n => ASSEMBLY_LUMBER_STOCK_RE.test(n));
+      (t.subs || []).forEach(sub => {
+        (sub.lines || []).forEach(l => {
+          if (l.make && typeof makerShopKnown === 'function' && makerShopKnown(l.make, { make: l.name })) {
+            const miss = typeof makerShopMissing === 'function' ? makerShopMissing(l.make, { make: l.name }) : null;
+            if (Array.isArray(miss) && !miss.length) score += 10;
+            else score += 3;
+          } else if (hasLogs && hasSaw && isWoodBomLine({ kind: l.kind || 'p', name: l.name, make: l.make })) {
+            score += 6;
+          } else if (l.name) {
+            const firstWord = String(l.name).toLowerCase().split(/\s+/).pop();
+            if (firstWord && firstWord.length > 3 && owned.some(n => n.toLowerCase().includes(firstWord))) score += 4;
+          }
+        });
+      });
+      return score;
+    }
+
 function assemblyActivity() {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || state.isCollectingMail || assemblyJobRunning) return false;
+      if (processBuildQueue()) return true;
       const work = assemblyWork();
       if (work) { tryKey('assembly', work); return true; }
-      // Now and then he dreams up something big to build
+      // Now and then he dreams up something big to build (preferring templates matching his inventory)
       if (!activeBuild() && Math.random() < 0.012) {
         const done = new Set((state.buildProjects || []).map(p => p.bom.templateKey));
         const fresh = Object.keys(BOM_TEMPLATES).filter(k => !done.has(k));
-        const key = pick(fresh.length ? fresh : Object.keys(BOM_TEMPLATES));
+        const pool = fresh.length ? fresh : Object.keys(BOM_TEMPLATES);
+        const scored = pool.map(k => ({ k, score: bomTemplateInventoryScore(k) })).sort((a, b) => b.score - a.score);
+        const topScore = scored[0] ? scored[0].score : 0;
+        const best = scored.filter(x => x.score >= topScore - 6).map(x => x.k);
+        const key = pick(best.length ? best : pool);
         tryKey('assembly', () => researchBuild(BOM_TEMPLATES[key].name, 'I want to see if I can build a real one from nothing but parts.', 'Dreamt Up a Big Build'));
         return true;
       }

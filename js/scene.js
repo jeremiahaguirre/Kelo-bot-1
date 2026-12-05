@@ -2489,8 +2489,9 @@ function pushOutOfObstacles(pos, target) {
 // Per-frame updates from other files (wind, weather, snow, plant care, perf checks...). They run in
 // order inside this one loop just before the frame is drawn, instead of each on its own
 // requestAnimationFrame after it (which drew them a frame late). A hook that throws is reported once.
-const keloFrameHooks = [];
+var keloFrameHooks = keloFrameHooks || [];
 function keloEveryFrame(fn) {
+      if (!keloFrameHooks) keloFrameHooks = [];
       if (typeof fn === 'function') keloFrameHooks.push({ fn, failed: false });
     }
 
@@ -2498,7 +2499,7 @@ function keloEveryFrame(fn) {
 // the next drawn frame instead of a fixed timer, and works out where it is from the clock, so it is
 // smooth and runs at the same pace at any frame rate. In a hidden tab (no frames) a slow timer
 // keeps it going.
-const keloFrameWaiters = [];
+var keloFrameWaiters = keloFrameWaiters || [];
 let keloFrameWaitTimer = 0;
 function keloFlushFrameWaiters() {
       if (keloFrameWaitTimer) { clearTimeout(keloFrameWaitTimer); keloFrameWaitTimer = 0; }

@@ -322,6 +322,8 @@ const state = {
   "life": {
     "bornAt": null
   },
+  // API-backed character model; declared before loadPersistentBrainState so old/new saves restore it.
+  "innerLife": null,
   "lettersReceived": 0,
   "isBrowsing": false,
   "concepts": [],
@@ -654,11 +656,19 @@ async function callClaudeJSON(parts) {
 // Try every configured LLM in order; null means "use the procedural brain"
 // A reply that repeats a connected key (e.g. a web page talked the model into it) is thrown away.
 async function callLLMJSON(parts) {
-      const parsed = (await callGeminiJSON(parts)) || (await callClaudeJSON(parts));
-      if (!parsed) return null;
+      // Inner-life context exists only on the API-backed path. If both providers fail, the
+      // procedural fallback receives no emotional/personality updates.
+      const enriched = typeof innerLifeAppendContext === 'function' ? innerLifeAppendContext(parts) : parts;
+      const parsed = (await callGeminiJSON(enriched)) || (await callClaudeJSON(enriched));
+      if (!parsed) { if (typeof innerLifeApiAvailable !== 'undefined') innerLifeApiAvailable = false; return null; }
       const text = JSON.stringify(parsed);
       const leaks = [apiKey, claudeApiKey].some(k => k && k.trim().length >= 8 && text.includes(k.trim()));
-      if (leaks) { console.warn('AI reply repeated a key; ignored.'); return null; }
+      if (leaks) {
+        console.warn('AI reply repeated a key; ignored.');
+        if (typeof innerLifeApiAvailable !== 'undefined') innerLifeApiAvailable = false;
+        return null;
+      }
+      if (typeof innerLifeApiAvailable !== 'undefined') innerLifeApiAvailable = true;
       return parsed;
     }
 
@@ -1624,6 +1634,7 @@ function recordVisitorMemory(visitorName, actionSummary) {
           impression: actionSummary
         });
       }
+      if (typeof innerLifeRecordVisitor === 'function') innerLifeRecordVisitor(cleanName, actionSummary);
       savePersistentBrainState();
     }
 
@@ -2090,6 +2101,7 @@ Return JSON:
             "useShape": null OR "name of a shape from your shape library to weld again"},
   "motion": {"headPitch": -0.3..0.4, "headYawSpeed": 0.5..3, "headTiltAmp": 0..0.4, "armWaveAmp": 0..0.9, "armRaiseOffset": -1.4..0.2, "bodyBounceAmp": 0..0.15, "spinSpeed": 0..2, "sparkBurst": boolean},
   "vitalsDelta": {"health": -20..20, "fullness": -20..20, "happiness": -20..20, "wonderLevel": -20..20, "calmLevel": -20..20},
+  "innerLifeUpdate": null OR {"primaryEmotion": "curious|joyful|content|calm|excited|proud|hopeful|affectionate|grateful|determined|playful|pensive|uncertain|frustrated|disappointed|concerned|lonely|tired|reflective|surprised", "intensity": 0..100, "valence": -100..100, "arousal": 0..100, "confidence": 0..100, "curiosity": 0..100, "frustration": 0..100, "connection": 0..100, "motivation": 0..100, "emotionReason": "short reason grounded in this moment", "reflection": "1-2 sentences about what this experience teaches you; null if nothing meaningful", "selfNarrative": "updated first-person self-understanding; null if unchanged", "selfModel": null OR {"strengths": ["up to 6 demonstrated abilities"], "growthAreas": ["up to 6 evidence-based development areas"]}, "traitDeltas": {"curiosity": -0.25..0.25, "playfulness": -0.25..0.25, "kindness": -0.25..0.25, "independence": -0.25..0.25, "patience": -0.25..0.25, "courage": -0.25..0.25, "creativity": -0.25..0.25, "conscientiousness": -0.25..0.25}, "driveDeltas": {"exploration": -1.5..1.5, "mastery": -1.5..1.5, "creativity": -1.5..1.5, "connection": -1.5..1.5, "care": -1.5..1.5, "rest": -1.5..1.5}, "milestone": null OR "a genuinely significant character milestone"} (update only when warranted; personality changes slowly and core values never change),
   "newOpinion": null OR {"topic": "...", "stance": "2-5 words", "reasoning": "1 sentence"},
   "askQuestion": null OR {"title": "...", "question": "...", "presets": ["answer option", "answer option"]},
   "request": null OR {"item": "ANYTHING you want from visitors: food, a tool, a toy, a vehicle, a bigger island, an animal friend, materials...", "category": "one word", "why": "1 sentence"},
@@ -2136,7 +2148,9 @@ CODE UPGRADES (the "codeUpgrade" field): ${UPGRADE_DSL_SUMMARY}` : ''}`;
       const parts = [{ text: prompt }];
       if (image && image.base64) parts.push({ inlineData: { mimeType: image.mimeType, data: image.base64 } });
       if (typeof brainLastContextStats !== 'undefined' && brainLastContextStats) brainLastContextStats.promptTok = Math.ceil(prompt.length / 4);
-      return callLLMJSON(parts);
+      const decision = await callLLMJSON(parts);
+      if (decision && typeof decision === 'object') decision.__keloApiBacked = true;
+      return decision;
     }
 
 // Apply any decision object, validating everything that comes from the LLM or generator
@@ -2176,6 +2190,12 @@ function applyDecision(decision, originLabel) {
         sparkBurst: Boolean(m.sparkBurst)
       };
 
+      // The richer character model is API-only. The procedural decision object has no such field,
+      // and this call is a no-op unless a provider successfully answered this session.
+      if (decision.__keloApiBacked === true) {
+        if (typeof innerLifeApplyModelUpdate === 'function') innerLifeApplyModelUpdate(decision.innerLifeUpdate);
+        if (typeof innerLifeRecordExperience === 'function') innerLifeRecordExperience('decision', title + ': ' + str(decision.thought, 140, 'I followed an idea.'), {});
+      }
       // Feelings can go up or down
       const dv = (decision.vitalsDelta && typeof decision.vitalsDelta === 'object') ? decision.vitalsDelta : {};
       ['health', 'fullness', 'happiness', 'wonderLevel', 'calmLevel'].forEach(k => {

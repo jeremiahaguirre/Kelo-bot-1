@@ -1,5 +1,12 @@
 # Kelo-bot-1 handoff
 
+## Inner-life verification update (2026-12-03)
+- Re-read `.claude/tasks.md` first. PR #5 remains draft/open/unmerged at head `cb14106e90a289d1f32de9aafbfc6c1819203e26`; its nine changed files exclude `js/procbrain.js`.
+- Fresh V8 parse checks passed for branch `js/agent.js`, `js/innerlife.js`, and `js/procbrain.js`; script load order is valid. Branch `js/procbrain.js` is byte-identical to `main`.
+- Isolated inner-life harness passed API/no-API/offline gates, emotion bounds, trait/drive caps, visitor relationship creation, bounded history, context/dashboard output. Source inspection confirms save snapshot includes `innerLife` and loader recognizes it via the declared initial-state property.
+- Full builds and live browser/provider/backup/device/gameplay regression checks remain open. GitHub Actions has no runs for the PR head. A fresh shallow clone again failed because this runtime cannot resolve `github.com`; do not describe build/browser checks as passed.
+
+
 ## Current goal
 Kelo-1 is an autonomous robot who lives in a 3D low-poly Kelowna valley (static GitHub Pages site plus a Windows Electron app).
 He must **discover** how his world works by himself. That covers:
@@ -562,3 +569,26 @@ Make sure everything looks right when it is built, removed or invented. Check ea
 - Updated `js/agent.js` (`hasQueuedFreeJob()`, prompt `setTimeout(runFreeQueue, delay + 25)` when `delay < 2500`, `keloIsFree() && !hasQueuedFreeJob()` in `scheduleNextOrganicImpulse()` and `runAutonomousLifeTick()`) and `js/plants.js` (`hasQueuedFreeJob()` check in `noticeNewPlaces()`), committed as `a6ab4bd`.
 - Run [#47399728534](https://github.com/jeremiahaguirre/Kelo-bot-1/actions/runs/47399728534) Attempt 1 (`a6ab4bd`) started helicopter practice (`shot skill-heli`, fuel `94.3`, Leg 2 lifted off) and timed out at 300 s waiting for `flying helicopter` under SwiftShader. Extended the `skills` completion timeout to 600 s in `qa-tools` (`qa/harness.js`, `373fd48`).
 - Run [#47399728534](https://github.com/jeremiahaguirre/Kelo-bot-1/actions/runs/47399728534) Attempt 2 (job `145348289880`) **completed success**: Step 10 (1.0.0→1.1.0 memory continuity, loopback 1.1.1 shell updater, broken-content fallback) and Step 11 (all 7 regressions `reload`, `chat`, `water`, `gear`, `haul`, `skills` [`flying helicopter` Lv1, `xp: 8`], and `printshop` [2 listings + sale + STL], all `page errors: none`) passed; artifact `15894527194` uploaded. Keep PR #4 draft for owner review; never push tags or create releases.
+
+## API-backed inner life (branch `agent/inner-life`, 2026-12-03)
+- Owner requested a persistent emotional/character-development brain and then explicitly required: **leave the offline brain as is**.
+- Branch created from current `main`: `agent/inner-life`.
+- New `js/innerlife.js` owns `state.innerLife`: stable identity/values, gradual personality traits, modeled emotion dimensions, emotional homeostasis, drives, visitor relationships, episodic records, milestones, self-narrative and reflection. State is persisted through the existing generic brain snapshot; old saves receive defaults because the module initializes the field before `loadPersistentBrainState()`.
+- API wiring: `callLLMJSON` adds inner-life context when a key is configured and `state.aiOffline` is false. A successful parsed/key-safe provider response sets `innerLifeApiAvailable`. `generateLLMDecision` adds an internal `__keloApiBacked` marker to its returned decision; only marked decisions can apply model updates. Updates accept a fixed schema and clamp all values; traits move at most 0.25 points and drives at most 1.5 points per update.
+- Visitor events flow through `recordVisitorMemory`; completed/failed tracked activities flow through `outcomeRecord`. The Brain dashboard adds the inner-life panel only when an API provider has answered successfully in the current session.
+- **Offline guarantee:** `js/procbrain.js` has not been edited. No-key/provider-failure/explicit-offline execution does not update the inner-life state; shared hooks are guarded and return without side effects when API mode is not active. API state cannot bypass existing game action validation.
+- Commits so far: `2bae73e` initial module; subsequent integration commits are on branch head. Inspect the final branch head for exact file versions.
+- Validation: V8 source parsing passed for `js/innerlife.js`, `js/agent.js`, `js/outcomes.js`, `js/menuui.js`, `js/braincharter.js`, and `js/procbrain.js`. The `js/procbrain.js` content fetched from `main` and `agent/inner-life` is byte-for-byte identical. Isolated module checks passed: no-API and explicit-offline hooks are no-ops; API updates change emotional/reflective/self-model state; trait and drive per-update changes are capped exactly at 0.25 and 1.5; visitor relationship recording works; dashboard HTML renders expected model data; JSON serialization preserves inner-life data. Still not run: full Node project lint/build, actual mocked Gemini/Claude request path, browser save/load and import/export integration, dashboard screenshots on desktop/phone, and reload/chat/water/gear/haul/skills/printshop regressions. Do not call this complete or merge before those checks. No release/tag actions.
+
+- Latest implementation commit before this handoff update: `b9d59ccd2257c91fa31cff88ec7bb01ab7b42f8f` (check current branch HEAD; docs may be newer).
+
+## Validation environment note (2026-12-03)
+- Attempted a local shallow clone of `agent/inner-life` to run `npm ci`, `npm run build:site`, and `npm run build:web`; the container has no DNS/network access, so clone failed before any files were retrieved. No build command was claimed as run.
+- A PR-only workflow file was briefly tested but removed: GitHub does not execute a newly introduced `pull_request` workflow until the workflow exists on the base branch. Do not leave an untriggerable workflow in this draft PR.
+- The GitHub connector exposes no workflow-dispatch action. No CI runs/statuses are available for the current PR head. Build and browser validation remain pending.
+
+
+## Save migration correction (2026-12-03)
+- Source inspection found a real ordering issue: `agent.js` calls `loadPersistentBrainState()` before `innerlife.js` is loaded. The loader only restores keys already declared on the initial `state` object, so an undeclared `innerLife` property would be ignored on reload.
+- Fixed by declaring `state.innerLife: null` in the initial `state` object in `js/agent.js`. This leaves procedural decision logic unchanged and allows the generic loader to restore the saved object before the inner-life module loads.
+- Verified relevant source syntax with V8 and simulated the loader's own-property/type gate against a saved inner-life object; it restored correctly. Actual browser reload and backup export/import still need testing.

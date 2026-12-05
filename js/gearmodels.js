@@ -300,17 +300,23 @@ function rowboatModel() {
         b.add(at(floor, 0, floorY, 0));
         for (let k = -2; k <= 2; k++) b.add(at(gMatSet(mesh(new THREE.BoxGeometry(len * 0.7, 0.012, 0.025), 0x7c5230), null, { top: 0.5, dirt: 0.3, wear: 0.3 }), 0, floorY + 0.007, k * 0.12));
       }
-      // Thwarts (seats), oarlocks and a pair of oars
+      // Thwarts (seats), oarlocks and a pair of pivoted oars (s = +1 is Kelo-1's left, s = -1 his right)
       [[-0.9, 1.3], [0.5, 1.45]].forEach(([x, w]) => b.add(at(gMatSet(mesh(gRBox(0.32, 0.07, w, 0.02), 0xa16207), null, { top: 0.6, dirt: 0.2, wear: 0.45 }), x, 0.05 + lift * 0.2, 0)));
+      let oarL = null, oarR = null;
       [-1, 1].forEach(s => {
-        b.add(gMatSet(rod([0.05, 0.52, s * 0.8], [-0.7, -0.05, s * 2.3], 0.04, 0xd6a35c), null, { top: 0.8, dirt: 0.15, wear: 0.3 }));
+        const oar = at(group(), 0.05, 0.52, s * 0.8);
+        oar.add(gMatSet(rod([-0.38, 0.22, -s * 0.57], [0.95, -0.56, s * 1.45], 0.04, 0xd6a35c), null, { top: 0.8, dirt: 0.15, wear: 0.3 }));
+        oar.add(gMatSet(rod([-0.24, 0.14, -s * 0.36], [-0.40, 0.23, -s * 0.60], 0.046, 0x334155), 'rubber:334155'));
         const blade = gMatSet(mesh(gRBox(0.55, 0.03, 0.2, 0.01), 0xd6a35c), null, { top: 0.8, dirt: 0.15, wear: 0.3 });
-        blade.rotation.y = Math.atan2(0.75, 1.5) * s + Math.PI / 2;
-        blade.rotation.z = 0.3;
-        b.add(at(blade, -0.82, -0.12, s * 2.55));
-        b.add(at(gMatSet(mesh(new THREE.TorusGeometry(0.06, 0.015, 6, 12), 0x64748b, { metalness: 0.8 }), 'steel:64748b'), 0.05, 0.6, s * 0.8));
+        blade.rotation.y = Math.atan2(-0.95, 1.45) * s + Math.PI / 2;
+        blade.rotation.z = 0.25;
+        oar.add(at(blade, 1.12, -0.66, s * 1.71));
+        oar.userData.gripOffset = new THREE.Vector3(-0.32, 0.19, -s * 0.48);
+        b.add(oar);
+        if (s === 1) oarL = oar; else oarR = oar;
+        b.add(at(gMatSet(mesh(new THREE.TorusGeometry(0.06, 0.015, 6, 12), 0x64748b, { metalness: 0.8 }), 'steel:64748b'), 0.05, 0.56, s * 0.8));
       });
-      return miniature(b, { seat: { x: -0.9, y: 0.13 - KELO_SIT_OFFSET, z: 0 } });
+      return miniature(b, { seat: { x: -0.9, y: 0.13 - KELO_SIT_OFFSET, z: 0 }, oarL, oarR });
     }
 
 function bicycleModel() {

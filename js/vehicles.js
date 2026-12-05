@@ -126,7 +126,10 @@ function renderVehicles3D() {
       if (!scene) return;
       Object.keys(vehicleMeshes).forEach(id => {
         if (!state.vehicles.some(v => v.id === id)) {
-          scene.remove(vehicleMeshes[id]);
+          const old = vehicleMeshes[id];
+          const rs = vehicleRideStates.get(old);
+          if (rs && rs.wakeRings) rs.wakeRings.forEach(r => scene.remove(r.mesh));
+          scene.remove(old);
           delete vehicleMeshes[id];
         }
       });
@@ -274,9 +277,9 @@ function updateVehicles(t) {
         if (m.userData.rotor) m.userData.rotor.rotation.y = t * 14;
         if (m.userData.tailRotor) m.userData.tailRotor.rotation.z = t * 20;
       }
-      // Climbing in, hands on the wheel or the handlebars (on a steering wheel's rim, so they turn it),
-      // glancing about, and climbing out again when he stops riding (js/kelo-clips.js)
-      keloAction('drive', { wheel: keloSteeringWheelOf(m) });
+      // Climbing in, hands on the wheel / handlebars / oar grips, glancing about, and climbing out again
+      if (type && type.mode === 'water') keloAction('row', { oarL: m.userData.oarL, oarR: m.userData.oarR });
+      else keloAction('drive', { wheel: keloSteeringWheelOf(m) });
     }
 
 // --- Ride feel: wheels, steering, suspension, pitch, hydraulics and rotors ---------------------------
@@ -297,7 +300,7 @@ let vehicleRideLastNow = 0;
 function vehicleRideStateFor(m) {
       let rs = vehicleRideStates.get(m);
       if (rs) return rs;
-      rs = { x: m.position.x, z: m.position.z, yaw: m.rotation.y, speed: 0, acc: 0, steer: 0, pitch: 0, pitchSet: false, rotor: 0, wheels: [], front: [], steering: [], hyd: [] };
+      rs = { x: m.position.x, z: m.position.z, yaw: m.rotation.y, speed: 0, acc: 0, steer: 0, pitch: 0, pitchSet: false, rotor: 0, rowPhase: 0, oarAmp: 0, wakeTimer: 0, wakeRings: null, wheels: [], front: [], steering: [], hyd: [] };
       let maxX = -Infinity;
       m.traverse(o => {
         if (o.userData && o.userData.wheelRadius) { rs.wheels.push(o); maxX = Math.max(maxX, o.position.x); }
@@ -369,6 +372,62 @@ function vehicleRideFrame(now) {
           m.rotation.order = 'YXZ';
           m.rotation.z = Math.sin(t * 1.3 + (v.x || 0)) * 0.025 + (riding ? Math.max(-0.05, Math.min(0.06, rs.speed * 0.02)) : 0);
           if (!riding) m.rotation.x = Math.sin(t * 1.05 + (v.z || 0)) * 0.02;
+          // Oar sweep, dip and feather proportional to speed
+          const u = m.userData;
+          const speedAbs = Math.abs(rs.speed);
+          const wantAmp = riding && moving ? Math.min(1, speedAbs / 1.1) : 0;
+          rs.oarAmp = dampTo(rs.oarAmp, wantAmp, wantAmp > rs.oarAmp ? 5 : 4, dt);
+          if (rs.oarAmp > 0.005) {
+            const strokeRate = 1.6 + Math.min(2.4, speedAbs * 1.1);
+            rs.rowPhase = (rs.rowPhase + dt * strokeRate * Math.PI) % (Math.PI * 2);
+            const p = rs.rowPhase;
+            const sweep = Math.sin(p) * 0.42 * rs.oarAmp;
+            const dip = -Math.cos(p) * 0.24 * rs.oarAmp;
+            const feather = 0.5 * (1 + Math.cos(p)) * 0.75 * rs.oarAmp;
+            if (u.oarL) u.oarL.rotation.set(dip, sweep, feather);
+            if (u.oarR) u.oarR.rotation.set(-dip, -sweep, -feather);
+          } else {
+            if (u.oarL) u.oarL.rotation.set(0, 0, 0);
+            if (u.oarR) u.oarR.rotation.set(0, 0, 0);
+          }
+          // Subtle water wake / ripple rings behind the hull when moving
+          if (typeof scene !== 'undefined' && scene) {
+            if (!rs.wakeRings && riding && moving) {
+              rs.wakeRings = Array.from({ length: 4 }, () => {
+                const ring = new THREE.Mesh(
+                  new THREE.RingGeometry(0.28, 0.36, 20),
+                  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+                );
+                ring.rotation.x = -Math.PI / 2;
+                ring.visible = false;
+                scene.add(ring);
+                return { mesh: ring, age: 0, maxAge: 1.4, active: false };
+              });
+            }
+            if (rs.wakeRings) {
+              if (riding && moving) {
+                rs.wakeTimer += dt;
+                const interval = Math.max(0.22, 0.55 - speedAbs * 0.14);
+                if (rs.wakeTimer >= interval) {
+                  rs.wakeTimer = 0;
+                  const slot = rs.wakeRings.find(r => !r.active) || rs.wakeRings.reduce((a, b) => (a.age > b.age ? a : b));
+                  slot.active = true;
+                  slot.age = 0;
+                  slot.mesh.position.set(m.position.x - fx * 1.9, WATER_LEVEL + 0.02, m.position.z - fz * 1.9);
+                  slot.mesh.scale.setScalar(1);
+                }
+              }
+              for (const r of rs.wakeRings) {
+                if (!r.active) continue;
+                r.age += dt;
+                if (r.age >= r.maxAge) { r.active = false; r.mesh.visible = false; continue; }
+                const k = r.age / r.maxAge;
+                r.mesh.visible = true;
+                r.mesh.scale.setScalar(1 + k * 2.2);
+                r.mesh.material.opacity = 0.28 * (1 - k);
+              }
+            }
+          }
         }
         // Hydraulics: follow wherever the code last put each part, at the cylinder's pace
         rs.hyd.forEach(h => {
@@ -438,9 +497,27 @@ async function waitForAltitude(v, test, ms = 25000) {
       }
     }
 
-// Where he climbs aboard: the dock for a boat, otherwise beside the driver's door
+// Where he climbs aboard: the nearest dock or dry shoreline point for a boat, otherwise beside the driver's door
 function boardingSpot(v) {
-      if (vehicleTypeFor(v.name)?.mode === 'water') return { x: v.x, z: 8.6 };
+      if (vehicleTypeFor(v.name)?.mode === 'water') {
+        const dock = { x: Math.max(-2.0, Math.min(6.2, v.x)), z: 8.6 };
+        if (typeof getAnalyticalGroundHeight !== 'function') return dock;
+        if (getAnalyticalGroundHeight(v.x, v.z) >= WATER_LEVEL + 0.05) return { x: v.x, z: v.z };
+        let shore = null, bestD = Infinity;
+        const angles = [0, -0.45, 0.45, -0.9, 0.9, -1.4, 1.4, Math.PI];
+        for (const ang of angles) {
+          const dx = Math.sin(ang), dz = -Math.cos(ang);
+          for (let d = 0.5; d <= 60; d += 0.5) {
+            const sx = v.x + dx * d, sz = v.z + dz * d;
+            if (getAnalyticalGroundHeight(sx, sz) >= WATER_LEVEL + 0.05) {
+              if (d < bestD) { bestD = d; shore = { x: Math.round(sx * 10) / 10, z: Math.round(sz * 10) / 10 }; }
+              break;
+            }
+          }
+        }
+        const dockD = Math.hypot(dock.x - v.x, dock.z - v.z);
+        return (!shore || dockD <= bestD + 1.5) ? dock : shore;
+      }
       const m = vehicleMeshes[v.id];
       const seat = (m && m.userData.seat) || { x: 0, z: 0 };
       const a = v.rotY || 0, sideZ = seat.z - 1.9;
@@ -644,7 +721,7 @@ async function goBoating(originLabel = 'Out on the Lake') {
         state.riding = null;
         state.ridingSpeed = 1;
         state.ridingMode = null;
-        state.botPos = { x: dock[0], z: 8.6 };
+        state.botPos = boardingSpot(boat);
         state.targetPos = { ...state.botPos };
         renderVehicles3D();
         state.diaryEntries.unshift({

@@ -275,14 +275,17 @@ function finishKeloPose(t) {
       const holding = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.parent === keloGroup;
       if (!state.isWalking) a.ramp = 0;
 
-      // Carrying something: forearms out in front, hands gripping it from the sides
+      // Carrying something: forearms out in front, palms angled inward and hands gripping it from the sides
       if (holding && !riding && (a.mode === 'walk' || a.mode === 'idle')) {
         const size = keloCarrySize(carriedObject);
         const reach = Math.max(-0.35, Math.min(0.12, (Math.min(size.x, 0.9) / 2 + 0.03 - KELO_SHOULDER.x) / ((KELO_UPPER_ARM + KELO_FOREARM) * 0.75)));
         keloLeftArm.rotation.set(-0.38, 0, -Math.asin(reach));
         keloRightArm.rotation.set(-0.38, 0, Math.asin(reach));
         keloLeftElbow.rotation.x = keloRightElbow.rotation.x = -1.05;
-        keloLeftHand.userData.grip = keloRightHand.userData.grip = 0.75;
+        keloLeftHand.rotation.set(0.08, -0.18, 0);
+        keloRightHand.rotation.set(0.08, 0.18, 0);
+        const grip = size.x > 0.45 ? 0.65 : 0.8;
+        keloLeftHand.userData.grip = keloRightHand.userData.grip = grip;
       }
 
       // Read what was written as the target and ease toward it

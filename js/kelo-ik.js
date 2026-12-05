@@ -28,7 +28,10 @@ const KELO_IK = {
 };
 
 const keloIK = {
-  legW: 0, pedalW: 0, drop: 0, dropV: 0, reachW: 0, lastRoot: null, lastYaw: 0,
+  legW: 0, pedalW: 0, drop: 0, dropV: 0, reachW: 0, reachWL: 0, reachWR: 0,
+  reachPosL: new THREE.Vector3(), reachPosR: new THREE.Vector3(),
+  hasReachL: false, hasReachR: false,
+  lastRoot: null, lastYaw: 0,
   L: { planted: false, lx: 0, ly: 0, lz: 0, pitch: 0, roll: 0, liftX: 0, liftY: 0, liftZ: 0, landY: 0, landProbed: 0, probeX: null, probeZ: 0 },
   R: { planted: false, lx: 0, ly: 0, lz: 0, pitch: 0, roll: 0, liftX: 0, liftY: 0, liftZ: 0, landY: 0, landProbed: 0, probeX: null, probeZ: 0 },
   stats: { probes: 0, relocks: 0, short: 0 }
@@ -361,41 +364,105 @@ function keloApplyPedals(dt, ctx, legs, toLocal) {
     }
 
 // --- Hands to a target ---------------------------------------------------------------------------
-const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion();
+const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion(),
+  _ikReachL = new THREE.Vector3(), _ikReachR = new THREE.Vector3();
 function keloApplyReach(t, dt, ctx) {
       const K = keloIK;
       // (riding: hands on the steering wheel or rowboat oar grips while drive/row plays, js/kelo-clips.js)
-      const targets = ctx.riding ? (typeof keloClipRideReach === 'function' ? keloClipRideReach() : null)
-        : !ctx.resting && !state.isWalking ? keloReachTargets() : null;
+      const rideTg = ctx.riding && typeof keloClipRideReach === 'function' ? keloClipRideReach() : null;
+      const worldTg = !ctx.riding && !ctx.resting && !state.isWalking ? keloReachTargets() : null;
       // An action clip can lift his hands off the target for a while (checking a machine, waiting, mixing paint)
       const share = typeof keloClipValue === 'function' ? Math.max(0, Math.min(1, keloClipValue('reach', 1))) : 1;
-      K.reachW = dampTo(K.reachW, targets ? share : 0, targets ? (ctx.riding ? 10 : 4.5) : 6, dt);
-      if (targets) K.lastReach = targets;
-      let tg = targets || K.lastReach, W = K.reachW;
       // Picking something up or setting it down (js/kelo-handoff.js): his hands to its sides, timed by the clip
       const ho = !ctx.riding && typeof keloHandoffReach === 'function' ? keloHandoffReach() : null;
-      if (ho && ho.w > W) { tg = ho; W = ho.w; }
       // A two-handed tool: his left hand on its handle (js/kelo-clips.js keloToolReach)
-      const tool = !ctx.riding && !ho && !targets && typeof keloToolReach === 'function' ? keloToolReach() : null;
-      if (tool && tool.w > W) { tg = tool; W = tool.w; }
-      if (W < 0.002 || !tg) { if (!targets) K.lastReach = null; return; }
+      const tool = !ctx.riding && !ho && !worldTg && typeof keloToolReach === 'function' ? keloToolReach() : null;
+
+      let rawL = null, rawR = null, wantWL = 0, wantWR = 0, mode = 'world', isBoth = false;
+      if (ho && ho.w > 0.001 && ho.w >= (rideTg || worldTg ? share * K.reachW : 0)) {
+        rawL = ho.l; rawR = ho.r; wantWL = rawL ? ho.w : 0; wantWR = rawR ? ho.w : 0; mode = 'handoff';
+      } else if (rideTg) {
+        rawL = rideTg.l; rawR = rideTg.r; wantWL = rawL ? share : 0; wantWR = rawR ? share : 0; mode = 'ride';
+      } else if (worldTg) {
+        isBoth = Boolean(worldTg.both);
+        rawL = worldTg.both || worldTg.l || null;
+        rawR = worldTg.both || worldTg.r || null;
+        wantWL = rawL ? share : 0; wantWR = rawR ? share : 0; mode = 'world';
+      } else if (tool && tool.w > 0.001) {
+        rawL = tool.l; rawR = tool.r; wantWL = rawL ? tool.w : 0; wantWR = rawR ? tool.w : 0; mode = 'tool';
+      }
+
+      const riseRate = ctx.riding ? 10 : (mode === 'handoff' || mode === 'tool') ? 12 : 5.5;
+      const fallRate = ctx.riding ? 10 : 6.5;
+      K.reachWL = dampTo(K.reachWL, wantWL, wantWL > K.reachWL ? riseRate : fallRate, dt);
+      K.reachWR = dampTo(K.reachWR, wantWR, wantWR > K.reachWR ? riseRate : fallRate, dt);
+      K.reachW = Math.max(K.reachWL, K.reachWR);
+
+      const posRate = ctx.riding ? 24 : 14;
+      if (rawL && Number.isFinite(rawL.x)) {
+        _ikReachL.copy(rawL);
+        if (!K.hasReachL) { K.reachPosL.copy(_ikReachL); K.hasReachL = true; }
+        else K.reachPosL.lerp(_ikReachL, 1 - Math.exp(-posRate * dt));
+      }
+      if (rawR && Number.isFinite(rawR.x)) {
+        _ikReachR.copy(rawR);
+        if (!K.hasReachR) { K.reachPosR.copy(_ikReachR); K.hasReachR = true; }
+        else K.reachPosR.lerp(_ikReachR, 1 - Math.exp(-posRate * dt));
+      }
+      if (K.reachWL < 0.002) K.hasReachL = false;
+      if (K.reachWR < 0.002) K.hasReachR = false;
+      if (K.reachWL < 0.002 && K.reachWR < 0.002) return;
+
       // keloBody's world matrix, from keloGroup's (keloGroup hangs straight off the scene)
       keloGroup.updateMatrix(); keloBody.updateMatrix();
       _ikMb.multiplyMatrices(keloGroup.matrix, keloBody.matrix);
       if (keloGroup.parent && keloGroup.parent !== scene) { keloGroup.parent.updateMatrixWorld(); _ikMb.premultiply(keloGroup.parent.matrixWorld); }
       _ikMi.copy(_ikMb).invert();
-      const arms = [[-1, keloLeftArm, keloLeftElbow, 'l'], [1, keloRightArm, keloRightElbow, 'r']];
-      for (const [s, sh, el, key] of arms) {
-        let p = tg.both || tg[key];
-        if (!p) continue;
-        const T = _ikArmT.set(p.x, p.y, p.z).applyMatrix4(_ikMi);
+
+      const maxArm = (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) * 0.965;
+      const minArm = Math.abs(KELO_UPPER_ARM - (KELO_FOREARM + KELO_PALM)) + 0.06;
+      const arms = [
+        [-1, keloLeftArm, keloLeftElbow, typeof keloLeftHand !== 'undefined' ? keloLeftHand : null, K.reachWL, K.hasReachL ? K.reachPosL : null],
+        [1, keloRightArm, keloRightElbow, typeof keloRightHand !== 'undefined' ? keloRightHand : null, K.reachWR, K.hasReachR ? K.reachPosR : null]
+      ];
+      for (const [s, sh, el, hand, W, p] of arms) {
+        if (W < 0.002 || !p) continue;
+        const T = _ikArmT.copy(p).applyMatrix4(_ikMi);
         // both hands on one point: each takes its own side of it
-        if (tg.both) T.x += s * 0.09;
+        if (isBoth) T.x += s * 0.09;
+        // keep reach targets from clipping inside his torso or hyperextending behind his shoulder
+        if (T.y > -0.34 && T.y < 0.16 && Math.abs(T.x) < 0.17 && T.z > -0.14 && T.z < 0.15) {
+          if (T.z >= 0) T.z = 0.15;
+          else T.x = s * 0.17;
+        }
+        if (T.z < -0.16) T.z = -0.16;
+        // clamp distance to natural arm reach so the elbow keeps a soft bend instead of locking straight
+        const dx = T.x - sh.position.x, dy = T.y - sh.position.y, dz = T.z - sh.position.z;
+        const dist = Math.hypot(dx, dy, dz);
+        if (dist > maxArm) {
+          const sc = maxArm / dist;
+          T.set(sh.position.x + dx * sc, sh.position.y + dy * sc, sh.position.z + dz * sc);
+        } else if (dist < minArm && dist > 1e-5) {
+          const sc = minArm / dist;
+          T.set(sh.position.x + dx * sc, sh.position.y + dy * sc, sh.position.z + dz * sc);
+        }
         // elbow out to the side and back
         _ikPole.set(s * 0.55, -0.35, -1);
         _ikArmQ.copy(sh.quaternion);
         const elX = keloIkSolve(sh.position, T, KELO_UPPER_ARM, KELO_FOREARM + KELO_PALM, _ikPole, -1, _ikQt);
         sh.quaternion.copy(_ikArmQ).slerp(_ikQt, W);
-        el.rotation.set(el.rotation.x + (Math.min(-0.05, elX) - el.rotation.x) * W, el.rotation.y * (1 - W), el.rotation.z * (1 - W));
+        el.rotation.set(el.rotation.x + (Math.min(-0.08, elX) - el.rotation.x) * W, el.rotation.y * (1 - W), el.rotation.z * (1 - W));
+        // subtle wrist alignment toward what his hands are doing
+        if (hand) {
+          if (isBoth || mode === 'handoff') {
+            hand.rotation.x += (0.08 - hand.rotation.x) * 0.45 * W;
+            hand.rotation.y += (-s * 0.18 - hand.rotation.y) * 0.45 * W;
+          } else if (mode === 'ride') {
+            hand.rotation.x += (-0.12 - hand.rotation.x) * 0.4 * W;
+            hand.rotation.z += (s * 0.08 - hand.rotation.z) * 0.35 * W;
+          } else if (mode === 'world') {
+            hand.rotation.x += (-0.18 - hand.rotation.x) * 0.35 * W;
+          }
+        }
       }
     }

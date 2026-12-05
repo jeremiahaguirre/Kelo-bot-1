@@ -144,12 +144,19 @@ if (typeof driveVehicle === 'function') {
       return maintBaseDrive(v, target, label);
     };
 }
+let maintLimpId = null, maintLimpApplied = false;
+if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
+  if (!maintLimpId) return;
+  if (state.riding === maintLimpId) {
+    if (!maintLimpApplied) { state.ridingSpeed *= 0.5; maintLimpApplied = true; }
+  } else {
+    maintLimpApplied = false;
+  }
+});
 async function maintBaseDriveLimp(base, v, target, label) {
       // (the drive sets ridingSpeed from the vehicle type when he climbs in: halved for as long as he rides)
-      let on = true;
-      const halve = () => { if (!on) return; if (state.riding === v.id && !v.__limpSet) { state.ridingSpeed *= 0.5; v.__limpSet = true; } if (on) requestAnimationFrame(halve); };
-      requestAnimationFrame(halve);
-      try { return await base(v, target, label); } finally { on = false; delete v.__limpSet; }
+      maintLimpId = v.id; maintLimpApplied = false;
+      try { return await base(v, target, label); } finally { maintLimpId = null; maintLimpApplied = false; }
     }
 // A repair (any garage service) clears a breakdown once nothing is left at 'broken'
 function maintRepaired(v, part) {
@@ -403,7 +410,19 @@ function maintProp(kind) {
       return g;
     }
 function maintPropsAdd(kind, x, y, z) { const p = maintProp(kind); p.position.set(x, y, z); scene.add(p); maintOilJob.props.push(p); return p; }
-function maintPropsClear() { if (!maintOilJob) return; maintOilJob.props.forEach(p => { if (p.parent) p.parent.remove(p); p.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }); maintOilJob.props = []; }
+function maintPropsClear() {
+  if (!maintOilJob) return;
+  const mats = new Set();
+  maintOilJob.props.forEach(p => {
+    if (p.parent) p.parent.remove(p);
+    p.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m));
+    });
+  });
+  mats.forEach(m => m.dispose());
+  maintOilJob.props = [];
+}
 function maintHold(kind) { if (typeof setCarriedObject !== 'function') return null; const p = kind ? maintProp(kind) : null; if (p) p.scale.set(1.001, 1.001, 1.001); setCarriedObject(p); return p; }
 async function maintOilSequence(stepBase, which) {
       const J = maintOilJob, v = J.v, m = vehicleMeshes[v.id], s = maintService(v), P = maintParts(v);
@@ -584,6 +603,7 @@ async function maintTowIn(v) {
         maintTow.following = false;
         if (chain.parent) chain.parent.remove(chain);
         chain.geometry.dispose();
+        if (chain.material) chain.material.dispose();
         maintTow = null;
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
       }

@@ -14,7 +14,8 @@
 // Usage: npm run build:site   (then serve _site/, e.g. npx http-server _site)
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, renameSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { bundleGameScripts, compileTailwind, copy, dropGoogleFontsImport, shortHash, shrinkHdrFolder, swap, vendorFonts, vendorPhosphor } from './build-lib.mjs';
 
@@ -83,6 +84,28 @@ let bundledFiles = [];
   log(`bundled ${b.files.length} scripts (${(b.rawBytes / 1048576).toFixed(2)} MB) into js/${b.fileName} (${(b.bytes / 1048576).toFixed(2)} MB) + source map`);
 }
 
+// --- 3b. The service worker (web only: js/swreg.js registers it over https) ------------------------
+// Cached at install: the page and what its first frame needs (the scripts, styles and the icon); the
+// rest is cached as it is used. The cache is named after the build, so a new build replaces it.
+{
+  let html = readFileSync(join(OUT, 'index.html'), 'utf8');
+  const shell = ['./', './index.html', ...[...html.matchAll(/<(?:script|link)[^>]+(?:src|href)="(\.\/[^"]+)"/g)].map(m => m[1]).filter(u => !/^\.\/(index\.html)?$/.test(u))];
+  const unique = [...new Set(shell)].filter(u => u === './' || existsSync(join(OUT, u.slice(2))));
+  // (the cache is named after every file the worker can serve, so any changed file means a new cache)
+  const all = [];
+  const walk = dir => { for (const e of readdirSync(dir, { withFileTypes: true })) { const p = join(dir, e.name); if (e.isDirectory()) walk(p); else if (!/\.map$/.test(e.name)) all.push(p); } };
+  walk(OUT);
+  const h = createHash('sha256');
+  all.sort().forEach(p => { h.update(relative(OUT, p)); h.update(readFileSync(p)); });
+  h.update(readFileSync(join(ROOT, 'scripts', 'sw-template.js')));
+  const version = h.digest('hex').slice(0, 10);
+  const sw = readFileSync(join(ROOT, 'scripts', 'sw-template.js'), 'utf8').replace('__KELO_VERSION__', version).replace('__KELO_SHELL__', JSON.stringify(unique));
+  writeFileSync(join(OUT, 'sw.js'), sw);
+  html = swap(html, '</head>', `  <meta name="kelo-sw" content="./sw.js" />\n</head>`, 'index.html');
+  writeFileSync(join(OUT, 'index.html'), html);
+  log(`service worker sw.js (build ${version}, ${unique.length} files cached at install)`);
+}
+
 // --- 4. shop.html: the same styles (its one script, js/shop.js, stays as it is) -----------------
 if (existsSync(join(OUT, 'shop.html'))) {
   const page = 'shop.html';
@@ -99,6 +122,30 @@ if (existsSync(join(OUT, 'shop.html'))) {
 // --- 5. Drop the separate copies of what is now in the bundle -----------------------------------
 // (shop.js, twtheme.js, native.js and js/vendor stay: other pages and builds use them)
 for (const f of bundledFiles) rmSync(join(OUT, f));
+
+// --- 6. The content manifest for the Windows app's game updates (desktop/content.js) ----------------
+// Every file the installer ships (the same filter as package.json "build.files": no source maps, README
+// or .nojekyll), with its SHA-256 and size; the build id; and the oldest app version (Electron shell)
+// that can run this content. The app downloads only files whose hash changed, and checks every one.
+{
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  const files = {};
+  const walk = dir => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, entry.name);
+      if (entry.isDirectory()) { walk(p); continue; }
+      const rel = relative(OUT, p).split(sep).join('/');
+      if (/\.map$/.test(rel) || rel === 'README.md' || rel === '.nojekyll' || rel === 'content-manifest.json') continue;
+      const data = readFileSync(p);
+      files[rel] = { sha256: createHash('sha256').update(data).digest('hex'), size: data.length };
+    }
+  };
+  walk(OUT);
+  const build = createHash('sha256').update(Object.keys(files).sort().map(k => `${k}:${files[k].sha256}`).join('\n')).digest('hex').slice(0, 16);
+  const manifest = { format: 'kelo1-content', build, builtAt: new Date().toISOString(), minShell: (pkg.kelo && pkg.kelo.minShell) || pkg.version, files };
+  writeFileSync(join(OUT, 'content-manifest.json'), JSON.stringify(manifest));
+  log(`content-manifest.json (build ${build}, ${Object.keys(files).length} files, app ${manifest.minShell} or newer)`);
+}
 
 // --- Done ---------------------------------------------------------------------------------------
 function folderSize(dir) {

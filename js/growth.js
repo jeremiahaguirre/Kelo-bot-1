@@ -88,8 +88,10 @@ async function catchUpOnGrowth() {
       const growth = await fetchGrowth();
       let summary = '';
       if (growth) {
+        // (entries flagged desktopUpdateNotice are for old Windows builds that can't update themselves:
+        // this code never shows them)
         const fresh = growth.entries
-          .filter(e => e && Number(e.at) > synced)
+          .filter(e => e && !e.desktopUpdateNotice && Number(e.at) > synced)
           .sort((a, b) => a.at - b.at)
           .slice(-MAX_DREAMS_PER_VISIT);
         fresh.forEach(mergeDream);

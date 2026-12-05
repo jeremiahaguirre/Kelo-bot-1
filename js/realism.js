@@ -303,17 +303,26 @@ function buildRealisticSky() {
 const ENV_PHOTOS = { day: 'assets/hdri/quarry_01_1k.hdr', dusk: 'assets/hdri/venice_sunset_1k.hdr', night: 'assets/hdri/moonless_golf_1k.hdr' };
 const envPhotoTextures = { day: null, dusk: null, night: null };
 
+// (loading: the photo the hour needs comes first; the other two follow a few seconds after it, so a first
+// visit downloads about 0.3 MB of sky before playing instead of 0.95 MB)
 function loadEnvironmentPhotos() {
       if (!THREE.HDRLoader) return;
       const loader = new THREE.HDRLoader().setDataType(THREE.HalfFloatType);
-      Object.entries(ENV_PHOTOS).forEach(([key, url]) => {
-        loader.load(url, tex => {
-          envPhotoTextures[key] = tex;
-          // Once all three are in, rebuild the lighting with them
-          if (Object.values(envPhotoTextures).every(Boolean)) { SKY_STATE.envKey = ''; updateEnvironment(); }
-        }, undefined, () => { /* the sky alone still lights the world */ });
-      });
+      const load = key => loader.load(ENV_PHOTOS[key], tex => {
+        envPhotoTextures[key] = tex;
+        // rebuild the lighting as soon as the photos the hour needs are in
+        SKY_STATE.envKey = ''; updateEnvironment();
+      }, undefined, () => { /* the sky alone still lights the world */ });
+      const s = SKY_STATE, first = s.night > 0.5 ? 'night' : s.dusk > 0.3 ? 'dusk' : 'day';
+      load(first);
+      setTimeout(() => Object.keys(ENV_PHOTOS).filter(k => k !== first).forEach(load), 5000);
     }
+// The photos the light needs right now (weight above nothing), and whether they are all loaded
+function envPhotosReady(s) {
+      const w = { day: s.day * (1 - s.dusk), dusk: s.dusk, night: s.night };
+      return Object.keys(w).every(k => w[k] < 0.002 || envPhotoTextures[k]) && Object.values(envPhotoTextures).some(Boolean);
+    }
+const envBlankPhoto = (() => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; })();
 
 function buildEnvScene() {
       envScene = new THREE.Scene();
@@ -350,7 +359,7 @@ function buildEnvScene() {
 function updateEnvironment() {
       if (!pmremGenerator || !skyEnvScene) return;
       const s = SKY_STATE;
-      const key = [s.day, s.dusk, s.night, s.sinElev].map(v => Math.round(v * 30)).join(',') + ',' + Math.round((s.overcast || 0) * 4) + '|' + Object.values(envPhotoTextures).every(Boolean);
+      const key = [s.day, s.dusk, s.night, s.sinElev].map(v => Math.round(v * 30)).join(',') + ',' + Math.round((s.overcast || 0) * 4) + '|' + Object.keys(envPhotoTextures).filter(k => envPhotoTextures[k]).join('+') + envPhotosReady(s);
       if (key === s.envKey) return;
       s.envKey = key;
       // The sky alone, for the lake's reflections (only when the light itself has changed)
@@ -363,13 +372,14 @@ function updateEnvironment() {
         if (seaMaterial) seaMaterial.envMap = skyEnvTarget.texture;
       }
       // The photos (blended) for everything else; until they load, the sky does the job
-      const havePhotos = envPhotoTextures.day && envPhotoTextures.dusk && envPhotoTextures.night;
+      const havePhotos = envPhotosReady(s);
       if (havePhotos) {
         if (!envScene) buildEnvScene();
         const u = envSphere.material.uniforms;
-        u.dayMap.value = envPhotoTextures.day;
-        u.duskMap.value = envPhotoTextures.dusk;
-        u.nightMap.value = envPhotoTextures.night;
+        // (a photo not loaded yet has no weight at this hour: a black stand-in)
+        u.dayMap.value = envPhotoTextures.day || envBlankPhoto;
+        u.duskMap.value = envPhotoTextures.dusk || envBlankPhoto;
+        u.nightMap.value = envPhotoTextures.night || envBlankPhoto;
         u.weights.value.set(s.day * (1 - s.dusk), s.dusk, s.night);
         // Measured: the photos' skies average about 1.16 (day), 0.82 (sunset) and 0.28 (night). These
         // gains make the sky light about a fifth of direct sun by day, and starlight dim at night.
@@ -600,7 +610,8 @@ function updateRealism(t, dt) {
         camForward.y = 0;
         if (camForward.lengthSq() < 1e-6) camForward.set(0, 0, -1);
         camForward.normalize();
-        skyColourToward(camForward.x * 0.995, 0.1, camForward.z * 0.995, skyScratch);
+        // (visual 2026: the sky a little above the horizon, a clearer blue than the white band right at it)
+        skyColourToward(camForward.x * 0.98, 0.2, camForward.z * 0.98, skyScratch);
         // Drawn straight out, fog is mixed into the finished (tone mapped, sRGB) picture, so it is the
         // sky's finished colour. With post-processing (High) it is mixed before OutputPass tone maps,
         // so it is the sky's colour before tone mapping.

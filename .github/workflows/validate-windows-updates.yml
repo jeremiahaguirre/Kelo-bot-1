@@ -1,0 +1,167 @@
+name: Validate Windows updater (no release)
+
+on:
+  push:
+    branches:
+      - agent/loading-validation
+    paths:
+      - '.github/workflows/validate-windows-updates.yml'
+      - 'desktop/**'
+      - 'scripts/validate-windows-updates.cjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'index.html'
+      - 'js/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-updater-validation
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out validation branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Check out historical 1.0.0 source
+        uses: actions/checkout@v4
+        with:
+          ref: dd96d9e96a4f475b3265bf3a7373ccdfe11095c1
+          path: legacy-100
+          fetch-depth: 1
+
+      - name: Check out the repository QA kit
+        uses: actions/checkout@v4
+        with:
+          ref: qa-tools
+          path: qa-tools
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Build the historical 1.0.0 installer
+        shell: pwsh
+        run: |
+          Push-Location (Join-Path $env:GITHUB_WORKSPACE 'legacy-100')
+          try {
+            npm install
+            if ($LASTEXITCODE -ne 0) { throw 'npm install failed for the historical 1.0.0 source' }
+            npm run dist:win
+            if ($LASTEXITCODE -ne 0) { throw 'Windows packaging failed for the historical 1.0.0 source' }
+          }
+          finally {
+            Pop-Location
+          }
+          $old = Join-Path $env:GITHUB_WORKSPACE 'legacy-100\dist\Kelo-1-World-Setup-1.0.0.exe'
+          if (-not (Test-Path -LiteralPath $old)) { throw "Historical installer not found: $old" }
+          $copy = Join-Path $env:RUNNER_TEMP 'Kelo-1-World-Setup-1.0.0.exe'
+          Copy-Item -LiteralPath $old -Destination $copy -Force
+          "KELO_OLD_INSTALLER=$copy" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Install current dependencies and build version 1.1.0
+        shell: pwsh
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'npm ci failed for the validation branch' }
+          npm run dist:win
+          if ($LASTEXITCODE -ne 0) { throw 'Windows packaging failed for version 1.1.0' }
+          $current = Join-Path $env:GITHUB_WORKSPACE 'dist\Kelo-1-World-Setup-1.1.0.exe'
+          if (-not (Test-Path -LiteralPath $current)) { throw "Current 1.1.0 installer not found: $current" }
+          $copy = Join-Path $env:RUNNER_TEMP 'Kelo-1-World-Setup-1.1.0.exe'
+          Copy-Item -LiteralPath $current -Destination $copy -Force
+          "KELO_CURRENT_INSTALLER=$copy" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build a temporary 1.1.1 updater feed (not published)
+        shell: pwsh
+        run: |
+          npm version 1.1.1 --no-git-tag-version --ignore-scripts
+          if ($LASTEXITCODE -ne 0) { throw 'Could not set the ephemeral 1.1.1 package version' }
+          npm run dist:win
+          if ($LASTEXITCODE -ne 0) { throw 'Windows packaging failed for ephemeral version 1.1.1' }
+
+          $feed = Join-Path $env:RUNNER_TEMP 'kelo-update-feed'
+          $site = Join-Path $env:RUNNER_TEMP 'kelo-built-site'
+          New-Item -ItemType Directory -Force -Path $feed | Out-Null
+          $installer = Join-Path $env:GITHUB_WORKSPACE 'dist\Kelo-1-World-Setup-1.1.1.exe'
+          $blockmap = "$installer.blockmap"
+          $latest = Join-Path $env:GITHUB_WORKSPACE 'dist\latest.yml'
+          foreach ($file in @($installer, $blockmap, $latest)) {
+            if (-not (Test-Path -LiteralPath $file)) { throw "Ephemeral update feed file missing: $file" }
+            Copy-Item -LiteralPath $file -Destination $feed -Force
+          }
+          if (Test-Path -LiteralPath $site) { Remove-Item -LiteralPath $site -Recurse -Force }
+          Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE '_site') -Destination $site -Recurse
+          "KELO_UPDATE_FEED_DIR=$feed" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "KELO_BUILT_SITE=$site" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "KELO_VALIDATION_OUT=$(Join-Path $env:RUNNER_TEMP 'kelo-validation-results')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Install Playwright for packaged app and QA runs
+        shell: pwsh
+        run: |
+          $pw = Join-Path $env:RUNNER_TEMP 'playwright'
+          npm install --prefix $pw playwright@1.56.1
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install the pinned Playwright test dependency' }
+          node (Join-Path $pw 'node_modules\playwright\cli.js') install chromium
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install Chromium for the regression harness' }
+          "NODE_PATH=$(Join-Path $pw 'node_modules')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Validate 1.0.0 upgrade, shell updater, and load-failure fallback
+        shell: pwsh
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          node scripts/validate-windows-updates.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'The packaged Windows updater validation failed; inspect validation-results.json and the step log' }
+
+      - name: Run required game regressions (one at a time)
+        shell: pwsh
+        run: |
+          $env:KELO_ROOT = $env:GITHUB_WORKSPACE
+          $qa = Join-Path $env:GITHUB_WORKSPACE 'qa-tools\qa'
+          $logDir = Join-Path $env:GITHUB_WORKSPACE 'qa-logs'
+          New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+          $scenarios = @('reload', 'chat', 'water', 'gear', 'haul', 'skills', 'printshop')
+          $port = 8765
+          Push-Location $qa
+          try {
+            foreach ($scenario in $scenarios) {
+              Write-Host "=== QA scenario: $scenario ==="
+              $env:PORT = [string]$port
+              $log = Join-Path $logDir "$scenario.log"
+              & node .\harness.js $scenario 2>&1 | Tee-Object -FilePath $log
+              $nodeExit = $LASTEXITCODE
+              if ($nodeExit -ne 0) { throw "QA scenario '$scenario' exited with code $nodeExit" }
+              if (-not (Select-String -Path $log -Pattern 'page errors:\s+none' -Quiet)) {
+                throw "QA scenario '$scenario' did not report 'page errors: none'"
+              }
+              $port++
+            }
+          }
+          finally {
+            Pop-Location
+          }
+
+      - name: Upload validation logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-updater-validation
+          path: |
+            ${{ runner.temp }}/kelo-validation-results/**
+            qa-tools/qa/shots/**
+            qa-logs/**
+          if-no-files-found: warn
+          retention-days: 14

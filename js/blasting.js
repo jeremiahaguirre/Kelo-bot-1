@@ -52,7 +52,7 @@ function blastEffect(p) {
       const dustMat = new THREE.MeshStandardMaterial({ color: 0x9c8b74, roughness: 1, transparent: true, opacity: 0.75, depthWrite: false });
       const puffs = [];
       for (let i = 0; i < (hvLow() ? 8 : 18); i++) {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), dustMat.clone());
+        const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), i === 0 ? dustMat : dustMat.clone());
         const a = Math.random() * Math.PI * 2, r = Math.random() * 2;
         m.position.set(Math.cos(a) * r, 0.6 + Math.random(), Math.sin(a) * r);
         m.userData.v = new THREE.Vector3(Math.cos(a) * (1 + Math.random() * 2), 2 + Math.random() * 3, Math.sin(a) * (1 + Math.random() * 2));
@@ -87,7 +87,16 @@ function blastFrame(now) {
         const gy = getAnalyticalGroundHeight(F.root.position.x + m.position.x, F.root.position.z + m.position.z) - F.root.position.y;
         if (m.position.y < gy + 0.1) { m.position.y = gy + 0.1; m.userData.v.set(0, 0, 0); }
       });
-      if (F.t > 7) { scene.remove(F.root); F.root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); blastFx = null; }
+      if (F.t > 7) {
+        scene.remove(F.root);
+        const mats = new Set();
+        F.root.traverse(o => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m));
+        });
+        mats.forEach(m => m.dispose());
+        blastFx = null;
+      }
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(blastFrame);
 
@@ -180,7 +189,7 @@ function blastRouteCheck(x, z, toX, toZ, w) {
         let rocky = false;
         for (const o of [-w / 2 - 0.8, 0, w / 2 + 0.8]) {
           const px = x + dx * d + dz * o, pz = z + dz * d - dx * o;
-          if (pz > 8.4 || offLimits(px, pz, 0.5)) return null;
+          if (offLimits(px, pz, 0.5)) return null;
           if (typeof worldObstacles !== 'undefined') for (const ob of worldObstacles) {
             if (obstacleProbe(ob, px, pz).d >= KELO_RADIUS + 0.18) continue;
             const t = treeObs.get(ob);

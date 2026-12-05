@@ -54,6 +54,7 @@ function renderAllUI() {
       if (typeof renderMemoryUI === 'function') renderMemoryUI();
       if (typeof renderHobbiesUI === 'function') renderHobbiesUI();
       if (typeof renderMiningUI === 'function') renderMiningUI();
+      if (typeof renderCompanionsUI === 'function') renderCompanionsUI();
     }
 
 // --- The Diary tab: a journal grouped by day, newest first, loaded a page at a time ---------------

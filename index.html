@@ -728,6 +728,19 @@
           </div>
           <p class="ui-note">Drag the ground to slide the map, right-drag or twist two fingers to turn, scroll or pinch to zoom, and WASD or the arrow keys to move. Double-click to fly somewhere; click the ground to send Kelo-1 there or ask what it is. <button type="button" data-explore-help class="underline text-amber-300 hover:text-amber-200">How to explore</button></p>
         </section>
+        <section id="companionsSection" class="ui-card hidden" aria-labelledby="companionsTitle">
+          <div class="ui-section-head">
+            <h3 id="companionsTitle" class="ui-section-title">Companions</h3>
+            <span id="companionsMeta" class="ui-section-meta"></span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnCompanionCall" type="button" class="ui-btn"><i class="ph-bold ph-hand-waving" data-hud-emoji="👋" aria-hidden="true"></i><span>Call</span></button>
+            <button id="btnCompanionPet" type="button" class="ui-btn"><i class="ph-bold ph-heart" data-hud-emoji="🐾" aria-hidden="true"></i><span>Pet</span></button>
+            <button id="btnCompanionFetch" type="button" class="ui-btn"><i class="ph-bold ph-baseball" data-hud-emoji="🎾" aria-hidden="true"></i><span>Fetch</span></button>
+            <button id="btnCompanionChat" type="button" class="ui-btn"><i class="ph-bold ph-chat-circle-dots" data-hud-emoji="💬" aria-hidden="true"></i><span>Chat</span></button>
+          </div>
+          <p id="companionsNote" class="ui-note"></p>
+        </section>
         <section id="skinsSection" class="ui-card" aria-labelledby="skinsTitle">
           <div class="ui-section-head">
             <h3 id="skinsTitle" class="ui-section-title">Skins</h3>

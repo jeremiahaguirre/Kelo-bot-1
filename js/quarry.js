@@ -21,6 +21,7 @@ const QUARRY_SHIFT_STEPS = [['drill', 'Drill the blast holes'], ['blast', 'Charg
 const QUARRY_SHIFT_T = 400;            // tonnes of shot rock from one blast
 const QUARRY_SPLIT = { aggregate: 0.5, gravel: 0.3, fines: 0.2 };
 const QUARRY_PRICE = { aggregate: 24, gravel: 18, fines: 12 };   // $ a tonne at the weighbridge
+const QUARRY_PRICES = QUARRY_PRICE;
 const QUARRY_BENCH_H = 7 * SITE.unitsPerMetre;   // 7 m benches
 const QUARRY_SHIFTS_PER_BENCH = 4;
 
@@ -113,21 +114,31 @@ function siteRefreshValley(box) {
     }
 
 // --- 3D: stakes, the crusher, screens and stackers, stockpiles, the office and weighbridge ------------
-let quarryGroup = null, quarryPiles = {}, quarryCrusherJaw = null, quarryDust = null;
+let quarryGroup = null, quarryPiles = {}, quarryCrusherJaw = null, quarryDust = null, quarryCrushing = false;
 function quarryMats() {
       if (quarryMats.m) return quarryMats.m;
       const std = (color, rough = 0.7, metal = 0.2) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
       quarryMats.m = { yellow: std(0xe0a526, 0.55, 0.35), steel: std(0x6b7280, 0.5, 0.6), dark: std(0x2a2d31, 0.6, 0.4), belt: std(0x1f2124, 0.9, 0.1),
         stake: std(0xf97316, 0.6, 0), cabin: std(0xc9ccd0, 0.7, 0.1), concrete: std(0x9ca3af, 0.9, 0), glass: std(0x9ec5e8, 0.15, 0.3),
+        topsoil: std(0x6b4f35, 0.95, 0),
         aggregate: std(0x8d877c, 0.95, 0), gravel: std(0xa39a8c, 0.95, 0), fines: std(0xb8ab94, 0.95, 0) };
       return quarryMats.m;
     }
 function quarryBuild3D() {
       if (typeof scene === 'undefined' || !scene) return;
       const Q = quarryState(), M = quarryMats(), PU = SITE.unitsPerMetre, S = SITE.quarry;
+      if (typeof worldObstacles !== 'undefined' && Array.isArray(worldObstacles)) {
+        const prevLen = worldObstacles.length;
+        worldObstacles = worldObstacles.filter(o => !o.quarry);
+        if (worldObstacles.length !== prevLen && typeof obstacleVersion !== 'undefined') obstacleVersion++;
+      }
       if (quarryGroup) { scene.remove(quarryGroup); quarryGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
       quarryGroup = new THREE.Group(); quarryGroup.name = 'quarry';
       quarryPiles = {};
+      quarryCrusherJaw = null;
+      quarryDust = null;
+      const quarryObs = [];
+      const addQObs = (o) => { if (o) quarryObs.push(o); };
       const gy = (x, z) => getAnalyticalGroundHeight(x, z);
       const box = (mat, w, h, d, x, y, z, label, ry = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; m.userData.plantLabel = label; quarryGroup.add(m); return m; };
       const cyl = (mat, r, h, x, y, z, label, rx = 0, rz = 0, r2 = r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r2, h, 14), mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = m.receiveShadow = true; m.userData.plantLabel = label; quarryGroup.add(m); return m; };
@@ -135,6 +146,18 @@ function quarryBuild3D() {
       if (Q.stage >= 1 && Q.stage < 5) for (let a = 0; a < 9; a++) {
         const x = QUARRY_MOUTH.x - 18 - a * 6, z = QUARRY_MOUTH.z - 30 + Math.sin(a) * 4;
         box(M.stake, 0.12, 1.6, 0.12, x, gy(x, z) + 0.8, z, 'Survey stake (bench line)');
+      }
+      // Stage 2+: stripped topsoil berm along the south-west edge of the yard
+      if (Q.stage >= 2) {
+        for (let i = 0; i < 3; i++) {
+          const bx = -248 + i * 9, bz = -164, by = gy(bx, bz);
+          const berm = new THREE.Mesh(new THREE.SphereGeometry(5.5 - i * 0.4, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.topsoil);
+          berm.scale.set(1.4, 0.45, 0.9);
+          berm.position.set(bx, by - 0.1, bz);
+          berm.castShadow = berm.receiveShadow = true;
+          berm.userData.plantLabel = 'Stripped topsoil berm';
+          quarryGroup.add(berm);
+        }
       }
       // Stage 4+: the crusher, the screen plant with three stackers, the office and the weighbridge
       if (Q.stage >= 4) {
@@ -149,8 +172,17 @@ function quarryBuild3D() {
           [-1, 1].forEach(sd => { part(new THREE.BoxGeometry(len, 0.5, 0.12), M.yellow, len / 2, -0.1, sd * (w / 2 + 0.1), label + ' (truss)'); });
           part(new THREE.CylinderGeometry(0.35, 0.35, w + 0.3, 12), M.dark, len, 0.05, 0, 'Head pulley').rotation.x = Math.PI / 2;
           quarryGroup.add(g);
-          const P = A.clone().lerp(B, 0.66), ground = gy(P.x, P.z);
-          [-1, 1].forEach(sd => { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, P.y - ground), M.steel); leg.position.set(P.x, (P.y + ground) / 2, P.z + sd * 1.2); leg.castShadow = true; quarryGroup.add(leg); });
+          const dx = B.x - A.x, dz = B.z - A.z, hLen = Math.hypot(dx, dz) || 1;
+          const px = -dz / hLen, pz = dx / hLen;
+          const P = A.clone().lerp(B, 0.66);
+          [-1, 1].forEach(sd => {
+            const lx = P.x + sd * px * 1.0, lz = P.z + sd * pz * 1.0;
+            const ground = gy(lx, lz), legH = Math.max(0.2, P.y - ground);
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, legH), M.steel);
+            leg.position.set(lx, ground + legH / 2, lz);
+            leg.castShadow = true;
+            quarryGroup.add(leg);
+          });
           return g;
         };
         // the mobile jaw crusher: tracks, chassis, a square feed hopper, the jaw box and its flywheels
@@ -161,6 +193,20 @@ function quarryBuild3D() {
         quarryCrusherJaw = box(M.steel, 2.4, 2.6, 2.6, C.x + 1.2, cyc + 3.4, C.z, 'Jaw crusher (crushing chamber)');
         [-1, 1].forEach(sd => cyl(M.dark, 1.3, 0.35, C.x + 1.6, cyc + 3.6, C.z + sd * 1.55, 'Crusher flywheel', Math.PI / 2));
         box(M.dark, 1.4, 1.6, 1.4, C.x + 3.4, cyc + 2.8, C.z, 'Diesel power pack');
+        if (typeof obstacleBox === 'function') addQObs(obstacleBox(C.x, C.z, 5.2, 2.8, { quarry: true, part: 'crusher' }));
+        // crushing dust puffs above the jaw crusher
+        quarryDust = new THREE.Group();
+        quarryDust.position.set(C.x + 1.2, cyc + 4.8, C.z);
+        for (let i = 0; i < 14; i++) {
+          const dMat = new THREE.MeshStandardMaterial({ color: 0xc2b8a3, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false });
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(0.55, 7, 6), dMat);
+          puff.userData.phase = i / 14;
+          puff.userData.ox = (Math.random() - 0.5) * 2.4;
+          puff.userData.oz = (Math.random() - 0.5) * 2.2;
+          quarryDust.add(puff);
+        }
+        quarryDust.visible = quarryCrushing;
+        quarryGroup.add(quarryDust);
         // the screen plant: an inclined three-deck screen on legs, its vibrator motor
         const Sc = S.screens, syc = gy(Sc.x, Sc.z);
         conv([C.x + 4, cyc + 1.2, C.z], [Sc.x - 2.6, syc + 5.6, Sc.z], 'Crusher product conveyor');
@@ -170,25 +216,45 @@ function quarryBuild3D() {
         quarryGroup.add(deck);
         cyl(M.dark, 0.45, 1.2, Sc.x + 1.2, syc + 7.4, Sc.z, 'Screen vibrator motor', Math.PI / 2);
         [[-2.6, -1.4], [2.6, -1.4], [-2.6, 1.4], [2.6, 1.4]].forEach(([dx, dz]) => box(M.steel, 0.3, 5.2 - dx * 0.25, 0.3, Sc.x + dx, syc + (5.2 - dx * 0.25) / 2, Sc.z + dz, 'Screen plant legs'));
-        // three radial stackers out to the stockpiles
-        S.stockpiles.forEach(p => {
+        if (typeof obstacleBox === 'function') addQObs(obstacleBox(Sc.x, Sc.z, 3.2, 2.0, { quarry: true, part: 'screens' }));
+        // three radial stackers out to the stockpiles (staggered origins so they don't overlap/clip the gravel pile)
+        S.stockpiles.forEach((p, idx) => {
           const py = gy(p.x, p.z);
-          conv([Sc.x - 1, syc + 3.2, Sc.z + 1], [p.x, py + 8.5, p.z], `Stacker conveyor to the ${p.id} pile`, 1.0);
+          const ox = Sc.x - 2.2 + idx * 1.8, oyS = syc + 3.6 - idx * 0.4, oz = Sc.z + 1.6 - idx * 1.6;
+          conv([ox, oyS, oz], [p.x, py + 8.5, p.z], `Stacker conveyor to the ${p.id} pile`, 1.0);
           const pile = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 18), M[p.id] || M.gravel);
           pile.position.set(p.x, py, p.z); pile.castShadow = pile.receiveShadow = true;
           pile.userData.plantLabel = `Stockpile: ${p.id === 'aggregate' ? '20 mm aggregate' : p.id}`;
           quarryGroup.add(pile); quarryPiles[p.id] = pile;
         });
-        // the site office and the weighbridge
+        // the site office (with door and trim) and the locked explosives magazine
         const O = S.office, oy = gy(O.x, O.z);
-        box(M.cabin, 6 * PU / 1.6 * 1.6, 2.6 * PU, 2.6 * PU, O.x, oy + 1.3 * PU, O.z, 'Quarry site office');
-        box(M.glass, 3, 1.2 * PU, 0.08, O.x, oy + 1.6 * PU, O.z + 1.3 * PU + 0.05, 'Site office window');
+        box(M.cabin, 6 * PU, 2.6 * PU, 2.6 * PU, O.x, oy + 1.3 * PU, O.z, 'Quarry site office');
+        box(M.dark, 6.2 * PU, 0.22, 2.8 * PU, O.x, oy + 2.6 * PU + 0.08, O.z, 'Site office roof trim');
+        box(M.dark, 6.1 * PU, 0.18, 2.7 * PU, O.x, oy + 0.09, O.z, 'Site office plinth');
+        box(M.dark, 1.0 * PU, 2.0 * PU, 0.1, O.x - 1.6 * PU, oy + 1.0 * PU, O.z + 1.3 * PU + 0.05, 'Site office door');
+        box(M.steel, 0.16, 0.16, 0.12, O.x - 1.25 * PU, oy + 1.0 * PU, O.z + 1.3 * PU + 0.08, 'Site office door handle');
+        box(M.glass, 2.8, 1.15 * PU, 0.08, O.x + 0.9 * PU, oy + 1.55 * PU, O.z + 1.3 * PU + 0.05, 'Site office window');
+        box(M.dark, 3.0, 0.12, 0.1, O.x + 0.9 * PU, oy + 1.55 * PU - 0.6 * PU, O.z + 1.3 * PU + 0.06, 'Site office window sill');
+        if (typeof obstacleBox === 'function') addQObs(obstacleBox(O.x, O.z, 3.0 * PU + 0.2, 1.3 * PU + 0.2, { quarry: true, part: 'office', door: { x: O.x - 1.6 * PU, z: O.z + 1.3 * PU + 1.2 } }));
+        // locked explosives magazine box
+        const mx = O.x + 8, mz = O.z - 8, my = gy(mx, mz);
+        box(M.dark, 2.2, 1.4, 1.6, mx, my + 0.7, mz, 'Locked explosives magazine');
+        box(M.stake, 2.24, 0.18, 1.64, mx, my + 1.25, mz, 'Explosives magazine hazard stripe');
+        box(M.yellow, 0.22, 0.28, 0.14, mx, my + 0.85, mz + 0.82, 'Explosives magazine padlock');
+        if (typeof obstacleBox === 'function') addQObs(obstacleBox(mx, mz, 1.2, 0.9, { quarry: true, part: 'explosives magazine' }));
+        // the weighbridge (aligned north-south with quarry_road)
         const W = S.weighbridge, wy = gy(W.x, W.z);
-        box(M.concrete, 30, 0.3, 6, W.x, wy + 0.1, W.z, 'Quarry weighbridge (18 m, 60 t)', Math.PI / 2 * 0);
-        box(M.steel, 28.8, 0.1, 4.8, W.x, wy + 0.3, W.z, 'Weighbridge deck');
+        box(M.concrete, 30, 0.3, 6, W.x, wy + 0.1, W.z, 'Quarry weighbridge (18 m, 60 t)', Math.PI / 2);
+        box(M.steel, 28.8, 0.1, 4.8, W.x, wy + 0.3, W.z, 'Weighbridge deck', Math.PI / 2);
+        if (typeof obstacleBox === 'function') addQObs(obstacleBox(W.x, W.z, 15, 3, { rot: Math.PI / 2, quarry: true, part: 'weighbridge' }));
         const sign = typeof makeSignMesh === 'function' ? makeSignMesh('KELO-1 STONE QUARRY', { bg: '#78350f', fg: '#ffffff', width: 7, height: 1.2 }) : null;
         if (sign) { sign.position.set(W.x - 10, wy + 4.2, W.z + 5); quarryGroup.add(sign); }
         quarryShowStock();
+      }
+      if (quarryObs.length) {
+        if (typeof addObstacle === 'function') addObstacle(quarryObs);
+        else if (typeof worldObstacles !== 'undefined' && Array.isArray(worldObstacles)) worldObstacles.push(...quarryObs);
       }
       scene.add(quarryGroup);
     }
@@ -204,6 +270,25 @@ function quarryShowStock() {
         m.visible = t > 1;
       });
     }
+if (typeof window !== 'undefined') window.quarryShowStock = quarryShowStock;
+function quarryFrame(now) {
+      if (quarryCrushing) {
+        if (quarryCrusherJaw) quarryCrusherJaw.rotation.z = Math.sin(now * 0.025) * 0.08;
+        if (quarryDust) {
+          quarryDust.visible = true;
+          quarryDust.children.forEach(p => {
+            const u = (now * 0.00055 + p.userData.phase) % 1;
+            p.position.set(p.userData.ox * (0.6 + u * 0.9), u * 5.2, p.userData.oz * (0.6 + u * 0.9));
+            p.scale.setScalar(0.6 + u * 2.2);
+            if (p.material) p.material.opacity = 0.55 * (1 - u);
+          });
+        }
+      } else {
+        if (quarryCrusherJaw && quarryCrusherJaw.rotation.z !== 0) quarryCrusherJaw.rotation.z = 0;
+        if (quarryDust && quarryDust.visible) quarryDust.visible = false;
+      }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(quarryFrame);
 function quarryRefresh() {
       siteRefreshValley({ minX: SITE.quarry.minX - 10, maxX: SITE.quarry.maxX + 10, minZ: SITE.quarry.minZ - 10, maxZ: SITE.quarry.maxZ + 10 });
       quarryBuild3D();
@@ -211,6 +296,23 @@ function quarryRefresh() {
 
 // --- Doing the work ---------------------------------------------------------------------------------
 let quarryBusy = null;
+let quarryJobActive = false;
+function quarryConsumeExplosive() {
+      const re = GROUND_JOBS.quarrying.materials[0].re;
+      if (Array.isArray(state.belongings)) {
+        const i = state.belongings.findIndex(b => b && re.test(b.name || ''));
+        if (i >= 0) { state.belongings.splice(i, 1); return true; }
+      }
+      if (Array.isArray(state.toolInventory)) {
+        const i = state.toolInventory.findIndex(n => re.test(n || ''));
+        if (i >= 0) { state.toolInventory.splice(i, 1); return true; }
+      }
+      if (Array.isArray(state.toys)) {
+        const i = state.toys.findIndex(t => t && re.test(t.name || ''));
+        if (i >= 0) { state.toys.splice(i, 1); return true; }
+      }
+      return false;
+    }
 function quarryNote(title, emoji, text) {
       const Q = quarryState();
       Q.log.unshift({ at: Date.now(), title });
@@ -263,7 +365,7 @@ async function quarryRunPlan(t) {
         agendaStep(t.id, 2, 'Everything is here: the drill, the explosives box, the excavator, the dump truck, the crusher and the screens.');
         return true;
       }
-      quarryBusy = t.id; state.isPracticing = true;
+      quarryBusy = t.id; state.isPracticing = true; quarryJobActive = true;
       try {
         if (key === 'survey') {
           if (!(await quarryWorkAt({ x: QUARRY_MOUTH.x - 20, z: QUARRY_MOUTH.z - 26 }, 9000, 'measuring', 'Surveying the quarry benches'))) return 'stuck';
@@ -298,12 +400,17 @@ async function quarryRunPlan(t) {
         }
         if (key === 'produce') {
           const r = await quarryShift();
-          if (r !== true) return r;
-          Q.stage = 5; quarryRefresh();
-          agendaDone(t.id, 'My quarry is open: the first blast is crushed and on the stockpiles.');
-          return true;
+          if (r === true) {
+            Q.stage = 5; quarryRefresh();
+            agendaDone(t.id, 'My quarry is open: the first blast is crushed and on the stockpiles.');
+            return true;
+          }
+          if (r === 'no explosives') { agendaWait(t.id, { type: 'supply', label: 'a box of blasting explosives (dynamite)', items: [GROUND_JOBS.quarrying.materials[0].re.source] }); return 'waiting'; }
+          if (r === 'stuck') { agendaWait(t.id, { type: 'owner', label: 'a clear path to the quarry' }); return 'waiting'; }
+          if (r === 'broken') { agendaWait(t.id, { type: 'machine', label: 'the quarry excavator and dump truck to be fuelled and ready' }); return 'waiting'; }
+          return r;
         }
-      } finally { quarryBusy = null; state.isPracticing = false; }
+      } finally { quarryBusy = null; state.isPracticing = false; quarryJobActive = false; }
       return false;
     }
 
@@ -314,30 +421,72 @@ async function quarryShift() {
       const face = { x: QUARRY_MOUTH.x - quarryReach(Q) * 0.7, z: QUARRY_MOUTH.z - quarryReach(Q) * 0.7 };
       // 1. drill a row of holes behind the face
       if (!(await quarryWorkAt({ x: face.x - 3, z: face.z - 3 }, 9000, 'digging', 'Drilling the blast holes'))) return 'stuck';
-      // 2. charge them and fire from well back
-      await quarryWorkAt({ x: face.x - 2, z: face.z - 2 }, 5000, 'crouching', 'Charging the holes');
-      await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, 2500, 'normal', 'Clearing the quarry for the blast');
-      state.speechBubble = 'Fire in the hole! Three... two... one...';
-      renderAllUI();
-      quarryBlastFx(face);
-      await new Promise(r => setTimeout(r, 4000));
+      // 2. charge them and fire from well back (real blastRock when available, consuming 1 explosives unit)
+      let blasted = false;
+      if (typeof blastRock === 'function') {
+        if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, 1500, 'normal', 'Fetching explosives from the magazine'))) return 'stuck';
+        const res = await blastRock(face, { r: 4.5 });
+        if (res && res.ok) { quarryConsumeExplosive(); blasted = true; }
+      }
+      if (!blasted) {
+        if (!(await quarryWorkAt({ x: face.x - 2, z: face.z - 2 }, 5000, 'crouching', 'Charging the holes'))) return 'stuck';
+        if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, 2500, 'normal', 'Clearing the quarry for the blast'))) return 'stuck';
+        state.speechBubble = 'Fire in the hole! Three... two... one...';
+        renderAllUI();
+        quarryConsumeExplosive();
+        quarryBlastFx(face);
+        await new Promise(r => setTimeout(r, 4000));
+      }
       // 3. load the shot rock with the excavator, 4. haul it to the crusher in the dump truck
       const ex = quarryMachine(QUARRY_EXCAVATOR_RE), tr = quarryMachine(QUARRY_TRUCK_RE);
-      const faceSpot = { x: face.x + 4, z: face.z + 4 }, crushSpot = { x: S.crusher.x - 8, z: S.crusher.z };
+      const faceSpot = { x: face.x + 4, z: face.z + 4 }, loadSpot = { x: face.x + 9, z: face.z + 6 }, crushSpot = { x: S.crusher.x - 8, z: S.crusher.z };
       if (ex && typeof driveVehicle === 'function') {
         if ((await driveVehicle(ex, faceSpot, 'Driving the excavator to load the shot rock')) === false) return 'broken';
-        await new Promise(r => setTimeout(r, 8000));
       } else if (ex && typeof farmBoard === 'function') {
-        await farmBoard(ex); await farmGo(faceSpot, 300000); await new Promise(r => setTimeout(r, 8000)); farmUnboard(ex);
+        await farmBoard(ex); await farmGo(faceSpot, 300000);
+      }
+      if (tr && typeof driveVehicle === 'function') {
+        if ((await driveVehicle(tr, loadSpot, 'Bringing the dump truck to the face')) === false) return 'broken';
+      } else if (tr && typeof farmBoard === 'function') {
+        await farmBoard(tr); await farmGo(loadSpot, 300000); farmUnboard(tr);
+      }
+      if (ex) {
+        const exMesh = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[ex.id] : null;
+        if (exMesh && exMesh.userData.house && typeof excavatorCycle === 'function') {
+          const tm = typeof vehicleMeshes !== 'undefined' && tr ? vehicleMeshes[tr.id] : null;
+          for (let i = 0; i < 3; i++) {
+            await excavatorCycle(ex, face, tr ? { x: tm ? tm.position.x : tr.x, z: tm ? tm.position.z : tr.z, truck: tr } : faceSpot, 0.5, true);
+            if (tr) { tr.load = (tr.load || 0) + 1; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
+          }
+          exMesh.userData.house.rotation.y = 0;
+          if (exMesh.userData.boom) exMesh.userData.boom.rotation.z = 0.75;
+        } else {
+          await new Promise(r => setTimeout(r, 8000));
+          if (tr) { tr.load = (tr.load || 0) + 3; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
+        }
+        if (typeof driveVehicle !== 'function' && typeof farmUnboard === 'function') farmUnboard(ex);
       }
       if (tr && typeof driveVehicle === 'function') {
         if ((await driveVehicle(tr, crushSpot, 'Hauling the shot rock to the crusher')) === false) return 'broken';
-        await new Promise(r => setTimeout(r, 3000));
+        if (typeof truckTip === 'function') await truckTip(tr, 2.4, { noPile: true });
+        else await new Promise(r => setTimeout(r, 3000));
+        tr.load = 0;
+        if (typeof renderVehicles3D === 'function') renderVehicles3D();
       } else if (tr && typeof farmBoard === 'function') {
-        await farmBoard(tr); await farmGo(crushSpot, 300000); await new Promise(r => setTimeout(r, 3000)); farmUnboard(tr);
+        await farmBoard(tr); await farmGo(crushSpot, 300000);
+        if (typeof truckTip === 'function') await truckTip(tr, 2.4, { noPile: true });
+        else await new Promise(r => setTimeout(r, 3000));
+        tr.load = 0;
+        if (typeof renderVehicles3D === 'function') renderVehicles3D();
+        farmUnboard(tr);
       }
       // 5. crush and screen it
-      await quarryWorkAt({ x: S.crusher.x + 4, z: S.crusher.z + 6 }, 8000, 'working', 'Crushing and screening');
+      quarryCrushing = true;
+      try {
+        if (!(await quarryWorkAt({ x: S.crusher.x + 4, z: S.crusher.z + 6 }, 8000, 'working', 'Crushing and screening'))) return 'stuck';
+      } finally {
+        quarryCrushing = false;
+      }
       const made = {};
       Object.entries(QUARRY_SPLIT).forEach(([k, f]) => { made[k] = Math.round(QUARRY_SHIFT_T * f); Q.stock[k] += made[k]; });
       Q.shifts++; Q.face++;
@@ -397,13 +546,16 @@ function quarryShiftCheck() {
     }
 async function quarryRunShift(t) {
       if (typeof laIsAway === 'function' && laIsAway()) return false;
-      if (quarryBusy || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
-      quarryBusy = t.id; state.isPracticing = true;
+      if (quarryBusy || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || state.isCollectingMail) return false;
+      quarryBusy = t.id; state.isPracticing = true; quarryJobActive = true;
       try {
         const r = await quarryShift();
-        if (r === true) agendaDone(t.id, 'Shift done: the piles are full again.');
+        if (r === true) { agendaDone(t.id, 'Shift done: the piles are full again.'); return true; }
+        if (r === 'no explosives') { agendaWait(t.id, { type: 'supply', label: 'a box of blasting explosives (dynamite)', items: [GROUND_JOBS.quarrying.materials[0].re.source] }); return 'waiting'; }
+        if (r === 'stuck') { agendaWait(t.id, { type: 'owner', label: 'a clear path to the quarry' }); return 'waiting'; }
+        if (r === 'broken') { agendaWait(t.id, { type: 'machine', label: 'the quarry excavator and dump truck to be fuelled and ready' }); return 'waiting'; }
         return r;
-      } finally { quarryBusy = null; state.isPracticing = false; }
+      } finally { quarryBusy = null; state.isPracticing = false; quarryJobActive = false; }
     }
 
 // --- Starting it, the agenda and his long goals --------------------------------------------------------
@@ -458,3 +610,7 @@ function quarrySummaryForAI() {
       if (Q.stage === 0 && !agendaGet('quarry:main')) return 'no quarry yet (the north-west foothills are solid rock: you could open a stone quarry there for your plants)';
       return `quarry ${QUARRY_STAGES[Math.min(5, Q.stage)]}, ${Q.benches} bench(es), ${Q.shifts} shift(s); stockpiles ${Math.round(Q.stock.aggregate)} t aggregate, ${Math.round(Q.stock.gravel)} t gravel, ${Math.round(Q.stock.fines)} t fines; ${Math.round(Q.sold)} t sold for $${Math.round(Q.earnings).toLocaleString()}`;
     }
+if (typeof agendaSummaryForAI === 'function') {
+  const quarryOrigAgendaSummary = agendaSummaryForAI;
+  agendaSummaryForAI = function () { const s = quarryOrigAgendaSummary(); return `${s}${s ? '\n' : ''}YOUR QUARRY: ${quarrySummaryForAI()}`; };
+}

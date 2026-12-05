@@ -143,7 +143,7 @@ function talkWatchActions() {
         const original = answerUseRequest;
         answerUseRequest = function (ask, visitor) {
           const result = original.apply(this, arguments);
-          if (ask && ask.candidate && !ask.missing) talkAddAction(talkCap(ask.candidate.label), 'queued', { key: ask.candidate.key, for: visitor });
+          if (ask && ask.candidate && ask.candidate.label && !ask.missing) talkAddAction(talkCap(ask.candidate.label), 'queued', { key: ask.candidate.key, for: visitor });
           return result;
         };
       }

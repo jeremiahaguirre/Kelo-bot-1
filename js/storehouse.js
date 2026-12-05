@@ -15,16 +15,25 @@ const SHELF_SLOT = 0.68;
 // The room a thing has in its shelf slot (world units): the slot's width, the clear height under the
 // next shelf and the plank's depth. A thing bigger than that is shown smaller; long things lie across.
 const SHELF_FIT = { w: 1.0, h: 0.74, d: 0.72 };
-// The stairwell down to the basements, in the middle of the floor (local to the Storehouse).
-// The spiral stairs themselves and the rooms below are built in js/basements.js while he uses them.
-const STOREHOUSE_HATCH_LOCAL = { x: 0, z: 0.55 };
+// AS/RS layout in model units (local to the Storehouse).
+const STOREHOUSE_LIFT_LOCAL = { x: 0.35, z: -0.35, w: 0.86, d: 0.86 };
+const STOREHOUSE_CONVEYOR_LOCAL = { x: 0.35, z: 0.45, y: 0.62, w: 0.64, len: 0.96, intakeZ: 0.82, shaftZ: -0.35 };
+const STOREHOUSE_KIOSK_LOCAL = { x: -1.15, z: 0.35, screenY: 0.96, screenZ: 0.48 };
+const STOREHOUSE_HATCH_LOCAL = { x: STOREHOUSE_LIFT_LOCAL.x, z: STOREHOUSE_LIFT_LOCAL.z };
 const STOREHOUSE_OUTSIDE_Z = 2.75; // where he waits at the doorway (model units, in front of the open front)
-const STAIRWELL_R = 0.8;          // the round shaft in each floor the glass elevator rides through
+const STAIRWELL_R = 0.8;          // the round shaft in each floor the glass elevator rides through (used by Museum)
 const BASEMENT_LEVEL_DEPTH = 3.4; // floor to floor, tall enough for him to stand up in
 
 let storehouseGroup = null;
 let shelfItemsGroup = null;
 let overflowGroup = null;
+let asrsDynamicGroup = null;
+let storehouseLiftPlatform = null;
+let asrsTransitGroup = null;
+let storehouseLedMeshes = [];
+let storehouseKioskCanvas = null;
+let storehouseKioskCtx = null;
+let storehouseKioskTex = null;
 let shelfSlots = [];
 let shelfRenderKey = null;
 let storeHoverTag = null;
@@ -165,7 +174,7 @@ function buildStorehouse3D() {
       const rackOrange = new THREE.MeshStandardMaterial({ color: 0xe0631c, roughness: 0.45, metalness: 0.3 });
       const lineYellow = new THREE.MeshStandardMaterial({ color: 0xf2c418, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 });
 
-      const floor = new THREE.Mesh(floorWithStairwell(w, d, 0.15, STOREHOUSE_HATCH_LOCAL), woodFloor);
+      const floor = new THREE.Mesh(floorWithRectHole(w, d, 0.15, STOREHOUSE_LIFT_LOCAL), woodFloor);
       floor.receiveShadow = true;
       const back = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, 0.15), barnRed);
       back.position.set(0, wallH / 2, -d / 2);
@@ -278,31 +287,13 @@ function buildStorehouse3D() {
           storehouseGroup.add(hang);
         });
       });
-      // Pallets of boxed stock in the front corners, out of the walkway
-      const pallet = new THREE.MeshStandardMaterial({ color: 0xb08a5a, roughness: 0.85 });
-      const carton = new THREE.MeshStandardMaterial({ color: 0xc49a66, roughness: 0.9 });
-      const wrap = new THREE.MeshStandardMaterial({ color: 0xdfe6ec, roughness: 0.25, transparent: true, opacity: 0.35 });
-      [-1, 1].forEach(sx => {
-        const px = sx * (w / 2 - 0.55), pz = d / 2 - 0.45;
-        [0.03, 0.09].forEach(y => { const deck = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.025, 0.55), pallet); deck.position.set(px, 0.15 + y, pz); storehouseGroup.add(deck); });
-        [-0.28, 0, 0.28].forEach(ox => { const blk = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.55), pallet); blk.position.set(px + ox, 0.21, pz); storehouseGroup.add(blk); });
-        const rows = sx < 0 ? 2 : 3;
-        for (let r = 0; r < rows; r++) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
-          const box = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.25), carton);
-          box.position.set(px - 0.17 + i * 0.34, 0.37 + r * 0.225, pz - 0.13 + j * 0.27);
-          box.castShadow = true;
-          storehouseGroup.add(box);
-        }
-        const film = new THREE.Mesh(new THREE.BoxGeometry(0.7, rows * 0.225 + 0.02, 0.56), wrap);
-        film.position.set(px, 0.26 + rows * 0.225 / 2, pz);
-        storehouseGroup.add(film);
-      });
-      // a walkway marked in from the doorway
-      [-1.0, 1.0].forEach(x => {
-        const l = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 1.6), lineYellow);
-        l.rotation.x = -Math.PI / 2; l.position.set(x, 0.158, d / 2 - 0.9);
-        storehouseGroup.add(l);
-      });
+      // AS/RS Automated Lift Shaft, Delivery Conveyor Table, and Digital Lookup Kiosk
+      asrsDynamicGroup = new THREE.Group();
+      asrsTransitGroup = new THREE.Group();
+      storehouseLedMeshes = [];
+      buildStorehouseASRS(storehouseGroup, asrsDynamicGroup, lineYellow);
+      asrsDynamicGroup.add(asrsTransitGroup);
+      storehouseGroup.add(asrsDynamicGroup);
 
       // Details at the house's level (js/materials.js kit): a stone base, corner boards, a barn-door
       // track with its hangers, a lamp over the doorway, fascia and gutters, side windows
@@ -322,16 +313,14 @@ function buildStorehouse3D() {
         ['left', 'right'].forEach(side => { const f = bldFace(storehouseGroup, side, w, d); bldWindow(f, 0, 2.05, 0.7, 0.45, { frame: trim }); });
         bldEaves(storehouseGroup, w, d, wallH - 0.05, { overhang: 0.22, fascia: trim, fasciaH: 0.12, gutterSides: [1, -1] });
       }
-      const hatch = buildBasementHatch(STOREHOUSE_HATCH_LOCAL, 0.15, Math.PI);
-      storehouseGroup.add(hatch);
       shelfItemsGroup = new THREE.Group();
       overflowGroup = new THREE.Group();
       storehouseGroup.add(shelfItemsGroup, overflowGroup);
       // Real board siding, painted trim and a steel roof (js/materials.js)
       if (typeof dressBuilding === 'function') dressBuilding(storehouseGroup, [[barnRed, 'siding', 2], [trim, 'paintedwood'], [roofMat, 'metalroof', 2], [woodFloor, 'concretefloor', 2]]);
       scene.add(storehouseGroup);
-      // Static parts joined per material (the shelves' contents, the roof, the hatch and the sign stay apart)
-      if (typeof bldFinish === 'function') bldFinish(storehouseGroup, () => [shelfItemsGroup, overflowGroup, roof, hatch, sign]);
+      // Static parts joined per material (the shelves' contents, the roof, AS/RS dynamic parts and the sign stay apart)
+      if (typeof bldFinish === 'function') bldFinish(storehouseGroup, () => [shelfItemsGroup, overflowGroup, asrsDynamicGroup, roof, sign]);
       // Its walls (going in and out is the indoor trip's job, js/basements.js); he waits at the doorway
       addObstacle(obstacleBox(cx, cz, (w / 2 + 0.08) * S, (d / 2 + 0.08) * S, { placeR: 3.0 * S, building: 'storehouse', door: { x: cx - 0.75 * S, z: cz + STOREHOUSE_OUTSIDE_Z * S } }));
       renderStorehouseShelves3D();
@@ -360,7 +349,258 @@ function storeRackLabels(letter, level, slots, length) {
       return m;
     }
 
-// A floor slab (sitting on y = 0, `thick` high) with the round stairwell hole cut through it
+// A floor slab (sitting on y = 0, `thick` high) with a rectangular AS/RS lift shaft hole
+function floorWithRectHole(w, d, thick, hole) {
+      const shape = new THREE.Shape([
+        new THREE.Vector2(-w / 2, -d / 2), new THREE.Vector2(w / 2, -d / 2), new THREE.Vector2(w / 2, d / 2), new THREE.Vector2(-w / 2, d / 2)
+      ]);
+      const hw = hole.w / 2, hd = hole.d / 2, hx = hole.x, hz = -hole.z;
+      const rect = new THREE.Path([
+        new THREE.Vector2(hx - hw, hz - hd),
+        new THREE.Vector2(hx - hw, hz + hd),
+        new THREE.Vector2(hx + hw, hz + hd),
+        new THREE.Vector2(hx + hw, hz - hd)
+      ]);
+      shape.holes.push(rect);
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false });
+      geo.rotateX(-Math.PI / 2);
+      return geo;
+    }
+
+// Build the AS/RS Lift Shaft, Delivery Conveyor Table, Moving Lift Platform, and Digital Lookup Kiosk
+function buildStorehouseASRS(staticParent, dynParent, lineYellow) {
+      const L = STOREHOUSE_LIFT_LOCAL, C = STOREHOUSE_CONVEYOR_LOCAL, K = STOREHOUSE_KIOSK_LOCAL;
+      const darkSteel = new THREE.MeshStandardMaterial({ color: 0x26303d, roughness: 0.4, metalness: 0.75 });
+      const brushedSteel = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.32, metalness: 0.85 });
+      const rollerMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.28, metalness: 0.88 });
+      const shaftWallMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7, metalness: 0.4 });
+      const ledMat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.5, roughness: 0.25 });
+
+      // 1. Illuminated Lift Shaft (curb, corner guide columns, vault floor, LED strips)
+      const shaftDepth = 1.9;
+      const vaultFloor = new THREE.Mesh(new THREE.BoxGeometry(L.w + 0.08, 0.08, L.d + 0.08), shaftWallMat);
+      vaultFloor.position.set(L.x, -1.78, L.z);
+      staticParent.add(vaultFloor);
+      // Back & side shaft skirts below floor level
+      const backSkirt = new THREE.Mesh(new THREE.BoxGeometry(L.w + 0.08, shaftDepth, 0.05), shaftWallMat);
+      backSkirt.position.set(L.x, 0.15 - shaftDepth / 2, L.z - L.d / 2 - 0.025);
+      staticParent.add(backSkirt);
+      [-1, 1].forEach(sx => {
+        const sideSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.05, shaftDepth, L.d + 0.08), shaftWallMat);
+        sideSkirt.position.set(L.x + sx * (L.w / 2 + 0.025), 0.15 - shaftDepth / 2, L.z);
+        staticParent.add(sideSkirt);
+        // Vertical corner guide columns from vault floor up to conveyor height
+        [-1, 1].forEach(sz => {
+          const col = new THREE.Mesh(new THREE.BoxGeometry(0.055, shaftDepth + 0.55, 0.055), darkSteel);
+          col.position.set(L.x + sx * (L.w / 2 - 0.02), 0.15 - shaftDepth / 2 + 0.27, L.z + sz * (L.d / 2 - 0.02));
+          staticParent.add(col);
+        });
+        // Vertical cyan LED strip inside shaft
+        const vLed = new THREE.Mesh(new THREE.BoxGeometry(0.02, shaftDepth - 0.1, 0.02), ledMat.clone());
+        vLed.position.set(L.x + sx * (L.w / 2 - 0.05), 0.15 - shaftDepth / 2, L.z - L.d / 2 + 0.05);
+        dynParent.add(vLed);
+        storehouseLedMeshes.push(vLed);
+      });
+      // Safety yellow floor border around lift shaft
+      const curbT = 0.04;
+      [
+        [L.x, L.z - L.d / 2 - 0.03, L.w + 0.12, curbT],
+        [L.x - L.w / 2 - 0.03, L.z, curbT, L.d + 0.08],
+        [L.x + L.w / 2 + 0.03, L.z, curbT, L.d + 0.08]
+      ].forEach(([x, z, bw, bd]) => {
+        const mark = new THREE.Mesh(new THREE.PlaneGeometry(bw, bd), lineYellow);
+        mark.rotation.x = -Math.PI / 2;
+        mark.position.set(x, 0.158, z);
+        staticParent.add(mark);
+      });
+
+      // 2. Moving Lift Platform (`storehouseLiftPlatform`)
+      storehouseLiftPlatform = new THREE.Group();
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(L.w - 0.14, 0.055, L.d - 0.14), darkSteel);
+      deck.position.y = -0.028;
+      storehouseLiftPlatform.add(deck);
+      [-1, 1].forEach(sx => {
+        const trimLed = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.04, L.d - 0.14), ledMat.clone());
+        trimLed.position.set(sx * ((L.w - 0.14) / 2 - 0.01), -0.025, 0);
+        storehouseLiftPlatform.add(trimLed);
+        storehouseLedMeshes.push(trimLed);
+      });
+      for (let r = -2; r <= 2; r++) {
+        const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, L.w - 0.24, 10), rollerMat);
+        roller.rotation.z = Math.PI / 2;
+        roller.position.set(0, 0.012, r * 0.12);
+        storehouseLiftPlatform.add(roller);
+      }
+      storehouseLiftPlatform.position.set(L.x, C.y, L.z);
+      dynParent.add(storehouseLiftPlatform);
+
+      // 3. Delivery Conveyor Table (`STOREHOUSE_CONVEYOR_LOCAL`)
+      const convStartZ = L.z + L.d / 2 - 0.02;
+      const convEndZ = C.intakeZ + 0.14;
+      const convLen = convEndZ - convStartZ;
+      const convMidZ = (convStartZ + convEndZ) / 2;
+      // Legs
+      [-1, 1].forEach(sx => {
+        [convStartZ + 0.08, convEndZ - 0.08].forEach(lz => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, C.y - 0.15, 0.05), darkSteel);
+          leg.position.set(C.x + sx * (C.w / 2 - 0.04), 0.15 + (C.y - 0.15) / 2, lz);
+          staticParent.add(leg);
+        });
+        // Side frame & guide rail
+        const sideBeam = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.07, convLen), darkSteel);
+        sideBeam.position.set(C.x + sx * (C.w / 2), C.y - 0.02, convMidZ);
+        staticParent.add(sideBeam);
+        const guideRail = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.045, convLen - 0.06), brushedSteel);
+        guideRail.position.set(C.x + sx * (C.w / 2 - 0.015), C.y + 0.055, convMidZ);
+        staticParent.add(guideRail);
+        // Side LED status strip
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.022, convLen - 0.06), ledMat.clone());
+        strip.position.set(C.x + sx * (C.w / 2 + 0.025), C.y - 0.015, convMidZ);
+        dynParent.add(strip);
+        storehouseLedMeshes.push(strip);
+      });
+      // Conveyor rollers
+      const numRollers = 9;
+      for (let i = 0; i < numRollers; i++) {
+        const rz = convStartZ + 0.05 + (convLen - 0.1) * (i / (numRollers - 1));
+        const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, C.w - 0.06, 10), rollerMat);
+        roller.rotation.z = Math.PI / 2;
+        roller.position.set(C.x, C.y, rz);
+        staticParent.add(roller);
+      }
+      // Pickup / intake pad at front end
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(C.w - 0.08, 0.018, 0.28), darkSteel);
+      pad.position.set(C.x, C.y + 0.016, C.intakeZ);
+      staticParent.add(pad);
+      const padGlow = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.145, 24), ledMat.clone());
+      padGlow.rotation.x = -Math.PI / 2;
+      padGlow.position.set(C.x, C.y + 0.027, C.intakeZ);
+      dynParent.add(padGlow);
+      storehouseLedMeshes.push(padGlow);
+
+      // 4. Standing Digital Lookup Terminal / Kiosk (`STOREHOUSE_KIOSK_LOCAL`)
+      const kBase = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.36), darkSteel);
+      kBase.position.set(K.x, 0.175, K.z);
+      const kPost = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.72, 0.14), darkSteel);
+      kPost.position.set(K.x, 0.54, K.z - 0.03);
+      const kShelf = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.04, 0.22), brushedSteel);
+      kShelf.position.set(K.x, 0.76, K.z + 0.08);
+      const kHead = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.34, 0.08), darkSteel);
+      kHead.position.set(K.x, K.screenY, K.z + 0.02);
+      kHead.rotation.x = -0.32;
+      staticParent.add(kBase, kPost, kShelf, kHead);
+
+      // Live CanvasTexture screen on the kiosk
+      storehouseKioskCanvas = document.createElement('canvas');
+      storehouseKioskCanvas.width = 320;
+      storehouseKioskCanvas.height = 220;
+      storehouseKioskCtx = storehouseKioskCanvas.getContext('2d');
+      storehouseKioskTex = new THREE.CanvasTexture(storehouseKioskCanvas);
+      const screenMat = new THREE.MeshStandardMaterial({
+        map: storehouseKioskTex,
+        emissiveMap: storehouseKioskTex,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.75,
+        roughness: 0.2
+      });
+      const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.27), screenMat);
+      screenMesh.position.set(K.x, K.screenY + 0.012, K.z + 0.062);
+      screenMesh.rotation.x = -0.32;
+      dynParent.add(screenMesh);
+      setStorehouseKioskStatus('AS/RS READY', 'idle');
+    }
+
+function setStorehouseConveyorLed(mode = 'idle') {
+      const col = mode === 'place' || mode === 'store' || mode === 'stored' ? 0xf59e0b : 0x22d3ee;
+      const em = mode === 'place' || mode === 'store' || mode === 'stored' ? 0xd97706 : 0x06b6d4;
+      const intensity = mode === 'idle' ? 0.85 : 2.1;
+      storehouseLedMeshes.forEach(m => {
+        if (!m || !m.material) return;
+        m.material.color.setHex(col);
+        m.material.emissive.setHex(em);
+        m.material.emissiveIntensity = intensity;
+      });
+    }
+
+function setStorehouseKioskStatus(label, mode = 'idle', bayCode = '') {
+      if (!storehouseKioskCtx || !storehouseKioskTex) return;
+      const g = storehouseKioskCtx;
+      const W = storehouseKioskCanvas.width, H = storehouseKioskCanvas.height;
+      const isAmber = mode === 'place' || mode === 'store' || mode === 'stored';
+      const accent = isAmber ? '#f59e0b' : '#22d3ee';
+      const bg = '#07111e';
+      g.fillStyle = bg;
+      g.fillRect(0, 0, W, H);
+      g.strokeStyle = accent;
+      g.lineWidth = 4;
+      g.strokeRect(6, 6, W - 12, H - 12);
+
+      // Header bar
+      g.fillStyle = isAmber ? '#451a03' : '#083344';
+      g.fillRect(10, 10, W - 20, 36);
+      g.fillStyle = accent;
+      g.font = 'bold 16px monospace';
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      g.fillText('KELO AS/RS v2.4', 20, 28);
+
+      // Status dot
+      g.beginPath();
+      g.arc(W - 26, 28, 6, 0, Math.PI * 2);
+      g.fillStyle = mode === 'idle' ? '#34d399' : accent;
+      g.fill();
+
+      const itemText = String(label || '').replace(/^(an?|the)\s+/i, '').toUpperCase().slice(0, 20);
+      g.textAlign = 'center';
+      if (mode === 'lookup' || mode === 'take') {
+        g.fillStyle = '#94a3b8';
+        g.font = 'bold 15px monospace';
+        g.fillText('LOOKING UP:', W / 2, 76);
+        g.fillStyle = '#f8fafc';
+        g.font = 'bold 22px sans-serif';
+        g.fillText(itemText, W / 2, 112);
+        g.fillStyle = accent;
+        g.font = 'bold 16px monospace';
+        g.fillText(bayCode ? `${bayCode}  •  RETRIEVING` : 'RETRIEVING FROM VAULT...', W / 2, 162);
+      } else if (mode === 'place' || mode === 'store') {
+        g.fillStyle = '#94a3b8';
+        g.font = 'bold 15px monospace';
+        g.fillText('STORING ITEM:', W / 2, 76);
+        g.fillStyle = '#f8fafc';
+        g.font = 'bold 22px sans-serif';
+        g.fillText(itemText, W / 2, 112);
+        g.fillStyle = accent;
+        g.font = 'bold 16px monospace';
+        g.fillText(bayCode ? `${bayCode}  •  CONVEYOR IN` : 'CONVEYOR INTAKE ACTIVE', W / 2, 162);
+      } else if (mode === 'stored') {
+        g.fillStyle = '#34d399';
+        g.font = 'bold 16px monospace';
+        g.fillText('STORED:', W / 2, 76);
+        g.fillStyle = '#f8fafc';
+        g.font = 'bold 22px sans-serif';
+        g.fillText(itemText, W / 2, 112);
+        g.fillStyle = accent;
+        g.font = 'bold 15px monospace';
+        g.fillText(bayCode ? `${bayCode}  •  VAULT LOCKED` : 'VAULT LOCKED', W / 2, 162);
+      } else {
+        g.fillStyle = '#34d399';
+        g.font = 'bold 24px monospace';
+        g.fillText('AS/RS READY', W / 2, 108);
+        g.fillStyle = '#94a3b8';
+        g.font = '14px monospace';
+        g.fillText('AWAITING KELO-1 INPUT', W / 2, 152);
+      }
+      storehouseKioskTex.needsUpdate = true;
+    }
+
+function storehouseBayCode(slot) {
+      const per = Math.max(1, shelfSlots.length);
+      const lvl = Math.floor(slot / per);
+      const idx = (slot % per) + 1;
+      return lvl === 0 ? `BAY A-${String(idx).padStart(2, '0')}` : `VAULT B${lvl}-${String(idx).padStart(2, '0')}`;
+    }
+
+// A floor slab (sitting on y = 0, `thick` high) with the round stairwell hole cut through it (used by Museum)
 function floorWithStairwell(w, d, thick, hole) {
       const shape = new THREE.Shape([
         new THREE.Vector2(-w / 2, -d / 2), new THREE.Vector2(w / 2, -d / 2), new THREE.Vector2(w / 2, d / 2), new THREE.Vector2(-w / 2, d / 2)
@@ -619,11 +859,10 @@ async function putAwayItems() {
           renderStorehouseShelves3D();
           return true;
         };
-        // He walks each of the first few to its shelf; the rest go on the shelves next to them
+        // He feeds the first few into the AS/RS conveyor; the rest are logged directly to the vault
         const jobs = placed.map((p, k) => (p.at && k < 4 ? {
-          mode: 'place', level: p.at.level, slot: p.at.slot, stand: p.at.stand, what: p.name,
+          mode: 'asrs-place', level: p.at.level, slot: p.at.slot, bayCode: storehouseBayCode(p.slot), what: p.name,
           carry: () => buildItemModel3D(p.name, { label: false }),
-          landing: () => shelfHolderFor(p.name, p.at.slot),
           onPlaced: shelve(p)
         } : { mode: 'bookkeeping', onPlaced: shelve(p) }));
         if (typeof goIndoors === 'function') await goIndoors('storehouse', jobs);
@@ -636,11 +875,11 @@ async function putAwayItems() {
           state.diaryEntries.unshift({
             time: 'Tidying Up', location: 'his Storehouse', mood: '📦 Putting things away',
             vitals: `⚡ ${state.health}% • 🥕 ${state.fullness}% • ✨ ${state.wonderLevel}% • 🌊 ${state.calmLevel}%`,
-            text: `Dear Diary, I put ${listText} on the Storehouse shelves. I like knowing where everything is.`
+            text: `Dear Diary, I put ${listText} into the Storehouse AS/RS. I like knowing where everything is.`
           });
           state.calmLevel = Math.min(100, state.calmLevel + 4);
         } else {
-          state.speechBubble = `The ${returns[0].name.replace(/^(an?|the)\s+/i, '')}${returns.length > 1 ? ` and ${returns.length - 1} more` : ''} ${returns.length > 1 ? 'are' : 'is'} back on the shelf.`;
+          state.speechBubble = `The ${returns[0].name.replace(/^(an?|the)\s+/i, '')}${returns.length > 1 ? ` and ${returns.length - 1} more` : ''} ${returns.length > 1 ? 'are' : 'is'} back in storage.`;
         }
         savePersistentBrainState();
         renderAllUI();
@@ -650,7 +889,7 @@ async function putAwayItems() {
       }
     }
 
-// Before a job that needs a tool, he walks over, goes in to its shelf and takes it down.
+// Before a job that needs a tool, he walks over, looks it up at the AS/RS kiosk and picks it up off the conveyor.
 // Called from inside another activity, so it doesn't change the activity flags itself.
 // That copy is out (its slot shows empty) until he puts it back once he is free again.
 async function fetchFromStorehouse(matchName) {
@@ -670,14 +909,14 @@ async function fetchFromStorehouse(matchName) {
       state.customPlaceName = 'his Storehouse';
       state.microPose = 'normal';
       state.moodEmoji = '📦';
-      state.moodTitle = `Grabbing the ${plain} from the Storehouse`.slice(0, 80);
+      state.moodTitle = `Retrieving the ${plain} from the Storehouse`.slice(0, 80);
       renderAllUI();
       const at = storehouseSlotFor(item.slot);
       const carry = () => buildItemModel3D(item.name, { label: false });
       if (typeof goIndoors === 'function' && at) {
         await goIndoors('storehouse', [{
-          mode: 'take', level: at.level, slot: at.slot, stand: at.stand, what: `The ${plain}`,
-          match: o => o.userData && o.userData.itemName === item.name && o.userData.slotIndex === item.slot % Math.max(1, shelfSlots.length) && (o.userData.storeLevel || 0) === at.level, carried: carry
+          mode: 'asrs-take', level: at.level, slot: at.slot, bayCode: storehouseBayCode(item.slot),
+          what: `The ${plain}`, itemName: item.name, carried: carry
         }]);
       }
       // That copy is in his hands now: its slot stays empty until he puts it back

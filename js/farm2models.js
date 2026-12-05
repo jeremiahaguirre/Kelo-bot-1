@@ -79,6 +79,12 @@ function farm2BuildingModel(key) {
         put('fit', fBox(3.2 * U, 0.08 * U, 1.0 * U, stainless, 1.4 * U, fy + 0.9 * U, -2.2 * U));
         [[0.4, -2.2], [1.6, -2.2], [2.6, -2.2]].forEach(([x, z]) => put('fit', fBox(0.55 * U, 0.3 * U, 0.4 * U, farmMat(0xa8794a, { roughness: 0.9 }), x * U, fy + 1.1 * U, z * U)));
         put('fit', fBox(1.3 * U, 0.3 * U, 0.06 * U, farmMat(0x2e5d3a, { roughness: 0.6 }), 0, fy + 3.0 * U, D / 2 + 0.12 * U));
+        if (typeof makeSignMesh === 'function') {
+          const sign = makeSignMesh('PACKING SHED', { bg: '#2e5d3a', fg: '#f8fafc', width: 1.24 * U, height: 0.26 * U });
+          sign.position.set(0, fy + 3.0 * U, D / 2 + 0.155 * U);
+          sign.userData.sign = true;
+          put('fit', sign);
+        }
       } else if (key === 'hayshed') {
         // open-sided pole shed: poles, trusses, a single-slope steel roof; the bales are drawn by js/farm2.js
         const H = 5.2 * U;
@@ -110,6 +116,12 @@ function farm2BuildingModel(key) {
         put('fit', fCyl(0.45 * U, 0.45 * U, 1.0 * U, 14, stainless, 2.4 * U, fy + 0.7 * U, 1.2 * U));
         put('fit', fBox(1.2 * U, 0.9 * U, 0.6 * U, stainless, 0.4 * U, fy + 0.45 * U, 2.5 * U));
         put('fit', fBox(1.6 * U, 0.35 * U, 0.06 * U, farmMat(0x2b4f7a, { roughness: 0.6 }), 0, fy + 3.0 * U, D / 2 + 0.12 * U));
+        if (typeof makeSignMesh === 'function') {
+          const sign = makeSignMesh('MILK HOUSE', { bg: '#2b4f7a', fg: '#f8fafc', width: 1.54 * U, height: 0.31 * U });
+          sign.position.set(0, fy + 3.0 * U, D / 2 + 0.155 * U);
+          sign.userData.sign = true;
+          put('fit', sign);
+        }
       } else if (key === 'stalls') {
         // inside the barn: free-stall loops in two rows, rubber mats, a feed alley with headlocks, waterers
         const galv = farmMat(FARM_PAINT.galv, { metalness: 0.7, roughness: 0.3 }), mat = farmMat(0x1d1f22, { roughness: 0.95 });

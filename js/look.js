@@ -149,7 +149,7 @@ async function lookRunBenchmark() {
     })();
 
 // --- 3. Height fog: valley mist -----------------------------------------------------------------------
-// three.js r128 only has distance fog. The fog chunks are replaced with ones that also know the height
+// three.js r187 only has distance fog (using vFogDepth). The fog chunks are replaced with ones that also know the height
 // of each pixel (from mvPosition, so points and sprites work too) and add low mist. The mist's density
 // travels in fogFar: scene.fog is flagged isFog as well as isFogExp2, so three.js uploads fogNear and
 // fogFar; fogNear carries the usual density (lookSyncFog copies it each frame).

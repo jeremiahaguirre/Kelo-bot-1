@@ -422,7 +422,7 @@ function makerProductName(cap, noun, material, text = '') {
       return cap.name(bare, cap.wood ? wood : material).replace(/\s+/g, ' ').slice(0, 70);
     }
 
-function makerReadArticle(title, extract) {
+function makerReadArticle(title, extract, { shop = null } = {}) {
       const text = String(extract || '');
       const { noun, what } = makerNounOf(title, text);
       const first = (text.match(/^[^.]+\./) || [text])[0];
@@ -448,6 +448,12 @@ function makerReadArticle(title, extract) {
       const makeable = pairs.map(p => ({ ...p, shop: makerShopFor(p.comp, p.mats) || makerShopFor(noun, p.mats, noun) }));
       const shops = new Set(makeable.filter(p => p.shop).map(p => p.shop.cap.key));
       // One shop makes the whole thing: nothing bought, and every made component from that one shop
+      const pref = shop && makerCap(shop);
+      if (!out.bought.length && pref && makerShopCanWhole(pref, noun)) {
+        const mat = materials.find(x => pref.mat.includes(x)) || pref.mat[0];
+        out.whole = { shop: pref.key, material: mat, name: makerProductName(pref, noun, mat, text) };
+        return out;
+      }
       if (!out.bought.length && shops.size <= 1 && makeable.every(p => p.shop)) {
         const hit = makerShopFor(noun, materials.length ? materials : ['wood', 'plastic', 'glass'], noun);
         if (hit && (!shops.size || shops.has(hit.cap.key))) {
@@ -475,7 +481,7 @@ function makerReadArticle(title, extract) {
     }
 
 // With an AI key: the AI proposes, the same checks keep it honest. Null means "read it myself".
-async function makerAskAI(title, extract) {
+async function makerAskAI(title, extract, { shop = null } = {}) {
       if (typeof hasLLMKey !== 'function' || !hasLLMKey() || typeof callLLMJSON !== 'function') return null;
       const shops = MAKER_CAPS.filter(c => c.forms && makerShopExists(c.key)).map(c => `${c.key} (${makerShopName(c.key)}: ${c.mat.join('/')}, up to ${c.maxCm} cm)`).join('; ');
       const prompt = `MOMENT: you read about something and wonder if you can make it. Your shops: ${shops}.
@@ -493,6 +499,12 @@ Work out what it is and whether your shops can make it. Return JSON:
       const materials = (Array.isArray(r.materials) ? r.materials : []).map(m => String(m).toLowerCase()).filter(m => MAKER_MATERIALS.some(([k]) => k === m));
       const purposes = (Array.isArray(r.purposes) ? r.purposes : []).filter(p => MAKER_PURPOSES.includes(p));
       const out = { noun, what: '', art: Boolean(r.art), purposes: purposes.length ? purposes : ['display'], materials, whole: null, parts: null, bought: [], decline: null, source: 'ai' };
+      const pref = shop && makerCap(shop);
+      if (pref && makerShopCanWhole(pref, noun)) {
+        const m = materials.find(x => pref.mat.includes(x)) || pref.mat[0];
+        out.whole = { shop: pref.key, material: m, name: makerProductName(pref, noun, m, extract) };
+        return out;
+      }
       const cap = makerCap(r.wholeShop);
       // The AI's whole-shop answer must fit that shop: one of its forms, within its size limit, not too big
       if (cap && !makerShopCanWhole(cap, noun)) out.aiRejected = `${cap.key} can't make a whole ${noun}`;
@@ -512,9 +524,9 @@ Work out what it is and whether your shops can make it. Return JSON:
       return null;
     }
 
-async function makerAnalyze(title, extract) {
-      const ai = await makerAskAI(title, extract);
-      return ai || makerReadArticle(title, extract);
+async function makerAnalyze(title, extract, { shop = null } = {}) {
+      const ai = await makerAskAI(title, extract, { shop });
+      return ai || makerReadArticle(title, extract, { shop });
     }
 
 // --- 5. Whole-shop orders -------------------------------------------------------------------------------
@@ -1060,9 +1072,11 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
       let seatMesh = null;
       try {
         if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(name);
+        if (typeof pastimeFire !== 'undefined' && !pastimeFire && typeof buildCampfire3D === 'function') buildCampfire3D();
         const fire = PASTIME_SPOTS.campfire;
         // A spot beside the fire ring with room for the seat and him
-        const ring = [0.75, 0.5, 1, 0.25, 1.25, 0, 1.5, 1.75].map(f => f * Math.PI * 2).map(a => ({ x: fire.x + Math.cos(a) * 1.9, z: fire.z + Math.sin(a) * 1.9 }));
+        const angles = [0.75, 0.5, 1, 0.25, 1.25, 0, 1.5, 1.75].map(f => f * Math.PI * 2);
+        const ring = [1.6, 1.9, 2.3].flatMap(r => angles.map(a => ({ x: fire.x + Math.cos(a) * r, z: fire.z + Math.sin(a) * r })));
         const spot = ring.find(p => obstacleClearAt(p.x, p.z, 0.45) && getAnalyticalGroundHeight(p.x, p.z) > WATER_LEVEL + 0.1) || openGroundNear({ x: fire.x - 1.8, z: fire.z + 1.6 }, 0.7) || { x: fire.x - 1.8, z: fire.z + 1.6 };
         state.currentLocKey = 'custom';
         state.customPlaceName = Math.hypot(spot.x - fire.x, spot.z - fire.z) < 3 ? 'the fire ring by his house' : 'the meadow by his house';
@@ -1269,8 +1283,8 @@ async function makerFetchArticle(topic) {
     }
 
 // Read about a thing and route it: a whole-shop order, a parts list, or "none of my shops can"
-async function makerIdeaFrom(article, { visitor = null } = {}) {
-      const an = await makerAnalyze(article.title, article.extract);
+async function makerIdeaFrom(article, { visitor = null, shop = null } = {}) {
+      const an = await makerAnalyze(article.title, article.extract, { shop });
       state.webHistory.unshift({ query: `Can I make a ${an.noun}?`, time: 'Just now',
         verdict: an.whole ? `Yes: the whole thing on my ${makerShopName(an.whole.shop)} (${an.materials.join(', ') || 'its usual material'}); it's for ${an.purposes.map(purposeSay).join(' and ')}.`
           : an.parts ? `Partly: ${an.parts.filter(p => p.make).map(p => `${p.name.toLowerCase()} on the ${makerShopName(p.make)}`).join(', ')}; the rest goes on a parts list.` : `No: ${an.decline}.`,
@@ -1316,20 +1330,43 @@ async function makerIdeaFromInternet(topic = null, originLabel = 'An Idea From N
     }
 
 // --- 10. Visitors: "make me a stool" -----------------------------------------------------------------------------
-const MAKER_ASK_RE = /\b(?:make|build|craft|carve|print|turn|blow|fabricate)\s+(?:me|us)\s+(?:an?|some|a pair of|the)?\s*([a-z][a-z -]{2,40}?)(?:\s+(?:please|for me|on|with|in|out of)\b|[.!?]|$)|\bcan you (?:make|build|craft) (?:me )?(?:an?|some)\s+([a-z][a-z -]{2,40}?)(?:[.!?]|\s+(?:please|for me)|$)/i;
+const MAKER_ASK_RE = /\b(?:make|build|craft|carve|print|turn|blow|fabricate|weld|cast|pour|batch)\s+(?:me|us)\s+(?:an?|some|a pair of|the)?\s*([a-z][a-z -]{2,40}?)(?:\s+(?:please|for me|on|with|in|at|out of)\b|[.!?]|$)|\bcan you (?:make|build|craft|weld|cast|pour|batch)\s+(?:me |us )?(?:an?|some)\s+([a-z][a-z -]{2,40}?)(?:[.!?]|\s+(?:please|for me|on|with|in|at|out of)\b|$)/i;
+const MAKER_EXPLICIT_SHOPS = [
+  ['weldstudio', /\bweld(?:ing)?\s*(?:studio|shop|table)\b/i, 'steel bench'],
+  ['batchplant', /\b(?:concrete|batch)\s*plant\b/i, 'planter']
+];
+function makerExplicitShopIn(message) {
+      const msg = String(message || '');
+      const hit = MAKER_EXPLICIT_SHOPS.find(([, re]) => re.test(msg));
+      return hit ? hit[0] : null;
+    }
 function parseMakerAsk(message) {
-      const m = String(message || '').match(MAKER_ASK_RE);
+      const msg = String(message || '');
+      const m = msg.match(MAKER_ASK_RE);
       if (!m) return null;
       const what = (m[1] || m[2] || '').trim().replace(/\s+(please|for me|now|today)$/i, '');
       if (!what || /^(it|that|this|something|anything|a picture|a painting)$/i.test(what)) return null;
-      return { what };
+      const shop = makerExplicitShopIn(msg);
+      return shop ? { what, shop } : { what };
+    }
+function parseExplicitShopAsk(message) {
+      const msg = String(message || '');
+      const hit = MAKER_EXPLICIT_SHOPS.find(([, re]) => re.test(msg));
+      if (!hit) return null;
+      const [shop, , fallbackWhat] = hit;
+      const mk = parseMakerAsk(msg);
+      if (mk) return { what: mk.what, shop };
+      const m = msg.match(/\b(?:make|build|craft|carve|print|turn|blow|fabricate|weld|cast|pour|batch)\s+(?:(?:me|us)\s+)?(?:an?|some|a pair of|the)?\s*([a-z][a-z -]{2,40}?)(?:\s+(?:please|for me|on|with|in|at|out of)\b|[.!?]|$)/i);
+      let what = m ? m[1].trim().replace(/\s+(please|for me|now|today)$/i, '') : '';
+      if (!what || MAKER_EXPLICIT_SHOPS.some(([, re]) => re.test(what)) || /^(it|that|this|something|anything)$/i.test(what)) what = fallbackWhat;
+      return { what, shop };
     }
 
 async function answerMakerAsk(ask, visitor) {
       const what = ask.what.toLowerCase();
       const article = await makerFetchArticle(what.replace(/^\w/, c => c.toUpperCase()));
       const fallback = { title: what, extract: `A ${what}.`, url: '' };
-      const r = await makerIdeaFrom(article || fallback, { visitor });
+      const r = await makerIdeaFrom(article || fallback, { visitor, shop: ask.shop || null });
       const name = r.an.noun;
       let reply;
       if (r.route === 'shop') {
@@ -1352,9 +1389,11 @@ async function answerMakerAsk(ask, visitor) {
 if (typeof parseUseRequest === 'function' && typeof answerUseRequest === 'function') {
   const baseParseUse = parseUseRequest, baseAnswerUse = answerUseRequest;
   parseUseRequest = function (message) {
-    // Food and drink go to his stove, before any shop or machine: "make me a sandwich", "cook us pancakes"
-    const fm = String(message || '').match(/\b(?:make|cook|bake|fix|prepare|brew|whip up|blend)\s+(?:me|us)\s+(?:an?|some|the)?\s*([a-z][a-z &-]{2,40}?)(?:\s+(?:please|for me|for us|now)\b|[.!?,]|$)/i);
+    // Food and drink go to his stove, before any shop or machine: "make a sandwich", "make me a sandwich", "cook us pancakes"
+    const fm = String(message || '').match(/\b(?:make|cook|bake|fix|prepare|brew|whip up|blend)(?:\s+(?:me|us))?\s+(?:an?|some|the)?\s*([a-z][a-z &-]{2,40}?)(?:\s+(?:please|for me|for us|now)\b|[.!?,]|$)/i);
     if (fm && makerIsFood(fm[1])) return { candidate: { food: true }, food: { what: fm[1].trim() } };
+    const explicitShop = parseExplicitShopAsk(message);
+    if (explicitShop) return { candidate: { maker: true }, maker: explicitShop };
     const first = baseParseUse(message);
     if (first && (first.workshop || first.candidate)) return first;
     const mk = parseMakerAsk(message);

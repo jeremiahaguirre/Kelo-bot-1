@@ -26,7 +26,19 @@ const LA_ROLES = [
     beats: [{ mark: 0, act: 'greet', line: 'Afternoon, folks. Name\'s Kelo.' }, { mark: 1, act: 'think', line: 'I\'m not here for trouble. Just a glass of milk.' }, { mark: 2, act: 'celebrate', line: 'Well, that settles it. Drinks are on me.' }] },
   { id: 'cereal', title: 'Sunny Crunch (commercial)', genre: 'Commercial', set: 'kitchen', fee: 260, poster: ['#fde68a', '#dc2626'],
     notice: 'COMMERCIAL · a cheerful robot for a breakfast-cereal advert',
-    beats: [{ mark: 0, act: 'greet', line: 'Good morning, world!' }, { mark: 1, act: 'inspect', line: 'Crunchy… golden… sunny.' }, { mark: 2, act: 'celebrate', line: 'Sunny Crunch! Breakfast that smiles back.' }] }
+    beats: [{ mark: 0, act: 'greet', line: 'Good morning, world!' }, { mark: 1, act: 'inspect', line: 'Crunchy… golden… sunny.' }, { mark: 2, act: 'celebrate', line: 'Sunny Crunch! Breakfast that smiles back.' }] },
+  { id: 'noir', title: 'Rain on Pier 4', genre: 'Noir', set: 'noir', fee: 490, poster: ['#0f172a', '#94a3b8'],
+    notice: 'NOIR · "Rain on Pier 4" · a rain-slicked detective robot with one last clue',
+    beats: [{ mark: 0, act: 'think', line: 'The fog rolled in at midnight. So did the truth.' }, { mark: 1, act: 'inspect', line: 'A brass key, still warm from someone\'s pocket.' }, { mark: 2, act: 'greet', line: 'Case closed, harbor master. Tell the papers.' }] },
+  { id: 'vault', title: 'The Clockwork Vault', genre: 'Spy', set: 'vault', fee: 560, poster: ['#18181b', '#eab308'],
+    notice: 'SPY · "The Clockwork Vault" · a tuxedoed robot cracking the world\'s trickiest safe',
+    beats: [{ mark: 0, act: 'inspect', line: 'Three tumblers left. Quiet as a wristwatch.' }, { mark: 1, act: 'think', line: 'Left to seven… right to twelve… steady.' }, { mark: 2, act: 'celebrate', line: 'Vault\'s open! And not a single alarm.' }] },
+  { id: 'roxy', title: 'Encore at the Roxy', genre: 'Musical', set: 'roxy', fee: 470, poster: ['#4c0519', '#fb7185'],
+    notice: 'MUSICAL · "Encore at the Roxy" · a tap-dancing stage robot stealing the spotlight',
+    beats: [{ mark: 0, act: 'greet', line: 'Good evening, Los Angeles! Ready for a show?' }, { mark: 1, act: 'celebrate', line: 'One, two, three — hit the brass!' }, { mark: 2, act: 'celebrate', line: 'Thank you! We\'ll be here all season!' }] },
+  { id: 'forest', title: 'Valley of the Pines', genre: 'Adventure', set: 'forest', fee: 430, poster: ['#064e3b', '#6ee7b7'],
+    notice: 'ADVENTURE · "Valley of the Pines" · a trail-blazing robot charting an ancient redwood valley',
+    beats: [{ mark: 0, act: 'inspect', line: 'These redwoods were standing before the first gears turned.' }, { mark: 1, act: 'greet', line: 'Look! The ridge trail opens right onto the river.' }, { mark: 2, act: 'celebrate', line: 'Mapped from canyon to crest — what a view!' }] }
 ];
 
 // --- Studio north ----------------------------------------------------------------------------------------
@@ -94,7 +106,7 @@ function laBuildStudioNorth(W) {
       const oi = laInteriorGroup(offices.g, offices.F);
       // the casting board (cork, pinned notices) on the lobby's west wall
       laBox(oi, 0.12, 2.0, 4.0, new THREE.MeshStandardMaterial({ color: 0xb08968, roughness: 0.9 }), -ow / 2 + 0.45, 1.8, -4.0);
-      LA_ROLES.forEach((r, i) => { const n = laSignPlane(r.title, 1.0, 0.7, { bg: '#fffbeb', fg: '#1f2937', font: 'bold 34px Georgia, serif' }); n.position.set(-ow / 2 + 0.53, 1.6 + (i % 2) * 0.8, -5.4 + Math.floor(i / 2) * 1.4 + (i % 2) * 0.3); n.rotation.y = Math.PI / 2; oi.add(n); });
+      LA_ROLES.forEach((r, i) => { const n = laSignPlane(r.title, 0.86, 0.62, { bg: '#fffbeb', fg: '#1f2937', font: 'bold 28px Georgia, serif' }); n.position.set(-ow / 2 + 0.53, 1.45 + (i % 2) * 0.78, -5.42 + Math.floor(i / 2) * 0.95); n.rotation.y = Math.PI / 2; oi.add(n); });
       // waiting chairs in the lobby
       [-2.5, -1.7, -0.9].forEach(zz => intChairLA(oi, -ow / 2 + 3.2, zz - 6.0, Math.PI / 2));
       // the audition room (east half): a partition with a doorway, the casting table and two casting people
@@ -246,40 +258,106 @@ function laBuildStageTwo(W, st, H) {
       const dn = laSignPlane('DIRECTOR', 0.8, 0.22, { bg: '#1f2937', fg: '#f8fafc' }); dn.position.set(0, 1.62, -0.36); dc.add(dn);
       inner.add(dc);
       laBox(inner, 2.4, 0.9, 0.8, M.dark, -9.5, 0.45, -3.6);
-      [-10.1, -8.9].forEach(x => laBox(inner, 1.0, 0.7, 0.06, new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x60a5fa, emissiveIntensity: 0.7 }), x, 1.3, -3.6, { shadow: false }));
+      const videoMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x60a5fa, emissiveIntensity: 0.7 });
+      [-10.1, -8.9].forEach(x => laBox(inner, 1.0, 0.7, 0.06, videoMat, x, 1.3, -3.6, { shadow: false }));
       laMergeStatic(g);
-      // moving / switching parts (kept apart from the merge): lights on stands, cameras, the boom
-      const lights = [], lightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 0 });
-      [[-8, -9], [8, -9], [-6, -18], [7, -17]].forEach(([x, z]) => {
+      // moving / switching parts (kept apart from the merge): Fresnel lights + beams, dolly/tripod cameras, boom, clapperboard
+      const lights = [], spotLights = [], lightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 0 });
+      const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff4d6, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+      const barnMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6, metalness: 0.4, side: THREE.DoubleSide });
+      [[-8, -9], [8, -9], [-6, -18], [7, -17]].forEach(([x, z], idx) => {
         const s = new THREE.Group(); s.position.set(x, sh.F, z); s.userData.laKeep = true;
-        laCyl(s, 0.06, 0.06, 3.6, M.steel, 0, 1.8, 0, 8); [0, 2.1, 4.2].forEach(a => laBox(s, 0.06, 0.06, 1.0, M.steel, Math.cos(a) * 0.4, 0.15, Math.sin(a) * 0.4, { ry: a }));
-        const head = new THREE.Group(); head.position.y = 3.7;
-        laBox(head, 0.9, 0.7, 0.6, M.dark, 0, 0, 0); laBox(head, 0.8, 0.6, 0.04, lightMat, 0, 0, 0.32, { shadow: false });
+        // C-stand with 3 splayed legs and riser collars
+        laCyl(s, 0.045, 0.055, 3.6, M.steel, 0, 1.8, 0, 8);
+        laCyl(s, 0.08, 0.08, 0.14, M.dark, 0, 1.4, 0, 8);
+        laCyl(s, 0.07, 0.07, 0.12, M.dark, 0, 2.6, 0, 8);
+        [0, 2.1, 4.2].forEach(a => laBox(s, 0.06, 0.05, 1.05, M.steel, Math.cos(a) * 0.42, 0.14, Math.sin(a) * 0.42, { ry: a }));
+        // U-yoke + Fresnel lamp housing + 4 barn doors + volumetric beam cone
+        const head = new THREE.Group(); head.position.y = 3.75;
+        laBox(head, 0.96, 0.06, 0.1, M.steel, 0, -0.4, 0);
+        [-0.45, 0.45].forEach(sx => laBox(head, 0.06, 0.5, 0.1, M.steel, sx, -0.15, 0));
+        laCyl(head, 0.36, 0.4, 0.72, M.dark, 0, 0.05, 0, 12, { rx: Math.PI / 2 });
+        laCyl(head, 0.32, 0.32, 0.04, lightMat, 0, 0.05, 0.37, 12, { rx: Math.PI / 2, shadow: false });
+        // 4 barn doors
+        laBox(head, 0.68, 0.28, 0.03, barnMat, 0, 0.44, 0.48, { rx: -0.45, shadow: false });
+        laBox(head, 0.68, 0.28, 0.03, barnMat, 0, -0.34, 0.48, { rx: 0.45, shadow: false });
+        laBox(head, 0.28, 0.66, 0.03, barnMat, -0.44, 0.05, 0.48, { ry: 0.45, shadow: false });
+        laBox(head, 0.28, 0.66, 0.03, barnMat, 0.44, 0.05, 0.48, { ry: -0.45, shadow: false });
+        // volumetric light beam cone pointing forward (+z)
+        const beam = new THREE.Mesh(new THREE.ConeGeometry(2.3, 8.5, 14, 1, true), beamMat);
+        beam.rotation.x = -Math.PI / 2;
+        beam.position.set(0, 0.05, 4.65);
+        head.add(beam);
+        if (idx < 2) {
+          const sp = new THREE.SpotLight(0xfff4d6, 0, 28, Math.PI / 4, 0.5, 1.2);
+          sp.position.set(0, 0.05, 0.4);
+          sp.target.position.set(0, 0.05, 8.0);
+          head.add(sp); head.add(sp.target);
+          spotLights.push(sp);
+        }
         s.add(head);
         head.lookAt(new THREE.Vector3(0, 1.5, -13).sub(new THREE.Vector3(x, 0, z)).add(head.position));
         g.add(s);
         lights.push(s);
       });
+      // Dolly track for Camera A
+      [-2.95, -2.05].forEach(rx => laCyl(g, 0.035, 0.035, 4.6, M.steel, rx, sh.F + 0.04, -6.5, 8, { rx: Math.PI / 2 }));
+      for (let t = 0; t < 7; t++) laBox(g, 1.1, 0.04, 0.1, M.dark, -2.5, sh.F + 0.02, -4.5 - t * 0.65);
       const cams = [];
       [[-2.5, -5.6], [5.5, -7.0]].forEach(([x, z], i) => {
-        const c = new THREE.Group(); c.position.set(x, sh.F, z); c.userData.laKeep = true;
-        [0, 2.1, 4.2].forEach(a => laBox(c, 0.07, 2.0, 0.07, M.steel, Math.cos(a) * 0.45, 0.95, Math.sin(a) * 0.45, { rz: Math.cos(a) * 0.3, rx: -Math.sin(a) * 0.3 }));
+        const c = new THREE.Group(); c.position.set(x, sh.F, z); c.userData.laKeep = true; c.userData.baseZ = z;
+        if (i === 0) {
+          // Wheeled dolly cart + riser column
+          laBox(c, 1.05, 0.14, 1.25, M.dark, 0, 0.18, 0);
+          [-0.45, 0.45].forEach(wx => [-0.45, 0.45].forEach(wz => laCyl(c, 0.09, 0.09, 0.08, M.steel, wx, 0.1, wz, 10, { rz: Math.PI / 2 })));
+          laCyl(c, 0.12, 0.14, 1.85, M.steel, 0, 1.15, 0, 10);
+        } else {
+          // Heavy tripod legs
+          [0, 2.1, 4.2].forEach(a => laBox(c, 0.07, 2.0, 0.07, M.steel, Math.cos(a) * 0.45, 0.95, Math.sin(a) * 0.45, { rz: Math.cos(a) * 0.3, rx: -Math.sin(a) * 0.3 }));
+        }
         const body = new THREE.Group(); body.position.y = 2.2;
-        laBox(body, 0.5, 0.5, 0.9, M.dark, 0, 0, 0); laCyl(body, 0.15, 0.18, 0.45, M.dark, 0, 0.05, -0.65, 12, { rx: Math.PI / 2 });
-        laBox(body, 0.3, 0.22, 0.04, new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x60a5fa, emissiveIntensity: 0.6 }), 0.32, 0.1, 0.3, { ry: Math.PI / 2, shadow: false });
-        const tally = laCyl(body, 0.05, 0.05, 0.05, new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0 }), 0, 0.3, -0.3, 8);
+        // Geared fluid head + pan bar
+        laCyl(body, 0.2, 0.22, 0.18, M.steel, 0, -0.25, 0, 10);
+        laCyl(body, 0.025, 0.025, 0.65, M.steel, 0.22, -0.22, 0.35, 6, { rx: 0.9, rz: -0.2 });
+        // Cinema camera body, top handle, magazine, prime lens, matte box, follow focus, SDI monitor & tally
+        laBox(body, 0.48, 0.46, 0.86, M.dark, 0, 0, 0);
+        laBox(body, 0.12, 0.1, 0.55, M.steel, 0, 0.3, 0.02);
+        laCyl(body, 0.22, 0.22, 0.2, M.dark, 0, 0.34, 0.22, 12, { rz: Math.PI / 2 });
+        laCyl(body, 0.14, 0.17, 0.46, M.dark, 0, 0.02, -0.64, 12, { rx: Math.PI / 2 });
+        laCyl(body, 0.17, 0.17, 0.06, M.steel, 0, 0.02, -0.58, 12, { rx: Math.PI / 2 });
+        // Matte box & French flag
+        laBox(body, 0.46, 0.36, 0.18, M.dark, 0, 0.02, -0.94);
+        laBox(body, 0.48, 0.03, 0.24, barnMat, 0, 0.25, -0.98, { rx: 0.35, shadow: false });
+        // Side follow-focus wheel + SDI monitor
+        laCyl(body, 0.11, 0.11, 0.06, M.steel, -0.28, -0.02, -0.56, 10, { rz: Math.PI / 2 });
+        laBox(body, 0.34, 0.24, 0.04, new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x60a5fa, emissiveIntensity: 0.7 }), 0.34, 0.12, 0.25, { ry: Math.PI / 2, shadow: false });
+        const tally = laCyl(body, 0.055, 0.055, 0.06, new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0 }), 0, 0.38, -0.25, 8);
         c.add(body); c.userData.body = body; c.userData.tally = tally;
         g.add(c); cams.push(c);
       });
+      // Boom pole with shockmount + fuzzy blimp windscreen
       const boom = new THREE.Group(); boom.userData.laKeep = true; boom.position.set(2.5, sh.F, -9.5);
-      laCyl(boom, 0.03, 0.03, 5.5, M.steel, 0, 3.2, -1.6, 6, { rx: 1.1 }); laCyl(boom, 0.1, 0.1, 0.5, M.dark, 0, 4.4, -4.0, 8, { rx: Math.PI / 2 });
+      const boomArm = new THREE.Group(); boomArm.position.set(0, 2.2, 0);
+      laCyl(boomArm, 0.03, 0.035, 5.4, M.steel, 0, 1.0, -1.8, 8, { rx: 1.12 });
+      laCyl(boomArm, 0.11, 0.11, 0.56, new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.95 }), 0, 2.15, -4.15, 10, { rx: Math.PI / 2 });
+      laCyl(boomArm, 0.07, 0.07, 0.16, M.dark, 0, 2.15, -3.85, 8, { rx: Math.PI / 2 });
+      boom.add(boomArm); boom.userData.arm = boomArm;
       g.add(boom);
+      // 3D Clapperboard / Slate near Camera A
+      const slate = new THREE.Group(); slate.userData.laKeep = true; slate.position.set(-0.9, sh.F + 1.55, -7.8); slate.visible = false;
+      laBox(slate, 0.56, 0.42, 0.04, M.dark, 0, 0, 0);
+      laBox(slate, 0.48, 0.26, 0.01, M.white, 0, -0.05, 0.025, { shadow: false });
+      const clapArm = new THREE.Group(); clapArm.position.set(-0.28, 0.22, 0);
+      laBox(clapArm, 0.56, 0.09, 0.045, M.white, 0.28, 0.045, 0);
+      for (let s = 0; s < 4; s++) laBox(clapArm, 0.08, 0.095, 0.05, M.dark, 0.07 + s * 0.14, 0.045, 0);
+      slate.add(clapArm); slate.userData.arm = clapArm;
+      g.add(slate);
       // the crew: director, camera operator, boom operator
       const crew = { director: laCrewFigure(0x111827), camera: laCrewFigure(0x2563eb), boom: laCrewFigure(0x16a34a) };
       const place = (c, x, z, ry) => { const p = laShopToLocal({ g }, x, z); c.position.set(p.x, sh.F, p.z); c.rotation.y = g.rotation.y + ry; W.group.add(c); };
       place(crew.director, -7.5, -5.0, Math.PI - 0.6); crew.director.userData.seated = true;
       place(crew.camera, -2.5, -4.5, Math.PI); place(crew.boom, 2.5, -8.6, Math.PI);
-      return { id: 'stage2', name: 'Sound Stage 2', g, F: sh.F, H, w, d, door: { x: 7.0, z: 0.8 }, entryIn: { x: 7.0, z: -2.0 }, marks, lights, lightMat, cams, boom, crew, redLamp: red, camH: 17, camOut: 4 };
+      return { id: 'stage2', name: 'Sound Stage 2', g, F: sh.F, H, w, d, door: { x: 7.0, z: 0.8 }, entryIn: { x: 7.0, z: -2.0 }, marks, lights, spotLights, lightMat, beamMat, videoMat, cams, boom, slate, crew, redLamp: red, camH: 17, camOut: 4 };
     }
 
 // The set of the day on Stage 2 (built for the shoot, thrown away after)
@@ -287,7 +365,7 @@ function laStageSet(stage, kind) {
       const M = laMaterials(), g = new THREE.Group();
       const col = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 });
       // a back wall and two side flats round the marks
-      const back = { diner: 0xf5e6c8, starship: 0x1e293b, saloon: 0x8b5a2b, kitchen: 0xfef3c7 }[kind] || 0xdddddd;
+      const back = { diner: 0xf5e6c8, starship: 0x1e293b, saloon: 0x8b5a2b, kitchen: 0xfef3c7, noir: 0x1e293b, vault: 0x334155, roxy: 0x4c0519, forest: 0x0f2922 }[kind] || 0xdddddd;
       laBox(g, 16, 6, 0.3, col(back), 0, 3, -17.5);
       [-1, 1].forEach(sd => laBox(g, 0.3, 6, 7, col(back), sd * 8, 3, -14.0));
       if (kind === 'diner') {
@@ -302,6 +380,33 @@ function laStageSet(stage, kind) {
         laBox(g, 8, 1.2, 1.0, col(0x5b3a1e), 0, 0.6, -16.2); laBox(g, 8.2, 0.08, 1.2, col(0x3b2414), 0, 1.22, -16.2);
         for (let k = 0; k < 6; k++) laCyl(g, 0.08, 0.08, 0.3, M.glass, -3 + k * 1.2, 1.4, -16.2, 8);
         [-1, 1].forEach(sd => laBox(g, 0.9, 1.2, 0.08, col(0x8b5a2b), 6.2 + sd * 0.5, 1.6, -11, { ry: sd * 0.3 }));
+      } else if (kind === 'noir') {
+        // Foggy harbor pier: streetlamp, crates, brick dockhouse, PIER 4 neon sign
+        laCyl(g, 0.07, 0.1, 4.2, M.dark, -4.8, 2.1, -15.5, 8);
+        laBox(g, 0.5, 0.4, 0.5, new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfde047, emissiveIntensity: 1.4 }), -4.8, 4.3, -15.5, { shadow: false });
+        laBox(g, 1.4, 1.2, 1.4, col(0x78350f), 3.6, 0.6, -15.6); laBox(g, 1.0, 0.9, 1.0, col(0x92400e), 4.9, 0.45, -15.3);
+        const sg = laSignPlane('PIER 4', 3.4, 0.9, { bg: '#0f172a', fg: '#38bdf8', glow: 1.3 }); sg.position.set(0, 4.5, -17.3); g.add(sg);
+      } else if (kind === 'vault') {
+        // Circular steel vault door + gold bar display pedestal
+        laCyl(g, 2.2, 2.2, 0.4, M.steel, 0, 2.5, -17.2, 20, { rx: Math.PI / 2 });
+        laCyl(g, 1.6, 1.6, 0.46, col(0x475569), 0, 2.5, -17.15, 16, { rx: Math.PI / 2 });
+        for (let k = 0; k < 6; k++) laBox(g, 0.1, 1.4, 0.1, M.gold, 0, 2.5, -16.85, { rz: k * Math.PI / 3 });
+        laBox(g, 1.2, 1.0, 1.0, col(0x18181b), -4.2, 0.5, -15.4);
+        laBox(g, 0.7, 0.25, 0.4, M.gold, -4.2, 1.15, -15.4);
+      } else if (kind === 'roxy') {
+        // Crimson stage curtains + gold arch + marquee + mic stand
+        [-5.2, 5.2].forEach(cx => laBox(g, 2.4, 5.8, 0.4, col(0x991b1b), cx, 2.9, -17.1));
+        laBox(g, 11.5, 0.5, 0.5, M.gold, 0, 5.5, -17.0);
+        const sg = laSignPlane('ROXY', 3.6, 1.0, { bg: '#4c0519', fg: '#fda4af', glow: 1.5 }); sg.position.set(0, 4.4, -17.25); g.add(sg);
+        laCyl(g, 0.04, 0.04, 1.5, M.steel, 0, 0.75, -14.8, 8); laCyl(g, 0.22, 0.22, 0.06, M.dark, 0, 0.03, -14.8, 10);
+      } else if (kind === 'forest') {
+        // Redwood trunks, pine canopies, wooden trail sign
+        [[-5.2, -16.2, 1.3], [-2.4, -16.8, 1.0], [2.8, -16.5, 1.2], [5.4, -15.8, 1.1]].forEach(([tx, tz, sc]) => {
+          laCyl(g, 0.28 * sc, 0.36 * sc, 3.4, col(0x5c3a21), tx, 1.7, tz, 8);
+          laCyl(g, 0.1, 1.4 * sc, 3.0 * sc, col(0x14532d), tx, 3.8, tz, 9);
+        });
+        laCyl(g, 0.07, 0.07, 1.8, col(0x78350f), -4.0, 0.9, -14.8, 6);
+        const sg = laSignPlane('PINES TRAIL', 1.8, 0.5, { bg: '#fef3c7', fg: '#14532d' }); sg.position.set(-4.0, 1.6, -14.7); g.add(sg);
       } else {
         laBox(g, 7, 1.0, 1.0, M.white, 0, 0.5, -16.2); laBox(g, 7.2, 0.08, 1.2, col(0xfacc15), 0, 1.04, -16.2);
         laBox(g, 0.5, 0.7, 0.3, col(0xdc2626), 1.5, 1.4, -16.0); laCyl(g, 0.3, 0.25, 0.25, M.white, -1.0, 1.2, -16.0, 14);
@@ -428,6 +533,8 @@ async function laShoot(W, role) {
       const shot = (i, close) => {
         // the view the audience sees: near the main camera, looking at him on his mark
         const c = st.cams[close ? 1 : 0];
+        if (!close && st.cams[0].userData.baseZ !== undefined) st.cams[0].position.z = st.cams[0].userData.baseZ - i * 0.9;
+        if (st.boom && st.boom.userData.arm) st.boom.userData.arm.rotation.y = (st.marks[i].x - 2.5) * -0.06;
         c.getWorldPosition(camW);
         const m = markW(i);
         lookAt.set(m.x + LA_ORIGIN.x, LA_CURB + 1.6, m.z + LA_ORIGIN.z);
@@ -437,8 +544,16 @@ async function laShoot(W, role) {
         c.userData.body.lookAt(lookAt);
         c.userData.body.rotateY(Math.PI);
       };
-      const setLights = on => { st.lightMat.emissiveIntensity = on ? 2.6 : 0; };
-      const setRolling = on => { st.redLamp.emissiveIntensity = on ? 2.5 : 0.2; st.cams.forEach(c => { c.userData.tally.material.emissiveIntensity = on ? 2.5 : 0; }); };
+      const setLights = on => {
+        st.lightMat.emissiveIntensity = on ? 2.6 : 0;
+        if (st.beamMat) st.beamMat.opacity = on ? 0.14 : 0;
+        if (st.spotLights) st.spotLights.forEach(sp => { sp.intensity = on ? 3.2 : 0; });
+      };
+      const setRolling = on => {
+        st.redLamp.emissiveIntensity = on ? 2.5 : 0.2;
+        if (st.videoMat) st.videoMat.emissiveIntensity = on ? 1.4 : 0.7;
+        st.cams.forEach(c => { c.userData.tally.material.emissiveIntensity = on ? 2.5 : 0; });
+      };
       let takes = 0;
       const notes = ['"Cut! Good. Let\'s go again, a little bigger this time."', '"Cut! Lovely. One more for safety."', '"Cut! That\'s a wrap on Kelo-1!"'];
       try {
@@ -452,7 +567,11 @@ async function laShoot(W, role) {
           setLights(true);
           await laCaption('Director: "Camera rolling… sound speeding."', 1800);
           setRolling(true);
-          await laCaption(`Slate: "${role.title}", scene 1, take ${take}.  *clap*`, 1800);
+          if (st.slate) { st.slate.visible = true; st.slate.userData.arm.rotation.z = 0.52; }
+          await laCaption(`Slate: "${role.title}", scene 1, take ${take}.`, 950);
+          if (st.slate) st.slate.userData.arm.rotation.z = 0;
+          await laCaption(`Slate: "${role.title}", scene 1, take ${take}.  *clap*`, 900);
+          if (st.slate) st.slate.visible = false;
           await laCaption('Director: "…and ACTION!"', 1300);
           for (let i = 0; i < role.beats.length; i++) {
             const b = role.beats[i];
@@ -495,6 +614,9 @@ async function laShoot(W, role) {
         laTrip.shot = null;
         setLights(false);
         setRolling(false);
+        if (st.slate) st.slate.visible = false;
+        if (st.cams[0] && st.cams[0].userData.baseZ !== undefined) st.cams[0].position.z = st.cams[0].userData.baseZ;
+        if (st.boom && st.boom.userData.arm) st.boom.userData.arm.rotation.y = 0;
         indoorTrip.pose = null;
         await laWalkLocal([S(3.0, -6.5), S(7.0, -2.0), S(7.0, 1.8, LA_CURB)]);
         if (set.parent) set.parent.remove(set);
@@ -566,7 +688,7 @@ if (typeof buildMuseumFrame === 'function') {
       canvas.position.z = 0.035;
       frame.add(border, canvas);
       frame.userData.muralSeed = m.seed;
-      frame.userData.laPosterAt = m.roleAt || m.at;
+      frame.userData.laPosterAt = border.userData.laPosterAt = canvas.userData.laPosterAt = m.roleAt || m.at;
       return frame;
     };
 }

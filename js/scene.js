@@ -117,7 +117,7 @@ function initDiorama3D() {
 
       renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setSize(w, h);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFShadowMap; // soft with shadow.radius (PCFSoftShadowMap left in r186)
       // Real colours, filmic tone mapping, physical light and the Graphics level (js/realism.js)
@@ -170,20 +170,32 @@ function initDiorama3D() {
       // Click anywhere on the 3D terrain or mountains to send Kelo-1 exploring!
       // Track the cursor for hover-only name labels (touch: a tap shows names for a few seconds)
       const hoverRaycaster = new THREE.Raycaster();
+      const hoverNdc = new THREE.Vector2();
+      const clickRaycaster = new THREE.Raycaster();
+      const clickNdc = new THREE.Vector2();
+      let hoverLastRayAt = 0, hoverLastX = NaN, hoverLastY = NaN;
       const updateHover = (e, isTouch) => {
         const rect = renderer.domElement.getBoundingClientRect();
-        hoverPointer.x = e.clientX - rect.left;
-        hoverPointer.y = e.clientY - rect.top;
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        hoverPointer.x = x;
+        hoverPointer.y = y;
         hoverPointer.active = true;
         hoverPointer.touchUntil = isTouch ? Date.now() + 3500 : 0;
-        if (typeof setHoveredParcelLabel === 'function') {
-          hoverRaycaster.setFromCamera(new THREE.Vector2((hoverPointer.x / rect.width) * 2 - 1, -(hoverPointer.y / rect.height) * 2 + 1), camera);
-          setHoveredParcelLabel(hoverRaycaster);
+        if (typeof setHoveredParcelLabel === 'function' || typeof setHoveredStoreLabel === 'function') {
+          const now = performance.now();
+          if (!isTouch && (now - hoverLastRayAt < 65 || (Math.abs(x - hoverLastX) < 3 && Math.abs(y - hoverLastY) < 3))) return;
+          hoverLastRayAt = now;
+          hoverLastX = x;
+          hoverLastY = y;
+          hoverNdc.set((x / rect.width) * 2 - 1, -(y / rect.height) * 2 + 1);
+          hoverRaycaster.setFromCamera(hoverNdc, camera);
+          if (typeof setHoveredParcelLabel === 'function') setHoveredParcelLabel(hoverRaycaster);
           if (typeof setHoveredStoreLabel === 'function') setHoveredStoreLabel(hoverRaycaster);
         }
       };
       renderer.domElement.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') updateHover(e, false); });
-      renderer.domElement.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hoverPointer.active = false; });
+      renderer.domElement.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { hoverPointer.active = false; hoverLastX = NaN; hoverLastY = NaN; } });
 
       let pointerDownPos = { x: 0, y: 0 };
       renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -195,12 +207,12 @@ function initDiorama3D() {
         // Not the end of a drag, pinch or right-click (js/explore.js)
         if (typeof exploreSwallowClick === 'function' && exploreSwallowClick(e)) return;
         const rect = renderer.domElement.getBoundingClientRect();
-        const mouse = new THREE.Vector2(
+        clickNdc.set(
           ((e.clientX - rect.left) / rect.width) * 2 - 1,
           -((e.clientY - rect.top) / rect.height) * 2 + 1
         );
-        const raycaster = new THREE.Raycaster();
-        raycaster.setFromCamera(mouse, camera);
+        const raycaster = clickRaycaster;
+        raycaster.setFromCamera(clickNdc, camera);
 
         // Inside the Workshop as a visitor a click picks a machine; outside, a click on it offers a visit (js/shopvisit.js)
         if (typeof shopVisitClick === 'function' && shopVisitClick(raycaster, e)) return;
@@ -2934,16 +2946,24 @@ function projectLabelsToScreen() {
         const loc = TOWN_LOCATIONS[id];
         const el = poiDomElements[loc.id];
         if (!el) continue;
+        const was = el._keloPin || (el._keloPin = { near: null, x: NaN, y: NaN });
+        if (!pointerLive) {
+          if (was.near !== false) {
+            was.near = false;
+            el.style.opacity = '0';
+            el.style.pointerEvents = 'none';
+          }
+          continue;
+        }
         const pinBaseY = (typeof loc.groundY === 'number') ? loc.groundY : getIslandGroundHeight(loc.x, loc.z);
         const v = labelScratch.set(loc.x, pinBaseY + 3.6, loc.z).project(camera);
         const ground = labelGroundScratch.set(loc.x, pinBaseY + 1.0, loc.z).project(camera);
         const lx = (v.x * 0.5 + 0.5) * w, ly = (-(v.y * 0.5) + 0.5) * h;
         const gx = (ground.x * 0.5 + 0.5) * w, gy = (-(ground.y * 0.5) + 0.5) * h;
-        const near = pointerLive && v.z <= 1 && (
+        const near = v.z <= 1 && (
           Math.hypot(hoverPointer.x - gx, hoverPointer.y - gy) < 70 ||
           Math.hypot(hoverPointer.x - lx, hoverPointer.y - ly) < 45 ||
           (Math.abs(hoverPointer.x - gx) < 40 && hoverPointer.y > ly && hoverPointer.y < gy));
-        const was = el._keloPin || (el._keloPin = { near: null, x: NaN, y: NaN });
         if (was.near !== near) {
           was.near = near;
           el.style.opacity = near ? '1' : '0';

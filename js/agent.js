@@ -461,13 +461,37 @@ const geminiCooldown = {};
 function geminiRest(model) { const c = geminiCooldown[model] || { wait: 30000 }; c.wait = Math.min(600000, c.wait * 2); c.until = Date.now() + c.wait; geminiCooldown[model] = c; }
 
 // Caps so the in-memory brain and the 3D world don't grow forever
-const MAX_DIARY_ENTRIES = 40;
+const MAX_DIARY_ENTRIES = 80;
 const MAX_OPINIONS = 16;
-const MAX_CHAT_LOG = 40;
+const MAX_CHAT_LOG = 100;
+const MAX_GIFT_LOG = 60;
+const MAX_DISPOSED_ITEMS = 40;
 const MAX_CREATIONS = 24;
 const MAX_REQUESTS = 12;
 const MAX_CONCEPTS = 24;
 const MAX_SHAPES = 20;
+
+// Autonomous ordering & inventory soft caps (keep Kelo from hoarding 100+ items when left running)
+const KELO_INVENTORY_SOFT_CAP = 42;
+const KELO_OPEN_REQUESTS_CAP = 6;
+
+function keloOpenRequestsCount() {
+      return Array.isArray(state.requestsToUser)
+        ? state.requestsToUser.filter(r => r && !r.fulfilled && !r.declined).length
+        : 0;
+    }
+
+function keloInventoryCrowded() {
+      return Array.isArray(state.belongings) && state.belongings.length >= KELO_INVENTORY_SOFT_CAP;
+    }
+
+function keloRequestsCapped() {
+      return keloOpenRequestsCount() >= KELO_OPEN_REQUESTS_CAP;
+    }
+
+function keloHasActiveVorder() {
+      return Boolean(state.vorders && Array.isArray(state.vorders.open) && state.vorders.open.length > 0);
+    }
 
 // Map coordinates like "(12.5, -3.4)" are for his own navigation, never shown on screen
 function stripCoords(text) {
@@ -515,18 +539,58 @@ function trimLookupMap(map, max, keep) {
       return out;
     }
 
+function capArrayOnMutate(arr, max, { keepTail = false, onOverflow = null } = {}) {
+      if (!Array.isArray(arr) || arr._keloCappedMax === max) return arr;
+      const trim = () => {
+        if (arr.length <= max) return;
+        const overflow = keepTail ? arr.splice(0, arr.length - max) : arr.splice(max);
+        if (onOverflow && overflow.length) onOverflow(overflow);
+      };
+      trim();
+      ['push', 'unshift'].forEach(method => {
+        const orig = Array.prototype[method];
+        Object.defineProperty(arr, method, {
+          configurable: true,
+          writable: true,
+          enumerable: false,
+          value: function (...args) {
+            const res = orig.apply(this, args);
+            trim();
+            return res;
+          }
+        });
+      });
+      Object.defineProperty(arr, '_keloCappedMax', { configurable: true, enumerable: false, value: max });
+      return arr;
+    }
+
+function installLogCaps() {
+      if (Array.isArray(state.giftLog)) capArrayOnMutate(state.giftLog, MAX_GIFT_LOG);
+      if (Array.isArray(state.disposedItems)) capArrayOnMutate(state.disposedItems, MAX_DISPOSED_ITEMS);
+      if (Array.isArray(state.chatLog)) capArrayOnMutate(state.chatLog, MAX_CHAT_LOG, { keepTail: true });
+      if (Array.isArray(state.diaryEntries)) {
+        capArrayOnMutate(state.diaryEntries, MAX_DIARY_ENTRIES, {
+          onOverflow: (overflow) => {
+            if (typeof stampDiaryEntries === 'function') stampDiaryEntries();
+            if (typeof archiveOverflow === 'function') archiveOverflow(overflow, []);
+          }
+        });
+      }
+    }
+installLogCaps();
+
 const LOOKUP_LIMITS = { vocabulary: 800, itemLookups: 600, itemPurposes: 600 };
 function trimBrainState() {
       const owned = new Set(ownedItemNames().map(n => String(n).toLowerCase()));
       Object.entries(LOOKUP_LIMITS).forEach(([k, max]) => { state[k] = trimLookupMap(state[k], max, owned); });
       if (state.visitorMemories.length > 50) state.visitorMemories.length = 50;
       if (state.webHistory.length > 12) state.webHistory.length = 12;
-      if (state.giftLog.length > 30) state.giftLog.length = 30;
+      if (state.giftLog.length > MAX_GIFT_LOG) state.giftLog.length = MAX_GIFT_LOG;
       if (state.likes.length > 30) state.likes.length = 30;
       if (state.dislikes.length > 30) state.dislikes.length = 30;
       // Logs that only ever grew: the newest are kept (nothing in the world depends on the old ones)
       if (state.githubRepos.length > 40) state.githubRepos.length = 40;
-      if (state.disposedItems.length > 60) state.disposedItems.length = 60;
+      if (state.disposedItems.length > MAX_DISPOSED_ITEMS) state.disposedItems.length = MAX_DISPOSED_ITEMS;
       // Older diary entries and opinions go to the long-term archive (js/memory.js), not the bin
       if (typeof stampDiaryEntries === 'function') stampDiaryEntries();
       const diaryOverflow = state.diaryEntries.splice(MAX_DIARY_ENTRIES);
@@ -1204,7 +1268,7 @@ Return JSON:
         if (preEl) preEl.textContent = state.lastStructuredTick;
 
         // If Kelo-1 requested new gear on this tick, add it to his Supply Broker Requisitions inbox!
-        if (synth.gearRequested && synth.gearRequested !== 'None') {
+        if (synth.gearRequested && synth.gearRequested !== 'None' && !keloRequestsCapped()) {
           const alreadyAsked = hasOpenRequest(r => r.requestedGear === synth.gearRequested)
             || (typeof vehicleRequestCheck === 'function' && vehicleRequestCheck(synth.gearRequested).blocked);
           if (!alreadyAsked) {
@@ -1457,6 +1521,7 @@ function loadPersistentBrainState() {
       freshWorldOnce();
       // Map 2026: an older save moves onto the new map once (js/sitemigrate.js)
       if (typeof siteMigrateOnce === 'function') siteMigrateOnce(true);
+      installLogCaps();
     }
 
 // One-time reset asked for by the owner (2026-11-17): every browser starts again with an empty Museum,
@@ -1568,15 +1633,20 @@ function writeBrainKey(key, text) {
     }
 
 // Saving is asked for all the time (70-odd places), so asks are gathered up: the save happens
-// about a second after the last ask, and never more than 4 seconds after the first.
+// ~600ms after the last ask, and never more than 3 seconds after the first.
 // Leaving the page, hiding the tab and backing up save straight away (savePersistentBrainStateNow).
 let brainSaveTimer = null, brainSaveAskedAt = 0;
 function savePersistentBrainState() {
       if (!brainSaveAskedAt) brainSaveAskedAt = Date.now();
       clearTimeout(brainSaveTimer);
-      const wait = Math.max(0, Math.min(1000, 4000 - (Date.now() - brainSaveAskedAt)));
+      const wait = Math.max(0, Math.min(600, 3000 - (Date.now() - brainSaveAskedAt)));
       brainSaveTimer = setTimeout(savePersistentBrainStateNow, wait);
     }
+if (typeof window !== 'undefined' && window.addEventListener) {
+  const flushPendingBrainSave = () => { if (brainSaveTimer) savePersistentBrainStateNow(); };
+  window.addEventListener('beforeunload', flushPendingBrainSave);
+  window.addEventListener('pagehide', flushPendingBrainSave);
+}
 
 // Save his whole self: memories, feelings, where he is, what he is doing, everything he owns
 // Set while a backup is being restored: the reload that follows must not save the old him over it
@@ -1601,7 +1671,7 @@ function savePersistentBrainStateNow() {
           snapshot.botPos = door;
           if (typeof getIslandGroundHeight === 'function') snapshot.botAltitudeY = getIslandGroundHeight(door.x, door.z);
         }
-        snapshot.giftLog = state.giftLog.slice(0, 30).map(({ thumb, ...rest }) => rest);
+        snapshot.giftLog = state.giftLog.slice(0, MAX_GIFT_LOG).map(({ thumb, ...rest }) => rest);
         // Listing pictures go in their own key
         const pictures = {};
         if (state.shop && Array.isArray(state.shop.listings)) {
@@ -2271,7 +2341,7 @@ function applyDecision(decision, originLabel) {
       }
 
       const q = decision.askQuestion;
-      if (q && typeof q === 'object' && str(q.question, 300) && !hasOpenRequest(r => r.question === str(q.question, 300))) {
+      if (q && typeof q === 'object' && str(q.question, 300) && !keloRequestsCapped() && !hasOpenRequest(r => r.question === str(q.question, 300))) {
         state.requestsToUser.unshift({
           id: newRequestId('free'),
           category: 'Open Question',
@@ -2464,6 +2534,8 @@ function hasOpenRequest(test) {
 // Add something Kelo-1 wants to the requests inbox
 function addItemRequest(item, category, why, context) {
       if (!item || hasOpenRequest(r => r.requestedGear === item)) return;
+      if (keloRequestsCapped()) return;
+      if (keloInventoryCrowded() && category !== 'tool') return;
       // One of each kind of vehicle until he has a friend to share with (js/trips.js)
       if (typeof vehicleRequestCheck === 'function') { const cap = vehicleRequestCheck(item, why); if (cap.blocked) return; why = cap.why; }
       state.requestsToUser.unshift({

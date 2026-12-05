@@ -277,9 +277,22 @@ window.addEventListener('DOMContentLoaded', () => {
   if (sections) new MutationObserver(brainDashQueue).observe(sections, { childList: true, subtree: true, characterData: true });
   setTimeout(brainDashRemember, 0);
 
+  // --- Disclosures (.ui-disclosure): remember open/closed state ----------------------------------
+  document.querySelectorAll('#sideMenu details.ui-disclosure[data-disclosure]').forEach(det => {
+    const key = 'kelo1_menu_disc_' + det.dataset.disclosure;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved !== null) det.open = saved === '1';
+    } catch (e) {}
+    det.addEventListener('toggle', () => {
+      try { localStorage.setItem(key, det.open ? '1' : '0'); } catch (e) {}
+    });
+  });
+
   // A tab coming into view draws itself fresh
   document.addEventListener('kelo-menu-shown', e => {
     const tab = e.detail && e.detail.tab;
+    if (!tab || (typeof menuTabVisible === 'function' && !menuTabVisible(tab))) return;
     if (tab === 'diary') { journalView.dirty = true; renderDiaryTab(); }
     if (tab === 'brain') {
       ['renderSkillsList', 'renderProjectsList'].forEach(f => { if (typeof window[f] === 'function') window[f](); });

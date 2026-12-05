@@ -72,6 +72,29 @@ function storeShelfOwned() {
 // out: he took that copy down to use it; its slot stays empty (and his) until he puts it back.
 // Things he owns but hasn't put away yet (state.unstoredItems, one name per copy) have no record.
 let storeCopyKinds = new Map();
+let storeSyncEpoch = 0;
+let storeSyncCacheSig = '';
+let storeSyncCacheCopies = null;
+let storeSyncCacheStored = null;
+
+function invalidateStoreCache() {
+      storeSyncEpoch++;
+      storeSyncCacheSig = '';
+      storeSyncCacheStored = null;
+    }
+
+function storeSyncSignature() {
+      const t = state.toolInventory, y = state.toys, b = state.belongings, u = state.unstoredItems, c = state.storeCopies;
+      const tLen = t ? t.length : 0, yLen = y ? y.length : 0, bLen = b ? b.length : 0, uLen = u ? u.length : 0;
+      const cLen = Array.isArray(c) ? c.length : -1;
+      const tHead = tLen ? t[0] : '', tTail = tLen > 1 ? t[tLen - 1] : '';
+      const yHead = yLen && y[0] ? y[0].name : '', yTail = yLen > 1 && y[yLen - 1] ? y[yLen - 1].name : '';
+      const bHead = bLen && b[0] ? b[0].name : '', bTail = bLen > 1 && b[bLen - 1] ? b[bLen - 1].name : '';
+      const uHead = uLen ? u[0] : '', uTail = uLen > 1 ? u[uLen - 1] : '';
+      const cHead = cLen > 0 && c[0] ? `${c[0].id}:${c[0].out ? 1 : 0}` : '';
+      const cTail = cLen > 1 && c[cLen - 1] ? `${c[cLen - 1].id}:${c[cLen - 1].out ? 1 : 0}` : '';
+      return `${storeSyncEpoch}|${tLen}:${tHead}:${tTail}|${yLen}:${yHead}:${yTail}|${bLen}:${bHead}:${bTail}|${uLen}:${uHead}:${uTail}|${cLen}:${cHead}:${cTail}`;
+    }
 
 function storeCopyNewId() {
       state.storeCopyNext = (Number(state.storeCopyNext) || 0) + 1;
@@ -96,6 +119,10 @@ function storeMigrateCopies(owned) {
 // loses its record (one he had taken out first, else the highest slot), and a copy with no record gets
 // the slot just freed by the same change (a rename keeps its place) or the lowest empty one.
 function syncStoreCopies() {
+      const sig = storeSyncSignature();
+      if (sig === storeSyncCacheSig && state.storeCopies === storeSyncCacheCopies && Array.isArray(state.storeCopies)) {
+        return state.storeCopies;
+      }
       const owned = storeShelfOwned();
       if (!Array.isArray(state.storeCopies)) storeMigrateCopies(owned);
       const want = new Map();
@@ -134,13 +161,19 @@ function syncStoreCopies() {
           state.storeCopies.push({ id: storeCopyNewId(), name: w.name, slot, out: false });
         }
       });
+      storeSyncCacheSig = storeSyncSignature();
+      storeSyncCacheCopies = state.storeCopies;
+      storeSyncCacheStored = null;
       return state.storeCopies;
     }
 
 // What is on the shelves right now, in slot order (a copy he has taken out is not: its slot shows empty)
 function storedItems() {
-      return syncStoreCopies().filter(c => !c.out).slice().sort((a, b) => a.slot - b.slot)
+      const copies = syncStoreCopies();
+      if (storeSyncCacheStored && copies === storeSyncCacheCopies) return storeSyncCacheStored;
+      storeSyncCacheStored = copies.filter(c => !c.out).slice().sort((a, b) => a.slot - b.slot)
         .map(c => ({ name: c.name, kind: storeCopyKinds.get(c.name.toLowerCase()) || 'thing', id: c.id, slot: c.slot }));
+      return storeSyncCacheStored;
     }
 
 // Copies he has taken down to use and not yet put back
@@ -155,7 +188,7 @@ function storeHighestSlot() {
 
 // Older or damaged saves: keep only well-formed records, one per slot
 function cleanStoreCopies() {
-      if (!Array.isArray(state.storeCopies)) { state.storeCopies = null; return; }
+      if (!Array.isArray(state.storeCopies)) { state.storeCopies = null; invalidateStoreCache(); return; }
       const seenId = new Set(), seenSlot = new Set();
       let top = Number(state.storeCopyNext) || 0;
       state.storeCopies = state.storeCopies.filter(c => c && typeof c.name === 'string' && c.name && Number.isInteger(c.slot) && c.slot >= 0 && c.slot < 100000)
@@ -168,6 +201,7 @@ function cleanStoreCopies() {
         if (seenSlot.has(c.slot)) c.slot = storeLowestFreeSlot(seenSlot);
         seenSlot.add(c.slot);
       });
+      invalidateStoreCache();
     }
 
 function buildStorehouse3D() {
@@ -825,9 +859,14 @@ function fitOnShelf(model) {
 
 // The shelves fill in only while the camera can see them (js/perf.js watches): far away each thing
 // is a small coloured box, and its real model is built a few at a time as the camera comes close.
+const MAX_SHELF_STANDINS = 64;
+const MAX_SHELF_BUILD_QUEUE = 64;
 let shelfModelsWanted = false;
 let shelfStandIns = null;
 let shelfBuildQueue = [];
+let _zeroScaleMatrix = null;
+let _hoverWorldPos = null;
+let _hoverTargets = [];
 
 function renderStorehouseShelves3D() {
       if (!shelfItemsGroup) return;
@@ -857,9 +896,12 @@ function renderStorehouseShelves3D() {
         if (!item) return;
         const held = keep.get(`${i}:${item.name}`);
         if (held) { shelfItemsGroup.add(held); return; }
+        if (spots.length >= MAX_SHELF_STANDINS) return;
         const slot = shelfSlots[i];
         spots.push({ x: slot.x, y: slot.y, z: slot.z, w: 0.34 / STOREHOUSE_SCALE, h: 0.3 / STOREHOUSE_SCALE, d: 0.3 / STOREHOUSE_SCALE, rotY: slot.rotY, color: perfColorFor(item.name), index: i });
-        if (shelfModelsWanted) shelfBuildQueue.push({ name: item.name, index: i, spot: spots.length - 1 });
+        if (shelfModelsWanted && shelfBuildQueue.length < MAX_SHELF_BUILD_QUEUE) {
+          shelfBuildQueue.push({ name: item.name, index: i, spot: spots.length - 1 });
+        }
       });
       if (spots.length) {
         shelfStandIns = perfStandIns(spots);
@@ -898,7 +940,8 @@ function buildQueuedShelfModels(count) {
         holder.traverse(o => { if (o.isMesh) o.castShadow = false; });
         shelfItemsGroup.add(holder);
         if (shelfStandIns) {
-          shelfStandIns.setMatrixAt(job.spot, new THREE.Matrix4().makeScale(0, 0, 0));
+          if (!_zeroScaleMatrix) _zeroScaleMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
+          shelfStandIns.setMatrixAt(job.spot, _zeroScaleMatrix);
           shelfStandIns.instanceMatrix.needsUpdate = true;
         }
         built++;
@@ -919,7 +962,10 @@ function storehouseModelsTick(near) {
 // Name tag for whatever shelf item the cursor is over
 function setHoveredStoreLabel(raycaster) {
       if (!shelfItemsGroup) return;
-      const hits = raycaster.intersectObjects([...shelfItemsGroup.children, ...overflowGroup.children], true);
+      _hoverTargets.length = 0;
+      for (let i = 0; i < shelfItemsGroup.children.length; i++) _hoverTargets.push(shelfItemsGroup.children[i]);
+      if (overflowGroup) for (let i = 0; i < overflowGroup.children.length; i++) _hoverTargets.push(overflowGroup.children[i]);
+      const hits = _hoverTargets.length ? raycaster.intersectObjects(_hoverTargets, true) : [];
       let target = null;
       if (hits.length) {
         target = hits[0].object;
@@ -934,9 +980,9 @@ function setHoveredStoreLabel(raycaster) {
       }
       if (!target) return;
       storeHoverTag = makeSignMesh(String(target.userData.itemName).slice(0, 26).toUpperCase(), { bg: '#fff7ed', fg: '#7c2d12', width: 1.1, height: 0.22 });
-      const p = new THREE.Vector3();
-      target.getWorldPosition(p);
-      storeHoverTag.position.set(p.x, p.y + 0.62, p.z);
+      if (!_hoverWorldPos) _hoverWorldPos = new THREE.Vector3();
+      target.getWorldPosition(_hoverWorldPos);
+      storeHoverTag.position.set(_hoverWorldPos.x, _hoverWorldPos.y + 0.62, _hoverWorldPos.z);
       storeHoverTag.quaternion.copy(camera.quaternion);
       scene.add(storeHoverTag);
     }
@@ -978,6 +1024,7 @@ function storePlaceNewCopy(name, slot) {
       const used = new Set(copies.map(c => c.slot));
       state.unstoredItems.splice(i, 1);
       copies.push({ id: storeCopyNewId(), name, slot: Number.isInteger(slot) && !used.has(slot) ? slot : storeLowestFreeSlot(used), out: false });
+      invalidateStoreCache();
       return true;
     }
 
@@ -1009,7 +1056,7 @@ async function putAwayItems() {
         const shelve = p => () => {
           if (p.done) return true;
           p.done = true;
-          if (p.copy) p.copy.out = false;
+          if (p.copy) { p.copy.out = false; invalidateStoreCache(); }
           else storePlaceNewCopy(p.name, p.slot);
           renderStorehouseShelves3D();
           return true;
@@ -1073,11 +1120,11 @@ async function fetchFromStorehouse(matchName) {
         await goIndoors('storehouse', [{
           mode: 'asrs-take', level: at.level, slot: at.slot, bayCode: storehouseBayCode(item.slot),
           what: `The ${plain}`, itemName: item.name, carried: carry,
-          onStart: () => { if (copy) copy.out = true; renderStorehouseShelves3D(); }
+          onStart: () => { if (copy) { copy.out = true; invalidateStoreCache(); } renderStorehouseShelves3D(); }
         }]);
       }
       // That copy is in his hands now: its slot stays empty until he puts it back
-      if (copy) copy.out = true;
+      if (copy) { copy.out = true; invalidateStoreCache(); }
       renderStorehouseShelves3D();
       if (typeof doWhenFree === 'function') doWhenFree(putAwayItems, { key: 'putaway' });
       if (typeof setCarriedObject === 'function' && (typeof carriedObject === 'undefined' || !carriedObject)) setCarriedObject(carry());

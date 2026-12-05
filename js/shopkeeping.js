@@ -973,7 +973,8 @@ async function listForSale(c, price, description, originLabel = 'Working on His 
 // The built-in brain: now and then he lists something from his craft, art, farm, or quarry
 function shopChance() {
       if (ensureShop().listings.length >= MAX_LISTINGS) return 0;
-      return sellableCandidates().length ? 0.04 : 0;
+      if (!sellableCandidates().length) return 0;
+      return (typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) ? 0.28 : 0.04;
     }
 
 function tendShop(originLabel = 'Working on His Shop') {

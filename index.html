@@ -171,27 +171,35 @@
   <!-- RIGHT SLIDE-OUT MENU: every way to interact with Kelo-1 -->
   <div id="sideMenuScrim" class="fixed inset-0 z-30 bg-slate-950/40 hidden sm:hidden"></div>
   <aside id="sideMenu" class="fixed top-0 right-0 z-40 h-full w-full sm:w-[460px] bg-slate-900/95 backdrop-blur-xl border-l border-slate-800 shadow-2xl flex flex-col translate-x-full transition-transform duration-300" aria-hidden="true" aria-label="Kelo-1 menu">
-    <div class="flex items-center justify-between px-4 pt-3 pb-2">
-      <span class="text-sm font-bold text-white">Interact with Kelo-1</span>
-      <button id="btnCloseMenu" type="button" class="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center" aria-label="Close menu"><i class="ph-bold ph-x"></i></button>
+    <div class="menu-header">
+      <div class="menu-title-wrap">
+        <span class="menu-emblem" aria-hidden="true"><i class="ph-fill ph-robot" data-hud-emoji="🤖"></i></span>
+        <div class="min-w-0">
+          <h2 class="menu-title truncate">Interact with Kelo-1</h2>
+          <p class="menu-subtitle truncate">Okanagan Island · Live Companion</p>
+        </div>
+      </div>
+      <button id="btnCloseMenu" type="button" class="menu-close-btn" aria-label="Close menu"><i class="ph-bold ph-x" data-hud-emoji="✕" aria-hidden="true"></i></button>
     </div>
-    <nav class="menu-tabs grid grid-cols-7 gap-1 px-2 pb-2 border-b border-slate-800" role="tablist" aria-label="Menu sections">
-      <button type="button" role="tab" aria-controls="tab-talk" data-tab="talk" class="inspector-tab-btn relative flex flex-col items-center gap-0.5 py-2 rounded-xl text-2xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/70 transition" aria-label="Talk">
-            <i class="ph-fill ph-chat-circle-dots text-base" data-tab-emoji="💬"></i><span>Talk</span>
-          </button><button type="button" role="tab" aria-controls="tab-requests" data-tab="requests" class="inspector-tab-btn relative flex flex-col items-center gap-0.5 py-2 rounded-xl text-2xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/70 transition" aria-label="Post">
-            <i class="ph-fill ph-envelope-simple text-base" data-tab-emoji="✉️"></i><span>Post</span><span id="requestsCountBadge" class="menu-tab-badge">0</span>
-          </button><button type="button" role="tab" aria-controls="tab-diary" data-tab="diary" class="inspector-tab-btn relative flex flex-col items-center gap-0.5 py-2 rounded-xl text-2xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/70 transition" aria-label="Diary">
-            <i class="ph-fill ph-notebook text-base" data-tab-emoji="📓"></i><span>Diary</span>
-          </button><button type="button" role="tab" aria-controls="tab-brain" data-tab="brain" class="inspector-tab-btn relative flex flex-col items-center gap-0.5 py-2 rounded-xl text-2xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/70 transition" aria-label="Brain">
-            <i class="ph-fill ph-brain text-base" data-tab-emoji="🧠"></i><span>Brain</span>
-          </button><button type="button" role="tab" aria-controls="tab-github" data-tab="github" class="inspector-tab-btn relative flex flex-col items-center gap-0.5 py-2 rounded-xl text-2xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/70 transition" aria-label="GitHub">
-            <i class="ph-fill ph-github-logo text-base" data-tab-emoji="🐙"></i><span>GitHub</span>
-          </button><button type="button" role="tab" aria-controls="tab-world" data-tab="world" class="inspector-tab-btn relative flex flex-col items-center gap-0.5 py-2 rounded-xl text-2xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/70 transition" aria-label="World">
-            <i class="ph-fill ph-sliders-horizontal text-base" data-tab-emoji="🎛️"></i><span>World</span>
-          </button><button type="button" role="tab" aria-controls="tab-map" data-tab="map" class="inspector-tab-btn relative flex flex-col items-center gap-0.5 py-2 rounded-xl text-2xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/70 transition" aria-label="Map of his changes">
-            <i class="ph-fill ph-map-trifold text-base" data-tab-emoji="🗺️"></i><span>Map</span>
-          </button>
-    </nav>
+    <div class="menu-tabs-wrap">
+      <nav class="menu-tabs" role="tablist" aria-label="Menu sections">
+        <button type="button" role="tab" aria-controls="tab-talk" data-tab="talk" class="inspector-tab-btn" aria-label="Talk">
+          <i class="ph-fill ph-chat-circle-dots" data-tab-emoji="💬"></i><span>Talk</span>
+        </button><button type="button" role="tab" aria-controls="tab-requests" data-tab="requests" class="inspector-tab-btn" aria-label="Post">
+          <i class="ph-fill ph-envelope-simple" data-tab-emoji="✉️"></i><span>Post</span><span id="requestsCountBadge" class="menu-tab-badge">0</span>
+        </button><button type="button" role="tab" aria-controls="tab-diary" data-tab="diary" class="inspector-tab-btn" aria-label="Diary">
+          <i class="ph-fill ph-notebook" data-tab-emoji="📓"></i><span>Diary</span>
+        </button><button type="button" role="tab" aria-controls="tab-brain" data-tab="brain" class="inspector-tab-btn" aria-label="Brain">
+          <i class="ph-fill ph-brain" data-tab-emoji="🧠"></i><span>Brain</span>
+        </button><button type="button" role="tab" aria-controls="tab-github" data-tab="github" class="inspector-tab-btn" aria-label="GitHub">
+          <i class="ph-fill ph-github-logo" data-tab-emoji="🐙"></i><span>GitHub</span>
+        </button><button type="button" role="tab" aria-controls="tab-world" data-tab="world" class="inspector-tab-btn" aria-label="World">
+          <i class="ph-fill ph-sliders-horizontal" data-tab-emoji="🎛️"></i><span>World</span>
+        </button><button type="button" role="tab" aria-controls="tab-map" data-tab="map" class="inspector-tab-btn" aria-label="Map of his changes">
+          <i class="ph-fill ph-map-trifold" data-tab-emoji="🗺️"></i><span>Map</span>
+        </button>
+      </nav>
+    </div>
     <div id="menuScroll" class="flex-1 overflow-y-auto">
       <!-- TAB: TALK (js/talk.js): a live chat with Kelo-1. Letters and his requests live in the Post tab -->
       <section id="tab-talk" class="tab-pane hidden" role="tabpanel" aria-labelledby="talkTitle">
@@ -328,22 +336,29 @@
           <div id="diaryArchiveResults" class="journal-more"></div>
 
           <!-- His memory: backup & restore -->
-          <div class="menu-card space-y-2">
-            <div class="menu-card-title"><i class="ph-fill ph-archive" aria-hidden="true"></i> His memory</div>
-            <p id="memoryUsageText" class="text-2xs text-emerald-300/80"></p>
-            <div class="flex flex-wrap gap-2">
-              <button id="btnExportBrain" type="button" class="menu-btn menu-btn-teal"><i class="ph-bold ph-download-simple" aria-hidden="true"></i> Back up his brain</button>
-              <label class="menu-btn cursor-pointer" tabindex="0" role="button"><i class="ph-bold ph-upload-simple" aria-hidden="true"></i> Restore from backup
-                <input id="importBrainInput" type="file" accept="application/json,.json" class="hidden">
-              </label>
+          <details class="ui-card ui-disclosure" data-disclosure="diary-memory">
+            <summary class="ui-disclosure-summary">
+              <span class="ui-disclosure-head">
+                <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+                <span class="ui-section-title"><i class="ph-fill ph-archive" aria-hidden="true"></i>His memory &amp; backup</span>
+              </span>
+            </summary>
+            <div class="ui-disclosure-body">
+              <p id="memoryUsageText" class="text-2xs text-emerald-300/80"></p>
+              <div class="flex flex-wrap gap-2">
+                <button id="btnExportBrain" type="button" class="ui-btn ui-btn-primary"><i class="ph-bold ph-download-simple" aria-hidden="true"></i> Back up his brain</button>
+                <label class="ui-btn cursor-pointer" tabindex="0" role="button"><i class="ph-bold ph-upload-simple" aria-hidden="true"></i> Restore from backup
+                  <input id="importBrainInput" type="file" accept="application/json,.json" class="hidden">
+                </label>
+              </div>
+              <p class="ui-note">His memories are saved automatically. A backup file keeps them safe or moves him to another browser or the desktop app. API keys are never included.</p>
             </div>
-            <p class="text-2xs text-slate-500 leading-snug">His memories are saved automatically. A backup file keeps them safe or moves him to another browser or the desktop app. API keys are never included.</p>
-          </div>
+          </details>
         </div>
       </section>
 
       <!-- TAB 2: THE POST: mail waiting for him, sending him things, what he opened, his letters -->
-      <div id="tab-requests" class="tab-pane hidden p-4 space-y-6" role="tabpanel">
+      <div id="tab-requests" class="tab-pane hidden p-4 space-y-3.5" role="tabpanel">
         <!-- POST OFFICE: mail waiting for Kelo-1 to pick up -->
         <section class="ui-card" aria-labelledby="mailboxTitle">
           <div class="ui-section-head">
@@ -417,35 +432,10 @@
           <p class="ui-note">Everything you send goes to the post office. Kelo-1 picks it up when he feels like it, then decides for himself what to do with it.</p>
         </section>
 
-        <!-- What you've sent and how he reacted -->
-        <section class="space-y-2" aria-labelledby="giftLogTitle">
-          <div class="ui-section-head">
-            <h3 id="giftLogTitle" class="ui-section-title">What he has opened</h3>
-            <span id="giftLogCount" class="ui-section-meta">0 items</span>
-          </div>
-          <div id="giftLogList" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
-        </section>
-
-        <!-- Photo wall -->
-        <section class="space-y-2" aria-labelledby="photoWallTitle">
-          <h3 id="photoWallTitle" class="ui-section-title">Photos on his wall</h3>
-          <div id="photoWallGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5"></div>
-        </section>
-
-        <section class="space-y-2" aria-labelledby="storeTitle">
-          <div class="ui-section-head">
-            <h3 id="storeTitle" class="ui-section-title">In his Storehouse</h3>
-            <span id="inventoryCountLabel" class="ui-section-meta">6 Items Equipped</span>
-          </div>
-          <div id="toolInventoryPills" class="flex flex-wrap gap-1.5"></div>
-        </section>
-        <!-- His shop: things he put up for sale (js/shopkeeping.js) -->
-        <div id="keloShopPanel" class="ui-card"></div>
-        <!-- Digital orders board (js/orders.js) -->
-        <div id="keloVordersPanel" class="ui-card"></div>
-        <section class="space-y-3" aria-labelledby="lettersTitle">
+        <!-- His letters -->
+        <section class="ui-card" aria-labelledby="lettersTitle">
           <div class="ui-section-head flex-wrap">
-            <h3 id="lettersTitle" class="ui-section-title">His letters: things he wants and questions</h3>
+            <h3 id="lettersTitle" class="ui-section-title"><i class="ph-bold ph-envelope-open" data-hud-emoji="✉️" aria-hidden="true"></i>His letters: things he wants and questions</h3>
             <div class="flex gap-1.5">
               <button id="btnCopyCodeWishlist" class="hidden ui-btn ui-btn-sm" title="Copy every open code request as markdown: a checklist plus a spec for each"><i class="ph-bold ph-copy" data-hud-emoji="📋" aria-hidden="true"></i>Copy as Markdown</button>
               <button id="btnGenerateNewRequest" class="ui-btn ui-btn-sm"><i class="ph-bold ph-plus" data-hud-emoji="+" aria-hidden="true"></i>New question</button>
@@ -454,10 +444,56 @@
           <div id="codeWishSummary" class="hidden ui-row text-2xs"></div>
           <div id="requestsInboxList" class="space-y-3"></div>
         </section>
+
+        <!-- What you've sent and how he reacted -->
+        <details class="ui-card ui-disclosure" data-disclosure="post-opened">
+          <summary class="ui-disclosure-summary" aria-labelledby="giftLogTitle">
+            <span class="ui-disclosure-head">
+              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+              <h3 id="giftLogTitle" class="ui-section-title">What he has opened</h3>
+            </span>
+            <span class="ui-disclosure-right"><span id="giftLogCount" class="ui-section-meta">0 items</span></span>
+          </summary>
+          <div class="ui-disclosure-body">
+            <div id="giftLogList" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
+          </div>
+        </details>
+
+        <!-- Photo wall -->
+        <details class="ui-card ui-disclosure" data-disclosure="post-photos">
+          <summary class="ui-disclosure-summary" aria-labelledby="photoWallTitle">
+            <span class="ui-disclosure-head">
+              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+              <h3 id="photoWallTitle" class="ui-section-title">Photos on his wall</h3>
+            </span>
+          </summary>
+          <div class="ui-disclosure-body">
+            <div id="photoWallGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5"></div>
+          </div>
+        </details>
+
+        <!-- Storehouse inventory -->
+        <details class="ui-card ui-disclosure" data-disclosure="post-storehouse">
+          <summary class="ui-disclosure-summary" aria-labelledby="storeTitle">
+            <span class="ui-disclosure-head">
+              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+              <h3 id="storeTitle" class="ui-section-title">In his Storehouse</h3>
+            </span>
+            <span class="ui-disclosure-right"><span id="inventoryCountLabel" class="ui-section-meta">6 Items Equipped</span></span>
+          </summary>
+          <div class="ui-disclosure-body">
+            <div id="toolInventoryPills" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </details>
+
+        <!-- His shop: things he put up for sale (js/shopkeeping.js) -->
+        <div id="keloShopPanel" class="ui-card"></div>
+        <!-- Digital orders board (js/orders.js) -->
+        <div id="keloVordersPanel" class="ui-card"></div>
       </div>
 
       <!-- TAB 3: AUTONOMOUS GITHUB (@kelo1-okanagan-bot) -->
-      <div id="tab-github" class="tab-pane hidden p-4 space-y-5" role="tabpanel">
+      <div id="tab-github" class="tab-pane hidden p-4 space-y-3.5" role="tabpanel">
         <section class="ui-card">
           <div class="ui-section-head">
             <div class="min-w-0">
@@ -469,13 +505,19 @@
           <div id="githubContribGrid" class="grid grid-cols-12 gap-1"></div>
         </section>
 
-        <form id="createRepoForm" class="flex gap-2">
-          <label for="newRepoIdeaInput" class="sr-only">A repository idea</label>
-          <input id="newRepoIdeaInput" type="text" placeholder="Suggest a new repository idea for Kelo-1 to code..." class="ui-input flex-1">
-          <button type="submit" class="ui-btn ui-btn-primary shrink-0">Start repo</button>
-        </form>
+        <section class="ui-card" aria-label="Suggest a repository">
+          <h3 class="ui-section-title"><i class="ph-bold ph-lightbulb" aria-hidden="true"></i><span>Suggest a repository</span></h3>
+          <form id="createRepoForm" class="flex gap-2">
+            <label for="newRepoIdeaInput" class="sr-only">A repository idea</label>
+            <input id="newRepoIdeaInput" type="text" placeholder="Suggest a new repository idea for Kelo-1 to code..." class="ui-input flex-1">
+            <button type="submit" class="ui-btn ui-btn-primary shrink-0">Start repo</button>
+          </form>
+        </section>
 
-        <div id="githubReposList" class="space-y-2.5"></div>
+        <section class="ui-card" aria-label="Repositories">
+          <h3 class="ui-section-title"><i class="ph-bold ph-git-branch" aria-hidden="true"></i><span>Repositories</span></h3>
+          <div id="githubReposList" class="space-y-2.5"></div>
+        </section>
       </div>
 
       <!-- TAB 4: HIS BRAIN (WORLDVIEW, OPINIONS, 3D CREATIONS & MEMORIES) -->
@@ -722,9 +764,11 @@
       </section>
 
       <!-- TAB: WORLD CONTROLS -->
-      <div id="tab-world" class="tab-pane hidden p-4 space-y-5" role="tabpanel">
+      <div id="tab-world" class="tab-pane hidden p-4 space-y-3.5" role="tabpanel">
         <section class="ui-card" aria-labelledby="worldTitle">
-          <h3 id="worldTitle" class="ui-section-title">His brain, the light and the camera</h3>
+          <div class="ui-section-head">
+            <h3 id="worldTitle" class="ui-section-title"><i class="ph-bold ph-globe-hemisphere-west" aria-hidden="true"></i><span>Actions &amp; World</span></h3>
+          </div>
           <div class="flex flex-wrap gap-2">
             <button id="btnNextDecision" class="ui-btn ui-btn-primary"><i class="ph-bold ph-lightning" data-hud-emoji="⚡" aria-hidden="true"></i><span>Nudge him</span></button>
             <button id="btnOpenAIConfig" class="ui-btn"><i class="ph-bold ph-cpu" data-hud-emoji="🧠" aria-hidden="true"></i><span id="aiBrainBtnText">AI Brain: Procedural + LLM</span></button>
@@ -732,24 +776,40 @@
           </div>
           <div class="hidden"><span id="hudWeldBadge">2 Core Opinions</span>
         <span id="hudGithubBadge">2 Repos • 28 Commits</span></div>
-          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Camera">
-            <button data-cam="follow" class="cam-btn ui-chip"><i class="ph-bold ph-crosshair-simple" data-hud-emoji="🎯" aria-hidden="true"></i>Follow</button>
-            <button data-cam="bird" class="cam-btn ui-chip"><i class="ph-bold ph-bird" data-hud-emoji="🦅" aria-hidden="true"></i>Bird's-eye</button>
-            <button data-cam="eyes" class="cam-btn ui-chip"><i class="ph-bold ph-eye" data-hud-emoji="👀" aria-hidden="true"></i>His eyes</button>
-            <button data-cam="visit" class="cam-btn ui-chip" title="Walk round his Workshop and check on every machine"><i class="ph-bold ph-factory" data-hud-emoji="🏭" aria-hidden="true"></i>Visit the Workshop</button>
-            <button data-cam="overview" class="cam-btn ui-chip"><i class="ph-bold ph-mountains" data-hud-emoji="⛰️" aria-hidden="true"></i>Valley</button>
-            <button data-cam="house" class="cam-btn ui-chip"><i class="ph-bold ph-house" data-hud-emoji="🏠" aria-hidden="true"></i>House</button>
-            <button data-cam="cafes" class="cam-btn ui-chip"><i class="ph-bold ph-coffee" data-hud-emoji="☕" aria-hidden="true"></i>Cafes</button>
-            <button data-cam="storehouse" class="cam-btn ui-chip"><i class="ph-bold ph-warehouse" data-hud-emoji="📦" aria-hidden="true"></i>Storehouse</button>
-            <button id="btnSoundToggle" type="button" aria-pressed="false" class="ui-chip" title="Switch Kelo-1's sound (music and voice) on or off">Sound on</button>
-            <button id="btnVoiceToggle" type="button" aria-pressed="true" class="ui-chip" title="Switch Kelo-1's spoken voice on or off">Voice on</button>
-          </div>
           <div class="flex flex-wrap gap-2">
             <button id="btnOpenChangesMap" class="ui-btn"><i class="ph-bold ph-map-trifold" data-hud-emoji="🗺️" aria-hidden="true"></i><span>Map of everything he changed</span></button>
             <button id="btnWaterGarden" class="ui-btn"><i class="ph-bold ph-drop" data-hud-emoji="💧" aria-hidden="true"></i><span>Water the garden</span><span id="gardenRipeBadge" class="ui-section-meta" title="Ripe plots">4/4</span></button>
           </div>
-          <p class="ui-note">Drag the ground to slide the map, right-drag or twist two fingers to turn, scroll or pinch to zoom, and WASD or the arrow keys to move. Double-click to fly somewhere; click the ground to send Kelo-1 there or ask what it is. <button type="button" data-explore-help class="underline text-amber-300 hover:text-amber-200">How to explore</button></p>
         </section>
+
+        <details class="ui-card ui-disclosure" data-disclosure="world-camera" open>
+          <summary class="ui-disclosure-summary">
+            <span class="ui-disclosure-head">
+              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+              <span class="ui-section-title"><i class="ph-bold ph-camera" aria-hidden="true"></i>Camera &amp; Audio</span>
+            </span>
+          </summary>
+          <div class="ui-disclosure-body">
+            <div class="ui-subhead">Camera views</div>
+            <div class="flex flex-wrap gap-1.5" role="group" aria-label="Camera">
+              <button data-cam="follow" class="cam-btn ui-chip"><i class="ph-bold ph-crosshair-simple" data-hud-emoji="🎯" aria-hidden="true"></i>Follow</button>
+              <button data-cam="bird" class="cam-btn ui-chip"><i class="ph-bold ph-bird" data-hud-emoji="🦅" aria-hidden="true"></i>Bird's-eye</button>
+              <button data-cam="eyes" class="cam-btn ui-chip"><i class="ph-bold ph-eye" data-hud-emoji="👀" aria-hidden="true"></i>His eyes</button>
+              <button data-cam="visit" class="cam-btn ui-chip" title="Walk round his Workshop and check on every machine"><i class="ph-bold ph-factory" data-hud-emoji="🏭" aria-hidden="true"></i>Visit the Workshop</button>
+              <button data-cam="overview" class="cam-btn ui-chip"><i class="ph-bold ph-mountains" data-hud-emoji="⛰️" aria-hidden="true"></i>Valley</button>
+              <button data-cam="house" class="cam-btn ui-chip"><i class="ph-bold ph-house" data-hud-emoji="🏠" aria-hidden="true"></i>House</button>
+              <button data-cam="cafes" class="cam-btn ui-chip"><i class="ph-bold ph-coffee" data-hud-emoji="☕" aria-hidden="true"></i>Cafes</button>
+              <button data-cam="storehouse" class="cam-btn ui-chip"><i class="ph-bold ph-warehouse" data-hud-emoji="📦" aria-hidden="true"></i>Storehouse</button>
+            </div>
+            <div class="ui-subhead">Sound &amp; Voice</div>
+            <div class="flex flex-wrap gap-1.5" role="group" aria-label="Audio">
+              <button id="btnSoundToggle" type="button" aria-pressed="false" class="ui-chip" title="Switch Kelo-1's sound (music and voice) on or off">Sound on</button>
+              <button id="btnVoiceToggle" type="button" aria-pressed="true" class="ui-chip" title="Switch Kelo-1's spoken voice on or off">Voice on</button>
+            </div>
+            <p class="ui-note">Drag the ground to slide the map, right-drag or twist two fingers to turn, scroll or pinch to zoom, and WASD or the arrow keys to move. Double-click to fly somewhere; click the ground to send Kelo-1 there or ask what it is. <button type="button" data-explore-help class="underline text-amber-300 hover:text-amber-200">How to explore</button></p>
+          </div>
+        </details>
+
         <section id="companionsSection" class="ui-card hidden" aria-labelledby="companionsTitle">
           <div class="ui-section-head">
             <h3 id="companionsTitle" class="ui-section-title">Companions</h3>
@@ -763,41 +823,65 @@
           </div>
           <p id="companionsNote" class="ui-note"></p>
         </section>
-        <section id="skinsSection" class="ui-card" aria-labelledby="skinsTitle">
-          <div class="ui-section-head">
-            <h3 id="skinsTitle" class="ui-section-title">Skins</h3>
-            <span id="skinsMeta" class="ui-section-meta" title="Skins he has">1/6</span>
+
+        <details id="skinsSection" class="ui-card ui-disclosure" data-disclosure="world-skins" aria-labelledby="skinsTitle" open>
+          <summary class="ui-disclosure-summary">
+            <span class="ui-disclosure-head">
+              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+              <h3 id="skinsTitle" class="ui-section-title">Skins</h3>
+            </span>
+            <span class="ui-disclosure-right"><span id="skinsMeta" class="ui-section-meta" title="Skins he has">1/6</span></span>
+          </summary>
+          <div class="ui-disclosure-body">
+            <ul id="skinsGrid" class="skins-grid" aria-labelledby="skinsTitle"></ul>
+            <p id="skinsNote" class="ui-note"></p>
           </div>
-          <ul id="skinsGrid" class="skins-grid" aria-labelledby="skinsTitle"></ul>
-          <p id="skinsNote" class="ui-note"></p>
-        </section>
-        <section id="laStoreSection" class="ui-card" aria-labelledby="laStoreTitle">
-          <div class="ui-section-head">
-            <h3 id="laStoreTitle" class="ui-section-title">LA Expansion</h3>
-            <span id="laStoreMeta" class="ui-section-meta">Locked</span>
+        </details>
+
+        <details id="laStoreSection" class="ui-card ui-disclosure" data-disclosure="world-la" aria-labelledby="laStoreTitle">
+          <summary class="ui-disclosure-summary">
+            <span class="ui-disclosure-head">
+              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+              <h3 id="laStoreTitle" class="ui-section-title">LA Expansion</h3>
+            </span>
+            <span class="ui-disclosure-right"><span id="laStoreMeta" class="ui-section-meta">Locked</span></span>
+          </summary>
+          <div class="ui-disclosure-body">
+            <div id="laStoreBody"></div>
           </div>
-          <div id="laStoreBody"></div>
-        </section>
-        <section class="ui-card" aria-labelledby="freshWorldTitle">
-          <h3 id="freshWorldTitle" class="ui-section-title">Start the world over</h3>
-          <p class="ui-note">Empties his Museum and his Storehouse and clears everything he has built or changed on the map, including the farm. His diary, memories, skills, vehicles and your settings stay. Only on this device.</p>
-          <button id="btnFreshWorld" type="button" class="ui-btn ui-btn-danger"><i class="ph-bold ph-arrow-counter-clockwise" data-hud-emoji="↺" aria-hidden="true"></i><span>Start the world over…</span></button>
-        </section>
+        </details>
+
+        <details class="ui-card ui-card-danger ui-disclosure" data-disclosure="world-reset" aria-labelledby="freshWorldTitle">
+          <summary class="ui-disclosure-summary">
+            <span class="ui-disclosure-head">
+              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+              <h3 id="freshWorldTitle" class="ui-section-title">Start the world over</h3>
+            </span>
+          </summary>
+          <div class="ui-disclosure-body">
+            <p class="ui-note">Empties his Museum and his Storehouse and clears everything he has built or changed on the map, including the farm. His diary, memories, skills, vehicles and your settings stay. Only on this device.</p>
+            <div>
+              <button id="btnFreshWorld" type="button" class="ui-btn ui-btn-danger"><i class="ph-bold ph-arrow-counter-clockwise" data-hud-emoji="↺" aria-hidden="true"></i><span>Start the world over…</span></button>
+            </div>
+          </div>
+        </details>
         <div id="tryItPanel" class="space-y-3"></div>
       </div>
 
       <!-- TAB: MAP OF EVERYTHING HE HAS CHANGED (js/minimap.js) -->
-      <div id="tab-map" class="tab-pane hidden p-4 space-y-4" role="tabpanel">
-        <section class="space-y-3" aria-labelledby="changesMapTitle">
+      <div id="tab-map" class="tab-pane hidden p-4 space-y-3.5" role="tabpanel">
+        <section class="ui-card" aria-labelledby="changesMapTitle">
           <div class="ui-section-head">
-            <h3 id="changesMapTitle" class="ui-section-title">Everything he has changed</h3>
+            <h3 id="changesMapTitle" class="ui-section-title"><i class="ph-bold ph-map-trifold" aria-hidden="true"></i><span>Everything he has changed</span></h3>
             <span id="changesMapCount" class="ui-section-meta">0 changes</span>
           </div>
           <p class="ui-note">Every tree he chopped, everything he planted, his roads, hills, holes, dirt piles, new land and builds, on a map of the island. Tap a mark or a row to fly there.</p>
-          <canvas id="changesMap" class="w-full rounded-xl bg-slate-950 cursor-pointer" style="aspect-ratio: 154 / 96;" aria-label="Map of the island marking everything Kelo-1 has changed"></canvas>
+          <canvas id="changesMap" class="w-full rounded-xl bg-slate-950 cursor-pointer border border-slate-800/80" style="aspect-ratio: 154 / 96;" aria-label="Map of the island marking everything Kelo-1 has changed"></canvas>
           <div id="changesMapLegend" class="flex flex-wrap gap-1.5"></div>
         </section>
-        <div id="changesMapList" class="space-y-1.5"></div>
+        <section class="ui-card" aria-label="List of changes">
+          <div id="changesMapList" class="space-y-1.5"></div>
+        </section>
       </div>
     </div>
   </aside>

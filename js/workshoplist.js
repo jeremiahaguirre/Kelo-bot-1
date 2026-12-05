@@ -33,6 +33,7 @@ function wkSendList(def, missing, context) {
       }
       const want = def.wants || (def.products && def.products[0]) || '';
       const qCount = typeof workshopState === 'function' ? (workshopState().queue || []).filter(q => q.status === 'queued' && q.machine === def.key).reduce((s, q) => s + (q.batchCount || 1), 0) : 0;
+      if (!qCount && typeof keloRequestsCapped === 'function' && keloRequestsCapped()) return [];
       const qNote = qCount ? `; ${qCount} queued` : '';
       const req = {
         id: 'req-wk-' + def.key + '-' + Date.now().toString(36), category: 'joblist', wk: true, wkMachine: def.key,

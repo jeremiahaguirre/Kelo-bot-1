@@ -340,6 +340,40 @@ function eyeCamLookingAt() {
         if (ao.phase === 'storing') return `🏗️ Slotting ${ao.itemName}${bay}`;
         if (ao.phase === 'stored') return `✅ Stored: ${ao.itemName}${bay}`;
       }
+      if (typeof laIsAway === 'function' && laIsAway()) {
+        if (typeof laTrip !== 'undefined' && laTrip) {
+          if (laTrip.shot) return '🎬 On set';
+          if (laTrip.room) return `🏬 Inside ${laTrip.room.name}`;
+          if (laTrip.cam === 'ride' || laTrip.phase === 'riding-out' || laTrip.phase === 'riding-home' || laTrip.phase === 'riding-back') {
+            return '🚆 Riding the LA train';
+          }
+        }
+        _eyeDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
+        const places = typeof laWorld !== 'undefined' && laWorld && laWorld.places;
+        if (places) {
+          const p = camera.position;
+          const ox = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.x : 0;
+          const oz = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.z : 0;
+          const fx = _eyeDir.x, fz = _eyeDir.z, fl = Math.hypot(fx, fz) || 1;
+          let bestName = null, bestScore = Infinity;
+          for (const key in places) {
+            const pl = places[key];
+            if (!pl || !pl.door) continue;
+            const dx = (pl.door.x + ox) - p.x;
+            const dz = (pl.door.z + oz) - p.z;
+            const d = Math.hypot(dx, dz);
+            if (d < 0.5 || d > 60) continue;
+            const ang = Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / (d * fl))));
+            const allowed = 0.22 + Math.atan(3 / d);
+            if (ang > allowed) continue;
+            const score = ang / allowed + d / 120;
+            if (score < bestScore) { bestScore = score; bestName = pl.name; }
+          }
+          if (bestName) return `🌴 ${bestName}`;
+        }
+        if (_eyeDir.y > 0.35) return '☁️ The sky';
+        return '🌴 Los Angeles';
+      }
       const p = camera.position;
       _eyeDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
       const fx = _eyeDir.x, fz = _eyeDir.z, fl = Math.hypot(fx, fz) || 1;

@@ -84,12 +84,15 @@ function brainCandidates() {
         const food = typeof categorizeItem === 'function' && categorizeItem(n) === 'food';
         out.push({ cat: 'thing', text: `${n}: ${use}${note ? ` (${note})` : ''}`.slice(0, 140), base: 0.3, boost: food && state.fullness < 45 ? 2 : 0 });
       });
-      // Places, nearest first
+      // Places, nearest first (only places Kelo-1 has discovered so far)
       const bp = state.botPos || { x: 0, z: 0 };
-      Object.values(TOWN_LOCATIONS).filter(l => !String(l.id).startsWith('dyn_')).map(l => ({ l, d: Math.hypot(l.x - bp.x, l.z - bp.z) }))
+      const hasPlace = id => typeof keloHasDiscovered !== 'function' || keloHasDiscovered('place', id);
+      const hasFeat = fk => typeof keloHasDiscovered !== 'function' || keloHasDiscovered('feature', fk);
+      Object.values(TOWN_LOCATIONS).filter(l => !String(l.id).startsWith('dyn_') && hasPlace(l.id)).map(l => ({ l, d: Math.hypot(l.x - bp.x, l.z - bp.z) }))
         .sort((a, b) => a.d - b.d).slice(0, 16)
         .forEach(({ l, d }, i) => out.push({ cat: 'place', text: `${l.building} (${Math.round(l.x * 10) / 10}, ${Math.round(l.z * 10) / 10})`, base: 0.45 - i * 0.02 + (d < 12 ? 0.2 : 0) }));
-      // Each feature's own summary line (unchanged text from the files that own them)
+      line('section', 'Exploration', S('discoverSummaryForAI'), 0.25);
+      // Each feature's own summary line (only shown once discovered)
       line('section', 'Digging', state.digSites && state.digSites.length ? state.digSites.map(d => `site (${d.x}, ${d.z}) ${d.depth.toFixed(1)} m deep, pile ${d.dirt.toFixed(1)}`).join('; ') + `; finds: ${(state.foundItems || []).map(f => f.name).join(', ') || 'none'}` : '', 0.3);
       line('section', 'Your vehicles (fuel, where, ready?, the ground each can go on)', S('vehiclesSummaryForAI'), 0.35, { extra: `${state.knowsLakeDanger ? ' (you cannot breathe in deep water)' : ''}. A vehicle that can't go somewhere by itself gets hauled on a trailer behind a truck; ${S('tripSummaryForAI') || ''} Vehicle rule: ${S('vehicleCapLineForAI') || 'one of each kind'}` });
       line('section', 'The season', S('seasonSummaryForAI'), 0.3, { boost: now.season === 'Winter' ? 0.5 : 0 });
@@ -99,29 +102,31 @@ function brainCandidates() {
       line('section', 'Real things you are building from plans', S('projectsSummaryForAI'), 0.6);
       line('section', 'Big builds from a bill of materials', S('assemblySummaryForAI'), 0.6);
       line('section', 'How you have shaped the valley (you can undo anything but a chopped tree)', S('landscapeSummaryForAI'), 0.2);
-      line('section', 'Your garden (you water and feed your plants yourself)', S('gardenStatusForAI'), 0.35, { boost: /dry|thirst|wilt|hungry/i.test(S('gardenStatusForAI') || '') ? 1.5 : 0 });
+      if (hasFeat('garden')) line('section', 'Your garden (you water and feed your plants yourself)', S('gardenStatusForAI'), 0.35, { boost: /dry|thirst|wilt|hungry/i.test(S('gardenStatusForAI') || '') ? 1.5 : 0 });
       line('section', 'Things you know how to use', S('knowHowSummaryForAI'), 0.3);
-      line('section', 'Your welding setup (gas, wire, hoses)', S('weldingSummaryForAI'), 0.15);
+      if (hasFeat('welding')) line('section', 'Your welding setup (gas, wire, hoses)', S('weldingSummaryForAI'), 0.15);
       line('section', 'Your real skills (practise with the things you were given)', S('skillsSummaryForAI'), 0.45);
-      line('section', 'Groundwork you have researched (roads, paving, earth, planting)', S('groundworkSummaryForAI'), 0.15);
-      line('section', 'Proper roads and the runway (survey, clear, grade, drain, compact, base, prime, pave, roll, cure, stripe; real machines and materials)', S('roadworksSummaryForAI'), 0.3);
-      line('section', 'Your concrete and asphalt plant (east of the Workshop)', S('plantSummaryForAI'), 0.25);
-      line('section', 'In your Storehouse', S('storehouseSummaryForAI'), 0.3, { boost: state.fullness < 45 ? 1 : 0 });
-      line('section', 'Tidying up', S('tidySummaryForAI'), 0.15);
-      line('section', 'Thrown into your Disposal Pit (gone forever)', S('disposalSummaryForAI'), 0.1);
-      line('section', 'Your shop website (real people can buy your things)', S('shopSummaryForAI'), 0.25);
-      line('section', 'Digital orders board (remote requests you can accept & fulfil)', S('vorderSummaryForAI'), 0.3);
+      if (hasFeat('roadworks')) {
+        line('section', 'Groundwork you have researched (roads, paving, earth, planting)', S('groundworkSummaryForAI'), 0.15);
+        line('section', 'Proper roads and the runway (survey, clear, grade, drain, compact, base, prime, pave, roll, cure, stripe; real machines and materials)', S('roadworksSummaryForAI'), 0.3);
+      }
+      if (hasFeat('plant')) line('section', 'Your concrete and asphalt plant (east of the Workshop)', S('plantSummaryForAI'), 0.25);
+      if (hasFeat('storehouse')) line('section', 'In your Storehouse', S('storehouseSummaryForAI'), 0.3, { boost: state.fullness < 45 ? 1 : 0 });
+      if (hasFeat('storehouse')) line('section', 'Tidying up', S('tidySummaryForAI'), 0.15);
+      if (hasFeat('disposal')) line('section', 'Thrown into your Disposal Pit (gone forever)', S('disposalSummaryForAI'), 0.1);
+      if (hasFeat('shop')) line('section', 'Your shop website (real people can buy your things)', S('shopSummaryForAI'), 0.25);
+      if (hasFeat('vorders')) line('section', 'Digital orders board (remote requests you can accept & fulfil)', S('vorderSummaryForAI'), 0.3);
       line('section', 'Your sense of taste', S('tastesSummaryForAI'), 0.15, { boost: state.fullness < 45 ? 1 : 0 });
-      line('section', 'Your 3D printer', S('printerSummaryForAI'), 0.3);
-      line('section', 'Your Workshop', [S('workshopSummaryForAI'), S('workshopStatusLine')].filter(Boolean).join(' | '), 0.3);
-      line('section', 'Things you make from what you read', S('makerSummaryForAI'), 0.2);
+      if (hasFeat('printer')) line('section', 'Your 3D printer', S('printerSummaryForAI'), 0.3);
+      if (hasFeat('workshop')) line('section', 'Your Workshop', [S('workshopSummaryForAI'), S('workshopStatusLine')].filter(Boolean).join(' | '), 0.3);
+      if (hasFeat('shopmaker')) line('section', 'Things you make from what you read', S('makerSummaryForAI'), 0.2);
       line('section', 'Things your human switched on in your world', S('wishFeaturesSummaryForAI'), 0.3);
-      line('section', 'Upgrades you coded yourself', S('upgradesSummaryForAI'), 0.15);
-      line('section', 'Painting in real media (each needs its own supplies; research a new medium at NetNode first, then ask for what is missing). Your media', S('paintingSummaryForAI'), 0.35);
+      if (hasFeat('netnode')) line('section', 'Upgrades you coded yourself', S('upgradesSummaryForAI'), 0.15);
+      if (hasFeat('paint')) line('section', 'Painting in real media (each needs its own supplies; research a new medium at NetNode first, then ask for what is missing). Your media', S('paintingSummaryForAI'), 0.35);
       line('section', 'Your hobbies', (state.hobbies || []).map(h => `${h.name} (skill ${h.skill}/100)`).join(', '), 0.4);
       line('section', 'Your shape library', (state.shapeLibrary || []).slice(0, 12).map(sh => sh.name).join(', '), 0.15);
       line('section', 'Concepts you have invented (reuse, extend, or contradict them freely)', (state.concepts || []).slice(0, 8).map(c => `${c.name}: ${c.definition}`).join(' | '), 0.4);
-      line('section', 'Your Museum of Art & Ideas', S('museumSummaryForAI'), 0.15);
+      if (hasFeat('museum')) line('section', 'Your Museum of Art & Ideas', S('museumSummaryForAI'), 0.15);
       out.forEach(o => { if (o.extra) { o.text += o.extra; delete o.extra; } });
       return out;
     }

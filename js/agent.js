@@ -415,7 +415,8 @@ const state = {
   "makerThings": {},
   "makerOrders": [],
   "makerUses": {},
-  "vorders": { "v": 1, "open": [], "completed": [], "earned": 0, "lastGenHour": -1, "seq": 0 }
+  "vorders": { "v": 1, "open": [], "completed": [], "earned": 0, "lastGenHour": -1, "seq": 0 },
+  "discovered": null
 };
 
 // Where Kelo-1's memory lives: browser storage on the website (about 5 MB), files on disk in the
@@ -1521,6 +1522,7 @@ function loadPersistentBrainState() {
       freshWorldOnce();
       // Map 2026: an older save moves onto the new map once (js/sitemigrate.js)
       if (typeof siteMigrateOnce === 'function') siteMigrateOnce(true);
+      if (typeof keloEnsureDiscovered === 'function') keloEnsureDiscovered();
       installLogCaps();
     }
 
@@ -2711,10 +2713,15 @@ function runAutonomousLifeTick() {
         tryKey('dig', () => digAt(spot.x, spot.z, 'Felt Like Digging'));
         return;
       }
+      const disc = fk => typeof keloHasDiscovered !== 'function' || keloHasDiscovered('feature', fk);
+      // Curious exploration: if there are undiscovered places in the valley, wander out to see what's there
+      if (typeof keloExploreToDiscover === 'function' && typeof keloUndiscoveredPlaces === 'function' && keloUndiscoveredPlaces().length && canTryKey('explore') && Math.random() < 0.22) {
+        if (tryKey('explore', () => keloExploreToDiscover())) return;
+      }
       // Now and then he clears out junk and spare copies into the Disposal Pit
       // Every half hour he's reminded to go through his Storehouse and Museum (js/tidyup.js)
-      if (typeof tidyUpDue === 'function' && tidyUpDue()) { startTidyUp(); return; }
-      if (typeof disposeItem === 'function' && canTryKey('dispose') && Math.random() < disposalChance()) {
+      if (disc('storehouse') && typeof tidyUpDue === 'function' && tidyUpDue()) { startTidyUp(); return; }
+      if (disc('disposal') && typeof disposeItem === 'function' && canTryKey('dispose') && Math.random() < disposalChance()) {
         tryKey('dispose', () => disposeUnwanted());
         return;
       }
@@ -2722,23 +2729,23 @@ function runAutonomousLifeTick() {
       if (typeof startProject === 'function' && canTryKey('project') && Math.random() < projectChance()) { tryKey('project', () => startProject(pickNewProject())); return; }
       // A big build from a bill of materials: the next sub-assembly, its tests, flying lessons (js/assembly.js)
       if (typeof assemblyActivity === 'function' && canTryKey('assembly') && assemblyActivity()) return;
-      if (typeof plantActivity === 'function' && canTryKey('plant') && Math.random() < plantRunChance()) { tryKey('plant', () => plantActivity()); return; }
+      if (disc('plant') && typeof plantActivity === 'function' && canTryKey('plant') && Math.random() < plantRunChance()) { tryKey('plant', () => plantActivity()); return; }
       // Now and then he puts something in his shop, checks digital orders, or wishes his world could do something new
-      if (typeof vorderAutonomousTick === 'function' && canTryKey('vorder')) { if (tryKey('vorder', () => vorderAutonomousTick())) return; }
-      if (typeof tendShop === 'function' && canTryKey('shop') && Math.random() < shopChance()) { tryKey('shop', () => tendShop()); return; }
-      if (typeof printOnMyOwn === 'function' && canTryKey('print') && Math.random() < printChance()) { tryKey('print', () => printOnMyOwn()); return; }
+      if (disc('vorders') && typeof vorderAutonomousTick === 'function' && canTryKey('vorder')) { if (tryKey('vorder', () => vorderAutonomousTick())) return; }
+      if (disc('shop') && typeof tendShop === 'function' && canTryKey('shop') && Math.random() < shopChance()) { tryKey('shop', () => tendShop()); return; }
+      if (disc('printer') && typeof printOnMyOwn === 'function' && canTryKey('print') && Math.random() < printChance()) { tryKey('print', () => printOnMyOwn()); return; }
       // His Workshop: learn a machine, ask for what it needs, make something, service a vehicle (js/machines.js)
-      if (typeof workshopOnMyOwn === 'function' && canTryKey('workshop') && Math.random() < workshopChance()) { tryKey('workshop', () => workshopOnMyOwn()); return; }
+      if (disc('workshop') && typeof workshopOnMyOwn === 'function' && canTryKey('workshop') && Math.random() < workshopChance()) { tryKey('workshop', () => workshopOnMyOwn()); return; }
       // Making real things from ideas he reads about, and using what he made (js/shopmaker.js)
-      if (typeof shopMakerOnMyOwn === 'function' && canTryKey('shopmaker') && Math.random() < shopMakerChance()) { tryKey('shopmaker', () => shopMakerOnMyOwn()); return; }
+      if (disc('shopmaker') && typeof shopMakerOnMyOwn === 'function' && canTryKey('shopmaker') && Math.random() < shopMakerChance()) { tryKey('shopmaker', () => shopMakerOnMyOwn()); return; }
       if (typeof useGadgetOnMyOwn === 'function' && canTryKey('gadget') && Math.random() < gadgetChance()) { tryKey('gadget', () => useGadgetOnMyOwn()); return; }
       // Now and then he sets up his easel and paints (or learns a new medium) (js/paintstudio.js)
-      if (typeof paintOnMyOwn === 'function' && canTryKey('paint') && Math.random() < paintChance()) { tryKey('paint', () => paintOnMyOwn()); return; }
-      if (typeof wishForCode === 'function' && canTryKey('codewish') && Math.random() < codeWishChance()) { tryKey('codewish', () => wishForCode()); return; }
+      if (disc('paint') && typeof paintOnMyOwn === 'function' && canTryKey('paint') && Math.random() < paintChance()) { tryKey('paint', () => paintOnMyOwn()); return; }
+      if (disc('netnode') && typeof wishForCode === 'function' && canTryKey('codewish') && Math.random() < codeWishChance()) { tryKey('codewish', () => wishForCode()); return; }
       // Things his human switched on for him: studying wildlife, his pet, fishing, the campfire...
       if (typeof wishFeatureActivity === 'function' && wishFeatureActivity()) return;
       // Coding an upgrade for his world at NetNode, or a routine he coded (js/upgrades.js)
-      if (typeof upgradeLifeTick === 'function' && upgradeLifeTick()) return;
+      if (disc('netnode') && typeof upgradeLifeTick === 'function' && upgradeLifeTick()) return;
       // Now and then he reshapes a bit of the valley
       if (typeof shapeTheValleyOnMyOwn === 'function' && canTryKey('landscape') && Math.random() < landscapeChance()) { tryKey('landscape', () => shapeTheValleyOnMyOwn()); return; }
       // A telescope comes out mostly at night

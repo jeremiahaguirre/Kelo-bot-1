@@ -238,11 +238,17 @@ function parseChatActionRequest(message) {
           run: () => { const spot = chooseDigSpot(); return digAt(spot.x, spot.z, 'Asked in Chat'); }
         };
       }
-      if (/\b(go to la|los angeles|trip to la|office (job|shift)|hollywood|pier)\b/.test(s) && typeof laTripStart === 'function') {
+      if (/\b(go to la|los angeles|trip to la|office (job|shift)|hollywood|pier)\b/.test(s)) {
+        const unlocked = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
         return {
           label: 'Taking the train to LA',
-          reply: typeof laUnlocked === 'function' && laUnlocked() ? 'Catching the train to Los Angeles!' : 'The LA train line is not unlocked yet — you can turn it on in the World tab!',
-          run: () => (typeof laUnlocked === 'function' && laUnlocked() ? laTripStart('Asked in Chat') : false)
+          reply: unlocked ? 'Catching the train to Los Angeles!' : 'The LA train line is not unlocked yet — you can turn it on in the World tab!',
+          run: () => {
+            if (!unlocked) return false;
+            if (typeof laTripStart === 'function') return laTripStart('Asked in Chat');
+            if (typeof ensureLaLoaded === 'function') return ensureLaLoaded().then(() => (typeof laTripStart === 'function' ? laTripStart('Asked in Chat') : false));
+            return false;
+          }
         };
       }
       if (/\b(go to (bed|sleep)|take a nap|get some rest)\b/.test(s) && typeof goToBed === 'function') {

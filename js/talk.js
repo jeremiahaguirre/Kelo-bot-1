@@ -669,6 +669,14 @@ function talkInit() {
           talkSend(input.value);
         }
       });
+      input.addEventListener('focus', () => {
+        if (talkUi.stick) requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+      });
+      window.addEventListener('kelo-viewport-resize', () => {
+        if (talkUi.stick && document.activeElement === input) {
+          requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+        }
+      });
       talkEl('chatForm')?.addEventListener('submit', (e) => { e.preventDefault(); talkSend(input.value); });
 
       // Scrolling: pinned to the newest message unless you scroll up

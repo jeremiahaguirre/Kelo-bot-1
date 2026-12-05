@@ -77,6 +77,72 @@ function minimapNorthMarks(ctx, px, pz, sx, sz, dpr, big = false) {
       ctx.fillText(`\u25B2 RUNWAY FIELD ${F.metres.length.toLocaleString('en')} m`, px(F.centerX), top + 4 * dpr);
       ctx.font = `${Math.round((big ? 10 : 7) * dpr)}px sans-serif`;
       ctx.fillText(F.developed ? 'runway' : 'kept clear for his runway', px(F.centerX), top + (big ? 19 : 13) * dpr);
+      if (typeof MACHINE_PARK !== 'undefined') {
+        MACHINE_PARK.forEach(P => {
+          ctx.fillStyle = 'rgba(148,163,184,0.45)';
+          ctx.fillRect(px(P.x0), pz(P.z0), (P.x1 - P.x0) * sx, (P.z1 - P.z0) * sz);
+          ctx.strokeStyle = 'rgba(226,232,240,0.6)'; ctx.lineWidth = 1 * dpr;
+          ctx.strokeRect(px(P.x0), pz(P.z0), (P.x1 - P.x0) * sx, (P.z1 - P.z0) * sz);
+        });
+        if (typeof MACHINE_PARK_BAYS !== 'undefined') {
+          ctx.strokeStyle = 'rgba(250,204,21,0.75)'; ctx.lineWidth = 1 * dpr;
+          MACHINE_PARK_BAYS.forEach(([bx, bz]) => {
+            ctx.strokeRect(px(bx - 2.4), pz(bz - 7), 4.8 * sx, 14 * sz);
+          });
+        }
+        const mp = MACHINE_PARK[0];
+        if (mp) {
+          ctx.fillStyle = '#fde68a'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          ctx.font = `bold ${Math.round((big ? 10 : 7) * dpr)}px sans-serif`;
+          ctx.fillText('MACHINE PARK', px((mp.x0 + mp.x1) / 2), pz(mp.z0) - 2 * dpr);
+        }
+      }
+      ctx.restore();
+    }
+
+// The farm: site perimeter, lane, fields, stage 2 orchard/plots/pasture, and label
+function minimapFarmMarks(ctx, px, pz, sx, sz, dpr, big = false) {
+      if (typeof farmSite !== 'function' || !farmSite()) return;
+      const S = farmSite(), F = (typeof state !== 'undefined' && state.farm) || {};
+      ctx.save();
+      ctx.strokeStyle = 'rgba(250,204,21,0.7)'; ctx.lineWidth = 1.2 * dpr;
+      ctx.setLineDash([4 * dpr, 3 * dpr]);
+      ctx.strokeRect(px(S.minX), pz(S.minZ), (S.maxX - S.minX) * sx, (S.maxZ - S.minZ) * sz);
+      ctx.setLineDash([]);
+      if (typeof farmLanePoints === 'function') {
+        const lane = farmLanePoints();
+        if (lane.length >= 2) {
+          ctx.strokeStyle = '#cdb991'; ctx.lineWidth = Math.max(1.5, 4 * sx);
+          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.beginPath();
+          lane.forEach(([x, z], i) => (i ? ctx.lineTo(px(x), pz(z)) : ctx.moveTo(px(x), pz(z))));
+          ctx.stroke();
+        }
+      }
+      if (typeof FARM_FIELDS_LAYOUT !== 'undefined' && typeof farmFieldRect === 'function') {
+        FARM_FIELDS_LAYOUT.forEach(L => {
+          const r = farmFieldRect(L);
+          ctx.fillStyle = 'rgba(132,204,22,0.22)';
+          ctx.fillRect(px(r.x0), pz(r.z0), (r.x1 - r.x0) * sx, (r.z1 - r.z0) * sz);
+          ctx.strokeStyle = 'rgba(163,230,53,0.65)'; ctx.lineWidth = 1 * dpr;
+          ctx.strokeRect(px(r.x0), pz(r.z0), (r.x1 - r.x0) * sx, (r.z1 - r.z0) * sz);
+        });
+      }
+      if (F.mixed && F.mixed.laidOut && typeof FARM2_LAYOUT !== 'undefined' && typeof farmFieldRect === 'function') {
+        const drawZone = (L, fill, stroke) => {
+          const r = farmFieldRect(L);
+          ctx.fillStyle = fill;
+          ctx.fillRect(px(r.x0), pz(r.z0), (r.x1 - r.x0) * sx, (r.z1 - r.z0) * sz);
+          ctx.strokeStyle = stroke; ctx.lineWidth = 1 * dpr;
+          ctx.strokeRect(px(r.x0), pz(r.z0), (r.x1 - r.x0) * sx, (r.z1 - r.z0) * sz);
+        };
+        drawZone(FARM2_LAYOUT.orchard, 'rgba(74,222,128,0.25)', 'rgba(74,222,128,0.75)');
+        FARM2_LAYOUT.plots.forEach(L => drawZone(L, 'rgba(251,146,60,0.25)', 'rgba(251,146,60,0.75)'));
+        drawZone(FARM2_LAYOUT.pasture, 'rgba(163,230,53,0.22)', 'rgba(163,230,53,0.75)');
+      }
+      ctx.fillStyle = '#fef08a'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.font = `bold ${Math.round((big ? 11 : 8) * dpr)}px sans-serif`;
+      ctx.fillText('\uD83C\uDF3E FARM', px((S.minX + S.maxX) / 2), Math.max(12 * dpr, pz(S.minZ) - 2 * dpr));
       ctx.restore();
     }
 
@@ -226,6 +292,7 @@ function minimapDraw() {
       ctx.drawImage(minimap.base, (v.x0 - MINIMAP_X0) * MINIMAP_RES, (v.z0 - MINIMAP_Z0) * MINIMAP_RES, v.w * MINIMAP_RES, v.h * MINIMAP_RES, 0, 0, W, H);
 
       if (minimap.sheet === 'north') minimapNorthMarks(ctx, px, pz, sx, sz, dpr);
+      else minimapFarmMarks(ctx, px, pz, sx, sz, dpr);
       minimapRoads(ctx, px, pz, sx, dpr);
       if (minimap.sheet !== 'north') minimapValleyPointer(ctx, px, pz, dpr);
       // Paved yard, helipad, balloon field, dock and the Disposal Pit
@@ -441,6 +508,7 @@ function changesMapDrawSheet(cv) {
       ctx.fillStyle = 'rgba(15,23,42,0.18)';
       ctx.fillRect(0, 0, W, H);
       if (changesMap.sheet === 'north') minimapNorthMarks(ctx, px, pz, sx, sz, dpr, true);
+      else minimapFarmMarks(ctx, px, pz, sx, sz, dpr, true);
       minimapRoads(ctx, px, pz, sx, dpr);
       minimapBuildings().forEach(b => {
         ctx.fillStyle = 'rgba(226,232,240,0.55)';

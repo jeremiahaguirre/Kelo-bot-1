@@ -769,6 +769,8 @@ function explorePlaces() {
       if (typeof MUSEUM !== 'undefined') add('Town', 'museum', '🏛️', 'Museum', MUSEUM.x, MUSEUM.z, { dist: 26 });
       if (typeof DISPOSAL_PIT !== 'undefined') add('Town', 'disposal_pit', '🕳️', 'Disposal Pit', DISPOSAL_PIT.x, DISPOSAL_PIT.z, { dist: 16, pitch: 0.75 });
       if (typeof VEHICLE_YARD !== 'undefined') add('Vehicles', 'yard', '🚚', 'Vehicle yard', (VEHICLE_YARD.minX + VEHICLE_YARD.maxX) / 2, (VEHICLE_YARD.minZ + VEHICLE_YARD.maxZ) / 2, { dist: 24, pitch: 0.7 });
+      if (typeof MACHINE_PARK !== 'undefined' && MACHINE_PARK[0]) { const mp = MACHINE_PARK[0]; add('Vehicles', 'machine_park', '🚜', 'Machine park', (mp.x0 + mp.x1) / 2, (mp.z0 + mp.z1) / 2, { dist: 38, pitch: 0.7 }); }
+      if (typeof farmSite === 'function' && farmSite()) { const fs = farmSite(); add('Farm', 'farm', '🌾', 'The farm', (fs.minX + fs.maxX) / 2, (fs.minZ + fs.maxZ) / 2, { dist: 95, pitch: 0.8 }); }
       if (typeof AIR_SLOTS !== 'undefined') add('Vehicles', 'helipad', '🚁', 'Helipad', AIR_SLOTS[0][0], AIR_SLOTS[0][1], { dist: 20, pitch: 0.7 });
       if (typeof BALLOON_SLOTS !== 'undefined') add('Vehicles', 'balloon', '🎈', 'Balloon field', BALLOON_SLOTS[0][0], BALLOON_SLOTS[0][1], { dist: 22 });
       if (typeof DOCK_SLOTS !== 'undefined') add('Vehicles', 'dock', '⚓', 'The dock', DOCK_SLOTS[0][0], DOCK_SLOTS[0][1], { dist: 20, pitch: 0.55 });

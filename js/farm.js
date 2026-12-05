@@ -586,7 +586,7 @@ function farmBuildingDone(key) {
         stand: 'A little cedar farm stand by the gate, with a sign. When there is grain and flour, people can stop and buy some.'
       }[key] || `The ${B.label.toLowerCase()} is finished.`);
       if (key === 'farmhouse') farmChooseHome();
-      if (key === 'shed') state.vehicles.forEach(v => { if (FARM_VEHICLE_KINDS.has((vehicleTypeFor(v.name) || {}).kind)) { const s = farmParkingSlots(); const i = state.vehicles.indexOf(v) % s.length; v.x = s[i][0]; v.z = s[i][1]; } });
+      if (key === 'shed') state.vehicles.forEach(v => { const t = vehicleTypeFor(v.name); if (FARM_VEHICLE_KINDS.has((t || {}).kind)) { const s = typeof parkingSlotsFor === 'function' ? parkingSlotsFor(t, v.name) : farmParkingSlots(); if (s && s.length) { const i = state.vehicles.indexOf(v) % s.length; v.x = s[i][0]; v.z = s[i][1]; } } });
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
     }
 // The farmhouse is his to live in, or not: his own choice, made once, from how he feels about town
@@ -1656,3 +1656,23 @@ function farmFastForward(days) {
 function farmSendAllLists(visitor = 'test') {
       (state.requestsToUser || []).filter(r => r.category === 'joblist' && r.farm && !r.fulfilled && !r.declined).forEach(r => sendRoadworkList(r.id, null, visitor));
     }
+
+// The minimap and Map tab: built or framing farm buildings
+if (typeof minimapBuildings === 'function') {
+  const farmOrigMinimapBuildings = minimapBuildings;
+  minimapBuildings = function () {
+      const b = farmOrigMinimapBuildings();
+      const F = typeof state !== 'undefined' && state.farm;
+      if (F && farmSite()) {
+        Object.keys(FARM_BUILDINGS).forEach(k => {
+          const B = FARM_BUILDINGS[k];
+          if (B.inside) return;
+          const st = (F.buildings && F.buildings[k] && F.buildings[k].stage) || '';
+          if (!['frame', 'walls', 'roof', 'done'].includes(st)) return;
+          const r = farmBuildingRect(k);
+          b.push({ x: r.x, z: r.z, w: r.w, d: r.d, color: st === 'done' ? '#92400e' : '#d97706', icon: B.emoji || '🏠' });
+        });
+      }
+      return b;
+    };
+}

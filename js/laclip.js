@@ -31,8 +31,13 @@ function laClipTimeline(role) {
 
 // The player: a dialog with a canvas, Play/Pause, Replay, Close
 function laClipOpen(roleRec) {
-      const role = LA_ROLES.find(r => r.id === (roleRec.clip ? roleRec.clip.role : roleRec.id));
-      if (!role) return false;
+      const baseRole = LA_ROLES.find(r => r.id === (roleRec.clip ? roleRec.clip.role : roleRec.id));
+      if (!baseRole) return false;
+      const clip = roleRec.clip || {};
+      const beats = Array.isArray(clip.beats) && clip.beats.length ? clip.beats
+        : (baseRole.scripts && baseRole.scripts[clip.scriptIdx]) || baseRole.beats;
+      const costume = clip.costume || (baseRole.costumes && (baseRole.costumes[clip.costumeIdx] || baseRole.costumes[0])) || null;
+      const role = { ...baseRole, beats, costume };
       laClipClose();
       let dlg = document.getElementById('laClipDialog');
       if (!dlg) {
@@ -61,7 +66,7 @@ function laClipOpen(roleRec) {
       dlg.querySelector('[data-clip-play]').textContent = 'Pause';
       dlg.classList.remove('hidden');
       // build the little scene now (and only now)
-      const P = laClipBuild(role, roleRec.clip && roleRec.clip.skin);
+      const P = laClipBuild(role, clip.skin, costume);
       laClip.open = { ...P, role, t: 0, paused: false, last: 0, raf: 0, tl: laClipTimeline(role) };
       laClip.builds = (laClip.builds || 0) + 1;
       const tick = now => {
@@ -100,7 +105,7 @@ function laClipClose() {
     }
 
 // The little scene: stage floor and walls, the set of the role, key/fill/rim lights, Kelo-1's figure
-function laClipBuild(role, skin) {
+function laClipBuild(role, skin, costume) {
       const scene2 = new THREE.Scene();
       scene2.background = new THREE.Color(0x0b0b0e);
       scene2.add(new THREE.HemisphereLight(0xfff4e0, 0x202024, 0.8));
@@ -140,7 +145,15 @@ function laClipBuild(role, skin) {
       scene2.add(slate);
       let fig = null;
       try { if (typeof buildKeloFigure === 'function') fig = buildKeloFigure(skin || (typeof keloEquippedSkinId === 'function' ? keloEquippedSkinId() : 'classic')); } catch (e) { fig = null; }
-      if (fig) scene2.add(fig.group);
+      if (fig) {
+        if (costume && Array.isArray(costume.wear) && typeof laWearableMesh === 'function' && fig.head) {
+          costume.wear.forEach(w => {
+            const wm = laWearableMesh(w);
+            if (wm) { wm.traverse(o => o.layers.set(0)); fig.head.add(wm); }
+          });
+        }
+        scene2.add(fig.group);
+      }
       const cam = new THREE.PerspectiveCamera(38, LA_CLIP_W / LA_CLIP_H, 0.1, 100);
       const rt = new THREE.WebGLRenderTarget(LA_CLIP_W, LA_CLIP_H);
       const canvas = document.getElementById('laClipCanvas');
@@ -185,6 +198,20 @@ function laClipFrame(C) {
           else if (part.act === 'celebrate') { F.lArm.rotation.z = -2.6; F.rArm.rotation.z = 2.6; F.group.position.y = Math.max(0, Math.sin(t * 7)) * 0.25; }
           else if (part.act === 'think') { F.rArm.rotation.x = -1.6; if (F.rElbow) F.rElbow.rotation.x = -1.6; F.head.rotation.x = 0.15; }
           else if (part.act === 'inspect') { F.head.rotation.x = 0.35; F.lArm.rotation.x = -0.8; F.rArm.rotation.x = -0.8; }
+          else if (part.act === 'typeStand' || part.act === 'machine') {
+            F.lArm.rotation.x = -0.9 + Math.sin(t * 14) * 0.15; F.rArm.rotation.x = -0.9 - Math.sin(t * 14) * 0.15;
+            if (F.lElbow) F.lElbow.rotation.x = -0.8;
+            if (F.rElbow) F.rElbow.rotation.x = -0.8;
+          } else if (part.act === 'twist') {
+            F.rArm.rotation.x = -1.1; F.rArm.rotation.y = Math.sin(t * 8) * 0.35;
+            if (F.rElbow) F.rElbow.rotation.x = -0.7;
+          } else if (part.act === 'water') {
+            F.rArm.rotation.x = -1.0; F.rArm.rotation.z = 0.25 + Math.sin(t * 4) * 0.15;
+            if (F.rElbow) F.rElbow.rotation.x = -0.6;
+          } else if (part.act === 'paint') {
+            F.rArm.rotation.x = -1.2 + Math.sin(t * 6) * 0.25; F.rArm.rotation.z = 0.5 + Math.cos(t * 5) * 0.35;
+            if (F.rElbow) F.rElbow.rotation.x = -0.4;
+          }
         }
         if (F.update) try { F.update(t); } catch (e) {}
       }

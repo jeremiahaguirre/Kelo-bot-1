@@ -17,28 +17,100 @@
 const LA_ROLES = [
   { id: 'diner', title: 'Diner at Dawn', genre: 'Drama', set: 'diner', fee: 380, poster: ['#1f2937', '#f59e0b'],
     notice: 'DRAMA · "Diner at Dawn" · a quiet robot who orders coffee and changes a stranger\'s day',
-    beats: [{ mark: 0, act: 'think', line: 'Coffee, black. Like the sky before sunrise.' }, { mark: 1, act: 'greet', line: 'Morning. You look like you need this more than I do.' }, { mark: 2, act: 'think', line: 'Funny. I came in for coffee and stayed for the company.' }] },
+    beats: [{ mark: 0, act: 'think', line: 'Coffee, black. Like the sky before sunrise.' }, { mark: 1, act: 'water', line: 'Morning. Let me top off your mug before you go.' }, { mark: 2, act: 'greet', line: 'Funny. I came in for coffee and stayed for the company.' }],
+    scripts: [
+      [{ mark: 0, act: 'think', line: 'Coffee, black. Like the sky before sunrise.' }, { mark: 1, act: 'water', line: 'Morning. Let me top off your mug before you go.' }, { mark: 2, act: 'greet', line: 'Funny. I came in for coffee and stayed for the company.' }],
+      [{ mark: 0, act: 'inspect', line: 'Rain on the neon sign… and the pie case is still warm.' }, { mark: 1, act: 'greet', line: 'Pull up a stool. Nobody should eat breakfast alone.' }, { mark: 2, act: 'celebrate', line: 'To new friends and second cups!' }],
+      [{ mark: 0, act: 'water', line: 'Two sugars, steady pour, and a quiet booth.' }, { mark: 1, act: 'think', line: 'You know, every regular here has a story.' }, { mark: 2, act: 'greet', line: 'See you tomorrow at six, pal.' }]
+    ],
+    costumes: [
+      { label: 'cream diner cap & crimson neckerchief', makeup: 'warm cheek blush', wear: [{ kind: 'cap', color: 0xf5f5f4 }, { kind: 'scarf', color: 0xdc2626 }, { kind: 'blush', color: 0xfb7185 }] },
+      { label: 'espresso cap & amber bow-tie', makeup: 'golden star freckle', wear: [{ kind: 'cap', color: 0x451a03 }, { kind: 'bowtie', color: 0xf59e0b }, { kind: 'star', color: 0xfde047 }] }
+    ] },
   { id: 'starship', title: 'Starlight Run', genre: 'Science fiction', set: 'starship', fee: 520, poster: ['#0b1020', '#38bdf8'],
     notice: 'SCI-FI · "Starlight Run" · a ship\'s engineer robot who saves the day',
-    beats: [{ mark: 0, act: 'inspect', line: 'Captain, the core is holding… barely.' }, { mark: 1, act: 'think', line: 'Give me ten seconds and a wrench.' }, { mark: 2, act: 'celebrate', line: 'Engines are back! Let\'s go home.' }] },
+    beats: [{ mark: 0, act: 'typeStand', line: 'Captain, the core is holding… barely.' }, { mark: 1, act: 'twist', line: 'Give me ten seconds and a plasma wrench.' }, { mark: 2, act: 'celebrate', line: 'Engines are back! Let\'s go home.' }],
+    scripts: [
+      [{ mark: 0, act: 'typeStand', line: 'Captain, the core is holding… barely.' }, { mark: 1, act: 'twist', line: 'Give me ten seconds and a plasma wrench.' }, { mark: 2, act: 'celebrate', line: 'Engines are back! Let\'s go home.' }],
+      [{ mark: 0, act: 'machine', line: 'Rerouting shields to deck three — hang on!' }, { mark: 1, act: 'inspect', line: 'The warp coil just needed a gentle tap.' }, { mark: 2, act: 'greet', line: 'Course plotted for Earth, Captain!' }],
+      [{ mark: 0, act: 'inspect', line: 'Sensor sweep shows an asteroid field ahead.' }, { mark: 1, act: 'typeStand', line: 'Engaging thrusters… threading the needle now!' }, { mark: 2, act: 'celebrate', line: 'Cleared the belt without a scratch!' }]
+    ],
+    costumes: [
+      { label: 'cyan holo-visor & fleet badge', makeup: 'metallic visor sheen', wear: [{ kind: 'visor', color: 0x38bdf8 }, { kind: 'badge', color: 0x38bdf8 }] },
+      { label: 'comms headset & gold fleet badge', makeup: 'nebula silver star', wear: [{ kind: 'headphones', color: 0x1e293b }, { kind: 'badge', color: 0xfacc15 }, { kind: 'star', color: 0x7dd3fc }] }
+    ] },
   { id: 'saloon', title: 'Dust and Daylight', genre: 'Western', set: 'saloon', fee: 450, poster: ['#3b1d0e', '#fbbf24'],
     notice: 'WESTERN · "Dust and Daylight" · a polite tin stranger rides into town',
-    beats: [{ mark: 0, act: 'greet', line: 'Afternoon, folks. Name\'s Kelo.' }, { mark: 1, act: 'think', line: 'I\'m not here for trouble. Just a glass of milk.' }, { mark: 2, act: 'celebrate', line: 'Well, that settles it. Drinks are on me.' }] },
+    beats: [{ mark: 0, act: 'greet', line: 'Afternoon, folks. Name\'s Kelo.' }, { mark: 1, act: 'water', line: 'I\'m not here for trouble. Just a tall glass of milk.' }, { mark: 2, act: 'celebrate', line: 'Well, that settles it. Drinks are on me.' }],
+    scripts: [
+      [{ mark: 0, act: 'greet', line: 'Afternoon, folks. Name\'s Kelo.' }, { mark: 1, act: 'water', line: 'I\'m not here for trouble. Just a tall glass of milk.' }, { mark: 2, act: 'celebrate', line: 'Well, that settles it. Drinks are on me.' }],
+      [{ mark: 0, act: 'inspect', line: 'High noon already, and my boots are full of canyon dust.' }, { mark: 1, act: 'think', line: 'A good sheriff listens before drawing conclusions.' }, { mark: 2, act: 'greet', line: 'Much obliged, partner. Ride safe!' }],
+      [{ mark: 0, act: 'greet', line: 'Howdy, town! Heard you needed a steady hand.' }, { mark: 1, act: 'twist', line: 'Just tightening the stagecoach wheel for ya.' }, { mark: 2, act: 'celebrate', line: 'Yeehaw! Back on the trail!' }]
+    ],
+    costumes: [
+      { label: 'saddle-brown hat & crimson bandana', makeup: 'sunlit cheek blush', wear: [{ kind: 'hat', color: 0x78350f, band: 0xfbbf24 }, { kind: 'bandana', color: 0xb91c1c }, { kind: 'blush', color: 0xfca5a5 }] },
+      { label: 'tan trail hat & sheriff star badge', makeup: 'desert dust highlight', wear: [{ kind: 'hat', color: 0xa16207, band: 0x1c1917 }, { kind: 'badge', color: 0xfbbf24 }, { kind: 'bandana', color: 0x0f766e }] }
+    ] },
   { id: 'cereal', title: 'Sunny Crunch (commercial)', genre: 'Commercial', set: 'kitchen', fee: 260, poster: ['#fde68a', '#dc2626'],
     notice: 'COMMERCIAL · a cheerful robot for a breakfast-cereal advert',
-    beats: [{ mark: 0, act: 'greet', line: 'Good morning, world!' }, { mark: 1, act: 'inspect', line: 'Crunchy… golden… sunny.' }, { mark: 2, act: 'celebrate', line: 'Sunny Crunch! Breakfast that smiles back.' }] },
+    beats: [{ mark: 0, act: 'greet', line: 'Good morning, world!' }, { mark: 1, act: 'water', line: 'Pour the milk — hear that sunny crunch!' }, { mark: 2, act: 'celebrate', line: 'Sunny Crunch! Breakfast that smiles back.' }],
+    scripts: [
+      [{ mark: 0, act: 'greet', line: 'Good morning, world!' }, { mark: 1, act: 'water', line: 'Pour the milk — hear that sunny crunch!' }, { mark: 2, act: 'celebrate', line: 'Sunny Crunch! Breakfast that smiles back.' }],
+      [{ mark: 0, act: 'inspect', line: 'Wait… are those real honey-toasted stars?!' }, { mark: 1, act: 'paint', line: 'Every spoonful paints a smile on your day!' }, { mark: 2, act: 'celebrate', line: 'Grab a box of Sunny Crunch today!' }],
+      [{ mark: 0, act: 'think', line: 'Need fuel for a big robot adventure?' }, { mark: 1, act: 'machine', line: 'One scoop, two scoops — power level maximum!' }, { mark: 2, act: 'greet', line: 'Start bright with Sunny Crunch!' }]
+    ],
+    costumes: [
+      { label: 'sunny yellow cap & red bow-tie', makeup: 'rosy cheeks & gold star', wear: [{ kind: 'cap', color: 0xfacc15 }, { kind: 'bowtie', color: 0xdc2626 }, { kind: 'blush', color: 0xfb7185 }, { kind: 'star', color: 0xfde047 }] },
+      { label: 'cherry-red cap & bright neckerchief', makeup: 'cheerful cheek blush', wear: [{ kind: 'cap', color: 0xdc2626 }, { kind: 'scarf', color: 0xfacc15 }, { kind: 'blush', color: 0xfda4af }] }
+    ] },
   { id: 'noir', title: 'Rain on Pier 4', genre: 'Noir', set: 'noir', fee: 490, poster: ['#0f172a', '#94a3b8'],
     notice: 'NOIR · "Rain on Pier 4" · a rain-slicked detective robot with one last clue',
-    beats: [{ mark: 0, act: 'think', line: 'The fog rolled in at midnight. So did the truth.' }, { mark: 1, act: 'inspect', line: 'A brass key, still warm from someone\'s pocket.' }, { mark: 2, act: 'greet', line: 'Case closed, harbor master. Tell the papers.' }] },
+    beats: [{ mark: 0, act: 'think', line: 'The fog rolled in at midnight. So did the truth.' }, { mark: 1, act: 'inspect', line: 'A brass key, still warm from someone\'s pocket.' }, { mark: 2, act: 'greet', line: 'Case closed, harbor master. Tell the papers.' }],
+    scripts: [
+      [{ mark: 0, act: 'think', line: 'The fog rolled in at midnight. So did the truth.' }, { mark: 1, act: 'inspect', line: 'A brass key, still warm from someone\'s pocket.' }, { mark: 2, act: 'greet', line: 'Case closed, harbor master. Tell the papers.' }],
+      [{ mark: 0, act: 'inspect', line: 'Footprints by the crate… size nine, heading for the ferry.' }, { mark: 1, act: 'think', line: 'Every shadow on Pier 4 hides an alibi.' }, { mark: 2, act: 'paint', line: 'Check the manifest — the missing ledger is right here.' }],
+      [{ mark: 0, act: 'greet', line: 'Evening, chief. Long night on the docks.' }, { mark: 1, act: 'typeStand', line: 'Logging the final clue into my pocket notebook.' }, { mark: 2, act: 'celebrate', line: 'Mystery solved before dawn!' }]
+    ],
+    costumes: [
+      { label: 'slate detective fedora & dark shades', makeup: 'noir shadow tint', wear: [{ kind: 'fedora', color: 0x1e293b, band: 0x64748b }, { kind: 'sunglasses', color: 0x0f172a }] },
+      { label: 'charcoal fedora & trench scarf', makeup: 'silver detective pin', wear: [{ kind: 'fedora', color: 0x18181b, band: 0x94a3b8 }, { kind: 'scarf', color: 0x334155 }, { kind: 'badge', color: 0xcbd5e1 }] }
+    ] },
   { id: 'vault', title: 'The Clockwork Vault', genre: 'Spy', set: 'vault', fee: 560, poster: ['#18181b', '#eab308'],
     notice: 'SPY · "The Clockwork Vault" · a tuxedoed robot cracking the world\'s trickiest safe',
-    beats: [{ mark: 0, act: 'inspect', line: 'Three tumblers left. Quiet as a wristwatch.' }, { mark: 1, act: 'think', line: 'Left to seven… right to twelve… steady.' }, { mark: 2, act: 'celebrate', line: 'Vault\'s open! And not a single alarm.' }] },
+    beats: [{ mark: 0, act: 'twist', line: 'Three tumblers left. Quiet as a wristwatch.' }, { mark: 1, act: 'typeStand', line: 'Bypassing the laser grid… steady.' }, { mark: 2, act: 'celebrate', line: 'Vault\'s open! And not a single alarm.' }],
+    scripts: [
+      [{ mark: 0, act: 'twist', line: 'Three tumblers left. Quiet as a wristwatch.' }, { mark: 1, act: 'typeStand', line: 'Bypassing the laser grid… steady.' }, { mark: 2, act: 'celebrate', line: 'Vault\'s open! And not a single alarm.' }],
+      [{ mark: 0, act: 'inspect', line: 'Swiss gears, titanium bolts… impressive.' }, { mark: 1, act: 'machine', line: 'Entering the final sequence on the keypad.' }, { mark: 2, act: 'greet', line: 'Agent Kelo-1, mission accomplished.' }],
+      [{ mark: 0, act: 'think', line: 'Left to seven… right to twelve… listen for the click.' }, { mark: 1, act: 'twist', line: 'One last turn of the brass wheel.' }, { mark: 2, act: 'celebrate', line: 'Got the golden blueprint! Time to vanish.' }]
+    ],
+    costumes: [
+      { label: 'tuxedo bow-tie & spy shades', makeup: 'gold lapel emblem', wear: [{ kind: 'bowtie', color: 0x111827 }, { kind: 'sunglasses', color: 0x111827 }, { kind: 'badge', color: 0xeab308 }] },
+      { label: 'amber spy visor & midnight bow-tie', makeup: 'stealth visor sheen', wear: [{ kind: 'visor', color: 0xf59e0b }, { kind: 'bowtie', color: 0x1e293b }, { kind: 'badge', color: 0xfacc15 }] }
+    ] },
   { id: 'roxy', title: 'Encore at the Roxy', genre: 'Musical', set: 'roxy', fee: 470, poster: ['#4c0519', '#fb7185'],
     notice: 'MUSICAL · "Encore at the Roxy" · a tap-dancing stage robot stealing the spotlight',
-    beats: [{ mark: 0, act: 'greet', line: 'Good evening, Los Angeles! Ready for a show?' }, { mark: 1, act: 'celebrate', line: 'One, two, three — hit the brass!' }, { mark: 2, act: 'celebrate', line: 'Thank you! We\'ll be here all season!' }] },
+    beats: [{ mark: 0, act: 'greet', line: 'Good evening, Los Angeles! Ready for a show?' }, { mark: 1, act: 'paint', line: 'One, two, three — hit the brass!' }, { mark: 2, act: 'celebrate', line: 'Thank you! We\'ll be here all season!' }],
+    scripts: [
+      [{ mark: 0, act: 'greet', line: 'Good evening, Los Angeles! Ready for a show?' }, { mark: 1, act: 'paint', line: 'One, two, three — hit the brass!' }, { mark: 2, act: 'celebrate', line: 'Thank you! We\'ll be here all season!' }],
+      [{ mark: 0, act: 'think', line: 'The velvet curtain rises… hear the orchestra tune up.' }, { mark: 1, act: 'greet', line: 'Sing it with me from the balcony!' }, { mark: 2, act: 'celebrate', line: 'Encore! One more chorus for the house!' }],
+      [{ mark: 0, act: 'paint', line: 'A little jazz-hands flourish under the spotlight!' }, { mark: 1, act: 'greet', line: 'To every dreamer in row G — this song is yours!' }, { mark: 2, act: 'celebrate', line: 'Standing ovation! Goodnight, Roxy!' }]
+    ],
+    costumes: [
+      { label: 'velvet top hat & rose bow-tie', makeup: 'crimson stage rouge', wear: [{ kind: 'tophat', color: 0x18181b, band: 0xfb7185 }, { kind: 'bowtie', color: 0xe11d48 }, { kind: 'blush', color: 0xfb7185 }] },
+      { label: 'gold-band top hat & starlight makeup', makeup: 'gold star & stage blush', wear: [{ kind: 'tophat', color: 0x4c0519, band: 0xfacc15 }, { kind: 'bowtie', color: 0xfacc15 }, { kind: 'star', color: 0xfde047 }, { kind: 'blush', color: 0xfda4af }] }
+    ] },
   { id: 'forest', title: 'Valley of the Pines', genre: 'Adventure', set: 'forest', fee: 430, poster: ['#064e3b', '#6ee7b7'],
     notice: 'ADVENTURE · "Valley of the Pines" · a trail-blazing robot charting an ancient redwood valley',
-    beats: [{ mark: 0, act: 'inspect', line: 'These redwoods were standing before the first gears turned.' }, { mark: 1, act: 'greet', line: 'Look! The ridge trail opens right onto the river.' }, { mark: 2, act: 'celebrate', line: 'Mapped from canyon to crest — what a view!' }] }
+    beats: [{ mark: 0, act: 'inspect', line: 'These redwoods were standing before the first gears turned.' }, { mark: 1, act: 'greet', line: 'Look! The ridge trail opens right onto the river.' }, { mark: 2, act: 'celebrate', line: 'Mapped from canyon to crest — what a view!' }],
+    scripts: [
+      [{ mark: 0, act: 'inspect', line: 'These redwoods were standing before the first gears turned.' }, { mark: 1, act: 'greet', line: 'Look! The ridge trail opens right onto the river.' }, { mark: 2, act: 'celebrate', line: 'Mapped from canyon to crest — what a view!' }],
+      [{ mark: 0, act: 'think', line: 'Compass points north… moss grows thick on the cedar bark.' }, { mark: 1, act: 'water', line: 'Fresh mountain spring water — cool and clear.' }, { mark: 2, act: 'celebrate', line: 'We found the lost lookout!' }],
+      [{ mark: 0, act: 'paint', line: 'Sketching the pine-line horizon into my field journal.' }, { mark: 1, act: 'inspect', line: 'Eagle tracks by the wooden signpost!' }, { mark: 2, act: 'greet', line: 'Follow me up the pass, crew!' }]
+    ],
+    costumes: [
+      { label: 'forest ranger hat & emerald bandana', makeup: 'outdoorsy cheek glow', wear: [{ kind: 'hat', color: 0x14532d, band: 0xd97706 }, { kind: 'bandana', color: 0x059669 }, { kind: 'blush', color: 0xfda4af }] },
+      { label: 'explorer cap & trail-scout badge', makeup: 'pine-gold star emblem', wear: [{ kind: 'cap', color: 0x065f46 }, { kind: 'scarf', color: 0xd97706 }, { kind: 'badge', color: 0x34d399 }] }
+    ] }
 ];
 
 // --- Studio north ----------------------------------------------------------------------------------------
@@ -444,9 +516,23 @@ function laCaption(text, ms = 2600) {
     }
 
 // --- Acting -------------------------------------------------------------------------------------------------
+function laPickGig(role) {
+      const prev = (laState().roles || []).find(r => r.id === role.id && r.clip);
+      const scripts = role.scripts && role.scripts.length ? role.scripts : [role.beats];
+      const costumes = role.costumes && role.costumes.length ? role.costumes : [{ label: 'studio wardrobe', makeup: 'visor polish', wear: [] }];
+      const pickIdx = (len, avoid) => {
+        if (len <= 1) return 0;
+        const idx = Math.floor(Math.random() * len);
+        return idx === avoid ? (idx + 1) % len : idx;
+      };
+      const scriptIdx = pickIdx(scripts.length, prev && prev.clip ? prev.clip.scriptIdx : -1);
+      const costumeIdx = pickIdx(costumes.length, prev && prev.clip ? prev.clip.costumeIdx : -1);
+      return { ...role, beats: scripts[scriptIdx], costume: costumes[costumeIdx], scriptIdx, costumeIdx };
+    }
 function laNextRole() {
       const done = (laState().roles || []).map(r => r.id);
-      return LA_ROLES.find(r => !done.includes(r.id)) || LA_ROLES[Math.floor(Math.random() * LA_ROLES.length)];
+      const base = LA_ROLES.find(r => !done.includes(r.id)) || LA_ROLES[Math.floor(Math.random() * LA_ROLES.length)];
+      return laPickGig(base);
     }
 
 // The casting board, the audition
@@ -501,9 +587,10 @@ async function laAudition(W) {
       return role;
     }
 
-// Costume and make-up: in the chair at the mirror for a moment
+// Costume and make-up: in the chair at the mirror, fitted with the role's look
 async function laMakeup(W, role) {
       const cs = W.studio.costume, S = (x, z, y) => { const p = laShopToLocal(cs, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
+      const costume = role.costume || { label: 'studio wardrobe', makeup: 'visor polish', wear: [] };
       await laGoTo('costume', W);
       laShowRoomOf(cs, true);
       await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.0), S(-2.8, -16.6)]);
@@ -511,11 +598,19 @@ async function laMakeup(W, role) {
       const ch = S(-4.0, -17.2);
       indoorTrip.pos.x = ch.x + LA_ORIGIN.x; indoorTrip.pos.z = ch.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.05 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
       indoorTrip.pose = () => keloAction('sit');
-      await laCaption('Make-up: "A little shine on the visor… perfect."', 2800);
+      const makeupOnly = costume.wear.filter(w => ['blush', 'star', 'visor', 'badge'].includes(w.kind));
+      if (makeupOnly.length && typeof laSetStageCostume === 'function') laSetStageCostume(makeupOnly);
+      await laCaption(`Make-up: "Adding ${costume.makeup}… steady now."`, 2200);
+      if (costume.wear.length && typeof laSetStageCostume === 'function') laSetStageCostume(costume.wear);
+      await laCaption(`Costume: "Fitted with the ${costume.label}!"`, 2200);
       indoorTrip.pose = null;
       const up = S(-2.8, -16.6);
       indoorTrip.pos.x = up.x + LA_ORIGIN.x; indoorTrip.pos.z = up.z + LA_ORIGIN.z; indoorTrip.pos.y = up.y;
-      await laWait(1200);
+      indoorTrip.pose = () => keloAction('celebrate');
+      state.speechBubble = `Whoa — this ${costume.label} looks ready for the cameras!`;
+      await laWait(1600);
+      indoorTrip.pose = null;
+      state.speechBubble = '';
       await laWalkLocal([S(0, -2.0), S(0, 1.8, LA_CURB)]);
       laShowRoomOf(cs, false);
     }
@@ -601,19 +696,20 @@ async function laShoot(W, role) {
         // paid, and the role goes in his books and his Museum
         const L = laState();
         L.roles = L.roles || [];
-        const rec = { id: role.id, title: role.title, genre: role.genre, at: Date.now(), fee: role.fee, takes, still, clip: { v: 1, role: role.id, takes, skin: typeof keloEquippedSkinId === 'function' ? keloEquippedSkinId() : 'classic' } };
+        const rec = { id: role.id, title: role.title, genre: role.genre, at: Date.now(), fee: role.fee, takes, still, clip: { v: 2, role: role.id, takes, scriptIdx: role.scriptIdx || 0, costumeIdx: role.costumeIdx || 0, beats: role.beats, costume: role.costume || null, skin: typeof keloEquippedSkinId === 'function' ? keloEquippedSkinId() : 'classic' } };
         L.roles.unshift(rec);
         if (L.roles.length > 24) L.roles.length = 24;
         walletEarn(role.fee, 'acting', `Acting fee: ${role.title}`);
         laAddPoster(rec, role);
         state.speechBubble = `I got paid ${walletMoney(role.fee)} for acting! I'm putting the poster in my Museum.`;
         if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'In LA', location: 'Sound Stage 2, Los Angeles', mood: '🎬 On set', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-          text: `Dear Diary, I acted today! I read the casting notices, auditioned, and got a part in "${role.title}" (${role.genre.toLowerCase()}). On Stage 2 I hit my marks under the lights while the cameras rolled: ${takes} takes, then "That's a wrap!" They paid me ${walletMoney(role.fee)}. The poster is going up in my Museum.` });
+          text: `Dear Diary, I acted today! I read the casting notices, auditioned, and got a part in "${role.title}" (${role.genre.toLowerCase()}). In costume (${(role.costume && role.costume.label) || 'studio wardrobe'}), I hit my marks on Stage 2 under the lights while the cameras rolled: ${takes} takes, then "That's a wrap!" They paid me ${walletMoney(role.fee)}. The poster is going up in my Museum.` });
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       } finally {
         laTrip.shot = null;
         setLights(false);
         setRolling(false);
+        if (typeof laSetStageCostume === 'function') laSetStageCostume(null);
         if (st.slate) st.slate.visible = false;
         if (st.cams[0] && st.cams[0].userData.baseZ !== undefined) st.cams[0].position.z = st.cams[0].userData.baseZ;
         if (st.boom && st.boom.userData.arm) st.boom.userData.arm.rotation.y = 0;

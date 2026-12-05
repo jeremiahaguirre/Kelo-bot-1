@@ -223,6 +223,8 @@ function renderRequestsTab() {
         menuBadge.classList.toggle('hidden', pendingCount === 0);
       }
 
+      if (!menuTabVisible('requests')) return;
+
       // The inventory pills are rendered by renderPortal() in js/portal.js
       // His shop card and the code wishlist button (js/shopkeeping.js, js/coderequests.js)
       if (typeof renderShopPanel === 'function') renderShopPanel();
@@ -369,6 +371,7 @@ function renderRequestsTab() {
     }
 
 function renderGitHubTab() {
+      if (!menuTabVisible('github')) return;
       document.getElementById('githubTotalCommitsText').textContent = `${state.githubCommits} commits pushed from NetNode Internet Cafe`;
 
       // Contribution Squares
@@ -384,7 +387,7 @@ function renderGitHubTab() {
       }
 
       const reposList = document.getElementById('githubReposList');
-      perfSetHtml(reposList, state.githubRepos.map((r, idx) => `
+      if (perfSetHtml(reposList, state.githubRepos.map((r, idx) => `
         <div data-repo-idx="${idx}" class="repo-card cursor-pointer p-3.5 rounded-2xl bg-slate-950 hover:bg-slate-900 border border-slate-800 hover:border-purple-500/50 transition space-y-1.5">
           <div class="flex items-center justify-between">
             <span class="tabular-nums text-xs font-bold text-purple-300 flex items-center gap-1.5">
@@ -400,24 +403,25 @@ function renderGitHubTab() {
             Latest commit (${escapeHtml(r.updated)}): "${escapeHtml(r.commitMsg)}"
           </div>
         </div>
-      `).join(''));
-
-      reposList.querySelectorAll('.repo-card').forEach(card => {
-        card.onclick = () => {
-          const r = state.githubRepos[Number(card.getAttribute('data-repo-idx'))];
-          if (!r) return;
-          document.getElementById('modalRepoTitle').textContent = `kelo1-okanagan-bot/${r.name}`;
-          document.getElementById('modalRepoCommitMsg').textContent = `Commit: "${r.commitMsg}" (${r.updated})`;
-          document.getElementById('modalCodeContent').textContent = r.code;
-          const modal = document.getElementById('codeViewerModal');
-          modal.classList.remove('hidden');
-          modal.classList.add('flex');
-          document.getElementById('btnCloseCodeModal')?.focus({ preventScroll: true });
-        };
-      });
+      `).join(''))) {
+        reposList.querySelectorAll('.repo-card').forEach(card => {
+          card.onclick = () => {
+            const r = state.githubRepos[Number(card.getAttribute('data-repo-idx'))];
+            if (!r) return;
+            document.getElementById('modalRepoTitle').textContent = `kelo1-okanagan-bot/${r.name}`;
+            document.getElementById('modalRepoCommitMsg').textContent = `Commit: "${r.commitMsg}" (${r.updated})`;
+            document.getElementById('modalCodeContent').textContent = r.code;
+            const modal = document.getElementById('codeViewerModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('btnCloseCodeModal')?.focus({ preventScroll: true });
+          };
+        });
+      }
     }
 
 function renderWebTastesTab() {
+      if (!menuTabVisible('brain')) return;
       // Worldview Manifesto & Epoch
       const manifestoEl = document.getElementById('worldviewManifestoText');
       if (manifestoEl) manifestoEl.textContent = `"${state.worldviewManifesto}"`;
@@ -428,8 +432,7 @@ function renderWebTastesTab() {
       const conceptsBadge = document.getElementById('conceptsCountBadge');
       if (conceptsBadge) conceptsBadge.textContent = String(state.concepts.length);
       const conceptsEl = document.getElementById('conceptsListContainer');
-      if (conceptsEl) {
-        perfSetHtml(conceptsEl, state.concepts.map((c, idx) => `
+      if (conceptsEl && perfSetHtml(conceptsEl, state.concepts.map((c, idx) => `
           <div data-concept-idx="${idx}" class="concept-card cursor-pointer p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-yellow-500/25 hover:border-yellow-400/60 transition space-y-1">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-bold text-yellow-200 flex items-center gap-1.5"><span>${escapeHtml(c.emoji)}</span> <span>${escapeHtml(c.name)}</span></span>
@@ -438,7 +441,7 @@ function renderWebTastesTab() {
             <p class="text-2xs text-slate-300 font-serif italic">"${escapeHtml(c.definition)}"</p>
             <div class="text-2xs tabular-nums text-slate-500 truncate">${c.parents && c.parents.length ? `Built from: ${escapeHtml(c.parents.join(' + '))}` : escapeHtml(c.origin || '')}</div>
           </div>
-        `).join(''));
+        `).join(''))) {
         conceptsEl.querySelectorAll('.concept-card').forEach(card => {
           card.onclick = () => {
             const c = state.concepts[Number(card.getAttribute('data-concept-idx'))];
@@ -452,8 +455,7 @@ function renderWebTastesTab() {
       const shapesBadge = document.getElementById('shapesCountBadge');
       if (shapesBadge) shapesBadge.textContent = String(state.shapeLibrary.length);
       const shapesEl = document.getElementById('shapeLibraryContainer');
-      if (shapesEl) {
-        perfSetHtml(shapesEl, state.shapeLibrary.length === 0
+      if (shapesEl && perfSetHtml(shapesEl, state.shapeLibrary.length === 0
           ? '<p class="text-2xs text-slate-500 italic">No saved shapes yet. He names the forms he is proud of.</p>'
           : state.shapeLibrary.map((sh, idx) => `
           <div data-shape-idx="${idx}" class="shape-card cursor-pointer p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/25 hover:border-cyan-400/60 transition space-y-0.5">
@@ -461,7 +463,7 @@ function renderWebTastesTab() {
             <div class="text-2xs tabular-nums text-slate-400">${sh.parts.length} parts • welded ${escapeHtml((sh.uses || 0) + 1)}×</div>
             <div class="text-2xs tabular-nums text-slate-500 truncate">${escapeHtml(sh.origin)}</div>
           </div>
-        `).join(''));
+        `).join(''))) {
         shapesEl.querySelectorAll('.shape-card').forEach(card => {
           card.onclick = () => {
             const sh = state.shapeLibrary[Number(card.getAttribute('data-shape-idx'))];
@@ -490,8 +492,7 @@ function renderWebTastesTab() {
       const invBadge = document.getElementById('inventedCountBadge');
       if (invBadge) invBadge.textContent = String(state.inventedCreations.length);
       const invEl = document.getElementById('inventedActionsContainer');
-      if (invEl) {
-        perfSetHtml(invEl, state.inventedCreations.slice(0, perfListLimit('inventedActionsContainer', 8)).map((c, idx) => `
+      if (invEl && perfSetHtml(invEl, state.inventedCreations.slice(0, perfListLimit('inventedActionsContainer', 8)).map((c, idx) => `
           <button type="button" data-cx="${escapeHtml(c.x)}" data-cz="${escapeHtml(c.z)}" data-ctitle="${escapeHtml(c.title)}" class="invented-creation-card brain-card w-full text-left hover:border-emerald-500/50 transition space-y-1" aria-label="Go back to ${escapeHtml(c.title)}">
             <span class="flex items-center justify-between gap-2">
               <span class="brain-card-title text-emerald-300 truncate">${escapeHtml(c.title)}</span>
@@ -500,8 +501,7 @@ function renderWebTastesTab() {
             ${c.actionVerb ? `<span class="block text-2xs text-amber-200">${escapeHtml(c.actionVerb)}</span>` : ''}
             ${c.philosophy ? `<span class="block text-xs text-slate-300 font-serif italic">"${escapeHtml(c.philosophy)}"</span>` : ''}
           </button>
-        `).join('') + perfMoreButton('inventedActionsContainer', perfListLimit('inventedActionsContainer', 8), state.inventedCreations.length, 8));
-
+        `).join('') + perfMoreButton('inventedActionsContainer', perfListLimit('inventedActionsContainer', 8), state.inventedCreations.length, 8))) {
         invEl.querySelectorAll('.invented-creation-card').forEach(card => {
           card.onclick = () => {
             const cx = parseFloat(card.getAttribute('data-cx'));
@@ -789,6 +789,12 @@ window.addEventListener('DOMContentLoaded', () => {
   });
   // Open a specific tab from elsewhere (e.g. "Kelo-1 sent you a letter")
   window.openKeloMenu = (tabId) => { showTab(tabId); setMenuOpen(true); };
+  document.addEventListener('kelo-menu-shown', e => {
+    const tab = e.detail && e.detail.tab;
+    if (tab === 'requests') renderRequestsTab();
+    else if (tab === 'github') renderGitHubTab();
+    else if (tab === 'brain') renderWebTastesTab();
+  });
 
   // The gear icon opens the same settings as the AI Brain button
   document.getElementById('btnOpenSettings')?.addEventListener('click', () => document.getElementById('btnOpenAIConfig')?.click());

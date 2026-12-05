@@ -78,7 +78,10 @@ function mapLayoutCovers(x, z, pad = 0) {
 // front of it; upgrades he set up on what is now town (the old mountain foot behind the north row) move
 // to the nearest open ground outside it. (Vehicles: reparkOldVehicles, js/vehicles.js; plantings, digs,
 // edits, art and builds in town: tidyTown above; holes and piles under buildings: tidyEarthworksInBuildings.)
+let _mapLayoutMigrated = false;
 function mapLayoutMigrate() {
+      if (_mapLayoutMigrated) return 0;
+      _mapLayoutMigrated = true;
       let moved = 0;
       const p = state.botPos;
       if (p && !state.riding && mapLayoutCovers(p.x, p.z, 0.3)) {
@@ -97,6 +100,19 @@ function mapLayoutMigrate() {
           }
         }
       });
+      (state.upgradePlans || []).forEach(pl => {
+        const place = pl && pl.code && pl.code.place;
+        if (!place || !Number.isFinite(place.x) || !Number.isFinite(place.z)) return;
+        if (inTown(place.x, place.z) || mapLayoutCovers(place.x, place.z, 1)) {
+          delete place.x;
+          delete place.z;
+          if (!place.near) place.near = 'open';
+          moved++;
+        }
+      });
+      if (moved > 0 && typeof savePersistentBrainState === 'function') {
+        savePersistentBrainState();
+      }
       return moved;
     }
 

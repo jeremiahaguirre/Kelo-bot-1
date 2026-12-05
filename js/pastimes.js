@@ -26,6 +26,18 @@ function pastimeIsNight() {
       return typeof worldNow === 'function' && worldNow().isNight;
     }
 
+function pastimeDisposeGroup(root) {
+      if (!root) return;
+      root.traverse(obj => {
+        if (obj.geometry && typeof obj.geometry.dispose === 'function') obj.geometry.dispose();
+        const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+        mats.forEach(mat => {
+          if (mat.map && typeof mat.map.dispose === 'function') mat.map.dispose();
+          if (typeof mat.dispose === 'function') mat.dispose();
+        });
+      });
+    }
+
 // --- Fishing ----------------------------------------------------------------------------------
 const LAKE_FISH = [
   { name: 'rainbow trout', weight: [0.4, 2.5], fact: 'Rainbow trout have a pink stripe down their sides. The big ones in Okanagan Lake can live for years and eat kokanee.' },
@@ -90,9 +102,10 @@ async function goFishing(originLabel = 'Gone Fishing') {
         props.add(bobber, line);
         const cast = { x: spot.x + randRange(-1.2, 1.2), z: spot.z + randRange(3.2, 4.5) };
         let bite = false;
+        const tipScratch = new THREE.Vector3();
         const tick = () => {
           if (!props.parent) return;
-          const tip = rod.localToWorld(rod.userData.tip.clone());
+          const tip = rod.localToWorld(tipScratch.copy(rod.userData.tip));
           const tt = performance.now() / 1000;
           const dip = bite ? Math.abs(Math.sin(tt * 9)) * 0.12 : Math.sin(tt * 1.6) * 0.02;
           bobber.position.set(cast.x, WATER_LEVEL + 0.03 - dip, cast.z);
@@ -163,9 +176,11 @@ async function goFishing(originLabel = 'Gone Fishing') {
         return true;
       } finally {
         if (rod && rod.parent) rod.parent.remove(rod);
+        pastimeDisposeGroup(rod);
         if (typeof keloDoing === 'function') keloDoing(null);
         if (fishReach && typeof clearKeloReach === 'function') clearKeloReach(fishReach);
         scene.remove(props);
+        pastimeDisposeGroup(props);
         state.isPracticing = false;
       }
     }
@@ -374,7 +389,7 @@ function playHobbyMusic(hobby) {
           const wrong = Math.random() > 0.6 + skill / 250 ? 1.06 : 1; // a sour note now and then for a beginner
           pastimeNote(ctx, kind, scale[step] * wrong * (kind === 'drum' ? 0.5 : 1), now + i * beat, beat * (i === 7 ? 2 : 0.9));
         }
-        pastimeMusicTimer = setTimeout(phrase, 8 * 0.32 * 1000 + 600);
+        pastimeMusicTimer = setTimeout(phrase, 8 * beat * 1000 + 600);
       };
       phrase();
       return true;
@@ -654,7 +669,11 @@ function showConstellation(c, ms = 14000) {
     }
 
 function hideConstellation() {
-      if (pastimeSky) { scene.remove(pastimeSky.group); pastimeSky = null; }
+      if (pastimeSky) {
+        scene.remove(pastimeSky.group);
+        pastimeDisposeGroup(pastimeSky.group);
+        pastimeSky = null;
+      }
     }
 
 // For the telescope (js/knowhow.js stargaze): names a real constellation and draws it

@@ -50,15 +50,33 @@ const LAKE_FISH = [
 
 function pastimeRod() {
       const rod = new THREE.Group();
-      const blank = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.03, 2.6, 6), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.5 }));
-      blank.position.y = 1.3;
-      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.35, 8), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 }));
-      grip.position.y = 0.17;
+      const blankMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.45, metalness: 0.25 });
+      const guideMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.25 });
+      const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.03, 1.45, 7), blankMat);
+      lower.position.y = 0.725;
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.36, 8), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 }));
+      grip.position.y = 0.18;
       const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 12), new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.8, roughness: 0.3 }));
       reel.rotation.z = Math.PI / 2;
       reel.position.set(0.06, 0.4, 0);
-      rod.add(blank, grip, reel);
-      rod.userData.tip = new THREE.Vector3(0, 2.6, 0);
+      // Articulated upper blank that flexes forward under fish tension
+      const tipPivot = new THREE.Group();
+      tipPivot.position.set(0, 1.45, 0);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.018, 1.18, 6), blankMat);
+      upper.position.y = 0.59;
+      tipPivot.add(upper);
+      [0.35, 0.75, 1.12].forEach(gy => {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 5, 10), guideMat);
+        ring.position.set(0, gy, 0.018);
+        tipPivot.add(ring);
+      });
+      const tipAnchor = new THREE.Object3D();
+      tipAnchor.position.set(0, 1.18, 0);
+      tipPivot.add(tipAnchor);
+      rod.add(lower, grip, reel, tipPivot);
+      rod.userData.tipPivot = tipPivot;
+      rod.userData.tipAnchor = tipAnchor;
+      rod.userData.tip = new THREE.Vector3(0, 2.63, 0);
       return rod;
     }
 
@@ -67,6 +85,30 @@ function pastimeFishMesh() {
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.4 }));
       m.scale.set(0.6, 0.8, 2);
       return m;
+    }
+
+function pastimeBobberMesh() {
+      const g = new THREE.Group();
+      const top = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 }));
+      const bot = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.14, 6), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 }));
+      stem.position.y = 0.04;
+      g.add(top, bot, stem);
+      return g;
+    }
+
+function pastimeUpdateFishingLine(line, a, b, sag) {
+      const pos = line.geometry.attributes.position;
+      const n = pos.count - 1;
+      for (let i = 0; i <= n; i++) {
+        const u = i / n;
+        const x = a.x + (b.x - a.x) * u;
+        const z = a.z + (b.z - a.z) * u;
+        const y = a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * sag;
+        pos.setXYZ(i, x, y, z);
+      }
+      pos.needsUpdate = true;
+      line.geometry.computeBoundingSphere();
     }
 
 async function goFishing(originLabel = 'Gone Fishing') {
@@ -97,27 +139,104 @@ async function goFishing(originLabel = 'Gone Fishing') {
         if (typeof setKeloReach === 'function') setKeloReach(fishReach);
         if (typeof keloDoing === 'function') keloDoing('fish', { rod });
         scene.add(props);
-        const bobber = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
-        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xf8fafc }));
-        props.add(bobber, line);
-        const cast = { x: spot.x + randRange(-1.2, 1.2), z: spot.z + randRange(3.2, 4.5) };
-        let bite = false;
+        const bobber = pastimeBobberMesh();
+        const linePts = Array.from({ length: 13 }, () => new THREE.Vector3());
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(linePts), new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.85 }));
+        const rippleMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+        const ripple = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.17, 24).rotateX(-Math.PI / 2), rippleMat);
+        props.add(bobber, line, ripple);
+
+        const castTarget = { x: spot.x + randRange(-1.4, 1.4), z: spot.z + randRange(3.6, 5.2) };
+        const castStart = new THREE.Vector3();
+        let phase = 'cast'; // 'cast' | 'wait' | 'nibble' | 'fight' | 'done'
+        let phaseT = performance.now() / 1000;
+        let rippleT = -10;
+        let rodFlex = 0;
+        const bobPos = new THREE.Vector3(spot.x, WATER_LEVEL + 1.2, spot.z + 0.5);
         const tipScratch = new THREE.Vector3();
+
         const tick = () => {
           if (!props.parent) return;
-          const tip = rod.localToWorld(tipScratch.copy(rod.userData.tip));
           const tt = performance.now() / 1000;
-          const dip = bite ? Math.abs(Math.sin(tt * 9)) * 0.12 : Math.sin(tt * 1.6) * 0.02;
-          bobber.position.set(cast.x, WATER_LEVEL + 0.03 - dip, cast.z);
-          setLineEnds(line, tip, bobber.position);
+          const elapsed = tt - phaseT;
+          rod.userData.tipAnchor.getWorldPosition(tipScratch);
+          let sag = 0.22;
+          let targetFlex = 0;
+
+          if (phase === 'cast') {
+            // Wait ~0.65s for windup, then launch bobber in a parabolic arc to the water
+            const fly = Math.max(0, Math.min(1, (elapsed - 0.65) / 0.8));
+            if (elapsed < 0.65) {
+              bobPos.copy(tipScratch);
+              bobPos.y -= 0.15;
+              sag = 0.02;
+            } else {
+              if (castStart.lengthSq() === 0) castStart.copy(tipScratch);
+              bobPos.x = castStart.x + (castTarget.x - castStart.x) * fly;
+              bobPos.z = castStart.z + (castTarget.z - castStart.z) * fly;
+              const baseY = castStart.y + (WATER_LEVEL + 0.02 - castStart.y) * fly;
+              bobPos.y = baseY + Math.sin(fly * Math.PI) * 1.45;
+              sag = 0.06;
+              if (fly >= 1) {
+                phase = 'wait';
+                phaseT = tt;
+                rippleT = tt;
+              }
+            }
+            bobber.rotation.set(0, 0, 0);
+          } else if (phase === 'wait') {
+            const driftX = Math.sin(tt * 0.7) * 0.08;
+            const driftZ = Math.cos(tt * 0.55) * 0.06;
+            const wave = Math.sin(tt * 2.1) * 0.022 + Math.sin(tt * 3.7) * 0.008;
+            bobPos.set(castTarget.x + driftX, WATER_LEVEL + 0.02 + wave, castTarget.z + driftZ);
+            bobber.rotation.set(Math.sin(tt * 1.8) * 0.08, 0, Math.cos(tt * 1.5) * 0.08);
+            sag = 0.24 + Math.sin(tt * 1.3) * 0.03;
+            targetFlex = 0.04;
+          } else if (phase === 'nibble') {
+            const twitch = Math.max(0, Math.sin(tt * 11)) * 0.075;
+            if (twitch > 0.06 && tt - rippleT > 0.45) rippleT = tt;
+            bobPos.set(castTarget.x + Math.sin(tt * 8) * 0.05, WATER_LEVEL + 0.015 - twitch, castTarget.z);
+            bobber.rotation.set(0.28 * Math.sin(tt * 12), 0, 0.22 * Math.cos(tt * 10));
+            sag = 0.14;
+            targetFlex = 0.14 + twitch * 1.2;
+          } else if (phase === 'fight') {
+            // Fish pulls the bobber under, darts side-to-side, and is reeled in toward the dock
+            const u = Math.min(1, elapsed / 2.6);
+            const pull = Math.sin(tt * 7.5) * (1 - u * 0.65) * 0.65;
+            const rx = castTarget.x + (spot.x - castTarget.x) * u * 0.78 + pull;
+            const rz = castTarget.z + (spot.z + 1.0 - castTarget.z) * u * 0.78;
+            const emerge = u > 0.82 ? (u - 0.82) / 0.18 * 0.45 : -0.11 - Math.abs(Math.sin(tt * 9)) * 0.08;
+            bobPos.set(rx, WATER_LEVEL + emerge, rz);
+            bobber.rotation.set(0.45, 0, Math.sin(tt * 14) * 0.35);
+            if (tt - rippleT > 0.35 && u < 0.85) rippleT = tt;
+            sag = 0.02; // taut line under fish tension
+            targetFlex = 0.42 + Math.abs(Math.sin(tt * 8)) * 0.22;
+          }
+
+          rodFlex += (targetFlex - rodFlex) * 0.18;
+          rod.userData.tipPivot.rotation.x = rodFlex;
+          bobber.position.copy(bobPos);
+          pastimeUpdateFishingLine(line, tipScratch, bobPos, sag);
+
+          // Expanding water ripple ring on splash / nibbles / fight
+          const rAge = tt - rippleT;
+          if (rAge >= 0 && rAge < 1.2) {
+            const k = rAge / 1.2;
+            ripple.position.set(bobPos.x, WATER_LEVEL + 0.015, bobPos.z);
+            ripple.scale.setScalar(1 + k * 4.2);
+            rippleMat.opacity = (1 - k) * 0.55;
+          } else {
+            rippleMat.opacity = 0;
+          }
           requestAnimationFrame(tick);
         };
         tick();
+
         state.moodTitle = 'Fishing at the lake';
         state.speechBubble = 'Cast... and now we wait. Fishing is mostly waiting.';
         renderAllUI();
-        await pastimeWait(6000 + Math.random() * 5000);
-        bite = Math.random() < 0.8;
+        await pastimeWait(4800 + Math.random() * 3500);
+        const bite = Math.random() < 0.82;
         if (!bite) {
           state.speechBubble = 'Nothing is biting today. That\'s alright. The lake was nice to look at.';
           wishDiary(originLabel, '🎣 No bites', 'Dear Diary, I fished from the lake shore and nothing bit. I watched the bobber for a long time, and the water, and the light on it.', 'the lake edge');
@@ -127,10 +246,22 @@ async function goFishing(originLabel = 'Gone Fishing') {
           await pastimeWait(2000);
           return true;
         }
+
+        // Nibble preview before the full strike
+        phase = 'nibble';
+        phaseT = performance.now() / 1000;
+        state.speechBubble = 'Wait... something is nibbling the line!';
+        renderAllUI();
+        await pastimeWait(1500 + Math.random() * 900);
+
+        phase = 'fight';
+        phaseT = performance.now() / 1000;
         state.speechBubble = 'The bobber went under! Reel, reel, reel!';
         if (typeof keloDoing === 'function') keloDoing('fishReel', { rod });
         renderAllUI();
-        await pastimeWait(2500);
+        await pastimeWait(2600);
+        phase = 'done';
+
         const fish = pick(LAKE_FISH);
         const kg = Math.round(randRange(fish.weight[0], fish.weight[1]) * 10) / 10;
         // He holds it up to look at it
@@ -161,7 +292,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
         } else {
           what = 'I wasn\'t hungry, so I slipped it back into the water and watched it swim away.';
           state.fishLog.unshift({ fish: fish.name, kg, at: Date.now(), fate: 'released' });
-          fishMesh.position.set(cast.x, WATER_LEVEL - 0.05, cast.z);
+          fishMesh.position.set(castTarget.x, WATER_LEVEL - 0.05, castTarget.z);
         }
         if (state.fishLog.length > 30) state.fishLog.length = 30;
         state.speechBubble = what;
@@ -477,6 +608,7 @@ async function goSwimming(originLabel = 'Going for a Swim') {
         state.speechBubble = lesson ? 'I read how to float: lie back, spread out, breathe slow. Let\'s try it where it\'s shallow.' : 'The water looks perfect today.';
         renderAllUI();
         await waitForArrival(60000);
+        state.isSwimming = true;
         if (lesson) {
           // The lesson: in the shallows, where his feet can still touch, practising floating
           state.targetPos = { x, z: 10.2 };
@@ -508,6 +640,7 @@ async function goSwimming(originLabel = 'Going for a Swim') {
         renderAllUI();
         return true;
       } finally {
+        state.isSwimming = false;
         if (state.microPose === 'procedural_custom') state.microPose = 'normal';
         state.isPracticing = false;
       }

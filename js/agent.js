@@ -1591,7 +1591,7 @@ function freshWorldReset() {
 
 // Moment-to-moment flags and things stored elsewhere; everything else in state is saved
 const TRANSIENT_STATE_KEYS = new Set(['riding', 'ridingSpeed', 'ridingMode', 'isSleeping', 'isBusy', 'isWalking', 'isBuilding', 'isPracticing', 'isCollectingMail', 'isBrowsing',
-  'isSkating', 'skateItem', 'photoAlbum', 'rhythmPhaseText', 'basementDepth']);
+  'isSkating', 'skateItem', 'isSwimming', 'photoAlbum', 'rhythmPhaseText', 'basementDepth']);
 
 // Big parts of him that change rarely are kept under their own storage keys, so the main brain
 // stays small and an everyday save doesn't rewrite them: the words and things he has looked up,

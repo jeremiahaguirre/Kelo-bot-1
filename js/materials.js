@@ -1099,7 +1099,7 @@ function bldKit() {
       const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o });
       const K = {
         trim: std(0xf3f1ea), darkTrim: std(0x2b2f36, { roughness: 0.5 }), concrete: std(0xa7a39b, { roughness: 0.95 }),
-        stone: std(0x8f877c, { roughness: 0.9 }), gutter: std(0xdfe3e6, { roughness: 0.38, metalness: 0.55 }),
+        stone: std(0x8f877c, { roughness: 0.9 }), gutter: std(0xdfe3e6, { roughness: 0.38, metalness: 0.55, side: THREE.DoubleSide }),
         darkMetal: std(0x30353b, { roughness: 0.42, metalness: 0.7 }), brass: std(0xc9a64a, { roughness: 0.3, metalness: 0.9 }),
         glass: std(0x6f8796, { roughness: 0.06, metalness: 0.35 }),
         // Windows and lamps glow warm after dark (bldKitLights below sets how much)
@@ -1206,7 +1206,6 @@ function bldEaves(root, w, d, y, opts = {}) {
       const sides = opts.gutterSides || [1, -1];
       sides.forEach(sz => {
         const g = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, w + 2 * o, 10, 1, true, Math.PI / 2, Math.PI), K.gutter);
-        g.material.side = THREE.DoubleSide;
         g.rotation.z = Math.PI / 2;
         g.position.set(0, y - 0.02, sz * (d / 2 + o + 0.07));
         g.castShadow = true;

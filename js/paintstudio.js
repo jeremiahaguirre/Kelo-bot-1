@@ -444,7 +444,10 @@ function removePaintEasel() {
       stopEaselLiveUpdates();
       if (paintEaselGroup && typeof scene !== 'undefined' && scene) {
         scene.remove(paintEaselGroup);
-        paintEaselGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        paintEaselGroup.traverse(o => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m && m.dispose());
+        });
       }
       if (paintEaselTexture) paintEaselTexture.dispose();
       paintEaselGroup = null;
@@ -473,6 +476,10 @@ function queueEaselCanvas(canvas, durMs = 700) {
           ctx.drawImage(paintNextCanvas, 0, 0);
           ctx.globalAlpha = 1;
           paintEaselTexture.needsUpdate = true;
+          if (u >= 1) {
+            if (paintPrevCanvas) paintPrevCanvas.getContext('2d').drawImage(paintNextCanvas, 0, 0);
+            stopEaselLiveUpdates();
+          }
         }, 42);
       }
     }
@@ -542,7 +549,10 @@ function attachPaintPalette(medium) {
 function removePaintPalette() {
       if (paintPaletteMesh) {
         if (paintPaletteMesh.parent) paintPaletteMesh.parent.remove(paintPaletteMesh);
-        paintPaletteMesh.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        paintPaletteMesh.traverse(o => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m && m.dispose());
+        });
         paintPaletteMesh = null;
       }
     }

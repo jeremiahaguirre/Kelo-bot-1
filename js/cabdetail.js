@@ -214,7 +214,14 @@ function cabdBuild(m, v, cab, dk) {
       const P = hvParts(1);
       const { x0, x1, zl, zr, fl, rf } = B, cz = (zl + zr) / 2;
       // the old plain dash box goes; a shaped dash takes its place
-      root.children.forEach(o => { if (o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.width === 0.12 && o.geometry.parameters.depth === 0.9) o.visible = false; });
+      root.children.forEach(o => { if (o.userData && o.userData.cabDash) o.visible = false; });
+      let wox = 0, woy = 0, woz = 0;
+      if (B.wheel && cab.wheel) {
+        m.updateMatrixWorld(true);
+        root.updateMatrixWorld(true);
+        const wp = root.worldToLocal(cab.wheel.getWorldPosition(new THREE.Vector3()));
+        if (Number.isFinite(wp.x)) { wox = wp.x - 0.55; woy = wp.y - 0.72; woz = wp.z; }
+      }
       if (B.open) {
         // open-cab pod/cowl around the dash
         if (kind === 'snowmobile') {
@@ -223,7 +230,7 @@ function cabdBuild(m, v, cab, dk) {
         } else {
           P.add(hvRBox(0.24, 0.24, 0.92, 0.06), 'interior', 0.92, 0.84, 0, 0, 0, 0.2);
           P.add(hvRBox(0.2, 0.04, 0.86, 0.018), 'black', 0.86, 1.0, 0, 0, 0, -0.15);
-          if (B.wheel) P.add(hvRBox(0.2, 0.11, 0.12, 0.04), 'black', 0.68, 0.62, 0, 0, 0, 1.0);
+          if (B.wheel) P.add(hvRBox(0.2, 0.11, 0.12, 0.04), 'black', 0.68 + wox, 0.62 + woy, woz, 0, 0, 1.0);
         }
       } else if (B.wheel) {
         // dash: a moulded top, the instrument cluster under a visor, the centre stack, two air vents
@@ -235,10 +242,10 @@ function cabdBuild(m, v, cab, dk) {
           for (let i = 0; i < 4; i++) P.add(new THREE.BoxGeometry(0.006, 0.07, 0.006), 'alu', 0.885, 0.86, z - 0.03 + i * 0.02, 0, 0, 0.3);
         });
         // steering column shroud, indicator stalk (left) and wiper stalk (right)
-        P.add(hvRBox(0.2, 0.11, 0.12, 0.04), 'black', 0.68, 0.62, 0, 0, 0, 1.0);
-        P.add(hvRodGeo([0.64, 0.66, -0.05], [0.6, 0.68, -0.21], 0.007), 'black');
-        P.add(hvCyl(0.011, 0.011, 0.04, 8), 'alu', 0.6, 0.68, -0.22, Math.PI / 2, 0, 0);
-        P.add(hvRodGeo([0.64, 0.66, 0.05], [0.6, 0.68, 0.2], 0.007), 'black');
+        P.add(hvRBox(0.2, 0.11, 0.12, 0.04), 'black', 0.68 + wox, 0.62 + woy, woz, 0, 0, 1.0);
+        P.add(hvRodGeo([0.64 + wox, 0.66 + woy, -0.05 + woz], [0.6 + wox, 0.68 + woy, -0.21 + woz], 0.007), 'black');
+        P.add(hvCyl(0.011, 0.011, 0.04, 8), 'alu', 0.6 + wox, 0.68 + woy, -0.22 + woz, Math.PI / 2, 0, 0);
+        P.add(hvRodGeo([0.64 + wox, 0.66 + woy, 0.05 + woz], [0.6 + wox, 0.68 + woy, 0.2 + woz], 0.007), 'black');
         // armrests on the seat, the seat belt
         [-1, 1].forEach(s => P.add(hvRBox(0.32, 0.06, 0.08, 0.03), 'seat', -0.02, 0.56, s * 0.42));
       } else {
@@ -287,13 +294,14 @@ function cabdBuild(m, v, cab, dk) {
           third.add(new THREE.Mesh(hvRBox(0.04, 0.16, 0.09, 0.015), hvMat('black')));
           third.children[0].position.y = 0.08;
           root.add(third);
+          cab.pedals.push(third);
           cab.pedals.forEach(p => { const pad = new THREE.Mesh(hvRBox(0.02, 0.15, 0.08, 0.008), hvMat('rubber')); pad.position.set(-0.025, 0.08, 0); p.add(pad); });
         }
       }
       // controls: grips with buttons, rubber boots
       cab.ctrls.forEach(ct => {
         if (ct.c.kind === 'button') return;
-        const old = ct.pivot.children.find(o => o.geometry && o.geometry.type === 'BoxGeometry');
+        const old = ct.pivot.children.find(o => o.userData && o.userData.cabBootPlaceholder);
         if (old) old.visible = false;
         const boot = new THREE.Mesh(cabdBoot(0.07, 0.04), hvMat('rubber'));
         ct.pivot.add(boot);
@@ -307,7 +315,7 @@ function cabdBuild(m, v, cab, dk) {
       });
       if (cab.bars) {
         cab.bars.children.forEach(o => {
-          if (o.isMesh && o.geometry && o.geometry.type === 'CylinderGeometry' && o.geometry.parameters && o.geometry.parameters.radiusTop === 0.022) o.visible = false;
+          if (o.userData && o.userData.cabGrip) o.visible = false;
         });
         const boot = new THREE.Mesh(cabdBoot(0.08, 0.038), hvMat('rubber'));
         boot.position.y = -0.07;
@@ -329,6 +337,20 @@ function cabdBuild(m, v, cab, dk) {
         if (holder && holder.parent) {
           holder.parent.scale.setScalar(1.25);
           if (!B.wheel) holder.parent.position.set(0.8, 0.95, 0.3);
+          if (kind === 'truck' || kind === 'graintruck') {
+            const rcMat = new THREE.ShaderMaterial({
+              uniforms: { map: { value: null } },
+              vertexShader: CABD_REARCAM_SHADER.vertexShader,
+              fragmentShader: CABD_REARCAM_SHADER.fragmentShader
+            });
+            rcMat.toneMapped = true;
+            const lw = (100 / 512) * 0.27, lh = (90 / 320) * 0.17;
+            const rcMesh = new THREE.Mesh(new THREE.PlaneGeometry(lw, lh), rcMat);
+            rcMesh.position.set((450 / 512 - 0.5) * 0.27, (0.5 - 221 / 320) * 0.17, 0.008);
+            rcMesh.visible = false;
+            holder.parent.add(rcMesh);
+            m.userData.cabdRearCam = { mesh: rcMesh, mat: rcMat };
+          }
         }
         old.dispose();
         Object.assign(cab.screen, { canvas: sc, ctx: sc.getContext('2d'), tex: st });
@@ -356,23 +378,30 @@ const CABD_MIRROR_SHADER = {
   vertexShader: 'varying vec2 vUv; void main() { vUv = vec2(1.0 - uv.x, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(map, vUv).rgb * 0.92, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
 };
+const CABD_REARCAM_SHADER = {
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { vec3 col = texture2D(map, vUv).rgb; float dy1 = abs(vUv.y - 0.15), dy2 = abs(vUv.y - 0.40), dy3 = abs(vUv.y - 0.65); float dx = abs(vUv.x - 0.5); if (dy1 < 0.015 && dx < 0.40) col = mix(col, vec3(0.94, 0.27, 0.27), 0.9); else if (dy2 < 0.015 && dx < 0.30) col = mix(col, vec3(0.98, 0.80, 0.08), 0.9); else if (dy3 < 0.015 && dx < 0.22) col = mix(col, vec3(0.13, 0.77, 0.37), 0.9); gl_FragColor = vec4(col, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
+};
 const cabdMirrorState = { rt: null, cam: null, n: 0 };
+const cabdRearCamState = { rt: null, cam: null, n: 0 };
 function cabdMirror(m, v, M) {
       if (!M) return;
+      const host = m.userData.house || m;
+      const ox = host !== m ? host.position.x : 0, oy = host !== m ? host.position.y : 0, oz = host !== m ? host.position.z : 0;
       if (M.add) {
         // the dozer has no mirror of its own: one on an arm from the left front pillar
         const P = hvParts(1);
-        P.add(hvRodGeo([0.08, 4.0, -1.12], [-0.02, 4.05, -1.36], 0.014), 'black');
-        P.add(hvRBox(0.05, M.h + 0.04, M.w + 0.04, 0.02), 'black', M.p[0] + 0.03, M.p[1], M.p[2]);
-        const g = P.build(); m.add(g);
+        P.add(hvRodGeo([0.08 - ox, 4.0 - oy, -1.12 - oz], [-0.02 - ox, 4.05 - oy, -1.36 - oz], 0.014), 'black');
+        P.add(hvRBox(0.05, M.h + 0.04, M.w + 0.04, 0.02), 'black', M.p[0] + 0.03 - ox, M.p[1] - oy, M.p[2] - oz);
+        const g = P.build(); host.add(g);
       }
       const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: null } }, vertexShader: CABD_MIRROR_SHADER.vertexShader, fragmentShader: CABD_MIRROR_SHADER.fragmentShader });
       mat.toneMapped = true;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(M.w * 0.86, M.h * 0.86), mat);
-      mesh.position.set(M.p[0] - 0.005, M.p[1], M.p[2]);
+      mesh.position.set(M.p[0] - 0.005 - ox, M.p[1] - oy, M.p[2] - oz);
       mesh.rotation.y = -Math.PI / 2;
       mesh.visible = false;
-      m.add(mesh);
+      host.add(mesh);
       m.userData.cabdMirror = { mesh, mat };
     }
 const _cabdA = new THREE.Vector3(), _cabdN = new THREE.Vector3(), _cabdD = new THREE.Vector3();
@@ -410,6 +439,39 @@ function cabdMirrorFrame() {
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(cabdMirrorFrame);
 
+function cabdRearCamFrame() {
+      if (!state.riding || typeof renderer === 'undefined' || !renderer) return;
+      const m = vehicleMeshes[state.riding], rc = m && m.userData.cabdRearCam;
+      if (!rc) return;
+      const cab = m.userData.cab;
+      const live = cab && (cab.spd || 0) < -0.15 && state.cameraMode === 'eyes' && !hvLow();
+      rc.mesh.visible = live && !!cabdRearCamState.rt;
+      if (!live) return;
+      const hi = typeof graphicsLevel === 'string' && graphicsLevel === 'high';
+      if (!cabdRearCamState.rt) {
+        cabdRearCamState.rt = new THREE.WebGLRenderTarget(hi ? 256 : 192, hi ? 224 : 168, { type: THREE.HalfFloatType });
+        cabdRearCamState.cam = new THREE.PerspectiveCamera(68, 100 / 90, 0.25, 120);
+      }
+      rc.mat.uniforms.map.value = cabdRearCamState.rt.texture;
+      if ((cabdRearCamState.n++) % (hi ? 3 : 6)) return;
+      m.updateMatrixWorld(true);
+      const cam = cabdRearCamState.cam;
+      m.localToWorld(_cabdA.set(-5.9, 1.5, 0));
+      m.localToWorld(_cabdD.set(-14.0, 0.2, 0));
+      cam.position.copy(_cabdA);
+      cam.lookAt(_cabdD);
+      cam.updateMatrixWorld(true);
+      const prev = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, info = renderer.info.autoReset;
+      rc.mesh.visible = false;
+      renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
+      renderer.setRenderTarget(cabdRearCamState.rt);
+      renderer.render(scene, cam);
+      renderer.setRenderTarget(prev);
+      renderer.shadowMap.autoUpdate = auto; renderer.info.autoReset = info;
+      rc.mesh.visible = true;
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(cabdRearCamFrame);
+
 // --- Hooking into js/cabs.js ---------------------------------------------------------------------------
 if (typeof cabBuild === 'function') {
   const cabdBaseBuild = cabBuild;
@@ -421,18 +483,36 @@ if (typeof cabBuild === 'function') {
       }
     };
 }
+if (typeof cabUpdate === 'function') {
+  const cabdBaseUpdate = cabUpdate;
+  cabUpdate = function (m, v, cab, riding, dt, now) {
+      cabdBaseUpdate(m, v, cab, riding, dt, now);
+      if (cab && cab.pedals && cab.pedals[2]) {
+        const spd = cab.spd || 0;
+        const kmh = Math.abs(spd) / (typeof RW_UNITS_PER_M === 'number' ? RW_UNITS_PER_M : 1.6) * 3.6;
+        const rs = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
+        const steer = rs ? Math.abs(rs.steer || 0) : 0;
+        const crawl = riding && ((kmh > 0.15 && kmh < 5.5) || (kmh > 0.1 && steer > 0.25) || spd < -0.05);
+        const want = crawl ? -Math.min(0.38, 0.16 + (5.5 - Math.min(5.5, kmh)) * 0.03 + steer * 0.12) : 0;
+        cab.pedals[2].rotation.z = dampTo(cab.pedals[2].rotation.z, want, 8, dt);
+      }
+    };
+}
 // The lamps and switches follow the machine (redrawn only when they change)
 function cabdPanelFrame() {
       if (!state.riding) return;
       const v = state.vehicles.find(x => x.id === state.riding), m = vehicleMeshes[state.riding], cab = m && m.userData.cab;
       if (!cab || !cab.panel) return;
-      const moving = (cab.spd || 0) > 0.15, fuel = Number(v.fuel) || 0;
+      const spd = cab.spd || 0, moving = Math.abs(spd) > 0.15, reversing = spd < -0.15, fuel = Number(v.fuel) || 0;
       let hh = 12; try { hh = worldNow().hour; } catch (e) {}
       const dark = hh < 6.5 || hh > 19.5;
+      const wiperOn = typeof isRaining === 'function' ? !!isRaining() : false;
       // (ENG and BATT also light from wear: js/maintenance.js maintLamps)
       const ml = typeof maintLamps === 'function' ? maintLamps(v) : null;
+      const hazardOn = reversing || (cab.temp || 0) > 105 || fuel < 15 || !!(ml && ml.eng) || !!(m.userData.bed && m.userData.bed.rotation.z > 0.05);
+      const hazardBlink = hazardOn && (Math.floor(performance.now() / 450) % 2 === 0);
       const lamps = [!moving, !!(ml && ml.eng), (cab.temp || 0) > 105, fuel < 15, (cab.rpm || 0) < 300 || !!(ml && ml.batt), true, dark, false];
-      const sw = [dark, true, false, false, !moving, true];
+      const sw = [dark, true, wiperOn, hazardBlink, !moving, true];
       const key = lamps.map(Number).join('') + sw.map(Number).join('');
       if (key === cab.panel.key) return;
       cab.panel.key = key;

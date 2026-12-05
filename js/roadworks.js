@@ -1038,7 +1038,7 @@ const RW_STAGE_LOOK = {
   basecompact: { color: 0x9a948e, rough: 0.95, lift: 0.04, wide: 0, finish: 'gravel' },
   primed: { color: 0x3a2a1c, rough: 0.35, lift: 0.045, wide: 0 },
   hot: { color: 0x161618, rough: 0.55, lift: 0.07, wide: 0 },
-  asphalt: { color: 0x2a2a2d, rough: 0.92, lift: 0.07, wide: 0 }
+  asphalt: { color: 0x2a2a2d, rough: 0.92, lift: 0.07, wide: 0, finish: 'asphalt' }
 };
 const rwMatCache = {};
 function rwMat(key, look) {

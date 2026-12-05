@@ -1082,6 +1082,7 @@ function buildNorthPatch3D(material) {
       scene.add(northPatchMesh);
       // The paved roads over the pass and through the yard (js/roads.js)
       if (typeof buildRoadSurfaces3D === 'function') buildRoadSurfaces3D();
+      if (typeof buildValleyStreetLights3D === 'function') buildValleyStreetLights3D();
     }
 
 // Everything else past the island, cheap: a coarse grid whose lines crowd only where the field's
@@ -2898,6 +2899,7 @@ function animateDiorama() {
       // Sky, haze, shadows and water follow the camera; then draw (with post-processing on High)
       runKeloFrameHooks(performance.now());
       if (typeof updateRealism === 'function') updateRealism(t, dt);
+      if (typeof updateValleyStreetLights === 'function') updateValleyStreetLights();
       if (typeof renderWorld === 'function') renderWorld();
       else renderer.render(scene, camera);
 

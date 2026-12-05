@@ -15,7 +15,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bundleGameScripts, compileTailwind, dropGoogleFontsImport, shrinkHdrFolder, vendorFonts, vendorPhosphor } from './build-lib.mjs';
+import { bundleGameScripts, bundleLaScripts, compileTailwind, dropGoogleFontsImport, shrinkHdrFolder, vendorFonts, vendorPhosphor } from './build-lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'www');
@@ -140,8 +140,11 @@ const appStyles = [
   if (!process.env.KELO_NO_BUNDLE) {
     const b = await bundleGameScripts({ html, srcRoot: OUT, outDir: OUT, page, sourcemap: false });
     html = b.html;
-    for (const f of b.files) rmSync(join(OUT, f));
+    const la = await bundleLaScripts({ html, srcRoot: OUT, outDir: OUT, page, sourcemap: false, seen: b.seen });
+    html = la.html;
+    for (const f of [...b.files, ...la.files]) rmSync(join(OUT, f));
     log(`bundled ${b.files.length} scripts into js/${b.fileName} (${(b.bytes / 1048576).toFixed(2)} MB)`);
+    log(`bundled ${la.files.length} LA scripts into js/${la.fileName} (${(la.bytes / 1048576).toFixed(2)} MB)`);
   }
   writeFileSync(join(OUT, page), html);
 }

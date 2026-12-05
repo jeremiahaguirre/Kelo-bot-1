@@ -318,7 +318,12 @@ function laUnlocked() {
       return Boolean(typeof state !== 'undefined' && state && state.unlockedFeatures && state.unlockedFeatures.laExpansion);
     }
 
-window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+function laOnReady(fn) {
+      if (document.readyState !== 'loading') setTimeout(fn, 0);
+      else window.addEventListener('DOMContentLoaded', fn);
+    }
+
+laOnReady(() => setTimeout(() => {
       try { walletState(); walletWatch(); } catch (e) { console.warn('wallet', e); }
       setInterval(() => { try { walletWatch(); } catch (e) {} }, 5000);
     }, 0));

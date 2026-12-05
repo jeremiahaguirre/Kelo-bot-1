@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { bundleGameScripts, compileTailwind, copy, dropGoogleFontsImport, shortHash, shrinkHdrFolder, swap, vendorFonts, vendorPhosphor } from './build-lib.mjs';
+import { bundleGameScripts, bundleLaScripts, compileTailwind, copy, dropGoogleFontsImport, shortHash, shrinkHdrFolder, swap, vendorFonts, vendorPhosphor } from './build-lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = resolve(ROOT, process.env.KELO_SITE_DIR || '_site');
@@ -78,10 +78,13 @@ let bundledFiles = [];
   html = cspDrop(html, NO_LONGER_USED);
   const b = await bundleGameScripts({ html, srcRoot: ROOT, outDir: OUT, page });
   html = b.html;
-  bundledFiles = b.files;
+  const la = await bundleLaScripts({ html, srcRoot: ROOT, outDir: OUT, page, seen: b.seen });
+  html = la.html;
+  bundledFiles = [...b.files, ...la.files];
   if (/cdn\.tailwindcss|unpkg\.com|fonts\.googleapis/.test(html)) throw new Error(`${page} still uses a CDN this build replaces`);
   writeFileSync(join(OUT, page), html);
   log(`bundled ${b.files.length} scripts (${(b.rawBytes / 1048576).toFixed(2)} MB) into js/${b.fileName} (${(b.bytes / 1048576).toFixed(2)} MB) + source map`);
+  log(`bundled ${la.files.length} LA scripts (${(la.rawBytes / 1048576).toFixed(2)} MB) into js/${la.fileName} (${(la.bytes / 1048576).toFixed(2)} MB) + source map`);
 }
 
 // --- 4. shop.html: the same styles (its one script, js/shop.js, stays as it is) -----------------

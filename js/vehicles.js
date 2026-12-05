@@ -253,8 +253,9 @@ function updateVehicles(t) {
       // above where his feet would be; keloSitPose (js/animations.js) bends him to sit on it.
       const seat = m.userData.seat;
       const drop = keloSitPose(typeof KELO_SIT_OFFSET === 'number' ? KELO_SIT_OFFSET : 0.3, 1.3);
+      const houseYaw = m.userData.house ? m.userData.house.rotation.y : 0;
       if (seat) {
-        const a = m.rotation.y;
+        const a = m.rotation.y + houseYaw;
         keloGroup.position.set(state.botPos.x + Math.cos(a) * seat.x + Math.sin(a) * seat.z, y + seat.y - drop, state.botPos.z - Math.sin(a) * seat.x + Math.cos(a) * seat.z);
       } else {
         keloGroup.position.set(state.botPos.x, y + type.seatY - drop, state.botPos.z);
@@ -263,11 +264,11 @@ function updateVehicles(t) {
       let bank = typeof keloVehicleBank === 'function' ? keloVehicleBank(m, keloAnim.dt) : 0;
       if (m.userData.flight) { bank = m.userData.flight.shownBank ?? m.userData.flight.bank; m.rotation.order = 'YXZ'; m.rotation.x = bank; }
       if (bank) {
-        const a = m.rotation.y, lean = Math.sin(bank) * (seat ? seat.y : type.seatY);
+        const a = m.rotation.y + houseYaw, lean = Math.sin(bank) * (seat ? seat.y : type.seatY);
         keloGroup.position.x += Math.sin(a) * lean;
         keloGroup.position.z += Math.cos(a) * lean;
       }
-      keloGroup.rotation.set(0, state.botRotY, bank);
+      keloGroup.rotation.set(0, state.botRotY + houseYaw, bank);
       // (rotors and propellers spool up and down in vehicleRideFrame)
       if (typeof vehicleRideFrame !== 'function') {
         if (m.userData.rotor) m.userData.rotor.rotation.y = t * 14;

@@ -17,18 +17,20 @@ function desktopUpdateText(info) {
       else if (c.state === 'checking' || s.state === 'checking') status = 'Checking…';
       else if (c.state === 'offline') status = 'Could not reach the website; this version keeps running.';
       else if (c.state === 'error') status = `The update didn't download (${c.error}); this version keeps running.`;
+      else if (s.state === 'error') status = `App update check failed (${s.error || 'unknown error'}); this version keeps running.`;
       else if (c.state === 'up-to-date') status = 'Up to date.';
       return { line, status };
     }
 function desktopUpdateRender(info) {
       desktopUpd.info = info;
       const t = desktopUpdateText(info), $ = id => document.getElementById(id);
+      const s = (info && info.shell) || {}, c = (info && info.content) || {};
       if ($('desktopVersionLine')) $('desktopVersionLine').textContent = t.line;
       if ($('desktopUpdateStatus')) $('desktopUpdateStatus').textContent = t.status;
-      const ready = info && ((info.shell && info.shell.state === 'ready') || (info.content && info.content.state === 'ready'));
+      const ready = Boolean(s.state === 'ready' || c.state === 'ready');
       if ($('btnRestartUpdate')) $('btnRestartUpdate').classList.toggle('hidden', !ready);
-      if ($('btnOpenReleases')) $('btnOpenReleases').classList.toggle('hidden', !(info && ((info.shell && info.shell.state === 'available-portable') || (info.content && info.content.state === 'needs-app-update'))));
-      const key = ready ? `${info.shell.state}:${info.shell.version}:${info.content.available}` : '';
+      if ($('btnOpenReleases')) $('btnOpenReleases').classList.toggle('hidden', !(s.state === 'available-portable' || c.state === 'needs-app-update'));
+      const key = ready ? `${s.state || ''}:${s.version || ''}:${c.available || ''}` : '';
       if (ready && key !== desktopUpd.toasted && typeof showToast === 'function') {
         desktopUpd.toasted = key;
         showToast('An update for Kelo-1 is ready: restart from Settings to use it.');
@@ -56,7 +58,30 @@ window.addEventListener('DOMContentLoaded', () => {
       if ($('desktopUpdateSection')) $('desktopUpdateSection').classList.remove('hidden');
       U.onStatus(desktopUpdateRender);
       U.info().then(desktopUpdateRender).catch(() => {});
-      if ($('btnCheckUpdates')) $('btnCheckUpdates').addEventListener('click', () => { $('desktopUpdateStatus').textContent = 'Checking…'; U.check().then(desktopUpdateRender).catch(() => {}); });
-      if ($('btnRestartUpdate')) $('btnRestartUpdate').addEventListener('click', () => U.restart());
+      const checkBtn = $('btnCheckUpdates');
+      if (checkBtn) checkBtn.addEventListener('click', () => {
+        checkBtn.disabled = true;
+        if ($('desktopUpdateStatus')) $('desktopUpdateStatus').textContent = 'Checking…';
+        Promise.resolve(U.check())
+          .then(desktopUpdateRender)
+          .catch(() => { if ($('desktopUpdateStatus')) $('desktopUpdateStatus').textContent = 'Could not check for updates; this version keeps running.'; })
+          .finally(() => { checkBtn.disabled = false; });
+      });
+      const restartBtn = $('btnRestartUpdate');
+      if (restartBtn) restartBtn.addEventListener('click', () => {
+        restartBtn.disabled = true;
+        if ($('desktopUpdateStatus')) $('desktopUpdateStatus').textContent = 'Restarting…';
+        Promise.resolve(U.restart())
+          .then(ok => {
+            if (!ok) {
+              restartBtn.disabled = false;
+              desktopUpdateRender(desktopUpd.info);
+            }
+          })
+          .catch(() => {
+            restartBtn.disabled = false;
+            desktopUpdateRender(desktopUpd.info);
+          });
+      });
       if ($('btnOpenReleases')) $('btnOpenReleases').addEventListener('click', () => U.openReleasesPage());
     });

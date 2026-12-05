@@ -2750,10 +2750,11 @@ function animateDiorama() {
         if (typeof maybeStumble === 'function') maybeStumble(t);
         // The walk cycle itself (legs, arm swing, bob, lean) is layered on in animations.js
         keloAnim.mode = 'walk';
-        if (isMiningOrDrilling || isWeldingOrBuilding) {
+        if ((isMiningOrDrilling || isWeldingOrBuilding) && !(typeof carriedObject !== 'undefined' && carriedObject)) {
           // carrying the drill or torch forward in his right fist
           keloRightArm.rotation.x = -0.45;
           keloRightElbow.rotation.x = -0.75;
+          keloRightHand.rotation.x = -0.15;
           keloRightHand.userData.grip = 1;
         }
 

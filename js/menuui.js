@@ -292,6 +292,10 @@ window.addEventListener('DOMContentLoaded', () => {
   // A tab coming into view draws itself fresh
   document.addEventListener('kelo-menu-shown', e => {
     const tab = e.detail && e.detail.tab;
+    const activeTabBtn = tab ? document.querySelector(`#sideMenu .inspector-tab-btn[data-tab="${tab}"]`) : null;
+    if (activeTabBtn && typeof activeTabBtn.scrollIntoView === 'function') {
+      activeTabBtn.scrollIntoView({ behavior: menuUiReducedMotion() ? 'auto' : 'smooth', block: 'nearest', inline: 'center' });
+    }
     if (!tab || (typeof menuTabVisible === 'function' && !menuTabVisible(tab))) return;
     if (tab === 'diary') { journalView.dirty = true; renderDiaryTab(); }
     if (tab === 'brain') {

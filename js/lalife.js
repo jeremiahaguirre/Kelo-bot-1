@@ -84,10 +84,11 @@ async function laLifeStop() {
       if (laWorld && laTrip.phase === 'leaving-la' && laLifeNow.at !== 'station') await laGoTo('station');
     }
 
-// Something he hasn't just done, by weight
+// Something he hasn't just done, by weight (places in LA are discovered by strolling past or visiting them)
 function laPickActivity(W) {
+      const hasLa = id => !id || typeof keloHasDiscovered !== 'function' || keloHasDiscovered('la', id);
       const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
-        .filter(x => x.w > 0 && (!x.a.place || (W.places && W.places[x.a.place])));
+        .filter(x => x.w > 0 && (!x.a.place || (W.places && W.places[x.a.place] && hasLa(x.a.place))));
       const total = list.reduce((t, x) => t + x.w, 0);
       if (!total) return null;
       let r = Math.random() * total;
@@ -95,14 +96,22 @@ function laPickActivity(W) {
       return list[list.length - 1].a;
     }
 
-// A stroll: to a place he likes the look of, and a look around
+// A stroll: to a place he likes the look of (preferring undiscovered spots), and a look around
 LA_ACTIVITIES.push({
-  key: 'stroll', weight: () => 1,
+  key: 'stroll',
+  weight: W => {
+    const ids = Object.keys((W && W.places) || {});
+    const unseen = typeof keloHasDiscovered === 'function' ? ids.filter(id => !keloHasDiscovered('la', id)).length : 0;
+    return unseen > 0 ? 2.2 : 1;
+  },
   async run(W) {
     const ids = Object.keys(W.places || {}).filter(id => id !== laLifeNow.at);
     if (!ids.length) return;
-    const id = ids[Math.floor(Math.random() * ids.length)];
+    const unseen = typeof keloHasDiscovered === 'function' ? ids.filter(id => !keloHasDiscovered('la', id)) : [];
+    const pool = unseen.length ? unseen : ids;
+    const id = pool[Math.floor(Math.random() * pool.length)];
     await laGoTo(id, W);
+    if (typeof keloDiscover === 'function') keloDiscover('la', id, W.places[id].name, false);
     state.speechBubble = `${W.places[id].name}!`;
     await laWait(2500);
   }

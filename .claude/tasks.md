@@ -1,6 +1,6 @@
 # Open tasks (keep this list current)
 
-## Current Status on `main` (PRs #4–#40 merged, HEAD `8aababa`+)
+## Current Status on `main` (PRs #4–#43 merged, HEAD `5de6754`)
 - **Merged & verified (`npm test` 58/58 across 12 suites, `node --check`, `build:site`, `build:web`):**
   - **PRs #4–#13 & Batch 4:** `agent/loading-validation`, `agent/inner-life`, `agent/vehicles2`, `agent/la`, `exploreFitToPanel` `ResizeObserver`, lazy valley near-LOD build, farm/storehouse/maintenance/quarry fixes, `npm test` suite, virtual orders (`js/orders.js`), contextual world SFX (`js/worldsfx.js`), follow-cam & jump (`js/followcam.js`), site interiors, LA districts night-lighting, companion free-roam (`js/companions.js`).
   - **PRs #14–#30:** Weather system fixes across Valley & LA, discovery-first mechanics (`js/discovery.js`), Talk tab interaction & action improvements (`js/talk.js`), LA Coast / Pier rides / EyeCam / skyscrapers & office jobs (`js/lacoast.js`, `js/ladowntown.js`, `js/eyecam.js`), world graphics & browser perf polish.
@@ -12,6 +12,8 @@
   - **PR #37 (`feat/swimming-physics-graphics`):** Smooth depth-based buoyancy (`keloSwimState` in `js/pastimes.js`), `KELO_SWIM_GAIT` water drag (`js/motion.js`), `keloSwimPose` freestyle/sculling/back-float animations (`js/animations.js`), leg-IK skip while swimming (`js/kelo-ik.js`), and dual surface wake ripples.
   - **PR #38 & #39 (`docs/claude-handoff-sync`, `perf/animation-graphics-polish`):** Synced handoff docs; pre-allocated `THREE.Color` temporaries in `js/weather.js`, kept EyeCam horizon level while swimming + reused `_eyeFwd` in `js/eyecam.js`, and skipped idle SSR pass in `js/look.js` when `LOOK.water.strength` is `0`.
   - **PR #40 (`feat/vehicle-aircraft-physics`):** Enabled 2-wheeler front-wheel steering, added boat turn heel, and added helicopter forward pitch/flare/bank + hot-air balloon wind sway in `js/vehicles.js`.
+  - **PR #42 (`feat/la-acting-studio-museum`):** Expanded `LA_ROLES` to 8 gigs (`noir`, `vault`, `roxy`, `forest`) with matching `laStageSet` sets and 4×2 casting board (`js/lastudio.js`); upgraded Stage 2 Fresnel lights/beams/SpotLights, dolly track + cinema cameras, boom, and animated 3D clapperboard; upgraded `js/laclip.js` clip lights, slate, and walk leg/knee/elbow animation; wired `laPoster` lazy-load & `▶ Play film` button in `js/museum.js` & `js/viewer.js`.
+  - **PR #43 (`feat/la-acting-costumes-scripts`):** Added `laSetStageCostume` & theatrical wearables/makeup (`tophat`, `bowtie`, `visor`, `badge`, `blush`, `star` in `js/lashops.js`), applied real makeup & costumes on Kelo in `laMakeup` -> `laShoot` with normal wardrobe restore, gave all 8 roles 3 distinct scripts/actions (`KELO_ACTS`) + 2 costume/makeup looks via `laPickGig` (`js/lastudio.js`), and replayed exact costume & actions in `js/laclip.js`.
 - **Remaining open (infra/QA/next ideas):**
   - Live browser/mobile E2E visual QA (menu `< 640px`, LA pier/office, skating, swimming, fishing) and packaged Windows Electron `v1.1.0` updater smoke test.
   - Optional further code-splitting of large Valley subsystems (`farm2*`, `heavykit`/`heavymodels`, `roadworks`/`quarry`) to shrink initial `3.56 MB` `js/kelo.<hash>.js` bundle on mobile.

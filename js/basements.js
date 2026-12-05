@@ -719,11 +719,18 @@ function indoorTripSaveSpot() {
     }
 
 // --- Moving a thing between his hands and its place ------------------------------------------
-function handsWorldPosition() {
+const _handsWorldL = new THREE.Vector3(), _handsWorldR = new THREE.Vector3(), _handsWorldOut = new THREE.Vector3();
+function handsWorldPosition(out = _handsWorldOut) {
+      if (!keloGroup) return out.set(state.botPos.x, (state.botAltitudeY || 0) + 1.1, state.botPos.z);
       keloGroup.updateMatrixWorld(true);
-      // halfway between his palms
-      const l = keloPalmLocal(keloLeftHand, new THREE.Vector3()), r = keloPalmLocal(keloRightHand, new THREE.Vector3());
-      return keloGroup.localToWorld(l.add(r).multiplyScalar(0.5));
+      if (!keloLeftHand || !keloRightHand) return keloGroup.getWorldPosition(out).setY(out.y + 1.1);
+      // halfway between his palms (or weighted toward his active right hand for one-handed work)
+      keloPalmLocal(keloLeftHand, _handsWorldL);
+      keloPalmLocal(keloRightHand, _handsWorldR);
+      const oneHand = typeof keloClip !== 'undefined' && keloClip.hand === 'r';
+      if (oneHand) out.copy(_handsWorldL).lerp(_handsWorldR, 0.75);
+      else out.copy(_handsWorldL).add(_handsWorldR).multiplyScalar(0.5);
+      return keloGroup.localToWorld(out);
     }
 
 // Fly an object (already in the building's group) from one local position to another over ms,

@@ -254,10 +254,10 @@ const KELO_CLIP_DEFS = {
     [1.27, { rArmX: -1.35, rElbowX: -0.4, rHandX: -0.15, bodyX: 0.33, bodyZ: -0.04, bodyShift: 0.02, headX: 0.45 }, 's'],
     [1.7, {}, 's']], base: 'first' },
   sand: { k: [
-    [0, kpm(KP.stance, { bodyX: 0.25, headX: 0.4, rArmX: -0.95, rArmZ: 0.1, rElbowX: -0.7, lArmX: -0.95, lArmZ: -0.1, lElbowX: -0.7, rGrip: 0.4, lGrip: 0.4 })],
-    [0.3, { rArmX: -1.07, rArmZ: 0.22, lArmX: -0.83, lArmZ: -0.22, bodyShift: 0.02 }, 's'],
-    [0.6, { rArmX: -0.95, rArmZ: 0.34, lArmX: -0.95, lArmZ: -0.34 }, 's'],
-    [0.9, { rArmX: -0.83, rArmZ: 0.22, lArmX: -1.07, lArmZ: -0.22, bodyShift: -0.02 }, 's'],
+    [0, kpm(KP.stance, { bodyX: 0.25, headX: 0.4, rArmX: -0.95, rArmZ: 0.1, rElbowX: -0.7, rHandZ: 0, lArmX: -0.95, lArmZ: -0.1, lElbowX: -0.7, lHandZ: 0, rGrip: 0.45, lGrip: 0.45 })],
+    [0.3, { rArmX: -1.07, rArmZ: 0.22, rHandZ: -0.08, rHandX: -0.1, lArmX: -0.83, lArmZ: -0.22, lHandZ: 0.08, lHandX: 0.08, bodyShift: 0.02 }, 's'],
+    [0.6, { rArmX: -0.95, rArmZ: 0.34, rHandZ: 0.08, lArmX: -0.95, lArmZ: -0.34, lHandZ: -0.08 }, 's'],
+    [0.9, { rArmX: -0.83, rArmZ: 0.22, rHandZ: -0.06, rHandX: 0.08, lArmX: -1.07, lArmZ: -0.22, lHandZ: 0.06, lHandX: -0.1, bodyShift: -0.02 }, 's'],
     [1.2, {}, 's']], base: 'first' },
   drillBench: { k: [   // leans on it, holds it steady, small corrections of the wrist while it bites, backs it out
     [0, kpm(KP.stance, { bodyX: 0.25, headX: 0.42, rArmX: -0.85, rElbowX: -1.0, rGrip: 1, lArmX: -0.95, lArmZ: 0.2, lElbowX: -0.9, lGrip: 0.7 })],
@@ -281,11 +281,11 @@ const KELO_CLIP_DEFS = {
 
   // Machines: press the controls, step back and check, wait with arms folded
   machinePress: { k: [
-    [0, { bodyX: 0.1, headX: 0.2, reach: 1, lGrip: 0.4, rGrip: 0.4 }],
-    [0.4, { bodyX: 0.18, headX: 0.3, reach: 1, lift: 0.015 }, 's'],
-    [0.55, { bodyX: 0.24, headX: 0.32, reach: 1, lift: -0.01 }, 'i'],
-    [0.75, { bodyX: 0.16, headX: 0.25, reach: 1 }, 'O'],
-    [1.3, { bodyX: 0.18, headX: 0.35, headZ: 0.1, reach: 1 }, 's'],
+    [0, { bodyX: 0.1, headX: 0.2, reach: 1, lGrip: 0.35, rGrip: 0.3, rHandX: -0.1 }],
+    [0.4, { bodyX: 0.18, headX: 0.3, reach: 1, lift: 0.015, rHandX: 0.18, rGrip: 0.25 }, 's'],
+    [0.55, { bodyX: 0.24, headX: 0.32, reach: 1, lift: -0.01, rHandX: 0.24, rGrip: 0.8 }, 'i'],
+    [0.75, { bodyX: 0.16, headX: 0.25, reach: 1, rHandX: -0.06, rGrip: 0.32 }, 'O'],
+    [1.3, { bodyX: 0.18, headX: 0.35, headZ: 0.1, reach: 1, lGrip: 0.42 }, 's'],
     [1.8, {}, 's']], base: 'first' },
   machineCheck: { k: [
     [0, { bodyX: 0.1, headX: 0.2, reach: 1, lGrip: 0.4, rGrip: 0.4 }],
@@ -302,11 +302,14 @@ const KELO_CLIP_DEFS = {
 
   // Typing: bursts of quick finger taps with little nods, then a pause with his chin on his hand
   typeBurst: { k: [
-    [0, { lArmX: -0.75, rArmX: -0.75, lArmZ: 0.1, rArmZ: -0.1, lElbowX: -0.85, rElbowX: -0.85, lHandX: -0.35, rHandX: -0.35, headX: 0.12, bodyX: 0.08, lGrip: 0.2, rGrip: 0.2 }],
-    [0.12, { lGrip: 0.5, headX: 0.14 }, 'o'], [0.24, { rGrip: 0.5 }, 'o'], [0.36, { lGrip: 0.45, headX: 0.13 }, 'o'], [0.48, { rGrip: 0.55 }, 'o'],
-    [0.6, { lGrip: 0.5, rGrip: 0.2, headX: 0.16 }, 'o'], [0.72, { rGrip: 0.5 }, 'o'], [0.84, { lGrip: 0.5, headY: 0.08 }, 'o'], [0.96, { rGrip: 0.5, headY: 0.1 }, 'o'],
-    [1.08, { lGrip: 0.45, headY: 0.06 }, 'o'], [1.2, { rGrip: 0.55 }, 'o'], [1.32, { lGrip: 0.5, rGrip: 0.2 }, 'o'], [1.44, { rGrip: 0.5, headX: 0.1 }, 'o'],
-    [1.56, { lGrip: 0.5 }, 'o'], [1.7, { headX: 0.12, lGrip: 0.2, rGrip: 0.2 }, 'o']], base: 'first' },
+    [0, { lArmX: -0.75, rArmX: -0.75, lArmY: 0, rArmY: 0, lArmZ: 0.1, rArmZ: -0.1, lElbowX: -0.85, rElbowX: -0.85, lHandX: -0.35, rHandX: -0.35, lHandZ: 0, rHandZ: 0, headX: 0.12, bodyX: 0.08, lGrip: 0.2, rGrip: 0.2 }],
+    [0.12, { lGrip: 0.52, lHandX: -0.42, lHandZ: 0.06, headX: 0.14 }, 'o'], [0.24, { rGrip: 0.52, rHandX: -0.42, rHandZ: -0.06 }, 'o'],
+    [0.36, { lGrip: 0.45, lHandX: -0.32, lArmY: -0.05, headX: 0.13 }, 'o'], [0.48, { rGrip: 0.56, rHandX: -0.44, rArmY: 0.05 }, 'o'],
+    [0.6, { lGrip: 0.5, rGrip: 0.22, lHandX: -0.4, rHandX: -0.3, headX: 0.16 }, 'o'], [0.72, { rGrip: 0.5, rHandX: -0.42, rHandZ: 0.05 }, 'o'],
+    [0.84, { lGrip: 0.52, lHandZ: -0.05, headY: 0.08 }, 'o'], [0.96, { rGrip: 0.52, rHandX: -0.4, headY: 0.1 }, 'o'],
+    [1.08, { lGrip: 0.46, lHandX: -0.38, lArmY: 0.04, headY: 0.06 }, 'o'], [1.2, { rGrip: 0.56, rHandZ: -0.05, rArmY: -0.04 }, 'o'],
+    [1.32, { lGrip: 0.5, rGrip: 0.2, lHandX: -0.4, rHandX: -0.3 }, 'o'], [1.44, { rGrip: 0.5, rHandX: -0.42, headX: 0.1 }, 'o'],
+    [1.56, { lGrip: 0.5, lHandX: -0.4 }, 'o'], [1.7, { headX: 0.12, lGrip: 0.2, rGrip: 0.2 }, 'o']], base: 'first' },
   typePause: { k: [
     [0, { lArmX: -0.75, rArmX: -0.75, lArmZ: 0.1, rArmZ: -0.1, lElbowX: -0.85, rElbowX: -0.85, lHandX: -0.35, rHandX: -0.35, headX: 0.12, bodyX: 0.08, lGrip: 0.2, rGrip: 0.2 }],
     [0.45, { rArmX: -0.6, rArmZ: -0.1, rElbowX: -1.95, rHandX: 0.15, rGrip: 0.6, headX: 0.02, headZ: 0.22, bodyX: 0.04, lArmX: -0.75, lArmZ: 0.1, lElbowX: -0.85, lHandX: -0.35, lGrip: 0.3 }, 's'],
@@ -391,9 +394,9 @@ const KELO_CLIP_DEFS = {
     [3.3, {}, 's']], base: 'first' },
   inspectTouch: { k: [
     [0, keloClipSquat(0.37, { bodyX: 0.4, headX: 0.35, rArmX: -0.75, rElbowX: -0.3, rGrip: 0.1, lArmX: -0.5, lArmZ: 0.1, lElbowX: -0.9 })],
-    [0.6, { rArmX: -0.45, rElbowX: -0.05, rGrip: 0.0, rHandX: 0.3, bodyX: 0.55, headX: 0.5 }, 's'],
-    [0.8, { rArmX: -0.42, rElbowX: -0.02, rGrip: 0.3, bodyX: 0.56, headX: 0.52 }, 'o'],
-    [1.0, { rArmX: -0.55, rElbowX: -0.2, rGrip: 0.1, bodyX: 0.48, headX: 0.45, bodyLift: 0.02 }, 'O'],   // a little startle
+    [0.6, { rArmX: -0.45, rElbowX: -0.05, rGrip: 0.04, rHandX: 0.32, rHandZ: -0.08, bodyX: 0.55, headX: 0.5 }, 's'],
+    [0.8, { rArmX: -0.42, rElbowX: -0.02, rGrip: 0.36, rHandX: 0.36, rHandZ: 0.06, bodyX: 0.56, headX: 0.52 }, 'o'],
+    [1.0, { rArmX: -0.55, rElbowX: -0.2, rGrip: 0.14, rHandX: 0.15, bodyX: 0.48, headX: 0.45, bodyLift: 0.02 }, 'O'],   // a little startle
     [1.7, { headZ: 0.2 }, 's'], [2.3, {}, 's']], base: 'first' },
   // Planting on one knee: kneel, scoop the hole with the trowel, set the seed in, pat it down
   kneelDown: { k: [
@@ -425,22 +428,22 @@ const KELO_CLIP_DEFS = {
     [1.9, {}, 's']], base: 'first' },
   // Watering: can held out in front, leaning in, sweeping the rose slowly over the plants
   waterPour: { k: [
-    [0, kpm(KP.stance, { lArmX: -0.95, rArmX: -0.95, lArmZ: 0.1, rArmZ: -0.1, lElbowX: -0.5, rElbowX: -0.5, bodyX: 0.18, headX: 0.38 })],
-    [1.2, { lArmX: -1.0, rArmX: -1.0, lArmZ: 0.1, rArmZ: -0.1, lElbowX: -0.45, rElbowX: -0.45, bodyX: 0.22, bodyY: 0.25, headX: 0.42, headY: 0.15, bodyShift: 0.02 }, 's'],
-    [2.6, { lArmX: -1.0, rArmX: -1.0, lArmZ: 0.1, rArmZ: -0.1, lElbowX: -0.45, rElbowX: -0.45, bodyX: 0.22, bodyY: -0.25, headX: 0.42, headY: -0.15, bodyShift: -0.02 }, 's'],
+    [0, kpm(KP.stance, { lArmX: -0.95, rArmX: -0.95, lArmZ: 0.1, rArmZ: -0.1, lElbowX: -0.5, rElbowX: -0.5, lHandX: -0.1, rHandX: -0.15, lGrip: 0.8, rGrip: 0.85, bodyX: 0.18, headX: 0.38 })],
+    [1.2, { lArmX: -1.0, rArmX: -1.0, lArmZ: 0.1, rArmZ: -0.1, lElbowX: -0.45, rElbowX: -0.45, lHandX: -0.18, rHandX: -0.25, rHandZ: -0.12, bodyX: 0.22, bodyY: 0.25, headX: 0.42, headY: 0.15, bodyShift: 0.02 }, 's'],
+    [2.6, { lArmX: -1.0, rArmX: -1.0, lArmZ: 0.1, rArmZ: -0.1, lElbowX: -0.45, rElbowX: -0.45, lHandX: -0.18, rHandX: -0.25, rHandZ: 0.12, bodyX: 0.22, bodyY: -0.25, headX: 0.42, headY: -0.15, bodyShift: -0.02 }, 's'],
     [3.6, {}, 's']], base: 'first' },
   // Painting at the easel, brush in his right hand and palette in his left
   paintDab: { k: [
-    [0, kpm(KP.palette, { rArmX: -1.15, rArmZ: 0.1, rElbowX: -0.7, rGrip: 0.9, bodyX: 0.06, headX: 0.05, tool: -1.3 })],
-    [0.2, { rArmX: -1.2, rElbowX: -0.85 }, 's'], [0.3, { rArmX: -1.28, rElbowX: -0.55, bodyX: 0.1 }, 'i'], [0.42, { rArmX: -1.2, rElbowX: -0.8 }, 'O'],
-    [0.62, { rArmX: -1.22, rArmZ: 0.2, rElbowX: -0.85 }, 's'], [0.72, { rArmX: -1.3, rArmZ: 0.2, rElbowX: -0.55, bodyX: 0.1 }, 'i'], [0.84, { rArmX: -1.22, rArmZ: 0.2, rElbowX: -0.8 }, 'O'],
-    [1.04, { rArmX: -1.32, rArmZ: 0.05, rElbowX: -0.85 }, 's'], [1.14, { rArmX: -1.4, rArmZ: 0.05, rElbowX: -0.55, bodyX: 0.1 }, 'i'], [1.26, { rArmX: -1.3, rElbowX: -0.8 }, 'O'],
+    [0, kpm(KP.palette, { rArmX: -1.15, rArmZ: 0.1, rElbowX: -0.7, rHandX: 0, rHandZ: 0, rGrip: 0.9, bodyX: 0.06, headX: 0.05, tool: -1.3 })],
+    [0.2, { rArmX: -1.2, rElbowX: -0.85, rHandX: -0.14 }, 's'], [0.3, { rArmX: -1.28, rElbowX: -0.55, rHandX: 0.16, bodyX: 0.1 }, 'i'], [0.42, { rArmX: -1.2, rElbowX: -0.8, rHandX: -0.05 }, 'O'],
+    [0.62, { rArmX: -1.22, rArmZ: 0.2, rElbowX: -0.85, rHandX: -0.14, rHandZ: 0.08 }, 's'], [0.72, { rArmX: -1.3, rArmZ: 0.2, rElbowX: -0.55, rHandX: 0.16, rHandZ: -0.06, bodyX: 0.1 }, 'i'], [0.84, { rArmX: -1.22, rArmZ: 0.2, rElbowX: -0.8, rHandX: -0.05 }, 'O'],
+    [1.04, { rArmX: -1.32, rArmZ: 0.05, rElbowX: -0.85, rHandX: -0.14, rHandZ: -0.08 }, 's'], [1.14, { rArmX: -1.4, rArmZ: 0.05, rElbowX: -0.55, rHandX: 0.16, rHandZ: 0.06, bodyX: 0.1 }, 'i'], [1.26, { rArmX: -1.3, rElbowX: -0.8, rHandX: -0.04 }, 'O'],
     [1.6, {}, 's']], base: 'first' },
   paintStroke: { k: [   // a long sweep across the canvas, the brush turned to keep its bristles on it
-    [0, kpm(KP.palette, { rArmX: -1.15, rArmZ: 0.1, rElbowX: -0.7, rGrip: 0.9, bodyX: 0.06, headX: 0.05, tool: -1.3 })],
-    [0.35, { rArmX: -1.4, rArmZ: -0.15, rElbowX: -0.6, bodyX: 0.1, bodyY: -0.12, headY: -0.08, tool: -1.35, toolZ: 0.35, toolY: 0.2 }, 's'],
-    [1.0, { rArmX: -1.1, rArmZ: 0.45, rElbowX: -0.5, bodyX: 0.1, bodyY: 0.15, headY: 0.12, bodyShift: 0.02, tool: -1.25, toolZ: -0.4, toolY: -0.2 }, 's'],
-    [1.15, { rArmX: -1.05, rArmZ: 0.5, rElbowX: -0.75, bodyX: 0.08, bodyY: 0.15, tool: -1.0, toolZ: -0.45 }, 'O'],
+    [0, kpm(KP.palette, { rArmX: -1.15, rArmZ: 0.1, rElbowX: -0.7, rHandX: 0, rHandZ: 0, rGrip: 0.9, bodyX: 0.06, headX: 0.05, tool: -1.3 })],
+    [0.35, { rArmX: -1.4, rArmZ: -0.15, rElbowX: -0.6, rHandZ: -0.16, rHandX: 0.08, bodyX: 0.1, bodyY: -0.12, headY: -0.08, tool: -1.35, toolZ: 0.35, toolY: 0.2 }, 's'],
+    [1.0, { rArmX: -1.1, rArmZ: 0.45, rElbowX: -0.5, rHandZ: 0.18, rHandX: -0.08, bodyX: 0.1, bodyY: 0.15, headY: 0.12, bodyShift: 0.02, tool: -1.25, toolZ: -0.4, toolY: -0.2 }, 's'],
+    [1.15, { rArmX: -1.05, rArmZ: 0.5, rElbowX: -0.75, rHandZ: 0.22, bodyX: 0.08, bodyY: 0.15, tool: -1.0, toolZ: -0.45 }, 'O'],
     [1.6, {}, 's']], base: 'first' },
   paintMix: { k: [   // dips the brush on the palette
     [0, kpm(KP.palette, { rArmX: -1.15, rArmZ: 0.1, rElbowX: -0.7, rGrip: 0.9, bodyX: 0.06, headX: 0.05, tool: -1.3, reach: 0 })],
@@ -508,18 +511,18 @@ const KELO_CLIP_DEFS = {
     [1.05, keloClipSquat(0.1, { bodyX: 0.12, root: 0, tilt: 0 }), 'o'],
     [1.35, { root: 0 }, 'b']] },
   drive: { k: [
-    [0, kpm(PKW(), { bodyX: 0.03, headX: 0 })],
-    [1.5, { lArmX: -0.6, rArmX: -0.66, headY: 0.06 }, 's'], [3.0, { lArmX: -0.66, rArmX: -0.6, headY: -0.06 }, 's'],
+    [0, kpm(PKW(), { bodyX: 0.03, headX: 0, lHandZ: 0, rHandZ: 0, lGrip: 0.88, rGrip: 0.88 })],
+    [1.5, { lArmX: -0.6, rArmX: -0.66, lHandZ: -0.08, rHandZ: -0.06, headY: 0.06 }, 's'], [3.0, { lArmX: -0.66, rArmX: -0.6, lHandZ: 0.06, rHandZ: 0.08, headY: -0.06 }, 's'],
     [4.0, {}, 's']], base: 'first' },
   driveLook: { k: [   // checks a mirror, then the other way
-    [0, kpm(PKW(), { bodyX: 0.03 })],
+    [0, kpm(PKW(), { bodyX: 0.03, lGrip: 0.88, rGrip: 0.88 })],
     [0.5, { headY: 0.75, headX: -0.05, bodyY: 0.08 }, 's'], [1.2, { headY: 0.78 }, 's'],
     [1.7, { headY: -0.6, bodyY: -0.05 }, 's'], [2.3, { headY: -0.62 }, 's'],
     [2.9, {}, 's']], base: 'first' },
-  row: { k: [   // rowing a boat: gentle torso rock while IK keeps hands on the oar grips
-    [0, kpm(PKW(), { bodyX: 0.04, headX: 0.02, lGrip: 0.9, rGrip: 0.9 })],
-    [0.9, { bodyX: 0.14, headX: 0.04 }, 's'],
-    [1.8, { bodyX: -0.06, headX: -0.02 }, 's'],
+  row: { k: [   // rowing a boat: gentle torso rock and oar-feathering wrists while IK keeps hands on the oar grips
+    [0, kpm(PKW(), { bodyX: 0.04, headX: 0.02, lHandX: 0, rHandX: 0, lGrip: 0.92, rGrip: 0.92 })],
+    [0.9, { bodyX: 0.14, headX: 0.04, lHandX: -0.14, rHandX: -0.14 }, 's'],
+    [1.8, { bodyX: -0.06, headX: -0.02, lHandX: 0.14, rHandX: 0.14 }, 's'],
     [2.6, {}, 's']], base: 'first' },
   // Picking something up and putting it down (one-shots on top of whatever he is doing)
   pickUp: { k: [
@@ -553,11 +556,14 @@ const KELO_CLIP_DEFS = {
     [0.5, { lArmX: -1.38, rArmX: -1.38, lElbowX: -0.32, rElbowX: -0.32, bodyX: 0.15, lGrip: 0, rGrip: 0, lift: 0.02 }, 'o'],
     [0.9, { lArmX: -0.3, rArmX: -0.3, headX: 0.1, lGrip: 0, rGrip: 0 }, 's'], [1.1, {}, 's']] },
   // Carrying: a light thing held easily; a heavy one leaned back against, hoisted now and then
-  carryLight: { k: [[0, { bodyX: -0.02, headX: 0.05 }], [1.6, { headX: 0.12, headY: 0.1 }, 's'], [3.2, {}, 's']], base: 'first' },
+  carryLight: { k: [
+    [0, { bodyX: -0.02, headX: 0.05, lHandX: 0.08, rHandX: 0.08, lHandY: -0.18, rHandY: 0.18, lGrip: 0.72, rGrip: 0.72 }],
+    [1.6, { headX: 0.12, headY: 0.1, lHandX: 0.12, rHandX: 0.12 }, 's'],
+    [3.2, {}, 's']], base: 'first' },
   carryHeavy: { k: [
-    [0, { bodyX: -0.12, headX: -0.06, bodyLift: -0.015, lElbowX: -0.85, rElbowX: -0.85 }],
+    [0, { bodyX: -0.12, headX: -0.06, bodyLift: -0.015, lElbowX: -0.85, rElbowX: -0.85, lHandX: 0.12, rHandX: 0.12, lHandY: -0.22, rHandY: 0.22, lGrip: 0.85, rGrip: 0.85 }],
     [1.8, { bodyX: -0.1, headX: -0.04, bodyLift: -0.015, lElbowX: -0.85, rElbowX: -0.85 }, 's'],
-    [2.0, { bodyX: -0.16, headX: -0.1, bodyLift: 0.02, lElbowX: -1.05, rElbowX: -1.05 }, 'i'],   // hoists it up again
+    [2.0, { bodyX: -0.16, headX: -0.1, bodyLift: 0.02, lElbowX: -1.05, rElbowX: -1.05, lHandX: 0.22, rHandX: 0.22, lGrip: 0.95, rGrip: 0.95 }, 'i'],   // hoists it up again
     [2.35, { bodyX: -0.12, headX: -0.06, bodyLift: -0.015, lElbowX: -0.85, rElbowX: -0.85 }, 'O'],
     [3.0, {}, 's']], base: 'first' }
 };

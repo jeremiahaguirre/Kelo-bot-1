@@ -21,7 +21,10 @@ function setStatus(patch) {
   Object.assign(status, patch);
   listeners.forEach(fn => { try { fn({ ...status }); } catch (e) {} });
 }
-function onStatus(fn) { listeners.push(fn); }
+function onStatus(fn) {
+  listeners.push(fn);
+  return () => { listeners = listeners.filter(l => l !== fn); };
+}
 
 function localTestFeed() {
   if (process.env.KELO_SHELL_UPDATE_TEST !== '1') return null;
@@ -63,25 +66,33 @@ function getUpdater() {
   updater.autoInstallOnAppQuit = true;
   updater.allowPrerelease = false;
   updater.on('checking-for-update', () => setStatus({ state: 'checking', error: null }));
-  updater.on('update-available', info => setStatus({ state: status.portable ? 'available-portable' : 'downloading', version: info && info.version }));
-  updater.on('update-not-available', () => setStatus({ state: 'up-to-date' }));
-  updater.on('download-progress', p => setStatus({ state: 'downloading', progress: p && p.percent ? p.percent / 100 : 0 }));
-  updater.on('update-downloaded', info => setStatus({ state: 'ready', version: info && info.version, progress: 1 }));
+  updater.on('update-available', info => setStatus({ state: status.portable ? 'available-portable' : 'downloading', version: info && info.version, progress: 0, error: null }));
+  updater.on('update-not-available', () => setStatus({ state: 'up-to-date', progress: 0, error: null }));
+  updater.on('download-progress', p => setStatus({ state: 'downloading', progress: p && typeof p.percent === 'number' ? Math.max(0, Math.min(1, p.percent / 100)) : 0 }));
+  updater.on('update-downloaded', info => setStatus({ state: 'ready', version: info && info.version, progress: 1, error: null }));
   updater.on('error', e => setStatus({ state: 'error', error: String(e && e.message || e) }));
   return updater;
 }
 
+let inFlightCheck = null;
 function checkShell() {
   const u = getUpdater();
   if (!u) {
     if (status.state !== 'error') setStatus({ state: 'unsupported' });
     return Promise.resolve({ ...status });
   }
-  return u.checkForUpdates().then(() => ({ ...status }), e => { setStatus({ state: 'error', error: String(e && e.message || e) }); return { ...status }; });
+  if (status.state === 'ready') return Promise.resolve({ ...status });
+  if (inFlightCheck) return inFlightCheck;
+  inFlightCheck = u.checkForUpdates()
+    .then(() => ({ ...status }), e => { setStatus({ state: 'error', error: String(e && e.message || e) }); return { ...status }; })
+    .finally(() => { inFlightCheck = null; });
+  return inFlightCheck;
 }
 
+let checksStarted = false;
 function startShellChecks() {
-  if (!getUpdater()) return;
+  if (checksStarted || !getUpdater()) return;
+  checksStarted = true;
   setTimeout(checkShell, 20000);
   setInterval(checkShell, EVERY_MS);
 }

@@ -53,11 +53,15 @@ function setStatus(patch) {
   Object.assign(status, patch);
   listeners.forEach(fn => { try { fn({ ...status }); } catch (e) {} });
 }
-function onStatus(fn) { listeners.push(fn); }
+function onStatus(fn) {
+  listeners.push(fn);
+  return () => { listeners = listeners.filter(l => l !== fn); };
+}
 
-// "1.10.2" vs "1.9.0"
+// "1.10.2" vs "1.9.0" (also accepts leading "v")
 function versionAtLeast(have, need) {
-  const a = String(have).split('.').map(n => parseInt(n, 10) || 0), b = String(need).split('.').map(n => parseInt(n, 10) || 0);
+  const norm = v => String(v || '').trim().replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+  const a = norm(have), b = norm(need);
   for (let i = 0; i < Math.max(a.length, b.length); i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); }
   return true;
 }
@@ -65,16 +69,29 @@ function versionAtLeast(have, need) {
 function readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return null; } }
 function sha256(buf) { return crypto.createHash('sha256').update(buf).digest('hex'); }
 
+function writeJsonAtomic(file, value) {
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(value));
+  fs.renameSync(tmp, file);
+}
+function isNewerBuiltAt(candidate, baseline) {
+  if (!baseline) return true;
+  if (!candidate) return false;
+  const tc = Date.parse(candidate), tb = Date.parse(baseline);
+  if (Number.isFinite(tc) && Number.isFinite(tb)) return tc > tb;
+  return candidate > baseline;
+}
+
 // The copy to run: the last complete, checked download (if this app can run it and it has not failed),
 // otherwise the installed game
 function chooseContentDir(installedDir) {
   status.appVersion = app.getVersion();
   const installed = readJson(path.join(installedDir, 'content-manifest.json'));
   const cur = enabled() ? readJson(CURRENT_FILE()) : null;
-  if (cur && cur.build && !cur.bad && cur.complete && !badBuilds().includes(cur.build)) {
+  if (cur && /^[0-9a-f]{8,64}$/.test(cur.build || '') && !cur.bad && cur.complete && !badBuilds().includes(cur.build)) {
     const dir = path.join(CONTENT_DIR(), cur.build);
     const m = readJson(path.join(dir, 'content-manifest.json'));
-    const newer = !installed || !installed.builtAt || (m && m.builtAt && m.builtAt > installed.builtAt);
+    const newer = !installed || !installed.builtAt || (m && m.builtAt && isNewerBuiltAt(m.builtAt, installed.builtAt));
     if (m && m.build === cur.build && fs.existsSync(path.join(dir, 'index.html')) && versionAtLeast(status.appVersion, m.minShell || '0') && newer) {
       status.build = cur.build; status.source = 'downloaded';
       return dir;
@@ -90,9 +107,9 @@ function markBad(build) {
   try {
     fs.mkdirSync(CONTENT_DIR(), { recursive: true });
     const bad = badBuilds(); if (!bad.includes(build)) bad.push(build);
-    fs.writeFileSync(BAD_FILE(), JSON.stringify(bad.slice(-50)));
+    writeJsonAtomic(BAD_FILE(), bad.slice(-50));
     const cur = readJson(CURRENT_FILE());
-    if (cur && cur.build === build) { cur.bad = true; fs.writeFileSync(CURRENT_FILE(), JSON.stringify(cur)); }
+    if (cur && cur.build === build) { cur.bad = true; writeJsonAtomic(CURRENT_FILE(), cur); }
   } catch (e) {}
 }
 // After a fallback: Settings and the next check see the installed game as the one running
@@ -117,15 +134,24 @@ function checkForContentUpdate(runningDir) {
   if (running) return running;
   running = (async () => {
     if (!enabled()) { setStatus({ state: 'unsupported' }); return { ...status }; }
+    const prevReady = status.state === 'ready' ? status.available : null;
     setStatus({ state: 'checking', error: null, checkedAt: new Date().toISOString() });
     let raw, m;
     try { raw = await fetchChecked(siteBase() + 'content-manifest.json'); }
-    catch (e) { setStatus({ state: 'offline', error: String(e.message || e) }); return { ...status }; }
+    catch (e) {
+      const done = prevReady ? readJson(CURRENT_FILE()) : null;
+      if (prevReady && done && done.build === prevReady && done.complete && !done.bad && fs.existsSync(path.join(CONTENT_DIR(), prevReady, 'index.html'))) {
+        setStatus({ state: 'ready', available: prevReady, error: String(e.message || e) });
+      } else {
+        setStatus({ state: 'offline', error: String(e.message || e) });
+      }
+      return { ...status };
+    }
     // (reached the site, but the list is cut short or not JSON: an error, not "offline")
     try { m = JSON.parse(raw.toString('utf8')); } catch (e) { setStatus({ state: 'error', error: 'the update list could not be read' }); return { ...status }; }
-    if (!m || m.format !== 'kelo1-content' || !/^[0-9a-f]{8,64}$/.test(m.build || '') || !m.files || typeof m.files !== 'object') { setStatus({ state: 'error', error: 'the update list is not valid' }); return { ...status }; }
+    if (!m || m.format !== 'kelo1-content' || !/^[0-9a-f]{8,64}$/.test(m.build || '') || !m.files || typeof m.files !== 'object' || Array.isArray(m.files) || !m.files['index.html']) { setStatus({ state: 'error', error: 'the update list is not valid' }); return { ...status }; }
     const runningManifest = readJson(path.join(runningDir, 'content-manifest.json')) || { files: {} };
-    if (m.build === status.build || (runningManifest.builtAt && m.builtAt && m.builtAt <= runningManifest.builtAt)) { setStatus({ state: 'up-to-date', available: null }); return { ...status }; }
+    if (m.build === status.build || (runningManifest.builtAt && m.builtAt && !isNewerBuiltAt(m.builtAt, runningManifest.builtAt))) { setStatus({ state: 'up-to-date', available: null }); return { ...status }; }
     if (badBuilds().includes(m.build)) { setStatus({ state: 'up-to-date', available: null, error: 'the newest game build failed to start here before; waiting for the next one' }); return { ...status }; }
     if (!versionAtLeast(app.getVersion(), m.minShell || '0')) { setStatus({ state: 'needs-app-update', needsApp: m.minShell, available: m.build }); return { ...status }; }
     const done = readJson(CURRENT_FILE());
@@ -136,10 +162,11 @@ function checkForContentUpdate(runningDir) {
       fs.rmSync(stage, { recursive: true, force: true });
       fs.mkdirSync(stage, { recursive: true });
       const names = Object.keys(m.files);
+      setStatus({ state: 'downloading', progress: 0, available: m.build });
       let n = 0, downloaded = 0;
       for (const rel of names) {
         const want = m.files[rel];
-        if (!want || !/^[0-9a-f]{64}$/.test(want.sha256 || '') || rel.includes('..') || path.isAbsolute(rel) || rel.startsWith('/')) throw new Error(`bad entry: ${rel}`);
+        if (!want || !/^[0-9a-f]{64}$/.test(want.sha256 || '') || !rel || rel === '.' || rel.includes('..') || rel.includes('\\') || rel.includes('\0') || path.isAbsolute(rel) || rel.startsWith('/')) throw new Error(`bad entry: ${rel}`);
         const out = path.join(stage, ...rel.split('/'));
         if (!out.startsWith(stage + path.sep)) throw new Error(`bad path: ${rel}`);
         fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -151,12 +178,12 @@ function checkForContentUpdate(runningDir) {
         if (sha256(data) !== want.sha256) throw new Error(`${rel} did not match its checksum`);
         fs.writeFileSync(out, data);
         n++;
-        if (n % 10 === 0) setStatus({ state: 'downloading', progress: n / names.length });
+        if (n % 10 === 0 || n === names.length) setStatus({ state: 'downloading', progress: n / names.length });
       }
       fs.writeFileSync(path.join(stage, 'content-manifest.json'), JSON.stringify(m));
       fs.rmSync(final, { recursive: true, force: true });
       fs.renameSync(stage, final);
-      fs.writeFileSync(CURRENT_FILE(), JSON.stringify({ build: m.build, builtAt: m.builtAt, complete: true, at: new Date().toISOString(), downloaded }));
+      writeJsonAtomic(CURRENT_FILE(), { build: m.build, builtAt: m.builtAt, complete: true, at: new Date().toISOString(), downloaded });
       // keep the running copy and this one; drop older downloads
       for (const d of fs.readdirSync(CONTENT_DIR())) {
         if (d === m.build || d === status.build || d === 'current.json' || d === 'bad-builds.json') continue;

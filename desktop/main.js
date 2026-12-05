@@ -267,9 +267,10 @@ function createWindow() {
     setInterval(() => content.checkForContentUpdate(RUN_DIR), 4 * 60 * 60 * 1000);
     shellUpdater.startShellChecks();
   });
-  const send = (s) => { if (!win.isDestroyed()) win.webContents.send('kelo:updates-status', updatesInfo()); };
-  content.onStatus(send);
-  shellUpdater.onStatus(send);
+  const send = () => { if (!win.isDestroyed()) win.webContents.send('kelo:updates-status', updatesInfo()); };
+  const unsubContent = content.onStatus(send);
+  const unsubShell = shellUpdater.onStatus(send);
+  win.on('closed', () => { unsubContent(); unsubShell(); });
   win.loadFile(path.join(RUN_DIR, 'index.html'));
 }
 
@@ -313,7 +314,7 @@ ipcMain.handle('kelo:updates-restart', async (event) => {
   }
   return false;
 });
-ipcMain.handle('kelo:updates-open-page', (event) => { if (fromAppPage(event)) shell.openExternal(shellUpdater.RELEASES_PAGE); return true; });
+ipcMain.handle('kelo:updates-open-page', (event) => { if (!fromAppPage(event)) return false; shell.openExternal(shellUpdater.RELEASES_PAGE); return true; });
 
 ipcMain.handle('kelo:get-keys', (event) => (fromAppPage(event) ? readKeys() : { gemini: '', anthropic: '' }));
 ipcMain.handle('kelo:set-keys', (event, keys) => (fromAppPage(event) ? writeKeys(keys) : false));

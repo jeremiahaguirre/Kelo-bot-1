@@ -165,7 +165,7 @@ function tradeCounterLots() {
             const keep = 20, n = Math.floor(Math.max(0, (Number(t) || 0) - keep));
             const price = (typeof QUARRY_PRICES !== 'undefined' && QUARRY_PRICES[k]) || TRADE_STONE_PRICE[k];
             if (n < 1 || !price) return;
-            lots.push({ id: 'stone:' + k, source: 'quarry', label: `Crushed ${k}`, qty: n, unit: 't', price: walletRound(price * TRADE_COUNTER_RATE), take: q => { const got = Math.min(Math.floor(Q.stock[k] - keep), q); Q.stock[k] -= got; return got; } });
+            lots.push({ id: 'stone:' + k, source: 'quarry', label: `Crushed ${k}`, qty: n, unit: 't', price: walletRound(price * TRADE_COUNTER_RATE), take: q => { const got = Math.min(Math.floor(Q.stock[k] - keep), q); Q.stock[k] -= got; if (typeof quarryShowStock === 'function') quarryShowStock(); return got; } });
           });
         }
       } catch (e) { console.warn('trade counter lots', e); }

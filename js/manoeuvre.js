@@ -139,18 +139,45 @@ function manPlan(s, goal, me, opts = {}) {
 
 // --- When to manoeuvre, and following one -------------------------------------------------------------
 const manState = { traj: null, i: 0, s: 0, v: 0, pause: 0, goal: null, tried: '' };
+function manParkingBays(me) {
+      const bays = [];
+      if (typeof YARD_HEAVY_BAYS !== 'undefined') bays.push(...YARD_HEAVY_BAYS);
+      if (typeof MACHINE_PARK_BAYS !== 'undefined') bays.push(...MACHINE_PARK_BAYS);
+      if (typeof MACHINE_PARK_OVERFLOW !== 'undefined') bays.push(...MACHINE_PARK_OVERFLOW);
+      if (typeof YARD_SLOTS !== 'undefined') YARD_SLOTS.forEach(([x, z]) => bays.push([x, z, 0]));
+      if (typeof FORKLIFT_CHARGER !== 'undefined' && FORKLIFT_CHARGER.park) bays.push([FORKLIFT_CHARGER.park.x, FORKLIFT_CHARGER.park.z, 0]);
+      if (typeof farmParkingSlots === 'function') {
+        const fs = farmParkingSlots();
+        if (fs) fs.forEach(([x, z]) => bays.push([x, z, 0]));
+      }
+      if (typeof plantSpot === 'function') {
+        const b = plantSpot('batch', 'bay');
+        if (b) {
+          bays.push([b.x, b.z, b.rotY || 0]);
+          bays.push([b.x + 3.4, b.z - 0.1, b.rotY || 0]);
+        }
+      }
+      if (me && me.v && typeof vehicleTypeFor === 'function' && typeof parkingSlotsFor === 'function') {
+        const type = vehicleTypeFor(me.v.name);
+        const own = type ? parkingSlotsFor(type, me.v.name) : null;
+        if (own) own.forEach(s => bays.push([s[0], s[1], s[2] !== undefined ? s[2] : 0]));
+      }
+      return bays;
+    }
+
 // Called from the route planner (driving.js findPath wrapper) with the route it found
 function manConsider(from, route, to, force = false) {
       const me = drvRiding();
       if (!me || !route || !route.length || manState.traj) return;
       const h = state.botRotY || 0;
       // a parking bay: the last stretch is planned into the bay with the bay's heading
-      const bay = typeof MACHINE_PARK_BAYS !== 'undefined' ? [...(typeof YARD_HEAVY_BAYS !== 'undefined' ? YARD_HEAVY_BAYS : []), ...MACHINE_PARK_BAYS].find(([x, z]) => Math.hypot(x - to.x, z - to.z) < 1) : null;
+      const bay = manParkingBays(me).find(([x, z]) => Math.hypot(x - to.x, z - to.z) < 1);
       if (bay && Math.hypot(from.x - bay[0], from.z - bay[1]) < 26) {
         const key = 'bay' + bay[0] + bay[1];
         if (manState.tried === key) return;
         manState.tried = key;
-        const traj = manPlan({ x: from.x, z: from.z, h }, { x: bay[0], z: bay[1], h: bay[2] + Math.PI / 2 }, me, { tol: 0.5, tolH: 0.08, maxExp: 70000 });
+        const rot = bay[2] !== undefined ? bay[2] : 0;
+        const traj = manPlan({ x: from.x, z: from.z, h }, { x: bay[0], z: bay[1], h: rot + Math.PI / 2 }, me, { tol: 0.5, tolH: 0.08, maxExp: 70000 });
         if (traj) { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding }); return; }
       }
       // the route starts well off its heading, or it stands in a bay: a manoeuvre onto the route

@@ -177,7 +177,7 @@ function laClipMuseumClick(e) {
       const rec = (laState().roles || []).find(x => x.at === o.userData.laPosterAt);
       if (rec) laClipOpen(rec);
     }
-window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+laOnReady(() => setTimeout(() => {
       try {
         const el = typeof renderer !== 'undefined' && renderer ? renderer.domElement : null;
         if (!el) return;

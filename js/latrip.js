@@ -917,7 +917,7 @@ function laInstallHooks() {
       setInterval(() => { if (laTrip.inLA) laKeloOnLayer(); }, 500);
     }
 
-window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+laOnReady(() => setTimeout(() => {
       try { laState(); laInstallHooks(); } catch (e) { console.warn('LA hooks', e); }
       // A save from partway through a trip: he is at the home station's door and what he bought is home
       try { if (laState().bag.length) laUnpackBag(); } catch (e) {}

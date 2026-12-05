@@ -118,7 +118,7 @@ LA_BUILDERS.push(function laLifePlaces(W) {
 // Now and then, with the expansion on, money in the bank and nothing to do, he decides to spend a day in
 // LA by himself (daytime on his clock, not more than once in a while)
 const LA_AUTO_TRIP_GAP_MS = 8 * 60 * 60 * 1000;
-window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+laOnReady(() => setTimeout(() => {
       setInterval(() => {
         try {
           if (!laUnlocked() || laTrip.phase !== 'home' || laTrip.busy) return;

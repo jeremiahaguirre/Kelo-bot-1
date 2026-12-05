@@ -353,9 +353,11 @@ function finishKeloPose(t) {
       // don't skate; the start clip as he sets off; and turning on the spot, he steps round.
       const v = a.speed;
       const onFeet = !riding && !resting && (a.mode === 'idle' || a.mode === 'walk');
-      const skating = Boolean(state.isSkating) && onFeet && typeof keloSkatesOn !== 'undefined' && keloSkatesOn;
+      const swim = typeof keloSwimState === 'function' ? keloSwimState() : { active: false, k: 0, lessonFloat: false };
+      const swimming = swim.active && onFeet;
+      const skating = !swimming && Boolean(state.isSkating) && onFeet && typeof keloSkatesOn !== 'undefined' && keloSkatesOn;
       if (skating) out.lift += 0.045;
-      const shuffle = skating ? 0 : keloMcTurnStep(a, dt, locoOn, onFeet, walking, v);
+      const shuffle = (skating || swimming) ? 0 : keloMcTurnStep(a, dt, locoOn, onFeet, walking, v);
       const cycW = a.walkW * clamp01(v / 0.2);
       const act = Math.max(cycW, shuffle);
       const wasCyc = a.cycW || 0;
@@ -366,17 +368,20 @@ function finishKeloPose(t) {
       // pose he stopped in is held, and each leg that isn't under him steps home in turn: the one in
       // the air first, then the other, lifting its foot (keloSettleStep). Moving again blends it out.
       const rootStill = !walking || v < 0.08;
-      if (a.settle && (skating || shuffle > 0.05 || (walking && v > 0.15) || !onFeet)) { a.settleFade = { ...a.settle, k: 1 }; a.settle = null; }
-      if (!skating && !a.settle && rootStill && onFeet && shuffle < 0.01 && a.legHold && a.legHold.act > 0.02) {
+      if (a.settle && (swimming || skating || shuffle > 0.05 || (walking && v > 0.15) || !onFeet)) { a.settleFade = { ...a.settle, k: 1 }; a.settle = null; }
+      if (!swimming && !skating && !a.settle && rootStill && onFeet && shuffle < 0.01 && a.legHold && a.legHold.act > 0.02) {
         a.settle = { L: { ...a.legHold.L }, R: { ...a.legHold.R }, first: a.legHold.swing, step: null, t: 0 };
         a.settleFade = null;
       }
-      if (act <= 0.001 || a.settle || shuffle > 0.3 || skating) a.legHold = null;
+      if (act <= 0.001 || a.settle || shuffle > 0.3 || skating || swimming) a.legHold = null;
       a.stepLift = 0;
       if (act <= 0.001) { a.ikPhase = null; a.mcStart = null; }
       // setting off from standing still
-      if (!skating && walking && onFeet && wasCyc < 0.05 && cycW > 0 && !a.mcStart && (shuffle < 0.05 || (a.turn && a.turn.end))) keloMcStartOff(a);
-      if (skating) {
+      if (!swimming && !skating && walking && onFeet && wasCyc < 0.05 && cycW > 0 && !a.mcStart && (shuffle < 0.05 || (a.turn && a.turn.end))) keloMcStartOff(a);
+      if (swimming) {
+        const yawRate = locoOn ? keloMotion.yawRate : (a.yawVel || 0);
+        keloSwimPose(a, out, t, dt, v, yawRate, swim, holding);
+      } else if (skating) {
         const yawRate = locoOn ? keloMotion.yawRate : (a.yawVel || 0);
         keloSkatePose(a, out, t, dt, v, yawRate, cycW, holding);
       } else if (act > 0.001) {
@@ -643,4 +648,82 @@ function keloSkatePose(a, out, t, dt, v, yawRate, cycW, holding) {
         out.rElbowX += -0.25 * move;
       }
     }
+
+function keloSwimPose(a, out, t, dt, v, yawRate, swim, holding) {
+      const k = swim.k;
+      const move = swim.lessonFloat ? 0 : clamp01(v / 0.9);
+      const bob = Math.sin(t * 2.3) * 0.045;
+      const waterY = (typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18);
+      // Target root Y so his head/visor stays cleanly above the waterline
+      const baseY = Number.isFinite(state.botAltitudeY) ? state.botAltitudeY : keloGroup.position.y;
+      const floatY = swim.lessonFloat
+        ? (waterY - 1.18 + bob)
+        : (waterY - (1.42 - 0.34 * move) + bob);
+      const wantY = baseY + (floatY - baseY) * k;
+      out.lift += (wantY - keloGroup.position.y);
+
+      if (swim.lessonFloat) {
+        // Back-float lesson in the shallows: lie back, arms spread out, gentle flutter kick
+        a.groupX = dampTo(a.groupX, -1.15, 3.5, dt);
+        a.groupZ = dampTo(a.groupZ, Math.sin(t * 1.1) * 0.05, 4, dt);
+        out.headX += 0.42;
+        if (!holding) {
+          out.lArmX += -0.35 + Math.sin(t * 2.0) * 0.12;
+          out.rArmX += -0.35 + Math.cos(t * 2.0) * 0.12;
+          out.lArmZ += -0.95;
+          out.rArmZ += 0.95;
+          out.lElbowX += -0.2;
+          out.rElbowX += -0.2;
+        }
+        const kick = Math.sin(t * 4.5);
+        out.lLegX += kick * 0.22;
+        out.rLegX -= kick * 0.22;
+        out.lKneeX += 0.18 + Math.max(0, -kick) * 0.18;
+        out.rKneeX += 0.18 + Math.max(0, kick) * 0.18;
+        return;
+      }
+
+      // Swimming forward (horizontal freestyle/crawl) vs treading water (upright sculling)
+      const stroke = t * (2.6 + v * 1.1);
+      const roll = move * Math.sin(stroke) * 0.22;
+      a.groupX = dampTo(a.groupX, 0.96 * move * k, 4.5, dt);
+      a.groupZ = dampTo(a.groupZ, roll - Math.max(-0.18, Math.min(0.18, yawRate * v * 0.12)), 5, dt);
+
+      // Keep head tilted up so his visor stays above the surface
+      out.headX += -0.62 * move * k;
+      out.bodyZ += roll * 0.45;
+
+      // Flutter kick
+      const kickFreq = move > 0.1 ? 6.5 : 3.2;
+      const kickAmp = move > 0.1 ? 0.34 : 0.18;
+      const kick = Math.sin(t * kickFreq);
+      out.lLegX += kick * kickAmp;
+      out.rLegX -= kick * kickAmp;
+      out.lKneeX += 0.22 + Math.max(0, -kick) * 0.28;
+      out.rKneeX += 0.22 + Math.max(0, kick) * 0.28;
+      out.lFootX += 0.35 * move;
+      out.rFootX += 0.35 * move;
+
+      // Alternating crawl strokes when moving; gentle sculling when treading water
+      if (!holding) {
+        if (move > 0.15) {
+          const sL = stroke, sR = stroke + Math.PI;
+          out.lArmX += -1.35 + Math.cos(sL) * 1.25;
+          out.rArmX += -1.35 + Math.cos(sR) * 1.25;
+          out.lArmZ += -0.22 - Math.max(0, Math.sin(sL)) * 0.35;
+          out.rArmZ += 0.22 + Math.max(0, Math.sin(sR)) * 0.35;
+          out.lElbowX += -0.35 - Math.max(0, -Math.sin(sL)) * 0.55;
+          out.rElbowX += -0.35 - Math.max(0, -Math.sin(sR)) * 0.55;
+        } else {
+          const scull = Math.sin(t * 2.8);
+          out.lArmX += -0.45 + scull * 0.25;
+          out.rArmX += -0.45 - scull * 0.25;
+          out.lArmZ += -0.55 - Math.cos(t * 2.8) * 0.25;
+          out.rArmZ += 0.55 + Math.cos(t * 2.8) * 0.25;
+          out.lElbowX += -0.5;
+          out.rElbowX += -0.5;
+        }
+      }
+    }
+
 

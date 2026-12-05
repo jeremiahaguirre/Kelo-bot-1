@@ -583,6 +583,7 @@ async function playSomeMusic(originLabel = 'Making Music') {
 
 // --- Swimming ---------------------------------------------------------------------------------
 let pastimeRipple = null;
+let pastimeWake = null;
 
 // Only after a lesson: before that, deep water is still deep water (js/vehicles.js nearlyDrown)
 function canSwim() {
@@ -591,6 +592,19 @@ function canSwim() {
 
 function pastimeSwimming() {
       return canSwim() && !state.riding && typeof waterDepthAt === 'function' && waterDepthAt(state.botPos) > 1.4;
+    }
+
+// Smooth swimming buoyancy factor (0 on dry land/ankle-deep, 1 when floating/swimming)
+function keloSwimState() {
+      if (state.riding || typeof waterDepthAt !== 'function') return { active: false, k: 0, lessonFloat: false };
+      if (state.isSwimLesson && waterDepthAt(state.botPos) > 0.35) {
+        return { active: true, k: 1, lessonFloat: true };
+      }
+      if (!canSwim()) return { active: false, k: 0, lessonFloat: false };
+      const depth = waterDepthAt(state.botPos);
+      if (depth <= 0.55) return { active: false, k: 0, lessonFloat: false };
+      const k = Math.max(0, Math.min(1, (depth - 0.55) / 0.85));
+      return { active: k > 0.05, k, lessonFloat: false };
     }
 
 async function goSwimming(originLabel = 'Going for a Swim') {
@@ -611,14 +625,14 @@ async function goSwimming(originLabel = 'Going for a Swim') {
         state.isSwimming = true;
         if (lesson) {
           // The lesson: in the shallows, where his feet can still touch, practising floating
-          state.targetPos = { x, z: 10.2 };
+          state.targetPos = { x, z: 10.6 };
           await waitForArrival(20000);
-          state.microPose = 'procedural_custom';
-          state.proceduralMotion = { headPitch: -0.3, headYawSpeed: 0.6, headTiltAmp: 0.1, armWaveAmp: 0.7, armRaiseOffset: -1.2, bodyBounceAmp: 0.08, spinSpeed: 0, crouchOffset: 0, sparkBurst: false };
+          state.isSwimLesson = true;
           state.moodTitle = 'Learning to float in the shallows';
           state.speechBubble = 'Lie back... spread my arms... kick slowly... I\'m floating! I\'m FLOATING!';
           renderAllUI();
           await pastimeWait(8000);
+          state.isSwimLesson = false;
           state.unlockedFeatures.swimming.lessons = true;
           state.calmLevel = Math.min(100, state.calmLevel + 10);
           wishDiary(originLabel, '🏊 My first swimming lesson', 'Dear Diary, I took my first swimming lesson in the shallows. Lie back, spread out, kick slowly, and the water holds you up. Deep water nearly drowned me once. Now I know how to stay on top of it.', 'the lake');
@@ -640,6 +654,7 @@ async function goSwimming(originLabel = 'Going for a Swim') {
         renderAllUI();
         return true;
       } finally {
+        state.isSwimLesson = false;
         state.isSwimming = false;
         if (state.microPose === 'procedural_custom') state.microPose = 'normal';
         state.isPracticing = false;
@@ -891,22 +906,34 @@ function updatePastimes(t) {
       }
       // Constellation fades after a while
       if (pastimeSky && Date.now() > pastimeSky.until) hideConstellation();
-      // Swimming: he floats at the surface, head and shoulders out, with a ripple around him
-      const swimming = typeof keloGroup !== 'undefined' && keloGroup && pastimeSwimming();
-      if (swimming) {
-        keloGroup.position.y = WATER_LEVEL - 1.75 + Math.sin(t * 2.2) * 0.05;
-        if (state.isWalking) keloGroup.rotation.x = 0.35;
+      // Swimming: expanding surface ripples and trailing wake rings (pose/buoyancy handled by animations.js)
+      const swim = keloSwimState();
+      if (typeof keloGroup !== 'undefined' && keloGroup && swim.active) {
         if (!pastimeRipple) {
-          pastimeRipple = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
+          pastimeRipple = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.62, 24), new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
           pastimeRipple.rotation.x = -Math.PI / 2;
           scene.add(pastimeRipple);
         }
+        if (!pastimeWake) {
+          pastimeWake = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.44, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+          pastimeWake.rotation.x = -Math.PI / 2;
+          scene.add(pastimeWake);
+        }
+        const rate = state.isWalking ? 1.25 : 0.7;
+        const k1 = (t * rate) % 1;
+        const k2 = (t * rate + 0.5) % 1;
         pastimeRipple.visible = true;
-        const k = (t * 0.8) % 1;
         pastimeRipple.position.set(state.botPos.x, WATER_LEVEL + 0.02, state.botPos.z);
-        pastimeRipple.scale.setScalar(1 + k * 0.8);
-        pastimeRipple.material.opacity = 0.5 * (1 - k);
-      } else if (pastimeRipple) pastimeRipple.visible = false;
+        pastimeRipple.scale.setScalar(1 + k1 * (state.isWalking ? 1.3 : 0.85));
+        pastimeRipple.material.opacity = (0.42 * swim.k) * (1 - k1);
+        pastimeWake.visible = true;
+        pastimeWake.position.set(state.botPos.x, WATER_LEVEL + 0.02, state.botPos.z);
+        pastimeWake.scale.setScalar(1 + k2 * (state.isWalking ? 1.2 : 0.75));
+        pastimeWake.material.opacity = (0.32 * swim.k) * (1 - k2);
+      } else {
+        if (pastimeRipple) pastimeRipple.visible = false;
+        if (pastimeWake) pastimeWake.visible = false;
+      }
     }
 
 window.addEventListener('DOMContentLoaded', () => {

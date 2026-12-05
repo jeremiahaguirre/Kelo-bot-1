@@ -41,6 +41,15 @@ const KELO_SKATE_GAIT = {
   pivot: false,
   lookahead: 2.2
 };
+// Swimming: water drag, steady stroke acceleration, smooth turns
+const KELO_SWIM_GAIT = {
+  turnRate: 2.2,
+  accel: 2.6,
+  decel: 2.2,
+  bank: 0.08,
+  pivot: false,
+  lookahead: 1.6
+};
 
 const keloMotion = {
   speed: 0,            // units/s along his heading
@@ -64,9 +73,13 @@ const keloMotion = {
 
 function keloMotionWrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 
-// The gait for whatever he is doing now: on foot, skating, or the kind of vehicle he rides
+// The gait for whatever he is doing now: on foot, skating, swimming, or the kind of vehicle he rides
 function keloGaitNow() {
-      if (!state.riding) return state.isSkating ? KELO_SKATE_GAIT : null;
+      if (!state.riding) {
+        if (state.isSkating) return KELO_SKATE_GAIT;
+        if (typeof keloSwimState === 'function' && keloSwimState().active) return KELO_SWIM_GAIT;
+        return null;
+      }
       const v = (state.vehicles || []).find(x => x.id === state.riding);
       const type = v && typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
       if (type && type.kind === 'bike') return KELO_VEHICLE_GAIT.bike;

@@ -185,8 +185,9 @@ function keloApplyIK(t, dt, ctx) {
       const tilt = Math.abs(keloGroup.rotation.x) + Math.abs(keloGroup.rotation.z);
       const footMode = a.mode === 'walk' || a.mode === 'idle';
       const near = side => Math.abs(_ikW[side].y - (floorY + KELO_IK.ankle)) < 0.12 && legs[side][0].rotation.x > -0.95 && legs[side][0].rotation.x < 0.6;
+      const swimActive = typeof keloSwimState === 'function' && keloSwimState().active;
       let want = 0;
-      if (!skating && !ctx.riding && !ctx.resting && tilt < 0.08 && state.microPose !== 'collapsed') {
+      if (!swimActive && !skating && !ctx.riding && !ctx.resting && tilt < 0.08 && state.microPose !== 'collapsed') {
         if (footMode) want = 1;
         else if (near('L') && near('R')) want = 1;
       }

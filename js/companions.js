@@ -33,6 +33,7 @@ let companionTrail = [];       // where Kelo-1 has walked lately, newest last
 let companionBot = null;       // { group, wheel, body, head, eyes, antennaTip, armL, armR, crate, tool, pos, heading, ... }
 let companionPet = null;       // { group, kind, head, tail, legs, pos, heading, ... }
 let companionBubbleEl = null;
+let companionViewportEl = null;
 let companionBubbleUntil = 0;
 let companionNextChat = 0;
 let companionNextDiary = 0;
@@ -86,9 +87,24 @@ function companionGroundY(x, z) {
 function companionSlopePitch(x, z, heading, span = 0.45) {
       const fx = Math.sin(heading) * span;
       const fz = Math.cos(heading) * span;
-      const yFwd = companionGroundY(x + fx, z + fz);
-      const yBack = companionGroundY(x - fx, z - fz);
+      const groundFn = typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight : companionGroundY;
+      const yFwd = groundFn(x + fx, z + fz);
+      const yBack = groundFn(x - fx, z - fz);
       return Math.max(-0.45, Math.min(0.45, -Math.atan2(yFwd - yBack, span * 2)));
+    }
+
+function companionUpdateGround(c, x, z, heading, span, asleep) {
+      const movedEnough = c._groundY === undefined || Math.hypot(x - c._groundX, z - c._groundZ) > 0.02;
+      if (movedEnough) {
+        c._groundY = companionGroundY(x, z);
+        c._groundX = x;
+        c._groundZ = z;
+      }
+      if (!asleep && (movedEnough || c._targetPitch === undefined || Math.abs(companionSignedAngleDiff(c._pitchHeading || 0, heading)) > 0.05)) {
+        c._targetPitch = companionSlopePitch(x, z, heading, span);
+        c._pitchHeading = heading;
+      }
+      return { gy: c._groundY, targetPitch: asleep ? 0 : (c._targetPitch || 0) };
     }
 
 function companionLakeMaxZ() {
@@ -123,6 +139,28 @@ function companionSafeSpot(x, z, goal, opts = {}) {
       return { x, z: cz };
     }
 
+function companionMinObstacleDist(x, z, goal) {
+      if (typeof worldObstacles === 'undefined' || typeof obstacleProbe !== 'function') return Infinity;
+      const tgt = goal || { x: 999, z: 999 };
+      let minD = Infinity;
+      for (const o of worldObstacles) {
+        if (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, tgt)) continue;
+        const d = obstacleProbe(o, x, z).d;
+        if (d < minD) minD = d;
+      }
+      return minD;
+    }
+
+function companionEscapesBlock(cx, cz, tx, tz, goal, opts) {
+      if (!companionPosBlocked(tx, tz, goal, opts)) return true;
+      const maxZ = companionLakeMaxZ();
+      if (cz > maxZ && tz < cz) return true;
+      const curD = companionMinObstacleDist(cx, cz, goal);
+      const nextD = companionMinObstacleDist(tx, tz, goal);
+      if (curD < (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.55) && nextD > curD + 1e-4) return true;
+      return false;
+    }
+
 // Move an animal or robot toward a goal at up to `speed`, easing in, with obstacle-aware sliding
 function companionStep(c, goal, speed, dt, opts = {}) {
       const dx = goal.x - c.pos.x, dz = goal.z - c.pos.z, dist = Math.hypot(dx, dz);
@@ -134,10 +172,16 @@ function companionStep(c, goal, speed, dt, opts = {}) {
       const nz = c.pos.z + (dz / dist) * step;
       const wasBlocked = companionPosBlocked(c.pos.x, c.pos.z, goal, opts);
       let fx = nx, fz = nz;
-      if (!wasBlocked && companionPosBlocked(nx, nz, goal, opts)) {
-        if (!companionPosBlocked(nx, c.pos.z, goal, opts)) { fz = c.pos.z; }
-        else if (!companionPosBlocked(c.pos.x, nz, goal, opts)) { fx = c.pos.x; }
-        else { fx = c.pos.x; fz = c.pos.z; }
+      if (companionPosBlocked(nx, nz, goal, opts)) {
+        if (wasBlocked && companionEscapesBlock(c.pos.x, c.pos.z, nx, nz, goal, opts)) {
+          fx = nx; fz = nz;
+        } else if (!companionPosBlocked(nx, c.pos.z, goal, opts) || (wasBlocked && companionEscapesBlock(c.pos.x, c.pos.z, nx, c.pos.z, goal, opts))) {
+          fz = c.pos.z;
+        } else if (!companionPosBlocked(c.pos.x, nz, goal, opts) || (wasBlocked && companionEscapesBlock(c.pos.x, c.pos.z, c.pos.x, nz, goal, opts))) {
+          fx = c.pos.x;
+        } else {
+          fx = c.pos.x; fz = c.pos.z;
+        }
       }
       fz = Math.min(fz, companionLakeMaxZ());
       const moved = Math.hypot(fx - c.pos.x, fz - c.pos.z);
@@ -296,13 +340,12 @@ function updateCompanionBot(t) {
         const gx = kp.x + Math.sin(a) * 0.9, gz = Math.min(companionLakeMaxZ(), kp.z + Math.cos(a) * 0.9);
         if (!companionPosBlocked(gx, gz, goal, stepOpts)) { c.pos.x = gx; c.pos.z = gz; }
       }
-      const gy = companionGroundY(c.pos.x, c.pos.z);
       c.roll += moved / 0.2;
       c.wheel.rotation.x = c.roll;
       // Facing: where it's going, or toward him (or the bench) when still
       const faceKelo = Math.atan2(kp.x - c.pos.x, kp.z - c.pos.z);
       if (moved < 0.002) c.heading = companionAngleTo(c.heading, asleep ? Math.atan2(TOWN_LOCATIONS.bed.x - c.pos.x, TOWN_LOCATIONS.bed.z - c.pos.z) : faceKelo, 3, dt);
-      const targetPitch = asleep ? 0 : companionSlopePitch(c.pos.x, c.pos.z, c.heading, 0.45);
+      const { gy, targetPitch } = companionUpdateGround(c, c.pos.x, c.pos.z, c.heading, 0.45, asleep);
       c.slopePitch = (c.slopePitch || 0) + (targetPitch - (c.slopePitch || 0)) * (1 - Math.exp(-8 * dt));
       c.group.position.set(c.pos.x, gy, c.pos.z);
       c.group.rotation.y = c.heading;
@@ -370,7 +413,7 @@ function companionBumpStat(key) {
 function companionSay(text, ms = 4200) {
       if (!companionBot) return;
       if (!companionBubbleEl) {
-        const host = document.getElementById('dioramaViewport');
+        const host = companionViewportEl || (companionViewportEl = document.getElementById('dioramaViewport'));
         if (!host) return;
         companionBubbleEl = document.createElement('div');
         companionBubbleEl.id = 'companionBubble';
@@ -387,9 +430,12 @@ function companionSay(text, ms = 4200) {
 function updateCompanionBubble() {
       if (!companionBubbleEl || !companionBot) return;
       const show = Date.now() < companionBubbleUntil;
-      companionBubbleEl.style.opacity = show ? '1' : '0';
-      if (!show) return;
-      const host = document.getElementById('dioramaViewport');
+      if (!show) {
+        if (companionBubbleEl.style.opacity !== '0') companionBubbleEl.style.opacity = '0';
+        return;
+      }
+      companionBubbleEl.style.opacity = '1';
+      const host = companionViewportEl || (companionViewportEl = document.getElementById('dioramaViewport'));
       if (!host || !host.clientWidth || !host.clientHeight || typeof camera === 'undefined' || !camera) {
         companionBubbleEl.style.opacity = '0';
         return;
@@ -598,8 +644,7 @@ function updatePetAnimal(t) {
       }
       const faceKelo = Math.atan2(kp.x - p.pos.x, kp.z - p.pos.z);
       if (moved < 0.002 && !companionFetch) p.heading = companionAngleTo(p.heading, asleep ? 0.8 : faceKelo, 2.5, dt);
-      const gy = companionGroundY(p.pos.x, p.pos.z);
-      const targetPitch = asleep ? 0 : companionSlopePitch(p.pos.x, p.pos.z, p.heading, 0.45 * p.group.scale.z);
+      const { gy, targetPitch } = companionUpdateGround(p, p.pos.x, p.pos.z, p.heading, 0.45 * p.group.scale.z, asleep);
       p.slopePitch = (p.slopePitch || 0) + (targetPitch - (p.slopePitch || 0)) * (1 - Math.exp(-8 * dt));
       p.group.position.set(p.pos.x, gy, p.pos.z);
       p.group.rotation.y = p.heading;
@@ -658,7 +703,16 @@ function pickFetchLandingSpot(origin, throwNo) {
         const z = Math.min(shoreMaxZ, origin.z + Math.cos(ang) * dist);
         if (valid(x, z)) return { x, z };
       }
-      return { x: Math.min(origin.x - 13, -26), z: Math.min(shoreMaxZ, origin.z + 1.0) };
+      const fb = { x: Math.min(origin.x - 13, -26), z: Math.min(shoreMaxZ, origin.z + 1.0) };
+      if (valid(fb.x, fb.z)) return fb;
+      for (let r = 3; r <= 20; r += 1.5) {
+        for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) {
+          const tx = origin.x + Math.cos(a) * r;
+          const tz = Math.min(shoreMaxZ, origin.z + Math.sin(a) * r);
+          if (valid(tx, tz)) return { x: tx, z: tz };
+        }
+      }
+      return { x: origin.x, z: Math.min(shoreMaxZ, origin.z) };
     }
 
 // Fetch by the house: he throws the ball, the dog runs for it and brings it back (the cat... sometimes)

@@ -11,7 +11,8 @@ const keloVoice = {
   lastBubbleRaw: '',
   lastSpokenClean: '',
   lastSpokenAt: 0,
-  bubbleTimer: null
+  bubbleTimer: null,
+  watchdogTimer: null
 };
 
 function keloVoiceSupported() {
@@ -78,6 +79,10 @@ function keloVoiceStop() {
     clearTimeout(keloVoice.bubbleTimer);
     keloVoice.bubbleTimer = null;
   }
+  if (keloVoice.watchdogTimer) {
+    clearTimeout(keloVoice.watchdogTimer);
+    keloVoice.watchdogTimer = null;
+  }
   keloVoice.speaking = false;
   keloVoice.currentUtterance = null;
   keloVoiceSyncHuman(false);
@@ -87,6 +92,10 @@ function keloVoiceStop() {
 }
 
 function keloSpeak(text, opts = {}) {
+  if (opts.source !== 'bubble' && keloVoice.bubbleTimer) {
+    clearTimeout(keloVoice.bubbleTimer);
+    keloVoice.bubbleTimer = null;
+  }
   if (!keloVoiceSupported()) return false;
   if (typeof state !== 'undefined' && (state.soundMuted || state.voiceEnabled === false)) return false;
 
@@ -102,6 +111,10 @@ function keloSpeak(text, opts = {}) {
   keloVoice.lastSpokenAt = now;
 
   if (opts.interrupt !== false) {
+    if (keloVoice.watchdogTimer) {
+      clearTimeout(keloVoice.watchdogTimer);
+      keloVoice.watchdogTimer = null;
+    }
     try { window.speechSynthesis.cancel(); } catch (e) {}
     keloVoice.speaking = false;
     keloVoice.currentUtterance = null;
@@ -115,19 +128,35 @@ function keloSpeak(text, opts = {}) {
   const voice = keloPickVoice();
   if (voice) utter.voice = voice;
 
-  utter.onstart = () => {
-    if (keloVoice.currentUtterance !== utter) return;
-    keloVoice.speaking = true;
-    keloVoiceSyncHuman(true);
-    if (typeof opts.onstart === 'function') opts.onstart(utter);
-  };
-
   const finish = () => {
     if (keloVoice.currentUtterance === utter) {
+      if (keloVoice.watchdogTimer) {
+        clearTimeout(keloVoice.watchdogTimer);
+        keloVoice.watchdogTimer = null;
+      }
       keloVoice.currentUtterance = null;
       keloVoice.speaking = false;
       keloVoiceSyncHuman(false);
     }
+  };
+
+  utter.onstart = () => {
+    if (opts.interrupt === false) {
+      keloVoice.currentUtterance = utter;
+    } else if (keloVoice.currentUtterance !== utter) {
+      return;
+    }
+    if (keloVoice.watchdogTimer) {
+      clearTimeout(keloVoice.watchdogTimer);
+      keloVoice.watchdogTimer = null;
+    }
+    keloVoice.speaking = true;
+    keloVoiceSyncHuman(true);
+    const maxMs = Math.max(8000, Math.min(45000, (clean.length * 110) / Math.max(0.5, utter.rate) + 3000));
+    keloVoice.watchdogTimer = setTimeout(() => {
+      if (keloVoice.currentUtterance === utter) finish();
+    }, maxMs);
+    if (typeof opts.onstart === 'function') opts.onstart(utter);
   };
 
   utter.onend = () => {
@@ -140,7 +169,9 @@ function keloSpeak(text, opts = {}) {
     if (typeof opts.onerror === 'function') opts.onerror(utter);
   };
 
-  keloVoice.currentUtterance = utter;
+  if (opts.interrupt !== false) {
+    keloVoice.currentUtterance = utter;
+  }
   try {
     window.speechSynthesis.speak(utter);
     return true;

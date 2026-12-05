@@ -268,7 +268,13 @@ function cabBuild(m, v) {
       // A road machine's two old fixed sticks (js/roadworks.js rwCab) give way to the working controls
       m.traverse(o => { if (o.isMesh && o.geometry && o.geometry.type === 'CylinderGeometry' && o.geometry.parameters.radiusTop === 0.025 && o.geometry.parameters.height > 0.5 && o.geometry.parameters.height < 0.6 && o.material && o.material.color && o.material.color.getHex() === 0x111827) o.visible = false; });
       root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-      m.add(root);
+      const host = m.userData.house;
+      if (host) {
+        root.position.set(seat.x - host.position.x, seat.y - host.position.y, seat.z - host.position.z);
+        host.add(root);
+      } else {
+        m.add(root);
+      }
     }
 
 // One lever, joystick, button or gear shift: a pivot at its base, a rod, a knob

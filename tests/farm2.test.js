@@ -1,0 +1,166 @@
+'use strict';
+
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { createGameContext, runInCtx } = require('./harness');
+
+describe('farm2: season index, seed windows, and farm2Chores transitions', () => {
+  function setup() {
+    const ctx = createGameContext([
+      'js/sitedata.js',
+      'js/agent.js',
+      'js/worldclock.js',
+      'js/seasons.js',
+      'js/agenda.js',
+      'js/farmdata.js',
+      'js/farm.js',
+      'js/farmlife.js',
+      'js/farm2.js',
+      'js/farm2year.js'
+    ]);
+    runInCtx(ctx, `
+      // Controlled farm clock for deterministic season / day-of-year testing
+      var _testDay = 95; // Spring (doy 95)
+      var _testYear = 1;
+      var _testSeason = 'Spring';
+      var _testFrozen = false;
+      function farmDayNow() { return _testDay; }
+      function farmDayInfo(d) {
+        return { day: d, doy: ((d % 365) + 365) % 365, season: _testSeason, frozen: _testFrozen };
+      }
+      function worldNow() { return { year: _testYear, day: _testDay, season: _testSeason }; }
+      function vehicleTypeFor() { return null; }
+      function knowHowRule() { return null; }
+      function farmRefreshFieldLook() {}
+      function farm2Refresh3D() {}
+      function savePersistentBrainState() {}
+      function renderAllUI() {}
+    `);
+    return ctx;
+  }
+
+  it('farm2SeasonIndex maps Spring/Summer/Autumn/Winter to 0..3', () => {
+    const ctx = setup();
+    const indices = [];
+    for (const season of ['Spring', 'Summer', 'Autumn', 'Winter']) {
+      runInCtx(ctx, `_testSeason = ${JSON.stringify(season)};`);
+      indices.push(runInCtx(ctx, `farm2SeasonIndex()`));
+    }
+    assert.deepEqual(indices, [0, 1, 2, 3]);
+  });
+
+  it('farm2Chores prioritizes starving animals and sick/newborn/calving above field work', () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      _testDay = 110; _testSeason = 'Spring'; _testFrozen = false;
+      const X = farm2State();
+      const F = farmState();
+      // Give Kelo-1 a herd with 1 sick cow and empty bunk/feeder
+      X.herd = [
+        { id: 'c1', name: 'Bessie', kind: 'dairy', sex: 'f', calf: false, sick: 'mastitis', kg: 550 }
+      ];
+      X.flock = { n: 20, nestEggs: 0 };
+      F.bins = { corn: { t: 0 }, wheat: { t: 0 }, canola: { t: 0 } };
+      X.bunk = 0;
+      X.feeder = 0;
+      X.lastCheck = 110;
+      X.plots = [{ id: 'p1', name: 'Carrot Plot', use: 'vegetable', plan: 'carrot', crop: null, soil: 'stubble', g: 0, w: 0, m: 0.5 }];
+    `);
+
+    const keys = runInCtx(ctx, `farm2Chores().map(c => c.key)`);
+    assert.equal(keys[0], 'feedcattle');
+    assert.equal(keys[1], 'feedhens');
+    assert.equal(keys[2], 'sick');
+  });
+
+  it('farm2Chores transitions plot chores across till -> plant -> harvest within crop seed window', () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      const X = farm2State();
+      X.herd = [];
+      X.flock = { n: 0, nestEggs: 0 };
+      // Carrot window is FARM_CROPS.carrot.window
+      const win = FARM_CROPS.carrot.window;
+      _testDay = win[0] - 5; // Pre-plant till window (win[0] - 12 .. win[1])
+      _testSeason = 'Spring';
+      _testFrozen = false;
+      X.plots = [{ id: 'p1', name: 'Carrot Plot', use: 'vegetable', plan: 'carrot', crop: null, soil: 'stubble', g: 0, w: 0, m: 0.5 }];
+    `);
+
+    let keys = runInCtx(ctx, `farm2Chores().map(c => c.key)`);
+    assert.ok(keys.includes('till:p1'), 'expected till:p1 in pre-plant window');
+    assert.ok(!keys.includes('plant:p1'), 'should not plant before harrowing and before win[0]');
+
+    // Harrowed and inside [win[0], win[1]] -> plant:p1 appears
+    runInCtx(ctx, `(() => {
+      const win = FARM_CROPS.carrot.window;
+      _testDay = win[0] + 2;
+      farm2State().plots[0].soil = 'harrowed';
+    })()`);
+    keys = runInCtx(ctx, `farm2Chores().map(c => c.key)`);
+    assert.ok(keys.includes('plant:p1'), 'expected plant:p1 when harrowed inside seed window');
+
+    // Seeded and ripe (g >= 1) -> harvest:p1 appears
+    runInCtx(ctx, `(() => {
+      const p = farm2State().plots[0];
+      p.crop = 'carrot';
+      p.soil = 'seeded';
+      p.g = 1.0;
+    })()`);
+    keys = runInCtx(ctx, `farm2Chores().map(c => c.key)`);
+    assert.ok(keys.includes('harvest:p1'), 'expected harvest:p1 when g >= 1');
+
+    // Outside seed window and unplanted -> neither till nor plant
+    runInCtx(ctx, `(() => {
+      const win = FARM_CROPS.carrot.window;
+      _testDay = win[1] + 20;
+      const p = farm2State().plots[0];
+      p.crop = null;
+      p.soil = 'stubble';
+      p.g = 0;
+    })()`);
+    keys = runInCtx(ctx, `farm2Chores().map(c => c.key)`);
+    assert.ok(!keys.includes('till:p1'));
+    assert.ok(!keys.includes('plant:p1'));
+  });
+
+  it('farm2Chores schedules seedorder in doy 60..120 and skips when frozen/out of window', () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      const X = farm2State();
+      X.plots = [{ id: 'p1', name: 'Carrot Plot', plan: 'carrot', crop: null, soil: 'stubble', g: 0, w: 0, m: 0.5 }];
+      X.seedYear = 0;
+      _testYear = 1;
+      _testDay = 90;
+    `);
+    assert.ok(runInCtx(ctx, `farm2Chores().some(c => c.key === 'seedorder')`));
+
+    runInCtx(ctx, `_testDay = 150;`);
+    assert.ok(!runInCtx(ctx, `farm2Chores().some(c => c.key === 'seedorder')`));
+
+    // Frozen ground suppresses till/plant/sowhay
+    runInCtx(ctx, `_testDay = 115; _testFrozen = true;`);
+    const frozenKeys = runInCtx(ctx, `farm2Chores().map(c => c.key)`);
+    assert.ok(!frozenKeys.some(k => k.startsWith('till:') || k.startsWith('plant:') || k === 'sowhay'));
+  });
+
+  it('farm2PlantOrchard enforces bare-root planting window (early spring <= 135 or late autumn >= 280, unfrozen)', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      const F = farmState();
+      F.stock.trees_apple = 20;
+      F.stock.trees_cherry = 20;
+      F.stock.trellis = 10;
+    `);
+
+    // Mid-summer (doy 180) -> returns season wait
+    runInCtx(ctx, `_testDay = 180; _testFrozen = false;`);
+    const summerRes = await runInCtx(ctx, `farm2PlantOrchard()`);
+    assert.equal(summerRes.type, 'season');
+
+    // Frozen in spring (doy 70) -> returns season wait
+    runInCtx(ctx, `_testDay = 70; _testFrozen = true;`);
+    const frozenRes = await runInCtx(ctx, `farm2PlantOrchard()`);
+    assert.equal(frozenRes.type, 'season');
+  });
+});

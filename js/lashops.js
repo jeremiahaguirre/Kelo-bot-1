@@ -35,6 +35,7 @@ function laShopShell(W, opts) {
       roof.userData.laKeep = true;
       roof.userData.laRoof = true;
       laBox(roof, Wd + 0.4, 0.35, D + 0.4, opts.roof || M.roof, 0, H + 0.18, -D / 2);
+      laBox(roof, Wd + 0.56, 0.14, D + 0.56, opts.coping || M.concreteDark, 0, H + 0.38, -D / 2, { shadow: false });
       laBox(roof, Wd - 0.6, 0.05, D - 0.6, opts.ceiling || M.white, 0, H - 0.05, -D / 2, { shadow: false });
       g.add(roof);
       // light panels in the ceiling (glow all the time: shops are lit)
@@ -121,6 +122,78 @@ function laCounter(parent, x, z, w, d, ry, mat, top) {
       laBox(g, w + 0.1, 0.06, d + 0.1, top || M.white, 0, 1.03, 0);
       laBox(g, 0.36, 0.26, 0.3, M.dark, w / 2 - 0.4, 1.19, 0);
       const scr = laBox(g, 0.32, 0.22, 0.02, new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x38bdf8, emissiveIntensity: 0.5 }), w / 2 - 0.4, 1.45, 0.02, { rx: -0.3 });
+      laBox(g, 0.16, 0.1, 0.22, M.dark, w / 2 - 0.85, 1.11, 0.15, { shadow: false });
+      parent.add(g);
+      return g;
+    }
+
+// --- Shared visual polish helpers (laPol* prefix) -------------------------------------------------------
+function laPolNightMat(W, opts = {}) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: opts.color !== undefined ? opts.color : 0x1e293b,
+        emissive: opts.emissive !== undefined ? opts.emissive : 0xffdf9e,
+        emissiveIntensity: opts.day || 0,
+        roughness: opts.roughness !== undefined ? opts.roughness : 0.4,
+        metalness: opts.metalness !== undefined ? opts.metalness : 0.1
+      });
+      if (W) {
+        W.nightMats = W.nightMats || [];
+        W.nightMats.push({ mat, on: opts.on !== undefined ? opts.on : 1.4, day: opts.day || 0, prop: 'emissiveIntensity' });
+      }
+      return mat;
+    }
+
+function laPolSignNight(W, text, w, h, opts = {}) {
+      const m = laSignPlane(text, w, h, { ...opts, glow: opts.day !== undefined ? opts.day : 0.15 });
+      if (W && m.material && m.material.emissive) {
+        W.nightMats = W.nightMats || [];
+        W.nightMats.push({ mat: m.material, on: opts.on !== undefined ? opts.on : 1.6, day: opts.day !== undefined ? opts.day : 0.15, prop: 'emissiveIntensity' });
+      }
+      return m;
+    }
+
+function laPolRooftopUnits(parent, Wd, D, yTop, opts = {}) {
+      const M = laMaterials();
+      const hvacMat = opts.hvacMat || M.concrete;
+      const grilleMat = M.dark;
+      const cz = opts.cz !== undefined ? opts.cz : -D / 2;
+      const cx = opts.cx || 0;
+      const count = opts.count || (Wd > 16 ? 2 : 1);
+      for (let i = 0; i < count; i++) {
+        const ux = cx + (count === 1 ? 0 : (i - (count - 1) / 2) * Math.min(8, Wd * 0.35));
+        const uz = cz + (i % 2 ? -1.4 : 1.4);
+        const uw = opts.uw || 2.4, uh = opts.uh || 1.1, ud = opts.ud || 1.8;
+        laBox(parent, uw, uh, ud, hvacMat, ux, yTop + uh / 2, uz);
+        laBox(parent, uw * 0.72, 0.06, ud * 0.72, grilleMat, ux, yTop + uh + 0.03, uz, { shadow: false });
+        laBox(parent, uw * 0.8, uh * 0.55, 0.06, grilleMat, ux, yTop + uh * 0.55, uz + ud / 2 + 0.02, { shadow: false });
+        if (opts.ducts !== false) {
+          laBox(parent, 0.45, 0.4, 2.2, M.steel, ux + uw * 0.25, yTop + 0.22, uz - ud / 2 - 1.0);
+        }
+      }
+      if (opts.hatch) {
+        laBox(parent, 1.3, 0.32, 1.3, M.concreteDark, cx - Wd * 0.28, yTop + 0.16, cz + D * 0.22);
+        laBox(parent, 1.4, 0.08, 1.4, M.steel, cx - Wd * 0.28, yTop + 0.34, cz + D * 0.22);
+      }
+      if (opts.waterTank) {
+        const tx = cx + Wd * 0.3, tz = cz - D * 0.22, ty = yTop;
+        [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(([dx, dz]) => {
+          laBox(parent, 0.14, 1.8, 0.14, M.steel, tx + dx, ty + 0.9, tz + dz);
+        });
+        laBox(parent, 1.8, 0.12, 1.8, M.steel, tx, ty + 1.82, tz);
+        laCyl(parent, 1.0, 1.0, 2.2, M.boardwalk, tx, ty + 2.95, tz, 14);
+        [2.3, 3.0, 3.6].forEach(hy => laCyl(parent, 1.03, 1.03, 0.06, M.steel, tx, ty + hy, tz, 14, { shadow: false }));
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(1.12, 0.75, 14), M.concreteDark);
+        cone.position.set(tx, ty + 4.4, tz); cone.castShadow = true; parent.add(cone);
+      }
+    }
+
+function laPolSconce(W, parent, x, y, z, ry = 0, opts = {}) {
+      const M = laMaterials();
+      const g = new THREE.Group();
+      g.position.set(x, y, z); g.rotation.y = ry;
+      laBox(g, 0.16, 0.28, 0.08, M.steel, 0, 0, 0.04, { shadow: false });
+      const lamp = laPolNightMat(W, { color: 0xfff3d6, emissive: opts.emissive || 0xffcf7a, on: opts.on || 2.0, day: 0.1 });
+      laBox(g, 0.18, 0.24, 0.14, lamp, 0, 0.02, 0.14, { shadow: false });
       parent.add(g);
       return g;
     }

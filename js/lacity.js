@@ -250,15 +250,17 @@ function laPalms(W, spots) {
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: laPalmTrunkTexture(), roughness: 0.95 });
       const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
       const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length), crowns = new THREE.InstancedMesh(laPalmCrownGeometry(), leafMat, spots.length);
-      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
       spots.forEach((sp, i) => {
         const h = laM(15 + ((i * 37) % 8)) * (sp.tall || 1), y = laGroundLocal(sp.x, sp.z) + LA_CURB, lean = i * 1.7;
         q.setFromAxisAngle(up, lean);
         m4.compose(v.set(sp.x, y, sp.z), q, s.set(1, h, 1)); trunks.setMatrixAt(i, m4);
+        trunks.setColorAt(i, tint.setHSL(0.08 + ((i * 13) % 5) * 0.006, 0.16, 0.85 + ((i * 19) % 7) * 0.025));
         // (the crown sits on the trunk's bent top)
         const bend = laM(0.9), tx = Math.cos(lean) * bend, tz = -Math.sin(lean) * bend;
         q.setFromAxisAngle(up, i * 0.9);
         m4.compose(v.set(sp.x + tx, y + h, sp.z + tz), q, s.set(1, 1, 1)); crowns.setMatrixAt(i, m4);
+        crowns.setColorAt(i, tint.setHSL(0.24 + ((i * 11) % 5) * 0.012, 0.12, 0.9 + ((i * 17) % 6) * 0.025));
       });
       trunks.castShadow = crowns.castShadow = true;
       trunks.receiveShadow = true;
@@ -269,7 +271,10 @@ function laPalms(W, spots) {
 function laStreetLamps(W, spots) {
       if (!spots || !spots.length) return;
       const M = laMaterials();
-      const pole = new THREE.CylinderGeometry(0.07, 0.1, 6.2, 8).translate(0, 3.1, 0);
+      const pole = laMergeGeos([
+        new THREE.CylinderGeometry(0.07, 0.1, 6.2, 8).translate(0, 3.1, 0),
+        new THREE.CylinderGeometry(0.16, 0.2, 0.45, 8).translate(0, 0.22, 0)
+      ]);
       const arm = new THREE.BoxGeometry(1.6, 0.08, 0.08).translate(0.8, 6.1, 0);
       const head = new THREE.BoxGeometry(0.6, 0.12, 0.28).translate(1.55, 6.02, 0);
       const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff2d0, emissive: 0xffd9a0, emissiveIntensity: 0 });
@@ -409,6 +414,9 @@ function laBuildHills(W) {
         // the scaffolding behind, down into the hillside
         [-0.3, 0.3].forEach(o => laBox(sign, 0.15, letterH * 0.95, 0.15, frame, x + o * letterW, y + letterH * 0.47, z - 0.8, { rx: 0.25 }));
         laBox(sign, letterW * 0.8, 0.12, 0.12, frame, x, y + letterH * 0.3, z - 0.6);
+        if (ch !== '-') {
+          laBox(sign, 0.7, 0.35, 0.45, frame, x, y - 0.15, z + 2.2, { rx: -0.45 });
+        }
       }
       g.add(sign);
       W.nightMats = W.nightMats || [];
@@ -458,18 +466,33 @@ function laBuildMassings(W) {
       const M = laMaterials(), g = new THREE.Group();
       g.name = 'la-massings';
       W.done = W.done || {};
+      const litWin = laPolNightMat(W, { color: 0x5c7388, emissive: 0xffe4a8, on: 0.85, day: 0, roughness: 0.15, metalness: 0.3 });
       LA_LOTS.forEach(lot => {
         if (W.done[lot.key]) return;
         const L = laLotLocal(lot);
         // the lot's paving
         laBox(g, L.w, 0.1, L.d, lot.key === 'park' ? M.grass : M.concrete, L.cx, 0.05, L.cz, { shadow: false });
         if (!lot.h) return;
-        const mat = new THREE.MeshStandardMaterial({ color: lot.c, roughness: 0.7, metalness: lot.h > 30 ? 0.3 : 0.05 });
-        laBox(g, L.w - 1, lot.h, L.d - 1, mat, L.cx, lot.h / 2, L.cz);
+        const mat = new THREE.MeshStandardMaterial({ color: lot.c, roughness: 0.78, metalness: lot.h > 30 ? 0.3 : 0.05 });
+        const bw = L.w - 1, bd = L.d - 1;
+        laBox(g, bw, lot.h, bd, mat, L.cx, lot.h / 2, L.cz);
+        // cornice + rooftop HVAC
+        laBox(g, bw + 0.5, 0.32, bd + 0.5, M.concreteDark, L.cx, lot.h + 0.16, L.cz);
+        laPolRooftopUnits(g, bw, bd, lot.h + 0.32, { cx: L.cx, cz: L.cz, count: Math.max(1, Math.floor(Math.max(bw, bd) / 16)) });
         if (lot.h > 30) {
           // a glass band every floor on the towers
           const glass = laMaterials().glass;
           for (let y = 4; y < lot.h - 1; y += 3.4) laBox(g, L.w - 0.9, 1.6, L.d - 0.9, glass, L.cx, y, L.cz, { shadow: false });
+        } else {
+          // low-rise storefront windows and awning facing the street
+          const frontZ = L.z0 + 0.5;
+          const bays = Math.max(2, Math.floor((bd - 4) / 6));
+          for (let i = 0; i < bays; i++) {
+            const bz = L.z0 + 3 + i * ((bd - 6) / Math.max(1, bays - 1));
+            laBox(g, 0.12, 2.4, 3.6, litWin, L.x0 + 0.48, 2.0, bz, { shadow: false });
+            laBox(g, 0.16, 0.16, 3.8, M.steel, L.x0 + 0.48, 0.75, bz);
+          }
+          laBox(g, 1.6, 0.12, bd - 2, M.canopy, L.x0 - 0.25, 3.5, L.cz, { rz: 0.25 });
         }
       });
       laMergeStatic(g);
@@ -590,23 +613,67 @@ function laNavNearest(W, x, z) {
 LA_BUILDERS.push(function laCityStreets(W) { laBuildStreets(W); laNavBuild(W); });
 LA_BUILDERS.push(function laCityTrees(W) { laBuildStreetTrees(W); laBuildSignals(W); laBuildStreetFurniture(W); });
 
-// Benches and litter bins along the sidewalks (instanced), and a bus shelter on each long street
+// Benches and litter bins along the sidewalks (instanced), fire hydrants, and a bus shelter on each long street
 function laBuildStreetFurniture(W) {
-      const M = laMaterials(), H = LA_ROAD_HALF, SW = LA_WALK_W, { hs, vs } = W.streets, spots = [];
+      const M = laMaterials(), H = LA_ROAD_HALF, SW = LA_WALK_W, { hs, vs } = W.streets, spots = [], hydrants = [];
       const clear = (x, z) => !W.streets.crossings.some(c => Math.abs(c.x - x) < H + SW + 4 && Math.abs(c.z - z) < H + SW + 4);
+      const sight = ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'].map(k => laLot(k)).filter(Boolean);
+      const clearSight = (x, z) => !sight.some(l => Math.abs(x - l.cx) < laM(8) && z > l.z1 && z < l.z1 + laM(35));
       // (on the outer edge of the sidewalk, away from the line people walk)
-      hs.forEach(s => [-1, 1].forEach(sd => { for (let x = s.a + 9; x < s.b - 4; x += laM(24)) { const z = s.z + sd * (H + SW - 0.6); if (clear(x, z)) spots.push({ x, z, r: sd > 0 ? 0 : Math.PI }); } }));
-      vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 9; z < s.b - 4; z += laM(24)) { const x = s.x + sd * (H + SW - 0.6); if (clear(x, z)) spots.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
-      const seat = new THREE.BoxGeometry(2.0, 0.08, 0.5).translate(0, 0.62, 0), back = new THREE.BoxGeometry(2.0, 0.5, 0.06).translate(0, 0.95, -0.22), legs = new THREE.BoxGeometry(1.8, 0.6, 0.4).translate(0, 0.3, 0);
-      const bin = new THREE.CylinderGeometry(0.28, 0.24, 0.95, 10).translate(1.6, 0.48, 0);
+      hs.forEach(s => [-1, 1].forEach(sd => {
+        for (let x = s.a + 9; x < s.b - 4; x += laM(24)) { const z = s.z + sd * (H + SW - 0.6); if (clear(x, z)) spots.push({ x, z, r: sd > 0 ? 0 : Math.PI }); }
+        for (let x = s.a + 18; x < s.b - 6; x += laM(46)) { const z = s.z + sd * (H + 0.95); if (clear(x, z) && clearSight(x, z)) hydrants.push({ x, z, r: sd > 0 ? 0 : Math.PI }); }
+      }));
+      vs.forEach(s => [-1, 1].forEach(sd => {
+        for (let z = s.a + 9; z < s.b - 4; z += laM(24)) { const x = s.x + sd * (H + SW - 0.6); if (clear(x, z)) spots.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); }
+        for (let z = s.a + 18; z < s.b - 6; z += laM(46)) { const x = s.x + sd * (H + 0.95); if (clear(x, z)) hydrants.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); }
+      }));
+      const seat = new THREE.BoxGeometry(2.0, 0.08, 0.5).translate(0, 0.62, 0), back = new THREE.BoxGeometry(2.0, 0.5, 0.06).translate(0, 0.95, -0.22);
+      const legs = laMergeGeos([
+        new THREE.BoxGeometry(0.12, 0.6, 0.44).translate(-0.82, 0.3, 0),
+        new THREE.BoxGeometry(0.12, 0.6, 0.44).translate(0.82, 0.3, 0),
+        new THREE.BoxGeometry(0.08, 0.08, 0.46).translate(-0.82, 0.82, 0),
+        new THREE.BoxGeometry(0.08, 0.08, 0.46).translate(0.82, 0.82, 0)
+      ]);
+      const bin = laMergeGeos([
+        new THREE.CylinderGeometry(0.28, 0.24, 0.92, 10).translate(1.6, 0.46, 0),
+        new THREE.SphereGeometry(0.28, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(1.6, 0.92, 0)
+      ]);
       const wood = M.boardwalk, metal = new THREE.MeshStandardMaterial({ color: 0x2f3b36, roughness: 0.6, metalness: 0.4 });
       const parts = [[seat, wood], [back, wood], [legs, metal], [bin, metal]].map(([geo, mat]) => new THREE.InstancedMesh(geo, mat, spots.length));
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(LA_U, LA_U, LA_U), up = new THREE.Vector3(0, 1, 0);
       spots.forEach((p, i) => { q.setFromAxisAngle(up, p.r); m4.compose(v.set(p.x, LA_CURB, p.z), q, sc); parts.forEach(m => m.setMatrixAt(i, m4)); });
       parts.forEach(m => { m.castShadow = true; m.receiveShadow = true; W.group.add(m); });
-      // bus shelters (one per long street, mid-block)
+      // fire hydrants (instanced: 1 draw call)
+      if (hydrants.length) {
+        const hydGeo = laMergeGeos([
+          new THREE.CylinderGeometry(0.16, 0.19, 0.68, 10).translate(0, 0.34, 0),
+          new THREE.CylinderGeometry(0.2, 0.2, 0.1, 10).translate(0, 0.68, 0),
+          new THREE.SphereGeometry(0.16, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.73, 0),
+          new THREE.CylinderGeometry(0.06, 0.06, 0.46, 8).rotateZ(Math.PI / 2).translate(0, 0.5, 0)
+        ]);
+        const hydMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35, metalness: 0.35 });
+        const hydMesh = new THREE.InstancedMesh(hydGeo, hydMat, hydrants.length);
+        hydrants.forEach((p, i) => { q.setFromAxisAngle(up, p.r); m4.compose(v.set(p.x, LA_CURB + laGroundLocal(p.x, p.z), p.z), q, sc); hydMesh.setMatrixAt(i, m4); });
+        hydMesh.castShadow = true; hydMesh.receiveShadow = true;
+        W.group.add(hydMesh);
+      }
+      // bus shelters (one per long street, mid-block, with lit ad panel + route pole)
       const g = new THREE.Group();
-      hs.forEach(s => { const x = (s.a + s.b) / 2 + 7, z = s.z + H + SW - 0.6; laBox(g, 3.6, 0.1, 1.4, M.canopy, x, 2.7, z); laBox(g, 3.6, 2.4, 0.06, M.glass, x, 1.4, z + 0.68, { shadow: false }); [-1.7, 1.7].forEach(dx => laBox(g, 0.1, 2.6, 0.1, M.steel, x + dx, 1.4, z + 0.6)); laBox(g, 2.6, 0.08, 0.45, M.steel, x, LA_CURB + 0.55, z + 0.4); const sg = laSignPlane('BUS', 0.8, 0.4, { bg: '#1d4ed8' }); sg.position.set(x + 1.9, 2.4, z - 0.2); g.add(sg); });
+      const adGlow = laPolNightMat(W, { color: 0xe0f2fe, emissive: 0xbae6fd, on: 1.1, day: 0.1 });
+      hs.forEach(s => {
+        const x = (s.a + s.b) / 2 + 7, z = s.z + H + SW - 0.6;
+        laBox(g, 3.8, 0.12, 1.5, M.canopy, x, 2.72, z);
+        laBox(g, 3.6, 2.4, 0.06, M.glass, x, 1.4, z + 0.68, { shadow: false });
+        [-1.7, 1.7].forEach(dx => laBox(g, 0.1, 2.6, 0.1, M.steel, x + dx, 1.4, z + 0.6));
+        laBox(g, 2.6, 0.08, 0.45, M.steel, x, LA_CURB + 0.55, z + 0.4);
+        // lit ad box on the side
+        laBox(g, 0.2, 2.2, 1.35, M.steel, x - 1.75, 1.45, z + 0.05);
+        laBox(g, 0.24, 1.7, 1.0, adGlow, x - 1.75, 1.45, z + 0.05, { shadow: false });
+        // bus stop pole + flag
+        laCyl(g, 0.05, 0.06, 3.3, M.steel, x + 2.2, 1.65, z - 0.2, 8);
+        const sg = laSignPlane('BUS', 0.85, 0.45, { bg: '#1d4ed8' }); sg.position.set(x + 2.2, 2.95, z - 0.14); g.add(sg);
+      });
       laMergeStatic(g);
       W.group.add(g);
     }

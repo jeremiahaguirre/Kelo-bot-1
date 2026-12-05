@@ -85,15 +85,20 @@ function laBuildMotors(W) {
       for (let z = B.z0; z <= B.z1 + 0.01; z += 4.0) laBox(g, 0.2, H, 0.18, M.steel, B.x0, H / 2, Math.min(z, B.z1));
       // offices and reception: white walls with windows, doors on Ocean Avenue
       laBox(g, B.x1 - sx1, H, 0.3, white, (sx1 + B.x1) / 2, H / 2, B.z0 + 0.15);
-      [70, 80, 90].forEach(x => laBox(g, 4, 2.2, 0.05, glass, x, 3.4, B.z0 - 0.02, { shadow: false }));
+      [70, 80, 90].forEach(x => { laBox(g, 4, 2.2, 0.05, glass, x, 3.4, B.z0 - 0.02, { shadow: false }); laBox(g, 4.3, 0.14, 0.14, M.steel, x, 2.25, B.z0 - 0.02); laBox(g, 4.3, 0.14, 0.14, M.steel, x, 4.55, B.z0 - 0.02); });
+      // entrance canopy over the automatic sliding doors
+      laBox(g, 6.4, 0.18, 2.2, blue, 46, 4.9, B.z0 - 1.0);
       laBox(g, 0.3, H, B.z1 - B.z0, white, B.x1, H / 2, (B.z0 + B.z1) / 2);
       laBox(g, sx1 - B.x0, 0.12, B.z1 - B.z0, white, (sx1 + B.x0) / 2, H, (B.z0 + B.z1) / 2);
       const roof = new THREE.Group(); roof.userData.laKeep = true;
       laBox(roof, B.x1 - B.x0 + 0.6, 0.4, B.z1 - B.z0 + 0.6, M.roof, (B.x0 + B.x1) / 2, H + 0.2, (B.z0 + B.z1) / 2);
       laBox(roof, B.x1 - B.x0, 2.0, 0.4, blue, (B.x0 + B.x1) / 2, H + 1.0, B.z0 - 0.15);
+      const ledStrip = laPolNightMat(W, { color: 0x38bdf8, emissive: 0x38bdf8, on: 1.8, day: 0.25 });
+      laBox(roof, B.x1 - B.x0, 0.12, 0.1, ledStrip, (B.x0 + B.x1) / 2, H + 0.05, B.z0 - 0.36, { shadow: false });
+      laPolRooftopUnits(roof, B.x1 - B.x0, B.z1 - B.z0, H + 0.4, { cx: (B.x0 + B.x1) / 2, cz: (B.z0 + B.z1) / 2, count: 3, hatch: true });
       g.add(roof);
-      const name = laSignPlane('PACIFIC MOTORS', 24, 2.0, { bg: '#1e4f8a', fg: '#ffffff', glow: 0.5 }); name.position.set((B.x0 + B.x1) / 2 - 10, H + 1.0, B.z0 - 0.37); name.rotation.y = Math.PI; roof.add(name);
-      const svc = laSignPlane('SERVICE', 7, 1.2, { bg: '#1e4f8a', fg: '#ffffff' }); svc.position.set(B.x1 - 10, H + 1.0, B.z0 - 0.37); svc.rotation.y = Math.PI; roof.add(svc);
+      const name = laPolSignNight(W, 'PACIFIC MOTORS', 24, 2.0, { bg: '#1e4f8a', fg: '#ffffff', on: 1.6, day: 0.3 }); name.position.set((B.x0 + B.x1) / 2 - 10, H + 1.0, B.z0 - 0.37); name.rotation.y = Math.PI; roof.add(name);
+      const svc = laPolSignNight(W, 'SERVICE', 7, 1.2, { bg: '#1e4f8a', fg: '#ffffff', on: 1.4, day: 0.2 }); svc.position.set(B.x1 - 10, H + 1.0, B.z0 - 0.37); svc.rotation.y = Math.PI; roof.add(svc);
       // interior: walls between showroom, offices (two rows with a corridor), restrooms, service reception
       // (the corridor between the two rows of offices runs through both walls)
       [62, 88].forEach(x => [[B.z0 + 0.3, 13.5], [17.5, B.z1]].forEach(([az, bz]) => laBox(g, 0.2, H - 0.4, bz - az, white, x, (H - 0.4) / 2, (az + bz) / 2)));
@@ -126,6 +131,7 @@ function laBuildMotors(W) {
         const cx = S.x0 + (i + 0.5) * bayW;
         laBox(g, bayW - 0.5, 1.8, 0.25, door, cx, HS - 0.9, S.z1);
         for (let k = 0; k < 6; k++) laBox(g, bayW - 0.5, 0.04, 0.27, M.steel, cx, HS - 0.2 - k * 0.28, S.z1, { shadow: false });
+        const bn = laSignPlane(String(i + 1), 1.1, 0.9, { bg: '#1e4f8a', fg: '#ffffff' }); bn.position.set(cx, HS - 0.6, S.z1 + 0.16); g.add(bn);
         laBox(g, bayW - 2.0, 0.02, 0.15, M.yellow, cx, F + 0.01, S.z1 - 0.8, { shadow: false });
         if (i < 4) {
           const lift = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4, metalness: 0.5 });
@@ -140,6 +146,7 @@ function laBuildMotors(W) {
       for (let k = 0; k < 8; k++) laCyl(g, 0.65, 0.65, 0.4, new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 }), 10 + k * 1.3, F + 1.0, S.z0 + 1.2, 14, { rx: Math.PI / 2 });
       const wroof = new THREE.Group(); wroof.userData.laKeep = true;
       laBox(wroof, S.x1 - S.x0 + 0.6, 0.35, S.z1 - S.z0 + 0.6, M.roof, (S.x0 + S.x1) / 2, HS + 0.18, (S.z0 + S.z1) / 2);
+      laPolRooftopUnits(wroof, S.x1 - S.x0, S.z1 - S.z0, HS + 0.35, { cx: (S.x0 + S.x1) / 2, cz: (S.z0 + S.z1) / 2, count: 4 });
       g.add(wroof);
       // Service staging lane (drive-through, east) with parts racks
       laBox(g, 12, 0.08, 50, new THREE.MeshStandardMaterial({ color: 0x8ea2bd, roughness: 0.6 }), 119, 0.12, 26, { shadow: false });
@@ -166,6 +173,16 @@ function laBuildMotors(W) {
       const dl = laSignPlane('DELIVERY · CAR CARRIER UNLOADING', 10, 1.0, { bg: '#334155' }); dl.position.set(114, 3.0, 58); dl.rotation.y = Math.PI; g.add(dl);
       laBox(g, 14, 5.0, 12, new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.6 }), 116, 2.5, d - 8);
       const wb = laSignPlane('WASH BAY / DETAIL', 6, 0.9, { bg: '#1e4f8a' }); wb.position.set(116, 4.2, d - 14.05); wb.rotation.y = Math.PI; g.add(wb);
+      // dealership pylon sign (north-west corner) and inventory lot light poles
+      laCyl(g, 0.18, 0.22, 9.5, M.steel, 4.0, 4.75, 4.0, 8);
+      laBox(g, 6.2, 2.2, 0.5, blue, 5.5, 8.8, 4.0);
+      const pylon = laPolSignNight(W, 'PACIFIC MOTORS', 5.8, 1.8, { bg: '#1e4f8a', fg: '#ffffff', on: 1.8, day: 0.25 });
+      pylon.position.set(5.5, 8.8, 3.72); pylon.rotation.y = Math.PI; g.add(pylon);
+      const lotLamp = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffe2a3, on: 2.2, day: 0.05 });
+      [25, 55, 85].forEach(lx => {
+        laCyl(g, 0.1, 0.14, 7.2, M.steel, lx, 3.6, 58.6, 8);
+        laBox(g, 1.2, 0.18, 0.5, lotLamp, lx, 7.25, 59.0, { shadow: false });
+      });
       // palms round the display lot
       W.palmExtra = (W.palmExtra || []).concat([[2, 2], [2, 26], [28, 2], [16, 29]].map(([x, z]) => ({ x: Fr.x0 + x, z: Fr.z0 + z })));
       laMergeStatic(g);

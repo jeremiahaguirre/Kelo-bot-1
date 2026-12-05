@@ -23,20 +23,37 @@ function laTowerTextures() {
       return laTowerTex;
     }
 
-// A glass tower: a box with a window grid on its sides (lit windows after dark), a crown on top
+// A glass tower: a box with a window grid on its sides (lit windows after dark), mullions, a crown, HVAC & beacon
 function laTower(g, W, x0, x1, z0, z1, h, tint) {
-      const T = laTowerTextures(), w = x1 - x0, d = z1 - z0;
-      const mat = new THREE.MeshStandardMaterial({ color: tint, map: T.map, emissive: 0xffffff, emissiveMap: T.em, emissiveIntensity: 0, roughness: 0.2, metalness: 0.55 });
+      const M = laMaterials(), T = laTowerTextures(), w = x1 - x0, d = z1 - z0;
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      const mat = new THREE.MeshStandardMaterial({ color: tint, map: T.map, emissive: 0xffffff, emissiveMap: T.em, emissiveIntensity: 0, roughness: 0.22, metalness: 0.55 });
       mat.map = T.map.clone(); mat.map.repeat.set(Math.max(1, Math.round(w / 6)), Math.max(1, Math.round(h / 12))); mat.map.needsUpdate = true;
       mat.emissiveMap = T.em.clone(); mat.emissiveMap.repeat.copy(mat.map.repeat); mat.emissiveMap.needsUpdate = true;
       W.nightMats = W.nightMats || [];
-      W.nightMats.push({ mat, on: 0.9, prop: 'emissiveIntensity' });
-      const t = laBox(g, w, h, d, mat, (x0 + x1) / 2, h / 2, (z0 + z1) / 2);
+      W.nightMats.push({ mat, on: 0.95, prop: 'emissiveIntensity' });
+      const t = laBox(g, w, h, d, mat, cx, h / 2, cz);
       t.userData.laKeep = true;
-      laBox(g, w + 0.6, 1.2, d + 0.6, laMaterials().concreteDark, (x0 + x1) / 2, h + 0.6, (z0 + z1) / 2);
-      laBox(g, w * 0.5, 3.0, d * 0.5, laMaterials().steel, (x0 + x1) / 2, h + 2.7, (z0 + z1) / 2);
-      // a stone base with the lobby
-      laBox(g, w + 0.4, 7.5, d + 0.4, new THREE.MeshStandardMaterial({ color: 0xcfc8bb, roughness: 0.8 }), (x0 + x1) / 2, 3.75, (z0 + z1) / 2);
+      // vertical mullion ribs
+      const ribMat = M.steel;
+      for (let i = 1; i < 4; i++) {
+        const rx = x0 + (w * i) / 4;
+        [-1, 1].forEach(sd => laBox(g, 0.25, h - 7.5, 0.22, ribMat, rx, (h + 7.5) / 2, cz + sd * (d / 2 + 0.05), { shadow: false }));
+        const rz = z0 + (d * i) / 4;
+        [-1, 1].forEach(sd => laBox(g, 0.22, h - 7.5, 0.25, ribMat, cx + sd * (w / 2 + 0.05), (h + 7.5) / 2, rz, { shadow: false }));
+      }
+      // stepped crown, rooftop HVAC, and beacon spire
+      laBox(g, w + 0.6, 1.2, d + 0.6, M.concreteDark, cx, h + 0.6, cz);
+      laBox(g, w * 0.5, 3.0, d * 0.5, ribMat, cx, h + 2.7, cz);
+      laPolRooftopUnits(g, w * 0.85, d * 0.85, h + 1.2, { cx, cz, count: 2, ducts: false });
+      laCyl(g, 0.14, 0.24, 6.5, ribMat, cx, h + 7.4, cz, 8);
+      const beacon = laPolNightMat(W, { color: 0x450a0a, emissive: 0xff2020, on: 2.6, day: 0.25 });
+      laCyl(g, 0.24, 0.24, 0.35, beacon, cx, h + 10.8, cz, 8, { shadow: false });
+      // a stone base with the lobby and warm night-lit lobby glazing
+      laBox(g, w + 0.4, 7.5, d + 0.4, new THREE.MeshStandardMaterial({ color: 0xcfc8bb, roughness: 0.8 }), cx, 3.75, cz);
+      const lobbyGlow = laPolNightMat(W, { color: 0x3a4a58, emissive: 0xffdfa0, on: 1.0, day: 0, roughness: 0.15, metalness: 0.3 });
+      laBox(g, w + 0.5, 3.6, d - 3.0, lobbyGlow, cx, 2.5, cz, { shadow: false });
+      laBox(g, w - 3.0, 3.6, d + 0.5, lobbyGlow, cx, 2.5, cz, { shadow: false });
       return t;
     }
 
@@ -59,8 +76,19 @@ function laBuildDowntown(W) {
       for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, r = i ? 4.5 : 0, j = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.22, 1, 8).translate(0, 0.5, 0), jetMat); j.position.set(fc.x + Math.cos(a) * r, 0.65, fc.z + Math.sin(a) * r); jets.add(j); jetList.push(j); }
       g.add(jets);
       W.ticks.push(t => jetList.forEach((j, i) => { j.scale.y = (i ? 2.2 : 5.5) * (0.8 + 0.2 * Math.sin(t * 3 + i)); }));
-      // planters with trees and benches round the plaza
-      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = fc.x + Math.cos(a) * 25, z = fc.z + Math.sin(a) * 25; laBox(g, 4.5, 0.8, 4.5, hedge, x, 0.4, z); laCyl(g, 0.25, 0.32, 4.0, new THREE.MeshStandardMaterial({ color: 0x6b4f3a }), x, 2.8, z, 6); const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(2.8, 0), new THREE.MeshStandardMaterial({ color: 0x5b8a3c, roughness: 1, flatShading: true })); cr.position.set(x, 6.2, z); cr.castShadow = true; g.add(cr); laBox(g, 2.4, 0.5, 0.7, M.boardwalk, x + Math.cos(a) * -3.3, 0.45, z + Math.sin(a) * -3.3, { ry: -a + Math.PI / 2 }); }
+      // planters with trees and benches round the plaza + night-lit plaza bollards
+      const bollardGlow = laPolNightMat(W, { color: 0xfff3d6, emissive: 0xffd28a, on: 2.0, day: 0.05 });
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2, x = fc.x + Math.cos(a) * 25, z = fc.z + Math.sin(a) * 25;
+        laBox(g, 4.5, 0.8, 4.5, hedge, x, 0.4, z);
+        laCyl(g, 0.25, 0.32, 4.0, new THREE.MeshStandardMaterial({ color: 0x6b4f3a }), x, 2.8, z, 6);
+        const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(2.8, 0), new THREE.MeshStandardMaterial({ color: 0x5b8a3c, roughness: 1, flatShading: true }));
+        cr.position.set(x, 6.2, z); cr.castShadow = true; g.add(cr);
+        laBox(g, 2.4, 0.5, 0.7, M.boardwalk, x + Math.cos(a) * -3.3, 0.45, z + Math.sin(a) * -3.3, { ry: -a + Math.PI / 2 });
+        const bx = fc.x + Math.cos(a + 0.39) * 11.5, bz = fc.z + Math.sin(a + 0.39) * 11.5;
+        laCyl(g, 0.14, 0.16, 1.1, M.steel, bx, 0.65, bz, 8);
+        laCyl(g, 0.14, 0.14, 0.22, bollardGlow, bx, 1.25, bz, 8, { shadow: false });
+      }
       // sky bridges between the towers (C-102: the long bridge from tower B down to tower D and across)
       const tb = laLot('towerB'), td = laLot('towerD'), tc = laLot('towerC');
       laBox(g, 4.2, 4.0, td.z0 - tb.z1, M.glass, tb.cx, 26, (tb.z1 + td.z0) / 2, { shadow: false });
@@ -93,9 +121,14 @@ function laBuildBank(g, W, L, front) {
       const fx = L.x0 + 3.5;
       for (let k = 0; k < 6; k++) laCyl(g, 0.45, 0.5, h - 2.4, stone, fx - 1.4, (h - 2.4) / 2 + 1.0, L.z0 + 2.5 + k * (L.d - 5) / 5, 14);
       laBox(g, 2.6, 0.5, L.d - 1, stone, fx - 1.3, h - 1.2, z);
+      laBox(g, L.w - 3.6, 0.55, L.d - 0.5, M.concreteDark, x + 1.5, h + 0.28, z);
+      laPolRooftopUnits(g, L.w - 5, L.d - 3, h + 0.55, { cx: x + 1.5, cz: z, count: 1 });
       for (let i = 0; i < 3; i++) laBox(g, 3.2 - i * 0.8, 0.33, L.d - 2, stone, fx - 1.6 + i * 0.4, 0.17 + i * 0.33, z);
-      const sg = laSignPlane('PACIFIC SAVINGS BANK', 8, 0.9, { bg: '#e7dfd1', fg: '#1f2937', family: 'Georgia, serif' }); sg.position.set(fx - 2.65, h - 1.2, z); sg.rotation.y = -Math.PI / 2; g.add(sg);
+      const sg = laPolSignNight(W, 'PACIFIC SAVINGS BANK', 8, 0.9, { bg: '#e7dfd1', fg: '#1f2937', family: 'Georgia, serif', on: 0.9, day: 0.05 }); sg.position.set(fx - 2.65, h - 1.2, z); sg.rotation.y = -Math.PI / 2; g.add(sg);
       laBox(g, 0.2, 4.2, 3.4, M.dark, fx - 0.1, 3.1, z, { shadow: false });
+      [-2.4, 2.4].forEach(dz => laPolSconce(W, g, fx - 0.15, 3.4, z + dz, -Math.PI / 2));
+      const bankWin = laPolNightMat(W, { color: 0x455a6e, emissive: 0xffe4a8, on: 0.85, day: 0, roughness: 0.15 });
+      [-1, 1].forEach(sd => { for (let k = -1; k <= 1; k++) laBox(g, 3.2, 4.2, 0.12, bankWin, x + 2 + k * 5.2, 6.2, z + sd * (L.d / 2 - 0.45), { shadow: false }); });
       // the ATM: a kiosk on the paving in front of the steps
       const atmZ = z + 5.5, ax = fx - 4.4;
       laBox(g, 0.6, 2.0, 1.1, M.steel, ax, 1.0, atmZ);
@@ -112,7 +145,11 @@ function laBuildCafe(W) {
       laBox(g, L.w - 6, h, L.d - 2, cream, L.cx + 3, h / 2, L.cz);
       laBox(g, 0.12, h - 1.6, L.d - 4, M.glass, L.x0 + 5.9, (h - 1.6) / 2 + 0.3, L.cz, { shadow: false });
       laBox(g, L.w - 5, 0.4, L.d - 1, wood, L.cx + 3, h + 0.2, L.cz);
-      const sg = laSignPlane('CAFÉ SOLANA', 6, 0.9, { bg: '#3b2414', fg: '#fde68a', family: 'Georgia, serif' }); sg.position.set(L.x0 + 5.8, h - 0.9, L.cz); sg.rotation.y = -Math.PI / 2; g.add(sg);
+      laPolRooftopUnits(g, L.w - 7, L.d - 3, h + 0.4, { cx: L.cx + 3, cz: L.cz, count: 1 });
+      const awMat = new THREE.MeshStandardMaterial({ color: 0xb5562e, roughness: 0.8, side: THREE.DoubleSide });
+      laBox(g, 2.2, 0.1, L.d - 4, awMat, L.x0 + 4.9, 4.3, L.cz, { rz: 0.35 });
+      const sg = laPolSignNight(W, 'CAFÉ SOLANA', 6, 0.9, { bg: '#3b2414', fg: '#fde68a', family: 'Georgia, serif', on: 1.3, day: 0.1 }); sg.position.set(L.x0 + 5.8, h - 0.9, L.cz); sg.rotation.y = -Math.PI / 2; g.add(sg);
+      [-L.d / 2 + 2.5, L.d / 2 - 2.5].forEach(dz => laPolSconce(W, g, L.x0 + 5.85, 3.2, L.cz + dz, -Math.PI / 2));
       laCounter(g, L.cx + 4.5, L.cz, 4, 1.0, Math.PI / 2, wood, cream);
       // the patio on its west side
       const tables = [];
@@ -139,7 +176,12 @@ function laBuildStationSurrounds(W) {
       for (let i = 0; i < lv; i++) { laBox(g, gl.w - 1, 0.4, gl.d - 1, M.concrete, gl.cx, i * 4.4 + 0.2, gl.cz); }
       for (let x = gl.x0 + 1; x <= gl.x1 - 1; x += (gl.w - 2) / 2) for (let z = gl.z0 + 1; z <= gl.z1 - 1; z += 8) laBox(g, 0.6, lv * 4.4, 0.6, M.concreteDark, x, lv * 2.2, z);
       [1, 2, 3].forEach(i => laBox(g, gl.w - 1, 0.9, 0.25, M.concreteDark, gl.cx, i * 4.4 + 0.85, gl.z0 + 0.5));
-      const ps = laSignPlane('STATION PARKING', 6, 0.8, { bg: '#1e3a5f' }); ps.position.set(gl.cx, 11.0, gl.z1 + 0.1); g.add(ps);
+      // stair/elevator core + top deck light poles
+      laBox(g, 4.5, lv * 4.4 + 2.5, 5.0, M.concreteDark, gl.x0 + 2.8, (lv * 4.4 + 2.5) / 2, gl.z1 - 3.0);
+      laBox(g, 0.12, lv * 4.4, 3.0, M.glass, gl.x0 + 0.5, (lv * 4.4) / 2, gl.z1 - 3.0, { shadow: false });
+      const gLamp = laPolNightMat(W, { color: 0xfff3d6, emissive: 0xffd28a, on: 2.0, day: 0.05 });
+      [-1, 1].forEach(sd => { laCyl(g, 0.08, 0.1, 4.0, M.steel, gl.cx, lv * 4.4 + 2.0, gl.cz + sd * (gl.d * 0.28), 8); laBox(g, 0.6, 0.16, 0.3, gLamp, gl.cx, lv * 4.4 + 4.05, gl.cz + sd * (gl.d * 0.28), { shadow: false }); });
+      const ps = laPolSignNight(W, 'STATION PARKING', 6, 0.8, { bg: '#1e3a5f', on: 1.0, day: 0.05 }); ps.position.set(gl.cx, 11.0, gl.z1 + 0.1); g.add(ps);
       W.done.stationGarageN = true;
       // the pedestrian bridge: from the downtown south block over Station Street to the hall's upper level
       const by = S(0, 1015).z, bx0 = S(1590, 0).x, bx1 = S(1668, 0).x;
@@ -189,25 +231,37 @@ function laBuildPark(W) {
       // trees on the lawn
       const treeMat = new THREE.MeshStandardMaterial({ color: 0x4e7d35, roughness: 1, flatShading: true }), trunk = new THREE.MeshStandardMaterial({ color: 0x6b4f3a });
       [[58, 38], [66, 46], [120, 26], [128, 34], [170, 42], [46, 84], [136, 84], [166, 58], [12, 58]].forEach(([x, z], i) => { laCyl(g, 0.25, 0.35, 3, trunk, L.x0 + x, 1.5, L.z0 + z, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(2.4 + (i % 3) * 0.4, 0), treeMat); c.position.set(L.x0 + x, 4.4, L.z0 + z); c.castShadow = true; g.add(c); });
-      // comfort station (north-east)
+      // comfort station (north-east) with clerestory roof & sign
       laBox(g, 12, 4.2, 7, new THREE.MeshStandardMaterial({ color: 0xd6b48c, roughness: 0.8 }), L.x0 + 190, 2.1, L.z0 + 10);
-      laBox(g, 12.6, 0.3, 7.6, M.canopy, L.x0 + 190, 4.35, L.z0 + 10);
+      laBox(g, 12.8, 0.35, 7.8, M.canopy, L.x0 + 190, 4.35, L.z0 + 10);
+      laBox(g, 6.0, 0.7, 3.5, M.concreteDark, L.x0 + 190, 4.85, L.z0 + 10);
+      const csSign = laSignPlane('RESTROOMS', 3.4, 0.55, { bg: '#1e293b', fg: '#f8fafc' }); csSign.position.set(L.x0 + 190, 3.6, L.z0 + 13.55); g.add(csSign);
       // the food truck plaza (east, next to Pacific Motors): paved, three trucks, picnic tables
       laBox(g, 34, 0.05, 42, path, L.x0 + 190, 0.19, L.z0 + 62, { shadow: false });
       const trucks = [[0xf97316, 'TACOS'], [0x22c55e, 'GREENS'], [0xec4899, 'CREPES']];
+      const truckWinGlow = laPolNightMat(W, { color: 0x1f2937, emissive: 0xffe4a8, on: 1.4, day: 0.1 });
       W.parkTrucks = [];
       trucks.forEach(([c, n], i) => {
         const x = L.x0 + 202, z = L.z0 + 46 + i * 12, t = new THREE.Group();
-        laBox(t, 6, 3.2, 2.6, new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }), 0, 2.0, 0); laBox(t, 2, 2.2, 2.5, M.white, 3.8, 1.5, 0);
-        laBox(t, 3, 1.1, 0.05, M.dark, -0.5, 2.4, -1.32, { shadow: false });
+        const colMat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 });
+        laBox(t, 6, 3.2, 2.6, colMat, 0, 2.0, 0); laBox(t, 2, 2.2, 2.5, M.white, 3.8, 1.5, 0);
+        laBox(t, 3, 1.1, 0.05, truckWinGlow, -0.5, 2.4, -1.32, { shadow: false });
+        laBox(t, 3.2, 0.1, 1.1, colMat, -0.5, 3.15, -1.75, { rx: 0.35 });
+        laBox(t, 1.2, 0.35, 1.0, M.steel, -0.5, 3.75, 0);
         [-2, 2.6].forEach(dx => laCyl(t, 0.5, 0.5, 2.7, M.dark, dx, 0.5, 0, 12, { rx: Math.PI / 2 }));
-        const sgn = laSignPlane(n, 2.6, 0.6, { bg: '#ffffff', fg: '#' + c.toString(16).padStart(6, '0') }); sgn.position.set(-0.5, 3.3, -1.32); sgn.rotation.y = Math.PI; t.add(sgn);
+        const sgn = laPolSignNight(W, n, 2.6, 0.6, { bg: '#ffffff', fg: '#' + c.toString(16).padStart(6, '0'), on: 1.0, day: 0.1 }); sgn.position.set(-0.5, 3.3, -1.32); sgn.rotation.y = Math.PI; t.add(sgn);
         t.position.set(x, 0, z); t.rotation.y = Math.PI / 2; g.add(t);
         W.parkTrucks.push({ x: x - 2.6, z, name: n });
       });
       for (let i = 0; i < 4; i++) { const x = L.x0 + 180 + (i % 2) * 8, z = L.z0 + 72 + Math.floor(i / 2) * 7; laBox(g, 3, 0.1, 1.2, M.boardwalk, x, 1.0, z); [-1, 1].forEach(s2 => laBox(g, 3, 0.08, 0.4, M.boardwalk, x, 0.55, z + s2 * 1.0)); }
       // benches and lamps along the paths
-      for (let i = 0; i < 6; i++) laBox(g, 2.2, 0.5, 0.6, M.boardwalk, L.x0 + 25 + i * 32, 0.4, L.z0 + 62);
+      const parkLampMat = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffd98e, on: 2.2, day: 0.1 });
+      for (let i = 0; i < 6; i++) {
+        const bx = L.x0 + 25 + i * 32, bz = L.z0 + 62;
+        laBox(g, 2.2, 0.5, 0.6, M.boardwalk, bx, 0.4, bz);
+        laCyl(g, 0.06, 0.09, 3.6, M.steel, bx + 2.0, 1.9, bz - 0.5, 8);
+        const gl = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), parkLampMat); gl.position.set(bx + 2.0, 3.85, bz - 0.5); g.add(gl);
+      }
       laMergeStatic(g);
       W.group.add(g);
       W.done.park = true;

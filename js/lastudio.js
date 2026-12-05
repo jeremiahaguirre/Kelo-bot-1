@@ -45,8 +45,10 @@ function laBuildStudioNorth(W) {
       laBox(g, 0.05, 1.4, 2.2, M.glass, gx + 3.59, 2.6, L.z1, { shadow: false });
       laBox(g, 3.8, 0.25, 3.8, M.canopy, gx + 5.2, 4.3, L.z1);
       const arm = laBox(g, 0.15, 7.5, 0.15, new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 }), gx + 3.0, 4.75, L.z1 + 0.4);
-      const gs = laSignPlane('KELO STUDIOS · SECURITY GATE', 7, 0.8, { bg: '#0f172a', fg: '#fde68a' }); gs.position.set(gx, 6.0, L.z1 + 0.3); g.add(gs);
+      const gs = laPolSignNight(W, 'KELO STUDIOS · SECURITY GATE', 7, 0.8, { bg: '#0f172a', fg: '#fde68a', on: 1.4, day: 0.15 }); gs.position.set(gx, 6.0, L.z1 + 0.3); g.add(gs);
+      laBox(g, 7.2, 0.4, 0.4, M.steel, gx, 6.45, L.z1 + 0.2);
       laBox(g, 0.3, 6.0, 0.3, M.steel, gx - 3.4, 3.0, L.z1 + 0.2); laBox(g, 0.3, 6.0, 0.3, M.steel, gx + 3.4, 3.0, L.z1 + 0.2);
+      [-3.4, 3.4].forEach(dx => laPolSconce(W, g, gx + dx, 4.5, L.z1 + 0.35));
       // the backlot street sets: false fronts round a square, braced from behind
       const fronts = [['SALOON', 0x8b5a2b], ['DINER', 0xef4444], ['HOTEL', 0x6b7280], ['GENERAL STORE', 0x15803d], ['BANK', 0xd6d3d1], ['THEATRE', 0x7c3aed], ['POST OFFICE', 0x1d4ed8], ['BAKERY', 0xf59e0b]];
       const bl = { x0: S(770, 0).x, x1: S(1120, 0).x, z0: S(0, 545).z, z1: S(0, 700).z };
@@ -73,6 +75,7 @@ function laBuildStudioNorth(W) {
         [-0.4, 0, 0.4].forEach(fx => laBox(f, 0.12, 0.12, 2.2, trimM, fx * w, 4.1, 1.15, { rx: 0.55 }));
         laBox(f, w + 0.4, 0.4, 0.5, M.white, 0, h - 0.3, 0.2);
         const sg = laSignPlane(name, Math.min(w - 1, 5.5), 0.8, { bg: '#f8fafc', fg: '#1f2937', family: 'Georgia, serif' }); sg.position.set(0, h - 1.6, 0.16); f.add(sg);
+        laPolSconce(W, f, -w * 0.2 + 1.8, 3.4, 0.14);
         [-w / 3, w / 3].forEach(bx => laBox(f, 0.2, h * 1.05, 0.2, M.boardwalk, bx, h / 2, -h * 0.3, { rx: -0.55 }));
         g.add(f);
       });
@@ -83,8 +86,11 @@ function laBuildStudioNorth(W) {
       const offices = laShopShell(W, { id: 'casting', name: 'Casting & Production Offices', Wd: co.x1 - co.x0, D: 24, H: 8.4, x: (co.x0 + co.x1) / 2, z: co.z1, wall: new THREE.MeshStandardMaterial({ color: 0xe7e2d9, roughness: 0.8 }), inner: new THREE.MeshStandardMaterial({ color: 0xf8f5ef, roughness: 0.9 }), floor: new THREE.MeshStandardMaterial({ color: 0x9a8f80, roughness: 0.6 }) });
       const of = new THREE.Group(), ow = offices.Wd;
       laFrontWall(of, ow, 8.4, [{ x0: -12, x1: -3, y0: 1.0, y1: 4.2, glass: true }, { x0: -1.5, x1: 1.5, y0: 0, y1: 3.6 }], new THREE.MeshStandardMaterial({ color: 0xe7e2d9, roughness: 0.8 }));
-      const os = laSignPlane('CASTING & PRODUCTION', 9, 0.8, { bg: '#0f172a', fg: '#f8fafc' }); os.position.set(0, 6.0, 0.08); of.add(os);
+      const os = laPolSignNight(W, 'CASTING & PRODUCTION', 9, 0.8, { bg: '#0f172a', fg: '#f8fafc', on: 1.2, day: 0.1 }); os.position.set(0, 6.0, 0.08); of.add(os);
+      laBox(of, 4.4, 0.12, 1.6, M.canopy, 0, 3.9, 0.8, { rx: 0.15 });
+      [-2.0, 2.0].forEach(sx => laPolSconce(W, of, sx, 3.2, 0.05));
       offices.g.add(of);
+      laPolRooftopUnits(offices.roof, ow, 24, 8.75, { count: 2, hatch: true });
       const oi = laInteriorGroup(offices.g, offices.F);
       // the casting board (cork, pinned notices) on the lobby's west wall
       laBox(oi, 0.12, 2.0, 4.0, new THREE.MeshStandardMaterial({ color: 0xb08968, roughness: 0.9 }), -ow / 2 + 0.45, 1.8, -4.0);
@@ -105,8 +111,10 @@ function laBuildStudioNorth(W) {
       const costume = laShopShell(W, { id: 'costume', name: 'Costume & Make-up', Wd: cm.x1 - cm.x0, D: 20, H: 8.0, x: (cm.x0 + cm.x1) / 2, z: inZ, wall: new THREE.MeshStandardMaterial({ color: 0xf3d9e6, roughness: 0.8 }), inner: M.white });
       const cf = new THREE.Group(), cw = costume.Wd;
       laFrontWall(cf, cw, 8.0, [{ x0: -1.4, x1: 1.4, y0: 0, y1: 3.4 }, { x0: 3, x1: cw / 2 - 1.5, y0: 1.0, y1: 3.6, glass: true }], new THREE.MeshStandardMaterial({ color: 0xf3d9e6, roughness: 0.8 }));
-      const cs = laSignPlane('COSTUME & MAKE-UP', 7, 0.7, { bg: '#831843', fg: '#fdf2f8' }); cs.position.set(0, 5.8, 0.08); cf.add(cs);
+      const cs = laPolSignNight(W, 'COSTUME & MAKE-UP', 7, 0.7, { bg: '#831843', fg: '#fdf2f8', on: 1.2, day: 0.1 }); cs.position.set(0, 5.8, 0.08); cf.add(cs);
+      [-1.8, 1.8].forEach(sx => laPolSconce(W, cf, sx, 3.1, 0.05));
       costume.g.add(cf);
+      laPolRooftopUnits(costume.roof, cw, 20, 8.35, { count: 1 });
       const ci = laInteriorGroup(costume.g, costume.F);
       // the make-up mirror with its bulbs and the chair in front of it; costume rails
       laBox(ci, 3.0, 1.6, 0.1, M.glass, -4.0, 2.1, -18.9, { shadow: false });
@@ -120,8 +128,9 @@ function laBuildStudioNorth(W) {
       const cam = laShopShell(W, { id: 'grip', name: 'Camera & Grip Equipment', Wd: gx1 - S(1125, 0).x, D: 20, H: 8.0, x: (S(1125, 0).x + gx1) / 2, z: inZ, wall: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }) });
       const kf = new THREE.Group();
       laFrontWall(kf, cam.Wd, 8.0, [{ x0: -3.5, x1: 3.5, y0: 0, y1: 5.4 }], new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }));
-      const ks = laSignPlane('CAMERA & GRIP', 6, 0.7, { bg: '#0f172a', fg: '#fbbf24' }); ks.position.set(0, 6.4, 0.08); kf.add(ks);
+      const ks = laPolSignNight(W, 'CAMERA & GRIP', 6, 0.7, { bg: '#0f172a', fg: '#fbbf24', on: 1.2, day: 0.1 }); ks.position.set(0, 6.4, 0.08); kf.add(ks);
       cam.g.add(kf);
+      laPolRooftopUnits(cam.roof, cam.Wd, 20, 8.35, { count: 1 });
       laMergeStatic(cam.g);
       // equipment yard (light towers, a crane arm, trucks), scenic shop and prop storage
       const ey = S(1005, 492);
@@ -130,6 +139,7 @@ function laBuildStudioNorth(W) {
       [0, 1].forEach(k => { laBox(g, 12.0, 5.2, 4.0, M.white, ey.x - 6 + k * 18, 2.8, ey.z + 6); laBox(g, 3.6, 4.0, 4.0, M.canopy, ey.x + 1.6 + k * 18, 2.2, ey.z + 6); });
       const sc = S(1122, 485);
       laBox(g, 32, 13, 20, new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.6, metalness: 0.3 }), sc.x, 6.5, sc.z);
+      laPolRooftopUnits(g, 32, 20, 13.0, { cx: sc.x, cz: sc.z, count: 2 });
       const sct = laSignPlane('SCENIC SHOP · PROP STORAGE', 12, 1.2, { bg: '#1f2937', fg: '#e5e7eb' }); sct.position.set(sc.x, 11.0, sc.z + 10.05); g.add(sct);
       // staff and cast parking along the lot's west side: painted bays and cars (C-103)
       const pk = { x0: L.x0 + 1.5, x1: L.x0 + 14, z0: L.z0 + 3, z1: S(0, 700).z };
@@ -179,10 +189,23 @@ function laBuildStudioSouth(W) {
         const w = st.x1 - st.x0, d = st.z1 - st.z0, cx = (st.x0 + st.x1) / 2, cz = (st.z0 + st.z1) / 2, H = 20;
         if (st.n === '2') { W.studio.stage = laBuildStageTwo(W, st, H); return; }
         laBox(g, w, H, d, shell, cx, H / 2, cz);
-        const nm = laSignPlane(st.n, 4, 5, { bg: '#d6d3cd', fg: '#1f2937', family: 'Arial Black, Arial, sans-serif' }); nm.position.set(cx, H - 4, st.z0 - 0.02); nm.rotation.y = Math.PI; g.add(nm);
+        laBox(g, w + 0.6, 0.45, d + 0.6, M.concreteDark, cx, H + 0.22, cz);
+        for (let k = -2; k <= 2; k++) [-1, 1].forEach(sd => laBox(g, 0.5, H, 0.45, M.concreteDark, cx + k * (w * 0.2), H / 2, cz + sd * (d / 2 + 0.15)));
+        laPolRooftopUnits(g, w, d, H + 0.45, { cx, cz, count: 3 });
+        const nm = laPolSignNight(W, st.n, 4, 5, { bg: '#d6d3cd', fg: '#1f2937', family: 'Arial Black, Arial, sans-serif', on: 0.8, day: 0.05 }); nm.position.set(cx, H - 4, st.z0 - 0.02); nm.rotation.y = Math.PI; g.add(nm);
         laBox(g, 11, 12, 0.3, M.steel, cx, 6.0, st.z0 - 0.1);
         laBox(g, 2.2, 3.8, 0.2, M.canopy, cx + 8.0, 1.9, st.z0 - 0.1); laCyl(g, 0.18, 0.18, 0.1, new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0.3 }), cx + 8.0, 4.4, st.z0 - 0.2, 10, { rx: Math.PI / 2 });
       });
+      // Classic Hollywood studio water tower west of Stage 1
+      const wt = S(672, 1080);
+      [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]].forEach(([dx, dz]) => laBox(g, 0.35, 16.0, 0.35, M.steel, wt.x + dx, 8.0, wt.z + dz, { rz: -dx * 0.04, rx: dz * 0.04 }));
+      [5.5, 11.0].forEach(hy => laBox(g, 4.4, 0.2, 4.4, M.steel, wt.x, hy, wt.z));
+      laBox(g, 5.0, 0.3, 5.0, M.steel, wt.x, 16.0, wt.z);
+      laCyl(g, 3.2, 3.2, 5.8, M.white, wt.x, 19.0, wt.z, 18);
+      const wtCone = new THREE.Mesh(new THREE.ConeGeometry(3.6, 2.4, 18), M.canopy);
+      wtCone.position.set(wt.x, 23.1, wt.z); wtCone.castShadow = true; g.add(wtCone);
+      const wtSign = laPolSignNight(W, 'KELO STUDIOS', 4.6, 1.0, { bg: '#f1f2f4', fg: '#1e3a5f', on: 1.2, day: 0.1, family: 'Arial Black, Arial, sans-serif' });
+      wtSign.position.set(wt.x, 19.2, wt.z - 3.28); wtSign.rotation.y = Math.PI; g.add(wtSign);
       laMergeStatic(g);
       W.group.add(g);
       W.done.studioSouth = true;
@@ -206,7 +229,9 @@ function laBuildStageTwo(W, st, H) {
       const red = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0.2 });
       const lamp = laCyl(f, 0.22, 0.22, 0.12, red, 7.0, 5.1, 0.12, 12, { rx: Math.PI / 2 });
       lamp.userData.laKeep = true;
+      for (let k = -2; k <= 2; k++) laBox(f, 0.5, H, 0.45, M.concreteDark, k * (w * 0.2), H / 2, -0.15);
       g.add(f);
+      laPolRooftopUnits(sh.roof, w, d, H + 0.35, { count: 3, hatch: true });
       const inner = laInteriorGroup(g, sh.F);
       // lighting grid overhead and lamps hanging from it
       for (let x = -w / 2 + 3; x < w / 2 - 2; x += 4) laBox(inner, 0.15, 0.15, d - 4, M.steel, x, H - 4.0, -d / 2);

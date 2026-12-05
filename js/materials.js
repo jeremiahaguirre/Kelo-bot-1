@@ -610,6 +610,7 @@ const FINISHES = {
   soil:      { roughness: 1, metalness: 0, texture: 'soil', bump: 0.07, smooth: true },
   seed:      { roughness: 0.8, metalness: 0, texture: 'soil', bump: 0.05 },
   gravel:    { roughness: 0.95, metalness: 0, texture: 'gravel', bump: 0.06 },
+  asphalt:   { roughness: 0.92, metalness: 0, texture: 'asphalt', bump: 0.035 },
   printed:   { roughness: 0.48, metalness: 0.02, texture: 'layers', bump: 0.006 },
   nylon:     { roughness: 0.6, metalness: 0, texture: 'weave', bump: 0.01 },
   wicker:    { roughness: 0.9, metalness: 0, texture: 'wicker', bump: 0.05 },
@@ -771,6 +772,12 @@ function finishTexture(kind) {
           ctx.fillStyle = 'rgba(255,255,255,0.25)';
           ctx.fillRect(x - r * 0.4, y - r * 0.5, r * 0.5, r * 0.35);
         }
+      } else if (kind === 'asphalt') {
+        // Fine compacted asphalt aggregate: near-white base so material colour tints it, with mineral flecks
+        ctx.fillStyle = grey(226);
+        ctx.fillRect(0, 0, size, size);
+        blotches(22, 6, 18, 195, 245, 0.35);
+        specks(1600, 145, 255, 1.4);
       } else if (kind === 'layers') {
         // 3D-print layer lines: a fine ridge every few pixels, all the way up
         for (let y = 0; y < size; y += 4) {

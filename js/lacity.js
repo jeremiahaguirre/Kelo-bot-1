@@ -267,6 +267,7 @@ function laPalms(W, spots) {
 
 // Street lights: a slim pole with an arm and a lamp that glows after dark (W.nightMats)
 function laStreetLamps(W, spots) {
+      if (!spots || !spots.length) return;
       const M = laMaterials();
       const pole = new THREE.CylinderGeometry(0.07, 0.1, 6.2, 8).translate(0, 3.1, 0);
       const arm = new THREE.BoxGeometry(1.6, 0.08, 0.08).translate(0.8, 6.1, 0);
@@ -274,15 +275,48 @@ function laStreetLamps(W, spots) {
       const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff2d0, emissive: 0xffd9a0, emissiveIntensity: 0 });
       W.nightMats = W.nightMats || [];
       W.nightMats.push({ mat: lampMat, on: 2.4 });
+
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 64;
+      const ctx = cv.getContext('2d'), grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(255,212,138,1)');
+      grad.addColorStop(0.35, 'rgba(255,194,112,0.46)');
+      grad.addColorStop(0.75, 'rgba(255,178,94,0.1)');
+      grad.addColorStop(1, 'rgba(255,165,80,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 64);
+      const poolTex = new THREE.CanvasTexture(cv);
+
+      const poolGeo = new THREE.PlaneGeometry(5.6, 5.6).rotateX(-Math.PI / 2).translate(1.55, 0, 0);
+      const poolMat = new THREE.MeshBasicMaterial({
+        map: poolTex, transparent: true, opacity: 0, depthWrite: false,
+        blending: THREE.AdditiveBlending, fog: false, toneMapped: false,
+        polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
+      });
+      const haloGeo = new THREE.PlaneGeometry(1.6, 1.6).rotateX(-Math.PI / 2).translate(1.55, 5.93, 0);
+      const haloMat = new THREE.MeshBasicMaterial({
+        map: poolTex, transparent: true, opacity: 0, depthWrite: false,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false
+      });
+      W.nightMats.push({ mat: poolMat, on: 0.34, day: 0, prop: 'opacity' });
+      W.nightMats.push({ mat: haloMat, on: 0.42, day: 0, prop: 'opacity' });
+
       const meshes = [new THREE.InstancedMesh(pole, M.steel, spots.length), new THREE.InstancedMesh(arm, M.steel, spots.length), new THREE.InstancedMesh(head, lampMat, spots.length)];
+      const pools = new THREE.InstancedMesh(poolGeo, poolMat, spots.length);
+      const halos = new THREE.InstancedMesh(haloGeo, haloMat, spots.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
       s.setScalar(LA_U * 1.4);
       spots.forEach((sp, i) => {
+        const gy = laGroundLocal(sp.x, sp.z);
         q.setFromAxisAngle(up, sp.r);
-        m4.compose(v.set(sp.x, LA_CURB + laGroundLocal(sp.x, sp.z), sp.z), q, s);
+        m4.compose(v.set(sp.x, LA_CURB + gy, sp.z), q, s);
         meshes.forEach(m => m.setMatrixAt(i, m4));
+        halos.setMatrixAt(i, m4);
+        m4.compose(v.set(sp.x, gy + 0.08, sp.z), q, s);
+        pools.setMatrixAt(i, m4);
       });
       meshes.forEach(m => { m.castShadow = true; W.group.add(m); });
+      [pools, halos].forEach(m => { m.castShadow = m.receiveShadow = false; m.userData.noShadow = true; W.group.add(m); });
     }
 
 // Paving detail at real size (instanced: one draw call each): sidewalk slab joints every 1.5 m with a kerb line,

@@ -121,42 +121,223 @@ function roadSamples(r, step) {
       });
       return out;
     }
+let roadTexCache = null;
+function roadAsphaltTextures() {
+      if (roadTexCache) return roadTexCache;
+      const size = 256;
+      let seed = 1337;
+      const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      const mk = () => { const c = document.createElement('canvas'); c.width = c.height = size; return [c, c.getContext('2d')]; };
+      const [colC, colG] = mk();
+      const [bmpC, bmpG] = mk();
+      const [rghC, rghG] = mk();
+
+      // Near-white base so vertex colours keep their hue while aggregate grain reads clearly
+      colG.fillStyle = 'rgb(228,228,230)';
+      colG.fillRect(0, 0, size, size);
+      bmpG.fillStyle = 'rgb(128,128,128)';
+      bmpG.fillRect(0, 0, size, size);
+      rghG.fillStyle = 'rgb(232,232,232)';
+      rghG.fillRect(0, 0, size, size);
+
+      // Soft wrapped blotches for subtle asphalt variation
+      for (let i = 0; i < 28; i++) {
+        const x = rnd() * size, y = rnd() * size, r = 8 + rnd() * 20;
+        const v = 205 + Math.floor(rnd() * 40), bv = 112 + Math.floor(rnd() * 32), rv = 212 + Math.floor(rnd() * 36);
+        [-size, 0, size].forEach(ox => [-size, 0, size].forEach(oy => {
+          const g = colG.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+          g.addColorStop(0, `rgba(${v},${v},${v},0.32)`);
+          g.addColorStop(1, `rgba(${v},${v},${v},0)`);
+          colG.fillStyle = g;
+          colG.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+
+          const bg = bmpG.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+          bg.addColorStop(0, `rgba(${bv},${bv},${bv},0.35)`);
+          bg.addColorStop(1, `rgba(${bv},${bv},${bv},0)`);
+          bmpG.fillStyle = bg;
+          bmpG.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+
+          const rg = rghG.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+          rg.addColorStop(0, `rgba(${rv},${rv},${rv},0.3)`);
+          rg.addColorStop(1, `rgba(${rv},${rv},${rv},0)`);
+          rghG.fillStyle = rg;
+          rghG.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+        }));
+      }
+
+      // Fine mineral aggregate grit
+      for (let i = 0; i < 2200; i++) {
+        const x = rnd() * size, y = rnd() * size, s = 0.7 + rnd() * 1.5;
+        const v = 165 + Math.floor(rnd() * 90);
+        colG.fillStyle = `rgb(${v},${v},${v})`;
+        colG.fillRect(x, y, s, s);
+        const bv = 70 + Math.floor(rnd() * 140);
+        bmpG.fillStyle = `rgb(${bv},${bv},${bv})`;
+        bmpG.fillRect(x, y, s, s);
+        const rv = 195 + Math.floor(rnd() * 55);
+        rghG.fillStyle = `rgb(${rv},${rv},${rv})`;
+        rghG.fillRect(x, y, s, s);
+      }
+
+      const setup = (c, isColor) => {
+        const t = new THREE.CanvasTexture(c);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.anisotropy = 4;
+        if (!isColor) t.colorSpace = THREE.NoColorSpace;
+        return t;
+      };
+      roadTexCache = { map: setup(colC, true), bumpMap: setup(bmpC, false), roughnessMap: setup(rghC, false) };
+      return roadTexCache;
+    }
+
+const CURB_ROADS = new Set(['west_road', 'east_road', 'pass_road', 'yard_street', 'hangar_lane', 'north_apron']);
 function buildRoadSurfaces3D() {
       if (roadSurfaceMesh || typeof THREE === 'undefined' || typeof scene === 'undefined') return roadSurfaceMesh;
-      const S = ROAD_SURFACE, pos = [], col = [], idx = [], c = new THREE.Color();
+      const S = ROAD_SURFACE, pos = [], col = [], uv = [], idx = [], c = new THREE.Color();
       const paved = KELO_ROADS.filter(r => r.kind === 'paved');
       const ground = (x, z) => getAnalyticalGroundHeight(x, z);
+      const pushV = (x, y, z, hex) => {
+        c.setHex(hex);
+        pos.push(x, y, z);
+        col.push(c.r, c.g, c.b);
+        uv.push(x * 0.35, z * 0.35);
+      };
       // A strip between two offsets from the centre line (a, b), for samples where keep(p) is true
       const strip = (r, smp, a, b, lift, hex, keep) => {
-        c.setHex(hex);
         let prev = -1;
         smp.forEach((p, i) => {
           if (keep && !keep(p, i)) { prev = -1; return; }
           const base = pos.length / 3;
           [a, b].forEach(o => {
             const x = p.x + p.nx * o, z = p.z + p.nz * o;
-            pos.push(x, ground(x, z) + lift, z); col.push(c.r, c.g, c.b);
+            pushV(x, ground(x, z) + lift, z, hex);
           });
           if (prev >= 0) idx.push(prev, prev + 1, base, prev + 1, base + 1, base);
           prev = base;
         });
       };
+      const addQuad = (x0, z0, x1, z1, x2, z2, x3, z3, lift, hex) => {
+        const base = pos.length / 3;
+        pushV(x0, ground(x0, z0) + lift, z0, hex);
+        pushV(x1, ground(x1, z1) + lift, z1, hex);
+        pushV(x2, ground(x2, z2) + lift, z2, hex);
+        pushV(x3, ground(x3, z3) + lift, z3, hex);
+        idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      };
       const inOther = (r, x, z, pad = 0) => paved.some(o => o !== r && roadCentreDistance(o, x, z) < o.w / 2 + pad);
+      const junctionRoads = KELO_ROADS.filter(o => o.kind === 'paved' || o.id === 'main_street' || o.id === 'workshop_road');
+      const inAnyJunction = (r, x, z, pad = 0) => junctionRoads.some(o => o !== r && roadCentreDistance(o, x, z) < o.w / 2 + pad);
+
       paved.forEach((r, ri) => {
         const smp = roadSamples(r, S.step), h = r.w / 2, mat = S.lift.mat + ri * 0.004;
         strip(r, smp, -h - S.shoulder, h + S.shoulder, S.lift.shoulder, 0x9a8f7c);
         strip(r, smp, -h, h, mat, 0x3b3c3f);
         const clear = p => !inOther(r, p.x, p.z, 0.4);
+
+        // Subtle tyre wear bands in both lanes
+        [-h * 0.5, h * 0.5].forEach(lc => {
+          [-0.44, 0.44].forEach(tw => {
+            strip(r, smp, lc + tw - 0.22, lc + tw + 0.22, mat + 0.002, 0x303135, clear);
+          });
+        });
+
+        // White edge lines & dashed yellow centre line
         [-1, 1].forEach(sd => strip(r, smp, Math.min(sd * (h - S.edgeIn), sd * (h - S.edgeIn - S.edgeW)), Math.max(sd * (h - S.edgeIn), sd * (h - S.edgeIn - S.edgeW)), S.lift.line, 0xe8e6df, (p) => clear({ x: p.x + p.nx * sd * h, z: p.z + p.nz * sd * h }) && clear(p)));
         strip(r, smp, -S.centreW / 2, S.centreW / 2, S.lift.line, 0xe0b532, (p, i) => clear(p) && (p.s % (S.dash[0] + S.dash[1])) < S.dash[0]);
+
+        // Raised concrete curbs on town & yard paved streets
+        if (CURB_ROADS.has(r.id)) {
+          const curbClear = p => !inAnyJunction(r, p.x, p.z, 0.6);
+          [-1, 1].forEach(sd => {
+            const inner = sd * (h + 0.02), outer = sd * (h + 0.24);
+            const a = Math.min(inner, outer), b = Math.max(inner, outer);
+            const curbSideClear = p => curbClear({ x: p.x + p.nx * sd * h, z: p.z + p.nz * sd * h }) && curbClear(p);
+            strip(r, smp, a, b, mat + 0.13, 0xa29d94, curbSideClear);
+            // Vertical curb face facing the road
+            let prev = -1;
+            smp.forEach(p => {
+              if (!curbSideClear(p)) { prev = -1; return; }
+              const base = pos.length / 3;
+              const x = p.x + p.nx * inner, z = p.z + p.nz * inner, y = ground(x, z) + mat;
+              pushV(x, y, z, 0x7d7971);
+              pushV(x, y + 0.13, z, 0x9b968d);
+              if (prev >= 0) {
+                if (sd > 0) idx.push(prev, base, base + 1, prev, base + 1, prev + 1);
+                else idx.push(prev, prev + 1, base + 1, prev, base + 1, base);
+              }
+              prev = base;
+            });
+          });
+        }
+
+        // Crosswalks and stop bars at town & yard intersections
+        junctionRoads.forEach(o => {
+          if (o === r) return;
+          const hits = [];
+          let start = -1;
+          smp.forEach((p, i) => {
+            const hit = roadCentreDistance(o, p.x, p.z) < o.w / 2 + 0.6;
+            if (hit && start < 0) start = i;
+            if (!hit && start >= 0) { hits.push([start, i - 1]); start = -1; }
+          });
+          if (start >= 0) hits.push([start, smp.length - 1]);
+
+          hits.forEach(([i0, i1]) => {
+            const approaches = [];
+            if (i0 >= 3) approaches.push({ idx: Math.max(1, i0 - 2), dir: -1 });
+            if (i1 <= smp.length - 4) approaches.push({ idx: Math.min(smp.length - 2, i1 + 2), dir: 1 });
+            approaches.forEach(ap => {
+              const p = smp[ap.idx];
+              if (inAnyJunction(r, p.x, p.z, 0.25)) return;
+              // Tangent along road away from intersection
+              const tx = p.nz * ap.dir, tz = -p.nx * ap.dir;
+              const cwLen = 1.35, cwW = 0.36, cwStep = 0.78;
+              const cx = p.x + tx * (cwLen * 0.5 + 0.2), cz = p.z + tz * (cwLen * 0.5 + 0.2);
+              for (let off = -h + 0.55; off <= h - 0.55; off += cwStep) {
+                const bx = cx + p.nx * off, bz = cz + p.nz * off;
+                addQuad(
+                  bx - p.nx * (cwW * 0.5) - tx * (cwLen * 0.5), bz - p.nz * (cwW * 0.5) - tz * (cwLen * 0.5),
+                  bx + p.nx * (cwW * 0.5) - tx * (cwLen * 0.5), bz + p.nz * (cwW * 0.5) - tz * (cwLen * 0.5),
+                  bx + p.nx * (cwW * 0.5) + tx * (cwLen * 0.5), bz + p.nz * (cwW * 0.5) + tz * (cwLen * 0.5),
+                  bx - p.nx * (cwW * 0.5) + tx * (cwLen * 0.5), bz - p.nz * (cwW * 0.5) + tz * (cwLen * 0.5),
+                  S.lift.line + 0.003, 0xefede6
+                );
+              }
+              // Stop bar just behind the crosswalk
+              const sx = p.x + tx * (cwLen + 1.15), sz = p.z + tz * (cwLen + 1.15);
+              const sbT = 0.34, sbA = -h + 0.35, sbB = h - 0.35;
+              addQuad(
+                sx + p.nx * sbA - tx * (sbT * 0.5), sz + p.nz * sbA - tz * (sbT * 0.5),
+                sx + p.nx * sbB - tx * (sbT * 0.5), sz + p.nz * sbB - tz * (sbT * 0.5),
+                sx + p.nx * sbB + tx * (sbT * 0.5), sz + p.nz * sbB + tz * (sbT * 0.5),
+                sx + p.nx * sbA + tx * (sbT * 0.5), sz + p.nz * sbA + tz * (sbT * 0.5),
+                S.lift.line + 0.003, 0xe8e6df
+              );
+            });
+          });
+        });
       });
+
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       geo.setIndex(idx);
       geo.computeVertexNormals();
       geo.computeBoundingSphere();
-      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      const tex = roadAsphaltTextures();
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        map: tex.map,
+        bumpMap: tex.bumpMap,
+        bumpScale: 0.028,
+        roughnessMap: tex.roughnessMap,
+        roughness: 0.95,
+        metalness: 0,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
+      }));
       m.name = 'roadSurfaces';
       m.receiveShadow = true;
       m.userData.castLocked = true;   // (flat on the ground: its shadow would only fall on itself)
@@ -165,3 +346,203 @@ function buildRoadSurfaces3D() {
       roadSurfaceMesh = m;
       return m;
     }
+
+// --- Valley street lights (instanced poles/bulbs, pools, cones, pooled PointLights) ------------------
+const VALLEY_LIGHT_ROADS = new Set(['main_street', 'shore_promenade', 'workshop_road', 'yard_street', 'pass_road']);
+let valleyStreetLights = null;
+
+function valleyMergeGeos(geos) {
+      const parts = geos.map(g => (g.index ? g.toNonIndexed() : g));
+      parts.forEach(g => { if (!g.attributes.normal) g.computeVertexNormals(); });
+      const out = new THREE.BufferGeometry();
+      ['position', 'normal'].forEach(n => {
+        const len = parts.reduce((s, g) => s + g.attributes[n].array.length, 0);
+        const arr = new Float32Array(len);
+        let o = 0;
+        parts.forEach(g => { arr.set(g.attributes[n].array, o); o += g.attributes[n].array.length; });
+        out.setAttribute(n, new THREE.BufferAttribute(arr, parts[0].attributes[n].itemSize));
+      });
+      parts.forEach(g => g.dispose());
+      return out;
+    }
+
+function buildValleyStreetLights3D() {
+      if (valleyStreetLights || typeof THREE === 'undefined' || typeof scene === 'undefined') return valleyStreetLights;
+      const ground = (x, z) => (typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(x, z) : getAnalyticalGroundHeight(x, z));
+      const spots = [];
+      const spacingFor = id => (id === 'main_street' || id === 'shore_promenade' ? 14 : id === 'workshop_road' ? 20 : 22);
+
+      KELO_ROADS.forEach(r => {
+        if (!VALLEY_LIGHT_ROADS.has(r.id)) return;
+        const step = spacingFor(r.id);
+        const smp = roadSamples(r, 2.0);
+        if (!smp.length) return;
+        const totalS = smp[smp.length - 1].s;
+        let nextS = step * 0.4;
+        let sideFlip = 0;
+        for (let i = 0; i < smp.length; i++) {
+          const p = smp[i];
+          if (p.s < nextS || p.s > totalS - 2.5) continue;
+          nextS = p.s + step;
+          // Keep shore_promenade lamps on the landward (north) side away from the lake
+          const sd = r.id === 'shore_promenade' ? -1 : (sideFlip++ % 2 === 0 ? -1 : 1);
+          const off = r.w / 2 + 0.75;
+          const x = p.x + p.nx * sd * off, z = p.z + p.nz * sd * off;
+          if (typeof SITE !== 'undefined' && SITE.lake && z > SITE.lake.shoreZ - 0.5) continue;
+          if (KELO_ROADS.some(o => o !== r && roadCentreDistance(o, x, z) < o.w / 2 + 1.1)) continue;
+          if (spots.some(sp => Math.hypot(sp.x - x, sp.z - z) < 9.5)) continue;
+          // Inward direction toward road centre
+          const dx = -p.nx * sd, dz = -p.nz * sd;
+          const yaw = Math.atan2(-dz, dx);
+          const gy = ground(x, z);
+          const lx = x + dx * 1.08, lz = z + dz * 1.08;
+          const lgy = ground(lx, lz);
+          spots.push({ x, y: gy, z, yaw, lx, lgy, lz });
+        }
+      });
+
+      if (!spots.length) return null;
+
+      const group = new THREE.Group();
+      group.name = 'valleyStreetLights';
+
+      // Pole + collar + arm + hood merged into 1 instanced draw call
+      const poleGeo = valleyMergeGeos([
+        new THREE.CylinderGeometry(0.11, 0.14, 0.26, 8).translate(0, 0.13, 0),
+        new THREE.CylinderGeometry(0.055, 0.08, 4.4, 8).translate(0, 2.2, 0),
+        new THREE.BoxGeometry(1.15, 0.06, 0.06).translate(0.55, 4.35, 0),
+        new THREE.BoxGeometry(0.46, 0.08, 0.24).translate(1.08, 4.34, 0)
+      ]);
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x3b424c, roughness: 0.48, metalness: 0.72 });
+      const poleMesh = new THREE.InstancedMesh(poleGeo, poleMat, spots.length);
+      poleMesh.castShadow = true;
+      poleMesh.receiveShadow = true;
+
+      const bulbGeo = new THREE.BoxGeometry(0.36, 0.05, 0.18).translate(1.08, 4.28, 0);
+      const bulbMat = new THREE.MeshStandardMaterial({ color: 0xffe8b8, emissive: 0xffc978, emissiveIntensity: 0, roughness: 0.3 });
+      const bulbMesh = new THREE.InstancedMesh(bulbGeo, bulbMat, spots.length);
+      bulbMesh.userData.noShadow = true;
+
+      // Ground light-pool decals
+      const poolCv = document.createElement('canvas');
+      poolCv.width = poolCv.height = 64;
+      const pCtx = poolCv.getContext('2d');
+      const pGrad = pCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      pGrad.addColorStop(0, 'rgba(255,205,125,1)');
+      pGrad.addColorStop(0.35, 'rgba(255,188,105,0.48)');
+      pGrad.addColorStop(0.75, 'rgba(255,175,90,0.1)');
+      pGrad.addColorStop(1, 'rgba(255,165,80,0)');
+      pCtx.fillStyle = pGrad;
+      pCtx.fillRect(0, 0, 64, 64);
+      const poolGeo = new THREE.PlaneGeometry(5.8, 5.8).rotateX(-Math.PI / 2);
+      const poolMat = new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(poolCv),
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        fog: false,
+        toneMapped: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3
+      });
+      const poolMesh = new THREE.InstancedMesh(poolGeo, poolMat, spots.length);
+      poolMesh.userData.noShadow = true;
+      poolMesh.castShadow = poolMesh.receiveShadow = false;
+      poolMesh.visible = false;
+
+      // Subtle volumetric light cones
+      const coneCv = document.createElement('canvas');
+      coneCv.width = 16; coneCv.height = 64;
+      const cCtx = coneCv.getContext('2d');
+      const cGrad = cCtx.createLinearGradient(0, 0, 0, 64);
+      cGrad.addColorStop(0, 'rgba(255,216,150,0.85)');
+      cGrad.addColorStop(0.45, 'rgba(255,198,120,0.28)');
+      cGrad.addColorStop(1, 'rgba(255,180,100,0)');
+      cCtx.fillStyle = cGrad;
+      cCtx.fillRect(0, 0, 16, 64);
+      const coneGeo = new THREE.CylinderGeometry(0.16, 2.0, 4.15, 12, 1, true).translate(1.08, 2.18, 0);
+      const coneMat = new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(coneCv),
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        fog: false,
+        toneMapped: false
+      });
+      const coneMesh = new THREE.InstancedMesh(coneGeo, coneMat, spots.length);
+      coneMesh.userData.noShadow = true;
+      coneMesh.castShadow = coneMesh.receiveShadow = false;
+      coneMesh.visible = false;
+
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+      spots.forEach((sp, i) => {
+        q.setFromAxisAngle(up, sp.yaw);
+        m4.compose(v.set(sp.x, sp.y, sp.z), q, s);
+        poleMesh.setMatrixAt(i, m4);
+        bulbMesh.setMatrixAt(i, m4);
+        coneMesh.setMatrixAt(i, m4);
+        m4.compose(v.set(sp.lx, sp.lgy + 0.06, sp.lz), q, s);
+        poolMesh.setMatrixAt(i, m4);
+      });
+      group.add(poleMesh, bulbMesh, poolMesh, coneMesh);
+
+      // Pooled THREE.PointLights for the camera-nearest lamps
+      const lampCfg = (typeof KELO_LIGHTING !== 'undefined' && KELO_LIGHTING.lamps && KELO_LIGHTING.lamps.streetLamp)
+        ? KELO_LIGHTING.lamps.streetLamp
+        : { intensity: 5, distance: 6, decay: 1 };
+      const poolLights = [];
+      for (let i = 0; i < 6; i++) {
+        const pl = new THREE.PointLight(0xffcf88, 0, lampCfg.distance, lampCfg.decay);
+        pl.visible = false;
+        group.add(pl);
+        poolLights.push(pl);
+      }
+
+      scene.add(group);
+      valleyStreetLights = { group, spots, bulbMat, poolMat, poolMesh, coneMat, coneMesh, poolLights, lampCfg };
+      return valleyStreetLights;
+    }
+
+function updateValleyStreetLights() {
+      if (!valleyStreetLights) return;
+      const L = valleyStreetLights;
+      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
+      const glow = Math.max(0, Math.min(1, (dark - 0.15) / 0.55));
+
+      L.bulbMat.emissiveIntensity = glow * 2.6;
+      L.poolMat.opacity = glow * 0.28;
+      L.poolMesh.visible = glow > 0.01;
+      L.coneMat.opacity = glow * 0.09;
+      L.coneMesh.visible = glow > 0.01;
+
+      if (glow <= 0.01 || typeof camera === 'undefined' || !camera) {
+        for (let i = 0; i < L.poolLights.length; i++) {
+          L.poolLights[i].intensity = 0;
+          L.poolLights[i].visible = false;
+        }
+        return;
+      }
+
+      const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+      const ranked = L.spots.map((sp, i) => {
+        const dx = sp.lx - cx, dy = (sp.lgy + 3.6) - cy, dz = sp.lz - cz;
+        return { i, d2: dx * dx + dy * dy + dz * dz };
+      });
+      ranked.sort((a, b) => a.d2 - b.d2);
+
+      for (let i = 0; i < L.poolLights.length; i++) {
+        const pl = L.poolLights[i];
+        if (i >= ranked.length) { pl.intensity = 0; pl.visible = false; continue; }
+        const r = ranked[i];
+        const fade = Math.max(0, 1 - Math.max(0, Math.sqrt(r.d2) - 55) / 30);
+        const sp = L.spots[r.i];
+        pl.position.set(sp.lx, sp.lgy + 3.6, sp.lz);
+        pl.intensity = L.lampCfg.intensity * glow * fade;
+        pl.visible = pl.intensity > 0.02;
+      }
+    }
+

@@ -366,8 +366,9 @@ function wsExteriorDetail(g, o) {
       }
       (o.lamps || []).forEach(([side, u, y]) => {
         const [nx, nz] = face[side], [x, z] = at(side, u, 0.24);
-        mmBox(g, nx ? 0.25 : 0.4, 0.22, nx ? 0.4 : 0.25, 'dark', x, y, z);
-        mmBox(g, nx ? 0.18 : 0.32, 0.03, nx ? 0.32 : 0.18, wsOutdoorLamp, x + nx * 0.02, y - 0.02, z + nz * 0.02);
+        const K = typeof bldKit === 'function' ? bldKit() : null;
+        mmBox(g, nx ? 0.25 : 0.4, 0.22, nx ? 0.4 : 0.25, K ? K.darkMetal : 'dark', x, y, z);
+        mmBox(g, nx ? 0.18 : 0.32, 0.03, nx ? 0.32 : 0.18, K ? K.bulb : wsOutdoorLamp, x + nx * 0.02, y - 0.02, z + nz * 0.02);
       });
     }
 
@@ -499,6 +500,8 @@ function buildWorkshop3D() {
         mmBox(g, d.w + 0.4, 0.6, 0.5, trim, 0, d.h, -0.15);
         [-1, 1].forEach(s => {
           mmBox(g, 0.12, d.h, 0.18, steel, s * (d.w / 2 + 0.06), 0, 0);
+          mmBox(g, 0.14, 1.5, 0.2, mmMat('hazard'), s * (d.w / 2 + 0.06), 0, 0.02);
+          mmBox(g, 0.22, 0.012, 0.9, mmMat('hazard'), s * (d.w / 2 + 0.22), 0.01, 0.55);
           mmCyl(g, 0.12, 1.0, yellow, s * (d.w / 2 + 0.45), 0.5, 1.0);
           mmCyl(g, 0.13, 0.06, mmMat('dark'), s * (d.w / 2 + 0.45), 0.86, 1.0);
         });
@@ -525,12 +528,25 @@ function buildWorkshop3D() {
       wsFrontFade.push(sub);
       const packMat = mmGlow('window');
       packMat.emissive.setHex(0xfff4d6);
+      const wsK = typeof bldKit === 'function' ? bldKit() : null;
       [-5.95, 0.3, 5.85].forEach(x => {
-        const lamp = mmBox(wsGroup, 0.4, 0.22, 0.25, mmMat('dark'), x, 5.6, hz + 0.18);
-        const lens = mmBox(wsGroup, 0.32, 0.03, 0.18, packMat, x, 5.58, hz + 0.2);
-        if (x === 0.3) wsLights.push({ mesh: lens, outdoor: true });
-        wsFrontFade.push(lamp);
+        const lamp = mmBox(wsGroup, 0.4, 0.22, 0.25, wsK ? wsK.darkMetal : mmMat('dark'), x, 5.6, hz + 0.18);
+        const lens = mmBox(wsGroup, 0.32, 0.03, 0.18, wsK ? wsK.bulb : packMat, x, 5.58, hz + 0.2);
+        if (x === 0.3 && !wsK) wsLights.push({ mesh: lens, outdoor: true });
+        wsFrontFade.push(lamp, lens);
       });
+      // Dusk-lit industrial sconces flanking the staff entrance
+      [-0.75, 1.35].forEach(x => {
+        const sc = mmBox(wsGroup, 0.1, 0.22, 0.14, wsK ? wsK.darkMetal : mmMat('dark'), x, 2.35, hz + 0.1);
+        const sb = mmBox(wsGroup, 0.14, 0.14, 0.14, wsK ? wsK.bulb : packMat, x, 2.22, hz + 0.16);
+        wsFrontFade.push(sc, sb);
+      });
+      // Exterior galvanized fume/dust exhaust duct on the east wall
+      const ductMat = wsK ? wsK.gutter : steel;
+      const strapMat = wsK ? wsK.darkMetal : trim;
+      mmBox(wsGroup, 0.65, 1.1, 0.85, strapMat, hx + 0.35, 1.6, -1.8);
+      mmBox(wsGroup, 0.36, WS_EAVE - 2.7, 0.36, ductMat, hx + 0.25, 2.7, -1.8);
+      [4.5, 8.5, 12.5, 16.5].forEach(y => mmBox(wsGroup, 0.42, 0.08, 0.44, strapMat, hx + 0.23, y, -1.8));
       [[-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]].forEach(([x, z]) => mmBox(wsGroup, 0.14, WS_EAVE, 0.14, trim, x + Math.sign(x) * 0.1, 0, z + Math.sign(z) * 0.1));
 
       // (the front fades during a trip, the north wing covers the back below 5.8 and the hangar the
@@ -555,6 +571,14 @@ function buildWorkshop3D() {
       });
       const ridge = mmBox(wsGroup, W * 0.8, 0.25, 0.5, roofMat, 0, WS_EAVE + 1.1, 0);
       if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(ridge);
+      // Roof exhaust turbine vents (hidden cleanly with cutawayRoofMeshes)
+      [-4.2, 4.2].forEach(vx => {
+        const vGroup = mmGroup(wsGroup, vx, WS_EAVE + 0.82, -2.2);
+        mmBox(vGroup, 0.72, 0.35, 0.72, ductMat, 0, 0, 0);
+        mmCyl(vGroup, 0.32, 0.38, ductMat, 0, 0.52, 0);
+        mmCyl(vGroup, 0.42, 0.1, strapMat, 0, 0.74, 0);
+        if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(vGroup);
+      });
       if (typeof dressBuilding === 'function') dressBuilding(wsGroup, [[roofMat, 'metalroof', 1.2], [plinth, 'stone', 2]]);
 
       // Structure inside: steel columns along the walls and roof trusses
@@ -1006,7 +1030,8 @@ function buildWorkshopHangar3D() {
       wsWallWithOpenings(top, 'x', hz, -hx, hx, 1.5, t, band, [], 1.28);
       wsWallWithOpenings(top, 'x', -hz, -hx, hx, 1.5, t, band, [], 1.28);
       [-hx, hx].forEach(x => wsWallWithOpenings(top, 'z', x, -hz, hz, 1.5, t, band, [], 1.28));
-      const glass = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.38 });
+      const glass = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.38, emissive: 0xffd28c, emissiveIntensity: 0 });
+      wsWindowGlass.push(glass);
       mmBox(g, H.w - 3, 1.4, 0.04, glass, 0, 6.6, -hz);
       [-hx, hx].forEach(x => mmBox(g, 0.04, 1.4, H.d - 3, glass, x, 6.6, 0));
       // The door: header, guide rails, the rolled-up curtain and yellow bollards
@@ -1016,6 +1041,7 @@ function buildWorkshopHangar3D() {
       g.add(curtain);
       [-1, 1].forEach(s => {
         mmBox(g, 0.16, H.door.h, 0.2, 'steel', s * (H.door.w / 2 + 0.08), 0, hz);
+        mmBox(g, 0.18, 1.8, 0.22, mmMat('hazard'), s * (H.door.w / 2 + 0.08), 0, hz + 0.02);
         mmCyl(g, 0.13, 1.0, yellow, s * (H.door.w / 2 + 0.6), 0.5, hz + 0.9);
       });
       const sign = makeSignMesh('HANGAR & ASSEMBLY', { bg: '#1e3a5f', fg: '#f8fafc', width: 6.4, height: 0.8 });
@@ -1038,6 +1064,14 @@ function buildWorkshopHangar3D() {
         roof.rotation.x = s * pitch;
         g.add(roof);
         if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(roof);
+      });
+      const hK = typeof bldKit === 'function' ? bldKit() : null;
+      [-5.5, 5.5].forEach(vx => {
+        const hv = mmGroup(g, vx, H.h + 0.72, -1.6);
+        mmBox(hv, 0.76, 0.35, 0.76, hK ? hK.gutter : mmMat('steel'), 0, 0, 0);
+        mmCyl(hv, 0.34, 0.36, hK ? hK.gutter : mmMat('steel'), 0, 0.52, 0);
+        mmCyl(hv, 0.44, 0.1, hK ? hK.darkMetal : navy, 0, 0.72, 0);
+        if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(hv);
       });
       for (let x = -hx + 0.3; x <= hx - 0.2; x += H.w / 6) {
         [-hz + 0.2, hz - 0.2].forEach(z => { if (Math.abs(x) > H.door.w / 2 + 0.2 || z < 0) mmBox(g, 0.24, H.h - 0.1, 0.24, navy, x, 0, z); });
@@ -1354,10 +1388,11 @@ function workshopShowUpstairs(on) {
 function wsUpdateLighting() {
       if (!wsGroup) return;
       const night = typeof worldNow === 'function' ? worldNow().isNight || worldNow().hour < 7 || worldNow().hour > 19 : false;
+      const duskDark = typeof skyDarkness === 'function' ? skyDarkness() : (night ? 1 : 0);
       const near = camera && camera.position.distanceTo(wsGroup.position) < 45;
       const on = near || night || workshopTrip.active;
-      wsLights.forEach(l => { l.mesh.material.emissiveIntensity = l.outdoor ? (night ? 1.6 : 0.1) : (on ? 1.4 : 0.2); });
-      wsWindowGlass.forEach(m => { m.emissiveIntensity = night ? 0.35 : 0; });
+      wsLights.forEach(l => { l.mesh.material.emissiveIntensity = l.outdoor ? (night ? 1.6 : 0.1 + 1.4 * duskDark) : (on ? 1.4 : 0.2); });
+      wsWindowGlass.forEach(m => { m.emissiveIntensity = 0.78 * duskDark; });
     }
 
 // The platform at height y above floor 1's top (0 = down, WS_F2 - WS_F1 = up)

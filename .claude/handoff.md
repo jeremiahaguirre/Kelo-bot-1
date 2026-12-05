@@ -1,6 +1,6 @@
 # Kelo-bot-1 handoff
 
-## Recent Architecture & Feature Updates (2026-12-05, PRs #31–#40 on `main`)
+## Recent Architecture & Feature Updates (2026-12-05, PRs #31–#43 on `main`)
 - **Menu UI & Mobile Browser (`PR #31`):** `#sideMenu` redesigned with glassmorphic dark-slate styling and segmented 7-tab dock (`index.html`, `css/style.css`, `js/menuui.js`). Mobile `< 640px` uses `viewport-fit=cover`, `100dvh`/`--vvh` `visualViewport` height & `html.kb-open` keyboard tracking (`js/main.js`, `js/talk.js`, `js/explore.js`), `>= 44px` touch targets, and regex viewport matching in `scripts/build-web.mjs`.
 - **Hands IK & Windows Updater (`PR #31`):** `js/kelo-ik.js` (`keloApplyReach`), `js/kelo-clips.js`, `js/basements.js`, `js/animations.js`, `js/scene.js` use per-hand damped reach weights and `keloBody`-space clamping with zero per-frame allocations. `desktop/shell-updater.js`, `desktop/content.js`, `desktop/main.js`, `js/desktopupdate.js` hardened (deduped checks, ready-state preservation, atomic JSON writes, error surfacing) with `tests/updater.test.js`.
 - **Skating (`PR #32`):** `buildKeloSkateBoots` / `setKeloSkates` in `js/kelo-body.js` attach ice/inline skates to `keloLeftFoot`/`keloRightFoot`; `walkOnIce` (`js/weather.js`) laces up at `iceShoreSpot()` and unlaces on return; `KELO_SKATE_GAIT` (`js/motion.js`) + `keloSkatePose` (`js/animations.js`) drive push-and-glide momentum and turn banking.
@@ -9,6 +9,7 @@
 - **Self-Coding (`PR #36`):** `codeAnUpgrade` (`js/upgrades.js`) always installs and builds self-coded upgrades into `state.worldUpgrades` immediately; `UPGRADE_TEMPLATES` expanded to 12 blueprints, `MAX_WORLD_UPGRADES` raised to 24 (`tests/upgrades.test.js` updated).
 - **Swimming (`PR #37`):** `keloSwimState()` (`js/pastimes.js`), `KELO_SWIM_GAIT` (`js/motion.js`), `keloSwimPose()` (`js/animations.js` — freestyle crawl, treading water, back-float lesson), leg-IK skip (`js/kelo-ik.js`), and dual surface ripples.
 - **Graphics, EyeCam & Vehicles (`PR #39`, `PR #40`):** Pre-allocated rain/ice `THREE.Color`s (`js/weather.js`), level EyeCam swimming horizon + `_eyeFwd` reuse (`js/eyecam.js`), skipped idle SSR pass (`js/look.js`), 2-wheeler front-wheel steering + boat turn heel + helicopter pitch/flare/bank + balloon wind sway (`js/vehicles.js`).
+- **LA Acting Studio, Costumes & Museum Films (`PR #42`, `PR #43`):** `LA_ROLES` (`js/lastudio.js`) expanded to 8 gigs (`noir`, `vault`, `roxy`, `forest`) with 3 scripts/actions (`KELO_ACTS`) and 2 costume/makeup looks per role (`laPickGig`); `laSetStageCostume` & `laWearableMesh` (`js/lashops.js`) apply real 3D makeup & costumes in `laMakeup` -> `laShoot` and restore Kelo's wardrobe afterward; Stage 2 has Fresnel lights/beams/`SpotLight`s, dolly track + cinema cameras, boom, and 3D clapperboard; `js/laclip.js` replays saved costumes, actions, and walk limb animations; `js/museum.js` & `js/viewer.js` lazy-load LA for `laPoster` murals and expose a `▶ Play film` button.
 - **Verification baseline:** `npm test` passes **58/58** across **12** suites; `npm run build:site` and `npm run build:web` both pass cleanly.
 
 ## Inner-life verification update (2026-12-03)

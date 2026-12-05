@@ -736,6 +736,7 @@ async function returnVehicleHome(v) {
 
 function scheduleReturnHome(v) {
       if (!v || returningVehicleHome || typeof doWhenFree !== 'function') return;
+      if (typeof quarryJobActive !== 'undefined' && quarryJobActive) return;
       const type = vehicleTypeFor(v.name);
       if (!type || type.mode === 'water') return;
       const bay = homeBayFor(v);

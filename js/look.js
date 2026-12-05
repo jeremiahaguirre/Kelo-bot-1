@@ -27,18 +27,18 @@ const LOOK = {
   edgeFade: { from: 1750, to: 2350 },
   // Colour grading (display space). Tints are multipliers; split toning adds to shadows/highlights.
   grade: {
-    contrast: 1.1, saturation: 1.14, vignette: 0.22,
+    contrast: 1.11, saturation: 1.15, vignette: 0.22,
     day: { tint: [1.0, 1.0, 0.985], shadows: [-0.006, 0.0, 0.012], highlights: [0.012, 0.006, -0.008] },
     dusk: { tint: [1.1, 0.99, 0.84], shadows: [0.01, -0.004, 0.02], highlights: [0.03, 0.01, -0.02] },
     night: { tint: [0.95, 1.0, 1.12], shadows: [0.012, 0.018, 0.04], highlights: [0.0, 0.0, 0.0] }, nightContrast: 0.98
   },
-  bloom: { strength: 0.26, radius: 0.5, threshold: 0.84, nightStrength: 0.42 },
+  bloom: { strength: 0.28, radius: 0.52, threshold: 0.84, nightStrength: 0.44 },
   // Light shafts from the sun when it is low (High): screen-space rays from the bright sky
   shafts: { strength: 0.42, samples: 24, decay: 0.955, threshold: 0.8, length: 0.55 },
   // Shadows of the clouds drifting over the ground
   cloudShadow: { strength: 0.2, scale: 0.011, speed: 0.9 },
   // Ground blending
-  ground: { noiseScale: 0.09, dirtPatches: 0.22, rockByHeight: [2.0, 4.5], shoreSand: 0.32, wetSand: 0.35, rockNScale: 0.11, rockNStrength: 0.9, groundNScale: 0.5, groundNStrength: 0.45 },
+  ground: { noiseScale: 0.09, dirtPatches: 0.22, rockByHeight: [2.0, 4.5], shoreSand: 0.32, wetSand: 0.35, rockNScale: 0.11, rockNStrength: 1.05, groundNScale: 0.55, groundNStrength: 0.58 },
   // Contact shadows under buildings, trees, rocks and props
   contact: { strength: 0.5, treeR: 1.25, buildingPad: 0.7 },
   // Grass and flowers near the camera
@@ -59,9 +59,9 @@ LOOK.scatter = { day: 0.35, low: 1.9, density: 0.00035 };   // (visual 2026: aer
 // bend the reflection, and how strong it is looking straight down (fresnel adds more toward the horizon)
 LOOK.water = { ssrSteps: 24, ssrGrow: 1.3, ssrRipple: 0.045, ssrBase: 0.22, strength: { high: 1, balanced: 0.85 } };
 // Window glass glows warm after dusk (colour is sRGB, glow is the emissive intensity at night)
-LOOK.windows = { colour: [1.0, 0.72, 0.4], glow: 0.9 };
+LOOK.windows = { colour: [1.0, 0.72, 0.38], glow: 1.05 };
 // Kelo-1's rim of sky light (strength, and how tight it hugs his edges)
-LOOK.kelo = { rim: 0.35, rimPower: 3.0 };
+LOOK.kelo = { rim: 0.42, rimPower: 2.85 };
 // Weathered walls: grime near the ground (strength, height in the building's own units) and rain streaks
 LOOK.weather = { grime: 0.3, grimeH: 0.9, streaks: 0.07 };
 // Items: fine wear on surfaces that have no texture of their own (relief strength of the scuffs)

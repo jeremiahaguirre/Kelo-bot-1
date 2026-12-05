@@ -843,6 +843,7 @@ async function asrsTakeJob(site, job, cur) {
       const atFloor = p => siteToWorld(site, p.x, p.z, site.floorY);
       const kioskStand = site.kioskStand || { x: K.x, z: K.z + 0.57 };
       const pickupStand = site.pickupStand || { x: C.x, z: C.intakeZ + 0.54 };
+      if (job.onStart) job.onStart();
 
       // 1. Walk to the digital lookup kiosk and check in
       await tripWalk(routeInside(site, cur, kioskStand).map(atFloor));
@@ -951,8 +952,7 @@ async function asrsPlaceJob(site, job, cur, checkedIn) {
       if (typeof setCarriedObject === 'function') {
         setCarriedObject(null, 0, {
           to: intakeW,
-          real: true,
-          placed: () => { if (transitObj) transitObj.visible = true; }
+          real: true
         });
         if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
       }
@@ -1105,7 +1105,8 @@ async function runIndoorTrip(siteKey, jobs) {
         if (site.key === 'storehouse') {
           if (typeof asrsTransitGroup !== 'undefined' && asrsTransitGroup) {
             while (asrsTransitGroup.children.length) {
-              const ch = asrsTransitGroup.children.pop();
+              const ch = asrsTransitGroup.children[asrsTransitGroup.children.length - 1];
+              asrsTransitGroup.remove(ch);
               disposeTree(ch);
             }
           }

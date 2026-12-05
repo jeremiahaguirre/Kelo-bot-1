@@ -247,7 +247,6 @@ function quarryBuild3D() {
         const W = S.weighbridge, wy = gy(W.x, W.z);
         box(M.concrete, 30, 0.3, 6, W.x, wy + 0.1, W.z, 'Quarry weighbridge (18 m, 60 t)', Math.PI / 2);
         box(M.steel, 28.8, 0.1, 4.8, W.x, wy + 0.3, W.z, 'Weighbridge deck', Math.PI / 2);
-        if (typeof obstacleBox === 'function') addQObs(obstacleBox(W.x, W.z, 15, 3, { rot: Math.PI / 2, quarry: true, part: 'weighbridge' }));
         const sign = typeof makeSignMesh === 'function' ? makeSignMesh('KELO-1 STONE QUARRY', { bg: '#78350f', fg: '#ffffff', width: 7, height: 1.2 }) : null;
         if (sign) { sign.position.set(W.x - 10, wy + 4.2, W.z + 5); quarryGroup.add(sign); }
         quarryShowStock();
@@ -376,6 +375,7 @@ async function quarryRunPlan(t) {
         if (key === 'strip') {
           const ex = quarryMachine(QUARRY_EXCAVATOR_RE), spot = { x: QUARRY_MOUTH.x - 14, z: QUARRY_MOUTH.z - 14 };
           if (ex && typeof driveVehicle === 'function') {
+            if (typeof readyToOperate === 'function' && !readyToOperate(ex.name, ex)) return 'broken';
             if ((await driveVehicle(ex, spot, 'Driving the excavator to strip the topsoil')) === false) return 'broken';
           } else if (ex && typeof farmBoard === 'function') {
             await farmBoard(ex); await farmGo(spot, 300000);
@@ -441,11 +441,13 @@ async function quarryShift() {
       const ex = quarryMachine(QUARRY_EXCAVATOR_RE), tr = quarryMachine(QUARRY_TRUCK_RE);
       const faceSpot = { x: face.x + 4, z: face.z + 4 }, loadSpot = { x: face.x + 9, z: face.z + 6 }, crushSpot = { x: S.crusher.x - 8, z: S.crusher.z };
       if (ex && typeof driveVehicle === 'function') {
+        if (typeof readyToOperate === 'function' && !readyToOperate(ex.name, ex)) return 'broken';
         if ((await driveVehicle(ex, faceSpot, 'Driving the excavator to load the shot rock')) === false) return 'broken';
       } else if (ex && typeof farmBoard === 'function') {
         await farmBoard(ex); await farmGo(faceSpot, 300000);
       }
       if (tr && typeof driveVehicle === 'function') {
+        if (typeof readyToOperate === 'function' && !readyToOperate(tr.name, tr)) return 'broken';
         if ((await driveVehicle(tr, loadSpot, 'Bringing the dump truck to the face')) === false) return 'broken';
       } else if (tr && typeof farmBoard === 'function') {
         await farmBoard(tr); await farmGo(loadSpot, 300000); farmUnboard(tr);
@@ -467,6 +469,7 @@ async function quarryShift() {
         if (typeof driveVehicle !== 'function' && typeof farmUnboard === 'function') farmUnboard(ex);
       }
       if (tr && typeof driveVehicle === 'function') {
+        if (typeof readyToOperate === 'function' && !readyToOperate(tr.name, tr)) return 'broken';
         if ((await driveVehicle(tr, crushSpot, 'Hauling the shot rock to the crusher')) === false) return 'broken';
         if (typeof truckTip === 'function') await truckTip(tr, 2.4, { noPile: true });
         else await new Promise(r => setTimeout(r, 3000));

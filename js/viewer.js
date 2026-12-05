@@ -187,7 +187,7 @@ function renderViewer() {
         const slice = items.slice(page * SHELF_PAGE, page * SHELF_PAGE + SHELF_PAGE);
         const floors = [...new Set(slice.filter(Boolean).map(i => i.floor))];
         const count = items.filter(i => i && !i.empty).length;
-        const floorLabel = floors.map(f => (f === 0 ? 'Ground floor' : `Basement B${f}`)).join(' & ');
+        const floorLabel = floors.map(f => (f === 0 ? 'Ground floor' : `${which === 'storehouse' ? 'Vault' : 'Basement'} B${f}`)).join(' & ');
         const cell = (it) => it && it.empty ? `
           <figure class="flex flex-col items-center justify-end gap-1 min-w-0" data-empty-slot="${it.slot}">
             <div class="w-full max-w-[110px] aspect-square"></div>

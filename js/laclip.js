@@ -111,13 +111,40 @@ function laClipBuild(role, skin) {
       laBox(stage.g, 30, 0.1, 30, new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.8 }), 0, -0.05, -12);
       const set = laStageSet(stage, role.set);
       set.traverse(o => o.layers.set(0));
+      // Studio Fresnel light stands & volumetric beams flanking the set
+      const M = typeof laMaterials === 'function' ? laMaterials() : null;
+      const standMat = M ? M.steel : new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.7, roughness: 0.35 });
+      const darkMat = M ? M.dark : new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6 });
+      const lensMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 2.2 });
+      const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff4d6, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+      [-6.8, 6.8].forEach(lx => {
+        const st = new THREE.Group(); st.position.set(lx, 0, -10.0);
+        laCyl(st, 0.045, 0.055, 3.6, standMat, 0, 1.8, 0, 8);
+        const hd = new THREE.Group(); hd.position.y = 3.7;
+        laCyl(hd, 0.34, 0.38, 0.68, darkMat, 0, 0, 0, 10, { rx: Math.PI / 2 });
+        laCyl(hd, 0.3, 0.3, 0.04, lensMat, 0, 0, 0.35, 10, { rx: Math.PI / 2, shadow: false });
+        const bm = new THREE.Mesh(new THREE.ConeGeometry(2.1, 7.5, 12, 1, true), beamMat);
+        bm.rotation.x = -Math.PI / 2; bm.position.set(0, 0, 4.1);
+        hd.add(bm); st.add(hd);
+        hd.lookAt(new THREE.Vector3(-lx, -2.2, -3.5));
+        stage.g.add(st);
+      });
+      // 3D Clapperboard for the opening slate beat
+      const slate = new THREE.Group();
+      laBox(slate, 0.46, 0.34, 0.03, darkMat, 0, 0, 0);
+      laBox(slate, 0.38, 0.2, 0.01, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 }), 0, -0.04, 0.02, { shadow: false });
+      const slateArm = new THREE.Group(); slateArm.position.set(-0.23, 0.17, 0);
+      laBox(slateArm, 0.46, 0.07, 0.035, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 }), 0.23, 0.035, 0);
+      for (let s = 0; s < 4; s++) laBox(slateArm, 0.06, 0.075, 0.04, darkMat, 0.06 + s * 0.11, 0.035, 0);
+      slate.add(slateArm); slate.userData.arm = slateArm;
+      scene2.add(slate);
       let fig = null;
       try { if (typeof buildKeloFigure === 'function') fig = buildKeloFigure(skin || (typeof keloEquippedSkinId === 'function' ? keloEquippedSkinId() : 'classic')); } catch (e) { fig = null; }
       if (fig) scene2.add(fig.group);
       const cam = new THREE.PerspectiveCamera(38, LA_CLIP_W / LA_CLIP_H, 0.1, 100);
       const rt = new THREE.WebGLRenderTarget(LA_CLIP_W, LA_CLIP_H);
       const canvas = document.getElementById('laClipCanvas');
-      return { scene: scene2, fig, cam, rt, canvas, ctx: canvas.getContext('2d'), img: canvas.getContext('2d').createImageData(LA_CLIP_W, LA_CLIP_H), px: new Uint8Array(LA_CLIP_W * LA_CLIP_H * 4) };
+      return { scene: scene2, fig, slate, cam, rt, canvas, ctx: canvas.getContext('2d'), img: canvas.getContext('2d').createImageData(LA_CLIP_W, LA_CLIP_H), px: new Uint8Array(LA_CLIP_W * LA_CLIP_H * 4) };
     }
 
 // One frame: where he is and what he does at time t, the camera, the subtitle
@@ -128,20 +155,35 @@ function laClipFrame(C) {
       const k = (t - part.t0) / Math.max(0.001, part.t1 - part.t0);
       if (part.kind === 'walk') { x = part.from.x + (part.to.x - part.from.x) * k; z = part.from.z + (part.to.z - part.from.z) * k; yaw = Math.atan2(part.to.x - part.from.x, part.to.z - part.from.z); }
       else if (part.at) { x = part.at.x; z = part.at.z; }
-      if (part.kind === 'slate') sub = `"${C.role.title}" — scene 1 — ACTION!`;
+      if (part.kind === 'slate') sub = k > 0.55 ? `"${C.role.title}" — *clap* — ACTION!` : `"${C.role.title}" — scene 1, take 1`;
       if (part.kind === 'beat') sub = part.line;
       if (part.kind === 'end') sub = 'CUT! That\'s a wrap.';
       if (F) {
         F.group.position.set(x, 0, z);
         F.group.rotation.y = yaw;
-        // simple readable poses for the beats (his skeleton's arm and head joints)
+        // readable walk and acting poses (arms, elbows, legs, knees, head)
         const s = Math.sin(t * 6);
         F.lArm.rotation.set(0, 0, -0.12); F.rArm.rotation.set(0, 0, 0.12); F.head.rotation.set(0, 0, 0);
-        if (part.kind === 'walk') { F.lArm.rotation.x = s * 0.5; F.rArm.rotation.x = -s * 0.5; F.group.position.y = Math.abs(s) * 0.05; }
+        if (F.lElbow) F.lElbow.rotation.set(0, 0, 0);
+        if (F.rElbow) F.rElbow.rotation.set(0, 0, 0);
+        if (F.lLeg) F.lLeg.rotation.set(0, 0, 0);
+        if (F.rLeg) F.rLeg.rotation.set(0, 0, 0);
+        if (F.lKnee) F.lKnee.rotation.set(0, 0, 0);
+        if (F.rKnee) F.rKnee.rotation.set(0, 0, 0);
+        if (part.kind === 'walk') {
+          F.lArm.rotation.x = s * 0.5; F.rArm.rotation.x = -s * 0.5;
+          if (F.lElbow) F.lElbow.rotation.x = -0.25;
+          if (F.rElbow) F.rElbow.rotation.x = -0.25;
+          if (F.lLeg) F.lLeg.rotation.x = -s * 0.55;
+          if (F.rLeg) F.rLeg.rotation.x = s * 0.55;
+          if (F.lKnee) F.lKnee.rotation.x = Math.max(0, s) * 0.5;
+          if (F.rKnee) F.rKnee.rotation.x = Math.max(0, -s) * 0.5;
+          F.group.position.y = Math.abs(s) * 0.05;
+        }
         if (part.kind === 'beat') {
           if (part.act === 'greet') { F.rArm.rotation.z = 2.5 + Math.sin(t * 8) * 0.3; }
           else if (part.act === 'celebrate') { F.lArm.rotation.z = -2.6; F.rArm.rotation.z = 2.6; F.group.position.y = Math.max(0, Math.sin(t * 7)) * 0.25; }
-          else if (part.act === 'think') { F.rArm.rotation.x = -1.6; F.rElbow.rotation.x = -1.6; F.head.rotation.x = 0.15; }
+          else if (part.act === 'think') { F.rArm.rotation.x = -1.6; if (F.rElbow) F.rElbow.rotation.x = -1.6; F.head.rotation.x = 0.15; }
           else if (part.act === 'inspect') { F.head.rotation.x = 0.35; F.lArm.rotation.x = -0.8; F.rArm.rotation.x = -0.8; }
         }
         if (F.update) try { F.update(t); } catch (e) {}
@@ -149,6 +191,14 @@ function laClipFrame(C) {
       // the camera: a slow push in, a little off his shoulder
       C.cam.position.set(x * 0.4 - 1.5, 2.6 - Math.min(1, t / C.tl.len) * 0.5, z + 7.5 - Math.min(1, t / C.tl.len) * 2.0);
       C.cam.lookAt(x * 0.8, 1.3, z - 1);
+      if (C.slate) {
+        C.slate.visible = part.kind === 'slate';
+        if (C.slate.visible) {
+          C.slate.position.set(C.cam.position.x + 0.35, C.cam.position.y - 0.35, C.cam.position.z - 2.2);
+          C.slate.lookAt(C.cam.position);
+          C.slate.userData.arm.rotation.z = k > 0.55 ? 0 : 0.48;
+        }
+      }
       const prev = renderer.getRenderTarget();
       renderer.setRenderTarget(C.rt);
       renderer.render(C.scene, C.cam);

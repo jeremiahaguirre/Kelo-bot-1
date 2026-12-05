@@ -251,6 +251,9 @@ function renderMuseum3D() {
         frame.rotation.y = slot.rotY;
         museumArtGroup.add(frame);
       });
+      if (paintings.some(m => m && m.kind === 'laPoster') && typeof laPosterCanvas !== 'function' && typeof ensureLaLoaded === 'function') {
+        ensureLaLoaded().then(() => { museumRenderKey = ''; renderMuseum3D(); }).catch(() => {});
+      }
       museumArtShadows = true;
       museumModelsTick(true);
     }

@@ -88,8 +88,22 @@ function museumViewerItems() {
         image: () => modelThumbnail('art:' + c.title + (c.createdTime || ''), () => buildCreationGroup(c))
       }));
       const paintings = allMuseumPaintings().map((m, i) => ({
-        label: `"${m.text}"`, name: m.text, floor: Math.floor(i / perWall), sub: 'Painting', art: m.kind === 'art' ? m : null,
+        label: m.kind === 'laPoster' ? (m.title || m.text) : `"${m.text}"`,
+        name: m.text,
+        floor: Math.floor(i / perWall),
+        sub: m.kind === 'laPoster' ? 'Film Poster' : 'Painting',
+        art: m.kind === 'art' ? m : null,
+        laRoleAt: m.kind === 'laPoster' ? (m.roleAt || m.at) : null,
         image: () => {
+          if (m.kind === 'laPoster') {
+            if (typeof laPosterCanvas === 'function') {
+              const key = 'laposter:' + m.seed;
+              if (!thumbCache.has(key)) thumbCache.set(key, laPosterCanvas(m, () => { thumbCache.delete(key); }).toDataURL('image/jpeg', 0.85));
+              return thumbCache.get(key);
+            }
+            if (typeof ensureLaLoaded === 'function') ensureLaLoaded().then(() => { if (viewerState && viewerState.which === 'museum') renderViewer(); }).catch(() => {});
+            if (m.still) return m.still;
+          }
           if (m.kind === 'art' && typeof paintingImageUrl === 'function') return paintingImageUrl(m, 'thumb');
           const key = 'paint:' + m.seed;
           if (!thumbCache.has(key)) thumbCache.set(key, paintMuralCanvas(m).toDataURL('image/jpeg', 0.85));
@@ -198,7 +212,8 @@ function renderViewer() {
               : `<img src="${escapeHtml(it.image())}" alt="" class="w-full max-w-[110px] aspect-square object-contain drop-shadow-lg">`}
             <figcaption class="w-full text-center text-2xs leading-tight text-amber-50 bg-black/40 rounded px-1 py-0.5 truncate" title="${escapeHtml(it.label)}">${escapeHtml(it.label)}${it.sub ? ` <span class="text-amber-300/80">· ${escapeHtml(it.sub)}</span>` : ''}</figcaption>
             <div class="flex gap-1">
-              ${it.sub === 'Painting' ? '' : `<button data-take="${which === 'museum' ? 'display' : 'use'}" data-name="${escapeHtml(it.name || '')}" class="px-1.5 py-0.5 rounded bg-emerald-700/80 hover:bg-emerald-600 text-3xs text-white">${which === 'museum' ? 'Put outside' : 'Use it'}</button>`}
+              ${it.laRoleAt ? `<button data-la-film="${escapeHtml(String(it.laRoleAt))}" class="px-1.5 py-0.5 rounded bg-sky-600/90 hover:bg-sky-500 text-3xs text-white">▶ Play film</button>`
+                : (it.sub === 'Painting' || it.sub === 'Film Poster') ? '' : `<button data-take="${which === 'museum' ? 'display' : 'use'}" data-name="${escapeHtml(it.name || '')}" class="px-1.5 py-0.5 rounded bg-emerald-700/80 hover:bg-emerald-600 text-3xs text-white">${which === 'museum' ? 'Put outside' : 'Use it'}</button>`}
               <button data-take="dispose" data-from="${which}" data-name="${escapeHtml(it.name || '')}" class="px-1.5 py-0.5 rounded bg-rose-800/80 hover:bg-rose-700 text-3xs text-white">Throw out</button>
             </div>
           </figure>` : '<div></div>';
@@ -221,6 +236,16 @@ function renderViewer() {
       el.querySelector('[data-viewer="prev"]').onclick = () => turnViewerPage(-1);
       el.querySelector('[data-viewer="next"]').onclick = () => turnViewerPage(1);
       el.querySelector('[data-viewer="exit"]').onclick = closeViewer;
+      // Play an LA film directly from the Museum viewer
+      el.querySelectorAll('[data-la-film]').forEach(btn => btn.addEventListener('click', async () => {
+        const at = Number(btn.getAttribute('data-la-film'));
+        if (typeof laClipOpen !== 'function' && typeof ensureLaLoaded === 'function') await ensureLaLoaded();
+        if (typeof laState === 'function' && typeof laClipOpen === 'function') {
+          const rec = (laState().roles || []).find(x => x.at === at);
+          if (rec) { closeViewer(); laClipOpen(rec); }
+          else showToast('🎬 Film reel not found in his LA credits.');
+        }
+      }));
       // A painting at full size
       el.querySelectorAll('[data-art]').forEach(btn => btn.addEventListener('click', () => {
         const m = allMuseumPaintings().find(p => p.id === btn.getAttribute('data-art'));

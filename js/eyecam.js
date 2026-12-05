@@ -12,6 +12,40 @@
 
 const EYECAM_PREFS_KEY = 'kelo1_eyecam_prefs';
 const EYECAM_FOV = 72;
+const CAB_EYE_PRESETS = {
+  dozer:         { pitch: 0.34, eyeY: 0.0 },
+  grader:        { pitch: 0.36, eyeY: 0.0 },
+  excavator:     { pitch: 0.32, eyeY: 0.0 },
+  truck:         { pitch: 0.24, eyeY: 0.02 },
+  graintruck:    { pitch: 0.24, eyeY: 0.02 },
+  mixer:         { pitch: 0.24, eyeY: 0.02 },
+  forklift:      { pitch: 0.28, eyeY: 0.0 },
+  soilroller:    { pitch: 0.32, eyeY: 0.0 },
+  tandemroller:  { pitch: 0.32, eyeY: 0.0 },
+  paver:         { pitch: 0.34, eyeY: 0.0 },
+  farmtractor:   { pitch: 0.26, eyeY: 0.0 },
+  farmbigtractor:{ pitch: 0.26, eyeY: 0.0 },
+  farmcompact:   { pitch: 0.26, eyeY: 0.0 },
+  combine:       { pitch: 0.28, eyeY: 0.02 },
+  kart:          { pitch: 0.16, eyeY: 0.0 },
+  bike:          { pitch: 0.12, eyeY: 0.0 },
+  snowmobile:    { pitch: 0.16, eyeY: 0.0 },
+  boat:          { pitch: 0.14, eyeY: 0.0 },
+  helicopter:    { pitch: 0.16, eyeY: 0.02 },
+  plane:         { pitch: 0.12, eyeY: 0.02 },
+  balloon:       { pitch: 0.10, eyeY: 0.0 }
+};
+function eyeCamCabPreset() {
+      if (!state.riding || !state.vehicles) return null;
+      const v = state.vehicles.find(x => x.id === state.riding);
+      if (!v) return null;
+      let k = v.kind;
+      if (k === 'air') {
+        const n = String(v.name || '');
+        k = /balloon/i.test(n) ? 'balloon' : /glider|plane/i.test(n) ? 'plane' : 'helicopter';
+      }
+      return CAB_EYE_PRESETS[k] || { pitch: 0.28, eyeY: 0.0 };
+    }
 
 const eyeCam = {
   on: false,
@@ -200,6 +234,9 @@ function eyeCamFrame(dt) {
       keloHead.visible = false;   // in case something else showed it
       eyeCamHideBody(true);
       const r = eyeCamRead();
+      const inCab = state.riding && typeof cabRiding === 'function' && cabRiding();
+      const cabPreset = inCab ? eyeCamCabPreset() : null;
+      if (cabPreset && cabPreset.eyeY) r.eye.y += cabPreset.eyeY;
       const wrap = x => Math.atan2(Math.sin(x), Math.cos(x));
       const teleported = r.eye.distanceTo(eyeCam.pos) > 4;
       if (teleported) eyeCam.pos.copy(r.eye);
@@ -238,9 +275,9 @@ function eyeCamFrame(dt) {
       // not just the way his head points. Kept within what he could see by turning his head.
       const named = keloFocusPoint();
       const focus = named || eyeCamWorkFocus(dt);
-      // (in a cab, a little lower so the dash, the dials and the levers are in sight: js/cabs.js)
-      const inCab = state.riding && typeof cabRiding === 'function' && cabRiding();
-      let wantYaw = r.yaw, wantPitch = Math.max(-0.7, Math.min(0.95, r.pitch)) + (busy ? 0.42 : inCab ? 0.38 : 0.1);
+      // (in a cab, a per-vehicle pitch preset so the dash, dials and view out match the machine: js/cabs.js)
+      const cabPitch = cabPreset ? cabPreset.pitch : 0.38;
+      let wantYaw = r.yaw, wantPitch = Math.max(-0.7, Math.min(0.95, r.pitch)) + (busy ? 0.42 : inCab ? cabPitch : 0.1);
       if (focus) {
         const dx = focus.x - eyeCam.pos.x, dy = focus.y - eyeCam.pos.y, dz = focus.z - eyeCam.pos.z;
         const flat = Math.hypot(dx, dz);

@@ -2830,6 +2830,7 @@ async function handleVisitorChatMessage(userMessage) {
       // He listens to what was actually said and answers it (js/conversation.js); photos go through talk.js
       state.chatLog.push({ sender: visitor, text: userMessage, time: 'Just now', isBot: false });
       recordVisitorMemory(visitor, `Said to me: "${userMessage.slice(0, 80)}"`);
+      if (typeof onCompanionVisitorEvent === 'function') onCompanionVisitorEvent('chat', visitor, userMessage);
       renderAllUI();
       if (typeof respondToVisitor === 'function') await respondToVisitor(visitor, userMessage);
       savePersistentBrainState();

@@ -263,22 +263,24 @@ function rwGraderModel() {
     }
 
 function rwRollerModel(tandem = false) {
-      const b = group();
+      const b = group(), drums = [];
       if (tandem) {
         [2.0, -2.0].forEach(x => {
           const yoke = mesh(new THREE.BoxGeometry(1.4, 0.9, 2.1), RW_YELLOW);
           b.add(at(yoke, x, 1.1, 0));
-          b.add(at(rwDrum(0.62, 1.8), x, 0.62, 0));
+          const dr = at(rwDrum(0.62, 1.8), x, 0.62, 0);
+          drums.push(dr); b.add(dr);
           b.add(at(mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.8, 6), 0x60a5fa), x + (x > 0 ? 0.68 : -0.68), 1.2, 0));   // the water spray bar
         });
         b.add(at(mesh(new THREE.BoxGeometry(2.6, 1.0, 1.8), RW_YELLOW), 0, 1.45, 0));
         b.add(at(mesh(new THREE.BoxGeometry(1.0, 0.5, 1.6), 0x60a5fa, { roughness: 0.4 }), -0.5, 2.15, 0));   // water tank
         rwCab(b, 0.4, 1.95, 0, 1.3, 1.45, 1.5);
         rwExhaust(b, -1.0, 1.95, 0.6, 0.8);
-        return miniature(b, { seat: { x: 0.3, y: 2.25 - KELO_SIT_OFFSET, z: 0 } });
+        return miniature(b, { seat: { x: 0.3, y: 2.25 - KELO_SIT_OFFSET, z: 0 }, drums });
       }
       // Single smooth drum at the front in its yoke, articulated to the tyred engine unit
-      b.add(at(rwDrum(0.78, 2.1), 2.3, 0.78, 0));
+      const dr = at(rwDrum(0.78, 2.1), 2.3, 0.78, 0);
+      drums.push(dr); b.add(dr);
       b.add(at(mesh(new THREE.BoxGeometry(1.2, 0.35, 2.4), RW_YELLOW), 2.3, 1.65, 0));
       [-1.2, 1.2].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(1.2, 1.1, 0.12), RW_YELLOW), 2.3, 1.05, z)));
       b.add(at(mesh(new THREE.BoxGeometry(0.6, 0.5, 0.8), RW_DARK), 1.4, 1.1, 0));                  // articulation joint
@@ -286,7 +288,7 @@ function rwRollerModel(tandem = false) {
       b.add(at(mesh(new THREE.BoxGeometry(2.4, 1.1, 1.7), RW_YELLOW), -1.3, 1.65, 0));
       rwCab(b, -0.1, 1.5, 0, 1.25, 1.5, 1.5);
       rwExhaust(b, -2.1, 2.2, 0.5, 0.8);
-      return miniature(b, { seat: { x: -0.2, y: 1.8 - KELO_SIT_OFFSET, z: 0 } });
+      return miniature(b, { seat: { x: -0.2, y: 1.8 - KELO_SIT_OFFSET, z: 0 }, drums });
     }
 
 function rwPaverModel() {
@@ -297,6 +299,9 @@ function rwPaverModel() {
       hopper.add(at(mesh(new THREE.BoxGeometry(1.4, 0.15, 2.6), RW_DARK), 0, 0, 0));
       [-1, 1].forEach(s => { const wing = mesh(new THREE.BoxGeometry(1.4, 0.8, 0.08), RW_YELLOW); wing.rotation.x = s * 0.45; hopper.add(at(wing, 0, 0.35, s * 1.38)); });
       hopper.add(at(mesh(new THREE.BoxGeometry(0.08, 0.6, 2.6), RW_YELLOW), 0.7, 0.3, 0));
+      const hopperMix = at(mesh(new THREE.BoxGeometry(1.1, 0.35, 2.2), 0x1f242b, { roughness: 0.95 }), 0, 0.24, 0);
+      hopperMix.visible = false;
+      hopper.add(hopperMix);
       b.add(hopper);
       b.add(at(mesh(new THREE.BoxGeometry(2.2, 1.1, 2.2), RW_YELLOW), 0.1, 1.35, 0));
       b.add(at(mesh(new THREE.BoxGeometry(1.4, 0.2, 2.6), RW_DARK), -0.95, 1.95, 0));                // the operator platform
@@ -314,8 +319,20 @@ function rwPaverModel() {
       b.add(at(mesh(new THREE.BoxGeometry(0.85, 0.06, 4.0), 0x52525b, { metalness: 0.8 }), -2.15, 0.03, 0));
       b.add(at(mesh(new THREE.BoxGeometry(0.4, 0.5, 4.1), 0x3f3f46), -2.7, 0.55, 0));               // screed walkway
       [-1, 1].forEach(z => b.add(rod([-0.3, 0.9, z * 1.25], [-1.9, 0.45, z * 1.25], 0.07, RW_DARK)));   // tow arms
-      return miniature(b, { seat: { x: -1.1, y: 2.3 - KELO_SIT_OFFSET, z: -0.5 }, screed });
+      return miniature(b, { seat: { x: -1.1, y: 2.3 - KELO_SIT_OFFSET, z: -0.5 }, screed, auger, hopperMix });
     }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(now => {
+  if (!state.riding || typeof vehicleMeshes === 'undefined') return;
+  const m = vehicleMeshes[state.riding], u = m && m.userData;
+  if (!u) return;
+  if (u.drums && u.drums.length) {
+    const vib = Math.sin(now * 0.08) * 0.01;
+    u.drums.forEach((d, i) => { d.position.y = (d.userData.wheelRadius || 0.62) + (i % 2 ? -vib : vib); });
+  }
+  if (u.auger) u.auger.rotation.y += 0.08;
+  if (u.screed) u.screed.position.y = 0.22 + Math.sin(now * 0.07) * 0.008;
+  if (u.hopperMix) u.hopperMix.visible = true;
+});
 
 // Tools and materials, in item units (about a metre), like the other groundwork tools
 function rwSurveyKitModel() {

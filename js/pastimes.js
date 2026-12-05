@@ -389,8 +389,15 @@ function stopHobbyMusic() {
 
 function setSoundMuted(muted) {
       state.soundMuted = Boolean(muted);
-      if (state.soundMuted) stopHobbyMusic();
+      if (state.soundMuted) {
+        stopHobbyMusic();
+        if (typeof keloVoiceStop === 'function') keloVoiceStop();
+        else if (typeof window !== 'undefined' && window.speechSynthesis) {
+          try { window.speechSynthesis.cancel(); } catch (e) {}
+        }
+      }
       renderSoundToggle();
+      if (typeof renderVoiceToggle === 'function') renderVoiceToggle();
       savePersistentBrainState();
     }
 

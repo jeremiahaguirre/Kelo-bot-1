@@ -41,6 +41,7 @@ function renderAllUI() {
       hudSetText(document.getElementById('bubbleMoodTitle'), stripCoords(state.moodTitle));
       hudSetText(document.getElementById('bubbleAutonomyTag'), activePlaceLabel.slice(0, 40));
       hudSetText(document.getElementById('bubbleSpeech'), `"${stripCoords(state.speechBubble)}"`);
+      if (typeof keloSpeakBubble === 'function') keloSpeakBubble(state.speechBubble);
 
       const ripe = state.gardenPlots.filter(p => p.growth >= 80).length;
       document.getElementById('gardenRipeBadge').textContent = `${ripe}/${state.gardenPlots.length}`;

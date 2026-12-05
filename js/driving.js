@@ -1,0 +1,505 @@
+// Kelo-bot-1 — js/driving.js
+// Loaded after trips.js and the vehicle files. The rules of the road for every land vehicle he drives:
+//   1. Never into the mountain or a cliff: the route planner (its own A* over the walking grid, js/scene.js
+//      PATH_*) blocks ground steeper than DRV_MAX_GRADE and the lake, widened by half the machine's width,
+//      and while moving the machine stops rather than put its front (or its back, reversing) onto such ground.
+//   2. Never into another vehicle, a building, Kelo-1's own things or people: parked vehicles are solid
+//      footprints for the planner; obstacles are widened by half the machine's width; a car or a person
+//      in the lane ahead makes it stop and wait (then it plans round them if they stay).
+//   3. Roads first: road cells (his own and the town's, the town streets, the parking yards) cost 1, open
+//      ground near the start, the destination or the job he is working on costs a little more, any other
+//      open ground costs DRV_OFFROAD_COST, so a route keeps to the roads wherever a road goes there.
+//   4. Turning round: a wheeled machine can only turn as fast as its speed allows (its turning circle);
+//      for a big change of direction it reverses while it turns (a three-point turn) if the ground
+//      behind is clear, else it creeps round. Crawlers (dozer, excavator, paver) can pivot on their tracks.
+// drvLog keeps the last decisions (reverse, wait, stop at a slope) for the tests and the Brain tab.
+
+const DRV_MAX_GRADE = 0.36;       // rise over run a machine may drive (about 20°)
+const DRV_OFFROAD_COST = 9;       // open ground away from the job, per unit, against 1 on a road
+const DRV_NEAR_COST = 1.8;        // open ground near the start, the destination or the job
+const DRV_TRACKED = new Set(['dozer', 'excavator', 'paver']);
+const DRV_WIDTH_M = { truck: 2.5, mixer: 2.5, grader: 2.5, dozer: 3.0, excavator: 2.5, soilroller: 2.3, tandemroller: 2.0, paver: 2.6 };
+const drvStats = { plans: 0, ms: 0, maxMs: 0 };
+const drvState = { rev: false, revFrom: null, holdSince: 0, holdFor: null, lastStop: 0 };
+const drvLog = [];
+function drvNote(what, extra) {
+      const e = { t: Math.round(performance.now()), what, ...(extra || {}) };
+      drvLog.push(e);
+      if (drvLog.length > 60) drvLog.shift();
+    }
+
+// The vehicle he is driving now (a land one), with its size
+const drvDims = {};
+function drvRiding() {
+      if (!state.riding || state.ridingMode !== 'land') return null;
+      const v = (state.vehicles || []).find(x => x.id === state.riding);
+      const m = v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
+      if (!v || !m) return null;
+      return drvSize(v, m);
+    }
+function drvSize(v, m) {
+      let d = drvDims[v.id];
+      if (!d) {
+        const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true);
+        const box = new THREE.Box3();
+        m.traverse(o => { if (o.isMesh && o.visible && o.name !== 'cab' && !(o.parent && o.parent.name === 'cab')) box.expandByObject(o); });
+        m.rotation.y = r; m.updateMatrixWorld(true);
+        const s = box.getSize(new THREE.Vector3());
+        // (the body's own width: the bounding box also holds mirrors, a blade's ends and the like)
+        const real = DRV_WIDTH_M[v.kind];
+        const len = Math.max(1.2, Math.min(18, s.x || 3)), wid = real ? real * 1.6 : Math.max(1, Math.min(7, (s.z || 2) * 0.85));
+        d = drvDims[v.id] = { v, kind: v.kind, len, wid, half: wid / 2, tracked: DRV_TRACKED.has(v.kind), turnR: Math.max(2.2, len * 0.62), cx: (box.min.x + box.max.x) / 2 - m.position.x };
+      }
+      d.v = v;
+      return d;
+    }
+
+// --- Grids -------------------------------------------------------------------------------------------
+const drvCell = (x, z) => {
+      const c = Math.floor((x - PATH_MIN_X) / PATH_CELL), r = Math.floor((z - PATH_MIN_Z) / PATH_CELL);
+      return c < 0 || r < 0 || c >= PATH_COLS || r >= PATH_ROWS ? -1 : r * PATH_COLS + c;
+    };
+// Too steep or under water (the ground itself, not widened); rebuilt when the ground changes
+let drvTerrainGrid = null, drvTerrainKey = '';
+function drvTerrainKeyNow() {
+      const E = state.worldEdits || [];
+      let s = E.length;
+      for (const e of E) s += (e.grade ? (e.grade.done || 0) + 1 : 0) + (e.blast ? 7 : 0) + (e.cut ? 3 : 0);
+      return String(s) + ':' + (typeof earthVersion !== 'undefined' ? Math.floor(earthVersion / 40) : 0);
+    }
+let drvKeyAt = 0, drvKeyLast = '';
+function drvTerrain() {
+      const now = performance.now();
+      if (!drvTerrainGrid || now - drvKeyAt > 1000) { drvKeyAt = now; drvKeyLast = drvTerrainKeyNow(); }
+      const key = drvKeyLast;
+      if (drvTerrainGrid && key === drvTerrainKey) return drvTerrainGrid;
+      const N = PATH_COLS * PATH_ROWS, g = new Uint8Array(N), H = getAnalyticalGroundHeight, e = PATH_CELL;
+      for (let r = 0; r < PATH_ROWS; r++) {
+        const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
+        for (let c = 0; c < PATH_COLS; c++) {
+          const x = PATH_MIN_X + (c + 0.5) * PATH_CELL, h = H(x, z);
+          const grade = Math.max(Math.abs(H(x + e, z) - H(x - e, z)), Math.abs(H(x, z + e) - H(x, z - e))) / (2 * e);
+          if (grade > DRV_MAX_GRADE || (z > 7 && h < WATER_LEVEL + 0.02)) g[r * PATH_COLS + c] = 1;
+        }
+      }
+      drvTerrainGrid = g; drvTerrainKey = key; drvWide.clear();
+      return g;
+    }
+// A grid widened by k cells (a machine's half width)
+const drvWide = new Map();
+function drvDilate(src, k) {
+      if (k <= 0) return src;
+      const out = new Uint8Array(src.length), C = PATH_COLS, R = PATH_ROWS, k2 = (k + 0.5) * (k + 0.5);
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+        if (!src[r * C + c]) continue;
+        for (let dr = -k; dr <= k; dr++) {
+          const rr = r + dr; if (rr < 0 || rr >= R) continue;
+          for (let dc = -k; dc <= k; dc++) {
+            const cc = c + dc; if (cc < 0 || cc >= C || dr * dr + dc * dc > k2) continue;
+            out[rr * C + cc] = 1;
+          }
+        }
+      }
+      return out;
+    }
+function drvTerrainWide(k) {
+      const t = drvTerrain();
+      if (!drvWide.has(k)) drvWide.set(k, drvDilate(t, k));
+      return drvWide.get(k);
+    }
+// Roads: the town's roads and streets, the parking yards, the roads he has built
+let drvRoadGrid = null, drvRoadKey = '';
+function drvRoads() {
+      const roads = (state.worldEdits || []).filter(e => e.type === 'road');
+      const key = roads.map(e => e.id + (e.stage || '')).join();
+      if (drvRoadGrid && key === drvRoadKey) return drvRoadGrid;
+      const g = new Uint8Array(PATH_COLS * PATH_ROWS);
+      for (let r = 0; r < PATH_ROWS; r++) {
+        const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
+        for (let c = 0; c < PATH_COLS; c++) if (tripOnRoad(PATH_MIN_X + (c + 0.5) * PATH_CELL, z)) g[r * PATH_COLS + c] = 1;
+      }
+      drvRoadGrid = g; drvRoadKey = key;
+      return g;
+    }
+// Other vehicles (parked ones and any not being driven) as oriented boxes
+function drvOtherVehicles(me) {
+      const out = [];
+      (state.vehicles || []).forEach(v => {
+        if (me && v.id === me.v.id) return;
+        const type = vehicleTypeFor(v.name);
+        if (!type || type.mode === 'water' || type.mode === 'air') return;
+        const m = vehicleMeshes[v.id];
+        if (!m || !m.parent) return;
+        const d = drvSize(v, m), a = m.rotation.y;
+        out.push({ x: m.position.x + Math.cos(a) * d.cx, z: m.position.z - Math.sin(a) * d.cx, a, hl: d.len / 2, hw: d.half, v });
+      });
+      return out;
+    }
+function drvInBox(b, x, z, pad) {
+      const dx = x - b.x, dz = z - b.z, ca = Math.cos(b.a), sa = Math.sin(b.a);
+      const lx = dx * ca - dz * sa, lz = dx * sa + dz * ca;   // the box's own x (nose) and z
+      return Math.abs(lx) < b.hl + pad && Math.abs(lz) < b.hw + pad;
+    }
+
+// --- Route planning ----------------------------------------------------------------------------------
+// Job sites he is working on (the road being built, the strip being graded): open ground there is fine
+function drvWorkZones() {
+      const z = [];
+      if (typeof gradeWork !== 'undefined' && gradeWork && gradeWork.e) z.push(gradeWork.e);
+      (state.worldEdits || []).forEach(e => { if (e.type === 'road' && e.pro && e.stage && e.stage !== 'done' && e.stage !== 'striped') z.push(e); });
+      if (typeof drvJobZone !== 'undefined' && drvJobZone) z.push(drvJobZone);
+      return z;
+    }
+function drvNearZone(x, z, zones) {
+      return zones.some(e => {
+        const dx = e.toX - e.x, dz = e.toZ - e.z, len2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((x - e.x) * dx + (z - e.z) * dz) / len2));
+        return Math.hypot(x - (e.x + dx * t), z - (e.z + dz * t)) < (e.width || 5.6) / 2 + 5;
+      });
+    }
+let drvJobZone = null;   // { x, z, toX, toZ, width }: set by a job while a machine works off the roads
+const drvBuf = {};
+function drvFindPath(from, to) {
+      const me = drvRiding();
+      const N = PATH_COLS * PATH_ROWS, C = PATH_COLS;
+      const t0 = performance.now();
+      // (just found blocked to this same goal: wait a few seconds before planning again)
+      const B = drvState.blockedFor;
+      if (B && t0 - B.at < 3000 && Math.hypot(B.x - to.x, B.z - to.z) < 0.5) { currentPathPartial = true; return [{ x: from.x, z: from.z }]; }
+      const k = Math.max(0, Math.round((me.half - 0.25) / PATH_CELL));
+      const terrain = drvTerrainWide(k), roads = drvRoads(), zones = drvWorkZones();
+      const base = pathBlockedGrid(to, from), solid = drvDilate(base, Math.max(0, k - 1));
+      const others = drvOtherVehicles(me);
+      const cx = c => PATH_MIN_X + (c + 0.5) * PATH_CELL, cz = r => PATH_MIN_Z + (r + 0.5) * PATH_CELL;
+      if (!drvBuf.blocked) { drvBuf.blocked = new Uint8Array(N); drvBuf.cost = new Float32Array(N); drvBuf.g = new Float32Array(N); drvBuf.came = new Int32Array(N); drvBuf.closed = new Uint8Array(N); }
+      const blocked = drvBuf.blocked, cost = drvBuf.cost;
+      for (let i = 0; i < N; i++) blocked[i] = terrain[i] | solid[i];
+      others.forEach(b => {
+        const reach = Math.hypot(b.hl, b.hw) + me.half + 1;
+        const c0 = Math.max(0, Math.floor((b.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(C - 1, Math.floor((b.x + reach - PATH_MIN_X) / PATH_CELL));
+        const r0 = Math.max(0, Math.floor((b.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((b.z + reach - PATH_MIN_Z) / PATH_CELL));
+        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (drvInBox(b, cx(c), cz(r), me.half + 0.8)) blocked[r * C + c] = 1;
+      });
+      if (!drvBuf.room || drvBuf.room.length !== N) drvBuf.room = new Uint8Array(N);
+      drvBuf.room.set(blocked);
+      // Where it stands and where it stops are its own room
+      const clearAround = (p, rad) => { for (let r = -rad; r <= rad; r++) for (let c = -rad; c <= rad; c++) { const i = drvCell(p.x + c * PATH_CELL, p.z + r * PATH_CELL); if (i >= 0 && !base[i]) blocked[i] = 0; } };
+      clearAround(from, Math.min(3, k + 1));
+      let goal = { x: to.x, z: to.z };
+      const gi = drvCell(goal.x, goal.z);
+      if (gi >= 0 && blocked[gi]) {
+        // the nearest spot it can reach from the destination (it never parks on the slope or in a car)
+        let best = null;
+        for (let rad = 1; rad < 12 && !best; rad++) for (let a = 0; a < 16 && !best; a++) {
+          const x = goal.x + Math.cos(a / 16 * Math.PI * 2) * rad * PATH_CELL, z = goal.z + Math.sin(a / 16 * Math.PI * 2) * rad * PATH_CELL, i = drvCell(x, z);
+          if (i >= 0 && !blocked[i]) best = { x: cx(i % C), z: cz((i / C) | 0) };
+        }
+        if (best) { drvNote('goal-moved', { from: [goal.x, goal.z].map(n => +n.toFixed(1)), to: [best.x, best.z].map(n => +n.toFixed(1)) }); goal = best; }
+      }
+      for (let i = 0; i < N; i++) {
+        if (roads[i]) { cost[i] = 1; continue; }
+        const x = cx(i % C), z = cz((i / C) | 0);
+        const near = Math.hypot(x - from.x, z - from.z) < 7 + me.len * 0.5 || Math.hypot(x - goal.x, z - goal.z) < 7 + me.len * 0.5 || (zones.length && drvNearZone(x, z, zones));
+        cost[i] = near ? DRV_NEAR_COST : DRV_OFFROAD_COST;
+      }
+      const start = drvCell(from.x, from.z), end = drvCell(goal.x, goal.z);
+      if (start < 0 || end < 0) return null;
+      blocked[start] = 0;
+      const g = drvBuf.g.fill(Infinity), came = drvBuf.came.fill(-1), closed = drvBuf.closed.fill(0);
+      const h = i => Math.hypot(cx(i % C) - goal.x, cz((i / C) | 0) - goal.z);
+      const hf = [], hi = [];
+      const push = (f, i) => { let q = hf.length; hf.push(f); hi.push(i); while (q > 0) { const p = (q - 1) >> 1; if (hf[p] <= f) break; hf[q] = hf[p]; hi[q] = hi[p]; q = p; } hf[q] = f; hi[q] = i; };
+      const pop = () => { const top = hi[0], lf = hf.pop(), li = hi.pop(), n = hf.length; if (n) { let q = 0; for (;;) { const a = 2 * q + 1, b = a + 1; let m = q, mf = lf; if (a < n && hf[a] < mf) { m = a; mf = hf[a]; } if (b < n && hf[b] < mf) { m = b; mf = hf[b]; } if (m === q) break; hf[q] = hf[m]; hi[q] = hi[m]; q = m; } hf[q] = lf; hi[q] = li; } return top; };
+      g[start] = 0; push(h(start), start);
+      let found = false, best = start, bestH = h(start);
+      for (let it = 0; hf.length && it < N * 6; it++) {
+        const cur = pop();
+        if (closed[cur]) continue;
+        closed[cur] = 1;
+        const hc = h(cur);
+        if (hc < bestH) { bestH = hc; best = cur; }
+        if (cur === end) { found = true; break; }
+        const c0 = cur % C, r0 = (cur / C) | 0;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          const nc = c0 + dc, nr = r0 + dr;
+          if (nc < 0 || nr < 0 || nc >= C || nr >= PATH_ROWS) continue;
+          const n = nr * C + nc;
+          if (blocked[n] || closed[n]) continue;
+          if (dr && dc && (blocked[r0 * C + nc] || blocked[nr * C + c0])) continue;
+          const cc = g[cur] + (dr && dc ? 1.414 : 1) * PATH_CELL * (cost[n] + cost[cur]) / 2;
+          if (cc < g[n]) { g[n] = cc; came[n] = cur; push(cc + h(n), n); }
+        }
+      }
+      const last = found ? end : best;
+      const cells = [];
+      for (let c = last; c !== -1 && c !== start; c = came[c]) cells.push(c);
+      cells.reverse();
+      // Smooth: skip a waypoint only when the straight line stays on clear ground of no worse cost
+      const clearLine = (ax, az, bx, bz, maxCost) => {
+        const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 0.35);
+        for (let s = 1; s < n; s++) { const i = drvCell(ax + (bx - ax) * s / n, az + (bz - az) * s / n); if (i < 0 || blocked[i] || cost[i] > maxCost + 1e-6) return false; }
+        return true;
+      };
+      const pts = cells.map(c => ({ x: cx(c % C), z: cz((c / C) | 0), k: cost[c] }));
+      if (found && pts.length) { pts[pts.length - 1] = { x: goal.x, z: goal.z, k: cost[end] }; }
+      const out = [];
+      let ax = from.x, az = from.z, ak = cost[start];
+      for (let q = 0; q < pts.length; q++) {
+        const nx = pts[q + 1];
+        if (nx && clearLine(ax, az, nx.x, nx.z, Math.max(ak, nx.k))) continue;
+        out.push({ x: pts[q].x, z: pts[q].z });
+        ax = pts[q].x; az = pts[q].z; ak = pts[q].k;
+      }
+      let off = 0, on = 0;
+      cells.forEach(c => { if (roads[c]) on++; else off++; });
+      drvNote('route', { found, cells: cells.length, road: on, offroad: off, goal: [goal.x, goal.z].map(n => +n.toFixed(1)) });
+      if (!found) {
+        // no way through (a machine parked across the road, the road not built yet): it stays put and waits
+        // rather than strike out across open ground or the beach
+        currentPathPartial = true;
+        drvNote('blocked', { goal: [goal.x, goal.z].map(n => +n.toFixed(1)) });
+        drvState.blockedFor = { x: to.x, z: to.z, at: performance.now() };
+        if (state.riding && !drvState.saidBlocked) { drvState.saidBlocked = true; state.speechBubble = 'The way is blocked. I will wait here rather than drive off the road.'; }
+        return [{ x: from.x, z: from.z }];
+      }
+      drvState.saidBlocked = false;
+      // A wheeled machine facing away from its way, with no room to turn where it stands: first to the
+      // nearest spot wide enough to turn in (ahead of it if there is one), and it turns round there
+      if (!me.tracked && out.length && state.riding) {
+        const w = out[0], d = Math.atan2(w.x - from.x, w.z - from.z) - (state.botRotY || 0), dd = Math.atan2(Math.sin(d), Math.cos(d));
+        if (Math.abs(dd) > 1.4 && !drvRoom(from.x, from.z, me)) {
+          const spot = drvTurnSpot(from, state.botRotY || 0, me);
+          if (spot) {
+            drvState.turnSpot = spot;
+            drvNote('turn-spot', { at: [spot.x, spot.z].map(n => +n.toFixed(1)) });
+            drvLastRoute = { from: { x: from.x, z: from.z }, goal: spot, pts: [spot], found: true, road: on, offroad: off, turnSpot: true };
+            return [spot];
+          }
+        }
+      }
+      const ms = performance.now() - t0; drvStats.plans++; drvStats.ms += ms; drvStats.maxMs = Math.max(drvStats.maxMs, ms);
+      drvLastRoute = { from: { x: from.x, z: from.z }, goal, pts: out.slice(), found, road: on, offroad: off };
+      return out.length ? out : [{ x: goal.x, z: goal.z }];
+    }
+let drvLastRoute = null;
+// Room to turn round here: a clear circle about half its length across, on the planner's grid
+function drvRoom(x, z, me) {
+      const grid = drvBuf.room;
+      if (!grid) return true;
+      const r = Math.max(1, me.len * 0.5 - me.half + 0.5), n = Math.ceil(r / PATH_CELL);
+      for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) {
+        if ((a * a + b * b) * PATH_CELL * PATH_CELL > r * r) continue;
+        const i = drvCell(x + a * PATH_CELL, z + b * PATH_CELL);
+        if (i < 0 || grid[i]) return false;
+      }
+      return true;
+    }
+// The nearest such spot it can reach, ahead of it rather than behind
+function drvTurnSpot(from, heading, me) {
+      const grid = drvBuf.blocked, C = PATH_COLS, N = C * PATH_ROWS, start = drvCell(from.x, from.z);
+      if (!grid || start < 0) return null;
+      const dist = new Float32Array(N).fill(-1), queue = [start];
+      dist[start] = 0;
+      const fx = Math.sin(heading), fz = Math.cos(heading);
+      let best = null, bestScore = Infinity;
+      for (let q = 0; q < queue.length; q++) {
+        const cur = queue[q], d = dist[cur];
+        if (d > 110) break;
+        const x = PATH_MIN_X + (cur % C + 0.5) * PATH_CELL, z = PATH_MIN_Z + (((cur / C) | 0) + 0.5) * PATH_CELL;
+        if (d > 4 && (q % 3 === 0)) {
+          const ahead = (x - from.x) * fx + (z - from.z) * fz >= 0;
+          const score = d * PATH_CELL + (ahead ? 0 : 40);
+          if (score < bestScore && drvRoom(x, z, me)) { best = { x, z }; bestScore = score; }
+        }
+        if (best && d * PATH_CELL > bestScore) break;
+        const c0 = cur % C, r0 = (cur / C) | 0;
+        for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nc = c0 + dc, nr = r0 + dr;
+          if (nc < 0 || nr < 0 || nc >= C || nr >= PATH_ROWS) continue;
+          const n = nr * C + nc;
+          if (grid[n] || dist[n] >= 0) continue;
+          dist[n] = d + 1; queue.push(n);
+        }
+      }
+      return best;
+    }
+if (typeof findPath === 'function') {
+  const drvBaseFindPath = findPath;
+  findPath = function (from, to) {
+      const me = drvRiding();
+      if (!me || (typeof pathOffGrid === 'function' && (pathOffGrid(from) || pathOffGrid(to)))) return drvBaseFindPath(from, to);
+      // over the range by the pass, each leg planned with the rules
+      const pass = typeof pathPassRoute === 'function' ? pathPassRoute(from, to) : null;
+      if (pass) {
+        currentPathPartial = false;
+        const a = drvFindPath(from, pass[0]);
+        if (currentPathPartial) return a;
+        const b = drvFindPath(pass[pass.length - 1], to);
+        return [...a, ...pass.slice(1), ...b];
+      }
+      currentPathPartial = false;
+      try { return drvFindPath(from, to) || drvBaseFindPath(from, to); }
+      catch (e) { console.warn('driving.js route:', e); return drvBaseFindPath(from, to); }
+    };
+}
+
+// --- While it moves (js/motion.js keloLocomote asks each step) ---------------------------------------
+// Is this point (a machine's front or back) on ground it must not drive onto, or inside something?
+function drvBadGround(x, z) {
+      const i = drvCell(x, z);
+      return i >= 0 && drvTerrain()[i] === 1;
+    }
+function drvSpotBlocked(x, z, me, pad) {
+      if (drvBadGround(x, z)) return true;
+      if (typeof worldObstacles !== 'undefined') for (const o of worldObstacles) {
+        if (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, state.targetPos)) continue;
+        if (obstacleProbe(o, x, z).d < pad) return true;
+      }
+      return drvOtherVehicles(me).some(b => drvInBox(b, x, z, pad));
+    }
+// The ground behind it, out to most of its length, is clear for reversing: its centre line checked
+// against the last route's grid (ground, obstacles and vehicles already widened by half its width)
+const drvBehind = { at: 0, ok: false, why: '' };
+function drvClearBehind(p, heading, me) {
+      const now = performance.now();
+      if (now - drvBehind.at < 250) return drvBehind.ok;
+      drvBehind.at = now;
+      // (the ground widened a cell less than the planner's, so a machine already close to an edge may still back up)
+      const grid = drvTerrainWide(Math.max(0, Math.round((me.half - 0.25) / PATH_CELL)));
+      const others = drvOtherVehicles(me), bx = -Math.sin(heading), bz = -Math.cos(heading);
+      let ok = true;
+      for (let d = me.len * 0.5; d <= me.len * 0.5 + (drvState.rev ? 2.5 : 5) && ok; d += 0.5) {
+        const x = p.x + bx * d, z = p.z + bz * d, i = drvCell(x, z);
+        if (i < 0 || grid[i]) { ok = false; drvBehind.why = 'ground@' + d.toFixed(1); break; }
+        if (others.some(b => drvInBox(b, x, z, me.half * 0.8))) { ok = false; drvBehind.why = 'vehicle'; break; }
+        if (typeof worldObstacles !== 'undefined') for (const o of worldObstacles) { if (obstacleProbe(o, x, z).d < me.half * 0.7) { ok = false; drvBehind.why = 'obstacle ' + (o.building || o.kind || ''); break; } }
+      }
+      drvBehind.ok = ok;
+      return ok;
+    }
+// Cars and people in the lane ahead (the town's moving traffic, js/ambience.js)
+function drvMoversAhead(p, heading, me, back) {
+      const fx = Math.sin(heading) * (back ? -1 : 1), fz = Math.cos(heading) * (back ? -1 : 1);
+      const ahead = me.len * 0.5 + 3.2, side = me.half + 0.9;
+      const hit = (x, z) => { const dx = x - p.x, dz = z - p.z, along = dx * fx + dz * fz, across = Math.abs(dx * fz - dz * fx); return along > 0 && along < ahead && across < side; };
+      if (typeof ambCar !== 'undefined' && ambCar && ambCar.model && ambCar.model.visible !== false && hit(ambCar.model.position.x, ambCar.model.position.z)) return 'car';
+      if (typeof ambPeople !== 'undefined') for (const q of ambPeople) {
+        if (!q.route) continue;
+        const [a, b] = q.route, x = a[0] + (b[0] - a[0]) * q.u, z = a[1] + (b[1] - a[1]) * q.u;
+        if (hit(x, z)) return 'person';
+      }
+      return null;
+    }
+// Each movement step: { rev, rateCap, creep, hold } for this vehicle, or null on foot / afloat / aloft
+function drvStep(m, err, p, dist, dt) {
+      const me = drvRiding();
+      if (!me) { drvState.rev = false; return null; }
+      const S = drvState, now = performance.now();
+      // something moving in the lane ahead: wait (up to 8 s, then plan round it)
+      const who = dist > 1 ? drvMoversAhead(p, m.heading, me, S.rev) : null;
+      let hold = false;
+      if (who) {
+        if (!S.holdSince) { S.holdSince = now; drvNote('wait', { for: who }); }
+        hold = now - S.holdSince < 8000;
+        if (!hold && typeof currentPathKey !== 'undefined') currentPathKey = '';
+      } else S.holdSince = 0;
+      // a crawler pivots on its tracks where it has room to swing its length round; elsewhere it turns in legs
+      if (me.tracked && (S.turning ? false : drvRoom(p.x, p.z, me))) return { rev: false, rateCap: 0.9, creep: 0, hold };
+      // At the spot chosen for turning round: plan again from here (it has room now)
+      if (S.turnSpot && Math.hypot(p.x - S.turnSpot.x, p.z - S.turnSpot.z) < 1.6) { S.turnSpot = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; drvNote('at-turn-spot'); }
+      // A wheeled machine turns no tighter than its turning circle. A big change of direction is a
+      // many-point turn: short legs forward and back, each ending before its leading end would leave clear
+      // ground (the planner's grid, widened by half its width), turning the same way on every leg.
+      // stopped by the ground ahead: back off one short leg and plan again
+      if (S.frontStuck && !S.turning && !S.backoff) { S.backoff = { x: p.x, z: p.z }; S.frontStuck = false; drvNote('back-off'); }
+      if (S.backoff) {
+        if (Math.hypot(p.x - S.backoff.x, p.z - S.backoff.z) > 3 || drvLegBlocked(p, m.heading, me, true)) { S.backoff = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; }
+        else return { rev: true, rateCap: 0.05, creep: 0.8, hold };
+      }
+      const big = Math.abs(err) > 0.85;
+      if (!S.turning && big && dist > 2 && typeof manTurnNow === 'function' && manTurnNow(p)) return { rev: false, rateCap: 0, creep: 0, hold: true };
+      if (!S.turning && big && dist > 2) { S.turning = true; S.rev = false; S.legs = 0; S.legFrom = { x: p.x, z: p.z }; drvNote('turn-start', { err: +err.toFixed(2) }); }
+      if (S.turning) {
+        if (Math.abs(err) < 0.45 || dist < 1.5) { S.turning = false; S.rev = false; drvNote('turn-done', { legs: S.legs }); }
+        else {
+          const leg = Math.hypot(p.x - S.legFrom.x, p.z - S.legFrom.z);
+          if (leg > 3.2 || drvLegBlocked(p, m.heading, me, S.rev)) {
+            S.rev = !S.rev; S.legs++; S.legFrom = { x: p.x, z: p.z };
+            drvNote(S.rev ? 'reverse-leg' : 'forward-leg', { leg: +leg.toFixed(1) });
+            if (S.legs > 30) { S.turning = false; S.rev = false; drvNote('turn-gave-up'); if (typeof walkGiveUp === 'function') walkGiveUp('no-room-to-turn'); }
+          }
+        }
+      }
+      return { rev: !!(S.turning && S.rev), rateCap: Math.max(S.turning ? 0.7 : 0.1, m.speed) / me.turnR, creep: S.turning ? 0.9 : 0, hold: hold || (S.turning && drvLegBlocked(p, m.heading, me, S.rev)) };
+    }
+// The leading end (front, or back when reversing) within half a metre of leaving clear ground
+function drvLegBlocked(p, heading, me, rev) {
+      const grid = drvBuf.room;
+      if (!grid) return false;
+      const s = rev ? -1 : 1, d = me.len * 0.5 + 0.5, fx = Math.sin(heading) * s, fz = Math.cos(heading) * s;
+      const i = drvCell(p.x + fx * d, p.z + fz * d);
+      if (i < 0 || grid[i] === 1) return true;
+      // ...and its leading corners, against the ground itself, other machines and buildings
+      const others = drvOtherVehicles(me);
+      for (const side of [-1, 1]) {
+        const x = p.x + fx * (d - 0.3) + fz * side * me.half, z = p.z + fz * (d - 0.3) - fx * side * me.half;
+        if (drvBadGround(x, z) || others.some(b => drvInBox(b, x, z, 0.3))) return true;
+        if (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => o.building && obstacleProbe(o, x, z).d < 0.3)) return true;
+      }
+      return false;
+    }
+// Would this piece of movement put its leading end onto ground it must not drive on? (It may always
+// move off such ground: only a step from good ground onto bad is refused.)
+function drvBlockedMove(p, nx, nz, sx, sz) {
+      const me = drvRiding();
+      if (!me) return false;
+      const lead = me.len * 0.48, px = sz, pz = -sx;
+      for (const s of [-1, 0, 1]) {
+        const ox = px * s * me.half * 0.5, oz = pz * s * me.half * 0.5;
+        const was = drvBadGround(p.x + sx * lead + ox, p.z + sz * lead + oz);
+        const will = drvBadGround(nx + sx * lead + ox, nz + sz * lead + oz);
+        if (will && !was) {
+          const now = performance.now();
+          drvState.frontStuck = true;
+          if (now - drvState.lastStop > 1500) { drvState.lastStop = now; drvNote('stop-slope', { at: [nx, nz].map(n => +n.toFixed(1)) }); }
+          return true;
+        }
+      }
+      return false;
+    }
+
+// --- For map streaming (owner: load the world in pieces as he goes) ----------------------------------------
+// vehicleMotionHint(): the vehicle or aircraft he is in: where it is, its velocity (units/s, smoothed) and
+// the route still ahead as points ({x, z}); null when he is not riding. Read from gameplay state only
+// (planned path, manoeuvre, flight plan or target), never from anything drawn.
+const drvMotion = { x: 0, z: 0, vx: 0, vz: 0, t: 0, id: null };
+function drvMotionFrame() {
+      if (!state.riding) { drvMotion.id = null; return; }
+      const now = performance.now() / 1000, p = state.botPos;
+      if (drvMotion.id !== state.riding || !drvMotion.t) Object.assign(drvMotion, { x: p.x, z: p.z, vx: 0, vz: 0, t: now, id: state.riding });
+      const dt = now - drvMotion.t;
+      if (dt < 0.05) return;
+      const k = Math.min(1, dt * 3);
+      drvMotion.vx += ((p.x - drvMotion.x) / dt - drvMotion.vx) * k;
+      drvMotion.vz += ((p.z - drvMotion.z) / dt - drvMotion.vz) * k;
+      Object.assign(drvMotion, { x: p.x, z: p.z, t: now });
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(drvMotionFrame);
+function vehicleMotionHint() {
+      if (!state.riding || !state.botPos) return null;
+      const p = state.botPos, route = [];
+      const m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[state.riding];
+      const f = m && m.userData.flight;
+      if (f && f.plan) {
+        // the airplane: its planned line from here on, every 10 units
+        for (let s = f.s; s <= f.plan.sEnd; s += 10) route.push({ x: +planeSample(f.plan, f.plan.X, s).toFixed(1), z: +planeSample(f.plan, f.plan.Z, s).toFixed(1) });
+      } else if (typeof manState !== 'undefined' && manState.traj) {
+        for (let i = manState.i; i < manState.traj.length; i += 3) route.push({ x: +manState.traj[i].x.toFixed(1), z: +manState.traj[i].z.toFixed(1) });
+      } else if (state.ridingMode === 'land' && typeof currentPath !== 'undefined' && currentPath.length) {
+        currentPath.forEach(q => route.push({ x: +q.x.toFixed(1), z: +q.z.toFixed(1) }));
+      }
+      if (state.targetPos && !route.length) route.push({ x: +state.targetPos.x.toFixed(1), z: +state.targetPos.z.toFixed(1) });
+      const vx = drvMotion.id === state.riding ? drvMotion.vx : 0, vz = drvMotion.id === state.riding ? drvMotion.vz : 0;
+      return { x: +p.x.toFixed(2), z: +p.z.toFixed(2), vx: +vx.toFixed(2), vz: +vz.toFixed(2), speed: +Math.hypot(vx, vz).toFixed(2), mode: state.ridingMode, route };
+    }

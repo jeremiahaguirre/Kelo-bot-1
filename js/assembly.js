@@ -1188,8 +1188,18 @@ async function pushPlane(v, to, label) {
 async function turnPlaneTo(v, rotY, label) {
       let d = Math.atan2(Math.sin(rotY - (v.rotY || 0)), Math.cos(rotY - (v.rotY || 0)));
       if (Math.abs(d) < 0.02) { v.rotY = rotY; return; }
-      // A half turn goes round through the west side (the helicopter pad is east of the apron)
-      if (Math.abs(Math.abs(d) - Math.PI) < 0.05) d = Math.cos(v.rotY || 0) < 0 ? -Math.abs(d) : Math.abs(d);
+      // A half turn goes round through the west side while the helicopter pad is close east of the apron
+      // (as on the original map); with the pad elsewhere (AIR_SLOTS[0], js/sitedata.js SITE.helipad) the
+      // tail goes round whichever way keeps it farther from the pad
+      if (Math.abs(Math.abs(d) - Math.PI) < 0.05) {
+        const pad = typeof AIR_SLOTS !== 'undefined' && AIR_SLOTS[0];
+        const eastNear = !pad || (pad[0] > v.x && Math.hypot(pad[0] - v.x, pad[1] - v.z) < 20);
+        if (eastNear) d = Math.cos(v.rotY || 0) < 0 ? -Math.abs(d) : Math.abs(d);
+        else {
+          const r0 = v.rotY || 0, D = Math.abs(d), clear = s => { let m = Infinity; for (let k = 1; k < 10; k++) { const t = planeTailSpot(v, r0 + s * D * k / 10); m = Math.min(m, Math.hypot(t.x - pad[0], t.z - pad[1])); } return m; };
+          d = clear(1) >= clear(-1) ? D : -D;
+        }
+      }
       state.moodEmoji = '✈️';
       state.moodTitle = label;
       state.speechBubble = Math.abs(d) > 2 ? 'Swinging the tail round by hand.' : 'Lining the nose up.';

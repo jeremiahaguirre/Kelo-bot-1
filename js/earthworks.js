@@ -1,0 +1,257 @@
+// Kelo-bot-1 — js/earthworks.js
+// Loaded after driving.js. Machines that really move earth:
+//   - The ground layer: cut and fill kept in state.worldEdits as 'earth' patches (12 x 12 units, a 0.5-unit
+//     grid of height changes in hundredths of a unit), added to the ground through gradeRaiseAt
+//     (js/grading.js -> js/scene.js groundAboveNatural), so Kelo-1, the machines and the drawn ground all
+//     follow it, it is saved and restored with the world, and the world reset clears it. Old saves have no
+//     patches and their ground is unchanged.
+//   - The dozer (the road job's clearing step): its blade drops below the topsoil, the cut builds up as a
+//     roll of dirt in front of the blade, some spills off the blade ends into side berms, and what it
+//     carries is left as a berm where the pass ends.
+//   - The excavator (the drainage step and anywhere it digs): a real dig cycle (boom down, stick in, bucket
+//     curls, lift, swing, dump), the bucket's teeth cut a ditch where they bite, the spoil makes a pile.
+//   - The dump truck: the box rises, the load slides out over the tailgate and lands as a pile.
+
+const EARTH_CELL = 0.5, EARTH_N = 24, EARTH_SPAN = EARTH_CELL * EARTH_N;
+let earthMap = null, earthMapKey = '';
+function earthIndex() {
+      const E = state.worldEdits || [];
+      const key = E.length + ':' + earthVersion;
+      if (earthMap && key === earthMapKey) return earthMap;
+      earthMap = new Map();
+      E.forEach(e => { if (e.type === 'earth' && Array.isArray(e.d)) earthMap.set(e.ix + ',' + e.iz, e); });
+      earthMapKey = key;
+      return earthMap;
+    }
+let earthVersion = 0;
+// The height change (units) at one grid point
+function earthCell(gx, gz) {
+      const ix = Math.floor(gx / EARTH_N), iz = Math.floor(gz / EARTH_N), e = earthIndex().get(ix + ',' + iz);
+      if (!e) return 0;
+      return (e.d[(gz - iz * EARTH_N) * EARTH_N + (gx - ix * EARTH_N)] || 0) / 100;
+    }
+function earthDeltaAt(x, z) {
+      if (!earthIndex().size) return 0;
+      const fx = x / EARTH_CELL - 0.5, fz = z / EARTH_CELL - 0.5, gx = Math.floor(fx), gz = Math.floor(fz), tx = fx - gx, tz = fz - gz;
+      const a = earthCell(gx, gz), b = earthCell(gx + 1, gz), c = earthCell(gx, gz + 1), d = earthCell(gx + 1, gz + 1);
+      return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
+    }
+function earthSet(gx, gz, h) {
+      const ix = Math.floor(gx / EARTH_N), iz = Math.floor(gz / EARTH_N), k = ix + ',' + iz;
+      let e = earthIndex().get(k);
+      if (!e) {
+        e = { id: `earth-${ix}-${iz}`, type: 'earth', ix, iz, d: new Array(EARTH_N * EARTH_N).fill(0), x: (ix + 0.5) * EARTH_SPAN, z: (iz + 0.5) * EARTH_SPAN, at: Date.now() };
+        state.worldEdits.push(e);
+        earthMap.set(k, e);
+        earthMapKey = state.worldEdits.length + ':' + earthVersion;
+      }
+      e.d[(gz - iz * EARTH_N) * EARTH_N + (gx - ix * EARTH_N)] = Math.round(h * 100);
+    }
+// Add dh (units, + fill / - cut) round (x, z) with a soft edge out to r; `floor` keeps a cut from going
+// deeper than that change. Returns the volume moved (units³, positive).
+function earthAdd(x, z, r, dh, floor = -Infinity, ceil = Infinity) {
+      const g0x = Math.floor((x - r) / EARTH_CELL), g1x = Math.floor((x + r) / EARTH_CELL), g0z = Math.floor((z - r) / EARTH_CELL), g1z = Math.floor((z + r) / EARTH_CELL);
+      let vol = 0;
+      for (let gz = g0z; gz <= g1z; gz++) for (let gx = g0x; gx <= g1x; gx++) {
+        const cx = (gx + 0.5) * EARTH_CELL, cz = (gz + 0.5) * EARTH_CELL, d = Math.hypot(cx - x, cz - z);
+        if (d > r) continue;
+        const f = d < r * 0.5 ? 1 : 1 - (d - r * 0.5) / (r * 0.5);
+        const cur = earthCell(gx, gz), next = Math.max(floor, Math.min(ceil, cur + dh * f));
+        if (Math.abs(next - cur) < 0.004) continue;
+        earthSet(gx, gz, next);
+        vol += Math.abs(next - cur) * EARTH_CELL * EARTH_CELL;
+      }
+      if (vol > 0) { earthVersion++; earthDirty(x, z, r + 1); }
+      return vol;
+    }
+// A mound of `vol` units³ round (x, z): spread as a cone r across
+function earthPile(x, z, vol, r) {
+      const h = Math.min(2.4, vol * 3 / (Math.PI * r * r));
+      return earthAdd(x, z, r, h, -Infinity, h);
+    }
+// The ground layer joins the grade layer (js/grading.js): one function the ground asks
+if (typeof gradeRaiseAt === 'function') {
+  const earthBaseRaise = gradeRaiseAt;
+  gradeRaiseAt = function (x, z, base) { return earthBaseRaise(x, z, base) + earthDeltaAt(x, z); };
+}
+// Re-shape the drawn ground round the work now and then (never every frame)
+const earthPending = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, at: 0 };
+function earthDirty(x, z, r) {
+      const P = earthPending;
+      P.x0 = Math.min(P.x0, x - r); P.z0 = Math.min(P.z0, z - r); P.x1 = Math.max(P.x1, x + r); P.z1 = Math.max(P.z1, z + r);
+    }
+function earthFlush(force) {
+      const P = earthPending, now = performance.now();
+      if (P.x0 === Infinity || (!force && now - P.at < (typeof graphicsLevel === 'string' && graphicsLevel === 'fast' ? 2500 : 1200))) return;
+      P.at = now;
+      const cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2, r = Math.hypot(P.x1 - P.x0, P.z1 - P.z0) / 2 + 1;
+      P.x0 = P.z0 = Infinity; P.x1 = P.z1 = -Infinity;
+      if (typeof refreshTerrainAround === 'function') refreshTerrainAround(cx, cz, r);
+      if (typeof drvTerrainGrid !== 'undefined') drvKeyAt = 0;
+    }
+
+// --- The dozer ----------------------------------------------------------------------------------------
+// dozerWork: the pass he is making now ({ vid, e, depth }) or null
+let dozerWork = null;
+const _earthV = new THREE.Vector3();
+let earthLastNow = 0;
+function earthDozerFrame(now) {
+      const dt = earthLastNow ? Math.min(0.1, Math.max(0, (now - earthLastNow) / 1000)) : 1 / 60;
+      earthLastNow = now;
+      earthFlush(false);
+      if (!state.vehicles) return;
+      for (const v of state.vehicles) {
+        if (v.kind !== 'dozer') continue;
+        const m = vehicleMeshes[v.id], blade = m && m.userData.blade;
+        if (!blade || !m.parent) continue;
+        const d = m.userData.dz || (m.userData.dz = { load: 0, lift: 0.12, roll: null, spilled: 0 });
+        const riding = state.riding === v.id, W = dozerWork;
+        const rs = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
+        const fwd = rs ? rs.speed : 0;
+        let working = false;
+        if (riding && W && W.vid === v.id && W.e) {
+          const e = W.e, len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, dx = (e.toX - e.x) / len, dz = (e.toZ - e.z) / len;
+          const s = (m.position.x - e.x) * dx + (m.position.z - e.z) * dz, o = (m.position.x - e.x) * dz - (m.position.z - e.z) * dx;
+          working = s > -2 && s < len + 1 && Math.abs(o) < (e.width || 5.6) / 2 + 1.5 && fwd > 0.05;
+        }
+        // the blade: down to cut while working, up to carry otherwise
+        const want = working ? -0.035 : (d.load > 0.05 && riding ? 0.02 : 0.12);
+        d.lift += Math.sign(want - d.lift) * Math.min(Math.abs(want - d.lift), 0.25 * dt);
+        blade.rotation.z = d.lift;
+        if (working) {
+          // the cutting edge, across the blade: cut each point down to the depth, the spoil to the blade
+          m.updateMatrixWorld(true);
+          let cut = 0;
+          for (const zz of [-1.3, -0.65, 0, 0.65, 1.3]) {
+            blade.localToWorld(_earthV.set(1.9 * HV_U, -0.37 * HV_U, zz * HV_U));
+            cut += earthAdd(_earthV.x, _earthV.z, 0.9, -0.06 * dt * Math.max(0.5, fwd), -(W.depth || 0.25));
+          }
+          d.load += cut;
+          // a little spills round the blade ends into side berms
+          if (d.load > 0.3) {
+            const spill = Math.min(d.load * 0.04, 0.05);
+            for (const zz of [-1.65, 1.65]) { blade.localToWorld(_earthV.set(1.75 * HV_U, -0.2 * HV_U, zz * HV_U)); earthAdd(_earthV.x, _earthV.z, 0.8, spill * 0.6); }
+            d.load -= spill;
+          }
+          W.moved = (W.moved || 0) + cut;
+        } else if (d.load > 0.2 && riding && (!W || fwd < 0.02)) {
+          // stopped (the end of the pass): what the blade carries is left as a berm in front of it
+          m.updateMatrixWorld(true);
+          blade.localToWorld(_earthV.set(2.25 * HV_U, -0.2 * HV_U, 0));
+          earthPile(_earthV.x, _earthV.z, d.load, 2.0);
+          if (W) W.berms = (W.berms || 0) + 1;
+          d.load = 0;
+        }
+        // the roll of dirt in front of the blade grows with the load
+        if (!d.roll) {
+          d.roll = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 4.4, 12, 2), new THREE.MeshStandardMaterial({ color: 0x6f4b2c, roughness: 1, flatShading: true }));
+          d.roll.rotation.x = Math.PI / 2; d.roll.position.set(2.25 * HV_U, -0.3 * HV_U, 0); blade.add(d.roll);
+        }
+        const k = Math.min(1.3, Math.sqrt(d.load) * 0.6);
+        d.roll.visible = k > 0.05;
+        if (d.roll.visible) d.roll.scale.set(k, 1, k);
+      }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(earthDozerFrame);
+// The road job's clearing step: the dozer really strips it (the blade cuts 0.25 units, about 15 cm)
+if (typeof rwPass === 'function') {
+  const earthBaseRwPass = rwPass;
+  rwPass = async function (t, gearKey, stage, say, opts) {
+      if (gearKey !== 'dozer') return earthBaseRwPass(t, gearKey, stage, say, opts);
+      const e = typeof rwEdit === 'function' ? rwEdit(t) : null, v = typeof rwGearOwned === 'function' ? rwGearOwned('dozer') : null;
+      if (!e || !v) return earthBaseRwPass(t, gearKey, stage, say, opts);
+      dozerWork = { vid: v.id, e, depth: 0.25 };
+      try { return await earthBaseRwPass(t, gearKey, stage, say, opts); }
+      finally {
+        const m = vehicleMeshes[v.id], d = m && m.userData.dz;
+        if (d && d.load > 0.2 && m.userData.blade) { m.updateMatrixWorld(true); m.userData.blade.localToWorld(_earthV.set(2.25 * HV_U, -0.2 * HV_U, 0)); earthPile(_earthV.x, _earthV.z, d.load, 2.0); d.load = 0; }
+        if (dozerWork && dozerWork.moved > 0.5 && typeof addDiaryEntry === 'function') try { addDiaryEntry(`I stripped the topsoil off the new road with the bulldozer: the blade cut about ${Math.round(dozerWork.moved / Math.pow(1.6, 3))} m³ and pushed it into a berm at the end.`); } catch (err) {}
+        dozerWork = null;
+        earthFlush(true);
+      }
+    };
+}
+
+// --- The excavator's dig cycle ------------------------------------------------------------------------
+// One bucketful: dig at `dig` (world point within reach), dump at `dump`. Moves house/boom/stick/bucket
+// through the cycle (the hydraulic pace comes from js/vehicles.js), cuts the ground where the teeth go,
+// and returns the volume dug.
+function earthWait(ms) { return new Promise(r => setTimeout(r, ms)); }
+async function excavatorCycle(v, dig, dump, depth = 0.7, noCut = false) {
+      const m = vehicleMeshes[v.id], u = m && m.userData;
+      if (!u || !u.house || !u.boom) return 0;
+      const ang = p => { const dx = p.x - m.position.x, dz = p.z - m.position.z; return Math.atan2(-dz, dx) - m.rotation.y; };
+      const setPose = (swing, boom, stick, bucket) => { u.house.rotation.y = swing; u.boom.rotation.z = boom; if (u.stick) u.stick.rotation.z = stick; if (u.bucket) u.bucket.rotation.z = bucket; };
+      setPose(ang(dig), 0.55, -1.2, -0.2); await earthWait(1300);       // swing over, reach out, bucket open
+      setPose(ang(dig), 0.25, -1.75, -0.1); await earthWait(1100);      // boom down: teeth into the ground
+      const vol = noCut ? 0.3 : earthAdd(dig.x, dig.z, 1.0, -depth * 0.5, -depth);
+      setPose(ang(dig), 0.3, -2.1, 0.9); await earthWait(1100);         // crowd the stick in, curl the bucket
+      setPose(ang(dig), 0.85, -1.9, 1.0); await earthWait(1100);        // lift
+      setPose(ang(dump), 0.85, -1.6, 1.0); await earthWait(1500);       // swing to the dump
+      setPose(ang(dump), 0.75, -1.3, -0.5); await earthWait(900);       // open the bucket
+      if (dump.truck) { /* the caller counts the load */ }
+      else earthPile(dump.x, dump.z, Math.max(vol, 0.15) * 1.25, 1.4); // loose spoil bulks up a little
+      return vol;
+    }
+// The drainage step: dig the side ditches bucket by bucket instead of driving past them
+if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.drain) {
+  const earthBaseDrain = RW_STEP_RUN.drain;
+  RW_STEP_RUN.drain = async function (t) {
+      const J = t.data, e = typeof rwEdit === 'function' ? rwEdit(t) : null, ex = typeof rwGearOwned === 'function' ? rwGearOwned('excavator') : null;
+      if (e && ex && !J.ditched && !J.runway) {
+        const [d0, d1] = typeof rwSecRange === 'function' ? rwSecRange(t) : [0, 1], len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1;
+        const half = (J.width || 5.6) / 2, off = half + 3.2;
+        drvJobZone = { x: e.x, z: e.z, toX: e.toX, toZ: e.toZ, width: J.width + 10 };
+        try {
+          // drive there once, then stay in the cab and move along the ditch line between bucketfuls
+          await driveVehicle(ex, rwAlong(e, d0, off), 'Bringing the excavator to dig the ditches');
+          const T = vehicleTypeFor(ex.name);
+          state.riding = ex.id; state.ridingMode = 'land'; state.ridingSpeed = T ? T.speed : 1;
+          for (const side of [1, -1]) {
+            for (let s = d0; s <= d1 + 1e-6; s += Math.max(0.08, 2.6 / len)) {
+              state.moodTitle = 'Digging the side ditch';
+              state.targetPos = rwAlong(e, Math.min(d1, s), side * off);
+              await waitForArrival(60000);
+              ex.x = state.botPos.x; ex.z = state.botPos.z; ex.rotY = state.botRotY - Math.PI / 2;
+              const dig = rwAlong(e, Math.min(d1, s), side * (half + 1.0)), dump = rwAlong(e, Math.min(d1, s), side * (half + 5.4));
+              await excavatorCycle(ex, dig, dump, 0.55);
+            }
+          }
+          ex.x = Math.round(state.botPos.x * 10) / 10; ex.z = Math.round(state.botPos.z * 10) / 10; ex.rotY = state.botRotY - Math.PI / 2;
+          state.riding = null; state.ridingMode = null; state.ridingSpeed = 1;
+          renderVehicles3D();
+          state.botPos = boardingSpot(ex); state.targetPos = { ...state.botPos };
+        } finally { drvJobZone = null; const m = vehicleMeshes[ex.id]; if (m && m.userData.house) { m.userData.house.rotation.y = 0; m.userData.boom.rotation.z = 0.75; } earthFlush(true); }
+      }
+      return earthBaseDrain(t);
+    };
+}
+
+// --- The dump truck tips its load ----------------------------------------------------------------------
+// Raise the box, slide the load out over the tailgate, make a pile behind the truck, lower the box
+async function truckTip(v, vol = 2.2) {
+      const m = vehicleMeshes[v && v.id], u = m && m.userData;
+      if (!u || !u.bed) return false;
+      const load = u.loadMesh, start = load ? load.position.clone() : null;
+      if (load) load.visible = true;
+      u.bed.rotation.z = 0.85;                                            // the hoist lifts the box
+      await earthWait(1800);
+      // the load slides back and out over the tailgate as it goes
+      for (let i = 1; i <= 12 && load; i++) {
+        load.position.x = start.x - i * 0.32;
+        load.position.y = start.y - i * 0.02;
+        load.scale.multiplyScalar(0.93);
+        await earthWait(120);
+      }
+      m.updateMatrixWorld(true);
+      const a = m.rotation.y, back = { x: m.position.x - Math.cos(a) * 4.0 * HV_U, z: m.position.z + Math.sin(a) * 4.0 * HV_U };
+      earthPile(back.x, back.z, vol, 2.2);
+      earthFlush(true);
+      if (load) { load.visible = false; load.position.copy(start); load.scale.set(1.85 * HV_U, 0.62 * HV_U, 1.12 * HV_U); }
+      await earthWait(700);
+      u.bed.rotation.z = 0;
+      return back;
+    }
+if (typeof rwTipTruck === 'function') {
+  rwTipTruck = async function (v) { return truckTip(v, 1.6); };
+}

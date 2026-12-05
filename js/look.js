@@ -717,7 +717,8 @@ function lookFogForHeight() {
         try { lookRoofApply(); } catch (e) {}
         lookFogForHeight();
         orig.apply(this, arguments);
-        if (postComposer && lookAOPass) lookCopyPrev();
+        const ssrStrength = LOOK.water.strength[graphicsLevel] || 0;
+        if (postComposer && lookAOPass && ssrStrength > 0) lookCopyPrev();
         else LOOK_WATER_U.lookSSR.value = 0;
       };
     })();

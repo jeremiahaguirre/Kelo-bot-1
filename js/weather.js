@@ -200,6 +200,10 @@ function buildIceSheet() {
       scene.add(iceSheet);
     }
 
+const _weatherIceWhite = new THREE.Color(0xffffff);
+const _weatherRainGrey = new THREE.Color(0x7d8896);
+const _weatherSkyGrey = new THREE.Color(0x6b7684);
+
 // The ice and the lake boats follow the season; called every few seconds
 function applyIceLook() {
       const cm = iceThicknessCm();
@@ -210,7 +214,7 @@ function applyIceLook() {
         // Thin new ice is dark and see-through; thick ice is white and solid
         const k = Math.min(1, cm / 25);
         iceSheet.material.opacity = 0.55 + 0.43 * k;
-        iceSheet.material.color.setHex(0x8fb3cf).lerp(new THREE.Color(0xffffff), k);
+        iceSheet.material.color.setHex(0x8fb3cf).lerp(_weatherIceWhite, k);
       }
       // The sailboat is hauled out and Ogopogo stays down under the ice
       if (typeof sailboatGroup !== 'undefined' && sailboatGroup) sailboatGroup.visible = cm === 0;
@@ -221,14 +225,14 @@ function applyIceLook() {
 // Rain darkens the sky and the light (wraps the day-and-night light in js/worldclock.js)
 function rainDimSky() {
       if (!scene || rainShown < 0.01 || state.lightingMode === 'manual') return;
-      const grey = new THREE.Color(0x7d8896), k = rainShown * 0.55;
-      if (scene.background && scene.background.isColor) scene.background = scene.background.clone().lerp(grey, k);
-      if (scene.fog) scene.fog.color.lerp(grey, k);
+      const k = rainShown * 0.55;
+      if (scene.background && scene.background.isColor) scene.background.lerp(_weatherRainGrey, k);
+      if (scene.fog) scene.fog.color.lerp(_weatherRainGrey, k);
       if (sunLight) sunLight.intensity *= 1 - 0.5 * rainShown;
       if (hemiLight) hemiLight.intensity *= 1 - 0.15 * rainShown;
       if (typeof skyDome !== 'undefined' && skyDome) {
-        skyDome.material.uniforms.topColor.value.lerp(new THREE.Color(0x6b7684), k);
-        skyDome.material.uniforms.horizonColor.value.lerp(grey, k);
+        skyDome.material.uniforms.topColor.value.lerp(_weatherSkyGrey, k);
+        skyDome.material.uniforms.horizonColor.value.lerp(_weatherRainGrey, k);
       }
     }
 const baseApplyTimeOfDay = applyTimeOfDay;

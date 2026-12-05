@@ -120,6 +120,8 @@ function quarryMats() {
       const std = (color, rough = 0.7, metal = 0.2) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
       quarryMats.m = { yellow: std(0xe0a526, 0.55, 0.35), steel: std(0x6b7280, 0.5, 0.6), dark: std(0x2a2d31, 0.6, 0.4), belt: std(0x1f2124, 0.9, 0.1),
         stake: std(0xf97316, 0.6, 0), cabin: std(0xc9ccd0, 0.7, 0.1), concrete: std(0x9ca3af, 0.9, 0), glass: std(0x9ec5e8, 0.15, 0.3),
+        screen: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.1, emissive: 0x38bdf8, emissiveIntensity: 0.65 }),
+        board: std(0xf1f5f9, 0.6, 0.05),
         topsoil: std(0x6b4f35, 0.95, 0),
         aggregate: std(0x8d877c, 0.95, 0), gravel: std(0xa39a8c, 0.95, 0), fines: std(0xb8ab94, 0.95, 0) };
       return quarryMats.m;
@@ -227,15 +229,115 @@ function quarryBuild3D() {
           pile.userData.plantLabel = `Stockpile: ${p.id === 'aggregate' ? '20 mm aggregate' : p.id}`;
           quarryGroup.add(pile); quarryPiles[p.id] = pile;
         });
-        // the site office (with door and trim) and the locked explosives magazine
+        // the site office (portacabin with bldKit windows, steps, desk/chairs, plan board, lit at dusk)
         const O = S.office, oy = gy(O.x, O.z);
-        box(M.cabin, 6 * PU, 2.6 * PU, 2.6 * PU, O.x, oy + 1.3 * PU, O.z, 'Quarry site office');
-        box(M.dark, 6.2 * PU, 0.22, 2.8 * PU, O.x, oy + 2.6 * PU + 0.08, O.z, 'Site office roof trim');
-        box(M.dark, 6.1 * PU, 0.18, 2.7 * PU, O.x, oy + 0.09, O.z, 'Site office plinth');
-        box(M.dark, 1.0 * PU, 2.0 * PU, 0.1, O.x - 1.6 * PU, oy + 1.0 * PU, O.z + 1.3 * PU + 0.05, 'Site office door');
-        box(M.steel, 0.16, 0.16, 0.12, O.x - 1.25 * PU, oy + 1.0 * PU, O.z + 1.3 * PU + 0.08, 'Site office door handle');
-        box(M.glass, 2.8, 1.15 * PU, 0.08, O.x + 0.9 * PU, oy + 1.55 * PU, O.z + 1.3 * PU + 0.05, 'Site office window');
-        box(M.dark, 3.0, 0.12, 0.1, O.x + 0.9 * PU, oy + 1.55 * PU - 0.6 * PU, O.z + 1.3 * PU + 0.06, 'Site office window sill');
+        const ow = 6 * PU, od = 2.6 * PU, oh = 2.6 * PU, baseY = 0.24, wt = 0.14;
+        const K_bld = typeof bldKit === 'function' ? bldKit() : null;
+        const og = new THREE.Group();
+        og.position.set(O.x, oy, O.z);
+        const oBox = (mat, w, h, d, x, y, z, lab, ry = 0) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+          m.position.set(x, y, z); m.rotation.y = ry;
+          m.castShadow = m.receiveShadow = true;
+          if (lab) m.userData.plantLabel = lab;
+          og.add(m); return m;
+        };
+        const oCyl = (mat, r, h, x, y, z, lab) => {
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), mat);
+          m.position.set(x, y, z); m.castShadow = m.receiveShadow = true;
+          if (lab) m.userData.plantLabel = lab;
+          og.add(m); return m;
+        };
+        // Concrete pier blocks, steel skid chassis & timber floor
+        [-ow * 0.42, 0, ow * 0.42].forEach(px => [-od * 0.4, od * 0.4].forEach(pz => oBox(M.concrete, 0.45, 0.18, 0.45, px, 0.09, pz, 'Site office pier')));
+        oBox(M.dark, ow + 0.12, 0.12, od + 0.12, 0, baseY - 0.04, 0, 'Site office chassis');
+        oBox(K_bld ? K_bld.wood : M.cabin, ow - 0.08, 0.06, od - 0.08, 0, baseY + 0.03, 0, 'Site office floor');
+        // Hollow portacabin walls (back, left, right, front with door gap at x = -1.6 * PU)
+        const wallCY = baseY + oh / 2, doorX = -1.6 * PU, doorW = 1.0 * PU, doorH = 2.0 * PU;
+        oBox(M.cabin, ow, oh, wt, 0, wallCY, -od / 2 + wt / 2, 'Quarry site office');
+        oBox(M.cabin, wt, oh, od, -ow / 2 + wt / 2, wallCY, 0, 'Quarry site office');
+        oBox(M.cabin, wt, oh, od, ow / 2 - wt / 2, wallCY, 0, 'Quarry site office');
+        const leftFrontW = (doorX - doorW / 2) - (-ow / 2);
+        const rightFrontW = (ow / 2) - (doorX + doorW / 2);
+        oBox(M.cabin, leftFrontW, oh, wt, -ow / 2 + leftFrontW / 2, wallCY, od / 2 - wt / 2, 'Quarry site office');
+        oBox(M.cabin, rightFrontW, oh, wt, ow / 2 - rightFrontW / 2, wallCY, od / 2 - wt / 2, 'Quarry site office');
+        oBox(M.cabin, doorW, oh - doorH, wt, doorX, baseY + doorH + (oh - doorH) / 2, od / 2 - wt / 2, 'Quarry site office');
+        // Cutaway roof (hidden in Roofs: Cutaway mode so the interior shows)
+        const oRoof = oBox(M.dark, ow + 0.55, 0.2, od + 0.55, 0, baseY + oh + 0.1, 0, 'Site office roof');
+        oRoof.userData.roof = true;
+        if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(oRoof);
+        // Wall-mounted AC unit on the west wall
+        oBox(M.steel, 0.5, 0.65, 0.85, -ow / 2 - 0.25, baseY + oh - 0.65, 0, 'Site office air conditioner');
+        // Steel entry steps & safety yellow handrails at the door
+        oBox(M.dark, doorW + 0.5, 0.1, 0.7, doorX, 0.18, od / 2 + 0.35, 'Site office entry landing');
+        oBox(M.dark, doorW + 0.5, 0.08, 0.36, doorX, 0.07, od / 2 + 0.82, 'Site office step');
+        [-1, 1].forEach(sd => {
+          const rx = doorX + sd * (doorW / 2 + 0.22);
+          oBox(M.yellow, 0.06, 1.05, 0.06, rx, 0.72, od / 2 + 0.12, 'Entry handrail');
+          oBox(M.yellow, 0.06, 0.95, 0.06, rx, 0.55, od / 2 + 0.78, 'Entry handrail');
+          oBox(M.yellow, 0.06, 0.06, 0.76, rx, 1.12, od / 2 + 0.45, 'Entry handrail');
+        });
+        if (K_bld) {
+          const shellG = new THREE.Group();
+          shellG.position.y = baseY;
+          og.add(shellG);
+          bldBase(shellG, ow, od, oh, { foundation: false, cornerMat: K_bld.darkTrim });
+          bldEaves(shellG, ow, od, oh + 0.04, { overhang: 0.24, fascia: K_bld.darkTrim, gutterSides: [1, -1] });
+          const ff = bldFace(shellG, 'front', ow, od);
+          const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.06), K_bld.darkMetal);
+          doorLeaf.position.set(doorX, doorH / 2, -0.02);
+          doorLeaf.castShadow = true; doorLeaf.userData.plantLabel = 'Site office door';
+          ff.add(doorLeaf);
+          bldDoor(ff, doorX, doorW, doorH, { frame: K_bld.darkTrim, doorDepth: 0.04, step: false });
+          bldLamp(ff, doorX, doorH + 0.38);
+          bldWindow(ff, 0.9 * PU, 1.42 * PU, 2.6, 1.15 * PU, { frame: K_bld.darkTrim, glass: K_bld.litGlass });
+          bldLamp(ff, 0.9 * PU + 1.55, 2.0 * PU);
+          const ef = bldFace(shellG, 'right', ow, od);
+          bldWindow(ef, 0, 1.42 * PU, 1.8, 1.1 * PU, { frame: K_bld.darkTrim, glass: K_bld.litGlass });
+          bldLamp(ef, 1.2, 2.05 * PU);
+          const bf = bldFace(shellG, 'back', ow, od);
+          bldWindow(bf, 0.6 * PU, 1.42 * PU, 2.0, 1.05 * PU, { frame: K_bld.darkTrim, glass: K_bld.litGlass });
+          // Interior overhead fluorescent fixture (glows at dusk)
+          oBox(K_bld.bulb, 2.2, 0.06, 0.26, 0, baseY + oh - 0.1, 0, 'Site office ceiling light');
+        } else {
+          oBox(M.dark, doorW, doorH, 0.1, doorX, baseY + doorH / 2, od / 2 + 0.05, 'Site office door');
+          oBox(M.glass, 2.8, 1.15 * PU, 0.08, 0.9 * PU, baseY + 1.45 * PU, od / 2 + 0.05, 'Site office window');
+        }
+        // Exterior SITE OFFICE sign
+        if (typeof makeSignMesh === 'function') {
+          const oSign = makeSignMesh('QUARRY OFFICE', { bg: '#78350f', fg: '#f8fafc', width: 2.6, height: 0.45 });
+          oSign.position.set(0.9 * PU, baseY + oh - 0.25, od / 2 + 0.08);
+          oSign.userData.plantLabel = 'Quarry site office';
+          og.add(oSign);
+        }
+        // Interior: supervisor desk, monitor, office chair, visitor chairs, filing cabinet & quarry plan board
+        const deskX = 1.25 * PU, deskZ = 0.25 * PU, woodM = K_bld ? K_bld.wood : M.cabin;
+        oBox(woodM, 2.1, 0.08, 0.95, deskX, baseY + 0.88, deskZ, 'Supervisor desk');
+        [[-0.95, -0.38], [0.95, -0.38], [-0.95, 0.38], [0.95, 0.38]].forEach(([dx, dz]) => oBox(M.dark, 0.08, 0.85, 0.08, deskX + dx, baseY + 0.425, deskZ + dz, 'Desk leg'));
+        oBox(M.screen, 0.72, 0.48, 0.05, deskX - 0.25, baseY + 1.22, deskZ + 0.2, 'Dispatch monitor');
+        oBox(M.dark, 0.55, 0.03, 0.22, deskX - 0.25, baseY + 0.93, deskZ - 0.12, 'Keyboard');
+        // Swivel chair behind desk
+        oCyl(M.dark, 0.26, 0.08, deskX, baseY + 0.54, deskZ - 0.65, 'Office chair');
+        oCyl(M.steel, 0.05, 0.48, deskX, baseY + 0.28, deskZ - 0.65, 'Office chair base');
+        oBox(M.dark, 0.48, 0.52, 0.08, deskX, baseY + 0.84, deskZ - 0.88, 'Office chair');
+        // Two visitor chairs & filing cabinet
+        [-0.55, 0.35].forEach(cx => {
+          oBox(M.dark, 0.46, 0.07, 0.44, deskX + cx, baseY + 0.5, deskZ + 0.85, 'Visitor chair');
+          oBox(M.dark, 0.46, 0.45, 0.07, deskX + cx, baseY + 0.74, deskZ + 1.05, 'Visitor chair');
+        });
+        oBox(M.steel, 0.55, 1.35, 0.65, ow / 2 - 0.48, baseY + 0.68, -od / 2 + 0.52, 'Filing cabinet');
+        oCyl(M.yellow, 0.16, 0.14, ow / 2 - 0.48, baseY + 1.43, -od / 2 + 0.52, 'Safety hard hat');
+        // Quarry Plan Board on the back wall
+        oBox(M.dark, 2.5, 1.25, 0.06, -0.35 * PU, baseY + 1.55, -od / 2 + 0.18, 'Quarry plan board');
+        if (typeof makeSignMesh === 'function') {
+          const pb = makeSignMesh('BENCH PLAN & BLAST LOG', { bg: '#f1f5f9', fg: '#1e293b', width: 2.3, height: 1.05 });
+          pb.position.set(-0.35 * PU, baseY + 1.55, -od / 2 + 0.22);
+          pb.userData.plantLabel = 'Quarry plan board';
+          og.add(pb);
+        } else {
+          oBox(M.board, 2.3, 1.05, 0.04, -0.35 * PU, baseY + 1.55, -od / 2 + 0.2, 'Quarry plan board');
+        }
+        quarryGroup.add(og);
         if (typeof obstacleBox === 'function') addQObs(obstacleBox(O.x, O.z, 3.0 * PU + 0.2, 1.3 * PU + 0.2, { quarry: true, part: 'office', door: { x: O.x - 1.6 * PU, z: O.z + 1.3 * PU + 1.2 } }));
         // locked explosives magazine box
         const mx = O.x + 8, mz = O.z - 8, my = gy(mx, mz);

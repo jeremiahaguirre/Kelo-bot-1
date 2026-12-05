@@ -1,0 +1,211 @@
+// Kelo-bot-1 — js/voice.js
+// Loaded after pastimes.js. Gives Kelo-1 a spoken voice using the browser's Web Speech API
+// (window.speechSynthesis / SpeechSynthesisUtterance) when sound is unmuted and voice is enabled.
+// Syncs with keloHuman (js/humanize.js) so his mouth and head-nodding match active speech.
+
+const keloVoice = {
+  booted: false,
+  speaking: false,
+  currentUtterance: null,
+  preferredVoice: null,
+  lastBubbleRaw: '',
+  lastSpokenClean: '',
+  lastSpokenAt: 0,
+  bubbleTimer: null
+};
+
+function keloVoiceSupported() {
+  return typeof window !== 'undefined'
+    && 'speechSynthesis' in window
+    && typeof SpeechSynthesisUtterance !== 'undefined';
+}
+
+function keloVoiceCleanText(text) {
+  let s = String(text ?? '');
+  if (typeof stripCoords === 'function') s = stripCoords(s);
+  // Strip pictographic emojis so the speech synthesizer does not read emoji names aloud
+  try {
+    s = s.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, ' ');
+  } catch (e) {}
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+function keloPickVoice() {
+  if (!keloVoiceSupported()) return null;
+  if (keloVoice.preferredVoice) return keloVoice.preferredVoice;
+  try {
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) return null;
+    const en = voices.filter(v => /^en\b/i.test(v.lang));
+    const pool = en.length ? en : voices;
+    keloVoice.preferredVoice = pool.find(v => v.default) || pool[0] || null;
+    return keloVoice.preferredVoice;
+  } catch (e) {
+    return null;
+  }
+}
+
+function keloShouldSpeakBubble(text) {
+  const raw = String(text ?? '');
+  if (!raw.trim()) return false;
+  // Skip live coding ticks (js/upgrades.js)
+  if (/⌨️/.test(raw)) return false;
+  const clean = keloVoiceCleanText(raw);
+  if (clean.length < 4) return false;
+  // Skip rapid progress counters and percentage ticks
+  if (/^\s*[\[\(]?\d+\s*\/\s*\d+[\]\)]?/.test(clean)) return false;
+  if (/\b(?:step|pass|stage|frame|line|item|chunk|batch)\s+\d+(?:\s*(?:of|\/)\s*\d+)?\b/i.test(clean) && clean.length < 80) return false;
+  if (/\b\d{1,3}%\s*(?:done|complete|filled|loaded|progress|ready)\b/i.test(clean)) return false;
+  if (/^\s*(?:loading|saving|building|printing|mining|welding|coding|scanning)\b.*\.{3}\s*\d+%?/i.test(clean)) return false;
+  return true;
+}
+
+function keloVoiceSyncHuman(active) {
+  if (typeof keloHuman === 'undefined') return;
+  keloHuman.ttsSpeaking = Boolean(active);
+  if (active) {
+    const nowT = (typeof keloAnim !== 'undefined' && Number.isFinite(keloAnim.lastT)) ? keloAnim.lastT : 0;
+    keloHuman.talkStart = nowT;
+    keloHuman.ttsDriven = true;
+  } else if (keloHuman.ttsDriven) {
+    keloHuman.talkUntil = -9;
+    keloHuman.ttsDriven = false;
+  }
+}
+
+function keloVoiceStop() {
+  if (keloVoice.bubbleTimer) {
+    clearTimeout(keloVoice.bubbleTimer);
+    keloVoice.bubbleTimer = null;
+  }
+  keloVoice.speaking = false;
+  keloVoice.currentUtterance = null;
+  keloVoiceSyncHuman(false);
+  if (keloVoiceSupported()) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+}
+
+function keloSpeak(text, opts = {}) {
+  if (!keloVoiceSupported()) return false;
+  if (typeof state !== 'undefined' && (state.soundMuted || state.voiceEnabled === false)) return false;
+
+  const clean = keloVoiceCleanText(text);
+  if (!clean) return false;
+
+  // Deduplicate identical consecutive lines spoken within a short window (e.g. Talk reply + speechBubble)
+  const now = Date.now();
+  if (!opts.force && clean === keloVoice.lastSpokenClean && (now - keloVoice.lastSpokenAt) < 3000) {
+    return false;
+  }
+  keloVoice.lastSpokenClean = clean;
+  keloVoice.lastSpokenAt = now;
+
+  if (opts.interrupt !== false) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    keloVoice.speaking = false;
+    keloVoice.currentUtterance = null;
+    keloVoiceSyncHuman(false);
+  }
+
+  const utter = new SpeechSynthesisUtterance(clean);
+  utter.rate = typeof opts.rate === 'number' ? opts.rate : 1.0;
+  utter.pitch = typeof opts.pitch === 'number' ? opts.pitch : 1.05;
+  utter.volume = typeof opts.volume === 'number' ? opts.volume : 0.9;
+  const voice = keloPickVoice();
+  if (voice) utter.voice = voice;
+
+  utter.onstart = () => {
+    if (keloVoice.currentUtterance !== utter) return;
+    keloVoice.speaking = true;
+    keloVoiceSyncHuman(true);
+    if (typeof opts.onstart === 'function') opts.onstart(utter);
+  };
+
+  const finish = () => {
+    if (keloVoice.currentUtterance === utter) {
+      keloVoice.currentUtterance = null;
+      keloVoice.speaking = false;
+      keloVoiceSyncHuman(false);
+    }
+  };
+
+  utter.onend = () => {
+    finish();
+    if (typeof opts.onend === 'function') opts.onend(utter);
+  };
+
+  utter.onerror = () => {
+    finish();
+    if (typeof opts.onerror === 'function') opts.onerror(utter);
+  };
+
+  keloVoice.currentUtterance = utter;
+  try {
+    window.speechSynthesis.speak(utter);
+    return true;
+  } catch (e) {
+    finish();
+    return false;
+  }
+}
+
+function keloSpeakBubble(text) {
+  const raw = String(text ?? '');
+  if (!keloVoice.booted) {
+    keloVoice.booted = true;
+    keloVoice.lastBubbleRaw = raw;
+    return;
+  }
+  if (raw === keloVoice.lastBubbleRaw) return;
+  keloVoice.lastBubbleRaw = raw;
+
+  if (keloVoice.bubbleTimer) {
+    clearTimeout(keloVoice.bubbleTimer);
+    keloVoice.bubbleTimer = null;
+  }
+  if (!keloShouldSpeakBubble(raw)) return;
+  if (typeof state !== 'undefined' && (state.soundMuted || state.voiceEnabled === false)) return;
+
+  keloVoice.bubbleTimer = setTimeout(() => {
+    keloVoice.bubbleTimer = null;
+    if (typeof state !== 'undefined' && (state.soundMuted || state.voiceEnabled === false)) return;
+    keloSpeak(raw, { source: 'bubble' });
+  }, 450);
+}
+
+function setVoiceEnabled(enabled) {
+  if (typeof state !== 'undefined') state.voiceEnabled = Boolean(enabled);
+  if (typeof state !== 'undefined' && !state.voiceEnabled) keloVoiceStop();
+  renderVoiceToggle();
+  if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+}
+
+function renderVoiceToggle() {
+  const btn = document.getElementById('btnVoiceToggle');
+  if (!btn) return;
+  const enabled = typeof state === 'undefined' ? true : state.voiceEnabled !== false;
+  const muted = typeof state !== 'undefined' && Boolean(state.soundMuted);
+  btn.textContent = enabled ? 'Voice on' : 'Voice off';
+  btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+  btn.title = muted
+    ? 'Switch Kelo-1\'s spoken voice on or off (sound is currently muted)'
+    : 'Switch Kelo-1\'s spoken voice on or off';
+}
+
+if (keloVoiceSupported() && typeof window.speechSynthesis.addEventListener === 'function') {
+  window.speechSynthesis.addEventListener('voiceschanged', () => {
+    keloVoice.preferredVoice = null;
+    keloPickVoice();
+  });
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    renderVoiceToggle();
+    document.getElementById('btnVoiceToggle')?.addEventListener('click', () => {
+      const currentlyEnabled = typeof state === 'undefined' ? true : state.voiceEnabled !== false;
+      setVoiceEnabled(!currentlyEnabled);
+    });
+  }, 0);
+});

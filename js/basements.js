@@ -47,18 +47,19 @@ function basementSite(key) {
       return {
         key: 'storehouse', name: 'Storehouse', group: storehouseGroup, w: STOREHOUSE_MODEL.w, d: STOREHOUSE_MODEL.d, floorY: 0.15, hatch: h, entryAngle: Math.PI,
         outside: { x: -0.75, z: STOREHOUSE_OUTSIDE_Z },
-        walkIn: [{ x: -0.75, z: 2.0, y: 0 }, { x: -0.75, z: 1.7, y: 0.15 }, { x: -0.75, z: 1.25, y: 0.15 }],
-        kioskStand: { x: STOREHOUSE_KIOSK_LOCAL.x, z: STOREHOUSE_KIOSK_LOCAL.z + 0.57 },
-        pickupStand: { x: STOREHOUSE_CONVEYOR_LOCAL.x, z: STOREHOUSE_CONVEYOR_LOCAL.intakeZ + 0.54 },
+        walkIn: [{ x: -0.75, z: 2.0, y: 0 }, { x: -0.75, z: 1.7, y: 0.15 }, { x: -0.75, z: 1.35, y: 0.15 }],
+        kioskStand: { x: STOREHOUSE_KIOSK_LOCAL.x, z: STOREHOUSE_KIOSK_LOCAL.z + 0.56 },
+        pickupStand: { x: STOREHOUSE_CONVEYOR_LOCAL.x, z: STOREHOUSE_CONVEYOR_LOCAL.intakeZ + 0.50 },
         nodes: [
-          [-0.75, 1.25], [-1.15, 0.92], [0.35, 1.36], [1.25, 1.25],
-          [-1.55, 0.95], [-1.55, -0.25], [1.45, -0.72], [1.45, 0.55],
-          [-0.4, -0.95], [0.35, -0.98]
+          [-0.75, 1.35], [-1.05, 1.01], [0.55, 1.46], [1.35, 1.30],
+          [-1.65, 1.05], [-1.65, 0.35], [1.45, 0.45], [-0.25, 1.15]
         ].map(([x, z]) => ({ x, z })),
         obstacles: () => [
           { x: STOREHOUSE_KIOSK_LOCAL.x, z: STOREHOUSE_KIOSK_LOCAL.z, r: 0.36 },
           { x: STOREHOUSE_LIFT_LOCAL.x, z: STOREHOUSE_LIFT_LOCAL.z, r: 0.52 },
-          { x: STOREHOUSE_CONVEYOR_LOCAL.x, z: STOREHOUSE_CONVEYOR_LOCAL.z, r: 0.45 }
+          { x: STOREHOUSE_CONVEYOR_LOCAL.x, z: STOREHOUSE_CONVEYOR_LOCAL.z, r: 0.46 },
+          { x: -1.2, z: STOREHOUSE_BARRIER_Z, r: 0.35 },
+          { x: 1.5, z: STOREHOUSE_BARRIER_Z, r: 0.35 }
         ],
         levels: () => storehouseBasementLevels(),
         camDist: 7.5, cutFlat: 6, roomColor: 0x9a7b5a, floorColor: 0x6b4a2b
@@ -837,12 +838,13 @@ async function asrsAnimate(ms, fn) {
       }
     }
 
-// AS/RS retrieval: walk to kiosk, look up item, walk to pickup pad while lift rises and conveyor delivers, pick up
+// AS/RS retrieval: walk to kiosk, look up item, walk to pickup pad while stacker crane / vault lift
+// retrieves item onto the motorized conveyor belt, passes through RFID scanner, and arrives at pickup
 async function asrsTakeJob(site, job, cur) {
       const L = STOREHOUSE_LIFT_LOCAL, C = STOREHOUSE_CONVEYOR_LOCAL, K = STOREHOUSE_KIOSK_LOCAL;
       const atFloor = p => siteToWorld(site, p.x, p.z, site.floorY);
-      const kioskStand = site.kioskStand || { x: K.x, z: K.z + 0.57 };
-      const pickupStand = site.pickupStand || { x: C.x, z: C.intakeZ + 0.54 };
+      const kioskStand = site.kioskStand || { x: K.x, z: K.z + 0.56 };
+      const pickupStand = site.pickupStand || { x: C.x, z: C.intakeZ + 0.50 };
       if (job.onStart) job.onStart();
 
       // 1. Walk to the digital lookup kiosk and check in
@@ -860,23 +862,55 @@ async function asrsTakeJob(site, job, cur) {
       if (typeof clearKeloReach === 'function') clearKeloReach(kioskReach);
       indoorTrip.pose = null;
 
-      // 2. Walk to pickupStand while the item rises from the vault on the lift and glides along the conveyor
+      // 2. Walk to pickupStand while stacker crane (level 0) or vault lift (level > 0) feeds the conveyor belt
       const itemObj = asrsTransitModel(site, job.carried);
       const deckTop = 0.025;
-      if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = -1.6;
-      if (itemObj) itemObj.position.set(L.x, -1.6 + deckTop, L.z);
+      const useLift = (job.level || 0) > 0 || !job.slot;
+      const shuttleZ = typeof STOREHOUSE_SHUTTLE_Z !== 'undefined' ? STOREHOUSE_SHUTTLE_Z : L.z - 0.34;
+      if (useLift) {
+        if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = -1.6;
+        if (itemObj) itemObj.position.set(L.x, -1.6 + deckTop, L.z);
+      } else {
+        if (typeof setStorehouseShuttlePose === 'function') setStorehouseShuttlePose(C.x, C.y);
+        if (itemObj) itemObj.position.set(job.slot.x, job.slot.y + 0.04, job.slot.z);
+      }
 
       const walkPromise = tripWalk(routeInside(site, cur, pickupStand).map(atFloor));
       const machinePromise = (async () => {
-        await asrsAnimate(1050, k => {
-          const y = -1.6 + (C.y - -1.6) * k;
-          if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = y;
-          if (itemObj) itemObj.position.set(L.x, y + deckTop, L.z);
-        });
-        await asrsAnimate(750, k => {
+        if (useLift) {
+          await asrsAnimate(1000, k => {
+            const y = -1.6 + (C.y - -1.6) * k;
+            if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = y;
+            if (itemObj) itemObj.position.set(L.x, y + deckTop, L.z);
+          });
+        } else {
+          // Stacker crane glides from center to target bay (x, y), picks item, returns to conveyor feed
+          const sx = job.slot.x, sy = job.slot.y;
+          await asrsAnimate(550, k => {
+            const x = C.x + (sx - C.x) * k;
+            const y = C.y + (sy - C.y) * k;
+            if (typeof setStorehouseShuttlePose === 'function') setStorehouseShuttlePose(x, y);
+          });
+          await asrsAnimate(600, k => {
+            const x = sx + (C.x - sx) * k;
+            const y = sy + (C.y - sy) * k;
+            const z = job.slot.z + (shuttleZ - job.slot.z) * Math.min(1, k * 2.5);
+            if (typeof setStorehouseShuttlePose === 'function') setStorehouseShuttlePose(x, y);
+            if (itemObj) itemObj.position.set(x, y + deckTop, z);
+          });
+          await asrsAnimate(240, k => {
+            const z = shuttleZ + (L.z - shuttleZ) * k;
+            if (itemObj) itemObj.position.set(C.x, C.y + deckTop, z);
+          });
+        }
+        // Conveyor belt runs forward, passing item through the RFID scanner arch
+        await asrsAnimate(850, k => {
           const z = L.z + (C.intakeZ - L.z) * k;
           if (itemObj) itemObj.position.set(C.x, C.y + deckTop, z);
+          if (typeof animateStorehouseBelt === 'function') animateStorehouseBelt(1, 0.025);
+          if (typeof setStorehouseScanLaser === 'function') setStorehouseScanLaser(Math.abs(z - (C.scanZ || 0.28)) < 0.22, 'lookup');
         });
+        if (typeof setStorehouseScanLaser === 'function') setStorehouseScanLaser(false);
       })();
       await Promise.all([walkPromise, machinePromise]);
       cur = pickupStand;
@@ -905,12 +939,14 @@ async function asrsTakeJob(site, job, cur) {
       return cur;
     }
 
-// AS/RS storage: check in at kiosk, place item on conveyor intake, watch it glide to lift and descend into vault
+// AS/RS storage: check in at kiosk, place item on conveyor intake, scan through RFID arch,
+// carry along belt to stacker crane (level 0) or vault lift (level > 0), and slot into storage
 async function asrsPlaceJob(site, job, cur, checkedIn) {
       const L = STOREHOUSE_LIFT_LOCAL, C = STOREHOUSE_CONVEYOR_LOCAL, K = STOREHOUSE_KIOSK_LOCAL;
       const atFloor = p => siteToWorld(site, p.x, p.z, site.floorY);
-      const kioskStand = site.kioskStand || { x: K.x, z: K.z + 0.57 };
-      const pickupStand = site.pickupStand || { x: C.x, z: C.intakeZ + 0.54 };
+      const kioskStand = site.kioskStand || { x: K.x, z: K.z + 0.56 };
+      const pickupStand = site.pickupStand || { x: C.x, z: C.intakeZ + 0.50 };
+      const shuttleZ = typeof STOREHOUSE_SHUTTLE_Z !== 'undefined' ? STOREHOUSE_SHUTTLE_Z : L.z - 0.34;
 
       if (!checkedIn) {
         await tripWalk(routeInside(site, cur, kioskStand).map(atFloor));
@@ -937,6 +973,7 @@ async function asrsPlaceJob(site, job, cur, checkedIn) {
 
       const deckTop = 0.025;
       if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = C.y;
+      if (typeof setStorehouseShuttlePose === 'function') setStorehouseShuttlePose(C.x, C.y);
       const intakeW = siteToWorld(site, C.x, C.intakeZ, C.y + deckTop);
       tripFace(intakeW);
       indoorTrip.pose = () => reachPose(intakeW.y - indoorTrip.pos.y, 0.45);
@@ -960,16 +997,37 @@ async function asrsPlaceJob(site, job, cur, checkedIn) {
       if (typeof clearKeloReach === 'function') clearKeloReach(intakeReach);
       indoorTrip.pose = null;
 
-      // Glide back along the conveyor to the lift shaft, then descend into the vault
-      await asrsAnimate(700, k => {
+      // Belt runs in reverse through the RFID scanner arch to the AS/RS transfer node
+      await asrsAnimate(800, k => {
         const z = C.intakeZ + (L.z - C.intakeZ) * k;
         if (transitObj) transitObj.position.set(C.x, C.y + deckTop, z);
+        if (typeof animateStorehouseBelt === 'function') animateStorehouseBelt(-1, 0.025);
+        if (typeof setStorehouseScanLaser === 'function') setStorehouseScanLaser(Math.abs(z - (C.scanZ || 0.28)) < 0.22, 'place');
       });
-      await asrsAnimate(900, k => {
-        const y = C.y + (-1.6 - C.y) * k;
-        if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = y;
-        if (transitObj) transitObj.position.set(L.x, y + deckTop, L.z);
-      });
+      if (typeof setStorehouseScanLaser === 'function') setStorehouseScanLaser(false);
+
+      const useLift = (job.level || 0) > 0 || !job.slot;
+      if (useLift) {
+        await asrsAnimate(880, k => {
+          const y = C.y + (-1.6 - C.y) * k;
+          if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = y;
+          if (transitObj) transitObj.position.set(L.x, y + deckTop, L.z);
+        });
+      } else {
+        // Stacker crane picks item from conveyor end and slots it into the high-bay rack
+        const sx = job.slot.x, sy = job.slot.y;
+        await asrsAnimate(220, k => {
+          const z = L.z + (shuttleZ - L.z) * k;
+          if (transitObj) transitObj.position.set(C.x, C.y + deckTop, z);
+        });
+        await asrsAnimate(620, k => {
+          const x = C.x + (sx - C.x) * k;
+          const y = C.y + (sy - C.y) * k;
+          const z = shuttleZ + (job.slot.z - shuttleZ) * Math.max(0, (k - 0.65) / 0.35);
+          if (typeof setStorehouseShuttlePose === 'function') setStorehouseShuttlePose(x, y);
+          if (transitObj) transitObj.position.set(x, y + deckTop, z);
+        });
+      }
       if (transitObj) {
         if (transitObj.parent) transitObj.parent.remove(transitObj);
         disposeTree(transitObj);
@@ -979,6 +1037,7 @@ async function asrsPlaceJob(site, job, cur, checkedIn) {
       job.done = true;
       await tripPause(250);
       if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = C.y;
+      if (typeof setStorehouseShuttlePose === 'function') setStorehouseShuttlePose(C.x, C.y);
       return cur;
     }
 
@@ -1112,6 +1171,10 @@ async function runIndoorTrip(siteKey, jobs) {
           }
           if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform && typeof STOREHOUSE_CONVEYOR_LOCAL !== 'undefined') {
             storehouseLiftPlatform.position.y = STOREHOUSE_CONVEYOR_LOCAL.y;
+          }
+          if (typeof setStorehouseScanLaser === 'function') setStorehouseScanLaser(false);
+          if (typeof setStorehouseShuttlePose === 'function' && typeof STOREHOUSE_CONVEYOR_LOCAL !== 'undefined') {
+            setStorehouseShuttlePose(STOREHOUSE_CONVEYOR_LOCAL.x, STOREHOUSE_CONVEYOR_LOCAL.y);
           }
           if (typeof setStorehouseKioskStatus === 'function') setStorehouseKioskStatus('AS/RS READY', 'idle');
           if (typeof setStorehouseConveyorLed === 'function') setStorehouseConveyorLed('idle');

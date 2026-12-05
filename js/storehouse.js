@@ -11,14 +11,18 @@
 const STOREHOUSE_SCALE = 1.6;
 const STOREHOUSE_MODEL = { w: 5.2, d: 3.6, wallH: 2.6 };
 const STOREHOUSE = { x: MAP_LAYOUT.storehouse.x, z: MAP_LAYOUT.storehouse.z, w: 5.2 * STOREHOUSE_SCALE, d: 3.6 * STOREHOUSE_SCALE, wallH: 2.6 * STOREHOUSE_SCALE };
-const SHELF_SLOT = 0.68;
+const SHELF_SLOT = 0.62;
 // The room a thing has in its shelf slot (world units): the slot's width, the clear height under the
 // next shelf and the plank's depth. A thing bigger than that is shown smaller; long things lie across.
-const SHELF_FIT = { w: 1.0, h: 0.74, d: 0.72 };
+const SHELF_FIT = { w: 0.92, h: 0.64, d: 0.68 };
 // AS/RS layout in model units (local to the Storehouse).
-const STOREHOUSE_LIFT_LOCAL = { x: 0.35, z: -0.35, w: 0.86, d: 0.86 };
-const STOREHOUSE_CONVEYOR_LOCAL = { x: 0.35, z: 0.45, y: 0.62, w: 0.64, len: 0.96, intakeZ: 0.82, shaftZ: -0.35 };
-const STOREHOUSE_KIOSK_LOCAL = { x: -1.15, z: 0.35, screenY: 0.96, screenZ: 0.48 };
+// Back half (z < -0.15) is the enclosed Automated Storage & Retrieval bay; front half is the operator floor.
+const STOREHOUSE_BARRIER_Z = -0.12;
+const STOREHOUSE_RACK_Z = -1.32;
+const STOREHOUSE_SHUTTLE_Z = -0.86;
+const STOREHOUSE_LIFT_LOCAL = { x: 0.55, z: -0.52, w: 0.82, d: 0.82 };
+const STOREHOUSE_CONVEYOR_LOCAL = { x: 0.55, z: 0.22, y: 0.64, w: 0.62, len: 1.56, intakeZ: 0.96, shaftZ: -0.52, scanZ: 0.28 };
+const STOREHOUSE_KIOSK_LOCAL = { x: -1.05, z: 0.45, screenY: 0.98, screenZ: 0.58 };
 const STOREHOUSE_HATCH_LOCAL = { x: STOREHOUSE_LIFT_LOCAL.x, z: STOREHOUSE_LIFT_LOCAL.z };
 const STOREHOUSE_OUTSIDE_Z = 2.75; // where he waits at the doorway (model units, in front of the open front)
 const STAIRWELL_R = 0.8;          // the round shaft in each floor the glass elevator rides through (used by Museum)
@@ -29,11 +33,19 @@ let shelfItemsGroup = null;
 let overflowGroup = null;
 let asrsDynamicGroup = null;
 let storehouseLiftPlatform = null;
+let storehouseShuttle = null;
+let storehouseShuttleCarriage = null;
+let storehouseBeltSlats = [];
+let storehouseBeltPhase = 0;
+let storehouseScanBeam = null;
 let asrsTransitGroup = null;
 let storehouseLedMeshes = [];
 let storehouseKioskCanvas = null;
 let storehouseKioskCtx = null;
 let storehouseKioskTex = null;
+let storehouseWallCanvas = null;
+let storehouseWallCtx = null;
+let storehouseWallTex = null;
 let shelfSlots = [];
 let shelfRenderKey = null;
 let storeHoverTag = null;
@@ -214,56 +226,48 @@ function buildStorehouse3D() {
       sign.position.set(0, wallH - 0.25, d / 2 + 0.1);
       storehouseGroup.add(floor, back, left, right, frontL, frontR, header, roof, sign);
 
-      // Shelving: one long rack on the back wall and one on each side wall, three shelves high
+      // High-Bay Automated AS/RS Racking along the back automated zone (4 tiers x 7 bays = 28 slots)
       shelfSlots = [];
-      const levels = [0.3, 0.85, 1.4]; // (about 0.3, 0.85 and 1.4 m up: the top one at his reach)
-      const addRack = (x0, z0, along, length, faceRotY) => {
-        const slots = Math.floor(length / SHELF_SLOT);
-        // which way the rack's front faces (into the room)
-        const fx = along === 'x' ? 0 : -Math.sign(x0), fz = along === 'x' ? -Math.sign(z0) || 1 : 0;
-        levels.forEach((y, li) => {
-          const plank = new THREE.Mesh(new THREE.BoxGeometry(along === 'x' ? length : 0.5, 0.06, along === 'x' ? 0.5 : length), shelfWood);
-          plank.position.set(x0, y, z0);
-          plank.castShadow = true;
-          storehouseGroup.add(plank);
-          // orange step beams front and back, and a label strip on the front one
-          [1, -1].forEach(side => {
-            const beam = new THREE.Mesh(new THREE.BoxGeometry(along === 'x' ? length : 0.05, 0.08, along === 'x' ? 0.05 : length), rackOrange);
-            beam.position.set(x0 + fx * side * 0.26, y - 0.02, z0 + fz * side * 0.26);
-            storehouseGroup.add(beam);
-          });
-          const lab = storeRackLabels(rackLetter, li, Math.floor(length / SHELF_SLOT), length);
-          lab.position.set(x0 + fx * 0.29, y - 0.02, z0 + fz * 0.29);
-          lab.rotation.y = Math.atan2(fx, fz);
-          storehouseGroup.add(lab);
+      const rackLen = w - 0.86; // 4.34 units -> 7 bays of 0.62
+      const rackLevels = [0.28, 0.72, 1.16, 1.60];
+      const rackSlots = Math.floor(rackLen / SHELF_SLOT);
+      rackLevels.forEach((y, li) => {
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(rackLen, 0.05, 0.48), shelfWood);
+        plank.position.set(0, y, STOREHOUSE_RACK_Z);
+        plank.castShadow = true;
+        storehouseGroup.add(plank);
+        [1, -1].forEach(side => {
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(rackLen, 0.065, 0.045), rackOrange);
+          beam.position.set(0, y - 0.015, STOREHOUSE_RACK_Z + side * 0.25);
+          storehouseGroup.add(beam);
         });
-        // a yellow safety line on the floor along the rack's front
-        const line = new THREE.Mesh(new THREE.PlaneGeometry(along === 'x' ? length : 0.05, along === 'x' ? 0.05 : length), lineYellow);
-        line.rotation.x = -Math.PI / 2;
-        line.position.set(x0 + fx * 0.42, 0.158, z0 + fz * 0.42);
-        storehouseGroup.add(line);
-        rackLetter = String.fromCharCode(rackLetter.charCodeAt(0) + 1);
-        levels.forEach(y => {
-          for (let k = 0; k < slots; k++) {
-            const offset = -length / 2 + SHELF_SLOT * (k + 0.5);
-            shelfSlots.push({ x: along === 'x' ? x0 + offset : x0, y: y + 0.04, z: along === 'x' ? z0 : z0 + offset, rotY: faceRotY });
-          }
-        });
-        // blue upright frames at the ends and every ~1.4 along, front and back
-        const bays = Math.max(1, Math.round(length / 1.4));
-        for (let b = 0; b <= bays; b++) {
-          const at = -length / 2 + length * b / bays;
-          [1, -1].forEach(side => {
-            const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.6, 0.06), rackBlue);
-            post.position.set((along === 'x' ? x0 + at : x0) + fx * side * 0.26, 0.8, (along === 'x' ? z0 : z0 + at) + fz * side * 0.26);
-            storehouseGroup.add(post);
-          });
+        const lab = storeRackLabels('A', li, rackSlots, rackLen);
+        lab.position.set(0, y - 0.015, STOREHOUSE_RACK_Z + 0.275);
+        storehouseGroup.add(lab);
+        for (let k = 0; k < rackSlots; k++) {
+          const offset = -rackLen / 2 + SHELF_SLOT * (k + 0.5);
+          shelfSlots.push({ x: offset, y: y + 0.032, z: STOREHOUSE_RACK_Z, rotY: 0, tier: li, bay: k });
         }
-      };
-      let rackLetter = 'A';
-      addRack(0, -d / 2 + 0.35, 'x', w - 1.0, 0);
-      addRack(-w / 2 + 0.35, -0.15, 'z', d - 1.3, Math.PI / 2);
-      addRack(w / 2 - 0.35, -0.15, 'z', d - 1.3, -Math.PI / 2);
+      });
+      // Blue high-bay upright frames + top tie bar
+      const rackBays = Math.max(1, rackSlots);
+      for (let b = 0; b <= rackBays; b++) {
+        const at = -rackLen / 2 + rackLen * b / rackBays;
+        [1, -1].forEach(side => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.055, 2.02, 0.055), rackBlue);
+          post.position.set(at, 1.01, STOREHOUSE_RACK_Z + side * 0.25);
+          storehouseGroup.add(post);
+        });
+      }
+      const rackTopTie = new THREE.Mesh(new THREE.BoxGeometry(rackLen + 0.06, 0.05, 0.54), rackBlue);
+      rackTopTie.position.set(0, 2.02, STOREHOUSE_RACK_Z);
+      storehouseGroup.add(rackTopTie);
+
+      // Yellow safety walkway markings on operator floor & automated-zone boundary
+      const zoneLine = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.4, 0.055), lineYellow);
+      zoneLine.rotation.x = -Math.PI / 2;
+      zoneLine.position.set(0, 0.158, STOREHOUSE_BARRIER_Z);
+      storehouseGroup.add(zoneLine);
 
       // A roller door rolled up in its drum over the doorway, with its guide rails
       const steel = new THREE.MeshStandardMaterial({ color: 0x8d959e, roughness: 0.4, metalness: 0.7 });
@@ -367,21 +371,78 @@ function floorWithRectHole(w, d, thick, hole) {
       return geo;
     }
 
-// Build the AS/RS Lift Shaft, Delivery Conveyor Table, Moving Lift Platform, and Digital Lookup Kiosk
+// Build the AS/RS Automated Zone: Safety Partition, Stacker Crane Shuttle, Vault Lift Shaft,
+// Motorized Conveyor Belt + RFID Scanner Arch, Digital Lookup Kiosk, and Wall Telemetry Board
 function buildStorehouseASRS(staticParent, dynParent, lineYellow) {
       const L = STOREHOUSE_LIFT_LOCAL, C = STOREHOUSE_CONVEYOR_LOCAL, K = STOREHOUSE_KIOSK_LOCAL;
       const darkSteel = new THREE.MeshStandardMaterial({ color: 0x26303d, roughness: 0.4, metalness: 0.75 });
       const brushedSteel = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.32, metalness: 0.85 });
       const rollerMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.28, metalness: 0.88 });
+      const beltMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.82, metalness: 0.1 });
+      const slatMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.3 });
       const shaftWallMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7, metalness: 0.4 });
+      const barrierGlassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.22, roughness: 0.15, metalness: 0.2 });
       const ledMat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.5, roughness: 0.25 });
+      const scanBeamMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 2.0, transparent: true, opacity: 0.0, roughness: 0.2 });
 
-      // 1. Illuminated Lift Shaft (curb, corner guide columns, vault floor, LED strips)
+      // 0. Safety Partition Separating Automated AS/RS Zone from Operator Floor (with conveyor pass-through portal)
+      const portalHalfW = C.w / 2 + 0.08;
+      const leftSpan = (C.x - portalHalfW) - (-STOREHOUSE_MODEL.w / 2 + 0.16);
+      const rightSpan = (STOREHOUSE_MODEL.w / 2 - 0.16) - (C.x + portalHalfW);
+      [
+        { x: (-STOREHOUSE_MODEL.w / 2 + 0.16) + leftSpan / 2, w: leftSpan },
+        { x: (C.x + portalHalfW) + rightSpan / 2, w: rightSpan }
+      ].forEach(seg => {
+        if (seg.w <= 0.15) return;
+        const railLow = new THREE.Mesh(new THREE.BoxGeometry(seg.w, 0.05, 0.05), lineYellow);
+        railLow.position.set(seg.x, 0.42, STOREHOUSE_BARRIER_Z);
+        const railHigh = new THREE.Mesh(new THREE.BoxGeometry(seg.w, 0.05, 0.05), darkSteel);
+        railHigh.position.set(seg.x, 1.18, STOREHOUSE_BARRIER_Z);
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(seg.w - 0.06, 0.72, 0.02), barrierGlassMat);
+        glass.position.set(seg.x, 0.80, STOREHOUSE_BARRIER_Z);
+        staticParent.add(railLow, railHigh, glass);
+        [-seg.w / 2 + 0.03, seg.w / 2 - 0.03].forEach(px => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.08, 0.055), lineYellow);
+          post.position.set(seg.x + px, 0.69, STOREHOUSE_BARRIER_Z);
+          staticParent.add(post);
+        });
+      });
+
+      // 1. Rail-Guided AS/RS Stacker Crane / Shuttle (`storehouseShuttle` + `storehouseShuttleCarriage`)
+      const railSpan = STOREHOUSE_MODEL.w - 0.76;
+      const floorRail = new THREE.Mesh(new THREE.BoxGeometry(railSpan, 0.04, 0.07), brushedSteel);
+      floorRail.position.set(0, 0.17, STOREHOUSE_SHUTTLE_Z);
+      const topRail = new THREE.Mesh(new THREE.BoxGeometry(railSpan, 0.05, 0.07), darkSteel);
+      topRail.position.set(0, 2.02, STOREHOUSE_SHUTTLE_Z);
+      staticParent.add(floorRail, topRail);
+
+      storehouseShuttle = new THREE.Group();
+      const sBogie = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.22), darkSteel);
+      sBogie.position.y = 0.22;
+      const sMast = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.80, 0.10), brushedSteel);
+      sMast.position.y = 1.12;
+      const sHead = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.07, 0.18), darkSteel);
+      sHead.position.y = 2.00;
+      const sLed = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.12), ledMat.clone());
+      sLed.position.y = 2.06;
+      storehouseLedMeshes.push(sLed);
+      storehouseShuttle.add(sBogie, sMast, sHead, sLed);
+
+      storehouseShuttleCarriage = new THREE.Group();
+      const cPlate = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.36), lineYellow);
+      const cBack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.04), darkSteel);
+      cBack.position.set(0, 0.12, 0.16);
+      storehouseShuttleCarriage.add(cPlate, cBack);
+      storehouseShuttleCarriage.position.set(0, C.y, 0);
+      storehouseShuttle.add(storehouseShuttleCarriage);
+      storehouseShuttle.position.set(C.x, 0, STOREHOUSE_SHUTTLE_Z);
+      dynParent.add(storehouseShuttle);
+
+      // 2. Illuminated Underground Vault Lift Shaft (behind barrier, feeding the conveyor)
       const shaftDepth = 1.9;
       const vaultFloor = new THREE.Mesh(new THREE.BoxGeometry(L.w + 0.08, 0.08, L.d + 0.08), shaftWallMat);
       vaultFloor.position.set(L.x, -1.78, L.z);
       staticParent.add(vaultFloor);
-      // Back & side shaft skirts below floor level
       const backSkirt = new THREE.Mesh(new THREE.BoxGeometry(L.w + 0.08, shaftDepth, 0.05), shaftWallMat);
       backSkirt.position.set(L.x, 0.15 - shaftDepth / 2, L.z - L.d / 2 - 0.025);
       staticParent.add(backSkirt);
@@ -389,32 +450,18 @@ function buildStorehouseASRS(staticParent, dynParent, lineYellow) {
         const sideSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.05, shaftDepth, L.d + 0.08), shaftWallMat);
         sideSkirt.position.set(L.x + sx * (L.w / 2 + 0.025), 0.15 - shaftDepth / 2, L.z);
         staticParent.add(sideSkirt);
-        // Vertical corner guide columns from vault floor up to conveyor height
         [-1, 1].forEach(sz => {
-          const col = new THREE.Mesh(new THREE.BoxGeometry(0.055, shaftDepth + 0.55, 0.055), darkSteel);
-          col.position.set(L.x + sx * (L.w / 2 - 0.02), 0.15 - shaftDepth / 2 + 0.27, L.z + sz * (L.d / 2 - 0.02));
+          const col = new THREE.Mesh(new THREE.BoxGeometry(0.05, shaftDepth + 0.52, 0.05), darkSteel);
+          col.position.set(L.x + sx * (L.w / 2 - 0.02), 0.15 - shaftDepth / 2 + 0.26, L.z + sz * (L.d / 2 - 0.02));
           staticParent.add(col);
         });
-        // Vertical cyan LED strip inside shaft
         const vLed = new THREE.Mesh(new THREE.BoxGeometry(0.02, shaftDepth - 0.1, 0.02), ledMat.clone());
         vLed.position.set(L.x + sx * (L.w / 2 - 0.05), 0.15 - shaftDepth / 2, L.z - L.d / 2 + 0.05);
         dynParent.add(vLed);
         storehouseLedMeshes.push(vLed);
       });
-      // Safety yellow floor border around lift shaft
-      const curbT = 0.04;
-      [
-        [L.x, L.z - L.d / 2 - 0.03, L.w + 0.12, curbT],
-        [L.x - L.w / 2 - 0.03, L.z, curbT, L.d + 0.08],
-        [L.x + L.w / 2 + 0.03, L.z, curbT, L.d + 0.08]
-      ].forEach(([x, z, bw, bd]) => {
-        const mark = new THREE.Mesh(new THREE.PlaneGeometry(bw, bd), lineYellow);
-        mark.rotation.x = -Math.PI / 2;
-        mark.position.set(x, 0.158, z);
-        staticParent.add(mark);
-      });
 
-      // 2. Moving Lift Platform (`storehouseLiftPlatform`)
+      // Moving Lift Platform (`storehouseLiftPlatform`)
       storehouseLiftPlatform = new THREE.Group();
       const deck = new THREE.Mesh(new THREE.BoxGeometry(L.w - 0.14, 0.055, L.d - 0.14), darkSteel);
       deck.position.y = -0.028;
@@ -434,80 +481,146 @@ function buildStorehouseASRS(staticParent, dynParent, lineYellow) {
       storehouseLiftPlatform.position.set(L.x, C.y, L.z);
       dynParent.add(storehouseLiftPlatform);
 
-      // 3. Delivery Conveyor Table (`STOREHOUSE_CONVEYOR_LOCAL`)
+      // 3. Motorized Conveyor Belt & RFID Scanner Arch (`STOREHOUSE_CONVEYOR_LOCAL`)
       const convStartZ = L.z + L.d / 2 - 0.02;
-      const convEndZ = C.intakeZ + 0.14;
+      const convEndZ = C.intakeZ + 0.16;
       const convLen = convEndZ - convStartZ;
       const convMidZ = (convStartZ + convEndZ) / 2;
-      // Legs
       [-1, 1].forEach(sx => {
-        [convStartZ + 0.08, convEndZ - 0.08].forEach(lz => {
+        [convStartZ + 0.08, convMidZ, convEndZ - 0.08].forEach(lz => {
           const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, C.y - 0.15, 0.05), darkSteel);
           leg.position.set(C.x + sx * (C.w / 2 - 0.04), 0.15 + (C.y - 0.15) / 2, lz);
           staticParent.add(leg);
         });
-        // Side frame & guide rail
-        const sideBeam = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.07, convLen), darkSteel);
+        const sideBeam = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.075, convLen), darkSteel);
         sideBeam.position.set(C.x + sx * (C.w / 2), C.y - 0.02, convMidZ);
         staticParent.add(sideBeam);
         const guideRail = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.045, convLen - 0.06), brushedSteel);
         guideRail.position.set(C.x + sx * (C.w / 2 - 0.015), C.y + 0.055, convMidZ);
         staticParent.add(guideRail);
-        // Side LED status strip
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.022, convLen - 0.06), ledMat.clone());
-        strip.position.set(C.x + sx * (C.w / 2 + 0.025), C.y - 0.015, convMidZ);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.024, convLen - 0.06), ledMat.clone());
+        strip.position.set(C.x + sx * (C.w / 2 + 0.026), C.y - 0.015, convMidZ);
         dynParent.add(strip);
         storehouseLedMeshes.push(strip);
       });
-      // Conveyor rollers
-      const numRollers = 9;
-      for (let i = 0; i < numRollers; i++) {
-        const rz = convStartZ + 0.05 + (convLen - 0.1) * (i / (numRollers - 1));
-        const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, C.w - 0.06, 10), rollerMat);
-        roller.rotation.z = Math.PI / 2;
-        roller.position.set(C.x, C.y, rz);
-        staticParent.add(roller);
+      // Belt bed & motor drive box
+      const beltBed = new THREE.Mesh(new THREE.BoxGeometry(C.w - 0.06, 0.036, convLen - 0.04), beltMat);
+      beltBed.position.set(C.x, C.y - 0.005, convMidZ);
+      staticParent.add(beltBed);
+      const motorBox = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.22), darkSteel);
+      motorBox.position.set(C.x + C.w / 2 + 0.08, C.y - 0.06, convMidZ - 0.15);
+      staticParent.add(motorBox);
+      // Animated conveyor belt slats (move along Z when conveyor runs)
+      storehouseBeltSlats = [];
+      const slatCount = 12;
+      for (let i = 0; i < slatCount; i++) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(C.w - 0.1, 0.008, 0.028), slatMat);
+        const z = convStartZ + 0.05 + (convLen - 0.1) * (i / slatCount);
+        slat.position.set(C.x, C.y + 0.016, z);
+        slat.userData = { startZ: convStartZ + 0.04, endZ: convEndZ - 0.04, idx: i, count: slatCount };
+        dynParent.add(slat);
+        storehouseBeltSlats.push(slat);
       }
-      // Pickup / intake pad at front end
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(C.w - 0.08, 0.018, 0.28), darkSteel);
-      pad.position.set(C.x, C.y + 0.016, C.intakeZ);
+
+      // RFID / Barcode Scanner Arch straddling the conveyor at C.scanZ
+      const archH = 0.56;
+      [-1, 1].forEach(sx => {
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.045, archH, 0.07), darkSteel);
+        pillar.position.set(C.x + sx * (C.w / 2 + 0.015), C.y + archH / 2, C.scanZ);
+        staticParent.add(pillar);
+      });
+      const archTop = new THREE.Mesh(new THREE.BoxGeometry(C.w + 0.08, 0.08, 0.11), darkSteel);
+      archTop.position.set(C.x, C.y + archH, C.scanZ);
+      staticParent.add(archTop);
+      const archSign = makeSignMesh('RFID SCAN', { bg: '#082f49', fg: '#38bdf8', width: 0.54, height: 0.11 });
+      archSign.position.set(C.x, C.y + archH + 0.01, C.scanZ + 0.06);
+      staticParent.add(archSign);
+      storehouseScanBeam = new THREE.Mesh(new THREE.PlaneGeometry(C.w - 0.08, archH - 0.08), scanBeamMat);
+      storehouseScanBeam.position.set(C.x, C.y + archH / 2, C.scanZ);
+      dynParent.add(storehouseScanBeam);
+
+      // Pickup / Intake Pad at front end
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(C.w - 0.08, 0.02, 0.30), darkSteel);
+      pad.position.set(C.x, C.y + 0.018, C.intakeZ);
       staticParent.add(pad);
-      const padGlow = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.145, 24), ledMat.clone());
+      const padGlow = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.15, 24), ledMat.clone());
       padGlow.rotation.x = -Math.PI / 2;
-      padGlow.position.set(C.x, C.y + 0.027, C.intakeZ);
+      padGlow.position.set(C.x, C.y + 0.03, C.intakeZ);
       dynParent.add(padGlow);
       storehouseLedMeshes.push(padGlow);
 
       // 4. Standing Digital Lookup Terminal / Kiosk (`STOREHOUSE_KIOSK_LOCAL`)
-      const kBase = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.36), darkSteel);
+      const kBase = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.05, 0.38), darkSteel);
       kBase.position.set(K.x, 0.175, K.z);
-      const kPost = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.72, 0.14), darkSteel);
-      kPost.position.set(K.x, 0.54, K.z - 0.03);
-      const kShelf = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.04, 0.22), brushedSteel);
-      kShelf.position.set(K.x, 0.76, K.z + 0.08);
-      const kHead = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.34, 0.08), darkSteel);
+      const kPost = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.74, 0.14), darkSteel);
+      kPost.position.set(K.x, 0.55, K.z - 0.03);
+      const kShelf = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.04, 0.24), brushedSteel);
+      kShelf.position.set(K.x, 0.77, K.z + 0.08);
+      const kHead = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.36, 0.08), darkSteel);
       kHead.position.set(K.x, K.screenY, K.z + 0.02);
       kHead.rotation.x = -0.32;
       staticParent.add(kBase, kPost, kShelf, kHead);
 
       // Live CanvasTexture screen on the kiosk
       storehouseKioskCanvas = document.createElement('canvas');
-      storehouseKioskCanvas.width = 320;
-      storehouseKioskCanvas.height = 220;
+      storehouseKioskCanvas.width = 512;
+      storehouseKioskCanvas.height = 320;
       storehouseKioskCtx = storehouseKioskCanvas.getContext('2d');
       storehouseKioskTex = new THREE.CanvasTexture(storehouseKioskCanvas);
       const screenMat = new THREE.MeshStandardMaterial({
         map: storehouseKioskTex,
         emissiveMap: storehouseKioskTex,
         emissive: 0xffffff,
-        emissiveIntensity: 0.75,
+        emissiveIntensity: 0.8,
         roughness: 0.2
       });
-      const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.27), screenMat);
-      screenMesh.position.set(K.x, K.screenY + 0.012, K.z + 0.062);
+      const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.29), screenMat);
+      screenMesh.position.set(K.x, K.screenY + 0.012, K.z + 0.064);
       screenMesh.rotation.x = -0.32;
       dynParent.add(screenMesh);
+
+      // 5. Wall-Mounted Digital Inventory Telemetry Board (left interior wall)
+      storehouseWallCanvas = document.createElement('canvas');
+      storehouseWallCanvas.width = 384;
+      storehouseWallCanvas.height = 224;
+      storehouseWallCtx = storehouseWallCanvas.getContext('2d');
+      storehouseWallTex = new THREE.CanvasTexture(storehouseWallCanvas);
+      const wallFrame = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.72, 1.18), darkSteel);
+      wallFrame.position.set(-STOREHOUSE_MODEL.w / 2 + 0.11, 1.45, 0.45);
+      staticParent.add(wallFrame);
+      const wallScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.63), new THREE.MeshStandardMaterial({
+        map: storehouseWallTex, emissiveMap: storehouseWallTex, emissive: 0xffffff, emissiveIntensity: 0.72, roughness: 0.25
+      }));
+      wallScreen.rotation.y = Math.PI / 2;
+      wallScreen.position.set(-STOREHOUSE_MODEL.w / 2 + 0.145, 1.45, 0.45);
+      dynParent.add(wallScreen);
+
       setStorehouseKioskStatus('AS/RS READY', 'idle');
+    }
+
+function animateStorehouseBelt(dir = 1, dt = 0.025) {
+      if (!storehouseBeltSlats.length) return;
+      storehouseBeltPhase = (storehouseBeltPhase + dir * dt * 1.15) % 1;
+      if (storehouseBeltPhase < 0) storehouseBeltPhase += 1;
+      for (let i = 0; i < storehouseBeltSlats.length; i++) {
+        const s = storehouseBeltSlats[i];
+        const u = s.userData;
+        const t = ((u.idx / u.count) + storehouseBeltPhase) % 1;
+        s.position.z = u.startZ + (u.endZ - u.startZ) * t;
+      }
+    }
+
+function setStorehouseScanLaser(active, mode = 'lookup') {
+      if (!storehouseScanBeam || !storehouseScanBeam.material) return;
+      const isAmber = mode === 'place' || mode === 'store' || mode === 'stored';
+      storehouseScanBeam.material.color.setHex(isAmber ? 0xf59e0b : 0x22d3ee);
+      storehouseScanBeam.material.emissive.setHex(isAmber ? 0xf59e0b : 0x22d3ee);
+      storehouseScanBeam.material.opacity = active ? 0.55 : 0.0;
+    }
+
+function setStorehouseShuttlePose(x, y) {
+      if (storehouseShuttle) storehouseShuttle.position.x = x;
+      if (storehouseShuttleCarriage) storehouseShuttleCarriage.position.y = y;
     }
 
 function setStorehouseConveyorLed(mode = 'idle') {
@@ -522,74 +635,116 @@ function setStorehouseConveyorLed(mode = 'idle') {
       });
     }
 
+function updateStorehouseWallBoard(mode = 'idle', label = '', bayCode = '') {
+      if (!storehouseWallCtx || !storehouseWallTex) return;
+      const g = storehouseWallCtx;
+      const W = storehouseWallCanvas.width, H = storehouseWallCanvas.height;
+      const total = typeof storedItems === 'function' ? storedItems().length : 0;
+      const queued = typeof state !== 'undefined' && Array.isArray(state.unstoredItems) ? state.unstoredItems.length : 0;
+      const vaults = typeof storehouseBasementLevels === 'function' ? storehouseBasementLevels() : 0;
+      const isAmber = mode === 'place' || mode === 'store' || mode === 'stored';
+      const accent = mode === 'idle' ? '#34d399' : (isAmber ? '#f59e0b' : '#22d3ee');
+      g.fillStyle = '#07111e';
+      g.fillRect(0, 0, W, H);
+      g.strokeStyle = accent;
+      g.lineWidth = 4;
+      g.strokeRect(5, 5, W - 10, H - 10);
+      g.fillStyle = '#0f172a';
+      g.fillRect(9, 9, W - 18, 36);
+      g.fillStyle = accent;
+      g.font = 'bold 16px monospace';
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      g.fillText('AS/RS WAREHOUSE TELEMETRY', 18, 27);
+      g.fillStyle = '#e2e8f0';
+      g.font = 'bold 18px monospace';
+      g.fillText(`STORED ITEMS : ${total}`, 22, 74);
+      g.fillText(`INBOUND QUEUE: ${queued}`, 22, 106);
+      g.fillText(`VAULT LEVELS : ${vaults > 0 ? `B1-B${vaults}` : 'BAY A'}`, 22, 138);
+      g.fillStyle = accent;
+      g.font = 'bold 16px monospace';
+      const statusLine = mode === 'idle' ? 'STATUS: BELT & CRANE READY' : `ACTIVE: ${String(label || '').toUpperCase().slice(0, 14)} ${bayCode ? `[${bayCode}]` : ''}`;
+      g.fillText(statusLine, 22, 184);
+      storehouseWallTex.needsUpdate = true;
+    }
+
 function setStorehouseKioskStatus(label, mode = 'idle', bayCode = '') {
+      updateStorehouseWallBoard(mode, label, bayCode);
       if (!storehouseKioskCtx || !storehouseKioskTex) return;
       const g = storehouseKioskCtx;
       const W = storehouseKioskCanvas.width, H = storehouseKioskCanvas.height;
       const isAmber = mode === 'place' || mode === 'store' || mode === 'stored';
       const accent = isAmber ? '#f59e0b' : '#22d3ee';
-      const bg = '#07111e';
-      g.fillStyle = bg;
+      const total = typeof storedItems === 'function' ? storedItems().length : 0;
+      const openBays = Math.max(0, (shelfSlots ? shelfSlots.length : 28) - total);
+      g.fillStyle = '#07111e';
       g.fillRect(0, 0, W, H);
       g.strokeStyle = accent;
-      g.lineWidth = 4;
-      g.strokeRect(6, 6, W - 12, H - 12);
+      g.lineWidth = 5;
+      g.strokeRect(8, 8, W - 16, H - 16);
 
       // Header bar
       g.fillStyle = isAmber ? '#451a03' : '#083344';
-      g.fillRect(10, 10, W - 20, 36);
+      g.fillRect(14, 14, W - 28, 48);
       g.fillStyle = accent;
-      g.font = 'bold 16px monospace';
+      g.font = 'bold 22px monospace';
       g.textAlign = 'left';
       g.textBaseline = 'middle';
-      g.fillText('KELO AS/RS v2.4', 20, 28);
+      g.fillText('KELO AS/RS OS v3.0', 28, 38);
 
       // Status dot
       g.beginPath();
-      g.arc(W - 26, 28, 6, 0, Math.PI * 2);
+      g.arc(W - 36, 38, 8, 0, Math.PI * 2);
       g.fillStyle = mode === 'idle' ? '#34d399' : accent;
       g.fill();
 
-      const itemText = String(label || '').replace(/^(an?|the)\s+/i, '').toUpperCase().slice(0, 20);
+      const itemText = String(label || '').replace(/^(an?|the)\s+/i, '').toUpperCase().slice(0, 22);
       g.textAlign = 'center';
       if (mode === 'lookup' || mode === 'take') {
         g.fillStyle = '#94a3b8';
-        g.font = 'bold 15px monospace';
-        g.fillText('LOOKING UP:', W / 2, 76);
+        g.font = 'bold 18px monospace';
+        g.fillText('DIGITAL LOOKUP • OUTBOUND >>', W / 2, 102);
         g.fillStyle = '#f8fafc';
-        g.font = 'bold 22px sans-serif';
-        g.fillText(itemText, W / 2, 112);
+        g.font = 'bold 30px sans-serif';
+        g.fillText(itemText, W / 2, 152);
         g.fillStyle = accent;
-        g.font = 'bold 16px monospace';
-        g.fillText(bayCode ? `${bayCode}  •  RETRIEVING` : 'RETRIEVING FROM VAULT...', W / 2, 162);
+        g.font = 'bold 21px monospace';
+        g.fillText(bayCode ? `${bayCode}  •  CRANE -> CONVEYOR` : 'RETRIEVING ON CONVEYOR...', W / 2, 210);
       } else if (mode === 'place' || mode === 'store') {
         g.fillStyle = '#94a3b8';
-        g.font = 'bold 15px monospace';
-        g.fillText('STORING ITEM:', W / 2, 76);
+        g.font = 'bold 18px monospace';
+        g.fillText('<< INTAKE SCANNER • STORING', W / 2, 102);
         g.fillStyle = '#f8fafc';
-        g.font = 'bold 22px sans-serif';
-        g.fillText(itemText, W / 2, 112);
+        g.font = 'bold 30px sans-serif';
+        g.fillText(itemText, W / 2, 152);
         g.fillStyle = accent;
-        g.font = 'bold 16px monospace';
-        g.fillText(bayCode ? `${bayCode}  •  CONVEYOR IN` : 'CONVEYOR INTAKE ACTIVE', W / 2, 162);
+        g.font = 'bold 21px monospace';
+        g.fillText(bayCode ? `${bayCode}  •  BELT -> AS/RS BAY` : 'CONVEYOR INTAKE ACTIVE', W / 2, 210);
       } else if (mode === 'stored') {
         g.fillStyle = '#34d399';
-        g.font = 'bold 16px monospace';
-        g.fillText('STORED:', W / 2, 76);
+        g.font = 'bold 20px monospace';
+        g.fillText('STORED & INDEXED', W / 2, 102);
         g.fillStyle = '#f8fafc';
-        g.font = 'bold 22px sans-serif';
-        g.fillText(itemText, W / 2, 112);
+        g.font = 'bold 30px sans-serif';
+        g.fillText(itemText, W / 2, 152);
         g.fillStyle = accent;
-        g.font = 'bold 15px monospace';
-        g.fillText(bayCode ? `${bayCode}  •  VAULT LOCKED` : 'VAULT LOCKED', W / 2, 162);
+        g.font = 'bold 20px monospace';
+        g.fillText(bayCode ? `${bayCode}  •  SLOT LOCKED` : 'SLOT LOCKED', W / 2, 210);
       } else {
         g.fillStyle = '#34d399';
-        g.font = 'bold 24px monospace';
-        g.fillText('AS/RS READY', W / 2, 108);
+        g.font = 'bold 32px monospace';
+        g.fillText('AS/RS ONLINE', W / 2, 134);
         g.fillStyle = '#94a3b8';
-        g.font = '14px monospace';
-        g.fillText('AWAITING KELO-1 INPUT', W / 2, 152);
+        g.font = '18px monospace';
+        g.fillText('SCAN OR SEARCH TO DISPATCH BELT', W / 2, 184);
       }
+
+      // Footer telemetry strip
+      g.fillStyle = '#0f172a';
+      g.fillRect(14, H - 54, W - 28, 38);
+      g.fillStyle = '#cbd5e1';
+      g.font = 'bold 16px monospace';
+      g.fillText(`DB ITEMS: ${total}   |   OPEN BAYS: ${openBays}`, W / 2, H - 35);
       storehouseKioskTex.needsUpdate = true;
     }
 

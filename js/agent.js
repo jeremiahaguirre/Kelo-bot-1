@@ -394,6 +394,7 @@ const state = {
   "lastCodeWishAt": 0,
   "blockedLog": [],
   "worldUpgrades": [],
+  "upgradePlans": [],
   "lastUpgradeAt": 0,
   "upgradeLog": [],
   "unlockedFeatures": {},
@@ -1494,6 +1495,9 @@ function freshWorldReset() {
       fresh('pendingBuilds', []);
       fresh('projects', []);
       fresh('worldUpgrades', []);
+      fresh('upgradePlans', []);
+      fresh('upgradeLog', []);
+      fresh('lastUpgradeAt', 0);
       fresh('plantings', []);
       fresh('digSites', []);
       fresh('quarry', null);   // (map 2026: the quarry is a build on the map too)

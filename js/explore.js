@@ -976,12 +976,13 @@ function exploreBindJoystick() {
     }
 
 // On phones, keep the touch controls just above the activity panel at the bottom
-let exploreLastGap = -1, exploreLastTop = -1;
+let exploreLastGap = -1, exploreLastTop = -1, exploreLastBarBottom = -1;
 function exploreFitToPanel() {
       const hud = document.getElementById('keloOverheadHUD');
       if (!hud) return;
       const r = hud.getBoundingClientRect();
-      const gap = Math.round(r.height > 0 ? Math.max(12, window.innerHeight - r.top + 10) : 12);
+      const vpBottom = (hud.parentElement && hud.parentElement.getBoundingClientRect().bottom) || window.innerHeight;
+      const gap = Math.round(r.height > 0 ? Math.max(12, vpBottom - r.top + 10) : 12);
       if (gap !== exploreLastGap) {
         exploreLastGap = gap;
         document.documentElement.style.setProperty('--explore-above-panel', `${gap}px`);
@@ -993,6 +994,15 @@ function exploreFitToPanel() {
         if (top !== exploreLastTop) {
           exploreLastTop = top;
           document.documentElement.style.setProperty('--explore-top', `${top}px`);
+        }
+      }
+      // ...and Places / EyeCam / Toasts below the camera bar (which may wrap onto two rows on narrow phones)
+      const bar = document.getElementById('exploreBar');
+      if (bar) {
+        const barBottom = Math.round(bar.getBoundingClientRect().bottom + 8);
+        if (barBottom !== exploreLastBarBottom) {
+          exploreLastBarBottom = barBottom;
+          document.documentElement.style.setProperty('--explore-bar-bottom', `${barBottom}px`);
         }
       }
     }
@@ -1017,12 +1027,15 @@ window.addEventListener('DOMContentLoaded', () => {
   exploreUpdateUI();
   exploreFitToPanel();
   window.addEventListener('resize', exploreFitToPanel);
+  window.addEventListener('kelo-viewport-resize', exploreFitToPanel);
   if (typeof ResizeObserver === 'function') {
     const ro = new ResizeObserver(exploreFitToPanel);
     const hud = document.getElementById('keloOverheadHUD');
     const card = document.getElementById('worldClockText')?.closest('.pointer-events-auto');
+    const bar = document.getElementById('exploreBar');
     if (hud) ro.observe(hud);
     if (card) ro.observe(card);
+    if (bar) ro.observe(bar);
   } else {
     setInterval(exploreFitToPanel, 1500);
   }

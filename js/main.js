@@ -823,6 +823,29 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !escapeClosedOverlay) setMenuOpen(false);
   });
+  // Keep mobile browsers (iOS Safari / Android Chrome) sized above the on-screen keyboard
+  if (window.visualViewport) {
+    let lastVvh = '';
+    let lastKb = null;
+    const syncVisualViewport = () => {
+      const vv = window.visualViewport;
+      if (vv.scale && vv.scale > 1.05) return;
+      const kbOpen = vv.height < window.innerHeight - 80;
+      const nextVvh = kbOpen ? `${Math.round(vv.height)}px` : '100dvh';
+      if (nextVvh !== lastVvh) {
+        lastVvh = nextVvh;
+        document.documentElement.style.setProperty('--vvh', nextVvh);
+      }
+      if (kbOpen !== lastKb) {
+        lastKb = kbOpen;
+        document.documentElement.classList.toggle('kb-open', kbOpen);
+      }
+      window.dispatchEvent(new Event('kelo-viewport-resize'));
+    };
+    window.visualViewport.addEventListener('resize', syncVisualViewport);
+    window.visualViewport.addEventListener('scroll', syncVisualViewport);
+    syncVisualViewport();
+  }
   // Open a specific tab from elsewhere (e.g. "Kelo-1 sent you a letter")
   window.openKeloMenu = (tabId) => { showTab(tabId); setMenuOpen(true); };
   document.addEventListener('kelo-menu-shown', e => {

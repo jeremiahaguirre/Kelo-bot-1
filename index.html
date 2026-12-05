@@ -176,7 +176,7 @@
         <span class="menu-emblem" aria-hidden="true"><i class="ph-fill ph-robot" data-hud-emoji="🤖"></i></span>
         <div class="min-w-0">
           <h2 class="menu-title truncate">Interact with Kelo-1</h2>
-          <p class="menu-subtitle truncate">Okanagan Island · Live Companion</p>
+          <p class="menu-subtitle truncate"><span class="menu-live-dot" aria-hidden="true"></span><span>Okanagan Island · Live Companion</span></p>
         </div>
       </div>
       <button id="btnCloseMenu" type="button" class="menu-close-btn" aria-label="Close menu"><i class="ph-bold ph-x" data-hud-emoji="✕" aria-hidden="true"></i></button>
@@ -378,7 +378,7 @@
         <section class="ui-card" aria-labelledby="portalTitle">
           <div class="ui-section-head flex-wrap">
             <h3 id="portalTitle" class="ui-section-title"><i class="ph-bold ph-paper-plane-tilt" data-hud-emoji="✉️" aria-hidden="true"></i>Send Kelo-1 something</h3>
-            <div class="flex gap-1" role="tablist" aria-label="What to send">
+            <div class="portal-mode-seg flex gap-1" role="tablist" aria-label="What to send">
               <button data-portal-mode="message" class="portal-mode-btn ui-chip" role="tab">Message</button>
               <button data-portal-mode="gift" class="portal-mode-btn ui-chip" role="tab">Tool or toy</button>
               <button data-portal-mode="photo" class="portal-mode-btn ui-chip" role="tab">Photo</button>
@@ -505,7 +505,7 @@
             </div>
             <button id="btnForceCoding" class="ui-btn ui-btn-sm">Push a commit</button>
           </div>
-          <div id="githubContribGrid" class="grid grid-cols-12 gap-1"></div>
+          <div id="githubContribGrid" class="github-contrib-grid grid grid-cols-12 gap-1"></div>
         </section>
 
         <section class="ui-card" aria-label="Suggest a repository">
@@ -879,7 +879,7 @@
             <span id="changesMapCount" class="ui-section-meta">0 changes</span>
           </div>
           <p class="ui-note">Every tree he chopped, everything he planted, his roads, hills, holes, dirt piles, new land and builds, on a map of the island. Tap a mark or a row to fly there.</p>
-          <canvas id="changesMap" class="w-full rounded-xl bg-slate-950 cursor-pointer border border-slate-800/80" style="aspect-ratio: 154 / 96;" aria-label="Map of the island marking everything Kelo-1 has changed"></canvas>
+          <canvas id="changesMap" class="changes-map-canvas w-full rounded-xl bg-slate-950 cursor-pointer border border-slate-800/80" style="aspect-ratio: 154 / 96;" aria-label="Map of the island marking everything Kelo-1 has changed"></canvas>
           <div id="changesMapLegend" class="flex flex-wrap gap-1.5"></div>
         </section>
         <section class="ui-card" aria-label="List of changes">

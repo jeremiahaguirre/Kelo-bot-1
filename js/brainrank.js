@@ -110,6 +110,7 @@ function brainCandidates() {
       line('section', 'Tidying up', S('tidySummaryForAI'), 0.15);
       line('section', 'Thrown into your Disposal Pit (gone forever)', S('disposalSummaryForAI'), 0.1);
       line('section', 'Your shop website (real people can buy your things)', S('shopSummaryForAI'), 0.25);
+      line('section', 'Digital orders board (remote requests you can accept & fulfil)', S('vorderSummaryForAI'), 0.3);
       line('section', 'Your sense of taste', S('tastesSummaryForAI'), 0.15, { boost: state.fullness < 45 ? 1 : 0 });
       line('section', 'Your 3D printer', S('printerSummaryForAI'), 0.3);
       line('section', 'Your Workshop', [S('workshopSummaryForAI'), S('workshopStatusLine')].filter(Boolean).join(' | '), 0.3);

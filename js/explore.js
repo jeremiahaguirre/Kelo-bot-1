@@ -956,15 +956,25 @@ function exploreBindJoystick() {
     }
 
 // On phones, keep the touch controls just above the activity panel at the bottom
+let exploreLastGap = -1, exploreLastTop = -1;
 function exploreFitToPanel() {
       const hud = document.getElementById('keloOverheadHUD');
       if (!hud) return;
       const r = hud.getBoundingClientRect();
-      const gap = r.height > 0 ? Math.max(12, window.innerHeight - r.top + 10) : 12;
-      document.documentElement.style.setProperty('--explore-above-panel', `${Math.round(gap)}px`);
+      const gap = Math.round(r.height > 0 ? Math.max(12, window.innerHeight - r.top + 10) : 12);
+      if (gap !== exploreLastGap) {
+        exploreLastGap = gap;
+        document.documentElement.style.setProperty('--explore-above-panel', `${gap}px`);
+      }
       // ...and the camera bar just below the status card at the top
       const card = document.getElementById('worldClockText')?.closest('.pointer-events-auto');
-      if (card) document.documentElement.style.setProperty('--explore-top', `${Math.round(card.getBoundingClientRect().bottom + 8)}px`);
+      if (card) {
+        const top = Math.round(card.getBoundingClientRect().bottom + 8);
+        if (top !== exploreLastTop) {
+          exploreLastTop = top;
+          document.documentElement.style.setProperty('--explore-top', `${top}px`);
+        }
+      }
     }
 
 // --- Start up ------------------------------------------------------------------------------------
@@ -983,7 +993,15 @@ window.addEventListener('DOMContentLoaded', () => {
   exploreUpdateUI();
   exploreFitToPanel();
   window.addEventListener('resize', exploreFitToPanel);
-  setInterval(exploreFitToPanel, 1500);
+  if (typeof ResizeObserver === 'function') {
+    const ro = new ResizeObserver(exploreFitToPanel);
+    const hud = document.getElementById('keloOverheadHUD');
+    const card = document.getElementById('worldClockText')?.closest('.pointer-events-auto');
+    if (hud) ro.observe(hud);
+    if (card) ro.observe(card);
+  } else {
+    setInterval(exploreFitToPanel, 1500);
+  }
   if (typeof initExploreMinimap === 'function') initExploreMinimap();
   // The first visit shows how it works (automated test browsers skip it so it doesn't cover what they click)
   if (!exploreCam.prefs.helpSeen && !navigator.webdriver) setTimeout(() => exploreShowHelp(true), 1200);

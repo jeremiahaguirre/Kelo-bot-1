@@ -386,7 +386,7 @@ function laShowLayers(inLA) {
       });
       // the sky (three's Sky, the old dome, stars, the moon, the clouds) is drawn over both worlds
       [typeof skyDome !== 'undefined' ? skyDome : null, typeof skyMesh !== 'undefined' ? skyMesh : null, typeof starField !== 'undefined' ? starField : null,
-        typeof moonSprite !== 'undefined' ? moonSprite : null, typeof cloudGroup !== 'undefined' ? cloudGroup : null].forEach(o => { if (o && o.traverse) o.traverse(c => c.layers.enable(LA_LAYER)); });
+        typeof moonSprite !== 'undefined' ? moonSprite : null, typeof cloudGroup !== 'undefined' ? cloudGroup : null, typeof rainfall !== 'undefined' ? rainfall : null].forEach(o => { if (o && o.traverse) o.traverse(c => c.layers.enable(LA_LAYER)); });
       laKeloOnLayer();
       // the home map's pins and labels
       // the home map's pins, labels and minimap are not shown in LA

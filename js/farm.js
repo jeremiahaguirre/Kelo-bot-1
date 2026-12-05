@@ -633,6 +633,14 @@ function farmStrips(f, opKey) {
       return Math.max(1, Math.ceil((f.z1 - f.z0) / w));
     }
 function farmStripZ(f, n, i) { return f.z1 - (i + 0.5) * (f.z1 - f.z0) / n; }
+function farmOpUses(f, opKey) {
+      if (!f) return [];
+      const ha = farmFieldHa(f);
+      if (opKey === 'seed') return [['seed_' + f.crop, FARM_CROPS[f.crop] ? FARM_CROPS[f.crop].seed * ha : 0]];
+      if (opKey === 'fertilize') return [['urea', Math.max(0, (FARM_CROPS[f.planned] || FARM_CROPS.wheat).n - 45) / 0.46 * ha], ['map', 60 * ha]];
+      if (opKey === 'spray') return [[f.pest ? 'insecticide' : 'herbicide', f.pest ? 0.1 * ha : 2.5 * ha]];
+      return [];
+    }
 async function farmWorkField(f, opKey) {
       const O = FARM_OPS[opKey], I = FARM_IMPLEMENTS[O.impl], F = farmState();
       const big = farmMachineOf('bigtractor');
@@ -642,7 +650,7 @@ async function farmWorkField(f, opKey) {
       if (!(await farmFuelUp(v))) return farmFuelUp.why || { type: 'supply', label: `diesel for the ${farmPlain(v.name).replace(/ with .*$/, '')}` };
       const ha = farmFieldHa(f);
       // what it uses
-      const uses = { seed: [['seed_' + f.crop, FARM_CROPS[f.crop] ? FARM_CROPS[f.crop].seed * ha : 0]], fertilize: [['urea', Math.max(0, (FARM_CROPS[f.planned] || FARM_CROPS.wheat).n - 45) / 0.46 * ha], ['map', 60 * ha]], spray: [[f.pest ? 'insecticide' : 'herbicide', f.pest ? 0.1 * ha : 2.5 * ha]] }[opKey] || [];
+      const uses = farmOpUses(f, opKey);
       for (const [k, a] of uses) if (a > 0 && farmStock(k) < a * 0.98) return { type: 'supply', label: `${farmFmt(k, a)} of ${FARM_SUPPLIES[k].label}` };
       // hitch (or put the header on), drive to the field's first strip
       if (O.machine === 'combine') {
@@ -1019,7 +1027,14 @@ async function farmRunSeason(t) {
           let f = due[0];
           if (key === 'seed') {
             f = due.find(x => farmInWindow(x.planned)) || null;
-            if (!f) { agendaWait(t.id, { type: 'season', label: 'the planting window', test: 'farmWindowCheck' }); return 'waiting'; }
+            if (!f) {
+              if (due.every(x => doy > FARM_CROPS[x.planned].window[1]) || (F.fields.some(x => x.soil === 'seeded') && !due.some(x => doy <= FARM_CROPS[x.planned].window[1]))) {
+                agendaStep(t.id, t.step + 1, '');
+                return true;
+              }
+              agendaWait(t.id, { type: 'season', label: 'the planting window', test: 'farmWindowCheck' });
+              return 'waiting';
+            }
             if (farmStock('seed_' + f.planned) < FARM_CROPS[f.planned].seed * farmFieldHa(f) * 0.98) { agendaWait(t.id, { type: 'supply', label: `${FARM_CROPS[f.planned].label.toLowerCase()} seed`, test: 'farmInputsCheck' }); return 'waiting'; }
             f.crop = f.planned;
           }
@@ -1078,7 +1093,11 @@ async function farmRunSeason(t) {
       } finally { farmBusy = null; state.isPracticing = false; state.microPose = 'normal'; if (state.riding) farmUnboard(state.vehicles.find(x => x.id === state.riding)); }
     }
 function farmSpringCheck() { const F = state.farm; const doy = farmDayInfo(farmDayNow()).doy; const first = Math.min(...F.fields.map(f => FARM_CROPS[f.planned || f.crop || 'wheat'].window[0])); return doy >= first - 15 && doy <= 300; }
-function farmWindowCheck() { return state.farm.fields.some(f => f.planned && farmInWindow(f.planned)); }
+function farmWindowCheck() {
+      const F = state.farm, doy = farmDayInfo(farmDayNow()).doy;
+      const due = F.fields.filter(f => farmOpWanted(f, 'seed'));
+      return !due.length || due.some(f => farmInWindow(f.planned)) || due.every(f => doy > FARM_CROPS[f.planned].window[1]);
+    }
 function farmInputsCheck() { const F = state.farm; return ['urea', 'map', 'herbicide'].every(k => farmStock(k) > 0) || !F.fields.length; }
 function farmGrowCheck() { farmSimulate(); return state.farm.fields.some(f => farmOpWanted(f, 'harvest') || farmOpWanted(f, 'spray')) || !state.farm.fields.some(f => f.soil === 'seeded'); }
 // A walk along the field edges, a look at the crop (and a word about it)
@@ -1476,7 +1495,10 @@ function farmSeasonBlocker(t) {
         if (!F.owned[O.impl]) return { type: 'delivery', label: `the ${FARM_IMPLEMENTS[O.impl].label.toLowerCase()}` };
         const b = farmVehicleBlock(v); if (b) return b;
         if (key === 'seed') { const f = F.fields.find(x => farmOpWanted(x, 'seed') && farmInWindow(x.planned)); if (f && farmStock('seed_' + f.planned) < FARM_CROPS[f.planned].seed * farmFieldHa(f) * 0.98) return { type: 'supply', label: `${FARM_CROPS[f.planned].label.toLowerCase()} seed` }; }
-        if (w && w.type === 'supply' && /fertili|urea|MAP|herbicide|insecticide/i.test(w.label) && !farmInputsCheck()) return w;
+        if (key === 'fertilize' || key === 'spray') {
+          const f = F.fields.find(x => farmOpWanted(x, key));
+          if (f) for (const [k, a] of farmOpUses(f, key)) if (a > 0 && farmStock(k) < a * 0.98) return { type: 'supply', label: `${farmFmt(k, a)} of ${FARM_SUPPLIES[k].label}` };
+        }
         return null;
       }
       if (key === 'grow') return farmGrowCheck() ? null : (w || { type: 'plant', label: 'the crops to ripen' });

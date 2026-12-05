@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-05T08:01:59.378Z",
-  "runs": 62,
+  "updatedAt": "2026-12-05T20:41:31.076Z",
+  "runs": 63,
   "curiosities": [
-    "100th Fighter Squadron"
+    "100th Air Refueling Wing"
   ],
   "entries": [
     {
@@ -2184,6 +2184,38 @@
       },
       "shapeFrom": "112th Fighter Squadron",
       "nextCuriosity": "100th Fighter Squadron",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1796503291076",
+      "at": 1796503291076,
+      "brain": "procedural",
+      "topic": "100th Fighter Squadron",
+      "title": "Dreaming of 114th Fighter Squadron",
+      "text": "Dear Diary, while nobody was around I looked up \"100th Fighter Squadron\" and drifted from 100th Fighter Squadron to 114th Fighter Squadron. The 114th Fighter Squadron is a unit of the Oregon Air National Guard 173d Fighter Wing located at Kingsley Field Air National Guard Base, Klamath Falls, Oregon. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "100th Fighter Squadron",
+          "url": "https://en.wikipedia.org/wiki/100th_Fighter_Squadron",
+          "extract": "The 100th Fighter Squadron is a unit of the Alabama Air National Guard 187th Fighter Wing located at Dannelly Field, Alabama. The 100th is equipped with the Lockheed Martin F-35A Lightning II."
+        },
+        {
+          "title": "114th Fighter Squadron",
+          "url": "https://en.wikipedia.org/wiki/114th_Fighter_Squadron",
+          "extract": "The 114th Fighter Squadron is a unit of the Oregon Air National Guard 173d Fighter Wing located at Kingsley Field Air National Guard Base, Klamath Falls, Oregon. The 114th was equipped with the McDonnell Douglas F-15C Eagle until December 2025. In 2026, the squadron is scheduled "
+        }
+      ],
+      "concept": {
+        "name": "Squadron Squadron Theory",
+        "emoji": "🔮",
+        "definition": "The idea that 100th fighter squadron and 114th fighter squadron share a hidden pattern.",
+        "builtFrom": [
+          "100th Fighter Squadron",
+          "114th Fighter Squadron"
+        ]
+      },
+      "shapeFrom": "114th Fighter Squadron",
+      "nextCuriosity": "100th Air Refueling Wing",
       "coreMemory": null
     }
   ]

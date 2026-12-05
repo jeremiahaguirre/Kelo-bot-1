@@ -19,6 +19,7 @@ body .italic:not(.font-serif) { font-style: normal; }
 h1, h2, h3, h4, .ui-title, .brain-title > span, .menu-card-title, .hud-activity-title { text-wrap: balance; }
 p, li, .journal-body { text-wrap: pretty; }
 :focus-visible { outline: 2px solid var(--hud-focus); outline-offset: 2px; }
+img:not([src]), img[src=""] { display: none; }
 
 .poi-label {
   position: absolute;

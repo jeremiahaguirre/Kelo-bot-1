@@ -84,7 +84,24 @@ let bundledFiles = [];
   log(`bundled ${b.files.length} scripts (${(b.rawBytes / 1048576).toFixed(2)} MB) into js/${b.fileName} (${(b.bytes / 1048576).toFixed(2)} MB) + source map`);
 }
 
-// --- 3b. The service worker (web only: js/swreg.js registers it over https) ------------------------
+// --- 4. shop.html: the same styles (its one script, js/shop.js, stays as it is) -----------------
+if (existsSync(join(OUT, 'shop.html'))) {
+  const page = 'shop.html';
+  let html = readFileSync(join(OUT, page), 'utf8');
+  html = swap(html, /\s*<script src="https:\/\/cdn\.tailwindcss\.com\/[^"]*"><\/script>/, '', page);
+  html = swap(html, /\s*<script src="\.\/js\/twtheme\.js"><\/script>/, '', page);
+  html = html.replace(/\s*<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com" \/>/, '');
+  html = swap(html, /\s*<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*" \/>/, '', page);
+  html = swap(html, '</head>', `  ${styleLinks.filter(l => !l.includes('phosphor')).join('\n  ')}\n</head>`, page);
+  html = cspDrop(html, NO_LONGER_USED);
+  writeFileSync(join(OUT, page), html);
+}
+
+// --- 5. Drop the separate copies of what is now in the bundle -----------------------------------
+// (shop.js, twtheme.js, native.js and js/vendor stay: other pages and builds use them)
+for (const f of bundledFiles) rmSync(join(OUT, f));
+
+// --- 5b. The service worker (web only: js/swreg.js registers it over https) ------------------------
 // Cached at install: the page and what its first frame needs (the scripts, styles and the icon); the
 // rest is cached as it is used. The cache is named after the build, so a new build replaces it.
 {
@@ -105,23 +122,6 @@ let bundledFiles = [];
   writeFileSync(join(OUT, 'index.html'), html);
   log(`service worker sw.js (build ${version}, ${unique.length} files cached at install)`);
 }
-
-// --- 4. shop.html: the same styles (its one script, js/shop.js, stays as it is) -----------------
-if (existsSync(join(OUT, 'shop.html'))) {
-  const page = 'shop.html';
-  let html = readFileSync(join(OUT, page), 'utf8');
-  html = swap(html, /\s*<script src="https:\/\/cdn\.tailwindcss\.com\/[^"]*"><\/script>/, '', page);
-  html = swap(html, /\s*<script src="\.\/js\/twtheme\.js"><\/script>/, '', page);
-  html = html.replace(/\s*<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com" \/>/, '');
-  html = swap(html, /\s*<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*" \/>/, '', page);
-  html = swap(html, '</head>', `  ${styleLinks.filter(l => !l.includes('phosphor')).join('\n  ')}\n</head>`, page);
-  html = cspDrop(html, NO_LONGER_USED);
-  writeFileSync(join(OUT, page), html);
-}
-
-// --- 5. Drop the separate copies of what is now in the bundle -----------------------------------
-// (shop.js, twtheme.js, native.js and js/vendor stay: other pages and builds use them)
-for (const f of bundledFiles) rmSync(join(OUT, f));
 
 // --- 6. The content manifest for the Windows app's game updates (desktop/content.js) ----------------
 // Every file the installer ships (the same filter as package.json "build.files": no source maps, README

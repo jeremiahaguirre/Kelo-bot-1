@@ -240,3 +240,5 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }, 0);
 });
+
+window.addEventListener('pagehide', keloVoiceStop);

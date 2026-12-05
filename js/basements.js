@@ -43,13 +43,23 @@ function basementSite(key) {
         };
       }
       if (typeof storehouseGroup === 'undefined' || !storehouseGroup) return null;
-      const h = STOREHOUSE_HATCH_LOCAL;
+      const h = STOREHOUSE_LIFT_LOCAL;
       return {
         key: 'storehouse', name: 'Storehouse', group: storehouseGroup, w: STOREHOUSE_MODEL.w, d: STOREHOUSE_MODEL.d, floorY: 0.15, hatch: h, entryAngle: Math.PI,
         outside: { x: -0.75, z: STOREHOUSE_OUTSIDE_Z },
         walkIn: [{ x: -0.75, z: 2.0, y: 0 }, { x: -0.75, z: 1.7, y: 0.15 }, { x: -0.75, z: 1.25, y: 0.15 }],
-        nodes: [[-0.75, 1.25], [1.0, 1.3], [-1.45, -0.72], [1.45, -0.72], [0, -0.78], [-1.5, 0.55], [1.5, 0.55]].map(([x, z]) => ({ x, z })),
-        obstacles: () => [{ x: h.x, z: h.z, r: 0.92 }],
+        kioskStand: { x: STOREHOUSE_KIOSK_LOCAL.x, z: STOREHOUSE_KIOSK_LOCAL.z + 0.57 },
+        pickupStand: { x: STOREHOUSE_CONVEYOR_LOCAL.x, z: STOREHOUSE_CONVEYOR_LOCAL.intakeZ + 0.54 },
+        nodes: [
+          [-0.75, 1.25], [-1.15, 0.92], [0.35, 1.36], [1.25, 1.25],
+          [-1.55, 0.95], [-1.55, -0.25], [1.45, -0.72], [1.45, 0.55],
+          [-0.4, -0.95], [0.35, -0.98]
+        ].map(([x, z]) => ({ x, z })),
+        obstacles: () => [
+          { x: STOREHOUSE_KIOSK_LOCAL.x, z: STOREHOUSE_KIOSK_LOCAL.z, r: 0.36 },
+          { x: STOREHOUSE_LIFT_LOCAL.x, z: STOREHOUSE_LIFT_LOCAL.z, r: 0.52 },
+          { x: STOREHOUSE_CONVEYOR_LOCAL.x, z: STOREHOUSE_CONVEYOR_LOCAL.z, r: 0.45 }
+        ],
         levels: () => storehouseBasementLevels(),
         camDist: 7.5, cutFlat: 6, roomColor: 0x9a7b5a, floorColor: 0x6b4a2b
       };
@@ -800,6 +810,178 @@ async function takeJob(site, job) {
       await tripPause(300);
     }
 
+// Build a transit item holder whose origin sits at its bottom, scaled to match what Kelo carries
+function asrsTransitModel(site, builder) {
+      if (!builder) return null;
+      const obj = builder();
+      if (typeof lifeSize === 'function') lifeSize(obj, 1.4);
+      obj.scale.divideScalar(siteScale(site));
+      obj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(obj);
+      const holder = new THREE.Group();
+      if (!box.isEmpty()) obj.position.y -= box.min.y;
+      holder.add(obj);
+      const parent = typeof asrsTransitGroup !== 'undefined' && asrsTransitGroup ? asrsTransitGroup : site.group;
+      parent.add(holder);
+      return holder;
+    }
+
+// Animate a value from a to b over ms using smoothstep easing
+async function asrsAnimate(ms, fn) {
+      const start = Date.now();
+      for (;;) {
+        const t = Math.min(1, (Date.now() - start) / ms);
+        fn(smoothstep(t), t);
+        if (t >= 1) return;
+        await tripPause(25);
+      }
+    }
+
+// AS/RS retrieval: walk to kiosk, look up item, walk to pickup pad while lift rises and conveyor delivers, pick up
+async function asrsTakeJob(site, job, cur) {
+      const L = STOREHOUSE_LIFT_LOCAL, C = STOREHOUSE_CONVEYOR_LOCAL, K = STOREHOUSE_KIOSK_LOCAL;
+      const atFloor = p => siteToWorld(site, p.x, p.z, site.floorY);
+      const kioskStand = site.kioskStand || { x: K.x, z: K.z + 0.57 };
+      const pickupStand = site.pickupStand || { x: C.x, z: C.intakeZ + 0.54 };
+
+      // 1. Walk to the digital lookup kiosk and check in
+      await tripWalk(routeInside(site, cur, kioskStand).map(atFloor));
+      cur = kioskStand;
+      const kioskW = siteToWorld(site, K.x, K.z + 0.06, K.screenY);
+      tripFace(kioskW);
+      indoorTrip.pose = () => reachPose(kioskW.y - indoorTrip.pos.y, 0.42);
+      const kioskReach = () => kioskW;
+      if (typeof setKeloReach === 'function') setKeloReach(kioskReach);
+      if (typeof setStorehouseKioskStatus === 'function') setStorehouseKioskStatus(job.itemName || job.what || 'ITEM', 'lookup', job.bayCode || '');
+      if (typeof setStorehouseConveyorLed === 'function') setStorehouseConveyorLed('lookup');
+      tripMood(`Looking up ${job.what || 'item'} on AS/RS`, `Checking the AS/RS terminal for ${job.what || 'that'}...`);
+      await tripPause(650);
+      if (typeof clearKeloReach === 'function') clearKeloReach(kioskReach);
+      indoorTrip.pose = null;
+
+      // 2. Walk to pickupStand while the item rises from the vault on the lift and glides along the conveyor
+      const itemObj = asrsTransitModel(site, job.carried);
+      const deckTop = 0.025;
+      if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = -1.6;
+      if (itemObj) itemObj.position.set(L.x, -1.6 + deckTop, L.z);
+
+      const walkPromise = tripWalk(routeInside(site, cur, pickupStand).map(atFloor));
+      const machinePromise = (async () => {
+        await asrsAnimate(1050, k => {
+          const y = -1.6 + (C.y - -1.6) * k;
+          if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = y;
+          if (itemObj) itemObj.position.set(L.x, y + deckTop, L.z);
+        });
+        await asrsAnimate(750, k => {
+          const z = L.z + (C.intakeZ - L.z) * k;
+          if (itemObj) itemObj.position.set(C.x, C.y + deckTop, z);
+        });
+      })();
+      await Promise.all([walkPromise, machinePromise]);
+      cur = pickupStand;
+
+      // 3. Pick up the item smoothly from the conveyor pickup pad
+      const pickupW = siteToWorld(site, C.x, C.intakeZ, C.y + deckTop);
+      tripFace(pickupW);
+      indoorTrip.pose = () => reachPose(pickupW.y - indoorTrip.pos.y, 0.45);
+      const pickupReach = () => pickupW;
+      if (typeof setKeloReach === 'function') setKeloReach(pickupReach);
+      await tripPause(300);
+      if (job.carried && typeof setCarriedObject === 'function') {
+        setCarriedObject(job.carried(), 0, { from: itemObj || pickupW });
+        if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+      }
+      if (itemObj) {
+        if (itemObj.parent) itemObj.parent.remove(itemObj);
+        disposeTree(itemObj);
+      }
+      job.done = true;
+      indoorTrip.pose = null;
+      if (typeof clearKeloReach === 'function') clearKeloReach(pickupReach);
+      if (typeof setStorehouseKioskStatus === 'function') setStorehouseKioskStatus('AS/RS READY', 'idle');
+      if (typeof setStorehouseConveyorLed === 'function') setStorehouseConveyorLed('idle');
+      await tripPause(250);
+      return cur;
+    }
+
+// AS/RS storage: check in at kiosk, place item on conveyor intake, watch it glide to lift and descend into vault
+async function asrsPlaceJob(site, job, cur, checkedIn) {
+      const L = STOREHOUSE_LIFT_LOCAL, C = STOREHOUSE_CONVEYOR_LOCAL, K = STOREHOUSE_KIOSK_LOCAL;
+      const atFloor = p => siteToWorld(site, p.x, p.z, site.floorY);
+      const kioskStand = site.kioskStand || { x: K.x, z: K.z + 0.57 };
+      const pickupStand = site.pickupStand || { x: C.x, z: C.intakeZ + 0.54 };
+
+      if (!checkedIn) {
+        await tripWalk(routeInside(site, cur, kioskStand).map(atFloor));
+        cur = kioskStand;
+        const kioskW = siteToWorld(site, K.x, K.z + 0.06, K.screenY);
+        tripFace(kioskW);
+        indoorTrip.pose = () => reachPose(kioskW.y - indoorTrip.pos.y, 0.42);
+        const kioskReach = () => kioskW;
+        if (typeof setKeloReach === 'function') setKeloReach(kioskReach);
+        if (typeof setStorehouseKioskStatus === 'function') setStorehouseKioskStatus(job.what || 'ITEM', 'place', job.bayCode || '');
+        if (typeof setStorehouseConveyorLed === 'function') setStorehouseConveyorLed('place');
+        await tripPause(550);
+        if (typeof clearKeloReach === 'function') clearKeloReach(kioskReach);
+        indoorTrip.pose = null;
+      }
+
+      if (Math.hypot(cur.x - pickupStand.x, cur.z - pickupStand.z) > 0.05) {
+        await tripWalk(routeInside(site, cur, pickupStand).map(atFloor));
+        cur = pickupStand;
+      }
+
+      if (typeof setStorehouseKioskStatus === 'function') setStorehouseKioskStatus(job.what || 'ITEM', 'place', job.bayCode || '');
+      if (typeof setStorehouseConveyorLed === 'function') setStorehouseConveyorLed('place');
+
+      const deckTop = 0.025;
+      if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = C.y;
+      const intakeW = siteToWorld(site, C.x, C.intakeZ, C.y + deckTop);
+      tripFace(intakeW);
+      indoorTrip.pose = () => reachPose(intakeW.y - indoorTrip.pos.y, 0.45);
+      const intakeReach = () => intakeW;
+      if (typeof setKeloReach === 'function') setKeloReach(intakeReach);
+      await tripPause(450);
+
+      const transitObj = asrsTransitModel(site, job.carry);
+      if (transitObj) {
+        transitObj.position.set(C.x, C.y + deckTop, C.intakeZ);
+        transitObj.visible = false;
+      }
+      if (typeof setCarriedObject === 'function') {
+        setCarriedObject(null, 0, {
+          to: intakeW,
+          real: true,
+          placed: () => { if (transitObj) transitObj.visible = true; }
+        });
+        if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+      }
+      if (transitObj) transitObj.visible = true;
+      if (typeof clearKeloReach === 'function') clearKeloReach(intakeReach);
+      indoorTrip.pose = null;
+
+      // Glide back along the conveyor to the lift shaft, then descend into the vault
+      await asrsAnimate(700, k => {
+        const z = C.intakeZ + (L.z - C.intakeZ) * k;
+        if (transitObj) transitObj.position.set(C.x, C.y + deckTop, z);
+      });
+      await asrsAnimate(900, k => {
+        const y = C.y + (-1.6 - C.y) * k;
+        if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = y;
+        if (transitObj) transitObj.position.set(L.x, y + deckTop, L.z);
+      });
+      if (transitObj) {
+        if (transitObj.parent) transitObj.parent.remove(transitObj);
+        disposeTree(transitObj);
+      }
+      if (typeof setStorehouseKioskStatus === 'function') setStorehouseKioskStatus(job.what || 'ITEM', 'stored', job.bayCode || '');
+      if (job.onPlaced) job.onPlaced();
+      job.done = true;
+      await tripPause(250);
+      if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = C.y;
+      return cur;
+    }
+
 function tripMood(title, speech) {
       state.moodTitle = String(title).slice(0, 80);
       if (speech) state.speechBubble = speech;
@@ -824,7 +1006,7 @@ function finishSkippedJobs(jobs) {
         if (job.done) return;
         job.done = true;
         if (job.onPlaced) job.onPlaced();
-        if (job.mode === 'take' && job.carried && typeof setCarriedObject === 'function') setCarriedObject(job.carried());
+        if ((job.mode === 'take' || job.mode === 'asrs-take') && job.carried && typeof setCarriedObject === 'function') setCarriedObject(job.carried());
       });
     }
 
@@ -855,13 +1037,14 @@ async function runIndoorTrip(siteKey, jobs) {
         if (!(typeof lookRoof !== 'undefined' && lookRoof.mode === 'on')) roofs.forEach(r => { r.material.opacity = 0.12; });
         await tripWalk([outside, ...site.walkIn.map(p => siteToWorld(site, p.x, p.z, p.y))]);
         const hub = site.walkIn[site.walkIn.length - 1];
-        let cur = { x: hub.x, z: hub.z }, level = 0;
-        const deepest = Math.max(0, ...walked.map(j => j.level || 0));
-        const sorted = walked.slice().sort((a, b) => (a.level || 0) - (b.level || 0));
+        let cur = { x: hub.x, z: hub.z }, level = 0, asrsCheckedIn = false;
+        const deepest = Math.max(0, ...walked.map(j => (j.mode === 'asrs-take' || j.mode === 'asrs-place' ? 0 : (j.level || 0))));
+        const sorted = walked.slice().sort((a, b) => (a.mode === 'asrs-take' || a.mode === 'asrs-place' ? 0 : (a.level || 0)) - (b.mode === 'asrs-take' || b.mode === 'asrs-place' ? 0 : (b.level || 0)));
         for (let ji = 0; ji < sorted.length; ji++) {
           const job = sorted[ji];
-          const want = job.level || 0;
-          if (job.mode === 'place' && job.carry && typeof setCarriedObject === 'function' && (typeof carriedObject === 'undefined' || !carriedObject)) setCarriedObject(job.carry(), 0, { inHand: true }); // (the next thing he brought: already in his arms)
+          const isAsrs = job.mode === 'asrs-take' || job.mode === 'asrs-place';
+          const want = isAsrs ? 0 : (job.level || 0);
+          if ((job.mode === 'place' || job.mode === 'asrs-place') && job.carry && typeof setCarriedObject === 'function' && (typeof carriedObject === 'undefined' || !carriedObject)) setCarriedObject(job.carry(), 0, { inHand: true }); // (the next thing he brought: already in his arms)
           if (want !== level) {
             const entry = stairEntry(site);
             if (!basementBuilt) {
@@ -880,13 +1063,17 @@ async function runIndoorTrip(siteKey, jobs) {
             cur = entry;
             tripMood(`Down on B${want} of the ${site.name}`);
           }
-          if (job.stand) await tripWalk(routeInside(site, cur, job.stand).map(p => atFloor(p, level)));
-          if (job.stand) cur = job.stand;
+          if (!isAsrs && job.stand) {
+            await tripWalk(routeInside(site, cur, job.stand).map(p => atFloor(p, level)));
+            cur = job.stand;
+          }
           // (one thing going wrong never cuts the trip short: he still rides back up and walks out,
           // and finishSkippedJobs does what this one didn't)
           const hasNextPlace = sorted.slice(ji + 1).some(j => j.mode === 'place' && j.slot);
           try {
-            if (job.mode === 'place' && job.slot) await placeJob(site, job, temps, hasNextPlace);
+            if (job.mode === 'asrs-take') cur = await asrsTakeJob(site, job, cur);
+            else if (job.mode === 'asrs-place') { cur = await asrsPlaceJob(site, job, cur, asrsCheckedIn); asrsCheckedIn = true; }
+            else if (job.mode === 'place' && job.slot) await placeJob(site, job, temps, hasNextPlace);
             else if (job.mode === 'take' && job.slot) await takeJob(site, job);
             else { await tripPause(1200); job.done = true; }
           } catch (e) {
@@ -915,6 +1102,19 @@ async function runIndoorTrip(siteKey, jobs) {
         // However the trip ended, he is back up at the door and nothing underground is left showing
         finishSkippedJobs(jobs);
         if (typeof clearKeloReach === 'function') clearKeloReach();
+        if (site.key === 'storehouse') {
+          if (typeof asrsTransitGroup !== 'undefined' && asrsTransitGroup) {
+            while (asrsTransitGroup.children.length) {
+              const ch = asrsTransitGroup.children.pop();
+              disposeTree(ch);
+            }
+          }
+          if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform && typeof STOREHOUSE_CONVEYOR_LOCAL !== 'undefined') {
+            storehouseLiftPlatform.position.y = STOREHOUSE_CONVEYOR_LOCAL.y;
+          }
+          if (typeof setStorehouseKioskStatus === 'function') setStorehouseKioskStatus('AS/RS READY', 'idle');
+          if (typeof setStorehouseConveyorLed === 'function') setStorehouseConveyorLed('idle');
+        }
         indoorTrip.path = null;
         const hold = indoorTrip.resolve;
         indoorTrip.resolve = null;

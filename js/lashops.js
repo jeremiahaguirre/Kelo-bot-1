@@ -354,13 +354,19 @@ function laWearNow(it) {
       if (it.wear) L.wearing[it.wear.slot] = it.id;
       laDressKelo();
     }
-let laDressed = { group: null, sig: '' };
+let laDressed = { group: null, sig: '' }, laStageCostume = null;
+function laSetStageCostume(wearList) {
+      laStageCostume = Array.isArray(wearList) && wearList.length ? wearList : null;
+      laDressKelo();
+    }
 function laDressKelo() {
       if (typeof keloHead === 'undefined' || !keloHead) return;
       // (with the expansion off, nothing of it is on him)
       if (!laUnlocked()) { if (laDressed.group && laDressed.group.parent) laDressed.group.parent.remove(laDressed.group); laDressed = { group: null, sig: '' }; return; }
       const L = laState(), wearing = L.wearing || {}, ward = L.wardrobe || [];
-      const list = Object.values(wearing).map(id => ward.find(w => w.id === id)).filter(Boolean);
+      const list = laStageCostume
+        ? laStageCostume.map((w, i) => ({ id: 'stage:' + (w.kind || i) + ':' + (w.color || ''), wear: w }))
+        : Object.values(wearing).map(id => ward.find(w => w.id === id)).filter(Boolean);
       const sig = list.map(w => w.id).join('|') + '|' + keloHead.uuid;
       if (sig === laDressed.sig && laDressed.group && laDressed.group.parent === keloHead) return;
       if (laDressed.group && laDressed.group.parent) laDressed.group.parent.remove(laDressed.group);
@@ -378,6 +384,10 @@ function laWearableMesh(w) {
         laCyl(g, 0.36, 0.36, 0.03, col, 0, 0.66, 0, 24);
         laCyl(g, 0.22, 0.25, 0.2, col, 0, 0.77, 0, 20);
         laCyl(g, 0.255, 0.255, 0.05, new THREE.MeshStandardMaterial({ color: w.band || 0x7a2335 }), 0, 0.69, 0, 20);
+      } else if (w.kind === 'tophat') {
+        laCyl(g, 0.36, 0.36, 0.03, col, 0, 0.66, 0, 24);
+        laCyl(g, 0.22, 0.22, 0.34, col, 0, 0.84, 0, 20);
+        laCyl(g, 0.228, 0.228, 0.06, new THREE.MeshStandardMaterial({ color: w.band || 0xe11d48 }), 0, 0.7, 0, 20);
       } else if (w.kind === 'cap') {
         const dome = new THREE.Mesh(new THREE.SphereGeometry(0.27, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), col);
         dome.position.y = 0.6; g.add(dome);
@@ -386,8 +396,24 @@ function laWearableMesh(w) {
         const lens = new THREE.MeshStandardMaterial({ color: 0x0b0b0b, roughness: 0.1, metalness: 0.5 });
         [-1, 1].forEach(s => laBox(g, 0.13, 0.08, 0.02, lens, s * 0.09, 0.34, 0.31));
         laBox(g, 0.36, 0.02, 0.02, col, 0, 0.37, 0.31);
+      } else if (w.kind === 'visor') {
+        const vmat = new THREE.MeshStandardMaterial({ color: w.color || 0x38bdf8, emissive: w.color || 0x38bdf8, emissiveIntensity: 0.45, roughness: 0.15, metalness: 0.6, transparent: true, opacity: 0.85 });
+        laBox(g, 0.38, 0.1, 0.04, vmat, 0, 0.35, 0.31, { shadow: false });
       } else if (w.kind === 'bandana' || w.kind === 'scarf') {
         laCyl(g, 0.2, 0.22, 0.1, col, 0, 0.02, 0, 16);
+      } else if (w.kind === 'bowtie') {
+        laBox(g, 0.11, 0.07, 0.03, col, -0.07, 0.03, 0.22, { rz: 0.22 });
+        laBox(g, 0.11, 0.07, 0.03, col, 0.07, 0.03, 0.22, { rz: -0.22 });
+        laBox(g, 0.04, 0.05, 0.04, col, 0, 0.03, 0.23);
+      } else if (w.kind === 'badge') {
+        const bmat = new THREE.MeshStandardMaterial({ color: w.color || 0xfacc15, emissive: w.color || 0xfacc15, emissiveIntensity: 0.35, metalness: 0.8, roughness: 0.25 });
+        laCyl(g, 0.055, 0.055, 0.02, bmat, 0.14, -0.1, 0.24, 6, { rx: Math.PI / 2, shadow: false });
+      } else if (w.kind === 'blush') {
+        const pmat = new THREE.MeshStandardMaterial({ color: w.color || 0xfb7185, roughness: 0.7, transparent: true, opacity: 0.85 });
+        [-1, 1].forEach(s => laCyl(g, 0.045, 0.045, 0.012, pmat, s * 0.15, 0.24, 0.295, 10, { rx: Math.PI / 2, shadow: false }));
+      } else if (w.kind === 'star') {
+        const smat = new THREE.MeshStandardMaterial({ color: w.color || 0xfde047, emissive: w.color || 0xfde047, emissiveIntensity: 0.4, roughness: 0.3 });
+        laBox(g, 0.06, 0.06, 0.015, smat, 0.16, 0.25, 0.295, { rz: Math.PI / 4, shadow: false });
       } else if (w.kind === 'headphones') {
         const band = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.025, 6, 20, Math.PI), col);
         band.position.y = 0.32; g.add(band);

@@ -701,6 +701,138 @@ async function laRentBike(W) {
       await laWait(800);
     }
 
+// Helper: build a surfboard mesh (uses buildItemModel3D when available, with a simple fallback)
+function laSurfboardModel() {
+      let m = null;
+      try { if (typeof buildItemModel3D === 'function') m = buildItemModel3D('Surfboard', { label: false }); } catch (e) { m = null; }
+      if (!m) {
+        m = new THREE.Group();
+        const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 1.4, 4, 10), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 }));
+        b.rotation.z = Math.PI / 2;
+        b.scale.set(1, 1, 0.25);
+        m.add(b);
+      }
+      m.traverse(o => o.layers.enable(LA_LAYER));
+      return m;
+    }
+
+// Rent a surfboard at Pacific Surf Co., walk out to the shallow surf, paddle & ride a wave, and return it
+async function laRentSurfboard(W) {
+      const s = W && W.shops && W.shops.pacificSurf;
+      if (!s || !walletCanAfford(18)) return;
+      if (!await laGoTo('pacificSurf', W)) return;
+      const P = (x, zz, y = LA_CURB + 0.05) => { const p = laShopToLocal(s, x, zz); return { x: p.x, z: p.z, y }; };
+      const counterWay = (s.counter && s.counter.via ? s.counter.via : []).map(v => P(v.x, v.z));
+      const counterOut = counterWay.slice().reverse();
+      let inside = false, carrying = false, ride = null;
+      const dropRide = () => {
+        if (!ride) return;
+        if (ride.parent) ride.parent.remove(ride);
+        ride.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        ride = null;
+      };
+      try {
+        laShowRoomOf(s, true);
+        inside = true;
+        state.moodTitle = 'Renting a surfboard';
+        await laWalkLocal([P(s.door.x, s.door.z + 1.2, LA_CURB), P(s.entryIn.x, s.entryIn.z), ...counterWay, P(s.counter.x, s.counter.z)]);
+        laFace(laShopYaw(s, s.counter.faceY));
+        state.speechBubble = 'One surfboard rental, please!';
+        await laWait(1400);
+        if (!walletSpend(18, 'Surfboard rental (Pacific Surf Co.)', 'la-fun')) {
+          await laWalkLocal([...counterOut, P(s.entryIn.x, s.entryIn.z), P(s.door.x, s.door.z + 1.2, LA_CURB)]);
+          laShowRoomOf(s, false);
+          inside = false;
+          return;
+        }
+        const carried = laSurfboardModel();
+        if (typeof setCarriedObject === 'function') { setCarriedObject(carried, 0); carrying = true; }
+        await laWalkLocal([...counterOut, P(s.entryIn.x, s.entryIn.z), P(s.door.x, s.door.z + 1.2, LA_CURB)]);
+        laShowRoomOf(s, false);
+        inside = false;
+
+        // walk to the promenade, down to the beach south of the volleyball courts, and into the shallow surf
+        const pr = W.promenade, pxMid = (pr.x0 + pr.x1) / 2, py = laGroundLocal(pr.x1, 0) + 0.2;
+        const doorP = P(s.door.x, s.door.z + 2.6, LA_CURB);
+        const zSurf = laSheet(0, 1100).z;
+        const sandX = laSheet(305, 0).x, shoreX = laSheet(270, 0).x, shallowX = laSheet(262, 0).x, waveX = laSheet(246, 0).x;
+        state.moodTitle = 'Heading to the surf';
+        state.speechBubble = 'Time to catch a wave!';
+        await laWalkLocal([
+          { x: pxMid, z: doorP.z, y: py },
+          { x: pxMid, z: zSurf, y: py },
+          { x: sandX, z: zSurf, y: laGroundLocal(sandX, zSurf) },
+          { x: shoreX, z: zSurf, y: LA_SEA_Y },
+          { x: shallowX, z: zSurf, y: LA_SEA_Y - 0.06 }
+        ]);
+
+        // put the board under Kelo, paddle out, then ride a wave back to the shallows
+        if (carrying && typeof setCarriedObject === 'function') { setCarriedObject(null); carrying = false; }
+        ride = laSurfboardModel();
+        ride.rotation.set(0, Math.PI / 2, 0);
+        ride.position.set(0, 0.02, 0);
+        keloGroup.add(ride);
+
+        laFace(-Math.PI / 2);
+        state.moodTitle = 'Paddling out';
+        const wx0 = shallowX + LA_ORIGIN.x, wx1 = waveX + LA_ORIGIN.x, wz0 = zSurf + LA_ORIGIN.z;
+        await laTween(3000, k => {
+          const e = k * k * (3 - 2 * k);
+          indoorTrip.pos.x = wx0 + (wx1 - wx0) * e;
+          indoorTrip.pos.y = LA_SEA_Y + 0.04 + Math.sin(k * Math.PI * 5) * 0.05;
+          indoorTrip.pos.z = wz0;
+          if (ride) ride.rotation.x = Math.sin(k * Math.PI * 5) * 0.06;
+        });
+
+        laFace(Math.PI / 2);
+        state.moodTitle = 'Surfing at Pacific Beach';
+        state.speechBubble = 'Here comes a good one — woohoo!';
+        indoorTrip.pose = () => keloAction('celebrate');
+        await laTween(4400, k => {
+          const e = 1 - Math.pow(1 - k, 1.8);
+          indoorTrip.pos.x = wx1 + (wx0 - wx1) * e;
+          indoorTrip.pos.y = LA_SEA_Y + 0.08 + Math.sin(k * Math.PI * 4) * 0.09;
+          indoorTrip.pos.z = wz0 + Math.sin(k * Math.PI) * 3.5;
+          if (ride) {
+            ride.rotation.z = Math.sin(k * Math.PI * 2) * 0.12;
+            ride.rotation.x = -0.06 + Math.cos(k * Math.PI * 4) * 0.05;
+          }
+        });
+        indoorTrip.pose = null;
+        indoorTrip.pos.x = wx0; indoorTrip.pos.y = LA_SEA_Y - 0.06; indoorTrip.pos.z = wz0;
+        dropRide();
+
+        state.happiness = Math.min(100, (state.happiness || 0) + 8);
+        state.calmLevel = Math.min(100, (state.calmLevel || 0) + 6);
+        const carryBack = laSurfboardModel();
+        if (typeof setCarriedObject === 'function') { setCarriedObject(carryBack, 0); carrying = true; }
+
+        // walk back to Pacific Surf Co. and return the board
+        await laWalkLocal([
+          { x: shoreX, z: zSurf, y: LA_SEA_Y },
+          { x: sandX, z: zSurf, y: laGroundLocal(sandX, zSurf) },
+          { x: pxMid, z: zSurf, y: py },
+          { x: pxMid, z: doorP.z, y: py },
+          doorP
+        ]);
+        laShowRoomOf(s, true);
+        inside = true;
+        await laWalkLocal([P(s.door.x, s.door.z + 1.2, LA_CURB), P(s.entryIn.x, s.entryIn.z), ...counterWay, P(s.counter.x, s.counter.z)]);
+        laFace(laShopYaw(s, s.counter.faceY));
+        if (carrying && typeof setCarriedObject === 'function') { setCarriedObject(null); carrying = false; }
+        state.speechBubble = 'Awesome waves today! Thanks for the board.';
+        await laWait(900);
+        await laWalkLocal([...counterOut, P(s.entryIn.x, s.entryIn.z), P(s.door.x, s.door.z + 1.2, LA_CURB)]);
+        laShowRoomOf(s, false);
+        inside = false;
+      } finally {
+        indoorTrip.pose = null;
+        dropRide();
+        if (carrying && typeof setCarriedObject === 'function') setCarriedObject(null);
+        if (inside) laShowRoomOf(s, false);
+      }
+    }
+
 LA_BUILDERS.push(function laCoast(W) {
       laBuildBeach(W);
       laBuildPier(W);
@@ -715,7 +847,7 @@ LA_BUILDERS.push(function laCoast(W) {
       laNavAddLine(W, [{ x, z: rz, y: py }, { x: laSheet(318, 0).x - 0.4, z: rz, y: py }, { x: W.pier.walk.b.x - 0.8, z: rz, y: LA_PIER_Y }, { x: W.pier.walk.b.x - 3, z: pz, y: LA_PIER_Y }, { x: W.pier.walk.a.x + 2, z: pz, y: LA_PIER_Y }, { x: wc.x + 4, z: pz, y: LA_PIER_Y }], 6);
       laPlace(W, 'wheel', 'the Ferris wheel', { x: wc.x + 5.5, z: wc.z + 4.5, y: LA_PIER_Y });
       laPlace(W, 'beach', 'the beach', { x: laSheet(300, 1100).x, z: laSheet(300, 1100).z, y: laGroundLocal(laSheet(300, 0).x, 0) });
-      [['wheel', 0.8, laRideWheel], ['arcade', 0.7, laPlayArcade], ['foodStalls', 0.6, laSnack], ['iceCream', 1.0, laEatIceCream], ['bikeRental', 0.6, laRentBike]].forEach(([place, w, fn]) => {
+      [['wheel', 0.8, laRideWheel], ['arcade', 0.7, laPlayArcade], ['foodStalls', 0.6, laSnack], ['iceCream', 1.0, laEatIceCream], ['bikeRental', 0.6, laRentBike], ['pacificSurf', 0.6, laRentSurfboard]].forEach(([place, w, fn]) => {
         if (!LA_ACTIVITIES.some(a => a.key === 'coast:' + place)) LA_ACTIVITIES.push({ key: 'coast:' + place, place, weight: () => w, run: fn });
       });
     });

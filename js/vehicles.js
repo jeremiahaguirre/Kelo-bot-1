@@ -399,7 +399,7 @@ function vehicleRideStateFor(m) {
         if (o.userData && o.userData.steeringWheel) rs.steering.push({ o, base: o.rotation.z });
       });
       // The front axle steers (wheels whose own axle is along z, from wheel() in gearmodels.js)
-      if (rs.wheels.length >= 3) rs.front = rs.wheels.filter(w => w.position.x > maxX - 0.3 && w.userData.wheelAxis !== 'y' && !w.userData.noSteer);
+      if (rs.wheels.length >= 2) rs.front = rs.wheels.filter(w => w.position.x > maxX - 0.3 && w.userData.wheelAxis !== 'y' && !w.userData.noSteer);
       const xs = rs.wheels.map(w => w.position.x);
       rs.halfBase = xs.length ? Math.max(0.6, (Math.max(...xs) - Math.min(...xs)) / 2) : 1.2;
       HYDRAULIC_PARTS.forEach(([key, prop, axis, rate]) => {
@@ -460,10 +460,12 @@ function vehicleRideFrame(now) {
             m.position.y += (Math.sin(t * 11.3) * 0.6 + Math.sin(t * 6.7 + 1.3) * 0.4) * 0.014 * k;
           }
         } else if (mode === 'water') {
-          // Boats rock on the swell, a little more when under way
+          // Boats rock on the swell, pitch slightly with speed, and heel into turns
           m.rotation.order = 'YXZ';
           m.rotation.z = Math.sin(t * 1.3 + (v.x || 0)) * 0.025 + (riding ? Math.max(-0.05, Math.min(0.06, rs.speed * 0.02)) : 0);
+          const turnHeel = riding ? Math.max(-0.07, Math.min(0.07, yawRate * Math.abs(rs.speed) * 0.03)) : 0;
           if (!riding) m.rotation.x = Math.sin(t * 1.05 + (v.z || 0)) * 0.02;
+          else m.rotation.x = dampTo(m.rotation.x || 0, Math.sin(t * 1.05 + (v.z || 0)) * 0.015 - turnHeel, 6, dt);
           // Oar sweep, dip and feather proportional to speed
           const u = m.userData;
           const speedAbs = Math.abs(rs.speed);
@@ -520,6 +522,21 @@ function vehicleRideFrame(now) {
                 r.mesh.material.opacity = 0.28 * (1 - k);
               }
             }
+          }
+        } else if (mode === 'air' && !m.userData.fixedWing) {
+          m.rotation.order = 'YXZ';
+          const uAir = m.userData;
+          const airborne = (uAir.alt || 0) > 0.35;
+          if (/balloon/i.test(v.name)) {
+            const sway = airborne ? 1 : 0.15;
+            m.rotation.z = dampTo(m.rotation.z || 0, Math.sin(t * 0.85 + (v.x || 0)) * 0.032 * sway, 3, dt);
+            m.rotation.x = dampTo(m.rotation.x || 0, Math.cos(t * 0.68 + (v.z || 0)) * 0.026 * sway, 3, dt);
+          } else {
+            // Helicopter pitches nose-down when cruising forward, flares when braking, and banks into turns
+            const fwdPitch = airborne ? Math.max(-0.22, Math.min(0.14, -rs.speed * 0.028 + rs.acc * 0.014)) : 0;
+            const bankRoll = airborne ? Math.max(-0.2, Math.min(0.2, yawRate * Math.abs(rs.speed) * 0.025)) : 0;
+            m.rotation.z = dampTo(m.rotation.z || 0, fwdPitch, 5, dt);
+            m.rotation.x = dampTo(m.rotation.x || 0, -bankRoll, 5, dt);
           }
         }
         // Hydraulics: follow wherever the code last put each part, at the cylinder's pace

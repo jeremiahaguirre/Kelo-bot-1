@@ -33,10 +33,13 @@ function shopContactLink(value) {
 
 function readLocalShop() {
       try {
-        const saved = JSON.parse(localStorage.getItem(SHOP_BRAIN_KEY) || 'null');
+        const mem = (window.keloDesktop && window.keloDesktop.memory && typeof window.keloDesktop.memory.getItem === 'function')
+          ? window.keloDesktop.memory
+          : localStorage;
+        const saved = JSON.parse(mem.getItem(SHOP_BRAIN_KEY) || 'null');
         const shop = saved && saved.shop && typeof saved.shop === 'object' ? saved.shop : null;
         // The game keeps the listing pictures under their own key (see BRAIN_PICTURES_KEY in js/agent.js)
-        const pictures = JSON.parse(localStorage.getItem(SHOP_BRAIN_KEY + '_shop_pictures') || 'null');
+        const pictures = JSON.parse(mem.getItem(SHOP_BRAIN_KEY + '_shop_pictures') || 'null');
         if (shop && pictures && Array.isArray(shop.listings)) shop.listings.forEach(l => { if (l && !l.image && typeof pictures[l.id] === 'string') l.image = pictures[l.id]; });
         return shop;
       } catch (e) {
@@ -48,9 +51,26 @@ function readLocalShop() {
 let shopLoadFailed = false;
 async function readPublishedShop() {
       try {
-        const res = await fetch('./shop-data.json', { cache: 'no-store' });
-        if (!res.ok) return null;
-        const data = await res.json();
+        let data;
+        if (window.location.protocol === 'file:') {
+          data = await new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('GET', './shop-data.json', true);
+            xhr.onload = () => {
+              if (xhr.status === 0 || xhr.status === 200) {
+                try { resolve(JSON.parse(xhr.responseText)); } catch (e) { reject(e); }
+              } else {
+                resolve(null);
+              }
+            };
+            xhr.onerror = () => reject(new Error('Failed to load shop-data.json'));
+            xhr.send();
+          });
+        } else {
+          const res = await fetch('./shop-data.json', { cache: 'no-store' });
+          if (!res.ok) return null;
+          data = await res.json();
+        }
         return data && typeof data === 'object' ? data : null;
       } catch (e) {
         shopLoadFailed = true;

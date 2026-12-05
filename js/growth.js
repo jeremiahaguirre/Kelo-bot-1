@@ -16,9 +16,26 @@ const MAX_DREAMS_PER_VISIT = 20;
 async function fetchGrowth() {
       for (const url of GROWTH_SOURCES) {
         try {
-          const res = await fetch(url, { cache: 'no-store' });
-          if (!res.ok) continue;
-          const data = await res.json();
+          let data;
+          if (url.startsWith('./') && window.location.protocol === 'file:') {
+            data = await new Promise((resolve, reject) => {
+              const xhr = new XMLHttpRequest();
+              xhr.open('GET', url, true);
+              xhr.onload = () => {
+                if (xhr.status === 0 || xhr.status === 200) {
+                  try { resolve(JSON.parse(xhr.responseText)); } catch (e) { reject(e); }
+                } else {
+                  resolve(null);
+                }
+              };
+              xhr.onerror = () => reject(new Error('Failed to load ' + url));
+              xhr.send();
+            });
+          } else {
+            const res = await fetch(url, { cache: 'no-store' });
+            if (!res.ok) continue;
+            data = await res.json();
+          }
           if (data && data.format === 'kelo1-growth' && Array.isArray(data.entries)) return data;
         } catch (e) {}
       }

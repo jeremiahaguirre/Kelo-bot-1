@@ -56,10 +56,10 @@ const eyeCam = {
   zoom: 1,
   lastInput: 0,
   saved: null,                         // camera settings to put back
-  hudAt: 0,
-  lastHeadYaw: null
+  hudAt: 0
 };
 const _eyeV = new THREE.Vector3(), _eyeDir = new THREE.Vector3(), _eyeQ = new THREE.Quaternion();
+const _eyeFwd = new THREE.Vector3(), _eyeWant = new THREE.Vector3(), _eyeRead = new THREE.Vector3(), _eyeTarget = new THREE.Vector3();
 // How far the stabilised eye may trail his real eyes (units): a few cm, so it never sinks into
 // his head or chest when he crouches, sits, rides a lift or leans in
 const EYECAM_MAX_LAG = 0.05;
@@ -156,12 +156,12 @@ function eyeCamWorkFocus(dt) {
         || keloAnim.mode === 'other' || state.isBuilding);
       if (!working || typeof handsWorldPosition !== 'function') { eyeWork.p = null; return null; }
       let want;
-      const fwd = new THREE.Vector3(Math.sin(keloGroup.rotation.y), 0, Math.cos(keloGroup.rotation.y));
+      const fwd = _eyeFwd.set(Math.sin(keloGroup.rotation.y), 0, Math.cos(keloGroup.rotation.y));
       if (pose === 'digging' || keloAnim.mode === 'dig' || pose === 'crouch_inspect') {
         const x = keloGroup.position.x + fwd.x * 1.6, z = keloGroup.position.z + fwd.z * 1.6;
-        want = new THREE.Vector3(x, getIslandGroundHeight(x, z) + 0.05, z);
+        want = _eyeWant.set(x, getIslandGroundHeight(x, z) + 0.05, z);
       } else {
-        want = handsWorldPosition().addScaledVector(fwd, 0.7);
+        want = _eyeWant.copy(handsWorldPosition()).addScaledVector(fwd, 0.7);
       }
       if (!eyeWork.p) eyeWork.p = want.clone();
       else eyeWork.p.lerp(want, 1 - Math.exp(-3 * dt));
@@ -169,12 +169,15 @@ function eyeCamWorkFocus(dt) {
     }
 
 // Where his eyes are and which way his head faces, in the world
+const _eyeReadRes = { eye: _eyeRead, yaw: 0, pitch: 0 };
 function eyeCamRead() {
       keloGroup.updateMatrixWorld(true);
-      const eye = keloHead.localToWorld(_eyeV.set(0, 0.3, 0.1)).clone();
+      keloHead.localToWorld(_eyeRead.set(0, 0.3, 0.1));
       keloHead.getWorldQuaternion(_eyeQ);
       _eyeDir.set(0, 0, 1).applyQuaternion(_eyeQ);
-      return { eye, yaw: Math.atan2(_eyeDir.x, _eyeDir.z), pitch: -Math.asin(Math.max(-1, Math.min(1, _eyeDir.y))) };
+      _eyeReadRes.yaw = Math.atan2(_eyeDir.x, _eyeDir.z);
+      _eyeReadRes.pitch = -Math.asin(Math.max(-1, Math.min(1, _eyeDir.y)));
+      return _eyeReadRes;
     }
 
 function eyeCamEnter() {
@@ -294,7 +297,7 @@ function eyeCamFrame(dt) {
       const pitch = Math.max(-1.3, Math.min(1.35, eyeCam.pitch + eyeCam.lookPitch));
       const pos = _eyeV.copy(eyeCam.pos); pos.y += bob;
       const dir = _eyeDir.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-      const target = pos.clone().addScaledVector(dir, 6);
+      const target = _eyeTarget.copy(pos).addScaledVector(dir, 6);
       const fov = Math.max(40, Math.min(90, (EYECAM_FOV + (busy ? 6 : 0)) * eyeCam.zoom));
 
       // Glide in from the previous view for the first moment

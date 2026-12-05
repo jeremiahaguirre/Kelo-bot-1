@@ -65,6 +65,15 @@ function allocateMaterials(plan) {
       // treehouse plan needs exactly that), as long as it is the same kind of thing as what was asked for
       const asked = n => typeof itemKindOf === 'function' && plan.materials.some(m => m.re.test(n) && itemKindOf(n) && itemKindOf(m.ask) && itemKindOf(n).kind === itemKindOf(m.ask).kind);
       const pool = ownedItemNames().filter(n => FIREWOOD_RE.test(n) || typeof usableFor !== 'function' || usableFor(n, 'build') || asked(n));
+      // Exclude firewood/lumber stock already claimed by active/paused assembly builds
+      (state.buildProjects || []).forEach(b => {
+        if (b.status === 'finished' || b.status === 'abandoned' || !b.bom) return;
+        b.bom.subs.forEach(s => {
+          if (!s.built) s.lines.forEach(l => {
+            if (l.fromLogs) { const idx = pool.indexOf(l.fromLogs); if (idx >= 0) pool.splice(idx, 1); }
+          });
+        });
+      });
       const take = re => {
         const i = pool.findIndex(n => re.test(n) && !FIREWOOD_RE.test(n));
         return i >= 0 ? pool.splice(i, 1)[0] : null;
@@ -228,6 +237,7 @@ async function buildProject(id, originLabel = 'Building Something Real') {
         const fromLogs = alloc.some(a => a.fromLogs);
         const material = (alloc.find(a => a.fromLogs) || alloc[0]).item;
         if (typeof fetchFromStorehouse === 'function' && material) await fetchFromStorehouse(material);
+        if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         const bench = typeof projectBenchFor === 'function' ? projectBenchFor(plan) : TOWN_LOCATIONS.weld;
         state.currentLocKey = bench.locKey || 'weld';
         state.customPlaceName = null;
@@ -237,6 +247,7 @@ async function buildProject(id, originLabel = 'Building Something Real') {
         state.speechBubble = 'Measure twice, cut once.';
         renderAllUI();
         await waitForArrival(60000);
+        if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         // Saw, then fix, then finish: the piece takes shape on the bench
         // Big builds (a treehouse platform) are put together in sections that fit on the bench
@@ -250,6 +261,7 @@ async function buildProject(id, originLabel = 'Building Something Real') {
         wip.visible = !fromLogs;
         let logStack = null;
         for (let i = 0; i < steps.length; i++) {
+          if (p.status === 'paused' || p.status === 'abandoned') { if (logStack) scene.remove(logStack); return 'interrupted'; }
           state.moodTitle = steps[i][0];
           state.speechBubble = steps[i][1];
           const stage = fromLogs ? i - 1 : i;
@@ -266,6 +278,7 @@ async function buildProject(id, originLabel = 'Building Something Real') {
           }
           renderAllUI();
           await new Promise(r => setTimeout(r, 2200));
+          if (p.status === 'paused' || p.status === 'abandoned') { if (logStack) scene.remove(logStack); return 'interrupted'; }
         }
         if (logStack) scene.remove(logStack);
         scene.remove(wip);
@@ -279,9 +292,11 @@ async function buildProject(id, originLabel = 'Building Something Real') {
         state.moodTitle = `Carrying the ${plan.name.toLowerCase()} out`;
         renderAllUI();
         await waitForArrival(60000);
+        if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         // (he sets it down on its spot and lets go; the placed build takes over there: js/kelo-handoff.js)
         if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { to: { x: spot.x, y: getIslandGroundHeight(spot.x, spot.z), z: spot.z }, real: true });
         if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+        if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         Object.assign(p, { status: 'built', builtAt: Date.now(), x: spot.x, z: spot.z, rotY: Math.round(randRange(-0.6, 0.6) * 100) / 100 });
         // The materials are used up once it is set down (a reload on the way out keeps them): one of each (one stack of logs for each lot of lumber they stood in
         // for), plus a squeeze of glue if he has some (js/itemuse.js)
@@ -391,9 +406,23 @@ function abandonProject(id) {
       if (!p) return false;
       p.status = 'abandoned';
       p.abandonedAt = Date.now();
+      const plan = planFor(p.key);
+      if (plan && Array.isArray(state.requestsToUser)) {
+        const asks = new Set([
+          ...plan.materials.map(m => m.ask),
+          ...plan.tools.map(t => BUILD_TOOLS[t] && BUILD_TOOLS[t].ask).filter(Boolean)
+        ]);
+        const ctx = `Building a ${plan.name.toLowerCase()}`;
+        state.requestsToUser.forEach(r => {
+          if (!r.fulfilled && r.isToolRequest && asks.has(r.requestedGear) && (!r.question || r.question.includes(ctx))) {
+            Object.assign(r, { fulfilled: true, declined: true, userAnswer: 'Abandoned' });
+          }
+        });
+      }
       savePersistentBrainState();
       renderProjectsList();
       if (typeof renderBuildPlanner === 'function') renderBuildPlanner();
+      if (typeof renderAllUI === 'function') renderAllUI();
       return true;
     }
 
@@ -414,7 +443,7 @@ function renderProjectsList() {
       }
       const owned = ownedItemNames();
       const order = { gathering: 0, paused: 1, built: 2, abandoned: 3 };
-      const list = state.projects.slice(0, 8).sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
+      const list = state.projects.slice().sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9)).slice(0, 8);
       perfSetHtml(el, list.map(p => {
         const plan = planFor(p.key);
         if (!plan) return '';

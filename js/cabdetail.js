@@ -78,6 +78,7 @@ function cabdBar(g, x, y, w, f, col, label) {
       g.fillStyle = f < 0.15 ? '#ef4444' : col; g.fillRect(x + 34, y - 6, (w - 34) * Math.max(0, Math.min(1, f)), 12);
     }
 let cabdBaseDrawScreen = null;
+const _cabdScreenV = new THREE.Vector3();
 function cabdDrawScreen(m, v, cab, vals) {
       const S = cab.screen;
       if (S && (S.kind === 'air' || S.kind === 'balloon') && typeof cabdBaseDrawScreen === 'function') {
@@ -139,7 +140,7 @@ function cabdDrawScreen(m, v, cab, vals) {
         g.lineWidth = 6; g.strokeStyle = '#cbd5e1'; g.beginPath(); g.moveTo(...p3); g.lineTo(p3[0] + Math.cos(a3 - 0.9) * 22, p3[1] - Math.sin(a3 - 0.9) * 22); g.stroke(); g.lineCap = 'butt';
         g.strokeStyle = '#475569'; g.lineWidth = 1; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X + 6, oy + 14); g.lineTo(X + PW - 6, oy + 14); g.stroke(); g.setLineDash([]);
         let tip = 0;
-        if (u.bucket) { const p = u.bucket.getWorldPosition(new THREE.Vector3()); tip = (p.y - getIslandGroundHeight(p.x, p.z)) / 1.6; }
+        if (u.bucket) { const p = u.bucket.getWorldPosition(_cabdScreenV); tip = (p.y - getIslandGroundHeight(p.x, p.z)) / 1.6; }
         small('BUCKET PIN', X + 230, Y + 40); big(`${tip >= 0 ? '+' : ''}${tip.toFixed(2)} m`, X + 230, Y + 62, tip < 0 ? '#facc15' : '#f8fafc');
         small('BOOM', X + 230, Y + 92); big(`${deg(a1)}°`, X + 230, Y + 114);
         small('SWING', X + 230, Y + 144); big(`${deg(u.house ? u.house.rotation.y : 0)}°`, X + 230, Y + 166);
@@ -382,8 +383,8 @@ const CABD_REARCAM_SHADER = {
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { vec3 col = texture2D(map, vUv).rgb; float dy1 = abs(vUv.y - 0.15), dy2 = abs(vUv.y - 0.40), dy3 = abs(vUv.y - 0.65); float dx = abs(vUv.x - 0.5); if (dy1 < 0.015 && dx < 0.40) col = mix(col, vec3(0.94, 0.27, 0.27), 0.9); else if (dy2 < 0.015 && dx < 0.30) col = mix(col, vec3(0.98, 0.80, 0.08), 0.9); else if (dy3 < 0.015 && dx < 0.22) col = mix(col, vec3(0.13, 0.77, 0.37), 0.9); gl_FragColor = vec4(col, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
 };
-const cabdMirrorState = { rt: null, cam: null, n: 0 };
-const cabdRearCamState = { rt: null, cam: null, n: 0 };
+const cabdMirrorState = { rt: null, cam: null, n: 0, lastMesh: null };
+const cabdRearCamState = { rt: null, cam: null, n: 0, lastMesh: null };
 function cabdMirror(m, v, M) {
       if (!M) return;
       const host = m.userData.house || m;
@@ -404,14 +405,18 @@ function cabdMirror(m, v, M) {
       host.add(mesh);
       m.userData.cabdMirror = { mesh, mat };
     }
-const _cabdA = new THREE.Vector3(), _cabdN = new THREE.Vector3(), _cabdD = new THREE.Vector3();
+const _cabdA = new THREE.Vector3(), _cabdN = new THREE.Vector3(), _cabdD = new THREE.Vector3(), _cabdT = new THREE.Vector3();
 function cabdMirrorFrame() {
-      if (!state.riding || typeof renderer === 'undefined' || !renderer) return;
-      const m = vehicleMeshes[state.riding], mir = m && m.userData.cabdMirror;
-      if (!mir) return;
-      const live = state.cameraMode === 'eyes' && !hvLow();
-      mir.mesh.visible = live && !!cabdMirrorState.rt;
+      const m = state.riding ? vehicleMeshes[state.riding] : null;
+      const mir = m && m.userData.cabdMirror;
+      const live = !!(mir && typeof renderer !== 'undefined' && renderer && state.cameraMode === 'eyes' && !hvLow());
+      if (cabdMirrorState.lastMesh && (!live || cabdMirrorState.lastMesh !== mir.mesh)) {
+        cabdMirrorState.lastMesh.visible = false;
+        cabdMirrorState.lastMesh = null;
+      }
       if (!live) return;
+      mir.mesh.visible = !!cabdMirrorState.rt;
+      cabdMirrorState.lastMesh = mir.mesh;
       const hi = typeof graphicsLevel === 'string' && graphicsLevel === 'high';
       if (!cabdMirrorState.rt) {
         cabdMirrorState.rt = new THREE.WebGLRenderTarget(hi ? 320 : 224, hi ? 480 : 336, { type: THREE.HalfFloatType });
@@ -423,10 +428,10 @@ function cabdMirrorFrame() {
       mir.mesh.getWorldPosition(_cabdA);
       _cabdN.set(0, 0, 1).transformDirection(mir.mesh.matrixWorld);
       _cabdD.copy(_cabdA).sub(camera.position).normalize();
-      _cabdD.sub(_cabdN.clone().multiplyScalar(2 * _cabdD.dot(_cabdN)));
+      _cabdD.addScaledVector(_cabdN, -2 * _cabdD.dot(_cabdN));
       const cam = cabdMirrorState.cam;
       cam.position.copy(_cabdA);
-      cam.lookAt(_cabdA.clone().add(_cabdD));
+      cam.lookAt(_cabdT.copy(_cabdA).add(_cabdD));
       cam.updateMatrixWorld(true);
       const prev = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, info = renderer.info.autoReset;
       mir.mesh.visible = false;
@@ -440,13 +445,17 @@ function cabdMirrorFrame() {
 if (typeof keloEveryFrame === 'function') keloEveryFrame(cabdMirrorFrame);
 
 function cabdRearCamFrame() {
-      if (!state.riding || typeof renderer === 'undefined' || !renderer) return;
-      const m = vehicleMeshes[state.riding], rc = m && m.userData.cabdRearCam;
-      if (!rc) return;
-      const cab = m.userData.cab;
-      const live = cab && (cab.spd || 0) < -0.15 && state.cameraMode === 'eyes' && !hvLow();
-      rc.mesh.visible = live && !!cabdRearCamState.rt;
+      const m = state.riding ? vehicleMeshes[state.riding] : null;
+      const rc = m && m.userData.cabdRearCam;
+      const cab = m && m.userData.cab;
+      const live = !!(rc && cab && typeof renderer !== 'undefined' && renderer && (cab.spd || 0) < -0.15 && state.cameraMode === 'eyes' && !hvLow());
+      if (cabdRearCamState.lastMesh && (!live || cabdRearCamState.lastMesh !== rc.mesh)) {
+        cabdRearCamState.lastMesh.visible = false;
+        cabdRearCamState.lastMesh = null;
+      }
       if (!live) return;
+      rc.mesh.visible = !!cabdRearCamState.rt;
+      cabdRearCamState.lastMesh = rc.mesh;
       const hi = typeof graphicsLevel === 'string' && graphicsLevel === 'high';
       if (!cabdRearCamState.rt) {
         cabdRearCamState.rt = new THREE.WebGLRenderTarget(hi ? 256 : 192, hi ? 224 : 168, { type: THREE.HalfFloatType });

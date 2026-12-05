@@ -229,7 +229,7 @@ function cabBuild(m, v) {
       });
       // Pedals: throttle on the right, brake beside it
       if (spec.pedals) {
-        cab.pedals = [-0.08, 0.08].map(z => { const p = new THREE.Group(); p.position.set(0.9, -0.55, z); const pad = cabBox(0.04, 0.16, 0.07, 'black', 0, 0.08, 0); p.add(pad); root.add(p); return p; });
+        cab.pedals = [0.08, -0.08].map(z => { const p = new THREE.Group(); p.position.set(0.9, -0.55, z); const pad = cabBox(0.04, 0.16, 0.07, 'black', 0, 0.08, 0); p.add(pad); root.add(p); return p; });
       }
       // Dials, left of the screen
       spec.dials.forEach((kind, i) => {

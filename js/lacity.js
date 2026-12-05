@@ -452,25 +452,6 @@ function laLetterPanel(ch, w, h, word = LA_SIGN_WORD) {
       }
       return g;
     }
-// One block letter as an extruded shape, from a small stroke font (no font files)
-function laLetterMesh(ch, w, h, depth, mat) {
-      // strokes on a 4 x 6 grid
-      const S = {
-        H: [[0, 0, 0, 6], [4, 0, 4, 6], [0, 3, 4, 3]], O: [[0, 0, 4, 0], [0, 6, 4, 6], [0, 0, 0, 6], [4, 0, 4, 6]],
-        L: [[0, 0, 0, 6], [0, 0, 4, 0]], Y: [[0, 6, 2, 3], [4, 6, 2, 3], [2, 3, 2, 0]], W: [[0, 6, 1, 0], [1, 0, 2, 3], [2, 3, 3, 0], [3, 0, 4, 6]],
-        D: [[0, 0, 0, 6], [0, 6, 3, 6], [3, 6, 4, 5], [4, 5, 4, 1], [4, 1, 3, 0], [3, 0, 0, 0]]
-      }[ch] || [];
-      const g = new THREE.Group(), sx = w / 4, sy = h / 6, t = Math.min(w, h) * 0.2;
-      S.forEach(([x0, y0, x1, y1]) => {
-        const ax = x0 * sx - w / 2, ay = y0 * sy, bx = x1 * sx - w / 2, by = y1 * sy, l = Math.hypot(bx - ax, by - ay);
-        const m = new THREE.Mesh(new THREE.BoxGeometry(l + t, t, depth), mat);
-        m.position.set((ax + bx) / 2, (ay + by) / 2, 0);
-        m.rotation.z = Math.atan2(by - ay, bx - ax);
-        m.castShadow = true;
-        g.add(m);
-      });
-      return g;
-    }
 
 // --- Massings for the lots no detailed builder has done yet -----------------------------------------------
 function laBuildMassings(W) {

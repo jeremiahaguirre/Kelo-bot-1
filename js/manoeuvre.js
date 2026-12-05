@@ -168,36 +168,36 @@ function manParkingBays(me) {
 // Called from the route planner (driving.js findPath wrapper) with the route it found
 function manConsider(from, route, to, force = false) {
       const me = drvRiding();
-      if (!me || !route || !route.length || manState.traj) return;
+      if (!me || !route || !route.length || manState.traj) return false;
       const h = state.botRotY || 0;
       // a parking bay: the last stretch is planned into the bay with the bay's heading
       const bay = manParkingBays(me).find(([x, z]) => Math.hypot(x - to.x, z - to.z) < 1);
       if (bay && Math.hypot(from.x - bay[0], from.z - bay[1]) < 26) {
-        const key = 'bay' + bay[0] + bay[1];
-        if (manState.tried === key) return;
+        const key = 'bay:' + bay[0] + ',' + bay[1];
+        if (manState.tried === key) return false;
         manState.tried = key;
         const rot = bay[2] !== undefined ? bay[2] : 0;
         const traj = manPlan({ x: from.x, z: from.z, h }, { x: bay[0], z: bay[1], h: rot + Math.PI / 2 }, me, { tol: 0.5, tolH: 0.08, maxExp: 70000 });
-        if (traj) { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding }); return; }
+        if (traj) { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding }); return true; }
       }
       // the route starts well off its heading, or it stands in a bay: a manoeuvre onto the route
       const w = route[0], off = Math.abs(manWrap(Math.atan2(w.x - from.x, w.z - from.z) - h));
       const inBay = typeof inParkingArea === 'function' && inParkingArea(from.x, from.z, 0);
-      if (off < 0.6 && !inBay && !force) return;
+      if (off < 0.6 && !inBay && !force) return false;
       // (nearly there: the plain driving finishes it; re-planning a manoeuvre each time the route is asked for
       // near the goal only shuffled the machine back and forth)
       let rest = 0, rx = from.x, rz = from.z;
       for (const q of route) { rest += Math.hypot(q.x - rx, q.z - rz); rx = q.x; rz = q.z; }
-      if (rest < Math.max(4, me.len * 0.6) && !force) return;
+      if (rest < Math.max(4, me.len * 0.6) && !force) return false;
       // a point on the route about one and a half lengths on, and the route's direction there
       const ahead = Math.max(8, me.len * 1.5);
       let ax = from.x, az = from.z, left = ahead, P = null, dirH = null;
       for (const q of route) { const L = Math.hypot(q.x - ax, q.z - az); if (L >= left) { const f = left / L; P = { x: ax + (q.x - ax) * f, z: az + (q.z - az) * f }; dirH = Math.atan2(q.x - ax, q.z - az); break; } left -= L; ax = q.x; az = q.z; }
       if (!P) { const q = route[route.length - 1]; P = { x: q.x, z: q.z }; dirH = Math.atan2(q.x - from.x, q.z - from.z); }
+      if (off < 0.6 && inBay && !force) return false;
       const key = `${Math.round(from.x)},${Math.round(from.z)}>${Math.round(P.x)},${Math.round(P.z)}`;
-      if (manState.tried === key && !force) return;
+      if (manState.tried === key && !force) return false;
       manState.tried = key;
-      if (off < 0.6 && inBay && !force) return;
       const traj = manPlan({ x: from.x, z: from.z, h }, { x: P.x, z: P.z, h: dirH }, me, { tol: 1.5, tolH: 0.45 });
       if (traj) Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding });
       return !!traj;

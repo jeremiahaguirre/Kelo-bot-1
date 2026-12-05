@@ -196,11 +196,11 @@ function buildRoadSurfaces3D() {
       const S = ROAD_SURFACE, pos = [], col = [], uv = [], idx = [], c = new THREE.Color();
       const paved = KELO_ROADS.filter(r => r.kind === 'paved');
       const ground = (x, z) => getAnalyticalGroundHeight(x, z);
-      const pushV = (x, y, z, hex) => {
+      const pushV = (x, y, z, hex, vCoord) => {
         c.setHex(hex);
         pos.push(x, y, z);
         col.push(c.r, c.g, c.b);
-        uv.push(x * 0.35, z * 0.35);
+        uv.push(x * 0.35, vCoord !== undefined ? vCoord : z * 0.35);
       };
       // A strip between two offsets from the centre line (a, b), for samples where keep(p) is true
       const strip = (r, smp, a, b, lift, hex, keep) => {
@@ -222,7 +222,10 @@ function buildRoadSurfaces3D() {
         pushV(x1, ground(x1, z1) + lift, z1, hex);
         pushV(x2, ground(x2, z2) + lift, z2, hex);
         pushV(x3, ground(x3, z3) + lift, z3, hex);
-        idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        // Ensure upward (+Y) face winding regardless of approach direction
+        const ny = (z1 - z0) * (x2 - x0) - (x1 - x0) * (z2 - z0);
+        if (ny >= 0) idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        else idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
       };
       const inOther = (r, x, z, pad = 0) => paved.some(o => o !== r && roadCentreDistance(o, x, z) < o.w / 2 + pad);
       const junctionRoads = KELO_ROADS.filter(o => o.kind === 'paved' || o.id === 'main_street' || o.id === 'workshop_road');
@@ -230,6 +233,7 @@ function buildRoadSurfaces3D() {
 
       paved.forEach((r, ri) => {
         const smp = roadSamples(r, S.step), h = r.w / 2, mat = S.lift.mat + ri * 0.004;
+        const lineLift = Math.max(S.lift.line, mat + 0.008);
         strip(r, smp, -h - S.shoulder, h + S.shoulder, S.lift.shoulder, 0x9a8f7c);
         strip(r, smp, -h, h, mat, 0x3b3c3f);
         const clear = p => !inOther(r, p.x, p.z, 0.4);
@@ -242,8 +246,8 @@ function buildRoadSurfaces3D() {
         });
 
         // White edge lines & dashed yellow centre line
-        [-1, 1].forEach(sd => strip(r, smp, Math.min(sd * (h - S.edgeIn), sd * (h - S.edgeIn - S.edgeW)), Math.max(sd * (h - S.edgeIn), sd * (h - S.edgeIn - S.edgeW)), S.lift.line, 0xe8e6df, (p) => clear({ x: p.x + p.nx * sd * h, z: p.z + p.nz * sd * h }) && clear(p)));
-        strip(r, smp, -S.centreW / 2, S.centreW / 2, S.lift.line, 0xe0b532, (p, i) => clear(p) && (p.s % (S.dash[0] + S.dash[1])) < S.dash[0]);
+        [-1, 1].forEach(sd => strip(r, smp, Math.min(sd * (h - S.edgeIn), sd * (h - S.edgeIn - S.edgeW)), Math.max(sd * (h - S.edgeIn), sd * (h - S.edgeIn - S.edgeW)), lineLift, 0xe8e6df, (p) => clear({ x: p.x + p.nx * sd * h, z: p.z + p.nz * sd * h }) && clear(p)));
+        strip(r, smp, -S.centreW / 2, S.centreW / 2, lineLift, 0xe0b532, (p, i) => clear(p) && (p.s % (S.dash[0] + S.dash[1])) < S.dash[0]);
 
         // Raised concrete curbs on town & yard paved streets
         if (CURB_ROADS.has(r.id)) {
@@ -259,8 +263,8 @@ function buildRoadSurfaces3D() {
               if (!curbSideClear(p)) { prev = -1; return; }
               const base = pos.length / 3;
               const x = p.x + p.nx * inner, z = p.z + p.nz * inner, y = ground(x, z) + mat;
-              pushV(x, y, z, 0x7d7971);
-              pushV(x, y + 0.13, z, 0x9b968d);
+              pushV(x, y, z, 0x7d7971, y * 0.35);
+              pushV(x, y + 0.13, z, 0x9b968d, (y + 0.13) * 0.35);
               if (prev >= 0) {
                 if (sd > 0) idx.push(prev, base, base + 1, prev, base + 1, prev + 1);
                 else idx.push(prev, prev + 1, base + 1, prev, base + 1, base);
@@ -300,7 +304,7 @@ function buildRoadSurfaces3D() {
                   bx + p.nx * (cwW * 0.5) - tx * (cwLen * 0.5), bz + p.nz * (cwW * 0.5) - tz * (cwLen * 0.5),
                   bx + p.nx * (cwW * 0.5) + tx * (cwLen * 0.5), bz + p.nz * (cwW * 0.5) + tz * (cwLen * 0.5),
                   bx - p.nx * (cwW * 0.5) + tx * (cwLen * 0.5), bz - p.nz * (cwW * 0.5) + tz * (cwLen * 0.5),
-                  S.lift.line + 0.003, 0xefede6
+                  lineLift + 0.003, 0xefede6
                 );
               }
               // Stop bar just behind the crosswalk
@@ -311,7 +315,7 @@ function buildRoadSurfaces3D() {
                 sx + p.nx * sbB - tx * (sbT * 0.5), sz + p.nz * sbB - tz * (sbT * 0.5),
                 sx + p.nx * sbB + tx * (sbT * 0.5), sz + p.nz * sbB + tz * (sbT * 0.5),
                 sx + p.nx * sbA + tx * (sbT * 0.5), sz + p.nz * sbA + tz * (sbT * 0.5),
-                S.lift.line + 0.003, 0xe8e6df
+                lineLift + 0.003, 0xe8e6df
               );
             });
           });
@@ -485,7 +489,7 @@ function buildValleyStreetLights3D() {
         poleMesh.setMatrixAt(i, m4);
         bulbMesh.setMatrixAt(i, m4);
         coneMesh.setMatrixAt(i, m4);
-        m4.compose(v.set(sp.lx, sp.lgy + 0.06, sp.lz), q, s);
+        m4.compose(v.set(sp.lx, sp.lgy + 0.085, sp.lz), q, s);
         poolMesh.setMatrixAt(i, m4);
       });
       group.add(poleMesh, bulbMesh, poolMesh, coneMesh);
@@ -503,7 +507,8 @@ function buildValleyStreetLights3D() {
       }
 
       scene.add(group);
-      valleyStreetLights = { group, spots, bulbMat, poolMat, poolMesh, coneMat, coneMesh, poolLights, lampCfg };
+      const ranked = spots.map((_, i) => ({ i, d2: 0 }));
+      valleyStreetLights = { group, spots, ranked, bulbMat, poolMat, poolMesh, coneMat, coneMesh, poolLights, lampCfg };
       return valleyStreetLights;
     }
 
@@ -528,10 +533,13 @@ function updateValleyStreetLights() {
       }
 
       const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
-      const ranked = L.spots.map((sp, i) => {
+      const ranked = L.ranked;
+      for (let i = 0; i < L.spots.length; i++) {
+        const sp = L.spots[i];
         const dx = sp.lx - cx, dy = (sp.lgy + 3.6) - cy, dz = sp.lz - cz;
-        return { i, d2: dx * dx + dy * dy + dz * dz };
-      });
+        ranked[i].i = i;
+        ranked[i].d2 = dx * dx + dy * dy + dz * dz;
+      }
       ranked.sort((a, b) => a.d2 - b.d2);
 
       for (let i = 0; i < L.poolLights.length; i++) {

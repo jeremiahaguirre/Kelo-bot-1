@@ -519,7 +519,7 @@ function greenhouseModel() {
         const out = new THREE.Group();
         out.position.y = y0;
         const front = bldFace(out, 'front', W, Dp);
-        bldBox(front, 0.82, 1.75, 0.03, K.glass, 0, 0.875, 0.01);
+        const doorG = glass(new THREE.BoxGeometry(0.82, 1.75, 0.03)); doorG.position.set(0, 0.875, 0.01); front.add(doorG);
         bldDoor(front, 0, 0.82, 1.75, { frame: K.wood, step: false });
         const left = bldFace(out, 'left', W, Dp);
         bldPlanter(left, 0, 1.8);
@@ -597,7 +597,15 @@ function buildTargetModel(bom) {
       outer.add(inner);
       outer.userData.inner = inner;
       // Its own finishes: js/materials.js leaves realModel meshes alone (no wood grain on fabric)
-      outer.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); o.userData.realModel = true; } });
+      const K = typeof bldKit === 'function' ? bldKit() : null;
+      outer.traverse(o => {
+        if (o.isMesh) {
+          o.castShadow = true;
+          const isShared = o.userData.sharedMat || (K && (o.material === K.bulb || o.material === K.litGlass));
+          if (!isShared && o.material && typeof o.material.clone === 'function') o.material = o.material.clone();
+          o.userData.realModel = true;
+        }
+      });
       return outer;
     }
 

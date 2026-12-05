@@ -173,6 +173,7 @@ function drvIsParkingBayGoal(p, me) {
     }
 function drvFindPath(from, to) {
       const me = drvRiding();
+      if (!me) return null;
       const N = PATH_COLS * PATH_ROWS, C = PATH_COLS;
       const t0 = performance.now();
       // (just found blocked to this same goal: wait a few seconds before planning again)
@@ -430,10 +431,12 @@ function drvStep(m, err, p, dist, dt) {
       // A wheeled machine turns no tighter than its turning circle. A big change of direction is a
       // many-point turn: short legs forward and back, each ending before its leading end would leave clear
       // ground (the planner's grid, widened by half its width), turning the same way on every leg.
+      let stepOthers = null;
+      const getOthers = () => stepOthers || (stepOthers = drvOtherVehicles(me));
       // stopped by the ground ahead: back off one short leg and plan again
       if (S.frontStuck && !S.turning && !S.backoff) { S.backoff = { x: p.x, z: p.z }; S.frontStuck = false; drvNote('back-off'); }
       if (S.backoff) {
-        if (Math.hypot(p.x - S.backoff.x, p.z - S.backoff.z) > 3 || drvLegBlocked(p, m.heading, me, true)) { S.backoff = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; }
+        if (Math.hypot(p.x - S.backoff.x, p.z - S.backoff.z) > 3 || drvLegBlocked(p, m.heading, me, true, getOthers())) { S.backoff = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; }
         else return { rev: true, rateCap: 0.05, creep: 0.8, hold };
       }
       const big = Math.abs(err) > 0.85;
@@ -443,27 +446,27 @@ function drvStep(m, err, p, dist, dt) {
         if (Math.abs(err) < 0.45 || dist < 1.5) { S.turning = false; S.rev = false; drvNote('turn-done', { legs: S.legs }); }
         else {
           const leg = Math.hypot(p.x - S.legFrom.x, p.z - S.legFrom.z);
-          if (leg > 3.2 || drvLegBlocked(p, m.heading, me, S.rev)) {
+          if (leg > 3.2 || drvLegBlocked(p, m.heading, me, S.rev, getOthers())) {
             S.rev = !S.rev; S.legs++; S.legFrom = { x: p.x, z: p.z };
             drvNote(S.rev ? 'reverse-leg' : 'forward-leg', { leg: +leg.toFixed(1) });
             if (S.legs > 30) { S.turning = false; S.rev = false; drvNote('turn-gave-up'); if (typeof walkGiveUp === 'function') walkGiveUp('no-room-to-turn'); }
           }
         }
       }
-      return { rev: !!(S.turning && S.rev), rateCap: Math.max(S.turning ? 0.7 : 0.1, m.speed) / me.turnR, creep: S.turning ? 0.9 : 0, hold: hold || (S.turning && drvLegBlocked(p, m.heading, me, S.rev)) };
+      return { rev: !!(S.turning && S.rev), rateCap: Math.max(S.turning ? 0.7 : 0.1, m.speed) / me.turnR, creep: S.turning ? 0.9 : 0, hold: hold || (S.turning && drvLegBlocked(p, m.heading, me, S.rev, getOthers())) };
     }
 // The leading end (front, or back when reversing) within half a metre of leaving clear ground
-function drvLegBlocked(p, heading, me, rev) {
+function drvLegBlocked(p, heading, me, rev, others) {
       const grid = drvBuf.room;
       if (!grid) return false;
       const s = rev ? -1 : 1, d = me.len * 0.5 + 0.5, fx = Math.sin(heading) * s, fz = Math.cos(heading) * s;
       const i = drvCell(p.x + fx * d, p.z + fz * d);
       if (i < 0 || grid[i] === 1) return true;
       // ...and its leading corners, against the ground itself, other machines and buildings
-      const others = drvOtherVehicles(me);
+      const list = others || drvOtherVehicles(me);
       for (const side of [-1, 1]) {
         const x = p.x + fx * (d - 0.3) + fz * side * me.half, z = p.z + fz * (d - 0.3) - fx * side * me.half;
-        if (drvBadGround(x, z) || others.some(b => drvInBox(b, x, z, 0.3))) return true;
+        if (drvBadGround(x, z) || list.some(b => drvInBox(b, x, z, 0.3))) return true;
         if (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => o.building && obstacleProbe(o, x, z).d < 0.3)) return true;
       }
       return false;

@@ -31,14 +31,14 @@ const UPGRADE_ROUTINE_STEPS = ['walk', 'visit', 'practise', 'hobby', 'waterPlant
 const UPGRADE_EMOTES = ['wave', 'cheer', 'dance', 'think', 'stretch', 'sit', 'celebrate'];
 
 // Named places an upgrade can stand near (each is resolved to the nearest open spot outside town)
-const UPG_BOUNDS = (typeof SITE !== 'undefined' && SITE.valley) ? SITE.valley : { minX: WORLD_MIN_X, maxX: WORLD_MAX_X, minZ: WORLD_VALLEY_MIN_Z, maxZ: WORLD_MAX_Z };
+const UPG_BOUNDS = { minX: -120, maxX: 120, minZ: -60, maxZ: 9 };
 const UPGRADE_ANCHORS = {
   lake: { x: -29, z: 6.5, label: 'the lake shore' },
   meadow: { x: -42, z: -2, label: 'the West Meadow' },
   house: { x: MAP_LAYOUT.house.x - 2.5, z: (typeof SITE !== 'undefined' && SITE.town ? SITE.town.minZ : -20.5) - 4, label: 'my house' },
   museum: { x: MAP_LAYOUT.museum.x - 10, z: MAP_LAYOUT.museum.z + 2, label: 'the Museum' },
   mountain: { x: -38, z: -18, label: 'the mountain foot' },
-  netnode: { x: 6.8, z: 8.4, label: 'the beach by NetNode' },
+  netnode: { x: 6.8, z: 7.0, label: 'the beach by NetNode' },
   workshop: { x: MAP_LAYOUT.weld.x + 3, z: (typeof SITE !== 'undefined' && SITE.town ? SITE.town.minZ : -20.5) - 4, label: 'behind the workshop' }
 };
 const UPGRADE_PLACE_KEYS = [...Object.keys(UPGRADE_ANCHORS), 'here', 'open'];
@@ -218,6 +218,7 @@ function placeForUpgrade(code) {
 // --- Building it in 3D --------------------------------------------------------------------------
 let worldUpgradesGroup = null;
 const upgradeBuilt = new Map();   // id -> { group, rec, meshes, lights, effects, behaviours, obstacle }
+const _upgradeGlowBoost = new Map();
 let upgradePointLights = 0;
 
 function upgradeMat(color, opts = {}) {
@@ -511,7 +512,8 @@ function updateWorldUpgrades(t) {
           if (k >= 1) { b.root.scale.setScalar(1); b.unveil = null; }
         }
         // Behaviours ease in and out
-        const glowBoost = new Map();
+        const glowBoost = _upgradeGlowBoost;
+        glowBoost.clear();
         let lightBoost = 0;
         b.behaviours.forEach(bh => {
           const active = upgradeTriggerActive(b, bh.spec, now, env);
@@ -917,8 +919,16 @@ async function buildPlannedUpgrade(id, originLabel = 'Building an Upgrade') {
       state.isPracticing = true;
       try {
         const res = installWorldUpgrade(plan.code, { by: plan.by, template: plan.template, unveil: false });
-        if (!res.ok) { state.upgradePlans = state.upgradePlans.filter(x => x !== plan); return 'rejected'; }
+        if (!res.ok) {
+          state.upgradePlans = state.upgradePlans.filter(x => x !== plan);
+          if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+          return 'rejected';
+        }
         const rec = res.rec;
+        const used = upgradeUseMats(plan.mats);
+        rec.materials = used;
+        state.upgradePlans = state.upgradePlans.filter(x => x !== plan);
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
         const b = upgradeBuilt.get(rec.id);
         if (b) b.root.visible = false;
         state.moodEmoji = '🔨';
@@ -932,10 +942,7 @@ async function buildPlannedUpgrade(id, originLabel = 'Building an Upgrade') {
         renderAllUI();
         await new Promise(r => setTimeout(r, 5000));
         state.microPose = 'normal';
-        const used = upgradeUseMats(plan.mats);
-        rec.materials = used;
         commitUpgradeToRepo(rec);
-        state.upgradePlans = state.upgradePlans.filter(x => x !== plan);
         upgradeDiary(originLabel, `🔨 Built: ${rec.name}`.slice(0, 80), `Dear Diary, the materials for ${rec.name} came through the Post Office (${used.join(', ') || 'what it needed'}), and I built it where I'd planned. The code says how it works; the boards and bulbs make it real.`);
         unveilWorldUpgrade(rec);
         return true;

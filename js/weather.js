@@ -69,12 +69,14 @@ function iceKnownSafeNow() {
 
 // Where the ice really holds him, his feet stand on top of it (js/scene.js); elsewhere -Infinity
 function iceFloorAt(p) {
+      if (typeof laIsAway === 'function' && laIsAway()) return -Infinity;
       if (!p || p.z < 6 || iceThicknessCm() < ICE_HOLDS_CM) return -Infinity;
       return typeof waterDepthAt === 'function' && waterDepthAt(p) > 0 ? ICE_Y : -Infinity;
     }
 
 // A step out onto the frozen lake that he isn't sure of: he stops at the edge instead (js/scene.js)
 function iceStepBlocked(p) {
+      if (typeof laIsAway === 'function' && laIsAway()) return false;
       if (state.riding || !lakeFrozen() || iceTesting || iceKnownSafeNow()) return false;
       if (typeof waterDepthAt !== 'function' || waterDepthAt(p) < 0.12) return false;
       if (Date.now() - lastIceEdgeNote > 120000) {
@@ -100,27 +102,28 @@ function buildRainfall() {
       rainfall = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xc9d6e8, transparent: true, opacity: 0, depthWrite: false }));
       rainfall.frustumCulled = false;
       rainfall.visible = false;
+      if (typeof LA_LAYER === 'number') rainfall.layers.enable(LA_LAYER);
       scene.add(rainfall);
     }
 
-// Puddles collect in the flattest open spots of the valley and on the town streets
+// Puddles collect in the flattest open spots across the entire valley and town streets
 function buildPuddles() {
       puddleGroup = new THREE.Group();
       const rng = typeof makeRng === 'function' ? makeRng('kelo1-puddles') : Math.random;
       const mat = new THREE.MeshStandardMaterial({ color: 0x51677d, roughness: 0.04, metalness: 0.35, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
       if (typeof materialReflections === 'function') { mat.envMap = materialReflections(); mat.envMapIntensity = 1.1; }
       let placed = 0;
-      for (let i = 0; i < 400 && placed < 22; i++) {
-        const x = (rng() - 0.5) * 70, z = -11 + rng() * 18.5;
+      for (let i = 0; i < 900 && placed < 48; i++) {
+        const x = (rng() - 0.5) * 260, z = -105 + rng() * 111;
         const h = getAnalyticalGroundHeight(x, z);
         const slope = Math.abs(getAnalyticalGroundHeight(x + 0.8, z) - getAnalyticalGroundHeight(x - 0.8, z)) + Math.abs(getAnalyticalGroundHeight(x, z + 0.8) - getAnalyticalGroundHeight(x, z - 0.8));
-        if (slope > 0.06 || h > 1.5) continue;
+        if (slope > 0.07 || h > 2.2) continue;
         if (Object.values(TOWN_LOCATIONS).some(l => Math.hypot(l.x - x, l.z - z) < 3)) continue;
         if (worldObstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 1)) continue;
         if (typeof HOUSE !== 'undefined' && Math.abs(x - HOUSE.x) < HOUSE.w / 2 + 1 && Math.abs(z - HOUSE.z) < HOUSE.d / 2 + 2.5) continue;
         if (typeof STOREHOUSE !== 'undefined' && Math.abs(x - STOREHOUSE.x) < STOREHOUSE.w / 2 + 1 && Math.abs(z - STOREHOUSE.z) < STOREHOUSE.d / 2 + 1) continue;
         if (typeof townBuildingAt === 'function' && townBuildingAt(x, z, 1)) continue;
-        const r = 0.45 + rng() * 0.7;
+        const r = 0.48 + rng() * 0.8;
         const puddle = new THREE.Mesh(new THREE.CircleGeometry(r, 20), mat);
         puddle.rotation.x = -Math.PI / 2;
         puddle.scale.set(1, 0.55 + rng() * 0.45, 1);
@@ -292,6 +295,7 @@ function rainWatersPlants(ms) {
 const RAIN_SHELTERS = ['couch', 'cafe', 'cyber', 'post_office'];
 
 function rainReactionTick() {
+      if (typeof laIsAway === 'function' && laIsAway()) return;
       if (!isRaining() || state.isSleeping) return;
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail) return;
       if (state.knowsRain && Date.now() - lastRainReaction < 240000) return;

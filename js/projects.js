@@ -344,16 +344,44 @@ function projectChance() {
       return state.projects.length ? 0.03 : 0.05;
     }
 
+function projectInventoryScore(plan) {
+      if (!plan) return -999;
+      const owned = typeof buildableOwnedNames === 'function' ? buildableOwnedNames() : ownedItemNames();
+      const alloc = allocateMaterials(plan);
+      const haveMat = alloc.filter(a => a.item).length;
+      const missMat = alloc.length - haveMat;
+      const haveTools = plan.tools.filter(t => owned.some(n => BUILD_TOOLS[t].re.test(n))).length;
+      const missTools = plan.tools.length - haveTools;
+      const hasLogs = ownedItemNames().some(isLumberStock);
+      const woodBonus = hasLogs && plan.materials.some(m => m.lumber) ? 10 : 0;
+      return haveMat * 12 + haveTools * 8 + woodBonus - missMat * 4 - missTools * 3;
+    }
+
 function pickNewProject() {
+      if (Array.isArray(state.buildQueue) && state.buildQueue.length) {
+        const prioRank = { high: 0, normal: 1, low: 2 };
+        const planItems = state.buildQueue
+          .map((q, idx) => ({ q, idx }))
+          .filter(({ q }) => q && q.kind === 'plan' && q.key && planFor(q.key));
+        if (planItems.length) {
+          planItems.sort((a, b) => (prioRank[a.q.priority || 'normal'] ?? 1) - (prioRank[b.q.priority || 'normal'] ?? 1) || (a.q.addedAt || 0) - (b.q.addedAt || 0));
+          const chosen = planItems[0];
+          state.buildQueue.splice(chosen.idx, 1);
+          savePersistentBrainState();
+          if (typeof renderBuildPlanner === 'function') renderBuildPlanner();
+          return chosen.q.key;
+        }
+      }
       const done = new Set(state.projects.map(p => p.key));
       let fresh = BUILD_PLANS.filter(p => !done.has(p.key));
-      if (!fresh.length) fresh = BUILD_PLANS;
-      // With logs to use up, a wooden build is more tempting
-      const wooden = fresh.filter(p => p.materials.some(m => m.lumber));
-      if (ownedItemNames().some(isLumberStock) && wooden.length && Math.random() < 0.75) fresh = wooden;
+      if (!fresh.length) fresh = BUILD_PLANS.slice();
       // A treehouse needs a standing tree to go in
       if (typeof valleyTrees !== 'undefined' && !valleyTrees.some(t => !t.removed && !t.hosting)) fresh = fresh.filter(p => !p.inTree);
-      return (fresh.length ? pick(fresh) : pick(BUILD_PLANS)).key;
+      if (!fresh.length) fresh = BUILD_PLANS.slice();
+      const scored = fresh.map(p => ({ p, score: projectInventoryScore(p) })).sort((a, b) => b.score - a.score);
+      const topScore = scored[0] ? scored[0].score : 0;
+      const topPool = scored.filter(x => x.score >= topScore - 4).map(x => x.p);
+      return (topPool.length ? pick(topPool) : pick(fresh)).key;
     }
 
 // Reading at NetNode can spark a project when an article is about one of these things
@@ -401,11 +429,22 @@ function resumeProject(id) {
       return true;
     }
 
+let showAllProjects = false;
+
 function abandonProject(id) {
       const p = (state.projects || []).find(q => q.id === id && (q.status === 'gathering' || q.status === 'paused'));
       if (!p) return false;
       p.status = 'abandoned';
       p.abandonedAt = Date.now();
+      buildsQueued.delete(id);
+      if (Array.isArray(state.makerOrders)) {
+        state.makerOrders.forEach(o => {
+          if ((o.projectId === id || o.buildId === id) && o.status !== 'done' && o.status !== 'cancelled') {
+            o.status = 'cancelled';
+            o.cancelledAt = Date.now();
+          }
+        });
+      }
       const plan = planFor(p.key);
       if (plan && Array.isArray(state.requestsToUser)) {
         const asks = new Set([
@@ -422,6 +461,7 @@ function abandonProject(id) {
       savePersistentBrainState();
       renderProjectsList();
       if (typeof renderBuildPlanner === 'function') renderBuildPlanner();
+      if (typeof renderWorkshopBrain === 'function') renderWorkshopBrain();
       if (typeof renderAllUI === 'function') renderAllUI();
       return true;
     }
@@ -439,11 +479,16 @@ function renderProjectsList() {
           if (act === 'pause') pauseProject(id);
           else if (act === 'resume') resumeProject(id);
           else if (act === 'abandon') abandonProject(id);
+          else if (act === 'toggle-all') { showAllProjects = !showAllProjects; renderProjectsList(); }
         });
       }
       const owned = ownedItemNames();
       const order = { gathering: 0, paused: 1, built: 2, abandoned: 3 };
-      const list = state.projects.slice().sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9)).slice(0, 8);
+      const sorted = state.projects.slice().sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
+      const list = showAllProjects ? sorted : sorted.slice(0, 8);
+      const toggleBtn = sorted.length > 8
+        ? `<div class="pt-1"><button type="button" data-proj-act="toggle-all" class="ui-btn ui-btn-sm ui-btn-quiet w-full">${showAllProjects ? 'Show fewer' : `Show all (${sorted.length})`}</button></div>`
+        : '';
       perfSetHtml(el, list.map(p => {
         const plan = planFor(p.key);
         if (!plan) return '';
@@ -467,7 +512,7 @@ function renderProjectsList() {
             <button type="button" data-proj-act="abandon" data-proj-id="${escapeHtml(p.id)}" class="ui-btn ui-btn-sm ui-btn-quiet">Abandon</button>
           </div>
         </div>`;
-      }).join(''));
+      }).join('') + toggleBtn);
     }
 
 // Real materials for a finished build: the parts tagged with a finish get it, the rest are worked out

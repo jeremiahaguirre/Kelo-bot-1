@@ -132,7 +132,7 @@ const MAKER_CAPS = [
     name: noun => `A hand-blown glass ${noun}` },
   { key: 'fdm', mat: ['plastic'], maxCm: 25, forms: /bracket|clip|mount|stand|holder|hook|case|enclosure|knob|toy|figure|organi[sz]er|cup|planter|spinning top|whistle|gear|box|cover|caddy/i,
     name: noun => `An FDM-printed PLA ${noun}`, small: true },
-  { key: 'sla', mat: ['resin'], maxCm: 18, forms: /figure|figurine|miniature|ring|jewel|statue|lens|bust/i, name: noun => `An SLA-printed resin ${noun}`, small: true },
+  { key: 'sla', mat: ['resin'], maxCm: 18, pipeline: ['sla', 'wash', 'cure'], forms: /figure|figurine|miniature|ring|jewel|statue|lens|bust/i, name: noun => `An SLA-printed resin ${noun}`, small: true },
   // EOS Formiga P 110: 200 x 250 x 330 mm of nylon powder, no supports
   { key: 'sls', mat: ['nylon', 'plastic'], maxCm: 33, forms: /hinge|clip|duct|bracket|housing|enclosure|gear|drone arm|lattice|snap|buckle|case|holder|grip|knob|chain|toy/i,
     name: noun => `An SLS-printed nylon ${noun}`, small: true },
@@ -140,7 +140,7 @@ const MAKER_CAPS = [
   { key: 'mjf', mat: ['nylon', 'plastic'], maxCm: 38, forms: /pedal|gear|insole|housing|bracket|enclosure|clip|duct|lattice|handle|grip|case|manifold|orthotic/i,
     name: noun => `An MJF-printed nylon ${noun}`, small: true },
   // Stratasys J850: 490 x 390 x 200 mm, full colour and clear photopolymer
-  { key: 'polyjet', mat: ['resin', 'plastic'], maxCm: 49, forms: /prototype|model|figure|figurine|statue|bust|lens|enclosure|anatomical|miniature|sculpture|light pipe|mock-?up/i,
+  { key: 'polyjet', mat: ['resin', 'plastic'], maxCm: 49, pipeline: ['polyjet', 'waterjet'], forms: /prototype|model|figure|figurine|statue|bust|lens|enclosure|anatomical|miniature|sculpture|light pipe|mock-?up/i,
     name: noun => `A PolyJet-printed photopolymer ${noun}`, small: true },
   // Mcor paper LOM: an A4 sheet stack, 256 x 169 x 150 mm
   { key: 'lom', mat: ['paper'], maxCm: 25, forms: /model|architectural|pattern|mold|mould|prototype|figurine|bust|terrain|map/i,
@@ -170,7 +170,7 @@ const MAKER_CAPS = [
   { key: 'binder', mat: ['stainless', 'steel', 'metal'], maxCm: 16, forms: /impeller|gear|sprocket|bracket|bushing|figurine|key|ring|bottle opener|small part/i,
     name: noun => `A binder-jetted stainless ${noun}`, small: true },
   // A wire-arc DED robot: big near-net shapes within the arm's reach, then machined
-  { key: 'ded', mat: ['stainless', 'steel', 'metal'], maxCm: 90, forms: /flange|blade|turbine|shaft|propeller|ring|nozzle|boss|large bracket/i,
+  { key: 'ded', mat: ['stainless', 'steel', 'metal'], maxCm: 90, pipeline: ['ded', 'haasvs1'], forms: /flange|blade|turbine|shaft|propeller|ring|nozzle|boss|large bracket/i,
     name: noun => `A DED-built stainless ${noun}` },
   // Arcam Q10: 200 x 200 x 180 mm of titanium
   { key: 'ebm', mat: ['titanium'], maxCm: 20, forms: /implant|bracket|lattice|cup|cage|bike part|dropout|lug|ring|bottle opener/i,
@@ -178,7 +178,7 @@ const MAKER_CAPS = [
   // The support-removal waterjet only blasts PolyJet support away; it makes nothing whole
   { key: 'waterjet', mat: ['resin'], maxCm: 49, forms: null, finishes: 'polyjet' },
   { key: 'pcbline', mat: ['electronics'], maxCm: 30, forms: /radio|weather station|controller|console/i, name: noun => `A homemade ${noun}` },
-  { key: 'pcbmill', mat: ['electronics'], maxCm: 20, forms: /circuit|board|controller|pcb|electronics/i, name: noun => `A PCB-milled ${noun}` }
+  { key: 'pcbmill', mat: ['electronics'], maxCm: 20, pipeline: ['pcbmill', 'pcbline'], forms: /circuit|board|controller|pcb|electronics/i, name: noun => `A PCB-milled ${noun}` }
 ];
 
 // How big a thing is (its largest dimension in cm), from what it is: the too-big rule for each shop
@@ -533,28 +533,102 @@ async function makerAnalyze(title, extract, { shop = null } = {}) {
 // state.makerOrders: { id, name, noun, shop, status: learning|waiting|ready|making|done, from, url, visitor, at }
 let makerJob = null; // { product, order?, line? } while one of his shop jobs runs for this file
 
-function makerStartOrder(an, { from = null, url = null, visitor = null } = {}) {
+function makerPipelineFor(shopKey) {
+      const cap = makerCap(shopKey);
+      const list = cap && (Array.isArray(cap.pipeline) ? cap.pipeline : Array.isArray(cap.stages) ? cap.stages : null);
+      return list && list.length ? list.slice() : [shopKey];
+    }
+
+function makerNormalizePriority(p) {
+      return p === 'high' || p === 'low' ? p : 'normal';
+    }
+
+function makerStartOrder(an, { from = null, url = null, visitor = null, priority = 'normal', projectId = null, buildId = null } = {}) {
       const s = makerState();
       const name = an.whole.name;
-      const open = s.makerOrders.find(o => o.status !== 'done' && o.name.toLowerCase() === name.toLowerCase());
+      const open = s.makerOrders.find(o => o.status !== 'done' && o.status !== 'cancelled' && o.name.toLowerCase() === name.toLowerCase());
       if (open) return open;
       makerRegisterKind({ noun: an.noun, purposes: an.purposes, art: an.art, from }, [name]);
-      const o = { id: 'mk-' + Date.now().toString(36), name, noun: an.noun, shop: an.whole.shop, metal: an.whole.material || null, status: 'waiting', from, url, visitor, at: Date.now(), purposes: an.purposes, art: an.art };
+      const stages = makerPipelineFor(an.whole.shop);
+      const o = { id: 'mk-' + Date.now().toString(36), name, noun: an.noun, shop: stages[0] || an.whole.shop, stages, stageIdx: 0, priority: makerNormalizePriority(priority), metal: an.whole.material || null, status: 'waiting', from, url, visitor, projectId, buildId, at: Date.now(), purposes: an.purposes, art: an.art };
       s.makerOrders.unshift(o);
       if (s.makerOrders.length > 20) s.makerOrders.length = 20;
+      const stageDesc = stages.length > 1 ? ` (${stages.map(makerShopName).join(' → ')})` : '';
       state.diaryEntries.unshift({ time: visitor ? `Asked by ${visitor}` : 'An Idea From NetNode', location: currentPlaceLabel(), mood: `🛠️ Planning ${wsWhat(name)}`.slice(0, 80),
         vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-        text: `Dear Diary, ${from ? `I read about ${from}. ` : ''}I can make ${wsWhat(name)} on my ${makerShopName(o.shop)}, the whole thing, so there's no parts list to send: just that shop's supplies. It will be for ${an.purposes.map(purposeSay).join(' and ')}.` });
+        text: `Dear Diary, ${from ? `I read about ${from}. ` : ''}I can make ${wsWhat(name)} on my ${makerShopName(o.shop)}${stageDesc}, the whole thing, so there's no parts list to send: just that shop's supplies. It will be for ${an.purposes.map(purposeSay).join(' and ')}.` });
       makerAdvance(o);
       savePersistentBrainState();
       renderAllUI();
       return o;
     }
 
+function makerPauseOrder(id) {
+      const o = makerState().makerOrders.find(x => x.id === id);
+      if (!o || o.status === 'done' || o.status === 'cancelled' || o.status === 'paused' || o.status === 'making') return false;
+      o.pausedFrom = o.status;
+      o.status = 'paused';
+      o.pausedAt = Date.now();
+      savePersistentBrainState();
+      if (typeof renderWorkshopBrain === 'function') renderWorkshopBrain();
+      renderAllUI();
+      return true;
+    }
+
+function makerResumeOrder(id) {
+      const o = makerState().makerOrders.find(x => x.id === id);
+      if (!o || o.status !== 'paused') return false;
+      o.status = o.pausedFrom || 'waiting';
+      delete o.pausedFrom;
+      delete o.pausedAt;
+      makerAdvance(o);
+      savePersistentBrainState();
+      if (typeof renderWorkshopBrain === 'function') renderWorkshopBrain();
+      renderAllUI();
+      return true;
+    }
+
+function makerCancelOrder(id) {
+      const s = makerState();
+      const o = s.makerOrders.find(x => x.id === id);
+      if (!o || o.status === 'done' || o.status === 'cancelled') return false;
+      o.status = 'cancelled';
+      o.cancelledAt = Date.now();
+      if (Array.isArray(s.makerCastings)) {
+        s.makerCastings = s.makerCastings.filter(c => c.order !== id);
+        if (typeof makerShowCastings === 'function') makerShowCastings();
+      }
+      savePersistentBrainState();
+      if (typeof renderWorkshopBrain === 'function') renderWorkshopBrain();
+      renderAllUI();
+      return true;
+    }
+
+function makerSetOrderPriority(id, priority) {
+      const o = makerState().makerOrders.find(x => x.id === id);
+      if (!o) return false;
+      o.priority = makerNormalizePriority(priority);
+      savePersistentBrainState();
+      if (typeof renderWorkshopBrain === 'function') renderWorkshopBrain();
+      return true;
+    }
+
 // Move an order on: learn the shop, ask for its missing supplies (Post Office), or make it
 function makerAdvance(o) {
-      if (!o || o.status === 'done' || o.status === 'making' || o.status === 'curing') return o && o.status;
+      if (!o || o.status === 'done' || o.status === 'cancelled' || o.status === 'paused' || o.status === 'making' || o.status === 'curing') return o && o.status;
+      if (Array.isArray(o.stages) && o.stages.length) {
+        const idx = Number.isFinite(o.stageIdx) ? o.stageIdx : 0;
+        o.stageIdx = Math.max(0, Math.min(idx, o.stages.length - 1));
+        o.shop = o.stages[o.stageIdx];
+      }
       if (!makerShopExists(o.shop)) { o.status = 'done'; o.failed = 'no such shop'; return o.status; }
+      const def = typeof WORKSHOP_MACHINES !== 'undefined' ? WORKSHOP_MACHINES[makerRunKey(o.shop)] : null;
+      if (def && !def.plan && !MAKER_OUTSIDE_SHOPS[o.shop]) {
+        o.status = 'ready';
+        o.waitingFor = [];
+        doWhenFree(() => makerRunOrder(o.id), { key: `make:${o.id}:${o.stageIdx || 0}` });
+        return o.status;
+      }
       const job = { make: o.noun, product: o.name, metal: o.metal || null };
       const missing = makerShopMissing(o.shop, job);
       if (missing === null || !makerShopKnown(o.shop, job)) {
@@ -571,7 +645,7 @@ function makerAdvance(o) {
       }
       o.status = 'ready';
       o.waitingFor = [];
-      doWhenFree(() => makerRunOrder(o.id), { key: `make:${o.id}` });
+      doWhenFree(() => makerRunOrder(o.id), { key: `make:${o.id}:${o.stageIdx || 0}` });
       return o.status;
     }
 
@@ -582,13 +656,36 @@ async function makerRunOrder(id) {
       makerJob = { product: o.name, order: o };
       let r = false;
       // A throw from the walk or the job must not leave the order in 'making' (nothing ever picks it up again)
-      try { r = await makerShopRun(o.shop, { make: o.noun, product: o.name, metal: o.metal || null, order: o.id }, o.visitor ? `Making it for ${o.visitor}` : 'Making Something I Read About'); }
+      try {
+        const def = typeof WORKSHOP_MACHINES !== 'undefined' ? WORKSHOP_MACHINES[makerRunKey(o.shop)] : null;
+        if (def && !def.plan && !MAKER_OUTSIDE_SHOPS[o.shop]) {
+          r = true;
+        } else {
+          r = await makerShopRun(o.shop, { make: o.noun, product: o.name, metal: o.metal || null, order: o.id }, o.visitor ? `Making it for ${o.visitor}` : 'Making Something I Read About');
+        }
+      }
       catch (e) { console.warn('Shop order failed', e); r = false; }
       finally { makerJob = null; }
+      if (o.status === 'cancelled') { savePersistentBrainState(); return false; }
       if (r === 'curing') { o.status = 'curing'; savePersistentBrainState(); return r; }
-      if (r === true && o.madeAt) { o.status = 'done'; savePersistentBrainState(); return true; }
+      if (r === true && Array.isArray(o.stages) && (o.stageIdx || 0) < o.stages.length - 1) {
+        o.stageIdx = (o.stageIdx || 0) + 1;
+        o.shop = o.stages[o.stageIdx];
+        o.status = 'waiting';
+        savePersistentBrainState();
+        if (typeof renderWorkshopBrain === 'function') renderWorkshopBrain();
+        makerAdvance(o);
+        return true;
+      }
+      if (r === true && o.madeAt) {
+        o.status = 'done';
+        savePersistentBrainState();
+        if (typeof renderWorkshopBrain === 'function') renderWorkshopBrain();
+        return true;
+      }
       o.status = 'waiting';
       if (r === 'not-ready') makerAdvance(o);
+      if (typeof renderWorkshopBrain === 'function') renderWorkshopBrain();
       return r;
     }
 
@@ -1750,7 +1847,14 @@ function shopMakerOnMyOwn() {
 
 function makerTick() {
       const s = makerState();
-      s.makerOrders.forEach(o => { if (o.status === 'waiting' || o.status === 'learning' || (o.status === 'ready' && !makerJob)) makerAdvance(o); });
+      const prioRank = { high: 0, normal: 1, low: 2 };
+      const ordered = s.makerOrders.slice().sort((a, b) => {
+        const pa = prioRank[makerNormalizePriority(a.priority)];
+        const pb = prioRank[makerNormalizePriority(b.priority)];
+        if (pa !== pb) return pa - pb;
+        return (a.at || 0) - (b.at || 0);
+      });
+      ordered.forEach(o => { if (o.status === 'waiting' || o.status === 'learning' || (o.status === 'ready' && !makerJob)) makerAdvance(o); });
       // A shop-made line of the current build: learn the shop, or make the part once its supplies are here
       const next = makerNextBuildPart();
       if (next && !makerJob && !workshopJobRunning) {

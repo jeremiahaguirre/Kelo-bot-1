@@ -119,7 +119,7 @@ const appStyles = [
   let html = readFileSync(join(OUT, page), 'utf8');
   html = swap(html, /<meta http-equiv="Content-Security-Policy" content="[^"]*" \/>/, cspMeta(APP_CSP), page);
   // Let the 3D world fill the whole screen, under the notch; css/native.css keeps the UI clear of it
-  html = swap(html, '<meta name="viewport" content="width=device-width, initial-scale=1.0" />',
+  html = swap(html, /<meta name="viewport" content="[^"]*" \/>/,
     '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />', page);
   html = swap(html, /<script src="https:\/\/cdn\.tailwindcss\.com\/[^"]*"><\/script>/, appStyles.join('\n  '), page);
   html = swap(html, /<script src="https:\/\/unpkg\.com\/@phosphor-icons\/web@[^"]*"><\/script>/, '<link rel="stylesheet" href="./css/vendor/phosphor/phosphor.css" />', page);

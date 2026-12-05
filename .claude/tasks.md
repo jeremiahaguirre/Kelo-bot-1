@@ -1,8 +1,18 @@
 # Open tasks (keep this list current)
 
-## Current Status on `main` (PRs #4–#12 merged)
-- **Merged & verified:** `agent/loading-validation` (PR #4), `agent/inner-life` (PR #5 + Chrome integration test), `agent/vehicles2` (PR #6 + excavator swing PR #10 + roller/paver/quarry/maint fixes), `agent/la` (PR #7 + real-scale migration), `exploreFitToPanel` `ResizeObserver` (PR #8), lazy valley near-LOD build (PR #9, 4/117 near tiles at startup), farm soil aliasing + storehouse multi-item put-away + `maintenance.js` `tires`/`tracks`/`brakes`/`body` + `plantLoopWaypoints` (PR #11), and quarry `driveVehicle` + save-key splitting (`kelo1_brain_v4_world`, `kelo1_brain_v4_creations`) + roller/paver animations (PR #12).
-- **Remaining open:** upgrade non-heavy vehicles (`gearmodels.js`) and farm implements (hitch/PTO/header) to `heavykit`/`cabdetail`; interactive LA walkthrough; `WORLD_*` bounds; real GPU/phone/Windows `v1.1.0` release verification.
+## Current Status on `main` (PRs #4–#13 merged)
+- **Merged & verified:** `agent/loading-validation` (PR #4), `agent/inner-life` (PR #5 + Chrome integration test), `agent/vehicles2` (PR #6 + excavator swing PR #10 + roller/paver/quarry/maint fixes), `agent/la` (PR #7 + real-scale migration + LA walkthrough), `exploreFitToPanel` `ResizeObserver` (PR #8), lazy valley near-LOD build (PR #9, 4/117 near tiles at startup), farm soil aliasing + storehouse multi-item put-away + `maintenance.js` `tires`/`tracks`/`brakes`/`body` + `plantLoopWaypoints` (PR #11), quarry `driveVehicle` + save-key splitting + roller/paver animations (PR #12), and non-heavy vehicles/open-cabs + farm hitch/PTO/header + `SITE.valley` bounds + `workshoplist.js` (PR #13).
+- **Remaining open (infra/QA):** LA JS bundle lazy-loading (optional); full 7-scenario QA regressions on GPU/faster runner; live `callClaudeJSON` check; real GPU/phone/Windows `v1.1.0` release verification.
+
+## Owner Roadmap Backlog (2026-12-04) — OPEN
+- [ ] **Vehicle cab accuracy and interaction improvement** (`js/cabs.js`, `js/cabdetail.js`, `js/aircockpit.js`, `js/kelo-ik.js`)
+- [ ] **Vehicle parking rules and location** (`js/machinepark.js`, `js/driving.js`, `js/vehicles.js`, `js/manoeuvre.js`)
+- [ ] **Better roads, with street lights when it's dark** (`js/roads.js`, `js/roadworks.js`, `js/lighting.js`, `js/realism.js`)
+- [ ] **Better painting and row boat interaction** (`js/paintstudio.js`, `js/gearmodels.js`, `js/vehicles.js`, `js/kelo-ik.js`)
+- [ ] **More building capabilities** (`js/assembly.js`, `js/projects.js`, `js/materials.js`, `js/landscape.js`)
+- [ ] **The ability to talk if sound is turned on** (speech/TTS/audio when sound is enabled)
+- [ ] **Fix his self-coded bot friend and dog to current standards** (`js/wishfeatures.js`, `js/upgrades.js`)
+- [ ] **Check current self-code logic and implementation** (`js/upgrades.js`, `js/agent.js`, `UPGRADE_DSL_SUMMARY`)
 
 ## API-backed inner life and character development (branch `agent/inner-life`) — MERGED (PR #5) & CHROME-TESTED
 - Owner requirement (2026-12-03): build Kelo's persistent identity, emotional model, personality development, relationships, autobiographical memory, self-reflection, motivation and Brain dashboard; **leave the offline/procedural brain as-is**.

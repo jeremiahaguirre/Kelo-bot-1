@@ -589,15 +589,19 @@ function workshopChance() {
       if (workshopState().queue.some(q => q.status === 'queued')) return 0.35;
       const due = typeof garageServiceDue === 'function' && garageServiceDue();
       if (due) return 0.2;
+      if ((typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) || (typeof keloRequestsCapped === 'function' && keloRequestsCapped())) return 0;
       return 0.1;
     }
 
 function workshopOnMyOwn() {
+      const capped = (typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) || (typeof keloRequestsCapped === 'function' && keloRequestsCapped());
       // The forklift: charge it when it's low, move a pallet now and then, or ask for one
       if (typeof forkliftOnMyOwn === 'function' && Math.random() < forkliftChance()) return forkliftOnMyOwn();
-      if (typeof forkliftWanted === 'function' && Math.random() < 0.08 && forkliftWanted()) return true;
+      if (!capped && typeof forkliftWanted === 'function' && Math.random() < 0.08 && forkliftWanted()) return true;
       const pick = pickWorkshopActivity();
       if (!pick) return false;
+      const isOrderOrService = Boolean(pick.queueId || (typeof garageServiceDue === 'function' && garageServiceDue()));
+      if (capped && !isOrderOrService) return false;
       const w = workshopState();
       const qItem = pick.queueId ? w.queue.find(q => q.id === pick.queueId) : null;
       if (wsIsOutsideShop(pick.key)) {

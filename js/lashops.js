@@ -203,9 +203,11 @@ function laPolSconce(W, parent, x, y, z, ry = 0, opts = {}) {
 // of each kind of vehicle he's allowed
 function laShopChoices(shop) {
       const L = laState();
+      const crowded = typeof keloInventoryCrowded === 'function' && keloInventoryCrowded();
       return shop.catalog.filter(it => {
         if (!walletCanAfford(it.price)) return false;
         if (it.kind === 'food' || it.kind === 'rental') return true;
+        if (crowded) return false;
         return !L.bought.some(b => b.id === it.id) && !L.bag.some(b => b.id === it.id);
       });
     }
@@ -400,7 +402,7 @@ function laShopActivity(id, weight = 1) {
       if (LA_ACTIVITIES.some(a => a.key === 'shop:' + id)) return;
       LA_ACTIVITIES.push({
         key: 'shop:' + id, place: id,
-        weight: W => (W.shops && W.shops[id] && laShopChoices(W.shops[id]).length ? weight : weight * 0.25),
+        weight: W => (W.shops && W.shops[id] && laShopChoices(W.shops[id]).length && !(typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) ? weight : weight * 0.25),
         async run(W) { await laGoTo(id, W); await laShopVisit(id); }
       });
     }

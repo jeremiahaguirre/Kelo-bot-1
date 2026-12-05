@@ -31,6 +31,16 @@ const KELO_VEHICLE_GAIT = {
   air: { turnRate: 1.1, accel: 2.4, decel: 3.0, bank: 0.06, pivot: true },
   bike: { turnRate: 2.8, accel: 4.0, decel: 6.0, bank: 0.08, pivot: false }
 };
+// Ice skating: low friction coasting glide, wide carved turns, and leaning into arcs
+const KELO_SKATE_GAIT = {
+  turnRate: 2.4,
+  accel: 4.4,
+  decel: 1.85,
+  glideDrag: 0.42,
+  bank: 0.14,
+  pivot: false,
+  lookahead: 2.2
+};
 
 const keloMotion = {
   speed: 0,            // units/s along his heading
@@ -44,16 +54,19 @@ const keloMotion = {
   frameT: null,        // the time of the last frame that finished (keloSmoothRoot)
   lastX: null, lastZ: null,
   aim: null,           // the point on his path he steers toward
-  bank: 0,             // vehicle lean
+  bank: 0,             // vehicle / skate lean
   pitch: 0,            // vehicle nose up/down when speeding up or braking
+  skatePhase: 0,       // push/glide cycle (radians)
+  skatePush: 0,        // 0..1 active push-off intensity
+  skateFoot: 'L',      // which skate is pushing off ('L' or 'R')
   root: { corr: null, prev: null, yawCorr: 0 }
 };
 
 function keloMotionWrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 
-// The gait for whatever he is doing now: on foot, or the kind of vehicle he rides
+// The gait for whatever he is doing now: on foot, skating, or the kind of vehicle he rides
 function keloGaitNow() {
-      if (!state.riding) return null;
+      if (!state.riding) return state.isSkating ? KELO_SKATE_GAIT : null;
       const v = (state.vehicles || []).find(x => x.id === state.riding);
       const type = v && typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
       if (type && type.kind === 'bike') return KELO_VEHICLE_GAIT.bike;
@@ -116,7 +129,8 @@ function keloLocomote(dist, dt, t) {
       let wantX = dx, wantZ = dz;
       const straight = state.riding && (state.ridingMode === 'water' || state.ridingMode === 'air');
       if (!straight) {
-        const aim = keloPathAim(p.x, p.z, state.targetPos, Math.min(KELO_GAIT.lookahead, dist));
+        const look = gait && gait.lookahead ? gait.lookahead : KELO_GAIT.lookahead;
+        const aim = keloPathAim(p.x, p.z, state.targetPos, Math.min(look, dist));
         if (aim) {
           const ax = aim.x - p.x, az = aim.z - p.z, al = Math.hypot(ax, az);
           if (al > 0.05) { wantX = ax / al; wantZ = az / al; }
@@ -166,7 +180,8 @@ function keloLocomote(dist, dt, t) {
 
       // Speed: cruise (longer strides on long trips), slower when facing away from the path, and
       // braking early enough to stop right at the target
-      const factor = (state.ridingSpeed || 1) * (typeof snowWalkFactor === 'function' ? snowWalkFactor(p) : 1);
+      const skating = !state.riding && Boolean(state.isSkating);
+      const factor = (state.ridingSpeed || 1) * (!skating && typeof snowWalkFactor === 'function' ? snowWalkFactor(p) : 1);
       const cruise = (0.082 + 0.058 * smoothstep((dist - 8) / 8)) * 60 * factor;
       const facing = Math.max(0, Math.cos(err));
       const accel = (gait ? gait.accel : KELO_GAIT.accel) * Math.sqrt(factor);
@@ -175,24 +190,49 @@ function keloLocomote(dist, dt, t) {
       const goal = walkGoalFor(state.targetPos), goalOff = Math.hypot(goal.x - state.targetPos.x, goal.z - state.targetPos.z);
       const arriveR = goalOff > 0.01 ? 0.16 : (typeof arrivalRadius === 'function' ? arrivalRadius(state.targetPos) : 0.16);
       const brakeDist = Math.max(0, (goalOff > 0.01 ? Math.hypot(goal.x - p.x, goal.z - p.z) : dist) - arriveR);
-      const stopSpeed = Math.sqrt(2 * decel * 0.8 * brakeDist);
-      let want = m.pivot ? 0 : Math.min(cruise * facing * facing, stopSpeed);
+      const stopSpeed = Math.sqrt(2 * decel * (skating ? 0.85 : 0.8) * brakeDist);
+      let want = m.pivot ? 0 : Math.min(cruise * (skating ? Math.max(0.35, facing) : facing * facing), stopSpeed);
       if (!m.pivot && brakeDist > 0) want = Math.max(want, Math.min(0.2, cruise) * facing);  // creep the last bit
       if (drv) {
         if (drv.rev) want = Math.min(cruise * 0.35, Math.max(0.3, stopSpeed));
         else if (drv.creep) want = Math.max(want, Math.min(drv.creep, cruise));
         if (drv.hold) want = 0;
       }
+
+      // Push-and-glide cadence on ice: alternate strong blade push-offs with low-friction coasting
+      let wantAcc = Math.max(-decel, Math.min(accel, (want - m.speed) * 5));
+      if (skating) {
+        const braking = stopSpeed < cruise * 0.92 || brakeDist < 2.2;
+        if (!braking && want > 0.4) {
+          m.skatePhase = (m.skatePhase + dt * (1.25 + m.speed * 0.16)) % 2;
+          const sub = m.skatePhase % 1;
+          m.skateFoot = m.skatePhase < 1 ? 'L' : 'R';
+          // 0..0.40 is the push-off stroke; 0.40..1.0 is the low-friction glide
+          m.skatePush = sub < 0.4 ? Math.sin((sub / 0.4) * Math.PI) : 0;
+          if (m.skatePush > 0.05) {
+            wantAcc = Math.max(-decel, Math.min(accel * (0.7 + 0.65 * m.skatePush), (want * 1.08 - m.speed) * 4.5));
+          } else {
+            // Coasting glide: minimal ice drag preserves momentum between pushes
+            wantAcc = -KELO_SKATE_GAIT.glideDrag * m.speed;
+          }
+        } else {
+          m.skatePush = Math.max(0, m.skatePush - dt * 4);
+        }
+        const targetBank = Math.max(-0.22, Math.min(0.22, m.yawRate * m.speed * KELO_SKATE_GAIT.bank));
+        m.bank = m.bank + (targetBank - m.bank) * (1 - Math.exp(-8 * dt));
+      } else {
+        m.skatePush = 0;
+      }
+
       // Build up acceleration gradually (jerk-limited) when speeding up. Braking for the target uses
       // the deceleration that stops him exactly there (v² / 2d), so he never arrives still moving fast.
-      let wantAcc = Math.max(-decel, Math.min(accel, (want - m.speed) * 5));
       if (!m.pivot && stopSpeed < cruise * facing * facing && m.speed > want * 0.9 && brakeDist > 0.01) {
-        wantAcc = Math.min(wantAcc, -Math.min(decel * 1.5, m.speed * m.speed / (2 * brakeDist)));
+        wantAcc = Math.min(wantAcc, -Math.min(decel * (skating ? 1.2 : 1.5), m.speed * m.speed / (2 * brakeDist)));
       }
       const jerk = wantAcc < m.acc ? KELO_GAIT.jerk * 3 : KELO_GAIT.jerk;
       m.acc += Math.max(-jerk * dt, Math.min(jerk * dt, wantAcc - m.acc));
       m.speed = Math.max(0, m.speed + m.acc * dt);
-      if (m.speed > want && m.acc > 0) m.acc = 0;
+      if (m.speed > want && m.acc > 0 && !skating) m.acc = 0;
       if (want === 0 && m.speed < 0.05) { m.speed = 0; m.acc = Math.min(0, m.acc); }
 
       let sx = Math.sin(m.heading), sz = Math.cos(m.heading);

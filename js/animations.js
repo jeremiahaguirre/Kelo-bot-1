@@ -353,7 +353,9 @@ function finishKeloPose(t) {
       // don't skate; the start clip as he sets off; and turning on the spot, he steps round.
       const v = a.speed;
       const onFeet = !riding && !resting && (a.mode === 'idle' || a.mode === 'walk');
-      const shuffle = keloMcTurnStep(a, dt, locoOn, onFeet, walking, v);
+      const skating = Boolean(state.isSkating) && onFeet && typeof keloSkatesOn !== 'undefined' && keloSkatesOn;
+      if (skating) out.lift += 0.045;
+      const shuffle = skating ? 0 : keloMcTurnStep(a, dt, locoOn, onFeet, walking, v);
       const cycW = a.walkW * clamp01(v / 0.2);
       const act = Math.max(cycW, shuffle);
       const wasCyc = a.cycW || 0;
@@ -364,17 +366,20 @@ function finishKeloPose(t) {
       // pose he stopped in is held, and each leg that isn't under him steps home in turn: the one in
       // the air first, then the other, lifting its foot (keloSettleStep). Moving again blends it out.
       const rootStill = !walking || v < 0.08;
-      if (a.settle && (shuffle > 0.05 || (walking && v > 0.15) || !onFeet)) { a.settleFade = { ...a.settle, k: 1 }; a.settle = null; }
-      if (!a.settle && rootStill && onFeet && shuffle < 0.01 && a.legHold && a.legHold.act > 0.02) {
+      if (a.settle && (skating || shuffle > 0.05 || (walking && v > 0.15) || !onFeet)) { a.settleFade = { ...a.settle, k: 1 }; a.settle = null; }
+      if (!skating && !a.settle && rootStill && onFeet && shuffle < 0.01 && a.legHold && a.legHold.act > 0.02) {
         a.settle = { L: { ...a.legHold.L }, R: { ...a.legHold.R }, first: a.legHold.swing, step: null, t: 0 };
         a.settleFade = null;
       }
-      if (act <= 0.001 || a.settle || shuffle > 0.3) a.legHold = null;
+      if (act <= 0.001 || a.settle || shuffle > 0.3 || skating) a.legHold = null;
       a.stepLift = 0;
       if (act <= 0.001) { a.ikPhase = null; a.mcStart = null; }
       // setting off from standing still
-      if (walking && onFeet && wasCyc < 0.05 && cycW > 0 && !a.mcStart && (shuffle < 0.05 || (a.turn && a.turn.end))) keloMcStartOff(a);
-      if (act > 0.001) {
+      if (!skating && walking && onFeet && wasCyc < 0.05 && cycW > 0 && !a.mcStart && (shuffle < 0.05 || (a.turn && a.turn.end))) keloMcStartOff(a);
+      if (skating) {
+        const yawRate = locoOn ? keloMotion.yawRate : (a.yawVel || 0);
+        keloSkatePose(a, out, t, dt, v, yawRate, cycW, holding);
+      } else if (act > 0.001) {
         const yawRate = locoOn ? keloMotion.yawRate : (a.yawVel || 0) * (shuffle > 0.05 ? 0 : 1);
         const P = keloMcPose(a, dt, v, cycW, shuffle, walking, yawRate), I = keloMcI;
         if (!a.settle) {
@@ -578,3 +583,64 @@ function keloHoldInHands(mode) {
         obj.position.set(_keloHandL.x, _keloHandL.y - Math.min(h * 0.45, h > 0.9 ? h * 0.33 : 0.3), _keloHandL.z);
       }
     }
+
+function keloSkatePose(a, out, t, dt, v, yawRate, cycW, holding) {
+      const m = typeof keloMotion !== 'undefined' ? keloMotion : null;
+      const move = clamp01(Math.max(cycW, v / 1.2));
+      const push = m ? (m.skatePush || 0) * move : 0;
+      const foot = m ? m.skateFoot : 'L';
+      const dir = foot === 'L' ? -1 : 1; // -1 = left pushes, +1 = right pushes
+      const bank = m ? (m.bank || 0) : Math.max(-0.18, Math.min(0.18, yawRate * v * 0.12));
+
+      // Athletic skating crouch: knees bent, slight forward torso lean
+      const crouch = 0.12 + 0.18 * move + 0.06 * push;
+      const kneeBend = 0.24 + 0.22 * move;
+      out.bodyLift -= 0.025 + 0.03 * move;
+      out.bodyX += 0.06 + crouch * 0.85;
+      out.bodyZ -= bank * 0.85;
+      out.headX -= (0.06 + crouch * 0.85) * 0.75;
+      out.headZ += bank * 0.65;
+      a.groupZ = dampTo(a.groupZ, -bank * 0.55, 8, dt);
+
+      // Push-off leg extends back & laterally out; glide leg carries weight forward
+      const pushHipX = 0.34 * push;
+      const pushHipZ = dir * 0.28 * push;
+      const pushKnee = -0.14 * push;
+      const pushFoot = 0.26 * push;
+
+      // Subtle staggered two-foot glide between pushes
+      const glideSplit = (1 - push) * move * 0.12 * dir;
+      if (foot === 'L') {
+        out.lLegX += -kneeBend * 0.5 + pushHipX + glideSplit;
+        out.lLegZ += pushHipZ - 0.04 * move;
+        out.lKneeX += kneeBend + pushKnee;
+        out.lFootX += pushFoot;
+        out.rLegX += -kneeBend * 0.55 - glideSplit;
+        out.rLegZ += 0.03 * move;
+        out.rKneeX += kneeBend + 0.06 * push;
+      } else {
+        out.rLegX += -kneeBend * 0.5 + pushHipX + glideSplit;
+        out.rLegZ += pushHipZ + 0.04 * move;
+        out.rKneeX += kneeBend + pushKnee;
+        out.rFootX += pushFoot;
+        out.lLegX += -kneeBend * 0.55 - glideSplit;
+        out.lLegZ -= 0.03 * move;
+        out.lKneeX += kneeBend + 0.06 * push;
+      }
+
+      // Weight shift over the gliding skate
+      out.bodyShift += -dir * (0.045 * push + 0.02 * move);
+      out.bodyY += dir * (0.1 * push);
+
+      // Counter-swinging arms + wide balance during glides
+      if (!holding) {
+        const armSwing = 0.42 * push * dir + Math.sin(t * 2.2) * 0.04 * (1 - push) * move;
+        out.lArmX += -armSwing + 0.1 * move;
+        out.rArmX += armSwing + 0.1 * move;
+        out.lArmZ += -0.14 * move - Math.max(0, -bank) * 0.4;
+        out.rArmZ += 0.14 * move + Math.max(0, bank) * 0.4;
+        out.lElbowX += -0.25 * move;
+        out.rElbowX += -0.25 * move;
+      }
+    }
+

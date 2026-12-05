@@ -59,30 +59,30 @@ function topLevelNames(code, file) {
   return out;
 }
 
-// One bundle for a run of <script src="./js/..."> tags that follow each other in the page.
-//   html:    the page text; srcRoot: where ./js/... resolve; outDir: where the page is written.
-// Returns the page with that run replaced by one <script> for js/<name>.<hash>.js (+ .map), and the
-// list of files that went in. Only tags after </head> are bundled: the <head> scripts (three.js and
-// its add-ons) are left exactly as the page has them.
-export async function bundleGameScripts({ html, srcRoot, outDir, page = 'index.html', name = 'kelo', sourcemap = true, preload = true }) {
-  const esbuild = require('esbuild');
-  const headEnd = html.indexOf('</head>');
-  if (headEnd < 0) throw new Error(`${page}: no </head>`);
-  const body = html.slice(headEnd);
-  // The longest run of local script tags, with only whitespace and comments between them
-  const runRe = /(?:[ \t]*<script src="\.\/(js\/[^"]+\.js)"><\/script>\s*(?:<!--[\s\S]*?-->\s*)*)+/g;
-  let best = null;
-  for (const m of body.matchAll(runRe)) if (!best || m[0].length > best[0].length) best = m;
-  if (!best) throw new Error(`${page}: found no ./js/ script tags to bundle`);
-  const files = [...best[0].matchAll(/<script src="\.\/(js\/[^"]+\.js)"><\/script>/g)].map(m => m[1]);
-  if (files.length < 2) throw new Error(`${page}: only ${files.length} script found in a row; the page has changed, check scripts/build-lib.mjs`);
-  const elsewhere = [...body.slice(0, best.index).matchAll(/<script src="\.\/js\//g), ...body.slice(best.index + best[0].length).matchAll(/<script src="\.\/js\//g)];
-  if (elsewhere.length) throw new Error(`${page}: some ./js/ scripts sit apart from the others; keep the game scripts together at the end of <body>`);
+export const LA_BUNDLE_FILES = [
+  'js/lawallet.js',
+  'js/lastore.js',
+  'js/latrain.js',
+  'js/latrip.js',
+  'js/lamap.js',
+  'js/lacity.js',
+  'js/lalife.js',
+  'js/lashops.js',
+  'js/lahollywood.js',
+  'js/lamotors.js',
+  'js/lacoast.js',
+  'js/lastudio.js',
+  'js/ladowntown.js',
+  'js/lacrowd.js',
+  'js/latraffic.js',
+  'js/laclip.js'
+];
 
+async function minifyAndJoinScripts({ files, srcRoot, outDir, name, sourcemap = true, seen = new Map() }) {
+  const esbuild = require('esbuild');
   // Every top-level name must be unique across the files (owner's rule). With separate tags a
   // clash breaks one file; in one bundle a let/const/class clash would stop the whole game, so the
   // build refuses it.
-  const seen = new Map();
   const problems = [];
   const parts = [];
   for (const file of files) {
@@ -126,15 +126,45 @@ export async function bundleGameScripts({ html, srcRoot, outDir, page = 'index.h
   const finalCode = sourcemap ? `${code}//# sourceMappingURL=${fileName}.map\n` : code;
   writeFileSync(join(outDir, 'js', fileName), finalCode);
   if (sourcemap) writeFileSync(join(outDir, 'js', `${fileName}.map`), JSON.stringify({ version: 3, file: fileName, sections }));
+  const rawBytes = files.reduce((n, f) => n + readFileSync(join(srcRoot, f)).length, 0);
+  return { files, fileName, bytes: Buffer.byteLength(finalCode), rawBytes, seen };
+}
 
+// One bundle for a run of <script src="./js/..."> tags that follow each other in the page.
+//   html:    the page text; srcRoot: where ./js/... resolve; outDir: where the page is written.
+// Returns the page with that run replaced by one <script> for js/<name>.<hash>.js (+ .map), and the
+// list of files that went in. Only tags after </head> are bundled: the <head> scripts (three.js and
+// its add-ons) are left exactly as the page has them.
+export async function bundleGameScripts({ html, srcRoot, outDir, page = 'index.html', name = 'kelo', sourcemap = true, preload = true }) {
+  const headEnd = html.indexOf('</head>');
+  if (headEnd < 0) throw new Error(`${page}: no </head>`);
+  const body = html.slice(headEnd);
+  // The longest run of local script tags, with only whitespace and comments between them
+  const runRe = /(?:[ \t]*<script src="\.\/(js\/[^"]+\.js)"><\/script>\s*(?:<!--[\s\S]*?-->\s*)*)+/g;
+  let best = null;
+  for (const m of body.matchAll(runRe)) if (!best || m[0].length > best[0].length) best = m;
+  if (!best) throw new Error(`${page}: found no ./js/ script tags to bundle`);
+  const files = [...best[0].matchAll(/<script src="\.\/(js\/[^"]+\.js)"><\/script>/g)].map(m => m[1]);
+  if (files.length < 2) throw new Error(`${page}: only ${files.length} script found in a row; the page has changed, check scripts/build-lib.mjs`);
+  const elsewhere = [...body.slice(0, best.index).matchAll(/<script src="\.\/js\//g), ...body.slice(best.index + best[0].length).matchAll(/<script src="\.\/js\//g)];
+  if (elsewhere.length) throw new Error(`${page}: some ./js/ scripts sit apart from the others; keep the game scripts together at the end of <body>`);
+
+  const res = await minifyAndJoinScripts({ files, srcRoot, outDir, name, sourcemap });
   const indent = (best[0].match(/^[ \t]*/) || [''])[0];
   const before = html.slice(0, headEnd) + body.slice(0, best.index);
   const after = body.slice(best.index + best[0].length);
-  let out = `${before}${indent}<script src="./js/${fileName}"></script>\n${after}`;
+  let out = `${before}${indent}<script src="./js/${res.fileName}"></script>\n${after}`;
   // Start downloading it while the <head> is still busy (it sits at the end of <body>)
-  if (preload) out = swap(out, '</head>', `  <link rel="preload" href="./js/${fileName}" as="script" />\n</head>`, page);
-  const rawBytes = files.reduce((n, f) => n + readFileSync(join(srcRoot, f)).length, 0);
-  return { html: out, files, fileName, bytes: Buffer.byteLength(finalCode), rawBytes };
+  if (preload) out = swap(out, '</head>', `  <link rel="preload" href="./js/${res.fileName}" as="script" />\n</head>`, page);
+  return { html: out, ...res };
+}
+
+// Separate lazy-loaded bundle for the 16 LA expansion scripts, validated against the main bundle's
+// top-level symbols so there are no global clashes when loaded into the same page.
+export async function bundleLaScripts({ html, srcRoot, outDir, page = 'index.html', name = 'kelo-la', files = LA_BUNDLE_FILES, sourcemap = true, seen = new Map() }) {
+  const res = await minifyAndJoinScripts({ files, srcRoot, outDir, name, sourcemap, seen });
+  const out = swap(html, '</head>', `  <meta name="kelo-la-bundle" content="./js/${res.fileName}" />\n</head>`, page);
+  return { html: out, ...res };
 }
 
 // --- Phosphor icons and fonts, local copies from npm --------------------------------------------

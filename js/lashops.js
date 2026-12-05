@@ -332,7 +332,7 @@ function laShopActivity(id, weight = 1) {
       });
     }
 
-window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+laOnReady(() => setTimeout(() => {
       // he wears what he chose in LA at home too
       try { if (state.la && state.la.wearing && Object.keys(state.la.wearing).length) laDressKelo(); } catch (e) {}
       setInterval(() => { try { if ((state.la && state.la.wearing && Object.keys(state.la.wearing).length) || laDressed.group) laDressKelo(); } catch (e) {} }, 3000);

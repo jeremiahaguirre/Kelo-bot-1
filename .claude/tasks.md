@@ -2,7 +2,7 @@
 
 ## Current Status on `main` (PRs #4–#13 merged)
 - **Merged & verified:** `agent/loading-validation` (PR #4), `agent/inner-life` (PR #5 + Chrome integration test), `agent/vehicles2` (PR #6 + excavator swing PR #10 + roller/paver/quarry/maint fixes), `agent/la` (PR #7 + real-scale migration + LA walkthrough), `exploreFitToPanel` `ResizeObserver` (PR #8), lazy valley near-LOD build (PR #9, 4/117 near tiles at startup), farm soil aliasing + storehouse multi-item put-away + `maintenance.js` `tires`/`tracks`/`brakes`/`body` + `plantLoopWaypoints` (PR #11), quarry `driveVehicle` + save-key splitting + roller/paver animations (PR #12), and non-heavy vehicles/open-cabs + farm hitch/PTO/header + `SITE.valley` bounds + `workshoplist.js` (PR #13).
-- **Remaining open (infra/QA):** LA JS bundle lazy-loading (optional); full 7-scenario QA regressions on GPU/faster runner; live `callClaudeJSON` check; real GPU/phone/Windows `v1.1.0` release verification.
+- **Remaining open (infra/QA):** Full 7-scenario QA regressions on GPU/faster runner; live `callClaudeJSON` check; real GPU/phone/Windows `v1.1.0` release verification. LA JS bundle lazy-loading (`js/laloader.js` + `kelo-la.<hash>.js`), GitHub.io/SW polish, and Windows Electron `file://` fixes are merged on `main`.
 
 ## Owner Roadmap Backlog (2026-12-04) — COMPLETED
 - [x] **Vehicle cab accuracy and interaction improvement** (`js/cabs.js`, `js/cabdetail.js`, `js/eyecam.js`, `js/kelo-ik.js`, `js/roadworks.js`)

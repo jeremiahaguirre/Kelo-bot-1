@@ -58,10 +58,11 @@ function fromAppPage(event) {
   return isAppUrl(url);
 }
 
-// Only https links leave the app, and only to the normal browser
+// Only https and mailto links leave the app, and only to the normal browser / mail app
 function openExternalSafely(url) {
   try {
-    if (new URL(url).protocol === 'https:') shell.openExternal(url);
+    const { protocol } = new URL(url);
+    if (protocol === 'https:' || protocol === 'mailto:') shell.openExternal(url);
   } catch (e) {}
 }
 
@@ -195,7 +196,7 @@ function createWindow() {
   // Links (Wikipedia articles, GitHub) open in the normal browser, never inside the app
   win.webContents.setWindowOpenHandler(({ url }) => {
     // His own shop page opens in a window of its own; everything else goes to the normal browser
-    if (isAppUrl(url)) return { action: 'allow', overrideBrowserWindowOptions: { webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
+    if (isAppUrl(url)) return { action: 'allow', overrideBrowserWindowOptions: { webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } } };
     openExternalSafely(url);
     return { action: 'deny' };
   });

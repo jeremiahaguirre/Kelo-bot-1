@@ -113,4 +113,4 @@ function initLaStoreUI() {
       document.addEventListener('kelo-menu-shown', e => { if (e.detail && e.detail.tab === 'world') renderLaStorePanel(); });
       renderLaStorePanel();
     }
-window.addEventListener('DOMContentLoaded', () => setTimeout(initLaStoreUI, 0));
+laOnReady(() => setTimeout(initLaStoreUI, 0));

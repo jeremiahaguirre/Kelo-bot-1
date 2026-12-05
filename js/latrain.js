@@ -207,12 +207,21 @@ function laBuildCar(cab, label) {
         doors.forEach(d => laBox(g, C.doorW, top - (F + C.doorH), 0.12, M.body, d, (F + C.doorH + top) / 2, z));
         doors.forEach(d => laBox(g, C.doorW + 0.3, 0.06, 0.02, M.accent, d, F + C.doorH + 0.08, z + sd * 0.07));
       });
-      // Roof (a low curve) and the ceiling with two light strips
+      // Underframe equipment boxes
+      [-3.2, 0, 3.2].forEach(ux => laBox(g, 2.0, 0.45, W - 0.9, M.bogie, ux, 0.72, 0));
+      // Roof (a low curve), rooftop HVAC pods, pantograph, and the ceiling with two light strips
       const roofGeo = new THREE.CylinderGeometry(hw, hw, L, 20, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.22, 1);
       const roof = new THREE.Mesh(roofGeo, M.roof);
       roof.position.set(0, top, 0);
       roof.castShadow = true;
       g.add(roof);
+      [-5.5, 5.5].forEach(hx => { laBox(g, 3.2, 0.34, 2.2, M.roof, hx, top + 0.62, 0); laBox(g, 2.2, 0.06, 1.4, M.under, hx, top + 0.8, 0, { shadow: false }); });
+      if (cab > 0) {
+        laBox(g, 1.6, 0.14, 1.4, M.under, -1.5, top + 0.54, 0);
+        laBox(g, 1.8, 0.06, 0.08, M.rail, -1.5, top + 0.92, 0.5, { rz: 0.35 });
+        laBox(g, 1.8, 0.06, 0.08, M.rail, -1.5, top + 0.92, -0.5, { rz: 0.35 });
+        laBox(g, 0.12, 0.06, 1.8, M.rail, -0.7, top + 1.24, 0);
+      }
       laBox(g, L - 0.2, 0.05, W - 0.3, M.ceiling, 0, top - 0.02, 0, { shadow: false });
       [-0.9, 0.9].forEach(z => laBox(g, L - 1.4, 0.04, 0.22, M.lamp, 0, top - 0.06, z, { shadow: false }));
       // Grab rails along the ceiling and poles by the doors

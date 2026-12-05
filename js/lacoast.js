@@ -24,20 +24,44 @@ function laBuildBeach(W) {
         const net = new THREE.Mesh(new THREE.PlaneGeometry(13.6, 1.6), sandNet);
         net.position.set(c.x, y + 3.2, c.z); g.add(net);
       });
-      // lifeguard towers near the water: a hut on legs with a ramp
-      const tower = (px, py) => {
+      // lifeguard towers near the water: a hut on legs with cross-bracing, balcony railing, rescue ring, and ramp
+      const orange = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
+      const tower = (px, py, num) => {
         const c = S(px, py), y = laGroundLocal(c.x, c.z), t = new THREE.Group();
         t.position.set(c.x, y, c.z); t.rotation.y = -Math.PI / 2;
         const blue = new THREE.MeshStandardMaterial({ color: 0x7cc4e8, roughness: 0.6 }), wood = new THREE.MeshStandardMaterial({ color: 0xd8c3a0, roughness: 0.8 });
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => laBox(t, 0.24, 4.2, 0.24, wood, a * 1.8, 2.1, b * 1.8));
-        laBox(t, 4.4, 0.2, 4.4, wood, 0, 4.2, 0);
+        // under-deck cross-bracing
+        [-1.8, 1.8].forEach(z => laBox(t, 3.8, 0.12, 0.12, wood, 0, 2.2, z, { rz: 0.55 }));
+        laBox(t, 4.8, 0.2, 4.8, wood, 0, 4.2, 0);
+        // balcony railing
+        [-2.25, 2.25].forEach(x => laBox(t, 0.08, 0.9, 4.5, M.white, x, 4.75, 0));
+        laBox(t, 4.5, 0.08, 0.08, M.white, 0, 5.2, -2.25);
+        [-2.25, 2.25].forEach(x => laBox(t, 0.08, 0.08, 4.5, M.white, x, 5.2, 0));
         laBox(t, 3.8, 3.2, 3.6, blue, 0, 4.2 + 1.6, -0.15);
         laBox(t, 3.2, 1.2, 0.06, M.glass, 0, 4.2 + 2.0, 1.68, { shadow: false });
-        laBox(t, 4.6, 0.2, 4.4, M.white, 0, 7.5, -0.15);
-        const ramp = laBox(t, 1.6, 0.15, 5.6, wood, 0, 2.1, 4.2, { rx: 0.75 });
+        [-1, 1].forEach(sd => laBox(t, 0.06, 1.1, 2.4, M.glass, sd * 1.92, 4.2 + 2.0, -0.15, { shadow: false }));
+        // slanted sun-visor roof overhang
+        laBox(t, 4.8, 0.18, 5.0, M.white, 0, 7.55, 0.1, { rx: 0.06 });
+        // orange rescue ring on the side
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.09, 8, 16), orange);
+        ring.rotation.y = Math.PI / 2; ring.position.set(1.96, 5.4, -0.2); t.add(ring);
+        const sg = laSignPlane(`TOWER ${num}`, 1.6, 0.45, { bg: '#0284c7', fg: '#ffffff' });
+        sg.position.set(0, 7.0, 1.68); t.add(sg);
+        laBox(t, 1.6, 0.15, 5.6, wood, 0, 2.1, 4.2, { rx: 0.75 });
         g.add(t);
       };
-      [[290, 470], [292, 1060], [292, 1330]].forEach(([x, y]) => tower(x, y));
+      [[290, 470, 1], [292, 1060, 2], [292, 1330, 3]].forEach(([x, y, n]) => tower(x, y, n));
+      // surfboard racks near the beach access
+      [540, 1180].forEach(py => {
+        const c = S(308, py), y = laGroundLocal(c.x, c.z);
+        [-1.1, 1.1].forEach(dz => laBox(g, 0.12, 1.8, 0.12, M.boardwalk, c.x, y + 0.9, c.z + dz));
+        laBox(g, 0.12, 0.12, 2.4, M.boardwalk, c.x, y + 1.5, c.z);
+        [0xf59e0b, 0x38bdf8, 0xef4444].forEach((col, k) => {
+          const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 2.2, 4, 8), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 }));
+          b.scale.z = 0.25; b.position.set(c.x + 0.15, y + 1.25, c.z - 0.65 + k * 0.65); b.rotation.z = -0.15; g.add(b);
+        });
+      });
       // shade cabanas and umbrellas dotted over the sand
       const cols = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf472b6];
       for (let i = 0; i < 14; i++) {
@@ -98,13 +122,21 @@ function laBuildPier(W) {
       railRun(walk.a.x, walk.a.z, walk.b.x, walk.a.z); railRun(walk.a.x, walk.b.z, walk.b.x, walk.b.z);
       railRun(sq.a.x, sq.a.z, sq.b.x, sq.a.z); railRun(sq.a.x, sq.b.z, sq.b.x, sq.b.z); railRun(sq.a.x, sq.a.z, sq.a.x, sq.b.z);
       railRun(sq.b.x, sq.a.z, sq.b.x, walk.a.z); railRun(sq.b.x, walk.b.z, sq.b.x, sq.b.z);
+      // pier entrance welcome arch at the top of the ramp
+      const archX = walk.b.x - 0.5, archZ = (walk.a.z + walk.b.z) / 2;
+      [walk.a.z + 1.2, walk.b.z - 1.2].forEach(z => laBox(g, 0.45, 5.8, 0.45, M.white, archX, Y + 2.9, z));
+      laBox(g, 0.55, 0.7, walk.b.z - walk.a.z - 1.4, M.canopy, archX, Y + 5.8, archZ);
+      const pArch = laPolSignNight(W, 'KELO BEACH PIER', 10.5, 1.1, { bg: '#1e3a5f', fg: '#fde68a', on: 1.5, day: 0.15, family: 'Arial Black, Arial, sans-serif' });
+      pArch.position.set(archX + 0.3, Y + 5.8, archZ); pArch.rotation.y = Math.PI / 2; g.add(pArch);
       // food and retail stalls along the walkway (north side), benches (south side)
       const stallCols = [0xef4444, 0x3b82f6, 0x22c55e, 0xfacc15];
+      const stallNames = ['PRETZELS', 'TACKLE & BAIT', 'LEMONADE'];
       for (let i = 0; i < 3; i++) {
         const x = walk.a.x + 7 + i * 11.0, z = walk.a.z + 3.0, col = new THREE.MeshStandardMaterial({ color: stallCols[i], roughness: 0.6 });
         laBox(g, 8.0, 4.8, 4.5, M.white, x, Y + 2.4, z);
         laBox(g, 8.6, 0.25, 5.2, col, x, Y + 4.9, z + 0.25);
         for (let k = 0; k < 8; k++) laBox(g, 1.0, 0.06, 1.8, k % 2 ? M.white : col, x - 3.5 + k, Y + 4.2, z + 3.0, { rx: 0.45, shadow: false });
+        const stSg = laSignPlane(stallNames[i], 5.2, 0.65, { bg: '#ffffff', fg: '#1e293b' }); stSg.position.set(x, Y + 4.75, z + 2.35); g.add(stSg);
       }
       for (let i = 0; i < 3; i++) laBox(g, 2.8, 0.72, 0.75, deck, walk.a.x + 6 + i * 10, Y + 0.36, walk.b.z - 1.2);
       // The Ferris wheel on the square: two A-frames holding the axle, a lit rim and spokes that turn,
@@ -116,7 +148,7 @@ function laBuildPier(W) {
       const wheel = new THREE.Group();
       wheel.position.set(wc.x, hubY, wc.z);
       wheel.userData.laKeep = true;
-      const rimMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xfff1c2, emissiveIntensity: 0.25, roughness: 0.4, metalness: 0.5 });
+      const rimMat = laPolNightMat(W, { color: 0xf8fafc, emissive: 0xffe49e, on: 1.9, day: 0.25, roughness: 0.4, metalness: 0.5 });
       [-1.4, 1.4].forEach(dz => { const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.16, 6, 64), rimMat); rim.position.z = dz; wheel.add(rim); const inner = new THREE.Mesh(new THREE.TorusGeometry(R * 0.55, 0.11, 6, 48), rimMat); inner.position.z = dz; wheel.add(inner); });
       for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; [-1.4, 1.4].forEach(dz => { const sp = new THREE.Mesh(new THREE.BoxGeometry(R, 0.1, 0.1), frame); sp.position.set(Math.cos(a) * R / 2, Math.sin(a) * R / 2, dz); sp.rotation.z = a; wheel.add(sp); }); }
       laMergeStatic(wheel);
@@ -179,6 +211,10 @@ function laBuildPier(W) {
       laCyl(g, 7.2, 7.2, 0.4, new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 }), cc.x, Y + 0.2, cc.z, 24);
       const canopy = new THREE.Mesh(new THREE.ConeGeometry(8.2, 3.4, 16), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 }));
       canopy.position.set(cc.x, Y + 8.2, cc.z); canopy.castShadow = true; g.add(canopy);
+      const carRim = laPolNightMat(W, { color: 0xfef3c7, emissive: 0xffd27a, on: 2.0, day: 0.2 });
+      const carEave = new THREE.Mesh(new THREE.TorusGeometry(8.15, 0.12, 6, 32).rotateX(Math.PI / 2), carRim);
+      carEave.position.set(cc.x, Y + 6.5, cc.z); g.add(carEave);
+      laCyl(g, 0.08, 0.2, 1.4, new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.7 }), cc.x, Y + 10.4, cc.z, 8);
       laCyl(g, 0.6, 0.6, 6.8, M.white, cc.x, Y + 3.6, cc.z, 12);
       const spin = new THREE.Group(); spin.position.set(cc.x, Y + 0.4, cc.z); spin.userData.laKeep = true;
       const horseMat = [0xf8fafc, 0xfacc15, 0x93c5fd].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
@@ -195,11 +231,15 @@ function laBuildPier(W) {
       }
       g.add(spin);
       W.ticks.push((t, dt) => { spin.rotation.y += dt * 0.5; horses.forEach((b, i) => { b.position.y = 1.8 + Math.sin(t * 2 + i) * 0.38; }); });
-      // the observation deck at the far end
+      // the observation deck at the far end (with twin viewers and life-ring)
       const od = S(70, 725);
       [-2, 0, 2].forEach(dz => laBox(g, 0.75, 0.72, 2.8, deck, od.x + 1.5, Y + 0.36, od.z + dz * 4));
-      laCyl(g, 0.08, 0.08, 2.1, M.steel, od.x + 0.6, Y + 1.05, od.z + 11, 6);
-      laBox(g, 0.75, 0.32, 0.32, M.steel, od.x + 0.6, Y + 2.15, od.z + 11, { rz: 0.4 });
+      [-11, 11].forEach(dz => {
+        laCyl(g, 0.08, 0.08, 2.1, M.steel, od.x + 0.6, Y + 1.05, od.z + dz, 6);
+        laBox(g, 0.75, 0.32, 0.32, M.steel, od.x + 0.6, Y + 2.15, od.z + dz, { rz: 0.4 });
+      });
+      const pierRing = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.1, 8, 16), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 }));
+      pierRing.rotation.y = Math.PI / 2; pierRing.position.set(sq.a.x + 0.15, Y + 1.0, od.z); g.add(pierRing);
       // string lights along the pier walkway
       laMergeStatic(g);
       W.group.add(g);
@@ -291,8 +331,12 @@ function laBuildAmusements(W) {
       const aw = sh.Wd;
       const front = new THREE.Group();
       laFrontWall(front, aw, H, [{ x0: -6, x1: 6, y0: 0, y1: 5.2 }, { x0: -18, x1: -9, y0: 1.1, y1: 4.8, glass: true }, { x0: 9, x1: 18, y0: 1.1, y1: 4.8, glass: true }], wall);
-      const neon = laSignPlane('ARCADE', 11, 2.2, { bg: null, fg: '#f472b6', glow: 2.6, family: 'Arial Black, Arial, sans-serif' }); neon.position.set(0, 6.8, 0.12); front.add(neon);
+      const neon = laPolSignNight(W, 'ARCADE', 11, 2.2, { bg: null, fg: '#f472b6', on: 2.6, day: 0.6, family: 'Arial Black, Arial, sans-serif' }); neon.position.set(0, 6.8, 0.12); front.add(neon);
+      const arcTrim = laPolNightMat(W, { color: 0x22d3ee, emissive: 0x22d3ee, on: 2.2, day: 0.4 });
+      laBox(front, aw - 2, 0.12, 0.12, arcTrim, 0, 5.45, 0.12, { shadow: false });
+      laBox(front, aw - 2, 0.12, 0.12, arcTrim, 0, H - 0.15, 0.12, { shadow: false });
       sh.g.add(front);
+      laPolRooftopUnits(sh.roof, aw, sh.D, H + 0.35, { count: 2, hatch: true });
       // game cabinets in rows, screens glowing
       const inner = laInteriorGroup(sh.g, sh.F);
       const cab = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 }), scr = [0x22d3ee, 0xf472b6, 0xa3e635, 0xfacc15].map(c => new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: c, emissiveIntensity: 1.1 }));
@@ -440,10 +484,12 @@ function laBeachSurf(W, fx, z, Wd, D) {
       const g = sh.g, f = new THREE.Group();
       laFrontWall(f, Wd, H, [{ x0: -9.5, x1: -4.0, y0: 1.2, y1: 5.0, glass: true }, { x0: -1.8, x1: 1.8, y0: 0, y1: 4.8 }, { x0: 4.0, x1: 9.5, y0: 1.2, y1: 5.0, glass: true }], wood);
       for (let x = -Wd / 2 + 0.4; x < Wd / 2; x += 0.85) laBox(f, 0.06, H, 0.06, new THREE.MeshStandardMaterial({ color: 0x6b5d4f }), x, H / 2, 0.03, { shadow: false });
-      const sign = laSignPlane('PACIFIC SURF CO.', 9.6, 1.4, { bg: '#b8683a', fg: '#fff7ed', family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, 7.0, 0.08); f.add(sign);
+      const sign = laPolSignNight(W, 'PACIFIC SURF CO.', 9.6, 1.4, { bg: '#b8683a', fg: '#fff7ed', on: 1.3, day: 0.1, family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, 7.0, 0.08); f.add(sign);
+      [-2.6, 2.6].forEach(sx => laPolSconce(W, f, sx, 3.8, 0.05));
       [-6.8, 0, 6.8].forEach(x => { const aw = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.8), canvas); aw.position.set(x, 5.5, 0.75); aw.rotation.x = -0.9; f.add(aw); });
       [[0xf59e0b, -0.65], [0x38bdf8, 0.65]].forEach(([c, o], k) => { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 3.6, 4, 10), new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 })); b.scale.z = 0.25; b.position.set(-10.2, 2.7 + o, 0.4); b.rotation.z = 0.08; f.add(b); });
       g.add(f);
+      laPolRooftopUnits(sh.roof, Wd, D, H + 0.35, { count: 1, hatch: true });
       const inner = laInteriorGroup(g, sh.F);
       // surfboard showcase in the middle, wetsuits on the right wall, apparel racks, the rental desk
       const boardCols = [0xfef3c7, 0x7dd3fc, 0xfda4af, 0xbef264, 0xfde68a];
@@ -479,11 +525,13 @@ function laBeachIceCream(W, fx, z, Wd, D) {
       [-Wd / 2 + 0.45, Wd / 2 - 0.45].forEach(x => laBox(f, 1.0, H + 1.8, 0.7, blue, x, (H + 1.8) / 2, 0.2));
       const ped = new THREE.Shape(); ped.moveTo(-7.2, 0); ped.lineTo(7.2, 0); ped.quadraticCurveTo(0, 4.8, -7.2, 0);
       const pm = new THREE.Mesh(new THREE.ExtrudeGeometry(ped, { depth: 0.45, bevelEnabled: false }), white); pm.position.set(0, H, -0.2); f.add(pm);
-      const sign = laSignPlane('BOARDWALK ICE CREAM', 9.5, 1.3, { bg: '#fbcfe8', fg: '#9d174d', family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, H + 1.1, 0.28); f.add(sign);
+      const sign = laPolSignNight(W, 'BOARDWALK ICE CREAM', 9.5, 1.3, { bg: '#fbcfe8', fg: '#9d174d', on: 1.4, day: 0.15, family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, H + 1.1, 0.28); f.add(sign);
+      [-9.5, 9.5].forEach(sx => laPolSconce(W, f, sx, 3.6, 0.05, 0, { emissive: 0xfbcfe8 }));
       for (let k = 0; k < 14; k++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(Wd / 14 - 0.03, 1.8), k % 2 ? white : new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.8, side: THREE.DoubleSide })); s.position.set(-Wd / 2 + (k + 0.5) * Wd / 14, 5.4, 0.75); s.rotation.x = -0.85; f.add(s); }
       laBox(f, Wd - 2.0, 0.12, 0.7, white, 0, 1.1, 0.35);
       const menu = laSignPlane('CONES · CUPS · FLOATS', 3.6, 1.2, { bg: '#1f2937', fg: '#fde68a' }); menu.position.set(-6.8, 3.2, 0.08); f.add(menu);
       g.add(f);
+      laPolRooftopUnits(sh.roof, Wd, D, H + 0.35, { count: 1 });
       // inside: the L-shaped freezer display cases, waffle cone makers, prep area
       const inner = laInteriorGroup(g, sh.F);
       laBox(inner, 13, 1.2, 1.4, white, 0, 0.6, -2.5); laBox(inner, 13, 0.6, 1.4, M.glass, 0, 1.5, -2.5, { shadow: false });
@@ -551,13 +599,14 @@ function laBeachGear(W, fx, z, Wd, D) {
       const sh = laShopShell(W, { id: 'beachGear', name: 'Coastal Beach Gear & Souvenirs', Wd, D, H, x: fx, z, ry: -Math.PI / 2, wall: sand, inner: new THREE.MeshStandardMaterial({ color: 0xfaf3e3, roughness: 0.9 }), floor: new THREE.MeshStandardMaterial({ color: 0xc9b089, roughness: 0.7 }) });
       const g = sh.g, f = new THREE.Group();
       laFrontWall(f, Wd, H, [{ x0: -9.0, x1: 9.0, y0: 0, y1: 5.6 }], sand);
-      const sign = laSignPlane('COASTAL BEACH GEAR', 11.0, 1.2, { bg: '#bae6fd', fg: '#0c4a6e', family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, 7.5, 0.08); f.add(sign);
+      const sign = laPolSignNight(W, 'COASTAL BEACH GEAR', 11.0, 1.2, { bg: '#bae6fd', fg: '#0c4a6e', on: 1.3, day: 0.1, family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, 7.5, 0.08); f.add(sign);
       const sub = laSignPlane('& SOUVENIRS', 4.8, 0.7, { bg: '#bae6fd', fg: '#0c4a6e' }); sub.position.set(0, 6.5, 0.08); f.add(sub);
       laBox(f, Wd - 1.5, 0.25, 2.6, M.white, 0, 5.9, 1.3);
       // racks and bins out front
       const cols = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf472b6];
       [-6.8, 6.8].forEach((x, k) => { laBox(f, 2.4, 1.0, 1.5, new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 }), x, 0.5, 2.0); for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), new THREE.MeshStandardMaterial({ color: cols[(i + k) % 5], roughness: 0.5 })); b.position.set(x - 0.75 + (i % 3) * 0.75, 1.25, 1.7 + Math.floor(i / 3) * 0.6); f.add(b); } });
       g.add(f);
+      laPolRooftopUnits(sh.roof, Wd, D, H + 0.35, { count: 1 });
       const inner = laInteriorGroup(g, sh.F);
       [-4.0, 4.0].forEach(x => { laBox(inner, 1.4, 2.2, 9.5, new THREE.MeshStandardMaterial({ color: 0xd8b98a, roughness: 0.7 }), x, 1.1, -12.5); [-1, 1].forEach(sd => laProducts(inner, x + sd * 0.75, -8.2, x + sd * 0.75, -16.8, 0.55, 2, cols, [0.28, 0.35, 0.28], 0.55)); });
       laClothesRun(inner, -Wd / 2 + 1.0, -5.5, -Wd / 2 + 1.0, -18.5, 2.48, cols.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })));
@@ -587,8 +636,10 @@ function laBeachBikes(W, fx, z, Wd, D) {
       const g = sh.g, f = new THREE.Group();
       laFrontWall(f, Wd, H, [{ x0: -6.0, x1: -1.8, y0: 1.2, y1: 4.8, glass: true }, { x0: 0, x1: 9.0, y0: 0, y1: 5.6 }], grey);
       laBox(f, 9.2, 1.1, 0.6, M.steel, 4.5, 6.2, 0.15);
-      const sign = laSignPlane('SURFSIDE BIKE & SKATE RENTAL', 13.0, 1.2, { bg: '#e0e7ef', fg: '#1e3a5f', family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, 7.6, 0.08); f.add(sign);
+      const sign = laPolSignNight(W, 'SURFSIDE BIKE & SKATE RENTAL', 13.0, 1.2, { bg: '#e0e7ef', fg: '#1e3a5f', on: 1.3, day: 0.1, family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, 7.6, 0.08); f.add(sign);
+      [-1.0, 9.6].forEach(sx => laPolSconce(W, f, sx, 3.8, 0.05));
       g.add(f);
+      laPolRooftopUnits(sh.roof, Wd, D, H + 0.35, { count: 1 });
       // beach cruisers on a rack outside and inside
       const bikes = [];
       for (let i = 0; i < 4; i++) { const b = laCruiser([0x0ea5e9, 0xf97316, 0x10b981, 0xf43f5e][i]); b.position.set(-9.2 + i * 1.1, 0, 2.6); b.rotation.y = Math.PI / 2; f.add(b); bikes.push(b); }

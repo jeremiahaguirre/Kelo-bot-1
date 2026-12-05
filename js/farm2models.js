@@ -66,18 +66,109 @@ function farm2BuildingModel(key) {
         [-1, 1].forEach(s => put('walls', fBox(side, H, 0.1 * U, wallMat, s * (doorW * U / 2 + side / 2), fy + H / 2, D / 2)));
         put('walls', fBox(doorW * U, H - 2.4 * U, 0.1 * U, wallMat, 0, fy + 2.4 * U + (H - 2.4 * U) / 2, D / 2));
         const half = D / 2 + 0.4 * U, slope = half / Math.cos(pitch);
-        [-1, 1].forEach(s => { const r = put('roof', fBox(W + 0.6 * U, 0.12 * U, slope, roofMat, 0, fy + H + Math.tan(pitch) * half / 2, s * half / 2)); r.rotation.x = s * pitch; });
+        [-1, 1].forEach(s => {
+          const r = put('roof', fBox(W + 0.6 * U, 0.12 * U, slope, roofMat, 0, fy + H + Math.tan(pitch) * half / 2, s * half / 2));
+          r.rotation.x = s * pitch;
+          if (key === 'packshed' || key === 'milkhouse') {
+            r.userData.roof = true;
+            if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(r);
+          }
+        });
         const tri = new THREE.Shape([new THREE.Vector2(-D / 2, 0), new THREE.Vector2(D / 2, 0), new THREE.Vector2(0, Math.tan(pitch) * D / 2)]);
         [-1, 1].forEach(s => { const gm = new THREE.Mesh(new THREE.ShapeGeometry(tri), farmMat(wallMat.color.getHex(), { roughness: 0.75, side: THREE.DoubleSide })); gm.rotation.y = Math.PI / 2; gm.position.set(s * W / 2, fy + H, 0); put('roof', gm); });
       };
+      const K = typeof bldKit === 'function' ? bldKit() : null;
+      const addBldGroup = (stage, buildFn) => {
+        const bg = new THREE.Group();
+        bg.position.set(0, fy, 0);
+        buildFn(bg);
+        put(stage, bg);
+      };
       if (key === 'packshed') {
         gable(3.6 * U, farmMat(0x6d8a7a, { roughness: 0.6, metalness: 0.2 }), farmMat(0x3f4347, { roughness: 0.8 }));
-        // the walk-in cooler box, the barrel washer, the packing table with crates
-        put('fit', fBox(3 * U, 2.6 * U, 4 * U, white, -W / 2 + 1.7 * U, fy + 1.3 * U, -D / 2 + 2.2 * U));
-        put('fit', fBox(0.5 * U, 0.4 * U, 0.15 * U, dark, -W / 2 + 1.7 * U, fy + 2.75 * U, -D / 2 + 0.25 * U));
-        put('fit', fCyl(0.5 * U, 0.5 * U, 2.2 * U, 14, stainless, 1.5 * U, fy + 1.0 * U, 0.2 * U, null, 'z'));
-        put('fit', fBox(3.2 * U, 0.08 * U, 1.0 * U, stainless, 1.4 * U, fy + 0.9 * U, -2.2 * U));
-        [[0.4, -2.2], [1.6, -2.2], [2.6, -2.2]].forEach(([x, z]) => put('fit', fBox(0.55 * U, 0.3 * U, 0.4 * U, farmMat(0xa8794a, { roughness: 0.9 }), x * U, fy + 1.1 * U, z * U)));
+        if (K) {
+          addBldGroup('walls', bg => {
+            bldBase(bg, W, D, 3.6 * U, { foundation: false, cornerMat: K.trim });
+            bldEaves(bg, W, D, 3.6 * U, { overhang: 0.25, fascia: K.trim, gutters: false });
+            const sf = bldFace(bg, 'front', W, D);
+            bldWindow(sf, -3.1 * U, 1.8 * U, 1.4 * U, 1.0 * U, { frame: K.trim, glass: K.litGlass });
+            bldWindow(sf, 3.1 * U, 1.8 * U, 1.4 * U, 1.0 * U, { frame: K.trim, glass: K.litGlass });
+            bldLamp(sf, 0, 2.75 * U);
+            [-1, 1].forEach(sd => bldBox(sf, 0.14, 2.4 * U, 0.14, K.darkMetal, sd * 1.25 * U, 1.2 * U, 0.08));
+            bldBox(sf, 2.8 * U, 0.16, 0.16, K.darkMetal, 0, 2.45 * U, 0.09);
+            const ef = bldFace(bg, 'right', W, D);
+            bldWindow(ef, -1.6 * U, 1.8 * U, 1.3 * U, 1.0 * U, { frame: K.trim, glass: K.litGlass });
+            bldWindow(ef, 1.6 * U, 1.8 * U, 1.3 * U, 1.0 * U, { frame: K.trim, glass: K.litGlass });
+            const wf = bldFace(bg, 'left', W, D);
+            bldWindow(wf, 1.8 * U, 1.8 * U, 1.3 * U, 1.0 * U, { frame: K.trim, glass: K.litGlass });
+          });
+        }
+        const crateBrown = farmMat(0xa8794a, { roughness: 0.9 }), crateGreen = farmMat(0x3f7a44, { roughness: 0.75 });
+        const blueMotor = farmMat(0x2563eb, { roughness: 0.45, metalness: 0.4 }), copper = farmMat(0xb87333, { roughness: 0.35, metalness: 0.85 });
+        const screenMat = farmMat(0x0f172a, { roughness: 0.3, emissive: 0x38bdf8, emissiveIntensity: 0.65 });
+        const produceRed = farmMat(0xc0392b, { roughness: 0.7 }), produceOrange = farmMat(0xe67e22, { roughness: 0.7 });
+        // Trench floor drain
+        put('fit', fBox(0.35 * U, 0.03 * U, 6.0 * U, dark, 0.3 * U, fy + 0.02 * U, 0));
+        // Walk-in cooler box with insulated corner trim, cold room door & condensing unit
+        const cx = -W / 2 + 1.7 * U, cz = -D / 2 + 2.2 * U;
+        put('fit', fBox(3 * U, 2.6 * U, 4 * U, white, cx, fy + 1.3 * U, cz));
+        put('fit', fBox(3.08 * U, 0.1 * U, 4.08 * U, steel, cx, fy + 2.62 * U, cz));
+        // Cold room door on east (+x) face of cooler
+        const cdx = cx + 1.52 * U, cdz = cz + 0.4 * U;
+        put('fit', fBox(0.08 * U, 2.1 * U, 1.15 * U, stainless, cdx, fy + 1.05 * U, cdz));
+        put('fit', fBox(0.1 * U, 2.18 * U, 0.08 * U, dark, cdx, fy + 1.09 * U, cdz - 0.6 * U));
+        put('fit', fBox(0.1 * U, 2.18 * U, 0.08 * U, dark, cdx, fy + 1.09 * U, cdz + 0.6 * U));
+        put('fit', fBox(0.12 * U, 0.08 * U, 1.28 * U, dark, cdx, fy + 2.14 * U, cdz));
+        put('fit', fBox(0.08 * U, 0.32 * U, 0.12 * U, dark, cdx + 0.06 * U, fy + 1.05 * U, cdz + 0.42 * U)); // heavy latch
+        if (K) put('fit', fBox(0.06 * U, 0.32 * U, 0.32 * U, K.litGlass, cdx + 0.03 * U, fy + 1.55 * U, cdz)); // frost-proof port window
+        put('fit', fBox(0.06 * U, 0.22 * U, 0.34 * U, screenMat, cdx + 0.03 * U, fy + 1.65 * U, cdz - 0.85 * U)); // digital temp readout
+        // Cooler condensing unit & copper refrigerant lines
+        put('fit', fBox(0.7 * U, 0.48 * U, 0.55 * U, dark, cx, fy + 2.85 * U, -D / 2 + 0.5 * U));
+        put('fit', fCyl(0.18 * U, 0.18 * U, 0.1 * U, 12, steel, cx, fy + 2.85 * U, -D / 2 + 0.8 * U, null, 'x'));
+        put('fit', fRod([cx + 0.35 * U, fy + 2.85 * U, -D / 2 + 0.5 * U], [cx + 0.35 * U, fy + 2.6 * U, cz], 0.03 * U, copper));
+        // Vegetable barrel washer on A-frame cradle with 2 hp drive motor & overhead spray bar
+        const wx = 1.6 * U, wz = 0.6 * U;
+        put('fit', fCyl(0.5 * U, 0.5 * U, 2.2 * U, 14, stainless, wx, fy + 1.0 * U, wz, null, 'z'));
+        [-0.9, 0.9].forEach(dx => [-0.45, 0.45].forEach(dz => put('fit', fRod([wx + dx * U, fy, wz + dz * U], [wx + dx * U, fy + 0.85 * U, wz + dz * 0.6 * U], 0.04 * U, steel))));
+        put('fit', fCyl(0.18 * U, 0.18 * U, 0.4 * U, 10, blueMotor, wx - 1.25 * U, fy + 1.0 * U, wz, null, 'z'));
+        put('fit', fRod([wx - 1.1 * U, fy + 1.65 * U, wz], [wx + 1.1 * U, fy + 1.65 * U, wz], 0.03 * U, stainless));
+        // Stainless triple sink & pre-rinse spray arm along east wall
+        const sx = W / 2 - 0.85 * U, sz = 1.4 * U;
+        put('fit', fBox(0.85 * U, 0.35 * U, 2.4 * U, stainless, sx, fy + 0.75 * U, sz));
+        put('fit', fBox(0.08 * U, 0.35 * U, 2.4 * U, stainless, sx + 0.38 * U, fy + 1.05 * U, sz));
+        [-1.05, 1.05].forEach(dz => [-0.35, 0.35].forEach(dx => put('fit', fCyl(0.03 * U, 0.03 * U, 0.6 * U, 8, stainless, sx + dx * U, fy + 0.3 * U, sz + dz * U))));
+        put('fit', fRod([sx + 0.35 * U, fy + 0.95 * U, sz], [sx + 0.15 * U, fy + 1.55 * U, sz], 0.025 * U, stainless));
+        // Grading / packing table + 4 m roller conveyor + bench scale
+        const px = 1.2 * U, pz = -2.3 * U;
+        put('fit', fBox(2.6 * U, 0.08 * U, 1.05 * U, stainless, px - 0.7 * U, fy + 0.9 * U, pz));
+        put('fit', fBox(2.4 * U, 0.05 * U, 0.85 * U, steel, px - 0.7 * U, fy + 0.32 * U, pz));
+        [-1.85, 0.45].forEach(dx => [-0.42, 0.42].forEach(dz => put('fit', fCyl(0.035 * U, 0.035 * U, 0.9 * U, 8, stainless, px + dx * U, fy + 0.45 * U, pz + dz * U))));
+        // 4 m roller conveyor extending east from the grading table
+        const rcx = px + 2.0 * U;
+        [-0.38, 0.38].forEach(dz => put('fit', fBox(2.8 * U, 0.12 * U, 0.06 * U, steel, rcx, fy + 0.86 * U, pz + dz * U)));
+        for (let rx = -1.2; rx <= 1.21; rx += 0.24) {
+          put('fit', fCyl(0.035 * U, 0.035 * U, 0.7 * U, 8, stainless, rcx + rx * U, fy + 0.88 * U, pz, null, 'x'));
+        }
+        [rcx - 1.2 * U, rcx + 1.2 * U].forEach(lx => [-0.36, 0.36].forEach(dz => put('fit', fCyl(0.03 * U, 0.03 * U, 0.82 * U, 8, steel, lx, fy + 0.41 * U, pz + dz * U))));
+        // Bench scale (60 kg, legal for trade) on the grading table
+        const scx = px - 1.65 * U;
+        put('fit', fBox(0.45 * U, 0.08 * U, 0.45 * U, stainless, scx, fy + 0.98 * U, pz));
+        put('fit', fCyl(0.025 * U, 0.025 * U, 0.48 * U, 8, stainless, scx, fy + 1.22 * U, pz - 0.2 * U));
+        put('fit', fBox(0.28 * U, 0.18 * U, 0.08 * U, screenMat, scx, fy + 1.48 * U, pz - 0.2 * U));
+        // Stacked harvest crates & wooden pallet near cooler door + crates on table/conveyor
+        put('fit', fBox(1.2 * U, 0.12 * U, 1.0 * U, crateBrown, -0.4 * U, fy + 0.06 * U, -D / 2 + 1.1 * U));
+        [[-0.65, -D / 2 + 1.1, 0.12, crateBrown], [-0.15, -D / 2 + 1.1, 0.12, crateGreen], [-0.65, -D / 2 + 1.1, 0.44, crateGreen],
+         [0.8, -2.3, 0.94, crateBrown], [1.6, -2.3, 0.94, crateGreen], [2.7, -2.3, 0.92, crateBrown]].forEach(([x, z, y, cm], ci) => {
+          put('fit', fBox(0.55 * U, 0.3 * U, 0.4 * U, cm, x * U, fy + (y + 0.15) * U, z * U));
+          put('fit', fBox(0.42 * U, 0.12 * U, 0.3 * U, ci % 2 ? produceRed : produceOrange, x * U, fy + (y + 0.28) * U, z * U));
+        });
+        // Interior overhead LED shop lights (glow warm at dusk)
+        if (K) {
+          [-1.5 * U, 2.0 * U].forEach(lx => {
+            put('fit', fBox(1.8 * U, 0.06 * U, 0.26 * U, dark, lx, fy + 3.25 * U, 0));
+            put('fit', fBox(1.65 * U, 0.04 * U, 0.18 * U, K.bulb, lx, fy + 3.21 * U, 0));
+          });
+        }
         put('fit', fBox(1.3 * U, 0.3 * U, 0.06 * U, farmMat(0x2e5d3a, { roughness: 0.6 }), 0, fy + 3.0 * U, D / 2 + 0.12 * U));
         if (typeof makeSignMesh === 'function') {
           const sign = makeSignMesh('PACKING SHED', { bg: '#2e5d3a', fg: '#f8fafc', width: 1.24 * U, height: 0.26 * U });
@@ -108,13 +199,67 @@ function farm2BuildingModel(key) {
         put('fit', fRod([W / 2 - 0.5 * U, 0.3, D / 2 + 0.1 * U], [W / 2 + 0.3 * U, 0.02, D / 2 + 1.0 * U], 0.12 * U, wood));
       } else if (key === 'milkhouse') {
         gable(3.4 * U, white, farmMat(0x3f4347, { roughness: 0.8 }), 0.35, 2.0);
-        // the robot box with its arm, the bulk tank, the pasteurizer and the bottle filler
-        put('fit', fBox(2.8 * U, 1.8 * U, 1.2 * U, farmMat(0x9aa4ab, { metalness: 0.5, roughness: 0.35 }), -W / 2 + 1.8 * U, fy + 0.9 * U, 0.6 * U));
-        put('fit', fBox(0.9 * U, 0.5 * U, 0.6 * U, farmMat(0xe25c2a, { roughness: 0.5 }), -W / 2 + 1.6 * U, fy + 0.5 * U, 1.4 * U));
-        const tank = put('fit', fCyl(0.8 * U, 0.8 * U, 2.4 * U, 18, stainless, 1.2 * U, fy + 1.1 * U, -1.6 * U, null, 'z'));
+        if (K) {
+          addBldGroup('walls', bg => {
+            bldBase(bg, W, D, 3.4 * U, { foundation: false, cornerMat: K.darkTrim });
+            bldEaves(bg, W, D, 3.4 * U, { overhang: 0.25, fascia: K.darkTrim, gutters: false });
+            const sf = bldFace(bg, 'front', W, D);
+            bldWindow(sf, -2.4 * U, 1.7 * U, 1.2 * U, 0.95 * U, { frame: K.darkTrim, glass: K.litGlass });
+            bldWindow(sf, 2.4 * U, 1.7 * U, 1.2 * U, 0.95 * U, { frame: K.darkTrim, glass: K.litGlass });
+            bldLamp(sf, 0, 2.75 * U);
+            [-1, 1].forEach(sd => bldBox(sf, 0.12, 2.4 * U, 0.12, K.darkTrim, sd * 1.06 * U, 1.2 * U, 0.07));
+            bldBox(sf, 2.24 * U, 0.14, 0.14, K.darkTrim, 0, 2.45 * U, 0.08);
+            const ef = bldFace(bg, 'right', W, D);
+            bldWindow(ef, 0, 1.7 * U, 1.5 * U, 0.95 * U, { frame: K.darkTrim, glass: K.litGlass });
+            const wf = bldFace(bg, 'left', W, D);
+            bldWindow(wf, 0, 1.7 * U, 1.5 * U, 0.95 * U, { frame: K.darkTrim, glass: K.litGlass });
+          });
+        }
+        const robotGrey = farmMat(0x9aa4ab, { metalness: 0.5, roughness: 0.35 }), robotOrange = farmMat(0xe25c2a, { roughness: 0.5 });
+        const screenMat = farmMat(0x0f172a, { roughness: 0.3, emissive: 0x38bdf8, emissiveIntensity: 0.65 });
+        const blueTank = farmMat(0x2b6cb0, { roughness: 0.4 });
+        // Floor drain grate in center
+        put('fit', fBox(0.5 * U, 0.03 * U, 0.5 * U, dark, 0, fy + 0.02 * U, 0.2 * U));
+        // Voluntary milking robot: stall frame, ID arch, articulated arm & control cabinet
+        const rx = -W / 2 + 1.8 * U, rz = 0.6 * U;
+        put('fit', fBox(2.8 * U, 1.8 * U, 1.2 * U, robotGrey, rx, fy + 0.9 * U, rz));
+        put('fit', fBox(0.9 * U, 0.5 * U, 0.6 * U, robotOrange, rx - 0.2 * U, fy + 0.5 * U, rz + 0.8 * U));
+        put('fit', fRod([rx + 0.2 * U, fy + 0.55 * U, rz + 0.8 * U], [rx + 0.8 * U, fy + 0.72 * U, rz + 0.55 * U], 0.05 * U, stainless));
+        put('fit', fBox(0.45 * U, 0.55 * U, 0.12 * U, screenMat, rx - 1.1 * U, fy + 1.35 * U, rz + 0.64 * U));
+        // 1000 L cooled bulk milk tank: legs, manway, agitator motor, temp controller & chiller unit
+        const tx = 1.2 * U, tz = -1.6 * U;
+        const tank = put('fit', fCyl(0.8 * U, 0.8 * U, 2.4 * U, 18, stainless, tx, fy + 1.15 * U, tz, null, 'z'));
         tank.userData.tank = true;
+        [-0.85, 0.85].forEach(dx => [-0.45, 0.45].forEach(dz => put('fit', fCyl(0.05 * U, 0.05 * U, 0.5 * U, 8, stainless, tx + dx * U, fy + 0.25 * U, tz + dz * U))));
+        put('fit', fCyl(0.28 * U, 0.28 * U, 0.15 * U, 12, stainless, tx - 0.55 * U, fy + 2.0 * U, tz)); // manway lid
+        put('fit', fCyl(0.16 * U, 0.16 * U, 0.35 * U, 10, blueTank, tx + 0.45 * U, fy + 2.1 * U, tz)); // agitator motor
+        put('fit', fBox(0.32 * U, 0.4 * U, 0.16 * U, screenMat, tx - 1.25 * U, fy + 1.3 * U, tz + 0.35 * U)); // tank temp gauge
+        put('fit', fBox(0.8 * U, 0.55 * U, 0.55 * U, dark, tx + 1.5 * U, fy + 0.3 * U, tz - 0.6 * U)); // chiller unit
+        // Stainless milk & CIP piping connecting robot -> bulk tank -> pasteurizer -> bottle filler
+        put('fit', fRod([rx + 0.6 * U, fy + 2.2 * U, rz], [tx - 0.8 * U, fy + 2.2 * U, tz], 0.04 * U, stainless));
+        put('fit', fRod([tx - 0.8 * U, fy + 2.2 * U, tz], [tx - 0.8 * U, fy + 1.95 * U, tz], 0.04 * U, stainless));
+        put('fit', fRod([tx + 0.8 * U, fy + 1.1 * U, tz], [2.4 * U, fy + 1.1 * U, 1.2 * U], 0.035 * U, stainless));
+        // 100 L batch pasteurizer & bottle filler + milk bottle crate
         put('fit', fCyl(0.45 * U, 0.45 * U, 1.0 * U, 14, stainless, 2.4 * U, fy + 0.7 * U, 1.2 * U));
+        put('fit', fCyl(0.12 * U, 0.12 * U, 0.28 * U, 10, blueTank, 2.4 * U, fy + 1.34 * U, 1.2 * U));
         put('fit', fBox(1.2 * U, 0.9 * U, 0.6 * U, stainless, 0.4 * U, fy + 0.45 * U, 2.5 * U));
+        put('fit', fBox(0.8 * U, 0.12 * U, 0.22 * U, stainless, 0.4 * U, fy + 1.35 * U, 2.5 * U)); // filler manifold
+        [-0.25, -0.08, 0.08, 0.25].forEach(dx => put('fit', fCyl(0.035 * U, 0.035 * U, 0.28 * U, 8, white, (0.4 + dx) * U, fy + 1.04 * U, 2.5 * U)));
+        put('fit', fBox(0.45 * U, 0.28 * U, 0.35 * U, blueTank, 1.35 * U, fy + 0.14 * U, 2.5 * U)); // milk bottle crate
+        // Stainless double wash sink & 180 L hot-water tank along the north wall
+        const wsx = -0.8 * U, wsz = -D / 2 + 0.55 * U;
+        put('fit', fBox(1.5 * U, 0.32 * U, 0.75 * U, stainless, wsx, fy + 0.76 * U, wsz));
+        put('fit', fBox(1.5 * U, 0.3 * U, 0.06 * U, stainless, wsx, fy + 1.05 * U, wsz - 0.34 * U));
+        [-0.65, 0.65].forEach(dx => [-0.28, 0.28].forEach(dz => put('fit', fCyl(0.03 * U, 0.03 * U, 0.6 * U, 8, stainless, wsx + dx * U, fy + 0.3 * U, wsz + dz * U))));
+        put('fit', fCyl(0.35 * U, 0.35 * U, 1.45 * U, 14, white, -2.5 * U, fy + 0.73 * U, -D / 2 + 0.75 * U)); // 180 L hot-water tank
+        put('fit', fRod([-2.5 * U, fy + 1.5 * U, -D / 2 + 0.75 * U], [wsx, fy + 1.3 * U, wsz - 0.2 * U], 0.03 * U, stainless));
+        // Interior overhead dairy LED lights (glow warm at dusk)
+        if (K) {
+          [-1.3 * U, 1.3 * U].forEach(lx => {
+            put('fit', fBox(1.5 * U, 0.06 * U, 0.24 * U, dark, lx, fy + 3.05 * U, 0));
+            put('fit', fBox(1.35 * U, 0.04 * U, 0.16 * U, K.bulb, lx, fy + 3.01 * U, 0));
+          });
+        }
         put('fit', fBox(1.6 * U, 0.35 * U, 0.06 * U, farmMat(0x2b4f7a, { roughness: 0.6 }), 0, fy + 3.0 * U, D / 2 + 0.12 * U));
         if (typeof makeSignMesh === 'function') {
           const sign = makeSignMesh('MILK HOUSE', { bg: '#2b4f7a', fg: '#f8fafc', width: 1.54 * U, height: 0.31 * U });

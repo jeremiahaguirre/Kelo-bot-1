@@ -34,11 +34,18 @@ function laBuildTraffic(W) {
       const g = new THREE.Group(); g.name = 'la-traffic';
       const cols = [0xdc2626, 0x2563eb, 0xf8fafc, 0x111827, 0x16a34a, 0xf59e0b, 0x6b7280, 0x7c3aed, 0x0ea5e9];
       const cars = [];
+      const headMat = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xfff3c4, on: 2.2, day: 0.15 });
+      const tailMat = laPolNightMat(W, { color: 0x450a0a, emissive: 0xff2020, on: 2.0, day: 0.2 });
+      const headGeo = new THREE.BoxGeometry(0.08, 0.22, 0.48), tailGeo = new THREE.BoxGeometry(0.08, 0.2, 0.44);
       LA_TRAFFIC_LOOPS.forEach((loop, li) => {
         const path = laTrafficPath(loop);
         const count = level === 'fast' ? Math.ceil(loop.cars / 2) : loop.cars;
         for (let i = 0; i < count; i++) {
           const m = laCarModel(cols[(li * 3 + i) % cols.length]);
+          [-0.9, 0.9].forEach(lz => {
+            const hl = new THREE.Mesh(headGeo, headMat); hl.position.set(3.62, 1.2, lz); m.add(hl);
+            const tl = new THREE.Mesh(tailGeo, tailMat); tl.position.set(-3.62, 1.18, lz); m.add(tl);
+          });
           m.scale.setScalar(0.85);
           g.add(m);
           cars.push({ m, path, loop: li, s: path.len * i / count, v: 0, max: 7 + (i % 3), len: 7.2 * 0.85 });

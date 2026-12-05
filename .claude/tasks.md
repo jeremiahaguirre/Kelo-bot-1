@@ -1,6 +1,10 @@
 # Open tasks (keep this list current)
 
-## API-backed inner life and character development (branch `agent/inner-life`) — IMPLEMENTED, VALIDATION OPEN
+## Current Status on `main` (PRs #4–#12 merged)
+- **Merged & verified:** `agent/loading-validation` (PR #4), `agent/inner-life` (PR #5 + Chrome integration test), `agent/vehicles2` (PR #6 + excavator swing PR #10 + roller/paver/quarry/maint fixes), `agent/la` (PR #7 + real-scale migration), `exploreFitToPanel` `ResizeObserver` (PR #8), lazy valley near-LOD build (PR #9, 4/117 near tiles at startup), farm soil aliasing + storehouse multi-item put-away + `maintenance.js` `tires`/`tracks`/`brakes`/`body` + `plantLoopWaypoints` (PR #11), and quarry `driveVehicle` + save-key splitting (`kelo1_brain_v4_world`, `kelo1_brain_v4_creations`) + roller/paver animations (PR #12).
+- **Remaining open:** upgrade non-heavy vehicles (`gearmodels.js`) and farm implements (hitch/PTO/header) to `heavykit`/`cabdetail`; interactive LA walkthrough; `WORLD_*` bounds; real GPU/phone/Windows `v1.1.0` release verification.
+
+## API-backed inner life and character development (branch `agent/inner-life`) — MERGED (PR #5) & CHROME-TESTED
 - Owner requirement (2026-12-03): build Kelo's persistent identity, emotional model, personality development, relationships, autobiographical memory, self-reflection, motivation and Brain dashboard; **leave the offline/procedural brain as-is**.
 - Built on the branch: `js/innerlife.js` (persistent identity/values, traits with slow capped drift, emotional appraisal and recovery, drives, bounded episodes/milestones, relationships, self-narrative, self-model strengths/growth areas, reflection, prompt context and Brain dashboard); loaded after `memory.js` in `index.html`.
 - Integrated API path: `callLLMJSON` appends inner-life context only when a provider key exists and offline mode is not selected; provider success sets a session flag. `generateLLMDecision` marks API-backed decisions, asks for a strictly bounded `innerLifeUpdate`, and `applyDecision` applies it only when marked. `recordVisitorMemory` updates relationships. `outcomes.js` contributes real success/failure events.

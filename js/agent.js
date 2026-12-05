@@ -1517,12 +1517,16 @@ const TRANSIENT_STATE_KEYS = new Set(['riding', 'ridingSpeed', 'ridingMode', 'is
 // the shapes the AI drew for items, and his shop's listing pictures. (Older saves had them all in
 // the main key; loadPersistentBrainState reads either.)
 const BRAIN_PARTS = [
-  { key: 'kelo1_brain_v4_lore', fields: ['vocabulary', 'itemLookups', 'aiLearned'] },
+  { key: 'kelo1_brain_v4_lore', fields: ['vocabulary', 'itemLookups', 'aiLearned', 'itemPurposes'] },
   { key: 'kelo1_brain_v4_designs', fields: ['itemDesigns'] },
   // his paintings' pictures (js/paintstudio.js): a JPEG and a thumbnail each
   { key: 'kelo1_brain_v4_paintings', fields: ['paintingImages'] },
   // photos he liked at the NetNode cafe (js/photobrowse.js): small thumbnails and their credits, capped
-  { key: 'kelo1_brain_v4_photos', fields: ['photoFavourites'] }
+  { key: 'kelo1_brain_v4_photos', fields: ['photoFavourites'] },
+  // valley edits and multi-step projects (unbounded / rarely-changing)
+  { key: 'kelo1_brain_v4_world', fields: ['worldEdits', 'projects', 'buildProjects'] },
+  // creations, custom shapes and Museum murals
+  { key: 'kelo1_brain_v4_creations', fields: ['inventedCreations', 'shapeLibrary', 'murals'] }
 ];
 const BRAIN_PICTURES_KEY = 'kelo1_brain_v4_shop_pictures';
 const brainWritten = {};   // storage key -> what was last written there (nothing is rewritten unchanged)
@@ -1537,7 +1541,7 @@ function brainPartSignature(fields) {
         if (Array.isArray(v)) return `${v.length}:${JSON.stringify(v[0] || '').length}:${JSON.stringify(v[v.length - 1] || '').length}`;
         if (v && typeof v === 'object') {
           const keys = Object.keys(v);
-          let newest = 0;
+          let newest = Number(v.updatedAt) || 0;
           keys.forEach(k => { const at = v[k] && v[k].at; if (at > newest) newest = at; });
           return `${keys.length}:${newest}`;
         }

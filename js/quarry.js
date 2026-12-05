@@ -272,10 +272,14 @@ async function quarryRunPlan(t) {
           agendaStep(t.id, 3, ''); return true;
         }
         if (key === 'strip') {
-          const ex = quarryMachine(QUARRY_EXCAVATOR_RE);
-          if (ex && typeof farmBoard === 'function') { await farmBoard(ex); await farmGo({ x: QUARRY_MOUTH.x - 14, z: QUARRY_MOUTH.z - 14 }, 300000); }
+          const ex = quarryMachine(QUARRY_EXCAVATOR_RE), spot = { x: QUARRY_MOUTH.x - 14, z: QUARRY_MOUTH.z - 14 };
+          if (ex && typeof driveVehicle === 'function') {
+            if ((await driveVehicle(ex, spot, 'Driving the excavator to strip the topsoil')) === false) return 'broken';
+          } else if (ex && typeof farmBoard === 'function') {
+            await farmBoard(ex); await farmGo(spot, 300000);
+          }
           await new Promise(r => setTimeout(r, 12000));
-          if (ex && typeof farmUnboard === 'function') farmUnboard(ex);
+          if (ex && typeof driveVehicle !== 'function' && typeof farmUnboard === 'function') farmUnboard(ex);
           Q.stage = Math.max(Q.stage, 2); quarryRefresh();
           quarryNote('Stripped the topsoil', '🚜', 'With the excavator I stripped the topsoil and the loose rubble off the rock and piled it at the edge of the yard, to put back when the quarry is done.');
           agendaStep(t.id, 4, ''); return true;
@@ -319,8 +323,19 @@ async function quarryShift() {
       await new Promise(r => setTimeout(r, 4000));
       // 3. load the shot rock with the excavator, 4. haul it to the crusher in the dump truck
       const ex = quarryMachine(QUARRY_EXCAVATOR_RE), tr = quarryMachine(QUARRY_TRUCK_RE);
-      if (ex && typeof farmBoard === 'function') { await farmBoard(ex); await farmGo({ x: face.x + 4, z: face.z + 4 }, 300000); await new Promise(r => setTimeout(r, 8000)); farmUnboard(ex); }
-      if (tr && typeof farmBoard === 'function') { await farmBoard(tr); await farmGo({ x: S.crusher.x - 8, z: S.crusher.z }, 300000); await new Promise(r => setTimeout(r, 3000)); farmUnboard(tr); }
+      const faceSpot = { x: face.x + 4, z: face.z + 4 }, crushSpot = { x: S.crusher.x - 8, z: S.crusher.z };
+      if (ex && typeof driveVehicle === 'function') {
+        if ((await driveVehicle(ex, faceSpot, 'Driving the excavator to load the shot rock')) === false) return 'broken';
+        await new Promise(r => setTimeout(r, 8000));
+      } else if (ex && typeof farmBoard === 'function') {
+        await farmBoard(ex); await farmGo(faceSpot, 300000); await new Promise(r => setTimeout(r, 8000)); farmUnboard(ex);
+      }
+      if (tr && typeof driveVehicle === 'function') {
+        if ((await driveVehicle(tr, crushSpot, 'Hauling the shot rock to the crusher')) === false) return 'broken';
+        await new Promise(r => setTimeout(r, 3000));
+      } else if (tr && typeof farmBoard === 'function') {
+        await farmBoard(tr); await farmGo(crushSpot, 300000); await new Promise(r => setTimeout(r, 3000)); farmUnboard(tr);
+      }
       // 5. crush and screen it
       await quarryWorkAt({ x: S.crusher.x + 4, z: S.crusher.z + 6 }, 8000, 'working', 'Crushing and screening');
       const made = {};

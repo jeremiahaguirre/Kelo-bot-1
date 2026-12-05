@@ -229,7 +229,7 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.drain) {
 
 // --- The dump truck tips its load ----------------------------------------------------------------------
 // Raise the box, slide the load out over the tailgate, make a pile behind the truck, lower the box
-async function truckTip(v, vol = 2.2) {
+async function truckTip(v, vol = 2.2, opts = {}) {
       const m = vehicleMeshes[v && v.id], u = m && m.userData;
       if (!u || !u.bed) return false;
       const load = u.loadMesh, start = load ? load.position.clone() : null;
@@ -245,13 +245,18 @@ async function truckTip(v, vol = 2.2) {
       }
       m.updateMatrixWorld(true);
       const a = m.rotation.y, back = { x: m.position.x - Math.cos(a) * 4.0 * HV_U, z: m.position.z + Math.sin(a) * 4.0 * HV_U };
-      earthPile(back.x, back.z, vol, 2.2);
-      earthFlush(true);
+      if (!opts.noPile) {
+        earthPile(back.x, back.z, vol, 2.2);
+        earthFlush(true);
+      }
       if (load) { load.visible = false; load.position.copy(start); load.scale.set(1.85 * HV_U, 0.62 * HV_U, 1.12 * HV_U); }
       await earthWait(700);
       u.bed.rotation.z = 0;
       return back;
     }
 if (typeof rwTipTruck === 'function') {
-  rwTipTruck = async function (v) { return truckTip(v, 1.6); };
+  rwTipTruck = async function (v) {
+    const paving = /pave|hot mix|asphalt/i.test(state.moodTitle || '');
+    return truckTip(v, 1.6, { noPile: paving });
+  };
 }

@@ -206,7 +206,10 @@
         <header class="talk-head">
           <span class="talk-avatar talk-avatar-kelo" aria-hidden="true"><span class="talk-face"><i></i><i></i></span></span>
           <div class="min-w-0 flex-1">
-            <h2 id="talkTitle" class="text-sm font-bold text-white leading-tight">Kelo-1</h2>
+            <div class="flex items-center gap-2">
+              <h2 id="talkTitle" class="text-sm font-bold text-white leading-tight">Kelo-1</h2>
+              <span id="talkPresencePill" class="talk-presence-pill">Free</span>
+            </div>
             <p id="talkStatus" class="text-2xs text-slate-300 truncate">Just woke up</p>
             <p id="changedLatelyText" class="text-2xs text-slate-500 truncate">Kelo-1 just woke up for the very first time.</p>
           </div>
@@ -286,7 +289,7 @@
               <input id="imageUploadInput" type="file" accept="image/*" class="hidden" tabindex="-1" aria-hidden="true">
             </div>
             <label for="chatInput" class="sr-only">Message to Kelo-1</label>
-            <textarea id="chatInput" rows="1" maxlength="500" placeholder="Message Kelo-1…" class="talk-input" aria-describedby="talkHint talkCount" enterkeyhint="send"></textarea>
+            <textarea id="chatInput" rows="1" maxlength="500" placeholder="Message Kelo-1 or ask him to do something…" class="talk-input" aria-describedby="talkHint talkCount" enterkeyhint="send"></textarea>
             <button type="submit" id="talkSendBtn" class="talk-round-btn talk-send" aria-label="Send" disabled>
               <svg class="talk-send-icon" aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M3.5 10l13-6-5 13-2-5.5z" fill="currentColor"/></svg>
               <span class="talk-spinner" aria-hidden="true"></span>

@@ -382,6 +382,15 @@ function renderTalkTab() {
         const el = talkEl('talkStatus');
         if (el) { el.textContent = status; el.title = status; }
       }
+      const pill = talkEl('talkPresencePill');
+      if (pill) {
+        const inLA = typeof laIsAway === 'function' && laIsAway();
+        const free = typeof keloIsFree === 'function' ? keloIsFree() : !(state.isBusy || state.isBuilding || state.isPracticing);
+        const pState = state.isSleeping ? 'sleep' : (inLA ? 'la' : (free ? 'free' : 'busy'));
+        const pLabel = state.isSleeping ? 'Sleeping' : (inLA ? 'In LA' : (free ? 'Free' : 'Busy'));
+        if (pill.textContent !== pLabel) pill.textContent = pLabel;
+        if (pill.getAttribute('data-state') !== pState) pill.setAttribute('data-state', pState);
+      }
 
       const { typing, holdFrom } = talkThinkState();
       const visible = log.slice(0, holdFrom);
@@ -456,6 +465,11 @@ function talkSuggestionList() {
       const has = kind => typeof skillCandidates === 'function' && skillCandidates().some(c => c.kind === kind || (kind === 'telescope' && c.telescope));
       if (state.isSleeping) return ['Sleep well, Kelo-1', 'What are you dreaming about?'];
       const list = fresh ? ['Hi Kelo-1! 👋', 'What are you doing?'] : ['What are you doing?'];
+      if (Array.isArray(state.mailbox) && state.mailbox.length) list.push('Check your mail');
+      if (typeof keloUndiscoveredPlaces === 'function' && keloUndiscoveredPlaces().length) list.push('Explore the valley');
+      if (state.vorders && Array.isArray(state.vorders.open) && state.vorders.open.length) list.push('Check digital orders');
+      if (Array.isArray(state.unstoredItems) && state.unstoredItems.length) list.push('Put your things away');
+      if (typeof laUnlocked === 'function' && laUnlocked() && !(typeof laIsAway === 'function' && laIsAway())) list.push('Take a trip to LA');
       if (has('air')) list.push('Try flying your helicopter');
       list.push('Paint me something', 'How are you feeling?');
       if (has('balloon')) list.push('Take your balloon up');

@@ -1,6 +1,6 @@
 # Open tasks (keep this list current)
 
-## Current Status on `main` (PRs #4–#37 merged, HEAD `eaa0ea9`+)
+## Current Status on `main` (PRs #4–#40 merged, HEAD `8aababa`+)
 - **Merged & verified (`npm test` 58/58 across 12 suites, `node --check`, `build:site`, `build:web`):**
   - **PRs #4–#13 & Batch 4:** `agent/loading-validation`, `agent/inner-life`, `agent/vehicles2`, `agent/la`, `exploreFitToPanel` `ResizeObserver`, lazy valley near-LOD build, farm/storehouse/maintenance/quarry fixes, `npm test` suite, virtual orders (`js/orders.js`), contextual world SFX (`js/worldsfx.js`), follow-cam & jump (`js/followcam.js`), site interiors, LA districts night-lighting, companion free-roam (`js/companions.js`).
   - **PRs #14–#30:** Weather system fixes across Valley & LA, discovery-first mechanics (`js/discovery.js`), Talk tab interaction & action improvements (`js/talk.js`), LA Coast / Pier rides / EyeCam / skyscrapers & office jobs (`js/lacoast.js`, `js/ladowntown.js`, `js/eyecam.js`), world graphics & browser perf polish.
@@ -10,6 +10,8 @@
   - **PR #35 (`fix/la-chat-lazyload`):** Audited LA expansion integration; updated `js/conversation.js` to await `ensureLaLoaded()` on LA/Hollywood/Pier/office chat commands.
   - **PR #36 (`feat/self-coding-upgrades`):** Self-coded upgrades in `js/upgrades.js` always install and build into `state.worldUpgrades` immediately instead of stalling on missing Post Office items; expanded `UPGRADE_TEMPLATES` to 12 blueprints, raised `MAX_WORLD_UPGRADES` to 24, added Brain-tab trigger button & chat command.
   - **PR #37 (`feat/swimming-physics-graphics`):** Smooth depth-based buoyancy (`keloSwimState` in `js/pastimes.js`), `KELO_SWIM_GAIT` water drag (`js/motion.js`), `keloSwimPose` freestyle/sculling/back-float animations (`js/animations.js`), leg-IK skip while swimming (`js/kelo-ik.js`), and dual surface wake ripples.
+  - **PR #38 & #39 (`docs/claude-handoff-sync`, `perf/animation-graphics-polish`):** Synced handoff docs; pre-allocated `THREE.Color` temporaries in `js/weather.js`, kept EyeCam horizon level while swimming + reused `_eyeFwd` in `js/eyecam.js`, and skipped idle SSR pass in `js/look.js` when `LOOK.water.strength` is `0`.
+  - **PR #40 (`feat/vehicle-aircraft-physics`):** Enabled 2-wheeler front-wheel steering, added boat turn heel, and added helicopter forward pitch/flare/bank + hot-air balloon wind sway in `js/vehicles.js`.
 - **Remaining open (infra/QA/next ideas):**
   - Live browser/mobile E2E visual QA (menu `< 640px`, LA pier/office, skating, swimming, fishing) and packaged Windows Electron `v1.1.0` updater smoke test.
   - Optional further code-splitting of large Valley subsystems (`farm2*`, `heavykit`/`heavymodels`, `roadworks`/`quarry`) to shrink initial `3.56 MB` `js/kelo.<hash>.js` bundle on mobile.

@@ -251,6 +251,9 @@ function parseChatActionRequest(message) {
           }
         };
       }
+      if (/\b(self[- ]?cod|code (an? )?(upgrade|something)|upgrade (your|the) world)\b/.test(s) && typeof codeAnUpgrade === 'function') {
+        return { label: 'Coding a world upgrade', reply: 'Heading to NetNode to code a new upgrade for my world!', run: () => codeAnUpgrade('Asked in Chat') };
+      }
       if (/\b(go to (bed|sleep)|take a nap|get some rest)\b/.test(s) && typeof goToBed === 'function') {
         return { label: 'Heading to bed', reply: 'Okay, I could use some rest. Goodnight!', run: () => goToBed() };
       }

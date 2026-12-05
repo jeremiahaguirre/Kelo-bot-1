@@ -18,7 +18,7 @@
 // view the code, switch any upgrade off, or remove it, from the Brain tab.
 
 const UPGRADE_DSL_VERSION = 1;
-const MAX_WORLD_UPGRADES = 16;
+const MAX_WORLD_UPGRADES = 24;
 const MAX_UPGRADE_JSON = 9000;
 const MAX_UPGRADE_PARTICLES = 200;
 const MAX_UPGRADE_POINT_LIGHTS = 6;   // across all upgrades: each point light costs every material
@@ -803,6 +803,73 @@ const UPGRADE_TEMPLATES = [
     effects: [{ type: 'fireflies', count: 30, spread: 3, y: 0.3 }],
     behaviours: [{ when: 'night', do: 'glow', target: 'bloom' }, { when: 'rain', do: 'lower', target: 'bloom', amount: 0.1 }],
     routine: { name: 'Morning garden rounds', when: 'morning', steps: [{ do: 'walk', to: 'this' }, { do: 'waterPlants' }, { do: 'say', text: 'Good morning, flowers.' }, { do: 'visit', to: 'museum' }] }
+  }) },
+  { key: 'weather_vane', score: () => 1.2 + upgradeInterest(/wind|weather|rain|storm|sky|copper/), build: () => ({
+    dsl: 1, name: 'Copper Weather Vane', kind: 'structure', about: 'A tall copper weather vane with a spinning pointer and wind chimes.',
+    place: { near: 'workshop' },
+    parts: [
+      { shape: 'cylinder', name: 'plinth', y: 0.35, sx: 0.85, sy: 0.7, sz: 0.85, color: '#94a3b8', roughness: 0.9, metalness: 0.1 },
+      { shape: 'cylinder', name: 'mast', y: 1.55, sx: 0.12, sy: 1.8, sz: 0.12, color: '#334155', roughness: 0.4, metalness: 0.85 },
+      { shape: 'box', name: 'arms', y: 2.3, sx: 0.9, sy: 0.05, sz: 0.05, color: '#cbd5e1', roughness: 0.3, metalness: 0.9 },
+      { shape: 'box', name: 'arms2', y: 2.3, sx: 0.05, sy: 0.05, sz: 0.9, color: '#cbd5e1', roughness: 0.3, metalness: 0.9 },
+      { shape: 'cone', name: 'vane', y: 2.52, z: 0.12, rx: 1.57, sx: 0.18, sy: 0.55, sz: 0.12, color: '#d97706', roughness: 0.25, metalness: 0.88 }
+    ],
+    effects: [{ type: 'chimes', count: 6, x: 0, y: 2.1, color: '#f59e0b' }],
+    behaviours: [{ when: 'near', do: 'spin', target: 'vane', speed: 1.2 }, { when: 'rain', do: 'spin', target: 'vane', speed: 2.2 }, { when: 'near', do: 'sound', sound: 'chime' }]
+  }) },
+  { key: 'lake_pergola', score: () => 1.3 + upgradeInterest(/lake|read|book|rest|bench|shade|shore/), build: () => ({
+    dsl: 1, name: 'Lakeside Lantern Bench', kind: 'structure', about: 'A shaded timber bench by the lake with a warm hanging lantern.',
+    place: { near: 'lake', facing: 0 },
+    parts: [
+      { shape: 'box', name: 'seat', y: 0.48, sx: 1.8, sy: 0.1, sz: 0.65, color: '#92400e', roughness: 0.82, metalness: 0 },
+      { shape: 'box', name: 'legL', x: -0.75, y: 0.24, sx: 0.12, sy: 0.48, sz: 0.58, color: '#451a03', roughness: 0.85, metalness: 0 },
+      { shape: 'box', name: 'legR', x: 0.75, y: 0.24, sx: 0.12, sy: 0.48, sz: 0.58, color: '#451a03', roughness: 0.85, metalness: 0 },
+      { shape: 'cylinder', name: 'post', x: 1.05, y: 1.15, sx: 0.12, sy: 2.3, sz: 0.12, color: '#78350f', roughness: 0.85, metalness: 0 },
+      { shape: 'box', name: 'arm', x: 0.72, y: 2.22, sx: 0.75, sy: 0.08, sz: 0.08, color: '#78350f', roughness: 0.85, metalness: 0 },
+      { shape: 'sphere', name: 'lantern', x: 0.42, y: 2.02, sx: 0.24, sy: 0.3, sz: 0.24, color: '#fde68a', emissive: true, roughness: 0.2, metalness: 0.1 }
+    ],
+    lights: [{ x: 0.42, y: 2.0, z: 0, color: '#fcd34d', intensity: 1.1, range: 6, on: 'night' }],
+    behaviours: [{ when: 'night', do: 'glow', target: 'lantern' }, { when: 'near', do: 'sound', sound: 'water' }],
+    routine: { name: 'Lakeside sunset rest', when: 'evening', steps: [{ do: 'walk', to: 'this' }, { do: 'emote', name: 'sit' }, { do: 'say', text: 'Watching the light settle on the water.' }, { do: 'wait', seconds: 8 }] }
+  }) },
+  { key: 'solar_beacon', score: () => 1.2 + upgradeInterest(/code|robot|solar|energy|netnode|beacon|light/), build: () => ({
+    dsl: 1, name: 'Solar Beacon Totem', kind: 'light', about: 'A solar-powered crystal beacon near NetNode that spins its fins and glows at night.',
+    place: { near: 'netnode' },
+    parts: [
+      { shape: 'cylinder', name: 'base', y: 0.25, sx: 1.0, sy: 0.5, sz: 1.0, color: '#1e293b', roughness: 0.5, metalness: 0.7 },
+      { shape: 'cylinder', name: 'column', y: 1.1, sx: 0.35, sy: 1.3, sz: 0.35, color: '#475569', roughness: 0.4, metalness: 0.8 },
+      { shape: 'octahedron', name: 'crystal', y: 2.1, sx: 0.48, sy: 0.65, sz: 0.48, color: '#38bdf8', emissive: true, roughness: 0.15, metalness: 0.3 },
+      { shape: 'torus', name: 'ring', y: 2.1, rx: 1.2, sx: 0.9, sy: 0.9, sz: 0.2, color: '#fbbf24', roughness: 0.25, metalness: 0.85 }
+    ],
+    lights: [{ x: 0, y: 2.2, z: 0, color: '#38bdf8', intensity: 1.2, range: 7, on: 'night' }],
+    effects: [{ type: 'fireflies', count: 24, spread: 2.5, y: 0.6, color: '#7dd3fc' }],
+    behaviours: [{ when: 'night', do: 'glow', target: 'crystal' }, { when: 'night', do: 'spin', target: 'ring', speed: 0.9 }, { when: 'near', do: 'sound', sound: 'hum' }]
+  }) },
+  { key: 'garden_windmill', score: () => 1.3 + upgradeInterest(/wind|mill|farm|meadow|spin|sail/), build: () => ({
+    dsl: 1, name: 'Meadow Windmill', kind: 'structure', about: 'A wooden garden windmill whose sails turn in the valley breeze.',
+    place: { near: 'meadow' },
+    parts: [
+      { shape: 'cylinder', name: 'tower', y: 1.1, sx: 0.95, sy: 2.2, sz: 0.95, color: '#b45309', roughness: 0.85, metalness: 0 },
+      { shape: 'cone', name: 'roof', y: 2.45, sx: 1.1, sy: 0.7, sz: 1.1, color: '#7c2d12', roughness: 0.8, metalness: 0 },
+      { shape: 'box', name: 'hub', y: 2.05, z: 0.56, sx: 0.22, sy: 0.22, sz: 0.22, color: '#cbd5e1', roughness: 0.35, metalness: 0.8 },
+      { shape: 'box', name: 'sail1', y: 2.05, z: 0.66, sx: 0.2, sy: 1.9, sz: 0.04, color: '#f8fafc', roughness: 0.7, metalness: 0 },
+      { shape: 'box', name: 'sail2', y: 2.05, z: 0.66, sx: 1.9, sy: 0.2, sz: 0.04, color: '#f8fafc', roughness: 0.7, metalness: 0 }
+    ],
+    lights: [{ x: 0, y: 1.2, z: 0.7, color: '#fde68a', intensity: 0.8, range: 5, on: 'night' }],
+    behaviours: [{ when: 'near', do: 'spin', target: 'sail1', speed: 0.8 }, { when: 'near', do: 'spin', target: 'sail2', speed: 0.8 }, { when: 'near', do: 'sound', sound: 'hum' }]
+  }) },
+  { key: 'star_compass', score: () => 1.1 + upgradeInterest(/star|compass|map|north|mountain|explore/), build: () => ({
+    dsl: 1, name: 'Star Compass Rose', kind: 'decoration', about: 'A carved stone compass rose pointing true north toward the mountain.',
+    place: { near: 'mountain' },
+    parts: [
+      { shape: 'cylinder', name: 'disc', y: 0.08, sx: 2.2, sy: 0.16, sz: 2.2, color: '#64748b', roughness: 0.9, metalness: 0.1 },
+      { shape: 'cone', name: 'north', y: 0.22, z: -0.55, rx: -1.57, sx: 0.28, sy: 0.85, sz: 0.1, color: '#f59e0b', emissive: true, roughness: 0.3, metalness: 0.75 },
+      { shape: 'cone', name: 'south', y: 0.22, z: 0.55, rx: 1.57, sx: 0.24, sy: 0.75, sz: 0.1, color: '#e2e8f0', roughness: 0.4, metalness: 0.6 },
+      { shape: 'torus', name: 'rim', y: 0.16, rx: 1.57, sx: 2.1, sy: 2.1, sz: 0.25, color: '#d97706', roughness: 0.35, metalness: 0.8 }
+    ],
+    lights: [{ x: 0, y: 0.6, z: 0, color: '#fbbf24', intensity: 0.7, range: 4, on: 'night' }],
+    behaviours: [{ when: 'night', do: 'glow', target: 'north' }, { when: 'near', do: 'sound', sound: 'bell' }],
+    routine: { name: 'North compass check', when: 'night', steps: [{ do: 'walk', to: 'this' }, { do: 'stargaze' }, { do: 'say', text: 'True north is clear tonight.' }] }
   }) }
 ];
 
@@ -913,7 +980,6 @@ function upgradeUseMats(mats) {
 async function buildPlannedUpgrade(id, originLabel = 'Building an Upgrade') {
       const plan = (state.upgradePlans || []).find(x => x.id === id);
       if (!plan || upgradeSessionRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
-      if (upgradeMatsMissing(plan.mats).length) return 'needs-materials';
       upgradeSessionRunning = true;
       state.isBusy = true;
       state.isPracticing = true;
@@ -956,11 +1022,8 @@ async function buildPlannedUpgrade(id, originLabel = 'Building an Upgrade') {
 
 function upgradePlansTick() {
       const plans = state.upgradePlans || [];
-      const ready = plans.find(pl => !upgradeMatsMissing(pl.mats).length);
-      if (ready) { doWhenFree(() => buildPlannedUpgrade(ready.id), { key: `upgrade-build:${ready.id}` }); return true; }
-      // Asks turned down for two days: he lets that idea go
-      const stale = plans.find(pl => Date.now() - pl.at > 48 * 3600000);
-      if (stale) state.upgradePlans = plans.filter(x => x !== stale);
+      const next = plans[0];
+      if (next) { doWhenFree(() => buildPlannedUpgrade(next.id), { key: `upgrade-build:${next.id}` }); return true; }
       return false;
     }
 
@@ -1004,24 +1067,8 @@ async function codeAnUpgrade(originLabel = 'Coding an Upgrade', given = null) {
           renderAllUI();
           await new Promise(r => setTimeout(r, 1100));
         }
-        // The materials it takes come through the Post Office before it is built (never out of thin air)
         const check2 = validateWorldUpgrade(code);
         const mats = check2.ok ? upgradeMaterialsFor(check2.code) : [];
-        if (check2.ok && upgradeMatsMissing(mats).length) {
-          if (!Array.isArray(state.upgradePlans)) state.upgradePlans = [];
-          const plan = { id: 'upl-' + Date.now().toString(36), code: check2.code, by, template, mats, at: Date.now() };
-          state.upgradePlans = state.upgradePlans.filter(x => x.code.name.toLowerCase() !== plan.code.name.toLowerCase());
-          state.upgradePlans.push(plan);
-          state.lastUpgradeAt = Date.now();
-          upgradeAskForMats(plan);
-          const need = upgradeMatsMissing(mats).map(m => plainItem(m.ask).toLowerCase());
-          upgradeDiary(originLabel, `⌨️ Coded: ${check2.code.name}`.slice(0, 80), `Dear Diary, I sat at NetNode and coded an upgrade for my world: ${check2.code.name}. ${check2.code.about || ''} Before I can build it I need ${need.join(', ')}, so I asked at the Post Office. Here is my code: ${JSON.stringify(check2.code)}`);
-          state.speechBubble = `I coded ${check2.code.name}! To build it for real I need ${need.join(', ')}. I asked for ${need.length === 1 ? 'it' : 'them'}.`.slice(0, 380);
-          showToast(`⌨️ Kelo-1 coded ${check2.code.name} and asked for its materials`);
-          savePersistentBrainState();
-          renderAllUI();
-          return 'needs-materials';
-        }
         const res = installWorldUpgrade(code, { by, template, unveil: false });
         if (!res.ok) {
           upgradeDiary(originLabel, '🐛 My code didn\'t pass', `Dear Diary, I tried to code ${code.name || 'an upgrade'}, but the checks said no: ${res.errors.slice(0, 2).join('; ')}.`);
@@ -1031,6 +1078,9 @@ async function codeAnUpgrade(originLabel = 'Coding an Upgrade', given = null) {
         }
         const rec = res.rec;
         rec.materials = upgradeUseMats(mats);
+        if (Array.isArray(state.upgradePlans)) {
+          state.upgradePlans = state.upgradePlans.filter(x => x.code.name.toLowerCase() !== rec.name.toLowerCase());
+        }
         commitUpgradeToRepo(rec);
         upgradeDiary(originLabel, `⌨️ Coded: ${rec.name}`.slice(0, 80),
           `Dear Diary, I sat at NetNode and coded an upgrade for my world: ${rec.name}${rec.version > 1 ? ` (version ${rec.version})` : ''}. ${rec.about} Here is my code: ${JSON.stringify(rec.code)}`);
@@ -1214,7 +1264,11 @@ function renderWorldUpgradesList() {
       const badge = document.getElementById('worldUpgradesCount');
       if (badge) badge.textContent = `${list.length} / ${MAX_WORLD_UPGRADES}`;
       const rejected = (state.upgradeLog || []).filter(l => !l.ok).slice(0, 3);
-      const html = (list.length ? list.map(u => {
+      const html = `<div class="flex items-center justify-between gap-2 pb-1">
+          <span class="text-2xs text-slate-400">${UPGRADE_TEMPLATES.length} built-in blueprints + AI DSL</span>
+          <button type="button" data-upg-code-now class="px-2.5 py-1 rounded-lg bg-violet-500/20 hover:bg-violet-500/35 border border-violet-400/30 text-violet-100 text-2xs font-semibold" ${list.length >= MAX_WORLD_UPGRADES ? 'disabled' : ''}>⌨️ Code an upgrade now</button>
+        </div>`
+        + (list.length ? list.map(u => {
         const on = u.enabled !== false && !u.broken;
         const id = escapeHtml(u.id);
         const armed = upgradeRemoveArmed.has(u.id);
@@ -1241,6 +1295,11 @@ function renderWorldUpgradesList() {
 document.addEventListener('click', e => {
   const t = e.target && e.target.closest ? e.target : null;
   if (!t) return;
+  if (t.closest('[data-upg-code-now]')) {
+    codeAnUpgrade('Owner Asked for Upgrade');
+    if (typeof showToast === 'function') showToast('⌨️ Kelo-1 is heading to NetNode to code an upgrade');
+    return;
+  }
   const view = t.closest('[data-upg-view]');
   if (view) {
     const id = view.getAttribute('data-upg-view');

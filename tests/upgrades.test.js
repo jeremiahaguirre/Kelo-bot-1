@@ -119,13 +119,16 @@ describe('upgrades: validateWorldUpgrade & upgradeSchemaCheck', () => {
     assert.ok(inTown.errors.some(e => e.includes('off limits')));
 
     const state = getState(ctx);
-    state.worldUpgrades = Array.from({ length: 16 }, (_, i) => ({ id: `u${i}`, name: `Existing ${i}` }));
+    state.worldUpgrades = Array.from({ length: 24 }, (_, i) => ({ id: `u${i}`, name: `Existing ${i}` }));
     const overCap = runInCtx(ctx, `validateWorldUpgrade(${JSON.stringify({
-      dsl: 1, name: 'Seventeenth', kind: 'sign',
+      dsl: 1, name: 'TwentyFifth', kind: 'sign',
       sign: { text: 'Too many' }
     })})`);
     assert.equal(overCap.ok, false);
-    assert.ok(overCap.errors.some(e => e.includes('already has 16 upgrades')));
+    assert.ok(overCap.errors.some(e => e.includes('already has 24 upgrades')));
+    state.worldUpgrades = [];
+    const allTemplatesOk = runInCtx(ctx, `UPGRADE_TEMPLATES.every(t => validateWorldUpgrade(t.build()).ok)`);
+    assert.equal(allTemplatesOk, true);
   });
 
   it('upgradeSchemaCheck checks integers, ranges, enums, and nested arrays directly', () => {

@@ -484,18 +484,27 @@ function buildHomesteadAndBuildings3D() {
       gardenCropGroups = [];
       const cropBuilders = [buildPeachTree3D, buildTomatoVines3D, buildCarrotRow3D, buildBlueberryBushes3D];
       const cropLabels = ['PEACHES', 'TOMATOES', 'CARROTS', 'BLUEBERRIES'];
+      const planterKit = typeof bldKit === 'function' ? bldKit() : null;
+      const planterBoxMat = planterKit ? planterKit.wood : new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.88 });
+      const planterSoilMat = planterKit ? planterKit.soil : new THREE.MeshStandardMaterial({ color: 0x3f2a14, roughness: 1 });
+      const planterTrimMat = planterKit ? planterKit.trim : new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.65 });
       for (let p = 0; p < 4; p++) {
         const gx = MAP_LAYOUT.garden.x + (p % 2) * 2.4;
         const gz = MAP_LAYOUT.garden.z + Math.floor(p / 2) * 1.8;
         const gy = getAnalyticalGroundHeight(gx, gz);
-        const box = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.45, 1.2), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 }));
+        const box = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.45, 1.2), planterBoxMat);
         box.position.set(gx, gy + 0.22, gz);
         box.castShadow = true;
-        const soil = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.05, 1.05), new THREE.MeshStandardMaterial({ color: 0x3f2a14, roughness: 1 }));
+        box.receiveShadow = true;
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.06, 1.28), planterTrimMat);
+        rim.position.set(gx, gy + 0.44, gz);
+        rim.castShadow = true;
+        rim.receiveShadow = true;
+        const soil = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.05, 1.05), planterSoilMat);
         soil.position.set(gx, gy + 0.46, gz);
         const label = makeSignMesh(cropLabels[p], { bg: '#fef3c7', fg: '#78350f', width: 0.9, height: 0.22 });
         label.position.set(gx, gy + 0.3, gz + 0.61);
-        scene.add(box, soil, label);
+        scene.add(box, rim, soil, label);
         worldObstacles.push({ x: gx, z: gz, r: 1.0 });
         const cropCluster = cropBuilders[p]();
         cropCluster.position.set(gx, gy + 0.48, gz);
@@ -1363,13 +1372,14 @@ function buildCafe3D() {
       awning.rotation.x = 0.35;
       const door = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.4, 0.06), new THREE.MeshStandardMaterial({ color: 0x7c2d12 }));
       door.position.set(0.9, 0.7, 1.42);
-      const windowMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.35 });
+      const K = typeof bldKit === 'function' ? bldKit() : null;
+      const windowMat = K ? K.litGlass : new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.35 });
       const shopWindow = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.06), windowMat);
       shopWindow.position.set(-0.7, 1.05, 1.42);
       const sign = makeSignMesh('BEAN & BYTE CAFE', { bg: '#7c2d12', fg: '#fde68a', width: 2.8, height: 0.42 });
       sign.position.set(0, 2.2, 1.43);
       // Giant coffee cup on the roof so it reads from far away
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.32, 0.6, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.32, 0.6, 16), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28 }));
       cup.position.set(-1.1, 2.95, 0);
       const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.02, 16), new THREE.MeshStandardMaterial({ color: 0x4a2c17 }));
       coffee.position.set(-1.1, 3.24, 0);
@@ -1391,8 +1401,7 @@ function buildCafe3D() {
       cafe.add(walls, roof, awning, door, shopWindow, sign, cup, coffee, handle, patio);
       // Details at the house's level (js/materials.js kit): base, corner boards, framed shop window and
       // side windows, a door casing with a handle and step, eaves with gutters, lamps and a planter
-      if (typeof bldKit === 'function') {
-        const K = bldKit();
+      if (K) {
         bldBase(cafe, 3.8, 2.8, 2.4);
         const front = bldFace(cafe, 'front', 3.8, 2.8);
         front.userData.interiorPart = 'front'; // hidden while he is inside (js/interiors.js)
@@ -1400,7 +1409,14 @@ function buildCafe3D() {
         bldDoor(front, 0.9, 0.8, 1.4, { frame: K.darkTrim });
         bldLamp(front, 1.55, 1.75);
         bldPlanter(front, -0.7, 1.5);
-        ['left', 'right'].forEach(side => { const f = bldFace(cafe, side, 3.8, 2.8); bldWindow(f, 0, 1.3, 0.9, 0.75); bldLamp(f, 0.95, 1.9); });
+        bldPlanter(front, 1.52, 0.55);
+        [-1.75, 1.75].forEach(x => bldBox(front, 0.05, 0.36, 0.42, K.darkMetal, x, 1.85, 0.22));
+        ['left', 'right'].forEach(side => {
+          const f = bldFace(cafe, side, 3.8, 2.8);
+          bldWindow(f, 0, 1.3, 0.9, 0.75);
+          bldLamp(f, 0.95, 1.9);
+          bldPlanter(f, -0.75, 0.8);
+        });
         const back = bldFace(cafe, 'back', 3.8, 2.8);
         bldWindow(back, 0.8, 1.35, 0.7, 0.6);
         bldEaves(cafe, 3.8, 2.8, 2.52, { overhang: 0.15, fascia: K.darkTrim, fasciaH: 0.28 });
@@ -1453,15 +1469,24 @@ function buildNetNode3D() {
       if (typeof bldKit === 'function') {
         const K = bldKit();
         bldBase(net, 4.2, 3.0, 2.5, { corners: false, footMat: K.concrete });
-        // A dark aluminium storefront: frame, mullions and a door with pull handles in the glass
+        // A dark aluminium storefront: frame, mullions, dusk-lit transom strip and a door with pull handles in the glass
         const front = bldFace(net, 'front', 4.2, 3.0);
         front.userData.interiorPart = 'front';
         bldWindow(front, 0, 0.87, 3.4, 1.5, { noGlass: true, frame: K.darkMetal, mullions: false, sill: false });
+        bldWindow(front, 0, 1.82, 3.4, 0.22, { frame: K.darkMetal, mullions: false, sill: false });
         [-0.85, 0.85].forEach(x => bldBox(front, 0.05, 1.5, 0.06, K.darkMetal, x, 0.87, 0.05));
+        [-1.82, 1.82].forEach(x => bldBox(front, 0.12, 2.45, 0.08, K.darkMetal, x, 1.24, 0.04));
         [1.32, 1.48].forEach(x => bldBox(front, 0.03, 0.42, 0.05, K.gutter, x, 0.85, 0.1));
         bldBox(front, 4.0, 0.12, 0.3, K.concrete, 0, 0.06, 0.15);
         [-1.9, 1.9].forEach(x => bldLamp(front, x, 1.95));
-        ['left', 'right', 'back'].forEach(side => { const f = bldFace(net, side, 4.2, 3.0); bldWindow(f, 0, 1.45, side === 'back' ? 1.4 : 1.0, 0.5, { frame: K.darkMetal, sill: false }); });
+        ['left', 'right'].forEach(side => {
+          const f = bldFace(net, side, 4.2, 3.0);
+          bldWindow(f, 0, 1.45, 1.0, 0.5, { frame: K.darkMetal, sill: false });
+          bldBox(f, 2.9, 0.08, 0.05, K.darkMetal, 0, 2.05, 0.03);
+          bldPlanter(f, 0.85, 0.7);
+        });
+        const back = bldFace(net, 'back', 4.2, 3.0);
+        bldWindow(back, 0, 1.45, 1.4, 0.5, { frame: K.darkMetal, sill: false });
         // Parapet coping round the flat roof and a rooftop air unit
         bldEaves(net, 4.2, 3.0, 2.54, { overhang: 0.04, fascia: K.darkMetal, fasciaH: 0.1, gutters: false });
         bldBox(netRoof, 0.9, 0.5, 0.7, K.gutter, -0.2, 2.75, -0.7);
@@ -1506,8 +1531,10 @@ function buildPostOffice3D() {
       door.position.set(0, 0.75, 1.62);
       const step = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.14, 0.6), trim);
       step.position.set(0, 0.07, 1.85);
+      const K = typeof bldKit === 'function' ? bldKit() : null;
+      const poWinMat = K ? K.litGlass : new THREE.MeshStandardMaterial({ color: 0xbfdbfe, emissive: 0x1e3a8a, emissiveIntensity: 0.2 });
       const frontWins = [-1.35, 1.35].map(wx => {
-        const win = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.06), new THREE.MeshStandardMaterial({ color: 0xbfdbfe, emissive: 0x1e3a8a, emissiveIntensity: 0.2 }));
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.06), poWinMat);
         win.position.set(wx, 1.5, 1.62);
         po.add(win);
         return win;
@@ -1515,7 +1542,7 @@ function buildPostOffice3D() {
       const sign = makeSignMesh('POST OFFICE', { bg: '#f8fafc', fg: '#b91c1c', width: 2.6, height: 0.45 });
       sign.position.set(0, 2.25, 1.63);
 
-      // Flagpole and a red street mailbox out front
+      // Flagpole and a dual red/blue street drop-box out front
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 4.2, 8), trim);
       pole.position.set(2.5, 2.1, 1.6);
       const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55), new THREE.MeshStandardMaterial({ color: 0xdc2626, side: THREE.DoubleSide }));
@@ -1523,28 +1550,51 @@ function buildPostOffice3D() {
       flag.userData = { baseRotZ: 0, phase: 1.3 };
       pennantFlags.push(flag);
       const mailbox = new THREE.Group();
-      const boxBody = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 0.5), new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.3, roughness: 0.5 }));
-      boxBody.position.y = 0.75;
-      const boxTop = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.55, 12, 1, false, 0, Math.PI), boxBody.material);
-      boxTop.rotation.z = Math.PI / 2;
-      boxTop.position.y = 1.12;
-      const boxLeg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.4, 0.12), slate);
-      boxLeg.position.y = 0.2;
-      mailbox.add(boxBody, boxTop, boxLeg);
+      const redBoxMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.32, roughness: 0.45 });
+      const blueBoxMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.35, roughness: 0.42 });
+      const slotMat = K ? K.brass : new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.3 });
+      const addDropBox = (xOff, boxMat) => {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.72, 0.44), boxMat);
+        b.position.set(xOff, 0.72, 0);
+        b.castShadow = true;
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.46, 12, 1, false, 0, Math.PI), boxMat);
+        top.rotation.z = Math.PI / 2;
+        top.position.set(xOff, 1.08, 0);
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.38, 0.12), slate);
+        leg.position.set(xOff, 0.19, 0);
+        const hood = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.12), slotMat);
+        hood.position.set(xOff, 0.92, 0.23);
+        mailbox.add(b, top, leg, hood);
+      };
+      addDropBox(-0.26, redBoxMat);
+      addDropBox(0.26, blueBoxMat);
       mailbox.position.set(-1.9, 0, 2.1);
       mailbox.scale.setScalar(TOWN_FURNITURE_SCALE / S); // a real street mailbox, not one blown up with the walls
 
       po.add(body, roof, cornice, door, step, sign, pole, flag, mailbox);
-      if (typeof bldKit === 'function') {
-        const K = bldKit();
+      if (K) {
         bldBase(po, 4.2, 3.2, 2.6, { footMat: K.stone, footH: 0.3, cornerMat: trim });
         const front = bldFace(po, 'front', 4.2, 3.2);
         front.userData.interiorPart = 'front';
         [-1.35, 1.35].forEach(x => bldWindow(front, x, 1.5, 0.8, 0.7, { noGlass: true, frame: trim, sillMat: K.stone }));
         bldDoor(front, 0, 0.9, 1.5, { frame: trim, step: false, doorDepth: 0.08 });
         bldWindow(front, 0, 1.78, 0.8, 0.22, { frame: trim, sill: false, mullions: false }); // transom
-        [-0.75, 0.75].forEach(x => bldLamp(front, x, 1.95));
-        ['left', 'right'].forEach(side => { const f = bldFace(po, side, 4.2, 3.2); [-0.7, 0.7].forEach(x => bldWindow(f, x, 1.45, 0.7, 0.8, { frame: trim, sillMat: K.stone })); });
+        // Parcel chute on the front wall beside the door
+        bldBox(front, 0.42, 0.56, 0.16, K.darkMetal, -0.74, 0.82, 0.08);
+        bldBox(front, 0.34, 0.14, 0.18, K.gutter, -0.74, 0.95, 0.14);
+        bldBox(front, 0.36, 0.04, 0.06, K.brass, -0.74, 0.86, 0.22);
+        // Dusk-lit lantern sconces flanking the entrance
+        [-0.72, 0.72].forEach(x => {
+          bldBox(front, 0.08, 0.24, 0.06, K.darkMetal, x, 1.88, 0.04);
+          bldBox(front, 0.16, 0.22, 0.16, K.bulb, x, 1.86, 0.14);
+          bldBox(front, 0.2, 0.05, 0.2, K.darkMetal, x, 1.99, 0.14);
+          bldBox(front, 0.06, 0.05, 0.06, K.brass, x, 2.04, 0.14);
+        });
+        ['left', 'right'].forEach(side => {
+          const f = bldFace(po, side, 4.2, 3.2);
+          [-0.7, 0.7].forEach(x => bldWindow(f, x, 1.45, 0.7, 0.8, { frame: trim, sillMat: K.stone }));
+          bldLamp(f, 0, 2.05);
+        });
         const back = bldFace(po, 'back', 4.2, 3.2);
         bldWindow(back, 0, 1.45, 0.8, 0.8, { frame: trim, sillMat: K.stone });
         bldEaves(po, 4.2, 3.2, 2.5, { overhang: 0.1, fascia: trim, fasciaH: 0.1, downspouts: true });
@@ -1554,11 +1604,50 @@ function buildPostOffice3D() {
       // Real brick, slate shingles and painted trim (js/materials.js)
       if (typeof dressBuilding === 'function') dressBuilding(po, [[brick, 'brick', 1.2], [slate, 'shingles', 1.4], [trim, 'paintedwood']]);
       scene.add(po);
-      // Brick walls (4.2 x 3.2 model units); the red street mailbox out front is a circle
+      // Brick walls (4.2 x 3.2 model units); the red/blue street drop-box out front is a circle
       addObstacle(obstacleBox(cx, cz, 2.12 * S, 1.62 * S, { placeR: 2.5 * S, building: 'post_office', door: { x: TOWN_LOCATIONS.post_office.x, z: TOWN_LOCATIONS.post_office.z } }), { x: cx - 1.9 * S, z: cz + 2.1 * S, r: 0.4 * TOWN_FURNITURE_SCALE });
     }
 
 // Kelo-1's body and rig are built by buildKelo1Character3D() in js/kelo-body.js
+// Upgrade his body/visor/accent materials with crisp physical clearcoat & metallic sheen while keeping skin overrides intact.
+(function upgradeKeloMaterials() {
+  if (typeof keloMaterials !== 'function') return;
+  const origKeloMaterials = keloMaterials;
+  keloMaterials = function () {
+    const M = origKeloMaterials.apply(this, arguments);
+    if (M.shell && M.shell.isMeshPhysicalMaterial) {
+      M.shell.envMapIntensity = Math.max(M.shell.envMapIntensity || 1, 1.25);
+      if (M.shell.clearcoat > 0.5) M.shell.clearcoatRoughness = Math.min(M.shell.clearcoatRoughness, 0.075);
+    }
+    if (M.cream && M.cream.isMeshPhysicalMaterial) {
+      M.cream.envMapIntensity = Math.max(M.cream.envMapIntensity || 1, 1.12);
+    }
+    if (M.visor && M.visor.isMeshPhysicalMaterial) {
+      M.visor.ior = 1.52;
+      M.visor.reflectivity = 0.9;
+      M.visor.envMapIntensity = Math.max(M.visor.envMapIntensity || 1, 1.85);
+    }
+    if (M.glass && M.glass.isMeshPhysicalMaterial) {
+      M.glass.envMapIntensity = Math.max(M.glass.envMapIntensity || 1, 1.4);
+    }
+    if (M.cover && M.cover.isMeshStandardMaterial && M.cover.roughness <= 0.55) {
+      M.cover.metalness = Math.max(M.cover.metalness, 0.22);
+      M.cover.roughness = Math.min(M.cover.roughness, 0.44);
+      M.cover.envMapIntensity = Math.max(M.cover.envMapIntensity || 1, 1.15);
+    }
+    if (M.frame && M.frame.isMeshStandardMaterial) {
+      M.frame.metalness = Math.max(M.frame.metalness, 0.78);
+      M.frame.roughness = Math.min(M.frame.roughness, 0.28);
+      M.frame.envMapIntensity = Math.max(M.frame.envMapIntensity || 1, 1.3);
+    }
+    if (M.amber && M.amber.isMeshStandardMaterial) {
+      M.amber.metalness = Math.max(M.amber.metalness, 0.28);
+      M.amber.roughness = Math.min(M.amber.roughness, 0.28);
+      M.amber.emissiveIntensity = Math.max(M.amber.emissiveIntensity || 0, 0.42);
+    }
+    return M;
+  };
+})();
 
 function initEmergentCreationsLayer3D() {
       emergentCreationsGroup = new THREE.Group();

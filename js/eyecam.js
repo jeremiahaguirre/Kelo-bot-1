@@ -150,6 +150,13 @@ function eyeCamHandsBusy() {
 // crouches to look. Smoothed, so the swing of a shovel or a brush doesn't shake the view.
 const eyeWork = { p: null, on: false };
 function eyeCamWorkFocus(dt) {
+      if (typeof asrsActiveOrder !== 'undefined' && asrsActiveOrder && asrsActiveOrder.worldPos) {
+        const p = asrsActiveOrder.worldPos;
+        _eyeWant.set(p.x, p.y, p.z);
+        if (!eyeWork.p) eyeWork.p = _eyeWant.clone();
+        else eyeWork.p.lerp(_eyeWant, 1 - Math.exp(-5 * dt));
+        return eyeWork.p;
+      }
       const pose = state.microPose;
       const working = !state.isWalking && !state.riding && !state.isSleeping && (
         eyeCamHandsBusy() || state.currentLocKey === 'weld' || pose === 'digging' || pose === 'crouch_inspect' || pose === 'procedural_custom'
@@ -321,6 +328,18 @@ function eyeCamFrame(dt) {
 
 // --- What he is looking at ------------------------------------------------------------------------
 function eyeCamLookingAt() {
+      if (typeof asrsActiveOrder !== 'undefined' && asrsActiveOrder) {
+        const ao = asrsActiveOrder;
+        const bay = ao.bayCode ? ` (${ao.bayCode})` : '';
+        if (ao.phase === 'lookup') return `🖥️ Ordering ${ao.itemName}${bay}`;
+        if (ao.phase === 'retrieving') return `🏗️ Retrieving ${ao.itemName}${bay}`;
+        if (ao.phase === 'conveyor') return ao.mode === 'take' ? `📦 Conveyor: ${ao.itemName} arriving${bay}` : `📦 Conveyor: storing ${ao.itemName}${bay}`;
+        if (ao.phase === 'arrived') return `✅ Arrived: ${ao.itemName} at pickup!`;
+        if (ao.phase === 'checkin') return `🖥️ Logging ${ao.itemName}${bay}`;
+        if (ao.phase === 'intake') return `📦 Placing ${ao.itemName} on belt${bay}`;
+        if (ao.phase === 'storing') return `🏗️ Slotting ${ao.itemName}${bay}`;
+        if (ao.phase === 'stored') return `✅ Stored: ${ao.itemName}${bay}`;
+      }
       const p = camera.position;
       _eyeDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
       const fx = _eyeDir.x, fz = _eyeDir.z, fl = Math.hypot(fx, fz) || 1;

@@ -5,7 +5,7 @@
 const { app, BrowserWindow, Menu, ipcMain, safeStorage, shell, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { pathToFileURL } = require('url');
+const { fileURLToPath } = require('url');
 const imageSearch = require('./imagesearch');
 const content = require('./content');
 const shellUpdater = require('./shell-updater');
@@ -13,12 +13,43 @@ const shellUpdater = require('./shell-updater');
 // The app's own pages (index.html, shop.html...) live in the installed folder, or in the last game
 // update downloaded and checked by desktop/content.js; nothing else is trusted
 const APP_DIR = path.join(__dirname, '..');
-const APP_URL_PREFIX = pathToFileURL(APP_DIR + path.sep).href;
+function realPath(p) {
+  try { return fs.realpathSync(p); }
+  catch (e) { return null; }
+}
+const APP_DIR_REAL = realPath(APP_DIR);
 let RUN_DIR = APP_DIR;
-let RUN_URL_PREFIX = APP_URL_PREFIX;
+let RUN_DIR_REAL = APP_DIR_REAL;
+const framePathCache = new Map();
 const MAX_MEMORY_ITEM_BYTES = 256 * 1024 * 1024;
+
+// Windows may expose the same directory through an 8.3 short path in a file:// URL
+// (for example RUNNER~1) while __dirname contains its long name. Compare filesystem
+// canonical paths, not URL string prefixes; still reject non-file URLs and paths outside
+// the installed app or the selected, checksum-verified content directory.
+function canonicalFileUrl(url) {
+  if (typeof url !== 'string') return null;
+  if (framePathCache.has(url)) return framePathCache.get(url);
+  let result = null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'file:' || parsed.host) throw new Error('not a local file URL');
+    result = realPath(fileURLToPath(parsed));
+  } catch (e) {}
+  if (framePathCache.size >= 64) framePathCache.clear();
+  framePathCache.set(url, result);
+  return result;
+}
+function isWithinDirectory(root, target) {
+  if (!root || !target) return false;
+  const relative = path.relative(root, target);
+  return relative !== '' && relative !== '..' &&
+    !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+}
 function isAppUrl(url) {
-  return typeof url === 'string' && (url.startsWith(APP_URL_PREFIX) || url.startsWith(RUN_URL_PREFIX));
+  const target = canonicalFileUrl(url);
+  return Boolean(target &&
+    (isWithinDirectory(APP_DIR_REAL, target) || isWithinDirectory(RUN_DIR_REAL, target)));
 }
 
 // Only answer requests that come from the app's own page in its own window
@@ -215,7 +246,7 @@ function createWindow() {
     console.warn('game update failed to start, back to the installed game:', why);
     clearTimeout(bootTimer);
     content.markBad(content.status.build);
-    RUN_DIR = APP_DIR; RUN_URL_PREFIX = APP_URL_PREFIX;
+    RUN_DIR = APP_DIR; RUN_DIR_REAL = APP_DIR_REAL;
     content.useInstalled(APP_DIR);
     firstLoad = true;
     win.loadFile(path.join(APP_DIR, 'index.html'));
@@ -301,7 +332,8 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler(() => false);
   loadMemorySizes();
   RUN_DIR = content.chooseContentDir(APP_DIR);
-  RUN_URL_PREFIX = pathToFileURL(RUN_DIR + path.sep).href;
+  RUN_DIR_REAL = realPath(RUN_DIR);
+  if (!RUN_DIR_REAL) { RUN_DIR = APP_DIR; RUN_DIR_REAL = APP_DIR_REAL; content.useInstalled(APP_DIR); }
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

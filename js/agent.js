@@ -222,6 +222,7 @@ const state = {
   "calmLevel": 60,
   "lightingIdx": 0,
   "cameraMode": "follow",
+  "followCam": true,
   "roofCutaway": true,
   "freeWillUnbound": true,
   "isBusy": false,

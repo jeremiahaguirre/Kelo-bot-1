@@ -285,7 +285,7 @@ button.ui-chip:hover { border-color: var(--hud-accent-line); color: var(--hud-te
 .hud-badge:not(.hidden) { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--hud-r-pill); background: rgb(var(--hud-bad-600)); color: #fff; font-size: var(--hud-fs-3xs); font-weight: var(--hud-fw-bold); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--hud-surface-0); }
 
 /* Camera: one segmented control (Follow / Explore / Eyes), then Places and help */
-#exploreBar { top: var(--explore-top); left: calc(var(--hud-gap) + var(--hud-sl)); display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: var(--hud-r-md); }
+#exploreBar { top: var(--explore-top); left: calc(var(--hud-gap) + var(--hud-sl)); max-width: calc(100vw - 2 * var(--hud-gap) - var(--hud-sl) - var(--hud-sr)); flex-wrap: wrap; display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: var(--hud-r-md); }
 .hud-seg { display: flex; gap: 2px; }
 .explore-mode-btn, .explore-bar-btn { display: flex; align-items: center; justify-content: center; gap: 6px; height: var(--hud-ctl); padding: 0 12px; border-radius: var(--hud-r-ctl); font-size: var(--hud-fs-sm); font-weight: var(--hud-fw-semibold); color: var(--hud-text-2); white-space: nowrap; transition: background var(--hud-dur-fast), color var(--hud-dur-fast); }
 .explore-mode-btn i, .explore-bar-btn i { font-size: var(--hud-fs-md); }
@@ -297,7 +297,7 @@ button.ui-chip:hover { border-color: var(--hud-accent-line); color: var(--hud-te
 @media (max-width: 639px) {
   .explore-mode-btn { padding: 0 10px; }
   .hud-bar-label { display: none; }
-  #btnPlaces { width: var(--hud-ctl); padding: 0; }
+  #btnPlaces, #btnJumpKelo, #btnActiveJob { width: var(--hud-ctl); padding: 0; }
 }
 .hud-preview-chip, #explorePlaces { top: calc(var(--explore-top) + var(--hud-ctl) + 16px); left: calc(var(--hud-gap) + var(--hud-sl)); }
 .hud-preview-chip { padding: 6px 10px; border-radius: var(--hud-r-ctl); background: var(--hud-bg-strong); border: 1px solid var(--hud-line-strong); color: var(--hud-text); font-size: var(--hud-fs-xs); box-shadow: var(--hud-shadow); }
@@ -427,7 +427,7 @@ body.hud-kelo-away #exploreTouchColumn .explore-touch-where { display: flex; }
 }
 @media (min-width: 640px) and (max-width: 1099px) {
   body.menu-open .explore-mode-btn > span, body.menu-open .hud-bar-label { display: none; }
-  body.menu-open .explore-mode-btn, body.menu-open #btnPlaces { width: var(--hud-ctl); padding: 0; }
+  body.menu-open .explore-mode-btn, body.menu-open #btnPlaces, body.menu-open #btnJumpKelo, body.menu-open #btnActiveJob { width: var(--hud-ctl); padding: 0; }
 }
 @media (max-width: 639px) { body.menu-open #toastContainer { top: auto; bottom: calc(132px + var(--hud-sb)); } }
 

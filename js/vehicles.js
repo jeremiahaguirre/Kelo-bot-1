@@ -57,16 +57,78 @@ function findVehicle(kind) {
       return state.vehicles.find(v => v.kind === kind) || null;
     }
 
+function parkingSlotOccupied(x, z, type, others) {
+      const minDist = type && type.mode === 'air' ? PAD_RADIUS : (typeof PARK_HEAVY !== 'undefined' && type && PARK_HEAVY.has(type.kind) ? 3.5 : 2.2);
+      return others.some(o => {
+        if (Math.hypot(o.x - x, o.z - z) < minDist) return true;
+        if (typeof parkCovers === 'function' && typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(o.kind) && parkCovers(o, x, z, 1.0)) return true;
+        return false;
+      });
+    }
+
+function overflowParkingSlot(slots, type, others) {
+      const anchor = slots && slots.length ? slots[slots.length - 1] : [21.4, -4.6, 0];
+      const baseRot = anchor[2] !== undefined ? anchor[2] : (type && type.mode === 'water' ? BOAT_ROT_Y : 0);
+      if (type && type.mode === 'water') {
+        for (let step = 1; step <= 24; step++) {
+          for (const dir of [-1, 1]) {
+            const x = Math.round((anchor[0] + dir * step * 3.2) * 10) / 10;
+            const z = anchor[1];
+            if (!parkingSlotOccupied(x, z, type, others)) return [x, z, baseRot];
+          }
+        }
+      }
+      const spacing = type && type.mode === 'air' ? PAD_RADIUS * 2.2 : (typeof PARK_HEAVY !== 'undefined' && type && PARK_HEAVY.has(type.kind) ? 6.4 : 3.6);
+      for (let ring = 1; ring <= 12; ring++) {
+        for (let dx = -ring; dx <= ring; dx++) {
+          for (let dz = -ring; dz <= ring; dz++) {
+            if (Math.abs(dx) !== ring && Math.abs(dz) !== ring) continue;
+            const x = Math.round((anchor[0] + dx * spacing) * 10) / 10;
+            const z = Math.round((anchor[1] + dz * spacing) * 10) / 10;
+            if (typeof PATH_MIN_X === 'number' && (x < PATH_MIN_X + 2 || x > PATH_MAX_X - 2 || z < PATH_MIN_Z + 2 || z > PATH_MAX_Z - 2)) continue;
+            if (typeof getAnalyticalGroundHeight === 'function' && getAnalyticalGroundHeight(x, z) < WATER_LEVEL + 0.1) continue;
+            if (typeof townBuildingAt === 'function' && townBuildingAt(x, z, 1.5)) continue;
+            if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(x, z, 1.5)) continue;
+            if (typeof keloRoadAt === 'function' && (keloRoadAt(x, z) || {}).through) continue;
+            if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, 1.5)) continue;
+            if (!parkingSlotOccupied(x, z, type, others)) return [x, z, baseRot];
+          }
+        }
+      }
+      return [anchor[0] + spacing, anchor[1], baseRot];
+    }
+
+function pickFreeParkingSlot(slots, type, name = '', excludeVehicle = null) {
+      const others = (state.vehicles || []).filter(o => o !== excludeVehicle && (!excludeVehicle || o.id !== excludeVehicle.id));
+      const list = slots && slots.length ? slots : YARD_SLOTS;
+      const free = list.find(([sx, sz]) => !parkingSlotOccupied(sx, sz, type, others));
+      if (free) return free;
+      return overflowParkingSlot(list, type, others);
+    }
+
+function homeBayFor(v) {
+      if (!v) return null;
+      const type = vehicleTypeFor(v.name);
+      if (!type) return null;
+      const slots = parkingSlotsFor(type, v.name);
+      if (!slots || !slots.length) return null;
+      const others = (state.vehicles || []).filter(o => o !== v && o.id !== v.id);
+      const current = slots.find(([sx, sz]) => Math.hypot(v.x - sx, v.z - sz) < 1.2 && !parkingSlotOccupied(sx, sz, type, others));
+      const slot = current || pickFreeParkingSlot(slots, type, v.name, v);
+      return { x: slot[0], z: slot[1], rotY: slot[2] !== undefined ? slot[2] : (type.mode === 'water' ? BOAT_ROT_Y : 0) };
+    }
+
 // A new vehicle arrives: give it a parking spot instead of a shelf
 function registerVehicle(name) {
       const type = vehicleTypeFor(name);
       // A second gift with the same name gets its own spot too
       if (!type || state.vehicles.filter(v => v.name === name).length >= Math.max(1, ownedItemNames().filter(n => n === name).length)) return null;
       const slots = parkingSlotsFor(type, name);
-      const used = new Set(state.vehicles.map(v => `${v.x},${v.z}`));
-      const [x, z] = slots.find(([sx, sz]) => !used.has(`${sx},${sz}`)) || slots[0];
+      const slot = pickFreeParkingSlot(slots, type, name);
+      const [x, z] = slot;
+      const rotY = slot[2] !== undefined ? slot[2] : (type.mode === 'water' ? BOAT_ROT_Y : 0);
       // New vehicles arrive with an empty tank (js/knowhow.js)
-      const v = { id: 'veh-' + Date.now() + '-' + Math.floor(Math.random() * 1000), name, kind: type.kind, x, z, rotY: type.mode === 'water' ? BOAT_ROT_Y : 0, load: 0, fuel: 0, wear: 0 };
+      const v = { id: 'veh-' + Date.now() + '-' + Math.floor(Math.random() * 1000), name, kind: type.kind, x, z, rotY, load: 0, fuel: 0, wear: 0 };
       state.vehicles.push(v);
       state.unstoredItems = state.unstoredItems.filter(n => n !== name);
       renderVehicles3D();
@@ -200,7 +262,7 @@ function buildVehicleYard3D() {
 
 // Vehicles saved in the old yard beside the Storehouse, or at the old dock spots, move to the new ones
 function reparkOldVehicles() {
-      state.vehicles.forEach(v => {
+      state.vehicles.forEach((v, idx) => {
         const type = vehicleTypeFor(v.name);
         if (!type) return;
         const water = type.mode === 'water';
@@ -212,11 +274,13 @@ function reparkOldVehicles() {
           // parked on the plant's west strip, and anything left in the yard where its roads now run)
           || (!water && type.mode !== 'air' && typeof keloRoadAt === 'function' && Boolean((keloRoadAt(v.x, v.z) || {}).through))
           || (type.mode === 'air' && BALLOON_OLD_SLOTS.some(([bx, bz]) => Math.hypot(v.x - bx, v.z - bz) < 0.5));
-        if (!stale) return;
+        const minSep = type.mode === 'air' ? PAD_RADIUS : (typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(type.kind) ? 3.2 : 1.8);
+        const stacked = state.vehicles.slice(0, idx).some(o => Math.hypot(o.x - v.x, o.z - v.z) < minSep);
+        if (!stale && !stacked) return;
         const slots = parkingSlotsFor(type, v.name);
-        const used = new Set(state.vehicles.filter(o => o !== v).map(o => `${o.x},${o.z}`));
-        const [x, z] = slots.find(([sx, sz]) => !used.has(`${sx},${sz}`)) || slots[0];
-        Object.assign(v, { x, z, rotY: water ? BOAT_ROT_Y : 0 });
+        const slot = pickFreeParkingSlot(slots, type, v.name, v);
+        const rotY = slot[2] !== undefined ? slot[2] : (water ? BOAT_ROT_Y : 0);
+        Object.assign(v, { x: slot[0], z: slot[1], rotY });
       });
     }
 
@@ -533,6 +597,42 @@ async function driveVehicle(v, target, label) {
         state.botPos = boardingSpot(v);
         state.targetPos = { ...state.botPos };
       }
+      scheduleReturnHome(v);
+    }
+
+let returningVehicleHome = false;
+async function returnVehicleHome(v) {
+      if (!v || returningVehicleHome || state.riding) return false;
+      if (typeof keloIsFree === 'function' && !keloIsFree()) return false;
+      const type = vehicleTypeFor(v.name);
+      if (!type || type.mode === 'water') return false;
+      if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v, { quiet: true })) return false;
+      if (type.mode === 'air' && typeof safeToFly === 'function' && !safeToFly(v)) return false;
+      if (typeof maintTow !== 'undefined' && maintTow && maintTow.v && maintTow.v.id === v.id) return false;
+      if (typeof tripLoadOf === 'function' && tripLoadOf(v)) return false;
+      const bay = homeBayFor(v);
+      if (!bay || Math.hypot(v.x - bay.x, v.z - bay.z) < 2.2) return false;
+      if (type.mode === 'land' && typeof canDriveThere === 'function' && !canDriveThere(v, bay)) return false;
+      returningVehicleHome = true;
+      state.isBusy = true;
+      try {
+        await driveVehicle(v, { x: bay.x, z: bay.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its bay`);
+        if (Math.hypot(v.x - bay.x, v.z - bay.z) < 2.2) {
+          v.rotY = bay.rotY;
+          renderVehicles3D();
+        }
+        return true;
+      } finally {
+        state.isBusy = false;
+        returningVehicleHome = false;
+      }
+    }
+
+function scheduleReturnHome(v) {
+      if (!v || returningVehicleHome || typeof doWhenFree !== 'function') return;
+      const bay = homeBayFor(v);
+      if (!bay || Math.hypot(v.x - bay.x, v.z - bay.z) < 2.5) return;
+      doWhenFree(() => returnVehicleHome(v), { key: 'return-home-' + v.id, delayMs: 8000 });
     }
 
 // Long trips: if he has a land vehicle (or an aircraft), he rides instead of walking
@@ -635,12 +735,13 @@ async function goBoating(originLabel = 'Out on the Lake') {
         }
         state.speechBubble = pick(['The island looks so small from out here.', 'I can see Ogopogo\'s ripples!', 'The water is so calm today.']);
         renderAllUI();
-        const dock = DOCK_SLOTS[0];
+        const dockBay = homeBayFor(boat);
+        const dock = dockBay ? [dockBay.x, dockBay.z] : DOCK_SLOTS[0];
         state.targetPos = { x: dock[0], z: dock[1] };
         await waitForArrival(60000);
         boat.x = dock[0];
         boat.z = dock[1];
-        boat.rotY = BOAT_ROT_Y;
+        boat.rotY = dockBay ? dockBay.rotY : BOAT_ROT_Y;
         state.riding = null;
         state.ridingSpeed = 1;
         state.ridingMode = null;

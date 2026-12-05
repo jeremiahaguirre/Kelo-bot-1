@@ -159,6 +159,18 @@ function drvNearZone(x, z, zones) {
     }
 let drvJobZone = null;   // { x, z, toX, toZ, width }: set by a job while a machine works off the roads
 const drvBuf = {};
+function drvIsParkingBayGoal(p, me) {
+      if (!p) return false;
+      if (typeof manParkingBays === 'function' && manParkingBays(me).some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 1.2)) return true;
+      if (me && me.v && typeof vehicleTypeFor === 'function' && typeof parkingSlotsFor === 'function') {
+        const type = vehicleTypeFor(me.v.name);
+        const slots = type ? parkingSlotsFor(type, me.v.name) : null;
+        if (slots && slots.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 1.2)) return true;
+      }
+      if (typeof YARD_SLOTS !== 'undefined' && YARD_SLOTS.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 1.2)) return true;
+      if (typeof MACHINE_PARK_BAYS !== 'undefined' && MACHINE_PARK_BAYS.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 1.2)) return true;
+      return false;
+    }
 function drvFindPath(from, to) {
       const me = drvRiding();
       const N = PATH_COLS * PATH_ROWS, C = PATH_COLS;
@@ -187,6 +199,13 @@ function drvFindPath(from, to) {
       clearAround(from, Math.min(3, k + 1));
       let goal = { x: to.x, z: to.z };
       const gi = drvCell(goal.x, goal.z);
+      if (gi >= 0 && blocked[gi] && !terrain[gi] && !base[gi] && drvIsParkingBayGoal(goal, me) && !others.some(b => drvInBox(b, goal.x, goal.z, 0.2))) {
+        for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) {
+          const i = drvCell(goal.x + c * PATH_CELL, goal.z + r * PATH_CELL);
+          if (i >= 0 && !base[i] && !terrain[i]) blocked[i] = 0;
+        }
+        blocked[gi] = 0;
+      }
       if (gi >= 0 && blocked[gi]) {
         // the nearest spot it can reach from the destination (it never parks on the slope or in a car)
         let best = null;

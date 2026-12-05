@@ -784,7 +784,9 @@ function pcTapSource() {
 async function refillCan(originLabel = 'Filling the Watering Can') {
       const pc = pcState();
       if (!pcHeld) pcHoldCan();
-      const lakeX = pcClamp(state.botPos.x, WORLD_MIN_X + 3, WORLD_MAX_X - 3);
+      const vMinX = (typeof SITE !== 'undefined' && SITE.valley) ? SITE.valley.minX : WORLD_MIN_X;
+      const vMaxX = (typeof SITE !== 'undefined' && SITE.valley) ? SITE.valley.maxX : WORLD_MAX_X;
+      const lakeX = pcClamp(state.botPos.x, vMinX + 3, vMaxX - 3);
       const lake = { x: lakeX, z: 8.4 };
       const useTap = Math.hypot(state.botPos.x - PC_TAP.x, state.botPos.z - PC_TAP.z) <= Math.hypot(state.botPos.x - lake.x, state.botPos.z - lake.z) + 4;
       state.moodEmoji = '🚰';

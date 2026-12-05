@@ -158,7 +158,13 @@ function farm2CompactModel() {
       // the loader: two arms from the towers to a bucket ahead of the nose
       [-1, 1].forEach(s => { fBox(0.12 * U, 0.6 * U, 0.12 * U, yellow, 0.2 * U, 1.3 * U, s * 0.42 * U, b); fRod([0.2 * U, 1.55 * U, s * 0.45 * U], [1.9 * U, 0.6 * U, s * 0.45 * U], 0.06 * U, yellow, b); });
       fBox(0.5 * U, 0.4 * U, 1.3 * U, yellow, 2.1 * U, 0.4 * U, 0, b);
+      // 3-point hitch lower arms, top link, and PTO stub with yellow safety shield
+      const steel = farmMat(FARM_PAINT.steel, { metalness: 0.75, roughness: 0.35 });
       [-1, 1].forEach(s => fRod([-1.2 * U, 0.65 * U, s * 0.18 * U], [-1.6 * U, 0.5 * U, s * 0.3 * U], 0.04 * U, dark, b));
+      fRod([-1.2 * U, 0.98 * U, 0], [-1.6 * U, 0.9 * U, 0], 0.032 * U, dark, b);
+      fCyl(0.038 * U, 0.038 * U, 0.16 * U, 10, steel, -1.62 * U, 0.68 * U, 0, b, 'z');
+      fCyl(0.085 * U, 0.1 * U, 0.12 * U, 10, yellow, -1.55 * U, 0.68 * U, 0, b, 'z');
+      fBox(0.13 * U, 0.05 * U, 0.19 * U, yellow, -1.56 * U, 0.75 * U, 0, b);
       const hitch = new THREE.Object3D(); hitch.position.set(-1.65 * U, 0.5 * U, 0); b.add(hitch);
       const seat = { x: -0.85 * U, y: 1.5 * U - KELO_SIT_OFFSET, z: 0 };
       return miniature(farmJoin(b), { seat, hitch, fronts, farm: 'compact' });
@@ -245,6 +251,12 @@ function farm2ImplementModel(key) {
         fBox(1.0 * U, 1.0 * U, 0.8 * U, farmMat(0x6d7f8a, { metalness: 0.4, roughness: 0.4 }), 0, 0.5 * U, 0, g);
         const hop = new THREE.Mesh(new THREE.CylinderGeometry(0.6 * U, 0.15 * U, 0.7 * U, 4), farmMat(FARM_PAINT.galv, { metalness: 0.6, roughness: 0.4 })); hop.position.set(0, 1.35 * U, 0); hop.rotation.y = Math.PI / 4; g.add(hop);
         fCyl(0.25 * U, 0.25 * U, 0.3 * U, 12, farmMat(0x2b6aa0, { roughness: 0.5 }), 0.65 * U, 0.6 * U, 0, g, 'z');
+      }
+      if (['tiller', 'planter', 'digger', 'airblast', 'mower', 'tedder', 'rake', 'baler', 'squarebaler', 'mixer', 'rollermill'].includes(key)) {
+        const ptoY = 0.62 * U, yellow = farmMat(FARM_PAINT.yellow, { roughness: 0.45 });
+        fRod([0.04 * U, ptoY, 0], [-0.42 * U, ptoY, 0], 0.03 * U, steel, g);
+        fRod([-0.06 * U, ptoY, 0], [-0.34 * U, ptoY, 0], 0.052 * U, yellow, g);
+        fCyl(0.075 * U, 0.052 * U, 0.12 * U, 10, yellow, -0.04 * U, ptoY, 0, g, 'z');
       }
       g.userData.key = key;
       // static parts joined per material (moving parts carry userData and stay separate)

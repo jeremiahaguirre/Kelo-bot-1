@@ -735,7 +735,9 @@ function runwayKeepOff(p) {
   return { ...p, z: inTaxiX ? t.maxZ + 3 : RUNWAY_FIELD.maxZ + 4 };
 }
 // The whole world with the field: what the explore camera, the Map tab and flying cover
-const WORLD_EXTENT = { minX: Math.min(WORLD_MIN_X, RUNWAY_FIELD.minX), maxX: Math.max(WORLD_MAX_X, RUNWAY_FIELD.maxX), minZ: RUNWAY_FIELD.minZ, maxZ: WORLD_MAX_Z };
+const WORLD_EXTENT = (typeof SITE !== 'undefined' && SITE.valley)
+  ? { minX: Math.min(WORLD_MIN_X, SITE.valley.minX), maxX: Math.max(WORLD_MAX_X, SITE.valley.maxX), minZ: Math.min(RUNWAY_FIELD.minZ, SITE.valley.minZ), maxZ: Math.max(WORLD_MAX_Z, SITE.valley.maxZ) }
+  : { minX: Math.min(WORLD_MIN_X, RUNWAY_FIELD.minX), maxX: Math.max(WORLD_MAX_X, RUNWAY_FIELD.maxX), minZ: RUNWAY_FIELD.minZ, maxZ: WORLD_MAX_Z };
 // The town: the buildings and the streets between them. Kelo-1 doesn't build, plant or dig here;
 // the beach south of it (z above TOWN.maxZ) is his to use.
 const TOWN = { ...SITE.town };   // (north edge behind the north row, MAP_LAYOUT)
@@ -2172,8 +2174,9 @@ function applyDecision(decision, originLabel) {
         doWhenFree(() => wadeIntoLake('Wanted to Go Out on the Lake'), { key: 'wade-lake' });
       } else if (dest && typeof dest === 'object' && !state.isCollectingMail) {
         // (Reacting to a parcel mid mail run, he stays at the post office until it's all opened)
-        const x = Math.round(clampNumber(dest.x, WORLD_MIN_X, WORLD_MAX_X, state.botPos.x) * 10) / 10;
-        const z = Math.round(clampNumber(dest.z, WORLD_MIN_Z, WORLD_MAX_Z, state.botPos.z) * 10) / 10;
+        const vBounds = (typeof SITE !== 'undefined' && SITE.valley) ? SITE.valley : null;
+        const x = Math.round(clampNumber(dest.x, vBounds ? vBounds.minX : WORLD_MIN_X, vBounds ? vBounds.maxX : WORLD_MAX_X, state.botPos.x) * 10) / 10;
+        const z = Math.round(clampNumber(dest.z, vBounds ? vBounds.minZ : WORLD_MIN_Z, vBounds ? vBounds.maxZ : WORLD_MAX_Z, state.botPos.z) * 10) / 10;
         state.targetPos = { x, z };
         state.currentLocKey = 'custom';
         state.customPlaceName = `${str(dest.placeName, 60, 'Somewhere New')} (${x}, ${z})`;

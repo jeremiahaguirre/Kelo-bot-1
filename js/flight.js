@@ -403,7 +403,8 @@ function flyLandingOk(x, z, kind, pad = false, self = null) {
       if (!pad && typeof runwayKeepOff === 'function') { const k = runwayKeepOff({ x, z }); if (Math.hypot(k.x - x, k.z - z) > 0.01) return false; }
       // (not openGroundAt: that one keeps to the valley island, and he may fly anywhere on the map)
       if (!pad) {
-        if (x < WORLD_MIN_X + r || x > WORLD_MAX_X - r || z < WORLD_MIN_Z + r || z > WORLD_MAX_Z + 2) return false;
+        const fb = FLY_BOUNDS();
+        if (x < fb.x0 || x > fb.x1 || z < fb.z0 || z > fb.z1) return false;
         for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; if (flyWet(x + Math.cos(a) * r, z + Math.sin(a) * r)) return false; }
         if (typeof groundTooSteep === 'function' && groundTooSteep(x, z, FLY_SLOPE[kind] || 0.2, Math.max(0.8, r * 0.6))) return false;
         if (typeof obstacleClearAt === 'function' && !obstacleClearAt(x, z, r)) return false;

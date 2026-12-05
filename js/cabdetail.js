@@ -17,14 +17,25 @@
 // Static parts are merged per material (hvParts), so the detail costs about ten draw calls, only while the
 // cab exists (it is built when he rides or the camera comes near, js/cabs.js).
 
-const CABD_KINDS = new Set(['dozer', 'grader', 'excavator', 'truck']);
+const CABD_KINDS = new Set(['dozer', 'grader', 'excavator', 'truck', 'helicopter', 'snowmobile', 'boat']);
+function cabdKind(v) {
+      if (v && v.kind === 'air') {
+        const n = String(v.name || '');
+        if (/balloon|glider/i.test(n)) return null;
+        return 'helicopter';
+      }
+      return v ? v.kind : null;
+    }
 // Each cab's inside in seat-relative units (x forward, y up from his seat point, z to his right):
 // back/front glass, left (door) / right wall, floor, roof; and the outside driver's mirror in machine units.
 const CABD_BOX = {
   dozer: { x0: -0.99, x1: 1.0, zl: -1.1, zr: 1.1, fl: -0.47, rf: 1.75, wheel: false, mirror: { p: [-0.05, 4.05, -1.38], w: 0.22, h: 0.34, add: true } },
   grader: { x0: -1.28, x1: 1.66, zl: -1.22, zr: 1.22, fl: -0.5, rf: 2.07, wheel: true, mirror: { p: [0.676, 4.24, -1.568], w: 0.256, h: 0.416 } },
   excavator: { x0: -0.83, x1: 1.48, zl: -0.76, zr: 0.76, fl: -0.47, rf: 1.94, wheel: false, mirror: { p: [1.59, 3.456, -1.984], w: 0.224, h: 0.352 } },
-  truck: { x0: -0.58, x1: 1.74, zl: -1.02, zr: 2.62, fl: -0.5, rf: 1.8, wheel: true, mirror: { p: [3.478, 3.6, -2.368], w: 0.288, h: 0.608 } }
+  truck: { x0: -0.58, x1: 1.74, zl: -1.02, zr: 2.62, fl: -0.5, rf: 1.8, wheel: true, mirror: { p: [3.478, 3.6, -2.368], w: 0.288, h: 0.608 } },
+  helicopter: { open: true, x0: -0.6, x1: 1.1, zl: -0.6, zr: 0.6, fl: -0.45, rf: 1.5, wheel: false },
+  snowmobile: { open: true, x0: -0.4, x1: 0.9, zl: -0.4, zr: 0.4, fl: -0.35, rf: 1.2, wheel: false },
+  boat: { open: true, x0: -0.5, x1: 1.1, zl: -0.6, zr: 0.6, fl: -0.3, rf: 1.4, wheel: true }
 };
 const CABD_MODEL = { dozer: 'KELO KD5', grader: 'KELO KG140', excavator: 'KELO KX308', truck: 'KELO KT12' };
 
@@ -66,8 +77,13 @@ function cabdBar(g, x, y, w, f, col, label) {
       g.fillStyle = '#1f2630'; g.fillRect(x + 34, y - 6, w - 34, 12);
       g.fillStyle = f < 0.15 ? '#ef4444' : col; g.fillRect(x + 34, y - 6, (w - 34) * Math.max(0, Math.min(1, f)), 12);
     }
+let cabdBaseDrawScreen = null;
 function cabdDrawScreen(m, v, cab, vals) {
-      const S = cab.screen, g = S.ctx, W = S.canvas.width, H = S.canvas.height, k = v.kind;
+      const S = cab.screen;
+      if (S && (S.kind === 'air' || S.kind === 'balloon') && typeof cabdBaseDrawScreen === 'function') {
+        return cabdBaseDrawScreen(m, v, cab, vals);
+      }
+      const g = S.ctx, W = S.canvas.width, H = S.canvas.height, k = v.kind;
       const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#101820'); bg.addColorStop(1, '#070b10');
       g.fillStyle = bg; g.fillRect(0, 0, W, H);
       if (!vals) {
@@ -162,7 +178,7 @@ function cabdDrawScreen(m, v, cab, vals) {
       S.tex.needsUpdate = true;
     }
 if (typeof cabDrawScreen === 'function') {
-  const cabdBaseDrawScreen = cabDrawScreen;
+  cabdBaseDrawScreen = cabDrawScreen;
   cabDrawScreen = function (m, v, cab, vals) {
       if (cab && cab.detail) return cabdDrawScreen(m, v, cab, vals);
       return cabdBaseDrawScreen(m, v, cab, vals);
@@ -192,14 +208,24 @@ function cabdGrip() {
       return g;
     }
 
-function cabdBuild(m, v, cab) {
-      const B = CABD_BOX[v.kind], root = cab.root, low = hvLow();
+function cabdBuild(m, v, cab, dk) {
+      const kind = dk || cabdKind(v) || v.kind, B = CABD_BOX[kind], root = cab.root, low = hvLow();
       cab.detail = true;
       const P = hvParts(1);
       const { x0, x1, zl, zr, fl, rf } = B, cz = (zl + zr) / 2;
       // the old plain dash box goes; a shaped dash takes its place
       root.children.forEach(o => { if (o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.width === 0.12 && o.geometry.parameters.depth === 0.9) o.visible = false; });
-      if (B.wheel) {
+      if (B.open) {
+        // open-cab pod/cowl around the dash
+        if (kind === 'snowmobile') {
+          P.add(hvRBox(0.16, 0.16, 0.34, 0.04), 'interior', 0.68, 0.80, 0, 0, 0, 0.25);
+          P.add(hvRBox(0.12, 0.03, 0.36, 0.012), 'black', 0.64, 0.90, 0, 0, 0, -0.15);
+        } else {
+          P.add(hvRBox(0.24, 0.24, 0.92, 0.06), 'interior', 0.92, 0.84, 0, 0, 0, 0.2);
+          P.add(hvRBox(0.2, 0.04, 0.86, 0.018), 'black', 0.86, 1.0, 0, 0, 0, -0.15);
+          if (B.wheel) P.add(hvRBox(0.2, 0.11, 0.12, 0.04), 'black', 0.68, 0.62, 0, 0, 0, 1.0);
+        }
+      } else if (B.wheel) {
         // dash: a moulded top, the instrument cluster under a visor, the centre stack, two air vents
         P.add(hvRBox(0.34, 0.24, 1.5, 0.08), 'interior', 1.06, 0.64, cz * 0.4, 0, 0, 0.2);
         P.add(hvRBox(0.1, 0.3, 0.52, 0.04), 'black', 0.99, 0.9, -0.2, 0, 0, 0.35);
@@ -222,43 +248,47 @@ function cabdBuild(m, v, cab) {
         P.add(new THREE.PlaneGeometry(0.2, 0.13), cabdKeypadMat(), 0.3, 0.677, 0.6, -Math.PI / 2, 0, 0);
         P.add(hvRodGeo([0.85, 0.5, 0.3], [0.82, 0.9, 0.3], 0.015), 'black');
       }
-      P.add(hvRodGeo([-0.05, 0.36, -0.33], [0.13, 0.4, 0], 0.016), 'lamp:e8590c');
-      P.add(hvRodGeo([0.13, 0.4, 0], [-0.05, 0.36, 0.33], 0.016), 'lamp:e8590c');
-      P.add(hvRBox(0.05, 0.03, 0.06, 0.01), 'alu', 0.12, 0.4, 0.04);
-      // the switch panel (canvas, below) sits left of the cluster; the third pedal
-      // the door side: an inside handle and a pull strap; the right side: the fire extinguisher, a coat hook
-      P.add(hvRBox(0.1, 0.03, 0.03, 0.01), 'alu', 0.25, 0.55, zl + 0.05);
-      P.add(hvRBox(0.32, 0.02, 0.05, 0.01), 'black', 0.05, 0.6, zl + 0.04, 0, 0, 0.3);
-      P.add(hvCyl(0.06, 0.06, 0.4, low ? 10 : 18), 'paint:c81e1e', x0 + 0.18, fl + 0.32, zr - 0.13);
-      P.add(hvCyl(0.035, 0.06, 0.06, 14), 'paint:c81e1e', x0 + 0.18, fl + 0.55, zr - 0.13);
-      P.add(hvRBox(0.06, 0.05, 0.05, 0.01), 'black', x0 + 0.18, fl + 0.6, zr - 0.13);
-      P.add(hvTubeGeo([[x0 + 0.2, fl + 0.6, zr - 0.1], [x0 + 0.26, fl + 0.45, zr - 0.07], [x0 + 0.24, fl + 0.2, zr - 0.07]], 0.008), 'black');
-      [fl + 0.22, fl + 0.45].forEach(y => P.add(hvRBox(0.03, 0.03, 0.15, 0.01), 'steel', x0 + 0.12, y, zr - 0.13));
-      P.add(hvTubeGeo([[x0 + 0.03, rf - 0.35, zr - 0.25], [x0 + 0.07, rf - 0.37, zr - 0.25], [x0 + 0.08, rf - 0.32, zr - 0.25]], 0.008), 'alu');
-      // headliner: speakers in the front corners, a dome light, the sun visor (flipped up)
-      [zl + 0.28, zr - 0.28].forEach(z => { P.add(hvCyl(0.07, 0.07, 0.02, 16), 'black', x1 - 0.3, rf - 0.03, z); P.add(hvUV(new THREE.CircleGeometry(0.06, 16), 'vent'), 'atlas', x1 - 0.3, rf - 0.045, z, Math.PI / 2, 0, 0); });
-      P.add(hvRBox(0.14, 0.03, 0.22, 0.02), 'black', (x0 + x1) / 2, rf - 0.02, cz);
-      P.add(new THREE.PlaneGeometry(0.1, 0.18), 'lens', (x0 + x1) / 2, rf - 0.037, cz, Math.PI / 2, 0, 0);
-      P.add(hvRBox(0.04, 0.2, 0.55, 0.02), 'black', x1 - 0.18, rf - 0.14, B.wheel ? -0.2 : cz, 0, 0, 0.35);
-      // a rubber floor mat with ribs
-      if (!low) for (let i = 0; i < 6; i++) P.add(new THREE.BoxGeometry(0.02, 0.012, 0.5), 'rubber', 0.45 + i * 0.08, fl + 0.02, 0);
+      if (!B.open) {
+        P.add(hvRodGeo([-0.05, 0.36, -0.33], [0.13, 0.4, 0], 0.016), 'lamp:e8590c');
+        P.add(hvRodGeo([0.13, 0.4, 0], [-0.05, 0.36, 0.33], 0.016), 'lamp:e8590c');
+        P.add(hvRBox(0.05, 0.03, 0.06, 0.01), 'alu', 0.12, 0.4, 0.04);
+        // the switch panel (canvas, below) sits left of the cluster; the third pedal
+        // the door side: an inside handle and a pull strap; the right side: the fire extinguisher, a coat hook
+        P.add(hvRBox(0.1, 0.03, 0.03, 0.01), 'alu', 0.25, 0.55, zl + 0.05);
+        P.add(hvRBox(0.32, 0.02, 0.05, 0.01), 'black', 0.05, 0.6, zl + 0.04, 0, 0, 0.3);
+        P.add(hvCyl(0.06, 0.06, 0.4, low ? 10 : 18), 'paint:c81e1e', x0 + 0.18, fl + 0.32, zr - 0.13);
+        P.add(hvCyl(0.035, 0.06, 0.06, 14), 'paint:c81e1e', x0 + 0.18, fl + 0.55, zr - 0.13);
+        P.add(hvRBox(0.06, 0.05, 0.05, 0.01), 'black', x0 + 0.18, fl + 0.6, zr - 0.13);
+        P.add(hvTubeGeo([[x0 + 0.2, fl + 0.6, zr - 0.1], [x0 + 0.26, fl + 0.45, zr - 0.07], [x0 + 0.24, fl + 0.2, zr - 0.07]], 0.008), 'black');
+        [fl + 0.22, fl + 0.45].forEach(y => P.add(hvRBox(0.03, 0.03, 0.15, 0.01), 'steel', x0 + 0.12, y, zr - 0.13));
+        P.add(hvTubeGeo([[x0 + 0.03, rf - 0.35, zr - 0.25], [x0 + 0.07, rf - 0.37, zr - 0.25], [x0 + 0.08, rf - 0.32, zr - 0.25]], 0.008), 'alu');
+        // headliner: speakers in the front corners, a dome light, the sun visor (flipped up)
+        [zl + 0.28, zr - 0.28].forEach(z => { P.add(hvCyl(0.07, 0.07, 0.02, 16), 'black', x1 - 0.3, rf - 0.03, z); P.add(hvUV(new THREE.CircleGeometry(0.06, 16), 'vent'), 'atlas', x1 - 0.3, rf - 0.045, z, Math.PI / 2, 0, 0); });
+        P.add(hvRBox(0.14, 0.03, 0.22, 0.02), 'black', (x0 + x1) / 2, rf - 0.02, cz);
+        P.add(new THREE.PlaneGeometry(0.1, 0.18), 'lens', (x0 + x1) / 2, rf - 0.037, cz, Math.PI / 2, 0, 0);
+        P.add(hvRBox(0.04, 0.2, 0.55, 0.02), 'black', x1 - 0.18, rf - 0.14, B.wheel ? -0.2 : cz, 0, 0, 0.35);
+        // a rubber floor mat with ribs
+        if (!low) for (let i = 0; i < 6; i++) P.add(new THREE.BoxGeometry(0.02, 0.012, 0.5), 'rubber', 0.45 + i * 0.08, fl + 0.02, 0);
+      }
       P.build(root, { shadow: false });
-      // the switch panel and warning lamps (a canvas redrawn only when something changes)
-      const c = document.createElement('canvas'); c.width = 512; c.height = 192;
-      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-      cab.panel = { canvas: c, ctx: c.getContext('2d'), tex, key: '' };
-      const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.15), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-      if (B.wheel) cabFaceEye(pm, 0.86, 0.88, -0.66);
-      else cabFaceEye(pm, 0.6, 0.66, 0.6);
-      root.add(pm);
-      cabdPanelDraw(cab.panel, { lamps: [], sw: [] });
-      // the third pedal (decelerator / inching) and rubber pads on all three
-      if (cab.pedals) {
-        const third = new THREE.Group(); third.position.set(0.9, -0.55, -0.26);
-        third.add(new THREE.Mesh(hvRBox(0.04, 0.16, 0.09, 0.015), hvMat('black')));
-        third.children[0].position.y = 0.08;
-        root.add(third);
-        cab.pedals.forEach(p => { const pad = new THREE.Mesh(hvRBox(0.02, 0.15, 0.08, 0.008), hvMat('rubber')); pad.position.set(-0.025, 0.08, 0); p.add(pad); });
+      if (!B.open) {
+        // the switch panel and warning lamps (a canvas redrawn only when something changes)
+        const c = document.createElement('canvas'); c.width = 512; c.height = 192;
+        const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+        cab.panel = { canvas: c, ctx: c.getContext('2d'), tex, key: '' };
+        const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.15), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+        if (B.wheel) cabFaceEye(pm, 0.86, 0.88, -0.66);
+        else cabFaceEye(pm, 0.6, 0.66, 0.6);
+        root.add(pm);
+        cabdPanelDraw(cab.panel, { lamps: [], sw: [] });
+        // the third pedal (decelerator / inching) and rubber pads on all three
+        if (cab.pedals) {
+          const third = new THREE.Group(); third.position.set(0.9, -0.55, -0.26);
+          third.add(new THREE.Mesh(hvRBox(0.04, 0.16, 0.09, 0.015), hvMat('black')));
+          third.children[0].position.y = 0.08;
+          root.add(third);
+          cab.pedals.forEach(p => { const pad = new THREE.Mesh(hvRBox(0.02, 0.15, 0.08, 0.008), hvMat('rubber')); pad.position.set(-0.025, 0.08, 0); p.add(pad); });
+        }
       }
       // controls: grips with buttons, rubber boots
       cab.ctrls.forEach(ct => {
@@ -275,6 +305,20 @@ function cabdBuild(m, v, cab) {
           ct.knob = grip;
         }
       });
+      if (cab.bars) {
+        cab.bars.children.forEach(o => {
+          if (o.isMesh && o.geometry && o.geometry.type === 'CylinderGeometry' && o.geometry.parameters && o.geometry.parameters.radiusTop === 0.022) o.visible = false;
+        });
+        const boot = new THREE.Mesh(cabdBoot(0.08, 0.038), hvMat('rubber'));
+        boot.position.y = -0.07;
+        cab.bars.add(boot);
+        [-1, 1].forEach(s => {
+          const grip = cabdGrip();
+          grip.rotation.x = s * Math.PI / 2;
+          grip.position.z = s * 0.21;
+          cab.bars.add(grip);
+        });
+      }
       // the bigger colour display: a new canvas in the same screen
       if (cab.screen) {
         const old = cab.screen.tex;
@@ -291,7 +335,7 @@ function cabdBuild(m, v, cab) {
         cabDrawScreen(m, v, cab, null);
       }
       // the driver's mirror: a live view behind on Medium/High
-      cabdMirror(m, v, B.mirror);
+      if (!B.open && B.mirror) cabdMirror(m, v, B.mirror);
       root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     }
 let cabdKeypadM = null;
@@ -371,9 +415,9 @@ if (typeof cabBuild === 'function') {
   const cabdBaseBuild = cabBuild;
   cabBuild = function (m, v) {
       cabdBaseBuild(m, v);
-      const cab = m.userData.cab;
-      if (cab && CABD_KINDS.has(v.kind) && typeof hvParts === 'function') {
-        try { cabdBuild(m, v, cab); } catch (e) { console.warn('cabdetail:', e); }
+      const cab = m.userData.cab, dk = cabdKind(v);
+      if (cab && dk && CABD_KINDS.has(dk) && typeof hvParts === 'function') {
+        try { cabdBuild(m, v, cab, dk); } catch (e) { console.warn('cabdetail:', e); }
       }
     };
 }

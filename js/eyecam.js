@@ -215,7 +215,7 @@ function eyeCamLeave() {
         controls.maxPolarAngle = s.maxPolar; controls.minDistance = s.minDist;
       }
       // Leave the aim point a little ahead and below, so the next camera starts from this view
-      const fwd = new THREE.Vector3(Math.sin(eyeCam.yaw), 0, Math.cos(eyeCam.yaw));
+      const fwd = _eyeFwd.set(Math.sin(eyeCam.yaw), 0, Math.cos(eyeCam.yaw));
       controls.target.copy(camera.position).addScaledVector(fwd, 6);
       controls.target.y = Math.min(controls.target.y, camera.position.y - 1.2);
       if (typeof exploreCam !== 'undefined') exploreCam.driving = false;
@@ -287,7 +287,10 @@ function eyeCamFrame(dt) {
       const focus = named || eyeCamWorkFocus(dt);
       // (in a cab, a per-vehicle pitch preset so the dash, dials and view out match the machine: js/cabs.js)
       const cabPitch = cabPreset ? cabPreset.pitch : 0.38;
-      let wantYaw = r.yaw, wantPitch = Math.max(-0.7, Math.min(0.95, r.pitch)) + (busy ? 0.42 : inCab ? cabPitch : 0.1);
+      const swimNow = typeof keloSwimState === 'function' ? keloSwimState() : null;
+      let wantYaw = r.yaw, wantPitch = swimNow && swimNow.active
+        ? (swimNow.lessonFloat ? -0.32 : -0.05)
+        : Math.max(-0.7, Math.min(0.95, r.pitch)) + (busy ? 0.42 : inCab ? cabPitch : 0.1);
       if (focus) {
         const dx = focus.x - eyeCam.pos.x, dy = focus.y - eyeCam.pos.y, dz = focus.z - eyeCam.pos.z;
         const flat = Math.hypot(dx, dz);

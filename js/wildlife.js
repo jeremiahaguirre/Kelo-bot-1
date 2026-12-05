@@ -80,9 +80,11 @@ function wildMesh(parts) {
 // --- Where animals may stand -----------------------------------------------------------------
 function wildSpotOk(x, z, pad = 0.9) {
       if (z > 7.0) return false; // the beach and the lake
+      if (typeof waterDepthAt === 'function' && waterDepthAt({ x, z }) > -0.12) return false;
       if (x > TOWN.minX - 1.5 && x < TOWN.maxX + 1.5 && z > TOWN.minZ - 1.5 && z < TOWN.maxZ + 1.5) return false; // town
       const gy = getAnalyticalGroundHeight(x, z);
-      if (gy < -0.2 || gy > 3.5) return false; // water, or up the mountain
+      const minDry = typeof WATER_LEVEL === 'number' ? WATER_LEVEL + 0.12 : -0.06;
+      if (gy <= minDry || gy > 3.5) return false; // water, or up the mountain
       if (typeof MUSEUM !== 'undefined' && Math.abs(x - MUSEUM.x) < MUSEUM.w / 2 + 3 && Math.abs(z - MUSEUM.z) < MUSEUM.d / 2 + 3) return false;
       if (typeof BALLOON_SLOTS !== 'undefined' && BALLOON_SLOTS.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < 4)) return false;
       if (typeof inParkingArea === 'function' && inParkingArea(x, z, 1.5)) return false;
@@ -97,56 +99,73 @@ function wildRandomSpot(range, near = null, radius = 6) {
         if (x < range.minX || x > range.maxX || z < range.minZ || z > range.maxZ) continue;
         if (wildSpotOk(x, z)) return { x, z };
       }
-      return { x: (range.minX + range.maxX) / 2, z: (range.minZ + range.maxZ) / 2 };
+      const cx = (range.minX + range.maxX) / 2, cz = Math.min(6.5, (range.minZ + range.maxZ) / 2);
+      return { x: cx, z: cz };
     }
 
 // --- Birds ----------------------------------------------------------------------------------
-function wildWingGeometry(side) {
-      const pts = [[0, 0.05], [0.12, 0.07], [0.25, 0.035], [0.34, -0.015], [0.24, -0.05], [0.1, -0.09], [0, -0.075]];
-      const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x * side, y)));
-      const g = new THREE.ShapeGeometry(shape);
-      g.rotateX(Math.PI / 2);
-      return g;
+function wildWingParts(side, sp) {
+      const covert = sp.back;
+      const tipCol = sp.head || sp.back;
+      return [
+        // Inner covert wing with slight camber
+        { geo: new THREE.BoxGeometry(0.16, 0.018, 0.13), color: covert, pos: [0.08 * side, 0.005, -0.015], rot: [0.06, -0.14 * side, 0] },
+        // Outer primary flight feathers tapering back
+        { geo: new THREE.BoxGeometry(0.18, 0.012, 0.095), color: tipCol, pos: [0.22 * side, -0.004, -0.045], rot: [0.04, -0.32 * side, -0.04 * side] },
+        // Swept wingtip feather
+        { geo: new THREE.ConeGeometry(0.032, 0.11, 4), color: tipCol, pos: [0.33 * side, -0.008, -0.075], rot: [0.1, 0, -Math.PI / 2 * side], scale: [0.45, 1, 0.9] }
+      ];
     }
 
 function buildWildBird(sp) {
       const bird = new THREE.Group();
       const s = sp.size;
       const body = [
-        { geo: new THREE.IcosahedronGeometry(0.1, 1), color: sp.back, pos: [0, 0.16, -0.01], scale: [0.85, 0.8, 1.45] },
-        { geo: new THREE.IcosahedronGeometry(0.085, 1), color: sp.belly, pos: [0, 0.135, 0.035], scale: [0.85, 0.85, 1.2] },
-        // a fanned tail
-        { geo: new THREE.ConeGeometry(0.06, 0.17, 4), color: sp.back, pos: [0, 0.165, -0.19], rot: [-Math.PI / 2 + 0.25, 0, 0], scale: [1, 1, 0.22] }
+        // Sculpted back & breast
+        { geo: new THREE.IcosahedronGeometry(0.098, 2), color: sp.back, pos: [0, 0.165, -0.015], scale: [0.84, 0.78, 1.5] },
+        { geo: new THREE.IcosahedronGeometry(0.086, 2), color: sp.belly, pos: [0, 0.14, 0.042], scale: [0.84, 0.82, 1.25] },
+        { geo: new THREE.IcosahedronGeometry(0.055, 1), color: sp.back, pos: [0, 0.165, -0.12], scale: [0.75, 0.65, 1.1] },
+        // Layered fanned tail feathers
+        { geo: new THREE.BoxGeometry(0.065, 0.01, 0.17), color: sp.back, pos: [0, 0.165, -0.21], rot: [-0.22, 0, 0] },
+        { geo: new THREE.BoxGeometry(0.042, 0.009, 0.16), color: sp.head, pos: [0.024, 0.163, -0.205], rot: [-0.22, 0.18, 0] },
+        { geo: new THREE.BoxGeometry(0.042, 0.009, 0.16), color: sp.head, pos: [-0.024, 0.163, -0.205], rot: [-0.22, -0.18, 0] }
       ];
-      if (sp.bib) body.push({ geo: new THREE.IcosahedronGeometry(0.035, 0), color: 0x111111, pos: [0, 0.165, 0.11], scale: [1.2, 0.6, 0.5] });
+      if (sp.bib) body.push({ geo: new THREE.IcosahedronGeometry(0.036, 1), color: 0x111111, pos: [0, 0.162, 0.115], scale: [1.25, 0.65, 0.55] });
       bird.add(wildMesh(body));
-      // Legs and feet, tucked away in flight
-      const legs = wildMesh([
-        { geo: new THREE.CylinderGeometry(0.006, 0.006, 0.09, 4), color: 0x5a4636, pos: [0.025, 0.055, 0.0] },
-        { geo: new THREE.CylinderGeometry(0.006, 0.006, 0.09, 4), color: 0x5a4636, pos: [-0.025, 0.055, 0.0] },
-        { geo: new THREE.BoxGeometry(0.02, 0.006, 0.05), color: 0x5a4636, pos: [0.025, 0.012, 0.01] },
-        { geo: new THREE.BoxGeometry(0.02, 0.006, 0.05), color: 0x5a4636, pos: [-0.025, 0.012, 0.01] }
-      ]);
+      // Legs and 3-toe perching feet, tucked away in flight
+      const legCol = 0x5a4636;
+      const legParts = [];
+      [-0.026, 0.026].forEach(lx => {
+        legParts.push(
+          { geo: new THREE.CylinderGeometry(0.006, 0.005, 0.085, 5), color: legCol, pos: [lx, 0.055, 0.0] },
+          { geo: new THREE.BoxGeometry(0.008, 0.006, 0.042), color: legCol, pos: [lx, 0.012, 0.012] },
+          { geo: new THREE.BoxGeometry(0.007, 0.005, 0.03), color: legCol, pos: [lx + 0.01, 0.011, 0.014], rot: [0, 0.45, 0] },
+          { geo: new THREE.BoxGeometry(0.007, 0.005, 0.03), color: legCol, pos: [lx - 0.01, 0.011, 0.014], rot: [0, -0.45, 0] }
+        );
+      });
+      const legs = wildMesh(legParts);
       legs.castShadow = false;
       bird.add(legs);
-      // The head on a neck pivot, so it can peck and look around
+      // The head on a neck pivot, with upper/lower beak & eye rings
       const head = new THREE.Group();
-      head.position.set(0, 0.2, 0.1);
+      head.position.set(0, 0.205, 0.105);
       const headParts = [
-        { geo: new THREE.IcosahedronGeometry(0.058, 1), color: sp.head, pos: [0, 0.02, 0.02] },
-        { geo: new THREE.ConeGeometry(0.017, 0.065, 5), color: sp.beak, pos: [0, 0.012, 0.1], rot: [Math.PI / 2, 0, 0] },
-        { geo: new THREE.SphereGeometry(0.011, 6, 4), color: 0x0a0a0a, pos: [0.045, 0.035, 0.045] },
-        { geo: new THREE.SphereGeometry(0.011, 6, 4), color: 0x0a0a0a, pos: [-0.045, 0.035, 0.045] }
+        { geo: new THREE.IcosahedronGeometry(0.056, 2), color: sp.head, pos: [0, 0.02, 0.02], scale: [0.95, 0.92, 1.08] },
+        { geo: new THREE.ConeGeometry(0.015, 0.062, 6), color: sp.beak, pos: [0, 0.016, 0.098], rot: [Math.PI / 2 - 0.04, 0, 0] },
+        { geo: new THREE.ConeGeometry(0.011, 0.05, 5), color: sp.beak, pos: [0, 0.007, 0.092], rot: [Math.PI / 2 + 0.08, 0, 0] },
+        { geo: new THREE.SphereGeometry(0.013, 6, 5), color: 0xe5e7eb, pos: [0.044, 0.034, 0.042], scale: [0.6, 1, 1] },
+        { geo: new THREE.SphereGeometry(0.013, 6, 5), color: 0xe5e7eb, pos: [-0.044, 0.034, 0.042], scale: [0.6, 1, 1] },
+        { geo: new THREE.SphereGeometry(0.01, 6, 5), color: 0x0a0a0a, pos: [0.048, 0.034, 0.045] },
+        { geo: new THREE.SphereGeometry(0.01, 6, 5), color: 0x0a0a0a, pos: [-0.048, 0.034, 0.045] }
       ];
-      if (sp.cheek) headParts.push({ geo: new THREE.SphereGeometry(0.03, 6, 4), color: sp.cheek, pos: [0.035, 0.0, 0.02], scale: [0.6, 0.7, 1] }, { geo: new THREE.SphereGeometry(0.03, 6, 4), color: sp.cheek, pos: [-0.035, 0.0, 0.02], scale: [0.6, 0.7, 1] });
-      if (sp.crest) headParts.push({ geo: new THREE.ConeGeometry(0.03, 0.1, 4), color: sp.head, pos: [0, 0.09, -0.03], rot: [-0.6, 0, 0] });
+      if (sp.cheek) headParts.push({ geo: new THREE.SphereGeometry(0.028, 6, 5), color: sp.cheek, pos: [0.034, 0.002, 0.02], scale: [0.6, 0.7, 1] }, { geo: new THREE.SphereGeometry(0.028, 6, 5), color: sp.cheek, pos: [-0.034, 0.002, 0.02], scale: [0.6, 0.7, 1] });
+      if (sp.crest) headParts.push({ geo: new THREE.ConeGeometry(0.028, 0.105, 5), color: sp.head, pos: [0, 0.088, -0.025], rot: [-0.62, 0, 0] });
       head.add(wildMesh(headParts));
       bird.add(head);
       const wings = [1, -1].map(side => {
         const pivot = new THREE.Group();
-        pivot.position.set(0.07 * side, 0.2, 0.03);
-        const w = new THREE.Mesh(wildWingGeometry(side), new THREE.MeshStandardMaterial({ color: sp.back, flatShading: true, roughness: 0.9, side: THREE.DoubleSide }));
-        w.castShadow = true;
+        pivot.position.set(0.068 * side, 0.195, 0.035);
+        const w = wildMesh(wildWingParts(side, sp));
         pivot.add(w);
         bird.add(pivot);
         return pivot;
@@ -202,69 +221,97 @@ function buildWildDeer(buck, scale = 1) {
       const coat = 0x8b7058, belly = 0xd8c9b2, dark = 0x5e4a3a, white = 0xf2ede4;
       const deer = new THREE.Group();
       const torso = wildMesh([
-        { geo: new THREE.IcosahedronGeometry(0.5, 1), color: coat, pos: [0, 1.32, -0.02], scale: [0.62, 0.66, 1.55] },
-        { geo: new THREE.IcosahedronGeometry(0.4, 1), color: coat, pos: [0, 1.36, 0.5], scale: [0.72, 0.95, 0.9] },
-        { geo: new THREE.IcosahedronGeometry(0.4, 1), color: belly, pos: [0, 1.15, 0.0], scale: [0.62, 0.45, 1.45] },
-        { geo: new THREE.IcosahedronGeometry(0.25, 1), color: white, pos: [0, 1.36, -0.74], scale: [1.05, 1.05, 0.5] },
-        { geo: new THREE.CylinderGeometry(0.05, 0.065, 0.24, 6), color: white, pos: [0, 1.36, -0.86], rot: [0.5, 0, 0] },
-        { geo: new THREE.IcosahedronGeometry(0.05, 0), color: 0x111111, pos: [0, 1.25, -0.93] },
-        { geo: new THREE.IcosahedronGeometry(0.22, 1), color: coat, pos: [0.13, 1.28, -0.55], scale: [0.6, 1.1, 1.1] },
-        { geo: new THREE.IcosahedronGeometry(0.22, 1), color: coat, pos: [-0.13, 1.28, -0.55], scale: [0.6, 1.1, 1.1] }
+        // Barrel ribcage & spine
+        { geo: new THREE.IcosahedronGeometry(0.48, 2), color: coat, pos: [0, 1.32, -0.02], scale: [0.62, 0.65, 1.58] },
+        // Deep chest & shoulders
+        { geo: new THREE.IcosahedronGeometry(0.39, 2), color: coat, pos: [0, 1.35, 0.52], scale: [0.7, 0.94, 0.92] },
+        // Pale belly & chest stripe
+        { geo: new THREE.IcosahedronGeometry(0.38, 1), color: belly, pos: [0, 1.15, 0.02], scale: [0.6, 0.44, 1.44] },
+        // White rump patch
+        { geo: new THREE.IcosahedronGeometry(0.24, 1), color: white, pos: [0, 1.36, -0.74], scale: [1.02, 1.04, 0.48] },
+        // Muscular haunches & shoulders
+        { geo: new THREE.IcosahedronGeometry(0.23, 1), color: coat, pos: [0.135, 1.28, -0.54], scale: [0.62, 1.12, 1.12] },
+        { geo: new THREE.IcosahedronGeometry(0.23, 1), color: coat, pos: [-0.135, 1.28, -0.54], scale: [0.62, 1.12, 1.12] },
+        { geo: new THREE.IcosahedronGeometry(0.18, 1), color: coat, pos: [0.145, 1.25, 0.5], scale: [0.55, 0.95, 0.85] },
+        { geo: new THREE.IcosahedronGeometry(0.18, 1), color: coat, pos: [-0.145, 1.25, 0.5], scale: [0.55, 0.95, 0.85] }
       ]);
       deer.add(torso);
+      // Articulated tail pivot (flicks when alert/fleeing)
+      const tail = new THREE.Group();
+      tail.position.set(0, 1.42, -0.82);
+      tail.add(wildMesh([
+        { geo: new THREE.CylinderGeometry(0.045, 0.06, 0.22, 6), color: white, pos: [0, -0.09, -0.05], rot: [0.45, 0, 0] },
+        { geo: new THREE.IcosahedronGeometry(0.045, 1), color: 0x111111, pos: [0, -0.19, -0.1] }
+      ]));
+      deer.add(tail);
       // Neck and head on pivots, so he can graze, look up and turn his ears toward a sound
       const neck = new THREE.Group();
-      neck.position.set(0, 1.5, 0.72);
+      neck.position.set(0, 1.46, 0.68);
       neck.add(wildMesh([
-        { geo: new THREE.CylinderGeometry(0.11, 0.21, 0.88, 8), color: coat, pos: [0, 0.38, 0] },
-        { geo: new THREE.CylinderGeometry(0.07, 0.1, 0.5, 6), color: white, pos: [0, 0.6, 0.075], scale: [1, 1, 0.7] }
+        { geo: new THREE.CylinderGeometry(0.115, 0.22, 0.84, 8), color: coat, pos: [0, 0.36, 0.04], rot: [0.12, 0, 0] },
+        { geo: new THREE.CylinderGeometry(0.068, 0.105, 0.52, 6), color: white, pos: [0, 0.54, 0.12], scale: [1, 1, 0.68] }
       ]));
       const head = new THREE.Group();
-      head.position.set(0, 0.82, 0.02);
+      head.position.set(0, 0.76, 0.1);
       const headParts = [
-        { geo: new THREE.IcosahedronGeometry(0.17, 1), color: 0x9a8066, pos: [0, 0, 0.02], scale: [0.85, 0.9, 1.05] },
-        { geo: new THREE.IcosahedronGeometry(0.11, 1), color: white, pos: [0, -0.06, 0.22], scale: [0.78, 0.7, 1.55] },
-        { geo: new THREE.IcosahedronGeometry(0.05, 0), color: 0x151515, pos: [0, -0.045, 0.39] },
-        { geo: new THREE.SphereGeometry(0.03, 6, 4), color: 0x0d0d0d, pos: [0.115, 0.05, 0.1] },
-        { geo: new THREE.SphereGeometry(0.03, 6, 4), color: 0x0d0d0d, pos: [-0.115, 0.05, 0.1] },
-        { geo: new THREE.IcosahedronGeometry(0.06, 1), color: dark, pos: [0, 0.1, 0.12], scale: [1.2, 0.5, 1.6] },
-        // The big mule ears
-        { geo: new THREE.IcosahedronGeometry(0.13, 1), color: 0x9a8066, pos: [0.2, 0.14, -0.05], rot: [0, 0, -0.95], scale: [0.42, 1.15, 0.18] },
-        { geo: new THREE.IcosahedronGeometry(0.13, 1), color: 0x9a8066, pos: [-0.2, 0.14, -0.05], rot: [0, 0, 0.95], scale: [0.42, 1.15, 0.18] },
-        { geo: new THREE.IcosahedronGeometry(0.1, 1), color: 0xd9b8a8, pos: [0.205, 0.145, -0.03], rot: [0, 0, -0.95], scale: [0.3, 0.95, 0.08] },
-        { geo: new THREE.IcosahedronGeometry(0.1, 1), color: 0xd9b8a8, pos: [-0.205, 0.145, -0.03], rot: [0, 0, 0.95], scale: [0.3, 0.95, 0.08] }
+        { geo: new THREE.IcosahedronGeometry(0.165, 2), color: 0x9a8066, pos: [0, 0, 0.02], scale: [0.84, 0.88, 1.06] },
+        // Tapered muzzle + white chin
+        { geo: new THREE.IcosahedronGeometry(0.105, 1), color: 0xa68c72, pos: [0, -0.04, 0.21], scale: [0.74, 0.68, 1.5] },
+        { geo: new THREE.IcosahedronGeometry(0.075, 1), color: white, pos: [0, -0.085, 0.22], scale: [0.75, 0.5, 1.35] },
+        { geo: new THREE.IcosahedronGeometry(0.046, 1), color: 0x151515, pos: [0, -0.04, 0.375] },
+        // Eyes with subtle dark brow & catchlight
+        { geo: new THREE.SphereGeometry(0.032, 6, 5), color: 0x0b0b0b, pos: [0.114, 0.048, 0.095] },
+        { geo: new THREE.SphereGeometry(0.032, 6, 5), color: 0x0b0b0b, pos: [-0.114, 0.048, 0.095] },
+        { geo: new THREE.SphereGeometry(0.01, 5, 4), color: 0xf8fafc, pos: [0.132, 0.058, 0.11] },
+        { geo: new THREE.SphereGeometry(0.01, 5, 4), color: 0xf8fafc, pos: [-0.132, 0.058, 0.11] },
+        { geo: new THREE.IcosahedronGeometry(0.058, 1), color: dark, pos: [0, 0.105, 0.11], scale: [1.15, 0.48, 1.55] }
       ];
       if (buck) {
         // Mule deer antlers fork, and fork again
-        const tine = (x, y, z, rx, rz, len) => ({ geo: new THREE.CylinderGeometry(0.014, 0.025, len, 5), color: 0xcbb89a, pos: [x, y, z], rot: [rx, 0, rz] });
+        const tine = (x, y, z, rx, rz, len) => ({ geo: new THREE.CylinderGeometry(0.014, 0.025, len, 6), color: 0xcbb89a, pos: [x, y, z], rot: [rx, 0, rz] });
         [1, -1].forEach(sd => {
-          headParts.push(tine(0.08 * sd, 0.26, -0.04, -0.35, -0.5 * sd, 0.3));
-          headParts.push(tine(0.19 * sd, 0.44, -0.02, 0.2, -0.25 * sd, 0.26));
-          headParts.push(tine(0.26 * sd, 0.42, -0.14, -0.6, -0.7 * sd, 0.24));
-          headParts.push(tine(0.21 * sd, 0.6, 0.04, 0.35, -0.1 * sd, 0.18));
+          headParts.push(tine(0.08 * sd, 0.25, -0.04, -0.35, -0.5 * sd, 0.3));
+          headParts.push(tine(0.19 * sd, 0.43, -0.02, 0.2, -0.25 * sd, 0.26));
+          headParts.push(tine(0.26 * sd, 0.41, -0.14, -0.6, -0.7 * sd, 0.24));
+          headParts.push(tine(0.21 * sd, 0.59, 0.04, 0.35, -0.1 * sd, 0.18));
         });
       }
       head.add(wildMesh(headParts));
+      // Articulated mule ears (turn independently toward sounds)
+      const [earL, earR] = [1, -1].map(sd => {
+        const ear = new THREE.Group();
+        ear.position.set(0.115 * sd, 0.105, -0.05);
+        ear.add(wildMesh([
+          { geo: new THREE.IcosahedronGeometry(0.13, 1), color: 0x9a8066, pos: [0.095 * sd, 0.045, 0], rot: [0, 0, -0.92 * sd], scale: [0.42, 1.18, 0.18] },
+          { geo: new THREE.IcosahedronGeometry(0.1, 1), color: 0xd9b8a8, pos: [0.1 * sd, 0.05, 0.02], rot: [0, 0, -0.92 * sd], scale: [0.3, 0.95, 0.08] }
+        ]));
+        head.add(ear);
+        return ear;
+      });
       neck.add(head);
       deer.add(neck);
-      // Four legs, each an upper and a lower segment, so they can stride and bound
+      // Four legs with tapered upper/lower segments, fetlock & cloven hoof
       const legs = [[0.17, 1.12, 0.52, true], [-0.17, 1.12, 0.52, true], [0.16, 1.15, -0.56, false], [-0.16, 1.15, -0.56, false]].map(([x, y, z, front]) => {
         const hip = new THREE.Group();
         hip.position.set(x, y, z);
         const upperLen = front ? 0.56 : 0.6;
-        hip.add(wildMesh([{ geo: new THREE.CylinderGeometry(front ? 0.075 : 0.1, 0.05, upperLen, 6), color: coat, pos: [0, -upperLen / 2, 0] }]));
+        hip.add(wildMesh([
+          { geo: new THREE.CylinderGeometry(front ? 0.078 : 0.105, 0.048, upperLen, 7), color: coat, pos: [0, -upperLen / 2, 0] },
+          { geo: new THREE.SphereGeometry(0.046, 6, 5), color: 0x7d6550, pos: [0, -upperLen, 0] }
+        ]));
         const knee = new THREE.Group();
         knee.position.set(0, -upperLen, 0);
         knee.add(wildMesh([
-          { geo: new THREE.CylinderGeometry(0.042, 0.035, 0.52, 6), color: 0x7d6550, pos: [0, -0.26, 0] },
-          { geo: new THREE.CylinderGeometry(0.042, 0.05, 0.07, 6), color: 0x262019, pos: [0, -0.54, 0.01] }
+          { geo: new THREE.CylinderGeometry(0.04, 0.03, 0.5, 7), color: 0x7d6550, pos: [0, -0.25, 0] },
+          { geo: new THREE.CylinderGeometry(0.032, 0.038, 0.045, 6), color: 0x5e4a3a, pos: [0, -0.49, 0.006] },
+          { geo: new THREE.CylinderGeometry(0.038, 0.048, 0.068, 7), color: 0x262019, pos: [0, -0.54, 0.014] }
         ]));
         hip.add(knee);
         deer.add(hip);
         return { hip, knee, front, rest: front ? [0, 0] : [-0.28, 0.52] };
       });
       deer.scale.setScalar(scale);
-      return { group: deer, neck, head, legs };
+      return { group: deer, neck, head, earL, earR, tail, legs };
     }
 
 function wildDeerAt(range, buck, scale) {
@@ -349,26 +396,26 @@ function updateWildDeer(d, t, dt, cam) {
         else if (kd < 10 && d.mode !== 'alert' && d.mode !== 'watch') { d.mode = wildQuiet ? 'watch' : 'alert'; d.timer = wildQuiet ? 12 : randRange(2.5, 4.5); }
       }
       d.timer -= dt;
-      let speed = 0, neckGoal = 0.7, headYawGoal = 0;
+      let speed = 0, neckGoal = 0.65, headYawGoal = 0;
       const faceKelo = Math.atan2(state.botPos.x - d.x, state.botPos.z - d.z);
       if (d.mode === 'graze') {
-        neckGoal = Math.sin(t * 0.7 + d.gait) > 0.85 ? 0.6 : 2.8; // now and then the head comes up to chew and look
+        neckGoal = Math.sin(t * 0.7 + d.gait) > 0.85 ? 0.55 : 1.92 + Math.sin(t * 6.5 + d.gait) * 0.05; // now and then the head comes up to chew and look
         if (d.timer <= 0) {
           if (Math.random() < 0.6) { d.mode = 'walk'; d.target = wildRandomSpot(d.range, { x: d.x, z: d.z }, 7); }
           d.timer = randRange(8, 18);
         }
       } else if (d.mode === 'walk') {
         speed = 0.85;
-        neckGoal = 0.85;
+        neckGoal = 0.78;
         if (!d.target || Math.hypot(d.target.x - d.x, d.target.z - d.z) < 0.4 || d.timer <= 0) { d.mode = 'graze'; d.timer = randRange(8, 20); }
       } else if (d.mode === 'alert' || d.mode === 'watch') {
-        neckGoal = d.mode === 'watch' && Math.sin(t * 0.5 + d.gait) > 0.2 ? 2.8 : 0.55;
+        neckGoal = d.mode === 'watch' && Math.sin(t * 0.5 + d.gait) > 0.25 ? 1.88 : 0.48;
         headYawGoal = Math.max(-1, Math.min(1, wildDampAngle(0, faceKelo - d.heading, 100, 1)));
         if (d.mode === 'alert') d.heading = wildDampAngle(d.heading, faceKelo, 1.2, dt);
         if (d.timer <= 0 || kd > 13) { d.mode = 'graze'; d.timer = randRange(6, 14); }
       } else if (d.mode === 'flee') {
         speed = 5.5;
-        neckGoal = 0.6;
+        neckGoal = 0.55;
         if (!d.target || Math.hypot(d.target.x - d.x, d.target.z - d.z) < 0.8 || d.timer <= 0) { d.mode = 'alert'; d.timer = randRange(3, 5); d.target = null; }
       }
       // Move toward the target, turning gradually and stepping around trees and rocks
@@ -377,6 +424,11 @@ function updateWildDeer(d, t, dt, cam) {
         d.heading = wildDampAngle(d.heading, want, d.mode === 'flee' ? 5 : 2, dt);
         const nx = d.x + Math.sin(d.heading) * speed * dt, nz = d.z + Math.cos(d.heading) * speed * dt;
         if (wildStepOk(nx, nz)) { d.x = nx; d.z = nz; } else { d.target = wildRandomSpot(d.range); d.heading += 0.6; }
+      }
+      // Safety: never allow a deer into water
+      if (d.z > 7.0 || (typeof waterDepthAt === 'function' && waterDepthAt({ x: d.x, z: d.z }) > -0.12)) {
+        const safe = wildRandomSpot(d.range);
+        d.x = safe.x; d.z = safe.z;
       }
       d.speed = d.speed + (speed - d.speed) * (1 - Math.exp(-4 * dt));
       d.neckPitch = d.neckPitch + (neckGoal - d.neckPitch) * (1 - Math.exp(-2.2 * dt));
@@ -406,13 +458,23 @@ function updateWildDeer(d, t, dt, cam) {
       });
       if (stot) lift = Math.max(0, Math.sin(d.gait)) * 0.55;
       d.group.position.y = gy + lift + (walkAmt > 0.02 && !stot ? Math.abs(Math.sin(d.gait)) * 0.03 : 0);
-      // Grazing, the front end dips so the muzzle reaches the grass
-      d.group.rotation.x = stot ? Math.cos(d.gait) * 0.08 : Math.max(0, d.neckPitch - 1.5) * 0.11;
+      // Grazing, the front end dips smoothly so the muzzle reaches the grass
+      const grazeK = Math.max(0, Math.min(1, (d.neckPitch - 0.8) / 1.1));
+      d.group.rotation.x = stot ? Math.cos(d.gait) * 0.08 : grazeK * 0.1;
       d.neck.rotation.x = d.neckPitch;
       d.neck.rotation.y = d.headYaw * 0.5;
-      // The head stays level (or nose-down when grazing) whatever the neck does
-      d.head.rotation.x = (d.neckPitch > 1.5 ? 1.45 : 0.35) - d.neckPitch;
+      // Smoothly keep the head level (or nose-down when grazing) without snapping
+      d.head.rotation.x = (0.32 + grazeK * 0.82) - d.neckPitch;
       d.head.rotation.y = d.headYaw * 0.5;
+      // Independent mule-ear swivel & tail flick
+      if (d.earL && d.earR) {
+        const earFocus = (d.mode === 'alert' || d.mode === 'watch') ? 0.38 : 0.05;
+        d.earL.rotation.y = earFocus + Math.sin(t * 1.7 + d.gait) * 0.14;
+        d.earR.rotation.y = -earFocus + Math.sin(t * 2.1 + d.gait + 1.2) * 0.14;
+      }
+      if (d.tail) {
+        d.tail.rotation.x = d.mode === 'flee' ? 0.95 + Math.sin(t * 12) * 0.25 : d.mode === 'alert' ? 0.35 + Math.sin(t * 6) * 0.12 : Math.sin(t * 1.4 + d.gait) * 0.05;
+      }
     }
 
 // A deer's next step must stay on open ground
@@ -469,7 +531,12 @@ function updateWildFlock(f, t, dt, cam) {
           if (!b.hop && Math.random() < dt * 0.35) {
             const a = Math.random() * Math.PI * 2;
             const hx = b.pos.x + Math.sin(a) * 0.25, hz = b.pos.z + Math.cos(a) * 0.25;
-            if (wildSpotOk(hx, hz, 0.2)) b.hop = { from: b.pos.clone(), to: new THREE.Vector3(hx, getAnalyticalGroundHeight(hx, hz), hz), t: 0 };
+            if (wildSpotOk(hx, hz, 0.2)) {
+              if (!b._hopFrom) { b._hopFrom = new THREE.Vector3(); b._hopTo = new THREE.Vector3(); }
+              b._hopFrom.copy(b.pos);
+              b._hopTo.set(hx, getAnalyticalGroundHeight(hx, hz), hz);
+              b.hop = { from: b._hopFrom, to: b._hopTo, t: 0 };
+            }
           }
           if (b.hop) {
             b.hop.t = Math.min(1, b.hop.t + dt * 4);
@@ -480,17 +547,20 @@ function updateWildFlock(f, t, dt, cam) {
         }
         b.group.position.copy(b.pos);
         const mx = b.pos.x - prevX, mz = b.pos.z - prevZ;
+        const prevH = b.heading;
         if (mx * mx + mz * mz > 1e-6) b.heading = wildDampAngle(b.heading, Math.atan2(mx, mz), 6, dt);
         else if (b.mode === 'down' && Math.random() < dt * 0.2) b.heading += randRange(-1.2, 1.2);
+        const turnRate = wildDampAngle(0, b.heading - prevH, 100, 1) / Math.max(dt, 0.001);
         b.group.rotation.y = b.heading;
         b.group.rotation.x = b.mode === 'fly' || b.mode === 'land' ? Math.max(-0.4, Math.min(0.4, -(b.pos.y - prevY) / Math.max(dt, 0.001) * 0.08)) : 0;
+        b.group.rotation.z = b.mode === 'fly' || b.mode === 'land' ? Math.max(-0.45, Math.min(0.45, -turnRate * 0.08)) : 0;
         if (!animate) return;
         if (b.mode === 'down') {
-          // Wings folded along its back; pecking at the grass or looking around from the branch
-          b.wingL.quaternion.copy(wildFoldL);
-          b.wingR.quaternion.copy(wildFoldR);
-          b.wingL.scale.setScalar(0.72);
-          b.wingR.scale.setScalar(0.72);
+          // Wings folded neatly along its flanks; pecking at the grass or looking around from the branch
+          b.wingL.rotation.set(0.18, -1.15, -0.35);
+          b.wingR.rotation.set(0.18, 1.15, 0.35);
+          b.wingL.scale.setScalar(0.68);
+          b.wingR.scale.setScalar(0.68);
           b.legs.visible = true;
           if (b.land && b.land.kind === 'ground') {
             const pk = Math.max(0, Math.sin(t * 2.2 + b.phase * 3));

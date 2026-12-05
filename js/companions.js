@@ -120,6 +120,7 @@ function companionLakeMaxZ() {
 
 function companionPosBlocked(x, z, goal, opts = {}) {
       if (z > companionLakeMaxZ()) return true;
+      if (typeof waterDepthAt === 'function' && waterDepthAt({ x, z }) > -0.08) return true;
       if (typeof pointBlocked === 'function' && pointBlocked(x, z, goal || { x: 999, z: 999 })) return true;
       if (!opts.allowOffLimits && typeof offLimits === 'function') {
         const reason = offLimits(x, z, 0.25);

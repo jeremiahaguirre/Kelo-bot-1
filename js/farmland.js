@@ -648,6 +648,12 @@ function farmBuildStakes() {
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => spots.push([r.x + a * r.hw, r.z + b * r.hd]));
       });
       FARM_FIELDS_LAYOUT.forEach(L => { const r = farmFieldRect(L); spots.push([r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]); });
+      if (F.mixed && F.mixed.laidOut && typeof FARM2_LAYOUT !== 'undefined') {
+        [FARM2_LAYOUT.orchard, FARM2_LAYOUT.pasture, ...FARM2_LAYOUT.plots].forEach(L => {
+          const r = farmFieldRect(L);
+          spots.push([r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]);
+        });
+      }
       const geo = new THREE.BoxGeometry(0.06, 1.0, 0.06); geo.translate(0, 0.45, 0);
       const flag = new THREE.BoxGeometry(0.02, 0.12, 0.25); flag.translate(0, 0.9, 0.12);
       const merged = typeof joinGeometries === 'function' ? joinGeometries([geo, flag]) : geo;

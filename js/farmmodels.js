@@ -489,6 +489,12 @@ function farmBuildingModel(key) {
         put('walls', fBox(W * 0.9, 1.8 * U, 0.06 * U, cedar, 0, fy + 1.0 * U, -D * 0.42));
         const r = fBox(W + 0.6 * U, 0.08 * U, D + 0.6 * U, farmMat(0x6e7378, { metalness: 0.5, roughness: 0.4 }), 0, fy + 2.7 * U, 0); r.rotation.x = -0.12; put('roof', r);
         put('fit', fBox(2.4 * U, 0.45 * U, 0.05 * U, farmMat(0xf2ead2, { roughness: 0.7 }), 0, fy + 2.25 * U, D * 0.47));
+        if (typeof makeSignMesh === 'function') {
+          const sign = makeSignMesh("KELO-1'S FARM STAND", { bg: '#f2ead2', fg: '#3b2412', width: 2.3 * U, height: 0.4 * U });
+          sign.position.set(0, fy + 2.25 * U, D * 0.47 + 0.03 * U);
+          sign.userData.sign = true;
+          put('fit', sign);
+        }
         for (let i = 0; i < 5; i++) put('fit', fBox(0.35 * U, 0.55 * U, 0.25 * U, farmMat(0xd9c9a0, { roughness: 0.95 }), (-1.2 + i * 0.6) * U, fy + 1.2 * U, D * 0.12));
       }
       g.userData.stages = stages;

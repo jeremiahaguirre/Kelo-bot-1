@@ -730,7 +730,7 @@ function maxSizeOf(obj) {
     }
 
 // Put down what he carries at the job's slot (on the floor he is on)
-async function placeJob(site, job, temps) {
+async function placeJob(site, job, temps, hasNextPlace = false) {
       const shift = -job.level * BASEMENT_LEVEL_DEPTH;
       const slotW = siteToWorld(site, job.slot.x, job.slot.z, job.slot.y + shift);
       tripFace(slotW);
@@ -772,7 +772,7 @@ async function placeJob(site, job, temps) {
         disposeTree(landed);
         temps.splice(temps.indexOf(landed), 1);
       }
-      await tripPause(400);
+      if (!hasNextPlace) await tripPause(400);
       indoorTrip.pose = null;
     }
 
@@ -858,9 +858,10 @@ async function runIndoorTrip(siteKey, jobs) {
         let cur = { x: hub.x, z: hub.z }, level = 0;
         const deepest = Math.max(0, ...walked.map(j => j.level || 0));
         const sorted = walked.slice().sort((a, b) => (a.level || 0) - (b.level || 0));
-        for (const job of sorted) {
+        for (let ji = 0; ji < sorted.length; ji++) {
+          const job = sorted[ji];
           const want = job.level || 0;
-          if (job.mode === 'place' && job.carry && typeof setCarriedObject === 'function') setCarriedObject(job.carry(), 0, { inHand: true }); // (the next thing he brought: already in his arms)
+          if (job.mode === 'place' && job.carry && typeof setCarriedObject === 'function' && (typeof carriedObject === 'undefined' || !carriedObject)) setCarriedObject(job.carry(), 0, { inHand: true }); // (the next thing he brought: already in his arms)
           if (want !== level) {
             const entry = stairEntry(site);
             if (!basementBuilt) {
@@ -883,8 +884,9 @@ async function runIndoorTrip(siteKey, jobs) {
           if (job.stand) cur = job.stand;
           // (one thing going wrong never cuts the trip short: he still rides back up and walks out,
           // and finishSkippedJobs does what this one didn't)
+          const hasNextPlace = sorted.slice(ji + 1).some(j => j.mode === 'place' && j.slot);
           try {
-            if (job.mode === 'place' && job.slot) await placeJob(site, job, temps);
+            if (job.mode === 'place' && job.slot) await placeJob(site, job, temps, hasNextPlace);
             else if (job.mode === 'take' && job.slot) await takeJob(site, job);
             else { await tripPause(1200); job.done = true; }
           } catch (e) {

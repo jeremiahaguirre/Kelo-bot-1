@@ -2600,15 +2600,6 @@ function keloWalkStep(h, st) {
         state.botPos.z -= sz * step;
         state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       }
-      // On foot (not boating, not swimming, not on safe ice): stay out of the water
-      const onSafeIce = typeof iceFloorAt === 'function' && iceFloorAt(state.botPos) > -Infinity;
-      const inWater = !state.riding && !state.isSwimming && !onSafeIce && typeof WATER_LEVEL === 'number'
-        && getIslandGroundHeight(state.botPos.x, state.botPos.z) < WATER_LEVEL + 0.04;
-      if (inWater) {
-        state.botPos.x -= sx * step;
-        state.botPos.z -= sz * step;
-        state.targetPos = { x: state.botPos.x, z: state.botPos.z };
-      }
       // Exhausted legs give way now and then (js/needs.js); he stops while he picks himself up
       if (typeof maybeStumble === 'function' && maybeStumble(st)) {
         state.botPos.x -= sx * step;

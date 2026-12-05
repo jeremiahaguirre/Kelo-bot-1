@@ -96,11 +96,31 @@ const PAINT_MEDIA_WORDS = [
   ['pastel', /pastel/i], ['ink', /\bink\b|sumi|ink wash/i], ['charcoal', /charcoal|graphite|pencil|sketch/i]
 ];
 const PAINT_SUBJECTS = {
-  lake: { label: 'the Okanagan lake at sunset', words: /\blake|sunset|okanagan|shore|beach|water\b/i, time: 'sunset', spot: { x: 2.5, z: 7.0, face: 0 }, place: 'the lakeshore' },
-  night: { label: 'the night sky over the lake', words: /night|stars?\b|moon|milky way/i, time: 'night', spot: { x: 3.5, z: 7.0, face: 0 }, place: 'the lakeshore at night' },
-  mountains: { label: 'the mountains', words: /mountains?|peaks?\b|alps|summits?/i, time: 'day', spot: { x: -38, z: -17, face: Math.PI }, place: 'the foot of the mountains' },
+  lake: {
+    label: 'the Okanagan lake at sunset', words: /\blake|sunset|okanagan|shore|beach|water\b/i, time: 'sunset',
+    spot: { x: 2.5, z: 7.0, face: 0 },
+    spots: [{ x: 2.5, z: 7.0, face: 0 }, { x: -6.5, z: 6.8, face: 0.12 }, { x: 11.5, z: 6.8, face: -0.15 }],
+    place: 'the lakeshore'
+  },
+  night: {
+    label: 'the night sky over the lake', words: /night|stars?\b|moon|milky way/i, time: 'night',
+    spot: { x: 3.5, z: 7.0, face: 0 },
+    spots: [{ x: 3.5, z: 7.0, face: 0 }, { x: -4.0, z: 6.8, face: 0.08 }],
+    place: 'the lakeshore at night'
+  },
+  mountains: {
+    label: 'the mountains', words: /mountains?|peaks?\b|alps|summits?/i, time: 'day',
+    spot: { x: -38, z: -17, face: Math.PI },
+    spots: [{ x: -38, z: -17, face: Math.PI }, { x: -28, z: -26, face: Math.PI * 0.9 }],
+    place: 'the foot of the mountains'
+  },
   house: { label: 'my house', words: /house|home\b|cabin|cottage/i, time: 'golden', spot: { x: MAP_LAYOUT.house.x + 1, z: MAP_LAYOUT.house.z + 7.1, face: Math.PI }, place: 'the yard in front of my house' },
-  wildlife: { label: 'deer and birds in the meadow', words: /deer|birds?\b|animals?|wildlife|meadow/i, time: 'day', spot: { x: -14, z: -1.5, face: -Math.PI / 2 }, place: 'the West Meadow' },
+  wildlife: {
+    label: 'deer and birds in the meadow', words: /deer|birds?\b|animals?|wildlife|meadow/i, time: 'day',
+    spot: { x: -14, z: -1.5, face: -Math.PI / 2 },
+    spots: [{ x: -14, z: -1.5, face: -Math.PI / 2 }, { x: -20, z: -4.5, face: -Math.PI * 0.6 }],
+    place: 'the West Meadow'
+  },
   stilllife: { label: 'a still life of my things', words: /still ?life|fruit|bowl|things you (own|have)|your (stuff|things)/i, time: 'day', spot: { x: MAP_LAYOUT.house.x - 3.5, z: MAP_LAYOUT.house.z + 5.5, face: Math.PI / 2 }, place: 'my yard' },
   friend: { label: 'a portrait of my robot friend', words: /portrait|friend|robot|yourself|self.?portrait/i, time: 'day', spot: { x: MAP_LAYOUT.house.x - 3, z: MAP_LAYOUT.house.z + 6.5, face: -Math.PI / 2 }, place: 'my yard' }
 };
@@ -111,7 +131,15 @@ const PAINT_MINUTES = 24000;   // how long a painting takes at the easel, in ms
 
 let paintEaselGroup = null;
 let paintEaselTexture = null;
+let paintPaletteMesh = null;
 let paintSessionRunning = false;
+let paintProgressFrac = 0;
+let paintLiveCanvas = null;
+let paintPrevCanvas = null;
+let paintNextCanvas = null;
+let paintBlendT0 = 0;
+let paintBlendDur = 600;
+let paintLiveTimer = null;
 const paintImageCache = {};
 
 function paintMediumOf(text) {
@@ -331,6 +359,23 @@ function buildPaintEasel(medium) {
       const tray = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.05, 0.16), wood);
       tray.position.set(0, 0.86, 0.16);
       g.add(tray);
+      // Paint box & water/solvent jar sitting on the easel tray
+      const dry = medium === 'pastel' || medium === 'charcoal';
+      const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.12), new THREE.MeshStandardMaterial({ color: dry ? 0x3f2e21 : 0x5c3a21, roughness: 0.7 }));
+      boxMesh.position.set(-0.30, 0.91, 0.16);
+      g.add(boxMesh);
+      const boxDabs = dry ? [0x1f2937, 0x4b5563, 0xd97706, 0xe5e7eb] : [0xdc2626, 0xfacc15, 0x2563eb, 0x16a34a];
+      boxDabs.forEach((col, i) => {
+        const pan = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.015, 0.07), new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 }));
+        pan.position.set(-0.375 + i * 0.05, 0.94, 0.16);
+        g.add(pan);
+      });
+      const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.10, 10), new THREE.MeshStandardMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.45, roughness: 0.15 }));
+      jar.position.set(0.32, 0.935, 0.16);
+      g.add(jar);
+      const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.033, 0.06, 10), new THREE.MeshStandardMaterial({ color: dry ? 0x334155 : 0x7dd3fc, transparent: !dry, opacity: dry ? 1 : 0.65, roughness: 0.3 }));
+      liquid.position.set(0.32, 0.92, 0.16);
+      g.add(liquid);
       // the support: a stretched canvas has a deep wooden edge, paper sits on a drawing board
       const paper = !['oil', 'acrylic'].includes(medium);
       const board = new THREE.Mesh(new THREE.BoxGeometry(paper ? 1.1 : 0.96, paper ? 0.84 : 0.72, paper ? 0.03 : 0.07), new THREE.MeshStandardMaterial({ color: paper ? 0x8a6a48 : 0xe9e4d8, roughness: 0.8 }));
@@ -345,24 +390,58 @@ function buildPaintEasel(medium) {
       clamp.position.set(0, 1.68, 0.2);
       g.add(clamp);
       g.userData.face = face;
+      g.userData.tray = tray;
       g.name = 'Easel';
       return g;
+    }
+
+function choosePaintSpot(S, customSpot = null) {
+      const raw = customSpot && Number.isFinite(customSpot.x) && Number.isFinite(customSpot.z)
+        ? customSpot
+        : (S && Array.isArray(S.spots) && S.spots.length ? pick(S.spots) : (S && S.spot) || { x: 2.5, z: 7.0, face: 0 });
+      const spot = { x: raw.x, z: raw.z, face: Number.isFinite(raw.face) ? raw.face : 0, place: raw.place || (S && S.place) || 'a scenic spot' };
+      if (typeof getAnalyticalGroundHeight === 'function' && typeof WATER_LEVEL !== 'undefined') {
+        if (getAnalyticalGroundHeight(spot.x, spot.z) < WATER_LEVEL + 0.12) {
+          for (let z = spot.z; z > -40; z -= 0.5) {
+            if (getAnalyticalGroundHeight(spot.x, z) >= WATER_LEVEL + 0.15) { spot.z = Math.round(z * 10) / 10; break; }
+          }
+        }
+      }
+      return spot;
     }
 
 function placePaintEasel(spot, medium) {
       removePaintEasel();
       if (typeof scene === 'undefined' || !scene) return null;
+      const faceAng = Number.isFinite(spot && spot.face) ? spot.face : 0;
       paintEaselGroup = buildPaintEasel(medium);
-      const fx = Math.sin(spot.face), fz = Math.cos(spot.face);
+      const fx = Math.sin(faceAng), fz = Math.cos(faceAng);
       const ex = spot.x + fx * 1.05, ez = spot.z + fz * 1.05;
       paintEaselGroup.position.set(ex, getAnalyticalGroundHeight(ex, ez), ez);
       // its face looks back at him
-      paintEaselGroup.rotation.y = spot.face + Math.PI;
+      paintEaselGroup.rotation.y = faceAng + Math.PI;
       scene.add(paintEaselGroup);
+      // Prepare live canvas for smooth incremental updates
+      paintLiveCanvas = artCanvas();
+      paintPrevCanvas = artCanvas();
+      const lctx = paintLiveCanvas.getContext('2d');
+      lctx.fillStyle = '#f6f2e8';
+      lctx.fillRect(0, 0, ART_W, ART_H);
+      paintPrevCanvas.getContext('2d').drawImage(paintLiveCanvas, 0, 0);
+      paintNextCanvas = null;
+      paintEaselTexture = new THREE.CanvasTexture(paintLiveCanvas);
+      paintEaselGroup.userData.face.material.map = paintEaselTexture;
+      paintEaselGroup.userData.face.material.needsUpdate = true;
       return paintEaselGroup;
     }
 
+function stopEaselLiveUpdates() {
+      if (paintLiveTimer) { clearInterval(paintLiveTimer); paintLiveTimer = null; }
+      paintNextCanvas = null;
+    }
+
 function removePaintEasel() {
+      stopEaselLiveUpdates();
       if (paintEaselGroup && typeof scene !== 'undefined' && scene) {
         scene.remove(paintEaselGroup);
         paintEaselGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); });
@@ -370,12 +449,45 @@ function removePaintEasel() {
       if (paintEaselTexture) paintEaselTexture.dispose();
       paintEaselGroup = null;
       paintEaselTexture = null;
+      paintLiveCanvas = null;
+      paintPrevCanvas = null;
+    }
+
+// Smoothly crossfade toward a new stage canvas on the easel
+function queueEaselCanvas(canvas, durMs = 700) {
+      if (!paintEaselGroup || !canvas) return;
+      if (!paintLiveCanvas) { showOnEasel(canvas); return; }
+      paintPrevCanvas.getContext('2d').drawImage(paintLiveCanvas, 0, 0);
+      paintNextCanvas = canvas;
+      paintBlendT0 = performance.now();
+      paintBlendDur = Math.max(120, durMs);
+      if (!paintLiveTimer) {
+        paintLiveTimer = setInterval(() => {
+          if (!paintEaselGroup || !paintLiveCanvas || !paintNextCanvas || !paintEaselTexture) { stopEaselLiveUpdates(); return; }
+          const u = Math.min(1, (performance.now() - paintBlendT0) / paintBlendDur);
+          const ctx = paintLiveCanvas.getContext('2d');
+          ctx.clearRect(0, 0, ART_W, ART_H);
+          ctx.globalAlpha = 1;
+          ctx.drawImage(paintPrevCanvas, 0, 0);
+          ctx.globalAlpha = u * u * (3 - 2 * u);
+          ctx.drawImage(paintNextCanvas, 0, 0);
+          ctx.globalAlpha = 1;
+          paintEaselTexture.needsUpdate = true;
+        }, 42);
+      }
     }
 
 // Show the canvas as it is right now on the easel
 function showOnEasel(canvas) {
       if (!paintEaselGroup) return;
       const face = paintEaselGroup.userData.face;
+      if (paintLiveCanvas) {
+        paintNextCanvas = null;
+        paintLiveCanvas.getContext('2d').drawImage(canvas, 0, 0);
+        if (paintPrevCanvas) paintPrevCanvas.getContext('2d').drawImage(paintLiveCanvas, 0, 0);
+        if (paintEaselTexture) paintEaselTexture.needsUpdate = true;
+        return;
+      }
       if (!paintEaselTexture || paintEaselTexture.image !== canvas) {
         if (paintEaselTexture) paintEaselTexture.dispose();
         paintEaselTexture = new THREE.CanvasTexture(canvas);
@@ -396,6 +508,56 @@ function paintBrushModel(color) {
       g.rotation.set(-1.1, 0, 0.3);
       g.scale.setScalar(1.6);
       return g;
+    }
+
+function paintPaletteModel(medium) {
+      const g = new THREE.Group();
+      const dry = medium === 'charcoal' || medium === 'ink';
+      const board = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.014, 18), new THREE.MeshStandardMaterial({ color: dry ? 0xe5e0d5 : 0xb47b44, roughness: 0.65 }));
+      board.scale.set(1.25, 1, 0.9);
+      g.add(board);
+      const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.016, 12), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 }));
+      hole.position.set(-0.08, 0, 0.04);
+      g.add(hole);
+      const cols = dry ? [0x111827, 0x374151, 0x6b7280, 0x9ca3af, 0xf3f4f6] : [0xdc2626, 0xfacc15, 0x2563eb, 0x16a34a, 0xf8fafc, 0xc2410c];
+      cols.forEach((c, i) => {
+        const a = -0.9 + (i / (cols.length - 1)) * 2.4;
+        const dab = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 }));
+        dab.scale.set(1, 0.45, 1);
+        dab.position.set(Math.cos(a) * 0.105, 0.009, Math.sin(a) * 0.085);
+        g.add(dab);
+      });
+      return g;
+    }
+
+function attachPaintPalette(medium) {
+      removePaintPalette();
+      if (typeof keloLeftHand === 'undefined' || !keloLeftHand) return;
+      paintPaletteMesh = paintPaletteModel(medium);
+      paintPaletteMesh.position.set(0.03, -0.06, 0.05);
+      paintPaletteMesh.rotation.set(0.15, 0, Math.PI / 2 - 0.3);
+      keloLeftHand.add(paintPaletteMesh);
+    }
+
+function removePaintPalette() {
+      if (paintPaletteMesh) {
+        if (paintPaletteMesh.parent) paintPaletteMesh.parent.remove(paintPaletteMesh);
+        paintPaletteMesh.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        paintPaletteMesh = null;
+      }
+    }
+
+const _paintBrushTarget = new THREE.Vector3();
+function paintBrushTarget() {
+      if (!paintSessionRunning || !paintEaselGroup || !paintEaselGroup.userData || !paintEaselGroup.userData.face) return null;
+      const face = paintEaselGroup.userData.face;
+      paintEaselGroup.updateMatrixWorld(true);
+      const t = performance.now() / 1000;
+      const bandY = 0.22 - paintProgressFrac * 0.42;
+      const cx = Math.sin(t * 2.1) * 0.32;
+      const cy = Math.max(-0.26, Math.min(0.26, bandY + Math.cos(t * 1.4) * 0.09));
+      const cz = 0.16 + Math.abs(Math.sin(t * 5.2)) * 0.05;
+      return { l: null, r: face.localToWorld(_paintBrushTarget.set(cx, cy, cz)) };
     }
 
 // --- Keeping the pictures ----------------------------------------------------------------------------
@@ -482,7 +644,7 @@ function paintOwnedFor(medium, role) {
 
 // Paint a picture: medium and subject may be null (he chooses). Returns true when a painting is done,
 // 'getting-ready' when he first has to learn the medium or get supplies (his plan is kept for later).
-async function paintPicture(medium, subject = null, { visitor = null, originLabel = 'Painting at His Easel', overrides = {}, reference = null } = {}) {
+async function paintPicture(medium, subject = null, { visitor = null, originLabel = 'Painting at His Easel', overrides = {}, reference = null, spot: customSpot = null } = {}) {
       medium = PAINT_MEDIA[medium] ? medium : (paintReadyMedia()[0] || 'watercolour');
       subject = PAINT_SUBJECTS[subject] ? subject : pickPaintSubject();
       if (paintSessionRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || state.isCollectingMail) return false;
@@ -511,9 +673,9 @@ async function paintPicture(medium, subject = null, { visitor = null, originLabe
             Object.assign(spec, { subject: 'reference', time: 'day', weather: 'clear', refImages: found.refs.map(r => r.canvas), refHow: found.how });
           }
         }
-        const spot = S.spot;
+        const spot = choosePaintSpot(S, customSpot || (overrides && overrides.spot));
         state.currentLocKey = 'custom';
-        state.customPlaceName = S.place;
+        state.customPlaceName = spot.place || S.place;
         state.targetPos = { x: spot.x, z: spot.z };
         state.microPose = 'normal';
         state.moodEmoji = M.emoji;
@@ -531,14 +693,18 @@ async function paintPicture(medium, subject = null, { visitor = null, originLabe
           ? ['Hmm. The horizon keeps wanting to tilt.', 'Mixing colours is harder than it looks.', 'I think I put too much paint on. Or too little.']
           : ['Big shapes first, details last.', 'Look more than you paint, they say.', 'The light is changing. I have to be quick.']);
         if (typeof setCarriedObject === 'function') setCarriedObject(paintBrushModel(medium === 'ink' || medium === 'charcoal' ? 0x1a1a1a : 0xc2410c));
+        attachPaintPalette(medium);
+        paintProgressFrac = 0;
+        if (typeof setKeloReach === 'function') setKeloReach(paintBrushTarget, PAINT_MINUTES + 15000);
         state.microPose = 'procedural_custom';
         state.proceduralMotion = { headPitch: 0.05, headYawSpeed: 0.8, headTiltAmp: 0.15, armWaveAmp: 0.45, armRaiseOffset: -0.9, bodyBounceAmp: 0.02, spinSpeed: 0, crouchOffset: 0, sparkBurst: false, clip: 'paint' };
         renderAllUI();
         const t0 = Date.now();
         let canvas = await renderPaintingInMedium(spec, {
           progress: async (c, frac) => {
-            showOnEasel(c);
+            paintProgressFrac = frac;
             const wait = Math.max(16, t0 + frac * PAINT_MINUTES - Date.now());
+            queueEaselCanvas(c, Math.min(wait, 1200));
             await new Promise(r => setTimeout(r, wait));
           }
         });
@@ -590,6 +756,8 @@ async function paintPicture(medium, subject = null, { visitor = null, originLabe
           ...(found ? { reference: refpRecordInfo(found), originality, study } : {})
         };
         if (found) refpStoreThumbs(id, found);
+        if (typeof clearKeloReach === 'function') clearKeloReach(paintBrushTarget);
+        removePaintPalette();
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.microPose = 'normal';
         // Only the plan this painting was (a visitor's ask stays until their painting is done)
@@ -626,11 +794,14 @@ async function paintPicture(medium, subject = null, { visitor = null, originLabe
         renderAllUI();
         return true;
       } finally {
+        if (typeof clearKeloReach === 'function') clearKeloReach(paintBrushTarget);
+        removePaintPalette();
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         removePaintEasel();
         if (state.microPose === 'procedural_custom') state.microPose = 'normal';
         state.isPracticing = false;
         paintSessionRunning = false;
+        paintProgressFrac = 0;
       }
     }
 

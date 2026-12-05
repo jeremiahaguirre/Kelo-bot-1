@@ -364,12 +364,12 @@ function keloApplyPedals(dt, ctx, legs, toLocal) {
 const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion();
 function keloApplyReach(t, dt, ctx) {
       const K = keloIK;
-      // (riding: hands on the steering wheel while the drive clip plays, js/kelo-clips.js)
+      // (riding: hands on the steering wheel or rowboat oar grips while drive/row plays, js/kelo-clips.js)
       const targets = ctx.riding ? (typeof keloClipRideReach === 'function' ? keloClipRideReach() : null)
         : !ctx.resting && !state.isWalking ? keloReachTargets() : null;
-      // An action clip can lift his hands off the target for a while (checking a machine, waiting)
+      // An action clip can lift his hands off the target for a while (checking a machine, waiting, mixing paint)
       const share = typeof keloClipValue === 'function' ? Math.max(0, Math.min(1, keloClipValue('reach', 1))) : 1;
-      K.reachW = dampTo(K.reachW, targets ? share : 0, targets ? 4.5 : 6, dt);
+      K.reachW = dampTo(K.reachW, targets ? share : 0, targets ? (ctx.riding ? 10 : 4.5) : 6, dt);
       if (targets) K.lastReach = targets;
       let tg = targets || K.lastReach, W = K.reachW;
       // Picking something up or setting it down (js/kelo-handoff.js): his hands to its sides, timed by the clip

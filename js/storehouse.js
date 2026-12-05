@@ -713,7 +713,7 @@ function renderStorehouseShelves3D() {
       // More than the shelves hold: the rest is down in the basements, one floor's worth each
       const levels = storehouseBasementLevels();
       if (levels > 0) {
-        const sign = makeSignMesh(levels === 1 ? 'BASEMENT B1' : `BASEMENTS B1-B${levels}`, { bg: '#1e293b', fg: '#fbbf24', width: 1.3, height: 0.24 });
+        const sign = makeSignMesh(levels === 1 ? 'VAULT B1' : `VAULTS B1-B${levels}`, { bg: '#1e293b', fg: '#fbbf24', width: 1.3, height: 0.24 });
         sign.position.set(0, 2.3, -STOREHOUSE_MODEL.d / 2 + 0.1);
         overflowGroup.add(sign);
       }
@@ -913,14 +913,15 @@ async function fetchFromStorehouse(matchName) {
       renderAllUI();
       const at = storehouseSlotFor(item.slot);
       const carry = () => buildItemModel3D(item.name, { label: false });
+      const copy = (state.storeCopies || []).find(c => c.id === item.id);
       if (typeof goIndoors === 'function' && at) {
         await goIndoors('storehouse', [{
           mode: 'asrs-take', level: at.level, slot: at.slot, bayCode: storehouseBayCode(item.slot),
-          what: `The ${plain}`, itemName: item.name, carried: carry
+          what: `The ${plain}`, itemName: item.name, carried: carry,
+          onStart: () => { if (copy) copy.out = true; renderStorehouseShelves3D(); }
         }]);
       }
       // That copy is in his hands now: its slot stays empty until he puts it back
-      const copy = (state.storeCopies || []).find(c => c.id === item.id);
       if (copy) copy.out = true;
       renderStorehouseShelves3D();
       if (typeof doWhenFree === 'function') doWhenFree(putAwayItems, { key: 'putaway' });

@@ -303,11 +303,27 @@ function drvFindPath(from, to) {
       return out.length ? out : [{ x: goal.x, z: goal.z }];
     }
 let drvLastRoute = null;
+function drvOffGridGrade(x, z) {
+      if (typeof getAnalyticalGroundHeight !== 'function') return false;
+      const H = getAnalyticalGroundHeight, e = PATH_CELL, h = H(x, z);
+      const grade = Math.max(Math.abs(H(x + e, z) - H(x - e, z)), Math.abs(H(x, z + e) - H(x, z - e))) / (2 * e);
+      return grade > DRV_MAX_GRADE || (z > 7 && typeof WATER_LEVEL !== 'undefined' && h < WATER_LEVEL + 0.02);
+    }
 // Room to turn round here: a clear circle about half its length across, on the planner's grid
 function drvRoom(x, z, me) {
+      const r = Math.max(1, me.len * 0.5 - me.half + 0.5), n = Math.ceil(r / PATH_CELL);
+      if (typeof pathOffGrid === 'function' && pathOffGrid({ x, z })) {
+        const others = drvOtherVehicles(me);
+        if (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => obstacleProbe(o, x, z).d < r + me.half)) return false;
+        if (others.some(b => drvInBox(b, x, z, r + me.half))) return false;
+        for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) {
+          if ((a * a + b * b) * PATH_CELL * PATH_CELL > r * r) continue;
+          if (drvOffGridGrade(x + a * PATH_CELL, z + b * PATH_CELL)) return false;
+        }
+        return true;
+      }
       const grid = drvBuf.room;
       if (!grid) return true;
-      const r = Math.max(1, me.len * 0.5 - me.half + 0.5), n = Math.ceil(r / PATH_CELL);
       for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) {
         if ((a * a + b * b) * PATH_CELL * PATH_CELL > r * r) continue;
         const i = drvCell(x + a * PATH_CELL, z + b * PATH_CELL);
@@ -457,17 +473,25 @@ function drvStep(m, err, p, dist, dt) {
     }
 // The leading end (front, or back when reversing) within half a metre of leaving clear ground
 function drvLegBlocked(p, heading, me, rev, others) {
+      const offGrid = typeof pathOffGrid === 'function' && pathOffGrid(p);
       const grid = drvBuf.room;
-      if (!grid) return false;
+      if (!offGrid && !grid) return false;
       const s = rev ? -1 : 1, d = me.len * 0.5 + 0.5, fx = Math.sin(heading) * s, fz = Math.cos(heading) * s;
-      const i = drvCell(p.x + fx * d, p.z + fz * d);
-      if (i < 0 || grid[i] === 1) return true;
+      if (!offGrid) {
+        const i = drvCell(p.x + fx * d, p.z + fz * d);
+        if (i < 0 || grid[i] === 1) return true;
+      }
       // ...and its leading corners, against the ground itself, other machines and buildings
       const list = others || drvOtherVehicles(me);
+      if (offGrid) {
+        const lx = p.x + fx * d, lz = p.z + fz * d;
+        if (drvOffGridGrade(lx, lz) || list.some(b => drvInBox(b, lx, lz, me.half * 0.5))) return true;
+        if (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => obstacleProbe(o, lx, lz).d < me.half * 0.5)) return true;
+      }
       for (const side of [-1, 1]) {
         const x = p.x + fx * (d - 0.3) + fz * side * me.half, z = p.z + fz * (d - 0.3) - fx * side * me.half;
-        if (drvBadGround(x, z) || list.some(b => drvInBox(b, x, z, 0.3))) return true;
-        if (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => o.building && obstacleProbe(o, x, z).d < 0.3)) return true;
+        if ((offGrid ? drvOffGridGrade(x, z) : drvBadGround(x, z)) || list.some(b => drvInBox(b, x, z, 0.3))) return true;
+        if (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => (offGrid || o.building) && obstacleProbe(o, x, z).d < 0.3)) return true;
       }
       return false;
     }

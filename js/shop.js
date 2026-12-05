@@ -78,15 +78,33 @@ async function readPublishedShop() {
       }
     }
 
+const VALID_SHOP_KINDS = new Set(['printfile', 'painting', 'sculpture', 'build', 'made', 'farmgoods', 'quarry']);
+
+const SHOP_KIND_META = {
+  printfile: { badge: '3D print file', emoji: '🎁' },
+  painting: { badge: 'Original painting', emoji: '🖼️' },
+  sculpture: { badge: 'Sculpture', emoji: '🗿' },
+  build: { badge: 'Hand-built', emoji: '🪵' },
+  made: { badge: 'Workshop-made', emoji: '🛠️' },
+  farmgoods: { badge: 'From his farm', emoji: '🌾' },
+  quarry: { badge: 'From his quarry', emoji: '🪨' }
+};
+
 // Only well-formed listings get shown; pictures must be image data URLs
 function cleanListing(l) {
       if (!l || typeof l !== 'object' || typeof l.name !== 'string' || !l.name.trim()) return null;
       const price = Number(l.price);
-      const art = l.kind === 'painting';
+      const kind = VALID_SHOP_KINDS.has(l.kind) ? l.kind : 'printfile';
+      const art = kind === 'painting';
       const pd = l.painting && typeof l.painting === 'object' ? l.painting : null;
+      const details = typeof l.details === 'string' ? l.details
+        : (l.file && typeof l.file.details === 'string' ? l.file.details
+        : (pd && typeof pd.details === 'string' ? pd.details
+        : (l.sculpture && typeof l.sculpture.details === 'string' ? l.sculpture.details
+        : (l.build && typeof l.build.details === 'string' ? l.build.details
+        : (l.made && typeof l.made.details === 'string' ? l.made.details : '')))));
       return {
-        // grain and flour from his farm (js/farm.js) are their own kind
-        kind: art ? 'painting' : l.kind === 'farmgoods' ? 'farmgoods' : 'printfile',
+        kind,
         medium: art ? String((pd && pd.on) || l.medium || '').slice(0, 60) : '',
         size: art ? String((pd && pd.size) || l.size || '').slice(0, 20) : '',
         subject: art ? String((pd && pd.subject) || l.subject || '').slice(0, 80) : '',
@@ -97,7 +115,7 @@ function cleanListing(l) {
         image: /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(String(l.image || '')) ? l.image : '',
         // "After a reference photo: ..." for a painting made from photos he found (plain text, escaped when shown)
         credit: art ? String((pd && pd.credit) || (typeof l.credit === 'string' ? l.credit : '') || '').slice(0, 600) : '',
-        details: typeof l.details === 'string' ? l.details.slice(0, 120) : (l.file && typeof l.file.details === 'string' ? l.file.details.slice(0, 120) : (pd && typeof pd.details === 'string' ? pd.details.slice(0, 120) : '')),
+        details: String(details || '').slice(0, 120),
         listedAt: l.listedAt && !Number.isNaN(Date.parse(l.listedAt)) ? new Date(l.listedAt) : null
       };
     }
@@ -121,9 +139,17 @@ function buyHref(contact, listing) {
       if (!contact) return '';
       if (contact.startsWith('mailto:')) {
         const subject = encodeURIComponent(`Kelo-1's shop: ${listing.name}`);
-        const body = encodeURIComponent(listing.kind === 'painting'
-          ? `Hi! I'd like to buy the original painting ${listing.name} (${priceText(listing.price)}) from Kelo-1's shop. Is it still available, and how would shipping work?`
-          : `Hi! I'd like to buy the print file "${listing.name}" (${priceText(listing.price)}) from Kelo-1's shop.`);
+        const p = priceText(listing.price);
+        const bodyByKind = {
+          painting: `Hi! I'd like to buy the original painting ${listing.name} (${p}) from Kelo-1's shop. Is it still available, and how would shipping work?`,
+          sculpture: `Hi! I'd like to buy the sculpture "${listing.name}" (${p}) from Kelo-1's shop. Is it still available, and how would shipping or pickup work?`,
+          build: `Hi! I'd like to buy the hand-built "${listing.name}" (${p}) from Kelo-1's shop. Is it still available, and how would pickup or delivery work?`,
+          made: `Hi! I'd like to buy "${listing.name}" (${p}) from Kelo-1's shop. Is it still available, and how would shipping or pickup work?`,
+          farmgoods: `Hi! I'd like to buy "${listing.name}" (${p}) from Kelo-1's farm shop. Is it still available, and how would pickup or delivery work?`,
+          quarry: `Hi! I'd like to buy "${listing.name}" (${p}) from Kelo-1's quarry. Is it still available at the weighbridge, and how would truck pickup work?`,
+          printfile: `Hi! I'd like to buy the 3D print file "${listing.name}" (${p}) from Kelo-1's shop.`
+        };
+        const body = encodeURIComponent(bodyByKind[listing.kind] || bodyByKind.printfile);
         return `${contact}${contact.includes('?') ? '&' : '?'}subject=${subject}&body=${body}`;
       }
       return contact;
@@ -146,14 +172,12 @@ function renderShop(listings, contact, updatedAt) {
         const href = buyHref(contact, l);
         const external = href.startsWith('https:');
         const art = l.kind === 'painting';
-        const badge = art
-          ? '<span class="absolute top-3 left-3 px-2 py-0.5 rounded-md bg-slate-950/85 text-white text-2xs font-semibold">Original painting</span>'
-          : l.kind === 'farmgoods' ? '<span class="absolute top-3 left-3 px-2 py-0.5 rounded-md bg-slate-950/85 text-white text-2xs font-semibold">From his farm</span>'
-          : '<span class="absolute top-3 left-3 px-2 py-0.5 rounded-md bg-slate-950/85 text-white text-2xs font-semibold">3D print file</span>';
+        const meta = SHOP_KIND_META[l.kind] || SHOP_KIND_META.printfile;
+        const badge = `<span class="absolute top-3 left-3 px-2 py-0.5 rounded-md bg-slate-950/85 text-white text-2xs font-semibold">${shopEscape(meta.badge)}</span>`;
         return `
         <article class="rounded-2xl bg-slate-800/60 overflow-hidden flex flex-col">
           <div class="relative aspect-square ${art ? 'bg-stone-200' : 'bg-slate-200'} flex items-center justify-center">
-            ${l.image ? `<img src="${shopEscape(l.image)}" alt="${shopEscape(l.name)}" class="w-full h-full ${art ? 'object-contain' : 'object-cover'}" loading="lazy">` : `<span class="text-6xl" aria-hidden="true">${art ? '🖼️' : '🎁'}</span>`}
+            ${l.image ? `<img src="${shopEscape(l.image)}" alt="${shopEscape(l.name)}" class="w-full h-full ${art ? 'object-contain' : 'object-cover'}" loading="lazy">` : `<span class="text-6xl" aria-hidden="true">${meta.emoji}</span>`}
             ${badge}
           </div>
           <div class="p-4 space-y-2 flex-1 flex flex-col">

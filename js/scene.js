@@ -2174,6 +2174,20 @@ function findPath(from, to) {
         return [...first, ...pass.slice(1), ...last];
       }
       if (segmentClear(from.x, from.z, to.x, to.z, to)) return [{ x: to.x, z: to.z }];
+      if (pathOffGrid(from) && pathOffGrid(to)) {
+        const mx = (from.x + to.x) / 2, mz = (from.z + to.z) / 2;
+        const dx = to.x - from.x, dz = to.z - from.z, len = Math.hypot(dx, dz) || 1;
+        const px = -dz / len, pz = dx / len;
+        for (const dist of [4, 8, 14, 22]) {
+          for (const side of [-1, 1]) {
+            const wx = mx + px * dist * side, wz = mz + pz * dist * side;
+            if (segmentClear(from.x, from.z, wx, wz, to) && segmentClear(wx, wz, to.x, to.z, to)) {
+              return [{ x: wx, z: wz }, { x: to.x, z: to.z }];
+            }
+          }
+        }
+        return [{ x: to.x, z: to.z }];
+      }
       if (pathOffGrid(to)) {
         const edge = pathGridEdge(to), part = findPath(from, edge), partial = currentPathPartial;
         currentPathPartial = partial;

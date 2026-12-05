@@ -128,7 +128,110 @@ function workshopState() {
       if (!w.programs || typeof w.programs !== 'object') w.programs = {};
       if (!Array.isArray(w.log)) w.log = [];
       if (!w.asked || typeof w.asked !== 'object') w.asked = {};
+      if (!Array.isArray(w.queue)) w.queue = [];
       return w;
+    }
+
+const WS_PRIORITY_RANK = { high: 0, normal: 1, low: 2 };
+function wsNormalizePriority(p) {
+      return p === 'high' || p === 'low' ? p : 'normal';
+    }
+function wsJobSignature(job) {
+      const j = job && typeof job === 'object' ? job : {};
+      const veh = j.vehicle && typeof j.vehicle === 'object' ? (j.vehicle.id || j.vehicle.name || '') : (j.vehicle || '');
+      return JSON.stringify({
+        make: String(j.make || '').trim().toLowerCase(),
+        service: String(j.service || '').trim().toLowerCase(),
+        vehicle: String(veh).trim().toLowerCase()
+      });
+    }
+function wsIsOutsideShop(key) {
+      return typeof MAKER_OUTSIDE_SHOPS !== 'undefined' && Boolean(MAKER_OUTSIDE_SHOPS[key]);
+    }
+function workshopQueueJob(machine, job = {}, opts = {}) {
+      const isOut = wsIsOutsideShop(machine);
+      const def = typeof WORKSHOP_MACHINES !== 'undefined' ? WORKSHOP_MACHINES[machine] : null;
+      if (!def && !isOut) return null;
+      const w = workshopState();
+      const priority = wsNormalizePriority(opts.priority);
+      const batch = opts.batch !== false;
+      const cleanJob = job && typeof job === 'object' ? { ...job } : {};
+      const sig = wsJobSignature(cleanJob);
+      if (batch) {
+        const existing = w.queue.find(q => q.status === 'queued' && q.machine === machine && wsJobSignature(q.job) === sig);
+        if (existing) {
+          existing.batchCount = (existing.batchCount || 1) + Math.max(1, Number(opts.batchCount) || 1);
+          if (WS_PRIORITY_RANK[priority] < WS_PRIORITY_RANK[wsNormalizePriority(existing.priority)]) existing.priority = priority;
+          savePersistentBrainState();
+          renderWorkshopBrain();
+          if (typeof showToast === 'function') showToast(`📦 Batched ${def ? (def.short || def.name) : machine} job (×${existing.batchCount})`);
+          return existing;
+        }
+      }
+      const item = {
+        id: 'wq-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1000),
+        machine,
+        job: cleanJob,
+        priority,
+        status: 'queued',
+        batchCount: Math.max(1, Number(opts.batchCount) || 1),
+        addedAt: Date.now()
+      };
+      w.queue.push(item);
+      savePersistentBrainState();
+      renderWorkshopBrain();
+      if (typeof showToast === 'function') showToast(`📋 Queued ${def ? (def.short || def.name) : (typeof makerShopName === 'function' ? makerShopName(machine) : machine)}`);
+      return item;
+    }
+function workshopCancelJob(id) {
+      const w = workshopState();
+      const idx = w.queue.findIndex(q => q.id === id);
+      if (idx < 0) return false;
+      w.queue.splice(idx, 1);
+      savePersistentBrainState();
+      renderWorkshopBrain();
+      return true;
+    }
+function workshopMoveJob(id, dir) {
+      const w = workshopState();
+      const i = w.queue.findIndex(q => q.id === id);
+      if (i < 0) return false;
+      if ((dir === 'up' || dir === -1) && i > 0) {
+        [w.queue[i - 1], w.queue[i]] = [w.queue[i], w.queue[i - 1]];
+      } else if ((dir === 'down' || dir === 1) && i < w.queue.length - 1) {
+        [w.queue[i + 1], w.queue[i]] = [w.queue[i], w.queue[i + 1]];
+      } else if (dir === 'top' && i > 0) {
+        const [item] = w.queue.splice(i, 1);
+        w.queue.unshift(item);
+      } else if (dir === 'bottom' && i < w.queue.length - 1) {
+        const [item] = w.queue.splice(i, 1);
+        w.queue.push(item);
+      } else {
+        return false;
+      }
+      savePersistentBrainState();
+      renderWorkshopBrain();
+      return true;
+    }
+function workshopSetJobPriority(id, priority) {
+      const w = workshopState();
+      const item = w.queue.find(q => q.id === id);
+      if (!item) return false;
+      item.priority = wsNormalizePriority(priority);
+      savePersistentBrainState();
+      renderWorkshopBrain();
+      return true;
+    }
+function workshopBatchGroups() {
+      const groups = new Map();
+      workshopState().queue.filter(q => q.status === 'queued').forEach(q => {
+        if (!groups.has(q.machine)) groups.set(q.machine, { machine: q.machine, count: 0, totalRuns: 0, items: [] });
+        const g = groups.get(q.machine);
+        g.count += 1;
+        g.totalRuns += (q.batchCount || 1);
+        g.items.push(q);
+      });
+      return [...groups.values()];
     }
 
 function machineKnown(key) {
@@ -405,17 +508,72 @@ function workshopPartToAssembly(name) {
 // --- On his own --------------------------------------------------------------------------------------
 // Something sensible to do in the Workshop now: service a worn vehicle, learn an unlearned machine,
 // or make something on a machine that's ready (and that he hasn't just used).
+function wsQueueItemReady(q) {
+      if (!q) return false;
+      if (wsIsOutsideShop(q.machine)) {
+        if (typeof makerShopKnown !== 'function' || typeof makerShopMissing !== 'function') return false;
+        if (!makerShopKnown(q.machine, q.job || {})) return false;
+        const miss = makerShopMissing(q.machine, q.job || {});
+        return Array.isArray(miss) && miss.length === 0;
+      }
+      const def = WORKSHOP_MACHINES[q.machine];
+      return Boolean(def && machineKnown(q.machine) && !missingSupplies(def, q.job || {}).length);
+    }
+
+function wsMachineInventoryScore(def) {
+      let score = 100 - machineLevel(def.key) * 4;
+      const needs = jobNeeds(def);
+      const ownedCount = needs.filter(k => Boolean(supplyOwned(k))).length;
+      score += ownedCount * 6;
+      if (typeof state !== 'undefined' && Array.isArray(state.buildProjects)) {
+        const activeB = state.buildProjects.find(b => b.status === 'gathering');
+        if (activeB && activeB.bom && activeB.bom.subs.some(s => !s.built && s.lines.some(l => l.make === def.key && l.got < l.qty))) {
+          score += 35;
+        }
+      }
+      return score;
+    }
+
 function pickWorkshopActivity() {
+      const w = workshopState();
+      const queued = w.queue.filter(q => q.status === 'queued');
+      if (queued.length) {
+        const lastMach = w.lastBatchMachine || (w.log[0] && w.log[0].key) || null;
+        const sorted = queued.slice().sort((a, b) => {
+          const pa = WS_PRIORITY_RANK[wsNormalizePriority(a.priority)];
+          const pb = WS_PRIORITY_RANK[wsNormalizePriority(b.priority)];
+          if (pa !== pb) return pa - pb;
+          const aBatch = a.machine === lastMach ? 0 : 1;
+          const bBatch = b.machine === lastMach ? 0 : 1;
+          if (aBatch !== bBatch) return aBatch - bBatch;
+          return (a.addedAt || 0) - (b.addedAt || 0);
+        });
+        const highReady = sorted.find(q => wsNormalizePriority(q.priority) === 'high' && wsQueueItemReady(q));
+        if (highReady) return { key: highReady.machine, job: highReady.job || {}, queueId: highReady.id };
+      }
       if (typeof garageServiceDue === 'function') {
         const due = garageServiceDue();
         if (due) return { key: due.key, job: due.job, why: due.why };
       }
+      if (queued.length) {
+        const lastMach = w.lastBatchMachine || (w.log[0] && w.log[0].key) || null;
+        const sorted = queued.slice().sort((a, b) => {
+          const pa = WS_PRIORITY_RANK[wsNormalizePriority(a.priority)];
+          const pb = WS_PRIORITY_RANK[wsNormalizePriority(b.priority)];
+          if (pa !== pb) return pa - pb;
+          const aBatch = a.machine === lastMach ? 0 : 1;
+          const bBatch = b.machine === lastMach ? 0 : 1;
+          if (aBatch !== bBatch) return aBatch - bBatch;
+          return (a.addedAt || 0) - (b.addedAt || 0);
+        });
+        const readyQ = sorted.find(wsQueueItemReady) || sorted[0];
+        if (readyQ) return { key: readyQ.machine, job: readyQ.job || {}, queueId: readyQ.id };
+      }
       const machines = Object.values(WORKSHOP_MACHINES).filter(d => d.plan && !d.noSolo);
-      const w = workshopState();
       const recent = new Set(w.log.slice(0, 4).map(l => l.key));
-      // Ready to go (known and stocked), least practised first
+      // Ready to go (known and stocked), scored by inventory & least practised
       const ready = machines.filter(d => machineKnown(d.key) && !missingSupplies(d).length && !recent.has(d.key))
-        .sort((a, b) => machineLevel(a.key) - machineLevel(b.key));
+        .sort((a, b) => wsMachineInventoryScore(b) - wsMachineInventoryScore(a));
       if (ready.length && Math.random() < 0.75) return { key: ready[0].key, job: {} };
       // Known but waiting on supplies he hasn't asked for yet
       const short = machines.filter(d => machineKnown(d.key) && missingSupplies(d).some(k => !supplyAwaited(k)));
@@ -428,6 +586,7 @@ function pickWorkshopActivity() {
 
 function workshopChance() {
       if (workshopJobRunning || typeof WORKSHOP_MACHINES === 'undefined') return 0;
+      if (workshopState().queue.some(q => q.status === 'queued')) return 0.35;
       const due = typeof garageServiceDue === 'function' && garageServiceDue();
       if (due) return 0.2;
       return 0.1;
@@ -439,11 +598,57 @@ function workshopOnMyOwn() {
       if (typeof forkliftWanted === 'function' && Math.random() < 0.08 && forkliftWanted()) return true;
       const pick = pickWorkshopActivity();
       if (!pick) return false;
+      const w = workshopState();
+      const qItem = pick.queueId ? w.queue.find(q => q.id === pick.queueId) : null;
+      if (wsIsOutsideShop(pick.key)) {
+        if (typeof makerShopKnown === 'function' && !makerShopKnown(pick.key, pick.job)) {
+          if (typeof makerShopLearn === 'function') makerShopLearn(pick.key, pick.job, 'Curious About a Shop');
+          return true;
+        }
+        const miss = typeof makerShopMissing === 'function' ? makerShopMissing(pick.key, pick.job) : [];
+        if (miss && miss.length) {
+          if (typeof makerShopAsk === 'function') makerShopAsk(pick.key, pick.job, miss, 'Planning a Workshop job');
+          return false;
+        }
+        if (qItem) { qItem.status = 'running'; w.lastBatchMachine = qItem.machine; savePersistentBrainState(); renderWorkshopBrain(); }
+        const finishQueue = ok => {
+          if (!qItem) return;
+          if (ok === true || ok === 'curing') {
+            if ((qItem.batchCount || 1) > 1) { qItem.batchCount -= 1; qItem.status = 'queued'; }
+            else { const i = w.queue.indexOf(qItem); if (i >= 0) w.queue.splice(i, 1); }
+          } else {
+            qItem.status = 'queued';
+          }
+          savePersistentBrainState();
+          renderWorkshopBrain();
+        };
+        const p = typeof makerShopRun === 'function' ? makerShopRun(pick.key, pick.job, `Queued ${typeof makerShopName === 'function' ? makerShopName(pick.key) : pick.key} job`) : false;
+        if (p && typeof p.then === 'function') return p.then(ok => { finishQueue(ok); return ok; }, () => { finishQueue(false); return false; });
+        finishQueue(p);
+        return p;
+      }
       const def = WORKSHOP_MACHINES[pick.key];
+      if (!def) return false;
       if (!machineKnown(pick.key)) return researchMachine(pick.key, 'Curious About a Machine');
       if (!machineReady(pick.key, pick.job, { context: 'Planning a Workshop job' })) return false;
       if (pick.why) state.speechBubble = pick.why;
-      return runMachineJob(pick.key, pick.job, `Felt like using the ${def.name}`);
+      if (qItem) { qItem.status = 'running'; w.lastBatchMachine = qItem.machine; savePersistentBrainState(); renderWorkshopBrain(); }
+      const p = runMachineJob(pick.key, pick.job, qItem ? `Queued job on the ${def.name}` : `Felt like using the ${def.name}`);
+      if (qItem && p && typeof p.then === 'function') {
+        return p.then(ok => {
+          if (ok === true) {
+            if ((qItem.batchCount || 1) > 1) { qItem.batchCount -= 1; qItem.status = 'queued'; }
+            else { const i = w.queue.indexOf(qItem); if (i >= 0) w.queue.splice(i, 1); }
+          } else {
+            qItem.status = 'queued';
+          }
+          savePersistentBrainState();
+          renderWorkshopBrain();
+          return ok;
+        }, () => { qItem.status = 'queued'; savePersistentBrainState(); renderWorkshopBrain(); return false; });
+      }
+      if (qItem && p === false) { qItem.status = 'queued'; savePersistentBrainState(); renderWorkshopBrain(); }
+      return p;
     }
 
 // The AI chose a machine: {"machine": "the Haas VS-1", "make": "a bracket", "why": "..."}
@@ -529,8 +734,21 @@ function workshopStatusLine() {
       const ready = known.filter(d => !missingSupplies(d).length);
       const w = workshopState();
       const worn = typeof garageServiceDue === 'function' ? garageServiceDue() : null;
+      const outside = [];
+      if (typeof MAKER_OUTSIDE_SHOPS !== 'undefined') {
+        ['weldstudio', 'batchplant'].forEach(k => {
+          const shop = MAKER_OUTSIDE_SHOPS[k];
+          if (!shop) return;
+          const kKnown = typeof makerShopKnown === 'function' && makerShopKnown(k, {});
+          const miss = kKnown && typeof makerShopMissing === 'function' ? makerShopMissing(k, {}) : null;
+          outside.push(`${shop.short}: ${!kKnown ? 'unlearned' : (miss && miss.length ? `needs ${miss.length}` : 'ready')}`);
+        });
+      }
+      const queuedCount = w.queue.filter(q => q.status === 'queued').reduce((s, q) => s + (q.batchCount || 1), 0);
       return `${known.length} of ${all.length} machines learned; ready to use: ${ready.map(d => d.short || d.name).slice(0, 10).join(', ') || 'none yet'}`
         + `; waiting on supplies: ${known.filter(d => missingSupplies(d).length).map(d => d.short || d.name).slice(0, 6).join(', ') || 'none'}`
+        + (outside.length ? `; outside shops: ${outside.join(', ')}` : '')
+        + (queuedCount ? `; ${queuedCount} queued` : '')
         + `; ${w.jobs} jobs done${w.made.length ? `, last made ${w.made[0].name}` : ''}${worn ? `; ${worn.why}` : ''}`;
     }
 
@@ -541,8 +759,89 @@ function workshopPromptLine() {
 function renderWorkshopBrain() {
       const el = document.getElementById('workshopListContainer');
       if (!el) return;
-      const groups = [['🖨️ 3D printers', 'printer'], ['🧽 Post-processing', 'post'], ['🛠️ CNC', 'cnc'], ['🔌 Electronics (floor 2)', 'electronics'], ['🚗 Garage (floor 2)', 'garage'], ['🔥 Glass studio (floor 3)', 'glass'], ['🪵 Woodshop (floor 3)', 'wood']];
+      if (!el.dataset.bound) {
+        el.dataset.bound = '1';
+        el.addEventListener('click', e => {
+          const wsBtn = e.target.closest('button[data-ws-act]');
+          if (wsBtn) {
+            const act = wsBtn.getAttribute('data-ws-act'), key = wsBtn.getAttribute('data-ws-key');
+            if (act === 'learn') {
+              if (wsIsOutsideShop(key) && typeof makerShopLearn === 'function') {
+                makerShopLearn(key, {}, 'Learning a Shop');
+              } else if (WORKSHOP_MACHINES[key]) {
+                doWhenFree(() => researchMachine(key, 'Requested by Human'), { key: 'research-machine:' + key });
+              }
+              if (typeof showToast === 'function') showToast(`📘 Kelo-1 will learn ${wsIsOutsideShop(key) ? makerShopName(key) : (WORKSHOP_MACHINES[key] ? WORKSHOP_MACHINES[key].name : key)} when free`);
+            } else if (act === 'run') {
+              if (wsIsOutsideShop(key) && typeof makerShopRun === 'function') {
+                doWhenFree(() => makerShopRun(key, { make: key === 'weldstudio' ? 'steel bracket' : 'concrete paver' }, 'Requested by Human'), { key: 'outside-run:' + key });
+              } else if (WORKSHOP_MACHINES[key]) {
+                doWhenFree(() => runMachineJob(key, {}, 'Requested by Human'), { key: 'ws-run:' + key });
+              }
+              if (typeof showToast === 'function') showToast(`⚙️ Kelo-1 will run ${wsIsOutsideShop(key) ? makerShopName(key) : (WORKSHOP_MACHINES[key] ? WORKSHOP_MACHINES[key].name : key)} when free`);
+            } else if (act === 'queue') {
+              workshopQueueJob(key, wsIsOutsideShop(key) ? { make: key === 'weldstudio' ? 'steel bracket' : 'concrete paver' } : {});
+            }
+            return;
+          }
+          const wqBtn = e.target.closest('button[data-wq-act]');
+          if (wqBtn) {
+            const act = wqBtn.getAttribute('data-wq-act'), id = wqBtn.getAttribute('data-wq-id');
+            if (act === 'up') workshopMoveJob(id, 'up');
+            else if (act === 'down') workshopMoveJob(id, 'down');
+            else if (act === 'rm') workshopCancelJob(id);
+            return;
+          }
+          const moBtn = e.target.closest('button[data-mo-act]');
+          if (moBtn) {
+            const act = moBtn.getAttribute('data-mo-act'), id = moBtn.getAttribute('data-mo-id');
+            if (act === 'pause' && typeof makerPauseOrder === 'function') makerPauseOrder(id);
+            else if (act === 'resume' && typeof makerResumeOrder === 'function') makerResumeOrder(id);
+            else if (act === 'cancel' && typeof makerCancelOrder === 'function') makerCancelOrder(id);
+          }
+        });
+        el.addEventListener('change', e => {
+          const wqSel = e.target.closest('select[data-wq-prio]');
+          if (wqSel) {
+            workshopSetJobPriority(wqSel.getAttribute('data-wq-id'), wqSel.value);
+            return;
+          }
+          const moSel = e.target.closest('select[data-mo-prio]');
+          if (moSel && typeof makerSetOrderPriority === 'function') {
+            makerSetOrderPriority(moSel.getAttribute('data-mo-id'), moSel.value);
+          }
+        });
+      }
       const w = workshopState();
+      const queuedByMachine = new Map();
+      w.queue.forEach(q => {
+        if (q.status === 'queued' || q.status === 'running') {
+          queuedByMachine.set(q.machine, (queuedByMachine.get(q.machine) || 0) + (q.batchCount || 1));
+        }
+      });
+      const queueHtml = w.queue.length ? `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">Workshop Queue (${w.queue.reduce((s, q) => s + (q.batchCount || 1), 0)})</div>`
+        + w.queue.map((q, idx) => {
+          const def = WORKSHOP_MACHINES[q.machine];
+          const label = def ? (def.short || def.name) : (typeof makerShopName === 'function' ? makerShopName(q.machine) : q.machine);
+          const emoji = def ? (def.emoji || '⚙️') : (q.machine === 'weldstudio' ? '🔥' : '🧱');
+          const what = q.job && (q.job.make || q.job.service) ? ` · ${q.job.make || q.job.service}` : '';
+          const prio = wsNormalizePriority(q.priority);
+          return `<div class="px-2 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-2xs text-slate-200 flex items-center gap-1.5">
+            <span>${emoji}</span>
+            <span class="flex-1 truncate">${escapeHtml(label)}${escapeHtml(what)}${(q.batchCount || 1) > 1 ? ` <span class="text-amber-300 font-bold">×${q.batchCount}</span>` : ''}</span>
+            <span class="${q.status === 'running' ? 'text-sky-300 font-bold' : 'text-slate-400'}">${escapeHtml(q.status)}</span>
+            <select data-wq-prio="1" data-wq-id="${escapeHtml(q.id)}" class="ui-input text-2xs py-0 px-1 bg-slate-950 border-slate-700" aria-label="Job priority">
+              <option value="high"${prio === 'high' ? ' selected' : ''}>high</option>
+              <option value="normal"${prio === 'normal' ? ' selected' : ''}>normal</option>
+              <option value="low"${prio === 'low' ? ' selected' : ''}>low</option>
+            </select>
+            ${idx > 0 ? `<button type="button" data-wq-act="up" data-wq-id="${escapeHtml(q.id)}" class="ui-btn ui-btn-sm" title="Move up">↑</button>` : ''}
+            ${idx < w.queue.length - 1 ? `<button type="button" data-wq-act="down" data-wq-id="${escapeHtml(q.id)}" class="ui-btn ui-btn-sm" title="Move down">↓</button>` : ''}
+            <button type="button" data-wq-act="rm" data-wq-id="${escapeHtml(q.id)}" class="ui-btn ui-btn-sm ui-btn-quiet" title="Cancel">✕</button>
+          </div>`;
+        }).join('') : '';
+
+      const groups = [['🖨️ 3D printers', 'printer'], ['🧽 Post-processing', 'post'], ['🛠️ CNC', 'cnc'], ['🔌 Electronics (floor 2)', 'electronics'], ['🚗 Garage (floor 2)', 'garage'], ['🔥 Glass studio (floor 3)', 'glass'], ['🪵 Woodshop (floor 3)', 'wood']];
       const html = groups.map(([title, kind]) => {
         const defs = Object.values(WORKSHOP_MACHINES).filter(d => d.kind === kind && d.key !== 'printbench');
         if (!defs.length) return '';
@@ -550,28 +849,108 @@ function renderWorkshopBrain() {
           const known = machineKnown(d.key);
           const missing = known ? missingSupplies(d) : [];
           const lvl = machineLevel(d.key);
+          const running = workshopJobRunning && workshopJobRunning.key === d.key;
+          const qCount = queuedByMachine.get(d.key) || 0;
           const supplies = jobNeeds(d).map(k => {
             const s = WORKSHOP_SUPPLIES[k];
             const have = supplyOwned(k);
             const note = have && have !== 'filament' && typeof supplyNote === 'function' ? supplyNote(have) : have === 'filament' && typeof totalFilament === 'function' ? `${Math.round(totalFilament())} g` : '';
             return `<span class="${have ? 'text-emerald-300' : supplyAwaited(k) ? 'text-amber-300' : 'text-slate-500'}">${escapeHtml(plainItem(s ? s.ask : k).replace(/^(a|an)\s+/i, ''))}${note ? ` (${escapeHtml(note)})` : ''}</span>`;
           }).join(' · ');
-          const status = !known ? '<span class="text-slate-400">not learned yet</span>' : !d.plan ? '<span class="text-sky-300">learned</span>' : missing.length ? `<span class="text-amber-300">needs ${missing.length} thing${missing.length > 1 ? 's' : ''}</span>` : '<span class="text-emerald-300 font-bold">ready</span>';
-          return `<div class="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-2xs text-slate-200">
-            <div class="flex items-center gap-2"><span class="flex-1">${d.emoji || '⚙️'} ${escapeHtml(d.name)}</span>${known ? `<span class="text-amber-300 font-bold">Lv ${escapeHtml(lvl)}</span>` : ''} ${status}</div>
-            ${known ? `<div class="text-2xs mt-0.5 leading-snug">${supplies}</div>` : ''}
+          const status = running ? '<span class="text-sky-300 font-bold">running</span>' : !known ? '<span class="text-slate-400">not learned yet</span>' : !d.plan ? '<span class="text-sky-300">learned</span>' : missing.length ? `<span class="text-amber-300">needs ${missing.length} thing${missing.length > 1 ? 's' : ''}</span>` : '<span class="text-emerald-300 font-bold">ready</span>';
+          const btns = `<div class="flex items-center gap-1 mt-1">
+            ${!known ? `<button type="button" data-ws-act="learn" data-ws-key="${escapeHtml(d.key)}" class="ui-btn ui-btn-sm">Learn</button>` : ''}
+            ${known && d.plan ? `<button type="button" data-ws-act="run" data-ws-key="${escapeHtml(d.key)}" class="ui-btn ui-btn-sm">Run</button>` : ''}
+            ${d.plan ? `<button type="button" data-ws-act="queue" data-ws-key="${escapeHtml(d.key)}" class="ui-btn ui-btn-sm ui-btn-quiet">Queue</button>` : ''}
+          </div>`;
+          return `<div class="px-2.5 py-1.5 rounded-xl bg-slate-900 border ${running ? 'border-sky-500/70' : 'border-slate-800'} text-2xs text-slate-200">
+            <div class="flex items-center gap-2"><span class="flex-1">${d.emoji || '⚙️'} ${escapeHtml(d.name)}</span>${qCount ? `<span class="text-amber-300 font-semibold">${qCount} queued</span>` : ''}${known ? `<span class="text-amber-300 font-bold">Lv ${escapeHtml(lvl)}</span>` : ''} ${status}</div>
+            ${known && supplies ? `<div class="text-2xs mt-0.5 leading-snug">${supplies}</div>` : ''}
+            ${btns}
           </div>`;
         }).join('');
       }).join('');
+
+      let outsideHtml = '';
+      if (typeof MAKER_OUTSIDE_SHOPS !== 'undefined') {
+        const outDefs = [
+          { key: 'weldstudio', name: 'Welding Studio', emoji: '🔥' },
+          { key: 'batchplant', name: 'Concrete batch plant', emoji: '🧱' }
+        ];
+        outsideHtml = `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">🏗️ Outside shops</div>` + outDefs.map(d => {
+          const known = typeof makerShopKnown === 'function' && makerShopKnown(d.key, {});
+          const miss = known && typeof makerShopMissing === 'function' ? makerShopMissing(d.key, {}) : null;
+          const running = typeof makerJob !== 'undefined' && makerJob && makerJob.order && makerJob.order.shop === d.key;
+          const qCount = queuedByMachine.get(d.key) || 0;
+          const status = running ? '<span class="text-sky-300 font-bold">running</span>' : !known ? '<span class="text-slate-400">not learned yet</span>' : (miss && miss.length) ? `<span class="text-amber-300">needs ${miss.length} thing${miss.length > 1 ? 's' : ''}</span>` : '<span class="text-emerald-300 font-bold">ready</span>';
+          const btns = `<div class="flex items-center gap-1 mt-1">
+            ${!known ? `<button type="button" data-ws-act="learn" data-ws-key="${escapeHtml(d.key)}" class="ui-btn ui-btn-sm">Learn</button>` : `<button type="button" data-ws-act="run" data-ws-key="${escapeHtml(d.key)}" class="ui-btn ui-btn-sm">Run</button>`}
+            <button type="button" data-ws-act="queue" data-ws-key="${escapeHtml(d.key)}" class="ui-btn ui-btn-sm ui-btn-quiet">Queue</button>
+          </div>`;
+          return `<div class="px-2.5 py-1.5 rounded-xl bg-slate-900 border ${running ? 'border-sky-500/70' : 'border-slate-800'} text-2xs text-slate-200">
+            <div class="flex items-center gap-2"><span class="flex-1">${d.emoji} ${escapeHtml(d.name)}</span>${qCount ? `<span class="text-amber-300 font-semibold">${qCount} queued</span>` : ''} ${status}</div>
+            ${btns}
+          </div>`;
+        }).join('');
+      }
+
+      let ordersHtml = '';
+      if (typeof state !== 'undefined') {
+        const orders = Array.isArray(state.makerOrders) ? state.makerOrders.slice(0, 12) : [];
+        const castings = Array.isArray(state.makerCastings) ? state.makerCastings : [];
+        if (orders.length || castings.length) {
+          const day = typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 43200000;
+          ordersHtml = `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1.5">🏭 Shop Orders &amp; Castings (${orders.filter(o => o.status !== 'done' && o.status !== 'cancelled').length} open · ${castings.length} curing)</div>`;
+          ordersHtml += orders.map(o => {
+            const ended = o.status === 'done' || o.status === 'cancelled';
+            const paused = o.status === 'paused';
+            const stages = Array.isArray(o.stages) && o.stages.length > 1 ? ` · ${o.stages.join(' → ')} (${(o.stageIdx || 0) + 1}/${o.stages.length})` : '';
+            const prio = wsNormalizePriority(o.priority);
+            const shopLabel = typeof makerShopName === 'function' ? makerShopName(o.shop) : o.shop;
+            const controls = !ended ? `<div class="flex items-center gap-1 mt-1">
+              <select data-mo-prio="1" data-mo-id="${escapeHtml(o.id)}" class="ui-input text-2xs py-0 px-1 bg-slate-950 border-slate-700" aria-label="Order priority">
+                <option value="high"${prio === 'high' ? ' selected' : ''}>high</option>
+                <option value="normal"${prio === 'normal' ? ' selected' : ''}>normal</option>
+                <option value="low"${prio === 'low' ? ' selected' : ''}>low</option>
+              </select>
+              <button type="button" data-mo-act="${paused ? 'resume' : 'pause'}" data-mo-id="${escapeHtml(o.id)}" class="ui-btn ui-btn-sm">${paused ? 'Resume' : 'Pause'}</button>
+              <button type="button" data-mo-act="cancel" data-mo-id="${escapeHtml(o.id)}" class="ui-btn ui-btn-sm ui-btn-quiet">Cancel</button>
+            </div>` : '';
+            return `<div class="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-2xs text-slate-200 ${ended ? 'opacity-65' : ''}">
+              <div class="flex items-center gap-2"><span class="flex-1 truncate font-semibold">${escapeHtml(o.name)}</span><span class="text-slate-400">${escapeHtml(o.status)}</span></div>
+              <div class="text-slate-400">${escapeHtml(shopLabel)}${escapeHtml(stages)}</div>
+              ${controls}
+            </div>`;
+          }).join('');
+          ordersHtml += castings.map(c => {
+            const pct = Math.min(100, Math.round(((Date.now() - (c.castAt || Date.now())) / day) * 100));
+            return `<div class="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-2xs text-slate-200">
+              <div class="flex items-center gap-2"><span class="flex-1 truncate">🧱 ${escapeHtml(c.product || c.noun)}</span><span class="text-amber-300">curing ${pct}%</span></div>
+            </div>`;
+          }).join('');
+        }
+      }
+
       const made = w.made.length ? `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">Made lately</div><div class="text-2xs text-slate-300">${w.made.slice(0, 6).map(m => escapeHtml(m.name)).join(', ')}</div>` : '';
       const vehicles = typeof garageConditionHtml === 'function' ? garageConditionHtml() : '';
-      const out = html + made + vehicles || '<div class="text-2xs text-slate-500 italic">His Workshop is being built.</div>';
+      const badge = document.getElementById('workshopBadge');
+      if (badge) {
+        const qTotal = w.queue.filter(q => q.status === 'queued' || q.status === 'running').reduce((s, q) => s + (q.batchCount || 1), 0);
+        const oOpen = typeof state !== 'undefined' && Array.isArray(state.makerOrders) ? state.makerOrders.filter(o => o.status !== 'done' && o.status !== 'cancelled').length : 0;
+        const parts = [];
+        if (workshopJobRunning) parts.push('running');
+        if (qTotal) parts.push(`${qTotal} queued`);
+        if (oOpen) parts.push(`${oOpen} orders`);
+        badge.textContent = parts.length ? parts.join(' · ') : `${Object.values(WORKSHOP_MACHINES).filter(d => machineKnown(d.key)).length} learned`;
+      }
+      const out = queueHtml + html + outsideHtml + ordersHtml + made + vehicles || '<div class="text-2xs text-slate-500 italic">His Workshop is being built.</div>';
       if (typeof perfSetHtml === 'function') perfSetHtml(el, out); else el.innerHTML = out;
     }
 
 window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
-    workshopState();
+    const w = workshopState();
+    w.queue.forEach(q => { if (q.status === 'running') q.status = 'queued'; });
     renderWorkshopBrain();
     setInterval(renderWorkshopBrain, 5000);
   }, 0);

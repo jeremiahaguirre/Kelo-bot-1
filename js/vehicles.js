@@ -57,11 +57,31 @@ function findVehicle(kind) {
       return state.vehicles.find(v => v.kind === kind) || null;
     }
 
-function parkingSlotOccupied(x, z, type, others) {
-      const minDist = type && type.mode === 'air' ? PAD_RADIUS : (typeof PARK_HEAVY !== 'undefined' && type && PARK_HEAVY.has(type.kind) ? 3.5 : 2.2);
+function parkingSlotOccupied(x, z, type, others, rotY) {
+      const heavyIn = typeof PARK_HEAVY !== 'undefined' && type && PARK_HEAVY.has(type.kind);
+      const minDist = type && type.mode === 'air' ? PAD_RADIUS : (heavyIn ? 3.5 : 2.2);
+      let inHalfLen = 0, inHalfWid = 2.0, inCx = 0;
+      if (heavyIn) {
+        const sample = typeof drvSize === 'function' ? (state.vehicles || []).find(v => v.kind === type.kind && vehicleMeshes[v.id]) : null;
+        if (sample) {
+          const d = drvSize(sample, vehicleMeshes[sample.id]);
+          inHalfLen = d.len / 2; inHalfWid = d.half; inCx = d.cx;
+        } else {
+          inHalfLen = (typeof PARK_KIND_LEN !== 'undefined' && PARK_KIND_LEN[type.kind] ? PARK_KIND_LEN[type.kind] : 9) / 2;
+        }
+      }
       return others.some(o => {
         if (Math.hypot(o.x - x, o.z - z) < minDist) return true;
         if (typeof parkCovers === 'function' && typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(o.kind) && parkCovers(o, x, z, 1.0)) return true;
+        if (heavyIn) {
+          if (rotY !== undefined && rotY !== null) {
+            const dx = o.x - x, dz = o.z - z;
+            const lx = dx * Math.cos(rotY) - dz * Math.sin(rotY), lz = dx * Math.sin(rotY) + dz * Math.cos(rotY);
+            if (Math.abs(lx - inCx) < inHalfLen + 1.0 && Math.abs(lz) < inHalfWid + 1.0) return true;
+          } else if (Math.hypot(o.x - x, o.z - z) < inHalfLen + 1.0) {
+            return true;
+          }
+        }
         return false;
       });
     }
@@ -74,7 +94,7 @@ function overflowParkingSlot(slots, type, others) {
           for (const dir of [-1, 1]) {
             const x = Math.round((anchor[0] + dir * step * 3.2) * 10) / 10;
             const z = anchor[1];
-            if (!parkingSlotOccupied(x, z, type, others)) return [x, z, baseRot];
+            if (!parkingSlotOccupied(x, z, type, others, baseRot)) return [x, z, baseRot];
           }
         }
       }
@@ -91,7 +111,7 @@ function overflowParkingSlot(slots, type, others) {
             if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(x, z, 1.5)) continue;
             if (typeof keloRoadAt === 'function' && (keloRoadAt(x, z) || {}).through) continue;
             if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, 1.5)) continue;
-            if (!parkingSlotOccupied(x, z, type, others)) return [x, z, baseRot];
+            if (!parkingSlotOccupied(x, z, type, others, baseRot)) return [x, z, baseRot];
           }
         }
       }
@@ -101,7 +121,7 @@ function overflowParkingSlot(slots, type, others) {
 function pickFreeParkingSlot(slots, type, name = '', excludeVehicle = null) {
       const others = (state.vehicles || []).filter(o => o !== excludeVehicle && (!excludeVehicle || o.id !== excludeVehicle.id));
       const list = slots && slots.length ? slots : YARD_SLOTS;
-      const free = list.find(([sx, sz]) => !parkingSlotOccupied(sx, sz, type, others));
+      const free = list.find(([sx, sz, sr]) => !parkingSlotOccupied(sx, sz, type, others, sr));
       if (free) return free;
       return overflowParkingSlot(list, type, others);
     }
@@ -113,7 +133,7 @@ function homeBayFor(v) {
       const slots = parkingSlotsFor(type, v.name);
       if (!slots || !slots.length) return null;
       const others = (state.vehicles || []).filter(o => o !== v && o.id !== v.id);
-      const current = slots.find(([sx, sz]) => Math.hypot(v.x - sx, v.z - sz) < 1.2 && !parkingSlotOccupied(sx, sz, type, others));
+      const current = slots.find(([sx, sz, sr]) => Math.hypot(v.x - sx, v.z - sz) < 1.2 && !parkingSlotOccupied(sx, sz, type, others, sr));
       const slot = current || pickFreeParkingSlot(slots, type, v.name, v);
       return { x: slot[0], z: slot[1], rotY: slot[2] !== undefined ? slot[2] : (type.mode === 'water' ? BOAT_ROT_Y : 0) };
     }
@@ -190,7 +210,14 @@ function renderVehicles3D() {
         if (!state.vehicles.some(v => v.id === id)) {
           const old = vehicleMeshes[id];
           const rs = vehicleRideStates.get(old);
-          if (rs && rs.wakeRings) rs.wakeRings.forEach(r => scene.remove(r.mesh));
+          if (rs && rs.wakeRings) {
+            rs.wakeRings.forEach(r => {
+              scene.remove(r.mesh);
+              if (r.mesh.material) r.mesh.material.dispose();
+              if (r.mesh.geometry && r.mesh.geometry !== _wakeRingGeo) r.mesh.geometry.dispose();
+            });
+            rs.wakeRings = null;
+          }
           scene.remove(old);
           delete vehicleMeshes[id];
         }
@@ -360,6 +387,7 @@ function updateVehicles(t) {
 const vehicleRideStates = new WeakMap();
 const HYDRAULIC_PARTS = [['bed', 'rotation', 'z', 0.9], ['boom', 'rotation', 'z', 0.8], ['stick', 'rotation', 'z', 1.0], ['bucket', 'rotation', 'z', 1.6], ['house', 'rotation', 'y', 1.2], ['mast', 'rotation', 'z', 0.5], ['carriage', 'position', 'y', 0.9]];
 let vehicleRideLastNow = 0;
+let _wakeRingGeo = null;
 
 function vehicleRideStateFor(m) {
       let rs = vehicleRideStates.get(m);
@@ -457,9 +485,10 @@ function vehicleRideFrame(now) {
           // Subtle water wake / ripple rings behind the hull when moving
           if (typeof scene !== 'undefined' && scene) {
             if (!rs.wakeRings && riding && moving) {
+              if (!_wakeRingGeo) _wakeRingGeo = new THREE.RingGeometry(0.28, 0.36, 20);
               rs.wakeRings = Array.from({ length: 4 }, () => {
                 const ring = new THREE.Mesh(
-                  new THREE.RingGeometry(0.28, 0.36, 20),
+                  _wakeRingGeo,
                   new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
                 );
                 ring.rotation.x = -Math.PI / 2;
@@ -707,6 +736,8 @@ async function returnVehicleHome(v) {
 
 function scheduleReturnHome(v) {
       if (!v || returningVehicleHome || typeof doWhenFree !== 'function') return;
+      const type = vehicleTypeFor(v.name);
+      if (!type || type.mode === 'water') return;
       const bay = homeBayFor(v);
       if (!bay || Math.hypot(v.x - bay.x, v.z - bay.z) < 2.5) return;
       doWhenFree(() => returnVehicleHome(v), { key: 'return-home-' + v.id, delayMs: 8000 });

@@ -334,11 +334,11 @@ function keloApplyPedals(dt, ctx, legs, toLocal) {
       const p0x = toLocal(peds[0].localToWorld(_ikV.set(-0.04, 0.08, 0)), _ikS).x;
       peds[1].updateMatrixWorld(true);
       const p1x = toLocal(peds[1].localToWorld(_ikV.set(-0.04, 0.08, 0)), _ikS).x;
-      const pair = p0x >= p1x ? { L: peds[0], R: peds[1] } : { L: peds[1], R: peds[0] };
+      const pair = p0x <= p1x ? { L: peds[0], R: peds[1] } : { L: peds[1], R: peds[0] };
       if (peds[2] && Math.abs(peds[2].rotation.z) > 0.04) {
         peds[2].updateMatrixWorld(true);
         const p2x = toLocal(peds[2].localToWorld(_ikV.set(-0.04, 0.08, 0)), _ikS).x;
-        if (p2x >= 0) pair.L = peds[2]; else pair.R = peds[2];
+        if (p2x < 0) pair.L = peds[2]; else pair.R = peds[2];
       }
       const maxR = (KELO_THIGH + KELO_SHIN) * 0.96;
       for (const side of ['L', 'R']) {
@@ -352,7 +352,7 @@ function keloApplyPedals(dt, ctx, legs, toLocal) {
         const kneeX = keloIkSolve(hip.position, n, KELO_THIGH, KELO_SHIN, _ikPole, 1, _ikQt);
         hip.quaternion.copy(_ikQa).slerp(_ikQt, K.pedalW);
         knee.rotation.set(knee.rotation.x + (kneeX - knee.rotation.x) * K.pedalW, knee.rotation.y, knee.rotation.z);
-        _ikEu.set(ped.rotation.z * 0.8 * K.pedalW, 0, 0);
+        _ikEu.set(-ped.rotation.z * 0.8 * K.pedalW, 0, 0);
         _ikQs.setFromEuler(_ikEu);
         const want = _ikQs.multiply(animFoot);
         _ikQk.copy(hip.quaternion).multiply(knee.quaternion).invert();

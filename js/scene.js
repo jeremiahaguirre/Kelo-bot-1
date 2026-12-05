@@ -249,8 +249,18 @@ function initDiorama3D() {
         if (typeof resizePostProcessing === 'function') resizePostProcessing();
       });
 
-      animateDiorama();
+      // The world's shaders compile before the first frame; where the GPU driver compiles in parallel
+      // (KHR_parallel_shader_compile) that no longer blocks the page. At most 6 s, then the loop starts anyway.
+      let loopStarted = false;
+      const startLoop = () => { if (loopStarted) return; loopStarted = true; keloShaderWarmup.ms = Math.round(performance.now() - keloShaderWarmup.t0); animateDiorama(); };
+      try {
+        keloShaderWarmup.t0 = performance.now();
+        keloShaderWarmup.parallel = Boolean(renderer.extensions && renderer.extensions.has('KHR_parallel_shader_compile'));
+        if (typeof renderer.compileAsync === 'function') { renderer.compileAsync(scene, camera).then(startLoop, startLoop); setTimeout(startLoop, 6000); }
+        else startLoop();
+      } catch (e) { startLoop(); }
     }
+const keloShaderWarmup = { t0: 0, ms: null, parallel: null };
 
 // The 3D view fades in once its first frames are drawn and the ground textures are in (at most a
 // few seconds), instead of popping in half-built over the dark page
@@ -928,6 +938,7 @@ function buildOuterLands3D() {
         }
         buildDistantForest(spots);
         buildMeadowTrees3D();   // (map 2026: broadleaf clumps on the open meadows, js/siteterrain.js)
+        if (typeof buildMeadowLife3D === 'function') buildMeadowLife3D();   // (shrubs, rocks, pastures, footpaths: js/meadowlife.js)
         return;
       }
       const pineMat = new THREE.MeshStandardMaterial({ color: 0x1f9a4b, roughness: 0.75 });
@@ -999,6 +1010,7 @@ function rangeSteps(a, b, step) {
 // The Workshop's pass over the range and its north yard: 1.5-unit cells (the island's own are 0.6),
 // so the cut slopes and the yard's edges look as they walk (getAnalyticalGroundHeight)
 let northPatchMesh = null;
+const northWorn = new THREE.Color(0x8a8070);
 function buildNorthPatch3D(material) {
       const P = NORTH_PATCH;
       northPatchMesh = groundGridMesh(rangeSteps(P.minX, P.maxX, P.cell), rangeSteps(P.minZ, P.maxZ, P.cell),
@@ -1008,6 +1020,12 @@ function buildNorthPatch3D(material) {
           outerLandColour(c, x, y, z);
           if (keloRoadColour(c, x, z)) return c;
           if (typeof inWorkshopSite === 'function' && inWorkshopSite(x, z) && y < 0.6) c.setHex(0x8a8070);
+          // (the worn ground feathers out into the grass, a ragged edge rather than a ruler line)
+          else if (typeof inWorkshopSite === 'function' && y < 1.2 && inWorkshopSite(x, z, -7)) {
+            const rag = 0.5 + 0.5 * Math.sin(x * 0.9 + z * 0.4) * Math.cos(z * 0.7 - x * 0.3);
+            const k = inWorkshopSite(x, z, -2.5) ? 0.7 : inWorkshopSite(x, z, -4.5) ? 0.45 : 0.2;
+            c.lerp(northWorn, Math.min(0.85, k * (0.6 + 0.8 * rag)));
+          }
           else if (y > 1.2 && typeof inWorkshopSite === 'function' && inWorkshopSite(x, z, -14)) c.lerp(outerRock, 0.6);
           return c;
         }, material);

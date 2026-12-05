@@ -110,12 +110,12 @@ buildBatchPlantModel = function () {
       // cladding on the upper tower (blue sheeting), open at the deck
       k.box(M.frame, tx1 - tx0, 13 * PU - 9.6 * PU, 0.1, 0, (9.6 * PU + 13 * PU) / 2, tz0 - 0.05, 'Tower cladding');
       k.box(M.frame, 0.1, 13 * PU - 9.6 * PU, tz1 - tz0, tx1 + 0.05, (9.6 * PU + 13 * PU) / 2, L, 'Tower cladding');
-      // a stair tower up the east side: flights and landings
+      // a stair tower at the north-east corner, clear of the load lane (trucks drive on east under the tower)
       for (let i = 0; i < 4; i++) {
-        const y0 = i * deck / 4 * 2.4 / 2.4, y1 = y0 + deck / 4;
-        k.beam(M.frameDark, [tx1 + 1.6, y0, tz0 + (i % 2 ? 4 : 0.6)], [tx1 + 1.6, y1, tz0 + (i % 2 ? 0.6 : 4)], 1.4, 'Stair flight');
+        const y0 = i * deck / 4, y1 = y0 + deck / 4;
+        k.beam(M.frameDark, [tx1 + 1.6, y0, tz0 - (i % 2 ? 4 : 0.6)], [tx1 + 1.6, y1, tz0 - (i % 2 ? 0.6 : 4)], 1.4, 'Stair flight');
       }
-      plantSolid('batch', { x: tx1 + 1.6, z: tz0 + 2.3, w: 1.8, d: 4.4, h: deck, label: 'Stair tower' });
+      plantSolid('batch', { x: tx1 + 1.6, z: tz0 - 2.3, w: 1.8, d: 4.4, h: deck, label: 'Stair tower' });
       plantSolid('batch', { x: 0, z: L, w: tx1 - tx0, d: tz1 - tz0, h: 14 * PU, y0: deck - 0.4, color: 0x1d4ed8, label: 'Mixer tower' });
       // 2. Twin-shaft mixer (3 m³) on the deck, the discharge gate and the loading chute over the truck
       const mixer = plantTwinShaft(4.2, 2.4, 1.8, 'Twin-shaft mixer (3 m³)', M.grey);
@@ -484,4 +484,26 @@ function plantSiteMoveTrucks() {
         const slots = type && typeof parkingSlotsFor === 'function' ? parkingSlotsFor(type, v.name) : null;
         if (slots && slots.length) [v.x, v.z] = slots[0];
       });
+    }
+
+// --- The one-way truck loop in his driving ---------------------------------------------------------
+// A road vehicle going into, out of or about the plant site follows the loop (SITE.plants.loop): in at
+// the gate, north up the queue lane, east along the load lane; out by the east leg to the exit. The
+// waypoints are driven in order before the final spot (one hook in js/vehicles.js driveVehicle).
+function plantLoopWaypoints(v, type, from, to) {
+      if (!type || type.mode === 'air' || type.mode === 'water' || !from || !to) return [];
+      const P = SITE.plants, L = P.loop, lz = P.laneZ;
+      const inside = p => siteInBox(P, p.x, p.z, 2);
+      const G = { x: L[0][0], z: L[0][1] }, Q0 = { x: L[1][0], z: L[1][1] }, Q1 = { x: L[2][0], z: L[2][1] };
+      const E1 = { x: L[3][0], z: L[3][1] }, E0 = { x: L[4][0], z: L[4][1] }, X = { x: 298, z: L[4][1] };
+      const onLane = x => ({ x: Math.max(Q1.x, Math.min(E1.x, x)), z: lz });
+      const a = inside(from), b = inside(to);
+      if (!a && b) return [G, Q0, Q1, onLane(to.x)];
+      if (a && !b) return [onLane(from.x), E1, E0, X];
+      if (a && b) {
+        // forward along the load lane is fine; anything else goes round the loop again
+        if (to.x >= from.x - 3) return [onLane(from.x), onLane(to.x)];
+        return [onLane(from.x), E1, E0, Q0, Q1, onLane(to.x)];
+      }
+      return [];
     }

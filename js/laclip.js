@@ -86,7 +86,13 @@ function laClipClose() {
       if (!C) return;
       cancelAnimationFrame(C.raf);
       // everything the clip built goes again
-      C.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && !Object.values(laMaterials()).includes(o.material)) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+      const sharedMats = new Set(Object.values(laMaterials()));
+      const mats = new Set();
+      C.scene.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m && !sharedMats.has(m)) mats.add(m); });
+      });
+      mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
       if (C.fig && typeof disposeKeloFigure === 'function') try { disposeKeloFigure(C.fig); } catch (e) {}
       C.rt.dispose();
       laClip.open = null;

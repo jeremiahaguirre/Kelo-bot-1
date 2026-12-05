@@ -153,27 +153,38 @@ function laRelease(at) {
       indoorTrip.door = null;
       if (at) { state.botPos = { x: at.x, z: at.z }; state.targetPos = { x: at.x, z: at.z }; }
     }
-function laWalk(points, speed = LA_WALK) {
-      return tripWalk(points.map(p => ({ x: p.x, y: p.y !== undefined ? p.y : indoorTrip.pos.y, z: p.z })), speed);
+async function laWalk(points, speed = LA_WALK) {
+      if (laTrip.abort) throw new Error('aborted');
+      await tripWalk(points.map(p => ({ x: p.x, y: p.y !== undefined ? p.y : indoorTrip.pos.y, z: p.z })), speed);
+      if (laTrip.abort) throw new Error('aborted');
     }
 function laFace(yaw) { indoorTrip.rotY = yaw; }
-const laWait = ms => new Promise(r => setTimeout(r, ms * LA_TIME_SCALE));
+async function laWait(ms) {
+      if (laTrip.abort) throw new Error('aborted');
+      await new Promise(r => setTimeout(r, ms * LA_TIME_SCALE));
+      if (laTrip.abort) throw new Error('aborted');
+    }
 // Run fn(k) every frame for ms (k 0..1 by the clock); keeps going in a hidden tab
-function laTween(ms, fn) {
-      return typeof keloTween === 'function' ? keloTween(ms, k => fn(k)) : new Promise(r => { fn(1); r(); });
+async function laTween(ms, fn) {
+      if (laTrip.abort) throw new Error('aborted');
+      if (typeof keloTween === 'function') await keloTween(ms, k => fn(k));
+      else fn(1);
+      if (laTrip.abort) throw new Error('aborted');
     }
 
 // --- Riding: the train moves and he moves with it (in the frame that draws them) ----------------------
 // The train's front goes from s0 to s1 along path over ms. profile: 'stop' eases out (arriving),
 // 'go' eases in (departing), 'both' (a whole run). onFrame(k, s) runs each frame after it moves.
-function laRun(path, s0, s1, ms, profile = 'both', onFrame = null) {
+async function laRun(path, s0, s1, ms, profile = 'both', onFrame = null) {
+      if (laTrip.abort) throw new Error('aborted');
       const ease = profile === 'stop' ? (t => 1 - Math.pow(1 - t, 2.2)) : profile === 'go' ? (t => Math.pow(t, 1.9)) : (t => tripRideEase(t));
-      return tripRide(ms * LA_TIME_SCALE, (e, t) => {
+      await tripRide(ms * LA_TIME_SCALE, (e, t) => {
         const s = s0 + (s1 - s0) * ease(t);
         laTrainPlace(laTrip.train, path, s);
         laSeatFollow();
         if (onFrame) try { onFrame(t, s); } catch (err) {}
       });
+      if (laTrip.abort) throw new Error('aborted');
     }
 // Seated: his place follows his seat in the moving car
 function laSeatFollow() {
@@ -617,6 +628,7 @@ async function laArriveLA(W) {
 async function laTripReturn() {
       if (laTrip.phase !== 'la' || laTrip.busy || !laWorld) return false;
       laTrip.busy = true;
+      laTrip.abort = false;
       try {
         laSetPhase('leaving-la');
         if (typeof laLifeStop === 'function') await laLifeStop();
@@ -733,6 +745,7 @@ function laTripAbortHome(quiet) {
       laTrip.seat = null;
       laTrip.cam = null;
       laTrip.room = null;
+      laTrip.shot = null;
       laFade(false, '');
       laUnpackBag();
       if (laTrip.train) { laDisposeTrain(laTrip.train); laTrip.train = null; }

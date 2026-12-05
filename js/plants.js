@@ -1275,6 +1275,7 @@ async function noticeNewPlaces() {
       const todo = placesToNotice();
       if (Date.now() < noticeNextAt) return false;
       if (!todo.length || state.isBusy || state.isBuilding || state.isCollectingMail || state.isPracticing || state.isSleeping) return false;
+      if (typeof hasQueuedFreeJob === 'function' && hasQueuedFreeJob()) return false;
       state.isBusy = true;
       try {
         // (a trip away, e.g. the LA train, ends the walk: he is not here to find anything; tried again later)

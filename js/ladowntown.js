@@ -36,7 +36,7 @@ function laTower(g, W, x0, x1, z0, z1, h, tint) {
       laBox(g, w + 0.6, 1.2, d + 0.6, laMaterials().concreteDark, (x0 + x1) / 2, h + 0.6, (z0 + z1) / 2);
       laBox(g, w * 0.5, 3.0, d * 0.5, laMaterials().steel, (x0 + x1) / 2, h + 2.7, (z0 + z1) / 2);
       // a stone base with the lobby
-      laBox(g, w + 0.4, 5.0, d + 0.4, new THREE.MeshStandardMaterial({ color: 0xcfc8bb, roughness: 0.8 }), (x0 + x1) / 2, 2.5, (z0 + z1) / 2);
+      laBox(g, w + 0.4, 7.5, d + 0.4, new THREE.MeshStandardMaterial({ color: 0xcfc8bb, roughness: 0.8 }), (x0 + x1) / 2, 3.75, (z0 + z1) / 2);
       return t;
     }
 
@@ -60,13 +60,13 @@ function laBuildDowntown(W) {
       g.add(jets);
       W.ticks.push(t => jetList.forEach((j, i) => { j.scale.y = (i ? 2.2 : 5.5) * (0.8 + 0.2 * Math.sin(t * 3 + i)); }));
       // planters with trees and benches round the plaza
-      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = fc.x + Math.cos(a) * 15, z = fc.z + Math.sin(a) * 15; laBox(g, 3.2, 0.7, 3.2, hedge, x, 0.35, z); laCyl(g, 0.15, 0.2, 2.5, new THREE.MeshStandardMaterial({ color: 0x6b4f3a }), x, 1.9, z, 6); const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(1.8, 0), new THREE.MeshStandardMaterial({ color: 0x5b8a3c, roughness: 1, flatShading: true })); cr.position.set(x, 4.0, z); cr.castShadow = true; g.add(cr); laBox(g, 2.4, 0.5, 0.7, M.boardwalk, x + Math.cos(a) * -2.6, 0.45, z + Math.sin(a) * -2.6, { ry: -a + Math.PI / 2 }); }
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = fc.x + Math.cos(a) * 25, z = fc.z + Math.sin(a) * 25; laBox(g, 4.5, 0.8, 4.5, hedge, x, 0.4, z); laCyl(g, 0.25, 0.32, 4.0, new THREE.MeshStandardMaterial({ color: 0x6b4f3a }), x, 2.8, z, 6); const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(2.8, 0), new THREE.MeshStandardMaterial({ color: 0x5b8a3c, roughness: 1, flatShading: true })); cr.position.set(x, 6.2, z); cr.castShadow = true; g.add(cr); laBox(g, 2.4, 0.5, 0.7, M.boardwalk, x + Math.cos(a) * -3.3, 0.45, z + Math.sin(a) * -3.3, { ry: -a + Math.PI / 2 }); }
       // sky bridges between the towers (C-102: the long bridge from tower B down to tower D and across)
       const tb = laLot('towerB'), td = laLot('towerD'), tc = laLot('towerC');
-      laBox(g, 3, 2.6, td.z0 - tb.z1, M.glass, tb.cx, 18, (tb.z1 + td.z0) / 2, { shadow: false });
-      laBox(g, 3.2, 0.4, td.z0 - tb.z1, M.steel, tb.cx, 16.6, (tb.z1 + td.z0) / 2);
-      laBox(g, td.x0 - tc.x1, 2.6, 3, M.glass, (tc.x1 + td.x0) / 2, 14, td.cz + 2, { shadow: false });
-      laBox(g, td.x0 - tc.x1, 0.4, 3.2, M.steel, (tc.x1 + td.x0) / 2, 12.6, td.cz + 2);
+      laBox(g, 4.2, 4.0, td.z0 - tb.z1, M.glass, tb.cx, 26, (tb.z1 + td.z0) / 2, { shadow: false });
+      laBox(g, 4.4, 0.4, td.z0 - tb.z1, M.steel, tb.cx, 23.8, (tb.z1 + td.z0) / 2);
+      laBox(g, td.x0 - tc.x1, 4.0, 4.2, M.glass, (tc.x1 + td.x0) / 2, 22, td.cz + 2, { shadow: false });
+      laBox(g, td.x0 - tc.x1, 0.4, 4.4, M.steel, (tc.x1 + td.x0) / 2, 19.8, td.cz + 2);
       // south block: plaza, office/retail tower, the banks, the cafe with its patio
       const Sb = { x0: S(1250, 0).x, x1: S(1590, 0).x, z0: S(0, 880).z, z1: S(0, 1170).z };
       laBox(g, Sb.x1 - Sb.x0, 0.12, Sb.z1 - Sb.z0, pave, (Sb.x0 + Sb.x1) / 2, 0.06, (Sb.z0 + Sb.z1) / 2, { shadow: false });
@@ -74,13 +74,13 @@ function laBuildDowntown(W) {
       const bankA = laBuildBank(g, W, laLot('bankNorth'), true), bankB = laBuildBank(g, W, laLot('bankSouth'), false);
       W.done.bankNorth = W.done.bankSouth = true;
       const sc = S(1430, 1040);
-      laCyl(g, 4.5, 4.5, 0.5, hedge, sc.x, 0.25, sc.z, 20);
+      laCyl(g, 7.5, 7.5, 0.5, hedge, sc.x, 0.25, sc.z, 24);
       laMergeStatic(g);
       W.group.add(g);
       W.bank = bankB;
       laBuildCafe(W);
       laBuildStationSurrounds(W);
-      laPlace(W, 'plaza', 'the downtown plaza', { x: fc.x - 16, z: fc.z + 12, y: 0.12 });
+      laPlace(W, 'plaza', 'the downtown plaza', { x: fc.x - 26, z: fc.z + 20, y: 0.12 });
       laPlace(W, 'bank', 'the bank', { x: bankB.door.x, z: bankB.door.z, y: LA_CURB });
     }
 
@@ -136,27 +136,27 @@ function laBuildStationSurrounds(W) {
       const M = laMaterials(), g = new THREE.Group(), S = laSheet;
       g.name = 'la-station-surrounds';
       const gl = laLot('stationGarageN'), lv = 4;
-      for (let i = 0; i < lv; i++) { laBox(g, gl.w - 1, 0.4, gl.d - 1, M.concrete, gl.cx, i * 3.2 + 0.2, gl.cz); }
-      for (let x = gl.x0 + 1; x <= gl.x1 - 1; x += (gl.w - 2) / 2) for (let z = gl.z0 + 1; z <= gl.z1 - 1; z += 8) laBox(g, 0.6, lv * 3.2, 0.6, M.concreteDark, x, lv * 1.6, z);
-      [1, 2, 3].forEach(i => laBox(g, gl.w - 1, 0.9, 0.25, M.concreteDark, gl.cx, i * 3.2 + 0.85, gl.z0 + 0.5));
-      const ps = laSignPlane('STATION PARKING', 6, 0.8, { bg: '#1e3a5f' }); ps.position.set(gl.cx, 8.6, gl.z1 + 0.1); g.add(ps);
+      for (let i = 0; i < lv; i++) { laBox(g, gl.w - 1, 0.4, gl.d - 1, M.concrete, gl.cx, i * 4.4 + 0.2, gl.cz); }
+      for (let x = gl.x0 + 1; x <= gl.x1 - 1; x += (gl.w - 2) / 2) for (let z = gl.z0 + 1; z <= gl.z1 - 1; z += 8) laBox(g, 0.6, lv * 4.4, 0.6, M.concreteDark, x, lv * 2.2, z);
+      [1, 2, 3].forEach(i => laBox(g, gl.w - 1, 0.9, 0.25, M.concreteDark, gl.cx, i * 4.4 + 0.85, gl.z0 + 0.5));
+      const ps = laSignPlane('STATION PARKING', 6, 0.8, { bg: '#1e3a5f' }); ps.position.set(gl.cx, 11.0, gl.z1 + 0.1); g.add(ps);
       W.done.stationGarageN = true;
       // the pedestrian bridge: from the downtown south block over Station Street to the hall's upper level
       const by = S(0, 1015).z, bx0 = S(1590, 0).x, bx1 = S(1668, 0).x;
-      laBox(g, bx1 - bx0, 0.4, 3.2, M.steel, (bx0 + bx1) / 2, 7.2, by);
-      laBox(g, bx1 - bx0, 2.4, 0.1, M.glass, (bx0 + bx1) / 2, 8.6, by - 1.55, { shadow: false });
-      laBox(g, bx1 - bx0, 2.4, 0.1, M.glass, (bx0 + bx1) / 2, 8.6, by + 1.55, { shadow: false });
-      laBox(g, bx1 - bx0, 0.2, 3.4, M.canopy, (bx0 + bx1) / 2, 9.9, by);
+      laBox(g, bx1 - bx0, 0.4, 4.2, M.steel, (bx0 + bx1) / 2, 7.2, by);
+      laBox(g, bx1 - bx0, 4.0, 0.1, M.glass, (bx0 + bx1) / 2, 9.4, by - 2.05, { shadow: false });
+      laBox(g, bx1 - bx0, 4.0, 0.1, M.glass, (bx0 + bx1) / 2, 9.4, by + 2.05, { shadow: false });
+      laBox(g, bx1 - bx0, 0.2, 4.4, M.canopy, (bx0 + bx1) / 2, 11.5, by);
       [bx0 + 1, bx1 - 1].forEach(x => laBox(g, 0.6, 7.2, 0.6, M.steel, x, 3.6, by));
       // bus and taxi turnaround (an oval drive with a shelter), south of the hall
       const tc = S(1705, 1140);
-      const oval = new THREE.Mesh(new THREE.RingGeometry(3.5, 7.5, 32).rotateX(-Math.PI / 2), M.asphalt);
-      oval.scale.set(1, 1, 0.55); oval.position.set(tc.x, 0.08, tc.z); oval.receiveShadow = true; g.add(oval);
-      laBox(g, 4.0, 0.15, 1.6, M.concrete, tc.x, 0.1, tc.z, { shadow: false });
-      laBox(g, 4.4, 0.15, 1.8, M.canopy, tc.x, 2.8, tc.z); [-1.8, 1.8].forEach(x => laBox(g, 0.12, 2.7, 0.12, M.steel, tc.x + x, 1.4, tc.z - 0.7));
+      const oval = new THREE.Mesh(new THREE.RingGeometry(7.0, 14.0, 32).rotateX(-Math.PI / 2), M.asphalt);
+      oval.scale.set(1, 1, 0.6); oval.position.set(tc.x, 0.08, tc.z); oval.receiveShadow = true; g.add(oval);
+      laBox(g, 6.0, 0.15, 2.4, M.concrete, tc.x, 0.1, tc.z, { shadow: false });
+      laBox(g, 6.4, 0.15, 2.6, M.canopy, tc.x, 3.6, tc.z); [-2.6, 2.6].forEach(x => laBox(g, 0.14, 3.5, 0.14, M.steel, tc.x + x, 1.8, tc.z - 1.0));
       const bus = new THREE.Group(); laBox(bus, 11, 3.0, 2.6, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }), 0, 1.9, 0); laBox(bus, 10.4, 1.0, 2.66, M.glass, 0, 2.5, 0, { shadow: false }); laBox(bus, 11.1, 0.4, 2.7, new THREE.MeshStandardMaterial({ color: 0x1d4ed8 }), 0, 1.0, 0);
       [-3.5, 3.5].forEach(x => laCyl(bus, 0.55, 0.55, 2.7, M.dark, x, 0.55, 0, 12, { rx: Math.PI / 2 }));
-      bus.position.set(tc.x - 1, 0.05, tc.z - 3.6); g.add(bus);
+      bus.position.set(tc.x - 1, 0.05, tc.z - 6.0); g.add(bus);
       [[-6, 1.5, 1.2], [5.5, 2.8, 0.3], [4.0, -3.2, -0.5]].forEach(([dx, dz, r]) => { const t = laCarModel(0xfacc15); t.scale.setScalar(0.8); t.position.set(tc.x + dx, 0.05, tc.z + dz); t.rotation.y = r; g.add(t); });
       laMergeStatic(g);
       W.group.add(g);
@@ -170,34 +170,34 @@ function laBuildPark(W) {
       const turf = new THREE.MeshStandardMaterial({ color: 0x79a84e, roughness: 1 }), path = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.9 }), sandP = new THREE.MeshStandardMaterial({ color: 0xe2c9a0, roughness: 1 });
       laBox(g, L.w, 0.14, d, turf, L.cx, 0.07, cz, { shadow: false });
       // meandering paths (gentle curves as short straight pieces)
-      const curve = (pts, w = 2.2) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(L.x0 + x, 0.16, L.z0 + z))); const P = c.getSpacedPoints(40); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b.x - a.x, b.z - a.z) + 0.2; laBox(g, l, 0.04, w, path, (a.x + b.x) / 2, 0.16, (a.z + b.z) / 2, { ry: Math.atan2(-(b.z - a.z), b.x - a.x), shadow: false }); } };
-      curve([[2, 4], [20, 14], [45, 10], [70, 18], [96, 8], [115, 4]]);
-      curve([[8, 50], [24, 34], [38, 28], [60, 36], [82, 30], [98, 44], [112, 50]]);
-      curve([[45, 10], [44, 24], [38, 28]], 1.8);
+      const curve = (pts, w = 3.2) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(L.x0 + x, 0.16, L.z0 + z))); const P = c.getSpacedPoints(40); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b.x - a.x, b.z - a.z) + 0.2; laBox(g, l, 0.04, w, path, (a.x + b.x) / 2, 0.16, (a.z + b.z) / 2, { ry: Math.atan2(-(b.z - a.z), b.x - a.x), shadow: false }); } };
+      curve([[4, 8], [38, 26], [86, 18], [134, 34], [182, 14], [212, 8]]);
+      curve([[14, 92], [44, 64], [72, 52], [114, 68], [156, 56], [186, 82], [210, 92]]);
+      curve([[86, 18], [84, 44], [72, 52]], 2.6);
       // the playground (west): soft sand surface, a climbing frame, slide, swings
-      laBox(g, 22, 0.05, 16, sandP, L.x0 + 13, 0.18, L.z0 + 12, { shadow: false });
+      laBox(g, 34, 0.05, 26, sandP, L.x0 + 22, 0.18, L.z0 + 20, { shadow: false });
       const play = [0xef4444, 0x3b82f6, 0xfacc15];
-      laBox(g, 4, 0.3, 4, new THREE.MeshStandardMaterial({ color: play[1] }), L.x0 + 10, 2.4, L.z0 + 10);
-      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => laCyl(g, 0.12, 0.12, 4.6, new THREE.MeshStandardMaterial({ color: play[0] }), L.x0 + 10 + a * 1.9, 2.3, L.z0 + 10 + b * 1.9, 8));
-      laBox(g, 1.2, 0.15, 5, new THREE.MeshStandardMaterial({ color: play[2] }), L.x0 + 10, 1.25, L.z0 + 14.0, { rx: 0.45 });
-      laBox(g, 6, 0.15, 0.15, M.steel, L.x0 + 18, 3.2, L.z0 + 8); [-3, 3].forEach(x => laBox(g, 0.15, 3.2, 0.15, M.steel, L.x0 + 18 + x, 1.6, L.z0 + 8));
-      [-1.5, 1.5].forEach(x => { laBox(g, 0.04, 2.0, 0.04, M.steel, L.x0 + 18 + x, 2.2, L.z0 + 8); laBox(g, 0.7, 0.08, 0.3, M.dark, L.x0 + 18 + x, 1.15, L.z0 + 8); });
+      laBox(g, 4, 0.3, 4, new THREE.MeshStandardMaterial({ color: play[1] }), L.x0 + 16, 2.4, L.z0 + 16);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => laCyl(g, 0.12, 0.12, 4.6, new THREE.MeshStandardMaterial({ color: play[0] }), L.x0 + 16 + a * 1.9, 2.3, L.z0 + 16 + b * 1.9, 8));
+      laBox(g, 1.2, 0.15, 5, new THREE.MeshStandardMaterial({ color: play[2] }), L.x0 + 16, 1.25, L.z0 + 20.0, { rx: 0.45 });
+      laBox(g, 6, 0.15, 0.15, M.steel, L.x0 + 28, 3.2, L.z0 + 15); [-3, 3].forEach(x => laBox(g, 0.15, 3.2, 0.15, M.steel, L.x0 + 28 + x, 1.6, L.z0 + 15));
+      [-1.5, 1.5].forEach(x => { laBox(g, 0.04, 2.0, 0.04, M.steel, L.x0 + 28 + x, 2.2, L.z0 + 15); laBox(g, 0.7, 0.08, 0.3, M.dark, L.x0 + 28 + x, 1.15, L.z0 + 15); });
       // the performance circle with terraced seating (south-west of the lawn)
-      const pc = { x: L.x0 + 42, z: L.z0 + 38 };
-      laCyl(g, 6.5, 6.5, 0.25, new THREE.MeshStandardMaterial({ color: 0xbfb6a8, roughness: 0.8 }), pc.x, 0.2, pc.z, 32);
-      for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.RingGeometry(7.5 + i * 1.6, 8.9 + i * 1.6, 32, 1, Math.PI * 0.95, Math.PI * 1.1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.8, side: THREE.DoubleSide })); ring.position.set(pc.x, 0.45 + i * 0.45, pc.z); g.add(ring); }
+      const pc = { x: L.x0 + 84, z: L.z0 + 72 };
+      laCyl(g, 9.0, 9.0, 0.25, new THREE.MeshStandardMaterial({ color: 0xbfb6a8, roughness: 0.8 }), pc.x, 0.2, pc.z, 32);
+      for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.RingGeometry(10.5 + i * 2.1, 12.3 + i * 2.1, 32, 1, Math.PI * 0.95, Math.PI * 1.1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.8, side: THREE.DoubleSide })); ring.position.set(pc.x, 0.45 + i * 0.45, pc.z); g.add(ring); }
       // trees on the lawn
       const treeMat = new THREE.MeshStandardMaterial({ color: 0x4e7d35, roughness: 1, flatShading: true }), trunk = new THREE.MeshStandardMaterial({ color: 0x6b4f3a });
-      [[30, 20], [34, 24], [62, 14], [66, 18], [88, 22], [24, 44], [70, 44], [104, 30], [6, 30]].forEach(([x, z], i) => { laCyl(g, 0.25, 0.35, 3, trunk, L.x0 + x, 1.5, L.z0 + z, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(2.4 + (i % 3) * 0.4, 0), treeMat); c.position.set(L.x0 + x, 4.4, L.z0 + z); c.castShadow = true; g.add(c); });
+      [[58, 38], [66, 46], [120, 26], [128, 34], [170, 42], [46, 84], [136, 84], [166, 58], [12, 58]].forEach(([x, z], i) => { laCyl(g, 0.25, 0.35, 3, trunk, L.x0 + x, 1.5, L.z0 + z, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(2.4 + (i % 3) * 0.4, 0), treeMat); c.position.set(L.x0 + x, 4.4, L.z0 + z); c.castShadow = true; g.add(c); });
       // comfort station (north-east)
-      laBox(g, 9, 3.2, 5, new THREE.MeshStandardMaterial({ color: 0xd6b48c, roughness: 0.8 }), L.x0 + 100, 1.6, L.z0 + 5);
-      laBox(g, 9.6, 0.3, 5.6, M.canopy, L.x0 + 100, 3.35, L.z0 + 5);
+      laBox(g, 12, 4.2, 7, new THREE.MeshStandardMaterial({ color: 0xd6b48c, roughness: 0.8 }), L.x0 + 190, 2.1, L.z0 + 10);
+      laBox(g, 12.6, 0.3, 7.6, M.canopy, L.x0 + 190, 4.35, L.z0 + 10);
       // the food truck plaza (east, next to Pacific Motors): paved, three trucks, picnic tables
-      laBox(g, 22, 0.05, 26, path, L.x0 + 104, 0.19, L.z0 + 32, { shadow: false });
+      laBox(g, 34, 0.05, 42, path, L.x0 + 190, 0.19, L.z0 + 62, { shadow: false });
       const trucks = [[0xf97316, 'TACOS'], [0x22c55e, 'GREENS'], [0xec4899, 'CREPES']];
       W.parkTrucks = [];
       trucks.forEach(([c, n], i) => {
-        const x = L.x0 + 112, z = L.z0 + 22 + i * 8, t = new THREE.Group();
+        const x = L.x0 + 202, z = L.z0 + 46 + i * 12, t = new THREE.Group();
         laBox(t, 6, 3.2, 2.6, new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }), 0, 2.0, 0); laBox(t, 2, 2.2, 2.5, M.white, 3.8, 1.5, 0);
         laBox(t, 3, 1.1, 0.05, M.dark, -0.5, 2.4, -1.32, { shadow: false });
         [-2, 2.6].forEach(dx => laCyl(t, 0.5, 0.5, 2.7, M.dark, dx, 0.5, 0, 12, { rx: Math.PI / 2 }));
@@ -205,9 +205,9 @@ function laBuildPark(W) {
         t.position.set(x, 0, z); t.rotation.y = Math.PI / 2; g.add(t);
         W.parkTrucks.push({ x: x - 2.6, z, name: n });
       });
-      for (let i = 0; i < 4; i++) { const x = L.x0 + 98 + (i % 2) * 6, z = L.z0 + 40 + Math.floor(i / 2) * 5; laBox(g, 3, 0.1, 1.2, M.boardwalk, x, 1.0, z); [-1, 1].forEach(s2 => laBox(g, 3, 0.08, 0.4, M.boardwalk, x, 0.55, z + s2 * 1.0)); }
+      for (let i = 0; i < 4; i++) { const x = L.x0 + 180 + (i % 2) * 8, z = L.z0 + 72 + Math.floor(i / 2) * 7; laBox(g, 3, 0.1, 1.2, M.boardwalk, x, 1.0, z); [-1, 1].forEach(s2 => laBox(g, 3, 0.08, 0.4, M.boardwalk, x, 0.55, z + s2 * 1.0)); }
       // benches and lamps along the paths
-      for (let i = 0; i < 6; i++) laBox(g, 2.2, 0.5, 0.6, M.boardwalk, L.x0 + 15 + i * 17, 0.4, L.z0 + 31);
+      for (let i = 0; i < 6; i++) laBox(g, 2.2, 0.5, 0.6, M.boardwalk, L.x0 + 25 + i * 32, 0.4, L.z0 + 62);
       laMergeStatic(g);
       W.group.add(g);
       W.done.park = true;
@@ -262,7 +262,7 @@ async function laAtm(W) {
 async function laParkVisit(W) {
       const P = W.park;
       await laGoTo('park', W);
-      await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x - 8.2, z: P.pc.z - 1.0, y: 0.2 }]);
+      await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x - 11.2, z: P.pc.z - 1.0, y: 0.2 }]);
       laFace(Math.PI / 2);
       indoorTrip.pos.y = 0.45 + 0.2 - 0.3;
       indoorTrip.pose = () => keloAction('sitGround');

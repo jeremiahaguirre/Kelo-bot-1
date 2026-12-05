@@ -99,6 +99,18 @@ function keloLocomote(dist, dt, t) {
         m.speed = 0; m.acc = 0;
       }
 
+      // A planned manoeuvre (js/manoeuvre.js: leaving a bay, turning round, backing in): follow its poses exactly
+      if (state.riding && typeof manPose === 'function' && manState.traj) {
+        const P = manPose(dt);
+        if (P) {
+          const x0 = p.x, z0 = p.z;
+          p.x = P.x; p.z = P.z; m.heading = P.h; m.speed = P.v; m.yawRate = 0; m.acc = 0;
+          const mx = p.x - x0, mz = p.z - z0, moved = Math.hypot(mx, mz);
+          m.lastX = p.x; m.lastZ = p.z; m.lastStep = [mx, mz];
+          state.botRotY = m.heading;
+          return [moved > 1e-9 ? mx / moved : Math.sin(m.heading), moved > 1e-9 ? mz / moved : Math.cos(m.heading), moved];
+        }
+      }
       // Which way the path wants him to go: a point a little way along it, so corners are rounded
       const [dx, dz] = nextPathDirection(p.x, p.z, state.targetPos, dt);
       let wantX = dx, wantZ = dz;
@@ -133,6 +145,8 @@ function keloLocomote(dist, dt, t) {
       m.desiredYaw = Math.atan2(wantX, wantZ);
       const err = keloMotionWrap(m.desiredYaw - m.heading);
       m.yawError = err;
+      // Driving rules for a land vehicle (js/driving.js): turning circle, three-point turns, waiting
+      const drv = state.riding && typeof drvStep === 'function' ? drvStep(m, err, p, dist, dt) : null;
 
       // Turning on the spot for a big change of direction (on foot, or a hovering aircraft)
       const canPivot = !gait || gait.pivot;
@@ -140,7 +154,8 @@ function keloLocomote(dist, dt, t) {
       if (m.pivot && Math.abs(err) < KELO_GAIT.resumeAngle) m.pivot = false;
 
       // Turn: the rate eases in and out (no instant snaps), and is capped
-      const maxRate = gait ? gait.turnRate : (m.pivot ? KELO_GAIT.pivotRate : KELO_GAIT.turnRate);
+      let maxRate = gait ? gait.turnRate : (m.pivot ? KELO_GAIT.pivotRate : KELO_GAIT.turnRate);
+      if (drv && drv.rateCap !== undefined) maxRate = Math.min(maxRate, drv.rateCap);
       const wantRate = Math.max(-maxRate, Math.min(maxRate, err * (gait ? 2.5 : 6)));
       const dRate = wantRate - m.yawRate, maxD = KELO_GAIT.turnAccel * (gait ? 0.4 : 1) * dt;
       m.yawRate += Math.max(-maxD, Math.min(maxD, dRate));
@@ -163,6 +178,11 @@ function keloLocomote(dist, dt, t) {
       const stopSpeed = Math.sqrt(2 * decel * 0.8 * brakeDist);
       let want = m.pivot ? 0 : Math.min(cruise * facing * facing, stopSpeed);
       if (!m.pivot && brakeDist > 0) want = Math.max(want, Math.min(0.2, cruise) * facing);  // creep the last bit
+      if (drv) {
+        if (drv.rev) want = Math.min(cruise * 0.35, Math.max(0.3, stopSpeed));
+        else if (drv.creep) want = Math.max(want, Math.min(drv.creep, cruise));
+        if (drv.hold) want = 0;
+      }
       // Build up acceleration gradually (jerk-limited) when speeding up. Braking for the target uses
       // the deceleration that stops him exactly there (v² / 2d), so he never arrives still moving fast.
       let wantAcc = Math.max(-decel, Math.min(accel, (want - m.speed) * 5));
@@ -176,14 +196,17 @@ function keloLocomote(dist, dt, t) {
       if (want === 0 && m.speed < 0.05) { m.speed = 0; m.acc = Math.min(0, m.acc); }
 
       let sx = Math.sin(m.heading), sz = Math.cos(m.heading);
+      if (drv && drv.rev) { sx = -sx; sz = -sz; }
       const step = Math.min(dist, m.speed * dt);
       // Swept: a fast vehicle moves in pieces no longer than KELO_SUBSTEP, each checked against the
       // obstacles, so nothing slips through a thin wall between one step and the next
       const x0 = p.x, z0 = p.z, pieces = Math.max(1, Math.ceil(step / KELO_SUBSTEP)), piece = step / pieces;
       const obstacles = typeof worldObstacles !== 'undefined' ? worldObstacles : [];
+      // (flying: buildings, trees and walls are below him, js/flight.js keeps the height over them)
+      const aloft = typeof flyAloft === 'function' && flyAloft();
       for (let k = 0; k < pieces; k++) {
         // Brushing past something solid: slide along its edge rather than being shoved back out
-        for (const o of obstacles) {
+        if (!aloft) for (const o of obstacles) {
           if (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, state.targetPos)) continue;
           const P = obstacleProbe(o, p.x + sx * piece, p.z + sz * piece);
           if (P.d < KELO_RADIUS + 0.02) {
@@ -191,9 +214,10 @@ function keloLocomote(dist, dt, t) {
             if (inward < 0) { sx -= inward * ux; sz -= inward * uz; const l = Math.hypot(sx, sz) || 1; sx /= l; sz /= l; }
           }
         }
+        if (drv && drvBlockedMove(p, p.x + sx * piece, p.z + sz * piece, sx, sz)) { m.speed = 0; m.acc = 0; break; }
         p.x += sx * piece;
         p.z += sz * piece;
-        pushOutOfObstacles(p, state.targetPos);
+        if (!aloft) pushOutOfObstacles(p, state.targetPos);
       }
       const mx = p.x - x0, mz = p.z - z0, moved = Math.hypot(mx, mz);
       if (moved > 1e-9) { sx = mx / moved; sz = mz / moved; }

@@ -79,3 +79,21 @@ Token sizes before and after, and the test results, are in `REPORT.md` on the `q
 - **Long goals** (`js/goals.js`, `js/goaltemplates.js`, see [GOALS.md](GOALS.md)): multi-day goals (stages and tasks) with blockers, progress and resume after reloads. The AI sees them and may take one up with `"newGoal"`.
 - **Learning from results** (`js/outcomes.js`): outcomes of every activity, which change what he picks and how he retries. They show in his diary and in the prompt ("What you learned from how things went").
 - **No-key brain** (`js/procbrain.js`): the same goals, ranking and learning. Its free decisions fit the moment, and its diary lines are composed and checked against recent ones.
+
+
+## Persistent inner life (branch `agent/inner-life`)
+
+The API-backed mind has an additional persistent character model in `js/innerlife.js`. It is separate from the existing vitals and does not claim to establish consciousness.
+
+- **Identity and values:** stable identity, essence and core values; model updates cannot rewrite these.
+- **Personality:** eight bounded tendencies (curiosity, playfulness, kindness, independence, patience, courage, creativity and conscientiousness). API updates are capped at 0.25 points per decision so personality changes remain gradual.
+- **Emotional appraisal:** a named primary state plus intensity, valence, arousal, confidence, curiosity, frustration, connection and motivation. A slow homeostasis function lets intensity/arousal/frustration settle over elapsed time.
+- **Drives:** exploration, mastery, creativity, connection, care and rest. These influence the API model through persistent prompt context.
+- **Relationships:** visitor familiarity, trust, visit counts, recent shared moments and a short note. Respectful refusals are not treated as betrayal.
+- **Autobiography and self-model:** bounded episode and milestone lists, first-person self-narrative, strengths the model believes are demonstrated, evidence-based growth areas and latest reflection. Real activity outcomes from `js/outcomes.js` feed the event record.
+- **Model integration:** `callLLMJSON` appends a compact inner-life context when an API key is configured and offline mode is not selected. The autonomous decision schema accepts a small, validated `innerLifeUpdate`; values are clamped, trait/drive deltas are rate-limited, and this data cannot issue game actions.
+- **Dashboard:** the Brain tab displays emotional appraisal, traits, drives, self-understanding, reflection, relationships and milestones only after an API provider has successfully answered during the current session.
+
+**Offline compatibility is a hard boundary.** `js/procbrain.js` and its decision rules are unchanged. The inner-life functions are inert when no API provider is successfully active or when `state.aiOffline` is true. A decision is marked API-backed only by `generateLLMDecision` after `callLLMJSON` returns a valid, key-safe object. The added hooks in shared code are guarded and do not change no-key behavior.
+
+Current code on the branch is implemented but still requires browser/save-migration testing, build verification and the standard regression suite before it can be considered complete.

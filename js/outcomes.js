@@ -144,6 +144,9 @@ function outcomeRecord(snap, result, error = null, extra = {}) {
       };
       if (why) rec.why = why.slice(0, 120);
       if (fix) rec.fix = fix.slice(0, 140);
+      // Actual outcomes can shape the API-backed character model; this is a no-op in offline mode.
+      if (ok === true && typeof innerLifeRecordExperience === 'function') innerLifeRecordExperience('achievement', 'I completed ' + outcomeLabel(key) + ' successfully.');
+      else if (ok === false && typeof innerLifeRecordExperience === 'function') innerLifeRecordExperience('setback', outcomeLabel(key) + ' did not work out: ' + (rec.why || reason), { weight: 'high' });
       o.log.unshift(rec);
       if (o.log.length > OUTCOME_MAX_LOG) o.log.length = OUTCOME_MAX_LOG;
       // Per-activity tallies (a "did not start" counts as neither)

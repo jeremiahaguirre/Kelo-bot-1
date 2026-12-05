@@ -95,6 +95,8 @@ function siteLandColour(c, x, y, z) {
       const wobble = Math.sin(x * 0.9) * Math.cos(z * 0.7) * 0.5 + Math.sin(x * 0.23 + z * 0.31) * 0.5;
       const dry = Math.max(0, Math.sin(x * 0.13 - z * 0.21) * Math.cos(z * 0.09 + x * 0.05));
       c.copy(siteMeadow).lerp(siteMeadowDeep, Math.max(0, wobble)).lerp(siteDryGrass, dry * 0.55);
+      // wildflower patches and lusher clover on the open meadow (js/meadowlife.js)
+      if (y < 8 && typeof meadowGroundColour === 'function') meadowGroundColour(c, x, z);
       const inForest = SITE.forests.some(f => siteInBox(f, x, z, -4));
       if (inForest || y > 6) c.lerp(siteForest, inForest ? 0.85 : Math.min(0.8, (y - 6) / 14));
       if (y > 30) c.lerp(siteRock, Math.min(1, (y - 30) / 30));

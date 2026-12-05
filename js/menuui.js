@@ -180,6 +180,7 @@ function brainDashSummaryHtml() {
           </div>
         </div>
         ${project}
+        ${typeof innerLifeDashboardHtml === 'function' ? innerLifeDashboardHtml() : ''}
         <div class="brain-stats">
           ${tile('built', built, built === 1 ? 'thing built' : 'things built', '🏗️')}
           ${tile('skills', best ? `Lv ${best.level}` : '0', best ? `best: ${best.label}` : 'skills', '🎓')}
@@ -195,7 +196,7 @@ function renderBrainDashboard(force) {
       const skills = state.skills || {};
       const key = [state.moodEmoji, state.moodTitle, state.currentObsession, (state.inventedCreations || []).length, (state.projects || []).map(p => p.key + p.status).join(),
         Object.values(skills).map(s => s.level).join(), (state.coreMemories || []).length, (state.life || {}).articles, (state.webHistory || []).length,
-        (state.belongings || []).length, (state.toolInventory || []).length, typeof daysAlive === 'function' ? daysAlive() : 0].join('|');
+        (state.belongings || []).length, (state.toolInventory || []).length, state.innerLife && state.innerLife.updatedAt, typeof innerLifeApiAvailable !== 'undefined' && innerLifeApiAvailable, typeof daysAlive === 'function' ? daysAlive() : 0].join('|');
       if (force || brainDash.dirty || key !== brainDash.key) {
         brainDash.key = key;
         perfSetHtml(el, brainDashSummaryHtml());

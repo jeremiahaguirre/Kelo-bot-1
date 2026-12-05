@@ -22,7 +22,9 @@ const LOOK = {
   // (three.js r128's PCF filter spreads its 9 taps by this radius; its 'PCF soft' filter ignores radius)
   shadow: { radius: { high: 2.6, balanced: 2.0, fast: 1 }, hemiFloor: 0.03 },
   // Valley mist: thicker low down. density is per unit of distance; falloff per unit of height above base
-  mist: { base: -0.2, falloff: 0.42, day: 0.0015, dawn: 0.008, dusk: 0.0035, night: 0.004, rain: 0.006, max: 0.4 },
+  mist: { base: -0.2, falloff: 0.42, day: 0.0004, dawn: 0.008, dusk: 0.0035, night: 0.004, rain: 0.006, max: 0.3 },   // (visual 2026: a crisp day; mornings and rain keep their mist)
+  // The map's edge: whatever the haze, everything fades fully into the sky over the last stretch before the far plane
+  edgeFade: { from: 1750, to: 2350 },
   // Colour grading (display space). Tints are multipliers; split toning adds to shadows/highlights.
   grade: {
     contrast: 1.1, saturation: 1.14, vignette: 0.22,
@@ -52,7 +54,7 @@ const LOOK = {
 // boards, where the ground meets walls and trees. radius is in world units (1 unit = 0.625 m).
 // Sunlight scattered by the air (Medium and High, from the depth buffer): a warm glow in the haze
 // around the sun. day / low = strength with a high / low sun; density per unit of distance.
-LOOK.scatter = { day: 0.35, low: 1.9, density: 0.0008 };
+LOOK.scatter = { day: 0.35, low: 1.9, density: 0.00035 };   // (visual 2026: aerial perspective on the far hills only)
 // Water reflections (Medium, High): steps and growth of the reflected ray's march, how much the ripples
 // bend the reflection, and how strong it is looking straight down (fresnel adds more toward the horizon)
 LOOK.water = { ssrSteps: 24, ssrGrow: 1.3, ssrRipple: 0.045, ssrBase: 0.22, strength: { high: 1, balanced: 0.85 } };
@@ -164,6 +166,7 @@ const LOOK_FOG_OK = (function lookPatchFog() {
 		float keloMistH = exp( - max( keloFogY - ${LOOK.mist.base.toFixed(3)}, 0.0 ) * ${LOOK.mist.falloff.toFixed(3)} );
 		float keloMist = ( 1.0 - exp( - fogFar * vFogDepth ) ) * keloMistH * ${LOOK.mist.max.toFixed(3)};
 		fogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - keloMist );
+		fogFactor = max( fogFactor, smoothstep( ${LOOK.edgeFade.from.toFixed(1)}, ${LOOK.edgeFade.to.toFixed(1)}, vFogDepth ) );
 	#else
 		float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
 	#endif
@@ -229,6 +232,12 @@ void main() {
 	vec4 sum = vec4( 0.0 ); float n = 0.0;
 	for ( int k = 0; k < 4; k++ ) {
 		vec2 o = k == 0 ? vec2( px.x, 0.0 ) : k == 1 ? vec2( -px.x, 0.0 ) : k == 2 ? vec2( 0.0, px.y ) : vec2( 0.0, -px.y );
+		vec4 q = texture2D( tDiffuse, vUv + o );
+		if ( !keloBad( q ) ) { sum += q; n += 1.0; }
+	}
+	// (a clump of bad pixels: look one ring further out, on the diagonals two pixels away)
+	if ( n == 0.0 ) for ( int k = 0; k < 4; k++ ) {
+		vec2 o = vec2( k < 2 ? 2.0 : -2.0, ( k == 0 || k == 2 ) ? 2.0 : -2.0 ) * px;
 		vec4 q = texture2D( tDiffuse, vUv + o );
 		if ( !keloBad( q ) ) { sum += q; n += 1.0; }
 	}
@@ -409,7 +418,9 @@ function lookUpdateFinal() {
         if (facing > 0.1) {
           lookSunScreen.copy(camera.position).addScaledVector(s.sunDir, 500).project(camera);
           u.shaftSun.value.set(lookSunScreen.x * 0.5 + 0.5, lookSunScreen.y * 0.5 + 0.5);
-          amt = LOOK.shafts.strength * s.dusk * Math.min(1, (facing - 0.1) * 2.5) * (1 - (s.overcast || 0));
+          // (and only while the sun is really low: by late morning they washed a milky streak over the valley)
+          const lowSun = Math.min(1, Math.max(0, (0.42 - s.sinElev) / 0.22));
+          amt = LOOK.shafts.strength * s.dusk * lowSun * Math.min(1, (facing - 0.1) * 2.5) * (1 - (s.overcast || 0));
         }
       }
       u.shaftAmount.value = amt;

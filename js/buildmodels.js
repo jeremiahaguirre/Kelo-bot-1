@@ -430,7 +430,155 @@ function genericBuildModel(bom) {
       return root;
     }
 
-const BUILD_MODELS = { ultralight: ultralightModel, gokart: goKartModel, canoe: canoeModel, kayak: kayakModel, shed: shedModel, drone: droneModel, guitar: buildGuitarModel, treefort: treeFortModel };
+// --- Timber cabin: 10 × 12 ft, leveraging bldKit primitives ---------------------------------------------
+function cabinModel() {
+      const { root, p } = bmBuilder();
+      const K = typeof bldKit === 'function' ? bldKit() : null;
+      const W = 3.05, Dp = 3.66, F = 0.34, H = 2.15, R = 0.85, y0 = F + 0.06;
+      // Foundation piers & skids
+      [-1, 0, 1].forEach(i => [-1, 0, 1].forEach(j => p('foundation', bmBox(0.3, 0.16, 0.3, 0x9ca3af, i * 1.32, 0.08, j * 1.62))));
+      [-1, 0, 1].forEach(i => p('foundation', bmBox(0.1, 0.1, Dp, BM_COL.pt, i * 1.32, 0.2, 0)));
+      // Floor joists & subfloor deck
+      for (let i = 0; i < 10; i++) p('floor', bmBox(W, 0.14, 0.045, BM_COL.pt, 0, 0.31, -Dp / 2 + 0.03 + i * (Dp - 0.06) / 9));
+      [-1, 1].forEach(s => p('floor', bmBox(0.045, 0.14, Dp, BM_COL.pt, s * (W / 2 - 0.02), 0.31, 0)));
+      p('floor', bmBox(W, 0.022, Dp, BM_COL.osb, 0, F + 0.05, 0));
+      // Wall framing: studs, top & bottom plates, headers
+      for (let z = -Dp / 2 + 0.06; z <= Dp / 2 - 0.06; z += 0.45) [-1, 1].forEach(s => p('walls', bmBox(0.045, H, 0.09, BM_COL.pine, s * (W / 2 - 0.05), y0 + H / 2, z)));
+      for (let x = -W / 2 + 0.06; x <= W / 2 - 0.06; x += 0.45) [-1, 1].forEach(s => { if (!(s > 0 && Math.abs(x) < 0.5)) p('walls', bmBox(0.045, H, 0.09, BM_COL.pine, x, y0 + H / 2, s * (Dp / 2 - 0.05))); });
+      [-1, 1].forEach(s => { p('walls', bmBox(0.09, 0.045, Dp, BM_COL.pine, s * (W / 2 - 0.05), y0 + H, 0)); p('walls', bmBox(W, 0.045, 0.09, BM_COL.pine, 0, y0 + H, s * (Dp / 2 - 0.05))); });
+      // Roof framing & corrugated metal panels
+      p('roof', bmBox(0.05, 0.14, Dp + 0.4, BM_COL.pine, 0, y0 + H + R, 0));
+      for (let i = 0; i < 9; i++) { const z = -Dp / 2 + i * Dp / 8; [-1, 1].forEach(s => p('roof', bmTube([s * (W / 2 + 0.22), y0 + H - 0.08, z], [0, y0 + H + R, z], 0.024, BM_COL.pine))); }
+      const pitch = Math.atan2(R + 0.08, W / 2 + 0.22), slope = Math.hypot(R + 0.08, W / 2 + 0.22);
+      [-1, 1].forEach(s => {
+        const panel = bmBox(slope + 0.04, 0.02, Dp + 0.44, 0x64748b, s * (W / 2 + 0.22) * 0.5, y0 + H - 0.08 + (R + 0.08) * 0.5 + 0.04, 0, { metalness: 0.7, roughness: 0.35 });
+        panel.rotation.z = -s * pitch;
+        p('roof', panel);
+      });
+      p('roof', bmBox(0.2, 0.04, Dp + 0.45, 0x334155, 0, y0 + H + R + 0.06, 0, { metalness: 0.7 }));
+      // Exterior: cedar siding, bldKit windows, door, porch lamp, planter
+      [-1, 1].forEach(s => p('exterior', bmBox(0.02, H, Dp, BM_COL.cedar, s * (W / 2 + 0.005), y0 + H / 2, 0)));
+      p('exterior', bmBox(W, H, 0.02, BM_COL.cedar, 0, y0 + H / 2, -Dp / 2 - 0.005));
+      [-1, 1].forEach(i => p('exterior', bmBox((W - 0.92) / 2, H, 0.02, BM_COL.cedar, i * (W / 2 - (W - 0.92) / 4), y0 + H / 2, Dp / 2 + 0.005)));
+      p('exterior', bmBox(0.92, H - 1.85, 0.02, BM_COL.cedar, 0, y0 + 1.85 + (H - 1.85) / 2, Dp / 2 + 0.005));
+      [-1, 1].forEach(s => { const gb = slab([[-W / 2 - 0.04, 0], [W / 2 + 0.04, 0], [0, R]], 0.02, BM_COL.cedar); gb.position.set(0, y0 + H, s * (Dp / 2 + 0.005)); p('exterior', gb); });
+      p('exterior', bmBox(0.88, 1.82, 0.04, BM_COL.cedarDark, 0, y0 + 0.91, Dp / 2 + 0.01));
+      if (K) {
+        const extKit = new THREE.Group();
+        extKit.position.y = y0;
+        const front = bldFace(extKit, 'front', W, Dp);
+        bldDoor(front, 0, 0.88, 1.82, { frame: K.trim, stepMat: K.concrete });
+        bldLamp(front, 0.72, 1.75);
+        bldPlanter(front, -0.95, 0.7);
+        const left = bldFace(extKit, 'left', W, Dp);
+        bldWindow(left, 0, 1.25, 0.7, 0.9, { frame: K.trim, glass: K.litGlass });
+        const right = bldFace(extKit, 'right', W, Dp);
+        bldWindow(right, 0, 1.25, 0.7, 0.9, { frame: K.trim, glass: K.litGlass });
+        p('exterior', extKit);
+        // Trim, corner boards & eaves with gutters
+        const trimKit = new THREE.Group();
+        trimKit.position.y = y0;
+        bldBase(trimKit, W, Dp, H, { foundation: false, cornerMat: K.trim });
+        bldEaves(trimKit, W, Dp, H - 0.04, { overhang: 0.18, fascia: K.trim });
+        p('trim', trimKit);
+      }
+      root.userData.paint = bom => {
+        const tr = bomSubFraction(bom, 'trim');
+        if (tr >= 0.5) root.userData.parts.exterior.forEach(m => { if (m.material && m.material.color && m.material.color.getHex() === BM_COL.cedar) m.material.color.setHex(0x9a5530); });
+      };
+      return root;
+    }
+
+// --- Backyard greenhouse: 8 × 10 ft cedar & glass, leveraging bldKit primitives ----------------------
+function greenhouseModel() {
+      const { root, p } = bmBuilder();
+      const K = typeof bldKit === 'function' ? bldKit() : null;
+      const W = 2.44, Dp = 3.05, C = 0.24, H = 1.9, R = 0.7, y0 = C;
+      // Concrete curb & gravel floor
+      if (K) {
+        const curb = new THREE.Group();
+        bldBase(curb, W, Dp, C, { corners: false, footH: C, footMat: K.concrete });
+        bldBox(curb, W - 0.2, 0.04, Dp - 0.2, K.stone, 0, 0.04, 0);
+        p('foundation', curb);
+      } else {
+        p('foundation', bmBox(W + 0.1, C, Dp + 0.1, 0x9ca3af, 0, C / 2, 0));
+      }
+      // Cedar frame
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => p('frame', bmBox(0.08, H, 0.08, BM_COL.cedar, sx * (W / 2 - 0.04), y0 + H / 2, sz * (Dp / 2 - 0.04))));
+      for (let z = -Dp / 2 + 0.6; z < Dp / 2 - 0.3; z += 0.6) [-1, 1].forEach(s => p('frame', bmBox(0.05, H, 0.05, BM_COL.cedar, s * (W / 2 - 0.04), y0 + H / 2, z)));
+      [-1, 1].forEach(s => { p('frame', bmBox(0.07, 0.05, Dp, BM_COL.cedar, s * (W / 2 - 0.04), y0 + H, 0)); p('frame', bmBox(W, 0.05, 0.07, BM_COL.cedar, 0, y0 + H, s * (Dp / 2 - 0.04))); });
+      p('frame', bmBox(0.06, 0.12, Dp + 0.06, BM_COL.cedar, 0, y0 + H + R, 0));
+      for (let i = 0; i < 6; i++) { const z = -Dp / 2 + i * Dp / 5; [-1, 1].forEach(s => p('frame', bmTube([s * (W / 2), y0 + H, z], [0, y0 + H + R, z], 0.022, BM_COL.cedar))); }
+      // Glass glazing
+      [-1, 1].forEach(s => { const g = glass(new THREE.BoxGeometry(0.02, H - 0.1, Dp - 0.1)); g.position.set(s * (W / 2 - 0.02), y0 + H / 2, 0); p('glazing', g); });
+      const backG = glass(new THREE.BoxGeometry(W - 0.1, H - 0.1, 0.02)); backG.position.set(0, y0 + H / 2, -Dp / 2 + 0.02); p('glazing', backG);
+      const pitch = Math.atan2(R, W / 2), slope = Math.hypot(R, W / 2);
+      [-1, 1].forEach(s => { const rg = glass(new THREE.BoxGeometry(slope, 0.02, Dp - 0.06)); rg.position.set(s * W / 4, y0 + H + R / 2, 0); rg.rotation.z = -s * pitch; p('glazing', rg); });
+      // Outfitting: door, potting benches & planters
+      if (K) {
+        const out = new THREE.Group();
+        out.position.y = y0;
+        const front = bldFace(out, 'front', W, Dp);
+        bldBox(front, 0.82, 1.75, 0.03, K.glass, 0, 0.875, 0.01);
+        bldDoor(front, 0, 0.82, 1.75, { frame: K.wood, step: false });
+        const left = bldFace(out, 'left', W, Dp);
+        bldPlanter(left, 0, 1.8);
+        const right = bldFace(out, 'right', W, Dp);
+        bldPlanter(right, 0, 1.8);
+        bldBox(out, 0.48, 0.04, Dp - 0.4, K.wood, -W / 2 + 0.28, 0.82, 0);
+        bldBox(out, 0.48, 0.04, Dp - 0.4, K.wood, W / 2 - 0.28, 0.82, 0);
+        p('outfitting', out);
+      }
+      root.userData.paint = () => {};
+      return root;
+    }
+
+// --- Lakeside dock / footbridge: 6 × 16 ft, leveraging bldKit primitives ------------------------------
+function dockModel() {
+      const { root, p } = bmBuilder();
+      const K = typeof bldKit === 'function' ? bldKit() : null;
+      const W = 1.85, L = 4.88, Y = 0.65;
+      // Pilings & concrete collars
+      for (let i = 0; i < 4; i++) {
+        const z = -L / 2 + 0.35 + i * (L - 0.7) / 3;
+        [-1, 1].forEach(s => {
+          const x = s * (W / 2 - 0.12);
+          p('pilings', bmBox(0.24, 0.16, 0.24, 0x9ca3af, x, 0.08, z));
+          p('pilings', bmBox(0.14, Y + 0.9, 0.14, BM_COL.pt, x, (Y + 0.9) / 2, z));
+          p('pilings', bmBox(0.16, 0.03, 0.16, 0x30353b, x, Y + 0.91, z, { metalness: 0.7 }));
+        });
+      }
+      // Stringers & cross-bracing
+      [-1, -0.33, 0.33, 1].forEach(f => p('framing', bmBox(0.05, 0.18, L, BM_COL.pt, f * (W / 2 - 0.12), Y - 0.09, 0)));
+      for (let i = 0; i < 4; i++) {
+        const z = -L / 2 + 0.35 + i * (L - 0.7) / 3;
+        p('framing', bmTube([-(W / 2 - 0.12), 0.18, z], [W / 2 - 0.12, Y - 0.1, z], 0.025, BM_COL.pt));
+      }
+      // Cedar decking planks
+      for (let i = 0; i < 32; i++) {
+        const z = -L / 2 + 0.08 + i * (L - 0.16) / 31;
+        p('decking', bmBox(W + 0.06, 0.035, 0.12, i % 2 ? BM_COL.cedar : BM_COL.cedarLight, 0, Y + 0.02, z));
+      }
+      // Railings, cleats & post lamps
+      [-1, 1].forEach(s => {
+        const x = s * (W / 2 - 0.06);
+        p('railings', bmBox(0.07, 0.05, L, BM_COL.pt, x, Y + 0.85, 0));
+        p('railings', bmBox(0.04, 0.04, L, BM_COL.pt, x, Y + 0.48, 0));
+      });
+      if (K) {
+        const acc = new THREE.Group();
+        [-1.6, 1.6].forEach(z => [-1, 1].forEach(s => bldBox(acc, 0.06, 0.04, 0.18, K.brass, s * (W / 2 - 0.1), Y + 0.05, z)));
+        [-1, 1].forEach(s => {
+          bldBox(acc, 0.16, 0.18, 0.16, K.darkMetal, s * (W / 2 - 0.12), Y + 1.0, L / 2 - 0.35);
+          bldBox(acc, 0.1, 0.1, 0.1, K.bulb, s * (W / 2 - 0.12), Y + 0.99, L / 2 - 0.35);
+        });
+        p('railings', acc);
+      }
+      root.userData.paint = () => {};
+      return root;
+    }
+
+const BUILD_MODELS = { ultralight: ultralightModel, gokart: goKartModel, canoe: canoeModel, kayak: kayakModel, shed: shedModel, drone: droneModel, guitar: buildGuitarModel, treefort: treeFortModel, cabin: cabinModel, greenhouse: greenhouseModel, dock: dockModel };
 
 // How far along a sub-assembly is (0..1), counting a step in progress
 function bomSubFraction(bom, key, partial = null) {

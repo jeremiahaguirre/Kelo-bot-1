@@ -99,7 +99,65 @@ function buildProjectById(id) {
     }
 
 function activeBuild() {
-      return (state.buildProjects || []).find(p => p.status !== 'finished' && p.status !== 'abandoned') || null;
+      return (state.buildProjects || []).find(p => p.status !== 'finished' && p.status !== 'abandoned' && p.status !== 'paused') || null;
+    }
+
+// --- Wood stock (firewood logs / sawn lumber) for wood-based BOM lines ----------------------------
+const ASSEMBLY_WOOD_LINE_RE = /\b(lumber|timber|planks?|boards?|studs?|joists?|rafters?|beams?|skids?|decking|siding|posts?|rails?|rungs?|headers?|plates?|trim|cedar|pine|oak|ash|maple|birch|spruce|fir|strips?|stems?|gunwale|thwarts?|yoke)\b|\d+\s*[×x]\s*\d+/i;
+const ASSEMBLY_WOOD_SKIP_RE = /\b(plywood|osb|particleboard|mdf|cardboard|screws?|nails?|bolts?|glue|stain|varnish|flour|tape|paper|sandpaper|glass|metal|steel|aluminium|aluminum)\b/i;
+const ASSEMBLY_LUMBER_STOCK_RE = /firewood|\blogs?\b|sawn lumber|rough-sawn|rough boards/i;
+const ASSEMBLY_SAW_RE = /\bsaw\b|handsaw|circular saw|band ?saw|table saw|chop saw|jigsaw/i;
+
+function isWoodBomLine(l) {
+      return Boolean(l && l.kind === 'p' && !l.make && !ASSEMBLY_WOOD_SKIP_RE.test(l.name) && ASSEMBLY_WOOD_LINE_RE.test(l.name));
+    }
+
+function claimWoodStockForBuild(p) {
+      if (!p || !p.bom || p.status !== 'gathering') return false;
+      if (typeof ownedItemNames !== 'function') return false;
+      const owned = ownedItemNames();
+      const canSaw = owned.some(n => ASSEMBLY_SAW_RE.test(n));
+      let changed = false;
+      // Release any previously claimed stock that is no longer in inventory
+      p.bom.subs.forEach(s => {
+        if (s.built) return;
+        s.lines.forEach(l => {
+          if (l.fromLogs && !owned.includes(l.fromLogs)) {
+            delete l.fromLogs;
+            l.got = 0;
+            changed = true;
+          }
+        });
+      });
+      // Exclude stock already claimed by active/paused builds
+      const claimed = [];
+      (state.buildProjects || []).forEach(b => {
+        if (b.status === 'finished' || b.status === 'abandoned' || !b.bom) return;
+        b.bom.subs.forEach(s => {
+          if (!s.built) s.lines.forEach(l => { if (l.fromLogs) claimed.push(l.fromLogs); });
+        });
+      });
+      const pool = owned.slice();
+      claimed.forEach(item => { const idx = pool.indexOf(item); if (idx >= 0) pool.splice(idx, 1); });
+      const stockPool = pool.filter(n => {
+        if (!ASSEMBLY_LUMBER_STOCK_RE.test(n)) return false;
+        const isLogs = typeof FIREWOOD_RE !== 'undefined' ? FIREWOOD_RE.test(n) : /firewood|\blogs?\b/i.test(n);
+        return !isLogs || canSaw;
+      });
+      if (!stockPool.length) return changed;
+      for (const s of p.bom.subs) {
+        if (s.built) continue;
+        for (const l of s.lines) {
+          if (!stockPool.length) break;
+          if (l.got < l.qty && isWoodBomLine(l)) {
+            const item = stockPool.shift();
+            l.fromLogs = item;
+            l.got = l.qty;
+            changed = true;
+          }
+        }
+      }
+      return changed;
     }
 
 function bomToolOwned(t) {
@@ -374,6 +432,7 @@ async function researchBuild(target, why = '', originLabel = 'Decided to Build S
         if (!state.buildProjects) state.buildProjects = [];
         state.buildProjects.unshift(p);
         if (state.buildProjects.length > 12) state.buildProjects.length = 12;
+        claimWoodStockForBuild(p);
         siteFor(p);
         const lines = bomLineCount(bom), fasteners = bom.subs.reduce((n, s) => n + bomFastenerCount(s), 0);
         const verdict = `${bom.name}: ${bom.summary}. ${bom.subs.length} sub-assemblies, ${lines} lines, ${bomFmtQty(fasteners)} fasteners. Tools: ${bom.tools.map(t => t.name).join(', ')}. Skills: ${bom.skills.join(', ')}.`;
@@ -430,6 +489,7 @@ function addListRequest(p, subKey) {
 // Keep a few lists open at a time: the tools first, then the sub-assemblies in build order
 function askForLists(p) {
       if (!p || !p.bom || p.status !== 'gathering') return 0;
+      claimWoodStockForBuild(p);
       const open = openListRequests(p);
       let added = 0;
       const recentlyDeclined = key => state.requestsToUser.some(r => r.category === 'bomlist' && r.listProject === p.id && r.listSub === key && r.declined && Date.now() - (r.declinedAt || 0) < ASSEMBLY_REASK_MS);
@@ -461,8 +521,8 @@ function bomListCardHtml(req) {
         </div>`;
         return `<label class="flex items-start gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-800/60 cursor-pointer">
           <input type="checkbox" class="bom-line-cb mt-0.5 accent-amber-400" data-req-id="${id}" data-line-id="${escapeHtml(l.id)}" ${sent || got ? 'disabled' : 'checked'} />
-          <span class="flex-1 text-2xs text-slate-200 leading-snug">${escapeHtml(l.name)} <span class="tabular-nums font-semibold text-white">× ${escapeHtml(bomFmtQty(l.qty))}${l.unit ? ' ' + escapeHtml(l.unit) : ''}</span>${kindTag[l.kind] ? ` <span class="text-2xs text-slate-400">${kindTag[l.kind]}</span>` : ''}${l.forShop ? ` <span class="text-2xs text-slate-400">for my ${escapeHtml(typeof makerShopName === 'function' ? makerShopName(l.forShop) : l.forShop)}</span>` : ''}</span>
-          <span class="text-2xs tabular-nums shrink-0 ${got ? 'text-emerald-300' : sent ? 'text-sky-300' : 'text-slate-400'}">${got ? 'Here' : sent ? 'Sent' : `${bomFmtQty(Math.min(l.got, l.qty))}/${bomFmtQty(l.qty)}`}</span>
+          <span class="flex-1 text-2xs text-slate-200 leading-snug">${escapeHtml(l.name)} <span class="tabular-nums font-semibold text-white">× ${escapeHtml(bomFmtQty(l.qty))}${l.unit ? ' ' + escapeHtml(l.unit) : ''}</span>${kindTag[l.kind] ? ` <span class="text-2xs text-slate-400">${kindTag[l.kind]}</span>` : ''}${l.fromLogs ? ` <span class="text-2xs text-emerald-300">(from ${escapeHtml(plainName(l.fromLogs).toLowerCase())})</span>` : ''}${l.forShop ? ` <span class="text-2xs text-slate-400">for my ${escapeHtml(typeof makerShopName === 'function' ? makerShopName(l.forShop) : l.forShop)}</span>` : ''}</span>
+          <span class="text-2xs tabular-nums shrink-0 ${got ? 'text-emerald-300' : sent ? 'text-sky-300' : 'text-slate-400'}">${got ? (l.fromLogs ? 'In stock' : 'Here') : sent ? 'Sent' : `${bomFmtQty(Math.min(l.got, l.qty))}/${bomFmtQty(l.qty)}`}</span>
         </label>`;
       }).join('');
       const left = lines.filter(l => !l.make && (l.sent || 0) < l.qty && l.got < l.qty).length;
@@ -629,6 +689,7 @@ async function clearAirfield(p) {
 
 // --- 3. Building, sub-assembly by sub-assembly -----------------------------------------------------
 function subReadiness(p, sub) {
+      claimWoodStockForBuild(p);
       if (!bomSubComplete(sub)) return { ok: false, why: 'parts', missing: sub.lines.filter(l => l.got < l.qty) };
       const tools = subToolsMissing(p.bom, sub);
       if (tools.length) return { ok: false, why: 'tools', tools };
@@ -647,9 +708,9 @@ function foundationPourOf(p) {
       return sub ? (state.concretePours || []).find(c => c.id === sub.pourId) || null : null;
     }
 // Still curing? Then nothing goes on top yet. Returns the pour while it cures, else null.
-function foundationCuring(p, sub) {
+function foundationCuring(p, sub = null) {
       const pour = foundationPourOf(p);
-      if (!pour || !sub || sub.pourId === pour.id) return null;
+      if (!pour || (sub && sub.pourId === pour.id)) return null;
       return pour.stage === 'cured' ? null : pour;
     }
 
@@ -804,7 +865,14 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         }
         sub.built = true;
         sub.builtAt = Date.now();
-        sub.lines.forEach(l => { l.used = l.qty; });
+        sub.lines.forEach(l => {
+          l.used = l.qty;
+          if (l.fromLogs) {
+            const isLogs = typeof FIREWOOD_RE !== 'undefined' ? FIREWOOD_RE.test(l.fromLogs) : /firewood|\blogs?\b/i.test(l.fromLogs);
+            if (!isLogs && typeof useUpItem === 'function') useUpItem(l.fromLogs, 1, { why: `on the ${p.bom.name.toLowerCase()}`, quiet: true });
+            else if (typeof forgetItem === 'function') forgetItem(l.fromLogs);
+          }
+        });
         if (model) applyBuildProgress(model, p.bom);
         if (sub.key === 'fuel' || sub.lines.some(l => l.stepAt >= 0 && sub.steps[l.stepAt].verb === 'fuel' && /fuel|gasoline/i.test(l.name)))
           p.fuelGal = sub.lines.filter(l => /fuel|gasoline/i.test(l.name) && l.kind === 'c').reduce((n2, l) => n2 + l.qty, 0);
@@ -847,7 +915,7 @@ async function runBuildTests(id, originLabel = 'Inspecting the Build') {
       const p = buildProjectById(id);
       if (!p || p.status !== 'testing' || assemblyJobRunning) return false;
       // A foundation that is still curing holds up everything that goes on it
-      const curing = foundationCuring(p, sub);
+      const curing = foundationCuring(p);
       if (curing) {
         p.waitingOn = `the concrete cures (${concretePourAge(curing).toFixed(1)} of ${CONCRETE_CURE_DAYS} days)`;
         return 'curing';
@@ -1500,17 +1568,241 @@ function assemblyFrame() {
     }
 
 // --- 6. Brain tab, AI and talking ---------------------------------------------------------------------
+function pauseBuildProject(id) {
+      const p = buildProjectById(id);
+      if (!p || p.status === 'finished' || p.status === 'abandoned' || p.status === 'paused') return false;
+      p.pausedFrom = p.status;
+      p.status = 'paused';
+      p.pausedAt = Date.now();
+      savePersistentBrainState();
+      renderBuildProjectsList();
+      renderBuildPlanner();
+      renderAllUI();
+      return true;
+    }
+
+function resumeBuildProject(id) {
+      const p = buildProjectById(id);
+      if (!p || p.status !== 'paused') return false;
+      if (activeBuild()) { showToast('Pause or finish the active build first.'); return false; }
+      p.status = p.pausedFrom || 'gathering';
+      delete p.pausedFrom;
+      delete p.pausedAt;
+      if (p.status === 'gathering') askForLists(p);
+      savePersistentBrainState();
+      renderBuildProjectsList();
+      renderBuildPlanner();
+      renderAllUI();
+      return true;
+    }
+
+function abandonBuildProject(id) {
+      const p = buildProjectById(id);
+      if (!p || p.status === 'finished' || p.status === 'abandoned') return false;
+      p.status = 'abandoned';
+      p.abandonedAt = Date.now();
+      (state.requestsToUser || []).forEach(r => {
+        if (r.category === 'bomlist' && r.listProject === p.id && !r.fulfilled) {
+          Object.assign(r, { fulfilled: true, declined: true, userAnswer: 'Abandoned', listRev: Date.now() });
+        }
+      });
+      removeAssemblyMesh(p.id);
+      savePersistentBrainState();
+      renderBuildProjectsList();
+      renderBuildPlanner();
+      renderAllUI();
+      return true;
+    }
+
+// --- Build Planner & Queue (Brain tab) -------------------------------------------------------------
+function ensureBuildQueue() {
+      if (!Array.isArray(state.buildQueue)) state.buildQueue = [];
+      return state.buildQueue;
+    }
+
+function queueBuildEntry(entry) {
+      const q = ensureBuildQueue();
+      const item = {
+        id: 'bq-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1000),
+        kind: entry.kind === 'plan' ? 'plan' : 'bom',
+        key: entry.key || null,
+        target: String(entry.target || entry.name || '').trim().slice(0, 60),
+        name: String(entry.name || entry.target || '').trim().slice(0, 60),
+        emoji: entry.emoji || '🛠️',
+        site: entry.site || null,
+        addedAt: Date.now()
+      };
+      if (!item.name) return null;
+      q.push(item);
+      savePersistentBrainState();
+      renderBuildPlanner();
+      showToast(`${item.emoji} Queued ${item.name}`);
+      return item;
+    }
+
+function startOrQueueBuild(entry, queueOnly = false) {
+      if (!entry || !(entry.target || entry.name)) return false;
+      if (queueOnly) return Boolean(queueBuildEntry(entry));
+      if (entry.kind === 'plan') {
+        if (typeof activeProject === 'function' && activeProject()) return Boolean(queueBuildEntry(entry));
+        if (typeof startProject === 'function') {
+          doWhenFree(() => startProject(entry.key, 'Requested by Human'), { key: 'project:' + entry.key });
+          showToast(`${entry.emoji || '🔨'} Kelo-1 will start ${entry.name} when free`);
+          renderBuildPlanner();
+          return true;
+        }
+        return false;
+      }
+      if (activeBuild()) return Boolean(queueBuildEntry(entry));
+      const target = entry.target || entry.name;
+      doWhenFree(() => tryKey('assembly', () => researchBuild(target, 'Requested by my human', 'Requested by Human')), { key: `build:${target}` });
+      showToast(`${entry.emoji || '📐'} Kelo-1 will plan ${entry.name} when free`);
+      renderBuildPlanner();
+      return true;
+    }
+
+function processBuildQueue() {
+      const q = ensureBuildQueue();
+      if (!q.length || assemblyJobRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      const idx = q.findIndex(item => item.kind === 'plan'
+        ? (typeof activeProject === 'function' && !activeProject())
+        : !activeBuild());
+      if (idx < 0) return false;
+      const [item] = q.splice(idx, 1);
+      savePersistentBrainState();
+      renderBuildPlanner();
+      if (item.kind === 'plan' && typeof startProject === 'function') {
+        doWhenFree(() => startProject(item.key, 'From Build Queue'), { key: 'project:' + item.key });
+      } else {
+        const target = item.target || item.name;
+        doWhenFree(() => tryKey('assembly', () => researchBuild(target, 'Queued by my human', 'From Build Queue')), { key: `build:${target}` });
+      }
+      return true;
+    }
+
+function renderBuildPlanner() {
+      const badge = document.getElementById('buildPlannerBadge');
+      const qEl = document.getElementById('buildQueueContainer');
+      const catEl = document.getElementById('buildCatalogContainer');
+      const form = document.getElementById('customBuildForm');
+      const input = document.getElementById('customBuildInput');
+      const qBtn = document.getElementById('btnQueueCustomBuild');
+      const q = ensureBuildQueue();
+      if (badge) badge.textContent = `${q.length} queued`;
+      if (form && !form.dataset.bound) {
+        form.dataset.bound = '1';
+        form.addEventListener('submit', e => {
+          e.preventDefault();
+          const val = (input ? input.value : '').trim();
+          if (!val) return;
+          startOrQueueBuild({ kind: 'bom', target: val, name: val, emoji: '🛠️' }, false);
+          if (input) input.value = '';
+        });
+      }
+      if (qBtn && !qBtn.dataset.bound) {
+        qBtn.dataset.bound = '1';
+        qBtn.addEventListener('click', () => {
+          const val = (input ? input.value : '').trim();
+          if (!val) return;
+          startOrQueueBuild({ kind: 'bom', target: val, name: val, emoji: '🛠️' }, true);
+          if (input) input.value = '';
+        });
+      }
+      if (qEl) {
+        if (!qEl.dataset.bound) {
+          qEl.dataset.bound = '1';
+          qEl.addEventListener('click', e => {
+            const btn = e.target.closest('button[data-bq-act]');
+            if (!btn) return;
+            const act = btn.getAttribute('data-bq-act'), id = btn.getAttribute('data-bq-id');
+            const list = ensureBuildQueue(), i = list.findIndex(x => x.id === id);
+            if (i < 0) return;
+            if (act === 'up' && i > 0) { [list[i - 1], list[i]] = [list[i], list[i - 1]]; }
+            else if (act === 'rm') { list.splice(i, 1); }
+            savePersistentBrainState();
+            renderBuildPlanner();
+          });
+        }
+        const qHtml = q.length ? `<div class="space-y-1"><div class="text-2xs font-semibold text-slate-400">Queued (${q.length})</div>${q.map((item, idx) => `
+          <div class="brain-card brain-row gap-1.5">
+            <span class="brain-card-icon" aria-hidden="true">${escapeHtml(item.emoji)}</span>
+            <span class="brain-card-title flex-1 truncate">${escapeHtml(item.name)}</span>
+            <span class="brain-pill">${item.kind === 'plan' ? 'valley' : 'BOM'}</span>
+            ${idx > 0 ? `<button type="button" data-bq-act="up" data-bq-id="${escapeHtml(item.id)}" class="ui-btn ui-btn-sm" title="Move up">↑</button>` : ''}
+            <button type="button" data-bq-act="rm" data-bq-id="${escapeHtml(item.id)}" class="ui-btn ui-btn-sm ui-btn-quiet" title="Remove">✕</button>
+          </div>`).join('')}</div>` : '';
+        if (typeof perfSetHtml === 'function') perfSetHtml(qEl, qHtml); else qEl.innerHTML = qHtml;
+      }
+      if (catEl) {
+        if (!catEl.dataset.bound) {
+          catEl.dataset.bound = '1';
+          catEl.addEventListener('click', e => {
+            const btn = e.target.closest('button[data-cat-act]');
+            if (!btn) return;
+            const act = btn.getAttribute('data-cat-act'), kind = btn.getAttribute('data-cat-kind'), key = btn.getAttribute('data-cat-key');
+            if (kind === 'bom' && BOM_TEMPLATES[key]) {
+              const t = BOM_TEMPLATES[key];
+              startOrQueueBuild({ kind: 'bom', key, target: t.name, name: t.name, emoji: t.emoji, site: t.site }, act === 'queue');
+            } else if (kind === 'plan' && typeof planFor === 'function') {
+              const pl = planFor(key);
+              if (pl) startOrQueueBuild({ kind: 'plan', key, target: pl.name, name: pl.name, emoji: pl.emoji }, act === 'queue');
+            }
+          });
+        }
+        const bomRows = Object.entries(BOM_TEMPLATES).map(([key, t]) => `
+          <div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-900/70 border border-slate-800/80 text-2xs">
+            <span aria-hidden="true">${escapeHtml(t.emoji)}</span>
+            <span class="flex-1 truncate text-slate-200">${escapeHtml(t.name)}</span>
+            <span class="text-slate-500">${escapeHtml(t.site)}</span>
+            <button type="button" data-cat-act="start" data-cat-kind="bom" data-cat-key="${escapeHtml(key)}" class="ui-btn ui-btn-sm">Start</button>
+            <button type="button" data-cat-act="queue" data-cat-kind="bom" data-cat-key="${escapeHtml(key)}" class="ui-btn ui-btn-sm ui-btn-quiet">Queue</button>
+          </div>`).join('');
+        const planRows = (typeof BUILD_PLANS !== 'undefined' ? BUILD_PLANS : []).map(pl => `
+          <div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-900/70 border border-slate-800/80 text-2xs">
+            <span aria-hidden="true">${escapeHtml(pl.emoji)}</span>
+            <span class="flex-1 truncate text-slate-200">${escapeHtml(pl.name)}</span>
+            <span class="text-slate-500">${pl.inTree ? 'tree' : pl.beach ? 'beach' : 'valley'}</span>
+            <button type="button" data-cat-act="start" data-cat-kind="plan" data-cat-key="${escapeHtml(pl.key)}" class="ui-btn ui-btn-sm">Start</button>
+            <button type="button" data-cat-act="queue" data-cat-kind="plan" data-cat-key="${escapeHtml(pl.key)}" class="ui-btn ui-btn-sm ui-btn-quiet">Queue</button>
+          </div>`).join('');
+        const catHtml = `
+          <details class="rounded-xl bg-slate-950/40 border border-slate-800/70 px-2 py-1.5">
+            <summary class="text-2xs font-semibold text-slate-300 cursor-pointer select-none">Browse plans (${Object.keys(BOM_TEMPLATES).length} BOM · ${typeof BUILD_PLANS !== 'undefined' ? BUILD_PLANS.length : 0} valley)</summary>
+            <div class="mt-1.5 space-y-1 max-h-56 overflow-y-auto">
+              <div class="text-2xs font-semibold text-slate-400">Full BOM builds</div>
+              ${bomRows}
+              <div class="text-2xs font-semibold text-slate-400 pt-1">Valley builds</div>
+              ${planRows}
+            </div>
+          </details>`;
+        if (typeof perfSetHtml === 'function') perfSetHtml(catEl, catHtml); else catEl.innerHTML = catHtml;
+      }
+    }
+
 function renderBuildProjectsList() {
       const el = document.getElementById('buildProjectsContainer');
       if (!el) return;
-      const list = (state.buildProjects || []).slice(0, 6);
+      if (!el.dataset.bound) {
+        el.dataset.bound = '1';
+        el.addEventListener('click', e => {
+          const btn = e.target.closest('button[data-build-act]');
+          if (!btn) return;
+          const act = btn.getAttribute('data-build-act'), id = btn.getAttribute('data-build-id');
+          if (act === 'pause') pauseBuildProject(id);
+          else if (act === 'resume') resumeBuildProject(id);
+          else if (act === 'abandon') abandonBuildProject(id);
+        });
+      }
+      const order = { gathering: 0, testing: 1, complete: 2, paused: 3, finished: 4, abandoned: 5 };
+      const list = (state.buildProjects || []).slice().sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9)).slice(0, 6);
       const badge = document.getElementById('buildProjectsBadge');
-      if (badge) badge.textContent = String(list.filter(p => p.status !== 'finished').length);
+      if (badge) badge.textContent = String((state.buildProjects || []).filter(p => p.status !== 'finished' && p.status !== 'abandoned' && p.status !== 'paused').length);
       if (badge) badge.title = 'Active build projects';
-      const statusText = { gathering: 'gathering parts and building', testing: 'inspections and tests', complete: 'finished, inspected', finished: 'finished', abandoned: 'set aside' };
+      const statusText = { gathering: 'gathering parts and building', testing: 'inspections and tests', complete: 'finished, inspected', paused: 'paused', finished: 'finished', abandoned: 'set aside' };
       const html = list.length ? list.map(p => {
         const b = p.bom, pct = bomPercentBuilt(b), rec = bomPercentReceived(b);
         const tools = b.tools.filter(bomToolOwned).length;
+        const paused = p.status === 'paused', ended = p.status === 'finished' || p.status === 'abandoned';
         const subs = b.subs.map(s => {
           const f = s.built ? 1 : s.stepsDone / Math.max(1, s.steps.length);
           return `<div class="flex items-center gap-2 text-2xs">
@@ -1522,11 +1814,15 @@ function renderBuildProjectsList() {
           </div>`;
         }).join('');
         const tests = Object.values(p.tests || {}).map(t => `<div class="text-2xs ${t.ok ? 'text-emerald-300' : 'text-rose-300'}">${t.ok ? '✓' : '✗'} ${escapeHtml(t.name)}: ${escapeHtml(t.note)}</div>`).join('');
-        return `<div class="px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-2xs text-slate-200 space-y-1.5" data-build-project="${escapeHtml(p.id)}">
+        const controls = !ended ? `<div class="flex gap-1.5 pt-0.5">
+          <button type="button" data-build-act="${paused ? 'resume' : 'pause'}" data-build-id="${escapeHtml(p.id)}" class="ui-btn ui-btn-sm">${paused ? 'Resume' : 'Pause'}</button>
+          <button type="button" data-build-act="abandon" data-build-id="${escapeHtml(p.id)}" class="ui-btn ui-btn-sm ui-btn-quiet">Abandon</button>
+        </div>` : '';
+        return `<div class="px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-2xs text-slate-200 space-y-1.5 ${p.status === 'abandoned' ? 'opacity-70' : ''}" data-build-project="${escapeHtml(p.id)}">
           <div class="flex items-center gap-2"><span class="font-semibold flex-1">${escapeHtml(b.emoji)} ${escapeHtml(b.name)}</span><span class="text-2xs text-slate-400">${escapeHtml(statusText[p.status] || p.status)}</span></div>
-          <div class="text-2xs text-slate-400">${pct}% built · ${rec}% of parts received · ${tools}/${b.tools.length} tools${b.vehicle === 'plane' ? ` · pilot: ${pilotTrained() ? 'trained' : 'not yet'}` : ''}</div>
+          <div class="text-2xs text-slate-400">${pct}% built · ${rec}% of parts received · ${tools}/${b.tools.length} tools${b.vehicle === 'plane' ? ` · pilot: ${pilotTrained() ? 'trained' : 'not yet'}` : ''}${p.waitingOn && !ended && !paused ? ` · waiting on ${escapeHtml(p.waitingOn)}` : ''}</div>
           <div class="w-full h-2 rounded bg-slate-800 overflow-hidden"><span class="block h-full bg-amber-500" style="width:${pct}%"></span></div>
-          <div class="space-y-0.5">${subs}</div>${tests}
+          <div class="space-y-0.5">${subs}</div>${tests}${controls}
         </div>`;
       }).join('') : '<div class="text-2xs text-slate-500 italic">No big builds yet. He can build anything with the right parts.</div>';
       if (typeof perfSetHtml === 'function') perfSetHtml(el, html); else el.innerHTML = html;
@@ -1636,8 +1932,10 @@ function assemblyActivity() {
 window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     if (!Array.isArray(state.buildProjects)) state.buildProjects = [];
+    ensureBuildQueue();
     state.buildProjects.forEach(p => { if (p.bom && p.status !== 'abandoned') { p.partial = null; placeAssemblyMesh(p); } });
     renderBuildProjectsList();
+    renderBuildPlanner();
     if (typeof keloEveryFrame === 'function') keloEveryFrame(assemblyFrame);
     else (function loop() { assemblyFrame(); requestAnimationFrame(loop); })();
     // Planned flights move in the fixed simulation steps (js/scene.js)
@@ -1645,8 +1943,10 @@ window.addEventListener('DOMContentLoaded', () => {
     // Once a sub-assembly's parts and tools are all here, he gets building (and keeps his lists going)
     setInterval(() => {
       renderBuildProjectsList();
+      renderBuildPlanner();
+      processBuildQueue();
       const p = activeBuild();
-      if (p) askForLists(p);
+      if (p) { claimWoodStockForBuild(p); askForLists(p); }
       const key = p ? p.id : 'flight';
       if (assemblyJobRunning || Date.now() - (assemblyQueued.get(key) || 0) < 240000) return;
       const work = assemblyWork();

@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-04T20:59:20.716Z",
-  "runs": 61,
+  "updatedAt": "2026-12-05T08:01:59.378Z",
+  "runs": 62,
   "curiosities": [
-    "103d Airlift Wing"
+    "100th Fighter Squadron"
   ],
   "entries": [
     {
@@ -2152,6 +2152,38 @@
       },
       "shapeFrom": "101st Air Refueling Wing",
       "nextCuriosity": "103d Airlift Wing",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1796457719378",
+      "at": 1796457719378,
+      "brain": "procedural",
+      "topic": "103d Airlift Wing",
+      "title": "Dreaming of 112th Fighter Squadron",
+      "text": "Dear Diary, while nobody was around I looked up \"103d Airlift Wing\" and drifted from 103rd Airlift Wing to 112th Fighter Squadron. The 112th Fighter Squadron is a unit of the Ohio Air National Guard 180th Fighter Wing located at Toledo Air National Guard Base, Ohio. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "103rd Airlift Wing",
+          "url": "https://en.wikipedia.org/wiki/103rd_Airlift_Wing",
+          "extract": "The 103rd Airlift Wing is a unit of the Connecticut Air National Guard, stationed at Bradley Air National Guard Base at Bradley International Airport, Windsor Locks, Connecticut. If activated to federal service with the United States Air Force, the 103 AW is operationally-gained "
+        },
+        {
+          "title": "112th Fighter Squadron",
+          "url": "https://en.wikipedia.org/wiki/112th_Fighter_Squadron",
+          "extract": "The 112th Fighter Squadron is a unit of the Ohio Air National Guard 180th Fighter Wing located at Toledo Air National Guard Base, Ohio. The 112th is equipped with the F-16C/D Fighting Falcon."
+        }
+      ],
+      "concept": {
+        "name": "Airlift Squadron Rhythm",
+        "emoji": "🧩",
+        "definition": "The idea that 103rd airlift wing and 112th fighter squadron share a hidden pattern.",
+        "builtFrom": [
+          "103rd Airlift Wing",
+          "112th Fighter Squadron"
+        ]
+      },
+      "shapeFrom": "112th Fighter Squadron",
+      "nextCuriosity": "100th Fighter Squadron",
       "coreMemory": null
     }
   ]

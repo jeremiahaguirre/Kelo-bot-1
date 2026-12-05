@@ -64,6 +64,7 @@ function plantMats() {
         glow: std(0x3b0a00, 0.4, 0, { emissive: 0xff6a00, emissiveIntensity: 0 }),
         beaconAmber: std(0x7c4a03, 0.3, 0, { emissive: 0xf59e0b, emissiveIntensity: 0 }),
         beaconGreen: std(0x065f2a, 0.3, 0, { emissive: 0x22c55e, emissiveIntensity: 0 }),
+        beaconRed: std(0x7f1d1d, 0.3, 0, { emissive: 0xef4444, emissiveIntensity: 1.8 }),
         pad: std(0x9a958d, 0.95, 0),
         paint: std(0xf8fafc, 0.8, 0),
         form: std(0x8a6a44, 0.85, 0),
@@ -115,6 +116,7 @@ function plantKit(parent) {
         b.labels.push(label || '');
       };
       const kit = {
+        parent,
         box(mat, w, h, d, x, y, z, label, ry = 0, rx = 0, rz = 0) {
           const o = new THREE.Object3D();
           o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(w, h, d);
@@ -1087,7 +1089,9 @@ function plantShowStock(kind) {
           mesh.position.y = 1.75 + mesh.scale.y / 2;
         } else {
           mesh.scale.y = 0.15 + f * 0.85;
-          mesh.position.y = 1.35 + f * 1.25;
+          const baseY = mesh.userData.fillBaseY ?? 1.35;
+          const rangeY = mesh.userData.fillRangeY ?? 1.25;
+          mesh.position.y = baseY + f * rangeY;
         }
       });
     }
@@ -1117,7 +1121,7 @@ function updatePlantViz(kind) {
           if (on) b.tex.offset.x -= dt * (i === 2 ? 1.2 : 1.8);
         });
         if (v.drum) P.drum.rotation.x += dt * 1.6;
-        if (P.screen) P.screen.position.y = 3.3 + (v.incline ? Math.sin(t * 40) * 0.015 : 0);
+        if (P.screen) P.screen.position.y = (P.screen.userData.baseY ?? 3.3) + (v.incline ? Math.sin(t * 40) * 0.015 : 0);
         P.pugShafts.forEach((s, i) => { if (v.pugmill) s.rotation.x += (i ? -1 : 1) * dt * 5; });
         P.flame.visible = v.burner;
         if (v.burner) {
@@ -1125,6 +1129,7 @@ function updatePlantViz(kind) {
           P.flame.scale.set(f, 1 + Math.sin(t * 29) * 0.07, 1 + Math.sin(t * 31) * 0.07);
         }
         P.glow.material.emissiveIntensity += ((v.burner ? 2.4 : 0) - P.glow.material.emissiveIntensity) * Math.min(1, dt * 3);
+        if (P.burnerLight) P.burnerLight.intensity += ((v.burner ? 2.4 + Math.sin(t * 27) * 0.35 : 0) - P.burnerLight.intensity) * Math.min(1, dt * 6);
         P.stream.visible = v.gate;
         if (v.gate) P.stream.scale.x = P.stream.scale.z = 0.9 + Math.sin(t * 13) * 0.12;
         P.plumes.stack.on = v.fan;

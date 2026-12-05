@@ -174,11 +174,19 @@ function exploreTakeOver(kind) {
       }
       if (!exploreCam.driving) exploreSyncFromCamera();
       if (mode === 'follow' && (kind === 'move' || kind === 'pan')) exploreSetMode('explore');
+      else if (mode === 'follow' && (kind === 'turn' || kind === 'zoom') && typeof fcamNoteUserOrbit === 'function') fcamNoteUserOrbit();
     }
 
 function exploreSetMode(mode) {
       const was = state.cameraMode;
       state.cameraMode = mode;
+      if (mode === 'follow' || mode === 'explore') {
+        const nextFollow = mode === 'follow';
+        if (state.followCam !== nextFollow) {
+          state.followCam = nextFollow;
+          if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+        }
+      }
       if (was !== mode) exploreUpdateUI();
     }
 
@@ -276,7 +284,10 @@ function exploreCameraUpdate() {
         }
       } else {
         exploreApplyHeldInput(dt);
-        if (state.cameraMode === 'follow') exploreKeloSpot(goal.target);
+        if (state.cameraMode === 'follow') {
+          exploreKeloSpot(goal.target);
+          if (typeof fcamChaseUpdate === 'function') fcamChaseUpdate(dt);
+        }
         else goal.target.y = exploreGroundAt(goal.target.x, goal.target.z) + 0.4;
         exploreClampState(goal);
         // Ease what is shown toward the goal: quick while dragging, gentler otherwise
@@ -866,8 +877,12 @@ function exploreUpdateUI() {
 
 function exploreBindButtons() {
       document.querySelectorAll('[data-explore-mode]').forEach(b => b.addEventListener('click', () => {
-        if (b.getAttribute('data-explore-mode') === 'follow') exploreFlyToKelo();
-        else if (b.getAttribute('data-explore-mode') === 'eyes') eyeCamStart();
+        const m = b.getAttribute('data-explore-mode');
+        if (m === 'follow') {
+          if (state.cameraMode === 'follow') exploreSetMode('explore');
+          else exploreFlyToKelo();
+        }
+        else if (m === 'eyes') eyeCamStart();
         else { exploreTakeOver('pan'); exploreSetMode('explore'); }
       }));
       document.getElementById('btnPlaces')?.addEventListener('click', () => exploreTogglePlaces());
@@ -905,7 +920,10 @@ function exploreBindButtons() {
         e.stopPropagation();
         e.preventDefault();
         const cam = b.id === 'btnFocusKelo' ? 'follow' : b.getAttribute('data-cam');
-        if (cam === 'follow') return exploreFlyToKelo();
+        if (cam === 'follow') {
+          if (b.id === 'btnFocusKelo' && state.cameraMode === 'follow') return exploreSetMode('explore');
+          return exploreFlyToKelo();
+        }
         if (cam === 'eyes' && typeof eyeCamStart === 'function') return eyeCamStart();
         if (cam === 'visit' && typeof shopVisitOpenChooser === 'function') return shopVisitOpenChooser();
         if (cam === 'bird') {
@@ -985,7 +1003,11 @@ window.addEventListener('DOMContentLoaded', () => {
   exploreLoadPrefs();
   // This file handles the mouse and touch now; OrbitControls only aims the camera
   controls.enabled = false;
-  if (state.cameraMode !== 'explore') state.cameraMode = 'follow';
+  if (typeof state.followCam === 'boolean') state.cameraMode = state.followCam ? 'follow' : 'explore';
+  else {
+    if (state.cameraMode !== 'explore') state.cameraMode = 'follow';
+    state.followCam = state.cameraMode === 'follow';
+  }
   exploreSyncFromCamera();
   exploreCam.ready = true;
   exploreBindPointer();

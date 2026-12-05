@@ -74,8 +74,16 @@ function plantPlatform(k, mat, x0, x1, z0, z1, y, label) {
       k.rail([x0, z0], [x0, z1], y + 0.08, label + ' handrail', PLANT_RAIL_H);
       k.rail([x1, z0], [x1, z1], y + 0.08, label + ' handrail', PLANT_RAIL_H);
     }
+let plantHazardMatCache = null;
+function plantHazardMat() {
+      if (!plantHazardMatCache && typeof hvAtlas === 'function') {
+        plantHazardMatCache = new THREE.MeshStandardMaterial({ map: hvAtlas(), roughness: 0.55, metalness: 0.25 });
+      }
+      return plantHazardMatCache;
+    }
+
 // A site cabin at real size: 2.6 m walls, 2.1 m door, bldKit trim/eaves/lamps/litGlass and interior desk
-function plantCabin(k, kind, cx, cz, w, d, label, { winFace = '+z', doorFace = '-z', color = 0xf4f4f5 } = {}) {
+function plantCabin(k, kind, cx, cz, w, d, label, { winFace = '+z', doorFace = '-z', color = 0xf4f4f5, signText = null, signBg = '#1e293b' } = {}) {
       const M = plantMats(), h = 2.6 * PU;
       const K = typeof bldKit === 'function' ? bldKit() : null;
       k.box(M.concrete, w + 0.5, 0.24, d + 0.5, cx, 0.12, cz, label + ' base');
@@ -92,6 +100,10 @@ function plantCabin(k, kind, cx, cz, w, d, label, { winFace = '+z', doorFace = '
         const winW = Math.min(w, d) * 0.55, winH = 1.2 * PU, winY = 1.55 * PU;
         bldWindow(wf, 0, winY, winW, winH, { frame: K.darkTrim, glass: K.litGlass });
         bldLamp(wf, -winW * 0.55, winY + winH * 0.35);
+        // Side observation window on an adjacent wall for extra visibility & dusk glow
+        const sideWinMap = { '+z': 'right', '-z': 'left', '+x': 'front', '-x': 'back' };
+        const swf = bldFace(g, sideWinMap[winFace] || 'right', w, d);
+        bldWindow(swf, 0, winY, Math.min(w, d) * 0.42, 0.95 * PU, { frame: K.darkTrim, glass: K.litGlass });
         const df = bldFace(g, sideMap[doorFace] || 'back', w, d);
         const doorX = doorFace[1] === 'z' ? w * 0.25 : 0, doorW = 0.9 * PU, doorH = 2.1 * PU;
         const dp = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.06), K.darkMetal);
@@ -100,7 +112,18 @@ function plantCabin(k, kind, cx, cz, w, d, label, { winFace = '+z', doorFace = '
         df.add(dp);
         bldDoor(df, doorX, doorW, doorH, { frame: K.darkTrim, doorDepth: 0.06 });
         bldLamp(df, doorX, doorH + 0.42);
-        // Interior control desk & dual monitors
+        // Exterior electrical disconnect box & conduit beside the door
+        const ebox = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.6, 0.16), K.darkMetal);
+        ebox.position.set(doorX - doorW * 0.85, 1.45, 0.08);
+        ebox.userData.plantLabel = label + ' electrical panel';
+        df.add(ebox);
+        if (signText && typeof makeSignMesh === 'function') {
+          const s = makeSignMesh(signText, { bg: signBg, fg: '#f8fafc', width: Math.min(w * 0.72, 4.4), height: 0.72 });
+          s.position.set(0, h - 0.32, 0.08);
+          s.userData.plantLabel = signText;
+          wf.add(s);
+        }
+        // Interior control desk, dual monitors & ceiling light (glows at dusk)
         const desk = new THREE.Group();
         const rotMap = { '+z': 0, '-z': Math.PI, '+x': Math.PI / 2, '-x': -Math.PI / 2 };
         desk.rotation.y = rotMap[winFace] || 0;
@@ -118,6 +141,11 @@ function plantCabin(k, kind, cx, cz, w, d, label, { winFace = '+z', doorFace = '
         addDeskPart(new THREE.BoxGeometry(0.68, 0.44, 0.05), M.screen, 0.45, 1.38, -0.1, 0, -0.15);
         addDeskPart(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 12), M.dark, 0, 0.55, -0.75);
         addDeskPart(new THREE.BoxGeometry(0.5, 0.55, 0.08), M.dark, 0, 0.9, -0.98);
+        // Interior overhead fluorescent fixture (shared K.bulb glows at dusk)
+        const ceilBulb = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.28), K.bulb);
+        ceilBulb.position.set(0, h - 0.14, 0);
+        ceilBulb.userData.plantLabel = label + ' interior light';
+        desk.add(ceilBulb);
         g.add(desk);
       } else {
         const face = (f, c, ww, hh, y, mat, lab) => {
@@ -141,35 +169,76 @@ buildBatchPlantModel = function () {
       const tx0 = -4, tx1 = 4, tz0 = L - 4.6, tz1 = L + 4.6;
       k.legs(M.frame, tx0, tx1, tz0, tz1, 0, deck, 0.5, 'Mixer tower: steel columns', { braceX: false });
       [[tx0, tz0], [tx1, tz0], [tx0, tz1], [tx1, tz1]].forEach(([x, z]) => { k.box(M.concrete, 1.4, 0.5, 1.4, x, 0.25, z, 'Concrete footing'); plantSolid('batch', { x, z, w: 1.4, d: 1.4, h: deck, label: 'Mixer tower column' }); });
-      // (yellow-and-black guards on the columns at truck height)
-      [[tx0, tz0], [tx1, tz0], [tx0, tz1], [tx1, tz1]].forEach(([x, z]) => k.box(M.yellow, 0.7, 1.6, 0.7, x, 0.8, z, 'Column guard'));
+      // (yellow-and-black hazard-striped guards on the columns at truck height)
+      const hazMat = plantHazardMat();
+      [[tx0, tz0], [tx1, tz0], [tx0, tz1], [tx1, tz1]].forEach(([x, z]) => {
+        if (hazMat && typeof hvUV === 'function') {
+          root.add(plantPart(hvUV(new THREE.BoxGeometry(0.76, 1.6, 0.76), 'hazard'), hazMat, 'Column guard (hazard striped)', x, 0.8, z));
+        } else {
+          k.box(M.yellow, 0.7, 1.6, 0.7, x, 0.8, z, 'Column guard');
+        }
+      });
       plantPlatform(k, M.frameDark, tx0 - 0.6, tx1 + 0.6, tz0 - 0.6, tz1 + 0.6, deck, 'Mixer deck');
       [[tx0, tz0], [tx1, tz0], [tx0, tz1], [tx1, tz1]].forEach(([x, z]) => k.beam(M.frame, [x, deck, z], [x, 14 * PU, z], 0.36, 'Mixer tower: upper frame'));
       [9.5 * PU, 13 * PU].forEach(y => { k.box(M.frameDark, tx1 - tx0, 0.3, 0.3, 0, y, tz0, 'Tower beam'); k.box(M.frameDark, tx1 - tx0, 0.3, 0.3, 0, y, tz1, 'Tower beam'); });
       plantPlatform(k, M.frameDark, tx0, tx1, tz0, tz1, 9.5 * PU, 'Weigh-hopper floor');
       k.box(M.galv, tx1 - tx0 + 1.2, 0.18, tz1 - tz0 + 1.2, 0, 14 * PU + 0.1, L, 'Tower roof', 0, 0, 0.05);
-      // cladding on the upper tower (blue sheeting), open at the deck
-      k.box(M.frame, tx1 - tx0, 13 * PU - 9.6 * PU, 0.1, 0, (9.6 * PU + 13 * PU) / 2, tz0 - 0.05, 'Tower cladding');
-      k.box(M.frame, 0.1, 13 * PU - 9.6 * PU, tz1 - tz0, tx1 + 0.05, (9.6 * PU + 13 * PU) / 2, L, 'Tower cladding');
-      // a stair tower at the north-east corner, clear of the load lane (trucks drive on east under the tower)
+      // Roof safety handrails and obstruction beacon on top of the mixer tower
+      const rTop = 14 * PU + 0.2;
+      [[tx0 - 0.5, tz0 - 0.5, tx1 + 0.5, tz0 - 0.5], [tx0 - 0.5, tz1 + 0.5, tx1 + 0.5, tz1 + 0.5],
+       [tx0 - 0.5, tz0 - 0.5, tx0 - 0.5, tz1 + 0.5], [tx1 + 0.5, tz0 - 0.5, tx1 + 0.5, tz1 + 0.5]]
+        .forEach(([ax, az, bx, bz]) => k.rail([ax, az], [bx, bz], rTop, 'Tower roof handrail', PLANT_RAIL_H));
+      root.add(plantPart(new THREE.SphereGeometry(0.22, 10, 8), M.beaconRed, 'Tower obstruction beacon', tx1 + 0.3, rTop + 0.45, tz1 + 0.3));
+      k.box(M.dark, 0.14, 0.4, 0.14, tx1 + 0.3, rTop + 0.15, tz1 + 0.3, 'Beacon mast');
+      // Cladding on the upper tower (blue sheeting) with structural ribs & lit windows at dusk
+      const cladY = (9.6 * PU + 13.8 * PU) / 2, cladH = 13.8 * PU - 9.6 * PU;
+      k.box(M.frame, tx1 - tx0, cladH, 0.1, 0, cladY, tz0 - 0.05, 'Tower cladding');
+      k.box(M.frame, tx1 - tx0, cladH * 0.55, 0.1, 0, 12.1 * PU, tz1 + 0.05, 'Tower front cladding');
+      k.box(M.frame, 0.1, cladH, tz1 - tz0, tx1 + 0.05, cladY, L, 'Tower cladding');
+      k.box(M.frame, 0.1, cladH, tz1 - tz0, tx0 - 0.05, cladY, L, 'Tower cladding');
+      [-2.2, 0, 2.2].forEach(dx => {
+        k.box(M.frameDark, 0.16, cladH, 0.14, dx, cladY, tz0 - 0.08, 'Tower cladding rib');
+        k.box(M.frameDark, 0.16, cladH * 0.55, 0.14, dx, 12.1 * PU, tz1 + 0.08, 'Tower cladding rib');
+      });
+      const K_bld = typeof bldKit === 'function' ? bldKit() : null;
+      if (K_bld) {
+        [-1.8, 1.8].forEach(wx => {
+          k.box(K_bld.litGlass, 1.5, 1.1, 0.08, wx, 11.4 * PU, tz1 + 0.12, 'Tower observation window');
+          k.box(K_bld.darkTrim, 1.66, 0.1, 0.14, wx, 11.4 * PU + 0.58, tz1 + 0.13, 'Window frame');
+          k.box(K_bld.darkTrim, 1.66, 0.1, 0.14, wx, 11.4 * PU - 0.58, tz1 + 0.13, 'Window frame');
+        });
+      }
+      // Caged access ladder from mixer deck up to weigh-hopper floor & tower roof
+      plantLadder(k, tx1 + 0.45, L + 2.4, deck, 14 * PU + 0.4, Math.PI / 2, 'Mixer tower upper ladder');
+      // Stair tower at the north-east corner, clear of the load lane, with landings and yellow handrails
       for (let i = 0; i < 4; i++) {
         const y0 = i * deck / 4, y1 = y0 + deck / 4;
-        k.beam(M.frameDark, [tx1 + 1.6, y0, tz0 - (i % 2 ? 4 : 0.6)], [tx1 + 1.6, y1, tz0 - (i % 2 ? 0.6 : 4)], 1.4, 'Stair flight');
+        const zA = tz0 - (i % 2 ? 4 : 0.6), zB = tz0 - (i % 2 ? 0.6 : 4);
+        k.beam(M.frameDark, [tx1 + 1.6, y0, zA], [tx1 + 1.6, y1, zB], 1.4, 'Stair flight');
+        k.rail([tx1 + 2.3, zA], [tx1 + 2.3, zB], (y0 + y1) / 2 + 0.2, 'Stair handrail', PLANT_RAIL_H);
+        k.box(M.galv, 1.6, 0.12, 1.0, tx1 + 1.6, y1, zB, 'Stair landing');
       }
       plantSolid('batch', { x: tx1 + 1.6, z: tz0 - 2.3, w: 1.8, d: 4.4, h: deck, label: 'Stair tower' });
       plantSolid('batch', { x: 0, z: L, w: tx1 - tx0, d: tz1 - tz0, h: 14 * PU, y0: deck - 0.4, color: 0x1d4ed8, label: 'Mixer tower' });
-      // 2. Twin-shaft mixer (3 m³) on the deck, the discharge gate and the loading chute over the truck
+      // 2. Twin-shaft mixer (3 m³) on the deck, the discharge gate, dust hood and loading chute
       const mixer = plantTwinShaft(4.2, 2.4, 1.8, 'Twin-shaft mixer (3 m³)', M.grey);
       mixer.group.position.set(0, deck + 0.1, L);
       root.add(mixer.group);
       parts.mixerShafts = mixer.shafts;
+      k.box(M.galv, 1.4, 1.1, 1.2, -2.5, deck + 2.2, L + 1.5, 'Mixer dust collector');
+      k.pipe(M.galv, [-1.2, deck + 2.0, L + 0.5], [-2.2, deck + 2.2, L + 1.4], 0.22, 'Mixer dust extraction duct');
       k.cyl(M.grey, 1.1, 0.8, 0, deck - 0.5, L, 'Mixer discharge gate', { geo: 'pyr' });
+      k.cyl(M.yellow, 0.12, 0.9, 1.1, deck - 0.4, L + 0.6, 'Discharge gate pneumatic cylinder', { rz: Math.PI / 3 });
       k.cyl(M.rubber, 0.45, 1.2, 0, deck - 1.5, L, 'Truck loading chute (rubber boot)', { r2: 0.45 });
       parts.chuteTip = new THREE.Vector3(0, deck - 2.1, L);
-      // 3. Weigh hoppers on load cells, on the upper floor
+      // 3. Weigh hoppers on load cells, on the upper floor, with vibrators & pneumatic gates
       k.cyl(M.frame, 1.6, 2.0, 1.0, 9.5 * PU + 2.4, L - 1.2, 'Aggregate weigh hopper (on load cells)', { geo: 'pyr' });
+      k.box(M.yellow, 0.38, 0.34, 0.34, 2.1, 9.5 * PU + 2.1, L - 1.2, 'Aggregate hopper vibrator');
+      k.box(M.dark, 0.9, 0.35, 0.9, 1.0, 9.5 * PU + 1.1, L - 1.2, 'Aggregate hopper discharge gate');
       k.cyl(M.white, 0.9, 1.6, -1.8, 9.5 * PU + 2.2, L - 1.3, 'Cement weigh hopper (on load cells)', { geo: 'cone' });
+      k.box(M.yellow, 0.3, 0.28, 0.28, -2.5, 9.5 * PU + 2.0, L - 1.3, 'Cement hopper vibrator');
       k.cyl(M.polyBlue, 0.6, 1.4, -1.6, 9.5 * PU + 1.6, L + 1.9, 'Water weigh tank');
+      k.pipe(M.galv, [-1.6, 9.5 * PU + 0.9, L + 1.9], [-1.0, deck + 1.9, L + 0.4], 0.12, 'Water discharge line to mixer');
       // 4. Two cement silos west of the tower: 3 m across, 19 m tall, on 4 m legs; screw conveyors up to the tower
       parts.screws = [];
       const sR = 1.5 * PU, legH = 4 * PU, coneH = 3 * PU, shellH = 12 * PU;
@@ -180,8 +249,14 @@ buildBatchPlantModel = function () {
         k.cyl(M.white, sR, shellH, x, legH + coneH + shellH / 2, z, lab);
         k.cyl(M.white, sR * 1.02, 0.8, x, legH + coneH + shellH + 0.4, z, lab, { geo: 'cone', rx: Math.PI });
         for (let y = legH + coneH + 2.4; y < legH + coneH + shellH; y += 2.4) k.cyl(M.galv, sR * 1.01, 0.12, x, y, z, `Silo ${n} stiffener ring`);
+        // Cone aeration ring, butterfly valve & bin level indicator conduit
+        k.cyl(M.yellow, sR * 0.52, 0.08, x, legH + coneH * 0.42, z, `Silo ${n} aeration manifold`);
+        k.cyl(M.dark, 0.36, 0.3, x, legH - 0.05, z, `Silo ${n} butterfly discharge valve`);
+        k.box(M.yellow, 0.35, 0.25, 0.25, x + 0.45, legH - 0.05, z, `Silo ${n} valve actuator`);
         const top = legH + coneH + shellH + 0.8;
         k.box(M.grey, 1.4, 1.1, 1.1, x, top + 0.55, z, `Silo ${n} dust collector (filter cartridges)`);
+        k.cyl(M.galv, 0.22, 0.9, x + 0.45, top + 1.35, z, `Silo ${n} dust collector exhaust`);
+        k.cyl(M.yellow, 0.24, 0.35, x - 0.95, top + 0.2, z + 0.6, `Silo ${n} pressure relief valve`);
         const rr = sR * 0.68;
         [[-rr, -rr, rr, -rr], [-rr, rr, rr, rr], [-rr, -rr, -rr, rr], [rr, -rr, rr, rr]].forEach(([ax, az, bx, bz]) => k.rail([x + ax, z + az], [x + bx, z + bz], top - 0.2, `Silo ${n} roof rail`, PLANT_RAIL_H));
         plantLadder(k, x - sR - 0.4, z, legH, top + 1.2, Math.PI / 2, `Silo ${n} caged ladder`);
@@ -189,56 +264,91 @@ buildBatchPlantModel = function () {
         k.cyl(M.dark, 0.2, 0.3, x + sR + 0.15, 1.5, z, `Silo ${n} tanker coupling`);
         const from = [x, legH - 0.2, z], to = [-1.8, 9.5 * PU + 3.2, L - 1.3];
         k.pipe(M.frame, from, to, 0.3, `Screw conveyor ${n} (cement)`);
+        // Screw conveyor upper drive gearbox & motor + mid hanger support
+        k.box(M.grey, 0.48, 0.44, 0.44, to[0], to[1] + 0.1, to[2], `Screw conveyor ${n} gearbox`);
+        k.cyl(M.frameDark, 0.2, 0.55, to[0] + 0.48, to[1] + 0.1, to[2], `Screw conveyor ${n} motor`, { rz: Math.PI / 2 });
+        const mid = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2];
+        k.beam(M.frameDark, [mid[0], 0, mid[2]], [mid[0], mid[1], mid[2]], 0.22, `Screw conveyor ${n} support post`);
         const flange = new THREE.Group(); flange.position.set(...from);
         const fk = plantKit(flange);
         fk.cyl(M.dark, 0.36, 0.12, 0, 0, 0, `Screw conveyor ${n} inlet flange`);
         for (let i = 0; i < 4; i++) fk.box(M.yellow, 0.6, 0.1, 0.08, 0, -0.1, 0, `Screw conveyor ${n} turning`, i * Math.PI / 4);
         fk.flush(); root.add(flange); parts.screws.push(flange);
+        if (typeof makeSignMesh === 'function') {
+          const sSign = makeSignMesh(`SILO ${n} • PORTLAND`, { bg: '#1e3a8a', fg: '#ffffff', width: 2.8, height: 0.6 });
+          sSign.position.set(x, legH + coneH + shellH * 0.62, z + sR + 0.08);
+          sSign.userData.plantLabel = `Cement silo ${n}`;
+          root.add(sSign);
+        }
         parts['silo' + n] = new THREE.Vector3(x, top + 1.2, z);
         plantSolid('batch', { x, z, w: sR * 2, d: sR * 2, h: top, round: true, color: 0xe7e9ec, label: `Cement silo ${n}` });
       });
       // 5. Aggregate feeder: four 3 m bins over a weigh belt, loaded by a loader from the north
-      const bins = [[16.4, 'sand', 'Sand bin (washed concrete sand)', M.sand], [21.2, 'stone', 'Gravel bin (20 mm stone)', M.gravel], [26, 'stone10', 'Crushed stone bin (10 mm)', M.stone], [30.8, 'sand2', 'Sand bin (coarse sand)', M.sand]];
+      const bins = [[16.4, 'sand', 'Sand bin (washed concrete sand)', M.sand, 'SAND'], [21.2, 'stone', 'Gravel bin (20 mm stone)', M.gravel, '20MM STONE'], [26, 'stone10', 'Crushed stone bin (10 mm)', M.stone, '10MM STONE'], [30.8, 'sand2', 'Sand bin (coarse sand)', M.sand, 'COARSE SAND']];
       const bz = L - 9, bw = 4.8, bh0 = 3 * PU;
       k.legs(M.frame, 14, 33.2, bz - 2.6, bz + 2.6, 0, bh0, 0.4, 'Aggregate bins: legs');
       parts.binFill = [];
-      bins.forEach(([x, key, lab, mat]) => {
+      bins.forEach(([x, key, lab, mat, tag]) => {
         k.cyl(M.frame, bw * 0.72, 2.4, x, bh0 + 1.2, bz, lab + ': hopper', { geo: 'pyr', r2: 5.2 * 0.72 });
+        k.box(M.dark, 1.1, 0.45, 0.9, x, bh0 - 0.15, bz, lab + ': clamshell discharge gate');
+        k.cyl(M.yellow, 0.08, 0.65, x + 0.65, bh0 - 0.15, bz + 0.35, lab + ': gate actuator', { rz: Math.PI / 2 });
+        k.box(M.yellow, 0.32, 0.28, 0.28, x, bh0 + 1.2, bz + 1.85, lab + ': bin vibrator');
         const fill = plantPart(PLANT_GEO.box, mat, lab, x, bh0 + 3.6, bz);
         fill.scale.set(bw - 0.2, 2.4, 5.0);
         root.add(fill);
         parts.binFill.push({ mesh: fill, key });
+        if (typeof makeSignMesh === 'function') {
+          const bSign = makeSignMesh(tag, { bg: '#0f172a', fg: '#f8fafc', width: 2.6, height: 0.55 });
+          bSign.position.set(x, bh0 + 4.2, bz + 2.82);
+          bSign.userData.plantLabel = lab;
+          root.add(bSign);
+        }
       });
       [14, 18.8, 23.6, 28.4, 33.2].forEach(x => k.box(M.frame, 0.12, 3.6, 5.4, x, bh0 + 3.8, bz, 'Bin divider wall'));
       k.box(M.frame, 19.2, 3.6, 0.12, 23.6, bh0 + 3.8, bz + 2.7, 'Bin wall');
       k.box(M.frame, 19.2, 0.12, 2.4, 23.6, bh0 + 6.2, bz - 3.4, 'Bin loading flare', 0, 0.6);
+      // Concrete wheel-stop bumper on the north loader approach
+      k.box(M.concrete, 20.0, 0.45, 0.6, 23.6, 0.22, bz - 4.4, 'Loader wheel-stop curb');
       parts.binsTop = new THREE.Vector3(23.6, bh0 + 6, bz);
       plantSolid('batch', { x: 23.6, z: bz, w: 19.6, d: 5.6, h: bh0 + 5.8, color: 0x1d4ed8, label: 'Aggregate bins' });
       const wb = plantConveyor([34, 1.4, bz], [12, 1.4, bz], 1.3, 'Aggregate weigh belt conveyor (on load cells)', { bents: false });
       root.add(wb.group);
       parts.belts = [wb];
+      // Weigh belt skirtboards & load-cell frame
+      [-0.72, 0.72].forEach(dz => k.box(M.frameDark, 19.2, 0.35, 0.08, 23.6, 1.7, bz + dz, 'Weigh belt skirtboard'));
       // 6. The inclined belt (about 30 m) from the weigh belt up to the aggregate weigh hopper
-      const inc = plantConveyor([11, 1.6, bz], [2.2, 9.5 * PU + 4.4, L - 1.2], 1.3, 'Inclined belt conveyor (aggregates to the mixer)', { cover: true, bents: false });
+      const incA = [11, 1.6, bz], incB = [2.2, 9.5 * PU + 4.4, L - 1.2];
+      const inc = plantConveyor(incA, incB, 1.3, 'Inclined belt conveyor (aggregates to the mixer)', { cover: true, bents: false });
       root.add(inc.group);
       parts.belts.push(inc);
+      // Tail loading hopper & head chute hood on the inclined conveyor
+      k.cyl(M.frame, 1.2, 0.9, incA[0], incA[1] + 0.55, incA[2], 'Conveyor tail feed hopper', { geo: 'pyr', r2: 1.4 });
+      k.box(M.frameDark, 1.6, 1.5, 1.6, incB[0] - 0.4, incB[1] + 0.1, incB[2], 'Conveyor head chute hood');
+      // Maintenance catwalk with yellow handrail alongside the inclined conveyor
+      k.beam(M.galv, [incA[0], incA[1] - 0.1, incA[2] + 1.15], [incB[0], incB[1] - 0.1, incB[2] + 1.15], 0.55, 'Conveyor maintenance catwalk');
+      k.beam(M.yellow, [incA[0], incA[1] + 0.95, incA[2] + 1.4], [incB[0], incB[1] + 0.95, incB[2] + 1.4], 0.05, 'Conveyor catwalk handrail', true);
       [0.3, 0.62].forEach(f => {
-        const p = new THREE.Vector3(11, 1.6, bz).lerp(new THREE.Vector3(2.2, 9.5 * PU + 4.4, L - 1.2), f);
+        const p = new THREE.Vector3(...incA).lerp(new THREE.Vector3(...incB), f);
         k.legs(M.frame, p.x - 0.9, p.x + 0.9, p.z - 0.8, p.z + 0.8, 0, p.y - 0.6, 0.3, 'Conveyor support bent', { braceZ: false });
         plantSolid('batch', { x: p.x, z: p.z, w: 2, d: 1.8, h: p.y, label: 'Conveyor support' });
       });
-      // 7. Water tank (5 m x 4 m) with its pump and the line up to the water weigh tank
+      // 7. Water tank (5 m x 4 m) with its pump, valves and the line up to the water weigh tank
       k.cyl(M.polyBlue, 2.0 * PU / 2 * 1.6, 4 * PU, -6, 2 * PU + 0.3, L - 16, 'Water tank (25,000 L, filled from the lake)');
       k.box(M.concrete, 6, 0.3, 6, -6, 0.15, L - 16, 'Water tank base');
+      k.box(M.frameDark, 0.9, 0.65, 0.7, -3.4, 0.62, L - 14.5, 'Water booster pump');
+      k.cyl(M.yellow, 0.2, 0.06, -3.4, 1.05, L - 14.5, 'Water shutoff valve');
       k.run(M.galv, [[-6, 4 * PU + 0.3, L - 16], [-6, 4 * PU + 1.5, L - 16], [-1.6, 9.5 * PU + 1.0, L + 1.9]], 0.12, 'Water line to the mixer');
       plantSolid('batch', { x: -6, z: L - 16, w: 5.2, d: 5.2, h: 6.8, round: true, color: 0x2b6cb0, label: 'Water tank' });
-      // 8. Admixture totes (1 m cubes) and the dosing pump
+      // 8. Admixture totes (1 m cubes) and the dosing pump skid
       [[2, L - 12], [3.8, L - 12]].forEach(([x, z], i) => {
         k.box(M.wood, 1.8, 0.24, 1.8, x, 0.12, z, 'Admixture tote pallet');
         k.box(i ? M.toteBlue : M.toteAmber, 1.6, 1.6, 1.6, x, 1.05, z, i ? 'Admixture tote: set retarder' : 'Admixture tote: water reducer');
       });
+      k.box(M.grey, 0.85, 0.6, 0.6, 1.0, 0.3, L - 12, 'Admixture dosing pump skid');
+      k.run(M.galv, [[1.0, 0.6, L - 12], [1.0, deck + 1.2, L - 12], [0.5, deck + 1.4, L - 0.8]], 0.05, 'Admixture dosing line');
       plantSolid('batch', { x: 2.9, z: L - 12, w: 3.8, d: 2, h: 2, label: 'Admixture totes' });
       // 9. Control room (6 m x 3.2 m) beside the tower, its window on the load lane
-      plantCabin(k, 'batch', -9, L - 7.2, 9.6, 5.1, 'Batch control room', { winFace: '+z', doorFace: '-x' });
+      plantCabin(k, 'batch', -9, L - 7.2, 9.6, 5.1, 'Batch control room', { winFace: '+z', doorFace: '-x', signText: 'BATCH CONTROL', signBg: '#1d4ed8' });
       k.box(M.screen, 1.2, 0.8, 0.08, -9, 0.3 + 1.6 * PU, L - 7.2 + 2.62, 'Batching computer (mix designs and tickets)');
       const beacon = (mat, x, y, z, lab) => { const b = plantPart(new THREE.SphereGeometry(0.24, 12, 8), mat, lab, x, y, z); root.add(b); return b; };
       parts.beaconGreen = beacon(M.beaconGreen, -11, 0.3 + 2.6 * PU + 0.45, L - 5.2, 'Running light');

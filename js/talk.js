@@ -60,6 +60,7 @@ function talkSaveName(name) {
       const input = talkEl('visitorNameInput');
       if (input) input.value = clean;
       if (clean && clean !== before && typeof recordVisitorMemory === 'function') recordVisitorMemory(clean, 'Visited Kelo-1 in his timeless Okanagan valley.');
+      if (clean && clean !== before && typeof onCompanionVisitorEvent === 'function') onCompanionVisitorEvent('visitor', clean);
       talkRenderName();
       talkUi.key = '';
       renderTalkTab();
@@ -531,6 +532,7 @@ async function talkSendPhoto(text, attach) {
       const visitor = talkVisitorName() || 'curiousWanderer';
       state.chatLog.push({ sender: visitor, text, time: 'Just now', isBot: false, at: Date.now(), img: attach.thumb, imgName: talkClip(attach.name, 60) });
       if (typeof recordVisitorMemory === 'function') recordVisitorMemory(visitor, `Inspired me with image "${attach.name}"`);
+      if (typeof onCompanionVisitorEvent === 'function') onCompanionVisitorEvent('chat', visitor, text);
       const chip = talkAddAction('Making something inspired by your photo', 'queued');
       renderAllUI();
       if (!(await talkWaitUntilFree())) { talkSetStatus(chip, 'blocked', 'He was busy; try again in a while'); return; }

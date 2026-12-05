@@ -14,6 +14,15 @@
 - [x] **Fix his self-coded bot friend and dog to current standards** (`js/companions.js`, `js/lighting.js`, `js/main.js`, `index.html`)
 - [x] **Check current self-code logic and implementation** (`js/upgrades.js`, `js/agent.js`, `js/town.js`)
 
+## Batch 4 Parallel Features (2026-12-05) — COMPLETED
+- [x] **Automated Node test suite (`npm test`)** (`tests/*.test.js`, `tests/harness.js`, `package.json` — 39/39 passing across 7 suites)
+- [x] **Virtual orders board (no NPCs)** (`js/orders.js`, `js/agent.js`, `js/main.js`, `js/brainrank.js`, `index.html`)
+- [x] **Contextual world SFX** (`js/worldsfx.js`, `index.html` — WebAudio via `pastimeAudioCtx()`, mute & TTS-ducking aware)
+- [x] **HUD Jump to Kelo / Active Job + Follow-Cam** (`js/followcam.js`, `js/explore.js`, `js/agent.js`, `css/style.css`, `index.html`)
+- [x] **Site interiors & batch plant polish** (`js/plantsite.js`, `js/farm2models.js`, `js/quarry.js`)
+- [x] **LA districts visual & night-lighting polish** (`js/lashops.js`, `js/lacity.js`, `js/lahollywood.js`, `js/ladowntown.js`, `js/lacoast.js`, `js/lamotors.js`, `js/lastudio.js`, `js/lamap.js`, `js/latrain.js`, `js/latraffic.js`)
+- [x] **Companion free-roam & helper/alert routines** (`js/companions.js`, `js/postoffice.js`, `js/agent.js`, `js/talk.js`)
+
 ## API-backed inner life and character development (branch `agent/inner-life`) — MERGED (PR #5) & CHROME-TESTED
 - Owner requirement (2026-12-03): build Kelo's persistent identity, emotional model, personality development, relationships, autobiographical memory, self-reflection, motivation and Brain dashboard; **leave the offline/procedural brain as-is**.
 - Built on the branch: `js/innerlife.js` (persistent identity/values, traits with slow capped drift, emotional appraisal and recovery, drives, bounded episodes/milestones, relationships, self-narrative, self-model strengths/growth areas, reflection, prompt context and Brain dashboard); loaded after `memory.js` in `index.html`.

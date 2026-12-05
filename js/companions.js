@@ -10,6 +10,7 @@
 // whatever his body looks like.
 
 const COMPANION_TRAIL_STEP = 0.35;
+const COMPANION_CALL_DURATION_MS = 20000;
 const COMPANION_HOME = {
   get bedside() {
     const h = (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.house) || (typeof HOUSE !== 'undefined' ? HOUSE : { x: -9.5, z: -15.2 });
@@ -29,18 +30,21 @@ const COMPANION_HOME = {
   }
 };
 
-let companionTrail = [];       // where Kelo-1 has walked lately, newest last
+let companionTrail = [];       // where Kelo-1 has walked lately, used only when Called
 let companionBot = null;       // { group, wheel, body, head, eyes, antennaTip, armL, armR, crate, tool, pos, heading, ... }
 let companionPet = null;       // { group, kind, head, tail, legs, pos, heading, ... }
 let companionBubbleEl = null;
+let petBubbleEl = null;
 let companionViewportEl = null;
 let companionBubbleUntil = 0;
+let petBubbleUntil = 0;
 let companionNextChat = 0;
 let companionNextDiary = 0;
 let companionWasSleeping = false;
 let companionWeldSince = 0;
 let companionFetch = null;     // the fetch game in progress: { ball, phase, ... }
 let companionPetHappyUntil = 0;
+let companionLastBarkAt = 0;
 const _companionBubbleVec = new THREE.Vector3();
 
 // --- Kelo-1's trail: they follow in his footsteps, so they go through doors and round buildings
@@ -104,7 +108,10 @@ function companionUpdateGround(c, x, z, heading, span, asleep) {
         c._targetPitch = companionSlopePitch(x, z, heading, span);
         c._pitchHeading = heading;
       }
-      return { gy: c._groundY, targetPitch: asleep ? 0 : (c._targetPitch || 0) };
+      const out = c._groundOut || (c._groundOut = { gy: 0, targetPitch: 0 });
+      out.gy = c._groundY;
+      out.targetPitch = asleep ? 0 : (c._targetPitch || 0);
+      return out;
     }
 
 function companionLakeMaxZ() {
@@ -190,6 +197,85 @@ function companionStep(c, goal, speed, dt, opts = {}) {
       if (moved > 0.001) c.heading = companionAngleTo(c.heading, Math.atan2(dx, dz), 8, dt);
       else c.speed *= 0.5;
       return moved;
+    }
+
+function companionIsNightOrSleep() {
+      if (keloAsleepInBed()) return true;
+      if (typeof worldNow === 'function') {
+        const w = worldNow();
+        if (w && w.isNight) return true;
+      }
+      return false;
+    }
+
+function companionPickRoamTarget(c) {
+      const maxZ = companionLakeMaxZ();
+      const home = COMPANION_HOME.yard;
+      for (let i = 0; i < 24; i++) {
+        // Mix wide valley/town spots with local strolls around current position
+        const local = i < 12;
+        const x = local ? c.pos.x + (Math.random() * 2 - 1) * 14 : -34 + Math.random() * 60;
+        const z = Math.min(maxZ, local ? c.pos.z + (Math.random() * 2 - 1) * 12 : -21 + Math.random() * 27);
+        if (Math.hypot(x - c.pos.x, z - c.pos.z) < 2.2) continue;
+        if (typeof offLimits === 'function' && offLimits(x, z, 0.45)) continue;
+        if (!companionPosBlocked(x, z, null, c._stepOpts)) {
+          c.target.x = x;
+          c.target.z = z;
+          return;
+        }
+      }
+      const fb = companionSafeSpot(home.x + (Math.random() * 4 - 2), home.z + (Math.random() * 4 - 2), null, c._stepOpts);
+      c.target.x = fb.x;
+      c.target.z = fb.z;
+    }
+
+function companionPickActiveJobSite(c) {
+      const sites = [];
+      // 1. Active build site
+      if (typeof state !== 'undefined') {
+        if (state.isBuilding && state.botPos) {
+          sites.push({ x: state.botPos.x - 1.5, z: state.botPos.z + 1.2, label: 'the build site', kind: 'build' });
+        }
+        if (Array.isArray(state.projects)) {
+          for (let i = 0; i < state.projects.length; i++) {
+            const p = state.projects[i];
+            if (p && (p.status === 'gathering' || p.status === 'building')) {
+              const px = Number.isFinite(p.x) ? p.x : (typeof TOWN_LOCATIONS !== 'undefined' && TOWN_LOCATIONS.weld ? TOWN_LOCATIONS.weld.x : COMPANION_HOME.weld.x);
+              const pz = Number.isFinite(p.z) ? p.z : (typeof TOWN_LOCATIONS !== 'undefined' && TOWN_LOCATIONS.weld ? TOWN_LOCATIONS.weld.z : COMPANION_HOME.weld.z);
+              sites.push({ x: px - 1.4, z: pz + 1.2, label: 'the build site', kind: 'build' });
+              break;
+            }
+          }
+        }
+        // 2. Workshop (welding forge / workshop building)
+        const wsActive = state.currentLocKey === 'weld' || state.currentLocKey === 'workshop'
+          || (state.workshop && ((Array.isArray(state.workshop.queue) && state.workshop.queue.length > 0) || state.workshop.active));
+        if (wsActive) {
+          const w = (typeof TOWN_LOCATIONS !== 'undefined' && TOWN_LOCATIONS.workshop) || COMPANION_HOME.weld;
+          sites.push({ x: w.x, z: w.z, label: 'the workshop', kind: 'workshop' });
+        }
+        // 3. Garden / Farm
+        const gardenActive = (Array.isArray(state.gardenPlots) && state.gardenPlots.some(p => p && (p.crop || p.planted || p.ripe || (typeof p.water === 'number' && p.water < 0.65))))
+          || (Array.isArray(state.plantings) && state.plantings.length > 0);
+        if (gardenActive && typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.garden) {
+          sites.push({ x: MAP_LAYOUT.garden.x - 1.1, z: MAP_LAYOUT.garden.z + 1.2, label: 'the garden', kind: 'garden' });
+        }
+        const farmActive = state.farm && state.farm.site && Array.isArray(state.farm.fields)
+          && state.farm.fields.some(f => f && (f.crop || f.planned || f.soil === 'seeded'));
+        if (farmActive) {
+          const fs = state.farm.site;
+          const fx = fs.minX + 4, fz = Math.min(companionLakeMaxZ(), fs.maxZ - 8);
+          if (Math.hypot(fx - c.pos.x, fz - c.pos.z) < 120) {
+            sites.push({ x: fx, z: fz, label: 'the farm', kind: 'farm' });
+          }
+        }
+      }
+      if (!sites.length) return null;
+      const chosen = sites[Math.floor(Math.random() * sites.length)];
+      const safe = companionSafeSpot(chosen.x, chosen.z, chosen, { allowOffLimits: chosen.kind === 'workshop' });
+      chosen.x = safe.x;
+      chosen.z = safe.z;
+      return chosen;
     }
 
 // --- The robot friend -------------------------------------------------------------------------
@@ -283,7 +369,18 @@ function buildCompanionBot3D() {
       const start = companionSafeSpot(state.botPos.x - 1.4, state.botPos.z - 1.2, state.botPos);
       g.position.set(start.x, companionGroundY(start.x, start.z), start.z);
       scene.add(g);
-      companionBot = { group: g, wheel, body, head, eyes, antennaTip, armL, armR, crate, tool, nightLight, glow, pos: { ...start }, heading: 0, slopePitch: 0, speed: 0, roll: 0, toolIdx: 0, handOut: 0 };
+      companionBot = {
+        group: g, wheel, body, head, eyes, antennaTip, armL, armR, crate, tool, nightLight, glow,
+        pos: { x: start.x, z: start.z },
+        target: { x: start.x, z: start.z },
+        _goal: { x: start.x, z: start.z },
+        _stepOpts: { allowOffLimits: false },
+        _groundOut: { gy: 0, targetPitch: 0 },
+        mode: 'roam', modeUntil: 0, followUntil: 0,
+        nextAssistAt: Date.now() + 18000, assistSite: null, stuckTime: 0,
+        heading: 0, slopePitch: 0, speed: 0, roll: 0, toolIdx: 0, handOut: 0
+      };
+      companionPickRoamTarget(companionBot);
       companionNextChat = Date.now() + 15000;
       companionNextDiary = Date.now() + 4 * 60000;
       if (typeof renderCompanionsUI === 'function') renderCompanionsUI();
@@ -309,87 +406,208 @@ function updateCompanionBot(t) {
       const c = companionBot;
       if (!c) return;
       const dt = companionDt(c, t);
-      recordCompanionTrail();
+      const now = Date.now();
       const kp = keloGroup.position;
       const kd = Math.hypot(kp.x - c.pos.x, kp.z - c.pos.z);
-      // Far away (he drove off, or took the elevator): it catches up on its own
-      if (kd > 22) {
-        const p = companionTrailPoint(2);
-        const safe = companionSafeSpot(p.x - 1, p.z - 1, kp);
-        c.pos.x = safe.x; c.pos.z = safe.z;
+
+      // Follow only when explicitly Called and until followUntil expires
+      if (c.mode === 'follow') {
+        recordCompanionTrail();
+        if (now > c.followUntil) {
+          c.mode = 'roam';
+          companionPickRoamTarget(c);
+        }
       }
+
       const asleep = keloAsleepInBed();
-      const welding = state.currentLocKey === 'weld' && !state.isWalking;
-      const hauling = typeof carriedObject !== 'undefined' && carriedObject && state.isWalking && !state.riding;
-      let goal;
-      if (asleep) goal = COMPANION_HOME.bedside;
-      else if (welding) goal = COMPANION_HOME.weld;
-      else if (companionFetch) goal = { x: kp.x - Math.cos(state.botRotY) * 1.4, z: kp.z + Math.sin(state.botRotY) * 1.4 };
-      else if (state.isWalking || kd > 2.4) goal = companionTrailPoint(hauling ? 1.5 : 2.2);
-      else goal = { x: c.pos.x, z: c.pos.z };
-      // Standing still next to him: settle at his side instead of right behind
-      if (!asleep && !welding && !state.isWalking && kd < 2.4) {
-        const side = { x: kp.x - Math.cos(keloGroup.rotation.y) * 1.5, z: kp.z + Math.sin(keloGroup.rotation.y) * 1.5 };
-        if (Math.hypot(side.x - c.pos.x, side.z - c.pos.z) > 0.3 && Math.hypot(side.x - c.pos.x, side.z - c.pos.z) < 3) goal = side;
+      const nightRest = asleep || (companionIsNightOrSleep() && c.mode !== 'follow');
+      const welding = c.mode === 'follow' && state.currentLocKey === 'weld' && !state.isWalking;
+      const hauling = c.mode === 'follow' && typeof carriedObject !== 'undefined' && carriedObject && state.isWalking && !state.riding;
+      const chatting = Boolean(state.isPracticing && kd < 4.5 && !companionFetch);
+
+      // State transitions for independent roaming
+      if (nightRest) {
+        c.mode = 'rest';
+      } else if (c.mode === 'rest') {
+        c.mode = 'roam';
+        companionPickRoamTarget(c);
+      } else if (c.mode !== 'follow' && !chatting) {
+        if (c.mode === 'roam') {
+          const td = Math.hypot(c.target.x - c.pos.x, c.target.z - c.pos.z);
+          if (td < 0.45 || c.stuckTime > 2.0) {
+            c.stuckTime = 0;
+            c.mode = Math.random() < 0.4 ? 'inspect' : 'idle';
+            c.modeUntil = now + 3000 + Math.random() * 4000;
+          } else if (now > c.nextAssistAt) {
+            const site = companionPickActiveJobSite(c);
+            c.nextAssistAt = now + 45000 + Math.random() * 35000;
+            if (site) {
+              c.assistSite = site;
+              c.target.x = site.x;
+              c.target.z = site.z;
+              c.mode = 'assist';
+              c.stuckTime = 0;
+            }
+          }
+        } else if (c.mode === 'assist') {
+          const td = Math.hypot(c.target.x - c.pos.x, c.target.z - c.pos.z);
+          if (td < 0.65 || c.stuckTime > 3.0) {
+            c.stuckTime = 0;
+            c.mode = 'assist_work';
+            c.modeUntil = now + 6500 + Math.random() * 3000;
+            if (c.assistSite && now > companionBubbleUntil + 3000 && Math.random() < 0.65) {
+              const kind = c.assistSite.kind;
+              const line = kind === 'garden' || kind === 'farm'
+                ? pick(['Checking on the crops!', 'The soil looks good today.', 'Helping out in the garden.'])
+                : kind === 'workshop'
+                  ? pick(['Tidying up the workshop.', 'Checking the tools!', 'Workshop looks ready.'])
+                  : pick(['Lending a hand at the build site!', 'Checking the measurements.', 'Looking solid!']);
+              companionSay(line, 3600);
+            }
+          }
+        } else if (c.mode === 'assist_work' || c.mode === 'idle' || c.mode === 'inspect') {
+          if (now > c.modeUntil) {
+            if (now > c.nextAssistAt) {
+              const site = companionPickActiveJobSite(c);
+              c.nextAssistAt = now + 45000 + Math.random() * 35000;
+              if (site) {
+                c.assistSite = site;
+                c.target.x = site.x;
+                c.target.z = site.z;
+                c.mode = 'assist';
+                c.stuckTime = 0;
+              } else {
+                c.mode = 'roam';
+                companionPickRoamTarget(c);
+              }
+            } else {
+              c.mode = 'roam';
+              companionPickRoamTarget(c);
+            }
+          }
+        }
       }
-      const stepOpts = { allowOffLimits: asleep || welding };
-      const moved = companionStep(c, goal, kd > 8 ? 9 : 6, dt, stepOpts);
-      // Keep a little gap from Kelo-1 himself (without pushing into an obstacle)
-      if (kd < 0.9 && !asleep) {
+
+      // Goal selection (zero per-frame allocations)
+      const goal = c._goal;
+      let moveSpeed = 3.8;
+      if (c.mode === 'rest') {
+        const bed = COMPANION_HOME.bedside;
+        goal.x = bed.x; goal.z = bed.z;
+        moveSpeed = 4.5;
+      } else if (chatting) {
+        goal.x = c.pos.x; goal.z = c.pos.z;
+      } else if (c.mode === 'follow') {
+        moveSpeed = kd > 8 ? 8.5 : 5.8;
+        if (welding) {
+          const w = COMPANION_HOME.weld;
+          goal.x = w.x; goal.z = w.z;
+        } else if (state.isWalking || kd > 2.4) {
+          const tp = companionTrailPoint(hauling ? 1.5 : 2.2);
+          goal.x = tp.x; goal.z = tp.z;
+        } else {
+          const sx = kp.x - Math.cos(keloGroup.rotation.y) * 1.5;
+          const sz = kp.z + Math.sin(keloGroup.rotation.y) * 1.5;
+          const sd = Math.hypot(sx - c.pos.x, sz - c.pos.z);
+          if (sd > 0.3 && sd < 3) { goal.x = sx; goal.z = sz; }
+          else { goal.x = c.pos.x; goal.z = c.pos.z; }
+        }
+      } else if (c.mode === 'roam' || c.mode === 'assist') {
+        goal.x = c.target.x; goal.z = c.target.z;
+        moveSpeed = c.mode === 'assist' ? 4.4 : 3.6;
+      } else {
+        goal.x = c.pos.x; goal.z = c.pos.z;
+      }
+
+      c._stepOpts.allowOffLimits = c.mode === 'rest' || welding || c.mode === 'assist';
+      const moved = companionStep(c, goal, moveSpeed, dt, c._stepOpts);
+      if ((c.mode === 'roam' || c.mode === 'assist') && moved < 0.002) c.stuckTime += dt;
+      else c.stuckTime = 0;
+
+      // Keep a little gap from Kelo-1 himself without pushing into an obstacle
+      if (kd < 0.9 && c.mode !== 'rest') {
         const a = Math.atan2(c.pos.x - kp.x, c.pos.z - kp.z);
         const gx = kp.x + Math.sin(a) * 0.9, gz = Math.min(companionLakeMaxZ(), kp.z + Math.cos(a) * 0.9);
-        if (!companionPosBlocked(gx, gz, goal, stepOpts)) { c.pos.x = gx; c.pos.z = gz; }
+        if (!companionPosBlocked(gx, gz, goal, c._stepOpts)) { c.pos.x = gx; c.pos.z = gz; }
       }
+
       c.roll += moved / 0.2;
       c.wheel.rotation.x = c.roll;
-      // Facing: where it's going, or toward him (or the bench) when still
+
       const faceKelo = Math.atan2(kp.x - c.pos.x, kp.z - c.pos.z);
-      if (moved < 0.002) c.heading = companionAngleTo(c.heading, asleep ? Math.atan2(TOWN_LOCATIONS.bed.x - c.pos.x, TOWN_LOCATIONS.bed.z - c.pos.z) : faceKelo, 3, dt);
-      const { gy, targetPitch } = companionUpdateGround(c, c.pos.x, c.pos.z, c.heading, 0.45, asleep);
-      c.slopePitch = (c.slopePitch || 0) + (targetPitch - (c.slopePitch || 0)) * (1 - Math.exp(-8 * dt));
+      const restingAtBed = c.mode === 'rest' && Math.hypot(goal.x - c.pos.x, goal.z - c.pos.z) < 0.35;
+      if (moved < 0.002) {
+        let idleFace = c.heading;
+        if (restingAtBed) idleFace = Math.atan2(TOWN_LOCATIONS.bed.x - c.pos.x, TOWN_LOCATIONS.bed.z - c.pos.z);
+        else if (chatting || c.mode === 'follow' || kd < 3.5) idleFace = faceKelo;
+        else if (c.mode === 'inspect') idleFace = c.heading + Math.sin(t * 0.5) * 0.01;
+        c.heading = companionAngleTo(c.heading, idleFace, 3, dt);
+      }
+
+      const ground = companionUpdateGround(c, c.pos.x, c.pos.z, c.heading, 0.45, restingAtBed);
+      const gy = ground.gy;
+      c.slopePitch = (c.slopePitch || 0) + (ground.targetPitch - (c.slopePitch || 0)) * (1 - Math.exp(-8 * dt));
       c.group.position.set(c.pos.x, gy, c.pos.z);
       c.group.rotation.y = c.heading;
       c.group.rotation.x = c.slopePitch;
-      c.body.rotation.x = Math.min(0.35, c.speed * 0.05);
+
+      const assisting = c.mode === 'assist_work';
+      const inspecting = c.mode === 'inspect';
+      const lean = assisting ? 0.18 + Math.sin(t * 2.6) * 0.05 : inspecting ? 0.12 : Math.min(0.35, c.speed * 0.05);
+      c.body.rotation.x = c.body.rotation.x + (lean - c.body.rotation.x) * (1 - Math.exp(-6 * dt));
       c.body.position.y = 0.42 + Math.sin(t * 3.1) * 0.015;
-      // Head tracking: looks toward Kelo-1 (with subtle idle scan when still), antenna wobbles, eyes blink
-      const lookYaw = companionSignedAngleDiff(c.heading, faceKelo);
-      const idleScan = moved < 0.002 ? Math.sin(t * 0.7) * 0.25 + Math.sin(t * 1.9) * 0.08 : 0;
-      const targetHeadY = asleep ? 0 : Math.max(-0.85, Math.min(0.85, lookYaw + idleScan));
+
+      // Head tracking
+      const lookYaw = (c.mode === 'follow' || chatting || kd < 4.5) ? companionSignedAngleDiff(c.heading, faceKelo) : 0;
+      const idleScan = moved < 0.002 ? Math.sin(t * 0.7) * 0.3 + Math.sin(t * 1.9) * 0.1 : 0;
+      const targetHeadY = restingAtBed ? 0 : Math.max(-0.85, Math.min(0.85, lookYaw + idleScan));
       const headDy = (kp.y + 1.8) - (gy + 1.0);
-      const targetHeadX = asleep ? 0.35 : Math.max(-0.45, Math.min(0.25, -Math.atan2(headDy, Math.max(1.2, kd))));
+      const targetHeadX = restingAtBed ? 0.35 : (inspecting || assisting) ? 0.22 + Math.sin(t * 2.2) * 0.06 : kd < 6 ? Math.max(-0.45, Math.min(0.25, -Math.atan2(headDy, Math.max(1.2, kd)))) : 0;
       c.head.rotation.y = companionAngleTo(c.head.rotation.y, targetHeadY, 6, dt);
       c.head.rotation.x = companionAngleTo(c.head.rotation.x, targetHeadX, 6, dt);
+
       const blink = (t % 4.3) < 0.12 ? 0.15 : 1;
-      c.eyes.forEach(e => { e.scale.y = asleep ? 0.25 : blink; });
-      c.glow.emissiveIntensity = asleep ? 0.3 : 1.2;
+      for (let i = 0; i < c.eyes.length; i++) c.eyes[i].scale.y = restingAtBed ? 0.25 : blink;
+      c.glow.emissiveIntensity = restingAtBed ? 0.3 : 1.2;
       c.antennaTip.position.x = 0.077 + Math.sin(t * 5) * (c.speed > 0.5 ? 0.02 : 0.006);
+
       const nightCfg = (typeof KELO_LIGHTING !== 'undefined' && KELO_LIGHTING.lamps && KELO_LIGHTING.lamps.companionNight)
         || { intensity: 2.8 };
-      c.nightLight.intensity = asleep ? nightCfg.intensity : 0;
-      // Helping: a crate beside him when he hauls, tools at the bench
+      c.nightLight.intensity = restingAtBed ? nightCfg.intensity : 0;
+
+      // Helping: crate when hauling (while following), tools at bench or during workshop assist
       c.crate.visible = Boolean(hauling);
       let armL = 0.15, armR = 0.15;
       if (hauling) { armL = armR = Math.PI - 0.25; }
+      const showTool = welding || (assisting && c.assistSite && c.assistSite.kind === 'workshop');
       if (welding) {
         if (!companionWeldSince) companionWeldSince = t;
         const cycle = (t - companionWeldSince) % 6;
         c.tool.visible = true;
-        c.tool.userData.kinds.forEach((k, i) => { k.m.visible = i === c.toolIdx; });
-        // Reach out with the tool, hold it there, then put it back and pick the next one
+        const kinds = c.tool.userData.kinds;
+        for (let i = 0; i < kinds.length; i++) kinds[i].m.visible = i === c.toolIdx;
         c.handOut = cycle < 2.5 ? Math.min(1, cycle / 0.6) : Math.max(0, 1 - (cycle - 2.5) / 0.6);
         armR = 0.15 + c.handOut * 1.35;
         if (cycle > 5.9) c.toolIdx = (c.toolIdx + 1) % 3;
-        if (cycle < 0.05 && Date.now() > companionBubbleUntil + 4000 && Math.random() < 0.5) {
-          companionSay(pick([`Here, ${c.tool.userData.kinds[c.toolIdx].name}!`, `${c.tool.userData.kinds[c.toolIdx].name.replace(/^the |^a /, '').replace(/^./, x => x.toUpperCase())}? Got it.`, 'Steady hands, Kelo!']));
+        if (cycle < 0.05 && now > companionBubbleUntil + 4000 && Math.random() < 0.5) {
+          companionSay(pick([`Here, ${kinds[c.toolIdx].name}!`, `${kinds[c.toolIdx].name.replace(/^the |^a /, '').replace(/^./, x => x.toUpperCase())}? Got it.`, 'Steady hands, Kelo!']));
           companionBumpStat('toolsHanded');
         }
+      } else if (assisting) {
+        companionWeldSince = 0;
+        c.tool.visible = showTool;
+        if (showTool) {
+          const kinds = c.tool.userData.kinds;
+          for (let i = 0; i < kinds.length; i++) kinds[i].m.visible = i === 0;
+        }
+        armL = 0.65 + Math.sin(t * 3.4) * 0.35;
+        armR = 0.75 + Math.cos(t * 3.4) * 0.35;
       } else {
         companionWeldSince = 0;
         c.tool.visible = false;
       }
       c.armL.pivot.rotation.x = -armL + (c.speed > 0.3 && !hauling ? Math.sin(t * 8) * 0.25 : 0);
-      c.armR.pivot.rotation.x = -armR + (c.speed > 0.3 && !hauling && !welding ? -Math.sin(t * 8) * 0.25 : 0);
+      c.armR.pivot.rotation.x = -armR + (c.speed > 0.3 && !hauling && !welding && !assisting ? -Math.sin(t * 8) * 0.25 : 0);
       if (hauling && Math.random() < dt * 0.05) companionBumpStat('cratesCarried');
       companionChatterTick(asleep);
       updateCompanionBubble();
@@ -409,12 +627,73 @@ function companionBumpStat(key) {
       f.stats[key] = (f.stats[key] || 0) + 1;
     }
 
-// --- Its little speech bubble, floating over its head --------------------------------------
-function companionSay(text, ms = 4200) {
+// --- Speech bubbles & soft bark audio -------------------------------------------------------
+function companionPlayBark(kind = 'dog') {
+      try {
+        if (typeof state !== 'undefined' && state.soundMuted) return;
+        const now = Date.now();
+        if (now - companionLastBarkAt < 2500) return;
+        companionLastBarkAt = now;
+        let ctx = (typeof pastimeAudio !== 'undefined' && pastimeAudio && pastimeAudio.state === 'running') ? pastimeAudio : null;
+        if (!ctx && typeof pastimeAudioCtx === 'function') ctx = pastimeAudioCtx();
+        if (!ctx || ctx.state !== 'running') return;
+        const at = ctx.currentTime + 0.02;
+        if (kind === 'cat') {
+          const out = ctx.createGain();
+          out.connect(ctx.destination);
+          out.gain.setValueAtTime(0.0001, at);
+          out.gain.exponentialRampToValueAtTime(0.035, at + 0.06);
+          out.gain.exponentialRampToValueAtTime(0.0001, at + 0.36);
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, at);
+          osc.frequency.exponentialRampToValueAtTime(660, at + 0.14);
+          osc.frequency.exponentialRampToValueAtTime(420, at + 0.34);
+          osc.connect(out);
+          osc.start(at);
+          osc.stop(at + 0.38);
+          return;
+        }
+        // Two quick playful dog barks
+        for (let b = 0; b < 2; b++) {
+          const bt = at + b * 0.19;
+          const out = ctx.createGain();
+          out.connect(ctx.destination);
+          out.gain.setValueAtTime(0.0001, bt);
+          out.gain.exponentialRampToValueAtTime(0.045, bt + 0.02);
+          out.gain.exponentialRampToValueAtTime(0.0001, bt + 0.13);
+          const osc = ctx.createOscillator();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(b === 0 ? 340 : 390, bt);
+          osc.frequency.exponentialRampToValueAtTime(170, bt + 0.12);
+          osc.connect(out);
+          osc.start(bt);
+          osc.stop(bt + 0.14);
+        }
+      } catch (e) {}
+    }
+
+function companionShowBubble(who, text, ms = 4200) {
+      const host = companionViewportEl || (companionViewportEl = document.getElementById('dioramaViewport'));
+      if (!host) return;
+      const clean = typeof stripCoords === 'function' ? stripCoords(text) : String(text || '');
+      if (who === 'pet') {
+        if (!companionPet) return;
+        if (!petBubbleEl) {
+          petBubbleEl = document.createElement('div');
+          petBubbleEl.id = 'petBubble';
+          petBubbleEl.className = 'absolute pointer-events-none px-2.5 py-1 rounded-2xl bg-amber-50/95 text-amber-900 text-2xs font-semibold shadow-lg border border-amber-300 max-w-[200px] text-center';
+          petBubbleEl.style.transform = 'translate(-50%, -100%)';
+          petBubbleEl.style.zIndex = '5';
+          petBubbleEl.style.transition = 'opacity 0.3s';
+          host.appendChild(petBubbleEl);
+        }
+        petBubbleEl.textContent = `${petName()}: ${clean}`;
+        petBubbleUntil = Date.now() + ms;
+        return;
+      }
       if (!companionBot) return;
       if (!companionBubbleEl) {
-        const host = companionViewportEl || (companionViewportEl = document.getElementById('dioramaViewport'));
-        if (!host) return;
         companionBubbleEl = document.createElement('div');
         companionBubbleEl.id = 'companionBubble';
         companionBubbleEl.className = 'absolute pointer-events-none px-2.5 py-1 rounded-2xl bg-teal-50/95 text-teal-900 text-2xs font-semibold shadow-lg border border-teal-300 max-w-[200px] text-center';
@@ -423,27 +702,41 @@ function companionSay(text, ms = 4200) {
         companionBubbleEl.style.transition = 'opacity 0.3s';
         host.appendChild(companionBubbleEl);
       }
-      companionBubbleEl.textContent = `${companionName()}: ${stripCoords(text)}`;
+      companionBubbleEl.textContent = `${companionName()}: ${clean}`;
       companionBubbleUntil = Date.now() + ms;
     }
 
-function updateCompanionBubble() {
-      if (!companionBubbleEl || !companionBot) return;
-      const show = Date.now() < companionBubbleUntil;
-      if (!show) {
-        if (companionBubbleEl.style.opacity !== '0') companionBubbleEl.style.opacity = '0';
+function companionSay(text, ms = 4200) {
+      companionShowBubble('bot', text, ms);
+    }
+
+function petSay(text, ms = 3800) {
+      companionShowBubble('pet', text, ms);
+    }
+
+function updateOneCompanionBubble(el, comp, until, yOffset, now, host) {
+      if (!el || !comp) return;
+      if (now >= until) {
+        if (el.style.opacity !== '0') el.style.opacity = '0';
         return;
       }
-      companionBubbleEl.style.opacity = '1';
-      const host = companionViewportEl || (companionViewportEl = document.getElementById('dioramaViewport'));
       if (!host || !host.clientWidth || !host.clientHeight || typeof camera === 'undefined' || !camera) {
-        companionBubbleEl.style.opacity = '0';
+        if (el.style.opacity !== '0') el.style.opacity = '0';
         return;
       }
-      _companionBubbleVec.set(companionBot.pos.x, companionBot.group.position.y + 1.75, companionBot.pos.z).project(camera);
-      if (_companionBubbleVec.z > 1 || _companionBubbleVec.z < -1) { companionBubbleEl.style.opacity = '0'; return; }
-      companionBubbleEl.style.left = `${(_companionBubbleVec.x * 0.5 + 0.5) * host.clientWidth}px`;
-      companionBubbleEl.style.top = `${(-_companionBubbleVec.y * 0.5 + 0.5) * host.clientHeight}px`;
+      el.style.opacity = '1';
+      _companionBubbleVec.set(comp.pos.x, comp.group.position.y + yOffset, comp.pos.z).project(camera);
+      if (_companionBubbleVec.z > 1 || _companionBubbleVec.z < -1) { el.style.opacity = '0'; return; }
+      el.style.left = `${(_companionBubbleVec.x * 0.5 + 0.5) * host.clientWidth}px`;
+      el.style.top = `${(-_companionBubbleVec.y * 0.5 + 0.5) * host.clientHeight}px`;
+    }
+
+function updateCompanionBubble() {
+      const now = Date.now();
+      const host = companionViewportEl || (companionViewportEl = document.getElementById('dioramaViewport'));
+      updateOneCompanionBubble(companionBubbleEl, companionBot, companionBubbleUntil, 1.75, now, host);
+      const petY = companionPet && companionPet.kind === 'cat' ? 0.85 : 1.15;
+      updateOneCompanionBubble(petBubbleEl, companionPet, petBubbleUntil, petY, now, host);
     }
 
 // What it pipes up with, depending on what's going on
@@ -607,85 +900,211 @@ function buildPet3D() {
       const start = companionSafeSpot(state.botPos.x + 1.2, state.botPos.z - 0.8, state.botPos);
       g.position.set(start.x, companionGroundY(start.x, start.z), start.z);
       scene.add(g);
-      companionPet = { group: g, body, head, tail, tailMesh, tongue: cat ? null : tongue, legs, ball, kind, pos: { ...start }, heading: 0, slopePitch: 0, speed: 0, gait: 0, sit: 0, lie: 0, sniff: 0, carrying: false };
+      companionPet = {
+        group: g, body, head, tail, tailMesh, tongue: cat ? null : tongue, legs, ball, kind,
+        pos: { x: start.x, z: start.z },
+        target: { x: start.x, z: start.z },
+        alertTarget: { x: start.x, z: start.z },
+        _goal: { x: start.x, z: start.z },
+        _stepOpts: { allowOffLimits: false },
+        _groundOut: { gy: 0, targetPitch: 0 },
+        mode: 'roam', modeUntil: 0, followUntil: 0, alertUntil: 0, stuckTime: 0,
+        heading: 0, slopePitch: 0, speed: 0, gait: 0, sit: 0, lie: 0, sniff: 0, carrying: false
+      };
+      companionPickRoamTarget(companionPet);
       if (typeof renderCompanionsUI === 'function') renderCompanionsUI();
+    }
+
+function onCompanionParcelArrival(entry) {
+      if (typeof featureOn === 'function' && !featureOn('pet')) return;
+      if (!companionPet && typeof buildPet3D === 'function') buildPet3D();
+      const p = companionPet;
+      if (!p || keloAsleepInBed() || companionFetch) return;
+      const kp = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.position : state.botPos;
+      const po = typeof TOWN_LOCATIONS !== 'undefined' && TOWN_LOCATIONS.post_office;
+      const nearPo = po && Math.hypot(po.x - p.pos.x, po.z - p.pos.z) < 22;
+      const rawTgt = nearPo ? { x: po.x - 1.4, z: po.z + 1.4 } : kp;
+      const safe = companionSafeSpot(rawTgt.x, rawTgt.z, rawTgt);
+      p.alertTarget.x = safe.x;
+      p.alertTarget.z = safe.z;
+      p.mode = 'alert';
+      p.alertUntil = Date.now() + 7000;
+      p.stuckTime = 0;
+      companionPetHappyUntil = Date.now() + 6500;
+      companionPlayBark(p.kind);
+      const what = entry && entry.kind === 'message' ? 'a letter' : 'a parcel';
+      petSay(p.kind === 'cat' ? `Mrrp! ${what} at the Post Office!` : `Woof! ${what} arrived at the Post Office!`, 4500);
+    }
+
+function onCompanionVisitorEvent(kind, visitor, text) {
+      if (typeof featureOn === 'function' && !featureOn('pet')) return;
+      if (!companionPet && typeof buildPet3D === 'function') buildPet3D();
+      const p = companionPet;
+      if (!p || keloAsleepInBed() || companionFetch) return;
+      const kp = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.position : state.botPos;
+      const safe = companionSafeSpot(kp.x + 1.1, kp.z + 0.9, kp);
+      p.alertTarget.x = safe.x;
+      p.alertTarget.z = safe.z;
+      p.mode = 'alert';
+      p.alertUntil = Date.now() + 6500;
+      p.stuckTime = 0;
+      companionPetHappyUntil = Date.now() + 6000;
+      companionPlayBark(p.kind);
+      const who = visitor || 'a visitor';
+      const line = kind === 'visitor'
+        ? (p.kind === 'cat' ? `Meow! ${who} is visiting!` : `Woof! ${who} is here!`)
+        : (p.kind === 'cat' ? `Mew! ${who} sent a message!` : `Woof! ${who} is talking to you!`);
+      petSay(line, 4000);
     }
 
 function updatePetAnimal(t) {
       const p = companionPet;
       if (!p) return;
       const dt = companionDt(p, t);
-      recordCompanionTrail();
+      const now = Date.now();
       const kp = keloGroup.position;
       const kd = Math.hypot(kp.x - p.pos.x, kp.z - p.pos.z);
-      if (kd > 22) {
-        const q = companionTrailPoint(1.5);
-        const safe = companionSafeSpot(q.x + 0.8, q.z, kp);
-        p.pos.x = safe.x; p.pos.z = safe.z;
+
+      if (p.mode === 'follow') {
+        recordCompanionTrail();
+        if (now > p.followUntil) {
+          p.mode = 'roam';
+          companionPickRoamTarget(p);
+        }
       }
+
       const asleep = keloAsleepInBed();
-      let goal, speed = kd > 7 ? 8 : 5.5;
+      const nightRest = asleep || (companionIsNightOrSleep() && p.mode !== 'follow' && p.mode !== 'alert' && !companionFetch);
+
+      // State transitions
       if (companionFetch) {
-        goal = companionFetch.petGoal || { x: p.pos.x, z: p.pos.z };
-        speed = 6.5;
-      } else if (asleep) goal = COMPANION_HOME.rug;
-      else if (state.isWalking || kd > 2.2) goal = companionTrailPoint(1.3);
-      else {
-        // He's standing still: sit at his other side
-        goal = { x: kp.x + Math.cos(keloGroup.rotation.y) * 1.2, z: kp.z - Math.sin(keloGroup.rotation.y) * 1.2 };
-        if (Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) > 3) goal = { x: p.pos.x, z: p.pos.z };
+        p.mode = 'fetch';
+      } else if (p.mode === 'fetch') {
+        p.mode = 'roam';
+        companionPickRoamTarget(p);
+      } else if (nightRest) {
+        p.mode = 'rest';
+      } else if (p.mode === 'rest') {
+        p.mode = 'roam';
+        companionPickRoamTarget(p);
+      } else if (p.mode === 'alert') {
+        if (now > p.alertUntil) {
+          p.mode = 'roam';
+          companionPickRoamTarget(p);
+        }
+      } else if (p.mode !== 'follow') {
+        if (p.mode === 'roam') {
+          const td = Math.hypot(p.target.x - p.pos.x, p.target.z - p.pos.z);
+          if (td < 0.45 || p.stuckTime > 2.0) {
+            p.stuckTime = 0;
+            p.mode = Math.random() < 0.45 ? 'sniff' : 'idle';
+            p.modeUntil = now + 3000 + Math.random() * 4000;
+          }
+        } else if (p.mode === 'idle' || p.mode === 'sniff') {
+          if (now > p.modeUntil) {
+            p.mode = 'roam';
+            companionPickRoamTarget(p);
+          }
+        }
       }
-      const stepOpts = { allowOffLimits: asleep };
-      const moved = companionStep(p, goal, speed, dt, stepOpts);
-      if (kd < 0.75 && !asleep && !companionFetch) {
+
+      // Goal & speed (zero per-frame allocations)
+      const goal = p._goal;
+      let speed = 3.5;
+      if (companionFetch) {
+        const fg = companionFetch.petGoal;
+        goal.x = fg ? fg.x : p.pos.x;
+        goal.z = fg ? fg.z : p.pos.z;
+        speed = 6.5;
+      } else if (p.mode === 'rest') {
+        const rug = COMPANION_HOME.rug;
+        goal.x = rug.x; goal.z = rug.z;
+        speed = 4.5;
+      } else if (p.mode === 'alert') {
+        goal.x = p.alertTarget.x; goal.z = p.alertTarget.z;
+        speed = 6.2;
+      } else if (p.mode === 'follow') {
+        speed = kd > 7 ? 8 : 5.5;
+        if (state.isWalking || kd > 2.2) {
+          const tp = companionTrailPoint(1.3);
+          goal.x = tp.x; goal.z = tp.z;
+        } else {
+          const sx = kp.x + Math.cos(keloGroup.rotation.y) * 1.2;
+          const sz = kp.z - Math.sin(keloGroup.rotation.y) * 1.2;
+          if (Math.hypot(sx - p.pos.x, sz - p.pos.z) <= 3) { goal.x = sx; goal.z = sz; }
+          else { goal.x = p.pos.x; goal.z = p.pos.z; }
+        }
+      } else if (p.mode === 'roam') {
+        goal.x = p.target.x; goal.z = p.target.z;
+        speed = 3.4;
+      } else {
+        goal.x = p.pos.x; goal.z = p.pos.z;
+      }
+
+      p._stepOpts.allowOffLimits = p.mode === 'rest';
+      const moved = companionStep(p, goal, speed, dt, p._stepOpts);
+      if (p.mode === 'roam' && moved < 0.002) p.stuckTime += dt;
+      else p.stuckTime = 0;
+
+      if (kd < 0.75 && p.mode !== 'rest' && !companionFetch) {
         const a = Math.atan2(p.pos.x - kp.x, p.pos.z - kp.z);
         const gx = kp.x + Math.sin(a) * 0.75, gz = Math.min(companionLakeMaxZ(), kp.z + Math.cos(a) * 0.75);
-        if (!companionPosBlocked(gx, gz, goal, stepOpts)) { p.pos.x = gx; p.pos.z = gz; }
+        if (!companionPosBlocked(gx, gz, goal, p._stepOpts)) { p.pos.x = gx; p.pos.z = gz; }
       }
+
       const faceKelo = Math.atan2(kp.x - p.pos.x, kp.z - p.pos.z);
-      if (moved < 0.002 && !companionFetch) p.heading = companionAngleTo(p.heading, asleep ? 0.8 : faceKelo, 2.5, dt);
-      const { gy, targetPitch } = companionUpdateGround(p, p.pos.x, p.pos.z, p.heading, 0.45 * p.group.scale.z, asleep);
-      p.slopePitch = (p.slopePitch || 0) + (targetPitch - (p.slopePitch || 0)) * (1 - Math.exp(-8 * dt));
+      const restingOnRug = p.mode === 'rest' && Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) < 0.25;
+      if (moved < 0.002 && !companionFetch) {
+        const idleFace = restingOnRug ? 0.8 : (p.mode === 'alert' || p.mode === 'follow' || kd < 3.5) ? faceKelo : p.heading;
+        p.heading = companionAngleTo(p.heading, idleFace, 2.5, dt);
+      }
+
+      const ground = companionUpdateGround(p, p.pos.x, p.pos.z, p.heading, 0.45 * p.group.scale.z, restingOnRug);
+      const gy = ground.gy;
+      p.slopePitch = (p.slopePitch || 0) + (ground.targetPitch - (p.slopePitch || 0)) * (1 - Math.exp(-8 * dt));
       p.group.position.set(p.pos.x, gy, p.pos.z);
       p.group.rotation.y = p.heading;
       p.group.rotation.x = p.slopePitch;
-      // Poses: lying curled up by the bed, sitting while he stands, trotting along
-      const lieGoal = asleep && Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) < 0.2 ? 1 : 0;
-      const sitGoal = !lieGoal && p.speed < 0.15 && !companionFetch ? 1 : 0;
+
+      const lieGoal = restingOnRug ? 1 : 0;
+      const sniffing = !restingOnRug && moved < 0.002 && !companionFetch && (p.mode === 'sniff' || (p.mode === 'idle' && now > companionPetHappyUntil && Math.sin(t * 0.35 + 2) > 0.7));
+      const sitGoal = !lieGoal && !sniffing && p.speed < 0.15 && !companionFetch && p.mode !== 'alert' ? 1 : 0;
       p.lie += (lieGoal - p.lie) * (1 - Math.exp(-2 * dt));
       p.sit += (sitGoal - p.sit) * (1 - Math.exp(-3 * dt));
       p.gait += dt * (2 + p.speed * 3.2);
       const walkAmt = Math.min(1, p.speed / 1.2);
-      p.legs.forEach((leg, i) => {
+      for (let i = 0; i < p.legs.length; i++) {
+        const leg = p.legs[i];
         const front = i < 2;
         let r = Math.sin(p.gait + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.6 * walkAmt;
-        if (!front) r -= p.sit * 1.3;          // back legs fold under to sit
-        r -= p.lie * (front ? -1.35 : 1.35);   // legs tucked when lying down
+        if (!front) r -= p.sit * 1.3;
+        r -= p.lie * (front ? -1.35 : 1.35);
         leg.rotation.x = r;
-      });
+      }
       p.body.rotation.x = -p.sit * 0.45;
       p.body.position.y = -p.lie * 0.36 - p.sit * 0.08 + (walkAmt > 0.1 ? Math.abs(Math.sin(p.gait)) * 0.03 : 0);
       p.body.position.z = -p.sit * 0.06;
-      // Head tracking: looks at the ball during fetch or at Kelo-1, sniffs the ground now and then, rests on paws when sleeping
-      const sniffing = !asleep && moved < 0.002 && !companionFetch && Date.now() > companionPetHappyUntil && Math.sin(t * 0.35 + 2) > 0.7;
+
       const lookTarget = (companionFetch && !p.carrying && companionFetch.petGoal)
         ? Math.atan2(companionFetch.petGoal.x - p.pos.x, companionFetch.petGoal.z - p.pos.z)
         : faceKelo;
-      const targetHeadY = (p.lie > 0.5 || sniffing) ? 0 : Math.max(-0.75, Math.min(0.75, companionSignedAngleDiff(p.heading, lookTarget)));
+      const trackKelo = p.mode === 'follow' || p.mode === 'alert' || Boolean(companionFetch) || kd < 4.5;
+      const targetHeadY = (p.lie > 0.5 || sniffing || !trackKelo) ? 0 : Math.max(-0.75, Math.min(0.75, companionSignedAngleDiff(p.heading, lookTarget)));
       const targetHeadX = p.lie > 0.5 ? 0.5 : sniffing ? 0.9 + Math.sin(t * 9) * 0.08 : p.sit * 0.35 - 0.12;
       p.head.rotation.y = companionAngleTo(p.head.rotation.y, targetHeadY, 6, dt);
       p.head.rotation.x = companionAngleTo(p.head.rotation.x, targetHeadX, 6, dt);
-      // Tail: a happy wag near him (dog); the cat's tail sways slowly
-      const happy = (kd < 4 || Date.now() < companionPetHappyUntil) && !asleep;
-      if (p.kind === 'cat') p.tail.rotation.set(-0.3 - p.lie * 1.0, Math.sin(t * (Date.now() < companionPetHappyUntil ? 4 : 1.4)) * 0.35, 0);
+
+      const happy = (kd < 4 || now < companionPetHappyUntil || p.mode === 'alert') && !restingOnRug;
+      if (p.kind === 'cat') p.tail.rotation.set(-0.3 - p.lie * 1.0, Math.sin(t * (now < companionPetHappyUntil ? 4 : 1.4)) * 0.35, 0);
       else p.tail.rotation.set(-0.7 + p.lie * 1.2, Math.sin(t * (happy ? 14 : 4)) * (happy ? 0.6 : 0.2), 0);
       if (p.tongue) p.tongue.visible = p.speed > 1.5 || (happy && p.sit > 0.5);
-      // The ball, in its mouth while it carries it back
+
       if (companionFetch && p.carrying) {
         p.ball.visible = true;
         const hy = gy + (0.72 + p.body.position.y) * p.group.scale.y;
         p.ball.position.set(p.pos.x + Math.sin(p.heading) * 0.72 * p.group.scale.x, hy, p.pos.z + Math.cos(p.heading) * 0.72 * p.group.scale.x);
       }
+      if (!companionBot) updateCompanionBubble();
     }
 
 function pickFetchLandingSpot(origin, throwNo) {
@@ -805,19 +1224,25 @@ function callCompanions() {
       if (hasFriend && !companionBot) buildCompanionBot3D();
       if (hasPet && !companionPet) buildPet3D();
       const kp = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.position : state.botPos;
+      const until = Date.now() + COMPANION_CALL_DURATION_MS;
       if (companionBot) {
         const spot = companionSafeSpot(kp.x - Math.cos(state.botRotY) * 1.4, kp.z + Math.sin(state.botRotY) * 1.4, kp);
-        if (Math.hypot(companionBot.pos.x - kp.x, companionBot.pos.z - kp.z) > 10) {
+        if (Math.hypot(companionBot.pos.x - kp.x, companionBot.pos.z - kp.z) > 14) {
           companionBot.pos.x = spot.x; companionBot.pos.z = spot.z;
         }
+        companionBot.mode = 'follow';
+        companionBot.followUntil = until;
         companionSay(pick(['Coming!', 'Right here, Kelo!', 'On my way!']), 3000);
       }
       if (companionPet) {
         const spot = companionSafeSpot(kp.x + Math.cos(state.botRotY) * 1.2, kp.z - Math.sin(state.botRotY) * 1.2, kp);
-        if (Math.hypot(companionPet.pos.x - kp.x, companionPet.pos.z - kp.z) > 10) {
+        if (Math.hypot(companionPet.pos.x - kp.x, companionPet.pos.z - kp.z) > 14) {
           companionPet.pos.x = spot.x; companionPet.pos.z = spot.z;
         }
+        companionPet.mode = 'follow';
+        companionPet.followUntil = until;
         companionPetHappyUntil = Date.now() + 4500;
+        companionPlayBark(companionPet.kind);
       }
       if (!state.isBusy && !state.isPracticing && typeof playEmote === 'function') playEmote('wave', 800);
       const names = [hasFriend ? companionName() : null, hasPet ? petName() : null].filter(Boolean);
@@ -900,8 +1325,8 @@ function renderCompanionsUI() {
       const note = document.getElementById('companionsNote');
       if (note) {
         const parts = [];
-        if (hasFriend) parts.push(`${companionName()} follows in his footsteps and keeps watch at night`);
-        if (hasPet) parts.push(`${petName()} trots beside him and plays fetch in the yard`);
+        if (hasFriend) parts.push(`${companionName()} roams the valley, helps at work sites, and keeps watch at night`);
+        if (hasPet) parts.push(`${petName()} explores freely, alerts on mail & visitors, and plays fetch`);
         note.textContent = parts.join('. ') + '.';
       }
     }

@@ -280,6 +280,8 @@ function laBuildStation(W) {
       tsign.position.set(0, 1.6, -0.82);
       tsign.rotation.y = Math.PI;
       head.add(tsign);
+      const tunWarn = laPolNightMat(W, { color: 0x451a03, emissive: 0xf59e0b, on: 2.2, day: 0.2 });
+      [-4.2, 4.2].forEach(wx => laCyl(head, 0.2, 0.2, 0.16, tunWarn, wx, 2.2, -0.85, 10, { rx: Math.PI / 2, shadow: false }));
       g.add(head);
       // a dark box running back as the tunnel itself, so the train vanishes into darkness
       const tun = laMakePath(lineLocal.filter(p => p.z >= por.z - 1));
@@ -299,11 +301,13 @@ function laBuildStation(W) {
       const island = plat(ax + LA_CAR.w / 2 + 0.12, bx - LA_CAR.w / 2 - 0.12);
       // yellow edge lines and tactile strips
       [[side.x1 - 0.35], [island.x0 + 0.35], [island.x1 - 0.35]].forEach(([x]) => laBox(g, 0.3, 0.02, len, M.yellow, x, PY + 0.01, cz, { shadow: false }));
-      // canopies over both platforms, on steel columns
+      // canopies over both platforms, on steel columns, with night-lit strip lights
+      const platLamp = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffe4a8, on: 1.8, day: 0.15 });
       [side, island].forEach((p, k) => {
         const w = p.x1 - p.x0 + 1.4;
         laBox(g, w, 0.25, len - 4, M.canopy, p.x, PY + 5.4, cz);
         laBox(g, w - 0.8, 0.06, len - 6, M.white, p.x, PY + 5.25, cz, { shadow: false });
+        laBox(g, 0.28, 0.05, len - 8, platLamp, p.x, PY + 5.2, cz, { shadow: false });
         for (let z = y0 + 5; z < y1 - 3; z += 9) laCyl(g, 0.16, 0.16, 5.3, M.steel, p.x + (k ? 0 : -0.6), PY + 2.65, z, 10);
         // benches
         for (let z = y0 + 9.5; z < y1 - 6; z += 18) { laBox(g, 0.6, 0.08, 2.4, M.steel, p.x - 0.4 + (k ? 0.4 : 0), PY + 0.69, z); laBox(g, 0.5, 0.65, 0.12, M.steel, p.x - 0.4 + (k ? 0.4 : 0), PY + 0.33, z); }
@@ -321,6 +325,7 @@ function laBuildStation(W) {
       laBox(g, hw, PY + 0.3, hd, M.concrete, hcx, (PY - 0.3) / 2, hcz);
       laBox(F, hw, 0.1, hd, M.proxy, hcx, PY - 0.05, hcz, { shadow: false });
       laBox(g, hw + 1, 0.5, hd + 1, M.canopy, hcx, PY + HH, hcz);
+      laPolRooftopUnits(g, hw, hd, PY + HH + 0.25, { cx: hcx, cz: hcz, count: 1 });
       // its walls: glass with steel mullions, a doorway west (to the street) and east (to the platform)
       const doorW = 4.2;
       [hz0, hz1].forEach(z => {
@@ -334,11 +339,12 @@ function laBuildStation(W) {
         });
         laBox(g, 0.3, HH - 3.6, doorW, M.steel, x, PY + 3.6 + (HH - 3.6) / 2, hcz);
       });
-      // the hall's sign over the west door
+      // the hall's sign over the west door + sconces
       const hs = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.3), new THREE.MeshBasicMaterial({ map: laSignTexture('LA STATION', { bg: '#0f172a', fg: '#f8fafc', font: 'bold 76px Inter, Arial, sans-serif' }) }));
       hs.position.set(hx0 - 0.2, PY + HH - 1.2, hcz);
       hs.rotation.y = -Math.PI / 2;
       g.add(hs);
+      [-doorW / 2 - 0.5, doorW / 2 + 0.5].forEach(dz => laPolSconce(W, g, hx0 - 0.15, PY + 3.2, hcz + dz, -Math.PI / 2));
       // steps down from the hall's west door to the street
       for (let i = 0; i < 2; i++) laBox(g, 1.2, 0.15, doorW + 2, M.concrete, hx0 - 0.6 - i * 1.2, PY - 0.15 * (i + 1) + 0.075, hcz);
       laBox(F, 2.6, 0.1, doorW + 2, M.proxy, hx0 - 1.2, PY / 2 - 0.05, hcz, { shadow: false, rz: 0 });

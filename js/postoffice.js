@@ -36,6 +36,7 @@ function postMail(parcel) {
       savePersistentBrainState();
       renderAllUI();
       showToast(`📮 Your ${entry.kind === 'message' ? 'letter' : entry.kind} is at the post office. Kelo-1 will pick it up when he chooses.`);
+      if (typeof onCompanionParcelArrival === 'function') onCompanionParcelArrival(entry);
       return entry;
     }
 

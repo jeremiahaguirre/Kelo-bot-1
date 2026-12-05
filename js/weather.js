@@ -579,24 +579,64 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
       state.isPracticing = true;
       try {
         const skates = ownedItemNames().find(n => /skate/i.test(n)) || null;
+        if (skates) {
+          const shore = iceShoreSpot();
+          state.currentLocKey = 'custom';
+          state.customPlaceName = 'the edge of the frozen lake';
+          state.targetPos = shore;
+          state.moodEmoji = '⛸️';
+          state.moodTitle = 'Lacing up skates at the shore';
+          state.speechBubble = 'Time to lace up my skates!';
+          renderAllUI();
+          await waitForArrival(60000);
+          state.microPose = 'crouch_inspect';
+          if (typeof setKeloReach === 'function') setKeloReach({ x: state.botPos.x, y: (state.botAltitudeY || 0) + 0.12, z: state.botPos.z + 0.2 }, 'both');
+          renderAllUI();
+          await new Promise(r => setTimeout(r, 1400));
+          if (typeof setKeloReach === 'function') setKeloReach(null);
+          state.microPose = 'normal';
+          state.isSkating = true;
+          state.skateItem = skates;
+          if (typeof setKeloSkates === 'function') setKeloSkates(true, skates);
+        }
         const x = Math.round(clampNumber(state.botPos.x + randRange(-6, 6), -16, 16, 0) * 10) / 10;
         state.currentLocKey = 'custom';
         state.customPlaceName = 'out on the frozen lake';
         state.targetPos = { x, z: Math.round(randRange(13, 19) * 10) / 10 };
-        state.ridingSpeed = skates ? 1.5 : 0.8;
+        state.ridingSpeed = skates ? 1.65 : 0.8;
         state.moodEmoji = skates ? '⛸️' : '🧊';
         state.moodTitle = skates ? 'Skating on the frozen lake' : 'Walking out on the frozen lake';
         state.speechBubble = skates ? 'Push, glide... push, glide! I can skate!' : 'Careful steps... it holds. I am walking on the lake!';
         renderAllUI();
         await waitForArrival(90000);
+        if (skates) {
+          // Carve a sweeping gliding arc across the frozen lake
+          const arcX = Math.round(clampNumber(x + (x >= 0 ? -9 : 9), -18, 18, 0) * 10) / 10;
+          state.targetPos = { x: arcX, z: Math.round(randRange(14, 20) * 10) / 10 };
+          state.speechBubble = 'Carving a wide turn across the ice!';
+          renderAllUI();
+          await waitForArrival(90000);
+        }
         if (typeof playEmote === 'function') playEmote('celebrate', 3000);
         state.speechBubble = 'Out here the whole valley looks different. Water I could never stand on, under my feet.';
         renderAllUI();
         await new Promise(r => setTimeout(r, 3500));
-        state.targetPos = { x: x + randRange(-4, 4), z: 8.4 };
+        state.targetPos = { x: Math.round(clampNumber(state.botPos.x + randRange(-4, 4), -14, 14, 0) * 10) / 10, z: 8.6 };
         state.moodTitle = 'Heading back to the shore';
         renderAllUI();
         await waitForArrival(90000);
+        if (skates) {
+          state.moodTitle = 'Taking off skates';
+          state.microPose = 'crouch_inspect';
+          if (typeof setKeloReach === 'function') setKeloReach({ x: state.botPos.x, y: (state.botAltitudeY || 0) + 0.12, z: state.botPos.z + 0.2 }, 'both');
+          renderAllUI();
+          await new Promise(r => setTimeout(r, 1100));
+          if (typeof setKeloReach === 'function') setKeloReach(null);
+          state.microPose = 'normal';
+          state.isSkating = false;
+          state.skateItem = null;
+          if (typeof setKeloSkates === 'function') setKeloSkates(false);
+        }
         state.happiness = Math.min(100, state.happiness + 10);
         state.wonderLevel = Math.min(100, state.wonderLevel + 6);
         state.changedLatelySummary = skates ? 'Went skating on the frozen lake' : 'Walked out on the frozen lake';
@@ -604,12 +644,17 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
         state.diaryEntries.unshift({
           time: originLabel, location: 'Okanagan Lake (frozen)', mood: `${skates ? '⛸️' : '🧊'} On the ice`,
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-          text: skates ? 'Dear Diary, I skated across the frozen lake today. Push, glide, push, glide. The ice sang under my blades.' : 'Dear Diary, I walked out onto the frozen lake, slowly, the way I read you should. The ice held. I stood where the water is deepest and looked back at the valley.'
+          text: skates ? 'Dear Diary, I laced up my skates and glided across the frozen lake today. Push, glide, push, glide. The ice sang under my blades.' : 'Dear Diary, I walked out onto the frozen lake, slowly, the way I read you should. The ice held. I stood where the water is deepest and looked back at the valley.'
         });
         savePersistentBrainState();
         renderAllUI();
         return true;
       } finally {
+        if (typeof setKeloReach === 'function') setKeloReach(null);
+        state.microPose = 'normal';
+        state.isSkating = false;
+        state.skateItem = null;
+        if (typeof setKeloSkates === 'function') setKeloSkates(false);
         state.ridingSpeed = 1;
         state.isPracticing = false;
       }

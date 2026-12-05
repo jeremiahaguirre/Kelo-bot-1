@@ -575,6 +575,7 @@ function buildKelo1Character3D(opts = {}) {
       }
 
       buildKeloHandTools(M);
+      buildKeloSkateBoots(LL.ankle, RL.ankle, B, ankleY, M);
       const skinDef = typeof keloSkinDef === 'function' ? keloSkinDef(skinId) : null;
       keloSkinBuilt = { skin: skinId, M, update: skinDef && skinDef.update ? skinDef.update.bind(null, keloSkinRig) : null };
       keloGroup.traverse(o => keloBuiltParts.add(o));
@@ -771,3 +772,84 @@ function buildKeloHandTools(M) {
       keloWeldTorchGroup.visible = false;
       keloRightHand.add(keloWeldTorchGroup);
     }
+
+let keloLeftSkate = null, keloRightSkate = null, keloSkatesOn = false;
+let _keloSkateParts = null;
+const KELO_SKATE_BLADE_H = 0.045;
+
+function buildKeloSkateBoots(lAnkle, rAnkle, B, ankleY, M) {
+      const toe = B.toe !== undefined ? B.toe : 0.05;
+      const bw = Math.max(0.11, B.w + 0.014);
+      const bh = Math.max(0.11, B.h + 0.015);
+      const bl = Math.max(0.18, B.l + 0.018);
+      const upperMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.15 });
+      const cuffMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5, metalness: 0.1 });
+      const laceMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
+      const holderMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.55 });
+      const bladeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.12, metalness: 0.94 });
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.45, metalness: 0.1 });
+
+      const makeSkate = ankle => {
+        const g = new THREE.Group();
+        const soleY = -ankleY;
+        // Boot shell wrapping Kelo's regular boot + high ankle cuff
+        const shell = keloMesh(keloRoundedBox(bw * 2, bh, bl * 2, Math.min(bw, bh) * 0.42, 0.014), upperMat, { pos: [0, soleY + bh * 0.52, toe] });
+        const cuff = keloMesh(new THREE.CylinderGeometry(bw * 0.78, bw * 0.88, 0.11, 16), upperMat, { pos: [0, soleY + bh + 0.035, toe - bl * 0.36] });
+        const strap = keloMesh(new THREE.CylinderGeometry(bw * 0.82, bw * 0.82, 0.026, 16), cuffMat, { pos: [0, soleY + bh + 0.065, toe - bl * 0.36] });
+        // Laces along the instep
+        for (let i = 0; i < 3; i++) {
+          g.add(keloMesh(keloRoundedBox(bw * 0.9, 0.014, 0.022, 0.005), laceMat, { pos: [0, soleY + bh * 0.78 + i * 0.025, toe + bl * 0.15 - i * 0.045] }));
+        }
+        // Sole plate
+        const plate = keloMesh(keloRoundedBox(bw * 1.95, 0.024, bl * 1.95, 0.01, 0.008), M.rubber, { pos: [0, soleY + 0.008, toe] });
+        g.add(shell, cuff, strap, plate);
+
+        // Ice blade assembly (bottom of blade at soleY - KELO_SKATE_BLADE_H)
+        const iceGroup = new THREE.Group();
+        const frontPost = keloMesh(keloRoundedBox(0.026, KELO_SKATE_BLADE_H, 0.036, 0.008), holderMat, { pos: [0, soleY - KELO_SKATE_BLADE_H * 0.45, toe + bl * 0.48] });
+        const rearPost = keloMesh(keloRoundedBox(0.026, KELO_SKATE_BLADE_H, 0.04, 0.008), holderMat, { pos: [0, soleY - KELO_SKATE_BLADE_H * 0.45, toe - bl * 0.48] });
+        const blade = keloMesh(keloRoundedBox(0.012, 0.018, bl * 2.18, 0.004), bladeMat, { pos: [0, soleY - KELO_SKATE_BLADE_H + 0.009, toe + 0.01] });
+        // Slight rocker curve at toe & heel
+        const toeTip = keloMesh(keloRoundedBox(0.012, 0.015, 0.035, 0.004), bladeMat, { pos: [0, soleY - KELO_SKATE_BLADE_H + 0.016, toe + bl * 1.08] });
+        toeTip.rotation.x = -0.35;
+        iceGroup.add(frontPost, rearPost, blade, toeTip);
+
+        // Inline/roller wheel assembly (hidden unless roller/inline skates)
+        const rollerGroup = new THREE.Group();
+        const frame = keloMesh(keloRoundedBox(0.03, 0.024, bl * 1.9, 0.006), holderMat, { pos: [0, soleY - 0.012, toe] });
+        rollerGroup.add(frame);
+        [-0.65, -0.22, 0.22, 0.65].forEach(f => {
+          const w = keloMesh(new THREE.CylinderGeometry(0.026, 0.026, 0.024, 14).rotateZ(Math.PI / 2), wheelMat, { pos: [0, soleY - 0.026, toe + bl * f] });
+          rollerGroup.add(w);
+        });
+        rollerGroup.visible = false;
+
+        g.add(iceGroup, rollerGroup);
+        g.visible = false;
+        ankle.add(g);
+        return { group: g, iceGroup, rollerGroup };
+      };
+
+      const L = makeSkate(lAnkle);
+      const R = makeSkate(rAnkle);
+      keloLeftSkate = L.group;
+      keloRightSkate = R.group;
+      _keloSkateParts = { L, R, upperMat, cuffMat };
+      setKeloSkates(Boolean(typeof state !== 'undefined' && state && state.isSkating), (typeof state !== 'undefined' && state && state.skateItem) || '');
+    }
+
+function setKeloSkates(on, itemName = '') {
+      keloSkatesOn = Boolean(on);
+      if (!keloLeftSkate || !keloRightSkate || !_keloSkateParts) return;
+      const lower = String(itemName || '').toLowerCase();
+      const roller = /roller|inline/.test(lower);
+      const figure = /figure|white/.test(lower);
+      _keloSkateParts.upperMat.color.setHex(figure ? 0xf8fafc : roller ? 0x0f172a : 0x1e293b);
+      _keloSkateParts.cuffMat.color.setHex(figure ? 0x38bdf8 : roller ? 0xa855f7 : 0xf59e0b);
+      [_keloSkateParts.L, _keloSkateParts.R].forEach(s => {
+        s.iceGroup.visible = !roller;
+        s.rollerGroup.visible = roller;
+        s.group.visible = keloSkatesOn;
+      });
+    }
+

@@ -171,8 +171,9 @@ function keloApplyIK(t, dt, ctx) {
       const toWorld = (v, out) => out.set(P.x + v.x * cy + v.z * sy, P.y + v.y, P.z - v.x * sy + v.z * cy);
       const toLocal = (w, out) => { const dx = w.x - P.x, dz = w.z - P.z; return out.set(dx * cy - dz * sy, w.y - P.y, dx * sy + dz * cy); };
       const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip : null;
-      const sink = !trip && state.isWalking && typeof snowSink === 'function' ? snowSink(state.botPos) : 0;
-      const floorY = (Number.isFinite(state.botAltitudeY) ? state.botAltitudeY : P.y) - sink;   // the floor his root stands on
+      const skating = Boolean(state.isSkating) && typeof keloSkatesOn !== 'undefined' && keloSkatesOn;
+      const sink = !trip && !skating && state.isWalking && typeof snowSink === 'function' ? snowSink(state.botPos) : 0;
+      const floorY = (Number.isFinite(state.botAltitudeY) ? state.botAltitudeY : P.y) - sink + (skating ? 0.045 : 0);   // the floor his root stands on
 
       // The animated ankles
       const legs = { L: [keloLeftLeg, keloLeftKnee, keloLeftFoot], R: [keloRightLeg, keloRightKnee, keloRightFoot] };
@@ -180,12 +181,12 @@ function keloApplyIK(t, dt, ctx) {
       keloIkAnkle(...legs.R, _ikA.R, _ikFootQ.R);
       toWorld(_ikA.L, _ikW.L); toWorld(_ikA.R, _ikW.R);
 
-      // --- How much IK his legs get: on his feet, upright, feet near the floor
+      // --- How much IK his legs get: on his feet, upright, feet near the floor (disabled while skating so glides stay fluid)
       const tilt = Math.abs(keloGroup.rotation.x) + Math.abs(keloGroup.rotation.z);
       const footMode = a.mode === 'walk' || a.mode === 'idle';
       const near = side => Math.abs(_ikW[side].y - (floorY + KELO_IK.ankle)) < 0.12 && legs[side][0].rotation.x > -0.95 && legs[side][0].rotation.x < 0.6;
       let want = 0;
-      if (!ctx.riding && !ctx.resting && tilt < 0.08 && state.microPose !== 'collapsed') {
+      if (!skating && !ctx.riding && !ctx.resting && tilt < 0.08 && state.microPose !== 'collapsed') {
         if (footMode) want = 1;
         else if (near('L') && near('R')) want = 1;
       }

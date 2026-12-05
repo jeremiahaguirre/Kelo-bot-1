@@ -280,6 +280,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // A tab coming into view draws itself fresh
   document.addEventListener('kelo-menu-shown', e => {
     const tab = e.detail && e.detail.tab;
+    if (!tab || (typeof menuTabVisible === 'function' && !menuTabVisible(tab))) return;
     if (tab === 'diary') { journalView.dirty = true; renderDiaryTab(); }
     if (tab === 'brain') {
       ['renderSkillsList', 'renderProjectsList'].forEach(f => { if (typeof window[f] === 'function') window[f](); });

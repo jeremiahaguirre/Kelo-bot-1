@@ -721,6 +721,173 @@ const BOM_TEMPLATES = {
     ],
     skills: ['Working at height safely', 'Framing', 'Building around a living tree'],
     tests: [['load', 'Load test', 'Four 75 lb sandbags on the deck overnight: no movement'], ['rail', 'Railing push test', 'A hard push on every rail section']]
+  },
+
+  cabin: {
+    name: 'Timber cabin', item: 'Timber cabin', emoji: '🏡', site: 'spot', vehicle: null, r: 3.8,
+    words: /\b(log |timber )?cabins?\b|\bcottages?\b|\bbunkhouse\b/i,
+    wiki: ['Log cabin', 'Timber framing'],
+    summary: 'a 10 × 12 ft timber cabin on concrete piers: 2 × 6 floor joists, 2 × 4 framed walls with cedar lap siding, framed windows, a panelled door with porch lamp, and a corrugated metal gable roof with gutters',
+    subs: [
+      { key: 'foundation', name: 'Foundation piers', weight: 0, stand: [0, 3.0],
+        lines: [
+          ['Ready-mix concrete for 9 pier footings (0.5 m³)', 1, 'load', 'p'],
+          ['8 in. cardboard concrete tube forms, 4 ft', 9, '', 'p'],
+          ['Pressure-treated 4 × 4 skids, 12 ft', 3, '', 'p'],
+          ['Galvanised post bases', 9, '', 'p'],
+          ['1/2 in. anchor bolts with washers', 9, '', 'f']
+        ],
+        steps: [['fit', 'shovel', 'Digging nine footing holes and setting the tube forms'], ['fit', 'level', 'Setting post bases and skids level'], ['inspect', 'level', 'Checking level and diagonals']] },
+      { key: 'floor', name: 'Floor deck', weight: 0, stand: [0, 3.0],
+        lines: [
+          ['Pressure-treated 2 × 6 joists, 10 ft', 11, '', 'p'],
+          ['Pressure-treated 2 × 6 rim joists, 12 ft', 2, '', 'p'],
+          ['3/4 in. tongue-and-groove plywood 4 × 8', 4, 'sheets', 'p'],
+          ['16d galvanised framing nails', 250, '', 'f'],
+          ['Deck screws 2 in.', 250, '', 'f']
+        ],
+        steps: [['cut', 'circSaw', 'Cutting the floor joists'], ['fit', 'hammer', 'Framing the floor 16 in. on centre'], ['fit', 'drill', 'Screwing down the subfloor']] },
+      { key: 'walls', name: 'Wall framing', weight: 0, stand: [0, 3.0],
+        lines: [
+          ['2 × 4 studs, 8 ft', 48, '', 'p'],
+          ['2 × 4 plates, 12 ft', 8, '', 'p'],
+          ['2 × 6 door and window headers, 8 ft', 3, '', 'p'],
+          ['16d framing nails', 700, '', 'f']
+        ],
+        steps: [['cut', 'circSaw', 'Cutting studs, plates and headers'], ['fit', 'hammer', 'Raising the four walls and bracing them plumb'], ['inspect', 'level', 'Checking plumb at every corner']] },
+      { key: 'roof', name: 'Roof and metal panels', weight: 0, stand: [0, 3.0],
+        lines: [
+          ['2 × 4 rafters, 8 ft', 18, '', 'p'],
+          ['2 × 6 ridge board, 12 ft', 1, '', 'p'],
+          ['Corrugated metal roof panels, 8 ft', 8, '', 'p'],
+          ['Roofing screws with neoprene washers', 240, '', 'f']
+        ],
+        steps: [['cut', 'circSaw', 'Cutting rafters with birdsmouth notches'], ['fit', 'hammer', 'Setting the ridge and rafters'], ['cover', 'drill', 'Screwing down the corrugated metal roof']] },
+      { key: 'exterior', name: 'Siding, windows and door', weight: 0, stand: [0, 3.0],
+        lines: [
+          ['Cedar lap siding boards, 12 ft', 42, '', 'p'],
+          ['Framed double-hung windows 24 × 36 in.', 2, '', 'p'],
+          ['Insulated exterior door with brass hardware', 1, '', 'p'],
+          ['Porch wall lamp and 12 V wiring', 1, '', 'p'],
+          ['8d galvanised siding nails', 700, '', 'f']
+        ],
+        steps: [['cut', 'circSaw', 'Cutting siding around the door and windows'], ['fit', 'hammer', 'Nailing on the cedar lap siding'], ['fit', 'drill', 'Hanging the door, windows and porch lamp']] },
+      { key: 'trim', name: 'Trim, gutters and stain', weight: 0, stand: [0, 3.0],
+        lines: [
+          ['1 × 4 corner and fascia trim boards, 8 ft', 14, '', 'p'],
+          ['Aluminium rain gutters and downspouts', 2, 'sets', 'p'],
+          ['Exterior wood stain', 2, 'gal', 'c', 'paint'],
+          ['Trim paint (warm white)', 1, 'qt', 'c', 'paint']
+        ],
+        steps: [['fit', 'drill', 'Fitting corner boards, fascia and gutters'], ['paint', null, 'Staining the cedar siding and painting the trim'], ['inspect', null, 'Walking round to check every seam']] }
+    ],
+    tools: [
+      ['circSaw', 'Circular saw', 'circular saw|\\bsaw\\b', 'to cut lumber'],
+      ['hammer', 'Framing hammer', '^(?!.*jack ?hammer).*hammer', 'to nail the framing'],
+      ['drill', 'Cordless drill', 'drill(?! press)', 'for screws and hardware'],
+      ['level', '4 ft level', '\\blevel\\b', 'to keep it level and plumb'],
+      ['shovel', 'Shovel', 'shovel|spade', 'to dig the pier footings']
+    ],
+    skills: ['Framing', 'Pouring concrete footings', 'Siding and trim', 'Metal roofing'],
+    tests: [['square', 'Square and plumb check', 'Diagonals equal, walls plumb, door swings clean'], ['weather', 'Weather-tight check', 'Hose test on the roof and window sills: dry inside']]
+  },
+
+  greenhouse: {
+    name: 'Backyard greenhouse', item: 'Backyard greenhouse', emoji: '🌿', site: 'spot', vehicle: null, r: 3.4,
+    words: /\bgreenhouses?\b|\bglasshouse\b|\bconservatory\b/i,
+    wiki: ['Greenhouse', 'Cold frame'],
+    summary: 'an 8 × 10 ft cedar-and-glass greenhouse on a concrete curb: cedar framing, tempered glazing panels, roof vents, potting benches, and raised planter boxes',
+    subs: [
+      { key: 'foundation', name: 'Concrete curb', weight: 0, stand: [0, 2.8],
+        lines: [
+          ['Ready-mix concrete for perimeter curb (0.4 m³)', 1, 'load', 'p'],
+          ['2 × 4 form boards, 10 ft', 6, '', 'p'],
+          ['3/4 in. crushed gravel', 1, 'cu yd', 'c', 'fit'],
+          ['1/2 in. anchor bolts with washers', 12, '', 'f']
+        ],
+        steps: [['fit', 'shovel', 'Levelling the gravel bed and setting the curb forms'], ['fit', 'level', 'Pouring the curb and setting anchor bolts'], ['inspect', 'level', 'Checking the curb is level and square']] },
+      { key: 'frame', name: 'Cedar frame', weight: 0, stand: [0, 2.8],
+        lines: [
+          ['Cedar 2 × 4 studs and sills, 8 ft', 32, '', 'p'],
+          ['Cedar 2 × 4 rafters, 8 ft', 14, '', 'p'],
+          ['Cedar 2 × 6 ridge board, 10 ft', 1, '', 'p'],
+          ['Deck screws 3 in.', 260, '', 'f']
+        ],
+        steps: [['cut', 'circSaw', 'Cutting cedar sills, studs and rafters'], ['fit', 'drill', 'Bolting down the sills and raising the cedar frame'], ['inspect', 'level', 'Checking rafters and ridge alignment']] },
+      { key: 'glazing', name: 'Glass glazing', weight: 0, stand: [0, 2.8],
+        lines: [
+          ['Tempered glass glazing panels 24 × 48 in.', 24, '', 'p'],
+          ['Aluminium glazing bars and caps, 8 ft', 20, '', 'p'],
+          ['Butyl glazing tape', 4, 'rolls', 'c', 'cover'],
+          ['Stainless glazing clips', 200, '', 'f']
+        ],
+        steps: [['cover', null, 'Laying butyl tape along the cedar framing'], ['fit', 'drill', 'Setting the glass panels and screwing down glazing caps'], ['inspect', null, 'Checking every pane for rattle or gaps']] },
+      { key: 'outfitting', name: 'Door, vents and benches', weight: 0, stand: [0, 2.8],
+        lines: [
+          ['Cedar greenhouse door with brass latch', 1, '', 'p'],
+          ['Roof vent opener', 2, '', 'p'],
+          ['Cedar potting bench planks, 8 ft', 8, '', 'p'],
+          ['Cedar planter boxes with garden soil', 2, '', 'p'],
+          ['Wood screws 1-5/8 in.', 160, '', 'f']
+        ],
+        steps: [['fit', 'drill', 'Hanging the door and fitting the roof vents'], ['fit', 'drill', 'Building the potting benches and setting the planters'], ['inspect', null, 'Testing the vent openers and door latch']] }
+    ],
+    tools: [
+      ['circSaw', 'Circular saw', 'circular saw|\\bsaw\\b', 'to cut cedar framing'],
+      ['drill', 'Cordless drill', 'drill(?! press)', 'for screws and glazing caps'],
+      ['level', '4 ft level', '\\blevel\\b', 'to level the curb and frame'],
+      ['shovel', 'Shovel', 'shovel|spade', 'to spread the gravel base']
+    ],
+    skills: ['Cedar framing', 'Glazing', 'Pouring concrete footings'],
+    tests: [['seal', 'Seal and vent test', 'No leaks at the glazing caps; roof vents open smoothly']]
+  },
+
+  dock: {
+    name: 'Lakeside dock', item: 'Lakeside dock', emoji: '🌉', site: 'beach', vehicle: null, r: 3.2,
+    words: /\b(lakeside |boat |floating )?docks?\b|\bpier\b|\bfoot ?bridge\b|\bbridge\b/i,
+    wiki: ['Dock (marina)', 'Footbridge'],
+    summary: 'a 6 × 16 ft timber dock and footbridge on pressure-treated pilings: 2 × 8 stringers, 5/4 cedar decking, mooring cleats, timber railings, and post lanterns',
+    subs: [
+      { key: 'pilings', name: 'Pilings and collars', weight: 0, stand: [0, 2.4],
+        lines: [
+          ['Pressure-treated 6 × 6 pilings, 10 ft', 8, '', 'p'],
+          ['Bags of concrete mix (80 lb)', 8, 'bags', 'p'],
+          ['Galvanised piling caps', 8, '', 'p']
+        ],
+        steps: [['fit', 'shovel', 'Setting the eight pilings in concrete collars'], ['inspect', 'level', 'Checking piling height and alignment']] },
+      { key: 'framing', name: 'Stringers and bracing', weight: 0, stand: [0, 2.4],
+        lines: [
+          ['Pressure-treated 2 × 8 stringers, 16 ft', 4, '', 'p'],
+          ['Pressure-treated 2 × 6 cross-bracing, 8 ft', 8, '', 'p'],
+          ['Joist hangers 2 × 8', 12, '', 'p'],
+          ['Galvanised carriage bolts 1/2 × 8 in.', 32, '', 'f']
+        ],
+        steps: [['cut', 'circSaw', 'Cutting stringers and cross-braces'], ['bolt', 'wrench', 'Through-bolting stringers to the pilings'], ['inspect', 'level', 'Checking the frame is level end to end']] },
+      { key: 'decking', name: 'Cedar decking', weight: 0, stand: [0, 2.4],
+        lines: [
+          ['5/4 × 6 cedar decking, 8 ft', 34, '', 'p'],
+          ['Stainless deck screws 2-1/2 in.', 450, '', 'f']
+        ],
+        steps: [['cut', 'circSaw', 'Trimming the cedar deck boards to width'], ['fit', 'drill', 'Screwing down the decking with even 1/4 in. gaps']] },
+      { key: 'railings', name: 'Railings, cleats and lamps', weight: 0, stand: [0, 2.4],
+        lines: [
+          ['Pressure-treated 4 × 4 railing posts, 6 ft', 8, '', 'p'],
+          ['2 × 4 top rails, 8 ft', 8, '', 'p'],
+          ['Brass mooring cleats 8 in.', 4, '', 'p'],
+          ['Low-voltage post lanterns and wire', 2, '', 'p'],
+          ['Structural screws 3 in.', 120, '', 'f']
+        ],
+        steps: [['fit', 'drill', 'Lagging on the railing posts and top rails'], ['bolt', 'wrench', 'Bolting down the mooring cleats and fitting post lamps'], ['inspect', null, 'Walking the dock and testing every rail post']] }
+    ],
+    tools: [
+      ['circSaw', 'Circular saw', 'circular saw|\\bsaw\\b', 'to cut stringers and decking'],
+      ['drill', 'Cordless drill', 'drill(?! press)', 'for deck and structural screws'],
+      ['wrench', 'Socket and wrench set', 'socket|wrench', 'for the piling carriage bolts'],
+      ['level', '4 ft level', '\\blevel\\b', 'to level the stringers'],
+      ['shovel', 'Shovel', 'shovel|spade', 'to set the piling collars']
+    ],
+    skills: ['Heavy timber framing', 'Decking', 'Working by the water'],
+    tests: [['load', 'Load and sway test', 'Steady underfoot with no wobble in the railings']]
   }
 };
 
@@ -856,6 +1023,18 @@ function normalizeBom(b) {
       };
     }
 
+// Infer the best build site when the AI omits or mis-specifies "site"
+function inferBomSite(parsed, target = '') {
+      const sites = ['bench', 'spot', 'beach', 'tree', 'airfield'];
+      if (parsed && sites.includes(parsed.site)) return parsed.site;
+      const text = `${target} ${(parsed && parsed.name) || ''} ${(parsed && parsed.summary) || ''}`;
+      if ((parsed && parsed.vehicle === 'plane') || /\b(air ?plane|aeroplane|aircraft|ultra-?light|glider|helicopter|gyrocopter)\b/i.test(text)) return 'airfield';
+      if ((parsed && parsed.vehicle === 'boat') || /\b(boat|canoe|kayak|raft|skiff|dinghy|dock|pier|pontoon|sailboat)\b/i.test(text)) return 'beach';
+      if (/\b(tree ?house|tree ?fort|treehouse|treefort|canopy)\b/i.test(text)) return 'tree';
+      if (/\b(shed|cabin|cottage|greenhouse|glasshouse|gazebo|pergola|bridge|foot ?bridge|coop|barn|sauna|shelter|pavilion|playhouse|doghouse|kiln|oven|forge|tower)\b/i.test(text)) return 'spot';
+      return 'bench';
+    }
+
 // With an AI key: the AI writes the bill of materials as strict JSON, which is checked and capped
 async function bomFromAI(target, why = '', readings = []) {
       if (typeof hasLLMKey !== 'function' || !hasLLMKey() || typeof callLLMJSON !== 'function') return null;
@@ -863,6 +1042,7 @@ async function bomFromAI(target, why = '', readings = []) {
 ${readings.length ? `What you read at NetNode: ${(typeof brainUntrusted === 'function' ? brainUntrusted(readings.map(r => `${r.title}: ${r.extract.slice(0, 300)}`).join(' | '), 1200) : JSON.stringify(String(readings.map(r => `${r.title}: ${r.extract.slice(0, 300)}`).join(' | ')).slice(0, 1200)))}\n` : ''}Write a realistic, detailed bill of materials, accurate down to the screw: real materials and grades, sizes and specs (e.g. "4130 chromoly tube 3/4 in. × 0.035 in.", "AN3-5A bolts", "1/8 in. aluminium pop rivets"), exact quantities, every fastener, and the consumables that get used up.
 Return JSON:
 {"name": "short name", "summary": "1 sentence: the design you chose and its key dimensions",
+ "site": "bench" | "spot" | "beach" | "tree" | "airfield" ("bench" for tabletop/workbench builds, "spot" for outdoor buildings/structures, "beach" for boats/docks, "tree" for treehouses, "airfield" for aircraft),
  "vehicle": "plane" | "kart" | "boat" | null (only if you can ride, drive, paddle or fly it),
  "subAssemblies": [4 to 10 of {"name": "...", "weightLb": number, "parts": [4 to 25 of {"name": "...", "qty": number, "unit": "" or "ft" or "yd" or "gal" or "lb" or "sheets"..., "kind": "part" | "fastener" | "consumable"}],
    "steps": [2 to 6 of {"verb": one of ${JSON.stringify(BOM_STEP_VERBS)}, "tool": "a tool name from your tools list or null", "say": "what you do, 4-12 words"}]}],
@@ -875,7 +1055,7 @@ Return JSON:
       const kindOf = k => /fast/i.test(k) ? 'f' : /cons/i.test(k) ? 'c' : 'p';
       const bom = normalizeBom({
         templateKey: null, name: parsed.name || target, item: `Home-built ${String(parsed.name || target).toLowerCase()}`, emoji: '🛠️',
-        site: parsed.vehicle === 'boat' ? 'beach' : 'airfield', vehicle: parsed.vehicle, summary: parsed.summary,
+        site: inferBomSite(parsed, target), vehicle: parsed.vehicle, summary: parsed.summary,
         subs: parsed.subAssemblies.map(s => ({ name: s && s.name, weight: s && s.weightLb,
           lines: (s && Array.isArray(s.parts) ? s.parts : []).map(p => ({ name: p && p.name, qty: p && p.qty, unit: p && p.unit, kind: kindOf(p && p.kind) })),
           steps: (s && Array.isArray(s.steps) ? s.steps : []).map(st => ({ verb: st && String(st.verb || '').toLowerCase(), tool: st && st.tool, say: st && st.say })) })),

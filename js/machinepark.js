@@ -14,8 +14,12 @@
 //     the ground; rebuilt when one moves or when he gets in), so he walks round them to the door.
 //   - Old saves: a heavy machine left on an old bay is moved to its new bay once (state.machineParkV).
 
-const MACHINE_PARK = [{ x0: 63, x1: 85, z0: -171, z1: -151 }, { x0: -3, x1: 12, z0: -171, z1: -151 }];
-const MACHINE_PARK_BAYS = [[67, -161, -Math.PI / 2], [73.4, -161, -Math.PI / 2], [79.8, -161, -Math.PI / 2], [1.6, -161, -Math.PI / 2], [8, -161, -Math.PI / 2]];
+const MACHINE_PARK = [{ x0: 51, x1: 85, z0: -171, z1: -151 }, { x0: -58, x1: 12, z0: -171, z1: -151 }];
+const MACHINE_PARK_BAYS = [
+  [54.2, -161, -Math.PI / 2], [60.6, -161, -Math.PI / 2], [67, -161, -Math.PI / 2], [73.4, -161, -Math.PI / 2], [79.8, -161, -Math.PI / 2],
+  [8, -161, -Math.PI / 2], [1.6, -161, -Math.PI / 2], [-4.8, -161, -Math.PI / 2], [-11.2, -161, -Math.PI / 2], [-17.6, -161, -Math.PI / 2]
+];
+const MACHINE_PARK_OVERFLOW = [-24.0, -30.4, -36.8, -43.2, -49.6, -56.0].map(x => [x, -161, -Math.PI / 2]);
 // (the truck's door, on its left, faces the gap between the two; so does the excavator's, its nose the other way)
 const YARD_HEAVY_BAYS = [[25.6, 0.9, 0], [25.6, -4.4, Math.PI]];
 const PARK_HEAVY = new Set(['truck', 'excavator', 'dozer', 'grader', 'soilroller', 'tandemroller', 'paver', 'mixer']);
@@ -28,9 +32,10 @@ const PARK_BAY_MAX_LEN = b => (b[0] < 30 ? 10 : 18);
 const PARK_KIND_LEN = { grader: 16.5, truck: 12.9, excavator: 11.3, dozer: 7.4 };
 function parkBaysFor(kind) {
       const len = PARK_KIND_LEN[kind] || 9, fit = MACHINE_PARK_BAYS.filter(b => len <= PARK_BAY_MAX_LEN(b));
-      const bays = fit.length ? [...fit, ...MACHINE_PARK_BAYS.filter(b => !fit.includes(b))] : MACHINE_PARK_BAYS;
-      if (kind === 'truck') return [YARD_HEAVY_BAYS[0], ...bays];
-      return bays;
+      const bays = fit.length ? [...fit, ...MACHINE_PARK_BAYS.filter(b => !fit.includes(b))] : [...MACHINE_PARK_BAYS];
+      const all = [...bays, ...MACHINE_PARK_OVERFLOW];
+      if (kind === 'truck') return [YARD_HEAVY_BAYS[0], ...all];
+      return all;
     }
 // The footprint a parked heavy machine covers (for keeping small vehicles' bays clear)
 function parkCovers(v, x, z, pad = 0.5) {
@@ -43,6 +48,7 @@ function parkCovers(v, x, z, pad = 0.5) {
 if (typeof parkingSlotsFor === 'function') {
   const parkBaseSlots = parkingSlotsFor;
   parkingSlotsFor = function (type, name = '') {
+      if (type && type.kind === 'mixer') return [...parkBaseSlots(type, name), ...parkBaysFor('mixer')];
       if (type && PARK_HEAVY.has(type.kind)) return parkBaysFor(type.kind);
       const base = parkBaseSlots(type, name);
       if (type && type.mode === 'land' && base === YARD_SLOTS) {
@@ -74,9 +80,12 @@ function parkMoveOld() {
         // (v3 parked the excavator in the yard's second bay: it now lives in the Machine Park)
         const spots = v.kind === 'excavator' ? [...oldSpots, YARD_HEAVY_BAYS[1]] : oldSpots;
         if (!spots.some(([x, z]) => Math.hypot(v.x - x, v.z - z) < 0.6)) return;
-        const used = new Set(state.vehicles.filter(o => o !== v).map(o => `${o.x},${o.z}`));
-        const bay = parkBaysFor(v.kind).find(([x, z]) => !used.has(`${x},${z}`));
-        if (bay) Object.assign(v, { x: bay[0], z: bay[1], rotY: bay[2] });
+        const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
+        const bays = v.kind === 'mixer' && type && typeof parkingSlotsFor === 'function' ? parkingSlotsFor(type, v.name) : parkBaysFor(v.kind);
+        const bay = typeof pickFreeParkingSlot === 'function' && type
+          ? pickFreeParkingSlot(bays, type, v.name, v)
+          : bays.find(([x, z]) => !state.vehicles.some(o => o !== v && Math.hypot(o.x - x, o.z - z) < 3.2));
+        if (bay) Object.assign(v, { x: bay[0], z: bay[1], rotY: bay[2] !== undefined ? bay[2] : 0 });
       });
       state.machineParkV = 4;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
@@ -96,6 +105,20 @@ if (typeof inParkingArea === 'function') {
 // underside), so only where the bucket meets the ground is solid (a round obstacle there); a boom that is too
 // low counts as body.
 const parkBodies = {};
+const parkPoseKeys = {};
+let parkLastRiding = null;
+function invalidateParkBody(id) {
+      if (id) { delete parkBodies[id]; delete parkPoseKeys[id]; }
+    }
+function parkPoseKey(m) {
+      const u = m && m.userData;
+      if (!u) return '';
+      return ['bed', 'boom', 'stick', 'bucket', 'house', 'mast', 'carriage'].map(k => {
+        const p = u[k];
+        if (!p || !p.isObject3D) return '';
+        return k === 'carriage' ? p.position.y.toFixed(1) : k === 'house' ? p.rotation.y.toFixed(1) : p.rotation.z.toFixed(1);
+      }).join(',');
+    }
 function parkBody(v, m) {
       if (parkBodies[v.id]) return parkBodies[v.id];
       const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true);
@@ -124,9 +147,18 @@ function parkBody(v, m) {
 let parkObs = [], parkObsKey = '';
 function parkObstaclesFrame() {
       if (!state.vehicles || typeof worldObstacles === 'undefined' || typeof vehicleMeshes === 'undefined') return;
+      if (state.riding !== parkLastRiding) {
+        if (parkLastRiding) invalidateParkBody(parkLastRiding);
+        if (state.riding) invalidateParkBody(state.riding);
+        parkLastRiding = state.riding;
+      }
       // (a machine on the tow chain, js/maintenance.js, moves every frame behind the one pulling it: not a parked obstacle)
       const list = state.vehicles.filter(v => PARK_HEAVY.has(v.kind) && v.id !== state.riding && vehicleMeshes[v.id] && !(typeof maintTow !== 'undefined' && maintTow && maintTow.v.id === v.id));
-      const key = list.map(v => `${v.id}:${v.x},${v.z},${v.rotY || 0}`).join('|') + '|' + state.riding;
+      const key = list.map(v => {
+        const pose = parkPoseKey(vehicleMeshes[v.id]);
+        if (parkPoseKeys[v.id] !== pose) { delete parkBodies[v.id]; parkPoseKeys[v.id] = pose; }
+        return `${v.id}:${v.x},${v.z},${v.rotY || 0}:${pose}`;
+      }).join('|') + '|' + state.riding;
       if (key === parkObsKey) return;
       parkObsKey = key;
       if (parkObs.length) { worldObstacles = worldObstacles.filter(o => !o.parkedMachine); parkObs = []; }

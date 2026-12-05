@@ -183,7 +183,11 @@ function rwCab(b, x, y, z, w, h, d, roofColor = RW_YELLOW) {
       // The seat and controls inside
       b.add(at(mesh(new THREE.BoxGeometry(0.6, 0.18, 0.6), RW_DARK), x - 0.1, y + 0.3, z));
       b.add(at(mesh(new THREE.BoxGeometry(0.14, 0.75, 0.6), RW_DARK), x - 0.42, y + 0.7, z));
-      [-0.32, 0.32].forEach(dz => b.add(rod([x + 0.25, y + 0.3, z + dz], [x + 0.4, y + 0.85, z + dz], 0.025, 0x111827)));
+      [-0.32, 0.32].forEach(dz => {
+        const stick = rod([x + 0.25, y + 0.3, z + dz], [x + 0.4, y + 0.85, z + dz], 0.025, 0x111827);
+        stick.userData.cabStickPlaceholder = true;
+        b.add(stick);
+      });
     }
 function rwTrack(b, x, z, len, h, w) {
       // A crawler track: the shoe belt round two idlers, with rollers and grousers
@@ -1038,7 +1042,7 @@ const RW_STAGE_LOOK = {
   basecompact: { color: 0x9a948e, rough: 0.95, lift: 0.04, wide: 0, finish: 'gravel' },
   primed: { color: 0x3a2a1c, rough: 0.35, lift: 0.045, wide: 0 },
   hot: { color: 0x161618, rough: 0.55, lift: 0.07, wide: 0 },
-  asphalt: { color: 0x2a2a2d, rough: 0.92, lift: 0.07, wide: 0 }
+  asphalt: { color: 0x2a2a2d, rough: 0.92, lift: 0.07, wide: 0, finish: 'asphalt' }
 };
 const rwMatCache = {};
 function rwMat(key, look) {

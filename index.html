@@ -551,6 +551,21 @@
             <div id="farm2Panel" class="space-y-1"></div>
           </div>
         </details>
+        <details class="brain-section" data-section="buildplanner" open>
+          <summary class="brain-head">
+            <span class="brain-title"><svg class="brain-caret" aria-hidden="true" viewBox="0 0 20 20" width="12" height="12"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Build planner &amp; queue</span></span>
+            <span id="buildPlannerBadge" class="brain-count">0 queued</span>
+          </summary>
+          <div class="brain-body space-y-2">
+            <form id="customBuildForm" class="flex gap-1.5">
+              <input id="customBuildInput" type="text" maxlength="60" placeholder="Custom build (e.g. cabin, telescope, sailboat)…" class="ui-input flex-1 text-xs" />
+              <button id="btnStartCustomBuild" type="submit" class="ui-btn ui-btn-sm ui-btn-primary shrink-0">Start</button>
+              <button id="btnQueueCustomBuild" type="button" class="ui-btn ui-btn-sm shrink-0">Queue</button>
+            </form>
+            <div id="buildQueueContainer" class="space-y-1"></div>
+            <div id="buildCatalogContainer" class="space-y-1.5"></div>
+          </div>
+        </details>
         <details class="brain-section" data-section="projects" open>
           <summary class="brain-head">
             <span class="brain-title"><svg class="brain-caret" aria-hidden="true" viewBox="0 0 20 20" width="12" height="12"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Real things he is building</span></span>
@@ -720,13 +735,27 @@
             <button data-cam="house" class="cam-btn ui-chip"><i class="ph-bold ph-house" data-hud-emoji="🏠" aria-hidden="true"></i>House</button>
             <button data-cam="cafes" class="cam-btn ui-chip"><i class="ph-bold ph-coffee" data-hud-emoji="☕" aria-hidden="true"></i>Cafes</button>
             <button data-cam="storehouse" class="cam-btn ui-chip"><i class="ph-bold ph-warehouse" data-hud-emoji="📦" aria-hidden="true"></i>Storehouse</button>
-            <button id="btnSoundToggle" type="button" aria-pressed="false" class="ui-chip" title="Switch Kelo-1's music on or off">Sound on</button>
+            <button id="btnSoundToggle" type="button" aria-pressed="false" class="ui-chip" title="Switch Kelo-1's sound (music and voice) on or off">Sound on</button>
+            <button id="btnVoiceToggle" type="button" aria-pressed="true" class="ui-chip" title="Switch Kelo-1's spoken voice on or off">Voice on</button>
           </div>
           <div class="flex flex-wrap gap-2">
             <button id="btnOpenChangesMap" class="ui-btn"><i class="ph-bold ph-map-trifold" data-hud-emoji="🗺️" aria-hidden="true"></i><span>Map of everything he changed</span></button>
             <button id="btnWaterGarden" class="ui-btn"><i class="ph-bold ph-drop" data-hud-emoji="💧" aria-hidden="true"></i><span>Water the garden</span><span id="gardenRipeBadge" class="ui-section-meta" title="Ripe plots">4/4</span></button>
           </div>
           <p class="ui-note">Drag the ground to slide the map, right-drag or twist two fingers to turn, scroll or pinch to zoom, and WASD or the arrow keys to move. Double-click to fly somewhere; click the ground to send Kelo-1 there or ask what it is. <button type="button" data-explore-help class="underline text-amber-300 hover:text-amber-200">How to explore</button></p>
+        </section>
+        <section id="companionsSection" class="ui-card hidden" aria-labelledby="companionsTitle">
+          <div class="ui-section-head">
+            <h3 id="companionsTitle" class="ui-section-title">Companions</h3>
+            <span id="companionsMeta" class="ui-section-meta"></span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnCompanionCall" type="button" class="ui-btn"><i class="ph-bold ph-hand-waving" data-hud-emoji="👋" aria-hidden="true"></i><span>Call</span></button>
+            <button id="btnCompanionPet" type="button" class="ui-btn"><i class="ph-bold ph-heart" data-hud-emoji="🐾" aria-hidden="true"></i><span>Pet</span></button>
+            <button id="btnCompanionFetch" type="button" class="ui-btn"><i class="ph-bold ph-baseball" data-hud-emoji="🎾" aria-hidden="true"></i><span>Fetch</span></button>
+            <button id="btnCompanionChat" type="button" class="ui-btn"><i class="ph-bold ph-chat-circle-dots" data-hud-emoji="💬" aria-hidden="true"></i><span>Chat</span></button>
+          </div>
+          <p id="companionsNote" class="ui-note"></p>
         </section>
         <section id="skinsSection" class="ui-card" aria-labelledby="skinsTitle">
           <div class="ui-section-head">
@@ -1046,6 +1075,7 @@
   <script src="./js/wildlife.js"></script>
   <script src="./js/companions.js"></script>
   <script src="./js/pastimes.js"></script>
+  <script src="./js/voice.js"></script>
   <script src="./js/paintrender.js"></script>
   <script src="./js/paintstudio.js"></script>
   <script src="./js/refsources.js"></script>

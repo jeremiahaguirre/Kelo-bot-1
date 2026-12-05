@@ -28,7 +28,7 @@ const KELO_IK = {
 };
 
 const keloIK = {
-  legW: 0, drop: 0, dropV: 0, reachW: 0, lastRoot: null, lastYaw: 0,
+  legW: 0, pedalW: 0, drop: 0, dropV: 0, reachW: 0, lastRoot: null, lastYaw: 0,
   L: { planted: false, lx: 0, ly: 0, lz: 0, pitch: 0, roll: 0, liftX: 0, liftY: 0, liftZ: 0, landY: 0, landProbed: 0, probeX: null, probeZ: 0 },
   R: { planted: false, lx: 0, ly: 0, lz: 0, pitch: 0, roll: 0, liftX: 0, liftY: 0, liftZ: 0, landY: 0, landProbed: 0, probeX: null, probeZ: 0 },
   stats: { probes: 0, relocks: 0, short: 0 }
@@ -207,9 +207,11 @@ function keloApplyIK(t, dt, ctx) {
       if (K.legW < 0.001) {
         K.L.planted = K.R.planted = false;
         K.drop = 0; K.dropV = 0;
+        keloApplyPedals(dt, ctx, legs, toLocal);
         keloApplyReach(t, dt, ctx);
         return;
       }
+      K.pedalW = 0;
 
       // --- Which feet are planted (the walk cycle's phase, a settle step, or both standing)
       const ph = a.ikPhase && a.stepAct > 0.05 && !a.settle ? a.ikPhase : null;
@@ -321,16 +323,53 @@ function keloApplyIK(t, dt, ctx) {
       keloApplyReach(t, dt, ctx);
     }
 
+// --- Feet on pedals while riding ------------------------------------------------------------------
+function keloApplyPedals(dt, ctx, legs, toLocal) {
+      const K = keloIK;
+      const cab = ctx.riding && typeof cabRiding === 'function' ? cabRiding() : null;
+      const peds = cab && cab.pedals && cab.pedals.length >= 2 ? cab.pedals : null;
+      K.pedalW = dampTo(K.pedalW, peds ? 1 : 0, peds ? 8 : 10, dt);
+      if (K.pedalW < 0.002 || !peds) return;
+      peds[0].updateMatrixWorld(true);
+      const p0x = toLocal(peds[0].localToWorld(_ikV.set(-0.04, 0.08, 0)), _ikS).x;
+      peds[1].updateMatrixWorld(true);
+      const p1x = toLocal(peds[1].localToWorld(_ikV.set(-0.04, 0.08, 0)), _ikS).x;
+      const pair = p0x >= p1x ? { L: peds[0], R: peds[1] } : { L: peds[1], R: peds[0] };
+      if (peds[2] && Math.abs(peds[2].rotation.z) > 0.04) {
+        peds[2].updateMatrixWorld(true);
+        const p2x = toLocal(peds[2].localToWorld(_ikV.set(-0.04, 0.08, 0)), _ikS).x;
+        if (p2x >= 0) pair.L = peds[2]; else pair.R = peds[2];
+      }
+      const maxR = (KELO_THIGH + KELO_SHIN) * 0.96;
+      for (const side of ['L', 'R']) {
+        const ped = pair[side], [hip, knee, foot] = legs[side];
+        const n = toLocal(ped.localToWorld(_ikV.set(-0.04, 0.08, 0)), _ikS);
+        const d = n.distanceTo(hip.position);
+        if (d > maxR) n.sub(hip.position).multiplyScalar(maxR / d).add(hip.position);
+        _ikPole.set(Math.sin(hip.rotation.y), 0, Math.cos(hip.rotation.y));
+        _ikQa.copy(hip.quaternion);
+        const animFoot = _ikQf.copy(_ikFootQ[side]);
+        const kneeX = keloIkSolve(hip.position, n, KELO_THIGH, KELO_SHIN, _ikPole, 1, _ikQt);
+        hip.quaternion.copy(_ikQa).slerp(_ikQt, K.pedalW);
+        knee.rotation.set(knee.rotation.x + (kneeX - knee.rotation.x) * K.pedalW, knee.rotation.y, knee.rotation.z);
+        _ikEu.set(ped.rotation.z * 0.8 * K.pedalW, 0, 0);
+        _ikQs.setFromEuler(_ikEu);
+        const want = _ikQs.multiply(animFoot);
+        _ikQk.copy(hip.quaternion).multiply(knee.quaternion).invert();
+        foot.quaternion.copy(_ikQk.multiply(want));
+      }
+    }
+
 // --- Hands to a target ---------------------------------------------------------------------------
 const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion();
 function keloApplyReach(t, dt, ctx) {
       const K = keloIK;
-      // (riding: hands on the steering wheel while the drive clip plays, js/kelo-clips.js)
+      // (riding: hands on the steering wheel or rowboat oar grips while drive/row plays, js/kelo-clips.js)
       const targets = ctx.riding ? (typeof keloClipRideReach === 'function' ? keloClipRideReach() : null)
         : !ctx.resting && !state.isWalking ? keloReachTargets() : null;
-      // An action clip can lift his hands off the target for a while (checking a machine, waiting)
+      // An action clip can lift his hands off the target for a while (checking a machine, waiting, mixing paint)
       const share = typeof keloClipValue === 'function' ? Math.max(0, Math.min(1, keloClipValue('reach', 1))) : 1;
-      K.reachW = dampTo(K.reachW, targets ? share : 0, targets ? 4.5 : 6, dt);
+      K.reachW = dampTo(K.reachW, targets ? share : 0, targets ? (ctx.riding ? 10 : 4.5) : 6, dt);
       if (targets) K.lastReach = targets;
       let tg = targets || K.lastReach, W = K.reachW;
       // Picking something up or setting it down (js/kelo-handoff.js): his hands to its sides, timed by the clip

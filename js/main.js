@@ -41,6 +41,7 @@ function renderAllUI() {
       hudSetText(document.getElementById('bubbleMoodTitle'), stripCoords(state.moodTitle));
       hudSetText(document.getElementById('bubbleAutonomyTag'), activePlaceLabel.slice(0, 40));
       hudSetText(document.getElementById('bubbleSpeech'), `"${stripCoords(state.speechBubble)}"`);
+      if (typeof keloSpeakBubble === 'function') keloSpeakBubble(state.speechBubble);
 
       const ripe = state.gardenPlots.filter(p => p.growth >= 80).length;
       document.getElementById('gardenRipeBadge').textContent = `${ripe}/${state.gardenPlots.length}`;
@@ -54,6 +55,7 @@ function renderAllUI() {
       if (typeof renderMemoryUI === 'function') renderMemoryUI();
       if (typeof renderHobbiesUI === 'function') renderHobbiesUI();
       if (typeof renderMiningUI === 'function') renderMiningUI();
+      if (typeof renderCompanionsUI === 'function') renderCompanionsUI();
     }
 
 // --- The Diary tab: a journal grouped by day, newest first, loaded a page at a time ---------------

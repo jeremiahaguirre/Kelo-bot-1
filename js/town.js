@@ -90,7 +90,12 @@ function mapLayoutMigrate() {
       (state.worldUpgrades || []).forEach(u => {
         if (!Number.isFinite(u.x) || !Number.isFinite(u.z) || !(inTown(u.x, u.z) || mapLayoutCovers(u.x, u.z, 1))) return;
         const spot = typeof openGroundNear === 'function' ? openGroundNear({ x: u.x, z: Math.min(u.z, TOWN.minZ - 4) }, 2, { offLimits: true }) : null;
-        if (spot) { u.x = spot.x; u.z = spot.z; moved++; }
+        if (spot) {
+          u.x = spot.x; u.z = spot.z; moved++;
+          if (typeof upgradeBuilt !== 'undefined' && upgradeBuilt.has(u.id) && typeof buildWorldUpgrade3D === 'function') {
+            try { buildWorldUpgrade3D(u); } catch (e) { console.warn('Could not rebuild migrated upgrade', u.name, e); }
+          }
+        }
       });
       return moved;
     }

@@ -394,6 +394,7 @@ const state = {
   "lastCodeWishAt": 0,
   "blockedLog": [],
   "worldUpgrades": [],
+  "upgradePlans": [],
   "lastUpgradeAt": 0,
   "upgradeLog": [],
   "unlockedFeatures": {},
@@ -404,6 +405,7 @@ const state = {
   "fishLog": [],
   "mealsCooked": [],
   "soundMuted": false,
+  "voiceEnabled": true,
   "shop": { "listings": [], "sold": [], "earnings": 0, "builtAt": null },
   "workshop": { "known": {}, "made": [], "jobs": 0, "programs": {}, "log": [], "asked": {}, "gadgetUses": 0 },
   "printer": { "setUp": false, "skill": 0, "prints": 0, "fails": 0, "spools": [], "loadedSpoolId": null, "lessons": {}, "history": [], "designs": {}, "welcomeSent": false },
@@ -1494,6 +1496,9 @@ function freshWorldReset() {
       fresh('pendingBuilds', []);
       fresh('projects', []);
       fresh('worldUpgrades', []);
+      fresh('upgradePlans', []);
+      fresh('upgradeLog', []);
+      fresh('lastUpgradeAt', 0);
       fresh('plantings', []);
       fresh('digSites', []);
       fresh('quarry', null);   // (map 2026: the quarry is a build on the map too)
@@ -2995,4 +3000,5 @@ Return JSON with keys:
 
       savePersistentBrainState();
       renderAllUI();
+      if (typeof keloSpeak === 'function') keloSpeak(botReply, { source: 'note' });
     }

@@ -31,14 +31,15 @@ const UPGRADE_ROUTINE_STEPS = ['walk', 'visit', 'practise', 'hobby', 'waterPlant
 const UPGRADE_EMOTES = ['wave', 'cheer', 'dance', 'think', 'stretch', 'sit', 'celebrate'];
 
 // Named places an upgrade can stand near (each is resolved to the nearest open spot outside town)
+const UPG_BOUNDS = (typeof SITE !== 'undefined' && SITE.valley) ? SITE.valley : { minX: WORLD_MIN_X, maxX: WORLD_MAX_X, minZ: WORLD_VALLEY_MIN_Z, maxZ: WORLD_MAX_Z };
 const UPGRADE_ANCHORS = {
-  lake: { x: -22, z: 7.6, label: 'the lake shore' },
-  meadow: { x: -22, z: -2, label: 'the West Meadow' },
-  house: { x: MAP_LAYOUT.house.x - 2.5, z: MAP_LAYOUT.house.z + 6, label: 'my house' },
-  museum: { x: MAP_LAYOUT.museum.x - 9, z: MAP_LAYOUT.museum.z + 4, label: 'the Museum' },
+  lake: { x: -29, z: 6.5, label: 'the lake shore' },
+  meadow: { x: -42, z: -2, label: 'the West Meadow' },
+  house: { x: MAP_LAYOUT.house.x - 2.5, z: (typeof SITE !== 'undefined' && SITE.town ? SITE.town.minZ : -20.5) - 4, label: 'my house' },
+  museum: { x: MAP_LAYOUT.museum.x - 10, z: MAP_LAYOUT.museum.z + 2, label: 'the Museum' },
   mountain: { x: -38, z: -18, label: 'the mountain foot' },
   netnode: { x: 6.8, z: 8.4, label: 'the beach by NetNode' },
-  workshop: { x: MAP_LAYOUT.weld.x + 3, z: MAP_LAYOUT.weld.z - 6.5, label: 'behind the workshop' }
+  workshop: { x: MAP_LAYOUT.weld.x + 3, z: (typeof SITE !== 'undefined' && SITE.town ? SITE.town.minZ : -20.5) - 4, label: 'behind the workshop' }
 };
 const UPGRADE_PLACE_KEYS = [...Object.keys(UPGRADE_ANCHORS), 'here', 'open'];
 // Where a routine may walk: the anchors, this upgrade itself, and the town's buildings
@@ -72,7 +73,7 @@ const UPGRADE_SCHEMA = {
     name: UPG_TEXT(40, 2),
     kind: { type: 'string', enum: UPGRADE_KINDS },
     about: UPG_TEXT(160),
-    place: { type: 'object', props: { near: { type: 'string', enum: UPGRADE_PLACE_KEYS }, x: UPG_NUM(WORLD_MIN_X, WORLD_MAX_X), z: UPG_NUM(WORLD_VALLEY_MIN_Z, WORLD_MAX_Z), facing: UPG_NUM(-3.2, 3.2) } },
+    place: { type: 'object', props: { near: { type: 'string', enum: UPGRADE_PLACE_KEYS }, x: UPG_NUM(UPG_BOUNDS.minX, UPG_BOUNDS.maxX), z: UPG_NUM(UPG_BOUNDS.minZ, UPG_BOUNDS.maxZ), facing: UPG_NUM(-3.2, 3.2) } },
     scale: UPG_NUM(0.3, 2.5),
     parts: { type: 'array', maxItems: MAX_SCULPTURE_PARTS, items: UPG_PART_SCHEMA },
     lights: { type: 'array', maxItems: 4, items: { type: 'object', props: { x: UPG_NUM(-2.5, 2.5), y: UPG_NUM(0, 6), z: UPG_NUM(-2.5, 2.5), color: UPG_COLOR, intensity: UPG_NUM(0, 3), range: UPG_NUM(1, 12), on: { type: 'string', enum: ['night', 'always'] } } } },
@@ -176,7 +177,7 @@ function validateWorldUpgrade(raw, { replacing = null } = {}) {
 
 // --- Where it goes ----------------------------------------------------------------------------
 function upgradeSpotOk(x, z, pad) {
-      if (x < WORLD_MIN_X + 3 || x > WORLD_MAX_X - 3 || z < WORLD_VALLEY_MIN_Z + 3 || z > 9) return false;
+      if (x < UPG_BOUNDS.minX + 3 || x > UPG_BOUNDS.maxX - 3 || z < UPG_BOUNDS.minZ + 3 || z > 9) return false;
       if (typeof offLimits === 'function' && offLimits(x, z, pad)) return false;
       if (typeof pointBlocked === 'function' && pointBlocked(x, z, { x: 999, z: 999 })) return false;
       if ((state.worldUpgrades || []).some(u => u.enabled !== false && Math.hypot(u.x - x, u.z - z) < 3.2)) return false;
@@ -488,6 +489,8 @@ function upgradeBurst(b, color = '#fff2b0') {
       b.bursts.push({ pts, vel, age: 0 });
     }
 
+const UPGRADE_EFFECT_LOD_DIST = 65;
+
 function updateWorldUpgrades(t) {
       if (!upgradeBuilt.size) return;
       const dt = upgradeLastT === null ? 0.016 : Math.min(0.1, Math.max(0, t - upgradeLastT));
@@ -496,7 +499,9 @@ function updateWorldUpgrades(t) {
       const w = typeof worldNow === 'function' ? worldNow() : { isNight: false };
       const env = { night: Boolean(w.isNight), rain: typeof isRaining === 'function' ? Boolean(isRaining()) : false };
       const ls = upgradeLightScale();
+      const cam = typeof camera !== 'undefined' && camera ? camera.position : null;
       upgradeBuilt.forEach(b => {
+        const effectsNear = !cam || Math.hypot(cam.x - b.rec.x, cam.z - b.rec.z) <= UPGRADE_EFFECT_LOD_DIST;
         // The unveiling: it grows out of a burst of sparkles
         if (b.unveil) {
           b.unveil.age += dt;
@@ -554,6 +559,8 @@ function updateWorldUpgrades(t) {
         // Effects
         b.effects.forEach(e => {
           if (e.type === 'fireflies') {
+            if (e.pts.visible !== effectsNear) e.pts.visible = effectsNear;
+            if (!effectsNear) return;
             const arr = e.pts.geometry.attributes.position.array;
             e.seeds.forEach((s, i) => {
               arr[i * 3] = e.at.x + Math.sin(t * 0.4 + s[0]) * e.spread * (0.4 + s[3] * 0.6);
@@ -563,6 +570,8 @@ function updateWorldUpgrades(t) {
             e.pts.geometry.attributes.position.needsUpdate = true;
             e.pts.material.opacity = (env.night ? 0.95 : 0.25) * (0.6 + 0.4 * Math.sin(t * 3));
           } else if (e.type === 'fountain') {
+            if (e.pts.visible !== effectsNear) e.pts.visible = effectsNear;
+            if (!effectsNear) return;
             const arr = e.pts.geometry.attributes.position.array;
             e.seeds.forEach((s, i) => {
               const life = ((t * 0.7 * s[2]) + s[0]) % 1;
@@ -925,6 +934,7 @@ async function buildPlannedUpgrade(id, originLabel = 'Building an Upgrade') {
         state.microPose = 'normal';
         const used = upgradeUseMats(plan.mats);
         rec.materials = used;
+        commitUpgradeToRepo(rec);
         state.upgradePlans = state.upgradePlans.filter(x => x !== plan);
         upgradeDiary(originLabel, `🔨 Built: ${rec.name}`.slice(0, 80), `Dear Diary, the materials for ${rec.name} came through the Post Office (${used.join(', ') || 'what it needed'}), and I built it where I'd planned. The code says how it works; the boards and bulbs make it real.`);
         unveilWorldUpgrade(rec);
@@ -1056,13 +1066,20 @@ function unveilWorldUpgrade(rec) {
 
 // From the AI's decision field "codeUpgrade"
 function codeUpgradeDecision(raw, title) {
-      if (!raw || typeof raw !== 'object') return false;
-      const check = validateWorldUpgrade(raw);
-      if (!check.ok) {
-        upgradeLogEntry({ name: typeof raw.name === 'string' ? raw.name.slice(0, 40) : 'AI upgrade', ok: false, by: 'ai', errors: check.errors.slice(0, 4) });
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        console.warn('codeUpgradeDecision: rejected invalid AI codeUpgrade (expected object):', raw);
+        upgradeLogEntry({ name: 'AI upgrade', ok: false, by: 'ai', errors: ['codeUpgrade must be a JSON object'] });
         return false;
       }
-      doWhenFree(() => { Promise.resolve(codeAnUpgrade(title ? `Decided: ${String(title).slice(0, 40)}` : 'Coding an Upgrade', check.code)).catch(e => console.warn('Upgrade failed:', e)); }, { key: `upgrade:${String(title || '').slice(0, 40)}:${String(check.code).length}:${String(check.code).slice(0, 160)}` });
+      const check = validateWorldUpgrade(raw);
+      if (!check.ok) {
+        const name = typeof raw.name === 'string' ? raw.name.slice(0, 40) : 'AI upgrade';
+        console.warn(`codeUpgradeDecision: rejected AI codeUpgrade "${name}":`, check.errors);
+        upgradeLogEntry({ name, ok: false, by: 'ai', errors: check.errors.slice(0, 4) });
+        return false;
+      }
+      const codeJson = JSON.stringify(check.code);
+      doWhenFree(() => { Promise.resolve(codeAnUpgrade(title ? `Decided: ${String(title).slice(0, 40)}` : 'Coding an Upgrade', check.code)).catch(e => console.warn('Upgrade failed:', e)); }, { key: `upgrade:${String(title || '').slice(0, 40)}:${codeJson.length}:${codeJson.slice(0, 160)}` });
       return true;
     }
 
@@ -1243,6 +1260,9 @@ window.addEventListener('DOMContentLoaded', () => {
   // After main.js has loaded his memory and built the world
   setTimeout(() => {
     if (!Array.isArray(state.worldUpgrades)) state.worldUpgrades = [];
+    if (typeof mapLayoutMigrate === 'function') {
+      try { mapLayoutMigrate(); } catch (e) { console.warn('town: map layout', e); }
+    }
     try { rebuildWorldUpgrades(); } catch (e) { console.warn('Could not rebuild upgrades', e); }
     renderWorldUpgradesList();
   }, 0);

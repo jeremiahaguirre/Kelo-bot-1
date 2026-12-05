@@ -168,6 +168,7 @@ function cabBuild(m, v) {
         const dash = typeof hvRBox === 'function' ? new THREE.Mesh(hvRBox(0.12, 0.26, 0.9, 0.05), cabMat('dash')) : cabBox(0.1, 0.26, 0.95, 'dash', 0.92, 0.8, 0);
         dash.position.set(0.92, 0.8, 0);
         dash.rotation.z = 0.35;
+        dash.userData.cabDash = true;
         root.add(dash);
       }
       // Steering: the model's own wheel if it is within his reach, else a new one on a column
@@ -206,23 +207,24 @@ function cabBuild(m, v) {
         const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.62, 8), cabMat('metal'));
         bar.rotation.x = Math.PI / 2;
         bars.add(bar);
-        [-1, 1].forEach(s => { const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.12, 8), cabMat('black')); grip.rotation.x = Math.PI / 2; grip.position.z = s * 0.27; bars.add(grip); });
+        [-1, 1].forEach(s => { const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.12, 8), cabMat('black')); grip.rotation.x = Math.PI / 2; grip.position.z = s * 0.27; grip.userData.cabGrip = true; bars.add(grip); });
         root.add(bars);
         cab.bars = bars;
       } else if (spec.steer === 'stick') {
         cab.ctrls.push(cabMakeCtrl(root, { id: 'stick', label: 'STICK', side: 'r', kind: 'stick' }, { x: 0.45, y: 0.42, z: 0.12 }, 0.32));
       }
       // Levers, joysticks and buttons: a bank either side of the wheel, buttons under the screen
-      const slots = { l: 0, r: 0, b: 0 };
+      const slots = { l: 0, r: 0, bl: 0, br: 0 };
       spec.ctrls.forEach(id => {
         const c = CAB_CTRL[id];
         if (!c) return;
-        const s = c.side === 'l' ? -1 : 1;
+        const side = c.side === 'l' ? 'l' : 'r';
+        const s = side === 'l' ? -1 : 1;
         let at;
-        if (c.kind === 'button') { at = { x: 0.86, y: 0.74, z: 0.18 + slots.b * 0.065 }; slots.b++; }
+        if (c.kind === 'button') { const k = 'b' + side; at = { x: 0.86, y: 0.74, z: s * (0.18 + slots[k] * 0.065) }; slots[k]++; }
         else if (c.kind === 'shift') at = { x: 0.3, y: 0.5, z: s * 0.4 };
-        else if (c.kind === 'stick' && spec.steer === null) { at = { x: 0.42 + slots[c.side] * 0.1, y: 0.52, z: s * 0.34 }; slots[c.side]++; }
-        else { at = { x: 0.6 - slots[c.side] * 0.02, y: 0.68, z: s * (0.26 + slots[c.side] * 0.065) }; slots[c.side]++; }
+        else if (c.kind === 'stick' && spec.steer === null) { at = { x: 0.42 + slots[side] * 0.1, y: 0.52, z: s * 0.34 }; slots[side]++; }
+        else { at = { x: 0.6 - slots[side] * 0.02, y: 0.68, z: s * (0.26 + slots[side] * 0.065) }; slots[side]++; }
         cab.ctrls.push(cabMakeCtrl(root, { id, ...c }, at, c.kind === 'shift' ? 0.24 : 0.17));
       });
       // Pedals: throttle on the right, brake beside it
@@ -266,7 +268,7 @@ function cabBuild(m, v) {
         cabDrawScreen(m, v, cab, null);
       }
       // A road machine's two old fixed sticks (js/roadworks.js rwCab) give way to the working controls
-      m.traverse(o => { if (o.isMesh && o.geometry && o.geometry.type === 'CylinderGeometry' && o.geometry.parameters.radiusTop === 0.025 && o.geometry.parameters.height > 0.5 && o.geometry.parameters.height < 0.6 && o.material && o.material.color && o.material.color.getHex() === 0x111827) o.visible = false; });
+      m.traverse(o => { if (o.userData && o.userData.cabStickPlaceholder) o.visible = false; });
       root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
       const host = m.userData.house;
       if (host) {
@@ -298,6 +300,7 @@ function cabMakeCtrl(root, c, at, len) {
           : new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 8), cabMat(knobMat));
         knob.position.y = len + (c.kind === 'stick' ? 0.04 : 0.01);
         const boot = cabBox(0.06, 0.02, 0.06, 'black', 0, 0, 0);
+        boot.userData.cabBootPlaceholder = true;
         pivot.add(boot, rod, knob);
         ctrl.knob = knob;
       }

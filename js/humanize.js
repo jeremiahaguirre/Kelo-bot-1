@@ -14,6 +14,7 @@
 
 const keloHuman = {
   lastSpeech: '', talkStart: -9, talkUntil: -9, talkW: 0,
+  ttsSpeaking: false, ttsDriven: false,
   wasResting: false, wakeAt: 0,
   gazeW: 0, gy: 0, gp: 0,
   lastHeadYaw: null, lastSyncBlink: -9, syncBlinks: 0,
@@ -116,9 +117,9 @@ Object.assign(KELO_EMOTES, {
 const KELO_CONFUSED = /\?\s*$|\bhmm+\b|\bhuh\b|\bi (don'?t|do not) (know|understand|get)\b|\bnot sure\b|\bconfus|\bpuzzl|\bstrange\b|\bweird\b|\bwhat is (this|that)\b|\bno idea\b|\bwonder(ing)? (if|why|how|what)\b/i;
 const KELO_SIGHS = /\bsigh\b|\bugh\b|\btired\b|\bexhausted\b|\boh well\b|\bsadly\b|\bmiss(ing)?\b|\blonely\b|\bdidn'?t work\b|\bgave up\b/i;
 
-// Is he talking right now? (The face's mouth moves while he is)
+// Is he talking right now? (The face's mouth moves while he is, synced with TTS when speaking)
 function keloIsTalking(t) {
-      return t < keloHuman.talkUntil;
+      return Boolean(keloHuman.ttsSpeaking) || t < keloHuman.talkUntil;
     }
 
 // How open his mouth is while he talks: a scale for its height (js/kelo-body.js)

@@ -443,16 +443,16 @@ const KELO_CLIP_DEFS = {
     [1.15, { rArmX: -1.05, rArmZ: 0.5, rElbowX: -0.75, bodyX: 0.08, bodyY: 0.15, tool: -1.0, toolZ: -0.45 }, 'O'],
     [1.6, {}, 's']], base: 'first' },
   paintMix: { k: [   // dips the brush on the palette
-    [0, kpm(KP.palette, { rArmX: -1.15, rArmZ: 0.1, rElbowX: -0.7, rGrip: 0.9, bodyX: 0.06, headX: 0.05, tool: -1.3 })],
-    [0.45, { rArmX: -0.7, rArmZ: -0.35, rArmY: -0.3, rElbowX: -1.2, headX: 0.35, headY: -0.3, lArmX: -0.75, lArmZ: -0.15, lElbowX: -1.2 }, 's'],
-    [0.6, { rArmX: -0.65, rArmZ: -0.38, rArmY: -0.3, rElbowX: -1.15, headX: 0.38, headY: -0.32, lArmX: -0.75, lArmZ: -0.15, lElbowX: -1.2 }, 's'],
-    [0.75, { rArmX: -0.72, rArmZ: -0.33, rArmY: -0.3, rElbowX: -1.22, headX: 0.36, headY: -0.3, lArmX: -0.75, lArmZ: -0.15, lElbowX: -1.2 }, 's'],
+    [0, kpm(KP.palette, { rArmX: -1.15, rArmZ: 0.1, rElbowX: -0.7, rGrip: 0.9, bodyX: 0.06, headX: 0.05, tool: -1.3, reach: 0 })],
+    [0.45, { rArmX: -0.7, rArmZ: -0.35, rArmY: -0.3, rElbowX: -1.2, headX: 0.35, headY: -0.3, lArmX: -0.75, lArmZ: -0.15, lElbowX: -1.2, reach: 0 }, 's'],
+    [0.6, { rArmX: -0.65, rArmZ: -0.38, rArmY: -0.3, rElbowX: -1.15, headX: 0.38, headY: -0.32, lArmX: -0.75, lArmZ: -0.15, lElbowX: -1.2, reach: 0 }, 's'],
+    [0.75, { rArmX: -0.72, rArmZ: -0.33, rArmY: -0.3, rElbowX: -1.22, headX: 0.36, headY: -0.3, lArmX: -0.75, lArmZ: -0.15, lElbowX: -1.2, reach: 0 }, 's'],
     [1.25, {}, 's']], base: 'first' },
   paintLook: { k: [   // steps back, head on one side, looks at it
-    [0, kpm(KP.palette, { rArmX: -1.15, rArmZ: 0.1, rElbowX: -0.7, rGrip: 0.9, bodyX: 0.06, headX: 0.05, tool: -1.3 })],
-    [0.6, { bodyX: -0.08, bodyShift: -0.03, headZ: 0.22, headX: -0.02, rArmX: -0.6, rArmZ: -0.05, rElbowX: -1.5, rHandX: 0.2 }, 's'],
-    [1.5, { bodyX: -0.08, bodyShift: -0.03, headZ: -0.15, headX: 0.02, rArmX: -0.6, rArmZ: -0.05, rElbowX: -1.5, rHandX: 0.2 }, 's'],
-    [1.75, { bodyX: -0.06, headZ: -0.1, headX: 0.15, rArmX: -0.6, rArmZ: -0.05, rElbowX: -1.5 }, 's'],   // nods
+    [0, kpm(KP.palette, { rArmX: -1.15, rArmZ: 0.1, rElbowX: -0.7, rGrip: 0.9, bodyX: 0.06, headX: 0.05, tool: -1.3, reach: 0 })],
+    [0.6, { bodyX: -0.08, bodyShift: -0.03, headZ: 0.22, headX: -0.02, rArmX: -0.6, rArmZ: -0.05, rElbowX: -1.5, rHandX: 0.2, reach: 0 }, 's'],
+    [1.5, { bodyX: -0.08, bodyShift: -0.03, headZ: -0.15, headX: 0.02, rArmX: -0.6, rArmZ: -0.05, rElbowX: -1.5, rHandX: 0.2, reach: 0 }, 's'],
+    [1.75, { bodyX: -0.06, headZ: -0.1, headX: 0.15, rArmX: -0.6, rArmZ: -0.05, rElbowX: -1.5, reach: 0 }, 's'],   // nods
     [2.3, {}, 's']], base: 'first' },
   // Fishing: wind back over his shoulder, whip the cast out, follow through; wait; reel in
   fishCast: { k: [
@@ -516,6 +516,11 @@ const KELO_CLIP_DEFS = {
     [0.5, { headY: 0.75, headX: -0.05, bodyY: 0.08 }, 's'], [1.2, { headY: 0.78 }, 's'],
     [1.7, { headY: -0.6, bodyY: -0.05 }, 's'], [2.3, { headY: -0.62 }, 's'],
     [2.9, {}, 's']], base: 'first' },
+  row: { k: [   // rowing a boat: gentle torso rock while IK keeps hands on the oar grips
+    [0, kpm(PKW(), { bodyX: 0.04, headX: 0.02, lGrip: 0.9, rGrip: 0.9 })],
+    [0.9, { bodyX: 0.14, headX: 0.04 }, 's'],
+    [1.8, { bodyX: -0.06, headX: -0.02 }, 's'],
+    [2.6, {}, 's']], base: 'first' },
   // Picking something up and putting it down (one-shots on top of whatever he is doing)
   pickUp: { k: [
     [0, {}],
@@ -596,7 +601,8 @@ const KELO_ACTS = {
   fishReel: { loop: ['fishReel'] },
   fishShow: { loop: ['fishShow'] },
   kite: { loop: ['kiteHold', 'kiteHold', 'kiteTug'] },
-  drive: { in: 'getIn', loop: ['drive', 'drive', 'driveLook'], out: 'getOut', ride: 1, hold: 1, bi: 0.1 }
+  drive: { in: 'getIn', loop: ['drive', 'drive', 'driveLook'], out: 'getOut', ride: 1, hold: 1, bi: 0.1 },
+  row: { in: 'getIn', loop: ['row'], out: 'getOut', ride: 1, hold: 1, bi: 0.1 }
 };
 
 // --- Compiling the clips (once, at load) ----------------------------------------------------------------
@@ -950,13 +956,26 @@ function keloDigActFor(obj) {
       return 'dig';
     }
 
-// Driving: his hands on the steering wheel's rim, a little above level, so they turn it with the
-// wheels (vehicles.js passes the wheel as { wheel } with the drive action). Read by js/kelo-ik.js.
+// Driving / rowing: hands on the steering wheel's rim, or on the rowboat's oar grips
+// (vehicles.js passes { wheel } or { oarL, oarR }). Read by js/kelo-ik.js.
 const _kcWl = new THREE.Vector3(), _kcWr = new THREE.Vector3(), _kcRide = { l: null, r: null };
 function keloClipRideReach() {
       const C = keloClip, cur = C.cur;
-      if (!cur || cur.A.name !== 'drive' || cur.phase !== 'loop') return null;
-      const wh = C.optsNow && C.optsNow.wheel;
+      if (!cur || (cur.A.name !== 'drive' && cur.A.name !== 'row') || cur.phase !== 'loop') return null;
+      const opts = C.optsNow;
+      if (opts && (opts.oarL || opts.oarR)) {
+        const grip = (oar, out) => {
+          if (!oar || !oar.parent || !oar.visible) return null;
+          const off = oar.userData && oar.userData.gripOffset;
+          if (!off) return null;
+          oar.updateMatrixWorld(true);
+          return oar.localToWorld(out.copy(off));
+        };
+        _kcRide.l = grip(opts.oarL, _kcWl);
+        _kcRide.r = grip(opts.oarR, _kcWr);
+        if (_kcRide.l || _kcRide.r) return _kcRide;
+      }
+      const wh = opts && opts.wheel;
       if (!wh || !wh.parent || !wh.visible) return null;
       const r = wh.userData.rimR || (wh.userData.rimR = (wh.geometry && wh.geometry.parameters && wh.geometry.parameters.radius) || 0.25);
       // (the wheel models are tipped 0.5 about their own x; these two points sit level with each other)

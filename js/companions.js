@@ -10,7 +10,24 @@
 // whatever his body looks like.
 
 const COMPANION_TRAIL_STEP = 0.35;
-const COMPANION_HOME = { bedside: { x: -10.1, z: -9.7 }, rug: { x: -10.6, z: -7.4 }, weld: { x: -2.75, z: -6.7 }, yard: { x: -13.2, z: -2.6 } };
+const COMPANION_HOME = {
+  get bedside() {
+    const h = (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.house) || (typeof HOUSE !== 'undefined' ? HOUSE : { x: -9.5, z: -15.2 });
+    return { x: h.x - 0.6, z: h.z - 1.0 };
+  },
+  get rug() {
+    const h = (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.house) || (typeof HOUSE !== 'undefined' ? HOUSE : { x: -9.5, z: -15.2 });
+    return { x: h.x - 1.1, z: h.z + 1.3 };
+  },
+  get weld() {
+    const w = (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.weld) || { x: -1.2, z: -14.7 };
+    return { x: w.x - 1.15, z: w.z + 2.0 };
+  },
+  get yard() {
+    const h = (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.house) || (typeof HOUSE !== 'undefined' ? HOUSE : { x: -9.5, z: -15.2 });
+    return { x: h.x - 3.7, z: h.z + 6.1 };
+  }
+};
 
 let companionTrail = [];       // where Kelo-1 has walked lately, newest last
 let companionBot = null;       // { group, wheel, body, head, eyes, antennaTip, armL, armR, crate, tool, pos, heading, ... }
@@ -22,6 +39,8 @@ let companionNextDiary = 0;
 let companionWasSleeping = false;
 let companionWeldSince = 0;
 let companionFetch = null;     // the fetch game in progress: { ball, phase, ... }
+let companionPetHappyUntil = 0;
+const _companionBubbleVec = new THREE.Vector3();
 
 // --- Kelo-1's trail: they follow in his footsteps, so they go through doors and round buildings
 function recordCompanionTrail() {
@@ -49,28 +68,84 @@ function companionTrailPoint(behind) {
       return first ? { x: first.x, z: first.z } : { x: state.botPos.x, z: state.botPos.z };
     }
 
-function companionAngleTo(cur, target, rate, dt) {
-      let d = target - cur;
+function companionSignedAngleDiff(from, to) {
+      let d = to - from;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
-      return cur + d * (1 - Math.exp(-rate * dt));
+      return d;
+    }
+
+function companionAngleTo(cur, target, rate, dt) {
+      return cur + companionSignedAngleDiff(cur, target) * (1 - Math.exp(-rate * dt));
     }
 
 function companionGroundY(x, z) {
       return typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(x, z) : getAnalyticalGroundHeight(x, z);
     }
 
-// Move an animal or robot toward a goal at up to `speed`, easing in, and return how far it went
-function companionStep(c, goal, speed, dt) {
+function companionSlopePitch(x, z, heading, span = 0.45) {
+      const fx = Math.sin(heading) * span;
+      const fz = Math.cos(heading) * span;
+      const yFwd = companionGroundY(x + fx, z + fz);
+      const yBack = companionGroundY(x - fx, z - fz);
+      return Math.max(-0.45, Math.min(0.45, -Math.atan2(yFwd - yBack, span * 2)));
+    }
+
+function companionLakeMaxZ() {
+      return (typeof SITE !== 'undefined' && SITE.lake && typeof SITE.lake.shoreZ === 'number') ? SITE.lake.shoreZ - 0.35 : 7.15;
+    }
+
+function companionPosBlocked(x, z, goal, opts = {}) {
+      if (z > companionLakeMaxZ()) return true;
+      if (typeof pointBlocked === 'function' && pointBlocked(x, z, goal || { x: 999, z: 999 })) return true;
+      if (!opts.allowOffLimits && typeof offLimits === 'function') {
+        const reason = offLimits(x, z, 0.25);
+        if (reason) {
+          if (reason === 'the lake' || reason === 'the Disposal Pit' || reason === 'a works site' || reason === 'the vehicle yard') return true;
+          const kp = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.position : state.botPos;
+          if (kp && !offLimits(kp.x, kp.z, 0)) return true;
+        }
+      }
+      return false;
+    }
+
+function companionSafeSpot(x, z, goal, opts = {}) {
+      const maxZ = companionLakeMaxZ();
+      const cz = Math.min(maxZ, z);
+      if (!companionPosBlocked(x, cz, goal, opts)) return { x, z: cz };
+      for (let r = 0.6; r <= 3.0; r += 0.6) {
+        for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+          const tx = x + Math.cos(a) * r;
+          const tz = Math.min(maxZ, cz + Math.sin(a) * r);
+          if (!companionPosBlocked(tx, tz, goal, opts)) return { x: tx, z: tz };
+        }
+      }
+      return { x, z: cz };
+    }
+
+// Move an animal or robot toward a goal at up to `speed`, easing in, with obstacle-aware sliding
+function companionStep(c, goal, speed, dt, opts = {}) {
       const dx = goal.x - c.pos.x, dz = goal.z - c.pos.z, dist = Math.hypot(dx, dz);
       if (dist < 0.05) { c.speed = 0; return 0; }
       const want = Math.min(speed, 0.8 + dist * 4);
       c.speed = c.speed + (want - c.speed) * (1 - Math.exp(-5 * dt));
       const step = Math.min(dist, c.speed * dt);
-      c.pos.x += (dx / dist) * step;
-      c.pos.z += (dz / dist) * step;
-      c.heading = companionAngleTo(c.heading, Math.atan2(dx, dz), 8, dt);
-      return step;
+      const nx = c.pos.x + (dx / dist) * step;
+      const nz = c.pos.z + (dz / dist) * step;
+      const wasBlocked = companionPosBlocked(c.pos.x, c.pos.z, goal, opts);
+      let fx = nx, fz = nz;
+      if (!wasBlocked && companionPosBlocked(nx, nz, goal, opts)) {
+        if (!companionPosBlocked(nx, c.pos.z, goal, opts)) { fz = c.pos.z; }
+        else if (!companionPosBlocked(c.pos.x, nz, goal, opts)) { fx = c.pos.x; }
+        else { fx = c.pos.x; fz = c.pos.z; }
+      }
+      fz = Math.min(fz, companionLakeMaxZ());
+      const moved = Math.hypot(fx - c.pos.x, fz - c.pos.z);
+      c.pos.x = fx;
+      c.pos.z = fz;
+      if (moved > 0.001) c.heading = companionAngleTo(c.heading, Math.atan2(dx, dz), 8, dt);
+      else c.speed *= 0.5;
+      return moved;
     }
 
 // --- The robot friend -------------------------------------------------------------------------
@@ -85,6 +160,7 @@ function buildCompanionBot3D() {
       const tipGlow = new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xfbbf24, emissiveIntensity: 1.0 });
       const g = new THREE.Group();
       g.name = 'Robot friend';
+      g.rotation.order = 'YXZ';
       const add = (parent, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
       // One wheel with a hub, in a fork
       const wheel = new THREE.Group();
@@ -153,17 +229,20 @@ function buildCompanionBot3D() {
       tool.visible = false;
       tool.position.set(0, -0.08, 0);
       armR.hand.add(tool);
-      // A soft night-light glow when it keeps watch
-      const nightLight = new THREE.PointLight(0xfbbf24, 0, 3.2, 2);
+      // A soft night-light glow when it keeps watch (configured in KELO_LIGHTING.lamps.companionNight)
+      const nightCfg = (typeof KELO_LIGHTING !== 'undefined' && KELO_LIGHTING.lamps && KELO_LIGHTING.lamps.companionNight)
+        || { intensity: 2.8, distance: 4.5, decay: 1.5 };
+      const nightLight = new THREE.PointLight(0xfbbf24, 0, nightCfg.distance, nightCfg.decay);
       nightLight.position.set(0, 1.0, 0);
       g.add(nightLight);
       g.scale.setScalar(1.1);
-      const start = { x: state.botPos.x - 1.4, z: state.botPos.z - 1.2 };
+      const start = companionSafeSpot(state.botPos.x - 1.4, state.botPos.z - 1.2, state.botPos);
       g.position.set(start.x, companionGroundY(start.x, start.z), start.z);
       scene.add(g);
-      companionBot = { group: g, wheel, body, head, eyes, antennaTip, armL, armR, crate, tool, nightLight, glow, pos: { ...start }, heading: 0, speed: 0, roll: 0, toolIdx: 0, handOut: 0 };
+      companionBot = { group: g, wheel, body, head, eyes, antennaTip, armL, armR, crate, tool, nightLight, glow, pos: { ...start }, heading: 0, slopePitch: 0, speed: 0, roll: 0, toolIdx: 0, handOut: 0 };
       companionNextChat = Date.now() + 15000;
       companionNextDiary = Date.now() + 4 * 60000;
+      if (typeof renderCompanionsUI === 'function') renderCompanionsUI();
     }
 
 function companionName() {
@@ -190,7 +269,11 @@ function updateCompanionBot(t) {
       const kp = keloGroup.position;
       const kd = Math.hypot(kp.x - c.pos.x, kp.z - c.pos.z);
       // Far away (he drove off, or took the elevator): it catches up on its own
-      if (kd > 22) { const p = companionTrailPoint(2); c.pos.x = p.x - 1; c.pos.z = p.z - 1; }
+      if (kd > 22) {
+        const p = companionTrailPoint(2);
+        const safe = companionSafeSpot(p.x - 1, p.z - 1, kp);
+        c.pos.x = safe.x; c.pos.z = safe.z;
+      }
       const asleep = keloAsleepInBed();
       const welding = state.currentLocKey === 'weld' && !state.isWalking;
       const hauling = typeof carriedObject !== 'undefined' && carriedObject && state.isWalking && !state.riding;
@@ -205,27 +288,42 @@ function updateCompanionBot(t) {
         const side = { x: kp.x - Math.cos(keloGroup.rotation.y) * 1.5, z: kp.z + Math.sin(keloGroup.rotation.y) * 1.5 };
         if (Math.hypot(side.x - c.pos.x, side.z - c.pos.z) > 0.3 && Math.hypot(side.x - c.pos.x, side.z - c.pos.z) < 3) goal = side;
       }
-      const moved = companionStep(c, goal, kd > 8 ? 9 : 6, dt);
-      // Keep a little gap from Kelo-1 himself
-      if (kd < 0.9 && !asleep) { const a = Math.atan2(c.pos.x - kp.x, c.pos.z - kp.z); c.pos.x = kp.x + Math.sin(a) * 0.9; c.pos.z = kp.z + Math.cos(a) * 0.9; }
+      const stepOpts = { allowOffLimits: asleep || welding };
+      const moved = companionStep(c, goal, kd > 8 ? 9 : 6, dt, stepOpts);
+      // Keep a little gap from Kelo-1 himself (without pushing into an obstacle)
+      if (kd < 0.9 && !asleep) {
+        const a = Math.atan2(c.pos.x - kp.x, c.pos.z - kp.z);
+        const gx = kp.x + Math.sin(a) * 0.9, gz = Math.min(companionLakeMaxZ(), kp.z + Math.cos(a) * 0.9);
+        if (!companionPosBlocked(gx, gz, goal, stepOpts)) { c.pos.x = gx; c.pos.z = gz; }
+      }
       const gy = companionGroundY(c.pos.x, c.pos.z);
       c.roll += moved / 0.2;
       c.wheel.rotation.x = c.roll;
       // Facing: where it's going, or toward him (or the bench) when still
       const faceKelo = Math.atan2(kp.x - c.pos.x, kp.z - c.pos.z);
       if (moved < 0.002) c.heading = companionAngleTo(c.heading, asleep ? Math.atan2(TOWN_LOCATIONS.bed.x - c.pos.x, TOWN_LOCATIONS.bed.z - c.pos.z) : faceKelo, 3, dt);
+      const targetPitch = asleep ? 0 : companionSlopePitch(c.pos.x, c.pos.z, c.heading, 0.45);
+      c.slopePitch = (c.slopePitch || 0) + (targetPitch - (c.slopePitch || 0)) * (1 - Math.exp(-8 * dt));
       c.group.position.set(c.pos.x, gy, c.pos.z);
       c.group.rotation.y = c.heading;
+      c.group.rotation.x = c.slopePitch;
       c.body.rotation.x = Math.min(0.35, c.speed * 0.05);
       c.body.position.y = 0.42 + Math.sin(t * 3.1) * 0.015;
-      // Idle: looks around, antenna wobbles, eyes blink
-      c.head.rotation.y = moved < 0.002 && !asleep ? Math.sin(t * 0.7) * 0.6 + Math.sin(t * 1.9) * 0.15 : 0;
-      c.head.rotation.x = asleep ? 0.35 : 0;
+      // Head tracking: looks toward Kelo-1 (with subtle idle scan when still), antenna wobbles, eyes blink
+      const lookYaw = companionSignedAngleDiff(c.heading, faceKelo);
+      const idleScan = moved < 0.002 ? Math.sin(t * 0.7) * 0.25 + Math.sin(t * 1.9) * 0.08 : 0;
+      const targetHeadY = asleep ? 0 : Math.max(-0.85, Math.min(0.85, lookYaw + idleScan));
+      const headDy = (kp.y + 1.8) - (gy + 1.0);
+      const targetHeadX = asleep ? 0.35 : Math.max(-0.45, Math.min(0.25, -Math.atan2(headDy, Math.max(1.2, kd))));
+      c.head.rotation.y = companionAngleTo(c.head.rotation.y, targetHeadY, 6, dt);
+      c.head.rotation.x = companionAngleTo(c.head.rotation.x, targetHeadX, 6, dt);
       const blink = (t % 4.3) < 0.12 ? 0.15 : 1;
       c.eyes.forEach(e => { e.scale.y = asleep ? 0.25 : blink; });
       c.glow.emissiveIntensity = asleep ? 0.3 : 1.2;
       c.antennaTip.position.x = 0.077 + Math.sin(t * 5) * (c.speed > 0.5 ? 0.02 : 0.006);
-      c.nightLight.intensity = asleep ? 0.9 : 0;
+      const nightCfg = (typeof KELO_LIGHTING !== 'undefined' && KELO_LIGHTING.lamps && KELO_LIGHTING.lamps.companionNight)
+        || { intensity: 2.8 };
+      c.nightLight.intensity = asleep ? nightCfg.intensity : 0;
       // Helping: a crate beside him when he hauls, tools at the bench
       c.crate.visible = Boolean(hauling);
       let armL = 0.15, armR = 0.15;
@@ -292,10 +390,14 @@ function updateCompanionBubble() {
       companionBubbleEl.style.opacity = show ? '1' : '0';
       if (!show) return;
       const host = document.getElementById('dioramaViewport');
-      const v = new THREE.Vector3(companionBot.pos.x, companionBot.group.position.y + 1.75, companionBot.pos.z).project(camera);
-      if (v.z > 1) { companionBubbleEl.style.opacity = '0'; return; }
-      companionBubbleEl.style.left = `${(v.x * 0.5 + 0.5) * host.clientWidth}px`;
-      companionBubbleEl.style.top = `${(-v.y * 0.5 + 0.5) * host.clientHeight}px`;
+      if (!host || !host.clientWidth || !host.clientHeight || typeof camera === 'undefined' || !camera) {
+        companionBubbleEl.style.opacity = '0';
+        return;
+      }
+      _companionBubbleVec.set(companionBot.pos.x, companionBot.group.position.y + 1.75, companionBot.pos.z).project(camera);
+      if (_companionBubbleVec.z > 1 || _companionBubbleVec.z < -1) { companionBubbleEl.style.opacity = '0'; return; }
+      companionBubbleEl.style.left = `${(_companionBubbleVec.x * 0.5 + 0.5) * host.clientWidth}px`;
+      companionBubbleEl.style.top = `${(-_companionBubbleVec.y * 0.5 + 0.5) * host.clientHeight}px`;
     }
 
 // What it pipes up with, depending on what's going on
@@ -409,6 +511,7 @@ function buildPet3D() {
       const coatM = mat(coat), lightM = mat(light), darkM = mat(dark);
       const g = new THREE.Group();
       g.name = cat ? 'Pet cat' : 'Pet dog';
+      g.rotation.order = 'YXZ';
       const add = (parent, geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; parent.add(o); return o; };
       const s = cat ? 0.55 : 1;   // the cat is about half the dog's size
       const body = new THREE.Group();
@@ -455,10 +558,11 @@ function buildPet3D() {
       ball.visible = false;
       scene.add(ball);
       g.scale.setScalar(s);
-      const start = { x: state.botPos.x + 1.2, z: state.botPos.z - 0.8 };
+      const start = companionSafeSpot(state.botPos.x + 1.2, state.botPos.z - 0.8, state.botPos);
       g.position.set(start.x, companionGroundY(start.x, start.z), start.z);
       scene.add(g);
-      companionPet = { group: g, body, head, tail, tailMesh, tongue: cat ? null : tongue, legs, ball, kind, pos: { ...start }, heading: 0, speed: 0, gait: 0, sit: 0, lie: 0, sniff: 0, carrying: false };
+      companionPet = { group: g, body, head, tail, tailMesh, tongue: cat ? null : tongue, legs, ball, kind, pos: { ...start }, heading: 0, slopePitch: 0, speed: 0, gait: 0, sit: 0, lie: 0, sniff: 0, carrying: false };
+      if (typeof renderCompanionsUI === 'function') renderCompanionsUI();
     }
 
 function updatePetAnimal(t) {
@@ -468,7 +572,11 @@ function updatePetAnimal(t) {
       recordCompanionTrail();
       const kp = keloGroup.position;
       const kd = Math.hypot(kp.x - p.pos.x, kp.z - p.pos.z);
-      if (kd > 22) { const q = companionTrailPoint(1.5); p.pos.x = q.x + 0.8; p.pos.z = q.z; }
+      if (kd > 22) {
+        const q = companionTrailPoint(1.5);
+        const safe = companionSafeSpot(q.x + 0.8, q.z, kp);
+        p.pos.x = safe.x; p.pos.z = safe.z;
+      }
       const asleep = keloAsleepInBed();
       let goal, speed = kd > 7 ? 8 : 5.5;
       if (companionFetch) {
@@ -481,12 +589,21 @@ function updatePetAnimal(t) {
         goal = { x: kp.x + Math.cos(keloGroup.rotation.y) * 1.2, z: kp.z - Math.sin(keloGroup.rotation.y) * 1.2 };
         if (Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) > 3) goal = { x: p.pos.x, z: p.pos.z };
       }
-      const moved = companionStep(p, goal, speed, dt);
-      if (kd < 0.75 && !asleep && !companionFetch) { const a = Math.atan2(p.pos.x - kp.x, p.pos.z - kp.z); p.pos.x = kp.x + Math.sin(a) * 0.75; p.pos.z = kp.z + Math.cos(a) * 0.75; }
-      if (moved < 0.002 && !companionFetch) p.heading = companionAngleTo(p.heading, asleep ? 0.8 : Math.atan2(kp.x - p.pos.x, kp.z - p.pos.z), 2.5, dt);
+      const stepOpts = { allowOffLimits: asleep };
+      const moved = companionStep(p, goal, speed, dt, stepOpts);
+      if (kd < 0.75 && !asleep && !companionFetch) {
+        const a = Math.atan2(p.pos.x - kp.x, p.pos.z - kp.z);
+        const gx = kp.x + Math.sin(a) * 0.75, gz = Math.min(companionLakeMaxZ(), kp.z + Math.cos(a) * 0.75);
+        if (!companionPosBlocked(gx, gz, goal, stepOpts)) { p.pos.x = gx; p.pos.z = gz; }
+      }
+      const faceKelo = Math.atan2(kp.x - p.pos.x, kp.z - p.pos.z);
+      if (moved < 0.002 && !companionFetch) p.heading = companionAngleTo(p.heading, asleep ? 0.8 : faceKelo, 2.5, dt);
       const gy = companionGroundY(p.pos.x, p.pos.z);
+      const targetPitch = asleep ? 0 : companionSlopePitch(p.pos.x, p.pos.z, p.heading, 0.45 * p.group.scale.z);
+      p.slopePitch = (p.slopePitch || 0) + (targetPitch - (p.slopePitch || 0)) * (1 - Math.exp(-8 * dt));
       p.group.position.set(p.pos.x, gy, p.pos.z);
       p.group.rotation.y = p.heading;
+      p.group.rotation.x = p.slopePitch;
       // Poses: lying curled up by the bed, sitting while he stands, trotting along
       const lieGoal = asleep && Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) < 0.2 ? 1 : 0;
       const sitGoal = !lieGoal && p.speed < 0.15 && !companionFetch ? 1 : 0;
@@ -504,13 +621,18 @@ function updatePetAnimal(t) {
       p.body.rotation.x = -p.sit * 0.45;
       p.body.position.y = -p.lie * 0.36 - p.sit * 0.08 + (walkAmt > 0.1 ? Math.abs(Math.sin(p.gait)) * 0.03 : 0);
       p.body.position.z = -p.sit * 0.06;
-      // Head: looks at him, sniffs the ground now and then, rests on the paws when sleeping
-      const sniffing = !asleep && moved < 0.002 && !companionFetch && Math.sin(t * 0.35 + 2) > 0.7;
-      p.head.rotation.x = p.lie > 0.5 ? 0.5 : sniffing ? 0.9 + Math.sin(t * 9) * 0.08 : p.sit * 0.35 - 0.1;
-      p.head.rotation.y = !sniffing && p.lie < 0.5 ? Math.sin(t * 0.8) * 0.3 : 0;
+      // Head tracking: looks at the ball during fetch or at Kelo-1, sniffs the ground now and then, rests on paws when sleeping
+      const sniffing = !asleep && moved < 0.002 && !companionFetch && Date.now() > companionPetHappyUntil && Math.sin(t * 0.35 + 2) > 0.7;
+      const lookTarget = (companionFetch && !p.carrying && companionFetch.petGoal)
+        ? Math.atan2(companionFetch.petGoal.x - p.pos.x, companionFetch.petGoal.z - p.pos.z)
+        : faceKelo;
+      const targetHeadY = (p.lie > 0.5 || sniffing) ? 0 : Math.max(-0.75, Math.min(0.75, companionSignedAngleDiff(p.heading, lookTarget)));
+      const targetHeadX = p.lie > 0.5 ? 0.5 : sniffing ? 0.9 + Math.sin(t * 9) * 0.08 : p.sit * 0.35 - 0.12;
+      p.head.rotation.y = companionAngleTo(p.head.rotation.y, targetHeadY, 6, dt);
+      p.head.rotation.x = companionAngleTo(p.head.rotation.x, targetHeadX, 6, dt);
       // Tail: a happy wag near him (dog); the cat's tail sways slowly
-      const happy = kd < 4 && !asleep;
-      if (p.kind === 'cat') p.tail.rotation.set(-0.3 - p.lie * 1.0, Math.sin(t * 1.4) * 0.35, 0);
+      const happy = (kd < 4 || Date.now() < companionPetHappyUntil) && !asleep;
+      if (p.kind === 'cat') p.tail.rotation.set(-0.3 - p.lie * 1.0, Math.sin(t * (Date.now() < companionPetHappyUntil ? 4 : 1.4)) * 0.35, 0);
       else p.tail.rotation.set(-0.7 + p.lie * 1.2, Math.sin(t * (happy ? 14 : 4)) * (happy ? 0.6 : 0.2), 0);
       if (p.tongue) p.tongue.visible = p.speed > 1.5 || (happy && p.sit > 0.5);
       // The ball, in its mouth while it carries it back
@@ -519,6 +641,24 @@ function updatePetAnimal(t) {
         const hy = gy + (0.72 + p.body.position.y) * p.group.scale.y;
         p.ball.position.set(p.pos.x + Math.sin(p.heading) * 0.72 * p.group.scale.x, hy, p.pos.z + Math.cos(p.heading) * 0.72 * p.group.scale.x);
       }
+    }
+
+function pickFetchLandingSpot(origin, throwNo) {
+      const shoreMaxZ = (typeof SITE !== 'undefined' && SITE.lake && typeof SITE.lake.shoreZ === 'number') ? SITE.lake.shoreZ - 1.0 : 6.5;
+      const valid = (x, z) => {
+        if (z > shoreMaxZ) return false;
+        if (typeof offLimits === 'function' && offLimits(x, z, 0.5)) return false;
+        if (typeof pointBlocked === 'function' && pointBlocked(x, z, { x: 999, z: 999 })) return false;
+        return true;
+      };
+      for (let attempt = 0; attempt < 28; attempt++) {
+        const ang = randRange(-2.2, -1.2) + (throwNo - 1) * 0.3 + (attempt > 8 ? randRange(-0.5, 0.5) : 0);
+        const dist = attempt < 6 ? randRange(5, 8) : randRange(12, 17);
+        const x = origin.x + Math.sin(ang) * dist;
+        const z = Math.min(shoreMaxZ, origin.z + Math.cos(ang) * dist);
+        if (valid(x, z)) return { x, z };
+      }
+      return { x: Math.min(origin.x - 13, -26), z: Math.min(shoreMaxZ, origin.z + 1.0) };
     }
 
 // Fetch by the house: he throws the ball, the dog runs for it and brings it back (the cat... sometimes)
@@ -542,10 +682,9 @@ async function playFetch(originLabel = 'Playing Fetch') {
         await waitForArrival(60000);
         let fetched = 0, ignored = 0;
         for (let throwNo = 0; throwNo < 3; throwNo++) {
-          // Throw it out toward the meadow
-          const ang = randRange(-2.2, -1.2) + (throwNo - 1) * 0.3;
-          const dist = randRange(5, 8);
-          const land = { x: state.botPos.x + Math.sin(ang) * dist, z: Math.min(5.5, state.botPos.z + Math.cos(ang) * dist) };
+          // Throw it out toward the West Meadow, clear of buildings, obstacles, and the lake shore
+          const land = pickFetchLandingSpot(state.botPos, throwNo);
+          const landY = companionGroundY(land.x, land.z) + 0.09;
           state.botRotY = Math.atan2(land.x - state.botPos.x, land.z - state.botPos.z);
           if (typeof keloGroup !== 'undefined' && keloGroup) keloGroup.rotation.y = state.botRotY;
           if (typeof playEmote === 'function') playEmote('wave', 900);
@@ -557,8 +696,7 @@ async function playFetch(originLabel = 'Playing Fetch') {
           const flight = 1100;
           // (keloTween keeps going in a hidden tab, where animation frames stop and he would stay "busy")
           await keloTween(flight, k => {
-            const gy = getAnalyticalGroundHeight(land.x, land.z) + 0.09;
-            p.ball.position.set(from.x + (land.x - from.x) * k, from.y + (gy - from.y) * k + Math.sin(k * Math.PI) * 2.4, from.z + (land.z - from.z) * k);
+            p.ball.position.set(from.x + (land.x - from.x) * k, from.y + (landY - from.y) * k + Math.sin(k * Math.PI) * 2.4, from.z + (land.z - from.z) * k);
           });
           const chases = !cat || Math.random() < 0.7;
           if (!chases) {
@@ -601,5 +739,115 @@ async function playFetch(originLabel = 'Playing Fetch') {
         companionFetch = null;
         if (p) { p.carrying = false; p.ball.visible = false; }
         state.isPracticing = false;
+      }
+    }
+
+// --- Companion interaction controls (Call / Pet / Fetch / Chat) -------------------------------
+function callCompanions() {
+      const hasFriend = typeof featureOn === 'function' ? featureOn('friend') : Boolean(companionBot);
+      const hasPet = typeof featureOn === 'function' ? featureOn('pet') : Boolean(companionPet);
+      if (!hasFriend && !hasPet) return false;
+      if (state.isSleeping) { if (typeof showToast === 'function') showToast('Kelo-1 is asleep right now.'); return false; }
+      if (hasFriend && !companionBot) buildCompanionBot3D();
+      if (hasPet && !companionPet) buildPet3D();
+      const kp = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.position : state.botPos;
+      if (companionBot) {
+        const spot = companionSafeSpot(kp.x - Math.cos(state.botRotY) * 1.4, kp.z + Math.sin(state.botRotY) * 1.4, kp);
+        if (Math.hypot(companionBot.pos.x - kp.x, companionBot.pos.z - kp.z) > 10) {
+          companionBot.pos.x = spot.x; companionBot.pos.z = spot.z;
+        }
+        companionSay(pick(['Coming!', 'Right here, Kelo!', 'On my way!']), 3000);
+      }
+      if (companionPet) {
+        const spot = companionSafeSpot(kp.x + Math.cos(state.botRotY) * 1.2, kp.z - Math.sin(state.botRotY) * 1.2, kp);
+        if (Math.hypot(companionPet.pos.x - kp.x, companionPet.pos.z - kp.z) > 10) {
+          companionPet.pos.x = spot.x; companionPet.pos.z = spot.z;
+        }
+        companionPetHappyUntil = Date.now() + 4500;
+      }
+      if (!state.isBusy && !state.isPracticing && typeof playEmote === 'function') playEmote('wave', 800);
+      const names = [hasFriend ? companionName() : null, hasPet ? petName() : null].filter(Boolean);
+      state.speechBubble = `Here, ${names.join(' and ')}!`;
+      renderAllUI();
+      return true;
+    }
+
+function petCompanion() {
+      const hasFriend = typeof featureOn === 'function' ? featureOn('friend') : Boolean(companionBot);
+      const hasPet = typeof featureOn === 'function' ? featureOn('pet') : Boolean(companionPet);
+      if (!hasFriend && !hasPet) return false;
+      if (state.isSleeping) { if (typeof showToast === 'function') showToast('Kelo-1 is asleep right now.'); return false; }
+      if (hasPet && !companionPet) buildPet3D();
+      if (hasFriend && !companionBot) buildCompanionBot3D();
+      if (companionPet) {
+        companionPetHappyUntil = Date.now() + 6000;
+        const cat = companionPet.kind === 'cat';
+        state.speechBubble = cat ? `Good kitty, ${petName()}. *purr*` : `Who's a good dog, ${petName()}? You are!`;
+      } else if (companionBot) {
+        companionSay(pick(['*happy beep*', 'Thanks, Kelo!', 'My antenna is tingling!']), 3200);
+        state.speechBubble = `Good work today, ${companionName()}.`;
+      }
+      if (companionBot && companionPet) companionSay(pick([`${petName()} loves that!`, 'Aww.']), 2600);
+      state.happiness = Math.min(100, (state.happiness || 0) + 3);
+      state.calmLevel = Math.min(100, (state.calmLevel || 0) + 2);
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      renderAllUI();
+      return true;
+    }
+
+function initCompanionsUI() {
+      const section = document.getElementById('companionsSection');
+      if (!section || section.dataset.bound) return;
+      section.dataset.bound = '1';
+      const byId = id => document.getElementById(id);
+      const callBtn = byId('btnCompanionCall');
+      const petBtn = byId('btnCompanionPet');
+      const fetchBtn = byId('btnCompanionFetch');
+      const chatBtn = byId('btnCompanionChat');
+      if (callBtn) callBtn.addEventListener('click', () => callCompanions());
+      if (petBtn) petBtn.addEventListener('click', () => petCompanion());
+      if (fetchBtn) fetchBtn.addEventListener('click', () => {
+        if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) {
+          if (typeof showToast === 'function') showToast('Wait until Kelo-1 finishes what he is doing.');
+          return;
+        }
+        playFetch('Playing Fetch');
+      });
+      if (chatBtn) chatBtn.addEventListener('click', () => {
+        if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) {
+          if (typeof showToast === 'function') showToast('Wait until Kelo-1 finishes what he is doing.');
+          return;
+        }
+        chatWithCompanion('Talking With a Friend');
+      });
+    }
+
+function renderCompanionsUI() {
+      initCompanionsUI();
+      const section = document.getElementById('companionsSection');
+      if (!section) return;
+      const hasFriend = typeof featureOn === 'function' ? featureOn('friend') : Boolean(companionBot);
+      const hasPet = typeof featureOn === 'function' ? featureOn('pet') : Boolean(companionPet);
+      const any = hasFriend || hasPet;
+      section.classList.toggle('hidden', !any);
+      if (!any) return;
+      const names = [hasFriend ? companionName() : null, hasPet ? petName() : null].filter(Boolean);
+      const meta = document.getElementById('companionsMeta');
+      if (meta) meta.textContent = names.join(' & ');
+      const busy = Boolean(state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping);
+      const callBtn = document.getElementById('btnCompanionCall');
+      const petBtn = document.getElementById('btnCompanionPet');
+      const fetchBtn = document.getElementById('btnCompanionFetch');
+      const chatBtn = document.getElementById('btnCompanionChat');
+      if (callBtn) callBtn.disabled = Boolean(state.isSleeping);
+      if (petBtn) petBtn.disabled = Boolean(state.isSleeping);
+      if (fetchBtn) { fetchBtn.classList.toggle('hidden', !hasPet); fetchBtn.disabled = busy; }
+      if (chatBtn) { chatBtn.classList.toggle('hidden', !hasFriend); chatBtn.disabled = busy; }
+      const note = document.getElementById('companionsNote');
+      if (note) {
+        const parts = [];
+        if (hasFriend) parts.push(`${companionName()} follows in his footsteps and keeps watch at night`);
+        if (hasPet) parts.push(`${petName()} trots beside him and plays fetch in the yard`);
+        note.textContent = parts.join('. ') + '.';
       }
     }

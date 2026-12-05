@@ -412,6 +412,9 @@ function renderTalkTab() {
             talkUi.lastAnnounced = newest;
             const ann = talkEl('talkAnnouncer');
             if (ann) ann.textContent = newest.kind ? `${newest.text}${newest.status ? ` (${(TALK_STATUS[newest.status] || [])[1] || ''})` : ''}` : `Kelo-1 says: ${stripCoords(newest.text)}`;
+            if (!newest.kind && newest.text && typeof keloSpeak === 'function') {
+              keloSpeak(newest.text, { source: 'talk' });
+            }
           }
         } else if (typing && !talkUi.wasTyping) {
           const ann = talkEl('talkAnnouncer');

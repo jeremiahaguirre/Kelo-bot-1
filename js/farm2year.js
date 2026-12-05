@@ -152,7 +152,7 @@ function farm2Chores() {
         if (Bk.ripe && Bk.fruitKg > 3 && doy <= FARM_CROPS[c].window[1] + 8) add(c === 'cherry' ? 82 : 74, 'pick:' + c, `Pick the ${FARM2_PLURAL[c]}`, () => farm2Pick(c));
       });
       // selling and the books
-      const stock = Object.keys(X.store).filter(k => farm2StoreHas(k) >= (FARM_RETAIL[k] ? (FARM_RETAIL[k].kg || 1) * 4 : 4));
+      const stock = Object.keys(X.store).filter(k => FARM_RETAIL[k] && farm2StoreUnits(k) >= (k === 'beef' ? 1 : 4));
       if (stock.length && day - (X.lastSell || 0) >= 3) add(34 + stock.length, 'sell', 'Stock the stand and list produce on the website', farm2Sell);
       if (cattle.length && ((doy >= 235 && X.budgetYear !== yr) || (B.hayShortKg > 0 && day - (X.budgetDay || 0) >= 30))) add(57, 'budget', 'Work out the winter feed budget', farm2FeedReview);
       if (doy >= 60 && doy <= 120 && X.seedYear !== yr && X.plots.length) add(53, 'seedorder', 'Order seed and supplies for the year', farm2YearOrder);
@@ -190,7 +190,7 @@ async function farm2RunYear(t) {
       // two failures of the same chore in a row: let it rest a little and do the next one
       if (X.failKey === chore.key && Date.now() - (X.failAt || 0) < 8 * 60000 / farmFastK()) {
         const next = farm2Chores().find(c => c.key !== chore.key);
-        if (!next) { agendaWait(t.id, { ...(X.failWait || { type: 'time', label: chore.label }), test: 'farm2ChoreCheck' }); return 'waiting'; }
+        if (!next) { agendaWait(t.id, { ...(X.failWait || { type: 'time', label: chore.label }), until: (X.failWait && X.failWait.until) || (Date.now() + 30000 / farmFastK()), test: 'farm2ChoreCheck' }); return 'waiting'; }
         return farm2DoChore(t, next);
       }
       return farm2DoChore(t, chore);
@@ -207,11 +207,16 @@ async function farm2DoChore(t, chore) {
       farm2Log(`Could not ${chore.label.toLowerCase()}: waiting for ${r && r.label || 'something'}`);
       const other = farm2Chores().find(c => c.key !== chore.key);
       if (other) return true;
-      agendaWait(t.id, { ...r, test: 'farm2ChoreCheck' });
+      agendaWait(t.id, { ...r, until: (r && r.until) || (Date.now() + 30000 / farmFastK()), test: 'farm2ChoreCheck' });
       return 'waiting';
     }
 function farm2YearBlocker(t) {
       if (t.status !== 'waiting') return null;
+      const X = farm2State();
+      farm2Simulate();
+      if (X.failKey && Date.now() - (X.failAt || 0) < 8 * 60000 / farmFastK()) {
+        return farm2Chores().some(c => c.key !== X.failKey) ? null : (t.waitingFor || X.failWait || { type: 'time', label: 'the next chore on the mixed farm' });
+      }
       return farm2ChoreCheck() ? null : (t.waitingFor || { type: 'time', label: 'the next chore on the mixed farm' });
     }
 agendaRegisterKind('farmmixed', { label: 'mixed farm year', check: t => { const b = farm2YearBlocker(t); return b ? { waitingFor: b } : true; }, resume: t => farm2RunYear(t) });
@@ -497,7 +502,11 @@ async function farm2HaulBales() {
 // --- The plots ------------------------------------------------------------------------------------------------------------
 async function farm2Plant(p) {
       const crop = p.plan || p.planned, C = FARM_CROPS[crop], ha = farmFieldHa(p), need = C.seed * ha;
-      if (farmStock('seed_' + crop) < need * 0.98) { farm2YearOrder(); return { type: 'supply', label: `${C.label.toLowerCase()} seed` }; }
+      if (farmStock('seed_' + crop) < need * 0.98) {
+        const k = 'seed_' + crop, short = Math.max(0.01, need - farmStock(k)), per = (FARM_SUPPLIES[k] && FARM_SUPPLIES[k].per) || 1;
+        farm2SendList('mixed-seed-' + p.id + '-' + worldNow().year, `Seed for the ${p.name.toLowerCase()}`, C.emoji, `I'm short on ${C.label.toLowerCase()} seed to plant the ${p.name.toLowerCase()}.`, [farm2Line(k, short / per, `${farmFmt(k, need)} of ${FARM_SUPPLIES[k].label}`)]);
+        return { type: 'supply', label: `${C.label.toLowerCase()} seed` };
+      }
       p.crop = crop;
       const r = await farm2Pass(p, 'plant');
       if (r !== true) { if (p.soil !== 'seeded') p.crop = null; return r; }

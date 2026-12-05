@@ -596,14 +596,6 @@ async function putAwayItems() {
         const items = state.unstoredItems.slice();
         const returns = storeCopiesOut().slice();
         const names = [...items, ...returns.map(c => c.name)];
-        if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(names[0], { label: false }), 0, { inHand: true }); // (already his, in his arms: no reach to the ground)
-        state.currentLocKey = 'custom';
-        state.customPlaceName = 'his Storehouse';
-        state.microPose = 'normal';
-        state.moodEmoji = '📦';
-        state.moodTitle = (items.length ? `Putting away ${names.length > 1 ? `${names.length} things` : names[0]}` : `Putting the ${names[0]} back`).slice(0, 80);
-        state.speechBubble = items.length ? `Taking ${names.length > 1 ? 'my new things' : names[0]} to the Storehouse.` : `Putting ${names.length > 1 ? 'my things' : `the ${names[0]}`} back where ${names.length > 1 ? 'they go' : 'it goes'}.`;
-        renderAllUI();
         // Where each one will sit (worked out now, so nothing shifts while he walks): a copy he took out
         // goes back to its own slot, each new one to the lowest empty slot
         const used = new Set(syncStoreCopies().map(c => c.slot));
@@ -611,6 +603,14 @@ async function putAwayItems() {
           ...returns.map(c => ({ name: c.name, slot: c.slot, copy: c })),
           ...items.map(name => { const slot = storeLowestFreeSlot(used); used.add(slot); return { name, slot, copy: null }; })
         ].sort((p, q) => p.slot - q.slot).map(p => ({ ...p, at: storehouseSlotFor(p.slot), done: false }));
+        if (typeof setCarriedObject === 'function' && placed.length) setCarriedObject(buildItemModel3D(placed[0].name, { label: false }), 0, { inHand: true }); // (already his, in his arms: no reach to the ground)
+        state.currentLocKey = 'custom';
+        state.customPlaceName = 'his Storehouse';
+        state.microPose = 'normal';
+        state.moodEmoji = '📦';
+        state.moodTitle = (items.length ? `Putting away ${names.length > 1 ? `${names.length} things` : names[0]}` : `Putting the ${names[0]} back`).slice(0, 80);
+        state.speechBubble = items.length ? `Taking ${names.length > 1 ? 'my new things' : names[0]} to the Storehouse.` : `Putting ${names.length > 1 ? 'my things' : `the ${names[0]}`} back where ${names.length > 1 ? 'they go' : 'it goes'}.`;
+        renderAllUI();
         const shelve = p => () => {
           if (p.done) return true;
           p.done = true;

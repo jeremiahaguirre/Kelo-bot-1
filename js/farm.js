@@ -787,8 +787,8 @@ const FARM_SOIL_COLOURS = { sod: 0x6d8a3a, stubble: 0xb59a5e, ploughed: 0x4a3524
 function farmSoilColourAt(c, f, x, z) {
       const look = farmStripLook(f, x, z);
       c.setHex(FARM_SOIL_COLOURS[look] || FARM_SOIL_COLOURS.sod);
-      if (look === 'ploughed') { const k = Math.sin(z * 2.6) * 0.5 + 0.5; c.multiplyScalar(0.8 + 0.35 * k); }
-      if (look === 'seeded') { const k = Math.sin(z * (Math.PI * 2 / 0.3)) > 0.6 ? 0.82 : 1; c.multiplyScalar(k); }
+      if (look === 'ploughed') { const k = Math.sin(x * 0.19 + z * 0.11) * Math.cos(z * 0.17 - x * 0.08) * 0.5 + 0.5; c.multiplyScalar(0.88 + 0.18 * k); }
+      if (look === 'seeded') { const k = Math.sin(x * 0.17 - z * 0.13) * Math.cos(z * 0.19 + x * 0.09) * 0.5 + 0.5; c.multiplyScalar(0.9 + 0.12 * k); }
       if (look === 'sod' || look === 'stubble') c.offsetHSL(0, 0, (Math.sin(x * 0.7) * Math.cos(z * 0.9)) * 0.03);
       // a crop canopy colours the field from afar (the clumps are drawn only near the camera)
       if (look === 'seeded' && f.crop) {

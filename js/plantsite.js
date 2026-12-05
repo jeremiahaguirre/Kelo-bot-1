@@ -492,14 +492,15 @@ function plantSiteMoveTrucks() {
 // waypoints are driven in order before the final spot (one hook in js/vehicles.js driveVehicle).
 function plantLoopWaypoints(v, type, from, to) {
       if (!type || type.mode === 'air' || type.mode === 'water' || !from || !to) return [];
+      if (v && !['truck', 'mixer', 'pickup'].includes(v.kind)) return [];
       const P = SITE.plants, L = P.loop, lz = P.laneZ;
       const inside = p => siteInBox(P, p.x, p.z, 2);
       const G = { x: L[0][0], z: L[0][1] }, Q0 = { x: L[1][0], z: L[1][1] }, Q1 = { x: L[2][0], z: L[2][1] };
-      const E1 = { x: L[3][0], z: L[3][1] }, E0 = { x: L[4][0], z: L[4][1] }, X = { x: 298, z: L[4][1] };
+      const E1 = { x: L[3][0], z: L[3][1] }, E0 = { x: L[4][0], z: L[4][1] }, X = { x: L[5][0], z: L[5][1] };
       const onLane = x => ({ x: Math.max(Q1.x, Math.min(E1.x, x)), z: lz });
       const a = inside(from), b = inside(to);
       if (!a && b) return [G, Q0, Q1, onLane(to.x)];
-      if (a && !b) return [onLane(from.x), E1, E0, X];
+      if (a && !b) return [onLane(from.x), E1, E0, X, G];
       if (a && b) {
         // forward along the load lane is fine; anything else goes round the loop again
         if (to.x >= from.x - 3) return [onLane(from.x), onLane(to.x)];

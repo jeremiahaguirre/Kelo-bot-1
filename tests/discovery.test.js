@@ -16,8 +16,8 @@ function makeDiscoveryContext(stateOverrides = {}) {
       ...stateOverrides
     },
     TOWN_LOCATIONS: {
-      home: { id: 'home', building: 'Home', x: 0, z: 0 },
-      lake: { id: 'lake', building: 'Okanagan Lake', x: 0, z: 12 },
+      bed: { id: 'bed', building: 'Home', x: 0, z: 0 },
+      shoreline: { id: 'shoreline', building: 'Okanagan Lake', x: 0, z: 12 },
       workshop: { id: 'workshop', building: 'Workshop', x: 40, z: 0 },
       quarry: { id: 'quarry', building: 'Quarry', x: -60, z: -40 }
     },
@@ -31,8 +31,8 @@ describe('discovery: keloEnsureDiscovered, proximity & feature gating', () => {
   it('fresh world only knows starter places and has not discovered distant sites/features', () => {
     const ctx = makeDiscoveryContext();
     runInCtx(ctx, 'keloEnsureDiscovered();');
-    assert.equal(runInCtx(ctx, 'keloHasDiscovered("place", "home")'), true);
-    assert.equal(runInCtx(ctx, 'keloHasDiscovered("place", "lake")'), true);
+    assert.equal(runInCtx(ctx, 'keloHasDiscovered("place", "bed")'), true);
+    assert.equal(runInCtx(ctx, 'keloHasDiscovered("place", "shoreline")'), true);
     assert.equal(runInCtx(ctx, 'keloHasDiscovered("place", "workshop")'), false);
     assert.equal(runInCtx(ctx, 'keloHasDiscovered("feature", "workshop")'), false);
     assert.equal(runInCtx(ctx, 'keloHasDiscovered("feature", "quarry")'), false);

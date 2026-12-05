@@ -3,14 +3,15 @@
 // proximity, reading, or receiving items — never pre-known from day 1.
 
 const KELO_DISCOVERY_STARTER = {
-  places: ['home', 'lake'],
+  places: ['bed', 'couch', 'shoreline'],
   features: []
 };
 
 // Map valley location IDs to the capability/feature keys they unlock when Kelo discovers them
 const KELO_PLACE_FEATURES = {
   workshop: ['workshop', 'shopmaker'],
-  workshop_north: ['workshop', 'welding'],
+  workshopNorth: ['workshop', 'welding'],
+  weld: ['welding'],
   post_office: ['postoffice', 'shop', 'vorders'],
   cyber: ['netnode'],
   storehouse: ['storehouse'],
@@ -19,7 +20,7 @@ const KELO_PLACE_FEATURES = {
   farm: ['farm'],
   farm2: ['farm'],
   plant: ['plant'],
-  disposal: ['disposal'],
+  disposal_pit: ['disposal'],
   helipad: ['helipad'],
   garden: ['garden'],
   station: ['la']
@@ -145,7 +146,9 @@ function keloExploreToDiscover() {
 
 function discoverSummaryForAI() {
   const d = keloEnsureDiscovered();
-  const knownCount = Object.keys(d.places).length;
+  const knownCount = typeof TOWN_LOCATIONS !== 'undefined'
+    ? Object.keys(d.places).filter(k => TOWN_LOCATIONS[k] && !String(k).startsWith('dyn_')).length
+    : Object.keys(d.places).length;
   const totalCount = typeof TOWN_LOCATIONS !== 'undefined'
     ? Object.keys(TOWN_LOCATIONS).filter(k => !String(k).startsWith('dyn_')).length
     : knownCount;

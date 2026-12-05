@@ -330,16 +330,6 @@ function buildAlpineTerrainAndMountains3D() {
       terrainSwapGroup.add(groundMesh);
       buildOuterLands3D();
 
-      // Okanagan Lake Water Surface in the South
-      const lakeMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(110, 40),
-        new THREE.MeshStandardMaterial({ color: 0x0b5f99, roughness: 0.18, metalness: 0.2, transparent: true, opacity: 0.95 })
-      );
-      lakeMesh.rotation.x = -Math.PI / 2;
-      lakeMesh.position.set(0, -0.18, 26);
-      // The open sea (buildOuterLands3D) now covers the lake, so this plane stays out of the scene
-      void lakeMesh;
-
       // Conifer Forest (Douglas Firs around the foothills)
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.9 });
       const needleMat = new THREE.MeshStandardMaterial({ color: 0x1f9a4b, roughness: 0.75 });

@@ -72,6 +72,8 @@ let ASSEMBLY_PACE = 1;                    // step timing (tests may speed it up)
 const assemblyMeshes = {};               // project id -> model on the site
 const assemblyQueued = new Map();
 let assemblyJobRunning = false;
+let assemblyPlanningPending = false;
+let projectPlanningPending = false;
 
 // --- What the finished things are, for the rest of his world --------------------------------------
 if (typeof VEHICLE_TYPES !== 'undefined') {
@@ -103,8 +105,8 @@ function activeBuild() {
     }
 
 // --- Wood stock (firewood logs / sawn lumber) for wood-based BOM lines ----------------------------
-const ASSEMBLY_WOOD_LINE_RE = /\b(lumber|timber|planks?|boards?|studs?|joists?|rafters?|beams?|skids?|decking|siding|posts?|rails?|rungs?|headers?|plates?|trim|cedar|pine|oak|ash|maple|birch|spruce|fir|strips?|stems?|gunwale|thwarts?|yoke)\b|\d+\s*[×x]\s*\d+/i;
-const ASSEMBLY_WOOD_SKIP_RE = /\b(plywood|osb|particleboard|mdf|cardboard|screws?|nails?|bolts?|glue|stain|varnish|flour|tape|paper|sandpaper|glass|metal|steel|aluminium|aluminum)\b/i;
+const ASSEMBLY_WOOD_LINE_RE = /\b(lumber|timber|planks?|boards?|studs?|joists?|rafters?|beams?|skids?|decking|siding|posts?|rails?|rungs?|headers?|(?:top|sole|sill|wall)\s*plates?|trim|cedar|pine|oak|ash|maple|birch|spruce|fir|strips?|stems?|gunwale|thwarts?|yoke)\b|\d+\s*[×x]\s*\d+/i;
+const ASSEMBLY_WOOD_SKIP_RE = /\b(plywood|osb|particleboard|mdf|cardboard|screws?|nails?|bolts?|glue|stain|varnish|flour|tape|paper|sandpaper|glass|metal|steel|aluminium|aluminum|flight\s*controllers?|propellers?|cables?|wires?|wiring|windows?|neck\s*plates?|mount(?:ing)?\s*plates?|jacks?|switch(?:es)?|galvani[sz]ed|brass|copper|carbon(?:\s*fib(?:re|er))?)\b/i;
 const ASSEMBLY_LUMBER_STOCK_RE = /firewood|\blogs?\b|sawn lumber|rough-sawn|rough boards/i;
 const ASSEMBLY_SAW_RE = /\bsaw\b|handsaw|circular saw|band ?saw|table saw|chop saw|jigsaw/i;
 
@@ -129,7 +131,7 @@ function claimWoodStockForBuild(p) {
           }
         });
       });
-      // Exclude stock already claimed by active/paused builds
+      // Exclude stock already claimed by active/paused builds or reserved by the active project
       const claimed = [];
       (state.buildProjects || []).forEach(b => {
         if (b.status === 'finished' || b.status === 'abandoned' || !b.bom) return;
@@ -137,6 +139,11 @@ function claimWoodStockForBuild(p) {
           if (!s.built) s.lines.forEach(l => { if (l.fromLogs) claimed.push(l.fromLogs); });
         });
       });
+      if (typeof activeProject === 'function' && typeof planFor === 'function' && typeof allocateMaterials === 'function') {
+        const proj = activeProject();
+        const plan = proj && planFor(proj.key);
+        if (plan) allocateMaterials(plan).forEach(a => { if (a.fromLogs && a.item) claimed.push(a.item); });
+      }
       const pool = owned.slice();
       claimed.forEach(item => { const idx = pool.indexOf(item); if (idx >= 0) pool.splice(idx, 1); });
       const stockPool = pool.filter(n => {
@@ -149,7 +156,7 @@ function claimWoodStockForBuild(p) {
         if (s.built) continue;
         for (const l of s.lines) {
           if (!stockPool.length) break;
-          if (l.got < l.qty && isWoodBomLine(l)) {
+          if ((l.got || 0) < l.qty && (l.sent || 0) < l.qty && isWoodBomLine(l)) {
             const item = stockPool.shift();
             l.fromLogs = item;
             l.got = l.qty;
@@ -244,7 +251,7 @@ function workshopBayFor(p) {
       // js/workshopnorth.js), else bay 1; a bay another unfinished build already holds is skipped.
       let fits = null;
       if (typeof workshopFits === 'function') { try { fits = workshopFits({ x: fp.length, y: fp.height, z: fp.width }); } catch (e) { fits = null; } }
-      const taken = n => (state.buildProjects || []).some(q => q !== p && q.site && q.site.inWorkshop && q.site.bay === n && q.status !== 'finished' && q.status !== 'complete');
+      const taken = n => (state.buildProjects || []).some(q => q !== p && q.site && q.site.inWorkshop && q.site.bay === n && q.status !== 'finished' && q.status !== 'complete' && q.status !== 'abandoned');
       const ok = n => !fits || !fits.bays || (n === 1 ? fits.bays.build1 !== false : n === 2 ? fits.bays.build2 : fits.bays['build' + n] !== false && fits.northHangarDoor !== false);
       let n = 1;
       if (p.bom.vehicle !== 'plane') n = [2, 3, 4, 1].find(k => ok(k) && !taken(k)) || (ok(2) ? 2 : 1);
@@ -345,6 +352,18 @@ function removeAssemblyMesh(id) {
       const m = assemblyMeshes[id];
       if (!m) return;
       scene.remove(m);
+      const K = typeof bldKit === 'function' ? bldKit() : null;
+      const shared = K ? new Set(Object.values(K)) : null;
+      m.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) {
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          mats.forEach(mat => {
+            if (!mat || o.userData.sharedMat || (shared && shared.has(mat))) return;
+            mat.dispose();
+          });
+        }
+      });
       delete assemblyMeshes[id];
     }
 
@@ -626,7 +645,7 @@ async function openPartsParcel(parcel) {
           if (t) t.got = 1;
           return;
         }
-        for (const s of p.bom.subs) { const l = s.lines.find(x => x.id === id); if (l) { l.got = Math.min(l.qty, (l.got || 0) + qty); lines++; } }
+        for (const s of p.bom.subs) { const l = s.lines.find(x => x.id === id); if (l) { if (l.fromLogs) { delete l.fromLogs; l.got = Math.min(l.qty, qty); } else { l.got = Math.min(l.qty, (l.got || 0) + qty); } lines++; } }
       });
       p.parcels = (p.parcels || 0) + 1;
       const sub = p.bom.subs.find(s => s.key === info.sub);
@@ -815,15 +834,18 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         state.speechBubble = `Everything for the ${subProse(sub.name)} is here. Measure twice, cut once.`;
         renderAllUI();
         await waitForArrival(90000);
+        if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         const face = buildSiteToWorld(site, 0, 0);
         state.botRotY = Math.atan2(face.x - state.botPos.x, face.z - state.botPos.z);
         // Footings or a slab: poured for real before the rest of this sub-assembly
         if (foundationNeedsPour(sub) && !sub.pourId && typeof renderConcretePour === 'function') {
           const poured = await pourFoundation(p, sub, site);
+          if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
           if (!poured) return 'needs-parts';
         }
         const n = sub.steps.length;
         for (let i = sub.stepsDone; i < n; i++) {
+          if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
           const step = sub.steps[i];
           const ws = stepWorkSpot(p, sub, step);
           if (Math.hypot(ws.pos.x - state.targetPos.x, ws.pos.z - state.targetPos.z) > 0.5) {
@@ -835,6 +857,7 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
             state.targetPos = { ...ws.pos };
             renderAllUI();
             await waitForArrival(90000);
+            if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
           }
           state.botRotY = Math.atan2(ws.face.x - state.botPos.x, ws.face.z - state.botPos.z);
           const tool = step.tool ? bomToolByKey(p.bom, step.tool) : null;
@@ -856,6 +879,7 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
               : `${step.say}${tool ? ` with the ${plainName(tool.name).toLowerCase()}` : ''}.`;
             renderAllUI();
             await sleepPace(900);
+            if (p.status === 'paused' || p.status === 'abandoned') { p.partial = null; return 'interrupted'; }
           }
           sub.stepsDone = i + 1;
           p.partial = null;
@@ -863,6 +887,7 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
           savePersistentBrainState();
           renderBuildProjectsList();
         }
+        if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         sub.built = true;
         sub.builtAt = Date.now();
         sub.lines.forEach(l => {
@@ -933,7 +958,9 @@ async function runBuildTests(id, originLabel = 'Inspecting the Build') {
         state.moodTitle = `Inspecting the ${p.bom.name.toLowerCase()}`;
         renderAllUI();
         await waitForArrival(90000);
+        if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         for (const t of p.bom.tests) {
+          if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
           if (p.tests[t.key] && p.tests[t.key].ok) continue;
           state.moodTitle = `${t.name}`.slice(0, 80);
           let result = { ok: true, note: t.how };
@@ -956,7 +983,7 @@ async function runBuildTests(id, originLabel = 'Inspecting the Build') {
                 const until = Date.now() + 1600 * ASSEMBLY_PACE;
                 // (the prop's speed in turns per second, drawn every frame)
                 let last = Date.now();
-                while (Date.now() < until) { const now = Date.now(); if (prop) prop.rotation.x += (i === 3 ? 35 : i === 4 ? 5 : 17.5) * Math.min(0.25, (now - last) / 1000); last = now; await keloNextFrame(); }
+                while (Date.now() < until) { const now = Date.now(); if (prop) prop.rotation.x += (i === 3 ? 35 : i === 4 ? 5 : 17.5) * Math.min(0.25, (now - last) / 1000); last = now; await keloNextFrame(); if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted'; }
               }
               p.fuelGal = Math.round((fuel - 1) * 10) / 10;
               result = { ok: true, note: 'Static 6,100 rpm, ignition drops 150/160 rpm, EGT 1,150 °F, coolant 65 °C, idle 1,900 rpm. Used 1 gal of fuel.' };
@@ -969,12 +996,14 @@ async function runBuildTests(id, originLabel = 'Inspecting the Build') {
           renderAllUI();
           renderBuildProjectsList();
           await sleepPace(2600);
+          if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
           if (!result.ok) {
             state.speechBubble = `${t.name} didn't pass: ${result.note} I won't use it until it does.`;
             savePersistentBrainState();
             return 'test-failed';
           }
         }
+        if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         p.status = 'complete';
         p.inspectedAt = Date.now();
         if (typeof gainSkill === 'function') gainSkill('building: inspecting work', 'inspecting work', 4);
@@ -1644,18 +1673,26 @@ function startOrQueueBuild(entry, queueOnly = false) {
       if (!entry || !(entry.target || entry.name)) return false;
       if (queueOnly) return Boolean(queueBuildEntry(entry));
       if (entry.kind === 'plan') {
-        if (typeof activeProject === 'function' && activeProject()) return Boolean(queueBuildEntry(entry));
+        if (projectPlanningPending || (typeof activeProject === 'function' && activeProject())) return Boolean(queueBuildEntry(entry));
         if (typeof startProject === 'function') {
-          doWhenFree(() => startProject(entry.key, 'Requested by Human'), { key: 'project:' + entry.key });
+          projectPlanningPending = true;
+          doWhenFree(async () => {
+            try { return await startProject(entry.key, 'Requested by Human'); }
+            finally { projectPlanningPending = false; }
+          }, { key: 'project:' + entry.key });
           showToast(`${entry.emoji || '🔨'} Kelo-1 will start ${entry.name} when free`);
           renderBuildPlanner();
           return true;
         }
         return false;
       }
-      if (activeBuild()) return Boolean(queueBuildEntry(entry));
+      if (assemblyPlanningPending || activeBuild()) return Boolean(queueBuildEntry(entry));
       const target = entry.target || entry.name;
-      doWhenFree(() => tryKey('assembly', () => researchBuild(target, 'Requested by my human', 'Requested by Human')), { key: `build:${target}` });
+      assemblyPlanningPending = true;
+      doWhenFree(async () => {
+        try { return await tryKey('assembly', () => researchBuild(target, 'Requested by my human', 'Requested by Human')); }
+        finally { assemblyPlanningPending = false; }
+      }, { key: `build:${target}` });
       showToast(`${entry.emoji || '📐'} Kelo-1 will plan ${entry.name} when free`);
       renderBuildPlanner();
       return true;
@@ -1665,17 +1702,25 @@ function processBuildQueue() {
       const q = ensureBuildQueue();
       if (!q.length || assemblyJobRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       const idx = q.findIndex(item => item.kind === 'plan'
-        ? (typeof activeProject === 'function' && !activeProject())
-        : !activeBuild());
+        ? (!projectPlanningPending && typeof activeProject === 'function' && !activeProject())
+        : (!assemblyPlanningPending && !activeBuild()));
       if (idx < 0) return false;
       const [item] = q.splice(idx, 1);
       savePersistentBrainState();
       renderBuildPlanner();
       if (item.kind === 'plan' && typeof startProject === 'function') {
-        doWhenFree(() => startProject(item.key, 'From Build Queue'), { key: 'project:' + item.key });
+        projectPlanningPending = true;
+        doWhenFree(async () => {
+          try { return await startProject(item.key, 'From Build Queue'); }
+          finally { projectPlanningPending = false; }
+        }, { key: 'project:' + item.key });
       } else {
         const target = item.target || item.name;
-        doWhenFree(() => tryKey('assembly', () => researchBuild(target, 'Queued by my human', 'From Build Queue')), { key: `build:${target}` });
+        assemblyPlanningPending = true;
+        doWhenFree(async () => {
+          try { return await tryKey('assembly', () => researchBuild(target, 'Queued by my human', 'From Build Queue')); }
+          finally { assemblyPlanningPending = false; }
+        }, { key: `build:${target}` });
       }
       return true;
     }
@@ -1948,7 +1993,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const p = activeBuild();
       if (p) { claimWoodStockForBuild(p); askForLists(p); }
       const key = p ? p.id : 'flight';
-      if (assemblyJobRunning || Date.now() - (assemblyQueued.get(key) || 0) < 240000) return;
+      if (assemblyJobRunning || assemblyPlanningPending || Date.now() - (assemblyQueued.get(key) || 0) < 240000) return;
       const work = assemblyWork();
       if (!work || (!p && Math.random() > 0.2)) return;
       assemblyQueued.set(key, Date.now());

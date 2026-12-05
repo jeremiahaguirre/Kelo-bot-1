@@ -98,7 +98,7 @@ function laBuildDowntown(W) {
       // south block: plaza, office/retail tower, the banks, the cafe with its patio
       const Sb = { x0: S(1250, 0).x, x1: S(1590, 0).x, z0: S(0, 880).z, z1: S(0, 1170).z };
       laBox(g, Sb.x1 - Sb.x0, 0.12, Sb.z1 - Sb.z0, pave, (Sb.x0 + Sb.x1) / 2, 0.06, (Sb.z0 + Sb.z1) / 2, { shadow: false });
-      const ot = laLot('officeTower'); laTower(g, W, ot.x0, ot.x1, ot.z0, ot.z1, 48, 0xa9bfd0); W.done.officeTower = true;
+      laBuildOfficeTower(W); W.done.officeTower = true;
       const bankA = laBuildBank(g, W, laLot('bankNorth'), true), bankB = laBuildBank(g, W, laLot('bankSouth'), false);
       W.done.bankNorth = W.done.bankSouth = true;
       const sc = S(1430, 1040);
@@ -328,10 +328,194 @@ async function laParkVisit(W) {
       await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x, z: P.lot.z0 - 0.6, y: LA_CURB }]);
     }
 
+const LA_OFFICE_JOBS = [
+  {
+    id: 'analyst', title: 'Data & Logistics Analyst', pay: 85, desk: 0,
+    steps: [
+      'Auditing downtown supply manifests and shipping routes…',
+      'Reconciling warehouse batch numbers on the spreadsheet…',
+      'Submitting the quarterly logistics report!'
+    ],
+    diary: 'worked a shift as a Data & Logistics Analyst at Pacific Office Tower, auditing supply manifests and batch reports'
+  },
+  {
+    id: 'cad', title: 'CAD & 3D Design Consultant', pay: 120, desk: 1,
+    steps: [
+      'Loading structural CAD drawings on the dual monitors…',
+      'Refining bracket tolerances and 3D print clearances…',
+      'Exporting approved blueprints for the engineering team!'
+    ],
+    diary: 'consulted on CAD & 3D design at Pacific Office Tower, refining structural tolerances and blueprints'
+  },
+  {
+    id: 'qa', title: 'Robotics QA & Firmware Review', pay: 140, desk: 2,
+    steps: [
+      'Running automated telemetry diagnostics on the test bench…',
+      'Patching a conveyor timing edge case in the firmware…',
+      'Signing off on the green build!'
+    ],
+    diary: 'worked a Robotics QA & Firmware Review shift at Pacific Office Tower and shipped a green build'
+  },
+  {
+    id: 'coord', title: 'Project Coordinator', pay: 110, desk: 3,
+    steps: [
+      'Reviewing milestone schedules at the conference table…',
+      'Assigning sprint priorities and resource allocations…',
+      'Wrapping up the downtown project briefing!'
+    ],
+    diary: 'led a project coordination briefing at Pacific Office Tower and wrapped up the sprint plan'
+  }
+];
+
+function laBuildOfficeTower(W) {
+      const M = laMaterials(), T = laTowerTextures(), L = laLot('officeTower');
+      const stone = new THREE.MeshStandardMaterial({ color: 0xcfc8bb, roughness: 0.78 });
+      const deskMat = new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.65 });
+      const chairMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+      const scrMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x38bdf8, emissiveIntensity: 0.9, roughness: 0.2 });
+      const sh = laShopShell(W, {
+        id: 'officeTower', name: 'Pacific Office Tower', Wd: L.w, D: L.d, H: 6.4,
+        x: L.cx, z: L.z0, ry: Math.PI, wall: stone,
+        inner: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 }),
+        floor: new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.5 })
+      });
+      const g = sh.g, F = sh.F, H = sh.H, Wd = sh.Wd, D = sh.D;
+      // Front glass entrance facing the downtown plaza (north)
+      const front = new THREE.Group();
+      laFrontWall(front, Wd, H, [
+        { x0: -3.2, x1: 3.2, y0: 0, y1: 4.4 },
+        { x0: -Wd / 2 + 2.5, x1: -4.5, y0: 0.8, y1: 5.0, glass: true },
+        { x0: 4.5, x1: Wd / 2 - 2.5, y0: 0.8, y1: 5.0, glass: true }
+      ], stone);
+      laBox(front, 8.2, 0.25, 2.4, M.steel, 0, 4.65, 1.1);
+      const sign = laPolSignNight(W, 'PACIFIC OFFICE TOWER', 9.5, 1.0, { bg: '#0f172a', fg: '#38bdf8', on: 1.4, day: 0.15 });
+      sign.position.set(0, 5.4, 0.2);
+      front.add(sign);
+      [-4.2, 4.2].forEach(sx => laPolSconce(W, front, sx, 3.3, 0.15, 0));
+      g.add(front);
+
+      // Upper skyscraper shaft (y = H..48) inside sh.roof so laShowRoomOf hides it cleanly when inside
+      const upperH = 41.6;
+      const towerMat = new THREE.MeshStandardMaterial({ color: 0xa9bfd0, map: T.map.clone(), emissive: 0xffffff, emissiveMap: T.em.clone(), emissiveIntensity: 0, roughness: 0.22, metalness: 0.55 });
+      towerMat.map.repeat.set(Math.max(1, Math.round(Wd / 6)), Math.max(1, Math.round(upperH / 12)));
+      towerMat.map.needsUpdate = true;
+      towerMat.emissiveMap.repeat.copy(towerMat.map.repeat);
+      towerMat.emissiveMap.needsUpdate = true;
+      W.nightMats = W.nightMats || [];
+      W.nightMats.push({ mat: towerMat, on: 0.95, prop: 'emissiveIntensity' });
+      laBox(sh.roof, Wd - 0.2, upperH, D - 0.2, towerMat, 0, H + upperH / 2, -D / 2);
+      laBox(sh.roof, Wd + 0.5, 1.1, D + 0.5, M.concreteDark, 0, H + upperH + 0.55, -D / 2);
+      laBox(sh.roof, Wd * 0.45, 2.6, D * 0.45, M.steel, 0, H + upperH + 2.4, -D / 2);
+      laPolRooftopUnits(sh.roof, Wd * 0.8, D * 0.8, H + upperH + 1.1, { cx: 0, cz: -D / 2, count: 2, ducts: false });
+      laCyl(sh.roof, 0.14, 0.24, 5.5, M.steel, 0, H + upperH + 6.4, -D / 2, 8);
+      const beacon = laPolNightMat(W, { color: 0x450a0a, emissive: 0xff2020, on: 2.6, day: 0.25 });
+      laCyl(sh.roof, 0.24, 0.24, 0.35, beacon, 0, H + upperH + 9.3, -D / 2, 8, { shadow: false });
+
+      // Ground-floor interior: Reception, 3 dual-monitor workstations, conference table, elevator bay
+      const inner = laInteriorGroup(g, F);
+      // Reception desk (east of entrance)
+      laCounter(inner, 6.0, -3.5, 3.6, 0.9, 0, deskMat, M.white);
+      laBox(inner, 0.8, 0.5, 0.06, scrMat, 6.0, 1.35, -3.5);
+      // Elevator bay on back wall
+      [-2.2, 2.2].forEach(ex => {
+        laBox(inner, 2.4, 3.6, 0.14, M.steel, ex, 1.8, -D + 0.42);
+        laBox(inner, 0.5, 0.22, 0.05, scrMat, ex, 3.9, -D + 0.45, { shadow: false });
+      });
+      const desks = [];
+      // 3 Workstation desks on west side
+      [-4.8, -8.8, -12.8].forEach((dz, i) => {
+        const dx = -Wd / 2 + 4.8;
+        laBox(inner, 2.8, 0.08, 1.2, deskMat, dx, 0.92, dz);
+        [-1.2, 1.2].forEach(lx => laBox(inner, 0.08, 0.9, 1.0, M.steel, dx + lx, 0.45, dz));
+        // Dual monitors + keyboard
+        [-0.55, 0.55].forEach(mx => laBox(inner, 0.85, 0.52, 0.05, scrMat, dx + mx, 1.28, dz - 0.38, { shadow: false }));
+        laBox(inner, 0.7, 0.04, 0.26, M.dark, dx, 0.98, dz + 0.12);
+        // Office chair facing the monitors (-z)
+        laBox(inner, 0.68, 0.1, 0.68, chairMat, dx, 0.62, dz + 0.95);
+        laBox(inner, 0.68, 0.85, 0.1, chairMat, dx, 1.05, dz + 1.25);
+        laCyl(inner, 0.06, 0.08, 0.55, M.steel, dx, 0.3, dz + 0.95, 8);
+        desks.push({ x: dx, z: dz, chairZ: dz + 0.95, approachZ: dz + 1.85, faceY: Math.PI, screenZ: dz - 0.38, kbZ: dz + 0.12, seatH: 0.67 });
+      });
+      // Conference table on east-back side
+      const cx = Wd / 2 - 5.4, cz = -10.5;
+      laBox(inner, 2.2, 0.09, 4.6, deskMat, cx, 0.92, cz);
+      laBox(inner, 0.8, 0.9, 3.0, M.steel, cx, 0.45, cz);
+      laBox(inner, 0.08, 1.4, 2.4, scrMat, cx + 2.8, 2.0, cz, { shadow: false });
+      laBox(inner, 0.68, 0.1, 0.68, chairMat, cx - 1.4, 0.62, cz);
+      laBox(inner, 0.68, 0.85, 0.1, chairMat, cx - 1.7, 1.05, cz);
+      desks.push({ x: cx - 1.4, z: cz, chairZ: cz, approachX: cx - 2.3, approachZ: cz, faceY: Math.PI / 2, screenX: cx + 2.8, screenZ: cz, kbX: cx - 0.6, kbZ: cz, seatH: 0.67 });
+
+      laMergeStatic(g);
+      W.group.add(g);
+      const door = laShopToLocal({ g }, 0, 2.6);
+      W.office = { id: 'officeTower', name: 'Pacific Office Tower', g, door: { x: 0, z: 2.6 }, desks, camH: 13, camOut: 10 };
+      W.places = W.places || {};
+      laPlace(W, 'officeTower', 'Pacific Office Tower', { x: door.x, z: door.z, y: LA_CURB });
+    }
+
+async function laOfficeShift(W) {
+      const O = W.office;
+      if (!O || !O.desks || !O.desks.length) return;
+      const job = LA_OFFICE_JOBS[Math.floor(Math.random() * LA_OFFICE_JOBS.length)];
+      const d = O.desks[job.desk % O.desks.length];
+      await laGoTo('officeTower', W);
+      const S = (x, z, y) => { const p = laShopToLocal(O, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
+      laShowRoomOf(O, true);
+      try {
+        const appX = d.approachX !== undefined ? d.approachX : d.x;
+        const appZ = d.approachZ !== undefined ? d.approachZ : d.z;
+        await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.2), S(appX, -2.2), S(appX, appZ)]);
+        const seat = S(d.x, d.chairZ);
+        indoorTrip.pos.x = seat.x + LA_ORIGIN.x;
+        indoorTrip.pos.z = seat.z + LA_ORIGIN.z;
+        indoorTrip.pos.y = LA_CURB + 0.05 + d.seatH - (KELO_LEG_Y - KELO_THIGH_R);
+        laFace(laShopYaw(O, d.faceY));
+        indoorTrip.pose = () => keloAction('sit');
+        const kbLoc = laShopToLocal(O, d.kbX !== undefined ? d.kbX : d.x, d.kbZ !== undefined ? d.kbZ : d.z);
+        const scrLoc = laShopToLocal(O, d.screenX !== undefined ? d.screenX : d.x, d.screenZ !== undefined ? d.screenZ : d.z);
+        const kbV = new THREE.Vector3(kbLoc.x + LA_ORIGIN.x, LA_CURB + 0.98, kbLoc.z + LA_ORIGIN.z);
+        const scrV = new THREE.Vector3(scrLoc.x + LA_ORIGIN.x, LA_CURB + 1.35, scrLoc.z + LA_ORIGIN.z);
+        const reach = () => ({ l: kbV, r: kbV });
+        if (typeof setKeloFocus === 'function') setKeloFocus(() => scrV);
+        if (typeof setKeloReach === 'function') setKeloReach(reach);
+        state.moodTitle = `Working: ${job.title}`;
+        for (let i = 0; i < job.steps.length; i++) {
+          state.speechBubble = job.steps[i];
+          await laWait(2600);
+        }
+        if (typeof clearKeloReach === 'function') clearKeloReach(reach);
+        if (typeof clearKeloFocus === 'function') clearKeloFocus();
+        indoorTrip.pose = null;
+        const stand = S(appX, appZ);
+        indoorTrip.pos.x = stand.x + LA_ORIGIN.x;
+        indoorTrip.pos.z = stand.z + LA_ORIGIN.z;
+        indoorTrip.pos.y = LA_CURB + 0.05;
+        walletEarn(job.pay, 'office', `${job.title} (Pacific Office Tower)`);
+        const L = laState();
+        L.officeShifts = (L.officeShifts || 0) + 1;
+        state.speechBubble = `Finished my ${job.title} shift — earned ${walletMoney(job.pay)}!`;
+        if (Array.isArray(state.diaryEntries)) {
+          state.diaryEntries.unshift({
+            time: 'In LA', location: 'Pacific Office Tower, Downtown LA', mood: '💼 Office Shift',
+            vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+            text: `Dear Diary, I ${job.diary} and earned ${walletMoney(job.pay)}.`
+          });
+        }
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+        await laWait(900);
+        await laWalkLocal([S(appX, -2.2), S(0, -2.2), S(0, 1.8, LA_CURB)]);
+      } finally {
+        if (typeof clearKeloReach === 'function') clearKeloReach();
+        if (typeof clearKeloFocus === 'function') clearKeloFocus();
+        indoorTrip.pose = null;
+        laShowRoomOf(O, false);
+      }
+    }
+
 LA_BUILDERS.push(function laDowntown(W) {
       laBuildDowntown(W);
       laBuildPark(W);
-      [['cafe', 0.9, laCoffee], ['bank', 0.3, laAtm], ['park', 0.8, laParkVisit]].forEach(([place, w, fn]) => {
+      [['cafe', 0.9, laCoffee], ['bank', 0.3, laAtm], ['park', 0.8, laParkVisit], ['officeTower', 1.1, laOfficeShift]].forEach(([place, w, fn]) => {
         if (!LA_ACTIVITIES.some(a => a.key === 'city:' + place)) LA_ACTIVITIES.push({ key: 'city:' + place, place, weight: () => w, run: fn });
       });
     });

@@ -228,6 +228,7 @@ function renderRequestsTab() {
       // The inventory pills are rendered by renderPortal() in js/portal.js
       // His shop card and the code wishlist button (js/shopkeeping.js, js/coderequests.js)
       if (typeof renderShopPanel === 'function') renderShopPanel();
+      if (typeof renderVordersPanel === 'function') renderVordersPanel();
       if (typeof renderCodeWishlistButton === 'function') renderCodeWishlistButton();
       if (typeof renderWorldUpgradesList === 'function') renderWorldUpgradesList();
 
@@ -618,6 +619,7 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('pagehide', savePersistentBrainStateNow);
   initDiorama3D();
   renderAllUI();
+  if (typeof vorderTick === 'function') vorderTick();
   scheduleNextOrganicImpulse();
 
   document.getElementById('keloOverheadHUD')?.addEventListener('click', () => petKelo1Interaction());

@@ -413,7 +413,8 @@ const state = {
   "makerKinds": {},
   "makerThings": {},
   "makerOrders": [],
-  "makerUses": {}
+  "makerUses": {},
+  "vorders": { "v": 1, "open": [], "completed": [], "earned": 0, "lastGenHour": -1, "seq": 0 }
 };
 
 // Where Kelo-1's memory lives: browser storage on the website (about 5 MB), files on disk in the
@@ -1445,6 +1446,9 @@ function loadPersistentBrainState() {
       } catch (e) {}
       // His skins: older saves have none (Classic), and a damaged entry is repaired (js/skins.js)
       if (typeof normalizeKeloSkins === 'function') normalizeKeloSkins();
+      // Digital orders board: older saves without vorders or with partial fields are repaired (js/orders.js)
+      if (typeof vorderEnsureState === 'function') vorderEnsureState();
+      else if (!state.vorders || typeof state.vorders !== 'object' || Array.isArray(state.vorders)) state.vorders = { v: 1, open: [], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
       // Things that get used up: older saves have no counts, so whatever he has starts full (js/itemuse.js)
       if (typeof ensureSupplies === 'function') ensureSupplies();
       // Anything he added in town earlier moves out (js/town.js)
@@ -2646,7 +2650,8 @@ function runAutonomousLifeTick() {
       // A big build from a bill of materials: the next sub-assembly, its tests, flying lessons (js/assembly.js)
       if (typeof assemblyActivity === 'function' && canTryKey('assembly') && assemblyActivity()) return;
       if (typeof plantActivity === 'function' && canTryKey('plant') && Math.random() < plantRunChance()) { tryKey('plant', () => plantActivity()); return; }
-      // Now and then he puts something in his shop, or wishes his world could do something new
+      // Now and then he puts something in his shop, checks digital orders, or wishes his world could do something new
+      if (typeof vorderAutonomousTick === 'function' && canTryKey('vorder')) { if (tryKey('vorder', () => vorderAutonomousTick())) return; }
       if (typeof tendShop === 'function' && canTryKey('shop') && Math.random() < shopChance()) { tryKey('shop', () => tendShop()); return; }
       if (typeof printOnMyOwn === 'function' && canTryKey('print') && Math.random() < printChance()) { tryKey('print', () => printOnMyOwn()); return; }
       // His Workshop: learn a machine, ask for what it needs, make something, service a vehicle (js/machines.js)

@@ -1568,15 +1568,20 @@ function writeBrainKey(key, text) {
     }
 
 // Saving is asked for all the time (70-odd places), so asks are gathered up: the save happens
-// about a second after the last ask, and never more than 4 seconds after the first.
+// ~600ms after the last ask, and never more than 3 seconds after the first.
 // Leaving the page, hiding the tab and backing up save straight away (savePersistentBrainStateNow).
 let brainSaveTimer = null, brainSaveAskedAt = 0;
 function savePersistentBrainState() {
       if (!brainSaveAskedAt) brainSaveAskedAt = Date.now();
       clearTimeout(brainSaveTimer);
-      const wait = Math.max(0, Math.min(1000, 4000 - (Date.now() - brainSaveAskedAt)));
+      const wait = Math.max(0, Math.min(600, 3000 - (Date.now() - brainSaveAskedAt)));
       brainSaveTimer = setTimeout(savePersistentBrainStateNow, wait);
     }
+if (typeof window !== 'undefined' && window.addEventListener) {
+  const flushPendingBrainSave = () => { if (brainSaveTimer) savePersistentBrainStateNow(); };
+  window.addEventListener('beforeunload', flushPendingBrainSave);
+  window.addEventListener('pagehide', flushPendingBrainSave);
+}
 
 // Save his whole self: memories, feelings, where he is, what he is doing, everything he owns
 // Set while a backup is being restored: the reload that follows must not save the old him over it

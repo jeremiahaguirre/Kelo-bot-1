@@ -46,21 +46,55 @@ function renderAllUI() {
       const ripe = state.gardenPlots.filter(p => p.growth >= 80).length;
       document.getElementById('gardenRipeBadge').textContent = `${ripe}/${state.gardenPlots.length}`;
 
-      if (typeof renderTalkTab === 'function') renderTalkTab(); // js/talk.js
+      const talkVis = menuTabVisible('talk');
+      const diaryVis = menuTabVisible('diary');
+      const reqVis = menuTabVisible('requests');
+      const brainVis = menuTabVisible('brain');
+      const worldVis = menuTabVisible('world');
+
+      if (talkVis) { dirtyMenuTabs.delete('talk'); if (typeof renderTalkTab === 'function') renderTalkTab(); }
+      else dirtyMenuTabs.add('talk');
+
       renderDiaryTab();
       renderRequestsTab();
-      renderGitHubTab();
+      if (reqVis) { dirtyMenuTabs.delete('requests'); if (typeof renderPortal === 'function') renderPortal(); }
+      else {
+        dirtyMenuTabs.add('requests');
+        if (typeof renderPostOfficeParcels3D === 'function') renderPostOfficeParcels3D();
+      }
+
+      if (menuTabVisible('github')) { dirtyMenuTabs.delete('github'); renderGitHubTab(); }
+      else dirtyMenuTabs.add('github');
+
       renderWebTastesTab();
-      if (typeof renderPortal === 'function') renderPortal();
-      if (typeof renderMemoryUI === 'function') renderMemoryUI();
-      if (typeof renderHobbiesUI === 'function') renderHobbiesUI();
-      if (typeof renderMiningUI === 'function') renderMiningUI();
-      if (typeof renderCompanionsUI === 'function') renderCompanionsUI();
+
+      if (diaryVis || brainVis) {
+        if (diaryVis) dirtyMenuTabs.delete('diary');
+        if (typeof renderMemoryUI === 'function') renderMemoryUI();
+      } else {
+        dirtyMenuTabs.add('diary');
+      }
+
+      if (brainVis) {
+        dirtyMenuTabs.delete('brain');
+        if (typeof renderHobbiesUI === 'function') renderHobbiesUI();
+        if (typeof renderMiningUI === 'function') renderMiningUI();
+      } else {
+        dirtyMenuTabs.add('brain');
+      }
+
+      if (worldVis) {
+        dirtyMenuTabs.delete('world');
+        if (typeof renderCompanionsUI === 'function') renderCompanionsUI();
+      } else {
+        dirtyMenuTabs.add('world');
+      }
     }
 
 // --- The Diary tab: a journal grouped by day, newest first, loaded a page at a time ---------------
 const journalView = { query: '', range: 'all', day: '', shown: 30, key: '', dirty: true };
 const JOURNAL_PAGE = 30;
+const dirtyMenuTabs = new Set();
 
 // Is this tab of the menu on screen right now? (closed menu or another tab: nothing to draw)
 function menuTabVisible(tabId) {
@@ -793,9 +827,24 @@ window.addEventListener('DOMContentLoaded', () => {
   window.openKeloMenu = (tabId) => { showTab(tabId); setMenuOpen(true); };
   document.addEventListener('kelo-menu-shown', e => {
     const tab = e.detail && e.detail.tab;
-    if (tab === 'requests') renderRequestsTab();
-    else if (tab === 'github') renderGitHubTab();
-    else if (tab === 'brain') renderWebTastesTab();
+    if (!tab || !menuTabVisible(tab)) return;
+    const wasDirty = dirtyMenuTabs.delete(tab);
+    if (tab === 'talk' && wasDirty && typeof renderTalkTab === 'function') renderTalkTab();
+    else if (tab === 'diary' && wasDirty && typeof renderMemoryUI === 'function') renderMemoryUI();
+    else if (tab === 'requests') {
+      renderRequestsTab();
+      if (wasDirty && typeof renderPortal === 'function') renderPortal();
+    } else if (tab === 'github') renderGitHubTab();
+    else if (tab === 'brain') {
+      renderWebTastesTab();
+      if (wasDirty) {
+        if (typeof renderMemoryUI === 'function') renderMemoryUI();
+        if (typeof renderHobbiesUI === 'function') renderHobbiesUI();
+        if (typeof renderMiningUI === 'function') renderMiningUI();
+      }
+    } else if (tab === 'world' && wasDirty && typeof renderCompanionsUI === 'function') {
+      renderCompanionsUI();
+    }
   });
 
   // The gear icon opens the same settings as the AI Brain button

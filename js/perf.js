@@ -17,7 +17,7 @@ const PERF_LEVELS = {
   // shadowDist: beyond this they stop casting shadows
   // nearBuild: the camera has to come this close to a building before its contents are built
   // shadowMapSize, maxPixelRatio: caps for the renderer on Low (applyPerfToRenderer)
-  high: { label: 'High', viewDist: 150, shadowDist: 55, nearBuild: 42, shadowMapSize: 2048, maxPixelRatio: 2 },
+  high: { label: 'High', viewDist: 150, shadowDist: 55, nearBuild: 42, shadowMapSize: 2048, maxPixelRatio: 1.5 },
   low: { label: 'Low', viewDist: 75, shadowDist: 24, nearBuild: 24, shadowMapSize: 1024, maxPixelRatio: 1 }
 };
 // How long a building stays built after the camera leaves before its models are thrown away
@@ -68,7 +68,7 @@ function applyPerfToRenderer() {
       if (!perfRendererOriginal) perfRendererOriginal = { ratio: renderer.getPixelRatio(), shadow: sun ? sun.shadow.mapSize.x : 2048 };
       const s = PERF_LEVELS[perfActiveLevel()];
       const low = perfActiveLevel() === 'low';
-      const ratio = low ? Math.min(perfRendererOriginal.ratio, s.maxPixelRatio) : perfRendererOriginal.ratio;
+      const ratio = Math.min(perfRendererOriginal.ratio, s.maxPixelRatio);
       if (Math.abs(renderer.getPixelRatio() - ratio) > 0.01) {
         renderer.setPixelRatio(ratio);
         const vp = renderer.domElement.parentElement;
@@ -117,7 +117,8 @@ function perfWants(w) {
     }
 
 function perfCheckBuildings(now) {
-      perfWatched.forEach(w => {
+      for (let i = 0; i < perfWatched.length; i++) {
+        const w = perfWatched[i];
         if (perfWants(w)) {
           w.lastWanted = now;
           if (!w.near) { w.near = true; w.show(true); }
@@ -125,24 +126,39 @@ function perfCheckBuildings(now) {
           w.near = false;
           w.show(false);
         }
-      });
+      }
     }
 
 // Every frame: a building that is filling in builds its next few models
 function perfBuildingsWork() {
-      perfWatched.forEach(w => { if (w.tick) w.tick(w.near); });
+      for (let i = 0; i < perfWatched.length; i++) {
+        const w = perfWatched[i];
+        if (w.tick) w.tick(w.near);
+      }
     }
 
 // --- Outdoor things: hidden beyond the view distance, no shadow beyond the shadow distance --------
 let perfOutdoorKey = null;
 const perfOutdoorState = new WeakMap(); // object -> { visible, shadow }
+const perfOutdoorList = [];
+const perfTmpPos = new THREE.Vector3();
+const perfTmpScale = new THREE.Vector3();
+const perfTmpVec = new THREE.Vector3();
+const perfTmpColor = new THREE.Color();
 
 function perfOutdoorObjects() {
-      const list = [];
-      if (typeof emergentCreationsGroup !== 'undefined' && emergentCreationsGroup) list.push(...emergentCreationsGroup.children);
-      if (typeof projectMeshes !== 'undefined' && projectMeshes) list.push(...Object.values(projectMeshes));
-      if (typeof editMeshes !== 'undefined' && editMeshes) list.push(...Object.values(editMeshes));
-      return list;
+      perfOutdoorList.length = 0;
+      if (typeof emergentCreationsGroup !== 'undefined' && emergentCreationsGroup) {
+        const ch = emergentCreationsGroup.children;
+        for (let i = 0; i < ch.length; i++) perfOutdoorList.push(ch[i]);
+      }
+      if (typeof projectMeshes !== 'undefined' && projectMeshes) {
+        for (const k in projectMeshes) if (Object.prototype.hasOwnProperty.call(projectMeshes, k)) perfOutdoorList.push(projectMeshes[k]);
+      }
+      if (typeof editMeshes !== 'undefined' && editMeshes) {
+        for (const k in editMeshes) if (Object.prototype.hasOwnProperty.call(editMeshes, k)) perfOutdoorList.push(editMeshes[k]);
+      }
+      return perfOutdoorList;
     }
 
 // Remember which meshes were meant to cast shadows, so turning shadows back on restores just those
@@ -166,8 +182,9 @@ function perfCheckOutdoors() {
       const cam = camera.position;
       const objs = perfOutdoorObjects();
       perfOutdoorKey = objs.length;
-      objs.forEach(obj => {
-        if (!obj || !obj.parent) return;
+      for (let i = 0; i < objs.length; i++) {
+        const obj = objs[i];
+        if (!obj || !obj.parent) continue;
         const dx = obj.position.x - cam.x, dz = obj.position.z - cam.z;
         const d = Math.hypot(dx, dz);
         const prev = perfOutdoorState.get(obj) || { visible: true, shadow: true };
@@ -175,15 +192,19 @@ function perfCheckOutdoors() {
         const visible = d < s.viewDist * (prev.visible ? 1.08 : 1);
         const shadow = visible && d < s.shadowDist * (prev.shadow ? 1.1 : 1);
         if (visible !== prev.visible) obj.visible = visible;
-        if (shadow !== prev.shadow) perfShadowCasters(obj).forEach(m => { m.castShadow = shadow; });
-        else perfShadowCasters(obj);
+        if (shadow !== prev.shadow) {
+          const casters = perfShadowCasters(obj);
+          for (let j = 0; j < casters.length; j++) casters[j].castShadow = shadow;
+        } else {
+          perfShadowCasters(obj);
+        }
         perfOutdoorState.set(obj, { visible, shadow });
-      });
+      }
     }
 
 // --- Auto: step down to Low when frames stay slow -----------------------------------------------
-// There is one frame-rate watcher (trackFrameRate in js/realism.js). It lowers the Graphics level
-// first (High, Balanced, Fast); if frames are still slow on Fast, it asks for this step.
+// Adaptive FPS watcher with hysteresis: downgrades Auto -> Low if FPS stays below 30 for
+// 3 consecutive 2-second windows (after warmup), with a cooldown to prevent flapping.
 function perfCanAutoStep() {
       return perfChoice === 'auto' && perfAutoLevel !== 'low';
     }
@@ -195,11 +216,47 @@ function perfAutoStepDown() {
       return true;
     }
 
+const perfFpsMonitor = {
+  lastNow: 0, warmupUntil: 0, frames: 0, accumMs: 0, lowStreak: 0, lastSwitchAt: 0
+};
+function perfSampleFps(now) {
+      if (!now || document.hidden || !perfCanAutoStep()) {
+        perfFpsMonitor.lastNow = now || 0;
+        perfFpsMonitor.frames = 0;
+        perfFpsMonitor.accumMs = 0;
+        return;
+      }
+      if (!perfFpsMonitor.warmupUntil) perfFpsMonitor.warmupUntil = now + 6000;
+      const dtMs = perfFpsMonitor.lastNow ? now - perfFpsMonitor.lastNow : 0;
+      perfFpsMonitor.lastNow = now;
+      if (now < perfFpsMonitor.warmupUntil || now - perfFpsMonitor.lastSwitchAt < 15000) return;
+      if (dtMs <= 0 || dtMs > 500) return;
+      perfFpsMonitor.frames++;
+      perfFpsMonitor.accumMs += dtMs;
+      if (perfFpsMonitor.accumMs < 2000) return;
+      const fps = (perfFpsMonitor.frames * 1000) / perfFpsMonitor.accumMs;
+      perfFpsMonitor.frames = 0;
+      perfFpsMonitor.accumMs = 0;
+      if (fps < 30) {
+        perfFpsMonitor.lowStreak++;
+        if (perfFpsMonitor.lowStreak >= 3) {
+          perfFpsMonitor.lowStreak = 0;
+          perfFpsMonitor.lastSwitchAt = now;
+          if (perfAutoStepDown() && typeof showToast === 'function') {
+            showToast('🖥️ Performance set to Low to keep frame rate smooth');
+          }
+        }
+      } else if (fps >= 32) {
+        perfFpsMonitor.lowStreak = 0;
+      }
+    }
+
 // --- The loop: a few checks a second, on its own animation frame ----------------------------------
 let perfTickCount = 0;
 
 function perfLoop(now) {
       if (typeof camera === 'undefined' || !camera || typeof scene === 'undefined' || !scene) return;
+      perfSampleFps(now);
       perfBuildingsWork();
       perfTickCount++;
       if (perfTickCount % 6 === 0) {
@@ -273,18 +330,19 @@ function perfStandIns(spots, opts = {}) {
       geo.translate(0, 0.5, 0); // sits on its spot
       const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
       const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
-      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-      const c = new THREE.Color();
+      const m = perfMatrix, q = new THREE.Quaternion(), up = perfTmpVec.set(0, 1, 0);
+      const c = perfTmpColor;
       let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
-      spots.forEach((s, i) => {
+      for (let i = 0; i < spots.length; i++) {
+        const s = spots[i];
         q.setFromAxisAngle(up, s.rotY || 0);
-        m.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(s.w, s.h, s.d));
+        m.compose(perfTmpPos.set(s.x, s.y, s.z), q, perfTmpScale.set(s.w, s.h, s.d));
         mesh.setMatrixAt(i, m);
         mesh.setColorAt(i, c.set(s.color || 0x94a3b8));
         minX = Math.min(minX, s.x); maxX = Math.max(maxX, s.x);
         minY = Math.min(minY, s.y); maxY = Math.max(maxY, s.y + s.h);
         minZ = Math.min(minZ, s.z); maxZ = Math.max(maxZ, s.z);
-      });
+      }
       mesh.count = spots.length;
       // The box geometry alone would give a sphere around one box; this one covers them all
       if (spots.length) {
@@ -305,14 +363,15 @@ function perfInstances(geo, mat, places, opts = {}) {
       const box = new THREE.Box3();
       g.computeBoundingSphere();
       const r = g.boundingSphere.radius;
-      places.forEach((p, i) => {
+      for (let i = 0; i < places.length; i++) {
+        const p = places[i];
         p.updateMatrix();
         mesh.setMatrixAt(i, p.matrix);
         const s = Math.max(p.scale.x, p.scale.y, p.scale.z);
-        box.expandByPoint(new THREE.Vector3(p.position.x - r * s, p.position.y - r * s, p.position.z - r * s));
-        box.expandByPoint(new THREE.Vector3(p.position.x + r * s, p.position.y + r * s, p.position.z + r * s));
-        if (opts.colors) mesh.setColorAt(i, new THREE.Color(opts.colors[i]));
-      });
+        box.expandByPoint(perfTmpVec.set(p.position.x - r * s, p.position.y - r * s, p.position.z - r * s));
+        box.expandByPoint(perfTmpVec.set(p.position.x + r * s, p.position.y + r * s, p.position.z + r * s));
+        if (opts.colors) mesh.setColorAt(i, perfTmpColor.set(opts.colors[i]));
+      }
       mesh.count = places.length;
       // The box too: Box3.setFromObject (js/chunks.js files objects by it) reads the geometry's bounding box,
       // which would otherwise cover only one copy at the origin and put the whole set in the wrong chunk

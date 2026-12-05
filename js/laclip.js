@@ -1,0 +1,188 @@
+// Kelo-bot-1 — js/laclip.js
+// His acting roles play back in the Museum. A role's poster (js/lastudio.js) carries only replay data
+// (state.la.roles[i].clip = { v, role, takes, skin }: a few bytes, so saves stay small); the scene itself
+// comes from LA_ROLES (the set, his marks, beats and lines) and is rebuilt only when the viewer presses
+// Play: a small player builds its own little scene (the set, lights, a stand-in Kelo-1 in his skin), draws
+// it with the game's renderer into an offscreen target ~15 times a second, and shows the lines as
+// subtitles. Pause, replay and close; closing throws the scene away again. Nothing of a clip is built or
+// drawn before Play. Why replay data and not a recorded video: no recording cost during the shoot, a few
+// bytes instead of megabytes, works the same in the browser, Electron and the phone apps, and needs no
+// change to the Content-Security-Policy.
+//
+// Play from: the poster in the Museum (click it), or the "His films" list in the LA Expansion card.
+
+const LA_CLIP_W = 480, LA_CLIP_H = 270, LA_CLIP_FPS = 15;
+const laClip = { open: null };
+
+// The timeline of one take: walk to each mark, play the beat, hold; times in seconds
+function laClipTimeline(role) {
+      const marks = [{ x: -3.5, z: -11.5 }, { x: 0.5, z: -14.5 }, { x: 4.0, z: -12.5 }], out = [];
+      let t = 1.2, at = marks[role.beats[0].mark];
+      out.push({ t0: 0, t1: t, kind: 'slate' });
+      role.beats.forEach((b, i) => {
+        const m = marks[b.mark];
+        if (i > 0) { const d = Math.hypot(m.x - at.x, m.z - at.z), dur = d / 1.6; out.push({ t0: t, t1: t + dur, kind: 'walk', from: at, to: m }); t += dur; at = m; }
+        out.push({ t0: t, t1: t + 3.2, kind: 'beat', at: m, act: b.act, line: b.line });
+        t += 3.2;
+      });
+      out.push({ t0: t, t1: t + 1.2, kind: 'end', at });
+      return { parts: out, len: t + 1.2, start: marks[role.beats[0].mark] };
+    }
+
+// The player: a dialog with a canvas, Play/Pause, Replay, Close
+function laClipOpen(roleRec) {
+      const role = LA_ROLES.find(r => r.id === (roleRec.clip ? roleRec.clip.role : roleRec.id));
+      if (!role) return false;
+      laClipClose();
+      let dlg = document.getElementById('laClipDialog');
+      if (!dlg) {
+        dlg = document.createElement('div');
+        dlg.id = 'laClipDialog';
+        dlg.className = 'ui-dialog';
+        dlg.setAttribute('role', 'dialog');
+        dlg.setAttribute('aria-modal', 'true');
+        dlg.setAttribute('aria-labelledby', 'laClipTitle');
+        dlg.innerHTML = `<div class="ui-dialog-panel max-w-xl">
+          <div class="ui-dialog-head"><h3 id="laClipTitle" class="ui-dialog-title">Film</h3>
+          <button type="button" class="ui-icon-btn" data-clip-close aria-label="Close"><i class="ph-bold ph-x" data-hud-emoji="✕" aria-hidden="true"></i></button></div>
+          <div style="position:relative"><canvas id="laClipCanvas" width="${LA_CLIP_W}" height="${LA_CLIP_H}" style="width:100%;border-radius:12px;background:#000;display:block" role="img" aria-label="Kelo-1's scene playing"></canvas>
+          <div id="laClipSub" style="position:absolute;left:0;right:0;bottom:8px;text-align:center;color:#fff;font:600 14px Inter,Arial,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none"></div></div>
+          <div class="ui-dialog-foot"><button type="button" class="ui-btn ui-btn-primary" data-clip-play>Pause</button><button type="button" class="ui-btn" data-clip-replay>Replay</button></div></div>`;
+        document.body.appendChild(dlg);
+        dlg.addEventListener('click', e => {
+          const b = e.target.closest('button');
+          if (e.target === dlg || (b && b.hasAttribute('data-clip-close'))) laClipClose();
+          else if (b && b.hasAttribute('data-clip-play') && laClip.open) { laClip.open.paused = !laClip.open.paused; b.textContent = laClip.open.paused ? 'Play' : 'Pause'; }
+          else if (b && b.hasAttribute('data-clip-replay') && laClip.open) { laClip.open.t = 0; laClip.open.paused = false; dlg.querySelector('[data-clip-play]').textContent = 'Pause'; }
+        });
+        dlg.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); laClipClose(); } });
+      }
+      document.getElementById('laClipTitle').textContent = `${role.title} · starring Kelo-1`;
+      dlg.querySelector('[data-clip-play]').textContent = 'Pause';
+      dlg.classList.remove('hidden');
+      // build the little scene now (and only now)
+      const P = laClipBuild(role, roleRec.clip && roleRec.clip.skin);
+      laClip.open = { ...P, role, t: 0, paused: false, last: 0, raf: 0, tl: laClipTimeline(role) };
+      laClip.builds = (laClip.builds || 0) + 1;
+      const tick = now => {
+        const C = laClip.open;
+        if (!C) return;
+        C.raf = requestAnimationFrame(tick);
+        if (C.last && now - C.last < 1000 / LA_CLIP_FPS) return;
+        const dt = C.last ? Math.min(0.2, (now - C.last) / 1000) : 0;
+        C.last = now;
+        if (!C.paused) C.t = Math.min(C.tl.len, C.t + dt);
+        try { laClipFrame(C); } catch (e) { console.warn('LA clip', e); }
+      };
+      laClip.open.raf = requestAnimationFrame(tick);
+      dlg.querySelector('[data-clip-play]').focus();
+      return true;
+    }
+
+function laClipClose() {
+      const C = laClip.open;
+      const dlg = document.getElementById('laClipDialog');
+      if (dlg) dlg.classList.add('hidden');
+      if (!C) return;
+      cancelAnimationFrame(C.raf);
+      // everything the clip built goes again
+      const sharedMats = new Set(Object.values(laMaterials()));
+      const mats = new Set();
+      C.scene.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m && !sharedMats.has(m)) mats.add(m); });
+      });
+      mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+      if (C.fig && typeof disposeKeloFigure === 'function') try { disposeKeloFigure(C.fig); } catch (e) {}
+      C.rt.dispose();
+      laClip.open = null;
+      laClip.closes = (laClip.closes || 0) + 1;
+    }
+
+// The little scene: stage floor and walls, the set of the role, key/fill/rim lights, Kelo-1's figure
+function laClipBuild(role, skin) {
+      const scene2 = new THREE.Scene();
+      scene2.background = new THREE.Color(0x0b0b0e);
+      scene2.add(new THREE.HemisphereLight(0xfff4e0, 0x202024, 0.8));
+      const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(-4, 8, -4); key.target.position.set(0, 1, -13); scene2.add(key, key.target);
+      const rim = new THREE.DirectionalLight(0xbfd8ff, 1.0); rim.position.set(5, 6, -20); scene2.add(rim);
+      const stage = { F: 0, g: new THREE.Group() };
+      scene2.add(stage.g);
+      laBox(stage.g, 30, 0.1, 30, new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.8 }), 0, -0.05, -12);
+      const set = laStageSet(stage, role.set);
+      set.traverse(o => o.layers.set(0));
+      let fig = null;
+      try { if (typeof buildKeloFigure === 'function') fig = buildKeloFigure(skin || (typeof keloEquippedSkinId === 'function' ? keloEquippedSkinId() : 'classic')); } catch (e) { fig = null; }
+      if (fig) scene2.add(fig.group);
+      const cam = new THREE.PerspectiveCamera(38, LA_CLIP_W / LA_CLIP_H, 0.1, 100);
+      const rt = new THREE.WebGLRenderTarget(LA_CLIP_W, LA_CLIP_H);
+      const canvas = document.getElementById('laClipCanvas');
+      return { scene: scene2, fig, cam, rt, canvas, ctx: canvas.getContext('2d'), img: canvas.getContext('2d').createImageData(LA_CLIP_W, LA_CLIP_H), px: new Uint8Array(LA_CLIP_W * LA_CLIP_H * 4) };
+    }
+
+// One frame: where he is and what he does at time t, the camera, the subtitle
+function laClipFrame(C) {
+      const t = C.t, part = C.tl.parts.find(p => t >= p.t0 && t < p.t1) || C.tl.parts[C.tl.parts.length - 1];
+      let x = C.tl.start.x, z = C.tl.start.z, yaw = 0, sub = '';
+      const F = C.fig;
+      const k = (t - part.t0) / Math.max(0.001, part.t1 - part.t0);
+      if (part.kind === 'walk') { x = part.from.x + (part.to.x - part.from.x) * k; z = part.from.z + (part.to.z - part.from.z) * k; yaw = Math.atan2(part.to.x - part.from.x, part.to.z - part.from.z); }
+      else if (part.at) { x = part.at.x; z = part.at.z; }
+      if (part.kind === 'slate') sub = `"${C.role.title}" — scene 1 — ACTION!`;
+      if (part.kind === 'beat') sub = part.line;
+      if (part.kind === 'end') sub = 'CUT! That\'s a wrap.';
+      if (F) {
+        F.group.position.set(x, 0, z);
+        F.group.rotation.y = yaw;
+        // simple readable poses for the beats (his skeleton's arm and head joints)
+        const s = Math.sin(t * 6);
+        F.lArm.rotation.set(0, 0, -0.12); F.rArm.rotation.set(0, 0, 0.12); F.head.rotation.set(0, 0, 0);
+        if (part.kind === 'walk') { F.lArm.rotation.x = s * 0.5; F.rArm.rotation.x = -s * 0.5; F.group.position.y = Math.abs(s) * 0.05; }
+        if (part.kind === 'beat') {
+          if (part.act === 'greet') { F.rArm.rotation.z = 2.5 + Math.sin(t * 8) * 0.3; }
+          else if (part.act === 'celebrate') { F.lArm.rotation.z = -2.6; F.rArm.rotation.z = 2.6; F.group.position.y = Math.max(0, Math.sin(t * 7)) * 0.25; }
+          else if (part.act === 'think') { F.rArm.rotation.x = -1.6; F.rElbow.rotation.x = -1.6; F.head.rotation.x = 0.15; }
+          else if (part.act === 'inspect') { F.head.rotation.x = 0.35; F.lArm.rotation.x = -0.8; F.rArm.rotation.x = -0.8; }
+        }
+        if (F.update) try { F.update(t); } catch (e) {}
+      }
+      // the camera: a slow push in, a little off his shoulder
+      C.cam.position.set(x * 0.4 - 1.5, 2.6 - Math.min(1, t / C.tl.len) * 0.5, z + 7.5 - Math.min(1, t / C.tl.len) * 2.0);
+      C.cam.lookAt(x * 0.8, 1.3, z - 1);
+      const prev = renderer.getRenderTarget();
+      renderer.setRenderTarget(C.rt);
+      renderer.render(C.scene, C.cam);
+      renderer.readRenderTargetPixels(C.rt, 0, 0, LA_CLIP_W, LA_CLIP_H, C.px);
+      renderer.setRenderTarget(prev);
+      const d = C.img.data, W = LA_CLIP_W, H = LA_CLIP_H;
+      for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) {
+        const s0 = ((H - 1 - y) * W + xx) * 4, d0 = (y * W + xx) * 4;
+        d[d0] = LA_CLIP_GAMMA[C.px[s0]]; d[d0 + 1] = LA_CLIP_GAMMA[C.px[s0 + 1]]; d[d0 + 2] = LA_CLIP_GAMMA[C.px[s0 + 2]]; d[d0 + 3] = 255;
+      }
+      C.ctx.putImageData(C.img, 0, 0);
+      document.getElementById('laClipSub').textContent = sub;
+    }
+const LA_CLIP_GAMMA = (() => { const a = new Uint8Array(256); for (let i = 0; i < 256; i++) a[i] = Math.round(Math.pow(i / 255, 1 / 2.2) * 255); return a; })();
+
+// Click a poster in the Museum to play it
+function laClipMuseumClick(e) {
+      if (!laUnlocked() || typeof museumGroup === 'undefined' || !museumGroup || typeof camera === 'undefined') return;
+      const el = renderer.domElement, r = el.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(ndc, camera);
+      const hit = ray.intersectObject(museumGroup, true).find(h => { for (let o = h.object; o; o = o.parent) if (o.userData && o.userData.laPosterAt) return true; return false; });
+      if (!hit) return;
+      let o = hit.object; while (o && !(o.userData && o.userData.laPosterAt)) o = o.parent;
+      const rec = (laState().roles || []).find(x => x.at === o.userData.laPosterAt);
+      if (rec) laClipOpen(rec);
+    }
+window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+      try {
+        const el = typeof renderer !== 'undefined' && renderer ? renderer.domElement : null;
+        if (!el) return;
+        let down = null;
+        el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+        el.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) laClipMuseumClick(e); down = null; });
+      } catch (err) {}
+    }, 1500));

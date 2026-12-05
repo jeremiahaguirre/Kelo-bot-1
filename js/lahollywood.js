@@ -1,0 +1,529 @@
+// Kelo-bot-1 — js/lahollywood.js
+// Hollywood Boulevard's four flagship stores, built to the owner's sheets at real size (1.6 units per metre):
+// A-101 (storefront elevations) for every facade feature, A-102 (floor plans) for the rooms, C-102 for where they
+// stand (each fills its ~51 x 24 m lot on the hill side of the Walk of Fame). The A-101 design is repeated
+// across the width at human size (doors ~2.4-2.7 m, display windows, storeys ~4-5 m), not stretched.
+//   Sunset Threads   clothes: vintage art-deco boutique, maroon and gold, cream fabric awning, ornate frieze
+//   Bright Byte      gadgets: two storeys of dark steel/composite panels, full-width glazing, blue neon sign
+//   Casa Luz         decor: Spanish-colonial stucco, long terracotta tiled roof with a front gable, arched bays
+//   Star Lane        souvenirs: Hollywood-deco neon marquee, coloured fins and a star, star-studded pilasters
+// Made-up names only. Each is a real room he walks into (js/lashops.js does the buying).
+
+// metres to world units
+function laM(v) { return v * LA_U; }
+
+// A front wall with openings: [{ x0, x1, y0, y1, glass: bool }] (shop frame, the wall's face at z = 0)
+function laFrontWall(g, Wd, H, openings, mat, t = 0.3, glassMat = null) {
+      // (openings in any order: sorted left to right, so a wall piece never spans an opening)
+      openings = openings.slice().sort((a, b) => a.x0 - b.x0);
+      const xs = [-Wd / 2, ...openings.flatMap(o => [o.x0, o.x1]), Wd / 2];
+      for (let i = 0; i < xs.length - 1; i++) {
+        const a = xs[i], b = xs[i + 1];
+        if (b - a < 0.01) continue;
+        const o = openings.find(op => Math.abs(op.x0 - a) < 1e-6 && Math.abs(op.x1 - b) < 1e-6);
+        if (!o) { laBox(g, b - a, H, t, mat, (a + b) / 2, H / 2, -t / 2); continue; }
+        if (o.y0 > 0.01) laBox(g, b - a, o.y0, t, mat, (a + b) / 2, o.y0 / 2, -t / 2);
+        if (o.y1 < H) laBox(g, b - a, H - o.y1, t, mat, (a + b) / 2, (H + o.y1) / 2, -t / 2);
+        if (o.glass) {
+          const gl = new THREE.Mesh(new THREE.PlaneGeometry(b - a, o.y1 - o.y0), glassMat || laMaterials().glass);
+          gl.position.set((a + b) / 2, (o.y0 + o.y1) / 2, -t / 2);
+          gl.userData.laKeep = true;
+          g.add(gl);
+        }
+      }
+    }
+
+// Clothes hanging on a rail (thin coloured slabs)
+function laClothesRun(g, x0, z0, x1, z1, y, cols) {
+      const len = Math.hypot(x1 - x0, z1 - z0), n = Math.floor(len / 0.18), yaw = Math.atan2(-(z1 - z0), x1 - x0);
+      laBox(g, len, 0.04, 0.04, laMaterials().steel, (x0 + x1) / 2, y, (z0 + z1) / 2, { ry: yaw });
+      for (let i = 0; i < n; i++) {
+        const k = (i + 0.5) / n;
+        laBox(g, 0.05, 0.9, 0.5, cols[i % cols.length], x0 + (x1 - x0) * k, y - 0.5, z0 + (z1 - z0) * k, { ry: yaw + Math.PI / 2, shadow: false });
+      }
+    }
+// A round clothes rack
+function laRoundRack(g, x, z, cols) {
+      const M = laMaterials();
+      laCyl(g, 0.05, 0.05, 1.5, M.steel, x, 0.9, z, 8);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.03, 6, 24), M.steel);
+      ring.rotation.x = Math.PI / 2; ring.position.set(x, 1.55, z); g.add(ring);
+      for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2; laBox(g, 0.05, 0.85, 0.42, cols[i % cols.length], x + Math.cos(a) * 1.0, 1.1, z + Math.sin(a) * 1.0, { ry: -a, shadow: false }); }
+    }
+// A table with folded things on it
+function laDisplayTable(g, x, z, w, d, top, cols, y = 0.85) {
+      laBox(g, w, 0.08, d, top, x, y, z);
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => laBox(g, 0.08, y, 0.08, top, x + a * (w / 2 - 0.1), y / 2, z + b * (d / 2 - 0.1)));
+      for (let i = 0; i < 6; i++) laBox(g, w / 4, 0.12, d / 3.2, cols[i % cols.length], x - w / 2 + w / 8 + (i % 3) * w / 3.2, y + 0.1, z + (i < 3 ? -d / 4 : d / 4), { shadow: false });
+    }
+
+
+// --- Shared pieces at real size ------------------------------------------------------------------------
+// A clothes rail (garments ~0.9 m long, hung at 1.55 m) between two points, shop frame
+function laRailM(g, x0, z0, x1, z1, cols, y = 1.55) {
+      const len = Math.hypot(x1 - x0, z1 - z0), n = Math.floor(len / laM(0.11)), yaw = Math.atan2(-(z1 - z0), x1 - x0);
+      laBox(g, len, laM(0.03), laM(0.03), laMaterials().steel, (x0 + x1) / 2, laM(y), (z0 + z1) / 2, { ry: yaw });
+      for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; laBox(g, laM(0.04), laM(0.85), laM(0.46), cols[i % cols.length], x0 + (x1 - x0) * k, laM(y - 0.5), z0 + (z1 - z0) * k, { ry: yaw + Math.PI / 2, shadow: false }); }
+    }
+// A round rack (1.4 m across) and a merchandise table (0.85 m high) with folded stacks, at real size
+function laRoundRackM(g, x, z, cols) {
+      const M = laMaterials();
+      laCyl(g, laM(0.03), laM(0.03), laM(1.35), M.steel, x, laM(0.68), z, 8);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(laM(0.7), laM(0.02), 6, 24), M.steel); ring.rotation.x = Math.PI / 2; ring.position.set(x, laM(1.35), z); g.add(ring);
+      for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; laBox(g, laM(0.04), laM(0.8), laM(0.44), cols[i % cols.length], x + Math.cos(a) * laM(0.7), laM(0.92), z + Math.sin(a) * laM(0.7), { ry: -a, shadow: false }); }
+    }
+function laTableM(g, x, z, w, d, top, cols, h = 0.85) {
+      laBox(g, laM(w), laM(0.05), laM(d), top, x, laM(h), z);
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => laBox(g, laM(0.06), laM(h), laM(0.06), top, x + a * laM(w / 2 - 0.08), laM(h / 2), z + b * laM(d / 2 - 0.08)));
+      if (cols) for (let i = 0; i < 6; i++) laBox(g, laM(w / 4), laM(0.1), laM(d / 3.2), cols[i % cols.length], x - laM(w / 2) + laM(w / 8) + (i % 3) * laM(w / 3.2), laM(h + 0.08), z + (i < 3 ? -laM(d / 4) : laM(d / 4)), { shadow: false });
+    }
+// A counter 1.05 m high (a till on it), w x d metres, shop frame
+function laCounterM(g, x, z, w, d, mat, top) {
+      laBox(g, laM(w), laM(1.0), laM(d), mat, x, laM(0.5), z);
+      laBox(g, laM(w + 0.06), laM(0.05), laM(d + 0.06), top, x, laM(1.03), z);
+      laBox(g, laM(0.35), laM(0.25), laM(0.28), laMaterials().dark, x + laM(w / 2 - 0.4), laM(1.18), z);
+    }
+// A mannequin at human size (1.78 m)
+function laMannequinM(g, x, z, ry, cloth, y = 0) { const m = laMannequin(g, x, z, ry, cloth, y); m.scale.setScalar(LA_U * 0.78); return m; }
+// Wall shelving: a back panel and shelves with small coloured goods, along x at depth z, facing +z
+function laShelfWallM(g, x0, x1, z, h, back, cols, rows = 4) {
+      const w = x1 - x0, cx = (x0 + x1) / 2;
+      laBox(g, w, laM(h), laM(0.1), back, cx, laM(h / 2), z);
+      for (let r = 0; r < rows; r++) { const y = laM(0.45 + r * (h - 0.6) / rows); laBox(g, w, laM(0.03), laM(0.4), back, cx, y, z + laM(0.22)); laProducts(g, x0 + laM(0.2), z + laM(0.22), x1 - laM(0.2), z + laM(0.22), y + laM(0.02), 1, cols, [laM(0.22), laM(0.26), laM(0.18)], laM(0.32)); }
+    }
+// The bays of a long front: a centre entrance bay and window bays repeating out to both ends
+function laBays(Wd, doorW, winW, pier, endPier) {
+      const out = [{ kind: 'door', c: 0, w: doorW }];
+      for (let x = doorW / 2 + pier + winW / 2; x + winW / 2 <= Wd / 2 - endPier + 1e-6; x += winW + pier) { out.push({ kind: 'win', c: x, w: winW }); out.push({ kind: 'win', c: -x, w: winW }); }
+      return out.sort((a, b) => a.c - b.c);
+    }
+// The shell of a flagship on its lot, with its interior group; the front faces the boulevard (+z)
+function laFlagshipShell(W, id, name, lot, H, wall, inner, floor, roof) {
+      const Wd = lot.w - laM(0.5), D = lot.d - laM(0.5);
+      const sh = laShopShell(W, { id, name, Wd, D, H, x: lot.cx, z: lot.z1, wall, inner, floor, roof });
+      return { ...sh, Wd, D, inner: laInteriorGroup(sh.g, sh.F) };
+    }
+// The interior plan shared by the four (A-102's zones laid across the wide floor): a centre aisle from the door to a
+// cross aisle at z = cross, fixtures either side; browse spots on the aisles reached along them
+function laAisleSpot(x, z, faceY, reach, items, cross) { return { x, z, faceY, reach, items, via: [{ x: 0, z: cross }, { x, z: cross }] }; }
+
+// --- Sunset Threads ---------------------------------------------------------------------------------------
+// A-101: maroon facade, gold trim and vintage moulding, ornamental frieze under a dentil cornice and parapet; a long cream
+// fabric awning carrying "SUNSET THREADS" / "— CLOTHES & APPAREL —"; display windows with two mannequins each either
+// side of a gold-framed glazed double door; gooseneck lamps. A-102: window platforms, merchandise tables, round racks,
+// wall racks, the cash-wrap L counter, fitting rooms + staff restroom (rear right), back stock room (rear left).
+function laBuildSunsetThreads(W, lot) {
+      const M = laMaterials();
+      const maroon = new THREE.MeshStandardMaterial({ color: 0x6e1f2e, roughness: 0.6 }), maroonDark = new THREE.MeshStandardMaterial({ color: 0x4a1220, roughness: 0.6 });
+      const gold = new THREE.MeshStandardMaterial({ color: 0xc9a14a, roughness: 0.35, metalness: 0.75 }), cream = new THREE.MeshStandardMaterial({ color: 0xefe3c8, roughness: 0.8, side: THREE.DoubleSide });
+      const H = laM(5.4), GF = laM(4.0), FH = laM(6.8), HH = laM(9.4), HW = laM(10);
+      const S = laFlagshipShell(W, 'sunsetThreads', 'Sunset Threads', lot, H, maroon, new THREE.MeshStandardMaterial({ color: 0xf3ece0, roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0x8b5a3c, roughness: 0.7 }));
+      const { g, Wd, D, inner } = S;
+      const front = new THREE.Group();
+      // the centre bay is A-101's storefront at real size (10 m, two display windows either side of the gold door, the
+      // awning sign panel, the ornate frieze under a dentil cornice); the wings repeat its display bays, lower
+      const hero = [{ kind: 'win', c: -laM(2.8), w: laM(3.2) }, { kind: 'door', c: 0, w: laM(2.4) }, { kind: 'win', c: laM(2.8), w: laM(3.2) }];
+      const wing = [];
+      for (let x = HW / 2 + laM(0.6) + laM(2.0); x + laM(2.0) <= Wd / 2 - laM(1.0); x += laM(4.6)) { wing.push({ kind: 'win', c: x, w: laM(4.0) }); wing.push({ kind: 'win', c: -x, w: laM(4.0) }); }
+      const bays = hero.concat(wing);
+      laFrontWall(front, Wd, FH, bays.map(b => b.kind === 'door' ? { x0: b.c - b.w / 2, x1: b.c + b.w / 2, y0: 0, y1: laM(2.8) } : { x0: b.c - b.w / 2, x1: b.c + b.w / 2, y0: laM(0.5), y1: laM(3.4), glass: true }), maroon);
+      // (the plinth stops either side of the door)
+      [-1, 1].forEach(sd => laBox(front, Wd / 2 - laM(1.3), laM(0.5), laM(0.12), maroonDark, sd * (Wd / 4 + laM(0.65)), laM(0.25), laM(0.06)));
+      bays.forEach(b => {
+        const a = b.c - b.w / 2, c = b.c + b.w / 2, top = b.kind === 'door' ? laM(2.8) : laM(3.4);
+        [a, c].forEach(x => laBox(front, laM(0.1), top - (b.kind === 'door' ? 0 : laM(0.5)), laM(0.1), gold, x, b.kind === 'door' ? top / 2 : (top + laM(0.5)) / 2, laM(0.05)));
+        laBox(front, b.w, laM(0.1), laM(0.1), gold, b.c, top, laM(0.05));
+        if (b.kind === 'win') { laBox(front, b.w, laM(0.1), laM(0.1), gold, b.c, laM(0.5), laM(0.05)); laBox(front, b.w, laM(0.06), laM(0.08), gold, b.c, laM(2.9), laM(0.03)); }
+      });
+      wing.forEach(b => [b.c - b.w / 2 - laM(0.3), b.c + b.w / 2 + laM(0.3)].forEach(x => { if (Math.abs(x) > Wd / 2 - laM(0.3) || Math.abs(x) < HW / 2) return; laBox(front, laM(0.5), GF, laM(0.25), maroonDark, x, GF / 2, laM(0.1)); laBox(front, laM(0.62), laM(0.2), laM(0.3), gold, x, GF, laM(0.12)); }));
+      // the glazed gold double door (leaves open inward)
+      [-1, 1].forEach(sd => laBox(front, laM(0.05), laM(2.6), laM(1.1), M.glass, sd * laM(1.15), laM(1.3), -laM(0.65), { shadow: false }));
+      // wings: a plain cream awning with a scalloped valance over their windows, a simple frieze band, cornice, parapet
+      [-1, 1].forEach(sd => {
+        const x0 = HW / 2 + laM(0.4), x1 = Wd / 2 - laM(0.4), w = x1 - x0, cx = sd * (x0 + x1) / 2;
+        const aw = new THREE.Mesh(new THREE.PlaneGeometry(w, laM(1.7)), cream); aw.position.set(cx, laM(3.85), laM(0.7)); aw.rotation.x = -1.0; aw.castShadow = true; front.add(aw);
+        for (let x = x0 + laM(0.25); x < x1 - laM(0.2); x += laM(0.5)) laBox(front, laM(0.42), laM(0.22), laM(0.03), cream, sd * x, laM(3.1), laM(1.42), { shadow: false });
+        laBox(front, w, laM(0.8), laM(0.06), cream, cx, laM(5.4), laM(0.04));
+        [laM(4.95), laM(5.85)].forEach(y => laBox(front, w, laM(0.1), laM(0.14), gold, cx, y, laM(0.08)));
+        laBox(front, w + laM(0.3), laM(0.25), laM(0.4), gold, cx, laM(6.3), laM(0.12));
+        laBox(front, w + laM(0.1), laM(0.5), laM(0.3), maroonDark, cx, laM(6.65), 0);
+        // gooseneck lamps over the wing windows
+        wing.filter(b => Math.sign(b.c) === sd).forEach(b => { laBox(front, laM(0.06), laM(0.06), laM(0.55), gold, b.c, laM(4.65), laM(0.35)); laBox(front, laM(0.3), laM(0.16), laM(0.24), gold, b.c, laM(4.57), laM(0.62)); laBox(front, laM(0.2), laM(0.04), laM(0.16), laShopLampMat(), b.c, laM(4.48), laM(0.62), { shadow: false }); });
+      });
+      // the centre bay rises above the wings: tall pilasters with capitals, the awning sign panel, the ornate frieze
+      const hz = laM(0.3);
+      laBox(front, HW, HH - FH, laM(0.3), maroon, 0, (HH + FH) / 2, hz - laM(0.15));
+      [-1, 1].forEach(sd => { laBox(front, laM(0.7), HH, laM(0.5), maroonDark, sd * HW / 2, HH / 2, hz); laBox(front, laM(0.85), laM(0.25), laM(0.6), gold, sd * HW / 2, laM(3.75), hz); laBox(front, laM(0.85), laM(0.25), laM(0.6), gold, sd * HW / 2, HH - laM(0.9), hz); });
+      // the awning sign: a cream panel with a gold-edged crest, the name and the line under it, and the scalloped valance
+      laBox(front, HW - laM(0.9), laM(2.7), laM(0.12), cream, 0, laM(5.35), hz + laM(0.25));
+      [laM(4.02), laM(6.68)].forEach(y => laBox(front, HW - laM(0.8), laM(0.08), laM(0.14), gold, 0, y, hz + laM(0.3)));
+      const name = laSignPlane('SUNSET THREADS', laM(8.8), laM(1.7), { bg: '#efe3c8', fg: '#7a2335', family: 'Georgia, serif' }); name.position.set(0, laM(5.6), hz + laM(0.32)); front.add(name);
+      const sub = laSignPlane('— CLOTHES & APPAREL —', laM(6.6), laM(0.6), { bg: '#efe3c8', fg: '#7a2335', family: 'Georgia, serif' }); sub.position.set(0, laM(4.6), hz + laM(0.32)); front.add(sub);
+      const crest = laSignPlane('❦', laM(1.2), laM(0.5), { bg: '#efe3c8', fg: '#b08a3a', family: 'Georgia, serif' }); crest.position.set(0, laM(6.35), hz + laM(0.32)); front.add(crest);
+      const aw = new THREE.Mesh(new THREE.PlaneGeometry(HW - laM(0.9), laM(0.9)), cream); aw.position.set(0, laM(3.8), hz + laM(0.65)); aw.rotation.x = -0.6; front.add(aw);
+      for (let x = -HW / 2 + laM(0.7); x < HW / 2 - laM(0.6); x += laM(0.45)) laBox(front, laM(0.38), laM(0.24), laM(0.03), cream, x, laM(3.36), hz + laM(1.0), { shadow: false });
+      // gooseneck lamps either side of the centre bay
+      [-1, 1].forEach(sd => { const x = sd * (HW / 2 + laM(0.1)); laBox(front, laM(0.08), laM(0.7), laM(0.08), gold, x, laM(3.4), hz + laM(0.35)); laBox(front, laM(0.22), laM(0.45), laM(0.22), laShopLampMat(), x, laM(3.95), hz + laM(0.42), { shadow: false }); });
+      // ornate frieze (scrolls round a centre shell) between gold mouldings, dentils, cornice, parapet
+      const frieze = laSignPlane('❦ ✦ ❦ ✦ ❦  ✺  ❦ ✦ ❦ ✦ ❦', HW - laM(1.6), laM(1.0), { bg: '#efe3c8', fg: '#b08a3a', family: 'Georgia, serif' });
+      frieze.position.set(0, laM(7.65), hz + laM(0.02)); front.add(frieze);
+      [laM(7.05), laM(8.25)].forEach(y => laBox(front, HW - laM(1.2), laM(0.1), laM(0.16), gold, 0, y, hz + laM(0.02)));
+      for (let x = -HW / 2 + laM(0.5); x <= HW / 2 - laM(0.5); x += laM(0.4)) laBox(front, laM(0.16), laM(0.16), laM(0.14), gold, x, laM(8.5), hz + laM(0.05), { shadow: false });
+      laBox(front, HW + laM(0.9), laM(0.3), laM(0.7), gold, 0, laM(8.75), hz);
+      laBox(front, HW + laM(0.7), laM(0.55), laM(0.4), maroonDark, 0, HH - laM(0.2), hz - laM(0.1));
+      g.add(front);
+      // Inside (A-102 laid across the floor): window platforms + mannequins behind every window; merchandise tables
+      // front left and right; round racks; wall racks on both ends; cash wrap; fitting rooms; stock room
+      const cl = [0x7a2335, 0xc9a14a, 0x1f2937, 0xe5d3b3, 0x445e7a, 0x8a3b4b, 0x2f5d50].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }));
+      const cross = -laM(9.5);
+      bays.filter(b => b.kind === 'win').forEach((b, i) => { laBox(inner, b.w - laM(0.4), laM(0.35), laM(1.3), maroonDark, b.c, laM(0.18), -laM(1.0)); laMannequinM(inner, b.c - laM(0.9), -laM(1.0), 0.3, cl[i % 7], laM(0.35)); laMannequinM(inner, b.c + laM(0.9), -laM(1.0), -0.3, cl[(i + 3) % 7], laM(0.35)); });
+      [-1, 1].forEach(sd => {
+        for (let k = 0; k < 3; k++) laTableM(inner, sd * laM(6 + k * 6.5), -laM(5.2), 2.4, 1.2, maroon, cl);
+        for (let k = 0; k < 3; k++) laRoundRackM(inner, sd * laM(6.5 + k * 6.5), -laM(13.5), cl);
+        // wall racks on the end walls
+        laBox(inner, laM(0.3), laM(2.4), D - laM(5), maroon, sd * (Wd / 2 - laM(0.5)), laM(1.2), -D / 2);
+        laRailM(inner, sd * (Wd / 2 - laM(0.9)), -laM(3), sd * (Wd / 2 - laM(0.9)), -D + laM(3.5), cl);
+      });
+      // cash wrap (L) rear left of the centre aisle; fitting rooms (6) and a staff restroom rear right; stock room rear left
+      laCounterM(inner, -laM(4.2), -laM(15.6), 4.2, 0.8, maroon, gold); laCounterM(inner, -laM(6.7), -laM(14.6), 0.8, 2.6, maroon, gold);
+      const fr = Wd / 2 - laM(2) - laM(6 * 1.8);
+      laBox(inner, laM(6 * 1.8 + 0.2), laM(2.6), laM(0.12), maroonDark, fr + laM(6 * 0.9), laM(1.3), -D + laM(4.2));
+      for (let k = 0; k <= 6; k++) laBox(inner, laM(0.1), laM(2.6), laM(2.2), maroonDark, fr + laM(k * 1.8), laM(1.3), -D + laM(3.1));
+      for (let k = 0; k < 6; k++) laBox(inner, laM(1.3), laM(2.1), laM(0.04), cl[1], fr + laM(k * 1.8 + 0.9), laM(1.2), -D + laM(4.25), { shadow: false });
+      const fs = laSignPlane('FITTING ROOMS', laM(3), laM(0.4), { bg: '#4a1220', fg: '#c9a14a' }); fs.position.set(fr + laM(5.4), laM(3.0), -D + laM(4.3)); inner.add(fs);
+      laBox(inner, laM(12), laM(3.0), laM(0.15), maroonDark, -Wd / 2 + laM(7), laM(1.5), -D + laM(4.5));
+      const st = laSignPlane('STOCK', laM(1.6), laM(0.4), { bg: '#4a1220', fg: '#c9a14a' }); st.position.set(-Wd / 2 + laM(7), laM(2.6), -D + laM(4.6)); inner.add(st);
+      laMergeStatic(g);
+      return {
+        id: 'sunsetThreads', name: 'Sunset Threads', g, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
+        counter: { x: -laM(4.2), z: -laM(14.4), faceY: Math.PI, via: [{ x: 0, z: cross }, { x: -laM(4.2), z: cross }] },
+        browse: [
+          laAisleSpot(-laM(6.5), -laM(11.6), Math.PI, { x: -laM(6.5), y: laM(1.2), z: -laM(13.0) }, ['st-fedora', 'st-scarf'], cross),
+          laAisleSpot(laM(6.5), -laM(11.6), Math.PI, { x: laM(6.5), y: laM(1.2), z: -laM(13.0) }, ['st-cap'], cross),
+          { x: laM(1.3), z: -laM(5.2), faceY: Math.PI / 2, reach: { x: laM(4.8), y: laM(0.95), z: -laM(5.2) }, items: ['st-shades'], via: [{ x: 0, z: -laM(5.2) }] }
+        ],
+        catalog: [
+          { id: 'st-fedora', name: 'Charcoal fedora with a maroon band', price: 48, kind: 'wear', category: 'clothing', wear: { slot: 'head', kind: 'fedora', color: 0x2b2b2b, band: 0x7a2335 }, model: 'Fedora hat' },
+          { id: 'st-cap', name: 'Maroon ball cap', price: 24, kind: 'wear', category: 'clothing', wear: { slot: 'head', kind: 'cap', color: 0x7a2335 }, model: 'Baseball cap' },
+          { id: 'st-shades', name: 'Gold-rim sunglasses', price: 35, kind: 'wear', category: 'clothing', wear: { slot: 'eyes', kind: 'sunglasses', color: 0xc9a14a, metal: 1 }, model: 'Sunglasses' },
+          { id: 'st-scarf', name: 'Gold silk neck scarf', price: 30, kind: 'wear', category: 'clothing', wear: { slot: 'neck', kind: 'scarf', color: 0xc9a14a }, model: 'Silk scarf' }
+        ]
+      };
+    }
+
+// --- Bright Byte -------------------------------------------------------------------------------------------------
+// A-101: two storeys of dark steel and composite aluminium panels; full-width industrial glazing on the upper floor with
+// mullions and a transom; the blue neon "BRIGHT BYTE" on the band between the floors; a glass storefront with a central
+// glass double door, display windows with tables and screens, a plain service door at the right end; minimal pendant
+// down-lights and wall sconces. A-102: wall-mounted shelving, central demo tables, demo counter and repair desk,
+// checkouts (front and rear), secured stock storage and a utility closet at the back.
+function laBuildBrightByte(W, lot) {
+      const M = laMaterials();
+      const steel = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.45, metalness: 0.6 }), alu = new THREE.MeshStandardMaterial({ color: 0x8b929b, roughness: 0.35, metalness: 0.8 });
+      const panel = new THREE.MeshStandardMaterial({ color: 0x3a3f47, roughness: 0.5, metalness: 0.5 });
+      const glassDark = new THREE.MeshStandardMaterial({ color: 0x4a6a86, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.5, depthWrite: false });
+      const H = laM(9.6), GF = laM(4.6);
+      const S = laFlagshipShell(W, 'brightByte', 'Bright Byte', lot, H, steel, new THREE.MeshStandardMaterial({ color: 0xe8ebef, roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: 0xbfc4ca, roughness: 0.4 }));
+      const { g, Wd, D, inner } = S;
+      const front = new THREE.Group();
+      // ground floor: glass between aluminium mullions every ~4.5 m, the double door in the middle, a service door at the right end
+      const bays = laBays(Wd - laM(3), laM(3.2), laM(4.2), laM(0.3), laM(0.4));
+      const svcX = Wd / 2 - laM(1.6);
+      const opens = bays.map(b => b.kind === 'door' ? { x0: b.c - b.w / 2, x1: b.c + b.w / 2, y0: 0, y1: laM(2.7) } : { x0: b.c - b.w / 2, x1: b.c + b.w / 2, y0: laM(0.3), y1: laM(4.0), glass: true });
+      opens.push({ x0: svcX - laM(0.55), x1: svcX + laM(0.55), y0: 0, y1: laM(2.2) });
+      // the upper band of glazing all the way across
+      laFrontWall(front, Wd, GF, opens, steel, 0.3, glassDark);
+      laBox(front, Wd, laM(1.1), laM(0.3), panel, 0, GF + laM(0.55), -laM(0.15));
+      laBox(front, Wd, H - GF - laM(1.1), laM(0.1), glassDark, 0, (H + GF + laM(1.1)) / 2, -laM(0.1), { shadow: false });
+      for (let x = -Wd / 2 + laM(0.2); x <= Wd / 2; x += laM(4.0)) laBox(front, laM(0.14), H - GF - laM(1.1), laM(0.16), alu, x, (H + GF + laM(1.1)) / 2, laM(0.02));
+      laBox(front, Wd, laM(0.14), laM(0.16), alu, 0, laM(7.6), laM(0.02));
+      // the dark composite panel band above the glazing (A-101), capped
+      laBox(front, Wd, laM(1.2), laM(0.3), panel, 0, H + laM(0.6), -laM(0.15));
+      for (let x = -Wd / 2 + laM(2.5); x < Wd / 2; x += laM(2.5)) laBox(front, laM(0.03), laM(1.2), laM(0.04), steel, x, H + laM(0.6), laM(0.01), { shadow: false });
+      laBox(front, Wd + laM(0.2), laM(0.3), laM(0.4), steel, 0, H + laM(1.3), 0);
+      // composite panel joints on the ground-floor piers and the end walls
+      [-Wd / 2 + laM(0.7), Wd / 2 - laM(0.7)].forEach(x => laBox(front, laM(1.4), GF, laM(0.06), panel, x, GF / 2, laM(0.02)));
+      bays.forEach(b => [b.c - b.w / 2, b.c + b.w / 2].forEach(x => laBox(front, laM(0.12), laM(4.0), laM(0.14), alu, x, laM(2.0), laM(0.03))));
+      // the glass double door (leaves slid aside) and the plain service door
+      [-1, 1].forEach(sd => laBox(front, laM(0.8), laM(2.6), laM(0.04), M.glass, sd * laM(1.9), laM(1.3), -laM(0.32), { shadow: false }));
+      laBox(front, laM(1.0), laM(2.15), laM(0.06), steel, svcX, laM(1.08), -laM(0.05));
+      // the blue neon sign, sconces and the slim canopy with pendant down-lights
+      const neon = laSignPlane('BRIGHT BYTE', laM(18), laM(2.2), { bg: null, fg: '#38bdf8', glow: 1.1, family: 'Arial Black, Arial, sans-serif' });
+      neon.position.set(0, GF + laM(1.9), laM(0.16)); front.add(neon);
+      laBox(front, Wd - laM(2), laM(0.12), laM(1.2), steel, 0, laM(4.35), laM(0.6));
+      for (let x = -Wd / 2 + laM(3); x <= Wd / 2 - laM(3); x += laM(4.5)) { laBox(front, laM(0.02), laM(0.4), laM(0.02), M.dark, x, laM(4.1), laM(0.9), { shadow: false }); laCyl(front, laM(0.16), laM(0.22), laM(0.18), steel, x, laM(3.85), laM(0.9), 10); laBox(front, laM(0.25), laM(0.03), laM(0.25), laShopLampMat(), x, laM(3.76), laM(0.9), { shadow: false }); }
+      [-laM(2.4), laM(2.4)].forEach(x => { laBox(front, laM(0.14), laM(0.5), laM(0.14), alu, x, laM(3.4), laM(0.1)); laBox(front, laM(0.1), laM(0.3), laM(0.04), laShopLampMat(), x, laM(3.4), laM(0.18), { shadow: false }); });
+      g.add(front);
+      // Inside: a mezzanine-free double-height hall; wall shelving all round, the demo-table grid, counters and back rooms
+      const dev = [0x111827, 0xe5e7eb, 0x2563eb, 0x9ca3af, 0x0ea5e9, 0x374151].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.3 }));
+      const white = new THREE.MeshStandardMaterial({ color: 0xf3f4f6, roughness: 0.5 }), cross = -laM(10.5);
+      [-1, 1].forEach(sd => {
+        // demo tables: 3 x 2 on each side of the centre aisle, devices and little screens on them
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const x = sd * laM(5 + i * 5.5), z = -laM(4.6 + j * 3.4); laTableM(inner, x, z, 2.6, 1.1, white, null, 0.9); for (let k = 0; k < 3; k++) { laBox(inner, laM(0.35), laM(0.02), laM(0.24), dev[(i + j + k) % 6], x - laM(0.8) + k * laM(0.8), laM(0.94), z); laBox(inner, laM(0.3), laM(0.2), laM(0.02), dev[0], x - laM(0.8) + k * laM(0.8), laM(1.06), z - laM(0.1), { rx: -0.3 }); } }
+        // wall-mounted shelving on the end walls (lit), facing in
+        const sx = sd * (Wd / 2 - laM(0.7));
+        const sg = new THREE.Group(); sg.position.set(sx, 0, -D / 2); sg.rotation.y = -sd * Math.PI / 2; inner.add(sg);
+        laShelfWallM(sg, -D / 2 + laM(2), D / 2 - laM(2.5), 0, 2.6, white, [0x111827, 0x2563eb, 0xe5e7eb, 0x0ea5e9]);
+      });
+      // the back: repair desk and demo counter either side of the aisle, checkouts, secured stock room, utility closet
+      laCounterM(inner, -laM(5.5), -laM(14.6), 5.0, 0.9, white, steel);
+      laCounterM(inner, laM(5.5), -laM(14.6), 5.0, 0.9, white, steel);
+      const rd = laSignPlane('REPAIR DESK', laM(2.4), laM(0.35), { bg: '#111827', fg: '#7dd3fc' }); rd.position.set(laM(5.5), laM(2.6), -laM(15.2)); inner.add(rd);
+      laCounterM(inner, Wd / 2 - laM(5), -laM(2.2), 3.0, 0.8, white, steel);
+      laBox(inner, laM(14), laM(3.2), laM(0.15), steel, 0, laM(1.6), -D + laM(4.4));
+      const ss = laSignPlane('STOCK STORAGE · SECURED', laM(4), laM(0.4), { bg: '#111827', fg: '#e5e7eb' }); ss.position.set(0, laM(2.7), -D + laM(4.5)); inner.add(ss);
+      laMergeStatic(g);
+      return {
+        id: 'brightByte', name: 'Bright Byte', g, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
+        counter: { x: laM(5.5), z: -laM(13.4), faceY: Math.PI, via: [{ x: 0, z: cross }, { x: laM(5.5), z: cross }] },
+        browse: [
+          { x: -laM(2.2), z: -laM(4.6), faceY: -Math.PI / 2, via: [{ x: 0, z: -laM(4.6) }], reach: { x: -laM(4.2), y: laM(0.95), z: -laM(4.6) }, items: ['bb-drone', 'bb-handheld'] },
+          { x: laM(2.2), z: -laM(8.0), faceY: Math.PI / 2, via: [{ x: 0, z: -laM(8.0) }], reach: { x: laM(4.2), y: laM(0.95), z: -laM(8.0) }, items: ['bb-watch', 'bb-speaker'] },
+          { x: Wd / 2 - laM(2.4), z: cross, faceY: Math.PI / 2, via: [{ x: 0, z: cross }], reach: { x: Wd / 2 - laM(0.9), y: laM(1.4), z: cross }, items: ['bb-phones'] }
+        ],
+        catalog: [
+          { id: 'bb-drone', name: 'Pocket camera drone', price: 129, kind: 'toy', model: 'Camera drone' },
+          { id: 'bb-phones', name: 'Noise-cancelling headphones', price: 89, kind: 'wear', category: 'clothing', wear: { slot: 'ears', kind: 'headphones', color: 0x1f2937 }, model: 'Headphones' },
+          { id: 'bb-watch', name: 'Smartwatch', price: 149, kind: 'thing', model: 'Smartwatch' },
+          { id: 'bb-handheld', name: 'Retro handheld game console', price: 69, kind: 'toy', model: 'Handheld game console' },
+          { id: 'bb-speaker', name: 'Little Bluetooth speaker', price: 45, kind: 'thing', model: 'Bluetooth speaker' }
+        ]
+      };
+    }
+
+// --- Casa Luz -------------------------------------------------------------------------------------------------------
+// A-101: Spanish Colonial Revival — warm textured off-white stucco, a terracotta tiled roof with a front gable over the
+// entrance and three round vents in it, barred windows with wrought-iron grilles above, the arched painted sign
+// "CASA LUZ" / "HOME & DECOR" with tile medallions, arched display windows (lamps, vases, pottery) either side of an
+// arched wooden door between slim columns, a terracotta tile base. A-102: furniture vignettes (living, dining,
+// bedroom), display racks, rug/textile racks, POS checkout rear right, rear storage and loading exit.
+function laArchHead(g, cx, spring, r, mat, glass) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + laM(0.22), 24, 1, 0, Math.PI), mat); ring.position.set(cx, spring, laM(0.04)); g.add(ring);
+      if (glass) { const gl = new THREE.Mesh(new THREE.CircleGeometry(r, 24, 0, Math.PI), glass); gl.position.set(cx, spring, laM(0.02)); gl.userData.laKeep = true; g.add(gl); }
+    }
+function laTileTexture() {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d');
+      x.fillStyle = '#b5562e'; x.fillRect(0, 0, 128, 128);
+      for (let r = 0; r < 8; r++) for (let k = 0; k < 8; k++) { x.fillStyle = (r + k) % 3 ? '#a64a26' : '#c2653a'; x.beginPath(); x.ellipse(k * 16 + (r % 2) * 8, r * 16 + 12, 7, 9, 0, 0, Math.PI); x.fill(); }
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+    }
+function laBuildCasaLuz(W, lot) {
+      const M = laMaterials();
+      const stucco = new THREE.MeshStandardMaterial({ color: 0xf1e7d6, roughness: 0.95 }), terra = new THREE.MeshStandardMaterial({ color: 0xb5562e, roughness: 0.8 });
+      const wood = new THREE.MeshStandardMaterial({ color: 0x7a4a26, roughness: 0.7 }), iron = new THREE.MeshStandardMaterial({ color: 0x1f1f22, roughness: 0.5, metalness: 0.6 });
+      const H = laM(5.4), HH = laM(7.6), HW = laM(11), GH = laM(3.3);
+      const S = laFlagshipShell(W, 'casaLuz', 'Casa Luz', lot, H, stucco, new THREE.MeshStandardMaterial({ color: 0xf6efe2, roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0xb5734a, roughness: 0.7 }));
+      const { g, Wd, D, inner, roof } = S;
+      const front = new THREE.Group();
+      const tile = new THREE.MeshStandardMaterial({ color: 0xffffff, map: laTileTexture(), roughness: 0.85 });
+      // centre bay = A-101's front at real size (11 m): the arched wooden door between slim columns and two arched
+      // display windows; the arched painted sign; three barred windows; the gable with three round vents
+      const hero = [{ kind: 'win', c: -laM(3.2), w: laM(2.8) }, { kind: 'door', c: 0, w: laM(1.9) }, { kind: 'win', c: laM(3.2), w: laM(2.8) }];
+      const wing = [];
+      for (let x = HW / 2 + laM(1.0) + laM(1.6); x + laM(1.6) <= Wd / 2 - laM(1.2); x += laM(4.4)) { wing.push({ kind: 'win', c: x, w: laM(3.2) }); wing.push({ kind: 'win', c: -x, w: laM(3.2) }); }
+      const bays = hero.concat(wing), spring = laM(2.4);
+      laFrontWall(front, Wd, H, bays.map(b => b.kind === 'door' ? { x0: b.c - b.w / 2, x1: b.c + b.w / 2, y0: 0, y1: laM(2.4) } : { x0: b.c - b.w / 2, x1: b.c + b.w / 2, y0: laM(0.6), y1: spring, glass: true }), stucco);
+      // (the tile base stops either side of the door)
+      [-1, 1].forEach(sd => laBox(front, Wd / 2 - laM(1.05), laM(0.6), laM(0.1), terra, sd * (Wd / 4 + laM(0.525)), laM(0.3), laM(0.05)));
+      bays.forEach(b => { if (b.kind === 'win') laArchHead(front, b.c, spring, b.w / 2, terra, laMaterials().glass); });
+      // wings: a terracotta coping and tiled roofs sloping back from it
+      [-1, 1].forEach(sd => {
+        const x0 = HW / 2, x1 = Wd / 2, w = x1 - x0, cx = sd * (x0 + x1) / 2;
+        laBox(front, w + laM(0.3), laM(0.25), laM(0.7), terra, cx, H + laM(0.05), laM(0.1));
+        const run = D - laM(0.3), rise = laM(1.8), p = new THREE.Mesh(new THREE.PlaneGeometry(w, Math.hypot(run, rise)), tile);
+        p.material = tile; p.rotation.x = -Math.PI / 2 + Math.atan2(rise, run); p.position.set(cx, H + rise / 2 + laM(0.15), -run / 2); p.castShadow = true; roof.add(p);
+      });
+      tile.map.repeat.set(Wd / laM(2.2), D / laM(1.6));
+      // the centre bay, standing a little proud: its wall, the arched door with columns, the sign, the barred windows
+      const hz = laM(0.4);
+      laBox(front, HW, HH - H + laM(0.3), laM(0.4), stucco, 0, (HH + H - laM(0.3)) / 2, hz - laM(0.2));
+      [-1, 1].forEach(sd => laBox(front, laM(0.25), H, laM(0.4), stucco, sd * HW / 2, H / 2, hz - laM(0.2)));
+      laArchHead(front, 0, laM(2.4), laM(0.95), terra, null);
+      const dr = new THREE.Mesh(new THREE.CircleGeometry(laM(0.95), 24, 0, Math.PI), wood); dr.position.set(0, laM(2.4), laM(0.01)); front.add(dr);
+      [-1, 1].forEach(sd => { laBox(front, laM(0.48), laM(2.35), laM(0.05), wood, sd * laM(0.71), laM(1.18), -laM(0.6)); laCyl(front, laM(0.13), laM(0.13), laM(2.4), stucco, sd * laM(1.25), laM(1.2), laM(0.22), 12); laBox(front, laM(0.34), laM(0.14), laM(0.34), stucco, sd * laM(1.25), laM(2.45), laM(0.22)); });
+      const sgn = laSignPlane('CASA LUZ', laM(5.4), laM(1.3), { bg: '#f6efe2', fg: '#b5562e', family: 'Georgia, serif' }); sgn.position.set(0, laM(4.65), hz + laM(0.02)); front.add(sgn);
+      const sub = laSignPlane('HOME & DECOR', laM(3.6), laM(0.55), { bg: '#f6efe2', fg: '#7a4a26', family: 'Georgia, serif' }); sub.position.set(0, laM(3.95), hz + laM(0.02)); front.add(sub);
+      const signArc = new THREE.Mesh(new THREE.RingGeometry(laM(3.0), laM(3.2), 32, 1, 0.12, Math.PI - 0.24), new THREE.MeshStandardMaterial({ color: 0x2f4f7f, roughness: 0.5 })); signArc.position.set(0, laM(3.0), hz + laM(0.03)); front.add(signArc);
+      laBox(front, laM(6.3), laM(0.12), laM(0.08), new THREE.MeshStandardMaterial({ color: 0x2f4f7f, roughness: 0.5 }), 0, laM(3.62), hz + laM(0.03));
+      [-1, 1].forEach(sd => { const md = new THREE.Mesh(new THREE.CircleGeometry(laM(0.28), 16), new THREE.MeshStandardMaterial({ color: 0x2f6f8f, roughness: 0.5 })); md.position.set(sd * laM(2.6), laM(4.0), hz + laM(0.04)); front.add(md); });
+      const barGlass = new THREE.MeshStandardMaterial({ color: 0x2c3a44, roughness: 0.2, metalness: 0.3 });
+      [-laM(3.0), 0, laM(3.0)].forEach(x => { laBox(front, laM(1.0), laM(1.3), laM(0.05), barGlass, x, laM(6.3), hz + laM(0.01)); for (let k = 0; k < 5; k++) laBox(front, laM(0.04), laM(1.45), laM(0.05), iron, x - laM(0.4) + k * laM(0.2), laM(6.3), hz + laM(0.06)); [laM(5.62), laM(6.98)].forEach(y => laBox(front, laM(1.2), laM(0.08), laM(0.08), iron, x, y, hz + laM(0.06))); });
+      // the gable with terracotta coping, three round vents, and its roof running back
+      const gable = new THREE.Shape(); gable.moveTo(-HW / 2, 0); gable.lineTo(HW / 2, 0); gable.lineTo(0, GH); gable.closePath();
+      const gm = new THREE.Mesh(new THREE.ExtrudeGeometry(gable, { depth: laM(0.4), bevelEnabled: false }), stucco); gm.position.set(0, HH, hz - laM(0.4)); gm.castShadow = true; front.add(gm);
+      const slope = Math.atan2(GH, HW / 2), sl = Math.hypot(HW / 2, GH);
+      [-1, 1].forEach(sd => {
+        laBox(front, sl + laM(0.7), laM(0.28), laM(0.8), terra, sd * HW / 4, HH + GH / 2 + laM(0.12), hz, { rz: -sd * slope });
+        const p = new THREE.Mesh(new THREE.PlaneGeometry(sl + laM(0.4), D * 0.6), tile); p.rotation.order = 'YXZ'; p.rotation.x = -Math.PI / 2; p.rotation.y = 0; p.rotation.z = 0;
+        p.geometry.rotateX(-Math.PI / 2); p.rotation.set(0, 0, -sd * slope); p.position.set(sd * HW / 4, HH + GH / 2 + laM(0.05), -D * 0.3 + hz); p.castShadow = true; roof.add(p);
+      });
+      [[0, laM(2.2)], [-laM(0.5), laM(1.45)], [laM(0.5), laM(1.45)]].forEach(([x, y]) => { const v = new THREE.Mesh(new THREE.CircleGeometry(laM(0.22), 16), M.dark); v.position.set(x, HH + y, hz + laM(0.01)); front.add(v); const r = new THREE.Mesh(new THREE.RingGeometry(laM(0.22), laM(0.3), 16), terra); r.position.set(x, HH + y, hz + laM(0.015)); front.add(r); });
+      g.add(front);
+      // Inside: vignettes along the front (behind the arched windows), racks and textile racks in the middle,
+      // checkout rear right, rear storage
+      const fab = [0xd9c7a7, 0x8a5a3a, 0x3f6e5a, 0xb5562e, 0x6b7a8f].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
+      const cross = -laM(10.0);
+      bays.filter(b => b.kind === 'win').forEach((b, i) => {
+        // a little room set: a rug, a sofa or a table with chairs, a lamp
+        laBox(inner, laM(2.6), laM(0.02), laM(1.8), fab[i % 5], b.c, laM(0.01), -laM(2.4));
+        if (i % 2) { laBox(inner, laM(1.9), laM(0.45), laM(0.8), fab[(i + 1) % 5], b.c, laM(0.25), -laM(2.9)); laBox(inner, laM(1.9), laM(0.5), laM(0.2), fab[(i + 1) % 5], b.c, laM(0.7), -laM(3.25)); }
+        else { laTableM(inner, b.c, -laM(2.4), 1.2, 0.8, wood, null, 0.75); [-1, 1].forEach(sd => laBox(inner, laM(0.45), laM(0.9), laM(0.45), wood, b.c + sd * laM(0.9), laM(0.45), -laM(2.4))); }
+        laCyl(inner, laM(0.03), laM(0.03), laM(1.5), iron, b.c + laM(1.1), laM(0.75), -laM(1.6), 6); laCyl(inner, laM(0.25), laM(0.15), laM(0.3), fab[0], b.c + laM(1.1), laM(1.55), -laM(1.6), 10);
+      });
+      [-1, 1].forEach(sd => {
+        for (let k = 0; k < 3; k++) { const x = sd * laM(5.5 + k * 6); laTableM(inner, x, -laM(7.0), 2.2, 1.0, wood, null, 0.8); laProducts(inner, x - laM(0.9), -laM(7.0), x + laM(0.9), -laM(7.0), laM(0.86), 1, [0xb5562e, 0x2f6f8f, 0xe8d8b8, 0x6b8f4e], [laM(0.24), laM(0.3), laM(0.24)], laM(0.32)); }
+        for (let k = 0; k < 3; k++) { const x = sd * laM(5.5 + k * 6); laBox(inner, laM(2.4), laM(1.6), laM(0.5), wood, x, laM(0.8), -laM(13.0)); for (let r = 0; r < 4; r++) laBox(inner, laM(2.2), laM(0.08), laM(0.5), fab[(r + k) % 5], x, laM(0.3 + r * 0.35), -laM(12.7), { shadow: false }); }
+      });
+      laCounterM(inner, laM(9), -laM(16.2), 4.0, 0.9, wood, terra);
+      laBox(inner, Wd - laM(1), laM(3.2), laM(0.15), stucco, 0, laM(1.6), -D + laM(4.0));
+      const rs = laSignPlane('REAR STORAGE · LOADING', laM(4), laM(0.4), { bg: '#7a4a26', fg: '#f6efe2' }); rs.position.set(-laM(10), laM(2.6), -D + laM(4.1)); inner.add(rs);
+      laMergeStatic(g);
+      return {
+        id: 'casaLuz', name: 'Casa Luz', g, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
+        counter: { x: laM(9), z: -laM(15.0), faceY: Math.PI, via: [{ x: 0, z: cross }, { x: laM(9), z: cross }] },
+        browse: [
+          { x: -laM(2.0), z: -laM(7.0), faceY: -Math.PI / 2, via: [{ x: 0, z: -laM(7.0) }], reach: { x: -laM(4.4), y: laM(0.95), z: -laM(7.0) }, items: ['cl-vase', 'cl-lantern', 'cl-planter'] },
+          laAisleSpot(laM(5.5), -laM(11.6), Math.PI, { x: laM(5.5), y: laM(0.9), z: -laM(12.9) }, ['cl-throw', 'cl-rug'], cross)
+        ],
+        catalog: [
+          { id: 'cl-vase', name: 'Hand-painted tile vase', price: 38, kind: 'decor', model: 'Ceramic vase' },
+          { id: 'cl-lantern', name: 'Wrought-iron lantern', price: 42, kind: 'decor', model: 'Lantern' },
+          { id: 'cl-planter', name: 'Terracotta planter', price: 22, kind: 'decor', model: 'Terracotta pot' },
+          { id: 'cl-throw', name: 'Hand-loomed throw blanket', price: 55, kind: 'decor', model: 'Blanket' },
+          { id: 'cl-rug', name: 'Woven wool rug', price: 95, kind: 'decor', model: 'Rug' }
+        ]
+      };
+    }
+
+// --- Star Lane Souvenirs -----------------------------------------------------------------------------------------
+// A-101: high-energy Hollywood deco: stepped coloured fins above the parapet with a big neon star, the neon marquee
+// "STAR LANE" between stars on a blue panel, a white marquee board "SOUVENIRS" with bulbs, starry side panels and navy
+// pilasters studded with white stars, a wide open entry with folding glass doors, T-shirts and souvenirs inside.
+// A-102: glass memorabilia cases at the front, souvenir aisles, T-shirt walls, spinner racks, a 3-lane checkout,
+// stock and staff rooms at the back.
+function laStarShape(ro, ri) { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? ri : ro, a = Math.PI / 2 + i * Math.PI / 5; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } return s; }
+function laBuildStarLane(W, lot) {
+      const M = laMaterials();
+      const navy = new THREE.MeshStandardMaterial({ color: 0x23306b, roughness: 0.6 }), lilac = new THREE.MeshStandardMaterial({ color: 0xc9c3e6, roughness: 0.7 }), white = M.white;
+      const starW = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.4 }), starG = new THREE.MeshStandardMaterial({ color: 0xf5c542, emissive: 0xf5a524, emissiveIntensity: 0.35, roughness: 0.4 });
+      const H = laM(6.0), FH = laM(6.6), HH = laM(10.2), HW = laM(13);
+      const S = laFlagshipShell(W, 'starLane', 'Star Lane Souvenirs', lot, H, navy, new THREE.MeshStandardMaterial({ color: 0xf2f2f6, roughness: 0.7 }), new THREE.MeshStandardMaterial({ color: 0x9aa3b5, roughness: 0.5 }));
+      const { g, Wd, D, inner } = S;
+      const front = new THREE.Group();
+      const star = sz => new THREE.ExtrudeGeometry(laStarShape(sz, sz * 0.42), { depth: laM(0.05), bevelEnabled: false });
+      // centre bay = A-101's front at real size: wide open entry (folding glass doors) between glazed display bays,
+      // under the marquee; wings either side with glazed bays between star-studded navy pilasters
+      const hero = [{ kind: 'win', c: -laM(4.6), w: laM(2.6) }, { kind: 'door', c: 0, w: laM(5.6) }, { kind: 'win', c: laM(4.6), w: laM(2.6) }];
+      const wing = [];
+      for (let x = HW / 2 + laM(0.9) + laM(2.2); x + laM(2.2) <= Wd / 2 - laM(1.0); x += laM(5.3)) { wing.push({ kind: 'win', c: x, w: laM(4.4) }); wing.push({ kind: 'win', c: -x, w: laM(4.4) }); }
+      const bays = hero.concat(wing);
+      laFrontWall(front, Wd, FH, bays.map(b => b.kind === 'door' ? { x0: b.c - b.w / 2, x1: b.c + b.w / 2, y0: 0, y1: laM(3.2) } : { x0: b.c - b.w / 2, x1: b.c + b.w / 2, y0: laM(0.5), y1: laM(3.4), glass: true }), lilac);
+      const pil = x => { laBox(front, laM(0.9), FH - laM(0.4), laM(0.25), navy, x, (FH - laM(0.4)) / 2, laM(0.1)); for (let k = 0; k < 7; k++) { const m = new THREE.Mesh(star(laM(0.14)), starW); m.position.set(x, laM(0.5 + k * 0.82), laM(0.24)); front.add(m); } };
+      wing.forEach(b => [b.c - b.w / 2 - laM(0.45), b.c + b.w / 2 + laM(0.45)].forEach(x => { if (Math.abs(x) > Wd / 2 - laM(0.3) || Math.abs(x) < HW / 2 + laM(0.5)) return; pil(x); }));
+      [-1, 1].forEach(sd => { pil(sd * (HW / 2 + laM(0.45))); pil(sd * laM(3.25)); });
+      // the folding glass doors folded back either side of the entry
+      [-1, 1].forEach(sd => { for (let k = 0; k < 4; k++) laBox(front, laM(0.7), laM(3.0), laM(0.04), M.glass, sd * (laM(2.4) - k * laM(0.18)), laM(1.5), -laM(0.4 + k * 0.1), { shadow: false }); });
+      // wings: scattered stars on the lilac above the windows, a navy coping
+      for (let i = 0; i < 60; i++) { const x = (i % 2 ? 1 : -1) * (HW / 2 + laM(1.2) + ((i * 0.6180339) % 1) * (Wd / 2 - HW / 2 - laM(2))), y = laM(4.1 + ((i * 37) % 7) * 0.32); const m = new THREE.Mesh(star(laM(0.16 + (i % 3) * 0.06)), i % 3 ? starG : starW); m.position.set(x, y, laM(0.03)); front.add(m); }
+      laBox(front, Wd + laM(0.2), laM(0.45), laM(0.4), navy, 0, FH, 0);
+      // the centre bay above the entry: starry side panels, the marquee and the fins with the big star
+      const hz = laM(0.35);
+      laBox(front, HW, HH - FH + laM(0.4), laM(0.3), lilac, 0, (HH + FH - laM(0.4)) / 2, hz - laM(0.15));
+      for (let i = 0; i < 26; i++) { const sd = i % 2 ? 1 : -1, x = sd * (laM(4.6) + ((i * 0.37) % 1) * laM(1.6)), y = laM(6.9 + ((i * 53) % 9) * 0.36); const m = new THREE.Mesh(star(laM(0.2 + (i % 3) * 0.07)), i % 2 ? starG : starW); m.position.set(x, y, hz + laM(0.02)); front.add(m); }
+      // marquee: "★ STAR LANE ★" in pink neon on a blue panel with a neon border and rounded ends, over the white
+      // "SOUVENIRS" board edged with bulbs
+      const panel = new THREE.MeshStandardMaterial({ color: 0x24318f, roughness: 0.5 }), neonPink = new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xf472b6, emissiveIntensity: 1.8 });
+      laBox(front, laM(9.6), laM(1.9), laM(0.6), panel, 0, laM(6.45), hz + laM(0.4));
+      [-1, 1].forEach(sd => { laCyl(front, laM(0.95), laM(0.95), laM(0.6), panel, sd * laM(4.8), laM(6.45), hz + laM(0.4), 20, { rx: Math.PI / 2 }); });
+      const sl = laSignPlane('★ STAR LANE ★', laM(9.4), laM(1.45), { bg: null, fg: '#f472b6', glow: 2.6, family: 'Arial Black, Arial, sans-serif' }); sl.position.set(0, laM(6.45), hz + laM(0.72)); front.add(sl);
+      [laM(5.5), laM(7.4)].forEach(y => laBox(front, laM(9.8), laM(0.08), laM(0.08), neonPink, 0, y, hz + laM(0.72), { shadow: false }));
+      laBox(front, laM(11.0), laM(1.6), laM(0.5), white, 0, laM(4.4), hz + laM(0.45));
+      const sv = laSignPlane('SOUVENIRS', laM(10.2), laM(1.5), { bg: '#ffffff', fg: '#e11d48', glow: 0.7, family: 'Arial Black, Arial, sans-serif' }); sv.position.set(0, laM(4.4), hz + laM(0.71)); front.add(sv);
+      const bulb = new THREE.MeshStandardMaterial({ color: 0xfff7d6, emissive: 0xffe9a8, emissiveIntensity: 1.4 });
+      for (let x = -laM(5.3); x <= laM(5.3); x += laM(0.4)) [laM(3.65), laM(5.15)].forEach(y => laBox(front, laM(0.09), laM(0.09), laM(0.09), bulb, x, y, hz + laM(0.72), { shadow: false }));
+      [-1, 1].forEach(sd => { for (let y = laM(3.75); y <= laM(5.1); y += laM(0.4)) laBox(front, laM(0.09), laM(0.09), laM(0.09), bulb, sd * laM(5.45), y, hz + laM(0.72), { shadow: false }); });
+      // the stepped deco fins (pastel) rising behind the marquee, and the big neon star in front of them
+      const finCols = [0x93c5fd, 0xf9a8d4, 0x9fe3c1, 0xc4b5fd, 0x9fe3c1, 0xf9a8d4, 0x93c5fd], finY = laM(7.4);
+      [-3, -2, -1, 0, 1, 2, 3].forEach(k => { const h = laM(2.0 + (3 - Math.abs(k)) * 1.25), m = new THREE.MeshStandardMaterial({ color: k === 0 ? 0xc4b5fd : finCols[k + 3], roughness: 0.5 }); laBox(front, laM(1.15), h, laM(0.45), m, k * laM(1.25), finY + h / 2, hz - laM(0.1)); laBox(front, laM(0.12), h, laM(0.06), neonPink, k * laM(1.25) - laM(0.5), finY + h / 2, hz + laM(0.14), { shadow: false }); });
+      const bigStar = new THREE.Mesh(new THREE.ExtrudeGeometry(laStarShape(laM(1.55), laM(0.66)), { depth: laM(0.25), bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0xffd34d, emissive: 0xffc21a, emissiveIntensity: 1.8 }));
+      bigStar.position.set(0, laM(8.9), hz + laM(0.55)); front.add(bigStar);
+      const inStar = new THREE.Mesh(new THREE.ExtrudeGeometry(laStarShape(laM(0.95), laM(0.4)), { depth: laM(0.05), bevelEnabled: false }), neonPink); inStar.position.set(0, laM(8.9), hz + laM(0.82)); front.add(inStar);
+      g.add(front);
+      // Inside: memorabilia cases at the front, souvenir aisles (gondolas) either side, T-shirt walls at both ends,
+      // a 3-lane checkout at the back of the centre aisle, stock and staff rooms behind
+      const tee = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xffffff, 0x111827, 0xf472b6].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
+      const cross = -laM(4.6), rear = -laM(14.5);
+      [-1, 1].forEach(sd => {
+        laBox(inner, laM(2.2), laM(1.0), laM(0.8), white, sd * laM(5.5), laM(0.5), -laM(2.4)); laBox(inner, laM(2.2), laM(0.6), laM(0.8), M.glass, sd * laM(5.5), laM(1.3), -laM(2.4), { shadow: false });
+        // gondolas: rows running front-to-back
+        for (let k = 0; k < 5; k++) { const x = sd * laM(5.2 + k * 3.6); laBox(inner, laM(0.9), laM(1.6), laM(7.0), white, x, laM(0.8), -laM(9.6)); [-1, 1].forEach(f => laProducts(inner, x + f * laM(0.5), -laM(6.4), x + f * laM(0.5), -laM(12.8), laM(0.5), 3, [0xfacc15, 0xef4444, 0x3b82f6, 0x22c55e, 0xf472b6, 0xffffff], [laM(0.16), laM(0.2), laM(0.16)], laM(0.24))); }
+        // the T-shirt wall on the end wall
+        const wx = sd * (Wd / 2 - laM(0.4));
+        laBox(inner, laM(0.15), laM(3.2), D - laM(6), lilac, wx, laM(1.6), -D / 2 - laM(1));
+        for (let r = 0; r < 3; r++) for (let k = 0; k < 14; k++) laBox(inner, laM(0.04), laM(0.6), laM(0.5), tee[(r * 3 + k) % 7], wx - sd * laM(0.12), laM(0.8 + r * 0.85), -laM(3.5) - k * laM(1.05), { shadow: false });
+      });
+      for (let k = -1; k <= 1; k++) laCounterM(inner, k * laM(3.0), rear, 2.2, 0.8, white, navy);
+      laBox(inner, Wd - laM(1), laM(3.2), laM(0.15), navy, 0, laM(1.6), -D + laM(4.0));
+      const sr = laSignPlane('STOCK · STAFF', laM(3), laM(0.4), { bg: '#23306b', fg: '#ffffff' }); sr.position.set(laM(12), laM(2.6), -D + laM(4.1)); inner.add(sr);
+      laMergeStatic(g);
+      return {
+        id: 'starLane', name: 'Star Lane Souvenirs', g, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
+        counter: { x: 0, z: rear + laM(1.2), faceY: Math.PI },
+        browse: [
+          { x: -laM(3.4), z: -laM(8.0), faceY: -Math.PI / 2, via: [{ x: 0, z: cross }, { x: -laM(3.4), z: cross }], reach: { x: -laM(4.6), y: laM(1.2), z: -laM(8.0) }, items: ['sl-globe', 'sl-magnet', 'sl-mug'] },
+          { x: laM(3.4), z: -laM(9.0), faceY: Math.PI / 2, via: [{ x: 0, z: cross }, { x: laM(3.4), z: cross }], reach: { x: laM(4.6), y: laM(1.2), z: -laM(9.0) }, items: ['sl-clapper', 'sl-postcards'] },
+          { x: Wd / 2 - laM(1.6), z: -laM(5.6), faceY: Math.PI / 2, via: [{ x: 0, z: cross }, { x: Wd / 2 - laM(1.6), z: cross }], reach: { x: Wd / 2 - laM(0.5), y: laM(1.6), z: -laM(5.6) }, items: ['sl-tee'] }
+        ],
+        catalog: [
+          { id: 'sl-globe', name: 'LA snow globe', price: 14, kind: 'decor', model: 'Snow globe' },
+          { id: 'sl-magnet', name: 'Walk of Fame star magnet', price: 6, kind: 'thing', model: 'Fridge magnet' },
+          { id: 'sl-mug', name: 'Palm tree mug', price: 12, kind: 'thing', model: 'Mug' },
+          { id: 'sl-clapper', name: 'Mini clapperboard', price: 18, kind: 'toy', model: 'Clapperboard' },
+          { id: 'sl-postcards', name: 'Set of LA postcards', price: 8, kind: 'thing', model: 'Postcards' },
+          { id: 'sl-tee', name: 'Star Lane T-shirt', price: 22, kind: 'thing', category: 'clothing', model: 'T-shirt' }
+        ]
+      };
+    }
+
+// The Walk of Fame promenade in front of the shops: a row of planters, benches with bins, bike racks and a
+// wayfinding sign about 6 m out from each front, all at real size; nothing within 7 m of a shop's door line, so the
+// walk to every door (and the view of every centre bay) stays clear
+function laHollywoodPromenade(W) {
+      const M = laMaterials(), g = new THREE.Group(); g.name = 'la-promenade';
+      const conc = new THREE.MeshStandardMaterial({ color: 0xc9c3b6, roughness: 0.9 }), wood = new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.8 });
+      const metal = new THREE.MeshStandardMaterial({ color: 0x2f3b36, roughness: 0.55, metalness: 0.5 }), leaf = new THREE.MeshStandardMaterial({ color: 0x55703a, roughness: 0.9, flatShading: true });
+      const y0 = LA_CURB;
+      const planter = (x, z) => { laBox(g, laM(2.4), laM(0.7), laM(1.0), conc, x, y0 + laM(0.35), z); laBox(g, laM(2.2), laM(0.05), laM(0.8), new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 1 }), x, y0 + laM(0.68), z, { shadow: false }); [-0.7, 0, 0.7].forEach((dx, k) => { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(laM(0.42 + (k % 2) * 0.1), 1), leaf); b.position.set(x + laM(dx), y0 + laM(0.95), z); b.scale.y = 0.8; b.castShadow = true; g.add(b); }); };
+      const bench = (x, z, ry) => { const b = new THREE.Group(); b.position.set(x, y0, z); b.rotation.y = ry; for (let k = 0; k < 4; k++) laBox(b, laM(1.8), laM(0.04), laM(0.1), wood, 0, laM(0.45), -laM(0.18) + k * laM(0.12)); for (let k = 0; k < 3; k++) laBox(b, laM(1.8), laM(0.1), laM(0.03), wood, 0, laM(0.62 + k * 0.13), -laM(0.25), { rx: -0.15 }); [-0.75, 0.75].forEach(dx => { laBox(b, laM(0.06), laM(0.45), laM(0.45), metal, laM(dx), laM(0.22), 0); laBox(b, laM(0.06), laM(0.5), laM(0.05), metal, laM(dx), laM(0.7), -laM(0.25)); }); g.add(b); };
+      const bin = (x, z) => { laCyl(g, laM(0.28), laM(0.25), laM(0.95), metal, x, y0 + laM(0.48), z, 12); laCyl(g, laM(0.3), laM(0.3), laM(0.06), metal, x, y0 + laM(0.98), z, 12); };
+      const rack = (x, z) => { for (let k = 0; k < 5; k++) { const h = new THREE.Mesh(new THREE.TorusGeometry(laM(0.38), laM(0.025), 6, 12, Math.PI), metal); h.position.set(x + k * laM(0.8), y0 + laM(0.42), z); g.add(h); [-1, 1].forEach(sd => laCyl(g, laM(0.025), laM(0.025), laM(0.42), metal, x + k * laM(0.8) + sd * laM(0.38), y0 + laM(0.21), z, 6)); } };
+      const sign = (x, z) => { laCyl(g, laM(0.05), laM(0.05), laM(2.6), metal, x, y0 + laM(1.3), z, 8); const pl = laSignPlane('WALK OF FAME  ·  HOLLYWOOD BLVD', laM(1.6), laM(0.45), { bg: '#1e293b', fg: '#fde68a' }); pl.position.set(x, y0 + laM(2.35), z + laM(0.06)); g.add(pl); laBox(g, laM(1.7), laM(0.55), laM(0.05), metal, x, y0 + laM(2.35), z); };
+      ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'].forEach((key, li) => {
+        const lot = laLot(key); if (!lot) return;
+        const z = lot.z1 + laM(6.5), xs = [];
+        for (let x = lot.x0 + laM(3); x <= lot.x1 - laM(3); x += laM(6.5)) if (Math.abs(x - lot.cx) > laM(7)) xs.push(x);
+        xs.forEach((x, k) => { if (k % 3 === 1) { bench(x, z, 0); bin(x + laM(1.4), z + laM(0.2)); } else planter(x, z); });
+        rack(lot.x1 - laM(9), lot.z1 + laM(2.2));
+        if (li % 2 === 0) sign(lot.cx + laM(8.5), z + laM(1.6));
+      });
+      laMergeStatic(g);
+      W.group.add(g);
+    }
+
+// Build all four on their lots, register them as shops and as places on the walking network
+LA_BUILDERS.push(function laHollywoodShops(W) {
+      W.done = W.done || {};
+      W.shops = W.shops || {};
+      [['sunsetThreads', laBuildSunsetThreads], ['brightByte', laBuildBrightByte], ['casaLuz', laBuildCasaLuz], ['starLane', laBuildStarLane]].forEach(([key, fn]) => {
+        const lot = laLot(key);
+        try {
+          const shop = fn(W, lot);
+          W.done[key] = true;
+          W.shops[shop.id] = shop;
+          const door = laShopToLocal(shop, shop.door.x, shop.door.z + 2.2);
+          laPlace(W, shop.id, shop.name, { x: door.x, z: door.z, y: LA_CURB });
+          laShopActivity(shop.id, 1.2);
+        } catch (e) { console.warn('LA shop', key, e); }
+      });
+      try { laHollywoodPromenade(W); } catch (e) { console.warn('LA promenade', e); }
+    });

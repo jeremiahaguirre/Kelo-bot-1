@@ -1278,7 +1278,10 @@ async function noticeNewPlaces() {
       if (typeof hasQueuedFreeJob === 'function' && hasQueuedFreeJob()) return false;
       state.isBusy = true;
       try {
+        // (a trip away, e.g. the LA train, ends the walk: he is not here to find anything; tried again later)
+        const away = () => typeof laIsAway === 'function' && (laIsAway() || (typeof laTrip !== 'undefined' && laTrip.busy));
         for (const p of todo) {
+          if (away()) { noticeNextAt = Date.now() + 10 * 60000; return false; }
           state.moodEmoji = p.emoji;
           state.moodTitle = p.title;
           state.customPlaceName = p.title.replace(/^Found an? /, '');
@@ -1290,6 +1293,7 @@ async function noticeNewPlaces() {
           let best = Infinity, lastGain = Date.now();
           while (true) {
             await waitForArrival(5000);
+            if (away()) { noticeNextAt = Date.now() + 10 * 60000; return false; }
             const d = Math.hypot(spot.x - state.botPos.x, spot.z - state.botPos.z);
             if (d <= 3) break;
             if (d < best - 0.3) { best = d; lastGain = Date.now(); }

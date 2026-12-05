@@ -1,0 +1,283 @@
+// Kelo-bot-1 — js/ladowntown.js
+// Downtown and the station's surroundings (sheets C-102, C-104, A-202): glass towers round a public plaza
+// with a fountain, sky bridges, the office/retail tower, two banks (one with an ATM he can use), the cafe
+// with its patio (he buys a coffee and sits), the station's parking garage with a pedestrian bridge over
+// Station Street to the transit hall, and the bus and taxi turnaround by the hall. Then the Oceanfront
+// park (sheet L-101): the great lawn, the performance circle with terraced seats, the playground, the
+// comfort station and the food truck plaza with picnic tables.
+
+let laTowerTex = null;
+function laTowerTextures() {
+      if (laTowerTex) return laTowerTex;
+      const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+      const x = c.getContext('2d');
+      x.fillStyle = '#5f7f99'; x.fillRect(0, 0, 128, 256);
+      for (let r = 0; r < 16; r++) for (let k = 0; k < 8; k++) { const v = 90 + ((r * 7 + k * 13) % 5) * 14; x.fillStyle = `rgb(${v - 20},${v + 10},${v + 40})`; x.fillRect(k * 16 + 1, r * 16 + 2, 14, 12); }
+      const e = document.createElement('canvas'); e.width = 128; e.height = 256;
+      const y = e.getContext('2d');
+      y.fillStyle = '#000'; y.fillRect(0, 0, 128, 256);
+      for (let r = 0; r < 16; r++) for (let k = 0; k < 8; k++) if ((r * 31 + k * 17) % 5 < 2) { y.fillStyle = '#ffd99a'; y.fillRect(k * 16 + 1, r * 16 + 2, 14, 12); }
+      const map = new THREE.CanvasTexture(c), em = new THREE.CanvasTexture(e);
+      [map, em].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
+      laTowerTex = { map, em };
+      return laTowerTex;
+    }
+
+// A glass tower: a box with a window grid on its sides (lit windows after dark), a crown on top
+function laTower(g, W, x0, x1, z0, z1, h, tint) {
+      const T = laTowerTextures(), w = x1 - x0, d = z1 - z0;
+      const mat = new THREE.MeshStandardMaterial({ color: tint, map: T.map, emissive: 0xffffff, emissiveMap: T.em, emissiveIntensity: 0, roughness: 0.2, metalness: 0.55 });
+      mat.map = T.map.clone(); mat.map.repeat.set(Math.max(1, Math.round(w / 6)), Math.max(1, Math.round(h / 12))); mat.map.needsUpdate = true;
+      mat.emissiveMap = T.em.clone(); mat.emissiveMap.repeat.copy(mat.map.repeat); mat.emissiveMap.needsUpdate = true;
+      W.nightMats = W.nightMats || [];
+      W.nightMats.push({ mat, on: 0.9, prop: 'emissiveIntensity' });
+      const t = laBox(g, w, h, d, mat, (x0 + x1) / 2, h / 2, (z0 + z1) / 2);
+      t.userData.laKeep = true;
+      laBox(g, w + 0.6, 1.2, d + 0.6, laMaterials().concreteDark, (x0 + x1) / 2, h + 0.6, (z0 + z1) / 2);
+      laBox(g, w * 0.5, 3.0, d * 0.5, laMaterials().steel, (x0 + x1) / 2, h + 2.7, (z0 + z1) / 2);
+      // a stone base with the lobby
+      laBox(g, w + 0.4, 7.5, d + 0.4, new THREE.MeshStandardMaterial({ color: 0xcfc8bb, roughness: 0.8 }), (x0 + x1) / 2, 3.75, (z0 + z1) / 2);
+      return t;
+    }
+
+function laBuildDowntown(W) {
+      const M = laMaterials(), g = new THREE.Group();
+      g.name = 'la-downtown';
+      const S = laSheet, pave = new THREE.MeshStandardMaterial({ color: 0xc9a98a, roughness: 0.9 }), hedge = new THREE.MeshStandardMaterial({ color: 0x4d7c3a, roughness: 1 });
+      // north block: the plaza paving, four towers, the fountain, planters, sky bridges
+      const N = laLot('studioNorth') && { x0: S(1250, 0).x, x1: S(1590, 0).x, z0: S(0, 445).z, z1: S(0, 820).z };
+      laBox(g, N.x1 - N.x0, 0.12, N.z1 - N.z0, pave, (N.x0 + N.x1) / 2, 0.06, (N.z0 + N.z1) / 2, { shadow: false });
+      [['towerA', 64, 0x8fb0c8], ['towerB', 56, 0x86a3bb], ['towerC', 44, 0x9db8cc], ['towerD', 40, 0x8eaac0]].forEach(([k, h, c]) => { const L = laLot(k); laTower(g, W, L.x0, L.x1, L.z0, L.z1, h, c); W.done[k] = true; });
+      const fc = S(1430, 632);
+      laCyl(g, 7.5, 7.8, 0.7, new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.6 }), fc.x, 0.35, fc.z, 32);
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(7.0, 7.0, 0.1, 32), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.85 }));
+      water.position.set(fc.x, 0.62, fc.z); g.add(water);
+      laCyl(g, 2.2, 2.6, 1.6, new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.5 }), fc.x, 1.2, fc.z, 20);
+      const jets = new THREE.Group(); jets.userData.laKeep = true;
+      const jetMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.1, transparent: true, opacity: 0.6, depthWrite: false });
+      const jetList = [];
+      for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, r = i ? 4.5 : 0, j = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.22, 1, 8).translate(0, 0.5, 0), jetMat); j.position.set(fc.x + Math.cos(a) * r, 0.65, fc.z + Math.sin(a) * r); jets.add(j); jetList.push(j); }
+      g.add(jets);
+      W.ticks.push(t => jetList.forEach((j, i) => { j.scale.y = (i ? 2.2 : 5.5) * (0.8 + 0.2 * Math.sin(t * 3 + i)); }));
+      // planters with trees and benches round the plaza
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = fc.x + Math.cos(a) * 25, z = fc.z + Math.sin(a) * 25; laBox(g, 4.5, 0.8, 4.5, hedge, x, 0.4, z); laCyl(g, 0.25, 0.32, 4.0, new THREE.MeshStandardMaterial({ color: 0x6b4f3a }), x, 2.8, z, 6); const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(2.8, 0), new THREE.MeshStandardMaterial({ color: 0x5b8a3c, roughness: 1, flatShading: true })); cr.position.set(x, 6.2, z); cr.castShadow = true; g.add(cr); laBox(g, 2.4, 0.5, 0.7, M.boardwalk, x + Math.cos(a) * -3.3, 0.45, z + Math.sin(a) * -3.3, { ry: -a + Math.PI / 2 }); }
+      // sky bridges between the towers (C-102: the long bridge from tower B down to tower D and across)
+      const tb = laLot('towerB'), td = laLot('towerD'), tc = laLot('towerC');
+      laBox(g, 4.2, 4.0, td.z0 - tb.z1, M.glass, tb.cx, 26, (tb.z1 + td.z0) / 2, { shadow: false });
+      laBox(g, 4.4, 0.4, td.z0 - tb.z1, M.steel, tb.cx, 23.8, (tb.z1 + td.z0) / 2);
+      laBox(g, td.x0 - tc.x1, 4.0, 4.2, M.glass, (tc.x1 + td.x0) / 2, 22, td.cz + 2, { shadow: false });
+      laBox(g, td.x0 - tc.x1, 0.4, 4.4, M.steel, (tc.x1 + td.x0) / 2, 19.8, td.cz + 2);
+      // south block: plaza, office/retail tower, the banks, the cafe with its patio
+      const Sb = { x0: S(1250, 0).x, x1: S(1590, 0).x, z0: S(0, 880).z, z1: S(0, 1170).z };
+      laBox(g, Sb.x1 - Sb.x0, 0.12, Sb.z1 - Sb.z0, pave, (Sb.x0 + Sb.x1) / 2, 0.06, (Sb.z0 + Sb.z1) / 2, { shadow: false });
+      const ot = laLot('officeTower'); laTower(g, W, ot.x0, ot.x1, ot.z0, ot.z1, 48, 0xa9bfd0); W.done.officeTower = true;
+      const bankA = laBuildBank(g, W, laLot('bankNorth'), true), bankB = laBuildBank(g, W, laLot('bankSouth'), false);
+      W.done.bankNorth = W.done.bankSouth = true;
+      const sc = S(1430, 1040);
+      laCyl(g, 7.5, 7.5, 0.5, hedge, sc.x, 0.25, sc.z, 24);
+      laMergeStatic(g);
+      W.group.add(g);
+      W.bank = bankB;
+      laBuildCafe(W);
+      laBuildStationSurrounds(W);
+      laPlace(W, 'plaza', 'the downtown plaza', { x: fc.x - 26, z: fc.z + 20, y: 0.12 });
+      laPlace(W, 'bank', 'the bank', { x: bankB.door.x, z: bankB.door.z, y: LA_CURB });
+    }
+
+// A bank: pale stone, columns and steps across the front, a pediment, an ATM beside the doors
+function laBuildBank(g, W, L, front) {
+      const M = laMaterials(), stone = new THREE.MeshStandardMaterial({ color: 0xe7dfd1, roughness: 0.75 });
+      const h = 12, x = L.cx, z = L.cz;
+      // the front faces west (onto the plaza); the portico and steps stay inside the lot, off the sidewalk
+      laBox(g, L.w - 4, h, L.d - 1, stone, x + 1.5, h / 2, z);
+      const fx = L.x0 + 3.5;
+      for (let k = 0; k < 6; k++) laCyl(g, 0.45, 0.5, h - 2.4, stone, fx - 1.4, (h - 2.4) / 2 + 1.0, L.z0 + 2.5 + k * (L.d - 5) / 5, 14);
+      laBox(g, 2.6, 0.5, L.d - 1, stone, fx - 1.3, h - 1.2, z);
+      for (let i = 0; i < 3; i++) laBox(g, 3.2 - i * 0.8, 0.33, L.d - 2, stone, fx - 1.6 + i * 0.4, 0.17 + i * 0.33, z);
+      const sg = laSignPlane('PACIFIC SAVINGS BANK', 8, 0.9, { bg: '#e7dfd1', fg: '#1f2937', family: 'Georgia, serif' }); sg.position.set(fx - 2.65, h - 1.2, z); sg.rotation.y = -Math.PI / 2; g.add(sg);
+      laBox(g, 0.2, 4.2, 3.4, M.dark, fx - 0.1, 3.1, z, { shadow: false });
+      // the ATM: a kiosk on the paving in front of the steps
+      const atmZ = z + 5.5, ax = fx - 4.4;
+      laBox(g, 0.6, 2.0, 1.1, M.steel, ax, 1.0, atmZ);
+      laBox(g, 0.05, 0.5, 0.6, new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x22c55e, emissiveIntensity: 0.8 }), ax - 0.31, 1.55, atmZ, { shadow: false });
+      return { door: { x: ax - 2.4, z: atmZ }, atm: { x: ax - 0.31, y: 1.5, z: atmZ } };
+    }
+
+// The cafe: warm glass corners, a patio with umbrellas and tables (he has a coffee there)
+function laBuildCafe(W) {
+      const M = laMaterials(), L = laLot('cafe'), g = new THREE.Group();
+      g.name = 'la-cafe';
+      const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.7 }), cream = new THREE.MeshStandardMaterial({ color: 0xf3e3c3, roughness: 0.8 });
+      const h = 6.2;
+      laBox(g, L.w - 6, h, L.d - 2, cream, L.cx + 3, h / 2, L.cz);
+      laBox(g, 0.12, h - 1.6, L.d - 4, M.glass, L.x0 + 5.9, (h - 1.6) / 2 + 0.3, L.cz, { shadow: false });
+      laBox(g, L.w - 5, 0.4, L.d - 1, wood, L.cx + 3, h + 0.2, L.cz);
+      const sg = laSignPlane('CAFÉ SOLANA', 6, 0.9, { bg: '#3b2414', fg: '#fde68a', family: 'Georgia, serif' }); sg.position.set(L.x0 + 5.8, h - 0.9, L.cz); sg.rotation.y = -Math.PI / 2; g.add(sg);
+      laCounter(g, L.cx + 4.5, L.cz, 4, 1.0, Math.PI / 2, wood, cream);
+      // the patio on its west side
+      const tables = [];
+      for (let i = 0; i < 4; i++) {
+        const x = L.x0 + 1.8 + (i % 2) * 0.0, z = L.z0 + 3 + i * ((L.d - 6) / 3);
+        laCyl(g, 0.7, 0.7, 0.06, M.white, x, 1.05, z, 14); laCyl(g, 0.06, 0.06, 1.0, M.steel, x, 0.53, z, 6); laCyl(g, 0.04, 0.04, 2.6, M.steel, x, 2.1, z, 6);
+        const um = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.5, 10), new THREE.MeshStandardMaterial({ color: 0xf5f5f4, roughness: 0.6, side: THREE.DoubleSide })); um.position.set(x, 3.3, z); um.castShadow = true; g.add(um);
+        intChairLA(g, x, z - 1.3, 0);
+        tables.push({ x, z });
+      }
+      laMergeStatic(g);
+      W.group.add(g);
+      W.done.cafe = true;
+      W.cafe = { tables, counter: { x: L.x0 + 4.2, z: L.cz }, door: { x: L.x0 - 1.2, z: L.cz } };
+      laPlace(W, 'cafe', 'Café Solana', { x: L.x0 - 1.2, z: L.cz, y: LA_CURB });
+    }
+
+// The station's garage north of the hall, a pedestrian bridge over Station Street to the hall, and the
+// bus and taxi turnaround south of it
+function laBuildStationSurrounds(W) {
+      const M = laMaterials(), g = new THREE.Group(), S = laSheet;
+      g.name = 'la-station-surrounds';
+      const gl = laLot('stationGarageN'), lv = 4;
+      for (let i = 0; i < lv; i++) { laBox(g, gl.w - 1, 0.4, gl.d - 1, M.concrete, gl.cx, i * 4.4 + 0.2, gl.cz); }
+      for (let x = gl.x0 + 1; x <= gl.x1 - 1; x += (gl.w - 2) / 2) for (let z = gl.z0 + 1; z <= gl.z1 - 1; z += 8) laBox(g, 0.6, lv * 4.4, 0.6, M.concreteDark, x, lv * 2.2, z);
+      [1, 2, 3].forEach(i => laBox(g, gl.w - 1, 0.9, 0.25, M.concreteDark, gl.cx, i * 4.4 + 0.85, gl.z0 + 0.5));
+      const ps = laSignPlane('STATION PARKING', 6, 0.8, { bg: '#1e3a5f' }); ps.position.set(gl.cx, 11.0, gl.z1 + 0.1); g.add(ps);
+      W.done.stationGarageN = true;
+      // the pedestrian bridge: from the downtown south block over Station Street to the hall's upper level
+      const by = S(0, 1015).z, bx0 = S(1590, 0).x, bx1 = S(1668, 0).x;
+      laBox(g, bx1 - bx0, 0.4, 4.2, M.steel, (bx0 + bx1) / 2, 7.2, by);
+      laBox(g, bx1 - bx0, 4.0, 0.1, M.glass, (bx0 + bx1) / 2, 9.4, by - 2.05, { shadow: false });
+      laBox(g, bx1 - bx0, 4.0, 0.1, M.glass, (bx0 + bx1) / 2, 9.4, by + 2.05, { shadow: false });
+      laBox(g, bx1 - bx0, 0.2, 4.4, M.canopy, (bx0 + bx1) / 2, 11.5, by);
+      [bx0 + 1, bx1 - 1].forEach(x => laBox(g, 0.6, 7.2, 0.6, M.steel, x, 3.6, by));
+      // bus and taxi turnaround (an oval drive with a shelter), south of the hall
+      const tc = S(1705, 1140);
+      const oval = new THREE.Mesh(new THREE.RingGeometry(7.0, 14.0, 32).rotateX(-Math.PI / 2), M.asphalt);
+      oval.scale.set(1, 1, 0.6); oval.position.set(tc.x, 0.08, tc.z); oval.receiveShadow = true; g.add(oval);
+      laBox(g, 6.0, 0.15, 2.4, M.concrete, tc.x, 0.1, tc.z, { shadow: false });
+      laBox(g, 6.4, 0.15, 2.6, M.canopy, tc.x, 3.6, tc.z); [-2.6, 2.6].forEach(x => laBox(g, 0.14, 3.5, 0.14, M.steel, tc.x + x, 1.8, tc.z - 1.0));
+      const bus = new THREE.Group(); laBox(bus, 11, 3.0, 2.6, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }), 0, 1.9, 0); laBox(bus, 10.4, 1.0, 2.66, M.glass, 0, 2.5, 0, { shadow: false }); laBox(bus, 11.1, 0.4, 2.7, new THREE.MeshStandardMaterial({ color: 0x1d4ed8 }), 0, 1.0, 0);
+      [-3.5, 3.5].forEach(x => laCyl(bus, 0.55, 0.55, 2.7, M.dark, x, 0.55, 0, 12, { rx: Math.PI / 2 }));
+      bus.position.set(tc.x - 1, 0.05, tc.z - 6.0); g.add(bus);
+      [[-6, 1.5, 1.2], [5.5, 2.8, 0.3], [4.0, -3.2, -0.5]].forEach(([dx, dz, r]) => { const t = laCarModel(0xfacc15); t.scale.setScalar(0.8); t.position.set(tc.x + dx, 0.05, tc.z + dz); t.rotation.y = r; g.add(t); });
+      laMergeStatic(g);
+      W.group.add(g);
+    }
+
+// --- Oceanfront park (L-101) ------------------------------------------------------------------------------------
+function laBuildPark(W) {
+      const M = laMaterials(), L = laLot('park'), g = new THREE.Group();
+      g.name = 'la-park';
+      const z1 = laSheet(0, 1488).z, d = z1 - L.z0, cz = (L.z0 + z1) / 2;
+      const turf = new THREE.MeshStandardMaterial({ color: 0x79a84e, roughness: 1 }), path = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.9 }), sandP = new THREE.MeshStandardMaterial({ color: 0xe2c9a0, roughness: 1 });
+      laBox(g, L.w, 0.14, d, turf, L.cx, 0.07, cz, { shadow: false });
+      // meandering paths (gentle curves as short straight pieces)
+      const curve = (pts, w = 3.2) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(L.x0 + x, 0.16, L.z0 + z))); const P = c.getSpacedPoints(40); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b.x - a.x, b.z - a.z) + 0.2; laBox(g, l, 0.04, w, path, (a.x + b.x) / 2, 0.16, (a.z + b.z) / 2, { ry: Math.atan2(-(b.z - a.z), b.x - a.x), shadow: false }); } };
+      curve([[4, 8], [38, 26], [86, 18], [134, 34], [182, 14], [212, 8]]);
+      curve([[14, 92], [44, 64], [72, 52], [114, 68], [156, 56], [186, 82], [210, 92]]);
+      curve([[86, 18], [84, 44], [72, 52]], 2.6);
+      // the playground (west): soft sand surface, a climbing frame, slide, swings
+      laBox(g, 34, 0.05, 26, sandP, L.x0 + 22, 0.18, L.z0 + 20, { shadow: false });
+      const play = [0xef4444, 0x3b82f6, 0xfacc15];
+      laBox(g, 4, 0.3, 4, new THREE.MeshStandardMaterial({ color: play[1] }), L.x0 + 16, 2.4, L.z0 + 16);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => laCyl(g, 0.12, 0.12, 4.6, new THREE.MeshStandardMaterial({ color: play[0] }), L.x0 + 16 + a * 1.9, 2.3, L.z0 + 16 + b * 1.9, 8));
+      laBox(g, 1.2, 0.15, 5, new THREE.MeshStandardMaterial({ color: play[2] }), L.x0 + 16, 1.25, L.z0 + 20.0, { rx: 0.45 });
+      laBox(g, 6, 0.15, 0.15, M.steel, L.x0 + 28, 3.2, L.z0 + 15); [-3, 3].forEach(x => laBox(g, 0.15, 3.2, 0.15, M.steel, L.x0 + 28 + x, 1.6, L.z0 + 15));
+      [-1.5, 1.5].forEach(x => { laBox(g, 0.04, 2.0, 0.04, M.steel, L.x0 + 28 + x, 2.2, L.z0 + 15); laBox(g, 0.7, 0.08, 0.3, M.dark, L.x0 + 28 + x, 1.15, L.z0 + 15); });
+      // the performance circle with terraced seating (south-west of the lawn)
+      const pc = { x: L.x0 + 84, z: L.z0 + 72 };
+      laCyl(g, 9.0, 9.0, 0.25, new THREE.MeshStandardMaterial({ color: 0xbfb6a8, roughness: 0.8 }), pc.x, 0.2, pc.z, 32);
+      for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.RingGeometry(10.5 + i * 2.1, 12.3 + i * 2.1, 32, 1, Math.PI * 0.95, Math.PI * 1.1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.8, side: THREE.DoubleSide })); ring.position.set(pc.x, 0.45 + i * 0.45, pc.z); g.add(ring); }
+      // trees on the lawn
+      const treeMat = new THREE.MeshStandardMaterial({ color: 0x4e7d35, roughness: 1, flatShading: true }), trunk = new THREE.MeshStandardMaterial({ color: 0x6b4f3a });
+      [[58, 38], [66, 46], [120, 26], [128, 34], [170, 42], [46, 84], [136, 84], [166, 58], [12, 58]].forEach(([x, z], i) => { laCyl(g, 0.25, 0.35, 3, trunk, L.x0 + x, 1.5, L.z0 + z, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(2.4 + (i % 3) * 0.4, 0), treeMat); c.position.set(L.x0 + x, 4.4, L.z0 + z); c.castShadow = true; g.add(c); });
+      // comfort station (north-east)
+      laBox(g, 12, 4.2, 7, new THREE.MeshStandardMaterial({ color: 0xd6b48c, roughness: 0.8 }), L.x0 + 190, 2.1, L.z0 + 10);
+      laBox(g, 12.6, 0.3, 7.6, M.canopy, L.x0 + 190, 4.35, L.z0 + 10);
+      // the food truck plaza (east, next to Pacific Motors): paved, three trucks, picnic tables
+      laBox(g, 34, 0.05, 42, path, L.x0 + 190, 0.19, L.z0 + 62, { shadow: false });
+      const trucks = [[0xf97316, 'TACOS'], [0x22c55e, 'GREENS'], [0xec4899, 'CREPES']];
+      W.parkTrucks = [];
+      trucks.forEach(([c, n], i) => {
+        const x = L.x0 + 202, z = L.z0 + 46 + i * 12, t = new THREE.Group();
+        laBox(t, 6, 3.2, 2.6, new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }), 0, 2.0, 0); laBox(t, 2, 2.2, 2.5, M.white, 3.8, 1.5, 0);
+        laBox(t, 3, 1.1, 0.05, M.dark, -0.5, 2.4, -1.32, { shadow: false });
+        [-2, 2.6].forEach(dx => laCyl(t, 0.5, 0.5, 2.7, M.dark, dx, 0.5, 0, 12, { rx: Math.PI / 2 }));
+        const sgn = laSignPlane(n, 2.6, 0.6, { bg: '#ffffff', fg: '#' + c.toString(16).padStart(6, '0') }); sgn.position.set(-0.5, 3.3, -1.32); sgn.rotation.y = Math.PI; t.add(sgn);
+        t.position.set(x, 0, z); t.rotation.y = Math.PI / 2; g.add(t);
+        W.parkTrucks.push({ x: x - 2.6, z, name: n });
+      });
+      for (let i = 0; i < 4; i++) { const x = L.x0 + 180 + (i % 2) * 8, z = L.z0 + 72 + Math.floor(i / 2) * 7; laBox(g, 3, 0.1, 1.2, M.boardwalk, x, 1.0, z); [-1, 1].forEach(s2 => laBox(g, 3, 0.08, 0.4, M.boardwalk, x, 0.55, z + s2 * 1.0)); }
+      // benches and lamps along the paths
+      for (let i = 0; i < 6; i++) laBox(g, 2.2, 0.5, 0.6, M.boardwalk, L.x0 + 25 + i * 32, 0.4, L.z0 + 62);
+      laMergeStatic(g);
+      W.group.add(g);
+      W.done.park = true;
+      W.park = { pc, lot: L };
+      laPlace(W, 'park', 'Oceanfront Park', { x: pc.x, z: L.z0 - 0.6, y: LA_CURB });
+    }
+
+// A coffee at the cafe: order at the counter, sit at a patio table
+async function laCoffee(W) {
+      const C = W.cafe;
+      if (!walletCanAfford(4.5)) return;
+      await laGoTo('cafe', W);
+      await laWalkLocal([{ x: C.counter.x - 2.2, z: C.counter.z, y: LA_CURB + 0.05 }]);
+      laFace(Math.PI / 2);
+      state.speechBubble = 'One flat white, please.';
+      await laWait(1500);
+      walletSpend(4.5, 'Coffee (Café Solana)', 'la-food');
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.12, 10), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }));
+      cup.scale.setScalar(1.6);
+      if (typeof setCarriedObject === 'function') setCarriedObject(cup, 0, { from: new THREE.Vector3(C.counter.x + LA_ORIGIN.x, 1.1, C.counter.z + LA_ORIGIN.z) });
+      const tb = C.tables[Math.floor(Math.random() * C.tables.length)];
+      await laWalkLocal([{ x: C.door.x, z: C.door.z }, { x: tb.x - 1.0, z: tb.z - 1.4 }]);
+      laFace(0);
+      indoorTrip.pos.x = tb.x + LA_ORIGIN.x; indoorTrip.pos.z = tb.z - 1.3 + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
+      indoorTrip.pose = () => keloAction('sit');
+      state.speechBubble = 'Coffee, a sunny patio and the city going by.';
+      await laWait(6000);
+      if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
+      indoorTrip.pose = null;
+      indoorTrip.pos.x = tb.x - 1.0 + LA_ORIGIN.x; indoorTrip.pos.z = tb.z - 1.4 + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB;
+      await laWait(1200);
+      await laWalkLocal([{ x: C.door.x, z: C.door.z }]);
+    }
+
+// Check his balance at the ATM (hand to the screen; the balance in a caption)
+async function laAtm(W) {
+      const B = W.bank;
+      await laGoTo('bank', W);
+      await laWalkLocal([{ x: B.atm.x - 0.75, z: B.atm.z, y: LA_CURB }]);
+      laFace(Math.PI / 2);
+      const p = new THREE.Vector3(B.atm.x + LA_ORIGIN.x, B.atm.y, B.atm.z + LA_ORIGIN.z), fn = () => ({ l: null, r: p });
+      if (typeof setKeloReach === 'function') setKeloReach(fn);
+      if (typeof setKeloFocus === 'function') setKeloFocus(() => p);
+      await laCaption(`ATM: balance ${walletMoney(walletBalance())}`, 2600);
+      if (typeof clearKeloReach === 'function') clearKeloReach(fn);
+      if (typeof clearKeloFocus === 'function') clearKeloFocus();
+      state.speechBubble = `${walletMoney(walletBalance())} — all earned at home.`;
+      await laWait(1200);
+    }
+
+// A turn round the park: the performance circle, sitting on the terraces a while
+async function laParkVisit(W) {
+      const P = W.park;
+      await laGoTo('park', W);
+      await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x - 11.2, z: P.pc.z - 1.0, y: 0.2 }]);
+      laFace(Math.PI / 2);
+      indoorTrip.pos.y = 0.45 + 0.2 - 0.3;
+      indoorTrip.pose = () => keloAction('sitGround');
+      state.speechBubble = 'A busker is playing. I could sit here all afternoon.';
+      await laWait(7000);
+      indoorTrip.pose = null;
+      indoorTrip.pos.y = 0.2;
+      await laWait(1200);
+      await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x, z: P.lot.z0 - 0.6, y: LA_CURB }]);
+    }
+
+LA_BUILDERS.push(function laDowntown(W) {
+      laBuildDowntown(W);
+      laBuildPark(W);
+      [['cafe', 0.9, laCoffee], ['bank', 0.3, laAtm], ['park', 0.8, laParkVisit]].forEach(([place, w, fn]) => {
+        if (!LA_ACTIVITIES.some(a => a.key === 'city:' + place)) LA_ACTIVITIES.push({ key: 'city:' + place, place, weight: () => w, run: fn });
+      });
+    });

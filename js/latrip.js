@@ -1,0 +1,931 @@
+// Kelo-bot-1 — js/latrip.js
+// The trip to LA and back (only with state.unlockedFeatures.laExpansion on).
+//
+// HOOK API (for the home map's railway, js/railway.js on agent/map2026, and anything else):
+//   laTripStart(reason) -> Promise<bool>   the whole outbound trip from wherever he is
+//   laTripReturn()      -> Promise<bool>   the whole trip home (only while he is in LA)
+//   laIsAway()          -> bool            true from boarding at home until he steps off at home again;
+//                                          home life (farm, plant care, agenda, goals, his own whims) waits
+//   laTripPhase()       -> 'home' | 'to-station' | 'ticket' | 'waiting' | 'boarding' | 'riding-out' |
+//                          'tunnel-out' | 'la' | 'leaving-la' | 'riding-back' | 'tunnel-back' | 'arriving'
+//   laSceneEnter() / laSceneExit()         hide the home world and build LA / dispose LA and show home
+//   laTrainOnLine()     -> null | { s, x, z, dir }   the train on the home line (crossing lights)
+//   laTripAbortHome()                      straight back home at once (the expansion switched off mid-trip)
+//   events: window 'kelo:la' CustomEvent, detail { phase }
+// What it asks the home map for (all optional; a stand-in station is drawn while they are missing):
+//   railHomeStationInfo() -> { stop:{x,y,z,rotY}, platformY, doorSide, ticketMachine:{x,y,z,rotY}, waitSpot:{x,z}, entrance:{x,z} }
+//   railLinePoints()      -> [{x,y,z}] rail top, from the home station towards and into the portal
+//
+// How it works. He walks to the station's entrance the normal way (pathfinding). From there the trip
+// takes him over with the same scripted-walk engine the Storehouse, Museum and town interiors use
+// (indoorTrip, js/basements.js): scene.js leaves his position to it, foot IK stands him on the
+// trip's own floors (platforms, the train's floor), and a save mid-trip puts him at the station door.
+// The LA world is built far east of the home map (LA_ORIGIN) on its own camera layer: while he is
+// there the camera draws only that layer, so nothing of home is drawn, and home life waits.
+
+const LA_ORIGIN = { x: 12000, z: 0 };
+const LA_LAYER = 5;
+// Tickets (owner's rule): he needs one in each direction and it is free (a $0.00 "free pass"); the fare never
+// touches his balance. No ticket, no boarding: he goes back to the machine first.
+const LA_TRAIN_SPEED = 26;                  // world units a second at line speed (~58 km/h)
+const LA_WALK = 1.9;                        // his walking pace on the trip's scripted paths
+// Tests on slow machines shorten rides and pauses with this (1 = real time)
+let LA_TIME_SCALE = 1;
+
+function laDefault() {
+      return { v: 1, trips: 0, bag: [], bought: [], roles: [], lastTripAt: 0, fares: 0 };
+    }
+// Created before main.js loads the save (so it is restored); old saves get this default
+if (typeof state !== 'undefined' && state && !state.la) state.la = laDefault();
+function laState() {
+      if (!state.la || typeof state.la !== 'object' || Array.isArray(state.la)) state.la = laDefault();
+      const L = state.la, d = laDefault();
+      Object.keys(d).forEach(k => { if (L[k] === undefined || (Array.isArray(d[k]) && !Array.isArray(L[k]))) L[k] = d[k]; });
+      return L;
+    }
+
+const laTrip = {
+  phase: 'home', busy: false, train: null, homePath: null, homeStopS: 0, station: null,
+  walkRoot: null, inLA: false, cam: null, camCur: null, reason: '', abort: false, ticket: null,
+  saved: null, homeHidden: false
+};
+
+function laTripPhase() { return laTrip.phase; }
+// toasts from home held while he is away (LA's own toasts pass through laToast)
+let laToastOk = false;
+const laToastHeld = [];
+function laToast(msg) { laToastOk = true; try { if (typeof showToast === 'function') showToast(msg); } finally { laToastOk = false; } }
+function laIsAway() { return !['home', 'to-station', 'ticket', 'waiting'].includes(laTrip.phase); }
+function laSetPhase(p) {
+      laTrip.phase = p;
+      try { window.dispatchEvent(new CustomEvent('kelo:la', { detail: { phase: p } })); } catch (e) {}
+    }
+
+// --- The home station: the home map's own, or a stand-in -----------------------------------------
+function laHomeStation() {
+      // the home map's own station (js/railway.js) and its line; without them there is no trip (guard: null)
+      try {
+        if (typeof railHomeStationInfo === 'function' && typeof railLinePoints === 'function') {
+          const s = railHomeStationInfo(), line = s && railLinePoints();
+          if (s && s.stop && s.entrance && line && line.length >= 2) return { ...s, own: true, line };
+        }
+      } catch (e) { console.warn('LA: home station', e); }
+      return null;
+    }
+
+
+// A ticket machine: a blue cabinet with a lit screen, a slot and a little light; faces +z of rotY
+function laBuildTicketMachine(parent, at) {
+      const M = laTrainMaterials(), g = new THREE.Group();
+      g.position.set(at.x, at.y, at.z);
+      g.rotation.y = at.rotY || 0;
+      laBox(g, 0.9, 2.1, 0.6, M.stripe, 0, 1.05, 0);
+      laBox(g, 0.94, 0.12, 0.64, M.seatTrim, 0, 2.16, 0);
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.46), new THREE.MeshBasicMaterial({ map: laSignTexture('TICKETS', { bg: '#0b3b2e', fg: '#9ff5c8', w: 256, h: 192, font: 'bold 44px Inter, Arial, sans-serif' }) }));
+      scr.position.set(0, 1.55, 0.305);
+      g.add(scr);
+      laBox(g, 0.3, 0.05, 0.06, M.under, 0.18, 1.08, 0.31, { shadow: false });
+      laBox(g, 0.06, 0.06, 0.03, M.head, -0.3, 1.1, 0.31, { shadow: false });
+      parent.add(g);
+      // where he stands to use it, and the screen he reaches for (world)
+      const f = at.rotY || 0;
+      at.stand = { x: at.x + Math.sin(f) * 0.85, z: at.z + Math.cos(f) * 0.85, faceY: f + Math.PI };
+      at.screen = { x: at.x + Math.sin(f) * 0.34, y: at.y + 1.5, z: at.z + Math.cos(f) * 0.34 };
+      at.slot = { x: at.x + Math.sin(f) * 0.36 + Math.cos(f) * 0.18, y: at.y + 1.08, z: at.z + Math.cos(f) * 0.36 - Math.sin(f) * 0.18 };
+      return g;
+    }
+
+// Used tickets: kept as one stack of stubs (a count), not a pile of items
+function laKeepStub() {
+      const L = laState();
+      L.stubs = (L.stubs || 0) + 1;
+      const name = 'Stack of Valley–LA train ticket stubs';
+      if (Array.isArray(state.belongings) && !state.belongings.some(b => b && b.name === name)) {
+        state.belongings.unshift({ name, category: 'other', emoji: '🎫', from: 'the LA line' });
+        if (Array.isArray(state.unstoredItems)) state.unstoredItems.push(name);
+      }
+    }
+// His paper ticket (carried in his hands, then pocketed)
+function laTicketMesh() {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.012, 0.12), new THREE.MeshStandardMaterial({ map: laSignTexture('VALLEY ⇄ LA · FREE PASS $0.00', { bg: '#fef3c7', fg: '#1d4ed8', w: 512, h: 128, font: 'bold 34px Inter, Arial, sans-serif' }), roughness: 0.8 }));
+      m.scale.setScalar(1.001);
+      m.userData.laTicket = true;
+      return m;
+    }
+
+// --- The home line -----------------------------------------------------------------------------------
+function laHomeLine(st) {
+      let pts = null;
+      pts = st.line;
+      const path = laMakePath(pts);
+      // the stop: the distance along the line nearest the station's stop point
+      let best = 0, bd = Infinity;
+      for (let s = 0; s <= path.len; s += 0.5) { const p = laPathAt(path, s); const d = Math.hypot(p.x - st.stop.x, p.z - st.stop.z); if (d < bd) { bd = d; best = s; } }
+      // the train's front sits half its length ahead of the stop point (its middle at the stop)
+      const T = 2 * LA_CAR.len + LA_CAR.gap;
+      return { path, stopS: Math.min(path.len, best + T / 2) };
+    }
+
+// Which side of the train (car +z = +1) the platform is on, from where the platform is
+function laPlatformSide(train, platformPoint) {
+      const car = train.cars[0], inv = new THREE.Matrix4().copy(car.group.matrixWorld).invert();
+      const p = new THREE.Vector3(platformPoint.x, 0, platformPoint.z).applyMatrix4(inv);
+      return p.z >= 0 ? 1 : -1;
+    }
+
+// --- Scripted walking (indoorTrip) --------------------------------------------------------------------
+function laTakeOver(site, door) {
+      const p = state.botPos;
+      Object.assign(indoorTrip, {
+        active: true, site, pos: { x: p.x, y: state.botAltitudeY || getIslandGroundHeight(p.x, p.z), z: p.z },
+        rotY: state.botRotY, path: null, pose: null, crouch: 0, crouchTarget: 0, lastT: null, cutLevel: 0, door
+      });
+    }
+function laRelease(at) {
+      indoorTrip.path = null;
+      const hold = indoorTrip.resolve;
+      indoorTrip.resolve = null;
+      if (hold) hold();
+      indoorTrip.active = false;
+      indoorTrip.site = null;
+      indoorTrip.pose = null;
+      indoorTrip.crouch = 0;
+      indoorTrip.door = null;
+      if (at) { state.botPos = { x: at.x, z: at.z }; state.targetPos = { x: at.x, z: at.z }; }
+    }
+async function laWalk(points, speed = LA_WALK) {
+      if (laTrip.abort) throw new Error('aborted');
+      await tripWalk(points.map(p => ({ x: p.x, y: p.y !== undefined ? p.y : indoorTrip.pos.y, z: p.z })), speed);
+      if (laTrip.abort) throw new Error('aborted');
+    }
+function laFace(yaw) { indoorTrip.rotY = yaw; }
+async function laWait(ms) {
+      if (laTrip.abort) throw new Error('aborted');
+      await new Promise(r => setTimeout(r, ms * LA_TIME_SCALE));
+      if (laTrip.abort) throw new Error('aborted');
+    }
+// Run fn(k) every frame for ms (k 0..1 by the clock); keeps going in a hidden tab
+async function laTween(ms, fn) {
+      if (laTrip.abort) throw new Error('aborted');
+      if (typeof keloTween === 'function') await keloTween(ms, k => fn(k));
+      else fn(1);
+      if (laTrip.abort) throw new Error('aborted');
+    }
+
+// --- Riding: the train moves and he moves with it (in the frame that draws them) ----------------------
+// The train's front goes from s0 to s1 along path over ms. profile: 'stop' eases out (arriving),
+// 'go' eases in (departing), 'both' (a whole run). onFrame(k, s) runs each frame after it moves.
+async function laRun(path, s0, s1, ms, profile = 'both', onFrame = null) {
+      if (laTrip.abort) throw new Error('aborted');
+      const ease = profile === 'stop' ? (t => 1 - Math.pow(1 - t, 2.2)) : profile === 'go' ? (t => Math.pow(t, 1.9)) : (t => tripRideEase(t));
+      await tripRide(ms * LA_TIME_SCALE, (e, t) => {
+        const s = s0 + (s1 - s0) * ease(t);
+        laTrainPlace(laTrip.train, path, s);
+        laSeatFollow();
+        if (onFrame) try { onFrame(t, s); } catch (err) {}
+      });
+      if (laTrip.abort) throw new Error('aborted');
+    }
+// Seated: his place follows his seat in the moving car
+function laSeatFollow() {
+      const seat = laTrip.seat;
+      if (!seat || !laTrip.train) return;
+      const car = laTrip.train.cars[seat.car];
+      const p = laCarToWorld(car, seat.x, LA_CAR.floor + seat.h - (KELO_LEG_Y - KELO_THIGH_R), seat.z, laSeatTmp);
+      indoorTrip.pos.x = p.x; indoorTrip.pos.y = p.y; indoorTrip.pos.z = p.z;
+      indoorTrip.rotY = laCarYaw(car, seat.dir, 0);
+    }
+const laSeatTmp = new THREE.Vector3();
+
+// Doors on the platform side open or shut (with a chime)
+async function laDoors(side, open) {
+      const t = laTrip.train;
+      if (!t) return;
+      const from = t.cars[0].doors.find(d => d.side === side);
+      const a = from ? from.open : open ? 0 : 1, b = open ? 1 : 0;
+      await laTween(1300, k => laTrainSetDoors(t, side, a + (b - a) * k));
+    }
+
+// Head lights lead, tail lights trail: dir +1 = cars[0]'s cab leads
+function laTrainLights(train, dir) {
+      const M = laTrainMaterials();
+      train.group.traverse(o => {
+        if (!o.isMesh) return;
+        if (o.material === M.head || o.material === M.tail) {
+          const car = train.cars.find(c => { let p = o; while (p && p !== c.group) p = p.parent; return p === c.group; });
+          if (!car) return;
+          const leading = (car.cab > 0 && dir > 0) || (car.cab < 0 && dir < 0);
+          o.material = leading ? M.head : M.tail;
+        }
+      });
+      train.cars.forEach(c => { if (c.light) c.light.intensity = 6; });
+    }
+
+// --- Boarding and getting off --------------------------------------------------------------------------
+// The door nearest a platform point, a free aisle seat near it, and the walk in (world points)
+function laPickDoorAndSeat(train, side, near) {
+      let best = null, bd = Infinity;
+      train.cars.forEach((car, ci) => car.doors.forEach(d => {
+        if (d.side !== side) return;
+        const p = laCarToWorld(car, d.x, 0, side * (LA_CAR.w / 2 + 0.9));
+        const dd = Math.hypot(p.x - near.x, p.z - near.z);
+        if (dd < bd) { bd = dd; best = { car: ci, door: d }; }
+      }));
+      const car = train.cars[best.car];
+      const seats = car.seats.filter(s => s.aisle && s.side === side && !s.taken);
+      seats.sort((a, b) => Math.abs(a.x - best.door.x) - Math.abs(b.x - best.door.x));
+      const seat = seats[0];
+      return { ...best, seat: { ...seat, car: best.car } };
+    }
+async function laBoard(platformY, side) {
+      const train = laTrip.train, F = LA_CAR.floor;
+      const pick = laPickDoorAndSeat(train, side, indoorTrip.pos);
+      const car = train.cars[pick.car], d = pick.door, seat = pick.seat;
+      const W = (x, y, z) => { const p = laCarToWorld(car, x, y, z); return { x: p.x, y: p.y, z: p.z }; };
+      const out = W(d.x, F, side * (LA_CAR.w / 2 + 0.9)), sill = W(d.x, F, side * (LA_CAR.w / 2 - 0.25));
+      const aisle = W(d.x, F, 0), gapX = seat.x + seat.dir * 0.82;
+      const gapAisle = W(gapX, F, 0), gapSeat = W(gapX, F, seat.z);
+      out.y = platformY;
+      await laWalk([out]);
+      // no ticket, no boarding: back to the machine first
+      if (!laTrip.ticket && laTrip.ticketMachine) {
+        state.speechBubble = 'Oops, no ticket. Back to the machine.';
+        const here = { x: indoorTrip.pos.x, z: indoorTrip.pos.z, y: platformY };
+        await laBuyTicket(laTrip.ticketMachine.tm, platformY, laTrip.ticketMachine.to, laTrip.ticketMachine.via);
+        await laWalk([here, out]);
+      }
+      // he shows the ticket at the door's validator (his hand to the yellow reader by the door)
+      const reader = new THREE.Vector3(); laCarToWorld(car, d.x + 1.45, F + 1.2, side * (LA_CAR.w / 2 + 0.12), reader);
+      const tap = () => ({ l: null, r: reader });
+      laFace(Math.atan2(reader.x - indoorTrip.pos.x, reader.z - indoorTrip.pos.z));
+      if (typeof setKeloReach === 'function') setKeloReach(tap);
+      await laCaption('Validator: ✓ Free pass accepted', 1300);
+      if (typeof clearKeloReach === 'function') clearKeloReach(tap);
+      // the used ticket goes in his pocket: one keepsake stack of stubs
+      if (typeof setCarriedObject === 'function' && carriedObject && carriedObject.userData.laTicket) setCarriedObject(null, 0, { stow: true });
+      laKeepStub();
+      laTrip.ticket = null;
+      await laWalk([sill, aisle, gapAisle, gapSeat], 1.5);
+      seat.taken = true;
+      laTrip.seat = seat;
+      laTrip.boardedAt = { car: pick.car, door: d.x, side };
+      // turn round and sit
+      laFace(laCarYaw(car, seat.dir, 0));
+      await laWait(350);
+      indoorTrip.pose = t => keloAction('sit');
+      laSeatFollow();
+      await laWait(1400);
+    }
+// Up from the seat and out of the nearest door on the platform side, onto the platform
+async function laAlight(platformY, side) {
+      const train = laTrip.train, F = LA_CAR.floor, seat = laTrip.seat;
+      if (!seat) return;
+      const car = train.cars[seat.car];
+      const d = car.doors.filter(x => x.side === side).sort((a, b) => Math.abs(a.x - seat.x) - Math.abs(b.x - seat.x))[0];
+      const W = (x, z, y = F) => { const p = laCarToWorld(car, x, y, z); return { x: p.x, y: p.y, z: p.z }; };
+      const gapX = seat.x + seat.dir * 0.82;
+      const stand = W(gapX, seat.z);
+      laTrip.seat = null;
+      seat.taken = false;
+      indoorTrip.pose = null;
+      indoorTrip.pos.x = stand.x; indoorTrip.pos.y = stand.y; indoorTrip.pos.z = stand.z;
+      await laWait(1200);   // the clip stands him up (js/kelo-clips.js)
+      const out = W(d.x, side * (LA_CAR.w / 2 + 1.0)); out.y = platformY;
+      await laWalk([W(gapX, 0), W(d.x, 0), W(d.x, side * (LA_CAR.w / 2 - 0.25)), out], 1.5);
+    }
+
+// --- The camera ---------------------------------------------------------------------------------------
+// On the train (follow view): from beside the car, a little ahead, so he is seen through the window.
+// Everywhere else the game's own follow and explore views work (the LA ground and bounds are known).
+const laCamTmp = { p: new THREE.Vector3(), t: new THREE.Vector3() };
+function laCamFrame(dt) {
+      if (laTrip.shot && state.cameraMode === 'follow') {
+        // a framed shot (the film set): eased to it
+        if (!laTrip.camCur) laTrip.camCur = { p: camera.position.clone(), t: controls.target.clone() };
+        const e = 1 - Math.exp(-3 * dt);
+        laTrip.camCur.p.lerp(laTrip.shot.pos, e); laTrip.camCur.t.lerp(laTrip.shot.look, e);
+        camera.position.copy(laTrip.camCur.p); controls.target.copy(laTrip.camCur.t);
+        return true;
+      }
+      if (laTrip.room && state.cameraMode === 'follow') return laRoomCamFrame(dt);
+      if (laTrip.cam !== 'ride' || !laTrip.train || state.cameraMode !== 'follow') return false;
+      const seat = laTrip.seat, car = laTrip.train.cars[seat ? seat.car : 0];
+      // (from the open side of the train, away from the platform)
+      const side = -(laTrip.camSide || 1);
+      const want = laCarToWorld(car, seat ? seat.x + 5.5 : 6, LA_CAR.floor + 3.2, side * 9.5, laCamTmp.p);
+      const look = laCarToWorld(car, seat ? seat.x : 0, LA_CAR.floor + 1.0, seat ? seat.z : 0, laCamTmp.t);
+      const gy = getIslandGroundHeight(want.x, want.z);
+      if (want.y < gy + 2.5) want.y = gy + 2.5;
+      if (!laTrip.camCur) laTrip.camCur = { p: want.clone(), t: look.clone() };
+      const k = 1 - Math.exp(-6 * dt);
+      laTrip.camCur.p.lerp(want, k);
+      laTrip.camCur.t.lerp(look, k);
+      camera.position.copy(laTrip.camCur.p);
+      controls.target.copy(laTrip.camCur.t);
+      return true;
+    }
+// Inside a building in LA (follow view): from above its open roof and a little out in front, looking
+// down at him, so the room he is in is seen
+function laRoomCamFrame(dt) {
+      const r = laTrip.room, g = r.g || r.frame, k = indoorTrip.pos;
+      if (!g || !k) return false;
+      g.updateMatrixWorld(true);
+      const inv = laCamTmp.inv || (laCamTmp.inv = new THREE.Matrix4());
+      inv.copy(g.matrixWorld).invert();
+      const loc = laCamTmp.loc || (laCamTmp.loc = new THREE.Vector3());
+      loc.set(k.x, k.y, k.z).applyMatrix4(inv);
+      const want = g.localToWorld(laCamTmp.p.set(loc.x * 0.6, (r.camH || 15), loc.z + (r.camOut || 11)));
+      const look = laCamTmp.t.set(k.x, k.y + 1.0, k.z);
+      if (!laTrip.camCur) laTrip.camCur = { p: camera.position.clone(), t: controls.target.clone() };
+      const e = 1 - Math.exp(-4 * dt);
+      laTrip.camCur.p.lerp(want, e);
+      laTrip.camCur.t.lerp(look, e);
+      camera.position.copy(laTrip.camCur.p);
+      controls.target.copy(laTrip.camCur.t);
+      return true;
+    }
+// Put the camera somewhere at once (a cut) and tell the explore view
+function laCamCut(pos, target) {
+      camera.position.set(pos.x, pos.y, pos.z);
+      controls.target.set(target.x, target.y, target.z);
+      laTrip.camCur = null;
+      if (typeof controls.update === 'function') controls.update();
+      if (typeof exploreSyncFromCamera === 'function' && typeof exploreCam !== 'undefined' && exploreCam.ready) { try { exploreSyncFromCamera(); } catch (e) {} }
+    }
+
+// --- The screen goes black in the tunnel ---------------------------------------------------------------
+function laFadeEl() {
+      let el = document.getElementById('laTunnelFade');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'laTunnelFade';
+        el.setAttribute('aria-hidden', 'true');
+        el.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 0.7s ease;z-index:60;display:flex;align-items:flex-end;justify-content:center;';
+        el.innerHTML = '<div id="laTunnelText" style="color:#cbd5e1;font:500 13px Inter,Arial,sans-serif;letter-spacing:0.08em;margin-bottom:12vh;opacity:0.85"></div>';
+        document.body.appendChild(el);
+      }
+      return el;
+    }
+function laFade(on, text = '') {
+      const el = laFadeEl();
+      document.getElementById('laTunnelText').textContent = text;
+      el.style.opacity = on ? '1' : '0';
+      return laWait(750);
+    }
+
+// --- Home and LA: which world the camera draws -----------------------------------------------------------
+// The home world stays in memory (it is his home), but while he is in LA the camera draws only the LA
+// layer, so none of it is drawn. LA is built on entering and thrown away on leaving.
+function laShowLayers(inLA) {
+      if (typeof camera === 'undefined' || !camera) return;
+      if (inLA) camera.layers.set(LA_LAYER);
+      else camera.layers.set(0);
+      // the sky and the sun, moon and sky light light both worlds
+      scene.traverse(o => {
+        if (o.isDirectionalLight || o.isHemisphereLight || o.isAmbientLight || o === (typeof skyDome !== 'undefined' ? skyDome : null) || (o.isMesh && o.material && o.material.type === 'ShaderMaterial' && /sky/i.test(o.name || ''))) o.layers.enable(LA_LAYER);
+      });
+      // the sky (three's Sky, the old dome, stars, the moon, the clouds) is drawn over both worlds
+      [typeof skyDome !== 'undefined' ? skyDome : null, typeof skyMesh !== 'undefined' ? skyMesh : null, typeof starField !== 'undefined' ? starField : null,
+        typeof moonSprite !== 'undefined' ? moonSprite : null, typeof cloudGroup !== 'undefined' ? cloudGroup : null].forEach(o => { if (o && o.traverse) o.traverse(c => c.layers.enable(LA_LAYER)); });
+      laKeloOnLayer();
+      // the home map's pins and labels
+      // the home map's pins, labels and minimap are not shown in LA
+      ['poiLabelsContainer', 'exploreMinimapWrap', 'btnShowMinimap'].forEach(id => { const el = document.getElementById(id); if (el) el.style.visibility = inLA ? 'hidden' : ''; });
+    }
+function laKeloOnLayer() {
+      if (typeof keloGroup !== 'undefined' && keloGroup) keloGroup.traverse(o => o.layers.enable(LA_LAYER));
+    }
+// Everything in the LA world is drawn on both layers (layer 0 too, so it casts shadows); home is
+// layer 0 only, and is far away from it
+function laOnLayers(root) {
+      root.traverse(o => o.layers.enable(LA_LAYER));
+    }
+
+let laWorld = null;   // { group, floors, station, ground(x,z), ... } (js/lamap.js)
+function laSceneEnter() {
+      if (laTrip.inLA) return laWorld;
+      if (!laWorld) {
+        const t0 = performance.now();
+        laWorld = typeof laBuildWorld === 'function' ? laBuildWorld() : null;
+        if (laWorld) {
+          laOnLayers(laWorld.group);
+          // LA chose its own shadows (interiors and, on Low, small props and people cast none): the home caster sweep
+          // (updateShadowCasters) leaves them as they are
+          const lowShadows = typeof laLowShadows === 'function' && laLowShadows();
+          laWorld.group.traverse(o => {
+            if (!o.isMesh) return;
+            if (lowShadows && o.isSkinnedMesh) o.castShadow = false;
+            o.userData.castLocked = true;
+          });
+          scene.add(laWorld.group);
+        }
+        laTrip.buildMs = Math.round(performance.now() - t0);
+      }
+      laTrip.inLA = true;
+      laShowLayers(true);
+      laSetBounds(true);
+      return laWorld;
+    }
+function laSceneExit() {
+      if (!laTrip.inLA && !laWorld) return;
+      laTrip.inLA = false;
+      laShowLayers(false);
+      laSetBounds(false);
+      if (laWorld) {
+        if (typeof laWorldDispose === 'function') laWorldDispose(laWorld);
+        else { scene.remove(laWorld.group); laWorld.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+        laWorld = null;
+      }
+    }
+
+// The explore view's limits take in LA while he is there
+let laBoundsSaved = null;
+function laSetBounds(on) {
+      if (typeof EXPLORE_BOUNDS === 'undefined') return;
+      if (on && !laBoundsSaved && laWorld && laWorld.bounds) {
+        laBoundsSaved = { ...EXPLORE_BOUNDS };
+        Object.assign(EXPLORE_BOUNDS, laWorld.bounds);
+      } else if (!on && laBoundsSaved) {
+        Object.assign(EXPLORE_BOUNDS, laBoundsSaved);
+        laBoundsSaved = null;
+      }
+    }
+function laInLaArea(x, z) {
+      return x > LA_ORIGIN.x - 2000;
+    }
+
+// --- The whole trip there --------------------------------------------------------------------------
+async function laTripStart(reason = 'Off to LA') {
+      if (!laUnlocked() || laTrip.busy || laTrip.phase !== 'home') return false;
+      if (state.isSleeping || state.riding || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return false;
+      if (!laHomeStation()) { console.warn('LA: no home station on this map, no trip'); return false; }
+      laTrip.busy = true;
+      laTrip.abort = false;
+      laTrip.reason = reason;
+      state.isBusy = true;
+      let ok = false;
+      try {
+        laSetPhase('to-station');
+        state.moodTitle = 'Going to the station';
+        state.moodEmoji = '🚉';
+        state.speechBubble = 'I\'m taking the train to LA!';
+        const st = laHomeStation();
+        laTrip.station = st;
+        const line = laHomeLine(st);
+        laTrip.homePath = line.path; laTrip.homeStopS = line.stopS;
+        if (!(await laWalkTo(st.entrance))) throw new Error('could not reach the station');
+        if (laTrip.abort) throw new Error('aborted');
+        // From the entrance the trip walks him (up the ramp, along the platform)
+        laTrip.walkRoot = new THREE.Group();
+        laTrip.walkRoot.name = 'la-walk-home';
+        if (st.floors) laTrip.walkRoot.add(st.floors);
+        scene.add(laTrip.walkRoot);
+        laTakeOver({ key: 'la-home-station', name: 'Station', group: laTrip.walkRoot, w: 6, d: 60, camDist: 10, cutFlat: 4, floorY: st.platformY }, { x: st.entrance.x, z: st.entrance.z });
+        const py = st.platformY;
+        if (st.ramp) await laWalk(st.ramp.map((p, i) => ({ x: p.x, z: p.z, y: i === st.ramp.length - 1 ? py : indoorTrip.pos.y + (py - indoorTrip.pos.y) * 0.5 })));
+        // The ticket machine
+        laSetPhase('ticket');
+        state.moodTitle = 'Buying a ticket';
+        await laBuyTicket(st.ticketMachine, py, 'LA');
+        laTrip.ticketMachine = { tm: st.ticketMachine, to: 'LA' };
+        // Wait on the platform
+        laSetPhase('waiting');
+        state.moodTitle = 'Waiting for the train';
+        await laWalk([{ x: st.waitSpot.x, z: st.waitSpot.z, y: py }]);
+        // The train comes out of the tunnel and runs in (its far cab leading), stopping at the platform
+        laTrip.train = laBuildTrain();
+        laTrip.walkRoot.add(laTrip.train.group);
+        laTrainLights(laTrip.train, -1);
+        const path = laTrip.homePath, stopS = laTrip.homeStopS, from = Math.min(path.len, stopS + 260);
+        laTrainPlace(laTrip.train, path, from);
+        const side = laPlatformSide(laTrip.train, st.waitSpot);
+        laFace(laTrainFaceYaw(st.waitSpot));
+        const focus = () => laTrip.train.cars[0].group.position;
+        if (typeof setKeloFocus === 'function') setKeloFocus(focus);
+        state.speechBubble = 'Here it comes.';
+        await laRun(path, from, stopS, Math.max(5000, (from - stopS) / LA_TRAIN_SPEED * 1000 * 1.7), 'stop');
+        await laWait(600);
+        // Doors open; on he gets
+        laSetPhase('boarding');
+        await laDoors(side, true);
+        if (typeof clearKeloFocus === 'function') clearKeloFocus(focus);
+        await laBoard(py, side);
+        await laWait(500);
+        await laDoors(side, false);
+        // Away: home life waits until he is back
+        laSetPhase('riding-out');
+        laState().trips++;
+        laState().lastTripAt = Date.now();
+        state.moodTitle = 'On the train to LA';
+        state.moodEmoji = '🚆';
+        state.speechBubble = 'Next stop, Los Angeles.';
+        laTrainLights(laTrip.train, 1);
+        laTrip.cam = 'ride';
+        laTrip.camSide = side;
+        const runLen = path.len + 40 - stopS;
+        let faded = false;
+        await laRun(path, stopS, path.len + 40, Math.max(9000, runLen / LA_TRAIN_SPEED * 1000 * 1.35), 'go', (k, s) => {
+          if (!faded && s > path.len - 25) { faded = true; laFade(true, 'In the tunnel…'); }
+        });
+        if (!faded) await laFade(true, 'In the tunnel…');
+        // Black: the home world is hidden and LA is built
+        laSetPhase('tunnel-out');
+        await laWait(400);
+        if (laTrip.walkRoot.parent) scene.remove(laTrip.walkRoot);
+        const W = laSceneEnter();
+        if (!W) throw new Error('LA did not build');
+        await laArriveLA(W);
+        ok = true;
+        return true;
+      } catch (e) {
+        if (String(e && e.message) !== 'aborted') console.warn('LA trip', e);
+        laTripAbortHome(true);
+        return false;
+      } finally {
+        laTrip.busy = false;
+        if (!ok && laTrip.phase === 'home') state.isBusy = false;
+        if (typeof renderAllUI === 'function') try { renderAllUI(); } catch (e) {}
+      }
+    }
+
+// The way to face a platform point's track (he looks at the train coming in)
+function laTrainFaceYaw(at) {
+      const st = laTrip.station;
+      return Math.atan2(st.stop.x - at.x, st.stop.z - at.z);
+    }
+
+// At the ticket machine: walk up, reach for the screen, pay, the ticket comes out and he takes it
+async function laBuyTicket(tm, y, to) {
+      // (the home map's own machine: its stand spot if it gives one, else worked out from where it is)
+      const f = tm.rotY || 0;
+      if (!tm.stand) tm.stand = { x: tm.x + Math.sin(f) * 0.85, z: tm.z + Math.cos(f) * 0.85, faceY: f + Math.PI };
+      if (tm.stand.faceY === undefined) tm.stand.faceY = Number.isFinite(tm.stand.rotY) ? tm.stand.rotY : Math.atan2(tm.x - tm.stand.x, tm.z - tm.stand.z);
+      if (!tm.screen) tm.screen = { x: tm.x + Math.sin(f) * 0.34, y: y + 1.5, z: tm.z + Math.cos(f) * 0.34 };
+      if (!tm.slot) tm.slot = { x: tm.x + Math.sin(f) * 0.36, y: y + 1.08, z: tm.z + Math.cos(f) * 0.36 };
+      await laWalk([{ x: tm.stand.x, z: tm.stand.z, y }]);
+      laFace(tm.stand.faceY);
+      const scr = new THREE.Vector3(tm.screen.x, tm.screen.y, tm.screen.z), slot = new THREE.Vector3(tm.slot.x, tm.slot.y, tm.slot.z);
+      const reachScr = () => ({ l: null, r: scr });
+      if (typeof setKeloFocus === 'function') setKeloFocus(() => scr);
+      if (typeof setKeloReach === 'function') setKeloReach(reachScr);
+      state.speechBubble = `One ticket to ${to}, please.`;
+      await laWait(1600);
+      // the screen: a free pass, $0.00 (nothing is taken from his balance)
+      laCaption(`Ticket machine: ${to === 'LA' ? 'Valley → LA' : 'LA → Valley'} · Free pass · $0.00 · printing…`, 1800);
+      laState().fares++;
+      const reachSlot = () => ({ l: null, r: slot });
+      if (typeof setKeloReach === 'function') setKeloReach(reachSlot);
+      await laWait(1100);
+      if (typeof clearKeloReach === 'function') { clearKeloReach(reachScr); clearKeloReach(reachSlot); }
+      if (typeof clearKeloFocus === 'function') clearKeloFocus();
+      if (typeof setCarriedObject === 'function') setCarriedObject(laTicketMesh(), 0, { from: slot.clone() });
+      laTrip.ticket = { to, at: Date.now() };
+      state.speechBubble = `My free pass to ${to}. Got it!`;
+      await laWait(700);
+    }
+
+// Out of the tunnel at LA, into LA Station, off the train, out to the plaza
+async function laArriveLA(W) {
+      const L = W.station, path = W.line;
+      // the train is in the LA tunnel; the camera waits beside the line
+      laTrip.walkRoot = new THREE.Group();
+      laTrip.walkRoot.name = 'la-walk-la';
+      laTrip.walkRoot.add(laTrip.train.group);
+      laTrip.walkRoot.add(W.floors);
+      laOnLayers(laTrip.walkRoot);
+      scene.add(laTrip.walkRoot);
+      indoorTrip.site = { key: 'la-station', name: 'LA Station', group: laTrip.walkRoot, w: 20, d: 60, camDist: 12, cutFlat: 4, floorY: L.platformY };
+      indoorTrip.door = null;
+      laTrainLights(laTrip.train, 1);
+      laTrainPlace(laTrip.train, path, 0);
+      laSeatFollow();
+      laTrip.camCur = null;
+      laKeloOnLayer();
+      // (the time it took to build LA counts towards the black)
+      await laWait(Math.max(300, 1500 - (laTrip.buildMs || 0)));
+      laFade(false, '');
+      const side = laPlatformSide(laTrip.train, L.waitSpot);
+      laTrip.camSide = side;
+      await laRun(path, 0, L.stopS, Math.max(7000, L.stopS / LA_TRAIN_SPEED * 1000 * 1.6), 'stop');
+      laSetPhase('arriving-la');
+      await laWait(500);
+      await laDoors(side, true);
+      laTrip.cam = null;
+      await laAlight(L.platformY, side);
+      await laDoors(side, false);
+      // the train stays in the station (its doors shut) until he goes home
+      await laWalk(L.toPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));
+      indoorTrip.door = null;
+      laSetPhase('la');
+      state.moodTitle = 'In Los Angeles';
+      state.moodEmoji = '🌴';
+      state.speechBubble = 'Los Angeles! Where first?';
+      state.currentLocKey = 'custom'; state.customPlaceName = null;
+      if (typeof laLife === 'function') laLife();
+    }
+
+// --- The whole trip home ---------------------------------------------------------------------------
+async function laTripReturn() {
+      if (laTrip.phase !== 'la' || laTrip.busy || !laWorld) return false;
+      laTrip.busy = true;
+      laTrip.abort = false;
+      try {
+        laSetPhase('leaving-la');
+        if (typeof laLifeStop === 'function') await laLifeStop();
+        const W = laWorld, L = W.station;
+        // (no train in the station yet: one is waiting on platform 1)
+        if (!laTrip.train) {
+          laTrip.train = laBuildTrain();
+          laTrip.walkRoot.add(laTrip.train.group);
+          laOnLayers(laTrip.train.group);
+          laTrainPlace(laTrip.train, W.line, L.stopS);
+        }
+        state.moodTitle = 'Going home';
+        state.speechBubble = 'Time to go home.';
+        await laWalk(L.fromPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));
+        await laBuyTicket(L.ticketMachine, L.platformY, 'the Valley');
+        laTrip.ticketMachine = { tm: L.ticketMachine, to: 'the Valley' };
+        await laWalk([...L.toPlatform, { x: L.waitSpot.x, z: L.waitSpot.z, y: L.platformY }]);
+        // the train is waiting; it leaves the way it came (back into the tunnel), its other cab leading
+        const side = laPlatformSide(laTrip.train, L.waitSpot);
+        laTrainLights(laTrip.train, -1);
+        await laDoors(side, true);
+        await laBoard(L.platformY, side);
+        await laDoors(side, false);
+        laSetPhase('riding-back');
+        laTrip.cam = 'ride';
+        laTrip.camSide = side;
+        let faded = false;
+        await laRun(W.line, L.stopS, -40, Math.max(9000, (L.stopS + 40) / LA_TRAIN_SPEED * 1000 * 1.35), 'go', (k, s) => {
+          if (!faded && s < 20) { faded = true; laFade(true, 'In the tunnel…'); }
+        });
+        if (!faded) await laFade(true, 'In the tunnel…');
+        laSetPhase('tunnel-back');
+        // the train leaves LA's world; LA is thrown away and home is drawn again
+        laTrip.walkRoot.remove(laTrip.train.group);
+        scene.remove(laTrip.walkRoot);
+        laSceneExit();
+        await laArriveHome();
+        return true;
+      } catch (e) {
+        console.warn('LA trip home', e);
+        laTripAbortHome(true);
+        return false;
+      } finally {
+        laTrip.busy = false;
+      }
+    }
+
+async function laArriveHome() {
+      const st = laHomeStation();
+      // (no home station after all, e.g. a different map: straight home without the train)
+      if (!st) { laTripAbortHome(true); return; }
+      laTrip.station = st;
+      const line = laHomeLine(st);
+      laTrip.homePath = line.path; laTrip.homeStopS = line.stopS;
+      laTrip.walkRoot = new THREE.Group();
+      laTrip.walkRoot.name = 'la-walk-home';
+      if (st.floors) laTrip.walkRoot.add(st.floors);
+      laTrip.walkRoot.add(laTrip.train.group);
+      scene.add(laTrip.walkRoot);
+      indoorTrip.site = { key: 'la-home-station', name: 'Station', group: laTrip.walkRoot, w: 6, d: 60, camDist: 10, cutFlat: 4, floorY: st.platformY };
+      indoorTrip.door = { x: st.entrance.x, z: st.entrance.z };
+      const path = line.path, from = path.len + 40;
+      laTrainLights(laTrip.train, -1);
+      laTrainPlace(laTrip.train, path, from);
+      laSeatFollow();
+      laTrip.camCur = null;
+      await laWait(1200);
+      laFade(false, '');
+      laSetPhase('arriving');
+      await laRun(path, from, line.stopS, Math.max(8000, (from - line.stopS) / LA_TRAIN_SPEED * 1000 * 1.6), 'stop');
+      const side = laPlatformSide(laTrip.train, st.waitSpot);
+      await laWait(400);
+      await laDoors(side, true);
+      laTrip.cam = null;
+      await laAlight(st.platformY, side);
+      await laDoors(side, false);
+      // He is home: what he bought comes with him
+      laUnpackBag();
+      // The train goes back into the tunnel while he walks off the platform
+      laTrainLights(laTrip.train, 1);
+      const leave = laRun(path, line.stopS, path.len + 40, 16000, 'go');
+      const back = st.ramp ? st.ramp.slice().reverse() : [];
+      const gy = getIslandGroundHeight(st.entrance.x, st.entrance.z);
+      await laWalk([...back.map((p, i) => ({ x: p.x, z: p.z, y: i === back.length - 1 ? gy + 0.2 : st.platformY })), { x: st.entrance.x, z: st.entrance.z, y: gy }]);
+      laFinishHome(st.entrance);
+      leave.then(() => laClearTrain());
+    }
+
+function laClearTrain() {
+      if (laTrip.train) { laDisposeTrain(laTrip.train); laTrip.train = null; }
+      if (laTrip.walkRoot && laTrip.walkRoot.parent) laTrip.walkRoot.parent.remove(laTrip.walkRoot);
+      laTrip.walkRoot = null;
+    }
+
+function laFinishHome(at) {
+      laTrip.seat = null;
+      laTrip.cam = null;
+      laRelease(at);
+      laSetPhase('home');
+      state.isBusy = false;
+      state.moodTitle = 'Back home';
+      state.moodEmoji = '🏡';
+      state.speechBubble = 'Home again.';
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+    }
+
+// Straight home at once: LA hidden and thrown away, the train gone, him at the home station's door.
+// (switched off mid-trip, an error, or a reload)
+function laTripAbortHome(quiet) {
+      laTrip.abort = true;
+      try { if (typeof laLifeStop === 'function') laLifeStop(); } catch (e) {}
+      try { laSceneExit(); } catch (e) {}
+      const st = laTrip.station || (laUnlocked() ? laHomeStation() : null);
+      laTrip.seat = null;
+      laTrip.cam = null;
+      laTrip.room = null;
+      laTrip.shot = null;
+      laFade(false, '');
+      laUnpackBag();
+      if (laTrip.train) { laDisposeTrain(laTrip.train); laTrip.train = null; }
+      if (laTrip.walkRoot && laTrip.walkRoot.parent) laTrip.walkRoot.parent.remove(laTrip.walkRoot);
+      laTrip.walkRoot = null;
+      if (indoorTrip.active && indoorTrip.site && /^la-/.test(indoorTrip.site.key)) laRelease(st ? st.entrance : null);
+      if (typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.laTicket) setCarriedObject(null, 0, { stow: true });
+      const was = laTrip.phase;
+      laSetPhase('home');
+      state.isBusy = false;
+      if (!quiet && was !== 'home') state.speechBubble = 'Back home.';
+    }
+
+// What he bought in LA: carried home and put with his other things
+function laUnpackBag() {
+      const L = laState();
+      const bag = L.bag.splice(0);
+      bag.forEach(it => {
+        try {
+          if (typeof laDeliverPurchase === 'function') laDeliverPurchase(it);
+          else if (Array.isArray(state.unstoredItems)) { state.toolInventory.push(it.name); state.unstoredItems.push(it.name); }
+        } catch (e) { console.warn('LA purchase home', e); }
+      });
+      if (bag.length && typeof savePersistentBrainState === 'function') savePersistentBrainState();
+    }
+
+// For tests and the owner's checks only: straight to LA Station's street door, no train (the LA world is
+// built, home hidden, his life in LA starts). laTripAbortHome() brings him back.
+function laTripTeleport() {
+      if (!laUnlocked() || laTrip.phase !== 'home' || laTrip.busy || !laHomeStation()) return false;
+      const W = laSceneEnter();
+      if (!W) return false;
+      laTrip.station = laHomeStation();
+      const st = W.station.street;
+      laTrip.walkRoot = new THREE.Group();
+      laTrip.walkRoot.name = 'la-walk-la';
+      laTrip.walkRoot.add(W.floors);
+      scene.add(laTrip.walkRoot);
+      state.botPos = { x: st.x, z: st.z };
+      state.botAltitudeY = st.y;
+      laTakeOver({ key: 'la-station', name: 'LA Station', group: laTrip.walkRoot, w: 20, d: 60, camDist: 12, cutFlat: 4, floorY: st.y }, null);
+      indoorTrip.pos.y = st.y;
+      laSetPhase('la');
+      state.isBusy = true;
+      state.moodTitle = 'In Los Angeles';
+      state.moodEmoji = '🌴';
+      state.speechBubble = 'Los Angeles! Where first?';
+      state.currentLocKey = 'custom'; state.customPlaceName = null;
+      laCamCut({ x: st.x - 8, y: st.y + 7, z: st.z + 10 }, { x: st.x, y: st.y + 1.2, z: st.z });
+      laKeloOnLayer();
+      if (typeof laLife === 'function') laLife();
+      return true;
+    }
+
+// The train on the home line (for crossing lights): null when it isn't there
+function laTrainOnLine() {
+      const t = laTrip.train;
+      if (!t || laTrip.inLA || !t.path || t.path !== laTrip.homePath) return null;
+      const p = laPathAt(t.path, t.s);
+      return { s: t.s, x: p.x, z: p.z, dir: laTrip.phase === 'riding-out' ? 1 : -1 };
+    }
+
+// --- Hooks into the game -----------------------------------------------------------------------------
+// The trip's camera on the train comes before the explore view; in LA the explore view knows LA's
+// ground; the Storehouse/Museum cutaway camera stays out of the trip
+function laInstallHooks() {
+      if (typeof exploreCameraUpdate === 'function') {
+        const orig = exploreCameraUpdate;
+        exploreCameraUpdate = function () {
+          if (laTrip.cam || laTrip.room || laTrip.shot) {
+            const now = performance.now(), dt = laTrip.camLast ? Math.min(0.2, (now - laTrip.camLast) / 1000) : 1 / 60;
+            laTrip.camLast = now;
+            if (laCamFrame(dt)) return true;
+          }
+          return orig.apply(this, arguments);
+        };
+      }
+      if (typeof basementCamClaims === 'function') {
+        const orig = basementCamClaims;
+        basementCamClaims = function () {
+          if (indoorTrip.active && indoorTrip.site && /^la-/.test(indoorTrip.site.key)) return false;
+          return orig.apply(this, arguments);
+        };
+      }
+      if (typeof exploreGroundAt === 'function') {
+        const orig = exploreGroundAt;
+        exploreGroundAt = function (x, z) {
+          if (laTrip.inLA && laWorld && laInLaArea(x, z)) return laWorld.ground(x, z);
+          return orig.apply(this, arguments);
+        };
+      }
+      if (typeof getIslandGroundHeight === 'function') {
+        const orig = getIslandGroundHeight;
+        getIslandGroundHeight = function (x, z) {
+          if (laTrip.inLA && laWorld && laInLaArea(x, z)) return laWorld.ground(x, z);
+          return orig.apply(this, arguments);
+        };
+      }
+      // A save made on the train or in LA: he is saved at the home station's door (his bag is unpacked
+      // when the save loads), so a reload always wakes him at home
+      if (typeof indoorTripSaveSpot === 'function') {
+        const orig = indoorTripSaveSpot;
+        indoorTripSaveSpot = function () {
+          if (laTrip.busy || laIsAway() || laTrip.inLA) {
+            const st = laTrip.station || (laUnlocked() ? laHomeStation() : null);
+            if (st && st.entrance) return { x: st.entrance.x, z: st.entrance.z };
+            return { x: -9.5, z: -4.6 };
+          }
+          return orig.apply(this, arguments);
+        };
+      }
+      // home-only news (discoveries, dreams, the farm) waits while he is away: no toasts about home in LA
+      if (typeof showToast === 'function') {
+        const orig = showToast;
+        showToast = function (msg) { if (laIsAway() && !laToastOk) { laToastHeld.push(msg); if (laToastHeld.length > 6) laToastHeld.shift(); return; } return orig.apply(this, arguments); };
+      }
+      // where he is, in the diary and the panels
+      if (typeof currentPlaceLabel === 'function') {
+        const orig = currentPlaceLabel;
+        currentPlaceLabel = function () {
+          if (laTrip.inLA) { const W = laWorld, at = typeof laLifeNow !== 'undefined' && W && W.places && W.places[laLifeNow.at]; return at ? `${at.name}, Los Angeles` : 'Los Angeles'; }
+          if (laIsAway()) return 'the train to LA';
+          return orig.apply(this, arguments);
+        };
+      }
+      if (typeof getAnalyticalGroundHeight === 'function') {
+        const orig = getAnalyticalGroundHeight;
+        getAnalyticalGroundHeight = function (x, z) {
+          if (laTrip.inLA && laWorld && laInLaArea(x, z)) return laWorld.ground(x, z);
+          return orig.apply(this, arguments);
+        };
+      }
+      // Home life waits while he is away
+      const pauseWhileAway = name => {
+        if (typeof window[name] !== 'function') return;
+        const orig = window[name];
+        // (async ones hand back a settled promise, since callers chain .then/.catch on them)
+        const isAsync = orig.constructor && orig.constructor.name === 'AsyncFunction';
+        window[name] = function () { if (laIsAway() || laTrip.busy) return isAsync ? Promise.resolve(undefined) : undefined; return orig.apply(this, arguments); };
+      };
+      ['farmSimulate', 'pcSyncAll', 'agendaTick', 'goalsTick', 'runAutonomousLifeTick', 'runFamiliarRoutineTick', 'plantCareJobNow', 'runFreeQueue',
+        'decideNextAction', 'directKeloToActivity', 'synthesizeUnboundedExperience', 'checkDeepWater', 'noticeNewPlaces', 'catchUpOnGrowth'].forEach(pauseWhileAway);
+      // (the deep-water watcher runs on its own timer: on the train or in LA there is no lake under him)
+      if (typeof waterDepthAt === 'function') {
+        const orig = waterDepthAt;
+        waterDepthAt = function () { if (laIsAway() || (laTrip.busy && indoorTrip.active)) return -1; return orig.apply(this, arguments); };
+      }
+      // and nothing else counts him free while the trip has him
+      setInterval(() => { if (laTrip.busy || laIsAway()) state.isBusy = true; }, 400);
+      // the home routines that usually refresh the activity card are paused while he is away: keep it in step
+      // with what he is doing (only when it shows something else)
+      setInterval(() => {
+        if (!(laTrip.busy || laIsAway()) || typeof renderAllUI !== 'function') return;
+        const t = document.getElementById('bubbleMoodTitle'), sp = document.getElementById('bubbleSpeech');
+        const want = typeof stripCoords === 'function' ? stripCoords(state.moodTitle || '') : (state.moodTitle || '');
+        if ((t && t.textContent !== want) || (sp && state.speechBubble && !sp.textContent.includes(String(state.speechBubble).slice(0, 24)))) try { renderAllUI(); } catch (e) {}
+      }, 1000);
+      // LA's moving things (the wheel, the coaster, the crowds...) move in the frame that draws them
+      if (typeof keloEveryFrame === 'function') {
+        let last = 0;
+        keloEveryFrame(now => {
+          const dt = last ? Math.min(0.25, (now - last) / 1000) : 1 / 60;
+          last = now;
+          if (!laTrip.inLA || !laWorld || !laWorld.ticks) return;
+          for (const f of laWorld.ticks) { try { f(now / 1000, dt); } catch (e) { if (!f.failed) { f.failed = true; console.warn('LA tick', e); } } }
+        });
+      }
+      // keep him on the LA layer as things are added to him (a carried thing, a new skin)
+      setInterval(() => { if (laTrip.inLA) laKeloOnLayer(); }, 500);
+    }
+
+window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+      try { laState(); laInstallHooks(); } catch (e) { console.warn('LA hooks', e); }
+      // A save from partway through a trip: he is at the home station's door and what he bought is home
+      try { if (laState().bag.length) laUnpackBag(); } catch (e) {}
+      // (a save from a build without the rule above, or a crash: never leave him out in the LA area)
+      try {
+        if (state.botPos && state.botPos.x > LA_ORIGIN.x - 2000) {
+          const st = laUnlocked() ? laHomeStation() : null, at = st && st.entrance ? st.entrance : { x: -9.5, z: -4.6 };
+          state.botPos = { x: at.x, z: at.z }; state.targetPos = { ...state.botPos };
+        }
+      } catch (e) {}
+    }, 0));

@@ -1,0 +1,378 @@
+// Kelo-bot-1 — js/lamap.js
+// The LA world, built when he arrives (laSceneEnter, js/latrip.js) and thrown away when he leaves.
+// Laid out from the owner's sheet C-102 (docs/design/la/la-whole-map-C102-FINAL.jpg on design/map-plan):
+// a sheet point (px, py) in its 2000 x 1493 picture is LA-local (x, z) = ((px - 1000) * LA_K, (py - 746) * LA_K),
+// north up the sheet is -z. LA_K is the sheet's own scale bar (real size): about 832 x 621 units (520 x 388 m).
+// LA-local is offset by LA_ORIGIN (js/latrip.js) in the world.
+//
+// laBuildWorld() returns { group, floors, ground(x, z), bounds, station, line, ... }:
+//   floors   invisible walkable surfaces (platforms, hall floors, shop floors) for his feet
+//   station  { platformY, stopS, waitSpot, ticketMachine, toPlaza, fromPlaza } (world points)
+//   line     the LA line's path (world), from inside the tunnel to past the platforms
+
+const LA_K = 0.416;                       // C-102's scale bar: 100 m = 385 px; 1.6 units per metre (as at home)
+const LA_RAIL_Y = -1.46;                 // rail top in the station (the tracks run in a shallow cutting)
+const LA_PLATFORM_Y = LA_RAIL_Y + 1.76;  // = 0.3, a step up from the street
+const LA_PORTAL_RAIL_Y = -7.2;           // rail top at the tunnel mouth
+const LA_SEA_Y = -0.7;
+
+// Sheet pixels -> LA-local / world
+function laSheet(px, py) { return { x: (px - 1000) * LA_K, z: (py - 746) * LA_K }; }
+function laW(lx, lz, y = 0) { return { x: LA_ORIGIN.x + lx, y, z: LA_ORIGIN.z + lz }; }
+function laWS(px, py, y = 0) { const p = laSheet(px, py); return laW(p.x, p.z, y); }
+
+// Where things are, in sheet pixels (C-102)
+const LA_PLAN = {
+  shore: 270, sandEnd: 345,                       // the waterline and the top of the beach (px x)
+  hillsFoot: 160,                                 // the hills rise north of here (px y), behind the shops
+  station: { trackA: 1775, trackB: 1858, platformW: [1742, 1762], island: [1790, 1843], y0: 880, y1: 1168, hall: [1668, 1738, 1000, 1110] },
+  portal: { px: 1882, py: 1430 }
+};
+
+// --- Ground -----------------------------------------------------------------------------------------
+// LA-local ground height: the beach falls to the sea in the west, the hills rise in the north, the
+// rail cutting drops to the tunnel in the south-east; everything else is level street.
+function laGroundLocal(x, z) {
+      const s = laSheet(0, 0), px = x / LA_K + 1000, py = z / LA_K + 746;
+      let y = 0;
+      // beach and sea
+      if (px < LA_PLAN.sandEnd) {
+        const k = (LA_PLAN.sandEnd - px) / (LA_PLAN.sandEnd - LA_PLAN.shore);
+        y = k <= 1 ? -1.1 * k * k * 0.6 - 0.04 * k : -0.7 - (px < LA_PLAN.shore ? (LA_PLAN.shore - px) * LA_K * 0.12 : 0);
+      }
+      // the hills (north)
+      if (py < LA_PLAN.hillsFoot) {
+        const d = (LA_PLAN.hillsFoot - py) * LA_K;
+        y += Math.min(30, d * 0.75 + Math.max(0, d - 12) * 0.3) * (0.85 + 0.15 * Math.sin(px * 0.012) * Math.cos(py * 0.02));
+      }
+      // the rail cutting
+      const c = laCuttingAt(px, py);
+      if (c !== null) y = Math.min(y, c);
+      return y;
+    }
+function laGroundWorld(x, z) { return laGroundLocal(x - LA_ORIGIN.x, z - LA_ORIGIN.z); }
+
+// The cutting the line runs in: its floor height at a sheet point, or null outside it
+function laCuttingAt(px, py) {
+      const P = LA_PLAN.station, half = 8.6;   // half-width in px
+      if (py < P.y0 - 40 || py > LA_PLAN.portal.py + 260) return null;
+      const cx = laTrackCx(py);
+      if (Math.abs(px - cx) > half + (py > P.y0 ? 0 : 0)) {
+        // the second track in the station has its own trench
+        if (!(py >= P.y0 && py <= P.y1 + 30 && Math.abs(px - P.trackB) <= half)) return null;
+      }
+      return laRailYAt(py) - 0.5;
+    }
+// The middle of the track (px x) at a sheet py: straight through the station, then curving south-east
+// to the portal
+function laTrackCx(py) {
+      const P = LA_PLAN.station, A = P.trackA, por = LA_PLAN.portal;
+      if (py <= P.y1 + 20) return A;
+      const k = Math.min(1, (py - (P.y1 + 20)) / (por.py - (P.y1 + 20)));
+      return A + (por.px - A) * (k * k * (3 - 2 * k));
+    }
+function laRailYAt(py) {
+      const P = LA_PLAN.station, por = LA_PLAN.portal;
+      if (py <= P.y1 + 25) return LA_RAIL_Y;
+      const k = Math.min(1, (py - (P.y1 + 25)) / (por.py - (P.y1 + 25)));
+      return LA_RAIL_Y + (LA_PORTAL_RAIL_Y - LA_RAIL_Y) * (k * k * (3 - 2 * k));
+    }
+
+// --- Materials (shared, built once) ---------------------------------------------------------------------
+let laMats = null;
+function laMaterials() {
+      if (laMats) return laMats;
+      const std = (color, rough = 0.85, metal = 0.02, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
+      laMats = {
+        asphalt: std(0x3a3d42, 0.95), sidewalk: std(0xffffff, 0.9), curb: std(0xa9a49a, 0.85), concrete: std(0xbdb8ae, 0.9), concreteDark: std(0x8f8a82, 0.9), roof: std(0xb4b3ae, 0.95),
+        grass: std(0x6f9a46, 1), sand: std(0xe4cf9b, 1), sea: new THREE.MeshStandardMaterial({ color: 0x2f7fa8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.88 }),
+        hill: std(0x9a9a5e, 1), hillDry: std(0xb0a46e, 1), paint: std(0xf3f4f6, 0.6), yellow: std(0xf2c230, 0.6), ballast: std(0x77726a, 1), sleeper: std(0x5b5650, 0.9),
+        rail: std(0x8e9196, 0.35, 0.85), dark: std(0x0b0c0e, 1), glass: new THREE.MeshStandardMaterial({ color: 0x7fa6c2, roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.45, depthWrite: false }),
+        steel: std(0x5f6670, 0.4, 0.7), boardwalk: std(0x9c7a55, 0.85), white: std(0xf1f2f4, 0.6), canopy: std(0x2f3d4c, 0.55, 0.4), brick: std(0xa65f45, 0.9), stucco: std(0xefe2cc, 0.9),
+        proxy: new THREE.MeshBasicMaterial({ visible: false })
+      };
+      laPbrMaterials(laMats);
+      return laMats;
+    }
+
+// Real surfaces (CC0 Poly Haven sets in assets/textures/cc0, see CREDITS.md): colour, normal and roughness
+// maps on the shared LA materials, tiled by world size (laMergeStatic writes world-scale UVs for any
+// material with userData.laTile). Loaded once, only when LA is first built; the plain colours stand in
+// until they arrive and on the low graphics level.
+const LA_PBR = {
+  asphalt: ['asphalt_02', 9], sidewalk: ['gravel_embedded_concrete', 2.5], concrete: ['concrete_wall_003', 6], concreteDark: ['concrete_wall_003', 6], roof: ['gravel_embedded_concrete', 3],
+  stucco: ['beige_wall_001', 5], boardwalk: ['wood_table_worn', 2.5], brick: ['red_brick', 3]
+};
+const laPbrCache = {};
+function laPbrMaterials(M) {
+      const low = typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
+      Object.entries(LA_PBR).forEach(([k, [set, tile]]) => {
+        const mat = M[k];
+        if (!mat) return;
+        mat.userData.laTile = tile;
+        if (low) return;
+        const load = (kind, color) => {
+          const key = set + '_' + kind;
+          if (!laPbrCache[key]) {
+            const t = new THREE.TextureLoader().load(`assets/textures/cc0/${set}_${kind}_1k.webp`, () => { mat.needsUpdate = true; });
+            t.wrapS = t.wrapT = THREE.RepeatWrapping;
+            t.anisotropy = 4;
+            if (color && typeof keloPictureTexture === 'function') keloPictureTexture(t);
+            else t.colorSpace = THREE.NoColorSpace;
+            laPbrCache[key] = t;
+          }
+          return laPbrCache[key];
+        };
+        mat.map = load('diff', true);
+        mat.normalMap = load('nor_gl', false);
+        mat.roughnessMap = load('rough', false);
+        // (the old flat colour becomes a tint, a little lighter so the photo's own colour shows)
+        mat.color.lerp(new THREE.Color(0xffffff), 0.55);
+        mat.needsUpdate = true;
+      });
+    }
+
+// --- The world ----------------------------------------------------------------------------------------
+function laBuildWorld() {
+      const M = laMaterials();
+      const group = new THREE.Group();
+      group.name = 'la-world';
+      group.position.set(LA_ORIGIN.x, 0, LA_ORIGIN.z);
+      const floors = new THREE.Group();
+      floors.name = 'la-floors';
+      floors.position.copy(group.position);
+      const W = { group, floors, parts: {}, ground: laGroundWorld, lights: [], ticks: [] };
+      const ext = { minX: laSheet(0, 0).x, maxX: laSheet(2000, 0).x, minZ: laSheet(0, 0).z, maxZ: laSheet(0, 1493).z };
+      W.bounds = { minX: LA_ORIGIN.x + ext.minX, maxX: LA_ORIGIN.x + ext.maxX, minZ: LA_ORIGIN.z + ext.minZ, maxZ: LA_ORIGIN.z + ext.maxZ };
+      laBuildGround(W, ext);
+      laBuildStation(W);
+      // more of LA (js/lacity.js and the rest), each in its own function
+      W.buildTimes = {};
+      (typeof LA_BUILDERS !== 'undefined' ? LA_BUILDERS : []).forEach(fn => {
+        const t0 = performance.now();
+        try { fn(W); } catch (e) { console.warn('LA build', fn.name, e); }
+        W.buildTimes[fn.name] = Math.round(performance.now() - t0);
+      });
+      if (typeof laFinishInteriors === 'function') try { laFinishInteriors(W); } catch (e) { console.warn('LA interiors', e); }
+      // whatever no detailed builder has done yet stands as a plain massing
+      if (typeof laBuildMassings === 'function') try { laBuildMassings(W); } catch (e) { console.warn('LA massings', e); }
+      // lamps, string lights and windows glow after dark (his clock: js/worldclock.js)
+      let nextNight = 0;
+      W.ticks.push(t => {
+        if (t < nextNight) return;
+        nextNight = t + 1;
+        const h = typeof worldNow === 'function' ? worldNow().hour : 12;
+        const night = h < 6 || h > 20 ? 1 : h < 7.5 ? (7.5 - h) / 1.5 : h > 18.5 ? (h - 18.5) / 1.5 : 0;
+        (W.nightMats || []).forEach(n => { n.mat[n.prop || 'emissiveIntensity'] = n.on * night + (n.day || 0) * (1 - night); });
+      });
+      return W;
+    }
+
+function laWorldDispose(W) {
+      if (W.group.parent) W.group.parent.remove(W.group);
+      if (W.floors.parent) W.floors.parent.remove(W.floors);
+      const shared = new Set(Object.values(laMaterials()).concat(Object.values(laTrainMaterials())));
+      const drop = o => {
+        // (crowd people share their meshes and materials, but each clone has its own skeleton: its bone texture goes)
+        if (o.userData && o.userData.laShared) { o.traverse(c => { if (c.isSkinnedMesh && c.skeleton) c.skeleton.dispose(); }); return; }
+        if (o.geometry) o.geometry.dispose();
+        const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+        mats.forEach(m => { if (!shared.has(m)) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); } });
+        o.children.forEach(drop);
+      };
+      [W.group, W.floors].forEach(drop);
+      if (typeof laMatCanon !== 'undefined') laMatCanon.clear();
+      if (typeof W.dispose === 'function') try { W.dispose(); } catch (e) {}
+    }
+
+// The ground: one height-field mesh over the whole map (vertex colours: street grey, sand, hill grass),
+// and the sea
+function laBuildGround(W, ext) {
+      const M = laMaterials();
+      const sx = ext.maxX - ext.minX, sz = ext.maxZ - ext.minZ;
+      const nx = 210, nz = 160;
+      const geo = new THREE.PlaneGeometry(sx + 120, sz + 120, nx, nz).rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+      const cx = (ext.minX + ext.maxX) / 2, cz = (ext.minZ + ext.maxZ) / 2;
+      const c = new THREE.Color();
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i) + cx, z = pos.getZ(i) + cz;
+        const y = laGroundLocal(x, z);
+        pos.setXYZ(i, x, y, z);
+        const px = x / LA_K + 1000, py = z / LA_K + 746;
+        if (py < LA_PLAN.hillsFoot && y > 0.4) c.setHex(y > 8 ? 0xa59c63 : 0x8a9a52);
+        else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.05 ? 0xc9b47f : 0xe4cf9b);
+        else if (laCuttingAt(px, py) !== null) c.setHex(0x77726a);
+        else c.setHex(0x8f8b84);
+        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.computeVertexNormals();
+      const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
+      ground.receiveShadow = true;
+      ground.name = 'la-ground';
+      W.group.add(ground);
+      // the Pacific
+      const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, sz + 600).rotateX(-Math.PI / 2), M.sea);
+      sea.position.set(laSheet(LA_PLAN.shore, 0).x - 440, LA_SEA_Y, cz);
+      sea.receiveShadow = true;
+      sea.name = 'la-sea';
+      W.group.add(sea);
+      W.parts.sea = sea;
+    }
+
+// --- LA Station (C-104): the line in its cutting from the tunnel portal, two platform tracks, the
+// side platform by the transit hall and the island platform; the hall opens west onto the street -----
+function laBuildStation(W) {
+      const M = laMaterials(), TM = laTrainMaterials(), P = LA_PLAN.station, g = new THREE.Group();
+      g.name = 'la-station';
+      const F = W.floors;
+      const S = (px, py) => laSheet(px, py);
+      const y0 = S(0, P.y0).z, y1 = S(0, P.y1).z, len = y1 - y0, cz = (y0 + y1) / 2;
+      const ax = S(P.trackA, 0).x, bx = S(P.trackB, 0).x;
+      // The line: from inside the tunnel (south-east) up the cutting into the station, and on north
+      const linePx = [];
+      for (let py = LA_PLAN.portal.py + 220; py >= P.y0 - 40; py -= 6) linePx.push([laTrackCx(py), py]);
+      const lineLocal = linePx.map(([px, py]) => ({ ...S(px, py), y: laRailYAt(py) }));
+      const lineWorld = lineLocal.map(p => laW(p.x, p.z, p.y));
+      W.line = laMakePath(lineWorld);
+      // the line's track (ballast, sleepers, rails), and track B through the station
+      const lay = (pts, mats) => {
+        const path = laMakePath(pts);
+        for (let s = 0; s < path.len; s += 1.0) {
+          const p = laPathAt(path, s);
+          laBox(g, 0.4, 0.16, 4.0, M.sleeper, p.x, p.y - 0.22, p.z, { ry: p.yaw + Math.PI / 2, shadow: false });
+        }
+        for (let i = 1; i < path.pts.length; i++) {
+          const a = path.pts[i - 1], b = path.pts[i], l = Math.hypot(b.x - a.x, b.z - a.z) + 0.05, yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
+          const my = (a.y + b.y) / 2, pitch = Math.atan2(b.y - a.y, l);
+          laBox(g, l, 0.3, 4.6, M.ballast, (a.x + b.x) / 2, my - 0.45, (a.z + b.z) / 2, { ry: yaw, rz: pitch, shadow: false });
+          [-1, 1].forEach(sd => {
+            const ox = Math.sin(yaw) * sd * 1.15, oz = Math.cos(yaw) * sd * 1.15;
+            const r = laBox(g, l, 0.16, 0.12, M.rail, (a.x + b.x) / 2 + ox, my - 0.08, (a.z + b.z) / 2 + oz, { ry: yaw, shadow: false });
+            r.rotation.set(0, yaw, pitch);
+          });
+        }
+      };
+      lay(lineLocal);
+      lay([{ x: bx, z: y0 - 6, y: LA_RAIL_Y }, { x: bx, z: y1 + 4, y: LA_RAIL_Y }]);
+      // the cutting's walls along the line to the portal, and the portal headwall
+      for (let i = 1; i < lineLocal.length; i++) {
+        const a = lineLocal[i - 1], b = lineLocal[i];
+        if (b.z > y1 + 2 || a.z > y1 + 2) {
+          const l = Math.hypot(b.x - a.x, b.z - a.z) + 0.1, yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
+          const top = 0.4, bot = Math.min(a.y, b.y) - 0.6, h = top - bot;
+          [-1, 1].forEach(sd => {
+            const ox = Math.sin(yaw) * sd * (8.6 * LA_K + 0.1) * 1, oz = Math.cos(yaw) * sd * (8.6 * LA_K + 0.1);
+            laBox(g, l, h, 0.4, M.concreteDark, (a.x + b.x) / 2 + ox, bot + h / 2, (a.z + b.z) / 2 + oz, { ry: yaw });
+          });
+        }
+      }
+      const por = S(LA_PLAN.portal.px, LA_PLAN.portal.py), porY = LA_PORTAL_RAIL_Y;
+      const head = new THREE.Group();
+      head.position.set(por.x, 0, por.z);
+      const dirA = laPathAt(laMakePath(lineLocal), 0), dirYaw = dirA.yaw;
+      head.rotation.y = dirYaw + Math.PI / 2;
+      laBox(head, 14, 0.6 - porY + 2.2, 1.6, M.concreteDark, 0, (porY + 2.8) / 2, 0);
+      laBox(head, 6.2, 6.2, 1.8, M.dark, 0, porY + 3.1, 0.05, { shadow: false });
+      laBox(head, 15, 0.5, 2.2, M.concrete, 0, 3.0, 0);
+      const tsign = new THREE.Mesh(new THREE.PlaneGeometry(6, 0.8), new THREE.MeshBasicMaterial({ map: laSignTexture('VALLEY TUNNEL', { bg: '#334155' }) }));
+      tsign.position.set(0, 1.6, -0.82);
+      tsign.rotation.y = Math.PI;
+      head.add(tsign);
+      g.add(head);
+      // a dark box running back as the tunnel itself, so the train vanishes into darkness
+      const tun = laMakePath(lineLocal.filter(p => p.z >= por.z - 1));
+      if (tun.len > 2) {
+        const a = tun.pts[0], b = tun.pts[tun.pts.length - 1], l = Math.hypot(b.x - a.x, b.z - a.z), yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
+        laBox(g, l + 2, 7.2, 7.4, M.dark, (a.x + b.x) / 2, porY + 3.4, (a.z + b.z) / 2, { ry: yaw, shadow: false });
+      }
+      // Platforms: the side platform by the hall (west of track A) and the island between A and B
+      const PY = LA_PLATFORM_Y, base = LA_RAIL_Y - 0.5;
+      const plat = (x0, x1) => {
+        const w = x1 - x0, x = (x0 + x1) / 2;
+        laBox(g, w, PY - base, len, M.concrete, x, (PY + base) / 2, cz);
+        const f = laBox(F, w, 0.1, len, M.proxy, x, PY - 0.05, cz, { shadow: false });
+        return { x0, x1, x };
+      };
+      const side = plat(S(P.platformW[0], 0).x, ax - LA_CAR.w / 2 - 0.12);
+      const island = plat(ax + LA_CAR.w / 2 + 0.12, bx - LA_CAR.w / 2 - 0.12);
+      // yellow edge lines and tactile strips
+      [[side.x1 - 0.35], [island.x0 + 0.35], [island.x1 - 0.35]].forEach(([x]) => laBox(g, 0.3, 0.02, len, M.yellow, x, PY + 0.01, cz, { shadow: false }));
+      // canopies over both platforms, on steel columns
+      [side, island].forEach((p, k) => {
+        const w = p.x1 - p.x0 + 1.4;
+        laBox(g, w, 0.25, len - 4, M.canopy, p.x, PY + 5.4, cz);
+        laBox(g, w - 0.8, 0.06, len - 6, M.white, p.x, PY + 5.25, cz, { shadow: false });
+        for (let z = y0 + 5; z < y1 - 3; z += 9) laCyl(g, 0.16, 0.16, 5.3, M.steel, p.x + (k ? 0 : -0.6), PY + 2.65, z, 10);
+        // benches
+        for (let z = y0 + 9.5; z < y1 - 6; z += 18) { laBox(g, 0.6, 0.08, 2.4, M.steel, p.x - 0.4 + (k ? 0.4 : 0), PY + 0.69, z); laBox(g, 0.5, 0.65, 0.12, M.steel, p.x - 0.4 + (k ? 0.4 : 0), PY + 0.33, z); }
+      });
+      // station signs on the canopy columns
+      [side.x, island.x].forEach((x, k) => [cz - 10, cz + 10].forEach(z => {
+        const s = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.7), new THREE.MeshBasicMaterial({ map: laSignTexture('LA STATION', { bg: '#1e3a5f' }), side: THREE.DoubleSide }));
+        s.position.set(x + (k ? 0 : -0.6), PY + 3.6, z);
+        s.rotation.y = Math.PI / 2;
+        g.add(s);
+      }));
+      // The transit hall: a glass-fronted hall west of the side platform, its floor level with it
+      const hx0 = S(P.hall[0], 0).x, hx1 = side.x0, hz0 = S(0, P.hall[2]).z, hz1 = S(0, P.hall[3]).z;
+      const hw = hx1 - hx0, hd = hz1 - hz0, hcx = (hx0 + hx1) / 2, hcz = (hz0 + hz1) / 2, HH = 7.5;
+      laBox(g, hw, PY + 0.3, hd, M.concrete, hcx, (PY - 0.3) / 2, hcz);
+      laBox(F, hw, 0.1, hd, M.proxy, hcx, PY - 0.05, hcz, { shadow: false });
+      laBox(g, hw + 1, 0.5, hd + 1, M.canopy, hcx, PY + HH, hcz);
+      // its walls: glass with steel mullions, a doorway west (to the street) and east (to the platform)
+      const doorW = 4.2;
+      [hz0, hz1].forEach(z => {
+        laBox(g, hw, HH, 0.25, M.stucco, hcx, PY + HH / 2, z);
+      });
+      [hx0, hx1].forEach((x, k) => {
+        const segs = [[hz0, hcz - doorW / 2], [hcz + doorW / 2, hz1]];
+        segs.forEach(([a, b]) => {
+          laBox(g, 0.2, HH, b - a, M.glass, x, PY + HH / 2, (a + b) / 2, { shadow: false });
+          for (let z = a; z <= b + 0.01; z += 2.2) laBox(g, 0.28, HH, 0.16, M.steel, x, PY + HH / 2, Math.min(b, z));
+        });
+        laBox(g, 0.3, HH - 3.6, doorW, M.steel, x, PY + 3.6 + (HH - 3.6) / 2, hcz);
+      });
+      // the hall's sign over the west door
+      const hs = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.3), new THREE.MeshBasicMaterial({ map: laSignTexture('LA STATION', { bg: '#0f172a', fg: '#f8fafc', font: 'bold 76px Inter, Arial, sans-serif' }) }));
+      hs.position.set(hx0 - 0.2, PY + HH - 1.2, hcz);
+      hs.rotation.y = -Math.PI / 2;
+      g.add(hs);
+      // steps down from the hall's west door to the street
+      for (let i = 0; i < 2; i++) laBox(g, 1.2, 0.15, doorW + 2, M.concrete, hx0 - 0.6 - i * 1.2, PY - 0.15 * (i + 1) + 0.075, hcz);
+      laBox(F, 2.6, 0.1, doorW + 2, M.proxy, hx0 - 1.2, PY / 2 - 0.05, hcz, { shadow: false, rz: 0 });
+      // the ticket machines and departure board inside the hall
+      const tm = { x: hcx + 1.5, y: PY, z: hz0 + 1.2, rotY: 0 };
+      laBuildTicketMachine(g, tm);
+      laBuildTicketMachine(g, { x: hcx - 1.5, y: PY, z: hz0 + 1.2, rotY: 0 });
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.4), new THREE.MeshBasicMaterial({ map: laSignTexture('VALLEY  ·  PLATFORM 1  ·  ON TIME', { bg: '#0a0a0a', fg: '#ffb020', w: 1024, h: 192, font: 'bold 64px Inter, Arial, sans-serif' }) }));
+      board.position.set(hcx, PY + 4.6, hz1 - 0.2);
+      board.rotation.y = Math.PI;
+      g.add(board);
+      laMergeStatic(g);
+      W.group.add(g);
+      // What the trip needs (world points)
+      const tmW = laW(tm.x, tm.z, PY);
+      const ticketMachine = { x: tmW.x, y: PY, z: tmW.z, rotY: 0, stand: { x: tmW.x, z: tmW.z + 0.85, faceY: Math.PI }, screen: { x: tmW.x, y: PY + 1.5, z: tmW.z + 0.34 }, slot: { x: tmW.x + 0.18, y: PY + 1.08, z: tmW.z + 0.36 } };
+      const stopZ = cz;
+      let stopS = 0, bd = Infinity;
+      for (let s = 0; s <= W.line.len; s += 0.5) { const p = laPathAt(W.line, s); const d = Math.abs(p.z - (LA_ORIGIN.z + stopZ)) + Math.abs(p.x - (LA_ORIGIN.x + ax)) * 0.2; if (d < bd) { bd = d; stopS = s; } }
+      const T = 2 * LA_CAR.len + LA_CAR.gap;
+      const waitL = { x: side.x1 - 1.6, z: cz };
+      const street = laW(hx0 - 3.0, hcz, 0.15);
+      W.station = {
+        platformY: PY, stopS: stopS + T / 2,
+        waitSpot: laW(waitL.x, waitL.z, PY),
+        ticketMachine,
+        hallDoorEast: laW(hx1 + 0.2, hcz, PY), hallDoorWest: laW(hx0 - 0.1, hcz, PY), street,
+        // from getting off the train to the street outside, and back
+        toPlaza: [laW(side.x1 - 2.2, hcz + 6, PY), laW(hx1 + 1.0, hcz, PY), laW(hcx, hcz, PY), laW(hx0 + 0.6, hcz, PY), laW(hx0 - 0.4, hcz, PY), laW(hx0 - 2.2, hcz, 0.15), street],
+        fromPlaza: [laW(hx0 - 2.2, hcz, 0.15), laW(hx0 - 0.4, hcz, PY), laW(hcx, hcz + 2, PY)],
+        toPlatform: [laW(hcx, hcz, PY), laW(hx1 - 0.6, hcz, PY), laW(hx1 + 1.2, hcz, PY)],
+        hall: { x0: hx0, x1: hx1, z0: hz0, z1: hz1 }
+      };
+    }
+
+// More of LA registers its builders here (each gets the world W while it is built)
+const LA_BUILDERS = [];

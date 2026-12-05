@@ -223,7 +223,10 @@ function parseChatActionRequest(message) {
           reply: 'I will go check on my plants and farm chores!',
           run: () => {
             if (typeof plantCareJobNow === 'function') { const j = plantCareJobNow(); if (j) return j(); }
-            if (typeof farm2DoChore === 'function') return farm2DoChore();
+            const t = typeof farm2YearTask === 'function' ? farm2YearTask() : null;
+            const c = typeof farm2NextChore === 'function' ? farm2NextChore() : null;
+            if (t && c && typeof farm2DoChore === 'function') return farm2DoChore(t, c);
+            if (typeof farm2StartGoal === 'function') return farm2StartGoal('Asked in Chat');
             return false;
           }
         };

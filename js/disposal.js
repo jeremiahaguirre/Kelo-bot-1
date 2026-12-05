@@ -225,9 +225,10 @@ function disposeUnwanted() {
 
 function disposalChance() {
       if (!unwantedItem()) return 0;
-      // A cluttered Storehouse makes him keener to clear out
-      const crowded = typeof shelfSlots !== 'undefined' && typeof storedItems === 'function' && storedItems().length > shelfSlots.length * 0.8;
-      return crowded ? 0.15 : 0.06;
+      // A cluttered Storehouse or crowded inventory makes him keener to clear out
+      const crowded = (typeof keloInventoryCrowded === 'function' && keloInventoryCrowded())
+        || (typeof shelfSlots !== 'undefined' && typeof storedItems === 'function' && storedItems().length > shelfSlots.length * 0.8);
+      return crowded ? 0.35 : 0.06;
     }
 
 function disposalSummaryForAI() {

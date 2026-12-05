@@ -1836,11 +1836,13 @@ function shopMakerChance() {
       const s = makerState();
       if (makerJob) return 0;
       const hasMade = ownedItemNames().some(n => makerIsHisOwn(n) && (usableFor(n, 'sit') || usableFor(n, 'store') || usableFor(n, 'hold flowers')));
-      return (hasMade ? 0.06 : 0) + (s.makerOrders.some(o => o.status !== 'done') ? 0 : 0.015);
+      const capped = (typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) || (typeof keloRequestsCapped === 'function' && keloRequestsCapped());
+      return (hasMade ? 0.06 : 0) + (capped || s.makerOrders.some(o => o.status !== 'done') ? 0 : 0.015);
     }
 
 function shopMakerOnMyOwn() {
       if (Math.random() < 0.7) { const r = makerUseSomething(); if (r) return r; }
+      if ((typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) || (typeof keloRequestsCapped === 'function' && keloRequestsCapped())) return false;
       if (makerState().makerOrders.some(o => o.status !== 'done')) return false;
       return makerIdeaFromInternet(null, 'An Idea From NetNode');
     }

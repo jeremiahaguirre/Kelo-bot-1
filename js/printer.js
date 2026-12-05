@@ -821,6 +821,7 @@ function printChance() {
       const p = printerState();
       if (!printerName() || printJob) return 0;
       if (!p.setUp) return 0.2;
+      if ((typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) || (typeof keloRequestsCapped === 'function' && keloRequestsCapped())) return 0;
       if (!state.knowHow.printer) return 0.06;
       if (totalFilament() <= 0) return filamentRequested() ? 0 : 0.05;
       return 0.09;
@@ -829,6 +830,7 @@ function printChance() {
 function printOnMyOwn() {
       const p = printerState();
       if (!p.setUp) return setUpPrinter();
+      if ((typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) || (typeof keloRequestsCapped === 'function' && keloRequestsCapped())) return false;
       pruneSpools();
       if (totalFilament() <= 0) return requestFilament('I want to print something, but I don\'t have any filament.');
       return printSomething(null, 'Felt Like Printing');

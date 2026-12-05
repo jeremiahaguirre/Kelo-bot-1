@@ -1,0 +1,122 @@
+'use strict';
+
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { createGameContext, runInCtx, getState } = require('./harness');
+
+describe('inventory-cap: soft caps, log bounds, and O(1) storehouse cache', () => {
+  function setup() {
+    const ctx = createGameContext([
+      'js/sitedata.js',
+      'js/agent.js',
+      'js/itemuse.js',
+      'js/disposal.js',
+      'js/shopkeeping.js',
+      'js/machines.js',
+      'js/shopmaker.js',
+      'js/printer.js',
+      'js/coderequests.js',
+      'js/workshoplist.js',
+      'js/storehouse.js'
+    ]);
+    runInCtx(ctx, `
+      var WORKSHOP_MACHINES = {
+        cnc: { key: 'cnc', name: 'Haas CNC Mill', short: 'CNC', plan: true }
+      };
+      var QUARRY_PRICE = { aggregate: 22, gravel: 18, fines: 14 };
+      function quarryState() { return { stock: { aggregate: 0, gravel: 0, fines: 0 }, sold: 0, earnings: 0 }; }
+      function savePersistentBrainState() {}
+      function renderAllUI() {}
+      function showToast() {}
+      function makerShowCastings() {}
+      function currentPlaceLabel() { return 'Valley'; }
+      function needsVitalsText() { return ''; }
+      function postMail() { return null; }
+      function renderWorkshopBrain() {}
+    `);
+    return ctx;
+  }
+
+  it('defines KELO_INVENTORY_SOFT_CAP = 42 and KELO_OPEN_REQUESTS_CAP = 6', () => {
+    const ctx = setup();
+    assert.equal(runInCtx(ctx, `KELO_INVENTORY_SOFT_CAP`), 42);
+    assert.equal(runInCtx(ctx, `KELO_OPEN_REQUESTS_CAP`), 6);
+  });
+
+  it('throttles autonomous generation/requests when belongings >= 42 and boosts disposal/shop chances', () => {
+    const ctx = setup();
+    const state = getState(ctx);
+    state.belongings = Array.from({ length: 42 }, (_, i) => ({ name: `Item ${i}`, category: i === 0 ? 'junk' : 'other' }));
+    state.inventedCreations = [{ id: 'c1', title: 'Copper Owl', parts: [{ shape: 'box' }] }];
+    state.printer = { setUp: true, spools: [{ material: 'PLA', grams: 500 }], prints: 1, fails: 0, skill: 10, lessons: {} };
+    state.toolInventory = ['Bambu 3D Printer'];
+    state.knowHow.printer = true;
+
+    assert.equal(runInCtx(ctx, `keloInventoryCrowded()`), true);
+    assert.equal(runInCtx(ctx, `printChance()`), 0);
+    assert.equal(runInCtx(ctx, `printOnMyOwn()`), false);
+    assert.equal(runInCtx(ctx, `codeWishChance()`), 0);
+    assert.equal(runInCtx(ctx, `wishForCode()`), false);
+    assert.equal(runInCtx(ctx, `workshopChance()`), 0);
+    assert.equal(runInCtx(ctx, `workshopOnMyOwn()`), false);
+
+    // Non-tool requests are blocked when crowded
+    runInCtx(ctx, `addItemRequest('Decorative Vase', 'decor', 'Just looks nice', 'Test')`);
+    assert.equal(state.requestsToUser.length, 0);
+
+    // Disposal and shop chances are boosted when crowded
+    assert.equal(runInCtx(ctx, `disposalChance()`), 0.35);
+    assert.equal(runInCtx(ctx, `shopChance()`), 0.28);
+
+    // Queued workshop jobs (e.g. from virtual orders) still have non-zero workshopChance
+    runInCtx(ctx, `workshopQueueJob('cnc', { make: 'order bracket' })`);
+    assert.equal(runInCtx(ctx, `workshopChance()`), 0.35);
+  });
+
+  it('caps open requests at KELO_OPEN_REQUESTS_CAP = 6', () => {
+    const ctx = setup();
+    const state = getState(ctx);
+    for (let i = 0; i < 6; i++) {
+      runInCtx(ctx, `addItemRequest('Tool ${i}', 'tool', 'Need it', 'Test')`);
+    }
+    assert.equal(runInCtx(ctx, `keloOpenRequestsCount()`), 6);
+    assert.equal(runInCtx(ctx, `keloRequestsCapped()`), true);
+
+    runInCtx(ctx, `addItemRequest('Tool 7', 'tool', 'Need another', 'Test')`);
+    assert.equal(state.requestsToUser.length, 6);
+    assert.deepEqual(Array.from(runInCtx(ctx, `wkSendList(WORKSHOP_MACHINES.cnc, ['safety_glasses'], 'Workshop')`)), []);
+  });
+
+  it('bounds giftLog (60), diaryEntries (80), chatLog (100), and disposedItems (40) on push and trimBrainState', () => {
+    const ctx = setup();
+    const state = getState(ctx);
+    runInCtx(ctx, `
+      for (let i = 0; i < 90; i++) state.giftLog.unshift({ name: 'g' + i });
+      for (let i = 0; i < 110; i++) state.diaryEntries.unshift({ text: 'd' + i });
+      for (let i = 0; i < 130; i++) state.chatLog.push({ text: 'c' + i });
+      for (let i = 0; i < 65; i++) state.disposedItems.unshift({ name: 'x' + i });
+    `);
+    assert.equal(state.giftLog.length, 60);
+    assert.equal(state.diaryEntries.length, 80);
+    assert.equal(state.chatLog.length, 100);
+    assert.equal(state.disposedItems.length, 40);
+    assert.equal(state.chatLog[0].text, 'c30');
+    assert.equal(state.chatLog[99].text, 'c129');
+  });
+
+  it('memoizes syncStoreCopies() and storedItems() in O(1) and invalidates on state changes', () => {
+    const ctx = setup();
+    const state = getState(ctx);
+    state.belongings = [{ name: 'Brass Compass', category: 'other' }, { name: 'Copper Mug', category: 'other' }];
+
+    const first = runInCtx(ctx, `storedItems()`);
+    const second = runInCtx(ctx, `storedItems()`);
+    assert.equal(first, second);
+    assert.equal(first.length, 2);
+
+    state.belongings.unshift({ name: 'Steel Ruler', category: 'other' });
+    const third = runInCtx(ctx, `storedItems()`);
+    assert.notEqual(third, first);
+    assert.equal(third.length, 3);
+  });
+});

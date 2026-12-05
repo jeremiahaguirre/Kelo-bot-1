@@ -191,6 +191,7 @@ function experienceCodeWishes() {
     }
 
 function codeWishChance() {
+      if ((typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) || (typeof keloRequestsCapped === 'function' && keloRequestsCapped())) return 0;
       if (codeWishPaced() || !experienceCodeWishes().length) return 0;
       return 0.06;
     }
@@ -204,6 +205,7 @@ function pickCodeWish(list) {
 
 // He sits down and writes the letter: a little moment, a diary entry, and the request itself
 function wishForCode(originLabel = 'Wished for Something New') {
+      if ((typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) || (typeof keloRequestsCapped === 'function' && keloRequestsCapped())) return false;
       const wish = pickCodeWish(experienceCodeWishes());
       if (!wish) return false;
       const req = addCodeRequest(wish.feature, wish.why, wish.context, wish.source === 'builtin' ? wish.key : null, { source: wish.source, where: wish.where });

@@ -6,6 +6,9 @@
 // the background (only the changed blocks, from the installer's .blockmap, where it can) and the game
 // shows "Update ready: restart". The portable .exe can't replace itself: it only says a new version is
 // out, with the download page.
+//
+// The local feed override exists only for the Windows validation workflow. It fails closed: the test
+// flag alone is not enough; the feed must be plain HTTP on IPv4 loopback. Production stays on GitHub.
 
 const { app } = require('electron');
 
@@ -20,12 +23,42 @@ function setStatus(patch) {
 }
 function onStatus(fn) { listeners.push(fn); }
 
+function localTestFeed() {
+  if (process.env.KELO_SHELL_UPDATE_TEST !== '1') return null;
+  try {
+    const raw = process.env.KELO_SHELL_UPDATE_BASE || '';
+    const url = new URL(raw);
+    if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !/^\d+$/.test(url.port) ||
+        url.username || url.password || url.search || url.hash || url.pathname !== '/') return false;
+    return url.href;
+  } catch (e) {
+    return false;
+  }
+}
+
 let updater = null;
 function getUpdater() {
   if (updater !== null) return updater;
   // only a packaged Windows app updates itself (not "npm start", not other systems)
   if (!app.isPackaged || process.platform !== 'win32') { updater = false; return updater; }
-  try { updater = require('electron-updater').autoUpdater; } catch (e) { updater = false; status.error = 'updater not available'; return updater; }
+
+  const testFeed = localTestFeed();
+  if (process.env.KELO_SHELL_UPDATE_TEST === '1' && !testFeed) {
+    updater = false;
+    setStatus({ state: 'error', error: 'invalid local updater test feed; expected http://127.0.0.1:<port>/' });
+    return updater;
+  }
+
+  try {
+    updater = require('electron-updater').autoUpdater;
+    // This branch is reachable only with the explicit test switch and a loopback URL.
+    if (testFeed) updater.setFeedURL({ provider: 'generic', url: testFeed });
+  } catch (e) {
+    updater = false;
+    setStatus({ state: 'error', error: testFeed ? String(e && e.message || e) : 'updater not available' });
+    return updater;
+  }
+
   updater.autoDownload = !status.portable;          // the portable app only hears about it
   updater.autoInstallOnAppQuit = true;
   updater.allowPrerelease = false;
@@ -40,7 +73,10 @@ function getUpdater() {
 
 function checkShell() {
   const u = getUpdater();
-  if (!u) { setStatus({ state: 'unsupported' }); return Promise.resolve({ ...status }); }
+  if (!u) {
+    if (status.state !== 'error') setStatus({ state: 'unsupported' });
+    return Promise.resolve({ ...status });
+  }
   return u.checkForUpdates().then(() => ({ ...status }), e => { setStatus({ state: 'error', error: String(e && e.message || e) }); return { ...status }; });
 }
 
@@ -50,10 +86,15 @@ function startShellChecks() {
   setInterval(checkShell, EVERY_MS);
 }
 
-// "Restart to update": the downloaded installer runs and the app starts again
+// "Restart to update": the downloaded installer runs and the app starts again.
+// The test uses silent NSIS handoff so the CI runner can verify the installed version.
 function installShellUpdate() {
   const u = getUpdater();
-  if (u && status.state === 'ready') { setImmediate(() => u.quitAndInstall(false, true)); return true; }
+  if (u && status.state === 'ready') {
+    const silentTestInstall = process.env.KELO_SHELL_UPDATE_TEST === '1';
+    setImmediate(() => u.quitAndInstall(silentTestInstall, true));
+    return true;
+  }
   return false;
 }
 

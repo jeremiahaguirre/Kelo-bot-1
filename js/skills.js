@@ -17,7 +17,6 @@ const SKILL_WORDS = [
 ];
 const USE_VERBS = /\b(fly|flying|drive|driving|ride|riding|sail|row|paddle|take|try|use|using|go|practi[cs]e|play|operate|test|spin)\b/i;
 let skillSessionRunning = false;
-const skillAsks = []; // visitors' requests ("fly your helicopter!"), done first as soon as he's free
 
 function skillLevelFor(xp) {
       return Math.min(10, Math.floor(Math.sqrt(Math.max(0, xp) / 6)));
@@ -200,19 +199,13 @@ function answerUseRequest(ask, visitor) {
       }
       const c = ask.candidate;
       if (!c) return;
-      const busy = state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping;
+      const busy = state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail || state.isSleeping;
       sayToVisitor(busy ? `Okay ${visitor}! As soon as I finish what I'm doing, I'll go and practise ${c.label}.` : `Okay ${visitor}! I'll go and practise ${c.label} right now.`, visitor);
-      skillAsks.push({ c, visitor });
-      setTimeout(takeSkillAsk, 1500);
-    }
-
-// Called first thing on each life tick (js/agent.js): a visitor's request beats his own plans
-function takeSkillAsk() {
-      if (!skillAsks.length || skillSessionRunning) return false;
-      if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
-      const ask = skillAsks.shift();
-      practiseSkill(ask.c, ask.visitor);
-      return true;
+      // Use the shared free-time queue: a single timeout can fire while another activity is
+      // still running, leaving the visitor's request stranded until an unrelated life tick.
+      doWhenFree(() => practiseSkill(c, visitor), {
+        key: `visitor-skill:${visitor}:${c.key}`, delayMs: 1500, maxWaitMs: 45 * 60000
+      });
     }
 
 function skillsSummaryForAI() {

@@ -139,6 +139,118 @@ function sayToVisitor(text, visitor) {
       renderAllUI();
     }
 
+function talkRunTrackedAction(label, fn, visitor, doneMsg) {
+      const chip = typeof talkAddAction === 'function' ? talkAddAction(label, 'queued') : null;
+      const run = async () => {
+        if (chip && typeof talkSetStatus === 'function') talkSetStatus(chip, 'doing');
+        try {
+          const res = await fn();
+          if (chip && typeof talkSetStatus === 'function') {
+            talkSetStatus(chip, res === false ? 'blocked' : 'done', res === false ? 'Could not do that right now' : '');
+          }
+          if (res !== false && doneMsg && typeof sayToVisitor === 'function') sayToVisitor(doneMsg, visitor);
+          return res;
+        } catch (e) {
+          if (chip && typeof talkSetStatus === 'function') talkSetStatus(chip, 'blocked', 'Stopped partway');
+          return false;
+        }
+      };
+      if (typeof keloIsFree === 'function' && keloIsFree()) {
+        run();
+      } else if (typeof doWhenFree === 'function') {
+        doWhenFree(run, { key: `talk-act:${label.slice(0, 32)}:${Date.now()}` });
+      } else {
+        run();
+      }
+      return true;
+    }
+
+function parseChatActionRequest(message) {
+      const s = String(message || '').trim().toLowerCase();
+      if (!s || s.endsWith('?')) return null;
+      if (/\b(explore|wander|look around|find something new|discover)\b/.test(s) && typeof keloExploreToDiscover === 'function') {
+        return {
+          label: 'Exploring the valley',
+          reply: 'Good idea! I will head out and see what I can discover.',
+          run: () => keloExploreToDiscover()
+        };
+      }
+      if (/\b(check (your )?mail|post office|pick up.*mail|letters|parcels)\b/.test(s) && typeof pickUpMail === 'function') {
+        return {
+          label: 'Checking the Post Office',
+          reply: state.mailbox && state.mailbox.length ? `On my way to the Post Office — there's ${state.mailbox.length} waiting!` : 'I can go check the Post Office for you.',
+          run: () => (state.mailbox && state.mailbox.length ? pickUpMail('Asked in Chat') : false)
+        };
+      }
+      if (/\b(put .*away|storehouse|tidy up|clean up|shelve)\b/.test(s) && typeof putAwayItems === 'function') {
+        return {
+          label: 'Putting items away in Storehouse AS/RS',
+          reply: 'Heading to the Storehouse to log and store my things on the conveyor!',
+          run: () => putAwayItems()
+        };
+      }
+      if (/\b(digital orders?|check orders?|fulfil|fulfill)\b/.test(s) && typeof vorderAutonomousTick === 'function') {
+        return {
+          label: 'Checking Digital Orders board',
+          reply: 'Let me check the Digital Orders board and see what I can fulfil!',
+          run: () => vorderAutonomousTick()
+        };
+      }
+      if (/\b(sell|tend (your )?shop|open (your )?shop|list .*for sale)\b/.test(s) && typeof tendShop === 'function') {
+        return {
+          label: 'Tending my shop',
+          reply: 'I will check what I can list in my shop right now.',
+          run: () => tendShop()
+        };
+      }
+      if (/\b(3d ?print|print something|print me)\b/.test(s) && typeof printOnMyOwn === 'function') {
+        return {
+          label: '3D printing something',
+          reply: 'I will head over to my 3D printer and start a print!',
+          run: () => printOnMyOwn()
+        };
+      }
+      if (/\b(workshop|craft something|make something|use (a |your )?machine)\b/.test(s) && typeof workshopOnMyOwn === 'function') {
+        return {
+          label: 'Working in the Workshop',
+          reply: 'Heading to the Workshop to get a project going!',
+          run: () => workshopOnMyOwn()
+        };
+      }
+      if (/\b(farm|garden|water.*plant|crops|harvest)\b/.test(s)) {
+        return {
+          label: 'Tending the garden & farm',
+          reply: 'I will go check on my plants and farm chores!',
+          run: () => {
+            if (typeof plantCareJobNow === 'function') { const j = plantCareJobNow(); if (j) return j(); }
+            if (typeof farm2DoChore === 'function') return farm2DoChore();
+            return false;
+          }
+        };
+      }
+      if (/\b(dig|excavate|quarry)\b/.test(s) && typeof digAt === 'function' && typeof chooseDigSpot === 'function') {
+        return {
+          label: 'Digging a new spot',
+          reply: 'Grabbing my gear to go dig!',
+          run: () => { const spot = chooseDigSpot(); return digAt(spot.x, spot.z, 'Asked in Chat'); }
+        };
+      }
+      if (/\b(go to la|los angeles|trip to la|office (job|shift)|hollywood|pier)\b/.test(s) && typeof laTripStart === 'function') {
+        return {
+          label: 'Taking the train to LA',
+          reply: typeof laUnlocked === 'function' && laUnlocked() ? 'Catching the train to Los Angeles!' : 'The LA train line is not unlocked yet — you can turn it on in the World tab!',
+          run: () => (typeof laUnlocked === 'function' && laUnlocked() ? laTripStart('Asked in Chat') : false)
+        };
+      }
+      if (/\b(go to (bed|sleep)|take a nap|get some rest)\b/.test(s) && typeof goToBed === 'function') {
+        return { label: 'Heading to bed', reply: 'Okay, I could use some rest. Goodnight!', run: () => goToBed() };
+      }
+      if (/\b(eat something|grab a bite|have a snack)\b/.test(s) && typeof eatSomething === 'function') {
+        return { label: 'Getting something to eat', reply: 'Good call — let me grab a bite!', run: () => eatSomething() };
+      }
+      return null;
+    }
+
 // The main entry: reply to what the visitor actually said
 async function respondToVisitor(visitor, message) {
       const kind = classifyMessage(message);
@@ -153,6 +265,14 @@ async function respondToVisitor(visitor, message) {
       // "Try flying your helicopter!": he goes and actually does it (js/skills.js)
       const useAsk = typeof parseUseRequest === 'function' ? parseUseRequest(message) : null;
       if (useAsk && (useAsk.candidate || useAsk.missing)) return answerUseRequest(useAsk, visitor);
+      // Natural chat action requests (explore, mail, storehouse, orders, shop, print, workshop, farm, LA, rest)
+      const chatAct = parseChatActionRequest(message);
+      if (chatAct) {
+        sayToVisitor(chatAct.reply, visitor);
+        talkRunTrackedAction(chatAct.label, chatAct.run, visitor);
+        savePersistentBrainState();
+        return;
+      }
 
       // With an AI brain: answer the actual message, with his situation and vocabulary as context
       if (hasLLMKey()) {
@@ -168,7 +288,10 @@ Return JSON: {"reply": "...", "unknownWords": [words in their message you genuin
           sayToVisitor(parsed.reply.trim().slice(0, 600), visitor);
           const toLearn = (Array.isArray(parsed.unknownWords) ? parsed.unknownWords : []).filter(w => typeof w === 'string' && !state.vocabulary[w.toLowerCase()]).map(w => w.toLowerCase().slice(0, 40));
           if (toLearn.length) await explainAfterLookingUp(toLearn, visitor, message);
-          if (typeof parsed.wantsToAct === 'string' && parsed.wantsToAct.trim()) doWhenFree(() => decideNextAction(`${visitor} said: "${message}". You decided: ${parsed.wantsToAct.slice(0, 200)}`, `Talking with ${visitor}`), { key: `talk:${visitor}:${message}` });
+          if (typeof parsed.wantsToAct === 'string' && parsed.wantsToAct.trim()) {
+            const actDesc = parsed.wantsToAct.trim().slice(0, 200);
+            talkRunTrackedAction(actDesc, () => decideNextAction(`${visitor} said: "${message}". You decided: ${actDesc}`, `Talking with ${visitor}`), visitor);
+          }
           savePersistentBrainState();
           return;
         }
@@ -178,7 +301,7 @@ Return JSON: {"reply": "...", "unknownWords": [words in their message you genuin
       if (kind === 'greeting') return sayToVisitor(`Hi ${visitor}! ${pick(['It is good to see you.', 'I was just thinking about the lake.', `I'm ${state.moodTitle.toLowerCase()}.`])}`, visitor);
       if (kind === 'farewell') return sayToVisitor(`Bye ${visitor}! Come back soon. I'll tell you what I find.`, visitor);
       if (kind === 'thanks') return sayToVisitor(`You're welcome, ${visitor}!`, visitor);
-      if (unknown.length) {
+      if (unknown.length && kind !== 'request') {
         sayToVisitor(`Hmm, I don't know what "${unknown[0]}" means${unknown.length > 1 ? `, or "${unknown[1]}"` : ''}. Let me go and look it up at NetNode.`, visitor);
         await explainAfterLookingUp(unknown, visitor, message);
         return;
@@ -196,8 +319,8 @@ Return JSON: {"reply": "...", "unknownWords": [words in their message you genuin
         return sayToVisitor("I'm not sure how to answer that yet. Can you ask it another way?", visitor);
       }
       if (kind === 'request') {
-        sayToVisitor(`Ooh, ${visitor}, I like that idea. I'll see what I can do.`, visitor);
-        return synthesizeUnboundedExperience(message, `Asked by ${visitor}`);
+        sayToVisitor(`Ooh, ${visitor}, I like that idea. I'll get on it!`, visitor);
+        return talkRunTrackedAction(message.slice(0, 60), () => synthesizeUnboundedExperience(message, `Asked by ${visitor}`), visitor);
       }
       // Something they told him: he takes it in and reacts to it
       const echo = message.length > 60 ? message.slice(0, 57) + '...' : message;

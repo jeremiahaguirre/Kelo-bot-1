@@ -357,12 +357,35 @@ function exploreCameraUpdate() {
       const liftGround = liftFor(false);
       v.pitch = c.pitch + liftGround;
       const liftBld = liftFor(true);
-      const adj = exploreCam.adj || (exploreCam.adj = { lift: 0, bld: 0 });
+      const adj = exploreCam.adj || (exploreCam.adj = { lift: 0, bld: 0, laPull: 1 });
       // Up over the ground at once (never under it), back down gently
       adj.lift = liftGround >= adj.lift ? liftGround : adj.lift + (liftGround - adj.lift) * (1 - Math.exp(-4 * dt));
       // Over a roof quickly but smoothly, back down gently
       adj.bld += (liftBld - adj.bld) * (1 - Math.exp(-(liftBld > adj.bld ? 10 : 3) * dt));
       const shown = { target: c.target, yaw: c.yaw, pitch: Math.min(1.5, c.pitch + adj.lift + adj.bld), dist: c.dist };
+      // In LA, never let a building/skyscraper block the line of sight to Kelo in Follow mode
+      let laPullTarget = 1;
+      if (state.cameraMode === 'follow' && typeof laCamBuildingBoxes === 'function' && typeof laInLaArea === 'function' && laInLaArea(shown.target.x, shown.target.z)) {
+        const off = exploreOffset(shown, exploreOffsetTmp), boxes = laCamBuildingBoxes();
+        for (let i = 0; i < boxes.length; i++) {
+          const b = boxes[i], minX = b.x - b.hw - 0.9, maxX = b.x + b.hw + 0.9, minZ = b.z - b.hd - 0.9, maxZ = b.z + b.hd + 0.9;
+          if (shown.target.x > minX && shown.target.x < maxX && shown.target.z > minZ && shown.target.z < maxZ) continue;
+          let t0 = 0, t1 = 1;
+          const clip = (p, q) => {
+            if (Math.abs(p) < 1e-6) return q >= 0;
+            const r = q / p;
+            if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+            else { if (r < t0) return false; if (r < t1) t1 = r; }
+            return true;
+          };
+          if (clip(-off.x, shown.target.x - minX) && clip(off.x, maxX - shown.target.x) && clip(-off.z, shown.target.z - minZ) && clip(off.z, maxZ - shown.target.z) && t0 > 0.04 && t0 < 1) {
+            if (shown.target.y + off.y * t0 < b.roof + 0.8) laPullTarget = Math.min(laPullTarget, Math.max(4.5 / Math.max(4.5, shown.dist), t0 - 0.03));
+          }
+        }
+      }
+      adj.laPull = adj.laPull ?? 1;
+      adj.laPull = laPullTarget < adj.laPull ? laPullTarget : adj.laPull + (laPullTarget - adj.laPull) * (1 - Math.exp(-5 * dt));
+      shown.dist = Math.max(4.5, shown.dist * adj.laPull);
 
       controls.target.copy(shown.target);
       camera.position.copy(shown.target).add(exploreOffset(shown, exploreOffsetTmp));

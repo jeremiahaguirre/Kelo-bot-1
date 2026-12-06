@@ -433,7 +433,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
         state.currentLocKey = 'workshop';
         state.customPlaceName = "his Workshop";
         state.moodEmoji = def.emoji || '🏭';
-        state.moodTitle = wsBadgeTitle(plan.title || `Using the ${def.name}`);
+        state.moodTitle = plan.visit ? wsBadgeTitle(plan.title || `Using the ${def.name}`) : `Heading to the Workshop`;
         state.speechBubble = plan.speech || `Off to the Workshop to use the ${def.name}.`;
         renderAllUI();
         // (a plan with its own visit, like the garage hall's, goes there instead of into the Workshop)
@@ -442,6 +442,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
           state.speechBubble = `I couldn't get into the Workshop just now. I'll try the ${def.name} later.`;
           return false;
         }
+        state.moodTitle = wsBadgeTitle(plan.title || `Using the ${def.name}`);
         const ok = results.every(r => r !== false);
         const w = workshopState();
         w.jobs += 1;

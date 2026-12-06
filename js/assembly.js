@@ -831,10 +831,20 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         const spot = stepWorkSpot(p, sub, sub.steps[Math.min(sub.stepsDone, sub.steps.length - 1)]).pos;
         state.currentLocKey = 'custom';
         state.customPlaceName = site.name;
-        state.targetPos = spot;
         state.moodEmoji = p.bom.emoji;
-        state.moodTitle = `Building the ${subProse(sub.name)}`.slice(0, 80);
+        state.moodTitle = `Heading to ${site.name}`.slice(0, 80);
         state.speechBubble = `Everything for the ${subProse(sub.name)} is here. Measure twice, cut once.`;
+        renderAllUI();
+        if (site.inWorkshop && site.outside && Math.hypot(state.botPos.x - site.outside.x, state.botPos.z - site.outside.z) > 3.5) {
+          if (Math.hypot(state.botPos.x - site.outside.x, state.botPos.z - site.outside.z) > 14 && typeof travelTo === 'function') {
+            await travelTo({ x: site.outside.x, z: site.outside.z }, `Heading to ${site.name}`);
+          } else {
+            state.targetPos = { x: site.outside.x, z: site.outside.z };
+            await waitForArrival(90000);
+          }
+        }
+        state.moodTitle = `Building the ${subProse(sub.name)}`.slice(0, 80);
+        state.targetPos = spot;
         renderAllUI();
         await waitForArrival(90000);
         if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';

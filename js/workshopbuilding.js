@@ -1588,10 +1588,26 @@ async function runWorkshopVisit(plan) {
         // (he climbed out by the driver's door; he gets straight back in to back it inside)
         if (state.riding || Math.hypot(veh.x - door.x, veh.z - door.z) > 3) return false;
       } else {
-        state.targetPos = { x: outside.x, z: outside.z };
         const far = Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z);
-        await waitForArrival(Math.min(150000, 15000 + far * 1500));
-        if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) > 1.8 || state.riding) return false;
+        if (far > 14 && typeof travelTo === 'function') {
+          await travelTo({ x: outside.x, z: outside.z }, 'Heading to the Workshop');
+        } else {
+          state.targetPos = { x: outside.x, z: outside.z };
+          await waitForArrival(Math.min(150000, 15000 + far * 1500));
+        }
+        if (state.riding) {
+          const rv = (state.vehicles || []).find(v => v.id === state.riding);
+          if (rv) {
+            rv.x = Math.round(state.botPos.x * 10) / 10;
+            rv.z = Math.round(state.botPos.z * 10) / 10;
+            rv.rotY = state.botRotY - Math.PI / 2;
+          }
+          state.riding = null;
+          state.ridingSpeed = 1;
+          state.ridingMode = null;
+          if (typeof renderVehicles3D === 'function') renderVehicles3D();
+        }
+        if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) > 3.5) return false;
       }
       const roofs = typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes.filter(r => r.parent === wsGroup && !wsDeckMeshes.includes(r) && !wsDeck3Meshes.includes(r)) : [];
       const results = [];

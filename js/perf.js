@@ -59,6 +59,42 @@ function perfChanged() {
       if (note) note.textContent = perfChoice === 'auto' ? `Auto is using ${PERF_LEVELS[perfAutoLevel].label} on this device.` : '';
     }
 
+const FPS_CAP_KEY = 'kelo1_fps_cap';
+let perfFpsCap = 0;
+try {
+  const savedCap = Number(localStorage.getItem(FPS_CAP_KEY));
+  if (savedCap === 0 || savedCap === 30 || savedCap === 60) perfFpsCap = savedCap;
+} catch (e) {}
+let perfLastFrameMs = 0;
+
+function perfGetFpsCap() {
+      return perfFpsCap;
+    }
+
+function setPerfFpsCap(cap) {
+      const n = Number(cap);
+      perfFpsCap = (n === 30 || n === 60) ? n : 0;
+      perfLastFrameMs = 0;
+      try { localStorage.setItem(FPS_CAP_KEY, String(perfFpsCap)); } catch (e) {}
+      const sel = document.getElementById('fpsCapSelect');
+      if (sel && sel.value !== String(perfFpsCap)) sel.value = String(perfFpsCap);
+    }
+
+function perfShouldSkipFrame(now) {
+      if (!perfFpsCap) return false;
+      const t = typeof now === 'number' && Number.isFinite(now)
+        ? now
+        : (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      if (!perfLastFrameMs) {
+        perfLastFrameMs = t;
+        return false;
+      }
+      const minInterval = 1000 / perfFpsCap;
+      if (t - perfLastFrameMs < minInterval - 1.5) return true;
+      perfLastFrameMs = t;
+      return false;
+    }
+
 // Shadow detail and screen sharpness follow the setting. High leaves the renderer exactly as
 // scene.js set it up; Low caps the shadow map and the pixel ratio (and puts them back after).
 let perfRendererOriginal = null;
@@ -206,7 +242,7 @@ function perfCheckOutdoors() {
 // Adaptive FPS watcher with hysteresis: downgrades Auto -> Low if FPS stays below 30 for
 // 3 consecutive 2-second windows (after warmup), with a cooldown to prevent flapping.
 function perfCanAutoStep() {
-      return perfChoice === 'auto' && perfAutoLevel !== 'low';
+      return perfChoice === 'auto' && perfAutoLevel !== 'low' && (!perfFpsCap || perfFpsCap >= 60);
     }
 
 function perfAutoStepDown() {
@@ -521,6 +557,11 @@ window.addEventListener('DOMContentLoaded', () => {
   if (sel) {
     sel.value = perfChoice;
     sel.addEventListener('change', () => setPerfLevel(sel.value));
+  }
+  const fpsSel = document.getElementById('fpsCapSelect');
+  if (fpsSel) {
+    fpsSel.value = String(perfFpsCap);
+    fpsSel.addEventListener('change', () => setPerfFpsCap(fpsSel.value));
   }
   // After scene.js has made the renderer (its own DOMContentLoaded handler runs first)
   setTimeout(() => {

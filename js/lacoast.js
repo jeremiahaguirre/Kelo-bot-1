@@ -131,12 +131,18 @@ function laBuildPier(W) {
       // food and retail stalls along the walkway (north side), benches (south side)
       const stallCols = [0xef4444, 0x3b82f6, 0x22c55e, 0xfacc15];
       const stallNames = ['PRETZELS', 'TACKLE & BAIT', 'LEMONADE'];
+      const pierStallIds = ['pierPretzels', 'pierTackle', 'pierLemonade'];
+      const pierStallTitles = ['the Pier Pretzel Stand', 'Pier Tackle & Bait', 'the Pier Lemonade Stand'];
+      W.pierStalls = {};
       for (let i = 0; i < 3; i++) {
         const x = walk.a.x + 7 + i * 11.0, z = walk.a.z + 3.0, col = new THREE.MeshStandardMaterial({ color: stallCols[i], roughness: 0.6 });
         laBox(g, 8.0, 4.8, 4.5, M.white, x, Y + 2.4, z);
         laBox(g, 8.6, 0.25, 5.2, col, x, Y + 4.9, z + 0.25);
+        laBox(g, 6.4, 1.0, 0.55, col, x, Y + 0.5, z + 2.45);
+        laBox(g, 6.6, 0.08, 0.72, M.white, x, Y + 1.02, z + 2.5);
         for (let k = 0; k < 8; k++) laBox(g, 1.0, 0.06, 1.8, k % 2 ? M.white : col, x - 3.5 + k, Y + 4.2, z + 3.0, { rx: 0.45, shadow: false });
         const stSg = laSignPlane(stallNames[i], 5.2, 0.65, { bg: '#ffffff', fg: '#1e293b' }); stSg.position.set(x, Y + 4.75, z + 2.35); g.add(stSg);
+        W.pierStalls[pierStallIds[i]] = { id: pierStallIds[i], title: pierStallTitles[i], label: stallNames[i], x, z: z + 3.6, stallZ: z, y: Y };
       }
       for (let i = 0; i < 3; i++) laBox(g, 2.8, 0.72, 0.75, deck, walk.a.x + 6 + i * 10, Y + 0.36, walk.b.z - 1.2);
       // The Ferris wheel on the square: two A-frames holding the axle, a lit rim and spokes that turn,
@@ -647,6 +653,71 @@ async function laSnack(W) {
       await laWalkLocal([{ x: tb.x - 2.3, z: tb.z + 0.8 }, { x: tb.x - 2.3, z: fd.z }, { x: fd.x, z: fd.z }]);
     }
 
+// Pier Pretzel Stand: warm salted pretzel on the pier walkway (paid or free sample fallback)
+async function laPierPretzels(W) {
+      const st = W.pierStalls && W.pierStalls.pierPretzels;
+      if (!st) return;
+      await laGoTo('pierPretzels', W);
+      laFace(Math.PI);
+      state.moodTitle = 'At the Pier Pretzel Stand';
+      state.speechBubble = 'Warm salted pretzels! One pretzel, please.';
+      await laWait(1200);
+      const paid = walletCanAfford(4) && walletSpend(4, 'Salted pretzel (pier stand)', 'la-food');
+      if (!paid) state.speechBubble = 'A free sample bite of warm pretzel—thank you!';
+      if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: 'Salted pretzel', model: 'Pretzel', color: 0xd97706 }), 0, { from: new THREE.Vector3(st.x + LA_ORIGIN.x, LA_PIER_Y + 1.2, st.stallZ + 2.2 + LA_ORIGIN.z) });
+      await laWalkLocal([{ x: st.x, z: W.pier.walk.b.z - 2.6, y: LA_PIER_Y }]);
+      laFace(0);
+      await laWait(1800);
+      if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
+      laEatTreat({ fill: paid ? 16 : 8 });
+      state.happiness = Math.min(100, (state.happiness || 0) + 4);
+      state.speechBubble = paid ? 'Crispy outside, soft inside, and sea breeze!' : 'That warm pretzel sample hit the spot.';
+      await laWait(2400);
+    }
+
+// Pier Lemonade Stand: fresh-squeezed lemonade for hydration + happiness
+async function laPierLemonade(W) {
+      const st = W.pierStalls && W.pierStalls.pierLemonade;
+      if (!st) return;
+      await laGoTo('pierLemonade', W);
+      laFace(Math.PI);
+      state.moodTitle = 'At the Pier Lemonade Stand';
+      state.speechBubble = 'Fresh-squeezed lemonade! One tall cup, please.';
+      await laWait(1100);
+      const paid = walletCanAfford(3.5) && walletSpend(3.5, 'Fresh lemonade (pier stand)', 'la-food');
+      if (!paid) state.speechBubble = 'Ooh, a tiny tasting cup of lemonade—thanks!';
+      if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: 'Fresh lemonade', model: 'Cup', color: 0xfacc15 }), 0, { from: new THREE.Vector3(st.x + LA_ORIGIN.x, LA_PIER_Y + 1.2, st.stallZ + 2.2 + LA_ORIGIN.z) });
+      await laWait(1800);
+      if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
+      state.hydration = Math.min(100, (state.hydration || 0) + (paid ? 28 : 12));
+      state.happiness = Math.min(100, (state.happiness || 0) + (paid ? 6 : 3));
+      state.speechBubble = paid ? 'Tart, icy, and refreshing on the pier!' : 'A little sip of sunshine on the boardwalk.';
+      await laWait(2200);
+    }
+
+// Pier Tackle & Bait: browse lures & gear, optionally pick up a brass pier lure souvenir
+async function laPierTackle(W) {
+      const st = W.pierStalls && W.pierStalls.pierTackle;
+      if (!st) return;
+      await laGoTo('pierTackle', W);
+      laFace(Math.PI);
+      state.moodTitle = 'Browsing Pier Tackle & Bait';
+      state.speechBubble = 'Shiny lures, bobbers, and pier fishing gear…';
+      await laWait(1600);
+      if (walletCanAfford(6) && walletSpend(6, 'Brass pier lure souvenir (Tackle & Bait)', 'la-shop')) {
+        if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: 'Pier lure souvenir', model: 'Souvenir', color: 0x38bdf8 }), 0, { from: new THREE.Vector3(st.x + LA_ORIGIN.x, LA_PIER_Y + 1.2, st.stallZ + 2.2 + LA_ORIGIN.z) });
+        state.speechBubble = 'Got a shiny brass pier lure for my collection!';
+        await laWait(2000);
+        if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
+        if (typeof laDeliverPurchase === 'function') laDeliverPurchase({ id: 'pier-lure', name: 'Brass pier lure souvenir', kind: 'thing', category: 'souvenir', price: 6, shop: 'Pier Tackle & Bait' });
+        state.happiness = Math.min(100, (state.happiness || 0) + 7);
+      } else {
+        state.speechBubble = 'Just admiring the lures and watching the tide roll in.';
+        state.happiness = Math.min(100, (state.happiness || 0) + 4);
+        await laWait(1800);
+      }
+    }
+
 // --- The four beach shops (A-106, I-101): a row facing the beach, fronts on the promenade plaza ----------------
 function laBuildBeachShops(W) {
       const M = laMaterials(), Wd = 22.0, D = 28.0, fx = laSheet(425, 0).x;
@@ -813,8 +884,8 @@ function laBeachGear(W, fx, z, Wd, D) {
       laMergeStatic(g);
       return { id: 'beachGear', name: 'Coastal Beach Gear & Souvenirs', g, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: -3.2 }, counter: { x: 5.5, z: -18.6, faceY: Math.PI },
         browse: [
-          { x: 0, z: -11.0, faceY: -Math.PI / 2, reach: { x: -2.8, y: 1.4, z: -11.0 }, items: ['cb-ball', 'cb-bucket', 'cb-shades'] },
-          { x: 0, z: -15.0, faceY: Math.PI / 2, reach: { x: 2.8, y: 1.4, z: -15.0 }, items: ['cb-umbrella', 'cb-towel', 'cb-cooler'] }
+          { x: 0, z: -11.0, faceY: -Math.PI / 2, reach: { x: -2.8, y: 1.4, z: -11.0 }, items: ['cb-ball', 'cb-bucket', 'cb-shades', 'cb-cap'] },
+          { x: 0, z: -15.0, faceY: Math.PI / 2, reach: { x: 2.8, y: 1.4, z: -15.0 }, items: ['cb-umbrella', 'cb-towel', 'cb-cooler', 'cb-visor'] }
         ],
         catalog: [
           { id: 'cb-umbrella', name: 'Striped beach umbrella', price: 35, kind: 'thing', model: 'Beach umbrella' },
@@ -822,6 +893,8 @@ function laBeachGear(W, fx, z, Wd, D) {
           { id: 'cb-ball', name: 'Beach ball', price: 5, kind: 'toy', model: 'Beach ball' },
           { id: 'cb-bucket', name: 'Sand bucket and spade', price: 9, kind: 'toy', model: 'Bucket' },
           { id: 'cb-shades', name: 'Mirrored sunglasses', price: 15, kind: 'wear', category: 'clothing', wear: { slot: 'eyes', kind: 'sunglasses', color: 0x60a5fa, metal: 1 }, model: 'Sunglasses' },
+          { id: 'cb-cap', name: "Pier captain's cap", price: 22, kind: 'wear', category: 'clothing', wear: { slot: 'head', kind: 'cap', color: 0x1e3a5f }, model: 'Baseball cap' },
+          { id: 'cb-visor', name: 'Boardwalk sun visor', price: 16, kind: 'wear', category: 'clothing', wear: { slot: 'eyes', kind: 'visor', color: 0x38bdf8 }, model: 'Sunglasses' },
           { id: 'cb-cooler', name: 'Little cooler', price: 40, kind: 'thing', model: 'Cooler' }
         ] };
     }
@@ -1086,6 +1159,11 @@ LA_BUILDERS.push(function laCoast(W) {
       laPlace(W, 'wheel', 'the Ferris wheel', { x: wc.x + 5.5, z: wc.z + 4.5, y: LA_PIER_Y });
       laPlace(W, 'carousel', 'the carousel', { x: cc.x, z: cc.z + 8.0, y: LA_PIER_Y });
       laPlace(W, 'coaster', 'the roller coaster', cs);
+      if (W.pierStalls) {
+        Object.values(W.pierStalls).forEach(st => {
+          laPlace(W, st.id, st.title, { x: st.x, z: st.z, y: LA_PIER_Y }, [{ x: st.x, z: pz, y: LA_PIER_Y }]);
+        });
+      }
       laPlace(W, 'beach', 'the beach', { x: laSheet(300, 1100).x, z: laSheet(300, 1100).z, y: laGroundLocal(laSheet(300, 0).x, 0) });
       // Subtle rising steam puffs over the food stalls on the pier
       const fs = W.places && W.places.foodStalls;
@@ -1143,7 +1221,7 @@ LA_BUILDERS.push(function laCoast(W) {
           }
         });
       }
-      [['wheel', 0.8, laRideWheel], ['coaster', 0.65, laRideCoaster], ['carousel', 0.55, laRideCarousel], ['arcade', 0.7, laPlayArcade], ['foodStalls', 0.6, laSnack], ['iceCream', 1.0, laEatIceCream], ['bikeRental', 0.6, laRentBike], ['pacificSurf', 0.6, laRentSurfboard], ['beach', 0.75, laGoSurfing]].forEach(([place, w, fn]) => {
+      [['wheel', 0.8, laRideWheel], ['coaster', 0.65, laRideCoaster], ['carousel', 0.55, laRideCarousel], ['arcade', 0.7, laPlayArcade], ['foodStalls', 0.6, laSnack], ['pierPretzels', 0.55, laPierPretzels], ['pierLemonade', 0.6, laPierLemonade], ['pierTackle', 0.5, laPierTackle], ['iceCream', 1.0, laEatIceCream], ['bikeRental', 0.6, laRentBike], ['pacificSurf', 0.6, laRentSurfboard], ['beach', 0.75, laGoSurfing]].forEach(([place, w, fn]) => {
         if (!LA_ACTIVITIES.some(a => a.key === 'coast:' + place)) LA_ACTIVITIES.push({ key: 'coast:' + place, place, weight: () => w, run: fn });
       });
     });

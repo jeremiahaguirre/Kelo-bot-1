@@ -376,3 +376,35 @@ registerGoalTemplate('print-collection', {
     { name: 'Look back', tasks: [{ do: 'reflect' }] }
   ]
 });
+
+// Make something on a workshop machine (falls back to 3D printer if workshop is unavailable)
+registerGoalAction('workshop', {
+  key: () => 'workshop',
+  label: () => 'make something in the workshop',
+  run: () => (typeof workshopOnMyOwn === 'function' ? workshopOnMyOwn() : (typeof printOnMyOwn === 'function' ? printOnMyOwn() : 'no-plans'))
+});
+
+registerGoalTemplate('workshop_craft_day', {
+  emoji: '🛠️', base: 0.45,
+  keywords: /\b(workshop|craft\w*|machin\w*|lathe|mill\w*|cnc|laser|weld\w*|fabricat\w*|jig|bracket|tool\w*)\b/i,
+  title: 'Spend a craft day in the workshop',
+  why: () => 'I want to research a workshop technique, make something real on the machines, and admire how it turned out',
+  params: () => (typeof workshopOnMyOwn === 'function' || typeof printOnMyOwn === 'function' ? { boost: 0.2 } : null),
+  stages: () => [
+    { name: 'Study the craft', tasks: [{ do: 'research', topic: 'precision workshop jigs and fixtures' }] },
+    { name: 'Make something', tasks: [{ do: 'workshop' }, { do: 'workshop', newDay: true }] },
+    { name: 'Admire & reflect', tasks: [{ do: 'reflect', concept: 'Craftsmanship', label: 'admire what I made and reflect' }] }
+  ]
+});
+
+registerGoalTemplate('coastal_unwind', {
+  emoji: '🌊', base: 0.45,
+  keywords: /\b(coast\w*|shore\w*|lake\w*|park|stroll\w*|unwind\w*|relax\w*|calm\w*|breeze|waterfront|quiet|peace\w*)\b/i,
+  title: 'Take a scenic coastal unwind',
+  why: () => 'some days I just need a slow walk by the water and open air to refill my calm and wonder',
+  params: () => ({ spotA: 0, spotB: 2 }),
+  stages: p => [
+    { name: 'Stroll the shore', tasks: [{ do: 'visit', spot: p.spotA }, { do: 'visit', spot: p.spotB, newDay: true }] },
+    { name: 'Settle & reflect', tasks: [{ do: 'reflect', concept: 'Quiet Water', label: 'take in the view and unwind' }] }
+  ]
+});

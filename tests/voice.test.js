@@ -48,3 +48,57 @@ describe('voice: keloShouldSpeakBubble', () => {
     assert.equal(shouldSpeak(longMsg), true);
   });
 });
+
+describe('voice: keloVoiceMoodParams & keloSpeak mood modulation', () => {
+  it('defaults cleanly to rate 1.0 and pitch 1.05 when state is unavailable', () => {
+    const ctx = createGameContext(['js/voice.js']);
+    const params = runInCtx(ctx, 'keloVoiceMoodParams()');
+    assert.equal(params.rate, 1.0);
+    assert.equal(params.pitch, 1.05);
+  });
+
+  it('modulates rate and pitch by moodTitle, calmLevel, and health within safe bounds', () => {
+    const ctx = createGameContext(['js/voice.js']);
+
+    runInCtx(ctx, 'globalThis.state = { moodTitle: "Excited and curious", calmLevel: 50, health: 90 }');
+    const excited = runInCtx(ctx, 'keloVoiceMoodParams()');
+    assert.ok(excited.rate > 1.0 && excited.rate <= 1.12);
+    assert.ok(excited.pitch > 1.05 && excited.pitch <= 1.15);
+
+    runInCtx(ctx, 'globalThis.state = { moodTitle: "Exhausted and sleepy", calmLevel: 85, health: 10 }');
+    const tired = runInCtx(ctx, 'keloVoiceMoodParams()');
+    assert.equal(tired.rate, 0.88);
+    assert.equal(tired.pitch, 0.95);
+
+    runInCtx(ctx, 'globalThis.state = { moodTitle: "Peaceful stroll by the shore", calmLevel: 80, health: 70 }');
+    const calm = runInCtx(ctx, 'keloVoiceMoodParams()');
+    assert.ok(calm.rate >= 0.88 && calm.rate < 1.0);
+    assert.ok(calm.pitch >= 0.95 && calm.pitch < 1.05);
+  });
+
+  it('applies modulated rate/pitch to SpeechSynthesisUtterance and honors explicit opts', () => {
+    const ctx = createGameContext(['js/voice.js']);
+    runInCtx(ctx, `
+      globalThis.state = { soundMuted: false, voiceEnabled: true, moodTitle: 'Happy discovery', calmLevel: 50, health: 90 };
+      globalThis.spokenUtterances = [];
+      globalThis.SpeechSynthesisUtterance = function(text) { this.text = text; };
+      globalThis.window.speechSynthesis = {
+        getVoices: () => [],
+        cancel: () => {},
+        speak: u => globalThis.spokenUtterances.push(u)
+      };
+    `);
+
+    const ok1 = runInCtx(ctx, 'keloSpeak("Hello valley!", { force: true })');
+    assert.equal(ok1, true);
+    const u1 = runInCtx(ctx, 'globalThis.spokenUtterances[0]');
+    assert.ok(u1.rate > 1.0 && u1.rate <= 1.12);
+    assert.ok(u1.pitch > 1.05 && u1.pitch <= 1.15);
+
+    const ok2 = runInCtx(ctx, 'keloSpeak("Override test", { force: true, rate: 0.92, pitch: 1.01 })');
+    assert.equal(ok2, true);
+    const u2 = runInCtx(ctx, 'globalThis.spokenUtterances[1]');
+    assert.equal(u2.rate, 0.92);
+    assert.equal(u2.pitch, 1.01);
+  });
+});

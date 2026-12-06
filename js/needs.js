@@ -21,12 +21,55 @@ function isFoggy() {
       return state.fullness < FOGGY_BELOW || state.hydration < FOGGY_BELOW || state.health < FOGGY_BELOW;
     }
 
+function pickBodyLine(lines) {
+      return lines[Math.floor(Math.random() * lines.length)];
+    }
+
 // What he feels, in his own words (for his diary and the AI brain); no rules, just symptoms
 function bodySymptoms() {
       const out = [];
-      if (state.fullness < 35) out.push(knows('food') ? 'you are getting hungry' : 'there is a hollow, wobbly feeling inside you and your thoughts keep slipping');
-      if (state.hydration < 35) out.push(knows('water') ? 'you are thirsty' : 'your joints feel dry and creaky and everything seems far away');
-      if (state.health < 30) out.push(knows('sleep') ? 'you are exhausted and need sleep' : 'your legs keep buckling and your eyes want to close');
+      if (state.fullness < 35) {
+        out.push(knows('food')
+          ? pickBodyLine([
+            'you are getting hungry',
+            'your stomach feels empty and your focus is drifting',
+            'a real meal would steady your thoughts right now'
+          ])
+          : pickBodyLine([
+            'there is a hollow, wobbly feeling inside you and your thoughts keep slipping',
+            'something inside feels empty and your ideas keep drifting away'
+          ]));
+      }
+      if (state.hydration < 35) {
+        out.push(knows('water')
+          ? pickBodyLine([
+            'you are thirsty',
+            'your joints feel parched and a drink from the lake would help',
+            'everything feels a little dry and you could really use some water'
+          ])
+          : pickBodyLine([
+            'your joints feel dry and creaky and everything seems far away',
+            'every hinge feels stiff and dry, like something needs oiling'
+          ]));
+      }
+      if (state.health < 30) {
+        out.push(knows('sleep')
+          ? pickBodyLine([
+            'you are exhausted and need sleep',
+            'your energy is running low and your bed sounds wonderful'
+          ])
+          : pickBodyLine([
+            'your legs keep buckling and your eyes want to close',
+            'everything feels twice as heavy as it did a little while ago'
+          ]));
+      }
+      if (typeof state.wonderLevel === 'number' && state.wonderLevel >= 80) {
+        out.push(pickBodyLine([
+          'your curiosity is humming and every little detail feels worth examining',
+          'a bright spark of wonder is making the whole valley feel extra alive',
+          'your sensors are wide awake and eager to notice something new'
+        ]));
+      }
       return out;
     }
 

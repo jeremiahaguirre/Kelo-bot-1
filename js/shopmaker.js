@@ -45,7 +45,11 @@ const MAKER_KINDS = [
   { kind: 'storage', label: 'something that holds and stores things', words: /shel(f|ves|ving)|bookcase|\bbox\b|\bchest\b|(?<!door )\bcabinet\b(?! door)|crate|organi[sz]er|\brack\b|\bholder\b|\bbin\b|caddy|\bstand\b|\btray\b|\bhooks?\b/i, uses: ['store', 'display'] },
   { kind: 'table', label: 'a table that holds things', words: /\b(side |coffee |end )?table\b(?! saw| top)|\bdesk\b/i, uses: ['store', 'display'] },
   { kind: 'sign', label: 'a sign to put up', words: /\bsign\b|plaque|nameplate/i, uses: ['display'] },
-  { kind: 'lamp', label: 'a lamp for light', words: /\blamp\b|lantern|night ?light/i, uses: ['light', 'display'] }
+  { kind: 'lantern', label: 'a lantern for light', words: /\blanterns?\b|sconce/i, uses: ['light', 'display'] },
+  { kind: 'lamp', label: 'a lamp for light', words: /\blamp\b|night ?light/i, uses: ['light', 'display'] },
+  { kind: 'drone', label: 'a flying drone he built', words: /\b(drone|quadcopter|uav)\b/i, uses: ['play', 'gadget', 'display'] },
+  { kind: 'compass', label: 'a compass or dial for finding direction', words: /\bcompass(es)?\b|sundial|astrolabe/i, uses: ['measure', 'gadget', 'display'] },
+  { kind: 'terrarium', label: 'a glass terrarium for plants', words: /\bterrariums?\b|vivarium/i, uses: ['hold flowers', 'display'] }
 ];
 
 // Did he make it himself? (a part, a piece of furniture, glass, a print...)
@@ -128,13 +132,13 @@ const MAKER_CAPS = [
     name: (noun, m) => `A handmade ${m || 'maple'} ${noun}`, wood: true },
   { key: 'woodturning', mat: ['wood'], maxCm: 40, forms: /bowl|cup|mug|goblet|vase|spindle|handle|knob|candlestick|rolling pin|spinning top|base|finial/i,
     name: (noun, m) => `A turned ${m || 'cherry'} ${noun}`, wood: true },
-  { key: 'glassstudio', mat: ['glass'], maxCm: 45, forms: /vase|bowl|cup|mug|tumbler|goblet|ornament|paperweight|shade|lampshade|bottle|float|sculpture|marble|globe|dish/i,
+  { key: 'glassstudio', mat: ['glass'], maxCm: 45, forms: /vase|bowl|cup|mug|tumbler|goblet|ornament|paperweight|shade|lampshade|bottle|float|sculpture|marble|globe|dish|terrarium|lantern/i,
     name: noun => `A hand-blown glass ${noun}` },
-  { key: 'fdm', mat: ['plastic'], maxCm: 25, forms: /bracket|clip|mount|stand|holder|hook|case|enclosure|knob|toy|figure|organi[sz]er|cup|planter|spinning top|whistle|gear|box|cover|caddy/i,
+  { key: 'fdm', mat: ['plastic'], maxCm: 25, forms: /bracket|clip|mount|stand|holder|hook|case|enclosure|knob|toy|figure|organi[sz]er|cup|planter|spinning top|whistle|gear|box|cover|caddy|drone|quadcopter/i,
     name: noun => `An FDM-printed PLA ${noun}`, small: true },
   { key: 'sla', mat: ['resin'], maxCm: 18, pipeline: ['sla', 'wash', 'cure'], forms: /figure|figurine|miniature|ring|jewel|statue|lens|bust/i, name: noun => `An SLA-printed resin ${noun}`, small: true },
   // EOS Formiga P 110: 200 x 250 x 330 mm of nylon powder, no supports
-  { key: 'sls', mat: ['nylon', 'plastic'], maxCm: 33, forms: /hinge|clip|duct|bracket|housing|enclosure|gear|drone arm|lattice|snap|buckle|case|holder|grip|knob|chain|toy/i,
+  { key: 'sls', mat: ['nylon', 'plastic'], maxCm: 33, forms: /hinge|clip|duct|bracket|housing|enclosure|gear|drone arm|drone|quadcopter|lattice|snap|buckle|case|holder|grip|knob|chain|toy/i,
     name: noun => `An SLS-printed nylon ${noun}`, small: true },
   // HP Jet Fusion 5200: 380 x 284 x 380 mm
   { key: 'mjf', mat: ['nylon', 'plastic'], maxCm: 38, forms: /pedal|gear|insole|housing|bracket|enclosure|clip|duct|lattice|handle|grip|case|manifold|orthotic/i,
@@ -146,7 +150,7 @@ const MAKER_CAPS = [
   { key: 'lom', mat: ['paper'], maxCm: 25, forms: /model|architectural|pattern|mold|mould|prototype|figurine|bust|terrain|map/i,
     name: noun => `A LOM-built paper ${noun}`, small: true },
   { key: 'avid4896', mat: ['wood', 'plywood'], maxCm: 240, forms: /sign|plaque|panel|puzzle|template|letters|cutout|shelf|board|coaster/i, name: noun => `An Avid-routed plywood ${noun}` },
-  { key: 'laser', mat: ['acrylic'], maxCm: 60, forms: /sign|panel|stand|box|ornament|coaster|cover|plaque/i, name: noun => `A laser-cut acrylic ${noun}` },
+  { key: 'laser', mat: ['acrylic'], maxCm: 60, forms: /sign|panel|stand|box|ornament|coaster|cover|plaque|lantern|terrarium/i, name: noun => `A laser-cut acrylic ${noun}` },
   // The garage: its MIG/TIG welder and plasma table do vehicle fabrication (hitches, racks, bumpers)
   { key: 'garage', run: 'migtig', mat: ['steel'], maxCm: 400, forms: /trailer hitch|hitch|exhaust|roll ?(bar|cage)|bumper|skid plate|tow bar|bull bar|roof rack|kart frame|go-?kart chassis|ladder rack|truck rack|trailer/i,
     name: noun => `A garage-fabricated steel ${noun}` },
@@ -158,7 +162,7 @@ const MAKER_CAPS = [
   { key: 'batchplant', mat: ['concrete'], maxCm: 250, outside: true,
     forms: /bench|planter|stepping stones?|bird ?bath|paver|block|slab|post base|countertop|garden edging|bollard|pad|footing|pier|fire ring|\bpot\b|trough|statue base|steps?|bowl|sphere|table/i,
     name: noun => `A cast concrete ${noun}` },
-  { key: 'haasvs1', mat: ['aluminium', 'steel'], maxCm: 50, forms: /bracket|plate|hub|knob|mount|bottle opener|block|part|spindle|pedal/i, name: (noun, m) => `A Haas-machined ${m === 'steel' ? 'steel' : 'aluminium'} ${noun}` },
+  { key: 'haasvs1', mat: ['aluminium', 'steel'], maxCm: 50, forms: /bracket|plate|hub|knob|mount|bottle opener|block|part|spindle|pedal|compass|sundial/i, name: (noun, m) => `A Haas-machined ${m === 'steel' ? 'steel' : 'aluminium'} ${noun}` },
   { key: 'plasma', mat: ['steel'], maxCm: 120, forms: /gusset|bracket|sign|silhouette|plate|wall art|stencil|coaster|tag|cutout|plaque/i, name: noun => `A plasma-cut steel ${noun}` },
   // Sodick wire EDM: 400 x 300 x 250 mm travel, cuts any conductive plate to a profile
   { key: 'edm', mat: ['steel', 'stainless', 'aluminium', 'titanium', 'metal'], maxCm: 40, forms: /gear|punch|die|key\b|spline|sprocket|cam\b|bracket|tool|blade|bottle opener|template|plate|pawl|ratchet/i,
@@ -187,7 +191,7 @@ const MAKER_SIZES = [
   [/\b(arch|bed frame|workbench|bed|ladder|gate|railing|countertop|slab|pad|steps|bench|trellis)\b/i, 200],
   [/\b(table|desk|bookcase|cabinet|chest|bird ?bath|fire pit|grill|bbq|barbecue|cart|wheelbarrow|coat rack|mailbox|bike rack|log rack|sawhorse|easel|propeller|chair|rack|bumper|roof rack|hitch|blade|bollard)\b/i, 110],
   [/\b(stool|box|lamp|birdhouse|bird feeder|stepping stones?|planter|tray|caddy|sign|sculpture|statue|bust|shel(f|ves)|stand|crate|footstool|manifold|flange|panel|frame|lantern|trough|paver|block|board|turbine|prototype)\b/i, 45],
-  [/\b(cup|mug|tumbler|goblet|bracket|gear|impeller|bowl|vase|candle|handle|mount|holder|case|enclosure|hinge|pedal|sprocket|plaque|insole|implant|duct|plate|spindle|hub|nozzle|figure|figurine|whistle|toy|top|model)\b/i, 18],
+  [/\b(cup|mug|tumbler|goblet|bracket|gear|impeller|bowl|vase|candle|handle|mount|holder|case|enclosure|hinge|pedal|sprocket|plaque|insole|implant|duct|plate|spindle|hub|nozzle|figure|figurine|whistle|toy|top|model|drone|quadcopter|compass|terrarium)\b/i, 18],
   [/\b(ring|jewel\w*|bead|key|clip|knob|button|insert|lens|marble|miniature|coaster|paperweight|ornament|bottle opener|hook|tag)\b/i, 6]
 ];
 function makerSizeCm(noun) {
@@ -1552,7 +1556,17 @@ function makerMarkBomLines(bom) {
 // Part families: what a kind of big thing is made of, written as real sub-assemblies with quantities.
 // The family is picked from the thing's name and its article; the frame material from what the article says.
 const MAKER_FAMILIES = [
-  { key: 'structure', re: /\b(shed|gazebo|pergola|playhouse|greenhouse|cabin|hut|shelter|outbuilding|barn|kiosk|pavilion|deck|footbridge|treehouse|chicken coop|coop|sauna|bus shelter)\b/i, site: 'spot', emoji: '🏠', r: 3.4,
+  { key: 'greenhouse', re: /\b(greenhouse|conservatory|cold ?frame|glasshouse|solarium)\b/i, site: 'spot', emoji: '🌿', r: 3.0,
+    subs: w => [
+      { key: 'foundation', name: 'Foundation and sill', lines: [['Ready-mix concrete for 4 corner piers (0.2 m³)', 1, 'load', 'p'], ['Pressure-treated 4 × 4 sill plates, 8 ft', 4, '', 'p'], ['Galvanised anchor bolts', 8, '', 'f']],
+        steps: [['fit', 'shovel', 'Digging and pouring the corner piers'], ['fit', 'drill', 'Bolting down the sill plates']] },
+      { key: 'frame', name: 'Frame', lines: [[w ? 'Cedar 2 × 4 studs and rafters, 8 ft' : 'Aluminium greenhouse extrusion bars, 8 ft', 18, '', 'p'], ['Galvanised corner gussets', 16, '', 'p'], [w ? '3 in. stainless deck screws' : 'M6 stainless bolts with nuts', 120, '', 'f']],
+        steps: [['cut', 'saw', 'Cutting the studs and rafters'], ['fit', 'drill', 'Assembling the frame plumb and square']] },
+      { key: 'glazing', name: 'Glazing and vents', lines: [['Twin-wall polycarbonate glazing panels, 4 × 8', 8, 'sheets', 'p'], ['Aluminium H-channel glazing strips', 12, '', 'p'], ['Automatic roof vent opener', 1, '', 'p'], ['Silicone glazing sealant', 2, 'tubes', 'c']],
+        steps: [['fit', 'drill', 'Fitting the glazing panels and channels'], ['fit', 'driver', 'Installing the roof vent opener'], ['inspect', null, 'Checking every seam for drafts']] }
+    ], tools: [['shovel', 'A post-hole shovel', 'the corner piers'], ['saw', 'A circular saw', 'cutting frame members'], ['drill', 'A cordless drill', 'screws and bolts'], ['driver', 'A screwdriver set', 'vent hardware']],
+    skills: ['Framing', 'Glazing'] },
+  { key: 'structure', re: /\b(shed|gazebo|pergola|playhouse|cabin|hut|shelter|outbuilding|barn|kiosk|pavilion|deck|footbridge|treehouse|chicken coop|coop|sauna|bus shelter)\b/i, site: 'spot', emoji: '🏠', r: 3.4,
     subs: w => [
       { key: 'foundation', name: 'Foundation', lines: [['Ready-mix concrete for 6 pier footings (0.3 m³)', 1, 'load', 'p'], ['8 in. cardboard concrete tube forms, 4 ft', 6, '', 'p'], ['Galvanised post bases', 6, '', 'p'], ['1/2 in. anchor bolts with washers', 6, '', 'f']],
         steps: [['fit', 'shovel', 'Digging the footing holes below the frost line'], ['fit', 'shovel', 'Pouring the concrete footings'], ['inspect', 'level', 'Checking the footings are level and square']] },
@@ -1594,6 +1608,16 @@ const MAKER_FAMILIES = [
       { key: 'electronics', name: 'Electronics', lines: [['Microcontroller board', 1, '', 'p'], ['Power supply 12 V', 1, '', 'p'], ['Hook-up wire kit', 1, '', 'c'], ['Solder', 1, 'spool', 'c']],
         steps: [['solder', 'iron', 'Soldering the wiring'], ['wire', 'driver', 'Wiring it up'], ['inspect', null, 'Powering it up']] }
     ], tools: [['drill', 'A cordless drill', 'holes'], ['driver', 'A screwdriver set', 'screws'], ['iron', 'A soldering iron', 'wiring']], skills: ['Electronics', 'Assembly'] },
+  { key: 'wind_turbine', re: /\b(wind ?turbine|wind ?generator|windmill|kinetic sculpture)\b/i, site: 'spot', emoji: '🌬️', r: 2.2,
+    subs: w => [
+      { key: 'mast', name: 'Tower and base', lines: [['Ready-mix concrete for mast footing (0.25 m³)', 1, 'load', 'p'], ['Steel 2 in. schedule-40 mast pipe, 10 ft', 2, '', 'p'], ['Guy-wire anchor kit with turnbuckles', 1, '', 'p']],
+        steps: [['fit', 'shovel', 'Pouring the mast footing'], ['fit', 'wrench', 'Erecting and guying the mast']] },
+      { key: 'rotor', name: 'Rotor and blades', lines: [[w ? 'Carved cedar rotor blades' : 'Fibreglass-reinforced rotor blades', 3, '', 'p'], ['Machined aluminium rotor hub', 1, '', 'p'], ['Stainless M8 hub bolts', 12, '', 'f']],
+        steps: [['fit', 'wrench', 'Balancing and bolting the blades to the hub'], ['inspect', null, 'Checking blade tracking']] },
+      { key: 'nacelle', name: 'Generator and tail', lines: [['Permanent-magnet alternator 12 V', 1, '', 'p'], ['Aluminium tail vane', 1, '', 'p'], ['Charge controller and heavy-gauge wire', 1, '', 'p']],
+        steps: [['wire', 'driver', 'Wiring the alternator to the controller'], ['fit', 'wrench', 'Mounting the nacelle and tail vane'], ['inspect', null, 'Testing cut-in in the breeze']] }
+    ], tools: [['shovel', 'A post-hole shovel', 'the mast footing'], ['wrench', 'A socket set', 'hub and mast bolts'], ['driver', 'A screwdriver set', 'controller wiring']],
+    skills: ['Fabrication', 'Electrical wiring'] },
   { key: 'thing', re: /./, site: 'bench', emoji: '🛠️', r: 1.5,
     subs: w => [
       { key: 'body', name: 'Main body', lines: [[w ? 'Hardwood boards, 1 × 8 in., 8 ft' : 'Steel 1 in. square tube, 20 ft', 3, '', 'p'], [w ? 'Wooden mounting blocks' : 'Steel mounting brackets', 6, '', 'p'], [w ? '#8 wood screws' : '1/4 in. bolts with nuts', 60, '', 'f']],
@@ -1667,7 +1691,10 @@ const FOOD_RECIPES = [
   [/toast/, 'toast', [['A loaf of whole-wheat sandwich bread', /sandwich bread|\bbread\b|\bloaf\b/i], ['A pound of butter', /\bbutter\b/i], ['A jar of strawberry jam', /\bjam\b|marmalade|honey/i]]],
   [/lemonade/, 'lemonade', [['A bag of lemons', /lemons?/i], ['A bag of sugar', /\bsugar\b/i]], true],
   [/hot chocolate|cocoa/, 'hot chocolate', [['A tin of cocoa powder', /cocoa/i], ['A carton of milk', /\bmilk\b/i], ['A bag of sugar', /\bsugar\b/i]], true],
+  [/cedar[- ]planked salmon|baked salmon|salmon/, 'cedar-planked salmon', [['A fillet of wild salmon', /salmon/i], ['A cedar grilling plank', /cedar.*plank|grilling plank/i], ['A bag of lemons', /lemons?/i], ['A bulb of garlic', /garlic/i]]],
+  [/berry smoothie|mixed berry smoothie/, 'berry smoothie', [['A bag of frozen mixed berries', /berr(y|ies)/i], ['A tub of Greek yogurt', /yogh?urt/i], ['A bunch of bananas', /bananas?/i], ['A jar of honey', /honey/i]], true],
   [/smoothie|milkshake|shake/, 'smoothie', [['A bunch of bananas', /bananas?/i], ['A bag of frozen berries', /berr(y|ies)/i], ['A tub of plain yogurt', /yogh?urt/i]], true],
+  [/iced matcha latte|matcha latte|matcha/, 'iced matcha latte', [['A tin of ceremonial matcha powder', /matcha/i], ['A carton of oat milk', /oat milk|\bmilk\b/i], ['A jar of honey', /honey/i]], true],
   [/coffee|latte|espresso/, 'coffee', [['A bag of ground coffee', /coffee/i], ['A carton of milk', /\bmilk\b/i]], true],
   [/\btea\b|chai/, 'tea', [['A box of black tea bags', /\btea\b/i], ['A jar of honey', /honey/i]], true],
   [/juice/, 'juice', [['A bag of oranges', /oranges?/i]], true]

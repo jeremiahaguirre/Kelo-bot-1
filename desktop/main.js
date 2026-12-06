@@ -2,7 +2,7 @@
 // Loads the same web files the GitHub Pages site uses, adds a native Settings menu,
 // and keeps API keys encrypted with the operating system's protection (Windows DPAPI).
 
-const { app, BrowserWindow, Menu, ipcMain, safeStorage, shell, session } = require('electron');
+const { app, BrowserWindow, Menu, Tray, nativeImage, ipcMain, safeStorage, shell, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { fileURLToPath } = require('url');
@@ -68,6 +68,8 @@ function openExternalSafely(url) {
 
 // One copy of the app at a time, so two windows never write his memory at once
 if (!app.requestSingleInstanceLock()) app.quit();
+app.isQuitting = false;
+let tray = null;
 
 const KEYS_FILE = () => path.join(app.getPath('userData'), 'api-keys.bin');
 
@@ -328,6 +330,96 @@ app.on('second-instance', () => {
   if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
 });
 
+function getMainWindow() {
+  return BrowserWindow.getAllWindows()[0] || null;
+}
+
+function toggleOrFocusMainWindow() {
+  const win = getMainWindow();
+  if (!win) {
+    createWindow();
+    return;
+  }
+  if (!win.isVisible() || win.isMinimized()) {
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  } else if (!win.isFocused()) {
+    win.focus();
+  } else {
+    win.hide();
+  }
+}
+
+function createTray() {
+  try {
+    const iconCandidates = [
+      path.join(APP_DIR, 'build', 'icon.png'),
+      path.join(APP_DIR, 'build', 'icon.ico'),
+      path.join(APP_DIR, 'icon.ico'),
+      path.join(APP_DIR, 'icon.png')
+    ];
+    const iconPath = iconCandidates.find((p) => {
+      try { return fs.existsSync(p); } catch (e) { return false; }
+    });
+    if (!iconPath) return;
+    const icon = nativeImage.createFromPath(iconPath);
+    if (!icon || icon.isEmpty()) return;
+
+    tray = new Tray(icon);
+    tray.setToolTip('Kelo-1 World');
+    const contextMenu = Menu.buildFromTemplate([
+      {
+        label: 'Show/Hide Kelo-1 World',
+        click: () => {
+          const win = getMainWindow();
+          if (!win) { createWindow(); return; }
+          if (win.isVisible() && !win.isMinimized()) {
+            win.hide();
+          } else {
+            if (win.isMinimized()) win.restore();
+            win.show();
+            win.focus();
+          }
+        }
+      },
+      {
+        label: 'Check for Updates',
+        click: () => {
+          const win = getMainWindow();
+          if (win) {
+            if (win.isMinimized()) win.restore();
+            win.show();
+            win.focus();
+            win.webContents.send('kelo:open-settings');
+          }
+          Promise.all([content.checkForContentUpdate(RUN_DIR), shellUpdater.checkShell()]).catch(() => {});
+        }
+      },
+      {
+        label: 'Open Memory Folder',
+        click: () => shell.openPath(MEMORY_DIR())
+      },
+      { type: 'separator' },
+      {
+        label: 'Quit',
+        click: () => {
+          app.isQuitting = true;
+          app.quit();
+        }
+      }
+    ]);
+    tray.setContextMenu(contextMenu);
+    tray.on('click', toggleOrFocusMainWindow);
+  } catch (e) {
+    // Headless or missing tray support should never crash the app
+  }
+}
+
+app.on('before-quit', () => {
+  app.isQuitting = true;
+});
+
 app.whenReady().then(() => {
   // The game never needs the camera, microphone, location or notifications: refuse every request
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
@@ -337,6 +429,7 @@ app.whenReady().then(() => {
   RUN_DIR_REAL = realPath(RUN_DIR);
   if (!RUN_DIR_REAL) { RUN_DIR = APP_DIR; RUN_DIR_REAL = APP_DIR_REAL; content.useInstalled(APP_DIR); }
   createWindow();
+  createTray();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

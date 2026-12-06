@@ -91,6 +91,52 @@ function keloVoiceStop() {
   }
 }
 
+function keloVoiceMoodParams() {
+  let rate = 1.0;
+  let pitch = 1.05;
+  if (typeof state === 'undefined' || !state) return { rate, pitch };
+
+  const mood = String(state.moodTitle || '').toLowerCase();
+  if (/\b(excit\w*|happy|joy\w*|inspir\w*|curious|proud|amaz\w*|wonder\w*|thrill\w*|discover\w*|rested)\b/.test(mood)) {
+    rate += 0.04;
+    pitch += 0.05;
+  } else if (/\b(calm\w*|peace\w*|relax\w*|seren\w*|content|cozy|unwind\w*|quiet|stroll\w*|shore)\b/.test(mood)) {
+    rate -= 0.04;
+    pitch -= 0.02;
+  } else if (/\b(tired|sleep\w*|exhaust\w*|drowsy|foggy|muddled|heavy|collapsed|dozing|hungry|thirsty)\b/.test(mood)) {
+    rate -= 0.07;
+    pitch -= 0.05;
+  } else if (/\b(worried|anxious|nervous|overwhelm\w*|frustrat\w*|stuck)\b/.test(mood)) {
+    rate += 0.03;
+    pitch += 0.03;
+  }
+
+  if (typeof state.calmLevel === 'number' && Number.isFinite(state.calmLevel)) {
+    if (state.calmLevel >= 75) {
+      rate -= 0.02;
+      pitch -= 0.01;
+    } else if (state.calmLevel <= 25) {
+      rate += 0.03;
+      pitch += 0.02;
+    }
+  }
+
+  if (typeof state.health === 'number' && Number.isFinite(state.health)) {
+    if (state.health < 30) {
+      rate -= 0.05;
+      pitch -= 0.04;
+    } else if (state.health >= 85) {
+      rate += 0.01;
+      pitch += 0.01;
+    }
+  }
+
+  return {
+    rate: Math.round(Math.max(0.88, Math.min(1.12, rate)) * 1000) / 1000,
+    pitch: Math.round(Math.max(0.95, Math.min(1.15, pitch)) * 1000) / 1000
+  };
+}
+
 function keloSpeak(text, opts = {}) {
   if (opts.source !== 'bubble' && keloVoice.bubbleTimer) {
     clearTimeout(keloVoice.bubbleTimer);
@@ -121,9 +167,10 @@ function keloSpeak(text, opts = {}) {
     keloVoiceSyncHuman(false);
   }
 
+  const moodParams = keloVoiceMoodParams();
   const utter = new SpeechSynthesisUtterance(clean);
-  utter.rate = typeof opts.rate === 'number' ? opts.rate : 1.0;
-  utter.pitch = typeof opts.pitch === 'number' ? opts.pitch : 1.05;
+  utter.rate = typeof opts.rate === 'number' ? opts.rate : moodParams.rate;
+  utter.pitch = typeof opts.pitch === 'number' ? opts.pitch : moodParams.pitch;
   utter.volume = typeof opts.volume === 'number' ? opts.volume : 0.9;
   const voice = keloPickVoice();
   if (voice) utter.voice = voice;

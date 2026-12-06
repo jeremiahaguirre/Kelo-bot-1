@@ -107,6 +107,8 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     applyTimeOfDay();
     renderClockUI();
-    setInterval(() => { applyTimeOfDay(); renderClockUI(); }, 5000);
+    const clockSlow = () => { applyTimeOfDay(); renderClockUI(); };
+    if (typeof perfEvery === 'function') perfEvery(5000, clockSlow);
+    else setInterval(clockSlow, 5000);
   }, 0);
 });

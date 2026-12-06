@@ -1477,6 +1477,7 @@ window.addEventListener('DOMContentLoaded', () => {
     state.riding = null;
     renderVehicles3D();
     renderVehiclesList();
-    setInterval(renderVehiclesList, 5000);
+    if (typeof perfEvery === 'function') perfEvery(5000, renderVehiclesList);
+    else setInterval(renderVehiclesList, 5000);
   }, 50);
 });

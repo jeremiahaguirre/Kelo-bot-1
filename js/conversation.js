@@ -238,6 +238,14 @@ function parseChatActionRequest(message) {
           run: () => { const spot = chooseDigSpot(); return digAt(spot.x, spot.z, 'Asked in Chat'); }
         };
       }
+      if (/\b(kuber|uber)\b/.test(s)) {
+        const inLA = typeof laTripPhase === 'function' && laTripPhase() === 'la';
+        return {
+          label: 'Calling a free Kuber',
+          reply: inLA ? 'Calling a free Kuber right now!' : 'I can only hail a free Kuber once I\'m in Los Angeles!',
+          run: () => (inLA && typeof laCallKuber === 'function' ? laCallKuber() : false)
+        };
+      }
       if (/\b(go to la|los angeles|trip to la|office (job|shift)|hollywood|pier)\b/.test(s)) {
         const unlocked = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
         return {

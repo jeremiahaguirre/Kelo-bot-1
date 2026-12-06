@@ -72,6 +72,7 @@ function laStoreSectionHtml() {
         <div class="flex flex-wrap gap-2 mt-2">
           ${away ? `<button type="button" class="ui-btn" data-la-home ${phase === 'la' ? '' : 'disabled'}><i class="ph-bold ph-train" data-hud-emoji="🚆" aria-hidden="true"></i>Come home</button>`
             : `<button type="button" class="ui-btn ui-btn-primary" data-la-go><i class="ph-bold ph-train" data-hud-emoji="🚆" aria-hidden="true"></i>Take the train to LA</button>`}
+          ${phase === 'la' ? `<button type="button" class="ui-btn" data-la-kuber><i class="ph-bold ph-taxi" data-hud-emoji="🚕" aria-hidden="true"></i>Call a free Kuber</button>` : ''}
           <button type="button" class="ui-btn" data-la-trade ${tradeCounterWhere() ? '' : 'disabled title="The Trade Counter is not on the map yet"'}><i class="ph-bold ph-storefront" data-hud-emoji="🏪" aria-hidden="true"></i>Trade Counter</button>
           ${ent && ent.via !== 'purchase' ? '<button type="button" class="ui-btn ui-btn-quiet" data-la-test-lock title="For the owner: switches the expansion off again">Turn off (testing)</button>' : ''}
         </div>
@@ -106,6 +107,7 @@ function initLaStoreUI() {
         else if (b.hasAttribute('data-la-test-lock')) laSetUnlocked(false);
         else if (b.hasAttribute('data-la-go')) { if (typeof laTripStart === 'function') laTripStart('Asked to visit LA'); renderLaStorePanel(); }
         else if (b.hasAttribute('data-la-home')) { if (typeof laTripReturn === 'function') laTripReturn(); renderLaStorePanel(); }
+        else if (b.hasAttribute('data-la-kuber')) { if (typeof laCallKuber === 'function') laCallKuber(); renderLaStorePanel(); }
         else if (b.hasAttribute('data-la-trade')) tradeCounterOpenUI();
         else if (b.dataset.laPlay) { const r = (laState().roles || []).find(x => String(x.at) === b.dataset.laPlay); if (r && typeof laClipOpen === 'function') laClipOpen(r); }
       });

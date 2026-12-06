@@ -311,9 +311,10 @@ function keloSmoothRoot(dt) {
       const speed = Math.max(keloMotion.speed, state.riding ? 30 : 9);
       const stepOk = speed * dt * 1.6 + 0.03;
       r.prev.copy(P);
-      if (all > 4) {
-        r.corr.set(0, 0, 0);             // a real teleport: snap
-      } else if (flat > stepOk || (Math.abs(dy) > 0.06 + flat * 1.5 && !riding)) {
+      if (all > 4 || riding) {
+        r.corr.set(0, 0, 0);             // a real teleport or moving platform/train: snap cleanly with zero drift
+        if (r.vel) r.vel.set(0, 0, 0);
+      } else if (flat > stepOk || Math.abs(dy) > 0.06 + flat * 1.5) {
         r.corr.x -= flat > stepOk ? dx : 0;
         r.corr.z -= flat > stepOk ? dz : 0;
         r.corr.y -= dy;

@@ -27,7 +27,7 @@ const LA_ORIGIN = { x: 12000, z: 0 };
 const LA_LAYER = 5;
 // Tickets (owner's rule): he needs one in each direction and it is free (a $0.00 "free pass"); the fare never
 // touches his balance. No ticket, no boarding: he goes back to the machine first.
-const LA_TRAIN_SPEED = 26;                  // world units a second at line speed (~58 km/h)
+const LA_TRAIN_SPEED = 52;                  // world units a second at line speed (~115 km/h)
 const LA_WALK = 1.9;                        // his walking pace on the trip's scripted paths
 // Tests on slow machines shorten rides and pauses with this (1 = real time)
 let LA_TIME_SCALE = 1;
@@ -316,10 +316,12 @@ function laCamFrame(dt) {
       const side = -(laTrip.camSide || 1);
       const want = laCarToWorld(car, seat ? seat.x + 5.5 : 6, LA_CAR.floor + 3.2, side * 9.5, laCamTmp.p);
       const look = laCarToWorld(car, seat ? seat.x : 0, LA_CAR.floor + 1.0, seat ? seat.z : 0, laCamTmp.t);
-      const gy = getIslandGroundHeight(want.x, want.z);
-      if (want.y < gy + 2.5) want.y = gy + 2.5;
+      const gy = (typeof laInLaArea === 'function' && laInLaArea(want.x, want.z) && typeof laGroundWorld === 'function')
+        ? laGroundWorld(want.x, want.z)
+        : getIslandGroundHeight(want.x, want.z);
+      if (want.y < gy + 1.6) want.y = gy + 1.6;
       if (!laTrip.camCur) laTrip.camCur = { p: want.clone(), t: look.clone() };
-      const k = 1 - Math.exp(-6 * dt);
+      const k = 1 - Math.exp(-20 * dt);
       laTrip.camCur.p.lerp(want, k);
       laTrip.camCur.t.lerp(look, k);
       camera.position.copy(laTrip.camCur.p);
@@ -505,7 +507,7 @@ async function laTripStart(reason = 'Off to LA') {
         const focus = () => laTrip.train.cars[0].group.position;
         if (typeof setKeloFocus === 'function') setKeloFocus(focus);
         state.speechBubble = 'Here it comes.';
-        await laRun(path, from, stopS, Math.max(5000, (from - stopS) / LA_TRAIN_SPEED * 1000 * 1.7), 'stop');
+        await laRun(path, from, stopS, Math.max(3200, (from - stopS) / LA_TRAIN_SPEED * 1000 * 1.4), 'stop');
         await laWait(600);
         // Doors open; on he gets
         laSetPhase('boarding');
@@ -526,7 +528,7 @@ async function laTripStart(reason = 'Off to LA') {
         laTrip.camSide = side;
         const runLen = path.len + 40 - stopS;
         let faded = false;
-        await laRun(path, stopS, path.len + 40, Math.max(9000, runLen / LA_TRAIN_SPEED * 1000 * 1.35), 'go', (k, s) => {
+        await laRun(path, stopS, path.len + 40, Math.max(4500, runLen / LA_TRAIN_SPEED * 1000 * 1.15), 'go', (k, s) => {
           if (!faded && s > path.len - 25) { faded = true; laFade(true, 'In the tunnel…'); }
         });
         if (!faded) await laFade(true, 'In the tunnel…');
@@ -606,7 +608,7 @@ async function laArriveLA(W) {
       // (the time it took to build LA counts towards the black)
       await laWait(Math.max(300, 1500 - (laTrip.buildMs || 0)));
       laFade(false, '');
-      await laRun(path, 0, L.stopS, Math.max(7000, L.stopS / LA_TRAIN_SPEED * 1000 * 1.6), 'stop');
+      await laRun(path, 0, L.stopS, Math.max(3800, L.stopS / LA_TRAIN_SPEED * 1000 * 1.35), 'stop');
       const side = laPlatformSide(laTrip.train, L.waitSpot);
       laTrip.camSide = side;
       laSetPhase('arriving-la');
@@ -658,7 +660,7 @@ async function laTripReturn() {
         laTrip.cam = 'ride';
         laTrip.camSide = side;
         let faded = false;
-        await laRun(W.line, L.stopS, -40, Math.max(9000, (L.stopS + 40) / LA_TRAIN_SPEED * 1000 * 1.35), 'go', (k, s) => {
+        await laRun(W.line, L.stopS, -40, Math.max(4500, (L.stopS + 40) / LA_TRAIN_SPEED * 1000 * 1.15), 'go', (k, s) => {
           if (!faded && s < 20) { faded = true; laFade(true, 'In the tunnel…'); }
         });
         if (!faded) await laFade(true, 'In the tunnel…');
@@ -700,7 +702,7 @@ async function laArriveHome() {
       await laWait(1200);
       laFade(false, '');
       laSetPhase('arriving');
-      await laRun(path, from, line.stopS, Math.max(8000, (from - line.stopS) / LA_TRAIN_SPEED * 1000 * 1.6), 'stop');
+      await laRun(path, from, line.stopS, Math.max(4200, (from - line.stopS) / LA_TRAIN_SPEED * 1000 * 1.35), 'stop');
       const side = laPlatformSide(laTrip.train, st.waitSpot);
       await laWait(400);
       await laDoors(side, true);

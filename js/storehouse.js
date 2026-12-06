@@ -303,16 +303,59 @@ function buildStorehouse3D() {
       zoneLine.position.set(0, 0.158, STOREHOUSE_BARRIER_Z);
       storehouseGroup.add(zoneLine);
 
-      // A roller door rolled up in its drum over the doorway, with its guide rails
+      // Motorized steel roller-shutter door with corrugated ribs + guide rails + animated roll-up
       const steel = new THREE.MeshStandardMaterial({ color: 0x8d959e, roughness: 0.4, metalness: 0.7 });
       const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 2.7, 16), steel);
       drum.rotation.z = Math.PI / 2; drum.position.set(0, wallH - 0.72, d / 2 - 0.2);
       storehouseGroup.add(drum);
+      const shutterDoor = new THREE.Group();
+      const shutterH = wallH - 0.78;
+      const shutterPanel = new THREE.Mesh(new THREE.BoxGeometry(2.58, shutterH, 0.045), steel);
+      shutterPanel.position.set(0, -shutterH / 2, 0);
+      shutterDoor.add(shutterPanel);
+      for (let ry = 0.22; ry < shutterH - 0.1; ry += 0.26) {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.04, 0.065), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.45, metalness: 0.6 }));
+        rib.position.set(0, -ry, 0);
+        shutterDoor.add(rib);
+      }
+      const shutterBottom = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.07), lineYellow);
+      shutterBottom.position.set(0, -shutterH + 0.04, 0);
+      shutterDoor.add(shutterBottom);
+      shutterDoor.position.set(0, wallH - 0.74, d / 2 - 0.12);
+      storehouseGroup.add(shutterDoor);
+      let shDoorOpen = 0, shDoorLast = null;
+      shutterPanel.onBeforeRender = () => {
+        const p = state.botPos || { x: 999, z: 999 };
+        const near = Math.hypot(p.x - cx, p.z - (cz + STOREHOUSE_OUTSIDE_Z * S)) < 4.5 || storehouseInUse();
+        const now = performance.now(), dt = shDoorLast === null ? 1 / 60 : Math.min(0.1, (now - shDoorLast) / 1000);
+        shDoorLast = now;
+        shDoorOpen += ((near ? 1 : 0) - shDoorOpen) * (1 - Math.exp(-5 * dt));
+        shutterDoor.scale.y = Math.max(0.06, 1 - shDoorOpen * 0.94);
+      };
       [-1.33, 1.33].forEach(x => {
         const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, wallH - 0.7, 0.08), steel);
         rail.position.set(x, (wallH - 0.7) / 2, d / 2 - 0.12);
         storehouseGroup.add(rail);
       });
+      // Safety bollards flanking doorway + concrete loading apron + live AS/RS bay status beacon
+      [-1.48, 1.48].forEach(bx => {
+        const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.78, 10), lineYellow);
+        bol.position.set(bx, 0.39, d / 2 + 0.24); bol.castShadow = true;
+        storehouseGroup.add(bol);
+      });
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.06, 1.1), woodFloor);
+      apron.position.set(0, 0.03, d / 2 + 0.55); apron.receiveShadow = true;
+      storehouseGroup.add(apron);
+      const bayBeaconMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 0.7, roughness: 0.25 });
+      const bayBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 10), bayBeaconMat);
+      bayBeacon.position.set(1.48, wallH - 0.85, d / 2 + 0.12);
+      storehouseGroup.add(bayBeacon);
+      bayBeacon.onBeforeRender = () => {
+        const active = storehouseInUse();
+        bayBeaconMat.color.setHex(active ? 0xf59e0b : 0x22c55e);
+        bayBeaconMat.emissive.setHex(active ? 0xf59e0b : 0x22c55e);
+        bayBeaconMat.emissiveIntensity = active ? (1.2 + Math.sin(performance.now() * 0.01) * 0.8) : 0.6;
+      };
       // LED work lights under the roof
       const ledMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, emissive: 0xf4f1e8, emissiveIntensity: 1.6, roughness: 0.4 });
       [-1.2, 1.2].forEach(x => {
@@ -357,8 +400,8 @@ function buildStorehouse3D() {
       // Real board siding, painted trim and a steel roof (js/materials.js)
       if (typeof dressBuilding === 'function') dressBuilding(storehouseGroup, [[barnRed, 'siding', 2], [trim, 'paintedwood'], [roofMat, 'metalroof', 2], [woodFloor, 'concretefloor', 2]]);
       scene.add(storehouseGroup);
-      // Static parts joined per material (the shelves' contents, the roof, AS/RS dynamic parts and the sign stay apart)
-      if (typeof bldFinish === 'function') bldFinish(storehouseGroup, () => [shelfItemsGroup, overflowGroup, asrsDynamicGroup, roof, sign]);
+      // Static parts joined per material (the shelves' contents, the roof, AS/RS dynamic parts, shutter door, beacon and the sign stay apart)
+      if (typeof bldFinish === 'function') bldFinish(storehouseGroup, () => [shelfItemsGroup, overflowGroup, asrsDynamicGroup, roof, sign, shutterDoor, bayBeacon]);
       // Its walls (going in and out is the indoor trip's job, js/basements.js); he waits at the doorway
       addObstacle(obstacleBox(cx, cz, (w / 2 + 0.08) * S, (d / 2 + 0.08) * S, { placeR: 3.0 * S, building: 'storehouse', door: { x: cx - 0.75 * S, z: cz + STOREHOUSE_OUTSIDE_Z * S } }));
       renderStorehouseShelves3D();

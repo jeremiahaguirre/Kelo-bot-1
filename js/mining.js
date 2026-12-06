@@ -521,9 +521,8 @@ window.addEventListener('DOMContentLoaded', () => {
     const sites = state.digSites.slice();
     let idx = 0;
     const step = () => {
-      const end = Math.min(idx + 3, sites.length);
-      for (; idx < end; idx++) {
-        const site = sites[idx];
+      if (idx < sites.length) {
+        const site = sites[idx++];
         refreshTerrainAround(site.x, site.z, 1.6 + site.depth * 0.45);
         updateDirtPile3D(site);
       }

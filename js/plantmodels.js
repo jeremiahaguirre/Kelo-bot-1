@@ -1348,32 +1348,37 @@ function initAggregatePlant3D() {
       }
       aggregatePlantGroup = new THREE.Group();
       aggregatePlantGroup.name = 'aggregatePlant';
-      aggregatePlantGroup.add(buildAggregatePlantGround());
-      ['batch', 'asphalt'].forEach(kind => {
-        const o = plantSiteLocal(kind);
-        const s = plantStandIns(kind);
-        s.position.set(o.x, aggregatePlantSite().y, o.z);
-        aggregatePlantGroup.add(s);
-        plantStandInMeshes[kind] = s;
-        if (typeof perfWatchBuilding === 'function') {
-          perfWatchBuilding({
-            key: 'plant-' + kind,
-            center: () => new THREE.Vector3(o.x, 10, o.z - 12),
-            radius: 30,   // (map 2026: the plants are real size, js/plantsite.js)
-            forced: () => (typeof plantBusyWith === 'function' && plantBusyWith() === kind && Math.hypot(camera.position.x - o.x, camera.position.z - o.z) < 160),
-            show: near => showPlantDetail(kind, near),
-            tick: near => { if (near) updatePlantViz(kind); if (kind === 'batch') plantTrucksTick(); }
-          });
-        } else showPlantDetail(kind, true);
-      });
-      scene.add(aggregatePlantGroup);
-      concretePourGroup = new THREE.Group();
-      concretePourGroup.name = 'concretePours';
-      scene.add(concretePourGroup);
-      // Walk around the machines, not through them (the truck lane stays open)
-      aggregatePlantObstacles().forEach(o => worldObstacles.push(o));
-      refreshConcretePours();
-      initPlantHover();
+      setTimeout(() => {
+        if (!scene || !aggregatePlantGroup) return;
+        aggregatePlantGroup.add(buildAggregatePlantGround());
+        ['batch', 'asphalt'].forEach(kind => {
+          const o = plantSiteLocal(kind);
+          const s = plantStandIns(kind);
+          s.position.set(o.x, aggregatePlantSite().y, o.z);
+          aggregatePlantGroup.add(s);
+          plantStandInMeshes[kind] = s;
+          if (typeof perfWatchBuilding === 'function') {
+            perfWatchBuilding({
+              key: 'plant-' + kind,
+              center: () => new THREE.Vector3(o.x, 10, o.z - 12),
+              radius: 30,   // (map 2026: the plants are real size, js/plantsite.js)
+              forced: () => (typeof plantBusyWith === 'function' && plantBusyWith() === kind && Math.hypot(camera.position.x - o.x, camera.position.z - o.z) < 160),
+              show: near => showPlantDetail(kind, near),
+              tick: near => { if (near) updatePlantViz(kind); if (kind === 'batch') plantTrucksTick(); }
+            });
+          } else showPlantDetail(kind, true);
+        });
+        scene.add(aggregatePlantGroup);
+        concretePourGroup = new THREE.Group();
+        concretePourGroup.name = 'concretePours';
+        scene.add(concretePourGroup);
+        setTimeout(() => {
+          // Walk around the machines, not through them (the truck lane stays open)
+          aggregatePlantObstacles().forEach(o => worldObstacles.push(o));
+          refreshConcretePours();
+          initPlantHover();
+        }, 0);
+      }, 0);
     }
 
 // Obstacle circles for the solid parts (world coordinates)

@@ -518,11 +518,19 @@ function renderMiningUI() {
 window.addEventListener('DOMContentLoaded', () => {
   // After main.js has loaded his state and built the terrain: restore holes and dirt piles
   const restore = () => {
-    state.digSites.forEach(site => {
-      refreshTerrainAround(site.x, site.z, 1.6 + site.depth * 0.45);
-      updateDirtPile3D(site);
-    });
-    renderMiningUI();
+    const sites = state.digSites.slice();
+    let idx = 0;
+    const step = () => {
+      const end = Math.min(idx + 3, sites.length);
+      for (; idx < end; idx++) {
+        const site = sites[idx];
+        refreshTerrainAround(site.x, site.z, 1.6 + site.depth * 0.45);
+        updateDirtPile3D(site);
+      }
+      if (idx < sites.length) setTimeout(step, 0);
+      else setTimeout(renderMiningUI, 0);
+    };
+    step();
   };
   if (typeof requestIdleCallback === 'function') requestIdleCallback(restore, { timeout: 1000 });
   else setTimeout(restore, 150);

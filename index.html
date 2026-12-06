@@ -982,7 +982,7 @@
   </div>
 
 <div id="aiConfigModal" class="hidden ui-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-    <form class="ui-dialog-panel max-w-lg" onsubmit="return false" autocomplete="off">
+    <div class="ui-dialog-panel max-w-lg">
       <div class="ui-dialog-head">
         <h3 id="settingsTitle" class="ui-dialog-title">Settings</h3>
         <button id="btnCloseAIConfigModal" type="button" class="ui-icon-btn" aria-label="Close settings"><i class="ph-bold ph-x" data-hud-emoji="✕" aria-hidden="true"></i></button>
@@ -991,9 +991,9 @@
         <h4 class="ui-section-title">AI brain (optional)</h4>
         <p class="ui-note">Without a key Kelo-1 thinks with his built-in brain. With a key he uses Gemini first, then Claude. Keys stay on this device.</p>
         <label class="ui-label" for="geminiApiKeyInput">Gemini API key</label>
-        <div class="flex gap-2"><input id="geminiApiKeyInput" type="password" autocomplete="off" placeholder="From Google AI Studio" class="ui-input flex-1 font-mono"><button type="button" data-remove-key="gemini" class="ui-btn ui-btn-danger shrink-0">Remove</button></div>
+        <form class="flex gap-2" autocomplete="off"><input id="geminiApiKeyInput" type="password" autocomplete="off" placeholder="From Google AI Studio" class="ui-input flex-1 font-mono"><button type="button" data-remove-key="gemini" class="ui-btn ui-btn-danger shrink-0">Remove</button></form>
         <label class="ui-label" for="anthropicApiKeyInput">Anthropic (Claude) API key</label>
-        <div class="flex gap-2"><input id="anthropicApiKeyInput" type="password" autocomplete="off" placeholder="sk-ant-..." class="ui-input flex-1 font-mono"><button type="button" data-remove-key="anthropic" class="ui-btn ui-btn-danger shrink-0">Remove</button></div>
+        <form class="flex gap-2" autocomplete="off"><input id="anthropicApiKeyInput" type="password" autocomplete="off" placeholder="sk-ant-..." class="ui-input flex-1 font-mono"><button type="button" data-remove-key="anthropic" class="ui-btn ui-btn-danger shrink-0">Remove</button></form>
         <p id="aiKeyStatus" class="ui-note" aria-live="polite"></p>
       </section>
       <section class="ui-dialog-section">
@@ -1001,13 +1001,13 @@
           <summary class="ui-section-title cursor-pointer">Photo sources (optional keys)</summary>
           <p class="ui-note">Without keys Kelo-1 finds free-to-use photos on Wikimedia Commons, Openverse, museum collections and NASA. A free key from any of these adds it as a source too. Keys stay on this device and are only sent to their own site.</p>
           <div id="photoKeyInputs" class="space-y-2">
-            <label class="ui-label" for="photoKey_pexels">Pexels API key</label><input id="photoKey_pexels" data-photo-key="pexels" type="password" autocomplete="off" class="ui-input w-full font-mono">
-            <label class="ui-label" for="photoKey_unsplash">Unsplash access key</label><input id="photoKey_unsplash" data-photo-key="unsplash" type="password" autocomplete="off" class="ui-input w-full font-mono">
-            <label class="ui-label" for="photoKey_pixabay">Pixabay API key</label><input id="photoKey_pixabay" data-photo-key="pixabay" type="password" autocomplete="off" class="ui-input w-full font-mono">
-            <label class="ui-label" for="photoKey_flickr">Flickr API key</label><input id="photoKey_flickr" data-photo-key="flickr" type="password" autocomplete="off" class="ui-input w-full font-mono">
-            <label class="ui-label" for="photoKey_smithsonian">Smithsonian (api.data.gov) key</label><input id="photoKey_smithsonian" data-photo-key="smithsonian" type="password" autocomplete="off" class="ui-input w-full font-mono">
-            <label class="ui-label" for="photoKey_europeana">Europeana API key</label><input id="photoKey_europeana" data-photo-key="europeana" type="password" autocomplete="off" class="ui-input w-full font-mono">
-            <label class="ui-label" for="photoKey_rijksmuseum">Rijksmuseum API key</label><input id="photoKey_rijksmuseum" data-photo-key="rijksmuseum" type="password" autocomplete="off" class="ui-input w-full font-mono">
+            <form autocomplete="off"><label class="ui-label" for="photoKey_pexels">Pexels API key</label><input id="photoKey_pexels" data-photo-key="pexels" type="password" autocomplete="off" class="ui-input w-full font-mono"></form>
+            <form autocomplete="off"><label class="ui-label" for="photoKey_unsplash">Unsplash access key</label><input id="photoKey_unsplash" data-photo-key="unsplash" type="password" autocomplete="off" class="ui-input w-full font-mono"></form>
+            <form autocomplete="off"><label class="ui-label" for="photoKey_pixabay">Pixabay API key</label><input id="photoKey_pixabay" data-photo-key="pixabay" type="password" autocomplete="off" class="ui-input w-full font-mono"></form>
+            <form autocomplete="off"><label class="ui-label" for="photoKey_flickr">Flickr API key</label><input id="photoKey_flickr" data-photo-key="flickr" type="password" autocomplete="off" class="ui-input w-full font-mono"></form>
+            <form autocomplete="off"><label class="ui-label" for="photoKey_smithsonian">Smithsonian (api.data.gov) key</label><input id="photoKey_smithsonian" data-photo-key="smithsonian" type="password" autocomplete="off" class="ui-input w-full font-mono"></form>
+            <form autocomplete="off"><label class="ui-label" for="photoKey_europeana">Europeana API key</label><input id="photoKey_europeana" data-photo-key="europeana" type="password" autocomplete="off" class="ui-input w-full font-mono"></form>
+            <form autocomplete="off"><label class="ui-label" for="photoKey_rijksmuseum">Rijksmuseum API key</label><input id="photoKey_rijksmuseum" data-photo-key="rijksmuseum" type="password" autocomplete="off" class="ui-input w-full font-mono"></form>
           </div>
         </details>
       </section>

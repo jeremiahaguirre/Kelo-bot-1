@@ -1169,7 +1169,9 @@ window.addEventListener('DOMContentLoaded', () => {
     else setInterval(checkDeepWater, 300);
     state.riding = null;
     state.ridingSpeed = 1;
-    buildVehicleYard3D();
-    renderVehicles3D();
+    setTimeout(() => {
+      buildVehicleYard3D();
+      setTimeout(() => renderVehicles3D(), 0);
+    }, 0);
   }, 0);
 });

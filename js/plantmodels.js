@@ -1344,7 +1344,7 @@ function initAggregatePlant3D() {
       });
       if (typeof refreshTerrainAround === 'function') {
         const S = aggregatePlantSite();
-        for (let x = S.x - S.w / 2; x <= S.x + S.w / 2; x += 4) refreshTerrainAround(x, S.z, S.d / 2 + PLANT_BLEND_NORTH);
+        setTimeout(() => refreshTerrainAround(S.x, S.z, Math.hypot(S.w / 2, S.d / 2) + PLANT_BLEND_NORTH), 0);
       }
       aggregatePlantGroup = new THREE.Group();
       aggregatePlantGroup.name = 'aggregatePlant';

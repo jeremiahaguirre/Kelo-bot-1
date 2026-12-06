@@ -1479,9 +1479,13 @@ window.addEventListener('DOMContentLoaded', () => {
     // Trailers that arrived before this file existed get a spot in the trailer row
     state.vehicles.filter(v => trailerKindOf(v.name) && !TRAILER_SLOTS.some(([x, z]) => Math.hypot(v.x - x, v.z - z) < 5) && !(state.tripState.hitch && state.tripState.hitch.trailer === v.id)).forEach(parkNewTrailer);
     state.riding = null;
-    renderVehicles3D();
-    renderVehiclesList();
-    if (typeof perfEvery === 'function') perfEvery(5000, renderVehiclesList);
-    else setInterval(renderVehiclesList, 5000);
+    setTimeout(() => {
+      renderVehicles3D();
+      setTimeout(() => {
+        renderVehiclesList();
+        if (typeof perfEvery === 'function') perfEvery(5000, renderVehiclesList);
+        else setInterval(renderVehiclesList, 5000);
+      }, 0);
+    }, 0);
   }, 50);
 });

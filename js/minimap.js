@@ -636,9 +636,11 @@ function initChangesMap() {
         renderChangesMapPanel();
         changesMapDraw();
       });
-      setInterval(() => {
+      const drawSlow = () => {
         if (!cv.offsetParent) return;
         renderChangesMapPanel();
         changesMapDraw();
-      }, 500);
+      };
+      if (typeof perfEvery === 'function') perfEvery(500, drawSlow);
+      else setInterval(drawSlow, 500);
     }

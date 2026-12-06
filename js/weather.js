@@ -748,8 +748,7 @@ function weatherSummaryForAI() {
 let weatherSnowmanMesh = null;
 async function buildSnowmanActivity(originLabel = 'Winter Fun') {
       if (currentSeason() !== 'Winter' || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
-      state.isPracticing = true;
-      try {
+      const run = async () => {
         const sx = (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.house ? MAP_LAYOUT.house.x - 4.2 : -13.7);
         const sz = (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.house ? MAP_LAYOUT.house.z + 5.5 : -9.7);
         state.currentLocKey = 'custom';
@@ -790,15 +789,15 @@ async function buildSnowmanActivity(originLabel = 'Winter Fun') {
         if (typeof showToast === 'function') showToast('⛄ Kelo-1 built a snowman!');
         renderAllUI();
         return true;
-      } finally {
-        state.isPracticing = false;
-      }
+      };
+      if (typeof acquireActivityLock === 'function') return acquireActivityLock('isPracticing', run);
+      state.isPracticing = true;
+      try { return await run(); } finally { state.isPracticing = false; }
     }
 
 async function summerCampfireStory(originLabel = 'Summer Dusk') {
       if (currentSeason() !== 'Summer' || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
-      state.isPracticing = true;
-      try {
+      const run = async () => {
         const cf = typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.campfire ? MAP_LAYOUT.campfire : { x: -33, z: -12.5 };
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the lakeside campfire';
@@ -814,9 +813,10 @@ async function summerCampfireStory(originLabel = 'Summer Dusk') {
         if (typeof companionSay === 'function') companionSay('That was a great story, Kelo!', 3200);
         renderAllUI();
         return true;
-      } finally {
-        state.isPracticing = false;
-      }
+      };
+      if (typeof acquireActivityLock === 'function') return acquireActivityLock('isPracticing', run);
+      state.isPracticing = true;
+      try { return await run(); } finally { state.isPracticing = false; }
     }
 
 window.addEventListener('DOMContentLoaded', () => {

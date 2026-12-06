@@ -123,6 +123,7 @@ for (const f of bundledFiles) rmSync(join(OUT, f));
   writeFileSync(join(OUT, 'sw.js'), sw);
   html = swap(html, '</head>', `  <meta name="kelo-sw" content="./sw.js" />\n</head>`, 'index.html');
   html = html.replace(/script-src 'self' file:[^;]+;/, "script-src 'self' file:;");
+  html = html.replace(/style-src 'self' file: 'unsafe-inline'[^;]+;/, "style-src 'self' file: 'unsafe-inline';");
   writeFileSync(join(OUT, 'index.html'), html);
   log(`service worker sw.js (build ${version}, ${unique.length} files cached at install)`);
 }

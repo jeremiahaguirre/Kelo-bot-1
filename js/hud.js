@@ -73,5 +73,28 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   hudTick();
-  setInterval(hudTick, 250);
+  if (typeof perfEvery === 'function') perfEvery(250, hudTick);
+  else setInterval(hudTick, 250);
+
+  const pill = document.getElementById('contextActionPill');
+  if (pill) {
+    pill.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-ctx-act]');
+      if (!btn) return;
+      const act = btn.getAttribute('data-ctx-act');
+      if (act === 'pet' && typeof petCompanion === 'function') petCompanion();
+      else if (act === 'treat' && typeof dropPetTreat === 'function') dropPetTreat();
+      else if (act === 'point') document.getElementById('btnPointLook')?.click();
+    });
+    const updatePill = () => {
+      const sleeping = typeof state !== 'undefined' && state.isSleeping;
+      const hasPet = typeof companionPet !== 'undefined' && Boolean(companionPet);
+      pill.classList.toggle('hidden', sleeping);
+      const petBtns = pill.querySelectorAll('[data-ctx-pet]');
+      petBtns.forEach(b => b.classList.toggle('hidden', !hasPet));
+    };
+    updatePill();
+    if (typeof perfEvery === 'function') perfEvery(1000, updatePill);
+    else setInterval(updatePill, 1000);
+  }
 });

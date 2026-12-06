@@ -1437,42 +1437,50 @@ function buildNetNode3D() {
       const net = new THREE.Group();
       net.position.set(cx, gy, cz);
       net.scale.setScalar(S);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.5, 3.0), new THREE.MeshStandardMaterial({ color: 0x6b717c, metalness: 0.4, roughness: 0.4 }));
+      const obsidian = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.55, roughness: 0.3 });
+      const slatePanel = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.35 });
+      const cyanTrim = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x22d3ee, emissiveIntensity: 1.0, roughness: 0.2 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.5, 3.0), obsidian);
       body.position.y = 1.25;
       body.castShadow = true;
       body.receiveShadow = true;
-      // Glowing glass front with screens behind it
-      // (the storefront runs from the step up, so its glass door is a full-height door)
-      const glass = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.5, 0.05), new THREE.MeshStandardMaterial({ color: 0x8fb8c2, roughness: 0.05, metalness: 0.2, emissive: 0x0891b2, emissiveIntensity: 0.18, transparent: true, opacity: 0.85 }));
-      glass.position.set(0, 0.87, 1.52);
+      // Full-height tinted glass curtain wall with glowing screens behind
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.85, 0.05), new THREE.MeshStandardMaterial({ color: 0x67e8f9, roughness: 0.05, metalness: 0.25, emissive: 0x0891b2, emissiveIntensity: 0.22, transparent: true, opacity: 0.55 }));
+      glass.position.set(0, 1.0, 1.52);
       const screenMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
-      const frontScreens = [-1.1, 0, 1.1].map(x => {
-        const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.4), screenMat);
-        screen.position.set(x, 1.15, 1.56);
+      const frontScreens = [-1.15, 0, 1.15].map(x => {
+        const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 0.42), screenMat);
+        screen.position.set(x, 1.2, 1.56);
         net.add(screen);
         return screen;
       });
-      const netRoof = new THREE.Group(); // rooftop kit: hidden with the roof while he is inside
+      const netRoof = new THREE.Group();
       netRoof.userData.interiorPart = 'roof';
       net.add(netRoof);
-      const sign = makeSignMesh('NETNODE CYBER CAFE', { bg: '#0f172a', fg: '#22d3ee', width: 3.2, height: 0.42 });
-      sign.position.set(0, 2.25, 1.53);
-      // Glowing cyan entrance canopy
-      const cyanTrim = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x22d3ee, emissiveIntensity: 0.9, roughness: 0.25 });
-      const canopy = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.1, 0.72), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.35 }));
-      canopy.position.set(0, 1.98, 1.84); canopy.castShadow = true;
-      const canopyLed = new THREE.Mesh(new THREE.BoxGeometry(3.72, 0.04, 0.06), cyanTrim);
-      canopyLed.position.set(0, 1.94, 2.18);
+      // Angular modern light-blade portal framing the facade & wrapping onto the roof
+      [-1.96, 1.96].forEach(bx => {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.68, 0.42), slatePanel);
+        blade.position.set(bx, 1.34, 1.48); blade.userData.interiorPart = 'front'; net.add(blade);
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.56, 0.06), cyanTrim);
+        led.position.set(bx, 1.34, 1.71); led.userData.interiorPart = 'front'; net.add(led);
+      });
+      const sign = makeSignMesh('NETNODE // CYBER', { bg: '#090d16', fg: '#22d3ee', width: 3.4, height: 0.42 });
+      sign.position.set(0, 2.34, 1.62);
+      // Cantilevered razor-thin tech canopy with cyan edge strip
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.09, 0.85), slatePanel);
+      canopy.position.set(0, 2.04, 1.88); canopy.castShadow = true;
+      const canopyLed = new THREE.Mesh(new THREE.BoxGeometry(3.96, 0.04, 0.06), cyanTrim);
+      canopyLed.position.set(0, 2.01, 2.3);
       // Animated sliding glass entry door (right bay x = 1.3)
       const slideDoor = new THREE.Group();
       slideDoor.userData.interiorPart = 'front';
-      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.48, 0.06), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.3 }));
-      const doorPane = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.32), new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x0891b2, emissiveIntensity: 0.25, transparent: true, opacity: 0.55 }));
+      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.76, 0.06), obsidian);
+      const doorPane = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.6), new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x0891b2, emissiveIntensity: 0.25, transparent: true, opacity: 0.5 }));
       doorPane.position.z = 0.035;
-      const doorHandle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.06), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 }));
+      const doorHandle = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.55, 0.05), cyanTrim);
       doorHandle.position.set(-0.28, -0.05, 0.05);
       slideDoor.add(doorFrame, doorPane, doorHandle);
-      slideDoor.position.set(1.3, 0.76, 1.56);
+      slideDoor.position.set(1.3, 0.9, 1.57);
       let netDoorOpen = 0, netDoorLast = null;
       doorFrame.onBeforeRender = () => {
         const p = state.botPos || { x: 999, z: 999 };
@@ -1480,53 +1488,42 @@ function buildNetNode3D() {
         const now = performance.now(), dt = netDoorLast === null ? 1 / 60 : Math.min(0.1, (now - netDoorLast) / 1000);
         netDoorLast = now;
         netDoorOpen += ((near ? 1 : 0) - netDoorOpen) * (1 - Math.exp(-6 * dt));
-        slideDoor.position.x = 1.3 - netDoorOpen * 0.76;
+        slideDoor.position.x = 1.3 - netDoorOpen * 0.78;
       };
-      // Satellite dish (slowly scanning) and blinking aviation beacon on the roof
-      const dish = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 3), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, side: THREE.DoubleSide, metalness: 0.5 }));
-      dish.position.set(1.2, 2.75, -0.5);
+      // Modern rooftop: frosted glass skylight atrium, scanning dish, and fiber-optic data mast
+      const skyBox = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.28, 1.2), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0891b2, emissiveIntensity: 0.35, transparent: true, opacity: 0.7 }));
+      skyBox.position.set(-0.4, 2.66, 0.1);
+      skyBox.userData.interiorPart = 'roof';
+      const dish = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 8, 0, Math.PI * 2, 0, Math.PI / 3), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, side: THREE.DoubleSide, metalness: 0.5 }));
+      dish.position.set(1.25, 2.75, -0.5);
       dish.rotation.x = -0.9;
       dish.onBeforeRender = () => { dish.rotation.z = Math.sin(performance.now() * 0.0005) * 0.45; };
-      const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.4, 6), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
-      antenna.position.set(-1.4, 3.2, -0.6);
-      const beaconMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
-      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), beaconMat);
-      beacon.position.set(-1.4, 3.92, -0.6);
+      const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.5, 8), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7 }));
+      antenna.position.set(-1.4, 3.25, -0.6);
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+      beacon.position.set(-1.4, 4.02, -0.6);
       beacon.onBeforeRender = () => { beacon.visible = Math.floor(performance.now() / 650) % 2 === 0; };
-      net.add(body, glass, sign, canopy, canopyLed, slideDoor, dish, antenna, beacon);
+      net.add(body, glass, sign, canopy, canopyLed, slideDoor, skyBox, dish, antenna, beacon);
       if (typeof bldKit === 'function') {
         const K = bldKit();
-        bldBase(net, 4.2, 3.0, 2.5, { corners: false, footMat: K.concrete });
-        // A dark aluminium storefront: frame, mullions, dusk-lit transom strip and a door with pull handles in the glass
+        bldBase(net, 4.2, 3.0, 2.5, { corners: false, footMat: K.darkMetal });
         const front = bldFace(net, 'front', 4.2, 3.0);
         front.userData.interiorPart = 'front';
-        bldWindow(front, 0, 0.87, 3.4, 1.5, { noGlass: true, frame: K.darkMetal, mullions: false, sill: false });
-        bldWindow(front, 0, 1.82, 3.4, 0.22, { frame: K.darkMetal, mullions: false, sill: false });
-        [-0.85, 0.85].forEach(x => bldBox(front, 0.05, 1.5, 0.06, K.darkMetal, x, 0.87, 0.05));
-        [-1.82, 1.82].forEach(x => bldBox(front, 0.12, 2.45, 0.08, K.darkMetal, x, 1.24, 0.04));
-        [1.32, 1.48].forEach(x => bldBox(front, 0.03, 0.42, 0.05, K.gutter, x, 0.85, 0.1));
-        bldBox(front, 4.0, 0.12, 0.3, K.concrete, 0, 0.06, 0.15);
-        [-1.9, 1.9].forEach(x => bldLamp(front, x, 1.95));
+        bldWindow(front, 0, 1.0, 3.6, 1.85, { noGlass: true, frame: K.darkMetal, mullions: false, sill: false });
+        [-0.9, 0.9].forEach(x => bldBox(front, 0.05, 1.85, 0.06, K.darkMetal, x, 1.0, 0.05));
+        bldBox(front, 4.0, 0.1, 0.34, K.concrete, 0, 0.05, 0.17);
         ['left', 'right'].forEach(side => {
           const f = bldFace(net, side, 4.2, 3.0);
-          bldWindow(f, 0, 1.45, 1.0, 0.5, { frame: K.darkMetal, sill: false });
-          bldBox(f, 2.9, 0.08, 0.05, K.darkMetal, 0, 2.05, 0.03);
-          bldPlanter(f, 0.85, 0.7);
+          bldWindow(f, 0, 1.45, 1.5, 0.85, { frame: K.darkMetal, sill: false });
+          bldBox(f, 2.9, 0.06, 0.04, cyanTrim, 0, 2.15, 0.03);
         });
         const back = bldFace(net, 'back', 4.2, 3.0);
-        bldWindow(back, 0, 1.45, 1.4, 0.5, { frame: K.darkMetal, sill: false });
-        // Parapet coping round the flat roof and a rooftop air unit
-        bldEaves(net, 4.2, 3.0, 2.54, { overhang: 0.04, fascia: K.darkMetal, fasciaH: 0.1, gutters: false });
-        bldBox(netRoof, 0.9, 0.5, 0.7, K.gutter, -0.2, 2.75, -0.7);
-        bldBox(netRoof, 0.6, 0.04, 0.6, K.darkMetal, -0.2, 3.01, -0.7);
-        const downspout = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.4, 8), K.darkMetal);
-        downspout.position.set(-2.12, 1.2, -1.4);
-        net.add(downspout);
+        bldWindow(back, 0, 1.45, 1.8, 0.8, { frame: K.darkMetal, sill: false });
+        bldEaves(net, 4.2, 3.0, 2.54, { overhang: 0.08, fascia: K.darkMetal, fasciaH: 0.14, gutters: false });
+        bldBox(netRoof, 0.9, 0.45, 0.7, K.darkMetal, 0.9, 2.75, -0.7);
         bldFinish(net, [sign, slideDoor]);
       }
-      if (typeof interiorSetup === 'function') interiorSetup('cyber', net, { body, front: [glass, sign, canopy, canopyLed, slideDoor, ...frontScreens], roof: [dish, antenna, beacon] });
-      // Modern metal wall panels (js/materials.js)
-      if (typeof dressBuilding === 'function') dressBuilding(net, [[body.material, 'cladding', 2.5]]);
+      if (typeof interiorSetup === 'function') interiorSetup('cyber', net, { body, front: [glass, sign, canopy, canopyLed, slideDoor, ...frontScreens], roof: [skyBox, dish, antenna, beacon] });
       scene.add(net);
       // Its walls (4.2 x 3.0 model units): he walks up to the glass front, never through a corner
       addObstacle(obstacleBox(cx, cz, 2.12 * S, 1.52 * S, { placeR: 2.5 * S, building: 'cyber', door: { x: TOWN_LOCATIONS.cyber.x, z: TOWN_LOCATIONS.cyber.z } }));
@@ -1540,145 +1537,127 @@ function buildPostOffice3D() {
       po.position.set(cx, gy, cz);
       po.scale.setScalar(S);
 
-      const brick = new THREE.MeshStandardMaterial({ color: 0x9a4a38, roughness: 0.85 });
-      const trim = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
-      const slate = new THREE.MeshStandardMaterial({ color: 0x4a4f55, roughness: 0.7 });
+      const concrete = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72 });
+      const darkSteel = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.32 });
+      const cedar = new THREE.MeshStandardMaterial({ color: 0xb47b48, roughness: 0.65 });
+      const brushed = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.7, roughness: 0.28 });
 
-      const body = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.6, 3.2), brick);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.6, 3.2), concrete);
       body.position.y = 1.3;
       body.castShadow = true;
       body.receiveShadow = true;
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(3.3, 1.4, 4), slate);
-      roof.position.y = 3.3;
-      roof.rotation.y = Math.PI / 4;
-      roof.scale.set(1, 1, 0.78);
-      roof.castShadow = true;
-      const cornice = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.18, 3.4), trim);
-      cornice.position.y = 2.62;
+      // Modern cantilevered flat roof with charcoal fascia, cedar soffit, and frosted skylight
+      const roof = new THREE.Group();
+      roof.userData.interiorPart = 'roof';
+      const roofSlab = new THREE.Mesh(new THREE.BoxGeometry(4.75, 0.2, 3.85), darkSteel);
+      roofSlab.position.set(0, 2.7, 0.12);
+      const roofSoffit = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.04, 3.7), cedar);
+      roofSoffit.position.set(0, 2.59, 0.12);
+      const skylight = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 1.2), new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 0.2, transparent: true, opacity: 0.7 }));
+      skylight.position.set(0, 2.86, -0.1);
+      roof.add(roofSlab, roofSoffit, skylight);
       const K = typeof bldKit === 'function' ? bldKit() : null;
-      // Animated swinging front door with glass pane, brass kickplate & handle
+      // Modern animated sliding glass & brushed-steel double door
       const door = new THREE.Group();
       door.userData.interiorPart = 'front';
-      door.position.set(-0.44, 0, 1.6);
-      const poDoorMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.45 });
-      const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.5, 0.07), poDoorMat);
-      doorLeaf.position.set(0.44, 0.85, 0);
-      const doorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.62), new THREE.MeshStandardMaterial({ color: 0xbfdbfe, emissive: 0x1e3a8a, emissiveIntensity: 0.25, transparent: true, opacity: 0.7 }));
-      doorGlass.position.set(0.44, 1.18, 0.04);
-      const doorKick = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.22, 0.08), K ? K.brass : new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.25 }));
-      doorKick.position.set(0.44, 0.21, 0);
-      const doorKnob = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), K ? K.brass : new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.25 }));
-      doorKnob.position.set(0.78, 0.82, 0.06);
-      door.add(doorLeaf, doorGlass, doorKick, doorKnob);
+      door.position.set(0, 0, 1.62);
+      const leafGlass = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x0284c7, emissiveIntensity: 0.15, transparent: true, opacity: 0.55 });
+      const makeSlideLeaf = (side) => {
+        const lg = new THREE.Group();
+        const fr = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.62, 0.05), darkSteel);
+        const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 1.46), leafGlass);
+        gl.position.z = 0.03;
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 0.04), brushed);
+        bar.position.set(-side * 0.14, 0, 0.04);
+        lg.add(fr, gl, bar);
+        lg.position.set(side * 0.23, 0.86, 0);
+        door.add(lg);
+        return lg;
+      };
+      const poLeafL = makeSlideLeaf(-1), poLeafR = makeSlideLeaf(1);
       let poDoorOpen = 0, poDoorLast = null;
-      doorLeaf.onBeforeRender = () => {
+      poLeafL.children[0].onBeforeRender = () => {
         const p = state.botPos || { x: 999, z: 999 };
         const near = Math.hypot(p.x - TOWN_LOCATIONS.post_office.x, p.z - TOWN_LOCATIONS.post_office.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-post_office');
         const now = performance.now(), dt = poDoorLast === null ? 1 / 60 : Math.min(0.1, (now - poDoorLast) / 1000);
         poDoorLast = now;
         poDoorOpen += ((near ? 1 : 0) - poDoorOpen) * (1 - Math.exp(-6 * dt));
-        door.rotation.y = -poDoorOpen * (Math.PI * 0.48);
+        poLeafL.position.x = -0.23 - poDoorOpen * 0.42;
+        poLeafR.position.x = 0.23 + poDoorOpen * 0.42;
       };
-      // Classical columned portico with pediment over the front steps
+      // Sleek cantilevered steel entry canopy + live gold mail-waiting LED bar
       const portico = new THREE.Group();
       portico.userData.interiorPart = 'front';
-      [-0.72, 0.72].forEach(px => {
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 1.9, 12), trim);
-        col.position.set(px, 1.05, 2.02); col.castShadow = true;
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.24), trim);
-        cap.position.set(px, 2.0, 2.02);
-        portico.add(col, cap);
-      });
-      const porticoRoof = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.14, 0.65), trim);
-      porticoRoof.position.set(0, 2.1, 1.88);
-      const pedShape = new THREE.Shape([new THREE.Vector2(-0.92, 0), new THREE.Vector2(0.92, 0), new THREE.Vector2(0, 0.42)]);
-      const ped = new THREE.Mesh(new THREE.ExtrudeGeometry(pedShape, { depth: 0.56, bevelEnabled: false }), slate);
-      ped.position.set(0, 2.17, 1.6);
-      portico.add(porticoRoof, ped);
-      // Live mail-waiting beacon above the parcel chute (pulses gold when state.mailbox has mail)
+      const canopySlab = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.1, 0.82), darkSteel);
+      canopySlab.position.set(0, 2.02, 1.98); canopySlab.castShadow = true;
       const mailBeaconMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.1, roughness: 0.25 });
-      const mailBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), mailBeaconMat);
+      const mailBeacon = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.04, 0.05), mailBeaconMat);
       mailBeacon.userData.interiorPart = 'front';
-      mailBeacon.position.set(-0.74, 1.24, 1.72);
+      mailBeacon.position.set(0, 2.0, 2.38);
       mailBeacon.onBeforeRender = () => {
         const hasMail = Array.isArray(state.mailbox) && state.mailbox.length > 0;
-        mailBeaconMat.emissiveIntensity = hasMail ? (1.2 + Math.sin(performance.now() * 0.008) * 0.8) : 0.08;
+        mailBeaconMat.emissiveIntensity = hasMail ? (1.2 + Math.sin(performance.now() * 0.008) * 0.8) : 0.12;
       };
-      const step = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.14, 0.6), trim);
-      step.position.set(0, 0.07, 1.85);
-      const poWinMat = K ? K.litGlass : new THREE.MeshStandardMaterial({ color: 0xbfdbfe, emissive: 0x1e3a8a, emissiveIntensity: 0.2 });
-      const frontWins = [-1.35, 1.35].map(wx => {
-        const win = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.06), poWinMat);
-        win.position.set(wx, 1.5, 1.62);
+      portico.add(canopySlab);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 0.65), darkSteel);
+      step.position.set(0, 0.05, 1.88);
+      const poWinMat = K ? K.litGlass : new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x0284c7, emissiveIntensity: 0.2 });
+      const frontWins = [-1.45, 1.45].map(wx => {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.65, 0.06), poWinMat);
+        win.position.set(wx, 1.15, 1.62);
         po.add(win);
         return win;
       });
-      const sign = makeSignMesh('POST OFFICE', { bg: '#f8fafc', fg: '#b91c1c', width: 2.6, height: 0.45 });
-      sign.position.set(0, 2.25, 1.63);
+      const sign = makeSignMesh('POST OFFICE · HUB', { bg: '#0f172a', fg: '#f8fafc', width: 2.8, height: 0.42 });
+      sign.position.set(0, 2.34, 1.66);
 
-      // Flagpole and a dual red/blue street drop-box out front
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 4.2, 8), trim);
+      // Sleek brushed-steel flagpole and modern red/blue parcel drop kiosks
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 4.2, 8), brushed);
       pole.position.set(2.5, 2.1, 1.6);
-      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55), new THREE.MeshStandardMaterial({ color: 0xdc2626, side: THREE.DoubleSide }));
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55), new THREE.MeshStandardMaterial({ color: 0xef4444, side: THREE.DoubleSide }));
       flag.position.set(2.95, 3.85, 1.6);
       flag.userData = { baseRotZ: 0, phase: 1.3 };
       pennantFlags.push(flag);
       const mailbox = new THREE.Group();
-      const redBoxMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.32, roughness: 0.45 });
-      const blueBoxMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.35, roughness: 0.42 });
-      const slotMat = K ? K.brass : new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.3 });
+      const redBoxMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.35, roughness: 0.35 });
+      const blueBoxMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, metalness: 0.35, roughness: 0.35 });
+      const slotMat = brushed;
       const addDropBox = (xOff, boxMat) => {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.72, 0.44), boxMat);
-        b.position.set(xOff, 0.72, 0);
-        b.castShadow = true;
-        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.46, 12, 1, false, 0, Math.PI), boxMat);
-        top.rotation.z = Math.PI / 2;
-        top.position.set(xOff, 1.08, 0);
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.38, 0.12), slate);
-        leg.position.set(xOff, 0.19, 0);
-        const hood = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.12), slotMat);
-        hood.position.set(xOff, 0.92, 0.23);
-        mailbox.add(b, top, leg, hood);
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.96, 0.42), boxMat);
+        b.position.set(xOff, 0.56, 0); b.castShadow = true;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.46), darkSteel);
+        cap.position.set(xOff, 1.06, 0);
+        const hood = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.08), slotMat);
+        hood.position.set(xOff, 0.86, 0.22);
+        mailbox.add(b, cap, hood);
       };
       addDropBox(-0.26, redBoxMat);
       addDropBox(0.26, blueBoxMat);
       mailbox.position.set(-1.9, 0, 2.1);
-      mailbox.scale.setScalar(TOWN_FURNITURE_SCALE / S); // a real street mailbox, not one blown up with the walls
+      mailbox.scale.setScalar(TOWN_FURNITURE_SCALE / S);
 
-      po.add(body, roof, cornice, door, portico, mailBeacon, step, sign, pole, flag, mailbox);
+      po.add(body, roof, door, portico, mailBeacon, step, sign, pole, flag, mailbox);
       if (K) {
-        bldBase(po, 4.2, 3.2, 2.6, { footMat: K.stone, footH: 0.3, cornerMat: trim });
+        bldBase(po, 4.2, 3.2, 2.6, { footMat: K.darkMetal, footH: 0.2, cornerMat: darkSteel });
         const front = bldFace(po, 'front', 4.2, 3.2);
         front.userData.interiorPart = 'front';
-        [-1.35, 1.35].forEach(x => bldWindow(front, x, 1.5, 0.8, 0.7, { noGlass: true, frame: trim, sillMat: K.stone }));
-        bldDoor(front, 0, 0.9, 1.5, { frame: trim, step: false, doorDepth: 0.08 });
-        bldWindow(front, 0, 1.78, 0.8, 0.22, { frame: trim, sill: false, mullions: false }); // transom
-        // Parcel chute on the front wall beside the door
-        bldBox(front, 0.42, 0.56, 0.16, K.darkMetal, -0.74, 0.82, 0.08);
-        bldBox(front, 0.34, 0.14, 0.18, K.gutter, -0.74, 0.95, 0.14);
-        bldBox(front, 0.36, 0.04, 0.06, K.brass, -0.74, 0.86, 0.22);
-        // Dusk-lit lantern sconces flanking the entrance
-        [-0.72, 0.72].forEach(x => {
-          bldBox(front, 0.08, 0.24, 0.06, K.darkMetal, x, 1.88, 0.04);
-          bldBox(front, 0.16, 0.22, 0.16, K.bulb, x, 1.86, 0.14);
-          bldBox(front, 0.2, 0.05, 0.2, K.darkMetal, x, 1.99, 0.14);
-          bldBox(front, 0.06, 0.05, 0.06, K.brass, x, 2.04, 0.14);
-        });
+        [-1.45, 1.45].forEach(x => bldWindow(front, x, 1.15, 0.75, 1.65, { noGlass: true, frame: darkSteel, sillMat: K.darkMetal }));
+        // Modern stainless-steel 24/7 Parcel Locker wall beside the entrance
+        bldBox(front, 0.46, 1.35, 0.12, brushed, -0.76, 0.92, 0.06);
+        for (let lr = 0; lr < 4; lr++) bldBox(front, 0.38, 0.24, 0.02, darkSteel, -0.76, 0.42 + lr * 0.3, 0.13);
+        // Horizontal cedar louver accent strip across the upper facade
+        bldBox(front, 4.1, 0.14, 0.06, cedar, 0, 2.14, 0.03);
         ['left', 'right'].forEach(side => {
           const f = bldFace(po, side, 4.2, 3.2);
-          [-0.7, 0.7].forEach(x => bldWindow(f, x, 1.45, 0.7, 0.8, { frame: trim, sillMat: K.stone }));
-          bldLamp(f, 0, 2.05);
+          [-0.75, 0.75].forEach(x => bldWindow(f, x, 1.35, 0.75, 1.25, { frame: darkSteel, sillMat: K.darkMetal }));
+          bldBox(f, 3.1, 0.1, 0.04, cedar, 0, 2.2, 0.03);
         });
         const back = bldFace(po, 'back', 4.2, 3.2);
-        bldWindow(back, 0, 1.45, 0.8, 0.8, { frame: trim, sillMat: K.stone });
-        bldEaves(po, 4.2, 3.2, 2.5, { overhang: 0.1, fascia: trim, fasciaH: 0.1, downspouts: true });
+        bldWindow(back, 0, 1.4, 1.6, 1.0, { frame: darkSteel, sillMat: K.darkMetal });
         bldFinish(po, [sign, flag, mailbox, door, portico, mailBeacon]);
       }
-      if (typeof interiorSetup === 'function') interiorSetup('post_office', po, { body, front: [door, portico, mailBeacon, sign, ...frontWins], roof: [roof, cornice] });
-      // Real brick, slate shingles and painted trim (js/materials.js)
-      if (typeof dressBuilding === 'function') dressBuilding(po, [[brick, 'brick', 1.2], [slate, 'shingles', 1.4], [trim, 'paintedwood']]);
+      if (typeof interiorSetup === 'function') interiorSetup('post_office', po, { body, front: [door, portico, mailBeacon, sign, ...frontWins], roof: [roof] });
       scene.add(po);
-      // Brick walls (4.2 x 3.2 model units); the red/blue street drop-box out front is a circle
       addObstacle(obstacleBox(cx, cz, 2.12 * S, 1.62 * S, { placeR: 2.5 * S, building: 'post_office', door: { x: TOWN_LOCATIONS.post_office.x, z: TOWN_LOCATIONS.post_office.z } }), { x: cx - 1.9 * S, z: cz + 2.1 * S, r: 0.4 * TOWN_FURNITURE_SCALE });
     }
 

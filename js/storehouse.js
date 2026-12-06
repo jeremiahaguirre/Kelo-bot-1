@@ -211,8 +211,9 @@ function buildStorehouse3D() {
       storehouseGroup.position.set(cx, gy, cz);
       storehouseGroup.scale.setScalar(S);
 
-      const barnRed = new THREE.MeshStandardMaterial({ color: 0xa63d2a, roughness: 0.85 });
-      const trim = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+      const barnRed = new THREE.MeshStandardMaterial({ color: 0x27303f, roughness: 0.42, metalness: 0.45 });
+      const trim = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.3, metalness: 0.65 });
+      const accentCyan = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.65, roughness: 0.25 });
       // a sealed concrete floor and steel pallet racking (blue uprights, orange beams, galvanised decks)
       const woodFloor = new THREE.MeshStandardMaterial({ color: 0xa9a59c, roughness: 0.55 });
       const shelfWood = new THREE.MeshStandardMaterial({ color: 0xb9bec4, roughness: 0.45, metalness: 0.6 });
@@ -228,7 +229,7 @@ function buildStorehouse3D() {
       left.position.set(-w / 2, wallH / 2, 0);
       const right = left.clone();
       right.position.x = w / 2;
-      // Front: two short wall pieces and a header beam around a wide open doorway
+      // Front: architectural steel panels around the automated bay doorway
       const frontPieceW = (w - 2.6) / 2;
       const frontL = new THREE.Mesh(new THREE.BoxGeometry(frontPieceW, wallH, 0.15), barnRed);
       frontL.position.set(-w / 2 + frontPieceW / 2, wallH / 2, d / 2);
@@ -236,28 +237,24 @@ function buildStorehouse3D() {
       frontR.position.x = w / 2 - frontPieceW / 2;
       const header = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, 0.17), barnRed);
       header.position.set(0, wallH - 0.25, d / 2);
-      // White X-braces on the front panels, classic barn style
-      [frontL, frontR].forEach(panel => {
-        [0.9, -0.9].forEach(rot => {
-          const brace = new THREE.Mesh(new THREE.BoxGeometry(0.08, Math.hypot(frontPieceW, wallH - 0.6) * 0.9, 0.02), trim);
-          brace.position.set(panel.position.x, (wallH - 0.5) / 2, d / 2 + 0.09);
-          brace.rotation.z = rot * Math.atan2(frontPieceW, wallH - 0.6);
-          storehouseGroup.add(brace);
-        });
-      });
-      // Gambrel roof: steep lower slopes and a shallow top, see-through in cutaway mode
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7, transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95, side: THREE.DoubleSide });
-      const profile = new THREE.Shape([
-        new THREE.Vector2(-w / 2 - 0.25, 0), new THREE.Vector2(-w / 2 + 0.55, 1.0), new THREE.Vector2(0, 1.55),
-        new THREE.Vector2(w / 2 - 0.55, 1.0), new THREE.Vector2(w / 2 + 0.25, 0)
-      ]);
-      const roofGeo = new THREE.ExtrudeGeometry(profile, { depth: d + 0.5, bevelEnabled: false });
-      roofGeo.translate(0, 0, -(d + 0.5) / 2);
-      const roof = new THREE.Mesh(roofGeo, roofMat);
-      roof.position.y = wallH;
-      cutawayRoofMeshes.push(roof);
-      const sign = makeSignMesh('STOREHOUSE', { bg: '#f8fafc', fg: '#a63d2a', width: 2.2, height: 0.36 });
-      sign.position.set(0, wallH - 0.25, d / 2 + 0.1);
+      // Modern horizontal cyan architectural light band across front & sides
+      const frontStripe = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.07, 0.04), accentCyan);
+      frontStripe.position.set(0, wallH - 0.58, d / 2 + 0.09);
+      storehouseGroup.add(frontStripe);
+      // Modern flat cantilevered warehouse roof with skylight monitor & solar array, see-through in cutaway mode
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.55, transparent: true, opacity: state.roofCutaway ? 0.16 : 0.96, side: THREE.DoubleSide });
+      const skyMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.15, transparent: true, opacity: state.roofCutaway ? 0.12 : 0.55 });
+      const roof = new THREE.Group();
+      const roofMain = new THREE.Mesh(new THREE.BoxGeometry(w + 0.65, 0.22, d + 0.75), roofMat);
+      roofMain.position.set(0, wallH + 0.11, 0.08);
+      const roofMonitor = new THREE.Mesh(new THREE.BoxGeometry(w * 0.65, 0.36, d * 0.45), roofMat);
+      roofMonitor.position.set(0, wallH + 0.4, -0.1);
+      const roofSky = new THREE.Mesh(new THREE.BoxGeometry(w * 0.55, 0.06, d * 0.32), skyMat);
+      roofSky.position.set(0, wallH + 0.59, -0.1);
+      roof.add(roofMain, roofMonitor, roofSky);
+      [roofMain, roofMonitor, roofSky].forEach(r => cutawayRoofMeshes.push(r));
+      const sign = makeSignMesh('STOREHOUSE · AS/RS', { bg: '#0f172a', fg: '#38bdf8', width: 2.5, height: 0.36 });
+      sign.position.set(0, wallH - 0.24, d / 2 + 0.11);
       storehouseGroup.add(floor, back, left, right, frontL, frontR, header, roof, sign);
 
       // High-Bay Automated AS/RS Racking along the back automated zone (4 tiers x 7 bays = 28 slots)
@@ -376,29 +373,24 @@ function buildStorehouse3D() {
       asrsDynamicGroup.add(asrsTransitGroup);
       storehouseGroup.add(asrsDynamicGroup);
 
-      // Details at the house's level (js/materials.js kit): a stone base, corner boards, a barn-door
-      // track with its hangers, a lamp over the doorway, fascia and gutters, side windows
+      // Modern architectural warehouse details: dark steel base, anodized portal trim, clerestory side windows
       if (typeof bldKit === 'function') {
         const K = bldKit();
-        bldBase(storehouseGroup, w, d, wallH, { footMat: K.stone, cornerMat: trim });
+        bldBase(storehouseGroup, w, d, wallH, { footMat: K.darkMetal, cornerMat: trim });
         const front = bldFace(storehouseGroup, 'front', w, d);
-        bldBox(front, w - 0.2, 0.08, 0.06, K.darkMetal, 0, wallH - 0.55, 0.14);
-        [-1, 1].forEach(sx => {
-          const x = sx * (1.3 + frontPieceW / 2 - 0.05);
-          bldBox(front, frontPieceW - 0.1, 0.1, 0.06, trim, x, wallH - 0.72, 0.1);
-          bldBox(front, frontPieceW - 0.1, 0.1, 0.06, trim, x, 0.12, 0.1);
-          bldBox(front, 0.06, 0.06, 0.12, K.darkMetal, x - sx * (frontPieceW / 2 - 0.25), wallH - 0.5, 0.17);
-        });
         bldLamp(front, 0, wallH - 0.85);
         bldBox(front, 2.6, 0.06, 0.08, trim, 0, 0.04, 0.02); // threshold
-        ['left', 'right'].forEach(side => { const f = bldFace(storehouseGroup, side, w, d); bldWindow(f, 0, 2.05, 0.7, 0.45, { frame: trim }); });
-        bldEaves(storehouseGroup, w, d, wallH - 0.05, { overhang: 0.22, fascia: trim, fasciaH: 0.12, gutterSides: [1, -1] });
+        ['left', 'right'].forEach(side => {
+          const f = bldFace(storehouseGroup, side, w, d);
+          bldWindow(f, 0, 2.05, 1.8, 0.55, { frame: K.darkMetal });
+          bldBox(f, d - 0.3, 0.06, 0.04, accentCyan, 0, wallH - 0.58, 0.04);
+        });
       }
       shelfItemsGroup = new THREE.Group();
       overflowGroup = new THREE.Group();
       storehouseGroup.add(shelfItemsGroup, overflowGroup);
-      // Real board siding, painted trim and a steel roof (js/materials.js)
-      if (typeof dressBuilding === 'function') dressBuilding(storehouseGroup, [[barnRed, 'siding', 2], [trim, 'paintedwood'], [roofMat, 'metalroof', 2], [woodFloor, 'concretefloor', 2]]);
+      // Matte architectural steel cladding & sealed concrete floor (js/materials.js)
+      if (typeof dressBuilding === 'function') dressBuilding(storehouseGroup, [[barnRed, 'cladding', 2], [roofMat, 'metalroof', 2], [woodFloor, 'concretefloor', 2]]);
       scene.add(storehouseGroup);
       // Static parts joined per material (the shelves' contents, the roof, AS/RS dynamic parts, shutter door, beacon and the sign stay apart)
       if (typeof bldFinish === 'function') bldFinish(storehouseGroup, () => [shelfItemsGroup, overflowGroup, asrsDynamicGroup, roof, sign, shutterDoor, bayBeacon]);

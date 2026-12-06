@@ -91,45 +91,42 @@ function buildKeloHouse3D() {
       };
       const box = (bw, bh, bd, mat, x, y, z, parent) => mesh(new THREE.BoxGeometry(bw, bh, bd), mat, x, y, z, parent);
 
-      // Palette: warm white walls, oak trim, slate-teal roof
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0xf5ead6, roughness: 0.85 });
-      const trimMat = new THREE.MeshStandardMaterial({ color: 0x8a5a34, roughness: 0.7 });
-      const darkWood = new THREE.MeshStandardMaterial({ color: 0x5b3a22, roughness: 0.75 });
-      const lightWood = new THREE.MeshStandardMaterial({ color: 0xc89462, roughness: 0.7 });
-      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9a948c, roughness: 0.95 });
-      const glassMat = new THREE.MeshStandardMaterial({ color: 0xbfe3f2, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.38, emissive: 0xffb45c, emissiveIntensity: 0 });
-      const fabricMat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.95 });
+      // Modern minimalist palette: crisp white stucco, matte charcoal steel, warm cedar, architectural concrete
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.78 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.35 });
+      const darkWood = new THREE.MeshStandardMaterial({ color: 0x3b2a20, roughness: 0.65 });
+      const lightWood = new THREE.MeshStandardMaterial({ color: 0xc28550, roughness: 0.6 });
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.06, metalness: 0.25, transparent: true, opacity: 0.36, emissive: 0xffb45c, emissiveIntensity: 0 });
+      const fabricMat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.92 });
 
-      // --- Floor: a stone plinth with a plank floor on top. The floor and porch are added to the
-      // terrain group so getIslandGroundHeight() puts his feet on the boards instead of in them.
+      // --- Floor: architectural concrete plinth with wide-plank oak/walnut floor on top
       const ground = new THREE.Group();
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.5, d + 0.2), stoneMat);
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.5, d + 0.3), stoneMat);
       plinth.position.set(wx(0), floorY - 0.31, wz(0));
       plinth.receiveShadow = true;
       const boards = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.12, d - 0.1), lightWood);
       boards.position.set(wx(0), floorY - 0.06, wz(0));
       boards.receiveShadow = true;
       ground.add(plinth, boards);
-      // Plank seams so the floor reads as boards
       for (let i = -3; i <= 3; i++) {
-        const seam = new THREE.Mesh(new THREE.BoxGeometry(w - 0.2, 0.005, 0.025), darkWood);
+        const seam = new THREE.Mesh(new THREE.BoxGeometry(w - 0.2, 0.005, 0.02), darkWood);
         seam.position.set(0, floorY + 0.003, i * 0.85);
         house.add(seam);
       }
 
-      // --- Walls (thickness 0.2) with window and door openings
+      // --- Walls (thickness 0.2) with large modern architectural window openings
       const t = 0.2;
-      const sill = 1.05, head = 2.75;
-      const frontOpenings = [{ x: 0, w: doorW, y0: 0, y1: doorH }, { x: -2.85, w: 1.6, y0: sill, y1: head }, { x: 2.85, w: 1.6, y0: sill, y1: head }];
-      const backOpenings = [{ x: -2.1, w: 1.3, y0: 1.75, y1: 2.95 }, { x: 3.1, w: 1.0, y0: 2.0, y1: 2.95 }];
-      const sideOpenings = { west: [{ x: 1.2, w: 1.4, y0: sill, y1: head }], east: [{ x: -1.6, w: 1.4, y0: sill, y1: head }] };
+      const sill = 0.45, head = 3.15;
+      const frontOpenings = [{ x: 0, w: doorW, y0: 0, y1: doorH }, { x: -2.85, w: 2.0, y0: sill, y1: head }, { x: 2.85, w: 2.0, y0: sill, y1: head }];
+      const backOpenings = [{ x: -2.1, w: 1.8, y0: 1.85, y1: 3.1 }, { x: 3.1, w: 1.2, y0: 1.95, y1: 3.1 }];
+      const sideOpenings = { west: [{ x: 1.2, w: 1.8, y0: sill, y1: head }], east: [{ x: -1.6, w: 1.8, y0: sill, y1: head }] };
       // The front wall fades with the roof in cutaway mode so the House camera can see in
-      const frontWallMat = new THREE.MeshStandardMaterial({ color: 0xf5ead6, roughness: 0.85, transparent: true, opacity: 1 });
+      const frontWallMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.78, transparent: true, opacity: 1 });
       const front = houseWallWithOpenings(w, wallH, t, frontOpenings, frontWallMat);
       front.position.set(0, floorY, d / 2 - t / 2);
       const back = houseWallWithOpenings(w, wallH, t, backOpenings, wallMat);
       back.position.set(0, floorY, -d / 2 + t / 2);
-      // Side walls run along z: after the turn, local x points to +z on the west wall and -z on the east
       const west = houseWallWithOpenings(d - 2 * t, wallH, t, sideOpenings.west, wallMat);
       west.rotation.y = -Math.PI / 2;
       west.position.set(-w / 2 + t / 2, floorY, 0);
@@ -137,69 +134,72 @@ function buildKeloHouse3D() {
       east.rotation.y = Math.PI / 2;
       east.position.set(w / 2 - t / 2, floorY, 0);
       house.add(front, back, west, east);
-      // Skirting board along the back wall
-      box(w - 2 * t, 0.12, 0.02, trimMat, 0, floorY + 0.06, -d / 2 + t + 0.01);
-      // Corner boards and a band of trim under the eaves
-      [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sz]) => box(0.26, wallH, 0.26, trimMat, sx * (w / 2), floorY + wallH / 2, sz * (d / 2)));
-      box(w + 0.1, 0.18, 0.06, trimMat, 0, floorY + wallH - 0.09, -d / 2 - 0.03);
-      const frontBand = box(w + 0.1, 0.18, 0.06, frontWallMat, 0, floorY + wallH - 0.09, d / 2 + 0.03);
+      // Warm cedar accent cladding panels flanking the front entrance & modern charcoal steel corner frames
+      [-1.35, 1.35].forEach(cx => box(0.75, wallH, 0.05, lightWood, cx, floorY + wallH / 2, d / 2 + 0.025));
+      box(w - 2 * t, 0.1, 0.02, trimMat, 0, floorY + 0.05, -d / 2 + t + 0.01);
+      [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sz]) => box(0.24, wallH, 0.24, trimMat, sx * (w / 2), floorY + wallH / 2, sz * (d / 2)));
+      box(w + 0.1, 0.16, 0.06, trimMat, 0, floorY + wallH - 0.08, -d / 2 - 0.03);
+      const frontBand = box(w + 0.1, 0.16, 0.06, frontWallMat, 0, floorY + wallH - 0.08, d / 2 + 0.03);
 
-      // Windows (glass that glows warm at night). Side windows sit in walls turned 90 degrees.
+      // Modern slim-mullion architectural windows
       const addWindow = (wWin, hWin, x, y, z, rotY) => {
-        const win = houseWindow(wWin, hWin, trimMat, glassMat);
+        const win = new THREE.Group();
+        const gl = new THREE.Mesh(new THREE.BoxGeometry(wWin, hWin, 0.04), glassMat);
+        win.add(gl);
+        const f = 0.07;
+        [[0, hWin / 2, wWin + f, f], [0, -hWin / 2, wWin + f, f], [-wWin / 2, 0, f, hWin], [wWin / 2, 0, f, hWin]].forEach(([bx, by, bw, bh]) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.24), trimMat);
+          m.position.set(bx, by, 0);
+          win.add(m);
+        });
+        if (wWin >= 1.6) {
+          const mul = new THREE.Mesh(new THREE.BoxGeometry(0.04, hWin, 0.22), trimMat);
+          win.add(mul);
+        }
+        const sillM = new THREE.Mesh(new THREE.BoxGeometry(wWin + 0.16, 0.06, 0.34), trimMat);
+        sillM.position.set(0, -hWin / 2 - 0.04, 0.05);
+        win.add(sillM);
         win.position.set(x, floorY + y, z);
         win.rotation.y = rotY;
-        // A head casing with a little drip cap over each window (outside face)
-        const crown = new THREE.Mesh(new THREE.BoxGeometry(wWin + 0.44, 0.14, 0.3), trimMat);
-        crown.position.set(0, hWin / 2 + 0.16, 0.04);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(wWin + 0.52, 0.04, 0.38), trimMat);
-        cap.position.set(0, hWin / 2 + 0.25, 0.06);
-        [crown, cap].forEach(m => { m.castShadow = true; m.receiveShadow = true; win.add(m); });
         house.add(win);
         return win;
       };
-      addWindow(1.6, head - sill, -2.85, (sill + head) / 2, d / 2 - t / 2, 0);
-      addWindow(1.6, head - sill, 2.85, (sill + head) / 2, d / 2 - t / 2, 0);
-      addWindow(1.3, 1.2, -2.1, 2.35, -d / 2 + t / 2, Math.PI);
-      addWindow(1.0, 0.95, 3.1, 2.475, -d / 2 + t / 2, Math.PI);
-      addWindow(1.4, head - sill, -w / 2 + t / 2, (sill + head) / 2, 1.2, -Math.PI / 2);
-      addWindow(1.4, head - sill, w / 2 - t / 2, (sill + head) / 2, 1.6, Math.PI / 2);
+      addWindow(2.0, head - sill, -2.85, (sill + head) / 2, d / 2 - t / 2, 0);
+      addWindow(2.0, head - sill, 2.85, (sill + head) / 2, d / 2 - t / 2, 0);
+      addWindow(1.8, 1.25, -2.1, 2.48, -d / 2 + t / 2, Math.PI);
+      addWindow(1.2, 1.15, 3.1, 2.52, -d / 2 + t / 2, Math.PI);
+      addWindow(1.8, head - sill, -w / 2 + t / 2, (sill + head) / 2, 1.2, -Math.PI / 2);
+      addWindow(1.8, head - sill, w / 2 - t / 2, (sill + head) / 2, 1.6, Math.PI / 2);
 
-      // Flower boxes under the front and side windows
-      [[-2.85, d / 2 + 0.2, 0, 1.6], [2.85, d / 2 + 0.2, 0, 1.6]].forEach(([x, z, r, bw]) => {
-        const fb = houseFlowerBox(bw, trimMat);
-        fb.position.set(x, floorY + sill - 0.3, z);
-        fb.rotation.y = r;
-        house.add(fb);
+      // Modern concrete architectural planters with ornamental grasses under the front windows
+      [[-2.85, d / 2 + 0.32], [2.85, d / 2 + 0.32]].forEach(([px, pz]) => {
+        box(1.9, 0.36, 0.38, stoneMat, px, floorY + 0.18, pz);
+        for (let k = -3; k <= 3; k++) {
+          const grass = mesh(new THREE.ConeGeometry(0.09, 0.45 + (Math.abs(k) % 2) * 0.14, 5), new THREE.MeshStandardMaterial({ color: 0x3f8f4b, roughness: 0.85 }), px + k * 0.24, floorY + 0.56, pz);
+          grass.castShadow = false;
+        }
       });
-      const fbWest = houseFlowerBox(1.4, trimMat);
-      fbWest.position.set(-w / 2 - 0.2, floorY + sill - 0.3, 1.2);
-      fbWest.rotation.y = -Math.PI / 2;
-      const fbEast = houseFlowerBox(1.4, trimMat);
-      fbEast.position.set(w / 2 + 0.2, floorY + sill - 0.3, 1.6);
-      fbEast.rotation.y = Math.PI / 2;
-      house.add(fbWest, fbEast);
 
-      // --- Front door: a frame and two teal panels with glass strips and brass pulls. They slide apart
-      // into pockets in the wall when he comes near, so nothing swings into his way.
+      // --- Modern frameless-style charcoal & full-glass sliding double doors
       const doorFrame = new THREE.Group();
-      box(0.14, doorH + 0.07, 0.3, trimMat, -doorW / 2 - 0.07, floorY + (doorH + 0.07) / 2, d / 2 - t / 2, doorFrame);
-      box(0.14, doorH + 0.07, 0.3, trimMat, doorW / 2 + 0.07, floorY + (doorH + 0.07) / 2, d / 2 - t / 2, doorFrame);
-      box(doorW + 0.42, 0.16, 0.34, trimMat, 0, floorY + doorH + 0.08, d / 2 - t / 2, doorFrame);
-      box(doorW, 0.03, 0.3, darkWood, 0, floorY + 0.015, d / 2 - t / 2, doorFrame);
+      box(0.1, doorH + 0.06, 0.28, trimMat, -doorW / 2 - 0.05, floorY + (doorH + 0.06) / 2, d / 2 - t / 2, doorFrame);
+      box(0.1, doorH + 0.06, 0.28, trimMat, doorW / 2 + 0.05, floorY + (doorH + 0.06) / 2, d / 2 - t / 2, doorFrame);
+      box(doorW + 0.24, 0.12, 0.3, trimMat, 0, floorY + doorH + 0.06, d / 2 - t / 2, doorFrame);
+      box(doorW, 0.03, 0.28, trimMat, 0, floorY + 0.015, d / 2 - t / 2, doorFrame);
       house.add(doorFrame);
-      const doorMat = new THREE.MeshStandardMaterial({ color: 0x2f6f73, roughness: 0.6 });
-      const panelMat = new THREE.MeshStandardMaterial({ color: 0x285f63, roughness: 0.6 });
-      const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a73a, metalness: 0.8, roughness: 0.3 });
+      const doorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 });
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 });
       const leafW = doorW / 2;
       const leaves = [-1, 1].map(side => {
         const leaf = new THREE.Group();
         leaf.userData.side = side;
-        box(leafW - 0.02, doorH - 0.04, 0.08, doorMat, 0, (doorH - 0.04) / 2, 0, leaf);
+        box(leafW - 0.02, 0.14, 0.07, doorMat, 0, 0.07, 0, leaf);
+        box(leafW - 0.02, 0.1, 0.07, doorMat, 0, doorH - 0.09, 0, leaf);
+        box(0.08, doorH - 0.04, 0.07, doorMat, -side * (leafW / 2 - 0.04), (doorH - 0.04) / 2, 0, leaf);
+        box(0.08, doorH - 0.04, 0.07, doorMat, side * (leafW / 2 - 0.04), (doorH - 0.04) / 2, 0, leaf);
+        box(leafW - 0.16, doorH - 0.26, 0.03, glassMat, 0, doorH / 2, 0, leaf).castShadow = false;
         [-1, 1].forEach(face => {
-          box(leafW - 0.3, 0.8, 0.02, panelMat, 0, 0.7, face * 0.045, leaf);
-          box(0.26, 1.3, 0.02, glassMat, -side * 0.12, 2.05, face * 0.045, leaf).castShadow = false;
-          box(0.05, 0.5, 0.05, brassMat, -side * (leafW / 2 - 0.12), 1.45, face * 0.07, leaf).castShadow = false;
+          box(0.035, 0.65, 0.04, brassMat, -side * (leafW / 2 - 0.14), 1.4, face * 0.06, leaf).castShadow = false;
         });
         leaf.position.set(side * leafW / 2, floorY, d / 2 - t / 2);
         house.add(leaf);
@@ -218,171 +218,83 @@ function buildKeloHouse3D() {
         leaves.forEach(l => { l.position.x = l.userData.side * (leafW / 2 + doorOpen * (leafW - 0.06)); });
       };
 
-      // --- Gabled roof with a deep overhang, see-through in cutaway mode
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x3e5c66, roughness: 0.75, transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95, side: THREE.DoubleSide });
-      const roofTrim = new THREE.MeshStandardMaterial({ color: 0xece2cf, roughness: 0.7, transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95, side: THREE.DoubleSide });
-      const rise = 2.1, overhang = 0.6, sideHang = 0.45;
-      const pitch = Math.atan2(rise, d / 2);
-      const run = d / 2 + overhang;
-      const slopeLen = run / Math.cos(pitch);
-      const ridgeY = floorY + wallH + rise;
+      // --- Modern two-tier cantilevered flat roof with cedar soffit, charcoal fascia, and frosted skylight
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.45, transparent: true, opacity: state.roofCutaway ? 0.16 : 0.96, side: THREE.DoubleSide });
+      const roofTrim = new THREE.MeshStandardMaterial({ color: 0xc28550, roughness: 0.65, transparent: true, opacity: state.roofCutaway ? 0.16 : 0.96, side: THREE.DoubleSide });
+      const skyMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.15, metalness: 0.2, transparent: true, opacity: state.roofCutaway ? 0.12 : 0.55 });
+      const ridgeY = floorY + wallH;
       const roofParts = [];
-      [1, -1].forEach(side => {
-        const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 2 * sideHang, 0.16, slopeLen), roofMat);
-        // Midway down the slope, lifted half a thickness so it sits on the walls
-        slab.position.set(0, ridgeY - (run / 2) * Math.tan(pitch) + 0.08, side * run / 2);
-        slab.rotation.x = side * pitch;
-        roofParts.push(slab);
-        // Shingle courses: thin battens across the slope
-        for (let k = 1; k < 6; k++) {
-          const along = (k / 6) * run;
-          const course = new THREE.Mesh(new THREE.BoxGeometry(w + 2 * sideHang, 0.05, 0.08), roofMat);
-          course.position.set(0, ridgeY - along * Math.tan(pitch) + 0.18, side * along);
-          course.rotation.x = side * pitch;
-          roofParts.push(course);
-        }
-        // Fascia board along the eave
-        const fascia = new THREE.Mesh(new THREE.BoxGeometry(w + 2 * sideHang, 0.2, 0.08), roofTrim);
-        fascia.position.set(0, ridgeY - run * Math.tan(pitch) + 0.02, side * (run + 0.02));
-        roofParts.push(fascia);
-      });
-      const ridge = new THREE.Mesh(new THREE.BoxGeometry(w + 2 * sideHang + 0.1, 0.18, 0.3), roofTrim);
-      ridge.position.set(0, ridgeY + 0.15, 0);
-      roofParts.push(ridge);
+      // Main cantilevered flat slab + warm cedar soffit underside
+      const mainRoof = new THREE.Mesh(new THREE.BoxGeometry(w + 1.3, 0.24, d + 1.4), roofMat);
+      mainRoof.position.set(0, ridgeY + 0.12, 0.1);
+      const soffit = new THREE.Mesh(new THREE.BoxGeometry(w + 1.1, 0.04, d + 1.2), roofTrim);
+      soffit.position.set(0, ridgeY - 0.01, 0.1);
+      // Raised modern clerestory monitor with skylight & rooftop solar panels
+      const clerestory = new THREE.Mesh(new THREE.BoxGeometry(w * 0.55, 0.42, d * 0.52), roofMat);
+      clerestory.position.set(-0.6, ridgeY + 0.45, -0.3);
+      const skylight = new THREE.Mesh(new THREE.BoxGeometry(w * 0.42, 0.06, d * 0.34), skyMat);
+      skylight.position.set(-0.6, ridgeY + 0.67, -0.3);
+      const solarMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.2, transparent: true, opacity: state.roofCutaway ? 0.16 : 0.96 });
+      const solar1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 1.4), solarMat);
+      solar1.position.set(2.3, ridgeY + 0.34, -1.2); solar1.rotation.x = 0.22;
+      roofParts.push(mainRoof, soffit, clerestory, skylight, solar1);
       roofParts.forEach(r => { r.castShadow = false; house.add(r); cutawayRoofMeshes.push(r); });
 
-      // Gable ends: wall-coloured triangles above the side walls, with a round attic vent
-      const gableShape = new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(0, rise)]);
-      const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: t, bevelEnabled: false });
-      [-1, 1].forEach(side => {
-        const gable = new THREE.Mesh(gableGeo, wallMat);
-        gable.rotation.y = Math.PI / 2;
-        gable.position.set(side > 0 ? w / 2 - t : -w / 2, floorY + wallH, 0);
-        gable.castShadow = true;
-        house.add(gable);
-        const vent = mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 18), trimMat, side * (w / 2 + 0.02), floorY + wallH + rise * 0.42, 0);
-        vent.rotation.z = Math.PI / 2;
-      });
+      // --- Modern board-formed concrete & matte-steel chimney monolith on the west end
+      const chimX = -w / 2 - 0.42, chimZ = -1.6;
+      box(0.82, ridgeY + 1.25 - floorY + 0.3, 0.92, stoneMat, chimX, (ridgeY + 1.25 + floorY - 0.3) / 2, chimZ);
+      box(0.9, 0.12, 1.0, trimMat, chimX, ridgeY + 1.3, chimZ);
+      box(0.24, 0.28, 0.24, trimMat, chimX, ridgeY + 1.48, chimZ);
 
-      // --- Stone chimney on the west end, rising past the ridge
-      const chimX = -w / 2 - 0.45, chimZ = -1.6;
-      box(0.9, ridgeY + 0.9 - floorY + 0.3, 1.0, stoneMat, chimX, (ridgeY + 0.9 + floorY - 0.3) / 2, chimZ);
-      box(1.05, 0.16, 1.15, new THREE.MeshStandardMaterial({ color: 0x6d6760, roughness: 0.9 }), chimX, ridgeY + 0.98, chimZ);
-      // Stone courses so it reads as stacked rock
-      for (let y = 0.6; y < ridgeY + 0.6; y += 0.6) box(0.94, 0.05, 1.04, new THREE.MeshStandardMaterial({ color: 0x847d74 }), chimX, floorY + y, chimZ);
-
-      // --- Porch: deck, two steps, posts and a railing with an opening for the steps
+      // --- Modern floating timber deck porch with glass balustrade & steel pergola canopy
       const porchD = 1.6, porchW = 4.2;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(porchW, 0.3, porchD), lightWood);
-      deck.position.set(wx(0), floorY - 0.15, wz(d / 2 + porchD / 2));
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(porchW, 0.28, porchD), lightWood);
+      deck.position.set(wx(0), floorY - 0.14, wz(d / 2 + porchD / 2));
       deck.receiveShadow = true;
       deck.castShadow = true;
-      const step1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.2, 0.4), lightWood);
-      step1.position.set(wx(0), floorY - 0.18, wz(d / 2 + porchD + 0.2));
-      const step2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 0.4), lightWood);
-      step2.position.set(wx(0), floorY - 0.2, wz(d / 2 + porchD + 0.6));
+      const step1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.18, 0.42), stoneMat);
+      step1.position.set(wx(0), floorY - 0.18, wz(d / 2 + porchD + 0.21));
+      const step2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 0.42), stoneMat);
+      step2.position.set(wx(0), floorY - 0.21, wz(d / 2 + porchD + 0.63));
       [step1, step2].forEach(s => { s.receiveShadow = true; s.castShadow = true; });
       ground.add(deck, step1, step2);
       for (let i = -2; i <= 2; i++) box(porchW - 0.1, 0.005, 0.02, darkWood, i * 0.42, floorY + 0.003, d / 2 + porchD / 2).castShadow = false;
       const railH = 1.05, pz0 = d / 2, pz1 = d / 2 + porchD - 0.06;
-      const postAt = (x, z) => box(0.14, railH + 0.1, 0.14, trimMat, x, floorY + (railH + 0.1) / 2, z);
-      const railRun = (x0, z0, x1, z1) => {
+      const postAt = (x, z) => box(0.1, railH + 0.06, 0.1, trimMat, x, floorY + (railH + 0.06) / 2, z);
+      const glassRailRun = (x0, z0, x1, z1) => {
         const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(x1 - x0, z1 - z0);
-        const top = box(0.1, 0.08, len, trimMat, (x0 + x1) / 2, floorY + railH, (z0 + z1) / 2);
+        const top = box(0.08, 0.05, len, trimMat, (x0 + x1) / 2, floorY + railH, (z0 + z1) / 2);
         top.rotation.y = ang;
-        const n = Math.max(2, Math.round(len / 0.22));
-        for (let i = 1; i < n; i++) box(0.05, railH - 0.1, 0.05, wallMat, x0 + ((x1 - x0) * i) / n, floorY + railH / 2, z0 + ((z1 - z0) * i) / n);
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(0.03, railH - 0.14, Math.max(0.1, len - 0.1)), glassMat);
+        pane.position.set((x0 + x1) / 2, floorY + railH / 2, (z0 + z1) / 2);
+        pane.rotation.y = ang;
+        house.add(pane);
       };
       const half = porchW / 2 - 0.07, gap = 0.95;
       [[-half, pz0 + 0.07], [-half, pz1], [-gap, pz1], [gap, pz1], [half, pz1], [half, pz0 + 0.07]].forEach(([x, z]) => postAt(x, z));
-      railRun(-half, pz0 + 0.07, -half, pz1);
-      railRun(half, pz0 + 0.07, half, pz1);
-      railRun(-half, pz1, -gap, pz1);
-      railRun(gap, pz1, half, pz1);
-      // Craftsman porch columns and gabled porch roof overhang (fades with roof cutaway)
-      const porchRoofH = floorY + wallH - 0.15;
-      [-half, half].forEach(px => {
-        box(0.18, porchRoofH - (floorY + railH), 0.18, trimMat, px, floorY + railH + (porchRoofH - (floorY + railH)) / 2, pz1);
-        box(0.24, 0.12, 0.24, darkWood, px, porchRoofH - 0.06, pz1);
-      });
-      const pBeam = box(porchW + 0.3, 0.22, 0.2, trimMat, 0, porchRoofH + 0.05, pz1);
-      const pRise = 0.85, pRun = porchW / 2 + 0.35, pAng = Math.atan2(pRise, pRun), pLen = Math.hypot(pRun, pRise);
-      const porchRoofParts = [pBeam];
-      [-1, 1].forEach(sd => {
-        const ps = new THREE.Mesh(new THREE.BoxGeometry(pLen, 0.12, porchD + 0.55), roofMat);
-        ps.position.set(sd * pRun / 2, porchRoofH + 0.16 + pRise / 2, d / 2 + porchD / 2 + 0.05);
-        ps.rotation.z = -sd * pAng;
-        porchRoofParts.push(ps);
-      });
-      const pGableShape = new THREE.Shape([new THREE.Vector2(-porchW / 2 - 0.1, 0), new THREE.Vector2(porchW / 2 + 0.1, 0), new THREE.Vector2(0, pRise)]);
-      const pGable = new THREE.Mesh(new THREE.ExtrudeGeometry(pGableShape, { depth: 0.12, bevelEnabled: false }), wallMat);
-      pGable.position.set(0, porchRoofH + 0.12, pz1 - 0.06);
-      porchRoofParts.push(pGable);
-      porchRoofParts.forEach(r => { r.castShadow = false; house.add(r); cutawayRoofMeshes.push(r); });
-      // A small bench and a doormat on the porch
-      box(1.0, 0.08, 0.4, lightWood, -1.45, floorY + 0.5, d / 2 + 0.35);
-      [-1.85, -1.05].forEach(x => box(0.08, 0.5, 0.36, trimMat, x, floorY + 0.25, d / 2 + 0.35));
-      box(1.3, 0.02, 0.6, fabricMat(0xa0522d), 0, floorY + 0.01, d / 2 + 0.45).castShadow = false;
-      // Porch lantern beside the door
+      glassRailRun(-half, pz0 + 0.07, -half, pz1);
+      glassRailRun(half, pz0 + 0.07, half, pz1);
+      glassRailRun(-half, pz1, -gap, pz1);
+      glassRailRun(gap, pz1, half, pz1);
+      // Modern steel pergola canopy over the floating deck (fades with roof cutaway)
+      const pergH = floorY + wallH - 0.12;
+      [-half, half].forEach(px => box(0.12, pergH - (floorY + railH), 0.12, trimMat, px, floorY + railH + (pergH - (floorY + railH)) / 2, pz1));
+      const pergBeam = box(porchW + 0.3, 0.14, 0.14, roofMat, 0, pergH + 0.04, pz1);
+      const pergParts = [pergBeam];
+      for (let lx = -porchW / 2 + 0.25; lx <= porchW / 2 - 0.25; lx += 0.46) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, porchD + 0.25), roofTrim);
+        slat.position.set(lx, pergH + 0.06, d / 2 + porchD / 2);
+        pergParts.push(slat);
+      }
+      pergParts.forEach(r => { r.castShadow = false; house.add(r); cutawayRoofMeshes.push(r); });
+      // Modern recessed LED porch sconce & sleek dark welcome mat
+      box(1.3, 0.02, 0.6, fabricMat(0x334155), 0, floorY + 0.01, d / 2 + 0.45).castShadow = false;
       const lanternGlow = new THREE.MeshStandardMaterial({ color: 0xfff1c9, emissive: 0xffb347, emissiveIntensity: 0.1 });
-      box(0.08, 0.3, 0.12, darkWood, doorW / 2 + 0.45, floorY + 2.35, d / 2 + 0.08);
-      box(0.22, 0.3, 0.22, lanternGlow, doorW / 2 + 0.45, floorY + 2.2, d / 2 + 0.2).castShadow = false;
-      box(0.28, 0.06, 0.28, darkWood, doorW / 2 + 0.45, floorY + 2.38, d / 2 + 0.2);
-
-      // --- Exterior finish (the town buildings' level of detail, js/materials.js kit): a painted
-      // water-table board round the foot of the walls, shutters on the front windows, gutters and
-      // downspouts, a deck fascia and chimney flue pots. Static: they join the house's merged meshes
-      // below (the gutters fade with the roof in cutaway mode).
-      const K = typeof bldKit === 'function' ? bldKit() : null;
-      const skirt = (len, x, z, rotY) => { const b = box(len, 0.24, 0.06, trimMat, x, floorY + 0.12, z); b.rotation.y = rotY; return b; };
-      skirt(w + 0.12, 0, -d / 2 - 0.04, 0);
-      skirt(d + 0.12, -w / 2 - 0.04, 0, Math.PI / 2);
-      skirt(d + 0.12, w / 2 + 0.04, 0, Math.PI / 2);
-      [-1, 1].forEach(sx => skirt(w / 2 - doorW / 2 - 0.2, sx * (w / 4 + doorW / 4 + 0.1), d / 2 + 0.04, 0));
-      // Louvred shutters either side of the two front windows, in the door's teal
-      const shutterMat = new THREE.MeshStandardMaterial({ color: 0x2f6f73, roughness: 0.55 });
-      const slatMat = new THREE.MeshStandardMaterial({ color: 0x245a5d, roughness: 0.6 });
-      const shH = head - sill + 0.1;
-      [-2.85, 2.85].forEach(cx => [-1, 1].forEach(sx => {
-        const x = cx + sx * 1.05;
-        box(0.36, shH, 0.05, shutterMat, x, floorY + (sill + head) / 2, d / 2 + 0.03);
-        for (let k = 0; k < 9; k++) box(0.28, 0.035, 0.03, slatMat, x, floorY + sill + 0.16 + k * (shH - 0.32) / 8, d / 2 + 0.065).castShadow = false;
-      }));
-      const eaveY = ridgeY - run * Math.tan(pitch);
-      // Half-round gutters along both eaves, with a downspout at each corner that steps in to the wall
-      const gutMat = K ? K.gutter : trimMat;
-      // the gutters hang off the roof, so they fade with it in cutaway mode
-      const roofGut = gutMat.clone();
-      Object.assign(roofGut, { transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95, side: THREE.DoubleSide });
-      const gutterLen = w + 2 * sideHang;
-      const gutterGeo = new THREE.CylinderGeometry(0.09, 0.09, gutterLen, 10, 1, true, Math.PI / 2, Math.PI);
-      [1, -1].forEach(side => {
-        const g = mesh(gutterGeo, roofGut, 0, eaveY - 0.06, side * (run + 0.12));
-        g.rotation.z = Math.PI / 2;
-        g.castShadow = false;
-        cutawayRoofMeshes.push(g);
-        [-1, 1].forEach(sx => {
-          const px = sx * (w / 2 + 0.22);
-          const pipe = mesh(new THREE.CylinderGeometry(0.045, 0.045, eaveY - 0.5, 8), gutMat, px, (eaveY - 0.5) / 2 + 0.12, side * (d / 2 + 0.12));
-          pipe.castShadow = false;
-          const gz = run - d / 2, gy = 0.28;
-          const goose = mesh(new THREE.CylinderGeometry(0.045, 0.045, Math.hypot(gz, gy), 8), roofGut, px, eaveY - 0.38 + gy / 2, side * (d / 2 + 0.12 + gz / 2));
-          goose.rotation.x = side * Math.atan2(gz, gy);
-          goose.castShadow = false;
-          cutawayRoofMeshes.push(goose);
-          // the shoe at the foot turns out onto a splash block
-          box(0.1, 0.06, 0.3, gutMat, px, 0.12, side * (d / 2 + 0.3));
-          box(0.26, 0.05, 0.5, stoneMat, px, 0.03, side * (d / 2 + 0.55)).castShadow = false;
-          [0.2, eaveY * 0.45, eaveY - 0.75].forEach(y => box(0.12, 0.04, 0.06, gutMat, px, y, side * (d / 2 + 0.06)));
-        });
-      });
-      // A fascia round the porch deck, and caps on the porch posts
-      box(porchW + 0.06, 0.2, 0.05, darkWood, 0, floorY - 0.12, d / 2 + porchD + 0.02);
-      [-1, 1].forEach(sx => box(0.05, 0.2, porchD, darkWood, sx * (porchW / 2 + 0.02), floorY - 0.12, d / 2 + porchD / 2));
-      [[-half, pz0 + 0.07], [-half, pz1], [-gap, pz1], [gap, pz1], [half, pz1], [half, pz0 + 0.07]].forEach(([x, z]) => box(0.2, 0.06, 0.2, trimMat, x, floorY + railH + 0.13, z));
-      // Two terracotta flue pots on the chimney
-      const potMat = new THREE.MeshStandardMaterial({ color: 0xa4553a, roughness: 0.8 });
-      [-0.2, 0.2].forEach(dz => mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.42, 10), potMat, chimX, ridgeY + 1.27, chimZ + dz));
+      box(0.1, 0.42, 0.08, trimMat, doorW / 2 + 0.42, floorY + 2.15, d / 2 + 0.05);
+      box(0.06, 0.32, 0.04, lanternGlow, doorW / 2 + 0.42, floorY + 2.15, d / 2 + 0.1).castShadow = false;
+      // Modern deck fascia
+      box(porchW + 0.06, 0.2, 0.05, trimMat, 0, floorY - 0.12, d / 2 + porchD + 0.02);
+      [-1, 1].forEach(sx => box(0.05, 0.2, porchD, trimMat, sx * (porchW / 2 + 0.02), floorY - 0.12, d / 2 + porchD / 2));
 
       // --- Inside ---------------------------------------------------------------------------
       // Bed: Kelo-1 lies at the bed pin (house-local -2.1, -0.1; TOWN_LOCATIONS.bed) with his head toward the back wall
@@ -553,8 +465,8 @@ function buildKeloHouse3D() {
       const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff7e0, emissive: 0xffc46b, emissiveIntensity: 0.1 });
       mesh(new THREE.SphereGeometry(0.11, 12, 10), bulbMat, 0, floorY + wallH - 0.22, 0).castShadow = false;
 
-      // Painted lap siding, shingles, stone and wood trim at real size (js/materials.js)
-      if (typeof dressBuilding === 'function') dressBuilding(house, [[wallMat, 'siding', 1.6], [frontWallMat, 'siding', 1.6], [shutterMat, 'paintedwood'], [slatMat, 'paintedwood'], [potMat, 'stone', 0.6], [roofMat, 'shingles', 1.6], [stoneMat, 'stone', 1.2], [trimMat, 'paintedwood'], [darkWood, 'wood'], [lightWood, 'wood']]);
+      // Smooth architectural stucco, matte steel, concrete and warm cedar at real size (js/materials.js)
+      if (typeof dressBuilding === 'function') dressBuilding(house, [[wallMat, 'concretefloor', 1.6], [frontWallMat, 'concretefloor', 1.6], [stoneMat, 'stone', 1.2], [trimMat, 'paintedwood'], [darkWood, 'wood'], [lightWood, 'wood']]);
       scene.add(house);
       terrainSwapGroup.add(ground);
       // Its few hundred static boards, bricks and trims draw as one mesh per material (js/perf.js); the

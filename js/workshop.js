@@ -45,13 +45,12 @@ function showBenchWorkpiece(creation) {
       const useIndoor = typeof wsGroup !== 'undefined' && wsGroup && typeof WORKSHOP_STATIONS !== 'undefined' && WORKSHOP_STATIONS.weld;
       if (useIndoor) {
         const st = WORKSHOP_STATIONS.weld;
-        const wx = wsGroup.position.x + st.local.x;
-        const wz = wsGroup.position.z + st.local.z - 0.15;
-        const wy = wsGroup.position.y + 0.95;
-        benchWorkpiece.position.set(wx, wy, wz);
+        benchWorkpiece.position.set(st.local.x, 0.95, st.local.z - 0.15);
+        wsGroup.add(benchWorkpiece);
       } else {
         const bx = WELD_TABLE_TOP.x, bz = WELD_TABLE_TOP.z - 0.3;
         benchWorkpiece.position.set(bx, getAnalyticalGroundHeight(bx, bz) + 0.92, bz);
+        scene.add(benchWorkpiece);
       }
       benchWorkpiece.scale.setScalar(0.35);
       // Sort child meshes bottom-to-top so parts appear and get welded one by one instead of scaling from 0
@@ -68,13 +67,18 @@ function showBenchWorkpiece(creation) {
         }
       });
       parts.sort((a, b) => (a.position ? a.position.y : 0) - (b.position ? b.position.y : 0));
+      // Glowing 3D weld bead along the active seam that cools from white-orange -> cherry red -> steel grey
+      const beadMat = new THREE.MeshStandardMaterial({ color: 0x475569, emissive: 0xfff3c4, emissiveIntensity: 0, roughness: 0.4, metalness: 0.7 });
+      const bead = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 8).rotateZ(Math.PI / 2), beadMat);
+      bead.visible = false;
+      benchWorkpiece.add(bead);
+      benchWorkpiece.userData.weldBead = { mesh: bead, mat: beadMat };
       benchWorkpiece.userData.weldParts = parts;
-      scene.add(benchWorkpiece);
     }
 
 function clearBenchWorkpiece() {
-      if (benchWorkpiece && scene) {
-        scene.remove(benchWorkpiece);
+      if (benchWorkpiece) {
+        if (benchWorkpiece.parent) benchWorkpiece.parent.remove(benchWorkpiece);
         benchWorkpiece.traverse(o => { if (o.geometry) o.geometry.dispose(); });
       }
       benchWorkpiece = null;
@@ -106,7 +110,73 @@ async function runWeldJob(creation, destLabel) {
         // Sketch the design while walking: with an AI brain, design exactly what he means
         const designing = (!creation.parts && typeof designCreationWithAI === 'function') ? designCreationWithAI(title) : null;
 
-        // 1. Walk to the welding table (indoors if Workshop is built)
+        const doWeldAtBench = async () => {
+          if (designing) {
+            const parts = await designing;
+            if (parts) creation.parts = parts;
+          }
+          state.moodEmoji = '👨‍🏭';
+          state.moodTitle = `Welding: ${title}`.slice(0, 80);
+          state.speechBubble = `Welding "${title}" together, piece by piece.`;
+          renderAllUI();
+          showBenchWorkpiece(creation);
+          let weldReachTarget = null;
+          const weldReachFn = () => weldReachTarget;
+          if (typeof setKeloReach === 'function') setKeloReach(weldReachFn, 30000);
+          const _wpWorld = new THREE.Vector3();
+          const assemblePartByPart = k => {
+            if (!benchWorkpiece || !benchWorkpiece.userData.weldParts) return;
+            const parts = benchWorkpiece.userData.weldParts;
+            const n = parts.length;
+            if (!n) return;
+            const p = Math.max(0, Math.min(1, k));
+            const activeIdx = Math.min(n - 1, Math.floor(p * n));
+            for (let i = 0; i < n; i++) {
+              const m = parts[i];
+              const shown = i <= activeIdx;
+              m.visible = shown;
+              if (shown && m.material && m.material.emissive) {
+                if (i === activeIdx && p < 0.98) {
+                  m.material.emissive.setHex(0xff6b1a);
+                  m.material.emissiveIntensity = 1.25;
+                  m.getWorldPosition(_wpWorld);
+                  weldReachTarget = { x: _wpWorld.x, y: _wpWorld.y + 0.04, z: _wpWorld.z + 0.06 };
+                  if (benchWorkpiece.userData.weldBead) {
+                    const wb = benchWorkpiece.userData.weldBead;
+                    wb.mesh.visible = true;
+                    wb.mesh.position.set(m.position.x, m.position.y, m.position.z);
+                    wb.mat.emissive.setHex(0xfff3c4);
+                    wb.mat.emissiveIntensity = 2.0;
+                  }
+                } else {
+                  m.material.emissive.setHex(m.userData._origEmissive || 0x000000);
+                  m.material.emissiveIntensity = m.userData._origEmissiveInt || 0;
+                }
+              }
+            }
+            if (p >= 0.98 && benchWorkpiece.userData.weldBead) {
+              benchWorkpiece.userData.weldBead.mat.emissive.setHex(0xdc2626);
+              benchWorkpiece.userData.weldBead.mat.emissiveIntensity = 0.25;
+            }
+          };
+          try {
+            if (typeof weldTheJob === 'function') {
+              await weldTheJob(creation, assemblePartByPart);
+            } else {
+              state.currentLocKey = 'weld';
+              const parts = Array.isArray(creation.parts) ? creation.parts.length : 4;
+              const weldMs = Math.min(9000, 3500 + parts * 300);
+              const started = Date.now();
+              while (Date.now() - started < weldMs) { assemblePartByPart((Date.now() - started) / weldMs); await sleep(100); }
+              if (typeof useWeldingSupplies === 'function') useWeldingSupplies();
+            }
+          } finally {
+            if (typeof clearKeloReach === 'function') clearKeloReach(weldReachFn);
+          }
+          clearBenchWorkpiece();
+        };
+
+        // 1 & 2. Walk to the welding table (inside Workshop if built) and weld piece by piece
         state.currentLocKey = 'custom';
         state.customPlaceName = bench.building;
         state.microPose = 'normal';
@@ -114,66 +184,12 @@ async function runWeldJob(creation, destLabel) {
         state.changedLatelySummary = `Going to the welding table to build "${title}"`;
         renderAllUI();
         if (typeof goIntoWorkshop === 'function' && typeof wsGroup !== 'undefined' && wsGroup && typeof WORKSHOP_STATIONS !== 'undefined' && WORKSHOP_STATIONS.weld) {
-          await goIntoWorkshop(WORKSHOP_STATIONS.weld);
+          await goIntoWorkshop({ stops: [{ floor: 1, stand: WORKSHOP_STATIONS.weld.stand, act: doWeldAtBench }] });
         } else {
           state.targetPos = { x: bench.x, z: bench.z };
           await waitForArrival(45000);
+          await doWeldAtBench();
         }
-        if (designing) {
-          const parts = await designing;
-          if (parts) creation.parts = parts;
-        }
-
-        // 2. Weld it: hook up, hood on, then the arc and the bead (js/welding.js); parts assemble piece by piece
-        state.moodEmoji = '👨‍🏭';
-        state.moodTitle = `Welding: ${title}`.slice(0, 80);
-        state.speechBubble = `Welding "${title}" together, piece by piece.`;
-        renderAllUI();
-        showBenchWorkpiece(creation);
-        let weldReachTarget = null;
-        const weldReachFn = () => weldReachTarget;
-        if (typeof setKeloReach === 'function') setKeloReach(weldReachFn, 30000);
-        const _wpWorld = new THREE.Vector3();
-        const assemblePartByPart = k => {
-          if (!benchWorkpiece || !benchWorkpiece.userData.weldParts) return;
-          const parts = benchWorkpiece.userData.weldParts;
-          const n = parts.length;
-          if (!n) return;
-          const p = Math.max(0, Math.min(1, k));
-          const activeIdx = Math.min(n - 1, Math.floor(p * n));
-          for (let i = 0; i < n; i++) {
-            const m = parts[i];
-            const shown = i <= activeIdx;
-            m.visible = shown;
-            if (shown && m.material && m.material.emissive) {
-              if (i === activeIdx && p < 0.98) {
-                // Hot glowing weld seam on the part currently being joined
-                m.material.emissive.setHex(0xff6b1a);
-                m.material.emissiveIntensity = 1.25;
-                m.getWorldPosition(_wpWorld);
-                weldReachTarget = { x: _wpWorld.x, y: _wpWorld.y + 0.04, z: _wpWorld.z + 0.06 };
-              } else {
-                m.material.emissive.setHex(m.userData._origEmissive || 0x000000);
-                m.material.emissiveIntensity = m.userData._origEmissiveInt || 0;
-              }
-            }
-          }
-        };
-        try {
-          if (typeof weldTheJob === 'function') {
-            await weldTheJob(creation, assemblePartByPart);
-          } else {
-            state.currentLocKey = 'weld';
-            const parts = Array.isArray(creation.parts) ? creation.parts.length : 4;
-            const weldMs = Math.min(9000, 3500 + parts * 300);
-            const started = Date.now();
-            while (Date.now() - started < weldMs) { assemblePartByPart((Date.now() - started) / weldMs); await sleep(100); }
-            if (typeof useWeldingSupplies === 'function') useWeldingSupplies();
-          }
-        } finally {
-          if (typeof clearKeloReach === 'function') clearKeloReach(weldReachFn);
-        }
-        clearBenchWorkpiece();
 
         // 3. Carry it to the spot he chose
         if (typeof setCarriedObject === 'function') {

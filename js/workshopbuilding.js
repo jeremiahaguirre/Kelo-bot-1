@@ -594,12 +594,18 @@ function buildWorkshop3D() {
       mmBox(crane, 3.5, 0.3, 0.5, yellow, 0, 0.1, -2.0).rotation.y = 0;
       const hoist = mmBox(crane, 0.5, 0.45, 0.5, mmMat('dark'), 0, -0.3, -2.0);
       mmCyl(crane, 0.01, 3.5, steel, 0, -2.0, -2.0);
+      mmBox(crane, 0.22, 0.28, 0.14, yellow, 0, -3.75, -2.0);
       mmLabel(crane, '10 T', 0.5, 0.2, 1.6, 0.25, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
       crane.onBeforeRender = () => {
         const busy = (typeof state !== 'undefined' && state.isBuilding) || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning));
         if (busy) crane.position.z = 0.4 + Math.sin(performance.now() * 0.0007) * 2.2;
       };
       wsGroup.userData.crane = crane;
+      // Rolling red tool cart & metal scrap/swarf bin on Floor 1
+      const cart = mmGroup(wsGroup, -1.8, WS_F1, 2.2);
+      mmBox(cart, 0.72, 0.72, 0.46, new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45, metalness: 0.4 }), 0, 0.42, 0);
+      [[-0.28, -0.16], [0.28, -0.16], [-0.28, 0.16], [0.28, 0.16]].forEach(([wx, wz]) => mmCyl(cart, 0.05, 0.06, mmMat('dark'), wx, 0.05, wz));
+      mmBox(wsGroup, 0.58, 0.62, 0.58, steel, 2.6, WS_F1 + 0.31, -4.6);
 
       // Floor 2 deck: a steel-framed concrete deck over the main shop (not the high bay, not the lift)
       const deckMat = new THREE.MeshStandardMaterial({ color: 0xa8a9a4, roughness: 0.6, metalness: 0.05, map: conc, transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95 });
@@ -1613,6 +1619,8 @@ async function runWorkshopVisit(plan) {
           const hub = site.walkIn[site.walkIn.length - 1];
           cur = { x: hub.x, z: hub.z };
         }
+        const taskLight = new THREE.PointLight(0xffe8c2, 0, 7, 1.8);
+        wsGroup.add(taskLight);
         for (const stop of plan.stops || []) {
           const floor = stop.floor || 1;
           workshopTrip.stop = { key: stop.key || null, i: plan.stops.indexOf(stop), n: plan.stops.length, t0: performance.now() };
@@ -1620,6 +1628,11 @@ async function runWorkshopVisit(plan) {
           const def = stop.key ? WORKSHOP_MACHINES[stop.key] : null;
           const stand = stop.stand || (def ? machineStand(def) : null);
           if (stand) { await wsWalkTo(site, cur, stand); cur = stand; }
+          const spotPos = def && def.at ? def.at : stand;
+          if (spotPos) {
+            taskLight.position.set(spotPos.x, wsFloorY(floor) + 2.4, spotPos.z);
+            taskLight.intensity = state.roofCutaway ? 1.8 : 3.2;
+          }
           const model = def ? workshopModel(def.key) : null;
           if (model) tripFace(siteToWorld(site, def.at.x, def.at.z, 0));
           const ctx = wsContext(site, def, model, stop);
@@ -1629,11 +1642,12 @@ async function runWorkshopVisit(plan) {
           const reachFn = typeof setKeloReach === 'function' ? wsControlReach(model) : null;
           if (reachFn) setKeloReach(reachFn);
           try { results.push(await stop.act(ctx)); } catch (e) { console.warn('workshop stop', e); results.push(false); }
-          finally { if (focusFn) clearKeloFocus(focusFn); if (reachFn) clearKeloReach(reachFn); }
+          finally { taskLight.intensity = 0; if (focusFn) clearKeloFocus(focusFn); if (reachFn) clearKeloReach(reachFn); }
           indoorTrip.pose = null;
           indoorTrip.crouchTarget = 0;
           if (results[results.length - 1] === false) break; // a failed step ends the job (no washing a print that never came off)
         }
+        if (taskLight.parent) taskLight.parent.remove(taskLight);
         workshopTrip.stop = null;
         if (veh && (plan.vehicleTour || plan.driveThrough)) {
           // (the tour drove back out already)

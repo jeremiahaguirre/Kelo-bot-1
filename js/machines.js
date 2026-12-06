@@ -452,10 +452,11 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
       title = wsBadgeTitle(title);
       ctx.say(title, speech);
       if (ctx.def) ctx.work();
-      // Machine-specific live workpiece + chips/sparks/shavings + hand reach IK
-      let liveWp = null, wpMat = null, chipPts = null, chipGeo = null, chipMat = null, reachFn = null;
-      const host = ctx && (ctx.group || (ctx.station && ctx.station.group));
-      const mKey = String((ctx && ctx.key) || (workshopJobRunning && workshopJobRunning.key) || title || '').toLowerCase();
+      // Machine-specific live workpiece + moving toolhead + chips/sparks/shavings + hand reach IK
+      let liveWp = null, toolHead = null, wpMat = null, chipPts = null, chipGeo = null, chipMat = null, reachFn = null;
+      const prevReachFn = typeof keloReach !== 'undefined' ? keloReach.fn : null;
+      const host = ctx && (ctx.model || ctx.group || (ctx.station && ctx.station.group));
+      const mKey = String((ctx && ((ctx.def && ctx.def.key) || (ctx.stop && ctx.stop.key) || ctx.key)) || (workshopJobRunning && workshopJobRunning.key) || title || '').toLowerCase();
       const isLathe = /lathe/.test(mKey);
       const isWood = /wood|planer|bandsaw|router|jointer|table ?saw/.test(mKey);
       const isGrinder = /grinder|cutoff|chop|sander/.test(mKey);
@@ -473,6 +474,14 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
         liveWp = new THREE.Mesh(geo, wpMat);
         liveWp.position.set(0, 0.98, 0);
         host.add(liveWp);
+
+        // Moving spindle quill / lathe carriage toolhead
+        toolHead = new THREE.Mesh(
+          isLathe ? new THREE.BoxGeometry(0.08, 0.12, 0.14) : new THREE.CylinderGeometry(0.03, 0.015, 0.28, 8),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.25 })
+        );
+        toolHead.position.set(0, isLathe ? 0.98 : 1.32, isLathe ? 0.14 : 0);
+        host.add(toolHead);
 
         const cCount = 12;
         const cPos = new Float32Array(cCount * 3);
@@ -513,6 +522,13 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
             wpMat.color.setRGB(0.4 + p * 0.32, 0.44 + p * 0.34, 0.48 + p * 0.34);
           }
         }
+        if (toolHead) {
+          if (isLathe) toolHead.position.x = -0.2 + p * 0.4;
+          else {
+            toolHead.position.y = 1.32 - Math.sin(p * Math.PI) * 0.24;
+            toolHead.rotation.y = tt * 18;
+          }
+        }
         if (chipGeo) {
           const arr = chipGeo.attributes.position.array;
           for (let i = 0; i < 12; i++) {
@@ -542,6 +558,10 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
         else await ctx.wait(ms);
       } finally {
         if (reachFn && typeof clearKeloReach === 'function') clearKeloReach(reachFn);
+        if (prevReachFn && typeof setKeloReach === 'function') setKeloReach(prevReachFn);
+        if (toolHead && toolHead.parent) toolHead.parent.remove(toolHead);
+        if (toolHead && toolHead.geometry) toolHead.geometry.dispose();
+        if (toolHead && toolHead.material) toolHead.material.dispose();
         if (liveWp && liveWp.parent) liveWp.parent.remove(liveWp);
         if (liveWp && liveWp.geometry) liveWp.geometry.dispose();
         if (wpMat) wpMat.dispose();

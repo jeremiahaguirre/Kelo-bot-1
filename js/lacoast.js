@@ -1103,6 +1103,45 @@ LA_BUILDERS.push(function laCoast(W) {
           p.m.scale.setScalar(0.6 + k * 1.1);
         }));
       }
+      // Night boardwalk fireworks over the Pacific Ocean past the pier
+      {
+        const fwCount = 36, fwPos = new Float32Array(fwCount * 3);
+        const fwDirs = Array.from({ length: fwCount }, () => {
+          const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+          return [Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)];
+        });
+        const fwGeo = new THREE.BufferGeometry();
+        fwGeo.setAttribute('position', new THREE.BufferAttribute(fwPos, 3));
+        const fwMat = new THREE.PointsMaterial({ color: 0xfde047, size: 0.75, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+        const fwPts = new THREE.Points(fwGeo, fwMat);
+        fwPts.visible = false;
+        W.group.add(fwPts);
+        const fwColors = [0xfde047, 0x38bdf8, 0xf472b6, 0x4ade80, 0xfb923c];
+        let fwNext = 3, fwStart = -10, fwOrigin = [LA_BEACH_EDGE - 38, 28, pz - 18];
+        W.ticks.push(t => {
+          const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
+          if (dark < 0.65) { fwPts.visible = false; return; }
+          if (t >= fwNext) {
+            fwStart = t;
+            fwNext = t + 7 + Math.random() * 7;
+            fwOrigin = [LA_BEACH_EDGE - 32 - Math.random() * 24, 24 + Math.random() * 12, pz - 25 + Math.random() * 50];
+            fwMat.color.setHex(fwColors[Math.floor(Math.random() * fwColors.length)]);
+          }
+          const age = t - fwStart;
+          fwPts.visible = age >= 0 && age < 2.1;
+          if (fwPts.visible) {
+            const k = age / 2.1, r = k * 11, drop = k * k * 4.5;
+            fwMat.opacity = Math.max(0, 1 - k * 1.05);
+            const arr = fwGeo.attributes.position.array;
+            for (let i = 0; i < fwCount; i++) {
+              arr[i * 3] = fwOrigin[0] + fwDirs[i][0] * r;
+              arr[i * 3 + 1] = fwOrigin[1] + fwDirs[i][1] * r - drop;
+              arr[i * 3 + 2] = fwOrigin[2] + fwDirs[i][2] * r;
+            }
+            fwGeo.attributes.position.needsUpdate = true;
+          }
+        });
+      }
       [['wheel', 0.8, laRideWheel], ['coaster', 0.65, laRideCoaster], ['carousel', 0.55, laRideCarousel], ['arcade', 0.7, laPlayArcade], ['foodStalls', 0.6, laSnack], ['iceCream', 1.0, laEatIceCream], ['bikeRental', 0.6, laRentBike], ['pacificSurf', 0.6, laRentSurfboard], ['beach', 0.75, laGoSurfing]].forEach(([place, w, fn]) => {
         if (!LA_ACTIVITIES.some(a => a.key === 'coast:' + place)) LA_ACTIVITIES.push({ key: 'coast:' + place, place, weight: () => w, run: fn });
       });

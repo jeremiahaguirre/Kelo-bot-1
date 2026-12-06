@@ -214,6 +214,7 @@ function keloApplyIK(t, dt, ctx) {
         K.drop = 0; K.dropV = 0;
         keloApplyPedals(dt, ctx, legs, toLocal);
         keloApplyReach(t, dt, ctx);
+        keloApplyHeadAndTorsoIK(t, dt, ctx);
         return;
       }
       K.pedalW = 0;
@@ -466,5 +467,60 @@ function keloApplyReach(t, dt, ctx) {
             hand.rotation.x += (-0.18 - hand.rotation.x) * 0.35 * W;
           }
         }
+      }
+      keloApplyHeadAndTorsoIK(t, dt, ctx);
+    }
+
+function keloApplyHeadAndTorsoIK(t, dt, ctx) {
+      if (!keloGroup || !keloBody) return;
+      const K = keloIK, a = keloAnim;
+      // 1. Turn banking & speed forward lean
+      const yaw = keloGroup.rotation.y;
+      let dYaw = yaw - (K.lastYaw || yaw);
+      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      K.lastYaw = yaw;
+      const yawRate = dt > 0.001 ? Math.max(-4, Math.min(4, dYaw / dt)) : 0;
+      const spd = ctx.walking ? Math.min(1, (a.speed || 0) / 4.5) : 0;
+      const wantBank = ctx.walking && !ctx.riding && !ctx.resting ? -yawRate * 0.025 : 0;
+      const wantLean = ctx.walking && !ctx.riding && !ctx.resting ? spd * 0.055 : 0;
+      K.bank = dampTo(K.bank || 0, Math.max(-0.09, Math.min(0.09, wantBank)), 7, dt);
+      K.lean = dampTo(K.lean || 0, wantLean, 6, dt);
+      keloBody.rotation.z += K.bank;
+      keloBody.rotation.x += K.lean;
+
+      // 2. Subtle idle breathing chest & shoulder motion
+      if (!ctx.walking && !ctx.riding && !ctx.resting && state.microPose !== 'collapsed') {
+        const breath = Math.sin(t * 2.1);
+        keloBody.position.y += breath * 0.007;
+        if (keloLeftArm) keloLeftArm.rotation.z -= breath * 0.022;
+        if (keloRightArm) keloRightArm.rotation.z += breath * 0.022;
+      }
+
+      // 3. Natural head look-at tracking toward walk target or nearby camera/visitor
+      if (typeof keloHead !== 'undefined' && keloHead && !ctx.resting && !ctx.riding && state.microPose !== 'collapsed') {
+        let lookPt = null;
+        if (ctx.walking && state.targetPos && Math.hypot(state.targetPos.x - keloGroup.position.x, state.targetPos.z - keloGroup.position.z) > 1.2) {
+          lookPt = { x: state.targetPos.x, y: keloGroup.position.y + 1.35, z: state.targetPos.z };
+        } else if (!ctx.walking && typeof camera !== 'undefined' && camera) {
+          const camD = Math.hypot(camera.position.x - keloGroup.position.x, camera.position.z - keloGroup.position.z);
+          if (camD > 1.5 && camD < 12) lookPt = camera.position;
+        }
+        let wantY = 0, wantX = 0;
+        if (lookPt) {
+          const dx = lookPt.x - keloGroup.position.x, dz = lookPt.z - keloGroup.position.z;
+          let relY = Math.atan2(dx, dz) - yaw;
+          while (relY > Math.PI) relY -= Math.PI * 2;
+          while (relY < -Math.PI) relY += Math.PI * 2;
+          if (Math.abs(relY) < 1.35) {
+            wantY = Math.max(-0.48, Math.min(0.48, relY * 0.65));
+            const dy = (lookPt.y || (keloGroup.position.y + 1.35)) - (keloGroup.position.y + 1.35);
+            wantX = Math.max(-0.22, Math.min(0.22, -Math.atan2(dy, Math.hypot(dx, dz) || 1) * 0.6));
+          }
+        }
+        K.headLookY = dampTo(K.headLookY || 0, wantY, 5, dt);
+        K.headLookX = dampTo(K.headLookX || 0, wantX, 5, dt);
+        keloHead.rotation.y += K.headLookY;
+        keloHead.rotation.x += K.headLookX;
       }
     }

@@ -86,16 +86,45 @@ function buildMuseum3D() {
       const plaque = makeSignMesh('EST. 2026  •  FREE ADMISSION', { bg: '#292524', fg: '#fbbf24', width: 1.45, height: 0.28 });
       plaque.position.set(-2.95, 1.24, d / 2 + 0.89);
       museumGroup.add(beam, pediment, roof, sign, plaque);
-      // Plinths for sculptures: two rows of four
+      // Plinths for sculptures: two rows of four, with brass plaques & overhead gallery track lights
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.35, metalness: 0.85 });
+      const ropeMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.8 });
+      const spotBulbMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfde68a, emissiveIntensity: 1.4 });
       MUSEUM_PLINTHS.length = 0;
       [-1.2, 1.4].forEach(pz => {
+        // overhead gallery track bar & 4 spotlight cans above each row
+        const track = new THREE.Mesh(new THREE.BoxGeometry(w - 2.4, 0.06, 0.08), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6 }));
+        track.position.set(0, 0.5 + wallH - 0.15, pz);
+        museumGroup.add(track);
         for (let i = 0; i < 4; i++) {
           const px = -w / 2 + 1.8 + i * ((w - 3.6) / 3);
           const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 0.9), marble);
           plinth.position.set(px, 0.96, pz);
           plinth.castShadow = true;
-          museumGroup.add(plinth);
+          const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.03), brassMat);
+          plaque.position.set(px, 1.18, pz + 0.46);
+          const can = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.2, 10), new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.7 }));
+          can.position.set(px, 0.5 + wallH - 0.28, pz);
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), spotBulbMat);
+          bulb.position.set(px, 0.5 + wallH - 0.37, pz);
+          museumGroup.add(plinth, plaque, can, bulb);
           MUSEUM_PLINTHS.push({ x: px, y: 1.36, z: pz });
+        }
+        // brass stanchion posts & velvet rope in front of the front row
+        if (pz > 0) {
+          for (let i = 0; i < 4; i++) {
+            const sx = -w / 2 + 1.8 + i * ((w - 3.6) / 3);
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.75, 8), brassMat);
+            post.position.set(sx, 0.88, pz + 0.82);
+            museumGroup.add(post);
+            if (i < 3) {
+              const nextX = -w / 2 + 1.8 + (i + 1) * ((w - 3.6) / 3);
+              const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, nextX - sx, 6), ropeMat);
+              rope.rotation.z = Math.PI / 2;
+              rope.position.set((sx + nextX) / 2, 1.18, pz + 0.82);
+              museumGroup.add(rope);
+            }
+          }
         }
       });
       // Frames for paintings: four on the back wall, two on each side wall

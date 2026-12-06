@@ -242,6 +242,8 @@ applyTimeOfDay = function () {
     };
 
 // Every frame: ease the rain in and out, move the drops, wet and dry the ground
+let weatherLookMeteors = null;
+
 function updateWeatherLook(t, dt) {
       const raining = isRaining();
       const before = rainShown;
@@ -285,6 +287,39 @@ function updateWeatherLook(t, dt) {
         puddleGroup.userData.mat.opacity = Math.min(0.85, wetShown * 1.1);
         const s = 0.5 + 0.5 * Math.min(1, wetShown * 1.4);
         puddleGroup.children.forEach(pd => { pd.scale.x = s; pd.scale.z = s; });
+      }
+      // Occasional night meteor streaks across the clear valley sky
+      if (typeof scene !== 'undefined' && scene) {
+        const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
+        if (!weatherLookMeteors && dark > 0.72 && !raining) {
+          weatherLookMeteors = Array.from({ length: 3 }, (_, i) => {
+            const mat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+            const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.09, 4.5, 6), mat);
+            m.rotation.z = Math.PI / 3;
+            scene.add(m);
+            return { m, mat, nextAt: t + 4 + i * 9, startAt: 0, x0: 0, y0: 0, z0: 0 };
+          });
+        }
+        if (weatherLookMeteors) {
+          weatherLookMeteors.forEach(mt => {
+            if (dark <= 0.65 || raining) { mt.m.visible = false; return; }
+            if (t >= mt.nextAt) {
+              mt.startAt = t;
+              mt.nextAt = t + 14 + Math.random() * 18;
+              mt.x0 = (Math.random() - 0.5) * 90;
+              mt.y0 = 42 + Math.random() * 14;
+              mt.z0 = -45 - Math.random() * 35;
+            }
+            const age = t - mt.startAt;
+            const active = mt.startAt > 0 && age >= 0 && age < 1.1;
+            mt.m.visible = active;
+            if (active) {
+              const k = age / 1.1;
+              mt.m.position.set(mt.x0 + k * 28, mt.y0 - k * 14, mt.z0 + k * 8);
+              mt.mat.opacity = Math.sin(k * Math.PI) * 0.9;
+            }
+          });
+        }
       }
     }
 

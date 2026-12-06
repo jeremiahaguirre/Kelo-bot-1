@@ -238,6 +238,76 @@ function renderArchiveSearch(query) {
       renderDiaryTab();
     }
 
+// --- Semantic / Episodic Memory Compression & Entity Dossiers ---
+const MAX_CONSOLIDATED_FACTS = 18;
+const MAX_ENTITY_DOSSIERS = 24;
+let lastSleepConsolidationAt = 0;
+
+function recordConsolidatedFact(fact, tag = 'general') {
+      const text = String(fact || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+      if (!text) return null;
+      if (!Array.isArray(state.consolidatedFacts)) state.consolidatedFacts = [];
+      const exists = state.consolidatedFacts.find(f => f && f.fact && f.fact.toLowerCase() === text.toLowerCase());
+      if (exists) { exists.at = Date.now(); return exists; }
+      const entry = { fact: text, tag: String(tag || 'general').slice(0, 24), at: Date.now() };
+      state.consolidatedFacts.unshift(entry);
+      if (state.consolidatedFacts.length > MAX_CONSOLIDATED_FACTS) state.consolidatedFacts.length = MAX_CONSOLIDATED_FACTS;
+      return entry;
+    }
+
+function recordEntityFact(name, note) {
+      const key = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      const text = String(note || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+      if (!key || !text) return null;
+      if (!state.entityMemory || typeof state.entityMemory !== 'object' || Array.isArray(state.entityMemory)) state.entityMemory = {};
+      const existing = state.entityMemory[key] || { name: key, notes: [], updatedAt: 0 };
+      if (!Array.isArray(existing.notes)) existing.notes = [];
+      if (!existing.notes.includes(text)) {
+        existing.notes.unshift(text);
+        if (existing.notes.length > 3) existing.notes.length = 3;
+      }
+      existing.updatedAt = Date.now();
+      state.entityMemory[key] = existing;
+      const keys = Object.keys(state.entityMemory);
+      if (keys.length > MAX_ENTITY_DOSSIERS) {
+        keys.sort((a, b) => (state.entityMemory[a].updatedAt || 0) - (state.entityMemory[b].updatedAt || 0));
+        delete state.entityMemory[keys[0]];
+      }
+      return existing;
+    }
+
+function consolidatedMemoriesForAI() {
+      const facts = Array.isArray(state.consolidatedFacts) ? state.consolidatedFacts.map(f => `[Fact:${f.tag || 'life'}] ${f.fact}`) : [];
+      const entities = state.entityMemory && typeof state.entityMemory === 'object'
+        ? Object.values(state.entityMemory).map(e => `[About ${e.name}] ${(e.notes || []).join('; ')}`)
+        : [];
+      return [...facts, ...entities];
+    }
+
+async function consolidateMemoriesOnSleep() {
+      if (typeof hasAIKey !== 'function' || !hasAIKey() || typeof callLLMJSON !== 'function') return false;
+      if (Date.now() - lastSleepConsolidationAt < 10 * 60000) return false;
+      const recent = (state.diaryEntries || []).slice(0, 10).map(d => `${d.location || ''}: ${String(d.text || '').slice(0, 140)}`);
+      if (recent.length < 2) return false;
+      lastSleepConsolidationAt = Date.now();
+      const existing = (state.consolidatedFacts || []).slice(0, 8).map(f => f.fact).join(' | ') || 'none yet';
+      const prompt = `SLEEP CONSOLIDATION: You are Kelo-1 resting for the night. Distill today's experiences into up to 3 durable, non-redundant facts or preferences to remember long-term, plus optional short notes about people or places.
+Already known: ${existing}
+Recent diary:
+${recent.map(r => `- ${r}`).join('\n')}
+Return JSON: { "facts": ["up to 3 short durable facts/preferences"], "entities": [{"name": "person or place", "note": "1 short takeaway"}] }`;
+      try {
+        const res = await callLLMJSON([{ text: prompt }], { tier: 'deep' });
+        if (!res) return false;
+        if (Array.isArray(res.facts)) res.facts.slice(0, 3).forEach(f => recordConsolidatedFact(f, 'sleep'));
+        if (Array.isArray(res.entities)) res.entities.slice(0, 4).forEach(e => e && recordEntityFact(e.name, e.note));
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
 window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnExportBrain')?.addEventListener('click', exportBrain);
   const importInput = document.getElementById('importBrainInput');

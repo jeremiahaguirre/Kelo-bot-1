@@ -367,6 +367,43 @@ function outcomeSummaryForAI() {
       return lines.length ? lines.map(l => l.text).join('; ') : 'nothing yet';
     }
 
+function outcomeRecordReflection(key, refl) {
+      if (!key || !refl || typeof refl !== 'object') return null;
+      const o = outcomeState();
+      const k = String(key).trim().slice(0, 40);
+      const why = String(refl.whatFailed || refl.whatWorked || '').trim().slice(0, 140);
+      const fix = String(refl.nextStep || '').trim().slice(0, 140);
+      if (!why && !fix) return null;
+      const worked = Boolean(refl.whatWorked && !refl.whatFailed);
+      const existing = o.lessons.find(l => l.key === k && l.why === why);
+      if (existing) {
+        existing.fix = fix || existing.fix;
+        existing.worked = worked;
+        existing.times = (existing.times || 1) + 1;
+        existing.at = Date.now();
+        return existing;
+      }
+      const entry = { key: k, why: why || 'it ran', fix: fix || 'keep doing this', worked, times: 1, at: Date.now() };
+      o.lessons.unshift(entry);
+      if (o.lessons.length > OUTCOME_MAX_LESSONS) o.lessons.length = OUTCOME_MAX_LESSONS;
+      return entry;
+    }
+
+function outcomeRelevantForAI(situationText, limit = 4) {
+      const lines = outcomeLinesForAI();
+      if (!lines.length) return [];
+      const words = String(situationText || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3);
+      const wordSet = new Set(words);
+      const scored = lines.map((l, idx) => {
+        const lt = String(l.text || '').toLowerCase();
+        let score = (lines.length - idx) * 0.05;
+        wordSet.forEach(w => { if (lt.includes(w)) score += 1.5; });
+        return { text: l.text, score };
+      });
+      scored.sort((a, b) => b.score - a.score);
+      return scored.slice(0, limit).map(s => s.text);
+    }
+
 // The Brain tab card: what he learned from results (read-only)
 function renderOutcomesList() {
       const el = document.getElementById('outcomesListContainer');

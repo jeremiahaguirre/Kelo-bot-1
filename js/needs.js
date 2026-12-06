@@ -148,6 +148,9 @@ async function goToSleep(originLabel = 'Sleepy', where = 'bed') {
         state.speechBubble = 'Zzz...';
         const before = state.health;
         renderAllUI();
+        if (where === 'bed' && typeof consolidateMemoriesOnSleep === 'function') {
+          consolidateMemoriesOnSleep().catch(() => {});
+        }
         // Sleep is fast-forwarded a little so it doesn't take the whole real night
         while (state.isSleeping) {
           await new Promise(r => setTimeout(r, 3000));

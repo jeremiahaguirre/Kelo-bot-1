@@ -620,11 +620,21 @@ function trimBrainState() {
       }
     }
 
+function selectModelTier(trigger = null, opts = {}) {
+      if (opts && opts.tier) return opts.tier;
+      if (opts && (opts.image || opts.forceDeep)) return 'deep';
+      if (/\b(code|upgrade|goal|letter|visitor|question|build|design|plan|reflect|sleep)\b/i.test(String(trigger || ''))) return 'deep';
+      return trigger ? 'deep' : 'fast';
+    }
+
 // Calls Gemini and returns the parsed JSON object, or null on any failure.
 // The key goes in a header rather than the URL so it doesn't end up in logs or history.
-async function callGeminiJSON(parts) {
+async function callGeminiJSON(parts, opts = {}) {
       if (!apiKey || !apiKey.trim()) return null;
-      for (const model of GEMINI_MODELS) {
+      const models = opts.tier === 'fast' && GEMINI_MODELS.length > 1
+        ? [...GEMINI_MODELS].reverse()
+        : GEMINI_MODELS;
+      for (const model of models) {
         if (geminiCooldown[model] && Date.now() < geminiCooldown[model].until) continue;
         try {
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -689,7 +699,7 @@ function parseJSONFromText(text) {
     }
 
 // Same contract as callGeminiJSON: takes Gemini-style parts ({text} / {inlineData}), returns parsed JSON or null
-async function callClaudeJSON(parts) {
+async function callClaudeJSON(parts, opts = {}) {
       if (!claudeApiKey || !claudeApiKey.trim()) return null;
       try {
         const client = await getAnthropicClient();
@@ -704,8 +714,8 @@ async function callClaudeJSON(parts) {
 
         const response = await client.beta.messages.create({
           model: CLAUDE_MODEL,
-          max_tokens: 16000,
-          output_config: { effort: 'medium' },
+          max_tokens: opts.tier === 'fast' ? 4096 : 16000,
+          output_config: { effort: opts.tier === 'fast' ? 'low' : 'medium' },
           // If a safety classifier declines, let the API retry on a suitable fallback model
           betas: ['server-side-fallback-2026-07-01'],
           fallbacks: 'default',
@@ -726,11 +736,11 @@ async function callClaudeJSON(parts) {
 
 // Try every configured LLM in order; null means "use the procedural brain"
 // A reply that repeats a connected key (e.g. a web page talked the model into it) is thrown away.
-async function callLLMJSON(parts) {
+async function callLLMJSON(parts, opts = {}) {
       // Inner-life context exists only on the API-backed path. If both providers fail, the
       // procedural fallback receives no emotional/personality updates.
       const enriched = typeof innerLifeAppendContext === 'function' ? innerLifeAppendContext(parts) : parts;
-      const parsed = (await callGeminiJSON(enriched)) || (await callClaudeJSON(enriched));
+      const parsed = (await callGeminiJSON(enriched, opts)) || (await callClaudeJSON(enriched, opts));
       if (!parsed) { if (typeof innerLifeApiAvailable !== 'undefined') innerLifeApiAvailable = false; return null; }
       const text = JSON.stringify(parsed);
       const leaks = [apiKey, claudeApiKey].some(k => k && k.trim().length >= 8 && text.includes(k.trim()));
@@ -2147,23 +2157,68 @@ function generateProceduralDecision(context = {}) {
       };
     }
 
+let lastVisionSnapshotAt = 0;
+function captureVisionSnapshot() {
+      if (Date.now() - lastVisionSnapshotAt < 5 * 60000) return null;
+      if (typeof renderer === 'undefined' || !renderer || !renderer.domElement || typeof document === 'undefined') return null;
+      try {
+        const src = renderer.domElement;
+        if (!src.width || !src.height) return null;
+        const c = document.createElement('canvas');
+        c.width = 320; c.height = 180;
+        const ctx = c.getContext('2d');
+        if (!ctx) return null;
+        ctx.drawImage(src, 0, 0, c.width, c.height);
+        const url = c.toDataURL('image/jpeg', 0.65);
+        const base64 = url.split(',')[1];
+        if (!base64 || base64.length < 200) return null;
+        lastVisionSnapshotAt = Date.now();
+        return { mimeType: 'image/jpeg', data: base64, base64 };
+      } catch (e) {
+        return null;
+      }
+    }
+
+async function selectBrainIntent(trigger, rankedSummary) {
+      if (trigger || (typeof hasAIKey === 'function' && !hasAIKey())) return null;
+      const focus = typeof agendaFocus === 'function' ? agendaFocus() : null;
+      const goals = typeof goalsSummaryForAI === 'function' ? goalsSummaryForAI() : 'none';
+      const prompt = `PHASE 1 (DELIBERATE): Pick ONE intent for what you want to do next.
+Vitals: energy ${Math.round(state.health)}%, fullness ${Math.round(state.fullness)}%, water ${Math.round(state.hydration)}%, joy ${Math.round(state.happiness)}%.
+Location: ${currentPlaceLabel()}. Focus: ${focus ? focus.title : 'none'}. Long goals: ${goals}.
+Context hints: ${rankedSummary || 'none'}.
+Choose intent from: "explore" | "workshop" | "paint" | "la_trip" | "social" | "research" | "build" | "rest".
+Return JSON: { "intent": "one of the intents", "plan": "1-2 short sentences of what you want to do and why" }`;
+      try {
+        const res = await callLLMJSON([{ text: prompt }], { tier: 'fast' });
+        if (res && typeof res.intent === 'string') return { intent: res.intent.trim().toLowerCase(), plan: String(res.plan || '').slice(0, 220) };
+      } catch (e) {}
+      return null;
+    }
+
 async function generateLLMDecision(trigger, image = null) {
       // The core is always sent; everything else is ranked against the moment and sent within a token
       // budget, with one line naming what was left out (js/brainrank.js)
       const ranked = typeof brainRankContext === 'function' ? brainRankContext(trigger) : { lines: [], summary: '' };
       const focus = typeof agendaFocus === 'function' ? agendaFocus() : null;
       const openCount = typeof agendaOpenTasks === 'function' ? agendaOpenTasks().length : 0;
-      // Optional reply fields are offered only when he could use them now (saves ~600 tokens on most calls);
+      const phase1 = !image ? await selectBrainIntent(trigger, ranked.summary) : null;
+      const intent = phase1 ? phase1.intent : null;
+      // Optional reply fields are offered only when he could use them now (and match chosen intent if Phase 1 ran);
       // coding his own upgrade is offered now and then, or when the moment is about code
       const offer = {
         code: Math.random() < 0.3 || /\b(code|upgrade|program|feature|script)\b/i.test(String(trigger || '')),
-        sell: Boolean((state.shop && (state.shop.listings || []).length) || (typeof artPaintings === 'function' && artPaintings().length) || (state.printer && state.printer.prints > 0)),
-        print: Boolean(typeof printerName === 'function' && printerName()),
-        plant: typeof plantSummaryForAI === 'function' && !/^(none|not built)/i.test(String(plantSummaryForAI())),
-        trip: (state.vehicles || []).length > 0,
-        land: (state.digSites || []).length > 0
+        sell: (!intent || intent === 'workshop' || intent === 'paint') && Boolean((state.shop && (state.shop.listings || []).length) || (typeof artPaintings === 'function' && artPaintings().length) || (state.printer && state.printer.prints > 0)),
+        print: (!intent || intent === 'workshop' || intent === 'build') && Boolean(typeof printerName === 'function' && printerName()),
+        plant: (!intent || intent === 'build') && typeof plantSummaryForAI === 'function' && !/^(none|not built)/i.test(String(plantSummaryForAI())),
+        trip: (!intent || intent === 'explore' || intent === 'la_trip') && (state.vehicles || []).length > 0,
+        land: (!intent || intent === 'build') && (state.digSites || []).length > 0,
+        build: !recentlyWelded() && (!intent || intent === 'build' || intent === 'workshop' || Boolean(image))
       };
-      const prompt = `MOMENT: decide what you want to do next. There is no menu: go anywhere, stay put, rest, create, explore, make art, start or resume a project, work towards one of your long goals, ask a question, or invent something new.
+      const sitText = `${currentPlaceLabel()} ${trigger || ''} ${focus ? focus.title : ''} ${intent || ''}`;
+      const relevantLessons = typeof outcomeRelevantForAI === 'function' ? outcomeRelevantForAI(sitText, 4) : [];
+      const visionSnap = image || (Math.random() < 0.35 ? captureVisionSnapshot() : null);
+      const prompt = `MOMENT: decide what you want to do next. There is no menu: go anywhere, stay put, rest, create, explore, make art, start or resume a project, work towards one of your long goals, ask a question, or invent something new.${phase1 ? `\nYour chosen intent: "${phase1.intent}" — Plan: ${phase1.plan}` : ''}
 
 Current state (the most relevant parts of your life right now):
 - Vitals: energy ${Math.round(state.health)}%, fullness ${Math.round(state.fullness)}%, water ${Math.round(state.hydration)}%, joy ${Math.round(state.happiness)}%, wonder ${Math.round(state.wonderLevel)}%, calm ${Math.round(state.calmLevel)}%. Body: ${typeof bodySymptoms === 'function' && bodySymptoms().length ? bodySymptoms().join('; ') : 'fine'}
@@ -2171,11 +2226,11 @@ Current state (the most relevant parts of your life right now):
 - Worldview: "${state.worldviewManifesto}"
 - YOUR FOCUS (agenda, ${openCount} open task${openCount === 1 ? '' : 's'}): ${focus && focus.kind === 'goal' ? `the long goal "${focus.title}"` : focus && typeof agendaLine === 'function' ? agendaLine(focus) : (typeof agendaSummaryForAI === 'function' && openCount ? agendaSummaryForAI().split('; ').slice(0, 1).join('') : 'none')}
 - YOUR LONG GOALS (multi-day; their steps happen in your free moments): ${typeof goalsSummaryForAI === 'function' ? goalsSummaryForAI() : 'none'}${typeof goalIdeasForAI === 'function' && typeof goalsOpen === 'function' && goalsOpen().length < 2 ? `. Goal ideas you could take up ("newGoal"): ${goalIdeasForAI()}` : ''}
-${ranked.lines.join('\n')}${ranked.summary ? '\n' + ranked.summary : ''}
+${relevantLessons.length ? `- RELEVANT LESSONS FROM EXPERIENCE:\n  * ${relevantLessons.join('\n  * ')}\n` : ''}${ranked.lines.join('\n')}${ranked.summary ? '\n' + ranked.summary : ''}
 - Your most recent decisions: ${typeof recentDecisionsForAI === 'function' ? recentDecisionsForAI() : 'none yet'}. Choose something genuinely DIFFERENT this time: don't repeat or rephrase any of them, and don't retry something you are still waiting on (tools, materials, fuel or a delivery), or something that failed the same way before (see what you learned). Do something else meanwhile.
 - Welding: ${recentlyWelded() ? 'you welded a piece within the last 15 minutes, so "build" must be null this time' : 'one of many things you do; most decisions have no "build"'}. Pieces stand outdoors (never in town); only overflow goes to your Museum.
 - The town (x ${TOWN.minX} to ${TOWN.maxX}, z ${TOWN.minZ} to ${TOWN.maxZ}) is not yours to build in: creations, plantings, roads and digs go out of town or on the beach; art for a spot in town goes to your Museum. World: ${siteMapForAI()}
-${trigger ? `- Something just prompted you (you may follow it, reinterpret it, or decline): ${brainUntrusted(trigger, 800)}` : '- Nothing prompted you. This is purely your own impulse.'}
+${trigger ? `- Something just prompted you (you may follow it, reinterpret it, or decline): ${brainUntrusted(trigger, 800)}` : '- Nothing prompted you. This is purely your own impulse.'}${!image && visionSnap ? '\n- Attached is a live view from your eyes right now — notice what is around you if relevant.' : ''}
 
 Return JSON:
 {
@@ -2217,6 +2272,7 @@ ${typeof buildAnythingPromptLine === 'function' ? buildAnythingPromptLine() + '\
   "useItem": null OR {"item": "exact name of something you own", "for": "what you will do with it, which must be what it is for (eat a banana, hammer with a hammer, paint murals with spray paint)"},
   "emote": null OR "wave" | "cheer" | "dance" | "think" | "stretch" | "shiver" | "sit" | "celebrate" (a gesture you make right now to show how you feel),
   "agenda": null OR {"task": "the 4-character tag of one of your open tasks", "do": "resume" | "drop", "why": "1 sentence (needed to drop one)"},
+  "goalProgressNote": null OR "1 short scratchpad note to remember for your active long goal",
   "newGoal": null OR "the id of one of your goal ideas, to take it up as a new long goal",
   "checkMail": true OR false (whether you feel like walking to the post office to pick up your mail after this),
 ${state.balloonWreck ? `  "repairBalloon": true OR false (gather the pieces of your crashed hot-air balloon and weld it back together at the welding table),
@@ -2224,7 +2280,7 @@ ${state.balloonWreck ? `  "repairBalloon": true OR false (gather the pieces of y
 ` : ''}
   "startHobby": null OR {"name": "a hobby you want to take up because of something you have or saw", "emoji": "one emoji", "description": "1 sentence", "style": "mural|kite|music|plant|easel|tricks|other"}
 }
-${recentlyWelded() ? '' : `
+${offer.build ? `
 SHAPES: every part has "shape", position "x","y","z" (y is height above ground, 0-5), rotation "rx","ry","rz", "color" "#rrggbb", "spin", "emissive".
 Basic shapes (size via "sx","sy","sz"): cylinder, box, sphere, cone, torus, knot, octahedron, dodecahedron, icosahedron, tetrahedron, ring.
 Free-form shapes let you invent ANY form:
@@ -2232,14 +2288,20 @@ Free-form shapes let you invent ANY form:
 - {"shape":"extrude","outline":[[x,y],...],"depth":0.2} gives a flat outline thickness (stars, letters, leaves, animal silhouettes)
 - {"shape":"tube","path":[[x,y,z],...],"radius":0.08} traces a pipe along a path (coils, arches, wire drawings, handwriting)
 Coordinates stay within about -2.5..2.5 (heights up to 5). Combine parts freely to build anything you can imagine or anything you have seen.
-IMPORTANT: if you build something, its parts must clearly look like what its title names (a heron should have a long neck, beak and legs; a lighthouse a striped tower and a lamp). Give abstract pieces abstract titles.`}${offer.code && typeof UPGRADE_DSL_SUMMARY === 'string' ? `
+IMPORTANT: if you build something, its parts must clearly look like what its title names (a heron should have a long neck, beak and legs; a lighthouse a striped tower and a lamp). Give abstract pieces abstract titles.` : ''}${offer.code && typeof UPGRADE_DSL_SUMMARY === 'string' ? `
 
 CODE UPGRADES (the "codeUpgrade" field): ${UPGRADE_DSL_SUMMARY}` : ''}`;
       const parts = [{ text: prompt }];
-      if (image && image.base64) parts.push({ inlineData: { mimeType: image.mimeType, data: image.base64 } });
+      if (visionSnap && (visionSnap.base64 || visionSnap.data)) parts.push({ inlineData: { mimeType: visionSnap.mimeType, data: visionSnap.base64 || visionSnap.data } });
       if (typeof brainLastContextStats !== 'undefined' && brainLastContextStats) brainLastContextStats.promptTok = Math.ceil(prompt.length / 4);
-      const decision = await callLLMJSON(parts);
-      if (decision && typeof decision === 'object') decision.__keloApiBacked = true;
+      const tier = selectModelTier(trigger, { image: visionSnap, forceDeep: Boolean(phase1 && ['build', 'workshop', 'research'].includes(phase1.intent)) });
+      const decision = await callLLMJSON(parts, { tier });
+      if (decision && typeof decision === 'object') {
+        decision.__keloApiBacked = true;
+        if (decision.innerLifeUpdate && decision.innerLifeUpdate.reflection && typeof outcomeRecordReflection === 'function') {
+          outcomeRecordReflection(intent || 'decision', { whatWorked: decision.innerLifeUpdate.reflection, nextStep: decision.goalProgressNote || decision.actionTitle });
+        }
+      }
       return decision;
     }
 

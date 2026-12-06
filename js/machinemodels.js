@@ -368,6 +368,7 @@ function mmLabel(parent, text, w, h, x, y, z, { bg = '#1f2937', fg = '#f8fafc', 
     }
 
 // A status light tower (green, amber, red); userData.lights for the machine to switch
+const MM_TOWERS = [];
 function mmLightTower(parent, x, y, z) {
       const g = mmGroup(parent, x, y, z);
       mmCyl(g, 0.012, 0.12, 'dark', 0, 0.06, 0);
@@ -379,16 +380,33 @@ function mmLightTower(parent, x, y, z) {
         return m;
       });
       g.userData.lights = lights;
+      g.userData.mode = 'idle';
+      MM_TOWERS.push(g);
       return g;
     }
 
 function mmSetTower(tower, mode) {
       if (!tower || !tower.userData.lights) return;
+      tower.userData.mode = mode || 'idle';
       const [r, a, gr] = tower.userData.lights;
       r.material.emissiveIntensity = mode === 'alarm' ? 1.4 : 0.05;
       a.material.emissiveIntensity = mode === 'wait' ? 1.2 : 0.05;
       gr.material.emissiveIntensity = mode === 'run' ? 1.4 : 0.25;
     }
+
+function mmTickTowers(now) {
+      if (!MM_TOWERS.length) return;
+      const t = now / 1000;
+      for (const tw of MM_TOWERS) {
+        const mode = tw.userData.mode, lights = tw.userData.lights;
+        if (!lights || mode === 'idle' || !tw.parent) continue;
+        const [r, a, gr] = lights;
+        if (mode === 'run') gr.material.emissiveIntensity = 1.05 + 0.55 * Math.sin(t * 4.5);
+        else if (mode === 'wait') a.material.emissiveIntensity = 0.75 + 0.65 * Math.sin(t * 3.2);
+        else if (mode === 'alarm') r.material.emissiveIntensity = Math.sin(t * 8) > 0 ? 1.8 : 0.12;
+      }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(mmTickTowers);
 
 // A touch screen on a little arm
 function mmScreen(parent, w, h, x, y, z, ry = 0) {
@@ -544,23 +562,46 @@ function mmPlate(parent, w, h, x, y, z, ry = 0) {
 
 // A generic machine HMI screen picture (one canvas, shared): a menu bar, a part view, a progress bar
 let MM_HMI = null;
+let MM_HMI_CTX = null;
+let MM_HMI_TEX = null;
+let mmHmiPhase = 0;
+function mmDrawHmi(running, pct, label) {
+      const x = MM_HMI_CTX;
+      if (!x || !MM_HMI_TEX) return;
+      x.fillStyle = '#0b1220'; x.fillRect(0, 0, 128, 80);
+      x.fillStyle = running ? '#0284c7' : '#1e3a8a'; x.fillRect(0, 0, 128, 12);
+      x.fillStyle = '#e0f2fe'; x.font = 'bold 8px monospace';
+      x.fillText(running ? `RUN ${(label || 'JOB').slice(0, 11).toUpperCase()}` : 'READY · IDLE', 5, 9);
+      x.fillStyle = '#111c33'; x.fillRect(6, 18, 70, 50);
+      x.strokeStyle = running ? '#22d3ee' : '#38bdf8'; x.lineWidth = 1.5;
+      x.strokeRect(20, 30, 40, 28);
+      x.beginPath(); x.moveTo(20, 30); x.lineTo(32, 22); x.lineTo(72, 22); x.lineTo(60, 30); x.moveTo(72, 22); x.lineTo(72, 50); x.lineTo(60, 58); x.stroke();
+      x.fillStyle = '#e2e8f0';
+      for (let i = 0; i < 5; i++) x.fillRect(84, 20 + i * 9, 34 - ((i + (running ? mmHmiPhase : 0)) % 3) * 6, 3);
+      x.fillStyle = '#334155'; x.fillRect(6, 72, 116, 4);
+      x.fillStyle = running ? '#22c55e' : '#38bdf8';
+      x.fillRect(6, 72, Math.max(8, Math.round(116 * pct)), 4);
+      MM_HMI_TEX.needsUpdate = true;
+    }
+function mmTickHmi() {
+      if (!MM_HMI_CTX || !MM_HMI_TEX) return;
+      mmHmiPhase = (mmHmiPhase + 1) % 12;
+      const run = typeof workshopJobRunning !== 'undefined' && workshopJobRunning;
+      const pct = run ? (0.2 + 0.75 * (((Date.now() - (run.at || Date.now())) % 12000) / 12000)) : 0.15;
+      mmDrawHmi(Boolean(run), pct, run ? (run.key || 'JOB') : 'IDLE');
+    }
 function mmHmiMat() {
       if (MM_HMI) return MM_HMI;
       const cv = document.createElement('canvas');
       cv.width = 128; cv.height = 80;
-      const x = cv.getContext('2d');
-      x.fillStyle = '#0b1220'; x.fillRect(0, 0, 128, 80);
-      x.fillStyle = '#1e3a8a'; x.fillRect(0, 0, 128, 12);
-      x.fillStyle = '#93c5fd'; [6, 30, 54, 78].forEach(a => x.fillRect(a, 4, 18, 4));
-      x.fillStyle = '#111c33'; x.fillRect(6, 18, 70, 50);
-      x.strokeStyle = '#38bdf8'; x.lineWidth = 1.5; x.strokeRect(20, 30, 40, 28); x.beginPath(); x.moveTo(20, 30); x.lineTo(32, 22); x.lineTo(72, 22); x.lineTo(60, 30); x.moveTo(72, 22); x.lineTo(72, 50); x.lineTo(60, 58); x.stroke();
-      x.fillStyle = '#e2e8f0'; for (let i = 0; i < 5; i++) x.fillRect(84, 20 + i * 9, 34 - (i % 3) * 6, 3);
-      x.fillStyle = '#334155'; x.fillRect(6, 72, 116, 4);
-      x.fillStyle = '#22c55e'; x.fillRect(6, 72, 70, 4);
-      const tex = new THREE.CanvasTexture(cv);
-      MM_HMI = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.75, roughness: 0.25, metalness: 0 });
+      MM_HMI_CTX = cv.getContext('2d');
+      MM_HMI_TEX = new THREE.CanvasTexture(cv);
+      mmDrawHmi(false, 0.6, 'IDLE');
+      MM_HMI = new THREE.MeshStandardMaterial({ color: 0xffffff, map: MM_HMI_TEX, emissive: 0xffffff, emissiveMap: MM_HMI_TEX, emissiveIntensity: 0.78, roughness: 0.25, metalness: 0 });
       MM_HMI.userData.keepMap = true;
       MM_HMI.userData.shared = true;
+      if (typeof perfEvery === 'function') perfEvery(1000, mmTickHmi);
+      else setInterval(mmTickHmi, 1000);
       return MM_HMI;
     }
 

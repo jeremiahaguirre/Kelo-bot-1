@@ -364,6 +364,109 @@ function bicycleModel() {
       return miniature(b, { seat: { x: -0.35, y: 1.5 - KELO_SIT_OFFSET, z: 0 } });
     }
 
+function electricScooterModel() {
+      const dark = 0x111827, slate = 0x1e293b, silver = 0xcbd5e1, accent = 0x0ea5e9;
+      const b = group();
+      // Front & rear pneumatic wheels with brake discs and fenders
+      const rearWheel = group();
+      const frontWheel = group();
+      [[-0.56, rearWheel], [0.58, frontWheel]].forEach(([wx, wg]) => {
+        const tyre = gMatSet(mesh(new THREE.TorusGeometry(0.16, 0.045, 10, 24), dark, { roughness: 0.92 }), 'rubber:111827@0.4');
+        const rim = gMatSet(mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.06, 14), slate, { metalness: 0.75, roughness: 0.35 }), 'alu:cbd5e1');
+        rim.rotation.x = Math.PI / 2;
+        const rotor = gMatSet(mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.014, 14), silver, { metalness: 0.9, roughness: 0.25 }), 'steel:cbd5e1');
+        rotor.rotation.x = Math.PI / 2;
+        rotor.position.z = 0.042;
+        wg.add(tyre, rim, rotor);
+        wg.userData.wheelRadius = 0.205;
+        b.add(at(wg, wx, 0.205, 0));
+      });
+      // Rear fender + integrated brake taillight
+      const rearFender = gMatSet(mesh(new THREE.BoxGeometry(0.24, 0.03, 0.11), slate, { roughness: 0.5 }), 'paint:1e293b@0.5');
+      rearFender.position.set(-0.58, 0.41, 0);
+      rearFender.rotation.z = 0.22;
+      b.add(rearFender);
+      const taillight = mesh(new THREE.BoxGeometry(0.03, 0.045, 0.08), 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.65, roughness: 0.3 });
+      taillight.position.set(-0.71, 0.37, 0);
+      b.add(taillight);
+
+      // Battery deck + anti-slip rubber grip pad + side LED strips
+      const batteryDeck = gMatSet(mesh(gRBox(0.92, 0.075, 0.28, 0.02), slate, { metalness: 0.55, roughness: 0.4 }), 'paint:1e293b@0.3');
+      batteryDeck.position.set(-0.04, 0.165, 0);
+      b.add(batteryDeck);
+      const gripPad = gMatSet(mesh(gRBox(0.84, 0.016, 0.24, 0.006), dark, { roughness: 0.96 }), 'rubber:111827@0.3');
+      gripPad.position.set(-0.04, 0.208, 0);
+      b.add(gripPad);
+      const deckLeds = [];
+      [-0.145, 0.145].forEach(z => {
+        const strip = mesh(new THREE.BoxGeometry(0.76, 0.016, 0.012), accent, { emissive: accent, emissiveIntensity: 0.7, roughness: 0.25 });
+        strip.position.set(-0.04, 0.165, z);
+        b.add(strip);
+        deckLeds.push(strip);
+      });
+      // Angled neck gusset connecting deck to steering head
+      b.add(gMatSet(rod([0.36, 0.18, 0], [0.50, 0.42, 0], 0.042, slate, { metalness: 0.6, roughness: 0.35 }), 'paint:1e293b@0.5'));
+
+      // Pivoting kickstand on left side (flipped down when parked, up when riding)
+      const kickstand = group();
+      kickstand.position.set(-0.22, 0.14, 0.14);
+      const standLeg = gMatSet(rod([0, 0, 0], [-0.08, -0.13, 0.06], 0.012, silver, { metalness: 0.8 }), 'steel:cbd5e1');
+      kickstand.add(standLeg);
+      b.add(kickstand);
+
+      // Steered front assembly (rotates around Y on turns)
+      const steerPivot = group();
+      steerPivot.position.set(0.52, 0.36, 0);
+      // Lower fork legs down to front wheel axle (world y=0.205, x=0.58 => local y=-0.155, x=0.06)
+      [-0.06, 0.06].forEach(z => {
+        steerPivot.add(gMatSet(rod([0, 0.04, z], [0.06, -0.155, z], 0.018, slate, { metalness: 0.7 }), 'alu:cbd5e1'));
+      });
+      const frontFender = gMatSet(mesh(new THREE.BoxGeometry(0.2, 0.025, 0.1), slate), 'paint:1e293b@0.5');
+      frontFender.position.set(0.05, 0.02, 0);
+      frontFender.rotation.z = -0.22;
+      steerPivot.add(frontFender);
+      // Tall folding stem angled slightly back toward rider
+      steerPivot.add(gMatSet(rod([0, 0.04, 0], [-0.08, 1.02, 0], 0.028, slate, { metalness: 0.65, roughness: 0.35 }), 'alu:cbd5e1'));
+      const foldClamp = gMatSet(mesh(gRBox(0.075, 0.08, 0.075, 0.012), accent, { metalness: 0.4, roughness: 0.4 }), 'paint:0ea5e9@0.5');
+      foldClamp.position.set(-0.01, 0.14, 0);
+      steerPivot.add(foldClamp);
+      // Wide T-bar handlebar & ergonomic grips
+      steerPivot.add(gMatSet(rod([-0.08, 1.02, -0.26], [-0.08, 1.02, 0.26], 0.018, silver, { metalness: 0.85 }), 'alu:cbd5e1'));
+      [-0.23, 0.23].forEach(z => {
+        steerPivot.add(gMatSet(rod([-0.08, 1.02, z], [-0.08, 1.02, z + Math.sign(z) * 0.11], 0.026, dark), 'rubber:111827@1.4'));
+      });
+      // Center LCD display + front LED headlight
+      const dash = mesh(new THREE.BoxGeometry(0.07, 0.03, 0.1), 0x0f172a, { emissive: 0x38bdf8, emissiveIntensity: 0.5, roughness: 0.2 });
+      dash.position.set(-0.06, 1.045, 0);
+      steerPivot.add(dash);
+      const headlight = mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.05, 10), 0xf8fafc, { emissive: 0xfef9c3, emissiveIntensity: 0.85 });
+      headlight.rotation.z = Math.PI / 2;
+      headlight.position.set(-0.01, 0.94, 0);
+      steerPivot.add(headlight);
+      // IK hand grip anchors
+      const gripL = new THREE.Object3D();
+      gripL.position.set(-0.08, 1.02, -0.28);
+      const gripR = new THREE.Object3D();
+      gripR.position.set(-0.08, 1.02, 0.28);
+      steerPivot.add(gripL, gripR);
+      b.add(steerPivot);
+
+      return miniature(b, {
+        standRide: true,
+        deck: { x: -0.06, y: 0.215, z: 0 },
+        seat: { x: -0.06, y: 0.215, z: 0 },
+        steerPivot,
+        gripL,
+        gripR,
+        kickstand,
+        taillight,
+        headlight,
+        deckLeds,
+        frontWheel,
+        rearWheel
+      });
+    }
+
 function snowmobileModel() {
       const red = 0xdc2626, dark = 0x111827, silver = 0x94a3b8;
       const b = group();

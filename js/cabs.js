@@ -83,6 +83,7 @@ const CAB_SPECS = {
 function cabSpecFor(v) {
       const n = String(v.name || '');
       if (v.kind === 'boat') return /canoe|kayak|raft|row ?boat|paddle|sail/i.test(n) ? null : CAB_SPECS.boat;
+      if (v.kind === 'scooter') return null;
       if (v.kind === 'bike') return /skateboard/i.test(n) ? null : CAB_SPECS.bike;
       if (v.kind === 'air') return /balloon/i.test(n) ? CAB_SPECS.balloon : /glider/i.test(n) ? { ...CAB_SPECS.plane, ctrls: [] } : CAB_SPECS.helicopter;
       if (CAB_SPECS[v.kind]) return CAB_SPECS[v.kind];

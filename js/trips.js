@@ -123,6 +123,7 @@ function vehicleCapLineForAI() {
 const VEHICLE_TERRAIN = {
   snowmobile: { max: 1.25, text: 'snow only: it bogs down on dry ground, mud and roads' },
   boat: { text: 'water only: launched from the dock or a beach, or trailered to the water' },
+  scooter: { max: 0.35, road: 0.45, text: 'fast on roads, paths and gentle valley ground; recharges at the dock outside his house' },
   bike: { max: 0.3, road: 0.4, text: 'roads, paths and gentle ground; not the steep mountain or snow' },
   'dump truck': { max: 0.45, road: 0.6, text: 'roads and gentle ground; not deep snow (unless chained) or steep slopes; can tow a trailer' },
   pickup: { max: 0.45, road: 0.6, text: 'roads and gentle ground; not deep snow (unless chained) or steep slopes; tows a trailer' },

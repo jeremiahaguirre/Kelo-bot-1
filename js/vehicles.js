@@ -11,7 +11,8 @@ const VEHICLE_TYPES = [
   { kind: 'truck', re: /dump ?truck/i, mode: 'land', speed: 2.0, scale: 3.2, seatY: 1.1 },
   { kind: 'excavator', re: /excavator|digger|backhoe/i, mode: 'land', speed: 1.1, scale: 3.2, seatY: 1.0 },
   { kind: 'boat', re: /\b(boat|canoe|kayak|raft|rowboat|sailboat|paddle ?board)\b/i, mode: 'water', speed: 1.6, scale: 2.6, seatY: 0.25 },
-  { kind: 'bike', re: /\b(bike|bicycle|scooter|skateboard)\b/i, mode: 'land', speed: 1.8, scale: 2.2, seatY: 0.3 },
+  { kind: 'scooter', re: /\b(e-?scooter|electric scooter|scooter)\b/i, mode: 'land', speed: 2.35, scale: 1.0, seatY: 0.215, standRide: true },
+  { kind: 'bike', re: /\b(bike|bicycle|skateboard)\b/i, mode: 'land', speed: 1.8, scale: 2.2, seatY: 0.3 },
   { kind: 'snowmobile', re: /snowmobile|snow ?machine/i, mode: 'snow', speed: 2.2, scale: 2.6, seatY: 0.6 },
   { kind: 'air', re: /helicopter|hot.?air balloon|glider|gyrocopter/i, mode: 'air', speed: 2.8, scale: 2.8, seatY: 0.6 }
 ];
@@ -39,6 +40,7 @@ function inParkingArea(x, z, r = 0) {
 function parkingSlotsFor(type, name = '') {
       if (type.mode === 'water') return DOCK_SLOTS;
       if (type.mode === 'air') return /balloon/i.test(name) ? BALLOON_SLOTS : AIR_SLOTS;
+      if (type.kind === 'scooter') return typeof scooterDockSlots === 'function' ? scooterDockSlots() : [[-4.2, -10.8, Math.PI / 2]];
       return YARD_SLOTS;
     }
 const WATER_LEVEL = -0.18;
@@ -147,8 +149,9 @@ function registerVehicle(name) {
       const slot = pickFreeParkingSlot(slots, type, name);
       const [x, z] = slot;
       const rotY = slot[2] !== undefined ? slot[2] : (type.mode === 'water' ? BOAT_ROT_Y : 0);
-      // New vehicles arrive with an empty tank (js/knowhow.js)
+      // New vehicles arrive with an empty tank (js/knowhow.js); electric scooters arrive charged at the dock
       const v = { id: 'veh-' + Date.now() + '-' + Math.floor(Math.random() * 1000), name, kind: type.kind, x, z, rotY, load: 0, fuel: 0, wear: 0 };
+      if (type.kind === 'scooter') { v.charge = 100; v.plugged = true; }
       state.vehicles.push(v);
       state.unstoredItems = state.unstoredItems.filter(n => n !== name);
       renderVehicles3D();
@@ -377,33 +380,43 @@ function updateVehicles(t) {
       if (type.mode === 'air') y = Math.max(y, WATER_LEVEL) + air;
       m.position.set(state.botPos.x, y, state.botPos.z);
       m.rotation.y = state.botRotY - Math.PI / 2;
-      // Sit him in the seat: the seat offset turns with the vehicle. Seats are KELO_SIT_OFFSET
-      // above where his feet would be; keloSitPose (js/animations.js) bends him to sit on it.
-      const seat = m.userData.seat;
-      const drop = keloSitPose(typeof KELO_SIT_OFFSET === 'number' ? KELO_SIT_OFFSET : 0.3, 1.3);
+      const rsSync = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
+      const bob = rsSync && rsSync.bob ? rsSync.bob : 0;
+      const stand = Boolean(m.userData.standRide || (type && type.standRide));
+      // Sit him in the seat (or stand him on the deck for stand-up e-scooters)
+      const seat = stand ? (m.userData.deck || m.userData.seat) : m.userData.seat;
+      const drop = stand ? 0 : keloSitPose(typeof KELO_SIT_OFFSET === 'number' ? KELO_SIT_OFFSET : 0.3, 1.3);
       const houseYaw = m.userData.house ? m.userData.house.rotation.y : 0;
+      const pitch = rsSync && rsSync.pitchSet ? rsSync.pitch : 0;
       if (seat) {
         const a = m.rotation.y + houseYaw;
-        keloGroup.position.set(state.botPos.x + Math.cos(a) * seat.x + Math.sin(a) * seat.z, y + seat.y - drop, state.botPos.z - Math.sin(a) * seat.x + Math.cos(a) * seat.z);
+        const pitchLift = Math.sin(pitch) * seat.x;
+        keloGroup.position.set(
+          state.botPos.x + Math.cos(a) * seat.x + Math.sin(a) * seat.z,
+          y + bob + seat.y + pitchLift - drop,
+          state.botPos.z - Math.sin(a) * seat.x + Math.cos(a) * seat.z
+        );
       } else {
-        keloGroup.position.set(state.botPos.x, y + type.seatY - drop, state.botPos.z);
+        keloGroup.position.set(state.botPos.x, y + bob + type.seatY - drop, state.botPos.z);
       }
       // Lean into turns with the vehicle (js/motion.js): the seat swings out with the lean
       let bank = typeof keloVehicleBank === 'function' ? keloVehicleBank(m, keloAnim.dt) : 0;
       if (m.userData.flight) { bank = m.userData.flight.shownBank ?? m.userData.flight.bank; m.rotation.order = 'YXZ'; m.rotation.x = bank; }
       if (bank) {
-        const a = m.rotation.y + houseYaw, lean = Math.sin(bank) * (seat ? seat.y : type.seatY);
+        const a = m.rotation.y + houseYaw, lean = Math.sin(bank) * (seat ? seat.y + (stand ? 0.5 : 0) : type.seatY);
         keloGroup.position.x += Math.sin(a) * lean;
         keloGroup.position.z += Math.cos(a) * lean;
       }
-      keloGroup.rotation.set(0, state.botRotY + houseYaw, bank);
+      keloGroup.rotation.order = 'YXZ';
+      keloGroup.rotation.set(stand ? pitch * 0.45 : pitch * 0.65, state.botRotY + houseYaw, bank);
       // (rotors and propellers spool up and down in vehicleRideFrame)
       if (typeof vehicleRideFrame !== 'function') {
         if (m.userData.rotor) m.userData.rotor.rotation.y = t * 14;
         if (m.userData.tailRotor) m.userData.tailRotor.rotation.z = t * 20;
       }
-      // Climbing in, hands on the wheel / handlebars / oar grips, glancing about, and climbing out again
+      // Climbing in, hands on the wheel / T-bar grips / oar grips, glancing about, and climbing out again
       if (type && type.mode === 'water') keloAction('row', { oarL: m.userData.oarL, oarR: m.userData.oarR });
+      else if (stand) keloAction('scoot', { gripL: m.userData.gripL, gripR: m.userData.gripR });
       else keloAction('drive', { wheel: keloSteeringWheelOf(m) });
     }
 
@@ -444,11 +457,54 @@ function vehicleRideStateFor(m) {
       return rs;
     }
 
+let _vehDustGeo = null;
+const _vehDustPool = [];
+function _vehEmitPuff(x, y, z, color, size, life, vx, vy, vz) {
+      if (typeof scene === 'undefined' || !scene) return;
+      if (!_vehDustPool.length) {
+        _vehDustGeo = new THREE.SphereGeometry(0.18, 6, 5);
+        for (let i = 0; i < 28; i++) {
+          const pm = new THREE.Mesh(_vehDustGeo, new THREE.MeshBasicMaterial({ color: 0x9ca3af, transparent: true, opacity: 0, depthWrite: false }));
+          pm.visible = false;
+          scene.add(pm);
+          _vehDustPool.push({ mesh: pm, age: 0, maxAge: 1, active: false, vx: 0, vy: 0, vz: 0, baseScale: 1 });
+        }
+      }
+      const slot = _vehDustPool.find(p => !p.active) || _vehDustPool.reduce((a, b) => (a.age > b.age ? a : b));
+      slot.active = true;
+      slot.age = 0;
+      slot.maxAge = life;
+      slot.vx = vx; slot.vy = vy; slot.vz = vz;
+      slot.baseScale = size;
+      slot.mesh.position.set(x, y, z);
+      slot.mesh.scale.setScalar(size);
+      slot.mesh.material.color.setHex(color);
+      slot.mesh.material.opacity = 0.35;
+      slot.mesh.visible = true;
+    }
+
+function _vehTickDust(dt) {
+      for (const p of _vehDustPool) {
+        if (!p.active) continue;
+        p.age += dt;
+        if (p.age >= p.maxAge) { p.active = false; p.mesh.visible = false; continue; }
+        const k = p.age / p.maxAge;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.scale.setScalar(p.baseScale * (1 + k * 2.2));
+        p.mesh.material.opacity = 0.32 * (1 - k);
+      }
+    }
+
 function vehicleRideFrame(now) {
-      const dt = vehicleRideLastNow ? Math.min(0.1, Math.max(0, (now - vehicleRideLastNow) / 1000)) : 1 / 60;
+      const rawDt = vehicleRideLastNow ? (now - vehicleRideLastNow) / 1000 : 1 / 60;
       vehicleRideLastNow = now;
-      if (!dt || !state.vehicles || !state.vehicles.length) return;
+      if (rawDt <= 0 || rawDt > 0.5 || !state.vehicles || !state.vehicles.length) return;
+      const dt = Math.min(0.05, Math.max(1 / 120, rawDt));
+      _vehTickDust(dt);
       const t = now / 1000;
+      const isDark = typeof worldHour === 'number' && (worldHour < 6.5 || worldHour > 18.5);
       for (const v of state.vehicles) {
         const m = vehicleMeshes[v.id];
         if (!m || !m.parent) continue;
@@ -460,19 +516,35 @@ function vehicleRideFrame(now) {
         const a = m.rotation.y, fx = Math.cos(a), fz = -Math.sin(a);
         const dx = m.position.x - rs.x, dz = m.position.z - rs.z;
         rs.x = m.position.x; rs.z = m.position.z;
-        const jump = Math.hypot(dx, dz) > 6; // parked somewhere else: not driven there
+        const jump = Math.hypot(dx, dz) > 4; // parked somewhere else: not driven there
         const along = jump ? 0 : dx * fx + dz * fz;
-        const speed = along / dt;
-        rs.acc = dampTo(rs.acc, (speed - rs.speed) / dt, 3, dt);
+        const speed = Math.max(-18, Math.min(18, along / dt));
+        const rawAcc = Math.max(-12, Math.min(12, (speed - rs.speed) / dt));
+        rs.acc = dampTo(rs.acc, rawAcc, 4, dt);
         rs.speed = dampTo(rs.speed, speed, 10, dt);
         const moving = Math.abs(rs.speed) > 0.05;
-        // Wheels roll; the front ones steer by the turn the path makes
+        // Wheels roll; front ones steer into turns and smoothly center when stopped
         if (rs.wheels.length && along) rs.wheels.forEach(w => { if (w.userData.wheelAxis === 'y') w.rotation.y -= along / w.userData.wheelRadius; else w.rotation.z -= along / w.userData.wheelRadius; });
         const yawRate = riding && typeof keloMotion !== 'undefined' && moving ? keloMotion.yawRate : 0;
-        const steerWant = moving ? Math.max(-0.5, Math.min(0.5, Math.atan(yawRate / Math.max(0.4, Math.abs(rs.speed)) * rs.halfBase * 2) * Math.sign(rs.speed || 1))) : rs.steer;
-        rs.steer = dampTo(rs.steer, steerWant, 5, dt);
+        const steerWant = moving ? Math.max(-0.5, Math.min(0.5, Math.atan(yawRate / Math.max(0.4, Math.abs(rs.speed)) * rs.halfBase * 2) * (rs.speed >= 0 ? 1 : -1))) : 0;
+        rs.steer = dampTo(rs.steer, steerWant, moving ? 6 : 4, dt);
         rs.front.forEach(w => { w.rotation.y = rs.steer; });
         rs.steering.forEach(s => { s.o.rotation.z = s.base - rs.steer * 5; });
+        // Stand-up e-scooter steered T-bar, kickstand, headlight/taillight & deck LEDs
+        if (m.userData.standRide) {
+          if (m.userData.steerPivot) m.userData.steerPivot.rotation.y = rs.steer * 0.65;
+          if (m.userData.kickstand) m.userData.kickstand.rotation.z = dampTo(m.userData.kickstand.rotation.z || 0, riding ? 1.15 : 0, 10, dt);
+          if (m.userData.taillight && m.userData.taillight.material) {
+            m.userData.taillight.material.emissiveIntensity = riding ? (rs.acc < -0.5 ? 2.2 : 0.9) : (v.plugged ? 0.35 : 0.15);
+          }
+          if (m.userData.headlight && m.userData.headlight.material) {
+            m.userData.headlight.material.emissiveIntensity = riding ? (isDark ? 2.4 : 1.0) : 0.1;
+          }
+          if (m.userData.deckLeds) {
+            const ledI = riding ? 1.1 : (v.plugged ? 0.45 + 0.35 * Math.sin(t * 3) : 0.15);
+            m.userData.deckLeds.forEach(l => { if (l.material) l.material.emissiveIntensity = ledI; });
+          }
+        }
         if (mode === 'land' || mode === 'snow') {
           // Pitch with the ground under the axles, plus a little squat and dive
           const turned = rs.yaw !== a || jump;
@@ -481,17 +553,37 @@ function vehicleRideFrame(now) {
             if (moving || turned || !rs.pitchSet) {
               const L = rs.halfBase, x = m.position.x, z = m.position.z;
               const slope = Math.atan2(getIslandGroundHeight(x + fx * L, z + fz * L) - getIslandGroundHeight(x - fx * L, z - fz * L), 2 * L);
-              rs.pitchGoal = Math.max(-0.35, Math.min(0.35, slope - Math.max(-0.05, Math.min(0.05, rs.acc * 0.012))));
+              rs.pitchGoal = Math.max(-0.35, Math.min(0.35, slope - Math.max(-0.04, Math.min(0.04, rs.acc * 0.01))));
             }
             rs.pitch = rs.pitchSet ? dampTo(rs.pitch, rs.pitchGoal, 6, dt) : rs.pitchGoal;
             rs.pitchSet = true;
             m.rotation.order = 'YXZ';
             m.rotation.z = rs.pitch;
           }
-          // On its springs: a light, uneven bob while it rolls
+          // On its springs: a light, uneven bob while it rolls (synced with updateVehicles via rs.bob)
           if (riding && moving) {
             const k = Math.min(1, Math.abs(rs.speed) / 1.6);
-            m.position.y += (Math.sin(t * 11.3) * 0.6 + Math.sin(t * 6.7 + 1.3) * 0.4) * 0.014 * k;
+            rs.bob = (Math.sin(t * 11.3) * 0.6 + Math.sin(t * 6.7 + 1.3) * 0.4) * 0.012 * k;
+            m.position.y += rs.bob;
+          } else {
+            rs.bob = 0;
+          }
+          // Realistic terrain interaction: off-road dust, snow spray, and earthmoving blade/bucket plumes
+          if (riding && (moving || (typeof dozerWork !== 'undefined' && dozerWork) || (typeof gradeWork !== 'undefined' && gradeWork))) {
+            rs.dustTimer = (rs.dustTimer || 0) + dt;
+            const onRoad = typeof tripOnRoad === 'function' && tripOnRoad(m.position.x, m.position.z);
+            const snowy = typeof inSnow === 'function' && inSnow(m.position);
+            const heavy = /truck|excavator|dozer|grader|mixer|tractor/i.test(v.name || '');
+            const working = (typeof dozerWork !== 'undefined' && dozerWork) || (typeof gradeWork !== 'undefined' && gradeWork);
+            const gap = working ? 0.14 : (heavy ? 0.22 : 0.34);
+            if ((!onRoad || snowy || working) && rs.dustTimer >= gap) {
+              rs.dustTimer = 0;
+              const px = working ? m.position.x + fx * 1.4 : m.position.x - fx * (rs.halfBase * 0.85);
+              const pz = working ? m.position.z + fz * 1.4 : m.position.z - fz * (rs.halfBase * 0.85);
+              const py = getIslandGroundHeight(px, pz) + 0.15;
+              const col = snowy ? 0xe2e8f0 : (working ? 0x92400e : 0xa89f91);
+              _vehEmitPuff(px + (Math.random() - 0.5) * 0.4, py, pz + (Math.random() - 0.5) * 0.4, col, working ? 1.15 : (heavy ? 0.9 : 0.45), 0.75, -fx * 0.4, 0.45 + Math.random() * 0.3, -fz * 0.4);
+            }
           }
         } else if (mode === 'water') {
           // Boats rock on the swell, pitch slightly with speed, and heel into turns
@@ -593,6 +685,19 @@ function vehicleRideFrame(now) {
           if (u.rotor) u.rotor.rotation.y += rs.rotor * 14 * dt;
           if (u.tailRotor) u.tailRotor.rotation.z += rs.rotor * 20 * dt;
           if (u.prop) u.prop.rotation.x += rs.rotor * 54 * dt;
+          // Realistic rotor downwash / runway prop-wash when low to the ground or lake
+          if (riding && rs.rotor > 0.45 && (u.alt || 0) < 6.5) {
+            rs.washTimer = (rs.washTimer || 0) + dt;
+            if (rs.washTimer >= 0.2) {
+              rs.washTimer = 0;
+              const ang = Math.random() * Math.PI * 2, rad = u.fixedWing ? 0.6 : (1.2 + Math.random() * 1.4);
+              const px = m.position.x + Math.cos(ang) * rad - (u.fixedWing ? fx * 1.8 : 0);
+              const pz = m.position.z + Math.sin(ang) * rad - (u.fixedWing ? fz * 1.8 : 0);
+              const gY = getIslandGroundHeight(px, pz);
+              const overWater = gY < WATER_LEVEL;
+              _vehEmitPuff(px, Math.max(gY, WATER_LEVEL) + 0.12, pz, overWater ? 0xe0f2fe : 0xa89f91, u.fixedWing ? 0.8 : 1.05, 0.7, Math.cos(ang) * 1.6, 0.35, Math.sin(ang) * 1.6);
+            }
+          }
         }
       }
     }
@@ -709,8 +814,12 @@ async function driveVehicle(v, target, label) {
       state.riding = v.id;
       state.ridingSpeed = type.speed;
       state.ridingMode = type.mode;
+      if (type.kind === 'scooter') {
+        v.plugged = false;
+        if (typeof scooterDockShow === 'function') scooterDockShow(v);
+      }
       state.botPos = { x: v.x, z: v.z };
-      state.moodEmoji = type.kind === 'boat' ? '🛶' : type.kind === 'plane' ? '✈️' : type.kind === 'air' ? (/balloon/i.test(v.name) ? '🎈' : '🚁') : '🚚';
+      state.moodEmoji = type.kind === 'scooter' ? '🛴' : type.kind === 'boat' ? '🛶' : type.kind === 'plane' ? '✈️' : type.kind === 'air' ? (/balloon/i.test(v.name) ? '🎈' : '🚁') : '🚚';
       state.moodTitle = label || `Driving the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
       renderAllUI();
       const air = type.mode === 'air', mesh = vehicleMeshes[v.id];
@@ -776,6 +885,10 @@ async function returnVehicleHome(v) {
         await driveVehicle(v, { x: bay.x, z: bay.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its bay`);
         if (Math.hypot(v.x - bay.x, v.z - bay.z) < 2.2) {
           v.rotY = bay.rotY;
+          if (type.kind === 'scooter') {
+            v.plugged = true;
+            if (typeof scooterDockShow === 'function') scooterDockShow(v);
+          }
           renderVehicles3D();
         }
         return true;
@@ -795,13 +908,15 @@ function scheduleReturnHome(v) {
       doWhenFree(() => returnVehicleHome(v), { key: 'return-home-' + v.id, delayMs: 8000 });
     }
 
-// Long trips: if he has a land vehicle (or an aircraft), he rides instead of walking
+// Long trips: if he has an e-scooter, bike, land vehicle or aircraft, he rides instead of walking
 async function travelTo(target, label) {
       const dist = Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z);
-      // Only something he knows how to use and that has fuel in it (otherwise he walks)
+      // Only something he knows how to use and that has fuel/charge in it (otherwise he walks)
       const usable = v => (typeof readyToOperate !== 'function' || readyToOperate(v.name, v, { quiet: true })) && (typeof safeToFly !== 'function' || safeToFly(v))
         && (typeof canDriveThere !== 'function' || canDriveThere(v, target)); // its terrain all the way (js/trips.js)
-      const ride = dist > 14 && (state.vehicles.find(v => v.kind === 'air' && usable(v)) || state.vehicles.find(v => v.kind === 'bike' && usable(v))
+      const ride = dist > 14 && (state.vehicles.find(v => v.kind === 'scooter' && usable(v))
+        || state.vehicles.find(v => v.kind === 'air' && usable(v))
+        || state.vehicles.find(v => v.kind === 'bike' && usable(v))
         || (typeof inSnow === 'function' && inSnow(target) ? state.vehicles.find(v => v.kind === 'snowmobile' && usable(v)) : null));
       if (ride) {
         await driveVehicle(ride, target, label);

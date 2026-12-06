@@ -269,7 +269,7 @@ function keloLocomote(dist, dt, t) {
             if (inward < 0) { sx -= inward * ux; sz -= inward * uz; const l = Math.hypot(sx, sz) || 1; sx /= l; sz /= l; }
           }
         }
-        if (drv && drvBlockedMove(p, p.x + sx * piece, p.z + sz * piece, sx, sz)) { m.speed = 0; m.acc = 0; break; }
+        if (drv && drvBlockedMove(p, p.x + sx * piece, p.z + sz * piece, sx, sz)) { m.speed *= 0.25; m.acc = Math.min(0, m.acc); break; }
         p.x += sx * piece;
         p.z += sz * piece;
         if (!aloft) pushOutOfObstacles(p, state.targetPos);

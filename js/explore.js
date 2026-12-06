@@ -830,6 +830,54 @@ function explorePlaces() {
         add('His changes', e.id, label[0], label[1], e.type === 'road' && Number.isFinite(e.toX) ? (e.x + e.toX) / 2 : e.x, e.type === 'road' && Number.isFinite(e.toZ) ? (e.z + e.toZ) / 2 : e.z, { dist: 16 });
       });
       (state.landFills || []).forEach((f, i) => add('New land', 'fill-' + i, '🏝️', f.done ? 'New land he made' : 'New land (still filling in)', f.x, f.z, { dist: 18, pitch: 0.65 }));
+      // Los Angeles (when unlocked)
+      const laOn = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
+      if (laOn) {
+        if (typeof laHomeStationSpot === 'function') {
+          const hs = laHomeStationSpot();
+          if (hs) add('Los Angeles (Valley)', 'la-valley-station', '🚆', hs.name || 'Valley Station (LA line)', hs.x, hs.z, { dist: 24, pitch: 0.65 });
+        }
+        if (typeof tradeCounterSpot === 'function') {
+          const tc = tradeCounterSpot();
+          if (tc) add('Los Angeles (Valley)', 'la-trade-counter', '🏪', tc.name || 'Trade Counter', tc.x, tc.z, { dist: 18, pitch: 0.6 });
+        }
+        const laIcon = (id, name) => {
+          const s = `${id} ${name}`.toLowerCase();
+          if (s.includes('station')) return '🚆';
+          if (s.includes('stage') || s.includes('cast') || s.includes('studio')) return '🎬';
+          if (s.includes('wheel') || s.includes('coaster') || s.includes('pier') || s.includes('carousel')) return '🎡';
+          if (s.includes('beach') || s.includes('ocean') || s.includes('park')) return '🏖️';
+          if (s.includes('motor')) return '🚗';
+          if (s.includes('cafe') || s.includes('coffee')) return '☕';
+          if (s.includes('bank') || s.includes('office') || s.includes('tower')) return '🏢';
+          return '🛍️';
+        };
+        if (typeof laWorld !== 'undefined' && laWorld && laWorld.places && typeof LA_ORIGIN !== 'undefined') {
+          add('Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { dist: 165, pitch: 0.9, laPlace: true });
+          Object.values(laWorld.places).forEach(pl => {
+            if (!pl || !pl.door) return;
+            add('Los Angeles', 'la-' + pl.id, laIcon(pl.id, pl.name || ''), pl.name || pl.id, LA_ORIGIN.x + pl.door.x, LA_ORIGIN.z + pl.door.z, { dist: 24, pitch: 0.65, laPlace: true });
+          });
+        } else if (typeof LA_LOTS !== 'undefined' && typeof laLotLocal === 'function' && typeof LA_ORIGIN !== 'undefined') {
+          [
+            ['sunsetThreads', 'Hollywood Blvd'],
+            ['studioNorth', 'Acting Studio Lot'],
+            ['pierShops', 'Santa Monica Pier'],
+            ['officeTower', 'Downtown LA'],
+            ['motors', 'Pacific Motors'],
+            ['park', 'Oceanfront Park']
+          ].forEach(([key, label]) => {
+            const lot = LA_LOTS.find(l => l.key === key);
+            const b = lot ? laLotLocal(lot) : null;
+            if (b) add('Los Angeles', 'la-lot-' + key, laIcon(key, label), label, LA_ORIGIN.x + b.cx, LA_ORIGIN.z + b.cz, { dist: 38, pitch: 0.7, laNeedTrain: true });
+          });
+        } else if (typeof ensureLaLoaded === 'function') {
+          ensureLaLoaded().then(() => {
+            const panel = document.getElementById('explorePlaces');
+            if (panel && !panel.classList.contains('hidden')) exploreRenderPlaces();
+          }).catch(() => {});
+        }
+      }
       return out;
     }
 
@@ -838,7 +886,14 @@ function exploreGoToPlace(id) {
       if (id === 'eyes' && typeof eyeCamStart === 'function') { exploreTogglePlaces(false); return eyeCamStart(); }
       if (id === 'shopvisit' && typeof shopVisitOpenChooser === 'function') { exploreTogglePlaces(false); return shopVisitOpenChooser(); }
       const p = explorePlaces().find(pl => pl.id === id);
-      if (p) exploreFlyTo(p);
+      if (p) {
+        if (p.laNeedTrain && (typeof laWorld === 'undefined' || !laWorld)) {
+          if (typeof showToast === 'function') showToast('🚆 Take the train to LA first to view Los Angeles!');
+          exploreTogglePlaces(false);
+          return;
+        }
+        exploreFlyTo(p);
+      }
       exploreTogglePlaces(false);
     }
 

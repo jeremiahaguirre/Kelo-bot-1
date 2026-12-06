@@ -452,18 +452,46 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
       title = wsBadgeTitle(title);
       ctx.say(title, speech);
       if (ctx.def) ctx.work();
-      // (for screenshots and debugging: window.__wsHold = 'a title pattern' holds that step mid-way)
-      if (window.__wsHold && new RegExp(window.__wsHold, 'i').test(title)) {
-        window.__wsHeld = title;
-        const t0 = performance.now();
-        while (window.__wsHold && performance.now() - t0 < 600000) {
-          if (anim) { const tt = (performance.now() - t0) / 1000; try { anim(0.35 + 0.3 * ((tt / 6) % 1), tt); } catch (e) {} }
-          await new Promise(r => setTimeout(r, 30));
-        }
-        window.__wsHeld = null;
+      // Live visible workpiece on the machine/bench that transforms from rough stock to machined finish
+      let liveWp = null, wpMat = null;
+      const host = ctx && (ctx.group || (ctx.station && ctx.station.group));
+      if (host && typeof THREE !== 'undefined') {
+        wpMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75, metalness: 0.45 });
+        liveWp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.24), wpMat);
+        liveWp.position.set(0, 0.98, 0);
+        host.add(liveWp);
       }
-      if (anim) await ctx.animate(ms, anim);
-      else await ctx.wait(ms);
+      const wrappedAnim = (k, tt) => {
+        if (liveWp && wpMat) {
+          const p = Math.max(0, Math.min(1, k));
+          // Rough stock trims down to precision dimensions & gains bright machined sheen
+          liveWp.scale.set(1.12 - p * 0.28, 1.08 - p * 0.16, 1.12 - p * 0.24);
+          liveWp.rotation.y = p * 0.4 + Math.sin(tt * 28) * 0.015;
+          wpMat.roughness = 0.75 - p * 0.48;
+          wpMat.metalness = 0.45 + p * 0.42;
+          wpMat.color.setRGB(0.4 + p * 0.32, 0.44 + p * 0.34, 0.48 + p * 0.34);
+        }
+        if (anim) anim(k, tt);
+      };
+      try {
+        // (for screenshots and debugging: window.__wsHold = 'a title pattern' holds that step mid-way)
+        if (window.__wsHold && new RegExp(window.__wsHold, 'i').test(title)) {
+          window.__wsHeld = title;
+          const t0 = performance.now();
+          while (window.__wsHold && performance.now() - t0 < 600000) {
+            const tt = (performance.now() - t0) / 1000;
+            try { wrappedAnim(0.35 + 0.3 * ((tt / 6) % 1), tt); } catch (e) {}
+            await new Promise(r => setTimeout(r, 30));
+          }
+          window.__wsHeld = null;
+        }
+        if (anim || liveWp) await ctx.animate(ms, wrappedAnim);
+        else await ctx.wait(ms);
+      } finally {
+        if (liveWp && liveWp.parent) liveWp.parent.remove(liveWp);
+        if (liveWp && liveWp.geometry) liveWp.geometry.dispose();
+        if (wpMat) wpMat.dispose();
+      }
     }
 
 function machineSkill(key, amount = 6) {

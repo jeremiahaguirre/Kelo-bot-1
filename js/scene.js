@@ -1457,15 +1457,43 @@ function buildNetNode3D() {
       net.add(netRoof);
       const sign = makeSignMesh('NETNODE CYBER CAFE', { bg: '#0f172a', fg: '#22d3ee', width: 3.2, height: 0.42 });
       sign.position.set(0, 2.25, 1.53);
-      // Satellite dish and antenna on the roof
+      // Glowing cyan entrance canopy
+      const cyanTrim = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x22d3ee, emissiveIntensity: 0.9, roughness: 0.25 });
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.1, 0.72), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.35 }));
+      canopy.position.set(0, 1.98, 1.84); canopy.castShadow = true;
+      const canopyLed = new THREE.Mesh(new THREE.BoxGeometry(3.72, 0.04, 0.06), cyanTrim);
+      canopyLed.position.set(0, 1.94, 2.18);
+      // Animated sliding glass entry door (right bay x = 1.3)
+      const slideDoor = new THREE.Group();
+      slideDoor.userData.interiorPart = 'front';
+      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.48, 0.06), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.3 }));
+      const doorPane = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.32), new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x0891b2, emissiveIntensity: 0.25, transparent: true, opacity: 0.55 }));
+      doorPane.position.z = 0.035;
+      const doorHandle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.06), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 }));
+      doorHandle.position.set(-0.28, -0.05, 0.05);
+      slideDoor.add(doorFrame, doorPane, doorHandle);
+      slideDoor.position.set(1.3, 0.76, 1.56);
+      let netDoorOpen = 0, netDoorLast = null;
+      doorFrame.onBeforeRender = () => {
+        const p = state.botPos || { x: 999, z: 999 };
+        const near = Math.hypot(p.x - TOWN_LOCATIONS.cyber.x, p.z - TOWN_LOCATIONS.cyber.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-cyber');
+        const now = performance.now(), dt = netDoorLast === null ? 1 / 60 : Math.min(0.1, (now - netDoorLast) / 1000);
+        netDoorLast = now;
+        netDoorOpen += ((near ? 1 : 0) - netDoorOpen) * (1 - Math.exp(-6 * dt));
+        slideDoor.position.x = 1.3 - netDoorOpen * 0.76;
+      };
+      // Satellite dish (slowly scanning) and blinking aviation beacon on the roof
       const dish = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 3), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, side: THREE.DoubleSide, metalness: 0.5 }));
       dish.position.set(1.2, 2.75, -0.5);
       dish.rotation.x = -0.9;
+      dish.onBeforeRender = () => { dish.rotation.z = Math.sin(performance.now() * 0.0005) * 0.45; };
       const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.4, 6), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
       antenna.position.set(-1.4, 3.2, -0.6);
-      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+      const beaconMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), beaconMat);
       beacon.position.set(-1.4, 3.92, -0.6);
-      net.add(body, glass, sign, dish, antenna, beacon);
+      beacon.onBeforeRender = () => { beacon.visible = Math.floor(performance.now() / 650) % 2 === 0; };
+      net.add(body, glass, sign, canopy, canopyLed, slideDoor, dish, antenna, beacon);
       if (typeof bldKit === 'function') {
         const K = bldKit();
         bldBase(net, 4.2, 3.0, 2.5, { corners: false, footMat: K.concrete });
@@ -1494,9 +1522,9 @@ function buildNetNode3D() {
         const downspout = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.4, 8), K.darkMetal);
         downspout.position.set(-2.12, 1.2, -1.4);
         net.add(downspout);
-        bldFinish(net, [sign]);
+        bldFinish(net, [sign, slideDoor]);
       }
-      if (typeof interiorSetup === 'function') interiorSetup('cyber', net, { body, front: [glass, sign, ...frontScreens], roof: [dish, antenna, beacon] });
+      if (typeof interiorSetup === 'function') interiorSetup('cyber', net, { body, front: [glass, sign, canopy, canopyLed, slideDoor, ...frontScreens], roof: [dish, antenna, beacon] });
       // Modern metal wall panels (js/materials.js)
       if (typeof dressBuilding === 'function') dressBuilding(net, [[body.material, 'cladding', 2.5]]);
       scene.add(net);
@@ -1527,11 +1555,57 @@ function buildPostOffice3D() {
       roof.castShadow = true;
       const cornice = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.18, 3.4), trim);
       cornice.position.y = 2.62;
-      const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 0.08), new THREE.MeshStandardMaterial({ color: 0x1e3a8a }));
-      door.position.set(0, 0.75, 1.62);
+      const K = typeof bldKit === 'function' ? bldKit() : null;
+      // Animated swinging front door with glass pane, brass kickplate & handle
+      const door = new THREE.Group();
+      door.userData.interiorPart = 'front';
+      door.position.set(-0.44, 0, 1.6);
+      const poDoorMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.45 });
+      const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.5, 0.07), poDoorMat);
+      doorLeaf.position.set(0.44, 0.85, 0);
+      const doorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.62), new THREE.MeshStandardMaterial({ color: 0xbfdbfe, emissive: 0x1e3a8a, emissiveIntensity: 0.25, transparent: true, opacity: 0.7 }));
+      doorGlass.position.set(0.44, 1.18, 0.04);
+      const doorKick = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.22, 0.08), K ? K.brass : new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.25 }));
+      doorKick.position.set(0.44, 0.21, 0);
+      const doorKnob = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), K ? K.brass : new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.25 }));
+      doorKnob.position.set(0.78, 0.82, 0.06);
+      door.add(doorLeaf, doorGlass, doorKick, doorKnob);
+      let poDoorOpen = 0, poDoorLast = null;
+      doorLeaf.onBeforeRender = () => {
+        const p = state.botPos || { x: 999, z: 999 };
+        const near = Math.hypot(p.x - TOWN_LOCATIONS.post_office.x, p.z - TOWN_LOCATIONS.post_office.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-post_office');
+        const now = performance.now(), dt = poDoorLast === null ? 1 / 60 : Math.min(0.1, (now - poDoorLast) / 1000);
+        poDoorLast = now;
+        poDoorOpen += ((near ? 1 : 0) - poDoorOpen) * (1 - Math.exp(-6 * dt));
+        door.rotation.y = -poDoorOpen * (Math.PI * 0.48);
+      };
+      // Classical columned portico with pediment over the front steps
+      const portico = new THREE.Group();
+      portico.userData.interiorPart = 'front';
+      [-0.72, 0.72].forEach(px => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 1.9, 12), trim);
+        col.position.set(px, 1.05, 2.02); col.castShadow = true;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.24), trim);
+        cap.position.set(px, 2.0, 2.02);
+        portico.add(col, cap);
+      });
+      const porticoRoof = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.14, 0.65), trim);
+      porticoRoof.position.set(0, 2.1, 1.88);
+      const pedShape = new THREE.Shape([new THREE.Vector2(-0.92, 0), new THREE.Vector2(0.92, 0), new THREE.Vector2(0, 0.42)]);
+      const ped = new THREE.Mesh(new THREE.ExtrudeGeometry(pedShape, { depth: 0.56, bevelEnabled: false }), slate);
+      ped.position.set(0, 2.17, 1.6);
+      portico.add(porticoRoof, ped);
+      // Live mail-waiting beacon above the parcel chute (pulses gold when state.mailbox has mail)
+      const mailBeaconMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.1, roughness: 0.25 });
+      const mailBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), mailBeaconMat);
+      mailBeacon.userData.interiorPart = 'front';
+      mailBeacon.position.set(-0.74, 1.24, 1.72);
+      mailBeacon.onBeforeRender = () => {
+        const hasMail = Array.isArray(state.mailbox) && state.mailbox.length > 0;
+        mailBeaconMat.emissiveIntensity = hasMail ? (1.2 + Math.sin(performance.now() * 0.008) * 0.8) : 0.08;
+      };
       const step = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.14, 0.6), trim);
       step.position.set(0, 0.07, 1.85);
-      const K = typeof bldKit === 'function' ? bldKit() : null;
       const poWinMat = K ? K.litGlass : new THREE.MeshStandardMaterial({ color: 0xbfdbfe, emissive: 0x1e3a8a, emissiveIntensity: 0.2 });
       const frontWins = [-1.35, 1.35].map(wx => {
         const win = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.06), poWinMat);
@@ -1571,7 +1645,7 @@ function buildPostOffice3D() {
       mailbox.position.set(-1.9, 0, 2.1);
       mailbox.scale.setScalar(TOWN_FURNITURE_SCALE / S); // a real street mailbox, not one blown up with the walls
 
-      po.add(body, roof, cornice, door, step, sign, pole, flag, mailbox);
+      po.add(body, roof, cornice, door, portico, mailBeacon, step, sign, pole, flag, mailbox);
       if (K) {
         bldBase(po, 4.2, 3.2, 2.6, { footMat: K.stone, footH: 0.3, cornerMat: trim });
         const front = bldFace(po, 'front', 4.2, 3.2);
@@ -1598,9 +1672,9 @@ function buildPostOffice3D() {
         const back = bldFace(po, 'back', 4.2, 3.2);
         bldWindow(back, 0, 1.45, 0.8, 0.8, { frame: trim, sillMat: K.stone });
         bldEaves(po, 4.2, 3.2, 2.5, { overhang: 0.1, fascia: trim, fasciaH: 0.1, downspouts: true });
-        bldFinish(po, [sign, flag, mailbox]);
+        bldFinish(po, [sign, flag, mailbox, door, portico, mailBeacon]);
       }
-      if (typeof interiorSetup === 'function') interiorSetup('post_office', po, { body, front: [door, sign, ...frontWins], roof: [roof, cornice] });
+      if (typeof interiorSetup === 'function') interiorSetup('post_office', po, { body, front: [door, portico, mailBeacon, sign, ...frontWins], roof: [roof, cornice] });
       // Real brick, slate shingles and painted trim (js/materials.js)
       if (typeof dressBuilding === 'function') dressBuilding(po, [[brick, 'brick', 1.2], [slate, 'shingles', 1.4], [trim, 'paintedwood']]);
       scene.add(po);

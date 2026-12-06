@@ -332,6 +332,15 @@ function buildNetNodeInside(room, S, sh, q) {
         intBox(pc, 0.12, 0.02, 0.22, M.black, -0.31, 0.83, 0);
         intBox(pc, 0.04, 0.3, 0.05, M.black, -0.33, 0.97, 0);
         intBox(pc, 0.04, 0.42, 0.68, M.black, -0.31, 1.2, 0);
+        // Secondary angled side monitor for dual-screen setup
+        const sideMon = intBox(pc, 0.03, 0.36, 0.44, M.black, -0.22, 1.18, -0.52);
+        sideMon.rotation.y = 0.42;
+        const sideScr = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.31), M.ledBlue);
+        sideScr.rotation.y = Math.PI / 2 + 0.42;
+        sideScr.position.set(-0.2, 1.18, -0.5);
+        pc.add(sideScr);
+        // RGB desk-edge underglow
+        intBox(pc, 0.02, 0.02, 0.9, M.ledBlue, 0.28, 0.8, 0);
         const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.37), M.screenOff);
         screen.rotation.y = Math.PI / 2;
         screen.position.set(-0.285, 1.21, 0);
@@ -351,7 +360,7 @@ function buildNetNodeInside(room, S, sh, q) {
       glow.userData.glow = true;
       g.add(glow);
       room.parts.glow = glow;
-      // Printer table, server rack with blinking lights, a vending machine
+      // Printer table, server rack with blinking lights, a glass-front stocked vending machine
       intBox(g, 0.9, 0.04, 0.42, M.white, 0.1, F + 0.73, -1.19);
       [-0.3, 0.5].forEach(x => intBox(g, 0.04, 0.71, 0.04, M.black, x, F + 0.355, -1.19));
       intBox(g, 0.5, 0.24, 0.36, M.white, 0.1, F + 0.87, -1.2);
@@ -363,8 +372,12 @@ function buildNetNodeInside(room, S, sh, q) {
       g.add(leds);
       room.parts.leds = leds;
       intBox(g, 0.5, 1.9, 0.7, M.red, 1.75, F + 0.95, -0.3);
-      intBox(g, 0.01, 1.1, 0.5, M.ledBlue, 1.495, F + 1.2, -0.35);
-      for (let r = 0; r < 4; r++) intBox(g, 0.02, 0.02, 0.46, M.white, 1.49, F + 0.8 + r * 0.26, -0.35);
+      intBox(g, 0.02, 1.1, 0.5, M.black, 1.5, F + 1.2, -0.35);
+      for (let r = 0; r < 4; r++) {
+        intBox(g, 0.02, 0.02, 0.46, M.white, 1.49, F + 0.8 + r * 0.26, -0.35);
+        for (let k = 0; k < 3; k++) intBox(g, 0.05, 0.12, 0.08, (r + k) % 2 ? M.ledBlue : M.led, 1.48, F + 0.88 + r * 0.26, -0.5 + k * 0.15);
+      }
+      intBox(g, 0.01, 1.12, 0.52, M.glassCase, 1.45, F + 1.2, -0.35);
       intBox(g, 0.01, 0.3, 0.12, M.black, 1.495, F + 1.0, 0.0);
       // Wi-Fi notice on the back wall
       const notice = intBoard(g, 0.7, 0.4, ['FREE WI-FI', 'Network|NETNODE', 'Password|kelo1'], { bg: '#0f172a', fg: '#22d3ee', edge: '#22d3ee', glow: 0.5 });
@@ -417,10 +430,15 @@ function buildPostOfficeInside(room, S, sh, q) {
       tag.position.set(cabX + 0.165, y + 0.2, z);
       room.parts.door = hinge;
       room.parts.boxAt = { x: cabX + 0.02, y, z };
-      // The service counter along the back wall, with a scale, a bell and parcels behind it
+      // The service counter along the back wall, with brass teller bars, scale, bell and parcels behind it
       intBox(g, 2.35, 0.95, 0.5, M.walnut, 0.775, F + 0.475, -1.23);
       intBox(g, 2.4, 0.05, 0.56, M.tile, 0.775, F + 0.97, -1.22);
       intBox(g, 2.35, 0.08, 0.02, M.brassBox, 0.775, F + 0.8, -0.975);
+      // Brass-barred teller grille above the counter
+      intBox(g, 2.2, 0.04, 0.04, M.brassBox, 0.775, F + 1.56, -1.04);
+      for (let bx = -0.2; bx <= 1.75; bx += 0.24) intBox(g, 0.02, 0.58, 0.02, M.brassBox, bx, F + 1.28, -1.04);
+      const openSign = intBoard(g, 0.54, 0.18, ['OPEN · PICKUP'], { bg: '#0f172a', fg: '#fbbf24', edge: '#f59e0b', glow: 0.7 });
+      openSign.position.set(0.35, F + 1.72, -1.04);
       intBox(g, 0.3, 0.04, 0.24, M.steel, 0.1, F + 1.02, -1.2);
       intBox(g, 0.12, 0.08, 0.1, M.black, 0.1, F + 0.98, -1.06);
       const bell = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.brassBox);
@@ -429,6 +447,12 @@ function buildPostOfficeInside(room, S, sh, q) {
       [[1.2, 0.3], [1.5, 0.22], [1.75, 0.34]].forEach(([x, s]) => intBox(g, s, s * 0.8, s, M.kraft, x, F + 0.995 + s * 0.4, -1.25));
       const sign = intBoard(g, 1.1, 0.32, ['POSTAL SERVICE', 'Letters|Parcels'], { bg: '#f8fafc', fg: '#1e3a8a', edge: '#b91c1c', glow: 0.2 });
       sign.position.set(0.9, F + 2.0, -S.d / 2 + 0.135);
+      // Brass lobby pendant chandelier
+      intBox(g, 0.02, 0.42, 0.02, M.brassBox, 0.0, F + 2.18, 0.0);
+      const pShade = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.16, 14, 1, true), M.brassBox);
+      pShade.position.set(0.0, F + 1.94, 0.0); g.add(pShade);
+      const pBulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshStandardMaterial({ color: 0xfff7d6, emissive: 0xffd28a, emissiveIntensity: 1.4 }));
+      pBulb.position.set(0.0, F + 1.88, 0.0); g.add(pBulb);
       // A parcel shelf on the right wall
       intBox(g, 0.3, 0.9, 1.5, M.oak, S.w / 2 - 0.27, F + 0.45, 0.15);
       [[-0.3, 0.26], [0.1, 0.2], [0.45, 0.3]].forEach(([dz, s]) => intBox(g, s, s * 0.7, s, M.kraft, S.w / 2 - 0.27, F + 0.9 + s * 0.35, 0.15 + dz));

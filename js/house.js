@@ -299,6 +299,26 @@ function buildKeloHouse3D() {
       railRun(half, pz0 + 0.07, half, pz1);
       railRun(-half, pz1, -gap, pz1);
       railRun(gap, pz1, half, pz1);
+      // Craftsman porch columns and gabled porch roof overhang (fades with roof cutaway)
+      const porchRoofH = floorY + wallH - 0.15;
+      [-half, half].forEach(px => {
+        box(0.18, porchRoofH - (floorY + railH), 0.18, trimMat, px, floorY + railH + (porchRoofH - (floorY + railH)) / 2, pz1);
+        box(0.24, 0.12, 0.24, darkWood, px, porchRoofH - 0.06, pz1);
+      });
+      const pBeam = box(porchW + 0.3, 0.22, 0.2, trimMat, 0, porchRoofH + 0.05, pz1);
+      const pRise = 0.85, pRun = porchW / 2 + 0.35, pAng = Math.atan2(pRise, pRun), pLen = Math.hypot(pRun, pRise);
+      const porchRoofParts = [pBeam];
+      [-1, 1].forEach(sd => {
+        const ps = new THREE.Mesh(new THREE.BoxGeometry(pLen, 0.12, porchD + 0.55), roofMat);
+        ps.position.set(sd * pRun / 2, porchRoofH + 0.16 + pRise / 2, d / 2 + porchD / 2 + 0.05);
+        ps.rotation.z = -sd * pAng;
+        porchRoofParts.push(ps);
+      });
+      const pGableShape = new THREE.Shape([new THREE.Vector2(-porchW / 2 - 0.1, 0), new THREE.Vector2(porchW / 2 + 0.1, 0), new THREE.Vector2(0, pRise)]);
+      const pGable = new THREE.Mesh(new THREE.ExtrudeGeometry(pGableShape, { depth: 0.12, bevelEnabled: false }), wallMat);
+      pGable.position.set(0, porchRoofH + 0.12, pz1 - 0.06);
+      porchRoofParts.push(pGable);
+      porchRoofParts.forEach(r => { r.castShadow = false; house.add(r); cutawayRoofMeshes.push(r); });
       // A small bench and a doormat on the porch
       box(1.0, 0.08, 0.4, lightWood, -1.45, floorY + 0.5, d / 2 + 0.35);
       [-1.85, -1.05].forEach(x => box(0.08, 0.5, 0.36, trimMat, x, floorY + 0.25, d / 2 + 0.35));
@@ -423,7 +443,17 @@ function buildKeloHouse3D() {
       box(dkW, 0.08, 0.8, lightWood, dkX, floorY + 1.0, dkZ);
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => box(0.07, 0.96, 0.07, darkWood, dkX + sx * (dkW / 2 - 0.08), floorY + 0.48, dkZ + sz * 0.32));
       box(0.5, 0.5, 0.7, lightWood, dkX + dkW / 2 - 0.3, floorY + 0.7, dkZ);
-      const screenMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x38bdf8, emissiveIntensity: 0.35 });
+      const scrC = document.createElement('canvas'); scrC.width = 256; scrC.height = 144;
+      const sx = scrC.getContext('2d');
+      sx.fillStyle = '#091526'; sx.fillRect(0, 0, 256, 144);
+      sx.fillStyle = '#1e293b'; sx.fillRect(8, 8, 240, 22);
+      sx.fillStyle = '#38bdf8'; sx.font = 'bold 13px monospace'; sx.fillText('KELO-OS // HOME NODE', 16, 23);
+      sx.fillStyle = '#22c55e'; sx.fillRect(16, 42, 92, 12);
+      sx.fillStyle = '#94a3b8'; sx.font = '11px monospace'; sx.fillText('POWER: OPTIMAL', 16, 72); sx.fillText('LOCAL TEMP: 21C', 16, 90);
+      sx.strokeStyle = '#38bdf8'; sx.lineWidth = 2; sx.strokeRect(136, 40, 102, 84);
+      sx.beginPath(); sx.moveTo(144, 102); sx.lineTo(168, 82); sx.lineTo(192, 90); sx.lineTo(226, 56); sx.stroke();
+      const scrTex = new THREE.CanvasTexture(scrC);
+      const screenMat = new THREE.MeshStandardMaterial({ map: scrTex, emissive: 0xffffff, emissiveMap: scrTex, emissiveIntensity: 0.7 });
       box(0.9, 0.55, 0.05, new THREE.MeshStandardMaterial({ color: 0x1f2937 }), dkX - 0.2, floorY + 1.45, dkZ - 0.22);
       box(0.82, 0.47, 0.01, screenMat, dkX - 0.2, floorY + 1.45, dkZ - 0.19).castShadow = false;
       box(0.08, 0.3, 0.08, new THREE.MeshStandardMaterial({ color: 0x1f2937 }), dkX - 0.2, floorY + 1.15, dkZ - 0.25);
@@ -432,6 +462,15 @@ function buildKeloHouse3D() {
       mesh(new THREE.ConeGeometry(0.16, 0.2, 12, 1, true), shadeMat, dkX + 0.65, floorY + 1.5, dkZ - 0.15).castShadow = false;
       mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 16), fabricMat(0xf97316), dkX - 0.2, floorY + 0.72, dkZ + 0.75);
       mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.68, 8), darkWood, dkX - 0.2, floorY + 0.34, dkZ + 0.75);
+
+      // Cozy hearth & glowing ember stove between the bookshelf and desk
+      const hX = 1.48, hZ = -d / 2 + t + 0.32;
+      box(0.96, 0.12, 0.68, stoneMat, hX, floorY + 0.06, hZ);
+      box(0.66, 0.78, 0.46, new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.6, roughness: 0.4 }), hX, floorY + 0.51, hZ);
+      const emberMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xff5a1f, emissiveIntensity: 0.8 });
+      box(0.38, 0.28, 0.04, emberMat, hX, floorY + 0.44, hZ + 0.22).castShadow = false;
+      mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.9, 10), new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.6 }), hX, floorY + 1.85, hZ - 0.05);
+
       // A framed mountain picture between the back window and the bookshelf
       const art = new THREE.Group();
       box(0.95, 0.7, 0.04, trimMat, 0, 0, 0, art);
@@ -443,7 +482,7 @@ function buildKeloHouse3D() {
       art.position.set(-0.85 - 0.1, floorY + 2.2, -d / 2 + t + 0.03);
       house.add(art);
 
-      // Robot charging dock on the east wall: a glowing pad on the floor and a wall unit with a cable
+      // Robot charging dock on the east wall: a glowing pad on the floor and a wall unit with a cable + smart-home panel
       const dockX = w / 2 - t - 0.6, dockZ = -0.75;
       const dockGlow = new THREE.MeshStandardMaterial({ color: 0x5eead4, emissive: 0x2dd4bf, emissiveIntensity: 0.8 });
       const dockBody = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
@@ -454,6 +493,9 @@ function buildKeloHouse3D() {
       box(0.18, 2.0, 0.9, dockBody, w / 2 - t - 0.09, floorY + 1.0, dockZ);
       box(0.02, 1.6, 0.1, dockGlow, w / 2 - t - 0.19, floorY + 1.0, dockZ - 0.25).castShadow = false;
       box(0.02, 1.6, 0.1, dockGlow, w / 2 - t - 0.19, floorY + 1.0, dockZ + 0.25).castShadow = false;
+      // Smart-home wall thermostat / charge telemetry panel beside dock
+      box(0.06, 0.42, 0.32, dockBody, w / 2 - t - 0.04, floorY + 1.55, dockZ - 0.72);
+      box(0.02, 0.32, 0.24, screenMat, w / 2 - t - 0.075, floorY + 1.55, dockZ - 0.72).castShadow = false;
       // Lightning bolt badge
       const bolt = new THREE.Shape([new THREE.Vector2(0.05, 0.2), new THREE.Vector2(-0.08, -0.02), new THREE.Vector2(0.0, -0.02), new THREE.Vector2(-0.05, -0.2), new THREE.Vector2(0.09, 0.04), new THREE.Vector2(0.01, 0.04)]);
       const boltMesh = new THREE.Mesh(new THREE.ShapeGeometry(bolt), new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xfacc15, emissiveIntensity: 0.9, side: THREE.DoubleSide }));
@@ -467,10 +509,11 @@ function buildKeloHouse3D() {
       ]), 24, 0.03, 6), new THREE.MeshStandardMaterial({ color: 0x111827 }));
       house.add(cable);
       box(0.12, 0.2, 0.1, dockGlow, w / 2 - t - 0.45, floorY + 1.0, dockZ + 0.15).castShadow = false;
-      // The ring breathes slowly, brighter while he is at home
+      // The ring breathes faster and brighter while he is at home recharging
       ring.onBeforeRender = () => {
         const home = state.currentLocKey === 'bed' || state.currentLocKey === 'couch';
-        dockGlow.emissiveIntensity = (home ? 0.9 : 0.55) + Math.sin(performance.now() / 600) * 0.3;
+        const spd = home ? 260 : 600;
+        dockGlow.emissiveIntensity = (home ? 1.25 : 0.55) + Math.sin(performance.now() / spd) * 0.35;
       };
 
       // Couch: he stands at the couch pin (house-local 2.0, 1.9), just in front of the seat, looking out the front windows
@@ -535,7 +578,7 @@ function buildKeloHouse3D() {
       const porchLight = new THREE.PointLight(0xffb347, 0, 6, 1.8);
       porchLight.position.set(wx(doorW / 2 + 0.45), floorY + 2.1, wz(d / 2 + 0.6));
       scene.add(roomLight, porchLight);
-      houseLights = { roomLight, porchLight, glassMat, shadeMat, lanternGlow, bulbMat, level: 0 };
+      houseLights = { roomLight, porchLight, glassMat, shadeMat, lanternGlow, bulbMat, emberMat, level: 0 };
 
       // Front wall (and porch details on it) fade along with the roof in cutaway mode
       let fadeLastMs = null;
@@ -603,4 +646,5 @@ function updateHouseLights(instant) {
       L.shadeMat.emissiveIntensity = 0.05 + 0.9 * L.level;
       L.lanternGlow.emissiveIntensity = 0.1 + 1.4 * L.level;
       L.bulbMat.emissiveIntensity = 0.1 + 1.6 * L.level;
+      if (L.emberMat) L.emberMat.emissiveIntensity = 0.35 + 1.15 * L.level;
     }

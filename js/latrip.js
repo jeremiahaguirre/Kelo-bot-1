@@ -126,13 +126,14 @@ function laHomeLine(st) {
       return { path, stopS: Math.min(path.len, best + T / 2) };
     }
 
+const _laPlatInv = new THREE.Matrix4(), _laPlatVec = new THREE.Vector3();
 // Which side of the train (car +z = +1) the platform is on, from where the platform is
 function laPlatformSide(train, platformPoint) {
       const car = train.cars[0];
       car.group.updateMatrixWorld(true);
-      const inv = new THREE.Matrix4().copy(car.group.matrixWorld).invert();
-      const p = new THREE.Vector3(platformPoint.x, 0, platformPoint.z).applyMatrix4(inv);
-      return p.z >= 0 ? 1 : -1;
+      _laPlatInv.copy(car.group.matrixWorld).invert();
+      _laPlatVec.set(platformPoint.x, 0, platformPoint.z).applyMatrix4(_laPlatInv);
+      return _laPlatVec.z >= 0 ? 1 : -1;
     }
 
 // --- Scripted walking (indoorTrip) --------------------------------------------------------------------

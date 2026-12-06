@@ -79,7 +79,13 @@ function showBenchWorkpiece(creation) {
 function clearBenchWorkpiece() {
       if (benchWorkpiece) {
         if (benchWorkpiece.parent) benchWorkpiece.parent.remove(benchWorkpiece);
-        benchWorkpiece.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        benchWorkpiece.traverse(o => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) {
+            if (Array.isArray(o.material)) o.material.forEach(m => m && m.dispose());
+            else o.material.dispose();
+          }
+        });
       }
       benchWorkpiece = null;
     }

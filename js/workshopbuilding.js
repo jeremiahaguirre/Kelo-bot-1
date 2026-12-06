@@ -1641,7 +1641,13 @@ async function runWorkshopVisit(plan) {
           // his hands on the machine's controls while he works it (js/kelo-ik.js)
           const reachFn = typeof setKeloReach === 'function' ? wsControlReach(model) : null;
           if (reachFn) setKeloReach(reachFn);
-          try { results.push(await stop.act(ctx)); } catch (e) { console.warn('workshop stop', e); results.push(false); }
+          try {
+            const res = await stop.act(ctx);
+            if ((plan.stops || []).length > 1 && state.moodTitle && !/^\[Step \d+/.test(state.moodTitle)) {
+              state.moodTitle = `[Step ${plan.stops.indexOf(stop) + 1}/${plan.stops.length}] ${state.moodTitle}`.slice(0, 80);
+            }
+            results.push(res);
+          } catch (e) { console.warn('workshop stop', e); results.push(false); }
           finally { taskLight.intensity = 0; if (focusFn) clearKeloFocus(focusFn); if (reachFn) clearKeloReach(reachFn); }
           indoorTrip.pose = null;
           indoorTrip.crouchTarget = 0;

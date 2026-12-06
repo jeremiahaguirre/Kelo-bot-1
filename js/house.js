@@ -573,7 +573,8 @@ function buildKeloHouse3D() {
       queueMicrotask(() => worldObstacles.push(...HOUSE.obstacles));
 
       updateHouseLights(true);
-      setInterval(() => updateHouseLights(false), 500);
+      if (typeof perfEvery === 'function') perfEvery(500, () => updateHouseLights(false));
+      else setInterval(() => updateHouseLights(false), 500);
     }
 
 // Lamps on after dark: the room light, window glow, lamp shades and the porch lantern ease up and down

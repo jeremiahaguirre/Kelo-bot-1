@@ -454,11 +454,27 @@ function goalsTick() {
     }
 
 // --- For the brains -------------------------------------------------------------------------------------
+function goalUpdatePlanNote(note, tagOrId = null) {
+      const text = String(note || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+      if (!text) return null;
+      const open = goalsOpen();
+      if (!open.length) return null;
+      const target = tagOrId ? open.find(g => g.id === tagOrId || goalTag(g) === String(tagOrId).trim()) : open[0];
+      if (!target) return null;
+      if (!Array.isArray(target.planNotes)) target.planNotes = [];
+      if (target.planNotes[target.planNotes.length - 1] !== text) {
+        target.planNotes.push(text);
+        if (target.planNotes.length > 4) target.planNotes = target.planNotes.slice(-4);
+      }
+      return target;
+    }
+
 function goalLine(g) {
       const st = g.stages[g.stage];
       const task = goalCurrentTask(g);
       const next = task && GOAL_ACTIONS[task.do] ? GOAL_ACTIONS[task.do].label(task) : '';
-      return `[${goalTag(g)}] ${g.title} (${Math.round(goalProgress(g) * 100)}%, stage ${Math.min(g.stages.length, g.stage + 1)}/${g.stages.length} ${st ? st.name : ''}${next ? `, next: ${next}` : ''}${g.blocker ? `, waiting for ${g.blocker.label}` : ''})`;
+      const notes = Array.isArray(g.planNotes) && g.planNotes.length ? ` | notes: ${g.planNotes.join(' -> ')}` : '';
+      return `[${goalTag(g)}] ${g.title} (${Math.round(goalProgress(g) * 100)}%, stage ${Math.min(g.stages.length, g.stage + 1)}/${g.stages.length} ${st ? st.name : ''}${next ? `, next: ${next}` : ''}${g.blocker ? `, waiting for ${g.blocker.label}` : ''}${notes})`;
     }
 
 function goalsSummaryForAI() {
@@ -474,7 +490,11 @@ function goalIdeasForAI() {
     }
 
 // The AI's "newGoal": "<template id>" (only from the ideas it was shown, and only if he has room)
+// and "goalProgressNote": persistent scratchpad note for his active goal
 function applyGoalDecision(decision) {
+      if (decision && typeof decision.goalProgressNote === 'string' && decision.goalProgressNote.trim()) {
+        goalUpdatePlanNote(decision.goalProgressNote);
+      }
       const id = decision && typeof decision.newGoal === 'string' ? decision.newGoal.trim().replace(/^"|"$/g, '') : '';
       if (!id || !GOAL_TEMPLATES[id]) return null;
       const c = goalCandidates().find(x => x.id === id);
@@ -489,6 +509,7 @@ function goalsAfterLoad() {
       gs.list.forEach(g => {
         if (!Array.isArray(g.workDays)) g.workDays = [];
         if (!Array.isArray(g.log)) g.log = [];
+        if (!Array.isArray(g.planNotes)) g.planNotes = [];
         if (!Number.isFinite(g.stage)) g.stage = 0;
         g.stages.forEach(s => (s.tasks || []).forEach(t => { if (!['todo', 'done', 'skipped'].includes(t.status)) t.status = 'todo'; }));
         // A step that was running when everything went dark: he picks it up again

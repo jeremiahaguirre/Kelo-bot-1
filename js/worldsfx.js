@@ -418,17 +418,18 @@
       }
     }
 
-    // 10. Workshop spindle hum & welding arc crackle
+    // 10. Workshop spindle hum, dust/fume extractor airflow & welding arc crackle
     const isWelding = typeof state !== 'undefined' && Boolean(state.isBuilding);
     const isMachining = typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning);
     if (!inLA && (isWelding || isMachining)) {
-      const wx = typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.weld ? MAP_LAYOUT.weld.x : 50.7;
-      const wz = typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.weld ? MAP_LAYOUT.weld.z : -24.7;
-      const wAtt = wsfxDistAtten(wx, 1.8, wz, 14, 75);
-      nodes.workshop.filter.frequency.setTargetAtTime(isWelding ? 1850 + Math.sin(t * 37) * 450 : 620, t, 0.05);
-      nodes.workshop.gain.setTargetAtTime(wAtt * (isWelding ? 0.028 : 0.015), t, 0.06);
-      nodes.workshop.osc.frequency.setTargetAtTime(isMachining ? 128 : 96, t, 0.06);
-      nodes.workshop.oscGain.setTargetAtTime(wAtt * (isMachining ? 0.018 : 0.008), t, 0.06);
+      const ws = typeof WORKSHOP_SITE !== 'undefined' ? WORKSHOP_SITE : null;
+      const wx = isMachining && ws ? ws.x : (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.weld ? MAP_LAYOUT.weld.x : 50.7);
+      const wz = isMachining && ws ? ws.z : (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.weld ? MAP_LAYOUT.weld.z : -24.7);
+      const wAtt = wsfxDistAtten(wx, 1.8, wz, 16, 80);
+      nodes.workshop.filter.frequency.setTargetAtTime(isWelding ? 1850 + Math.sin(t * 37) * 450 : 720, t, 0.05);
+      nodes.workshop.gain.setTargetAtTime(wAtt * (isWelding ? 0.028 : 0.020), t, 0.06);
+      nodes.workshop.osc.frequency.setTargetAtTime(isMachining ? 132 : 96, t, 0.06);
+      nodes.workshop.oscGain.setTargetAtTime(wAtt * (isMachining ? 0.020 : 0.008), t, 0.06);
     } else {
       nodes.workshop.gain.setTargetAtTime(0, t, 0.08);
       nodes.workshop.oscGain.setTargetAtTime(0, t, 0.08);

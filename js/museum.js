@@ -89,13 +89,25 @@ function buildMuseum3D() {
       // Plinths for sculptures: two rows of four, with brass plaques & overhead gallery track lights
       const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.35, metalness: 0.85 });
       const ropeMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.8 });
-      const spotBulbMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfde68a, emissiveIntensity: 1.4 });
+      const spotBulbMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfde68a, emissiveIntensity: 0.2, transparent: true, opacity: state.roofCutaway ? 0.15 : 0.98 });
+      const trackMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, transparent: true, opacity: state.roofCutaway ? 0.15 : 0.98 });
+      const ceilingGroup = new THREE.Group();
+      ceilingGroup.onBeforeRender = () => {
+        const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
+        const cut = Boolean(state.roofCutaway);
+        spotBulbMat.emissiveIntensity = cut ? dark * 1.15 : (0.55 + dark * 0.95);
+        const op = cut ? 0.15 : 0.98;
+        spotBulbMat.opacity = op;
+        trackMat.opacity = op;
+      };
+      museumGroup.add(ceilingGroup);
+      if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(ceilingGroup);
       MUSEUM_PLINTHS.length = 0;
       [-1.2, 1.4].forEach(pz => {
-        // overhead gallery track bar & 4 spotlight cans above each row
-        const track = new THREE.Mesh(new THREE.BoxGeometry(w - 2.4, 0.06, 0.08), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6 }));
+        // overhead gallery track bar & 4 spotlight cans above each row (cut away with roof)
+        const track = new THREE.Mesh(new THREE.BoxGeometry(w - 2.4, 0.06, 0.08), trackMat);
         track.position.set(0, 0.5 + wallH - 0.15, pz);
-        museumGroup.add(track);
+        ceilingGroup.add(track);
         for (let i = 0; i < 4; i++) {
           const px = -w / 2 + 1.8 + i * ((w - 3.6) / 3);
           const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 0.9), marble);
@@ -103,11 +115,12 @@ function buildMuseum3D() {
           plinth.castShadow = true;
           const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.03), brassMat);
           plaque.position.set(px, 1.18, pz + 0.46);
-          const can = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.2, 10), new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.7 }));
+          const can = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.2, 10), trackMat);
           can.position.set(px, 0.5 + wallH - 0.28, pz);
           const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), spotBulbMat);
           bulb.position.set(px, 0.5 + wallH - 0.37, pz);
-          museumGroup.add(plinth, plaque, can, bulb);
+          museumGroup.add(plinth, plaque);
+          ceilingGroup.add(can, bulb);
           MUSEUM_PLINTHS.push({ x: px, y: 1.36, z: pz });
         }
         // brass stanchion posts & velvet rope in front of the front row

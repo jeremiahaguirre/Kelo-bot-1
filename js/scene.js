@@ -1429,6 +1429,51 @@ function buildCafe3D() {
       scene.add(cafe);
       // Solid walls (3.8 x 2.8 model units); he stands at the counter door out front. The patio table is a circle.
       addObstacle(obstacleBox(cx, cz, 1.95 * S, 1.45 * S, { placeR: 2.3 * S, building: 'cafe', door: { x: TOWN_LOCATIONS.cafe.x, z: TOWN_LOCATIONS.cafe.z } }), { x: cx - 1.3 * S, z: cz + 2.1 * S, r: 0.6 * TOWN_FURNITURE_SCALE });
+
+      // Outdoor bistro patio umbrellas, dusk-lit town lampposts, and lakeside pebbles/reeds
+      const streetProps = new THREE.Group();
+      const umbPoleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5 });
+      const umbTopMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.7, side: THREE.DoubleSide });
+      [cx - 1.3 * S, cx + 1.5 * S].forEach((ux, ui) => {
+        const uz = cz + 2.2 * S, uy = getAnalyticalGroundHeight(ux, uz);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 6), umbPoleMat);
+        pole.position.set(ux, uy + 1.1, uz); pole.castShadow = false;
+        const top = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.42, 8), umbTopMat);
+        top.position.set(ux, uy + 2.25, uz); top.castShadow = false;
+        const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+        tbl.position.set(ux, uy + 0.72, uz); tbl.castShadow = false;
+        streetProps.add(pole, top, tbl);
+      });
+      // Dusk-lit town lampposts along Main Street and Shore Promenade
+      const lampBulbMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfbbf24, emissiveIntensity: 0.05 });
+      [[-24, -5.0], [-14, -5.0], [-4, -5.0], [6, -5.0], [-18, 5.2], [-2, 5.2], [12, 5.2]].forEach(([lx, lz], li) => {
+        const ly = getAnalyticalGroundHeight(lx, lz);
+        const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 2.9, 6), umbPoleMat);
+        lp.position.set(lx, ly + 1.45, lz); lp.castShadow = false;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), lampBulbMat);
+        head.position.set(lx, ly + 2.95, lz); head.castShadow = false;
+        if (li === 0) head.onBeforeRender = () => {
+          const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
+          lampBulbMat.emissiveIntensity = 0.05 + dark * 1.5;
+        };
+        streetProps.add(lp, head);
+      });
+      // Lakeside pebble strip & reeds along SITE.lake.shoreZ
+      const shoreZ = typeof SITE !== 'undefined' && SITE.lake ? SITE.lake.shoreZ : 7.5;
+      const pebMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.85 });
+      const reedMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 });
+      for (let rx = -34; rx <= 26; rx += 3.2) {
+        const rz = shoreZ + Math.sin(rx * 0.7) * 0.45, ry = getAnalyticalGroundHeight(rx, rz);
+        const peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + (Math.abs(rx) % 3) * 0.06, 0), pebMat);
+        peb.scale.set(1.4, 0.45, 1.1); peb.position.set(rx, ry + 0.04, rz); peb.castShadow = false;
+        streetProps.add(peb);
+        if (Math.abs(rx) > 6 && Math.floor(Math.abs(rx)) % 2 === 0) {
+          const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.95, 5), reedMat);
+          reed.position.set(rx + 0.4, ry + 0.45, rz + 0.35); reed.rotation.z = Math.sin(rx) * 0.12; reed.castShadow = false;
+          streetProps.add(reed);
+        }
+      }
+      scene.add(streetProps);
     }
 
 function buildNetNode3D() {

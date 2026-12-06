@@ -1299,9 +1299,11 @@ function initCompanionsUI() {
       const callBtn = byId('btnCompanionCall');
       const petBtn = byId('btnCompanionPet');
       const fetchBtn = byId('btnCompanionFetch');
+      const treatBtn = byId('btnCompanionTreat');
       const chatBtn = byId('btnCompanionChat');
       if (callBtn) callBtn.addEventListener('click', () => callCompanions());
       if (petBtn) petBtn.addEventListener('click', () => petCompanion());
+      if (treatBtn) treatBtn.addEventListener('click', () => dropPetTreat());
       if (fetchBtn) fetchBtn.addEventListener('click', () => {
         if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) {
           if (typeof showToast === 'function') showToast('Wait until Kelo-1 finishes what he is doing.');
@@ -1334,9 +1336,11 @@ function renderCompanionsUI() {
       const callBtn = document.getElementById('btnCompanionCall');
       const petBtn = document.getElementById('btnCompanionPet');
       const fetchBtn = document.getElementById('btnCompanionFetch');
+      const treatBtn = document.getElementById('btnCompanionTreat');
       const chatBtn = document.getElementById('btnCompanionChat');
       if (callBtn) callBtn.disabled = Boolean(state.isSleeping);
       if (petBtn) petBtn.disabled = Boolean(state.isSleeping);
+      if (treatBtn) { treatBtn.classList.toggle('hidden', !hasPet); treatBtn.disabled = Boolean(state.isSleeping); }
       if (fetchBtn) { fetchBtn.classList.toggle('hidden', !hasPet); fetchBtn.disabled = busy; }
       if (chatBtn) { chatBtn.classList.toggle('hidden', !hasFriend); chatBtn.disabled = busy; }
       const note = document.getElementById('companionsNote');

@@ -529,10 +529,28 @@ function exploreBindPointer() {
         p.x = e.clientX; p.y = e.clientY;
         exploreMoveDrag(e, px, py);
       });
+      let pointLookMode = false;
+      const pointBtn = document.getElementById('btnPointLook');
+      if (pointBtn) {
+        pointBtn.addEventListener('click', () => {
+          pointLookMode = !pointLookMode;
+          pointBtn.setAttribute('aria-pressed', String(pointLookMode));
+          if (pointLookMode && typeof showToast === 'function') showToast('👀 Tap anywhere on the ground to send Kelo-1 there');
+        });
+      }
       const end = (e) => {
         if (!exploreCam.pointers.has(e.pointerId)) return;
         exploreCam.pointers.delete(e.pointerId);
-        if (exploreCam.drag && exploreCam.drag.moved) exploreCam.suppressClickUntil = Date.now() + (exploreCam.drag.kind === 'pinch' ? 450 : 120);
+        const moved = Boolean(exploreCam.drag && exploreCam.drag.moved);
+        if (moved) exploreCam.suppressClickUntil = Date.now() + (exploreCam.drag.kind === 'pinch' ? 450 : 120);
+        else if (pointLookMode && e.type === 'pointerup' && typeof dropLookBeacon === 'function') {
+          const pt = exploreTerrainPoint(e.clientX, e.clientY);
+          if (pt) {
+            dropLookBeacon(pt.x, pt.z);
+            pointLookMode = false;
+            if (pointBtn) pointBtn.setAttribute('aria-pressed', 'false');
+          }
+        }
         exploreStartDrag();
       };
       el.addEventListener('pointerup', end);

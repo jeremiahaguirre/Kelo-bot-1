@@ -336,7 +336,6 @@ function fcamJumpToActiveJob() {
 }
 
 function fcamBindHud() {
-  document.getElementById('btnJumpKelo')?.addEventListener('click', fcamJumpToKelo);
   document.getElementById('btnActiveJob')?.addEventListener('click', fcamJumpToActiveJob);
   window.addEventListener('keydown', (e) => {
     const t = e.target;

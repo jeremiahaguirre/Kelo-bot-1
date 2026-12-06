@@ -311,22 +311,25 @@ button.ui-chip:hover { border-color: var(--hud-accent-line); color: var(--hud-te
 .hud-round-btn-primary:hover { background: var(--hud-accent-hover); color: var(--hud-on-accent); }
 .hud-badge:not(.hidden) { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--hud-r-pill); background: rgb(var(--hud-bad-600)); color: #fff; font-size: var(--hud-fs-3xs); font-weight: var(--hud-fw-bold); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--hud-surface-0); }
 
-/* Camera: one segmented control (Follow / Explore / Eyes), then Places and help */
-#exploreBar { top: var(--explore-top); left: calc(var(--hud-gap) + var(--hud-sl)); max-width: calc(100vw - 2 * var(--hud-gap) - var(--hud-sl) - var(--hud-sr)); flex-wrap: wrap; display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: var(--hud-r-md); }
-.hud-seg { display: flex; gap: 2px; }
-.explore-mode-btn, .explore-bar-btn { display: flex; align-items: center; justify-content: center; gap: 6px; height: var(--hud-ctl); padding: 0 12px; border-radius: var(--hud-r-ctl); font-size: var(--hud-fs-sm); font-weight: var(--hud-fw-semibold); color: var(--hud-text-2); white-space: nowrap; transition: background var(--hud-dur-fast), color var(--hud-dur-fast); }
+/* Camera: segmented control (Follow / Explore / Eyes), then Active Job, Places, Point, and Help */
+#exploreBar { top: var(--explore-top); left: calc(var(--hud-gap) + var(--hud-sl)); max-width: calc(100vw - 2 * var(--hud-gap) - var(--hud-sl) - var(--hud-sr)); flex-wrap: wrap; display: flex; align-items: center; gap: 5px; padding: 5px; border-radius: 16px; box-shadow: var(--hud-shadow), inset 0 1px 0 rgb(255 255 255 / 0.08); }
+.hud-seg { display: flex; gap: 2px; padding: 2px; border-radius: calc(var(--hud-r-ctl) + 2px); background: rgb(15 23 42 / 0.45); border: 1px solid rgb(148 163 184 / 0.14); }
+.explore-mode-btn, .explore-bar-btn { display: flex; align-items: center; justify-content: center; gap: 6px; height: var(--hud-ctl); padding: 0 12px; border-radius: var(--hud-r-ctl); font-size: var(--hud-fs-sm); font-weight: var(--hud-fw-semibold); color: var(--hud-text-2); white-space: nowrap; transition: background 150ms cubic-bezier(.2,.8,.2,1), color 150ms, transform 120ms, box-shadow 150ms; }
 .explore-mode-btn i, .explore-bar-btn i { font-size: var(--hud-fs-md); }
-.explore-mode-btn:hover, .explore-bar-btn:hover { background: var(--hud-fill-hover); color: var(--hud-text); }
-.explore-mode-btn.explore-mode-on { background: var(--hud-accent); color: var(--hud-on-accent); }
-.explore-bar-btn[aria-expanded="true"] { background: var(--hud-accent-soft); color: var(--hud-accent-text); }
+.explore-mode-btn:hover, .explore-bar-btn:hover { background: var(--hud-fill-hover); color: var(--hud-text); transform: translateY(-0.5px); }
+.explore-mode-btn:active, .explore-bar-btn:active { transform: scale(0.97); }
+.explore-mode-btn:focus-visible, .explore-bar-btn:focus-visible { outline: 2px solid rgb(56 189 248 / 0.75); outline-offset: 1px; }
+.explore-mode-btn.explore-mode-on { background: var(--hud-accent); color: var(--hud-on-accent); box-shadow: 0 2px 8px rgb(14 165 233 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.22); }
+.explore-mode-btn.explore-mode-on:hover { background: var(--hud-accent-hover); color: var(--hud-on-accent); }
+.explore-bar-btn[aria-expanded="true"], .explore-bar-btn[aria-pressed="true"] { background: var(--hud-accent-soft); color: var(--hud-accent-text); box-shadow: inset 0 0 0 1px rgb(56 189 248 / 0.45); }
 .explore-round { width: var(--hud-ctl); padding: 0; }
 .hud-divider { align-self: stretch; width: 1px; margin: 7px 2px; background: var(--hud-line-strong); }
 @media (max-width: 639px) {
-  #exploreBar { gap: 4px; }
-  .explore-mode-btn { padding: 0 8px; gap: 4px; font-size: var(--hud-fs-xs); }
+  #exploreBar { gap: 4px; padding: 4px; }
+  .explore-mode-btn { padding: 0 9px; gap: 4px; font-size: var(--hud-fs-xs); }
   .hud-divider { margin: 7px 1px; }
   .hud-bar-label { display: none; }
-  #btnPlaces, #btnJumpKelo, #btnActiveJob { width: var(--hud-ctl); padding: 0; }
+  #btnPlaces, #btnActiveJob, #btnPointLook { width: var(--hud-ctl); padding: 0; }
 }
 .hud-preview-chip, #explorePlaces { top: var(--explore-bar-bottom, calc(var(--explore-top) + var(--hud-ctl) + 16px)); left: calc(var(--hud-gap) + var(--hud-sl)); }
 .hud-preview-chip { padding: 6px 10px; border-radius: var(--hud-r-ctl); background: var(--hud-bg-strong); border: 1px solid var(--hud-line-strong); color: var(--hud-text); font-size: var(--hud-fs-xs); box-shadow: var(--hud-shadow); }

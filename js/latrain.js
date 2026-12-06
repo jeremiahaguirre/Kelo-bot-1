@@ -177,7 +177,13 @@ function laBuildCar(cab, label) {
       [-1, 1].forEach(sd => {
         const bx = sd * (half - 4.2);
         laBox(g, 3.6, 0.5, W - 1.0, M.bogie, bx, 0.7, 0);
-        [-1, 1].forEach(ax => [-1, 1].forEach(zs => laCyl(g, 0.46, 0.46, 0.18, M.wheel, bx + ax * 1.1, 0.46, zs * 1.15, 14, { rx: Math.PI / 2 })));
+        [-1, 1].forEach(ax => {
+          laCyl(g, 0.08, 0.08, 2.3, M.bogie, bx + ax * 1.1, 0.46, 0, 8, { rx: Math.PI / 2 });
+          [-1, 1].forEach(zs => {
+            laCyl(g, 0.46, 0.46, 0.18, M.wheel, bx + ax * 1.1, 0.46, zs * 1.15, 14, { rx: Math.PI / 2 });
+            laCyl(g, 0.52, 0.52, 0.04, M.wheel, bx + ax * 1.1, 0.46, zs * 1.05, 14, { rx: Math.PI / 2 });
+          });
+        });
       });
       // Floor slab and its top (yellow line by each door)
       laBox(g, L, 0.16, W - 0.12, M.floor, 0, F - 0.08, 0);
@@ -387,10 +393,11 @@ function laTrainPlace(train, path, s) {
       train.s = s;
       const C = LA_CAR;
       train.cars.forEach((car, i) => {
-        const front = s - i * (C.len + C.gap), back = front - C.len;
+        const front = s - i * (C.len + C.gap) - 4.2, back = s - i * (C.len + C.gap) - (C.len - 4.2);
         const a = laPathAt(path, front, laTrainTmpA), b = laPathAt(path, back, laTrainTmpB);
+        const flat = Math.hypot(a.x - b.x, a.z - b.z) || 1;
         car.group.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-        car.group.rotation.set(0, Math.atan2(-(a.z - b.z), a.x - b.x), 0);
+        car.group.rotation.set(0, Math.atan2(-(a.z - b.z), a.x - b.x), Math.atan2(a.y - b.y, flat));
       });
       train.group.updateMatrixWorld(true);
     }

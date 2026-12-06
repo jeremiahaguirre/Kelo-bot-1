@@ -52,7 +52,7 @@ function railCutAt(x, z, h) {
       return Math.max(0, h - allowed);
     }
 
-let railGroup = null, railShown = false, railLightMats = [], railTradeObstacle = null, railCrossings = [];
+let railGroup = null, railShown = false, railLightMats = [], railTradeObstacle = null, railPlatformObstacles = [], railCrossings = [];
 
 // --- For the LA expansion's train (branch agent/la): the home station, the line and the Trade Counter ---
 // Conventions: rotY is a heading as Math.atan2(dx, dz) (forward = (sin rotY, 0, cos rotY)); doorSide +1
@@ -67,6 +67,7 @@ function railHomeStationInfo(force = false) {
       if (!force && !laExpansionOn()) return null;
       const S = SITE.railCorridor.laStop, PU = SITE.unitsPerMetre, y = railTrackY(S.z);
       const platformX = S.x + RAIL_GAUGE / 2 + 2.6 * PU, platformY = y + RAIL_TOP + RAIL_PLATFORM_H;   // (1.1 m above the rail top)
+      const rampFootZ = S.z + S.len / 2 + 12.2, rampTopZ = S.z + S.len / 2 + 0.5;
       return {
         name: 'Valley Station (LA line)', platformX,
         stop: { x: S.x, y: y + RAIL_TOP, z: S.z, rotY: Math.PI },   // (y: the rail top)          // the train's centre; it leaves north (-z) toward the portal
@@ -75,7 +76,8 @@ function railHomeStationInfo(force = false) {
         // well away from the level crossing at the south end; he stands 1.6 units in front of it, facing east
         ticketMachine: { x: platformX + 2.6, y: platformY, z: S.z - 6, rotY: -Math.PI / 2, stand: { x: platformX + 1.0, z: S.z - 6, rotY: Math.PI / 2 } },   // faces the platform (west)
         waitSpot: { x: platformX - 0.6, z: S.z + 6 },                   // (clear of the columns, 2.6 back from the edge)
-        entrance: { x: platformX, z: S.z + S.len / 2 + 13.2 }           // the foot of the ramp, on East Road
+        entrance: { x: platformX, z: S.z + S.len / 2 + 13.2 },          // the foot of the ramp, on East Road
+        ramp: [{ x: platformX, z: rampFootZ }, { x: platformX, z: rampTopZ }]
       };
     }
 // The line from Valley Station to 40 units inside the portal, in order
@@ -150,23 +152,34 @@ function railBuild3D() {
       [-1, 1].forEach(sd => { const w = fadd(new THREE.BoxGeometry(1.6, 9, 14), M.concrete, sd * 9.5, 4.5, -6, 'Wing wall'); w.rotation.y = sd * 0.35; });
       railGroup.add(face);
       // The north platform beside the north yard, and the LA stop beside the campus
-      const platform = (cx, cz, len, name) => {
+      const platform = (cx, cz, len, name, extra) => {
         const y = (railProfile.reduce((b, p) => (Math.abs(p.z - cz) < Math.abs(b.z - cz) ? p : b), railProfile[0])).y;
         const top = y + RAIL_TOP + RAIL_PLATFORM_H, depth = top - y + 0.6;
-        add(new THREE.BoxGeometry(4 * PU, depth, len), M.concrete, cx + RAIL_GAUGE / 2 + 2.6 * PU, top - depth / 2, cz, 0, `${name}: platform`);
+        const px = cx + RAIL_GAUGE / 2 + 2.6 * PU;
+        add(new THREE.BoxGeometry(4 * PU, depth, len), M.concrete, px, top - depth / 2, cz, 0, `${name}: platform`);
         add(new THREE.BoxGeometry(0.3, 0.02, len), M.yellow, cx + RAIL_GAUGE / 2 + 0.95 * PU, top + 0.01, cz, 0, 'Platform edge line');
         for (let z = cz - len / 2 + 4; z < cz + len / 2; z += 8) add(new THREE.CylinderGeometry(0.16, 0.16, 4.4), M.canopy, cx + RAIL_GAUGE / 2 + 4 * PU, top + 2.2, z, 0, `${name}: canopy column`);
         add(new THREE.BoxGeometry(3.6 * PU, 0.25, len * 0.7), M.canopy, cx + RAIL_GAUGE / 2 + 3 * PU, top + 4.5, cz, 0, `${name}: canopy`);
         if (typeof makeSignMesh === 'function') { const s = makeSignMesh(name.toUpperCase(), { bg: '#1e3a5f', fg: '#ffffff', width: 6.4, height: 1.0 }); s.position.set(cx + RAIL_GAUGE / 2 + 4 * PU, top + 3.4, cz + len * 0.36); s.rotation.y = Math.PI / 2; railGroup.add(s); }
+        if (typeof obstacleBox === 'function' && typeof worldObstacles !== 'undefined') {
+          const ob = obstacleBox(px, cz, 2 * PU, len / 2, extra || {});
+          railPlatformObstacles.push(ob);
+          worldObstacles.push(ob);
+        }
       };
       platform(R.platform.x, R.platform.z, R.platform.len, 'North Yard Station');
-      platform(R.laStop.x, R.laStop.z, R.laStop.len, 'Valley Station (LA line)');
       // Valley Station's ramp up from East Road, and its ticket machine
       {
         const I = railHomeStationInfo(true);
+        platform(R.laStop.x, R.laStop.z, R.laStop.len, 'Valley Station (LA line)', { door: I.entrance });
         const z0 = R.laStop.z + R.laStop.len / 2, rl = 12, g = gy(I.platformX, z0 + rl), rise = I.platformY - g;
         const ramp = add(new THREE.BoxGeometry(4 * PU, 0.3, Math.hypot(rl, rise)), M.concrete, I.platformX, (I.platformY + g) / 2 - 0.15, z0 + rl / 2, 0, 'Valley Station: ramp from East Road');
         ramp.rotation.x = Math.atan2(rise, rl);   // (up toward the platform, -z)
+        if (typeof obstacleBox === 'function' && typeof worldObstacles !== 'undefined') {
+          const rob = obstacleBox(I.platformX, z0 + rl / 2, 2 * PU, rl / 2, { door: I.entrance });
+          railPlatformObstacles.push(rob);
+          worldObstacles.push(rob);
+        }
         const tm = add(new THREE.BoxGeometry(1.1, 2.6, 0.8), std(0x1e3a5f, 0.5, 0.3), I.ticketMachine.x, I.platformY + 1.3, I.ticketMachine.z, I.ticketMachine.rotY, 'Ticket machine (LA line)');
         add(new THREE.BoxGeometry(0.7, 0.5, 0.05), std(0x93c5fd, 0.2, 0.1), I.ticketMachine.x - 0.42, I.platformY + 1.8, I.ticketMachine.z, Math.PI / 2, 'Ticket machine screen');
         tm.userData.ticketMachine = true;
@@ -209,6 +222,8 @@ function railRemove3D() {
       railCrossings = [];
       if (railTradeObstacle && typeof worldObstacles !== 'undefined') worldObstacles = worldObstacles.filter(o => o !== railTradeObstacle);
       railTradeObstacle = null;
+      if (railPlatformObstacles.length && typeof worldObstacles !== 'undefined') worldObstacles = worldObstacles.filter(o => !railPlatformObstacles.includes(o));
+      railPlatformObstacles = [];
       if (railGroup) { scene.remove(railGroup); railGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); railGroup = null; }
       railShown = false;
     }

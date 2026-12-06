@@ -482,7 +482,7 @@ async function laTripStart(reason = 'Off to LA') {
         scene.add(laTrip.walkRoot);
         laTakeOver({ key: 'la-home-station', name: 'Station', group: laTrip.walkRoot, w: 6, d: 60, camDist: 10, cutFlat: 4, floorY: st.platformY }, { x: st.entrance.x, z: st.entrance.z });
         const py = st.platformY;
-        if (st.ramp) await laWalk(st.ramp.map((p, i) => ({ x: p.x, z: p.z, y: i === st.ramp.length - 1 ? py : indoorTrip.pos.y + (py - indoorTrip.pos.y) * 0.5 })));
+        if (st.ramp) await laWalk(st.ramp.map((p, i) => ({ x: p.x, z: p.z, y: i === st.ramp.length - 1 ? py : getIslandGroundHeight(p.x, p.z) })));
         // The ticket machine
         laSetPhase('ticket');
         state.moodTitle = 'Buying a ticket';

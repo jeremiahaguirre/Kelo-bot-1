@@ -26,10 +26,19 @@ function laShopShell(W, opts) {
       const F = LA_CURB + 0.05;
       laBox(g, Wd, F, D, floor, 0, F / 2, -D / 2, { shadow: false });
       const inMat = opts.inner || M.white;
-      // side and back walls (outside colour outside, a lighter lining in)
-      [-1, 1].forEach(sd => { laBox(g, 0.3, H, D, wall, sd * (Wd / 2 - 0.15), H / 2, -D / 2); laBox(g, 0.02, H - 0.4, D - 0.4, inMat, sd * (Wd / 2 - 0.31), H / 2, -D / 2, { shadow: false }); });
+      // side and back walls (outside colour outside, a lighter lining in) + architectural base plinth & corner pilasters
+      const trimMat = opts.trim || M.concreteDark;
+      [-1, 1].forEach(sd => {
+        laBox(g, 0.3, H, D, wall, sd * (Wd / 2 - 0.15), H / 2, -D / 2);
+        laBox(g, 0.08, 0.55, D + 0.06, trimMat, sd * (Wd / 2 + 0.01), 0.275, -D / 2, { shadow: false });
+        laBox(g, 0.02, H - 0.4, D - 0.4, inMat, sd * (Wd / 2 - 0.31), H / 2, -D / 2, { shadow: false });
+      });
       laBox(g, Wd, H, 0.3, wall, 0, H / 2, -D + 0.15);
+      laBox(g, Wd + 0.06, 0.55, 0.08, trimMat, 0, 0.275, -D - 0.01, { shadow: false });
       laBox(g, Wd - 0.6, H - 0.4, 0.02, inMat, 0, H / 2, -D + 0.31, { shadow: false });
+      [[-1, 0], [1, 0], [-1, -D], [1, -D]].forEach(([sx, sz]) => {
+        laBox(g, 0.42, H, 0.42, trimMat, sx * (Wd / 2 - 0.14), H / 2, sz + (sz === 0 ? -0.14 : 0.14), { shadow: false });
+      });
       // the ceiling and the roof above it
       const roof = new THREE.Group();
       roof.userData.laKeep = true;
@@ -74,18 +83,38 @@ function laSignPlane(text, w, h, opts = {}) {
       return m;
     }
 
-// Shelves of small product boxes (instanced): along a run from (x0,z0) to (x1,z1) facing faceY
+// Shelves of realistic product displays (instanced body + accent/cap/label): along a run from (x0,z0) to (x1,z1)
 function laProducts(parent, x0, z0, x1, z1, y0, rows, colors, size = [0.3, 0.36, 0.22], step = 0.42) {
       const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.floor(len / step));
-      const geo = new THREE.BoxGeometry(...size);
-      // (one instanced mesh per shelf run, each item its own colour: one draw call, not one per colour)
+      const [sw, sh, sd] = size;
+      const geo = new THREE.BoxGeometry(sw, sh, sd);
+      const topGeo = new THREE.BoxGeometry(sw * 0.78, Math.max(0.04, sh * 0.16), sd * 0.78);
+      const faceGeo = new THREE.BoxGeometry(sw * 0.72, sh * 0.42, 0.02);
+      // (instanced per shelf run, each item its own colour + lid/label detail)
       const pts = [];
-      for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * (i + 0.5) / n, y0 + r * 0.62, z0 + (z1 - z0) * (i + 0.5) / n, colors[(i + r * 3) % colors.length]]);
-      const im = new THREE.InstancedMesh(geo, laProductMat(), pts.length), m4 = new THREE.Matrix4(), c = new THREE.Color();
-      pts.forEach(([x, y, z, col], i) => { m4.makeTranslation(x, y + size[1] / 2, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(col)); });
-      im.castShadow = false; im.receiveShadow = true;
-      im.userData.laKeep = true;
-      parent.add(im);
+      for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * (i + 0.5) / n, y0 + r * 0.62, z0 + (z1 - z0) * (i + 0.5) / n, colors[(i + r * 3) % colors.length], (i + r) % 3]);
+      const im = new THREE.InstancedMesh(geo, laProductMat(), pts.length);
+      const capMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.15 });
+      const topIm = new THREE.InstancedMesh(topGeo, capMat, pts.length);
+      const faceMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.4 });
+      const faceIm = new THREE.InstancedMesh(faceGeo, faceMat, pts.length);
+      const m4 = new THREE.Matrix4(), c = new THREE.Color(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), e = new THREE.Euler();
+      const yaw = Math.atan2(-(z1 - z0), x1 - x0);
+      pts.forEach(([x, y, z, col, v], i) => {
+        const sy = v === 0 ? 1.0 : (v === 1 ? 0.76 : 1.12);
+        const sx = v === 2 ? 0.82 : 1.0;
+        e.set(0, yaw + (v === 1 ? 0.08 : -0.05), 0);
+        q.setFromEuler(e);
+        s.set(sx, sy, 1);
+        m4.compose(new THREE.Vector3(x, y + (sh * sy) / 2, z), q, s);
+        im.setMatrixAt(i, m4);
+        im.setColorAt(i, c.set(col));
+        m4.compose(new THREE.Vector3(x, y + sh * sy + Math.max(0.02, sh * 0.08), z), q, new THREE.Vector3(sx, 1, 1));
+        topIm.setMatrixAt(i, m4);
+        m4.compose(new THREE.Vector3(x + Math.sin(yaw) * (sd * 0.5 + 0.01), y + sh * sy * 0.56, z + Math.cos(yaw) * (sd * 0.5 + 0.01)), q, new THREE.Vector3(sx, sy, 1));
+        faceIm.setMatrixAt(i, m4);
+      });
+      [im, topIm, faceIm].forEach(mesh => { mesh.castShadow = false; mesh.receiveShadow = true; mesh.userData.laKeep = true; parent.add(mesh); });
     }
 // The goods' shared material (white: each item's colour is its instance colour); made afresh for each LA build
 let laProductMatCache = null;
@@ -122,7 +151,11 @@ function laCounter(parent, x, z, w, d, ry, mat, top) {
       laBox(g, w + 0.1, 0.06, d + 0.1, top || M.white, 0, 1.03, 0);
       laBox(g, 0.36, 0.26, 0.3, M.dark, w / 2 - 0.4, 1.19, 0);
       const scr = laBox(g, 0.32, 0.22, 0.02, new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x38bdf8, emissiveIntensity: 0.5 }), w / 2 - 0.4, 1.45, 0.02, { rx: -0.3 });
-      laBox(g, 0.16, 0.1, 0.22, M.dark, w / 2 - 0.85, 1.11, 0.15, { shadow: false });
+      laBox(g, 0.38, 0.08, 0.36, M.dark, w / 2 - 0.85, 1.12, 0.15, { shadow: false });
+      const posScr = new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x38bdf8, emissiveIntensity: 0.9, roughness: 0.2 });
+      laBox(g, 0.36, 0.26, 0.04, posScr, w / 2 - 0.85, 1.32, 0.08, { rx: -0.3, shadow: false });
+      laBox(g, 0.14, 0.12, 0.18, M.steel, w / 2 - 1.35, 1.12, 0.25, { shadow: false });
+      laBox(g, 0.1, 0.02, 0.1, posScr, w / 2 - 1.35, 1.19, 0.25, { shadow: false });
       parent.add(g);
       return g;
     }
@@ -198,6 +231,134 @@ function laPolSconce(W, parent, x, y, z, ry = 0, opts = {}) {
       return g;
     }
 
+// Realistic recessed architectural doorway with jambs, lintel, threshold, transom, kickplate, handle, and animated leaf(s)
+function laPolDoor(W, parent, x, y, z, ry = 0, opts = {}) {
+      const M = laMaterials();
+      const w = opts.w || 2.4, h = opts.h || 3.0, d = opts.d || 0.34;
+      const isDouble = opts.double !== undefined ? opts.double : w >= 1.8;
+      const isSlide = !!opts.slide;
+      const frameMat = opts.frameMat || M.steel;
+      const kickMat = opts.kickMat || frameMat;
+      const handleMat = opts.handleMat || new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.25, metalness: 0.85 });
+      const glassMat = opts.glassMat || M.glass;
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.y = ry;
+      // outer jambs, header, threshold
+      const jt = 0.1;
+      laBox(g, jt, h, d, frameMat, -w / 2 + jt / 2, h / 2, 0, { shadow: false });
+      laBox(g, jt, h, d, frameMat, w / 2 - jt / 2, h / 2, 0, { shadow: false });
+      laBox(g, w, jt, d + 0.04, frameMat, 0, h - jt / 2, 0, { shadow: false });
+      laBox(g, w + 0.06, 0.04, d + 0.08, M.steel, 0, 0.02, 0, { shadow: false });
+      const doorH = opts.transom === false ? h - jt : h * 0.82;
+      if (opts.transom !== false) {
+        laBox(g, w - jt * 2, 0.07, d * 0.7, frameMat, 0, doorH + 0.035, 0, { shadow: false });
+        const trH = h - jt - (doorH + 0.07);
+        if (trH > 0.08) {
+          const tr = new THREE.Mesh(new THREE.PlaneGeometry(w - jt * 2, trH), glassMat);
+          tr.position.set(0, doorH + 0.07 + trH / 2, 0);
+          tr.userData.laKeep = true;
+          g.add(tr);
+        }
+      }
+      const innerW = w - jt * 2;
+      const leafW = isDouble ? innerW / 2 - 0.015 : innerW - 0.02;
+      const leafThickness = 0.06;
+      const buildLeaf = (side) => {
+        const pivot = new THREE.Group();
+        pivot.userData.laKeep = true;
+        const hingeX = isDouble ? side * (innerW / 2) : -innerW / 2;
+        pivot.position.set(hingeX, 0, 0);
+        const dir = isDouble ? -side : 1; // leaf extends from hinge toward center
+        const cx = dir * (leafW / 2);
+        // stiles & rails
+        const stile = 0.08;
+        laBox(pivot, stile, doorH, leafThickness, frameMat, dir * stile / 2, doorH / 2, 0, { shadow: false });
+        laBox(pivot, stile, doorH, leafThickness, frameMat, dir * (leafW - stile / 2), doorH / 2, 0, { shadow: false });
+        laBox(pivot, leafW, stile, leafThickness, frameMat, cx, doorH - stile / 2, 0, { shadow: false });
+        laBox(pivot, leafW, 0.24, leafThickness + 0.01, kickMat, cx, 0.12, 0, { shadow: false });
+        if (opts.wood) {
+          const woodPanel = opts.woodMat || new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.7 });
+          laBox(pivot, leafW - stile * 2, doorH - 0.24 - stile, leafThickness * 0.7, woodPanel, cx, (doorH + 0.24 - stile) / 2, 0, { shadow: false });
+        } else {
+          const pane = new THREE.Mesh(new THREE.PlaneGeometry(leafW - stile * 2, doorH - 0.24 - stile), glassMat);
+          pane.position.set(cx, (doorH + 0.24 - stile) / 2, 0);
+          pane.userData.laKeep = true;
+          pivot.add(pane);
+        }
+        // push/pull handle on both sides
+        const hx = dir * (leafW - stile - 0.08);
+        [-1, 1].forEach(hz => {
+          laBox(pivot, 0.04, 0.48, 0.04, handleMat, hx, 1.15, hz * (leafThickness / 2 + 0.05), { shadow: false });
+          laBox(pivot, 0.03, 0.03, 0.05, handleMat, hx, 1.35, hz * (leafThickness / 2 + 0.025), { shadow: false });
+          laBox(pivot, 0.03, 0.03, 0.05, handleMat, hx, 0.95, hz * (leafThickness / 2 + 0.025), { shadow: false });
+        });
+        g.add(pivot);
+        return { pivot, side, hingeX };
+      };
+      const leaves = isDouble ? [buildLeaf(-1), buildLeaf(1)] : [buildLeaf(1)];
+      parent.add(g);
+      let curOpen = 0;
+      const setOpen = (t) => {
+        curOpen = Math.max(0, Math.min(1, t));
+        leaves.forEach(L => {
+          if (isSlide) {
+            L.pivot.position.x = L.hingeX + (isDouble ? L.side * leafW * 0.85 * curOpen : -leafW * 0.85 * curOpen);
+          } else {
+            // swing inward (-z) so Kelo never clips the door leaf
+            const ang = (isDouble ? -L.side : 1) * (Math.PI * 0.46) * curOpen;
+            L.pivot.rotation.y = ang;
+          }
+        });
+      };
+      return { group: g, leaves, setOpen, getOpen: () => curOpen };
+    }
+
+// Realistic recessed architectural window with sill, frame, mullions, reflective glass & night-lit interior glow
+function laPolWindow(W, parent, x, y, z, ry = 0, w = 2.6, h = 2.0, opts = {}) {
+      const M = laMaterials();
+      const frameMat = opts.frameMat || M.steel;
+      const sillMat = opts.sillMat || M.concreteDark;
+      const glassMat = opts.glassMat || M.glass;
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.y = ry;
+      const ft = 0.09, fd = opts.depth || 0.2;
+      // outer frame & projecting sill
+      laBox(g, w + 0.18, 0.1, fd + 0.14, sillMat, 0, -h / 2 - 0.03, 0.04, { shadow: false });
+      laBox(g, w + 0.12, 0.1, fd + 0.06, sillMat, 0, h / 2 + 0.04, 0.02, { shadow: false });
+      laBox(g, ft, h, fd, frameMat, -w / 2 + ft / 2, 0, 0, { shadow: false });
+      laBox(g, ft, h, fd, frameMat, w / 2 - ft / 2, 0, 0, { shadow: false });
+      laBox(g, w, ft, fd, frameMat, 0, h / 2 - ft / 2, 0, { shadow: false });
+      laBox(g, w, ft, fd, frameMat, 0, -h / 2 + ft / 2, 0, { shadow: false });
+      // mullions
+      const cols = opts.cols !== undefined ? opts.cols : (w >= 2.4 ? 2 : 1);
+      for (let i = 1; i < cols; i++) laBox(g, 0.06, h - ft * 2, fd * 0.6, frameMat, -w / 2 + (w * i) / cols, 0, 0.01, { shadow: false });
+      if (h >= 1.8 && opts.transom !== false) laBox(g, w - ft * 2, 0.06, fd * 0.6, frameMat, 0, h * 0.2, 0.01, { shadow: false });
+      // recessed interior glow + reflective outer glass
+      if (opts.litMat) laBox(g, w - ft * 2, h - ft * 2, 0.04, opts.litMat, 0, 0, -0.04, { shadow: false });
+      const gl = new THREE.Mesh(new THREE.PlaneGeometry(w - ft * 2, h - ft * 2), glassMat);
+      gl.position.set(0, 0, 0.02);
+      gl.userData.laKeep = true;
+      g.add(gl);
+      parent.add(g);
+      return g;
+    }
+
+async function laAnimateDoor(shop, target, ms = 380) {
+      const ctrl = shop && shop.doorCtrl;
+      if (!ctrl) return;
+      const start = ctrl.getOpen(), t0 = performance.now();
+      if (Math.abs(target - start) < 0.02) { ctrl.setOpen(target); return; }
+      while (true) {
+        const u = Math.min(1, (performance.now() - t0) / ms);
+        const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+        ctrl.setOpen(start + (target - start) * ease);
+        if (u >= 1) break;
+        await laWait(16);
+      }
+    }
+
 // --- Buying -------------------------------------------------------------------------------------------
 // What he might buy here: affordable, not already his (wearables and things), and not more than one
 // of each kind of vehicle he's allowed
@@ -219,8 +380,11 @@ async function laShopVisit(shopId, wantId = null) {
       const S = (x, z, y) => { const p = laShopToLocal(shop, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
       laShowRoomOf(shop, true);
       state.moodTitle = `In ${shop.name}`;
-      // in through the door
-      await laWalkLocal([S(shop.door.x, shop.door.z + 1.2, LA_CURB), S(shop.entryIn.x, shop.entryIn.z)]);
+      // in through the door (open real door leaf if present, then close behind him)
+      await laWalkLocal([S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
+      await laAnimateDoor(shop, 1, 340);
+      await laWalkLocal([S(shop.entryIn.x, shop.entryIn.z)]);
+      laAnimateDoor(shop, 0, 380);
       // look at a display or two
       const picks = laShopChoices(shop);
       let item = wantId ? shop.catalog.find(c => c.id === wantId && walletCanAfford(c.price)) : null;
@@ -257,8 +421,13 @@ async function laShopVisit(shopId, wantId = null) {
         back = c.via ? c.via : laAisleWay(shop, c);
         await laWalkLocal([...back.map(v => S(v.x, v.z)), S(c.x, c.z)]);
         laFace(laShopYaw(shop, c.faceY));
-        await laWait(800);
+        const posLocal = laShopToLocal(shop, c.x, c.z + (c.faceY === 0 ? 1.1 : -1.1));
+        const posTarget = new THREE.Vector3(posLocal.x + LA_ORIGIN.x, LA_CURB + 1.15, posLocal.z + LA_ORIGIN.z);
+        if (typeof setKeloReach === 'function') setKeloReach(() => ({ l: null, r: posTarget }));
+        await laWait(650);
+        if (typeof clearKeloReach === 'function') clearKeloReach();
         if (walletSpend(item.price, `${item.name} (${shop.name})`, 'la-shop')) {
+          if (typeof playSfx === 'function') try { playSfx('coin'); } catch (e) {}
           bought = { id: item.id, name: item.name, kind: item.kind, price: item.price, shop: shop.name, at: Date.now(), wear: item.wear || null, category: item.category || null };
           const L = laState();
           if (item.kind === 'food') laEatTreat(item);
@@ -277,7 +446,10 @@ async function laShopVisit(shopId, wantId = null) {
       // out again, his purchase in his hands (into his bag at the door), back along the aisle
       const hereL = laShopToLocalInv(shop, laHere());
       const out = back.length ? back.filter(v => !v.start).reverse() : [{ x: shop.entryIn.x, z: hereL.z }];
-      await laWalkLocal([...out.map(v => S(v.x, v.z)), S(shop.entryIn.x, shop.entryIn.z), S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
+      await laWalkLocal([...out.map(v => S(v.x, v.z)), S(shop.entryIn.x, shop.entryIn.z)]);
+      await laAnimateDoor(shop, 1, 320);
+      await laWalkLocal([S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
+      laAnimateDoor(shop, 0, 380);
       laShowRoomOf(shop, false);
       if (bought && bought.kind !== 'food' && typeof setCarriedObject === 'function' && carriedObject) setCarriedObject(null, 0, { stow: true });
       if (typeof renderAllUI === 'function') renderAllUI();
@@ -315,11 +487,53 @@ function laShowRoomOf(shop, inside) {
 function laItemModel(item) {
       let m = null;
       try { if (typeof buildItemModel3D === 'function') m = buildItemModel3D(item.model || item.name, { label: false }); } catch (e) { m = null; }
-      if (!m) {
-        m = new THREE.Group();
-        const box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.24), new THREE.MeshStandardMaterial({ color: item.color || 0xd97706, roughness: 0.6 }));
-        box.castShadow = true;
-        m.add(box);
+      if (m) return m;
+      m = new THREE.Group();
+      const label = ((item.model || '') + ' ' + (item.name || '')).toLowerCase();
+      const col = (item.wear && item.wear.color) || item.color || 0xd97706;
+      const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.35, metalness: 0.3 });
+      const light = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+      const gold = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.25, metalness: 0.8 });
+      if (/shirt|jacket|hoodie|tee|sweater|dress|coat|apparel/.test(label) || item.category === 'clothing') {
+        // shopping bag + folded garment with collar
+        const bag = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.3, 0.16), light); bag.castShadow = true; m.add(bag);
+        const fold = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.18), mat); fold.position.y = 0.14; m.add(fold);
+        [-0.08, 0.08].forEach(hx => { const h = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 12, Math.PI), dark); h.position.set(hx, 0.15, 0); m.add(h); });
+      } else if (/glass|shade|sunglass|hat|cap|beanie/.test(label) || item.kind === 'wear') {
+        if (/glass|shade/.test(label)) {
+          [-0.08, 0.08].forEach(lx => { const lens = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.03), dark); lens.position.set(lx, 0.04, 0.05); m.add(lens); });
+          const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.02, 0.03), gold); bridge.position.set(0, 0.07, 0.05); m.add(bridge);
+        } else {
+          const crown = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat); m.add(crown);
+          const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 14), mat); brim.position.y = 0.01; m.add(brim);
+        }
+      } else if (/laptop|phone|tablet|headphone|camera|speaker|byte|tech/.test(label)) {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.24), dark); body.castShadow = true; m.add(body);
+        const scr = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.02), new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x38bdf8, emissiveIntensity: 0.8 }));
+        scr.position.set(0, 0.11, -0.1); scr.rotation.x = -0.2; m.add(scr);
+      } else if (/coffee|cup|tea|latte|drink|smoothie|cone|ice|gelato|snack|churro/.test(label) || item.kind === 'food') {
+        if (/cone|ice|gelato/.test(label)) {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 10), new THREE.MeshStandardMaterial({ color: 0xd9a05b, roughness: 0.8 }));
+          cone.rotation.x = Math.PI; cone.position.y = 0.04; m.add(cone);
+          const scoop = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), mat); scoop.position.y = 0.16; m.add(scoop);
+        } else {
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.055, 0.2, 12), light); cup.position.y = 0.1; m.add(cup);
+          const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.064, 0.08, 12), mat); sleeve.position.y = 0.09; m.add(sleeve);
+          const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.03, 12), dark); lid.position.y = 0.21; m.add(lid);
+        }
+      } else if (/surf|board|skate|wax/.test(label)) {
+        const board = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.42, 4, 10), mat);
+        board.scale.z = 0.22; board.rotation.z = 0.15; board.castShadow = true; m.add(board);
+      } else if (/trophy|star|award|lamp|vase|souvenir/.test(label)) {
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.08, 12), dark); base.position.y = 0.04; m.add(base);
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.14, 10), gold); stem.position.y = 0.14; m.add(stem);
+        const top = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), gold); top.position.y = 0.26; m.add(top);
+      } else {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.22), mat);
+        box.castShadow = true; m.add(box);
+        const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.05, 0.23), gold);
+        ribbon.position.y = 0.02; m.add(ribbon);
       }
       return m;
     }

@@ -136,8 +136,8 @@ function laBuildSunsetThreads(W, lot) {
         if (b.kind === 'win') { laBox(front, b.w, laM(0.1), laM(0.1), gold, b.c, laM(0.5), laM(0.05)); laBox(front, b.w, laM(0.06), laM(0.08), gold, b.c, laM(2.9), laM(0.03)); }
       });
       wing.forEach(b => [b.c - b.w / 2 - laM(0.3), b.c + b.w / 2 + laM(0.3)].forEach(x => { if (Math.abs(x) > Wd / 2 - laM(0.3) || Math.abs(x) < HW / 2) return; laBox(front, laM(0.5), GF, laM(0.25), maroonDark, x, GF / 2, laM(0.1)); laBox(front, laM(0.62), laM(0.2), laM(0.3), gold, x, GF, laM(0.12)); }));
-      // the glazed gold double door (leaves open inward)
-      [-1, 1].forEach(sd => laBox(front, laM(0.05), laM(2.6), laM(1.1), M.glass, sd * laM(1.15), laM(1.3), -laM(0.65), { shadow: false }));
+      // the glazed gold double door (real hinged leaves with transom, kickplate & brass handles)
+      const doorCtrl = laPolDoor(W, front, 0, 0, -laM(0.22), 0, { w: laM(2.38), h: laM(2.78), double: true, frameMat: gold, kickMat: gold, glassMat: M.glass, transom: false });
       // wings: a plain cream awning with a scalloped valance over their windows, a simple frieze band, cornice, parapet
       [-1, 1].forEach(sd => {
         const x0 = HW / 2 + laM(0.4), x1 = Wd / 2 - laM(0.4), w = x1 - x0, cx = sd * (x0 + x1) / 2;
@@ -202,7 +202,7 @@ function laBuildSunsetThreads(W, lot) {
       const st = laSignPlane('STOCK', laM(1.6), laM(0.4), { bg: '#4a1220', fg: '#c9a14a' }); st.position.set(-Wd / 2 + laM(7), laM(2.6), -D + laM(4.6)); inner.add(st);
       laMergeStatic(g);
       return {
-        id: 'sunsetThreads', name: 'Sunset Threads', g, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
+        id: 'sunsetThreads', name: 'Sunset Threads', g, doorCtrl, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
         counter: { x: -laM(4.2), z: -laM(14.4), faceY: Math.PI, via: [{ x: 0, z: cross }, { x: -laM(4.2), z: cross }] },
         browse: [
           laAisleSpot(-laM(6.5), -laM(11.6), Math.PI, { x: -laM(6.5), y: laM(1.2), z: -laM(13.0) }, ['st-fedora', 'st-scarf'], cross),
@@ -251,8 +251,8 @@ function laBuildBrightByte(W, lot) {
       // composite panel joints on the ground-floor piers and the end walls
       [-Wd / 2 + laM(0.7), Wd / 2 - laM(0.7)].forEach(x => laBox(front, laM(1.4), GF, laM(0.06), panel, x, GF / 2, laM(0.02)));
       bays.forEach(b => [b.c - b.w / 2, b.c + b.w / 2].forEach(x => laBox(front, laM(0.12), laM(4.0), laM(0.14), alu, x, laM(2.0), laM(0.03))));
-      // the glass double door (leaves slid aside) and the plain service door
-      [-1, 1].forEach(sd => laBox(front, laM(0.8), laM(2.6), laM(0.04), M.glass, sd * laM(1.9), laM(1.3), -laM(0.32), { shadow: false }));
+      // the glass double door (real sliding leaves) and the plain service door
+      const doorCtrl = laPolDoor(W, front, 0, 0, -laM(0.18), 0, { w: laM(2.6), h: laM(2.7), double: true, slide: true, frameMat: alu, glassMat: glassDark, transom: false });
       laBox(front, laM(1.0), laM(2.15), laM(0.06), steel, svcX, laM(1.08), -laM(0.05));
       // the blue neon sign, sconces and the slim canopy with pendant down-lights + upper night glow
       const neon = laPolSignNight(W, 'BRIGHT BYTE', laM(18), laM(2.2), { bg: null, fg: '#38bdf8', on: 2.3, day: 0.45, family: 'Arial Black, Arial, sans-serif' });
@@ -284,7 +284,7 @@ function laBuildBrightByte(W, lot) {
       const ss = laSignPlane('STOCK STORAGE · SECURED', laM(4), laM(0.4), { bg: '#111827', fg: '#e5e7eb' }); ss.position.set(0, laM(2.7), -D + laM(4.5)); inner.add(ss);
       laMergeStatic(g);
       return {
-        id: 'brightByte', name: 'Bright Byte', g, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
+        id: 'brightByte', name: 'Bright Byte', g, doorCtrl, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
         counter: { x: laM(5.5), z: -laM(13.4), faceY: Math.PI, via: [{ x: 0, z: cross }, { x: laM(5.5), z: cross }] },
         browse: [
           { x: -laM(2.2), z: -laM(4.6), faceY: -Math.PI / 2, via: [{ x: 0, z: -laM(4.6) }], reach: { x: -laM(4.2), y: laM(0.95), z: -laM(4.6) }, items: ['bb-drone', 'bb-handheld'] },
@@ -350,7 +350,8 @@ function laBuildCasaLuz(W, lot) {
       [-1, 1].forEach(sd => laBox(front, laM(0.25), H, laM(0.4), stucco, sd * HW / 2, H / 2, hz - laM(0.2)));
       laArchHead(front, 0, laM(2.4), laM(0.95), terra, null);
       const dr = new THREE.Mesh(new THREE.CircleGeometry(laM(0.95), 24, 0, Math.PI), wood); dr.position.set(0, laM(2.4), laM(0.01)); front.add(dr);
-      [-1, 1].forEach(sd => { laBox(front, laM(0.48), laM(2.35), laM(0.05), wood, sd * laM(0.71), laM(1.18), -laM(0.6)); laCyl(front, laM(0.13), laM(0.13), laM(2.4), stucco, sd * laM(1.25), laM(1.2), laM(0.22), 12); laBox(front, laM(0.34), laM(0.14), laM(0.34), stucco, sd * laM(1.25), laM(2.45), laM(0.22)); });
+      const doorCtrl = laPolDoor(W, front, 0, 0, -laM(0.18), 0, { w: laM(1.88), h: laM(2.4), double: true, wood: true, woodMat: wood, frameMat: iron, transom: false });
+      [-1, 1].forEach(sd => { laCyl(front, laM(0.13), laM(0.13), laM(2.4), stucco, sd * laM(1.25), laM(1.2), laM(0.22), 12); laBox(front, laM(0.34), laM(0.14), laM(0.34), stucco, sd * laM(1.25), laM(2.45), laM(0.22)); });
       const sgn = laPolSignNight(W, 'CASA LUZ', laM(5.4), laM(1.3), { bg: '#f6efe2', fg: '#b5562e', family: 'Georgia, serif', on: 1.1, day: 0.08 }); sgn.position.set(0, laM(4.65), hz + laM(0.02)); front.add(sgn);
       const sub = laSignPlane('HOME & DECOR', laM(3.6), laM(0.55), { bg: '#f6efe2', fg: '#7a4a26', family: 'Georgia, serif' }); sub.position.set(0, laM(3.95), hz + laM(0.02)); front.add(sub);
       const signArc = new THREE.Mesh(new THREE.RingGeometry(laM(3.0), laM(3.2), 32, 1, 0.12, Math.PI - 0.24), new THREE.MeshStandardMaterial({ color: 0x2f4f7f, roughness: 0.5 })); signArc.position.set(0, laM(3.0), hz + laM(0.03)); front.add(signArc);
@@ -399,7 +400,7 @@ function laBuildCasaLuz(W, lot) {
       const rs = laSignPlane('REAR STORAGE · LOADING', laM(4), laM(0.4), { bg: '#7a4a26', fg: '#f6efe2' }); rs.position.set(-laM(10), laM(2.6), -D + laM(4.1)); inner.add(rs);
       laMergeStatic(g);
       return {
-        id: 'casaLuz', name: 'Casa Luz', g, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
+        id: 'casaLuz', name: 'Casa Luz', g, doorCtrl, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
         counter: { x: laM(9), z: -laM(15.0), faceY: Math.PI, via: [{ x: 0, z: cross }, { x: laM(9), z: cross }] },
         browse: [
           { x: -laM(2.0), z: -laM(7.0), faceY: -Math.PI / 2, via: [{ x: 0, z: -laM(7.0) }], reach: { x: -laM(4.4), y: laM(0.95), z: -laM(7.0) }, items: ['cl-vase', 'cl-lantern', 'cl-planter'] },
@@ -441,8 +442,8 @@ function laBuildStarLane(W, lot) {
       const pil = x => { laBox(front, laM(0.9), FH - laM(0.4), laM(0.25), navy, x, (FH - laM(0.4)) / 2, laM(0.1)); for (let k = 0; k < 7; k++) { const m = new THREE.Mesh(star(laM(0.14)), starW); m.position.set(x, laM(0.5 + k * 0.82), laM(0.24)); front.add(m); } };
       wing.forEach(b => [b.c - b.w / 2 - laM(0.45), b.c + b.w / 2 + laM(0.45)].forEach(x => { if (Math.abs(x) > Wd / 2 - laM(0.3) || Math.abs(x) < HW / 2 + laM(0.5)) return; pil(x); }));
       [-1, 1].forEach(sd => { pil(sd * (HW / 2 + laM(0.45))); pil(sd * laM(3.25)); });
-      // the folding glass doors folded back either side of the entry
-      [-1, 1].forEach(sd => { for (let k = 0; k < 4; k++) laBox(front, laM(0.7), laM(3.0), laM(0.04), M.glass, sd * (laM(2.4) - k * laM(0.18)), laM(1.5), -laM(0.4 + k * 0.1), { shadow: false }); });
+      // real sliding glass double doors at the entry
+      const doorCtrl = laPolDoor(W, front, 0, 0, -laM(0.2), 0, { w: laM(5.4), h: laM(3.15), double: true, slide: true, frameMat: navy, glassMat: M.glass, transom: false });
       // wings: scattered stars on the lilac above the windows, a navy coping
       for (let i = 0; i < 60; i++) { const x = (i % 2 ? 1 : -1) * (HW / 2 + laM(1.2) + ((i * 0.6180339) % 1) * (Wd / 2 - HW / 2 - laM(2))), y = laM(4.1 + ((i * 37) % 7) * 0.32); const m = new THREE.Mesh(star(laM(0.16 + (i % 3) * 0.06)), i % 3 ? starG : starW); m.position.set(x, y, laM(0.03)); front.add(m); }
       laBox(front, Wd + laM(0.2), laM(0.45), laM(0.4), navy, 0, FH, 0);
@@ -490,7 +491,7 @@ function laBuildStarLane(W, lot) {
       const sr = laSignPlane('STOCK · STAFF', laM(3), laM(0.4), { bg: '#23306b', fg: '#ffffff' }); sr.position.set(laM(12), laM(2.6), -D + laM(4.1)); inner.add(sr);
       laMergeStatic(g);
       return {
-        id: 'starLane', name: 'Star Lane Souvenirs', g, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
+        id: 'starLane', name: 'Star Lane Souvenirs', g, doorCtrl, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
         counter: { x: 0, z: rear + laM(1.2), faceY: Math.PI },
         browse: [
           { x: -laM(3.4), z: -laM(8.0), faceY: -Math.PI / 2, via: [{ x: 0, z: cross }, { x: -laM(3.4), z: cross }], reach: { x: -laM(4.6), y: laM(1.2), z: -laM(8.0) }, items: ['sl-globe', 'sl-magnet', 'sl-mug'] },

@@ -527,6 +527,7 @@ function laBuildAmusements(W) {
       const aw = sh.Wd;
       const front = new THREE.Group();
       laFrontWall(front, aw, H, [{ x0: -6, x1: 6, y0: 0, y1: 5.2 }, { x0: -18, x1: -9, y0: 1.1, y1: 4.8, glass: true }, { x0: 9, x1: 18, y0: 1.1, y1: 4.8, glass: true }], wall);
+      laPolDoor(W, front, 0, 0, -0.15, 0, { w: 5.6, h: 4.8, double: true, slide: true, frameMat: M.steel });
       const neon = laPolSignNight(W, 'ARCADE', 11, 2.2, { bg: null, fg: '#f472b6', on: 2.6, day: 0.6, family: 'Arial Black, Arial, sans-serif' }); neon.position.set(0, 6.8, 0.12); front.add(neon);
       const arcTrim = laPolNightMat(W, { color: 0x22d3ee, emissive: 0x22d3ee, on: 2.2, day: 0.4 });
       laBox(front, aw - 2, 0.12, 0.12, arcTrim, 0, 5.45, 0.12, { shadow: false });
@@ -679,6 +680,7 @@ function laBeachSurf(W, fx, z, Wd, D) {
       const sh = laShopShell(W, { id: 'pacificSurf', name: 'Pacific Surf Co.', Wd, D, H, x: fx, z, ry: -Math.PI / 2, wall: wood, inner: new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.9 }), floor: new THREE.MeshStandardMaterial({ color: 0xa57d55, roughness: 0.8 }) });
       const g = sh.g, f = new THREE.Group();
       laFrontWall(f, Wd, H, [{ x0: -9.5, x1: -4.0, y0: 1.2, y1: 5.0, glass: true }, { x0: -1.8, x1: 1.8, y0: 0, y1: 4.8 }, { x0: 4.0, x1: 9.5, y0: 1.2, y1: 5.0, glass: true }], wood);
+      const doorCtrl = laPolDoor(W, f, 0, 0, -0.15, 0, { w: 3.5, h: 4.5, double: true, wood: true, woodMat: wood, frameMat: M.steel });
       for (let x = -Wd / 2 + 0.4; x < Wd / 2; x += 0.85) laBox(f, 0.06, H, 0.06, new THREE.MeshStandardMaterial({ color: 0x6b5d4f }), x, H / 2, 0.03, { shadow: false });
       const sign = laPolSignNight(W, 'PACIFIC SURF CO.', 9.6, 1.4, { bg: '#b8683a', fg: '#fff7ed', on: 1.3, day: 0.1, family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, 7.0, 0.08); f.add(sign);
       [-2.6, 2.6].forEach(sx => laPolSconce(W, f, sx, 3.8, 0.05));
@@ -697,7 +699,7 @@ function laBeachSurf(W, fx, z, Wd, D) {
       laCounter(inner, 2.5, -20.0, 6.5, 1.06, 0, new THREE.MeshStandardMaterial({ color: 0xc8a27a, roughness: 0.7 }), M.white);
       laBox(inner, Wd - 1.5, 4.5, 0.2, wood, 0, 2.25, -23.0);
       laMergeStatic(g);
-      return { id: 'pacificSurf', name: 'Pacific Surf Co.', g, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: -3.2 }, crossZ: -8.5, counter: { x: 2.5, z: -18.2, faceY: Math.PI, via: [{ x: 5.2, z: -8.5 }, { x: 5.2, z: -18.2 }] },
+      return { id: 'pacificSurf', name: 'Pacific Surf Co.', g, doorCtrl, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: -3.2 }, crossZ: -8.5, counter: { x: 2.5, z: -18.2, faceY: Math.PI, via: [{ x: 5.2, z: -8.5 }, { x: 5.2, z: -18.2 }] },
         browse: [
           { x: 0, z: -10.0, faceY: Math.PI, via: [{ x: 0, z: -8.5 }], reach: { x: 0, y: 1.8, z: -12.2 }, items: ['ps-board', 'ps-boogie'] },
           { x: -7.5, z: -11.5, faceY: -Math.PI / 2, via: [{ x: -5.2, z: -8.5 }, { x: -5.2, z: -11.5 }], reach: { x: -9.5, y: 1.8, z: -11.5 }, items: ['ps-tee', 'ps-wax'] }

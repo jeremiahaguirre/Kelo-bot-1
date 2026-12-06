@@ -493,21 +493,44 @@ function laBuildMassings(W) {
         const mat = new THREE.MeshStandardMaterial({ color: lot.c, roughness: 0.78, metalness: lot.h > 30 ? 0.3 : 0.05 });
         const bw = L.w - 1, bd = L.d - 1;
         laBox(g, bw, lot.h, bd, mat, L.cx, lot.h / 2, L.cz);
-        // cornice + rooftop HVAC
+        // architectural base plinth, cornice + rooftop HVAC
+        laBox(g, bw + 0.35, 0.65, bd + 0.35, M.concreteDark, L.cx, 0.325, L.cz, { shadow: false });
         laBox(g, bw + 0.5, 0.32, bd + 0.5, M.concreteDark, L.cx, lot.h + 0.16, L.cz);
         laPolRooftopUnits(g, bw, bd, lot.h + 0.32, { cx: L.cx, cz: L.cz, count: Math.max(1, Math.floor(Math.max(bw, bd) / 16)) });
         if (lot.h > 30) {
-          // a glass band every floor on the towers
+          // a glass band every floor on the towers + night glow + mullions + ground lobby door
           const glass = laMaterials().glass;
-          for (let y = 4; y < lot.h - 1; y += 3.4) laBox(g, L.w - 0.9, 1.6, L.d - 0.9, glass, L.cx, y, L.cz, { shadow: false });
+          for (let y = 4.6; y < lot.h - 1; y += 3.4) {
+            laBox(g, L.w - 0.96, 1.45, L.d - 0.96, litWin, L.cx, y, L.cz, { shadow: false });
+            laBox(g, L.w - 0.88, 1.6, L.d - 0.88, glass, L.cx, y, L.cz, { shadow: false });
+          }
+          const nx = Math.max(2, Math.floor(bw / 5.5)), nz = Math.max(2, Math.floor(bd / 5.5));
+          for (let i = 1; i < nx; i++) {
+            const mx = L.cx - bw / 2 + (bw * i) / nx;
+            [-1, 1].forEach(sd => laBox(g, 0.16, lot.h - 3.6, 0.14, M.steel, mx, (lot.h + 3.6) / 2, L.cz + sd * (bd / 2 + 0.06), { shadow: false }));
+          }
+          for (let i = 1; i < nz; i++) {
+            const mz = L.cz - bd / 2 + (bd * i) / nz;
+            [-1, 1].forEach(sd => laBox(g, 0.14, lot.h - 3.6, 0.16, M.steel, L.cx + sd * (bw / 2 + 0.06), (lot.h + 3.6) / 2, mz, { shadow: false }));
+          }
+          laPolDoor(W, g, L.x0 + 0.42, 0, L.cz, -Math.PI / 2, { w: 3.0, h: 3.2, double: true, slide: true, frameMat: M.steel });
+          laBox(g, 2.0, 0.16, 4.4, M.steel, L.x0 - 0.35, 3.45, L.cz, { shadow: false });
         } else {
-          // low-rise storefront windows and awning facing the street
-          const frontZ = L.z0 + 0.5;
-          const bays = Math.max(2, Math.floor((bd - 4) / 6));
+          // real recessed storefront windows, upper-story windows, and framed double door facing the street
+          const bays = Math.max(3, Math.floor((bd - 4) / 5.5));
+          const midBay = Math.floor(bays / 2);
           for (let i = 0; i < bays; i++) {
             const bz = L.z0 + 3 + i * ((bd - 6) / Math.max(1, bays - 1));
-            laBox(g, 0.12, 2.4, 3.6, litWin, L.x0 + 0.48, 2.0, bz, { shadow: false });
-            laBox(g, 0.16, 0.16, 3.8, M.steel, L.x0 + 0.48, 0.75, bz);
+            if (i === midBay) {
+              laPolDoor(W, g, L.x0 + 0.44, 0, bz, -Math.PI / 2, { w: 2.4, h: 2.9, double: true, frameMat: M.steel });
+            } else {
+              laPolWindow(W, g, L.x0 + 0.46, 2.0, bz, -Math.PI / 2, 3.4, 2.3, { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
+            }
+            if (lot.h >= 8) {
+              for (let fy = 5.4; fy < lot.h - 1.5; fy += 3.4) {
+                laPolWindow(W, g, L.x0 + 0.46, fy, bz, -Math.PI / 2, 2.8, 1.8, { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
+              }
+            }
           }
           laBox(g, 1.6, 0.12, bd - 2, M.canopy, L.x0 - 0.25, 3.5, L.cz, { rz: 0.25 });
         }

@@ -42,9 +42,33 @@ function showBenchWorkpiece(creation) {
       clearBenchWorkpiece();
       if (typeof buildCreationGroup !== 'function' || !scene) return;
       benchWorkpiece = buildCreationGroup(creation);
-      const bx = WELD_TABLE_TOP.x, bz = WELD_TABLE_TOP.z - 0.3;
-      benchWorkpiece.position.set(bx, getAnalyticalGroundHeight(bx, bz) + 0.92, bz);
-      benchWorkpiece.scale.setScalar(0.02);
+      const useIndoor = typeof wsGroup !== 'undefined' && wsGroup && typeof WORKSHOP_STATIONS !== 'undefined' && WORKSHOP_STATIONS.weld;
+      if (useIndoor) {
+        const st = WORKSHOP_STATIONS.weld;
+        const wx = wsGroup.position.x + st.local.x;
+        const wz = wsGroup.position.z + st.local.z - 0.15;
+        const wy = wsGroup.position.y + 0.95;
+        benchWorkpiece.position.set(wx, wy, wz);
+      } else {
+        const bx = WELD_TABLE_TOP.x, bz = WELD_TABLE_TOP.z - 0.3;
+        benchWorkpiece.position.set(bx, getAnalyticalGroundHeight(bx, bz) + 0.92, bz);
+      }
+      benchWorkpiece.scale.setScalar(0.35);
+      // Sort child meshes bottom-to-top so parts appear and get welded one by one instead of scaling from 0
+      const parts = [];
+      benchWorkpiece.traverse(o => {
+        if (o.isMesh) {
+          o.visible = false;
+          if (o.material) {
+            o.material = o.material.clone();
+            o.userData._origEmissive = o.material.emissive ? o.material.emissive.getHex() : 0x000000;
+            o.userData._origEmissiveInt = o.material.emissiveIntensity || 0;
+          }
+          parts.push(o);
+        }
+      });
+      parts.sort((a, b) => (a.position ? a.position.y : 0) - (b.position ? b.position.y : 0));
+      benchWorkpiece.userData.weldParts = parts;
       scene.add(benchWorkpiece);
     }
 
@@ -100,21 +124,43 @@ async function runWeldJob(creation, destLabel) {
           if (parts) creation.parts = parts;
         }
 
-        // 2. Weld it: hook up, hood on, then the arc and the bead (js/welding.js); the piece grows on the table
+        // 2. Weld it: hook up, hood on, then the arc and the bead (js/welding.js); parts assemble piece by piece
         state.moodEmoji = '👨‍🏭';
         state.moodTitle = `Welding: ${title}`.slice(0, 80);
         state.speechBubble = `Welding "${title}" together, piece by piece.`;
         renderAllUI();
         showBenchWorkpiece(creation);
-        const grow = k => { if (benchWorkpiece) benchWorkpiece.scale.setScalar(0.02 + 0.33 * Math.min(1, k)); };
+        const assemblePartByPart = k => {
+          if (!benchWorkpiece || !benchWorkpiece.userData.weldParts) return;
+          const parts = benchWorkpiece.userData.weldParts;
+          const n = parts.length;
+          if (!n) return;
+          const p = Math.max(0, Math.min(1, k));
+          const activeIdx = Math.min(n - 1, Math.floor(p * n));
+          for (let i = 0; i < n; i++) {
+            const m = parts[i];
+            const shown = i <= activeIdx;
+            m.visible = shown;
+            if (shown && m.material && m.material.emissive) {
+              if (i === activeIdx && p < 0.98) {
+                // Hot glowing weld seam on the part currently being joined
+                m.material.emissive.setHex(0xff6b1a);
+                m.material.emissiveIntensity = 1.25;
+              } else {
+                m.material.emissive.setHex(m.userData._origEmissive || 0x000000);
+                m.material.emissiveIntensity = m.userData._origEmissiveInt || 0;
+              }
+            }
+          }
+        };
         if (typeof weldTheJob === 'function') {
-          await weldTheJob(creation, grow);
+          await weldTheJob(creation, assemblePartByPart);
         } else {
           state.currentLocKey = 'weld';
           const parts = Array.isArray(creation.parts) ? creation.parts.length : 4;
           const weldMs = Math.min(9000, 3500 + parts * 300);
           const started = Date.now();
-          while (Date.now() - started < weldMs) { grow((Date.now() - started) / weldMs); await sleep(100); }
+          while (Date.now() - started < weldMs) { assemblePartByPart((Date.now() - started) / weldMs); await sleep(100); }
           if (typeof useWeldingSupplies === 'function') useWeldingSupplies();
         }
         clearBenchWorkpiece();

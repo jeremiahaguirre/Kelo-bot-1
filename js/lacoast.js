@@ -1031,6 +1031,43 @@ async function laRentSurfboard(W) {
       }
     }
 
+async function laGoSurfing(W) {
+      const p = W && W.places && W.places.beach;
+      if (!p) return;
+      await laGoTo('beach', W);
+      const shoreX = LA_BEACH_EDGE - 1.5, wx0 = LA_BEACH_EDGE - 12.0, zSurf = p.door.z;
+      const board = laSurfboardModel();
+      const drop = () => { if (board.parent) board.parent.remove(board); };
+      try {
+        laTrip.walkRoot.add(board);
+        board.position.set(shoreX + LA_ORIGIN.x, LA_SEA_Y + 0.06, zSurf + LA_ORIGIN.z);
+        state.moodEmoji = '🏄';
+        state.moodTitle = 'Catching a wave at Pacific Beach';
+        state.speechBubble = 'Paddling out to catch a clean wave!';
+        await laTween(2400, k => {
+          const x = shoreX + (wx0 - shoreX) * k;
+          indoorTrip.pos.x = x + LA_ORIGIN.x;
+          indoorTrip.pos.y = LA_SEA_Y + 0.05 + Math.sin(k * Math.PI * 4) * 0.05;
+          indoorTrip.pos.z = zSurf + LA_ORIGIN.z;
+          board.position.set(indoorTrip.pos.x, LA_SEA_Y + 0.02, indoorTrip.pos.z);
+        });
+        indoorTrip.pose = () => keloAction('celebrate');
+        await laTween(3200, k => {
+          const x = wx0 + (shoreX - wx0) * k;
+          indoorTrip.pos.x = x + LA_ORIGIN.x;
+          indoorTrip.pos.y = LA_SEA_Y + 0.1 + Math.sin(k * Math.PI * 3) * 0.08;
+          indoorTrip.pos.z = zSurf + LA_ORIGIN.z + Math.sin(k * Math.PI) * 2.5;
+          board.position.set(indoorTrip.pos.x, indoorTrip.pos.y - 0.08, indoorTrip.pos.z);
+          board.rotation.z = Math.sin(k * Math.PI * 2) * 0.12;
+        });
+        state.happiness = Math.min(100, (state.happiness || 0) + 8);
+        state.calmLevel = Math.min(100, (state.calmLevel || 0) + 6);
+      } finally {
+        indoorTrip.pose = null;
+        drop();
+      }
+    }
+
 LA_BUILDERS.push(function laCoast(W) {
       laBuildBeach(W);
       laBuildPier(W);
@@ -1049,7 +1086,24 @@ LA_BUILDERS.push(function laCoast(W) {
       laPlace(W, 'carousel', 'the carousel', { x: cc.x, z: cc.z + 8.0, y: LA_PIER_Y });
       laPlace(W, 'coaster', 'the roller coaster', cs);
       laPlace(W, 'beach', 'the beach', { x: laSheet(300, 1100).x, z: laSheet(300, 1100).z, y: laGroundLocal(laSheet(300, 0).x, 0) });
-      [['wheel', 0.8, laRideWheel], ['coaster', 0.65, laRideCoaster], ['carousel', 0.55, laRideCarousel], ['arcade', 0.7, laPlayArcade], ['foodStalls', 0.6, laSnack], ['iceCream', 1.0, laEatIceCream], ['bikeRental', 0.6, laRentBike], ['pacificSurf', 0.6, laRentSurfboard]].forEach(([place, w, fn]) => {
+      // Subtle rising steam puffs over the food stalls on the pier
+      const fs = W.places && W.places.foodStalls;
+      if (fs && fs.door) {
+        const steamMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.28, depthWrite: false });
+        const puffs = Array.from({ length: 4 }, (_, i) => {
+          const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), steamMat);
+          m.position.set(fs.door.x - 1.2 + i * 0.4, LA_PIER_Y + 2.8, fs.door.z);
+          W.group.add(m);
+          return { m, baseX: m.position.x, baseZ: m.position.z, phase: i * 1.4 };
+        });
+        W.ticks.push(t => puffs.forEach(p => {
+          const k = ((t * 0.45 + p.phase) % 1);
+          p.m.position.y = LA_PIER_Y + 2.6 + k * 2.2;
+          p.m.position.x = p.baseX + Math.sin(t * 1.3 + p.phase) * 0.25;
+          p.m.scale.setScalar(0.6 + k * 1.1);
+        }));
+      }
+      [['wheel', 0.8, laRideWheel], ['coaster', 0.65, laRideCoaster], ['carousel', 0.55, laRideCarousel], ['arcade', 0.7, laPlayArcade], ['foodStalls', 0.6, laSnack], ['iceCream', 1.0, laEatIceCream], ['bikeRental', 0.6, laRentBike], ['pacificSurf', 0.6, laRentSurfboard], ['beach', 0.75, laGoSurfing]].forEach(([place, w, fn]) => {
         if (!LA_ACTIVITIES.some(a => a.key === 'coast:' + place)) LA_ACTIVITIES.push({ key: 'coast:' + place, place, weight: () => w, run: fn });
       });
     });

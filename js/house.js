@@ -459,11 +459,45 @@ function buildKeloHouse3D() {
       mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.45, 12), new THREE.MeshStandardMaterial({ color: 0xe7e5e4 }), -w / 2 + t + 0.4, floorY + 0.23, d / 2 - t - 0.4);
       [0.75, 1.05, 1.3].forEach((y, i) => mesh(new THREE.IcosahedronGeometry(0.34 - i * 0.07, 0), new THREE.MeshStandardMaterial({ color: 0x2f8f46, flatShading: true }), -w / 2 + t + 0.4, floorY + y, d / 2 - t - 0.4));
 
-      // Ceiling lamp: a pendant hanging from the ridge over the middle of the room
+      // Ceiling lamp: a modern linear pendant over the living space
       box(0.03, 1.1, 0.03, darkWood, 0, floorY + wallH + 0.5, 0);
       mesh(new THREE.ConeGeometry(0.36, 0.3, 18, 1, true), shadeMat, 0, floorY + wallH - 0.1, 0).castShadow = false;
       const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff7e0, emissive: 0xffc46b, emissiveIntensity: 0.1 });
       mesh(new THREE.SphereGeometry(0.11, 12, 10), bulbMat, 0, floorY + wallH - 0.22, 0).castShadow = false;
+
+      // Modern kitchenette espresso bar on the east wall (front of charging dock)
+      const kbX = w / 2 - t - 0.36, kbZ = -2.1;
+      box(0.65, 0.92, 1.05, darkWood, kbX, floorY + 0.46, kbZ);
+      box(0.7, 0.05, 1.1, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2 }), kbX, floorY + 0.94, kbZ);
+      box(0.28, 0.34, 0.3, trimMat, kbX + 0.08, floorY + 1.13, kbZ);
+      box(0.04, 0.06, 0.04, new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.0 }), kbX - 0.06, floorY + 1.2, kbZ).castShadow = false;
+      mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.1, 10), new THREE.MeshStandardMaterial({ color: 0xffffff }), kbX - 0.06, floorY + 1.01, kbZ + 0.24);
+
+      // Companion pet bed & food/water bowls beside the round rug
+      const pbX = -1.25, pbZ = 1.65;
+      mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.08, 18), fabricMat(0x475569), pbX, floorY + 0.04, pbZ).castShadow = false;
+      mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.06, 18), fabricMat(0xf59e0b), pbX, floorY + 0.07, pbZ).castShadow = false;
+      [-0.14, 0.14].forEach((dz, i) => {
+        mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.06, 12), trimMat, pbX - 0.56, floorY + 0.03, pbZ + dz);
+        mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 12), new THREE.MeshStandardMaterial({ color: i ? 0x38bdf8 : 0x92400e }), pbX - 0.56, floorY + 0.055, pbZ + dz);
+      });
+
+      // Digital photo wall frame + LA souvenir display shelf on the west wall
+      const dfX = -w / 2 + t + 0.03, dfZ = -0.35;
+      box(0.04, 0.62, 0.88, trimMat, dfX, floorY + 2.0, dfZ);
+      const dfGlow = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.45 });
+      box(0.02, 0.5, 0.76, dfGlow, dfX + 0.02, floorY + 2.0, dfZ).castShadow = false;
+      box(0.24, 0.05, 1.1, lightWood, dfX + 0.12, floorY + 1.38, dfZ);
+      [[-0.3, 0xfbbf24], [0.0, 0x38bdf8], [0.3, 0xf472b6]].forEach(([dz, col]) => {
+        mesh(new THREE.OctahedronGeometry(0.07, 0), new THREE.MeshStandardMaterial({ color: col, metalness: 0.4, roughness: 0.3 }), dfX + 0.12, floorY + 1.48, dfZ + dz);
+      });
+
+      // Seasonal winter snow cap on the flat roof (visible only in Winter)
+      const snowCap = new THREE.Mesh(new THREE.BoxGeometry(w + 1.25, 0.08, d + 1.35), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9, transparent: true, opacity: state.roofCutaway ? 0.12 : 0.95 }));
+      snowCap.position.set(0, ridgeY + 0.27, 0.1);
+      snowCap.visible = typeof currentSeason === 'function' && currentSeason() === 'Winter';
+      snowCap.onBeforeRender = () => { snowCap.visible = typeof currentSeason === 'function' && currentSeason() === 'Winter'; };
+      house.add(snowCap); cutawayRoofMeshes.push(snowCap);
 
       // Smooth architectural stucco, matte steel, concrete and warm cedar at real size (js/materials.js)
       if (typeof dressBuilding === 'function') dressBuilding(house, [[wallMat, 'concretefloor', 1.6], [frontWallMat, 'concretefloor', 1.6], [stoneMat, 'stone', 1.2], [trimMat, 'paintedwood'], [darkWood, 'wood'], [lightWood, 'wood']]);

@@ -32,6 +32,8 @@ const WILD_LOD_DIST = 38;    // further than this: no legs or wings animated, on
 let wildlifeGroup = null;
 let wildBirdFlocks = [];
 let wildDeerHerd = [];
+let wildHawks = [];
+let wildFireflies = null;
 let wildLastT = null;
 let wildKeloPrev = null;
 let wildKeloSpeed = 0;
@@ -342,6 +344,56 @@ function buildWildlife3D() {
         wildDeerAt(WILD_DEER_RANGES[0], false, 0.7),
         wildDeerAt(WILD_DEER_RANGES[1], false, 0.95)
       ];
+      wildHawks = buildWildHawks();
+      wildFireflies = buildWildFireflies();
+    }
+
+function buildWildHawks() {
+      const hawks = [];
+      for (let i = 0; i < 2; i++) {
+        const g = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.8 });
+        const tailMat = new THREE.MeshStandardMaterial({ color: 0x9c3d28, roughness: 0.8 });
+        const body = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.68, 6), bodyMat);
+        body.rotation.x = Math.PI / 2;
+        g.add(body);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.24), tailMat);
+        tail.position.set(0, 0.02, -0.42);
+        g.add(tail);
+        const wingGeo = new THREE.BoxGeometry(0.95, 0.03, 0.28);
+        const wingL = new THREE.Mesh(wingGeo, bodyMat); wingL.position.set(-0.52, 0.03, 0.04); wingL.rotation.z = 0.08; g.add(wingL);
+        const wingR = new THREE.Mesh(wingGeo, bodyMat); wingR.position.set(0.52, 0.03, 0.04); wingR.rotation.z = -0.08; g.add(wingR);
+        wildlifeGroup.add(g);
+        hawks.push({
+          group: g, wingL, wingR,
+          cx: i === 0 ? -12 : 18, cz: i === 0 ? -18 : -16,
+          rx: 14 + i * 5, rz: 8 + i * 3,
+          y: 17.5 + i * 2.5, speed: 0.24 + i * 0.05, phase: i * 2.6
+        });
+      }
+      return hawks;
+    }
+
+function buildWildFireflies() {
+      const count = 36;
+      const pos = new Float32Array(count * 3);
+      const seeds = [];
+      for (let i = 0; i < count; i++) {
+        const x = randRange(-18, 22), z = randRange(2.5, 10.5);
+        const y = Math.max(0.4, getAnalyticalGroundHeight(x, z)) + randRange(0.4, 1.9);
+        pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+        seeds.push({ x, y, z, p: Math.random() * Math.PI * 2 });
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({
+        color: 0xd9f99d, size: 0.22, transparent: true, opacity: 0,
+        depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      const pts = new THREE.Points(geo, mat);
+      pts.visible = false;
+      wildlifeGroup.add(pts);
+      return { pts, geo, mat, seeds };
     }
 
 // --- Every frame ------------------------------------------------------------------------------
@@ -356,6 +408,32 @@ function updateWildlife(t) {
       const cam = typeof camera !== 'undefined' && camera ? camera.position : null;
       wildDeerHerd.forEach(d => updateWildDeer(d, t, dt, cam));
       wildBirdFlocks.forEach(f => updateWildFlock(f, t, dt, cam));
+      wildHawks.forEach(h => {
+        const a = t * h.speed + h.phase;
+        const nx = h.cx + Math.cos(a) * h.rx, nz = h.cz + Math.sin(a) * h.rz;
+        const dx = -Math.sin(a) * h.rx, dz = Math.cos(a) * h.rz;
+        h.group.position.set(nx, h.y + Math.sin(t * 0.7 + h.phase) * 0.6, nz);
+        h.group.rotation.y = Math.atan2(dx, dz);
+        h.group.rotation.z = -0.18;
+        const flap = Math.sin(t * 5.2 + h.phase) > 0.75 ? Math.sin(t * 14) * 0.22 : 0.06;
+        h.wingL.rotation.z = 0.08 + flap;
+        h.wingR.rotation.z = -0.08 - flap;
+      });
+      if (wildFireflies) {
+        const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
+        const show = dark > 0.35;
+        wildFireflies.pts.visible = show;
+        if (show) {
+          wildFireflies.mat.opacity = Math.min(0.9, (dark - 0.35) * 1.4) * (0.65 + 0.35 * Math.sin(t * 3.1));
+          const arr = wildFireflies.geo.attributes.position.array;
+          wildFireflies.seeds.forEach((s, i) => {
+            arr[i * 3] = s.x + Math.sin(t * 0.8 + s.p) * 0.65;
+            arr[i * 3 + 1] = s.y + Math.sin(t * 1.4 + s.p * 1.3) * 0.35;
+            arr[i * 3 + 2] = s.z + Math.cos(t * 0.7 + s.p) * 0.65;
+          });
+          wildFireflies.geo.attributes.position.needsUpdate = true;
+        }
+      }
       // Crouched and watching: he keeps facing the animals
       if (wildStudyFace !== null && !state.isWalking && typeof keloGroup !== 'undefined' && keloGroup) keloGroup.rotation.y = wildStudyFace;
     }

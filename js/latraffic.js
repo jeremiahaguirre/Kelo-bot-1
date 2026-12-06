@@ -37,6 +37,12 @@ function laBuildTraffic(W) {
       const headMat = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xfff3c4, on: 2.2, day: 0.15 });
       const tailMat = laPolNightMat(W, { color: 0x450a0a, emissive: 0xff2020, on: 2.0, day: 0.2 });
       const headGeo = new THREE.BoxGeometry(0.08, 0.22, 0.48), tailGeo = new THREE.BoxGeometry(0.08, 0.2, 0.44);
+      const beamGeo = new THREE.ConeGeometry(1.05, 7.2, 10, 1, true);
+      beamGeo.rotateZ(Math.PI / 2);
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0xfff3c4, transparent: true, opacity: 0,
+        depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+      });
       LA_TRAFFIC_LOOPS.forEach((loop, li) => {
         const path = laTrafficPath(loop);
         const count = level === 'fast' ? Math.ceil(loop.cars / 2) : loop.cars;
@@ -45,6 +51,11 @@ function laBuildTraffic(W) {
           [-0.9, 0.9].forEach(lz => {
             const hl = new THREE.Mesh(headGeo, headMat); hl.position.set(3.62, 1.2, lz); m.add(hl);
             const tl = new THREE.Mesh(tailGeo, tailMat); tl.position.set(-3.62, 1.18, lz); m.add(tl);
+            if (level !== 'fast') {
+              const bm = new THREE.Mesh(beamGeo, beamMat);
+              bm.position.set(7.22, 0.92, lz);
+              m.add(bm);
+            }
           });
           m.scale.setScalar(0.85);
           g.add(m);
@@ -53,7 +64,11 @@ function laBuildTraffic(W) {
       });
       W.group.add(g);
       W.traffic = { cars, crossings: W.streets.crossings };
-      W.ticks.push((t, dt) => laTrafficTick(W, dt));
+      W.ticks.push((t, dt) => {
+        const dark = typeof skyDarkness === 'function' ? skyDarkness() : (typeof worldNow === 'function' && worldNow().isNight ? 1 : 0);
+        beamMat.opacity = Math.max(0, Math.min(1, dark)) * 0.16;
+        laTrafficTick(W, dt);
+      });
     }
 
 // Is anyone (Kelo-1, a person) in the way: on the stretch just ahead, or in the crossing the car is about to enter

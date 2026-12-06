@@ -56,6 +56,11 @@
           <button type="button" data-explore-help class="explore-bar-btn explore-round" aria-label="How to explore" title="How to explore (?)"><i class="ph-bold ph-question" data-hud-emoji="?" aria-hidden="true"></i></button>
         </div>
         <div id="explorePreviewChip" class="hidden absolute z-20 hud-preview-chip"></div>
+        <div id="contextActionPill" class="hidden absolute z-20 left-1/2 -translate-x-1/2 bottom-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/85 border border-slate-700/80 backdrop-blur text-xs text-slate-100 shadow-lg">
+          <button type="button" data-ctx-act="pet" data-ctx-pet class="hidden px-2 py-0.5 rounded-full hover:bg-slate-800 transition">🐾 Pet</button>
+          <button type="button" data-ctx-act="treat" data-ctx-pet class="hidden px-2 py-0.5 rounded-full hover:bg-slate-800 transition">🦴 Treat</button>
+          <button type="button" data-ctx-act="point" class="px-2 py-0.5 rounded-full hover:bg-slate-800 transition">👀 Point</button>
+        </div>
 
         <!-- Places: a quick-jump list -->
         <div id="explorePlaces" class="hidden absolute z-30 hud-panel hud-panel-strong hud-places overflow-y-auto" role="dialog" aria-label="Places">

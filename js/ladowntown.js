@@ -387,6 +387,7 @@ function laBuildOfficeTower(W) {
         { x0: -Wd / 2 + 2.5, x1: -4.5, y0: 0.8, y1: 5.0, glass: true },
         { x0: 4.5, x1: Wd / 2 - 2.5, y0: 0.8, y1: 5.0, glass: true }
       ], stone);
+      laPolDoor(W, front, 0, 0, -0.15, 0, { w: 5.8, h: 4.2, double: true, slide: true, frameMat: M.steel });
       laBox(front, 8.2, 0.25, 2.4, M.steel, 0, 4.65, 1.1);
       const sign = laPolSignNight(W, 'PACIFIC OFFICE TOWER', 9.5, 1.0, { bg: '#0f172a', fg: '#38bdf8', on: 1.4, day: 0.15 });
       sign.position.set(0, 5.4, 0.2);

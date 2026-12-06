@@ -1398,5 +1398,7 @@ function aggregatePlantObstacles() {
     }
 
 window.addEventListener('DOMContentLoaded', () => {
-  setTimeout(() => { try { initAggregatePlant3D(); } catch (e) { console.warn('aggregate plant 3D', e); } }, 400);
+  const run = () => { try { initAggregatePlant3D(); } catch (e) { console.warn('aggregate plant 3D', e); } };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 1200 });
+  else setTimeout(run, 650);
 });

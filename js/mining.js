@@ -517,13 +517,15 @@ function renderMiningUI() {
 
 window.addEventListener('DOMContentLoaded', () => {
   // After main.js has loaded his state and built the terrain: restore holes and dirt piles
-  setTimeout(() => {
+  const restore = () => {
     state.digSites.forEach(site => {
       refreshTerrainAround(site.x, site.z, 1.6 + site.depth * 0.45);
       updateDirtPile3D(site);
     });
     renderMiningUI();
-  }, 0);
+  };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(restore, { timeout: 1000 });
+  else setTimeout(restore, 150);
   // Once the Workshop, hangar and plant stand (their footprints are known), old holes and piles
   // inside them are put right
   setTimeout(() => { try { if (tidyEarthworksInBuildings()) renderMiningUI(); } catch (e) { console.warn('tidy digs', e); } }, 2500);

@@ -342,5 +342,48 @@ describe('workshop: workshopQueueJob, workshopMoveJob, workshopBatchGroups, make
     `);
     assert.equal(runInCtx(ctx, `workshopOnMyOwn()`), 'needs-materials');
   });
-});
 
+  it('wsStairWaypoints and wsChooseFloorRoute support both workshop stairs and lift across floors 1, 2, and 3', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/workshopbuilding.js']);
+    const check = runInCtx(ctx, `(() => {
+      const pairs = [[1, 2], [2, 3], [1, 3], [3, 2], [2, 1], [3, 1]];
+      const results = {};
+      for (const [a, b] of pairs) {
+        const pts = wsStairWaypoints(a, b);
+        const first = pts[0], last = pts[pts.length - 1], endEntry = wsStairEntry(b);
+        results[a + '->' + b] = {
+          count: pts.length,
+          startFloor: first.floor,
+          endFloor: last.floor,
+          endX: last.x,
+          endZ: last.z,
+          endY: last.y,
+          expectedEndX: endEntry.x,
+          expectedEndZ: endEntry.z,
+          expectedEndY: wsFloorY(b),
+          monotonic: b > a ? pts.every((p, i) => i === 0 || p.y >= pts[i - 1].y - 1e-6)
+                           : pts.every((p, i) => i === 0 || p.y <= pts[i - 1].y + 1e-6)
+        };
+      }
+      return {
+        results,
+        westRoute: wsChooseFloorRoute({ x: -6.0, z: 4.0 }, 1, 2),
+        eastRoute: wsChooseFloorRoute({ x: 3.0, z: 5.5 }, 1, 2),
+        f2WestRoute: wsChooseFloorRoute({ x: -3.0, z: 6.0 }, 2, 3),
+        f2EastRoute: wsChooseFloorRoute({ x: 2.5, z: 5.5 }, 2, 3)
+      };
+    })()`);
+
+    for (const [key, r] of Object.entries(check.results)) {
+      assert.ok(r.count >= 6, `${key} should have switchback waypoints`);
+      assert.equal(r.endX, r.expectedEndX, `${key} endX`);
+      assert.equal(r.endZ, r.expectedEndZ, `${key} endZ`);
+      assert.ok(Math.abs(r.endY - r.expectedEndY) < 1e-6, `${key} endY`);
+      assert.ok(r.monotonic, `${key} y should move monotonically`);
+    }
+    assert.equal(check.westRoute, 'stairs');
+    assert.equal(check.eastRoute, 'lift');
+    assert.equal(check.f2WestRoute, 'stairs');
+    assert.equal(check.f2EastRoute, 'lift');
+  });
+});

@@ -156,15 +156,37 @@ function railBuild3D() {
       [-1, 1].forEach(sd => { const w = fadd(new THREE.BoxGeometry(1.6, 9, 14), M.concrete, sd * 9.5, 4.5, -6, 'Wing wall'); w.rotation.y = sd * 0.35; });
       railGroup.add(face);
       // The north platform beside the north yard, and the LA stop beside the campus
+      const lampMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfde68a, emissiveIntensity: 1.2, roughness: 0.3 });
+      const benchMat = std(0x7c4a2d, 0.7, 0.1);
       const platform = (cx, cz, len, name, extra) => {
         const y = (railProfile.reduce((b, p) => (Math.abs(p.z - cz) < Math.abs(b.z - cz) ? p : b), railProfile[0])).y;
         const top = y + RAIL_TOP + RAIL_PLATFORM_H, depth = top - y + 0.6;
         const px = cx + RAIL_GAUGE / 2 + 2.82 * PU;
         add(new THREE.BoxGeometry(4 * PU, depth, len), M.concrete, px, top - depth / 2, cz, 0, `${name}: platform`);
-        add(new THREE.BoxGeometry(0.3, 0.02, len), M.yellow, px - 2 * PU + 0.35, top + 0.01, cz, 0, 'Platform edge line');
+        // Trackside concrete coping edge + tactile yellow warning strip
+        add(new THREE.BoxGeometry(0.45, 0.06, len), std(0xd6d3d1, 0.7), px - 2 * PU + 0.22, top + 0.02, cz, 0, 'Platform coping');
+        add(new THREE.BoxGeometry(0.32, 0.025, len), M.yellow, px - 2 * PU + 0.42, top + 0.04, cz, 0, 'Platform tactile strip');
         for (let z = cz - len / 2 + 4; z < cz + len / 2; z += 8) add(new THREE.CylinderGeometry(0.16, 0.16, 4.4), M.canopy, px + 1.4 * PU, top + 2.2, z, 0, `${name}: canopy column`);
         add(new THREE.BoxGeometry(3.6 * PU, 0.25, len * 0.7), M.canopy, px + 0.4 * PU, top + 4.5, cz, 0, `${name}: canopy`);
-        if (typeof makeSignMesh === 'function') { const s = makeSignMesh(name.toUpperCase(), { bg: '#1e3a5f', fg: '#ffffff', width: 6.4, height: 1.0 }); s.position.set(px + 1.4 * PU, top + 3.4, cz + len * 0.36); s.rotation.y = Math.PI / 2; railGroup.add(s); }
+        // Under-canopy warm LED light strip
+        add(new THREE.BoxGeometry(0.24, 0.06, len * 0.66), lampMat, px + 0.2 * PU, top + 4.35, cz, 0, `${name}: canopy light`);
+        // Platform benches & trash/recycling bins
+        [-len * 0.2, len * 0.2].forEach(dz => {
+          add(new THREE.BoxGeometry(0.75, 0.1, 2.6), benchMat, px + 1.15 * PU, top + 0.55, cz + dz, 0, `${name}: bench`);
+          add(new THREE.BoxGeometry(0.12, 0.5, 2.4), benchMat, px + 1.45 * PU, top + 0.85, cz + dz, 0, `${name}: bench back`);
+          add(new THREE.CylinderGeometry(0.22, 0.22, 0.55, 8), M.canopy, px + 1.15 * PU, top + 0.28, cz + dz - 1.0, 0, `${name}: bench leg`);
+          add(new THREE.CylinderGeometry(0.22, 0.22, 0.55, 8), M.canopy, px + 1.15 * PU, top + 0.28, cz + dz + 1.0, 0, `${name}: bench leg`);
+        });
+        add(new THREE.CylinderGeometry(0.26, 0.24, 0.95, 10), std(0x334155, 0.6, 0.4), px + 1.4 * PU, top + 0.48, cz - 2.5, 0, `${name}: bin`);
+        // Back safety guardrail along the drop-off edge
+        add(new THREE.BoxGeometry(0.08, 0.08, len - 4), M.canopy, px + 1.9 * PU, top + 1.05, cz, 0, `${name}: back rail`);
+        for (let z = cz - len / 2 + 2; z <= cz + len / 2 - 2; z += 4) add(new THREE.BoxGeometry(0.08, 1.05, 0.08), M.canopy, px + 1.9 * PU, top + 0.52, z, 0);
+        if (typeof makeSignMesh === 'function') {
+          const s = makeSignMesh(name.toUpperCase(), { bg: '#1e3a5f', fg: '#ffffff', width: 6.4, height: 1.0 });
+          s.position.set(px + 1.4 * PU, top + 3.4, cz + len * 0.36); s.rotation.y = Math.PI / 2; railGroup.add(s);
+          const dep = makeSignMesh('LA EXPRESS · PLATFORM 1 · ON TIME', { bg: '#090d16', fg: '#fbbf24', width: 4.8, height: 0.75 });
+          dep.position.set(px + 0.2 * PU, top + 3.7, cz); dep.rotation.y = -Math.PI / 2; railGroup.add(dep);
+        }
         if (typeof obstacleBox === 'function' && typeof worldObstacles !== 'undefined') {
           const ob = obstacleBox(px, cz, 2 * PU, len / 2, extra || {});
           railPlatformObstacles.push(ob);
@@ -179,6 +201,11 @@ function railBuild3D() {
         const z0 = R.laStop.z + R.laStop.len / 2, rl = 12, g = gy(I.platformX, z0 + rl), rise = I.platformY - g;
         const ramp = add(new THREE.BoxGeometry(4 * PU, 0.3, Math.hypot(rl, rise)), M.concrete, I.platformX, (I.platformY + g) / 2 - 0.15, z0 + rl / 2, 0, 'Valley Station: ramp from East Road');
         ramp.rotation.x = Math.atan2(rise, rl);   // (up toward the platform, -z)
+        // Ramp handrails on both sides
+        [-1.85 * PU, 1.85 * PU].forEach(ox => {
+          const hr = add(new THREE.BoxGeometry(0.08, 0.08, Math.hypot(rl, rise)), M.canopy, I.platformX + ox, (I.platformY + g) / 2 + 0.85, z0 + rl / 2, 0, 'Ramp handrail');
+          hr.rotation.x = Math.atan2(rise, rl);
+        });
         if (typeof obstacleBox === 'function' && typeof worldObstacles !== 'undefined') {
           const rob = obstacleBox(I.platformX, z0 + rl / 2, 2 * PU, rl / 2, { door: I.entrance });
           railPlatformObstacles.push(rob);
@@ -186,13 +213,16 @@ function railBuild3D() {
         }
         const tm = add(new THREE.BoxGeometry(1.1, 2.6, 0.8), std(0x1e3a5f, 0.5, 0.3), I.ticketMachine.x, I.platformY + 1.3, I.ticketMachine.z, I.ticketMachine.rotY, 'Ticket machine (LA line)');
         add(new THREE.BoxGeometry(0.7, 0.5, 0.05), std(0x93c5fd, 0.2, 0.1), I.ticketMachine.x - 0.42, I.platformY + 1.8, I.ticketMachine.z, Math.PI / 2, 'Ticket machine screen');
+        add(new THREE.BoxGeometry(0.18, 0.14, 0.06), std(0x0f172a, 0.4, 0.6), I.ticketMachine.x - 0.42, I.platformY + 1.28, I.ticketMachine.z + 0.18, Math.PI / 2, 'Card reader');
+        add(new THREE.BoxGeometry(0.28, 0.12, 0.06), std(0x0f172a, 0.4, 0.6), I.ticketMachine.x - 0.42, I.platformY + 0.92, I.ticketMachine.z - 0.12, Math.PI / 2, 'Ticket tray');
         tm.userData.ticketMachine = true;
       }
-      // Level crossings: boards across the rails, a light post each side, barrier arms
+      // Level crossings: boards across the rails, a light post each side, striped barrier arms
       const crossing = (cx, cz) => {
         const y = gy(cx, cz);
         // (each light gets its own material so the pair can flash alternately)
         add(new THREE.BoxGeometry(4.2 * PU, 0.1, 9), M.concrete, cx, y + 0.3, cz, 0, 'Level crossing deck');
+        const armRed = std(0xdc2626, 0.5);
         [-1, 1].forEach(sd => {
           const px = cx + sd * 10.5, pz = cz + sd * 5;   // (10.5 out from the track: clear of Valley Station's ramp)
           add(new THREE.CylinderGeometry(0.14, 0.14, 4.2), M.white, px, y + 2.1, pz, 0, 'Crossing light post');
@@ -201,6 +231,10 @@ function railBuild3D() {
           l1.userData.blink = 0; l2.userData.blink = 1;
           const pivot = new THREE.Group(); pivot.position.set(px, y + 1.6, pz); pivot.rotation.x = sd * 1.3; railGroup.add(pivot);   // (raised: no train)
           const arm = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 8), M.white); arm.position.z = -sd * 4.2; arm.castShadow = true; arm.userData.plantLabel = 'Crossing barrier arm'; pivot.add(arm);
+          for (let s = 1; s <= 7; s += 2) {
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.9), armRed);
+            stripe.position.z = -sd * s; pivot.add(stripe);
+          }
           railCrossings.push({ x: cx, z: cz, lights: [l1, l2], pivot, sd });
         });
       };

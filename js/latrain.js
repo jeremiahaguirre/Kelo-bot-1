@@ -172,16 +172,22 @@ function laBuildCar(cab, label) {
       const g = new THREE.Group();
       g.name = 'la-train-car';
       const half = L / 2, hw = W / 2, top = F + H;
-      // Underframe, skirts and the two bogies
+      // Underframe, skirts and the two bogies (with axleboxes, brake discs, and coil springs)
       laBox(g, L - 1.2, 0.9, W - 0.5, M.under, 0, 1.0, 0);
       [-1, 1].forEach(sd => {
         const bx = sd * (half - 4.2);
         laBox(g, 3.6, 0.5, W - 1.0, M.bogie, bx, 0.7, 0);
+        // coil springs & damper housings
+        [-0.55, 0.55].forEach(sx => [-1, 1].forEach(zs => {
+          laCyl(g, 0.12, 0.12, 0.36, M.accent, bx + sx, 0.88, zs * 1.05, 8);
+        }));
         [-1, 1].forEach(ax => {
           laCyl(g, 0.08, 0.08, 2.3, M.bogie, bx + ax * 1.1, 0.46, 0, 8, { rx: Math.PI / 2 });
           [-1, 1].forEach(zs => {
             laCyl(g, 0.46, 0.46, 0.18, M.wheel, bx + ax * 1.1, 0.46, zs * 1.15, 14, { rx: Math.PI / 2 });
             laCyl(g, 0.52, 0.52, 0.04, M.wheel, bx + ax * 1.1, 0.46, zs * 1.05, 14, { rx: Math.PI / 2 });
+            // axlebox bearing cap
+            laBox(g, 0.24, 0.22, 0.14, M.under, bx + ax * 1.1, 0.46, zs * 1.28);
           });
         });
       });
@@ -201,6 +207,8 @@ function laBuildCar(cab, label) {
           laBox(g, len, sill - 0.75, 0.12, M.body, mid, (sill + 0.75) / 2, z);
           laBox(g, len, 0.34, 0.13, M.stripe, mid, sill - 0.32, z + sd * 0.01);
           laBox(g, len, top - head, 0.12, M.body, mid, (head + top) / 2, z);
+          // overhead luggage rack inside above windows
+          laBox(g, len - 0.3, 0.04, 0.42, M.rail, mid, head + 0.12, z - sd * 0.28, { shadow: false });
           // window piers and glass
           const nWin = Math.max(1, Math.round(len / 2.6)), step = len / nWin;
           for (let k = 0; k <= nWin; k++) laBox(g, 0.26, head - sill, 0.12, M.body, a + k * step, (sill + head) / 2, z);
@@ -244,10 +252,21 @@ function laBuildCar(cab, label) {
           nose.scale.x = sd;
           laBox(nose, 1.2, top - 0.75, W - 0.1, M.body, 0.6, (top + 0.75) / 2, 0);
           laBox(nose, 1.0, 1.6, W - 0.4, M.body, 1.5, 1.6, 0);
+          // lower pilot skirt + central coupler head + air hoses
+          laBox(nose, 0.6, 0.48, W - 0.6, M.under, 1.85, 0.58, 0);
+          laBox(nose, 0.55, 0.24, 0.42, M.bogie, 2.25, 0.88, 0);
           const ws = laBox(nose, 0.12, 2.2, W - 0.5, M.glass, 1.3, F + 1.9, 0, { rz: -0.38, shadow: false });
           ws.userData.glass = true;
+          // windshield wipers
+          [-0.75, 0.75].forEach(wz => laBox(nose, 0.04, 0.85, 0.05, M.under, 1.38, F + 1.85, wz, { rz: -0.38, rx: 0.18, shadow: false }));
+          // side mirrors
+          [-1, 1].forEach(mz => laBox(nose, 0.24, 0.34, 0.12, M.under, 0.9, F + 2.05, mz * (hw + 0.16)));
           laBox(nose, 0.1, 0.36, W - 0.4, M.stripe, 2.0, 1.85, 0);
-          [-1, 1].forEach(zs => { laBox(nose, 0.08, 0.2, 0.55, cab > 0 ? M.head : M.tail, 2.03, 1.35, zs * 1.5, { shadow: false }); });
+          // main headlights + lower ditch lights
+          [-1, 1].forEach(zs => {
+            laBox(nose, 0.08, 0.2, 0.55, cab > 0 ? M.head : M.tail, 2.03, 1.35, zs * 1.5, { shadow: false });
+            laBox(nose, 0.08, 0.18, 0.32, cab > 0 ? M.head : M.tail, 2.05, 0.92, zs * 1.15, { shadow: false });
+          });
           // destination sign over the windscreen
           const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.42), new THREE.MeshBasicMaterial({ map: laSignTexture(label || 'VALLEY – LA', { bg: '#0a0a0a', fg: '#ffb020', font: 'bold 70px Inter, Arial, sans-serif' }) }));
           sign.position.set(1.4, top - 0.35, 0);

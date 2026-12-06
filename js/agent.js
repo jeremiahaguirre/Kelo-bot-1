@@ -336,7 +336,7 @@ const state = {
   "knownNeeds": { "food": false, "water": false, "sleep": false },
   "isSleeping": false,
   "vehicles": [],
-  "knowHow": {},
+  "knowHow": { "scooter": true },
   "jobKnowledge": {},
   "weldSetup": { "cylinder": null, "wire": null, "regulator": false, "hoses": { "gas": false, "gun": false, "clamp": false }, "valveOpen": false, "flow": 0, "hoodAt": null, "glovesAt": null, "kept": [], "welds": 0 },
   "skills": {},

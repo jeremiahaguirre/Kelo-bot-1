@@ -70,4 +70,16 @@ describe('escooter: stand-up e-scooter & outdoor house charging dock', () => {
     assert.equal(ok, false);
     assert.match(runInCtx(ctx, `state.speechBubble`), /battery is empty/i);
   });
+
+  it('always knows how to ride his e-scooter even if state.knowHow starts empty', () => {
+    const ctx = makeEscooterContext();
+    const res = runInCtx(ctx, `
+      state.knowHow = {};
+      const sc = ensureKeloScooter();
+      const ok = readyToOperate(sc.name, sc, { quiet: false });
+      ({ ok, known: Boolean(state.knowHow.scooter) })
+    `);
+    assert.equal(res.ok, true);
+    assert.equal(res.known, true);
+  });
 });

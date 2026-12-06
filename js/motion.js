@@ -295,7 +295,7 @@ function keloMotionSpeed(t) {
 // Riding an elevator car (js/basements.js tripRide) his height follows the car exactly: that is
 // steady motion, however fast it looks in one slow frame, never a pop to smooth over
 function keloOnMovingPlatform() {
-      return typeof indoorTrip !== 'undefined' && Boolean(indoorTrip.ride || indoorTrip.rideTail > 0);
+      return typeof indoorTrip !== 'undefined' && Boolean(indoorTrip.ride || indoorTrip.rideTail > 0 || (typeof laTrip !== 'undefined' && laTrip.kuber));
     }
 
 function keloSmoothRoot(dt) {

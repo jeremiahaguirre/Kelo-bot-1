@@ -29,8 +29,8 @@ function laWalkLocal(pts, speed) {
       return laWalk(pts.map(p => ({ x: p.x + LA_ORIGIN.x, z: p.z + LA_ORIGIN.z, y: p.y !== undefined ? p.y : LA_CURB })), speed);
     }
 
-// Walk to a place's door the shortest way along the sidewalks and crossings
-async function laGoTo(id, W = laWorld) {
+// Walk (or take a free Kuber) to a place's door the shortest way along the sidewalks and crossings
+async function laGoTo(id, W = laWorld, opts = null) {
       if (!W || !W.places || !W.places[id]) return false;
       const here = laHere();
       const from = laLifeNow.at && W.places[laLifeNow.at] ? W.places[laLifeNow.at].node : laNavNearest(W, here.x, here.z);
@@ -40,6 +40,13 @@ async function laGoTo(id, W = laWorld) {
       // (off the network to its first point, then along it)
       const pts = path.map(n => ({ x: n.x, z: n.z, y: n.y }));
       if (Math.hypot(pts[0].x - here.x, pts[0].z - here.z) < 0.3) pts.shift();
+      let dist = 0;
+      for (let i = 1; i < pts.length; i++) dist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+      const wantKuber = (opts && opts.kuber) || (laTrip.phase === 'la' && !(opts && opts.walkOnly) && dist > 110 && Math.random() < 0.42);
+      if (wantKuber && typeof laKuberRide === 'function') {
+        const rode = await laKuberRide(id, W, pts);
+        if (rode) { laLifeNow.at = id; return true; }
+      }
       state.moodTitle = `Walking to ${W.places[id].name}`;
       await laWalkLocal(pts);
       laLifeNow.at = id;
@@ -123,6 +130,109 @@ LA_BUILDERS.push(function laLifePlaces(W) {
       const street = { x: st.street.x - LA_ORIGIN.x, z: st.street.z - LA_ORIGIN.z, y: 0 };
       laPlace(W, 'station', 'LA Station', street);
     });
+
+// --- Kubers: free ride-share cars in LA ($0.00) ---------------------------------------------------
+function laKuberCar() {
+      const m = typeof laCarModel === 'function' ? laCarModel(0x111827) : new THREE.Group();
+      const signMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x38bdf8, emissiveIntensity: 1.6, roughness: 0.3 });
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.28, 1.35), signMat);
+      sign.position.set(0.1, 2.28, 0);
+      m.add(sign);
+      if (typeof laSignTexture === 'function') {
+        const tex = laSignTexture('KUBER · FREE', { bg: '#0f172a', fg: '#38bdf8', w: 256, h: 64, font: 'bold 34px Inter, Arial, sans-serif' });
+        [-1, 1].forEach(sd => {
+          const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.26), new THREE.MeshBasicMaterial({ map: tex }));
+          pl.position.set(0.1, 2.28, sd * 0.68);
+          if (sd < 0) pl.rotation.y = Math.PI;
+          m.add(pl);
+        });
+      }
+      const headMat = new THREE.MeshStandardMaterial({ color: 0xfff8e6, emissive: 0xfff3c4, emissiveIntensity: 2.0 });
+      const tailMat = new THREE.MeshStandardMaterial({ color: 0x450a0a, emissive: 0xff2020, emissiveIntensity: 1.8 });
+      [-0.9, 0.9].forEach(lz => {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.48), headMat); hl.position.set(3.62, 1.2, lz); m.add(hl);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.44), tailMat); tl.position.set(-3.62, 1.18, lz); m.add(tl);
+      });
+      m.scale.setScalar(0.85);
+      laOnLayers(m);
+      return m;
+    }
+
+async function laKuberRide(id, W = laWorld, pathPts = null) {
+      if (!W || !W.places || !W.places[id] || !laTrip.walkRoot) return false;
+      const dest = W.places[id], here = laHere();
+      if (!pathPts || pathPts.length < 2) {
+        const from = laLifeNow.at && W.places[laLifeNow.at] ? W.places[laLifeNow.at].node : laNavNearest(W, here.x, here.z);
+        const p = laNavPath(W, from, dest.node);
+        if (!p || p.length < 2) return false;
+        pathPts = p.map(n => ({ x: n.x, z: n.z, y: n.y }));
+      }
+      const streetPts = [{ x: here.x, z: here.z, y: here.y }, ...pathPts].map(p => ({ x: p.x + LA_ORIGIN.x, y: 0.06, z: p.z + LA_ORIGIN.z }));
+      const ridePath = laMakePath(streetPts);
+      if (ridePath.len < 4) return false;
+      const car = laKuberCar();
+      laTrip.walkRoot.add(car);
+      const placeAt = (pt) => { car.position.set(pt.x, 0.06, pt.z); car.rotation.set(0, pt.yaw, 0); car.updateMatrixWorld(true); };
+      try {
+        state.moodTitle = `Calling a Kuber to ${dest.name}`;
+        indoorTrip.pose = () => keloAction('greet');
+        state.speechBubble = `Calling a free Kuber to ${dest.name}!`;
+        if (typeof laCaption === 'function') laCaption(`Kuber: Free ride ($0.00) to ${dest.name} — driver arriving!`, 2000);
+        // Car pulls up from 22 units behind the pickup spot
+        const p0 = laPathAt(ridePath, 0), p1 = laPathAt(ridePath, Math.min(ridePath.len, 6));
+        const dx = p1.x - p0.x, dz = p1.z - p0.z, dl = Math.hypot(dx, dz) || 1;
+        const approach = laMakePath([
+          { x: p0.x - (dx / dl) * 22, y: 0.06, z: p0.z - (dz / dl) * 22 },
+          { x: p0.x, y: 0.06, z: p0.z }
+        ]);
+        await tripRide(1500 * LA_TIME_SCALE, (e) => placeAt(laPathAt(approach, approach.len * e)));
+        indoorTrip.pose = null;
+        if (laTrip.abort) return false;
+        // Kelo gets into the Kuber
+        laTrip.kuber = car;
+        indoorTrip.pos.x = p0.x; indoorTrip.pos.y = 0.72; indoorTrip.pos.z = p0.z;
+        indoorTrip.rotY = p0.yaw;
+        indoorTrip.pose = () => keloAction('sit');
+        state.moodTitle = `In a Kuber to ${dest.name}`;
+        state.speechBubble = `Free Kuber ride to ${dest.name}!`;
+        const ms = Math.max(2400, ridePath.len / 26 * 1000) * LA_TIME_SCALE;
+        await tripRide(ms, (e) => {
+          const pt = laPathAt(ridePath, ridePath.len * e);
+          placeAt(pt);
+          indoorTrip.pos.x = pt.x; indoorTrip.pos.y = 0.72; indoorTrip.pos.z = pt.z;
+          indoorTrip.rotY = pt.yaw;
+        });
+        // Kelo hops out at the destination curb
+        laTrip.kuber = null;
+        indoorTrip.pose = null;
+        indoorTrip.pos.x = dest.door.x + LA_ORIGIN.x;
+        indoorTrip.pos.z = dest.door.z + LA_ORIGIN.z;
+        indoorTrip.pos.y = dest.door.y !== undefined ? dest.door.y : LA_CURB;
+        const L = laState(); L.kubers = (L.kubers || 0) + 1;
+        state.speechBubble = `Arrived at ${dest.name} — thanks, Kuber!`;
+        // Car drives away down the street
+        const pEnd = laPathAt(ridePath, ridePath.len);
+        const depart = laMakePath([
+          { x: pEnd.x, y: 0.06, z: pEnd.z },
+          { x: pEnd.x + Math.cos(pEnd.yaw) * 22, y: 0.06, z: pEnd.z - Math.sin(pEnd.yaw) * 22 }
+        ]);
+        await tripRide(1200 * LA_TIME_SCALE, (e) => placeAt(laPathAt(depart, depart.len * e)));
+        return true;
+      } finally {
+        laTrip.kuber = null;
+        indoorTrip.pose = null;
+        if (car.parent) car.parent.remove(car);
+        car.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+      }
+    }
+
+async function laCallKuber(destId = null) {
+      if (laTrip.phase !== 'la' || !laWorld || !laWorld.places) return false;
+      const ids = Object.keys(laWorld.places).filter(id => id !== laLifeNow.at);
+      if (!ids.length) return false;
+      const target = destId && laWorld.places[destId] ? destId : ids[Math.floor(Math.random() * ids.length)];
+      return await laGoTo(target, laWorld, { kuber: true });
+    }
 
 // Now and then, with the expansion on, money in the bank and nothing to do, he decides to spend a day in
 // LA by himself (daytime on his clock, not more than once in a while)

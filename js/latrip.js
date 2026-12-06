@@ -310,6 +310,16 @@ function laCamFrame(dt) {
         return true;
       }
       if (laTrip.room && state.cameraMode === 'follow') return laRoomCamFrame(dt);
+      if (laTrip.kuber && state.cameraMode === 'follow') {
+        const car = laTrip.kuber, yaw = car.rotation.y, fwdX = Math.cos(yaw), fwdZ = -Math.sin(yaw);
+        const want = laCamTmp.p.set(car.position.x - fwdX * 11, car.position.y + 5.2, car.position.z - fwdZ * 11);
+        const look = laCamTmp.t.set(car.position.x + fwdX * 2, car.position.y + 1.4, car.position.z + fwdZ * 2);
+        if (!laTrip.camCur) laTrip.camCur = { p: want.clone(), t: look.clone() };
+        const k = 1 - Math.exp(-16 * dt);
+        laTrip.camCur.p.lerp(want, k); laTrip.camCur.t.lerp(look, k);
+        camera.position.copy(laTrip.camCur.p); controls.target.copy(laTrip.camCur.t);
+        return true;
+      }
       if (laTrip.cam !== 'ride' || !laTrip.train || state.cameraMode !== 'follow') return false;
       const seat = laTrip.seat, car = laTrip.train.cars[seat ? seat.car : 0];
       // (from the open side of the train, away from the platform)

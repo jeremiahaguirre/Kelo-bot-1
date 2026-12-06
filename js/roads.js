@@ -322,6 +322,21 @@ function buildRoadSurfaces3D() {
         });
       });
 
+      // Seamless 3D compacted-gravel roads (Main Street, Workshop Road, Haul Road, etc.)
+      KELO_ROADS.filter(r => r.kind === 'gravel').forEach((r, gi) => {
+        const smp = roadSamples(r, S.step), h = r.w / 2, lift = 0.032 + gi * 0.001;
+        strip(r, smp, -h - 0.65, h + 0.65, 0.018, 0x857c6b);
+        strip(r, smp, -h, h, lift, 0x9b907e);
+        strip(r, smp, -h * 0.45, h * 0.45, lift + 0.003, 0x8e8372);
+      });
+
+      // Seamless 3D stone-paver footpaths in town (Shore Promenade, Garden Lane, NetNode Lane)
+      KELO_ROADS.filter(r => r.kind === 'path').forEach((r, pi) => {
+        const smp = roadSamples(r, 0.75), h = r.w / 2, lift = 0.038 + pi * 0.001;
+        strip(r, smp, -h - 0.14, h + 0.14, lift + 0.006, 0x8f8372);
+        strip(r, smp, -h, h, lift, 0xb6a792);
+      });
+
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));

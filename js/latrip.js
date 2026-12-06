@@ -415,9 +415,23 @@ function laOnLayers(root) {
       root.traverse(o => o.layers.enable(LA_LAYER));
     }
 
+function laTransitionFlash(ms = 420) {
+      if (typeof document === 'undefined' || !document.body) return;
+      let el = document.getElementById('laTransitionCurtain');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'laTransitionCurtain';
+        el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9998;background:radial-gradient(circle at center,rgba(15,23,42,0.55),#020617 85%);opacity:0;transition:opacity ' + Math.round(ms * 0.45) + 'ms ease-out;';
+        document.body.appendChild(el);
+      }
+      el.style.opacity = '0.92';
+      setTimeout(() => { el.style.opacity = '0'; }, Math.round(ms * 0.5));
+    }
+
 let laWorld = null;   // { group, floors, station, ground(x,z), ... } (js/lamap.js)
 function laSceneEnter() {
       if (laTrip.inLA) return laWorld;
+      laTransitionFlash(450);
       if (!laWorld) {
         const t0 = performance.now();
         laWorld = typeof laBuildWorld === 'function' ? laBuildWorld() : null;
@@ -442,6 +456,7 @@ function laSceneEnter() {
     }
 function laSceneExit() {
       if (!laTrip.inLA && !laWorld) return;
+      laTransitionFlash(450);
       laTrip.inLA = false;
       laShowLayers(false);
       laSetBounds(false);

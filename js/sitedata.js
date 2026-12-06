@@ -33,7 +33,7 @@ const SITE = {
   // Town (unchanged): the buildings and the streets between them; Kelo-1 doesn't build here
   town: { minX: -24.5, maxX: 19, minZ: -20.5, maxZ: 7.8 },
   layout: {
-    house: { x: -9.5, z: -15.2 }, storehouse: { x: 9.6, z: -14.9 }, weld: { x: -1.2, z: -14.7 }, workBench: { x: 2.3, z: -12.3 },
+    house: { x: -9.5, z: -15.2 }, storehouse: { x: 9.6, z: -14.9 }, weld: { x: 50.7, z: -24.7 }, workBench: { x: 56.3, z: -23.3 },
     museum: { x: -23, z: -15.5 }, windSock: { x: -36, z: -2.5 }, stove: { x: -15.6, z: -12.6 }, campfire: { x: -33, z: -12.5 },
     garden: { x: -10.7, z: 1.6 }
   },

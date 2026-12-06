@@ -654,7 +654,7 @@ registerWorkshopMachine({
 // --- His own 3D printer (js/printer.js) lives in the Workshop ----------------------------------------
 // Once the Workshop is there, the printer he was given stands on its own bench in the bench bay by the
 // desktop printers (not by the outdoor Welding Studio), and he walks in through the door to use it.
-const PRINTER_BAY = { x: WORKSHOP_STATIONS.bench.local.x, z: WORKSHOP_STATIONS.bench.local.z, standZ: WORKSHOP_STATIONS.bench.local.z - 1.3 };
+const PRINTER_BAY = { x: 2.5, z: 6.6, standZ: 5.3 };
 if (typeof PRINTER_SPOT !== 'undefined' && typeof PRINTER_STAND !== 'undefined') {
   const spot = workshopToWorld(PRINTER_BAY.x, PRINTER_BAY.z, 1), stand = workshopToWorld(PRINTER_BAY.x, PRINTER_BAY.standZ, 1);
   PRINTER_SPOT.x = spot.x; PRINTER_SPOT.z = spot.z;

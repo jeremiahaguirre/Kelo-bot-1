@@ -33,7 +33,9 @@ function laWalkLocal(pts, speed) {
 async function laGoTo(id, W = laWorld, opts = null) {
       if (!W || !W.places || !W.places[id]) return false;
       const here = laHere();
-      const from = laLifeNow.at && W.places[laLifeNow.at] ? W.places[laLifeNow.at].node : laNavNearest(W, here.x, here.z);
+      const cached = laLifeNow.at && W.places[laLifeNow.at];
+      const nearCached = cached && Math.hypot(cached.door.x - here.x, cached.door.z - here.z) < 6;
+      const from = nearCached ? cached.node : laNavNearest(W, here.x, here.z);
       const to = W.places[id].node;
       const path = laNavPath(W, from, to);
       if (!path) return false;

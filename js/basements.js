@@ -159,7 +159,7 @@ function updateIndoorTrip(t) {
       if (trip.path && !hold) {
         let move = trip.speed * dt;
         // A hidden tab can stall the frames: never leave a walk hanging for long
-        if (Date.now() - trip.walkStarted > 90000) move = Infinity;
+        if (Date.now() - trip.walkStarted > (trip.walkMaxMs || 90000)) move = Infinity;
         while (move > 0 && trip.path.length) {
           const p = trip.path[0];
           const dx = p.x - pos.x, dz = p.z - pos.z, h = Math.hypot(dx, dz);
@@ -207,6 +207,9 @@ function tripWalk(points, speed = INDOOR_WALK_SPEED) {
         indoorTrip.crouchTarget = 0;
         indoorTrip.speed = speed;
         indoorTrip.walkStarted = Date.now();
+        let dist = indoorTrip.pos ? Math.hypot(points[0].x - indoorTrip.pos.x, points[0].z - indoorTrip.pos.z) : 0;
+        for (let i = 1; i < points.length; i++) dist += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
+        indoorTrip.walkMaxMs = Math.max(90000, (dist / Math.max(0.5, speed || INDOOR_WALK_SPEED)) * 1000 + 60000);
         indoorTrip.path = points.map(p => ({ ...p }));
         indoorTrip.resolve = resolve;
       });

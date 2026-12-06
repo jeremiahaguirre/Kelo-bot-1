@@ -1757,9 +1757,103 @@ function wsSetDeck(opacity) {
       }
     }
 
-// Walk onto the platform, ride it, walk off onto the other floor
-async function wsChangeFloor(site, cur, floor) {
+const WS_STAIR_X1 = -7.35;
+const WS_STAIR_X2 = -6.55;
+const WS_STAIR_Z0 = 6.9;
+const WS_STAIR_Z1 = 3.0;
+
+function wsStairEntry(floor) {
+      if (floor === 2) return { x: -3.5, z: 7.2 };
+      if (floor === 3) return { x: -5.4, z: 7.2 };
+      return { x: WS_STAIR_X1, z: 7.2 };
+    }
+
+// Local { x, z, y, floor } waypoints up or down the switchback steel stair tower between floors 1, 2, and 3
+function wsStairWaypoints(fromFloor, toFloor) {
+      const pts = [];
+      if (fromFloor === toFloor) return pts;
+      const push = (x, z, y, floor) => pts.push({ x, z, y, floor });
+      if (toFloor > fromFloor) {
+        for (let f = fromFloor; f < toFloor; f++) {
+          const ya = wsFloorY(f), yb = wsFloorY(f + 1), mid = (ya + yb) / 2;
+          if (f === 2) {
+            push(-3.95, 7.2, ya, 2);
+            push(WS_STAIR_X2, 7.2, ya, 2);
+          }
+          push(WS_STAIR_X1, WS_STAIR_Z0, ya, f);
+          push(WS_STAIR_X1, WS_STAIR_Z1, mid, f);
+          push(WS_STAIR_X2, WS_STAIR_Z1 - 0.35, mid, f);
+          push(WS_STAIR_X2, WS_STAIR_Z1, mid, f);
+          push(WS_STAIR_X2, WS_STAIR_Z0, yb, f + 1);
+          push(WS_STAIR_X2, 7.2, yb, f + 1);
+          if (f + 1 === 2) {
+            push(-3.95, 7.2, yb, 2);
+            push(-3.5, 7.2, yb, 2);
+          } else if (f + 1 === 3) {
+            push(-5.4, 7.2, yb, 3);
+          }
+        }
+      } else {
+        for (let f = fromFloor; f > toFloor; f--) {
+          const yb = wsFloorY(f), ya = wsFloorY(f - 1), mid = (ya + yb) / 2;
+          if (f === 2) {
+            push(-3.95, 7.2, yb, 2);
+            push(WS_STAIR_X2, 7.2, yb, 2);
+          } else if (f === 3) {
+            push(WS_STAIR_X2, 7.2, yb, 3);
+          }
+          push(WS_STAIR_X2, WS_STAIR_Z0, yb, f);
+          push(WS_STAIR_X2, WS_STAIR_Z1, mid, f);
+          push(WS_STAIR_X1, WS_STAIR_Z1 - 0.35, mid, f);
+          push(WS_STAIR_X1, WS_STAIR_Z1, mid, f);
+          push(WS_STAIR_X1, WS_STAIR_Z0, ya, f - 1);
+          push(WS_STAIR_X1, 7.2, ya, f - 1);
+          if (f - 1 === 2) {
+            push(WS_STAIR_X2, 7.2, ya, 2);
+            push(-3.95, 7.2, ya, 2);
+            push(-3.5, 7.2, ya, 2);
+          }
+        }
+      }
+      return pts;
+    }
+
+function wsChooseFloorRoute(cur, fromFloor, toFloor) {
+      if (fromFloor === toFloor) return 'lift';
+      const s = wsStairEntry(fromFloor);
+      const l = { x: WS_LIFT.x - WS_LIFT.w / 2 - 0.5, z: WS_LIFT_GATE };
+      const px = cur && typeof cur.x === 'number' ? cur.x : 0;
+      const pz = cur && typeof cur.z === 'number' ? cur.z : 0;
+      const dStairs = Math.hypot(px - s.x, pz - s.z);
+      const dLift = Math.hypot(px - l.x, pz - l.z);
+      return dStairs <= dLift + 2.0 ? 'stairs' : 'lift';
+    }
+
+// Walk onto the platform and ride it, OR walk up/down the switchback steel stairs
+async function wsChangeFloor(site, cur, floor, via = null) {
       const from = workshopTrip.floor;
+      if (from === floor) return cur;
+      const route = via || wsChooseFloorRoute(cur, from, floor);
+      if (route === 'stairs') {
+        const entry = wsStairEntry(from);
+        await wsWalkTo(site, cur, entry);
+        if (floor > 1) workshopShowFloor(floor, true);
+        tripMood(`Taking the stairs to floor ${floor}`, floor > from ? `Taking the steps up to floor ${floor}!` : `Heading down the steps to floor ${floor}.`);
+        const pts = wsStairWaypoints(from, floor);
+        for (const p of pts) {
+          if (p.floor !== workshopTrip.floor) {
+            workshopTrip.floor = p.floor;
+            if (p.floor > 1) workshopShowFloor(p.floor, true);
+            if (typeof wsSetDecksFor === 'function') wsSetDecksFor(p.floor);
+          }
+          await tripWalk([siteToWorld(site, p.x, p.z, p.y)]);
+        }
+        workshopTrip.floor = floor;
+        if (typeof wsSetDecksFor === 'function') wsSetDecksFor(floor);
+        const vf = typeof shopVisitActive === 'function' && shopVisitActive() && typeof shopVisit !== 'undefined' ? shopVisit.floor : null;
+        [2, 3].forEach(f => { if (f !== floor && f !== vf) workshopShowFloor(f, false); });
+        return wsStairEntry(floor);
+      }
       const onLift = { x: WS_LIFT.x, z: WS_LIFT_GATE };
       await wsWalkTo(site, cur, { x: WS_LIFT.x - WS_LIFT.w / 2 - 0.5, z: WS_LIFT_GATE });
       await tripWalk([siteToWorld(site, onLift.x, onLift.z, wsFloorY(from))]);

@@ -745,6 +745,80 @@ function weatherSummaryForAI() {
       return parts.length ? parts.join('; ') : 'clear';
     }
 
+let weatherSnowmanMesh = null;
+async function buildSnowmanActivity(originLabel = 'Winter Fun') {
+      if (currentSeason() !== 'Winter' || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      state.isPracticing = true;
+      try {
+        const sx = (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.house ? MAP_LAYOUT.house.x - 4.2 : -13.7);
+        const sz = (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.house ? MAP_LAYOUT.house.z + 5.5 : -9.7);
+        state.currentLocKey = 'custom';
+        state.customPlaceName = 'his snowy front yard';
+        state.targetPos = { x: sx - 1.2, z: sz };
+        state.moodEmoji = '⛄';
+        state.moodTitle = 'Building a snowman';
+        state.speechBubble = 'The snow is packing together nicely—time to build a snowman!';
+        renderAllUI();
+        await waitForArrival(45000);
+        if (typeof scene !== 'undefined' && scene) {
+          if (weatherSnowmanMesh) scene.remove(weatherSnowmanMesh);
+          const sm = new THREE.Group();
+          const snow = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
+          const coal = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
+          const carrot = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 });
+          const scarf = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.8 });
+          [[0.52, 0.45], [0.38, 1.18], [0.27, 1.72]].forEach(([r, y]) => {
+            const b = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), snow);
+            b.position.y = y; b.castShadow = true; sm.add(b);
+          });
+          [-0.09, 0.09].forEach(ex => {
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), coal);
+            eye.position.set(ex, 1.78, 0.24); sm.add(eye);
+          });
+          const nose = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.2, 6), carrot);
+          nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.71, 0.32); sm.add(nose);
+          const sc = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.05, 6, 14), scarf);
+          sc.rotation.x = Math.PI / 2; sc.position.y = 1.48; sm.add(sc);
+          const sy = typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(sx, sz) : 0;
+          sm.position.set(sx, sy, sz);
+          scene.add(sm);
+          weatherSnowmanMesh = sm;
+        }
+        state.happiness = Math.min(100, (state.happiness || 0) + 10);
+        state.calmLevel = Math.min(100, (state.calmLevel || 0) + 8);
+        state.changedLatelySummary = 'Built a snowman with a red scarf in his snowy front yard.';
+        if (typeof showToast === 'function') showToast('⛄ Kelo-1 built a snowman!');
+        renderAllUI();
+        return true;
+      } finally {
+        state.isPracticing = false;
+      }
+    }
+
+async function summerCampfireStory(originLabel = 'Summer Dusk') {
+      if (currentSeason() !== 'Summer' || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      state.isPracticing = true;
+      try {
+        const cf = typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.campfire ? MAP_LAYOUT.campfire : { x: -33, z: -12.5 };
+        state.currentLocKey = 'custom';
+        state.customPlaceName = 'the lakeside campfire';
+        state.targetPos = { x: cf.x + 1.8, z: cf.z + 1.2 };
+        state.moodEmoji = '🔥';
+        state.moodTitle = 'Telling stories by the campfire';
+        state.speechBubble = 'Warm summer dusk by the fire—let me tell a story about the valley.';
+        renderAllUI();
+        await waitForArrival(45000);
+        await new Promise(r => setTimeout(r, 3500));
+        state.calmLevel = Math.min(100, (state.calmLevel || 0) + 10);
+        state.happiness = Math.min(100, (state.happiness || 0) + 8);
+        if (typeof companionSay === 'function') companionSay('That was a great story, Kelo!', 3200);
+        renderAllUI();
+        return true;
+      } finally {
+        state.isPracticing = false;
+      }
+    }
+
 window.addEventListener('DOMContentLoaded', () => {
   // After the scene, the trees and the obstacles exist
   setTimeout(() => {

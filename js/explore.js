@@ -553,6 +553,10 @@ function exploreBindPointer() {
         exploreHideSpotMenu();
         const p = exploreTerrainPoint(e.clientX, e.clientY);
         if (!p) return;
+        if ((e.shiftKey || e.altKey) && typeof dropLookBeacon === 'function') {
+          dropLookBeacon(p.x, p.z);
+          return;
+        }
         exploreFlyTo({ x: p.x, z: p.z, dist: exploreClamp(exploreCam.cur ? exploreCam.cur.dist : 24, 14, 24) });
       });
     }

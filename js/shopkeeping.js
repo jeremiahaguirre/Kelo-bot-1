@@ -1012,7 +1012,12 @@ function markListingSold(id) {
       }
       removeSoldThing(l);
       if (!(def && def.skipShopEarnings)) {
-        shop.earnings = Math.round((shop.earnings + (Number(l.price) || 0)) * 100) / 100;
+        const earned = Number(l.price) || 0;
+        shop.earnings = Math.round((shop.earnings + earned) * 100) / 100;
+        if (earned > 0 && typeof laState === 'function') {
+          const L = laState();
+          L.cash = Math.round(((L.cash || 0) + earned * 0.25) * 100) / 100;
+        }
       }
       shop.sold.unshift({ id: l.id, name: l.name, price: l.price, soldAt: Date.now() });
       if (shop.sold.length > 30) shop.sold.length = 30;

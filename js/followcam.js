@@ -83,6 +83,10 @@ function fcamChaseUpdate(dt) {
       fcamState.headingReady = false;
       fcamState.applyingPreset = false;
     }
+    const focusingAction = Boolean(state.isPainting || state.isWelding || state.currentLocKey === 'paint' || (typeof wildStudyFace !== 'undefined' && wildStudyFace !== null));
+    if (focusingAction && Date.now() - fcamState.lastUserOrbitAt > 2500 && Number.isFinite(exploreCam.goal.dist)) {
+      exploreCam.goal.dist += (5.8 - exploreCam.goal.dist) * fcamDamp(2.2, dt);
+    }
     return;
   }
 

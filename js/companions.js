@@ -1275,6 +1275,22 @@ function petCompanion() {
       return true;
     }
 
+function dropPetTreat() {
+      const hasPet = typeof featureOn === 'function' ? featureOn('pet') : Boolean(companionPet);
+      if (!hasPet || state.isSleeping) return false;
+      if (!companionPet) buildPet3D();
+      if (companionPet) {
+        companionPetHappyUntil = Date.now() + 9000;
+        state.speechBubble = `Here's a crunchy treat for ${petName()}!`;
+      }
+      state.happiness = Math.min(100, (state.happiness || 0) + 4);
+      state.calmLevel = Math.min(100, (state.calmLevel || 0) + 3);
+      if (typeof showToast === 'function') showToast(`🦴 Dropped a treat for ${petName()}`);
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      renderAllUI();
+      return true;
+    }
+
 function initCompanionsUI() {
       const section = document.getElementById('companionsSection');
       if (!section || section.dataset.bound) return;

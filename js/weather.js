@@ -243,6 +243,7 @@ applyTimeOfDay = function () {
 
 // Every frame: ease the rain in and out, move the drops, wet and dry the ground
 let weatherLookMeteors = null;
+let weatherLookMist = null;
 
 function updateWeatherLook(t, dt) {
       const raining = isRaining();
@@ -318,6 +319,29 @@ function updateWeatherLook(t, dt) {
               mt.m.position.set(mt.x0 + k * 28, mt.y0 - k * 14, mt.z0 + k * 8);
               mt.mat.opacity = Math.sin(k * Math.PI) * 0.9;
             }
+          });
+        }
+        // Morning lake mist hovering over the water at dawn
+        const hr = typeof worldNow === 'function' ? worldNow().hour : 12;
+        const mistAmt = (hr >= 5.2 && hr <= 8.5 && !raining) ? Math.sin(((hr - 5.2) / 3.3) * Math.PI) : 0;
+        if (!weatherLookMist && mistAmt > 0.05 && typeof SITE !== 'undefined' && SITE.lake) {
+          const mMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+          weatherLookMist = {
+            mat: mMat,
+            planes: Array.from({ length: 4 }, (_, i) => {
+              const p = new THREE.Mesh(new THREE.PlaneGeometry(36, 14), mMat);
+              p.rotation.x = -Math.PI / 2;
+              p.position.set(-25 + i * 24, 0.35 + (i % 2) * 0.25, SITE.lake.shoreZ + 8);
+              scene.add(p);
+              return p;
+            })
+          };
+        }
+        if (weatherLookMist) {
+          weatherLookMist.mat.opacity = mistAmt * 0.18;
+          weatherLookMist.planes.forEach((p, i) => {
+            p.visible = mistAmt > 0.03;
+            if (p.visible) p.position.x = (-25 + i * 24) + Math.sin(t * 0.12 + i) * 3.5;
           });
         }
       }

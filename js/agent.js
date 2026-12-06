@@ -3174,3 +3174,45 @@ Return JSON with keys:
       renderAllUI();
       if (typeof keloSpeak === 'function') keloSpeak(botReply, { source: 'note' });
     }
+
+// --- Valley Scrapbook & Milestone Stamps ----------------------------------------------------------
+function awardScrapbookStamp(id, title, emoji = '🏅', note = '') {
+      if (!id || !title) return false;
+      if (!Array.isArray(state.scrapbook)) state.scrapbook = [];
+      if (state.scrapbook.some(s => s && s.id === id)) return false;
+      state.scrapbook.unshift({ id: String(id), title: String(title).slice(0, 64), emoji: String(emoji || '🏅'), note: String(note || '').slice(0, 140), at: Date.now() });
+      if (state.scrapbook.length > 24) state.scrapbook.length = 24;
+      if (typeof showToast === 'function') showToast(`${emoji} Stamp unlocked: ${title}`);
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      return true;
+    }
+
+// --- Click-to-Point ("Look Here, Kelo") Beacon ---------------------------------------------------
+let _lookBeaconMesh = null;
+function dropLookBeacon(x, z) {
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+      const gx = clampNumber(x, typeof WORLD_MIN_X === 'number' ? WORLD_MIN_X : -360, typeof WORLD_MAX_X === 'number' ? WORLD_MAX_X : 680, 0);
+      const gz = clampNumber(z, typeof WORLD_VALLEY_MIN_Z === 'number' ? WORLD_VALLEY_MIN_Z : -1500, typeof WORLD_MAX_Z === 'number' ? WORLD_MAX_Z : 40, 0);
+      if (typeof scene !== 'undefined' && scene) {
+        if (!_lookBeaconMesh) {
+          _lookBeaconMesh = new THREE.Mesh(
+            new THREE.RingGeometry(0.45, 0.72, 24),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+          );
+          _lookBeaconMesh.rotation.x = -Math.PI / 2;
+          scene.add(_lookBeaconMesh);
+        }
+        const gy = typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(gx, gz) : 0;
+        _lookBeaconMesh.position.set(gx, gy + 0.08, gz);
+        _lookBeaconMesh.visible = true;
+        setTimeout(() => { if (_lookBeaconMesh) _lookBeaconMesh.visible = false; }, 14000);
+      }
+      state.currentLocKey = 'custom';
+      state.customPlaceName = 'where you pointed';
+      state.targetPos = { x: gx, z: gz };
+      state.moodEmoji = '👀';
+      state.moodTitle = 'Checking out where you pointed';
+      state.speechBubble = 'On my way to check that spot out!';
+      if (typeof renderAllUI === 'function') renderAllUI();
+      return true;
+    }

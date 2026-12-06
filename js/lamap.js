@@ -357,16 +357,30 @@ function laBuildStation(W) {
         laBox(g, w - 0.8, 0.06, len - 6, M.white, p.x, PY + 5.25, cz, { shadow: false });
         laBox(g, 0.28, 0.05, len - 8, platLamp, p.x, PY + 5.2, cz, { shadow: false });
         for (let z = y0 + 5; z < y1 - 3; z += 9) laCyl(g, 0.16, 0.16, 5.3, M.steel, p.x + (k ? 0 : -0.6), PY + 2.65, z, 10);
-        // benches
-        for (let z = y0 + 9.5; z < y1 - 6; z += 18) { laBox(g, 0.6, 0.08, 2.4, M.steel, p.x - 0.4 + (k ? 0.4 : 0), PY + 0.69, z); laBox(g, 0.5, 0.65, 0.12, M.steel, p.x - 0.4 + (k ? 0.4 : 0), PY + 0.33, z); }
+        // benches & waste bins
+        for (let z = y0 + 9.5; z < y1 - 6; z += 18) {
+          const bx = p.x - 0.4 + (k ? 0.4 : 0);
+          laBox(g, 0.6, 0.08, 2.4, M.steel, bx, PY + 0.69, z);
+          laBox(g, 0.5, 0.65, 0.12, M.steel, bx, PY + 0.33, z);
+          laCyl(g, 0.22, 0.2, 0.85, M.concreteDark, bx, PY + 0.42, z + 2.2, 10);
+        }
+        // safety railings at both ends of each platform
+        [y0 + 0.5, y1 - 0.5].forEach(ez => {
+          laBox(g, p.x1 - p.x0 - 0.4, 0.08, 0.08, M.yellow, p.x, PY + 1.05, ez);
+          [-0.35, 0, 0.35].forEach(rx => laBox(g, 0.08, 1.05, 0.08, M.steel, p.x + rx * (p.x1 - p.x0), PY + 0.52, ez));
+        });
       });
-      // station signs on the canopy columns
+      // station signs and hanging track wayfinding signs on the canopy columns
       [side.x, island.x].forEach((x, k) => [cz - 10, cz + 10].forEach(z => {
         const s = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.7), new THREE.MeshBasicMaterial({ map: laSignTexture('LA STATION', { bg: '#1e3a5f' }), side: THREE.DoubleSide }));
         s.position.set(x + (k ? 0 : -0.6), PY + 3.6, z);
         s.rotation.y = Math.PI / 2;
         g.add(s);
       }));
+      const trackSign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.65), new THREE.MeshBasicMaterial({ map: laSignTexture('TRACK 1 · VALLEY', { bg: '#0f172a', fg: '#fbbf24' }), side: THREE.DoubleSide }));
+      trackSign.position.set(side.x + 0.2, PY + 4.4, cz);
+      trackSign.rotation.y = Math.PI / 2;
+      g.add(trackSign);
       // The transit hall: a glass-fronted hall west of the side platform, its floor level with it
       const hx0 = S(P.hall[0], 0).x, hx1 = side.x0, hz0 = S(0, P.hall[2]).z, hz1 = S(0, P.hall[3]).z;
       const hw = hx1 - hx0, hd = hz1 - hz0, hcx = (hx0 + hx1) / 2, hcz = (hz0 + hz1) / 2, HH = 7.5;

@@ -432,8 +432,8 @@ function buildHomesteadAndBuildings3D() {
         signPost.position.set(0, 1.0, -0.8);
         forgeGroup.add(bench, argonTank, anvil, signPost, forgeSign);
         scene.add(forgeGroup);
+        worldObstacles.push({ x: MAP_LAYOUT.weld.x, z: MAP_LAYOUT.weld.z, r: 1.5 });
       }
-      worldObstacles.push({ x: MAP_LAYOUT.weld.x, z: MAP_LAYOUT.weld.z, r: 1.5 });
 
       // Welding Sparks Particle System
       const sparkGeo = new THREE.BufferGeometry();

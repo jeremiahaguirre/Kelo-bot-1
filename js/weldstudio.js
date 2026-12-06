@@ -59,7 +59,8 @@ function pegboardTexture() {
     }
 
 function buildWeldingStudio3D() {
-      const gy = getAnalyticalGroundHeight(WELD_STUDIO.x, WELD_STUDIO.z);
+      const inWorkshop = typeof WORKSHOP_PAD_Y === 'number' && typeof WS_F1 === 'number';
+      const gy = inWorkshop ? (WORKSHOP_PAD_Y + WS_F1) : getAnalyticalGroundHeight(WELD_STUDIO.x, WELD_STUDIO.z);
       const g = new THREE.Group();
       g.position.set(WELD_STUDIO.x, gy, WELD_STUDIO.z);
       const finish = (m, k, o) => { if (typeof finishMaterial === 'function') finishMaterial(m, k, o); return m; };
@@ -98,29 +99,31 @@ function buildWeldingStudio3D() {
       const floorMat = new THREE.MeshStandardMaterial({ map: scorchedConcreteTexture(), roughness: 0.92 });
       floorMat.map.anisotropy = 4;
 
-      // --- Slab, walls and roof (local x -1.9..2.9, z -2.1..2.2; the open front faces the path)
-      const slab = add(new THREE.BoxGeometry(4.8, 0.06, 4.3), floorMat, 0.5, 0.0, 0.05);
-      slab.castShadow = false;
-      const back = box(4.8, 3.0, 0.08, cladding, 0.5, 1.5, -2.12);
-      if (typeof worldScaleUVs === 'function') worldScaleUVs(back.geometry, 1.6);
-      const left = box(0.08, 3.0, 2.1, cladding, -1.88, 1.5, -1.08);
-      if (typeof worldScaleUVs === 'function') worldScaleUVs(left.geometry, 1.6);
-      // Steel posts and a header beam carry the lean-to roof
-      [[-1.88, 0.0], [2.88, 0.0], [2.88, -2.12], [-1.88, -2.12]].forEach(([x, z]) => box(0.12, 3.05, 0.12, frame, x, 1.52, z));
-      box(4.9, 0.18, 0.14, frame, 0.5, 2.95, 0.0);
-      // The roof covers the back half only, so the table stays in view from above
-      const roof = box(5.1, 0.06, 2.5, cladding, 0.5, 3.12, -1.0, 0.12, 0, 0);
-      if (typeof worldScaleUVs === 'function') worldScaleUVs(roof.geometry, 1.6);
+      // --- Interior welding bay safety mat + articulated overhead fume extractor hood & flex duct
+      const matSlab = add(new THREE.BoxGeometry(3.3, 0.025, 2.1), floorMat, 0.25, 0.012, 0.0);
+      matSlab.castShadow = false;
+      // Overhead fume extractor hood & articulated ducting above the welding table
+      const hoodMat = finish(std(0x334155, 0.4, 0.6), 'steel');
+      const hoodCone = add(new THREE.CylinderGeometry(0.18, 0.46, 0.32, 4), hoodMat, 0, 2.15, 0, 0, Math.PI / 4, 0);
+      hoodCone.castShadow = false;
+      hose([[0, 2.31, 0], [0, 2.75, -0.35], [0, 3.05, -0.95]], 0.11, blackSteel);
+      const hoodLight = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.45), new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 1.1 }));
+      hoodLight.rotation.x = Math.PI / 2;
+      hoodLight.position.set(0, 1.98, 0);
+      g.add(hoodLight);
+      // Anti-fatigue rubber mat where Kelo stands to weld
+      box(1.4, 0.02, 0.6, rubber, 0, 0.01, 1.15).castShadow = false;
 
-      // Roll-up door in the right side, rolled most of the way up: drum housing, guide rails and slats
-      box(0.32, 0.36, 2.12, darkPaint, 2.88, 2.78, -1.06);
-      [-0.02, -2.1].forEach(z => box(0.06, 2.6, 0.06, frame, 2.86, 1.3, z));
-      const slats = box(0.04, 0.55, 2.0, finish(std(0xb7bcc2, 0.5, 0.5), 'siding'), 2.88, 2.32, -1.06);
-      if (typeof worldScaleUVs === 'function') worldScaleUVs(slats.geometry, 0.9);
-      box(0.06, 0.05, 2.0, rubber, 2.88, 2.04, -1.06);
-
-      // --- The welding table: 12 mm steel top on square-tube legs, with a shelf below
+      // --- The welding table: 12 mm perforated steel fixture top on square-tube legs, with ground clamp & shelf
       box(2.4, 0.05, 1.4, steel, 0, 0.895, 0);
+      const holeMat = std(0x111827, 0.9);
+      for (let gx = -1.0; gx <= 1.01; gx += 0.25) for (let gz = -0.5; gz <= 0.51; gz += 0.25) {
+        add(new THREE.CircleGeometry(0.016, 8), holeMat, gx, 0.922, gz, -Math.PI / 2, 0, 0).castShadow = false;
+      }
+      // Brass ground clamp clipped to the table + braided copper lead to the welder
+      const brassClamp = std(0xd97706, 0.3, 0.88);
+      box(0.1, 0.04, 0.14, brassClamp, 1.15, 0.91, -0.35);
+      hose([[1.18, 0.91, -0.35], [1.4, 0.55, -0.15], [1.65, 0.4, 0.2]], 0.014, brassClamp);
       [[-1.1, -0.6], [1.1, -0.6], [-1.1, 0.6], [1.1, 0.6]].forEach(([x, z]) => box(0.08, 0.87, 0.08, blackSteel, x, 0.435, z));
       box(2.2, 0.04, 1.2, blackSteel, 0, 0.25, 0);
       box(2.3, 0.06, 0.06, blackSteel, 0, 0.8, 0.62);
@@ -289,18 +292,18 @@ function buildWeldingStudio3D() {
       // His hoses, cables, regulator, hood and the arc itself (js/welding.js), and the work bench next door (js/workbench.js)
       if (typeof buildWeldingRig3D === 'function') buildWeldingRig3D();
       if (typeof buildWorkBench3D === 'function') buildWorkBench3D();
-      // Walls, the rack, the cart and the grinder are solid; the front stays open to the bench
-      const w = (x, z, r) => worldObstacles.push({ x: WELD_STUDIO.x + x, z: WELD_STUDIO.z + z, r });
-      // The back and left walls are straight boxes (js/scene.js obstacleWall), with the corner posts
-      const X = WELD_STUDIO.x, Z = WELD_STUDIO.z;
-      // (`legacy` keeps the circles they replaced for placing the seeded scenery, js/scene.js clearOf)
-      const legacy = [];
-      for (let x = -1.6; x <= 2.7; x += 0.6) legacy.push({ x: X + x, z: Z - 2.15, r: 0.35 });
-      [-1.6, -1.0, -0.4].forEach(z => legacy.push({ x: X - 1.88, z: Z + z, r: 0.35 }));
-      const walls = [...obstacleWall(X - 1.95, Z - 2.12, X + 2.95, Z - 2.12, 0.3), ...obstacleWall(X - 1.88, Z - 2.12, X - 1.88, Z + 0.06, 0.3)];
-      walls.forEach((o, i) => { o.legacy = i ? [] : legacy; });
-      addObstacle(walls, { x: X + 2.88, z: Z, r: 0.12, legacy: [] }, { x: X + 2.88, z: Z - 2.12, r: 0.12, legacy: [] });
-      w(-1.6, -1.2, 0.4); w(-1.5, -0.15, 0.35); w(-1.45, 0.6, 0.25); w(1.65, 0.3, 0.45); w(-1.72, 1.5, 0.15);
+      // Walls, the rack, the cart and the grinder are solid when outdoors; inside the Workshop wsObstacles handles them
+      if (!inWorkshop) {
+        const w = (x, z, r) => worldObstacles.push({ x: WELD_STUDIO.x + x, z: WELD_STUDIO.z + z, r });
+        const X = WELD_STUDIO.x, Z = WELD_STUDIO.z;
+        const legacy = [];
+        for (let x = -1.6; x <= 2.7; x += 0.6) legacy.push({ x: X + x, z: Z - 2.15, r: 0.35 });
+        [-1.6, -1.0, -0.4].forEach(z => legacy.push({ x: X - 1.88, z: Z + z, r: 0.35 }));
+        const walls = [...obstacleWall(X - 1.95, Z - 2.12, X + 2.95, Z - 2.12, 0.3), ...obstacleWall(X - 1.88, Z - 2.12, X - 1.88, Z + 0.06, 0.3)];
+        walls.forEach((o, i) => { o.legacy = i ? [] : legacy; });
+        addObstacle(walls, { x: X + 2.88, z: Z, r: 0.12, legacy: [] }, { x: X + 2.88, z: Z - 2.12, r: 0.12, legacy: [] });
+        w(-1.6, -1.2, 0.4); w(-1.5, -0.15, 0.35); w(-1.45, 0.6, 0.25); w(1.65, 0.3, 0.45); w(-1.72, 1.5, 0.15);
+      }
       return g;
     }
 

@@ -19,7 +19,9 @@ function projectBenchFor(plan) {
 
 function workBenchTopCenter(out = new THREE.Vector3()) {
       const x = WORK_BENCH.x, z = WORK_BENCH.z - WORK_BENCH.depth;
-      return out.set(x, getAnalyticalGroundHeight(x, z) + WORK_BENCH.top, z);
+      const inWs = typeof WORKSHOP_PAD_Y === 'number' && typeof WS_F1 === 'number';
+      const y = inWs ? (WORKSHOP_PAD_Y + WS_F1) : getAnalyticalGroundHeight(x, z);
+      return out.set(x, y + WORK_BENCH.top, z);
     }
 
 function buildWorkBench3D() {
@@ -94,19 +96,42 @@ function buildWorkBench3D() {
         box(0.08, 0.06, 0.9, darkWood, x, 0.62, 0.0);
         [-0.35, 0.35].forEach(z => [-1, 1].forEach(s => box(0.05, 0.66, 0.05, darkWood, x + s * 0.12, 0.31, z, 0, 0, s * 0.2)));
       });
+      // T-track miter slot + brass bench dogs + inlaid ruler strip
+      const brass = std(0xd97706, 0.3, 0.88);
+      box(2.1, 0.008, 0.024, steel, 0, T + 0.002, 0.14);
+      box(1.8, 0.004, 0.028, std(0xfacc15, 0.4), 0, T + 0.002, 0.38);
+      [-0.8, -0.2, 0.4].forEach(bx => cyl(0.016, 0.016, 0.035, brass, bx, T + 0.016, 0.33));
+      // Overhead LED shop-light bar mounted over the pegboard
+      const ledBar = box(1.9, 0.04, 0.12, std(0x334155, 0.4, 0.6), 0, T + 0.94, -0.34);
+      const ledGlow = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xe0f2fe, emissiveIntensity: 1.3 });
+      box(1.82, 0.015, 0.08, ledGlow, 0, T + 0.915, -0.34).castShadow = false;
+      [-0.85, 0.85].forEach(lx => box(0.04, 0.16, 0.14, std(0x334155, 0.4, 0.6), lx, T + 0.86, -0.38));
+      // Cordless drill + charger dock on the right side of the bench
+      box(0.16, 0.04, 0.14, std(0x111827, 0.5), 0.88, T + 0.02, -0.22);
+      box(0.06, 0.14, 0.13, std(0x0284c7, 0.4), 0.88, T + 0.11, -0.22);
+      // Benchtop drill press on the right end of the bench
+      box(0.24, 0.03, 0.34, steel, 0.86, T + 0.015, 0.18);
+      cyl(0.025, 0.025, 0.52, steel, 0.86, T + 0.27, 0.08);
+      box(0.14, 0.16, 0.28, std(0x1e293b, 0.4, 0.5), 0.86, T + 0.48, 0.16);
+      cyl(0.012, 0.012, 0.12, steel, 0.86, T + 0.35, 0.24);
+      // Red/black shop vac tucked under the left end
+      cyl(0.16, 0.16, 0.36, std(0xb91c1c, 0.45), -0.68, 0.18, 0.05);
+      cyl(0.17, 0.16, 0.08, std(0x111827, 0.6), -0.68, 0.38, 0.05);
       const dust = add(new THREE.CircleGeometry(0.9, 20), new THREE.MeshStandardMaterial({ color: 0xe4c896, roughness: 1, transparent: true, opacity: 0.55, depthWrite: false }), 0.1, 0.012, 0.35, -Math.PI / 2, 0, 0);
       dust.scale.set(1.6, 0.8, 1);
       dust.castShadow = false;
       if (typeof makeSignMesh === 'function') {
-        const sign = makeSignMesh('WORK BENCH', { bg: '#3f2a14', fg: '#fcd34d', width: 1.1, height: 0.22 });
-        sign.position.set(0, T + 0.9, -0.41);
+        const sign = makeSignMesh('WORK BENCH', { bg: '#0f172a', fg: '#facc15', width: 1.1, height: 0.22 });
+        sign.position.set(0, T + 1.06, -0.41);
         g.add(sign);
       }
       scene.add(g);
       workBenchGroup = g;
-      // Solid: the bench itself and the sawhorses (he stands at the front)
-      [-0.6, 0.6].forEach(dx => worldObstacles.push({ x: c.x + dx, z: c.z - 0.05, r: 0.42 }));
-      worldObstacles.push({ x: c.x + 1.9, z: c.z, r: 0.45 });
+      // Solid when outdoors; inside the Workshop wsObstacles(1) handles it
+      if (typeof WORKSHOP_PAD_Y !== 'number') {
+        [-0.6, 0.6].forEach(dx => worldObstacles.push({ x: c.x + dx, z: c.z - 0.05, r: 0.42 }));
+        worldObstacles.push({ x: c.x + 1.9, z: c.z, r: 0.45 });
+      }
       return g;
     }
 

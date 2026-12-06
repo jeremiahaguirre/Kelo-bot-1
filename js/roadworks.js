@@ -556,7 +556,10 @@ function sendRoadworkList(reqId, lineIds = null, visitor = 'curiousWanderer') {
       const req = state.requestsToUser.find(r => r.id === reqId && r.category === 'joblist');
       if (!req || req.fulfilled) return null;
       const lines = (req.lines || []).filter(l => (l.sent || 0) < l.qty && rwLineGot(l) < l.qty && (!lineIds || lineIds.includes(l.id)));
-      if (!lines.length) return null;
+      if (!lines.length) {
+        if (typeof showToast === 'function') showToast('All remaining items on this list are already sent.');
+        return null;
+      }
       const entry = postMail({ kind: 'jobkit', from: visitor, name: `${req.icon === '🛫' ? 'Runway' : 'Roadwork'} kit (${lines.length} line${lines.length === 1 ? '' : 's'})`, category: 'material', emoji: req.icon,
         note: lines.slice(0, 5).map(l => `${l.name} × ${l.qty}`).join('; ') + (lines.length > 5 ? '…' : '') });
       if (!entry) return null;

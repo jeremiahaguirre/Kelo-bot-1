@@ -1738,14 +1738,16 @@ function recordVisitorMemory(visitorName, actionSummary) {
       savePersistentBrainState();
     }
 
+let _busyStuckSince = 0;
+
 function scheduleNextOrganicImpulse() {
       if (organicTimeoutId) clearTimeout(organicTimeoutId);
 
-      // If someone left him a note in his mailbox, he'll organically notice and read it after a natural pause (8-16s)
+      // If someone left him a note in his mailbox, he'll organically notice and read it after a natural pause (4.5-8.5s)
       const hasWaitingNote = state.unopenedNotesQueue.length > 0;
       const organicDelayMs = hasWaitingNote
-        ? (8500 + Math.random() * 7500)
-        : (20000 + Math.random() * 28000 + (state.calmLevel * 120));
+        ? (4500 + Math.random() * 4000)
+        : (6000 + Math.random() * 8000 + (state.calmLevel * 30));
 
       const rhythmDescriptions = [
         'Lingering in the moment (no schedule)...',
@@ -1761,6 +1763,20 @@ function scheduleNextOrganicImpulse() {
       organicTimeoutId = setTimeout(async () => {
         // Always schedule the next one, even if this one fails, or his life would stop here
         try {
+          const onLATrip = typeof laTrip !== 'undefined' && (laTrip.busy || laTrip.inLA);
+          if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip) {
+            if (!_busyStuckSince) _busyStuckSince = Date.now();
+            else if (Date.now() - _busyStuckSince > 45000) {
+              console.warn('Kelo-1 busy watchdog cleared stale lock flags');
+              state.isBusy = false;
+              state.isBuilding = false;
+              state.isPracticing = false;
+              state.isCollectingMail = false;
+              _busyStuckSince = 0;
+            }
+          } else {
+            _busyStuckSince = 0;
+          }
           if (keloIsFree() && !hasQueuedFreeJob()) {
             if (state.unopenedNotesQueue.length > 0) {
               await processNextUnopenedVisitorNote();
@@ -2708,8 +2724,8 @@ async function receiveItem(name, category, from, note = '', extra = {}) {
 // `context.focus` names something he should consider (a gift, a photo); `context.image` is an analyzed photo.
 async function decideNextAction(trigger = null, originLabel = 'Free Will', context = {}) {
       if (!state.life.bornAt) state.life.bornAt = Date.now();
-      // Wait if he is mid-thought or mid-build, so gifts and photos are never silently dropped
-      for (let i = 0; i < 360 && (state.isBusy || state.isBuilding || state.isPracticing); i++) await new Promise(r => setTimeout(r, 250));
+      // Wait if he is mid-thought or mid-build, so gifts and photos are never silently dropped (capped at 20s)
+      for (let i = 0; i < 80 && (state.isBusy || state.isBuilding || state.isPracticing); i++) await new Promise(r => setTimeout(r, 250));
       if (state.isBusy || state.isBuilding || state.isPracticing) {
         // Still busy after a long job: something that happened to him (a gift, an answer) waits its turn
         if (trigger) doWhenFree(() => decideNextAction(trigger, originLabel, context), { key: `decide:${originLabel}:${String(trigger).slice(0, 160)}` });
@@ -2719,7 +2735,10 @@ async function decideNextAction(trigger = null, originLabel = 'Free Will', conte
       try {
         let decision = null;
         if (hasLLMKey()) {
-          decision = await generateLLMDecision(trigger, context.image);
+          decision = await Promise.race([
+            generateLLMDecision(trigger, context.image),
+            new Promise(r => setTimeout(() => r(null), 22000))
+          ]);
           // Note whether the AI answered, and keep what it came up with so he can draw on it offline
           state.aiOffline = !(decision && decision.actionTitle);
           if (!state.aiOffline) rememberAIDecision(decision);
@@ -2849,10 +2868,13 @@ function runAutonomousLifeTick() {
       runFamiliarRoutineTick();
     }
 
+let _consecutiveStayTicks = 0;
+
 function runFamiliarRoutineTick() {
       // Timeless Pino-style self-direction:
-      // Sometimes he doesn't even change locations—he stays right where he is and deepens his worldview!
-      const staysAndDeepensThought = Math.random() < 0.35;
+      // Occasionally he stays where he is and deepens his worldview, but never twice in a row.
+      const staysAndDeepensThought = _consecutiveStayTicks < 1 && Math.random() < 0.15;
+      _consecutiveStayTicks = staysAndDeepensThought ? _consecutiveStayTicks + 1 : 0;
 
       const evolvingWorldviews = [
         {

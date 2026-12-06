@@ -565,7 +565,23 @@ const KELO_CLIP_DEFS = {
     [1.8, { bodyX: -0.1, headX: -0.04, bodyLift: -0.015, lElbowX: -0.85, rElbowX: -0.85 }, 's'],
     [2.0, { bodyX: -0.16, headX: -0.1, bodyLift: 0.02, lElbowX: -1.05, rElbowX: -1.05, lHandX: 0.22, rHandX: 0.22, lGrip: 0.95, rGrip: 0.95 }, 'i'],   // hoists it up again
     [2.35, { bodyX: -0.12, headX: -0.06, bodyLift: -0.015, lElbowX: -0.85, rElbowX: -0.85 }, 'O'],
-    [3.0, {}, 's']], base: 'first' }
+    [3.0, {}, 's']], base: 'first' },
+  // Stand-up e-scooter: staggered athletic stance on deck, slight forward lean, hands gripping T-bar
+  stepOnScooter: { k: [
+    [0, { lLegX: -0.1, lKneeX: 0.14, rLegX: 0.08, rKneeX: 0.12, bodyX: 0.06, headX: -0.04, lArmX: -0.45, rArmX: -0.45, lElbowX: -0.35, rElbowX: -0.35 }],
+    [0.35, { lLegX: -0.18, lKneeX: 0.24, rLegX: 0.16, rKneeX: 0.22, lift: -0.025, bodyX: 0.13, headX: -0.09, lArmX: -0.78, rArmX: -0.78, lElbowX: -0.52, rElbowX: -0.52, lGrip: 0.9, rGrip: 0.9 }, 's']], root: 1 },
+  scoot: { k: [
+    [0, { lLegX: -0.18, lKneeX: 0.24, rLegX: 0.16, rKneeX: 0.22, lift: -0.025, bodyX: 0.13, headX: -0.09, lArmX: -0.78, rArmX: -0.78, lElbowX: -0.52, rElbowX: -0.52, lGrip: 0.9, rGrip: 0.9 }],
+    [1.4, { lLegX: -0.19, lKneeX: 0.26, rLegX: 0.17, rKneeX: 0.24, lift: -0.028, bodyX: 0.15, bodyZ: 0.02, headX: -0.1, headY: 0.05 }, 's'],
+    [2.8, {}, 's']], base: 'first' },
+  scootLook: { k: [
+    [0, { lLegX: -0.18, lKneeX: 0.24, rLegX: 0.16, rKneeX: 0.22, lift: -0.025, bodyX: 0.13, headX: -0.09, lArmX: -0.78, rArmX: -0.78, lElbowX: -0.52, rElbowX: -0.52, lGrip: 0.9, rGrip: 0.9 }],
+    [0.9, { headY: -0.26, headX: -0.06, bodyY: -0.04 }, 's'],
+    [1.8, { headY: 0.22, headX: -0.08, bodyY: 0.03 }, 's'],
+    [2.6, {}, 's']], base: 'first' },
+  stepOffScooter: { k: [
+    [0, { lLegX: -0.18, lKneeX: 0.24, rLegX: 0.16, rKneeX: 0.22, lift: -0.025, bodyX: 0.13, headX: -0.09, lArmX: -0.78, rArmX: -0.78, lElbowX: -0.52, rElbowX: -0.52, lGrip: 0.9, rGrip: 0.9 }],
+    [0.35, { lLegX: -0.05, lKneeX: 0.08, rLegX: 0.05, rKneeX: 0.06, bodyX: 0.04, lArmX: -0.2, rArmX: -0.2, lGrip: 0.2, rGrip: 0.2 }, 's']], root: 1 }
 };
 // The hands-on-the-wheel pose (a function so the data above can use it before the constant is made)
 function PKW() { return KP.wheel; }
@@ -608,6 +624,7 @@ const KELO_ACTS = {
   fishShow: { loop: ['fishShow'] },
   kite: { loop: ['kiteHold', 'kiteHold', 'kiteTug'] },
   drive: { in: 'getIn', loop: ['drive', 'drive', 'driveLook'], out: 'getOut', ride: 1, hold: 1, bi: 0.1 },
+  scoot: { in: 'stepOnScooter', loop: ['scoot', 'scootLook'], out: 'stepOffScooter', ride: 1, hold: 1, bi: 0.1 },
   row: { in: 'getIn', loop: ['row'], out: 'getOut', ride: 1, hold: 1, bi: 0.1 }
 };
 
@@ -967,8 +984,18 @@ function keloDigActFor(obj) {
 const _kcWl = new THREE.Vector3(), _kcWr = new THREE.Vector3(), _kcRide = { l: null, r: null };
 function keloClipRideReach() {
       const C = keloClip, cur = C.cur;
-      if (!cur || (cur.A.name !== 'drive' && cur.A.name !== 'row') || cur.phase !== 'loop') return null;
+      if (!cur || (cur.A.name !== 'drive' && cur.A.name !== 'row' && cur.A.name !== 'scoot') || cur.phase !== 'loop') return null;
       const opts = C.optsNow;
+      if (opts && (opts.gripL || opts.gripR)) {
+        const pt = (obj, out) => {
+          if (!obj || !obj.parent) return null;
+          obj.updateMatrixWorld(true);
+          return obj.getWorldPosition(out);
+        };
+        _kcRide.l = pt(opts.gripL, _kcWl);
+        _kcRide.r = pt(opts.gripR, _kcWr);
+        if (_kcRide.l || _kcRide.r) return _kcRide;
+      }
       if (opts && (opts.oarL || opts.oarR)) {
         const grip = (oar, out) => {
           if (!oar || !oar.parent || !oar.visible) return null;

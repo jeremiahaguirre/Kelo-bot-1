@@ -440,8 +440,8 @@ function drvStep(m, err, p, dist, dt) {
         hold = now - S.holdSince < 8000;
         if (!hold && typeof currentPathKey !== 'undefined') currentPathKey = '';
       } else S.holdSince = 0;
-      // a crawler pivots on its tracks where it has room to swing its length round; elsewhere it turns in legs
-      if (me.tracked && (S.turning ? false : drvRoom(p.x, p.z, me))) return { rev: false, rateCap: 0.9, creep: 0, hold };
+      // a crawler (or nimble two-wheeler like the e-scooter/bicycle) pivots cleanly without awkward 3-point reverse legs
+      if ((me.tracked || me.kind === 'scooter' || me.kind === 'bike') && (S.turning ? false : drvRoom(p.x, p.z, me))) return { rev: false, rateCap: me.tracked ? 0.9 : 2.6, creep: 0, hold };
       // At the spot chosen for turning round: plan again from here (it has room now)
       if (S.turnSpot && Math.hypot(p.x - S.turnSpot.x, p.z - S.turnSpot.z) < 1.6) { S.turnSpot = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; drvNote('at-turn-spot'); }
       // A wheeled machine turns no tighter than its turning circle. A big change of direction is a

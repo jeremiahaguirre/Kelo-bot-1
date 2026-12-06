@@ -317,6 +317,7 @@ const ITEM_MODEL_RULES = [
   [/\bsaw\b|handsaw/, () => realSize(handSawModel())],
   [/multitool|iron|tool/, () => realSize(toolboxModel())],
   [/canoe|kayak|boat|\braft\b|paddle ?board/, () => rowboatModel()],
+  [/electric scooter|\be-?scooter\b|\bscooter\b/, () => electricScooterModel()],
   [/bike|bicycle|scooter/, () => bicycleModel()],
   [/submarine/, () => {
     const hull = mesh(new THREE.SphereGeometry(0.2, 14, 10), 0xfacc15);

@@ -17,7 +17,9 @@ const GEAR_KNOWHOW = [
     how: 'The left lever swings the cab and stick, the right one lifts the boom and curls the bucket.' },
   { key: 'boat', re: /\b(boat|canoe|kayak|raft|rowboat|sailboat|paddle ?board)\b/i, label: 'a boat', wiki: 'Rowing',
     how: 'Sit facing the back, dip both oars together and pull, then lift them and reach again.' },
-  { key: 'bike', re: /\b(bike|bicycle|scooter)\b/i, label: 'a bicycle', wiki: 'Bicycle',
+  { key: 'scooter', re: /\b(e-?scooter|electric scooter|scooter)\b/i, label: 'a stand-up e-scooter', wiki: 'Electric kick scooter', fuel: 'charge',
+    how: 'Step onto the deck with one foot forward, lean gently into turns, and plug it into the dock outside the house to recharge.' },
+  { key: 'bike', re: /\b(bike|bicycle|skateboard)\b/i, label: 'a bicycle', wiki: 'Bicycle',
     how: 'Keep pedalling to stay balanced, look where you want to go, and squeeze the brakes gently.' },
   { key: 'snowmobile', re: /snowmobile|snow ?machine/i, label: 'a snowmobile', wiki: 'Snowmobile', fuel: 'gasoline',
     how: 'Squeeze the throttle with your thumb, lean into turns, and keep it on the snow.' },
@@ -44,6 +46,7 @@ function knowHowRule(name) {
     }
 
 function fuelLeft(v) {
+      if (fuelNeededBy(v) === 'charge') return typeof v.charge === 'number' ? v.charge : 100;
       // Vehicles saved before fuel existed are treated as full
       return typeof v.fuel === 'number' ? v.fuel : 100;
     }
@@ -68,9 +71,15 @@ function readyToOperate(name, v = null, { quiet = false } = {}) {
       }
       if (v && rule.fuel && fuelLeft(v) <= 0) {
         if (!quiet) {
-          state.speechBubble = `The ${plain} won't start: its tank is empty. It runs on ${rule.fuel}.`;
-          renderAllUI();
-          requestFuel(rule.fuel, `My ${plain} is out of ${rule.fuel}, so it won't go anywhere.`);
+          if (rule.fuel === 'charge') {
+            state.speechBubble = `The ${plain}'s battery is empty. It needs to recharge at the house dock.`;
+            renderAllUI();
+            if (typeof scooterToDock === 'function') scooterToDock(v, 'Recharging the e-scooter');
+          } else {
+            state.speechBubble = `The ${plain} won't start: its tank is empty. It runs on ${rule.fuel}.`;
+            renderAllUI();
+            requestFuel(rule.fuel, `My ${plain} is out of ${rule.fuel}, so it won't go anywhere.`);
+          }
         }
         return false;
       }
@@ -111,13 +120,23 @@ function requestFuel(fuel, why) {
       showToast(`⛽ Kelo-1 asked for ${type.ask.toLowerCase()}`);
     }
 
-// Every drive burns some of the tank
+// Every drive burns some of the tank (or battery charge for electric scooters)
 function burnFuel(v, distance) {
-      if (!fuelNeededBy(v)) return;
+      const fuel = fuelNeededBy(v);
+      if (!fuel) return;
+      if (fuel === 'charge') {
+        v.plugged = false;
+        v.charge = Math.max(0, Math.round((fuelLeft(v) - distance * 0.45) * 10) / 10);
+        if (typeof scooterDockShow === 'function') scooterDockShow(v);
+        if (v.charge <= 0) {
+          state.speechBubble = `The ${v.name.replace(/^(an?|the)\s+/i, '')}'s battery ran flat. Time to recharge at the house dock.`;
+        }
+        return;
+      }
       v.fuel = Math.max(0, Math.round((fuelLeft(v) - distance * FUEL_PER_UNIT) * 10) / 10);
       if (v.fuel <= 0) {
-        state.speechBubble = `The ${v.name.replace(/^(an?|the)\s+/i, '')} coughed and stopped. Out of ${fuelNeededBy(v)}.`;
-        requestFuel(fuelNeededBy(v), `I ran my ${v.name.replace(/^(an?|the)\s+/i, '')} until the tank was empty.`);
+        state.speechBubble = `The ${v.name.replace(/^(an?|the)\s+/i, '')} coughed and stopped. Out of ${fuel}.`;
+        requestFuel(fuel, `I ran my ${v.name.replace(/^(an?|the)\s+/i, '')} until the tank was empty.`);
       }
     }
 

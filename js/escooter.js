@@ -1,0 +1,196 @@
+// Kelo-bot-1 — js/escooter.js
+// Loaded after forklift.js. Gives Kelo-1 a rechargeable stand-up electric scooter
+// parked at an outdoor weatherproof charging dock right outside his house.
+
+const SCOOTER_DOCK = {
+  x: -4.2,
+  z: -10.8,
+  rotY: Math.PI / 2,
+  postX: -4.2,
+  postZ: -11.45
+};
+const SCOOTER_NAME = 'Stand-up electric scooter';
+
+function scooterDockSlots() {
+      return [[SCOOTER_DOCK.x, SCOOTER_DOCK.z, SCOOTER_DOCK.rotY]];
+    }
+
+function findScooter() {
+      return (state.vehicles || []).find(v => v.kind === 'scooter' || /\b(e-?scooter|electric scooter|scooter)\b/i.test(v.name || '')) || null;
+    }
+
+function scooterCharge(v) {
+      if (!v) return 0;
+      if (typeof v.charge !== 'number' || !isFinite(v.charge)) v.charge = 100;
+      return Math.max(0, Math.min(100, v.charge));
+    }
+
+let scooterDockGroup = null;
+function buildScooterDock3D() {
+      if (scooterDockGroup || typeof scene === 'undefined' || !scene) return scooterDockGroup;
+      const g = new THREE.Group();
+      const y0 = typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(SCOOTER_DOCK.x, SCOOTER_DOCK.z) : 0;
+      g.position.set(SCOOTER_DOCK.x, y0, SCOOTER_DOCK.z);
+
+      const conc = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9, metalness: 0.05 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.5 });
+      const alu = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.32, metalness: 0.82 });
+      const rubber = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.94, metalness: 0.04 });
+      const stripe = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.45, metalness: 0.15 });
+      const barMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.0, roughness: 0.25 });
+      const ledMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.2, roughness: 0.2 });
+
+      // Concrete charging pad & perimeter safety stripe
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.045, 1.55), conc);
+      pad.position.set(0, 0.022, 0);
+      pad.receiveShadow = true;
+      g.add(pad);
+
+      const border = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.048, 1.46), stripe);
+      border.position.set(0, 0.024, 0);
+      g.add(border);
+      const innerPad = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.05, 1.38), conc);
+      innerPad.position.set(0, 0.025, 0);
+      innerPad.receiveShadow = true;
+      g.add(innerPad);
+
+      // Front wheel chock cradle
+      const chockL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.26), dark);
+      chockL.position.set(-0.08, 0.14, -0.35);
+      const chockR = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.26), dark);
+      chockR.position.set(0.08, 0.14, -0.35);
+      g.add(chockL, chockR);
+
+      // Pedestal post behind chock (at world SCOOTER_DOCK.postX, postZ)
+      const postZ = SCOOTER_DOCK.postZ - SCOOTER_DOCK.z;
+      const basePlate = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.3), dark);
+      basePlate.position.set(0, 0.06, postZ);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.12, 0.18), alu);
+      post.position.set(0, 0.62, postZ);
+      post.castShadow = true;
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.26), dark);
+      hood.position.set(0, 1.18, postZ + 0.02);
+      hood.castShadow = true;
+      g.add(basePlate, post, hood);
+
+      // Mains conduit into the ground toward the house
+      const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.55, 8), dark);
+      conduit.position.set(-0.14, 0.28, postZ - 0.04);
+      g.add(conduit);
+
+      // Vertical LED charge level bar & status beacon on front of pedestal
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.025), barMat);
+      bar.position.set(0, 0.72, postZ + 0.095);
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), ledMat);
+      beacon.position.set(0, 1.05, postZ + 0.1);
+      g.add(bar, beacon);
+
+      // Two charging cables: hooked (when riding/unplugged) vs plugged into deck port
+      const hookedCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.09, 0.85, postZ + 0.06),
+        new THREE.Vector3(0.16, 0.56, postZ + 0.12),
+        new THREE.Vector3(0.11, 0.48, postZ + 0.06),
+        new THREE.Vector3(0.09, 0.72, postZ + 0.09)
+      ]);
+      const cableHooked = new THREE.Mesh(new THREE.TubeGeometry(hookedCurve, 14, 0.016, 6, false), rubber);
+      g.add(cableHooked);
+
+      const pluggedCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.09, 0.85, postZ + 0.06),
+        new THREE.Vector3(0.18, 0.46, postZ + 0.24),
+        new THREE.Vector3(0.15, 0.22, 0.0),
+        new THREE.Vector3(0.12, 0.17, 0.05)
+      ]);
+      const cablePlugged = new THREE.Mesh(new THREE.TubeGeometry(pluggedCurve, 18, 0.016, 6, false), rubber);
+      const plug = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.07), stripe);
+      plug.position.set(0.12, 0.17, 0.05);
+      g.add(cablePlugged, plug);
+
+      g.userData = { bar, beacon, cableHooked, cablePlugged, plug };
+      scene.add(g);
+      scooterDockGroup = g;
+
+      if (typeof worldObstacles !== 'undefined') {
+        worldObstacles.push({ x: SCOOTER_DOCK.postX, z: SCOOTER_DOCK.postZ, r: 0.35, building: true });
+      }
+      scooterDockShow(findScooter());
+      return g;
+    }
+
+function scooterDockShow(v) {
+      if (!scooterDockGroup || !scooterDockGroup.userData) return;
+      const u = scooterDockGroup.userData;
+      const sc = v || findScooter();
+      const ch = sc ? scooterCharge(sc) : 100;
+      const c = Math.max(0.04, ch / 100);
+      const plugged = Boolean(sc && sc.plugged && (!state.riding || state.riding !== sc.id));
+      if (u.bar) {
+        u.bar.scale.y = c;
+        u.bar.material.emissive.setHSL(0.33 * (ch / 100), 0.9, 0.45);
+        u.bar.material.emissiveIntensity = plugged ? (ch < 100 ? 1.25 : 0.85) : 0.35;
+      }
+      if (u.beacon) {
+        u.beacon.material.emissive.setHex(ch < 25 ? 0xf59e0b : 0x22c55e);
+        u.beacon.material.emissiveIntensity = plugged ? 1.3 : 0.3;
+      }
+      if (u.cableHooked) u.cableHooked.visible = !plugged;
+      if (u.cablePlugged) u.cablePlugged.visible = plugged;
+      if (u.plug) u.plug.visible = plugged;
+    }
+
+function scooterChargeTick() {
+      const sc = findScooter();
+      if (!sc) return;
+      if (sc.plugged && state.riding !== sc.id) {
+        const cur = scooterCharge(sc);
+        if (cur < 100) {
+          sc.charge = Math.min(100, Math.round((cur + 2) * 10) / 10);
+          if (typeof savePersistentBrainState === 'function' && sc.charge === 100) savePersistentBrainState();
+        }
+      }
+      scooterDockShow(sc);
+    }
+
+async function scooterToDock(v, label = 'Returning e-scooter to house dock') {
+      const sc = v || findScooter();
+      if (!sc) return false;
+      if (typeof returnVehicleHome === 'function') {
+        const ok = await returnVehicleHome(sc);
+        if (ok) {
+          sc.plugged = true;
+          scooterDockShow(sc);
+          return true;
+        }
+      }
+      return false;
+    }
+
+function ensureKeloScooter() {
+      if (typeof state === 'undefined' || !state) return null;
+      let sc = findScooter();
+      if (!sc && typeof registerVehicle === 'function') {
+        if (typeof ownedItemNames === 'function' && !ownedItemNames().some(n => /\b(e-?scooter|electric scooter|scooter)\b/i.test(n))) {
+          if (Array.isArray(state.belongings)) state.belongings.push(SCOOTER_NAME);
+        }
+        sc = registerVehicle(SCOOTER_NAME);
+      }
+      if (sc) {
+        if (typeof sc.charge !== 'number') sc.charge = 100;
+        if (sc.plugged === undefined && Math.hypot((sc.x || 0) - SCOOTER_DOCK.x, (sc.z || 0) - SCOOTER_DOCK.z) < 2.2) {
+          sc.plugged = true;
+        }
+        if (state.knowHow) state.knowHow.scooter = true;
+      }
+      return sc;
+    }
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+    try {
+      ensureKeloScooter();
+      buildScooterDock3D();
+    } catch (e) { console.warn('escooter init', e); }
+    if (typeof perfEvery === 'function') perfEvery(4000, scooterChargeTick);
+    else setInterval(scooterChargeTick, 4000);
+  }, 900));
+}

@@ -32,7 +32,9 @@ function tableSawModel() {
         mmCyl(hw, 0.08, 0.02, 'castIron', 0, 0, 0.04, { axis: 'z' });
         mmCyl(hw, 0.012, 0.06, 'plasticDark', 0.05, 0, 0.07, { axis: 'z' });
       });
-      const blade = mmCyl(g, 0.13, 0.008, 'chrome', 0, 0.82, 0, { axis: 'x' });
+      const bladePivot = mmGroup(g, 0, 0.82, 0);
+      bladePivot.rotation.z = Math.PI / 2;
+      const blade = mmCyl(bladePivot, 0.13, 0.008, 'chrome', 0, 0, 0);
       for (let i = 0; i < 8; i++) mmBox(blade, 0.01, 0.2, 0.12, 'steel', 0, 0, 0, { rx: i * Math.PI / 8 });
       mmBox(g, 0.006, 0.14, 0.08, 'red', 0, 0.86, -0.13);
       const guard = mmBox(g, 0.08, 0.1, 0.3, 'glass', 0, 0.9, -0.05);
@@ -50,7 +52,9 @@ function jointerModel() {
       mmRBox(g, 0.62, 0.05, 0.3, 'castIron', -0.36, 0.72, 0, { r: 0.008 });
       mmRBox(g, 0.62, 0.05, 0.3, 'castIron', 0.36, 0.72, 0, { r: 0.008 });
       mmRBox(g, 1.0, 0.18, 0.03, 'castIron', 0.1, 0.77, -0.14, { r: 0.008 });
-      const head = mmCyl(g, 0.05, 0.28, 'chrome', 0, 0.74, 0, { axis: 'z' });
+      const headPivot = mmGroup(g, 0, 0.74, 0);
+      headPivot.rotation.x = Math.PI / 2;
+      const head = mmCyl(headPivot, 0.05, 0.28, 'chrome', 0, 0, 0);
       mmRBox(g, 0.12, 0.03, 0.2, 'red', 0.0, 0.78, 0.05, { r: 0.012 });
       [-0.3, 0.3].forEach(x => { mmCyl(g, 0.05, 0.02, 'castIron', x, 0.55, 0.18, { axis: 'z' }); mmCyl(g, 0.01, 0.05, 'plasticDark', x + 0.03, 0.55, 0.2, { axis: 'z' }); });
       mmRBox(g, 0.1, 0.06, 0.03, 'plasticDark', 0.18, 0.5, 0.18, { r: 0.008 });
@@ -69,7 +73,9 @@ function planerModel() {
       mmCyl(g, 0.012, 0.06, 'plasticDark', 0.34, 1.0, 0.05, { axis: 'x' });
       mmCyl(g, 0.06, 0.1, 'plasticDark', 0, 1.13, -0.15);
       mmRBox(g, 0.1, 0.06, 0.03, 'plasticDark', -0.2, 1.0, 0.255, { r: 0.008 });
-      const roller = mmCyl(g, 0.04, 0.48, 'chrome', 0, 0.72, 0, { axis: 'x' });
+      const rollerPivot = mmGroup(g, 0, 0.72, 0);
+      rollerPivot.rotation.z = Math.PI / 2;
+      const roller = mmCyl(rollerPivot, 0.04, 0.48, 'chrome', 0, 0, 0);
       return mmFinish(g, 'planer', { roller, plate: { y: 0.72 }, w: 0.6, d: 1.0 });
     }
 
@@ -78,10 +84,12 @@ function woodBandsawModel() {
       mmRBox(g, 0.4, 0.5, 0.4, 'dark', 0, 0, 0, { r: 0.02 });
       mmRBox(g, 0.12, 1.4, 0.12, 'blue', -0.15, 0.5, 0, { r: 0.02 });
       mmRBox(g, 0.4, 0.12, 0.12, 'blue', 0, 1.8, 0, { r: 0.02 });
-      [1.7, 0.6].forEach(y => {
-        mmCyl(g, 0.2, 0.06, 'blue', 0.02, y, 0.0, { axis: 'z' });
-        mmCyl(g, 0.18, 0.05, 'dark', 0.02, y, -0.02, { axis: 'z' });
-        mmCyl(g, 0.03, 0.02, 'plasticDark', 0.08, y + 0.1, 0.04, { axis: 'z' });
+      const wheels = [1.7, 0.6].map(y => {
+        const wg = mmGroup(g, 0.02, y, 0);
+        mmCyl(wg, 0.2, 0.06, 'blue', 0, 0, 0, { axis: 'z' });
+        mmCyl(wg, 0.18, 0.05, 'dark', 0, 0, -0.02, { axis: 'z' });
+        mmCyl(wg, 0.03, 0.02, 'plasticDark', 0.06, 0.1, 0.04, { axis: 'z' });
+        return wg;
       });
       mmRBox(g, 0.45, 0.03, 0.45, 'castIron', 0.05, 1.0, 0, { r: 0.006 });
       mmBox(g, 0.12, 0.08, 0.1, 'castIron', 0.05, 0.92, 0);
@@ -91,7 +99,7 @@ function woodBandsawModel() {
       mmCyl(g, 0.05, 0.08, 'plasticDark', -0.15, 0.4, -0.2, { axis: 'z' });
       mmRBox(g, 0.08, 0.06, 0.03, 'plasticDark', -0.15, 1.05, 0.08, { r: 0.008 });
       const blade = mmBox(g, 0.004, 1.1, 0.01, 'chrome', 0.12, 0.6, 0.02);
-      return mmFinish(g, 'woodbandsaw', { blade, w: 0.5, d: 0.5 });
+      return mmFinish(g, 'woodbandsaw', { blade, wheels, w: 0.5, d: 0.5 });
     }
 
 function drillPressModel() {
@@ -341,23 +349,24 @@ registerWorkshopMachine({
     // The step animations run every frame: take each supply once per job, not once per frame
     const used = new Set();
     const useOnce = (supply, n, why) => { if (used.has(supply)) return; used.add(supply); useWorkshopSupply(supply, n, why); };
-    const at = (k, title, ms, speech, fn) => ({ floor: 3, key: k, act: async ctx => { await machineStep(ctx, title, ms, (kk, t) => fn && fn(ctx.model.userData, kk, t, ctx), speech); machineSkill(k, 2); return true; } });
+    const at = (k, title, ms, speech, fn, after) => ({ floor: 3, key: k, act: async ctx => { await machineStep(ctx, title, ms, (kk, t) => fn && fn(ctx.model.userData, kk, t, ctx), speech); if (after) after(ctx.model.userData, ctx); machineSkill(k, 2); return true; } });
     return {
       title: `Making ${wsWhat(pr.name)} in the woodshop`, product: pr.name, speech: 'Ear defenders, safety glasses, dust collector on.',
       stops: [
         at('lumberrack', 'Picking boards and checking the moisture (7%)', 2200, 'Seven percent moisture. Dry enough to work.', (u, k) => { useOnce('roughLumber', 1, 'Woodworking'); }),
         at('jointer', 'Jointing a face and an edge flat', 2600, 'One flat face, one square edge.', (u, k, t, ctx) => { u.head.rotation.y = t * 40; sawdust(ctx.model, new THREE.Vector3(0, 0.8, 0)); }),
-        at('planer', 'Planing to thickness', 2400, 'Planed to three quarters of an inch.', (u, k, t, ctx) => { u.roller.rotation.x = t * 30; sawdust(ctx.model, new THREE.Vector3(0, 0.8, -0.5)); }),
+        at('planer', 'Planing to thickness', 2400, 'Planed to three quarters of an inch.', (u, k, t, ctx) => { u.roller.rotation.y = t * 30; sawdust(ctx.model, new THREE.Vector3(0, 0.8, -0.5)); }),
         at('tablesaw', 'Ripping to width on the table saw', 3000, 'Push stick in hand, riving knife on, blade guard down.', (u, k, t, ctx) => {
-          u.blade.rotation.x = t * 60;
+          u.blade.rotation.y = t * 60;
           sawdust(ctx.model, new THREE.Vector3(0, 0.9, -0.2));
           if (!u.board) u.board = mmBox(ctx.model, 0.18, 0.04, 0.9, 'wood', 0.12, 0.84, 0.5);
           u.board.position.z = 0.5 - k * 1.1;
-        }),
+        }, (u, ctx) => { if (u.board) { ctx.model.remove(u.board); u.board = null; } }),
         at('mitresaw', 'Crosscutting to length on the mitre saw', 2000, null, (u, k, t, ctx) => { u.arm.rotation.x = -0.4 + Math.sin(k * Math.PI) * 0.5; u.blade.rotation.x = t * 60; sawdust(ctx.model, new THREE.Vector3(0, 0.85, 0)); }),
         at(pk === 'shelf' ? 'routertable' : pk === 'box' ? 'woodbandsaw' : 'drillpress', `Cutting the joinery: ${pr.joinery}`, 3000, `${pr.joinery[0].toUpperCase() + pr.joinery.slice(1)}, cut and test-fitted.`, (u, k, t, ctx) => {
           if (u.bit) u.bit.rotation.y = t * 50;
           if (u.blade && u.blade.isMesh && u.blade.geometry === MM_GEO.box) u.blade.position.y = 0.6 + Math.sin(t * 40) * 0.005;
+          if (u.wheels) u.wheels.forEach(w => { w.rotation.z = t * 25; });
           if (u.head) u.head.position.y = 1.45 - Math.abs(Math.sin(t * 2)) * 0.08;
           sawdust(ctx.model, new THREE.Vector3(0, 0.95, 0));
         }),
@@ -434,9 +443,10 @@ async function millProjectInWoodshop(plan) {
         floor: 3, key, act: async ctx => {
           const u = ctx.model.userData;
           await machineStep(ctx, `${title} ${what}`, ms, (k, t) => {
-            if (u.blade && u.blade.rotation) u.blade.rotation.x = t * 60;
+            if (u.blade && key === 'tablesaw') u.blade.rotation.y = t * 60;
+            else if (u.blade && key === 'mitresaw') u.blade.rotation.x = t * 60;
             if (u.head && key === 'jointer') u.head.rotation.y = t * 40;
-            if (u.roller) u.roller.rotation.x = t * 30;
+            if (u.roller && key === 'planer') u.roller.rotation.y = t * 30;
             if (u.arm) u.arm.rotation.x = -0.4 + Math.sin(k * Math.PI) * 0.5;
             if (key !== 'woodbench') sawdust(ctx.model, new THREE.Vector3(0, 0.9, 0));
           }, key === 'tablesaw' ? 'Push stick, riving knife, guard down.' : null);

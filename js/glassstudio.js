@@ -252,11 +252,12 @@ const GLASS_PIECES = {
 };
 
 // The blowpipe in his hands, pointing where he faces, with the glowing gather on the end
-function glassPipeFollow(gather, ctx, heat, size) {
+function glassPipeFollow(gather, ctx, heat, size, spin = 0) {
       if (!gather.group.parent) wsGroup.add(gather.group);
       const p = indoorTrip.pos, a = indoorTrip.rotY;
       gather.group.position.set(p.x - wsGroup.position.x + Math.sin(a) * 0.3, p.y - wsGroup.position.y + 1.05, p.z - wsGroup.position.z + Math.cos(a) * 0.3);
-      gather.group.rotation.set(0.12, a, 0);
+      gather.group.rotation.order = 'YXZ';
+      gather.group.rotation.set(0.12, a, spin);
       gather.gob.scale.setScalar(size);
       // Hot glass glows white-orange and darkens to a dull red as it cools
       const m = gather.gob.material;
@@ -283,11 +284,12 @@ registerWorkshopMachine({
     // The step animations run every frame: take each supply once per job, not once per frame
     const used = new Set();
     const useOnce = (supply, n, why) => { if (used.has(supply)) return; used.add(supply); useWorkshopSupply(supply, n, why); };
-    const follow = ctx => glassPipeFollow(gather, ctx, heat, size);
+    const follow = (ctx, spin = 0) => glassPipeFollow(gather, ctx, heat, size, spin);
     const step = (stationKey, title, ms, speech, fn, stand) => ({
       floor: 3, key: stationKey, stand, act: async ctx => {
         if (!gather) gather = glassGatherModel();
-        await machineStep(ctx, title, ms, (k, t) => { if (fn) fn(k, t, ctx); follow(ctx); }, speech);
+        await machineStep(ctx, title, ms, (k, t) => { if (fn) fn(k, t, ctx); follow(ctx, t * 4); }, speech);
+        if (typeof wsClearSpray === 'function' && ctx.model) wsClearSpray(ctx.model);
         machineSkill(stationKey, 2);
         return true;
       }
@@ -302,7 +304,10 @@ registerWorkshopMachine({
           const u = ctx.model.userData; if (u.door) u.door.rotation.y = 1.1 + Math.sin(k * Math.PI) * 0.4;
         }),
         step('marver', 'Rolling the gather on the marver', 2600, 'Roll it on the steel to centre it and skin it over.', (k) => { heat = 0.85 - k * 0.15; }),
-        step('glasstools', 'Shaping it in a wet wooden block', 2200, 'Steam hisses off the wet block and the newspaper.', (k) => { heat = 0.72 - k * 0.1; useOnce('colourFrit', 1, 'Colour'); }),
+        step('glasstools', 'Shaping it in a wet wooden block', 2200, 'Steam hisses off the wet block and the newspaper.', (k, t, ctx) => {
+          heat = 0.72 - k * 0.1; useOnce('colourFrit', 1, 'Colour');
+          if (typeof wsSpray === 'function' && ctx.model) wsSpray(ctx.model, new THREE.Vector3(-0.25, 0.45, 0.1), { color: 0xf1f5f9, rate: 2, speed: 0.3, up: 1.6, gravity: -0.5, size: 0.02, floor: 0, life: 0.7, max: 24 });
+        }),
         step('glassbench', 'Blowing the first bubble', 3200, 'A puff, thumb over the end... it swells.', (k) => { heat = 0.62 - k * 0.12; size = 0.1 + k * 0.08 * piece.size; }, { x: -4.6, z: -2.5 }),
         step('gloryhole', 'Reheating in the glory hole', 3000, 'Back in the glory hole before it gets too stiff.', (k) => { heat = 0.5 + k * 0.5; }),
         step('glassbench', 'Shaping at the bench with the jacks', 3800, 'Rolling the pipe on the rails, jacks in the neck, a paddle on the base.', (k) => { heat = 0.95 - k * 0.3; size = 0.18 * piece.size + k * 0.02; }),
@@ -341,6 +346,7 @@ registerWorkshopMachine({
         machineSkill(key, 8);
       },
       failed: () => {
+        if (gather && gather.group && gather.group.parent) gather.group.parent.remove(gather.group);
         state.belongings.unshift({ name: 'A cracked glass piece', category: 'junk', emoji: '💔', from: 'his glass studio' });
         state.speechBubble = 'It cracked in the night. Glass that isn\'t annealed carries stress, and it lets go. Never skipping the annealer again.';
         state.diaryEntries.unshift({ time: 'Glass Lesson', location: 'his glass studio', mood: '💔 A cracked piece', vitals: '', text: 'Dear Diary, I rushed a piece and skipped annealing. It cracked as it cooled. Lesson learned.' });

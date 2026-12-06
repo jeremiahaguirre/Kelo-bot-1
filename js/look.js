@@ -331,11 +331,13 @@ let lookFinalPass = null, lookAOPass = null;
         if (postComposer) {
           postComposer.dispose();
           if (bloomPass) bloomPass.dispose();
-          postComposer = bloomPass = lookFinalPass = null;
+          postComposer = bloomPass = lookFinalPass = lookAOPass = null;
           SKY_STATE.envKey = '';
         }
         const q = graphics();
+        if (!q.waterSSR && typeof disposeLookPrev === 'function') disposeLookPrev();
         if (!renderer || !(q.bloom || q.grade || q.shafts) || !THREE.EffectComposer || !THREE.ShaderPass) {
+          if (typeof disposeLookPrev === 'function') disposeLookPrev();
           if (typeof applyTimeOfDay === 'function' && skyMesh) applyTimeOfDay(); // back to the screen path's haze
           return;
         }
@@ -684,9 +686,16 @@ void main() {
 }`,
   depthTest: false, depthWrite: false
 });
+function disposeLookPrev() {
+      if (lookPrevRT) { lookPrevRT.dispose(); lookPrevRT = null; }
+      if (lookPrevQuad) { lookPrevQuad.dispose(); lookPrevQuad = null; }
+      LOOK_WATER_U.lookPrev.value = null;
+      LOOK_WATER_U.lookSSR.value = 0;
+    }
+window.addEventListener('beforeunload', disposeLookPrev);
 function lookCopyPrev() {
       const q = graphics();
-      if (!lookAOPass || !q.waterSSR || !THREE.FullScreenQuad) { LOOK_WATER_U.lookSSR.value = 0; return; }
+      if (!lookAOPass || !q.waterSSR || !THREE.FullScreenQuad) { disposeLookPrev(); return; }
       const b = lookAOPass.beautyRenderTarget, w = Math.max(1, b.width >> 1), h = Math.max(1, b.height >> 1);
       if (!lookPrevRT) lookPrevRT = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
       else if (lookPrevRT.width !== w || lookPrevRT.height !== h) lookPrevRT.setSize(w, h);
@@ -1047,6 +1056,7 @@ function lookAfterWorldReady() {
 // Things that follow the level but live outside realism.js
 function lookApplyLevelExtras() {
       const q = graphics();
+      if (!q.waterSSR) disposeLookPrev();
       if (typeof terrainGroundMesh !== 'undefined' && terrainGroundMesh && terrainGroundMesh.material.userData.keloTerrain) {
         const m = terrainGroundMesh.material;
         if (m.defines.KELO_BLEND !== (q.groundBlend || 0)) { m.defines.KELO_BLEND = q.groundBlend || 0; m.needsUpdate = true; }

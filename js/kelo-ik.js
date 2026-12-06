@@ -414,7 +414,7 @@ function keloApplyReach(t, dt, ctx) {
       }
       if (K.reachWL < 0.002) K.hasReachL = false;
       if (K.reachWR < 0.002) K.hasReachR = false;
-      if (K.reachWL < 0.002 && K.reachWR < 0.002) return;
+      if (K.reachWL < 0.002 && K.reachWR < 0.002) { keloApplyHeadAndTorsoIK(t, dt, ctx); return; }
 
       // keloBody's world matrix, from keloGroup's (keloGroup hangs straight off the scene)
       keloGroup.updateMatrix(); keloBody.updateMatrix();
@@ -489,15 +489,8 @@ function keloApplyHeadAndTorsoIK(t, dt, ctx) {
       keloBody.rotation.z += K.bank;
       keloBody.rotation.x += K.lean;
 
-      // 2. Subtle idle breathing chest & shoulder motion
-      if (!ctx.walking && !ctx.riding && !ctx.resting && state.microPose !== 'collapsed') {
-        const breath = Math.sin(t * 2.1);
-        keloBody.position.y += breath * 0.007;
-        if (keloLeftArm) keloLeftArm.rotation.z -= breath * 0.022;
-        if (keloRightArm) keloRightArm.rotation.z += breath * 0.022;
-      }
-
-      // 3. Natural head look-at tracking toward walk target or nearby camera/visitor
+      // 2. Head look-at tracking toward walk target or nearby camera/visitor
+      // (breathing is already applied in finishKeloPose in js/animations.js)
       if (typeof keloHead !== 'undefined' && keloHead && !ctx.resting && !ctx.riding && state.microPose !== 'collapsed') {
         let lookPt = null;
         if (ctx.walking && state.targetPos && Math.hypot(state.targetPos.x - keloGroup.position.x, state.targetPos.z - keloGroup.position.z) > 1.2) {

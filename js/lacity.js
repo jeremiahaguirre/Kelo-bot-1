@@ -719,22 +719,46 @@ function laBuildStreetFurniture(W) {
     }
 
 // Traffic signals on the corners of every crossing: a pole, a mast arm over the lanes, a signal head
-// with its red and green lamps lit (decoration; the cars' own rule is one car in a crossing at a time)
+// whose red and green lamps alternate cleanly between the N-S and E-W axes
 function laBuildSignals(W) {
       const M = laMaterials(), cs = W.streets.crossings, n = cs.length * 4, H = LA_ROAD_HALF + LA_WALK_W - 0.6;
+      if (!n) return;
       const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.12, 5.2, 8).translate(0, 2.6, 0), M.steel, n);
       const arm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.1, 3.6).translate(0, 5.0, 1.8), M.steel, n);
       const head = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 1.0, 0.35).translate(0, 4.5, 3.4), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.5 }), n);
-      const red = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2a2a, emissiveIntensity: 1.6 }), green = new THREE.MeshStandardMaterial({ color: 0x003000, emissive: 0x22ff66, emissiveIntensity: 1.6 });
-      const lampR = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6).translate(-0.2, 4.8, 3.4), red, n), lampG = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6).translate(-0.2, 4.2, 3.4), green, n);
+      const redNS = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2a2a, emissiveIntensity: 0.05 });
+      const greenNS = new THREE.MeshStandardMaterial({ color: 0x003000, emissive: 0x22ff66, emissiveIntensity: 1.6 });
+      const redEW = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2a2a, emissiveIntensity: 1.6 });
+      const greenEW = new THREE.MeshStandardMaterial({ color: 0x003000, emissive: 0x22ff66, emissiveIntensity: 0.05 });
+      const lampGeoR = new THREE.SphereGeometry(0.11, 8, 6).translate(-0.2, 4.8, 3.4);
+      const lampGeoG = new THREE.SphereGeometry(0.11, 8, 6).translate(-0.2, 4.2, 3.4);
+      const half = n / 2;
+      const lampR_NS = new THREE.InstancedMesh(lampGeoR, redNS, half);
+      const lampG_NS = new THREE.InstancedMesh(lampGeoG, greenNS, half);
+      const lampR_EW = new THREE.InstancedMesh(lampGeoR, redEW, half);
+      const lampG_EW = new THREE.InstancedMesh(lampGeoG, greenEW, half);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(LA_U, LA_U, LA_U), up = new THREE.Vector3(0, 1, 0);
-      let i = 0;
-      cs.forEach(c => [[-1, -1, 0], [1, -1, -Math.PI / 2], [1, 1, Math.PI], [-1, 1, Math.PI / 2]].forEach(([sx, sz, r]) => {
+      let i = 0, iNS = 0, iEW = 0;
+      cs.forEach(c => [[-1, -1, 0], [1, -1, -Math.PI / 2], [1, 1, Math.PI], [-1, 1, Math.PI / 2]].forEach(([sx, sz, r], k) => {
         q.setFromAxisAngle(up, r);
         m4.compose(v.set(c.x + sx * H, LA_CURB, c.z + sz * H), q, sc);
-        [pole, arm, head, lampR, lampG].forEach(m => m.setMatrixAt(i, m4));
+        pole.setMatrixAt(i, m4); arm.setMatrixAt(i, m4); head.setMatrixAt(i, m4);
+        if (k % 2 === 0) { lampR_NS.setMatrixAt(iNS, m4); lampG_NS.setMatrixAt(iNS, m4); iNS++; }
+        else { lampR_EW.setMatrixAt(iEW, m4); lampG_EW.setMatrixAt(iEW, m4); iEW++; }
         i++;
       }));
-      [pole, arm, head, lampR, lampG].forEach(m => { m.castShadow = m !== lampR && m !== lampG; W.group.add(m); });
+      [pole, arm, head].forEach(m => { m.castShadow = true; W.group.add(m); });
+      [lampR_NS, lampG_NS, lampR_EW, lampG_EW].forEach(m => { m.castShadow = false; W.group.add(m); });
+      let lastPhase = -1;
+      W.ticks.push(t => {
+        const phase = Math.floor(t / 7) % 2;
+        if (phase === lastPhase) return;
+        lastPhase = phase;
+        const nsGo = phase === 0;
+        greenNS.emissiveIntensity = nsGo ? 1.6 : 0.05;
+        redNS.emissiveIntensity = nsGo ? 0.05 : 1.6;
+        greenEW.emissiveIntensity = nsGo ? 0.05 : 1.6;
+        redEW.emissiveIntensity = nsGo ? 1.6 : 0.05;
+      });
     }
 LA_BUILDERS.push(function laCityHills(W) { laBuildHills(W); });

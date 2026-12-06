@@ -187,7 +187,10 @@ function buildSnowfall() {
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      snowfall = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.14, transparent: true, opacity: 0.85, depthWrite: false }));
+      const matOpts = { color: 0xffffff, size: 0.14, transparent: true, opacity: 0.85, depthWrite: false };
+      if (typeof roundPointTexture === 'function') matOpts.map = roundPointTexture();
+      snowfall = new THREE.Points(geo, new THREE.PointsMaterial(matOpts));
+      snowfall.frustumCulled = false;
       snowfall.visible = false;
       scene.add(snowfall);
     }

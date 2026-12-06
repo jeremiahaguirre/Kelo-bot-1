@@ -203,4 +203,144 @@ describe('workshop: workshopQueueJob, workshopMoveJob, workshopBatchGroups, make
     assert.ok(shop && shop.cap && shop.cap.key === 'weldstudio');
     assert.equal(runInCtx(ctx, `makerFormOk(makerCap('glassstudio'), 'terrarium') && makerFits(makerCap('glassstudio'), 'terrarium')`), true);
   });
+
+  it('makerStartOrder prunes done/cancelled orders before dropping active orders and addMadeThing guards cancelled orders', () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      state.belongings = [];
+      state.unstoredItems = [];
+      state.diaryEntries = [];
+      function currentPlaceLabel() { return 'his Workshop'; }
+      function needsVitalsText() { return ''; }
+      const s = makerState();
+      for (let i = 0; i < 18; i++) {
+        s.makerOrders.push({ id: 'old-' + i, name: 'Old Thing ' + i, noun: 'thing', shop: 'fdm', status: i % 2 === 0 ? 'done' : 'cancelled', at: i });
+      }
+      s.makerOrders.push({ id: 'active-1', name: 'Active Stool', noun: 'stool', shop: 'woodshop', status: 'waiting', at: 100 });
+      s.makerOrders.push({ id: 'active-2', name: 'Active Vase', noun: 'vase', shop: 'glassstudio', status: 'ready', at: 101 });
+      makerStartOrder({ noun: 'bracket', purposes: ['build'], art: false, whole: { shop: 'cnc', material: 'aluminium', name: 'A Haas-machined aluminium bracket' } });
+    `);
+    const orders = runInCtx(ctx, `makerState().makerOrders`);
+    assert.equal(orders.length, 20);
+    assert.ok(orders.some(o => o.id === 'active-1'), 'active-1 should not be dropped');
+    assert.ok(orders.some(o => o.id === 'active-2'), 'active-2 should not be dropped');
+
+    // Guard addMadeThing when order is cancelled
+    const res = runInCtx(ctx, `(() => {
+      makerJob = { product: 'Cancelled Part', order: { id: 'c1', status: 'cancelled' } };
+      const r = addMadeThing('Cancelled Part', 'CNC');
+      makerJob = null;
+      return r;
+    })()`);
+    assert.equal(res, null);
+    assert.equal(runInCtx(ctx, `state.belongings.length`), 0);
+  });
+
+  it('edm.plan uses job.metal (aluStock, tiStock, steelPlate), migtig has own learnAs, and MAKER_CAPS covers new machines without double-run pipelines', () => {
+    const ctx = createGameContext([
+      'js/sitedata.js',
+      'js/agent.js',
+      'js/itemuse.js',
+      'js/machines.js'
+    ]);
+    runInCtx(ctx, `
+      var POST_ANIMS = { edm: {} };
+      function postStop(k, title, ms, anim, opts) { return { key: k, title, ms, opts }; }
+      function madeName(prefix, mat, make, fallback) { return 'A ' + prefix + ' ' + mat + ' ' + (make || 'part'); }
+      function savePersistentBrainState() {}
+      function renderAllUI() {}
+      function showToast() {}
+      function makerShowCastings() {}
+      function normalizeBom(b) { return b; }
+      var WORKSHOP_MACHINES = {
+        edm: { key: 'edm', name: 'Sodick Wire EDM', short: 'wire EDM' },
+        migtig: { key: 'migtig', name: 'MIG/TIG welder', short: 'MIG/TIG', learnAs: 'garage' },
+        haasvs1: { key: 'haasvs1', name: 'Haas VS-1', plan() {} },
+        pcbline: { key: 'pcbline', name: 'PCB line', plan() {} },
+        dlp: { key: 'dlp', name: 'DLP', plan() {} },
+        msla: { key: 'msla', name: 'MSLA', plan() {} },
+        avid60120: { key: 'avid60120', name: 'Avid 60120', plan() {} },
+        altmill: { key: 'altmill', name: 'AltMill', plan() {} },
+        shopsaber: { key: 'shopsaber', name: 'ShopSaber', plan() {} },
+        laguna: { key: 'laguna', name: 'Laguna', plan() {} },
+        haasvs3: { key: 'haasvs3', name: 'Haas VS-3', plan() {} },
+        taurus: { key: 'taurus', name: 'Taurus', plan() {} }
+      };
+    `);
+    const fs = require('node:fs');
+    const path = require('node:path');
+    runInCtx(ctx, fs.readFileSync(path.join(__dirname, '..', 'js/shopmaker.js'), 'utf8'));
+
+    assert.equal(runInCtx(ctx, `WORKSHOP_MACHINES.migtig.learnAs`), 'migtig');
+    assert.deepEqual([...runInCtx(ctx, `jobNeeds(WORKSHOP_MACHINES.edm, { make: 'gear', metal: 'aluminium' })`)], ['edmWire', 'aluStock', 'gloves', 'safetyGlasses']);
+    assert.deepEqual([...runInCtx(ctx, `jobNeeds(WORKSHOP_MACHINES.edm, { make: 'gear', metal: 'titanium' })`)], ['edmWire', 'tiStock', 'gloves', 'safetyGlasses']);
+    assert.deepEqual([...runInCtx(ctx, `jobNeeds(WORKSHOP_MACHINES.edm, { make: 'gear', metal: 'steel' })`)], ['edmWire', 'steelPlate', 'gloves', 'safetyGlasses']);
+
+    const aluPlan = runInCtx(ctx, `WORKSHOP_MACHINES.edm.plan({ make: 'gear', metal: 'aluminium' })`);
+    assert.ok(/aluminium/i.test(aluPlan.product));
+    assert.ok(/aluminium/i.test(aluPlan.stops[1].opts.speech));
+
+    const tiPlan = runInCtx(ctx, `WORKSHOP_MACHINES.edm.plan({ make: 'gear', metal: 'titanium' })`);
+    assert.ok(/titanium/i.test(tiPlan.product));
+    assert.ok(/titanium/i.test(tiPlan.stops[1].opts.speech));
+
+    for (const k of ['dlp', 'msla', 'avid60120', 'altmill', 'shopsaber', 'laguna', 'haasvs3', 'taurus']) {
+      assert.ok(runInCtx(ctx, `Boolean(makerCap(${JSON.stringify(k)}))`), `expected ${k} in MAKER_CAPS`);
+    }
+    assert.deepEqual([...runInCtx(ctx, `makerPipelineFor('ded')`)], ['ded']);
+    assert.deepEqual([...runInCtx(ctx, `makerPipelineFor('pcbmill')`)], ['pcbmill']);
+  });
+
+  it('OUTCOME_RUNNERS includes shopmaker and gadget, and WORKSHOP_SUPPLIES are wired into jobNeeds', () => {
+    const ctx = createGameContext([
+      'js/sitedata.js',
+      'js/agent.js',
+      'js/itemuse.js',
+      'js/machines.js',
+      'js/outcomes.js'
+    ]);
+    assert.equal(runInCtx(ctx, `typeof OUTCOME_RUNNERS.shopmaker`), 'function');
+    assert.equal(runInCtx(ctx, `typeof OUTCOME_RUNNERS.gadget`), 'function');
+
+    runInCtx(ctx, `
+      var WORKSHOP_MACHINES = {
+        taurus: { key: 'taurus', needs: ['bigCasting', 'faceMill'] },
+        edm: { key: 'edm', needs: ['edmWire', 'steelPlate'] },
+        laser: { key: 'laser', needs: ['acrylic', 'safetyGlasses'] },
+        waterjet: { key: 'waterjet' },
+        fdm: { key: 'fdm', needs: ['filament'] },
+        haasvs3: { key: 'haasvs3', needs: ['aluStock'] },
+        bandsaw: { key: 'bandsaw' },
+        garage: { key: 'garage', needs: ['engineOil'] },
+        woodlathe: { key: 'woodlathe', learnAs: 'wood', plan() {} }
+      };
+      workshopState().known.woodturning = { at: 1 };
+    `);
+
+    assert.ok(runInCtx(ctx, `jobNeeds(WORKSHOP_MACHINES.taurus, {}).includes('brassStock')`));
+    assert.ok(runInCtx(ctx, `jobNeeds(WORKSHOP_MACHINES.edm, { metal: 'brass' }).includes('brassStock')`));
+    assert.ok(runInCtx(ctx, `jobNeeds(WORKSHOP_MACHINES.laser, {}).includes('opticalLens')`));
+    assert.ok(runInCtx(ctx, `jobNeeds(WORKSHOP_MACHINES.waterjet, { make: 'optical lens' }).includes('opticalLens')`));
+    assert.ok(runInCtx(ctx, `jobNeeds(WORKSHOP_MACHINES.fdm, { make: 'carbon drone frame' }).includes('carbonSheet')`));
+    assert.ok(runInCtx(ctx, `jobNeeds(WORKSHOP_MACHINES.haasvs3, { make: 'drone frame plate' }).includes('carbonSheet')`));
+    assert.ok(runInCtx(ctx, `jobNeeds(WORKSHOP_MACHINES.bandsaw, {}).includes('bandsawBlade')`));
+    assert.ok(runInCtx(ctx, `jobNeeds(WORKSHOP_MACHINES.garage, {}).includes('jackStands')`));
+    assert.ok(runInCtx(ctx, `Boolean(WORKSHOP_SUPPLIES.tiStock)`));
+    assert.equal(runInCtx(ctx, `machineKnown('woodlathe')`), true);
+
+    // When a machine is known but missing supplies, workshopOnMyOwn returns 'needs-materials'
+    runInCtx(ctx, `
+      WORKSHOP_MACHINES = {
+        laser: { key: 'laser', name: 'Laser', needs: ['acrylic', 'safetyGlasses'], plan() { return {}; } }
+      };
+      workshopState().known.laser = { at: 1 };
+      workshopQueueJob('laser');
+      function savePersistentBrainState() {}
+      function renderAllUI() {}
+      function showToast() {}
+      function addItemRequest() {}
+    `);
+    assert.equal(runInCtx(ctx, `workshopOnMyOwn()`), 'needs-materials');
+  });
 });
+

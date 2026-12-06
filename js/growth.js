@@ -77,6 +77,38 @@ function mergeDream(entry) {
         if (state.coreMemories.length > MAX_CORE_MEMORIES) state.coreMemories.length = MAX_CORE_MEMORIES;
       }
       if (str(entry.nextCuriosity, 100) && typeof queueCuriosity === 'function') queueCuriosity(entry.nextCuriosity);
+      const workshopKnown = typeof keloHasDiscovered !== 'function' || keloHasDiscovered('feature', 'workshop');
+      if (workshopKnown) {
+        let craftHit = null;
+        if (typeof makerReadArticle === 'function') {
+          for (const h of read) {
+            const an = makerReadArticle(h.title, h.extract || entry.text || '');
+            if (an && !an.decline && (an.whole || an.parts)) {
+              craftHit = { title: str(h.title, 80), an };
+              break;
+            }
+          }
+          if (!craftHit && str(entry.topic, 100)) {
+            const an = makerReadArticle(entry.topic, entry.text || '');
+            if (an && !an.decline && (an.whole || an.parts)) craftHit = { title: str(entry.topic, 80), an };
+          }
+        }
+        if (craftHit && craftHit.an.whole && typeof workshopQueueJob === 'function' && typeof workshopState === 'function') {
+          const w = workshopState();
+          const queued = (w.queue || []).filter(q => q.status === 'queued');
+          if (queued.length < 4 && !queued.some(q => q.job && q.job.make === craftHit.an.whole.name)) {
+            workshopQueueJob(craftHit.an.whole.shop, { make: craftHit.an.whole.name, from: 'Dreaming' }, { priority: 'low', batch: false });
+          }
+        }
+        const craftTopicRe = /\b(workshop|craft\w*|machin\w*|lathe|mill\w*|cnc|laser|weld\w*|fabricat\w*|jig|bracket|tool\w*)\b/i;
+        const dreamText = `${str(entry.topic, 100)} ${str(entry.title, 80)} ${read.map(h => h.title).join(' ')}`;
+        if ((craftHit || craftTopicRe.test(dreamText)) && typeof goalStart === 'function' && typeof goalsOpen === 'function') {
+          const maxOpen = typeof GOALS_MAX_OPEN === 'number' ? GOALS_MAX_OPEN : 2;
+          if (goalsOpen().length < maxOpen && !goalsOpen().some(g => g.template === 'workshop_craft_day')) {
+            goalStart('workshop_craft_day', { source: 'reading', sourceText: (craftHit && craftHit.title) || str(entry.topic, 80) || str(entry.title, 80) });
+          }
+        }
+      }
     }
 
 // No cloud file? He still thought about things on his own while you were gone.

@@ -120,12 +120,12 @@ const KELO_LIGHTING = {
   bloom: { strength: 0.22, radius: 0.55, threshold: 3.2 },
   // Lamps (point lights). Intensities are candela; decay 2 is physically correct.
   lamps: {
-    streetLamp: { intensity: 5, distance: 6, decay: 1 },
-    forgeArc: { intensity: 6, decay: 1 },     // multiplies the arc's flicker (welding.js, scene.js)
+    streetLamp: { intensity: 16, distance: 9.5, decay: 2 },
+    forgeArc: { intensity: 14, decay: 2 },     // multiplies the arc's flicker (welding.js, scene.js)
     houseRoom: 10.5, housePorch: 7.7,          // his house's room lamp and porch lantern at full (house.js)
     upgradeScale: 5.5,                         // multiplies the strength of lamps he adds (upgrades.js)
     weldShop: 5,                               // multiplies the weld studio's shop light (weldstudio.js)
-    companionNight: { intensity: 2.8, distance: 4.5, decay: 1.5 } // companion bot's bedside night-light (companions.js)
+    companionNight: { intensity: 4.2, distance: 5.5, decay: 2 } // companion bot's bedside night-light (companions.js)
   }
 };
 

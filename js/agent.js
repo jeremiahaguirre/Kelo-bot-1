@@ -2272,7 +2272,7 @@ ${offer.code ? `  "codeUpgrade": null OR an upgrade you code yourself, right now
 ` : ''}${typeof wishFeaturesPromptLines === 'function' ? wishFeaturesPromptLines() : ''}
 ${offer.sell ? `  "sellItem": null OR {"item": "exact name of a design you 3D-printed well that people would find fun or useful, OR the exact title of one of your good paintings that you don't want to keep (your shop sells only 3D print files and your original paintings)", "price": number in Canadian dollars: a print file $1.99-$5.99; an original painting by an emerging artist $35-$120 for watercolour, ink, pastel or charcoal, $60-$180 for acrylic or gouache, $90-$350 for oil, higher as your skill grows, "description": "1-2 sentences for buyers: what it's for or why it's fun, or what the painting shows"} (put it in your shop website at the NetNode cafe; real people may buy it; an original sells only once and leaves your Museum),
 ` : ''}  "paint": null OR {"medium": "oil|acrylic|watercolour|gouache|pastel|ink|charcoal", "subject": "lake|night|mountains|house|wildlife|stilllife|friend", "why": "1 sentence"${typeof refpPromptHint === 'function' ? ', ' + refpPromptHint() : ''}} (set up your easel facing the subject and paint a real picture; if you haven't learned the medium or lack its supplies you research it and ask for them first),
-${typeof workshopPromptLine === 'function' ? workshopPromptLine() + '\n' : ''}${offer.print ? `  "print": null OR {"what": "something small to make on your 3D printer: a useful thing, a toy, or a shape or idea of yours as a sculpture", "why": "1 sentence"} (only if you have a 3D printer and filament),
+${typeof workshopPromptLine === 'function' && (typeof keloHasDiscovered !== 'function' || keloHasDiscovered('feature', 'workshop')) ? workshopPromptLine() + '\n' : ''}${offer.print ? `  "print": null OR {"what": "something small to make on your 3D printer: a useful thing, a toy, or a shape or idea of yours as a sculpture", "why": "1 sentence"} (only if you have a 3D printer and filament),
 ` : ''}  "webQuery": null OR "a topic you want to look up at the NetNode cafe",
   "usedConcept": null OR "name of one of your existing concepts this decision builds on",
   "newConcept": null OR {"name": "2-4 word name for a brand-new idea you just invented", "emoji": "one emoji", "definition": "1 sentence", "builtFrom": ["ideas or things it grew out of"]},
@@ -2786,8 +2786,15 @@ function runAutonomousLifeTick() {
       if (typeof paintPlanTick === 'function' && paintPlanTick()) return;
       // Plants that are dry, hungry or wilting get looked after (js/plantcare.js)
       if (typeof plantCareJobNow === 'function' && canTryKey('garden')) { const job = plantCareJobNow(); if (job) { tryKey('garden', job); return; } }
+      const disc = fk => typeof keloHasDiscovered !== 'function' || keloHasDiscovered('feature', fk);
       // Something he has learned suits this moment and that he enjoys (js/outcomes.js)
-      if (typeof outcomeFavouriteNow === 'function') { const fav = outcomeFavouriteNow(); if (fav) { tryKey(fav.key, fav.run); return; } }
+      if (typeof outcomeFavouriteNow === 'function') {
+        const fav = outcomeFavouriteNow();
+        if (fav && (fav.key !== 'workshop' || disc('workshop')) && (fav.key !== 'paint' || disc('paint')) && (fav.key !== 'print' || disc('printer'))) {
+          tryKey(fav.key, fav.run);
+          return;
+        }
+      }
       // Getting good at the real things he asked for and was given comes first (js/skills.js)
       if (typeof practiseSkill === 'function' && canTryKey('skill') && Math.random() < skillPracticeChance()) { tryKey('skill', () => practiseSkill(pickSkillToPractise())); return; }
       // Sometimes he feels like digging (and asks for tools if he doesn't have them)
@@ -2796,7 +2803,6 @@ function runAutonomousLifeTick() {
         tryKey('dig', () => digAt(spot.x, spot.z, 'Felt Like Digging'));
         return;
       }
-      const disc = fk => typeof keloHasDiscovered !== 'function' || keloHasDiscovered('feature', fk);
       // Curious exploration: if there are undiscovered places in the valley, wander out to see what's there
       if (typeof keloExploreToDiscover === 'function' && typeof keloUndiscoveredPlaces === 'function' && keloUndiscoveredPlaces().length && canTryKey('explore') && Math.random() < 0.22) {
         if (tryKey('explore', () => keloExploreToDiscover())) return;

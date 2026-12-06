@@ -180,7 +180,7 @@ if (typeof paintPlanTick === 'function') {
 
 // --- make: a whole-shop order waiting on supplies ------------------------------------------------------------
 function agendaTrackMake(o, quiet = false) {
-      if (!o || o.status === 'done') return null;
+      if (!o || o.status === 'done' || o.status === 'cancelled') return null;
       return agendaAdd({ ref: 'make:' + o.id, kind: 'make', title: `Make ${typeof wsWhat === 'function' ? wsWhat(o.name) : o.name}`.slice(0, 80), emoji: '🛠️',
         why: o.visitor ? `${o.visitor} asked for it` : o.from ? `I read about ${o.from}` : 'Something to make in my Workshop',
         steps: ['Learn the shop', 'Get its supplies', 'Make it'], step: o.status === 'learning' ? 0 : o.status === 'ready' || o.status === 'making' ? 2 : 1, priority: o.visitor ? 4 : 3, data: { orderId: o.id }, quiet });
@@ -190,14 +190,18 @@ if (typeof makerAdvance === 'function') {
     label: 'a Workshop order',
     check: t => {
       const o = makerState().makerOrders.find(x => x.id === t.data.orderId);
-      if (!o || o.status === 'done' || o.status === 'ready') return true;
+      if (!o || o.status === 'done' || o.status === 'ready' || o.status === 'cancelled') return true;
+      if (o.status === 'paused') return { waitingFor: { type: 'paused', label: `resuming ${typeof wsWhat === 'function' ? wsWhat(o.name) : o.name}` } };
+      if (o.status === 'curing') return { waitingFor: { type: 'curing', label: `the concrete ${o.noun || 'casting'} to cure` } };
       if (o.status === 'waiting' && (o.waitingFor || []).length) return { waitingFor: { type: 'supply', label: `supplies for my ${makerShopName(o.shop)}: ${o.waitingFor.slice(0, 3).join(', ')}` } };
       return o.status === 'learning' ? { waitingFor: { type: 'skill', label: `learning my ${makerShopName(o.shop)}` } } : true;
     },
     resume: async t => {
       const o = makerState().makerOrders.find(x => x.id === t.data.orderId);
       if (!o) { agendaAbandon(t.id, 'the order fell off my list'); return true; }
+      if (o.status === 'cancelled') { agendaAbandon(t.id, 'the Workshop order was cancelled'); return true; }
       if (o.status === 'done') { agendaDone(t.id); return true; }
+      if (o.status === 'paused' || o.status === 'curing') return 'waiting';
       const st = makerAdvance(o);
       if (st !== 'ready') return 'waiting';
       agendaStep(t.id, 2);
@@ -205,7 +209,7 @@ if (typeof makerAdvance === 'function') {
       if (o.status === 'done') agendaDone(t.id, `I made ${wsWhat(o.name)} on my ${makerShopName(o.shop)}, using up its supplies.`);
       return r;
     },
-    migrate: () => makerState().makerOrders.filter(o => o.status !== 'done').forEach(o => agendaTrackMake(o, true))
+    migrate: () => makerState().makerOrders.filter(o => o.status !== 'done' && o.status !== 'cancelled').forEach(o => agendaTrackMake(o, true))
   });
   const agendaOrigMakerStartOrder = makerStartOrder;
   makerStartOrder = function (...args) {

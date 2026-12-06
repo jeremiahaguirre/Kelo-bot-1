@@ -107,7 +107,7 @@ function laMaterials() {
       laMats = {
         asphalt: std(0x36393f, 0.92), sidewalk: std(0xf2efe9, 0.88), curb: std(0xa9a49a, 0.85), concrete: std(0xbdb8ae, 0.88), concreteDark: std(0x88837b, 0.9), roof: std(0xb4b3ae, 0.92),
         grass: std(0x638d3e, 0.95), sand: std(0xe4cf9b, 0.95),
-        sea: new THREE.MeshStandardMaterial({ color: 0x1e6f99, roughness: 0.08, metalness: 0.18, envMapIntensity: 1.45, normalMap: seaNor, normalScale: new THREE.Vector2(0.45, 0.45), transparent: true, opacity: 0.9 }),
+        sea: new THREE.MeshPhysicalMaterial({ color: 0x1a6a91, roughness: 0.06, metalness: 0, ior: 1.333, reflectivity: 0.9, envMapIntensity: 1.4, normalMap: seaNor, normalScale: new THREE.Vector2(0.42, 0.42), transparent: true, opacity: 0.88 }),
         hill: std(0x8e9158, 0.96), hillDry: std(0xa89b66, 0.96), paint: std(0xf3f4f6, 0.55), yellow: std(0xf2c230, 0.55), ballast: std(0x77726a, 0.96), sleeper: std(0x5b5650, 0.9),
         rail: std(0x8e9196, 0.3, 0.88, { envMapIntensity: 1.2 }), dark: std(0x0b0c0e, 0.92),
         glass: new THREE.MeshStandardMaterial({ color: 0x7fa6c2, roughness: 0.04, metalness: 0.65, envMapIntensity: 1.5, transparent: true, opacity: 0.46, depthWrite: false }),

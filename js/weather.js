@@ -325,7 +325,18 @@ function updateWeatherLook(t, dt) {
         const hr = typeof worldNow === 'function' ? worldNow().hour : 12;
         const mistAmt = (hr >= 5.2 && hr <= 8.5 && !raining) ? Math.sin(((hr - 5.2) / 3.3) * Math.PI) : 0;
         if (!weatherLookMist && mistAmt > 0.05 && typeof SITE !== 'undefined' && SITE.lake) {
-          const mMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+          const mc = document.createElement('canvas');
+          mc.width = mc.height = 128;
+          const mctx = mc.getContext('2d');
+          const mg = mctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+          mg.addColorStop(0, 'rgba(255,255,255,1)');
+          mg.addColorStop(0.45, 'rgba(255,255,255,0.55)');
+          mg.addColorStop(0.8, 'rgba(255,255,255,0.12)');
+          mg.addColorStop(1, 'rgba(255,255,255,0)');
+          mctx.fillStyle = mg;
+          mctx.fillRect(0, 0, 128, 128);
+          const mTex = new THREE.CanvasTexture(mc);
+          const mMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, map: mTex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
           weatherLookMist = {
             mat: mMat,
             planes: Array.from({ length: 4 }, (_, i) => {

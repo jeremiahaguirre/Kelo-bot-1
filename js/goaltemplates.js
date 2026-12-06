@@ -389,7 +389,10 @@ registerGoalTemplate('workshop_craft_day', {
   keywords: /\b(workshop|craft\w*|machin\w*|lathe|mill\w*|cnc|laser|weld\w*|fabricat\w*|jig|bracket|tool\w*)\b/i,
   title: 'Spend a craft day in the workshop',
   why: () => 'I want to research a workshop technique, make something real on the machines, and admire how it turned out',
-  params: () => (typeof workshopOnMyOwn === 'function' || typeof printOnMyOwn === 'function' ? { boost: 0.2 } : null),
+  params: () => {
+    if (typeof keloHasDiscovered === 'function' && !keloHasDiscovered('feature', 'workshop')) return null;
+    return typeof workshopOnMyOwn === 'function' || typeof printOnMyOwn === 'function' ? { boost: 0.2 } : null;
+  },
   stages: () => [
     { name: 'Study the craft', tasks: [{ do: 'research', topic: 'precision workshop jigs and fixtures' }] },
     { name: 'Make something', tasks: [{ do: 'workshop' }, { do: 'workshop', newDay: true }] },

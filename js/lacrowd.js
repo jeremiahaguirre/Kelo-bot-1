@@ -117,12 +117,38 @@ function laDressCrew(W) {
 // Each frame: walkers follow their path along the sidewalks; anyone near the camera animates every frame,
 // far ones every few frames
 let laCrowdFrame = 0;
+const laCrowdGrid = new Map();
 function laCrowdTick(W, dt) {
       const C = W.crowd;
       if (!C || !C.ready) return;
       laCrowdFrame++;
       const kp = indoorTrip.pos, kx = kp ? kp.x - LA_ORIGIN.x : 1e9, kz = kp ? kp.z - LA_ORIGIN.z : 1e9;
       const cam = camera.position, cx = cam.x - LA_ORIGIN.x, cz = cam.z - LA_ORIGIN.z;
+      // lightweight 2m spatial hash grid so neighbor queries are O(1) instead of O(N^2)
+      for (const b of laCrowdGrid.values()) b.length = 0;
+      for (let i = 0; i < C.people.length; i++) {
+        const o = C.people[i];
+        const gx = Math.floor(o.root.position.x * 0.5) + 2048;
+        const gz = Math.floor(o.root.position.z * 0.5) + 2048;
+        const key = (gx << 12) | gz;
+        let bucket = laCrowdGrid.get(key);
+        if (!bucket) { bucket = []; laCrowdGrid.set(key, bucket); }
+        bucket.push(o);
+      }
+      const forEachNear = (x, z, fn) => {
+        const gx = Math.floor(x * 0.5) + 2048;
+        const gz = Math.floor(z * 0.5) + 2048;
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dz = -1; dz <= 1; dz++) {
+            const bucket = laCrowdGrid.get(((gx + dx) << 12) | (gz + dz));
+            if (!bucket || !bucket.length) continue;
+            for (let j = 0; j < bucket.length; j++) {
+              if (fn(bucket[j]) === true) return true;
+            }
+          }
+        }
+        return false;
+      };
       C.people.forEach((p, i) => {
         if (!p.fixed && !p.idleOnly) {
           if (p.wait > 0) p.wait -= dt;
@@ -142,12 +168,15 @@ function laCrowdTick(W, dt) {
             // still there (they will not move on): after a moment, step out and pass them on the other side
             let still = false;
             if (p.passT > 0) p.passT -= dt;
-            if (!blocked && d > 0.01) for (const o of C.people) {
-              if (o === p || !o.root.visible) continue;
-              const standing = o.fixed || o.idleOnly || (!o.walking && o.wait > 0);
-              if (standing && p.passT > 0) continue;
-              const ox = o.root.position.x - p.root.position.x, oz = o.root.position.z - p.root.position.z, along = (ox * dx + oz * dz) / d, across = Math.abs(ox * dz - oz * dx) / d;
-              if (along > 0.1 && along < 1.1 && across < 0.6) { blocked = true; still = standing; break; }
+            if (!blocked && d > 0.01) {
+              forEachNear(p.root.position.x, p.root.position.z, o => {
+                if (o === p || !o.root.visible) return false;
+                const standing = o.fixed || o.idleOnly || (!o.walking && o.wait > 0);
+                if (standing && p.passT > 0) return false;
+                const ox = o.root.position.x - p.root.position.x, oz = o.root.position.z - p.root.position.z, along = (ox * dx + oz * dz) / d, across = Math.abs(ox * dz - oz * dx) / d;
+                if (along > 0.1 && along < 1.1 && across < 0.6) { blocked = true; still = standing; return true; }
+                return false;
+              });
             }
             p.blockT = blocked && still ? (p.blockT || 0) + dt : 0;
             if (p.blockT > 1.5) { p.passT = 3; p.blockT = 0; }
@@ -155,7 +184,13 @@ function laCrowdTick(W, dt) {
               const step = Math.min(d, p.speed * dt);
               if (d > 0.001) { p.pos.x += dx / d * step; p.pos.z += dz / d * step; p.pos.y += (n.y - p.pos.y) * Math.min(1, step / Math.max(d, 0.001)); p.yaw = Math.atan2(dx, dz); }
               // (at the end of the way: a pause there, unless someone is already standing on that spot)
-              if (d - step < 0.05) { p.path.shift(); if (!p.path.length) p.wait = C.people.some(o => o !== p && Math.hypot(o.root.position.x - p.root.position.x, o.root.position.z - p.root.position.z) < 1.0) ? 0 : 2 + Math.random() * 6; }
+              if (d - step < 0.05) {
+                p.path.shift();
+                if (!p.path.length) {
+                  const occupied = forEachNear(p.root.position.x, p.root.position.z, o => o !== p && Math.hypot(o.root.position.x - p.root.position.x, o.root.position.z - p.root.position.z) < 1.0);
+                  p.wait = occupied ? 0 : 2 + Math.random() * 6;
+                }
+              }
             }
             p.walking = !blocked;
           }
@@ -187,14 +222,15 @@ function laCrowdTick(W, dt) {
           const dx = p.root.position.x - kx, dz = p.root.position.z - kz, d = Math.hypot(dx, dz), gap = LA_PERSON_GAP + 0.35;
           if (d < gap && d > 1e-4) { const k = (gap - d) / d; p.pos.x += dx * k; p.pos.z += dz * k; p.root.position.x += dx * k; p.root.position.z += dz * k; }
         }
-        for (const o of C.people) {
-          if (o === p) continue;
+        forEachNear(p.root.position.x, p.root.position.z, o => {
+          if (o === p) return false;
           const dx = p.root.position.x - o.root.position.x, dz = p.root.position.z - o.root.position.z, d = Math.hypot(dx, dz);
-          if (d >= LA_PERSON_GAP || d < 1e-4) continue;
+          if (d >= LA_PERSON_GAP || d < 1e-4) return false;
           const k = (LA_PERSON_GAP - d) * (o.fixed || o.idleOnly ? 1 : 0.5) / d;
           p.pos.x += dx * k; p.pos.z += dz * k;
           p.root.position.x += dx * k; p.root.position.z += dz * k;
-        }
+          return false;
+        });
       });
     }
 const LA_PERSON_GAP = 0.55;

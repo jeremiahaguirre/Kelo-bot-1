@@ -24,24 +24,70 @@ function laCarModel(color, opts = {}) {
       laBox(g, L, 1.1, Wd, body, 0, 1.0, 0);
       if (opts.pickup) { laBox(g, 3.2, 1.0, Wd - 0.1, body, 1.2, 1.95, 0); laBox(g, 3.0, 0.7, Wd - 0.2, glass, 1.2, 2.0, 0, { shadow: false }); laBox(g, 3.6, 0.6, Wd, dark, -2.2, 1.6, 0); }
       else { laBox(g, 4.0, 0.95, Wd - 0.25, body, -0.2, 1.95, 0); laBox(g, 4.1, 0.65, Wd - 0.2, glass, -0.2, 1.95, 0, { shadow: false }); }
-      [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([a, b]) => laCyl(g, 0.55, 0.55, 0.45, dark, a * (L / 2 - 1.3), 0.55, b * (Wd / 2 - 0.1), 14, { rx: Math.PI / 2 }));
       laBox(g, 0.06, 0.25, 0.5, laShopLampMat(), L / 2, 1.2, 0.9, { shadow: false }); laBox(g, 0.06, 0.25, 0.5, laShopLampMat(), L / 2, 1.2, -0.9, { shadow: false });
-      // (one mesh per material: a car is a handful of draw calls)
+      // (merge static body/cabin/glass meshes, keeping wheels and brake lights separate for animation)
       laMergeStatic(g);
+      const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.45, 14);
+      wheelGeo.rotateX(Math.PI / 2);
+      const wheels = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => {
+        const w = new THREE.Mesh(wheelGeo, dark);
+        w.position.set(a * (L / 2 - 1.3), 0.55, b * (Wd / 2 - 0.1));
+        w.castShadow = true;
+        w.userData.laKeep = true;
+        g.add(w);
+        return w;
+      });
+      const brakeMat = new THREE.MeshStandardMaterial({ color: 0x550000, emissive: 0xff1111, emissiveIntensity: 0.15, roughness: 0.3 });
+      const brakeGeo = new THREE.BoxGeometry(0.06, 0.22, 0.42);
+      const brakeLights = [-0.55, 0.55].map(bz => {
+        const bl = new THREE.Mesh(brakeGeo, brakeMat);
+        bl.position.set(-L / 2 - 0.02, 1.18, bz);
+        bl.userData.laKeep = true;
+        g.add(bl);
+        return bl;
+      });
+      g.userData.wheels = wheels;
+      g.userData.brakeMat = brakeMat;
+      g.userData.brakeLights = brakeLights;
+      g.userData.updateDrive = (v, blocked, dt) => {
+        if (v > 0.02 && dt > 0) {
+          const spin = (v * dt) / 0.55;
+          for (let i = 0; i < wheels.length; i++) wheels[i].rotation.z -= spin;
+        }
+        brakeMat.emissiveIntensity = blocked ? 2.2 : 0.15;
+      };
       return g;
     }
 
-// Rows of parked cars as two instanced meshes (body and cabin), many colours
+// Rows of parked cars as instanced meshes (body, cabin, and separate front/rear wheel meshes), many colours
 function laParkedCars(W, spots, group) {
+      if (!spots.length) return;
       const cols = [0xf8fafc, 0x111827, 0x9ca3af, 0x1d4ed8, 0xb91c1c, 0x6b7280, 0xe5e7eb, 0x065f46];
-      const bodyGeo = new THREE.BoxGeometry(7.0, 1.1, 2.8).translate(0, 1.0, 0), cabGeo = new THREE.BoxGeometry(3.9, 0.9, 2.5).translate(-0.2, 1.95, 0), wheelGeo = new THREE.BoxGeometry(6.0, 0.9, 2.95).translate(0, 0.5, 0);
+      const bodyGeo = new THREE.BoxGeometry(7.0, 1.1, 2.8).translate(0, 1.0, 0), cabGeo = new THREE.BoxGeometry(3.9, 0.9, 2.5).translate(-0.2, 1.95, 0);
+      const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.45, 12);
+      wheelGeo.rotateX(Math.PI / 2);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.8 });
       const mats = cols.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, metalness: 0.55 }));
       const cab = new THREE.InstancedMesh(cabGeo, new THREE.MeshStandardMaterial({ color: 0x1d2a36, roughness: 0.1, metalness: 0.4 }), spots.length);
-      const wheels = new THREE.InstancedMesh(wheelGeo, new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.8 }), spots.length);
+      const frontWheels = new THREE.InstancedMesh(wheelGeo, wheelMat, spots.length * 2);
+      const rearWheels = new THREE.InstancedMesh(wheelGeo, wheelMat, spots.length * 2);
       const per = mats.map(() => []);
       spots.forEach((s, i) => per[i % mats.length].push(s));
-      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
-      spots.forEach((s, i) => { q.setFromAxisAngle(up, s.r); m4.compose(v.set(s.x, s.y || 0.1, s.z), q, sc); cab.setMatrixAt(i, m4); wheels.setMatrixAt(i, m4); });
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), wv = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+      spots.forEach((s, i) => {
+        const y = s.y || 0.1;
+        q.setFromAxisAngle(up, s.r);
+        m4.compose(v.set(s.x, y, s.z), q, sc);
+        cab.setMatrixAt(i, m4);
+        [-1.35, 1.35].forEach((wz, wi) => {
+          wv.set(2.3, 0.55, wz).applyQuaternion(q).add(v);
+          m4.compose(wv, q, sc);
+          frontWheels.setMatrixAt(i * 2 + wi, m4);
+          wv.set(-2.3, 0.55, wz).applyQuaternion(q).add(v);
+          m4.compose(wv, q, sc);
+          rearWheels.setMatrixAt(i * 2 + wi, m4);
+        });
+      });
       per.forEach((list, k) => {
         if (!list.length) return;
         const im = new THREE.InstancedMesh(bodyGeo, mats[k], list.length);
@@ -49,7 +95,7 @@ function laParkedCars(W, spots, group) {
         im.castShadow = true; im.receiveShadow = true; im.userData.laKeep = true;
         group.add(im);
       });
-      [cab, wheels].forEach(m => { m.castShadow = true; m.userData.laKeep = true; group.add(m); });
+      [cab, frontWheels, rearWheels].forEach(m => { m.castShadow = true; m.userData.laKeep = true; group.add(m); });
     }
 
 function laBuildMotors(W) {
@@ -231,6 +277,14 @@ function laBuildMotors(W) {
           await laWait(1200);
           await laWalkLocal([P(46, 4.5), P(46, -0.4, LA_CURB)]);
           laShowRoomOf(s, false);
+        }
+      });
+      W.ticks.push((t, dt) => {
+        if (!W.traffic || !W.traffic.cars) return;
+        for (const car of W.traffic.cars) {
+          if (car.m && car.m.userData && car.m.userData.updateDrive) {
+            car.m.userData.updateDrive(car.v, car.blocked, dt);
+          }
         }
       });
     }

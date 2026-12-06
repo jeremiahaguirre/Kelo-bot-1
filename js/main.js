@@ -651,6 +651,16 @@ window.addEventListener('DOMContentLoaded', () => {
   // Leaving or hiding the page saves straight away (other saves are gathered up, see agent.js)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePersistentBrainStateNow(); });
   window.addEventListener('pagehide', savePersistentBrainStateNow);
+  if (typeof animateDiorama === 'function') {
+    const _origAnimateDiorama = animateDiorama;
+    animateDiorama = function animateDioramaWithFpsCap(now) {
+      if (typeof perfShouldSkipFrame === 'function' && perfShouldSkipFrame(now)) {
+        requestAnimationFrame(animateDiorama);
+        return;
+      }
+      return _origAnimateDiorama.call(this, now);
+    };
+  }
   initDiorama3D();
   renderAllUI();
   if (typeof vorderTick === 'function') vorderTick();
@@ -979,6 +989,8 @@ window.addEventListener('DOMContentLoaded', () => {
     // optional photo-source keys (js/refsources.js)
     document.querySelectorAll('[data-photo-key]').forEach(inp => { inp.value = typeof refsKey === 'function' ? refsKey(inp.getAttribute('data-photo-key')) : ''; });
     document.getElementById('lastAgentStructuredOutput').textContent = state.lastStructuredTick || '';
+    const fpsSel = document.getElementById('fpsCapSelect');
+    if (fpsSel && typeof perfGetFpsCap === 'function') fpsSel.value = String(perfGetFpsCap());
     updateKeyStatus();
     openModal('aiConfigModal');
   });

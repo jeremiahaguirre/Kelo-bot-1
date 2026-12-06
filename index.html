@@ -1042,6 +1042,15 @@
         <p id="perfLevelNote" class="ui-note"></p>
       </section>
       <section class="ui-dialog-section">
+        <label class="ui-section-title" for="fpsCapSelect">Frame rate cap (FPS)</label>
+        <p class="ui-note">Cap the frame rate to 60 or 30 FPS to keep fans quiet and save battery, or leave it Unlimited. Saved on this device.</p>
+        <select id="fpsCapSelect" class="ui-input">
+          <option value="0">Unlimited</option>
+          <option value="60">60 FPS</option>
+          <option value="30">30 FPS</option>
+        </select>
+      </section>
+      <section class="ui-dialog-section">
         <label class="ui-section-title" for="shopContactInput">Where buyers reach you about his shop</label>
         <p class="ui-note">No payments go through the shop; you handle each order. Saved only on this device, and included when you export the shop.</p>
         <input id="shopContactInput" type="text" autocomplete="off" maxlength="300" placeholder="you@example.com or https://..." class="ui-input">

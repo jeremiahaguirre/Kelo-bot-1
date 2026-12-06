@@ -22,6 +22,7 @@ describe('workshop: workshopQueueJob, workshopMoveJob, workshopBatchGroups, make
       function renderAllUI() {}
       function showToast() {}
       function makerShowCastings() {}
+      function normalizeBom(b) { return b; }
     `);
     return ctx;
   }
@@ -128,5 +129,78 @@ describe('workshop: workshopQueueJob, workshopMoveJob, workshopBatchGroups, make
     assert.ok(multi, 'expected at least one multi-stage shop in MAKER_CAPS');
     const stages = runInCtx(ctx, `makerPipelineFor(${JSON.stringify(multi.key)})`);
     assert.ok(stages.length >= 2);
+  });
+
+  it('foodRecipeFor matches new FOOD_RECIPES (iced matcha latte, cedar-planked salmon, berry smoothie)', async () => {
+    const ctx = setup();
+    const matcha = await runInCtx(ctx, `foodRecipeFor('iced matcha latte')`);
+    assert.equal(matcha.from, 'recipe');
+    assert.equal(matcha.drink, true);
+    assert.ok(matcha.ingredients.some(i => /matcha/i.test(i.ask)));
+
+    const salmon = await runInCtx(ctx, `foodRecipeFor('cedar-planked salmon')`);
+    assert.equal(salmon.from, 'recipe');
+    assert.equal(salmon.drink, false);
+    assert.ok(salmon.ingredients.some(i => /salmon/i.test(i.ask)));
+    assert.ok(salmon.ingredients.some(i => /cedar/i.test(i.ask)));
+
+    const smoothie = await runInCtx(ctx, `foodRecipeFor('berry smoothie')`);
+    assert.equal(smoothie.from, 'recipe');
+    assert.equal(smoothie.drink, true);
+    assert.ok(smoothie.ingredients.some(i => /berries/i.test(i.ask)));
+  });
+
+  it('bomFromReading uses new MAKER_FAMILIES (greenhouse, wind_turbine)', () => {
+    const ctx = setup();
+    const gh = runInCtx(ctx, `bomFromReading('greenhouse', [{ title: 'Greenhouse', extract: 'A cedar and polycarbonate greenhouse.' }])`);
+    assert.ok(gh);
+    assert.equal(gh.emoji, '🌿');
+    assert.equal(gh.site, 'spot');
+    assert.ok(gh.subs.some(s => s.key === 'glazing'));
+
+    const wt = runInCtx(ctx, `bomFromReading('wind turbine', [{ title: 'Wind turbine', extract: 'A steel mast wind turbine with rotor blades.' }])`);
+    assert.ok(wt);
+    assert.equal(wt.emoji, '🌬️');
+    assert.equal(wt.site, 'spot');
+    assert.ok(wt.subs.some(s => s.key === 'rotor'));
+    assert.ok(wt.subs.some(s => s.key === 'nacelle'));
+
+    const ks = runInCtx(ctx, `bomFromReading('kinetic sculpture', [{ title: 'Kinetic sculpture', extract: 'A wind-driven kinetic sculpture.' }])`);
+    assert.ok(ks);
+    assert.equal(ks.emoji, '🌬️');
+  });
+
+  it('WORKSHOP_SUPPLIES includes brassStock, opticalLens, and carbonSheet with valid schema and ITEM_KINDS rules', () => {
+    const ctx = setup();
+    for (const key of ['brassStock', 'opticalLens', 'carbonSheet']) {
+      const s = runInCtx(ctx, `WORKSHOP_SUPPLIES[${JSON.stringify(key)}]`);
+      assert.ok(s, `expected WORKSHOP_SUPPLIES.${key}`);
+      assert.equal(typeof s.ask, 'string');
+      assert.ok(s.re instanceof RegExp || typeof s.re.test === 'function');
+      assert.ok(s.re.test(s.ask), `${key}.re should match ${key}.ask`);
+      assert.ok(['stock', 'consumable', 'tooling', 'workholding', 'safety'].includes(s.kind));
+      assert.equal(typeof s.per, 'number');
+      assert.equal(typeof s.unit, 'string');
+      assert.equal(typeof s.label, 'string');
+      assert.ok(Array.isArray(s.uses) && s.uses.length > 0);
+      const registered = runInCtx(ctx, `ITEM_KINDS.some(k => k.kind === ${JSON.stringify('ws ' + key)})`);
+      assert.equal(registered, true, `expected ws ${key} in ITEM_KINDS`);
+    }
+  });
+
+  it('MAKER_KINDS recognizes drone, lantern, compass, and terrarium and integrates with makerShopFor', () => {
+    const ctx = setup();
+    for (const [name, expectedKind] of [
+      ['An SLS-printed nylon drone', 'drone'],
+      ['A welded steel lantern', 'lantern'],
+      ['A Haas-machined aluminium compass', 'compass'],
+      ['A hand-blown glass terrarium', 'terrarium']
+    ]) {
+      const k = runInCtx(ctx, `itemKindOf(${JSON.stringify(name)})`);
+      assert.equal(k.kind, expectedKind, `expected ${name} to match kind ${expectedKind}`);
+    }
+    const shop = runInCtx(ctx, `makerShopFor('lantern', ['steel'])`);
+    assert.ok(shop && shop.cap && shop.cap.key === 'weldstudio');
+    assert.equal(runInCtx(ctx, `makerFormOk(makerCap('glassstudio'), 'terrarium') && makerFits(makerCap('glassstudio'), 'terrarium')`), true);
   });
 });

@@ -128,7 +128,9 @@ function laHomeLine(st) {
 
 // Which side of the train (car +z = +1) the platform is on, from where the platform is
 function laPlatformSide(train, platformPoint) {
-      const car = train.cars[0], inv = new THREE.Matrix4().copy(car.group.matrixWorld).invert();
+      const car = train.cars[0];
+      car.group.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(car.group.matrixWorld).invert();
       const p = new THREE.Vector3(platformPoint.x, 0, platformPoint.z).applyMatrix4(inv);
       return p.z >= 0 ? 1 : -1;
     }
@@ -604,9 +606,9 @@ async function laArriveLA(W) {
       // (the time it took to build LA counts towards the black)
       await laWait(Math.max(300, 1500 - (laTrip.buildMs || 0)));
       laFade(false, '');
+      await laRun(path, 0, L.stopS, Math.max(7000, L.stopS / LA_TRAIN_SPEED * 1000 * 1.6), 'stop');
       const side = laPlatformSide(laTrip.train, L.waitSpot);
       laTrip.camSide = side;
-      await laRun(path, 0, L.stopS, Math.max(7000, L.stopS / LA_TRAIN_SPEED * 1000 * 1.6), 'stop');
       laSetPhase('arriving-la');
       await laWait(500);
       await laDoors(side, true);

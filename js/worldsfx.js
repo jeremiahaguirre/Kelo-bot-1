@@ -160,6 +160,16 @@
     windGain.gain.value = 0;
     windNoise.connect(windFilter).connect(windGain).connect(master);
 
+    // 8. Ocean surf along Pacific Beach / Valley lakefront
+    const surfNoise = wsfxMakeNoiseLoop(ctx, noiseBuf);
+    const surfFilter = ctx.createBiquadFilter();
+    surfFilter.type = 'bandpass';
+    surfFilter.frequency.value = 340;
+    surfFilter.Q.value = 0.65;
+    const surfGain = ctx.createGain();
+    surfGain.gain.value = 0;
+    surfNoise.connect(surfFilter).connect(surfGain).connect(master);
+
     wsfxNodes = {
       ctx,
       master,
@@ -168,8 +178,9 @@
       blast: { osc: blastOsc, oscGain: blastOscGain, filter: blastFilter, nGain: blastNGain },
       engine: { osc1: engOsc1, osc2: engOsc2, filter: engFilter, gain: engGain },
       splash: { filter: splashFilter, gain: splashGain },
-      rain: { gain: rainGain },
-      wind: { filter: windFilter, gain: windGain }
+      rain: { gain: rainGain, filter: rainFilter },
+      wind: { filter: windFilter, gain: windGain },
+      surf: { filter: surfFilter, gain: surfGain }
     };
     return wsfxNodes;
   }
@@ -183,6 +194,7 @@
     wsfxNodes.engine.gain.setTargetAtTime(0, t, tc);
     wsfxNodes.rain.gain.setTargetAtTime(0, t, tc);
     wsfxNodes.wind.gain.setTargetAtTime(0, t, tc);
+    wsfxNodes.surf.gain.setTargetAtTime(0, t, tc);
     wsfxNodes.splash.gain.setTargetAtTime(0, t, tc);
     wsfxNodes.blast.oscGain.setTargetAtTime(0, t, tc);
     wsfxNodes.blast.nGain.setTargetAtTime(0, t, tc);
@@ -329,17 +341,62 @@
       wsfxLastRowPhase = -1;
     }
 
-    // 6. Rain ambience
+    // 6. Rain ambience (warmer/softer when sheltered indoors)
     const rainAmt = typeof rainShown === 'number'
       ? Math.max(0, Math.min(1, rainShown))
       : (typeof isRaining === 'function' && isRaining() ? 1 : 0);
-    nodes.rain.gain.setTargetAtTime(rainAmt * 0.042, t, 0.25);
+    const sheltered = typeof RAIN_SHELTERS !== 'undefined' && typeof state !== 'undefined' && RAIN_SHELTERS.includes(state.currentLocKey);
+    if (nodes.rain.filter) nodes.rain.filter.frequency.setTargetAtTime(sheltered ? 520 : 1200, t, 0.3);
+    nodes.rain.gain.setTargetAtTime(rainAmt * (sheltered ? 0.028 : 0.042), t, 0.25);
 
     // 7. Wind ambience scaled by wind strength
     const windAmt = typeof windNow === 'function' ? Math.max(0, Math.min(1, windNow().strength || 0)) : 0;
     const windGain = windAmt > 0.05 ? Math.pow(windAmt, 1.5) * 0.038 : 0;
     nodes.wind.filter.frequency.setTargetAtTime(220 + windAmt * 420, t, 0.25);
     nodes.wind.gain.setTargetAtTime(windGain, t, 0.25);
+
+    // 8. Ocean surf in LA coast / gentle lakefront lap in Home World
+    const inLA = typeof laTrip !== 'undefined' && laTrip.inLA;
+    let surfAtt = 0;
+    if (inLA && typeof LA_ORIGIN !== 'undefined' && typeof LA_BEACH_EDGE !== 'undefined') {
+      surfAtt = wsfxDistAtten(LA_ORIGIN.x + LA_BEACH_EDGE - 12, 0, LA_ORIGIN.z, 35, 160);
+    } else if (!inLA && typeof SITE !== 'undefined' && SITE.lake) {
+      surfAtt = wsfxDistAtten(0, 0, SITE.lake.shoreZ + 6, 12, 48) * 0.45;
+    }
+    const waveSwell = 0.6 + 0.4 * Math.sin(t * 0.85);
+    nodes.surf.filter.frequency.setTargetAtTime(260 + waveSwell * 240, t, 0.2);
+    nodes.surf.gain.setTargetAtTime(surfAtt * waveSwell * 0.036, t, 0.2);
+
+    // 9. Occasional distant hawk call in Home World daytime & train horn near stations
+    if (!inLA && typeof wildHawks !== 'undefined' && wildHawks.length && Math.random() < 0.0025) {
+      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
+      if (dark < 0.5) {
+        const osc = nodes.ctx.createOscillator(), g = nodes.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1920, t);
+        osc.frequency.exponentialRampToValueAtTime(1280, t + 0.42);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.018, t + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+        osc.connect(g).connect(nodes.master);
+        osc.start(t); osc.stop(t + 0.48);
+      }
+    }
+    const trainLine = typeof laTrainOnLine === 'function' ? laTrainOnLine() : null;
+    if (trainLine && Math.random() < 0.004) {
+      const tAtt = wsfxDistAtten(trainLine.x || 0, 2, trainLine.z || 0, 28, 180);
+      if (tAtt > 0.02) {
+        [277, 349].forEach(hz => {
+          const o = nodes.ctx.createOscillator(), g = nodes.ctx.createGain();
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(hz, t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(tAtt * 0.016, t + 0.06);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+          o.connect(g).connect(nodes.master);
+          o.start(t); o.stop(t + 0.7);
+        });
+      }
+    }
   }
 
   function wsfxUnlock() {

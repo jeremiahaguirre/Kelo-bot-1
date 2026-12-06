@@ -141,6 +141,7 @@ async function laVisitSkyLounge(W) {
       indoorTrip.pos.y = LA_CURB;
       state.wonderLevel = Math.min(100, (state.wonderLevel || 0) + 10);
       state.happiness = Math.min(100, (state.happiness || 0) + 6);
+      if (typeof awardScrapbookStamp === 'function') awardScrapbookStamp('la_skylounge', 'LA Sky Lounge Observatory', '🏙️', 'Took the express lift to the Tower A rooftop.');
     }
 
 // A bank: pale stone, columns and steps across the front, a pediment, an ATM beside the doors

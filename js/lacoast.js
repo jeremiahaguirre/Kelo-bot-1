@@ -1062,6 +1062,7 @@ async function laGoSurfing(W) {
         });
         state.happiness = Math.min(100, (state.happiness || 0) + 8);
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 6);
+        if (typeof awardScrapbookStamp === 'function') awardScrapbookStamp('la_surf', 'Pacific Beach Surfer', '🏄', 'Caught a wave off Pacific Beach in LA.');
       } finally {
         indoorTrip.pose = null;
         drop();

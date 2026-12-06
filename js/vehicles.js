@@ -293,14 +293,17 @@ function buildVehicleYard3D() {
       YARD_SLOTS.forEach(([bx, bz]) => {
         const ws = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 2.1), stopMat);
         ws.position.set(bx + 2.4, getAnalyticalGroundHeight(bx + 2.4, bz) + 0.07, bz);
+        ws.castShadow = false;
         lines.add(ws);
       });
       [[y.minX, y.minZ], [y.maxX, y.minZ], [y.minX, y.maxZ], [y.maxX, y.maxZ]].forEach(([cx, cz]) => {
         const cy = getAnalyticalGroundHeight(cx, cz);
         const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.9, 8), bollardMat);
         bol.position.set(cx, cy + 0.45, cz);
+        bol.castShadow = false;
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.14, 8), capMat);
         cap.position.set(cx, cy + 0.95, cz);
+        cap.castShadow = false;
         lines.add(bol, cap);
       });
       // Smooth gravel-to-yard entry/exit aprons connecting Main Street & Workshop Road
@@ -308,6 +311,7 @@ function buildVehicleYard3D() {
       [[17.8, -3.6], [30.5, 2.6]].forEach(([ax, az]) => {
         const ap = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.04, 4.4), apronMat);
         ap.position.set(ax, getAnalyticalGroundHeight(ax, az) + 0.02, az);
+        ap.castShadow = false;
         lines.add(ap);
       });
 

@@ -1003,6 +1003,7 @@ async function runwayScenicFlight() {
         }
         state.happiness = Math.min(100, (state.happiness || 0) + 10);
         state.wonderLevel = Math.min(100, (state.wonderLevel || 0) + 10);
+        if (typeof awardScrapbookStamp === 'function') awardScrapbookStamp('runway_flight', 'First Scenic Flight (Runway 16/34)', '🛩️', 'Flew a loop over the Okanagan valley and lake.');
         if (typeof wishDiary === 'function') {
           wishDiary('Runway 16/34', '🛩️ Scenic Flight Over the Valley',
             'Dear Diary, I taxied out onto Runway 16/34, checked the windsock, and took a scenic loop high above the valley and lake. Everything looked peaceful from up there.', 'Runway 16/34');

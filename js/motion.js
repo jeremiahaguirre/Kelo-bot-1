@@ -29,7 +29,8 @@ const KELO_VEHICLE_GAIT = {
   snow: { turnRate: 2.4, accel: 3.6, decel: 5.0, bank: 0.06, pivot: false },
   water: { turnRate: 1.3, accel: 2.0, decel: 2.4, bank: 0.05, pivot: false },
   air: { turnRate: 1.1, accel: 2.4, decel: 3.0, bank: 0.06, pivot: true },
-  bike: { turnRate: 2.8, accel: 4.0, decel: 6.0, bank: 0.08, pivot: false }
+  bike: { turnRate: 2.8, accel: 4.0, decel: 6.0, bank: 0.08, pivot: false },
+  scooter: { turnRate: 3.4, accel: 5.5, decel: 7.5, bank: 0.14, pivot: true }
 };
 // Ice skating: low friction coasting glide, wide carved turns, and leaning into arcs
 const KELO_SKATE_GAIT = {
@@ -82,6 +83,7 @@ function keloGaitNow() {
       }
       const v = (state.vehicles || []).find(x => x.id === state.riding);
       const type = v && typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
+      if (type && type.kind === 'scooter') return KELO_VEHICLE_GAIT.scooter;
       if (type && type.kind === 'bike') return KELO_VEHICLE_GAIT.bike;
       return KELO_VEHICLE_GAIT[state.ridingMode] || KELO_VEHICLE_GAIT.land;
     }

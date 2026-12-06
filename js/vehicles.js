@@ -568,12 +568,12 @@ function vehicleRideFrame(now) {
           } else {
             rs.bob = 0;
           }
-          // Realistic terrain interaction: off-road dust, snow spray, and earthmoving blade/bucket plumes
+          // Realistic terrain interaction: off-road dust, snow spray, earthmoving plumes, diesel exhaust & night headlights
+          const heavy = /truck|excavator|dozer|grader|mixer|tractor/i.test(v.name || '');
           if (riding && (moving || (typeof dozerWork !== 'undefined' && dozerWork) || (typeof gradeWork !== 'undefined' && gradeWork))) {
             rs.dustTimer = (rs.dustTimer || 0) + dt;
             const onRoad = typeof tripOnRoad === 'function' && tripOnRoad(m.position.x, m.position.z);
             const snowy = typeof inSnow === 'function' && inSnow(m.position);
-            const heavy = /truck|excavator|dozer|grader|mixer|tractor/i.test(v.name || '');
             const working = (typeof dozerWork !== 'undefined' && dozerWork) || (typeof gradeWork !== 'undefined' && gradeWork);
             const gap = working ? 0.14 : (heavy ? 0.22 : 0.34);
             if ((!onRoad || snowy || working) && rs.dustTimer >= gap) {
@@ -583,6 +583,33 @@ function vehicleRideFrame(now) {
               const py = getIslandGroundHeight(px, pz) + 0.15;
               const col = snowy ? 0xe2e8f0 : (working ? 0x92400e : 0xa89f91);
               _vehEmitPuff(px + (Math.random() - 0.5) * 0.4, py, pz + (Math.random() - 0.5) * 0.4, col, working ? 1.15 : (heavy ? 0.9 : 0.45), 0.75, -fx * 0.4, 0.45 + Math.random() * 0.3, -fz * 0.4);
+            }
+            if (heavy && (rs.acc > 0.35 || working)) {
+              rs.exhaustTimer = (rs.exhaustTimer || 0) + dt;
+              if (rs.exhaustTimer >= 0.26) {
+                rs.exhaustTimer = 0;
+                const ex = m.position.x - fx * 0.5 + fz * 0.45;
+                const ez = m.position.z - fz * 0.5 - fx * 0.45;
+                _vehEmitPuff(ex, m.position.y + 2.35, ez, 0x475569, 0.55, 0.9, -fx * 0.35, 1.15, -fz * 0.35);
+              }
+            }
+          }
+          if (typeof scene !== 'undefined' && scene) {
+            if (riding && isDark && moving) {
+              if (!rs.headPool) {
+                rs.headPool = new THREE.Mesh(
+                  new THREE.CircleGeometry(1.8, 16),
+                  new THREE.MeshBasicMaterial({ color: 0xfef3c7, transparent: true, opacity: 0.18, depthWrite: false })
+                );
+                rs.headPool.rotation.x = -Math.PI / 2;
+                scene.add(rs.headPool);
+              }
+              const hx = m.position.x + fx * (rs.halfBase + 2.1);
+              const hz = m.position.z + fz * (rs.halfBase + 2.1);
+              rs.headPool.position.set(hx, getIslandGroundHeight(hx, hz) + 0.06, hz);
+              rs.headPool.visible = true;
+            } else if (rs.headPool) {
+              rs.headPool.visible = false;
             }
           }
         } else if (mode === 'water') {
@@ -610,8 +637,16 @@ function vehicleRideFrame(now) {
             if (u.oarL) u.oarL.rotation.set(0, 0, 0);
             if (u.oarR) u.oarR.rotation.set(0, 0, 0);
           }
-          // Subtle water wake / ripple rings behind the hull when moving
+          // Subtle bow-wave spray & stern wake rings behind the hull when moving
           if (typeof scene !== 'undefined' && scene) {
+            if (riding && moving && speedAbs > 0.45) {
+              rs.sprayTimer = (rs.sprayTimer || 0) + dt;
+              if (rs.sprayTimer >= 0.24) {
+                rs.sprayTimer = 0;
+                const side = Math.random() < 0.5 ? -1 : 1;
+                _vehEmitPuff(m.position.x + fx * 1.3 + fz * side * 0.35, WATER_LEVEL + 0.08, m.position.z + fz * 1.3 - fx * side * 0.35, 0xe0f2fe, 0.35, 0.5, fz * side * 0.7, 0.5, -fx * side * 0.7);
+              }
+            }
             if (!rs.wakeRings && riding && moving) {
               if (!_wakeRingGeo) _wakeRingGeo = new THREE.RingGeometry(0.28, 0.36, 20);
               rs.wakeRings = Array.from({ length: 4 }, () => {

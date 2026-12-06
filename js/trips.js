@@ -1451,7 +1451,10 @@ function renderVehiclesList() {
       if (!el) return;
       const html = state.vehicles.length ? state.vehicles.map(v => {
         const key = vehicleKindKey(v.name);
-        const fuel = typeof fuelNeededBy === 'function' && fuelNeededBy(v) ? Math.round(fuelLeft(v)) : null;
+        const fuelKind = typeof fuelNeededBy === 'function' ? fuelNeededBy(v) : null;
+        const fuel = fuelKind ? Math.round(fuelLeft(v)) : null;
+        const isCharge = fuelKind === 'charge';
+        const charging = isCharge && v.plugged && state.riding !== v.id && fuel < 100;
         const ready = vehicleReadiness(v);
         const ok = ready === 'ready' || ready.startsWith('carrying') || ready === 'empty';
         return `
@@ -1461,7 +1464,7 @@ function renderVehiclesList() {
             <span class="${ok ? 'text-emerald-300' : 'text-amber-300'}">${escapeHtml(ready)}</span>
           </div>
           <div class="flex items-center gap-2 text-slate-400">
-            ${fuel === null ? '<span>No fuel needed</span>' : `<span>⛽ ${fuel}%</span><span class="w-14 h-1.5 rounded bg-slate-700 overflow-hidden"><span class="block h-full ${fuel > 30 ? 'bg-emerald-400' : 'bg-rose-400'}" style="width:${fuel}%"></span></span>`}
+            ${fuel === null ? '<span>No fuel needed</span>' : `<span>${isCharge ? '🔋' : '⛽'} ${fuel}%${charging ? ' ⚡' : ''}</span><span class="w-14 h-1.5 rounded bg-slate-700 overflow-hidden"><span class="block h-full ${fuel > 30 ? 'bg-emerald-400' : 'bg-rose-400'}" style="width:${fuel}%"></span></span>`}
             <span class="flex-1 text-right">📍 ${escapeHtml(vehicleLocationLabel(v))}</span>
           </div>
           <div class="text-slate-500">${escapeHtml(((VEHICLE_TERRAIN[key] || {}).text || '').replace(/^./, c => c.toUpperCase()))}</div>

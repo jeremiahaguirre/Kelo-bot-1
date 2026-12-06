@@ -611,7 +611,10 @@ function sendBomList(reqId, lineIds = null, visitor = 'curiousWanderer') {
       if (!req || !p || req.fulfilled) return null;
       const tools = req.listSub === '__tools';
       const lines = bomListLines(p.bom, req.listSub).filter(l => !l.make && (l.sent || 0) < l.qty && l.got < l.qty && (!lineIds || lineIds.includes(l.id)));
-      if (!lines.length) return null;
+      if (!lines.length) {
+        if (typeof showToast === 'function') showToast('All remaining parts on this list are already sent or made in the workshop.');
+        return null;
+      }
       const sub = p.bom.subs.find(s => s.key === req.listSub);
       const name = tools ? `Tools for the ${p.bom.name.toLowerCase()} (${lines.length})` : `Parts kit: ${sub.name} (${lines.length} line${lines.length === 1 ? '' : 's'})`;
       const entry = postMail({ kind: 'parts', from: visitor, name, category: 'material', emoji: tools ? '🧰' : '📦', note: lines.slice(0, 6).map(bomLineLabel).join('; ') + (lines.length > 6 ? '…' : '') });

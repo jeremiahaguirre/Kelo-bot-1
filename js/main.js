@@ -268,7 +268,7 @@ function renderRequestsTab() {
 
       const list = document.getElementById('requestsInboxList');
       // Only rebuild the letters when they actually change, so a note you are typing isn't wiped
-      const requestsKey = JSON.stringify(state.requestsToUser.map(r => [r.id, r.fulfilled, r.declined, r.userAnswer, r.willCode, r.notBuilt, r.featureKey, r.listRev]));
+      const requestsKey = JSON.stringify([state.mailbox.length, state.requestsToUser.map(r => [r.id, r.fulfilled, r.declined, r.userAnswer, r.willCode, r.notBuilt, r.featureKey, r.listRev, r.listSent])]);
       if (list.dataset.renderKey === requestsKey) return;
       list.dataset.renderKey = requestsKey;
       // Code letters are grouped with "Show more" (js/coderequests.js), after the other letters
@@ -327,19 +327,26 @@ function renderRequestsTab() {
         const req = state.requestsToUser.find(r => r.id === reqId);
         if (!req || req.fulfilled || !answerText.trim()) return;
         const visitor = (document.getElementById('visitorNameInput').value || 'curiousWanderer').trim();
-        req.fulfilled = true;
-        req.userAnswer = answerText.trim();
-        state.happiness = Math.min(100, state.happiness + 15);
-        state.wonderLevel = Math.min(100, state.wonderLevel + 10);
+        const trimmedAnswer = answerText.trim();
 
-        // Something he asked for: deliver it, then he decides what to do with it
+        // Something he asked for: deliver it first; if post office is full, keep the request open
         if (req.isToolRequest && req.requestedGear) {
-          // Deliveries go to the post office like any other mail; he picks them up when he chooses
-          postMail({ kind: 'request', from: visitor, name: req.requestedGear, category: req.category, emoji: req.icon, note: req.userAnswer === req.requestedGear ? '' : req.userAnswer });
+          const note = trimmedAnswer === req.requestedGear ? '' : trimmedAnswer;
+          const entry = postMail({ kind: 'request', from: visitor, name: req.requestedGear, category: req.category, emoji: req.icon, note });
+          if (!entry) return;
+          req.fulfilled = true;
+          req.userAnswer = trimmedAnswer;
+          state.happiness = Math.min(100, state.happiness + 15);
+          state.wonderLevel = Math.min(100, state.wonderLevel + 10);
           savePersistentBrainState();
           renderAllUI();
           return;
         }
+
+        req.fulfilled = true;
+        req.userAnswer = trimmedAnswer;
+        state.happiness = Math.min(100, state.happiness + 15);
+        state.wonderLevel = Math.min(100, state.wonderLevel + 10);
 
         state.likes.unshift({
           icon: req.icon,

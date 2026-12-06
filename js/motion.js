@@ -152,8 +152,8 @@ function keloLocomote(dist, dt, t) {
       }
       // Looking ahead: if where he will be in a moment is too close to something solid, ease away from it
       // (not in the last few units: there he brakes onto the spot, often right beside a wall)
-      if (!straight && typeof worldObstacles !== 'undefined' && m.speed > 0.5 && dist > 3) {
-        const ahead = Math.min(2.5, m.speed * 0.35);
+      if (!straight && typeof worldObstacles !== 'undefined' && m.speed > 0.8 && dist > 4) {
+        const ahead = Math.min(2.2, m.speed * 0.32);
         const fx = p.x + Math.sin(m.heading) * ahead, fz = p.z + Math.cos(m.heading) * ahead;
         const goal = walkGoalFor(state.targetPos);
         for (const o of worldObstacles) {
@@ -163,10 +163,12 @@ function keloLocomote(dist, dt, t) {
           // Distance from its edge (boxes and circles alike, js/scene.js obstacleProbe)
           const P = obstacleProbe(o, fx, fz), gap = P.d - KELO_RADIUS - 0.25;
           if (gap < 0.5) {
-            const push = Math.min(1, (0.5 - gap) / 0.8) * 0.9;
+            const push = Math.min(0.85, (0.5 - gap) / 0.8) * 0.75;
             wantX += P.nx * push; wantZ += P.nz * push;
           }
         }
+        // Never let repulsion reverse direction away from the path (prevents stop-and-jitter pivot loops)
+        if (wantX * dx + wantZ * dz < 0.15) { wantX = dx; wantZ = dz; }
         const l = Math.hypot(wantX, wantZ) || 1; wantX /= l; wantZ /= l;
       }
       m.desiredYaw = Math.atan2(wantX, wantZ);
@@ -274,6 +276,7 @@ function keloLocomote(dist, dt, t) {
       }
       const mx = p.x - x0, mz = p.z - z0, moved = Math.hypot(mx, mz);
       if (moved > 1e-9) { sx = mx / moved; sz = mz / moved; }
+      if (step > 0.02 && moved < step * 0.25) { m.speed *= 0.4; m.acc = Math.min(0, m.acc); }
       m.lastX = p.x; m.lastZ = p.z;
       m.lastStep = [mx, mz];
       state.botRotY = m.heading;

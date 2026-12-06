@@ -837,7 +837,7 @@ window.addEventListener('DOMContentLoaded', () => {
     state.projects.filter(p => p.status === 'built').forEach(placeProjectMesh);
     renderProjectsList();
     // Once everything for the current project has arrived, he gets building
-    setInterval(() => {
+    const projectsTick = () => {
       renderProjectsList();
       const p = activeProject();
       const plan = p && planFor(p.key);
@@ -852,6 +852,7 @@ window.addEventListener('DOMContentLoaded', () => {
           }, { key: 'build-project:' + p.id });
         }
       }
-    }, 8000);
+    };
+    if (typeof perfEvery === 'function') perfEvery(8000, projectsTick); else setInterval(projectsTick, 8000);
   }, 500);
 });

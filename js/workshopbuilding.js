@@ -798,7 +798,7 @@ function buildWorkshop3D() {
       wsInitHover();
       try { buildWorkshopHangar3D(); } catch (e) { console.warn('hangar', e); }
       wsUpdateLighting();
-      setInterval(wsUpdateLighting, 4000);
+      if (typeof perfEvery === 'function') perfEvery(4000, wsUpdateLighting); else setInterval(wsUpdateLighting, 4000);
     }
 
 // Fewer draw calls: the building's many fixed little parts (trim, mullions, railings, columns...) are

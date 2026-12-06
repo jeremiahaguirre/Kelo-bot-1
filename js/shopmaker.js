@@ -1909,6 +1909,6 @@ window.addEventListener('DOMContentLoaded', () => {
     Object.keys(s.makerKinds).forEach(makerRegisterRule);
     s.makerOrders.forEach(o => { if (o.status === 'making') o.status = 'waiting'; });
     makerShowCastings();
-    setInterval(makerTick, 10000);
+    if (typeof perfEvery === 'function') perfEvery(10000, makerTick); else setInterval(makerTick, 10000);
   }, 800);
 });

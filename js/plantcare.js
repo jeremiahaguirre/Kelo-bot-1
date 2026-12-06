@@ -1128,6 +1128,8 @@ window.addEventListener('DOMContentLoaded', () => {
     };
     if (typeof keloEveryFrame === 'function') keloEveryFrame(plantCareFrame);
     else (function loop(now) { plantCareFrame(now); requestAnimationFrame(loop); })(last);
-    setInterval(() => { pcSyncAll(); refreshPlantLooks(); }, 3000);
+    const pcSyncTick = () => { pcSyncAll(); refreshPlantLooks(); };
+    if (typeof perfEvery === 'function') perfEvery(3000, pcSyncTick);
+    else setInterval(pcSyncTick, 3000);
   }, 500);
 });

@@ -791,10 +791,12 @@ vec2 keloRainRings( vec2 p, float t, float seed ) {
       };
       seaMaterial = mat;
       // The lake bed changes when he tips dirt in (js/landfill.js): re-bake now and then
-      setInterval(() => {
+      const seaDepthTick = () => {
         const sig = (state.landFills || []).map(f => `${f.x},${f.z},${Math.round(f.volume || 0)}`).join(';');
         if (sig !== seaDepthSig) bakeSeaDepth();
-      }, 4000);
+      };
+      if (typeof perfEvery === 'function') perfEvery(4000, seaDepthTick);
+      else setInterval(seaDepthTick, 4000);
       return mat;
     }
 

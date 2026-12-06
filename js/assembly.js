@@ -2068,7 +2068,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // Planned flights move in the fixed simulation steps (js/scene.js)
     if (typeof keloEveryStep === 'function') keloEveryStep(planeFlightsStep);
     // Once a sub-assembly's parts and tools are all here, he gets building (and keeps his lists going)
-    setInterval(() => {
+    const assemblyTick = () => {
       renderBuildProjectsList();
       renderBuildPlanner();
       processBuildQueue();
@@ -2080,6 +2080,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (!work || (!p && Math.random() > 0.2)) return;
       assemblyQueued.set(key, Date.now());
       doWhenFree(async () => { try { await tryKey('assembly', work); } finally { assemblyQueued.delete(key); } }, { key: 'assembly-work:' + key });
-    }, 8000);
+    };
+    if (typeof perfEvery === 'function') perfEvery(8000, assemblyTick); else setInterval(assemblyTick, 8000);
   }, 700);
 });

@@ -1013,7 +1013,8 @@ window.addEventListener('DOMContentLoaded', () => {
       .filter(n => vehicleTypeFor(n) && !state.vehicles.some(v => v.name === n))
       .forEach(registerVehicle);
     reparkOldVehicles();
-    setInterval(checkDeepWater, 300);
+    if (typeof perfEvery === 'function') perfEvery(300, checkDeepWater);
+    else setInterval(checkDeepWater, 300);
     state.riding = null;
     state.ridingSpeed = 1;
     buildVehicleYard3D();

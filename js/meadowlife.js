@@ -203,7 +203,9 @@ function buildMeadowLife3D() {
         const g = 0.78 + c * 0.3; col.setRGB(g, g * 0.98, g * 0.94);
       });
       meadowLifeTick();
-      setInterval(() => { try { meadowLifeTick(); } catch (e) {} }, 300);
+      const meadowTick = () => { try { meadowLifeTick(); } catch (e) {} };
+      if (typeof perfEvery === 'function') perfEvery(300, meadowTick);
+      else setInterval(meadowTick, 300);
     }
 
 // Only the cells near the camera are drawn

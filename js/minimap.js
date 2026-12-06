@@ -435,13 +435,15 @@ function initExploreMinimap() {
       window.addEventListener('resize', minimapResize);
 
       // Check eight times a second (redrawing only when something moved), and the terrain picture when the land changes
-      setInterval(() => {
+      const minimapDrawTick = () => {
         if (!cv.offsetParent || !minimapNeedsDraw()) return;
         minimapDraw();
-      }, 125);
-      setInterval(() => {
+      };
+      if (typeof perfEvery === 'function') perfEvery(125, minimapDrawTick); else setInterval(minimapDrawTick, 125);
+      const minimapBaseTick = () => {
         if (minimapSignature() !== minimap.baseSig) minimapBuildBase();
-      }, 4000);
+      };
+      if (typeof perfEvery === 'function') perfEvery(4000, minimapBaseTick); else setInterval(minimapBaseTick, 4000);
       initChangesMap();
     }
 

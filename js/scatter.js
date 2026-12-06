@@ -614,5 +614,7 @@ function scatApplyLevel() {
     }
 window.addEventListener('DOMContentLoaded', () => {
   // trees get chopped and things move: re-lay the contact shadows now and then (cheap when unchanged)
-  setInterval(() => { if (typeof scene !== 'undefined' && scene && terrainGroundMesh) scatBuildContact(); }, 3000);
+  const scatTick = () => { if (typeof scene !== 'undefined' && scene && terrainGroundMesh) scatBuildContact(); };
+  if (typeof perfEvery === 'function') perfEvery(3000, scatTick);
+  else setInterval(scatTick, 3000);
 });

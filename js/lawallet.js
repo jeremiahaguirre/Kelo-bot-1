@@ -325,5 +325,6 @@ function laOnReady(fn) {
 
 laOnReady(() => setTimeout(() => {
       try { walletState(); walletWatch(); } catch (e) { console.warn('wallet', e); }
-      setInterval(() => { try { walletWatch(); } catch (e) {} }, 5000);
+      const walletWatchTick = () => { try { walletWatch(); } catch (e) {} };
+      if (typeof perfEvery === 'function') perfEvery(5000, walletWatchTick); else setInterval(walletWatchTick, 5000);
     }, 0));

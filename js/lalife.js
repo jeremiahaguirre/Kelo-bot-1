@@ -255,7 +255,7 @@ async function laCallKuber(destId = null) {
 // LA by himself (daytime on his clock, not more than once in a while)
 const LA_AUTO_TRIP_GAP_MS = 8 * 60 * 60 * 1000;
 laOnReady(() => setTimeout(() => {
-      setInterval(() => {
+      const laAutoTripTick = () => {
         try {
           if (!laUnlocked() || laTrip.phase !== 'home' || laTrip.busy) return;
           if (typeof keloIsFree === 'function' && !keloIsFree()) return;
@@ -266,5 +266,6 @@ laOnReady(() => setTimeout(() => {
           if (Math.random() > 0.08) return;
           laTripStart('Felt like a day in LA');
         } catch (e) {}
-      }, 60000);
+      };
+      if (typeof perfEvery === 'function') perfEvery(60000, laAutoTripTick); else setInterval(laAutoTripTick, 60000);
     }, 30000));

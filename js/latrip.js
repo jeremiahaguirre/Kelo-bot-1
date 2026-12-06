@@ -924,15 +924,17 @@ function laInstallHooks() {
         waterDepthAt = function () { if (laIsAway() || (laTrip.busy && indoorTrip.active)) return -1; return orig.apply(this, arguments); };
       }
       // and nothing else counts him free while the trip has him
-      setInterval(() => { if (laTrip.busy || laIsAway()) state.isBusy = true; }, 400);
+      const laBusyTick = () => { if (laTrip.busy || laIsAway()) state.isBusy = true; };
+      if (typeof perfEvery === 'function') perfEvery(400, laBusyTick); else setInterval(laBusyTick, 400);
       // the home routines that usually refresh the activity card are paused while he is away: keep it in step
       // with what he is doing (only when it shows something else)
-      setInterval(() => {
+      const laUiTick = () => {
         if (!(laTrip.busy || laIsAway()) || typeof renderAllUI !== 'function') return;
         const t = document.getElementById('bubbleMoodTitle'), sp = document.getElementById('bubbleSpeech');
         const want = typeof stripCoords === 'function' ? stripCoords(state.moodTitle || '') : (state.moodTitle || '');
         if ((t && t.textContent !== want) || (sp && state.speechBubble && !sp.textContent.includes(String(state.speechBubble).slice(0, 24)))) try { renderAllUI(); } catch (e) {}
-      }, 1000);
+      };
+      if (typeof perfEvery === 'function') perfEvery(1000, laUiTick); else setInterval(laUiTick, 1000);
       // LA's moving things (the wheel, the coaster, the crowds...) move in the frame that draws them
       if (typeof keloEveryFrame === 'function') {
         let last = 0;
@@ -944,7 +946,8 @@ function laInstallHooks() {
         });
       }
       // keep him on the LA layer as things are added to him (a carried thing, a new skin)
-      setInterval(() => { if (laTrip.inLA) laKeloOnLayer(); }, 500);
+      const laLayerTick = () => { if (laTrip.inLA) laKeloOnLayer(); };
+      if (typeof perfEvery === 'function') perfEvery(500, laLayerTick); else setInterval(laLayerTick, 500);
     }
 
 laOnReady(() => setTimeout(() => {

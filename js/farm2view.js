@@ -385,7 +385,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (farmSite()) { X.plots.forEach(p => farmRefreshFieldLook(p)); farm2Refresh3D(true); }
       }
       if (typeof keloEveryFrame === 'function') keloEveryFrame(now => { try { farm2FieldsFrame(now); } catch (e) {} });
-      setInterval(() => {
+      const farm2Tick = () => {
         try {
           farm2IdeaTick();
           // a plan under way joins his long goals once he has room for another (js/goals.js keeps two open)
@@ -393,7 +393,8 @@ window.addEventListener('DOMContentLoaded', () => {
           if (farm2Started()) { farm2Simulate(); if (Math.random() < 0.25) { farm2State().plots.forEach(p => farmRefreshFieldLook(p, true)); farm2Refresh3D(); } }
           renderFarm2Panel();
         } catch (e) { console.warn('farm2 tick', e); }
-      }, 4000);
+      };
+      if (typeof perfEvery === 'function') perfEvery(4000, farm2Tick); else setInterval(farm2Tick, 4000);
       renderFarm2Panel();
     } catch (e) { console.warn('farm2 init', e); }
   }, 900);

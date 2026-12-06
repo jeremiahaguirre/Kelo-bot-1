@@ -966,6 +966,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // After scene.js has built the town (its own DOMContentLoaded handler runs first)
   setTimeout(() => {
     try { interiorAfterLoad(); } catch (e) { console.warn('interior load', e); }
-    setInterval(interiorWatch, 250);
+    if (typeof perfEvery === 'function') perfEvery(250, interiorWatch);
+    else setInterval(interiorWatch, 250);
   }, 0);
 });

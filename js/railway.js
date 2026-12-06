@@ -280,6 +280,13 @@ function railSync() {
     }
 window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
       try { railSync(); } catch (e) { console.warn('railway', e); }
-      setInterval(() => { try { railSync(); } catch (e) {} }, 2000);
-      setInterval(() => { try { railCrossingsTick(); } catch (e) {} }, 100);
+      const railSyncTick = () => { try { railSync(); } catch (e) {} };
+      const railCrossings = () => { try { railCrossingsTick(); } catch (e) {} };
+      if (typeof perfEvery === 'function') {
+        perfEvery(2000, railSyncTick);
+        perfEvery(100, railCrossings);
+      } else {
+        setInterval(railSyncTick, 2000);
+        setInterval(railCrossings, 100);
+      }
     }, 1500));

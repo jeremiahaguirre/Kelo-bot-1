@@ -227,9 +227,11 @@ window.addEventListener('DOMContentLoaded', () => {
     const frame = now => updateSnowfall(now / 1000);
     if (typeof keloEveryFrame === 'function') keloEveryFrame(frame);
     else (function loop(now) { frame(now); requestAnimationFrame(loop); })(performance.now());
-    setInterval(() => {
+    const seasonTick = () => {
       if (currentSeason() !== seasonApplied) applySeasonLook();
       checkSnowStuck();
-    }, 2000);
+    };
+    if (typeof perfEvery === 'function') perfEvery(2000, seasonTick);
+    else setInterval(seasonTick, 2000);
   }, 400);
 });

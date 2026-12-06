@@ -528,12 +528,12 @@ async function laTripStart(reason = 'Off to LA') {
         laTrainLights(laTrip.train, -1);
         const path = laTrip.homePath, stopS = laTrip.homeStopS, from = Math.min(path.len, stopS + 260);
         laTrainPlace(laTrip.train, path, from);
-        const side = laPlatformSide(laTrip.train, st.waitSpot);
         laFace(laTrainFaceYaw(st.waitSpot));
         const focus = () => laTrip.train.cars[0].group.position;
         if (typeof setKeloFocus === 'function') setKeloFocus(focus);
         state.speechBubble = 'Here it comes.';
         await laRun(path, from, stopS, Math.max(3200, (from - stopS) / LA_TRAIN_SPEED * 1000 * 1.4), 'stop');
+        const side = laPlatformSide(laTrip.train, st.waitSpot);
         await laWait(600);
         // Doors open; on he gets
         laSetPhase('boarding');

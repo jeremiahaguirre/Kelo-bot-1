@@ -79,16 +79,39 @@ function laRailYAt(py) {
     }
 
 // --- Materials (shared, built once) ---------------------------------------------------------------------
+function laWaterNormalTex() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const g = c.getContext('2d'), img = g.createImageData(256, 256), d = img.data;
+      const h = (x, y) => Math.sin(x * 0.147 + y * 0.098) * 0.45 + Math.cos(x * 0.245 - y * 0.196) * 0.35 + Math.sin(x * 0.49 + y * 0.39) * 0.2;
+      for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+        const dx = (h(x + 1, y) - h(x - 1, y)) * 1.6, dy = (h(x, y + 1) - h(x, y - 1)) * 1.6;
+        const len = Math.hypot(dx, dy, 1), i = (y * 256 + x) * 4;
+        d[i] = Math.round((-dx / len * 0.5 + 0.5) * 255);
+        d[i + 1] = Math.round((-dy / len * 0.5 + 0.5) * 255);
+        d[i + 2] = Math.round((1 / len * 0.5 + 0.5) * 255);
+        d[i + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(36, 48);
+      return t;
+    }
+
 let laMats = null;
 function laMaterials() {
       if (laMats) return laMats;
       const std = (color, rough = 0.85, metal = 0.02, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
+      const seaNor = laWaterNormalTex();
       laMats = {
-        asphalt: std(0x3a3d42, 0.95), sidewalk: std(0xffffff, 0.9), curb: std(0xa9a49a, 0.85), concrete: std(0xbdb8ae, 0.9), concreteDark: std(0x8f8a82, 0.9), roof: std(0xb4b3ae, 0.95),
-        grass: std(0x6f9a46, 1), sand: std(0xe4cf9b, 1), sea: new THREE.MeshStandardMaterial({ color: 0x2f7fa8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.88 }),
-        hill: std(0x9a9a5e, 1), hillDry: std(0xb0a46e, 1), paint: std(0xf3f4f6, 0.6), yellow: std(0xf2c230, 0.6), ballast: std(0x77726a, 1), sleeper: std(0x5b5650, 0.9),
-        rail: std(0x8e9196, 0.35, 0.85), dark: std(0x0b0c0e, 1), glass: new THREE.MeshStandardMaterial({ color: 0x7fa6c2, roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.45, depthWrite: false }),
-        steel: std(0x5f6670, 0.4, 0.7), boardwalk: std(0x9c7a55, 0.85), white: std(0xf1f2f4, 0.6), canopy: std(0x2f3d4c, 0.55, 0.4), brick: std(0xa65f45, 0.9), stucco: std(0xefe2cc, 0.9),
+        asphalt: std(0x36393f, 0.92), sidewalk: std(0xf2efe9, 0.88), curb: std(0xa9a49a, 0.85), concrete: std(0xbdb8ae, 0.88), concreteDark: std(0x88837b, 0.9), roof: std(0xb4b3ae, 0.92),
+        grass: std(0x638d3e, 0.95), sand: std(0xe4cf9b, 0.95),
+        sea: new THREE.MeshStandardMaterial({ color: 0x1e6f99, roughness: 0.08, metalness: 0.18, envMapIntensity: 1.45, normalMap: seaNor, normalScale: new THREE.Vector2(0.45, 0.45), transparent: true, opacity: 0.9 }),
+        hill: std(0x8e9158, 0.96), hillDry: std(0xa89b66, 0.96), paint: std(0xf3f4f6, 0.55), yellow: std(0xf2c230, 0.55), ballast: std(0x77726a, 0.96), sleeper: std(0x5b5650, 0.9),
+        rail: std(0x8e9196, 0.3, 0.88, { envMapIntensity: 1.2 }), dark: std(0x0b0c0e, 0.92),
+        glass: new THREE.MeshStandardMaterial({ color: 0x7fa6c2, roughness: 0.04, metalness: 0.65, envMapIntensity: 1.5, transparent: true, opacity: 0.46, depthWrite: false }),
+        steel: std(0x68707a, 0.35, 0.78, { envMapIntensity: 1.25 }), boardwalk: std(0x9c7a55, 0.85), white: std(0xf1f2f4, 0.58), canopy: std(0x2f3d4c, 0.52, 0.45), brick: std(0xa65f45, 0.88), stucco: std(0xefe2cc, 0.88),
         proxy: new THREE.MeshBasicMaterial({ visible: false })
       };
       laPbrMaterials(laMats);
@@ -101,7 +124,8 @@ function laMaterials() {
 // until they arrive and on the low graphics level.
 const LA_PBR = {
   asphalt: ['asphalt_02', 9], sidewalk: ['gravel_embedded_concrete', 2.5], concrete: ['concrete_wall_003', 6], concreteDark: ['concrete_wall_003', 6], roof: ['gravel_embedded_concrete', 3],
-  stucco: ['beige_wall_001', 5], boardwalk: ['wood_table_worn', 2.5], brick: ['red_brick', 3]
+  stucco: ['beige_wall_001', 5], boardwalk: ['wood_table_worn', 2.5], brick: ['red_brick', 3],
+  ballast: ['rock_face_03', 3.5], hill: ['rock_face_03', 10], hillDry: ['rock_face_03', 10], canopy: ['corrugated_iron', 3]
 };
 const laPbrCache = {};
 function laPbrMaterials(M) {
@@ -126,8 +150,8 @@ function laPbrMaterials(M) {
         mat.map = load('diff', true);
         mat.normalMap = load('nor_gl', false);
         mat.roughnessMap = load('rough', false);
-        // (the old flat colour becomes a tint, a little lighter so the photo's own colour shows)
-        mat.color.lerp(new THREE.Color(0xffffff), 0.55);
+        // (the old flat colour becomes a tint, slightly lighter so the photo's own colour shows with rich contrast)
+        mat.color.lerp(new THREE.Color(0xffffff), 0.38);
         mat.needsUpdate = true;
       });
     }
@@ -192,33 +216,57 @@ function laBuildGround(W, ext) {
       const sx = ext.maxX - ext.minX, sz = ext.maxZ - ext.minZ;
       const nx = 210, nz = 160;
       const geo = new THREE.PlaneGeometry(sx + 120, sz + 120, nx, nz).rotateX(-Math.PI / 2);
-      const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+      const pos = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(pos.count * 3);
       const cx = (ext.minX + ext.maxX) / 2, cz = (ext.minZ + ext.maxZ) / 2;
       const c = new THREE.Color();
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i) + cx, z = pos.getZ(i) + cz;
         const y = laGroundLocal(x, z);
         pos.setXYZ(i, x, y, z);
+        if (uv) uv.setXY(i, x * 0.08, z * 0.08);
         const px = x / LA_K + 1000, py = z / LA_K + 746;
-        if (py < LA_PLAN.hillsFoot && y > 0.4) c.setHex(y > 8 ? 0xa59c63 : 0x8a9a52);
-        else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.05 ? 0xc9b47f : 0xe4cf9b);
-        else if (laCuttingAt(px, py) !== null) c.setHex(0x77726a);
-        else c.setHex(0x8f8b84);
+        const n = Math.sin(x * 0.13) * Math.cos(z * 0.13) * 0.06 + Math.sin((x + z) * 0.31) * 0.03;
+        if (py < LA_PLAN.hillsFoot && y > 0.4) c.setHex(y > 8 ? 0xa59c63 : 0x7c8f4b);
+        else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb59c69 : 0xe4cf9b);
+        else if (laCuttingAt(px, py) !== null) c.setHex(0x6d6860);
+        else c.setHex(0x88847d);
+        c.offsetHSL(0, n * 0.25, n);
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
       }
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       geo.computeVertexNormals();
-      const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
+      const gMat = new THREE.MeshStandardMaterial({
+        vertexColors: true, roughness: 0.94, metalness: 0,
+        normalMap: laPbrCache['rock_face_03_nor_gl'] || null,
+        normalScale: new THREE.Vector2(0.45, 0.45),
+        roughnessMap: laPbrCache['rock_face_03_rough'] || null
+      });
+      const ground = new THREE.Mesh(geo, gMat);
       ground.receiveShadow = true;
       ground.name = 'la-ground';
       W.group.add(ground);
-      // the Pacific
+      // the Pacific with animated wave ripples & shoreline surf
       const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, sz + 600).rotateX(-Math.PI / 2), M.sea);
-      sea.position.set(laSheet(LA_PLAN.shore, 0).x - 440, LA_SEA_Y, cz);
+      const shoreX = laSheet(LA_PLAN.shore, 0).x;
+      sea.position.set(shoreX - 440, LA_SEA_Y, cz);
       sea.receiveShadow = true;
       sea.name = 'la-sea';
       W.group.add(sea);
       W.parts.sea = sea;
+      const foamMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.42, depthWrite: false });
+      const foam = new THREE.Mesh(new THREE.PlaneGeometry(3.2, sz + 120).rotateX(-Math.PI / 2), foamMat);
+      foam.position.set(shoreX + 1.1, LA_SEA_Y + 0.03, cz);
+      foam.name = 'la-surf-foam';
+      W.group.add(foam);
+      W.ticks.push((t, dt) => {
+        if (M.sea && M.sea.normalMap) {
+          M.sea.normalMap.offset.x = (M.sea.normalMap.offset.x + dt * 0.035) % 1;
+          M.sea.normalMap.offset.y = (M.sea.normalMap.offset.y + dt * 0.022) % 1;
+        }
+        const wave = Math.sin(t * 1.15);
+        foam.position.x = shoreX + 1.1 + wave * 0.85;
+        foamMat.opacity = 0.28 + (wave * 0.5 + 0.5) * 0.26;
+      });
     }
 
 // --- LA Station (C-104): the line in its cutting from the tunnel portal, two platform tracks, the

@@ -209,6 +209,17 @@ function gradeFrame(now) {
         d.pivot.rotation.y = d.artic;
         d.roll.visible = d.load > 0.04;
         if (d.roll.visible) d.roll.scale.set(d.load, d.load, 1);
+        if ((mode === 'cut' || mode === 'spread') && moving && typeof _vehEmitPuff === 'function') {
+          d.sprayAt = (d.sprayAt || 0) + dt;
+          if (d.sprayAt >= 0.12) {
+            d.sprayAt = 0;
+            const gSide = (W && W.e && W.e.grade ? W.e.grade.side : 1) || 1;
+            const p = new THREE.Vector3(0.35, -0.15, gSide * 1.15);
+            d.board.localToWorld(p);
+            const col = mode === 'cut' ? 0x7d5a38 : 0x9ca3af;
+            _vehEmitPuff(p.x, p.y + 0.08, p.z, col, 0.55, 0.65, (Math.random() - 0.5) * 0.5, 0.45 + Math.random() * 0.25, (Math.random() - 0.5) * 0.5);
+          }
+        }
       }
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(gradeFrame);
@@ -296,14 +307,18 @@ function gradeWatch(e, v) {
           if (!d || d.mode === 'carry') return;
           const f = rwProgressOf(e);
           cur.prog = cur.dir > 0 ? Math.max(cur.prog, Math.min(cur.p1, f)) : Math.min(cur.prog, Math.max(cur.p0, f));
-          const now = performance.now(), every = typeof graphicsLevel === 'string' && graphicsLevel === 'fast' ? 2500 : 1200;
-          if (now - lastAt > every && Math.hypot(state.botPos.x - lastX, state.botPos.z - lastZ) > 0.6) {
+          const now = performance.now(), every = typeof graphicsLevel === 'string' && graphicsLevel === 'fast' ? 900 : 350;
+          if (now - lastAt > every && Math.hypot(state.botPos.x - lastX, state.botPos.z - lastZ) > 0.35) {
             lastAt = now; lastX = state.botPos.x; lastZ = state.botPos.z;
             gradeRefreshAt(m.position.x, m.position.z, 7);
           }
-          if (Math.abs(cur.prog - lastShown) > 0.08) { lastShown = cur.prog; rwRender(e); }
+          if (Math.abs(cur.prog - lastShown) > 0.025) {
+            lastShown = cur.prog;
+            rwRender(e);
+            gradeRefreshRoad(e);
+          }
         } catch (err) {}
-      }, 400);
+      }, 250);
       return () => clearInterval(timer);
     }
 function gradeStartPass(e, n, p0, p1, dir) {

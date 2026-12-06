@@ -82,7 +82,7 @@ function earthDirty(x, z, r) {
     }
 function earthFlush(force) {
       const P = earthPending, now = performance.now();
-      if (P.x0 === Infinity || (!force && now - P.at < (typeof graphicsLevel === 'string' && graphicsLevel === 'fast' ? 2500 : 1200))) return;
+      if (P.x0 === Infinity || (!force && now - P.at < (typeof graphicsLevel === 'string' && graphicsLevel === 'fast' ? 900 : 350))) return;
       P.at = now;
       const cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2, r = Math.hypot(P.x1 - P.x0, P.z1 - P.z0) / 2 + 1;
       P.x0 = P.z0 = Infinity; P.x1 = P.z1 = -Infinity;
@@ -130,7 +130,13 @@ function earthDozerFrame(now) {
           // a little spills round the blade ends into side berms
           if (d.load > 0.3) {
             const spill = Math.min(d.load * 0.04, 0.05);
-            for (const zz of [-1.65, 1.65]) { blade.localToWorld(_earthV.set(1.75 * HV_U, -0.2 * HV_U, zz * HV_U)); earthAdd(_earthV.x, _earthV.z, 0.8, spill * 0.6); }
+            for (const zz of [-1.65, 1.65]) {
+              blade.localToWorld(_earthV.set(1.75 * HV_U, -0.2 * HV_U, zz * HV_U));
+              earthAdd(_earthV.x, _earthV.z, 0.8, spill * 0.6);
+              if (typeof _vehEmitPuff === 'function' && Math.random() < 0.35) {
+                _vehEmitPuff(_earthV.x, _earthV.y + 0.15, _earthV.z, 0x7d5a38, 0.65, 0.6, (Math.random() - 0.5) * 0.6, 0.55, (Math.random() - 0.5) * 0.6);
+              }
+            }
             d.load -= spill;
           }
           W.moved = (W.moved || 0) + cut;
@@ -139,6 +145,10 @@ function earthDozerFrame(now) {
           m.updateMatrixWorld(true);
           blade.localToWorld(_earthV.set(2.25 * HV_U, -0.2 * HV_U, 0));
           earthPile(_earthV.x, _earthV.z, d.load, 2.0);
+          earthFlush(true);
+          if (typeof _vehEmitPuff === 'function') {
+            _vehEmitPuff(_earthV.x, _earthV.y + 0.2, _earthV.z, 0x7d5a38, 1.1, 0.8, 0, 0.7, 0);
+          }
           if (W) W.berms = (W.berms || 0) + 1;
           d.load = 0;
         }
@@ -185,12 +195,25 @@ async function excavatorCycle(v, dig, dump, depth = 0.7, noCut = false) {
       setPose(ang(dig), 0.55, -1.2, -0.2); await earthWait(1300);       // swing over, reach out, bucket open
       setPose(ang(dig), 0.25, -1.75, -0.1); await earthWait(1100);      // boom down: teeth into the ground
       const vol = noCut ? 0.3 : earthAdd(dig.x, dig.z, 1.0, -depth * 0.5, -depth);
+      if (!noCut) earthFlush(true);
+      if (typeof _vehEmitPuff === 'function') {
+        const dy = typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(dig.x, dig.z) + 0.2 : 0.2;
+        _vehEmitPuff(dig.x, dy, dig.z, 0x7d5a38, 1.0, 0.7, (Math.random() - 0.5) * 0.6, 0.75, (Math.random() - 0.5) * 0.6);
+      }
       setPose(ang(dig), 0.3, -2.1, 0.9); await earthWait(1100);         // crowd the stick in, curl the bucket
       setPose(ang(dig), 0.85, -1.9, 1.0); await earthWait(1100);        // lift
       setPose(ang(dump), 0.85, -1.6, 1.0); await earthWait(1500);       // swing to the dump
       setPose(ang(dump), 0.75, -1.3, -0.5); await earthWait(900);       // open the bucket
-      if (dump.truck) { /* the caller counts the load */ }
-      else earthPile(dump.x, dump.z, Math.max(vol, 0.15) * 1.25, 1.4); // loose spoil bulks up a little
+      if (dump.truck) {
+        if (typeof _vehEmitPuff === 'function') _vehEmitPuff(dump.x, 1.6, dump.z, 0x7d5a38, 0.9, 0.65, 0, -0.4, 0);
+      } else {
+        earthPile(dump.x, dump.z, Math.max(vol, 0.15) * 1.25, 1.4); // loose spoil bulks up a little
+        earthFlush(true);
+        if (typeof _vehEmitPuff === 'function') {
+          const py = typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(dump.x, dump.z) + 0.35 : 0.35;
+          _vehEmitPuff(dump.x, py, dump.z, 0x7d5a38, 1.15, 0.8, (Math.random() - 0.5) * 0.7, 0.6, (Math.random() - 0.5) * 0.7);
+        }
+      }
       return vol;
     }
 // The drainage step: dig the side ditches bucket by bucket instead of driving past them
@@ -237,14 +260,18 @@ async function truckTip(v, vol = 2.2, opts = {}) {
       u.bed.rotation.z = 0.85;                                            // the hoist lifts the box
       await earthWait(1800);
       // the load slides back and out over the tailgate as it goes
+      const a = m.rotation.y, back = { x: m.position.x - Math.cos(a) * 4.0 * HV_U, z: m.position.z + Math.sin(a) * 4.0 * HV_U };
       for (let i = 1; i <= 12 && load; i++) {
         load.position.x = start.x - i * 0.32;
         load.position.y = start.y - i * 0.02;
         load.scale.multiplyScalar(0.93);
+        if (typeof _vehEmitPuff === 'function' && i % 2 === 0) {
+          const gy = typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(back.x, back.z) + 0.35 : 0.35;
+          _vehEmitPuff(back.x + (Math.random() - 0.5) * 0.8, gy, back.z + (Math.random() - 0.5) * 0.8, opts.noPile ? 0x334155 : 0x7d5a38, 1.0, 0.8, (Math.random() - 0.5) * 0.6, 0.55, (Math.random() - 0.5) * 0.6);
+        }
         await earthWait(120);
       }
       m.updateMatrixWorld(true);
-      const a = m.rotation.y, back = { x: m.position.x - Math.cos(a) * 4.0 * HV_U, z: m.position.z + Math.sin(a) * 4.0 * HV_U };
       if (!opts.noPile) {
         earthPile(back.x, back.z, vol, 2.2);
         earthFlush(true);

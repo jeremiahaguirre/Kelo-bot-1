@@ -452,24 +452,77 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
       title = wsBadgeTitle(title);
       ctx.say(title, speech);
       if (ctx.def) ctx.work();
-      // Live visible workpiece on the machine/bench that transforms from rough stock to machined finish
-      let liveWp = null, wpMat = null;
+      // Machine-specific live workpiece + chips/sparks/shavings + hand reach IK
+      let liveWp = null, wpMat = null, chipPts = null, chipGeo = null, chipMat = null, reachFn = null;
       const host = ctx && (ctx.group || (ctx.station && ctx.station.group));
+      const mKey = String((ctx && ctx.key) || (workshopJobRunning && workshopJobRunning.key) || title || '').toLowerCase();
+      const isLathe = /lathe/.test(mKey);
+      const isWood = /wood|planer|bandsaw|router|jointer|table ?saw/.test(mKey);
+      const isGrinder = /grinder|cutoff|chop|sander/.test(mKey);
       if (host && typeof THREE !== 'undefined') {
-        wpMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75, metalness: 0.45 });
-        liveWp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.24), wpMat);
+        const geo = isLathe
+          ? new THREE.CylinderGeometry(0.085, 0.085, 0.48, 12).rotateZ(Math.PI / 2)
+          : isWood
+            ? new THREE.BoxGeometry(0.46, 0.08, 0.24)
+            : new THREE.BoxGeometry(0.32, 0.18, 0.24);
+        wpMat = new THREE.MeshStandardMaterial({
+          color: isWood ? 0xc28550 : 0x64748b,
+          roughness: isWood ? 0.85 : 0.75,
+          metalness: isWood ? 0.05 : 0.45
+        });
+        liveWp = new THREE.Mesh(geo, wpMat);
         liveWp.position.set(0, 0.98, 0);
         host.add(liveWp);
+
+        const cCount = 12;
+        const cPos = new Float32Array(cCount * 3);
+        chipGeo = new THREE.BufferGeometry();
+        chipGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3));
+        chipMat = new THREE.PointsMaterial({
+          color: isGrinder ? 0xff9f1c : isWood ? 0xe7c697 : 0xcbd5e1,
+          size: isGrinder ? 0.055 : 0.04,
+          transparent: true, opacity: 0.85, depthWrite: false
+        });
+        chipPts = new THREE.Points(chipGeo, chipMat);
+        chipPts.position.set(0, 1.0, 0);
+        host.add(chipPts);
+
+        if (typeof setKeloReach === 'function') {
+          const wpVec = new THREE.Vector3();
+          reachFn = () => {
+            if (!liveWp || !liveWp.parent) return null;
+            liveWp.getWorldPosition(wpVec);
+            return { x: wpVec.x, y: wpVec.y + 0.04, z: wpVec.z + 0.08 };
+          };
+          setKeloReach(reachFn, ms + 2000);
+        }
       }
       const wrappedAnim = (k, tt) => {
+        const p = Math.max(0, Math.min(1, k));
         if (liveWp && wpMat) {
-          const p = Math.max(0, Math.min(1, k));
-          // Rough stock trims down to precision dimensions & gains bright machined sheen
-          liveWp.scale.set(1.12 - p * 0.28, 1.08 - p * 0.16, 1.12 - p * 0.24);
-          liveWp.rotation.y = p * 0.4 + Math.sin(tt * 28) * 0.015;
-          wpMat.roughness = 0.75 - p * 0.48;
-          wpMat.metalness = 0.45 + p * 0.42;
-          wpMat.color.setRGB(0.4 + p * 0.32, 0.44 + p * 0.34, 0.48 + p * 0.34);
+          if (isLathe) {
+            liveWp.rotation.x = tt * 16;
+            liveWp.scale.set(1, 1.15 - p * 0.32, 1.15 - p * 0.32);
+          } else {
+            liveWp.scale.set(1.12 - p * 0.28, 1.08 - p * 0.16, 1.12 - p * 0.24);
+            liveWp.rotation.y = p * 0.35 + Math.sin(tt * 28) * 0.015;
+          }
+          if (!isWood) {
+            wpMat.roughness = 0.75 - p * 0.48;
+            wpMat.metalness = 0.45 + p * 0.42;
+            wpMat.color.setRGB(0.4 + p * 0.32, 0.44 + p * 0.34, 0.48 + p * 0.34);
+          }
+        }
+        if (chipGeo) {
+          const arr = chipGeo.attributes.position.array;
+          for (let i = 0; i < 12; i++) {
+            const ph = ((tt * (isGrinder ? 3.2 : 1.8) + i * 0.27) % 1);
+            const ang = i * 1.7 + tt * 2;
+            arr[i * 3] = Math.cos(ang) * ph * (isGrinder ? 0.55 : 0.28);
+            arr[i * 3 + 1] = ph * (isGrinder ? 0.25 : 0.14) - ph * ph * 0.35;
+            arr[i * 3 + 2] = Math.sin(ang) * ph * (isGrinder ? 0.55 : 0.28);
+          }
+          chipGeo.attributes.position.needsUpdate = true;
         }
         if (anim) anim(k, tt);
       };
@@ -488,9 +541,13 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
         if (anim || liveWp) await ctx.animate(ms, wrappedAnim);
         else await ctx.wait(ms);
       } finally {
+        if (reachFn && typeof clearKeloReach === 'function') clearKeloReach(reachFn);
         if (liveWp && liveWp.parent) liveWp.parent.remove(liveWp);
         if (liveWp && liveWp.geometry) liveWp.geometry.dispose();
         if (wpMat) wpMat.dispose();
+        if (chipPts && chipPts.parent) chipPts.parent.remove(chipPts);
+        if (chipGeo) chipGeo.dispose();
+        if (chipMat) chipMat.dispose();
       }
     }
 

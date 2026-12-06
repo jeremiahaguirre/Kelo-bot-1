@@ -170,6 +170,23 @@
     surfGain.gain.value = 0;
     surfNoise.connect(surfFilter).connect(surfGain).connect(master);
 
+    // 9. Workshop spindle hum & welding arc crackle
+    const wsNoise = wsfxMakeNoiseLoop(ctx, noiseBuf);
+    const wsFilter = ctx.createBiquadFilter();
+    wsFilter.type = 'bandpass';
+    wsFilter.frequency.value = 1400;
+    wsFilter.Q.value = 1.2;
+    const wsGain = ctx.createGain();
+    wsGain.gain.value = 0;
+    wsNoise.connect(wsFilter).connect(wsGain).connect(master);
+    const wsOsc = ctx.createOscillator();
+    wsOsc.type = 'sawtooth';
+    wsOsc.frequency.value = 115;
+    const wsOscGain = ctx.createGain();
+    wsOscGain.gain.value = 0;
+    wsOsc.connect(wsOscGain).connect(master);
+    wsOsc.start();
+
     wsfxNodes = {
       ctx,
       master,
@@ -180,7 +197,8 @@
       splash: { filter: splashFilter, gain: splashGain },
       rain: { gain: rainGain, filter: rainFilter },
       wind: { filter: windFilter, gain: windGain },
-      surf: { filter: surfFilter, gain: surfGain }
+      surf: { filter: surfFilter, gain: surfGain },
+      workshop: { filter: wsFilter, gain: wsGain, osc: wsOsc, oscGain: wsOscGain }
     };
     return wsfxNodes;
   }
@@ -195,6 +213,8 @@
     wsfxNodes.rain.gain.setTargetAtTime(0, t, tc);
     wsfxNodes.wind.gain.setTargetAtTime(0, t, tc);
     wsfxNodes.surf.gain.setTargetAtTime(0, t, tc);
+    wsfxNodes.workshop.gain.setTargetAtTime(0, t, tc);
+    wsfxNodes.workshop.oscGain.setTargetAtTime(0, t, tc);
     wsfxNodes.splash.gain.setTargetAtTime(0, t, tc);
     wsfxNodes.blast.oscGain.setTargetAtTime(0, t, tc);
     wsfxNodes.blast.nGain.setTargetAtTime(0, t, tc);
@@ -396,6 +416,22 @@
           o.start(t); o.stop(t + 0.7);
         });
       }
+    }
+
+    // 10. Workshop spindle hum & welding arc crackle
+    const isWelding = typeof state !== 'undefined' && Boolean(state.isBuilding);
+    const isMachining = typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning);
+    if (!inLA && (isWelding || isMachining)) {
+      const wx = typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.weld ? MAP_LAYOUT.weld.x : 50.7;
+      const wz = typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.weld ? MAP_LAYOUT.weld.z : -24.7;
+      const wAtt = wsfxDistAtten(wx, 1.8, wz, 14, 75);
+      nodes.workshop.filter.frequency.setTargetAtTime(isWelding ? 1850 + Math.sin(t * 37) * 450 : 620, t, 0.05);
+      nodes.workshop.gain.setTargetAtTime(wAtt * (isWelding ? 0.028 : 0.015), t, 0.06);
+      nodes.workshop.osc.frequency.setTargetAtTime(isMachining ? 128 : 96, t, 0.06);
+      nodes.workshop.oscGain.setTargetAtTime(wAtt * (isMachining ? 0.018 : 0.008), t, 0.06);
+    } else {
+      nodes.workshop.gain.setTargetAtTime(0, t, 0.08);
+      nodes.workshop.oscGain.setTargetAtTime(0, t, 0.08);
     }
   }
 

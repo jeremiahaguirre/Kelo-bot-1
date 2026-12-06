@@ -70,6 +70,23 @@ function laLotLocal(lot) {
       return { x0, x1, z0, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 };
     }
 function laLot(key) { const l = LA_LOTS.find(x => x.key === key); return l ? laLotLocal(l) : null; }
+let laCamBoxesCache = null;
+function laCamBuildingBoxes() {
+      if (laCamBoxesCache) return laCamBoxesCache;
+      const out = [];
+      LA_LOTS.forEach(l => {
+        if (!l.h) return;
+        const b = laLotLocal(l);
+        if (!b || b.w <= 0 || b.d <= 0) return;
+        out.push({ x: LA_ORIGIN.x + b.cx, z: LA_ORIGIN.z + b.cz, hw: b.w / 2, hd: b.d / 2, r: Math.hypot(b.w / 2, b.d / 2), roof: l.h, ground: 0 });
+      });
+      if (typeof laWorld !== 'undefined' && laWorld && laWorld.station && laWorld.station.hall) {
+        const h = laWorld.station.hall, hw = (h.x1 - h.x0) / 2, hd = (h.z1 - h.z0) / 2;
+        out.push({ x: LA_ORIGIN.x + (h.x0 + h.x1) / 2, z: LA_ORIGIN.z + (h.z0 + h.z1) / 2, hw, hd, r: Math.hypot(hw, hd), roof: LA_PLATFORM_Y + 7.5, ground: 0 });
+      }
+      laCamBoxesCache = out;
+      return out;
+    }
 
 // --- Streets ----------------------------------------------------------------------------------------
 function laBuildStreets(W) {

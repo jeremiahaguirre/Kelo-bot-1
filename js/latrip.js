@@ -829,7 +829,7 @@ function laInstallHooks() {
       if (typeof exploreCameraUpdate === 'function') {
         const orig = exploreCameraUpdate;
         exploreCameraUpdate = function () {
-          if (laTrip.cam || laTrip.room || laTrip.shot) {
+          if (laTrip.cam || laTrip.room || laTrip.shot || laTrip.kuber) {
             const now = performance.now(), dt = laTrip.camLast ? Math.min(0.2, (now - laTrip.camLast) / 1000) : 1 / 60;
             laTrip.camLast = now;
             if (laCamFrame(dt)) return true;

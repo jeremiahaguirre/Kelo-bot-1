@@ -82,15 +82,19 @@ async function runWeldJob(creation, destLabel) {
         // Sketch the design while walking: with an AI brain, design exactly what he means
         const designing = (!creation.parts && typeof designCreationWithAI === 'function') ? designCreationWithAI(title) : null;
 
-        // 1. Walk to the welding table
+        // 1. Walk to the welding table (indoors if Workshop is built)
         state.currentLocKey = 'custom';
         state.customPlaceName = bench.building;
-        state.targetPos = { x: bench.x, z: bench.z };
         state.microPose = 'normal';
         state.speechBubble = `Heading to the welding table to make "${title}".`;
         state.changedLatelySummary = `Going to the welding table to build "${title}"`;
         renderAllUI();
-        await waitForArrival(45000);
+        if (typeof goIntoWorkshop === 'function' && typeof wsGroup !== 'undefined' && wsGroup && typeof WORKSHOP_STATIONS !== 'undefined' && WORKSHOP_STATIONS.weld) {
+          await goIntoWorkshop(WORKSHOP_STATIONS.weld);
+        } else {
+          state.targetPos = { x: bench.x, z: bench.z };
+          await waitForArrival(45000);
+        }
         if (designing) {
           const parts = await designing;
           if (parts) creation.parts = parts;

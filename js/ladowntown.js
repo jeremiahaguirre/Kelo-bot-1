@@ -103,13 +103,44 @@ function laBuildDowntown(W) {
       W.done.bankNorth = W.done.bankSouth = true;
       const sc = S(1430, 1040);
       laCyl(g, 7.5, 7.5, 0.5, hedge, sc.x, 0.25, sc.z, 24);
+      const ta = laLot('towerA');
+      laBox(g, 8.5, 0.35, 8.5, M.steel, ta.cx, 64.2, ta.cz);
+      laBox(g, 5.2, 2.8, 5.2, M.glass, ta.cx, 65.7, ta.cz, { shadow: false });
+      const loungeGlow = laPolNightMat(W, { color: 0xfef3c7, emissive: 0xfbbf24, on: 2.2, day: 0.15 });
+      laBox(g, 4.6, 0.25, 4.6, loungeGlow, ta.cx, 67.15, ta.cz, { shadow: false });
       laMergeStatic(g);
       W.group.add(g);
       W.bank = bankB;
       laBuildCafe(W);
       laBuildStationSurrounds(W);
       laPlace(W, 'plaza', 'the downtown plaza', { x: fc.x - 26, z: fc.z + 20, y: 0.12 });
+      laPlace(W, 'skyLounge', 'the Sky Lounge Observatory', { x: ta.cx, z: ta.cz, y: 64.4, lobby: { x: ta.cx, z: ta.z1 + 2.2, y: LA_CURB } });
       laPlace(W, 'bank', 'the bank', { x: bankB.door.x, z: bankB.door.z, y: LA_CURB });
+      if (!LA_ACTIVITIES.some(a => a.key === 'downtown:skyLounge')) {
+        LA_ACTIVITIES.push({ key: 'downtown:skyLounge', place: 'skyLounge', weight: () => 0.45, run: laVisitSkyLounge });
+      }
+    }
+
+async function laVisitSkyLounge(W) {
+      const p = W && W.places && W.places.skyLounge;
+      if (!p) return;
+      const lobby = p.door && p.door.lobby ? p.door.lobby : { x: p.door.x, z: p.door.z + 18, y: LA_CURB };
+      await laGoTo('plaza', W);
+      state.moodEmoji = '🏙️';
+      state.moodTitle = 'Riding the express elevator to the Sky Lounge';
+      state.speechBubble = 'Heading up to the Tower A Sky Lounge Observatory!';
+      if (typeof laCaption === 'function') laCaption('Tower A Sky Lounge Observatory — panoramic view over Los Angeles', 2400);
+      indoorTrip.pos.x = p.door.x + LA_ORIGIN.x;
+      indoorTrip.pos.z = p.door.z + LA_ORIGIN.z;
+      indoorTrip.pos.y = 64.45;
+      indoorTrip.pose = () => keloAction('observe');
+      await laWait(3200);
+      indoorTrip.pose = null;
+      indoorTrip.pos.x = lobby.x + LA_ORIGIN.x;
+      indoorTrip.pos.z = lobby.z + LA_ORIGIN.z;
+      indoorTrip.pos.y = LA_CURB;
+      state.wonderLevel = Math.min(100, (state.wonderLevel || 0) + 10);
+      state.happiness = Math.min(100, (state.happiness || 0) + 6);
     }
 
 // A bank: pale stone, columns and steps across the front, a pediment, an ATM beside the doors

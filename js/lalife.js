@@ -174,6 +174,12 @@ async function laKuberRide(id, W = laWorld, pathPts = null) {
       if (ridePath.len < 4) return false;
       const car = laKuberCar();
       laTrip.walkRoot.add(car);
+      const routePts = streetPts.map(p => new THREE.Vector3(p.x, 0.16, p.z));
+      const routeLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(routePts),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 })
+      );
+      laTrip.walkRoot.add(routeLine);
       const placeAt = (pt) => { car.position.set(pt.x, 0.06, pt.z); car.rotation.set(0, pt.yaw, 0); car.updateMatrixWorld(true); };
       try {
         state.moodTitle = `Calling a Kuber to ${dest.name}`;
@@ -195,17 +201,24 @@ async function laKuberRide(id, W = laWorld, pathPts = null) {
         indoorTrip.pos.x = p0.x; indoorTrip.pos.y = 0.72; indoorTrip.pos.z = p0.z;
         indoorTrip.rotY = p0.yaw;
         indoorTrip.pose = () => keloAction('sit');
-        state.moodTitle = `In a Kuber to ${dest.name}`;
-        state.speechBubble = `Free Kuber ride to ${dest.name}!`;
         const ms = Math.max(2400, ridePath.len / 26 * 1000) * LA_TIME_SCALE;
+        laTrip.kuberRoute = { dest: dest.name, etaSec: Math.max(1, Math.ceil(ms / 1000)) };
+        state.moodTitle = `In a Kuber to ${dest.name} (ETA ${laTrip.kuberRoute.etaSec}s)`;
+        state.speechBubble = `Free Kuber ride to ${dest.name}!`;
         await tripRide(ms, (e) => {
           const pt = laPathAt(ridePath, ridePath.len * e);
           placeAt(pt);
           indoorTrip.pos.x = pt.x; indoorTrip.pos.y = 0.72; indoorTrip.pos.z = pt.z;
           indoorTrip.rotY = pt.yaw;
+          const rem = Math.max(1, Math.ceil((1 - e) * ms / 1000));
+          if (laTrip.kuberRoute && laTrip.kuberRoute.etaSec !== rem) {
+            laTrip.kuberRoute.etaSec = rem;
+            state.moodTitle = `In a Kuber to ${dest.name} (ETA ${rem}s)`;
+          }
         });
         // Kelo hops out at the destination curb
         laTrip.kuber = null;
+        laTrip.kuberRoute = null;
         indoorTrip.pose = null;
         indoorTrip.pos.x = dest.door.x + LA_ORIGIN.x;
         indoorTrip.pos.z = dest.door.z + LA_ORIGIN.z;
@@ -222,7 +235,9 @@ async function laKuberRide(id, W = laWorld, pathPts = null) {
         return true;
       } finally {
         laTrip.kuber = null;
+        laTrip.kuberRoute = null;
         indoorTrip.pose = null;
+        if (routeLine.parent) routeLine.parent.remove(routeLine);
         if (car.parent) car.parent.remove(car);
         car.traverse(o => { if (o.geometry) o.geometry.dispose(); });
       }

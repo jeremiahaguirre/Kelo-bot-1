@@ -560,29 +560,31 @@ function vehicleRideFrame(now) {
             m.rotation.order = 'YXZ';
             m.rotation.z = rs.pitch;
           }
-          // On its springs: a light, uneven bob while it rolls (synced with updateVehicles via rs.bob)
+          // On its springs: smooth hum on paved roads, livelier jounce over rough off-road terrain
+          const onRoadNow = typeof tripOnRoad === 'function' && tripOnRoad(m.position.x, m.position.z);
           if (riding && moving) {
-            const k = Math.min(1, Math.abs(rs.speed) / 1.6);
+            const k = Math.min(1, Math.abs(rs.speed) / 1.6) * (onRoadNow ? 0.45 : 1.45);
             rs.bob = (Math.sin(t * 11.3) * 0.6 + Math.sin(t * 6.7 + 1.3) * 0.4) * 0.012 * k;
             m.position.y += rs.bob;
           } else {
             rs.bob = 0;
           }
-          // Realistic terrain interaction: off-road dust, snow spray, earthmoving plumes, diesel exhaust & night headlights
+          // Realistic terrain interaction: off-road dust, shallow-water splash, snow spray, earthmoving plumes, diesel exhaust & night headlights
           const heavy = /truck|excavator|dozer|grader|mixer|tractor/i.test(v.name || '');
           if (riding && (moving || (typeof dozerWork !== 'undefined' && dozerWork) || (typeof gradeWork !== 'undefined' && gradeWork))) {
             rs.dustTimer = (rs.dustTimer || 0) + dt;
-            const onRoad = typeof tripOnRoad === 'function' && tripOnRoad(m.position.x, m.position.z);
             const snowy = typeof inSnow === 'function' && inSnow(m.position);
+            const gHere = getIslandGroundHeight(m.position.x, m.position.z);
+            const splashy = mode === 'land' && gHere < WATER_LEVEL + 0.08;
             const working = (typeof dozerWork !== 'undefined' && dozerWork) || (typeof gradeWork !== 'undefined' && gradeWork);
-            const gap = working ? 0.14 : (heavy ? 0.22 : 0.34);
-            if ((!onRoad || snowy || working) && rs.dustTimer >= gap) {
+            const gap = working ? 0.14 : (splashy ? 0.18 : (heavy ? 0.22 : 0.34));
+            if ((!onRoadNow || snowy || splashy || working) && rs.dustTimer >= gap) {
               rs.dustTimer = 0;
               const px = working ? m.position.x + fx * 1.4 : m.position.x - fx * (rs.halfBase * 0.85);
               const pz = working ? m.position.z + fz * 1.4 : m.position.z - fz * (rs.halfBase * 0.85);
               const py = getIslandGroundHeight(px, pz) + 0.15;
-              const col = snowy ? 0xe2e8f0 : (working ? 0x92400e : 0xa89f91);
-              _vehEmitPuff(px + (Math.random() - 0.5) * 0.4, py, pz + (Math.random() - 0.5) * 0.4, col, working ? 1.15 : (heavy ? 0.9 : 0.45), 0.75, -fx * 0.4, 0.45 + Math.random() * 0.3, -fz * 0.4);
+              const col = splashy ? 0xbae6fd : (snowy ? 0xe2e8f0 : (working ? 0x92400e : 0xa89f91));
+              _vehEmitPuff(px + (Math.random() - 0.5) * 0.4, py, pz + (Math.random() - 0.5) * 0.4, col, working ? 1.15 : (heavy ? 0.9 : 0.45), 0.75, -fx * 0.4, (splashy ? 0.75 : 0.45) + Math.random() * 0.3, -fz * 0.4);
             }
             if (heavy && (rs.acc > 0.35 || working)) {
               rs.exhaustTimer = (rs.exhaustTimer || 0) + dt;

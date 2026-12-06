@@ -669,9 +669,12 @@ window.addEventListener('DOMContentLoaded', () => {
     };
   }
   initDiorama3D();
-  renderAllUI();
-  if (typeof vorderTick === 'function') vorderTick();
-  scheduleNextOrganicImpulse();
+  document.getElementById('aiConfigModal')?.addEventListener('submit', (e) => e.preventDefault());
+  setTimeout(() => {
+    renderAllUI();
+    if (typeof vorderTick === 'function') vorderTick();
+    scheduleNextOrganicImpulse();
+  }, 0);
 
   document.getElementById('keloOverheadHUD')?.addEventListener('click', () => petKelo1Interaction());
   document.getElementById('btnFocusKelo')?.addEventListener('click', () => {

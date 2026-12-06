@@ -982,10 +982,10 @@
   </div>
 
 <div id="aiConfigModal" class="hidden ui-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-    <div class="ui-dialog-panel max-w-lg">
+    <form class="ui-dialog-panel max-w-lg" onsubmit="return false" autocomplete="off">
       <div class="ui-dialog-head">
         <h3 id="settingsTitle" class="ui-dialog-title">Settings</h3>
-        <button id="btnCloseAIConfigModal" class="ui-icon-btn" aria-label="Close settings"><i class="ph-bold ph-x" data-hud-emoji="✕" aria-hidden="true"></i></button>
+        <button id="btnCloseAIConfigModal" type="button" class="ui-icon-btn" aria-label="Close settings"><i class="ph-bold ph-x" data-hud-emoji="✕" aria-hidden="true"></i></button>
       </div>
       <section class="ui-dialog-section">
         <h4 class="ui-section-title">AI brain (optional)</h4>
@@ -1064,9 +1064,9 @@
         <pre id="lastAgentStructuredOutput" class="mt-2 p-3 rounded-xl bg-slate-950 text-2xs font-mono text-slate-300 whitespace-pre-wrap max-h-48 overflow-y-auto"></pre>
       </details>
       <div class="ui-dialog-foot">
-        <button id="btnSaveAIConfig" class="ui-btn ui-btn-primary">Save</button>
+        <button id="btnSaveAIConfig" type="button" class="ui-btn ui-btn-primary">Save</button>
       </div>
-    </div>
+    </form>
   </div>
 
   <!-- Skins (js/skinsui.js): the big turning preview, and the dev-mode unlock sheet -->

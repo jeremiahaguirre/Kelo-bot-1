@@ -1566,6 +1566,21 @@ function wsAnimate(ms, fn) {
 
 // The visit itself. plan: { title, floor, vehicle, stops: [{ key | station, floor, stand, act(ctx) }] }
 // One indoor trip at a time (shared queue with the Storehouse and Museum trips).
+function wsSetOpacity(obj, op) {
+      if (!obj) return;
+      const setMat = m => { if (m && 'opacity' in m) m.opacity = op; };
+      if (obj.material) {
+        if (Array.isArray(obj.material)) obj.material.forEach(setMat);
+        else setMat(obj.material);
+      } else if (typeof obj.traverse === 'function') {
+        obj.traverse(c => {
+          if (!c.material) return;
+          if (Array.isArray(c.material)) c.material.forEach(setMat);
+          else setMat(c.material);
+        });
+      }
+    }
+
 function goIntoWorkshop(plan) {
       const run = (typeof indoorQueue !== 'undefined' ? indoorQueue : Promise.resolve()).then(() => runWorkshopVisit(plan));
       if (typeof indoorQueue !== 'undefined') indoorQueue = run.catch(() => {});
@@ -1619,7 +1634,7 @@ async function runWorkshopVisit(plan) {
         });
         Object.assign(workshopTrip, { active: true, floor: 1, vehicle: veh, vehicleAt: null, vehicleHome: vehHome, liftY: 0 });
         wsUpdateLift(0);
-        roofs.forEach(r => { r.material.opacity = 0.1; });
+        roofs.forEach(r => wsSetOpacity(r, 0.1));
         wsSetFrontFade(0.12);
         wsSetDecksFor(1);
         wsShowFloor1(true);
@@ -1711,7 +1726,7 @@ async function runWorkshopVisit(plan) {
         }
         wsSetFrontFade(1);
         wsSetDeck(null);
-        roofs.forEach(r => { r.material.opacity = state.roofCutaway ? 0.18 : 0.95; });
+        roofs.forEach(r => wsSetOpacity(r, state.roofCutaway ? 0.18 : 0.95));
         if (veh && typeof renderVehicles3D === 'function') renderVehicles3D();
       }
     }

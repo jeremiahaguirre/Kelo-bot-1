@@ -443,8 +443,16 @@ let pastimeAudio = null;
 let pastimeMusicTimer = null;
 let pastimeMusicNodes = [];
 
+let pastimeAudioUnlocked = false;
+if (typeof window !== 'undefined') {
+  const _unlockAudio = () => {
+    pastimeAudioUnlocked = true;
+    if (pastimeAudio && pastimeAudio.state === 'suspended') pastimeAudio.resume().catch(() => {});
+  };
+  ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, _unlockAudio, { once: true, capture: true, passive: true }));
+}
 function pastimeAudioCtx() {
-      if (state.soundMuted) return null;
+      if (state.soundMuted || !pastimeAudioUnlocked) return null;
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       if (!pastimeAudio) { try { pastimeAudio = new AC(); } catch (e) { return null; } }

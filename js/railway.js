@@ -66,7 +66,7 @@ function railTrackY(z) {
 function railHomeStationInfo(force = false) {
       if (!force && !laExpansionOn()) return null;
       const S = SITE.railCorridor.laStop, PU = SITE.unitsPerMetre, y = railTrackY(S.z);
-      const platformX = S.x + RAIL_GAUGE / 2 + 2.6 * PU, platformY = y + RAIL_TOP + RAIL_PLATFORM_H;   // (1.1 m above the rail top)
+      const platformX = S.x + RAIL_GAUGE / 2 + 2.82 * PU, platformY = y + RAIL_TOP + RAIL_PLATFORM_H;   // (1.1 m above the rail top, clear of 4.64-wide train)
       const rampFootZ = S.z + S.len / 2 + 12.2, rampTopZ = S.z + S.len / 2 + 0.5;
       return {
         name: 'Valley Station (LA line)', platformX,
@@ -110,7 +110,7 @@ function railCrossingsTick() {
     }
 // For the LA expansion (built on its own branch): where its pieces stand on the home map. Each returns
 // null while the expansion is off.
-function laHomeStationSpot() { if (!laExpansionOn()) return null; const P = SITE.railCorridor.laStop; return { x: P.x + RAIL_GAUGE / 2 + 2.6 * SITE.unitsPerMetre, z: P.z, platformY: (railProfile ? (railProfile.reduce((b, p) => (Math.abs(p.z - P.z) < Math.abs(b.z - P.z) ? p : b), railProfile[0])).y : 0) + 1.1, trackX: P.x, name: 'Valley Station (LA line)' }; }
+function laHomeStationSpot() { if (!laExpansionOn()) return null; const P = SITE.railCorridor.laStop; return { x: P.x + RAIL_GAUGE / 2 + 2.82 * SITE.unitsPerMetre, z: P.z, platformY: (railProfile ? (railProfile.reduce((b, p) => (Math.abs(p.z - P.z) < Math.abs(b.z - P.z) ? p : b), railProfile[0])).y : 0) + 1.1, trackX: P.x, name: 'Valley Station (LA line)' }; }
 function laTunnelPortalSpot() { if (!laExpansionOn()) return null; const P = SITE.railCorridor.portal; return { x: P.x, z: P.z }; }
 function laTradeCounterSpot() { if (!laExpansionOn()) return null; const T = SITE.tradeCounter; return { x: T.door.x - 4.6, z: T.door.z + 1.6, inside: { x: T.x, z: T.z }, name: 'Trade Counter' }; }
 function railBuild3D() {
@@ -122,22 +122,26 @@ function railBuild3D() {
       const M = { ballast: std(0x77726a, 1), sleeper: std(0x5b5650, 0.9), rail: std(0x8e9196, 0.35, 0.85), concrete: std(0xb9b5ad, 0.9), dark: std(0x0b0c0e, 1),
         canopy: std(0x3f4d5c, 0.6, 0.4), yellow: std(0xf2c230, 0.6), red: new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0 }), white: std(0xf3f4f6, 0.5) };
       railLightMats = [M.red];
-      // Ballast bed, sleepers and rails: instanced along the line
+      // Ballast bed, sleepers and rails: instanced along the line with smooth slope pitch (no stair steps)
       const n = pts.length, dirs = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; return Math.atan2(-(b.z - a.z), b.x - a.x); });
-      const bedGeo = new THREE.BoxGeometry(2.1, 0.5, 4.2 * PU), sleeperGeo = new THREE.BoxGeometry(0.25 * PU, 0.16, 2.6 * PU), railGeo = new THREE.BoxGeometry(2.1, 0.17, 0.1);
+      const pitches = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; return Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z) || 1); });
+      const bedGeo = new THREE.BoxGeometry(2.35, 0.5, 4.2 * PU), sleeperGeo = new THREE.BoxGeometry(0.25 * PU, 0.16, 2.6 * PU), railGeo = new THREE.BoxGeometry(2.35, 0.17, 0.1);
       const bed = new THREE.InstancedMesh(bedGeo, M.ballast, n), rails = new THREE.InstancedMesh(railGeo, M.rail, n * 2);
       const sleepers = [];
-      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'XYZ'), sc = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
       pts.forEach((p, i) => {
-        q.setFromAxisAngle(up, dirs[i]);
+        q.setFromEuler(eul.set(0, dirs[i], pitches[i], 'XYZ'));
         m.compose(v.set(p.x, p.y - 0.25, p.z), q, sc); bed.setMatrixAt(i, m);
         const ox = Math.sin(dirs[i]) * RAIL_GAUGE / 2, oz = Math.cos(dirs[i]) * RAIL_GAUGE / 2;
         m.compose(v.set(p.x + ox, p.y + 0.24, p.z + oz), q, sc); rails.setMatrixAt(i * 2, m);
         m.compose(v.set(p.x - ox, p.y + 0.24, p.z - oz), q, sc); rails.setMatrixAt(i * 2 + 1, m);
       });
-      for (let s = 0; s < pts[n - 1].s; s += 0.6 * PU) { const i = Math.min(n - 1, Math.round(s / 2)); sleepers.push([pts[i].x + (pts[Math.min(n - 1, i + 1)].x - pts[i].x) * ((s / 2) % 1), pts[i].y + 0.08, pts[i].z + (pts[Math.min(n - 1, i + 1)].z - pts[i].z) * ((s / 2) % 1), dirs[i]]); }
+      for (let s = 0; s < pts[n - 1].s; s += 0.6 * PU) {
+        const i = Math.min(n - 2, Math.floor(s / 2)), f = (s / 2) - i;
+        sleepers.push([pts[i].x + (pts[i + 1].x - pts[i].x) * f, pts[i].y + (pts[i + 1].y - pts[i].y) * f + 0.08, pts[i].z + (pts[i + 1].z - pts[i].z) * f, dirs[i], pitches[i]]);
+      }
       const sl = new THREE.InstancedMesh(sleeperGeo, M.sleeper, sleepers.length);
-      sleepers.forEach(([x, y, z, r], i) => { q.setFromAxisAngle(up, r); m.compose(v.set(x, y, z), q, sc); sl.setMatrixAt(i, m); });
+      sleepers.forEach(([x, y, z, r, p], i) => { q.setFromEuler(eul.set(0, r, p, 'XYZ')); m.compose(v.set(x, y, z), q, sc); sl.setMatrixAt(i, m); });
       [bed, rails, sl].forEach(o => { o.receiveShadow = true; o.castShadow = o !== bed; railGroup.add(o); });
       const add = (geo, mat, x, y, z, ry = 0, label = '') => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; o.userData.plantLabel = label; railGroup.add(o); return o; };
       const gy = (x, z) => getAnalyticalGroundHeight(x, z);
@@ -155,12 +159,12 @@ function railBuild3D() {
       const platform = (cx, cz, len, name, extra) => {
         const y = (railProfile.reduce((b, p) => (Math.abs(p.z - cz) < Math.abs(b.z - cz) ? p : b), railProfile[0])).y;
         const top = y + RAIL_TOP + RAIL_PLATFORM_H, depth = top - y + 0.6;
-        const px = cx + RAIL_GAUGE / 2 + 2.6 * PU;
+        const px = cx + RAIL_GAUGE / 2 + 2.82 * PU;
         add(new THREE.BoxGeometry(4 * PU, depth, len), M.concrete, px, top - depth / 2, cz, 0, `${name}: platform`);
-        add(new THREE.BoxGeometry(0.3, 0.02, len), M.yellow, cx + RAIL_GAUGE / 2 + 0.95 * PU, top + 0.01, cz, 0, 'Platform edge line');
-        for (let z = cz - len / 2 + 4; z < cz + len / 2; z += 8) add(new THREE.CylinderGeometry(0.16, 0.16, 4.4), M.canopy, cx + RAIL_GAUGE / 2 + 4 * PU, top + 2.2, z, 0, `${name}: canopy column`);
-        add(new THREE.BoxGeometry(3.6 * PU, 0.25, len * 0.7), M.canopy, cx + RAIL_GAUGE / 2 + 3 * PU, top + 4.5, cz, 0, `${name}: canopy`);
-        if (typeof makeSignMesh === 'function') { const s = makeSignMesh(name.toUpperCase(), { bg: '#1e3a5f', fg: '#ffffff', width: 6.4, height: 1.0 }); s.position.set(cx + RAIL_GAUGE / 2 + 4 * PU, top + 3.4, cz + len * 0.36); s.rotation.y = Math.PI / 2; railGroup.add(s); }
+        add(new THREE.BoxGeometry(0.3, 0.02, len), M.yellow, px - 2 * PU + 0.35, top + 0.01, cz, 0, 'Platform edge line');
+        for (let z = cz - len / 2 + 4; z < cz + len / 2; z += 8) add(new THREE.CylinderGeometry(0.16, 0.16, 4.4), M.canopy, px + 1.4 * PU, top + 2.2, z, 0, `${name}: canopy column`);
+        add(new THREE.BoxGeometry(3.6 * PU, 0.25, len * 0.7), M.canopy, px + 0.4 * PU, top + 4.5, cz, 0, `${name}: canopy`);
+        if (typeof makeSignMesh === 'function') { const s = makeSignMesh(name.toUpperCase(), { bg: '#1e3a5f', fg: '#ffffff', width: 6.4, height: 1.0 }); s.position.set(px + 1.4 * PU, top + 3.4, cz + len * 0.36); s.rotation.y = Math.PI / 2; railGroup.add(s); }
         if (typeof obstacleBox === 'function' && typeof worldObstacles !== 'undefined') {
           const ob = obstacleBox(px, cz, 2 * PU, len / 2, extra || {});
           railPlatformObstacles.push(ob);

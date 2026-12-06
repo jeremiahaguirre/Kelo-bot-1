@@ -1061,6 +1061,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const w = workshopState();
     w.queue.forEach(q => { if (q.status === 'running') q.status = 'queued'; });
     renderWorkshopBrain();
-    setInterval(renderWorkshopBrain, 5000);
+    if (typeof perfEvery === 'function') perfEvery(5000, renderWorkshopBrain);
+    else setInterval(renderWorkshopBrain, 5000);
   }, 0);
 });

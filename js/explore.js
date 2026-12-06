@@ -1137,7 +1137,8 @@ window.addEventListener('DOMContentLoaded', () => {
     if (card) ro.observe(card);
     if (bar) ro.observe(bar);
   } else {
-    setInterval(exploreFitToPanel, 1500);
+    if (typeof perfEvery === 'function') perfEvery(1500, exploreFitToPanel);
+    else setInterval(exploreFitToPanel, 1500);
   }
   if (typeof initExploreMinimap === 'function') initExploreMinimap();
   // The first visit shows how it works (automated test browsers skip it so it doesn't cover what they click)

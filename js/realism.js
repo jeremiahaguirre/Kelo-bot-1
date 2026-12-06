@@ -134,8 +134,13 @@ function finishRealisticWorld() {
       loadEnvironmentPhotos();
       watchFrameRate();
       // Things added later (items, vehicles, his builds) get shadows too
-      setInterval(updateShadowCasters, 3000);
-      setInterval(updateSmallCasters, 400);
+      if (typeof perfEvery === 'function') {
+        perfEvery(3000, updateShadowCasters);
+        perfEvery(400, updateSmallCasters);
+      } else {
+        setInterval(updateShadowCasters, 3000);
+        setInterval(updateSmallCasters, 400);
+      }
       setTimeout(updateShadowCasters, 500);
     }
 

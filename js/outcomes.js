@@ -420,5 +420,6 @@ function renderOutcomesList() {
 
 window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => { try { outcomeState(); renderOutcomesList(); } catch (e) {} }, 1200);
-  setInterval(() => { try { renderOutcomesList(); } catch (e) {} }, 15000);
+  if (typeof perfEvery === 'function') perfEvery(15000, renderOutcomesList);
+  else setInterval(() => { try { renderOutcomesList(); } catch (e) {} }, 15000);
 });

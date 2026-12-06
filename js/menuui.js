@@ -304,5 +304,6 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   });
   // The summary follows his mood and goal while the Brain tab is open (cheap: compares a key first)
-  setInterval(() => renderBrainDashboard(false), 2000);
+  if (typeof perfEvery === 'function') perfEvery(2000, () => renderBrainDashboard(false));
+  else setInterval(() => renderBrainDashboard(false), 2000);
 });

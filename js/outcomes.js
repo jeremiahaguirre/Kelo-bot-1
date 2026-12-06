@@ -330,6 +330,8 @@ const OUTCOME_RUNNERS = {
   browse: () => typeof browseInternet === 'function' && browseInternet(null, 'A Favourite'),
   landscape: () => typeof shapeTheValleyOnMyOwn === 'function' && shapeTheValleyOnMyOwn(),
   workshop: () => typeof workshopOnMyOwn === 'function' && workshopOnMyOwn(),
+  shopmaker: () => typeof shopMakerOnMyOwn === 'function' && shopMakerOnMyOwn(),
+  gadget: () => typeof useGadgetOnMyOwn === 'function' && useGadgetOnMyOwn(),
   boat: () => typeof goBoating === 'function' && typeof findVehicle === 'function' && findVehicle('boat') && goBoating('A Favourite')
 };
 

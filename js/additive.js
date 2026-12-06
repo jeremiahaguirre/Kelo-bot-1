@@ -53,6 +53,26 @@ function powderBedFrame(u, k, t, opts = {}) {
         u.dot.position.z = -0.04 + row * 0.016;
         wsGlowSet(u.dot, 0.6 + Math.random() * 0.4);
       }
+      if (u.dot && u.dot.parent && !opts.noBeam && !u.beam) {
+        const geo = new THREE.CylinderGeometry(0.002, 0.009, 1, 6);
+        const mat = u.dot.material.clone();
+        mat.transparent = true;
+        mat.opacity = 0.75;
+        u.beam = new THREE.Mesh(geo, mat);
+        u.dot.parent.add(u.beam);
+      }
+      if (u.beam) {
+        u.beam.visible = Boolean(u.dot && u.dot.visible);
+        if (u.beam.visible) {
+          const top = new THREE.Vector3(0, 0.22, 0);
+          const bot = u.dot.position;
+          const len = top.distanceTo(bot);
+          u.beam.scale.set(1, len, 1);
+          u.beam.position.copy(top).add(bot).multiplyScalar(0.5);
+          u.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(bot).normalize());
+          wsGlowSet(u.beam, 0.7 + Math.random() * 0.3);
+        }
+      }
       if (u.bed) u.bed.position.y = -k * 0.03;
       if (u.window) wsGlowSet(u.window, opts.glow !== undefined ? opts.glow : 0.35 + (lk > 0.35 ? 0.4 : 0));
     }
@@ -60,6 +80,7 @@ function powderBedFrame(u, k, t, opts = {}) {
 function wsMachineIdle(u) {
       if (!u) return;
       if (u.dot) u.dot.visible = false;
+      if (u.beam) u.beam.visible = false;
       if (u.window) wsGlowSet(u.window, 0);
       if (u.uv) wsGlowSet(u.uv, 0);
       if (u.tower) mmSetTower(u.tower, 'idle');
@@ -161,7 +182,7 @@ function deskPrinterDef(key, name, short, modelFn, i, extra) {
 
 // FDM: his own printer's spools (js/printer.js), a Prusa-style machine on the bench
 deskPrinterDef('fdm', 'Prusa FDM printer', 'FDM printer', fdmPrinterModel, 0, {
-  emoji: '🧵', skill: 'FDM printing', learnAs: 'fdm',
+  emoji: '🧵', skill: 'FDM printing', learnAs: 'fdm', teaches: ['printbench'],
   wiki: ['Fused filament fabrication'], learned: 'FDM melts plastic filament in a hot nozzle and lays it down one thin line at a time; the bed must be level and clean, and supports hold up overhangs.',
   needs: ['filament'], words: [/\bfdm\b|fff|prusa|filament printer/i],
   products: ['An FDM-printed PETG bracket', 'An FDM-printed cable clip set', 'An FDM-printed go-kart dash mount'],
@@ -189,6 +210,7 @@ deskPrinterDef('fdm', 'Prusa FDM printer', 'FDM printer', fdmPrinterModel, 0, {
             u.head.position.x = Math.sin(t * 7) * u.travel.x;
             u.bed.position.z = Math.sin(t * 5.3) * u.travel.z;
             u.gantry.position.y = 0.12 + kk * 0.12;
+            if (u.spool) u.spool.rotation.x = t * 1.5;
             part.scale.y = Math.max(0.01, kk) * full;
             if (fail && k > 0.45) part.rotation.z = (k - 0.45) * 1.2;
           });
@@ -265,7 +287,7 @@ function resinPlan(def, job, prefix, products, label) {
     }
 
 deskPrinterDef('sla', 'Formlabs Form 3 (SLA)', 'SLA printer', slaPrinterModel, 1, {
-  emoji: '🧪', skill: 'SLA printing', teaches: ['wash', 'cure'],
+  emoji: '🧪', skill: 'SLA printing', teaches: ['wash', 'cure', 'printbench'],
   wiki: ['Stereolithography'], learned: 'SLA cures liquid photopolymer resin with a UV laser, one layer at a time on an upside-down platform. The prints must be washed in isopropyl alcohol and UV-cured, and resin needs gloves.',
   needs: ['resin', 'ipa', 'gloves'], words: [/\bsla\b|stereolith|form ?3|formlabs|resin printer/i],
   products: ['An SLA-printed resin miniature figure', 'An SLA-printed resin gear', 'An SLA-printed resin jewellery master'], makes: [/miniature|figure|jewel|master|lens/],
@@ -273,7 +295,7 @@ deskPrinterDef('sla', 'Formlabs Form 3 (SLA)', 'SLA printer', slaPrinterModel, 1
 });
 
 deskPrinterDef('dlp', 'Anycubic DLP printer', 'DLP printer', dlpPrinterModel, 2, {
-  emoji: '🧪', skill: 'DLP printing', teaches: ['wash', 'cure'],
+  emoji: '🧪', skill: 'DLP printing', teaches: ['wash', 'cure', 'printbench'],
   wiki: ['Digital Light Processing'], learned: 'DLP projects a whole layer of UV light at once with a projector chip, so it is fast. Like SLA it needs resin, gloves, an IPA wash and a UV cure.',
   needs: ['resin', 'ipa', 'gloves'], words: [/\bdlp\b|digital light/i],
   products: ['A DLP-printed resin ring', 'A DLP-printed resin micro gear'], makes: [/ring|micro/],
@@ -281,7 +303,7 @@ deskPrinterDef('dlp', 'Anycubic DLP printer', 'DLP printer', dlpPrinterModel, 2,
 });
 
 deskPrinterDef('msla', 'Elegoo Saturn (MSLA/LCD)', 'MSLA printer', msslaPrinterModel, 3, {
-  emoji: '🧪', skill: 'MSLA printing', teaches: ['wash', 'cure'],
+  emoji: '🧪', skill: 'MSLA printing', teaches: ['wash', 'cure', 'printbench'],
   wiki: ['Stereolithography'], learned: 'MSLA (masked SLA) shines UV LEDs through an LCD screen that masks each layer\'s shape. Same resin rules: gloves, an IPA wash and a UV cure.',
   needs: ['resin', 'ipa', 'gloves'], words: [/\bmsla\b|\blcd printer|saturn|elegoo|masked/i],
   products: ['An MSLA-printed tabletop miniature', 'An MSLA-printed resin enclosure'], makes: [/tabletop|terrain/],
@@ -611,7 +633,7 @@ registerWorkshopMachine({
 // LOM: sheets of paper glued and cut with a knife, one by one; the waste is cut into cubes and broken away
 registerWorkshopMachine({
   key: 'lom', name: 'Mcor LOM printer', short: 'LOM printer', kind: 'printer', floor: 1, at: { x: -0.9, z: 4.35, ry: 0 }, size: { w: 0.9, h: 1.4, d: 0.65 }, color: 0xeef0f2,
-  emoji: '📄', skill: 'LOM printing', stand: { x: -0.9, z: 4.8 },
+  emoji: '📄', skill: 'LOM printing', teaches: ['printbench'], stand: { x: -0.9, z: 4.8 },
   model: () => { const g = new THREE.Group(); mmBox(g, 0.9, 0.85, 0.65, 'dark', 0, 0, 0); const m = lomPrinterModel(); m.position.y = 0.85; g.add(m); g.userData = { ...m.userData, inner: m }; return g; },
   wiki: ['Laminated object manufacturing'], learned: 'Laminated object manufacturing glues sheet after sheet of paper (or laminate) and cuts each outline with a knife or laser. The waste around the part is cross-hatched into cubes that are broken away afterwards: decubing.',
   needs: ['lomPaper', 'lomGlue', 'lomBlade'], words: [/\blom\b|laminated object|mcor|paper printer/i],

@@ -64,6 +64,8 @@ function applyGraphicsLevel() {
         cam.left = cam.bottom = -q.shadowRange;
         cam.right = cam.top = q.shadowRange;
         cam.updateProjectionMatrix();
+        sunLight.shadow.bias = KELO_LIGHTING.shadow.bias * q.shadowRange / 40;
+        sunLight.shadow.normalBias = KELO_LIGHTING.shadow.normalBias * q.shadowRange / 40;
         sunLight.shadow.radius = q.softShadows ? 2 : 1;
       }
       if (terrainGroundMesh && terrainGroundMesh.material.userData.keloTerrain) {
@@ -200,6 +202,18 @@ function updateSmallCasters() {
 // latitude, using his own hour and day of the year: high summer noons, low winter days.
 const KELOWNA_LAT = 49.9 * Math.PI / 180;
 const MOON_DIR = new THREE.Vector3(0.42, 0.62, 0.66).normalize();
+
+function moonDirection(hour, dayOfYear, out) {
+      const decl = -16 * Math.PI / 180 * Math.sin(2 * Math.PI * (dayOfYear - 81) / 365);
+      const dh = ((hour - 1 + 12) % 24) - 12; // lunar culmination around 1 am (opposite solar noon)
+      const h = dh * 15 * Math.PI / 180;
+      const sinElev = Math.sin(KELOWNA_LAT) * Math.sin(decl) + Math.cos(KELOWNA_LAT) * Math.cos(decl) * Math.cos(h);
+      const elev = Math.asin(Math.max(-1, Math.min(1, sinElev)));
+      const cosAz = (Math.sin(decl) - sinElev * Math.sin(KELOWNA_LAT)) / (Math.max(1e-4, Math.cos(elev)) * Math.cos(KELOWNA_LAT));
+      let az = Math.acos(Math.max(-1, Math.min(1, cosAz)));
+      if (dh > 0) az = 2 * Math.PI - az;
+      return out.set(Math.cos(elev) * Math.sin(az), sinElev, -Math.cos(elev) * Math.cos(az));
+    }
 
 function sunDirection(hour, dayOfYear, out) {
       const decl = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI * (dayOfYear - 81) / 365);
@@ -413,6 +427,7 @@ function applySkyForHour(hour, dayOfYear) {
       const s = SKY_STATE;
       s.hour = hour;
       sunDirection(hour, dayOfYear, s.sunDir);
+      moonDirection(hour, dayOfYear, MOON_DIR);
       s.sinElev = s.sunDir.y;
       const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
       s.day = sm(-0.06, 0.2, s.sinElev);
@@ -445,6 +460,8 @@ function applySkyForHour(hour, dayOfYear) {
         sunLight.intensity = L.sun.intensity * sunUp * (0.3 + 0.7 * high);
       } else {
         s.lightDir.copy(MOON_DIR);
+        s.lightDir.y = Math.max(0.08, s.lightDir.y);
+        s.lightDir.normalize();
         sunLight.color.fromArray(L.moon.colour);
         sunLight.intensity = L.moon.intensity * s.night; // moonlight: enough to read the shapes of the valley
       }
@@ -598,6 +615,8 @@ function updateCloudLight() {
 const fogScratch = new THREE.Color();
 const NIGHT_FOG = new THREE.Color(KELO_LIGHTING.fog.nightColour);
 const NIGHT_FOG_LINEAR = NIGHT_FOG.clone().convertSRGBToLinear();
+const RAIN_FOG = new THREE.Color(0x7d8896);
+const RAIN_FOG_LINEAR = RAIN_FOG.clone().convertSRGBToLinear();
 const camForward = new THREE.Vector3();
 const shadowSnapL = new THREE.Vector3(), shadowSnapX = new THREE.Vector3(), shadowSnapY = new THREE.Vector3(), shadowSnapC = new THREE.Vector3();
 let frameCounter = 0;
@@ -624,6 +643,8 @@ function updateRealism(t, dt) {
         else fogScratch.setRGB(skyScratch.r, skyScratch.g, skyScratch.b);
         // After dark the haze is a deep night blue, not the sky model's leftover glow
         if (SKY_STATE.night > 0) fogScratch.lerp(postComposer ? NIGHT_FOG_LINEAR : NIGHT_FOG, SKY_STATE.night);
+        const rainK = typeof rainShown !== 'undefined' && rainShown >= 0.01 && (typeof state === 'undefined' || state.lightingMode !== 'manual') ? rainShown * 0.55 : 0;
+        if (rainK > 0) fogScratch.lerp(postComposer ? RAIN_FOG_LINEAR : RAIN_FOG, rainK);
         scene.fog.color.copy(fogScratch);
       }
       // Shadows follow what the camera looks at, snapped to whole shadow-map texels so they don't crawl.
@@ -637,6 +658,7 @@ function updateRealism(t, dt) {
         scam.right = scam.top = range;
         scam.updateProjectionMatrix();
         // Bias in texels: the same acne protection at every size
+        sunLight.shadow.bias = KELO_LIGHTING.shadow.bias * range / 40;
         sunLight.shadow.normalBias = KELO_LIGHTING.shadow.normalBias * range / 40;
       }
       const snap = (range * 2) / q.shadowSize;
@@ -731,7 +753,8 @@ function makeRealisticWaterMaterial() {
         deepColor: { value: new THREE.Color(0x06222c) },
         waterTime: { value: 0 },
         waterRain: { value: 0 },
-        waterRipples: { value: 0 }
+        waterRipples: { value: 0 },
+        waterWakes: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0)) }
       };
       mat.userData.uniforms = uniforms;
       mat.onBeforeCompile = (shader) => {
@@ -741,6 +764,7 @@ function makeRealisticWaterMaterial() {
         shader.fragmentShader = `varying vec3 vKeloW;
 uniform sampler2D waterNormals; uniform sampler2D depthMap; uniform vec4 depthBox;
 uniform vec3 shallowColor; uniform vec3 deepColor; uniform float waterTime; uniform float waterRain; uniform float waterRipples;
+uniform vec4 waterWakes[4];
 // Raindrop rings: one drop per cell at a time, somewhere new each time, a ring that spreads and fades.
 // Returns the slope of the water there (added to the ripple normals).
 vec2 keloRainRings( vec2 p, float t, float seed ) {
@@ -753,6 +777,36 @@ vec2 keloRainRings( vec2 p, float t, float seed ) {
 	float r = max( length( d ), 1e-3 ), x = ( r - life * 0.25 ) * 36.0;
 	float fade = ( 1.0 - life ) * ( 1.0 - life ) * smoothstep( 0.0, 0.08, life );
 	return d / r * ( -2.0 * x * exp( - x * x ) ) * fade;
+}
+// Dynamic wakes and concentric ripples around moving boats, Sea Dragon, and swimming Kelo-1
+vec3 keloWakeSample( vec2 p, float t ) {
+	vec2 slope = vec2( 0.0 );
+	float foam = 0.0;
+	for ( int i = 0; i < 4; i ++ ) {
+		vec4 w = waterWakes[ i ];
+		if ( w.w <= 0.001 ) continue;
+		vec2 d = p - w.xy;
+		float dist = length( d );
+		if ( dist > 14.0 ) continue;
+		vec2 dir = dist > 1e-3 ? d / dist : vec2( 0.0, 1.0 );
+		float env = exp( -dist * 0.28 ) * w.w;
+		float ring = cos( dist * 6.5 - t * 5.2 ) * env;
+		slope += dir * ring * 0.65;
+		vec2 fwd = vec2( sin( w.z ), cos( w.z ) );
+		vec2 side = vec2( fwd.y, -fwd.x );
+		float back = -dot( d, fwd );
+		float lat = dot( d, side );
+		if ( back > -0.6 && back < 12.0 ) {
+			float arm = abs( lat ) - ( max( 0.0, back ) * 0.42 + 0.35 );
+			float vBand = exp( -arm * arm * 2.2 ) * exp( -max( 0.0, back ) * 0.22 ) * smoothstep( -0.6, 0.4, back ) * w.w;
+			float vWave = cos( arm * 9.0 - t * 4.0 ) * vBand;
+			vec2 armDir = normalize( side * ( lat >= 0.0 ? 1.0 : -1.0 ) - fwd * 0.42 + vec2( 1e-4 ) );
+			slope += armDir * vWave * 0.85;
+			foam = max( foam, smoothstep( 0.25, 0.95, vBand ) * 0.45 );
+		}
+		foam = max( foam, exp( -dist * 1.1 ) * 0.35 * w.w );
+	}
+	return vec3( slope, foam );
 }
 ` + shader.fragmentShader
           .replace('#include <color_fragment>', `#include <color_fragment>
@@ -768,6 +822,8 @@ vec2 keloRainRings( vec2 p, float t, float seed ) {
 	// a second, fainter line of foam that laps in and out a little way off the beach
 	float keloLap = ( 1.0 - smoothstep( 0.06, 0.4, keloDepth ) ) * smoothstep( 0.82, 1.0, sin( keloDepth * 16.0 - waterTime * 1.4 + keloRipple * 2.0 ) ) * smoothstep( 0.35, 0.6, keloRipple );
 	keloFoam = max( keloFoam, keloLap * 0.55 );
+	vec3 keloWake = keloWakeSample( vKeloW.xz, waterTime );
+	keloFoam = max( keloFoam, keloWake.z );
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8, 0.84, 0.84 ), keloFoam * 0.6 );
 	// Fresnel: clear looking down into the shallows, a solid mirror toward the horizon
 	float keloGraze = pow( 1.0 - clamp( normalize( cameraPosition - vKeloW ).y, 0.0, 1.0 ), 4.0 );
@@ -779,6 +835,7 @@ vec2 keloRainRings( vec2 p, float t, float seed ) {
 	vec3 keloN2 = texture2D( waterNormals, keloW2 * 0.09 - vec2( waterTime * 0.014, - waterTime * 0.009 ) ).xyz * 2.0 - 1.0;
 	vec3 keloN3 = texture2D( waterNormals, keloW2 * 0.27 + vec2( - waterTime * 0.026, waterTime * 0.022 ) ).xyz * 2.0 - 1.0;
 	vec2 keloWave = keloN1.xy + keloN2.xy * 0.6 + keloN3.xy * ( 0.3 + 0.9 * waterRain );
+	keloWave += keloWake.xy * 1.35;
 	// rain: small rings spreading where the drops land (near the camera only; off with no rain)
 	if ( waterRipples > 0.001 ) {
 		float keloRk = waterRipples * ( 1.0 - smoothstep( 16.0, 40.0, length( vKeloW - cameraPosition ) ) );
@@ -817,6 +874,7 @@ function bakeSeaDepth() {
       seaDepthTexture.needsUpdate = true;
     }
 
+const waterWakePrev = { t: 0, ogoX: null, ogoZ: null, boats: new Map() };
 function updateRealisticWater(t) {
       if (!seaMaterial) return;
       const u = seaMaterial.userData.uniforms;
@@ -826,6 +884,46 @@ function updateRealisticWater(t) {
       // Rings where the drops land: with the rain, never on ice, off on the Fast preset
       const iced = typeof iceSheet !== 'undefined' && iceSheet && iceSheet.visible;
       u.waterRipples.value = iced ? 0 : u.waterRain.value * (graphics().rainRipples || 0);
+      const wakes = u.waterWakes && u.waterWakes.value;
+      if (!wakes) return;
+      const dt = waterWakePrev.t > 0 ? Math.max(1 / 120, Math.min(0.2, t - waterWakePrev.t)) : 1 / 60;
+      waterWakePrev.t = t;
+      let wi = 0;
+      if (!iced) {
+        // 1. Moving boats
+        if (typeof state !== 'undefined' && Array.isArray(state.vehicles)) {
+          for (let i = 0; i < state.vehicles.length && wi < 4; i++) {
+            const v = state.vehicles[i];
+            if (!v || v.kind !== 'boat' || v.z <= 6) continue;
+            const prev = waterWakePrev.boats.get(v.id);
+            const spd = prev ? Math.hypot(v.x - prev.x, v.z - prev.z) / dt : 0;
+            waterWakePrev.boats.set(v.id, { x: v.x, z: v.z });
+            const str = Math.min(1, (v.moving ? 0.35 : 0.08) + spd * 0.45);
+            if (str > 0.05) wakes[wi++].set(v.x, v.z, v.rotY || 0, str);
+          }
+        }
+        // 2. Swimming Kelo-1
+        if (wi < 4 && typeof keloSwimState === 'function' && keloSwimState().active && typeof state !== 'undefined' && state.botPos) {
+          const spd = typeof keloAnim !== 'undefined' ? (keloAnim.speed || 0) : 0;
+          const yaw = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.rotation.y : 0;
+          wakes[wi++].set(state.botPos.x, state.botPos.z, yaw, Math.min(1, 0.28 + spd * 0.4));
+        }
+        // 3. Sea Dragon (Ogopogo)
+        if (wi < 4 && typeof ogopogoGroup !== 'undefined' && ogopogoGroup && ogopogoGroup.visible) {
+          const ox = ogopogoGroup.position.x, oz = ogopogoGroup.position.z;
+          const dx = waterWakePrev.ogoX !== null ? ox - waterWakePrev.ogoX : 0;
+          const dz = waterWakePrev.ogoZ !== null ? oz - waterWakePrev.ogoZ : 0;
+          waterWakePrev.ogoX = ox; waterWakePrev.ogoZ = oz;
+          const spd = Math.hypot(dx, dz) / dt;
+          const heading = spd > 0.02 ? Math.atan2(dx, dz) : (ogopogoGroup.rotation.y + Math.PI / 2);
+          wakes[wi++].set(ox, oz, heading, Math.min(1, 0.25 + spd * 0.55));
+        }
+        // 4. Moored sailboat gentle ripples
+        if (wi < 4 && typeof sailboatGroup !== 'undefined' && sailboatGroup && sailboatGroup.visible) {
+          wakes[wi++].set(sailboatGroup.position.x, sailboatGroup.position.z, sailboatGroup.rotation.y || 0, 0.16);
+        }
+      }
+      while (wi < 4) wakes[wi++].set(0, 0, 0, 0);
     }
 
 // --- 11. The ground ----------------------------------------------------------------------------------

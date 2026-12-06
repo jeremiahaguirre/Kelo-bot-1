@@ -49,6 +49,7 @@ const WORKSHOP_SUPPLIES = {
   mdf: { ask: 'A 4x8 sheet of MDF', re: /\bMDF\b(?!.*spoilboard)/i, kind: 'stock', per: 1, unit: 'job', label: 'MDF sheet stock', uses: ['machine', 'build'] },
   aluStock: { ask: 'A block of 6061 aluminium', re: /6061|block of [^,]*alumin|alumin(i)?um (block|bar|billet)/i, kind: 'stock', per: 1, unit: 'job', label: 'aluminium bar stock', uses: ['machine', 'build'] },
   steelStock: { ask: 'A block of 1018 steel', re: /1018|block of [^,]*\bsteel\b|steel (block|billet|bar stock)/i, kind: 'stock', per: 1, unit: 'job', label: 'steel bar stock', uses: ['machine', 'build'] },
+  tiStock: { ask: 'A plate of Grade 5 titanium', re: /titanium (plate|bar|block|stock)|Ti-?6Al-?4V.*plate/i, kind: 'stock', per: 1, unit: 'job', label: 'titanium plate stock', uses: ['machine', 'cut', 'build'] },
   brassStock: { ask: 'A bar of 360 free-machining brass', re: /360[^,]*brass|brass (bar|block|rod|stock)/i, kind: 'stock', per: 1, unit: 'job', label: 'brass bar stock for machining and turning', uses: ['machine', 'build'] },
   opticalLens: { ask: 'A pack of borosilicate optical lens blanks', re: /optical lens|lens blanks?|borosilicate lens/i, kind: 'consumable', per: 4, unit: 'builds', label: 'optical lens blanks for instruments and lamps', uses: ['build', 'machine'] },
   carbonSheet: { ask: 'A sheet of 3 mm carbon fibre plate', re: /carbon fib(re|er) (sheet|plate)|carbon sheet/i, kind: 'stock', per: 2, unit: 'jobs', label: 'carbon fibre sheet stock for lightweight frames', uses: ['machine', 'build'] },
@@ -239,8 +240,10 @@ function workshopBatchGroups() {
 
 function machineKnown(key) {
       const def = WORKSHOP_MACHINES[key];
+      const known = workshopState().known;
+      if (known[key]) return true;
       const k = def && def.learnAs ? def.learnAs : key;
-      return Boolean(workshopState().known[k]);
+      return Boolean(known[k]) || (key === 'woodlathe' && Boolean(known.woodturning));
     }
 
 function supplyOwned(key) {
@@ -268,9 +271,23 @@ function supplyAwaited(key) {
         || (typeof filamentRequested === 'function' && s.special === 'filament' && filamentRequested());
     }
 
+function wsExtraNeeds(def, job = {}) {
+      const k = def && def.key;
+      const make = String((job && (job.make || job.product || job.metal)) || '');
+      const extra = [];
+      if (k === 'taurus' && (!make || /brass|bronze|propeller/i.test(make))) extra.push('brassStock');
+      if (k === 'edm' && /brass/i.test(make)) extra.push('brassStock');
+      if (k === 'laser') extra.push('opticalLens');
+      if (k === 'waterjet' && /lens|optic/i.test(make)) extra.push('opticalLens');
+      if ((k === 'fdm' || k === 'haasvs1' || k === 'haasvs3' || k === 'avid4896' || k === 'shopsaber') && /carbon|drone|quadcopter/i.test(make)) extra.push('carbonSheet');
+      if (k === 'bandsaw') extra.push('bandsawBlade');
+      if (k === 'garage') extra.push('jackStands');
+      return extra;
+    }
+
 // Everything this job needs: the machine's own list plus the extras the job adds
 function jobNeeds(def, job = {}) {
-      const list = [...(def.needsFor ? def.needsFor(job || {}) : def.needs || []), ...(job.needs || [])];
+      const list = [...(def.needsFor ? def.needsFor(job || {}) : def.needs || []), ...wsExtraNeeds(def, job), ...(job.needs || [])];
       return [...new Set(list.map(n => (typeof n === 'string' ? n : n.key)))];
     }
 
@@ -463,7 +480,9 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
       const isLathe = /lathe/.test(mKey);
       const isWood = /wood|planer|bandsaw|router|jointer|table ?saw/.test(mKey);
       const isGrinder = /grinder|cutoff|chop|sander/.test(mKey);
-      if (host && typeof THREE !== 'undefined') {
+      const hasCustomAnimModel = /fdm|sla|dlp|msla|sls|dmls|mjf|polyjet|binder|ded|ebm|lom|haas|avid|altmill|shopsaber|laguna|taurus|woodlathe|tablesaw|laser|pcbmill|pcbline|paste|pnp|reflow|aoi|wave|encbench|glass|gloryhole|annealer|marver|plasma|edm/.test(mKey)
+        || Boolean(host && host.userData && (host.userData.head || host.userData.gantry || host.userData.platform || host.userData.doors || host.userData.work || host.userData.inner));
+      if (host && typeof THREE !== 'undefined' && !hasCustomAnimModel) {
         const geo = isLathe
           ? new THREE.CylinderGeometry(0.085, 0.085, 0.48, 12).rotateZ(Math.PI / 2)
           : isWood
@@ -720,7 +739,7 @@ function workshopOnMyOwn() {
         const miss = typeof makerShopMissing === 'function' ? makerShopMissing(pick.key, pick.job) : [];
         if (miss && miss.length) {
           if (typeof makerShopAsk === 'function') makerShopAsk(pick.key, pick.job, miss, 'Planning a Workshop job');
-          return false;
+          return 'needs-materials';
         }
         if (qItem) { qItem.status = 'running'; w.lastBatchMachine = qItem.machine; savePersistentBrainState(); renderWorkshopBrain(); }
         const finishQueue = ok => {
@@ -742,7 +761,7 @@ function workshopOnMyOwn() {
       const def = WORKSHOP_MACHINES[pick.key];
       if (!def) return false;
       if (!machineKnown(pick.key)) return researchMachine(pick.key, 'Curious About a Machine');
-      if (!machineReady(pick.key, pick.job, { context: 'Planning a Workshop job' })) return false;
+      if (!machineReady(pick.key, pick.job, { context: 'Planning a Workshop job' })) return 'needs-materials';
       if (pick.why) state.speechBubble = pick.why;
       if (qItem) { qItem.status = 'running'; w.lastBatchMachine = qItem.machine; savePersistentBrainState(); renderWorkshopBrain(); }
       const p = runMachineJob(pick.key, pick.job, qItem ? `Queued job on the ${def.name}` : `Felt like using the ${def.name}`);
@@ -938,18 +957,19 @@ function renderWorkshopBrain() {
           const emoji = def ? (def.emoji || '⚙️') : (q.machine === 'weldstudio' ? '🔥' : '🧱');
           const what = q.job && (q.job.make || q.job.service) ? ` · ${q.job.make || q.job.service}` : '';
           const prio = wsNormalizePriority(q.priority);
+          const isRunning = q.status === 'running';
           return `<div class="px-2 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-2xs text-slate-200 flex items-center gap-1.5">
             <span>${emoji}</span>
             <span class="flex-1 truncate">${escapeHtml(label)}${escapeHtml(what)}${(q.batchCount || 1) > 1 ? ` <span class="text-amber-300 font-bold">×${q.batchCount}</span>` : ''}</span>
-            <span class="${q.status === 'running' ? 'text-sky-300 font-bold' : 'text-slate-400'}">${escapeHtml(q.status)}</span>
-            <select data-wq-prio="1" data-wq-id="${escapeHtml(q.id)}" class="ui-input text-2xs py-0 px-1 bg-slate-950 border-slate-700" aria-label="Job priority">
+            <span class="${isRunning ? 'text-sky-300 font-bold' : 'text-slate-400'}">${escapeHtml(q.status)}</span>
+            <select data-wq-prio="1" data-wq-id="${escapeHtml(q.id)}"${isRunning ? ' disabled' : ''} class="ui-input text-2xs py-0 px-1 bg-slate-950 border-slate-700" aria-label="Job priority">
               <option value="high"${prio === 'high' ? ' selected' : ''}>high</option>
               <option value="normal"${prio === 'normal' ? ' selected' : ''}>normal</option>
               <option value="low"${prio === 'low' ? ' selected' : ''}>low</option>
             </select>
-            ${idx > 0 ? `<button type="button" data-wq-act="up" data-wq-id="${escapeHtml(q.id)}" class="ui-btn ui-btn-sm" title="Move up">↑</button>` : ''}
-            ${idx < w.queue.length - 1 ? `<button type="button" data-wq-act="down" data-wq-id="${escapeHtml(q.id)}" class="ui-btn ui-btn-sm" title="Move down">↓</button>` : ''}
-            <button type="button" data-wq-act="rm" data-wq-id="${escapeHtml(q.id)}" class="ui-btn ui-btn-sm ui-btn-quiet" title="Cancel">✕</button>
+            ${!isRunning && idx > 0 ? `<button type="button" data-wq-act="up" data-wq-id="${escapeHtml(q.id)}" class="ui-btn ui-btn-sm" title="Move up">↑</button>` : ''}
+            ${!isRunning && idx < w.queue.length - 1 ? `<button type="button" data-wq-act="down" data-wq-id="${escapeHtml(q.id)}" class="ui-btn ui-btn-sm" title="Move down">↓</button>` : ''}
+            ${!isRunning ? `<button type="button" data-wq-act="rm" data-wq-id="${escapeHtml(q.id)}" class="ui-btn ui-btn-sm ui-btn-quiet" title="Cancel">✕</button>` : ''}
           </div>`;
         }).join('') : '';
 
@@ -972,8 +992,8 @@ function renderWorkshopBrain() {
           const status = running ? '<span class="text-sky-300 font-bold">running</span>' : !known ? '<span class="text-slate-400">not learned yet</span>' : !d.plan ? '<span class="text-sky-300">learned</span>' : missing.length ? `<span class="text-amber-300">needs ${missing.length} thing${missing.length > 1 ? 's' : ''}</span>` : '<span class="text-emerald-300 font-bold">ready</span>';
           const btns = `<div class="flex items-center gap-1 mt-1">
             ${!known ? `<button type="button" data-ws-act="learn" data-ws-key="${escapeHtml(d.key)}" class="ui-btn ui-btn-sm">Learn</button>` : ''}
-            ${known && d.plan ? `<button type="button" data-ws-act="run" data-ws-key="${escapeHtml(d.key)}" class="ui-btn ui-btn-sm">Run</button>` : ''}
-            ${d.plan ? `<button type="button" data-ws-act="queue" data-ws-key="${escapeHtml(d.key)}" class="ui-btn ui-btn-sm ui-btn-quiet">Queue</button>` : ''}
+            ${known && d.plan && !d.noSolo ? `<button type="button" data-ws-act="run" data-ws-key="${escapeHtml(d.key)}" class="ui-btn ui-btn-sm">Run</button>` : ''}
+            ${d.plan && !d.noSolo ? `<button type="button" data-ws-act="queue" data-ws-key="${escapeHtml(d.key)}" class="ui-btn ui-btn-sm ui-btn-quiet">Queue</button>` : ''}
           </div>`;
           return `<div class="px-2.5 py-1.5 rounded-xl bg-slate-900 border ${running ? 'border-sky-500/70' : 'border-slate-800'} text-2xs text-slate-200">
             <div class="flex items-center gap-2"><span class="flex-1">${d.emoji || '⚙️'} ${escapeHtml(d.name)}</span>${qCount ? `<span class="text-amber-300 font-semibold">${qCount} queued</span>` : ''}${known ? `<span class="text-amber-300 font-bold">Lv ${escapeHtml(lvl)}</span>` : ''} ${status}</div>
@@ -994,6 +1014,11 @@ function renderWorkshopBrain() {
           const miss = known && typeof makerShopMissing === 'function' ? makerShopMissing(d.key, {}) : null;
           const running = typeof makerJob !== 'undefined' && makerJob && makerJob.order && makerJob.order.shop === d.key;
           const qCount = queuedByMachine.get(d.key) || 0;
+          const missList = (miss && miss.length) ? `<div class="text-2xs mt-0.5 leading-snug">${miss.map(m => {
+            const awaited = typeof makerShopAwaited === 'function' && makerShopAwaited(m);
+            const lbl = typeof plainItem === 'function' ? plainItem(m.ask).replace(/^(a|an)\s+/i, '') : m.ask;
+            return `<span class="${awaited ? 'text-amber-300' : 'text-slate-400'}">${escapeHtml(lbl)}</span>`;
+          }).join(' · ')}</div>` : '';
           const status = running ? '<span class="text-sky-300 font-bold">running</span>' : !known ? '<span class="text-slate-400">not learned yet</span>' : (miss && miss.length) ? `<span class="text-amber-300">needs ${miss.length} thing${miss.length > 1 ? 's' : ''}</span>` : '<span class="text-emerald-300 font-bold">ready</span>';
           const btns = `<div class="flex items-center gap-1 mt-1">
             ${!known ? `<button type="button" data-ws-act="learn" data-ws-key="${escapeHtml(d.key)}" class="ui-btn ui-btn-sm">Learn</button>` : `<button type="button" data-ws-act="run" data-ws-key="${escapeHtml(d.key)}" class="ui-btn ui-btn-sm">Run</button>`}
@@ -1001,6 +1026,7 @@ function renderWorkshopBrain() {
           </div>`;
           return `<div class="px-2.5 py-1.5 rounded-xl bg-slate-900 border ${running ? 'border-sky-500/70' : 'border-slate-800'} text-2xs text-slate-200">
             <div class="flex items-center gap-2"><span class="flex-1">${d.emoji} ${escapeHtml(d.name)}</span>${qCount ? `<span class="text-amber-300 font-semibold">${qCount} queued</span>` : ''} ${status}</div>
+            ${missList}
             ${btns}
           </div>`;
         }).join('');

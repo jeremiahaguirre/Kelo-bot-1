@@ -252,7 +252,14 @@ async function haasCycle(ctx, u, title, ms, name) {
       // Close the doors
       await ctx.animate(900, k => u.doors.forEach((d, i) => { const s = i ? 1 : -1; d.position.x = d.userData.closedX + s * (w / 4) * 0.85 * (1 - k); }));
       mmSetTower(u.tower, 'run');
-      const stock = u.vise.userData.stock || (u.vise.userData.stock = mmBox(u.vise, 0.24, 0.12, 0.12, /steel/i.test(name) ? 'steel' : 'alu', 0, 0.12, 0));
+      if (u.workLight === undefined) {
+        u.workLight = null;
+        m.traverse(o => { if (o.isMesh && o.material && o.material.emissive && o.material.emissive.getHex() === 0xf8fafc) u.workLight = o; });
+      }
+      if (u.workLight) u.workLight.material.emissiveIntensity = 1.6;
+      const stockMat = mmMat(/steel/i.test(name) ? 'steel' : 'alu');
+      const stock = u.vise.userData.stock || (u.vise.userData.stock = mmBox(u.vise, 0.24, 0.12, 0.12, stockMat, 0, 0.12, 0));
+      stock.material = stockMat;
       stock.visible = true;
       const pts = strokePoints(PART_STROKES, 0.26, 0.12);
       if (u.streams) u.streams.visible = true;
@@ -276,6 +283,7 @@ async function haasCycle(ctx, u, title, ms, name) {
       });
       wsClearSpray(m);
       if (u.streams) u.streams.visible = false;
+      if (u.workLight) u.workLight.material.emissiveIntensity = 0.2;
       mmSetTower(u.tower, 'idle');
       u.head.position.set(0, u.headY, 0.05);
       // Open the doors again

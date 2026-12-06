@@ -118,7 +118,7 @@ registerWorkshopMachine({
   learned: 'An SMT line prints solder paste through a stencil onto the bare board, a pick-and-place machine sets each part from its reel, a reflow oven melts the paste with a careful temperature profile, and AOI cameras check every joint. Through-hole parts go over a wave of molten solder after flux. ESD straps protect the chips.',
   needsFor: job => {
     const sla = /resin|sla|clear/i.test(job.make || '');
-    return ['pcbs', 'millBits', 'solderPaste', 'stencil', 'reels', 'flux', 'solderBar', 'acrylic', sla ? 'resin' : 'filament', 'esdStrap'];
+    return ['pcbs', 'millBits', 'solderPaste', 'stencil', 'reels', 'flux', 'solderBar', 'acrylic', ...(sla ? ['resin', 'ipa', 'gloves'] : ['filament']), 'esdStrap'];
   },
   words: [/pcb line|electronics|circuit board|weather station|radio|controller|game console|gadget|smt|pick.?and.?place|reflow|solder/i],
   products: GADGETS.map(g => g.name), makes: [/weather station|radio|controller|console/],
@@ -229,7 +229,11 @@ registerWorkshopMachine({
           const m = ctx.model;
           const printer = sla ? m.userData.sla : m.userData.fdm;
           const pu = printer.userData;
-          if (sla) useWorkshopSupply('resin', 1, 'Enclosure'); else useWorkshopSupply('filament', 30, 'Enclosure');
+          if (sla) {
+            useWorkshopSupply('gloves', 1, 'SLA enclosure');
+            useWorkshopSupply('resin', 1, 'Enclosure');
+            useWorkshopSupply('ipa', 1, 'Washing SLA enclosure');
+          } else useWorkshopSupply('filament', 30, 'Enclosure');
           const box = mmBox(sla ? pu.platform : pu.bed, 0.12, 1, 0.08, sla ? 'greyResin' : 'orange', 0, sla ? -0.05 : 0.012, 0);
           box.scale.y = 0.001;
           await machineStep(ctx, `Printing the enclosure on the ${sla ? 'SLA' : 'FDM'} printer`, 5000, (k, t) => {
@@ -255,12 +259,15 @@ registerWorkshopMachine({
 
 // --- Using what he built ---------------------------------------------------------------------------------
 function ownedGadgets() {
-      return ownedItemNames().filter(n => /^A homemade (weather station|FM radio|robot-friend controller|game console)$/i.test(n));
+      return ownedItemNames().filter(n => /\bhomemade\b/i.test(n) && Boolean(gadgetFor(n)));
     }
 
 function useWorkshopGadget(name) {
-      const g = GADGETS.find(x => x.name.toLowerCase() === String(name || '').toLowerCase()) || gadgetFor(name);
-      if (!g || !ownedItemNames().includes(g.name)) return false;
+      const owned = ownedGadgets();
+      const target = owned.find(n => n.toLowerCase() === String(name || '').toLowerCase())
+        || (name && gadgetFor(name) ? owned.find(n => gadgetFor(n) === gadgetFor(name)) : null);
+      const g = target ? gadgetFor(target) : null;
+      if (!g || !target) return false;
       const w = workshopState();
       w.gadgetUses = (w.gadgetUses || 0) + 1;
       let speech = '', diary = '';
@@ -289,7 +296,7 @@ function useWorkshopGadget(name) {
         state.calmLevel = Math.min(100, state.calmLevel + 5);
       }
       state.moodEmoji = g.emoji;
-      state.moodTitle = `Using my ${plainItem(g.name).replace(/^homemade\s+/i, '').toLowerCase()}`.slice(0, 80);
+      state.moodTitle = `Using my ${plainItem(target).replace(/^homemade\s+/i, '').toLowerCase()}`.slice(0, 80);
       state.speechBubble = speech;
       state.diaryEntries.unshift({ time: 'Using Something I Built', location: currentPlaceLabel(), mood: `${g.emoji} ${state.moodTitle}`.slice(0, 80), vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, ${diary}` });
       if (typeof gainSkill === 'function') gainSkill('ws-pcbline', 'Building electronics', 1);

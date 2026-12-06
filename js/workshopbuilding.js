@@ -1422,7 +1422,7 @@ function wsInitHover() {
         if (!wsGroup || camera.position.distanceTo(wsGroup.position) > 60) { wsSetHover(null); return; }
         const rect = renderer.domElement.getBoundingClientRect();
         ray.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), camera);
-        const targets = [...wsFloor1.children, ...wsFloor2.children].filter(o => o.visible);
+        const targets = [wsFloor1, wsFloor2, wsFloor3].filter(f => f && f.visible).flatMap(f => f.children).filter(o => o.visible);
         const hits = ray.intersectObjects(targets, true);
         let o = hits.length ? hits[0].object : null;
         while (o && !(o.userData && o.userData.machineKey)) o = o.parent;
@@ -1495,8 +1495,12 @@ function wsObstacles(floor) {
         const sd = WS_WING.doors.shop;
         for (let x = -WS_IN.x; x <= WS_IN.x; x += 0.5) if (Math.abs(x - sd.x) > sd.w / 2 - 0.2) out.push({ x, z: -WORKSHOP_SITE.d / 2, r: 0.32 });
       } else {
-        // The open edge over the high bay (floor 2; the floor-3 deck covers it)
+        // The open edge over the high bay (floor 2; the floor-3 deck covers it) and stairwell cutout (floor 3)
         if (floor === 2) for (let z = -WS_IN.z; z <= WS_IN.z; z += 0.8) out.push({ x: -4.4, z, r: 0.5 });
+        if (floor === 3) {
+          for (let z = 2.35; z <= WS_IN.z; z += 0.6) out.push({ x: -6.15, z, r: 0.45 });
+          for (let x = -WS_IN.x; x <= -6.15; x += 0.6) out.push({ x, z: 2.35, r: 0.45 });
+        }
         if (workshopTrip.vehicle) {
           const v = workshopTrip.vehicleAt;
           if (v) for (let k = -3; k <= 3; k++) out.push({ x: v.x, z: v.z + k * 1.2, r: 1.5 });
@@ -1508,7 +1512,7 @@ function wsObstacles(floor) {
 // Walk inside to a local point on the floor he is on
 function wsWalkTo(site, from, to) {
       const y = wsFloorY(workshopTrip.floor);
-      return tripWalk(routeInside(site, from, to).map(p => siteToWorld(site, p.x, p.z, y + (workshopTrip.liftY && wsOnLift(p) ? 0 : 0))));
+      return tripWalk(routeInside(site, from, to).map(p => siteToWorld(site, p.x, p.z, y)));
     }
 
 function wsOnLift(p) {
@@ -1589,7 +1593,7 @@ async function runWorkshopVisit(plan) {
         await waitForArrival(Math.min(150000, 15000 + far * 1500));
         if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) > 1.8 || state.riding) return false;
       }
-      const roofs = typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes.filter(r => r.parent === wsGroup && !wsDeckMeshes.includes(r)) : [];
+      const roofs = typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes.filter(r => r.parent === wsGroup && !wsDeckMeshes.includes(r) && !wsDeck3Meshes.includes(r)) : [];
       const results = [];
       let cur = null;
       try {
@@ -1683,7 +1687,12 @@ async function runWorkshopVisit(plan) {
         wsUnhitchTrailer();
         Object.assign(workshopTrip, { active: false, floor: 1, vehicle: null, vehicleAt: null, vehicleOut: null, vehicleHome: null, vehPose: null, liftY: 0, stop: null, anim: null });
         wsUpdateLift(0);
-        workshopShowUpstairs(false);
+        if (typeof shopVisitActive === 'function' && shopVisitActive()) {
+          const vf = typeof shopVisit !== 'undefined' ? shopVisit.floor : null;
+          [2, 3].forEach(f => { if (f !== vf) workshopShowFloor(f, false); });
+        } else {
+          workshopShowUpstairs(false);
+        }
         wsSetFrontFade(1);
         wsSetDeck(null);
         roofs.forEach(r => { r.material.opacity = state.roofCutaway ? 0.18 : 0.95; });
@@ -1735,7 +1744,8 @@ async function wsChangeFloor(site, cur, floor) {
       await tripPause(300);
       const off = { x: WS_LIFT.x - WS_LIFT.w / 2 - 0.6, z: WS_LIFT_GATE };
       await tripWalk([siteToWorld(site, off.x, off.z, wsFloorY(floor))]);
-      [2, 3].forEach(f => { if (f !== floor) workshopShowFloor(f, false); });
+      const vf = typeof shopVisitActive === 'function' && shopVisitActive() && typeof shopVisit !== 'undefined' ? shopVisit.floor : null;
+      [2, 3].forEach(f => { if (f !== floor && f !== vf) workshopShowFloor(f, false); });
       return off;
     }
 
@@ -1944,7 +1954,7 @@ async function wsDriveOut(site, v) {
       await wsRideLift(1, [y => { mesh.position.y = y; wsHoldVehicle(mesh); wsSeatKelo(mesh); }]);
       workshopTrip.floor = 1;
       wsSetDecksFor(1);
-      workshopShowUpstairs(false);
+      if (!(typeof shopVisitActive === 'function' && shopVisitActive())) workshopShowUpstairs(false);
       // Reverse out of door 1 into the lane, then home to where it was parked
       const lane = { x: WS_DOORS.vehicle.x, z: WORKSHOP_SITE.d / 2 + 4.2 };
       await wsDriveAlong(site, v, [{ x: WS_DOORS.vehicle.x, z: WORKSHOP_SITE.d / 2 + 1.0, ry }, { x: lane.x, z: lane.z, ry }], 4200);
@@ -1980,7 +1990,8 @@ async function wsVehicleTour(site, v, floors) {
           while (window.__wsHold && /landing/i.test(window.__wsHold) && window.__wsHeld === `landing ${f}` && Date.now() - t0 < 600000) await tripPause(50);
           window.__wsHeld = null;
         } else await tripPause(2500);
-        [2, 3].forEach(k => { if (k !== f) workshopShowFloor(k, false); });
+        const vf = typeof shopVisitActive === 'function' && shopVisitActive() && typeof shopVisit !== 'undefined' ? shopVisit.floor : null;
+        [2, 3].forEach(k => { if (k !== f && k !== vf) workshopShowFloor(k, false); });
       }
       if (workshopTrip.floor !== 1) await wsRideLift(1, [y => { mesh.position.y = y; wsHoldVehicle(mesh); wsSeatKelo(mesh); }]);
       workshopTrip.floor = 1;

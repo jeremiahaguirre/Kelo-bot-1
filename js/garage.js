@@ -106,6 +106,7 @@ async function liftTo(ctx, h, ms = 2500) {
       const mesh = v && vehicleMeshes[v.id];
       const u = lift.userData;
       const from = u.carriages[0].position.y - u.liftY;
+      if (Math.abs(from - h) < 0.01) return;
       const base = wsGroup.position.y + WS_F2;
       await ctx.animate(ms, k => {
         const e = k * k * (3 - 2 * k), y = from + (h - from) * e;
@@ -288,8 +289,12 @@ registerWorkshopMachine({
         useWorkshopSupply('migWire', 1, 'Frame repair');
         useWorkshopSupply('shieldGas', 1, 'Frame repair');
         ctx.face(LIFT2.x, LIFT2.z);
-        await machineStep(ctx, 'MIG welding the cracked frame', 4500, (k, t) => { wsGlowSet(u.tip, Math.random()); }, 'Helmet down. A nice stack of dimes.');
+        await machineStep(ctx, 'MIG welding the cracked frame', 4500, (k, t) => {
+          wsGlowSet(u.tip, Math.random());
+          if (typeof wsSpray === 'function') wsSpray(ctx.model, new THREE.Vector3(0.38, 0.62, 0.2), { color: 0xffb74d, rate: 3, speed: 1.2, up: 0.9, size: 0.012, floor: 0.02, life: 0.45, max: 36 });
+        }, 'Helmet down. A nice stack of dimes.');
         wsGlowSet(u.tip, 0);
+        if (typeof wsClearSpray === 'function') wsClearSpray(ctx.model);
         machineSkill('migtig', 4);
         return true;
       });
@@ -302,7 +307,7 @@ registerWorkshopMachine({
     }
     // Down it comes (unless it already is)
     at('lift2', side, async ctx => {
-      await liftTo(ctx, 0, 2200);
+      if (service !== 'oil' && service !== 'engine') await liftTo(ctx, 0, 2200);
       await machineStep(ctx, 'Swinging the arms out', 900);
       return true;
     });

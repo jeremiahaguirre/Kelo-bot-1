@@ -716,10 +716,12 @@ async function garageHallVisit(v, service, bay, job = {}) {
       const G = GARAGE_HALL, parts = wnBuilt.hall.userData.parts;
       const N = Math.PI, inside = { x: bay.x, z: G.z + 1.2 };
       const results = [];
+      let entered = false;
       try {
         // Over the pass to the yard in front of its bay door
         await driveVehicle(v, bay.front, `Driving the ${nm} to the garage hall`);
         if (state.riding || Math.hypot(v.x - bay.front.x, v.z - bay.front.z) > 4) return false;
+        entered = true;
         wnTrip.active = true;
         wnTrip.vehicle = v;
         wnShowInsides(true);
@@ -780,10 +782,11 @@ async function garageHallVisit(v, service, bay, job = {}) {
         if (wnTrip.trailer && wnTrip.trailer.mesh && wnTrip.trailer.mesh.parent) wnTrip.trailer.mesh.parent.remove(wnTrip.trailer.mesh);
         if (workshopTrip.trailer === wnTrip.trailer) workshopTrip.trailer = null;
         Object.assign(wnTrip, { active: false, vehicle: null, trailer: null });
+        wnShowInsides(false);
         if (state.riding === v.id) wnPark(v);
         if (parts) parts.columns.forEach(c => { c.position.y = 0.25; });
         // Home again, where it was parked
-        if (Math.hypot(v.x - home.x, v.z - home.z) > 3) {
+        if (entered && !state.riding && Math.hypot(v.x - home.x, v.z - home.z) > 3) {
           try { await driveVehicle(v, { x: home.x, z: home.z }, `Driving the ${nm} home`); } catch (e) { console.warn(e); }
         }
       }

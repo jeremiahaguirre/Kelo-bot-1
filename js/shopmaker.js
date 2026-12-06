@@ -137,6 +137,8 @@ const MAKER_CAPS = [
   { key: 'fdm', mat: ['plastic'], maxCm: 25, forms: /bracket|clip|mount|stand|holder|hook|case|enclosure|knob|toy|figure|organi[sz]er|cup|planter|spinning top|whistle|gear|box|cover|caddy|drone|quadcopter/i,
     name: noun => `An FDM-printed PLA ${noun}`, small: true },
   { key: 'sla', mat: ['resin'], maxCm: 18, pipeline: ['sla', 'wash', 'cure'], forms: /figure|figurine|miniature|ring|jewel|statue|lens|bust/i, name: noun => `An SLA-printed resin ${noun}`, small: true },
+  { key: 'dlp', mat: ['resin'], maxCm: 14, pipeline: ['dlp', 'wash', 'cure'], forms: /ring|micro|jewel|miniature|figure|gear/i, name: noun => `A DLP-printed resin ${noun}`, small: true },
+  { key: 'msla', mat: ['resin'], maxCm: 22, pipeline: ['msla', 'wash', 'cure'], forms: /tabletop|miniature|figure|terrain|enclosure|bust|statue/i, name: noun => `An MSLA-printed resin ${noun}`, small: true },
   // EOS Formiga P 110: 200 x 250 x 330 mm of nylon powder, no supports
   { key: 'sls', mat: ['nylon', 'plastic'], maxCm: 33, forms: /hinge|clip|duct|bracket|housing|enclosure|gear|drone arm|drone|quadcopter|lattice|snap|buckle|case|holder|grip|knob|chain|toy/i,
     name: noun => `An SLS-printed nylon ${noun}`, small: true },
@@ -150,6 +152,10 @@ const MAKER_CAPS = [
   { key: 'lom', mat: ['paper'], maxCm: 25, forms: /model|architectural|pattern|mold|mould|prototype|figurine|bust|terrain|map/i,
     name: noun => `A LOM-built paper ${noun}`, small: true },
   { key: 'avid4896', mat: ['wood', 'plywood'], maxCm: 240, forms: /sign|plaque|panel|puzzle|template|letters|cutout|shelf|board|coaster/i, name: noun => `An Avid-routed plywood ${noun}` },
+  { key: 'avid60120', mat: ['wood', 'plywood'], maxCm: 300, forms: /workbench|kayak|table top|panel|sign|plaque|board|shelf/i, name: noun => `An Avid-routed plywood ${noun}` },
+  { key: 'altmill', mat: ['wood', 'plywood'], maxCm: 240, forms: /cabinet door|baffle|door|panel|sign|plaque|template|board/i, name: noun => `An AltMill-routed MDF ${noun}` },
+  { key: 'shopsaber', mat: ['wood', 'plywood'], maxCm: 300, forms: /shel(f|ving)|floor pan|panel|board|sign|cutout|table top/i, name: noun => `A ShopSaber-routed plywood ${noun}` },
+  { key: 'laguna', mat: ['wood', 'plywood'], maxCm: 240, forms: /cabinet|carcass|shop sign|sign|plaque|panel|board/i, name: noun => `A Laguna-routed plywood ${noun}` },
   { key: 'laser', mat: ['acrylic'], maxCm: 60, forms: /sign|panel|stand|box|ornament|coaster|cover|plaque|lantern|terrarium/i, name: noun => `A laser-cut acrylic ${noun}` },
   // The garage: its MIG/TIG welder and plasma table do vehicle fabrication (hitches, racks, bumpers)
   { key: 'garage', run: 'migtig', mat: ['steel'], maxCm: 400, forms: /trailer hitch|hitch|exhaust|roll ?(bar|cage)|bumper|skid plate|tow bar|bull bar|roof rack|kart frame|go-?kart chassis|ladder rack|truck rack|trailer/i,
@@ -163,6 +169,8 @@ const MAKER_CAPS = [
     forms: /bench|planter|stepping stones?|bird ?bath|paver|block|slab|post base|countertop|garden edging|bollard|pad|footing|pier|fire ring|\bpot\b|trough|statue base|steps?|bowl|sphere|table/i,
     name: noun => `A cast concrete ${noun}` },
   { key: 'haasvs1', mat: ['aluminium', 'steel'], maxCm: 50, forms: /bracket|plate|hub|knob|mount|bottle opener|block|part|spindle|pedal|compass|sundial/i, name: (noun, m) => `A Haas-machined ${m === 'steel' ? 'steel' : 'aluminium'} ${noun}` },
+  { key: 'haasvs3', mat: ['aluminium', 'steel'], maxCm: 100, forms: /mold|mould|frame plate|plate|bracket|hub|mount|housing|block|part/i, name: (noun, m) => `A Haas-machined ${m === 'steel' ? 'steel' : 'aluminium'} ${noun}` },
+  { key: 'taurus', mat: ['aluminium', 'steel', 'metal'], maxCm: 400, forms: /propeller|spar|wing spar|turbine housing|gantry|beam|large plate/i, name: (noun, m) => `A Taurus-machined ${m === 'aluminium' ? 'aluminium' : m === 'steel' ? 'steel' : 'bronze'} ${noun}` },
   { key: 'plasma', mat: ['steel'], maxCm: 120, forms: /gusset|bracket|sign|silhouette|plate|wall art|stencil|coaster|tag|cutout|plaque/i, name: noun => `A plasma-cut steel ${noun}` },
   // Sodick wire EDM: 400 x 300 x 250 mm travel, cuts any conductive plate to a profile
   { key: 'edm', mat: ['steel', 'stainless', 'aluminium', 'titanium', 'metal'], maxCm: 40, forms: /gear|punch|die|key\b|spline|sprocket|cam\b|bracket|tool|blade|bottle opener|template|plate|pawl|ratchet/i,
@@ -173,8 +181,8 @@ const MAKER_CAPS = [
   // ExOne InnoventX: 160 x 65 x 65 mm
   { key: 'binder', mat: ['stainless', 'steel', 'metal'], maxCm: 16, forms: /impeller|gear|sprocket|bracket|bushing|figurine|key|ring|bottle opener|small part/i,
     name: noun => `A binder-jetted stainless ${noun}`, small: true },
-  // A wire-arc DED robot: big near-net shapes within the arm's reach, then machined
-  { key: 'ded', mat: ['stainless', 'steel', 'metal'], maxCm: 90, pipeline: ['ded', 'haasvs1'], forms: /flange|blade|turbine|shaft|propeller|ring|nozzle|boss|large bracket/i,
+  // A wire-arc DED robot: big near-net shapes within the arm's reach, then machined (ded.plan already runs haasvs1)
+  { key: 'ded', mat: ['stainless', 'steel', 'metal'], maxCm: 90, forms: /flange|blade|turbine|shaft|propeller|ring|nozzle|boss|large bracket/i,
     name: noun => `A DED-built stainless ${noun}` },
   // Arcam Q10: 200 x 200 x 180 mm of titanium
   { key: 'ebm', mat: ['titanium'], maxCm: 20, forms: /implant|bracket|lattice|cup|cage|bike part|dropout|lug|ring|bottle opener/i,
@@ -182,7 +190,7 @@ const MAKER_CAPS = [
   // The support-removal waterjet only blasts PolyJet support away; it makes nothing whole
   { key: 'waterjet', mat: ['resin'], maxCm: 49, forms: null, finishes: 'polyjet' },
   { key: 'pcbline', mat: ['electronics'], maxCm: 30, forms: /radio|weather station|controller|console/i, name: noun => `A homemade ${noun}` },
-  { key: 'pcbmill', mat: ['electronics'], maxCm: 20, pipeline: ['pcbmill', 'pcbline'], forms: /circuit|board|controller|pcb|electronics/i, name: noun => `A PCB-milled ${noun}` }
+  { key: 'pcbmill', mat: ['electronics'], maxCm: 20, forms: /circuit|board|controller|pcb|electronics/i, name: noun => `A PCB-milled ${noun}` }
 ];
 
 // How big a thing is (its largest dimension in cm), from what it is: the too-big rule for each shop
@@ -332,18 +340,25 @@ function makerShopRun(key, job, label) {
 // The wire EDM and the garage's MIG/TIG welder had no job of their own: now they make whole parts.
 // (noSolo: he only runs them for an order or a parts list, not on a whim.)
 if (typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.edm && !WORKSHOP_MACHINES.edm.plan) {
+  const edmMetal = job => (/alumin/i.test((job && (job.metal || job.make)) || '') ? 'aluminium'
+    : /titan/i.test((job && (job.metal || job.make)) || '') ? 'titanium'
+      : /brass/i.test((job && (job.metal || job.make)) || '') ? 'brass' : 'steel');
+  const edmStock = metal => (metal === 'aluminium' ? 'aluStock' : metal === 'titanium' ? 'tiStock' : metal === 'brass' ? 'brassStock' : 'steelPlate');
   Object.assign(WORKSHOP_MACHINES.edm, {
     emoji: '⚡', noSolo: true, wiki: ['Electrical discharge machining'],
     learned: 'A wire EDM cuts any conductive metal with a thin brass wire and a stream of tiny sparks under deionised water. It follows the part\'s outline to a few microns, so it makes gears, punches, dies and keys from plate, with no force on the part.',
-    needs: ['edmWire', 'steelPlate', 'gloves', 'safetyGlasses'], words: [/\bedm\b|wire edm|spark erosion/i],
+    needs: ['edmWire', 'steelPlate', 'gloves', 'safetyGlasses'],
+    needsFor: job => ['edmWire', edmStock(edmMetal(job)), 'gloves', 'safetyGlasses'],
+    words: [/\bedm\b|wire edm|spark erosion/i],
     products: ['A wire-EDM-cut steel gear'],
-    plan(job) {
-      const key = 'edm', name = job.product || madeName('wire-EDM-cut', 'steel', job.make, this.products[0]);
+    plan(job = {}) {
+      const key = 'edm', metal = edmMetal(job), stock = edmStock(metal);
+      const name = job.product || madeName('wire-EDM-cut', metal, job.make, this.products[0]);
       return {
         title: `Wire EDM cutting ${wsWhat(name)}`, product: name, speech: 'Plate clamped in the tank, wire threaded, and the water rises.',
         stops: [
-          { key, act: async ctx => { await machineStep(ctx, 'Clamping the plate and threading the wire', 2200, null, 'Brass wire threaded top to bottom, the start hole drilled.'); useWorkshopSupply('steelPlate', 1, 'EDM'); useWorkshopSupply('gloves', 1, 'EDM'); return true; } },
-          postStop('edm', `Cutting ${wsWhat(name)} out of the plate`, 7000, POST_ANIMS.edm, { part: name, size: 0.14, consume: { edmWire: 1 }, speech: 'Thousands of sparks a second, each one taking a speck of steel.' })
+          { key, act: async ctx => { await machineStep(ctx, 'Clamping the plate and threading the wire', 2200, null, 'Brass wire threaded top to bottom, the start hole drilled.'); useWorkshopSupply(stock, 1, 'EDM'); useWorkshopSupply('gloves', 1, 'EDM'); return true; } },
+          postStop('edm', `Cutting ${wsWhat(name)} out of the plate`, 7000, POST_ANIMS.edm, { part: name, size: 0.14, consume: { edmWire: 1 }, speech: `Thousands of sparks a second, each one taking a speck of ${metal}.` })
         ],
         finish: () => { addMadeThing(name, 'wire EDM', { emoji: '⚡' }); machineSkill(key, 6); }
       };
@@ -352,7 +367,7 @@ if (typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.edm && !WORKSH
 }
 if (typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.migtig && !WORKSHOP_MACHINES.migtig.plan) {
   Object.assign(WORKSHOP_MACHINES.migtig, {
-    emoji: '🔥', noSolo: true, wiki: ['Gas metal arc welding', 'Plasma cutting'],
+    emoji: '🔥', noSolo: true, learnAs: 'migtig', skill: 'MIG and TIG welding', wiki: ['Gas metal arc welding', 'Plasma cutting'],
     learned: 'Vehicle fabrication: cut the steel on the plasma table, grind the edges, tack it square, then MIG weld it out, bolt it on and paint it.',
     needs: ['steelPlate', 'plasmaKit', 'migWire', 'shieldGas', 'weldHelmet', 'gloves'],
     plan(job) {
@@ -363,7 +378,7 @@ if (typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.migtig && !WOR
           { floor: 2, key: 'plasma', act: async ctx => { await machineStep(ctx, 'Plasma cutting the steel parts', 4000, null, 'Shade 5 lenses down. Brackets and plates out of the sheet.'); useWorkshopSupply('steelPlate', 1, 'Fabrication'); useWorkshopSupply('plasmaKit', 1, 'Fabrication'); return true; } },
           { floor: 2, key: 'migtig', act: async ctx => { await machineStep(ctx, `Tacking and MIG welding ${wsWhat(name)}`, 6000, null, 'Tack, check square, tack, then weld it out.'); useWorkshopSupply('migWire', 1, 'Fabrication'); useWorkshopSupply('shieldGas', 1, 'Fabrication'); useWorkshopSupply('gloves', 1, 'Fabrication'); return true; } }
         ],
-        finish: () => { addMadeThing(name, 'garage', { emoji: '🔥' }); machineSkill('garage', 6); }
+        finish: () => { addMadeThing(name, 'garage', { emoji: '🔥' }); machineSkill('migtig', 6); }
       };
     }
   });
@@ -556,7 +571,14 @@ function makerStartOrder(an, { from = null, url = null, visitor = null, priority
       const stages = makerPipelineFor(an.whole.shop);
       const o = { id: 'mk-' + Date.now().toString(36), name, noun: an.noun, shop: stages[0] || an.whole.shop, stages, stageIdx: 0, priority: makerNormalizePriority(priority), metal: an.whole.material || null, status: 'waiting', from, url, visitor, projectId, buildId, at: Date.now(), purposes: an.purposes, art: an.art };
       s.makerOrders.unshift(o);
-      if (s.makerOrders.length > 20) s.makerOrders.length = 20;
+      while (s.makerOrders.length > 20) {
+        let dropIdx = -1;
+        for (let i = s.makerOrders.length - 1; i >= 0; i--) {
+          if (s.makerOrders[i].status === 'done' || s.makerOrders[i].status === 'cancelled') { dropIdx = i; break; }
+        }
+        if (dropIdx >= 0) s.makerOrders.splice(dropIdx, 1);
+        else { s.makerOrders.length = 20; break; }
+      }
       const stageDesc = stages.length > 1 ? ` (${stages.map(makerShopName).join(' → ')})` : '';
       state.diaryEntries.unshift({ time: visitor ? `Asked by ${visitor}` : 'An Idea From NetNode', location: currentPlaceLabel(), mood: `🛠️ Planning ${wsWhat(name)}`.slice(0, 80),
         vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
@@ -673,13 +695,18 @@ async function makerRunOrder(id) {
       if (o.status === 'cancelled') { savePersistentBrainState(); return false; }
       if (r === 'curing') { o.status = 'curing'; savePersistentBrainState(); return r; }
       if (r === true && Array.isArray(o.stages) && (o.stageIdx || 0) < o.stages.length - 1) {
-        o.stageIdx = (o.stageIdx || 0) + 1;
-        o.shop = o.stages[o.stageIdx];
-        o.status = 'waiting';
-        savePersistentBrainState();
-        if (typeof renderWorkshopBrain === 'function') renderWorkshopBrain();
-        makerAdvance(o);
-        return true;
+        const nextStage = o.stages[(o.stageIdx || 0) + 1];
+        const nextDef = typeof WORKSHOP_MACHINES !== 'undefined' ? WORKSHOP_MACHINES[makerRunKey(nextStage)] : null;
+        const nextHasOwnPlan = Boolean((nextDef && nextDef.plan) || MAKER_OUTSIDE_SHOPS[nextStage]);
+        if (!(o.madeAt && nextHasOwnPlan)) {
+          o.stageIdx = (o.stageIdx || 0) + 1;
+          o.shop = o.stages[o.stageIdx];
+          o.status = 'waiting';
+          savePersistentBrainState();
+          if (typeof renderWorkshopBrain === 'function') renderWorkshopBrain();
+          makerAdvance(o);
+          return true;
+        }
       }
       if (r === true && o.madeAt) {
         o.status = 'done';
@@ -890,6 +917,7 @@ function makerStartPartsList(an, { from = null, url = null, visitor = null, read
         vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
         text: `Dear Diary, ${from ? `I read about ${from}. ` : ''}No single shop of mine can make a whole ${an.noun}, so I wrote a parts list. I'll make ${made.map(l => `the ${l.name.toLowerCase()} on the ${makerShopName(l.make)}`).join(' and ')} myself${supplies.length ? ` (their supplies are on the list)` : ''}, and asked for ${bought.map(b => b.name.toLowerCase()).join(', ') || 'the hardware'}.` });
       askForLists(p);
+      if (typeof agendaTrackBuild === 'function') agendaTrackBuild(p);
       state.speechBubble = `A ${an.noun} needs parts no single shop of mine makes, so I wrote a parts list. I'll make ${made.length === 1 ? 'one part' : `${made.length} parts`} myself.`;
       showToast(`📋 Kelo-1 sent you a parts list for a ${an.noun}`);
       if (typeof renderBuildProjectsList === 'function') renderBuildProjectsList();
@@ -932,6 +960,7 @@ if (typeof addMadeThing === 'function') {
   const baseAddMadeThing = addMadeThing;
   addMadeThing = function (name, from, opts = {}) {
     const job = makerJob;
+    if (job && job.order && job.order.status === 'cancelled') return null;
     if (job && job.product) name = job.product;
     // A part for a build: it's counted into the parts list and goes into the build
     if (job && job.line) {

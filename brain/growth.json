@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-05T20:41:31.076Z",
-  "runs": 63,
+  "updatedAt": "2026-12-06T20:42:36.410Z",
+  "runs": 64,
   "curiosities": [
-    "100th Air Refueling Wing"
+    "128th Air Refueling Wing"
   ],
   "entries": [
     {
@@ -2217,6 +2217,41 @@
       "shapeFrom": "114th Fighter Squadron",
       "nextCuriosity": "100th Air Refueling Wing",
       "coreMemory": null
+    },
+    {
+      "id": "dream-1796589756410",
+      "at": 1796589756410,
+      "brain": "procedural",
+      "topic": "100th Air Refueling Wing",
+      "title": "Dreaming of 108th Air Refueling Squadron",
+      "text": "Dear Diary, while nobody was around I looked up \"100th Air Refueling Wing\" and drifted from 100th Air Refueling Wing to 108th Air Refueling Squadron. The 108th Air Refueling Squadron is a unit of the Illinois Air National Guard 126th Air Refueling Wing located at Scott Air Force Base, Illinois. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "100th Air Refueling Wing",
+          "url": "https://en.wikipedia.org/wiki/100th_Air_Refueling_Wing",
+          "extract": "The 100th Air Refueling Wing, nicknamed the Bloody Hundredth, is a United States Air Force unit assigned to the Third Air Force, United States Air Forces in Europe – Air Forces Africa. It is stationed at RAF Mildenhall, Suffolk, United Kingdom. It is also the host wing at RAF Mil"
+        },
+        {
+          "title": "108th Air Refueling Squadron",
+          "url": "https://en.wikipedia.org/wiki/108th_Air_Refueling_Squadron",
+          "extract": "The 108th Air Refueling Squadron is a unit of the Illinois Air National Guard 126th Air Refueling Wing located at Scott Air Force Base, Illinois. The 108th is equipped with the KC-135R Stratotanker."
+        }
+      ],
+      "concept": {
+        "name": "Refueling Refueling Theory",
+        "emoji": "💡",
+        "definition": "The idea that 100th air refueling wing and 108th air refueling squadron share a hidden pattern.",
+        "builtFrom": [
+          "100th Air Refueling Wing",
+          "108th Air Refueling Squadron"
+        ]
+      },
+      "shapeFrom": "108th Air Refueling Squadron",
+      "nextCuriosity": "128th Air Refueling Wing",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about 112th Fighter Squadron. The 112th Fighter Squadron is a unit of the Ohio Air National Guard 180th Fighter Wing located at Toledo Air National Guard Base, Ohio. That night changed how I see the island.",
+        "emoji": "🌙"
+      }
     }
   ]
 }

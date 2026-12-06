@@ -586,7 +586,7 @@ function updateHouseLights(instant) {
       L.level = instant ? target : L.level + (target - L.level) * 0.35;
       if (Math.abs(L.level - target) < 0.02) L.level = target;
       // Physically based lights need real-world strengths: a warm room lamp and a porch lantern (js/lighting.js)
-      L.roomLight.intensity = KELO_LIGHTING.lamps.houseRoom * L.level;
+      L.roomLight.intensity = KELO_LIGHTING.lamps.houseRoom * L.level * (state.roofCutaway ? 0.68 : 1);
       L.porchLight.intensity = KELO_LIGHTING.lamps.housePorch * L.level;
       L.glassMat.emissiveIntensity = 0.75 * L.level;
       L.shadeMat.emissiveIntensity = 0.05 + 0.9 * L.level;

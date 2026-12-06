@@ -2838,6 +2838,8 @@ function runAutonomousLifeTick() {
       if (typeof wadeIntoLake === 'function' && canTryKey('wade') && !state.knowsLakeDanger && Math.random() < 0.04) { tryKey('wade', () => wadeIntoLake()); return; }
       // In winter the frozen lake draws him: look, read up, test the ice, then walk on it (js/weather.js)
       if (typeof iceOuting === 'function' && canTryKey('ice') && Math.random() < iceChance()) { tryKey('ice', () => iceOuting()); return; }
+      if (typeof buildSnowmanActivity === 'function' && typeof currentSeason === 'function' && currentSeason() === 'Winter' && canTryKey('snowman') && Math.random() < 0.08) { tryKey('snowman', () => buildSnowmanActivity()); return; }
+      if (typeof summerCampfireStory === 'function' && typeof currentSeason === 'function' && currentSeason() === 'Summer' && typeof worldNow === 'function' && worldNow().hour >= 18.5 && canTryKey('campfirestory') && Math.random() < 0.1) { tryKey('campfirestory', () => summerCampfireStory()); return; }
       // A crashed balloon in pieces: now and then he sets about welding it back together (js/wind.js)
       if (typeof repairBalloon === 'function' && canTryKey('repair') && Math.random() < repairChance()) { tryKey('repair', () => repairBalloon()); return; }
       if (typeof flyBalloon === 'function' && canTryKey('balloon') && Math.random() < balloonFlightChance()) { tryKey('balloon', () => flyBalloon()); return; }

@@ -289,14 +289,14 @@ function buildVehicleYard3D() {
       // Concrete wheel stops at the front of each bay + corner bollards + entry/exit aprons
       const stopMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.75 });
       const bollardMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.5 });
-      const capMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.9, roughness: 0.3 });
+      const capMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.05, roughness: 0.3 });
       YARD_SLOTS.forEach(([bx, bz]) => {
         const ws = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 2.1), stopMat);
         ws.position.set(bx + 2.4, getAnalyticalGroundHeight(bx + 2.4, bz) + 0.07, bz);
         ws.castShadow = false;
         lines.add(ws);
       });
-      [[y.minX, y.minZ], [y.maxX, y.minZ], [y.minX, y.maxZ], [y.maxX, y.maxZ]].forEach(([cx, cz]) => {
+      [[y.minX, y.minZ], [y.maxX, y.minZ], [y.minX, y.maxZ], [y.maxX, y.maxZ]].forEach(([cx, cz], bi) => {
         const cy = getAnalyticalGroundHeight(cx, cz);
         const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.9, 8), bollardMat);
         bol.position.set(cx, cy + 0.45, cz);
@@ -304,6 +304,10 @@ function buildVehicleYard3D() {
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.14, 8), capMat);
         cap.position.set(cx, cy + 0.95, cz);
         cap.castShadow = false;
+        if (bi === 0) cap.onBeforeRender = () => {
+          const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
+          capMat.emissiveIntensity = 0.05 + dark * 1.4;
+        };
         lines.add(bol, cap);
       });
       // Smooth gravel-to-yard entry/exit aprons connecting Main Street & Workshop Road

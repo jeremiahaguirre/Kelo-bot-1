@@ -3218,3 +3218,18 @@ function dropLookBeacon(x, z) {
       if (typeof renderAllUI === 'function') renderAllUI();
       return true;
     }
+
+// Unified activity lock helper: guarantees lock release and logs unexpected failures
+async function acquireActivityLock(flag, fn) {
+      if (!flag || typeof fn !== 'function') return false;
+      if (state[flag] || state.isSleeping) return false;
+      state[flag] = true;
+      try {
+        return await fn();
+      } catch (err) {
+        console.warn(`Activity lock (${flag}) error:`, err);
+        return false;
+      } finally {
+        state[flag] = false;
+      }
+    }

@@ -224,18 +224,19 @@ function playEmote(name, durationMs) {
 
 // --- The blend, every frame -----------------------------------------------------------------
 
-const _keloHandL = new THREE.Vector3(), _keloHandR = new THREE.Vector3(), _keloGrip = new THREE.Vector3();
+const _keloHandL = new THREE.Vector3(), _keloHandR = new THREE.Vector3(), _keloGrip = new THREE.Vector3(),
+  _keloCarryBox = new THREE.Box3(), _keloCarryRot = new THREE.Euler();
 
 // How big a carried thing is, measured once in its own upright position (keloGroup's turn aside)
 function keloCarrySize(obj) {
       if (obj.userData.carrySize) return obj.userData.carrySize;
-      const r = keloGroup.rotation.clone();
+      _keloCarryRot.copy(keloGroup.rotation);
       keloGroup.rotation.set(0, 0, 0);
       keloGroup.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(obj);
-      keloGroup.rotation.copy(r);
+      _keloCarryBox.setFromObject(obj);
+      keloGroup.rotation.copy(_keloCarryRot);
       keloGroup.updateMatrixWorld(true);
-      const size = box.isEmpty() ? new THREE.Vector3(0.4, 0.4, 0.4) : box.getSize(new THREE.Vector3());
+      const size = _keloCarryBox.isEmpty() ? new THREE.Vector3(0.4, 0.4, 0.4) : _keloCarryBox.getSize(new THREE.Vector3());
       obj.userData.carrySize = size;
       return size;
     }

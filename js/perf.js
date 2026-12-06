@@ -507,6 +507,14 @@ function mergeStaticMeshesSoon(root, skip = [], delay = 1500) {
       }, delay);
     }
 
+// Visibility-aware periodic runner: skips work when tab is hidden
+function perfEvery(ms, fn) {
+      return setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        try { fn(); } catch (e) { console.warn('perfEvery tick:', e); }
+      }, ms);
+    }
+
 // --- Settings ---------------------------------------------------------------------------------
 window.addEventListener('DOMContentLoaded', () => {
   const sel = document.getElementById('perfLevelSelect');

@@ -834,10 +834,12 @@ window.addEventListener('DOMContentLoaded', () => {
     };
     if (typeof keloEveryFrame === 'function') keloEveryFrame(weatherFrame);
     else (function loop(now) { weatherFrame(now); requestAnimationFrame(loop); })(last);
-    setInterval(() => {
+    const weatherSlow = () => {
       applyIceLook();
       rainWatersPlants(4000);
       rainReactionTick();
-    }, 4000);
+    };
+    if (typeof perfEvery === 'function') perfEvery(4000, weatherSlow);
+    else setInterval(weatherSlow, 4000);
   }, 450);
 });

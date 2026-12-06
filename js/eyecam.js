@@ -58,7 +58,7 @@ const eyeCam = {
   saved: null,                         // camera settings to put back
   hudAt: 0
 };
-const _eyeV = new THREE.Vector3(), _eyeDir = new THREE.Vector3(), _eyeQ = new THREE.Quaternion();
+const _eyeV = new THREE.Vector3(), _eyeDir = new THREE.Vector3(), _eyeQ = new THREE.Quaternion(), _eyeFocusBox = new THREE.Box3();
 const _eyeFwd = new THREE.Vector3(), _eyeWant = new THREE.Vector3(), _eyeRead = new THREE.Vector3(), _eyeTarget = new THREE.Vector3();
 // How far the stabilised eye may trail his real eyes (units): a few cm, so it never sinks into
 // his head or chest when he crouches, sits, rides a lift or leans in
@@ -112,7 +112,7 @@ function machineFocusFn(model) {
         if (o && o.isObject3D) { part = o; break; }
       }
       model.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(model);
+      const box = _eyeFocusBox.setFromObject(model);
       const mid = box.getCenter(new THREE.Vector3());
       mid.y = box.min.y + (box.max.y - box.min.y) * 0.65;
       const v = new THREE.Vector3();

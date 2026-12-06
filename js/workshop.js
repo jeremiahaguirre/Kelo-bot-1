@@ -130,6 +130,10 @@ async function runWeldJob(creation, destLabel) {
         state.speechBubble = `Welding "${title}" together, piece by piece.`;
         renderAllUI();
         showBenchWorkpiece(creation);
+        let weldReachTarget = null;
+        const weldReachFn = () => weldReachTarget;
+        if (typeof setKeloReach === 'function') setKeloReach(weldReachFn, 30000);
+        const _wpWorld = new THREE.Vector3();
         const assemblePartByPart = k => {
           if (!benchWorkpiece || !benchWorkpiece.userData.weldParts) return;
           const parts = benchWorkpiece.userData.weldParts;
@@ -146,6 +150,8 @@ async function runWeldJob(creation, destLabel) {
                 // Hot glowing weld seam on the part currently being joined
                 m.material.emissive.setHex(0xff6b1a);
                 m.material.emissiveIntensity = 1.25;
+                m.getWorldPosition(_wpWorld);
+                weldReachTarget = { x: _wpWorld.x, y: _wpWorld.y + 0.04, z: _wpWorld.z + 0.06 };
               } else {
                 m.material.emissive.setHex(m.userData._origEmissive || 0x000000);
                 m.material.emissiveIntensity = m.userData._origEmissiveInt || 0;
@@ -153,15 +159,19 @@ async function runWeldJob(creation, destLabel) {
             }
           }
         };
-        if (typeof weldTheJob === 'function') {
-          await weldTheJob(creation, assemblePartByPart);
-        } else {
-          state.currentLocKey = 'weld';
-          const parts = Array.isArray(creation.parts) ? creation.parts.length : 4;
-          const weldMs = Math.min(9000, 3500 + parts * 300);
-          const started = Date.now();
-          while (Date.now() - started < weldMs) { assemblePartByPart((Date.now() - started) / weldMs); await sleep(100); }
-          if (typeof useWeldingSupplies === 'function') useWeldingSupplies();
+        try {
+          if (typeof weldTheJob === 'function') {
+            await weldTheJob(creation, assemblePartByPart);
+          } else {
+            state.currentLocKey = 'weld';
+            const parts = Array.isArray(creation.parts) ? creation.parts.length : 4;
+            const weldMs = Math.min(9000, 3500 + parts * 300);
+            const started = Date.now();
+            while (Date.now() - started < weldMs) { assemblePartByPart((Date.now() - started) / weldMs); await sleep(100); }
+            if (typeof useWeldingSupplies === 'function') useWeldingSupplies();
+          }
+        } finally {
+          if (typeof clearKeloReach === 'function') clearKeloReach(weldReachFn);
         }
         clearBenchWorkpiece();
 

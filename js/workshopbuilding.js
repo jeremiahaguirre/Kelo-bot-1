@@ -595,6 +595,10 @@ function buildWorkshop3D() {
       const hoist = mmBox(crane, 0.5, 0.45, 0.5, mmMat('dark'), 0, -0.3, -2.0);
       mmCyl(crane, 0.01, 3.5, steel, 0, -2.0, -2.0);
       mmLabel(crane, '10 T', 0.5, 0.2, 1.6, 0.25, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
+      crane.onBeforeRender = () => {
+        const busy = (typeof state !== 'undefined' && state.isBuilding) || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning));
+        if (busy) crane.position.z = 0.4 + Math.sin(performance.now() * 0.0007) * 2.2;
+      };
       wsGroup.userData.crane = crane;
 
       // Floor 2 deck: a steel-framed concrete deck over the main shop (not the high bay, not the lift)

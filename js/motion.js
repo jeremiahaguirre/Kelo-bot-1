@@ -103,6 +103,33 @@ function keloPathAim(px, pz, target, ahead) {
       return aim;
     }
 
+// Vehicle vs environment: road grip bonus, off-road roughness drag, slope climb/descent, and shoreline/mud drag
+function vehicleTerrainFactor(p, heading) {
+      if (!state.riding || (state.ridingMode !== 'land' && state.ridingMode !== 'snow')) return 1;
+      const v = (state.vehicles || []).find(x => x.id === state.riding);
+      const type = v && typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
+      const kind = type ? type.kind : 'land';
+      const onRoad = typeof tripOnRoad === 'function' && tripOnRoad(p.x, p.z);
+      let grip = 1;
+      if (state.ridingMode === 'land') {
+        if (onRoad) grip = 1.1;
+        else if (kind === 'scooter' || kind === 'bike') grip = 0.78;
+        else if (kind === 'excavator' || kind === 'dozer') grip = 0.92;
+        else grip = 0.86;
+      }
+      let slopeMul = 1, wetMul = 1;
+      if (typeof getIslandGroundHeight === 'function') {
+        const h0 = getIslandGroundHeight(p.x, p.z);
+        const waterLvl = typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18;
+        if (state.ridingMode === 'land' && h0 < waterLvl + 0.08) wetMul = 0.6;
+        const fx = Math.sin(heading || 0) * 0.8, fz = Math.cos(heading || 0) * 0.8;
+        const h1 = getIslandGroundHeight(p.x + fx, p.z + fz);
+        const slope = (h1 - h0) / 0.8;
+        slopeMul = slope > 0 ? Math.max(0.62, 1 - slope * 0.75) : Math.min(1.15, 1 - slope * 0.35);
+      }
+      return grip * slopeMul * wetMul;
+    }
+
 // One frame of moving toward state.targetPos. `dist` is how far away it is. Moves state.botPos,
 // sets state.botRotY to his heading, and returns [sx, sz, step]: the direction he moved and how far.
 function keloLocomote(dist, dt, t) {
@@ -198,7 +225,7 @@ function keloLocomote(dist, dt, t) {
       // Speed: cruise (longer strides on long trips), slower when facing away from the path, and
       // braking early enough to stop right at the target
       const skating = !state.riding && Boolean(state.isSkating);
-      const factor = (state.ridingSpeed || 1) * (!skating && typeof snowWalkFactor === 'function' ? snowWalkFactor(p) : 1);
+      const factor = (state.ridingSpeed || 1) * (!skating && typeof snowWalkFactor === 'function' ? snowWalkFactor(p) : 1) * vehicleTerrainFactor(p, m.heading);
       const cruise = (0.082 + 0.058 * smoothstep((dist - 8) / 8)) * 60 * factor;
       const facing = Math.max(0, Math.cos(err));
       const accel = (gait ? gait.accel : KELO_GAIT.accel) * Math.sqrt(factor);

@@ -547,6 +547,15 @@ function buildWorkshop3D() {
       mmBox(wsGroup, 0.65, 1.1, 0.85, strapMat, hx + 0.35, 1.6, -1.8);
       mmBox(wsGroup, 0.36, WS_EAVE - 2.7, 0.36, ductMat, hx + 0.25, 2.7, -1.8);
       [4.5, 8.5, 12.5, 16.5].forEach(y => mmBox(wsGroup, 0.42, 0.08, 0.44, strapMat, hx + 0.23, y, -1.8));
+      const exhaustPuffs = mmGroup(wsGroup, hx + 0.25, WS_EAVE - 0.1, -1.8);
+      const puffMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.95, transparent: true, opacity: 0, depthWrite: false });
+      const puffBalls = [0, 1, 2].map(i => {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.18 + i * 0.05, 8, 6), puffMat.clone());
+        m.userData.phase = i / 3;
+        exhaustPuffs.add(m);
+        return m;
+      });
+      wsGroup.userData.exhaustPuffs = puffBalls;
       [[-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]].forEach(([x, z]) => mmBox(wsGroup, 0.14, WS_EAVE, 0.14, trim, x + Math.sign(x) * 0.1, 0, z + Math.sign(z) * 0.1));
 
       // (the front fades during a trip, the north wing covers the back below 5.8 and the hangar the
@@ -572,13 +581,29 @@ function buildWorkshop3D() {
       const ridge = mmBox(wsGroup, W * 0.8, 0.25, 0.5, roofMat, 0, WS_EAVE + 1.1, 0);
       if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(ridge);
       // Roof exhaust turbine vents (hidden cleanly with cutawayRoofMeshes)
+      const roofSpinners = [];
       [-4.2, 4.2].forEach(vx => {
         const vGroup = mmGroup(wsGroup, vx, WS_EAVE + 0.82, -2.2);
         mmBox(vGroup, 0.72, 0.35, 0.72, ductMat, 0, 0, 0);
-        mmCyl(vGroup, 0.32, 0.38, ductMat, 0, 0.52, 0);
+        const turb = mmCyl(vGroup, 0.32, 0.38, ductMat, 0, 0.52, 0);
         mmCyl(vGroup, 0.42, 0.1, strapMat, 0, 0.74, 0);
+        roofSpinners.push(turb);
         if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(vGroup);
       });
+      exhaustPuffs.onBeforeRender = () => {
+        const busy = (typeof state !== 'undefined' && state.isBuilding) || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning));
+        const now = performance.now() * 0.001;
+        const spin = busy ? 7.5 : 1.4;
+        roofSpinners.forEach(t => { t.rotation.y = now * spin; });
+        puffBalls.forEach(p => {
+          if (!busy) { p.material.opacity = 0; p.visible = false; return; }
+          p.visible = true;
+          const u = (now * 0.45 + p.userData.phase) % 1;
+          p.position.set(Math.sin(u * 6 + p.userData.phase * 5) * 0.18, u * 2.1, Math.cos(u * 5) * 0.12);
+          p.scale.setScalar(0.8 + u * 1.4);
+          p.material.opacity = (1 - u) * 0.32;
+        });
+      };
       if (typeof dressBuilding === 'function') dressBuilding(wsGroup, [[roofMat, 'metalroof', 1.2], [plinth, 'stone', 2]]);
 
       // Structure inside: steel columns along the walls and roof trusses
@@ -592,13 +617,23 @@ function buildWorkshop3D() {
       mmBox(crane, 0.3, 0.45, D - 1.0, yellow, -1.6, 0, 0);
       mmBox(crane, 0.3, 0.45, D - 1.0, yellow, 1.6, 0, 0);
       mmBox(crane, 3.5, 0.3, 0.5, yellow, 0, 0.1, -2.0).rotation.y = 0;
-      const hoist = mmBox(crane, 0.5, 0.45, 0.5, mmMat('dark'), 0, -0.3, -2.0);
-      mmCyl(crane, 0.01, 3.5, steel, 0, -2.0, -2.0);
-      mmBox(crane, 0.22, 0.28, 0.14, yellow, 0, -3.75, -2.0);
+      const craneBeaconMat = mmMat('lampAmber').clone();
+      mmCyl(crane, 0.08, 0.14, craneBeaconMat, 1.5, 0.32, -2.0);
+      const trolley10 = mmGroup(crane, 0, -0.3, -2.0);
+      mmBox(trolley10, 0.5, 0.45, 0.5, mmMat('dark'), 0, 0, 0);
+      const hook10 = mmGroup(trolley10, 0, 0, 0);
+      mmCyl(hook10, 0.01, 3.5, steel, 0, -1.7, 0);
+      mmBox(hook10, 0.22, 0.28, 0.14, yellow, 0, -3.45, 0);
       mmLabel(crane, '10 T', 0.5, 0.2, 1.6, 0.25, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
       crane.onBeforeRender = () => {
         const busy = (typeof state !== 'undefined' && state.isBuilding) || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning));
-        if (busy) crane.position.z = 0.4 + Math.sin(performance.now() * 0.0007) * 2.2;
+        const t = performance.now();
+        craneBeaconMat.emissiveIntensity = busy ? (1.0 + 0.9 * Math.sin(t * 0.009)) : 0.05;
+        if (busy) {
+          crane.position.z = 0.4 + Math.sin(t * 0.0007) * 2.2;
+          trolley10.position.x = Math.sin(t * 0.0011) * 0.95;
+          hook10.position.y = -0.35 + Math.sin(t * 0.0016) * 0.45;
+        }
       };
       wsGroup.userData.crane = crane;
       // Rolling red tool cart & metal scrap/swarf bin on Floor 1
@@ -675,21 +710,27 @@ function buildWorkshop3D() {
       [-0.45, 0.45].forEach(dz => mmBox(wsGroup, -3.95 - sx2 + 0.4, 0.05, 0.05, yellow, (sx2 - 0.4 - 3.95) / 2, WS_F2 + 1.0, sz0 + 0.3 + dz));
       mmLabel(wsGroup, 'STAIRS  1 • 2 • 3', 1.2, 0.25, (sx1 + sx2) / 2, 2.6, 7.2, { bg: '#facc15', fg: '#111827', ry: Math.PI });
       // Landings: a folding gate, call buttons and a floor number at the platform's door on every floor
+      const wsLiftLandings = [];
       [WS_F1, WS_F2, WS_F3].forEach((y, i) => {
         const gx = liftX0 - 0.2;
         const call = mmGroup(wsGroup, gx - 0.25, y, WS_LIFT_GATE + 1.05);
         mmBox(call, 0.06, 1.3, 0.06, mmMat('dark'), 0, 0, 0);
         mmBox(call, 0.1, 0.32, 0.22, yellow, 0, 1.25, 0);
-        mmCyl(call, 0.035, 0.03, 'lampGreen', -0.06, 1.47, 0, { axis: 'x' });
-        mmCyl(call, 0.035, 0.03, 'lampAmber', -0.06, 1.35, 0, { axis: 'x' });
+        const greenLampMat = mmMat('lampGreen').clone();
+        const amberLampMat = mmMat('lampAmber').clone();
+        mmCyl(call, 0.035, 0.03, greenLampMat, -0.06, 1.47, 0, { axis: 'x' });
+        mmCyl(call, 0.035, 0.03, amberLampMat, -0.06, 1.35, 0, { axis: 'x' });
         mmLabel(call, String(i + 1), 0.22, 0.22, -0.06, 1.75, 0, { bg: '#111827', fg: '#facc15', ry: -Math.PI / 2 });
         // a big floor sign over the landing gate, facing the landing
         mmLabel(wsGroup, `FLOOR ${i + 1}  •  CAR ELEVATOR`, 1.6, 0.34, gx - 0.12, y + 2.55, WS_LIFT_GATE, { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
-        // the landing gate, folded open to one side of the doorway
+        // the landing gate: folds open on the floor where the lift is parked, slides shut when away
         const gate = mmGroup(wsGroup, gx + 0.1, y, WS_LIFT_GATE - 0.95);
-        for (let k = 0; k < 4; k++) mmBox(gate, 0.03, 1.9, 0.12, i === 0 ? 'steel' : yellow, 0, 0, k * 0.08);
-        mmBox(gate, 0.05, 0.05, 1.6, 'steel', 0, 1.95, 0.8);
+        const leaves = [];
+        for (let k = 0; k < 4; k++) leaves.push(mmBox(gate, 0.03, 1.9, 0.38, i === 0 ? 'steel' : yellow, 0, 0, k * 0.08));
+        mmBox(gate, 0.05, 0.05, 1.8, 'steel', 0, 1.95, 0.9);
+        wsLiftLandings.push({ floor: i + 1, gate, leaves, greenLampMat, amberLampMat });
       });
+      wsGroup.userData.liftLandings = wsLiftLandings;
       // The car elevator: four tall yellow masts, a diamond-plate platform with hazard edges,
       // a hydraulic ram under it, gates and the call box
       const L = WS_LIFT;
@@ -721,6 +762,7 @@ function buildWorkshop3D() {
       mmBox(callBox, 0.25, 0.35, 0.12, yellow, 0, 1.2, 0);
       mmCyl(callBox, 0.04, 0.03, 'lampGreen', 0, 1.45, 0.06, { axis: 'z' });
       mmCyl(callBox, 0.04, 0.03, 'lampRed', 0, 1.32, 0.06, { axis: 'z' });
+      wsUpdateLift(0);
 
       // Floor markings: yellow aisle lines, hatched no-go zones, the bays' outlines
       const line = (x, z, w, d, mat = yellow) => { const m = mmBox(wsGroup, w, 0.008, d, mat, x, WS_F1 + 0.004, z); m.receiveShadow = true; return m; };
@@ -1091,12 +1133,26 @@ function buildWorkshopHangar3D() {
       const crane = mmGroup(g, 0, H.craneY + 0.3, 0);
       mmBox(crane, 0.4, 0.55, H.d - 1.0, yellow, -0.4, 0, 0);
       mmBox(crane, 0.4, 0.55, H.d - 1.0, yellow, 0.4, 0, 0);
+      const hBeaconMat = mmMat('lampAmber').clone();
+      mmCyl(crane, 0.1, 0.16, hBeaconMat, 0.4, 0.34, 0);
       const trolley = mmGroup(crane, 0, -0.2, 0);
       mmBox(trolley, 1.2, 0.5, 0.8, mmMat('dark'), 0, 0, 0);
       const hook = mmGroup(trolley, 0, -0.1, 0);
       mmCyl(hook, 0.012, 3.0, 'steel', 0, -1.5, 0);
       mmBox(hook, 0.3, 0.3, 0.15, yellow, 0, -3.1, 0);
       mmLabel(crane, '20 T', 0.6, 0.3, 0.62, 0.3, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
+      crane.onBeforeRender = () => {
+        const busy = (typeof state !== 'undefined' && state.isBuilding)
+          || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning))
+          || (typeof makerJob !== 'undefined' && Boolean(makerJob));
+        const t = performance.now();
+        hBeaconMat.emissiveIntensity = busy ? (1.0 + 0.9 * Math.sin(t * 0.009)) : 0.05;
+        if (busy) {
+          crane.position.x = Math.sin(t * 0.00055) * (H.w * 0.25);
+          trolley.position.z = Math.sin(t * 0.00095) * (H.d * 0.22);
+          hook.position.y = -0.1 - (0.5 + 0.5 * Math.sin(t * 0.0014)) * 1.1;
+        }
+      };
       g.userData.crane = crane;
       g.userData.hook = hook;
       // Lights under the trusses, facing down
@@ -1411,6 +1467,22 @@ function wsUpdateLift(y) {
       wsLift.position.y = WS_F1 + y;
       const ram = wsGroup.userData.ram;
       if (ram) { ram.scale.y = Math.max(0.05, y + WS_F1); ram.position.y = (y + WS_F1) / 2 - 0.05; ram.visible = y > 0.05; }
+      const landings = wsGroup && wsGroup.userData && wsGroup.userData.liftLandings;
+      if (landings && landings.length) {
+        const curFloor = Math.abs(y) < 0.18 ? 1
+          : Math.abs(y - (WS_F2 - WS_F1)) < 0.18 ? 2
+          : Math.abs(y - (WS_F3 - WS_F1)) < 0.18 ? 3 : 0;
+        landings.forEach(l => {
+          const open = l.floor === curFloor;
+          if (l.leaves) {
+            l.leaves.forEach((leaf, idx) => {
+              leaf.position.z = open ? idx * 0.08 : 0.22 + idx * 0.42;
+            });
+          }
+          if (l.greenLampMat) l.greenLampMat.emissiveIntensity = open ? 1.8 : 0.08;
+          if (l.amberLampMat) l.amberLampMat.emissiveIntensity = open ? 0.08 : (curFloor === 0 ? 1.8 : 0.7);
+        });
+      }
     }
 
 // --- Hover names --------------------------------------------------------------------------------------

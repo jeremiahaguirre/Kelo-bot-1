@@ -924,6 +924,13 @@ function renderWorkshopBrain() {
             else if (act === 'rm') workshopCancelJob(id);
             return;
           }
+          const flBtn = e.target.closest('button[data-ws-floor]');
+          if (flBtn) {
+            const area = flBtn.getAttribute('data-ws-floor');
+            if (typeof shopVisitActive === 'function' && shopVisitActive() && typeof svGoArea === 'function') svGoArea(area);
+            else if (typeof shopVisitStart === 'function') shopVisitStart(area);
+            return;
+          }
           const moBtn = e.target.closest('button[data-mo-act]');
           if (moBtn) {
             const act = moBtn.getAttribute('data-mo-act'), id = moBtn.getAttribute('data-mo-id');
@@ -945,13 +952,26 @@ function renderWorkshopBrain() {
         });
       }
       const w = workshopState();
+      const inShop = typeof workshopTrip !== 'undefined' && workshopTrip.active;
+      const keloFloor = inShop ? (workshopTrip.floor || 1) : null;
+      const routeHint = inShop && state && state.moodTitle && /stairs|steps|elevator|lift/i.test(state.moodTitle)
+        ? ` · ${/stairs|steps/i.test(state.moodTitle) ? 'On stairs' : 'In lift'}` : '';
+      const floorHudHtml = `
+        <div class="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-2xs">
+          <span class="text-slate-300 font-semibold">${inShop ? `📍 Kelo: Floor ${keloFloor}${escapeHtml(routeHint)}` : '🏭 Workshop · Idle'}</span>
+          <div class="flex flex-wrap gap-1">
+            ${[['f1', 'F1'], ['f2', 'F2'], ['f3', 'F3'], ['wing', 'Wing'], ['hangar', 'Hangar']].map(([area, lbl]) =>
+              `<button type="button" data-ws-floor="${area}" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/70">${lbl}</button>`
+            ).join('')}
+          </div>
+        </div>`;
       const queuedByMachine = new Map();
       w.queue.forEach(q => {
         if (q.status === 'queued' || q.status === 'running') {
           queuedByMachine.set(q.machine, (queuedByMachine.get(q.machine) || 0) + (q.batchCount || 1));
         }
       });
-      const queueHtml = w.queue.length ? `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">Workshop Queue (${w.queue.reduce((s, q) => s + (q.batchCount || 1), 0)})</div>`
+      const queueHtml = floorHudHtml + (w.queue.length ? `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">Workshop Queue (${w.queue.reduce((s, q) => s + (q.batchCount || 1), 0)})</div>`
         + w.queue.map((q, idx) => {
           const def = WORKSHOP_MACHINES[q.machine];
           const label = def ? (def.short || def.name) : (typeof makerShopName === 'function' ? makerShopName(q.machine) : q.machine);
@@ -972,7 +992,7 @@ function renderWorkshopBrain() {
             ${!isRunning && idx < w.queue.length - 1 ? `<button type="button" data-wq-act="down" data-wq-id="${escapeHtml(q.id)}" class="ui-btn ui-btn-sm" title="Move down">↓</button>` : ''}
             ${!isRunning ? `<button type="button" data-wq-act="rm" data-wq-id="${escapeHtml(q.id)}" class="ui-btn ui-btn-sm ui-btn-quiet" title="Cancel">✕</button>` : ''}
           </div>`;
-        }).join('') : '';
+        }).join('') : '');
 
       const groups = [['🖨️ 3D printers', 'printer'], ['🧽 Post-processing', 'post'], ['🛠️ CNC', 'cnc'], ['🔌 Electronics (floor 2)', 'electronics'], ['🚗 Garage (floor 2)', 'garage'], ['🔥 Glass studio (floor 3)', 'glass'], ['🪵 Woodshop (floor 3)', 'wood']];
       const html = groups.map(([title, kind]) => {

@@ -510,6 +510,13 @@ function svCardHtml(t, pinned) {
         info.facts = facts;
       }
       if (info.facts) rows.push(`<dl class="sv-facts">${info.facts.map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl>`);
+      if (t.type === 'machine' && pinned && t.def) {
+        const k = e(t.def.key);
+        const acts = !info.known
+          ? `<button type="button" data-sv-act="learn" data-sv-key="${k}" class="sv-btn sv-btn-on">📘 Learn ${e(title)}</button>`
+          : `<button type="button" data-sv-act="run" data-sv-key="${k}" class="sv-btn sv-btn-on">⚙️ Send Kelo Here</button><button type="button" data-sv-act="queue" data-sv-key="${k}" class="sv-btn">➕ Queue Job</button>`;
+        rows.push(`<div class="flex flex-wrap gap-1.5 pt-2 mt-1 border-t border-slate-700/60">${acts}</div>`);
+      }
       return `
         <div class="sv-head">
           <div class="min-w-0"><div class="sv-title">${e(t.icon)} ${e(title)}</div>${model ? `<div class="sv-model">${e(model)}</div>` : ''}</div>
@@ -1113,6 +1120,24 @@ function svBuildDom() {
       host.addEventListener('click', ev => {
         // a tap on the small look-at card opens it in full
         if (!shopVisit.pinned && shopVisit.looked && ev.target.closest && ev.target.closest('#svCard')) return svPin(shopVisit.looked);
+        const svActBtn = ev.target.closest && ev.target.closest('button[data-sv-act]');
+        if (svActBtn && host.contains(svActBtn)) {
+          const act = svActBtn.getAttribute('data-sv-act'), key = svActBtn.getAttribute('data-sv-key');
+          const def = typeof WORKSHOP_MACHINES !== 'undefined' ? WORKSHOP_MACHINES[key] : null;
+          const nm = def ? (def.short || def.name) : key;
+          if (act === 'learn' && typeof doWhenFree === 'function' && typeof researchMachine === 'function') {
+            doWhenFree(() => researchMachine(key, 'Shop Visit'), { key: 'research-machine:' + key });
+            if (typeof showToast === 'function') showToast(`📘 Kelo-1 will learn ${nm} when free`);
+          } else if (act === 'run' && typeof doWhenFree === 'function' && typeof runMachineJob === 'function') {
+            doWhenFree(() => runMachineJob(key, {}, 'Shop Visit'), { key: 'ws-run:' + key });
+            if (typeof showToast === 'function') showToast(`⚙️ Kelo-1 will run ${nm} when free`);
+          } else if (act === 'queue' && typeof workshopQueueJob === 'function') {
+            workshopQueueJob(key, {});
+            if (typeof showToast === 'function') showToast(`➕ Queued ${nm}`);
+          }
+          svRenderCard();
+          return;
+        }
         const t = ev.target.closest && ev.target.closest('[data-sv], [data-sv-area], [data-sv-floor], [data-sv-chip], [data-sv-go]');
         if (!t || !host.contains(t)) return;
         const act = t.getAttribute('data-sv');

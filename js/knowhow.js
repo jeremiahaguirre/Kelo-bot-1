@@ -60,6 +60,10 @@ function fuelNeededBy(v) {
 function readyToOperate(name, v = null, { quiet = false } = {}) {
       const rule = knowHowRule(name);
       if (!rule) return true;
+      if (rule.key === 'scooter') {
+        if (!state.knowHow) state.knowHow = {};
+        if (!state.knowHow.scooter) state.knowHow.scooter = true;
+      }
       const plain = String(name).replace(/^(an?|the)\s+/i, '');
       if (!state.knowHow[rule.key]) {
         if (!quiet) {

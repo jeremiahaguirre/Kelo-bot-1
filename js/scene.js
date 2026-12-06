@@ -2383,7 +2383,7 @@ function findPath(from, to) {
 
 // Stuck watch: little progress toward the waypoint for a while means the path is planned again;
 // after that a sidestep; after that he stops as close as he got and lets the activity go
-const WALK_STUCK_SECS = 2.5, WALK_STUCK_PROGRESS = 0.3;
+const WALK_STUCK_SECS = 1.4, WALK_STUCK_PROGRESS = 0.3;
 const walkStuck = { key: '', wp: null, bestD: Infinity, secs: 0, fails: 0 };
 
 function walkGiveUp(why) {

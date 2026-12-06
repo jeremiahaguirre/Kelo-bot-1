@@ -1656,7 +1656,9 @@ window.addEventListener('DOMContentLoaded', () => {
       farmSimulate();
       farmInit3D();
       if (typeof keloEveryFrame === 'function') keloEveryFrame(now => { farmImplFrame(now); farmFieldsFrame(); farmVisibilityFrame(); });
-      setInterval(() => { try { farmSimulate(); farmStandTick(); farmIdeaTick(); renderFarmPanel(); if (Math.random() < 0.2) state.farm.fields.forEach(f => farmRefreshFieldLook(f, true)); } catch (e) { console.warn('farm tick', e); } }, 4000);
+      const farmTick = () => { try { farmSimulate(); farmStandTick(); farmIdeaTick(); renderFarmPanel(); if (Math.random() < 0.2) state.farm.fields.forEach(f => farmRefreshFieldLook(f, true)); } catch (e) { console.warn('farm tick', e); } };
+      if (typeof perfEvery === 'function') perfEvery(4000, farmTick);
+      else setInterval(farmTick, 4000);
       renderFarmPanel();
     } catch (e) { console.warn('farm init', e); }
   }, 700);

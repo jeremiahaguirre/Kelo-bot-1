@@ -951,9 +951,12 @@ function buildOuterLands3D() {
       });
       scene.add(outer);
       siteValleyLodTick();
-      setInterval(() => { try { siteValleyLodTick(); } catch (e) {} }, 250);
-      if (typeof keloEveryFrame === 'function') keloEveryFrame(() => { try { siteValleyBuildTick(); } catch (e) {} });
-      else setInterval(() => { try { siteValleyBuildTick(); } catch (e) {} }, 50);
+      const siteValleyLodSafeTick = () => { try { siteValleyLodTick(); } catch (e) {} };
+      if (typeof perfEvery === 'function') perfEvery(250, siteValleyLodSafeTick); else setInterval(siteValleyLodSafeTick, 250);
+      const siteValleyBuildSafeTick = () => { try { siteValleyBuildTick(); } catch (e) {} };
+      if (typeof keloEveryFrame === 'function') keloEveryFrame(siteValleyBuildSafeTick);
+      else if (typeof perfEvery === 'function') perfEvery(50, siteValleyBuildSafeTick);
+      else setInterval(siteValleyBuildSafeTick, 50);
       buildNorthPatch3D(outer.material);
       buildFarLands3D(outer.material);
 

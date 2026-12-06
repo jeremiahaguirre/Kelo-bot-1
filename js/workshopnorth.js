@@ -960,7 +960,10 @@ function buildWorkshopNorth3D() {
         });
       } else wnShowInsides(true);
       if (typeof keloEveryFrame === 'function') keloEveryFrame(now => { wnUpdateView(now); wnUpdateFade(); });
-      else setInterval(() => { wnUpdateView(performance.now()); wnUpdateFade(); }, 300);
+      else {
+        const wnViewTick = () => { wnUpdateView(performance.now()); wnUpdateFade(); };
+        if (typeof perfEvery === 'function') perfEvery(300, wnViewTick); else setInterval(wnViewTick, 300);
+      }
     }
 
 async function runwayScenicFlight() {

@@ -210,7 +210,7 @@ function buildForkliftCharger3D() {
       if (typeof machineMergeStatic === 'function') machineMergeStatic(g);
       scene.add(g);
       worldObstacles.push({ x: r.x - r.w / 4, z: r.z, r: 0.9, workshop: true }, { x: r.x + r.w / 4, z: r.z, r: 0.9, workshop: true }, { x: C.x, z: C.z, r: 0.4, workshop: true });
-      setInterval(forkliftChargeTick, 5000);
+      if (typeof perfEvery === 'function') perfEvery(5000, forkliftChargeTick); else setInterval(forkliftChargeTick, 5000);
     }
 
 function forkliftChargerShow(v) {

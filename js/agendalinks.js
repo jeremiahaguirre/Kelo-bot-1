@@ -174,7 +174,8 @@ if (typeof paintPlanTick === 'function') {
       if (t && r === true) { t.data.painted = true; agendaDone(t.id, `I painted it, start to finish, with real ${plan.medium} paint.`); }
       return r;
     };
-  setInterval(() => { if (state.paintPlan && !agendaGet('paint:' + (state.paintPlan.at || 0))) agendaTrackPainting(); }, 15000);
+  const paintPlanAgendaTick = () => { if (state.paintPlan && !agendaGet('paint:' + (state.paintPlan.at || 0))) agendaTrackPainting(); };
+  if (typeof perfEvery === 'function') perfEvery(15000, paintPlanAgendaTick); else setInterval(paintPlanAgendaTick, 15000);
 }
 
 // --- make: a whole-shop order waiting on supplies ------------------------------------------------------------

@@ -706,7 +706,8 @@ function quarryRegisterGoal() {
     }
 window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
       try { quarryState(); quarryRegisterGoal(); if (quarryState().stage >= 2) siteRefreshValley({ minX: SITE.quarry.minX - 10, maxX: SITE.quarry.maxX + 10, minZ: SITE.quarry.minZ - 10, maxZ: SITE.quarry.maxZ + 10 }); quarryBuild3D(); } catch (e) { console.warn('quarry', e); }
-      setInterval(() => { try { quarryShiftCheck(); } catch (e) {} }, 60000);
+      const quarryShiftTick = () => { try { quarryShiftCheck(); } catch (e) {} };
+      if (typeof perfEvery === 'function') perfEvery(60000, quarryShiftTick); else setInterval(quarryShiftTick, 60000);
     }, 1200));
 
 // For the AI and the Brain tab

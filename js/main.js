@@ -647,7 +647,7 @@ function showToast(msg) {
 window.addEventListener('DOMContentLoaded', () => {
   loadPersistentBrainState();
   // Keep his memory safe: save every 20 seconds and whenever the tab is hidden or closed
-  setInterval(savePersistentBrainState, 20000);
+  if (typeof perfEvery === 'function') perfEvery(20000, savePersistentBrainState); else setInterval(savePersistentBrainState, 20000);
   // Leaving or hiding the page saves straight away (other saves are gathered up, see agent.js)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePersistentBrainStateNow(); });
   window.addEventListener('pagehide', savePersistentBrainStateNow);
@@ -1076,7 +1076,7 @@ window.addEventListener('DOMContentLoaded', () => {
       switchToAIThinking();
     }
   };
-  setInterval(recheckKeys, 5 * 60 * 1000);
+  if (typeof perfEvery === 'function') perfEvery(5 * 60 * 1000, recheckKeys); else setInterval(recheckKeys, 5 * 60 * 1000);
   window.addEventListener('storage', (e) => { if (/^kelo1_(gemini|anthropic)_api_key$/.test(e.key || '')) recheckKeys(); });
   updateKeyStatus();
 

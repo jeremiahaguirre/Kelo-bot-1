@@ -650,7 +650,8 @@ function laShopActivity(id, weight = 1) {
 laOnReady(() => setTimeout(() => {
       // he wears what he chose in LA at home too
       try { if (state.la && state.la.wearing && Object.keys(state.la.wearing).length) laDressKelo(); } catch (e) {}
-      setInterval(() => { try { if ((state.la && state.la.wearing && Object.keys(state.la.wearing).length) || laDressed.group) laDressKelo(); } catch (e) {} }, 3000);
+      const laDressTick = () => { try { if ((state.la && state.la.wearing && Object.keys(state.la.wearing).length) || laDressed.group) laDressKelo(); } catch (e) {} };
+      if (typeof perfEvery === 'function') perfEvery(3000, laDressTick); else setInterval(laDressTick, 3000);
     }, 2000));
 
 // One warm light that goes into whichever room he is in (rooms are lit from their ceilings): always in

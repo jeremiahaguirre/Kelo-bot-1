@@ -1234,14 +1234,16 @@ window.addEventListener('DOMContentLoaded', () => {
     renderPlantsPanel();
     // Trucks that were carrying a load when he left still are (the clock kept running)
     plantReconcileLoads();
-    setInterval(() => {
+    const plantTick = () => {
       try {
         absorbPlantDeliveries();
         plantTimeTick();
         if (typeof refreshConcretePours === 'function') refreshConcretePours();
         renderPlantsPanel();
       } catch (e) { console.warn('plant tick', e); }
-    }, 5000);
+    };
+    if (typeof perfEvery === 'function') perfEvery(5000, plantTick);
+    else setInterval(plantTick, 5000);
   }, 600);
 });
 

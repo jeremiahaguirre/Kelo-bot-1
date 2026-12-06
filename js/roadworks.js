@@ -1170,7 +1170,8 @@ function roadworksSummaryForAI() {
       return `${t ? `${t.title}: step ${t.step + 1}/${rwStepList(t).length} ${rwStepName(t)}` : 'no road job open'}${typeof runwayFieldReady === 'function' && runwayFieldReady() && !agendaOpenTasks().some(x => x.kind === 'roadwork' && x.data.runway) ? '; the runway field is ready for a runway (shape action "runway" starts that job: research first, then the parts list)' : ''}; machines: ${gear.join(', ') || 'none'}; stock: ${stock.join(', ') || 'none'}`;
     }
 
-setInterval(() => { try { if (rwAbsorbSupplies()) savePersistentBrainState(); } catch (e) {} }, 10000);
+const rwAbsorbTick = () => { try { if (rwAbsorbSupplies()) savePersistentBrainState(); } catch (e) {} };
+if (typeof perfEvery === 'function') perfEvery(10000, rwAbsorbTick); else setInterval(rwAbsorbTick, 10000);
 
 // --- The runway (task 7b's RUNWAY_FIELD, added on another branch) ---------------------------------------
 // One long agenda task: the same crew work as a road, done a section at a time along the strip, then
@@ -1360,7 +1361,7 @@ if (typeof applyShapeDecision === 'function') {
       return rwOrigApplyShape2(shape);
     };
 }
-setInterval(() => {
+const rwRunwayWishTick = () => {
   try {
     if (!runwayFieldReady() || agendaOpenTasks().some(t => t.kind === 'roadwork' && t.data.runway)) return;
     // Once he has an airplane or has built a road properly, the empty field starts to call to him
@@ -1368,4 +1369,5 @@ setInterval(() => {
     const roads = (state.worldEdits || []).some(e => e.pro && !e.runway && e.surface === 'asphalt');
     if ((plane || roads) && Math.random() < 0.02) startRunwayJob(plane ? 'My airplane deserves a real runway.' : 'I know how to build a road properly now. A runway is the same craft, only bigger.');
   } catch (e) {}
-}, 60000);
+};
+if (typeof perfEvery === 'function') perfEvery(60000, rwRunwayWishTick); else setInterval(rwRunwayWishTick, 60000);

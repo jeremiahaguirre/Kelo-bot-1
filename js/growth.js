@@ -144,5 +144,6 @@ window.addEventListener('DOMContentLoaded', () => {
   });
   // ...and while he is watched (a closed or crashed tab may never send beforeunload, and then the whole
   // visit would count as time away). The 20-second autosave writes it.
-  setInterval(() => { state.life.lastSeenAt = Date.now(); }, 60000);
+  const markLastSeen = () => { state.life.lastSeenAt = Date.now(); };
+  if (typeof perfEvery === 'function') perfEvery(60000, markLastSeen); else setInterval(markLastSeen, 60000);
 });

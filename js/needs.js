@@ -298,7 +298,8 @@ function renderNeedsUI() {
 window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     lastNeedsTick = Date.now();
-    setInterval(() => { needsTick(); renderNeedsUI(); }, 10000);
+    const needsLoop = () => { needsTick(); renderNeedsUI(); };
+    if (typeof perfEvery === 'function') perfEvery(10000, needsLoop); else setInterval(needsLoop, 10000);
     renderNeedsUI();
   }, 0);
 });

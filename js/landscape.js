@@ -708,10 +708,12 @@ window.addEventListener('DOMContentLoaded', () => {
     if (state.worldEdits.some(e => e.type === 'hill')) state.worldEdits.filter(e => e.type === 'hill').forEach(hillTerrainRefresh);
     renderLandscapeList();
     // Plantings grow as his days pass
-    setInterval(() => {
+    const plantGrowthTick = () => {
       state.worldEdits.forEach(e => { if (e.type === 'plant' && editMeshes[e.id]) (typeof plantcareLook === 'function' ? plantcareLook(e, editMeshes[e.id]) : editMeshes[e.id].scale.setScalar(growthOf(e))); });
       renderLandscapeList();
       if (typeof renderSkillsList === 'function') renderSkillsList();
-    }, 5000);
+    };
+    if (typeof perfEvery === 'function') perfEvery(5000, plantGrowthTick);
+    else setInterval(plantGrowthTick, 5000);
   }, 300);
 });

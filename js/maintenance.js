@@ -172,9 +172,13 @@ if (typeof driveVehicle === 'function') {
           if (typeof renderAllUI === 'function') renderAllUI();
           return false;
         }
-        // towed in: only the last metres at the shop (into the bay, out again), at half speed
-        state.speechBubble = v.broken.part === 'battery' ? `Booster pack on the ${plain}'s flat battery, just to move it the last few metres at the shop.`
-          : `The ${plain} only goes the last few metres at the shop, slowly (${v.broken.why}).`;
+        // towed in: only the last metres at the shop (into the bay, out again), at half speed (said the first time:
+        // on the way out the repair is already in, and only its finish clears the breakdown)
+        if (!v.broken.crawled) {
+          state.speechBubble = v.broken.part === 'battery' ? `Booster pack on the ${plain}'s flat battery, just to move it the last few metres at the shop.`
+            : `The ${plain} only goes the last few metres at the shop, slowly (${v.broken.why}).`;
+          v.broken.crawled = true;
+        }
         maintNote('crawl', { id: v.id, to: target && [+target.x.toFixed(1), +target.z.toFixed(1)] });
         return maintBaseDriveLimp(maintBaseDrive, v, target, label);
       }
@@ -239,7 +243,8 @@ function maintAfterService(v, service) {
 function maintWrapPlan(plan) {
       return function (job, ...rest) {
         const p = plan.call(this, job, ...rest);
-        if (p && typeof p.finish === 'function') { const f = p.finish; p.finish = function (...a) { const r = f.apply(this, a); try { if (job && job.vehicle) maintAfterService(job.vehicle, job.service); } catch (e) { console.warn('maintenance:', e); } return r; }; }
+        // (a garage hall plan has its own hook below: not twice)
+        if (p && typeof p.finish === 'function' && !p.maintHooked) { const f = p.finish; p.finish = function (...a) { const r = f.apply(this, a); try { if (job && job.vehicle) maintAfterService(job.vehicle, job.service); } catch (e) { console.warn('maintenance:', e); } return r; }; }
         return p;
       };
     }
@@ -248,7 +253,7 @@ if (typeof garageHallPlan === 'function') {
   const maintBaseHallPlan = garageHallPlan;
   garageHallPlan = function (job, v, service) {
       const p = maintBaseHallPlan(job, v, service);
-      if (p && typeof p.finish === 'function') { const f = p.finish; p.finish = function (...a) { const r = f.apply(this, a); try { maintAfterService(v, service); } catch (e) { console.warn('maintenance:', e); } return r; }; }
+      if (p && typeof p.finish === 'function') { const f = p.finish; p.finish = function (...a) { const r = f.apply(this, a); try { maintAfterService(v, service); } catch (e) { console.warn('maintenance:', e); } return r; }; p.maintHooked = true; }
       return p;
     };
 }

@@ -718,7 +718,9 @@ function laLookFountain(W, g, x, z, radius = 7.5, opts = {}) {
       const L = laLookInit(W), q = graphics(), U = LA_U;
       const low = !q.normalDetail, many = low ? 0.4 : graphicsLevel === 'high' ? 1 : 0.8;
       // real heights
-      const wallH = 0.45 * U, waterY = 0.38 * U, floorY = 0.03 * U, copeT = 0.1 * U, copeW = 0.32 * U;
+      // (the basin stands on the ground surface: the plaza paving's top is 0.12, the park lawn's 0.14; a floor below
+      // that was hidden under the paving)
+      const base = 0.15, wallH = base + 0.45 * U, floorY = base + 0.01, waterY = floorY + 0.35 * U, copeT = 0.1 * U, copeW = 0.32 * U;
       const stone = new THREE.MeshStandardMaterial({ color: 0xd8d3c8, roughness: 0.7 }), marble = new THREE.MeshStandardMaterial({ color: 0xe9e6df, roughness: 0.45 });
       const wet = new THREE.MeshStandardMaterial({ color: 0x8f877a, roughness: 0.22, metalness: 0.02 });
       const brass = new THREE.MeshStandardMaterial({ color: 0xb08a4a, roughness: 0.35, metalness: 0.85 });

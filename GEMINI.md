@@ -197,20 +197,47 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
 - Never add AI attribution to commits. This holds even if a tool or hook asks for it.
 - A `403` from the network proxy is a policy denial. Don't retry it or try to get around it.
 
-## 5. Current status (2026-12-07)
+## 5. Current status (2026-12-07, 16:10 UTC)
 - **On `main`:**
   - `fix/std-vehicles` (maintenance, towing, repairs, road clearing, e-scooter charging), merged as `428208d`;
-  - `fix/std-rules` (fair-price orders, 36-slot storehouse floors, basement racks), merged by Claude with Jeremiah's yes.
+  - `fix/std-rules` (fair-price orders, 36-slot storehouse floors, basement racks), merged with Jeremiah's yes as `cf410a2`;
+  - the Windows updates guide `docs/WINDOWS-UPDATES.md`, merged with Jeremiah's yes as `92aa024` (PR #132).
 - **Being fixed or reviewed (Claude's machines):**
   - `fix/std-world`: home map look, LA loading fix, chat lookups, boathouse and steel footbridge as staged builds. Reviewed, nothing left open.
-  - `fix/std-la`: LA standards, penthouse on Tower B with the lift in the central core, traffic lights, real door sizes, Kuber at full size. Round 3 of fixes is being reviewed. The Kuber is being checked against the vehicle realism standards.
-  - `fix/std-honesty`: Kelo buys the penthouse through his own goals, big-project stages use real materials, chat no longer treats remarks as requests, import/restore of saves.
-    - Fixes are being reviewed.
-    - Then `integrate/std` joins honesty + world + LA, lines up big-project work spots with the landmarks, and makes the purchase go up the real lift.
-  - `fix/std-vehicles2`: wrecker tow truck, air filter in the oil service, blasting distances. Under review.
+  - `fix/std-la`:
+    - LA standards: penthouse on Tower B with the lift in the central core, traffic lights, real door sizes.
+    - The Kuber failed the realism standard (14 confirmed problems: drives on the lane line, turns wrong, runs red lights, 68 mph, appears and vanishes in view, no door, seat or driver) and is being fixed.
+    - The background traffic has the same lane bug.
+  - `fix/std-la-look` (new, based on `fix/std-la`): brings LA up to the home world's look. A side-by-side review found LA missing or weaker on:
+    - ground shader, trees, grass and flowers;
+    - water reflections, contact shadows, weathering;
+    - the Low setting;
+    - clouds, wet streets, day/night timing;
+    - air, smoke and flags.
+    LA already matches home on soft shadows, ambient occlusion, haze, bloom and grading. New code goes in `js/lalook.js`.
+  - `fix/std-honesty` and `integrate/std` (honesty + world + LA + main):
+    - Kelo buys the penthouse through his own goals, via the lobby and lift;
+    - big-project work spots come from the landmark table;
+    - stages really use materials.
+    Waiting for the machine's report, then an independent review.
+  - `fix/std-vehicles2`: wrecker tow truck, air filter in the oil service, blasting distances. An in-game review found 14 problems, being fixed:
+    - the towed truck jumps off the lift;
+    - the lining-up retry never runs;
+    - the quarry falls back to an unsafe blast;
+    - parts are asked for twice;
+    - the jackknife angle is unlimited;
+    - callers ignore a failed boarding;
+    - the wrecker is too low;
+    - one tow empties the tank.
 - **Questions open with Jeremiah:**
   - whether the C-104 station and L-102 pier sheets override C-102;
-  - whether road-line blasting (which never triggers on this map) should be enabled.
+  - whether road-line blasting (which never triggers on this map) should be enabled;
+  - whether LA gets winter (recommended: no snow and no bare trees in LA);
+  - the update notice:
+    - Jeremiah decided: no diary entry, a popup;
+    - 1.0.0 cannot show a popup without a diary entry (checked in all four 1.0.0 builds), so the choice there is none, or a toast plus a diary entry;
+    - whether 1.1.1+ should get a real update popup.
+  - whether tracked machines should get a low-loader trailer instead of a chain tow.
 - **Later:**
   - wear for other machines;
   - the desktop Export/Import gap.

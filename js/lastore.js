@@ -91,10 +91,10 @@ function laPhaseText(phase) {
 function renderLaStorePanel() {
       const box = document.getElementById('laStoreBody');
       if (!box) return;
-      // (the LA scripts load one after another; until latrip.js is in, the trip state isn't there yet:
-      // the panel says it is loading, or, if loading failed, says so and offers to try again)
-      if (typeof laState !== 'function') {
-        const failed = typeof laLoadError !== 'undefined' && laLoadError;
+      // (the LA scripts load one after another: until they are all in, the panel says it is loading, or,
+      // if one failed (whichever it was), says so and offers to try again, never the store over half an LA)
+      const failed = typeof laLoadError !== 'undefined' && laLoadError;
+      if (failed || typeof laState !== 'function') {
         box.innerHTML = failed
           ? `<div class="text-xs text-rose-300">Los Angeles didn't load (${escapeHtml(String(failed))}).</div><button type="button" class="ui-btn ui-btn-sm mt-2" data-la-retry>Try again</button>`
           : '<div class="text-xs text-slate-400">Loading Los Angeles…</div>';

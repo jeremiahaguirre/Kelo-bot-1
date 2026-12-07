@@ -44,7 +44,9 @@ const ensureLaLoaded = (() => {
   }
 
   function loadAll() {
-    if (laReady || (typeof renderLaStorePanel === 'function' && typeof laState === 'function')) {
+    // ready only when every file is in: all of them loaded here, or the last one (laclip.js) already there
+    // (the bundle, or a page that ships them), and nothing failed since
+    if (laReady || (!laLoadError && (loadedSrc.size === LA_FILES.length || typeof laClipOpen === 'function'))) {
       laReady = true;
       return Promise.resolve();
     }

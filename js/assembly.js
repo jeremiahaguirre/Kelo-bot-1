@@ -255,6 +255,12 @@ function workshopBayFor(p) {
       const ok = n => !fits || !fits.bays || (n === 1 ? fits.bays.build1 !== false : n === 2 ? fits.bays.build2 : fits.bays['build' + n] !== false && fits.northHangarDoor !== false);
       let n = 1;
       if (p.bom.vehicle !== 'plane') n = [2, 3, 4, 1].find(k => ok(k) && !taken(k)) || (ok(2) ? 2 : 1);
+      else {
+        // A plane takes bay 1 unless a finished plane is parked there or another build holds it: then the
+        // big hangar's bays 3 and 4 (never two aircraft in one bay); with none free it is built outdoors
+        n = [1, 3, 4].find(k => ok(k) && !taken(k) && !bayHasParkedAircraft(k, p)) || null;
+        if (!n) return null;
+      }
       let bay = null;
       try { bay = workshopAssemblyBay(n); } catch (e) { bay = null; }
       if (!bay || !Number.isFinite(bay.x) || !Number.isFinite(bay.z)) return null;
@@ -263,6 +269,46 @@ function workshopBayFor(p) {
       const over = Math.max(0, fp.length - (bay.d || fp.length)) / 2;
       return { x: bay.x, z: north ? bay.z + fp.centerX - over : bay.z - fp.centerX + over, rotY, floorY: Number.isFinite(bay.y) ? bay.y : null, bay: n, bayKey: bay.key, door: bay.door || null, outside: bay.outside || null,
         name: n <= 2 ? `build bay ${n} in his hangar` : `build bay ${n} in his big hangar`, inWorkshop: true };
+    }
+
+// Is an aircraft (not this project's own) parked inside build bay n?
+function bayHasParkedAircraft(n, p = null) {
+      let b = null;
+      try { b = workshopAssemblyBay(n); } catch (e) { b = null; }
+      if (!b || !Number.isFinite(b.x)) return false;
+      const hw = (b.w || 16) / 2, hd = (b.d || 10) / 2;
+      return (state.vehicles || []).some(v => {
+        if (p && p.vehicleId && v.id === p.vehicleId) return false;
+        const t = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
+        return t && t.mode === 'air' && Math.abs(v.x - b.x) < hw && Math.abs(v.z - b.z) < hd;
+      });
+    }
+
+// Old saves: an unfinished plane build that was put in bay 1 on top of his parked plane (or of another
+// unfinished plane build) moves to a free bay; the build's progress is kept
+function assemblyUnstackBays() {
+      const moved = [];
+      const open = p => p.bom && p.bom.vehicle === 'plane' && p.status !== 'finished' && p.status !== 'complete' && p.status !== 'abandoned';
+      const inBay1 = (state.buildProjects || []).filter(p => open(p) && p.site && p.site.inWorkshop && p.site.bay === 1);
+      inBay1.forEach((p, i) => {
+        // the newest build (first in the list) keeps bay 1 against another build; a parked plane always wins
+        const blocked = bayHasParkedAircraft(1, p) || i > 0;
+        if (!blocked) return;
+        const old = p.site;
+        p.site = null;
+        const s = workshopBayFor(p);
+        if (s && s.bay !== 1) { p.site = s; moved.push(p); }
+        else p.site = old;
+      });
+      if (moved.length) {
+        moved.forEach(p => {
+          state.diaryEntries.unshift({ time: 'In the hangar', location: 'his Workshop', mood: '✈️ Made room in the hangar',
+            vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+            text: `Dear Diary, my ${String(p.bom.name || 'plane').toLowerCase()} build was sitting in build bay 1 right on top of my other airplane. I moved the build to ${p.site.name}, everything I had done on it kept.` });
+        });
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      }
+      return moved;
     }
 
 function siteFor(p) {
@@ -1175,7 +1221,9 @@ function builtAirplane() {
 
 // Fly his own airplane: off the strip over the lake, a circuit, and back down
 async function flyBuiltAirplane(originLabel = 'Flying His Own Airplane') {
-      const plane = (state.buildProjects || []).find(x => x.bom && x.bom.vehicle === 'plane');
+      // (the finished one, if he has one and is building another)
+      const planes = (state.buildProjects || []).filter(x => x.bom && x.bom.vehicle === 'plane');
+      const plane = planes.find(x => x.status === 'finished' || x.status === 'complete') || planes[0];
       if (!plane) return 'no-plane';
       if (plane.status !== 'finished' && plane.status !== 'complete') { state.speechBubble = bomPercentBuilt(plane.bom) >= 100 ? "My airplane is built, but it doesn't fly until it has passed every inspection and test." : `My airplane is only ${bomPercentBuilt(plane.bom)}% built. It doesn't fly until it's finished and inspected.`; renderAllUI(); return 'not-built'; }
       if (!pilotTrained()) return learnToFly();
@@ -1979,7 +2027,8 @@ function parseBuildRequest(message) {
 
 function answerBuildRequest(ask, visitor) {
       if (ask.fly) {
-        const plane = state.buildProjects.find(p => p.bom.vehicle === 'plane');
+        const planes = state.buildProjects.filter(p => p.bom.vehicle === 'plane');
+        const plane = planes.find(p => p.status === 'finished' || p.status === 'complete') || planes[0];
         if (plane.status === 'gathering' || plane.status === 'testing') return sayToVisitor(bomPercentBuilt(plane.bom) >= 100 ? `Not yet, ${visitor}! My airplane is built, but it doesn't fly until it has passed its inspections.` : `Not yet, ${visitor}! My airplane is ${bomPercentBuilt(plane.bom)}% built, and it doesn't fly until it has passed its inspections.`, visitor);
         sayToVisitor(pilotTrained() ? `Okay ${visitor}! Preflight, then up over the lake.` : `I'd love to, ${visitor}, but I have to learn to fly first: ground school, then taxi practice.`, visitor);
         doWhenFree(() => flyBuiltAirplane(`Asked by ${visitor}`), { key: 'fly-plane' });
@@ -2073,6 +2122,7 @@ window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     if (!Array.isArray(state.buildProjects)) state.buildProjects = [];
     ensureBuildQueue();
+    try { assemblyUnstackBays(); } catch (e) { console.warn('assemblyUnstackBays', e); }
     state.buildProjects.forEach(p => { if (p.bom && p.status !== 'abandoned') { p.partial = null; placeAssemblyMesh(p); } });
     renderBuildProjectsList();
     renderBuildPlanner();

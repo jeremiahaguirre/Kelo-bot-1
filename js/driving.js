@@ -49,6 +49,10 @@ function drvSize(v, m) {
         const real = DRV_WIDTH_M[v.kind];
         const len = Math.max(1.2, Math.min(18, s.x || 3)), wid = real ? real * 1.6 : Math.max(1, Math.min(7, (s.z || 2) * 0.85));
         d = drvDims[v.id] = { v, kind: v.kind, len, wid, half: wid / 2, tracked: DRV_TRACKED.has(v.kind), turnR: Math.max(2.2, len * 0.62), cx: (box.min.x + box.max.x) / 2 - m.position.x };
+        // An articulated rig (its vehicle type has `articulated`, e.g. the low-loader, js/lowloader.js): planned
+        // at its whole length with its real turning circle and room for the trailer, and driven by drvArticStep
+        const at = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null, A = at && at.articulated;
+        if (A) Object.assign(d, { len: A.len, cx: A.cx, wid: A.planWidth, half: A.planWidth / 2, turnR: A.turnR, artic: A });
       }
       d.v = v;
       return d;
@@ -431,6 +435,7 @@ function drvMoversAhead(p, heading, me, back) {
 function drvStep(m, err, p, dist, dt) {
       const me = drvRiding();
       if (!me) { drvState.rev = false; return null; }
+      if (me.artic) return drvArticStep(m, err, p, dist, dt, me);
       const S = drvState, now = performance.now();
       // something moving in the lane ahead: wait (up to 8 s, then plan round it)
       const who = dist > 1 ? drvMoversAhead(p, m.heading, me, S.rev) : null;
@@ -470,6 +475,42 @@ function drvStep(m, err, p, dist, dt) {
         }
       }
       return { rev: !!(S.turning && S.rev), rateCap: Math.max(S.turning ? 0.7 : 0.1, m.speed) / me.turnR, creep: S.turning ? 0.9 : 0, hold: hold || (S.turning && drvLegBlocked(p, m.heading, me, S.rev, getOthers())) };
+    }
+// An articulated rig (a tractor and semi-trailer) is driven forward only: no turns on the spot and no back-and-
+// forth legs (reversing a semi-trailer folds it; its short straight reverses are scripted, js/lowloader.js).
+// It never turns tighter than its turning circle, so a big change of direction is a wide forward loop. A point
+// inside that circle, on the side it would turn toward, can't be reached by turning toward it: it swings the
+// other way first. Every step the tractor's front corners and the trailer's corners (A.corners) are checked:
+// it stops before any of them would touch ground it can't use or anything solid, and after 8 s held like that
+// it gives up and says so (walkGiveUp) rather than folding or clipping.
+function drvArticStep(m, err, p, dist, dt, me) {
+      const S = drvState, now = performance.now(), A = me.artic;
+      S.rev = false; S.turning = false; S.backoff = null;
+      const who = dist > 1 ? drvMoversAhead(p, m.heading, me, false) : null;
+      let hold = false;
+      if (who) {
+        if (!S.holdSince) { S.holdSince = now; drvNote('wait', { for: who }); }
+        hold = now - S.holdSince < 8000;
+        if (!hold && typeof currentPathKey !== 'undefined') currentPathKey = '';
+      } else S.holdSince = 0;
+      const R = me.turnR, reach = dist >= 2 * R * Math.abs(Math.sin(err)) - 0.5;
+      const steerErr = Math.abs(err) > 0.3 && !reach ? -Math.sign(err) * Math.PI / 2 : err;
+      if (!S.articNoted && Math.abs(steerErr - err) > 1e-9) { S.articNoted = true; drvNote('artic-swing-wide', { err: +err.toFixed(2), dist: +dist.toFixed(1) }); }
+      if (Math.abs(steerErr - err) < 1e-9) S.articNoted = false;
+      const clip = m.speed > 0.02 || !hold ? drvArticClipped(me, p, m.heading) : null;
+      if (clip) {
+        if (!S.clipSince) { S.clipSince = now; drvNote('artic-clip', { at: clip }); }
+        hold = true;
+        if (now - S.clipSince > 8000) { S.clipSince = 0; drvNote('artic-no-room'); if (typeof walkGiveUp === 'function') walkGiveUp('no-room-for-the-rig'); }
+      } else S.clipSince = 0;
+      return { rev: false, rateCap: m.speed / R, creep: Math.abs(steerErr) > 0.3 && dist > 1.5 ? 0.6 : 0, hold, steerErr };
+    }
+// The first of the rig's corners (the tractor's front, the trailer's sides and back) that is on ground it can't
+// use or inside something solid, as [x, z], or null
+function drvArticClipped(me, p, heading) {
+      const pts = typeof me.artic.corners === 'function' ? me.artic.corners(me.v, p, heading) : [];
+      for (const [x, z] of pts) if (drvSpotBlocked(x, z, me, 0.15)) return [+x.toFixed(1), +z.toFixed(1)];
+      return null;
     }
 // The leading end (front, or back when reversing) within half a metre of leaving clear ground
 function drvLegBlocked(p, heading, me, rev, others) {

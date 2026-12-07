@@ -36,11 +36,11 @@
     if (!ctx || ctx.state !== 'running') return null;
     if (wsfxNodes && wsfxNodes.ctx === ctx) return wsfxNodes;
 
-    let savedVol = 1.0;
-    try { const rawV = localStorage.getItem('kelo_world_vol'); if (rawV !== null) savedVol = Math.max(0, Math.min(1, parseFloat(rawV) || 0)); } catch {}
+    // (the World volume, the duck under Kelo's voice and the hidden-tab silence are on the shared output,
+    // js/pastimes.js keloAudioOut)
     const master = ctx.createGain();
-    master.gain.value = savedVol;
-    master.connect(ctx.destination);
+    master.gain.value = 1;
+    master.connect(keloAudioOut(ctx));
 
     const noiseBuf = wsfxCreateNoiseBuffer(ctx);
     noiseBufRef = noiseBuf;
@@ -193,15 +193,16 @@
     wsfxNodes = {
       ctx,
       master,
-      conveyor: { gain: convGain },
-      crusher: { gain: crushGain },
+      // (.gain of the looping buses is the GainNode's AudioParam; blast and splash keep the nodes, .gain.gain)
+      conveyor: { gain: convGain.gain },
+      crusher: { gain: crushGain.gain },
       blast: { osc: blastOsc, oscGain: blastOscGain, filter: blastFilter, nGain: blastNGain },
-      engine: { osc1: engOsc1, osc2: engOsc2, filter: engFilter, gain: engGain },
+      engine: { osc1: engOsc1, osc2: engOsc2, filter: engFilter, gain: engGain.gain },
       splash: { filter: splashFilter, gain: splashGain },
-      rain: { gain: rainGain, filter: rainFilter },
-      wind: { filter: windFilter, gain: windGain },
-      surf: { filter: surfFilter, gain: surfGain },
-      workshop: { filter: wsFilter, gain: wsGain, osc: wsOsc, oscGain: wsOscGain }
+      rain: { gain: rainGain.gain, filter: rainFilter },
+      wind: { filter: windFilter, gain: windGain.gain },
+      surf: { filter: surfFilter, gain: surfGain.gain },
+      workshop: { filter: wsFilter, gain: wsGain.gain, osc: wsOsc, oscGain: wsOscGain.gain }
     };
     return wsfxNodes;
   }
@@ -218,9 +219,9 @@
     wsfxNodes.surf.gain.setTargetAtTime(0, t, tc);
     wsfxNodes.workshop.gain.setTargetAtTime(0, t, tc);
     wsfxNodes.workshop.oscGain.setTargetAtTime(0, t, tc);
-    wsfxNodes.splash.gain.setTargetAtTime(0, t, tc);
-    wsfxNodes.blast.oscGain.setTargetAtTime(0, t, tc);
-    wsfxNodes.blast.nGain.setTargetAtTime(0, t, tc);
+    wsfxNodes.splash.gain.gain.setTargetAtTime(0, t, tc);
+    wsfxNodes.blast.oscGain.gain.setTargetAtTime(0, t, tc);
+    wsfxNodes.blast.nGain.gain.setTargetAtTime(0, t, tc);
   }
 
   function wsfxDistAtten(wx, wy, wz, refDist, maxDist) {
@@ -289,9 +290,9 @@
     if (!nodes) return;
     const t = nodes.ctx.currentTime;
 
-    // Duck gently while js/voice.js TTS is speaking
-    const speaking = typeof keloVoice !== 'undefined' && Boolean(keloVoice.speaking);
-    nodes.master.gain.setTargetAtTime(speaking ? 0.35 : 1.0, t, 0.08);
+    // The World volume and the duck while js/voice.js TTS is speaking (js/pastimes.js keloAudioApply: only
+    // when the level changed; it multiplies the duck by the player's volume)
+    keloAudioApply();
 
     // 1. AS/RS storehouse conveyor/lift hum while kiosk/conveyor is active
     const asrsActive = typeof storehouseLedMeshes !== 'undefined' &&
@@ -477,14 +478,6 @@
 
   let wsfxLastStepAt = 0;
   let noiseBufRef = null;
-
-  window.keloSetWorldVolume = function keloSetWorldVolume(v) {
-    const vol = Math.max(0, Math.min(1, Number(v) || 0));
-    try { localStorage.setItem('kelo_world_vol', String(vol)); } catch {}
-    if (wsfxNodes && wsfxNodes.master && wsfxNodes.ctx) {
-      wsfxNodes.master.gain.setTargetAtTime(vol, wsfxNodes.ctx.currentTime, 0.04);
-    }
-  };
 
   function wsfxUnlock() {
     if (typeof state !== 'undefined' && state.soundMuted) return;

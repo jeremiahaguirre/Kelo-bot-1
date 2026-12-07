@@ -629,7 +629,7 @@ function upgradeSound(kind, b) {
         gn.gain.setValueAtTime(0.0001, at);
         gn.gain.exponentialRampToValueAtTime(g, at + 0.01);
         gn.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-        o.connect(gn); gn.connect(ctx.destination);
+        o.connect(gn); gn.connect(keloAudioOut(ctx));
         o.start(at); o.stop(at + dur + 0.05);
       };
       try {
@@ -643,7 +643,7 @@ function upgradeSound(kind, b) {
           for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
           const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), gn = ctx.createGain();
           src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 0.8; gn.gain.value = vol * 0.9;
-          src.connect(f); f.connect(gn); gn.connect(ctx.destination);
+          src.connect(f); f.connect(gn); gn.connect(keloAudioOut(ctx));
           src.start(now);
         }
       } catch (e) {}
@@ -1092,7 +1092,7 @@ async function codeAnUpgrade(originLabel = 'Coding an Upgrade', given = null) {
         const lines = upgradeCodeLines(code);
         const show = lines.length > 6 ? [lines[0], lines[1], lines[2], '…', ...lines.slice(-2)] : lines;
         for (const line of show) {
-          state.speechBubble = `⌨️ ${line.slice(0, 90)}`;
+          state.speechBubble = `⌨️ ${clipSaid(line, 90)}`;
           renderAllUI();
           await new Promise(r => setTimeout(r, 1100));
         }
@@ -1109,7 +1109,7 @@ async function codeAnUpgrade(originLabel = 'Coding an Upgrade', given = null) {
           const need = upgradeMatsMissing(mats).map(m => plainItem(m.ask).toLowerCase());
           const asked = sent >= need.length ? 'so I asked at the Post Office' : sent ? 'so I asked at the Post Office for some of it, and I\'ll ask for the rest once my other requests are answered' : 'and I\'ll ask at the Post Office once my other requests are answered';
           upgradeDiary(originLabel, `⌨️ Coded: ${check2.code.name}`.slice(0, 80), `Dear Diary, I sat at NetNode and coded an upgrade for my world: ${check2.code.name}. ${check2.code.about || ''} Before I can build it I need ${need.join(', ')}, ${asked}. Here is my code: ${JSON.stringify(check2.code)}`);
-          state.speechBubble = `I coded ${check2.code.name}! To build it for real I need ${need.join(', ')}. ${sent >= need.length ? `I asked for ${need.length === 1 ? 'it' : 'them'}.` : sent ? 'I asked for some of it; the rest once my other requests are answered.' : "I'll ask once my other requests are answered."}`.slice(0, 380);
+          state.speechBubble = clipSaid(`I coded ${check2.code.name}! To build it for real I need ${need.join(', ')}. ${sent >= need.length ? `I asked for ${need.length === 1 ? 'it' : 'them'}.` : sent ? 'I asked for some of it; the rest once my other requests are answered.' : "I'll ask once my other requests are answered."}`, 380);
           showToast(sent ? `⌨️ Kelo-1 coded ${check2.code.name} and asked for its materials` : `⌨️ Kelo-1 coded ${check2.code.name}; its materials are still to be asked for`);
           savePersistentBrainState();
           renderAllUI();

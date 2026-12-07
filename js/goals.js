@@ -442,6 +442,13 @@ function goalAfterStep(g, task, label, r) {
 // --- Picking and ticking --------------------------------------------------------------------------------
 function goalsMaybePick() {
       const gs = goalsState();
+      if (state.isSleeping) return null;
+      // A dream he has saved for (a template marked dream, e.g. js/lapenthouse.js): once it can be done it is
+      // taken up at once, even with his other goals going (one more than the usual number open)
+      if (goalsOpen().length < GOALS_MAX_OPEN + 1 && !goalsOpen().some(g => GOAL_TEMPLATES[g.template] && GOAL_TEMPLATES[g.template].dream)) {
+        const dream = goalCandidates().find(c => GOAL_TEMPLATES[c.id] && GOAL_TEMPLATES[c.id].dream);
+        if (dream) return goalStart(dream.id, { params: dream.params, source: dream.source, sourceText: dream.sourceText, force: true });
+      }
       if (goalsOpen().length >= GOALS_MAX_OPEN) return null;
       if (gs.lastPickAt && Date.now() - gs.lastPickAt < GOAL_PICK_GAP_MS * (goalsOpen().length ? 1.5 : 1)) return null;
       if (state.isSleeping) return null;

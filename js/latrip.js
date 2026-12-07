@@ -355,7 +355,7 @@ function laRoomCamFrame(dt) {
       const want = g.localToWorld(laCamTmp.p.set(loc.x * 0.6, (r.camH || 15), loc.z + (r.camOut || 11)));
       const look = laCamTmp.t.set(k.x, k.y + 1.0, k.z);
       if (!laTrip.camCur) laTrip.camCur = { p: camera.position.clone(), t: controls.target.clone() };
-      const e = 1 - Math.exp(-4 * dt);
+      const e = r.camSnap ? 1 : 1 - Math.exp(-4 * dt);   // (a room that moves, like a lift cab, is followed without lag)
       laTrip.camCur.p.lerp(want, e);
       laTrip.camCur.t.lerp(look, e);
       camera.position.copy(laTrip.camCur.p);

@@ -665,12 +665,14 @@ function laInteriorLight(shop) {
         W.group.add(W.roomLight);
       }
       const L = W.roomLight;
-      if (!shop) { L.intensity = 0; return; }
+      // (a room that carries its own light, like a lift cab, needs none from here)
+      if (!shop || shop.ownLight) { L.intensity = 0; return; }
       const r = (W.roofs || []).find(x => x.group === (shop.g || shop.frame));
       const D = r && r.D ? r.D : 14, H = shop.H || (r && r.H) || 6;
-      const c = laShopToLocal(shop, 0, -D / 2);
-      L.position.set(c.x, Math.max(3.5, H - 1.2), c.z);
-      L.intensity = 90;
+      // in the middle of the room, or where the room says (shop.lightAt, its own frame: x, z and height y)
+      const at = shop.lightAt, c = laShopToLocal(shop, at ? at.x : 0, at ? at.z : -D / 2);
+      L.position.set(c.x, at && at.y !== undefined ? at.y : Math.max(3.5, H - 1.2), c.z);
+      L.intensity = shop.lightPower || 90;
     }
 LA_BUILDERS.push(function laRoomLight(W) { W.roomLight = new THREE.PointLight(0xfff1dc, 0, 46, 1.1); W.group.add(W.roomLight); });
 

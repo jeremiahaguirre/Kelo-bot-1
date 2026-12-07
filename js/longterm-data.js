@@ -87,6 +87,7 @@
       laGigs: 0,
       laFilms: [],
       laLoftUnlocked: false,
+      penthouseBoughtAt: 0,     // when he paid for the LA penthouse himself (js/lapenthouse.js); 0: never
       laExports: 0,
       surfTricks: 0,
       arcadeBest: 0,
@@ -118,7 +119,11 @@
     const d = defaultLongTerm();
     ['megaCompleted', 'megaProgress', 'townEra', 'masterworks', 'toolTier', 'storageTier', 'soilRichness', 'deepFinds',
       'vehicleTier', 'laGigs', 'laFilms', 'laLoftUnlocked', 'laExports', 'surfTricks', 'nightMarketTried', 'companionTricks',
-      'festivalsAttended', 'weatherForagedDay'].forEach(k => { lt[k] = d[k]; });
+      'festivalsAttended', 'weatherForagedDay'].forEach(k => {
+        // a penthouse he really paid for (a purchase on record) is his; only the old stub's flag is cleared
+        if (k === 'laLoftUnlocked' && Number(lt.penthouseBoughtAt) > 0) return;
+        lt[k] = d[k];
+      });
     lt.stubFree = LT_STUB_FREE;
     return lt;
   }

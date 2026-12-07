@@ -49,6 +49,7 @@ async function penthouseBuyInLa(W) {
         return false;
       }
       L.lt.laLoftUnlocked = true;
+      L.lt.penthouseBoughtAt = Date.now();
       L.api.saveLongTerm(L.lt, window.localStorage);
       state.moodTitle = `Bought the ${name}`;
       state.speechBubble = `It's mine. I saved for this ${name}, and I just paid $${price} for it.`;

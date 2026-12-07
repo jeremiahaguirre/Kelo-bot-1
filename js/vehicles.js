@@ -207,27 +207,34 @@ function vehicleFinish(root) {
       });
     }
 
+// What a vehicle mesh left in the scene itself, not under the mesh (its boat wake rings, its headlight pool on
+// the ground): taken out and disposed when the vehicle goes, however it goes (sold, or sunk in the Disposal Pit,
+// js/disposal.js, which takes the mesh away itself)
+function releaseVehicleSceneExtras(m) {
+      const rs = m && typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
+      if (!rs) return;
+      if (rs.wakeRings) {
+        rs.wakeRings.forEach(r => {
+          scene.remove(r.mesh);
+          if (r.mesh.material) r.mesh.material.dispose();
+          if (r.mesh.geometry && r.mesh.geometry !== _wakeRingGeo) r.mesh.geometry.dispose();
+        });
+        rs.wakeRings = null;
+      }
+      if (rs.headPool) {
+        scene.remove(rs.headPool);
+        rs.headPool.geometry.dispose();
+        rs.headPool.material.dispose();
+        rs.headPool = null;
+      }
+    }
+
 function renderVehicles3D() {
       if (!scene) return;
       Object.keys(vehicleMeshes).forEach(id => {
         if (!state.vehicles.some(v => v.id === id)) {
           const old = vehicleMeshes[id];
-          const rs = vehicleRideStates.get(old);
-          if (rs && rs.wakeRings) {
-            rs.wakeRings.forEach(r => {
-              scene.remove(r.mesh);
-              if (r.mesh.material) r.mesh.material.dispose();
-              if (r.mesh.geometry && r.mesh.geometry !== _wakeRingGeo) r.mesh.geometry.dispose();
-            });
-            rs.wakeRings = null;
-          }
-          // (the headlight pool on the ground is the scene's, not the mesh's: it goes with the vehicle)
-          if (rs && rs.headPool) {
-            scene.remove(rs.headPool);
-            rs.headPool.geometry.dispose();
-            rs.headPool.material.dispose();
-            rs.headPool = null;
-          }
+          releaseVehicleSceneExtras(old);
           // (the contact shadow and the headlight cone were made for this mesh alone)
           [old.userData.contactShadow, old.userData.headBeam].forEach(o => { if (o) { o.geometry.dispose(); o.material.dispose(); } });
           scene.remove(old);

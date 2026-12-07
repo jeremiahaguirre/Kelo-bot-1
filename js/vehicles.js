@@ -113,6 +113,9 @@ function overflowParkingSlot(slots, type, others) {
             if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(x, z, 1.5)) continue;
             if (typeof keloRoadAt === 'function' && (keloRoadAt(x, z) || {}).through) continue;
             if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, 1.5)) continue;
+            // (and clear of the Workshop's buildings: this runs on load before their walls exist as obstacles,
+            // and an overflow slot once put a second forklift through the hangar's east wall)
+            if (typeof workshopBuildingAt === 'function' && workshopBuildingAt(x, z, 2)) continue;
             if (!parkingSlotOccupied(x, z, type, others, baseRot)) return [x, z, baseRot];
           }
         }

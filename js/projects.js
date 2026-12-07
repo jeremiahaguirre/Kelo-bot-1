@@ -54,39 +54,52 @@ const BUILD_TOOLS = {
 // `work` is where he stands to build: on land, at the shore end of the pier and the boathouse. (The
 // landmarks themselves are placed by js/longterm-world.js; keep these in step if they move.)
 const MEGA_BUILDS = [
-  { id: 'lighthouse', title: 'Okanagan Island Lighthouse', wiki: 'Lighthouse', emoji: '🗼', work: { x: -21.5, z: 6.2 }, stages: [
-    { name: 'footing', materials: [{ ask: 'Bags of concrete mix', re: /concrete/i }, { ask: 'Lengths of rebar', re: /rebar/i }], tools: ['hammer'] },
-    { name: 'tower walls', materials: [{ ask: 'A pallet of concrete blocks', re: /concrete block|cinder block|\bcmu\b|blocks/i }, { ask: 'Bags of mortar mix', re: /mortar/i }], tools: ['hammer'] },
-    { name: 'gallery and lantern room', materials: [{ ask: 'Steel railing sections', re: /railing|steel/i }, { ask: 'Tempered glass panels', re: /glass/i }], tools: ['drill'] },
+  // (js/longterm-world.js: the rock and the tower, then the red band and the gallery, then the lantern room
+  // and its cap, then the beam)
+  { id: 'lighthouse', title: 'Okanagan Island Lighthouse', wiki: 'Lighthouse', emoji: '🗼', work: { x: -50, z: 3.2 }, stages: [
+    { name: 'rock plinth and tower', materials: [{ ask: 'Bags of concrete mix', re: /concrete/i }, { ask: 'A pallet of concrete blocks', re: /concrete block|cinder block|\bcmu\b|blocks/i }], tools: ['hammer'] },
+    { name: 'red band and gallery', materials: [{ ask: 'A can of red exterior masonry paint', re: /paint/i }, { ask: 'Steel railing sections', re: /railing|steel/i }], tools: ['drill'] },
+    { name: 'lantern room and cap', materials: [{ ask: 'Tempered glass panels', re: /glass/i }, { ask: 'A red steel lantern cap', re: /cap|roof/i }], tools: ['drill'] },
     { name: 'beacon', materials: [{ ask: 'A marine LED beacon light', re: /beacon|led light|lantern/i }, { ask: 'A small solar panel kit', re: /solar/i }], tools: ['drill'] }
   ] },
-  { id: 'observatory', title: 'Hilltop Solar Observatory', wiki: 'Observatory', emoji: '🔭', work: { x: -26, z: -30 }, stages: [
-    { name: 'footing', materials: [{ ask: 'Bags of concrete mix', re: /concrete/i }, { ask: 'Lengths of rebar', re: /rebar/i }], tools: ['hammer'] },
+  // (the concrete plinth, the drum, the dome, the door; the telescope pier is inside)
+  { id: 'observatory', title: 'Hilltop Solar Observatory', wiki: 'Observatory', emoji: '🔭', work: { x: -28, z: -26.5 }, stages: [
+    { name: 'concrete plinth', materials: [{ ask: 'Bags of concrete mix', re: /concrete/i }, { ask: 'Lengths of rebar', re: /rebar/i }], tools: ['hammer'] },
     { name: 'round walls', materials: [{ ask: 'Pressure-treated 2x6 studs', re: /2x6|stud|lumber|timber/i, lumber: true }, { ask: 'Sheets of plywood', re: /plywood|sheathing/i }], tools: ['saw', 'hammer'] },
-    { name: 'dome frame', materials: [{ ask: 'Steel tube lengths', re: /tube|tubing|steel/i }, { ask: 'A bag of hex bolts', re: /bolt/i }], tools: ['drill'] },
-    { name: 'dome skin', materials: [{ ask: 'Aluminium sheet panels', re: /alumin|sheet metal/i }, { ask: 'A box of rivets', re: /rivet/i }], tools: ['drill'] },
-    { name: 'telescope pier', materials: [{ ask: 'A cardboard pier form tube', re: /form|sonotube/i }, { ask: 'Bags of concrete mix', re: /concrete/i }], tools: ['saw'] }
+    { name: 'dome', materials: [{ ask: 'Steel tube lengths', re: /tube|tubing|steel/i }, { ask: 'Aluminium sheet panels', re: /alumin|sheet metal/i }], tools: ['drill'] },
+    { name: 'door', materials: [{ ask: 'A steel observatory door', re: /door/i }, { ask: 'A bag of hex bolts', re: /bolt/i }], tools: ['drill'] },
+    { name: 'telescope pier (inside)', materials: [{ ask: 'A cardboard pier form tube', re: /form|sonotube/i }, { ask: 'Bags of concrete mix', re: /concrete/i }], tools: ['saw'] }
   ] },
-  { id: 'ferry_pier', title: 'Okanagan Ferry Pier', wiki: 'Pier', emoji: '⛴️', work: { x: 10.5, z: 6.9 }, stages: [
-    { name: 'pilings', materials: [{ ask: 'Pressure-treated pilings', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
-    { name: 'beams', materials: [{ ask: 'Pressure-treated 2x10 beams', re: /2x10|beam|joist|lumber|timber/i, lumber: true }, { ask: 'A box of joist hangers', re: /hanger|bracket/i }], tools: ['saw', 'drill'] },
-    { name: 'decking', materials: [{ ask: 'Cedar decking boards', re: /deck|cedar|board|plank|lumber/i, lumber: true }, { ask: 'A box of deck screws', re: /screw/i }], tools: ['saw', 'drill'] },
-    { name: 'railings', materials: [{ ask: 'Cedar railing balusters', re: /rail|baluster|lumber|timber/i, lumber: true }, { ask: 'A box of deck screws', re: /screw/i }], tools: ['saw', 'drill'] },
-    { name: 'mooring cleats and ladder', materials: [{ ask: 'Galvanized mooring cleats', re: /cleat/i }, { ask: 'A swim ladder', re: /ladder/i }], tools: ['drill'] }
+  // (four pilings, one at a time, then the deck)
+  { id: 'ferry_pier', title: 'Okanagan Ferry Pier', wiki: 'Pier', emoji: '⛴️', work: { x: 10.5, z: 7.9 }, stages: [
+    { name: 'first piling', materials: [{ ask: 'A pressure-treated piling', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    { name: 'second piling', materials: [{ ask: 'A pressure-treated piling', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    { name: 'third piling', materials: [{ ask: 'A pressure-treated piling', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    { name: 'fourth piling', materials: [{ ask: 'A pressure-treated piling', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    { name: 'deck', materials: [{ ask: 'Cedar decking boards', re: /deck|cedar|board|plank|lumber/i, lumber: true }, { ask: 'A box of deck screws', re: /screw/i }], tools: ['saw', 'drill'] }
   ] },
-  { id: 'foothill_bridge', title: 'Foothill Scenic Footbridge', wiki: 'Footbridge', emoji: '🌉', work: { x: -8, z: -22.5 }, stages: [
-    { name: 'abutments', materials: [{ ask: 'Bags of concrete mix', re: /concrete/i }, { ask: 'Lengths of rebar', re: /rebar/i }], tools: ['hammer'] },
-    { name: 'arch beams', materials: [{ ask: 'Glulam arch beams', re: /glulam|beam|lumber|timber/i, lumber: true }, { ask: 'A bag of structural bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
-    { name: 'decking', materials: [{ ask: 'Cedar decking boards', re: /deck|cedar|board|plank|lumber/i, lumber: true }, { ask: 'A box of deck screws', re: /screw/i }], tools: ['saw', 'drill'] },
-    { name: 'railings', materials: [{ ask: 'Cedar railing balusters', re: /rail|baluster|lumber|timber/i, lumber: true }, { ask: 'A box of deck screws', re: /screw/i }], tools: ['saw', 'drill'] }
+  // (a steel footbridge: the east tower, the west tower, the span, the railings)
+  { id: 'foothill_bridge', title: 'Foothill Scenic Footbridge', wiki: 'Footbridge', emoji: '🌉', work: { x: -134, z: -111.8 }, stages: [
+    { name: 'east tower', materials: [{ ask: 'Steel columns and a stair', re: /column|stair|steel/i }, { ask: 'A bag of structural bolts', re: /bolt/i }], tools: ['drill'] },
+    { name: 'west tower', materials: [{ ask: 'Steel columns and a stair', re: /column|stair|steel/i }, { ask: 'A bag of structural bolts', re: /bolt/i }], tools: ['drill'] },
+    { name: 'span', materials: [{ ask: 'Steel edge girders', re: /girder|beam|steel/i }, { ask: 'Steel deck grating', re: /grating|deck/i }], tools: ['drill'] },
+    { name: 'railings', materials: [{ ask: 'Steel railing sections', re: /railing|steel/i }, { ask: 'A bag of structural bolts', re: /bolt/i }], tools: ['drill'] }
   ] },
-  { id: 'boathouse_restore', title: 'Old Boathouse Restoration', wiki: 'Boathouse', emoji: '🏚️', work: { x: 18, z: 6.6 }, stages: [
-    { name: 'new siding', materials: [{ ask: 'Cedar siding boards', re: /siding|cedar|board|plank|lumber/i, lumber: true }, { ask: 'A box of siding nails', re: /nail/i }], tools: ['saw', 'hammer'] },
-    { name: 'roof', materials: [{ ask: 'A bundle of asphalt roof shingles', re: /shingle|roofing/i }, { ask: 'A roll of roofing felt', re: /felt|underlay/i }], tools: ['hammer'] },
-    { name: 'doors', materials: [{ ask: 'Heavy barn door hinges', re: /hinge/i }, { ask: 'Cedar boards', re: /cedar|board|plank|lumber/i, lumber: true }], tools: ['saw', 'drill'] },
-    { name: 'paint', materials: [{ ask: 'A can of exterior wood paint', re: /paint|stain/i }, { ask: 'A paint brush', re: /brush|roller/i }], tools: [] }
+  // (the piles, the deck, the walls, the roof and both doors)
+  { id: 'boathouse_restore', title: 'Old Boathouse Restoration', wiki: 'Boathouse', emoji: '🏚️', work: { x: -61, z: -1.5 }, stages: [
+    { name: 'piles', materials: [{ ask: 'Pressure-treated pilings', re: /piling|post|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    { name: 'deck', materials: [{ ask: 'Cedar decking boards', re: /deck|cedar|board|plank|lumber/i, lumber: true }, { ask: 'A box of deck screws', re: /screw/i }], tools: ['saw', 'drill'] },
+    { name: 'walls', materials: [{ ask: 'Cedar siding boards', re: /siding|cedar|board|plank|lumber/i, lumber: true }, { ask: 'A box of siding nails', re: /nail/i }], tools: ['saw', 'hammer'] },
+    { name: 'roof and doors', materials: [{ ask: 'A bundle of asphalt roof shingles', re: /shingle|roofing/i }, { ask: 'Heavy barn door hinges', re: /hinge/i }], tools: ['hammer', 'drill'] }
   ] }
 ];
+// Where he stands to build: the world's own landmark table (js/longterm-world.js window.keloLandmarkSites,
+// its work spot outside each footprint, on dry ground), or the spot above when the world is not built yet
+function megaWorkSpot(g) {
+      const sites = typeof window !== 'undefined' && typeof window.keloLandmarkSites === 'function' ? window.keloLandmarkSites() : null;
+      const s = Array.isArray(sites) ? sites.find(x => x.id === g.id) : null;
+      return s && s.workSpot && Number.isFinite(s.workSpot.x) ? { x: s.workSpot.x, z: s.workSpot.z } : { x: g.work.x, z: g.work.z };
+    }
 // One project plan per stage, keyed 'mega_<id>_<stage>' (planFor finds them; the random picks and the
 // valley-builds list use BUILD_PLANS only, so he starts these on purpose: js/longterm-ui.js)
 const MEGA_BUILD_PLANS = MEGA_BUILDS.flatMap(b => b.stages.map((s, i) => ({
@@ -1029,7 +1042,8 @@ async function buildMegaStage(p, plan, originLabel) {
         if (p.status !== 'gathering') return 'interrupted';
         state.currentLocKey = 'custom';
         state.customPlaceName = `the ${g.title} site`;
-        state.targetPos = { x: g.work.x, z: g.work.z };
+        const work = megaWorkSpot(g);
+        state.targetPos = { x: work.x, z: work.z };
         state.moodEmoji = plan.emoji;
         state.moodTitle = `Heading out to build the ${g.title.toLowerCase()} ${g.stageName}`;
         state.speechBubble = `Stage ${g.stage} of ${g.steps}: the ${g.stageName}. Everything I asked for has arrived.`;
@@ -1037,7 +1051,7 @@ async function buildMegaStage(p, plan, originLabel) {
         await waitForArrival(120000);
         if (p.status !== 'gathering') return 'interrupted';
         const bp = state.botPos || {};
-        if (!(Math.hypot((Number(bp.x) || 0) - g.work.x, (Number(bp.z) || 0) - g.work.z) <= MEGA_AT_SITE)) {
+        if (!(Math.hypot((Number(bp.x) || 0) - work.x, (Number(bp.z) || 0) - work.z) <= MEGA_AT_SITE)) {
           state.speechBubble = `I couldn't get to the ${g.title} site, so nothing was built today.`;
           return 'interrupted';
         }

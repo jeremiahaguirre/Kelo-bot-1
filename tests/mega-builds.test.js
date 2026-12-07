@@ -59,7 +59,7 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
       assert.equal(r, true, `stage ${stage}`);
       assert.equal(lt(ctx).megaProgress.lighthouse, stage);
       assert.equal(state.projects[0].status, 'built');
-      const site = runInCtx(ctx, `MEGA_BUILDS.find(b => b.id === 'lighthouse').work`);
+      const site = runInCtx(ctx, `megaWorkSpot(MEGA_BUILDS.find(b => b.id === 'lighthouse'))`);
       assert.equal(state.botPos.x, site.x);
       assert.equal(state.botPos.z, site.z);
     }
@@ -93,12 +93,12 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
 
   it('a stage takes exactly what he asked for: not look-alikes, not his firewood', () => {
     const ctx = setup();
-    const key = 'mega_lighthouse_3';   // steel railing sections, tempered glass panels
-    runInCtx(ctx, `give(['A steel water bottle', 'A glass jar', 'A stack of firewood logs', 'unknown thing'])`);
+    const key = 'mega_lighthouse_2';   // red masonry paint, steel railing sections
+    runInCtx(ctx, `give(['A steel water bottle', 'A can of paint', 'A stack of firewood logs', 'unknown thing'])`);
     assert.deepEqual([...runInCtx(ctx, `allocateMaterials(planFor('${key}')).map(a => a.item)`)], [null, null]);
     // the parcels with the names he asked for (an article in front does not matter)
-    runInCtx(ctx, `give(['steel railing sections', 'Tempered glass panels'])`);
-    assert.deepEqual([...runInCtx(ctx, `allocateMaterials(planFor('${key}')).map(a => a.item)`)], ['steel railing sections', 'Tempered glass panels']);
+    runInCtx(ctx, `give(['a can of red exterior masonry paint', 'Steel railing sections'])`);
+    assert.deepEqual([...runInCtx(ctx, `allocateMaterials(planFor('${key}')).map(a => a.item)`)], ['a can of red exterior masonry paint', 'Steel railing sections']);
     // a lumber stage never takes firewood logs, even with a saw
     runInCtx(ctx, `state.toolInventory.push('A hand saw')`);
     assert.equal(runInCtx(ctx, `allocateMaterials(planFor('mega_ferry_pier_1')).some(a => a.item || a.fromLogs)`), false);
@@ -119,11 +119,11 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     const ctx = setup();
     runInCtx(ctx, `state.projects.unshift({ id: 'm1', key: 'mega_lighthouse_1', status: 'gathering', startedAt: 1 }); giveStage('mega_lighthouse_1');
       const arrive = waitForArrival;
-      waitForArrival = async () => { await arrive(); state.belongings = state.belongings.filter(b => !/rebar/i.test(b.name)); return true; };`);
+      waitForArrival = async () => { await arrive(); state.belongings = state.belongings.filter(b => !/blocks/i.test(b.name)); return true; };`);
     assert.equal(await runInCtx(ctx, `buildProject('m1')`), 'interrupted');
     assert.equal(lt(ctx).megaProgress.lighthouse, undefined);
     assert.equal(runInCtx(ctx, `state.belongings.length`), 1);   // (the concrete mix is still his)
-    assert.match(runInCtx(ctx, `state.speechBubble`), /rebar/);
+    assert.match(runInCtx(ctx, `state.speechBubble`), /concrete blocks/);
   });
 
   it('a stage left open that can no longer be built in order is closed, so the right one can be planned', () => {

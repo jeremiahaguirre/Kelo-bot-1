@@ -3,52 +3,6 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { createGameContext, loadScript, runInCtx } = require('./harness');
 
-// LA traffic obeys the crossing signals (js/latraffic.js reads W.signalNsGo from js/lacity.js laBuildSignals)
-describe('LA traffic: red lights', () => {
-  const setup = () => {
-    const ctx = createGameContext([]);
-    runInCtx(ctx, `
-      var LA_ROAD_HALF = 11.6, LA_ORIGIN = { x: 12000, z: 0 }, LA_BUILDERS = [];
-      var indoorTrip = { pos: null };
-    `);
-    loadScript(ctx, 'js/latraffic.js');
-    // one crossing at the origin; a car 12 units south of it heading north (-z), one heading east
-    runInCtx(ctx, `
-      var mk = (x, z) => ({ m: { position: { x, y: 0, z } }, len: 6.1, v: 0 });
-      var carN = mk(0, 18), carE = mk(-18, 0);
-      var W = { traffic: { cars: [carN, carE], crossings: [{ x: 0, z: 0 }] }, crowd: { people: [] } };
-    `);
-    return ctx;
-  };
-  it('a car waits at red and goes on green, by its direction of travel', () => {
-    const ctx = setup();
-    runInCtx(ctx, `W.signalNsGo = false;`);
-    assert.equal(runInCtx(ctx, `laTrafficBlocked(W, carN, carN.m.position, { x: 0, z: -1 })`), 'light');
-    assert.equal(runInCtx(ctx, `laTrafficBlocked(W, carE, carE.m.position, { x: 1, z: 0 })`), null);
-    runInCtx(ctx, `W.signalNsGo = true;`);
-    assert.equal(runInCtx(ctx, `laTrafficBlocked(W, carN, carN.m.position, { x: 0, z: -1 })`), null);
-    assert.equal(runInCtx(ctx, `laTrafficBlocked(W, carE, carE.m.position, { x: 1, z: 0 })`), 'light');
-  });
-  it('a car too close to stop when the light changes goes on through (amber)', () => {
-    const ctx = setup();
-    // 1 unit short of the line at 9 units/s needs about 1.27 to stop
-    runInCtx(ctx, `W.signalNsGo = false; carN.m.position.z = 11.6 + 0.5 + 3.05 + 1.0; carN.v = 9;`);
-    assert.equal(runInCtx(ctx, `laTrafficBlocked(W, carN, carN.m.position, { x: 0, z: -1 })`), null);
-    runInCtx(ctx, `carN.v = 2;`);
-    assert.equal(runInCtx(ctx, `laTrafficBlocked(W, carN, carN.m.position, { x: 0, z: -1 })`), 'light');
-  });
-  it('a car already inside the crossing clears it when the light changes', () => {
-    const ctx = setup();
-    runInCtx(ctx, `W.signalNsGo = false; carN.m.position.z = 2;`);
-    assert.equal(runInCtx(ctx, `laTrafficBlocked(W, carN, carN.m.position, { x: 0, z: -1 })`), null);
-  });
-  it('still stops for a person in the lane, whatever the light', () => {
-    const ctx = setup();
-    runInCtx(ctx, `W.signalNsGo = true; indoorTrip.pos = { x: 12000, y: 0, z: 13 };`);
-    assert.equal(runInCtx(ctx, `laTrafficBlocked(W, carN, carN.m.position, { x: 0, z: -1 })`), 'person');
-  });
-});
-
 describe('wallet: v1 backfill never pays twice', () => {
   it('a full ledger (oldest credits dropped) backfills nothing', () => {
     const ctx = createGameContext(['js/sitedata.js', 'js/agent.js']);
@@ -87,14 +41,15 @@ describe('LA Kubers: routes and driving', () => {
     `);
     loadScript(ctx, 'js/latrain.js');
     loadScript(ctx, 'js/lalife.js');
+    loadScript(ctx, 'js/latraffic.js');
     // LA's streets as built (js/lacity.js): three each way, crossings where they meet
     runInCtx(ctx, `
       var hs = [{ z: -146, a: -272.5, b: 416 }, { z: 41.2, a: -272.5, b: 257.9 }, { z: 190.9, a: -272.5, b: 257.9 }];
       var vs = [{ x: -156, a: -146, b: 310.8 }, { x: 95.7, a: -185.5, b: 310.8 }, { x: 257.9, a: -185.5, b: 310.8 }];
       var crossings = []; hs.forEach(h => vs.forEach(v => crossings.push({ x: v.x, z: h.z })));
-      var W = { streets: { hs, vs, crossings }, traffic: { cars: [], crossings }, crowd: { people: [] } };
+      var W = { streets: { hs, vs, crossings }, traffic: { cars: [], crossings, others: [] }, crowd: { people: [] } };
       var car = { position: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, rotation: { y: 0 },
-        userData: { kuber: { steer: [], wheels: [], brakeMat: {} } } };
+        userData: { kuber: { steer: [], wheels: [], brakeMat: {}, sigL: [], sigR: [] } } };
     `);
     return ctx;
   };
@@ -117,7 +72,7 @@ describe('LA Kubers: routes and driving', () => {
     const ctx = setup();
     const r = runInCtx(ctx, `(() => {
       const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: -100 });
-      const R = laKuberLane(W, laKuberRoute(W, P, E), true, true), path = R.path, o = {};
+      const R = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), path = R.path, o = {};
       let maxTurn = 0, prev = null, laneOk = true;
       for (let s = 32; s < path.len - 32; s += 0.5) {
         const p = laPathAt(path, s, o);
@@ -147,13 +102,13 @@ describe('LA Kubers: routes and driving', () => {
       const r = runInCtx(ctx, `(() => {
         // east along Beachfront Boulevard through the Studio Way crossing (x 95.7)
         const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
-        const route = laKuberLane(W, laKuberRoute(W, P, E), true, true), d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, pos: { x: 0, z: 0 }, light: { on: false } };
-        W.signalNsGo = true;   // red for east-west
+        const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+        W.signalNs = 'green'; W.signalEw = 'red';
         let maxV = 0, maxA = 0, maxB = 0;
-        const go = (t) => { for (let k = 0; k < t / ${step} && !d.done; k++) { const v0 = d.v; laKuberDrive(W, d, ${step}); maxV = Math.max(maxV, d.v); maxA = Math.max(maxA, (d.v - v0) / ${step}); maxB = Math.max(maxB, (v0 - d.v) / ${step}); } };
+        const go = (t) => { for (let k = 0; k < t / ${step} && !d.done; k++) { const v0 = d.v; laDrive(W, d, ${step}); maxV = Math.max(maxV, d.v); maxA = Math.max(maxA, (d.v - v0) / ${step}); maxB = Math.max(maxB, (v0 - d.v) / ${step}); } };
         go(40);
         const stopFront = d.s + LA_KUBER.len / 2, line = route.cross[0].s, vStopped = d.v;
-        W.signalNsGo = false;
+        W.signalNs = 'red'; W.signalEw = 'green';
         go(60);
         const o = laPathAt(route.path, d.s, {});
         return { vStopped, gap: line - stopFront, maxV, maxA, maxB, done: d.done, endOff: Math.abs(o.z - 41.2) };
@@ -166,20 +121,20 @@ describe('LA Kubers: routes and driving', () => {
       assert.ok(Math.abs(r.endOff - 9.67) < 0.05, 'pulled over 0.3 m from the kerb');
     }
   });
-  it('a light turning red: stops if it can at up to 4 m/s², otherwise goes on through (as on amber)', () => {
+  it('a light turning amber: stops if it can at up to 4 m/s², otherwise goes on through', () => {
     const ctx = setup();
     const r = runInCtx(ctx, `(() => {
       const P = laKuberStreetSpot(W, { x: -250, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
-      const route = laKuberLane(W, laKuberRoute(W, P, E), true, true), cx = route.cross.find(c => c.c.x === 95.7);
+      const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), cx = route.cross.find(c => c.c.x === 95.7);
       const run = (redAt) => {
-        const d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, pos: { x: 0, z: 0 }, light: { on: false } };
-        route.cross.forEach(c => { c.passed = false; c.committed = false; c.wasRed = false; });
-        W.signalNsGo = false;   // green east-west
+        const d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+        route.cross.forEach(c => { c.passed = false; c.committed = false; c.decided = false; });
+        W.signalNs = 'red'; W.signalEw = 'green';
         let maxB = 0, stoppedAt = null;
         for (let k = 0; k < 60 * 60 && !d.done; k++) {
           const line = cx.s - 1.0 - (d.s + LA_KUBER.len / 2);
-          if (W.signalNsGo === false && line < redAt && line > 0) W.signalNsGo = true;
-          const v0 = d.v; laKuberDrive(W, d, 1 / 60); maxB = Math.max(maxB, (v0 - d.v) * 60);
+          if (W.signalEw === 'green' && line < redAt && line > 0) W.signalEw = 'amber';
+          const v0 = d.v; laDrive(W, d, 1 / 60); maxB = Math.max(maxB, (v0 - d.v) * 60);
           if (d.v === 0 && stoppedAt === null && line < 5 && line > -1) stoppedAt = line;
           if (stoppedAt !== null) break;
         }
@@ -196,14 +151,14 @@ describe('LA Kubers: routes and driving', () => {
     const ctx = setup();
     const r = runInCtx(ctx, `(() => {
       const P = laKuberStreetSpot(W, { x: -250, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
-      const route = laKuberLane(W, laKuberRoute(W, P, E), true, true);
-      const d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, pos: { x: 0, z: 0 }, light: { on: false } };
-      W.signalNsGo = false;
-      while (d.v < 20.7) laKuberDrive(W, d, 1 / 60);
+      const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER);
+      const d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+      W.signalNs = 'red'; W.signalEw = 'green';
+      while (d.v < 20.7) laDrive(W, d, 1 / 60);
       const o = laPathAt(route.path, d.s + LA_KUBER.len / 2 + 6, {});
       W.crowd.people.push({ root: { position: { x: o.x, z: o.z }, visible: true } });
       let maxB = 0, why = '', minV = d.v;
-      for (let k = 0; k < 60; k++) { const v0 = d.v; laKuberDrive(W, d, 1 / 60); maxB = Math.max(maxB, (v0 - d.v) * 60); minV = Math.min(minV, d.v); why = why || d.why; }
+      for (let k = 0; k < 60; k++) { const v0 = d.v; laDrive(W, d, 1 / 60); maxB = Math.max(maxB, (v0 - d.v) * 60); minV = Math.min(minV, d.v); why = why || d.why; }
       W.crowd.people.length = 0;
       return { maxB, minV, why };
     })()`);
@@ -215,19 +170,50 @@ describe('LA Kubers: routes and driving', () => {
     const ctx = setup();
     const r = runInCtx(ctx, `(() => {
       const P = laKuberStreetSpot(W, { x: -250, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
-      const route = laKuberLane(W, laKuberRoute(W, P, E), true, true);
-      const d = { car, route, s: 60, v: 20.8, done: false, len: LA_KUBER.len, pos: { x: 0, z: 0 }, light: { on: false } };
-      W.signalNsGo = false;
+      const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER);
+      const d = { car, route, s: 60, v: 20.8, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+      W.signalNs = 'red'; W.signalEw = 'green';
       const o = laPathAt(route.path, 60 + 20, {});
-      const other = { m: { position: { x: o.x, z: o.z }, rotation: { y: 0 } }, len: 6.1 };
+      const other = { car: { rotation: { y: 0 } }, pos: { x: o.x, z: o.z }, len: 7.68 };
       W.traffic.cars.push(other);
-      laKuberDrive(W, d, 1 / 60); const same = d.why;
-      d.s = 60; d.v = 20.8; other.m.rotation.y = Math.PI / 2;   // heading north, across its lane
-      laKuberDrive(W, d, 1 / 60); const across = d.why;
+      laDrive(W, d, 1 / 60); const same = d.why;
+      d.s = 60; d.v = 20.8; other.car.rotation.y = Math.PI / 2;   // heading north, across its lane
+      laDrive(W, d, 1 / 60); const across = d.why;
       W.traffic.cars.length = 0;
       return { same, across };
     })()`);
     assert.equal(r.same, 'car ahead');
     assert.notEqual(r.across, 'car ahead');
+  });
+  it('background traffic: round and round its loop, stopping at the line on red every time', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      // a loop round the block between Beachfront Boulevard, Station Street, Ocean Avenue and Studio Way
+      const P = [{ x: 95.7, z: 41.2 }, { x: 257.9, z: 41.2 }, { x: 257.9, z: 190.9 }, { x: 95.7, z: 190.9 }], mid = { x: 176.8, z: 41.2 };
+      const route = laDriveLane(W, [mid, P[1], P[2], P[3], P[0], P[1], P[2], P[3], P[0], mid], false, false);
+      route.lapLen = route.path.len / 2;
+      const d = { car, rig: car.userData.kuber, spec: LA_DRIVE, len: 7.68, route, s: 0, v: 0, pos: { x: 0, z: 0 }, light: { on: false } };
+      W.signalNs = 'red'; W.signalEw = 'red';
+      let laps = 0, prevS = 0, stops = [], maxV = 0, lefts = 0, rights = 0, sig = '';
+      for (let k = 0; k < 60 * 400 && laps < 2; k++) {
+        laDrive(W, d, 1 / 60);
+        if (d.s < prevS) laps++;
+        prevS = d.s; maxV = Math.max(maxV, d.v);
+        if (d.signal !== sig) { if (d.signal === 'left') lefts++; if (d.signal === 'right') rights++; sig = d.signal; }
+        if (d.v === 0 && d.light.on && d.light.hold) {
+          stops.push(+d.light.line.toFixed(3));
+          // the light turns green; it goes on
+          W.signalNs = 'green'; W.signalEw = 'green';
+          for (let j = 0; j < 60 * 3; j++) laDrive(W, d, 1 / 60);
+          W.signalNs = 'red'; W.signalEw = 'red';
+        }
+      }
+      return { laps, stops, maxV, lefts, rights };
+    })()`);
+    assert.equal(r.laps, 2);
+    assert.equal(r.stops.length, 8, 'four crossings a lap, twice');
+    assert.ok(r.stops.every(x => Math.abs(x) < 0.05), JSON.stringify(r.stops));
+    assert.ok(r.maxV <= 20.8 + 1e-6);
+    assert.ok(r.rights >= 8 && r.lefts === 0, 'four right turns a lap, indicated');
   });
 });

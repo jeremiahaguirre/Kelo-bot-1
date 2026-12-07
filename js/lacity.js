@@ -766,37 +766,47 @@ function laBuildSignals(W) {
       const greenNS = new THREE.MeshStandardMaterial({ color: 0x003000, emissive: 0x22ff66, emissiveIntensity: 1.6 });
       const redEW = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2a2a, emissiveIntensity: 1.6 });
       const greenEW = new THREE.MeshStandardMaterial({ color: 0x003000, emissive: 0x22ff66, emissiveIntensity: 0.05 });
+      const amberNS = new THREE.MeshStandardMaterial({ color: 0x402800, emissive: 0xffa500, emissiveIntensity: 0.05 });
+      const amberEW = new THREE.MeshStandardMaterial({ color: 0x402800, emissive: 0xffa500, emissiveIntensity: 0.05 });
       const lampGeoR = new THREE.SphereGeometry(0.11, 8, 6).translate(-0.2, 4.8, 3.4);
+      const lampGeoA = new THREE.SphereGeometry(0.11, 8, 6).translate(-0.2, 4.5, 3.4);
       const lampGeoG = new THREE.SphereGeometry(0.11, 8, 6).translate(-0.2, 4.2, 3.4);
       const half = n / 2;
       const lampR_NS = new THREE.InstancedMesh(lampGeoR, redNS, half);
       const lampG_NS = new THREE.InstancedMesh(lampGeoG, greenNS, half);
       const lampR_EW = new THREE.InstancedMesh(lampGeoR, redEW, half);
       const lampG_EW = new THREE.InstancedMesh(lampGeoG, greenEW, half);
+      const lampA_NS = new THREE.InstancedMesh(lampGeoA, amberNS, half);
+      const lampA_EW = new THREE.InstancedMesh(lampGeoA, amberEW, half);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(LA_U, LA_U, LA_U), up = new THREE.Vector3(0, 1, 0);
       let i = 0, iNS = 0, iEW = 0;
       cs.forEach(c => [[-1, -1, 0], [1, -1, -Math.PI / 2], [1, 1, Math.PI], [-1, 1, Math.PI / 2]].forEach(([sx, sz, r], k) => {
         q.setFromAxisAngle(up, r);
         m4.compose(v.set(c.x + sx * H, LA_CURB, c.z + sz * H), q, sc);
         pole.setMatrixAt(i, m4); arm.setMatrixAt(i, m4); head.setMatrixAt(i, m4);
-        if (k % 2 === 0) { lampR_NS.setMatrixAt(iNS, m4); lampG_NS.setMatrixAt(iNS, m4); iNS++; }
-        else { lampR_EW.setMatrixAt(iEW, m4); lampG_EW.setMatrixAt(iEW, m4); iEW++; }
+        if (k % 2 === 0) { lampR_NS.setMatrixAt(iNS, m4); lampA_NS.setMatrixAt(iNS, m4); lampG_NS.setMatrixAt(iNS, m4); iNS++; }
+        else { lampR_EW.setMatrixAt(iEW, m4); lampA_EW.setMatrixAt(iEW, m4); lampG_EW.setMatrixAt(iEW, m4); iEW++; }
         i++;
       }));
       [pole, arm, head].forEach(m => { m.castShadow = true; W.group.add(m); });
-      [lampR_NS, lampG_NS, lampR_EW, lampG_EW].forEach(m => { m.castShadow = false; W.group.add(m); });
-      let lastPhase = -1;
-      W.signalNsGo = true;                 // read by the traffic (js/latraffic.js): N-S green, E-W red
+      [lampR_NS, lampA_NS, lampG_NS, lampR_EW, lampA_EW, lampG_EW].forEach(m => { m.castShadow = false; W.group.add(m); });
+      // The cycle: each way 12 s green, 3 s amber (about the 3 s used for 50 km/h streets), then 1 s with both
+      // red before the other way goes. W.signalNs / W.signalEw: 'green' | 'amber' | 'red', read by the drivers
+      // (js/latraffic.js laSignalAt)
+      const G = 12, A = 3, R = 1, cycle = 2 * (G + A + R);
+      const lamp = (m, on) => { m.emissiveIntensity = on ? 1.6 : 0.05; };
+      let lastNs = '', lastEw = '';
+      W.signalNs = 'green'; W.signalEw = 'red';
       W.ticks.push(t => {
-        const phase = Math.floor(t / 7) % 2;
-        if (phase === lastPhase) return;
-        lastPhase = phase;
-        const nsGo = phase === 0;
-        W.signalNsGo = nsGo;
-        greenNS.emissiveIntensity = nsGo ? 1.6 : 0.05;
-        redNS.emissiveIntensity = nsGo ? 0.05 : 1.6;
-        greenEW.emissiveIntensity = nsGo ? 0.05 : 1.6;
-        redEW.emissiveIntensity = nsGo ? 1.6 : 0.05;
+        const k = t % cycle;
+        const ns = k < G ? 'green' : k < G + A ? 'amber' : 'red';
+        const k2 = k - (G + A + R);
+        const ew = k2 >= 0 && k2 < G ? 'green' : k2 >= G && k2 < G + A ? 'amber' : 'red';
+        if (ns === lastNs && ew === lastEw) return;
+        lastNs = ns; lastEw = ew;
+        W.signalNs = ns; W.signalEw = ew;
+        lamp(greenNS, ns === 'green'); lamp(amberNS, ns === 'amber'); lamp(redNS, ns === 'red');
+        lamp(greenEW, ew === 'green'); lamp(amberEW, ew === 'amber'); lamp(redEW, ew === 'red');
       });
     }
 LA_BUILDERS.push(function laCityHills(W) { laBuildHills(W); });

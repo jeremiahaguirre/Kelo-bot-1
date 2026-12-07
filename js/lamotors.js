@@ -14,48 +14,144 @@ function laMotorsFrame(W) {
       return { L, x0: L.x0, z0: L.z0, w: L.w, d: laSheet(0, 1490).z - L.z0 };
     }
 
-// A simple car body (instanced-friendly: one group per car), length along x
-function laCarModel(color, opts = {}) {
-      const g = new THREE.Group();
-      const body = new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.6 });
-      const dark = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.4, metalness: 0.3 });
-      const glass = new THREE.MeshStandardMaterial({ color: 0x1d2a36, roughness: 0.05, metalness: 0.4 });
-      const L = opts.pickup ? 8.4 : 7.2, Wd = 2.9;
-      laBox(g, L, 1.1, Wd, body, 0, 1.0, 0);
-      if (opts.pickup) { laBox(g, 3.2, 1.0, Wd - 0.1, body, 1.2, 1.95, 0); laBox(g, 3.0, 0.7, Wd - 0.2, glass, 1.2, 2.0, 0, { shadow: false }); laBox(g, 3.6, 0.6, Wd, dark, -2.2, 1.6, 0); }
-      else { laBox(g, 4.0, 0.95, Wd - 0.25, body, -0.2, 1.95, 0); laBox(g, 4.1, 0.65, Wd - 0.2, glass, -0.2, 1.95, 0, { shadow: false }); }
-      laBox(g, 0.06, 0.25, 0.5, laShopLampMat(), L / 2, 1.2, 0.9, { shadow: false }); laBox(g, 0.06, 0.25, 0.5, laShopLampMat(), L / 2, 1.2, -0.9, { shadow: false });
-      // (merge static body/cabin/glass meshes, keeping wheels and brake lights separate for animation)
-      laMergeStatic(g);
-      const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.45, 14);
-      wheelGeo.rotateX(Math.PI / 2);
-      const wheels = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => {
-        const w = new THREE.Mesh(wheelGeo, dark);
-        w.position.set(a * (L / 2 - 1.3), 0.55, b * (Wd / 2 - 0.1));
-        w.castShadow = true;
-        w.userData.laKeep = true;
-        g.add(w);
-        return w;
-      });
-      const brakeMat = new THREE.MeshStandardMaterial({ color: 0x550000, emissive: 0xff1111, emissiveIntensity: 0.15, roughness: 0.3 });
-      const brakeGeo = new THREE.BoxGeometry(0.06, 0.22, 0.42);
-      const brakeLights = [-0.55, 0.55].map(bz => {
-        const bl = new THREE.Mesh(brakeGeo, brakeMat);
-        bl.position.set(-L / 2 - 0.02, 1.18, bz);
-        bl.userData.laKeep = true;
-        g.add(bl);
-        return bl;
-      });
-      g.userData.wheels = wheels;
-      g.userData.brakeMat = brakeMat;
-      g.userData.brakeLights = brakeLights;
-      g.userData.updateDrive = (v, blocked, dt) => {
-        if (v > 0.02 && dt > 0) {
-          const spin = (v * dt) / 0.55;
-          for (let i = 0; i < wheels.length; i++) wheels[i].rotation.z -= spin;
-        }
-        brakeMat.emissiveIntensity = blocked ? 2.2 : 0.15;
+// Real car sizes at LA_U 1.6 units a metre (x ahead, y up, z to the right; the middle of the car at 0).
+// A mid-size sedan (Toyota Camry XV70: 4.885 m long, 1.84 m wide, 1.445 m high, 2.825 m wheelbase, 0.69 m
+// wheels, about 0.15 m off the ground) and a full-size pickup (Ford F-150 crew cab: 5.9 m, 2.03 m, 1.96 m,
+// 3.68 m wheelbase, 0.8 m wheels, 0.24 m off the ground). The sedan's bonnet is 0.88 m up and its belt line
+// (the bottom of the side windows) 0.92 m.
+const LA_CAR_SPECS = {
+  sedan: { L: 7.68, W: 2.9, cl: 0.24, fl: 0.4, belt: 1.47, bonnet: 1.4, boot: 1.48, roof: 2.32, bonnetX: 1.9, bootX: -2.7, R: 0.552, ax: 2.3 },
+  pickup: { L: 9.44, W: 3.25, cl: 0.38, fl: 0.6, belt: 1.85, bonnet: 1.85, boot: 1.6, roof: 3.14, bonnetX: 2.3, bootX: -0.9, R: 0.64, ax: 2.94 }
+};
+// The lower body round the wheels: nose, tail, bonnet and boot tops, sides (skins, so a car with an interior
+// stays hollow, or a solid middle), the floor pan and the wheel housings; the wheels show in their arches.
+// doorCut [x0, x1]: a gap in the right-hand side for a door that opens (the Kuber's).
+function laCarBody(g, mats, s, o = {}) {
+      const { L, W, cl, fl, belt, bonnet, boot, bonnetX, bootX, R, ax } = s, hw = W / 2, arch = R + 0.1, top = 2 * R + 0.12, sill = cl + 0.08;
+      const box = (x0, x1, y0, y1, w, mat, z = 0) => { if (x1 - x0 > 0.01 && y1 - y0 > 0.01) laBox(g, x1 - x0, y1 - y0, w, mat, (x0 + x1) / 2, (y0 + y1) / 2, z); };
+      const skins = (x0, x1, y0, y1) => {
+        box(x0, x1, y0, y1, 0.08, mats.body, -hw + 0.04);
+        const c = o.doorCut;
+        if (c && c[1] > x0 && c[0] < x1) { box(x0, Math.max(x0, c[0]), y0, y1, 0.08, mats.body, hw - 0.04); box(Math.min(x1, c[1]), x1, y0, y1, 0.08, mats.body, hw - 0.04); }
+        else box(x0, x1, y0, y1, 0.08, mats.body, hw - 0.04);
+        if (!o.hollow) box(x0, x1, y0, y1, W - 0.16, mats.body);
       };
+      box(-L / 2, -ax - arch, sill, boot, W, mats.body);                         // tail
+      box(ax + arch, L / 2, sill, bonnet, W, mats.body);                         // nose
+      box(-ax - arch, Math.min(-ax + arch, bootX), top, boot, W, mats.body);     // over the rear wheels, under the boot
+      if (bootX < -ax + arch) skins(bootX, -ax + arch, top, belt);              // ... and beside the rear seat
+      box(Math.max(ax - arch, bonnetX), ax + arch, top, bonnet, W, mats.body);   // over the front wheels, under the bonnet
+      if (bonnetX > ax - arch) skins(ax - arch, bonnetX, top, belt);
+      skins(-ax + arch, ax - arch, sill, belt);                                  // the doors
+      if (bootX > -ax + arch) box(-ax + arch, bootX, sill, boot, W, mats.body);  // (a pickup's bed sides)
+      if (bonnetX < ax - arch) box(bonnetX, ax - arch, sill, bonnet, W, mats.body);
+      box(-L / 2 + 0.3, L / 2 - 0.3, cl, fl, W - 0.9, mats.trim);                // floor pan, between the wheels
+      [-ax, ax].forEach(x => box(x - arch, x + arch, fl, top, W - 0.9, mats.trim)); // wheel housings
+    }
+// The glass house on a sedan: the windscreen and rear window raked from the belt line to the roof's edges, the
+// A and C pillars along them, the B pillar, side windows (doorCut: none where an opening door has its own) and
+// the roof
+function laCarCabin(g, mats, s, o = {}) {
+      const { W, belt, roof, bonnetX, bootX } = s, hw = W / 2, h = roof - belt;
+      const xb = bonnetX + 0.5, xt = bonnetX - 0.5, rb = bootX - 0.3, rt = bootX + 0.6;
+      const rake = (x0, x1, w, d, mat, z, sh) => {     // a slab from (x0, belt) to (x1, roof)
+        const len = Math.hypot(x1 - x0, h);
+        laBox(g, w, len, d, mat, (x0 + x1) / 2, belt + h / 2, z, { rz: Math.atan2(x0 - x1, h), shadow: sh });
+      };
+      rake(xb, xt, 0.06, W - 0.2, mats.glass, 0, false);
+      rake(rb, rt, 0.06, W - 0.2, mats.glass, 0, false);
+      [-1, 1].forEach(sd => {
+        rake(xb, xt, 0.12, 0.1, mats.trim, sd * (hw - 0.06), true);
+        rake(rb, rt, 0.3, 0.1, mats.trim, sd * (hw - 0.06), true);
+        laBox(g, 0.2, h, 0.1, mats.trim, -0.66, belt + h / 2, sd * (hw - 0.06));
+      });
+      const win = (x0, x1, sd) => { if (x1 - x0 > 0.05) laBox(g, x1 - x0, h - 0.1, 0.04, mats.glass, (x0 + x1) / 2, belt + h / 2, sd * (hw - 0.05), { shadow: false }); };
+      const c = o.doorCut;
+      win(rt, xt, -1);
+      if (c) { win(rt, c[0], 1); win(c[1], xt, 1); } else win(rt, xt, 1);
+      laBox(g, xt - rt + 0.1, 0.1, W - 0.1, mats.body, (xt + rt) / 2, roof - 0.05, 0);
+    }
+// Wheels in their arches, inside the body's width: each spins in a group, the front ones in a steering pivot
+function laCarWheels(g, mats, s) {
+      const { W, R, ax } = s, hw = W / 2;
+      const tyre = new THREE.CylinderGeometry(R, R, 0.36, 18); tyre.rotateX(Math.PI / 2);
+      const rim = new THREE.CylinderGeometry(R * 0.62, R * 0.62, 0.38, 12); rim.rotateX(Math.PI / 2);
+      const wheels = [], steer = [];
+      [[1, -1], [1, 1], [-1, -1], [-1, 1]].forEach(([a, b]) => {
+        const pivot = new THREE.Group(); pivot.position.set(a * ax, R, b * (hw - 0.26)); pivot.userData.laKeep = true;
+        const spin = new THREE.Group(); spin.add(new THREE.Mesh(tyre, mats.tyre), new THREE.Mesh(rim, mats.rim));
+        spin.children.forEach(m => { m.castShadow = true; });
+        pivot.add(spin); g.add(pivot); wheels.push(spin); if (a > 0) steer.push(pivot);
+      });
+      return { wheels, steer, geos: [tyre, rim] };
+    }
+// Lamps: headlamps, tail lamps that brighten on braking (its own material), amber indicators front and rear
+// on each side (shown by the driver, js/latraffic.js)
+let laCarSigMat = null;
+function laCarLamps(g, mats, s, brakeMat) {
+      const { L, W, belt, cl } = s, hw = W / 2, y = (belt + cl) / 2 + 0.25;
+      laCarSigMat = laCarSigMat || new THREE.MeshBasicMaterial({ color: 0xffa31a });
+      const sigL = [], sigR = [];
+      [-1, 1].forEach(sd => {
+        laBox(g, 0.06, 0.2, 0.5, mats.head, L / 2 + 0.01, y, sd * (hw - 0.45), { shadow: false });
+        const bl = laBox(g, 0.06, 0.22, 0.5, brakeMat, -L / 2 - 0.01, y + 0.05, sd * (hw - 0.45), { shadow: false }); bl.userData.laKeep = true;
+        [L / 2 + 0.015, -L / 2 - 0.015].forEach(x => {
+          const m = laBox(g, 0.06, 0.12, 0.22, laCarSigMat, x, y - 0.12, sd * (hw - 0.14), { shadow: false });
+          m.visible = false; m.userData.laKeep = true; (sd < 0 ? sigL : sigR).push(m);
+        });
+      });
+      return { sigL, sigR };
+    }
+let laCarShared = null;
+function laCarMats() {
+      if (laCarShared) return laCarShared;
+      laCarShared = {
+        trim: new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.45, metalness: 0.3 }),
+        glass: new THREE.MeshStandardMaterial({ color: 0x1d2a36, roughness: 0.05, metalness: 0.4 }),
+        tyre: new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.85 }),
+        rim: new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.3, metalness: 0.8 }),
+        head: new THREE.MeshStandardMaterial({ color: 0xfff8e6, emissive: 0xfff3c4, emissiveIntensity: 1.0 })
+      };
+      return laCarShared;
+    }
+// Car paint with the home machines' wear (js/heavykit.js hvGrime): road dirt low down, worn edges, a mottle;
+// lighter than a working machine's
+function laCarPaint(color) {
+      const m = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.55 });
+      if (typeof hvGrime === 'function') hvGrime(m, { top: 1.0, dirt: 0.4, wear: 0.25, mottle: 0.08, dirtColor: 0x5d5348, wearColor: 0x9a9690 });
+      m.userData.laNoShare = true;
+      return m;
+    }
+// A car for the street, the lots and the showroom: a sedan (or { pickup: true }), real size, length along x.
+// userData.rig: { wheels, steer, brakeMat, sigL, sigR } for whatever drives it; userData.len its length.
+function laCarModel(color, opts = {}) {
+      const g = new THREE.Group(), s = opts.pickup ? LA_CAR_SPECS.pickup : LA_CAR_SPECS.sedan, shared = laCarMats();
+      const mats = { ...shared, body: laCarPaint(color) };
+      laCarBody(g, mats, s);
+      if (opts.pickup) {
+        // crew cab, and the bed behind it (its floor at the belt, sides 0.55 m)
+        const { W, belt, roof, bonnetX, bootX, L } = s, hw = W / 2, h = roof - belt;
+        [[0.7, 0.2], [bootX + 0.15, 0.3]].forEach(([x, w]) => [-1, 1].forEach(sd => laBox(g, w, h, 0.1, mats.trim, x, (belt + roof) / 2, sd * (hw - 0.06))));
+        [-1, 1].forEach(sd => laBox(g, 0.14, Math.hypot(0.7, h), 0.1, mats.trim, bonnetX + 0.25, belt + h / 2, sd * (hw - 0.06), { rz: Math.atan2(0.7, h) }));
+        [-1, 1].forEach(sd => laBox(g, bonnetX - 0.1 - bootX, h - 0.12, 0.04, mats.glass, (bonnetX - 0.1 + bootX) / 2, (belt + roof) / 2, sd * (hw - 0.05), { shadow: false }));
+        const ws = Math.hypot(0.7, h); laBox(g, 0.06, ws, W - 0.2, mats.glass, bonnetX + 0.25, belt + h / 2, 0, { rz: Math.atan2(0.7, h), shadow: false });
+        laBox(g, 0.08, h - 0.1, W - 0.1, mats.body, bootX, (belt + roof) / 2, 0);
+        laBox(g, bonnetX - 0.1 - bootX, 0.12, W - 0.1, mats.body, (bonnetX - 0.1 + bootX) / 2, roof - 0.06, 0);
+        laBox(g, bootX + L / 2 - 0.2, 0.88, 0.1, mats.body, (bootX - L / 2) / 2, belt + 0.44 - 0.25, -hw + 0.05);
+        laBox(g, bootX + L / 2 - 0.2, 0.88, 0.1, mats.body, (bootX - L / 2) / 2, belt + 0.44 - 0.25, hw - 0.05);
+        laBox(g, 0.1, 0.88, W, mats.body, -L / 2 + 0.05, belt + 0.19, 0);
+        laBox(g, h + 0.3, 0.06, W - 0.4, mats.trim, -L / 2 + 2.4, s.boot + 0.03, 0);
+      } else {
+        laCarCabin(g, mats, s);
+        // (inside: dark seats and dash, seen through the tinted glass)
+        laBox(g, s.bonnetX - s.bootX - 1.4, 0.55, s.W - 0.5, mats.trim, (s.bonnetX + s.bootX) / 2, s.belt + 0.05, 0, { shadow: false });
+      }
+      const brakeMat = new THREE.MeshStandardMaterial({ color: 0x5a0000, emissive: 0xff0000, emissiveIntensity: 0.3, roughness: 0.3 });
+      const lamps = laCarLamps(g, mats, s, brakeMat);
+      const wh = laCarWheels(g, mats, s);
+      laMergeStatic(g);
+      g.userData.len = s.L;
+      g.userData.rig = { wheels: wh.wheels, steer: wh.steer, brakeMat, sigL: lamps.sigL, sigR: lamps.sigR, wheelR: s.R, axle: s.ax };
       return g;
     }
 
@@ -63,11 +159,14 @@ function laCarModel(color, opts = {}) {
 function laParkedCars(W, spots, group) {
       if (!spots.length) return;
       const cols = [0xf8fafc, 0x111827, 0x9ca3af, 0x1d4ed8, 0xb91c1c, 0x6b7280, 0xe5e7eb, 0x065f46];
-      const bodyGeo = new THREE.BoxGeometry(7.0, 1.1, 2.8).translate(0, 1.0, 0), cabGeo = new THREE.BoxGeometry(3.9, 0.9, 2.5).translate(-0.2, 1.95, 0);
-      const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.45, 12);
+      // (the sedan's size, LA_CAR_SPECS.sedan: the body above its 0.15 m clearance, the glass house, wheels inside the body)
+      const S = LA_CAR_SPECS.sedan;
+      const bodyGeo = new THREE.BoxGeometry(S.L, S.belt - S.cl - 0.08, S.W).translate(0, (S.belt + S.cl + 0.08) / 2, 0);
+      const cabGeo = new THREE.BoxGeometry(S.bonnetX - S.bootX - 0.2, S.roof - S.belt, S.W - 0.2).translate((S.bonnetX + S.bootX) / 2, (S.belt + S.roof) / 2, 0);
+      const wheelGeo = new THREE.CylinderGeometry(S.R, S.R, 0.36, 12);
       wheelGeo.rotateX(Math.PI / 2);
       const wheelMat = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.8 });
-      const mats = cols.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, metalness: 0.55 }));
+      const mats = cols.map(c => laCarPaint(c));
       const cab = new THREE.InstancedMesh(cabGeo, new THREE.MeshStandardMaterial({ color: 0x1d2a36, roughness: 0.1, metalness: 0.4 }), spots.length);
       const frontWheels = new THREE.InstancedMesh(wheelGeo, wheelMat, spots.length * 2);
       const rearWheels = new THREE.InstancedMesh(wheelGeo, wheelMat, spots.length * 2);
@@ -79,11 +178,11 @@ function laParkedCars(W, spots, group) {
         q.setFromAxisAngle(up, s.r);
         m4.compose(v.set(s.x, y, s.z), q, sc);
         cab.setMatrixAt(i, m4);
-        [-1.35, 1.35].forEach((wz, wi) => {
-          wv.set(2.3, 0.55, wz).applyQuaternion(q).add(v);
+        [-(S.W / 2 - 0.26), S.W / 2 - 0.26].forEach((wz, wi) => {
+          wv.set(S.ax, S.R, wz).applyQuaternion(q).add(v);
           m4.compose(wv, q, sc);
           frontWheels.setMatrixAt(i * 2 + wi, m4);
-          wv.set(-2.3, 0.55, wz).applyQuaternion(q).add(v);
+          wv.set(-S.ax, S.R, wz).applyQuaternion(q).add(v);
           m4.compose(wv, q, sc);
           rearWheels.setMatrixAt(i * 2 + wi, m4);
         });
@@ -212,7 +311,7 @@ function laBuildMotors(W) {
       laBox(carrier, 3.6, 1.4, 2.6, glass, 1.0, 3.6, 0, { shadow: false });
       laBox(carrier, 18, 0.4, 2.8, M.steel, -11, 1.4, 0); laBox(carrier, 18, 0.3, 2.8, M.steel, -11, 4.4, 0);
       for (let k = 0; k < 5; k++) laBox(carrier, 0.25, 3.2, 0.25, M.steel, -3 - k * 4, 2.9, 1.3);
-      [[-6, 1.6], [-14, 1.6], [-8, 4.6], [-16, 4.6]].forEach(([x, y], k) => { const c = laCarModel([0xdc2626, 0x2563eb, 0xe5e7eb, 0x111827][k]); c.scale.setScalar(0.85); c.position.set(x, y, 0); carrier.add(c); });
+      [[-6, 1.6], [-14, 1.6], [-8, 4.6], [-16, 4.6]].forEach(([x, y], k) => { const c = laCarModel([0xdc2626, 0x2563eb, 0xe5e7eb, 0x111827][k]); c.position.set(x, y, 0); carrier.add(c); });
       for (let k = 0; k < 4; k++) laCyl(carrier, 0.6, 0.6, 3.0, new THREE.MeshStandardMaterial({ color: 0x111111 }), [-1, -6, -14, -18][k], 0.6, 0, 12, { rx: Math.PI / 2 });
       carrier.position.set(116, 0.1, 76); carrier.rotation.y = Math.PI / 2;
       g.add(carrier);
@@ -277,14 +376,6 @@ function laBuildMotors(W) {
           await laWait(1200);
           await laWalkLocal([P(46, 4.5), P(46, -0.4, LA_CURB)]);
           laShowRoomOf(s, false);
-        }
-      });
-      W.ticks.push((t, dt) => {
-        if (!W.traffic || !W.traffic.cars) return;
-        for (const car of W.traffic.cars) {
-          if (car.m && car.m.userData && car.m.userData.updateDrive) {
-            car.m.userData.updateDrive(car.v, car.blocked, dt);
-          }
         }
       });
     }

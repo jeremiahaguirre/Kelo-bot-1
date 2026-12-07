@@ -1548,7 +1548,6 @@ function updateGrassTufts() {
     ensureBuilt();
     if (!foamA) return;
     const t = now * 0.001;
-    const wl = typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18;
     const w1 = Math.sin(t * 1.25), w2 = Math.sin(t * 1.25 + 1.9);
     foamA.position.z = 8.6 + w1 * 0.35;
     foamA.material.opacity = 0.24 + (w1 * 0.5 + 0.5) * 0.2;
@@ -1588,7 +1587,9 @@ function updateGrassTufts() {
     }
     roadMats.forEach(r => {
       const targetR = raining ? Math.min(r.baseR, 0.22) : r.baseR;
+      const targetEnv = raining ? Math.max(r.baseEnv, 1.35) : r.baseEnv;
       r.m.roughness += (targetR - r.m.roughness) * 0.05;
+      r.m.envMapIntensity += (targetEnv - (r.m.envMapIntensity || 1)) * 0.05;
     });
 
     // Quarry & plant dust haze

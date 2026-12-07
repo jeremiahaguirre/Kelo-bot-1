@@ -495,8 +495,11 @@
       });
     }
 
-    const openSettingsBtn = document.getElementById('btnOpenSettings');
-    if (openSettingsBtn) openSettingsBtn.addEventListener('click', () => renderBondAndMilestones());
+    const openMenuBtn = document.getElementById('btnToggleMenu');
+    if (openMenuBtn) openMenuBtn.addEventListener('click', () => renderBondAndMilestones());
+    document.addEventListener('kelo-menu-shown', (e) => {
+      if (e.detail && e.detail.tab === 'life') renderBondAndMilestones();
+    });
 
     renderBondAndMilestones();
     syncHouseKeepsakes();

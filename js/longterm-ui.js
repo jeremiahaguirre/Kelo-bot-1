@@ -202,7 +202,10 @@
     document.querySelectorAll('[data-photo-filter]').forEach(btn => {
       btn.addEventListener('click', () => applyPhotoFilter(btn.getAttribute('data-photo-filter')));
     });
-    document.getElementById('btnOpenSettings')?.addEventListener('click', () => renderPanel());
+    document.getElementById('btnToggleMenu')?.addEventListener('click', () => renderPanel());
+    document.addEventListener('kelo-menu-shown', (e) => {
+      if (e.detail && e.detail.tab === 'life') renderPanel();
+    });
     applyPhotoFilter(lt.photoFilter);
     renderPanel();
   }

@@ -172,9 +172,8 @@
       </div>
     </div>
     <div class="pointer-events-auto flex items-center gap-2">
-      <button id="btnOpenSettings" class="hud-round-btn relative" aria-label="Settings and API keys" title="Settings and API keys">
+      <button id="btnOpenSettings" class="hud-round-btn" aria-label="Settings and API keys" title="Settings and API keys">
         <i class="ph-bold ph-gear-six text-xl"></i>
-        <span id="settingsGiftBadge" class="hidden hud-badge"></span>
       </button>
       <button id="btnToggleMenu" class="hud-round-btn hud-round-btn-primary relative" aria-label="Open menu" aria-controls="sideMenu" aria-expanded="false" title="Interact with Kelo-1">
         <i class="ph-bold ph-list text-xl"></i>
@@ -212,6 +211,8 @@
           <i class="ph-fill ph-sliders-horizontal" data-tab-emoji="🎛️"></i><span>World</span>
         </button><button type="button" role="tab" aria-controls="tab-map" data-tab="map" class="inspector-tab-btn" aria-label="Map of his changes">
           <i class="ph-fill ph-map-trifold" data-tab-emoji="🗺️"></i><span>Map</span>
+        </button><button type="button" role="tab" aria-controls="tab-life" data-tab="life" class="inspector-tab-btn" aria-label="Life &amp; Play">
+          <i class="ph-fill ph-sparkle" data-tab-emoji="✨"></i><span>Life</span><span id="settingsGiftBadge" class="hidden menu-tab-badge"></span>
         </button>
       </nav>
     </div>
@@ -902,6 +903,27 @@
           <div id="changesMapList" class="space-y-1.5"></div>
         </section>
       </div>
+      <!-- TAB: LIFE & PLAY (js/polish.js, js/longterm-ui.js, js/nextgen-ui.js) -->
+      <div id="tab-life" class="tab-pane hidden p-4 space-y-3.5" role="tabpanel">
+        <section class="ui-card">
+          <h3 class="ui-section-title mb-2"><i class="ph-bold ph-heart" aria-hidden="true"></i><span>Bond &amp; daily wishes</span></h3>
+          <div id="bondSummary" class="mb-2"></div>
+          <h4 class="ui-section-title mt-3 mb-1">Kelo-1’s life feed</h4>
+          <div id="feedList" class="space-y-1.5 mb-2"></div>
+          <h4 class="ui-section-title mt-3 mb-1">Milestones</h4>
+          <div id="milestonesList" class="grid grid-cols-1 gap-1.5"></div>
+          <h4 class="ui-section-title mt-3 mb-1">Memory scrapbook</h4>
+          <div id="memoriesList" class="space-y-1.5"></div>
+        </section>
+        <section class="ui-card">
+          <h3 class="ui-section-title mb-2"><i class="ph-bold ph-sparkle" aria-hidden="true"></i><span>Long-term life &amp; legacy</span></h3>
+          <div id="longTermHost"></div>
+        </section>
+        <section class="ui-card">
+          <h3 class="ui-section-title mb-2"><i class="ph-bold ph-game-controller" aria-hidden="true"></i><span>Arcade, nature &amp; utilities</span></h3>
+          <div id="nextGenHost"></div>
+        </section>
+      </div>
     </div>
   </aside>
 
@@ -1064,24 +1086,6 @@
         <label class="ui-label flex items-center justify-between" for="worldVolumeRange"><span>World sound effects &amp; ambience</span><span id="worldVolumeVal" class="font-mono text-xs text-slate-300">100%</span></label>
         <input id="worldVolumeRange" type="range" min="0" max="100" value="100" class="w-full accent-sky-400">
         <label class="flex items-center justify-between gap-3 text-xs text-slate-300 mt-2"><span>Reduced motion (disables falling leaves/snow &amp; popups)</span><input id="reducedMotionToggle" type="checkbox" role="switch" class="ui-toggle"></label>
-      </section>
-      <section class="ui-dialog-section">
-        <h4 class="ui-section-title">Bond &amp; daily wishes</h4>
-        <div id="bondSummary" class="mb-2"></div>
-        <h4 class="ui-section-title mt-3">Kelo-1’s life feed</h4>
-        <div id="feedList" class="space-y-1.5 mb-2"></div>
-        <h4 class="ui-section-title mt-3">Milestones</h4>
-        <div id="milestonesList" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
-        <h4 class="ui-section-title mt-3">Memory scrapbook</h4>
-        <div id="memoriesList" class="space-y-1.5"></div>
-      </section>
-      <section class="ui-dialog-section">
-        <h4 class="ui-section-title">Long-term life &amp; legacy</h4>
-        <div id="longTermHost"></div>
-      </section>
-      <section class="ui-dialog-section">
-        <h4 class="ui-section-title">Activities, nature &amp; arcade</h4>
-        <div id="nextGenHost"></div>
       </section>
       <section class="ui-dialog-section">
         <label class="ui-section-title" for="shopContactInput">Where buyers reach you about his shop</label>

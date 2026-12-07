@@ -158,7 +158,10 @@
   }
 
   function bindUI() {
-    document.getElementById('btnOpenSettings')?.addEventListener('click', renderNextGenPanel);
+    document.getElementById('btnToggleMenu')?.addEventListener('click', renderNextGenPanel);
+    document.addEventListener('kelo-menu-shown', (e) => {
+      if (e.detail && e.detail.tab === 'life') renderNextGenPanel();
+    });
     renderNextGenPanel();
   }
 

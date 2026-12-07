@@ -413,3 +413,35 @@ describe('LA pier: the walk out to the observation deck', () => {
     assert.equal(r.hits, 0);
   });
 });
+
+// The LA loader (js/laloader.js) loading the files one by one (unbundled dev serve): laOnReady callbacks
+// (lastore.js's initLaStoreUI reads laState from latrip.js) must not run until every file has run.
+describe('LA loader: ready callbacks wait for every LA file', () => {
+  it('a callback queued by an early file runs only after the last file has loaded', async () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js']);
+    runInCtx(ctx, `function perfEvery() {} state.unlockedFeatures = { laExpansion: true };`);
+    const appended = [];
+    runInCtx(ctx, 'document').body.appendChild = s => { appended.push(s); return s; };
+    loadScript(ctx, 'js/laloader.js');
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const loading = runInCtx(ctx, 'ensureLaLoaded()');
+    const ran = [];
+    ctx.__ran = ran;
+    // each file "runs" on its onload: lawallet.js for real, the 2nd file queues a callback that needs latrip.js's laState
+    for (let i = 0; i < 18; i++) {
+      await wait(5);
+      const s = appended[i];
+      assert.ok(s, 'file ' + i + ' was requested');
+      if (/lawallet\.js$/.test(s.src)) loadScript(ctx, 'js/lawallet.js');
+      if (/lastore\.js$/.test(s.src)) runInCtx(ctx, `laOnReady(() => __ran.push(typeof laState === 'function'))`);
+      if (/latrip\.js$/.test(s.src)) runInCtx(ctx, `globalThis.laState = () => ({})`);
+      s.onload();
+      await wait(5);
+      if (i < 17) assert.equal(ran.length, 0, 'nothing ran before the last file (after ' + s.src + ')');
+    }
+    await loading;
+    await wait(10);
+    assert.deepEqual(ran, [true]);
+    assert.equal(runInCtx(ctx, 'laReadyGate.open'), true);
+  });
+});

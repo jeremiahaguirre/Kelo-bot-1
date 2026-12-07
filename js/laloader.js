@@ -3,6 +3,10 @@
 // on demand: either in the background on startup when the save already uses LA, or when the player
 // clicks Buy / Unlock for testing in #laStoreSection.
 
+// LA's ready callbacks (laOnReady, js/lawallet.js) wait here until every LA file has run: loaded one by one
+// (the unbundled dev serve), a timer can fire between lastore.js and latrip.js, before laState exists.
+const laReadyGate = { open: false, queue: [] };
+
 const ensureLaLoaded = (() => {
   const LA_FILES = [
     './js/lawallet.js',
@@ -33,6 +37,13 @@ const ensureLaLoaded = (() => {
   const laAllIn = () => laReady || typeof laClipMuseumClick === 'function';
   let laPromise = null;
 
+  function openReadyGate() {
+    laReady = true;
+    if (laReadyGate.open) return;
+    laReadyGate.open = true;
+    for (const fn of laReadyGate.queue.splice(0)) setTimeout(fn, 0);
+  }
+
   function loadScript(src) {
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
@@ -46,7 +57,7 @@ const ensureLaLoaded = (() => {
 
   function loadAll() {
     if (laAllIn()) {
-      laReady = true;
+      openReadyGate();
       return Promise.resolve();
     }
     if (laPromise) return laPromise;
@@ -60,7 +71,7 @@ const ensureLaLoaded = (() => {
           await loadScript(src);
         }
       }
-      laReady = true;
+      openReadyGate();
     })().catch(err => {
       laPromise = null;
       throw err;

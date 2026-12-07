@@ -439,3 +439,105 @@ describe('js/desktopupdate.js: combined status text formatting', () => {
     );
   });
 });
+
+describe('js/desktopupdate.js: update popup', () => {
+  const APP = { appVersion: '1.1.4', shell: { state: 'ready', version: '1.2.0' }, content: { state: 'up-to-date' } };
+  const GAME = { appVersion: '1.1.4', shell: { state: 'up-to-date' }, content: { state: 'ready', available: 'b7c2e1a90f00' } };
+  const PORTABLE = { appVersion: '1.1.4', shell: { state: 'available-portable', version: '1.2.0', portable: true }, content: { state: 'up-to-date' } };
+  const fresh = () => createGameContext(['js/desktopupdate.js']);
+  const popupFor = (ctx, info) => runInCtx(ctx, `desktopUpdatePopupFor(${JSON.stringify(info)})`);
+
+  it('says what is ready: the installed app, a game update, or a portable copy that cannot update itself', () => {
+    const ctx = fresh();
+    const app = popupFor(ctx, APP);
+    assert.equal(app.key, 'app:1.2.0');
+    assert.equal(app.action, 'restart');
+    assert.equal(app.title, 'Update ready');
+    assert.equal(app.primary, 'Restart now');
+    assert.equal(app.text, 'Kelo-1 World 1.2.0 is downloaded.');
+    assert.match(app.note, /installs it/);
+    assert.match(app.note, /Restart to update stays in Settings/);
+
+    const game = popupFor(ctx, GAME);
+    assert.equal(game.key, 'game:b7c2e1a90f00');
+    assert.equal(game.action, 'restart');
+    assert.equal(game.title, 'Game update ready');
+    assert.equal(game.text, 'A new version of the game is downloaded.');
+    assert.doesNotMatch(game.note, /installs/);
+
+    const port = popupFor(ctx, PORTABLE);
+    assert.equal(port.key, 'portable:1.2.0');
+    assert.equal(port.action, 'open-page');
+    assert.equal(port.primary, 'Open download page');
+    assert.equal(port.text, "Kelo-1 World 1.2.0 is out. This portable copy can't update itself.");
+    assert.doesNotMatch(port.note, /Restart/);
+    assert.match(port.note, /Download page button stays in Settings/);
+  });
+
+  it('shows nothing when nothing is ready (up to date, downloading, needs an app update, errors)', () => {
+    const ctx = fresh();
+    for (const info of [
+      null,
+      { shell: { state: 'up-to-date' }, content: { state: 'up-to-date' } },
+      { shell: { state: 'downloading', progress: 0.4 }, content: { state: 'downloading', available: 'x' } },
+      { shell: { state: 'unsupported' }, content: { state: 'needs-app-update', needsApp: '1.3.0', available: 'x' } },
+      { shell: { state: 'error', error: 'HTTP 500' }, content: { state: 'error' } },
+      { shell: { state: 'up-to-date' }, content: { state: 'ready', available: null } }
+    ]) assert.equal(popupFor(ctx, info), null, JSON.stringify(info));
+  });
+
+  it('shows each downloaded update once, and a newer one again', () => {
+    const ctx = fresh();
+    runInCtx(ctx, 'globalThis.__shown = []; desktopUpdateOpenPopup = p => __shown.push(p.key);');
+    const offer = info => runInCtx(ctx, `desktopUpdateOffer(${JSON.stringify(info)})`);
+    offer(APP); offer(APP); offer(APP);
+    assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(__shown)')), ['app:1.2.0']);
+    // still once after a restart of the page (the key is kept on this computer)
+    runInCtx(ctx, 'desktopUpd.pending = null');
+    offer(APP);
+    assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(__shown)')), ['app:1.2.0']);
+    offer(GAME); offer(GAME);
+    offer({ ...APP, shell: { state: 'ready', version: '1.2.1' } });
+    assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(__shown)')), ['app:1.2.0', 'game:b7c2e1a90f00', 'app:1.2.1']);
+    assert.deepEqual(JSON.parse(runInCtx(ctx, "localStorage.getItem('kelo1_update_popup_seen')")), ['app:1.2.0', 'game:b7c2e1a90f00', 'app:1.2.1']);
+  });
+
+  it('keeps only the newest 20 shown keys and survives a broken stored value', () => {
+    const ctx = fresh();
+    runInCtx(ctx, "localStorage.setItem('kelo1_update_popup_seen', '{not json')");
+    assert.equal(runInCtx(ctx, "desktopUpdatePopupSeen('app:1')"), false);
+    runInCtx(ctx, "for (let i = 0; i < 25; i++) desktopUpdatePopupMarkSeen('game:' + i)");
+    const seen = JSON.parse(runInCtx(ctx, "localStorage.getItem('kelo1_update_popup_seen')"));
+    assert.equal(seen.length, 20);
+    assert.equal(seen[0], 'game:5');
+    assert.equal(runInCtx(ctx, "desktopUpdatePopupSeen('game:24')"), true);
+  });
+
+  it('holds the popup while Kelo is on the LA trip or a save is queued, then shows it', () => {
+    const ctx = fresh();
+    runInCtx(ctx, `
+      globalThis.__shown = []; desktopUpdateOpenPopup = p => __shown.push(p.key);
+      globalThis.__away = true; globalThis.laIsAway = () => __away;
+      globalThis.__ticks = []; globalThis.perfEvery = (ms, fn) => { __ticks.push(fn); return 77; };
+      globalThis.__cleared = []; globalThis.clearInterval = id => __cleared.push(id);
+    `);
+    runInCtx(ctx, `desktopUpdateOffer(${JSON.stringify(GAME)})`);
+    assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(__shown)')), []);
+    assert.equal(runInCtx(ctx, '__ticks.length'), 1);
+    assert.equal(runInCtx(ctx, "localStorage.getItem('kelo1_update_popup_seen')"), null, 'not marked seen while held');
+    // a second status while held does not start a second timer
+    runInCtx(ctx, `desktopUpdateOffer(${JSON.stringify(GAME)})`);
+    assert.equal(runInCtx(ctx, '__ticks.length'), 1);
+    // home again, but a brain save is queued
+    runInCtx(ctx, 'globalThis.__away = false; globalThis.brainSaveTimer = 5;');
+    assert.equal(runInCtx(ctx, '__ticks[0]()'), false);
+    assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(__shown)')), []);
+    runInCtx(ctx, 'globalThis.brainSaveTimer = 0; globalThis.archiveSaveTimer = 9;');
+    assert.equal(runInCtx(ctx, 'desktopUpdateSafeNow()'), false);
+    runInCtx(ctx, 'globalThis.archiveSaveTimer = null;');
+    assert.equal(runInCtx(ctx, '__ticks[0]()'), true);
+    assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(__shown)')), ['game:b7c2e1a90f00']);
+    assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(__cleared)')), [77]);
+    assert.equal(runInCtx(ctx, 'desktopUpd.holdTimer'), 0);
+  });
+});

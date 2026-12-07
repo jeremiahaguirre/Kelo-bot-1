@@ -278,3 +278,42 @@ describe('maintenance: the tow truck', () => {
     assert.equal(runInCtx(ctx, `meshes.c.rotation.z`), 0, 'set back down level');
   });
 });
+
+describe('maintenance: the air filter is part of the oil service', () => {
+  it('a clogged air filter is the oil service; the oil service asks for and resets it, the engine job does not', () => {
+    const ctx = setup();
+    add(ctx, { id: 't', name: 'A diesel dump truck', kind: 'truck', x: 0, z: 0, maint: { airFilter: 90 } });
+    assert.equal(runInCtx(ctx, `MAINT_FAULT_SERVICE.airFilter`), 'oil');
+    const oil = runInCtx(ctx, `maintServiceLines(state.vehicles[0], 'oil').map(l => l.name)`);
+    assert.ok(oil.includes('A KT12 dump truck air filter element'));
+    assert.ok(!runInCtx(ctx, `maintServiceLines(state.vehicles[0], 'engine').map(l => l.name)`).includes('A KT12 dump truck air filter element'));
+    runInCtx(ctx, `maintAfterService(state.vehicles[0], 'oil')`);
+    assert.equal(runInCtx(ctx, `maintService(state.vehicles[0]).airFilter`), 0);
+  });
+
+  it('an oil parts list saved before the move gets the air filter line once and is shown again', () => {
+    const ctx = setup();
+    add(ctx, { id: 't', name: 'A diesel dump truck', kind: 'truck', x: 0, z: 0 });
+    runInCtx(ctx, `state.requestsToUser.push({ id: 'old', category: 'joblist', service: true, svcVehicle: 't', svcKind: 'oil', fulfilled: true, declined: false,
+      lines: maintServiceLines(state.vehicles[0], 'oil').filter(l => l.id !== 'svc-airFilter').map(l => ({ ...l, sent: 1, got: 0 })) })`);
+    const req = runInCtx(ctx, `maintListRequest(state.vehicles[0], 'oil')`);
+    assert.ok(req.lines.some(l => l.id === 'svc-airFilter' && l.sent === 0));
+    assert.equal(req.fulfilled, false);
+    const n = req.lines.length;
+    runInCtx(ctx, `maintListRequest(state.vehicles[0], 'oil')`);
+    assert.equal(runInCtx(ctx, `maintListRequest(state.vehicles[0], 'oil').lines.length`), n, 'only once');
+  });
+
+  it('an engine parts list saved before the move drops an air filter nothing sent yet, keeps one already sent', () => {
+    const ctx = setup();
+    add(ctx, { id: 't', name: 'A diesel dump truck', kind: 'truck', x: 0, z: 0 });
+    const old = (sentAir) => `state.requestsToUser = [{ id: 'old', category: 'joblist', service: true, svcVehicle: 't', svcKind: 'engine', fulfilled: false, declined: false,
+      lines: ['oil', 'oilFilter', 'airFilter'].map(k => ({ id: 'svc-' + k, fk: 'svc', key: maintParts(state.vehicles[0])[k], name: maintParts(state.vehicles[0])[k], qty: 1, sent: k === 'airFilter' ? ${sentAir} : 0, got: 0 })) }]`;
+    runInCtx(ctx, old(0));
+    assert.deepEqual([...runInCtx(ctx, `maintListRequest(state.vehicles[0], 'engine').lines.map(l => l.id)`)], ['svc-oil', 'svc-oilFilter']);
+    runInCtx(ctx, old(1));
+    assert.ok(runInCtx(ctx, `maintListRequest(state.vehicles[0], 'engine').lines.some(l => l.id === 'svc-airFilter')`));
+    // and the engine job no longer waits for it
+    assert.equal(runInCtx(ctx, `maintPartsMissing(state.vehicles[0], 'engine').some(l => l.id === 'svc-airFilter')`), false);
+  });
+});

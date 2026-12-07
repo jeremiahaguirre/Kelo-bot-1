@@ -38,12 +38,21 @@ function maintParts(v) {
 // Which machines maintenance covers: the ones the garage services (garage.js's garageTakes, plus the dozer and
 // the grader, which go to the garage hall) that drive on the ground and have an engine
 const MAINT_GARAGE_EXTRA = new Set(['dozer', 'grader']);
+// (by kind and name, which is all it reads: maintStatus runs every frame from the cab's lamps, js/cabdetail.js)
+const maintCoveredMemo = new Map();
 function maintCovered(v) {
       if (!v) return false;
-      const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
-      if (!type || (type.mode !== 'land' && type.mode !== 'snow')) return false;
-      if (v.kind === 'bike' && !/motor|dirt/i.test(v.name)) return false;   // a bicycle or a skateboard: no engine
-      return MAINT_GARAGE_EXTRA.has(v.kind) || (typeof garageTakes === 'function' && garageTakes(v));
+      const key = v.kind + '|' + v.name;
+      let ok = maintCoveredMemo.get(key);
+      if (ok === undefined) {
+        const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
+        ok = !!type && (type.mode === 'land' || type.mode === 'snow')
+          && !(v.kind === 'bike' && !/motor|dirt/i.test(v.name))   // a bicycle or a skateboard: no engine
+          && (MAINT_GARAGE_EXTRA.has(v.kind) || (typeof garageTakes === 'function' && garageTakes(v)));
+        // (only once the vehicle types are there to ask)
+        if (typeof vehicleTypeFor === 'function') maintCoveredMemo.set(key, ok);
+      }
+      return ok;
     }
 // (a breakdown saved by an earlier build on something maintenance no longer covers, like a kayak's "low oil
 // pressure", is cleared: nothing could ever repair it)

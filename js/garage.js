@@ -46,9 +46,10 @@ const GARAGE_SERVICES = {
   battery: { title: 'a new battery', words: /battery|batteries|won't start/i, needs: ['gloves', 'safetyGlasses'] }
 };
 
-// Which vehicles the garage takes
+// Which vehicles the garage takes (called every frame from the cab's lamps: no new array each call)
+const GARAGE_TAKES_KINDS = new Set(['truck', 'excavator', 'bike', 'snowmobile']);
 function garageTakes(v) {
-      return ['truck', 'excavator', 'bike', 'snowmobile'].includes(v.kind) || /truck|car|jeep|van|kart/i.test(v.name);
+      return GARAGE_TAKES_KINDS.has(v.kind) || /truck|car|jeep|van|kart/i.test(v.name);
     }
 function garageVehicles() {
       return (state.vehicles || []).filter(garageTakes);

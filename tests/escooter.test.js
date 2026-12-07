@@ -108,6 +108,31 @@ describe('escooter: stand-up e-scooter & outdoor house charging dock', () => {
     assert.equal(res.busy, false);
   });
 
+  it('at the dock the scooter is rolled onto its stand, not dropped there', async () => {
+    const ctx = makeEscooterContext();
+    runInCtx(ctx, `
+      function keloIsFree() { return !state.isBusy; }
+      function boardingSpot(v) { return { x: v.x - 1, z: v.z }; }
+      function getIslandGroundHeight() { return 0; }
+      // (he walks; the scooter rolls at his side, as scooterPushFrame keeps it every frame)
+      async function waitForArrival() { state.botPos = { ...state.targetPos }; state.botRotY = Math.PI / 2; scooterPushFrame(); return true; }
+      var rolled = [];
+      keloTween = async (ms, fn) => { for (const k of [0, 0.5, 1]) { fn(k); rolled.push({ x: sc0.x, z: sc0.z }); } };
+      var sc0 = ensureKeloScooter();
+      vehicleMeshes[sc0.id] = { position: { y: 0, set() {} }, rotation: {} };
+      sc0.x = 30; sc0.z = 5; sc0.charge = 0; sc0.plugged = false;
+      state.botPos = { x: 0, z: 0 };
+    `);
+    await runInCtx(ctx, `scooterPushHome(sc0)`);
+    const r = runInCtx(ctx, `({ rolled, dock: SCOOTER_DOCK, plugged: sc0.plugged })`);
+    assert.equal(r.rolled.length, 3);
+    assert.ok(Math.hypot(r.rolled[0].x - r.dock.x, r.rolled[0].z - r.dock.z) < 2, 'it starts at his side, by the dock');
+    const d = p => Math.hypot(p.x - r.dock.x, p.z - r.dock.z);
+    assert.ok(d(r.rolled[0]) > d(r.rolled[1]) && d(r.rolled[1]) > 0.01, 'half way: between where it was and the stand');
+    assert.ok(d(r.rolled[2]) < 1e-9);
+    assert.equal(r.plugged, true);
+  });
+
   it('always knows how to ride his e-scooter even if state.knowHow starts empty', () => {
     const ctx = makeEscooterContext();
     const res = runInCtx(ctx, `

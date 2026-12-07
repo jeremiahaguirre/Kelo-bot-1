@@ -779,7 +779,9 @@ if (typeof buildMuseumFrame === 'function') {
       if (!m || m.kind !== 'laPoster') return laOrigFrame.apply(this, arguments);
       const frame = new THREE.Group();
       const border = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.2, 0.06), new THREE.MeshStandardMaterial({ color: 0xb8860b, metalness: 0.6, roughness: 0.35 }));
-      const tex = new THREE.CanvasTexture(laPosterCanvas(m, () => { tex.needsUpdate = true; }));
+      // (laPosterCanvas calls back at once for the first draw: tex is not made yet then)
+      let tex = null;
+      tex = new THREE.CanvasTexture(laPosterCanvas(m, () => { if (tex) tex.needsUpdate = true; }));
       const canvas = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.0), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
       canvas.position.z = 0.035;
       frame.add(border, canvas);

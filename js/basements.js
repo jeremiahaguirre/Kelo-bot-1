@@ -360,7 +360,8 @@ function fillStorehouseRoom(g, level, fy) {
         plank.userData.sharedGeometry = true;
         g.add(plank);
       });
-      [[-2.1, -1.45], [2.1, -1.45], [-2.25, -1.3], [-2.25, 1.0], [2.25, -1.3], [2.25, 1.0]].forEach(([x, z]) => {
+      // (an upright at each end of the rack, just outside its end bays)
+      [-1, 1].map(sx => [sx * (STORE_RACK_LEN / 2 + 0.04), STOREHOUSE_RACK_Z]).forEach(([x, z]) => {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.0, 0.07), wood);
         post.position.set(x, fy + 1.0, z);
         g.add(post);

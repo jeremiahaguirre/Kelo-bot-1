@@ -1460,7 +1460,7 @@ async function makerIdeaFromInternet(topic = null, originLabel = 'An Idea From N
     }
 
 // --- 10. Visitors: "make me a stool" -----------------------------------------------------------------------------
-const MAKER_ASK_RE = /\b(?:make|build|craft|carve|print|turn|blow|fabricate|weld|cast|pour|batch)\s+(?:me|us)\s+(?:an?|some|a pair of|the)?\s*([a-z][a-z -]{2,40}?)(?:\s+(?:please|for me|on|with|in|at|out of)\b|[.!?]|$)|\bcan you (?:make|build|craft|weld|cast|pour|batch)\s+(?:me |us )?(?:an?|some)\s+([a-z][a-z -]{2,40}?)(?:[.!?]|\s+(?:please|for me|on|with|in|at|out of)\b|$)/i;
+const MAKER_ASK_RE = /\b(?:make|build|craft|carve|print|turn|blow|fabricate|weld|cast|pour|batch)\s+(?:me|us)\s+(?:(?:an?|some|a pair of|the)\s+)?([a-z][a-z -]{2,40}?)(?:\s+(?:please|for me|on|with|in|at|out of)\b|[.!?]|$)|\bcan you (?:make|build|craft|weld|cast|pour|batch)\s+(?:me |us )?(?:an?|some)\s+([a-z][a-z -]{2,40}?)(?:[.!?]|\s+(?:please|for me|on|with|in|at|out of)\b|$)/i;
 const MAKER_EXPLICIT_SHOPS = [
   ['weldstudio', /\bweld(?:ing)?\s*(?:studio|shop|table)\b/i, 'steel bench'],
   ['batchplant', /\b(?:concrete|batch)\s*plant\b/i, 'planter']
@@ -1475,7 +1475,7 @@ function parseMakerAsk(message) {
       const m = msg.match(MAKER_ASK_RE);
       if (!m) return null;
       const what = (m[1] || m[2] || '').trim().replace(/\s+(please|for me|now|today)$/i, '');
-      if (!what || /^(it|that|this|something|anything|a picture|a painting)$/i.test(what)) return null;
+      if (!what || /^(it|that|this|something|anything|stuff|things?|a picture|a painting)$/i.test(what)) return null;
       const shop = makerExplicitShopIn(msg);
       return shop ? { what, shop } : { what };
     }
@@ -1483,12 +1483,23 @@ function parseExplicitShopAsk(message) {
       const msg = String(message || '');
       const hit = MAKER_EXPLICIT_SHOPS.find(([, re]) => re.test(msg));
       if (!hit) return null;
-      const [shop, , fallbackWhat] = hit;
-      const mk = parseMakerAsk(msg);
+      const [shop] = hit;
+      // Only a real request: naming a shop ("how is the batch plant doing?", "I love your concrete plant",
+      // "tell me about the weld table") or asking about it or what he did ("what did you weld at the welding
+      // table?", "could the batch plant make more concrete?") is not an order. "Can you ..." still asks him.
+      if (/^\s*(?:did|what|how|when|where|why|who|have|has|had|was|were|is|are|do|does|tell)\b/i.test(msg)) return null;
+      if (/^\s*(?:can|could|would|will)\b(?!\s+you\b)/i.test(msg)) return null;
+      if (/^\s*(?:can|could|would|will)\s+you\s+(?:tell|show|say|explain)\b/i.test(msg)) return null;
+      // The shop's own name is never the verb and the thing ("weld table", "weld shop", "batch plant")
+      const rest = MAKER_EXPLICIT_SHOPS.reduce((t, [, re]) => t.replace(new RegExp(re.source, 'gi'), ' '), msg);
+      const mk = parseMakerAsk(rest);
       if (mk) return { what: mk.what, shop };
-      const m = msg.match(/\b(?:make|build|craft|carve|print|turn|blow|fabricate|weld|cast|pour|batch)\s+(?:(?:me|us)\s+)?(?:an?|some|a pair of|the)?\s*([a-z][a-z -]{2,40}?)(?:\s+(?:please|for me|on|with|in|at|out of)\b|[.!?]|$)/i);
-      let what = m ? m[1].trim().replace(/\s+(please|for me|now|today)$/i, '') : '';
-      if (!what || MAKER_EXPLICIT_SHOPS.some(([, re]) => re.test(what)) || /^(it|that|this|something|anything)$/i.test(what)) what = fallbackWhat;
+      // An article needs a space after it ("an" is not "anything")
+      const m = rest.match(/\b(?:make|build|craft|carve|print|turn|blow|fabricate|weld|cast|pour|batch)\s+(?:(?:me|us)\s+)?(?:(?:an?|some|a pair of|the)\s+)?([a-z][a-z -]{2,40}?)(?:\s+(?:please|for me|on|with|in|at|out of)\b|[.!?]|$)/i);
+      if (!m) return null;
+      const what = m[1].trim().replace(/\s+(please|for me|now|today)$/i, '');
+      // Nothing named: he does not make up an item nobody asked for
+      if (!what || /^(it|that|this|something|anything|stuff|things?)$/i.test(what)) return null;
       return { what, shop };
     }
 
@@ -1526,7 +1537,8 @@ if (typeof parseUseRequest === 'function' && typeof answerUseRequest === 'functi
     if (explicitShop) return { candidate: { maker: true }, maker: explicitShop };
     const first = baseParseUse(message);
     if (first && (first.workshop || first.candidate)) return first;
-    const mk = parseMakerAsk(message);
+    // A message naming the weld studio or batch plant was already decided by parseExplicitShopAsk
+    const mk = makerExplicitShopIn(message) ? null : parseMakerAsk(message);
     if (mk && makerIsFood(mk.what)) return { candidate: { food: true }, food: mk };
     if (mk) return { candidate: { maker: true }, maker: mk };
     return first;

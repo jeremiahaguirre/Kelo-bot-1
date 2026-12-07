@@ -1,20 +1,27 @@
 // Kelo-bot-1 — js/orders.js
 // Digital Virtual Orders Board: remote requests arriving digitally (no townspeople/NPCs).
 // Generates periodic game-time orders based on SHOP_KINDS and actual inventory (farm2 stores,
-// quarry stock, 3D printer designs, workshop-made items, hand-built projects, paintings, sculptures).
-// Payout = fair price + premium, paid through state.shop.earnings + walletWatch() to avoid double counting.
+// quarry stock above its reserve, 3D printer designs, workshop-made items).
+// His one-of-a-kind creations (paintings, sculptures, hand-built projects) are never offered here:
+// they leave his world only when a real buyer pays and the owner marks the shop listing Sold.
+// Physical orders are taken out by Kelo himself (the Post Office, or the quarry weighbridge for stone)
+// and fulfilled only once he is there. He is paid the fair price (the same price his own shop, farm
+// stand or weighbridge asks), booked once under the business it came from (vorderBook): stone in the
+// quarry's book and farm goods in the farm's, which the wallet's watcher credits (js/lawallet.js), and
+// workshop items and print files straight into the wallet under 'shop' (state.shop stays the book of
+// the real website's sales).
 
 const VORDER_MAX_OPEN = 6;
 const VORDER_MAX_COMPLETED = 25;
 const VORDER_GEN_INTERVAL_HOURS = 3;
+// Requirement types that once offered his one-of-a-kind creations; open orders for them are dropped
+const VORDER_RETIRED_REQS = ['painting', 'sculpture', 'build_project', 'build_assembly'];
+// How close (beyond the spot's own arrival radius) he must be to hand an order over
+const VORDER_HANDOVER_M = 3;
 
-const VORDER_CHANNELS = [
-  { id: 'coop', name: 'Okanagan Makers Co-op', tag: 'Digital Co-op' },
-  { id: 'kitchen', name: 'Kelowna Community Kitchen', tag: 'Produce Box' },
-  { id: 'civil', name: 'Lakeshore Aggregate & Civil', tag: 'Bulk Dispatch' },
-  { id: 'guild', name: 'Cascade Studio Guild', tag: 'Custom Commission' },
-  { id: 'web', name: 'Direct Online Order', tag: 'Web Request' }
-];
+// What an order is called on the board and in his diary (orders arrive online; no named buyers)
+const VORDER_KIND_LABEL = { farmgoods: 'online farm order', quarry: 'online stone order', made: 'online workshop order', printed: 'online 3D print order', printfile: 'online print file order' };
+function vorderLabel(order) { return VORDER_KIND_LABEL[order && order.kind] || 'online order'; }
 
 function vorderWorldHours() {
   if (typeof worldNow === 'function') {
@@ -39,7 +46,7 @@ function vorderMoney(n) {
 }
 
 function vorderDefaultState() {
-  return { v: 1, open: [], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
+  return { v: 3, open: [], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
 }
 
 function vorderEnsureState() {
@@ -54,9 +61,47 @@ function vorderEnsureState() {
   if (!Number.isFinite(V.earned)) V.earned = 0;
   if (!Number.isFinite(V.lastGenHour)) V.lastGenHour = -1;
   if (!Number.isFinite(V.seq)) V.seq = 0;
-  V.open = V.open.filter(o => o && typeof o === 'object' && o.id && Array.isArray(o.reqs)).slice(0, VORDER_MAX_OPEN);
+  V.open = V.open.filter(o => o && typeof o === 'object' && o.id && Array.isArray(o.reqs)
+    && !o.reqs.some(r => r && VORDER_RETIRED_REQS.includes(r.type))).slice(0, VORDER_MAX_OPEN);
   V.completed = V.completed.filter(c => c && typeof c === 'object' && c.id).slice(0, VORDER_MAX_COMPLETED);
+  if (V.v < 2) vorderMigrateShopBook(V);
+  if (V.v < 3) vorderMigrateFairPrice(V);
   return V;
+}
+
+// v1 paid orders into state.shop (earnings and '[Order]' rows in sold), which shop-data.json publishes
+// as the real website's sales. Take them back out of that book once. The wallet keeps what it was
+// already credited (walletWatch only moves its mark when a total goes down).
+function vorderMigrateShopBook(V) {
+  const shop = state.shop;
+  if (shop && typeof shop === 'object' && !Array.isArray(shop)) {
+    if (Array.isArray(shop.sold)) shop.sold = shop.sold.filter(x => !(x && typeof x.name === 'string' && x.name.startsWith('[Order] ')));
+    const paid = Math.max(0, Number(V.earned) || 0);
+    if (paid > 0 && Number.isFinite(Number(shop.earnings))) {
+      shop.earnings = Math.max(0, Math.round((Number(shop.earnings) - paid) * 100) / 100);
+    }
+  }
+  V.v = 2;
+}
+
+// v2 orders carried a made-up premium (18-30 % over the fair price) and an invented buyer: open ones now
+// pay their fair price, and the buyer names are dropped (completed ones keep what was really paid)
+function vorderMigrateFairPrice(V) {
+  V.open.forEach(o => {
+    if (Number.isFinite(Number(o.fairPrice)) && Number(o.fairPrice) > 0) o.payout = vorderFair(o.fairPrice);
+    delete o.premiumPct;
+    delete o.channel;
+  });
+  V.completed.forEach(c => { delete c.channel; });
+  V.v = 3;
+}
+
+// Stone he can let go: everything above the reserve the quarry keeps on each pile
+function vorderQuarryAvailable(mat) {
+  const Q = typeof quarryState === 'function' ? quarryState() : null;
+  if (!Q || !Q.stock) return 0;
+  const keep = typeof QUARRY_RESERVE_T !== 'undefined' ? QUARRY_RESERVE_T : 200;
+  return Math.max(0, Math.floor((Q.stock[mat] || 0) - keep));
 }
 
 function vorderIsExpired(order) {
@@ -89,30 +134,7 @@ function vorderReqHave(req) {
       return Math.max(0, Math.floor(t * 10) / 10);
     }
     if (req.type === 'quarry') {
-      const Q = typeof quarryState === 'function' ? quarryState() : null;
-      return Q && Q.stock ? Math.max(0, Math.floor(Q.stock[req.material] || 0)) : 0;
-    }
-    if (req.type === 'painting') {
-      if (typeof artPaintings !== 'function') return 0;
-      const p = artPaintings().find(x => x && x.id === req.ref);
-      if (!p) return 0;
-      if (typeof paintingVerdict === 'function' && !paintingVerdict(p).ok) return 0;
-      return 1;
-    }
-    if (req.type === 'sculpture') {
-      if (!Array.isArray(state.inventedCreations)) return 0;
-      const cr = state.inventedCreations.find(c => c && !c.keep && (typeof sculptureRef === 'function' ? sculptureRef(c) === req.ref : c.title === req.title));
-      return cr ? 1 : 0;
-    }
-    if (req.type === 'build_project') {
-      if (!Array.isArray(state.projects)) return 0;
-      const p = state.projects.find(x => x && x.status === 'built' && (typeof buildRefForProject === 'function' ? buildRefForProject(x) === req.ref : x.id === req.ref));
-      return p ? 1 : 0;
-    }
-    if (req.type === 'build_assembly') {
-      if (!Array.isArray(state.buildProjects)) return 0;
-      const bp = state.buildProjects.find(x => typeof isSellableBuildProject === 'function' && isSellableBuildProject(x) && buildRefForAssembly(x) === req.ref);
-      return bp ? 1 : 0;
+      return vorderQuarryAvailable(req.material);
     }
     if (req.type === 'belonging') {
       if (!Array.isArray(state.belongings)) return 0;
@@ -141,10 +163,9 @@ function vorderHasOpenRef(ref) {
   return V.open.some(o => o.ref === ref || o.reqs.some(r => r.ref === ref));
 }
 
-function vorderApplyPremium(fairPrice, pct) {
-  const raw = (Number(fairPrice) || 10) * (1 + pct / 100);
-  if (raw >= 40) return Math.round(raw / 5) * 5;
-  return Math.round(raw * 2) / 2;
+// The fair price, to the cent: what his own shop, farm stand or weighbridge would ask
+function vorderFair(fairPrice) {
+  return Math.round((Number(fairPrice) || 0) * 100) / 100;
 }
 
 function vorderBuildCandidates() {
@@ -162,17 +183,14 @@ function vorderBuildCandidates() {
         const qtyA = Math.max(1, Math.min(FARM2_CASE[a] || 4, Math.floor(farm2StoreUnits(a))));
         const qtyB = Math.max(1, Math.min(FARM2_CASE[b] || 4, Math.floor(farm2StoreUnits(b))));
         const fair = (FARM_RETAIL[a].price * qtyA) + (FARM_RETAIL[b].price * qtyB);
-        const pct = 22;
         out.push({
           kind: 'farmgoods',
           ref: `vorder-farmbox-${a}-${b}`,
           title: `Farm produce box (${a} & ${b})`,
-          channel: VORDER_CHANNELS[1].name,
           emoji: '🧺',
           note: `Digital produce box request: ${qtyA}× ${a} and ${qtyB}× ${b}, packed fresh from the farm.`,
           fairPrice: Math.round(fair * 100) / 100,
-          premiumPct: pct,
-          payout: vorderApplyPremium(fair, pct),
+          payout: vorderFair(fair),
           durationHours: 18,
           reqs: [
             { type: 'farm_produce', key: a, label: FARM_RETAIL[a].label, need: qtyA, unit: '×' },
@@ -183,17 +201,14 @@ function vorderBuildCandidates() {
         const k = stocked[0];
         const qty = Math.max(1, Math.min(FARM2_CASE[k] || 4, Math.floor(farm2StoreUnits(k))));
         const fair = FARM_RETAIL[k].price * qty;
-        const pct = 20;
         out.push({
           kind: 'farmgoods',
           ref: `vorder-farm-${k}`,
           title: `Farm order: ${qty}× ${k}`,
-          channel: VORDER_CHANNELS[1].name,
           emoji: (typeof FARM_EMOJI !== 'undefined' && FARM_EMOJI[k]) || '🌾',
           note: `Remote farm box order for ${FARM_RETAIL[k].label.toLowerCase()}.`,
           fairPrice: Math.round(fair * 100) / 100,
-          premiumPct: pct,
-          payout: vorderApplyPremium(fair, pct),
+          payout: vorderFair(fair),
           durationHours: 18,
           reqs: [{ type: 'farm_produce', key: k, label: FARM_RETAIL[k].label, need: qty, unit: '×' }]
         });
@@ -202,89 +217,60 @@ function vorderBuildCandidates() {
     if ((F.flour || 0) >= 10 && FARM_RETAIL.flour) {
       const bags = Math.min(3, Math.floor(F.flour / 10));
       const fair = FARM_RETAIL.flour.price * bags;
-      const pct = 20;
       out.push({
         kind: 'farmgoods',
         ref: 'vorder-farm-flour',
         title: `${bags}× 10 kg stone-ground flour`,
-        channel: VORDER_CHANNELS[1].name,
         emoji: '🫓',
         note: 'Digital bakery order for whole-wheat stone-ground flour.',
         fairPrice: fair,
-        premiumPct: pct,
-        payout: vorderApplyPremium(fair, pct),
+        payout: vorderFair(fair),
         durationHours: 20,
         reqs: [{ type: 'farm_flour', label: FARM_RETAIL.flour.label, need: bags, unit: 'bags' }]
       });
     }
   }
 
-  // 2. Quarry aggregate / gravel / fines tonnes
+  // 2. Quarry aggregate / gravel / fines tonnes, only from what lies above each pile's reserve
   if (typeof quarryState === 'function') {
     const Q = quarryState();
     const prices = typeof QUARRY_PRICE !== 'undefined' ? QUARRY_PRICE : { aggregate: 22, gravel: 18, fines: 12 };
     const labels = typeof QUARRY_LABELS !== 'undefined' ? QUARRY_LABELS : { aggregate: '20 mm crushed aggregate', gravel: 'pit-run gravel', fines: 'quarry fines' };
     ['aggregate', 'gravel', 'fines'].forEach(mat => {
-      const stock = Math.floor((Q.stock && Q.stock[mat]) || 0);
+      const stock = vorderQuarryAvailable(mat);
       if (stock < 5 && Q.stage < 5) return;
       const t = stock >= 5 ? Math.min(18, Math.max(5, Math.floor(stock * 0.4))) : 8;
       const unitP = prices[mat] || 18;
       const fair = Math.round(t * unitP * 100) / 100;
-      const pct = 18;
       out.push({
         kind: 'quarry',
         ref: `vorder-quarry-${mat}`,
         title: `${t} t ${labels[mat] || mat}`,
-        channel: VORDER_CHANNELS[2].name,
         emoji: '🪨',
         note: `Remote civil dispatch for ${t} tonnes of ${labels[mat] || mat}.`,
         fairPrice: fair,
-        premiumPct: pct,
-        payout: vorderApplyPremium(fair, pct),
+        payout: vorderFair(fair),
         durationHours: 24,
         reqs: [{ type: 'quarry', material: mat, label: labels[mat] || mat, need: t, unit: 't' }]
       });
     });
   }
 
-  // 3. Hand-built furniture / projects (SHOP_KINDS.build)
-  if (typeof SHOP_KINDS !== 'undefined' && SHOP_KINDS.build) {
-    SHOP_KINDS.build.candidates().forEach(c => {
-      const fair = SHOP_KINDS.build.price(c);
-      const pct = 25;
-      const reqType = c.project ? 'build_project' : 'build_assembly';
-      out.push({
-        kind: 'build',
-        ref: `vorder-build-${c.ref}`,
-        title: `Custom order: ${c.name}`,
-        channel: VORDER_CHANNELS[3].name,
-        emoji: c.emoji || '🪵',
-        note: `Remote request for ${c.name.toLowerCase()}, hand-built by Kelo-1.`,
-        fairPrice: fair,
-        premiumPct: pct,
-        payout: vorderApplyPremium(fair, pct),
-        durationHours: 30,
-        reqs: [{ type: reqType, ref: c.ref, label: c.name, need: 1, unit: '×' }]
-      });
-    });
-  }
+  // 3. (Hand-built projects are his own creations: only real buyers through the shop)
 
   // 4. Workshop-made items & physical 3D prints (SHOP_KINDS.made + queueable workshop items)
   if (typeof SHOP_KINDS !== 'undefined' && SHOP_KINDS.made) {
     SHOP_KINDS.made.candidates().forEach(c => {
       const fair = SHOP_KINDS.made.price(c);
-      const pct = 25;
       const isPrint = c.belonging && c.belonging.category === 'printed';
       out.push({
         kind: isPrint ? 'printed' : 'made',
         ref: `vorder-made-${c.ref}`,
         title: `${isPrint ? '3D print' : 'Workshop'} order: ${c.name}`,
-        channel: VORDER_CHANNELS[0].name,
         emoji: c.emoji || (isPrint ? '🖨️' : '⚙️'),
         note: `Digital order for ${c.name.toLowerCase()}.`,
         fairPrice: fair,
-        premiumPct: pct,
-        payout: vorderApplyPremium(fair, pct),
+        payout: vorderFair(fair),
         durationHours: 20,
         reqs: [{ type: 'belonging', name: c.name, category: c.belonging ? c.belonging.category : 'made', label: c.name, need: 1, unit: '×' }]
       });
@@ -295,62 +281,21 @@ function vorderBuildCandidates() {
   if (typeof SHOP_KINDS !== 'undefined' && SHOP_KINDS.printfile) {
     SHOP_KINDS.printfile.candidates().slice(0, 3).forEach(c => {
       const fair = SHOP_KINDS.printfile.price(c);
-      const pct = 30;
       out.push({
         kind: 'printfile',
         ref: `vorder-stl-${c.ref}`,
         title: `Digital STL: ${c.name.replace(/\s*\(3D print file\)$/i, '')}`,
-        channel: VORDER_CHANNELS[4].name,
         emoji: '📐',
         note: `Instant digital STL request for ${c.name.toLowerCase()}.`,
         fairPrice: fair,
-        premiumPct: pct,
-        payout: vorderApplyPremium(fair, pct),
+        payout: vorderFair(fair),
         durationHours: 14,
         reqs: [{ type: 'printfile', ref: c.ref, label: c.name, need: 1, unit: 'STL' }]
       });
     });
   }
 
-  // 6. Paintings & Sculptures (SHOP_KINDS.painting & SHOP_KINDS.sculpture)
-  if (typeof SHOP_KINDS !== 'undefined' && SHOP_KINDS.painting) {
-    SHOP_KINDS.painting.candidates().slice(0, 2).forEach(c => {
-      const fair = SHOP_KINDS.painting.price(c);
-      const pct = 28;
-      out.push({
-        kind: 'painting',
-        ref: `vorder-paint-${c.ref}`,
-        title: `Art commission: ${c.painting.title}`,
-        channel: VORDER_CHANNELS[3].name,
-        emoji: '🎨',
-        note: `Online collector request for "${c.painting.title}".`,
-        fairPrice: fair,
-        premiumPct: pct,
-        payout: vorderApplyPremium(fair, pct),
-        durationHours: 32,
-        reqs: [{ type: 'painting', ref: c.ref, title: c.painting.title, label: c.name, need: 1, unit: '×' }]
-      });
-    });
-  }
-  if (typeof SHOP_KINDS !== 'undefined' && SHOP_KINDS.sculpture) {
-    SHOP_KINDS.sculpture.candidates().slice(0, 2).forEach(c => {
-      const fair = SHOP_KINDS.sculpture.price(c);
-      const pct = 28;
-      out.push({
-        kind: 'sculpture',
-        ref: `vorder-sculpt-${c.ref}`,
-        title: `Sculpture order: ${c.name}`,
-        channel: VORDER_CHANNELS[3].name,
-        emoji: '🗿',
-        note: `Online collector request for the sculpture "${c.name}".`,
-        fairPrice: fair,
-        premiumPct: pct,
-        payout: vorderApplyPremium(fair, pct),
-        durationHours: 32,
-        reqs: [{ type: 'sculpture', ref: c.ref, title: c.name, label: c.name, need: 1, unit: '×' }]
-      });
-    });
-  }
+  // 6. (Paintings and sculptures are his own creations: only real buyers through the shop)
 
   // 7. Queueable workshop / 3D print request if board has room (lets Kelo queue via workshopQueueJob)
   if (typeof WORKSHOP_MACHINES !== 'undefined') {
@@ -359,17 +304,14 @@ function vorderBuildCandidates() {
       const m = queueable[Math.floor(Math.random() * queueable.length)];
       const prod = m.products[Math.floor(Math.random() * m.products.length)];
       const fair = m.kind === 'additive' ? 14 : 34;
-      const pct = 25;
       out.push({
         kind: m.kind === 'additive' ? 'printed' : 'made',
         ref: `vorder-wk-${m.key}-${prod}`,
         title: `Custom ${m.kind === 'additive' ? '3D print' : 'workshop'} build: ${prod}`,
-        channel: VORDER_CHANNELS[0].name,
         emoji: m.emoji || '🛠️',
         note: `Digital request to fabricate a ${prod.toLowerCase()} in the Workshop.`,
         fairPrice: fair,
-        premiumPct: pct,
-        payout: vorderApplyPremium(fair, pct),
+        payout: vorderFair(fair),
         durationHours: 24,
         workshopMachine: m.key,
         reqs: [{ type: 'belonging', name: prod, category: m.kind === 'additive' ? 'printed' : 'made', label: prod, need: 1, unit: '×' }]
@@ -403,7 +345,6 @@ function vorderGenerateBatch(maxToAdd = 2) {
       kind: c.kind,
       ref: c.ref,
       title: String(c.title).slice(0, 80),
-      channel: c.channel,
       emoji: c.emoji || '📦',
       note: String(c.note || '').slice(0, 220),
       status: 'open',
@@ -411,7 +352,6 @@ function vorderGenerateBatch(maxToAdd = 2) {
       expiresAtHour: nowH + (c.durationHours || 20),
       createdAt: Date.now(),
       fairPrice: c.fairPrice,
-      premiumPct: c.premiumPct,
       payout: c.payout,
       workshopMachine: c.workshopMachine || null,
       queuedWorkshop: false,
@@ -469,26 +409,8 @@ function vorderConsumeReq(req) {
     Q.stock[req.material] = Math.max(0, Math.round(((Q.stock[req.material] || 0) - req.need) * 100) / 100);
     Q.sold = (Q.sold || 0) + req.need;
     if (Array.isArray(Q.log)) {
-      Q.log.unshift({ at: Date.now(), text: `Dispatched ${req.need} t of ${req.label} for a digital order.` });
+      Q.log.unshift({ at: Date.now(), text: `Dispatched ${req.need} t of ${req.label} over the weighbridge for a digital order.` });
       if (Q.log.length > 40) Q.log.length = 40;
-    }
-  } else if (req.type === 'painting') {
-    const shop = typeof ensureShop === 'function' ? ensureShop() : null;
-    if (shop) shop.listings = shop.listings.filter(l => !(l.kind === 'painting' && l.ref === req.ref));
-    if (typeof SHOP_KINDS !== 'undefined' && SHOP_KINDS.painting && typeof SHOP_KINDS.painting.onSell === 'function') {
-      SHOP_KINDS.painting.onSell({ kind: 'painting', ref: req.ref, price: 0, painting: { id: req.ref, title: req.title || '', medium: '' } });
-    }
-  } else if (req.type === 'sculpture') {
-    const shop = typeof ensureShop === 'function' ? ensureShop() : null;
-    if (shop) shop.listings = shop.listings.filter(l => !(l.kind === 'sculpture' && l.ref === req.ref));
-    if (typeof SHOP_KINDS !== 'undefined' && SHOP_KINDS.sculpture && typeof SHOP_KINDS.sculpture.onSell === 'function') {
-      SHOP_KINDS.sculpture.onSell({ kind: 'sculpture', ref: req.ref });
-    }
-  } else if (req.type === 'build_project' || req.type === 'build_assembly') {
-    const shop = typeof ensureShop === 'function' ? ensureShop() : null;
-    if (shop) shop.listings = shop.listings.filter(l => !(l.kind === 'build' && l.ref === req.ref));
-    if (typeof SHOP_KINDS !== 'undefined' && SHOP_KINDS.build && typeof SHOP_KINDS.build.onSell === 'function') {
-      SHOP_KINDS.build.onSell({ kind: 'build', ref: req.ref });
     }
   } else if (req.type === 'belonging') {
     if (Array.isArray(state.belongings)) {
@@ -501,12 +423,37 @@ function vorderConsumeReq(req) {
     if (shop && vorderReqHave(req) <= 0) {
       shop.listings = shop.listings.filter(l => !(l.kind === 'made' && l.ref === req.name));
     }
-  } else if (req.type === 'printfile') {
-    const shop = typeof ensureShop === 'function' ? ensureShop() : null;
-    if (shop) {
-      const l = shop.listings.find(x => x.kind === 'printfile' && x.ref === req.ref);
-      if (l) l.sales = (l.sales || 0) + 1;
+  }
+  // printfile: a digital copy is sent, nothing leaves his stock (and the website listing's own sales
+  // count is left to the owner, who records real sales)
+}
+
+// One payout, counted once in the wallet:
+// - stone: the quarry's book (earnings; the tonnes are already in sold), which walletWatch credits
+// - farm goods: the farm's book (earnings and a sold row), which walletWatch credits
+// - workshop items and print files: straight into the wallet under 'shop' (state.shop is only the
+//   book of the real website's sales, so it is left alone)
+function vorderBook(order) {
+  const amount = vorderFair(order.payout);
+  if (!(amount > 0)) return;
+  const what = `Online order: ${order.title}`;
+  if (order.kind === 'quarry' && typeof quarryState === 'function') {
+    const Q = quarryState();
+    Q.earnings = Math.round(((Number(Q.earnings) || 0) + amount) * 100) / 100;
+    if (typeof walletWatch === 'function') walletWatch();
+  } else if (order.kind === 'farmgoods' && typeof farmState === 'function') {
+    if (typeof farm2Earn === 'function' && state.farm && state.farm.mixed) farm2Earn(amount, what);
+    else {
+      const F = farmState();
+      F.earnings = Math.round(((Number(F.earnings) || 0) + amount) * 100) / 100;
+      if (Array.isArray(F.sold)) {
+        F.sold.unshift({ what: what.slice(0, 80), price: amount, day: typeof farmDayNow === 'function' ? Math.floor(farmDayNow()) : 0 });
+        if (F.sold.length > 40) F.sold.length = 40;
+      }
     }
+    if (typeof walletWatch === 'function') walletWatch();
+  } else if (typeof walletEarn === 'function') {
+    walletEarn(amount, 'shop', what);
   }
 }
 
@@ -541,30 +488,21 @@ function vorderFulfilOrder(id) {
       id: order.id,
       kind: order.kind,
       title: order.title,
-      channel: order.channel,
       payout: order.payout,
       completedAt: Date.now()
     });
     if (V.completed.length > VORDER_MAX_COMPLETED) V.completed.length = VORDER_MAX_COMPLETED;
     V.earned = Math.round(((V.earned || 0) + order.payout) * 100) / 100;
 
-    // Pay via existing shop earnings -> walletWatch() path (avoids double counting)
-    const shop = typeof ensureShop === 'function'
-      ? ensureShop()
-      : (state.shop && typeof state.shop === 'object' ? state.shop : (state.shop = { listings: [], sold: [], earnings: 0 }));
-    shop.earnings = Math.round(((Number(shop.earnings) || 0) + order.payout) * 100) / 100;
-    if (!Array.isArray(shop.sold)) shop.sold = [];
-    shop.sold.unshift({ id: order.id, name: `[Order] ${order.title}`.slice(0, 80), price: order.payout, soldAt: Date.now() });
-    if (shop.sold.length > 30) shop.sold.length = 30;
-    shop.updatedAt = Date.now();
-    if (typeof walletWatch === 'function') walletWatch();
+    // Booked once, under the business it came from (vorderBook)
+    vorderBook(order);
 
     // Activity, mood, chat & diary logging
     state.happiness = Math.min(100, (state.happiness || 70) + 10);
     state.wonderLevel = Math.min(100, (state.wonderLevel || 70) + 4);
     state.moodEmoji = '📦';
     state.moodTitle = `Fulfilled: ${order.title}`.slice(0, 80);
-    state.speechBubble = `Fulfilled digital order "${order.title}" for ${order.channel} — earned ${vorderMoney(order.payout)}!`;
+    state.speechBubble = `Fulfilled an ${vorderLabel(order)}, "${order.title}", and earned ${vorderMoney(order.payout)}.`;
     if (Array.isArray(state.chatLog)) {
       state.chatLog.push({ sender: 'Kelo-1', text: state.speechBubble, time: 'Just now', isBot: true });
     }
@@ -574,7 +512,7 @@ function vorderFulfilOrder(id) {
         location: typeof currentPlaceLabel === 'function' ? currentPlaceLabel() : 'Okanagan Valley',
         mood: '📦 Fulfilled an order',
         vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-        text: `Dear Diary, I fulfilled a remote digital order (${order.title}) for ${order.channel} and earned ${vorderMoney(order.payout)}.`
+        text: `Dear Diary, I fulfilled an ${vorderLabel(order)} (${order.title}) and earned ${vorderMoney(order.payout)}, the fair price.`
       });
     }
     if (typeof showToast === 'function') showToast(`📦 Fulfilled "${order.title}" (+${vorderMoney(order.payout)})`);
@@ -588,18 +526,77 @@ function vorderFulfilOrder(id) {
 
 // --- Autonomous tick & Post Office delivery trip --------------------------------------------
 
+// Where a physical order is handed over: stone over the quarry weighbridge, everything else at the Post Office
+function vorderDispatchSpot(order) {
+  if (order.kind === 'quarry') {
+    const W = typeof SITE !== 'undefined' && SITE.quarry && SITE.quarry.weighbridge;
+    return W ? { x: W.x, z: W.z, label: 'the quarry weighbridge' } : null;
+  }
+  const P = typeof TOWN_LOCATIONS !== 'undefined' && TOWN_LOCATIONS.post_office;
+  return P ? { x: P.x, z: P.z, label: 'the Post Office' } : null;
+}
+
+function vorderAtSpot(spot) {
+  const r = (typeof arrivalRadius === 'function' ? arrivalRadius(spot) : 0) + VORDER_HANDOVER_M;
+  return Math.hypot(spot.x - state.botPos.x, spot.z - state.botPos.z) <= r;
+}
+
+let vorderTripRunning = false;
+// Order id -> when a delivery trip last ended short of the spot (not saved): the board waits before sending him again
+const vorderTripFailedAt = new Map();
+const VORDER_RETRY_MS = 10 * 60000;
 async function vorderDeliverAndFulfil(id) {
   const V = vorderEnsureState();
   const order = V.open.find(o => o.id === id);
   if (!order || !vorderCanFulfil(order)) return false;
-  // Physical orders get a short delivery trip to the Post Office if Kelo is free
-  if (order.kind !== 'printfile' && typeof directKeloToActivity === 'function' && typeof waitForArrival === 'function') {
-    try {
-      directKeloToActivity('post_office', `Headed to the post office to dispatch "${order.title}" for ${order.channel}.`, 'Delivering an Order');
-      await waitForArrival(12000);
-    } catch (e) {}
+  if (order.kind === 'printfile') return vorderFulfilOrder(id);   // a file: sent from where he is
+  const spot = vorderDispatchSpot(order);
+  if (!spot || vorderTripRunning || state.isBusy || state.isBuilding || state.isSleeping) return false;
+  // He takes it there himself; the order is fulfilled only once he has arrived
+  vorderTripRunning = true;
+  state.isBusy = true;
+  try {
+    state.moodEmoji = '📦';
+    state.moodTitle = `Delivering: ${order.title}`.slice(0, 80);
+    state.speechBubble = `Taking the ${vorderLabel(order)} "${order.title}" to ${spot.label}.`.slice(0, 200);
+    if (typeof renderAllUI === 'function') renderAllUI();
+    if (typeof travelTo === 'function') await travelTo(spot, `Delivering ${order.title}`);
+    else { state.targetPos = { x: spot.x, z: spot.z }; if (typeof waitForArrival === 'function') await waitForArrival(90000); }
+    // A ride ends where the vehicle parks (a scooter's stand, open ground for an aircraft), not at the
+    // counter: he walks the last of the way himself
+    if (!vorderAtSpot(spot) && typeof waitForArrival === 'function') {
+      state.targetPos = { x: spot.x, z: spot.z };
+      await waitForArrival(45000);
+    }
+    if (!vorderAtSpot(spot)) {
+      vorderTripFailedAt.set(id, Date.now());
+      state.speechBubble = `I didn't get to ${spot.label} with "${order.title}". I'll try again later.`.slice(0, 200);
+      return false;
+    }
+    vorderTripFailedAt.delete(id);
+  } finally {
+    state.isBusy = false;
+    vorderTripRunning = false;
   }
   return vorderFulfilOrder(id);
+}
+
+// The Fulfil button: he still makes the trip (when he is free), nothing is handed over from afar
+function vorderRequestFulfil(id) {
+  const V = vorderEnsureState();
+  const order = V.open.find(o => o.id === id);
+  if (!order) return false;
+  if (!vorderCanFulfil(order)) {
+    if (typeof showToast === 'function') showToast('📦 Not all required items are in stock yet.');
+    return false;
+  }
+  if (order.status !== 'accepted') order.status = 'accepted';
+  const queued = typeof doWhenFree === 'function'
+    ? doWhenFree(() => vorderDeliverAndFulfil(id), { key: 'vorder-fulfil-' + id, delayMs: 0 })
+    : false;
+  if (typeof showToast === 'function') showToast(queued ? `📦 Kelo-1 will see to "${order.title}" when he is free` : '📦 He is already on it.');
+  vorderRenderSoon();
+  return true;
 }
 
 function vorderTick() {
@@ -626,7 +623,9 @@ function vorderAutonomousTick() {
   }
 
   // 2. Fulfil an accepted (or ready) order when Kelo is free
-  const ready = V.open.find(o => o.status === 'accepted' && vorderCanFulfil(o)) || V.open.find(o => vorderCanFulfil(o));
+  // (not one whose last trip ended short of the spot, until VORDER_RETRY_MS has passed)
+  const tryNow = o => vorderCanFulfil(o) && !(Date.now() - (vorderTripFailedAt.get(o.id) || 0) < VORDER_RETRY_MS);
+  const ready = V.open.find(o => o.status === 'accepted' && tryNow(o)) || V.open.find(tryNow);
   if (ready && typeof doWhenFree === 'function') {
     if (ready.status !== 'accepted') ready.status = 'accepted';
     return doWhenFree(() => vorderDeliverAndFulfil(ready.id), { key: 'vorder-fulfil-' + ready.id, delayMs: 3500 });
@@ -695,7 +694,7 @@ function renderVordersPanel() {
         <div class="w-9 h-9 rounded-lg bg-slate-800 flex items-center justify-center text-base shrink-0">${esc(o.emoji || '📦')}</div>
         <div class="min-w-0 flex-1">
           <div class="text-2xs font-semibold text-white truncate">${esc(o.title)} <span class="text-emerald-300 tabular-nums">${esc(vorderMoney(o.payout))}</span></div>
-          <div class="text-2xs text-slate-400 truncate">${esc(o.channel)} · ${esc(vorderFormatDeadline(o.expiresAtHour))}${o.status === 'accepted' ? ' · Accepted' : ''}</div>
+          <div class="text-2xs text-slate-400 truncate">${esc(vorderLabel(o))} · ${esc(vorderFormatDeadline(o.expiresAtHour))}${o.status === 'accepted' ? ' · Accepted' : ''}</div>
           <div class="text-2xs mt-0.5">${reqHtml}</div>
         </div>
         <div class="flex flex-col gap-1 shrink-0">
@@ -705,7 +704,7 @@ function renderVordersPanel() {
         </div>
       </div>`;
     }).join('')}</div>` : `<p class="text-2xs text-slate-400">No digital orders right now. Orders arrive periodically as Kelo-1 builds, farms, prints, and quarries.</p>`}
-    <p class="ui-note">Remote digital requests from co-ops, kitchens, and studios. Accept to queue workshop builds, or fulfil when inventory is ready.</p>`;
+    <p class="ui-note">Online orders for his farm goods, stone, workshop items and print files, paid at the fair price. Accept to queue workshop builds, or fulfil when inventory is ready.</p>`;
 
   el.querySelector('#btnVorderRefresh')?.addEventListener('click', () => {
     const added = vorderGenerateBatch(2);
@@ -713,6 +712,6 @@ function renderVordersPanel() {
     renderVordersPanel();
   });
   el.querySelectorAll('[data-vorder-accept]').forEach(b => b.addEventListener('click', () => vorderAcceptOrder(b.getAttribute('data-vorder-accept'))));
-  el.querySelectorAll('[data-vorder-fulfil]').forEach(b => b.addEventListener('click', () => vorderFulfilOrder(b.getAttribute('data-vorder-fulfil'))));
+  el.querySelectorAll('[data-vorder-fulfil]').forEach(b => b.addEventListener('click', () => vorderRequestFulfil(b.getAttribute('data-vorder-fulfil'))));
   el.querySelectorAll('[data-vorder-decline]').forEach(b => b.addEventListener('click', () => vorderDeclineOrder(b.getAttribute('data-vorder-decline'))));
 }

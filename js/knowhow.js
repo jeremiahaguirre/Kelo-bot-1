@@ -121,8 +121,7 @@ function requestFuel(fuel, why) {
       }
       // Already waiting for some (asked, or sitting in the mailbox)?
       if (state.requestsToUser.some(r => !r.fulfilled && type.re.test(r.requestedGear || '')) || state.mailbox.some(m => type.re.test(m.name || ''))) return;
-      addItemRequest(type.ask, 'fuel', why, 'Fuel');
-      showToast(`⛽ Kelo-1 asked for ${type.ask.toLowerCase()}`);
+      if (addItemRequest(type.ask, 'fuel', why, 'Fuel')) showToast(`⛽ Kelo-1 asked for ${type.ask.toLowerCase()}`);
     }
 
 // Every drive burns some of the tank (or battery charge for electric scooters)

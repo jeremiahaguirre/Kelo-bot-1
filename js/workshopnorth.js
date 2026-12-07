@@ -889,69 +889,9 @@ function northYardSummaryForAI() {
       return `North yard (over the pass behind the Workshop): garage hall with 4 tall bays (drive-through for the pickup and trailer, service pit, heavy column lift, wash) for vehicles too big for door 1 and the car elevator; big hangar with build bays 3 and 4 (${free.length} free) and 3 parking bays. Runway field north of it: ${RUNWAY_FIELD.developed ? 'runway built' : 'undeveloped, kept clear'}.`;
     }
 
-let runwayGroup = null;
-function buildRunwayField3D() {
-      if (runwayGroup || typeof RUNWAY_FIELD === 'undefined' || !scene) return;
-      const R = RUNWAY_FIELD;
-      const g = new THREE.Group();
-      g.name = 'runway-16-34';
-      const y = (R.y || 0.05) + 0.02;
-      const len = Math.min(260, Math.abs(R.maxZ - R.minZ) - 16);
-      const rw = 26;
-      const cz = R.maxZ - 10 - len / 2;
-      const asph = new THREE.MeshStandardMaterial({ color: 0x262a32, roughness: 0.88 });
-      const white = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.06, len), asph);
-      strip.position.set(R.centerX, y, cz); strip.receiveShadow = true; g.add(strip);
-      // Taxiway apron connecting North Hangar to Runway 16/34
-      const tw = R.taxiway || { minX: 14, maxX: 50, minZ: -172, maxZ: -150 };
-      const taxi = new THREE.Mesh(new THREE.BoxGeometry(tw.maxX - tw.minX, 0.05, 8), asph);
-      taxi.position.set((tw.minX + tw.maxX) / 2, y, R.maxZ - 14); taxi.receiveShadow = true; g.add(taxi);
-      // Threshold piano-key bars & centerline dashes
-      [-1, 1].forEach(sd => {
-        const tz = cz + sd * (len / 2 - 4);
-        for (let kx = -10; kx <= 10; kx += 2.5) {
-          if (Math.abs(kx) < 1.5) continue;
-          const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 4.5), white);
-          bar.rotation.x = -Math.PI / 2; bar.position.set(R.centerX + kx, y + 0.035, tz); g.add(bar);
-        }
-      });
-      for (let dz = -len / 2 + 14; dz <= len / 2 - 14; dz += 12) {
-        const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 5.5), white);
-        dash.rotation.x = -Math.PI / 2; dash.position.set(R.centerX, y + 0.035, cz + dz); g.add(dash);
-      }
-      // Runway edge lights + PAPI approach lights
-      const edgeMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfde047, emissiveIntensity: 1.3 });
-      const papiRed = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.4 });
-      const papiWht = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef9c3, emissiveIntensity: 1.4 });
-      for (let dz = -len / 2 + 6; dz <= len / 2 - 6; dz += 16) {
-        [-rw / 2 - 0.5, rw / 2 + 0.5].forEach(ox => {
-          const lt = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), edgeMat);
-          lt.position.set(R.centerX + ox, y + 0.2, cz + dz); g.add(lt);
-        });
-      }
-      for (let i = 0; i < 4; i++) {
-        const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.35, 0.4), i < 2 ? papiRed : papiWht);
-        p.position.set(R.centerX - rw / 2 - 2.5 - i * 1.4, y + 0.25, cz + len / 2 - 18); g.add(p);
-      }
-      // Animated orange windsock beside the threshold
-      const sockMast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 4.5, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.6 }));
-      sockMast.position.set(R.centerX + rw / 2 + 3.5, y + 2.25, cz + len / 2 - 14);
-      const sock = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.4, 10, 1, true), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6, side: THREE.DoubleSide }));
-      sock.rotation.z = -Math.PI / 2;
-      sock.position.set(R.centerX + rw / 2 + 4.2, y + 4.3, cz + len / 2 - 14);
-      sock.onBeforeRender = () => { sock.rotation.y = Math.sin(performance.now() * 0.0015) * 0.25; };
-      g.add(sockMast, sock);
-      scene.add(g);
-      runwayGroup = g;
-      R.developed = true;
-      R.stage = 'lit';
-    }
-
 function buildWorkshopNorth3D() {
       try { buildGarageHall3D(); } catch (e) { console.warn('garage hall', e); }
       try { buildNorthHangar3D(); } catch (e) { console.warn('big hangar', e); }
-      try { buildRunwayField3D(); } catch (e) { console.warn('runway', e); }
       try {
         const clad = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.6, metalness: 0.2 }), roof = new THREE.MeshStandardMaterial({ color: 0x8b98a6, roughness: 0.6, metalness: 0.4 });
         const look = k => wnBuilt[k] && wnBuilt[k].userData && wnBuilt[k].userData.shedLook;

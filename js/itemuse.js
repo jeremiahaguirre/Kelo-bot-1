@@ -395,13 +395,13 @@ function useUpItem(name, amount = 1, { quiet = false, why = '' } = {}) {
 
 function noteRanOut(name, k = itemKindOf(name), why = '') {
       const plain = plainItem(name);
-      const ask = stillNeeds(name, k);
-      if (ask) addItemRequest(name, categorizeItem(name), `I used up the last of my ${plain.toLowerCase()} and I still need it for ${purposeSay(k.uses[0])}.`, 'Ran out');
-      state.speechBubble = `That's the last of the ${plain.toLowerCase()}.${ask ? ' I asked for more.' : ''}`;
+      const need = stillNeeds(name, k);
+      const ask = need && addItemRequest(name, categorizeItem(name), `I used up the last of my ${plain.toLowerCase()} and I still need it for ${purposeSay(k.uses[0])}.`, 'Ran out');
+      state.speechBubble = `That's the last of the ${plain.toLowerCase()}.${ask ? ' I asked for more.' : need ? ' I\'ll ask for more once my other requests are answered.' : ''}`;
       state.diaryEntries.unshift({
         time: 'Ran Out', location: currentPlaceLabel(), mood: `🫙 Used up the ${plain.toLowerCase()}`.slice(0, 80),
         vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-        text: `Dear Diary, I used up the last of the ${plain.toLowerCase()}${why ? ` ${why}` : ''}. ${ask ? `I still need it for ${purposeSay(k.uses[0])}, so I asked for more.` : "It's all gone now, and that's fine."}`
+        text: `Dear Diary, I used up the last of the ${plain.toLowerCase()}${why ? ` ${why}` : ''}. ${ask ? `I still need it for ${purposeSay(k.uses[0])}, so I asked for more.` : need ? `I still need it for ${purposeSay(k.uses[0])}; I'll ask for more once my other requests are answered.` : "It's all gone now, and that's fine."}`
       });
       showToast(`🫙 Kelo-1 used up: ${plain}`);
     }

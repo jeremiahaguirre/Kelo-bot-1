@@ -57,4 +57,18 @@ describe('import save: saves held off until the reload', () => {
     assert.match(runInCtx(ctx, 'keloImportFailedText(caught)'), /Nothing was imported/);
     assert.equal(runInCtx(ctx, 'reloaded'), 0);
   });
+
+  it('putting the old save back frees the space of new keys before writing old values back', () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      var order = [];
+      var st = { data: { a: 'old-a' }, getItem(k) { return k in this.data ? this.data[k] : null; },
+        setItem(k, v) { order.push('set ' + k); this.data[k] = v; }, removeItem(k) { order.push('remove ' + k); delete this.data[k]; } };
+      var snap = keloSnapshotKeys(st, ['a', 'b']);
+      st.data.a = 'new-a'; st.data.b = 'new-b'; order = [];
+    `);
+    assert.equal(runInCtx(ctx, 'keloRestoreKeys(st, snap)'), true);
+    assert.deepEqual([...runInCtx(ctx, 'order')], ['remove b', 'set a']);
+    assert.equal(runInCtx(ctx, 'st.data.a'), 'old-a');
+  });
 });

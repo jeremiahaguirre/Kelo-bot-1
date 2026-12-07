@@ -510,6 +510,25 @@ function resumeProject(id) {
 
 let showAllProjects = false;
 
+// The Post Office letters still open for a plan's materials and tools are closed (a project that is
+// abandoned or closed no longer waits for them, and they no longer count toward the cap on open letters)
+function projectCloseLetters(plan, answer) {
+      if (!plan || !Array.isArray(state.requestsToUser)) return 0;
+      const asks = new Set([
+        ...plan.materials.map(m => m.ask),
+        ...plan.tools.map(t => BUILD_TOOLS[t] && BUILD_TOOLS[t].ask).filter(Boolean)
+      ]);
+      const ctx = `Building a ${plan.name.toLowerCase()}`;
+      let n = 0;
+      state.requestsToUser.forEach(r => {
+        if (!r.fulfilled && r.isToolRequest && asks.has(r.requestedGear) && (!r.question || r.question.includes(ctx))) {
+          Object.assign(r, { fulfilled: true, declined: true, userAnswer: answer || 'Abandoned' });
+          n++;
+        }
+      });
+      return n;
+    }
+
 function abandonProject(id) {
       const p = (state.projects || []).find(q => q.id === id && (q.status === 'gathering' || q.status === 'paused'));
       if (!p) return false;
@@ -524,19 +543,7 @@ function abandonProject(id) {
           }
         });
       }
-      const plan = planFor(p.key);
-      if (plan && Array.isArray(state.requestsToUser)) {
-        const asks = new Set([
-          ...plan.materials.map(m => m.ask),
-          ...plan.tools.map(t => BUILD_TOOLS[t] && BUILD_TOOLS[t].ask).filter(Boolean)
-        ]);
-        const ctx = `Building a ${plan.name.toLowerCase()}`;
-        state.requestsToUser.forEach(r => {
-          if (!r.fulfilled && r.isToolRequest && asks.has(r.requestedGear) && (!r.question || r.question.includes(ctx))) {
-            Object.assign(r, { fulfilled: true, declined: true, userAnswer: 'Abandoned' });
-          }
-        });
-      }
+      projectCloseLetters(planFor(p.key), 'Abandoned');
       savePersistentBrainState();
       renderProjectsList();
       if (typeof renderBuildPlanner === 'function') renderBuildPlanner();
@@ -957,6 +964,7 @@ function megaCloseStale() {
         if (counted) Object.assign(p, { status: 'built', builtAt: p.builtAt || Date.now(), closedStale: true });
         else Object.assign(p, { status: 'abandoned', abandonedAt: Date.now(), closedStale: true });
         buildsQueued.delete(p.id);
+        projectCloseLetters(plan, 'No longer needed');
         n++;
       });
       if (n && typeof savePersistentBrainState === 'function') savePersistentBrainState();
@@ -1052,9 +1060,13 @@ async function buildMegaStage(p, plan, originLabel) {
           state.speechBubble = gone.length ? `Some of what the ${g.stageName} takes is gone (${gone.map(a => megaAskName(a.m.ask)).join(', ')}), so it isn't built.` : `The ${g.stageName} isn't the next stage any more, so I stopped.`;
           return 'interrupted';
         }
+        // used up for real: a supply counted in uses gives one use (useUpItem); anything else, the delivery
+        // itself (the rebar, the glass panels, the beacon), is built in and leaves his things (forgetItem)
+        const copies = n => ownedItemNames().filter(x => x === n).length;
         alloc.forEach(a => {
+          const had = copies(a.item);
           if (typeof useUpItem === 'function') useUpItem(a.item, 1, { why: `on the ${g.title.toLowerCase()}` });
-          else if (typeof forgetItem === 'function') forgetItem(a.item);
+          if (copies(a.item) >= had && typeof forgetItem === 'function') forgetItem(a.item);
         });
         // The stage is built: now (and only now) it counts
         const L = megaLongTerm();

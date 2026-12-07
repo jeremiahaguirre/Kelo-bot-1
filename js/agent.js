@@ -1704,7 +1704,9 @@ function keloSnapshotKeys(storage, keys) {
     }
 function keloRestoreKeys(storage, snap) {
       let all = true;
-      snap.forEach(([k, v]) => { try { if (v === null || v === undefined) storage.removeItem(k); else storage.setItem(k, v); } catch (e) { all = false; } });
+      // the keys the import added go first, so their space is free before the old values are written back
+      snap.filter(([, v]) => v === null || v === undefined).forEach(([k]) => { try { storage.removeItem(k); } catch (e) { all = false; } });
+      snap.filter(([, v]) => v !== null && v !== undefined).forEach(([k, v]) => { try { storage.setItem(k, v); } catch (e) { all = false; } });
       return all;
     }
 

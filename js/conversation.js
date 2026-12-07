@@ -186,9 +186,15 @@ const CHAT_NEGATION = /\b(not|never|ever|no|don'?t|doesn'?t|won'?t|wouldn'?t|sho
 const CHAT_GUARDED_ASK = /^(?:farm(?:\s+(?:the|your|some|a|for|now|today|this|tonight|please)\b|$)|garden(?:\s+(?:for|a|now|today|this|some|in|please|tonight)\b|$)|have (?:a |some )?(?:snack|bite|meal|lunch|dinner|breakfast|something to eat)\b)/;
 // A polite question that asks him to do something: can / could / would / will you + a request verb
 const CHAT_POLITE_ASK = /^(?:can|could|would|will) you(?: please)?\s+(.+)$/;
+// ...and a remark that starts with one of those words is not an ask: "garden now looks lovely", "farm this
+// year was great", "farm for a living is tough" (a verb of being or seeming after it)
+const CHAT_REMARK_VERB = /\b(is|was|were|are|be|been|looks?|looked|seems?|seemed|smells?|feels?|sounds?|has|had|gets?|got)\b/;
+// Not now: a time to come ("someday", "tomorrow", "later"), an invitation ("with me"), or done already
+const CHAT_NOT_NOW = /\b(some ?day|one day|tomorrow|tonight|later|sometime|some time|eventually|in the future|next (week|month|year|time|summer|winter|spring|fall|autumn)|with me|with us|already did|already have|i did already)\b/;
 function chatAskStarts(t) {
       const first = (t.match(/^[a-z0-9]+/) || [''])[0];
-      return CHAT_REQUEST_VERBS.has(first) || CHAT_GUARDED_ASK.test(t);
+      if (CHAT_REQUEST_VERBS.has(first)) return true;
+      return CHAT_GUARDED_ASK.test(t) && !CHAT_REMARK_VERB.test(t.replace(/^\S+\s*/, ''));
     }
 const CHAT_ASK_PHRASE = /\b(?:(?:can|could|would|will) you(?: please)?|i(?:'d| would) like you to|i (?:want|need) you to|would you mind|do you mind|mind|let'?s|why don'?t you|you should|time to|time for|go and|please)\s+(.+)$/;
 function chatRequestCommand(message) {
@@ -196,7 +202,7 @@ function chatRequestCommand(message) {
       const question = raw.endsWith('?');
       const t = raw.replace(/[?!.]+$/, '').trim()
         .replace(/^(hey|hi|ok(ay)?|so|now)[,!.]?\s+/, '').replace(/^kelo(-?1)?[,:!]?\s+/, '').replace(/^please[,]?\s+/, '');
-      if (!t || CHAT_NEGATION.test(t)) return null;
+      if (!t || CHAT_NEGATION.test(t) || CHAT_NOT_NOW.test(t)) return null;
       // a question is answered, unless it politely asks him to do something ("can you dig?")
       if (question) {
         const q = t.match(CHAT_POLITE_ASK);
@@ -212,6 +218,10 @@ function parseChatActionRequest(message) {
       if (!raw) return null;
       const s = chatRequestCommand(raw);
       if (!s) return null;
+      // eating first: "have lunch at the pier" is about lunch, not the pier
+      if (/^(eat|grab|have)\b/.test(s) && /\b(eat something|grab a bite|have (a |some )?(snack|bite|meal|lunch|dinner|breakfast|something to eat))\b/.test(s) && typeof eatSomething === 'function') {
+        return { label: 'Getting something to eat', reply: 'Good call — let me grab a bite!', run: () => eatSomething() };
+      }
       if (/\b(explore|wander|look around|find something new|discover)\b/.test(s) && typeof keloExploreToDiscover === 'function') {
         return {
           label: 'Exploring the valley',

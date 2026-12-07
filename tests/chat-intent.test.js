@@ -81,6 +81,25 @@ test('chat: farm, garden and have a snack are requests again; their remarks are 
     assert.equal(c.parseChatActionRequest(m), null, m);
 });
 
+test('chat: remarks after farm/garden, time to come, invitations and things already done are not acted on', () => {
+  const c = loadConversation();
+  for (const m of ['Garden now looks lovely', 'Farm this year was great', 'farm for a living is tough', 'garden today is so green',
+    'Will you go to LA someday?', 'have breakfast with me tomorrow', 'Could you dig tomorrow?', 'go to LA later', 'have lunch with me',
+    'I already did check the mail', 'one day go to LA'])
+    assert.equal(c.parseChatActionRequest(m), null, m);
+  // still requests
+  for (const [m, label] of [['garden now', /garden/], ['farm this field', /farm/], ['farm for a bit', /farm/], ['garden for an hour please', /garden/]]) {
+    const r = c.parseChatActionRequest(m);
+    assert.ok(r, m);
+    assert.match(r.label, label, m);
+  }
+  // in LA, lunch at the pier is lunch
+  c.laTripPhase = () => 'la';
+  const r = c.parseChatActionRequest('have lunch at the pier');
+  assert.ok(r);
+  assert.match(r.label, /eat/);
+});
+
 test('chat: the pier means LA only when LA is named or he is there (home has a ferry pier)', () => {
   const c = loadConversation();
   assert.equal(c.parseChatActionRequest('go to the pier'), null);

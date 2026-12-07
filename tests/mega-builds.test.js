@@ -9,7 +9,7 @@ const { createGameContext, runInCtx, getState } = require('./harness');
 describe('mega builds: stages in order, progress only from a built stage', () => {
   function setup() {
     const fast = (fn) => setTimeout(fn, 0);
-    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/longterm-data.js', 'js/projects.js'], { setTimeout: fast });
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js', 'js/disposal.js', 'js/longterm-data.js', 'js/projects.js'], { setTimeout: fast });
     runInCtx(ctx, `
       var used = [], carried = [], planned = [];
       function renderAllUI() {}
@@ -18,7 +18,7 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
       async function waitForArrival() { state.botPos = { ...state.targetPos }; return true; }
       async function fetchFromStorehouse() {}
       function setCarriedObject(o) { carried.push(o); }
-      function useUpItem(name) { used.push(name); const i = state.belongings.findIndex(b => b.name === name); if (i >= 0) state.belongings.splice(i, 1); }
+      // (the real useUpItem and forgetItem: js/itemuse.js, js/disposal.js)
       function missingFor() { return { materials: [], tools: [] }; }
       function startOrQueueBuild(entry) { planned.push(entry); return true; }
       // what his human sent: the parcels carry the names he asked for
@@ -65,9 +65,20 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     }
     assert.equal(JSON.stringify(lt(ctx).megaCompleted), '["lighthouse"]');
     assert.equal(lt(ctx).townEra, 2);
-    assert.equal(runInCtx(ctx, `used.length`), 8);
+    // every material really went: nothing left over for a later stage
+    assert.equal(runInCtx(ctx, `state.belongings.length`), 0);
     // finished: nothing more to plan for it
     assert.equal(runInCtx(ctx, `megaNextStagePlan('lighthouse')`), null);
+  });
+
+  it('a stage uses its materials up for real (rebar, glass, a beacon: things with no use count)', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `state.projects.unshift({ id: 'r1', key: 'mega_lighthouse_1', status: 'gathering', startedAt: 1 }); giveStage('mega_lighthouse_1')`);
+    assert.equal(runInCtx(ctx, `itemKindOf('Lengths of rebar') && itemKindOf('Lengths of rebar').per ? 'counted' : 'not counted'`), 'not counted');
+    assert.equal(await runInCtx(ctx, `buildProject('r1')`), true);
+    assert.equal(runInCtx(ctx, `ownedItemNames().length`), 0);
+    // nothing left over to count toward the observatory's footing
+    assert.deepEqual([...runInCtx(ctx, `allocateMaterials(planFor('mega_observatory_1')).map(a => a.item)`)], [null, null]);
   });
 
   it('a stage that is interrupted records nothing', async () => {
@@ -99,7 +110,7 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
       waitForArrival = async () => { state.botPos = { x: state.targetPos.x + 10, z: state.targetPos.z }; return false; };`);
     assert.equal(await runInCtx(ctx, `buildProject('s1')`), 'interrupted');
     assert.equal(lt(ctx).megaProgress.lighthouse, undefined);
-    assert.equal(runInCtx(ctx, `used.length`), 0);
+    assert.equal(runInCtx(ctx, `state.belongings.length`), 2);
     assert.equal(runInCtx(ctx, `state.projects[0].status`), 'gathering');
     assert.match(runInCtx(ctx, `state.speechBubble`), /couldn't get to/);
   });
@@ -111,7 +122,7 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
       waitForArrival = async () => { await arrive(); state.belongings = state.belongings.filter(b => !/rebar/i.test(b.name)); return true; };`);
     assert.equal(await runInCtx(ctx, `buildProject('m1')`), 'interrupted');
     assert.equal(lt(ctx).megaProgress.lighthouse, undefined);
-    assert.equal(runInCtx(ctx, `used.length`), 0);
+    assert.equal(runInCtx(ctx, `state.belongings.length`), 1);   // (the concrete mix is still his)
     assert.match(runInCtx(ctx, `state.speechBubble`), /rebar/);
   });
 
@@ -122,7 +133,12 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     runInCtx(ctx, `keloLongTermApi.saveLongTerm(${JSON.stringify(ltNow)}, window.localStorage)`);
     runInCtx(ctx, `state.projects.push({ id: 'old', key: 'mega_lighthouse_2', status: 'gathering', startedAt: 1 },
       { id: 'early', key: 'mega_observatory_3', status: 'gathering', startedAt: 1 })`);
+    // the out-of-order stage's letters are still open at the Post Office
+    runInCtx(ctx, `missingFor = plan => ({ materials: plan.materials, tools: [] }); requestMissing(planFor('mega_observatory_3'))`);
+    assert.equal(runInCtx(ctx, `state.requestsToUser.filter(r => !r.fulfilled).length`), 2);
     assert.equal(runInCtx(ctx, `megaCloseStale()`), 2);
+    // closed with it, so they no longer fill the cap on open letters
+    assert.equal(runInCtx(ctx, `state.requestsToUser.filter(r => !r.fulfilled).length`), 0);
     assert.equal(runInCtx(ctx, `state.projects.find(p => p.id === 'old').status`), 'built');
     assert.equal(runInCtx(ctx, `state.projects.find(p => p.id === 'early').status`), 'abandoned');
     assert.equal(runInCtx(ctx, `activeProject()`), null);
@@ -169,13 +185,12 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
 describe('mega builds: the woodshop mills wood stages only', () => {
   it('a concrete stage goes straight to its site; a lumber stage is milled first', async () => {
     const fast = (fn) => setTimeout(fn, 0);
-    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/longterm-data.js', 'js/projects.js', 'js/workshopbuilding.js', 'js/machines.js', 'js/woodshop.js'], { setTimeout: fast });
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js', 'js/disposal.js', 'js/longterm-data.js', 'js/projects.js', 'js/workshopbuilding.js', 'js/machines.js', 'js/woodshop.js'], { setTimeout: fast });
     runInCtx(ctx, `
       var milled = [];
       function renderAllUI() {} function showToast() {} function savePersistentBrainState() {}
       async function waitForArrival() { state.botPos = { ...state.targetPos }; return true; }
       async function fetchFromStorehouse() {}
-      function useUpItem(name) { const i = state.belongings.findIndex(b => b.name === name); if (i >= 0) state.belongings.splice(i, 1); }
       missingFor = () => ({ materials: [], tools: [] });
       millProjectInWoodshop = async plan => { milled.push(plan.key); return true; };
       state.belongings = [];

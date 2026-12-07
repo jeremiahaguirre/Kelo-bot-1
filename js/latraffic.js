@@ -117,7 +117,10 @@ function laTrafficBlocked(W, car, pos, ahead) {
       if (cx && !(Math.abs(cx.x - pos.x) < box && Math.abs(cx.z - pos.z) < box)) {
         if (W.signalNsGo !== undefined) {
           const goingNS = Math.abs(ahead.z) > Math.abs(ahead.x);
-          if (goingNS !== W.signalNsGo) return 'light';
+          // red for its way: it stops at the line, unless the light changed when it was already too
+          // close to stop short of the crossing (then it goes on through, as on amber)
+          const toLine = (cx.x - pos.x) * ahead.x + (cx.z - pos.z) * ahead.z - box - car.len / 2;
+          if (goingNS !== W.signalNsGo && toLine > Math.max(0, car.v) * car.v / (2 * LA_TRAFFIC_BRAKE)) return 'light';
         }
         for (const o of T.cars) {
           if (o !== car && Math.abs(o.m.position.x - cx.x) < box && Math.abs(o.m.position.z - cx.z) < box) return 'crossing';
@@ -126,6 +129,8 @@ function laTrafficBlocked(W, car, pos, ahead) {
       return null;
     }
 
+// A car's hardest braking (units/s²): the tick's own -14 plus the -18 it adds for a stop
+const LA_TRAFFIC_BRAKE = 32;
 const laTrafTmp = {}, laTrafTmp2 = {}, laTrafAhead = { x: 0, z: 0 };
 function laTrafficTick(W, dt) {
       const T = W.traffic;

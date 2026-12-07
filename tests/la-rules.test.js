@@ -14,7 +14,7 @@ describe('LA traffic: red lights', () => {
     loadScript(ctx, 'js/latraffic.js');
     // one crossing at the origin; a car 12 units south of it heading north (-z), one heading east
     runInCtx(ctx, `
-      var mk = (x, z) => ({ m: { position: { x, y: 0, z } }, len: 6.1 });
+      var mk = (x, z) => ({ m: { position: { x, y: 0, z } }, len: 6.1, v: 0 });
       var carN = mk(0, 18), carE = mk(-18, 0);
       var W = { traffic: { cars: [carN, carE], crossings: [{ x: 0, z: 0 }] }, crowd: { people: [] } };
     `);
@@ -28,6 +28,14 @@ describe('LA traffic: red lights', () => {
     runInCtx(ctx, `W.signalNsGo = true;`);
     assert.equal(runInCtx(ctx, `laTrafficBlocked(W, carN, carN.m.position, { x: 0, z: -1 })`), null);
     assert.equal(runInCtx(ctx, `laTrafficBlocked(W, carE, carE.m.position, { x: 1, z: 0 })`), 'light');
+  });
+  it('a car too close to stop when the light changes goes on through (amber)', () => {
+    const ctx = setup();
+    // 1 unit short of the line at 9 units/s needs about 1.27 to stop
+    runInCtx(ctx, `W.signalNsGo = false; carN.m.position.z = 11.6 + 0.5 + 3.05 + 1.0; carN.v = 9;`);
+    assert.equal(runInCtx(ctx, `laTrafficBlocked(W, carN, carN.m.position, { x: 0, z: -1 })`), null);
+    runInCtx(ctx, `carN.v = 2;`);
+    assert.equal(runInCtx(ctx, `laTrafficBlocked(W, carN, carN.m.position, { x: 0, z: -1 })`), 'light');
   });
   it('a car already inside the crossing clears it when the light changes', () => {
     const ctx = setup();

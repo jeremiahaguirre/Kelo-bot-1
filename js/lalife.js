@@ -8,7 +8,7 @@
 // laLife() runs from his arrival until laLifeStop() (going home). laGoTo(id) walks him to a place's door.
 
 const LA_ACTIVITIES = [];        // { key, place, weight(W) -> number, run(W) -> Promise }
-const laLifeNow = { running: false, stop: false, at: null, did: [], idleSince: 0 };
+const laLifeNow = { running: false, stop: false, at: null, did: [], idleSince: 0, kuberTo: null };
 
 // A place: { id, name, door: { x, z, y } LA-local (on the sidewalk side of its entrance), via: [] points
 // from the sidewalk to the door, inside: anything the place's own code keeps }
@@ -60,6 +60,7 @@ async function laLife() {
       if (laLifeNow.running) return;
       laLifeNow.running = true;
       laLifeNow.stop = false;
+      laLifeNow.kuberTo = null;
       laLifeNow.at = 'station';
       const goHomeAfter = 6 + Math.floor(Math.random() * 4);
       let done = 0;
@@ -71,6 +72,17 @@ async function laLife() {
             state.speechBubble = 'What a day. Time to catch the train home.';
             setTimeout(() => { if (typeof laTripReturn === 'function') laTripReturn(); }, 0);
             return;
+          }
+          // a Kuber he was asked for while busy: now he takes it
+          if (laLifeNow.kuberTo) {
+            const to = laLifeNow.kuberTo;
+            laLifeNow.kuberTo = null;
+            if (laWorld.places && laWorld.places[to]) {
+              try { await laGoTo(to, laWorld, { kuber: true }); } catch (e) { if (laTrip.abort) throw e; console.warn('LA Kuber', e); }
+              if (typeof keloDiscover === 'function') keloDiscover('la', to, laWorld.places[to].name, false);
+              await laWait(1500);
+              continue;
+            }
           }
           done++;
           const act = laPickActivity(laWorld);
@@ -263,6 +275,23 @@ function laKuberStreetPath(W, fromPt, toPt) {
       return out;
     }
 
+// The spot on the street beside a Kuber's kerb-side door (world), for a car at path point pt
+function laKuberKerb(pt) {
+      const side = 2.2;   // half the car's width and a step
+      return { x: pt.x + Math.sin(pt.yaw) * side, z: pt.z + Math.cos(pt.yaw) * side, yaw: pt.yaw };
+    }
+// One step between the kerb-side door and the seat (either way): a short slide over the sill
+async function laKuberStep(a, b, seat) {
+      const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z, y0 = indoorTrip.pos.y;
+      const tx = seat ? b.x - Math.cos(b.yaw) * 0.2 : b.x, tz = seat ? b.z + Math.sin(b.yaw) * 0.2 : b.z, ty = seat ? 0.22 : 0.06;
+      await laTween(700, k => {
+        indoorTrip.pos.x = x0 + (tx - x0) * k;
+        indoorTrip.pos.z = z0 + (tz - z0) * k;
+        indoorTrip.pos.y = y0 + (ty - y0) * k;
+      });
+      if (seat) seat(b);
+    }
+
 async function laKuberRide(id, W = laWorld, pathPts = null) {
       if (!W || !W.places || !W.places[id] || !laTrip.walkRoot) return false;
       const dest = W.places[id], here = laHere();
@@ -301,10 +330,12 @@ async function laKuberRide(id, W = laWorld, pathPts = null) {
         await tripRide(1500 * LA_TIME_SCALE, (e) => placeAt(laPathAt(approach, approach.len * e)));
         indoorTrip.pose = null;
         if (laTrip.abort) return false;
-        // Kelo gets into the Kuber cabin
+        // Kelo walks to the kerb-side door and gets in (no seat-hopping: he steps to the seat)
+        const pickup = laPathAt(ridePath, 0);
+        const kerb0 = laKuberKerb(pickup);
+        await laWalk([{ x: kerb0.x, z: kerb0.z, y: 0.06 }]);
+        await laKuberStep(kerb0, pickup, seatKeloInCar);
         laTrip.kuber = car;
-        if (typeof keloGroup !== 'undefined' && keloGroup) keloGroup.scale.setScalar(0.75);
-        seatKeloInCar(p0);
         indoorTrip.pose = () => keloAction('sit');
         const ms = Math.max(2400, ridePath.len / 26 * 1000) * LA_TIME_SCALE;
         laTrip.kuberRoute = { dest: dest.name, etaSec: Math.max(1, Math.ceil(ms / 1000)) };
@@ -320,28 +351,30 @@ async function laKuberRide(id, W = laWorld, pathPts = null) {
             state.moodTitle = `In a Kuber to ${dest.name} (ETA ${rem}s)`;
           }
         });
-        // Kelo hops out at the destination curb
+        // Kelo gets out on the kerb side
         laTrip.kuber = null;
         laTrip.kuberRoute = null;
-        if (typeof keloGroup !== 'undefined' && keloGroup) keloGroup.scale.setScalar(1);
         indoorTrip.pose = null;
-        indoorTrip.pos.x = dest.door.x + LA_ORIGIN.x;
-        indoorTrip.pos.z = dest.door.z + LA_ORIGIN.z;
-        indoorTrip.pos.y = dest.door.y !== undefined ? dest.door.y : LA_CURB;
+        const pEnd = laPathAt(ridePath, ridePath.len);
+        const kerb1 = laKuberKerb(pEnd);
+        await laKuberStep(pEnd, kerb1, null);
         const L = laState(); L.kubers = (L.kubers || 0) + 1;
         state.speechBubble = `Arrived at ${dest.name} — thanks, Kuber!`;
-        // Car drives away down the street
-        const pEnd = laPathAt(ridePath, ridePath.len);
+        // the car drives away down the street while he walks up on to the sidewalk and along it to the door
         const depart = laMakePath([
           { x: pEnd.x, y: 0.06, z: pEnd.z },
           { x: pEnd.x + Math.cos(pEnd.yaw) * 22, y: 0.06, z: pEnd.z - Math.sin(pEnd.yaw) * 22 }
         ]);
-        await tripRide(1200 * LA_TIME_SCALE, (e) => placeAt(laPathAt(depart, depart.len * e)));
+        const kerbL = { x: kerb1.x - LA_ORIGIN.x, z: kerb1.z - LA_ORIGIN.z };
+        const from = laNavNearest(W, kerbL.x, kerbL.z), walk = from ? laNavPath(W, from, dest.node) : null;
+        const drive = tripRide(1200 * LA_TIME_SCALE, (e) => placeAt(laPathAt(depart, depart.len * e)));
+        if (walk && walk.length) await laWalkLocal(walk.map(n => ({ x: n.x, z: n.z, y: n.y })));
+        else await laWalkLocal([{ x: dest.door.x, z: dest.door.z, y: dest.door.y !== undefined ? dest.door.y : LA_CURB }]);
+        await drive;
         return true;
       } finally {
         laTrip.kuber = null;
         laTrip.kuberRoute = null;
-        if (typeof keloGroup !== 'undefined' && keloGroup) keloGroup.scale.setScalar(1);
         indoorTrip.pose = null;
         if (routeLine.parent) routeLine.parent.remove(routeLine);
         if (car.parent) car.parent.remove(car);
@@ -349,11 +382,18 @@ async function laKuberRide(id, W = laWorld, pathPts = null) {
       }
     }
 
+// Asked for a Kuber. While his day in LA is running he is in the middle of something (walking, riding,
+// in a shop): the ride is booked and taken as soon as that is finished, never alongside it.
 async function laCallKuber(destId = null) {
       if (laTrip.phase !== 'la' || !laWorld || !laWorld.places) return false;
       const ids = Object.keys(laWorld.places).filter(id => id !== laLifeNow.at);
       if (!ids.length) return false;
       const target = destId && laWorld.places[destId] ? destId : ids[Math.floor(Math.random() * ids.length)];
+      if (laLifeNow.running) {
+        laLifeNow.kuberTo = target;
+        state.speechBubble = `I'll call a free Kuber to ${laWorld.places[target].name} as soon as I'm done here.`;
+        return 'booked';
+      }
       return await laGoTo(target, laWorld, { kuber: true });
     }
 

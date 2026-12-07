@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-06T20:42:36.410Z",
-  "runs": 64,
+  "updatedAt": "2026-12-07T08:34:50.524Z",
+  "runs": 65,
   "curiosities": [
-    "128th Air Refueling Wing"
+    "102d Intelligence Wing"
   ],
   "entries": [
     {
@@ -2252,6 +2252,38 @@
         "text": "I remember a quiet night dreaming about 112th Fighter Squadron. The 112th Fighter Squadron is a unit of the Ohio Air National Guard 180th Fighter Wing located at Toledo Air National Guard Base, Ohio. That night changed how I see the island.",
         "emoji": "🌙"
       }
+    },
+    {
+      "id": "dream-1796632490524",
+      "at": 1796632490524,
+      "brain": "procedural",
+      "topic": "128th Air Refueling Wing",
+      "title": "Dreaming of 109th Airlift Squadron",
+      "text": "Dear Diary, while nobody was around I looked up \"128th Air Refueling Wing\" and drifted from 128th Air Refueling Wing to 109th Airlift Squadron. The 109th Airlift Squadron is a unit of the Minnesota Air National Guard 133d Airlift Wing located at Minneapolis–Saint Paul Joint Air Reserve Station, Minnesota. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "128th Air Refueling Wing",
+          "url": "https://en.wikipedia.org/wiki/128th_Air_Refueling_Wing",
+          "extract": "The 128th Air Refueling Wing is a unit of the Wisconsin Air National Guard, stationed at General Mitchell Air National Guard Base, Milwaukee, Wisconsin. If activated to federal service in the United States Air Force, the wing is operationally gained by the Air Mobility Command (A"
+        },
+        {
+          "title": "109th Airlift Squadron",
+          "url": "https://en.wikipedia.org/wiki/109th_Airlift_Squadron",
+          "extract": "The 109th Airlift Squadron is a unit of the Minnesota Air National Guard 133d Airlift Wing located at Minneapolis–Saint Paul Joint Air Reserve Station, Minnesota. The squadron is equipped with the C-130H Hercules."
+        }
+      ],
+      "concept": {
+        "name": "Refueling Squadron Rhythm",
+        "emoji": "💡",
+        "definition": "The idea that 128th air refueling wing and 109th airlift squadron share a hidden pattern.",
+        "builtFrom": [
+          "128th Air Refueling Wing",
+          "109th Airlift Squadron"
+        ]
+      },
+      "shapeFrom": "109th Airlift Squadron",
+      "nextCuriosity": "102d Intelligence Wing",
+      "coreMemory": null
     }
   ]
 }

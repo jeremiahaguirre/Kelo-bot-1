@@ -113,8 +113,32 @@ function lowloaderModel() {
     }
 
 // --- One of his vehicles: type, know-how (diesel), skill, model, parking, driving size, cab ---------------
+// Driven as an articulated rig (js/driving.js drvArticStep). The reference rig: a three-axle tractor with a
+// 4.9 m wheelbase (steer axle +3.0 m to the middle of the tandem -1.9 m), the kingpin at -0.6 m, and the trailer
+// 9.05 m from the kingpin to the middle of its axles. Planned at its whole length (15.4 m) with a 15 m turning
+// circle (radius at the kingpin: there the trailer settles at asin(9.05 / 15) = 37° on the tightest turn, well
+// under the 60° limit) and 0.6 m each side of its 2.6 m for the trailer cutting in.
+const LL_U = typeof HV_U === 'number' ? HV_U : 1.6;
+const LL_ARTIC = {
+  len: (3.8 - LL_DECK_REAR) * LL_U, cx: ((3.8 + LL_DECK_REAR) / 2) * LL_U, planWidth: (2.6 + 2 * 0.6) * LL_U, turnR: 15 * LL_U,
+  // the points checked every step: the tractor's front corners, the trailer's front, middle and rear corners
+  corners(v, p, heading) {
+    const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, u = m && m.userData;
+    const fx = Math.sin(heading), fz = Math.cos(heading), out = [];
+    [-1, 1].forEach(s => out.push([p.x + fx * 3.8 * LL_U + fz * s * 1.25 * LL_U, p.z + fz * 3.8 * LL_U - fx * s * 1.25 * LL_U]));
+    if (u && u.llAxle) {
+      const kx = p.x + fx * LL_KINGPIN * LL_U, kz = p.z + fz * LL_KINGPIN * LL_U;
+      const tx = kx - u.llAxle.x, tz = kz - u.llAxle.z, L = Math.hypot(tx, tz) || 1, ux = tx / L, uz = tz / L;
+      [LL_DECK_FRONT, (LL_DECK_FRONT + LL_DECK_REAR) / 2, LL_DECK_REAR].forEach(x => {
+        const d = (LL_KINGPIN - x) * LL_U;
+        [-1, 1].forEach(s => out.push([kx - ux * d + uz * s * 1.3 * LL_U, kz - uz * d - ux * s * 1.3 * LL_U]));
+      });
+    }
+    return out;
+  }
+};
 if (typeof VEHICLE_TYPES !== 'undefined' && !VEHICLE_TYPES.some(t => t.kind === 'lowloader')) {
-  VEHICLE_TYPES.unshift({ kind: 'lowloader', re: LOWLOADER_RE, mode: 'land', speed: 1.5, scale: 1, seatY: 1.3 });
+  VEHICLE_TYPES.unshift({ kind: 'lowloader', re: LOWLOADER_RE, mode: 'land', speed: 1.5, scale: 1, seatY: 1.3, articulated: LL_ARTIC });
 }
 if (typeof GEAR_KNOWHOW !== 'undefined' && !GEAR_KNOWHOW.some(r => r.key === 'lowloader')) {
   GEAR_KNOWHOW.unshift({ key: 'lowloader', re: LOWLOADER_RE, label: 'a low-loader', wiki: 'Lowboy (trailer)', fuel: 'diesel',
@@ -443,20 +467,4 @@ const LL_PARK = [[44, -161, 0]];
 if (typeof parkingSlotsFor === 'function') {
   const llBaseSlots = parkingSlotsFor;
   parkingSlotsFor = function (type, name = '') { return type && type.kind === 'lowloader' ? LL_PARK : llBaseSlots(type, name); };
-}
-// For the route planner (js/driving.js drvSize): the rig's whole length (the planner otherwise caps a machine at
-// 18 units), a heavy-haul combination's real turning circle (about 12.5 m to the outer front wheel, so it
-// takes corners wide instead of folding the trailer), and room either side for the trailer cutting inside the
-// tractor on a bend (1.2 m each side on top of its 2.6 m)
-const LL_TURN_R = 12.5 * 1.6, LL_PLAN_WIDTH = (2.6 + 2 * 1.2) * 1.6;
-if (typeof drvSize === 'function') {
-  const llBaseSize = drvSize;
-  drvSize = function (v, m) {
-    const d = llBaseSize(v, m);
-    if (v && v.kind === 'lowloader' && !d.llSized) {
-      d.len = (3.8 - LL_DECK_REAR) * HV_U; d.cx = ((3.8 + LL_DECK_REAR) / 2) * HV_U;
-      d.wid = LL_PLAN_WIDTH; d.half = LL_PLAN_WIDTH / 2; d.turnR = LL_TURN_R; d.llSized = true;
-    }
-    return d;
-  };
 }

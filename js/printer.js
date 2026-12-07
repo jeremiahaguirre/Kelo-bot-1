@@ -586,9 +586,11 @@ function animatePrint(job, ms, stopAt = 1, onUpdate = null) {
             resolve(progress);
             return;
           }
-          requestAnimationFrame(step);
+          next();
         };
-        requestAnimationFrame(step);
+        // (in a hidden tab the browser stops animation frames: a timer keeps the print going there)
+        const next = () => (typeof document !== 'undefined' && document.hidden ? setTimeout(step, 250) : requestAnimationFrame(step));
+        next();
       });
     }
 

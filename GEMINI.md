@@ -211,7 +211,7 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
     - LA standards: penthouse on Tower B with the lift in the central core, traffic lights, real door sizes.
     - The Kuber failed the realism standard (14 confirmed problems: drives on the lane line, turns wrong, runs red lights, 68 mph, appears and vanishes in view, no door, seat or driver). The LA machine reports them fixed (`5bf0338`); an independent re-review (code + live ride + screenshots) is running. Next for that machine: an amber phase (3-4 s) plus ~1 s all-red, and background traffic brought to the Kuber standard.
     - The background traffic has the same lane bug.
-    - Queued after the current list (Jeremiah, 2026-12-07): a walkable glass station bridge (supports to the ground, stairs and lift at both ends, Kelo uses it), and the Tower B penthouse and Tower A Sky Lounge brought up to the home world's building realism (real sizes, structure, furnished and lit rooms, PBR and weathering, Kelo uses them). Each gets an independent audit before it goes forward.
+    - Queued after the current list (Jeremiah, 2026-12-07): a walkable glass station bridge (supports to the ground, stairs and lift at both ends, Kelo uses it), Each gets an independent audit before it goes forward. (The Tower B penthouse and Tower A Sky Lounge realism work moved to the honesty machine on `integrate/std`, which owns the penthouse code.)
   - `fix/std-la-look` (new, based on `fix/std-la`): brings LA up to the home world's look. A side-by-side review found LA missing or weaker on:
     - ground shader, trees, grass and flowers;
     - water reflections, contact shadows, weathering;
@@ -223,7 +223,7 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
     - Kelo buys the penthouse through his own goals, via the lobby and lift;
     - big-project work spots come from the landmark table;
     - stages really use materials.
-    Waiting for the machine's report, then an independent review.
+    `integrate/std` pushed at `b4d2d36` (honesty + world + LA + main): 236/236, scenarios clean, brain 122, old save loads (machine's own results). End-to-end without forcing: Kelo chose the penthouse goal himself, took the train, rode the lift (2.5 m/s, 1.0 m/s², doors never open while moving) and paid $1500 with one ledger entry; lighthouse stage 1 built on site from carried materials. Not yet independently reviewed, and it contains `fix/std-la`, which is still being worked on, so it is not ready to merge. Next on it: the penthouse and Sky Lounge to the home world's building realism (landing doors, fire stair, furnished and lit rooms), a vehicle for the block pallet, a bigger ferry pier, building detail on the landmarks.
   - `fix/std-vehicles2`: wrecker tow truck, air filter in the oil service, blasting distances. An in-game review found 14 problems, being fixed:
     - the towed truck jumps off the lift;
     - the lining-up retry never runs;

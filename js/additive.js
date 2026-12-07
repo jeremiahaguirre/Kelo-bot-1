@@ -419,7 +419,7 @@ registerWorkshopMachine({
 // MJF: PA12 with fusing and detailing agents, infrared fusing; it cools in the build unit, then unpacking
 registerWorkshopMachine({
   key: 'mjf', name: 'HP Jet Fusion 5200 (MJF)', short: 'MJF printer', kind: 'printer', floor: 1, at: { x: -3.0, z: 6.7, ry: Math.PI }, size: { w: 1.5, h: 1.5, d: 0.8 }, color: 0xeef0f2,
-  emoji: '🟫', skill: 'MJF printing', teaches: ['mjfstation', 'beadblast'], model: mjfPrinterModel, stand: { x: -3.0, z: 4.8 },
+  emoji: '🟫', skill: 'MJF printing', teaches: ['mjfstation', 'beadblast'], model: mjfPrinterModel, stand: { x: -3.0, z: 5.6 },
   wiki: ['Multi Jet Fusion'], learned: 'Multi Jet Fusion spreads PA12 powder, jets a fusing agent where the part goes and a detailing agent round its edges, then an infrared lamp fuses the layer. The build unit cools for hours before unpacking at the processing station, then bead blasting.',
   needs: ['pa12', 'fusingAgent', 'detailingAgent', 'respirator', 'blastMedia'], words: [/\bmjf\b|multi ?jet fusion|jet fusion|\bhp\b.*print/i],
   products: ['An MJF-printed nylon go-kart pedal', 'An MJF-printed nylon gear set', 'An MJF-printed nylon lattice insole'], makes: [/pedal|gear set|insole|kart/],

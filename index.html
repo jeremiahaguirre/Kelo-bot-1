@@ -56,6 +56,12 @@
           <button type="button" data-explore-help class="explore-bar-btn explore-round" aria-label="How to explore" title="How to explore (?)"><i class="ph-bold ph-question" data-hud-emoji="?" aria-hidden="true"></i></button>
         </div>
         <button type="button" id="photoExitPill" class="hidden fixed top-3 right-3 z-50 px-3 py-1.5 rounded-full bg-slate-900/80 border border-slate-700/80 backdrop-blur text-xs font-semibold text-slate-100 shadow-lg hover:bg-slate-800 transition">Exit Photo Mode (H)</button>
+        <div id="photoFilterBar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-900/85 border border-slate-700/80 backdrop-blur text-xs text-slate-100 shadow-lg">
+          <button type="button" data-photo-filter="none" aria-pressed="true" class="px-2 py-0.5 rounded-full hover:bg-slate-800 transition">Natural</button>
+          <button type="button" data-photo-filter="golden" aria-pressed="false" class="px-2 py-0.5 rounded-full hover:bg-slate-800 transition">Golden Hour</button>
+          <button type="button" data-photo-filter="film" aria-pressed="false" class="px-2 py-0.5 rounded-full hover:bg-slate-800 transition">Vintage Film</button>
+          <button type="button" data-photo-filter="postcard" aria-pressed="false" class="px-2 py-0.5 rounded-full hover:bg-slate-800 transition">Postcard</button>
+        </div>
         <div id="explorePreviewChip" class="hidden absolute z-20 hud-preview-chip"></div>
         <div id="contextActionPill" class="hidden absolute z-20 left-1/2 -translate-x-1/2 bottom-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/85 border border-slate-700/80 backdrop-blur text-xs text-slate-100 shadow-lg">
           <button type="button" data-ctx-act="pet" data-ctx-pet class="hidden px-2 py-0.5 rounded-full hover:bg-slate-800 transition">🐾 Pet</button>
@@ -1070,6 +1076,10 @@
         <div id="memoriesList" class="space-y-1.5"></div>
       </section>
       <section class="ui-dialog-section">
+        <h4 class="ui-section-title">Long-term life &amp; legacy</h4>
+        <div id="longTermHost"></div>
+      </section>
+      <section class="ui-dialog-section">
         <label class="ui-section-title" for="shopContactInput">Where buyers reach you about his shop</label>
         <p class="ui-note">No payments go through the shop; you handle each order. Saved only on this device, and included when you export the shop.</p>
         <input id="shopContactInput" type="text" autocomplete="off" maxlength="300" placeholder="you@example.com or https://..." class="ui-input">
@@ -1277,6 +1287,9 @@
   <script src="./js/skinsui.js"></script>
   <script src="./js/laloader.js"></script>
   <script src="./js/polish.js"></script>
+  <script src="./js/longterm-data.js"></script>
+  <script src="./js/longterm-world.js"></script>
+  <script src="./js/longterm-ui.js"></script>
   <script src="./js/worldsfx.js"></script>
 </body>
 </html>

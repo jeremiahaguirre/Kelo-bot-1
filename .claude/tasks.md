@@ -33,6 +33,7 @@
 - **Remaining open (infra/QA/next ideas):**
   - Live `callClaudeJSON` check and GPU-runner 7-scenario QA regressions.
   - Optional further code-splitting of large Valley subsystems (`farm2*`, `heavykit`/`heavymodels`, `roadworks`/`quarry`) to shrink initial `js/kelo.<hash>.js` bundle on mobile.
+  - Later (Jeremiah, 2026-12-07; not started): maintenance wear and breakdowns for the machines `js/maintenance.js` does not cover yet: aircraft (plane, helicopter), the farm machines (tractors, combine, implements), the forklift, the rollers (soil and tandem) and the paver. Each needs its own parts list (MAINT_PARTS), which parts wear, and where it is serviced (the hangar for aircraft, the farm yard or the garage hall for the rest).
 
 ## Owner Roadmap Backlog (2026-12-04) — COMPLETED
 - [x] **Vehicle cab accuracy and interaction improvement** (`js/cabs.js`, `js/cabdetail.js`, `js/eyecam.js`, `js/kelo-ik.js`, `js/roadworks.js`)

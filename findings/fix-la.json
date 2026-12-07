@@ -1,0 +1,246 @@
+[
+ {
+  "pr": "#7 (2056ac1)",
+  "file": "js/lastore.js",
+  "line": 27,
+  "severity": "medium",
+  "rule": "With the expansion off nothing of LA is built, shown or run",
+  "summary": "laSetUnlocked(false) only stops the trip when laIsAway() is true. laIsAway() (latrip.js:58) returns false for the 'to-station', 'ticket' and 'waiting' phases, and laTripStart never checks laUnlocked() again after it starts.",
+  "scenario": "The owner presses 'Turn off (testing)' while Kelo is walking to the station, at the ticket machine or waiting on the platform. The flag is deleted but the trip carries on: the train arrives, he boards, and laSceneEnter builds LA with the expansion locked. The store card now shows the locked 'Buy' view with no 'Come home' button. The check should also use laTrip.busy.",
+  "verdict": {
+   "real": true,
+   "why": "Jeremiah, I confirmed this by reading the code on /home/user/wt/rv.\n\n- **The off switch only acts when he is away.** js/lastore.js:27 calls laTripAbortHome() only if laIsAway() is true. laIsAway() (js/latrip.js:58) returns false for the phases 'home', 'to-station', 'ticket' and 'waiting'. So pressing the 'Turn off (testing)' button (lastore.js:77/107) in any of those phases just deletes state.unlockedFeatures.laExpansion and sets nothing else. laTrip.abort stays false.\n- **Nothing re-checks the flag once the trip has started.** laTripStart (latrip.js:488-580) checks laUnlocked() only on its first line. It keeps the station object it cached at the start (laTrip.station = st). Its laWalk/laWait/laRun helpers only check laTrip.abort. The only listener for the 'kelo:la' 'locked' event is renderLaStorePanel (lastore.js:114). railway.js's laExpansionOn() guards only affect fresh calls, not the cached station and line.\n- **Result.** The trip runs on: ticket, train arrival, boarding, ride, then laSceneEnter() and laArriveLA() build LA while the expansion is locked. That breaks the rule that with the flag off nothing of LA is built or run.\n- **The store card is wrong too.** It renders the locked view, and the 'Come home' button (lastore.js:73) only appears when the expansion is on.\n- **Recovery only on reload.** A reload would bring him home, because the resume logic at latrip.js:964-970 checks laUnlocked(). In the live session he stays stuck in LA.\n\nThe suggested fix (also check laTrip.busy) is valid: laTripAbortHome sets abort, and the in-flight laWalk/laWait calls then throw 'aborted'."
+  },
+  "verdictWhy": "Jeremiah, I confirmed this by reading the code on /home/user/wt/rv.\n\n- **The off switch only acts when he is away.** js/lastore.js:27 calls laTripAbortHome() only if laIsAway() is true. laIsAway() (js/latrip.js:58) returns false for the phases 'home', 'to-station', 'ticket' and 'waiting'. So pressing the 'Turn off (testing)' button (lastore.js:77/107) in any of those phases just deletes state.unlockedFeatures.laExpansion and sets nothing else. laTrip.abort stays false.\n- **Nothing re-checks the flag once the trip has started.** laTripStart (latrip.js:488-580) checks laUnlocked() only on its first line. It keeps the station object it cached at the start (laTrip.station = st). Its laWalk/laWait/laRun helpers only check laTrip.abort. The only listener for the 'kelo:la' 'locked' event is renderLaStorePanel (lastore.js:114). railway.js's laExpansionOn() guards only affect fresh calls, not the cached station and line.\n- **Result.** The trip runs on: ticket, train arrival, boarding, ride, then laSceneEnter() and laArriveLA() build LA while the expansion is locked. That breaks the rule that with the flag off nothing of LA is built or run.\n- **The store card is wrong too.** It renders the locked view, and the 'Come home' button (lastore.js:73) only appears when the expansion is on.\n- **Recovery only on reload.** A reload would bring him home, because the resume logic at latrip.js:964-970 checks laUnlocked(). In the live session he stays stuck in LA.\n\nThe suggested fix (also check laTrip.busy) is valid: laTripAbortHome sets abort, and the in-flight laWalk/laWait calls then throw 'aborted'."
+ },
+ {
+  "pr": "#7 (2056ac1)",
+  "file": "js/lacoast.js",
+  "line": 394,
+  "severity": "medium",
+  "rule": "LA money comes from his earnings; spending must be paid for",
+  "summary": "laRideWheel calls walletSpend(5, ...) and ignores the result, with no walletCanAfford check beforehand. laPlayArcade does the same at line 607 with walletSpend(2, ...). LA_ACTIVITIES gives both a fixed weight (line 1273), so nothing filters them out when the balance is too low. The coaster and carousel do check: `if (!walletSpend(...))`.",
+  "scenario": "Kelo has $0-$4.99 in the wallet. laLife picks 'coast:wheel' or 'coast:arcade'. He says 'One ticket for the wheel, please!', walletSpend returns false, and he rides the wheel or plays the arcade for free anyway. The ledger shows no charge.",
+  "verdict": {
+   "real": true,
+   "why": "I confirmed this on /home/user/wt/rv by reading the code. js/lacoast.js:394 (laRideWheel) calls walletSpend(5, 'Ride on the wheel (pier)', 'la-fun') and throws away the return value. js/lacoast.js:607 (laPlayArcade) does the same with walletSpend(2, ...). Neither function checks walletCanAfford first. walletSpend (js/lawallet.js:97-104) returns false and changes nothing when the balance is below the amount, so with $0-$4.99 the wheel ride and with under $2 the arcade game still run in full: boarding, a full turn, the arcade session and +happiness. No charge is recorded. Nothing upstream stops this. The activities are registered with a fixed weight `() => w` (js/lacoast.js:1273-1274), and laPickActivity (js/lalife.js:100-115) filters only on weight > 0 and whether the place has been discovered, not on balance. The sibling activities guard correctly: coaster (lines 428/434), carousel (487/493), food stall (629), pretzels/lemonade/tackle (665/687/707), ice cream (832), bike (943) and surf (993/1013). That makes this an inconsistency that breaks the rule that LA spending must be paid for from the wallet."
+  },
+  "verdictWhy": "I confirmed this on /home/user/wt/rv by reading the code. js/lacoast.js:394 (laRideWheel) calls walletSpend(5, 'Ride on the wheel (pier)', 'la-fun') and throws away the return value. js/lacoast.js:607 (laPlayArcade) does the same with walletSpend(2, ...). Neither function checks walletCanAfford first. walletSpend (js/lawallet.js:97-104) returns false and changes nothing when the balance is below the amount, so with $0-$4.99 the wheel ride and with under $2 the arcade game still run in full: boarding, a full turn, the arcade session and +happiness. No charge is recorded. Nothing upstream stops this. The activities are registered with a fixed weight `() => w` (js/lacoast.js:1273-1274), and laPickActivity (js/lalife.js:100-115) filters only on weight > 0 and whether the place has been discovered, not on balance. The sibling activities guard correctly: coaster (lines 428/434), carousel (487/493), food stall (629), pretzels/lemonade/tackle (665/687/707), ice cream (832), bike (943) and surf (993/1013). That makes this an inconsistency that breaks the rule that LA spending must be paid for from the wallet."
+ },
+ {
+  "pr": "#7 (2056ac1)",
+  "file": "js/latraffic.js",
+  "line": 91,
+  "severity": "medium",
+  "rule": "Realism: vehicles behave like real traffic",
+  "summary": "laBuildSignals (lacity.js:779-788) switches the N-S and E-W red/green lamps every 7 s. laTrafficBlocked/laTrafficTick never read that phase. Cars stop only for people, the car ahead, or another car already in the crossing.",
+  "scenario": "At any LA crossing a car arrives while its axis shows red. If the crossing is empty it drives straight through the red light, and cross traffic on green does the same. This is visible to the player whenever traffic is on screen.",
+  "verdict": {
+   "real": true,
+   "why": "Jeremiah, I checked this against the code and the claim holds. Both features use the same crossings list, W.streets.crossings, built at js/lacity.js:115-117. laBuildSignals (js/lacity.js:752-789) puts lights on every one of those crossings. Its tick (lines 781-788) switches between N-S green and E-W green every 7 s, but the phase is only a local value inside that function (`phase`/`lastPhase`/`nsGo`). It is never written to W or anywhere else traffic could read it. laTrafficBlocked (js/latraffic.js:91-116) returns only 'person', 'car' or 'crossing', and the 'crossing' case only means another car is already inside the box. laTrafficTick (js/latraffic.js:119-136) sets the target speed from that result and from cornering alone. Nothing in latraffic.js mentions a signal, a phase or the light state. So when a car reaches an empty crossing while its axis shows red, it drives straight through, and cross traffic on green does the same. This happens wherever traffic is on screen. The file's header comment never says cars obey the lights, but the lights are shown and the cars ignore them, which breaks the real-traffic realism standard. Severity: medium, visual only. I read the code but did not run the game."
+  },
+  "verdictWhy": "Jeremiah, I checked this against the code and the claim holds. Both features use the same crossings list, W.streets.crossings, built at js/lacity.js:115-117. laBuildSignals (js/lacity.js:752-789) puts lights on every one of those crossings. Its tick (lines 781-788) switches between N-S green and E-W green every 7 s, but the phase is only a local value inside that function (`phase`/`lastPhase`/`nsGo`). It is never written to W or anywhere else traffic could read it. laTrafficBlocked (js/latraffic.js:91-116) returns only 'person', 'car' or 'crossing', and the 'crossing' case only means another car is already inside the box. laTrafficTick (js/latraffic.js:119-136) sets the target speed from that result and from cornering alone. Nothing in latraffic.js mentions a signal, a phase or the light state. So when a car reaches an empty crossing while its axis shows red, it drives straight through, and cross traffic on green does the same. This happens wherever traffic is on screen. The file's header comment never says cars obey the lights, but the lights are shown and the cars ignore them, which breaks the real-traffic realism standard. Severity: medium, visual only. I read the code but did not run the game."
+ },
+ {
+  "file": "js/ladowntown.js",
+  "line": 235,
+  "pr": "#62",
+  "rule": "Realism: no teleporting; honest UI text",
+  "severity": "high",
+  "summary": "laVisitSkyLounge sets indoorTrip.pos.y = 64.45 to put Kelo on the tower roof, then later snaps him back to the lobby. The mood text (line 230) says 'Riding the express elevator to the Sky Lounge', but no elevator ride is animated.",
+  "scenario": "The LA life loop picks the downtown:skyLounge activity (weight 0.45). Kelo vanishes from the plaza and appears 64 units up on the roof, then snaps back down while the UI says he is riding an elevator.",
+  "verdict": {
+   "real": true,
+   "why": "Confirmed by reading the code in /home/user/wt/rv. The `downtown:skyLounge` activity is new in this change set (it is not in base 5829d08). The life loop calls `act.run(laWorld)` directly (js/lalife.js:84), so `laVisitSkyLounge` (js/ladowntown.js:224-245) runs as follows. It walks Kelo to the 'plaza' place only (line 227), which is at fc.x-26, fc.z+20 (line 215) and not at the Tower A lobby. It then sets moodTitle to 'Riding the express elevator to the Sky Lounge' (line 230). Lines 233-235 then set indoorTrip.pos directly to the roof (x/z = tower centre, y = 64.45) in a single frame. Nothing animates an elevator, no walk to the lobby happens, and no gradual y change happens. That differs from js/basements.js:464, which changes y step by step. After laWait(3200), lines 238-241 snap him back to the lobby at LA_CURB in one frame. The scrapbook stamp text ('Took the express lift') does not match what happens either. This breaks the owner's realism rule that Kelo physically performs tasks with no teleporting, and the UI text does not match behaviour. The scenario can happen whenever the activity is picked (weight 0.45). On severity, this is visible wrong behaviour plus an owner-rule violation. It does not break saves or security, so medium-to-high is reasonable."
+  },
+  "verdictWhy": "Confirmed by reading the code in /home/user/wt/rv. The `downtown:skyLounge` activity is new in this change set (it is not in base 5829d08). The life loop calls `act.run(laWorld)` directly (js/lalife.js:84), so `laVisitSkyLounge` (js/ladowntown.js:224-245) runs as follows. It walks Kelo to the 'plaza' place only (line 227), which is at fc.x-26, fc.z+20 (line 215) and not at the Tower A lobby. It then sets moodTitle to 'Riding the express elevator to the Sky Lounge' (line 230). Lines 233-235 then set indoorTrip.pos directly to the roof (x/z = tower centre, y = 64.45) in a single frame. Nothing animates an elevator, no walk to the lobby happens, and no gradual y change happens. That differs from js/basements.js:464, which changes y step by step. After laWait(3200), lines 238-241 snap him back to the lobby at LA_CURB in one frame. The scrapbook stamp text ('Took the express lift') does not match what happens either. This breaks the owner's realism rule that Kelo physically performs tasks with no teleporting, and the UI text does not match behaviour. The scenario can happen whenever the activity is picked (weight 0.45). On severity, this is visible wrong behaviour plus an owner-rule violation. It does not break saves or security, so medium-to-high is reasonable."
+ },
+ {
+  "file": "js/lacity.js",
+  "line": 543,
+  "pr": "#57 (ba44ec9)",
+  "rule": "Realism: doors 2.1-2.8 m, storeys 3-4.6 m",
+  "severity": "medium",
+  "summary": "Door sizes are in raw units at 1.6 u/m. The tower lobby door {w:3.0,h:3.2} is 2.0 m (leaf about 1.64 m). The storefront door at line 552 {w:2.4,h:2.9} is 1.81 m (leaf about 1.49 m). Upper windows repeat every 3.4 units (lines 556-559), which is 2.1 m storeys.",
+  "scenario": "LA downtown buildings show doors under the 2.1 m minimum and storey spacing under 3 m, which visibly does not match the realism blueprint.",
+  "verdict": {
+   "real": true,
+   "why": "The claim holds up when checked against the code. The LA scale is 1.6 world units per metre: js/latrain.js:18 has `const LA_U = 1.6; // world units per metre`, js/lahollywood.js:13 has `laM(v) = v * LA_U`, and the comment on LA_ROAD_HALF in lacity.js:8 says 7.25 m = 11.6 units. The two calls in lacity.js pass raw sizes, not laM(), and laPolDoor (js/lashops.js:235-253) uses opts.w and opts.h directly. Its leaf height is doorH = h*0.82 by default. The lobby door at lacity.js:543 has h:3.2, so the frame is 3.2/1.6 = 2.0 m and the leaf is 2.62 u = 1.64 m. The storefront door at lacity.js:552 has h:2.9, so the frame is 1.81 m and the leaf is 2.38 u = 1.49 m. Both are under the 2.1 m minimum. The tower glass bands step by 3.4 u (line 530) and the upper storefront windows step by 3.4 u (line 558), so each storey is 2.125 m, under the 3 m minimum. Nothing scales the group to make up for this. git diff 5829d08..f2003b6 shows all four of these lines were added in the reviewed range (commits #98/#102). The result is visibly undersized doors and storeys on the LA downtown massings, which breaks the realism standard."
+  },
+  "verdictWhy": "The claim holds up when checked against the code. The LA scale is 1.6 world units per metre: js/latrain.js:18 has `const LA_U = 1.6; // world units per metre`, js/lahollywood.js:13 has `laM(v) = v * LA_U`, and the comment on LA_ROAD_HALF in lacity.js:8 says 7.25 m = 11.6 units. The two calls in lacity.js pass raw sizes, not laM(), and laPolDoor (js/lashops.js:235-253) uses opts.w and opts.h directly. Its leaf height is doorH = h*0.82 by default. The lobby door at lacity.js:543 has h:3.2, so the frame is 3.2/1.6 = 2.0 m and the leaf is 2.62 u = 1.64 m. The storefront door at lacity.js:552 has h:2.9, so the frame is 1.81 m and the leaf is 2.38 u = 1.49 m. Both are under the 2.1 m minimum. The tower glass bands step by 3.4 u (line 530) and the upper storefront windows step by 3.4 u (line 558), so each storey is 2.125 m, under the 3 m minimum. Nothing scales the group to make up for this. git diff 5829d08..f2003b6 shows all four of these lines were added in the reviewed range (commits #98/#102). The result is visibly undersized doors and storeys on the LA downtown massings, which breaks the realism standard."
+ },
+ {
+  "file": "js/lalife.js",
+  "line": 352,
+  "pr": "#50 (2abbf0c)",
+  "rule": "No teleporting / single scripted trip",
+  "severity": "medium",
+  "summary": "laCallKuber (also reachable from lastore.js:110 and the chat Kuber parse in conversation.js) has no guard against the running laLife activity loop.",
+  "scenario": "While an LA activity is walking Kelo, the user presses Call Kuber. A concurrent laGoTo/laKuberRide starts. tripWalk overwrites indoorTrip.resolve, leaving one promise hanging, and tripRide and the walk fight over indoorTrip.pos, so Kelo jitters or jumps.",
+  "verdict": {
+   "real": true,
+   "why": "Confirmed from the code on /home/user/wt/rv. laCallKuber (js/lalife.js:352-358) checks only laTrip.phase==='la', laWorld and laWorld.places, then calls laGoTo(target, laWorld, {kuber:true}). It never checks laLifeNow.running and never stops or pauses the activity loop. Its callers add no guard either: lastore.js:110 calls it directly from the \"Call a free Kuber\" button, which lastore.js:75 renders only in phase 'la', and conversation.js:246 does the same for chat. laLife() (lalife.js:59-91) runs the whole time Kelo is in phase 'la', so pressing the button usually lands in the middle of an activity's laGoTo/laWalk. Nothing serialises the two trips. (1) tripWalk (basements.js:203-215) sets indoorTrip.path and indoorTrip.resolve without settling the previous resolve. If the Kuber attempt falls back to walking (laKuberRide returns false at lalife.js:268-272 when the street path is too short, or when there is no walkRoot), the activity's walk promise never resolves. laLife then hangs, and laLifeStop has to wait out its 60 s timeout at lalife.js:95. (2) If the ride goes ahead, tripRide's apply runs first in each frame (basements.js:155) and calls seatKeloInCar to put indoorTrip.pos in the car. In the same frame updateIndoorTrip (basements.js:159-175) moves pos further along the activity's still-active indoorTrip.path. The two fight every frame, so Kelo jitters between the car and the sidewalk. When the ride ends he is placed straight at the destination door (lalife.js:322-324). The leftover walk path then carries him from there back toward the old waypoints, cutting across the city off the sidewalk network, and the activity carries on as if it had reached its own place. This breaks the single-scripted-trip and no-teleport behaviour as claimed."
+  },
+  "verdictWhy": "Confirmed from the code on /home/user/wt/rv. laCallKuber (js/lalife.js:352-358) checks only laTrip.phase==='la', laWorld and laWorld.places, then calls laGoTo(target, laWorld, {kuber:true}). It never checks laLifeNow.running and never stops or pauses the activity loop. Its callers add no guard either: lastore.js:110 calls it directly from the \"Call a free Kuber\" button, which lastore.js:75 renders only in phase 'la', and conversation.js:246 does the same for chat. laLife() (lalife.js:59-91) runs the whole time Kelo is in phase 'la', so pressing the button usually lands in the middle of an activity's laGoTo/laWalk. Nothing serialises the two trips. (1) tripWalk (basements.js:203-215) sets indoorTrip.path and indoorTrip.resolve without settling the previous resolve. If the Kuber attempt falls back to walking (laKuberRide returns false at lalife.js:268-272 when the street path is too short, or when there is no walkRoot), the activity's walk promise never resolves. laLife then hangs, and laLifeStop has to wait out its 60 s timeout at lalife.js:95. (2) If the ride goes ahead, tripRide's apply runs first in each frame (basements.js:155) and calls seatKeloInCar to put indoorTrip.pos in the car. In the same frame updateIndoorTrip (basements.js:159-175) moves pos further along the activity's still-active indoorTrip.path. The two fight every frame, so Kelo jitters between the car and the sidewalk. When the ride ends he is placed straight at the destination door (lalife.js:322-324). The leftover walk path then carries him from there back toward the old waypoints, cutting across the city off the sidewalk network, and the activity carries on as if it had reached its own place. This breaks the single-scripted-trip and no-teleport behaviour as claimed."
+ },
+ {
+  "pr": "#97 (b203637)",
+  "file": "js/lawallet.js",
+  "line": 46,
+  "severity": "medium",
+  "rule": "Owner rule: LA money credited from farm earnings; save migration correctness",
+  "summary": "#97 changed the first-time migration (walletMigrate, line 65) and added a v1 to v2 migration. Together they retroactively credit all past shop and quarry earnings, which the original design and the file header (line 10: 'his past farm earnings were credited once') excluded. The v1 to v2 branch also computes 'already credited' by summing ledger entries, but the ledger is capped at 80 (lines 42, 80). Credits that have scrolled off the ledger are counted as missing and paid a second time.",
+  "scenario": "A v1 wallet has 120 shop sales credited since migration; only 80 entries remain in the ledger. On load, miss = shop.earnings - (sum of the 80 visible entries), so the earliest 40 sales plus all pre-wallet shop and quarry takings are added to the balance again.",
+  "verdict": {
+   "real": true,
+   "why": "Partly real, but much narrower than claimed.\n\n1. Retroactive crediting of shop and quarry takings: this was a deliberate design change, not an accident. Commit b203637 (#97) is titled \"migrate all Homeworld earnings\", replaces the old comment \"their past takings were never part of the deal\", and adds tests/wallet.test.js asserting a balance of 250 and 210. The header comment at js/lawallet.js:10 (\"his past farm earnings were credited once\") is now out of date. Whether the change breaks the owner rule \"LA money is credited from farm earnings\" is a decision for the owner, not a code defect. The original design already credited shop and quarry earnings going forward through walletWatch (lines 12-13, 129-140).\n\n2. Ledger-cap double payment: the mechanism is real, but it only fires in one narrow situation. Before #97, state.wallet was not in agent.js's initial state. Its only source was js/lawallet.js, which is in the lazy LA bundle (scripts/build-lib.mjs:63, js/laloader.js:8). loadPersistentBrainState (agent.js:1484-1486) only restores keys already present on state, so a saved wallet was thrown away on every reload and re-migrated each session. The \"120 shop sales since migration\" scenario therefore cannot build up across sessions. However, the save snapshot (agent.js:1691) did write state.wallet. #97 added \"wallet\" to the initial state (agent.js:421), so on the first load after upgrading, the last pre-#97 session's v1 wallet is restored and the v1-to-v2 branch at lines 46-59 runs. credited() at line 48 sums only the at most 80 ledger entries left (lines 42 and 80). If that last session had more than 80 wallet moves and some shop or quarry credits had scrolled off, miss = earnings - visibleSum (line 52) pays those scrolled-off credits again. The pre-session shop and quarry takings are also added, which is the intended backfill. Farm credits are protected by the balance===0 && ledger empty guard at line 53. So this is a real but one-time over-credit, limited to LA users whose final pre-#97 session logged more than 80 wallet moves. That is closer to low severity than medium."
+  },
+  "verdictWhy": "Partly real, but much narrower than claimed.\n\n1. Retroactive crediting of shop and quarry takings: this was a deliberate design change, not an accident. Commit b203637 (#97) is titled \"migrate all Homeworld earnings\", replaces the old comment \"their past takings were never part of the deal\", and adds tests/wallet.test.js asserting a balance of 250 and 210. The header comment at js/lawallet.js:10 (\"his past farm earnings were credited once\") is now out of date. Whether the change breaks the owner rule \"LA money is credited from farm earnings\" is a decision for the owner, not a code defect. The original design already credited shop and quarry earnings going forward through walletWatch (lines 12-13, 129-140).\n\n2. Ledger-cap double payment: the mechanism is real, but it only fires in one narrow situation. Before #97, state.wallet was not in agent.js's initial state. Its only source was js/lawallet.js, which is in the lazy LA bundle (scripts/build-lib.mjs:63, js/laloader.js:8). loadPersistentBrainState (agent.js:1484-1486) only restores keys already present on state, so a saved wallet was thrown away on every reload and re-migrated each session. The \"120 shop sales since migration\" scenario therefore cannot build up across sessions. However, the save snapshot (agent.js:1691) did write state.wallet. #97 added \"wallet\" to the initial state (agent.js:421), so on the first load after upgrading, the last pre-#97 session's v1 wallet is restored and the v1-to-v2 branch at lines 46-59 runs. credited() at line 48 sums only the at most 80 ledger entries left (lines 42 and 80). If that last session had more than 80 wallet moves and some shop or quarry credits had scrolled off, miss = earnings - visibleSum (line 52) pays those scrolled-off credits again. The pre-session shop and quarry takings are also added, which is the intended backfill. Farm credits are protected by the balance===0 && ledger empty guard at line 53. So this is a real but one-time over-credit, limited to LA users whose final pre-#97 session logged more than 80 wallet moves. That is closer to low severity than medium."
+ },
+ {
+  "pr": "#96 (0ef0722)",
+  "file": "js/lalife.js",
+  "line": 306,
+  "severity": "medium",
+  "rule": "Realism standard: real-world sizes/proportions",
+  "summary": "To fit Kelo into the Kuber cabin, the code shrinks his whole model to 75% (keloGroup.scale.setScalar(0.75)) for the ride and restores it afterwards. This is a size cheat rather than a correctly sized seat or cabin.",
+  "scenario": "Every Kuber ride in LA visibly shrinks Kelo by a quarter while he is in the car, and he pops back to full size at the curb.",
+  "verdict": {
+   "real": true,
+   "why": "Confirmed on f2003b6. In js/lalife.js:306, laKuberRide calls keloGroup.scale.setScalar(0.75) when Kelo gets into the Kuber. It sets the scale back to 1 at the curb (line 326) and in the finally block (line 344). Commit 0ef0722 (#96) added these lines, and that commit is inside the 5829d08..HEAD range under review. Nothing else in js/*.js changes keloGroup.scale, so the shrink is real and shows on every ride. It breaks the realism standard because the parts are already built to real size: LA uses 1.6 units per metre (lamap.js:13, lahollywood.js), and Kelo is about 2.8 units, roughly 1.75 m (items3d.js:400, vehicles.js:1104). laCarModel (lamotors.js:23) builds the car 7.2 x 2.9 units, about 4.5 x 1.8 m, which is a normal sedan that a 1.75 m figure can sit in. Shrinking Kelo to about 1.31 m is a size cheat, when the fix should be a correct seat position and pose in the real-size cabin. Players see Kelo a quarter smaller in the car and then jump back to full size at the curb, as the reviewer says. Severity medium: it is visibly wrong but does not affect saves or security."
+  },
+  "verdictWhy": "Confirmed on f2003b6. In js/lalife.js:306, laKuberRide calls keloGroup.scale.setScalar(0.75) when Kelo gets into the Kuber. It sets the scale back to 1 at the curb (line 326) and in the finally block (line 344). Commit 0ef0722 (#96) added these lines, and that commit is inside the 5829d08..HEAD range under review. Nothing else in js/*.js changes keloGroup.scale, so the shrink is real and shows on every ride. It breaks the realism standard because the parts are already built to real size: LA uses 1.6 units per metre (lamap.js:13, lahollywood.js), and Kelo is about 2.8 units, roughly 1.75 m (items3d.js:400, vehicles.js:1104). laCarModel (lamotors.js:23) builds the car 7.2 x 2.9 units, about 4.5 x 1.8 m, which is a normal sedan that a 1.75 m figure can sit in. Shrinking Kelo to about 1.31 m is a size cheat, when the fix should be a correct seat position and pose in the real-size cabin. Players see Kelo a quarter smaller in the car and then jump back to full size at the curb, as the reviewer says. Severity medium: it is visibly wrong but does not affect saves or security."
+ },
+ {
+  "pr": "#7 (2056ac1)",
+  "file": "js/latraffic.js",
+  "line": 93,
+  "severity": "low",
+  "rule": "No per-frame allocations in hot loops",
+  "summary": "laTrafficBlocked runs for every car on every frame. Each call creates a new `people` array plus a Kelo {x,z} object, and the `next` object. laTrafficTick also creates an `ahead` object per car per frame, and the blink tick runs a `.some` closure per car per frame.",
+  "scenario": "While in LA, with up to 9 cars at 60 fps, that is roughly 2,000+ short-lived objects per second, which causes GC churn on mobile and low-end devices.",
+  "unverifiedLow": true
+ },
+ {
+  "pr": "#7 (2056ac1)",
+  "file": "js/latrip.js",
+  "line": 109,
+  "severity": "low",
+  "rule": "Dispose geometries/materials/textures",
+  "summary": "laTicketMesh creates a new MeshStandardMaterial and a 512x128 CanvasTexture (laSignTexture) for every ticket. The ticket is stowed through setCarriedObject(null,0,{stow:true}), which ends in keloHandoffDispose (kelo-handoff.js:156). That function disposes only geometry, so the material and texture are never freed.",
+  "scenario": "Every round trip prints two tickets (one each way), plus extra ones on 'no ticket' retries. Each leaks a GPU texture and a material for the rest of the session, and the count grows with every LA trip.",
+  "unverifiedLow": true
+ },
+ {
+  "pr": "#7 (2056ac1)",
+  "file": "js/lastore.js",
+  "line": 106,
+  "severity": "low",
+  "rule": "Honest UI / purchase gating",
+  "summary": "The 'Unlock for testing' button is shown to every player and unlocks the expansion for free whatever KELO_DEV_UNLOCK says. buyLaExpansion (line 40) blocks purchase with 'Payments coming soon' when dev unlock is off. The skins UI hides its free path in that mode; this button does not.",
+  "scenario": "With dev unlock switched off in Settings, Buy correctly says 'Payments coming soon', but any player can press 'Unlock for testing' (labelled 'For the owner') and get the paid expansion for free.",
+  "unverifiedLow": true
+ },
+ {
+  "pr": "#25 54c1f03",
+  "file": "js/lacoast.js",
+  "line": 505,
+  "severity": "low",
+  "rule": "Realism: no teleporting",
+  "summary": "laRideCarousel snaps him on and off the ride instead of walking him. He walks to (c.x, c.z+5.6), then cr.rider = 0 jumps him to horse 0's current position on the turning platform. After 9 s (about 4.5 rad of rotation at 0.5 rad/s) he is set straight to (c.x, c.z+7.8), which can be across the carousel from where he was sitting. laRideCoaster has the same kind of 2.4 m sideways snap from the station deck to the car and back.",
+  "scenario": "Carousel ride ends with horse 0 on the north side. indoorTrip.pos jumps about 13 m through the carousel to the south boarding point in a single frame.",
+  "unverifiedLow": true
+ },
+ {
+  "file": "js/lastudio.js",
+  "line": 601,
+  "pr": "#43 (5de6754)",
+  "rule": "State cleaned up on abort",
+  "severity": "low",
+  "summary": "laMakeup sets laStageCostume, but only laShoot's finally (line 712) clears it. Abort paths between makeup and the shoot's try (laGoTo to stage2, the walk; lashops.js:571-575) skip that cleanup.",
+  "scenario": "The trip is aborted right after makeup. Kelo keeps the stage costume for the rest of the session, including back home.",
+  "unverifiedLow": true
+ },
+ {
+  "file": "js/lashops.js",
+  "line": 387,
+  "pr": "#57",
+  "rule": "Honest code / no unhandled errors",
+  "severity": "low",
+  "summary": "laAnimateDoor(shop, 0, 380) is called without await (also at line 452). It uses laWait, which throws 'aborted' when the trip is aborted.",
+  "scenario": "A trip is aborted while the door closes, giving an unhandled promise rejection in the console.",
+  "unverifiedLow": true
+ },
+ {
+  "file": "js/lacrowd.js",
+  "line": 236,
+  "pr": "#79 (43b39f1)",
+  "rule": "Performance: no per-frame allocations",
+  "severity": "low",
+  "summary": "The new spatial grid creates the forEachNear closure each tick and arrow callbacks per person per frame. The grid itself is correct (LA_PERSON_GAP 0.55 is within the 3x3 2-unit cells).",
+  "scenario": "Per-frame allocation proportional to crowd size in LA, adding GC churn.",
+  "unverifiedLow": true
+ },
+ {
+  "pr": "#101 (3f5cf98)",
+  "file": "js/ladowntown.js",
+  "line": 358,
+  "severity": "low",
+  "rule": "Visible wrong placement",
+  "summary": "The new park fountain at (L.x0+84, L.z0+42), radius 4.6, is placed on the existing footpath curve([[86,18],[84,44],[72,52]]) (line 355), whose control point (84,44) is inside the basin. The path now runs into and under the fountain's stone basin.",
+  "scenario": "In LA Park, the gravel path from the north ends inside the fountain basin and continues out the other side under the water.",
+  "unverifiedLow": true
+ },
+ {
+  "file": "js/lacoast.js",
+  "line": 1248,
+  "severity": "high",
+  "summary": "LA_BEACH_EDGE is used here, at line 1111 (laGoSurfing) and in js/worldsfx.js:384, but nothing defines it. `git log -S` finds no definition in any commit; the name first appears in 3ae2720 (#65). When LA is built, laCoast throws a ReferenceError (logged as 'LA build laCoast ReferenceError: LA_BEACH_EDGE is not defined'). laBuildWorld's try/catch swallows it, so the code after it never runs. That includes the LA_ACTIVITIES.push loop at lines 1273-1275, which registers every pier and beach activity.",
+  "scenario": "Unlock LA, then laSceneEnter(). In the live page, LA_ACTIVITIES has no 'coast:*' keys. It holds only stroll, shop:*, motors:*, studio:act, downtown:skyLounge and city:*. So Kelo never rides the Ferris wheel, coaster or carousel, and never plays the arcade, eats at the food stalls, pretzel, lemonade or ice-cream stands, visits the tackle shop, rents a surfboard or goes surfing, although the places are built and listed in W.places. The night fireworks tick is never added either. The worldsfx surf sound checks `typeof` first, so it never plays and nothing reports it. If laGoSurfing were ever reached, it would throw at line 1111.",
+  "visual": true
+ },
+ {
+  "file": "js/map-realism-30.js",
+  "line": 144,
+  "severity": "medium",
+  "summary": "The LA part of the 'realism upgrades' (ensureLaBuilt, #121, touched by #130) never draws anything in LA. It adds eight meshes straight to `scene` on layer 0 only (layers.mask 1). The LA camera renders only LA_LAYER 5 (camera.layers.mask 32), measured in the live page. The hardcoded offsets from LA_ORIGIN also miss the features they are named after. The Ferris halo is at local (-72, 22), but the wheel is at (-361, 3). The 'Downtown fountain mist' is at (28, -8), but the plaza is at (153, -27). The 'Hollywood neon' is at (16, 8), but the boulevard is at z of about -200. The pier lights are at (-56, 16), but the pier is at x of about -300. The 'park food truck glow' is at (34, -12), but the park spans z 209-289. All of them land in or near the studio lot. The header claims items 16-30, but only 8 objects exist. This is code that claims to do something it does not.",
+  "scenario": "Load LA and scan scene.children with x > 11000. The ConeGeometry, Torus, Box and Sphere meshes all report layers.mask 1 while camera.layers.mask is 32, so none is ever rendered in LA. They still run a per-frame keloEveryFrame update. If the layer is fixed, the halo, mist, neon and truck glow will float over the studio lot, not over the wheel, plaza, boulevard or park.",
+  "visual": true
+ },
+ {
+  "file": "js/lacity.js",
+  "line": 477,
+  "severity": "low",
+  "summary": "On the hill sign, the hyphen in 'KELO-HOLLYWOOD' renders as a thick, near-square block, not a dash. The atlas draws a 160x70 px bar in a 256 px cell. laBuildHills (around line 442) then squeezes that cell into a panel only 0.6 of a letter wide, which gives about a 2.4 x 1.7 unit block.",
+  "scenario": "See /tmp/claude-0/-home-user-kelo-bot-1/11ef1b8d-4709-5592-8d3c-d96184b34ee6/scratchpad/visual-la/shots/05-hill-sign.png. The sign reads 'KELO\u25aaHOLLYWOOD' with a square dot where the dash should be.",
+  "visual": true
+ },
+ {
+  "file": "/tmp/claude-0/-home-user-kelo-bot-1/11ef1b8d-4709-5592-8d3c-d96184b34ee6/scratchpad/visual-la/shots/10-station.png",
+  "severity": "low",
+  "summary": "Sheet C-104 shows LA Station with multiple tracks, bypass loops, two oval Station Parking/Staging areas, a large station plaza and two pedestrian bridges to the garages. What renders is a single line running south-east to the portal, one platform hall with a long canopy, one small bus turnaround and one overpass. The sheet's track layout and staging ovals are not built.",
+  "scenario": "Compare 10-station.png and 01-overview.png in the same folder with la-downtown-station-C104.jpg. No loops or second track are visible, and there is plain grey ground east of the station.",
+  "visual": true
+ },
+ {
+  "file": "/tmp/claude-0/-home-user-kelo-bot-1/11ef1b8d-4709-5592-8d3c-d96184b34ee6/scratchpad/visual-la/shots/06-pier-from-sea.png",
+  "severity": "low",
+  "summary": "The pier only partly matches L-102 and A-105. It is one square deck near the shore holding the Ferris wheel, a low flat oval coaster with outward-leaning white supports, a red carousel tent and three stalls. The sheets show a long pier running out to an observation deck and a second historic carousel at the far end, with a tall looping coaster.",
+  "scenario": "See 06-pier-from-sea.png and 07-pier-top.png in the same folder. There is no extension beyond the square deck, and the coaster track is a low ring around the deck edge.",
+  "visual": true
+ },
+ {
+  "file": "/tmp/claude-0/-home-user-kelo-bot-1/11ef1b8d-4709-5592-8d3c-d96184b34ee6/scratchpad/visual-la/shots/08-beach-shops.png",
+  "severity": "low",
+  "summary": "The beach promenade in front of the shops renders as a rough grey-brown gravel texture. A-106 specifies a concrete promenade/boardwalk. All four shops and names are right, but Pacific Surf Co. lacks the surfboard wall display and shaka emblems from A-106, and Coastal Beach Gear's display racks are mostly empty.",
+  "scenario": "See 08-beach-shops.png and 09-icecream-close.png in the same folder: the ground in front of the shops is coarse gravel.",
+  "visual": true
+ },
+ {
+  "file": "/tmp/claude-0/-home-user-kelo-bot-1/11ef1b8d-4709-5592-8d3c-d96184b34ee6/scratchpad/visual-la/shots/04-sunset-door-kelo.png",
+  "severity": "low",
+  "summary": "Two LA crowd people stand inside each other in the Sunset Threads doorway, so their bodies interpenetrate.",
+  "scenario": "In 04-sunset-door-kelo.png, the hard-hat worker and the woman in the beanie overlap in the same spot at the door, in an ordinary daytime view.",
+  "visual": true
+ }
+]

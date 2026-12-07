@@ -1,0 +1,162 @@
+[
+ {
+  "pr": "93a8363 (#15)",
+  "file": "js/roads.js",
+  "line": 568,
+  "severity": "low",
+  "rule": "Performance (no hitches)",
+  "summary": "updateValleyStreetLights flips PointLight.visible every frame depending on intensity > 0.02, where intensity changes with the dusk glow and with camera distance (55-85 units). In three.js, a change in the number of visible point lights changes the lighting state, so every lit material recompiles its shader.",
+  "scenario": "At dusk, or while the camera moves along main_street, lamps cross the visibility threshold and the visible light count changes. Each change recompiles the shaders of the whole scene and causes a frame hitch. Keeping the lights visible at intensity 0 would avoid this.",
+  "unverifiedLow": true
+ },
+ {
+  "pr": "cdfeefd (#12)",
+  "file": "js/roadworks.js",
+  "line": 338,
+  "severity": "low",
+  "rule": "Realism / visuals must match behaviour",
+  "summary": "The new per-frame hook sets u.hopperMix.visible = true as soon as Kelo rides the paver, whether or not any asphalt has been tipped, and nothing ever hides it again. The same hook vibrates the roller drums and bobs the screed while Kelo is seated and the machine is parked. The auger turns 0.08 rad per frame, so its speed depends on frame rate.",
+  "scenario": "Kelo boards an empty paver to move it. The hopper shows a load of hot mix that does not exist, and it stays visible after he gets off and on every later ride.",
+  "unverifiedLow": true
+ },
+ {
+  "pr": "#20 (9ede6d6)",
+  "file": "js/explore.js",
+  "line": 1006,
+  "severity": "low",
+  "rule": "Old saves must load as they were",
+  "summary": "The new state.followCam defaults to true in the agent.js state literal, and the per-key load merge keeps that default for saves made before this PR. On startup, explore.js now sets cameraMode from followCam. An old save that had cameraMode 'explore' therefore opens in Follow, though the earlier code kept 'explore'.",
+  "scenario": "A player who saved with the free (explore) camera loads the game after this update. The camera snaps to Follow because followCam is the default true, not derived from the saved cameraMode.",
+  "unverifiedLow": true
+ },
+ {
+  "pr": "#32 915fbe0",
+  "file": "js/weather.js",
+  "line": 667,
+  "severity": "low",
+  "rule": "Kelo physically performs tasks",
+  "summary": "The skate lace-up and take-off steps call setKeloReach({x,y,z}, 'both'), at lines 667 and 705. setKeloReach(fn, ms) in kelo-ik.js:44 expects a function. keloReachTargets calls keloReach.fn(), which throws a TypeError; the error is caught and null is returned. So his hands never reach down to his feet. The 'both' argument also turns the expiry time into a string. The setKeloReach(null) calls at 670, 708 and 727 clear any other reach that happened to be active.",
+  "scenario": "Kelo owns skates and the lake is frozen. 'Lacing up skates at the shore' plays a crouch for 1.4 s with no hand reach, and the skates then appear on his feet without him touching them.",
+  "unverifiedLow": true
+ },
+ {
+  "pr": "#22 e929ba0",
+  "file": "js/perf.js",
+  "line": 258,
+  "severity": "low",
+  "rule": "Honest code / consistent behaviour",
+  "summary": "#22 added a second FPS watcher, perfSampleFps, which runs every frame with no end and drops Performance (Auto) to Low after about 12 s below 30 fps. realism.js:706 still says it is 'the one frame-rate watcher: Graphics steps down first, then Performance (Auto)'. The new watcher skips that order, so the far view distance is cut before Graphics is stepped down.",
+  "scenario": "A slow machine on Auto/High: at about 12 s perfSampleFps calls perfAutoStepDown() and shows 'Performance set to Low'. realism's watcher would only have stepped Graphics down at about 14 s, so the order its comment describes does not happen.",
+  "unverifiedLow": true
+ },
+ {
+  "pr": "#37 eaa0ea9",
+  "file": "js/pastimes.js",
+  "line": 606,
+  "severity": "low",
+  "rule": "Performance: no per-frame allocations in hot loops",
+  "summary": "keloSwimState() builds a new object literal on every call. It is called every frame from motion.js:81 (gait), animations.js:357, kelo-ik.js:188, eyecam.js:290, pastimes.js:918 and realism.js:906.",
+  "scenario": "Normal play creates at least 5 short-lived objects per frame (about 300 per second at 60 fps) just to report {active:false,k:0}, adding to garbage-collection pressure.",
+  "unverifiedLow": true
+ },
+ {
+  "file": "js/kelo-ik.js",
+  "line": 217,
+  "pr": "#65 (3ae2720) + #79 (43b39f1)",
+  "rule": "Performance / correct animation",
+  "severity": "low",
+  "summary": "In the legW<0.001 branch, keloApplyReach already calls keloApplyHeadAndTorsoIK (line 417, added in 43b39f1, or line 471), and line 217 (3ae2720) calls it again.",
+  "scenario": "While seated or riding (legW\u22480), the turn-bank/lean and head look-at offsets are applied twice, and their damping state (e.g. K.lastYaw) is stepped twice per frame. The result is an exaggerated lean and head turn.",
+  "unverifiedLow": true
+ },
+ {
+  "file": "js/weather.js",
+  "line": 759,
+  "pr": "#68/#73",
+  "rule": "Dispose geometry and materials",
+  "severity": "low",
+  "summary": "buildSnowmanActivity's weatherSnowmanMesh is never removed when winter ends. A replaced snowman's geometry and materials are not disposed.",
+  "scenario": "Build a snowman in winter, then let the season change. The snowman stays through summer until reload, and building again leaks the old GPU buffers.",
+  "unverifiedLow": true
+ },
+ {
+  "file": "js/weather.js",
+  "line": 311,
+  "pr": "#65",
+  "rule": "Realism: real sizes",
+  "severity": "low",
+  "summary": "Meteors spawn at y0 = 42 + rand*14 units, about 26-35 m above the valley.",
+  "scenario": "Night meteor streaks show at treetop/low-building altitude rather than as distant high-atmosphere streaks.",
+  "unverifiedLow": true
+ },
+ {
+  "file": "js/scene.js",
+  "line": 1452,
+  "pr": "#69 (2ec6bd3)",
+  "rule": "Realism / collision",
+  "severity": "low",
+  "summary": "The lamppost at (-14,-5.0) stands inside Garden Lane (x -13.4 \u00b10.8, z -5.2..5.3). None of the new lampposts register worldObstacles.",
+  "scenario": "A lamppost stands in the lane, and Kelo walks through it and the other posts.",
+  "unverifiedLow": true
+ },
+ {
+  "file": "js/explore.js",
+  "line": 374,
+  "pr": "#52",
+  "rule": "Performance: no per-frame allocations",
+  "severity": "low",
+  "summary": "A clip closure is created per building box per frame in the LA camera pull.",
+  "scenario": "Constant GC churn while the camera runs in LA.",
+  "unverifiedLow": true
+ },
+ {
+  "file": "js/additive.js",
+  "line": 72,
+  "pr": "#79 (43b39f1)",
+  "rule": "Performance: no per-frame allocations",
+  "severity": "low",
+  "summary": "powderBedFrame allocates new THREE.Vector3(0,0.22,0), top.clone() and new THREE.Vector3(0,1,0) on every animation frame. It is called from additive.js:343, 389 and 620.",
+  "scenario": "GC churn during every 3D-print/powder-bed machineStep animation.",
+  "unverifiedLow": true
+ },
+ {
+  "pr": "#102 (8282049)",
+  "file": "js/realism.js",
+  "line": 1525,
+  "severity": "low",
+  "rule": "Realism / correct placement",
+  "summary": "The 'Aggregate Plant active dust haze' sphere is placed at (42, 4, 28). z=28 is out on the lake (shore z 7.5), but the plants are at x 128-304, z -124..-12 (sitedata.js plants). So when the plant runs, a dust cloud appears over the water far from it.",
+  "scenario": "Run the concrete or asphalt plant: a grey haze sphere fades in over Okanagan Lake south of the campus, not at the plant.",
+  "unverifiedLow": true
+ },
+ {
+  "pr": "#111 (2315642)",
+  "file": "js/skills.js",
+  "line": 78,
+  "severity": "low",
+  "rule": "Visible wrong behaviour after uncapping",
+  "summary": "pickSkillToPractise still weights each skill by (11 - level). After #111 removed the level-10 cap, skills at level 11 get weight 0 and higher levels get negative weights, which corrupts the weighted roll.",
+  "scenario": "With all practised skills at level 12+, the total weight is negative, roll <= 0 on the first iteration, and the first candidate is always returned. Mixed sets skew toward whichever positive-weight skill comes first.",
+  "unverifiedLow": true
+ },
+ {
+  "pr": "#123 4c401d4",
+  "file": "js/skins.js",
+  "line": 1170,
+  "severity": "low",
+  "rule": "Honest code",
+  "summary": "The Kuber VIP skin's 'illuminated roof beacon' pulse animates material.opacity. Its material comes from skinGlow(0xfbbf24, 1), which creates the material with `transparent: opacity < 1`, i.e. false (skins.js:42). Opacity has no visible effect on a non-transparent material.",
+  "scenario": "With Kuber VIP equipped, the roof sign shows steady amber, never the pulse the skin's update() and blurb describe.",
+  "unverifiedLow": true
+ },
+ {
+  "pr": "#121 ed47f14",
+  "file": "index.html",
+  "line": 858,
+  "severity": "low",
+  "rule": "UI text must match behaviour",
+  "summary": "The skin search placeholder says 'Search 26 looks...', but KELO_SKINS has 30 entries (10 original + 20 new).",
+  "scenario": "The panel's counter shows x/30 while the search box says there are 26 looks.",
+  "unverifiedLow": true
+ }
+]

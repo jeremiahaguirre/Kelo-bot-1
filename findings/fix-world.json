@@ -1,0 +1,191 @@
+[
+ {
+  "pr": "#24 9d0b038 (+#95 later)",
+  "file": "js/workshopbuilding.js",
+  "line": 591,
+  "severity": "medium",
+  "rule": "Visible wrong behaviour (roof cutaway)",
+  "summary": "#24 added the roof exhaust vents as a Group (vGroup) and pushed that group into cutawayRoofMeshes. wsMergeStatic (848-874, called at 819) only skips a mesh if keep.has(o) for that mesh itself, or if the mesh is under keepTrees. vGroup's child meshes are not in keep, and their materials are opaque (wsK.gutter and darkMetal, also used by the wall duct and straps, so 3 or more meshes share them). So the vent meshes are probably merged into the static wall mesh and removed from vGroup. Hiding or fading vGroup then does nothing: the vents float above the interior when the roof is cut away or he goes inside, and the roofSpinners turbines (added later in #95) spin detached meshes. This follows from reading the code; I did not see it in a browser.",
+  "scenario": "Turn Roofs to Cutaway, or send Kelo into the Workshop. The roof panels become see-through, but the two turbine vents at WS_EAVE+0.82 stay solid, hanging in mid-air over the shop floor.",
+  "verdict": {
+   "real": true,
+   "why": "I confirmed this by reading the code in js/workshopbuilding.js. I did not run it in a browser.\n\n**How the vents get merged**\n- At lines 585-591, each vent's three meshes are children of vGroup. Their materials are ductMat = wsK.gutter and strapMat = wsK.darkMetal (lines 545-546).\n- Those materials come from bldKit() in materials.js:1102-1103. Neither one sets `transparent`.\n- The same two materials are used by the wall duct and straps at lines 547-549. That is 6 meshes at the wall plus 6 in the vents, well over the `list.length < 3` limit.\n- The meshes use MM_GEO.box and the cylinder geometries. These are standard three.js geometries, so they have normal and uv attributes.\n\n**Why nothing protects them**\n- At line 819, `keep` holds vGroup itself, not its child meshes.\n- `keepTrees` (the second argument) does not include vGroup or wsGroup's roof.\n- So in wsMergeStatic (lines 852-857) every vent child mesh passes the filter. Each one is baked into the merged static mesh added to wsGroup, and removed from vGroup by `o.parent.remove(o)`.\n\n**What the player sees**\n- vGroup ends up empty.\n- When Kelo enters the shop, line 1707 calls wsSetOpacity on the roofs, including vGroup. It traverses an empty group, so nothing changes.\n- The global Roofs Cutaway toggle sets `r.material.opacity` (e.g. look.js:1050, basements.js:1250 pattern). A Group has no material, so the vents would not fade even if they had not been merged.\n- The baked vents stay fully opaque at WS_EAVE+0.82, above the floor, while the roof panels fade.\n- The `turb` meshes in roofSpinners have no parent after the merge, so their rotation each frame does nothing (no spinning, and the per-frame update is wasted).\n- The comment \"hidden cleanly with cutawayRoofMeshes\" therefore does not match what the code does."
+  },
+  "verdictWhy": "I confirmed this by reading the code in js/workshopbuilding.js. I did not run it in a browser.\n\n**How the vents get merged**\n- At lines 585-591, each vent's three meshes are children of vGroup. Their materials are ductMat = wsK.gutter and strapMat = wsK.darkMetal (lines 545-546).\n- Those materials come from bldKit() in materials.js:1102-1103. Neither one sets `transparent`.\n- The same two materials are used by the wall duct and straps at lines 547-549. That is 6 meshes at the wall plus 6 in the vents, well over the `list.length < 3` limit.\n- The meshes use MM_GEO.box and the cylinder geometries. These are standard three.js geometries, so they have normal and uv attributes.\n\n**Why nothing protects them**\n- At line 819, `keep` holds vGroup itself, not its child meshes.\n- `keepTrees` (the second argument) does not include vGroup or wsGroup's roof.\n- So in wsMergeStatic (lines 852-857) every vent child mesh passes the filter. Each one is baked into the merged static mesh added to wsGroup, and removed from vGroup by `o.parent.remove(o)`.\n\n**What the player sees**\n- vGroup ends up empty.\n- When Kelo enters the shop, line 1707 calls wsSetOpacity on the roofs, including vGroup. It traverses an empty group, so nothing changes.\n- The global Roofs Cutaway toggle sets `r.material.opacity` (e.g. look.js:1050, basements.js:1250 pattern). A Group has no material, so the vents would not fade even if they had not been merged.\n- The baked vents stay fully opaque at WS_EAVE+0.82, above the floor, while the roof panels fade.\n- The `turb` meshes in roofSpinners have no parent after the merge, so their rotation each frame does nothing (no spinning, and the per-frame update is wasted).\n- The comment \"hidden cleanly with cutawayRoofMeshes\" therefore does not match what the code does."
+ },
+ {
+  "pr": "#112/#113, #117",
+  "file": "js/longterm-world.js",
+  "line": 240,
+  "severity": "medium",
+  "rule": "Performance: no per-frame allocations in hot loops",
+  "summary": "Every rendered frame calls loadLongTerm(window.localStorage), which does a synchronous localStorage read, JSON.parse and two object spreads. nextgen-world.js:245 (loadNextGen) and nextgen-world.js:304 (loadLongTerm again) do the same. That is three storage reads and parses per frame. longterm-world.js:264 also builds a new wColors object every frame. Because longterm-ui.js and nextgen-ui.js keep their own stale in-memory copies and persist() them, writes from elsewhere get overwritten: the arcade's arcadeBest (nextgen-ui.js:119) and the aurora sighting (longterm-world.js:296).",
+  "scenario": "At 60 fps that is about 180 localStorage reads and JSON parses per second, a constant source of GC churn and jank on phones. Setting a new arcade record and then waiting for the next autonomous legacy step reverts arcadeBest to the old value.",
+  "verdict": {
+   "real": true,
+   "why": "Jeremiah, I checked this against the code and it is a real defect. Per-frame storage reads: longterm-world.js:240 calls keloLongTermApi.loadLongTerm(window.localStorage) inside a keloEveryFrame hook. loadLongTerm (longterm-data.js:116-141) runs storage.getItem, JSON.parse, a defaults object, an object spread and about 13 array/object checks, with no caching. nextgen-world.js:245 calls loadNextGen and nextgen-world.js:304 calls loadLongTerm again, both in its own keloEveryFrame hook. So each frame does three synchronous localStorage reads and parses. longterm-world.js:264 also builds a new wColors object literal every frame. keloEveryFrame (scene.js:2594) adds these to the per-frame render hooks, so this breaks the no-per-frame-allocations standard. Lost writes: longterm-ui.js:10 loads `lt` once when the page starts, and persist() (line 19) writes that whole in-memory copy back to storage. The autonomous legacy hook (longterm-ui.js:217-226) calls persist() every 50 s whenever runAutonomousLegacyStep returns a note. Two other places write straight to storage from fresh loads and never update that copy: nextgen-ui.js:119-120 (arcadeBest) and longterm-world.js:296-297 (fieldGuide.aurora). The next persist() then writes the stale copy over them, so the new arcade record or the aurora sighting is reverted. Photo filter, nickname and capsule actions also call persist() and overwrite them the same way. I verified this by reading the code only; I did not run the game."
+  },
+  "verdictWhy": "Jeremiah, I checked this against the code and it is a real defect. Per-frame storage reads: longterm-world.js:240 calls keloLongTermApi.loadLongTerm(window.localStorage) inside a keloEveryFrame hook. loadLongTerm (longterm-data.js:116-141) runs storage.getItem, JSON.parse, a defaults object, an object spread and about 13 array/object checks, with no caching. nextgen-world.js:245 calls loadNextGen and nextgen-world.js:304 calls loadLongTerm again, both in its own keloEveryFrame hook. So each frame does three synchronous localStorage reads and parses. longterm-world.js:264 also builds a new wColors object literal every frame. keloEveryFrame (scene.js:2594) adds these to the per-frame render hooks, so this breaks the no-per-frame-allocations standard. Lost writes: longterm-ui.js:10 loads `lt` once when the page starts, and persist() (line 19) writes that whole in-memory copy back to storage. The autonomous legacy hook (longterm-ui.js:217-226) calls persist() every 50 s whenever runAutonomousLegacyStep returns a note. Two other places write straight to storage from fresh loads and never update that copy: nextgen-ui.js:119-120 (arcadeBest) and longterm-world.js:296-297 (fieldGuide.aurora). The next persist() then writes the stale copy over them, so the new arcade record or the aurora sighting is reverted. Photo filter, nickname and capsule actions also call persist() and overwrite them the same way. I verified this by reading the code only; I did not run the game."
+ },
+ {
+  "pr": "#95 (145562d), #102 (8282049)",
+  "file": "js/workshopbuilding.js",
+  "line": 593,
+  "severity": "medium",
+  "rule": "Honest code (features that never run)",
+  "summary": "onBeforeRender is assigned to THREE.Group objects, but r187 calls onBeforeRender only for meshes, lines, points and sprites (projectObject in the vendored three-global.js ~31341). So the workshop roof exhaust puffs and turbine spin (exhaustPuffs, line 593), the new hangar 20 T crane, beacon, trolley and hook animation (line 1144, `crane` is an mmGroup), and the house chimney smoke (house.js:257 smokeGroup; #110 then 'fixed' its coordinates) never run.",
+  "scenario": "While the workshop is busy, the roof turbines never spin and no exhaust appears. The puffs stay at opacity 0. The hangar crane and beacon never move. No chimney smoke is ever shown, in winter or at night.",
+  "verdict": {
+   "real": true,
+   "why": "Confirmed by reading the code. In the vendored r187 three-global.js, projectObject (~31341) only pushes sprites, meshes, lines and points into the render list. A Group (object.isGroup) only sets groupOrder and then recurses into its children. renderObject (~31499) is the only place object.onBeforeRender is called, so it is never called for a THREE.Group. mmGroup (js/machinemodels.js:318) returns `new THREE.Group()`. That makes these Groups: exhaustPuffs (workshopbuilding.js:550, callback at :593), the workshop crane (:616, callback at :628), the hangar crane (:1133, callback at :1144) and house.js smokeGroup (`new THREE.Group()` at :248, callback at :257). A grep of js/*.js found no manual onBeforeRender( calls and nothing else that animates the puffs. wsGroup.userData.exhaustPuffs (:558) is stored but never read. The puff and smoke meshes are created with opacity 0 and are only changed inside these callbacks, so they never show. The turbine spin and the crane beacon, trolley and hook animations never run. All four callbacks were added in the 5829d08..f2003b6 diff. Severity is medium: the features silently never run, which breaks the honest-code standard."
+  },
+  "verdictWhy": "Confirmed by reading the code. In the vendored r187 three-global.js, projectObject (~31341) only pushes sprites, meshes, lines and points into the render list. A Group (object.isGroup) only sets groupOrder and then recurses into its children. renderObject (~31499) is the only place object.onBeforeRender is called, so it is never called for a THREE.Group. mmGroup (js/machinemodels.js:318) returns `new THREE.Group()`. That makes these Groups: exhaustPuffs (workshopbuilding.js:550, callback at :593), the workshop crane (:616, callback at :628), the hangar crane (:1133, callback at :1144) and house.js smokeGroup (`new THREE.Group()` at :248, callback at :257). A grep of js/*.js found no manual onBeforeRender( calls and nothing else that animates the puffs. wsGroup.userData.exhaustPuffs (:558) is stored but never read. The puff and smoke meshes are created with opacity 0 and are only changed inside these callbacks, so they never show. The turbine spin and the crane beacon, trolley and hook animations never run. All four callbacks were added in the 5829d08..f2003b6 diff. Severity is medium: the features silently never run, which breaks the honest-code standard."
+ },
+ {
+  "pr": "#112/#113 (longterm-world.js), #117 (nextgen-world.js)",
+  "file": "js/longterm-world.js",
+  "line": 45,
+  "severity": "medium",
+  "rule": "Realism (sizes, terrain) and owner rule: Kelo does not build in town",
+  "summary": "Mega-project landmarks and props are placed at hard-coded world positions with fixed y, ignoring getIslandGroundHeight, and with no worldObstacles entries. Several are inside the town box (x -24.5..19, z -20.5..7.8), where Kelo must not build: the lighthouse at (-23, 7.2), the hall-of-fame pedestal at (14.5, -14.5), and from nextgen-world.js the bonfire at (-4.5, 6.2), the hives at (-18, -1.5), the orchard at (-22, -7.5) and the snowman. Sizes are far from real at 1.6 units/m: a 7.5-unit (4.7 m) lighthouse, an observatory 2.4 units (1.5 m) tall at a fixed y=2.6 'hilltop', and a boathouse 2.4 units (1.5 m) tall at z 8.2, past the shoreline (7.5).",
+  "scenario": "After the autonomous loop 'completes' the lighthouse, a 4.7 m lighthouse appears inside town at y=0 regardless of the ground there, and Kelo can walk straight through it because it has no obstacle entry.",
+  "verdict": {
+   "real": true,
+   "why": "I checked the claim against the code on f2003b6 and could not refute it. Both js/longterm-world.js and js/nextgen-world.js are new since 5829d08. js/sitedata.js:34 defines the town box as x -24.5..19, z -20.5..7.8, with the comment \"Kelo-1 doesn't build here\". js/longterm-world.js:45 places the lighthouse at (-23, 0, 7.2) and line 129 places the hall-of-fame pedestal at (14.5, 0, -14.5); both points are inside that box. In js/nextgen-world.js the bonfire is at (-4.5, 0.05, 6.2) (line 44), the hives at (-18, 0, -1.5) (line 101), the orchard at (-22, 0, -7.5) (line 114) and the snowman at (-6.5, 0, -4.5) (line 161), all inside the box too. Neither file mentions getIslandGroundHeight or worldObstacles, so every y is hard-coded and nothing blocks movement. The props can actually appear: the lighthouse shows when lt.megaCompleted includes 'lighthouse' (longterm-world.js:245), and longterm-data.js:180 pushes that id when a mega-project is completed. The sizes are as stated. js/agent.js:835 sets the scale at 1.6 units per metre. The lighthouse tower is 7.5 units tall (about 4.7 m). The observatory is a 2.4-unit (1.5 m) drum at a fixed y of 2.6. The boathouse body is 2.4 units (1.5 m) tall at z 8.2, which is outside the town's maxZ of 7.8. Not verified: the exact shoreline value of 7.5, and the real ground height at each spot. The terrain does have a 0.9-unit roll, so y=0 is not guaranteed to sit on the ground."
+  },
+  "verdictWhy": "I checked the claim against the code on f2003b6 and could not refute it. Both js/longterm-world.js and js/nextgen-world.js are new since 5829d08. js/sitedata.js:34 defines the town box as x -24.5..19, z -20.5..7.8, with the comment \"Kelo-1 doesn't build here\". js/longterm-world.js:45 places the lighthouse at (-23, 0, 7.2) and line 129 places the hall-of-fame pedestal at (14.5, 0, -14.5); both points are inside that box. In js/nextgen-world.js the bonfire is at (-4.5, 0.05, 6.2) (line 44), the hives at (-18, 0, -1.5) (line 101), the orchard at (-22, 0, -7.5) (line 114) and the snowman at (-6.5, 0, -4.5) (line 161), all inside the box too. Neither file mentions getIslandGroundHeight or worldObstacles, so every y is hard-coded and nothing blocks movement. The props can actually appear: the lighthouse shows when lt.megaCompleted includes 'lighthouse' (longterm-world.js:245), and longterm-data.js:180 pushes that id when a mega-project is completed. The sizes are as stated. js/agent.js:835 sets the scale at 1.6 units per metre. The lighthouse tower is 7.5 units tall (about 4.7 m). The observatory is a 2.4-unit (1.5 m) drum at a fixed y of 2.6. The boathouse body is 2.4 units (1.5 m) tall at z 8.2, which is outside the town's maxZ of 7.8. Not verified: the exact shoreline value of 7.5, and the real ground height at each spot. The terrain does have a 0.9-unit roll, so y=0 is not guaranteed to sit on the ground."
+ },
+ {
+  "pr": "#121 ed47f14",
+  "file": "js/map-realism-30.js",
+  "line": 98,
+  "severity": "high",
+  "rule": "Rail only appears once LA expansion is unlocked",
+  "summary": "The new 'Valley Station alternating red crossing lights' (crossLightA/B) are built always and blink whenever !inLA (lines 269-273). Nothing checks laExpansionOn()/state.unlockedFeatures.laExpansion. They stand at (-14.2, -21.5), just behind the house, but the rail corridor is at x 116 (SITE.railCorridor) and no 'Valley Station' exists.",
+  "scenario": "Fresh save with the LA expansion locked: two red railway-crossing lamps blink at 2.5 Hz behind the house in the home valley, although railway.js promises 'no crossings, and nothing mentions them' while LA is off.",
+  "verdict": {
+   "real": true,
+   "why": "Confirmed by reading the code. In js/map-realism-30.js, ensureBuilt() (lines 16-19) returns early only when there is no scene or when graphicsLevel === 'fast'. Nothing in it checks laExpansionOn() or state.unlockedFeatures.laExpansion. At lines 98-104 it always builds two red MeshBasicMaterial spheres, commented as \"Valley Station alternating red crossing lights\", at (-14.2, 2.6, -21.5) and (-13.4, 2.6, -21.5). The per-frame block at lines 269-273 shows them in turn at 2.5 Hz whenever !inLA. That means they blink in the home valley on a save where LA is still locked. They also sit nowhere near the railway: SITE.railCorridor in js/sitedata.js:101-107 puts Valley Station (laStop) at x 116, z -40 and the road crossing at x 116, z -12. railway.js:2-4 says that while LA is off there are 'no rails, no stations ... no crossings, and nothing mentions them'. So this breaks the owner rule that rail only appears once LA is unlocked, and the lights are in the wrong place even when LA is on. The only case where they are skipped is the 'fast' graphics level. Severity: high, because it breaks an owner rule, though the visible effect is two floating red blinking lamps."
+  },
+  "verdictWhy": "Confirmed by reading the code. In js/map-realism-30.js, ensureBuilt() (lines 16-19) returns early only when there is no scene or when graphicsLevel === 'fast'. Nothing in it checks laExpansionOn() or state.unlockedFeatures.laExpansion. At lines 98-104 it always builds two red MeshBasicMaterial spheres, commented as \"Valley Station alternating red crossing lights\", at (-14.2, 2.6, -21.5) and (-13.4, 2.6, -21.5). The per-frame block at lines 269-273 shows them in turn at 2.5 Hz whenever !inLA. That means they blink in the home valley on a save where LA is still locked. They also sit nowhere near the railway: SITE.railCorridor in js/sitedata.js:101-107 puts Valley Station (laStop) at x 116, z -40 and the road crossing at x 116, z -12. railway.js:2-4 says that while LA is off there are 'no rails, no stations ... no crossings, and nothing mentions them'. So this breaks the owner rule that rail only appears once LA is unlocked, and the lights are in the wrong place even when LA is on. The only case where they are skipped is the 'fast' graphics level. Severity: high, because it breaks an owner rule, though the visible effect is two floating red blinking lamps."
+ },
+ {
+  "pr": "#118 97915ac",
+  "file": "js/nextgen-world.js",
+  "line": 304,
+  "severity": "medium",
+  "rule": "No per-frame allocations in hot loops",
+  "summary": "The keloEveryFrame callback now calls keloLongTermApi.loadLongTerm(localStorage) on every frame: a synchronous localStorage.getItem, a JSON.parse, and an object spread with about 15 array copies, every frame. Its only use is to toggle the LA loft room's visibility.",
+  "scenario": "At 60 fps the full long-term save is read and parsed from localStorage 60 times a second, for the whole session, at home or in LA. This adds GC churn and frame-time spikes, worst on phones.",
+  "verdict": {
+   "real": true,
+   "why": "Verified. js/nextgen-world.js is a new file in this change (it does not exist at 5829d08). Its keloEveryFrame callback (line 233) has no throttle. The only early return is `if (!cloudShadow) return;` at line 235, which skips the work only in 'fast' graphics mode. On every other frame, line 304 calls keloLongTermApi.loadLongTerm(window.localStorage). That function (js/longterm-data.js:116-140) does a synchronous storage.getItem and a JSON.parse, builds a new default object, spreads both objects together and rebuilds about 13 arrays and objects, all on every frame. The result `lt` is only used for laLoftUnlocked at line 306, to toggle the loft room's visibility. This breaks the rule against per-frame allocations in hot loops. The same pattern also appears in the new js/longterm-world.js:240 callback, which does the same thing every frame."
+  },
+  "verdictWhy": "Verified. js/nextgen-world.js is a new file in this change (it does not exist at 5829d08). Its keloEveryFrame callback (line 233) has no throttle. The only early return is `if (!cloudShadow) return;` at line 235, which skips the work only in 'fast' graphics mode. On every other frame, line 304 calls keloLongTermApi.loadLongTerm(window.localStorage). That function (js/longterm-data.js:116-140) does a synchronous storage.getItem and a JSON.parse, builds a new default object, spreads both objects together and rebuilds about 13 arrays and objects, all on every frame. The result `lt` is only used for laLoftUnlocked at line 306, to toggle the loft room's visibility. This breaks the rule against per-frame allocations in hot loops. The same pattern also appears in the new js/longterm-world.js:240 callback, which does the same thing every frame."
+ },
+ {
+  "pr": "#121 ed47f14 / #130 495e813",
+  "file": "js/map-realism-30.js",
+  "line": 84,
+  "severity": "medium",
+  "rule": "Realism standard: real positions, nothing floating",
+  "summary": "Most of the '30 realism upgrades' use hard-coded coordinates that do not match the buildings they name. Cafe umbrella at (4.5, -14.5), but the cafe is at (-19, 0.5) and the spot is beside the storehouse; it is a bare cone at 2.25 with no pole. Post Office flag at (-2.5, -15.5), but the post office is at (11.1, 1.2). Workshop weld flash, skylight dust motes, hangar strobe and roof turbine at x 14-22, but the Workshop is at x 53.5 (WORKSHOP_SITE) and the hangar at x 34.6; the turbine floats at y 7.6. Dock lanterns at (\u00b12.5, 9.8) are past the lake shore (shoreZ 7.5), while the dock is at (-8.5, 8.75). Bonfire embers at (-4.5, 6.2), but the campfire is at (-33, -12.5). AO discs use old-layout coordinates. In LA, the Ferris wheel halo (r 9.5) is at local (-72, 22) while the wheel (R 18) is at laSheet(118, 742) = (-366.9, -1.7). The fountain mist is at (28, -8) while the plaza fountain is at laSheet(1430, 632) = (178.9, -47.4).",
+  "scenario": "In the home valley, an orange cone hovers beside the storehouse, a blue flag hangs in mid-air near the house, a three-blade turbine spins in empty air at 7.6 units, and two lanterns hang over open water. Sparks rise from bare beach. In LA, a glowing ring floats about 295 units from the real Ferris wheel. None of this is attached to a real structure.",
+  "verdict": {
+   "real": true,
+   "why": "Confirmed by reading the code at f2003b6. js/map-realism-30.js was added in ed47f14 (#121), and every effect is placed at a hard-coded world position. None of these positions come from the game's real site constants.\n\nHome valley:\n- Cafe umbrella at (4.5, 2.25, -14.5), line 86, is a bare ConeGeometry with no pole. The cafe is at (-19.0, 0.5) per js/agent.js:842. The storehouse is at (9.6, -14.9) per js/sitedata.js:36, so the umbrella sits next to the storehouse.\n- Post-office flag at (-2.5, 4.4, -15.5), line 93, is a plane with no pole. The post office is at (11.1, 1.2) per js/agent.js:844.\n- The weld flash (16.5, -14), dust motes (x 14-21, z -17 to -12.6), hangar strobe (22.5, 5.2, -12) and roof turbine (18.5, 7.6, -15.5) are all at x 14-22. The Workshop is at WORKSHOP_SITE x 53.5, z -7.1 (js/workshopbuilding.js:19). Its hangar is at x 34.6, z -15 (line 60). The weld spot is at (50.7, -24.7) per sitedata.\n- Dock lanterns at (\u00b12.5, 1.9, 9.8) are past SITE.lake.shoreZ = 7.5 (js/sitedata.js:18), so they hang over water.\n- Bonfire embers at (-4.5, 6.2). The campfire is at (-33, -12.5) per sitedata.js:37.\n- The AO discs include (4.5, -14.5) and (-4.5, 6.2), which do not match the real buildings either.\n\nLA:\n- The halo is at (LA_ORIGIN.x - 72, LA_ORIGIN.z + 22), line 177. The LA group sits at LA_ORIGIN (js/lamap.js:198). The real wheel is at laSheet(118, 742), which is local (-366.9, -1.7), with R 18 (js/lacoast.js:150). That puts the halo about 295 units from the real wheel, and its radius (9.5) does not match the wheel's (18).\n- The fountain mist is at local (28, -8). The real fountain is at laSheet(1430, 632), which is local (178.9, -47.4).\n\nResult: visible floating or misplaced effects in both maps. This breaks the realism standard (real positions, nothing floating)."
+  },
+  "verdictWhy": "Confirmed by reading the code at f2003b6. js/map-realism-30.js was added in ed47f14 (#121), and every effect is placed at a hard-coded world position. None of these positions come from the game's real site constants.\n\nHome valley:\n- Cafe umbrella at (4.5, 2.25, -14.5), line 86, is a bare ConeGeometry with no pole. The cafe is at (-19.0, 0.5) per js/agent.js:842. The storehouse is at (9.6, -14.9) per js/sitedata.js:36, so the umbrella sits next to the storehouse.\n- Post-office flag at (-2.5, 4.4, -15.5), line 93, is a plane with no pole. The post office is at (11.1, 1.2) per js/agent.js:844.\n- The weld flash (16.5, -14), dust motes (x 14-21, z -17 to -12.6), hangar strobe (22.5, 5.2, -12) and roof turbine (18.5, 7.6, -15.5) are all at x 14-22. The Workshop is at WORKSHOP_SITE x 53.5, z -7.1 (js/workshopbuilding.js:19). Its hangar is at x 34.6, z -15 (line 60). The weld spot is at (50.7, -24.7) per sitedata.\n- Dock lanterns at (\u00b12.5, 1.9, 9.8) are past SITE.lake.shoreZ = 7.5 (js/sitedata.js:18), so they hang over water.\n- Bonfire embers at (-4.5, 6.2). The campfire is at (-33, -12.5) per sitedata.js:37.\n- The AO discs include (4.5, -14.5) and (-4.5, 6.2), which do not match the real buildings either.\n\nLA:\n- The halo is at (LA_ORIGIN.x - 72, LA_ORIGIN.z + 22), line 177. The LA group sits at LA_ORIGIN (js/lamap.js:198). The real wheel is at laSheet(118, 742), which is local (-366.9, -1.7), with R 18 (js/lacoast.js:150). That puts the halo about 295 units from the real wheel, and its radius (9.5) does not match the wheel's (18).\n- The fountain mist is at local (28, -8). The real fountain is at laSheet(1430, 632), which is local (178.9, -47.4).\n\nResult: visible floating or misplaced effects in both maps. This breaks the realism standard (real positions, nothing floating)."
+ },
+ {
+  "pr": "#118 97915ac",
+  "file": "js/nextgen-world.js",
+  "line": 214,
+  "severity": "low",
+  "rule": "Realism: sizes and vehicle paths",
+  "summary": "The new 'Garage Hydraulic Lift' is a free-standing red two-post frame placed at (27.5, 0, -4.5), always visible at home. That spot is on the open apron about 3.5 units in front of the hangar's south door, which spans x 25.4-43.8 at z -8. It has no obstacle, and the posts are 2.6 units (about 1.6 m) tall, too low for a car. The real garage lift is inside the Workshop (WORKSHOP_STATIONS.garage).",
+  "scenario": "Builds and vehicles that roll out of the hangar door toward workshopAssemblyBay().outside (34.6, -5.5) pass straight through a lift frame standing alone on the apron.",
+  "unverifiedLow": true
+ },
+ {
+  "file": "js/map-realism-30.js",
+  "line": 102,
+  "severity": "high",
+  "rule": "rail only appears once LA expansion is unlocked",
+  "summary": "The 'Valley Station alternating red crossing lights' are two red spheres at (-14.2, 2.6, -21.5), behind the house and museum in the home town, about 130 units from the rail corridor (x 116). They blink whenever !inLA and never check laExpansionOn(). They have no post and no crossing.",
+  "scenario": "With LA locked (state.unlockedFeatures = {}), a red blinking light is stuck on the museum's back wall in town (shots/51-crossing-lights-behind-house.png). That is railway equipment showing while LA is locked, in the wrong place, and floating.",
+  "visual": true
+ },
+ {
+  "file": "js/nextgen-world.js",
+  "line": 81,
+  "severity": "medium",
+  "rule": "realism: no floating objects",
+  "summary": "The 'Workshop solar array' is three panels at y 6.2 over empty grass at x 16-22, z -16, between the Storehouse and the Workshop hangar, with nothing under them. The 'workshop roof wind turbine' at map-realism-30.js:80 (18.5, 7.6, -15.5) has no mast or roof under it either. The Workshop is at (53.5, -7.1) and its hangar at (34.6, -15).",
+  "scenario": "A probe found meshes at y 6.0 to 8.2 at x 16-21.6, z -15.5 to -16, and nothing below them. In shots/11-town-oblique.png, shots/20-campus-roofsolid.png and shots/13-storehouse-hangar-gap.png, a spinning white 3-blade turbine and three blue panels hang in the air over the grass, and their shadows fall on empty ground.",
+  "visual": true
+ },
+ {
+  "file": "js/nextgen-world.js",
+  "line": 214,
+  "severity": "medium",
+  "rule": "placeholder boxes / workshop supplies only from owner / vehicle clipping",
+  "summary": "The 'Garage hydraulic lift' is a free-standing red box goalpost (two 0.24-unit posts and a crossbar, 2.6 units tall) placed outdoors at (27.5, 0, -4.5), inside the vehicle yard (VEHICLE_YARD x 17.4-32.2). Its posts at x 26.1 and 28.9 straddle yard slot [28.4, -4.6] (js/vehicles.js YARD_SLOTS). It is never added to worldObstacles, and it shows up without being requested from the owner.",
+  "scenario": "In shots/22-garage-lift-yard.png and shots/20-campus-roofsolid.png, a plain red box arch stands in the parking lot in front of the hangar. A truck parked in slot 4 (28.4, -4.6) would sit inside its posts, and Kelo and vehicles path straight through it.",
+  "visual": true
+ },
+ {
+  "file": "js/nextgen-world.js",
+  "line": 122,
+  "severity": "medium",
+  "rule": "build stages preserved / no placeholder geometry",
+  "summary": "The 'Quarry cavern arch' is a half TorusGeometry at (-184, 0.2, -198) on the flat quarry yard pad. It is shown no matter what state.quarry.stage is, and a fresh save starts at stage 0 (undeveloped, js/quarry.js:42). It is a bare grey donut half lying on open ground, with no rock face.",
+  "scenario": "With the quarry undeveloped (no benches, crusher, stockpiles or office, which is correct for stage 0), a dark torus half sits alone on the bare pad (shots/33-quarry.png, shots/34-quarry-close.png).",
+  "visual": true
+ },
+ {
+  "file": "js/nextgen-world.js",
+  "line": 44,
+  "severity": "medium",
+  "rule": "realism",
+  "summary": "The 'Shoreline bonfire' is three logs plus a cone flame placed at (-4.5, 0.05, 6.2), which is on the town boardwalk right at the NetNode cafe's doorstep. It is always visible at home. The embers in map-realism-30.js (lines 118-128) spawn at the same spot at night.",
+  "scenario": "In shots/12-town-street.png and shots/52-shore-bonfire-dock.png, a pile of logs lies on the pavement in front of the NetNode glass door. At night it would be a fire in the shop doorway.",
+  "visual": true
+ },
+ {
+  "file": "js/map-realism-30.js",
+  "line": 112,
+  "severity": "low",
+  "rule": "realism: no floating objects",
+  "summary": "The 'dock lanterns' are bare yellow spheres hung at (\u00b12.5, 1.55, 9.8) with no post or hook.",
+  "scenario": "Two pale yellow balls float above the shoreline in front of NetNode (shots/52-shore-bonfire-dock.png).",
+  "visual": true
+ },
+ {
+  "file": "js/map-realism-30.js",
+  "line": 43,
+  "severity": "low",
+  "rule": "honest code: effects must match what they claim",
+  "summary": "Several 'building-specific' effects use hardcoded coordinates that miss their buildings. I verified these by reading the code; apart from the turbine I did not look for them on screen. The 'Workshop main bay' weld flash is at (16.5, 1.4, -14) and the skylight dust motes at x 14-21, z -17 to -12.6, outside both the Workshop (53.5, -7.1) and the hangar (x 24-45). The hangar door strobe at (22.5, 5.2, -12) is outside the hangar's west wall. The 'Bean & Byte Cafe umbrella' at (4.5, -14.5) is about 25 units from the cafe at (-16.8, 5.5). The 'Post Office flag' at (-2.5, -15.5) is about 25 units from the post office at (11.1, 7.1).",
+  "scenario": "When a workshop job runs, a blue weld flash and an amber strobe blink in the open grass beside the Storehouse instead of inside the Workshop or hangar. An orange cone 'umbrella' and a blue flag stand in the wrong part of town.",
+  "visual": true
+ },
+ {
+  "file": "js/nextgen-world.js",
+  "line": 245,
+  "severity": "medium",
+  "rule": "performance: no per-frame allocations",
+  "summary": "Inside keloEveryFrame, every frame calls keloNextGenApi.loadNextGen(window.localStorage), which does localStorage.getItem, JSON.parse and builds new spread objects and arrays. Line 304 does the same with keloLongTermApi.loadLongTerm(localStorage).",
+  "scenario": "This runs two synchronous localStorage reads, two JSON parses and several new objects 60 times a second for the whole session, only to decide visibility for the owl, convertible, red carpet and loft. That means GC churn on mobile, and the data could be read once whenever it changes.",
+  "visual": true
+ },
+ {
+  "file": "js/plantsite.js",
+  "line": 630,
+  "severity": "low",
+  "rule": "no placeholder boxes (visual)",
+  "summary": "From medium distance the concrete and asphalt plants show as flat, saturated, untextured boxes (bright blue and orange blocks, tall white slabs). The detailed model only builds once the camera is about 30 units from the plant centre. This is a judgement against the realism standard, not a crash.",
+  "scenario": "In shots/31-plants.png and shots/32-plants-close.png (camera about 57 units away), the plant site looks like coloured placeholder blocks. In shots/40-plant-near.png (camera about 31 units away), the real model appears with silos, mixer tower, rails and bins, and it looks good.",
+  "visual": true
+ }
+]

@@ -162,7 +162,7 @@ function weldingReady(creation, context) {
 // --- The 3D rig: hoses, cables, regulator, cylinder, spool, gun, clamp, hood, gloves, the arc and the bead ---
 const weldRig = {
   built: false, active: false, group: null, parts: {}, cables: {},
-  inHand: null, pose: null, face: null, holdingGun: false,
+  inHand: null, pose: null, face: null, at: null, holdingGun: false,
   ik: { right: null, left: null }, lean: 0.22,
   arc: false, arcAt: new THREE.Vector3(), arcStarted: 0, hoodDown: false, hoodAngle: -1.75, nodAt: -10,
   doorOpen: 0, valveSpin: 0, flowShown: 0, gaugeShown: 0,
@@ -696,14 +696,101 @@ function weldSay(title, speech) {
     }
 
 // Walk to a spot in the studio, then shuffle the last bit exactly onto it and face the work
+// One welding rig, one job at a time: the sculpture builds (js/workshop.js) and the Welding Studio's shop
+// jobs (js/shopmaker.js) both take it. Its own flag, not state.isBuilding (the busy watchdog in agent.js can
+// clear that one), and not saved: after a reload nobody is at the rig.
+let weldRigOwner = null;
+function weldRigTake(who) {
+      if (weldRigOwner) return false;
+      weldRigOwner = { who, at: Date.now() };
+      return true;
+    }
+function weldRigFree(who) {
+      if (weldRigOwner && weldRigOwner.who === who) weldRigOwner = null;
+    }
+
+// Where he stands at the table to weld, in Workshop-local coordinates (the studio is not turned): the
+// welding spot in front of the table, not behind its back curtain
+function weldStandLocal() {
+      const st = typeof WORKSHOP_STATIONS !== 'undefined' && WORKSHOP_STATIONS.weld;
+      if (!st) return null;
+      return { x: st.local.x + WELD_SPOTS.weld.x, z: st.local.z + WELD_SPOTS.weld.z };
+    }
+
+// Take him to the welding table and do act() there. Inside the Workshop it is one Workshop visit (the
+// table stands on floor 1); without the Workshop he walks to the old valley studio. True only if he got
+// there and act() returned true.
+async function weldGoToTable(act) {
+      if (typeof goIntoWorkshop === 'function' && typeof wsGroup !== 'undefined' && wsGroup && weldStandLocal()) {
+        const r = await goIntoWorkshop({ stops: [{ floor: 1, stand: weldStandLocal(), act }] });
+        return Array.isArray(r) && r.length > 0 && r.every(x => x === true);
+      }
+      const bench = TOWN_LOCATIONS.weld;
+      state.targetPos = { x: bench.x, z: bench.z };
+      await waitForArrival(45000);
+      const near = Math.max(1.2, typeof arrivalRadius === 'function' ? arrivalRadius(state.targetPos) + 0.4 : 1.2);
+      if (Math.hypot(state.botPos.x - bench.x, state.botPos.z - bench.z) > near) return false;
+      try { return (await act()) === true; } catch (e) { console.warn('weld', e); return false; }
+    }
+
+// Gear still on a Storehouse shelf is brought to the welding table first, one piece a trip, before the
+// weld itself starts. (A Storehouse trip started from inside the Workshop visit would queue behind that
+// same visit and wait for ever: js/basements.js goIndoors.) What he brings stays at the studio (kept).
+async function weldBringGearAhead(creation) {
+      if (typeof fetchFromStorehouse !== 'function' || typeof storedItems !== 'function') return true;
+      const plan = weldPlanFor(creation);
+      const s = weldSetupState();
+      const gear = weldGear(plan);
+      const want = [];
+      if (plan.info.gas && gear.gas.name && s.cylinder !== gear.gas.name) want.push(gear.gas.name);
+      if (plan.process === 'mig' && gear.wire.name && s.wire !== gear.wire.name) want.push(gear.wire.name);
+      if (s.hoodAt !== 'cart' && s.hoodAt !== 'head' && gear.hood.name) want.push(gear.hood.name);
+      if (s.glovesAt !== 'cart' && s.glovesAt !== 'hands' && gear.gloves.name) want.push(gear.gloves.name);
+      for (const name of want) {
+        const key = name.toLowerCase();
+        if (!storedItems().some(i => i.name.toLowerCase() === key)) continue;
+        const got = await fetchFromStorehouse(name);
+        if (!got) return false;
+        const plain = plainItem(name).replace(/^[A-Z](?=[a-z])/, ch => ch.toLowerCase());
+        weldSay(`Taking the ${plain} to the welding table`, `The ${plain} lives at the welder, not on a shelf.`);
+        const there = await weldGoToTable(async () => { weldDropCarried(); return true; });
+        if (!there) return false;
+        if (!s.kept.includes(key)) s.kept.push(key);
+        savePersistentBrainState();
+      }
+      return true;
+    }
+
 async function weldWalkTo(spotKey) {
       const spot = WELD_SPOTS[spotKey];
       const w = weldLocal(spot.x, 0, spot.z);
+      // Inside a Workshop visit the trip places him every frame (js/basements.js updateIndoorTrip), so he
+      // walks with the trip, round the front of the table rather than through it
+      if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos) {
+        const y = indoorTrip.pos.y;
+        const pts = [];
+        if (spotKey !== 'front' && weldRig.at && weldRig.at !== 'front' && weldRig.at !== spotKey) {
+          const f = weldLocal(WELD_SPOTS.front.x, 0, WELD_SPOTS.front.z);
+          pts.push({ x: f.x, y, z: f.z });
+        }
+        if (Math.hypot(w.x - indoorTrip.pos.x, w.z - indoorTrip.pos.z) > 0.05) pts.push({ x: w.x, y, z: w.z });
+        if (pts.length) await tripWalk(pts);
+        indoorTrip.rotY = spot.face;
+        weldRig.face = spot.face;
+        weldRig.at = spotKey;
+        await weldWait(250);
+        return;
+      }
       state.currentLocKey = 'custom';
       state.customPlaceName = 'his Welding Studio';
       weldRig.face = null;
       state.targetPos = { x: w.x, z: w.z };
       await waitForArrival(40000);
+      // The last step onto the exact spot only: if the walk timed out far away he is not slid there
+      if (Math.hypot(w.x - state.botPos.x, w.z - state.botPos.z) > 0.8) {
+        await waitForArrival(40000);
+        if (Math.hypot(w.x - state.botPos.x, w.z - state.botPos.z) > 0.8) { console.warn('weld: could not reach', spotKey); weldRig.at = null; return; }
+      }
       const from = { ...state.botPos };
       const t0 = Date.now();
       while (Date.now() - t0 < 350) {
@@ -716,6 +803,7 @@ async function weldWalkTo(spotKey) {
       state.targetPos = { ...state.botPos };
       state.botRotY = spot.face;
       weldRig.face = spot.face;
+      weldRig.at = spotKey;
       await weldWait(250);
     }
 
@@ -741,9 +829,17 @@ function weldPalmWorld(out, hand = keloRightHand) {
 async function weldFetch(name, spotKey) {
       if (!name) return;
       const plain = plainItem(name).replace(/^[A-Z](?=[a-z])/, ch => ch.toLowerCase());
-      weldSay(`Getting the ${plain} for the welder`, `First, the ${plain}. It belongs at the welder, not on a shelf.`);
       let got = null;
-      try { got = typeof fetchFromStorehouse === 'function' ? await fetchFromStorehouse(name) : null; } catch (e) { got = null; }
+      if (keptAtWeldStudio(name)) {
+        // He brought it to the studio before this visit (weldBringGearAhead): he picks it up where he set it down
+        weldSay(`Picking up the ${plain}`, `The ${plain}, from where I set it by the welder.`);
+        got = { name };
+      } else {
+        weldSay(`Getting the ${plain} for the welder`, `First, the ${plain}. It belongs at the welder, not on a shelf.`);
+        // (never from inside a Workshop visit: that Storehouse trip would wait on this visit for ever)
+        const inTrip = typeof indoorTrip !== 'undefined' && indoorTrip.active;
+        try { got = typeof fetchFromStorehouse === 'function' && !inTrip ? await fetchFromStorehouse(name) : null; } catch (e) { got = null; }
+      }
       if (!got && typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(lifeSize(buildItemModel3D(name, { label: false }), 1.1));
       const s = weldSetupState();
       const key = name.toLowerCase();
@@ -1105,7 +1201,7 @@ async function weldTheJob(creation, onProgress) {
       const plan = weldPlanFor(creation);
       weldLastPlan = plan;
       try {
-        await prepareWeldingStation(plan);
+        if ((await prepareWeldingStation(plan)) === false) return false;
         await runWeldPasses(plan, onProgress);
       } finally {
         await finishWeldingSession(plan);

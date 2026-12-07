@@ -11,7 +11,7 @@
 const PENTHOUSE_PLACE = 'penthouse';
 const PENTHOUSE_ACTIVITY = 'penthouse:buy';
 const PENTHOUSE_TRIP_MS = 30 * 60000;   // the longest the goal step waits for the trip and the purchase
-const PENTHOUSE_SAVED_BOOST = 1.5;        // how much more he wants it once the money is saved (his savings goal)
+const PENTHOUSE_SAVED_BOOST = 4;          // once the money is saved it is what he most wants (his own savings goal): far ahead of the rest
 
 function penthouseLongTerm() {
       const api = globalThis.keloLongTermApi;

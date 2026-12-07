@@ -419,6 +419,7 @@ const state = {
   "makerUses": {},
   "vorders": { "v": 1, "open": [], "completed": [], "earned": 0, "lastGenHour": -1, "seq": 0 },
   "wallet": { "v": 2, "balance": 0, "ledger": [], "seen": {}, "migrated": 0 },
+  "la": { "v": 1, "trips": 0, "bag": [], "bought": [], "roles": [], "lastTripAt": 0, "fares": 0, "resume": null },
   "discovered": null
 };
 

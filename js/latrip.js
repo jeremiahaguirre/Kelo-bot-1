@@ -33,7 +33,7 @@ const LA_WALK = 1.9;                        // his walking pace on the trip's sc
 let LA_TIME_SCALE = 1;
 
 function laDefault() {
-      return { v: 1, trips: 0, bag: [], bought: [], roles: [], lastTripAt: 0, fares: 0 };
+      return { v: 1, trips: 0, bag: [], bought: [], roles: [], lastTripAt: 0, fares: 0, resume: null };
     }
 // Created before main.js loads the save (so it is restored); old saves get this default
 if (typeof state !== 'undefined' && state && !state.la) state.la = laDefault();
@@ -493,6 +493,8 @@ async function laTripStart(reason = 'Off to LA') {
       laTrip.abort = false;
       laTrip.reason = reason;
       state.isBusy = true;
+      laState().resume = { at: Date.now(), reason, wantActivity: (typeof window !== 'undefined' && window._laWantActivity) || null };
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       let ok = false;
       try {
         laSetPhase('to-station');
@@ -759,6 +761,7 @@ function laFinishHome(at) {
       laRelease(at);
       laSetPhase('home');
       state.isBusy = false;
+      laState().resume = null;
       state.moodTitle = 'Back home';
       state.moodEmoji = '🏡';
       state.speechBubble = 'Home again.';
@@ -769,6 +772,7 @@ function laFinishHome(at) {
 // (switched off mid-trip, an error, or a reload)
 function laTripAbortHome(quiet) {
       laTrip.abort = true;
+      laState().resume = null;
       try { if (typeof laLifeStop === 'function') laLifeStop(); } catch (e) {}
       try { laSceneExit(); } catch (e) {}
       const st = laTrip.station || (laUnlocked() ? laHomeStation() : null);
@@ -959,6 +963,19 @@ laOnReady(() => setTimeout(() => {
         if (state.botPos && state.botPos.x > LA_ORIGIN.x - 2000) {
           const st = laUnlocked() ? laHomeStation() : null, at = st && st.entrance ? st.entrance : { x: -9.5, z: -4.6 };
           state.botPos = { x: at.x, z: at.z }; state.targetPos = { ...state.botPos };
+        }
+      } catch (e) {}
+      try {
+        const res = laState().resume;
+        if (laUnlocked() && res && res.at && Date.now() - res.at < 2 * 3600 * 1000) {
+          if (res.wantActivity && typeof window !== 'undefined') window._laWantActivity = res.wantActivity;
+          setTimeout(() => {
+            if (laTrip.phase === 'home' && !laTrip.busy && typeof keloIsFree === 'function' && keloIsFree()) {
+              laTripStart(res.reason || 'Resuming LA trip');
+            }
+          }, 1500);
+        } else if (res) {
+          laState().resume = null;
         }
       } catch (e) {}
     }, 0));

@@ -1109,9 +1109,16 @@ function renderWorkshopBrain() {
 window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     const w = workshopState();
-    w.queue.forEach(q => { if (q.status === 'running') q.status = 'queued'; });
+    let wasRunning = false;
+    w.queue.forEach(q => { if (q.status === 'running') { q.status = 'queued'; wasRunning = true; } });
     renderWorkshopBrain();
     if (typeof perfEvery === 'function') perfEvery(5000, renderWorkshopBrain);
     else setInterval(renderWorkshopBrain, 5000);
+    if (wasRunning) {
+      setTimeout(() => {
+        if (typeof laState === 'function' && laState().resume) return;
+        if (typeof workshopOnMyOwn === 'function' && typeof keloIsFree === 'function' && keloIsFree()) workshopOnMyOwn();
+      }, 2200);
+    }
   }, 0);
 });

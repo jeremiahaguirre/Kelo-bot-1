@@ -779,7 +779,7 @@ function laBuildBeachShops(W) {
       });
       // the plaza in front (concrete promenade) with palms in planters and string lights
       const g = new THREE.Group(), x0 = laSheet(345, 0).x, z1 = zStart + 4 * (Wd + 0.6);
-      laBox(g, fx - x0, LA_CURB, z1 - zStart + 4, M.sidewalk, (x0 + fx) / 2, LA_CURB / 2, (zStart + z1) / 2, { shadow: false });
+      laBox(g, fx - x0, LA_CURB, z1 - zStart + 4, M.promenade, (x0 + fx) / 2, LA_CURB / 2, (zStart + z1) / 2, { shadow: false });
       W.group.add(g);
       const pts = []; for (let k = 0; k <= 4; k++) pts.push({ x: fx - 9.5, y: LA_CURB, z: zStart - 0.3 + k * (Wd + 0.6) });
       laStringLights(W, pts, 5.4, 0.8);

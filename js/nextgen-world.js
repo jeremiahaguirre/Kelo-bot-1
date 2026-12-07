@@ -2,7 +2,7 @@
 // Realism-grade 3D visuals & animations for #1-#42:
 // Water shimmer, golden-hour shafts, rain ripples, cloud shadows, RC drone, coastal owl,
 // solar panels on the Workshop roof, beehives by the farm's orchard, the quarry's old adit,
-// outer islet, butterflies/birds, snowman/sandcastle on the beach, and LA props.
+// outer islet, butterflies/birds, a summer sandcastle on the beach, and LA props.
 // (His campfire is js/pastimes.js, the orchard is the farm's own (js/farm2view.js) and the garage
 // lift is the Workshop's, so none of them are drawn again here.)
 
@@ -13,7 +13,7 @@
   let cloudShadow = null, rcDrone = null, owl = null;
   let solarArray = null, hives = null, hivesPlaced = false, cavernArch = null, cavernAt = -1;
   let isletBuoy = null, butterflies = null, butterflyData = [], birds = null;
-  let snowman = null, sandcastle = null, rainRipple = null, laConvertible = null, laRedCarpet = null;
+  let sandcastle = null, rainRipple = null, laConvertible = null, laRedCarpet = null;
 
   function ensureBuilt() {
     if (built || typeof scene === 'undefined' || !scene) return;
@@ -115,18 +115,8 @@
     birds.position.set(-40, 26, -30);
     scene.add(birds);
 
-    // 9. Seasonal Snowman & Sandcastle (#35) & Rain Ripple (#3)
-    snowman = new THREE.Group();
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
-    const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), snowMat); s1.position.y = 0.42;
-    const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), snowMat); s2.position.y = 1.02;
-    const s3 = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), snowMat); s3.position.y = 1.44;
-    snowman.add(s1, s2, s3);
-    // on the beach south of town (the town itself is left as it is)
-    snowman.position.set(8.5, getIslandGroundHeight(8.5, 8.1), 8.1);
-    snowman.visible = false;
-    scene.add(snowman);
-
+    // 9. Summer Sandcastle (#35) & Rain Ripple (#3)
+    // (the winter snowman is the one he builds himself: js/weather.js)
     sandcastle = new THREE.Group();
     const sandMat = new THREE.MeshStandardMaterial({ color: 0xe7d3a3, roughness: 0.95 });
     const scBase = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 0.9), sandMat); scBase.position.y = 0.18;
@@ -211,7 +201,7 @@
     if (!planted || typeof FARM2_LAYOUT === 'undefined' || typeof farmWorld !== 'function') return false;
     const L = FARM2_LAYOUT.orchard, p = farmWorld(L.x1 + 2, L.d0 + 6);
     hives.position.set(p.x, getIslandGroundHeight(p.x, p.z), p.z);
-    if (typeof worldObstacles !== 'undefined') worldObstacles.push({ x: p.x, z: p.z, r: 1.4 });
+    if (typeof addObstacle === 'function') addObstacle({ x: p.x, z: p.z, r: 1.4 });
     return true;
   }
 
@@ -282,7 +272,6 @@
       if (birds.visible) birds.position.x = ((t * 3.5 + 50) % 100) - 50;
     }
 
-    if (snowman) snowman.visible = !inLA && season === 'Winter';
     if (sandcastle) sandcastle.visible = !inLA && season === 'Summer';
 
     if (rainRipple) {

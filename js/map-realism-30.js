@@ -6,7 +6,7 @@
   if (typeof window === 'undefined' || typeof keloEveryFrame !== 'function') return;
 
   let built = false;
-  let porchGlow = null, espressoSteam = null, hangarStrobe = null, postFlag = null;
+  let porchGlow = null, espressoSteam = null, hangarStrobe = null;
   let bonfireEmbers = null, emberData = [];
   let laStageOnAir = null, laSpotBeam = null, laNeonSign = null, laPierLights = null;
   let laTruckGlow = null, laLoftLamp = null;
@@ -39,7 +39,7 @@
     scene.add(espressoSteam);
 
     // (3-4, 6-7, 10-11 and 15 are gone: the weld studio's own rig draws the arc and sparks, the Workshop's
-    // roof vents spin, the cafe has its umbrellas, the railway's own level crossings flash only while the
+    // roof vents spin, the cafe has its umbrellas, the Post Office already flies its flag (js/scene.js), the railway's own level crossings flash only while the
     // LA expansion is on, there is no dock to hang lanterns from, and the contact discs sat under nothing)
 
     // 5. Hangar door amber warning strobe: on a bracket on the hangar's front wall, by the big door
@@ -57,26 +57,6 @@
       hangarStrobe.userData.lamp = lamp;
       hangarStrobe.position.set(fx, fy, fz);
       scene.add(hangarStrobe);
-    }
-
-    // 8. Post Office flag flutter: a flag on a short pole bracketed to the Post Office's front wall
-    if (typeof TOWN_BUILDINGS !== 'undefined' && TOWN_BUILDINGS.post_office) {
-      const P = TOWN_BUILDINGS.post_office;
-      const wallZ = P.z + P.d / 2 + 0.04, baseX = P.x - P.w / 2 + 0.7, baseY = 6.2;
-      const flagPole = new THREE.Group();
-      flagPole.position.set(baseX, baseY, wallZ);
-      flagPole.rotation.x = 0.75;   // leaning out from the wall
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.6, 6), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4, metalness: 0.6 }));
-      pole.position.y = 1.3;
-      postFlag = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.5, 0.9, 4, 2),
-        new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.8, side: THREE.DoubleSide })
-      );
-      postFlag.geometry.translate(0.75, 0, 0);   // hung by its edge, so it swings about the pole
-      postFlag.rotation.y = -Math.PI / 2;   // its hoist along the pole, the fly hanging down and out
-      postFlag.position.set(0, 2.1, 0);
-      flagPole.add(pole, postFlag);
-      scene.add(flagPole);
     }
 
     // 12. Rising ember sparks over his campfire (js/pastimes.js), while it burns
@@ -176,11 +156,10 @@
     }
 
     if (hangarStrobe) {
+      hangarStrobe.visible = !inLA;
       const heavyBusy = !inLA && typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning);
       hangarStrobe.userData.lamp.material.opacity = heavyBusy && Math.sin(t * 7) > 0 ? 0.95 : 0.15;
     }
-
-    if (postFlag && !inLA) postFlag.rotation.y = -Math.PI / 2 + Math.sin(t * 4.2) * 0.16;
 
     if (bonfireEmbers) {
       const fire = typeof pastimeFire !== 'undefined' && pastimeFire ? pastimeFire : null;

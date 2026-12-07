@@ -56,3 +56,39 @@ describe('blasting: clearing trees on a new road line', () => {
     assert.equal(r.removed, 0);
   });
 });
+
+describe('blasting: the dozer at each tree', () => {
+  it('he is in the cab while it pushes the tree over, and climbs out after', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `dozer = { id: 'dz', name: 'A crawler bulldozer', kind: 'dozer', x: -10, z: 0 }; state.riding = null; var ridingInTween = []; keloTween = async (ms, fn) => { fn(1); ridingInTween.push(state.riding); };`);
+    await runInCtx(ctx, `RW_STEP_RUN.clear({ title: 'Road', data: { blastsChecked: true, blasts: [], width: 4 } })`);
+    const r = runInCtx(ctx, `({ during: ridingInTween, after: state.riding, rotY: dozer.rotY })`);
+    assert.ok(r.during.length > 0);
+    assert.ok(r.during.every(x => x === 'dz'), 'riding the dozer during every step of the push');
+    assert.equal(r.after, null);
+    assert.ok(Math.abs(r.rotY) < 1e-6, 'facing along the road line (+x)');
+  });
+
+  it('a tree the dozer cannot reach from either side is felled by hand, not left to stall the road', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      dozer = { id: 'dz', name: 'A crawler bulldozer', kind: 'dozer', x: -10, z: 0 };
+      driveVehicle = async (v, to) => { log.push('drive ' + to.x.toFixed(1)); if (Math.abs(to.x - 6) > 0.01 && Math.abs(to.x - 14) > 0.01) { v.x = to.x; v.z = to.z; } return true; };
+      var chopTree = async (x, z) => { log.push('axe ' + x); valleyTrees.find(t => t.x === x && t.z === z).removed = true; return true; };
+    `);
+    const ok = await runInCtx(ctx, `RW_STEP_RUN.clear({ title: 'Road', data: { blastsChecked: true, blasts: [], width: 4 } })`);
+    assert.equal(ok, true);
+    const r = runInCtx(ctx, `({ log, edits: state.worldEdits.map(e => e.treeId) })`);
+    assert.deepEqual([...r.log], ['drive 6.0', 'drive 14.0', 'axe 10', 'drive 26.0', 'fell t-far']);
+    assert.deepEqual([...r.edits], ['t-far']);
+  });
+
+  it('a broken-down dozer: the step waits and says why', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `dozer = { id: 'dz', name: 'A crawler bulldozer', kind: 'dozer', x: -10, z: 0, broken: { why: 'a flat battery' } }`);
+    const ok = await runInCtx(ctx, `RW_STEP_RUN.clear({ title: 'Road', data: { blastsChecked: true, blasts: [], width: 4 } })`);
+    assert.equal(ok, false);
+    assert.match(runInCtx(ctx, `state.speechBubble`), /broken down/);
+    assert.equal(runInCtx(ctx, `log.length`), 0);
+  });
+});

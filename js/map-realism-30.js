@@ -6,12 +6,10 @@
   if (typeof window === 'undefined' || typeof keloEveryFrame !== 'function') return;
 
   let built = false;
-  let porchGlow = null, espressoSteam = null, weldFlash = null, hangarStrobe = null;
-  let roofTurbine = null, cafeUmbrella = null, postFlag = null, crossLightA = null, crossLightB = null;
-  let dockLanterns = [], bonfireEmbers = null, emberData = [], dustMotes = null, moteData = [];
-  let propAO = null;
+  let porchGlow = null, espressoSteam = null, hangarStrobe = null, postFlag = null;
+  let bonfireEmbers = null, emberData = [];
   let laStageOnAir = null, laSpotBeam = null, laNeonSign = null, laPierLights = null;
-  let laFountainMist = null, laTruckGlow = null, laLoftLamp = null, laFerrisHalo = null;
+  let laTruckGlow = null, laLoftLamp = null;
 
   function ensureBuilt() {
     if (built || typeof scene === 'undefined' || !scene) return;
@@ -40,103 +38,57 @@
     espressoSteam.position.set(hx + 2.4, 1.5, hz - 1.2);
     scene.add(espressoSteam);
 
-    // 3. Workshop main bay weld arc flash & 4. Skylight dust motes
-    weldFlash = new THREE.Mesh(
-      new THREE.SphereGeometry(0.45, 8, 6),
-      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })
-    );
-    weldFlash.position.set(16.5, 1.4, -14.0);
-    scene.add(weldFlash);
+    // (3-4, 6-7, 10-11 and 15 are gone: the weld studio's own rig draws the arc and sparks, the Workshop's
+    // roof vents spin, the cafe has its umbrellas, the railway's own level crossings flash only while the
+    // LA expansion is on, there is no dock to hang lanterns from, and the contact discs sat under nothing)
 
-    const dmCount = 18;
-    const dmPos = new Float32Array(dmCount * 3);
-    for (let i = 0; i < dmCount; i++) {
-      const dx = 14 + (i % 6) * 1.4, dz = -17 + Math.floor(i / 6) * 2.2;
-      moteData.push({ bx: dx, bz: dz, phase: i * 0.7 });
-      dmPos[i * 3] = dx; dmPos[i * 3 + 1] = 2.5; dmPos[i * 3 + 2] = dz;
+    // 5. Hangar door amber warning strobe: on a bracket on the hangar's front wall, by the big door
+    if (typeof WORKSHOP_HANGAR !== 'undefined') {
+      const H = WORKSHOP_HANGAR, fx = H.x + H.door.w / 2 + 0.55, fz = H.z + H.d / 2 + 0.12;
+      const fy = (typeof WORKSHOP_PAD_Y !== 'undefined' ? WORKSHOP_PAD_Y : 0) + H.door.h + 0.55;
+      hangarStrobe = new THREE.Group();
+      const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.26), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.5 }));
+      bracket.position.set(0, -0.2, 0);
+      const lamp = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.15 })
+      );
+      hangarStrobe.add(bracket, lamp);
+      hangarStrobe.userData.lamp = lamp;
+      hangarStrobe.position.set(fx, fy, fz);
+      scene.add(hangarStrobe);
     }
-    const dmGeo = new THREE.BufferGeometry();
-    dmGeo.setAttribute('position', new THREE.BufferAttribute(dmPos, 3));
-    dustMotes = new THREE.Points(dmGeo, new THREE.PointsMaterial({ color: 0xfef9c3, size: 0.08, transparent: true, opacity: 0.35, depthWrite: false }));
-    scene.add(dustMotes);
 
-    // 5. Hangar door amber warning strobe & 6. Workshop roof wind turbine
-    hangarStrobe = new THREE.Mesh(
-      new THREE.SphereGeometry(0.22, 8, 6),
-      new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0 })
-    );
-    hangarStrobe.position.set(22.5, 5.2, -12.0);
-    scene.add(hangarStrobe);
-
-    roofTurbine = new THREE.Group();
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.3, 8).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 }));
-    for (let i = 0; i < 3; i++) {
-      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.3, 0.04), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
-      bl.position.set(Math.sin((i * 2 * Math.PI) / 3) * 0.65, Math.cos((i * 2 * Math.PI) / 3) * 0.65, 0);
-      bl.rotation.z = -(i * 2 * Math.PI) / 3;
-      roofTurbine.add(bl);
+    // 8. Post Office flag flutter: a flag on a short pole bracketed to the Post Office's front wall
+    if (typeof TOWN_BUILDINGS !== 'undefined' && TOWN_BUILDINGS.post_office) {
+      const P = TOWN_BUILDINGS.post_office;
+      const wallZ = P.z + P.d / 2 + 0.04, baseX = P.x - P.w / 2 + 0.7, baseY = 6.2;
+      const flagPole = new THREE.Group();
+      flagPole.position.set(baseX, baseY, wallZ);
+      flagPole.rotation.x = 0.75;   // leaning out from the wall
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.6, 6), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4, metalness: 0.6 }));
+      pole.position.y = 1.3;
+      postFlag = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.5, 0.9, 4, 2),
+        new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.8, side: THREE.DoubleSide })
+      );
+      postFlag.geometry.translate(0.75, 0, 0);   // hung by its edge, so it swings about the pole
+      postFlag.rotation.y = -Math.PI / 2;   // its hoist along the pole, the fly hanging down and out
+      postFlag.position.set(0, 2.1, 0);
+      flagPole.add(pole, postFlag);
+      scene.add(flagPole);
     }
-    roofTurbine.add(hub);
-    roofTurbine.position.set(18.5, 7.6, -15.5);
-    scene.add(roofTurbine);
 
-    // 7. Bean & Byte Cafe umbrella sway & 8. Post Office flag flutter
-    cafeUmbrella = new THREE.Mesh(
-      new THREE.ConeGeometry(1.15, 0.45, 8),
-      new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.75 })
-    );
-    cafeUmbrella.position.set(4.5, 2.25, -14.5);
-    scene.add(cafeUmbrella);
-
-    postFlag = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.85, 0.48, 4, 2),
-      new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.8, side: THREE.DoubleSide })
-    );
-    postFlag.position.set(-2.5, 4.4, -15.5);
-    scene.add(postFlag);
-
-    // 10. Valley Station alternating red crossing lights
-    const clGeo = new THREE.SphereGeometry(0.16, 8, 6);
-    crossLightA = new THREE.Mesh(clGeo, new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-    crossLightB = new THREE.Mesh(clGeo, new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-    crossLightA.position.set(-14.2, 2.6, -21.5);
-    crossLightB.position.set(-13.4, 2.6, -21.5);
-    scene.add(crossLightA, crossLightB);
-
-    // 11. Okanagan Boat Dock swaying lanterns
-    [-2.5, 2.5].forEach((dx, i) => {
-      const lg = new THREE.Group();
-      const lm = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-      lm.position.y = -0.35;
-      lg.add(lm);
-      lg.position.set(dx, 1.9, 9.8);
-      lg.userData.phase = i * 1.3;
-      scene.add(lg);
-      dockLanterns.push(lg);
-    });
-
-    // 12. Shoreline Bonfire rising orange ember sparks
+    // 12. Rising ember sparks over his campfire (js/pastimes.js), while it burns
     const emCount = 14;
     const emPos = new Float32Array(emCount * 3);
-    for (let i = 0; i < emCount; i++) {
-      emberData.push({ phase: i / emCount, ang: i * 2.1 });
-      emPos[i * 3] = -4.5; emPos[i * 3 + 1] = 0.4; emPos[i * 3 + 2] = 6.2;
-    }
+    for (let i = 0; i < emCount; i++) emberData.push({ phase: i / emCount, ang: i * 2.1 });
     const emGeo = new THREE.BufferGeometry();
     emGeo.setAttribute('position', new THREE.BufferAttribute(emPos, 3));
     bonfireEmbers = new THREE.Points(emGeo, new THREE.PointsMaterial({ color: 0xf97316, size: 0.11, transparent: true, opacity: 0.85, depthWrite: false }));
+    bonfireEmbers.visible = false;
+    bonfireEmbers.frustumCulled = false;   // (its points move to the campfire after the bounds were taken)
     scene.add(bonfireEmbers);
-
-    // 15. Grounded Contact AO discs under key Homeworld props
-    propAO = new THREE.Group();
-    const aoGeo = new THREE.CircleGeometry(1.1, 12).rotateX(-Math.PI / 2);
-    const aoMat = new THREE.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.24, depthWrite: false });
-    [[-18, -1.5], [-22, -7.5], [-15.5, -2.5], [4.5, -14.5], [-4.5, 6.2]].forEach(([ax, az]) => {
-      const d = new THREE.Mesh(aoGeo, aoMat);
-      d.position.set(ax, 0.04, az);
-      propAO.add(d);
-    });
-    scene.add(propAO);
   }
 
   let builtLA = false;
@@ -172,15 +124,7 @@
     laNeonSign.position.set(laOx + 16, 4.6, laOz + 8);
     scene.add(laNeonSign);
 
-    // 21-25. Pacific Pier Ferris wheel rim halo & string lights sway
-    laFerrisHalo = new THREE.Mesh(
-      new THREE.TorusGeometry(9.5, 0.22, 8, 24),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    laFerrisHalo.position.set(laOx - 72, 13.5, laOz + 22);
-    laFerrisHalo.rotation.y = Math.PI / 2;
-    scene.add(laFerrisHalo);
-
+    // 21-25. Pier string lights sway (the Ferris wheel's own rim is lit at night: js/lacoast.js)
     laPierLights = new THREE.Mesh(
       new THREE.BoxGeometry(0.15, 0.15, 18),
       new THREE.MeshBasicMaterial({ color: 0xfef08a })
@@ -188,14 +132,7 @@
     laPierLights.position.set(laOx - 56, 4.2, laOz + 16);
     scene.add(laPierLights);
 
-    // 26. Downtown Plaza fountain mist halo
-    laFountainMist = new THREE.Mesh(
-      new THREE.SphereGeometry(2.2, 10, 8),
-      new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.18, depthWrite: false })
-    );
-    laFountainMist.position.set(laOx + 28, 1.8, laOz - 8);
-    scene.add(laFountainMist);
-
+    // (26: the plaza fountain runs on its own: js/ladowntown.js)
     // 27. Park Food Trucks warm amber serving window glow & 29. Beach Loft evening lamp
     laTruckGlow = new THREE.Mesh(
       new THREE.PlaneGeometry(2.4, 1.0),
@@ -238,59 +175,27 @@
       }
     }
 
-    if (weldFlash) {
-      const welding = !inLA && typeof workshopJobRunning !== 'undefined' && workshopJobRunning;
-      weldFlash.visible = welding && Math.sin(t * 28) > 0.4;
-      if (weldFlash.visible) weldFlash.material.opacity = 0.65;
-    }
-
-    if (dustMotes) {
-      dustMotes.visible = !inLA && !reduced && dark < 0.4;
-      if (dustMotes.visible) {
-        const pos = dustMotes.geometry.attributes.position;
-        for (let i = 0; i < moteData.length; i++) {
-          const d = moteData[i];
-          pos.setXYZ(i, d.bx + Math.sin(t * 0.4 + d.phase) * 0.4, 2.2 + Math.sin(t * 0.6 + d.phase) * 0.7, d.bz + Math.cos(t * 0.35 + d.phase) * 0.4);
-        }
-        pos.needsUpdate = true;
-      }
-    }
-
     if (hangarStrobe) {
-      const heavyBusy = !inLA && typeof workshopJobRunning !== 'undefined' && workshopJobRunning;
-      hangarStrobe.visible = heavyBusy;
-      if (heavyBusy) hangarStrobe.material.opacity = Math.sin(t * 7) > 0 ? 0.9 : 0.15;
+      const heavyBusy = !inLA && typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning);
+      hangarStrobe.userData.lamp.material.opacity = heavyBusy && Math.sin(t * 7) > 0 ? 0.95 : 0.15;
     }
 
-    if (roofTurbine && !inLA) roofTurbine.rotation.z = t * 2.2;
-    if (cafeUmbrella && !inLA) cafeUmbrella.rotation.z = Math.sin(t * 1.1) * 0.035;
-    if (postFlag && !inLA) postFlag.rotation.y = Math.sin(t * 4.2) * 0.16;
-
-    if (crossLightA && crossLightB) {
-      const blink = Math.floor(t * 2.5) % 2 === 0;
-      crossLightA.visible = !inLA && blink;
-      crossLightB.visible = !inLA && !blink;
-    }
-
-    dockLanterns.forEach(lg => {
-      lg.visible = !inLA;
-      if (lg.visible) lg.rotation.z = Math.sin(t * 1.6 + lg.userData.phase) * 0.09;
-    });
+    if (postFlag && !inLA) postFlag.rotation.y = -Math.PI / 2 + Math.sin(t * 4.2) * 0.16;
 
     if (bonfireEmbers) {
-      bonfireEmbers.visible = !inLA && !reduced && dark > 0.2;
+      const fire = typeof pastimeFire !== 'undefined' && pastimeFire ? pastimeFire : null;
+      bonfireEmbers.visible = Boolean(fire) && !inLA && !reduced && fire.light.intensity > 0.5;
       if (bonfireEmbers.visible) {
+        const fx = fire.group.position.x, fy = fire.group.position.y, fz = fire.group.position.z;
         const pos = bonfireEmbers.geometry.attributes.position;
         for (let i = 0; i < emberData.length; i++) {
           const d = emberData[i];
           const u = (t * 0.55 + d.phase) % 1;
-          pos.setXYZ(i, -4.5 + Math.cos(d.ang + u * 4) * (0.18 + u * 0.3), 0.35 + u * 2.2, 6.2 + Math.sin(d.ang + u * 4) * (0.18 + u * 0.3));
+          pos.setXYZ(i, fx + Math.cos(d.ang + u * 4) * (0.18 + u * 0.3), fy + 0.6 + u * 2.2, fz + Math.sin(d.ang + u * 4) * (0.18 + u * 0.3));
         }
         pos.needsUpdate = true;
       }
     }
-
-    if (propAO) propAO.visible = !inLA;
 
     // LA updates
     if (laStageOnAir) laStageOnAir.visible = inLA && (Math.floor(t * 2) % 2 === 0);
@@ -302,17 +207,9 @@
       laNeonSign.visible = inLA && dark > 0.15;
       if (laNeonSign.visible) laNeonSign.material.color.setHex(Math.sin(t * 19) > -0.88 ? 0xf472b6 : 0x831843);
     }
-    if (laFerrisHalo) {
-      laFerrisHalo.visible = inLA && dark > 0.2;
-      if (laFerrisHalo.visible) laFerrisHalo.material.color.setHSL((t * 0.08) % 1, 0.85, 0.6);
-    }
     if (laPierLights) {
       laPierLights.visible = inLA && dark > 0.15;
       if (laPierLights.visible) laPierLights.rotation.z = Math.sin(t * 1.4) * 0.04;
-    }
-    if (laFountainMist) {
-      laFountainMist.visible = inLA && !reduced;
-      if (laFountainMist.visible) laFountainMist.scale.setScalar(0.95 + Math.sin(t * 2.1) * 0.12);
     }
     if (laTruckGlow) laTruckGlow.visible = inLA && dark > 0.15;
     if (laLoftLamp) laLoftLamp.visible = inLA && dark > 0.15;

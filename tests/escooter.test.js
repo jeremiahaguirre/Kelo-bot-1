@@ -117,7 +117,7 @@ describe('escooter: stand-up e-scooter & outdoor house charging dock', () => {
       // (he walks; the scooter rolls at his side, as scooterPushFrame keeps it every frame)
       async function waitForArrival() { state.botPos = { ...state.targetPos }; state.botRotY = Math.PI / 2; scooterPushFrame(); return true; }
       var rolled = [];
-      keloTween = async (ms, fn) => { for (const k of [0, 0.5, 1]) { fn(k); rolled.push({ x: sc0.x, z: sc0.z }); } };
+      keloTween = async (ms, fn) => { for (const k of [0, 0.5, 1]) { fn(k); rolled.push({ x: sc0.x, z: sc0.z, busy: state.isBusy }); } };
       var sc0 = ensureKeloScooter();
       vehicleMeshes[sc0.id] = { position: { y: 0, set() {} }, rotation: {} };
       sc0.x = 30; sc0.z = 5; sc0.charge = 0; sc0.plugged = false;
@@ -130,7 +130,9 @@ describe('escooter: stand-up e-scooter & outdoor house charging dock', () => {
     const d = p => Math.hypot(p.x - r.dock.x, p.z - r.dock.z);
     assert.ok(d(r.rolled[0]) > d(r.rolled[1]) && d(r.rolled[1]) > 0.01, 'half way: between where it was and the stand');
     assert.ok(d(r.rolled[2]) < 1e-9);
+    assert.ok(r.rolled.every(p => p.busy === true), 'busy all through the roll (nothing else walks him off)');
     assert.equal(r.plugged, true);
+    assert.equal(runInCtx(ctx, `state.isBusy`), false);
   });
 
   it('always knows how to ride his e-scooter even if state.knowHow starts empty', () => {

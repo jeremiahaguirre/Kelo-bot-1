@@ -167,22 +167,23 @@ async function scooterPushHome(sc) {
         state.targetPos = { x: SCOOTER_DOCK.x - 0.9, z: SCOOTER_DOCK.z };
         if (typeof renderAllUI === 'function') renderAllUI();
         await waitForArrival(240000);
+        scooterPushing = null;
+        if (Math.hypot(state.botPos.x - SCOOTER_DOCK.x, state.botPos.z - SCOOTER_DOCK.z) > 2.6) return false;
+        // rolled the last metre onto its stand at the dock (from his side, where it was), then the cable in
+        const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[sc.id] : null;
+        const from = { x: sc.x, z: sc.z, r: Number.isFinite(sc.rotY) ? sc.rotY : SCOOTER_DOCK.rotY };
+        const turn = ((SCOOTER_DOCK.rotY - from.r + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+        const tween = typeof keloTween === 'function' ? keloTween : async (ms, fn) => fn(1);
+        await tween(900, k => {
+          const e = k * k * (3 - 2 * k);
+          sc.x = from.x + (SCOOTER_DOCK.x - from.x) * e; sc.z = from.z + (SCOOTER_DOCK.z - from.z) * e; sc.rotY = from.r + turn * e;
+          if (m) { m.position.set(sc.x, typeof vehicleGroundY === 'function' ? vehicleGroundY(sc) : m.position.y, sc.z); m.rotation.y = sc.rotY; }
+        });
+        sc.x = SCOOTER_DOCK.x; sc.z = SCOOTER_DOCK.z; sc.rotY = SCOOTER_DOCK.rotY;
       } finally {
         scooterPushing = null;
         state.isBusy = false;
       }
-      if (Math.hypot(state.botPos.x - SCOOTER_DOCK.x, state.botPos.z - SCOOTER_DOCK.z) > 2.6) return false;
-      // rolled the last metre onto its stand at the dock (from his side, where it was), then the cable in
-      const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[sc.id] : null;
-      const from = { x: sc.x, z: sc.z, r: Number.isFinite(sc.rotY) ? sc.rotY : SCOOTER_DOCK.rotY };
-      const turn = ((SCOOTER_DOCK.rotY - from.r + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-      const tween = typeof keloTween === 'function' ? keloTween : async (ms, fn) => fn(1);
-      await tween(900, k => {
-        const e = k * k * (3 - 2 * k);
-        sc.x = from.x + (SCOOTER_DOCK.x - from.x) * e; sc.z = from.z + (SCOOTER_DOCK.z - from.z) * e; sc.rotY = from.r + turn * e;
-        if (m) { m.position.set(sc.x, typeof vehicleGroundY === 'function' ? vehicleGroundY(sc) : m.position.y, sc.z); m.rotation.y = sc.rotY; }
-      });
-      sc.x = SCOOTER_DOCK.x; sc.z = SCOOTER_DOCK.z; sc.rotY = SCOOTER_DOCK.rotY;
       sc.plugged = true;
       state.speechBubble = 'On the dock and plugged in. It\'ll charge up while I do something else.';
       scooterDockShow(sc);

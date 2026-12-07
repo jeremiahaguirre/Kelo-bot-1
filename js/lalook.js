@@ -431,10 +431,10 @@ function laLookPuddles(W) {
       let n = 0;
       const H = LA_ROAD_HALF;
       // in the gutter of each block's street, here and there (a fixed hash, so they are always in the same places)
-      (S.hs || []).forEach(st => { for (let x = st.a + 10; x < st.b - 10; x += 23) if (scatHash(++n, 3) < 0.45) spots.push([x, st.z + (scatHash(n, 4) < 0.5 ? -1 : 1) * (H - 1.4 - scatHash(n, 5) * 1.6), 0.9 + scatHash(n, 6) * 1.4]); });
-      (S.vs || []).forEach(st => { for (let z = st.a + 10; z < st.b - 10; z += 23) if (scatHash(++n, 3) < 0.45) spots.push([st.x + (scatHash(n, 4) < 0.5 ? -1 : 1) * (H - 1.4 - scatHash(n, 5) * 1.6), z, 0.9 + scatHash(n, 6) * 1.4]); });
+      (S.hs || []).forEach(st => { for (let x = st.a + 10; x < st.b - 10; x += 23) if (scatHash(++n, 3) < 0.45) spots.push([x, st.z + (scatHash(n, 4) < 0.5 ? -1 : 1) * (H - 1.4 - scatHash(n, 5) * 1.6), 1.4 + scatHash(n, 6) * 1.6]); });
+      (S.vs || []).forEach(st => { for (let z = st.a + 10; z < st.b - 10; z += 23) if (scatHash(++n, 3) < 0.45) spots.push([st.x + (scatHash(n, 4) < 0.5 ? -1 : 1) * (H - 1.4 - scatHash(n, 5) * 1.6), z, 1.4 + scatHash(n, 6) * 1.6]); });
       if (!spots.length) return;
-      const mat = new THREE.MeshStandardMaterial({ color: 0x5b6573, roughness: 0.05, metalness: 0.3, envMapIntensity: 1.5, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+      const mat = new THREE.MeshStandardMaterial({ color: 0x2c333d, roughness: 0.02, metalness: 0.45, envMapIntensity: 2.0, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       if (typeof materialReflections === 'function') mat.envMap = materialReflections();
       const geo = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
       const m = new THREE.InstancedMesh(geo, mat, spots.length);
@@ -462,7 +462,7 @@ function laLookWetFrame(W) {
         m.roughness = d[0] + (r - d[0]) * wet;
         m.envMapIntensity = d[1] + (Math.max(e, d[1]) - d[1]) * wet;
       });
-      if (L.puddles) { L.puddles.material.opacity = Math.max(0, wet - 0.25) / 0.75 * 0.55; L.puddles.visible = L.puddles.material.opacity > 0.01; }
+      if (L.puddles) { L.puddles.material.opacity = Math.max(0, wet - 0.25) / 0.75 * 0.8; L.puddles.visible = L.puddles.material.opacity > 0.01; }
     }
 
 // --- The graphics level changes while he is in LA: LA follows (the photo sets on or off, the terrain's blend,

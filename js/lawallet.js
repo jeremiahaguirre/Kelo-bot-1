@@ -18,7 +18,7 @@
 // only while the expansion is on (js/lastore.js).
 
 function walletDefault() {
-      return { v: 1, balance: 0, ledger: [], seen: {}, migrated: 0 };
+      return { v: 2, balance: 0, ledger: [], seen: {}, migrated: 0 };
     }
 // Created before main.js loads the save, so an old save without it keeps this default and a new one is restored
 if (typeof state !== 'undefined' && state && !state.wallet) state.wallet = walletDefault();
@@ -41,17 +41,35 @@ function walletState() {
       if (!Array.isArray(W.ledger)) W.ledger = [];
       W.ledger = W.ledger.filter(e => e && Number.isFinite(e.amount)).slice(0, 80);
       if (!W.seen || typeof W.seen !== 'object' || Array.isArray(W.seen)) W.seen = {};
-      if (!W.migrated) walletMigrate(W);
+      if (!W.migrated) {
+        walletMigrate(W);
+      } else if ((Number(W.v) || 1) < 2) {
+        // v1 saves marked shop & quarry as seen without crediting prior Homeworld earnings
+        const credited = src => W.ledger.filter(e => e.source === src && e.amount > 0).reduce((s, e) => s + e.amount, 0);
+        Object.entries(WALLET_SOURCES).forEach(([k, s]) => {
+          const v = s.read();
+          if (Number.isFinite(v) && v > 0) {
+            const miss = walletRound(v - credited(k));
+            if (miss > 0.004 && (k !== 'farm' || (W.balance === 0 && W.ledger.length === 0))) {
+              walletAdd(W, miss, k, `Past ${s.label}, moved into wallet`);
+            }
+            W.seen[k] = v;
+          }
+        });
+        W.v = 2;
+      }
       return W;
     }
 
-// First time this save has a wallet: everything his farm has earned so far is his to spend. The other
-// businesses start counting from now (their past takings were never part of the deal).
+// First time this save has a wallet: everything he has earned at home (farm, shop/orders, quarry) is his to spend
 function walletMigrate(W) {
-      const farm = WALLET_SOURCES.farm.read();
-      Object.entries(WALLET_SOURCES).forEach(([k, s]) => { const v = s.read(); W.seen[k] = Number.isFinite(v) ? v : 0; });
+      Object.entries(WALLET_SOURCES).forEach(([k, s]) => {
+        const v = s.read();
+        W.seen[k] = Number.isFinite(v) ? v : 0;
+        if (Number.isFinite(v) && v > 0) walletAdd(W, v, k, `Past ${s.label}, moved into one balance`);
+      });
       W.migrated = Date.now();
-      if (Number.isFinite(farm) && farm > 0) walletAdd(W, farm, 'farm', 'Past farm earnings, moved into one balance');
+      W.v = 2;
     }
 
 function walletAdd(W, amount, source, note) {

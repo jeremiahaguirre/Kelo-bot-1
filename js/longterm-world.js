@@ -1,14 +1,17 @@
 // Kelo-bot-1 — js/longterm-world.js
 // 3D world evolution & atmospheric landmarks for multi-year play:
-// Mega-project 3D landmarks (lighthouse, observatory, ferry pier), seasonal porch wreath,
-// heirloom garden tree, winter aurora borealis, meteor streaks, and LA film posters.
+// Mega-project 3D landmarks (lighthouse, observatory, ferry pier, footbridge, boathouse),
+// workshop hall-of-fame pedestal, porch wreath/anniversary banner/radio, heirloom tree,
+// spring wildflowers, winter aurora, meteor streaks, and LA Hollywood star/poster/loft.
 
 (function initKeloLongTermWorld() {
   if (typeof window === 'undefined' || typeof keloEveryFrame !== 'function') return;
 
   let built = false;
   let lighthouse = null, lhBeam = null, observatory = null, ferryPier = null;
-  let porchWreath = null, heirloomTree = null, aurora = null, meteor = null;
+  let footbridge = null, boathouse = null, hallPedestal = null, annivBanner = null, porchRadio = null;
+  let porchWreath = null, heirloomTree = null, wildflowerGroup = null, aurora = null, meteor = null;
+  let laStar = null, laPoster = null, laLoftSign = null;
   let meteorNextAt = 0, meteorStartAt = 0;
 
   function ensureBuilt() {
@@ -78,17 +81,84 @@
     ferryPier.visible = false;
     scene.add(ferryPier);
 
-    // 4. Seasonal Porch Wreath on House (Home Decor #9)
+    // 4. Foothill Scenic Footbridge (#4)
+    footbridge = new THREE.Group();
+    const fbDeck = new THREE.Mesh(
+      new THREE.BoxGeometry(2.2, 0.2, 6.5),
+      new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.86 })
+    );
+    fbDeck.position.y = 0.55;
+    [-1.0, 1.0].forEach(rx => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.75, 6.5), pierPostMat);
+      rail.position.set(rx, 0.95, 0);
+      footbridge.add(rail);
+    });
+    footbridge.add(fbDeck);
+    footbridge.position.set(-8, 0.2, -24);
+    footbridge.visible = false;
+    scene.add(footbridge);
+
+    // 5. Restored Shoreline Boathouse (#6)
+    boathouse = new THREE.Group();
+    const bhBody = new THREE.Mesh(
+      new THREE.BoxGeometry(3.6, 2.4, 4.2),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 })
+    );
+    bhBody.position.y = 1.2;
+    const bhRoof = new THREE.Mesh(
+      new THREE.ConeGeometry(3.0, 1.4, 4).rotateY(Math.PI / 4),
+      new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.7 })
+    );
+    bhRoof.position.y = 3.05;
+    boathouse.add(bhBody, bhRoof);
+    boathouse.position.set(18, 0, 8.2);
+    boathouse.visible = false;
+    scene.add(boathouse);
+
+    // 6. Workshop Hall of Fame Pedestal (#8)
+    hallPedestal = new THREE.Group();
+    const pedBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.55, 1.1, 12),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.4 })
+    );
+    pedBase.position.y = 0.55;
+    const pedTrophy = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.32, 0),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.2 })
+    );
+    pedTrophy.position.y = 1.45;
+    hallPedestal.add(pedBase, pedTrophy);
+    hallPedestal.userData.trophy = pedTrophy;
+    hallPedestal.position.set(14.5, 0, -14.5);
+    hallPedestal.visible = false;
+    scene.add(hallPedestal);
+
+    // 7. House Porch Wreath (#9), Anniversary Banner (#9) & Porch Radio (#13)
+    const hx = typeof HOUSE !== 'undefined' && HOUSE ? HOUSE.x : -10;
+    const hz = typeof HOUSE !== 'undefined' && HOUSE ? HOUSE.z : -8;
     porchWreath = new THREE.Mesh(
       new THREE.TorusGeometry(0.24, 0.06, 8, 14),
       new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.75 })
     );
-    const hx = typeof HOUSE !== 'undefined' && HOUSE ? HOUSE.x : -10;
-    const hz = typeof HOUSE !== 'undefined' && HOUSE ? HOUSE.z : -8;
     porchWreath.position.set(hx + 0.05, 2.25, hz + 3.05);
     scene.add(porchWreath);
 
-    // 5. Heirloom Garden Tree (#12)
+    annivBanner = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 0.32, 0.06),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55 })
+    );
+    annivBanner.position.set(hx, 3.35, hz + 3.85);
+    annivBanner.visible = false;
+    scene.add(annivBanner);
+
+    porchRadio = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.22, 0.18),
+      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.65 })
+    );
+    porchRadio.position.set(hx + 1.45, 0.86, hz + 3.35);
+    scene.add(porchRadio);
+
+    // 8. Heirloom Garden Tree (#12) & Spring Wildflowers (#45)
     heirloomTree = new THREE.Group();
     const hTrunk = new THREE.Mesh(
       new THREE.CylinderGeometry(0.14, 0.22, 1.8, 8),
@@ -105,7 +175,18 @@
     heirloomTree.position.set(-15.5, 0, -2.5);
     scene.add(heirloomTree);
 
-    // 6. Winter Aurora Borealis Ribbon (#42)
+    wildflowerGroup = new THREE.Group();
+    const wfGeo = new THREE.SphereGeometry(0.12, 6, 5);
+    const wfCols = [0xf472b6, 0xfacc15, 0xa855f7, 0x38bdf8];
+    for (let i = 0; i < 14; i++) {
+      const fm = new THREE.Mesh(wfGeo, new THREE.MeshStandardMaterial({ color: wfCols[i % wfCols.length], roughness: 0.8 }));
+      fm.position.set(-16 + (i % 7) * 4.5, 0.12, -1 + Math.floor(i / 7) * 4.5);
+      wildflowerGroup.add(fm);
+    }
+    wildflowerGroup.visible = false;
+    scene.add(wildflowerGroup);
+
+    // 9. Winter Aurora Borealis Ribbon (#42) & Night Meteor Streak (#43)
     const auGeo = new THREE.PlaneGeometry(140, 22, 18, 2);
     const auMat = new THREE.MeshBasicMaterial({
       color: 0x34d399, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
@@ -116,12 +197,39 @@
     aurora.visible = false;
     scene.add(aurora);
 
-    // 7. Night Meteor Streak (#43)
-    const metGeo = new THREE.BoxGeometry(0.1, 0.1, 4.5);
-    const metMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0, depthWrite: false });
-    meteor = new THREE.Mesh(metGeo, metMat);
+    meteor = new THREE.Mesh(
+      new THREE.BoxGeometry(0.1, 0.1, 4.5),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0, depthWrite: false })
+    );
     meteor.visible = false;
     scene.add(meteor);
+
+    // 10. LA Hollywood Walk Star, Film Poster & Beach Loft Sign (#35, #36)
+    const laOx = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.x : 420;
+    const laOz = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.z : 0;
+    laStar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.85, 0.85, 0.04, 5),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.3 })
+    );
+    laStar.position.set(laOx + 18, 0.16, laOz + 12);
+    laStar.visible = false;
+    scene.add(laStar);
+
+    laPoster = new THREE.Mesh(
+      new THREE.BoxGeometry(1.6, 2.2, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xf43f5e, emissiveIntensity: 0.35 })
+    );
+    laPoster.position.set(laOx + 22, 2.6, laOz + 10);
+    laPoster.visible = false;
+    scene.add(laPoster);
+
+    laLoftSign = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 0.9, 0.2),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.45 })
+    );
+    laLoftSign.position.set(laOx - 24, 3.6, laOz - 16);
+    laLoftSign.visible = false;
+    scene.add(laLoftSign);
   }
 
   keloEveryFrame((now) => {
@@ -131,6 +239,8 @@
     const api = globalThis.keloLongTermApi;
     const lt = api ? api.loadLongTerm(typeof window !== 'undefined' ? window.localStorage : null) : null;
     const completed = lt && Array.isArray(lt.megaCompleted) ? lt.megaCompleted : [];
+    const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
+    const year = typeof worldNow === 'function' ? (worldNow().year || 1) : 1;
 
     lighthouse.visible = !inLA && completed.includes('lighthouse');
     if (lighthouse.visible && lhBeam) {
@@ -141,27 +251,39 @@
 
     observatory.visible = !inLA && completed.includes('observatory');
     ferryPier.visible = !inLA && completed.includes('ferry_pier');
+    footbridge.visible = !inLA && completed.includes('foothill_bridge');
+    boathouse.visible = !inLA && completed.includes('boathouse_restore');
+
+    if (hallPedestal) {
+      hallPedestal.visible = !inLA && Boolean(lt && (lt.masterworks > 0 || (typeof state !== 'undefined' && state.workshopDone > 0)));
+      if (hallPedestal.visible && hallPedestal.userData.trophy) hallPedestal.userData.trophy.rotation.y = now * 0.0012;
+    }
 
     if (porchWreath) {
       porchWreath.visible = !inLA;
-      const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
       const wColors = { Spring: 0xf472b6, Summer: 0xfacc15, Autumn: 0xea580c, Winter: 0x16a34a };
       porchWreath.material.color.setHex(wColors[season] || 0x16a34a);
     }
+
+    if (annivBanner) annivBanner.visible = !inLA && year >= 2;
+    if (porchRadio) porchRadio.visible = !inLA;
+    if (wildflowerGroup) wildflowerGroup.visible = !inLA && season === 'Spring';
 
     if (heirloomTree) {
       heirloomTree.visible = !inLA;
       const sc = lt ? Math.min(1.8, 0.85 + (lt.soilRichness || 1) * 0.15) : 1;
       heirloomTree.scale.setScalar(sc);
-      const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
       heirloomTree.userData.crown.material.color.setHex(
         season === 'Spring' ? 0xf9a8d4 : season === 'Autumn' ? 0xf97316 : season === 'Winter' ? 0xcbd5e1 : 0x22c55e
       );
     }
 
+    if (laStar) laStar.visible = Boolean(inLA && lt && lt.laGigs > 0);
+    if (laPoster) laPoster.visible = Boolean(inLA && lt && lt.laFilms && lt.laFilms.length > 0);
+    if (laLoftSign) laLoftSign.visible = Boolean(inLA && lt && lt.laLoftUnlocked);
+
     const t = now * 0.001;
     const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
-    const season = typeof worldNow === 'function' ? String(worldNow().season || '') : '';
     const reduced = Boolean(window.keloReducedMotion);
 
     if (aurora) {

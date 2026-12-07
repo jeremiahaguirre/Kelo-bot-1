@@ -501,15 +501,27 @@ function drvBlockedMove(p, nx, nz, sx, sz) {
       const me = drvRiding();
       if (!me) return false;
       const lead = me.len * 0.48, px = sz, pz = -sx;
+      const hasObs = typeof worldObstacles !== 'undefined' && typeof obstacleProbe === 'function';
       for (const s of [-1, 0, 1]) {
         const ox = px * s * me.half * 0.5, oz = pz * s * me.half * 0.5;
-        const was = drvBadGround(p.x + sx * lead + ox, p.z + sz * lead + oz);
-        const will = drvBadGround(nx + sx * lead + ox, nz + sz * lead + oz);
+        const wx0 = p.x + sx * lead + ox, wz0 = p.z + sz * lead + oz;
+        const wx1 = nx + sx * lead + ox, wz1 = nz + sz * lead + oz;
+        const was = drvBadGround(wx0, wz0);
+        const will = drvBadGround(wx1, wz1);
         if (will && !was) {
           const now = performance.now();
           drvState.frontStuck = true;
           if (now - drvState.lastStop > 1500) { drvState.lastStop = now; drvNote('stop-slope', { at: [nx, nz].map(n => +n.toFixed(1)) }); }
           return true;
+        }
+        if (hasObs) {
+          const hit = worldObstacles.some(o => o.building && obstacleProbe(o, wx1, wz1).d < 0.3 && obstacleProbe(o, wx0, wz0).d >= 0.3);
+          if (hit) {
+            const now = performance.now();
+            drvState.frontStuck = true;
+            if (now - drvState.lastStop > 1500) { drvState.lastStop = now; drvNote('stop-building', { at: [nx, nz].map(n => +n.toFixed(1)) }); }
+            return true;
+          }
         }
       }
       return false;

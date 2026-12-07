@@ -696,6 +696,7 @@ function weldSay(title, speech) {
     }
 
 // Walk to a spot in the studio, then shuffle the last bit exactly onto it and face the work
+const WELD_BEAD_GAME_HOURS = 0.75;
 // One welding rig, one job at a time: the sculpture builds (js/workshop.js) and the Welding Studio's shop
 // jobs (js/shopmaker.js) both take it. Its own flag, not state.isBuilding (the busy watchdog in agent.js can
 // clear that one), and not saved: after a reload nobody is at the rig.
@@ -1083,8 +1084,10 @@ async function runWeldPasses(plan, onProgress = () => {}) {
       weldRig.hoodDown = false;
       weldSay(null, 'Tacks look good. Now the full bead, nice and steady.');
       await weldWait(1100);
-      // The bead
-      const beadMs = 5200;
+      // The bead, in real time on the world clock (one world hour = 30 real minutes, js/worldclock.js):
+      // fitting, tacking and welding out a small piece (a bracket, a sculpture's joints) is about 45 minutes
+      // of arc and handling for one welder. He is at it the whole time (hands-on work).
+      const beadMs = Math.round(WELD_BEAD_GAME_HOURS * (typeof wsWorldHourMs === 'function' ? wsWorldHourMs() : 1800000));
       weldRig.pose.u = 0;
       await weldWait(500);
       await weldHoodDown();
@@ -1092,9 +1095,15 @@ async function runWeldPasses(plan, onProgress = () => {}) {
       weldStrike(true);
       const t0 = Date.now();
       let last = -1;
+      let lastSay = 0;
       while (Date.now() - t0 < beadMs) {
         const u = Math.min(1, (Date.now() - t0) / beadMs);
         weldRig.pose.u = u;
+        if (Date.now() - lastSay > 5000 && typeof wsGameTime === 'function') {
+          lastSay = Date.now();
+          state.moodTitle = `${info.name} welding · ${wsGameTime(beadMs - (Date.now() - t0))} left`.slice(0, 60);
+          renderAllUI();
+        }
         const n = Math.floor(u * 64);
         while (last < n) { last++; const p = seam(last / 64); addWeldRipple(p.x, p.z, 1 + 0.08 * Math.sin(last * 1.3)); }
         onProgress(0.25 + 0.7 * u);

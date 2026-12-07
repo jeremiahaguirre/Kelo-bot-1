@@ -1,0 +1,157 @@
+'use strict';
+
+// js/maintenance.js on top of the real garage.js wear and services (the parts of garage.js that need no 3D
+// models are taken from the file itself, so the test follows the game's own code)
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createGameContext, runInCtx, loadScript, ROOT } = require('./harness');
+
+const GARAGE_SRC = fs.readFileSync(path.join(ROOT, 'js/garage.js'), 'utf8');
+function garageSlice(from, to) {
+  const a = GARAGE_SRC.indexOf(from), b = GARAGE_SRC.indexOf(to, a);
+  assert.ok(a >= 0 && b > a, `garage.js has "${from}" before "${to}"`);
+  return GARAGE_SRC.slice(a, b);
+}
+
+function setup() {
+  const ctx = createGameContext([
+    'js/sitedata.js',
+    'js/agent.js',
+    'js/vehicles.js',
+    'js/knowhow.js'
+  ]);
+  runInCtx(ctx, garageSlice('const GARAGE_PARTS', 'function g2('));
+  runInCtx(ctx, garageSlice('// The garage itself', 'function garageConditionHtml'));
+  runInCtx(ctx, garageSlice('function garageServiceFor', '// --- The garage job'));
+  runInCtx(ctx, `
+    VEHICLE_TYPES.unshift({ kind: 'dozer', re: /dozer/i, mode: 'land', speed: 1.2, scale: 1, seatY: 1 });
+    state.vehicles = [];
+    state.requestsToUser = [];
+    state.serviceParts = {};
+    state.speechBubble = '';
+    state.riding = null;
+    state.knowHow = {};
+    function plainItem(n) { return String(n || '').replace(/^(an?|the|some|my)\\s+/i, ''); }
+    function renderAllUI() {}
+    function renderVehicles3D() {}
+    function showToast() {}
+    function savePersistentBrainState() {}
+    // the garage hall: its bays' line-up spots in front of the doors (js/workshopnorth.js)
+    function garageHallWanted(v) { return ['dozer', 'excavator'].includes(v.kind); }
+    function garageHallBays() { return [{ key: 'g1', front: { x: 80, z: -100 } }, { key: 'g2', front: { x: 90, z: -100 } }, { key: 'g3', front: { x: 100, z: -100 } }]; }
+    var drives = [];
+    driveVehicle = async function (v, target) { drives.push({ id: v.id, x: target.x, z: target.z }); v.x = target.x; v.z = target.z; return true; };
+    var jobsRun = [];
+    async function runMachineJob(key, job) { jobsRun.push({ key, service: job.service, id: job.vehicle && job.vehicle.id }); return true; }
+  `);
+  loadScript(ctx, 'js/maintenance.js');
+  return ctx;
+}
+const add = (ctx, v) => runInCtx(ctx, `(() => { const v = ${JSON.stringify(v)}; state.vehicles.push(v); return v; })()`);
+
+describe('maintenance: which machines can break down', () => {
+  it('a kayak, a helicopter, the e-scooter and a bicycle never break down; a dozer does', () => {
+    const ctx = setup();
+    for (const [id, name, kind] of [['k', 'A kayak', 'boat'], ['h', 'A helicopter', 'air'], ['s', 'A stand-up electric scooter', 'scooter'], ['b', 'A bicycle', 'bike'], ['d', 'A bulldozer', 'dozer']]) {
+      add(ctx, { id, name, kind, x: 0, z: 0, service: { oil: 100, tires: 100, engine: 100, brakes: 0, body: 0 } });
+    }
+    const out = runInCtx(ctx, `state.vehicles.map(v => { wearVehicle(v, 5); return [v.id, !!v.broken, maintStatus(v).faults.length]; })`);
+    assert.deepEqual(JSON.parse(JSON.stringify(out)), [['k', false, 0], ['h', false, 0], ['s', false, 0], ['b', false, 0], ['d', true, 2]]);   // oil and engine (a dozer has tracks, not tyres)
+  });
+
+  it('a breakdown an earlier build saved on a kayak is cleared, and the kayak drives again', async () => {
+    const ctx = setup();
+    add(ctx, { id: 'k', name: 'A kayak', kind: 'boat', x: 0, z: 0, broken: { why: 'low oil pressure', part: 'oil' } });
+    const ok = await runInCtx(ctx, `driveVehicle(state.vehicles[0], { x: 5, z: 0 })`);
+    assert.equal(ok, true);
+    assert.equal(runInCtx(ctx, `state.vehicles[0].broken`), null);
+  });
+
+  it('a tracked machine has no tyres to go flat', () => {
+    const ctx = setup();
+    add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 0, z: 0, service: { tires: 100, oil: 0, engine: 0, brakes: 0, body: 0 } });
+    const parts = runInCtx(ctx, `maintStatus(state.vehicles[0]).faults.map(f => f.part)`);
+    assert.ok(!parts.includes('tires'));
+  });
+});
+
+describe('maintenance: battery and hydraulics have a repair, with parts from the Post Office', () => {
+  it('a lamp on the hydraulics sends the parts list it promises', () => {
+    const ctx = setup();
+    add(ctx, { id: 'x', name: 'An excavator', kind: 'excavator', x: 0, z: 0, maint: { hydraulics: 86 } });
+    runInCtx(ctx, `wearVehicle(state.vehicles[0], 1)`);
+    const r = runInCtx(ctx, `({ say: state.speechBubble, reqs: state.requestsToUser.map(q => ({ kind: q.svcKind, lines: q.lines.map(l => l.name) })) })`);
+    assert.match(r.say, /warning lamp/i);
+    assert.match(r.say, /sent you the parts list/);
+    assert.equal(r.reqs.length, 1);
+    assert.equal(r.reqs[0].kind, 'hydraulics');
+    assert.deepEqual([...r.reqs[0].lines], ['A 20 L pail of ISO 46 hydraulic oil']);
+  });
+
+  it('a flat battery: parts asked for, the job waits for them, then the battery job clears the breakdown', () => {
+    const ctx = setup();
+    add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 100, z: -95, maint: { battery: 101 } });
+    runInCtx(ctx, `wearVehicle(state.vehicles[0], 1)`);
+    assert.equal(runInCtx(ctx, `state.vehicles[0].broken.part`), 'battery');
+    assert.equal(runInCtx(ctx, `state.requestsToUser[0].svcKind`), 'battery');
+    // waiting for the parts: not picked again and again
+    assert.equal(runInCtx(ctx, `garageServiceDue()`), null);
+    // the parts reach the shop
+    runInCtx(ctx, `maintLedgerOf(maintParts(state.vehicles[0]).battery).owned = 1`);
+    const due = runInCtx(ctx, `garageServiceDue()`);
+    assert.equal(due.job.service, 'battery');
+    assert.equal(due.job.vehicle.id, 'd');
+    // the garage's own services know the job (and "hydraulic oil" is the hydraulic job, not an oil change)
+    assert.equal(runInCtx(ctx, `garageServiceFor({ service: 'battery' })`), 'battery');
+    assert.equal(runInCtx(ctx, `garageServiceFor({ make: 'top up the hydraulic oil' })`), 'hydraulics');
+    assert.equal(runInCtx(ctx, `'battery' in GARAGE_PARTS || 'hydraulics' in GARAGE_PARTS`), false);
+    runInCtx(ctx, `maintAfterService(state.vehicles[0], 'battery')`);
+    assert.equal(runInCtx(ctx, `state.vehicles[0].broken`), null);
+    assert.equal(runInCtx(ctx, `state.vehicles[0].maint.battery`), 0);
+  });
+
+  it('with two broken parts, a repair leaves it waiting for the other one', () => {
+    const ctx = setup();
+    add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 0, z: 0, maint: { battery: 101, hydraulics: 101 } });
+    runInCtx(ctx, `wearVehicle(state.vehicles[0], 1)`);
+    const first = runInCtx(ctx, `state.vehicles[0].broken.part`);
+    runInCtx(ctx, `maintAfterService(state.vehicles[0], ${JSON.stringify(first)})`);
+    const b = runInCtx(ctx, `state.vehicles[0].broken`);
+    assert.ok(b);
+    assert.notEqual(b.part, first);
+    assert.equal(runInCtx(ctx, `maintBrokenService(state.vehicles[0])`), b.part);
+  });
+});
+
+describe('maintenance: a broken-down machine at the shop', () => {
+  it('towed in: moves the last metres into the bay, nothing further', async () => {
+    const ctx = setup();
+    add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 100, z: -92, broken: { why: 'a hydraulic leak', part: 'hydraulics', towed: true, towedTo: { x: 100, z: -94 } } });
+    assert.equal(await runInCtx(ctx, `driveVehicle(state.vehicles[0], { x: 100, z: -100 })`), true);
+    assert.equal(await runInCtx(ctx, `driveVehicle(state.vehicles[0], { x: 0, z: 0 })`), false);
+    assert.match(runInCtx(ctx, `state.speechBubble`), /has to be repaired first/);
+  });
+
+  it('broken down far from the shop and not towed: it will not drive anywhere', async () => {
+    const ctx = setup();
+    add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 0, z: 0, broken: { why: 'a hydraulic leak', part: 'hydraulics' } });
+    assert.equal(await runInCtx(ctx, `driveVehicle(state.vehicles[0], { x: 3, z: 0 })`), false);
+    assert.match(runInCtx(ctx, `state.speechBubble`), /or towed to the shop/);
+  });
+
+  it('a machine that broke down on the shop apron counts as at the shop', () => {
+    const ctx = setup();
+    add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 100, z: -80, broken: { why: 'a flat battery', part: 'battery' } });
+    assert.equal(runInCtx(ctx, `maintAtShop(state.vehicles[0], 'battery')`), true);
+    assert.equal(runInCtx(ctx, `state.vehicles[0].broken.towed`), true);
+  });
+
+  it('nothing to tow it with: no garage job is picked for it (it waits for a tow machine)', () => {
+    const ctx = setup();
+    add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 0, z: 0, broken: { why: 'a flat battery', part: 'battery' } });
+    runInCtx(ctx, `maintLedgerOf(maintParts(state.vehicles[0]).battery).owned = 1`);
+    assert.equal(runInCtx(ctx, `garageServiceDue()`), null);
+  });
+});

@@ -692,7 +692,8 @@ function garageHallPlan(job, v, service) {
         visit: () => garageHallVisit(v, service, bay, job),
         finish: () => {
           const s = vehicleService(v);
-          s[service] = 0;
+          // (hydraulics and the battery are not in GARAGE_PARTS: js/maintenance.js keeps their wear)
+          if (GARAGE_PARTS[service]) s[service] = 0;
           if (service === 'engine') s.oil = 0;
           v.wear = Math.round(100 - vehicleCondition(v));
           machineSkill('garage', 8);
@@ -758,7 +759,9 @@ async function garageHallVisit(v, service, bay, job = {}) {
           oil: [['Draining the sump from the pit', 3500, 'Drain plug out, 30 litres into the caddy.', null], ['New filter, fresh oil', 4000, 'Filter on hand-tight plus three quarters. 28 litres of fresh oil.', 'engineOil'], ['Checking the level', 1500, 'Right on the full mark.', 'oilFilter']],
           brakes: [['Wheels off, calipers apart', 3500, 'Air brakes: caged the spring brakes first.', 'airToolOil'], ['New pads and shoes', 4500, 'New linings, drums measured in spec.', 'brakePads'], ['Bleeding and adjusting', 3000, 'Slack adjusters set. Brake cleaner on everything.', 'brakeCleaner']],
           engine: [['Pulling the engine with the crane hoist', 5000, 'Everything disconnected and labelled. Out it comes.', 'gasketSet'], ['Rebuilding it on the stand', 6000, 'New gaskets, rings and bearings.', 'solvent'], ['Engine back in and filled', 4500, 'Torqued to spec, fresh oil, and it fires first time.', 'engineOil']],
-          body: [['Grinding out the frame crack', 3000, 'V-groove ground to bright steel.', null], ['MIG welding the frame', 4500, 'Helmet down. A nice stack of dimes.', 'migWire'], ['Fish plate on, primer and paint', 3000, 'Reinforced and painted.', 'shieldGas']]
+          body: [['Grinding out the frame crack', 3000, 'V-groove ground to bright steel.', null], ['MIG welding the frame', 4500, 'Helmet down. A nice stack of dimes.', 'migWire'], ['Fish plate on, primer and paint', 3000, 'Reinforced and painted.', 'shieldGas']],
+          hydraulics: [['Draining the hydraulic tank', 3500, 'Boom and blade down on the floor, cylinders retracted, tank drain open into the caddy.', null], ['New seals on the leaking line, new return filter', 4500, 'The weeping fitting gets new O-rings; a fresh return filter while the tank is empty.', null], ['Refilling and bleeding the cylinders', 4000, 'Filled to the sight glass, every cylinder run end to end, then topped up again.', null]],
+          battery: [['Old battery out, negative first', 2500, 'Negative clamp off first, then positive, then the hold-down.', null], ['Terminals cleaned, new battery in', 3000, 'Wire brush on the clamps. New battery in, positive on first, negative last.', null], ['Starting it, checking the charge', 2000, 'It fires first time, and the voltmeter shows the alternator charging it.', null]]
         }[service] || [];
         for (const [title, ms, say, supply] of S) {
           await wnWalk({ x: bay.x + (results.length % 2 ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) }, 8000);

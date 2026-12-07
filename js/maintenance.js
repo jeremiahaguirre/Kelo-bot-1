@@ -12,6 +12,10 @@
 //     the machine in limp mode (half speed), then it breaks down where it stands (v.broken, saved): it will not
 //     drive or work until it is repaired (towed in when it cannot reach the shop).
 //   - maintStatus(v) for the service page; old saves start every new part at 0 (as new).
+//   - Only machines the garage can service break down (maintCovered): boats, aircraft, the e-scooter and pedal
+//     bikes have no garage job, so their wear stays as it was before this file (a stale v.broken on one of them
+//     from an earlier build is cleared). Each fault that lights a lamp asks for the parts of the job that fixes
+//     it (MAINT_FAULT_SERVICE); a broken-down machine away from the shop is towed in before its repair.
 
 // --- Parts per kind ------------------------------------------------------------------------------------------
 const MAINT_PARTS_DEFAULT = { oil: 'A 5 L jug of 5W-30 engine oil', oilLitres: 5, oilFilter: 'An oil filter', airFilter: 'An engine air filter', hydraulics: null, battery: 'A 12 V car battery', tires: 'A set of replacement tyres', tracks: null, brakes: 'A set of brake pads and rotors', body: 'Sheet steel patch panels and body filler' };
@@ -24,9 +28,30 @@ const MAINT_PARTS = {
   plane: { oil: 'A 4 L jug of aviation oil (W100)', oilLitres: 3.5, oilFilter: 'An aircraft engine oil filter', airFilter: 'An aircraft engine air filter', hydraulics: null, battery: 'A 12 V aircraft battery', tires: '6.00-6 aircraft main landing gear tyres', brakes: 'Aircraft disc brake linings', body: '2024-T3 aircraft skin sheet and rivets' },
   air: { oil: 'A 6 L jug of turbine/aero engine oil', oilLitres: 5, oilFilter: 'A helicopter engine oil filter', airFilter: 'A helicopter engine air filter', hydraulics: 'A 1 L can of aviation hydraulic fluid', battery: 'A 24 V aircraft battery', tires: 'Helicopter landing skid wear shoes', brakes: 'Rotor brake puck kit', body: 'Composite cowling patch kit' }
 };
+const maintPartsByKind = new Map();
 function maintParts(v) {
       const k = v.kind === 'air' && /balloon/i.test(v.name) ? null : v.kind;
-      return { ...MAINT_PARTS_DEFAULT, ...(MAINT_PARTS[k] || {}) };
+      let P = maintPartsByKind.get(k);
+      if (!P) { P = { ...MAINT_PARTS_DEFAULT, ...(MAINT_PARTS[k] || {}) }; maintPartsByKind.set(k, P); }
+      return P;
+    }
+// Which machines maintenance covers: the ones the garage services (garage.js's garageTakes, plus the dozer and
+// the grader, which go to the garage hall) that drive on the ground and have an engine
+const MAINT_GARAGE_EXTRA = new Set(['dozer', 'grader']);
+function maintCovered(v) {
+      if (!v) return false;
+      const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
+      if (!type || (type.mode !== 'land' && type.mode !== 'snow')) return false;
+      if (v.kind === 'bike' && !/motor|dirt/i.test(v.name)) return false;   // a bicycle or a skateboard: no engine
+      return MAINT_GARAGE_EXTRA.has(v.kind) || (typeof garageTakes === 'function' && garageTakes(v));
+    }
+// (a breakdown saved by an earlier build on something maintenance no longer covers, like a kayak's "low oil
+// pressure", is cleared: nothing could ever repair it)
+function maintClearStale(v) {
+      if (!v || !v.broken || maintCovered(v)) return;
+      maintNote('cleared-stale', { id: v.id, why: v.broken.why });
+      v.broken = null;
+      v.maintSaid = {};
     }
 
 // --- What wears -----------------------------------------------------------------------------------------
@@ -46,6 +71,8 @@ const MAINT_FAULTS = [
   { part: 'battery', lamp: 85, limp: 999, broken: 100, name: 'a flat battery (it won\'t start)', lampKey: 'batt' },
   { part: 'brakes', lamp: 85, limp: 95, broken: 999, name: 'worn-out brakes', lampKey: null }
 ];
+// The garage job (GARAGE_SERVICES) that fixes each fault: its parts are what he asks for
+const MAINT_FAULT_SERVICE = { oil: 'oil', oilFilter: 'oil', airFilter: 'engine', engine: 'engine', hydraulics: 'hydraulics', tires: 'tires', tracks: 'tires', battery: 'battery', brakes: 'brakes' };
 // A small fixed spread per machine and part, always earlier (so the same wear does not fail every machine at once)
 function maintSpread(v, part) {
       let h = 2166136261;
@@ -69,9 +96,12 @@ function maintWear(v) {
     }
 // Where it stands: { faults: [{part, name, level: 'lamp'|'limp'|'broken', wear}], level, limp, broken }
 function maintStatus(v) {
-      const s = maintWear(v), faults = [];
+      maintClearStale(v);
+      if (!maintCovered(v)) return { faults: [], level: 'ok', limp: false, broken: false, hours: Math.round(((v && v.maint && v.maint.hours) || 0) * 10) / 10 };
+      const s = maintWear(v), faults = [], P = maintParts(v);
       for (const F of MAINT_FAULTS) {
         const w = s[F.part]; if (!Number.isFinite(w)) continue;
+        if (F.part in P && !P[F.part]) continue;   // a part this machine does not have (tyres on a tracked dozer)
         const sp = maintSpread(v, F.part);
         const level = w >= F.broken + sp ? 'broken' : w >= F.limp + sp ? 'limp' : w >= F.lamp + sp ? 'lamp' : null;
         if (level) faults.push({ part: F.part, name: F.name, level, wear: Math.round(w), lampKey: F.lampKey });
@@ -100,7 +130,7 @@ if (typeof wearVehicle === 'function') {
       }
       // engine hours: about one hour per 250 units driven (a working machine idles and works between moves)
       s.hours = Math.round((s.hours + dist / 250 * work) * 100) / 100;
-      maintCheck(v);
+      if (maintCovered(v)) maintCheck(v);
     };
 }
 // After wear: a breakdown is saved on the machine (where it stands), the rest is said once per level
@@ -112,9 +142,13 @@ function maintCheck(v) {
         if (said[key]) continue;
         said[key] = Date.now();
         const plain = typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name;
-        state.speechBubble = f.level === 'broken' ? `The ${plain} has broken down: ${f.name}. It won't go another metre until it's fixed.`
+        // the parts for the job that fixes it: asked for now (one list per job), unless they are in the shop
+        const svc = MAINT_FAULT_SERVICE[f.part], missing = svc ? maintPartsMissing(v, svc) : [];
+        const asked = missing.length ? maintSendList(v, svc) : null;
+        const parts = !svc ? '' : !missing.length ? ' The parts for it are in the shop.' : asked ? ' I\'ve sent you the parts list.' : '';
+        state.speechBubble = (f.level === 'broken' ? `The ${plain} has broken down: ${f.name}. It won't go another metre until it's fixed.`
           : f.level === 'limp' ? `The ${plain} is limping along: ${f.name}. Half power until I fix it.`
-          : `A warning lamp on the ${plain}: ${f.name}. I'll order the parts.`;
+          : `A warning lamp on the ${plain}: ${f.name}.`) + parts;
       }
       if (st.faults.some(f => f.level === 'broken') && !v.broken) {
         const f = st.faults.find(x => x.level === 'broken');
@@ -129,12 +163,20 @@ function maintCheck(v) {
 if (typeof driveVehicle === 'function') {
   const maintBaseDrive = driveVehicle;
   driveVehicle = async function (v, target, label) {
+      if (v && v.broken) maintClearStale(v);
       if (v && v.broken) {
         const plain = typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name;
-        state.speechBubble = `The ${plain} has broken down (${v.broken.why}). It has to be repaired${v.broken.towed ? '' : ', or towed to the shop'} first.`;
-        maintNote('refused', { id: v.id, why: v.broken.why });
-        if (typeof renderAllUI === 'function') renderAllUI();
-        return false;
+        if (!maintCrawlOk(v, target)) {
+          state.speechBubble = `The ${plain} has broken down (${v.broken.why}). It has to be repaired${v.broken.towed ? '' : ', or towed to the shop'} first.`;
+          maintNote('refused', { id: v.id, why: v.broken.why });
+          if (typeof renderAllUI === 'function') renderAllUI();
+          return false;
+        }
+        // towed in: only the last metres at the shop (into the bay, out again), at half speed
+        state.speechBubble = v.broken.part === 'battery' ? `Booster pack on the ${plain}'s flat battery, just to move it the last few metres at the shop.`
+          : `The ${plain} only goes the last few metres at the shop, slowly (${v.broken.why}).`;
+        maintNote('crawl', { id: v.id, to: target && [+target.x.toFixed(1), +target.z.toFixed(1)] });
+        return maintBaseDriveLimp(maintBaseDrive, v, target, label);
       }
       const st = v ? maintStatus(v) : null;
       if (st && st.limp) {
@@ -153,6 +195,13 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
     maintLimpApplied = false;
   }
 });
+// A towed-in machine at the shop may move the last metres (into the bay and out); nothing further
+const MAINT_CRAWL = 30;   // units (about 19 m): the shop's apron
+function maintCrawlOk(v, target) {
+      const T = v && v.broken && v.broken.towed ? v.broken.towedTo : null;
+      if (!T || !target || !Number.isFinite(target.x) || !Number.isFinite(target.z)) return false;
+      return Math.hypot(target.x - T.x, target.z - T.z) <= MAINT_CRAWL && Math.hypot(v.x - T.x, v.z - T.z) <= MAINT_CRAWL;
+    }
 async function maintBaseDriveLimp(base, v, target, label) {
       // (the drive sets ridingSpeed from the vehicle type when he climbs in: halved for as long as he rides)
       maintLimpId = v.id; maintLimpApplied = false;
@@ -164,7 +213,12 @@ function maintRepaired(v, part) {
       if (part && Number.isFinite(m[part])) m[part] = 0;
       else if (part && Number.isFinite(g[part])) g[part] = 0;
       if (v.maintSaid) Object.keys(v.maintSaid).filter(k => !part || k.startsWith(part + ':')).forEach(k => delete v.maintSaid[k]);
-      if (v.broken && !maintStatus({ ...v, broken: null }).faults.some(f => f.level === 'broken')) v.broken = null;
+      if (v.broken) {
+        // still broken by another fault: that one is what it waits for now (where it stands and the tow stay)
+        const still = maintStatus({ ...v, broken: null }).faults.find(f => f.level === 'broken');
+        if (!still) v.broken = null;
+        else Object.assign(v.broken, { why: still.name, part: still.part });
+      }
       maintNote('repaired', { id: v.id, part });
     }
 
@@ -176,7 +230,7 @@ function maintNote(what, extra = {}) {
     }
 
 // --- The garage's services reset the new parts too ---------------------------------------------------------
-const MAINT_SERVICE_RESETS = { oil: ['oilFilter'], engine: ['oilFilter', 'airFilter'], tires: ['tracks'], brakes: [], body: [] };
+const MAINT_SERVICE_RESETS = { oil: ['oilFilter'], engine: ['oilFilter', 'airFilter'], tires: ['tracks'], brakes: [], body: [], hydraulics: [], battery: [] };
 function maintAfterService(v, service) {
       const s = maintService(v);
       (MAINT_SERVICE_RESETS[service] || []).forEach(k => { s[k] = 0; });
@@ -204,8 +258,43 @@ if (typeof garageVehicles === 'function') {
   const maintBaseGarageVehicles = garageVehicles;
   garageVehicles = function () {
       const base = maintBaseGarageVehicles();
-      const more = (state.vehicles || []).filter(v => ['dozer', 'grader'].includes(v.kind) && !base.includes(v));
+      const more = (state.vehicles || []).filter(v => MAINT_GARAGE_EXTRA.has(v.kind) && !base.includes(v));
       return [...base, ...more];
+    };
+}
+// The job for a broken-down machine: the one that fixes what broke
+function maintBrokenService(v) {
+      const part = v.broken && v.broken.part || ((maintStatus({ ...v, broken: null }).faults.find(f => f.level === 'broken') || {}).part);
+      return MAINT_FAULT_SERVICE[part] || 'oil';
+    }
+// What the garage does next: a broken-down machine first, then a machine limping or with a lamp on one of this
+// file's parts (hydraulics, battery, filters, tracks), then garage.js's own pick. A job whose parts were asked
+// for and have not come yet waits for them (it is not picked again and again).
+if (typeof garageServiceDue === 'function') {
+  const maintBaseDue = garageServiceDue;
+  garageServiceDue = function () {
+      const waiting = (v, svc) => maintPartsMissing(v, svc).length > 0 && !!maintListRequest(v, svc);
+      const plain = v => typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name;
+      const due = (v, svc, why) => ({ key: 'garage', job: { vehicle: v, service: svc }, why });
+      let best = null;
+      for (const v of garageVehicles().filter(maintCovered)) {
+        if (v.broken) {
+          const svc = maintBrokenService(v);
+          // (away from the shop with nothing to tow it: it waits for a tow machine, asked for in maintTowIn)
+          if (!waiting(v, svc) && (maintAtShop(v, svc) || maintTowerFor(v))) return due(v, svc, `My ${plain(v)} has broken down (${v.broken.why}): it needs ${GARAGE_SERVICES[svc].title}.`);
+          continue;
+        }
+        for (const f of maintStatus(v).faults) {
+          const svc = MAINT_FAULT_SERVICE[f.part], rank = f.level === 'limp' ? 2 : 1;
+          if (!(f.part in MAINT_WEAR) || !svc || waiting(v, svc)) continue;
+          if (best && (best.rank > rank || (best.rank === rank && best.wear >= f.wear))) continue;
+          best = { rank, wear: f.wear, d: due(v, svc, `My ${plain(v)} has ${f.name}: it needs ${GARAGE_SERVICES[svc].title}.`) };
+        }
+      }
+      if (best && best.rank >= 2) return best.d;
+      const base = maintBaseDue();
+      if (base && !(base.job && base.job.vehicle && maintCovered(base.job.vehicle) && waiting(base.job.vehicle, base.job.service))) return base;
+      return best ? best.d : null;
     };
 }
 
@@ -217,7 +306,9 @@ const MAINT_SERVICE_PARTS = {
   engine: v => [['oil', 1], ['oilFilter', 1], ['airFilter', 1]],
   tires: v => MAINT_TRACKED.has(v.kind) ? [['tracks', 1]] : [['tires', 1]],
   brakes: v => [['brakes', 1]],
-  body: v => [['body', 1]]
+  body: v => [['body', 1]],
+  hydraulics: v => [['hydraulics', 1]],
+  battery: v => [['battery', 1]]
 };
 function maintPartsLedger() {
       if (!state.serviceParts || typeof state.serviceParts !== 'object') state.serviceParts = {};
@@ -281,18 +372,27 @@ function maintShopSpot(v) {
     }
 // Where a tow machine stops with a broken-down vehicle: on the vehicle lane outside door 1 (or the
 // garage hall apron) with clearance for the tow machine's front end, never at the glass pedestrian door
-function maintTowSpot(v, tow) {
+function maintTowSpot(v, tow, service) {
       const tb = tow && typeof parkBody === 'function' && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[tow.id]
         ? parkBody(tow, vehicleMeshes[tow.id]) : null;
       const lead = tb ? Math.max(3.5, tb.len / 2 + tb.cx + 1.5) : 5.0;
       if (v && typeof garageHallWanted === 'function' && garageHallWanted(v) && typeof garageHallBays === 'function') {
-        const b = garageHallBays()[0];
+        // (the bay the hall's plan uses for this service, js/workshopnorth.js garageHallPlan)
+        const bays = garageHallBays(), b = bays.find(x => x.key === (service === 'oil' ? 'g2' : 'g3')) || bays[0];
         if (b && b.front) return { x: b.front.x, z: b.front.z + Math.max(2.0, lead - 3.0), name: 'the garage hall' };
       }
       if (typeof WORKSHOP_SITE !== 'undefined' && typeof WS_DOORS !== 'undefined' && WS_DOORS.vehicle) {
         return { x: WORKSHOP_SITE.x + WS_DOORS.vehicle.x, z: WORKSHOP_SITE.z + WORKSHOP_SITE.d / 2 + Math.max(5.5, lead + 1.5), name: 'the Workshop' };
       }
       return maintShopSpot(v);
+    }
+// Is the broken-down machine at the shop (towed in, or it broke down on the apron)?
+function maintAtShop(v, service) {
+      if (!v || !v.broken) return true;
+      if (v.broken.towed && v.broken.towedTo && Math.hypot(v.x - v.broken.towedTo.x, v.z - v.broken.towedTo.z) <= MAINT_CRAWL) return true;
+      const to = maintTowSpot(v, null, service);
+      if (to && Math.hypot(v.x - to.x, v.z - to.z) <= MAINT_CRAWL) { Object.assign(v.broken, { towed: true, towedTo: { x: +to.x.toFixed(2), z: +to.z.toFixed(2) } }); return true; }
+      return false;
     }
 // He carries the parcel (a box in his arms) to the shop; there the parts count as his
 async function maintCarryToShop(v, names) {
@@ -332,6 +432,14 @@ if (typeof runMachineJob === 'function') {
           state.speechBubble = `I can't do the ${service} service on the ${plain} without its parts: ${maintPartsMissing(v, service).map(l => l.name).join(', ')}. I've sent the list.`.slice(0, 380);
           if (typeof renderAllUI === 'function') renderAllUI();
           return 'waiting-parts';
+        }
+        // broken down away from the shop: towed in first (maintTowIn), then the repair
+        if (v && v.broken && maintCovered(v) && !maintAtShop(v, service)) {
+          if ((typeof workshopJobRunning !== 'undefined' && workshopJobRunning) || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+          let towed;
+          state.isPracticing = true;
+          try { towed = await maintTowIn(v, service); } finally { state.isPracticing = false; }
+          if (towed !== 'towed') return towed === 'no-tow' ? 'no-tow' : false;
         }
         const r = await maintBaseRunJob(key, job, originLabel);
         // used up: this machine's parts leave the ledger, and its list is done with
@@ -530,13 +638,15 @@ if (typeof garageHallVisit === 'function') {
 // in front, walks the chain over and hooks it on both ends (and a safety chain), drives it to the shop by the
 // road rules (js/driving.js), the broken machine following in its tracks the chain's length behind (it only ever
 // goes where the tow machine has just been), unhooks at the shop and leaves it there for the repair.
-const MAINT_TOWERS = ['dozer', 'truck', 'excavator', 'grader'];
+const MAINT_TOWERS = ['dozer', 'truck', 'excavator', 'grader', 'mixer', 'farmbigtractor', 'farmtractor'];
 const MAINT_CHAIN = 3;   // units of chain between the two
 let maintTow = null;     // { tow, v, trail: [{x,z,s}], s, chain: Mesh, D }
+// (only a machine heavy enough to pull another: never a scooter, a bike or the forklift; and one that can go now)
 function maintTowerFor(v) {
-      const ok = o => o.id !== v.id && !o.broken && vehicleTypeFor(o.name) && vehicleTypeFor(o.name).mode === 'land';
+      const ok = o => o.id !== v.id && !o.broken && vehicleTypeFor(o.name) && vehicleTypeFor(o.name).mode === 'land'
+        && !maintStatus(o).limp && (typeof readyToOperate !== 'function' || readyToOperate(o.name, o, { quiet: true }));
       for (const k of MAINT_TOWERS) { const o = (state.vehicles || []).find(x => x.kind === k && ok(x)); if (o) return o; }
-      return (state.vehicles || []).find(ok) || null;
+      return null;
     }
 function maintTowFrame() {
       const T = maintTow;
@@ -573,10 +683,10 @@ if (typeof drvOtherVehicles === 'function') {
       return maintTow && maintTow.following ? list.filter(b => !(b.v && b.v.id === maintTow.v.id) && b.id !== maintTow.v.id) : list;
     };
 }
-async function maintTowIn(v) {
+async function maintTowIn(v, service) {
       if (!v || !v.broken) return 'not-broken';
       const tow = maintTowerFor(v);
-      const to = maintTowSpot(v, tow);
+      const to = maintTowSpot(v, tow, service);
       const plain = n => plainItem(n.name).toLowerCase();
       if (!tow) {
         state.speechBubble = `The ${plain(v)} has broken down and I have nothing to tow it with. I'll ask for a tow truck.`;
@@ -591,6 +701,11 @@ async function maintTowIn(v) {
       const spot = { x: v.x + fx * ahead, z: v.z + fz * ahead };
       maintNote('tow-start', { id: v.id, tow: tow.id, spot: [+spot.x.toFixed(1), +spot.z.toFixed(1)] });
       await driveVehicle(tow, spot, `Bringing the ${plain(tow)} to tow the ${plain(v)}`);
+      if (state.riding || Math.hypot(tow.x - spot.x, tow.z - spot.z) > 4) {
+        maintNote('tow-failed', { id: v.id, tow: tow.id, step: 'reach', towAt: [+tow.x.toFixed(1), +tow.z.toFixed(1)] });
+        state.speechBubble = `I couldn't get the ${plain(tow)} up to the ${plain(v)} to tow it. I'll try again later.`;
+        return 'tow-failed';
+      }
       // 2. hook up: the chain from the tow machine's hitch to the broken one's tow point, then the safety chain
       const hitch = { x: tow.x - Math.cos(tow.rotY || 0) * (tb.len / 2 - tb.cx + 0.6), z: tow.z + Math.sin(tow.rotY || 0) * (tb.len / 2 - tb.cx + 0.6) };
       const eye = { x: v.x + fx * (vb.cx + vb.len / 2 + 0.6), z: v.z + fz * (vb.cx + vb.len / 2 + 0.6) };
@@ -609,11 +724,10 @@ async function maintTowIn(v) {
       chain.name = 'tow chain'; scene.add(chain);
       maintTow = { tow, v, trail: [], chain, following: true };
       maintNote('hooked', { id: v.id, tow: tow.id });
-      let r;
       try {
         // 3. to the shop: the tow machine stops so the towed one ends at the shop spot
         const dest = to ? { x: to.x, z: to.z } : null;
-        r = dest ? await driveVehicle(tow, dest, `Towing the ${plain(v)} to ${to.name}`) : null;
+        if (dest) await driveVehicle(tow, dest, `Towing the ${plain(v)} to ${to.name}`);
       } finally {
         maintTow.following = false;
         if (chain.parent) chain.parent.remove(chain);
@@ -622,11 +736,16 @@ async function maintTowIn(v) {
         maintTow = null;
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
       }
-      // 4. unhook at the shop; it waits there for its repair
+      // 4. unhook; at the shop it waits there for its repair (a tow that stopped short leaves it where it is)
       state.targetPos = boardingSpot(v); await waitForArrival(30000);
-      state.speechBubble = `Unhooked. The ${plain(v)} is at ${to ? to.name : 'the shop'} for its repair.`;
-      v.broken.towed = true;
-      maintNote('towed-in', { id: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: to && [to.x, to.z] });
+      if (!to || Math.hypot(v.x - to.x, v.z - to.z) > MAINT_CRAWL) {
+        state.speechBubble = `Unhooked. The tow stopped short of the shop, so the ${plain(v)} waits here. I'll tow it the rest of the way later.`;
+        maintNote('tow-failed', { id: v.id, tow: tow.id, step: 'tow', at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: to && [to.x, to.z] });
+        return 'tow-failed';
+      }
+      state.speechBubble = `Unhooked. The ${plain(v)} is at ${to.name} for its repair.`;
+      Object.assign(v.broken, { towed: true, towedTo: { x: +to.x.toFixed(2), z: +to.z.toFixed(2) } });
+      maintNote('towed-in', { id: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: [to.x, to.z] });
       return 'towed';
     }
 

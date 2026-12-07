@@ -424,6 +424,7 @@ const state = {
   // Declared here so loadPersistentBrainState restores them (it only restores keys that exist on state)
   "buildQueue": [],          // js/assembly.js Build Planner queue
   "megaSelfPlannedAt": 0,    // js/projects.js: when he last planned a big-project stage on his own
+  "megaCureUntil": {},       // js/projects.js: a big project's last stage left to cure until then (ms), by project id
   "consolidatedFacts": [],   // js/memory.js
   "entityMemory": {},        // js/memory.js
   "scrapbook": [],           // agent.js awardScrapbookStamp

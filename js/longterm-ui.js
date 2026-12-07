@@ -144,8 +144,14 @@ function keloImportFailedText(err) {
         const buildable = typeof MEGA_BUILDS !== 'undefined' && MEGA_BUILDS.some(b => b.id === p.id);
         const underWay = buildable && (st.projects || []).find(q => q.key === `mega_${p.id}_${step + 1}` && (q.status === 'gathering' || q.status === 'paused'));
         const queued = buildable && Array.isArray(st.buildQueue) && st.buildQueue.some(q => q && q.key === `mega_${p.id}_${step + 1}`);
-        const status = done ? '✓ Built' : underWay ? `Stage ${step + 1}/${p.steps}: gathering` : queued ? `Stage ${step + 1}/${p.steps}: queued` : step ? `${step}/${p.steps} stages built` : buildable ? 'Not started' : 'Idea';
-        const btn = buildable && !done && !underWay && !queued ? `<button type="button" data-mega-plan="${esc(p.id)}" class="ui-btn ui-btn-sm shrink-0">Plan stage ${step + 1}</button>` : '';
+        // (honest in game time: how far the stage is and the world hours of work left, or the cure under way)
+        const upl = underWay && typeof planFor === 'function' ? planFor(underWay.key) : null;
+        const prog = upl && upl.mega && typeof megaStageProgress === 'function' ? megaStageProgress(underWay, upl) : null;
+        const cure = buildable && typeof megaCuringUntil === 'function' ? megaCuringUntil(p.id) : 0;
+        const cureLabel = cure > Date.now() && typeof worldNow === 'function' ? (() => { const w = worldNow(cure); return `Day ${w.day}, ${typeof clockLabel === 'function' ? clockLabel(w.hour) : Math.floor(w.hour) + 'h'}`; })() : '';
+        const workLabel = prog && prog.frac > 0 ? `Stage ${step + 1}/${p.steps}: ${Math.round(prog.frac * 100)}%, about ${megaHoursText(prog.leftH)} of work left` : '';
+        const status = done ? '✓ Built' : workLabel ? workLabel : underWay ? `Stage ${step + 1}/${p.steps}: gathering${prog ? ` (${megaHoursText(prog.needH)} of work)` : ''}` : cureLabel ? `Stage ${step} curing until ${cureLabel}` : queued ? `Stage ${step + 1}/${p.steps}: queued` : step ? `${step}/${p.steps} stages built` : buildable ? 'Not started' : 'Idea';
+        const btn = buildable && !done && !underWay && !queued && !cureLabel ? `<button type="button" data-mega-plan="${esc(p.id)}" class="ui-btn ui-btn-sm shrink-0">Plan stage ${step + 1}</button>` : '';
         return `<div class="flex items-center justify-between gap-2 p-2 rounded-lg border ${done ? 'bg-emerald-950/40 border-emerald-700/50 text-emerald-100' : 'bg-slate-900/70 border-slate-800 text-slate-200'}">
           <div class="min-w-0 flex-1"><div class="text-xs font-semibold truncate">${p.icon} ${esc(p.title)}</div><div class="text-[11px] text-slate-400 truncate">${esc(p.desc)}</div></div>
           <span class="text-[11px] font-mono font-bold shrink-0">${status}</span>${btn}
@@ -154,7 +160,7 @@ function keloImportFailedText(err) {
       const bpList = lt.savedBlueprints.slice(0, 5).map(b => `<span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-200">✏️ ${esc(b)}</span>`).join('') || '<span class="text-[11px] text-slate-400">No sketches yet.</span>';
       const contactLine = api.LA_CONTACTS.map(c => esc(c.name)).join(' · ');
       body = `
-        <div class="text-[11px] text-slate-400 mb-1.5">Big projects Kelo-1 builds a stage at a time: he asks at the Post Office for each stage's materials, then walks out and builds it. A stage counts only once he has built it. The film is only an idea.</div>
+        <div class="text-[11px] text-slate-400 mb-1.5">Big projects Kelo-1 builds a stage at a time: he asks at the Post Office for each stage's materials, carries them out and builds it on site over its real hours of work on the world clock (a world hour is 30 real minutes), in daylight sessions, coming back to it after sleep and meals. Fresh concrete cures before the next stage. A stage counts only once it is built. The film is only an idea.</div>
         <div class="space-y-1.5 mb-2">${megaHtml}</div>
         <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] space-y-1 mb-2">
           <div class="flex justify-between"><span>🛠️ Things built: <b>${tally.crafts}</b></span><span>🌾 Harvests: <b>${tally.harvests}</b></span></div>

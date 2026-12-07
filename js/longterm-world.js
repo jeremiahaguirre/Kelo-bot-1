@@ -57,12 +57,30 @@
     const done = Boolean(lt && Array.isArray(lt.megaCompleted) && lt.megaCompleted.includes(id));
     const built = done ? steps : Math.min(steps, (lt && lt.megaProgress && lt.megaProgress[id]) || 0);
     const frac = built / steps;
-    if (g.userData.stageFrac !== frac) {
-      g.userData.stageFrac = frac;
-      const n = g.children.length, show = Math.ceil(frac * n);
-      for (let i = 0; i < n; i++) g.children[i].visible = i < show;
+    // the stage he is working on now rises on its site as the hours go in (js/projects.js megaStageWorkFrac):
+    // its parts grow up from their footings by how far along it is
+    const w = !done && typeof megaStageWorkFrac === 'function' ? megaStageWorkFrac(id) : null;
+    const part = w && w.stage === built + 1 && w.frac > 0 ? Math.round(w.frac * 50) / 50 : 0;
+    const key = frac + ':' + part;
+    if (g.userData.stageKey !== key) {
+      g.userData.stageKey = key;
+      const n = g.children.length, show = Math.ceil(frac * n), upto = part ? Math.ceil(((built + 1) / steps) * n) : show;
+      for (let i = 0; i < n; i++) {
+        const c = g.children[i];
+        if (!c.userData.grow) {
+          // (its bottom, in its parent's frame: where it grows up from)
+          g.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(c), lo = box.isEmpty() ? c.position.y : box.min.y - g.getWorldPosition(new THREE.Vector3()).y;
+          c.userData.grow = { y: c.position.y, sy: c.scale.y, bottom: Number.isFinite(lo) ? lo : c.position.y };
+        }
+        const G = c.userData.grow, growing = i >= show && i < upto;
+        c.visible = i < show || growing;
+        const f = growing ? Math.max(0.04, part) : 1;
+        c.scale.y = G.sy * f;
+        c.position.y = G.bottom + (G.y - G.bottom) * f;
+      }
     }
-    g.visible = !inLA && frac > 0;
+    g.visible = !inLA && (frac > 0 || part > 0);
     return frac;
   }
 

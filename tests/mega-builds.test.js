@@ -25,6 +25,11 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
       function give(names) { names.forEach(n => state.belongings.push({ name: n, category: 'material' })); }
       function giveStage(key) { give(planFor(key).materials.map(m => m.ask)); }
       state.belongings = []; state.requestsToUser = [];
+
+      // the world clock in the tests: each look at it is 10 real minutes later (a third of a world hour)
+      var fakeNow = 1.7e12; megaNow = () => (fakeNow += 600000);
+      // he works a stage in sessions: back to it until it is built or something stops him for good
+      async function buildUntil(id) { for (let i = 0; i < 2000; i++) { const r = await buildProject(id); if (r !== 'stopped for now' && r !== 'not now') return r; } return 'gave up'; }
     `);
     return ctx;
   }
@@ -55,7 +60,8 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     for (let stage = 1; stage <= 4; stage++) {
       runInCtx(ctx, `state.projects.unshift({ id: 'p${stage}', key: 'mega_lighthouse_${stage}', status: 'gathering', startedAt: 1 }); giveStage('mega_lighthouse_${stage}')`);
       assert.equal(lt(ctx).megaProgress.lighthouse || 0, stage - 1);
-      const r = await runInCtx(ctx, `buildProject('p${stage}')`);
+      runInCtx(ctx, `state.megaCureUntil = {}`);   // (the cure between stages: its own test below)
+      const r = await runInCtx(ctx, `buildUntil('p${stage}')`);
       assert.equal(r, true, `stage ${stage}`);
       assert.equal(lt(ctx).megaProgress.lighthouse, stage);
       assert.equal(state.projects[0].status, 'built');
@@ -77,7 +83,7 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     const ctx = setup();
     runInCtx(ctx, `state.projects.unshift({ id: 'r1', key: 'mega_lighthouse_1', status: 'gathering', startedAt: 1 }); giveStage('mega_lighthouse_1')`);
     assert.equal(runInCtx(ctx, `itemKindOf('Lengths of rebar') && itemKindOf('Lengths of rebar').per ? 'counted' : 'not counted'`), 'not counted');
-    assert.equal(await runInCtx(ctx, `buildProject('r1')`), true);
+    assert.equal(await runInCtx(ctx, `buildUntil('r1')`), true);
     assert.equal(runInCtx(ctx, `ownedItemNames().length`), 0);
     // nothing left over to count toward the observatory's footing
     assert.deepEqual([...runInCtx(ctx, `allocateMaterials(planFor('mega_observatory_1')).map(a => a.item)`)], [null, null]);
@@ -181,6 +187,84 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     assert.equal(m3.asked.length, 2);
     assert.equal(m3.unsent.length, 0);
   });
+
+  // --- game time (Jeremiah, 7 Dec 2026): a stage takes its real hours on the world clock ---------------
+  it('a stage takes its real hours of work (world hours: 30 real minutes each) and concrete cures after', () => {
+    const ctx = setup();
+    assert.equal(runInCtx(ctx, `MEGA_HOUR_MS`), 30 * 60000);
+    assert.equal(runInCtx(ctx, `planFor('mega_lighthouse_1').mega.hours`), 231);
+    assert.equal(runInCtx(ctx, `planFor('mega_lighthouse_1').mega.cureHours`), 672);
+    assert.equal(runInCtx(ctx, `planFor('mega_observatory_1').mega.cureHours`), 168);
+    assert.equal(runInCtx(ctx, `MEGA_BUILD_PLANS.every(p => p.mega.hours > 0)`), true);
+    assert.equal(runInCtx(ctx, `megaHoursText(231)`), '9 days and 15 hours');
+    assert.equal(runInCtx(ctx, `megaHoursText(0.5)`), '30 minutes');
+  });
+  it('he works in sessions: one stops after 4 world hours with the work kept; the next carries on without fetching again', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `var fetched = 0; fetchFromStorehouse = async () => { fetched++; };
+      state.projects.unshift({ id: 'g1', key: 'mega_observatory_1', status: 'gathering', startedAt: 1 }); giveStage('mega_observatory_1');`);
+    assert.equal(await runInCtx(ctx, `buildProject('g1')`), 'stopped for now');
+    const w = runInCtx(ctx, `state.projects[0].work`);
+    assert.ok(w.workedMs >= 4 * 1800000 - 600000 && w.workedMs <= 4 * 1800000 + 600000, `worked ${w.workedMs / 1800000} h`);
+    assert.equal(w.carried, true);
+    assert.equal(runInCtx(ctx, 'fetched'), 2);
+    assert.equal(lt(ctx).megaProgress.observatory, undefined, 'nothing counts until the stage is done');
+    assert.match(runInCtx(ctx, `state.speechBubble`), /% done, about \d+ (hour|day)/);
+    // straight away he is on a break; then back to it, from where he was, nothing fetched again
+    assert.equal(await runInCtx(ctx, `buildProject('g1')`), 'not now');
+    assert.equal(await runInCtx(ctx, `buildUntil('g1')`), true);
+    assert.equal(runInCtx(ctx, 'fetched'), 2);
+    assert.equal(lt(ctx).megaProgress.observatory, 1);
+  });
+  it('he does not build in the dark, asleep, or hungry: nothing is added', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `state.projects.unshift({ id: 'n1', key: 'mega_boathouse_restore_1', status: 'gathering', startedAt: 1 }); giveStage('mega_boathouse_restore_1');`);
+    runInCtx(ctx, `var hour = 22; worldNow = () => ({ hour });`);
+    assert.equal(await runInCtx(ctx, `buildProject('n1')`), 'not now');
+    runInCtx(ctx, `hour = 10; state.isSleeping = false; state.fullness = 10;`);
+    assert.equal(await runInCtx(ctx, `buildProject('n1')`), 'not now');
+    assert.equal(runInCtx(ctx, `megaWork(state.projects[0]).workedMs`), 0);
+    // nightfall while he works stops him, with the work so far kept
+    runInCtx(ctx, `state.fullness = 90; let calls = 0; worldNow = () => ({ hour: ++calls > 8 ? 20 : 10 });`);
+    assert.equal(await runInCtx(ctx, `buildProject('n1')`), 'stopped for now');
+    assert.match(runInCtx(ctx, `state.speechBubble`), /dark/);
+    assert.ok(runInCtx(ctx, `megaWork(state.projects[0]).workedMs`) > 0);
+  });
+  it('a reload half-way keeps what was done: the saved project carries on from there', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `{ const L = megaLongTerm(); L.lt.megaProgress.lighthouse = 1; L.api.saveLongTerm(L.lt, window.localStorage); }
+      state.projects.unshift({ id: 'h1', key: 'mega_lighthouse_2', status: 'gathering', startedAt: 1 }); giveStage('mega_lighthouse_2');`);
+    assert.equal(await runInCtx(ctx, `buildProject('h1')`), 'stopped for now');
+    const saved = JSON.stringify(runInCtx(ctx, `({ projects: state.projects, belongings: state.belongings })`));
+    // a fresh game from that save (the long-term plan: lighthouse stage 1 built)
+    const ctx2 = setup();
+    runInCtx(ctx2, `const s = ${saved}; state.projects = s.projects; state.belongings = s.belongings;
+      var fetched = 0; fetchFromStorehouse = async () => { fetched++; };`);
+    runInCtx(ctx2, `{ const L = megaLongTerm(); L.lt.megaProgress.lighthouse = 1; L.api.saveLongTerm(L.lt, window.localStorage); }`);
+    const before = runInCtx(ctx2, `megaStageProgress(state.projects[0], planFor('mega_lighthouse_2')).frac`);
+    assert.ok(before > 0.1 && before < 0.2, `${before}`);
+    assert.equal(await runInCtx(ctx2, `buildUntil('h1')`), true);
+    assert.equal(runInCtx(ctx2, 'fetched'), 0, 'the materials were already at the site');
+    assert.equal(lt(ctx2).megaProgress.lighthouse, 2);
+  });
+  it('an old save: a stage under way with no record of work starts from nothing and loads', () => {
+    const ctx = setup();
+    const w = runInCtx(ctx, `megaWork({ id: 'o', key: 'mega_lighthouse_1', status: 'gathering' })`);
+    assert.deepEqual({ ...w }, { workedMs: 0, sessions: 0, restUntil: 0, carried: false });
+    assert.deepEqual({ ...runInCtx(ctx, 'state.megaCureUntil') }, {});
+  });
+  it('fresh concrete cures before the next stage is planned or built on it', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `state.projects.unshift({ id: 'k1', key: 'mega_observatory_1', status: 'gathering', startedAt: 1 }); giveStage('mega_observatory_1');`);
+    assert.equal(await runInCtx(ctx, `buildUntil('k1')`), true);
+    const until = runInCtx(ctx, `state.megaCureUntil.observatory`), now = runInCtx(ctx, 'fakeNow');
+    assert.ok(until - now > 160 * 1800000, 'about 7 world days to go');
+    assert.equal(runInCtx(ctx, `megaNextStagePlan('observatory')`), null);
+    runInCtx(ctx, `state.projects.unshift({ id: 'k2', key: 'mega_observatory_2', status: 'gathering', startedAt: 1 }); giveStage('mega_observatory_2');`);
+    assert.equal(await runInCtx(ctx, `buildProject('k2')`), 'not now');
+    runInCtx(ctx, `fakeNow = state.megaCureUntil.observatory + 1; state.projects.shift();`);
+    assert.equal(runInCtx(ctx, `megaNextStagePlan('observatory').key`), 'mega_observatory_2');
+  });
 });
 
 // js/woodshop.js wraps buildProject: only a lumber stage of a big project is milled in the woodshop
@@ -200,9 +284,14 @@ describe('mega builds: the woodshop mills wood stages only', () => {
       give('mega_lighthouse_1'); give('mega_ferry_pier_1');
       state.projects.unshift({ id: 'c1', key: 'mega_lighthouse_1', status: 'gathering', startedAt: 1 });
       state.projects.unshift({ id: 'w1', key: 'mega_ferry_pier_1', status: 'gathering', startedAt: 1 });
+
+      // the world clock in the tests: each look at it is 10 real minutes later (a third of a world hour)
+      var fakeNow = 1.7e12; megaNow = () => (fakeNow += 600000);
+      // he works a stage in sessions: back to it until it is built or something stops him for good
+      async function buildUntil(id) { for (let i = 0; i < 2000; i++) { const r = await buildProject(id); if (r !== 'stopped for now' && r !== 'not now') return r; } return 'gave up'; }
     `);
-    assert.equal(await runInCtx(ctx, `buildProject('c1')`), true);
-    assert.equal(await runInCtx(ctx, `buildProject('w1')`), true);
+    assert.equal(await runInCtx(ctx, `buildUntil('c1')`), true);
+    assert.equal(await runInCtx(ctx, `buildUntil('w1')`), true);
     assert.deepEqual([...runInCtx(ctx, 'milled')], ['mega_ferry_pier_1']);
   });
 });

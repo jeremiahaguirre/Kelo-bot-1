@@ -131,7 +131,7 @@ if (typeof registerGoalAction === 'function') {
 if (typeof registerGoalTemplate === 'function') {
   registerGoalTemplate('la-penthouse', {
     // (once he has saved enough it is what he most wants: his own savings goal)
-    emoji: '🏙️', base: 0.55, repeatAfterDays: 3,
+    emoji: '🏙️', base: 0.55, repeatAfterDays: 3, dream: true,
     keywords: /\b(penthouse|skyscraper|los angeles|\bla\b|city view|downtown)\b/i,
     title: () => { const L = penthouseLongTerm(); return `Buy my ${L ? L.lt.savingsGoal.title : 'LA penthouse'}`; },
     why: () => 'I saved for it myself, and I want a home high above the city',

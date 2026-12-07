@@ -185,6 +185,20 @@ describe('the LA penthouse through js/goals.js', () => {
     assert.match(runInCtx(ctx, 'state.diaryEntries[0].text'), /buy my LA penthouse/);
   });
 
+  it('his dream is taken up as soon as he can afford it, even with two other goals going and no pick due', () => {
+    const ctx = pipeline('');
+    runInCtx(ctx, `balance = 0; goalsState().lastPickAt = Date.now();
+      ['g-x', 'g-y'].forEach(id => goalsState().list.push({ id, template: 'other-' + id, title: 'Something else', status: 'active', stages: [{ name: 'a', tasks: [{ do: 'x', status: 'todo' }] }], stage: 0, workDays: [], log: [] }));`);
+    assert.equal(runInCtx(ctx, 'goalsOpen().length'), 2);
+    assert.equal(runInCtx(ctx, 'goalsMaybePick()'), null, 'not while he cannot afford it');
+    runInCtx(ctx, 'balance = 2000');
+    const g = runInCtx(ctx, 'goalsMaybePick()');
+    assert.ok(g && g.template === 'la-penthouse');
+    assert.equal(runInCtx(ctx, 'goalsOpen().length'), 3);
+    // and only once
+    assert.equal(runInCtx(ctx, 'goalsMaybePick()'), null);
+  });
+
   it('a purchase that keeps failing ends the goal as not reached: no "Goal reached", no reward', async () => {
     const ctx = pipeline('');
     runInCtx(ctx, `walletSpend = (n) => { log.push('spend ' + n); return false; };`);

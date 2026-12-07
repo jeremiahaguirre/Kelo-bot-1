@@ -264,8 +264,9 @@ function laPalms(W, spots) {
       const p = trunkGeo.attributes.position;
       for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) + y * y * laM(0.9)); }
       trunkGeo.computeVertexNormals();
-      const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: laPalmTrunkTexture(), roughness: 0.95 });
-      const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
+      const palmTex = laPalmTrunkTexture();
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: palmTex, bumpMap: palmTex, bumpScale: 0.045, roughness: 0.92 });
+      const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide });
       const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length), crowns = new THREE.InstancedMesh(laPalmCrownGeometry(), leafMat, spots.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
       spots.forEach((sp, i) => {

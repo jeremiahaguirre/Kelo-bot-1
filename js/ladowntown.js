@@ -57,6 +57,111 @@ function laTower(g, W, x0, x1, z0, z1, h, tint) {
       return t;
     }
 
+function laMakeOrganicTree(g, trunkMat, leafMat, x, yBase, z, scale = 1, seed = 0) {
+      const h = 3.2 * scale;
+      laCyl(g, 0.22 * scale, 0.34 * scale, h, trunkMat, x, yBase + h / 2, z, 8);
+      // 4-5 overlapping foliage clusters instead of a single icosahedron ball
+      const blobs = [
+        [0, h + 1.15 * scale, 0, 1.55 * scale],
+        [0.95 * scale, h + 0.65 * scale, 0.45 * scale, 1.15 * scale],
+        [-0.9 * scale, h + 0.7 * scale, -0.4 * scale, 1.1 * scale],
+        [0.35 * scale, h + 0.6 * scale, -0.95 * scale, 1.05 * scale],
+        [-0.4 * scale, h + 1.55 * scale, 0.55 * scale, 1.0 * scale]
+      ];
+      const ang = seed * 1.1;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      blobs.forEach(([bx, by, bz, r]) => {
+        const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), leafMat);
+        m.position.set(x + bx * ca - bz * sa, yBase + by, z + bx * sa + bz * ca);
+        m.scale.set(1.08, 0.86, 1.04);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        g.add(m);
+      });
+    }
+
+function laMakeRunningFountain(W, g, x, z, radius = 7.5, opts = {}) {
+      const low = typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.65, metalness: 0.05 });
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.55, metalness: 0.05 });
+      if (!low && typeof finishMaterial === 'function') {
+        finishMaterial(rimMat, 'stone');
+        finishMaterial(stoneMat, 'marble');
+      }
+      // Outer stone basin wall + coping lip
+      laCyl(g, radius, radius + 0.3, 0.75, rimMat, x, 0.375, z, 32);
+      laCyl(g, radius + 0.18, radius + 0.18, 0.14, stoneMat, x, 0.78, z, 32);
+      // Rippled water surface using LA's sea normal map
+      const M = laMaterials();
+      const waterMat = new THREE.MeshPhysicalMaterial({
+        color: 0x1e88b8, roughness: 0.05, metalness: 0.05, ior: 1.333, reflectivity: 0.9,
+        envMapIntensity: 1.4,
+        normalMap: M.sea && M.sea.normalMap ? M.sea.normalMap.clone() : null,
+        normalScale: new THREE.Vector2(0.35, 0.35),
+        transparent: true, opacity: 0.86
+      });
+      if (waterMat.normalMap) { waterMat.normalMap.needsUpdate = true; waterMat.normalMap.repeat.set(3, 3); }
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(radius - 0.45, radius - 0.45, 0.1, 32), waterMat);
+      water.position.set(x, 0.66, z);
+      water.userData.laKeep = true;
+      g.add(water);
+      // Center sculpted pedestal + upper catch bowl (tiered fountain)
+      laCyl(g, radius * 0.28, radius * 0.34, 1.55, stoneMat, x, 1.25, z, 20);
+      if (opts.tier) {
+        laCyl(g, radius * 0.42, radius * 0.22, 0.45, stoneMat, x, 2.05, z, 24);
+        const topWater = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.37, radius * 0.37, 0.08, 24), waterMat);
+        topWater.position.set(x, 2.25, z);
+        topWater.userData.laKeep = true;
+        g.add(topWater);
+        laCyl(g, radius * 0.12, radius * 0.16, 0.95, stoneMat, x, 2.65, z, 16);
+      }
+      // Animated water jets + arcing mist droplets
+      const jets = new THREE.Group();
+      jets.userData.laKeep = true;
+      const jetMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.08, transparent: true, opacity: 0.65, depthWrite: false });
+      const jetList = [];
+      const ringR = radius * 0.58;
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const j = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.18, 1, 8).translate(0, 0.5, 0), jetMat);
+        if (i === 0) j.position.set(x, opts.tier ? 3.05 : 0.72, z);
+        else {
+          j.position.set(x + Math.cos(a) * ringR, 0.7, z + Math.sin(a) * ringR);
+          j.rotation.z = Math.cos(a) * 0.24;
+          j.rotation.x = -Math.sin(a) * 0.24;
+        }
+        jets.add(j);
+        jetList.push(j);
+      }
+      // Rising/falling spray droplets around the center plume
+      const dropMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.75, depthWrite: false });
+      const dropGeo = new THREE.SphereGeometry(0.11, 6, 5);
+      const drops = [];
+      for (let i = 0; i < 16; i++) {
+        const dm = new THREE.Mesh(dropGeo, dropMat);
+        jets.add(dm);
+        drops.push({ m: dm, a: (i / 16) * Math.PI * 2, phase: (i * 0.23) % 1, rad: 0.8 + (i % 4) * 0.65 });
+      }
+      g.add(jets);
+      W.ticks.push((t, dt) => {
+        if (waterMat.normalMap) {
+          waterMat.normalMap.offset.x = (waterMat.normalMap.offset.x + dt * 0.14) % 1;
+          waterMat.normalMap.offset.y = (waterMat.normalMap.offset.y + dt * 0.09) % 1;
+        }
+        jetList.forEach((j, i) => {
+          j.scale.y = (i ? 2.1 : (opts.tier ? 3.2 : 4.8)) * (0.82 + 0.18 * Math.sin(t * 4.2 + i));
+        });
+        const topY = opts.tier ? 3.05 : 1.5;
+        drops.forEach(d => {
+          const u = (t * 0.85 + d.phase) % 1;
+          const arcY = topY + 2.4 * u - 3.6 * u * u;
+          const r = d.rad * u * 1.9;
+          d.m.position.set(x + Math.cos(d.a + t * 0.2) * r, Math.max(0.7, arcY), z + Math.sin(d.a + t * 0.2) * r);
+          d.m.scale.setScalar(0.6 + (1 - u) * 0.7);
+        });
+      });
+    }
+
 function laBuildDowntown(W) {
       const M = laMaterials(), g = new THREE.Group();
       g.name = 'la-downtown';
@@ -66,24 +171,19 @@ function laBuildDowntown(W) {
       laBox(g, N.x1 - N.x0, 0.12, N.z1 - N.z0, pave, (N.x0 + N.x1) / 2, 0.06, (N.z0 + N.z1) / 2, { shadow: false });
       [['towerA', 64, 0x8fb0c8], ['towerB', 56, 0x86a3bb], ['towerC', 44, 0x9db8cc], ['towerD', 40, 0x8eaac0]].forEach(([k, h, c]) => { const L = laLot(k); laTower(g, W, L.x0, L.x1, L.z0, L.z1, h, c); W.done[k] = true; });
       const fc = S(1430, 632);
-      laCyl(g, 7.5, 7.8, 0.7, new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.6 }), fc.x, 0.35, fc.z, 32);
-      const water = new THREE.Mesh(new THREE.CylinderGeometry(7.0, 7.0, 0.1, 32), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.85 }));
-      water.position.set(fc.x, 0.62, fc.z); g.add(water);
-      laCyl(g, 2.2, 2.6, 1.6, new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.5 }), fc.x, 1.2, fc.z, 20);
-      const jets = new THREE.Group(); jets.userData.laKeep = true;
-      const jetMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.1, transparent: true, opacity: 0.6, depthWrite: false });
-      const jetList = [];
-      for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, r = i ? 4.5 : 0, j = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.22, 1, 8).translate(0, 0.5, 0), jetMat); j.position.set(fc.x + Math.cos(a) * r, 0.65, fc.z + Math.sin(a) * r); jets.add(j); jetList.push(j); }
-      g.add(jets);
-      W.ticks.push(t => jetList.forEach((j, i) => { j.scale.y = (i ? 2.2 : 5.5) * (0.8 + 0.2 * Math.sin(t * 3 + i)); }));
-      // planters with trees and benches round the plaza + night-lit plaza bollards
+      laMakeRunningFountain(W, g, fc.x, fc.z, 7.5, { tier: true });
+      // planters with organic multi-cluster trees and benches round the plaza + night-lit plaza bollards
       const bollardGlow = laPolNightMat(W, { color: 0xfff3d6, emissive: 0xffd28a, on: 2.0, day: 0.05 });
+      const plazaTrunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4f3a, roughness: 0.92 });
+      const plazaLeafMat = new THREE.MeshStandardMaterial({ color: 0x528238, roughness: 0.85 });
+      if (typeof finishMaterial === 'function' && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
+        finishMaterial(plazaTrunkMat, 'bark');
+        finishMaterial(plazaLeafMat, 'leaf');
+      }
       for (let i = 0; i < 8; i++) {
         const a = i / 8 * Math.PI * 2, x = fc.x + Math.cos(a) * 25, z = fc.z + Math.sin(a) * 25;
         laBox(g, 4.5, 0.8, 4.5, hedge, x, 0.4, z);
-        laCyl(g, 0.25, 0.32, 4.0, new THREE.MeshStandardMaterial({ color: 0x6b4f3a }), x, 2.8, z, 6);
-        const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(2.8, 0), new THREE.MeshStandardMaterial({ color: 0x5b8a3c, roughness: 1, flatShading: true }));
-        cr.position.set(x, 6.2, z); cr.castShadow = true; g.add(cr);
+        laMakeOrganicTree(g, plazaTrunkMat, plazaLeafMat, x, 0.8, z, 1.15, i);
         laBox(g, 2.4, 0.5, 0.7, M.boardwalk, x + Math.cos(a) * -3.3, 0.45, z + Math.sin(a) * -3.3, { ry: -a + Math.PI / 2 });
         const bx = fc.x + Math.cos(a + 0.39) * 11.5, bz = fc.z + Math.sin(a + 0.39) * 11.5;
         laCyl(g, 0.14, 0.16, 1.1, M.steel, bx, 0.65, bz, 8);
@@ -241,13 +341,21 @@ function laBuildPark(W) {
       const M = laMaterials(), L = laLot('park'), g = new THREE.Group();
       g.name = 'la-park';
       const z1 = laSheet(0, 1488).z, d = z1 - L.z0, cz = (L.z0 + z1) / 2;
-      const turf = new THREE.MeshStandardMaterial({ color: 0x79a84e, roughness: 1 }), path = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.9 }), sandP = new THREE.MeshStandardMaterial({ color: 0xe2c9a0, roughness: 1 });
+      const turf = new THREE.MeshStandardMaterial({ color: 0x79a84e, roughness: 0.96 }), path = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.9 }), sandP = new THREE.MeshStandardMaterial({ color: 0xe2c9a0, roughness: 0.96 });
+      if (typeof finishMaterial === 'function' && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
+        finishMaterial(turf, 'leaf');
+        finishMaterial(path, 'stone');
+        finishMaterial(sandP, 'gravel');
+      }
+      turf.userData.laTile = 6; path.userData.laTile = 4; sandP.userData.laTile = 3;
       laBox(g, L.w, 0.14, d, turf, L.cx, 0.07, cz, { shadow: false });
       // meandering paths (gentle curves as short straight pieces)
       const curve = (pts, w = 3.2) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(L.x0 + x, 0.16, L.z0 + z))); const P = c.getSpacedPoints(40); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b.x - a.x, b.z - a.z) + 0.2; laBox(g, l, 0.04, w, path, (a.x + b.x) / 2, 0.16, (a.z + b.z) / 2, { ry: Math.atan2(-(b.z - a.z), b.x - a.x), shadow: false }); } };
       curve([[4, 8], [38, 26], [86, 18], [134, 34], [182, 14], [212, 8]]);
       curve([[14, 92], [44, 64], [72, 52], [114, 68], [156, 56], [186, 82], [210, 92]]);
       curve([[86, 18], [84, 44], [72, 52]], 2.6);
+      // running tiered stone fountain at the heart of the park lawn
+      laMakeRunningFountain(W, g, L.x0 + 84, L.z0 + 42, 4.6, { tier: true });
       // the playground (west): soft sand surface, a climbing frame, slide, swings
       laBox(g, 34, 0.05, 26, sandP, L.x0 + 22, 0.18, L.z0 + 20, { shadow: false });
       const play = [0xef4444, 0x3b82f6, 0xfacc15];
@@ -260,9 +368,15 @@ function laBuildPark(W) {
       const pc = { x: L.x0 + 84, z: L.z0 + 72 };
       laCyl(g, 9.0, 9.0, 0.25, new THREE.MeshStandardMaterial({ color: 0xbfb6a8, roughness: 0.8 }), pc.x, 0.2, pc.z, 32);
       for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.RingGeometry(10.5 + i * 2.1, 12.3 + i * 2.1, 32, 1, Math.PI * 0.95, Math.PI * 1.1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.8, side: THREE.DoubleSide })); ring.position.set(pc.x, 0.45 + i * 0.45, pc.z); g.add(ring); }
-      // trees on the lawn
-      const treeMat = new THREE.MeshStandardMaterial({ color: 0x4e7d35, roughness: 1, flatShading: true }), trunk = new THREE.MeshStandardMaterial({ color: 0x6b4f3a });
-      [[58, 38], [66, 46], [120, 26], [128, 34], [170, 42], [46, 84], [136, 84], [166, 58], [12, 58]].forEach(([x, z], i) => { laCyl(g, 0.25, 0.35, 3, trunk, L.x0 + x, 1.5, L.z0 + z, 6); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(2.4 + (i % 3) * 0.4, 0), treeMat); c.position.set(L.x0 + x, 4.4, L.z0 + z); c.castShadow = true; g.add(c); });
+      // organic multi-cluster trees on the lawn
+      const treeMat = new THREE.MeshStandardMaterial({ color: 0x4e7d35, roughness: 0.85 }), trunk = new THREE.MeshStandardMaterial({ color: 0x6b4f3a, roughness: 0.92 });
+      if (typeof finishMaterial === 'function' && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
+        finishMaterial(treeMat, 'leaf');
+        finishMaterial(trunk, 'bark');
+      }
+      [[58, 38], [66, 46], [120, 26], [128, 34], [170, 42], [46, 84], [136, 84], [166, 58], [12, 58]].forEach(([x, z], i) => {
+        laMakeOrganicTree(g, trunk, treeMat, L.x0 + x, 0.14, L.z0 + z, 0.92 + (i % 3) * 0.14, i);
+      });
       // comfort station (north-east) with clerestory roof & sign
       laBox(g, 12, 4.2, 7, new THREE.MeshStandardMaterial({ color: 0xd6b48c, roughness: 0.8 }), L.x0 + 190, 2.1, L.z0 + 10);
       laBox(g, 12.8, 0.35, 7.8, M.canopy, L.x0 + 190, 4.35, L.z0 + 10);

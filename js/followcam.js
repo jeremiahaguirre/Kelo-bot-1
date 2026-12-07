@@ -50,7 +50,7 @@ function fcamVehiclePreset(v, ridingMode) {
   if (ridingMode === 'air' || (v && v.kind === 'air')) return FCAM_CHASE_PRESETS.air;
   const k = v && v.kind ? String(v.kind) : '';
   if (k === 'bike') return FCAM_CHASE_PRESETS.bike;
-  if (/^(dozer|grader|excavator|combine|paver|soilroller|tandemroller|truck|graintruck|mixer|farmbigtractor)$/.test(k)) {
+  if (/^(dozer|grader|excavator|combine|paver|soilroller|tandemroller|truck|graintruck|mixer|wrecker|farmbigtractor)$/.test(k)) {
     return FCAM_CHASE_PRESETS.heavy;
   }
   return FCAM_CHASE_PRESETS.land;

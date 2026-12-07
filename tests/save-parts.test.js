@@ -34,4 +34,17 @@ describe('save: world and creations parts are written whenever they change', () 
     const saved = JSON.parse(runInCtx(ctx, `localStorage.getItem('kelo1_brain_v4_creations')`)).murals;
     assert.equal(saved[1].title, 'Zzz');
   });
+
+  it("a poster's picture is saved in full, and a new picture is saved straight away", () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { setInterval: () => 0, clearInterval: () => {} });
+    const state = getState(ctx);
+    const pic = c => 'data:image/jpeg;base64,' + c.repeat(5000);
+    state.murals = [{ id: 'm1', still: pic('A') }, { id: 'm2', still: pic('B') }];
+    runInCtx(ctx, 'savePersistentBrainStateNow()');
+    const read = () => JSON.parse(runInCtx(ctx, `localStorage.getItem('kelo1_brain_v4_creations')`)).murals;
+    assert.equal(read()[1].still, pic('B'));
+    state.murals[1].still = pic('C') + 'C';   // a different picture, inside the 60 s full check
+    runInCtx(ctx, 'savePersistentBrainStateNow()');
+    assert.equal(read()[1].still, pic('C') + 'C');
+  });
 });

@@ -1658,6 +1658,16 @@ function brainPartSignature(fields) {
       }).join('|');
     }
 
+// The signature of an `exact` part: all of it, except that a string over 1 KB (a picture's data URL) is
+// only its length and its first and last 48 characters, so a save doesn't copy megabytes of JPEG to see
+// whether a step changed. (A picture swapped in place for one of the same length and ends is still saved
+// by the full check once a minute.)
+function brainPartExactSignature(fields) {
+      const data = {};
+      fields.forEach(f => { data[f] = state[f]; });
+      return JSON.stringify(data, (k, v) => (typeof v === 'string' && v.length > 1024 ? `\u0001${v.length}:${v.slice(0, 48)}${v.slice(-48)}` : v));
+    }
+
 function writeBrainKey(key, text) {
       if (brainWritten[key] === text) return;
       keloStore.setItem(key, text);
@@ -1713,10 +1723,10 @@ function savePersistentBrainStateNow() {
         if (fullCheck) brainPartsCheckedAt = Date.now();
         BRAIN_PARTS.forEach(part => {
           // `exact` parts (world edits, projects, creations, murals) change in the middle and in place (a build
-          // step 3 -> 4), which no cheap signature sees: they are always turned into text and compared, as
-          // when they were in the main save (writeBrainKey still skips an unchanged write)
-          const sig = part.exact ? null : brainPartSignature(part.fields);
-          if (sig !== null && !fullCheck && brainPartSig[part.key] === sig && part.key in brainWritten) return;
+          // step 3 -> 4), which no cheap signature sees: their signature is the whole part as text, with long
+          // strings (the posters' JPEG stills) standing in as their length and ends
+          const sig = part.exact ? brainPartExactSignature(part.fields) : brainPartSignature(part.fields);
+          if (!fullCheck && brainPartSig[part.key] === sig && part.key in brainWritten) return;
           const data = {};
           part.fields.forEach(f => { data[f] = state[f]; });
           writeBrainKey(part.key, JSON.stringify(data));

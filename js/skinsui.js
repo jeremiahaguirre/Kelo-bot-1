@@ -136,10 +136,21 @@ function queueSkinThumbs() {
     }
 
 // --- The section --------------------------------------------------------------------------------------
+const skinFilter = { cat: 'all', q: '' };
+
+function skinCatOf(s) {
+      if (s.category) return s.category;
+      if (s.id === 'clockwork' || s.id === 'retro') return 'tech';
+      if (s.id === 'forest') return 'nature';
+      if (s.id === 'astro') return 'cosmic';
+      return 'classic';
+    }
+
 function skinCardHtml(s) {
       const owned = keloOwnsSkin(s.id), on = keloEquippedSkinId() === s.id;
       const name = escapeHtml(s.name), rarity = escapeHtml(KELO_SKIN_RARITY[s.rarity] || s.rarity);
       const thumb = keloSkinThumb(s.id);
+      const sw = s.palette && s.palette.shell && s.palette.shell.color !== undefined ? `#${Number(s.palette.shell.color).toString(16).padStart(6, '0')}` : '#38bdf8';
       const img = `<img data-skin-thumb="${escapeHtml(s.id)}" alt="" class="skin-thumb${thumb ? '' : ' opacity-0'}" ${thumb ? `src="${thumb}"` : ''} width="120" height="120">`;
       let action;
       if (on) action = `<span class="ui-chip skin-equipped"><i class="ph-bold ph-check" data-hud-emoji="✓" aria-hidden="true"></i>Equipped</span>`;
@@ -148,7 +159,7 @@ function skinCardHtml(s) {
       return `<li class="skin-card${owned ? '' : ' skin-locked'}${on ? ' skin-on' : ''}" data-skin="${escapeHtml(s.id)}">
         <button type="button" class="skin-face" data-skin-preview="${escapeHtml(s.id)}" aria-label="Preview ${name}${owned ? '' : ', locked'}">
           <span class="skin-pic">${img}${owned ? '' : '<i class="ph-bold ph-lock-simple skin-lock" data-hud-emoji="🔒" aria-hidden="true"></i>'}</span>
-          <span class="skin-name">${name}</span>
+          <span class="skin-name"><span class="inline-block w-2 h-2 rounded-full mr-1 align-middle" style="background:${sw}"></span>${name}</span>
           <span class="skin-sub">${owned ? rarity : `${escapeHtml(formatSkinPrice(s))} · ${rarity}`}</span>
         </button>
         <div class="skin-act">${action}</div>
@@ -159,17 +170,44 @@ function renderKeloSkinsPanel() {
       const grid = document.getElementById('skinsGrid');
       if (!grid || typeof KELO_SKINS === 'undefined') return;
       normalizeKeloSkins();
-      grid.innerHTML = KELO_SKINS.map(skinCardHtml).join('');
+      const q = skinFilter.q.trim().toLowerCase();
+      const filtered = KELO_SKINS.filter(s => {
+        if (skinFilter.cat === 'owned' && !keloOwnsSkin(s.id)) return false;
+        else if (skinFilter.cat !== 'all' && skinFilter.cat !== 'owned' && skinCatOf(s) !== skinFilter.cat) return false;
+        if (q && !s.name.toLowerCase().includes(q) && !(s.blurb || '').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      grid.innerHTML = filtered.length ? filtered.map(skinCardHtml).join('') : '<li class="col-span-full text-xs text-slate-400 py-3 text-center">No skins match that filter.</li>';
+      document.querySelectorAll('[data-skin-cat]').forEach(btn => {
+        const active = btn.getAttribute('data-skin-cat') === skinFilter.cat;
+        btn.setAttribute('aria-pressed', String(active));
+        btn.classList.toggle('bg-sky-500/25', active);
+        btn.classList.toggle('text-sky-200', active);
+      });
       const meta = document.getElementById('skinsMeta');
       if (meta) meta.textContent = `${state.skins.owned.length}/${KELO_SKINS.length}`;
       const note = document.getElementById('skinsNote');
       if (note) note.textContent = KELO_DEV_UNLOCK
-        ? 'Dev mode: Buy unlocks a look for free. No payment is taken.'
+        ? 'Dev mode: Buy unlocks any paid look for free. No payment is taken.'
         : 'Payments coming soon. Looks he already has stay his.';
       if (skinUI.preview) skinPreviewActions();
       const pane = document.getElementById('tab-world');
       if (pane && !pane.classList.contains('hidden')) queueSkinThumbs();
     }
+
+document.addEventListener('DOMContentLoaded', () => {
+  const srch = document.getElementById('skinsSearchInput');
+  if (srch) srch.addEventListener('input', () => { skinFilter.q = srch.value || ''; renderKeloSkinsPanel(); });
+  document.querySelectorAll('[data-skin-cat]').forEach(btn => {
+    btn.addEventListener('click', () => { skinFilter.cat = btn.getAttribute('data-skin-cat') || 'all'; renderKeloSkinsPanel(); });
+  });
+  const rnd = document.getElementById('btnSkinRandom');
+  if (rnd) rnd.addEventListener('click', () => {
+    normalizeKeloSkins();
+    const owned = state.skins.owned.filter(id => id !== keloEquippedSkinId());
+    if (owned.length) equipKeloSkin(owned[Math.floor(Math.random() * owned.length)]);
+  });
+});
 
 // --- Big turning preview ------------------------------------------------------------------------------------
 function openSkinPreview(id) {

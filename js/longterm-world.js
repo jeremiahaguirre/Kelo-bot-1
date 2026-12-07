@@ -15,12 +15,30 @@
   let meteorNextAt = 0, meteorStartAt = 0;
   const LT_WREATH_COLOURS = { Spring: 0xf472b6, Summer: 0xfacc15, Autumn: 0xea580c, Winter: 0x16a34a };
 
-  // A landmark blocks paths from the moment it appears (once)
+  // A landmark blocks paths from the moment it appears (once), and the scattered trees standing in its
+  // footprint go (addObstacle bumps obstacleVersion, so path and scatter caches notice)
   function ltObstacle(g) {
     const o = g.userData.obstacle;
-    if (!o || g.userData.obstacleAdded || typeof worldObstacles === 'undefined') return;
+    if (!o || g.userData.obstacleAdded || typeof addObstacle !== 'function') return;
     g.userData.obstacleAdded = true;
-    worldObstacles.push(o);
+    const reach = o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r;
+    if (typeof valleyTrees !== 'undefined') {
+      for (let i = valleyTrees.length - 1; i >= 0; i--) {
+        const t = valleyTrees[i];
+        if (Math.hypot(t.x - o.x, t.z - o.z) > reach + 0.6) continue;
+        if (t.group && t.group.parent) t.group.parent.remove(t.group);
+        const k = worldObstacles.indexOf(t.obstacle);
+        if (k >= 0) worldObstacles.splice(k, 1);
+        valleyTrees.splice(i, 1);
+      }
+    }
+    addObstacle(o);
+  }
+
+  // The lowest ground under a point: the drawn ground or, out in the lake, its natural bed
+  function ltBed(x, z) {
+    const g = getIslandGroundHeight(x, z);
+    return typeof siteNaturalHeight === 'function' ? Math.min(g, siteNaturalHeight(x, z)) : g;
   }
 
   function ensureBuilt() {
@@ -33,11 +51,15 @@
     // 1. Island Lighthouse (Mega-Project #1): a 14 m tower on a rock plinth at the water's edge, west of town
     lighthouse = new THREE.Group();
     const lhX = -50, lhZ = 9.2, lhY = Math.max(0, getIslandGroundHeight(lhX, lhZ));
+    // (the rock reaches down to the lowest bed under its edge, so no side of it floats over the water)
+    let lhBed = lhY;
+    for (let a = 0; a < 12; a++) lhBed = Math.min(lhBed, ltBed(lhX + Math.cos(a * Math.PI / 6) * 5, lhZ + Math.sin(a * Math.PI / 6) * 5));
+    const lhRockH = lhY + 0.2 - (lhBed - 0.4);
     const lhRock = new THREE.Mesh(
-      new THREE.CylinderGeometry(4.2, 5.0, 1.6, 10),
+      new THREE.CylinderGeometry(4.2, 5.0, lhRockH, 10),
       new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.95, flatShading: true })
     );
-    lhRock.position.y = -0.6;
+    lhRock.position.y = 0.2 - lhRockH / 2;
     const lhTower = new THREE.Mesh(
       new THREE.CylinderGeometry(2.0, 3.2, 22.4, 16),
       new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 })
@@ -89,8 +111,19 @@
     obsDome.position.y = 4.8;
     const obsDoor = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3.4, 0.12), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 }));
     obsDoor.position.set(0, 1.7, 4.15);
-    observatory.add(obsBase, obsDome, obsDoor);
-    observatory.position.set(-28, getIslandGroundHeight(-28, -32), -32);
+    // (it stands on a concrete plinth at the highest ground under its rim, sunk to the lowest)
+    let obsHi = -Infinity, obsLo = Infinity;
+    for (let a = 0; a < 12; a++) {
+      const gy = getIslandGroundHeight(-28 + Math.cos(a * Math.PI / 6) * 4.4, -32 + Math.sin(a * Math.PI / 6) * 4.4);
+      obsHi = Math.max(obsHi, gy); obsLo = Math.min(obsLo, gy);
+    }
+    obsHi = Math.max(obsHi, getIslandGroundHeight(-28, -32));
+    const obsPlinthH = obsHi + 0.15 - (obsLo - 0.3);
+    const obsPlinth = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.6, obsPlinthH, 18), new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.9 }));
+    obsPlinth.position.y = 0.15 - obsPlinthH / 2;
+    [obsBase, obsDome, obsDoor].forEach(m => { m.position.y += 0.15; });
+    observatory.add(obsPlinth, obsBase, obsDome, obsDoor);
+    observatory.position.set(-28, obsHi, -32);
     observatory.userData.obstacle = { x: -28, z: -32, r: 4.6 };
     observatory.visible = false;
     scene.add(observatory);
@@ -130,10 +163,11 @@
     footbridge.visible = false;
     scene.add(footbridge);
 
-    // 5. Restored Shoreline Boathouse (#6): 4 x 6 m with 3.5 m walls, on piles at the water's edge east of
-    // town (its landward end on the shore, its boat door over the lake)
+    // 5. Restored Shoreline Boathouse (#6): 4 x 6 m with 3.5 m walls, on piles at the water's edge below
+    // the campus (its landward end on the shore, its boat door over the lake), east of the boat launch
+    // (js/trips.js BOAT_LAUNCH, x 24) and the water the boats are rowed out over
     boathouse = new THREE.Group();
-    const bhX = 28, bhZ = 11.5, bhY = 0.3;
+    const bhX = 40, bhZ = 13, bhY = 0.3;
     const bhBody = new THREE.Mesh(
       new THREE.BoxGeometry(6.4, 5.6, 9.6),
       new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 })
@@ -148,13 +182,15 @@
     bhDoor.position.set(0, 1.9, 4.85);
     const bhPileMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
     boathouse.add(bhBody, bhRoof, bhDoor);
+    // (each pile runs from the floor down to the bed under it)
     [[-2.9, -3.5], [2.9, -3.5], [-2.9, 0.5], [2.9, 0.5], [-2.9, 4.5], [2.9, 4.5]].forEach(([px, pz]) => {
-      const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 2.2, 8), bhPileMat);
-      pile.position.set(px, -1.0, pz);
+      const len = Math.max(0.3, bhY - ltBed(bhX + px, bhZ + pz) + 0.3);
+      const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, len, 8), bhPileMat);
+      pile.position.set(px, -len / 2, pz);
       boathouse.add(pile);
     });
     boathouse.position.set(bhX, bhY, bhZ);
-    boathouse.userData.obstacle = { x: bhX, z: bhZ - 2.4, r: 3.6 };
+    boathouse.userData.obstacle = typeof obstacleBox === 'function' ? obstacleBox(bhX, bhZ, 3.4, 5.0, { building: 'boathouse' }) : { x: bhX, z: bhZ, r: 5.9 };
     boathouse.visible = false;
     scene.add(boathouse);
 

@@ -175,6 +175,9 @@ function manParkingBays(me) {
 function manConsider(from, route, to, force = false) {
       const me = drvRiding();
       if (!me || !route || !route.length || manState.traj) return false;
+      // (with a machine on the tow behind: no backing-and-filling, which would push it or jackknife it; the
+      // tow truck picks the end it lifts so it sets off the right way, js/maintenance.js)
+      if (typeof maintTow !== 'undefined' && maintTow && maintTow.following && maintTow.tow && maintTow.tow.id === state.riding) return false;
       const h = state.botRotY || 0;
       // a parking bay: the last stretch is planned into the bay with the bay's heading
       const bay = manParkingBays(me).find(([x, z]) => Math.hypot(x - to.x, z - to.z) < 1);

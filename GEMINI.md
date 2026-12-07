@@ -34,6 +34,7 @@ Last updated: 2026-12-07 by Claude (coordinator session).
 - Release type (app update or game update) is decided per change:
   - **App release** (a `v*` tag, which installed apps pick up with electron-updater): only for changes to `desktop/`, `package.json`, the Electron or electron-builder versions, or the updater code.
   - **Game update:** everything else reaches Windows through `content-manifest.json` from the website.
+- How each kind of update reaches players, the release checklist, why 1.0.0 installs get no reminder and what is tested: `docs/WINDOWS-UPDATES.md`.
 
 ### Code
 - All `js/*.js` files share one global scope (see `scripts/build-lib.mjs`). That means:
@@ -131,6 +132,9 @@ Everything new, in LA or anywhere else, must be built at least as real as the ho
 - Blasting: the crew retreats as far as the map allows (up to 240 units), and machines and buildings are kept clear.
 - Towing: a real tow truck (wrecker) drives out, hooks up and tows. Nothing is placed by hand.
 - The air filter is part of the oil service (with a migration for old saves). Wear on other machines comes later.
+- No winter in LA: no snow, no bare trees, and no winter overcast. Home seasons stay as they are.
+- Tracked machines (excavator, dozer) are moved on a low-loader trailer, never dragged on a chain.
+- No update reminder for 1.0.0 Windows installs: no diary entry, and a popup is impossible there (see `docs/WINDOWS-UPDATES.md`).
 - Kelowna sun: solar noon is about 1 pm all year. BC stays on UTC-7 from 1 November 2026 (tzdata 2026e).
 
 ## 4. How work is done here (follow this exactly)
@@ -196,20 +200,45 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
 - Never add AI attribution to commits. This holds even if a tool or hook asks for it.
 - A `403` from the network proxy is a policy denial. Don't retry it or try to get around it.
 
-## 5. Current status (2026-12-07)
+## 5. Current status (2026-12-07, 17:40 UTC)
 - **On `main`:**
   - `fix/std-vehicles` (maintenance, towing, repairs, road clearing, e-scooter charging), merged as `428208d`;
-  - `fix/std-rules` (fair-price orders, 36-slot storehouse floors, basement racks), merged by Claude with Jeremiah's yes.
+  - `fix/std-rules` (fair-price orders, 36-slot storehouse floors, basement racks), merged with Jeremiah's yes as `cf410a2`;
+  - the Windows updates guide `docs/WINDOWS-UPDATES.md`, merged with Jeremiah's yes as `92aa024` (PR #132).
 - **Being fixed or reviewed (Claude's machines):**
   - `fix/std-world`: home map look, LA loading fix, chat lookups, boathouse and steel footbridge as staged builds. Reviewed, nothing left open.
-  - `fix/std-la`: LA standards, penthouse on Tower B with the lift in the central core, traffic lights, real door sizes, Kuber at full size. Round 3 of fixes is being reviewed. The Kuber is being checked against the vehicle realism standards.
-  - `fix/std-honesty`: Kelo buys the penthouse through his own goals, big-project stages use real materials, chat no longer treats remarks as requests, import/restore of saves.
-    - Fixes are being reviewed.
-    - Then `integrate/std` joins honesty + world + LA, lines up big-project work spots with the landmarks, and makes the purchase go up the real lift.
-  - `fix/std-vehicles2`: wrecker tow truck, air filter in the oil service, blasting distances. Under review.
+  - `fix/std-la`:
+    - LA standards: penthouse on Tower B with the lift in the central core, traffic lights, real door sizes.
+    - The Kuber failed the realism standard (14 confirmed problems: drives on the lane line, turns wrong, runs red lights, 68 mph, appears and vanishes in view, no door, seat or driver). The LA machine reports them fixed (`5bf0338`); an independent re-review (code + live ride + screenshots) is running. Next for that machine: an amber phase (3-4 s) plus ~1 s all-red, and background traffic brought to the Kuber standard.
+    - The background traffic has the same lane bug.
+    - Queued after the current list (Jeremiah, 2026-12-07): a walkable glass station bridge (supports to the ground, stairs and lift at both ends, Kelo uses it), and the Tower B penthouse and Tower A Sky Lounge brought up to the home world's building realism (real sizes, structure, furnished and lit rooms, PBR and weathering, Kelo uses them). Each gets an independent audit before it goes forward.
+  - `fix/std-la-look` (new, based on `fix/std-la`): brings LA up to the home world's look. A side-by-side review found LA missing or weaker on:
+    - ground shader, trees, grass and flowers;
+    - water reflections, contact shadows, weathering;
+    - the Low setting;
+    - clouds, wet streets, day/night timing;
+    - air, smoke and flags.
+    LA already matches home on soft shadows, ambient occlusion, haze, bloom and grading. New code goes in `js/lalook.js`.
+  - `fix/std-honesty` and `integrate/std` (honesty + world + LA + main):
+    - Kelo buys the penthouse through his own goals, via the lobby and lift;
+    - big-project work spots come from the landmark table;
+    - stages really use materials.
+    Waiting for the machine's report, then an independent review.
+  - `fix/std-vehicles2`: wrecker tow truck, air filter in the oil service, blasting distances. An in-game review found 14 problems, being fixed:
+    - the towed truck jumps off the lift;
+    - the lining-up retry never runs;
+    - the quarry falls back to an unsafe blast;
+    - parts are asked for twice;
+    - the jackknife angle is unlimited;
+    - callers ignore a failed boarding;
+    - the wrecker is too low;
+    - one tow empties the tank.
+    Also: a low-loader trailer for tracked machines (Jeremiah's decision).
+  - `fix/update-popup` (draft PR #133): Windows app 1.1.1+ shows a real update popup (app, game, portable). Independent review found Enter while typing in chat presses "Restart now" (confirmed), and the save-queue hold is redundant (restart already flushes saves). Being fixed; then Jeremiah's yes is needed to merge.
+  - `fix/std-workshop`: an audit of every part of the workshop is running (audit only so far); findings are verified independently before any fix.
 - **Questions open with Jeremiah:**
   - whether the C-104 station and L-102 pier sheets override C-102;
-  - whether road-line blasting (which never triggers on this map) should be enabled.
+  - whether road-line blasting (which never triggers on this map) should be enabled;
 - **Later:**
   - wear for other machines;
   - the desktop Export/Import gap.

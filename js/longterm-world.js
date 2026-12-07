@@ -317,12 +317,14 @@
     // he works from the first dry ground landward of the step: 0.1 over the water all round him (more than
     // openGroundAt's 0.08 margin)
     const bhWater = typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18;
-    const bhDry = z => [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].every(([dx, dz]) => getIslandGroundHeight(bhX + dx, z + dz) >= bhWater + 0.1);
+    // (at x -61: still in front of the 1.8-wide step, and a cell inside the path grid's west edge, x -62)
+    const bhWorkX = bhX + 1;
+    const bhDry = z => [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].every(([dx, dz]) => getIslandGroundHeight(bhWorkX + dx, z + dz) >= bhWater + 0.1);
     let bhWorkZ = bhZ - 6.6;
     while (bhWorkZ > bhZ - 16 && !bhDry(bhWorkZ)) bhWorkZ -= 0.5;
-    boathouse.userData.workSpot = { x: bhX, z: bhWorkZ };
+    boathouse.userData.workSpot = { x: bhWorkX, z: bhWorkZ };
     // (trees off the beach in front of the person door and where he stands to work)
-    boathouse.userData.treeClear = [{ x: bhX, z: bhZ - 5.6, r: 1.6 }, { x: bhX, z: bhWorkZ, r: 1.6 }];
+    boathouse.userData.treeClear = [{ x: bhX, z: bhZ - 5.6, r: 1.6 }, { x: bhWorkX, z: bhWorkZ, r: 1.6 }];
     boathouse.visible = false;
     scene.add(boathouse);
 

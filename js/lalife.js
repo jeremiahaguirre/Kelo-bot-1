@@ -426,8 +426,9 @@ function laKuberLane(W, poly, kerbStart, kerbEnd) {
 // them at its usual rate, and when one needs braking it brakes at the steady rate that stops it there.
 function laKuberLimit(d, v, dist, vEnd, why) {
       const K = LA_KUBER, a0 = d.aReq, c0 = d.vCap;
-      // (already at it, still moving: as hard as it can)
-      if (dist <= 0.02 && v > vEnd + 0.5) { d.aReq = Math.max(d.aReq, K.brakeHard * 2); d.vCap = Math.min(d.vCap, vEnd); }
+      // (already at a stop, still moving: as hard as it can; at a slower stretch a little fast: slows at its usual rate)
+      if (dist <= 0.02 && vEnd > 0) d.vCap = Math.min(d.vCap, vEnd);
+      else if (dist <= 0.02 && v > 0.5) { d.aReq = Math.max(d.aReq, K.brakeHard * 2); d.vCap = 0; }
       else {
         if (v > vEnd) d.aReq = Math.max(d.aReq, (v * v - vEnd * vEnd) / (2 * Math.max(dist, 0.001)));
         d.vCap = Math.min(d.vCap, Math.sqrt(vEnd * vEnd + 2 * K.brake * Math.max(dist, 0)));

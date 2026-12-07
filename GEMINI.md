@@ -34,6 +34,7 @@ Last updated: 2026-12-07 by Claude (coordinator session).
 - Release type (app update or game update) is decided per change:
   - **App release** (a `v*` tag, which installed apps pick up with electron-updater): only for changes to `desktop/`, `package.json`, the Electron or electron-builder versions, or the updater code.
   - **Game update:** everything else reaches Windows through `content-manifest.json` from the website.
+- How each kind of update reaches players, the release checklist, the one-time notice for 1.0.0 installs and what is tested: `docs/WINDOWS-UPDATES.md`.
 
 ### Code
 - All `js/*.js` files share one global scope (see `scripts/build-lib.mjs`). That means:

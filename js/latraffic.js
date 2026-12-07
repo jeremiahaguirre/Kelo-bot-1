@@ -1,7 +1,8 @@
 // Kelo-bot-1 — js/latraffic.js
 // A little traffic on LA's streets. Cars drive loops round the blocks in the right-hand lane only, turn
 // with rounded corners at the crossings, keep their distance from the car ahead, enter a crossing only
-// when it is clear, and stop for Kelo-1 and for people on the crossings. Nothing else drives: the parked
+// on a green light (W.signalNsGo, js/lacity.js laBuildSignals) and when it is clear, and stop for Kelo-1
+// and for people on the crossings. Nothing else drives: the parked
 // cars, the bus and the taxis stand in their bays. Visual only (they never touch his walks).
 
 // Loops on street centre lines (sheet px corners, in driving order); dir: +1 clockwise on the map
@@ -79,58 +80,76 @@ function laBuildTraffic(W) {
         beamMat.opacity = Math.max(0, Math.min(1, dark)) * 0.16;
         laTrafficTick(W, dt);
         const blink = Math.floor(t * 4) % 2 === 0;
-        cars.forEach(c => {
-          if (!c.sig) return;
-          const nearCorner = c.path.corners && c.path.corners.some(pt => Math.hypot(pt.x - c.m.position.x, pt.z - c.m.position.z) < 22);
+        for (const c of cars) {
+          if (!c.sig) continue;
+          let nearCorner = false;
+          const cs = c.path.corners;
+          if (cs) for (let k = 0; k < cs.length && !nearCorner; k++) nearCorner = Math.hypot(cs[k].x - c.m.position.x, cs[k].z - c.m.position.z) < 22;
           c.sig.visible = Boolean(nearCorner && blink);
-        });
+        }
       });
     }
 
-// Is anyone (Kelo-1, a person) in the way: on the stretch just ahead, or in the crossing the car is about to enter
+// Is someone or something in the way at (x, z): along < reach ahead of the car and within half a lane
+function laTrafficInLane(qx, qz, pos, ahead, reach, width) {
+      const dx = qx - pos.x, dz = qz - pos.z, along = dx * ahead.x + dz * ahead.z;
+      return along > 0 && along < reach && Math.abs(dx * ahead.z - dz * ahead.x) < width;
+    }
+
+// Is anyone (Kelo-1, a person) in the way: on the stretch just ahead, or in the crossing the car is about to
+// enter; is the light red for its direction; or is another car in that crossing
 function laTrafficBlocked(W, car, pos, ahead) {
-      const T = W.traffic, kp = indoorTrip.pos;
-      const people = [];
-      if (kp) people.push({ x: kp.x - LA_ORIGIN.x, z: kp.z - LA_ORIGIN.z });
-      if (W.crowd && W.crowd.people) W.crowd.people.forEach(p => { if (p.pos && !p.fixed) people.push(p.root.position); });
-      for (const q of people) {
-        const dx = q.x - pos.x, dz = q.z - pos.z, along = dx * ahead.x + dz * ahead.z, across = Math.abs(dx * ahead.z - dz * ahead.x);
-        if (along > 0 && along < car.len / 2 + 6 && across < 2.6) return 'person';
+      const T = W.traffic, kp = indoorTrip.pos, reachP = car.len / 2 + 6;
+      if (kp && laTrafficInLane(kp.x - LA_ORIGIN.x, kp.z - LA_ORIGIN.z, pos, ahead, reachP, 2.6)) return 'person';
+      const people = W.crowd && W.crowd.people;
+      if (people) for (const p of people) {
+        if (p.pos && !p.fixed && laTrafficInLane(p.root.position.x, p.root.position.z, pos, ahead, reachP, 2.6)) return 'person';
       }
       // the car ahead (any loop) too close in front
       for (const o of T.cars) {
-        if (o === car) continue;
-        const dx = o.m.position.x - pos.x, dz = o.m.position.z - pos.z, along = dx * ahead.x + dz * ahead.z, across = Math.abs(dx * ahead.z - dz * ahead.x);
-        if (along > 0 && along < car.len + 3.5 && across < 2.2) return 'car';
+        if (o !== car && laTrafficInLane(o.m.position.x, o.m.position.z, pos, ahead, car.len + 3.5, 2.2)) return 'car';
       }
-      // a crossing just ahead with another car inside it: wait at the line
-      const next = { x: pos.x + ahead.x * (car.len / 2 + 3), z: pos.z + ahead.z * (car.len / 2 + 3) };
+      // a crossing just ahead: wait at the line on red, or while another car is inside it
+      const nx = pos.x + ahead.x * (car.len / 2 + 3), nz = pos.z + ahead.z * (car.len / 2 + 3);
       const box = LA_ROAD_HALF + 0.5;
-      const cx = T.crossings.find(c => Math.abs(c.x - next.x) < box && Math.abs(c.z - next.z) < box);
+      let cx = null;
+      for (const c of T.crossings) if (Math.abs(c.x - nx) < box && Math.abs(c.z - nz) < box) { cx = c; break; }
       if (cx && !(Math.abs(cx.x - pos.x) < box && Math.abs(cx.z - pos.z) < box)) {
-        if (T.cars.some(o => o !== car && Math.abs(o.m.position.x - cx.x) < box && Math.abs(o.m.position.z - cx.z) < box)) return 'crossing';
+        if (W.signalNsGo !== undefined) {
+          const goingNS = Math.abs(ahead.z) > Math.abs(ahead.x);
+          // red for its way: it stops at the line, unless the light changed when it was already too
+          // close to stop short of the crossing (then it goes on through, as on amber)
+          const toLine = (cx.x - pos.x) * ahead.x + (cx.z - pos.z) * ahead.z - box - car.len / 2;
+          if (goingNS !== W.signalNsGo && toLine > Math.max(0, car.v) * car.v / (2 * LA_TRAFFIC_BRAKE)) return 'light';
+        }
+        for (const o of T.cars) {
+          if (o !== car && Math.abs(o.m.position.x - cx.x) < box && Math.abs(o.m.position.z - cx.z) < box) return 'crossing';
+        }
       }
       return null;
     }
 
-const laTrafTmp = {}, laTrafTmp2 = {};
+// A car's hardest braking (units/s²): the tick's own -14 plus the -18 it adds for a stop
+const LA_TRAFFIC_BRAKE = 32;
+const laTrafTmp = {}, laTrafTmp2 = {}, laTrafAhead = { x: 0, z: 0 };
 function laTrafficTick(W, dt) {
       const T = W.traffic;
       if (!T) return;
-      T.cars.forEach(car => {
+      for (const car of T.cars) {
         const p = laPathAt(car.path, car.s % car.path.len, laTrafTmp), q = laPathAt(car.path, (car.s + 0.5) % car.path.len, laTrafTmp2);
-        const hl = Math.hypot(q.x - p.x, q.z - p.z) || 1, ahead = { x: (q.x - p.x) / hl, z: (q.z - p.z) / hl };
+        const hl = Math.hypot(q.x - p.x, q.z - p.z) || 1, ahead = laTrafAhead;
+        ahead.x = (q.x - p.x) / hl; ahead.z = (q.z - p.z) / hl;
         const block = laTrafficBlocked(W, car, p, ahead);
         // slower through the corners
         const turning = Math.abs(ahead.x) > 0.05 && Math.abs(ahead.z) > 0.05;
         const want = block ? 0 : turning ? 3.5 : car.max;
         car.v += Math.max(-14 * dt, Math.min(4 * dt, want - car.v));
-        if (block === 'person' || block === 'crossing') car.v = Math.min(car.v, Math.max(0, car.v - 18 * dt));
+        if (block === 'person' || block === 'crossing' || block === 'light') car.v = Math.min(car.v, Math.max(0, car.v - 18 * dt));
         car.s += Math.max(0, car.v) * dt;
         car.m.position.set(p.x, 0.06, p.z);
         car.m.rotation.y = Math.atan2(-ahead.z, ahead.x);
         car.blocked = block;
-      });
+      }
     }
 
 LA_BUILDERS.push(function laTraffic(W) { laBuildTraffic(W); });

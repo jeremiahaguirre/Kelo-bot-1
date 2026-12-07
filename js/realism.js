@@ -217,7 +217,10 @@ function moonDirection(hour, dayOfYear, out) {
 
 function sunDirection(hour, dayOfYear, out) {
       const decl = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI * (dayOfYear - 81) / 365);
-      const h = (hour - 13) * 15 * Math.PI / 180; // solar noon around 1 pm (daylight time)
+      // solar noon in Kelowna (119.5 W, on the Pacific zone's 120 W meridian) is about 12:00 standard time,
+      // 1 pm while the clocks are on daylight time (about 10 March to 3 November: days 69-306)
+      const noon = dayOfYear >= 69 && dayOfYear < 307 ? 13 : 12;
+      const h = (hour - noon) * 15 * Math.PI / 180;
       const sinElev = Math.sin(KELOWNA_LAT) * Math.sin(decl) + Math.cos(KELOWNA_LAT) * Math.cos(decl) * Math.cos(h);
       const elev = Math.asin(Math.max(-1, Math.min(1, sinElev)));
       let cosAz = (Math.sin(decl) - sinElev * Math.sin(KELOWNA_LAT)) / (Math.max(1e-4, Math.cos(elev)) * Math.cos(KELOWNA_LAT));

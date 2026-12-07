@@ -246,7 +246,7 @@ function laBuildPier(W) {
       [-1.0, 1.0].forEach(pz => laBox(stGrp, 0.1, 1.0, 0.1, M.white, 2.6 + rampRun, 0.5, pz));
       g.add(stGrp);
       const coasterLen = curve.getLength();
-      W.coaster = { curve, len: coasterLen, cars, u: 0, stationU, stationPos: stPt, stationSide: stSide, stationDeck: stDeck, stationRampTop: stRampTop, stationFoot: stFoot, rider: false, hold: false, wantStop: false, lapDist: 0 };
+      W.coaster = { curve, len: coasterLen, cars, u: 0, stationU, stationPos: stPt, stationSide: stSide, stationDeck: stDeck, stationRampTop: stRampTop, stationFoot: stFoot, rider: false, hold: false, wantStop: false, lapDist: 0, boardK: 1 };
       const _cp0 = new THREE.Vector3(), _cp1 = new THREE.Vector3(), _cp = new THREE.Vector3(), _cq = new THREE.Vector3();
       W.ticks.push((t, dt) => {
         const C = W.coaster, len = C.len;
@@ -281,10 +281,12 @@ function laBuildPier(W) {
           c.lookAt(_cq);
           c.rotateY(-Math.PI / 2);
           if (i === 0 && C.rider) {
-            const dx = _cq.x - _cp.x, dz = _cq.z - _cp.z, hLen = Math.hypot(dx, dz) || 1;
-            indoorTrip.pos.x = _cp.x + (dx / hLen) * 0.15 + LA_ORIGIN.x;
-            indoorTrip.pos.z = _cp.z + (dz / hLen) * 0.15 + LA_ORIGIN.z;
-            indoorTrip.pos.y = _cp.y + 1.05 - (KELO_LEG_Y - KELO_THIGH_R);
+            // in his seat; while boarding or getting off (boardK 0..1) he steps between the deck and it
+            const dx = _cq.x - _cp.x, dz = _cq.z - _cp.z, hLen = Math.hypot(dx, dz) || 1, k = C.boardK, D = C.stationDeck;
+            const sx = _cp.x + (dx / hLen) * 0.15, sz = _cp.z + (dz / hLen) * 0.15, sy = _cp.y + 1.05 - (KELO_LEG_Y - KELO_THIGH_R);
+            indoorTrip.pos.x = D.x + (sx - D.x) * k + LA_ORIGIN.x;
+            indoorTrip.pos.z = D.z + (sz - D.z) * k + LA_ORIGIN.z;
+            indoorTrip.pos.y = D.y + (sy - D.y) * k + Math.sin(k * Math.PI) * 0.25;
             indoorTrip.rotY = Math.atan2(dx, dz);
           }
         }
@@ -316,10 +318,20 @@ function laBuildPier(W) {
         h.add(body); spin.add(h); horses.push(body);
       }
       g.add(spin);
-      W.carousel = { c: cc, spin, horses, rider: null, Y };
+      W.carousel = { c: cc, spin, horses, rider: null, Y, hold: false, wantStop: false, mountK: 1 };
+      // (it stops for boarding with horse 0 due south, at the gate: spin angle 3/2 pi, mod 2 pi)
+      const boardTheta = Math.PI * 1.5;
       W.ticks.push((t, dt) => {
         const cr = W.carousel;
-        cr.spin.rotation.y += dt * 0.5;
+        if (!cr.hold) {
+          const prev = cr.spin.rotation.y, next = prev + dt * 0.5;
+          const turnsPrev = Math.floor((prev - boardTheta) / (Math.PI * 2)), turnsNext = Math.floor((next - boardTheta) / (Math.PI * 2));
+          if (cr.wantStop && turnsNext > turnsPrev) {
+            cr.spin.rotation.y = boardTheta + turnsNext * Math.PI * 2;
+            cr.hold = true;
+            cr.wantStop = false;
+          } else cr.spin.rotation.y = next;
+        }
         for (let i = 0; i < cr.horses.length; i++) {
           cr.horses[i].position.y = 1.8 + Math.sin(t * 2 + i) * 0.38;
         }
@@ -329,9 +341,11 @@ function laBuildPier(W) {
           const a = cr.rider / cr.horses.length * Math.PI * 2;
           const hx = Math.cos(a) * 5.4, hz = Math.sin(a) * 5.4;
           const cosT = Math.cos(theta), sinT = Math.sin(theta);
-          indoorTrip.pos.x = cr.c.x + hx * cosT + hz * sinT + LA_ORIGIN.x;
-          indoorTrip.pos.z = cr.c.z - hx * sinT + hz * cosT + LA_ORIGIN.z;
-          indoorTrip.pos.y = cr.Y + 0.4 + b.position.y + 0.4 - (KELO_LEG_Y - KELO_THIGH_R);
+          // on the horse; while mounting or getting down (mountK 0..1) between it and the platform beside it
+          const k = cr.mountK, ox = 1 + (1 - k) * 0.12;
+          indoorTrip.pos.x = cr.c.x + (hx * cosT + hz * sinT) * ox + LA_ORIGIN.x;
+          indoorTrip.pos.z = cr.c.z + (-hx * sinT + hz * cosT) * ox + LA_ORIGIN.z;
+          indoorTrip.pos.y = cr.Y + 0.4 + (b.position.y + 0.4 - (KELO_LEG_Y - KELO_THIGH_R)) * k;
           indoorTrip.rotY = theta - a;
         }
       });
@@ -388,10 +402,15 @@ function laWheelBottom(wh) {
 async function laRideWheel(W) {
       const wh = W.wheel, Y = LA_PIER_Y;
       const P = (x, z, y = Y) => ({ x, z, y });
+      if (!walletCanAfford(5)) return;
       await laGoTo('wheel', W);
       await laWalkLocal([P(wh.c.x + 4.0, wh.c.z + 2.8), P(wh.c.x + 2.2, wh.c.z + 2.4)]);
       state.speechBubble = 'One ticket for the wheel, please!';
-      walletSpend(5, 'Ride on the wheel (pier)', 'la-fun');
+      if (!walletSpend(5, 'Ride on the wheel (pier)', 'la-fun')) {
+        state.speechBubble = 'Not enough in my wallet for the wheel. Another time!';
+        await laWalkLocal([P(wh.c.x + 4.0, wh.c.z + 2.8)]);
+        return;
+      }
       // wait for the wheel to stop with a gondola at the bottom
       for (let i = 0; i < 80 && wh.phase !== 'pause'; i++) await laWait(100);
       wh.hold = true;
@@ -437,12 +456,15 @@ async function laRideCoaster(W) {
         }
         C.wantStop = true;
         state.moodTitle = 'Waiting for the roller coaster';
-        for (let i = 0; i < 300 && !C.hold; i++) await laWait(100);
-        if (!C.hold) { C.u = C.stationU; C.hold = true; C.wantStop = false; }
+        // (the train always comes round to the station within a lap: wait for it, never move it there)
+        while (!C.hold) await laWait(100);
         await laWait(350);
         C.lapDist = 0;
-        indoorTrip.pose = () => keloAction('sit');
+        // step over into the front car and sit down, then off it goes
+        C.boardK = 0;
         C.rider = true;
+        await laTween(900, k => { C.boardK = k; });
+        indoorTrip.pose = () => keloAction('sit');
         C.hold = false;
         state.moodTitle = 'Riding the roller coaster';
         state.speechBubble = 'Hold on — here we go!';
@@ -455,12 +477,12 @@ async function laRideCoaster(W) {
           await laWait(100);
         }
         C.wantStop = true;
-        for (let i = 0; i < 150 && !C.hold; i++) await laWait(100);
-        C.rider = false;
+        while (!C.hold) await laWait(100);
+        // stand up and step back out on to the station deck
         indoorTrip.pose = null;
-        indoorTrip.pos.x = C.stationDeck.x + LA_ORIGIN.x;
-        indoorTrip.pos.z = C.stationDeck.z + LA_ORIGIN.z;
-        indoorTrip.pos.y = C.stationDeck.y;
+        await laTween(900, k => { C.boardK = 1 - k; });
+        C.rider = false;
+        C.boardK = 1;
         await laWait(800);
         C.hold = false;
         state.happiness = Math.min(100, (state.happiness || 0) + 10);
@@ -475,6 +497,7 @@ async function laRideCoaster(W) {
         await laWalkLocal([C.stationRampTop, C.stationFoot]);
       } finally {
         C.rider = false;
+        C.boardK = 1;
         C.hold = false;
         C.wantStop = false;
         indoorTrip.pose = null;
@@ -494,19 +517,27 @@ async function laRideCarousel(W) {
           await laWalkLocal([{ x: cr.c.x, z: cr.c.z + 8.0, y: cr.Y }]);
           return;
         }
-        // Wait briefly for horse 0 to swing near the south side
-        for (let i = 0; i < 130 && Math.sin(cr.spin.rotation.y) > -0.6; i++) await laWait(100);
-        await laWalkLocal([{ x: cr.c.x, z: cr.c.z + 5.6, y: cr.Y + 0.4 }]);
-        indoorTrip.pose = () => keloAction('sit');
+        // it stops with horse 0 at the gate; he steps up on to the platform beside it and climbs on
+        cr.wantStop = true;
+        while (!cr.hold) await laWait(100);   // (within a turn it stops at the gate)
+        await laWalkLocal([{ x: cr.c.x, z: cr.c.z + 7.5, y: cr.Y }, { x: cr.c.x, z: cr.c.z + 5.4 * 1.12, y: cr.Y + 0.4 }], 1.2);
+        cr.mountK = 0;
         cr.rider = 0;
+        await laTween(800, k => { cr.mountK = k; });
+        indoorTrip.pose = () => keloAction('sit');
+        cr.hold = false;
         state.moodTitle = 'Riding the carousel';
         state.speechBubble = 'Up and down! This is so relaxing.';
         await laWait(9000);
-        cr.rider = null;
+        // round to the gate again, stop, and down he gets
+        cr.wantStop = true;
+        while (!cr.hold) await laWait(100);   // (within a turn it stops at the gate)
         indoorTrip.pose = null;
-        indoorTrip.pos.x = cr.c.x + LA_ORIGIN.x;
-        indoorTrip.pos.z = cr.c.z + 7.8 + LA_ORIGIN.z;
-        indoorTrip.pos.y = cr.Y;
+        await laTween(800, k => { cr.mountK = 1 - k; });
+        cr.rider = null;
+        cr.mountK = 1;
+        await laWalkLocal([{ x: cr.c.x, z: cr.c.z + 7.8, y: cr.Y }], 1.2);
+        cr.hold = false;
         await laWait(600);
         state.happiness = Math.min(100, (state.happiness || 0) + 6);
         if (typeof state.calmLevel === 'number') state.calmLevel = Math.min(100, state.calmLevel + 8);
@@ -516,6 +547,9 @@ async function laRideCarousel(W) {
         await laWalkLocal([{ x: cr.c.x, z: cr.c.z + 8.0, y: cr.Y }, { x: cr.c.x, z: pz, y: cr.Y }]);
       } finally {
         cr.rider = null;
+        cr.mountK = 1;
+        cr.hold = false;
+        cr.wantStop = false;
         indoorTrip.pose = null;
       }
     }
@@ -598,13 +632,19 @@ function laBuildAmusements(W) {
 // Play a game in the arcade: in, to a free machine, coin in, both hands on the controls, a few rounds
 async function laPlayArcade(W) {
       const a = W.arcade;
+      if (!walletCanAfford(2)) return;
       await laGoTo('arcade', W);
       const S = (x, z, y) => { const p = laShopToLocal(a, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
       laShowRoomOf(a, true);
       const m = a.machines[Math.floor(Math.random() * a.machines.length)];
       await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.5), S(0, m.z + 2.0), S(m.x, m.z + 2.0)]);
       laFace(laShopYaw(a, Math.PI));
-      walletSpend(2, 'Arcade game tokens', 'la-fun');
+      if (!walletSpend(2, 'Arcade game tokens', 'la-fun')) {
+        state.speechBubble = 'Out of money for tokens. Just looking today.';
+        await laWalkLocal([S(0, m.z + 2.0), S(0, -2.5), S(0, 1.8, LA_CURB)]);
+        laShowRoomOf(a, false);
+        return;
+      }
       const pl = laShopToLocal(a, m.x - 0.28, m.z + 0.8), pr = laShopToLocal(a, m.x + 0.28, m.z + 0.8);
       const y = LA_CURB + 0.05 + 1.45;
       const L = new THREE.Vector3(pl.x + LA_ORIGIN.x, y, pl.z + LA_ORIGIN.z), R = new THREE.Vector3(pr.x + LA_ORIGIN.x, y, pr.z + LA_ORIGIN.z);
@@ -632,7 +672,11 @@ async function laSnack(W) {
       laFace(Math.PI);
       state.speechBubble = `One ${st.food}, please.`;
       await laWait(1200);
-      walletSpend(st.price, `${st.food} (pier food stall)`, 'la-food');
+      if (!walletSpend(st.price, `${st.food} (pier food stall)`, 'la-food')) {
+        state.speechBubble = 'Not enough in my wallet. Maybe later.';
+        await laWalkLocal([{ x: st.x, z: st.z + 2.8 }]);
+        return;
+      }
       if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: st.food, model: st.food, color: 0xd97706 }), 0, { from: new THREE.Vector3(st.x + LA_ORIGIN.x, 1.2, st.z - 1.2 + LA_ORIGIN.z) });
       const tb = W.tables[Math.floor(Math.random() * W.tables.length)];
       // (along the stalls' row, then straight down beside the table column: clear of the chairs)
@@ -736,7 +780,7 @@ function laBuildBeachShops(W) {
       });
       // the plaza in front (concrete promenade) with palms in planters and string lights
       const g = new THREE.Group(), x0 = laSheet(345, 0).x, z1 = zStart + 4 * (Wd + 0.6);
-      laBox(g, fx - x0, LA_CURB, z1 - zStart + 4, M.sidewalk, (x0 + fx) / 2, LA_CURB / 2, (zStart + z1) / 2, { shadow: false });
+      laBox(g, fx - x0, LA_CURB, z1 - zStart + 4, M.promenade, (x0 + fx) / 2, LA_CURB / 2, (zStart + z1) / 2, { shadow: false });
       W.group.add(g);
       const pts = []; for (let k = 0; k <= 4; k++) pts.push({ x: fx - 9.5, y: LA_CURB, z: zStart - 0.3 + k * (Wd + 0.6) });
       laStringLights(W, pts, 5.4, 0.8);
@@ -836,7 +880,11 @@ async function laEatIceCream(W) {
       laFace(laShopYaw(s, Math.PI));
       state.speechBubble = `A ${it.name}, please!`;
       await laWait(1500);
-      walletSpend(it.price, `${it.name} (Boardwalk Ice Cream)`, 'la-food');
+      if (!walletSpend(it.price, `${it.name} (Boardwalk Ice Cream)`, 'la-food')) {
+        state.speechBubble = 'Not enough in my wallet for ice cream today.';
+        await laWalkLocal([P(-3.6, 4.0)]);
+        return;
+      }
       const cone = new THREE.Group();
       const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 10), new THREE.MeshStandardMaterial({ color: 0xd4a15a, roughness: 0.8 })); c1.rotation.x = Math.PI; c1.position.y = -0.1; cone.add(c1);
       const sc = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshStandardMaterial({ color: it.id === 'bi-mint' ? 0xa7f3d0 : 0xfbcfe8, roughness: 0.6 })); sc.position.y = 0.06; cone.add(sc);
@@ -947,7 +995,10 @@ async function laRentBike(W) {
       laFace(laShopYaw(s, Math.PI));
       state.speechBubble = 'One cruiser for an hour, please.';
       await laWait(1500);
-      walletSpend(12, 'Beach cruiser rental (Surfside)', 'la-fun');
+      if (!walletSpend(12, 'Beach cruiser rental (Surfside)', 'la-fun')) {
+        await laWalkLocal([P(4.5, -3.2, LA_CURB + 0.05), P(4.5, 2.2)]);
+        return;
+      }
       await laWalkLocal([P(4.5, -3.2, LA_CURB + 0.05), P(4.5, 4.2), P(-2.8, 4.2)]);
       // take a bike off the rack: it rides under him
       const bike = s.bikes[2], wp = new THREE.Vector3();
@@ -1108,37 +1159,41 @@ async function laGoSurfing(W) {
       const p = W && W.places && W.places.beach;
       if (!p) return;
       await laGoTo('beach', W);
-      const shoreX = LA_BEACH_EDGE - 1.5, wx0 = LA_BEACH_EDGE - 12.0, zSurf = p.door.z;
-      const board = laSurfboardModel();
-      const drop = () => { if (board.parent) board.parent.remove(board); };
+      // no board (that is the Pacific Surf Co. rental): he walks down the sand and bodysurfs a wave in
+      const zSurf = p.door.z, shoreX = LA_BEACH_EDGE - 1.5, wx0 = LA_BEACH_EDGE - 12.0;
       try {
-        laTrip.walkRoot.add(board);
-        board.position.set(shoreX + LA_ORIGIN.x, LA_SEA_Y + 0.06, zSurf + LA_ORIGIN.z);
-        state.moodEmoji = '🏄';
-        state.moodTitle = 'Catching a wave at Pacific Beach';
-        state.speechBubble = 'Paddling out to catch a clean wave!';
+        state.moodEmoji = '🌊';
+        state.moodTitle = 'Bodysurfing at Pacific Beach';
+        state.speechBubble = 'Wading out to catch a wave!';
+        await laWalkLocal([
+          { x: LA_BEACH_EDGE + 1.5, z: zSurf, y: laGroundLocal(LA_BEACH_EDGE + 1.5, zSurf) },
+          { x: shoreX, z: zSurf, y: LA_SEA_Y }
+        ]);
+        laFace(-Math.PI / 2);
         await laTween(2400, k => {
-          const x = shoreX + (wx0 - shoreX) * k;
-          indoorTrip.pos.x = x + LA_ORIGIN.x;
-          indoorTrip.pos.y = LA_SEA_Y + 0.05 + Math.sin(k * Math.PI * 4) * 0.05;
+          indoorTrip.pos.x = shoreX + (wx0 - shoreX) * k + LA_ORIGIN.x;
+          indoorTrip.pos.y = LA_SEA_Y - 0.06 + Math.sin(k * Math.PI * 4) * 0.05;
           indoorTrip.pos.z = zSurf + LA_ORIGIN.z;
-          board.position.set(indoorTrip.pos.x, LA_SEA_Y + 0.02, indoorTrip.pos.z);
         });
+        laFace(Math.PI / 2);
         indoorTrip.pose = () => keloAction('celebrate');
+        state.speechBubble = 'Here it comes — riding it in!';
         await laTween(3200, k => {
-          const x = wx0 + (shoreX - wx0) * k;
-          indoorTrip.pos.x = x + LA_ORIGIN.x;
-          indoorTrip.pos.y = LA_SEA_Y + 0.1 + Math.sin(k * Math.PI * 3) * 0.08;
+          indoorTrip.pos.x = wx0 + (shoreX - wx0) * k + LA_ORIGIN.x;
+          indoorTrip.pos.y = LA_SEA_Y + Math.sin(k * Math.PI * 3) * 0.08;
           indoorTrip.pos.z = zSurf + LA_ORIGIN.z + Math.sin(k * Math.PI) * 2.5;
-          board.position.set(indoorTrip.pos.x, indoorTrip.pos.y - 0.08, indoorTrip.pos.z);
-          board.rotation.z = Math.sin(k * Math.PI * 2) * 0.12;
         });
+        indoorTrip.pose = null;
+        // back up the sand to where he came down
+        await laWalkLocal([
+          { x: LA_BEACH_EDGE + 1.5, z: zSurf, y: laGroundLocal(LA_BEACH_EDGE + 1.5, zSurf) },
+          { x: p.door.x, z: p.door.z, y: p.door.y !== undefined ? p.door.y : laGroundLocal(p.door.x, p.door.z) }
+        ]);
         state.happiness = Math.min(100, (state.happiness || 0) + 8);
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 6);
-        if (typeof awardScrapbookStamp === 'function') awardScrapbookStamp('la_surf', 'Pacific Beach Surfer', '🏄', 'Caught a wave off Pacific Beach in LA.');
+        if (typeof awardScrapbookStamp === 'function') awardScrapbookStamp('la_surf', 'Pacific Beach Surfer', '🏄', 'Bodysurfed a wave off Pacific Beach in LA.');
       } finally {
         indoorTrip.pose = null;
-        drop();
       }
     }
 

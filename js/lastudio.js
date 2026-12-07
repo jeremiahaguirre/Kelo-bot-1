@@ -779,7 +779,9 @@ if (typeof buildMuseumFrame === 'function') {
       if (!m || m.kind !== 'laPoster') return laOrigFrame.apply(this, arguments);
       const frame = new THREE.Group();
       const border = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.2, 0.06), new THREE.MeshStandardMaterial({ color: 0xb8860b, metalness: 0.6, roughness: 0.35 }));
-      const tex = new THREE.CanvasTexture(laPosterCanvas(m, () => { tex.needsUpdate = true; }));
+      // (laPosterCanvas calls back at once for the first draw: tex is not made yet then)
+      let tex = null;
+      tex = new THREE.CanvasTexture(laPosterCanvas(m, () => { if (tex) tex.needsUpdate = true; }));
       const canvas = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.0), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
       canvas.position.z = 0.035;
       frame.add(border, canvas);
@@ -803,6 +805,11 @@ LA_BUILDERS.push(function laStudio(W) {
         key: 'studio:act', place: 'casting',
         // more likely while he has a part still to play
         weight: () => ((laState().roles || []).length < LA_ROLES.length ? 1.6 : 0.5),
-        async run(W2) { const role = await laAudition(W2); if (!role) return; await laMakeup(W2, role); await laShoot(W2, role); }
+        async run(W2) {
+          const role = await laAudition(W2);
+          if (!role) return;
+          // (the costume and make-up come off however the day ends: shot, or the trip called off on the way)
+          try { await laMakeup(W2, role); await laShoot(W2, role); } finally { if (typeof laSetStageCostume === 'function') laSetStageCostume(null); }
+        }
       });
     });

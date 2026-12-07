@@ -15,52 +15,89 @@
   let meteorNextAt = 0, meteorStartAt = 0;
   const LT_WREATH_COLOURS = { Spring: 0xf472b6, Summer: 0xfacc15, Autumn: 0xea580c, Winter: 0x16a34a };
 
+  // A landmark blocks paths from the moment it appears (once)
+  function ltObstacle(g) {
+    const o = g.userData.obstacle;
+    if (!o || g.userData.obstacleAdded || typeof worldObstacles === 'undefined') return;
+    g.userData.obstacleAdded = true;
+    worldObstacles.push(o);
+  }
+
   function ensureBuilt() {
     if (built || typeof scene === 'undefined' || !scene) return;
     if (typeof graphicsLevel === 'string' && graphicsLevel === 'fast') { built = true; return; }
     built = true;
 
-    // 1. Island Lighthouse (Mega-Project #1)
+    // Real sizes (1.6 units a metre), sat on the ground where they stand, outside the town, and solid
+    // to paths (ltObstacle) once they appear.
+    // 1. Island Lighthouse (Mega-Project #1): a 14 m tower on a rock plinth at the water's edge, west of town
     lighthouse = new THREE.Group();
+    const lhX = -50, lhZ = 9.2, lhY = Math.max(0, getIslandGroundHeight(lhX, lhZ));
+    const lhRock = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.2, 5.0, 1.6, 10),
+      new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.95, flatShading: true })
+    );
+    lhRock.position.y = -0.6;
     const lhTower = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.65, 1.05, 7.5, 12),
+      new THREE.CylinderGeometry(2.0, 3.2, 22.4, 16),
       new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 })
     );
-    lhTower.position.y = 3.75;
+    lhTower.position.y = 0.2 + 11.2;
     const lhBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.76, 0.86, 1.8, 12),
+      new THREE.CylinderGeometry(2.35, 2.65, 4.8, 16),
       new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.65 })
     );
-    lhBand.position.y = 5.2;
+    lhBand.position.y = 15.5;
+    const lhGallery = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.7, 2.7, 0.3, 16),
+      new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.5, metalness: 0.5 })
+    );
+    lhGallery.position.y = 22.75;
     const lhLantern = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.55, 0.55, 0.9, 10),
+      new THREE.CylinderGeometry(1.5, 1.5, 2.4, 12),
       new THREE.MeshBasicMaterial({ color: 0xfef08a })
     );
-    lhLantern.position.y = 7.9;
+    lhLantern.position.y = 24.1;
+    const lhCap = new THREE.Mesh(
+      new THREE.ConeGeometry(1.9, 1.6, 12),
+      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 })
+    );
+    lhCap.position.y = 26.1;
     lhBeam = new THREE.Mesh(
-      new THREE.ConeGeometry(2.4, 16, 12, 1, true).rotateZ(-Math.PI / 2),
+      new THREE.ConeGeometry(3.2, 26, 12, 1, true).rotateZ(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
     );
-    lhBeam.position.set(8, 7.9, 0);
-    lighthouse.add(lhTower, lhBand, lhLantern, lhBeam);
-    lighthouse.position.set(-23, 0, 7.2);
+    lhBeam.geometry.translate(-13, 0, 0);   // (its tip at the lantern, so the beam swings round the lantern)
+    lhBeam.position.set(0, 24.1, 0);
+    lighthouse.add(lhRock, lhTower, lhBand, lhGallery, lhLantern, lhCap, lhBeam);
+    lighthouse.position.set(lhX, lhY, lhZ);
+    lighthouse.userData.obstacle = { x: lhX, z: lhZ, r: 4.4 };
     lighthouse.visible = false;
     scene.add(lighthouse);
 
-    // 2. Hilltop Solar Observatory (Mega-Project #2)
+    // 2. Solar Observatory (Mega-Project #2): a 5 m dome on a 3 m drum, on the open ground north-west of town
     observatory = new THREE.Group();
     const obsBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.1, 2.3, 2.4, 14),
+      new THREE.CylinderGeometry(4.0, 4.2, 4.8, 18),
       new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.75 })
     );
-    obsBase.position.y = 1.2;
+    obsBase.position.y = 2.4;
     const obsDome = new THREE.Mesh(
-      new THREE.SphereGeometry(2.15, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.SphereGeometry(4.1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2),
       new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.28 })
     );
-    obsDome.position.y = 2.4;
-    observatory.add(obsBase, obsDome);
-    observatory.position.set(-28, 2.6, -32);
+    obsDome.position.y = 4.8;
+    const obsSlit = new THREE.Mesh(
+      new THREE.BoxGeometry(1.2, 0.1, 4.3),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
+    );
+    obsSlit.position.set(0, 4.8 + 3.0, 1.9);
+    obsSlit.rotation.x = -0.8;
+    const obsDoor = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3.4, 0.12), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 }));
+    obsDoor.position.set(0, 1.7, 4.15);
+    observatory.add(obsBase, obsDome, obsSlit, obsDoor);
+    observatory.position.set(-28, getIslandGroundHeight(-28, -32), -32);
+    observatory.userData.obstacle = { x: -28, z: -32, r: 4.6 };
     observatory.visible = false;
     scene.add(observatory);
 
@@ -95,42 +132,57 @@
       footbridge.add(rail);
     });
     footbridge.add(fbDeck);
-    footbridge.position.set(-8, 0.2, -24);
+    footbridge.position.set(-8, getIslandGroundHeight(-8, -24), -24);
     footbridge.visible = false;
     scene.add(footbridge);
 
-    // 5. Restored Shoreline Boathouse (#6)
+    // 5. Restored Shoreline Boathouse (#6): 4 x 6 m with 3.5 m walls, on piles at the water's edge east of
+    // town (its landward end on the shore, its boat door over the lake)
     boathouse = new THREE.Group();
+    const bhX = 28, bhZ = 11.5, bhY = 0.3;
     const bhBody = new THREE.Mesh(
-      new THREE.BoxGeometry(3.6, 2.4, 4.2),
+      new THREE.BoxGeometry(6.4, 5.6, 9.6),
       new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 })
     );
-    bhBody.position.y = 1.2;
+    bhBody.position.y = 2.8;
     const bhRoof = new THREE.Mesh(
-      new THREE.ConeGeometry(3.0, 1.4, 4).rotateY(Math.PI / 4),
+      new THREE.CylinderGeometry(0.01, 4.4, 2.4, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 1.5),
       new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.7 })
     );
-    bhRoof.position.y = 3.05;
-    boathouse.add(bhBody, bhRoof);
-    boathouse.position.set(18, 0, 8.2);
+    bhRoof.position.y = 5.6 + 1.2;
+    const bhDoor = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.8, 0.1), new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.6 }));
+    bhDoor.position.set(0, 1.9, 4.85);
+    const bhPileMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
+    boathouse.add(bhBody, bhRoof, bhDoor);
+    [[-2.9, -3.5], [2.9, -3.5], [-2.9, 0.5], [2.9, 0.5], [-2.9, 4.5], [2.9, 4.5]].forEach(([px, pz]) => {
+      const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 2.2, 8), bhPileMat);
+      pile.position.set(px, -1.0, pz);
+      boathouse.add(pile);
+    });
+    boathouse.position.set(bhX, bhY, bhZ);
+    boathouse.userData.obstacle = { x: bhX, z: bhZ - 2.4, r: 3.6 };
     boathouse.visible = false;
     scene.add(boathouse);
 
-    // 6. Workshop Hall of Fame Pedestal (#8)
+    // 6. Workshop Hall of Fame Pedestal (#8): a 1 m plinth with the trophy, on the Workshop's front apron
+    // west of the person door (clear of the vehicle and hangar doors)
     hallPedestal = new THREE.Group();
     const pedBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.45, 0.55, 1.1, 12),
+      new THREE.CylinderGeometry(0.45, 0.55, 1.6, 12),
       new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.4 })
     );
-    pedBase.position.y = 0.55;
+    pedBase.position.y = 0.8;
     const pedTrophy = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.32, 0),
       new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.2 })
     );
-    pedTrophy.position.y = 1.45;
+    pedTrophy.position.y = 1.95;
     hallPedestal.add(pedBase, pedTrophy);
     hallPedestal.userData.trophy = pedTrophy;
-    hallPedestal.position.set(14.5, 0, -14.5);
+    const hfS = typeof WORKSHOP_SITE !== 'undefined' ? WORKSHOP_SITE : { x: 53.5, z: -7.1, d: 15 };
+    const hfX = hfS.x - 2.0, hfZ = hfS.z + hfS.d / 2 + 0.9;
+    hallPedestal.position.set(hfX, typeof WORKSHOP_PAD_Y !== 'undefined' ? WORKSHOP_PAD_Y : getIslandGroundHeight(hfX, hfZ), hfZ);
+    hallPedestal.userData.obstacle = { x: hfX, z: hfZ, r: 0.7 };
     hallPedestal.visible = false;
     scene.add(hallPedestal);
 
@@ -255,9 +307,13 @@
     ferryPier.visible = !inLA && completed.includes('ferry_pier');
     footbridge.visible = !inLA && completed.includes('foothill_bridge');
     boathouse.visible = !inLA && completed.includes('boathouse_restore');
+    if (completed.includes('lighthouse')) ltObstacle(lighthouse);
+    if (completed.includes('observatory')) ltObstacle(observatory);
+    if (completed.includes('boathouse_restore')) ltObstacle(boathouse);
 
     if (hallPedestal) {
       hallPedestal.visible = !inLA && Boolean(lt && (lt.masterworks > 0 || (typeof state !== 'undefined' && state.workshopDone > 0)));
+      if (hallPedestal.visible) ltObstacle(hallPedestal);
       if (hallPedestal.visible && hallPedestal.userData.trophy) hallPedestal.userData.trophy.rotation.y = now * 0.0012;
     }
 

@@ -1,15 +1,17 @@
 // Kelo-bot-1 — js/nextgen-world.js
 // Realism-grade 3D visuals & animations for #1-#42:
-// Water shimmer, golden-hour shafts, rain ripples, cloud shadows, shoreline bonfire,
-// RC drone, coastal owl, workshop sorting arm & solar panels, beehives, orchard,
-// quarry cavern arch, outer islet, butterflies/birds, snowman/sandcastle, and LA props.
+// Water shimmer, golden-hour shafts, rain ripples, cloud shadows, RC drone, coastal owl,
+// solar panels on the Workshop roof, beehives by the farm's orchard, the quarry's old adit,
+// outer islet, butterflies/birds, snowman/sandcastle on the beach, and LA props.
+// (His campfire is js/pastimes.js, the orchard is the farm's own (js/farm2view.js) and the garage
+// lift is the Workshop's, so none of them are drawn again here.)
 
 (function initKeloNextGenWorld() {
   if (typeof window === 'undefined' || typeof keloEveryFrame !== 'function') return;
 
   let built = false;
-  let cloudShadow = null, bonfire = null, fireGlow = null, rcDrone = null, owl = null;
-  let solarArray = null, sortArm = null, hives = null, orchard = null, cavernArch = null;
+  let cloudShadow = null, rcDrone = null, owl = null;
+  let solarArray = null, hives = null, hivesPlaced = false, cavernArch = null, cavernAt = -1;
   let isletBuoy = null, butterflies = null, butterflyData = [], birds = null;
   let snowman = null, sandcastle = null, rainRipple = null, laConvertible = null, laRedCarpet = null;
 
@@ -25,24 +27,6 @@
     );
     cloudShadow.position.set(0, 0.06, -12);
     scene.add(cloudShadow);
-
-    // 2. Shoreline Bonfire (#5)
-    bonfire = new THREE.Group();
-    const logMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.92 });
-    for (let i = 0; i < 3; i++) {
-      const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.9, 6).rotateZ(Math.PI / 2), logMat);
-      lg.rotation.y = (i * Math.PI) / 3;
-      lg.position.y = 0.08;
-      bonfire.add(lg);
-    }
-    fireGlow = new THREE.Mesh(
-      new THREE.ConeGeometry(0.24, 0.55, 7),
-      new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85 })
-    );
-    fireGlow.position.y = 0.34;
-    bonfire.add(fireGlow);
-    bonfire.position.set(-4.5, 0.05, 6.2);
-    scene.add(bonfire);
 
     // 3. Flying 3D RC Drone (#11)
     rcDrone = new THREE.Group();
@@ -69,58 +53,38 @@
     owl.visible = false;
     scene.add(owl);
 
-    // 5. Workshop Solar Array (#25) & Sorting Arm (#23)
-    solarArray = new THREE.Group();
-    const solMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.75, roughness: 0.18 });
-    for (let i = 0; i < 3; i++) {
-      const pan = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 1.4), solMat);
-      pan.position.set(i * 2.8, 0, 0);
-      pan.rotation.x = 0.25;
-      solarArray.add(pan);
-    }
-    solarArray.position.set(16, 6.2, -16);
-    scene.add(solarArray);
-
-    sortArm = new THREE.Group();
-    const armCol = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.2, 8), new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6, roughness: 0.35 }));
-    armCol.position.y = 0.6;
-    const armBoom = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.12), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.3 }));
-    armBoom.position.set(0.5, 1.15, 0);
-    sortArm.add(armCol, armBoom);
-    sortArm.position.set(15.5, 0, -13);
-    scene.add(sortArm);
-
-    // 6. Beehives (#30) & Okanagan Orchard Trees (#31)
+    // 5. Workshop Solar Array (#25): built onto the Workshop's roof once the Workshop is there (buildSolarRoof)
+    // 6. Beehives (#30): two Langstroth hives on a stand (about 0.5 x 0.4 m, 0.9 m tall), set by the
+    // farm's orchard once he has planted it (placeHives)
     hives = new THREE.Group();
     const hiveMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.85 });
-    [0, 1.2].forEach(dx => {
-      const hb = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.68, 0.55), hiveMat);
-      hb.position.set(dx, 0.34, 0);
-      hives.add(hb);
+    const hiveLid = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5, metalness: 0.4 });
+    const standMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 0.9), standMat);
+    stand.position.y = 0.48;
+    hives.add(stand);
+    [-0.6, 0.6].forEach(dx => {
+      [-1, 1].forEach(sz => { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.45, 0.08), standMat); leg.position.set(dx + sz * 0.5, 0.22, 0); hives.add(leg); });
+      const hb = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.0, 0.65), hiveMat);
+      hb.position.set(dx, 1.02, 0);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.75), hiveLid);
+      lid.position.set(dx, 1.56, 0);
+      hives.add(hb, lid);
     });
-    hives.position.set(-18, 0, -1.5);
+    hives.visible = false;
     scene.add(hives);
 
-    orchard = new THREE.Group();
-    const trMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.8 });
-    for (let i = 0; i < 3; i++) {
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 1.5, 7), trMat);
-      tr.position.set(i * 3.4, 0.75, 0);
-      const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), leafMat);
-      cr.position.set(i * 3.4, 1.85, 0);
-      orchard.add(tr, cr);
-    }
-    orchard.position.set(-22, 0, -7.5);
-    scene.add(orchard);
-
-    // 7. Quarry Cavern Arch (#32) & Outer Islet Buoy (#33)
-    cavernArch = new THREE.Mesh(
-      new THREE.TorusGeometry(2.6, 0.75, 7, 12, Math.PI),
-      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.92 })
-    );
-    cavernArch.position.set(-184, 0.2, -198);
+    // 7. Quarry Cavern (#32): an old adit in the back face of the pit, about 2.3 m high, which only
+    // shows once he has cut the benches (quarry producing); placed by placeCavern
+    cavernArch = new THREE.Group();
+    const archRock = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.6, 7, 14, Math.PI), new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.95, flatShading: true }));
+    const archDark = new THREE.Mesh(new THREE.CircleGeometry(3.4, 14, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x0c0a09 }));
+    archDark.position.z = -0.35;
+    cavernArch.add(archRock, archDark);
+    cavernArch.visible = false;
     scene.add(cavernArch);
+
+    // Outer Islet Buoy (#33)
 
     isletBuoy = new THREE.Mesh(
       new THREE.CylinderGeometry(0.35, 0.45, 0.9, 8),
@@ -158,7 +122,8 @@
     const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), snowMat); s2.position.y = 1.02;
     const s3 = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), snowMat); s3.position.y = 1.44;
     snowman.add(s1, s2, s3);
-    snowman.position.set(-6.5, 0, -4.5);
+    // on the beach south of town (the town itself is left as it is)
+    snowman.position.set(8.5, getIslandGroundHeight(8.5, 8.1), 8.1);
     snowman.visible = false;
     scene.add(snowman);
 
@@ -167,7 +132,7 @@
     const scBase = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 0.9), sandMat); scBase.position.y = 0.18;
     const scTower = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.65, 8), sandMat); scTower.position.y = 0.45;
     sandcastle.add(scBase, scTower);
-    sandcastle.position.set(3.5, 0.05, 6.8);
+    sandcastle.position.set(3.5, getIslandGroundHeight(3.5, 8.3), 8.3);
     sandcastle.visible = false;
     scene.add(sandcastle);
 
@@ -200,21 +165,7 @@
     laConvertible.visible = false;
     scene.add(laConvertible);
 
-    // 11. 3D Garage Hydraulic Lift (#27) & Walk-In LA Beach Loft Interior (#37)
-    const garageLift = new THREE.Group();
-    const liftMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, metalness: 0.5, roughness: 0.4 });
-    [-1.4, 1.4].forEach(lx => {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.6, 0.24), liftMat);
-      post.position.set(lx, 1.3, 0);
-      garageLift.add(post);
-    });
-    const liftBar = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.16, 0.28), liftMat);
-    liftBar.position.y = 2.55;
-    garageLift.add(liftBar);
-    garageLift.position.set(27.5, 0, -4.5);
-    scene.add(garageLift);
-    scene.userData.keloGarageLift = garageLift;
-
+    // 11. Walk-In LA Beach Loft Interior (#37) (#27's garage lift is the Workshop's own, inside it)
     const laLoftRoom = new THREE.Group();
     const loftFloor = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.18, 4.5), new THREE.MeshStandardMaterial({ color: 0xd6b88a, roughness: 0.72 }));
     const loftWall = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.8, 0.18), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 }));
@@ -228,6 +179,50 @@
     laLoftRoom.visible = false;
     scene.add(laLoftRoom);
     scene.userData.keloLaLoftRoom = laLoftRoom;
+  }
+
+  // Real panels (1.7 x 1.0 m) in two rows on the Workshop's south roof slope, lying on the roof and
+  // see-through with the roof (cutawayRoofMeshes), so they never float
+  function buildSolarRoof() {
+    if (solarArray || typeof wsGroup === 'undefined' || !wsGroup || typeof WORKSHOP_SITE === 'undefined' || typeof WS_EAVE === 'undefined') return;
+    const hz = WORKSHOP_SITE.d / 2, pitch = Math.atan2(1.1, hz);
+    solarArray = new THREE.Group();
+    solarArray.position.set(0, WS_EAVE + 0.55 + 0.1, (hz + 0.5) / 2);
+    solarArray.rotation.x = pitch;
+    const solMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.75, roughness: 0.18, transparent: true, opacity: 0.95 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.6, roughness: 0.4, transparent: true, opacity: 0.95 });
+    const panelGeo = new THREE.BoxGeometry(2.72, 0.06, 1.6);
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) {
+      const x = -4.35 + i * 2.9, z = -0.95 + r * 1.75;
+      const pan = new THREE.Mesh(panelGeo, solMat);
+      pan.position.set(x, 0, z);
+      solarArray.add(pan);
+    }
+    [-1.8, 1.8].forEach(z => { const rail = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.06, 0.08), frameMat); rail.position.set(0, -0.05, z * 0.55); solarArray.add(rail); });
+    wsGroup.add(solarArray);
+    if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(solarArray);
+  }
+
+  // The hives stand just east of the farm's orchard, between it and the pasture, once it is planted
+  function placeHives() {
+    const F = typeof state !== 'undefined' && state && state.farm;
+    const O = F && F.mixed && F.mixed.orchard;
+    const planted = O && O.planted ? (O.planted.apple || 0) + (O.planted.cherry || 0) : 0;
+    if (!planted || typeof FARM2_LAYOUT === 'undefined' || typeof farmWorld !== 'function') return false;
+    const L = FARM2_LAYOUT.orchard, p = farmWorld(L.x1 + 2, L.d0 + 6);
+    hives.position.set(p.x, getIslandGroundHeight(p.x, p.z), p.z);
+    if (typeof worldObstacles !== 'undefined') worldObstacles.push({ x: p.x, z: p.z, r: 1.4 });
+    return true;
+  }
+
+  // The adit sits at the foot of the pit's back face (toward the first face he opened), facing the mouth
+  function placeCavern(Q) {
+    if (typeof QUARRY_MOUTH === 'undefined' || typeof quarryReach !== 'function') return;
+    const fx = SITE.quarry.face.x - QUARRY_MOUTH.x, fz = SITE.quarry.face.z - QUARRY_MOUTH.z, fl = Math.hypot(fx, fz);
+    const d = Math.max(0, quarryReach(Q) - 1.6);
+    const x = QUARRY_MOUTH.x + fx / fl * d, z = QUARRY_MOUTH.z + fz / fl * d;
+    cavernArch.position.set(x, getIslandGroundHeight(x, z), z);
+    cavernArch.rotation.y = Math.atan2(-fx, -fz);
   }
 
   keloEveryFrame((now) => {
@@ -250,14 +245,6 @@
       if (cloudShadow.visible) cloudShadow.position.x = Math.sin(t * 0.06) * 32;
     }
 
-    if (bonfire) {
-      bonfire.visible = !inLA;
-      if (fireGlow) {
-        fireGlow.visible = dark > 0.2;
-        if (fireGlow.visible) fireGlow.scale.setScalar(0.9 + Math.sin(t * 9) * 0.15);
-      }
-    }
-
     if (rcDrone) {
       rcDrone.visible = !inLA && !reduced;
       if (rcDrone.visible) {
@@ -267,7 +254,15 @@
     }
 
     if (owl) owl.visible = !inLA && Boolean(ng && ng.secondPet);
-    if (sortArm && !inLA) sortArm.rotation.y = Math.sin(t * 0.9) * 0.65;
+    if (!solarArray) buildSolarRoof();
+    if (hives && !hivesPlaced) hivesPlaced = placeHives();
+    if (hives) hives.visible = hivesPlaced && !inLA;
+    if (cavernArch) {
+      const Q = typeof state !== 'undefined' && state ? state.quarry : null;
+      const producing = Boolean(Q && Q.stage >= 5);
+      if (producing && Q.face !== cavernAt) { placeCavern(Q); cavernAt = Q.face; }
+      cavernArch.visible = producing && !inLA;
+    }
     if (isletBuoy && !inLA) isletBuoy.position.y = 0.1 + Math.sin(t * 1.8) * 0.08;
 
     if (butterflies) {
@@ -303,7 +298,6 @@
     if (laConvertible) laConvertible.visible = Boolean(inLA && ng && ng.convertibleUnlocked);
     const ltApi = globalThis.keloLongTermApi;
     const lt = ltApi ? ltApi.liveLongTerm(window.localStorage) : null;
-    if (scene.userData.keloGarageLift) scene.userData.keloGarageLift.visible = !inLA;
     if (scene.userData.keloLaLoftRoom) scene.userData.keloLaLoftRoom.visible = Boolean(inLA && lt && lt.laLoftUnlocked);
   });
 })();

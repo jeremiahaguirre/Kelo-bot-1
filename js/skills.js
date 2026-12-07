@@ -19,7 +19,7 @@ const USE_VERBS = /\b(fly|flying|drive|driving|ride|riding|sail|row|paddle|take|
 let skillSessionRunning = false;
 
 function skillLevelFor(xp) {
-      return Math.min(10, Math.floor(Math.sqrt(Math.max(0, xp) / 6)));
+      return Math.floor(Math.sqrt(Math.max(0, xp) / 6));
     }
 
 function skillOf(key) {

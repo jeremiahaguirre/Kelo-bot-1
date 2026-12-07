@@ -77,4 +77,15 @@ test('polish: milestone, bond, streak freeze, daily surprise, feed & scrapbook',
     assert.equal(bond.surpriseReady, true);
     assert.equal(api.bondLevelForXp(bond.bondXp), 2);
   });
+
+  await t.test('unbounded scaling milestones & bond titles keep growing over years', () => {
+    const unlocked = new Set();
+    const st = { wallet: 120000, workshopDone: 300, cropsHarvested: 600, skills: { a: {}, b: {}, c: {}, d: {} } };
+    const bond = { streak: 400 };
+    const newly = api.evaluateMilestones(st, null, unlocked, bond);
+    assert.ok(newly.some(m => m.id === 'dyn_wallet_100000'));
+    assert.ok(newly.some(m => m.id === 'dyn_craft_250'));
+    assert.ok(newly.some(m => m.id === 'dyn_streak_365'));
+    assert.equal(api.bondTitleForLevel(50), 'Legend of Kelowna');
+  });
 });

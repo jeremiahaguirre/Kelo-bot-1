@@ -695,8 +695,27 @@ function watchFrameRate() {
       fpsWatch.startAt = performance.now() + 6000; // let everything settle first
     }
 
+// One order for every slow-frame step, used by both watchers (the start-up one below and the steady one in
+// js/perf.js): Graphics steps down first (unless the visitor chose a level), then Performance (Auto) goes
+// to Low.
+function keloFrameRateCanStep() {
+      return (!graphicsChosen && graphicsLevel !== 'fast') || (typeof perfCanAutoStep === 'function' && perfCanAutoStep());
+    }
+function keloStepDownForFrameRate() {
+      if (!graphicsChosen && graphicsLevel !== 'fast') {
+        setGraphicsLevel(graphicsLevel === 'high' ? 'balanced' : 'fast', false);
+        if (typeof showToast === 'function') showToast(`🖥️ Graphics set to ${graphics().label} to keep things smooth`);
+        return true;
+      }
+      if (typeof perfCanAutoStep === 'function' && perfCanAutoStep() && perfAutoStepDown()) {
+        if (typeof showToast === 'function') showToast('🖥️ Drawing less of the far valley to keep things smooth');
+        return true;
+      }
+      return false;
+    }
+
 function trackFrameRate(dt) {
-      // The one frame-rate watcher: Graphics steps down first, then Performance (Auto) goes to Low (js/perf.js)
+      // The start-up watcher (js/perf.js keeps watching after it, in the same order)
       const perfCan = typeof perfCanAutoStep === 'function' && perfCanAutoStep();
       if ((graphicsChosen && !perfCan) || !fpsWatch.startAt || performance.now() < fpsWatch.startAt || document.hidden) return;
       fpsWatch.frames++;
@@ -706,12 +725,7 @@ function trackFrameRate(dt) {
       fpsWatch.frames = 0;
       fpsWatch.time = 0;
       fpsWatch.checks++;
-      if (fps < 32 && !graphicsChosen && graphicsLevel !== 'fast') {
-        setGraphicsLevel(graphicsLevel === 'high' ? 'balanced' : 'fast', false);
-        if (typeof showToast === 'function') showToast(`🖥️ Graphics set to ${graphics().label} to keep things smooth`);
-        fpsWatch.startAt = performance.now() + 4000;
-      } else if (fps < 32 && perfCan && perfAutoStepDown()) {
-        if (typeof showToast === 'function') showToast('🖥️ Drawing less of the far valley to keep things smooth');
+      if (fps < 32 && keloStepDownForFrameRate()) {
         fpsWatch.startAt = performance.now() + 4000;
       } else if (fpsWatch.checks >= 3 || fps < 32) {
         fpsWatch.startAt = 0; // it runs fine: stop watching
@@ -1528,7 +1542,7 @@ function updateGrassTufts() {
     const hzQ = new THREE.Mesh(hzGeo, hzMat.clone());
     hzQ.position.set(-190, 5, -205);
     const hzP = new THREE.Mesh(hzGeo, hzMat.clone());
-    hzP.position.set(42, 4, 28);
+    hzP.position.set(SITE.plants.batch.x, 4, SITE.plants.batch.z); // (moved over whichever plant runs, below)
     hazeGroup.add(hzQ, hzP);
     hazeGroup.userData = { q: hzQ, p: hzP };
     scene.add(hazeGroup);
@@ -1612,8 +1626,15 @@ function updateGrassTufts() {
     // Quarry & plant dust haze
     if (hazeGroup) {
       const qBusy = typeof quarryCrushing !== 'undefined' && Boolean(quarryCrushing);
-      const pBusy = typeof plantBusyWith === 'function' && Boolean(plantBusyWith());
+      const pKind = typeof plantBusyWith === 'function' ? plantBusyWith() : null;
+      const pBusy = Boolean(pKind);
       const qm = hazeGroup.userData.q, pm = hazeGroup.userData.p;
+      // over the plant that is running (batch or asphalt, js/plants.js), moved only when that changes
+      if (pBusy && pm.userData.kind !== pKind && typeof plantOrigin === 'function') {
+        const o = plantOrigin(pKind);
+        pm.position.set(o.x, (typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(o.x, o.z) : 0) + 4, o.z);
+        pm.userData.kind = pKind;
+      }
       qm.material.opacity += ((qBusy ? 0.22 : 0) - qm.material.opacity) * 0.05;
       qm.visible = qm.material.opacity > 0.01;
       if (qm.visible) qm.scale.setScalar(1.2 + Math.sin(t * 0.9) * 0.25);

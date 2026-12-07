@@ -255,8 +255,10 @@ function perfAutoStepDown() {
 const perfFpsMonitor = {
   lastNow: 0, warmupUntil: 0, frames: 0, accumMs: 0, lowStreak: 0, lastSwitchAt: 0
 };
+// It steps down in the one order (js/realism.js keloStepDownForFrameRate): Graphics first, then Auto to Low.
 function perfSampleFps(now) {
-      if (!now || document.hidden || !perfCanAutoStep()) {
+      const canStep = typeof keloFrameRateCanStep === 'function' ? keloFrameRateCanStep() : perfCanAutoStep();
+      if (!now || document.hidden || !canStep) {
         perfFpsMonitor.lastNow = now || 0;
         perfFpsMonitor.frames = 0;
         perfFpsMonitor.accumMs = 0;
@@ -278,9 +280,8 @@ function perfSampleFps(now) {
         if (perfFpsMonitor.lowStreak >= 3) {
           perfFpsMonitor.lowStreak = 0;
           perfFpsMonitor.lastSwitchAt = now;
-          if (perfAutoStepDown() && typeof showToast === 'function') {
-            showToast('🖥️ Performance set to Low to keep frame rate smooth');
-          }
+          if (typeof keloStepDownForFrameRate === 'function') keloStepDownForFrameRate();
+          else if (perfAutoStepDown() && typeof showToast === 'function') showToast('🖥️ Performance set to Low to keep frame rate smooth');
         }
       } else if (fps >= 32) {
         perfFpsMonitor.lowStreak = 0;

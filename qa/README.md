@@ -13,5 +13,5 @@ Run with qa/probe.js (Playwright, swiftshader), against integrate/std at 84739e9
 - oldsave.js: an origin/main save loaded on integrate/std (diary and wallet kept, no page errors).
 - Console 404s in the logs: probe.js answers every non-local URL with 404, because the sandbox has no internet.
   - The 404 at load is fonts.googleapis.com (Inter, Newsreader and JetBrains Mono): seen with the URL logged.
-  - The second 404 in q12 (around 108 s, after a NetNode lookup) did not recur in a 150 s rerun. It is an
-    external request, not a missing game asset: no local file returned 404 in that rerun.
+  - The second 404 in q12 (around 108 s, after a NetNode lookup) did not recur in a 150 s rerun, so its URL
+    is not known (unverified). No local file returned 404 in the rerun.

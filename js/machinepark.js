@@ -147,7 +147,7 @@ function invalidateParkBody(id) {
 function parkPoseKey(m) {
       const u = m && m.userData;
       if (!u) return '';
-      return ['bed', 'boom', 'stick', 'bucket', 'house', 'mast', 'carriage'].map(k => {
+      return ['bed', 'boom', 'stick', 'bucket', 'house', 'mast', 'carriage', 'lift'].map(k => {
         const p = u[k];
         if (!p || !p.isObject3D) return '';
         return k === 'carriage' ? p.position.y.toFixed(1) : k === 'house' ? p.rotation.y.toFixed(1) : p.rotation.z.toFixed(1);

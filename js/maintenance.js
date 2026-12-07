@@ -738,9 +738,11 @@ function maintTowFrame() {
       if (!T || !T.following) return;
       const tm = vehicleMeshes[T.tow.id], vm = vehicleMeshes[T.v.id];
       if (!tm || !vm) return;
-      // the tow machine's rear hitch: its middle, back half its length
-      const tb = parkBody(T.tow, tm), a = tm.rotation.y, fx = Math.cos(a), fz = -Math.sin(a);
-      const hx = tm.position.x + fx * (tb.cx - tb.len / 2), hz = tm.position.z + fz * (tb.cx - tb.len / 2);
+      // the tow machine's rear hitch: its middle, back half its length, as measured when it was hooked up (its
+      // body is measured again once he is in the cab, with the wheel-lift out: the hitch must not move with it)
+      const a = tm.rotation.y, fx = Math.cos(a), fz = -Math.sin(a);
+      const back = Number.isFinite(T.hitchOff) ? T.hitchOff : (() => { const tb = parkBody(T.tow, tm); return tb.cx - tb.len / 2; })();
+      const hx = tm.position.x + fx * back, hz = tm.position.z + fz * back;
       if (T.lift) { maintLiftFrame(T, vm, hx - fx * MAINT_LIFT_GAP, hz - fz * MAINT_LIFT_GAP); return; }
       const last = T.trail[T.trail.length - 1];
       if (!last || Math.hypot(hx - last.x, hz - last.z) > 0.15) T.trail.push({ x: hx, z: hz, s: (last ? last.s + Math.hypot(hx - last.x, hz - last.z) : 0) });
@@ -823,7 +825,8 @@ async function maintTowIn(v, service) {
       // 2. hook up: the chain from the tow machine's hitch to the broken one's tow point, then the safety chain
       const hitch = { x: tow.x - Math.cos(tow.rotY || 0) * (tb.len / 2 - tb.cx + 0.6), z: tow.z + Math.sin(tow.rotY || 0) * (tb.len / 2 - tb.cx + 0.6) };
       const eye = { x: v.x + fx * (vb.cx + vb.len / 2 + 0.6), z: v.z + fz * (vb.cx + vb.len / 2 + 0.6) };
-      if (lift) return maintLiftTow(v, tow, to, hitch, eye);
+      const hitchOff = tb.cx - tb.len / 2;
+      if (lift) return maintLiftTow(v, tow, to, hitch, eye, hitchOff);
       const chainProp = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.05, 6, 12), new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.5, metalness: 0.8 }));
       chainProp.name = 'tow chain'; chainProp.scale.set(1.001, 1.001, 1.001);
       if (typeof setCarriedObject === 'function') setCarriedObject(chainProp);
@@ -837,7 +840,7 @@ async function maintTowIn(v, service) {
       if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { placed: true });
       const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 6), new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.5, metalness: 0.8 }));
       chain.name = 'tow chain'; scene.add(chain);
-      maintTow = { tow, v, trail: [], chain, following: true };
+      maintTow = { tow, v, trail: [], chain, following: true, hitchOff };
       maintNote('hooked', { id: v.id, tow: tow.id });
       try {
         // 3. to the shop: the tow machine stops so the towed one ends at the shop spot
@@ -886,7 +889,7 @@ function maintLiftArm(tow, to, ms) {
     }
 // A wheeled machine on the tow truck's wheel-lift: lower the arm, cradles under its front tyres and strapped,
 // lift the front wheels clear, tow it in close behind, then down again, unstrapped and the arm stowed
-async function maintLiftTow(v, tow, to, controls, front) {
+async function maintLiftTow(v, tow, to, controls, front, hitchOff) {
       const plain = n => plainItem(n.name).toLowerCase(), wait = ms => new Promise(r => setTimeout(r, ms));
       const vm = vehicleMeshes[v.id];
       state.moodTitle = `Lifting the ${plain(v)} on the wheel-lift`;
@@ -898,7 +901,7 @@ async function maintLiftTow(v, tow, to, controls, front) {
       await wait(2200);
       state.targetPos = { ...controls }; await waitForArrival(30000);
       state.speechBubble = 'Lifting: front wheels coming up clear of the ground.';
-      maintTow = { tow, v, trail: [], chain: null, following: true, lift: true };
+      maintTow = { tow, v, trail: [], chain: null, following: true, lift: true, hitchOff };
       await maintLiftArm(tow, 'up', 1800);
       if (vm) { vm.rotation.z = MAINT_LIFT_PITCH; vm.position.y += MAINT_LIFT_RISE; }   // (nose up as the arm lifts; the frame keeps it there)
       maintNote('lifted', { id: v.id, tow: tow.id });

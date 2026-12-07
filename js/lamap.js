@@ -464,7 +464,9 @@ function laBuildStation(W) {
       g.add(trackSign);
       // The transit hall: a glass-fronted hall west of the side platform, its floor level with it
       const hx0 = S(P.hall[0], 0).x, hx1 = side.x0, hz0 = S(0, P.hall[2]).z, hz1 = S(0, P.hall[3]).z;
-      const hw = hx1 - hx0, hd = hz1 - hz0, hcx = (hx0 + hx1) / 2, hcz = (hz0 + hz1) / 2, HH = 7.5;
+      // (7.75 m high: the footbridge (js/labridge.js) comes in on a mezzanine 5.6 m up, at sheet y 1015)
+      const hw = hx1 - hx0, hd = hz1 - hz0, hcx = (hx0 + hx1) / 2, hcz = (hz0 + hz1) / 2, HH = 12.4;
+      const bz0 = S(0, 1015).z - 2.7, bz1 = S(0, 1015).z + 2.7, by0 = 9.0 - 0.7, by1 = 9.0 + 3.6;
       laBox(g, hw, PY + 0.3, hd, M.concrete, hcx, (PY - 0.3) / 2, hcz);
       laBox(F, hw, 0.1, hd, M.proxy, hcx, PY - 0.05, hcz, { shadow: false });
       laBox(g, hw + 1, 0.5, hd + 1, M.canopy, hcx, PY + HH, hcz);
@@ -477,8 +479,12 @@ function laBuildStation(W) {
       [hx0, hx1].forEach((x, k) => {
         const segs = [[hz0, hcz - doorW / 2], [hcz + doorW / 2, hz1]];
         segs.forEach(([a, b]) => {
-          laBox(g, 0.2, HH, b - a, M.glass, x, PY + HH / 2, (a + b) / 2, { shadow: false });
-          for (let z = a; z <= b + 0.01; z += 2.2) laBox(g, 0.28, HH, 0.16, M.steel, x, PY + HH / 2, Math.min(b, z));
+          // (the west wall stays open where the footbridge comes in)
+          const gap = k === 0 && bz0 < b && bz1 > a ? [Math.max(a, bz0), Math.min(b, bz1)] : null;
+          const pane = (z0, z1, y0, y1) => { if (z1 - z0 > 0.05 && y1 - y0 > 0.05) laBox(g, 0.2, y1 - y0, z1 - z0, M.glass, x, (y0 + y1) / 2, (z0 + z1) / 2, { shadow: false }); };
+          if (gap) { pane(a, gap[0], PY, PY + HH); pane(gap[1], b, PY, PY + HH); pane(gap[0], gap[1], PY, by0); pane(gap[0], gap[1], by1, PY + HH); }
+          else pane(a, b, PY, PY + HH);
+          for (let z = a; z <= b + 0.01; z += 2.2) if (!gap || z < gap[0] - 0.1 || z > gap[1] + 0.1) laBox(g, 0.28, HH, 0.16, M.steel, x, PY + HH / 2, Math.min(b, z));
         });
         laBox(g, 0.3, HH - 3.6, doorW, M.steel, x, PY + 3.6 + (HH - 3.6) / 2, hcz);
       });

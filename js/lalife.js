@@ -47,6 +47,18 @@ async function laWalkLocal(pts, speed) {
 async function laGoTo(id, W = laWorld, opts = null) {
       if (!W || !W.places || !W.places[id]) return false;
       const here = laHere();
+      // to the station from the downtown side of Station Street: mostly over the footbridge, into the hall
+      // (js/labridge.js), not across the street
+      const SB = W.stationBridge;
+      if (id === 'station' && SB && here.x < SB.plan.sx - LA_ROAD_HALF && Math.random() < 0.7 && W.places.stationBridge) {
+        if (!await laGoTo('stationBridge', W, { walkOnly: true })) return false;
+        state.moodTitle = 'Taking the footbridge to the station';
+        await laWalkLocal(SB.up, 1.4);
+        laLifeNow.at = 'station';
+        laTrip.inHall = true;
+        return true;
+      }
+      if (id === 'station') laTrip.inHall = false;
       const cached = laLifeNow.at && W.places[laLifeNow.at];
       const nearCached = cached && Math.hypot(cached.door.x - here.x, cached.door.z - here.z) < 6;
       const from = nearCached ? cached.node : laNavNearest(W, here.x, here.z);

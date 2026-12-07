@@ -20,6 +20,7 @@ const ensureLaLoaded = (() => {
     './js/ladowntown.js',
     './js/lacrowd.js',
     './js/latraffic.js',
+    './js/labridge.js',
     './js/laclip.js'
   ];
 

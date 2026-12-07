@@ -75,6 +75,7 @@ export const LA_BUNDLE_FILES = [
   'js/ladowntown.js',
   'js/lacrowd.js',
   'js/latraffic.js',
+  'js/labridge.js',
   'js/laclip.js'
 ];
 

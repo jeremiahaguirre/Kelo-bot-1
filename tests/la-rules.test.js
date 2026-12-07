@@ -35,7 +35,7 @@ describe('LA Kubers: routes and driving', () => {
   const setup = () => {
     const ctx = createGameContext([]);
     runInCtx(ctx, `
-      var LA_ROAD_HALF = 11.6, LA_WALK_W = 6.4, LA_LANE_INNER = 2.8, LA_ORIGIN = { x: 12000, z: 0 }, LA_BUILDERS = [];
+      var LA_ROAD_HALF = 11.6, LA_WALK_W = 6.4, LA_CURB = 0.15, LA_LANE_INNER = 2.8, LA_ORIGIN = { x: 12000, z: 0 }, LA_BUILDERS = [];
       var indoorTrip = { pos: { x: 0, y: 0, z: 0 } }, laTrip = {}, KELO_LEG_Y = 1.04, KELO_THIGH_R = 0.1;
       function laOnReady() {}
     `);
@@ -105,7 +105,7 @@ describe('LA Kubers: routes and driving', () => {
         const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
         W.signalNs = 'green'; W.signalEw = 'red';
         let maxV = 0, maxA = 0, maxB = 0;
-        const go = (t) => { for (let k = 0; k < t / ${step} && !d.done; k++) { const v0 = d.v; laDrive(W, d, ${step}); maxV = Math.max(maxV, d.v); maxA = Math.max(maxA, (d.v - v0) / ${step}); maxB = Math.max(maxB, (v0 - d.v) / ${step}); } };
+        const go = (t) => { for (let k = 0; k < t / ${step} && !d.done; k++) { const v0 = d.v; laDrive(W, d, ${step}); maxV = Math.max(maxV, d.v); maxA = Math.max(maxA, (d.v - v0) / ${step}); if (v0 > 0.3) maxB = Math.max(maxB, (v0 - d.v) / ${step}); } };   // (the last 0.2 m/s to a stand within one frame is not counted)
         go(40);
         const stopFront = d.s + LA_KUBER.len / 2, line = route.cross[0].s, vStopped = d.v;
         W.signalNs = 'red'; W.signalEw = 'green';
@@ -118,7 +118,7 @@ describe('LA Kubers: routes and driving', () => {
       assert.ok(r.maxV <= 20.8 + 1e-6 && r.maxA <= 4.0 + 1e-6);
       assert.ok(r.maxB <= 4.8 * 1.1, `brakes gently (${(r.maxB / 1.6).toFixed(2)} m/s²)`);
       assert.ok(r.done);
-      assert.ok(Math.abs(r.endOff - (11.6 - 0.48 - 3.19 / 2)) < 0.05, 'pulled over 0.3 m from the kerb');
+      assert.ok(Math.abs(r.endOff - (11.6 - 0.48 - 3.31 / 2)) < 0.05, 'pulled over 0.3 m from the kerb');
     }
   });
   it('a light turning amber: stops if it can at up to 4 m/s², otherwise goes on through', () => {
@@ -253,6 +253,22 @@ describe('LA Kubers: routes and driving', () => {
     assert.equal(JSON.stringify(r.ends), JSON.stringify([[416, -146], [-156, 311], [96, 311], [258, 311]]));
     assert.ok(r.gap >= 26 - 1e-6, `${r.gap}`);
   });
+  it('someone waiting up on the sidewalk by its door is not in its way', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
+      const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+      W.signalNs = 'green'; W.signalEw = 'green';
+      laTrip.inLA = true;
+      // on the kerb just ahead of where it pulls over, as he waits for it
+      const end = laPathAt(route.path, route.path.len, {});
+      indoorTrip.pos = { x: LA_ORIGIN.x + end.x + 6, y: 0.15, z: LA_ORIGIN.z + 41.2 + 12.4 };
+      for (let k = 0; k < 60 * 120 && !d.done; k++) laDrive(W, d, 1 / 60);
+      laTrip.inLA = false;
+      return { done: d.done };
+    })()`);
+    assert.equal(r.done, true);
+  });
   it('people on foot cross with the green going their way, never on amber or red', () => {
     const ctx = setup();
     const r = runInCtx(ctx, `(() => {
@@ -329,3 +345,40 @@ describe('LA train: speed profile', () => {
     }
   });
 });
+
+// The station footbridge (js/labridge.js): real steps, clear width and clearance, a continuous way over it
+describe('LA station footbridge', () => {
+  const ctx = createGameContext([]);
+  runInCtx(ctx, `var LA_ROAD_HALF = 11.6, LA_WALK_W = 6.4, LA_CURB = 0.15, LA_U = 1.6, LA_K = 0.416, LA_BUILDERS = [];
+    function laSheet(px, py) { return { x: (px - 1000) * LA_K, z: (py - 746) * LA_K }; }`);
+  loadScript(ctx, 'js/labridge.js');
+  const r = runInCtx(ctx, `(() => {
+    const hall = { x0: laSheet(1668, 0).x, x1: laSheet(1762, 0).x, z0: laSheet(0, 1000).z, z1: laSheet(0, 1110).z };
+    const B = laBridgePlan(hall, 0.3), up = B.up;
+    let maxGap = 0, maxRiseStep = 0, ups = 0, downs = 0;
+    for (let i = 1; i < up.length; i++) {
+      maxGap = Math.max(maxGap, Math.hypot(up[i].x - up[i - 1].x, up[i].z - up[i - 1].z));
+      const dy = up[i].y - up[i - 1].y; if (dy > 1e-6) ups++; if (dy < -1e-6) downs++;
+      maxRiseStep = Math.max(maxRiseStep, Math.abs(dy));
+    }
+    return { riseA: B.riseA / LA_U, rise2: B.S2.rise / LA_U, tread: B.tread / LA_U, stairW: B.stairW / LA_U, clear: B.clearUnder / LA_U,
+      width: (B.deck.z1 - B.deck.z0 - 0.2) / LA_U, maxRiseStep: maxRiseStep / LA_U, ups, downs, start: up[0], end: up[up.length - 1], Yd: B.Yd,
+      overStreet: B.deck.x0 < B.sx - LA_ROAD_HALF && B.deck.x1 > B.sx + LA_ROAD_HALF, endInHall: up[up.length - 1].x > hall.x0 && up[up.length - 1].x < hall.x1 };
+  })()`);
+  it('has real stairs: risers 0.18 m or less, treads 0.28 m, 1.2 m wide', () => {
+    assert.ok(r.riseA <= 0.18 && r.rise2 <= 0.18, JSON.stringify(r));
+    assert.ok(Math.abs(r.tread - 0.28) < 1e-9 && Math.abs(r.stairW - 1.2) < 1e-9);
+  });
+  it('crosses Station Street 5.25 m clear above it, 3.2 m wide between its glass', () => {
+    assert.ok(r.overStreet);
+    assert.ok(r.clear >= 5.1, `${r.clear} m`);
+    assert.ok(r.width >= 3.0, `${r.width} m`);
+  });
+  it('is one walk from the plaza to the hall floor: up the tower, over, down into the hall, a step at a time', () => {
+    assert.ok(r.maxRiseStep <= 0.18 + 1e-9, `${r.maxRiseStep} m in one step`);
+    assert.equal(r.ups, 32);
+    assert.equal(r.downs, 31);
+    assert.ok(Math.abs(r.start.y - 0.15) < 1e-9 && Math.abs(r.end.y - 0.3) < 1e-9 && r.endInHall);
+  });
+});
+

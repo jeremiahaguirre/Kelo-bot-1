@@ -67,7 +67,7 @@ Last updated: 2026-12-07 by Claude (coordinator session).
   - It is sold like the skins, with a free test unlock.
   - The train goes through a tunnel, and that black-screen tunnel load is the only loading screen.
   - A ticket is required in both directions, but it's free.
-  - Money goes into one wallet (`state.wallet`, js/lawallet.js) with a ledger entry for every change. It comes from farm, shop and quarry earnings, the Trade Counter, and the Life & Play side games (source `life`; Jeremiah, 2026-12-07). LA shops sell extras only.
+  - Money goes into one wallet (`state.wallet`, js/lawallet.js) with a ledger entry for every change. It comes from farm, shop and quarry earnings, the Trade Counter, the digital orders board (the fair price only, booked under `farm`, `shop` or `quarry` by what was sold, counted once), and the Life & Play side games (source `life`; Jeremiah, 2026-12-07). LA shops sell extras only.
   - The museum video loads only when Play is pressed.
   - The hill sign reads "Kelo-Hollywood".
   - The whole map must match the sheets on branch `design/map-plan`: `docs/design/la/`, with `la-whole-map-C102-FINAL.jpg` as the master and 13 detail sheets. Scale is "full scale, wide shops".

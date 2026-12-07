@@ -10,7 +10,9 @@
 //   migrated  when an old save was first given a wallet: his past farm earnings were credited once
 //
 // Earning: quarry sales, workshop builds and farm sales (through their own books, watched here), the
-// Trade Counter (tradeCounterSell) and the digital orders board (walletEarn, source 'orders', js/orders.js). Spending: the LA shops (walletSpend). Workshop and farm supplies still
+// Trade Counter (tradeCounterSell) and the digital orders board (js/orders.js: the fair price, booked once under
+// the business it came from: stone and farm goods through their own books, workshop items as 'shop').
+// Spending: the LA shops (walletSpend). Workshop and farm supplies still
 // come only from the owner, never from this balance.
 //
 // The wallet runs whether or not the LA expansion is unlocked (it is only numbers: nothing is drawn and

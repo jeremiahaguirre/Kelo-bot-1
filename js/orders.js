@@ -5,8 +5,11 @@
 // His one-of-a-kind creations (paintings, sculptures, hand-built projects) are never offered here:
 // they leave his world only when a real buyer pays and the owner marks the shop listing Sold.
 // Physical orders are taken out by Kelo himself (the Post Office, or the quarry weighbridge for stone)
-// and fulfilled only once he is there. Payout = fair price + premium, paid into the wallet (walletEarn,
-// source 'orders') and kept out of state.shop, which is the book of the real website's sales.
+// and fulfilled only once he is there. He is paid the fair price (the same price his own shop, farm
+// stand or weighbridge asks), booked once under the business it came from (vorderBook): stone in the
+// quarry's book and farm goods in the farm's, which the wallet's watcher credits (js/lawallet.js), and
+// workshop items and print files straight into the wallet under 'shop' (state.shop stays the book of
+// the real website's sales).
 
 const VORDER_MAX_OPEN = 6;
 const VORDER_MAX_COMPLETED = 25;
@@ -16,13 +19,9 @@ const VORDER_RETIRED_REQS = ['painting', 'sculpture', 'build_project', 'build_as
 // How close (beyond the spot's own arrival radius) he must be to hand an order over
 const VORDER_HANDOVER_M = 3;
 
-const VORDER_CHANNELS = [
-  { id: 'coop', name: 'Okanagan Makers Co-op', tag: 'Digital Co-op' },
-  { id: 'kitchen', name: 'Kelowna Community Kitchen', tag: 'Produce Box' },
-  { id: 'civil', name: 'Lakeshore Aggregate & Civil', tag: 'Bulk Dispatch' },
-  { id: 'guild', name: 'Cascade Studio Guild', tag: 'Custom Commission' },
-  { id: 'web', name: 'Direct Online Order', tag: 'Web Request' }
-];
+// What an order is called on the board and in his diary (orders arrive online; no named buyers)
+const VORDER_KIND_LABEL = { farmgoods: 'online farm order', quarry: 'online stone order', made: 'online workshop order', printed: 'online 3D print order', printfile: 'online print file order' };
+function vorderLabel(order) { return VORDER_KIND_LABEL[order && order.kind] || 'online order'; }
 
 function vorderWorldHours() {
   if (typeof worldNow === 'function') {
@@ -47,7 +46,7 @@ function vorderMoney(n) {
 }
 
 function vorderDefaultState() {
-  return { v: 2, open: [], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
+  return { v: 3, open: [], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
 }
 
 function vorderEnsureState() {
@@ -66,6 +65,7 @@ function vorderEnsureState() {
     && !o.reqs.some(r => r && VORDER_RETIRED_REQS.includes(r.type))).slice(0, VORDER_MAX_OPEN);
   V.completed = V.completed.filter(c => c && typeof c === 'object' && c.id).slice(0, VORDER_MAX_COMPLETED);
   if (V.v < 2) vorderMigrateShopBook(V);
+  if (V.v < 3) vorderMigrateFairPrice(V);
   return V;
 }
 
@@ -82,6 +82,18 @@ function vorderMigrateShopBook(V) {
     }
   }
   V.v = 2;
+}
+
+// v2 orders carried a made-up premium (18-30 % over the fair price) and an invented buyer: open ones now
+// pay their fair price, and the buyer names are dropped (completed ones keep what was really paid)
+function vorderMigrateFairPrice(V) {
+  V.open.forEach(o => {
+    if (Number.isFinite(Number(o.fairPrice)) && Number(o.fairPrice) > 0) o.payout = vorderFair(o.fairPrice);
+    delete o.premiumPct;
+    delete o.channel;
+  });
+  V.completed.forEach(c => { delete c.channel; });
+  V.v = 3;
 }
 
 // Stone he can let go: everything above the reserve the quarry keeps on each pile
@@ -151,10 +163,9 @@ function vorderHasOpenRef(ref) {
   return V.open.some(o => o.ref === ref || o.reqs.some(r => r.ref === ref));
 }
 
-function vorderApplyPremium(fairPrice, pct) {
-  const raw = (Number(fairPrice) || 10) * (1 + pct / 100);
-  if (raw >= 40) return Math.round(raw / 5) * 5;
-  return Math.round(raw * 2) / 2;
+// The fair price, to the cent: what his own shop, farm stand or weighbridge would ask
+function vorderFair(fairPrice) {
+  return Math.round((Number(fairPrice) || 0) * 100) / 100;
 }
 
 function vorderBuildCandidates() {
@@ -172,17 +183,14 @@ function vorderBuildCandidates() {
         const qtyA = Math.max(1, Math.min(FARM2_CASE[a] || 4, Math.floor(farm2StoreUnits(a))));
         const qtyB = Math.max(1, Math.min(FARM2_CASE[b] || 4, Math.floor(farm2StoreUnits(b))));
         const fair = (FARM_RETAIL[a].price * qtyA) + (FARM_RETAIL[b].price * qtyB);
-        const pct = 22;
         out.push({
           kind: 'farmgoods',
           ref: `vorder-farmbox-${a}-${b}`,
           title: `Farm produce box (${a} & ${b})`,
-          channel: VORDER_CHANNELS[1].name,
           emoji: '🧺',
           note: `Digital produce box request: ${qtyA}× ${a} and ${qtyB}× ${b}, packed fresh from the farm.`,
           fairPrice: Math.round(fair * 100) / 100,
-          premiumPct: pct,
-          payout: vorderApplyPremium(fair, pct),
+          payout: vorderFair(fair),
           durationHours: 18,
           reqs: [
             { type: 'farm_produce', key: a, label: FARM_RETAIL[a].label, need: qtyA, unit: '×' },
@@ -193,17 +201,14 @@ function vorderBuildCandidates() {
         const k = stocked[0];
         const qty = Math.max(1, Math.min(FARM2_CASE[k] || 4, Math.floor(farm2StoreUnits(k))));
         const fair = FARM_RETAIL[k].price * qty;
-        const pct = 20;
         out.push({
           kind: 'farmgoods',
           ref: `vorder-farm-${k}`,
           title: `Farm order: ${qty}× ${k}`,
-          channel: VORDER_CHANNELS[1].name,
           emoji: (typeof FARM_EMOJI !== 'undefined' && FARM_EMOJI[k]) || '🌾',
           note: `Remote farm box order for ${FARM_RETAIL[k].label.toLowerCase()}.`,
           fairPrice: Math.round(fair * 100) / 100,
-          premiumPct: pct,
-          payout: vorderApplyPremium(fair, pct),
+          payout: vorderFair(fair),
           durationHours: 18,
           reqs: [{ type: 'farm_produce', key: k, label: FARM_RETAIL[k].label, need: qty, unit: '×' }]
         });
@@ -212,17 +217,14 @@ function vorderBuildCandidates() {
     if ((F.flour || 0) >= 10 && FARM_RETAIL.flour) {
       const bags = Math.min(3, Math.floor(F.flour / 10));
       const fair = FARM_RETAIL.flour.price * bags;
-      const pct = 20;
       out.push({
         kind: 'farmgoods',
         ref: 'vorder-farm-flour',
         title: `${bags}× 10 kg stone-ground flour`,
-        channel: VORDER_CHANNELS[1].name,
         emoji: '🫓',
         note: 'Digital bakery order for whole-wheat stone-ground flour.',
         fairPrice: fair,
-        premiumPct: pct,
-        payout: vorderApplyPremium(fair, pct),
+        payout: vorderFair(fair),
         durationHours: 20,
         reqs: [{ type: 'farm_flour', label: FARM_RETAIL.flour.label, need: bags, unit: 'bags' }]
       });
@@ -240,17 +242,14 @@ function vorderBuildCandidates() {
       const t = stock >= 5 ? Math.min(18, Math.max(5, Math.floor(stock * 0.4))) : 8;
       const unitP = prices[mat] || 18;
       const fair = Math.round(t * unitP * 100) / 100;
-      const pct = 18;
       out.push({
         kind: 'quarry',
         ref: `vorder-quarry-${mat}`,
         title: `${t} t ${labels[mat] || mat}`,
-        channel: VORDER_CHANNELS[2].name,
         emoji: '🪨',
         note: `Remote civil dispatch for ${t} tonnes of ${labels[mat] || mat}.`,
         fairPrice: fair,
-        premiumPct: pct,
-        payout: vorderApplyPremium(fair, pct),
+        payout: vorderFair(fair),
         durationHours: 24,
         reqs: [{ type: 'quarry', material: mat, label: labels[mat] || mat, need: t, unit: 't' }]
       });
@@ -263,18 +262,15 @@ function vorderBuildCandidates() {
   if (typeof SHOP_KINDS !== 'undefined' && SHOP_KINDS.made) {
     SHOP_KINDS.made.candidates().forEach(c => {
       const fair = SHOP_KINDS.made.price(c);
-      const pct = 25;
       const isPrint = c.belonging && c.belonging.category === 'printed';
       out.push({
         kind: isPrint ? 'printed' : 'made',
         ref: `vorder-made-${c.ref}`,
         title: `${isPrint ? '3D print' : 'Workshop'} order: ${c.name}`,
-        channel: VORDER_CHANNELS[0].name,
         emoji: c.emoji || (isPrint ? '🖨️' : '⚙️'),
         note: `Digital order for ${c.name.toLowerCase()}.`,
         fairPrice: fair,
-        premiumPct: pct,
-        payout: vorderApplyPremium(fair, pct),
+        payout: vorderFair(fair),
         durationHours: 20,
         reqs: [{ type: 'belonging', name: c.name, category: c.belonging ? c.belonging.category : 'made', label: c.name, need: 1, unit: '×' }]
       });
@@ -285,17 +281,14 @@ function vorderBuildCandidates() {
   if (typeof SHOP_KINDS !== 'undefined' && SHOP_KINDS.printfile) {
     SHOP_KINDS.printfile.candidates().slice(0, 3).forEach(c => {
       const fair = SHOP_KINDS.printfile.price(c);
-      const pct = 30;
       out.push({
         kind: 'printfile',
         ref: `vorder-stl-${c.ref}`,
         title: `Digital STL: ${c.name.replace(/\s*\(3D print file\)$/i, '')}`,
-        channel: VORDER_CHANNELS[4].name,
         emoji: '📐',
         note: `Instant digital STL request for ${c.name.toLowerCase()}.`,
         fairPrice: fair,
-        premiumPct: pct,
-        payout: vorderApplyPremium(fair, pct),
+        payout: vorderFair(fair),
         durationHours: 14,
         reqs: [{ type: 'printfile', ref: c.ref, label: c.name, need: 1, unit: 'STL' }]
       });
@@ -311,17 +304,14 @@ function vorderBuildCandidates() {
       const m = queueable[Math.floor(Math.random() * queueable.length)];
       const prod = m.products[Math.floor(Math.random() * m.products.length)];
       const fair = m.kind === 'additive' ? 14 : 34;
-      const pct = 25;
       out.push({
         kind: m.kind === 'additive' ? 'printed' : 'made',
         ref: `vorder-wk-${m.key}-${prod}`,
         title: `Custom ${m.kind === 'additive' ? '3D print' : 'workshop'} build: ${prod}`,
-        channel: VORDER_CHANNELS[0].name,
         emoji: m.emoji || '🛠️',
         note: `Digital request to fabricate a ${prod.toLowerCase()} in the Workshop.`,
         fairPrice: fair,
-        premiumPct: pct,
-        payout: vorderApplyPremium(fair, pct),
+        payout: vorderFair(fair),
         durationHours: 24,
         workshopMachine: m.key,
         reqs: [{ type: 'belonging', name: prod, category: m.kind === 'additive' ? 'printed' : 'made', label: prod, need: 1, unit: '×' }]
@@ -355,7 +345,6 @@ function vorderGenerateBatch(maxToAdd = 2) {
       kind: c.kind,
       ref: c.ref,
       title: String(c.title).slice(0, 80),
-      channel: c.channel,
       emoji: c.emoji || '📦',
       note: String(c.note || '').slice(0, 220),
       status: 'open',
@@ -363,7 +352,6 @@ function vorderGenerateBatch(maxToAdd = 2) {
       expiresAtHour: nowH + (c.durationHours || 20),
       createdAt: Date.now(),
       fairPrice: c.fairPrice,
-      premiumPct: c.premiumPct,
       payout: c.payout,
       workshopMachine: c.workshopMachine || null,
       queuedWorkshop: false,
@@ -440,6 +428,35 @@ function vorderConsumeReq(req) {
   // count is left to the owner, who records real sales)
 }
 
+// One payout, counted once in the wallet:
+// - stone: the quarry's book (earnings; the tonnes are already in sold), which walletWatch credits
+// - farm goods: the farm's book (earnings and a sold row), which walletWatch credits
+// - workshop items and print files: straight into the wallet under 'shop' (state.shop is only the
+//   book of the real website's sales, so it is left alone)
+function vorderBook(order) {
+  const amount = vorderFair(order.payout);
+  if (!(amount > 0)) return;
+  const what = `Online order: ${order.title}`;
+  if (order.kind === 'quarry' && typeof quarryState === 'function') {
+    const Q = quarryState();
+    Q.earnings = Math.round(((Number(Q.earnings) || 0) + amount) * 100) / 100;
+    if (typeof walletWatch === 'function') walletWatch();
+  } else if (order.kind === 'farmgoods' && typeof farmState === 'function') {
+    if (typeof farm2Earn === 'function' && state.farm && state.farm.mixed) farm2Earn(amount, what);
+    else {
+      const F = farmState();
+      F.earnings = Math.round(((Number(F.earnings) || 0) + amount) * 100) / 100;
+      if (Array.isArray(F.sold)) {
+        F.sold.unshift({ what: what.slice(0, 80), price: amount, day: typeof farmDayNow === 'function' ? Math.floor(farmDayNow()) : 0 });
+        if (F.sold.length > 40) F.sold.length = 40;
+      }
+    }
+    if (typeof walletWatch === 'function') walletWatch();
+  } else if (typeof walletEarn === 'function') {
+    walletEarn(amount, 'shop', what);
+  }
+}
+
 function vorderFulfilOrder(id) {
   const V = vorderEnsureState();
   const idx = V.open.findIndex(o => o.id === id);
@@ -471,22 +488,21 @@ function vorderFulfilOrder(id) {
       id: order.id,
       kind: order.kind,
       title: order.title,
-      channel: order.channel,
       payout: order.payout,
       completedAt: Date.now()
     });
     if (V.completed.length > VORDER_MAX_COMPLETED) V.completed.length = VORDER_MAX_COMPLETED;
     V.earned = Math.round(((V.earned || 0) + order.payout) * 100) / 100;
 
-    // Paid straight into the wallet with its own ledger entry; state.shop stays the book of real website sales
-    if (typeof walletEarn === 'function') walletEarn(order.payout, 'orders', `Digital order: ${order.title} (${order.channel})`);
+    // Booked once, under the business it came from (vorderBook)
+    vorderBook(order);
 
     // Activity, mood, chat & diary logging
     state.happiness = Math.min(100, (state.happiness || 70) + 10);
     state.wonderLevel = Math.min(100, (state.wonderLevel || 70) + 4);
     state.moodEmoji = '📦';
     state.moodTitle = `Fulfilled: ${order.title}`.slice(0, 80);
-    state.speechBubble = `Fulfilled digital order "${order.title}" for ${order.channel} — earned ${vorderMoney(order.payout)}!`;
+    state.speechBubble = `Fulfilled an ${vorderLabel(order)}, "${order.title}", and earned ${vorderMoney(order.payout)}.`;
     if (Array.isArray(state.chatLog)) {
       state.chatLog.push({ sender: 'Kelo-1', text: state.speechBubble, time: 'Just now', isBot: true });
     }
@@ -496,7 +512,7 @@ function vorderFulfilOrder(id) {
         location: typeof currentPlaceLabel === 'function' ? currentPlaceLabel() : 'Okanagan Valley',
         mood: '📦 Fulfilled an order',
         vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-        text: `Dear Diary, I fulfilled a remote digital order (${order.title}) for ${order.channel} and earned ${vorderMoney(order.payout)}.`
+        text: `Dear Diary, I fulfilled an ${vorderLabel(order)} (${order.title}) and earned ${vorderMoney(order.payout)}, the fair price.`
       });
     }
     if (typeof showToast === 'function') showToast(`📦 Fulfilled "${order.title}" (+${vorderMoney(order.payout)})`);
@@ -542,7 +558,7 @@ async function vorderDeliverAndFulfil(id) {
   try {
     state.moodEmoji = '📦';
     state.moodTitle = `Delivering: ${order.title}`.slice(0, 80);
-    state.speechBubble = `Taking "${order.title}" for ${order.channel} to ${spot.label}.`.slice(0, 200);
+    state.speechBubble = `Taking the ${vorderLabel(order)} "${order.title}" to ${spot.label}.`.slice(0, 200);
     if (typeof renderAllUI === 'function') renderAllUI();
     if (typeof travelTo === 'function') await travelTo(spot, `Delivering ${order.title}`);
     else { state.targetPos = { x: spot.x, z: spot.z }; if (typeof waitForArrival === 'function') await waitForArrival(90000); }
@@ -678,7 +694,7 @@ function renderVordersPanel() {
         <div class="w-9 h-9 rounded-lg bg-slate-800 flex items-center justify-center text-base shrink-0">${esc(o.emoji || '📦')}</div>
         <div class="min-w-0 flex-1">
           <div class="text-2xs font-semibold text-white truncate">${esc(o.title)} <span class="text-emerald-300 tabular-nums">${esc(vorderMoney(o.payout))}</span></div>
-          <div class="text-2xs text-slate-400 truncate">${esc(o.channel)} · ${esc(vorderFormatDeadline(o.expiresAtHour))}${o.status === 'accepted' ? ' · Accepted' : ''}</div>
+          <div class="text-2xs text-slate-400 truncate">${esc(vorderLabel(o))} · ${esc(vorderFormatDeadline(o.expiresAtHour))}${o.status === 'accepted' ? ' · Accepted' : ''}</div>
           <div class="text-2xs mt-0.5">${reqHtml}</div>
         </div>
         <div class="flex flex-col gap-1 shrink-0">

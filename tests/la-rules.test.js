@@ -211,4 +211,23 @@ describe('LA Kubers: routes and driving', () => {
     assert.ok(r.minV < 20.8 - 9.6 * 0.4, 'braking hard until it is past');
     assert.ok(r.maxB <= 9.6 + 1e-6, `${(r.maxB / 1.6).toFixed(2)} m/s²`);
   });
+  it('keeps its distance from a car ahead going its way, not from one crossing its path', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: -250, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
+      const route = laKuberLane(W, laKuberRoute(W, P, E), true, true);
+      const d = { car, route, s: 60, v: 20.8, done: false, len: LA_KUBER.len, pos: { x: 0, z: 0 }, light: { on: false } };
+      W.signalNsGo = false;
+      const o = laPathAt(route.path, 60 + 20, {});
+      const other = { m: { position: { x: o.x, z: o.z }, rotation: { y: 0 } }, len: 6.1 };
+      W.traffic.cars.push(other);
+      laKuberDrive(W, d, 1 / 60); const same = d.why;
+      d.s = 60; d.v = 20.8; other.m.rotation.y = Math.PI / 2;   // heading north, across its lane
+      laKuberDrive(W, d, 1 / 60); const across = d.why;
+      W.traffic.cars.length = 0;
+      return { same, across };
+    })()`);
+    assert.equal(r.same, 'car ahead');
+    assert.notEqual(r.across, 'car ahead');
+  });
 });

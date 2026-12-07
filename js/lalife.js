@@ -178,7 +178,7 @@ const LA_KUBER = {
   door: { hinge: -0.7, len: 1.6, open: 1.15 },
   reach: 160         // it comes from and drives off to a street's end at least this far away (100 m)
 };
-const laKuberTmpA = {}, laKuberTmpB = {}, laKuberTmpC = {};
+const laKuberTmpA = {}, laKuberTmpB = {}, laKuberTmpC = {}, laKuberTmpD = {};
 let laKuberMats = null, laKuberSignTex = null;
 function laKuberMaterials() {
       if (laKuberMats) return laKuberMats;
@@ -474,10 +474,11 @@ function laKuberDrive(W, d, dt) {
         const Lt = d.light; Lt.on = true; Lt.s = c.s; Lt.red = red; Lt.hold = hold; Lt.line = line;
         break;
       }
-      // the car ahead in its lane, and anyone in the road just ahead
+      // the car ahead in its lane (going its way, not one crossing in front as it turns), and anyone in the road
+      // just ahead
       if (T) for (const o of T.cars) {
-        const dx = o.m.position.x - p.x, dz = o.m.position.z - p.z, along = dx * ax + dz * az;
-        if (along > 0 && along < 45 && Math.abs(dx * az - dz * ax) < 2.2) laKuberLimit(d, v, along - K.len / 2 - o.len / 2 - 2.5, 0, 'car ahead');
+        const dx = o.m.position.x - p.x, dz = o.m.position.z - p.z, along = dx * ax + dz * az, oy = o.m.rotation.y;
+        if (Math.cos(oy) * ax - Math.sin(oy) * az > 0.5 && along > 0 && along < 45 && Math.abs(dx * az - dz * ax) < 2.2) laKuberLimit(d, v, along - K.len / 2 - o.len / 2 - 2.5, 0, 'car ahead');
       }
       if (W.crowd && W.crowd.people) for (const pp of W.crowd.people) {
         if (pp.fixed || !pp.root.visible) continue;
@@ -507,16 +508,17 @@ function laKuberDrive(W, d, dt) {
 // Put the car on its path at s, and him in his seat if he is in it
 function laKuberPose(d) {
       const K = LA_KUBER, path = d.route.path, car = d.car, U = car.userData.kuber, O = LA_ORIGIN;
-      const p = laPathAt(path, d.s, laKuberTmpA), q = laPathAt(path, Math.min(path.len, d.s + 1.2), laKuberTmpB), r = laPathAt(path, Math.min(path.len, d.s + 3.4), laKuberTmpC);
-      let yaw = Math.atan2(-(q.z - p.z), q.x - p.x);
-      if (Math.hypot(q.x - p.x, q.z - p.z) < 0.2) yaw = car.rotation.y;
+      // its middle on the path, the body along the path there (from just behind to just ahead of it)
+      const p = laPathAt(path, d.s, laKuberTmpA), b = laPathAt(path, Math.max(0, d.s - 0.6), laKuberTmpD), q = laPathAt(path, Math.min(path.len, d.s + 0.6), laKuberTmpB), r = laPathAt(path, Math.min(path.len, d.s + 2.9), laKuberTmpC);
+      let yaw = Math.atan2(-(q.z - b.z), q.x - b.x);
+      if (Math.hypot(q.x - b.x, q.z - b.z) < 0.2) yaw = car.rotation.y;
       car.position.set(p.x + O.x, 0.06, p.z + O.z);
       d.pos.x = p.x; d.pos.z = p.z;
       car.rotation.y = yaw;
       // the front wheels point along the way ahead; the wheels turn with the road
       const yawAhead = Math.atan2(-(r.z - q.z), r.x - q.x);
       let dyaw = yawAhead - yaw; while (dyaw > Math.PI) dyaw -= 2 * Math.PI; while (dyaw < -Math.PI) dyaw += 2 * Math.PI;
-      const steer = Math.max(-0.6, Math.min(0.6, Math.atan(2 * K.axle * dyaw / 2.2)));
+      const steer = Math.max(-0.6, Math.min(0.6, Math.atan(2 * K.axle * dyaw / 1.75)));
       for (const sp of U.steer) sp.rotation.y = steer;
       const roll = (d.s - (d.lastS === undefined ? d.s : d.lastS)) / K.wheelR;
       for (const w of U.wheels) w.rotation.z -= roll;

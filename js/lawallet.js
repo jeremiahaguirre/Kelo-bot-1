@@ -16,7 +16,9 @@
 // come only from the owner, never from this balance.
 //
 // The wallet runs whether or not the LA expansion is unlocked (it is only numbers: nothing is drawn and
-// nothing is shown), so the balance is right the day the expansion is switched on. The UI for it is shown
+// nothing is shown), so the balance is right the day the expansion is switched on. That is why this file
+// is in the main bundle (index.html, right after agent.js) and not in the lazy LA bundle: the orders board
+// books workshop payouts straight into it. The UI for it is shown
 // only while the expansion is on (js/lastore.js).
 
 function walletDefault() {

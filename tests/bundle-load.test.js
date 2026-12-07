@@ -119,7 +119,10 @@ describe('concatenated bundle top-level initialization', () => {
     const laBlock = loader.match(/const LA_FILES\s*=\s*\[([\s\S]*?)\]/);
     assert.ok(laBlock, 'expected LA_FILES in js/laloader.js');
     const laScripts = [...laBlock[1].matchAll(/'(\.\/js\/[^']+\.js)'/g)].map(m => m[1]);
-    assert.ok(laScripts.length >= 16, 'expected LA scripts in LA_FILES');
+    assert.ok(laScripts.length >= 15, 'expected LA scripts in LA_FILES');
+    // The wallet is main-bundle code: the orders board books into it whether or not LA is unlocked
+    assert.ok(mainScripts.includes('./js/lawallet.js'), 'js/lawallet.js must be in the main bundle');
+    assert.ok(!laScripts.includes('./js/lawallet.js'), 'js/lawallet.js must not load a second time with LA');
 
     const laCode = laScripts.map(rel => `// --- ${rel} ---\n` + fs.readFileSync(path.join(ROOT, rel), 'utf8')).join('\n;\n');
     assert.doesNotThrow(() => {

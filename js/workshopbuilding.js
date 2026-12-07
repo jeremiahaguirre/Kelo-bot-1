@@ -83,7 +83,8 @@ const WS_LIFT_GATE = 6.0;                // where he steps on and off the platfo
 const WS_DOORS = {
   vehicle: { x: 5.85, w: 4.15, h: 4.9 },
   hangar: { x: -5.95, w: 3.6, h: 4.9 },
-  person: { x: 0.3, w: 1.5, h: 3.1 }
+  // Staff door: 1.5 x 3.4 units = 0.94 x 2.13 m, a standard 36 x 84 in. (0.91 x 2.13 m) commercial door
+  person: { x: 0.3, w: 1.5, h: 3.4 }
 };
 const WORKSHOP_MACHINES = {};            // key -> machine definition (registerWorkshopMachine)
 

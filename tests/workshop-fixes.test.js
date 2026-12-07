@@ -476,3 +476,13 @@ describe('M12: the chip spray makes no new material or mesh frame by frame', () 
     assert.equal(runInCtx(ctx, '__mats.every(m => m.__disposed)'), true);
   });
 });
+
+describe('M19: Workshop doors are real size (1.6 units a metre)', () => {
+  it('the staff door is at least 2.1 m tall and 0.9 m wide; vehicle doors at least 2.8 m tall', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'workshopbuilding.js'), 'utf8');
+    const block = src.slice(src.indexOf('const WS_DOORS = {'), src.indexOf('};', src.indexOf('const WS_DOORS = {')));
+    const door = k => { const m = block.match(new RegExp(k + ': \\{[^}]*w: ([0-9.]+), h: ([0-9.]+)')); return { w: Number(m[1]) / 1.6, h: Number(m[2]) / 1.6 }; };
+    assert.ok(door('person').h >= 2.1 && door('person').w >= 0.9, JSON.stringify(door('person')));
+    assert.ok(door('vehicle').h >= 2.8 && door('hangar').h >= 2.8);
+  });
+});

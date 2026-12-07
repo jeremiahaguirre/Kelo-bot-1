@@ -364,6 +364,95 @@
     return count;
   }
 
+  function exportIslandSnapshot(lt, st) {
+    return {
+      type: 'kelo-island-snapshot',
+      version: 1,
+      townEra: lt.townEra || 1,
+      archetype: computePersonality(st, lt).archetype,
+      megaCompleted: [...(lt.megaCompleted || [])],
+      landmarks: (lt.landmarks || []).slice(0, 10),
+      laLoftUnlocked: Boolean(lt.laLoftUnlocked),
+      laGigs: lt.laGigs || 0,
+      crafts: (st && st.workshopDone) || 0
+    };
+  }
+
+  function summarizeIslandSnapshot(snap) {
+    if (!snap || snap.type !== 'kelo-island-snapshot') return null;
+    return `Visitor Snapshot · Era ${snap.townEra} · ${snap.archetype} · ${(snap.megaCompleted || []).length} Mega-Projects · ${snap.crafts} Crafts`;
+  }
+
+  function runAutonomousLegacyStep(lt, st, season, inLA, todayStr, rngVal = Math.random()) {
+    if (!lt || !st) return null;
+    const wallet = Number(st.wallet) || 0;
+
+    // 1. Unlock LA Beach Loft when Kelo has saved comfortably
+    if (!lt.laLoftUnlocked && wallet >= 950) {
+      st.wallet = wallet - 800;
+      lt.laLoftUnlocked = true;
+      return 'Unlocked my own LA Beach Loft near the coast!';
+    }
+
+    // 2. Advance an unfinished Mega-Project when Kelo has spare funds
+    const nextProj = MEGA_PROJECTS.find(p => !lt.megaCompleted.includes(p.id) && (p.id !== 'indie_film' || inLA || lt.laGigs >= 1));
+    if (nextProj) {
+      const stepCost = Math.round(nextProj.cost / nextProj.steps);
+      if (wallet >= stepCost + 80) {
+        const res = contributeMegaProject(lt, nextProj.id, st);
+        if (res.ok) {
+          return res.completedNow
+            ? `Finished building ${res.project.title}! Kelowna reached Town Era ${lt.townEra}.`
+            : `Worked on ${res.project.title} (${res.step}/${res.steps}).`;
+        }
+      }
+    }
+
+    // 3. Upgrade workshop tools & storage when affordable
+    const toolCost = 120 * (lt.toolTier || 1);
+    if (wallet >= toolCost + 150 && (lt.toolTier || 1) < 6) {
+      st.wallet = wallet - toolCost;
+      lt.toolTier += 1;
+      lt.storageTier += 1;
+      return `Upgraded workshop tools & storage to Lv.${lt.toolTier}!`;
+    }
+
+    // 4. Seasonal festival & weather foraging
+    const fest = FESTIVALS.find(f => f.season === season);
+    if (fest && !lt.festivalsAttended.includes(fest.id)) {
+      lt.festivalsAttended.push(fest.id);
+      return `Attended the ${fest.title} and brought home a ${fest.keepsake}!`;
+    }
+    const fw = forageWeatherEvent(lt, st, inLA, todayStr);
+    if (fw) return `Found ${fw.label} (+$${fw.cash})!`;
+
+    // 5. Ongoing autonomous life activities (LA vs Homeworld)
+    const pool = inLA
+      ? [
+          () => { const r = doActingGig(lt, st); return `Filmed an LA acting gig as ${r.career.title} (+$${r.pay})!`; },
+          () => `Landed pier surf trick #${practiceSurfTrick(lt)}!`,
+          () => { const r = playArcadeRun(lt, rngVal); return r.isBest ? `Set a new Pier Arcade record: ${r.score}!` : `Played Pier Arcade (${r.score} pts).`; },
+          () => `Tried ${tryNightMarket(lt, st)} at the LA Night Market!`
+        ]
+      : [
+          () => { const r = rollMasterwork(lt, st, rngVal); return r.isMasterwork ? 'Crafted a Masterwork in the workshop (+$45)!' : 'Finished a custom workshop piece (+$20)!'; },
+          () => { const v = digDeepVein(lt, st, rngVal); return v.ok ? `Prospected a deep quarry vein and found ${v.find.name}!` : 'Checked the quarry rock strata.'; },
+          () => `Rotated farm beds—soil richness is now Lv.${rotateCrops(lt)}!`,
+          () => { st.wallet = wallet + 65; lt.laExports += 1; return 'Shipped Kelowna crafts to LA boutiques (+$65)!'; },
+          () => {
+            const topics = ['Solar Windmill', 'Kinetic Sculpture', 'Cedar Kayak', 'Hydroponic Tower', 'Brass Astrolabe', 'Acoustic Guitar'];
+            const topic = topics[lt.researchUnlocked.length % topics.length] + (lt.researchUnlocked.length >= topics.length ? ` v${Math.floor(lt.researchUnlocked.length / topics.length) + 1}` : '');
+            const bp = discoverResearch(lt, topic);
+            return bp ? `Researched new blueprint: ${bp}!` : 'Reviewed my workshop blueprints.';
+          },
+          () => {
+            const nextTrick = COMPANION_TRICK_POOL.find(t => !lt.companionTricks.includes(t));
+            return nextTrick && teachCompanionTrick(lt, nextTrick) ? `Taught my companion a new trick: ${nextTrick}!` : 'Practiced tricks with my companion.';
+          }
+        ];
+    return pool[Math.floor(rngVal * pool.length) % pool.length]();
+  }
+
   if (typeof globalThis !== 'undefined') {
     globalThis.keloLongTermApi = {
       LT_KEY, MEGA_PROJECTS, LA_CAREER_RANKS, FESTIVALS, FIELD_SPECIES, REGULARS, LA_CONTACTS,
@@ -373,7 +462,8 @@
       discoverResearch, rollMasterwork, digDeepVein, rotateCrops, doActingGig,
       practiceSurfTrick, playArcadeRun, tryNightMarket, teachCompanionTrick,
       addNickname, advanceDreamArc, forageWeatherEvent, comfortRitualFor, buildJournalChapters,
-      recordFieldSighting, exportAllSaveData, importAllSaveData
+      recordFieldSighting, exportAllSaveData, importAllSaveData,
+      exportIslandSnapshot, summarizeIslandSnapshot, runAutonomousLegacyStep
     };
   }
 })();

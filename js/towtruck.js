@@ -2,8 +2,8 @@
 // Loaded after js/machinepark.js, before js/maintenance.js. A heavy tow truck (a "wrecker"), the machine
 // maintenance.js sends for a broken-down vehicle away from the shop. Like the other heavy machines he asks
 // for one at the Post Office, learns it (know-how, diesel) and parks it with the heavy machines.
-// Built in metres at a heavy wrecker's real size, about 10 m long, 2.5 m wide and 3.75 m tall to its exhaust
-// stacks (3.3 m to the light bar), with a 6.5 m wheelbase (steer axle to the middle of the tandem), then scaled to world units
+// Built with js/heavykit.js like the other heavy machines, in metres at a heavy wrecker's real size: about 10 m long, 2.5 m wide, 3.8 m tall to its exhaust
+// stacks (3.4 m to the light bar), with a 6.5 m wheelbase (steer axle to the middle of the tandem), then scaled to world units
 // (1.6 a metre, HV_U, like the modern dump truck, dozer, grader and excavator in js/heavymodels.js); +x is
 // forward. Three axles, a rotating recovery boom with its winch, and a hydraulic wheel-lift (underlift) at the
 // back whose arm lowers, reaches under a vehicle's front wheels and lifts them clear (maintenance.js
@@ -19,79 +19,124 @@ const WRECKER_LIFT = { stowed: 1.35, down: -0.16, up: -0.05 };
 const WRECKER_REACH = { in: -0.2, out: -1.4 };
 
 function wreckerModel() {
-      const red = 0xb91c1c, white = 0xf8fafc, dark = 0x1f2937, steel = 0x6b7280, chrome = 0xcbd5e1, amber = 0xf59e0b;
-      const b = group();
-      // Frame rails, three axles (steer, tandem drive) and fenders
-      [-0.5, 0.5].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(8.6, 0.32, 0.26), dark), -0.3, 0.95, z)));
-      [3.55, -2.25, -3.6].forEach(x => [-1.04, 1.04].forEach(z => b.add(at(wheel(0.55, 0.42), x, 0.55, z))));
-      [-1.12, 1.12].forEach(z => {
-        b.add(at(mesh(new THREE.BoxGeometry(2.9, 0.1, 0.55), dark), -2.92, 1.24, z));
-        const arch = mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.5, 16, 1, true, Math.PI / 2, Math.PI), red, { side: THREE.DoubleSide });
-        arch.rotation.x = Math.PI / 2;
-        b.add(at(arch, 3.55, 0.6, z));
+      // Built like the other heavy machines (js/heavykit.js): metres at HV_U, static parts merged per material,
+      // clear-coated paint with dirt low down and worn edges (hvGrime), rubber, chrome, glass, lamps, decals.
+      // A real heavy wrecker for reference: about 10 m long, 2.5 m wide, 3.3 m to the cab's light bar and about
+      // 3.8 m to its exhaust stacks, a 6.5 m wheelbase (steer axle to the middle of the tandem), 1.1 m tyres.
+      const root = new THREE.Group(), P = hvParts(), low = hvLow();
+      const red = 'paint:b91c1c', redC = 'paintc:bd2020', white = 'paint:eef1f4', amber = 'paint:f59e0b';
+      // --- Chassis: frame rails, cross members, the push bumper, tanks, battery box, steps
+      [-0.5, 0.5].forEach(z => P.add(hvRBox(8.9, 0.3, 0.12, 0.02), 'steel', 0.2, 0.98, z));
+      [-4.1, -1.5, 0.9, 2.6, 4.4].forEach(x => P.add(hvRBox(0.1, 0.2, 1.0, 0.02), 'steel', x, 0.98, 0));
+      P.add(hvRBox(0.36, 0.46, 2.5, 0.08), 'steel', 4.85, 0.82, 0);                                    // push bumper
+      [-0.85, 0.85].forEach(z => P.add(hvRBox(0.12, 0.34, 0.16, 0.03), 'rubber', 5.06, 0.82, z));      // push pads
+      [-0.6, 0.6].forEach(z => P.add(hvTubeGeo([[4.98, 0.62, z - 0.07], [5.06, 0.55, z], [4.98, 0.62, z + 0.07]], 0.025), 'black'));   // tow hooks
+      const tank = hvCyl(0.32, 0.32, 1.3, low ? 14 : 28); tank.rotateZ(Math.PI / 2);
+      [-1, 1].forEach(s => {
+        P.add(tank, 'alu', 0.15, 0.78, s * 0.86);                                                       // twin saddle tanks
+        [-0.4, 0.7].forEach(x => P.add(hvCyl(0.335, 0.335, 0.05, 28), 'black', x, 0.78, s * 0.86, 0, 0, Math.PI / 2));
+        hvSteps(P, 1.62, 0.6, s * 1.24, 2, 0.4, 0.42, 0.22);
       });
-      // Cab (conventional nose ahead of it), windscreen, grille, lamps and the amber light bar on the roof
-      b.add(at(mesh(new THREE.BoxGeometry(1.7, 1.95, 2.45), red, { metalness: 0.35, roughness: 0.4 }), 2.6, 2.15, 0));
-      b.add(at(mesh(new THREE.BoxGeometry(1.5, 1.0, 2.2), red, { metalness: 0.35, roughness: 0.4 }), 4.15, 1.55, 0));
-      b.add(at(mesh(new THREE.BoxGeometry(0.06, 0.75, 2.2), 0x0f172a, { metalness: 0.2, roughness: 0.1, transparent: true, opacity: 0.85 }), 3.46, 2.55, 0));
-      [-1.23, 1.23].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(1.0, 0.7, 0.04), 0x0f172a, { roughness: 0.1, transparent: true, opacity: 0.8 }), 2.75, 2.55, z)));
-      for (let i = 0; i < 5; i++) b.add(at(mesh(new THREE.BoxGeometry(0.06, 0.05, 1.5), chrome, { metalness: 0.9, roughness: 0.2 }), 4.92, 1.2 + i * 0.14, 0));
-      [-0.85, 0.85].forEach(z => {
-        const lamp = mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.06, 14), 0xfffbeb, { emissive: 0xfef3c7, emissiveIntensity: 0.6 });
-        lamp.rotation.z = Math.PI / 2;
-        b.add(at(lamp, 4.92, 1.75, z));
+      // --- Hood, front fenders, grille and lights (a long conventional nose)
+      const hood = [[2.95, 1.18], [4.72, 1.18], [4.84, 1.46], [4.8, 2.16], [4.52, 2.3], [2.95, 2.42]];
+      P.add(hvExt(hood, 2.0, 0.13), red, 0, 0, 0);
+      [-1, 1].forEach(s => {
+        const arch = hvArcPlate(3.55, 0.55, 0.68, hvDeg(-8), hvDeg(188), 0.06, low ? 8 : 16);
+        P.add(hvExt(arch, 0.46, 0.02), red, 0, 0, s * 1.06);
+        P.add(hvRBox(1.3, 0.08, 0.38, 0.03), red, 3.8, 1.26, s * 1.06);
+        P.add(hvDecalGeo(0.34, 0.15, 'louvre'), 'atlas', 4.2, 1.62, s * 1.002, 0, s > 0 ? 0 : Math.PI, 0);
+        P.add(hvRBox(0.08, 0.18, 0.44, 0.05), 'black', 4.8, 1.42, s * 0.72);
+        P.add(new THREE.PlaneGeometry(0.4, 0.14), 'lens', 4.846, 1.42, s * 0.72, 0, Math.PI / 2, 0);
+        P.add(hvRBox(0.05, 0.08, 0.1, 0.02), 'lamp:ffa31a', 4.83, 1.42, s * 0.97);
       });
-      b.add(at(mesh(new THREE.BoxGeometry(0.3, 0.14, 1.9), amber, { emissive: amber, emissiveIntensity: 0.5 }), 2.5, 3.2, 0));
-      // twin exhaust stacks behind the cab, up to 3.75 m
-      [-1.12, 1.12].forEach(z => b.add(at(mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.45, 10), chrome, { metalness: 0.9, roughness: 0.25 }), 1.62, 2.525, z)));
-      b.add(at(mesh(new THREE.BoxGeometry(0.4, 0.06, 2.6), white), 4.15, 2.06, 0));                         // bumper line
-      // Body: side toolboxes behind the cab, a deck, and the boom's turret at the back
-      [-1.0, 1.0].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(3.6, 0.9, 0.5), white, { metalness: 0.4, roughness: 0.35 }), -0.6, 1.55, z)));
-      b.add(at(mesh(new THREE.BoxGeometry(4.4, 0.12, 2.3), steel, { metalness: 0.6, roughness: 0.5 }), -0.9, 1.14, 0));
-      const turret = group();
-      turret.add(mesh(new THREE.CylinderGeometry(0.6, 0.7, 1.1, 18), dark, { metalness: 0.5 }));
-      turret.position.set(-1.5, 1.75, 0);
-      b.add(turret);
-      // The recovery boom (rotates on the turret; its extension slides inside it; the winch cable hangs from
-      // its head). Stowed level over the deck, its head at the back of the body.
-      const boom = group();
-      const arm = mesh(new THREE.BoxGeometry(3.0, 0.42, 0.5), red, { metalness: 0.4, roughness: 0.4 });
-      arm.position.set(-1.5, 0, 0);
-      boom.add(arm);
-      boom.add(at(mesh(new THREE.BoxGeometry(1.0, 0.3, 0.36), white, { metalness: 0.5 }), -2.8, 0, 0));   // extension, slid in
-      const sheave = mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.3, 14), steel, { metalness: 0.8 });
-      sheave.rotation.x = Math.PI / 2;
-      boom.add(at(sheave, -3.1, -0.05, 0));
-      const cable = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), dark);
-      boom.add(at(cable, -3.1, -0.5, 0));
+      P.add(hvDecalGeo(1.1, 0.66, 'grille'), 'atlas', 4.855, 1.72, 0, 0, Math.PI / 2, 0);
+      P.add(hvTubeGeo([[4.83, 1.37, -0.58], [4.87, 2.07, -0.58], [4.87, 2.07, 0.58], [4.83, 1.37, 0.58], [4.83, 1.37, -0.58]], 0.035, false), 'chrome');
+      // --- Cab: painted walls, glass, roof, the amber light bar; a door on the driver's (left) side
+      const x0 = 1.42, x1 = 2.95, zw = 1.22, fl = 1.5, belt = 2.24, roofY = 3.12;
+      const cx = (x0 + x1) / 2, L = x1 - x0;
+      P.add(hvRBox(L, 0.08, zw * 2, 0.03), 'steel', cx, fl - 0.04, 0);
+      const tdoor = hvGroup(x1 - 0.05, 0, -zw), TD = hvParts();
+      [-1, 1].forEach(s => {
+        const Q = s < 0 ? { add: (g, m, x = 0, y = 0, z = 0, ...r) => TD.add(g, m, x - (x1 - 0.05), y, z + zw, ...r) } : P;
+        Q.add(hvRBox(L - 0.1, belt - fl + 0.12, 0.07, 0.035), red, cx, (fl + belt) / 2 - 0.06, s * zw);
+        P.add(hvRBox(0.08, roofY - belt, 0.08, 0.03), red, x0 + 0.04, (belt + roofY) / 2, s * (zw - 0.02));
+        P.add(hvRodGeo([x1 - 0.02, belt, s * (zw - 0.04)], [x1 - 0.2, roofY, s * (zw - 0.06)], 0.045), red);
+        Q.add(new THREE.PlaneGeometry(L - 0.12, roofY - belt - 0.04), 'glass', cx - 0.03, (belt + roofY) / 2, s * zw);
+        Q.add(hvTubeGeo([[x0 + 0.1, belt + 0.02, s * zw * 1.01], [x0 + 0.1, roofY - 0.04, s * zw * 1.01], [x1 - 0.22, roofY - 0.04, s * zw * 1.01], [x1 - 0.06, belt + 0.02, s * zw * 1.01]], 0.015, false), 'black');
+        Q.add(hvRBox(0.03, 0.03, 0.2, 0.01), 'chrome', x0 + 0.3, belt - 0.12, s * (zw + 0.04));
+        if (s < 0) TD.add(hvRBox(0.03, 0.03, 0.16, 0.01), 'chrome', x0 + 0.3 - (x1 - 0.05), belt - 0.12, 0.07);
+        Q.add(hvDecalGeo(0.7, 0.16, 'logo'), 'decal', cx, fl + 0.32, s * (zw + 0.04), 0, s > 0 ? 0 : Math.PI, 0);
+        P.add(hvRodGeo([x0 + 0.05, 1.6, s * (zw + 0.06)], [x0 + 0.05, 2.5, s * (zw + 0.06)], 0.018), 'chrome');
+        hvMirror(P, x1 + 0.12, 2.5, s * 1.52, x1 - 0.05, 2.55, s * zw, 0.18, 0.38);
+        hvExhaust(P, x0 - 0.12, 1.3, s * 1.3, 2.45, 0.08);                                              // stacks to 3.75 m
+      });
+      P.add(hvRBox(0.07, belt - fl + 0.12, zw * 2, 0.03), red, x1, (fl + belt) / 2 - 0.06, 0);
+      P.add(hvRBox(0.07, roofY - fl, zw * 2, 0.03), red, x0, (fl + roofY) / 2, 0);
+      P.add(new THREE.PlaneGeometry(1.0, 0.36), 'glass', x0 + 0.04, 2.62, 0, 0, Math.PI / 2, 0);
+      const ws = new THREE.PlaneGeometry(zw * 2 - 0.1, Math.hypot(roofY - belt, 0.18)); ws.rotateY(Math.PI / 2); ws.rotateZ(Math.atan2(0.18, roofY - belt));
+      P.add(ws, 'glass', x1 - 0.1, (belt + roofY) / 2, 0);
+      P.add(hvRBox(L + 0.1, 0.12, zw * 2 + 0.06, 0.06), redC, cx - 0.04, roofY + 0.06, 0);
+      P.add(hvRBox(0.32, 0.1, 1.9, 0.04), 'black', x1 - 0.35, roofY + 0.17, 0);                          // light bar base
+      for (let i = 0; i < 6; i++) P.add(hvRBox(0.26, 0.1, 0.26, 0.04), 'lamp:ffa31a', x1 - 0.35, roofY + 0.25, -0.8 + i * 0.32);
+      // inside: two seats, the dash
+      [-0.5, 0.5].forEach(z => {
+        P.add(hvRBox(0.5, 0.13, 0.5, 0.06), 'seat', 1.95, 1.965, z);
+        P.add(hvRBox(0.12, 0.7, 0.5, 0.06), 'seat', 1.68, 2.34, z, 0, 0, 0.14);
+        P.add(hvRBox(0.32, 0.42, 0.32, 0.05), 'black', 1.95, 1.7, z);
+      });
+      P.add(hvRBox(0.42, 0.14, zw * 2 - 0.15, 0.06), 'interior', x1 - 0.25, belt + 0.02, 0, 0, 0, 0.18);
+      P.add(new THREE.BoxGeometry(L - 0.1, 0.012, zw * 2 - 0.1), 'black', cx, fl + 0.006, 0);
+      // --- Recovery body: side toolboxes, the deck, rear fenders, the boom's turret
+      [-1, 1].forEach(s => {
+        P.add(hvRBox(3.7, 0.92, 0.52, 0.04), white, -0.75, 1.56, s * 1.0);
+        for (let i = 0; i < 3; i++) P.add(hvRBox(1.1, 0.78, 0.02, 0.02), 'paint:d6dbe1', -2.0 + i * 1.22, 1.56, s * 1.265);   // locker doors
+        [-1.6, -0.4, 0.8].forEach(x => P.add(hvRBox(0.16, 0.04, 0.03, 0.01), 'chrome', x, 1.8, s * 1.28));
+        P.add(hvDecalGeo(3.4, 0.08, 'reflect'), 'decal', -0.75, 1.13, s * 1.262, 0, s > 0 ? 0 : Math.PI, 0);
+        P.add(hvRBox(2.9, 0.1, 0.58, 0.03), 'steel', -2.92, 1.3, s * 1.12);                              // rear fenders
+        P.add(hvRBox(0.03, 0.55, 0.5, 0.02), 'rubber', -4.3, 0.58, s * 1.0);                             // mud flaps
+      });
+      P.add(hvUV(new THREE.BoxGeometry(4.4, 0.12, 2.3), 'tread'), 'atlas', -0.9, 1.16, 0);
+      P.add(hvCyl(0.6, 0.7, 1.1, low ? 14 : 24), 'steel', -1.5, 1.75, 0);
+      // rear: cross member, lamps, conspicuity tape, the hazard chevrons
+      P.add(hvRBox(0.14, 0.3, 2.4, 0.03), 'steel', -4.5, 1.0, 0);
+      [-1.0, 1.0].forEach(z => { P.add(hvRBox(0.04, 0.16, 0.28, 0.03), 'lamp:ff2414', -4.58, 1.3, z); P.add(hvRBox(0.04, 0.1, 0.12, 0.03), 'lamp:ffa31a', -4.58, 1.3, z * 0.78); });
+      P.add(hvDecalGeo(1.8, 0.1, 'hazard'), 'atlas', -4.575, 1.0, 0, 0, -Math.PI / 2, 0);
+      P.build(root);
+      TD.build(tdoor); root.add(tdoor);
+      // --- Wheels: steered fronts, a tandem drive with duals
+      [-1, 1].forEach(s => { const w = hvWheel(0.55, 0.32, 'alu', 'block', s); w.position.set(3.55 * HV_U, 0.55 * HV_U, s * 1.04 * HV_U); root.add(w); });
+      [-2.25, -3.6].forEach(x => root.add(hvAxle(x, 0.55, 0.55, 0.3, 1.6, 'alu', 'block', true)));
+      // --- The moving parts are built in metres in a group scaled to the world (maintenance.js animates them in
+      // the model's metres): the recovery boom on its turret, and the wheel-lift hinged under the back
+      const mg = new THREE.Group();
+      mg.scale.setScalar(HV_U);
+      root.add(mg);
+      const boom = new THREE.Group(), B = hvParts(1);
+      B.add(hvRBox(3.0, 0.42, 0.5, 0.06), red, -1.5, 0, 0);
+      B.add(hvRBox(1.0, 0.3, 0.36, 0.04), white, -2.8, 0, 0);                                            // extension, slid in
+      B.add(hvCyl(0.22, 0.22, 0.3, 14), 'steel', -3.1, -0.05, 0, Math.PI / 2);                          // sheave
+      B.add(hvCyl(0.02, 0.02, 0.9, 6), 'black', -3.1, -0.5, 0);                                          // winch cable
+      B.add(hvRBox(0.16, 0.16, 0.1, 0.03), 'iron', -3.1, -0.98, 0);                                      // hook block
+      B.build(boom);
       boom.position.set(-1.5, 2.55, 0);
-      b.add(boom);
-      // The wheel-lift: an arm hinged under the back of the frame, its crossbar and two L-shaped wheel cradles
-      const lift = group();
-      lift.add(at(mesh(new THREE.BoxGeometry(1.6, 0.22, 0.34), dark, { metalness: 0.6, roughness: 0.4 }), -0.8, 0, 0));
-      const reach = group();
-      reach.add(at(mesh(new THREE.BoxGeometry(1.2, 0.18, 0.28), steel, { metalness: 0.7, roughness: 0.35 }), -0.6, 0, 0));
-      reach.add(at(mesh(new THREE.BoxGeometry(0.22, 0.2, 2.2), dark, { metalness: 0.6 }), -1.2, 0, 0));    // crossbar
+      mg.add(boom);
+      const lift = new THREE.Group(), LA = hvParts(1);
+      LA.add(hvRBox(1.6, 0.22, 0.34, 0.04), 'steel', -0.8, 0, 0);
+      LA.build(lift);
+      const reach = new THREE.Group(), R = hvParts(1);
+      R.add(hvRBox(1.2, 0.18, 0.28, 0.03), 'iron', -0.6, 0, 0);
+      R.add(hvRBox(0.22, 0.2, 2.2, 0.04), 'steel', -1.2, 0, 0);                                           // crossbar
       [-0.95, 0.95].forEach(z => {
-        reach.add(at(mesh(new THREE.BoxGeometry(0.75, 0.12, 0.2), amber, { metalness: 0.5 }), -1.55, 0, z * 0.85));
-        reach.add(at(mesh(new THREE.BoxGeometry(0.12, 0.25, 0.32), amber, { metalness: 0.5 }), -1.9, 0.1, z * 0.85));
+        R.add(hvRBox(0.75, 0.12, 0.2, 0.03), amber, -1.55, 0, z * 0.85);                                  // wheel cradles
+        R.add(hvRBox(0.12, 0.25, 0.32, 0.03), amber, -1.9, 0.1, z * 0.85);
       });
+      R.build(reach);
       reach.position.set(WRECKER_REACH.in, 0, 0);
       lift.add(reach);
       lift.position.set(-4.6, 0.75, 0);
       lift.rotation.z = -WRECKER_LIFT.stowed;   // (+x forward: the arm points back, so tipping it up is negative z)
-      b.add(lift);
-      // Rear lamps and the hitch plate
-      [-1.0, 1.0].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(0.06, 0.18, 0.3), 0xdc2626, { emissive: 0x7f1d1d, emissiveIntensity: 0.5 }), -4.62, 1.3, z)));
-      // Inside: a seat and a steering wheel, where he sits on the left
-      b.add(at(mesh(new THREE.BoxGeometry(0.55, 0.15, 0.55), dark), 2.4, 1.3, -0.45));
-      const sw = mesh(new THREE.TorusGeometry(0.2, 0.03, 8, 20), dark);
-      sw.rotation.y = Math.PI / 2;
-      b.add(at(sw, 3.05, 1.85, -0.45));
-      // to world units; the wheels' spin follows their scaled radius
-      b.scale.setScalar(WRECKER_U);
-      b.traverse(o => { if (o.userData && Number.isFinite(o.userData.wheelRadius)) o.userData.wheelRadius *= WRECKER_U; });
-      return miniature(group(b), { seat: { x: 2.4 * WRECKER_U, y: 1.35 * WRECKER_U - KELO_SIT_OFFSET, z: -0.45 * WRECKER_U }, lift, liftReach: reach, boom, wrecker: true });
+      mg.add(lift);
+      return miniature(root, { seat: HV_SEAT(1.95, 2.03, -0.5), lift, liftReach: reach, boom, wrecker: true, door: tdoor, doorHinge: 'front' });
     }
 
 // --- One of his vehicles: type, know-how (diesel), skill, model, parking, driving size, cab --------------

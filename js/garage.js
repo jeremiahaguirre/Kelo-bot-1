@@ -39,7 +39,7 @@ const GARAGE_SERVICES = {
   // (the hydraulic and battery jobs use the machine's own parts from the Post Office, js/maintenance.js;
   // hydraulics is ahead of oil so "hydraulic oil" names the hydraulic job)
   hydraulics: { title: 'a hydraulic repair', words: /hydraulic/i, needs: ['gloves', 'safetyGlasses'] },
-  oil: { title: 'an oil change', words: /oil/i, needs: ['engineOil', 'oilFilter', 'gloves'] },
+  oil: { title: 'an oil change with new oil and air filters', words: /oil/i, needs: ['engineOil', 'oilFilter', 'gloves'] },
   brakes: { title: 'a brake job', words: /brake/i, needs: ['brakePads', 'brakeCleaner', 'airToolOil', 'gloves', 'safetyGlasses'] },
   // (the first whose words match is the job: the battery is ahead of the engine, so "the engine won't start"
   // or "the motor's battery" is the battery job; "motor" is a whole word, so a motorbike is not an engine pull)

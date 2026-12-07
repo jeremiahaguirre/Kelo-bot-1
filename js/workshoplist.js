@@ -50,12 +50,22 @@ if (typeof requestSupplies === 'function') {
   const wkOrigRequestSupplies = requestSupplies;
   requestSupplies = function (def, missing, context = 'Workshop') {
       const fil = missing.filter(k => WORKSHOP_SUPPLIES[k] && WORKSHOP_SUPPLIES[k].special === 'filament');
-      if (fil.length) wkOrigRequestSupplies(def, fil, context);
-      const asked = wkSendList(def, missing, context);
+      // (what was already coming before this call, so the speech can tell it apart from what was asked now)
+      const before = new Set(missing.filter(k => supplyAwaited(k)));
+      const filAsked = fil.length ? wkOrigRequestSupplies(def, fil, context) : [];
+      const listed = wkSendList(def, missing, context);
+      const asked = [...filAsked, ...listed];
       const w = workshopState();
       missing.forEach(k => { if (asked.length && WORKSHOP_SUPPLIES[k]) w.asked[k] = w.asked[k] || Date.now(); });
-      const names = missing.map(k => WORKSHOP_SUPPLIES[k] ? plainItem(WORKSHOP_SUPPLIES[k].ask).toLowerCase() : k);
-      state.speechBubble = `For the ${def.name} I still need ${names.join(', ')}.${asked.length ? ' I put it all on one list for you.' : ' It is on my list already; I\'m waiting for it.'}`.slice(0, 380);
+      const nm = k => (WORKSHOP_SUPPLIES[k] ? plainItem(WORKSHOP_SUPPLIES[k].ask).toLowerCase() : k);
+      const coming = missing.filter(k => before.has(k));
+      const notAsked = missing.filter(k => !before.has(k) && !supplyAwaited(k));
+      const said = [];
+      if (listed.length) said.push(listed.length > 1 ? 'I put them on one list for you.' : 'I put it on my Workshop list for you.');
+      if (filAsked.length) said.push('I asked you for filament.');
+      if (coming.length) said.push(`${coming.length === missing.length ? (missing.length === 1 ? 'It is' : 'They are') : coming.map(nm).join(', ') + (coming.length === 1 ? ' is' : ' are')} already on my list or on the way.`);
+      if (notAsked.length) said.push(`I couldn't ask for ${notAsked.map(nm).join(', ')} yet: my letters to you are full.`);
+      state.speechBubble = `For the ${def.name} I still need ${missing.map(nm).join(', ')}. ${said.join(' ')}`.slice(0, 380);
       savePersistentBrainState();
       renderAllUI();
       return asked;

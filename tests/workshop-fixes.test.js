@@ -249,3 +249,47 @@ describe('H2: he carries a job\'s supplies from the Storehouse to the machine', 
     assert.ok(!JSON.parse(runInCtx(ctx, 'JSON.stringify(__log)')).some(l => l[0] === 'visit'));
   });
 });
+
+describe('M1: he never asks again for what is already at the Post Office', () => {
+  function gw() {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js']);
+    runInCtx(ctx, `function savePersistentBrainState() {} function renderAllUI() {} var __toasts = []; function showToast(t) { __toasts.push(t); } function doWhenFree() {} var ITEM_MODEL_RULES = [];
+      function hasItem(re) { return ownedItemNames().find(n => re.test(n)) || null; }`);
+    loadScript(ctx, 'js/groundwork.js');
+    runInCtx(ctx, `GROUND_JOBS.testweld = { title: 'MIG welding steel', tools: [{ re: /welding hood/i, ask: 'A welding hood with an auto-darkening lens', why: 'for the eyes' }],
+      materials: [{ re: /mig wire|er70s/i, ask: 'A spool of ER70S-6 MIG wire (0.030 inch)', why: 'as filler' }] };
+      state.jobKnowledge = { testweld: { at: 1 } };`);
+    return ctx;
+  }
+  it('asks once; while the parcels wait at the Post Office it asks for nothing and says so', () => {
+    const ctx = gw();
+    const state = getState(ctx);
+    runInCtx(ctx, `groundworkReady('testweld', 'test')`);
+    assert.equal(state.requestsToUser.filter(r => !r.fulfilled).length, 2);
+    // Jeremiah sends both: they are parcels at the Post Office now
+    state.requestsToUser.forEach(r => { r.fulfilled = true; });
+    state.mailbox = [{ kind: 'request', name: 'A welding hood with an auto-darkening lens' }, { kind: 'request', name: 'A spool of ER70S-6 MIG wire (0.030 inch)' }];
+    runInCtx(ctx, `groundworkReady('testweld', 'test')`);
+    assert.equal(state.requestsToUser.filter(r => !r.fulfilled).length, 0);
+    assert.match(state.speechBubble, /already on the way or at the Post Office/);
+    assert.doesNotMatch(state.speechBubble, /I asked/);
+  });
+});
+
+describe('M3: what he says after asking for Workshop supplies is what happened', () => {
+  it('a new list, then "already on my list", then a full inbox are each said as they are', () => {
+    const ctx = setup();
+    const state = getState(ctx);
+    runInCtx(ctx, `var WORKSHOP_MACHINES = { mill: { key: 'mill', name: 'Test mill', needs: ['aluStock', 'vise'] } };`);
+    runInCtx(ctx, `requestSupplies(WORKSHOP_MACHINES.mill, ['aluStock', 'vise'], 'test')`);
+    assert.match(state.speechBubble, /I put them on one list for you\./);
+    runInCtx(ctx, `requestSupplies(WORKSHOP_MACHINES.mill, ['aluStock', 'vise'], 'test')`);
+    assert.match(state.speechBubble, /They are already on my list or on the way\./);
+    assert.doesNotMatch(state.speechBubble, /I put/);
+    // a different machine while his letters are full: nothing can be asked, and he says so
+    state.requestsToUser = [];
+    runInCtx(ctx, `keloRequestsCapped = () => true; WORKSHOP_MACHINES.lathe = { key: 'lathe', name: 'Test lathe', needs: ['brassStock'] };
+      requestSupplies(WORKSHOP_MACHINES.lathe, ['brassStock'], 'test')`);
+    assert.match(state.speechBubble, /couldn't ask for .* yet: my letters to you are full/);
+  });
+});

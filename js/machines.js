@@ -397,7 +397,7 @@ function requestSupplies(def, missing, context = 'Workshop') {
       missing.forEach(k => {
         const s = WORKSHOP_SUPPLIES[k];
         if (!s || supplyAwaited(k)) return;
-        if (s.special === 'filament' && typeof requestFilament === 'function') { requestFilament(`The ${def.name} needs filament to print.`); asked.push(s.ask); return; }
+        if (s.special === 'filament' && typeof requestFilament === 'function') { if (requestFilament(`The ${def.name} needs filament to print.`)) asked.push(s.ask); return; }
         const why = `${def.name}: I need ${s.label || plainItem(s.ask).toLowerCase()}${s.kind === 'safety' ? ' to work safely' : s.kind === 'workholding' ? ' to hold the work down' : ''}.`;
         addItemRequest(s.ask, s.kind === 'stock' || s.kind === 'consumable' ? 'material' : 'tool', why, `${context}: ${def.name}`);
         w.asked[k] = Date.now();

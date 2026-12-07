@@ -409,4 +409,34 @@ describe('shopmaker: naming a shop in Talk is not an order', () => {
     const b = runInCtx(ctx, `parseExplicitShopAsk('Can you pour a birdbath at the batch plant?')`);
     assert.equal(b.shop, 'batchplant');
   });
+
+  // The whole Talk path (machines.js and shopmaker.js wrap parseUseRequest from js/skills.js)
+  function talk() {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/skills.js', 'js/itemuse.js', 'js/machines.js', 'js/shopmaker.js']);
+    runInCtx(ctx, `var WORKSHOP_MACHINES = { cnc: { key: 'cnc', name: 'Haas CNC Mill', short: 'CNC' } };`);
+    return msg => runInCtx(ctx, `(() => { const r = parseUseRequest(${JSON.stringify(msg)}); return r && r.maker ? r.maker : null; })()`);
+  }
+
+  it("the shop's own name is not a verb and an item, and questions about a shop are not orders", () => {
+    const ask = talk();
+    ['Tell me about the weld table', 'Nice weld shop!', 'Can you tell me what you made at the weld studio?',
+      'Could the batch plant make more concrete?', 'Did you make me a stool at the weld shop?'].forEach(msg => {
+      assert.equal(ask(msg), null, msg);
+    });
+  });
+
+  it('a vague ask makes up no item, with or without a shop named', () => {
+    const ask = talk();
+    ['Make me something at the batch plant', 'Make me something', 'make me anything', 'Build me some stuff'].forEach(msg => {
+      assert.equal(ask(msg), null, msg);
+    });
+  });
+
+  it('real requests still become maker orders', () => {
+    const ask = talk();
+    assert.deepEqual({ ...ask('make me a stool') }, { what: 'stool' });
+    assert.deepEqual({ ...ask('Weld me a gate at the weld shop') }, { what: 'gate', shop: 'weldstudio' });
+    assert.deepEqual({ ...ask('Can you pour a birdbath at the batch plant?') }, { what: 'birdbath', shop: 'batchplant' });
+    assert.deepEqual({ ...ask('Make me a planter at the batch plant please') }, { what: 'planter', shop: 'batchplant' });
+  });
 });

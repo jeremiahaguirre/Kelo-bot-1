@@ -461,3 +461,24 @@ describe('maintenance: the air filter is part of the oil service', () => {
     assert.equal(runInCtx(ctx, `maintListRequest(state.vehicles[0], 'oil')`), null);
   });
 });
+
+describe('maintenance: the lifted machine sits on the cradles', () => {
+  it('its lifted tyres rise to the cradles\' tops and its other axle stays on the ground, front or back', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      // a dump truck's axles (units): steer +4.72, tandem -2.11 and -4.29
+      const wheel = x => ({ userData: { wheelRadius: 0.83 }, position: { x } });
+      const vm = { traverse(fn) { [4.72, -2.11, -4.29].forEach(x => fn(wheel(x))); } };
+      const out = {};
+      for (const rear of [false, true]) {
+        const p = maintLiftPose({}, vm, rear), y = x => x * Math.sin(p.pitch) + p.rise;
+        out[rear ? 'rear' : 'front'] = { lifted: y(rear ? -4.29 : 4.72), ground: y(rear ? 4.72 : -4.29) };
+      }
+      return { out, top: WRECKER_LIFT_TOP };
+    })()`);
+    for (const k of ['front', 'rear']) {
+      assert.ok(Math.abs(r.out[k].lifted - r.top) < 1e-9, `${k}: lifted axle up ${r.out[k].lifted}`);
+      assert.ok(Math.abs(r.out[k].ground) < 1e-9, `${k}: other axle on the ground`);
+    }
+  });
+});

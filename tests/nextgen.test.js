@@ -3,45 +3,58 @@ const assert = require('node:assert/strict');
 
 require('../js/nextgen-data.js');
 
-test('nextgen: fishing, cooking, constellations, orchard, beehives, STL & autonomous Kelo-1', async (t) => {
+test('nextgen: wishes, solar grid, STL export', async (t) => {
   const api = globalThis.keloNextGenApi;
   assert.ok(api, 'keloNextGenApi should be exposed');
 
-  await t.test('fishing, metal detector, honey, orchard, cavern, kayak & constellations work cleanly', () => {
-    const ng = api.defaultNextGen();
-    const st = { wallet: 100, health: 50, fullness: 50 };
-
-    const fish = api.castFishingLine(ng, st, 'Spring', 0.1);
-    assert.ok(fish.name);
-    assert.ok(ng.fishCaught.length >= 1);
-
-    const rec = api.cookKitchenRecipe(ng, st, 'cedar_salmon');
-    assert.equal(rec.name, 'Cedar-Planked Salmon');
-    assert.ok(st.health > 50);
-
-    const relic = api.sweepMetalDetector(ng, st, 0.5);
-    assert.ok(relic.name);
-    assert.equal(api.harvestHoney(ng, st), 1);
-    assert.equal(api.tendOrchard(ng, st), 1);
-    assert.equal(api.exploreQuarryCavern(ng, st).count, 1);
-    assert.equal(api.paddleKayak(ng), 1);
-    assert.equal(api.discoverConstellation(ng), 'Okanagan Swan');
+  await t.test('the timer-driven money/food stubs are gone from the API', () => {
+    for (const k of ['castFishingLine', 'cookKitchenRecipe', 'sweepMetalDetector', 'harvestHoney', 'tendOrchard',
+      'exploreQuarryCavern', 'paddleKayak', 'discoverConstellation', 'buildCraftStlText']) {
+      assert.equal(api[k], undefined, `${k} should not exist`);
+    }
   });
 
-  await t.test('solar micro-grid, tide cycle, STL export & autonomous Kelo-1 step behave cleanly', () => {
+  await t.test('solar micro-grid & tide cycle', () => {
     const ng = api.defaultNextGen();
-    const st = { wallet: 50 };
     const grid = api.updateSolarGrid(ng, 12, 'clear');
     assert.ok(grid.solarKw > 4);
     assert.ok(grid.batteryPct >= 95);
     assert.ok(Math.abs(api.tideLevelFor(3)) > 0.2);
+  });
 
-    const stl = api.buildCraftStlText('TestTrophy');
-    assert.ok(stl.startsWith('solid TestTrophy'));
-    assert.ok(stl.includes('endsolid TestTrophy'));
+  await t.test('STL: real triangles in millimetres with computed normals', () => {
+    // one triangle in the XY plane (counter-clockwise from +Z) and one degenerate triangle
+    const stl = api.buildStlFromTriangles('Test Trophy', [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    assert.ok(stl.startsWith('solid Test_Trophy\n'));
+    assert.ok(stl.trimEnd().endsWith('endsolid Test_Trophy'));
+    assert.equal((stl.match(/facet normal/g) || []).length, 1);
+    assert.match(stl, /facet normal 0\.000000 0\.000000 1\.000000/);
+    assert.match(stl, /vertex 1000 0 0/);
+    const down = api.buildStlFromTriangles('x', [0, 0, 0, 0, 0, 1, 1, 0, 0]);
+    assert.match(down, /facet normal 0\.000000 1\.000000 0\.000000/);
+  });
 
-    const note = api.runAutonomousNextGenStep(ng, st, 'Summer', false);
-    assert.ok(note.length > 5);
-    assert.equal(ng.lastAutoNote, note);
+  await t.test('loadNextGen shares one copy per storage', () => {
+    const store = new Map();
+    const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
+    assert.equal(api.loadNextGen(storage), api.loadNextGen(storage));
+  });
+
+  await t.test('runAutonomousNextGenStep only voices wishes: no money, food or counters', () => {
+    const ng = api.defaultNextGen();
+    const st = { wallet: { v: 2, balance: 50, ledger: [] }, health: 40, fullness: 30 };
+    const first = api.runAutonomousNextGenStep(ng, st, 'Summer', false, 0.2);
+    assert.match(first, /Barn Owl/);
+    const counters = JSON.stringify([ng.fishCaught, ng.cookedCount, ng.relicsFound, ng.honeyJars, ng.orchardYield, ng.cavernFinds, ng.isletsVisited, ng.droneFlights, ng.rehearsalsDone, ng.seasonalSculptures]);
+    for (let i = 0; i < 40; i++) {
+      const note = api.runAutonomousNextGenStep(ng, st, 'Summer', i % 2 === 0, (i * 0.173) % 1);
+      assert.ok(note.length > 5);
+      assert.equal(ng.lastAutoNote, note);
+      assert.doesNotMatch(note, /\+\$|Caught a|Cooked|Harvested|found/);
+    }
+    assert.equal(JSON.stringify([ng.fishCaught, ng.cookedCount, ng.relicsFound, ng.honeyJars, ng.orchardYield, ng.cavernFinds, ng.isletsVisited, ng.droneFlights, ng.rehearsalsDone, ng.seasonalSculptures]), counters);
+    assert.equal(st.wallet.balance, 50);
+    assert.equal(st.health, 40);
+    assert.equal(st.fullness, 30);
   });
 });

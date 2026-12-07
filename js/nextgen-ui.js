@@ -1,6 +1,6 @@
 // Kelo-bot-1 — js/nextgen-ui.js
-// Autonomous Kelo-1 activity status, user-playable Pier Arcade mini-game,
-// STL & Postcard PNG export, Mic voice input, Gamepad polling, 5s FPS probe & Tour.
+// What Kelo-1 is wishing for between activities, the user-playable Pier Arcade mini-game,
+// STL export of his latest creation, Postcard PNG export, Mic voice input and Gamepad polling.
 
 (function initKeloNextGenUI() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -40,6 +40,44 @@
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }, 'image/png');
+  }
+
+  // His most recent workshop creation (state.inventedCreations[0]) as an STL: the same model the world
+  // shows (buildCreationGroup, js/scene.js), every mesh's triangles in world units, then disposed.
+  function downloadLatestCreationStl() {
+    const st = typeof state !== 'undefined' ? state : null;
+    const creation = st && Array.isArray(st.inventedCreations) ? st.inventedCreations[0] : null;
+    if (!creation || typeof buildCreationGroup !== 'function' || typeof THREE === 'undefined') {
+      if (typeof showToast === 'function') showToast('🧊 Kelo-1 has not finished a creation yet, so there is nothing to export.');
+      return;
+    }
+    const group = buildCreationGroup(creation);
+    group.updateMatrixWorld(true);
+    const coords = [];
+    const v = new THREE.Vector3();
+    group.traverse(o => {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+      const pos = o.geometry.attributes.position, idx = o.geometry.index;
+      const count = idx ? idx.count : pos.count;
+      for (let i = 0; i + 2 < count; i += 3) {
+        for (let k = 0; k < 3; k++) {
+          v.fromBufferAttribute(pos, idx ? idx.getX(i + k) : i + k).applyMatrix4(o.matrixWorld);
+          coords.push(v.x, v.y, v.z);
+        }
+      }
+    });
+    group.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose());
+    });
+    const title = String(creation.title || 'Kelo_Creation');
+    const stl = api.buildStlFromTriangles(title, coords);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([stl], { type: 'model/stl' }));
+    a.download = `${title.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'kelo-creation'}.stl`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    if (typeof showToast === 'function') showToast(`🧊 Exported "${title}" as STL (${coords.length / 9} triangles, mm)`);
   }
 
   let arcadeGameId = 'shooter';
@@ -113,6 +151,9 @@
     }
     function finishGame() {
       alive = false;
+      // The game is over: let go of the window key/pointer listeners now (they used to stay attached
+      // until the next game, swallowing Space and the arrows in the Talk box)
+      if (arcadeCleanup) { try { arcadeCleanup(); } catch {} arcadeCleanup = null; }
       arcadeSfx('over');
       let isNewBest = false;
       if (ltApi) {
@@ -144,11 +185,16 @@
     let rx = W / 2, obs = [], coins = [], rSpawn = 0;
 
     // --- Input wiring ---
+    // Keys typed into a text field (the Talk box is a TEXTAREA) or while the Life pane is hidden are not
+    // the arcade's
+    const typingOrHidden = (e) => {
+      const el = e.target && e.target.nodeType === 1 ? e.target : document.activeElement;
+      if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return true;
+      return !document.body.contains(canvasEl) || canvasEl.offsetParent === null;
+    };
     const onKeyDown = (e) => {
-      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key) && document.activeElement?.tagName !== 'INPUT') {
-        // only prevent scroll if canvas is in view
-        if (document.body.contains(canvasEl)) e.preventDefault();
-      }
+      if (typingOrHidden(e)) return;
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault();
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
       if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = true;
@@ -436,20 +482,23 @@
     const grid = api.updateSolarGrid(ng, hr, st.weather);
     const ltApi = globalThis.keloLongTermApi;
     const hi = ltApi ? (ltApi.loadLongTerm(window.localStorage).arcadeBest || 0) : 0;
+    // What he really did (js/pastimes.js keeps these)
+    const life = st.life || {};
+    const fishCaught = Math.max(Number(life.fishCaught) || 0, Array.isArray(st.fishLog) ? st.fishLog.length : 0);
+    const mealsCooked = Math.max(Number(life.mealsCooked) || 0, Array.isArray(st.mealsCooked) ? st.mealsCooked.length : 0);
+    const starsKnown = st.unlockedFeatures && st.unlockedFeatures.stars && Array.isArray(st.unlockedFeatures.stars.known) ? st.unlockedFeatures.stars.known.length : 0;
 
     host.innerHTML = `
       <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] space-y-1 mb-2">
         <div class="flex justify-between"><span>⚡ Solar Micro-Grid: <b>${grid.solarKw} kW</b></span><span>🔋 Battery: <b>${grid.batteryPct}%</b></span></div>
-        <div class="flex justify-between"><span>🐟 Fish: ${ng.fishCaught.length} · 🔭 Stars: ${ng.constellations.length}</span><span>🍯 Honey: ${ng.honeyJars} · 🍎 Orchard: ${ng.orchardYield}</span></div>
-        <div class="flex justify-between"><span>🛸 Drones: ${ng.droneFlights} · ⛏️ Cavern: ${ng.cavernFinds}</span><span>${ng.secondPet ? `🦉 ${esc(ng.secondPet)}` : '🛶 Islets: ' + ng.isletsVisited}</span></div>
-        <div class="text-sky-300/90">🤖 Kelo-1: ${esc(ng.lastAutoNote)}</div>
+        <div class="flex justify-between"><span>🐟 Fish caught: ${fishCaught} · ✨ Constellations: ${starsKnown}</span><span>🍳 Meals cooked: ${mealsCooked}${ng.secondPet ? ` · 🦉 ${esc(ng.secondPet)}` : ''}</span></div>
+        <div class="text-sky-300/90">💭 Kelo-1 is thinking: ${esc(ng.lastAutoNote)}</div>
       </div>
       <div class="flex flex-wrap gap-1.5 mb-2">
-        <button type="button" id="btnNgStl" class="ui-btn text-xs">🧊 Export .STL</button>
+        <button type="button" id="btnNgStl" class="ui-btn text-xs" title="Download Kelo-1’s most recent creation as a 3D-printable STL (millimetres)">🧊 Export .STL</button>
         <button type="button" id="btnNgPostcard" class="ui-btn text-xs">🖼️ Postcard PNG</button>
         <button type="button" id="btnNgMic" class="ui-btn text-xs">🎙️ Voice Chat</button>
-        <button type="button" id="btnNgLang" class="ui-btn text-xs">🌐 ${esc(api.LANG_PACKS[ng.lang]?.label || 'English')}</button>
-        <button type="button" id="btnNgTour" class="ui-btn text-xs">🧭 60s Tour</button>
+        <button type="button" id="btnNgLang" class="ui-btn text-xs" title="The language Voice Chat listens for">🎙️ Voice: ${esc(api.LANG_PACKS[ng.lang]?.label || 'English')}</button>
         <button type="button" id="btnNgWhatsNew" class="ui-btn text-xs">✨ What’s New</button>
       </div>
       <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 text-[11px] space-y-2">
@@ -476,14 +525,7 @@
         </div>
       </div>`;
 
-    document.getElementById('btnNgStl')?.addEventListener('click', () => {
-      const stl = api.buildCraftStlText('Kelo_Creation');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([stl], { type: 'model/stl' }));
-      a.download = 'kelo-creation.stl';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    });
+    document.getElementById('btnNgStl')?.addEventListener('click', downloadLatestCreationStl);
     document.getElementById('btnNgPostcard')?.addEventListener('click', downloadPostcardPng);
     document.getElementById('btnNgMic')?.addEventListener('click', () => {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -502,13 +544,8 @@
       const keys = Object.keys(api.LANG_PACKS);
       ng.lang = keys[(keys.indexOf(ng.lang) + 1) % keys.length];
       persist();
-      if (typeof showToast === 'function') showToast(`🌐 Language: ${api.LANG_PACKS[ng.lang].label}`);
+      if (typeof showToast === 'function') showToast(`🎙️ Voice Chat now listens for ${api.LANG_PACKS[ng.lang].label}`);
       renderNextGenPanel();
-    });
-    document.getElementById('btnNgTour')?.addEventListener('click', () => {
-      ng.tourDone = true;
-      persist();
-      if (typeof showToast === 'function') showToast(`🧭 ${(api.LANG_PACKS[ng.lang] || api.LANG_PACKS.en).tourDone}`);
     });
     document.getElementById('btnNgWhatsNew')?.addEventListener('click', () => {
       ng.seenChangelog = '1.1.4';
@@ -546,9 +583,8 @@
         if (typeof state !== 'undefined' && state && !state.isSleeping && !state.isBusy) {
           const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
           const inLA = typeof laTrip !== 'undefined' && Boolean(laTrip.inLA);
-          const shadow = keloSideGameState();
-          const note = api.runAutonomousNextGenStep(ng, shadow, season, inLA);
-          keloSideGameSettle(shadow, note);
+          // Wishes only (js/nextgen-data.js): no money, food or stats change
+          const note = api.runAutonomousNextGenStep(ng, state, season, inLA);
           persist();
           if (!state.speechBubble) state.speechBubble = note;
         }
@@ -568,19 +604,6 @@
     });
   }
 
-  // 5-second startup FPS probe (#7)
-  let fpsFrames = 0, fpsStart = 0;
-  function probeFps(ts) {
-    if (!fpsStart) fpsStart = ts;
-    fpsFrames += 1;
-    if (ts - fpsStart >= 5000) {
-      const avgFps = (fpsFrames * 1000) / Math.max(1, ts - fpsStart);
-      if (avgFps < 22 && typeof setGraphicsLevel === 'function' && typeof graphicsLevel === 'string' && graphicsLevel === 'high') {
-        setGraphicsLevel('balanced', false);
-      }
-      return;
-    }
-    requestAnimationFrame(probeFps);
-  }
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(probeFps);
+  // (The 5-second startup FPS probe that was here is gone: it lowered a Graphics level the visitor had
+  // chosen. js/realism.js runs the one frame-rate watcher, which leaves a chosen level alone.)
 })();

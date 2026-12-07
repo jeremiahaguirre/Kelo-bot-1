@@ -2,9 +2,10 @@
 // Loaded after earthworks.js. Blasting rock to open a way for a new road, and new road jobs that find a line:
 //   - Dynamite is a road-works supply ("A case of 50 sticks of dynamite with blasting caps"), stored on his
 //     shelves like the others and asked for at the Post Office when a road needs it.
-//   - blastRock(at): the safe procedure. Never within BLAST_KEEP_BUILDINGS of a building or near a person or
-//     a vehicle; he carries the charge from the Storehouse, kneels at the rock face, sets it, walks back
-//     at least BLAST_SAFE_DIST along the way he came, calls the warning, blasts (a flash, a dust cloud,
+//   - blastRock(at): the safe procedure. Never within BLAST_KEEP_BUILDINGS of a building or town, or with a
+//     person near; machines are driven out past BLAST_MACHINE_DIST first. He carries the charge from the
+//     Storehouse, kneels at the rock face, sets it, walks back to a firing point as far as BLAST_SAFE_DIST
+//     (never closer than BLAST_MIN_SAFE; the way he came when he can), calls the warning, blasts (a flash, a dust cloud,
 //     flying rock), waits for the dust, walks back to look. The rock really goes: the ground is cut down
 //     to the road's line across the blast (js/earthworks.js layer) and the broken rock lies beside it as
 //     rubble; a 'blast' world edit keeps the record (saved; old saves have none).
@@ -13,8 +14,23 @@
 //     rocky stretches, which are blasted before the dozer clears. Never through buildings, town, water,
 //     other roads or off-limits ground.
 
-const BLAST_SAFE_DIST = 22;          // units (about 14 m), from the charge to where he waits
-const BLAST_KEEP_BUILDINGS = 14;     // no charge closer than this to a building
+// Distances, in world units (the home map is 1.6 units a metre, SITE.unitsPerMetre). Real surface blasting
+// clears people from a blast area of at least a few hundred metres and the blaster fires from well back; the
+// whole valley here is only about 90 x 110 m, so these are as far as the map allows:
+// - He retreats as far as he can reach up to 150 m (BLAST_SAFE_DIST, 240 units), trying the way he came first
+//   and then every other direction, stepping down to the nearest he will accept, 60 m (BLAST_MIN_SAFE, 96
+//   units). Anywhere he cannot get 60 m back is not blasted. Nobody may be inside the distance he fires from.
+// - Machines are driven out to at least 50 m (BLAST_MACHINE_DIST, 80 units) before the charge goes in; one he
+//   cannot move (broken down, a boat, a helicopter) stops the blast.
+// - No charge within 50 m of a building (BLAST_KEEP_BUILDINGS, 80 units), or of town.
+// The quarry face (more than 150 units from the quarry's buildings) and road lines out in the foothills stay
+// usable; a road line near buildings or town is refused when the line is planned (blastRouteCheck).
+const BLAST_SAFE_DIST = 240;          // 150 m: as far back as he goes, when the ground lets him
+const BLAST_MIN_SAFE = 96;            // 60 m: never fired from closer than this
+const BLAST_MACHINE_DIST = 80;        // 50 m: machines moved at least this far from the charge
+const BLAST_KEEP_BUILDINGS = 80;      // 50 m: no charge closer than this to a building or to town
+const BLAST_RETREAT_STEPS = [240, 200, 160, 128, 96];
+const BLAST_NO_TARGET = { x: 1e6, z: 1e6 };   // (pointBlocked ignores an obstacle that holds its target: none here)
 const BLAST_ROCK_GRADE = 0.55;       // ground steeper than this on a road line is rock to blast
 if (typeof RW_SUPPLIES !== 'undefined' && !RW_SUPPLIES.dynamite) {
   RW_SUPPLIES.dynamite = { label: 'dynamite', ask: 'A case of 50 sticks of dynamite with blasting caps', re: /dynamite|blasting caps/i, unit: 'sticks', per: 50,
@@ -24,9 +40,62 @@ if (typeof RW_SUPPLIES !== 'undefined' && !RW_SUPPLIES.dynamite) {
 // --- Is it safe to blast here? -------------------------------------------------------------------------
 function blastSafeAt(p) {
       if (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => o.building && obstacleProbe(o, p.x, p.z).d < BLAST_KEEP_BUILDINGS)) return 'too close to a building';
-      if (typeof TOWN !== 'undefined' && p.x > TOWN.minX - 8 && p.x < TOWN.maxX + 8 && p.z > TOWN.minZ - 8 && p.z < TOWN.maxZ + 8) return 'too close to town';
-      if ((state.vehicles || []).some(v => Math.hypot(v.x - p.x, v.z - p.z) < 10)) return 'a machine is parked too close';
-      if (typeof ambPeople !== 'undefined' && ambPeople.some(q => q.route && Math.hypot(q.route[0][0] + (q.route[1][0] - q.route[0][0]) * q.u - p.x, q.route[0][1] + (q.route[1][1] - q.route[0][1]) * q.u - p.z) < BLAST_SAFE_DIST)) return 'someone is nearby';
+      const K = BLAST_KEEP_BUILDINGS;
+      if (typeof TOWN !== 'undefined' && p.x > TOWN.minX - K && p.x < TOWN.maxX + K && p.z > TOWN.minZ - K && p.z < TOWN.maxZ + K) return 'too close to town';
+      // (machines he can drive out of the way are moved before the charge goes in: blastClearMachines)
+      const stuck = (state.vehicles || []).find(v => Math.hypot(v.x - p.x, v.z - p.z) < BLAST_MACHINE_DIST && !blastCanMove(v));
+      if (stuck) return `the ${typeof plainItem === 'function' ? plainItem(stuck.name).toLowerCase() : stuck.name} is too close and cannot be moved`;
+      if (blastPeopleWithin(p, BLAST_MIN_SAFE)) return 'someone is nearby';
+      return null;
+    }
+function blastPeopleWithin(p, R) {
+      return typeof ambPeople !== 'undefined' && ambPeople.some(q => q.route && Math.hypot(q.route[0][0] + (q.route[1][0] - q.route[0][0]) * q.u - p.x, q.route[0][1] + (q.route[1][1] - q.route[0][1]) * q.u - p.z) < R);
+    }
+// A machine he can drive clear: on land, not broken down
+function blastCanMove(v) {
+      const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
+      return !!type && type.mode === 'land' && !v.broken && typeof driveVehicle === 'function';
+    }
+// Where he can stand to fire: dry, open ground he can get to, as far as he can up to BLAST_SAFE_DIST; the way
+// he came first, then the other directions nearest to it
+function blastStandOk(x, z) {
+      if (z > 9.2) return false;                                            // the lake
+      const H = getAnalyticalGroundHeight;
+      if (H(x, z) < (typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18) + 0.1) return false;
+      if (Math.abs(H(x + 1, z) - H(x - 1, z)) + Math.abs(H(x, z + 1) - H(x, z - 1)) > 2.4) return false;   // too steep to stand
+      if (typeof pointBlocked === 'function' && pointBlocked(x, z, BLAST_NO_TARGET)) return false;
+      return true;
+    }
+function blastRetreatSpot(at, from) {
+      const back = Math.atan2(from.z - at.z, from.x - at.x);
+      const dirs = [];
+      for (let i = 0; i < 24; i++) { const off = Math.ceil(i / 2) * (Math.PI / 12) * (i % 2 ? 1 : -1); dirs.push(back + off); }
+      for (const d of BLAST_RETREAT_STEPS) {
+        for (const a of dirs) {
+          const x = at.x + Math.cos(a) * d, z = at.z + Math.sin(a) * d;
+          if (blastStandOk(x, z) && !blastPeopleWithin(at, d)) return { x, z, d };
+        }
+      }
+      return null;
+    }
+// Every machine near the charge is driven out past BLAST_MACHINE_DIST, straight away from it. False if one
+// could not be moved far enough.
+async function blastClearMachines(at) {
+      for (const v of (state.vehicles || []).slice()) {
+        if (Math.hypot(v.x - at.x, v.z - at.z) >= BLAST_MACHINE_DIST) continue;
+        if (!blastCanMove(v)) return v;
+        const a = Math.atan2(v.z - at.z, v.x - at.x) || 0;
+        let to = null;
+        for (let k = 0; k < 12 && !to; k++) {
+          const b = a + Math.ceil(k / 2) * (Math.PI / 6) * (k % 2 ? 1 : -1), x = at.x + Math.cos(b) * (BLAST_MACHINE_DIST + 8), z = at.z + Math.sin(b) * (BLAST_MACHINE_DIST + 8);
+          if (blastStandOk(x, z)) to = { x, z };
+        }
+        if (!to) return v;
+        state.speechBubble = `Moving the ${typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name} back out of the blast area first.`;
+        if (typeof renderAllUI === 'function') renderAllUI();
+        await driveVehicle(v, to, 'Moving a machine clear of the blast');
+        if (Math.hypot(v.x - at.x, v.z - at.z) < BLAST_MACHINE_DIST) return v;
+      }
       return null;
     }
 
@@ -107,6 +176,11 @@ async function blastRock(at, opts = {}) {
       const why = blastSafeAt(at);
       if (why) { state.speechBubble = `I won't blast there: ${why}.`; if (typeof renderAllUI === 'function') renderAllUI(); return { ok: false, why }; }
       const r = opts.r || 4.5;
+      // 0. where he will fire from, and every machine moved out of the way before any charge comes out
+      const retreat = blastRetreatSpot(at, { x: state.botPos.x, z: state.botPos.z });
+      if (!retreat) { state.speechBubble = `I won't blast there: I can't get ${Math.round(BLAST_MIN_SAFE / 1.6)} m back from it.`; if (typeof renderAllUI === 'function') renderAllUI(); return { ok: false, why: 'no safe place to fire from' }; }
+      const stuckMachine = await blastClearMachines(at);
+      if (stuckMachine) { const n = typeof plainItem === 'function' ? plainItem(stuckMachine.name).toLowerCase() : stuckMachine.name; state.speechBubble = `I won't blast yet: I couldn't move the ${n} far enough back.`; if (typeof renderAllUI === 'function') renderAllUI(); return { ok: false, why: 'a machine is too close' }; }
       // 1. the charge from the Storehouse, carried in both hands
       state.moodEmoji = '🧨'; state.moodTitle = 'Blasting rock for the road';
       state.speechBubble = 'One charge from the magazine. Carried steady, caps kept apart.';
@@ -126,14 +200,19 @@ async function blastRock(at, opts = {}) {
       set.position.set(at.x, getAnalyticalGroundHeight(at.x, at.z), at.z);
       scene.add(set);
       state.microPose = 'normal';
-      // 3. back the way he came, at least the safe distance, and the warning
+      // 3. back to where he fires from (the way he came when the ground allows), and the warning
       const dx = from.x - at.x, dz = from.z - at.z, L = Math.hypot(dx, dz) || 1;
-      const safe = { x: at.x + dx / L * BLAST_SAFE_DIST, z: at.z + dz / L * BLAST_SAFE_DIST };
-      state.speechBubble = 'Walking back to the safe line. Nobody past the flags.';
-      state.targetPos = safe;
-      await waitForArrival(90000);
+      state.speechBubble = `Walking back ${Math.round(retreat.d / 1.6)} metres to the firing point. Nobody past the flags.`;
+      state.targetPos = { x: retreat.x, z: retreat.z };
+      await waitForArrival(240000);
       const away = Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z);
-      if (away < BLAST_SAFE_DIST * 0.8) { scene.remove(set); state.speechBubble = 'I could not get far enough back, so I took the charge out again.'; return { ok: false, why: 'not far enough back' }; }
+      if (away < Math.max(BLAST_MIN_SAFE, retreat.d * 0.85) || blastPeopleWithin(at, away)) {
+        // (he walks back to the charge and takes it out again)
+        state.speechBubble = 'I could not get far enough back, so I am taking the charge out again.';
+        state.targetPos = { x: at.x, z: at.z }; await waitForArrival(240000);
+        scene.remove(set);
+        return { ok: false, why: 'not far enough back' };
+      }
       state.speechBubble = 'Fire in the hole! Fire in the hole! Fire in the hole!';
       if (typeof renderAllUI === 'function') renderAllUI();
       await blastWait(1800);
@@ -168,7 +247,7 @@ async function blastRock(at, opts = {}) {
       state.speechBubble = `All clear. About ${e.m3} m³ of rock is gone and the way is open.`;
       state.targetPos = { x: at.x + dx / L * (r + 2), z: at.z + dz / L * (r + 2) };
       await waitForArrival(60000);
-      if (typeof addDiaryEntry === 'function') try { addDiaryEntry(`I blasted rock to open a way for the road: one charge set in the face, everyone clear, ${BLAST_SAFE_DIST >= 22 ? 'fourteen metres' : 'well'} back, then about ${e.m3} m³ of rock gone. The dozer can clear the rubble now.`); } catch (err) {}
+      if (typeof addDiaryEntry === 'function') try { addDiaryEntry(`I blasted rock to open a way for the road: one charge set in the face, everyone clear, ${Math.round(Math.hypot(retreat.x - at.x, retreat.z - at.z) / 1.6)} metres back, then about ${e.m3} m³ of rock gone. The dozer can clear the rubble now.`); } catch (err) {}
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       return { ok: true, edit: e };
     }
@@ -207,7 +286,8 @@ function blastRouteCheck(x, z, toX, toZ, w) {
         }
       }
       if (rock > BLAST_MAX_ROCK) return null;
-      if (blasts.some(b => blastSafeAt(b))) return null;
+      // (every blast on it must be one he could fire: clear of buildings and town, and a firing point he can reach)
+      if (blasts.some(b => blastSafeAt(b) || !blastRetreatSpot(b, { x, z }))) return null;
       const near = (state.worldEdits || []).some(e => e.type === 'road' && typeof segDist === 'function' && [0, 0.5, 1].some(f => segDist(x + (toX - x) * f, z + (toZ - z) * f, e) < (e.width || 1.5) / 2 + w / 2 + 1));
       if (near) return null;
       return { trees: [...trees].map(t => ({ id: t.id, x: t.x, z: t.z })), blasts };

@@ -92,3 +92,39 @@ describe('blasting: the dozer at each tree', () => {
     assert.equal(runInCtx(ctx, `log.length`), 0);
   });
 });
+
+describe('blasting: distances (real practice, as far as the map allows)', () => {
+  function ground(ctx, fn) {
+    runInCtx(ctx, `getAnalyticalGroundHeight = ${fn}; var worldObstacles = []; function pointBlocked() { return false; } function obstacleProbe(o, x, z) { return { d: Math.hypot(o.x - x, o.z - z) }; }`);
+  }
+  it('the firing point is as far as he can get, up to 150 m, the way he came first', () => {
+    const ctx = setup();
+    ground(ctx, '() => 1');
+    const s = runInCtx(ctx, `blastRetreatSpot({ x: -250, z: -250 }, { x: -150, z: -250 })`);
+    assert.equal(s.d, 240);
+    assert.ok(Math.abs(s.z - -250) < 1e-6 && s.x > -250, 'straight back the way he came');
+  });
+  it('with ground only 100 m wide (water beyond), the firing point steps down; under 60 m he does not blast', () => {
+    const ctx = setup();
+    ground(ctx, '(x, z) => (Math.hypot(x, z + 200) < 160 ? 1 : -5)');
+    const s = runInCtx(ctx, `blastRetreatSpot({ x: 0, z: -200 }, { x: 10, z: -200 })`);
+    assert.ok(s && s.d <= 160 && s.d >= 96);
+    ground(ctx, '(x, z) => (Math.hypot(x, z + 200) < 90 ? 1 : -5)');
+    assert.equal(runInCtx(ctx, `blastRetreatSpot({ x: 0, z: -200 }, { x: 10, z: -200 })`), null);
+  });
+  it('no charge within 50 m of a building; a broken-down machine close by stops it; a working one is moved', async () => {
+    const ctx = setup();
+    ground(ctx, '() => 1');
+    runInCtx(ctx, `worldObstacles.push({ building: true, x: 60, z: -300 });`);
+    assert.match(runInCtx(ctx, `blastSafeAt({ x: 0, z: -300 })`), /building/);
+    assert.equal(runInCtx(ctx, `blastSafeAt({ x: -40, z: -300 })`), null);
+    runInCtx(ctx, `VEHICLE_TYPES = [{ kind: 'dozer', re: /dozer/i, mode: 'land' }]; function vehicleTypeFor(n) { return VEHICLE_TYPES.find(t => t.re.test(n)) || null; }
+      state.vehicles = [{ id: 'd', name: 'A bulldozer', kind: 'dozer', x: -60, z: -300 }];`);
+    assert.equal(runInCtx(ctx, `blastSafeAt({ x: -40, z: -300 })`), null, 'a machine he can move does not stop it');
+    const stuck = await runInCtx(ctx, `blastClearMachines({ x: -40, z: -300 })`);
+    assert.equal(stuck, null);
+    assert.ok(runInCtx(ctx, `Math.hypot(state.vehicles[0].x + 40, state.vehicles[0].z + 300)`) >= 80);
+    runInCtx(ctx, `state.vehicles[0].x = -50; state.vehicles[0].broken = { why: 'a flat battery' };`);
+    assert.match(runInCtx(ctx, `blastSafeAt({ x: -40, z: -300 })`), /cannot be moved/);
+  });
+});

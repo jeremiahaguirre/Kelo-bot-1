@@ -94,6 +94,24 @@ Everything new, in LA or anywhere else, must be built at least as real as the ho
   - lit rooms (`lightPower`, `ownLight`);
   - materials with weathering like the home world (`hvGrime`-style dirt and wear, PBR materials);
   - things stand on the ground, with no floating or sinking.
+- **Look: the same visual systems as the home world.** Anything new must use these (or match them, where LA has its own version), at every graphics level (Low/Medium/High in `graphics()`):
+  - **Surfaces:** real textures with surface detail (`surfacedetail.js`: normal maps from the textures for siding, brick, plaster, shingles, metal roof, cladding, wood, stone), weathering (`hvGrime`-style dirt low down and wear on edges), and PBR materials through `finishMaterial`.
+  - **Building detail** like the North Yard sheds:
+    - plinths, eaves, glazing and mullions;
+    - door lamps, rooflights, canopies and signs;
+    - window frames and real door frames;
+    - interiors that are furnished and lit.
+  - **Ground:** the terrain shader's dirt patches, scree and rock with height, sand and wet sand at water, rock strata and moss, cliff and ground normal maps, cloud shadows, and blending into the ground.
+  - **Plants:** trees as leaf cards and fir skirts that sway on the GPU, sized and leaning a little differently, with seasons (leaf colour, bare in winter, snow); grass tufts and flowers near the camera.
+  - **Water:** reflections (`LOOK.water`), sun glitter, foam at the shore.
+  - **Light and air:**
+    - contact shadows under buildings, trees and rocks, and soft shadows;
+    - ambient occlusion (N8AO), haze and mist, sun in-scatter, light shafts, bloom and colour grading;
+    - sky clouds;
+    - weather (rain, snow, overcast) and day/night with lit windows and street lamps;
+    - air particles, chimney smoke and flags.
+  - **Performance:** static objects are registered in chunks (`chunks.js`) or merged, and draw calls are watched.
+  - **Proof:** side-by-side screenshots of the new place and a matching home-world view at the same time of day and graphics level, plus `userData.fx` counts showing the effects are actually drawn.
 - **Kelo does it himself:** no teleporting, no instant results. Every task is walked, carried, driven or built on the spot, and supplies come only through the Post Office.
 - **Honest UI:** ETAs, captions, titles and the diary match what is really happening and update when it ends.
 - **Performance:**

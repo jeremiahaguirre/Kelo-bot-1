@@ -24,8 +24,8 @@ const LL_RAMP = { up: -1.35, down: Math.asin(LL_DECK_Y / LL_RAMP_LEN) };   // ra
 const LL_MAX_ARTIC = 1.05;             // radians (60°): the most the trailer folds against the tractor
 const LL_LOADED_SPEED = 0.7;           // loaded, it goes at 70% of its empty speed (gentler braking too)
 const LL_WINCH_MS = 0.25, LL_CRAWL_MS = 0.4;   // metres a second up the ramps: on the winch, under its own power
-// units of straight run-in before it stops: driving straight, a trailer's fold halves about every 0.7 trailer
-// lengths, so 36 units (22 m) takes it from the 60° limit to under 6°
+// units of straight driving before it stops or backs up: driving straight, a trailer's fold halves about every
+// 0.7 trailer lengths, so 36 units (22 m) takes it from the 60° limit to under 6°
 const LL_RUN_IN = 36;
 
 function lowloaderModel() {
@@ -305,11 +305,25 @@ async function lowloaderRecover(v, service) {
         const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;   // from the tractor's origin (negative)
         const ahead = end + 1.5 * HV_U - rampFoot;
         const spot = { x: v.x + ffx * ahead, z: v.z + ffz * ahead };
-        // (it comes in straight over the last LL_RUN_IN units, so the trailer is straight behind it when it stops:
-        // an articulated rig is never backed and filled into place)
-        const via = { x: spot.x - ffx * LL_RUN_IN, z: spot.z - ffz * LL_RUN_IN };
-        maintNote('lowloader-start', { id: v.id, ll: ll.id, spot: [+spot.x.toFixed(1), +spot.z.toFixed(1)], via: [+via.x.toFixed(1), +via.z.toFixed(1)], back });
-        if ((await driveVehicle(ll, spot, `Bringing the low-loader to the ${plain(v)}`, { rotY: face, via })) === false) { maintTowLater(v); return 'tow-failed'; }
+        // As a driver loads a ramp trailer: it pulls up past the machine and drives on straight for LL_RUN_IN units
+        // (from just ahead of the loading spot, clear of the machine, so the trailer is straight behind it), then
+        // reverses straight back to the loading spot. An articulated rig is never backed and filled into place.
+        const via = { x: spot.x + ffx * 6, z: spot.z + ffz * 6 }, fwd = { x: via.x + ffx * LL_RUN_IN, z: via.z + ffz * LL_RUN_IN };
+        maintNote('lowloader-start', { id: v.id, ll: ll.id, spot: [+spot.x.toFixed(1), +spot.z.toFixed(1)], via: [+via.x.toFixed(1), +via.z.toFixed(1)], fwd: [+fwd.x.toFixed(1), +fwd.z.toFixed(1)], back });
+        if ((await driveVehicle(ll, fwd, `Bringing the low-loader to the ${plain(v)}`, { rotY: face, via })) === false) { maintTowLater(v); return 'tow-failed'; }
+        // back in the cab, and straight back to the loading spot, slowly, mirrors on the ramps
+        state.targetPos = boardingSpot(ll); await waitForArrival(60000);
+        if (Math.hypot(state.botPos.x - state.targetPos.x, state.botPos.z - state.targetPos.z) < 3 && Math.abs(Math.atan2(Math.sin((ll.rotY || 0) - face), Math.cos((ll.rotY || 0) - face))) < 0.2 && typeof tripReverse === 'function') {
+          state.riding = ll.id; state.ridingMode = 'land'; state.ridingSpeed = 0.5;
+          state.botPos = { x: ll.x, z: ll.z }; state.botRotY = (ll.rotY || 0) + Math.PI / 2;
+          state.moodTitle = `Backing the low-loader up to the ${plain(v)}`;
+          state.speechBubble = 'Reversing slowly, straight back, watching the ramps in the mirrors.';
+          try { await tripReverse(ll, spot, 1.3); } finally {
+            state.riding = null; state.ridingMode = null; state.ridingSpeed = 1;
+            ll.x = Math.round(ll.x * 100) / 100; ll.z = Math.round(ll.z * 100) / 100;
+            state.botPos = boardingSpot(ll); state.targetPos = { ...state.botPos };
+          }
+        }
         const off = Math.hypot(ll.x - spot.x, ll.z - spot.z), turn = Math.abs(Math.atan2(Math.sin((ll.rotY || 0) - face), Math.cos((ll.rotY || 0) - face)));
         const artic = Math.abs(m.userData.llArtic || 0);
         maintNote('lowloader-reach', { id: v.id, off: +off.toFixed(2), turn: +turn.toFixed(3), artic: +artic.toFixed(3) });

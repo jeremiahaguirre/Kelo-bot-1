@@ -63,7 +63,7 @@
         persist();
         dueCaps.forEach(c => { if (typeof showToast === 'function') showToast(`⏳ Time Capsule opened: "${c.note}"`); });
       }
-      const savPct = Math.min(100, Math.round(((Number(st.wallet) || 0) / Math.max(1, lt.savingsGoal.target)) * 100));
+      const savPct = Math.min(100, Math.round((keloWalletAmount() / Math.max(1, lt.savingsGoal.target)) * 100));
       const reg = api.REGULARS[(new Date().getDate()) % api.REGULARS.length];
       body = `
         <div class="grid grid-cols-2 gap-1.5 text-[11px] mb-2">
@@ -71,7 +71,7 @@
           <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800"><div class="text-slate-400">Kelowna Town Era</div><div class="font-bold text-slate-100">🏛️ Era ${lt.townEra} (Year ${year})</div></div>
         </div>
         <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] mb-2">
-          <div class="flex justify-between font-semibold text-slate-200 mb-1"><span>🎯 Kelo’s Goal: ${esc(lt.savingsGoal.title)}</span><span>$${Math.round(Number(st.wallet) || 0)} / $${lt.savingsGoal.target}</span></div>
+          <div class="flex justify-between font-semibold text-slate-200 mb-1"><span>🎯 Kelo’s Goal: ${esc(lt.savingsGoal.title)}</span><span>$${Math.round(keloWalletAmount())} / $${lt.savingsGoal.target}</span></div>
           <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-400" style="width:${savPct}%"></div></div>
         </div>
         <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] space-y-0.5 mb-2">
@@ -221,7 +221,9 @@
         const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
         const inLA = typeof laTrip !== 'undefined' && Boolean(laTrip.inLA);
         const todayStr = new Date().toISOString().slice(0, 10);
-        const note = api.runAutonomousLegacyStep(lt, state, season, inLA, todayStr);
+        const shadow = keloSideGameState();
+        const note = api.runAutonomousLegacyStep(lt, shadow, season, inLA, todayStr);
+        keloSideGameSettle(shadow);
         if (note) {
           persist();
           if (!state.speechBubble) state.speechBubble = note;

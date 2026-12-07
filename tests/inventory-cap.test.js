@@ -2,7 +2,7 @@
 
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameContext, runInCtx, getState } = require('./harness');
+const { createGameContext, loadScript, runInCtx, getState } = require('./harness');
 
 describe('inventory-cap: soft caps, log bounds, and O(1) storehouse cache', () => {
   function setup() {
@@ -126,4 +126,18 @@ describe('inventory-cap: soft caps, log bounds, and O(1) storehouse cache', () =
     assert.notEqual(third, first);
     assert.equal(third.length, 3);
   });
+
+  it('a belonging renamed in place (a snapped shovel) is seen by the Storehouse cache', () => {
+    const ctx = setup();
+    loadScript(ctx, 'js/materials.js');
+    const state = getState(ctx);
+    state.belongings = [{ name: 'Brass Compass', category: 'other' }, { name: 'A sturdy shovel', category: 'tool' }, { name: 'Copper Mug', category: 'other' }];
+    const before = Array.from(runInCtx(ctx, `storedItems()`), x => x.name || x);
+    assert.ok(before.some(n => /sturdy shovel/.test(n)));
+    runInCtx(ctx, `replaceOwnedItem('A sturdy shovel', 'A snapped shovel')`);
+    const after = Array.from(runInCtx(ctx, `storedItems()`), x => x.name || x);
+    assert.ok(after.some(n => /snapped shovel/.test(n)), JSON.stringify(after));
+    assert.ok(!after.some(n => /sturdy shovel/.test(n)));
+  });
 });
+

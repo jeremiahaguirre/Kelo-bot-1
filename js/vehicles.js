@@ -881,15 +881,47 @@ function vehicleDestination(v, type, target) {
       return dest;
     }
 
-// Walk to a vehicle, climb in, drive to a target, and park there
-async function driveVehicle(v, target, label) {
+// Waits until he is there, as long as he is still getting somewhere: a long drive in a slow, heavy machine
+// (or a manoeuvre, which can take it away from the goal for a while) is not cut off at a fixed time. It ends
+// when he arrives (true), or when he has made no progress for stallMs, or after maxMs (false).
+function waitForDriveArrival(maxMs = 600000, stallMs = 40000) {
+      return new Promise(resolve => {
+        const t0 = Date.now();
+        let best = Infinity, lastAt = t0, last = { x: state.botPos.x, z: state.botPos.z };
+        const check = () => {
+          const tp = state.targetPos, p = state.botPos, now = Date.now();
+          const d = Math.hypot(tp.x - p.x, tp.z - p.z);
+          const near = Math.max(0.6, typeof arrivalRadius === 'function' ? arrivalRadius(tp) + 0.15 : 0);
+          const manoeuvring = state.riding && typeof manState !== 'undefined' && !!manState.traj;
+          if (d < near && !manoeuvring) return resolve(true);
+          // progress: closer than ever, or (in a manoeuvre) moving at all
+          if (d < best - 0.4 || (manoeuvring && Math.hypot(p.x - last.x, p.z - last.z) > 0.3)) { best = Math.min(best, d); lastAt = now; }
+          last = { x: p.x, z: p.z };
+          if (now - lastAt > stallMs || now - t0 > maxMs) return resolve(false);
+          setTimeout(check, 500);
+        };
+        check();
+      });
+    }
+
+// Walk to a vehicle, climb in, drive to a target, and park there. opts.rotY: stop facing that way (the last
+// stretch is planned as a manoeuvre into the pose, js/manoeuvre.js), after opts.via if given. Returns false
+// when he could not reach the vehicle (he never jumps into it from afar); the caller checks where it stopped.
+async function driveVehicle(v, target, label, opts = {}) {
       const type = vehicleTypeFor(v.name);
       // Nothing parks on the runway field or its taxiway (js/agent.js)
       if (typeof runwayKeepOff === 'function') target = runwayKeepOff(target);
-      state.targetPos = boardingSpot(v);
+      // (already driving something else: not two at once)
+      if (state.riding && state.riding !== v.id) return false;
+      const board = boardingSpot(v);
+      state.targetPos = board;
       state.moodTitle = `Walking to the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
       renderAllUI();
-      await waitForArrival(60000);
+      await waitForDriveArrival(240000, 30000);
+      if (Math.hypot(state.botPos.x - board.x, state.botPos.z - board.z) > 3) {
+        state.speechBubble = `I couldn't get to the ${v.name.replace(/^(an?|the)\s+/i, '')}.`;
+        return false;
+      }
       state.riding = v.id;
       state.ridingSpeed = type.speed;
       state.ridingMode = type.mode;
@@ -915,8 +947,16 @@ async function driveVehicle(v, target, label) {
       if (typeof windWillCrash === 'function' && windWillCrash(v)) return crashInWind(v, target);
       // (round the plants' one-way truck loop first, when the trip goes into, out of or about it: js/plantsite.js)
       for (const wp of (typeof plantLoopWaypoints === 'function' ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
-      state.targetPos = vehicleDestination(v, type, target);
-      await waitForArrival(90000);
+      const posed = opts && Number.isFinite(opts.rotY) && type.mode === 'land' && typeof manSetPoseGoal === 'function';
+      if (posed && opts.via) { state.targetPos = { x: opts.via.x, z: opts.via.z }; await waitForDriveArrival(); }
+      if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
+      try {
+        state.targetPos = vehicleDestination(v, type, target);
+        if (posed && typeof currentPathKey !== 'undefined') currentPathKey = '';   // (plan now, from here: the manoeuvre into the pose)
+        await waitForDriveArrival();
+      } finally {
+        if (posed) manSetPoseGoal(null);
+      }
       if (air && mesh) {
         // A gentle descent onto the spot
         mesh.userData.landing = true;

@@ -195,8 +195,52 @@ const WS_CYCLES = {
   // Woodshop: sanding a small piece of furniture through four grits by hand, about 45 min
   woodshop: { step: /^Sanding through/, hours: 0.75 },
   // Wood lathe: turning a bowl from a blank, about 1.5 h
-  woodturning: { step: /^Turning the bowl/, hours: 1.5 }
+  woodturning: { step: /^Turning the bowl/, hours: 1.5 },
+  // Garage services, hands-on, each its usual shop time (flat-rate manual figures for a car or light truck)
+  garage: { steps: [
+    [/^Demounting the old tire/, 0.75],          // four tires off, new ones on and balanced: about 1 h in all
+    [/^Turning the brake rotors/, 0.5],         // rotors turned on the brake lathe
+    [/^Calipers cleaned, new pads in/, 0.5],     // pads and hardware, both axles
+    [/^Pulling the drain plug/, 0.25],           // an oil and filter change: about 30 min in all
+    [/^Pulling the engine with the hoist/, 1.5], // engine out
+    [/^Pressing new bearings in/, 3],            // bottom-end rebuild work
+    [/^New gaskets, engine back in/, 2],         // engine in, gaskets, everything reconnected
+    [/^MIG welding the cracked frame/, 1],       // a frame crack ground out and welded
+    [/^New seals on the leaking line/, 1],       // hydraulic line and seals
+    [/^Refilling and bleeding the cylinders/, 0.5],
+    [/^Terminals cleaned, new battery in/, 0.25]
+  ] }
 };
+// Post-processing stations (by the station a stop is at), as above: alone ones run while he does other
+// things and he comes back to take the parts out
+const WS_STATION_CYCLES = {
+  // Formlabs Form Wash: 10-20 min in IPA; Form Cure: 30-60 min at 60 C
+  wash: { hours: 0.25, alone: true, collect: 'Lifting the basket out of the IPA' },
+  cure: { hours: 0.5, alone: true, collect: 'Taking the parts off the turntable' },
+  // depowdering and bead blasting by hand: about 30 and 15 min
+  depowder: { hours: 0.5 }, beadblast: { hours: 0.25 },
+  // wire EDM taking a metal print off its build plate: about 1 h, unattended
+  edm: { hours: 1, alone: true, collect: 'Taking the part and the plate out of the tank' },
+  // a 316L stress relief (about 4-6 h at 650 C with the cool-down) and a binder-jet sinter (about 24 h)
+  furnace: { steps: [[/^Stress-relief/, 5], [/^Sintering it in the furnace/, 24]], alone: true, collect: 'Opening the furnace once it has cooled' },
+  // MJF unpacking and sieving, and PolyJet support removal at the waterjet: about 30 min each by hand
+  mjfstation: { hours: 0.5 }, waterjet: { hours: 0.5 },
+  // glass: the annealer ramps down overnight, about 12 h
+  annealer: { step: /^Annealing/, hours: 12, alone: true, collect: 'Opening the annealer: it cooled slowly overnight' }
+};
+// The cycle (if any) this step is: { hours, alone, collect } for the job's machine or for the station
+function wsCycleFor(jobKey, stopKey, title) {
+      const pick = c => {
+        if (!c) return null;
+        if (c.steps) { const s = c.steps.find(([re]) => re.test(title)); return s ? { ...c, hours: s[1] } : null; }
+        if (c.step) return c.step.test(title) ? c : null;
+        return c;   // a station with one main step
+      };
+      const main = WS_CYCLES[jobKey];
+      if (main) { const c = pick(main); if (c) return c; }
+      if (stopKey && stopKey !== jobKey && WS_STATION_CYCLES[stopKey]) return pick(WS_STATION_CYCLES[stopKey]);
+      return null;
+    }
 function wsWorldHourMs() { return (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 12 * 3600000) / 24; }
 // Real milliseconds as game time: "2 h 10 min", "25 min"
 function wsGameTime(ms) {
@@ -655,8 +699,9 @@ function wsBadgeTitle(t, max = 42) {
 async function machineStep(ctx, title, ms, anim = null, speech = null) {
       // An unattended cycle was just started in this visit: the rest of this stop waits for the collection
       if (wsCycleRun && wsCycleRun.leave) return;
-      const cyc = wsCycleRun && WS_CYCLES[wsCycleRun.key];
-      const isCycle = Boolean(cyc && cyc.step.test(title) && !(wsCycleRun.rec && wsCycleRun.rec.alone));
+      const stopNow = typeof workshopTrip !== 'undefined' && workshopTrip.stop ? workshopTrip.stop : null;
+      const cyc = wsCycleRun && !wsCycleRun.collecting ? wsCycleFor(wsCycleRun.key, stopNow && stopNow.key, title) : null;
+      const isCycle = Boolean(cyc);
       title = wsBadgeTitle(title);
       ctx.say(title, speech);
       if (ctx.def) ctx.work();
@@ -792,16 +837,23 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
 async function wsCycleStep(ctx, cyc, title, anim) {
       const w = workshopState();
       const run = wsCycleRun;
+      const stop = typeof workshopTrip !== 'undefined' && workshopTrip.stop ? workshopTrip.stop : { key: null, i: 0 };
+      const stopIdx = Number.isFinite(stop.origIdx) ? stop.origIdx : stop.i;
       let rec = run.rec;
+      // the cycle being collected or resumed is at its own stop; a cycle at a later stop (washing after
+      // printing, a furnace after the build) is a new one
+      if (rec && (rec.alone || rec.done || rec.stopIdx !== stopIdx)) {
+        if (rec.alone || rec.done) { run.prevRec = run.prevRec || rec; rec = null; }
+        else rec = null;
+      }
       if (!rec) {
-        const stop = typeof workshopTrip !== 'undefined' && workshopTrip.stop ? workshopTrip.stop : { key: null, i: 0 };
-        const planStop = run.plan && run.plan.stops ? run.plan.stops[stop.i] : null;
+        const planStop = run.plan && run.plan.stops ? run.plan.stops[stopIdx] : null;
         rec = run.rec = {
           id: 'cyc-' + Date.now().toString(36) + Math.floor(Math.random() * 1000), key: run.key,
           job: { ...(run.job || {}), product: run.plan && run.plan.product || (run.job && run.job.product) || null },
           product: run.plan && run.plan.product || null, title, alone: Boolean(cyc.alone),
           startAt: Date.now(), durMs: Math.round(cyc.hours * wsWorldHourMs()), doneMs: 0,
-          stopIdx: stop.i, stopKey: stop.key || run.key, floor: planStop && planStop.floor || 1
+          stopIdx, stopKey: stop.key || run.key, floor: planStop && planStop.floor || 1, collect: cyc.collect || null
         };
         w.cycles.push(rec);
         wsCycleLive.add(rec.id);
@@ -863,7 +915,7 @@ async function wsCollectCycle(rec) {
       if (rec.alone && wsCycleLeft(rec) > 0) return false;
       const plan = wsCyclePlans.get(rec.id) || def.plan({ ...(rec.job || {}) });
       if (!plan) return false;
-      const cyc = WS_CYCLES[rec.key] || {};
+      const collectTitle = rec.collect || (WS_CYCLES[rec.key] && WS_CYCLES[rec.key].collect) || `Taking it off the ${def.short || def.name}`;
       workshopJobRunning = { key: rec.key, at: Date.now(), title: plan.title || '', product: rec.product || plan.product || '' };
       state.isPracticing = true;
       wsCycleLive.add(rec.id);
@@ -876,18 +928,34 @@ async function wsCollectCycle(rec) {
         state.speechBubble = rec.alone ? `The ${def.name} should be done. Let's see.` : `I left this half done. Back to it.`;
         renderAllUI();
         const collect = {
-          key: rec.stopKey || rec.key, floor: rec.floor || 1, act: async ctx => {
+          key: rec.stopKey || rec.key, floor: rec.floor || 1, origIdx: rec.stopIdx || 0, act: async ctx => {
             if (!rec.alone && wsCycleLeft(rec) > 0) await machineStep(ctx, rec.title, 0);
-            await machineStep(ctx, cyc.collect || `Taking it off the ${def.short || def.name}`, 2500, null, rec.alone ? 'Done, and it came out right.' : null);
+            // (the collecting itself is never a new cycle)
+            wsCycleRun.collecting = true;
+            try { await machineStep(ctx, collectTitle, 2500, null, rec.alone ? 'Done, and it came out right.' : null); } finally { wsCycleRun.collecting = false; }
             return true;
           }
         };
-        const stops = [collect, ...(plan.stops || []).slice((rec.stopIdx || 0) + 1)];
-        const results = await goIntoWorkshop({ vehicle: null, stops });
+        // the stops after it (post-processing), each with its place in the plan (a later one may start a
+        // cycle of its own: then he leaves again and comes back for that)
+        const stops = [collect, ...(plan.stops || []).map((st, i) => ({ ...st, origIdx: i })).slice((rec.stopIdx || 0) + 1)];
+        const results = await goIntoWorkshop({ vehicle: null, stops, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
         if (!results) return false;
-        const ok = results.every(r => r !== false);
+        const next = wsCycleRun && wsCycleRun.leave && wsCycleRun.rec && wsCycleRun.rec !== rec ? wsCycleRun.rec : null;
         w.cycles = w.cycles.filter(c => c !== rec);
         wsCyclePlans.delete(rec.id);
+        if (next) {
+          // a station's own cycle started (the wash, the furnace...): the job goes on when that is collected
+          wsCyclePlans.set(next.id, plan);
+          wsCycleLive.delete(next.id);
+          state.speechBubble = `That's running now: about ${wsGameTime(next.durMs)} to go. I'll come back for it.`;
+          savePersistentBrainState();
+          renderAllUI();
+          return 'running';
+        }
+        // (a hands-on station cycle done in this visit is finished with)
+        if (wsCycleRun && wsCycleRun.rec && wsCycleRun.rec !== rec && wsCycleRun.rec.done) w.cycles = w.cycles.filter(c => c !== wsCycleRun.rec);
+        const ok = results.every(r => r !== false);
         w.jobs += 1;
         w.log.unshift({ key: rec.key, at: Date.now(), ok, what: rec.product || plan.product || plan.title || def.name });
         if (w.log.length > 30) w.log.length = 30;

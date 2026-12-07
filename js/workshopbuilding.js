@@ -1791,7 +1791,7 @@ async function runWorkshopVisit(plan) {
           // (a machine left running by itself: the stops after it wait for the collection, js/machines.js)
           if (plan.leave && plan.leave()) break;
           const floor = stop.floor || 1;
-          workshopTrip.stop = { key: stop.key || null, i: plan.stops.indexOf(stop), n: plan.stops.length, t0: performance.now() };
+          workshopTrip.stop = { key: stop.key || null, i: plan.stops.indexOf(stop), origIdx: stop.origIdx, n: plan.stops.length, t0: performance.now() };
           if (floor !== workshopTrip.floor && !veh) cur = await wsChangeFloor(site, cur, floor);
           const def = stop.key ? WORKSHOP_MACHINES[stop.key] : null;
           const stand = stop.stand || (def ? machineStand(def) : null);

@@ -426,7 +426,11 @@ describe('H3: welds and pours are hands-on real time too', () => {
     for (const f of ['js/machines.js', 'js/shopmaker.js']) loadScript(ctx, f);
     assert.equal(runInCtx(ctx, 'WELD_BEAD_GAME_HOURS * wsWorldHourMs()'), 22.5 * 60000);
     assert.equal(runInCtx(ctx, 'CAST_POUR_GAME_HOURS * wsWorldHourMs()'), 15 * 60000);
-    const bad = JSON.parse(runInCtx(ctx, `JSON.stringify(Object.entries(WS_CYCLES).filter(([, c]) => !(c.hours > 0) || !(c.step && typeof c.step.test === 'function') || (c.alone && !c.collect)).map(([k]) => k))`));
+    const bad = JSON.parse(runInCtx(ctx, `JSON.stringify([...Object.entries(WS_CYCLES), ...Object.entries(WS_STATION_CYCLES).map(([k, c]) => ['station:' + k, c])].filter(([k, c]) => {
+      const okSteps = Array.isArray(c.steps) && c.steps.length && c.steps.every(([re, h]) => re && typeof re.test === 'function' && h > 0);
+      const okOne = c.hours > 0 && (k.startsWith('station:') || (c.step && typeof c.step.test === 'function'));
+      return !(okSteps || okOne) || (c.alone && !c.collect);
+    }).map(([k]) => k))`));
     assert.deepEqual(bad, []);
   });
 });
@@ -500,5 +504,41 @@ describe('Hangar door 5: a wall with a door under a window band leaves the doorw
     assert.deepEqual(blocking, []);
     // and the wall is still closed elsewhere: something stands beside the door and under the window band
     assert.ok(panels.some(p => p.z > 0 && p.y === 0 && p.hh >= 6.5));
+  });
+});
+
+describe('H3: a job with a station cycle after the machine (print, then wash): he comes back twice', () => {
+  it('print runs alone, he collects it; the wash runs alone, he collects that; only then the product', async () => {
+    const ctx = setup();
+    const state = getState(ctx);
+    state.workshop = { known: { sla: { at: 1 } } };
+    runInCtx(ctx, `
+      var __log = [];
+      var workshopTrip = { stop: null };
+      var WORKSHOP_MACHINES = { sla: { key: 'sla', name: 'Formlabs Form 3 (SLA)', short: 'SLA printer', needs: [],
+        plan: job => ({ title: 'Printing', product: job.product || 'An SLA-printed part', stops: [
+          { key: 'sla', act: async ctx => { await machineStep(ctx, 'Printing a part layer by layer', 8000); __log.push('print-stop'); return true; } },
+          { key: 'wash', act: async ctx => { await machineStep(ctx, 'Washing the print in IPA', 4500); __log.push('wash-stop'); return true; } },
+          { key: 'clip', act: async ctx => { __log.push('clip'); return true; } }
+        ], finish: () => { addMadeThing(job.product || 'An SLA-printed part', 'SLA printer'); __log.push('finish'); } }) } };
+      goIntoWorkshop = async plan => { const r = []; for (const st of plan.stops) { if (plan.leave && plan.leave()) break;
+        workshopTrip.stop = { key: st.key || null, i: plan.stops.indexOf(st), origIdx: st.origIdx };
+        r.push(await st.act({ say() {}, work() {}, wait: ms => new Promise(res => setTimeout(res, Math.min(ms, 5))), animate: ms => new Promise(res => setTimeout(res, Math.min(ms, 5))) })); } return r; };
+      buildWorkshop3D = () => {};
+    `);
+    assert.equal(await runInCtx(ctx, `runMachineJob('sla', {}, 'test')`), 'running');
+    assert.equal(state.workshop.cycles.length, 1);
+    assert.equal(state.workshop.cycles[0].durMs, 4 * 30 * 60000);
+    state.workshop.cycles[0].startAt -= state.workshop.cycles[0].durMs + 1;
+    assert.equal(await runInCtx(ctx, `wsCollectCycle(state.workshop.cycles[0])`), 'running');
+    assert.equal(state.workshop.cycles.length, 1);
+    assert.equal(state.workshop.cycles[0].stopKey, 'wash');
+    assert.equal(state.workshop.cycles[0].durMs, 0.25 * 30 * 60000);
+    assert.equal(state.workshop.made.length, 0);
+    state.workshop.cycles[0].startAt -= state.workshop.cycles[0].durMs + 1;
+    assert.equal(await runInCtx(ctx, `wsCollectCycle(state.workshop.cycles[0])`), true);
+    assert.equal(state.workshop.cycles.length, 0);
+    assert.deepEqual(Array.from(runInCtx(ctx, '__log')), ['print-stop', 'wash-stop', 'clip', 'finish']);
+    assert.equal(state.workshop.made[0].name, 'An SLA-printed part');
   });
 });

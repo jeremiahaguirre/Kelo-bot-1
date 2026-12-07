@@ -545,6 +545,53 @@ async function laVisitPenthouse(W) {
       }
     }
 
+// Seeing it before he buys it (js/lapenthouse.js): the same way up as a visit (the tower from the street, in
+// through the lobby to the central lift, up, out of the core into the penthouse), a look round at the south
+// glass, then pay() up there; then back down and out. { up: he stood in it, paid: what pay() said }.
+async function laPenthouseViewing(W, pay) {
+      const ph = W && W.penthouse;
+      if (!ph || !ph.lift) return { up: false, paid: false };
+      const L = ph.lift;
+      const P = (x, z) => { const p = laShopToLocal(ph, x, z); return { x: p.x, z: p.z, y: ph.g.position.y }; };
+      let up = false, paid = false;
+      try {
+        state.moodEmoji = '🏙️';
+        state.moodTitle = 'Going up to see the penthouse';
+        await laTowerEstablishing(L, '🏙️ Tower B: the penthouse for sale is the top floor');
+        laLiftRoom(L, 'lobby');
+        await laWalkLocal([L.lobbyIn, L.shaftFront, { x: L.x, z: L.z, y: L.y0 }], 1.2);
+        laFace(0);
+        laLiftRoom(L, 'cab');
+        state.moodTitle = 'Riding the lift up Tower B';
+        await laSkyLiftRide(L, true);
+        laLiftRoom(L, null);
+        laShowRoomOf(ph, true);
+        up = true;
+        state.moodTitle = 'Looking round the penthouse';
+        const fx = ph.sofa.x - laM(0.8);
+        await laWalkLocal([P(0, ph.coreFront), P(fx, ph.coreFront), P(fx, -laM(0.9))], 1.2);
+        laFace(laShopYaw(ph, 0));
+        state.speechBubble = 'The ocean on one side, the hills on the other.';
+        await laWait(4000);
+        paid = Boolean(typeof pay === 'function' && pay());
+        await laWait(2500);
+        state.moodTitle = paid ? 'Leaving his penthouse' : 'Leaving the penthouse';
+        await laWalkLocal([P(fx, ph.coreFront), P(0, ph.coreFront), { x: L.x, z: L.z, y: L.y1 }], 1.2);
+        laFace(0);
+        laShowRoomOf(ph, false);
+        laLiftRoom(L, 'cab');
+        await laSkyLiftRide(L, false);
+        laLiftRoom(L, 'lobby');
+        await laWalkLocal([L.shaftFront, L.lobbyIn, L.door], 1.2);
+        laLiftRoom(L, null);
+      } finally {
+        indoorTrip.pose = null;
+        L.lamp.intensity = 0;
+        if (laTrip.room) laShowRoomOf(laTrip.room, false);
+      }
+      return { up, paid };
+    }
+
 // Ride the cab between its stops, carrying him (he stands in the middle): about 6 m/s at full speed
 async function laSkyLiftRide(L, up) {
       const ya = up ? L.y0 : L.y1, yb = up ? L.y1 : L.y0, ms = 3000 + Math.abs(yb - ya) / LA_U / 6 * 1000;

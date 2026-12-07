@@ -38,8 +38,8 @@ function penthouseChoosable() {
 let penthouseOutcome = null;
 
 // In LA: to the tower and pay there. True only when it is his. Every line he says matches what happened:
-// with the tower's lift sequence (penthouseViewing, the integration build) he rides up and looks round
-// first; without it he only gets as far as the tower.
+// with the tower's lift sequence (laPenthouseViewing, js/ladowntown.js) he rides up, looks round and pays
+// up there; without it he only gets as far as the tower.
 async function penthouseBuyInLa(W) {
       const L = penthouseLongTerm();
       if (!L || L.lt.laLoftUnlocked || !penthouseLaOn()) { penthouseOutcome = L && L.lt.laLoftUnlocked ? 'bought' : 'not-reached'; return false; }
@@ -53,24 +53,34 @@ async function penthouseBuyInLa(W) {
       state.moodTitle = `Going to the ${name}`;
       const there = await laGoTo(PENTHOUSE_PLACE, W);
       if (!there) { state.speechBubble = `I couldn't get to the ${name}'s tower today.`; penthouseOutcome = 'not-reached'; return false; }
-      // up to it and round it before paying, when the tower's lift sequence is there
-      const viewed = typeof penthouseViewing === 'function' ? await penthouseViewing(W) : false;
-      const where = viewed ? `I rode the lift up and looked round the ${name}` : `I got to the ${name}'s tower`;
-      if (typeof walletSpend !== 'function' || !walletSpend(price, name, 'la')) {
-        state.speechBubble = `${where}, but I don't have the $${price} for it any more.`;
-        penthouseOutcome = 'no-money';
-        return false;
-      }
-      L.lt.laLoftUnlocked = true;
-      L.lt.penthouseBoughtAt = Date.now();
-      L.api.saveLongTerm(L.lt, window.localStorage);
+      // the payment, made where he stands when it happens (at the top after a look round, or at the tower)
+      let viewed = false;
+      const pay = () => {
+        if (typeof walletSpend !== 'function' || !walletSpend(price, name, 'la')) {
+          state.speechBubble = `${viewed ? `I looked round the ${name}` : `I got to the ${name}'s tower`}, but I don't have the $${price} for it any more.`;
+          return false;
+        }
+        L.lt.laLoftUnlocked = true;
+        L.lt.penthouseBoughtAt = Date.now();
+        L.api.saveLongTerm(L.lt, window.localStorage);
+        state.moodTitle = `Bought the ${name}`;
+        state.speechBubble = `It's mine. I saved for this ${name}, and I just paid $${price} for it.`;
+        return true;
+      };
+      // up the tower to see it first, and pay up there (js/ladowntown.js laPenthouseViewing: the lobby, the
+      // central lift, out into the penthouse and a look round); without that sequence, at the tower
+      let paid;
+      if (typeof laPenthouseViewing === 'function') {
+        const r = await laPenthouseViewing(W, () => { viewed = true; return pay(); });
+        paid = !!(r && r.paid);
+        if (r && !r.up && !paid) { state.speechBubble = `I couldn't get up to the ${name} today.`; penthouseOutcome = 'not-reached'; return false; }
+      } else paid = pay();
+      if (!paid) { penthouseOutcome = 'no-money'; return false; }
       penthouseOutcome = 'bought';
-      state.moodTitle = `Bought the ${name}`;
-      state.speechBubble = `It's mine. I saved for this ${name}, and I just paid $${price} for it.`;
       if (Array.isArray(state.diaryEntries)) {
         state.diaryEntries.unshift({ time: 'A Dream Come True', location: `the ${name}`, mood: `🏙️ Bought the ${name}`, vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
           text: viewed
-            ? `Dear Diary, I took the train to LA, rode the lift to the top of the tower, looked round the ${name} and bought it for $${price}, money I saved myself. I stood at the window for a long time.`
+            ? `Dear Diary, I took the train to LA, went in through the lobby of Tower B and rode the lift to the top. I looked round the ${name}, out at the ocean, and bought it there for $${price}, money I saved myself.`
             : `Dear Diary, I took the train to LA, went to the ${name}'s tower and bought it for $${price}, money I saved myself.` });
       }
       if (typeof showToast === 'function') showToast(`🏙️ Kelo-1 bought the ${name}`);

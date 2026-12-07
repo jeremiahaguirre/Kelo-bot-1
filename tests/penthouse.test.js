@@ -85,6 +85,24 @@ describe('the LA penthouse: his own decision', () => {
     assert.ok(!runInCtx(ctx, 'log').some(l => /^spend/.test(l)));
   });
 
+  it('with the tower\'s lift sequence: up, a look round, the payment up there, then down; the diary says so', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `state.unlockedFeatures = { laExpansion: true }; balance = 5000;
+      async function laPenthouseViewing(W, pay) { log.push('lobby', 'lift up', 'look round'); const paid = pay(); log.push(paid ? 'paid up there' : 'not paid', 'lift down'); return { up: true, paid }; }`);
+    assert.equal(await runInCtx(ctx, 'actions.penthouse.run({}, { title: "x" })'), true);
+    assert.deepEqual([...runInCtx(ctx, 'log')], ['trip', 'goto penthouse', 'lobby', 'lift up', 'look round', 'spend 1500 la', 'paid up there', 'lift down']);
+    assert.match(runInCtx(ctx, 'state.diaryEntries[0].text'), /rode the lift to the top\. I looked round the LA penthouse/);
+  });
+
+  it('with the lift sequence, short of money at the top: he says he looked round it, and it is not his', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `state.unlockedFeatures = { laExpansion: true }; balance = 5000; spendOk = false;
+      async function laPenthouseViewing(W, pay) { const paid = pay(); return { up: true, paid }; }`);
+    assert.equal(await runInCtx(ctx, 'actions.penthouse.run({}, { title: "x" })'), 'no-money');
+    assert.match(runInCtx(ctx, 'state.speechBubble'), /I looked round the LA penthouse, but I don't have the \$1500/);
+    assert.equal(owned(ctx), false);
+  });
+
   it('a trip that will not start now is not a failure, and he says nothing about going', async () => {
     const ctx = setup();
     runInCtx(ctx, `state.unlockedFeatures = { laExpansion: true }; balance = 5000; state.speechBubble = 'before';

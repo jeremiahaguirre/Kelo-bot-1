@@ -284,8 +284,9 @@ function laBuildSkyLounge(g, W, ta, h) {
       W.roofs = W.roofs || [];
       W.roofs.push({ group: frame, roof, D: ld, H: floorY + LH });
       W.skyLift = laBuildCoreLift(g, W, ta, h, floorY, loungeGlow, 'la-sky-lift', true, 'Tower A');
+      W.skyLift.shotSpot = [-60, 120];
       W.skyLift.lounge = { x0: ta.cx - half, x1: ta.cx + half, z0: lz0, z1: lz1 };
-      W.skyLounge = { id: 'skyLounge', name: 'the Sky Lounge', g: frame, H: floorY + LH, camH: 9, camOut: 9, D: ld };
+      W.skyLounge = { id: 'skyLounge', name: 'the Sky Lounge', g: frame, H: floorY + LH, camH: 9, camOut: 9, D: ld, cutIn: true };
     }
 
 // The lift in a tower's central core (towers built with { lobby: true }): a shaft in the middle of the
@@ -335,8 +336,8 @@ function laBuildCoreLift(g, W, T, h, yTop, glowMat, name, plantDoor = true, towe
       const lobbyD = (T.z1 + 0.1) - (fz + 0.5);
       W.roofs = W.roofs || [];
       W.roofs.push({ group: lobby, roof: new THREE.Group(), D: lobbyD, H: 6.4 });
-      const lobbyRoom = { id: name + ':lobby', name: `the ${towerName} lobby`, g: lobby, H: 6.4, camH: 4.4, camOut: 7, lightAt: { x: 0, z: -lobbyD / 2, y: 5.4 }, lightPower: 22 };
-      const cabRoom = { id: name + ':cab', name: `the ${towerName} lift`, g: cab, camH: laM(1.75), camOut: laM(1.7), camSnap: true, ownLight: true };
+      const lobbyRoom = { id: name + ':lobby', name: `the ${towerName} lobby`, g: lobby, H: 6.4, camH: 4.4, camOut: 7, lightAt: { x: 0, z: -lobbyD / 2, y: 5.4 }, lightPower: 22, cutIn: true };
+      const cabRoom = { id: name + ':cab', name: `the ${towerName} lift`, g: cab, camH: laM(1.75), camOut: laM(1.7), camSnap: true, ownLight: true, cutIn: true };
       return {
         cab, x: cx, z: cz, d: cabD, w: cabW, shaft: { w: sw + wall * 2, d: sd + wall * 2, doorW, doorH }, y0: LA_CURB, y1: yTop,
         door: { x: cx, z: T.z1 + 2.0, y: LA_CURB }, lobbyIn: { x: cx, z: T.z1 - 1.5, y: LA_CURB },
@@ -352,18 +353,30 @@ function laLiftRoom(L, which) {
       if (which === 'lobby') laShowRoomOf(L.lobbyRoom, true);
       else if (which === 'cab') laShowRoomOf(L.cabRoom, true);
     }
-// A few seconds of the tower seen from down the street, looking up to its top (where he is going, or has been)
+// A few seconds of the tower seen from street level across the way, looking up to its top (where he is going,
+// or has been): a cut to it and a cut back to him. Each tower has its spot (lift.shotSpot: x and z from the
+// middle of its south side), chosen so nothing stands between it and the tower's top: Tower B's from the
+// south-east, Tower A's from the south-west (from the south-east the Tower C - Tower D sky bridge crosses the
+// picture). The orbit view's no-looking-up limit is lifted for the shot (as the Eyes view does) and put back
+// after; a caption says what it shows.
+function laTowerShotSpot(L) {
+      const T = L.top, O = LA_ORIGIN, [dx, dz] = L.shotSpot || [40, 110];
+      return { pos: new THREE.Vector3(O.x + T.cx + dx, 2.6, O.z + T.z1 + dz), look: new THREE.Vector3(O.x + T.cx, L.y1 + 2, O.z + T.z1 - 2) };
+    }
 async function laTowerEstablishing(L, label, ms = 3800) {
-      const T = L.top, O = LA_ORIGIN;
-      const top = L.y1 + 3;
-      // (from across the street to the south-east, high enough to see over the street trees; a cut, not a pan)
-      laTrip.shot = {
-        pos: new THREE.Vector3(O.x + T.cx + 40, 24, O.z + T.z1 + 110),
-        look: new THREE.Vector3(O.x + T.cx, top - 6, O.z + T.cz),
-        label
-      };
-      laTrip.camCur = { p: laTrip.shot.pos.clone(), t: laTrip.shot.look.clone() };
-      try { await laWait(ms); } finally { laTrip.shot = null; laTrip.camCur = null; }
+      const spot = laTowerShotSpot(L);
+      const maxPolar = controls.maxPolarAngle;
+      controls.maxPolarAngle = Math.PI - 0.05;      // (looking up the tower)
+      laTrip.shot = { pos: spot.pos, look: spot.look, label };
+      laTrip.camCur = { p: spot.pos.clone(), t: spot.look.clone() };
+      if (typeof laCaption === 'function') laCaption(label, ms);
+      try { await laWait(ms); } finally {
+        laTrip.shot = null;
+        controls.maxPolarAngle = maxPolar;
+        // a cut back to him: just behind and above, looking at him
+        const k = indoorTrip.pos;
+        laCamCut({ x: k.x + 3, y: k.y + 6, z: k.z + 9 }, { x: k.x, y: k.y + 1.2, z: k.z });
+      }
     }
 
 // --- The Tower B penthouse -----------------------------------------------------------------------------------
@@ -384,6 +397,7 @@ function laBuildPenthouse(g, W, tb, h) {
       const x0 = tb.x0 + 1, x1 = tb.x1 - 1, len = x1 - x0, half = len / 2, D = (tb.z1 - 1) - (tb.z0 + 1);
       const zS = tb.z1 - 1;
       const lift = laBuildCoreLift(g, W, tb, h, floorY, null, 'la-penthouse-lift', false, 'Tower B');
+      lift.shotSpot = [40, 110];
       // the room's frame, like a shop's: origin in the middle of the south glass, local -z into the room (north)
       const frame = new THREE.Group();
       frame.name = 'la-penthouse';
@@ -466,7 +480,7 @@ function laBuildPenthouse(g, W, tb, h) {
       const plate = laPolSignNight(W, 'PENTHOUSE · KELO-1', laM(2.4), laM(0.45), { bg: '#1e293b', fg: '#fde68a', on: 1.4, day: 0.2, family: 'Arial, sans-serif' });
       plate.position.copy(sale.position); W.group.add(plate);
       // (the room's light in front of the lift door, not in the middle of the floor plate, which is the core)
-      const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, lightAt: { x: 0, z: fz + laM(2.5), y: floorY + roomH - 0.8 }, sofa, bed, half, D, coreZ, coreFront: fz + laM(1.2), lift, signs: { sale, banner, plate }, lampMat };
+      const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, cutIn: true, lightAt: { x: 0, z: fz + laM(2.5), y: floorY + roomH - 0.8 }, sofa, bed, half, D, coreZ, coreFront: fz + laM(1.2), lift, signs: { sale, banner, plate }, lampMat };
       W.penthouse = ph;
       let owned = null, next = 0;
       const showOwner = () => {
@@ -593,6 +607,7 @@ async function laVisitSkyLounge(W) {
         laLiftRoom(L, 'lobby');
         await laWalkLocal([L.shaftFront, L.lobbyIn, at(p.door.x, p.door.z, LA_CURB)], 1.2);
         laLiftRoom(L, null);
+        await laTowerEstablishing(L, '🏙️ Tower A, the Sky Lounge on top', 3000);
       } finally {
         indoorTrip.pose = null;
         L.lamp.intensity = 0;

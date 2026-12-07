@@ -77,7 +77,7 @@
     a.download = `${title.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'kelo-creation'}.stl`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    if (typeof showToast === 'function') showToast(`🧊 Exported "${title}" as STL (${coords.length / 9} triangles, mm)`);
+    if (typeof showToast === 'function') showToast(`🧊 Exported "${title}" as STL (${(stl.match(/facet normal/g) || []).length} triangles, mm)`); // (degenerate ones are left out)
   }
 
   let arcadeGameId = 'shooter';

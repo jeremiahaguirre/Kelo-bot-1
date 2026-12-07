@@ -418,6 +418,7 @@ const state = {
   "makerOrders": [],
   "makerUses": {},
   "vorders": { "v": 1, "open": [], "completed": [], "earned": 0, "lastGenHour": -1, "seq": 0 },
+  "wallet": { "v": 2, "balance": 0, "ledger": [], "seen": {}, "migrated": 0 },
   "discovered": null
 };
 

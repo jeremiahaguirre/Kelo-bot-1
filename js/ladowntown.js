@@ -774,26 +774,20 @@ function laBuildPark(W) {
       const vaporMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.24, depthWrite: false });
       W.parkTrucks = [];
       trucks.forEach(([c, n], i) => {
-        const x = L.x0 + 202, z = L.z0 + 46 + i * 12, t = new THREE.Group();
-        const colMat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 });
-        laBox(t, 6, 3.2, 2.6, colMat, 0, 2.0, 0); laBox(t, 2, 2.2, 2.5, M.white, 3.8, 1.5, 0);
-        laBox(t, 3, 1.1, 0.05, truckWinGlow, -0.5, 2.4, -1.32, { shadow: false });
-        laBox(t, 3.2, 0.1, 1.1, colMat, -0.5, 3.15, -1.75, { rx: 0.35 });
-        laBox(t, 1.2, 0.35, 1.0, M.steel, -0.5, 3.75, 0);
-        [-2, 2.6].forEach(dx => laCyl(t, 0.5, 0.5, 2.7, M.dark, dx, 0.5, 0, 12, { rx: Math.PI / 2 }));
-        const sgn = laPolSignNight(W, n, 2.6, 0.6, { bg: '#ffffff', fg: '#' + c.toString(16).padStart(6, '0'), on: 1.0, day: 0.1 }); sgn.position.set(-0.5, 3.3, -1.32); sgn.rotation.y = Math.PI; t.add(sgn);
+        const x = L.x0 + 202, z = L.z0 + 46 + i * 12, t = laFoodTruckModel(c, truckWinGlow);   // (js/lamotors.js, real size)
+        const sgn = laPolSignNight(W, n, 2.6, 0.6, { bg: '#ffffff', fg: '#' + c.toString(16).padStart(6, '0'), on: 1.0, day: 0.1 }); sgn.position.set(-1.6, 4.55, -1.95); sgn.rotation.y = Math.PI; t.add(sgn);
         for (let v = 0; v < 2; v++) {
           const vp = new THREE.Mesh(vaporGeo, vaporMat.clone());
           t.add(vp);
           grillPuffs.push({ m: vp, phase: (i * 0.3 + v * 0.5) % 1 });
         }
         t.position.set(x, 0, z); t.rotation.y = Math.PI / 2; g.add(t);
-        W.parkTrucks.push({ x: x - 2.6, z, name: n });
+        W.parkTrucks.push({ x: x - 3.3, z, name: n });
       });
       W.ticks.push(t => {
         grillPuffs.forEach(p => {
           const u = (t * 0.45 + p.phase) % 1;
-          p.m.position.set(-0.5 + Math.sin(u * 5) * 0.16, 4.0 + u * 1.6, Math.cos(u * 4) * 0.12);
+          p.m.position.set(-1.6 + Math.sin(u * 5) * 0.16, 5.6 + u * 1.6, Math.cos(u * 4) * 0.12);
           p.m.scale.setScalar(0.8 + u * 1.4);
           p.m.material.opacity = (1 - u) * 0.24;
         });

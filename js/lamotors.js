@@ -155,6 +155,30 @@ function laCarModel(color, opts = {}) {
       return g;
     }
 
+// A food truck (a step van with a kitchen body, e.g. a 20 ft / 6.1 m one: 6.1 m long, 2.4 m wide, 3.2 m high,
+// 0.8 m wheels on a 3.7 m wheelbase), length along x, the serving window on its left (-z). glow: the window's
+// lit material. Paint weathered like the cars.
+function laFoodTruckModel(color, glow) {
+      const g = new THREE.Group(), M = laCarMats(), paint = laCarPaint(color), white = laCarPaint(0xf1f5f9);
+      const L = 9.76, W = 3.84, H = 5.12, cl = 0.4, R = 0.64, hw = W / 2;
+      laBox(g, 6.6, H - 0.7, W, paint, -1.58, 0.7 + (H - 0.7) / 2, 0);                       // the kitchen box
+      laBox(g, 3.0, 2.7, W - 0.1, white, 3.3, 0.7 + 1.35, 0);                                // the cab
+      laBox(g, 0.06, 1.0, W - 0.3, M.glass, 4.81, 2.85, 0, { shadow: false });              // windscreen
+      [-1, 1].forEach(sd => laBox(g, 1.4, 0.9, 0.04, M.glass, 3.6, 2.8, sd * (hw - 0.03), { shadow: false }));
+      laBox(g, 0.3, 0.45, W, M.trim, L / 2 - 0.12, 0.85, 0);                               // bumper
+      laBox(g, L - 0.6, 0.3, W - 1.0, M.trim, 0, cl + 0.15, 0);                             // chassis
+      laBox(g, 3.6, 1.3, 0.05, glow, -1.6, 3.2, -hw - 0.02, { shadow: false });              // serving window
+      laBox(g, 3.8, 0.08, 0.5, M.trim, -1.6, 2.5, -hw - 0.25);                               // counter shelf
+      laBox(g, 4.0, 0.08, 1.4, paint, -1.6, 4.2, -hw - 0.6, { rz: 0, rx: -0.3 });           // awning
+      laBox(g, 1.3, 0.45, 1.1, M.rim, -1.6, H + 0.22, 0);                                    // roof vent
+      [[3.3, R], [-2.6, R]].forEach(([x, r]) => [-1, 1].forEach(sd => {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.4, 16), M.tyre); w.rotation.x = Math.PI / 2; w.position.set(x, r, sd * (hw - 0.3)); w.castShadow = true; g.add(w);
+      }));
+      laBox(g, 0.06, 0.25, 0.5, M.head, L / 2 + 0.01, 1.2, -1.3, { shadow: false }); laBox(g, 0.06, 0.25, 0.5, M.head, L / 2 + 0.01, 1.2, 1.3, { shadow: false });
+      g.userData.len = L; g.userData.w = W; g.userData.h = H;
+      return g;
+    }
+
 // Rows of parked cars as instanced meshes (body, cabin, and separate front/rear wheel meshes), many colours
 function laParkedCars(W, spots, group) {
       if (!spots.length) return;

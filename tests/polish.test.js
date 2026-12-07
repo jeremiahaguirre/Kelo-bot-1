@@ -96,3 +96,13 @@ test('polish: milestone, bond, streak freeze, daily surprise, feed & scrapbook',
     assert.equal(api.bondTitleForLevel(50), 'Legend of Kelowna');
   });
 });
+
+test('polish: wallet milestones read the wallet object; the live tally is shared and cached', () => {
+  const api = globalThis.keloPolishApi;
+  const newly = api.evaluateMilestones({ wallet: { v: 2, balance: 1200, ledger: [] } }, null, new Set(), { streak: 1 });
+  assert.ok(newly.some(m => m.id === 'wallet_500'));
+  assert.ok(newly.some(m => m.id === 'dyn_wallet_1000'));
+  const fresh = api.keloLifeTally({ life: { harvests: 3 } });
+  assert.equal(fresh.harvests, 3);
+  assert.notEqual(api.keloLifeTally({ life: { harvests: 3 } }), fresh);
+});

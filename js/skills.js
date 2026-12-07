@@ -75,7 +75,10 @@ function pickSkillToPractise() {
         const s = skillOf(x.key);
         const level = s ? s.level : 0;
         const fresh = !s ? 4 : 1;
-        return { x, w: fresh * (11 - level) * (x.vehicle ? 1.6 : 1) };
+        // lower levels weigh more; past level 10 (skills have no cap now) the weight keeps falling but stays
+        // above 0, so the weighted roll never goes negative
+        const byLevel = level < 10 ? 11 - level : 10 / level;
+        return { x, w: fresh * byLevel * (x.vehicle ? 1.6 : 1) };
       });
       let roll = Math.random() * weighted.reduce((sum, y) => sum + y.w, 0);
       for (const y of weighted) { roll -= y.w; if (roll <= 0) return y.x; }

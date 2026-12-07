@@ -1540,6 +1540,8 @@ function loadPersistentBrainState() {
       } catch (e) {}
       // His skins: older saves have none (Classic), and a damaged entry is repaired (js/skins.js)
       if (typeof normalizeKeloSkins === 'function') normalizeKeloSkins();
+      // The runway field is built only by his runway job: its state comes from the finished runway edit (js/roadworks.js)
+      if (typeof runwaySyncFromEdits === 'function') runwaySyncFromEdits();
       // Digital orders board: older saves without vorders or with partial fields are repaired (js/orders.js)
       if (typeof vorderEnsureState === 'function') vorderEnsureState();
       else if (!state.vorders || typeof state.vorders !== 'object' || Array.isArray(state.vorders)) state.vorders = { v: 2, open: [], completed: [], earned: 0, lastGenHour: -1, seq: 0 };

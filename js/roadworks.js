@@ -1189,6 +1189,15 @@ const RWY_STEPS = [
   ['compactbase', 'Compact the base'], ['prime', 'Prime coat'], ['pave', 'Pave in lanes with my own hot mix'], ['roll', 'Finish rolling'], ['cure', 'Let it cool and cure'],
   ['stripe', 'Runway markings (threshold, numbers, centre line)'], ['lights', 'Edge lights, threshold lights, signs and windsock']
 ];
+// RUNWAY_FIELD is not saved: on load its developed/stage come back from his runway edit in
+// state.worldEdits, which is finished (asphalt, marked) only when the runway job's last step ran (rwFinish)
+function runwaySyncFromEdits() {
+      if (typeof RUNWAY_FIELD === 'undefined' || !RUNWAY_FIELD) return false;
+      const built = (state.worldEdits || []).some(e => e && e.runway && e.type === 'road' && e.surface === 'asphalt' && e.marked);
+      RUNWAY_FIELD.developed = built;
+      if (built) RUNWAY_FIELD.stage = 'lit';
+      return built;
+    }
 function runwayFieldReady() {
       return typeof RUNWAY_FIELD !== 'undefined' && RUNWAY_FIELD && typeof RUNWAY_FIELD === 'object' && !RUNWAY_FIELD.developed
         && [RUNWAY_FIELD.minX, RUNWAY_FIELD.maxX, RUNWAY_FIELD.minZ, RUNWAY_FIELD.maxZ].every(Number.isFinite);

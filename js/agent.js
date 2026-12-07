@@ -323,7 +323,8 @@ const state = {
   "storeCopyNext": 0,
   "foundItems": [],
   "life": {
-    "bornAt": null
+    "bornAt": null,
+    "harvests": 0
   },
   // API-backed character model; declared before loadPersistentBrainState so old/new saves restore it.
   "innerLife": null,
@@ -1505,6 +1506,13 @@ function loadPersistentBrainState() {
         // Saves from before followCam existed keep the camera they had: the default (true, Follow) must not
         // replace a saved free camera (js/explore.js picks the camera from followCam at start-up)
         if (typeof saved.followCam !== 'boolean' && saved.cameraMode === 'explore') state.followCam = false;
+        // life.harvests counts every farm harvest (bumpLifeStat in js/farm.js, js/farm2year.js). Saves from before
+        // it existed start it at the harvests in their logs (capped at 30 each), so new harvests add to that
+        if (state.life && typeof state.life === 'object') {
+          const F = state.farm && typeof state.farm === 'object' ? state.farm : {};
+          const logged = (Array.isArray(F.harvests) ? F.harvests.length : 0) + (F.mixed && Array.isArray(F.mixed.harvests) ? F.mixed.harvests.length : 0);
+          state.life.harvests = Math.max(Number(state.life.harvests) || 0, logged);
+        }
         // The loop above restores every field; these also clean out entries from older or damaged saves
         if (Array.isArray(saved.curiosityQueue)) state.curiosityQueue = saved.curiosityQueue.filter(q => typeof q === 'string');
         if (Array.isArray(saved.mailbox)) state.mailbox = saved.mailbox.filter(m => m && m.id && m.kind);

@@ -105,6 +105,8 @@ function rwAbsorbSupplies() {
           for (let i = list.length - 1; i >= 0; i--) {
             const n = typeof list[i] === 'string' ? list[i] : list[i] && list[i].name;
             if (!n || !s.re.test(n)) continue;
+            // The quarry's own box of blasting explosives (js/quarry.js) stays in its locked box for the quarry
+            if (key === 'dynamite' && /blasting explosives/i.test(n)) continue;
             list.splice(i, 1);
             state.unstoredItems = (state.unstoredItems || []).filter(u => u !== n);
             rwState().stock[key] = rwStock(key) + s.per;

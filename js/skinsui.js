@@ -324,7 +324,7 @@ function initKeloSkinsUI() {
         const t = e.target.closest('[data-skin-equip], [data-skin-buy], [data-skin-preview]');
         if (!t) return;
         if (t.dataset.skinEquip) { equipKeloSkin(t.dataset.skinEquip); renderKeloSkinsPanel(); const b = document.querySelector(`[data-skin-preview="${t.dataset.skinEquip}"]`); if (b && !skinUI.preview) b.focus(); }
-        else if (t.dataset.skinBuy) skinBuyClicked(t.dataset.skinBuy);
+        else if (t.dataset.skinBuy) { e.stopPropagation(); skinBuyClicked(t.dataset.skinBuy); }
         else if (t.dataset.skinPreview) openSkinPreview(t.dataset.skinPreview);
       };
       grid.addEventListener('click', onClick);

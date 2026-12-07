@@ -1447,13 +1447,11 @@ function setKeloDevUnlock(on) {
       if (typeof renderKeloSkinsPanel === 'function') renderKeloSkinsPanel();
     }
 
-// Dev mode: a confirm sheet, then a free unlock. No money moves.
+// Dev mode: instant free unlock. No money moves.
 const mockPayment = {
   name: 'mock',
   async purchase(skin) {
     if (!KELO_DEV_UNLOCK) return { ok: false, reason: 'unavailable' };
-    const yes = typeof skinConfirmSheet === 'function' ? await skinConfirmSheet(skin) : true;
-    if (!yes) return { ok: false, reason: 'cancelled' };
     return { ok: true, receipt: { provider: 'mock', id: `mock-${skin.id}-${Date.now().toString(36)}`, mock: true } };
   }
 };

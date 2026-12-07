@@ -1,7 +1,7 @@
 {
   "name": "kelo-1-world",
   "productName": "Kelo-1 World",
-  "version": "1.1.3",
+  "version": "1.1.4",
   "description": "An autonomous AI robot living on a 3D island near Kelowna, BC.",
   "main": "desktop/main.js",
   "author": "jeremiahaguirre",

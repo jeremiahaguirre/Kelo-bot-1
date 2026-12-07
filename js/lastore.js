@@ -91,9 +91,21 @@ function laPhaseText(phase) {
 function renderLaStorePanel() {
       const box = document.getElementById('laStoreBody');
       if (!box) return;
-      // (the LA scripts load one after another; until latrip.js is in, the trip state isn't there yet and
-      // the panel waits for the next render)
-      if (typeof laState !== 'function') return;
+      // (the LA scripts load one after another; until latrip.js is in, the trip state isn't there yet:
+      // the panel says it is loading, or, if loading failed, says so and offers to try again)
+      if (typeof laState !== 'function') {
+        const failed = typeof laLoadError !== 'undefined' && laLoadError;
+        box.innerHTML = failed
+          ? `<div class="text-xs text-rose-300">Los Angeles didn't load (${escapeHtml(String(failed))}).</div><button type="button" class="ui-btn ui-btn-sm mt-2" data-la-retry>Try again</button>`
+          : '<div class="text-xs text-slate-400">Loading Los Angeles…</div>';
+        const retry = box.querySelector('[data-la-retry]');
+        if (retry) retry.addEventListener('click', () => {
+          laLoadError = null;
+          box.innerHTML = '<div class="text-xs text-slate-400">Loading Los Angeles…</div>';
+          if (typeof ensureLaLoaded === 'function') ensureLaLoaded().then(() => renderLaStorePanel()).catch(() => renderLaStorePanel());
+        });
+        return;
+      }
       box.innerHTML = laStoreSectionHtml();
       const meta = document.getElementById('laStoreMeta');
       if (meta) meta.textContent = laOwned() ? 'On' : 'Locked';

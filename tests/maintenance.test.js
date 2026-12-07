@@ -148,6 +148,16 @@ describe('maintenance: a broken-down machine at the shop', () => {
     assert.equal(runInCtx(ctx, `state.vehicles[0].broken.towed`), true);
   });
 
+  it('breaks down far from the shop with nothing to tow it: he asks for a machine that can', () => {
+    const ctx = setup();
+    add(ctx, { id: 'd', name: 'A crawler bulldozer with a six-way blade', kind: 'dozer', x: 0, z: 0, maint: { battery: 101 } });
+    runInCtx(ctx, `wearVehicle(state.vehicles[0], 1)`);
+    const r = runInCtx(ctx, `({ gear: state.requestsToUser.filter(q => q.requestedGear).map(q => q.requestedGear), say: state.speechBubble, type: vehicleTypeFor('A diesel dump truck').kind })`);
+    assert.deepEqual([...r.gear], ['A diesel dump truck']);
+    assert.equal(r.type, 'truck');
+    assert.match(r.say, /asked you for a machine to tow it in/);
+  });
+
   it('nothing to tow it with: no garage job is picked for it (it waits for a tow machine)', () => {
     const ctx = setup();
     add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 0, z: 0, broken: { why: 'a flat battery', part: 'battery' } });

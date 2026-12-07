@@ -154,6 +154,8 @@ function maintCheck(v) {
         const f = st.faults.find(x => x.level === 'broken');
         v.broken = { at: Date.now(), why: f.name, part: f.part, x: +v.x.toFixed(2), z: +v.z.toFixed(2) };
         if (typeof maintNote === 'function') maintNote('broken', { id: v.id, why: f.name });
+        // away from the shop with nothing he owns that could tow it: he asks for a machine that can
+        if (!maintAtShop(v, MAINT_FAULT_SERVICE[f.part]) && maintAskForTower(v)) state.speechBubble += ' I\'ve asked you for a machine to tow it in with.';
       }
       return st;
     }
@@ -647,11 +649,25 @@ const MAINT_TOWERS = ['dozer', 'truck', 'excavator', 'grader', 'mixer', 'farmbig
 const MAINT_CHAIN = 3;   // units of chain between the two
 let maintTow = null;     // { tow, v, trail: [{x,z,s}], s, chain: Mesh, D }
 // (only a machine heavy enough to pull another: never a scooter, a bike or the forklift; and one that can go now)
-function maintTowerFor(v) {
+// (`ready` false: one he owns that could tow once it has fuel or he has learned it)
+function maintTowerFor(v, ready = true) {
       const ok = o => o.id !== v.id && !o.broken && vehicleTypeFor(o.name) && vehicleTypeFor(o.name).mode === 'land'
-        && !maintStatus(o).limp && (typeof readyToOperate !== 'function' || readyToOperate(o.name, o, { quiet: true }));
+        && !maintStatus(o).limp && (!ready || typeof readyToOperate !== 'function' || readyToOperate(o.name, o, { quiet: true }));
       for (const k of MAINT_TOWERS) { const o = (state.vehicles || []).find(x => x.kind === k && ok(x)); if (o) return o; }
       return null;
+    }
+// Nothing that could tow it: he asks for a machine that can (one he does not have yet: a dozer, a dump
+// truck, an excavator or a grader, the ones maintTowerFor takes). True when the request is in the inbox.
+const MAINT_TOW_ASK = { dozer: 'A crawler bulldozer with a six-way blade', truck: 'A diesel dump truck', excavator: 'A diesel excavator', grader: 'A motor grader with a 14 ft moldboard' };
+function maintAskForTower(v) {
+      if (maintTowerFor(v, false) || typeof addItemRequest !== 'function') return false;
+      const kind = Object.keys(MAINT_TOW_ASK).find(k => !(state.vehicles || []).some(o => o.kind === k));
+      if (!kind) return false;
+      const item = MAINT_TOW_ASK[kind], plain = typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name;
+      addItemRequest(item, 'tool', `My ${plain} has broken down away from the shop, and I have nothing heavy enough to tow it in.`, 'Maintenance');
+      const asked = (state.requestsToUser || []).some(r => !r.fulfilled && r.requestedGear === item);
+      if (asked) maintNote('tow-asked', { id: v.id, item });
+      return asked;
     }
 function maintTowFrame() {
       const T = maintTow;
@@ -694,8 +710,10 @@ async function maintTowIn(v, service) {
       const to = maintTowSpot(v, tow, service);
       const plain = n => plainItem(n.name).toLowerCase();
       if (!tow) {
-        state.speechBubble = `The ${plain(v)} has broken down and I have nothing to tow it with. I'll ask for a tow truck.`;
-        if (typeof addItemRequest === 'function') addItemRequest('A tow truck (or a lowboy trailer and tractor)', 'tool', `To bring the broken-down ${plain(v)} to the shop.`, 'Maintenance');
+        const asked = maintAskForTower(v), idle = maintTowerFor(v, false);
+        state.speechBubble = `The ${plain(v)} has broken down and I have nothing that can tow it in right now.${asked ? ' I\'ve asked you for a machine that can.' : ''}`;
+        // (one he owns that is out of fuel or not learned yet: he sees to that, as for any drive)
+        if (idle && typeof readyToOperate === 'function') readyToOperate(idle.name, idle);
         maintNote('tow-none', { id: v.id });
         return 'no-tow';
       }

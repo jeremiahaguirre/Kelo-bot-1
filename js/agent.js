@@ -1799,7 +1799,12 @@ function scheduleNextOrganicImpulse() {
         // Always schedule the next one, even if this one fails, or his life would stop here
         try {
           const onLATrip = typeof laTrip !== 'undefined' && (laTrip.busy || laTrip.inLA);
-          if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip) {
+          // (a job that is really running keeps its flags however long it takes: a weld at the rig, a
+          // Workshop machine job, or a walk through a building; only flags nothing is holding are stale)
+          const realJob = (typeof weldRigOwner !== 'undefined' && weldRigOwner)
+            || (typeof workshopJobRunning !== 'undefined' && workshopJobRunning)
+            || (typeof indoorTrip !== 'undefined' && indoorTrip.active);
+          if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip && !realJob) {
             if (!_busyStuckSince) _busyStuckSince = Date.now();
             else if (Date.now() - _busyStuckSince > 45000) {
               console.warn('Kelo-1 busy watchdog cleared stale lock flags');

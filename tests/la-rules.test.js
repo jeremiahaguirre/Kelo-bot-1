@@ -118,7 +118,7 @@ describe('LA Kubers: routes and driving', () => {
       assert.ok(r.maxV <= 20.8 + 1e-6 && r.maxA <= 4.0 + 1e-6);
       assert.ok(r.maxB <= 4.8 * 1.1, `brakes gently (${(r.maxB / 1.6).toFixed(2)} m/s²)`);
       assert.ok(r.done);
-      assert.ok(Math.abs(r.endOff - 9.67) < 0.05, 'pulled over 0.3 m from the kerb');
+      assert.ok(Math.abs(r.endOff - (11.6 - 0.48 - 3.19 / 2)) < 0.05, 'pulled over 0.3 m from the kerb');
     }
   });
   it('a light turning amber: stops if it can at up to 4 m/s², otherwise goes on through', () => {
@@ -220,6 +220,38 @@ describe('LA Kubers: routes and driving', () => {
     })()`);
     assert.equal(r.v, 0);
     assert.ok(r.line >= 0 && r.line < 0.1, JSON.stringify(r));
+  });
+  it('pulls out from the kerb only when the lane beside it is clear', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
+      const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+      W.signalNs = 'red'; W.signalEw = 'green';
+      // a car coming up behind in the lane, going the same way (east)
+      const o = laPathAt(route.path, 0, {});
+      const other = { car: { rotation: { y: 0 } }, pos: { x: o.x - 30, z: 41.2 + 2.8 }, len: 7.68, v: 20 };
+      W.traffic.cars.push(other);
+      laDrive(W, d, 1 / 60); const held = { v: d.v, why: d.why };
+      W.traffic.cars.length = 0;
+      for (let k = 0; k < 30; k++) laDrive(W, d, 1 / 60);
+      return { held, after: d.v };
+    })()`);
+    assert.equal(r.held.v, 0);
+    assert.equal(r.held.why, 'pulling out');
+    assert.ok(r.after > 0);
+  });
+  it('comes from and goes to street ends at the edge of the map only, and never stops by a crossing', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      W.bounds = { minX: LA_ORIGIN.x - 416, maxX: LA_ORIGIN.x + 416, minZ: LA_ORIGIN.z - 310.3, maxZ: LA_ORIGIN.z + 310.8 };
+      W.kuberNet = null;
+      const ends = laKuberEnds(W).map(e => [Math.round(e.x), Math.round(e.z)]);
+      // a door right by the Studio Way / Beachfront Boulevard crossing
+      const sp = laKuberStreetSpot(W, { x: 100, z: 55 });
+      return { ends, gap: Math.max(Math.abs(sp.x - 95.7), Math.abs(sp.z - 41.2)) };
+    })()`);
+    assert.equal(JSON.stringify(r.ends), JSON.stringify([[416, -146], [-156, 311], [96, 311], [258, 311]]));
+    assert.ok(r.gap >= 26 - 1e-6, `${r.gap}`);
   });
   it('people on foot cross with the green going their way, never on amber or red', () => {
     const ctx = setup();

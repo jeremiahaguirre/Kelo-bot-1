@@ -115,7 +115,7 @@ function laDriveLane(W, poly, kerbStart, kerbEnd, K = LA_DRIVE) {
       for (let i = 1; i < m; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] * v[i - 1] + 2 * K.accel * step));
       for (let i = m - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * K.brake * step));
       for (let i = m - 2; i >= 0; i--) t[i] = t[i + 1] + step / Math.max(0.5, (v[i] + v[i + 1]) / 2);
-      return { path, zones: zs, cross, plan: { v, t, step } };
+      return { path, zones: zs, cross, plan: { v, t, step }, kerbStart };
     }
 
 // A speed to be down to (vEnd) a distance ahead: no faster than it can brake for it at its usual rate, and
@@ -142,6 +142,15 @@ function laDriveAhead(d, o, p, ax, az) {
         laDriveLimit(d, d.v, along - d.len / 2 - o.len / 2 - 2.5 - d.v * 1.5, vo, 'car ahead');
       }
     }
+function laDriveLaneBusy(d, list, p, ax, az) {
+      for (let i = 0; i < list.length; i++) {
+        const o = list[i];
+        if (o === d || !o.pos || !o.car) continue;
+        const dx = o.pos.x - p.x, dz = o.pos.z - p.z, along = dx * ax + dz * az, oy = o.car.rotation.y;
+        if (Math.cos(oy) * ax - Math.sin(oy) * az > 0.5 && along > -60 && along < d.len + 4 && Math.abs(dx * az - dz * ax) < 10) return true;
+      }
+      return false;
+    }
 function laDriveInBox(list, d, c, box) {
       for (let i = 0; i < list.length; i++) { const o = list[i]; if (o !== d && o.pos && Math.abs(o.pos.x - c.x) < box && Math.abs(o.pos.z - c.z) < box) return true; }
       return false;
@@ -160,7 +169,6 @@ function laDrivePerson(d, x, z, p, ax, az) {
 // parent is, from LA's origin) }. A route with lapLen goes round and round.
 function laDrive(W, d, dt) {
       if (d.done) return;
-      d.last = performance.now();
       dt = Math.min(dt, 0.25);   // (as LA's frame clock, js/latrip.js)
       const K = d.spec, path = d.route.path, s = d.s, v = d.v, T = W.traffic;
       const p = laPathAt(path, s, laDriveTmpA), q = laPathAt(path, Math.min(path.len, s + 1), laDriveTmpB);
@@ -174,6 +182,8 @@ function laDrive(W, d, dt) {
         if (s >= z.s0) { if (K.vTurn < d.vCap) { d.vCap = K.vTurn; d.why = 'corner'; } } else laDriveLimit(d, v, z.s0 - s, K.vTurn, 'corner');
       }
       if (!d.route.lapLen) laDriveLimit(d, v, path.len - s, 0, 'stop');
+      // pulling out from the kerb: not while a car going its way is coming up behind or alongside in the lane
+      if (d.route.kerbStart && s < 2 && T && (laDriveLaneBusy(d, T.cars, p, ax, az) || (T.others && laDriveLaneBusy(d, T.others, p, ax, az)))) { d.vCap = 0; d.why = 'pulling out'; }
       // the next crossing
       const front = s + d.len / 2;
       d.light.on = false;
@@ -229,7 +239,6 @@ function laDrive(W, d, dt) {
       if (ns > d.stopS && d.aReq <= K.brakeHard) { ns = Math.max(s, d.stopS); nv = 0; }
       if (nv < 0.02) nv = 0;
       d.braking = nv < v - 0.05 * dt || (nv === 0 && d.vCap < 0.05);
-      d.acc = (nv - v) / Math.max(dt, 1e-3);
       d.v = nv;
       d.s = Math.min(path.len, ns);
       // round a loop: the same place one lap back, the crossings ahead of it to come again

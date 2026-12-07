@@ -970,6 +970,7 @@ function laInstallHooks() {
           const dt = last ? Math.min(0.25, (now - last) / 1000) : 1 / 60;
           last = now;
           if (!laTrip.inLA || !laWorld || !laWorld.ticks) return;
+          laWorld.frameAt = now;
           for (const f of laWorld.ticks) { try { f(now / 1000, dt); } catch (e) { if (!f.failed) { f.failed = true; console.warn('LA tick', e); } } }
         });
       }

@@ -26,7 +26,7 @@ describe('standards: saves, wallet, API keys, CSP', () => {
     assert.deepEqual(Object.keys(dump.keys).sort(), ['kelo1_brain', 'kelo_bond_v1']);
   });
 
-  it('side games work on a shadow and never replace the wallet object', () => {
+  it('side games work on a shadow; earnings and spending reach the wallet as ledger entries', () => {
     const ctx = createGameContext(['js/sitedata.js', 'js/agent.js']);
     runInCtx(ctx, `state.wallet = { v: 2, balance: 250, ledger: [], seen: {}, migrated: 0 }; state.health = 40;`);
     const src = fs.readFileSync(path.join(ROOT, 'js/polish.js'), 'utf8');
@@ -36,14 +36,20 @@ describe('standards: saves, wallet, API keys, CSP', () => {
       const s = keloSideGameState();
       const before = s.wallet;
       s.wallet = before + 65; s.health = 55;
-      keloSideGameSettle(s);
-      return { before, type: typeof state.wallet, balance: state.wallet.balance, health: state.health, amount: keloWalletAmount() };
+      keloSideGameSettle(s, 'Shipped crafts to LA (+$65)');
+      const afterEarn = state.wallet.balance;
+      const s2 = keloSideGameState();
+      s2.wallet -= 40;
+      keloSideGameSettle(s2, 'Tool upgrade');
+      return { before, type: typeof state.wallet, afterEarn, balance: state.wallet.balance, health: state.health,
+        ledger: JSON.stringify(state.wallet.ledger.map(e => [e.amount, e.source, e.note])) };
     })()`);
     assert.equal(out.before, 250);
     assert.equal(out.type, 'object');
-    assert.equal(out.balance, 250);
-    assert.equal(out.amount, 250);
+    assert.equal(out.afterEarn, 315);
+    assert.equal(out.balance, 275);
     assert.equal(out.health, 55);
+    assert.deepEqual(JSON.parse(out.ledger), [[-40, 'life', 'Tool upgrade'], [65, 'life', 'Shipped crafts to LA (+$65)']]);
   });
 
   it('built CSP keeps cdn.jsdelivr.net for the Claude SDK import', () => {

@@ -12,8 +12,8 @@ describe('site-smoke: built _site integrity & production CSP', () => {
     if (!fs.existsSync(indexPath)) return; // skipped if build:site has not run yet
     const html = fs.readFileSync(indexPath, 'utf8');
 
-    // Production CSP must not reference external script/style CDNs
-    assert.match(html, /script-src 'self' file:;/);
+    // Production CSP: no external CDNs except cdn.jsdelivr.net for scripts (the Claude SDK import)
+    assert.match(html, /script-src 'self' file: https:\/\/cdn\.jsdelivr\.net;/); // jsdelivr: the Claude SDK import in js/agent.js
     assert.match(html, /style-src 'self' file: 'unsafe-inline';/);
 
     // Every local ./ asset referenced by index.html must exist in _site/

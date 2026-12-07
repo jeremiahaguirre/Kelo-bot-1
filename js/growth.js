@@ -160,10 +160,10 @@ async function catchUpOnGrowth() {
       if (summary) {
         state.speechBubble = summary;
         state.changedLatelySummary = summary;
-        showToast(`🌙 ${summary}`);
+        if (typeof showToast === 'function') showToast(`🌙 ${summary}`);
       }
-      savePersistentBrainState();
-      renderAllUI();
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      if (typeof renderAllUI === 'function') renderAllUI();
     }
 
 window.addEventListener('DOMContentLoaded', () => {

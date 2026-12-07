@@ -726,6 +726,9 @@ const MAINT_TOWERS = ['wrecker', 'dozer', 'truck', 'excavator', 'grader', 'mixer
 const MAINT_CHAIN = 3;   // units of chain between the two
 const MAINT_REACH = 1.5, MAINT_REACH_TURN = 0.2;   // how close (units) and how straight (radians) the tow machine must stop to hook up
 const MAINT_TOW_ARRIVE = 4;   // units: the tow machine got to the shop spot
+// (or as near as a drive there counts as arrived: a spot by a building is reached at its edge, js/scene.js
+// arrivalRadius, a little further out)
+function maintTowArrive(to) { return Math.max(MAINT_TOW_ARRIVE, typeof arrivalRadius === 'function' ? arrivalRadius(to) + 0.5 : 0); }
 const MAINT_LIFT_GAP = 2.1;   // units (1.3 m) from the tow truck's back to a lifted machine's front: the wheel-lift's
                               // cradles (about 3.5 m back from the truck) then sit under its front tyres
 const MAINT_LIFT_PITCH = 0.08, MAINT_LIFT_RISE = 0.35;   // a lifted machine: nose up (radians) and how much higher (units)
@@ -943,7 +946,7 @@ async function maintTowIn(v, service) {
       }
       // 4. unhook; at the shop it waits there for its repair (a tow that stopped short leaves it where it is)
       state.targetPos = boardingSpot(v); await waitForArrival(30000);
-      if (!to || Math.hypot(tow.x - to.x, tow.z - to.z) > MAINT_TOW_ARRIVE || Math.hypot(v.x - to.x, v.z - to.z) > MAINT_CRAWL) {
+      if (!to || Math.hypot(tow.x - to.x, tow.z - to.z) > maintTowArrive(to) || Math.hypot(v.x - to.x, v.z - to.z) > MAINT_CRAWL) {
         state.speechBubble = `Unhooked. The tow stopped short of the shop, so the ${plain(v)} waits here. I'll tow it the rest of the way later.`;
         maintNote('tow-failed', { id: v.id, tow: tow.id, step: 'tow', at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: to && [to.x, to.z] });
         maintTowLater(v);
@@ -1030,7 +1033,7 @@ async function maintLiftTow(v, tow, to, controls, front, hitchOff, rear = false)
       await wait(1200);
       await maintLiftArm(tow, 'stowed', 1800);
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
-      if (!to || Math.hypot(tow.x - to.x, tow.z - to.z) > MAINT_TOW_ARRIVE || Math.hypot(v.x - to.x, v.z - to.z) > MAINT_CRAWL) {
+      if (!to || Math.hypot(tow.x - to.x, tow.z - to.z) > maintTowArrive(to) || Math.hypot(v.x - to.x, v.z - to.z) > MAINT_CRAWL) {
         state.speechBubble = `Down off the wheel-lift. The tow stopped short of the shop, so the ${plain(v)} waits here. I'll tow it the rest of the way later.`;
         maintNote('tow-failed', { id: v.id, tow: tow.id, step: 'tow', at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: to && [to.x, to.z] });
         maintTowLater(v);

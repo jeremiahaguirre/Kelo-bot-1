@@ -697,8 +697,9 @@ if (typeof garageHallVisit === 'function') {
 // ever goes where the tow machine has just been), unhooks there and leaves it for the repair.
 const MAINT_TOWERS = ['wrecker', 'dozer', 'truck', 'excavator', 'grader', 'mixer', 'farmbigtractor', 'farmtractor'];
 const MAINT_CHAIN = 3;   // units of chain between the two
-const MAINT_LIFT_GAP = 2.2;   // units from the tow truck's back to a lifted machine's front (the wheel-lift's reach)
-const MAINT_LIFT_PITCH = 0.08, MAINT_LIFT_RISE = 0.22;   // a lifted machine: nose up (radians) and how much higher
+const MAINT_LIFT_GAP = 2.1;   // units (1.3 m) from the tow truck's back to a lifted machine's front: the wheel-lift's
+                              // cradles (about 3.5 m back from the truck) then sit under its front tyres
+const MAINT_LIFT_PITCH = 0.08, MAINT_LIFT_RISE = 0.35;   // a lifted machine: nose up (radians) and how much higher (units)
 let maintTow = null;     // { tow, v, trail: [{x,z,s}], s, chain: Mesh, D }
 // A tow that failed, or found nothing ready to tow with, is tried again only after this long (saved on the
 // breakdown, so the garage job is not picked over and over and the workshop queue goes ahead meanwhile)
@@ -719,13 +720,13 @@ function maintTowerFor(v, ready = true) {
     }
 // Nothing that could tow it: he asks for the machine made for it, a heavy tow truck (js/towtruck.js), never a
 // dozer or a dump truck bought just to tow. True when the request is in the inbox.
-const MAINT_TOW_ASK = { wrecker: typeof WRECKER_ASK !== 'undefined' ? WRECKER_ASK : 'A heavy tow truck (wrecker) with a recovery boom and a wheel-lift' };
+const MAINT_TOW_ASK = { wrecker: typeof WRECKER_ASK !== 'undefined' ? WRECKER_ASK : 'A heavy wrecker tow truck' };
 function maintAskForTower(v) {
       if (maintTowerFor(v, false) || typeof addItemRequest !== 'function') return false;
       const kind = Object.keys(MAINT_TOW_ASK).find(k => !(state.vehicles || []).some(o => o.kind === k));
       if (!kind) return false;
       const item = MAINT_TOW_ASK[kind], plain = typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name;
-      addItemRequest(item, 'tool', `My ${plain} has broken down away from the shop, and I have nothing heavy enough to tow it in.`, 'Maintenance');
+      addItemRequest(item, 'tool', `My ${plain} has broken down away from the shop, and I have nothing to tow it in with. A heavy tow truck has a wheel-lift that lifts a machine's front wheels, and a boom and winch for the rest.`, 'Maintenance');
       const asked = (state.requestsToUser || []).some(r => !r.fulfilled && r.requestedGear === item);
       if (asked) maintNote('tow-asked', { id: v.id, item });
       return asked;
@@ -738,6 +739,7 @@ function maintTowFrame() {
       // the tow machine's rear hitch: its middle, back half its length
       const tb = parkBody(T.tow, tm), a = tm.rotation.y, fx = Math.cos(a), fz = -Math.sin(a);
       const hx = tm.position.x + fx * (tb.cx - tb.len / 2), hz = tm.position.z + fz * (tb.cx - tb.len / 2);
+      if (T.lift) { maintLiftFrame(T, vm, hx - fx * MAINT_LIFT_GAP, hz - fz * MAINT_LIFT_GAP); return; }
       const last = T.trail[T.trail.length - 1];
       if (!last || Math.hypot(hx - last.x, hz - last.z) > 0.15) T.trail.push({ x: hx, z: hz, s: (last ? last.s + Math.hypot(hx - last.x, hz - last.z) : 0) });
       // the towed one's front sits the chain's length (or the wheel-lift's reach) back along the trail; it faces along it
@@ -753,10 +755,26 @@ function maintTowFrame() {
       T.v.x = fxp - cfx * front; T.v.z = fzp - cfz * front; T.v.rotY = rotY;
       vm.position.x = T.v.x; vm.position.z = T.v.z; vm.rotation.y = rotY;
       if (typeof vehicleGroundY === 'function') vm.position.y = vehicleGroundY(T.v);
-      // on the wheel-lift: front wheels up, nose up (+x is its front: a positive z turn lifts it)
-      if (T.lift) { vm.rotation.z = MAINT_LIFT_PITCH; vm.position.y += MAINT_LIFT_RISE; }
       // the chain between the hitch and its front
       if (T.chain) { const mx = (hx + fxp) / 2, mz = (hz + fzp) / 2, L = Math.hypot(hx - fxp, hz - fzp); T.chain.position.set(mx, vm.position.y + 0.8, mz); T.chain.scale.set(1, Math.max(0.1, L), 1); T.chain.rotation.set(Math.PI / 2, Math.atan2(hx - fxp, hz - fzp), 0, 'YXZ'); }
+    }
+// On the wheel-lift its front is held in the cradles, and the rest swings behind like a trailer (forward or in
+// reverse): its back end is pulled straight toward the cradles, its body between the two
+function maintLiftFrame(T, vm, cx, cz) {
+      const vb = parkBody(T.v, vm);
+      if (!T.back) {
+        const r = T.v.rotY || 0;
+        T.back = { x: cx - Math.cos(r) * vb.len, z: cz + Math.sin(r) * vb.len };
+      }
+      let dx = cx - T.back.x, dz = cz - T.back.z;
+      const L = Math.hypot(dx, dz) || 1;
+      dx /= L; dz /= L;
+      T.back.x = cx - dx * vb.len; T.back.z = cz - dz * vb.len;
+      const rotY = Math.atan2(-dz, dx), front = vb.cx + vb.len / 2;
+      T.v.x = cx - dx * front; T.v.z = cz - dz * front; T.v.rotY = rotY;
+      vm.position.x = T.v.x; vm.position.z = T.v.z; vm.rotation.y = rotY;
+      if (typeof vehicleGroundY === 'function') vm.position.y = vehicleGroundY(T.v);
+      vm.rotation.z = MAINT_LIFT_PITCH; vm.position.y += MAINT_LIFT_RISE;
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(maintTowFrame);
 // While a machine is on the chain it is not an obstacle for the one pulling it (it is behind it, in its tracks)
@@ -847,10 +865,13 @@ function maintLiftArm(tow, to, ms) {
       const m = vehicleMeshes[tow.id], u = m && m.userData;
       if (!u || !u.lift || typeof WRECKER_LIFT === 'undefined') return Promise.resolve();
       const from = -u.lift.rotation.z, goal = WRECKER_LIFT[to], t0 = Date.now();
+      // (the inner arm slides out as it leaves the stowed position, and back in to stow)
+      const r0 = u.liftReach ? u.liftReach.position.x : 0, r1 = typeof WRECKER_REACH !== 'undefined' ? (to === 'stowed' ? WRECKER_REACH.in : WRECKER_REACH.out) : r0;
       return new Promise(res => {
         const stepArm = () => {
           const k = Math.min(1, (Date.now() - t0) / ms), e = k * k * (3 - 2 * k);
           u.lift.rotation.z = -(from + (goal - from) * e);
+          if (u.liftReach) u.liftReach.position.x = r0 + (r1 - r0) * e;
           if (k < 1) setTimeout(stepArm, 33); else res();
         };
         stepArm();

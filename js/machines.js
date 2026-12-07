@@ -49,7 +49,7 @@ const WORKSHOP_SUPPLIES = {
   mdf: { ask: 'A 4x8 sheet of MDF', re: /\bMDF\b(?!.*spoilboard)/i, kind: 'stock', per: 1, unit: 'job', label: 'MDF sheet stock', uses: ['machine', 'build'] },
   aluStock: { ask: 'A block of 6061 aluminium', re: /6061|block of [^,]*alumin|alumin(i)?um (block|bar|billet)/i, kind: 'stock', per: 1, unit: 'job', label: 'aluminium bar stock', uses: ['machine', 'build'] },
   steelStock: { ask: 'A block of 1018 steel', re: /1018|block of [^,]*\bsteel\b|steel (block|billet|bar stock)/i, kind: 'stock', per: 1, unit: 'job', label: 'steel bar stock', uses: ['machine', 'build'] },
-  tiStock: { ask: 'A plate of Grade 5 titanium', re: /titanium (plate|bar|block|stock)|Ti-?6Al-?4V.*plate/i, kind: 'stock', per: 1, unit: 'job', label: 'titanium plate stock', uses: ['machine', 'cut', 'build'] },
+  tiStock: { ask: 'A plate of Grade 5 titanium', re: /titanium (plate|bar|block|stock)|plate of [^,]*titanium|Ti-?6Al-?4V.*plate/i, kind: 'stock', per: 1, unit: 'job', label: 'titanium plate stock', uses: ['machine', 'cut', 'build'] },
   brassStock: { ask: 'A bar of 360 free-machining brass', re: /360[^,]*brass|brass (bar|block|rod|stock)/i, kind: 'stock', per: 1, unit: 'job', label: 'brass bar stock for machining and turning', uses: ['machine', 'build'] },
   opticalLens: { ask: 'A pack of borosilicate optical lens blanks', re: /optical lens|lens blanks?|borosilicate lens/i, kind: 'consumable', per: 4, unit: 'builds', label: 'optical lens blanks for instruments and lamps', uses: ['build', 'machine'] },
   carbonSheet: { ask: 'A sheet of 3 mm carbon fibre plate', re: /carbon fib(re|er) (sheet|plate)|carbon sheet/i, kind: 'stock', per: 2, unit: 'jobs', label: 'carbon fibre sheet stock for lightweight frames', uses: ['machine', 'build'] },

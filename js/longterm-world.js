@@ -288,18 +288,20 @@
     bhDeck.name = 'deck';
     [-1, 1].forEach(sx => bhPart(bhDeck, new THREE.BoxGeometry(1.4, 0.2, 9.6), bhDeckMat, sx * 2.5, -0.1, 0));
     bhPart(bhDeck, new THREE.BoxGeometry(3.6, 0.2, 2.2), bhDeckMat, 0, -0.1, -3.7);
-    const bhStepY = (ltBed(bhX, bhZ - 5.3) - bhY) / 2 - 0.1;   // (halfway from the floor to the sand)
-    bhPart(bhDeck, new THREE.BoxGeometry(1.8, 0.2, 0.9), bhDeckMat, 0, bhStepY, -5.3);
+    // (its tread halfway down from the floor, its underside on the sand)
+    const bhSand = Math.min(ltBed(bhX, bhZ - 5.75), ltBed(bhX, bhZ - 4.85)) - bhY, bhStepH = Math.max(0.1, -bhSand / 2);
+    bhPart(bhDeck, new THREE.BoxGeometry(1.8, bhStepH, 0.9), bhDeckMat, 0, bhSand + bhStepH / 2, -5.3);
     // stage 3: the walls
     const bhWalls = new THREE.Group();
     bhWalls.name = 'walls';
     const bhWallMat = bhMat(0xe2e8f0);
     [-1, 1].forEach(sx => bhPart(bhWalls, new THREE.BoxGeometry(0.2, 5.6, 9.6), bhWallMat, sx * 3.1, 2.8, 0));
-    // the landward wall with the person door's opening (1.44 x 3.36 units: 0.9 x 2.1 m)
-    [-1, 1].forEach(sx => bhPart(bhWalls, new THREE.BoxGeometry(2.48, 5.6, 0.2), bhWallMat, sx * 1.96, 2.8, -4.7));
+    // the landward wall with the person door's opening (1.44 x 3.36 units: 0.9 x 2.1 m); the end walls stop
+    // at the side walls' inner faces (x 3.0)
+    [-1, 1].forEach(sx => bhPart(bhWalls, new THREE.BoxGeometry(2.28, 5.6, 0.2), bhWallMat, sx * 1.86, 2.8, -4.7));
     bhPart(bhWalls, new THREE.BoxGeometry(1.44, 2.24, 0.2), bhWallMat, 0, 3.36 + 1.12, -4.7);
     // the lake wall over the boat door's opening (4.2 x 3.8 units)
-    [-1, 1].forEach(sx => bhPart(bhWalls, new THREE.BoxGeometry(1.0, 5.6, 0.2), bhWallMat, sx * 2.6, 2.8, 4.7));
+    [-1, 1].forEach(sx => bhPart(bhWalls, new THREE.BoxGeometry(0.9, 5.6, 0.2), bhWallMat, sx * 2.55, 2.8, 4.7));
     bhPart(bhWalls, new THREE.BoxGeometry(4.2, 1.8, 0.2), bhWallMat, 0, 3.8 + 0.9, 4.7);
     // stage 4: the roof and both doors
     const bhTop = new THREE.Group();
@@ -310,11 +312,17 @@
     bhPart(bhTop, new THREE.BoxGeometry(1.44, 3.36, 0.08), bhDoorMat, 0, 1.68, -4.84);
     boathouse.add(bhPiles, bhDeck, bhWalls, bhTop);
     boathouse.position.set(bhX, bhY, bhZ);
-    // (trees off the beach in front of the person door, where he stands to work)
-    boathouse.userData.treeClear = [{ x: bhX, z: bhZ - 5.6, r: 1.6 }, { x: bhX, z: bhZ - 7.0, r: 1.6 }];
     // solid over the walls and the step; the person door is reached from the beach outside it
     boathouse.userData.obstacle = typeof obstacleBox === 'function' ? obstacleBox(bhX, bhZ - 0.475, 3.4, 5.3, { building: 'boathouse' }) : { x: bhX, z: bhZ - 0.475, r: 6.3 };
-    boathouse.userData.workSpot = { x: bhX, z: bhZ - 6.6 };
+    // he works from the first dry ground landward of the step: 0.1 over the water all round him (more than
+    // openGroundAt's 0.08 margin)
+    const bhWater = typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18;
+    const bhDry = z => [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].every(([dx, dz]) => getIslandGroundHeight(bhX + dx, z + dz) >= bhWater + 0.1);
+    let bhWorkZ = bhZ - 6.6;
+    while (bhWorkZ > bhZ - 16 && !bhDry(bhWorkZ)) bhWorkZ -= 0.5;
+    boathouse.userData.workSpot = { x: bhX, z: bhWorkZ };
+    // (trees off the beach in front of the person door and where he stands to work)
+    boathouse.userData.treeClear = [{ x: bhX, z: bhZ - 5.6, r: 1.6 }, { x: bhX, z: bhWorkZ, r: 1.6 }];
     boathouse.visible = false;
     scene.add(boathouse);
 

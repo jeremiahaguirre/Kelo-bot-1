@@ -246,7 +246,7 @@ function buildKeloHouse3D() {
       box(0.9, 0.12, 1.0, trimMat, chimX, ridgeY + 1.3, chimZ);
       box(0.24, 0.28, 0.24, trimMat, chimX, ridgeY + 1.48, chimZ);
       const smokeGroup = new THREE.Group();
-      smokeGroup.position.set(wx(chimX), ridgeY + 1.66, wz(chimZ));
+      smokeGroup.position.set(chimX, ridgeY + 1.66, chimZ);
       const smokeGeo = new THREE.SphereGeometry(0.16, 7, 6);
       const smokePuffs = [0, 1, 2, 3].map(i => {
         const sm = new THREE.Mesh(smokeGeo, new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0, depthWrite: false }));
@@ -412,7 +412,7 @@ function buildKeloHouse3D() {
       const surfBoard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.35, 0.06), new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.35 }));
       const surfStripe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.25, 0.07), new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.4 }));
       keepsakeSurf.add(surfBoard, surfStripe);
-      keepsakeSurf.position.set(wx(-1.65), floorY + 0.72, wz(d / 2 + 0.24));
+      keepsakeSurf.position.set(-1.65, floorY + 0.72, d / 2 + 0.24);
       keepsakeSurf.rotation.set(-0.22, 0.2, 0.12);
       keepsakeSurf.visible = false;
       house.add(keepsakeSurf);
@@ -422,7 +422,7 @@ function buildKeloHouse3D() {
       const clapBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.035), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
       clapBar.position.y = 0.11; clapBar.rotation.z = 0.18;
       keepsakeClapper.add(clapBody, clapBar);
-      keepsakeClapper.position.set(wx(dkX + 0.52), floorY + 1.13, wz(dkZ + 0.15));
+      keepsakeClapper.position.set(dkX + 0.52, floorY + 1.13, dkZ + 0.15);
       keepsakeClapper.rotation.y = -0.35;
       keepsakeClapper.visible = false;
       house.add(keepsakeClapper);
@@ -431,7 +431,7 @@ function buildKeloHouse3D() {
         new THREE.TorusGeometry(0.1, 0.035, 8, 12),
         new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.25 })
       );
-      keepsakeCraft.position.set(wx(hX + 0.18), floorY + 0.99, wz(hZ + 0.08));
+      keepsakeCraft.position.set(hX + 0.18, floorY + 0.99, hZ + 0.08);
       keepsakeCraft.rotation.y = 0.4;
       keepsakeCraft.visible = false;
       house.add(keepsakeCraft);

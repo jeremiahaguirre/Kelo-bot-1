@@ -66,6 +66,16 @@
     return frac;
   }
 
+  // The home buildings' look on a landmark's own materials: the finish (a real-size texture, its surface detail
+  // through finishMaterial and js/surfacedetail.js) and the weathering (js/heavykit.js hvGrime: dirt below `top`
+  // units of the part and on upward faces, worn paint on the edges). Not on the 'fast' level, where nothing here
+  // is drawn.
+  function ltDress(root, list) {
+    if (ltFast) return;
+    if (typeof dressBuilding === 'function') dressBuilding(root, list.map(([m, key]) => [m, key, 1]));
+    if (typeof hvGrime === 'function') list.forEach(([m, , g]) => { if (g) hvGrime(m, g); });
+  }
+
   // The lowest ground under a point: the drawn ground or, out in the lake, its natural bed
   function ltBed(x, z) {
     const g = getIslandGroundHeight(x, z);
@@ -202,7 +212,8 @@
     const fbH = fbRoadTop + 5.5 * 1.6 + fbGirderDrop;
     const fbSteel = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.6 });
     const fbDeckMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.86 });
-    const fbBox = (g, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+    // (each part's geometry is built where it stands, so the weathering knows what is low: ltDress)
+    const fbBox = (g, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(x, y, z), mat); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
     const fbObs = [];
     // stages 1 and 2: a tower at each end (east first): its column pair, landing and stair, all standing on
     // the ground where they are
@@ -223,7 +234,7 @@
       const stair = new THREE.Group();
       stair.position.set(sx0, gFoot + rise / 2, fbW / 2 + fbRun / 2);
       stair.rotation.x = slope;
-      const st = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; stair.add(m); };
+      const st = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(x, y, z), mat); m.castShadow = m.receiveShadow = true; stair.add(m); };
       st(fbW - 0.4, 0.22, flight, fbDeckMat, 0, 0, 0);
       [-1, 1].forEach(s2 => { st(0.12, 0.45, flight, fbSteel, s2 * (fbW - 0.4) / 2, 0, 0); st(0.08, 0.08, flight, fbSteel, s2 * (fbW - 0.4) / 2, 1.76, 0); });
       const treads = Math.max(8, Math.round(rise / 0.28));
@@ -259,6 +270,9 @@
     footbridge.rotation.y = Math.atan2(-fbAcross.z, fbAcross.x);
     footbridge.userData.obstacles = fbObs;
     footbridge.userData.clearanceM = Math.round((fbH - fbGirderDrop - fbRoadTop) / 1.6 * 100) / 100;
+    // the look of the home world's steelwork: painted steel (patina, surface detail) and timber treads, with
+    // dirt low down and wear on the edges
+    ltDress(footbridge, [[fbSteel, 'painted', { top: 1.6, dirt: 0.45, wear: 0.7, wearColor: 0x8d8a84 }], [fbDeckMat, 'wood', { top: 0.6, dirt: 0.5, wear: 0.3 }]]);
     footbridge.visible = false;
     scene.add(footbridge);
 
@@ -274,7 +288,8 @@
     const bhX = -62, bhZ = 11.6, bhY = 0.35;   // (z 6.8 to 16.4: the first 1.4 units on the beach)
     const bhMat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 });
     const bhPileMat = bhMat(0x451a03), bhDeckMat = bhMat(0x92400e);
-    const bhPart = (g, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+    // (each part's geometry is built where it stands, so the weathering knows what is low: ltDress)
+    const bhPart = (g, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo.translate(x, y, z), mat); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
     // stage 1: the piles, each from the floor down to the bed under it
     const bhPiles = new THREE.Group();
     bhPiles.name = 'piles';
@@ -306,11 +321,39 @@
     // stage 4: the roof and both doors
     const bhTop = new THREE.Group();
     bhTop.name = 'roof and doors';
-    bhPart(bhTop, new THREE.CylinderGeometry(0.01, 4.4, 2.4, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 1.5), bhMat(0x0f766e), 0, 5.6 + 1.2, 0);
+    const bhRoofMat = bhMat(0x0f766e);
+    bhPart(bhTop, new THREE.CylinderGeometry(0.01, 4.4, 2.4, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 1.5), bhRoofMat, 0, 5.6 + 1.2, 0);
     const bhDoorMat = bhMat(0x1e3a5f);
     bhPart(bhTop, new THREE.BoxGeometry(4.2, 3.8, 0.1), bhDoorMat, 0, 1.9, 4.85);
     bhPart(bhTop, new THREE.BoxGeometry(1.44, 3.36, 0.08), bhDoorMat, 0, 1.68, -4.84);
+    // door frames (casings) round both doors, and a lamp over the person door that lights up at dusk, from the
+    // town buildings' kit (js/materials.js bldKit: shared, never freed here)
+    const K = typeof bldKit === 'function' ? bldKit() : null;
+    if (K) {
+      [[-4.86, 1.44, 3.36, -1], [4.87, 4.2, 3.8, 1]].forEach(([z, w, h, s]) => {
+        [-1, 1].forEach(sx => bhPart(bhTop, new THREE.BoxGeometry(0.16, h + 0.16, 0.08), K.trim, sx * (w / 2 + 0.08), h / 2, z + s * 0.02));
+        bhPart(bhTop, new THREE.BoxGeometry(w + 0.32, 0.16, 0.08), K.trim, 0, h + 0.08, z + s * 0.02);
+      });
+      bhPart(bhTop, new THREE.BoxGeometry(0.22, 0.3, 0.14), K.darkMetal, 0, 3.36 + 0.55, -4.9);
+      bhPart(bhTop, new THREE.BoxGeometry(0.14, 0.18, 0.06), K.bulb, 0, 3.36 + 0.5, -4.98);
+      // a window in each side wall, framed, with glass that glows warm after dark
+      [-1, 1].forEach(sx => {
+        bhPart(bhTop, new THREE.BoxGeometry(0.06, 1.3, 2.0), K.litGlass, sx * 3.21, 3.1, 0);
+        [[0, 0.73, 2.16, 0.12], [0, -0.73, 2.16, 0.12]].forEach(([dz, dy, len, t]) => bhPart(bhTop, new THREE.BoxGeometry(0.1, t, len), K.trim, sx * 3.23, 3.1 + dy, dz));
+        [-1.04, 0, 1.04].forEach(dz => bhPart(bhTop, new THREE.BoxGeometry(0.1, 1.34, dz ? 0.12 : 0.06), K.trim, sx * 3.23, 3.1, dz));
+      });
+    }
     boathouse.add(bhPiles, bhDeck, bhWalls, bhTop);
+    // the look of the home buildings: painted lap siding and a standing-seam steel roof with their surface
+    // detail, tarred piles and plank decking, painted doors; dirt low down (most on the piles, at the water) and
+    // wear on the edges
+    ltDress(boathouse, [
+      [bhWallMat, 'siding', { top: 1.6, dirt: 0.45, wear: 0.4, dirtColor: 0x5b5348 }],
+      [bhRoofMat, 'metalroof', { top: 0.1, dirt: 0.2, wear: 0.5 }],
+      [bhPileMat, 'wood', { top: 0.4, dirt: 0.9, wear: 0.2, dirtColor: 0x3d3a2e }],
+      [bhDeckMat, 'wood', { top: 0.4, dirt: 0.5, wear: 0.3 }],
+      [bhDoorMat, 'paintedwood', { top: 1.2, dirt: 0.35, wear: 0.6 }]
+    ]);
     boathouse.position.set(bhX, bhY, bhZ);
     // solid over the walls and the step; the person door is reached from the beach outside it
     boathouse.userData.obstacle = typeof obstacleBox === 'function' ? obstacleBox(bhX, bhZ - 0.475, 3.4, 5.3, { building: 'boathouse' }) : { x: bhX, z: bhZ - 0.475, r: 6.3 };
@@ -454,7 +497,9 @@
       scene.remove(o);
       o.traverse(m => {
         if (m.geometry) m.geometry.dispose();
-        (Array.isArray(m.material) ? m.material : m.material ? [m.material] : []).forEach(mt => { if (mt.map) mt.map.dispose(); mt.dispose(); });
+        // (its own materials; the town kit's shared ones and the cached textures stay)
+        const shared = typeof bldKitMats !== 'undefined' && bldKitMats ? Object.values(bldKitMats) : [];
+        (Array.isArray(m.material) ? m.material : m.material ? [m.material] : []).forEach(mt => { if (!shared.includes(mt)) mt.dispose(); });
       });
     });
   }

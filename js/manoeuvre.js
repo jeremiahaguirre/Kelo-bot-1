@@ -19,7 +19,8 @@ const manStats = { plans: 0, ok: 0, ms: 0, lastExp: 0 };
 // A stop with a heading that is not a parking bay (js/vehicles.js driveVehicle opts.rotY: the tow truck backing
 // up to a broken machine): planned into like a bay while it is set
 let manPoseGoal = null;   // { x, z, rotY }
-function manSetPoseGoal(g) { manPoseGoal = g ? { x: g.x, z: g.z, rotY: g.rotY } : null; if (!g) manState.tried = ''; }
+// (a new pose goal, or the same one asked for again, may be planned afresh)
+function manSetPoseGoal(g) { manPoseGoal = g ? { x: g.x, z: g.z, rotY: g.rotY } : null; manState.tried = ''; }
 let manBuf = null;
 function manWrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 // Hard cells: the ground itself (steep, lake) and solid obstacles (the walking grid, not widened)
@@ -179,7 +180,7 @@ function manConsider(from, route, to, force = false) {
       const bay = manParkingBays(me).find(([x, z]) => Math.hypot(x - to.x, z - to.z) < 1);
       if (bay && Math.hypot(from.x - bay[0], from.z - bay[1]) < (manPoseGoal && bay[0] === manPoseGoal.x && bay[1] === manPoseGoal.z ? 40 : 26)) {
         const key = 'bay:' + bay[0] + ',' + bay[1];
-        if (manState.tried === key) return false;
+        if (manState.tried === key && !force) return false;
         manState.tried = key;
         const rot = bay[2] !== undefined ? bay[2] : 0;
         const traj = manPlan({ x: from.x, z: from.z, h }, { x: bay[0], z: bay[1], h: rot + Math.PI / 2 }, me, { tol: 0.5, tolH: 0.08, maxExp: 70000 });

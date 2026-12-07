@@ -619,10 +619,10 @@ function laLookDotTexture() {
 function laLookTileTexture() {
       const cv = document.createElement('canvas'); cv.width = cv.height = 128;
       const g = cv.getContext('2d');
-      g.fillStyle = '#d9dcd6'; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = '#9aa3a6'; g.fillRect(0, 0, 128, 128);
       for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
         const k = Math.sin(i * 12.9 + j * 78.2) * 43758.5, f = k - Math.floor(k);
-        g.fillStyle = `rgb(${Math.round(70 + f * 30)},${Math.round(118 + f * 30)},${Math.round(140 + f * 25)})`;
+        g.fillStyle = `rgb(${Math.round(28 + f * 22)},${Math.round(84 + f * 26)},${Math.round(110 + f * 26)})`;
         g.fillRect(i * 16 + 1, j * 16 + 1, 14, 14);
       }
       const t = new THREE.CanvasTexture(cv);
@@ -632,17 +632,18 @@ function laLookTileTexture() {
     }
 // The falling sheet: thin vertical streaks of water, scrolled down
 function laLookSheetTexture() {
-      const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64;
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
       const g = cv.getContext('2d');
-      g.fillStyle = '#000'; g.fillRect(0, 0, 128, 64);
-      for (let i = 0; i < 70; i++) {
-        const k = Math.sin(i * 91.7) * 43758.5, f = k - Math.floor(k);
-        g.fillStyle = `rgba(255,255,255,${0.25 + f * 0.6})`;
-        g.fillRect(Math.floor(f * 128), Math.floor((k * 7 % 1 + 1) % 1 * 64), 1 + Math.floor(f * 2), 18 + f * 30);
+      // a thin, even film (faint) with many fine brighter threads running down it
+      g.fillStyle = 'rgb(46,46,46)'; g.fillRect(0, 0, 256, 128);
+      for (let i = 0; i < 260; i++) {
+        const k = Math.sin(i * 91.7) * 43758.5, f = k - Math.floor(k), f2 = Math.abs((k * 7.13) % 1);
+        g.fillStyle = `rgba(255,255,255,${0.12 + f * 0.35})`;
+        g.fillRect(Math.floor(f2 * 256), Math.floor(f * 128), 1, 10 + f * 40);
       }
       const t = new THREE.CanvasTexture(cv);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(6, 1.5);
+      t.repeat.set(10, 1.2);
       return t;
     }
 
@@ -668,7 +669,7 @@ void main() {
 		// the stream breaks into drops past the top of its arc, and the wind takes them a little
 		p += rnd * smoothstep( 0.42, 1.0, u ) * 0.55;
 		p.xz += uWind * age * age;
-		size = mix( 0.09, 0.14, u );
+		size = mix( 0.13, 0.17, u );
 	} else {
 		// a splash where it landed: drops jump and fall back
 		float a2 = age - tl;
@@ -742,6 +743,7 @@ function laLookFountain(W, g, x, z, radius = 7.5, opts = {}) {
       // the water: the home water shader, clear and 0.35 m deep, its own ripple rings where the jets land
       const depth = laLookDepthTexture(W, new THREE.Vector4(0, 0, 1, 1), 1, 1, () => waterY - floorY);
       const waterMat = laLookWater(W, new THREE.Vector4(-1e6, -1e6, 2e6, 2e6), depth);
+      if (waterMat) { waterMat.envMapIntensity = 0.5; const wu = waterMat.userData.uniforms; wu.shallowColor.value.setHex(0x2f8fa8); wu.deepColor.value.setHex(0x0f4a5e); }
       const water = new THREE.Mesh(new THREE.CircleGeometry(radius - copeW * 0.6, 48).rotateX(-Math.PI / 2), waterMat || new THREE.MeshStandardMaterial({ color: 0x5f9c94, transparent: true, opacity: 0.6 }));
       water.position.set(x, waterY, z); water.userData.laKeep = true; water.userData.fx = 'fountain water'; g.add(water);
       // the pedestal and (tiered) the upper bowl, brim-full, with its sheet falling from the lip
@@ -755,7 +757,7 @@ function laLookFountain(W, g, x, z, radius = 7.5, opts = {}) {
         const top = new THREE.Mesh(new THREE.CircleGeometry(bowlR - 0.08, 32).rotateX(-Math.PI / 2), waterMat || marble);
         top.position.set(x, lipY - 0.02, z); top.userData.laKeep = true; g.add(top);
         const sheetTex = laLookSheetTexture(); L.textures.push(sheetTex);
-        const sheetMat = new THREE.MeshStandardMaterial({ color: 0xe8f4ff, alphaMap: sheetTex, transparent: true, opacity: 0.7, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false });
+        const sheetMat = new THREE.MeshStandardMaterial({ color: 0xe8f4ff, alphaMap: sheetTex, transparent: true, opacity: 0.55, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false });
         sheetMat.userData.finish = 'water sheet';
         const sheet = new THREE.Mesh(new THREE.CylinderGeometry(bowlR + 0.02, bowlR * 1.12, lipY - waterY, 40, 1, true), sheetMat);
         sheet.position.set(x, (lipY + waterY) / 2, z); sheet.userData.laKeep = true; sheet.userData.fx = 'overflow sheet'; g.add(sheet);
@@ -772,13 +774,13 @@ function laLookFountain(W, g, x, z, radius = 7.5, opts = {}) {
       // (1.4 m high) leaning in to land half way to the pedestal
       const plumeN = { x, y: topY, z }, ringR = radius * 0.62, nRing = 8;
       laCyl(g, 0.05 * U, 0.07 * U, 0.12 * U, brass, x, topY + 0.06 * U, z, 10);
-      laLookJetDrops(drops, plumeN, opts.tier ? 3.0 : 2.2, { dx: 0, dz: 0, len: 0 }, opts.tier ? topY - 0.5 * U : waterY, Math.round(260 * many));
+      laLookJetDrops(drops, plumeN, opts.tier ? 3.0 : 2.2, { dx: 0, dz: 0, len: 0 }, opts.tier ? topY - 0.5 * U : waterY, Math.round(420 * many));
       impacts.push({ x, z, k: 0.9 });
       for (let i = 0; i < nRing; i++) {
         const a = i / nRing * Math.PI * 2, nx = x + Math.cos(a) * ringR, nz = z + Math.sin(a) * ringR, ny = waterY + 0.04;
         laCyl(g, 0.04 * U, 0.06 * U, 0.1 * U, brass, nx, ny, nz, 8);
         const reach = ringR - Math.max(pedR * 1.6, ringR * 0.45);
-        laLookJetDrops(drops, { x: nx, y: ny + 0.05 * U, z: nz }, 1.4, { dx: -Math.cos(a), dz: -Math.sin(a), len: reach }, waterY, Math.round(130 * many));
+        laLookJetDrops(drops, { x: nx, y: ny + 0.05 * U, z: nz }, 1.4, { dx: -Math.cos(a), dz: -Math.sin(a), len: reach }, waterY, Math.round(210 * many));
         impacts.push({ x: nx - Math.cos(a) * reach, z: nz - Math.sin(a) * reach, k: 0.5 });
       }
       const n = drops.length, pos = new Float32Array(n * 3), vel = new Float32Array(n * 3), seed = new Float32Array(n * 4), land = new Float32Array(n * 2);
@@ -834,7 +836,7 @@ function laLookFountainFrame(W, t, dt) {
         }
         if (F.bowl) {
           F.bowl.sheetTex.offset.y = (F.bowl.sheetTex.offset.y + dt * 1.4) % 1;
-          F.bowl.sheet.material.opacity = 0.7 * Math.max(0.15, F.on);
+          F.bowl.sheet.material.opacity = 0.55 * F.on;
           F.bowl.foamMat.opacity = (0.35 + 0.15 * Math.sin(t * 5.3)) * F.on;
         }
       }

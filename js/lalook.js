@@ -508,7 +508,10 @@ const laLookTreeMats = new Map();
 function laLookTreeMat(m) {
       if (!laLookTreeMats.has(m)) {
         const c = m.clone();
-        delete c.userData.seasonal; delete c.userData.autumn;
+        // (always summer's: a copy made in autumn or winter starts from the leaf's own colour, and shown)
+        if (m.userData.baseColor !== undefined) c.color.setHex(m.userData.baseColor);
+        c.visible = true;
+        delete c.userData.seasonal; delete c.userData.autumn; delete c.userData.baseColor;
         c.onBeforeCompile = m.onBeforeCompile;
         if (m.customProgramCacheKey) c.customProgramCacheKey = m.customProgramCacheKey;
         c.userData.laShared = true;

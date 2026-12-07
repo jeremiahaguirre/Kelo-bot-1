@@ -83,7 +83,9 @@ void main() {
       scene.add(ambAir);
     }
 function ambAirLook() {
-      const s = SKY_STATE, season = typeof seasonApplied !== 'undefined' ? seasonApplied : 'Summer';
+      // (no winter in LA, Jeremiah 2026-12-07: there the air is a summer's, whatever the home season)
+      const inLA = typeof laTrip !== 'undefined' && laTrip && laTrip.inLA;
+      const s = SKY_STATE, season = !inLA && typeof seasonApplied !== 'undefined' ? seasonApplied : 'Summer';
       if ((s.overcast || 0) > 0.3 || season === 'Winter') return null; // rain and snow have their own
       if (s.night > 0.6) return season === 'Summer' ? 'fireflies' : null;
       if (season === 'Autumn') return 'leaves';

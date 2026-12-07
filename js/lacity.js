@@ -580,6 +580,17 @@ function laBuildMassings(W) {
             }
           }
           laBox(g, 1.6, 0.12, bd - 2, M.canopy, L.x0 - 0.25, Math.min(laM(3.0), lot.h - 0.4), L.cz, { rz: 0.25 });
+          // the north and south faces were blank: framed windows (frames, mullions, sills) on every storey, ground
+          // floor included, about 5 m apart
+          const nxw = Math.max(1, Math.floor((bw - 4) / laM(5)));
+          for (let i = 0; i < nxw; i++) {
+            const wx = L.x0 + 2 + (i + 0.5) * ((bw - 4) / nxw);
+            for (let fy = laM(1.5); fy + laM(0.75) < lot.h - 0.3; fy += fy < GF ? GF + SH / 2 - laM(1.5) : SH) {
+              const h = fy < GF ? laM(2.0) : laM(1.5);
+              laPolWindow(W, g, wx, fy, L.z1 - 0.46, 0, 2.8, h, { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
+              laPolWindow(W, g, wx, fy, L.z0 + 0.46, Math.PI, 2.8, h, { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
+            }
+          }
         }
       });
       laMergeStatic(g);

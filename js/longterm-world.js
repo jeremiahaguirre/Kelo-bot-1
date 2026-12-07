@@ -15,6 +15,7 @@
   let meteorNextAt = 0, meteorStartAt = 0;
   // (filled when the world is built; read through window.keloLandmarkSites)
   const LT_LANDMARK_SITES = [];
+  let ltFast = false;
   window.keloLandmarkSites = () => LT_LANDMARK_SITES;
   const LT_WREATH_COLOURS = { Spring: 0xf472b6, Summer: 0xfacc15, Autumn: 0xea580c, Winter: 0x16a34a };
 
@@ -27,8 +28,15 @@
     if (!list.length || g.userData.obstacleAdded || typeof addObstacle !== 'function') return;
     g.userData.obstacleAdded = true;
     if (typeof valleyTrees !== 'undefined' && typeof removeValleyTree === 'function') {
-      const projectTrees = new Set((typeof state !== 'undefined' && Array.isArray(state.projects) ? state.projects : []).map(p => p && p.treeId).filter(Boolean));
-      valleyTrees.filter(t => !t.removed && !t.hosting && !projectTrees.has(t.id) && list.some(o => {
+      // (a project's tree, js/projects.js, and an assembly build's site tree, js/assembly.js)
+      const st = typeof state !== 'undefined' && state ? state : {};
+      const projectTrees = new Set([
+        ...(Array.isArray(st.projects) ? st.projects : []).map(p => p && p.treeId),
+        ...(Array.isArray(st.buildProjects) ? st.buildProjects : []).map(p => p && p.site && p.site.treeId)
+      ].filter(Boolean));
+      // (plus g.userData.treeClear: ground kept clear of trees without being solid, like a boardwalk's end)
+      const clear = list.concat(g.userData.treeClear || []);
+      valleyTrees.filter(t => !t.removed && !t.hosting && !projectTrees.has(t.id) && clear.some(o => {
         const reach = o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r;
         return Math.hypot(t.x - o.x, t.z - o.z) <= reach + 0.6;
       })).forEach(t => removeValleyTree(t.id, t.x, t.z));
@@ -66,7 +74,9 @@
 
   function ensureBuilt() {
     if (built || typeof scene === 'undefined' || !scene) return;
-    if (typeof graphicsLevel === 'string' && graphicsLevel === 'fast') { built = true; return; }
+    // (on the 'fast' graphics level nothing here is drawn, but the landmarks are still worked out, so their
+    // table of sites, footprints and work spots is there: they are made and then taken out of the scene)
+    ltFast = typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
     built = true;
 
     // Real sizes (1.6 units a metre), sat on the ground where they stand, outside the town, and solid
@@ -252,12 +262,13 @@
     footbridge.visible = false;
     scene.add(footbridge);
 
-    // 5. Restored Shoreline Boathouse (#6): 4 x 6 m with 3.5 m walls, on piles at the water's edge on the
-    // west shore between the town and the lighthouse (its landward end on the beach, its boat door over the
-    // lake): clear of the trailer row and its made land, the boat launch (js/trips.js, x 24) and every
-    // straight row his boats take (from the dock and the launch, all east of the town)
+    // 5. Restored Shoreline Boathouse (#6): 4 x 6 m with 3.5 m walls, on piles where the lake gets deep off
+    // the west shore beyond the lighthouse, with a boardwalk on piles across the shallow flat to the beach
+    // (the shore there shelves very gently). Clear of the airfield's made land, build site, crates and
+    // wingspan (js/assembly.js, all east of x -30), the lighthouse's rock, West Road, the trailer row, the
+    // boat launch and every straight row his boats take (all east of the town).
     boathouse = new THREE.Group();
-    const bhX = -38, bhZ = 11.2, bhY = 0.35;
+    const bhX = -62, bhZ = 9.6, bhY = 0.35, bhWalk = 8.4;   // (the boardwalk runs 8.4 units back to the beach)
     const bhBody = new THREE.Mesh(
       new THREE.BoxGeometry(6.4, 5.6, 9.6),
       new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 })
@@ -271,7 +282,20 @@
     const bhDoor = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.8, 0.1), new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.6 }));
     bhDoor.position.set(0, 1.9, 4.85);
     const bhPileMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
+    const bhDeckMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.88 });
     boathouse.add(bhBody, bhRoof, bhDoor);
+    // the boardwalk: 1.6 units (1 m) wide from the beach to the landward door, on its own piles
+    const walk = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.18, bhWalk), bhDeckMat);
+    walk.position.set(0, 0.0, -4.8 - bhWalk / 2);
+    boathouse.add(walk);
+    for (let k = 0; k <= 4; k++) {
+      [-0.7, 0.7].forEach(px => {
+        const pz = -4.8 - k * bhWalk / 4, len = Math.max(0.3, bhY - ltBed(bhX + px, bhZ + pz) + 0.2);
+        const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, len, 6), bhPileMat);
+        pile.position.set(px, -len / 2, pz);
+        boathouse.add(pile);
+      });
+    }
     // (each pile runs from the floor down to the bed under it)
     [[-2.9, -3.5], [2.9, -3.5], [-2.9, 0.5], [2.9, 0.5], [-2.9, 4.5], [2.9, 4.5]].forEach(([px, pz]) => {
       const len = Math.max(0.3, bhY - ltBed(bhX + px, bhZ + pz) + 0.3);
@@ -279,9 +303,10 @@
       pile.position.set(px, -len / 2, pz);
       boathouse.add(pile);
     });
-    // (build order for the stages: the piles first, then the walls, roof and door)
-    [bhBody, bhRoof, bhDoor].forEach(c => { boathouse.remove(c); boathouse.add(c); });
+    // (build order for the stages: the piles first, then the boardwalk, then the walls, roof and door)
+    [walk, bhBody, bhRoof, bhDoor].forEach(c => { boathouse.remove(c); boathouse.add(c); });
     boathouse.position.set(bhX, bhY, bhZ);
+    boathouse.userData.treeClear = [0, 1, 2, 3, 4].map(k => ({ x: bhX, z: bhZ - 4.8 - k * bhWalk / 4 - 0.6, r: 1.4 }));
     boathouse.userData.obstacle = typeof obstacleBox === 'function' ? obstacleBox(bhX, bhZ, 3.4, 5.0, { building: 'boathouse' }) : { x: bhX, z: bhZ, r: 5.9 };
     boathouse.visible = false;
     scene.add(boathouse);
@@ -402,9 +427,10 @@
       { id: 'ferry_pier', x: 10.5, z: 12.2, footprint: [], workSpot: ltSpot(10.5, 7.9) },
       { id: 'foothill_bridge', x: footbridge.position.x, z: footbridge.position.z, footprint: footbridge.userData.obstacles,
         workSpot: ltSpot(footbridge.userData.workSpot.x, footbridge.userData.workSpot.z) },
-      { id: 'boathouse_restore', x: boathouse.position.x, z: boathouse.position.z, footprint: [boathouse.userData.obstacle], workSpot: ltSpot(boathouse.position.x, boathouse.position.z - 6.6) },
+      { id: 'boathouse_restore', x: boathouse.position.x, z: boathouse.position.z, footprint: [boathouse.userData.obstacle], workSpot: ltSpot(boathouse.position.x, boathouse.position.z - 4.8 - bhWalk - 0.8) },
       { id: 'hall_of_fame', x: hallPedestal.position.x, z: hallPedestal.position.z, footprint: [hallPedestal.userData.obstacle], workSpot: ltSpot(hallPedestal.position.x - 1.5, hallPedestal.position.z) }
     );
+    if (ltFast) [lighthouse, observatory, ferryPier, footbridge, boathouse, hallPedestal, porchWreath, annivBanner, porchRadio, heirloomTree, wildflowerGroup, aurora, meteor, laLoftSign].forEach(o => { if (o) scene.remove(o); });
   }
 
   // LA props live in the LA world's own group (LA-local; disposed with it) at the real places: his star
@@ -450,7 +476,7 @@
 
   keloEveryFrame((now) => {
     ensureBuilt();
-    if (!lighthouse) return;
+    if (!lighthouse || ltFast) return;
     const inLA = typeof laTrip !== 'undefined' && laTrip.inLA;
     const api = globalThis.keloLongTermApi;
     // the shared in-memory copy (the Life panel's own), never a localStorage read per frame

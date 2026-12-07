@@ -19,7 +19,10 @@ describe('Workshop access: no route goes through a machine, every stand is reach
         workshopTrip.floor = f;
         const pts = workshopMachinesOn(f).map(d => ({ name: d.key, ...machineStand(d), own: machineCircles(d) }));
         if (f === 1) {
-          ['weld', 'bench'].forEach(k => pts.push({ name: 'station:' + k, ...workshopStationStandLocal(k) }));
+          // the welding table: where he really stands to weld (js/welding.js weldStandLocal, in front of the
+          // table); the work bench: its station stand
+          pts.push({ name: 'station:weld', ...weldStandLocal() });
+          pts.push({ name: 'station:bench', ...workshopStationStandLocal('bench') });
           const wi = site.walkIn[site.walkIn.length - 1];
           pts.push({ name: 'door', x: wi.x, z: wi.z });
         }

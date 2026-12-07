@@ -28,7 +28,7 @@ const WORKSHOP_SUPPLIES = {
   bandsawBlade: { ask: 'A bi-metal bandsaw blade', re: /bandsaw blade/i, kind: 'tooling', per: 8, unit: 'cuts', label: 'a bandsaw blade', uses: ['cut'] },
   fusingAgent: { ask: 'An HP 3D600 fusing agent cartridge', re: /fusing agent/i, kind: 'consumable', per: 3, unit: 'builds', label: 'fusing agent for the MJF printer', uses: ['print'] },
   detailingAgent: { ask: 'An HP 3D600 detailing agent cartridge', re: /detailing agent/i, kind: 'consumable', per: 3, unit: 'builds', label: 'detailing agent for the MJF printer', uses: ['print'] },
-  polyjetCart: { ask: 'A PolyJet VeroWhite model cartridge', re: /polyjet|vero(white|clear)/i, kind: 'consumable', per: 3, unit: 'builds', label: 'PolyJet photopolymer cartridges', uses: ['print'] },
+  polyjetCart: { ask: 'A PolyJet VeroWhite model cartridge', re: /vero(white|clear)|polyjet[^,]*model cartridge/i, kind: 'consumable', per: 3, unit: 'builds', label: 'PolyJet photopolymer cartridges', uses: ['print'] },
   supportCart: { ask: 'A PolyJet SUP706 support cartridge', re: /SUP70\d|support (material )?cartridge/i, kind: 'consumable', per: 3, unit: 'builds', label: 'PolyJet support material', uses: ['print'] },
   bjPowder: { ask: 'A 5 kg tub of 17-4PH binder-jet powder', re: /binder-?jet powder|17-4 ?PH/i, kind: 'consumable', per: 3, unit: 'builds', label: 'metal powder for binder jetting', uses: ['print'] },
   binder: { ask: 'A jug of binder-jet liquid binder', re: /liquid binder/i, kind: 'consumable', per: 4, unit: 'builds', label: 'liquid binder for binder jetting', uses: ['print'] },

@@ -166,3 +166,31 @@ describe('H4: no Storehouse trip from inside another indoor trip', () => {
     assert.ok(state.weldSetup.kept.includes(gas.toLowerCase()));
   });
 });
+
+describe('H6 / M4: every Workshop supply is recognised once it is delivered, as itself only', () => {
+  function supplies() {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js', 'js/machines.js']);
+    return ctx;
+  }
+  it('each supply\'s own ask matches its own pattern (what he asks for is what he then recognises)', () => {
+    const ctx = supplies();
+    const bad = JSON.parse(runInCtx(ctx, `JSON.stringify(Object.entries(WORKSHOP_SUPPLIES).filter(([, s]) => s.re && s.ask && !s.re.test(s.ask)).map(([k]) => k))`));
+    assert.deepEqual(bad, []);
+  });
+  it('no supply\'s ask is also taken for a different supply (one delivery never counts as two)', () => {
+    const ctx = supplies();
+    const bad = JSON.parse(runInCtx(ctx, `JSON.stringify(Object.entries(WORKSHOP_SUPPLIES).flatMap(([k, s]) => s.ask
+      ? Object.entries(WORKSHOP_SUPPLIES).filter(([k2, s2]) => k2 !== k && s2.re && s2.re.test(s.ask)).map(([k2]) => k + ' <- ' + k2) : []))`));
+    assert.deepEqual(bad, []);
+  });
+  it('a delivered titanium plate and PolyJet model cartridge are owned; the support cartridge alone is not a model cartridge', () => {
+    const ctx = supplies();
+    const state = getState(ctx);
+    state.belongings = [{ name: 'A plate of Grade 5 titanium', category: 'material' }, { name: 'A PolyJet SUP706 support cartridge', category: 'material' }];
+    assert.equal(runInCtx(ctx, `supplyOwned('tiStock')`), 'A plate of Grade 5 titanium');
+    assert.equal(runInCtx(ctx, `supplyOwned('supportCart')`), 'A PolyJet SUP706 support cartridge');
+    assert.equal(runInCtx(ctx, `supplyOwned('polyjetCart')`), null);
+    state.belongings.push({ name: 'A PolyJet VeroWhite model cartridge', category: 'material' });
+    assert.equal(runInCtx(ctx, `supplyOwned('polyjetCart')`), 'A PolyJet VeroWhite model cartridge');
+  });
+});

@@ -11,28 +11,29 @@
   let lighthouse = null, lhBeam = null, observatory = null, ferryPier = null;
   let footbridge = null, boathouse = null, hallPedestal = null, annivBanner = null, porchRadio = null;
   let porchWreath = null, heirloomTree = null, wildflowerGroup = null, aurora = null, meteor = null;
-  let laStar = null, laPoster = null, laPropsFor = null;
+  let laStar = null, laPoster = null, laLoftSign = null, laPropsFor = null;
   let meteorNextAt = 0, meteorStartAt = 0;
+  // (filled when the world is built; read through window.keloLandmarkSites)
+  const LT_LANDMARK_SITES = [];
+  window.keloLandmarkSites = () => LT_LANDMARK_SITES;
   const LT_WREATH_COLOURS = { Spring: 0xf472b6, Summer: 0xfacc15, Autumn: 0xea580c, Winter: 0x16a34a };
 
   // A landmark blocks paths from the moment it appears (once), and the scattered trees standing in its
-  // footprint go (addObstacle bumps obstacleVersion, so path and scatter caches notice)
+  // footprint go the way a chopped tree goes (removeValleyTree: marked removed, so saves and scatter know).
+  // A tree something hangs in (t.hosting) or a project stands in (its treeId) is never cleared.
+  // (addObstacle bumps obstacleVersion, so path and scatter caches notice.)
   function ltObstacle(g) {
-    const o = g.userData.obstacle;
-    if (!o || g.userData.obstacleAdded || typeof addObstacle !== 'function') return;
+    const list = g.userData.obstacles || (g.userData.obstacle ? [g.userData.obstacle] : []);
+    if (!list.length || g.userData.obstacleAdded || typeof addObstacle !== 'function') return;
     g.userData.obstacleAdded = true;
-    const reach = o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r;
-    if (typeof valleyTrees !== 'undefined') {
-      for (let i = valleyTrees.length - 1; i >= 0; i--) {
-        const t = valleyTrees[i];
-        if (Math.hypot(t.x - o.x, t.z - o.z) > reach + 0.6) continue;
-        if (t.group && t.group.parent) t.group.parent.remove(t.group);
-        const k = worldObstacles.indexOf(t.obstacle);
-        if (k >= 0) worldObstacles.splice(k, 1);
-        valleyTrees.splice(i, 1);
-      }
+    if (typeof valleyTrees !== 'undefined' && typeof removeValleyTree === 'function') {
+      const projectTrees = new Set((typeof state !== 'undefined' && Array.isArray(state.projects) ? state.projects : []).map(p => p && p.treeId).filter(Boolean));
+      valleyTrees.filter(t => !t.removed && !t.hosting && !projectTrees.has(t.id) && list.some(o => {
+        const reach = o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r;
+        return Math.hypot(t.x - o.x, t.z - o.z) <= reach + 0.6;
+      })).forEach(t => removeValleyTree(t.id, t.x, t.z));
     }
-    addObstacle(o);
+    addObstacle(list);
   }
 
   // A mega-project shows only what is built: its parts (children, in build order) appear stage by stage
@@ -169,8 +170,9 @@
     scene.add(ferryPier);
 
     // 4. Foothill Scenic Footbridge (#4): a steel footbridge carrying the walk from the balloon field to
-    // the west forest over the Quarry Haul Road, with 5.5 m clear under it for the haul trucks, a stair
-    // tower at each end beside the road (never over it) and a 1.1 m railing
+    // the west forest over the Quarry Haul Road, with 5.5 m clear under its girders for the haul trucks,
+    // a stair at each end beside the road (never over it) and a 1.1 m railing. Its four build stages are
+    // four groups: the east tower, the west tower, the span, the railings (ltStage shows them in order).
     footbridge = new THREE.Group();
     const fbRoad = typeof SITE !== 'undefined' && SITE.roads ? SITE.roads.find(r => r.id === 'quarry_road') : null;
     const fbA = fbRoad ? fbRoad.pts[2] : [-150, -100], fbB = fbRoad ? fbRoad.pts[3] : [-160, -150];
@@ -179,60 +181,83 @@
     const fbRd = { x: (fbB[0] - fbA[0]) / fbLen, z: (fbB[1] - fbA[1]) / fbLen };   // along the road
     const fbAcross = { x: -fbRd.z, z: fbRd.x };                                     // across it
     const fbY = getIslandGroundHeight(fbX, fbZ);
-    const fbH = 5.5 * 1.6 + 0.3, fbSpan = 26, fbW = 2.4, fbRun = 14.4;   // deck height, span, width, stair run
+    const fbSpan = 26, fbW = 2.4, fbRun = 14.4;   // span, width, stair run
+    // local x runs across the road, local z back up it: a local point's world place and ground (relative)
+    const fbWorld = (lx, lz) => ({ x: fbX + fbAcross.x * lx - fbRd.x * lz, z: fbZ + fbAcross.z * lx - fbRd.z * lz });
+    const fbG = (lx, lz) => { const w = fbWorld(lx, lz); return getIslandGroundHeight(w.x, w.z) - fbY; };
+    // the deck is set so the girders' underside is 5.5 m (8.8 units) over the highest point of the road under it
+    let fbRoadTop = -Infinity;
+    for (let lx = -6; lx <= 6; lx += 1) fbRoadTop = Math.max(fbRoadTop, fbG(lx, 0));
+    const fbGirderDrop = 0.3 + 0.35 / 2;   // deck centre to the girders' underside
+    const fbH = fbRoadTop + 5.5 * 1.6 + fbGirderDrop;
     const fbSteel = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.6 });
     const fbDeckMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.86 });
-    const fbBox = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; footbridge.add(m); return m; };
-    // (local x runs across the road, local z along it)
-    fbBox(fbSpan, 0.3, fbW, fbDeckMat, 0, fbH, 0);
-    [-1, 1].forEach(sz => {
-      fbBox(fbSpan, 0.12, 0.12, fbSteel, 0, fbH + 1.76, sz * fbW / 2);             // handrail / top chord
-      fbBox(fbSpan, 0.35, 0.18, fbSteel, 0, fbH - 0.3, sz * fbW / 2);               // edge girder
-      for (let x = -fbSpan / 2; x <= fbSpan / 2 + 0.01; x += fbSpan / 10) fbBox(0.1, 1.76, 0.1, fbSteel, x, fbH + 0.88, sz * fbW / 2);
-    });
-    const fbTowerStart = footbridge.children.length;
-    [-1, 1].forEach(sx => {
+    const fbBox = (g, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+    const fbObs = [];
+    // stages 1 and 2: a tower at each end (east first): its column pair, landing and stair, all standing on
+    // the ground where they are
+    [1, -1].forEach(sx => {
+      const tower = new THREE.Group();
+      tower.name = sx > 0 ? 'east tower' : 'west tower';
       const ex = sx * fbSpan / 2;
-      // a column pair under each end of the span and a landing
-      [-1, 1].forEach(sz => fbBox(0.4, fbH, 0.4, fbSteel, ex, fbH / 2, sz * (fbW / 2 - 0.2)));
-      fbBox(3.0, 0.3, fbW + 0.4, fbDeckMat, ex + sx * 0.3, fbH, 0);
-      // the stair, running down alongside the road from the landing, its flight as a sloped deck with
-      // treads, stringers and a railing
-      const sx0 = ex + sx * (fbW / 2 + 0.6), slope = Math.atan2(fbH, fbRun), flight = Math.hypot(fbH, fbRun);
+      [-1, 1].forEach(sz => {
+        const cz = sz * (fbW / 2 - 0.2), g0 = fbG(ex, cz);
+        fbBox(tower, 0.4, fbH - g0, 0.4, fbSteel, ex, g0 + (fbH - g0) / 2, cz);
+        const w = fbWorld(ex, cz);
+        fbObs.push({ x: w.x, z: w.z, r: 0.5 });
+      });
+      fbBox(tower, 3.0, 0.3, fbW + 0.4, fbDeckMat, ex + sx * 0.3, fbH, 0);
+      // the stair runs down beside the road from the landing to the ground at its foot
+      const sx0 = ex + sx * (fbW / 2 + 0.6), gFoot = fbG(sx0, fbW / 2 + fbRun);
+      const rise = fbH - gFoot, slope = Math.atan2(rise, fbRun), flight = Math.hypot(rise, fbRun);
       const stair = new THREE.Group();
-      stair.position.set(sx0, fbH / 2, fbW / 2 + fbRun / 2);
+      stair.position.set(sx0, gFoot + rise / 2, fbW / 2 + fbRun / 2);
       stair.rotation.x = slope;
       const st = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; stair.add(m); };
       st(fbW - 0.4, 0.22, flight, fbDeckMat, 0, 0, 0);
       [-1, 1].forEach(s2 => { st(0.12, 0.45, flight, fbSteel, s2 * (fbW - 0.4) / 2, 0, 0); st(0.08, 0.08, flight, fbSteel, s2 * (fbW - 0.4) / 2, 1.76, 0); });
-      for (let k = 0; k < 32; k++) st(fbW - 0.5, 0.06, 0.12, fbSteel, 0, 0.14, -flight / 2 + (k + 0.5) * flight / 32);
-      footbridge.add(stair);
-      fbBox(0.3, fbH / 2, 0.3, fbSteel, sx0, fbH / 4, fbW / 2 + fbRun / 2);   // the stair's mid-span prop
-    });
-    const fbTowerCount = footbridge.children.length - fbTowerStart;
-    // (build order for the stages: the stair towers and columns first, the span last)
-    const fbSpanParts = footbridge.children.slice(0, footbridge.children.length - fbTowerCount);
-    fbSpanParts.forEach(c => { footbridge.remove(c); footbridge.add(c); });
-    footbridge.position.set(fbX, fbY, fbZ);
-    footbridge.rotation.y = Math.atan2(-fbAcross.z, fbAcross.x);
-    // solid where the stair towers stand on the ground (the road under the span stays open)
-    const fbObs = [];
-    [-1, 1].forEach(sx => {
-      const lx = sx * (fbSpan / 2 + fbW / 2 + 0.6);
+      const treads = Math.max(8, Math.round(rise / 0.28));
+      for (let k = 0; k < treads; k++) st(fbW - 0.5, 0.06, 0.12, fbSteel, 0, 0.14, -flight / 2 + (k + 0.5) * flight / treads);
+      tower.add(stair);
+      // a prop under the middle of the flight, from the ground to the flight's underside
+      const gMid = fbG(sx0, fbW / 2 + fbRun / 2), propTop = gFoot + rise / 2 - 0.15;
+      fbBox(tower, 0.3, Math.max(0.1, propTop - gMid), 0.3, fbSteel, sx0, gMid + Math.max(0.1, propTop - gMid) / 2, fbW / 2 + fbRun / 2);
+      footbridge.add(tower);
+      // (the work spot: beside the east stair's foot, off the road and outside the stair's footprint)
+      if (sx > 0) footbridge.userData.workSpot = fbWorld(sx0 + 3.2, fbW / 2 + fbRun + 1.5);
+      // solid where the stair stands on the ground
       for (let k = 0; k <= 4; k++) {
-        const lz = k * (fbW / 2 + fbRun) / 4;
-        fbObs.push({ x: fbX + fbAcross.x * lx - fbRd.x * lz, z: fbZ + fbAcross.z * lx - fbRd.z * lz, r: 1.6 });   // (local z runs back up the road)
+        const w = fbWorld(sx0, k * (fbW / 2 + fbRun) / 4);
+        fbObs.push({ x: w.x, z: w.z, r: 1.6 });
       }
     });
+    // stage 3: the span (deck and edge girders)
+    const span = new THREE.Group();
+    span.name = 'span';
+    fbBox(span, fbSpan, 0.3, fbW, fbDeckMat, 0, fbH, 0);
+    [-1, 1].forEach(sz => fbBox(span, fbSpan, 0.35, 0.18, fbSteel, 0, fbH - 0.3, sz * fbW / 2));
+    footbridge.add(span);
+    // stage 4: the railings along both sides of the span
+    const rails = new THREE.Group();
+    rails.name = 'railings';
+    [-1, 1].forEach(sz => {
+      fbBox(rails, fbSpan, 0.12, 0.12, fbSteel, 0, fbH + 1.76, sz * fbW / 2);
+      for (let x = -fbSpan / 2; x <= fbSpan / 2 + 0.01; x += fbSpan / 10) fbBox(rails, 0.1, 1.76, 0.1, fbSteel, x, fbH + 0.88, sz * fbW / 2);
+    });
+    footbridge.add(rails);
+    footbridge.position.set(fbX, fbY, fbZ);
+    footbridge.rotation.y = Math.atan2(-fbAcross.z, fbAcross.x);
     footbridge.userData.obstacles = fbObs;
+    footbridge.userData.clearanceM = Math.round((fbH - fbGirderDrop - fbRoadTop) / 1.6 * 100) / 100;
     footbridge.visible = false;
     scene.add(footbridge);
 
-    // 5. Restored Shoreline Boathouse (#6): 4 x 6 m with 3.5 m walls, on piles at the water's edge below
-    // the campus (its landward end on the shore, its boat door over the lake), east of the boat launch
-    // (js/trips.js BOAT_LAUNCH, x 24) and the water the boats are rowed out over
+    // 5. Restored Shoreline Boathouse (#6): 4 x 6 m with 3.5 m walls, on piles at the water's edge on the
+    // west shore between the town and the lighthouse (its landward end on the beach, its boat door over the
+    // lake): clear of the trailer row and its made land, the boat launch (js/trips.js, x 24) and every
+    // straight row his boats take (from the dock and the launch, all east of the town)
     boathouse = new THREE.Group();
-    const bhX = 40, bhZ = 13, bhY = 0.3;
+    const bhX = -38, bhZ = 11.2, bhY = 0.35;
     const bhBody = new THREE.Mesh(
       new THREE.BoxGeometry(6.4, 5.6, 9.6),
       new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 })
@@ -355,7 +380,31 @@
     scene.add(meteor);
 
     // 10. The LA Walk of Fame star and film poster (#35, #36) are built into the LA world at their real
-    // places (buildLaProps). (The beach loft has no building in LA yet, so it has no sign.)
+    // places (buildLaProps)
+    const laOx = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.x : 420;
+    const laOz = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.z : 0;
+    laLoftSign = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 0.9, 0.2),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.45 })
+    );
+    laLoftSign.position.set(laOx - 24, 3.6, laOz - 16);
+    laLoftSign.visible = false;
+    scene.add(laLoftSign);
+
+    // One table of the landmarks for whatever builds them stage by stage (js/projects.js MEGA_BUILDS when
+    // the branches meet): where each stands, its footprint (the path obstacles) and a dry spot outside
+    // that footprint where Kelo-1 stands to work on it
+    const ltSpot = (x, z) => ({ x, z, y: getIslandGroundHeight(x, z) });
+    LT_LANDMARK_SITES.length = 0;
+    LT_LANDMARK_SITES.push(
+      { id: 'lighthouse', x: -50, z: 9.2, footprint: [lighthouse.userData.obstacle], workSpot: ltSpot(-50, 3.2) },
+      { id: 'observatory', x: -28, z: -32, footprint: [observatory.userData.obstacle], workSpot: ltSpot(-28, -26.5) },
+      { id: 'ferry_pier', x: 10.5, z: 12.2, footprint: [], workSpot: ltSpot(10.5, 7.9) },
+      { id: 'foothill_bridge', x: footbridge.position.x, z: footbridge.position.z, footprint: footbridge.userData.obstacles,
+        workSpot: ltSpot(footbridge.userData.workSpot.x, footbridge.userData.workSpot.z) },
+      { id: 'boathouse_restore', x: boathouse.position.x, z: boathouse.position.z, footprint: [boathouse.userData.obstacle], workSpot: ltSpot(boathouse.position.x, boathouse.position.z - 6.6) },
+      { id: 'hall_of_fame', x: hallPedestal.position.x, z: hallPedestal.position.z, footprint: [hallPedestal.userData.obstacle], workSpot: ltSpot(hallPedestal.position.x - 1.5, hallPedestal.position.z) }
+    );
   }
 
   // LA props live in the LA world's own group (LA-local; disposed with it) at the real places: his star
@@ -380,6 +429,7 @@
       laStar.rotation.y = laShopYaw(shop, 0);
       laStar.visible = false;
       W.group.add(laStar);
+      if (typeof laOnLayers === 'function') laOnLayers(laStar);   // (the LA camera draws only the LA layer)
     }
     const off = W.studio && W.studio.offices;
     if (!laPoster && off && off.g && typeof laShopToLocal === 'function') {
@@ -394,6 +444,7 @@
       laPoster.rotation.y = laShopYaw(off, 0);
       laPoster.visible = false;
       W.group.add(laPoster);
+      if (typeof laOnLayers === 'function') laOnLayers(laPoster);
     }
   }
 
@@ -422,10 +473,7 @@
     if (lhFrac > 0) ltObstacle(lighthouse);
     if (obsFrac > 0) ltObstacle(observatory);
     if (bhFrac > 0) ltObstacle(boathouse);
-    if (fbFrac > 0 && !footbridge.userData.obstacleAdded && typeof addObstacle === 'function') {
-      footbridge.userData.obstacleAdded = true;
-      addObstacle(footbridge.userData.obstacles);
-    }
+    if (fbFrac > 0) ltObstacle(footbridge);
 
     if (hallPedestal) {
       hallPedestal.visible = !inLA && Boolean(lt && (lt.masterworks > 0 || (typeof state !== 'undefined' && state.workshopDone > 0)));
@@ -454,6 +502,7 @@
     if (inLA) buildLaProps();
     if (laStar) laStar.visible = Boolean(inLA && lt && lt.laGigs > 0);
     if (laPoster) laPoster.visible = Boolean(inLA && lt && lt.laFilms && lt.laFilms.length > 0);
+    if (laLoftSign) laLoftSign.visible = Boolean(inLA && lt && lt.laLoftUnlocked);
 
     const t = now * 0.001;
     const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;

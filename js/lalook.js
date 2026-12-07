@@ -727,10 +727,13 @@ function laLookFountain(W, g, x, z, radius = 7.5, opts = {}) {
       if (typeof finishMaterial === 'function') { finishMaterial(stone, 'stone'); finishMaterial(marble, 'marble'); }
       wet.userData.finish = 'wet stone';
       // the basin: the wall, the coping on it, the wet band inside (splashed and lapped), the tiled floor, the drain
-      laCyl(g, radius, radius + 0.06, wallH, stone, x, wallH / 2, z, 40);
+      // (an open ring: a solid cylinder's top would lid the whole pool at the rim, hiding the water and floor)
+      const wall = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius + 0.06, wallH, 40, 1, true), stone);
+      wall.position.set(x, wallH / 2, z); wall.castShadow = wall.receiveShadow = true; g.add(wall);
       const cope = new THREE.Mesh(new THREE.RingGeometry(radius - copeW * 0.6, radius + copeW * 0.5, 48).rotateX(-Math.PI / 2), marble);
       cope.position.set(x, wallH + 0.005, z); g.add(cope);
-      laCyl(g, radius + copeW * 0.5, radius + copeW * 0.5, copeT, marble, x, wallH - copeT / 2 + 0.004, z, 48);
+      const copeEdge = new THREE.Mesh(new THREE.CylinderGeometry(radius + copeW * 0.5, radius + copeW * 0.5, copeT, 48, 1, true), marble);
+      copeEdge.position.set(x, wallH - copeT / 2 + 0.004, z); g.add(copeEdge);
       const band = new THREE.Mesh(new THREE.CylinderGeometry(radius - copeW * 0.6 + 0.01, radius - copeW * 0.6 + 0.01, wallH - floorY, 40, 1, true), wet);
       band.material.side = THREE.BackSide;
       band.position.set(x, (wallH + floorY) / 2, z); band.userData.laKeep = true; g.add(band);
@@ -755,7 +758,12 @@ function laLookFountain(W, g, x, z, radius = 7.5, opts = {}) {
       let topY = pedH, bowl = null;
       if (opts.tier) {
         const bowlR = radius * 0.42, bowlH = 0.35 * U, lipY = pedH + bowlH;
-        laCyl(g, bowlR, bowlR * 0.55, bowlH, marble, x, pedH + bowlH / 2, z, 32);
+        // (open at the top: the bowl's water shows, brim-full; a rim ring on the lip)
+        const bowlMat = marble.clone(); bowlMat.side = THREE.DoubleSide;
+        const bowlMesh = new THREE.Mesh(new THREE.CylinderGeometry(bowlR, bowlR * 0.55, bowlH, 32, 1, true), bowlMat);
+        bowlMesh.position.set(x, pedH + bowlH / 2, z); bowlMesh.castShadow = true; g.add(bowlMesh);
+        const lip = new THREE.Mesh(new THREE.TorusGeometry(bowlR, 0.05 * U, 6, 40).rotateX(Math.PI / 2), marble);
+        lip.position.set(x, lipY, z); g.add(lip);
         const top = new THREE.Mesh(new THREE.CircleGeometry(bowlR - 0.08, 32).rotateX(-Math.PI / 2), waterMat || marble);
         top.position.set(x, lipY - 0.02, z); top.userData.laKeep = true; g.add(top);
         const sheetTex = laLookSheetTexture(); L.textures.push(sheetTex);

@@ -176,7 +176,7 @@ Everything new, in LA or anywhere else, must be built at least as real as the ho
 Run all of these on the branch before reporting it, on the trial merge, and again on the merge commit before pushing `main`:
 - Syntax: `for f in js/*.js desktop/*.js scripts/*.mjs tests/*.js; do node --check "$f" || exit 1; done`
 - Duplicate top-level names: `grep -ohE '^(function|const|let|var|class) [A-Za-z_$][A-Za-z0-9_$]*' js/*.js | awk '{print $2}' | sort | uniq -d` must print nothing.
-- `npm test`: every suite passes. The count only grows, and new work adds tests. It was 180/180 on `main` after the rules merge on 2026-12-07.
+- `npm test`: every suite passes. The count only grows, and new work adds tests. It was 180/180 on `main` after the rules merge on 2026-12-07 (185/185 on `fix/update-popup`).
 - `npm run build:site` and `npm run build:web`.
 - The six game scenarios in a real browser (Playwright with Chromium): `reload`, `ui`, `chat`, `vehicle`, `haul`, `basement`. Claude's QA harness (`harness.js`) is not in the repo yet. Until it is, ask Jeremiah to get it from Claude, or write Playwright runs that do the same thing: serve the site, load the game, drive each scenario and collect page errors.
   - Each must end with `page errors: none`.
@@ -206,6 +206,7 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
   - `fix/std-rules` (fair-price orders, 36-slot storehouse floors, basement racks), merged with Jeremiah's yes as `cf410a2`;
   - the Windows updates guide `docs/WINDOWS-UPDATES.md`, merged with Jeremiah's yes as `92aa024` (PR #132).
 - **Being fixed or reviewed (Claude's machines):**
+  - `fix/update-popup` (Jeremiah asked for it): a real update popup in the Windows app (1.1.1+) instead of the short message. Game code only (`js/desktopupdate.js`, `index.html`, `js/main.js`), so it reaches players as a game update; no app release. Installed app or game update: Restart now / Later. Portable app: Open download page / Later. Once per update, held while Kelo is away on the LA trip or a save is queued. Never on the website or phones. Tested: unit tests, a browser run with the app bridge stubbed (17/17, screenshots looked at), the gates. Draft PR, waiting for review and Jeremiah's yes.
   - `fix/std-world`: home map look, LA loading fix, chat lookups, boathouse and steel footbridge as staged builds. Reviewed, nothing left open.
   - `fix/std-la`:
     - LA standards: penthouse on Tower B with the lift in the central core, traffic lights, real door sizes.
@@ -235,7 +236,6 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
 - **Questions open with Jeremiah:**
   - whether the C-104 station and L-102 pier sheets override C-102;
   - whether road-line blasting (which never triggers on this map) should be enabled;
-  - whether 1.1.1+ should get a real update popup instead of the short in-game message.
 - **Later:**
   - wear for other machines;
   - the desktop Export/Import gap.

@@ -270,7 +270,11 @@ function laLookWaterFrame(W, t) {
       const L = W.laLook;
       if (!L || !L.waters.length) return;
       const rain = typeof rainShown !== 'undefined' ? rainShown : 0, rip = rain * (graphics().rainRipples || 0);
+      // the sky alone for the reflections, as the lake has it (realism.js updateEnvironment: skyEnvTarget, made
+      // again when the light changes); without it the sea took the scene's photo light and read near-black on Low
+      const sky = typeof skyEnvTarget !== 'undefined' && skyEnvTarget ? skyEnvTarget.texture : null;
       for (let i = 0; i < L.waters.length; i++) {
+        if (sky && L.waters[i].envMap !== sky) { L.waters[i].envMap = sky; L.waters[i].needsUpdate = true; }
         const u = L.waters[i].userData.uniforms;
         u.waterTime.value = t; u.waterRain.value = rain; u.waterRipples.value = rip;
       }

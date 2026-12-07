@@ -277,6 +277,27 @@ describe('maintenance: the tow truck', () => {
     assert.equal(runInCtx(ctx, `state.vehicles[0].broken.towed`), true);
     assert.equal(runInCtx(ctx, `meshes.c.rotation.z`), 0, 'set back down level');
   });
+
+  it('not enough fuel for the tow there and back: he does not set out, and asks for fuel', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      readyToOperate = () => true;
+      var fuelAsked = []; requestFuel = (f, why) => fuelAsked.push(f);
+      maintTowSpot = () => ({ x: 100, z: -100, name: 'the Workshop' });
+      state.vehicles.push({ id: 'c', name: 'A diesel dump truck', kind: 'truck', x: -300, z: 0, rotY: 0, broken: { why: 'a flat battery', part: 'battery' } });
+      state.vehicles.push({ id: 'w', name: WRECKER_ASK, kind: 'wrecker', x: 30, z: 0, rotY: 0, fuel: 20 });
+    `);
+    // there (330) + to the shop (about 418) + home: about 1,050 units by road, 0.09% a unit for the wrecker
+    assert.ok(Math.abs(runInCtx(ctx, `fuelPerUnit(state.vehicles[1])`) - 0.09) < 1e-9);
+    const r = await runInCtx(ctx, `maintTowIn(state.vehicles[0], 'battery')`);
+    assert.equal(r, 'no-fuel');
+    assert.equal(runInCtx(ctx, 'drives.length'), 0, 'he does not set out');
+    assert.deepEqual([...runInCtx(ctx, 'fuelAsked')], ['diesel']);
+    assert.ok(runInCtx(ctx, `state.vehicles[0].broken.towRetryAt`) > Date.now());
+    // a full tank is plenty
+    runInCtx(ctx, `state.vehicles[1].fuel = 100; delete state.vehicles[0].broken.towRetryAt`);
+    assert.equal(await runInCtx(ctx, `maintTowFuel(state.vehicles[1], state.vehicles[0], { x: 100, z: -100 })`), null);
+  });
 });
 
 describe('maintenance: the air filter is part of the oil service', () => {

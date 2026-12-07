@@ -818,6 +818,9 @@ async function maintTowIn(v, service) {
         maintTowLater(v);
         return 'no-tow';
       }
+      // (enough fuel for the whole round trip, before he sets out: to it, to the shop with it, and home again)
+      const fuelWhy = await maintTowFuel(tow, v, to);
+      if (fuelWhy) { maintNote('tow-no-fuel', { id: v.id, tow: tow.id, why: fuelWhy }); maintTowLater(v); return 'no-fuel'; }
       const vm = vehicleMeshes[v.id], vb = parkBody(v, vm), a = v.rotY || 0, fx = Math.cos(a), fz = -Math.sin(a);
       // the tow truck lifts a wheeled machine; a tracked one, or any other tow machine, goes on the chain
       const lift = tow.kind === 'wrecker' && !MAINT_TRACKED.has(v.kind) && !!(vehicleMeshes[tow.id] && vehicleMeshes[tow.id].userData.lift);
@@ -885,6 +888,30 @@ async function maintTowIn(v, service) {
       return 'towed';
     }
 
+// Fuel for a tow, there and back: to the broken machine, to the shop with it, and home to its bay, by the roads
+// (about 1.4 times the straight line) with a margin. Null when there is enough (filled up first from a can he
+// has); otherwise why not, and the fuel is asked for.
+async function maintTowFuel(tow, v, to) {
+      if (typeof fuelNeededBy !== 'function' || typeof fuelLeft !== 'function' || !fuelNeededBy(tow) || fuelNeededBy(tow) === 'charge') return null;
+      const home = typeof homeBayFor === 'function' ? homeBayFor(tow) : null;
+      const leg = (a, b) => (a && b ? Math.hypot(a.x - b.x, a.z - b.z) : 0);
+      const dist = (leg(tow, v) + leg(v, to) + leg(to, home || tow)) * 1.4;
+      const per = typeof fuelPerUnit === 'function' ? fuelPerUnit(tow) : 0.9;
+      const need = Math.min(100, Math.ceil(dist * per + 5));
+      if (fuelLeft(tow) >= need) return null;
+      const fuel = fuelNeededBy(tow), can = typeof fuelCanFor === 'function' ? fuelCanFor(fuel) : null;
+      const tp = plainItem(tow.name).toLowerCase();
+      state.speechBubble = `The ${tp} has ${Math.round(fuelLeft(tow))}% ${fuel} left, and this tow there and back takes about ${need}%. ${can ? "I'll fill it up first." : "I'll need more fuel first."}`;
+      if (can && typeof refuelWith === 'function') {
+        const was = state.isPracticing;
+        state.isPracticing = false;
+        try { await refuelWith(can, 'Filling Up Before a Tow'); } finally { state.isPracticing = was; }
+        if (fuelLeft(tow) >= need) return null;
+      } else if (!can && typeof requestFuel === 'function') {
+        requestFuel(fuel, `My ${tp} needs ${fuel} to tow a broken-down machine to the shop and come back.`);
+      }
+      return `not enough ${fuel} for the tow there and back (${Math.round(fuelLeft(tow))}% of the ${need}% it needs)`;
+    }
 // The tow truck's wheel-lift (js/towtruck.js): the arm swings from its stowed angle to the next, over `ms`
 function maintLiftArm(tow, to, ms) {
       const m = vehicleMeshes[tow.id], u = m && m.userData;

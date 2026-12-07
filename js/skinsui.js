@@ -130,7 +130,7 @@ function queueSkinThumbs() {
           }
         } catch (e) { console.warn('Skin picture failed', id, e); }
         finally { disposeKeloFigure(fig); }
-        requestAnimationFrame(step);
+        setTimeout(() => requestAnimationFrame(step), 24);
       };
       requestAnimationFrame(step);
     }

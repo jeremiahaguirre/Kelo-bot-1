@@ -2270,5 +2270,7 @@ function workshopSummaryForAI() {
 
 window.addEventListener('DOMContentLoaded', () => {
   // After the scene, the scenery and the vehicles are built
-  setTimeout(() => { try { buildWorkshop3D(); } catch (e) { console.warn('workshop build', e); } }, 0);
+  const run = () => { try { buildWorkshop3D(); } catch (e) { console.warn('workshop build', e); } };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 500 });
+  else setTimeout(run, 80);
 });

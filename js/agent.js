@@ -652,9 +652,17 @@ async function callGeminiJSON(parts, opts = {}) {
             })
           });
           if (!res.ok) {
-            console.warn(`Gemini ${model} request failed:`, res.status);
             // Busy, rate-limited or retired: try the next model. Anything else (e.g. bad key) won't improve.
-            if ([429, 500, 503].includes(res.status)) geminiRest(model);
+            if (res.status === 429) {
+              const ra = Number(res.headers && res.headers.get && res.headers.get('Retry-After'));
+              geminiRest(model);
+              if (Number.isFinite(ra) && ra > 0 && geminiCooldown[model]) {
+                geminiCooldown[model].until = Math.max(geminiCooldown[model].until, Date.now() + ra * 1000);
+              }
+            } else {
+              console.warn(`Gemini ${model} request failed:`, res.status);
+              if ([500, 503].includes(res.status)) geminiRest(model);
+            }
             if ([404, 429, 500, 503].includes(res.status)) continue;
             return null;
           }

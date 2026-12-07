@@ -90,12 +90,41 @@ function iceStepBlocked(p) {
     }
 
 // --- How it looks ------------------------------------------------------------------------------
+// Rain in real units (1.6 units a metre): big drops fall at about 9 m/s (14.4 units a second), drift with
+// the wind (6 units a second at full strength) and are drawn as 0.28 m streaks leaning the way they move
+const RAIN_FALL = 9 * 1.6, RAIN_STREAK = 0.45, RAIN_DRIFT = 6;
+// Rain and snow are lit like the motes in the air (js/ambience.js): dim at night, full by day
+function weatherAirLight() { return typeof SKY_STATE !== 'undefined' ? 0.25 + 0.75 * SKY_STATE.day : 1; }
+// Nothing falls inside a building whose roof is hidden (js/look.js lookRoof: he is in it, or the camera is):
+// the boxes of those buildings this frame, gathered without allocating
+const weatherDry = { n: 0, b: [null, null, null, null, null, null] };
+function weatherDryAdd(o) {
+      if (weatherDry.n >= weatherDry.b.length || typeof lookRoofBox !== 'function') return;
+      const box = lookRoofBox(lookRoofRoot(o));
+      if (box.isEmpty()) return;
+      for (let i = 0; i < weatherDry.n; i++) if (weatherDry.b[i] === box) return;
+      weatherDry.b[weatherDry.n++] = box;
+    }
+function weatherDryBoxes() {
+      weatherDry.n = 0;
+      if (typeof lookRoof !== 'undefined' && lookRoof.hidden && lookRoof.hidden.size) lookRoof.hidden.forEach(weatherDryAdd);
+      return weatherDry.n;
+    }
+// is this world point inside one of them (under its top)?
+function weatherInDry(x, y, z) {
+      for (let i = 0; i < weatherDry.n; i++) {
+        const b = weatherDry.b[i];
+        if (x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z && y <= b.max.y) return true;
+      }
+      return false;
+    }
+
 function buildRainfall() {
       const count = 2200;
       const pts = new Float32Array(count * 6);
       for (let i = 0; i < count; i++) {
         const x = (Math.random() - 0.5) * 56, y = Math.random() * 24, z = (Math.random() - 0.5) * 56;
-        pts.set([x, y, z, x, y + 0.45, z], i * 6);
+        pts.set([x, y, z, x, y + RAIN_STREAK, z], i * 6);
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -258,21 +287,26 @@ function updateWeatherLook(t, dt) {
       if (rainfall) {
         rainfall.visible = rainShown > 0.02;
         rainfall.material.opacity = 0.6 * rainShown;
+        const L = weatherAirLight();
+        rainfall.material.color.setRGB(0.79 * L, 0.84 * L, 0.91 * L);
         if (rainfall.visible) {
           const c = controls ? controls.target : { x: 0, y: 0, z: 0 };
           rainfall.position.set(c.x, c.y - 4, c.z);
-          // Drops fall fast and slant with the wind
+          const ox = rainfall.position.x, oy = rainfall.position.y, oz = rainfall.position.z, dry = weatherDryBoxes();
+          // Drops fall at their real speed and slant with the wind; the streak leans the way the drop moves
           const w = typeof windNow === 'function' ? windNow() : { dx: 0, dz: 0, strength: 0 };
-          const fall = 20 * dt, sx = w.dx * w.strength * 6 * dt, sz = w.dz * w.strength * 6 * dt;
-          const lean = w.strength * 0.18;
+          const fall = RAIN_FALL * dt, sx = w.dx * w.strength * RAIN_DRIFT * dt, sz = w.dz * w.strength * RAIN_DRIFT * dt;
+          const lean = RAIN_STREAK * w.strength * RAIN_DRIFT / RAIN_FALL;
           const p = rainfall.geometry.attributes.position, a = p.array;
           for (let i = 0; i < a.length; i += 6) {
             let x = a[i] + sx, y = a[i + 1] - fall, z = a[i + 2] + sz;
             if (y < 0) { y += 24; x = (Math.random() - 0.5) * 56; z = (Math.random() - 0.5) * 56; }
             if (x > 28) x -= 56; else if (x < -28) x += 56;
             if (z > 28) z -= 56; else if (z < -28) z += 56;
+            // (a drop reaching the roof of a building shown open starts again at the top: none inside)
+            if (dry && weatherInDry(ox + x, oy + y, oz + z)) { y = 24 - Math.random() * 2; x = (Math.random() - 0.5) * 56; z = (Math.random() - 0.5) * 56; }
             a[i] = x; a[i + 1] = y; a[i + 2] = z;
-            a[i + 3] = x - w.dx * lean; a[i + 4] = y + 0.45; a[i + 5] = z - w.dz * lean;
+            a[i + 3] = x - w.dx * lean; a[i + 4] = y + RAIN_STREAK; a[i + 5] = z - w.dz * lean;
           }
           p.needsUpdate = true;
         }

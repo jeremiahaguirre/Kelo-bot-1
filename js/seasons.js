@@ -187,7 +187,8 @@ function buildSnowfall() {
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      const matOpts = { color: 0xffffff, size: 0.14, transparent: true, opacity: 0.85, depthWrite: false };
+      // flakes clump to about 2.5 cm (0.04 units) in the valley's wet snow
+      const matOpts = { color: 0xffffff, size: 0.04, transparent: true, opacity: 0.85, depthWrite: false };
       if (typeof roundPointTexture === 'function') matOpts.map = roundPointTexture();
       snowfall = new THREE.Points(geo, new THREE.PointsMaterial(matOpts));
       snowfall.frustumCulled = false;
@@ -198,19 +199,28 @@ function buildSnowfall() {
 // Every frame: flakes drift down around wherever the camera is looking
 let snowfallLastT = null;
 function updateSnowfall(t) {
-      // Real seconds since the last frame: 2.7 units a second down, at any frame rate
+      // Real seconds since the last frame: snowflakes fall at about 1 m/s (1.6 units a second) and drift
+      // with the wind at most of its speed, at any frame rate
       const dt = snowfallLastT === null ? 1 / 60 : Math.max(0, Math.min(0.1, t - snowfallLastT));
       snowfallLastT = t;
       if (!snowfall || !snowfall.visible) return;
-      const fall = 0.045 * 60 * dt, sway = 0.004 * 60 * dt;
+      const L = typeof weatherAirLight === 'function' ? weatherAirLight() : 1;
+      snowfall.material.color.setScalar(L);
+      const w = typeof windNow === 'function' ? windNow() : { dx: 0, dz: 0, strength: 0 };
+      const fall = 1.0 * 1.6 * dt, sway = 0.24 * dt, wx = w.dx * w.strength * 4.8 * dt, wz = w.dz * w.strength * 4.8 * dt;
       const c = controls ? controls.target : { x: 0, y: 0, z: 0 };
       snowfall.position.set(c.x, c.y - 3, c.z);
+      const ox = snowfall.position.x, oy = snowfall.position.y, oz = snowfall.position.z;
+      const dry = typeof weatherDryBoxes === 'function' ? weatherDryBoxes() : 0;
       const p = snowfall.geometry.attributes.position;
       for (let i = 0; i < p.count; i++) {
-        let y = p.getY(i) - fall;
+        let y = p.getY(i) - fall, x = p.getX(i) + Math.sin(t + i) * sway + wx, z = p.getZ(i) + wz;
         if (y < 0) y += 25;
-        p.setY(i, y);
-        p.setX(i, p.getX(i) + Math.sin(t + i) * sway);
+        if (x > 30) x -= 60; else if (x < -30) x += 60;
+        if (z > 30) z -= 60; else if (z < -30) z += 60;
+        // (none inside a building shown open: a flake reaching its roof starts again at the top)
+        if (dry && weatherInDry(ox + x, oy + y, oz + z)) y = 25 - Math.random() * 2;
+        p.setXYZ(i, x, y, z);
       }
       p.needsUpdate = true;
     }

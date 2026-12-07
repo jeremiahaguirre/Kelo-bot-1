@@ -33,7 +33,8 @@ let ambAir = null;
 const AMB_AIR_LOOKS = {
   dust: { color: [1.0, 0.93, 0.78], size: 0.06, opacity: 0.55, fall: 0.02, glow: 0 },
   pollen: { color: [1.0, 0.95, 0.6], size: 0.07, opacity: 0.6, fall: -0.01, glow: 0 },
-  leaves: { color: [0.86, 0.46, 0.16], size: 0.2, opacity: 0.95, fall: 0.35, glow: 0 },
+  // (a falling leaf tumbles down at about 1 m/s: 1.4 units a second times 0.6-1.4)
+  leaves: { color: [0.86, 0.46, 0.16], size: 0.2, opacity: 0.95, fall: 1.4, glow: 0 },
   fireflies: { color: [0.85, 1.0, 0.45], size: 0.09, opacity: 1.0, fall: 0.0, glow: 1 }
 };
 function ambBuildAir(n) {

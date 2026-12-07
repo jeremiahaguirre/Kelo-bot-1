@@ -2,8 +2,7 @@
 // Realism-grade 3D visuals & animations for #1-#42:
 // Water shimmer, golden-hour shafts, rain ripples, cloud shadows, shoreline bonfire,
 // RC drone, coastal owl, workshop sorting arm & solar panels, beehives, orchard,
-// quarry cavern arch, outer islet, butterflies/birds, snowman/sandcastle. (Nothing here is drawn in LA,
-// which shows only its own render layer: LA's props are built with the LA world, js/la*.js.)
+// quarry cavern arch, outer islet, butterflies/birds, snowman/sandcastle, and LA props.
 
 (function initKeloNextGenWorld() {
   if (typeof window === 'undefined' || typeof keloEveryFrame !== 'function') return;
@@ -12,7 +11,7 @@
   let cloudShadow = null, bonfire = null, fireGlow = null, rcDrone = null, owl = null;
   let solarArray = null, sortArm = null, hives = null, orchard = null, cavernArch = null;
   let isletBuoy = null, butterflies = null, butterflyData = [], birds = null;
-  let snowman = null, sandcastle = null, rainRipple = null;
+  let snowman = null, sandcastle = null, rainRipple = null, laConvertible = null, laRedCarpet = null;
 
   function ensureBuilt() {
     if (built || typeof scene === 'undefined' || !scene) return;
@@ -179,7 +178,29 @@
     rainRipple.position.set(0, -0.14, 11);
     scene.add(rainRipple);
 
-    // 11. 3D Garage Hydraulic Lift (#27)
+    // 10. LA Classic Convertible & Red Carpet (#38, #40)
+    const laOx = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.x : 420;
+    const laOz = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.z : 0;
+    laRedCarpet = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.2, 14).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.85 })
+    );
+    laRedCarpet.position.set(laOx + 16, 0.16, laOz + 14);
+    laRedCarpet.visible = false;
+    scene.add(laRedCarpet);
+
+    laConvertible = new THREE.Group();
+    const convBody = new THREE.Mesh(
+      new THREE.BoxGeometry(3.8, 0.85, 1.8),
+      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.55, roughness: 0.25 })
+    );
+    convBody.position.y = 0.55;
+    laConvertible.add(convBody);
+    laConvertible.position.set(laOx - 12, 0.15, laOz + 16);
+    laConvertible.visible = false;
+    scene.add(laConvertible);
+
+    // 11. 3D Garage Hydraulic Lift (#27) & Walk-In LA Beach Loft Interior (#37)
     const garageLift = new THREE.Group();
     const liftMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, metalness: 0.5, roughness: 0.4 });
     [-1.4, 1.4].forEach(lx => {
@@ -193,6 +214,20 @@
     garageLift.position.set(27.5, 0, -4.5);
     scene.add(garageLift);
     scene.userData.keloGarageLift = garageLift;
+
+    const laLoftRoom = new THREE.Group();
+    const loftFloor = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.18, 4.5), new THREE.MeshStandardMaterial({ color: 0xd6b88a, roughness: 0.72 }));
+    const loftWall = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.8, 0.18), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 }));
+    loftWall.position.set(0, 1.4, -2.16);
+    const loftBed = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.55, 2.1), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.85 }));
+    loftBed.position.set(-1.3, 0.36, -0.7);
+    const loftRug = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.8).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.9 }));
+    loftRug.position.set(1.1, 0.11, 0.4);
+    laLoftRoom.add(loftFloor, loftWall, loftBed, loftRug);
+    laLoftRoom.position.set(laOx - 24, 0.16, laOz - 16);
+    laLoftRoom.visible = false;
+    scene.add(laLoftRoom);
+    scene.userData.keloLaLoftRoom = laLoftRoom;
   }
 
   keloEveryFrame((now) => {
@@ -263,6 +298,11 @@
       }
     }
 
+    if (laRedCarpet) laRedCarpet.visible = Boolean(inLA && ng && ng.premiereAttended);
+    if (laConvertible) laConvertible.visible = Boolean(inLA && ng && ng.convertibleUnlocked);
+    const ltApi = globalThis.keloLongTermApi;
+    const lt = ltApi ? ltApi.loadLongTerm(typeof window !== 'undefined' ? window.localStorage : null) : null;
     if (scene.userData.keloGarageLift) scene.userData.keloGarageLift.visible = !inLA;
+    if (scene.userData.keloLaLoftRoom) scene.userData.keloLaLoftRoom.visible = Boolean(inLA && lt && lt.laLoftUnlocked);
   });
 })();

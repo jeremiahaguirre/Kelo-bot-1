@@ -2,8 +2,7 @@
 // 3D world evolution & atmospheric landmarks for multi-year play:
 // Mega-project 3D landmarks (lighthouse, observatory, ferry pier, footbridge, boathouse),
 // workshop hall-of-fame pedestal, porch wreath/anniversary banner/radio, heirloom tree,
-// spring wildflowers, winter aurora, meteor streaks. (His Walk of Fame star and film
-// poster are built in LA itself, on its render layer: js/lacity.js laBuildFame.)
+// spring wildflowers, winter aurora, meteor streaks, and LA Hollywood star/poster/loft.
 
 (function initKeloLongTermWorld() {
   if (typeof window === 'undefined' || typeof keloEveryFrame !== 'function') return;
@@ -12,6 +11,7 @@
   let lighthouse = null, lhBeam = null, observatory = null, ferryPier = null;
   let footbridge = null, boathouse = null, hallPedestal = null, annivBanner = null, porchRadio = null;
   let porchWreath = null, heirloomTree = null, wildflowerGroup = null, aurora = null, meteor = null;
+  let laStar = null, laPoster = null, laLoftSign = null;
   let meteorNextAt = 0, meteorStartAt = 0;
 
   function ensureBuilt() {
@@ -203,6 +203,33 @@
     );
     meteor.visible = false;
     scene.add(meteor);
+
+    // 10. LA Hollywood Walk Star, Film Poster & Beach Loft Sign (#35, #36)
+    const laOx = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.x : 420;
+    const laOz = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.z : 0;
+    laStar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.85, 0.85, 0.04, 5),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.3 })
+    );
+    laStar.position.set(laOx + 18, 0.16, laOz + 12);
+    laStar.visible = false;
+    scene.add(laStar);
+
+    laPoster = new THREE.Mesh(
+      new THREE.BoxGeometry(1.6, 2.2, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xf43f5e, emissiveIntensity: 0.35 })
+    );
+    laPoster.position.set(laOx + 22, 2.6, laOz + 10);
+    laPoster.visible = false;
+    scene.add(laPoster);
+
+    laLoftSign = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 0.9, 0.2),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.45 })
+    );
+    laLoftSign.position.set(laOx - 24, 3.6, laOz - 16);
+    laLoftSign.visible = false;
+    scene.add(laLoftSign);
   }
 
   keloEveryFrame((now) => {
@@ -251,6 +278,9 @@
       );
     }
 
+    if (laStar) laStar.visible = Boolean(inLA && lt && lt.laGigs > 0);
+    if (laPoster) laPoster.visible = Boolean(inLA && lt && lt.laFilms && lt.laFilms.length > 0);
+    if (laLoftSign) laLoftSign.visible = Boolean(inLA && lt && lt.laLoftUnlocked);
 
     const t = now * 0.001;
     const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;

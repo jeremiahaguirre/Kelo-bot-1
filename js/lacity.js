@@ -200,86 +200,6 @@ function laStarTexture() {
       return t;
     }
 
-// --- His own star and his film's poster on the Walk of Fame ----------------------------------------------
-// Once he has played a part at the studio (laState().roles, js/lastudio.js) his own named star is set in the
-// boulevard between the two rows, and a lightbox beside it shows the poster of his newest role (the same one
-// the Museum hangs). Real sizes: a 0.9 m star; a 1.5 x 1.0 m poster in a lightbox on 1 m legs.
-function laFameStarTexture() {
-      const c = document.createElement('canvas');
-      c.width = c.height = 256;
-      const g = c.getContext('2d');
-      g.fillStyle = '#b86b77'; g.fillRect(0, 0, 256, 256);
-      g.strokeStyle = '#d4af37'; g.lineWidth = 10; g.strokeRect(8, 8, 240, 240);
-      g.fillStyle = '#e8a0aa';
-      g.beginPath();
-      for (let i = 0; i < 10; i++) { const r = i % 2 ? 44 : 104, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(128 + Math.cos(a) * r, 124 + Math.sin(a) * r); }
-      g.closePath(); g.fill();
-      g.strokeStyle = '#d4af37'; g.lineWidth = 5; g.stroke();
-      g.fillStyle = '#7a4b12'; g.font = 'bold 34px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('KELO-1', 128, 126, 150);
-      const t = new THREE.CanvasTexture(c);
-      t.anisotropy = 4;
-      return t;
-    }
-function laBuildFame(W) {
-      const F = W.walkOfFame;
-      if (!F) return;
-      const M = laMaterials(), C = LA_CURB, zc = F.z0 + (F.z1 - F.z0) * 0.75;
-      // where: in front of the studio lot, clear of the walking lines (the lightbox must not stand in anyone's way)
-      const clear = (x, z) => {
-        let d = Infinity;
-        (W.navLines || []).forEach(L => { for (let i = 1; i < L.list.length; i++) {
-          const a = L.list[i - 1], b = L.list[i], ax = b.x - a.x, az = b.z - a.z, l2 = ax * ax + az * az || 1;
-          const t = Math.max(0, Math.min(1, ((x - a.x) * ax + (z - a.z) * az) / l2));
-          d = Math.min(d, Math.hypot(x - a.x - ax * t, z - a.z - az * t));
-        } });
-        return d;
-      };
-      let sx = null;
-      for (let k = 0; k < 40 && sx === null; k++) {
-        const x = laSheet(930, 0).x + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * laM(2.0);
-        if (x > F.x0 + 4 && x < F.x1 - 4 && clear(x + laM(2.2), zc) > laM(1.2)) sx = x;
-      }
-      if (sx === null) return;
-      const g = new THREE.Group();
-      g.name = 'la-fame';
-      const star = new THREE.Mesh(new THREE.PlaneGeometry(laM(0.9), laM(0.9)).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: laFameStarTexture(), roughness: 0.35, metalness: 0.2 }));
-      star.position.set(sx, C + 0.008, zc);
-      star.receiveShadow = true;
-      g.add(star);
-      // the lightbox: two legs, a steel case, the poster behind glass facing the boulevard's street side (+z)
-      const box = new THREE.Group();
-      box.position.set(sx + laM(2.2), C, zc);
-      [-1, 1].forEach(sd => laBox(box, 0.12, laM(1.0), 0.12, M.steel, sd * laM(0.7), laM(0.5), 0));
-      laBox(box, laM(1.62), laM(1.12), laM(0.14), M.steel, 0, laM(1.0) + laM(0.56), 0);
-      const posterMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, emissive: 0xffffff, emissiveIntensity: 0.25 });
-      [-1, 1].forEach(sd => {
-        const p = new THREE.Mesh(new THREE.PlaneGeometry(laM(1.5), laM(1.0)), posterMat);
-        p.position.set(0, laM(1.56), sd * (laM(0.07) + 0.01));
-        if (sd < 0) p.rotation.y = Math.PI;
-        box.add(p);
-      });
-      g.add(box);
-      W.group.add(g);
-      // shown once he has a role; the poster follows his newest one (checked now and then, not every frame)
-      let shownAt = null, nextCheck = 0;
-      const update = () => {
-        const roles = (typeof laState === 'function' && laState().roles) || [];
-        star.visible = roles.length > 0;
-        const m = (state.murals || []).find(x => x && x.kind === 'laPoster');
-        box.visible = Boolean(m);
-        if (!m || m.at === shownAt || typeof laPosterCanvas !== 'function') return;
-        shownAt = m.at;
-        if (posterMat.map) posterMat.map.dispose();
-        // (laPosterCanvas calls back at once for the first draw, and again when the still has loaded)
-        let tex = null;
-        tex = new THREE.CanvasTexture(laPosterCanvas(m, () => { if (tex) tex.needsUpdate = true; }));
-        posterMat.map = tex; posterMat.emissiveMap = tex; posterMat.needsUpdate = true;
-      };
-      update();
-      W.ticks.push(t => { if (t < nextCheck) return; nextCheck = t + 2; update(); });
-    }
-
 // --- Palms and street lights along the streets -------------------------------------------------------
 function laBuildStreetTrees(W) {
       const spots = [], lamps = [];
@@ -764,7 +684,6 @@ function laNavNearest(W, x, z) {
     }
 
 LA_BUILDERS.push(function laCityStreets(W) { laBuildStreets(W); laNavBuild(W); });
-LA_BUILDERS.push(function laCityFame(W) { laBuildFame(W); });
 LA_BUILDERS.push(function laCityTrees(W) { laBuildStreetTrees(W); laBuildSignals(W); laBuildStreetFurniture(W); });
 
 // Benches and litter bins along the sidewalks (instanced), fire hydrants, and a bus shelter on each long street

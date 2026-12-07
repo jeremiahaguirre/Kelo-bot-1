@@ -495,6 +495,9 @@
       });
     }
 
+    const openSettingsBtn = document.getElementById('btnOpenSettings');
+    if (openSettingsBtn) openSettingsBtn.addEventListener('click', () => renderBondAndMilestones());
+
     renderBondAndMilestones();
     syncHouseKeepsakes();
   }

@@ -93,10 +93,15 @@
           <button type="button" id="btnSealCapsule" class="ui-btn text-xs shrink-0">⏳ Seal</button>
         </div>
         <div class="flex flex-wrap gap-1.5">
-          <button type="button" id="btnYearReview" class="ui-btn text-xs">🃏 Year in Review</button>
+          <button type="button" id="btnYearReview" class="ui-btn text-xs">${showReview ? 'Hide Review' : '🃏 Year in Review'}</button>
           <button type="button" id="btnExportSave" class="ui-btn text-xs">💾 Export Save</button>
           <label class="ui-btn text-xs cursor-pointer">📂 Import Save<input id="inputImportSave" type="file" accept=".json,application/json" class="hidden"></label>
-        </div>`;
+        </div>
+        ${showReview ? `<div class="mt-2 p-2.5 rounded-xl bg-gradient-to-br from-slate-800/90 to-slate-900 border border-amber-400/40 text-xs text-slate-100 space-y-1">
+          <div class="font-bold text-amber-300">🃏 Kelo-1 Year ${year} in Review</div>
+          <div class="text-[11px] text-slate-300">Personality: <b>${esc(pers.archetype)}</b> · Town Era: <b>${lt.townEra}</b> · Crafts: <b>${st.workshopDone || 0}</b> · Masterworks: <b>${lt.masterworks}</b></div>
+          <div class="text-[11px] text-slate-300">LA Gigs: <b>${lt.laGigs}</b> · Landmarks: <b>${lt.landmarks.length}</b> · Field Guide: <b>${Object.keys(lt.fieldGuide).length}/${api.FIELD_SPECIES.length}</b></div>
+        </div>` : ''}`;
     } else if (activeTab === 'projects') {
       const megaHtml = api.MEGA_PROJECTS.map(p => {
         const done = lt.megaCompleted.includes(p.id);
@@ -215,8 +220,8 @@
     });
 
     document.getElementById('btnYearReview')?.addEventListener('click', () => {
-      const msg = `Year ${year} · ${pers.archetype} · Era ${lt.townEra} · Crafts: ${st.workshopDone || 0} · Masterworks: ${lt.masterworks}`;
-      if (typeof showToast === 'function') showToast(`🃏 ${msg}`);
+      showReview = !showReview;
+      renderPanel();
     });
 
     document.getElementById('btnExportSave')?.addEventListener('click', () => {
@@ -371,10 +376,13 @@
     });
   }
 
+  let showReview = false;
+
   function bindUI() {
     document.querySelectorAll('[data-photo-filter]').forEach(btn => {
       btn.addEventListener('click', () => applyPhotoFilter(btn.getAttribute('data-photo-filter')));
     });
+    document.getElementById('btnOpenSettings')?.addEventListener('click', () => renderPanel());
     applyPhotoFilter(lt.photoFilter);
     renderPanel();
   }

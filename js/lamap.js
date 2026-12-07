@@ -377,6 +377,8 @@ function laBuildGround(W, ext) {
       const swash = new THREE.Mesh(new THREE.PlaneGeometry(5.5, sz + 120).rotateX(-Math.PI / 2), swashMat);
       swash.position.set(shoreX + 3.6, LA_SEA_Y + 0.035, cz);
       W.group.add(swash);
+      // (the home water shader draws its own shore foam and lapping line: the two straight strips go)
+      if (seaMat !== M.sea) foam.visible = foam2.visible = false;
       W.ticks.push((t, dt) => {
         if (M.sea && M.sea.normalMap) {
           M.sea.normalMap.offset.x = (M.sea.normalMap.offset.x + dt * 0.035) % 1;

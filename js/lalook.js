@@ -209,7 +209,7 @@ function laLookGrassFrame(W) {
           const s = (0.28 + hs * 0.28) * (0.35 + 0.65 * fade) * sizeK;
           laLookM4.compose(laLookP.set(x - ox, y - 0.01, z - oz), laLookQ, laLookS.set(s * 1.4, s * (0.85 + 0.3 * grassHash(gi, gj, 6 + layer * 10)), s * 1.4));
           L.grass.setMatrixAt(k, laLookM4);
-          laLookC.copy(laLookOnLawn ? LA_LOOK_LAWN : LA_LOOK_HILL).multiplyScalar(0.82 + grassHash(gi, gj, 6) * 0.4);
+          laLookC.copy(laLookOnLawn ? LA_LOOK_LAWN : LA_LOOK_HILL).multiplyScalar((0.82 + grassHash(gi, gj, 6) * 0.4) * 1.35);   // (blades are lit edge-on: a little brighter than the lawn reads)
           if (grassHash(gi >> 2, gj >> 2, 11) > 0.7) laLookC.setRGB(laLookC.r * 1.15, laLookC.g * 1.07, laLookC.b * 0.88);
           L.grass.setColorAt(k, laLookC);
           k++;

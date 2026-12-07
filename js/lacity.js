@@ -541,6 +541,7 @@ function laBuildMassings(W) {
           laBox(g, bw + 0.22, 0.22, bd + 0.22, M.concreteDark, L.cx, GF, L.cz, { shadow: false });
         }
         laPolRooftopUnits(g, bw, bd, lot.h + 0.32, { cx: L.cx, cz: L.cz, count: Math.max(1, Math.floor(Math.max(bw, bd) / 16)) });
+        laMassingRoof(g, M, L, bw, bd, lot.h + 0.32);
         if (lot.h > 30) {
           // a glass band every floor on the towers + night glow + mullions + ground lobby door
           const glass = laMaterials().glass;
@@ -595,6 +596,39 @@ function laBuildMassings(W) {
       });
       laMergeStatic(g);
       W.group.add(g);
+    }
+
+// A flat commercial roof, real size (the sheets show no roofs; the realism standard): a 0.9 m parapet round the edge
+// with a stone coping, a 0.9 m roof hatch with its lid, two mushroom vents and a plumbing stack; skylights (a
+// row of glazed 1.5 x 3 m lights on upstands) only on large single-storey shops and sheds
+function laMassingRoof(g, M, L, bw, bd, top) {
+      const pH = laM(0.9), pT = laM(0.2), cap = laM(0.3);
+      [[0, -1], [0, 1]].forEach(([, sz]) => {
+        laBox(g, bw, pH, pT, M.concrete, L.cx, top + pH / 2, L.cz + sz * (bd / 2 - pT / 2), { shadow: false });
+        laBox(g, bw + 0.1, laM(0.06), cap, M.concreteDark, L.cx, top + pH + laM(0.03), L.cz + sz * (bd / 2 - pT / 2), { shadow: false });
+      });
+      [-1, 1].forEach(sx => {
+        laBox(g, pT, pH, bd - pT * 2, M.concrete, L.cx + sx * (bw / 2 - pT / 2), top + pH / 2, L.cz, { shadow: false });
+        laBox(g, cap, laM(0.06), bd + 0.1, M.concreteDark, L.cx + sx * (bw / 2 - pT / 2), top + pH + laM(0.03), L.cz, { shadow: false });
+      });
+      // the hatch (with a slightly larger lid) near a corner, the vents and a stack in from the edges
+      const hx = L.cx - bw / 2 + laM(2.5), hz = L.cz - bd / 2 + laM(2.5);
+      laBox(g, laM(1.1), laM(0.45), laM(1.1), M.concreteDark, hx, top + laM(0.225), hz);
+      laBox(g, laM(1.25), laM(0.08), laM(1.25), M.steel, hx, top + laM(0.49), hz, { shadow: false });
+      [[0.3, 0.2], [-0.25, 0.3]].forEach(([fx, fz]) => {
+        const vx = L.cx + fx * bw, vz = L.cz + fz * bd;
+        laCyl(g, laM(0.12), laM(0.12), laM(0.5), M.steel, vx, top + laM(0.25), vz, 8);
+        laCyl(g, laM(0.28), laM(0.2), laM(0.18), M.steel, vx, top + laM(0.56), vz, 8);
+      });
+      laCyl(g, laM(0.05), laM(0.05), laM(0.9), M.dark, L.cx - bw * 0.2, top + laM(0.45), L.cz - bd * 0.3, 6);
+      if (top - 0.32 <= laM(6.5) && bw * bd >= laM(20) * laM(20)) {
+        const n = Math.max(2, Math.floor((bw - laM(6)) / laM(5))), up = laM(0.3);
+        for (let i = 0; i < n; i++) {
+          const sx = L.cx - bw / 2 + laM(3) + (i + 0.5) * ((bw - laM(6)) / n);
+          laBox(g, laM(1.7), up, laM(3.2), M.concreteDark, sx, top + up / 2, L.cz, { shadow: false });
+          laBox(g, laM(1.5), laM(0.05), laM(3.0), M.glass, sx, top + up + laM(0.025), L.cz, { shadow: false });
+        }
+      }
     }
 
 // --- The walking network ---------------------------------------------------------------------------------

@@ -1486,7 +1486,10 @@ function parseExplicitShopAsk(message) {
       const [shop, , fallbackWhat] = hit;
       const mk = parseMakerAsk(msg);
       if (mk) return { what: mk.what, shop };
-      const m = msg.match(/\b(?:make|build|craft|carve|print|turn|blow|fabricate|weld|cast|pour|batch)\s+(?:(?:me|us)\s+)?(?:an?|some|a pair of|the)?\s*([a-z][a-z -]{2,40}?)(?:\s+(?:please|for me|on|with|in|at|out of)\b|[.!?]|$)/i);
+      // Only a real request: naming a shop ("how is the batch plant doing?", "I love your concrete plant")
+      // is not an order. "batch" is a verb only when it isn't the plant's name.
+      const m = msg.match(/\b(?:make|build|craft|carve|print|turn|blow|fabricate|weld|cast|pour|batch(?!\s+plant))\s+(?:(?:me|us)\s+)?(?:an?|some|a pair of|the)?\s*([a-z][a-z -]{2,40}?)(?:\s+(?:please|for me|on|with|in|at|out of)\b|[.!?]|$)/i);
+      if (!m) return null;
       let what = m ? m[1].trim().replace(/\s+(please|for me|now|today)$/i, '') : '';
       if (!what || MAKER_EXPLICIT_SHOPS.some(([, re]) => re.test(what)) || /^(it|that|this|something|anything)$/i.test(what)) what = fallbackWhat;
       return { what, shop };

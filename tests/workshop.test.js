@@ -387,3 +387,25 @@ describe('workshop: workshopQueueJob, workshopMoveJob, workshopBatchGroups, make
     assert.equal(check.f2EastRoute, 'lift');
   });
 });
+
+describe('shopmaker: naming a shop in Talk is not an order', () => {
+  function setup() {
+    return createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js', 'js/machines.js', 'js/shopmaker.js']);
+  }
+
+  it('questions and compliments that mention the weld studio or batch plant start nothing', () => {
+    const ctx = setup();
+    ['How is the batch plant doing?', 'Is the welding table clean?', 'I love your concrete plant'].forEach(msg => {
+      assert.equal(runInCtx(ctx, `parseExplicitShopAsk(${JSON.stringify(msg)})`), null, msg);
+    });
+  });
+
+  it('a real request at a named shop still becomes a maker order there', () => {
+    const ctx = setup();
+    const a = runInCtx(ctx, `parseExplicitShopAsk('Build a gate at the welding shop')`);
+    assert.equal(a.shop, 'weldstudio');
+    assert.equal(a.what, 'gate');
+    const b = runInCtx(ctx, `parseExplicitShopAsk('Can you pour a birdbath at the batch plant?')`);
+    assert.equal(b.shop, 'batchplant');
+  });
+});

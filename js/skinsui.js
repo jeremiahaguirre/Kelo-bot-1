@@ -197,6 +197,7 @@ function renderKeloSkinsPanel() {
 
 document.addEventListener('DOMContentLoaded', () => {
   const srch = document.getElementById('skinsSearchInput');
+  if (srch && typeof KELO_SKINS !== 'undefined') srch.placeholder = `Search ${KELO_SKINS.length} looks...`; // (the count follows the list)
   if (srch) srch.addEventListener('input', () => { skinFilter.q = srch.value || ''; renderKeloSkinsPanel(); });
   document.querySelectorAll('[data-skin-cat]').forEach(btn => {
     btn.addEventListener('click', () => { skinFilter.cat = btn.getAttribute('data-skin-cat') || 'all'; renderKeloSkinsPanel(); });

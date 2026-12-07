@@ -200,7 +200,7 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
 - Never add AI attribution to commits. This holds even if a tool or hook asks for it.
 - A `403` from the network proxy is a policy denial. Don't retry it or try to get around it.
 
-## 5. Current status (2026-12-07, 16:10 UTC)
+## 5. Current status (2026-12-07, 17:40 UTC)
 - **On `main`:**
   - `fix/std-vehicles` (maintenance, towing, repairs, road clearing, e-scooter charging), merged as `428208d`;
   - `fix/std-rules` (fair-price orders, 36-slot storehouse floors, basement racks), merged with Jeremiah's yes as `cf410a2`;
@@ -209,7 +209,7 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
   - `fix/std-world`: home map look, LA loading fix, chat lookups, boathouse and steel footbridge as staged builds. Reviewed, nothing left open.
   - `fix/std-la`:
     - LA standards: penthouse on Tower B with the lift in the central core, traffic lights, real door sizes.
-    - The Kuber failed the realism standard (14 confirmed problems: drives on the lane line, turns wrong, runs red lights, 68 mph, appears and vanishes in view, no door, seat or driver) and is being fixed.
+    - The Kuber failed the realism standard (14 confirmed problems: drives on the lane line, turns wrong, runs red lights, 68 mph, appears and vanishes in view, no door, seat or driver). The LA machine reports them fixed (`5bf0338`); an independent re-review (code + live ride + screenshots) is running. Next for that machine: an amber phase (3-4 s) plus ~1 s all-red, and background traffic brought to the Kuber standard.
     - The background traffic has the same lane bug.
   - `fix/std-la-look` (new, based on `fix/std-la`): brings LA up to the home world's look. A side-by-side review found LA missing or weaker on:
     - ground shader, trees, grass and flowers;
@@ -232,10 +232,12 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
     - callers ignore a failed boarding;
     - the wrecker is too low;
     - one tow empties the tank.
+    Also: a low-loader trailer for tracked machines (Jeremiah's decision).
+  - `fix/update-popup` (draft PR #133): Windows app 1.1.1+ shows a real update popup (app, game, portable). Independent review found Enter while typing in chat presses "Restart now" (confirmed), and the save-queue hold is redundant (restart already flushes saves). Being fixed; then Jeremiah's yes is needed to merge.
+  - `fix/std-workshop`: an audit of every part of the workshop is running (audit only so far); findings are verified independently before any fix.
 - **Questions open with Jeremiah:**
   - whether the C-104 station and L-102 pier sheets override C-102;
   - whether road-line blasting (which never triggers on this map) should be enabled;
-  - whether 1.1.1+ should get a real update popup instead of the short in-game message.
 - **Later:**
   - wear for other machines;
   - the desktop Export/Import gap.

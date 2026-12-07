@@ -159,7 +159,14 @@ function ambRoofTop(x, z, top) {
       return hits.length ? hits[0].point.y : null;
     }
 function ambBuildFlags() {
-      if (ambFlags) { scene.remove(ambFlags); ambFlags.traverse(o => { if (o.geometry) o.geometry.dispose(); }); ambFlags = null; }
+      if (ambFlags) {
+        scene.remove(ambFlags);
+        // (its geometry, materials and the flag texture are its own: all freed)
+        const mats = new Set();
+        ambFlags.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) mats.add(o.material); });
+        mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+        ambFlags = null;
+      }
       if (typeof TOWN_BUILDINGS === 'undefined') return;
       const spots = [TOWN_BUILDINGS.post_office, TOWN_BUILDINGS.cafe].filter(Boolean).map(b => ({ x: b.x + b.w * 0.3, z: b.z - b.d * 0.25 }));
       if (typeof STOREHOUSE !== 'undefined') spots.push({ x: STOREHOUSE.x - STOREHOUSE.w * 0.3, z: STOREHOUSE.z });
@@ -178,9 +185,10 @@ function ambBuildFlags() {
 	}`);
       };
       const poleMat = new THREE.MeshStandardMaterial({ color: 0xd9dde0, roughness: 0.35, metalness: 0.7 });
+      let missing = 0;
       spots.forEach(s => {
         const roof = ambRoofTop(s.x, s.z, 30);
-        if (roof === null) return;
+        if (roof === null) { missing++; return; }
         const mast = new THREE.Group();
         mast.position.set(s.x, roof, s.z);
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 2.6, 6), poleMat);
@@ -195,13 +203,23 @@ function ambBuildFlags() {
         mast.add(pole, knob, cloth);
         ambFlags.add(mast);
       });
-      ambFlags.userData.fx = 'flags';
+      // (a roof not found yet, still being built or hidden: ambUpdateFlags tries again; the group counts as
+      // drawn flags only with masts in it)
+      ambFlags.userData.missing = missing;
+      if (ambFlags.children.length) ambFlags.userData.fx = 'flags';
       if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) ambFlags.traverse(o => chunkDynamic.add(o));
       scene.add(ambFlags);
     }
 // The flags turn to stream downwind
+const ambFlagRetry = { tries: 0, at: 0 };
 function ambUpdateFlags() {
-      if (!ambFlags || typeof windShown === 'undefined') return;
+      if (!ambFlags) return;
+      if (ambFlags.userData.missing && ambFlagRetry.tries < 30 && AMB_U.ambTime.value > ambFlagRetry.at) {
+        ambFlagRetry.tries++; ambFlagRetry.at = AMB_U.ambTime.value + 2;
+        ambBuildFlags();
+        if (!ambFlags) return;
+      }
+      if (typeof windShown === 'undefined') return;
       const a = -(windShown.angle || 0);
       ambFlags.children.forEach(m => { const c = m.children[2]; if (c) c.rotation.y = a + Math.sin(AMB_U.ambTime.value * 0.7) * 0.15; });
     }
@@ -506,7 +524,7 @@ function ambApplyLevel() {
       const q = graphics();
       if (ambWant.air !== q.airParticles) { ambWant.air = q.airParticles; ambBuildAir(q.airParticles || 0); }
       if (ambWant.smoke !== Boolean(q.smoke)) { ambWant.smoke = Boolean(q.smoke); if (q.smoke) ambBuildSmoke(); else if (ambSmoke) ambSmoke.visible = false; }
-      if (ambWant.flags !== Boolean(q.flags)) { ambWant.flags = Boolean(q.flags); if (q.flags) ambBuildFlags(); else if (ambFlags) { scene.remove(ambFlags); ambFlags = null; } }
+      if (ambWant.flags !== Boolean(q.flags)) { ambWant.flags = Boolean(q.flags); ambFlagRetry.tries = 0; if (q.flags) ambBuildFlags(); else if (ambFlags) { scene.remove(ambFlags); ambFlags = null; } }
       if (!ambPools) ambBuildPools();
       // (the owner's choice: nobody lives in the home town but Kelo-1: no walkers, no town cars; LOOK.life.homeTown)
       const lifeWanted = LOOK.life.homeTown ? (q.townLife || 0) : 0;

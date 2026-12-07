@@ -384,7 +384,7 @@ async function laShopVisit(shopId, wantId = null) {
       await laWalkLocal([S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
       await laAnimateDoor(shop, 1, 340);
       await laWalkLocal([S(shop.entryIn.x, shop.entryIn.z)]);
-      laAnimateDoor(shop, 0, 380);
+      laAnimateDoor(shop, 0, 380).catch(() => {});   // (closes behind him; a trip aborted meanwhile just leaves it)
       // look at a display or two
       const picks = laShopChoices(shop);
       let item = wantId ? shop.catalog.find(c => c.id === wantId && walletCanAfford(c.price)) : null;
@@ -449,7 +449,7 @@ async function laShopVisit(shopId, wantId = null) {
       await laWalkLocal([...out.map(v => S(v.x, v.z)), S(shop.entryIn.x, shop.entryIn.z)]);
       await laAnimateDoor(shop, 1, 320);
       await laWalkLocal([S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
-      laAnimateDoor(shop, 0, 380);
+      laAnimateDoor(shop, 0, 380).catch(() => {});   // (closes behind him; a trip aborted meanwhile just leaves it)
       laShowRoomOf(shop, false);
       if (bought && bought.kind !== 'food' && typeof setCarriedObject === 'function' && carriedObject) setCarriedObject(null, 0, { stow: true });
       if (typeof renderAllUI === 'function') renderAllUI();

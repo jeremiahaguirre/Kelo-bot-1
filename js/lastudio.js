@@ -803,6 +803,11 @@ LA_BUILDERS.push(function laStudio(W) {
         key: 'studio:act', place: 'casting',
         // more likely while he has a part still to play
         weight: () => ((laState().roles || []).length < LA_ROLES.length ? 1.6 : 0.5),
-        async run(W2) { const role = await laAudition(W2); if (!role) return; await laMakeup(W2, role); await laShoot(W2, role); }
+        async run(W2) {
+          const role = await laAudition(W2);
+          if (!role) return;
+          // (the costume and make-up come off however the day ends: shot, or the trip called off on the way)
+          try { await laMakeup(W2, role); await laShoot(W2, role); } finally { if (typeof laSetStageCostume === 'function') laSetStageCostume(null); }
+        }
       });
     });

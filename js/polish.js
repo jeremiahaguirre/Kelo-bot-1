@@ -4,8 +4,9 @@
 
 // state.wallet is the shared wallet object { v, balance, ledger, ... } (js/lawallet.js). The Life & Play
 // side games (polish/longterm/nextgen) were written for a plain number and assigned numbers to it, which
-// replaced the object and wiped the balance. They now read the balance and work on a shadow copy, so they
-// can never change real money: Kelo's money comes only from farm/shop/quarry earnings and the Trade Counter.
+// replaced the object and wiped the balance. They now work on a shadow copy, and keloSideGameSettle moves
+// what they earned or spent into the real wallet as ledger entries (Jeremiah: these are real ways for him
+// to make money, alongside farm/shop/quarry earnings and the Trade Counter).
 function keloWalletAmount() {
   const w = typeof state !== 'undefined' && state ? state.wallet : null;
   if (typeof w === 'number') return w;
@@ -17,8 +18,25 @@ function keloSideGameState() {
   s.wallet = keloWalletAmount();
   return s;
 }
-// Copy back the non-money fields a side game may change (nextgen-data.js changes health and fullness)
-function keloSideGameSettle(s) {
+// Apply a side game's result: money it earned or spent goes through the wallet (balance + ledger), and the
+// non-money fields it may change (nextgen-data.js changes health and fullness) are copied back.
+function keloSideGameSettle(s, note) {
+  const delta = Math.round(((Number(s.wallet) || 0) - keloWalletAmount()) * 100) / 100;
+  if (delta) {
+    const why = String(note || 'Life & Play').slice(0, 120);
+    if (delta > 0 && typeof walletEarn === 'function') walletEarn(delta, 'life', why);
+    else if (delta < 0 && typeof walletSpend === 'function') walletSpend(-delta, why, 'life');
+    else {
+      // LA scripts (js/lawallet.js) not loaded yet: same entry shape as walletAdd
+      let W = state.wallet;
+      if (!W || typeof W !== 'object' || Array.isArray(W)) W = state.wallet = { v: 2, balance: 0, ledger: [], seen: {}, migrated: 0 };
+      if (!Array.isArray(W.ledger)) W.ledger = [];
+      W.balance = Math.max(0, Math.round(((Number(W.balance) || 0) + delta) * 100) / 100);
+      W.ledger.unshift({ at: Date.now(), amount: delta, source: 'life', note: why });
+      if (W.ledger.length > 80) W.ledger.length = 80;
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+    }
+  }
   ['health', 'fullness'].forEach(k => {
     if (Object.prototype.hasOwnProperty.call(s, k) && Number.isFinite(Number(s[k]))) state[k] = Number(s[k]);
   });
@@ -383,7 +401,7 @@ function keloSideGameSettle(s) {
           const st = typeof state !== 'undefined' && state ? keloSideGameState() : null;
           const pick = claimDailySurprise(bond, st);
           if (!pick) return;
-          if (st) lastWallet = keloWalletAmount();
+          if (st) { keloSideGameSettle(st, pick.label); lastWallet = keloWalletAmount(); }
           saveBond(bond, window.localStorage);
           hapticTap();
           spawnRewardPop(`${pick.icon} ${pick.label || pick.title}`);

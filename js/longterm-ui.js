@@ -223,7 +223,7 @@
         const todayStr = new Date().toISOString().slice(0, 10);
         const shadow = keloSideGameState();
         const note = api.runAutonomousLegacyStep(lt, shadow, season, inLA, todayStr);
-        keloSideGameSettle(shadow);
+        keloSideGameSettle(shadow, note);
         if (note) {
           persist();
           if (!state.speechBubble) state.speechBubble = note;

@@ -548,7 +548,7 @@
           const inLA = typeof laTrip !== 'undefined' && Boolean(laTrip.inLA);
           const shadow = keloSideGameState();
           const note = api.runAutonomousNextGenStep(ng, shadow, season, inLA);
-          keloSideGameSettle(shadow);
+          keloSideGameSettle(shadow, note);
           persist();
           if (!state.speechBubble) state.speechBubble = note;
         }

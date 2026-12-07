@@ -415,3 +415,19 @@ if (typeof parkingSlotsFor === 'function') {
   const llBaseSlots = parkingSlotsFor;
   parkingSlotsFor = function (type, name = '') { return type && type.kind === 'lowloader' ? LL_PARK : llBaseSlots(type, name); };
 }
+// For the route planner (js/driving.js drvSize): the rig's whole length (the planner otherwise caps a machine at
+// 18 units), a heavy-haul combination's real turning circle (about 12.5 m to the outer front wheel, so it
+// takes corners wide instead of folding the trailer), and room either side for the trailer cutting inside the
+// tractor on a bend (1.2 m each side on top of its 2.6 m)
+const LL_TURN_R = 12.5 * 1.6, LL_PLAN_WIDTH = (2.6 + 2 * 1.2) * 1.6;
+if (typeof drvSize === 'function') {
+  const llBaseSize = drvSize;
+  drvSize = function (v, m) {
+    const d = llBaseSize(v, m);
+    if (v && v.kind === 'lowloader' && !d.llSized) {
+      d.len = (3.8 - LL_DECK_REAR) * HV_U; d.cx = ((3.8 + LL_DECK_REAR) / 2) * HV_U;
+      d.wid = LL_PLAN_WIDTH; d.half = LL_PLAN_WIDTH / 2; d.turnR = LL_TURN_R; d.llSized = true;
+    }
+    return d;
+  };
+}

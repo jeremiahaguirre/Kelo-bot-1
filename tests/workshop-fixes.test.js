@@ -293,3 +293,16 @@ describe('M3: what he says after asking for Workshop supplies is what happened',
     assert.match(state.speechBubble, /couldn't ask for .* yet: my letters to you are full/);
   });
 });
+
+describe('M5: a curing casting and a food order survive a reload', () => {
+  it('both are restored from the save by the real loader', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js']);
+    runInCtx(ctx, `keloStore.setItem(BRAIN_KEY, JSON.stringify({ makerCastings: [{ id: 'cast-1', product: 'A cast concrete paver', castAt: 5 }],
+      foodOrders: [{ id: 'food-1', dish: 'ramen', status: 'waiting' }] })); keloStore.setItem(FRESH_WORLD_KEY, '1');
+      try { loadPersistentBrainState(); } catch (e) { var __err = String(e); }`);
+    const state = getState(ctx);
+    assert.equal(state.makerCastings.length, 1);
+    assert.equal(state.makerCastings[0].id, 'cast-1');
+    assert.equal(state.foodOrders.length, 1);
+  });
+});

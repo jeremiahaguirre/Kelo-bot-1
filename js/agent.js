@@ -417,6 +417,8 @@ const state = {
   "makerKinds": {},
   "makerThings": {},
   "makerOrders": [],
+  "makerCastings": [],
+  "foodOrders": [],
   "makerUses": {},
   "vorders": { "v": 3, "open": [], "completed": [], "earned": 0, "lastGenHour": -1, "seq": 0 },
   "wallet": { "v": 2, "balance": 0, "ledger": [], "seen": {}, "migrated": 0 },

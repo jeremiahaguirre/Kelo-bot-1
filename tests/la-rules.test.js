@@ -75,3 +75,121 @@ describe('wallet: v1 backfill never pays twice', () => {
     assert.equal(runInCtx(ctx, `walletBalance()`), 3);
   });
 });
+
+// Kubers (js/lalife.js): routes on LA's real street plan, driven by the per-frame driver with no help
+describe('LA Kubers: routes and driving', () => {
+  const setup = () => {
+    const ctx = createGameContext([]);
+    runInCtx(ctx, `
+      var LA_ROAD_HALF = 11.6, LA_LANE_INNER = 2.8, LA_ORIGIN = { x: 12000, z: 0 }, LA_BUILDERS = [];
+      var indoorTrip = { pos: { x: 0, y: 0, z: 0 } }, laTrip = {}, KELO_LEG_Y = 1.04, KELO_THIGH_R = 0.1;
+      function laOnReady() {}
+    `);
+    loadScript(ctx, 'js/latrain.js');
+    loadScript(ctx, 'js/lalife.js');
+    // LA's streets as built (js/lacity.js): three each way, crossings where they meet
+    runInCtx(ctx, `
+      var hs = [{ z: -146, a: -272.5, b: 416 }, { z: 41.2, a: -272.5, b: 257.9 }, { z: 190.9, a: -272.5, b: 257.9 }];
+      var vs = [{ x: -156, a: -146, b: 310.8 }, { x: 95.7, a: -185.5, b: 310.8 }, { x: 257.9, a: -185.5, b: 310.8 }];
+      var crossings = []; hs.forEach(h => vs.forEach(v => crossings.push({ x: v.x, z: h.z })));
+      var W = { streets: { hs, vs, crossings }, traffic: { cars: [], crossings }, crowd: { people: [] } };
+      var car = { position: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, rotation: { y: 0 },
+        userData: { kuber: { steer: [], wheels: [], brakeMat: {} } } };
+    `);
+    return ctx;
+  };
+  it('never turns back on itself, and picks up and drops off with the kerb on his side', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: -100 });
+      const poly = laKuberRoute(W, P, E), dirs = [];
+      for (let i = 1; i < poly.length; i++) { const dx = poly[i].x - poly[i - 1].x, dz = poly[i].z - poly[i - 1].z, l = Math.hypot(dx, dz); dirs.push([Math.round(dx / l), Math.round(dz / l)]); }
+      return { P, E, dirs };
+    })()`);
+    // pickup south of Beachfront Boulevard: going east keeps the kerb (right of travel) on the south side
+    assert.equal(`${r.P.dx},${r.P.dz}`, "1,0");
+    // drop-off south of Vista Boulevard: going east again, after a left turn up Studio Way and a right turn
+    assert.equal(`${r.E.dx},${r.E.dz}`, "1,0");
+    assert.equal(JSON.stringify(r.dirs), "[[1,0],[0,-1],[1,0]]");
+    for (let i = 1; i < r.dirs.length; i++) assert.ok(!(r.dirs[i][0] === -r.dirs[i - 1][0] && r.dirs[i][1] === -r.dirs[i - 1][1]), 'no U-turn');
+  });
+  it('drives in the inner lane and rounds each corner on a curve, at city speeds', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: -100 });
+      const R = laKuberLane(W, laKuberRoute(W, P, E), true, true), path = R.path, o = {};
+      let maxTurn = 0, prev = null, laneOk = true;
+      for (let s = 32; s < path.len - 32; s += 0.5) {
+        const p = laPathAt(path, s, o);
+        if (prev !== null) { let d = p.yaw - prev; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; maxTurn = Math.max(maxTurn, Math.abs(d)); }
+        prev = p.yaw;
+        const inZone = R.zones.some(z => s >= z.s0 - 0.5 && s <= z.s1 + 0.5);
+        if (!inZone) {
+          // its offset from the centre line of the street it is driving along
+          const eastWest = Math.abs(Math.cos(p.yaw)) > 0.9;
+          let off = 1e9;
+          if (eastWest) hs.forEach(h => { if (p.x > h.a && p.x < h.b) off = Math.min(off, Math.abs(p.z - h.z)); });
+          else vs.forEach(v => { if (p.z > v.a && p.z < v.b) off = Math.min(off, Math.abs(p.x - v.x)); });
+          if (Math.abs(off - LA_LANE_INNER) > 0.05) laneOk = false;
+        }
+      }
+      return { maxTurn, laneOk, zones: R.zones.length, vmax: Math.max(...R.plan.v), eta: R.plan.t[0], len: path.len };
+    })()`);
+    assert.ok(r.laneOk, 'straight stretches in the inner lane');
+    assert.equal(r.zones, 2);
+    assert.ok(r.maxTurn < 0.2, `heading changes smoothly (largest step ${r.maxTurn.toFixed(3)} rad per half unit)`);
+    assert.ok(r.vmax <= 20.8 + 1e-6);
+    assert.ok(r.eta > r.len / 20.8, 'the ETA allows for speeding up, corners and stopping');
+  });
+  it('stops at the stop line for a red light at a steady 3 m/s², goes on green, pulls over at the kerb', () => {
+    for (const step of [1 / 60, 0.25]) {
+      const ctx = setup();
+      const r = runInCtx(ctx, `(() => {
+        // east along Beachfront Boulevard through the Studio Way crossing (x 95.7)
+        const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
+        const route = laKuberLane(W, laKuberRoute(W, P, E), true, true), d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, pos: { x: 0, z: 0 }, light: { on: false } };
+        W.signalNsGo = true;   // red for east-west
+        let maxV = 0, maxA = 0, maxB = 0;
+        const go = (t) => { for (let k = 0; k < t / ${step} && !d.done; k++) { const v0 = d.v; laKuberDrive(W, d, ${step}); maxV = Math.max(maxV, d.v); maxA = Math.max(maxA, (d.v - v0) / ${step}); maxB = Math.max(maxB, (v0 - d.v) / ${step}); } };
+        go(40);
+        const stopFront = d.s + LA_KUBER.len / 2, line = route.cross[0].s, vStopped = d.v;
+        W.signalNsGo = false;
+        go(60);
+        const o = laPathAt(route.path, d.s, {});
+        return { vStopped, gap: line - stopFront, maxV, maxA, maxB, done: d.done, endOff: Math.abs(o.z - 41.2) };
+      })()`);
+      assert.equal(r.vStopped, 0);
+      assert.ok(Math.abs(r.gap - 1.0) < 0.05, `waits at the stop line, 0.6 m short of the zebra (${r.gap.toFixed(2)} units)`);
+      assert.ok(r.maxV <= 20.8 + 1e-6 && r.maxA <= 4.0 + 1e-6);
+      assert.ok(r.maxB <= 4.8 * 1.1, `brakes gently (${(r.maxB / 1.6).toFixed(2)} m/s²)`);
+      assert.ok(r.done);
+      assert.ok(Math.abs(r.endOff - 9.67) < 0.05, 'pulled over 0.3 m from the kerb');
+    }
+  });
+  it('a light turning red: stops if it can at up to 4 m/s², otherwise goes on through (as on amber)', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: -250, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
+      const route = laKuberLane(W, laKuberRoute(W, P, E), true, true), cx = route.cross.find(c => c.c.x === 95.7);
+      const run = (redAt) => {
+        const d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, pos: { x: 0, z: 0 }, light: { on: false } };
+        route.cross.forEach(c => { c.passed = false; c.committed = false; c.wasRed = false; });
+        W.signalNsGo = false;   // green east-west
+        let maxB = 0, stoppedAt = null;
+        for (let k = 0; k < 60 * 60 && !d.done; k++) {
+          const line = cx.s - 1.0 - (d.s + LA_KUBER.len / 2);
+          if (W.signalNsGo === false && line < redAt && line > 0) W.signalNsGo = true;
+          const v0 = d.v; laKuberDrive(W, d, 1 / 60); maxB = Math.max(maxB, (v0 - d.v) * 60);
+          if (d.v === 0 && stoppedAt === null && line < 5 && line > -1) stoppedAt = line;
+          if (stoppedAt !== null) break;
+        }
+        return { stoppedAt, maxB };
+      };
+      return { near: run(12), far: run(40) };
+    })()`);
+    // at 13 m/s (20.8 units/s) it needs 33.8 units to stop at 4 m/s²
+    assert.equal(r.near.stoppedAt, null, 'too close: on through');
+    assert.ok(r.far.stoppedAt !== null && Math.abs(r.far.stoppedAt) < 0.05, 'far enough: stops at the line');
+    assert.ok(r.far.maxB <= 6.4 + 1e-6, `${(r.far.maxB / 1.6).toFixed(2)} m/s²`);
+  });
+});

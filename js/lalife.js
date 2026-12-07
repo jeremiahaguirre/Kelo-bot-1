@@ -46,7 +46,7 @@ async function laGoTo(id, W = laWorld, opts = null) {
       for (let i = 1; i < pts.length; i++) dist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
       const wantKuber = (opts && opts.kuber) || (laTrip.phase === 'la' && !(opts && opts.walkOnly) && dist > 110 && Math.random() < 0.42);
       if (wantKuber && typeof laKuberRide === 'function') {
-        const rode = await laKuberRide(id, W, pts);
+        const rode = await laKuberRide(id, W);
         if (rode) { laLifeNow.at = id; return true; }
       }
       state.moodTitle = `Walking to ${W.places[id].name}`;
@@ -156,231 +156,496 @@ LA_BUILDERS.push(function laLifePlaces(W) {
     });
 
 // --- Kubers: free ride-share cars in LA ($0.00) ---------------------------------------------------
+// A Kuber is a real-size sedan with a driver. It drives in from up the street (out of sight), pulls over to
+// the kerb on his side, opens its kerb-side rear door for him, and drives him there along the streets: in its
+// lane, round the corners on a curve, at city speeds with real acceleration and braking, stopping for red
+// lights (going through only if it was too close to stop when they changed), for the car ahead, for a car in
+// the crossing and for anyone on it. At the other end it pulls over to the kerb on that side, he gets out on
+// to the sidewalk, and it drives on until it is out of sight.
+// Sizes at LA_U 1.6 units a metre: 4.8 m long, 1.81 m wide, 1.45 m high, 0.15 m off the ground, 0.69 m
+// wheels on a 2.875 m wheelbase; the rear door 1.0 m wide; the rear seat 0.34 m above the floor.
+const LA_KUBER = {
+  len: 7.68, w: 2.9, h: 2.32, clear: 0.24, floor: 0.4, wheelR: 0.552, axle: 2.3,
+  vMax: 20.8,        // 13 m/s in town
+  vTurn: 6.4,        // 4 m/s round a corner (about 3 m/s² sideways on its 5.5 m curve)
+  accel: 4.0,        // 2.5 m/s²
+  brake: 4.8,        // 3 m/s², planned stops
+  brakeLight: 6.4,   // 4 m/s², the most it brakes for a light that turns red (more than that, it goes on through)
+  brakeHard: 9.6,    // 6 m/s², the most it will do (someone stepping out in front)
+  turnR: 8.8,        // 5.5 m corner curve
+  kerbOff: 9.67,     // its middle from the street's centre line when pulled over: 0.3 m from the kerb
+  seat: { x: -1.5, z: 0.62, top: 0.95 },   // the kerb-side rear seat (car frame: +x ahead, +z the kerb side)
+  door: { hinge: -0.7, len: 1.6, open: 1.15 },
+  reach: 160         // it comes from and drives off to a street's end at least this far away (100 m)
+};
+const laKuberTmpA = {}, laKuberTmpB = {}, laKuberTmpC = {};
+let laKuberMats = null, laKuberSignTex = null;
+function laKuberMaterials() {
+      if (laKuberMats) return laKuberMats;
+      const M = laMaterials();
+      laKuberMats = {
+        body: new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.25, metalness: 0.6 }),
+        trim: new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.4, metalness: 0.3 }),
+        glass: new THREE.MeshStandardMaterial({ color: 0x9fb7c9, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false }),
+        seat: new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.8 }),
+        tyre: new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.85 }),
+        rim: new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.3, metalness: 0.8 }),
+        head: new THREE.MeshStandardMaterial({ color: 0xfff8e6, emissive: 0xfff3c4, emissiveIntensity: 1.2 }),
+        skin: new THREE.MeshStandardMaterial({ color: 0xc68e63, roughness: 0.7 }),
+        shirt: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 }),
+        hair: new THREE.MeshStandardMaterial({ color: 0x2a1d14, roughness: 0.9 }),
+        sign: new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x38bdf8, emissiveIntensity: 1.2, roughness: 0.3 }),
+        steel: M.steel
+      };
+      return laKuberMats;
+    }
+// The car: its own model (a hollow cabin with seats, a driver and a rear door that opens on the kerb side).
+// Each car has its own brake-light material (it lights while braking); everything else is shared.
 function laKuberCar() {
-      const m = typeof laCarModel === 'function' ? laCarModel(0x0ea5e9) : new THREE.Group();
-      const stripe = new THREE.Mesh(
-        new THREE.BoxGeometry(7.24, 0.14, 2.94),
-        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.2 })
-      );
-      stripe.position.set(0, 1.02, 0);
-      m.add(stripe);
-      const signMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x38bdf8, emissiveIntensity: 1.6, roughness: 0.3 });
-      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.28, 1.35), signMat);
-      sign.position.set(0.1, 2.54, 0);
-      m.add(sign);
-      if (typeof laSignTexture === 'function') {
-        const tex = laSignTexture('KUBER · FREE', { bg: '#0f172a', fg: '#38bdf8', w: 256, h: 64, font: 'bold 34px Inter, Arial, sans-serif' });
-        [-1, 1].forEach(sd => {
-          const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.26), new THREE.MeshBasicMaterial({ map: tex }));
-          pl.position.set(0.1, 2.54, sd * 0.68);
-          if (sd < 0) pl.rotation.y = Math.PI;
-          m.add(pl);
-        });
+      const K = LA_KUBER, Mt = laKuberMaterials(), g = new THREE.Group();
+      g.name = 'la-kuber';
+      const L = K.len, Wd = K.w, hw = Wd / 2, fl = K.floor, belt = 1.3, roof = K.h;
+      const box = (w, h, d, mat, x, y, z, o) => laBox(g, w, h, d, mat, x, y, z, o);
+      box(L - 0.5, fl - K.clear, Wd - 0.1, Mt.trim, 0, (K.clear + fl) / 2, 0);                  // underbody and floor
+      box(1.94, 0.85, Wd, Mt.body, L / 2 - 0.97, fl + 0.425, 0);                                 // bonnet
+      box(1.14, 0.9, Wd, Mt.body, -L / 2 + 0.57, fl + 0.45, 0);                                  // boot
+      // the doors' lower panels: the left side whole, the right (kerb) side with the rear door cut out
+      box(4.6, belt - fl, 0.08, Mt.body, -0.4, (fl + belt) / 2, -hw + 0.04);
+      box(0.4, belt - fl, 0.08, Mt.body, -2.5, (fl + belt) / 2, hw - 0.04);   // behind the rear door
+      box(1.9 - K.door.hinge, belt - fl, 0.08, Mt.body, (1.9 + K.door.hinge) / 2, (fl + belt) / 2, hw - 0.04);        // the front door
+      // pillars, glass and roof
+      [[1.9, 0.5], [-0.66, 0.2], [-2.62, 0.3]].forEach(([x, w]) => [-1, 1].forEach(sd => box(w, roof - belt, 0.1, Mt.trim, x, (belt + roof) / 2, sd * (hw - 0.06))));
+      [-1, 1].forEach(sd => box(4.4, roof - belt - 0.1, 0.04, Mt.glass, -0.4, (belt + roof) / 2, sd * (hw - 0.05), { shadow: false }));
+      box(0.06, 0.9, Wd - 0.2, Mt.glass, 2.3, belt + 0.42, 0, { rz: 0.9, shadow: false });     // windscreen
+      box(0.06, 0.85, Wd - 0.2, Mt.glass, -2.95, belt + 0.4, 0, { rz: -0.85, shadow: false });  // rear window
+      box(3.9, 0.1, Wd - 0.2, Mt.body, -0.45, roof - 0.05, 0);
+      // seats: two in front, a bench behind (cushion top 0.95, 0.34 m above the floor)
+      [-0.62, 0.62].forEach(z => { box(0.75, 0.2, 0.85, Mt.seat, 0.35, 0.85, z); box(0.15, 0.85, 0.85, Mt.seat, -0.1, 1.35, z, { rz: 0.12 }); });
+      box(0.75, 0.2, Wd - 0.4, Mt.seat, K.seat.x, K.seat.top - 0.1, 0);
+      box(0.15, 0.85, Wd - 0.4, Mt.seat, K.seat.x - 0.5, K.seat.top + 0.38, 0, { rz: 0.15 });
+      // the driver (front left): a seated person, his hands on the wheel
+      box(0.3, 0.75, 0.45, Mt.shirt, 0.2, 1.33, -0.62);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), Mt.skin); head.position.set(0.22, 1.88, -0.62); g.add(head);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.175, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), Mt.hair); hair.position.set(0.2, 1.91, -0.62); g.add(hair);
+      [-0.8, -0.44].forEach(z => box(0.62, 0.1, 0.1, Mt.shirt, 0.62, 1.52, z, { rz: -0.35 }));
+      box(0.55, 0.16, 0.4, Mt.trim, 0.65, 0.95, -0.62);                                          // his legs
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 6, 18), Mt.trim); wheel.position.set(0.95, 1.55, -0.62); wheel.rotation.y = Math.PI / 2; wheel.rotation.x = 0.4; g.add(wheel);
+      // lamps: headlamps, and tail lamps that brighten when it brakes
+      const brakeMat = new THREE.MeshStandardMaterial({ color: 0x5a0000, emissive: 0xff0000, emissiveIntensity: 0.3, roughness: 0.3 });
+      [-0.95, 0.95].forEach(z => { box(0.06, 0.2, 0.45, Mt.head, L / 2 + 0.01, fl + 0.6, z, { shadow: false }); box(0.06, 0.2, 0.45, brakeMat, -L / 2 - 0.01, fl + 0.62, z, { shadow: false }); });
+      // the roof sign
+      box(0.95, 0.28, 1.35, Mt.sign, -0.4, roof + 0.14, 0);
+      if (!laKuberSignTex && typeof laSignTexture === 'function') laKuberSignTex = laSignTexture('KUBER · FREE', { bg: '#0f172a', fg: '#38bdf8', w: 256, h: 64, font: 'bold 34px Inter, Arial, sans-serif' });
+      if (laKuberSignTex) {
+        laKuberMats.signFace = laKuberMats.signFace || new THREE.MeshBasicMaterial({ map: laKuberSignTex });
+        [-1, 1].forEach(sd => { const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.26), laKuberMats.signFace); pl.position.set(-0.4, roof + 0.14, sd * 0.68); if (sd < 0) pl.rotation.y = Math.PI; g.add(pl); });
       }
-      const headMat = new THREE.MeshStandardMaterial({ color: 0xfff8e6, emissive: 0xfff3c4, emissiveIntensity: 2.0 });
-      const tailMat = new THREE.MeshStandardMaterial({ color: 0x450a0a, emissive: 0xff2020, emissiveIntensity: 1.8 });
-      [-0.9, 0.9].forEach(lz => {
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.48), headMat); hl.position.set(3.62, 1.2, lz); m.add(hl);
-        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.44), tailMat); tl.position.set(-3.62, 1.18, lz); m.add(tl);
+      // the rear door on the kerb side: hinged at its front edge, swings out
+      const door = new THREE.Group();
+      door.position.set(K.door.hinge, 0, hw - 0.04);
+      laBox(door, K.door.len, belt - fl, 0.08, Mt.body, -K.door.len / 2, (fl + belt) / 2, 0);
+      laBox(door, K.door.len - 0.2, roof - belt - 0.15, 0.04, Mt.glass, -K.door.len / 2, (belt + roof - 0.1) / 2, 0, { shadow: false });
+      laBox(door, 0.12, 0.04, 0.06, Mt.rim, -K.door.len + 0.25, belt - 0.12, 0.06);
+      g.add(door);
+      // wheels (front ones steer): tyres inside the body's width
+      const wheelGeo = new THREE.CylinderGeometry(K.wheelR, K.wheelR, 0.42, 18); wheelGeo.rotateX(Math.PI / 2);
+      const rimGeo = new THREE.CylinderGeometry(K.wheelR * 0.62, K.wheelR * 0.62, 0.44, 12); rimGeo.rotateX(Math.PI / 2);
+      const wheels = [], steer = [];
+      [[1, -1], [1, 1], [-1, -1], [-1, 1]].forEach(([a, b]) => {
+        const pivot = new THREE.Group(); pivot.position.set(a * K.axle, K.wheelR, b * (hw - 0.26));
+        const spin = new THREE.Group(); spin.add(new THREE.Mesh(wheelGeo, Mt.tyre), new THREE.Mesh(rimGeo, Mt.rim));
+        pivot.add(spin); g.add(pivot); wheels.push(spin); if (a > 0) steer.push(pivot);
       });
-      laOnLayers(m);
-      return m;
+      g.userData.kuber = { door, wheels, steer, brakeMat, geos: [wheelGeo, rimGeo] };
+      laOnLayers(g);
+      return g;
+    }
+function laKuberDispose(car) {
+      if (car.parent) car.parent.remove(car);
+      const shared = new Set(car.userData.kuber.geos);
+      car.traverse(o => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); });
+      car.userData.kuber.geos.forEach(gm => gm.dispose());
+      car.userData.kuber.brakeMat.dispose();
     }
 
-// Shortest path along LA street centerlines, offset into the right-hand driving lane (never on sidewalks)
-function laKuberStreetPath(W, fromPt, toPt) {
-      if (!W || !W.streets || !W.streets.hs || !W.streets.vs) return null;
-      const { hs, vs, crossings = [] } = W.streets;
-      const nodes = [], adj = new Map();
-      const addNode = (x, z) => {
-        const hit = nodes.find(n => Math.hypot(n.x - x, n.z - z) < 0.8);
-        if (hit) return hit;
-        const n = { x, z };
-        nodes.push(n); adj.set(n, []);
-        return n;
-      };
-      const link = (a, b) => {
-        if (a === b) return;
-        const d = Math.hypot(a.x - b.x, a.z - b.z);
-        adj.get(a).push({ n: b, d }); adj.get(b).push({ n: a, d });
-      };
-      const projectToStreet = (pt) => {
-        let best = null, bd = Infinity;
-        hs.forEach(s => {
-          const x = Math.max(s.a, Math.min(s.b, pt.x)), z = s.z;
-          const d = Math.hypot(pt.x - x, pt.z - z);
-          if (d < bd) { bd = d; best = { type: 'h', st: s, x, z }; }
-        });
-        vs.forEach(s => {
-          const z = Math.max(s.a, Math.min(s.b, pt.z)), x = s.x;
-          const d = Math.hypot(pt.x - x, pt.z - z);
-          if (d < bd) { bd = d; best = { type: 'v', st: s, x, z }; }
-        });
-        return best;
-      };
-      const pStart = projectToStreet(fromPt), pEnd = projectToStreet(toPt);
-      if (!pStart || !pEnd) return null;
-      const nStart = addNode(pStart.x, pStart.z), nEnd = addNode(pEnd.x, pEnd.z);
-      hs.forEach(s => {
-        const row = [addNode(s.a, s.z), addNode(s.b, s.z)];
-        crossings.forEach(c => { if (Math.abs(c.z - s.z) < 0.8 && c.x >= s.a - 0.8 && c.x <= s.b + 0.8) row.push(addNode(c.x, s.z)); });
-        if (pStart.type === 'h' && pStart.st === s) row.push(nStart);
-        if (pEnd.type === 'h' && pEnd.st === s) row.push(nEnd);
-        row.sort((a, b) => a.x - b.x);
-        for (let i = 1; i < row.length; i++) link(row[i - 1], row[i]);
+// The streets as a network (built once per LA world): nodes at the crossings and the streets' ends, edges along
+// the streets both ways
+function laKuberNet(W) {
+      if (W.kuberNet) return W.kuberNet;
+      const { hs, vs, crossings = [] } = W.streets, nodes = [];
+      const node = (x, z) => { let n = nodes.find(q => Math.hypot(q.x - x, q.z - z) < 0.8); if (!n) { n = { x, z, out: [] }; nodes.push(n); } return n; };
+      const line = list => { for (let i = 1; i < list.length; i++) { const a = list[i - 1], b = list[i], l = Math.hypot(b.x - a.x, b.z - a.z); a.out.push({ to: b, dx: (b.x - a.x) / l, dz: (b.z - a.z) / l, len: l }); b.out.push({ to: a, dx: (a.x - b.x) / l, dz: (a.z - b.z) / l, len: l }); } };
+      hs.forEach(st => { const row = [node(st.a, st.z), node(st.b, st.z)]; crossings.forEach(c => { if (Math.abs(c.z - st.z) < 0.8 && c.x > st.a + 0.8 && c.x < st.b - 0.8) row.push(node(c.x, st.z)); }); line([...new Set(row)].sort((p, q) => p.x - q.x)); });
+      vs.forEach(st => { const col = [node(st.x, st.a), node(st.x, st.b)]; crossings.forEach(c => { if (Math.abs(c.x - st.x) < 0.8 && c.z > st.a + 0.8 && c.z < st.b - 0.8) col.push(node(st.x, c.z)); }); line([...new Set(col)].sort((p, q) => p.z - q.z)); });
+      W.kuberNet = { nodes, hs, vs };
+      return W.kuberNet;
+    }
+// The street point nearest a spot, the way a car goes there with the kerb on the spot's side, and the street's
+// extent along that way
+function laKuberStreetSpot(W, pt) {
+      const N = laKuberNet(W);
+      let best = null, bd = Infinity;
+      N.hs.forEach(st => { const x = Math.max(st.a, Math.min(st.b, pt.x)), d = Math.hypot(pt.x - x, pt.z - st.z); if (d < bd) { bd = d; best = { x, z: st.z, side: Math.sign(pt.z - st.z) || 1, h: true, a: st.a, b: st.b }; } });
+      N.vs.forEach(st => { const z = Math.max(st.a, Math.min(st.b, pt.z)), d = Math.hypot(pt.x - st.x, pt.z - z); if (d < bd) { bd = d; best = { x: st.x, z, side: Math.sign(pt.x - st.x) || 1, h: false, a: st.a, b: st.b }; } });
+      if (!best) return null;
+      // (not right at a street's end: it stops a little way along, where it can drive on)
+      const at = best.h ? 'x' : 'z';
+      best[at] = Math.max(best.a + 25, Math.min(best.b - 25, best[at]));
+      // right of travel (dx, dz) is (-dz, dx): for the kerb to be on that side
+      if (best.h) { best.dx = best.side > 0 ? 1 : -1; best.dz = 0; } else { best.dx = 0; best.dz = best.side > 0 ? -1 : 1; }
+      return best;
+    }
+// From a spot along its street in its way to the next node, and back to the node behind
+function laKuberNodeAhead(W, sp, ahead) {
+      const N = laKuberNet(W), sgn = ahead ? 1 : -1;
+      let best = null, bd = Infinity;
+      N.nodes.forEach(n => {
+        const along = ((n.x - sp.x) * sp.dx + (n.z - sp.z) * sp.dz) * sgn, off = Math.abs((n.x - sp.x) * sp.dz - (n.z - sp.z) * sp.dx);
+        if (off < 0.8 && along > 0.5 && along < bd) { bd = along; best = n; }
       });
-      vs.forEach(s => {
-        const col = [addNode(s.x, s.a), addNode(s.x, s.b)];
-        crossings.forEach(c => { if (Math.abs(c.x - s.x) < 0.8 && c.z >= s.a - 0.8 && c.z <= s.b + 0.8) col.push(addNode(s.x, c.z)); });
-        if (pStart.type === 'v' && pStart.st === s) col.push(nStart);
-        if (pEnd.type === 'v' && pEnd.st === s) col.push(nEnd);
-        col.sort((a, b) => a.z - b.z);
-        for (let i = 1; i < col.length; i++) link(col[i - 1], col[i]);
-      });
-      const dist = new Map(), prev = new Map(), open = new Set(nodes);
-      nodes.forEach(n => dist.set(n, Infinity));
-      dist.set(nStart, 0);
-      while (open.size) {
-        let u = null, ud = Infinity;
-        open.forEach(n => { const d = dist.get(n); if (d < ud) { ud = d; u = n; } });
-        if (!u || u === nEnd) break;
-        open.delete(u);
-        adj.get(u).forEach(e => {
-          if (!open.has(e.n)) return;
-          const nd = ud + e.d;
-          if (nd < dist.get(e.n)) { dist.set(e.n, nd); prev.set(e.n, u); }
+      return best;
+    }
+// The way from a pickup spot to a drop-off spot along the streets, never turning back on itself: a list of
+// centre-line points, or null
+function laKuberRoute(W, P, E) {
+      // the same street, the same way, the drop-off ahead: straight there
+      if (P.dx === E.dx && P.dz === E.dz && Math.abs((E.x - P.x) * P.dz - (E.z - P.z) * P.dx) < 0.8 && (E.x - P.x) * P.dx + (E.z - P.z) * P.dz > 30) return [P, E];
+      const n0 = laKuberNodeAhead(W, P, true), n1 = laKuberNodeAhead(W, E, false);
+      if (!n0 || !n1) return null;
+      // shortest way over (node, way in) with no U-turns; a turn costs a little extra
+      const key = (n, dx, dz) => n.x.toFixed(1) + ',' + n.z.toFixed(1) + ',' + dx + ',' + dz;
+      const dist = new Map(), prev = new Map(), open = [];
+      const start = { n: n0, dx: P.dx, dz: P.dz, d: Math.hypot(n0.x - P.x, n0.z - P.z) };
+      dist.set(key(n0, P.dx, P.dz), start.d); open.push(start);
+      let goal = null;
+      while (open.length) {
+        let bi = 0; for (let i = 1; i < open.length; i++) if (open[i].d < open[bi].d) bi = i;
+        const u = open.splice(bi, 1)[0];
+        if (u.d > dist.get(key(u.n, u.dx, u.dz))) continue;
+        if (u.n === n1 && !(u.dx === -E.dx && u.dz === -E.dz)) { goal = u; break; }
+        u.n.out.forEach(e => {
+          const dx = Math.round(e.dx), dz = Math.round(e.dz);
+          if (dx === -u.dx && dz === -u.dz) return;
+          const nd = u.d + e.len + (dx !== u.dx || dz !== u.dz ? 15 : 0), k = key(e.to, dx, dz);
+          if (nd < (dist.has(k) ? dist.get(k) : Infinity)) { dist.set(k, nd); const st = { n: e.to, dx, dz, d: nd }; prev.set(st, u); open.push(st); }
         });
       }
-      if (nStart !== nEnd && !prev.has(nEnd)) return null;
-      const raw = [nEnd];
-      for (let n = nEnd; prev.has(n); n = prev.get(n)) raw.unshift(prev.get(n));
-      // Collapse collinear midpoints, then offset each leg into the right-hand lane
-      const simp = [raw[0]];
-      for (let i = 1; i < raw.length - 1; i++) {
-        const a = simp[simp.length - 1], b = raw[i], c = raw[i + 1];
-        if (Math.abs((b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x)) > 0.5) simp.push(b);
+      if (!goal) return null;
+      const pts = [E];
+      for (let st = goal; st; st = prev.get(st)) pts.unshift({ x: st.n.x, z: st.n.z });
+      pts.unshift(P);
+      // straight-through nodes out
+      const out = [pts[0]];
+      for (let i = 1; i < pts.length - 1; i++) {
+        const a = out[out.length - 1], b = pts[i], c = pts[i + 1];
+        if (Math.abs((b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x)) > 0.5) out.push(b);
       }
-      if (raw.length > 1) simp.push(raw[raw.length - 1]);
-      if (simp.length < 2) return null;
-      const lane = (typeof LA_ROAD_HALF === 'number' ? LA_ROAD_HALF : 11.6) / 2;
-      const out = [];
-      for (let i = 0; i < simp.length - 1; i++) {
-        const a = simp[i], b = simp[i + 1];
-        const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1;
-        // Right of travel (dx, dz) in this frame is (-dz, dx)
-        const rx = (-dz / len) * lane, rz = (dx / len) * lane;
-        out.push({ x: a.x + rx, z: a.z + rz, y: 0.06 });
-        out.push({ x: b.x + rx, z: b.z + rz, y: 0.06 });
-      }
+      out.push(pts[pts.length - 1]);
       return out;
     }
-
-// The spot on the street beside a Kuber's kerb-side door (world), for a car at path point pt
-function laKuberKerb(pt) {
-      const side = 2.2;   // half the car's width and a step
-      return { x: pt.x + Math.sin(pt.yaw) * side, z: pt.z + Math.cos(pt.yaw) * side, yaw: pt.yaw };
+// The streets' ends, each the way into its street
+function laKuberEnds(W) {
+      const N = laKuberNet(W), out = [];
+      N.hs.forEach(st => { out.push({ x: st.a, z: st.z, dx: 1, dz: 0 }, { x: st.b, z: st.z, dx: -1, dz: 0 }); });
+      N.vs.forEach(st => { out.push({ x: st.x, z: st.a, dx: 0, dz: 1 }, { x: st.x, z: st.b, dx: 0, dz: -1 }); });
+      return out;
     }
-// One step between the kerb-side door and the seat (either way): a short slide over the sill
-async function laKuberStep(a, b, seat) {
-      const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z, y0 = indoorTrip.pos.y;
-      const tx = seat ? b.x - Math.cos(b.yaw) * 0.2 : b.x, tz = seat ? b.z + Math.sin(b.yaw) * 0.2 : b.z, ty = seat ? 0.22 : 0.06;
-      await laTween(700, k => {
-        indoorTrip.pos.x = x0 + (tx - x0) * k;
-        indoorTrip.pos.z = z0 + (tz - z0) * k;
-        indoorTrip.pos.y = y0 + (ty - y0) * k;
+// The way to a spot from a street's end (inbound), or from it to one (outbound): the shortest at least
+// LA_KUBER.reach long, or the longest there is
+function laKuberFar(W, spot, inbound) {
+      const len = poly => { let l = 0; for (let i = 1; i < poly.length; i++) l += Math.hypot(poly[i].x - poly[i - 1].x, poly[i].z - poly[i - 1].z); return l; };
+      let best = null, bl = 0;
+      laKuberEnds(W).forEach(end => {
+        const r = inbound ? laKuberRoute(W, end, spot) : laKuberRoute(W, spot, { ...end, dx: -end.dx, dz: -end.dz });
+        if (!r) return;
+        const l = len(r), better = !best || (l >= LA_KUBER.reach ? (bl < LA_KUBER.reach || l < bl) : (bl < LA_KUBER.reach && l > bl));
+        if (better) { best = r; bl = l; }
       });
-      if (seat) seat(b);
+      return best && bl >= 20 ? best : null;
+    }
+// A centre-line route as the car's own path (LA-local): in the inner lane, round each corner on a curve, from
+// and to the kerb where it stops. zones: the corners (slow); crossings: where it enters each one, and which way
+function laKuberLane(W, poly, kerbStart, kerbEnd) {
+      const K = LA_KUBER, Lin = LA_LANE_INNER, pts = [], zones = [], n = poly.length;
+      const dir = i => { const a = poly[i], b = poly[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { x: (b.x - a.x) / l, z: (b.z - a.z) / l, l }; };
+      const off = (p, d, o) => ({ x: p.x - d.z * o, z: p.z + d.x * o });   // o units to the right of travel
+      const ease = t => t * t * (3 - 2 * t);
+      // the corners' curves
+      const arcs = [];
+      for (let i = 1; i < n - 1; i++) {
+        const d1 = dir(i - 1), d2 = dir(i), c = { x: poly[i].x - d1.z * Lin - d2.z * Lin, z: poly[i].z + d1.x * Lin + d2.x * Lin };
+        const R = Math.min(K.turnR, d1.l * 0.45, d2.l * 0.45), a = { x: c.x - d1.x * R, z: c.z - d1.z * R }, b = { x: c.x + d2.x * R, z: c.z + d2.z * R }, list = [];
+        for (let k = 0; k <= 10; k++) { const t = k / 10, u = 1 - t; list.push({ x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, z: u * u * a.z + 2 * u * t * c.z + t * t * b.z }); }
+        arcs[i] = list;
+      }
+      for (let i = 0; i < n - 1; i++) {
+        const d = dir(i);
+        if (i === 0) {
+          const lc = Math.min(30, d.l * 0.4);
+          if (kerbStart) for (let k = 0; k <= 12; k++) { const t = k / 12; pts.push(off({ x: poly[0].x + d.x * lc * t, z: poly[0].z + d.z * lc * t }, d, K.kerbOff + (Lin - K.kerbOff) * ease(t))); }
+          else pts.push(off(poly[0], d, Lin));
+        }
+        if (i < n - 2) { const s0 = pts.length; arcs[i + 1].forEach(q => pts.push(q)); zones.push({ i0: s0, i1: pts.length - 1 }); }
+        else {
+          const lc = Math.min(30, d.l * 0.4), e = poly[n - 1];
+          if (kerbEnd) for (let k = 0; k <= 12; k++) { const t = k / 12; pts.push(off({ x: e.x - d.x * lc * (1 - t), z: e.z - d.z * lc * (1 - t) }, d, Lin + (K.kerbOff - Lin) * ease(t))); }
+          else pts.push(off(e, d, Lin));
+        }
+      }
+      const path = laMakePath(pts.map(q => ({ x: q.x, y: 0.06, z: q.z })));
+      const zs = zones.map(z => ({ s0: path.pts[z.i0].s, s1: path.pts[z.i1].s }));
+      // where it reaches each crossing (the front of the car at the outer edge of the zebra stripes, js/lacity.js:
+      // 0.3 m to 2.3 m out from the cross street's kerb line), and the way it is going there
+      const box = LA_ROAD_HALF + 2.3, cross = [];
+      (W.streets.crossings || []).forEach(c => {
+        for (let s = 0; s <= path.len; s += 0.5) {
+          const p = laPathAt(path, s, laKuberTmpA);
+          if (Math.abs(p.x - c.x) < box && Math.abs(p.z - c.z) < box) {
+            if (s < 1) break;                                           // (it starts inside this one)
+            const q = laPathAt(path, Math.min(path.len, s + 1), laKuberTmpB);
+            cross.push({ c, s, ns: Math.abs(q.z - p.z) > Math.abs(q.x - p.x), passed: false, committed: false });
+            break;
+          }
+        }
+      });
+      cross.sort((p, q) => p.s - q.s);
+      // the speed it plans to drive at each metre (corners, a stop at the end, its acceleration and braking),
+      // and the time it takes from each point to the end: the ETA
+      const step = 1, m = Math.ceil(path.len / step) + 1, v = new Float32Array(m), t = new Float32Array(m);
+      for (let i = 0; i < m; i++) { const s = i * step; v[i] = zs.some(z => s >= z.s0 && s <= z.s1) ? K.vTurn : K.vMax; }
+      v[0] = 0; v[m - 1] = 0;
+      for (let i = 1; i < m; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] * v[i - 1] + 2 * K.accel * step));
+      for (let i = m - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * K.brake * step));
+      for (let i = m - 2; i >= 0; i--) t[i] = t[i + 1] + step / Math.max(0.5, (v[i] + v[i + 1]) / 2);
+      return { path, zones: zs, cross, plan: { v, t, step } };
     }
 
-async function laKuberRide(id, W = laWorld, pathPts = null) {
-      if (!W || !W.places || !W.places[id] || !laTrip.walkRoot) return false;
-      const dest = W.places[id], here = laHere();
-      const roadLocal = laKuberStreetPath(W, here, dest.door);
-      if (!roadLocal || roadLocal.length < 2) return false;
-      const streetPts = roadLocal.map(p => ({ x: p.x + LA_ORIGIN.x, y: 0.06, z: p.z + LA_ORIGIN.z }));
-      const ridePath = laMakePath(streetPts);
-      if (ridePath.len < 4) return false;
+// The driver, each frame: how fast it may go now (corners ahead, the stop at the end, a red light it can still
+// stop for, the car ahead, a car in the crossing or someone on it), then speed, place, steering, wheels and lamps.
+// Each of those is a speed to be down to (vEnd) a distance ahead: it drives no faster than it can brake for
+// them at its usual rate, and when one needs braking it brakes at the steady rate that stops it there.
+function laKuberLimit(d, v, dist, vEnd) {
+      const K = LA_KUBER;
+      // (already at it, still moving: as hard as it can)
+      if (dist <= 0.02 && v > vEnd + 0.5) { d.aReq = K.brakeHard; d.vCap = Math.min(d.vCap, vEnd); }
+      else {
+        if (v > vEnd) d.aReq = Math.max(d.aReq, (v * v - vEnd * vEnd) / (2 * Math.max(dist, 0.001)));
+        d.vCap = Math.min(d.vCap, Math.sqrt(vEnd * vEnd + 2 * K.brake * Math.max(dist, 0)));
+      }
+      if (vEnd === 0) d.stopS = Math.min(d.stopS, d.s + Math.max(0, dist));
+    }
+function laKuberDrive(W, d, dt) {
+      if (d.done) return;
+      d.last = performance.now();
+      dt = Math.min(dt, 0.25);   // (as LA's frame clock, js/latrip.js)
+      const K = LA_KUBER, path = d.route.path, s = d.s, v = d.v, T = W.traffic;
+      const p = laPathAt(path, s, laKuberTmpA), q = laPathAt(path, Math.min(path.len, s + 1), laKuberTmpB);
+      const hx = q.x - p.x, hz = q.z - p.z, hl = Math.hypot(hx, hz) || 1, ax = hx / hl, az = hz / hl;
+      d.aReq = 0; d.vCap = K.vMax; d.stopS = path.len;
+      const zones = d.route.zones, cross = d.route.cross;
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
+        if (s > z.s1) continue;
+        if (s >= z.s0) d.vCap = Math.min(d.vCap, K.vTurn); else laKuberLimit(d, v, z.s0 - s, K.vTurn);
+      }
+      laKuberLimit(d, v, path.len - s, 0);
+      // the next crossing
+      const front = s + K.len / 2;
+      d.light.on = false;
+      for (let i = 0; i < cross.length; i++) {
+        const c = cross[i];
+        if (c.passed) continue;
+        if (front > c.s + 0.5) { c.passed = true; continue; }
+        // the stop line: 1 unit (0.6 m) short of the zebra
+        const line = c.s - 1.0 - front, box = LA_ROAD_HALF + 0.5, zebra = LA_ROAD_HALF + 2.5;
+        const red = W.signalNsGo !== undefined && c.ns !== W.signalNsGo;
+        // the light turns red (or is red when it first sees it) with the car too close to stop: on through, as on amber
+        if (red && !c.wasRed && line < v * v / (2 * K.brakeLight)) c.committed = true;
+        if (!red) c.committed = false;
+        c.wasRed = red;
+        let hold = red && !c.committed;
+        if (!hold && T) for (const o of T.cars) if (Math.abs(o.m.position.x - c.c.x) < box && Math.abs(o.m.position.z - c.c.z) < box) { hold = true; break; }
+        if (!hold && W.crowd && W.crowd.people) for (const pp of W.crowd.people) {
+          const r = pp.root.position;
+          if (Math.abs(r.x - c.c.x) < zebra && Math.abs(r.z - c.c.z) < zebra && Math.abs((r.x - p.x) * az - (r.z - p.z) * ax) < 2.6) { hold = true; break; }
+        }
+        if (hold && line > -0.5) laKuberLimit(d, v, line, 0);
+        const Lt = d.light; Lt.on = true; Lt.s = c.s; Lt.red = red; Lt.hold = hold; Lt.line = line;
+        break;
+      }
+      // the car ahead in its lane, and anyone in the road just ahead
+      if (T) for (const o of T.cars) {
+        const dx = o.m.position.x - p.x, dz = o.m.position.z - p.z, along = dx * ax + dz * az;
+        if (along > 0 && along < 45 && Math.abs(dx * az - dz * ax) < 2.2) laKuberLimit(d, v, along - K.len / 2 - o.len / 2 - 2.5, 0);
+      }
+      if (W.crowd && W.crowd.people) for (const pp of W.crowd.people) {
+        if (pp.fixed || !pp.root.visible) continue;
+        const dx = pp.root.position.x - p.x, dz = pp.root.position.z - p.z, along = dx * ax + dz * az;
+        if (along > 0 && along < K.len / 2 + 9 && Math.abs(dx * az - dz * ax) < 2.0) laKuberLimit(d, v, along - K.len / 2 - 1.5, 0);
+      }
+      let nv;
+      if (d.aReq >= K.brake * 0.95) nv = Math.max(0, v - Math.min(d.aReq, K.brakeHard) * dt);
+      else if (v < d.vCap) {
+        // (no faster than it can still brake from, at its usual rate, where it will be next)
+        nv = Math.min(d.vCap, v + K.accel * dt);
+        nv = Math.max(v, Math.min(nv, Math.sqrt(Math.max(0, d.vCap * d.vCap - 2 * K.brake * (v + nv) / 2 * dt))));
+      }
+      else nv = Math.max(d.vCap, v - K.brake * dt);
+      let ns = s + (v + nv) / 2 * dt;
+      if (ns > d.stopS) { ns = Math.max(s, d.stopS); nv = 0; }
+      if (nv < 0.02) nv = 0;
+      d.braking = nv < v - 0.05 * dt || (nv === 0 && d.vCap < 0.05);
+      d.acc = (nv - v) / Math.max(dt, 1e-3);
+      d.v = nv;
+      d.s = Math.min(path.len, ns);
+      if (d.s >= path.len - 0.05 && nv === 0) { d.s = path.len; d.done = true; }
+      laKuberPose(d);
+    }
+// Put the car on its path at s, and him in his seat if he is in it
+function laKuberPose(d) {
+      const K = LA_KUBER, path = d.route.path, car = d.car, U = car.userData.kuber, O = LA_ORIGIN;
+      const p = laPathAt(path, d.s, laKuberTmpA), q = laPathAt(path, Math.min(path.len, d.s + 1.2), laKuberTmpB), r = laPathAt(path, Math.min(path.len, d.s + 3.4), laKuberTmpC);
+      let yaw = Math.atan2(-(q.z - p.z), q.x - p.x);
+      if (Math.hypot(q.x - p.x, q.z - p.z) < 0.2) yaw = car.rotation.y;
+      car.position.set(p.x + O.x, 0.06, p.z + O.z);
+      d.pos.x = p.x; d.pos.z = p.z;
+      car.rotation.y = yaw;
+      // the front wheels point along the way ahead; the wheels turn with the road
+      const yawAhead = Math.atan2(-(r.z - q.z), r.x - q.x);
+      let dyaw = yawAhead - yaw; while (dyaw > Math.PI) dyaw -= 2 * Math.PI; while (dyaw < -Math.PI) dyaw += 2 * Math.PI;
+      const steer = Math.max(-0.6, Math.min(0.6, Math.atan(2 * K.axle * dyaw / 2.2)));
+      for (const sp of U.steer) sp.rotation.y = steer;
+      const roll = (d.s - (d.lastS === undefined ? d.s : d.lastS)) / K.wheelR;
+      for (const w of U.wheels) w.rotation.z -= roll;
+      d.lastS = d.s;
+      U.brakeMat.emissiveIntensity = d.braking ? 1.2 : 0.3;
+      if (d.rider) {
+        const c = Math.cos(yaw), sn = Math.sin(yaw), lx = K.seat.x, lz = K.seat.z;
+        indoorTrip.pos.x = car.position.x + c * lx + sn * lz;
+        indoorTrip.pos.z = car.position.z - sn * lx + c * lz;
+        indoorTrip.pos.y = car.position.y + K.seat.top - (KELO_LEG_Y - KELO_THIGH_R);
+        indoorTrip.rotY = yaw + Math.PI / 2;
+      }
+    }
+// Drive a route to its end: frame by frame (W.ticks); with no frames for half a second (a hidden tab), ten
+// times a second from a timer instead
+function laKuberGo(W, d, route) {
+      d.route = route; d.s = 0; d.v = 0; d.done = false; d.lastS = undefined;
+      d.light = d.light || { on: false, s: 0, red: false, hold: false, line: 0 };
+      W.kuberDrives = W.kuberDrives || [];
+      if (!W.kuberDrives.includes(d)) W.kuberDrives.push(d);
+      laKuberPose(d);
+      return new Promise((res, rej) => {
+        d.last = performance.now();
+        const timer = setInterval(() => {
+          if (laTrip.abort) { clearInterval(timer); rej(new Error('aborted')); return; }
+          if (!d.done && performance.now() - d.last > 500) laKuberDrive(W, d, 0.1);
+          if (d.done) { clearInterval(timer); res(); }
+        }, 100);
+      });
+    }
+// The way a car stands at a spot: its frame (ahead, right), for placing things beside it
+function laKuberAt(car, lx, lz, y) {
+      const c = Math.cos(car.rotation.y), sn = Math.sin(car.rotation.y);
+      return { x: car.position.x + c * lx + sn * lz - LA_ORIGIN.x, z: car.position.z - sn * lx + c * lz - LA_ORIGIN.z, y };
+    }
+async function laKuberDoor(car, open) {
+      const dr = car.userData.kuber.door, a0 = dr.rotation.y, a1 = open ? LA_KUBER.door.open : 0;
+      await laTween(700, k => { dr.rotation.y = a0 + (a1 - a0) * (k * k * (3 - 2 * k)); });
+    }
+// Walk along the sidewalks (the walking network) from where he is to a spot beside the street, then to it
+async function laKuberWalkTo(W, spot) {
+      const here = laHere(), a = laNavNearest(W, here.x, here.z), b = laNavNearest(W, spot.x, spot.z);
+      const way = a && b ? laNavPath(W, a, b) : null;
+      const pts = (way || []).map(n => ({ x: n.x, z: n.z, y: n.y }));
+      if (pts.length && Math.hypot(pts[0].x - here.x, pts[0].z - here.z) < 0.3) pts.shift();
+      pts.push({ x: spot.x, z: spot.z, y: spot.y !== undefined ? spot.y : LA_CURB });
+      await laWalkLocal(pts);
+    }
+
+async function laKuberRide(id, W = laWorld) {
+      if (!W || !W.places || !W.places[id] || !laTrip.walkRoot || !W.streets) return false;
+      const K = LA_KUBER, dest = W.places[id], here = laHere();
+      const P0 = laKuberStreetSpot(W, here), E0 = laKuberStreetSpot(W, dest.door);
+      if (!P0 || !E0) return false;
+      // The kerb on his side of the street if it can get there; if not (a dead end), the far side, and he walks
+      // over the crossing. It comes from a street's end at least LA_KUBER.reach away along the streets, and
+      // drives off to one after the drop-off, where it goes (out of sight)
+      const flip = q => ({ ...q, side: -q.side, dx: -q.dx, dz: -q.dz });
+      let P = null, E = null, poly = null, inPoly = null, outPoly = null;
+      for (const [p, e] of [[P0, E0], [P0, flip(E0)], [flip(P0), E0], [flip(P0), flip(E0)]]) {
+        const r = laKuberRoute(W, p, e), a = r && laKuberFar(W, p, true), b = a && laKuberFar(W, e, false);
+        if (b) { P = p; E = e; poly = r; inPoly = a; outPoly = b; break; }
+      }
+      if (!poly) return false;
+      const approach = laKuberLane(W, inPoly, false, true), ride = laKuberLane(W, poly, true, true), away = laKuberLane(W, outPoly, true, false);
       const car = laKuberCar();
       laTrip.walkRoot.add(car);
-      const routePts = streetPts.map(p => new THREE.Vector3(p.x, 0.16, p.z));
-      const routeLine = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(routePts),
-        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 })
-      );
-      laTrip.walkRoot.add(routeLine);
-      const placeAt = (pt) => { car.position.set(pt.x, 0.06, pt.z); car.rotation.set(0, pt.yaw, 0); car.updateMatrixWorld(true); };
-      const seatKeloInCar = (pt) => {
-        indoorTrip.pos.x = pt.x - Math.cos(pt.yaw) * 0.2;
-        indoorTrip.pos.y = 0.22;
-        indoorTrip.pos.z = pt.z + Math.sin(pt.yaw) * 0.2;
-        indoorTrip.rotY = pt.yaw + Math.PI / 2;
-      };
+      const d = { car, len: K.len, rider: false, pos: { x: 0, z: 0 } };
+      if (W.traffic) { W.traffic.others = W.traffic.others || []; W.traffic.others.push(d); }
+      // the spots on the sidewalk beside its rear door, just behind where the door swings
+      const sideOff = LA_ROAD_HALF + 0.8, behind = K.seat.x - 1.0;
+      const wait = { x: P.x + P.dx * behind + (-P.dz) * sideOff * 1, z: P.z + P.dz * behind + P.dx * sideOff };
       try {
         state.moodTitle = `Calling a Kuber to ${dest.name}`;
-        indoorTrip.pose = () => keloAction('greet');
         state.speechBubble = `Calling a free Kuber to ${dest.name}!`;
-        if (typeof laCaption === 'function') laCaption(`Kuber: Free ride ($0.00) to ${dest.name} — driver arriving!`, 2000);
-        // Car pulls up from 22 units behind the pickup spot in the street lane
-        const p0 = laPathAt(ridePath, 0), p1 = laPathAt(ridePath, Math.min(ridePath.len, 6));
-        const dx = p1.x - p0.x, dz = p1.z - p0.z, dl = Math.hypot(dx, dz) || 1;
-        const approach = laMakePath([
-          { x: p0.x - (dx / dl) * 22, y: 0.06, z: p0.z - (dz / dl) * 22 },
-          { x: p0.x, y: 0.06, z: p0.z }
-        ]);
-        await tripRide(1500 * LA_TIME_SCALE, (e) => placeAt(laPathAt(approach, approach.len * e)));
+        if (typeof laCaption === 'function') laCaption(`Kuber: free ride ($0.00) to ${dest.name}, the car is on its way`, 2400);
+        // he walks to the kerb while it drives in
+        await Promise.all([laKuberGo(W, d, approach), laKuberWalkTo(W, wait)]);
+        indoorTrip.pose = () => keloAction('greet');
+        await laWait(600);
         indoorTrip.pose = null;
-        if (laTrip.abort) return false;
-        // Kelo walks to the kerb-side door and gets in (no seat-hopping: he steps to the seat)
-        const pickup = laPathAt(ridePath, 0);
-        const kerb0 = laKuberKerb(pickup);
-        await laWalk([{ x: kerb0.x, z: kerb0.z, y: 0.06 }]);
-        await laKuberStep(kerb0, pickup, seatKeloInCar);
-        laTrip.kuber = car;
+        // in: the door opens, he steps down off the kerb into the rear seat, the door shuts
+        await laKuberDoor(car, true);
+        const step = laKuberAt(car, K.seat.x, K.w / 2 + 0.55, 0.06), seat = laKuberAt(car, K.seat.x, K.seat.z, 0);
+        await laWalkLocal([step], 1.0);
+        const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z, y0 = indoorTrip.pos.y, sy = 0.06 + K.seat.top - (KELO_LEG_Y - KELO_THIGH_R);
         indoorTrip.pose = () => keloAction('sit');
-        const ms = Math.max(2400, ridePath.len / 26 * 1000) * LA_TIME_SCALE;
-        laTrip.kuberRoute = { dest: dest.name, etaSec: Math.max(1, Math.ceil(ms / 1000)) };
-        state.moodTitle = `In a Kuber to ${dest.name} (ETA ${laTrip.kuberRoute.etaSec}s)`;
+        indoorTrip.rotY = car.rotation.y + Math.PI / 2;
+        await laTween(900, k => { const e = k * k * (3 - 2 * k); indoorTrip.pos.x = x0 + (seat.x + LA_ORIGIN.x - x0) * e; indoorTrip.pos.z = z0 + (seat.z + LA_ORIGIN.z - z0) * e; indoorTrip.pos.y = y0 + (sy - y0) * e + Math.sin(k * Math.PI) * 0.15; });
+        d.rider = true;
+        await laKuberDoor(car, false);
+        // the ride
+        laTrip.kuber = car;
+        laTrip.kuberRoute = { dest: dest.name };
+        const showEta = () => {
+          const pl = ride.plan, i = Math.min(pl.t.length - 1, Math.max(0, Math.round(d.s / pl.step))), eta = Math.max(1, Math.ceil(pl.t[i]));
+          if (laTrip.kuberRoute.eta !== eta) { laTrip.kuberRoute.eta = eta; state.moodTitle = `In a Kuber to ${dest.name} (about ${eta}s)`; }
+        };
         state.speechBubble = `Free Kuber ride to ${dest.name}!`;
-        await tripRide(ms, (e) => {
-          const pt = laPathAt(ridePath, ridePath.len * e);
-          placeAt(pt);
-          seatKeloInCar(pt);
-          const rem = Math.max(1, Math.ceil((1 - e) * ms / 1000));
-          if (laTrip.kuberRoute && laTrip.kuberRoute.etaSec !== rem) {
-            laTrip.kuberRoute.etaSec = rem;
-            state.moodTitle = `In a Kuber to ${dest.name} (ETA ${rem}s)`;
-          }
-        });
-        // Kelo gets out on the kerb side
+        const etaTimer = setInterval(showEta, 250); showEta();
+        try { await laKuberGo(W, d, ride); } finally { clearInterval(etaTimer); }
         laTrip.kuber = null;
         laTrip.kuberRoute = null;
+        // out: the door opens, he steps out on to the kerb, the door shuts, the car drives on
+        await laKuberDoor(car, true);
+        d.rider = false;
+        const step1 = laKuberAt(car, K.seat.x, K.w / 2 + 0.55, 0.06), kerb = laKuberAt(car, K.seat.x - 1.0, K.w / 2 + 2.0, LA_CURB);
+        const sx = indoorTrip.pos.x, sz = indoorTrip.pos.z, syy = indoorTrip.pos.y;
         indoorTrip.pose = null;
-        const pEnd = laPathAt(ridePath, ridePath.len);
-        const kerb1 = laKuberKerb(pEnd);
-        await laKuberStep(pEnd, kerb1, null);
+        await laTween(800, k => { const e = k * k * (3 - 2 * k); indoorTrip.pos.x = sx + (step1.x + LA_ORIGIN.x - sx) * e; indoorTrip.pos.z = sz + (step1.z + LA_ORIGIN.z - sz) * e; indoorTrip.pos.y = syy + (0.06 - syy) * e + Math.sin(k * Math.PI) * 0.15; });
+        await laWalkLocal([kerb], 1.0);
+        await laKuberDoor(car, false);
         const L = laState(); L.kubers = (L.kubers || 0) + 1;
-        state.speechBubble = `Arrived at ${dest.name} — thanks, Kuber!`;
-        // the car drives away down the street while he walks up on to the sidewalk and along it to the door
-        const depart = laMakePath([
-          { x: pEnd.x, y: 0.06, z: pEnd.z },
-          { x: pEnd.x + Math.cos(pEnd.yaw) * 22, y: 0.06, z: pEnd.z - Math.sin(pEnd.yaw) * 22 }
-        ]);
-        const kerbL = { x: kerb1.x - LA_ORIGIN.x, z: kerb1.z - LA_ORIGIN.z };
-        const from = laNavNearest(W, kerbL.x, kerbL.z), walk = from ? laNavPath(W, from, dest.node) : null;
-        const drive = tripRide(1200 * LA_TIME_SCALE, (e) => placeAt(laPathAt(depart, depart.len * e)));
-        if (walk && walk.length) await laWalkLocal(walk.map(n => ({ x: n.x, z: n.z, y: n.y })));
-        else await laWalkLocal([{ x: dest.door.x, z: dest.door.z, y: dest.door.y !== undefined ? dest.door.y : LA_CURB }]);
-        await drive;
+        state.moodTitle = `Arrived at ${dest.name}`;
+        state.speechBubble = `Arrived at ${dest.name}, thanks, Kuber!`;
+        await Promise.all([laKuberGo(W, d, away), laKuberWalkTo(W, dest.door)]);
         return true;
       } finally {
         laTrip.kuber = null;
         laTrip.kuberRoute = null;
         indoorTrip.pose = null;
-        if (routeLine.parent) routeLine.parent.remove(routeLine);
-        if (car.parent) car.parent.remove(car);
-        car.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        d.rider = false;
+        const di = W.kuberDrives ? W.kuberDrives.indexOf(d) : -1;
+        if (di >= 0) W.kuberDrives.splice(di, 1);
+        if (W.traffic && W.traffic.others) { const i = W.traffic.others.indexOf(d); if (i >= 0) W.traffic.others.splice(i, 1); }
+        laKuberDispose(car);
       }
     }
+LA_BUILDERS.push(function laKuberTicks(W) {
+      W.kuberDrives = [];
+      W.ticks.push((t, dt) => { const list = W.kuberDrives; for (let i = 0; i < list.length; i++) laKuberDrive(W, list[i], dt); });
+    });
 
 // Asked for a Kuber. While his day in LA is running he is in the middle of something (walking, riding,
 // in a shop): the ride is booked and taken as soon as that is finished, never alongside it.

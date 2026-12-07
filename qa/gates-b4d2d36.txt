@@ -1,0 +1,15 @@
+# pass 236
+# fail 0
+[build:site] _site/ is ready (44.0 MB)
+[build:web] www/ is ready (32.2 MB). Next: npx cap sync
+reload exit 0 :: page errors: none
+ui exit 0 :: page errors: none
+chat exit 0 :: page errors: none
+vehicle exit 0 :: page errors: none
+haul exit 0 :: page errors: none
+basement exit 0 :: page errors: none
+brain exit 0
+PASS no page errors after malformed replies 
+PASS no page errors 
+SUMMARY 122 / 122 passed
+page errors: none

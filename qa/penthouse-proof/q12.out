@@ -1,0 +1,103 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+start {"balance":2000,"cands":[["la-penthouse",5.23],["vehicle-mastery",1.03],["paint-series",0.69],["farm",0.69]],"open":["deep-dive"]}
+0 {"owned":false,"open":"deep-dive","goal":null,"phase":"home","mood":"Bringing the bike home","say":"Time to really learn riding the bike. I'll take it slow and get a feel for the controls.","bal":2000}
+4 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"home","mood":"Bringing the bike home","say":"Time to really learn riding the bike. I'll take it slow and get a feel for the controls.","bal":2000}
+44 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"home","mood":"Bringing the bike home","say":"That was hard, but I did it! Riding the bike is a real skill.","bal":2000}
+46 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"home","mood":"NetNode Internet Cafe","say":"Logged on at the NetNode cafe to look up \"128th Air Refueling Wing\".","bal":2000}
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+108 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"home","mood":"Post Office","say":"The post office had something for me, starting with a 3d printer.","bal":2000}
+154 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"home","mood":"Unwrapping 3D printer","say":"The post office had something for me, starting with a 3d printer.","bal":2000}
+158 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"home","mood":"Study the 3D printer","say":"I decided to study the 3D printer. Nobody planned this. I just wanted to, to leave somethi","bal":2000}
+160 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"home","mood":"Study the 3D printer","say":"I don't really know the right way to go about MIG welding steel. I'll research it at NetNo","bal":2000}
+162 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"home","mood":"Walking to the Stand-up electric scooter","say":"I don't really know the right way to go about MIG welding steel. I'll research it at NetNo","bal":2000}
+164 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"home","mood":"Researching MIG welding steel","say":"If I'm going to do MIG welding steel, I want to do it properly.","bal":2000}
+190 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"home","mood":"Heading to the Workshop","say":"If I'm going to do MIG welding steel, I want to do it properly.","bal":2000}
+230 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"home","mood":"Learned how MIG welding steel is done","say":"MIG welding feeds a wire electrode through the gun while shielding gas flows round it. The","bal":2000}
+234 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"home","mood":"Walking to the Stand-up electric scooter","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":2000}
+264 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"home","mood":"Practising riding the bike (run 1 of 2)","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":2000}
+314 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"home","mood":"Bringing the bike home","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":2000}
+374 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"to-station","mood":"Going to the station","say":"I've saved enough for the LA penthouse. I'm on my way to LA to buy it.","bal":2000}
+502 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"ticket","mood":"Buying a ticket","say":"I've saved enough for the LA penthouse. I'm on my way to LA to buy it.","bal":2000}
+524 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"ticket","mood":"Buying a ticket","say":"One ticket to LA, please.","bal":2000}
+530 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"ticket","mood":"Buying a ticket","say":"My free pass to LA. Got it!","bal":2000}
+532 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"waiting","mood":"Waiting for the train","say":"My free pass to LA. Got it!","bal":2000}
+548 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"waiting","mood":"Waiting for the train","say":"Here it comes.","bal":2000}
+552 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"waiting","mood":"Waiting for the train","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":2000}
+594 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"boarding","mood":"Waiting for the train","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":2000}
+624 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"riding-out","mood":"On the train to LA","say":"Next stop, Los Angeles.","bal":2000}
+752 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"riding-out","mood":"On the train to LA","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":2000}
+956 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"tunnel-out","mood":"On the train to LA","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":2000}
+1000 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"arriving-la","mood":"On the train to LA","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":2000}
+1048 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"la","mood":"Walking to the Tower B Penthouse","say":"Los Angeles! Where first?","bal":2000}
+1168 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"la","mood":"Walking to the Tower B Penthouse","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":2000}
+1200 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"la","mood":"Going up to see the penthouse","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":2000}
+shot ph-tower
+1218 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"la","mood":"Riding the lift up Tower B","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":2000}
+shot ph-lift-up
+1232 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"la","mood":"Looking round the penthouse","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":2000}
+shot ph-looking-round
+1256 {"owned":false,"open":"la-penthouse,deep-dive","goal":"active","phase":"la","mood":"Looking round the penthouse","say":"The ocean on one side, the hills on the other.","bal":2000}
+1260 {"owned":true,"open":"la-penthouse,deep-dive","goal":"active","phase":"la","mood":"Bought the LA penthouse","say":"It's mine. I saved for this LA penthouse, and I just paid $1500 for it.","bal":500}
+shot ph-bought
+1262 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"Leaving his penthouse","say":"It's mine. I saved for this LA penthouse, and I just paid $1500 for it.","bal":500}
+1324 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"Walking to the Pier Pretzel Stand","say":"It's mine. I saved for this LA penthouse, and I just paid $1500 for it.","bal":500}
+1366 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"Walking to the Pier Pretzel Stand","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":500}
+1744 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"Walking to the Pier Pretzel Stand","say":"the Pier Pretzel Stand!","bal":500}
+1748 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"At the Pier Pretzel Stand","say":"Warm salted pretzels! One pretzel, please.","bal":500}
+1770 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"At the Pier Pretzel Stand","say":"Crispy outside, soft inside, and sea breeze!","bal":496}
+1776 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"Walking to the Pier Pretzel Stand","say":"Crispy outside, soft inside, and sea breeze!","bal":496}
+1790 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"At the Pier Pretzel Stand","say":"Warm salted pretzels! One pretzel, please.","bal":496}
+1798 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"At the Pier Pretzel Stand","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":492}
+1810 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"At the Pier Pretzel Stand","say":"Crispy outside, soft inside, and sea breeze!","bal":492}
+1816 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"Walking to Star Lane Souvenirs","say":"Crispy outside, soft inside, and sea breeze!","bal":492}
+2018 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"Walking to Star Lane Souvenirs","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":492}
+2212 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"Walking to Star Lane Souvenirs","say":"Star Lane Souvenirs!","bal":492}
+2216 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In Star Lane Souvenirs","say":"Star Lane Souvenirs!","bal":492}
+2234 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In Star Lane Souvenirs","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":492}
+2244 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In Star Lane Souvenirs","say":"Thank you! LA snow globe — it's coming home with me.","bal":478}
+2280 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In Star Lane Souvenirs","say":"Mini clapperboard. $18.00 CAD… I can afford that.","bal":478}
+2288 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In Star Lane Souvenirs","say":"Thank you! Mini clapperboard — it's coming home with me.","bal":460}
+2306 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"Calling a Kuber to the Pier Pretzel Stand","say":"Calling a free Kuber to the Pier Pretzel Stand!","bal":460}
+2336 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 26s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2366 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 25s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2380 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 24s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2388 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 23s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2394 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 22s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2400 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 21s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2404 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 20s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2410 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 19s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2414 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 18s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2418 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 17s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2422 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 16s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2426 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 15s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2428 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 14s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2432 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 13s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2436 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 12s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2440 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 11s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2444 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 10s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2448 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 9s)","say":"Free Kuber ride to the Pier Pretzel Stand!","bal":460}
+2452 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 8s)","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":460}
+2456 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 7s)","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":460}
+2458 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 6s)","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":460}
+2462 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 5s)","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":460}
+2468 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 4s)","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":460}
+2472 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 3s)","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":460}
+2476 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 2s)","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":460}
+2484 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 1s)","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":460}
+2506 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"In a Kuber to the Pier Pretzel Stand (ETA 1s)","say":"Arrived at the Pier Pretzel Stand — thanks, Kuber!","bal":460}
+2608 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"At the Pier Pretzel Stand","say":"Warm salted pretzels! One pretzel, please.","bal":460}
+2630 {"owned":true,"open":"deep-dive","goal":"done","phase":"la","mood":"At the Pier Pretzel Stand","say":"Crispy outside, soft inside, and sea breeze!","bal":456}
+2634 {"owned":true,"open":"deep-dive","goal":"done","phase":"leaving-la","mood":"Walking to LA Station","say":"What a day. Time to catch the train home.","bal":456}
+2670 {"owned":true,"open":"deep-dive","goal":"done","phase":"leaving-la","mood":"Walking to LA Station","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":456}
+3028 {"owned":true,"open":"deep-dive","goal":"done","phase":"leaving-la","mood":"Going home","say":"Time to go home.","bal":456}
+3048 {"owned":true,"open":"deep-dive","goal":"done","phase":"leaving-la","mood":"Going home","say":"One ticket to the Valley, please.","bal":456}
+3052 {"owned":true,"open":"deep-dive","goal":"done","phase":"leaving-la","mood":"Going home","say":"My free pass to the Valley. Got it!","bal":456}
+3100 {"owned":true,"open":"deep-dive","goal":"done","phase":"riding-back","mood":"Going home","say":"My free pass to the Valley. Got it!","bal":456}
+3114 {"owned":true,"open":"deep-dive","goal":"done","phase":"riding-back","mood":"Going home","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":456}
+3144 {"owned":true,"open":"deep-dive","goal":"done","phase":"tunnel-back","mood":"Going home","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":456}
+3146 {"owned":true,"open":"deep-dive","goal":"done","phase":"arriving","mood":"Going home","say":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leath","bal":456}
+3626 {"owned":true,"open":"deep-dive","goal":"done","phase":"home","mood":"Back home","say":"Home again.","bal":456}
+lift {"n":276,"rides":[{"s":17.7,"m":35.8},{"s":17.4,"m":-35.8}],"maxV":2.71,"maxA":1.41,"doorStates":["1.08/1.08","0.941/1.08","0.375/1.08","0.36/1.08","0.894/1.08","0.597/0.597","0.36/0.36","0.65/0.65"],"movedWithCabOpen":0}
+ledger [{"at":1796663789017,"amount":-4,"source":"la-food","note":"Salted pretzel (pier stand)"},{"at":1796663424592,"amount":-18,"source":"la-shop","note":"Mini clapperboard (Star Lane Souvenirs)"},{"at":1796663374848,"amount":-14,"source":"la-shop","note":"LA snow globe (Star Lane Souvenirs)"},{"at":1796662862326,"amount":-4,"source":"la-food","note":"Salted pretzel (pier stand)"},{"at":1796662812723,"amount":-4,"source":"la-food","note":"Salted pretzel (pier stand)"},{"at":1796662252164,"amount":-1500,"source":"la","note":"LA penthouse"}]
+diary ["🛍️ Bought something | Dear Diary, at Star Lane Souvenirs in LA I bought Mini clapperboard for $18.00 CAD with money I earned myself. It's in my bag for the train home.","🛍️ Bought something | Dear Diary, at Star Lane Souvenirs in LA I bought LA snow globe for $14.00 CAD with money I earned myself. It's in my bag for the train home.","🏙️ Bought the LA penthouse | Dear Diary, I took the train to LA, went in through the lobby of Tower B and rode the lift to the top. I looked round the LA penthouse, out at the ocean, and bought it there for $1500, money I saved myself.","🏙️ Finished Buy my LA penthouse | Dear Diary, Crossed off my long goal \"Buy my LA penthouse\"."]
+page errors: none

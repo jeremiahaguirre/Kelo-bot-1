@@ -449,3 +449,30 @@ describe('M10: art he makes is carried to the Museum, not put there from afar', 
     assert.equal(state.pendingBuilds.length, 0);
   });
 });
+
+describe('M12: the chip spray makes no new material or mesh frame by frame', () => {
+  it('one material per colour per machine, particles reused, materials freed when the job is cleared', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js']);
+    runInCtx(ctx, `
+      // just enough of three.js for the spray: points, a mesh, a group
+      class V3 { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; } set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+        copy(v) { return this.set(v.x, v.y, v.z); } add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; }
+        addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; } }
+      THREE.Vector3 = V3;
+      THREE.Mesh = class { constructor(g, m) { this.geometry = g; this.material = m; this.userData = {}; this.position = new V3(); this.scale = { setScalar() {} }; this.rotation = { x: 0 }; } };
+      THREE.Group = class { constructor() { this.children = []; this.userData = {}; } add(o) { this.children.push(o); } remove(o) { this.children = this.children.filter(c => c !== o); } };
+      var __made = 0;
+      THREE.MeshStandardMaterial = function (o) { __made++; this.opts = o; this.dispose = () => { this.__disposed = true; }; };
+      var MM_GEO = { box: {} };
+`);
+    // just the spray functions from js/cnc.js (the rest of the file builds machine models)
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'cnc.js'), 'utf8');
+    runInCtx(ctx, src.slice(src.indexOf('// Scratch points for the spray callers'), src.indexOf('// A hold-down clamp')));
+    runInCtx(ctx, `var __m = new THREE.Group(); __m.userData = {}; var __t = 0; const __pn = performance.now; performance.now = () => (__t += 16);
+      for (let f = 0; f < 300; f++) wsSpray(__m, new THREE.Vector3(0, 1, 0), { color: 0xd1d5db, metal: true, rate: 2, speed: 0.8, up: 0.8, size: 0.01, floor: 0, life: 0.6, max: 30 });`);
+    assert.equal(runInCtx(ctx, '__made'), 1);
+    assert.ok(runInCtx(ctx, '__m.userData.spray.length') <= 30);
+    runInCtx(ctx, 'var __mats = [...__m.userData.sprayMats.values()]; wsClearSpray(__m);');
+    assert.equal(runInCtx(ctx, '__mats.every(m => m.__disposed)'), true);
+  });
+});

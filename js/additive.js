@@ -40,6 +40,10 @@ function wsGlowSet(mesh, k) {
     }
 
 // The default powder-bed process: the recoater sweeps a fresh layer, the beam scans, the bed drops
+// Scratch vectors for powderBedFrame (it runs every frame of a print)
+const PB_TOP = new THREE.Vector3();
+const PB_DIR = new THREE.Vector3();
+const PB_UP = new THREE.Vector3(0, 1, 0);
 function powderBedFrame(u, k, t, opts = {}) {
       const layers = opts.layers || 24;
       const f = k * layers, layer = Math.floor(f), lk = f - layer;
@@ -64,12 +68,12 @@ function powderBedFrame(u, k, t, opts = {}) {
       if (u.beam) {
         u.beam.visible = Boolean(u.dot && u.dot.visible);
         if (u.beam.visible) {
-          const top = new THREE.Vector3(0, 0.22, 0);
+          const top = PB_TOP.set(0, 0.22, 0);
           const bot = u.dot.position;
           const len = top.distanceTo(bot);
           u.beam.scale.set(1, len, 1);
           u.beam.position.copy(top).add(bot).multiplyScalar(0.5);
-          u.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(bot).normalize());
+          u.beam.quaternion.setFromUnitVectors(PB_UP, PB_DIR.copy(top).sub(bot).normalize());
           wsGlowSet(u.beam, 0.7 + Math.random() * 0.3);
         }
       }

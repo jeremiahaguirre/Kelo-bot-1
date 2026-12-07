@@ -15,6 +15,9 @@
 
 // --- Chips, dust and coolant ------------------------------------------------------------------------
 // A small pool of particles per machine while it cuts (they fly, fall and fade)
+// Scratch points for the spray callers (wsSpray copies the point it is given, so these are reused every frame)
+const WS_SPRAY_A = new THREE.Vector3();
+const WS_SPRAY_B = new THREE.Vector3();
 function wsSpray(model, from, opts) {
       const u = model.userData;
       if (!u.spray) u.spray = [];
@@ -26,33 +29,53 @@ function wsSpray(model, from, opts) {
       u.sprayDue = Math.min(20, (u.sprayDue || 0) + (opts.rate || 2) * 60 * dt);
       const n = Math.floor(u.sprayDue);
       u.sprayDue -= n;
+      // One material per colour per machine (callers pass a fresh opts object every frame), and particles
+      // are reused from a pool: nothing is made or thrown away frame by frame
+      let mat = opts.mat;
+      if (!mat) {
+        if (!u.sprayMats) u.sprayMats = new Map();
+        const mk = `${opts.color}|${opts.metal ? 1 : 0}`;
+        mat = u.sprayMats.get(mk);
+        if (!mat) { mat = new THREE.MeshStandardMaterial({ color: opts.color, roughness: 0.4, metalness: opts.metal ? 0.8 : 0, transparent: true, opacity: 0.9, depthWrite: false }); u.sprayMats.set(mk, mat); }
+      }
+      if (!u.sprayFree) u.sprayFree = [];
       for (let i = 0; i < n && u.spray.length < (opts.max || 40); i++) {
-        const mat = opts.mat || (opts.mat = new THREE.MeshStandardMaterial({ color: opts.color, roughness: 0.4, metalness: opts.metal ? 0.8 : 0, transparent: true, opacity: 0.9, depthWrite: false }));
-        const p = new THREE.Mesh(MM_GEO.box, mat);
+        const p = u.sprayFree.pop() || new THREE.Mesh(MM_GEO.box, mat);
+        p.material = mat;
         p.userData.sharedGeometry = true;
         p.scale.setScalar(opts.size || 0.015);
         p.position.copy(from);
         const a = Math.random() * Math.PI * 2, sp = (opts.speed || 1) * (0.5 + Math.random());
-        p.userData.v = new THREE.Vector3(Math.cos(a) * sp, (opts.up || 0.6) * Math.random() * sp, Math.sin(a) * sp);
+        if (!p.userData.v) p.userData.v = new THREE.Vector3();
+        p.userData.v.set(Math.cos(a) * sp, (opts.up || 0.6) * Math.random() * sp, Math.sin(a) * sp);
         p.userData.life = 0;
+        p.userData.maxLife = opts.life || 0.9;
+        p.userData.gravity = opts.gravity === undefined ? 4 : opts.gravity;
+        p.userData.floor = opts.floor || 0;
         model.add(p);
         u.spray.push(p);
       }
-      u.spray = u.spray.filter(p => {
+      let keep = 0;
+      for (let i = 0; i < u.spray.length; i++) {
+        const p = u.spray[i];
         p.userData.life += dt;
-        p.userData.v.y -= (opts.gravity === undefined ? 4 : opts.gravity) * dt;
+        p.userData.v.y -= p.userData.gravity * dt;
         p.position.addScaledVector(p.userData.v, dt);
-        if (p.position.y < (opts.floor || 0)) { p.position.y = opts.floor || 0; p.userData.v.set(0, 0, 0); }
+        if (p.position.y < p.userData.floor) { p.position.y = p.userData.floor; p.userData.v.set(0, 0, 0); }
         p.rotation.x += 12 * dt;
-        if (p.userData.life > (opts.life || 0.9)) { model.remove(p); return false; }
-        return true;
-      });
+        if (p.userData.life > p.userData.maxLife) { model.remove(p); u.sprayFree.push(p); continue; }
+        u.spray[keep++] = p;
+      }
+      u.spray.length = keep;
     }
 
 function wsClearSpray(model) {
       const u = model.userData;
       (u.spray || []).forEach(p => model.remove(p));
       u.spray = [];
+      u.sprayFree = [];
+      // (the cached materials go with the job; MM_GEO.box is shared and stays)
+      if (u.sprayMats) { u.sprayMats.forEach(m => m.dispose()); u.sprayMats.clear(); }
     }
 
 // A hold-down clamp: a stepped block outside the sheet, a slotted strap across onto the sheet edge,
@@ -172,7 +195,7 @@ function routerPlan(def, job) {
               const g = grooves[grooves.length - 1];
               if (g && b.down) g.scale.x = Math.max(0.001, g.userData.full * uu);
               grooves.slice(0, -1).forEach(gg => { gg.scale.x = gg.userData.full; });
-              if (b.down) wsSpray(m, new THREE.Vector3(u.gantry.position.x + 0.2, u.bedTop + 0.06, u.carriage.position.z), { color: mdf ? 0xa47f55 : 0xe8cfa0, rate: 2, speed: 0.5, up: 1.2, size: 0.012, gravity: 2.5, floor: u.bedTop + 0.04, life: 0.7 });
+              if (b.down) wsSpray(m, WS_SPRAY_A.set(u.gantry.position.x + 0.2, u.bedTop + 0.06, u.carriage.position.z), { color: mdf ? 0xa47f55 : 0xe8cfa0, rate: 2, speed: 0.5, up: 1.2, size: 0.012, gravity: 2.5, floor: u.bedTop + 0.04, life: 0.7 });
             });
             routerHead(u, 0, 0, 0);
             wsClearSpray(m);
@@ -275,11 +298,11 @@ async function haasCycle(ctx, u, title, ms, name) {
         u.tool.rotation.y = t * 50;
         stock.scale.y = 1 - k * 0.35;
         stock.position.y = 0.12 - 0.12 * k * 0.175;
-        const tip = new THREE.Vector3(u.head.position.x, u.head.position.y - 0.27, u.head.position.z);
+        const tip = WS_SPRAY_A.set(u.head.position.x, u.head.position.y - 0.27, u.head.position.z);
         wsSpray(m, tip, { color: /steel/i.test(name) ? 0x6b7280 : 0xd1d5db, metal: true, rate: 2, speed: 0.8, up: 0.8, size: 0.01, floor: u.plate.y - 0.15, life: 0.6, max: 30 });
         u.coolant = u.coolant || { color: 0x60a5fa };
         if (!u.coolMat) u.coolMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.65, depthWrite: false });
-        wsSpray(m, tip.clone().add(new THREE.Vector3(0, 0.12, 0.04)), { mat: u.coolMat, rate: 3, speed: 0.4, up: 0.1, size: 0.02, gravity: 6, floor: u.plate.y - 0.15, life: 0.45, max: 70 });
+        wsSpray(m, WS_SPRAY_B.set(0, 0.12, 0.04).add(tip), { mat: u.coolMat, rate: 3, speed: 0.4, up: 0.1, size: 0.02, gravity: 6, floor: u.plate.y - 0.15, life: 0.45, max: 70 });
       });
       wsClearSpray(m);
       if (u.streams) u.streams.visible = false;
@@ -378,10 +401,10 @@ registerWorkshopMachine({
             u.ram.position.y = -0.2 - 0.15;
             u.cutter.rotation.y = t * 25;
             work.children[0].scale.y = 1 - k * 0.25;
-            const tip = new THREE.Vector3(u.slide.position.x, 0.98, u.gantry.position.z + 0.5);
+            const tip = WS_SPRAY_A.set(u.slide.position.x, 0.98, u.gantry.position.z + 0.5);
             wsSpray(m, tip, { color: 0xc9a227, metal: true, rate: 3, speed: 1.2, up: 1, size: 0.035, floor: 0.6, life: 0.8, max: 40 });
             if (!u.coolMat) u.coolMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.6, depthWrite: false });
-            wsSpray(m, tip.clone().add(new THREE.Vector3(0, 0.4, 0)), { mat: u.coolMat, rate: 3, speed: 0.6, up: 0.1, size: 0.04, gravity: 6, floor: 0.65, life: 0.4, max: 80 });
+            wsSpray(m, WS_SPRAY_B.set(0, 0.4, 0).add(tip), { mat: u.coolMat, rate: 3, speed: 0.6, up: 0.1, size: 0.04, gravity: 6, floor: 0.65, life: 0.4, max: 80 });
           });
           wsClearSpray(m);
           mmSetTower(u.tower, 'idle');

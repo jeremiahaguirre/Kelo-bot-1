@@ -1,0 +1,211 @@
+[23.0s] TOAST 🌙 Kelo-1 formed a core memory
+[23.0s] MOOD Walking to the Stand-up electric scooter | SAY Time to really learn riding the bike. I'll take it slow and get a feel for the controls.
+[28.7s] TOAST 🎯 Kelo-1 set himself a goal: Become an expert on 128th air refueling wing
+[34.4s] ACTION Learn fdm clicked
+[37.3s] TOAST 📘 Kelo-1 will learn Prusa FDM printer when free
+[47.7s] ACTION Learn weldstudio clicked
+[50.2s] TOAST 📘 Kelo-1 will learn Welding Studio when free
+[52.6s] TOAST ✨ Kelo-1 discovered that things are buried on the island
+[60.6s] ACTION send tool A sturdy shovel clicked
+[63.9s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[63.9s] MOOD Practising riding the bike (run 1 of 2) | SAY Time to really learn riding the bike. I'll take it slow and get a feel for the controls.
+[150.2s] TOAST ✨ Daily wish done: Earn $50 together today (+20 Bond)
+[153.4s] MOOD Bringing the bike home | SAY Time to really learn riding the bike. I'll take it slow and get a feel for the controls.
+[251.5s] TOAST 🎓 Kelo-1 got better at riding the bike: level 1
+[254.9s] ACTION bell; mail= ["A 3D printer","A sturdy shovel"]
+[258.1s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[258.1s] MOOD Researching the Prusa FDM printer | SAY Before I run the Prusa FDM printer I want to know how it's really done, and what it needs.
+[317.9s] TOAST 📘 Kelo-1 researched the Prusa FDM printer
+[317.9s] MOOD Researching MIG welding steel | SAY If I'm going to do MIG welding steel, I want to do it properly.
+[320.1s] TOAST 🧵 Kelo-1 asked for a spool of pla filament
+[320.1s] TOAST 🏭 Kelo-1 asked for what the Prusa FDM printer needs
+[322.5s] ACTION send material A spool of PLA filament clicked
+[325.0s] TOAST ✨ Kelo-1 formed a core memory
+[325.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[325.0s] TOAST 📘 Kelo-1 researched MIG welding steel
+[325.0s] MOOD Learned how MIG welding steel is done | SAY MIG welding feeds a wire electrode through the gun while shielding gas flows round it. The arc melts the wire into the joint. Steel takes a 75/25 argon-CO2 mix and ER70S-
+[325.7s] ACTION bell; mail= ["A 3D printer","A sturdy shovel","A spool of PLA filament"]
+[326.4s] ACTION Run weldstudio (to ask for gear) clicked ["A welding hood with an auto-darkening lens","A pair of leather welding gloves","A 75/25 argon-CO2 shielding gas cylinder","A spool of ER70S-6 MIG wire (0.030 inch)","A bundle of mild steel stock (square tube, angle, flat bar and plate)"]
+[328.7s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[328.7s] TOAST 🧰 Kelo-1 asked for what he needs for MIG welding steel
+[328.7s] TOAST ⚙️ Kelo-1 will run Welding Studio when free
+[328.7s] MOOD Walking to the Stand-up electric scooter | SAY For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leather welding gloves, 75/25 argon-co2 shielding gas cylinder, spool of er70s-6 mig 
+[330.9s] ACTION send material A bundle of mild steel stock (square tube, angle, flat bar and plate) clicked
+[333.0s] ACTION send material A spool of ER70S-6 MIG wire (0.030 inch) clicked
+[335.5s] ACTION send material A 75/25 argon-CO2 shielding gas cylinder clicked
+[337.7s] ACTION send tool A pair of leather welding gloves clicked
+[340.3s] ACTION send tool A welding hood with an auto-darkening lens clicked
+[342.6s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[342.6s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[342.6s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[342.6s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[342.6s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[342.6s] TOAST 🛠 Kelo-1 formed a core memory
+[369.9s] MOOD Parking the Stand-up electric scooter at its bay | SAY For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leather welding gloves, 75/25 argon-co2 shielding gas cylinder, spool of er70s-6 mig 
+[413.9s] TOAST 🧰 Kelo-1 asked for what he needs for MIG welding steel
+[414.8s] ACTION bell; mail= ["A 3D printer","A sturdy shovel","A spool of PLA filament","A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens"]
+[417.4s] ACTION send material A bundle of mild steel stock (square tube, angle, flat bar and plate) clicked
+[420.2s] ACTION send material A spool of ER70S-6 MIG wire (0.030 inch) clicked
+[422.8s] ACTION send material A 75/25 argon-CO2 shielding gas cylinder clicked
+[425.2s] ACTION send tool A pair of leather welding gloves clicked
+[427.8s] ACTION send tool A welding hood with an auto-darkening lens clicked
+[430.2s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[430.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[430.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[430.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[430.2s] TOAST 🛠 Kelo-1 formed a core memory
+[430.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[430.2s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[430.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[430.2s] MOOD Post Office | SAY I went down for the mail. 12 things waiting, a 3d printer first.
+[477.2s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[477.2s] MOOD Unwrapping 3D printer | SAY I went down for the mail. 12 things waiting, a 3d printer first.
+[479.4s] TOAST 🎵 Kelo-1 decided: Write a poem about the 3D printer
+[479.4s] TOAST 📐 Kelo-1 decided: Write a poem about the sturdy shovel
+[479.4s] TOAST 🎵 Kelo-1 decided: Show off the spool of PLA filament
+[479.4s] MOOD Show off the spool of PLA filament | SAY I decided to show off the spool of PLA filament. Nobody planned this. I just wanted to, because it made him curious.
+[480.3s] ACTION bell; mail= ["A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens"]
+[483.1s] ACTION send companion A friendly goat clicked
+[484.7s] ACTION Run fdm (with __wsHold=Printing for one screenshot) clicked
+[486.9s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[486.9s] TOAST 🛠 Kelo-1 formed a core memory
+[486.9s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[486.9s] TOAST ⚙️ Kelo-1 will run Prusa FDM printer when free
+[486.9s] TOAST 🚶 Kelo-1 headed over to NetNode Cyber Cafe!
+[486.9s] MOOD NetNode Internet Cafe | SAY Logged on at the NetNode cafe to look up "1st Space Launch Squadron".
+[513.9s] MOOD Heading to the Workshop | SAY Logged on at the NetNode cafe to look up "1st Space Launch Squadron".
+[540.2s] STATUS {"mail":["A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A friendly goat"],"unstored":["A sturdy shovel","A spool of PLA filament"],"reqs":[],"fdm":[true,true,[]],"weld":[true,["A welding hood with an auto-darkening lens","A pair of leather welding gloves","A 75/25 argon-CO2 shielding gas cylinder","A spool of ER70S-6 MIG wire (0.030 inch)","A bundle of mild steel stock (square tube, angle, flat bar and plate)"]],"busy":[true,false,false,true,false]}
+[592.3s] ACTION bell; mail= ["A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A friendly goat"]
+[594.4s] ACTION Run fdm (with __wsHold=Printing for one screenshot) clicked
+[596.7s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[596.7s] TOAST ⚙️ Kelo-1 will run Prusa FDM printer when free
+[596.7s] MOOD Putting away 2 things | SAY Taking my new things to the Storehouse.
+[626.1s] MOOD Checking in sturdy shovel for storage (BAY A-02) | SAY Logging sturdy shovel into the AS/RS terminal...
+[626.8s] ACTION Run weldstudio (to ask for gear) clicked ["A welding hood with an auto-darkening lens","A pair of leather welding gloves","A 75/25 argon-CO2 shielding gas cylinder","A spool of ER70S-6 MIG wire (0.030 inch)","A bundle of mild steel stock (square tube, angle, flat bar and plate)"]
+[629.4s] TOAST ⚙️ Kelo-1 will run Welding Studio when free
+[629.4s] MOOD Placing sturdy shovel on intake conveyor -> BAY A-02 | SAY Logging sturdy shovel into the AS/RS terminal...
+[633.9s] MOOD Scanning & routing sturdy shovel on conveyor (BAY A-02) | SAY Logging sturdy shovel into the AS/RS terminal...
+[636.2s] MOOD Stored sturdy shovel in BAY A-02 | SAY Logging sturdy shovel into the AS/RS terminal...
+[638.7s] MOOD Placing spool of PLA filament on intake conveyor -> BAY A-03 | SAY Logging sturdy shovel into the AS/RS terminal...
+[641.3s] MOOD Scanning & routing spool of PLA filament on conveyor (BAY A-03) | SAY Logging sturdy shovel into the AS/RS terminal...
+[646.1s] MOOD Stored spool of PLA filament in BAY A-03 | SAY Logging sturdy shovel into the AS/RS terminal...
+[651.6s] MOOD Looking up how to use a shovel | SAY Before I touch the sturdy shovel, I want to know how it's meant to work.
+[691.9s] TOAST 📘 Kelo-1 learned how to use a shovel
+[691.9s] MOOD Learned how to use a shovel | SAY So: Step on the blade to push it in, lever the handle back, then lift and throw the dirt.
+[692.8s] ACTION bell; mail= ["A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A friendly goat"]
+[694.5s] ACTION Run fdm (with __wsHold=Printing for one screenshot) clicked
+[696.8s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[696.8s] TOAST ⚙️ Kelo-1 will run Prusa FDM printer when free
+[696.8s] MOOD Post Office | SAY Off to the post office: a bundle of mild steel stock (square tub and 10 more waiting for me.
+[721.4s] STATUS {"mail":["A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A friendly goat"],"unstored":[],"reqs":[],"fdm":[true,true,[]],"weld":[true,["A welding hood with an auto-darkening lens","A pair of leather welding gloves","A 75/25 argon-CO2 shielding gas cylinder","A spool of ER70S-6 MIG wire (0.030 inch)","A bundle of mild steel stock (square tube, angle, flat bar and plate)"]],"busy":[false,false,true,false,false]}
+[738.6s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[738.6s] TOAST 🪨 Kelo-1 decided: Play with the bundle of mild steel stock (square tube, angle, flat bar and
+[738.6s] TOAST 🧬 New concept: Spool Ridge Paradox
+[738.6s] TOAST 🎨 Kelo-1 decided: Find the perfect spot for the spool of ER70S-6 MIG wire (0.030 inch)
+[738.6s] TOAST 🪐 New concept: Shielding Treasure Loop
+[738.6s] TOAST 🎨 Kelo-1 decided: Study the 75/25 argon-CO2 shielding gas cylinder
+[738.6s] MOOD Study the 75/25 argon-CO2 shielding gas cylinder | SAY I decided to study the 75/25 argon-CO2 shielding gas cylinder. Nobody planned this. I just wanted to, to see what happens.
+[741.1s] ACTION send food A bowl of ramen clicked
+[743.5s] ACTION send material 100 m of copper wire clicked
+[746.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[746.0s] TOAST 📘 Kelo-1 formed a core memory
+[746.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[746.0s] MOOD Walking to the Stand-up electric scooter | SAY Off to the Workshop to use the Prusa FDM printer.
+[783.4s] MOOD Heading to the Workshop | SAY Off to the Workshop to use the Prusa FDM printer.
+[860.0s] MOOD Slicing the model and levelling the bed | SAY Slice, level, heat up. PLA at 215, the bed at 60.
+[862.2s] MOOD Printing a PETG bracket | SAY Slice, level, heat up. PLA at 215, the bed at 60.
+[874.1s] shot midprint-Printing_a_PETG_bracket
+[875.1s] released hold
+[885.6s] MOOD Flexing it off the steel sheet | SAY Slice, level, heat up. PLA at 215, the bed at 60.
+[894.5s] TOAST 🖨️ Kelo-1 made FDM-printed PETG bracket
+[894.5s] TOAST 🎓 Kelo-1 got better at FDM printing: level 1
+[894.5s] MOOD Printed a PETG bracket | SAY Slice, level, heat up. PLA at 215, the bed at 60.
+[895.4s] ACTION bell; mail= ["A pair of leather welding gloves","A welding hood with an auto-darkening lens","A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A friendly goat","A bowl of ramen","100 m of copper wire"]
+[897.5s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[897.5s] MOOD Walking to the Stand-up electric scooter | SAY I heard the post office bell! I'll pick up the mail after I finish "Walking to the Stand-up electric scooter".
+[902.1s] MOOD Parking the Stand-up electric scooter at its bay | SAY I heard the post office bell! I'll pick up the mail after I finish "Walking to the Stand-up electric scooter".
+[930.0s] ACTION Run weldstudio (to ask for gear) clicked ["A welding hood with an auto-darkening lens","A pair of leather welding gloves"]
+[932.1s] TOAST ⚙️ Kelo-1 will run Welding Studio when free
+[992.5s] ACTION bell; mail= ["A pair of leather welding gloves","A welding hood with an auto-darkening lens","A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A friendly goat","A bowl of ramen","100 m of copper wire"]
+[994.6s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[994.6s] MOOD Post Office | SAY Off to the post office: a pair of leather welding gloves and 9 more waiting for me.
+[1040.7s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[1040.7s] TOAST 🎨 Kelo-1 decided: Try out the pair of leather welding gloves
+[1040.7s] TOAST 🪐 New concept: Auto-darkening Reflection Practice
+[1040.7s] TOAST 📐 Kelo-1 decided: Not Using the welding hood with an auto-darkening lens for That
+[1040.7s] TOAST 🌱 Kelo-1 decided: Study the bundle of mild steel stock (square tube, angle, flat bar and
+[1040.7s] MOOD Welding a  | SAY Off to my Welding Studio: a , cut, fitted and welded from steel stock.
+[1042.9s] TOAST 📮 Kelo-1 formed a core memory
+[1087.7s] MOOD Getting the 75/25 argon-CO2 shielding gas cylinder for the welder | SAY First, the 75/25 argon-CO2 shielding gas cylinder. It belongs at the welder, not on a shelf.
+[1097.6s] MOOD Chaining the gas cylinder onto the welder cart | SAY 75/25 argon-CO2 shielding gas cylinder. Cylinders always stand chained up so they can't fall over.
+[1102.1s] MOOD Fitting the regulator | SAY The regulator screws onto the cylinder valve. Hand-tight, then a snug turn with the wrench.
+[1108.8s] MOOD Connecting the gas hose | SAY Gas hose from the regulator to the welder: this end on the regulator barb...
+[1113.3s] MOOD Getting the spool of ER70S-6 MIG wire (0.030 inch) for the welder | SAY First, the spool of ER70S-6 MIG wire (0.030 inch). It belongs at the welder, not on a shelf.
+[1115.4s] MOOD Loading the wire spool | SAY Open the side, put the spool of ER70S-6 MIG wire (0.030 inch) on the spindle...
+[1127.3s] MOOD Plugging in the MIG gun lead | SAY The MIG gun lead plugs into the socket on the front and screws tight, so the current, wire and gas all get through.
+[1149.7s] MOOD Connecting the work clamp | SAY The work clamp cable goes in the other socket. Twist to lock.
+[1155.2s] ACTION bell; mail= ["A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A friendly goat","A bowl of ramen","100 m of copper wire"]
+[1157.4s] MOOD Wading into the lake | SAY And the clamp goes on the steel table, on bare metal, so the circuit is complete.
+[1168.1s] MOOD Putting away 5 things | SAY Taking my new things to the Storehouse.
+[1170.4s] MOOD Setting the regulator | SAY Now the flow: I turn the knob until the ball sits at 25 CFH. Enough gas to shield the weld, not so much it pulls air in.
+[1174.7s] MOOD Retrieving the FDM-printed PETG bracket from the Storehouse | SAY All put away: A bundle of mild steel stock (square tube, angle, flat bar and plate), An FDM-printed PETG bracket, A pair of leather welding gloves and 2 more. The shelves
+[1177.1s] MOOD Setting the welder | SAY Voltage and wire speed set for 1/8-inch steel, from the chart inside the door.
+[1179.2s] MOOD Retrieving the welding hood with an auto-darkening lens from the Storehouse | SAY First, the welding hood with an auto-darkening lens. It belongs at the welder, not on a shelf.
+[1219.4s] MOOD Retrieving An FDM-printed PETG bracket from BAY A-05... | SAY Looking up An FDM-printed PETG bracket on the terminal — BAY A-05...
+[1223.9s] MOOD An FDM-printed PETG bracket arriving on conveyor belt (BAY A-05) | SAY Looking up An FDM-printed PETG bracket on the terminal — BAY A-05...
+[1226.3s] MOOD An FDM-printed PETG bracket arrived at pickup! | SAY An FDM-printed PETG bracket arrived on the conveyor!
+[1233.4s] TOAST 🫙 Kelo-1 used up: FDM-printed PETG bracket
+[1233.4s] TOAST 🔧 Kelo-1 decided: Show off the FDM-printed PETG bracket
+[1233.4s] MOOD Show off the FDM-printed PETG bracket | SAY Heading to the welding table to make "Squadron Model No. 2".
+[1235.5s] MOOD Ordering A welding hood with an auto-darkening lens on AS/RS (BAY A-07) | SAY Looking up A welding hood with an auto-darkening lens on the terminal — BAY A-07...
+[1237.6s] MOOD Retrieving A welding hood with an auto-darkening lens from BAY A-07... | SAY Looking up A welding hood with an auto-darkening lens on the terminal — BAY A-07...
+[1240.1s] MOOD A welding hood with an auto-darkening lens arriving on conveyor belt (BAY A-07) | SAY Looking up A welding hood with an auto-darkening lens on the terminal — BAY A-07...
+[1242.5s] MOOD A welding hood with an auto-darkening lens arrived at pickup! | SAY A welding hood with an auto-darkening lens arrived on the conveyor!
+[1296.1s] MOOD Retrieving the pair of leather welding gloves from the Storehouse | SAY First, the pair of leather welding gloves. It belongs at the welder, not on a shelf.
+[1341.6s] MOOD Taking "Squadron Model No. 2" into the Museum | SAY First, the pair of leather welding gloves. It belongs at the welder, not on a shelf.
+[1343.8s] MOOD Ordering A pair of leather welding gloves on AS/RS (BAY A-06) | SAY Looking up A pair of leather welding gloves on the terminal — BAY A-06...
+[1346.0s] MOOD Retrieving A pair of leather welding gloves from BAY A-06... | SAY Looking up A pair of leather welding gloves on the terminal — BAY A-06...
+[1350.5s] MOOD A pair of leather welding gloves arrived at pickup! | SAY A pair of leather welding gloves arrived on the conveyor!
+[1401.7s] MOOD Gloves on | SAY Leather gloves on. Spatter is hot.
+[1404.0s] TOAST 🏗️ Kelo-1 welded and placed "Squadron Model No. 2"
+[1404.0s] MOOD Placed Squadron Model No. 2 | SAY There. "Squadron Model No. 2" is standing at his Museum now.
+[1404.7s] ACTION bell; mail= ["A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A friendly goat","A bowl of ramen","100 m of copper wire"]
+[1407.0s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[1407.0s] MOOD Post Office | SAY The post office had 7 things for me, starting with a spool of er70s-6 mig wire (0.030 inch).
+[1412.6s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[1412.6s] TOAST 🌱 New concept: Spool Titanium Geometry
+[1412.6s] TOAST 🎨 Kelo-1 decided: Invent a game with the spool of ER70S-6 MIG wire (0.030 inch)
+[1412.6s] TOAST 🧩 New concept: Shielding Squadron Practice
+[1412.6s] TOAST 🎨 Kelo-1 decided: Share the 75/25 argon-CO2 shielding gas cylinder
+[1412.6s] TOAST 📐 Kelo-1 decided: Invent a game with the pair of leather welding gloves
+[1412.6s] MOOD Invent a game with the pair of leather welding gloves | SAY I decided to invent a game with the pair of leather welding gloves. Nobody planned this. I just wanted to, because it made him curious.
+[1415.2s] ACTION send material 100 m of copper wire clicked
+[1417.4s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[1417.4s] TOAST 🎨 Kelo-1 formed a core memory
+[1417.4s] MOOD Picking up the MIG gun | SAY Two plates butted together. Gun in hand...
+[1422.6s] MOOD Tack welding the joint | SAY Hood down. Tack, tack, tack: it holds the plates while I run the bead.
+[1440.5s] STATUS {"mail":["A welding hood with an auto-darkening lens","A friendly goat","A bowl of ramen","100 m of copper wire","100 m of copper wire"],"unstored":[],"reqs":["Why Did I Want to Study the bundle of mild steel stock (square tube, angle, flat","Why Did I Want to Try out the pair of leather welding gloves?"],"fdm":[true,true,["An FDM-printed PETG bracket"]],"weld":[true,[]],"busy":[false,false,false,false,true]}
+[1463.4s] MOOD MIG welding the joint | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[1471.2s] MOOD Looking over the weld | SAY Hood up. Look at that: an even bead, glowing orange and cooling to grey.
+[1510.7s] MOOD Welding: Abstract study of 75/25 argon-CO2 shielding gas cylinder | SAY Welding "Abstract study of 75/25 argon-CO2 shielding gas cylinder" together, piece by piece.
+[1520.4s] MOOD Closing the cylinder valve | SAY Done for now: cylinder valve closed so no gas leaks away. The hoses stay connected for next time.
+[1522.7s] MOOD Setting the welder | SAY Voltage and wire speed set for 1/8-inch steel, from the chart inside the door.
+[1567.0s] MOOD Hanging up my hood | SAY Hood back on its hook on the cart, gloves on top of the welder.
+[1569.3s] TOAST 🎓 Kelo-1 got better at welding: level 1
+[1569.3s] TOAST 🔥 Kelo-1 made 
+[1569.3s] MOOD Tack welding the joint | SAY Hood down. Tack, tack, tack: it holds the plates while I run the bead.
+[1570.0s] ACTION bell; mail= ["A welding hood with an auto-darkening lens","A friendly goat","A bowl of ramen","100 m of copper wire","100 m of copper wire"]
+[1572.7s] TOAST 🎓 Milestone: Polymath (3 Skills) (+25 Bond)
+[1572.7s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[1575.2s] MOOD Putting away undefined | SAY Taking undefined to the Storehouse.
+[1620.6s] STATUS {"mail":["A welding hood with an auto-darkening lens","A friendly goat","A bowl of ramen","100 m of copper wire","100 m of copper wire"],"unstored":[null],"reqs":["Why Did I Want to Study the bundle of mild steel stock (square tube, angle, flat","Why Did I Want to Try out the pair of leather welding gloves?"],"fdm":[true,true,[null,"An FDM-printed PETG bracket"]],"weld":[true,[]],"busy":[false,true,false,false,false]}
+[1665.1s] MOOD Carrying Abstract study of 75/25 argon-CO2 shielding gas cylinder | SAY Done! Now carrying "Abstract study of 75/25 argon-CO2 shielding gas cylinder" to his Museum.
+[1710.0s] MOOD Taking "Abstract study of 75/25 argon-CO2 shielding gas cylinder" into the Museu | SAY Done! Now carrying "Abstract study of 75/25 argon-CO2 shielding gas cylinder" to his Museum.
+[1712.0s] MOOD Checking in item for storage (BAY A-05) | SAY Logging item into the AS/RS terminal...
+[1716.7s] MOOD Placing item on intake conveyor -> BAY A-05 | SAY Logging item into the AS/RS terminal...
+[1721.7s] MOOD Scanning & routing item on conveyor (BAY A-05) | SAY Logging item into the AS/RS terminal...
+[1724.2s] MOOD Stored item in BAY A-05 | SAY Logging item into the AS/RS terminal...
+[1727.2s] ACTION bell; mail= ["A welding hood with an auto-darkening lens","A friendly goat","A bowl of ramen","100 m of copper wire","100 m of copper wire"]
+[1729.5s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[1729.5s] MOOD Post Office | SAY Off to the post office: a welding hood with an auto-darkening le and 4 more waiting for me.
+[1750.6s] END pageerrors ["TypeError: Cannot read properties of undefined (reading 'toLowerCase')\n    at http://kelo.test/js/storehouse.js:150:57\n    at Array.forEach (<anonymous>)\n    at syncStoreCopies (http://kelo.test/js/storehouse.js:150:25)\n    at storedItems (http://kelo.test/js/storehouse.js:183:22)\n    at renderStorehouseShelves3D (http://kelo.test/js/storehouse.js:953:7)\n    at Object.onPlaced (http://kelo.test/js"] consoleErr []

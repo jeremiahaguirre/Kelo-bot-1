@@ -279,3 +279,40 @@ Nothing tests any of these:
 - **Hidden tabs:** any job in a hidden tab.
 
 Waiting for the go before fixing anything. Fixes would go on fix/std-workshop.
+
+## Addendum: welding run (drive3), fresh game, about 29 min
+What I did, all as Jeremiah: Learn for the 3D printer and for the Welding Studio, the Welding Studio's Run button (which asked for the weld gear), Send on each request card, and the Post Office bell.
+
+For the one mid-print screenshot I used the game's own debug pause, `window.__wsHold = 'Printing'`, and released it straight after. That was for looking only; it does not count as proof.
+
+The forced `weldAndPlace` call I had planned was never needed: Kelo's own brain started a sculpture weld ("Squadron Model No. 2").
+
+Files are in qa/workshop-audit/drive3/: log.txt, and 01-midprint-Printing_a_PETG_bracket.png (DSF 2, Kelo at the printers in the 3D-printing bay; dark interior, the bottom panel still covers part of the view).
+
+### New or upgraded findings
+- **H7 (new, high). The Welding Studio's Run button makes an item named `undefined`, then a page error.**
+  - Where: machines.js:908 passes `{ make: 'steel bracket' }` with no `product`. makerWeldRun (shopmaker.js:737, 738, 742, 754) uses `job.product` everywhere.
+  - What happened, LIVE:
+    - Mood "Welding a", and the speech "Off to my Welding Studio: a , cut, fitted and welded from steel stock."
+    - The toast "🔥 Kelo-1 made " and "Putting away undefined" / "Taking undefined to the Storehouse".
+    - Then the page error `TypeError: Cannot read properties of undefined (reading 'toLowerCase')` at storehouse.js:150 (syncStoreCopies ← storedItems ← renderStorehouseShelves3D). This was the only page error in all runs.
+  - The concrete-plant Run button (`{ make: 'concrete paver' }` → makerCastRun, shopmaker.js:784) has the same shape. That one is from reading only.
+  - Fix: build `product` from `make` before running. Add a test.
+- **M9 is now LIVE (two weld jobs at once).**
+  - The Run-button weld started at 1040 s.
+  - The brain's sculpture weld started at 1233 s ("Heading to the welding table to make Squadron Model No. 2") while the first weld was still being set up.
+  - Their captions interleaved, and "Wading into the lake" and "Putting away 5 things" also ran in the middle of the weld set-up (1157–1174 s).
+- **H5 is now LIVE (placed without being welded).**
+  - The toast "🏗️ Kelo-1 welded and placed 'Squadron Model No. 2'" came at 1404 s.
+  - The first tack or MIG weld step of the whole session came later, at 1422 s and 1463 s.
+  - At 1341 s, "Taking 'Squadron Model No. 2' into the Museum" ran while he was still fetching his gloves.
+  - So the sculpture was declared welded and placed before any weld bead existed. With two jobs interleaved I can't say whether the cause is H5 (the ignored trip result) or the race in M9. Either way it was seen.
+- **H4 (deadlock) was NOT reproduced.**
+  - In this run the hood and gloves were fetched from the Storehouse (AS/RS bays A-07 and A-06) during the weld, and nothing locked up.
+  - I didn't record whether those fetches ran inside a Workshop trip, so this neither confirms nor clears H4. It stays a finding from reading plus the reviewer's node model.
+- **M1 is LIVE again (repeated asks).**
+  - The same five weld items were asked for at 326 s and again at 414 s, while the first set was already at the Post Office.
+  - The mailbox ended up holding two of each.
+- **Other observations, not counted as findings:**
+  - A second brain sculpture ("Abstract study…") was welded and then carried into the Museum properly (1510–1710 s).
+  - "Kelo-1 used up: FDM-printed PETG bracket" at 1233 s, after a "Show off" decision. Not investigated.

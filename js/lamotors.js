@@ -21,9 +21,10 @@ function laMotorsFrame(W) {
 // (the bottom of the side windows) 0.92 m.
 const LA_CAR_SPECS = {
   sedan: { L: 7.68, W: 2.9, cl: 0.24, fl: 0.4, belt: 1.47, bonnet: 1.4, boot: 1.48, roof: 2.32, bonnetX: 1.9, bootX: -2.7, R: 0.552, ax: 2.3 },
-  // a minivan (Toyota Sienna: 5.18 m long, 2.0 m wide, 1.78 m high, 3.06 m wheelbase, 0.72 m wheels, a 0.31 m
-  // floor); the Kuber. Its second-row seat is 0.65 m up, with 0.14 m above a seated Kelo-1's antenna.
-  minivan: { L: 8.28, W: 3.19, cl: 0.24, fl: 0.5, belt: 1.62, bonnet: 1.58, boot: 1.62, roof: 2.84, bonnetX: 2.5, bootX: -3.85, R: 0.576, ax: 2.45 },
+  // a passenger van (Ford Transit, medium roof: 5.98 m long, 2.07 m wide, 2.53 m high, 3.75 m wheelbase,
+  // 0.75 m wheels, the floor 0.63 m up, 1.83 m inside): the Kuber, so Kelo-1 sits on a seat of his own chair
+  // height (0.43 m) with his feet on the floor and room above his antenna
+  van: { L: 9.57, W: 3.31, cl: 0.28, fl: 1.0, belt: 2.0, bonnet: 1.75, boot: 2.0, roof: 4.05, bonnetX: 2.9, bootX: -4.45, R: 0.6, ax: 3.0 },
   pickup: { L: 9.44, W: 3.25, cl: 0.38, fl: 0.6, belt: 1.85, bonnet: 1.85, boot: 1.6, roof: 3.14, bonnetX: 2.3, bootX: -0.9, R: 0.64, ax: 2.94 }
 };
 // The lower body round the wheels: nose, tail, bonnet and boot tops, sides (skins, so a car with an interior

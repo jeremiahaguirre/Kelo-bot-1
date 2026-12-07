@@ -159,8 +159,10 @@ function laDriveInBox(list, d, c, box) {
 function laDriveKeloOnFoot() {
       return typeof indoorTrip !== 'undefined' && Boolean(indoorTrip.pos) && typeof laTrip !== 'undefined' && Boolean(laTrip.inLA) && !laTrip.kuber;
     }
-// Someone in the road just ahead
-function laDrivePerson(d, x, z, p, ax, az) {
+// Someone in the road just ahead (not up on the sidewalk, LA_CURB high: waiting at the kerb by a car is not in
+// its way)
+function laDrivePerson(d, x, z, p, ax, az, y = 0) {
+      if (y > LA_CURB - 0.04) return;
       const dx = x - p.x, dz = z - p.z, along = dx * ax + dz * az;
       if (along > 0 && along < d.len / 2 + 9 && Math.abs(dx * az - dz * ax) < 2.0) laDriveLimit(d, d.v, along - d.len / 2 - 1.5, 0, 'person');
     }
@@ -222,9 +224,9 @@ function laDrive(W, d, dt) {
       }
       if (W.crowd && W.crowd.people) for (const pp of W.crowd.people) {
         if (pp.fixed || !pp.root.visible) continue;
-        laDrivePerson(d, pp.root.position.x, pp.root.position.z, p, ax, az);
+        laDrivePerson(d, pp.root.position.x, pp.root.position.z, p, ax, az, pp.root.position.y);
       }
-      if (laDriveKeloOnFoot()) laDrivePerson(d, indoorTrip.pos.x - LA_ORIGIN.x, indoorTrip.pos.z - LA_ORIGIN.z, p, ax, az);
+      if (laDriveKeloOnFoot()) laDrivePerson(d, indoorTrip.pos.x - LA_ORIGIN.x, indoorTrip.pos.z - LA_ORIGIN.z, p, ax, az, indoorTrip.pos.y);
       let nv;
       if (d.aReq >= K.brake * 0.95) nv = Math.max(0, v - Math.min(d.aReq, K.brakeHard) * dt);
       else if (v < d.vCap) {

@@ -513,13 +513,14 @@ describe('js/desktopupdate.js: update popup', () => {
     assert.equal(runInCtx(ctx, "desktopUpdatePopupSeen('game:24')"), true);
   });
 
-  it('holds the popup while Kelo is on the LA trip or a save is queued, then shows it', () => {
+  it('holds the popup while Kelo is on the LA trip or someone is typing, then shows it; a queued save does not hold it', () => {
     const ctx = fresh();
     runInCtx(ctx, `
       globalThis.__shown = []; desktopUpdateOpenPopup = p => __shown.push(p.key);
       globalThis.__away = true; globalThis.laIsAway = () => __away;
       globalThis.__ticks = []; globalThis.perfEvery = (ms, fn) => { __ticks.push(fn); return 77; };
       globalThis.__cleared = []; globalThis.clearInterval = id => __cleared.push(id);
+      globalThis.brainSaveTimer = 5; globalThis.archiveSaveTimer = 9;
     `);
     runInCtx(ctx, `desktopUpdateOffer(${JSON.stringify(GAME)})`);
     assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(__shown)')), []);
@@ -528,16 +529,31 @@ describe('js/desktopupdate.js: update popup', () => {
     // a second status while held does not start a second timer
     runInCtx(ctx, `desktopUpdateOffer(${JSON.stringify(GAME)})`);
     assert.equal(runInCtx(ctx, '__ticks.length'), 1);
-    // home again, but a brain save is queued
-    runInCtx(ctx, 'globalThis.__away = false; globalThis.brainSaveTimer = 5;');
+    // home again, but typing in the chat box
+    runInCtx(ctx, "globalThis.__away = false; document.activeElement = { tagName: 'INPUT', getAttribute: () => 'text' };");
     assert.equal(runInCtx(ctx, '__ticks[0]()'), false);
     assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(__shown)')), []);
-    runInCtx(ctx, 'globalThis.brainSaveTimer = 0; globalThis.archiveSaveTimer = 9;');
-    assert.equal(runInCtx(ctx, 'desktopUpdateSafeNow()'), false);
-    runInCtx(ctx, 'globalThis.archiveSaveTimer = null;');
+    // done typing (focus back on the page); the queued saves are still pending and do not hold it
+    runInCtx(ctx, 'document.activeElement = document.body;');
     assert.equal(runInCtx(ctx, '__ticks[0]()'), true);
     assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(__shown)')), ['game:b7c2e1a90f00']);
     assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(__cleared)')), [77]);
     assert.equal(runInCtx(ctx, 'desktopUpd.holdTimer'), 0);
+  });
+
+  it('counts text boxes as typing, but not buttons, checkboxes, sliders or read-only fields', () => {
+    const ctx = fresh();
+    const typing = el => runInCtx(ctx, `document.activeElement = ${el}; desktopUpdateTyping()`);
+    assert.equal(typing("{ tagName: 'INPUT', getAttribute: () => null }"), true);
+    assert.equal(typing("{ tagName: 'INPUT', getAttribute: () => 'search' }"), true);
+    assert.equal(typing("{ tagName: 'TEXTAREA' }"), true);
+    assert.equal(typing("{ tagName: 'DIV', isContentEditable: true }"), true);
+    assert.equal(typing("{ tagName: 'INPUT', getAttribute: () => 'checkbox' }"), false);
+    assert.equal(typing("{ tagName: 'INPUT', getAttribute: () => 'range' }"), false);
+    assert.equal(typing("{ tagName: 'INPUT', readOnly: true, getAttribute: () => 'text' }"), false);
+    assert.equal(typing("{ tagName: 'TEXTAREA', disabled: true }"), false);
+    assert.equal(typing("{ tagName: 'BUTTON' }"), false);
+    assert.equal(typing('document.body'), false);
+    assert.equal(typing('null'), false);
   });
 });

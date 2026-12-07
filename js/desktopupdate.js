@@ -4,7 +4,7 @@
 // once a game update (from the website) or an app update (from GitHub Releases) is downloaded. When
 // one is ready a popup says so, with Restart now and Later (Settings keeps its Restart button); the
 // portable app, which can't update itself, gets a popup with the download page instead.
-const desktopUpd = { info: null, pending: null, holdTimer: 0, back: null, busy: false };
+const desktopUpd = { info: null, pending: null, holdTimer: 0, back: null };
 const DESKTOP_UPDATE_SEEN_KEY = 'kelo1_update_popup_seen';
 function desktopUpdateText(info) {
       if (!info) return { line: '', status: '' };
@@ -76,14 +76,23 @@ function desktopUpdatePopupMarkSeen(key) {
         localStorage.setItem(DESKTOP_UPDATE_SEEN_KEY, JSON.stringify(seen.slice(-20)));
       } catch (e) {}
     }
+// Someone is typing (chat, a name, a search): a popup now would take the keys meant for the text box
+function desktopUpdateTyping() {
+      const el = typeof document !== 'undefined' && document.activeElement;
+      if (!el || el === document.body) return false;
+      if (el.isContentEditable) return true;
+      const tag = (el.tagName || '').toLowerCase();
+      if (tag === 'textarea') return !el.disabled && !el.readOnly;
+      if (tag !== 'input' || el.disabled || el.readOnly) return false;
+      return ['', 'text', 'search', 'email', 'url', 'tel', 'password', 'number'].includes((el.getAttribute('type') || '').toLowerCase());
+    }
 // A safe moment for it: not while Kelo is away on the LA trip (the ride, the tunnel and his time in LA:
-// laIsAway, js/latrip.js), and not while a save is queued (his brain, within 3 s: savePersistentBrainState
-// in js/agent.js; the memory archive, within 30 s: js/memory.js). A save itself runs in one go, so the
-// popup never lands in the middle of one; waiting for the queued ones means "Restart now" never races them.
+// laIsAway, js/latrip.js), and not while someone is typing. Saves need no wait: a save runs in one go, so
+// the popup never lands in the middle of one, and "Restart now" has the app save the page first
+// (desktop/main.js flushPage -> onFlush: savePersistentBrainStateNow + flushMemoryArchive) on both paths.
 function desktopUpdateSafeNow() {
       if (typeof laIsAway === 'function' && laIsAway()) return false;
-      if (typeof brainSaveTimer !== 'undefined' && brainSaveTimer) return false;
-      if (typeof archiveSaveTimer !== 'undefined' && archiveSaveTimer) return false;
+      if (desktopUpdateTyping()) return false;
       return true;
     }
 // A new ready update: show its popup now if it is a safe moment, else hold it and look again every second
@@ -116,7 +125,9 @@ function desktopUpdateOpenPopup(p) {
       primary.dataset.action = p.action;
       if (m.classList.contains('hidden')) desktopUpd.back = document.activeElement;
       m.classList.remove('hidden'); m.classList.add('flex');
-      primary.focus({ preventScroll: true });
+      // Focus on Later: an Enter meant for something else never restarts the game
+      const later = $('btnDesktopUpdateLater');
+      (later || primary).focus({ preventScroll: true });
     }
 function desktopUpdateClosePopup() {
       const m = document.getElementById('desktopUpdateModal');

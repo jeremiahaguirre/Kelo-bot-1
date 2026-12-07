@@ -547,7 +547,11 @@
           const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
           const inLA = typeof laTrip !== 'undefined' && Boolean(laTrip.inLA);
           const shadow = keloSideGameState();
-          const note = api.runAutonomousNextGenStep(ng, shadow, season, inLA);
+          // (what exists: the farm's planted orchard, the hives beside it, the producing quarry's adit)
+          const O = state.farm && state.farm.mixed && state.farm.mixed.orchard;
+          const orchard = Boolean(O && O.planted && ((O.planted.apple || 0) + (O.planted.cherry || 0)) > 0);
+          const cavern = Boolean(state.quarry && state.quarry.stage >= 5);
+          const note = api.runAutonomousNextGenStep(ng, shadow, season, inLA, { orchard, hives: orchard, cavern });
           keloSideGameSettle(shadow, note);
           persist();
           if (!state.speechBubble) state.speechBubble = note;

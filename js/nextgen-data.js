@@ -196,7 +196,10 @@
     return `solid ${clean}\n${body}\nendsolid ${clean}\n`;
   }
 
-  function runAutonomousNextGenStep(ng, st, season, inLA) {
+  // `has` says what really exists in his world: the farm's planted orchard (and the hives that stand by
+  // it) and the quarry's adit (only once the quarry is producing). Without them he can't pick fruit,
+  // take honey or explore the cavern, so those steps (and their earnings) are left out.
+  function runAutonomousNextGenStep(ng, st, season, inLA, has = {}) {
     if (!ng.secondPet && st && (st.wallet || 0) >= 200) {
       ng.secondPet = 'Coastal Barn Owl';
       ng.lastAutoNote = 'Befriended a Coastal Barn Owl perched by the house!';
@@ -213,13 +216,13 @@
           () => { const r = cookKitchenRecipe(ng, st); return `Cooked ${r.name} at the kitchenette (+${r.energy} Energy)!`; },
           () => { const c = discoverConstellation(ng); return c ? `Stargazed at the observatory and mapped ${c}!` : 'Watched the night sky from the hilltop dome.'; },
           () => { const r = sweepMetalDetector(ng, st); return `Swept the shoreline and found ${r.name} (+$${r.value})!`; },
-          () => { const j = harvestHoney(ng, st); return `Harvested Okanagan wildflower honey jar #${j} (+$22)!`; },
-          () => { const y = tendOrchard(ng, st); return `Picked fresh Okanagan orchard fruit #${y} (+$26)!`; },
-          () => { const c = exploreQuarryCavern(ng, st); return `Explored the quarry cavern & mined minerals (+$${c.bonus})!`; },
+          has.hives ? () => { const j = harvestHoney(ng, st); return `Harvested Okanagan wildflower honey jar #${j} (+$22)!`; } : null,
+          has.orchard ? () => { const y = tendOrchard(ng, st); return `Picked fresh Okanagan orchard fruit #${y} (+$26)!`; } : null,
+          has.cavern ? () => { const c = exploreQuarryCavern(ng, st); return `Explored the quarry cavern & mined minerals (+$${c.bonus})!`; } : null,
           () => { const k = paddleKayak(ng); return `Paddled the kayak out to islet #${k}!`; },
           () => { ng.droneFlights += 1; return `Flew the RC drone around Kelowna Valley (flight #${ng.droneFlights})!`; },
           () => 'Played an acoustic guitar jam on the cedar porch!'
-        ];
+        ].filter(Boolean);
     const pick = actions[Math.floor(Math.random() * actions.length)];
     const note = pick();
     ng.lastAutoNote = note;

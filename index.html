@@ -853,8 +853,22 @@
             <span class="ui-disclosure-right"><span id="skinsMeta" class="ui-section-meta" title="Skins he has">1/6</span></span>
           </summary>
           <div class="ui-disclosure-body">
-            <ul id="skinsGrid" class="skins-grid" aria-labelledby="skinsTitle"></ul>
-            <p id="skinsNote" class="ui-note"></p>
+            <div id="skinsToolbar" class="space-y-2 mb-2.5">
+              <div class="flex gap-1.5">
+                <input id="skinsSearchInput" type="search" placeholder="Search 26 looks..." class="ui-input flex-1 text-xs" aria-label="Search skins">
+                <button type="button" id="btnSkinRandom" class="ui-btn ui-btn-sm shrink-0" title="Equip random owned look">🎲 Random</button>
+              </div>
+              <div class="flex flex-wrap gap-1" role="group" aria-label="Filter skins by category">
+                <button type="button" data-skin-cat="all" aria-pressed="true" class="ui-chip text-[11px]">All</button>
+                <button type="button" data-skin-cat="owned" aria-pressed="false" class="ui-chip text-[11px]">Owned</button>
+                <button type="button" data-skin-cat="tech" aria-pressed="false" class="ui-chip text-[11px]">Tech</button>
+                <button type="button" data-skin-cat="nature" aria-pressed="false" class="ui-chip text-[11px]">Nature</button>
+                <button type="button" data-skin-cat="la" aria-pressed="false" class="ui-chip text-[11px]">LA</button>
+                <button type="button" data-skin-cat="cosmic" aria-pressed="false" class="ui-chip text-[11px]">Cosmic</button>
+              </div>
+            </div>
+            <ul id="skinsGrid" class="skins-grid max-h-[340px] overflow-y-auto pr-1" aria-labelledby="skinsTitle"></ul>
+            <p id="skinsNote" class="ui-note mt-2"></p>
           </div>
         </details>
 
@@ -1301,6 +1315,7 @@
   <script src="./js/nextgen-data.js"></script>
   <script src="./js/nextgen-world.js"></script>
   <script src="./js/nextgen-ui.js"></script>
+  <script src="./js/map-realism-30.js"></script>
   <script src="./js/worldsfx.js"></script>
 </body>
 </html>

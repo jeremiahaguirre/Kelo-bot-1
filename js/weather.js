@@ -289,16 +289,21 @@ function updateWeatherLook(t, dt) {
         const s = 0.5 + 0.5 * Math.min(1, wetShown * 1.4);
         puddleGroup.children.forEach(pd => { pd.scale.x = s; pd.scale.z = s; });
       }
-      // Occasional night meteor streaks across the clear valley sky
-      if (typeof scene !== 'undefined' && scene) {
+      // Occasional night meteor streaks across the clear valley sky. Real meteors burn up 80-120 km up, so
+      // they are drawn on the sky like the stars (js/realism.js: a 600-unit shell around the camera), at
+      // 550 units and scaled so a streak spans a few degrees, not at treetop height.
+      if (typeof scene !== 'undefined' && scene && typeof camera !== 'undefined' && camera) {
         const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
         if (!weatherLookMeteors && dark > 0.72 && !raining) {
           weatherLookMeteors = Array.from({ length: 3 }, (_, i) => {
-            const mat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+            const mat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
             const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.09, 4.5, 6), mat);
             m.rotation.z = Math.PI / 3;
+            m.scale.setScalar(11);
+            m.frustumCulled = false;
+            m.renderOrder = -8;
             scene.add(m);
-            return { m, mat, nextAt: t + 4 + i * 9, startAt: 0, x0: 0, y0: 0, z0: 0 };
+            return { m, mat, nextAt: t + 4 + i * 9, startAt: 0, az: 0, el: 0 };
           });
         }
         if (weatherLookMeteors) {
@@ -307,16 +312,17 @@ function updateWeatherLook(t, dt) {
             if (t >= mt.nextAt) {
               mt.startAt = t;
               mt.nextAt = t + 14 + Math.random() * 18;
-              mt.x0 = (Math.random() - 0.5) * 90;
-              mt.y0 = 42 + Math.random() * 14;
-              mt.z0 = -45 - Math.random() * 35;
+              mt.az = Math.random() * Math.PI * 2;
+              mt.el = 0.45 + Math.random() * 0.6; // about 26 to 60 degrees above the horizon
             }
             const age = t - mt.startAt;
             const active = mt.startAt > 0 && age >= 0 && age < 1.1;
             mt.m.visible = active;
             if (active) {
               const k = age / 1.1;
-              mt.m.position.set(mt.x0 + k * 28, mt.y0 - k * 14, mt.z0 + k * 8);
+              const az = mt.az + k * 0.05, el = mt.el - k * 0.06, R = 550, ce = Math.cos(el);
+              const cp = camera.position;
+              mt.m.position.set(cp.x + Math.cos(az) * ce * R, cp.y + Math.sin(el) * R, cp.z + Math.sin(az) * ce * R);
               mt.mat.opacity = Math.sin(k * Math.PI) * 0.9;
             }
           });
@@ -651,6 +657,15 @@ async function testTheIce(originLabel = 'Testing the Ice') {
 async function walkOnIce(originLabel = 'Out on the Ice') {
       if (!iceKnownSafeNow() || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       state.isPracticing = true;
+      // Both hands down at his feet for the laces (setKeloReach takes a function, read every frame); only
+      // this reach is cleared afterwards, never another one
+      const skateLace = { x: 0, y: 0, z: 0 };
+      const skateReach = () => {
+        skateLace.x = state.botPos.x + Math.sin(state.botRotY || 0) * 0.2;
+        skateLace.y = (state.botAltitudeY || 0) + 0.12;
+        skateLace.z = state.botPos.z + Math.cos(state.botRotY || 0) * 0.2;
+        return skateLace;
+      };
       try {
         const skates = ownedItemNames().find(n => /skate/i.test(n)) || null;
         if (skates) {
@@ -664,10 +679,10 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
           renderAllUI();
           await waitForArrival(60000);
           state.microPose = 'crouch_inspect';
-          if (typeof setKeloReach === 'function') setKeloReach({ x: state.botPos.x, y: (state.botAltitudeY || 0) + 0.12, z: state.botPos.z + 0.2 }, 'both');
+          if (typeof setKeloReach === 'function') setKeloReach(skateReach, 5000);
           renderAllUI();
           await new Promise(r => setTimeout(r, 1400));
-          if (typeof setKeloReach === 'function') setKeloReach(null);
+          if (typeof clearKeloReach === 'function') clearKeloReach(skateReach);
           state.microPose = 'normal';
           state.isSkating = true;
           state.skateItem = skates;
@@ -702,10 +717,10 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
         if (skates) {
           state.moodTitle = 'Taking off skates';
           state.microPose = 'crouch_inspect';
-          if (typeof setKeloReach === 'function') setKeloReach({ x: state.botPos.x, y: (state.botAltitudeY || 0) + 0.12, z: state.botPos.z + 0.2 }, 'both');
+          if (typeof setKeloReach === 'function') setKeloReach(skateReach, 5000);
           renderAllUI();
           await new Promise(r => setTimeout(r, 1100));
-          if (typeof setKeloReach === 'function') setKeloReach(null);
+          if (typeof clearKeloReach === 'function') clearKeloReach(skateReach);
           state.microPose = 'normal';
           state.isSkating = false;
           state.skateItem = null;
@@ -724,7 +739,7 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
         renderAllUI();
         return true;
       } finally {
-        if (typeof setKeloReach === 'function') setKeloReach(null);
+        if (typeof clearKeloReach === 'function') clearKeloReach(skateReach);
         state.microPose = 'normal';
         state.isSkating = false;
         state.skateItem = null;
@@ -757,6 +772,19 @@ function weatherSummaryForAI() {
     }
 
 let weatherSnowmanMesh = null;
+// Take the snowman down and free its geometry and materials (when he builds a new one, and when winter
+// ends and it melts)
+function weatherClearSnowman() {
+      if (!weatherSnowmanMesh) return;
+      if (weatherSnowmanMesh.parent) weatherSnowmanMesh.parent.remove(weatherSnowmanMesh);
+      const mats = new Set();
+      weatherSnowmanMesh.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m));
+      });
+      mats.forEach(m => m.dispose());
+      weatherSnowmanMesh = null;
+    }
 async function buildSnowmanActivity(originLabel = 'Winter Fun') {
       if (currentSeason() !== 'Winter' || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       const run = async () => {
@@ -771,7 +799,7 @@ async function buildSnowmanActivity(originLabel = 'Winter Fun') {
         renderAllUI();
         await waitForArrival(45000);
         if (typeof scene !== 'undefined' && scene) {
-          if (weatherSnowmanMesh) scene.remove(weatherSnowmanMesh);
+          weatherClearSnowman();
           const sm = new THREE.Group();
           const snow = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
           const coal = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
@@ -847,6 +875,7 @@ window.addEventListener('DOMContentLoaded', () => {
     else (function loop(now) { weatherFrame(now); requestAnimationFrame(loop); })(last);
     const weatherSlow = () => {
       applyIceLook();
+      if (weatherSnowmanMesh && currentSeason() !== 'Winter') weatherClearSnowman(); // it melts with the spring
       rainWatersPlants(4000);
       rainReactionTick();
     };

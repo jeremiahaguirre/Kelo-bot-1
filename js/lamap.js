@@ -270,11 +270,15 @@ function laBuildGround(W, ext) {
       }
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       geo.computeVertexNormals();
+      const norMap = laPbrCache['rock_face_03_nor_gl'] || (typeof finishTexture === 'function' ? finishTexture('stone') : null);
+      const rghMap = laPbrCache['rock_face_03_rough'] || null;
       const gMat = new THREE.MeshStandardMaterial({
-        vertexColors: true, roughness: 0.94, metalness: 0,
+        vertexColors: true, roughness: 0.92, metalness: 0,
         normalMap: laPbrCache['rock_face_03_nor_gl'] || null,
         normalScale: new THREE.Vector2(0.45, 0.45),
-        roughnessMap: laPbrCache['rock_face_03_rough'] || null
+        bumpMap: !laPbrCache['rock_face_03_nor_gl'] ? norMap : null,
+        bumpScale: 0.04,
+        roughnessMap: rghMap
       });
       const ground = new THREE.Mesh(geo, gMat);
       ground.receiveShadow = true;
@@ -293,14 +297,21 @@ function laBuildGround(W, ext) {
       foam.position.set(shoreX + 1.1, LA_SEA_Y + 0.03, cz);
       foam.name = 'la-surf-foam';
       W.group.add(foam);
+      const foam2Mat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.25, depthWrite: false });
+      const foam2 = new THREE.Mesh(new THREE.PlaneGeometry(1.8, sz + 120).rotateX(-Math.PI / 2), foam2Mat);
+      foam2.position.set(shoreX - 2.4, LA_SEA_Y + 0.025, cz);
+      W.group.add(foam2);
       W.ticks.push((t, dt) => {
         if (M.sea && M.sea.normalMap) {
           M.sea.normalMap.offset.x = (M.sea.normalMap.offset.x + dt * 0.035) % 1;
           M.sea.normalMap.offset.y = (M.sea.normalMap.offset.y + dt * 0.022) % 1;
         }
         const wave = Math.sin(t * 1.15);
+        const wave2 = Math.sin(t * 1.15 + 1.8);
         foam.position.x = shoreX + 1.1 + wave * 0.85;
         foamMat.opacity = 0.28 + (wave * 0.5 + 0.5) * 0.26;
+        foam2.position.x = shoreX - 2.4 + wave2 * 0.65;
+        foam2Mat.opacity = 0.14 + (wave2 * 0.5 + 0.5) * 0.22;
       });
     }
 

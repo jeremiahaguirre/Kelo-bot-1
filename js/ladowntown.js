@@ -326,6 +326,13 @@ function laBuildCoreLift(g, W, T, h, yTop, glowMat, name, plantDoor = true, towe
       const lamp = new THREE.PointLight(0xfff1dc, 0, 9, 1.2);
       lamp.position.set(0, cabH - 0.4, 0.2);
       cab.add(lamp);
+      // doors (a centre-opening pair, 0.9 x 2.2 m, as in a real passenger lift): the cab's own, and the landing
+      // doors in the lobby's shaft opening. They slide apart into the walls; the cab waits at the lobby with
+      // both open, and they close before it moves and open when it stops (laLiftDoors, laSkyLiftRide)
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.3, metalness: 0.7 });
+      const leafW = doorW / 2, slide = doorW / 2;
+      const cabLeaves = [-1, 1].map(k => laBox(cab, leafW, doorH, 0.05, leafMat, k * (leafW / 2 + slide), doorH / 2, cabD / 2 + 0.03));
+      const landLeaves = [-1, 1].map(k => laBox(g, leafW, doorH, 0.05, leafMat, cx + k * (leafW / 2 + slide), LA_CURB + doorH / 2, fz + wall / 2 + 0.04));
       cab.position.set(cx, LA_CURB, cz);
       W.group.add(cab);
       // the lobby as a room: its frame at the entrance, local -z into it (north)
@@ -341,8 +348,24 @@ function laBuildCoreLift(g, W, T, h, yTop, glowMat, name, plantDoor = true, towe
         cab, x: cx, z: cz, d: cabD, w: cabW, shaft: { w: sw + wall * 2, d: sd + wall * 2, doorW, doorH }, y0: LA_CURB, y1: yTop,
         door: { x: cx, z: T.z1 + 2.0, y: LA_CURB }, lobbyIn: { x: cx, z: T.z1 - 1.5, y: LA_CURB },
         shaftFront: { x: cx, z: fz + 1.2, y: LA_CURB }, roofIn: { x: cx, z: cz + cabD / 2 + 0.4, y: yTop }, roofOut: { x: cx, z: pz + 0.9, y: yTop },
-        lobbyRoom, cabRoom, lamp, top: T, towerName
+        lobbyRoom, cabRoom, lamp, top: T, towerName,
+        doors: { cab: cabLeaves, landing: landLeaves, cx, leafW, slide, cabOpen: 1, landOpen: 1 }
       };
+    }
+// Open (1) or close (0) the lift's doors: the cab's, and with landing, the lobby's too (about 2 s, as a
+// real lift's doors take)
+async function laLiftDoors(L, open, landing) {
+      const D = L && L.doors;
+      if (!D || !D.cab || !D.cab[0]) return;
+      const c0 = D.cabOpen, l0 = D.landOpen, c1 = open ? 1 : 0, l1 = landing ? (open ? 1 : 0) : l0;
+      if (c0 === c1 && l0 === l1) return;
+      const set = (leaves, f, x0) => leaves.forEach((m, i) => { const k = i ? 1 : -1; m.position.x = x0 + k * (D.leafW / 2 + D.slide * f); });
+      await laTween(2000, t => {
+        const e = t * t * (3 - 2 * t);
+        set(D.cab, c0 + (c1 - c0) * e, 0);
+        set(D.landing, l0 + (l1 - l0) * e, D.cx);
+      });
+      D.cabOpen = c1; D.landOpen = l1;
     }
 
 // The room view for the lobby, the lift (its lamp on while he rides), or nothing
@@ -592,14 +615,32 @@ async function laPenthouseViewing(W, pay) {
       return { up, paid };
     }
 
-// Ride the cab between its stops, carrying him (he stands in the middle): about 6 m/s at full speed
+// Ride the cab between its stops, carrying him (he stands in the middle). The doors close first and open at
+// the stop (at the lobby the landing doors too). A real high-rise lift's motion: 1.0 m/s² up to 6 m/s (a
+// tower over 60 m; 2.5 m/s below), cruise, and the same down to the stop.
+const LA_LIFT_ACC = 1.0, LA_LIFT_FAST = 6, LA_LIFT_SLOW = 2.5;   // m/s², m/s
+function laLiftProfile(H) {
+      const a = LA_LIFT_ACC, v = H > 60 ? LA_LIFT_FAST : LA_LIFT_SLOW;
+      if (H >= v * v / a) return { T: H / v + v / a, a, v, H };
+      const vp = Math.sqrt(H * a);
+      return { T: 2 * vp / a, a, v: vp, H };
+    }
+function laLiftAt(P, t) {
+      const ta = P.v / P.a, T = P.T;
+      if (t <= ta) return 0.5 * P.a * t * t;
+      if (t >= T - ta) { const r = Math.max(0, T - t); return P.H - 0.5 * P.a * r * r; }
+      return 0.5 * P.a * ta * ta + P.v * (t - ta);
+    }
 async function laSkyLiftRide(L, up) {
-      const ya = up ? L.y0 : L.y1, yb = up ? L.y1 : L.y0, ms = 3000 + Math.abs(yb - ya) / LA_U / 6 * 1000;
-      await laTween(ms, k => {
-        const e = k * k * (3 - 2 * k), y = ya + (yb - ya) * e;
+      const ya = up ? L.y0 : L.y1, yb = up ? L.y1 : L.y0;
+      await laLiftDoors(L, false, !up);
+      const P = laLiftProfile(Math.abs(yb - ya) / LA_U);
+      await laTween(P.T * 1000, k => {
+        const m = laLiftAt(P, k * P.T), y = ya + Math.sign(yb - ya) * m * LA_U;
         L.cab.position.y = y;
         indoorTrip.pos.y = y;
       });
+      await laLiftDoors(L, true, !up);
     }
 
 async function laVisitSkyLounge(W) {

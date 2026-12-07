@@ -996,6 +996,29 @@ function megaNextStagePlan(id) {
       return plan;
     }
 
+// What he set down at a site (the materials, until they are built in or he takes them back)
+const megaSetDown = [];
+function megaClearSetDown() {
+      megaSetDown.splice(0).forEach(o => {
+        if (o.parent) o.parent.remove(o);
+        o.traverse(m => { if (m.geometry) m.geometry.dispose(); (Array.isArray(m.material) ? m.material : m.material ? [m.material] : []).forEach(x => { if (x.map) x.map.dispose(); x.dispose(); }); });
+      });
+    }
+// Walk there, waiting as long as he is still getting closer (a long walk is not cut off at a fixed time)
+async function megaWalkTo(spot) {
+      state.targetPos = { x: spot.x, z: spot.z };
+      let best = Infinity, gain = Date.now();
+      const t0 = Date.now();
+      while (Date.now() - t0 < 10 * 60000) {
+        await waitForArrival(4000);
+        const d = Math.hypot(spot.x - state.botPos.x, spot.z - state.botPos.z);
+        if (d <= MEGA_AT_SITE * 0.5) return true;
+        if (d < best - 0.3) { best = d; gain = Date.now(); } else if (Date.now() - gain > 30000) return false;
+        if (state.targetPos.x !== spot.x || state.targetPos.z !== spot.z) state.targetPos = { x: spot.x, z: spot.z };
+      }
+      return false;
+    }
+
 // Only the stage after the last one built may be started
 function megaStageOpen(plan) {
       const L = megaLongTerm();
@@ -1037,25 +1060,32 @@ async function buildMegaStage(p, plan, originLabel) {
       state.isPracticing = true;
       try {
         const alloc = allocateMaterials(plan);
-        const material = (alloc.find(a => a.item) || {}).item;
-        if (typeof fetchFromStorehouse === 'function' && material) await fetchFromStorehouse(material);
-        if (p.status !== 'gathering') return 'interrupted';
-        state.currentLocKey = 'custom';
-        state.customPlaceName = `the ${g.title} site`;
         const work = megaWorkSpot(g);
-        state.targetPos = { x: work.x, z: work.z };
+        const atSite = () => { const bp = state.botPos || {}; return Math.hypot((Number(bp.x) || 0) - work.x, (Number(bp.z) || 0) - work.z) <= MEGA_AT_SITE; };
         state.moodEmoji = plan.emoji;
-        state.moodTitle = `Heading out to build the ${g.title.toLowerCase()} ${g.stageName}`;
         state.speechBubble = `Stage ${g.stage} of ${g.steps}: the ${g.stageName}. Everything I asked for has arrived.`;
-        renderAllUI();
-        await waitForArrival(120000);
-        if (p.status !== 'gathering') return 'interrupted';
-        const bp = state.botPos || {};
-        if (!(Math.hypot((Number(bp.x) || 0) - work.x, (Number(bp.z) || 0) - work.z) <= MEGA_AT_SITE)) {
-          state.speechBubble = `I couldn't get to the ${g.title} site, so nothing was built today.`;
-          return 'interrupted';
+        // Each material out of the Storehouse and carried to the site in his hands, set down there (one trip each)
+        for (const a of alloc) {
+          if (!a.item) continue;
+          if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(a.item);
+          if (p.status !== 'gathering') return 'interrupted';
+          if (typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function' && typeof carriedObject !== 'undefined' && !carriedObject) setCarriedObject(buildItemModel3D(a.item, { label: false }));
+          state.currentLocKey = 'custom';
+          state.customPlaceName = `the ${g.title} site`;
+          state.moodTitle = `Carrying the ${megaAskName(a.item)} to the ${g.title.toLowerCase()} site`.slice(0, 80);
+          renderAllUI();
+          await megaWalkTo(work);
+          if (p.status !== 'gathering') return 'interrupted';
+          if (!atSite()) {
+            state.speechBubble = `I couldn't get to the ${g.title} site, so nothing was built today.`;
+            return 'interrupted';
+          }
+          // set down at the site, where it stays until it is built in
+          if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { placed: o => megaSetDown.push(o) });
+          await new Promise(r => setTimeout(r, 1200));
         }
-        if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        state.moodTitle = `Building the ${g.title.toLowerCase()} ${g.stageName}`;
+        if (!atSite()) { await megaWalkTo(work); if (!atSite()) { state.speechBubble = `I couldn't get to the ${g.title} site, so nothing was built today.`; return 'interrupted'; } }
         const metal = plan.materials.some(m => /steel|alumin|rivet|bolt|beacon/i.test(m.ask));
         const steps = [[`Setting out the ${g.stageName}`, 'Measure, mark, check it is level.'], [`Building the ${g.stageName}`, metal ? 'Drill, bolt, tighten.' : 'Cut, fit, fix.'], ['Checking the work', 'Square, plumb and solid.']];
         for (let i = 0; i < steps.length; i++) {
@@ -1082,6 +1112,7 @@ async function buildMegaStage(p, plan, originLabel) {
           if (typeof useUpItem === 'function') useUpItem(a.item, 1, { why: `on the ${g.title.toLowerCase()}` });
           if (copies(a.item) >= had && typeof forgetItem === 'function') forgetItem(a.item);
         });
+        megaClearSetDown();   // (built in: no longer lying at the site)
         // The stage is built: now (and only now) it counts
         const L = megaLongTerm();
         let finished = false;

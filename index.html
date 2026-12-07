@@ -61,6 +61,7 @@
           <button type="button" data-ctx-act="pet" data-ctx-pet class="hidden px-2 py-0.5 rounded-full hover:bg-slate-800 transition">🐾 Pet</button>
           <button type="button" data-ctx-act="treat" data-ctx-pet class="hidden px-2 py-0.5 rounded-full hover:bg-slate-800 transition">🦴 Treat</button>
           <button type="button" data-ctx-act="point" class="px-2 py-0.5 rounded-full hover:bg-slate-800 transition">👀 Point</button>
+          <button type="button" id="btnWaveKelo" class="px-2 py-0.5 rounded-full hover:bg-slate-800 transition">👋 Wave</button>
         </div>
 
         <!-- Places: a quick-jump list -->
@@ -1058,8 +1059,12 @@
         <label class="flex items-center justify-between gap-3 text-xs text-slate-300 mt-2"><span>Reduced motion (disables falling leaves/snow &amp; popups)</span><input id="reducedMotionToggle" type="checkbox" role="switch" class="ui-toggle"></label>
       </section>
       <section class="ui-dialog-section">
-        <h4 class="ui-section-title">Milestones</h4>
+        <h4 class="ui-section-title">Bond &amp; daily wishes</h4>
+        <div id="bondSummary" class="mb-2"></div>
+        <h4 class="ui-section-title mt-3">Milestones</h4>
         <div id="milestonesList" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
+        <h4 class="ui-section-title mt-3">Memory scrapbook</h4>
+        <div id="memoriesList" class="space-y-1.5"></div>
       </section>
       <section class="ui-dialog-section">
         <label class="ui-section-title" for="shopContactInput">Where buyers reach you about his shop</label>

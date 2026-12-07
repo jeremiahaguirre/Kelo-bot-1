@@ -745,7 +745,7 @@ function laLookFountain(W, g, x, z, radius = 7.5, opts = {}) {
       // the water: the home water shader, clear and 0.35 m deep, its own ripple rings where the jets land
       const depth = laLookDepthTexture(W, new THREE.Vector4(0, 0, 1, 1), 1, 1, () => waterY - floorY);
       const waterMat = laLookWater(W, new THREE.Vector4(-1e6, -1e6, 2e6, 2e6), depth);
-      if (waterMat) { waterMat.envMapIntensity = 0.5; const wu = waterMat.userData.uniforms; wu.shallowColor.value.setHex(0x2f8fa8); wu.deepColor.value.setHex(0x0f4a5e); }
+      if (waterMat) { waterMat.envMapIntensity = 0.2; const wu = waterMat.userData.uniforms; wu.shallowColor.value.setHex(0x2f8fa8); wu.deepColor.value.setHex(0x0f4a5e); }
       const water = new THREE.Mesh(new THREE.CircleGeometry(radius - copeW * 0.6, 48).rotateX(-Math.PI / 2), waterMat || new THREE.MeshStandardMaterial({ color: 0x5f9c94, transparent: true, opacity: 0.6 }));
       water.position.set(x, waterY, z); water.userData.laKeep = true; water.userData.fx = 'fountain water'; g.add(water);
       // the pedestal and (tiered) the upper bowl, brim-full, with its sheet falling from the lip

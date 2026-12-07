@@ -345,7 +345,8 @@
     if (!storage) return dump;
     for (let i = 0; i < storage.length; i++) {
       const k = storage.key(i);
-      if (k && (k.startsWith('kelo') || k.includes('Kelo'))) {
+      // Never export the player's API keys into a downloadable file
+      if (k && (k.startsWith('kelo') || k.includes('Kelo')) && !/api_?key/i.test(k)) {
         dump.keys[k] = storage.getItem(k);
       }
     }
@@ -356,7 +357,7 @@
     if (!payload || payload.app !== 'kelo-1-world' || !payload.keys || typeof payload.keys !== 'object' || !storage) return 0;
     let count = 0;
     for (const [k, v] of Object.entries(payload.keys)) {
-      if (typeof k === 'string' && typeof v === 'string' && (k.startsWith('kelo') || k.includes('Kelo'))) {
+      if (typeof k === 'string' && typeof v === 'string' && (k.startsWith('kelo') || k.includes('Kelo')) && !/api_?key/i.test(k)) {
         storage.setItem(k, v);
         count += 1;
       }

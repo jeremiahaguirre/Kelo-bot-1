@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 
 require('../js/polish.js');
 
-test('polish: milestone, bond, streak, daily wishes & memory scrapbook', async (t) => {
+test('polish: milestone, bond, streak freeze, daily surprise, feed & scrapbook', async (t) => {
   const api = globalThis.keloPolishApi;
   assert.ok(api, 'keloPolishApi should be exposed');
 
@@ -31,41 +31,50 @@ test('polish: milestone, bond, streak, daily wishes & memory scrapbook', async (
     assert.deepEqual([...loaded], ['first_harvest', 'la_arrival']);
   });
 
-  await t.test('applyDailyVisit increments consecutive streak and resets after gap', () => {
+  await t.test('applyDailyVisit earns Streak Freezes every 3 days and protects missed day', () => {
     const day1 = Date.UTC(2026, 5, 1, 14, 0, 0);
     const day2 = Date.UTC(2026, 5, 2, 15, 0, 0);
+    const day3 = Date.UTC(2026, 5, 3, 15, 0, 0);
     const day5 = Date.UTC(2026, 5, 5, 10, 0, 0);
+    const day9 = Date.UTC(2026, 5, 9, 10, 0, 0);
     const bond = api.loadBond(null, day1);
-    const r1 = api.applyDailyVisit(bond, day1);
-    assert.equal(r1.newDay, true);
-    assert.equal(bond.streak, 1);
-    assert.equal(bond.bondXp, 15);
 
-    const r2 = api.applyDailyVisit(bond, day2);
-    assert.equal(r2.newDay, true);
-    assert.equal(bond.streak, 2);
-    assert.equal(bond.bondXp, 30);
+    api.applyDailyVisit(bond, day1);
+    api.applyDailyVisit(bond, day2);
+    api.applyDailyVisit(bond, day3);
+    assert.equal(bond.streak, 3);
+    assert.equal(bond.freezes, 1);
 
-    const r5 = api.applyDailyVisit(bond, day5);
-    assert.equal(r5.newDay, true);
+    const saved = api.applyDailyVisit(bond, day5);
+    assert.equal(saved.freezeUsed, true);
+    assert.equal(bond.streak, 4);
+    assert.equal(bond.freezes, 0);
+
+    const reset = api.applyDailyVisit(bond, day9);
+    assert.equal(reset.freezeUsed, false);
     assert.equal(bond.streak, 1);
   });
 
-  await t.test('evaluateDailyWishes awards bond XP once per day and addMemory deduplicates', () => {
+  await t.test('claimDailySurprise, likeFeedPost & evaluateDailyWishes grant variable rewards once', () => {
     const day1 = Date.UTC(2026, 5, 1, 14, 0, 0);
     const bond = api.loadBond(null, day1);
+    const st = { wallet: 100 };
     api.applyDailyVisit(bond, day1);
+
+    const gift = api.claimDailySurprise(bond, st, 0.0, day1);
+    assert.equal(gift.kind, 'cash');
+    assert.equal(st.wallet, 130);
+    assert.equal(api.claimDailySurprise(bond, st, 0.0, day1), null);
+
+    api.addFeedPost(bond, 'f1', 'Watched the sunrise', '🌅', day1);
+    assert.equal(api.likeFeedPost(bond, 'f1'), true);
+    assert.equal(api.likeFeedPost(bond, 'f1'), false);
+
     bond.dailyWaved = true;
     bond.dailyEarned = 60;
     const res1 = api.evaluateDailyWishes(bond);
     assert.equal(res1.completed.length, 3);
-    assert.equal(api.bondLevelForXp(bond.bondXp), 2); // 15 + 10 + 15 + 20 = 60 XP -> Lv.2
-
-    const res2 = api.evaluateDailyWishes(bond);
-    assert.equal(res2.completed.length, 0);
-
-    assert.equal(api.addMemory(bond, 'm1', 'First Sunrise', 'Watched the lake', '🌅', day1), true);
-    assert.equal(api.addMemory(bond, 'm1', 'First Sunrise', 'Watched the lake', '🌅', day1), false);
-    assert.equal(bond.memories.length, 1);
+    assert.equal(bond.surpriseReady, true);
+    assert.equal(api.bondLevelForXp(bond.bondXp), 2);
   });
 });

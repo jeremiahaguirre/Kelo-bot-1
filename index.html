@@ -166,8 +166,9 @@
       </div>
     </div>
     <div class="pointer-events-auto flex items-center gap-2">
-      <button id="btnOpenSettings" class="hud-round-btn" aria-label="Settings and API keys" title="Settings and API keys">
+      <button id="btnOpenSettings" class="hud-round-btn relative" aria-label="Settings and API keys" title="Settings and API keys">
         <i class="ph-bold ph-gear-six text-xl"></i>
+        <span id="settingsGiftBadge" class="hidden hud-badge"></span>
       </button>
       <button id="btnToggleMenu" class="hud-round-btn hud-round-btn-primary relative" aria-label="Open menu" aria-controls="sideMenu" aria-expanded="false" title="Interact with Kelo-1">
         <i class="ph-bold ph-list text-xl"></i>
@@ -1061,6 +1062,8 @@
       <section class="ui-dialog-section">
         <h4 class="ui-section-title">Bond &amp; daily wishes</h4>
         <div id="bondSummary" class="mb-2"></div>
+        <h4 class="ui-section-title mt-3">Kelo-1’s life feed</h4>
+        <div id="feedList" class="space-y-1.5 mb-2"></div>
         <h4 class="ui-section-title mt-3">Milestones</h4>
         <div id="milestonesList" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
         <h4 class="ui-section-title mt-3">Memory scrapbook</h4>

@@ -907,7 +907,8 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
 
 // Walk to a vehicle, climb in, drive to a target, and park there. opts.rotY: stop facing that way (the last
 // stretch is planned as a manoeuvre into the pose, js/manoeuvre.js), after opts.via if given. Returns false
-// when he could not reach the vehicle (he never jumps into it from afar); the caller checks where it stopped.
+// when he could not reach the vehicle (he never jumps into it from afar), true once he has driven it; the
+// caller checks where it stopped. A caller stops its job on false: the machine never moved.
 async function driveVehicle(v, target, label, opts = {}) {
       const type = vehicleTypeFor(v.name);
       // Nothing parks on the runway field or its taxiway (js/agent.js)
@@ -997,6 +998,7 @@ async function driveVehicle(v, target, label, opts = {}) {
         state.targetPos = { ...state.botPos };
       }
       scheduleReturnHome(v);
+      return true;
     }
 
 let returningVehicleHome = false;
@@ -1017,7 +1019,7 @@ async function returnVehicleHome(v) {
       returningVehicleHome = true;
       state.isBusy = true;
       try {
-        await driveVehicle(v, { x: bay.x, z: bay.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its bay`);
+        if ((await driveVehicle(v, { x: bay.x, z: bay.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its bay`)) === false) return false;
         if (Math.hypot(v.x - bay.x, v.z - bay.z) < 2.2) {
           v.rotY = bay.rotY;
           if (type.kind === 'scooter') {
@@ -1054,8 +1056,8 @@ async function travelTo(target, label) {
         || state.vehicles.find(v => v.kind === 'air' && usable(v))
         || state.vehicles.find(v => v.kind === 'bike' && usable(v))
         || (typeof inSnow === 'function' && inSnow(target) ? state.vehicles.find(v => v.kind === 'snowmobile' && usable(v)) : null));
-      if (ride) {
-        await driveVehicle(ride, target, label);
+      // (one he could not get to: he walks instead)
+      if (ride && (await driveVehicle(ride, target, label)) !== false) {
         state.targetPos = { x: state.botPos.x, z: state.botPos.z };
         return;
       }

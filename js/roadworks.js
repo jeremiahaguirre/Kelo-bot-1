@@ -694,7 +694,8 @@ function rwWatch(e, stage, from = 0, to = 1) {
         const f = Math.max(from, Math.min(to, rwProgressOf(e)));
         if (f - last > 0.08) { last = f; e.prog = f; rwRender(e); }
       }, 700);
-      return () => { clearInterval(timer); e.prog = to; rwRender(e); };
+      // (done false: the pass stopped short, and only what he really covered shows)
+      return (done = true) => { clearInterval(timer); e.prog = done ? to : Math.max(from, last); rwRender(e); };
     }
 function rwSecRange(t) {
       if (!t.data.runway) return [0, 1];
@@ -707,11 +708,14 @@ async function rwPass(t, gearKey, stage, say, { from = rwSecRange(t)[0], to = rw
       const name = rwPlain(v.name).replace(/ with .*$/, '');
       state.speechBubble = say;
       const a = rwAlong(e, from), b = rwAlong(e, to);
-      await driveVehicle(v, a, `Bringing the ${name} to the start`);
+      // (he could not get to the machine: nothing of the pass is done, and no practice for it)
+      if ((await driveVehicle(v, a, `Bringing the ${name} to the start`)) === false) return false;
       const stop = rwWatch(e, stage, from, to);
-      try { await driveVehicle(v, b, `${rwStepName(t)}: the ${name}`); }
-      finally { stop(); }
-      if (back) await driveVehicle(v, rwAlong(e, from, -RW_LANE_UNITS * 0.3), `A second pass with the ${name}`);
+      let drove = false;
+      try { drove = (await driveVehicle(v, b, `${rwStepName(t)}: the ${name}`)) !== false; }
+      finally { stop(drove); }
+      if (!drove) return false;
+      if (back && (await driveVehicle(v, rwAlong(e, from, -RW_LANE_UNITS * 0.3), `A second pass with the ${name}`)) === false) return false;
       const g = RW_GEAR[gearKey];
       if (g && g.skill && typeof gainSkill === 'function') gainSkill(g.skill[0], g.skill[1], 5);
       return true;

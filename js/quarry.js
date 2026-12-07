@@ -494,7 +494,7 @@ async function quarryRunPlan(t) {
           const ex = quarryMachine(QUARRY_EXCAVATOR_RE), spot = { x: QUARRY_MOUTH.x - 14, z: QUARRY_MOUTH.z - 14 };
           if (ex && typeof driveVehicle === 'function') {
             if (typeof readyToOperate === 'function' && !readyToOperate(ex.name, ex)) return 'broken';
-            if ((await driveVehicle(ex, spot, 'Driving the excavator to strip the topsoil')) === false) return 'broken';
+            if ((await driveVehicle(ex, spot, 'Driving the excavator to strip the topsoil')) === false) return 'machine out of reach';
           } else if (ex && typeof farmBoard === 'function') {
             await farmBoard(ex); await farmGo(spot, 300000);
           }
@@ -526,6 +526,7 @@ async function quarryRunPlan(t) {
           if (r === 'no explosives') { agendaWait(t.id, { type: 'supply', label: 'a box of blasting explosives (dynamite)', items: [GROUND_JOBS.quarrying.materials[0].re.source] }); return 'waiting'; }
           if (r === 'stuck') { agendaWait(t.id, { type: 'owner', label: 'a clear path to the quarry' }); return 'waiting'; }
           if (r === 'broken') { agendaWait(t.id, { type: 'machine', label: 'the quarry excavator and dump truck to be fuelled and ready' }); return 'waiting'; }
+        if (r === 'machine out of reach') { agendaWait(t.id, { type: 'time', label: 'a clear way to the quarry machines (I couldn\'t get to one)', until: Date.now() + 10 * 60000 }); return 'waiting'; }
         if (typeof r === 'string' && r.startsWith('blast refused')) { agendaWait(t.id, { type: 'time', label: `a safe moment to fire the face (${r.slice(15)})`, until: Date.now() + 30 * 60000 }); return 'waiting'; }
           return r;
         }
@@ -567,13 +568,13 @@ async function quarryShift() {
       const faceSpot = { x: face.x + 4, z: face.z + 4 }, loadSpot = { x: face.x + 9, z: face.z + 6 }, crushSpot = { x: S.crusher.x - 8, z: S.crusher.z };
       if (ex && typeof driveVehicle === 'function') {
         if (typeof readyToOperate === 'function' && !readyToOperate(ex.name, ex)) return 'broken';
-        if ((await driveVehicle(ex, faceSpot, 'Driving the excavator to load the shot rock')) === false) return 'broken';
+        if ((await driveVehicle(ex, faceSpot, 'Driving the excavator to load the shot rock')) === false) return 'machine out of reach';
       } else if (ex && typeof farmBoard === 'function') {
         await farmBoard(ex); await farmGo(faceSpot, 300000);
       }
       if (tr && typeof driveVehicle === 'function') {
         if (typeof readyToOperate === 'function' && !readyToOperate(tr.name, tr)) return 'broken';
-        if ((await driveVehicle(tr, loadSpot, 'Bringing the dump truck to the face')) === false) return 'broken';
+        if ((await driveVehicle(tr, loadSpot, 'Bringing the dump truck to the face')) === false) return 'machine out of reach';
       } else if (tr && typeof farmBoard === 'function') {
         await farmBoard(tr); await farmGo(loadSpot, 300000); farmUnboard(tr);
       }
@@ -595,7 +596,7 @@ async function quarryShift() {
       }
       if (tr && typeof driveVehicle === 'function') {
         if (typeof readyToOperate === 'function' && !readyToOperate(tr.name, tr)) return 'broken';
-        if ((await driveVehicle(tr, crushSpot, 'Hauling the shot rock to the crusher')) === false) return 'broken';
+        if ((await driveVehicle(tr, crushSpot, 'Hauling the shot rock to the crusher')) === false) return 'machine out of reach';
         if (typeof truckTip === 'function') await truckTip(tr, 2.4, { noPile: true });
         else await new Promise(r => setTimeout(r, 3000));
         tr.load = 0;
@@ -682,6 +683,7 @@ async function quarryRunShift(t) {
         if (r === 'no explosives') { agendaWait(t.id, { type: 'supply', label: 'a box of blasting explosives (dynamite)', items: [GROUND_JOBS.quarrying.materials[0].re.source] }); return 'waiting'; }
         if (r === 'stuck') { agendaWait(t.id, { type: 'owner', label: 'a clear path to the quarry' }); return 'waiting'; }
         if (r === 'broken') { agendaWait(t.id, { type: 'machine', label: 'the quarry excavator and dump truck to be fuelled and ready' }); return 'waiting'; }
+        if (r === 'machine out of reach') { agendaWait(t.id, { type: 'time', label: 'a clear way to the quarry machines (I couldn\'t get to one)', until: Date.now() + 10 * 60000 }); return 'waiting'; }
         if (typeof r === 'string' && r.startsWith('blast refused')) { agendaWait(t.id, { type: 'time', label: `a safe moment to fire the face (${r.slice(15)})`, until: Date.now() + 30 * 60000 }); return 'waiting'; }
         return r;
       } finally { quarryBusy = null; state.isPracticing = false; quarryJobActive = false; }

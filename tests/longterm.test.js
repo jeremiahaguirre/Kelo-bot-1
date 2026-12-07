@@ -99,4 +99,67 @@ test('longterm: ideas & plans, capsules, field guide & save backup', async (t) =
     const sum = api.summarizeIslandSnapshot(snap);
     assert.ok(sum && sum.includes('Era 1'));
   });
+  await t.test('import replaces the shared copies in place (panel and next-gen), so no later save writes the old data back', () => {
+    require('../js/nextgen-data.js');
+    const ngApi = globalThis.keloNextGenApi;
+    const store = new Map();
+    const storage = {
+      get length() { return store.size; },
+      key: (i) => Array.from(store.keys())[i] || null,
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v))
+    };
+    const panelLt = api.loadLongTerm(storage);
+    const panelNg = ngApi.loadNextGen(storage);
+    const dump = { app: 'kelo-1-world', keys: {
+      [api.LT_KEY]: JSON.stringify({ ...api.defaultLongTerm(), arcadeBest: 777 }),
+      [ngApi.NG_KEY]: JSON.stringify({ ...ngApi.defaultNextGen(), lang: 'fr' })
+    } };
+    assert.equal(api.importAllSaveData(dump, storage), 2);
+    assert.equal(panelLt.arcadeBest, 777);
+    assert.equal(panelNg.lang, 'fr');
+    api.saveLongTerm(panelLt, storage);
+    ngApi.saveNextGen(panelNg, storage);
+    assert.equal(JSON.parse(store.get(api.LT_KEY)).arcadeBest, 777);
+    assert.equal(JSON.parse(store.get(ngApi.NG_KEY)).lang, 'fr');
+  });
+
+  await t.test('old saves lose the progress the removed stubs invented, once; player data stays', () => {
+    const store = new Map();
+    const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
+    store.set(api.LT_KEY, JSON.stringify({ megaCompleted: ['lighthouse'], megaProgress: { observatory: 2 }, townEra: 3, masterworks: 4,
+      soilRichness: 6, toolTier: 4, laGigs: 5, laFilms: ['Pacific Pier'], laLoftUnlocked: true, festivalsAttended: ['spring_blossom'],
+      arcadeBest: 640, nicknames: ['Cap'], landmarks: [{ id: 'l', name: 'Lookout' }] }));
+    const lt = api.loadLongTerm(storage);
+    assert.deepEqual(lt.megaCompleted, []);
+    assert.deepEqual(lt.megaProgress, {});
+    assert.equal(lt.townEra, 1);
+    assert.equal(lt.masterworks, 0);
+    assert.equal(lt.soilRichness, 1);
+    assert.equal(lt.toolTier, 1);
+    assert.equal(lt.laGigs, 0);
+    assert.deepEqual(lt.laFilms, []);
+    assert.equal(lt.laLoftUnlocked, false);
+    assert.deepEqual(lt.festivalsAttended, []);
+    assert.equal(lt.arcadeBest, 640);
+    assert.deepEqual(lt.nicknames, ['Cap']);
+    assert.equal(lt.landmarks[0].name, 'Lookout');
+    assert.equal(lt.stubFree, 1);
+    // once migrated, its own later data is kept
+    lt.megaCompleted.push('lighthouse');
+    api.saveLongTerm(lt, storage);
+    assert.deepEqual(api.reloadLongTerm(storage).megaCompleted, ['lighthouse']);
+
+    require('../js/nextgen-data.js');
+    const ngApi = globalThis.keloNextGenApi;
+    const s2 = new Map();
+    const st2 = { getItem: (k) => (s2.has(k) ? s2.get(k) : null), setItem: (k, v) => s2.set(k, String(v)) };
+    s2.set(ngApi.NG_KEY, JSON.stringify({ fishCaught: ['Rainbow Trout'], honeyJars: 4, lastAutoNote: 'Caught a Rainbow Trout (2.1 kg, +$34) off the dock!', lang: 'es', secondPet: 'Coastal Barn Owl' }));
+    const ng = ngApi.loadNextGen(st2);
+    assert.deepEqual(ng.fishCaught, []);
+    assert.equal(ng.honeyJars, 0);
+    assert.doesNotMatch(ng.lastAutoNote, /Caught|\+\$/);
+    assert.equal(ng.lang, 'es');
+    assert.equal(ng.secondPet, 'Coastal Barn Owl');
+  });
 });

@@ -53,8 +53,22 @@
       tourDone: false,
       seenChangelog: '',
       lastAutoAt: 0,
-      lastAutoNote: 'Ready for an adventure.'
+      lastAutoNote: 'Ready for an adventure.',
+      stubFree: NG_STUB_FREE
     };
+  }
+
+  // Saves from before the timer stubs were removed hold catches, finds and counts those stubs invented and
+  // a last note claiming one ("Caught a ... (+$28)"). Once per save (stubFree) they go back to defaults.
+  const NG_STUB_FREE = 1;
+  function clearNextGenStubProgress(ng) {
+    if ((Number(ng.stubFree) || 0) >= NG_STUB_FREE) return ng;
+    const d = defaultNextGen();
+    ['fishCaught', 'constellations', 'cookedCount', 'relicsFound', 'photoPromptsDone', 'honeyJars', 'orchardYield', 'cavernFinds',
+      'isletsVisited', 'seasonalSculptures', 'droneFlights', 'premiereAttended', 'convertibleUnlocked', 'rehearsalsDone',
+      'lastAutoNote'].forEach(k => { ng[k] = d[k]; });
+    ng.stubFree = NG_STUB_FREE;
+    return ng;
   }
 
   // One shared copy per storage (as loadLongTerm in js/longterm-data.js): the panel and the world read
@@ -71,20 +85,31 @@
     return parseNextGen(storage);
   }
 
+  // Re-read the saved copy into the shared object in place (save import: js/longterm-data.js)
+  function reloadNextGen(storage) {
+    const cur = storage && typeof storage === 'object' ? ngShared.get(storage) : null;
+    const fresh = parseNextGen(storage);
+    if (!cur) { if (storage && typeof storage === 'object') ngShared.set(storage, fresh); return fresh; }
+    Object.keys(cur).forEach(k => { delete cur[k]; });
+    Object.assign(cur, fresh);
+    return cur;
+  }
+
   function parseNextGen(storage) {
     try {
       const raw = storage ? storage.getItem(NG_KEY) : null;
       const parsed = raw ? JSON.parse(raw) : null;
       if (!parsed || typeof parsed !== 'object') return defaultNextGen();
       const base = defaultNextGen();
-      return {
+      return clearNextGenStubProgress({
         ...base,
+        stubFree: 0,
         ...parsed,
         fishCaught: Array.isArray(parsed.fishCaught) ? parsed.fishCaught : [],
         constellations: Array.isArray(parsed.constellations) ? parsed.constellations : [],
         relicsFound: Array.isArray(parsed.relicsFound) ? parsed.relicsFound : [],
         photoPromptsDone: Array.isArray(parsed.photoPromptsDone) ? parsed.photoPromptsDone : []
-      };
+      });
     } catch { return defaultNextGen(); }
   }
 
@@ -164,7 +189,7 @@
   if (typeof globalThis !== 'undefined') {
     globalThis.keloNextGenApi = {
       NG_KEY, FISH_SPECIES, LANG_PACKS, CHANGELOG_V114,
-      defaultNextGen, loadNextGen, saveNextGen,
+      defaultNextGen, loadNextGen, reloadNextGen, saveNextGen,
       tideLevelFor, updateSolarGrid, buildStlFromTriangles, runAutonomousNextGenStep
     };
   }

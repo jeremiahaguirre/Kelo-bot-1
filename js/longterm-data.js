@@ -103,8 +103,24 @@
       dreamArcStep: 0,
       dreamArcDay: '',
       weatherForagedDay: '',
-      photoFilter: 'none'
+      photoFilter: 'none',
+      stubFree: LT_STUB_FREE
     };
+  }
+
+  // Saves from before the timer stubs were removed hold progress those stubs invented (mega-projects
+  // "built" by deducting cash, an LA loft, gigs and films, tool and soil levels, festivals). Once per save
+  // (stubFree) those fields go back to their defaults; what the player did (arcade record, landmarks,
+  // nicknames, capsules, field guide, sketches) stays.
+  const LT_STUB_FREE = 1;
+  function clearLegacyStubProgress(lt) {
+    if ((Number(lt.stubFree) || 0) >= LT_STUB_FREE) return lt;
+    const d = defaultLongTerm();
+    ['megaCompleted', 'megaProgress', 'townEra', 'masterworks', 'toolTier', 'storageTier', 'soilRichness', 'deepFinds',
+      'vehicleTier', 'laGigs', 'laFilms', 'laLoftUnlocked', 'laExports', 'surfTricks', 'nightMarketTried', 'companionTricks',
+      'festivalsAttended', 'weatherForagedDay'].forEach(k => { lt[k] = d[k]; });
+    lt.stubFree = LT_STUB_FREE;
+    return lt;
   }
 
   // One shared copy per storage: the Life panel, the arcade and the world all read and write the same
@@ -123,14 +139,26 @@
     return parseLongTerm(storage);
   }
 
+  // Re-read the saved copy into the shared object in place, so every holder (the Life panel, the arcade,
+  // the world) has the new data and its next save writes that, not what was there before (save import)
+  function reloadLongTerm(storage) {
+    const cur = storage && typeof storage === 'object' ? ltShared.get(storage) : null;
+    const fresh = parseLongTerm(storage);
+    if (!cur) { if (storage && typeof storage === 'object') ltShared.set(storage, fresh); return fresh; }
+    Object.keys(cur).forEach(k => { delete cur[k]; });
+    Object.assign(cur, fresh);
+    return cur;
+  }
+
   function parseLongTerm(storage) {
     try {
       const raw = storage ? storage.getItem(LT_KEY) : null;
       const parsed = raw ? JSON.parse(raw) : null;
       if (!parsed || typeof parsed !== 'object') return defaultLongTerm();
       const base = defaultLongTerm();
-      return {
+      return clearLegacyStubProgress({
         ...base,
+        stubFree: 0,
         ...parsed,
         landmarks: Array.isArray(parsed.landmarks) ? parsed.landmarks : [],
         megaProgress: parsed.megaProgress && typeof parsed.megaProgress === 'object' ? parsed.megaProgress : {},
@@ -146,7 +174,7 @@
         timeCapsules: Array.isArray(parsed.timeCapsules) ? parsed.timeCapsules : [],
         nicknames: Array.isArray(parsed.nicknames) ? parsed.nicknames : [],
         keloQuestions: Array.isArray(parsed.keloQuestions) ? parsed.keloQuestions : base.keloQuestions
-      };
+      });
     } catch { return defaultLongTerm(); }
   }
 
@@ -289,7 +317,12 @@
         count += 1;
       }
     }
-    if (count && storage && typeof storage === 'object') ltShared.delete(storage);
+    if (count) {
+      // the shared copies everyone holds take the imported data now, so no later save puts the old back
+      reloadLongTerm(storage);
+      const ng = globalThis.keloNextGenApi;
+      if (ng && typeof ng.reloadNextGen === 'function') ng.reloadNextGen(storage);
+    }
     return count;
   }
 
@@ -355,7 +388,7 @@
     globalThis.keloLongTermApi = {
       LT_KEY, MEGA_PROJECTS, LA_CAREER_RANKS, FESTIVALS, FIELD_SPECIES, REGULARS, LA_CONTACTS,
       SEASONAL_DEMAND, VINYL_TRACKS, HOUSE_THEMES, COMPANION_TRICK_POOL,
-      defaultLongTerm, loadLongTerm, saveLongTerm, computePersonality, laCareerFor,
+      defaultLongTerm, loadLongTerm, reloadLongTerm, saveLongTerm, computePersonality, laCareerFor,
       addNamedLandmark, sealTimeCapsule, checkDueTimeCapsules, discoverResearch,
       addNickname, advanceDreamArc, comfortRitualFor, buildJournalChapters,
       recordFieldSighting, exportAllSaveData, importAllSaveData,

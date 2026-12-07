@@ -896,28 +896,364 @@ const KELO_SKINS = [
       (R.gears || []).forEach(g => { g.rotation.z = t * g.userData.spin; });
     }
   },
-  ...[
-    { id: 'titanium_pro', name: 'Titanium Pro', category: 'tech', priceCents: 299, rarity: 'rare', blurb: 'Brushed aerospace titanium with ice-blue visor optics.', palette: { shell: { color: 0xcbd5e1, metalness: 0.78, roughness: 0.24 }, cream: { color: 0xf8fafc, roughness: 0.35 }, cover: { color: 0x334155, metalness: 0.6 }, eye: { color: 0x38bdf8 }, eyeGlow: { color: 0x38bdf8 }, led: { color: 0x38bdf8 } } },
-    { id: 'carbon_stealth', name: 'Carbon Stealth', category: 'tech', priceCents: 399, rarity: 'epic', blurb: 'Matte carbon-weave armor with crimson telemetry.', palette: { shell: { color: 0x18181b, metalness: 0.45, roughness: 0.42 }, cream: { color: 0x27272a, roughness: 0.5 }, cover: { color: 0x09090b, metalness: 0.7 }, eye: { color: 0xf43f5e }, eyeGlow: { color: 0xf43f5e }, led: { color: 0xf43f5e } } },
-    { id: 'arctic_rescue', name: 'Arctic Rescue', category: 'tech', priceCents: 249, rarity: 'rare', blurb: 'High-visibility glacier white and rescue orange.', palette: { shell: { color: 0xf8fafc, roughness: 0.3 }, cream: { color: 0xf97316, roughness: 0.4 }, cover: { color: 0x1e293b }, eye: { color: 0x38bdf8 }, eyeGlow: { color: 0x38bdf8 }, led: { color: 0xf97316 } } },
-    { id: 'cobalt_racer', name: 'Cobalt Racer', category: 'tech', priceCents: 299, rarity: 'rare', blurb: 'Track-tuned cobalt blue with crisp white racing trim.', palette: { shell: { color: 0x2563eb, metalness: 0.55, roughness: 0.25 }, cream: { color: 0xf8fafc, roughness: 0.3 }, cover: { color: 0x0f172a }, eye: { color: 0xfacc15 }, eyeGlow: { color: 0xfacc15 }, led: { color: 0x38bdf8 } } },
-    { id: 'copper_foundry', name: 'Copper Foundry', category: 'tech', priceCents: 349, rarity: 'epic', blurb: 'Hammered workshop copper with warm tungsten glow.', palette: { shell: { color: 0xb45309, metalness: 0.8, roughness: 0.28 }, cream: { color: 0x78350f, metalness: 0.6 }, cover: { color: 0x292524 }, eye: { color: 0xfbbf24 }, eyeGlow: { color: 0xf59e0b }, led: { color: 0xf59e0b } } },
-    { id: 'okanagan_pine', name: 'Okanagan Pine', category: 'nature', priceCents: 199, rarity: 'standard', blurb: 'Deep forest evergreen with warm cedar accents.', palette: { shell: { color: 0x15803d, roughness: 0.55 }, cream: { color: 0xd97706, roughness: 0.65 }, cover: { color: 0x14532d }, eye: { color: 0xa7f3d0 }, eyeGlow: { color: 0x34d399 }, led: { color: 0x4ade80 } } },
-    { id: 'autumn_maple', name: 'Autumn Maple', category: 'nature', priceCents: 249, rarity: 'rare', blurb: 'Crimson and burnt-amber foliage tones.', palette: { shell: { color: 0xdc2626, roughness: 0.5 }, cream: { color: 0xf59e0b, roughness: 0.55 }, cover: { color: 0x451a03 }, eye: { color: 0xfef08a }, eyeGlow: { color: 0xfacc15 }, led: { color: 0xf97316 } } },
-    { id: 'glacial_frost', name: 'Glacial Frost', category: 'nature', priceCents: 299, rarity: 'rare', blurb: 'Icy pale cyan with crystalline winter sheen.', palette: { shell: { color: 0xbae6fd, metalness: 0.35, roughness: 0.18 }, cream: { color: 0xf0f9ff, roughness: 0.22 }, cover: { color: 0x0284c7 }, eye: { color: 0xffffff }, eyeGlow: { color: 0x7dd3fc }, led: { color: 0x38bdf8 } } },
-    { id: 'lake_emerald', name: 'Lake Emerald', category: 'nature', priceCents: 249, rarity: 'rare', blurb: 'Translucent Okanagan teal-green enamel.', palette: { shell: { color: 0x0d9488, metalness: 0.4, roughness: 0.22 }, cream: { color: 0xccfbf1, roughness: 0.3 }, cover: { color: 0x134e4a }, eye: { color: 0x5eead4 }, eyeGlow: { color: 0x2dd4bf }, led: { color: 0x2dd4bf } } },
-    { id: 'sunflower_field', name: 'Sunflower Field', category: 'nature', priceCents: 199, rarity: 'standard', blurb: 'Bright summer gold with warm earth trim.', palette: { shell: { color: 0xfacc15, roughness: 0.42 }, cream: { color: 0xfef9c3, roughness: 0.45 }, cover: { color: 0x713f12 }, eye: { color: 0x22c55e }, eyeGlow: { color: 0x4ade80 }, led: { color: 0xfacc15 } } },
-    { id: 'sunset_studio', name: 'Sunset Studio Gold', category: 'la', priceCents: 499, rarity: 'legendary', blurb: 'Award-night brushed gold for Sunset Studio premieres.', palette: { shell: { color: 0xf59e0b, metalness: 0.88, roughness: 0.18 }, cream: { color: 0xfef3c7, metalness: 0.5 }, cover: { color: 0x1e293b }, eye: { color: 0xffffff }, eyeGlow: { color: 0xfef08a }, led: { color: 0xfbbf24 } } },
-    { id: 'hollywood_noir', name: 'Hollywood Noir', category: 'la', priceCents: 399, rarity: 'epic', blurb: 'Classic monochrome tuxedo finish with silver trim.', palette: { shell: { color: 0x0f172a, metalness: 0.35, roughness: 0.3 }, cream: { color: 0xf8fafc, roughness: 0.28 }, cover: { color: 0x020617 }, eye: { color: 0xe2e8f0 }, eyeGlow: { color: 0xf8fafc }, led: { color: 0xcbd5e1 } } },
-    { id: 'pacific_surfer', name: 'Pacific Surfer', category: 'la', priceCents: 299, rarity: 'rare', blurb: 'Ocean aqua with coral-pink Santa Monica stripes.', palette: { shell: { color: 0x06b6d4, roughness: 0.28 }, cream: { color: 0xf472b6, roughness: 0.35 }, cover: { color: 0x164e63 }, eye: { color: 0xfef08a }, eyeGlow: { color: 0xfde047 }, led: { color: 0x22d3ee } } },
-    { id: 'venice_pastel', name: 'Venice Pastel', category: 'la', priceCents: 249, rarity: 'rare', blurb: 'Soft boardwalk lavender and warm palm sand.', palette: { shell: { color: 0xc084fc, roughness: 0.38 }, cream: { color: 0xfde68a, roughness: 0.45 }, cover: { color: 0x581c87 }, eye: { color: 0xf0abfc }, eyeGlow: { color: 0xe879f9 }, led: { color: 0xc084fc } } },
-    { id: 'kuber_vip', name: 'Kuber VIP', category: 'la', priceCents: 349, rarity: 'epic', blurb: 'Signature LA taxi midnight-teal & amber beacon.', palette: { shell: { color: 0x111827, metalness: 0.5, roughness: 0.26 }, cream: { color: 0xf59e0b, roughness: 0.35 }, cover: { color: 0x030712 }, eye: { color: 0x38bdf8 }, eyeGlow: { color: 0x38bdf8 }, led: { color: 0xf59e0b } } },
-    { id: 'aurora_borealis', name: 'Aurora Borealis', category: 'cosmic', priceCents: 499, rarity: 'legendary', blurb: 'Iridescent northern-lights emerald & violet.', palette: { shell: { color: 0x10b981, metalness: 0.65, roughness: 0.2 }, cream: { color: 0x8b5cf6, metalness: 0.5 }, cover: { color: 0x064e3b }, eye: { color: 0x6ee7b7 }, eyeGlow: { color: 0x34d399 }, led: { color: 0xa78bfa } } },
-    { id: 'solar_flare', name: 'Solar Flare', category: 'cosmic', priceCents: 399, rarity: 'epic', blurb: 'Radiant plasma orange with bright corona core.', palette: { shell: { color: 0xea580c, metalness: 0.6, roughness: 0.24 }, cream: { color: 0xfef08a, roughness: 0.3 }, cover: { color: 0x7c2d12 }, eye: { color: 0xffffff }, eyeGlow: { color: 0xfbbf24 }, led: { color: 0xf97316 } } },
-    { id: 'cyber_synth', name: 'Cyber Synth', category: 'cosmic', priceCents: 399, rarity: 'epic', blurb: 'Retro-futuristic neon magenta & electric cyan.', palette: { shell: { color: 0xdb2777, metalness: 0.55, roughness: 0.25 }, cream: { color: 0x22d3ee, roughness: 0.3 }, cover: { color: 0x1e1b4b }, eye: { color: 0x22d3ee }, eyeGlow: { color: 0x06b6d4 }, led: { color: 0xf472b6 } } },
-    { id: 'nebula_violet', name: 'Nebula Violet', category: 'cosmic', priceCents: 349, rarity: 'epic', blurb: 'Deep space indigo dusted with starlight pink.', palette: { shell: { color: 0x6d28d9, metalness: 0.6, roughness: 0.26 }, cream: { color: 0xe9d5ff, roughness: 0.35 }, cover: { color: 0x2e1065 }, eye: { color: 0xf9a8d4 }, eyeGlow: { color: 0xf472b6 }, led: { color: 0xa78bfa } } },
-    { id: 'obsidian_star', name: 'Obsidian Starlight', category: 'cosmic', priceCents: 499, rarity: 'legendary', blurb: 'Volcanic glass black with celestial gold optics.', palette: { shell: { color: 0x090d16, metalness: 0.82, roughness: 0.14 }, cream: { color: 0x1e293b, metalness: 0.7 }, cover: { color: 0x020617 }, eye: { color: 0xfde047 }, eyeGlow: { color: 0xfacc15 }, led: { color: 0xfde047 } } }
-  ].map(d => ({ ...d, currency: 'USD', shape: KELO_SHAPE_CLASSIC }))
+  ...(() => {
+    const _anim = (bone, obj) => { bone.add(obj); if (typeof keloBuiltParts !== 'undefined') keloBuiltParts.add(obj); return obj; };
+    const _shape = (head, torso, arm, leg, boot, extra) => ({ ...KELO_SHAPE_CLASSIC, head, torso, arm, leg, boot, ...extra });
+    const _hex = (r, h) => new THREE.CylinderGeometry(r, r * 0.92, h, 6);
+    return [
+      // 1. TECH — Titanium Pro (Rare): angular mech crest, cyclops visor, swept jetpack thrusters
+      {
+        id: 'titanium_pro', name: 'Titanium Pro', category: 'tech', priceCents: 299, currency: 'USD', rarity: 'rare',
+        blurb: 'Aerospace titanium mech with swept jetpack thrusters and ice-blue cyclops visor.',
+        palette: { shell: { color: 0xcbd5e1, metalness: 0.82, roughness: 0.2 }, cream: { color: 0xf8fafc, roughness: 0.3 }, cover: { color: 0x334155, metalness: 0.65 }, eye: { color: 0x38bdf8 }, eyeGlow: { color: 0x38bdf8 }, led: { color: 0x38bdf8 } },
+        shape: _shape({ kind: 'lathe', profile: skinBallHead(0.32, 0.04, 0.92), sx: 1.08, sz: 0.95 }, { kind: 'lathe', profile: [[0, 0.16], [0.22, 0.2], [0.28, 0.44], [0.24, 0.6], [0, 0.63]], sx: 1.12, sz: 0.88 }, { kind: 'capsule', shoulder: 0.075, upper: [0.05, 0.048], elbow: 0.055, fore: [0.09, 0.08] }, { kind: 'capsule', hip: 0.075, thigh: [0.068, 0.06], knee: 0.065, shin: [0.095, 0.085] }, { kind: 'box', w: 0.14, h: 0.09, l: 0.24, toe: 0.05, sole: 0.025 }, { ears: 'none', antenna: false }),
+        parts(M, R, add) {
+          const glow = skinGlow(0x38bdf8, 0.95);
+          add(R.head, keloMesh(keloRoundedBox(0.42, 0.1, 0.06, 0.02, 0.01), M.glass, { pos: [0, 0.28, 0.28], shadow: false }));
+          add(R.head, keloMesh(keloRoundedBox(0.36, 0.04, 0.02, 0.01, 0.005), glow, { pos: [0, 0.28, 0.31], shadow: false }));
+          add(R.head, keloMesh(keloRoundedBox(0.08, 0.16, 0.34, 0.02, 0.01), M.cover, { pos: [0, 0.56, -0.02] }));
+          [-1, 1].forEach(s => {
+            add(R.body, keloMesh(keloRoundedBox(0.14, 0.1, 0.18, 0.02, 0.01), M.cover, { pos: [s * 0.33, 0.53, 0] }));
+            add(R.body, keloMesh(new THREE.CylinderGeometry(0.055, 0.075, 0.24, 12), M.cover, { pos: [s * 0.12, 0.38, -0.26], rot: [0.22, 0, s * 0.15] }));
+            add(R.body, keloMesh(new THREE.CircleGeometry(0.05, 12).rotateX(Math.PI / 2), glow, { pos: [s * 0.14, 0.26, -0.29], shadow: false }));
+          });
+        }
+      },
+      // 2. TECH — Carbon Stealth (Epic): faceted stealth cowl, dual crimson NVGs, dorsal stealth fins
+      {
+        id: 'carbon_stealth', name: 'Carbon Stealth', category: 'tech', priceCents: 399, currency: 'USD', rarity: 'epic',
+        blurb: 'Faceted matte-carbon recon chassis with dual crimson NVGs and dorsal stealth fins.',
+        palette: { shell: { color: 0x18181b, metalness: 0.45, roughness: 0.42 }, cream: { color: 0x27272a, roughness: 0.5 }, cover: { color: 0x09090b, metalness: 0.7 }, eye: { color: 0xf43f5e }, eyeGlow: { color: 0xf43f5e }, led: { color: 0xf43f5e } },
+        shape: _shape({ kind: 'lathe', profile: [[0, -0.04], [0.26, 0.04], [0.3, 0.28], [0.24, 0.52], [0, 0.56]], sx: 1.0, sz: 1.08 }, { kind: 'lathe', profile: [[0, 0.16], [0.18, 0.22], [0.25, 0.46], [0.21, 0.6], [0, 0.63]], sx: 1.05, sz: 0.82 }, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { ears: 'none', antenna: false, mouth: false }),
+        parts(M, R, add) {
+          const red = skinGlow(0xf43f5e, 1);
+          [-1, 1].forEach(s => {
+            add(R.head, keloMesh(new THREE.CylinderGeometry(0.065, 0.065, 0.12, 12).rotateX(Math.PI / 2), M.cover, { pos: [s * 0.11, 0.27, 0.29] }));
+            add(R.head, keloMesh(new THREE.CircleGeometry(0.048, 12), red, { pos: [s * 0.11, 0.27, 0.352], shadow: false }));
+            add(R.body, keloMesh(new THREE.ConeGeometry(0.05, 0.38, 4), M.cover, { pos: [s * 0.13, 0.56, -0.22], rot: [-0.55, 0, s * -0.25] }));
+            add(R[s < 0 ? 'lElbow' : 'rElbow'], keloMesh(keloRoundedBox(0.03, 0.26, 0.09, 0.01, 0.005), red, { pos: [s * 0.07, -0.14, -0.02], shadow: false }));
+          });
+        }
+      },
+      // 3. TECH — Arctic Rescue (Rare): emergency strobe dome, snow-tread boots, med-pack & twin whip antennas
+      {
+        id: 'arctic_rescue', name: 'Arctic Rescue', category: 'tech', priceCents: 249, currency: 'USD', rarity: 'rare',
+        blurb: 'Glacier-white polar responder with roof strobe beacon, med-kit pack, and snow treads.',
+        palette: { shell: { color: 0xf8fafc, roughness: 0.28 }, cream: { color: 0xf97316, roughness: 0.38 }, cover: { color: 0x1e293b }, eye: { color: 0x38bdf8 }, eyeGlow: { color: 0x38bdf8 }, led: { color: 0xf97316 } },
+        shape: _shape({ kind: 'lathe', profile: skinBallHead(0.31, 0.04, 0.96), sx: 1.04, sz: 1.0 }, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, { kind: 'box', w: 0.17, h: 0.11, l: 0.28, toe: 0.06, sole: 0.04 }, { ears: 'none', antenna: false }),
+        parts(M, R, add) {
+          const orange = skinGlow(0xf97316, 0.95);
+          add(R.head, keloMesh(new THREE.CylinderGeometry(0.08, 0.09, 0.1, 16), orange, { pos: [0, 0.61, 0], shadow: false }));
+          add(R.head, keloMesh(new THREE.CylinderGeometry(0.095, 0.095, 0.03, 16), M.cover, { pos: [0, 0.55, 0] }));
+          add(R.body, keloMesh(keloRoundedBox(0.32, 0.3, 0.14, 0.03, 0.01), M.cream, { pos: [0, 0.38, -0.24] }));
+          add(R.body, keloMesh(keloRoundedBox(0.14, 0.04, 0.02, 0.005, 0.002), M.shell, { pos: [0, 0.38, -0.315], shadow: false }));
+          add(R.body, keloMesh(keloRoundedBox(0.04, 0.14, 0.02, 0.005, 0.002), M.shell, { pos: [0, 0.38, -0.315], shadow: false }));
+          [-1, 1].forEach(s => add(R.body, keloMesh(new THREE.CylinderGeometry(0.008, 0.012, 0.45, 8), M.cover, { pos: [s * 0.14, 0.72, -0.24] })));
+        }
+      },
+      // 4. TECH — Cobalt Racer ⭐ LEGENDARY: aerodynamic aero-head, GT rear spoiler, spinning chest turbo-fan
+      {
+        id: 'cobalt_racer', name: 'Cobalt Racer', category: 'tech', priceCents: 549, currency: 'USD', rarity: 'legendary',
+        blurb: 'Legendary Grand Prix hyper-bot with GT rear wing, aero visor, and spinning chest turbo-fan.',
+        palette: { shell: { color: 0x2563eb, metalness: 0.65, roughness: 0.2, clearcoat: 0.8 }, cream: { color: 0xf8fafc, roughness: 0.25 }, cover: { color: 0x0f172a }, eye: { color: 0xfacc15 }, eyeGlow: { color: 0xfacc15 }, led: { color: 0x38bdf8 } },
+        shape: _shape({ kind: 'lathe', profile: [[0, -0.04], [0.25, 0.04], [0.3, 0.25], [0.24, 0.48], [0.1, 0.56], [0, 0.58]], sx: 0.96, sz: 1.18 }, { kind: 'lathe', profile: [[0, 0.16], [0.21, 0.22], [0.27, 0.44], [0.22, 0.6], [0, 0.63]], sx: 1.08, sz: 0.86 }, { kind: 'capsule', shoulder: 0.072, upper: [0.052, 0.048], elbow: 0.055, fore: [0.085, 0.075] }, KELO_SHAPE_CLASSIC.leg, { kind: 'box', w: 0.13, h: 0.08, l: 0.27, toe: 0.07, sole: 0.02 }, { ears: 'none', antenna: false }),
+        parts(M, R, add) {
+          const gold = skinGlow(0xfacc15, 0.95);
+          // GT rear wing spoiler
+          add(R.body, keloMesh(keloRoundedBox(0.68, 0.03, 0.18, 0.01, 0.005), M.cover, { pos: [0, 0.72, -0.28], rot: [0.18, 0, 0] }));
+          [-1, 1].forEach(s => {
+            add(R.body, keloMesh(keloRoundedBox(0.03, 0.26, 0.1, 0.005, 0.002), M.cream, { pos: [s * 0.2, 0.58, -0.25] }));
+            add(R.body, keloMesh(keloRoundedBox(0.03, 0.12, 0.2, 0.005, 0.002), gold, { pos: [s * 0.34, 0.72, -0.28], rot: [0.18, 0, 0], shadow: false }));
+          });
+          // Spinning chest turbo-fan
+          add(R.body, keloMesh(new THREE.TorusGeometry(0.13, 0.022, 8, 24), M.cream, { pos: [0, 0.36, 0.21] }));
+          const fan = new THREE.Group(); fan.position.set(0, 0.36, 0.215);
+          for (let i = 0; i < 6; i++) {
+            const b = keloMesh(keloRoundedBox(0.025, 0.1, 0.01, 0.004, 0.002), gold, { shadow: false });
+            b.rotation.z = i * Math.PI / 3; b.position.set(Math.sin(b.rotation.z) * 0.055, -Math.cos(b.rotation.z) * 0.055, 0);
+            fan.add(b);
+          }
+          _anim(R.body, fan); R.fx = { fan };
+        },
+        update(R) { if (R.fx && R.fx.fan) R.fx.fan.rotation.z = skinNow() * 6.5; }
+      },
+      // 5. TECH — Copper Foundry ⭐ LEGENDARY: heavy furnace chest with pulsing molten core & twin smokestacks
+      {
+        id: 'copper_foundry', name: 'Copper Foundry', category: 'tech', priceCents: 599, currency: 'USD', rarity: 'legendary',
+        blurb: 'Legendary forge titan with twin shoulder smokestacks, anvil gauntlets, and a pulsing molten core.',
+        palette: { shell: { color: 0xb45309, metalness: 0.85, roughness: 0.26 }, cream: { color: 0x78350f, metalness: 0.65 }, cover: { color: 0x292524, metalness: 0.7 }, eye: { color: 0xfbbf24 }, eyeGlow: { color: 0xf59e0b }, led: { color: 0xf59e0b } },
+        shape: _shape({ kind: 'lathe', profile: [[0, -0.04], [0.29, 0.02], [0.33, 0.26], [0.3, 0.52], [0, 0.56]], sx: 1.06, sz: 1.02 }, { kind: 'lathe', profile: [[0, 0.16], [0.25, 0.22], [0.31, 0.42], [0.27, 0.6], [0, 0.64]], sx: 1.2, sz: 0.98 }, { kind: 'capsule', shoulder: 0.085, upper: [0.06, 0.055], elbow: 0.065, fore: [0.11, 0.095] }, { kind: 'capsule', hip: 0.08, thigh: [0.075, 0.07], knee: 0.072, shin: [0.11, 0.095] }, { kind: 'box', w: 0.16, h: 0.11, l: 0.26, toe: 0.05, sole: 0.03 }, { ears: 'none', antenna: false }),
+        parts(M, R, add) {
+          add(R.head, keloMesh(keloRoundedBox(0.4, 0.16, 0.08, 0.02, 0.01), M.cover, { pos: [0, 0.26, 0.29] }));
+          [-1, 1].forEach(s => {
+            add(R.body, keloMesh(new THREE.CylinderGeometry(0.05, 0.065, 0.42, 12), M.cover, { pos: [s * 0.22, 0.68, -0.18], rot: [-0.15, 0, s * -0.12] }));
+            add(R.body, keloMesh(new THREE.TorusGeometry(0.055, 0.014, 6, 16).rotateX(Math.PI / 2), M.shell, { pos: [s * 0.24, 0.88, -0.21] }));
+          });
+          add(R.body, keloMesh(new THREE.TorusGeometry(0.14, 0.026, 8, 24), M.cover, { pos: [0, 0.36, 0.22] }));
+          const core = keloMesh(new THREE.SphereGeometry(0.11, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff7a18 }), { pos: [0, 0.36, 0.21], shadow: false });
+          _anim(R.body, core); R.fx = { core };
+        },
+        update(R) { if (R.fx && R.fx.core) { const s = 0.92 + 0.14 * Math.sin(skinNow() * 4.5); R.fx.core.scale.setScalar(s); } }
+      },
+      // 6. NATURE — Okanagan Pine (Rare): ranger brimmed hat, pine-cone pack, hip lantern
+      {
+        id: 'okanagan_pine', name: 'Okanagan Pine', category: 'nature', priceCents: 199, currency: 'USD', rarity: 'rare',
+        blurb: 'Forest ranger Kelo with a wide-brim ranger hat, pine-cone backpack, and glowing trail lantern.',
+        palette: { shell: { color: 0x15803d, roughness: 0.55 }, cream: { color: 0xd97706, roughness: 0.65 }, cover: { color: 0x14532d }, eye: { color: 0xa7f3d0 }, eyeGlow: { color: 0x34d399 }, led: { color: 0x4ade80 } },
+        shape: KELO_SHAPE_CLASSIC,
+        parts(M, R, add) {
+          const glow = skinGlow(0xfef08a, 0.95);
+          add(R.head, keloMesh(new THREE.CylinderGeometry(0.42, 0.44, 0.03, 24), M.cream, { pos: [0, 0.54, 0] }));
+          add(R.head, keloMesh(new THREE.CylinderGeometry(0.2, 0.25, 0.22, 16), M.cream, { pos: [0, 0.66, 0] }));
+          add(R.body, keloMesh(new THREE.ConeGeometry(0.16, 0.36, 8), M.cream, { pos: [0, 0.42, -0.25], rot: [Math.PI, 0, 0] }));
+          add(R.body, keloMesh(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 10), glow, { pos: [0.27, 0.22, 0.06], shadow: false }));
+          add(R.body, keloMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.025, 10), M.cover, { pos: [0.27, 0.29, 0.06] }));
+        }
+      },
+      // 7. NATURE — Autumn Maple (Rare): curved maple-leaf crown crest, flared autumn shoulder capes
+      {
+        id: 'autumn_maple', name: 'Autumn Maple', category: 'nature', priceCents: 249, currency: 'USD', rarity: 'rare',
+        blurb: 'Crimson foliage spirit with a triple maple-leaf crown and flared autumn shoulder capes.',
+        palette: { shell: { color: 0xdc2626, roughness: 0.48 }, cream: { color: 0xf59e0b, roughness: 0.52 }, cover: { color: 0x451a03 }, eye: { color: 0xfef08a }, eyeGlow: { color: 0xfacc15 }, led: { color: 0xf97316 } },
+        shape: _shape(KELO_SHAPE_CLASSIC.head, { kind: 'lathe', profile: [[0, 0.16], [0.24, 0.22], [0.25, 0.45], [0.19, 0.61], [0, 0.64]], sx: 1.04, sz: 0.88 }, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { antenna: false }),
+        parts(M, R, add) {
+          [-0.6, 0, 0.6].forEach((rz, i) => {
+            add(R.head, keloMesh(new THREE.ConeGeometry(0.08, 0.26 + (i === 1 ? 0.08 : 0), 4), M.cream, { pos: [Math.sin(rz) * 0.14, 0.64, 0], rot: [0, 0, -rz] }));
+          });
+          [-1, 1].forEach(s => {
+            add(R.body, keloMesh(new THREE.ConeGeometry(0.16, 0.28, 5), M.cream, { pos: [s * 0.26, 0.48, -0.04], rot: [0, 0, s * -0.45] }));
+          });
+        }
+      },
+      // 8. NATURE — Glacial Frost ⭐ LEGENDARY: jagged ice-crystal crown, shoulder shards, orbiting snowflakes
+      {
+        id: 'glacial_frost', name: 'Glacial Frost', category: 'nature', priceCents: 549, currency: 'USD', rarity: 'legendary',
+        blurb: 'Legendary Cryo Monarch with a jagged ice-crystal crown, frost shards, and orbiting snowflakes.',
+        palette: { shell: { color: 0xbae6fd, metalness: 0.4, roughness: 0.14, clearcoat: 0.9 }, cream: { color: 0xf0f9ff, roughness: 0.18 }, cover: { color: 0x0284c7 }, eye: { color: 0xffffff }, eyeGlow: { color: 0x7dd3fc }, led: { color: 0x38bdf8 } },
+        shape: _shape(KELO_SHAPE_CLASSIC.head, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { ears: 'none', antenna: false }),
+        parts(M, R, add) {
+          const ice = skinGlow(0xe0f2fe, 0.88);
+          for (let i = 0; i < 6; i++) {
+            const a = i * Math.PI / 3;
+            add(R.head, keloMesh(new THREE.ConeGeometry(0.055, i % 2 ? 0.28 : 0.2, 4), ice, { pos: [Math.sin(a) * 0.2, 0.62, Math.cos(a) * 0.2], rot: [Math.cos(a) * 0.25, 0, -Math.sin(a) * 0.25], shadow: false }));
+          }
+          [-1, 1].forEach(s => add(R.body, keloMesh(new THREE.ConeGeometry(0.075, 0.34, 4), ice, { pos: [s * 0.28, 0.56, 0], rot: [0, 0, s * -0.55], shadow: false })));
+          const ring = new THREE.Group(); ring.position.set(0, 0.4, 0);
+          for (let i = 0; i < 4; i++) {
+            const a = i * Math.PI / 2;
+            ring.add(keloMesh(new THREE.OctahedronGeometry(0.06, 0), ice, { pos: [Math.cos(a) * 0.44, 0, Math.sin(a) * 0.44], shadow: false }));
+          }
+          _anim(R.body, ring); R.fx = { ring };
+        },
+        update(R) { if (R.fx && R.fx.ring) { R.fx.ring.rotation.y = skinNow() * 1.4; R.fx.ring.position.y = 0.4 + Math.sin(skinNow() * 2.5) * 0.05; } }
+      },
+      // 9. NATURE — Lake Emerald (Rare): brass diving-bell helmet, porthole visor, twin scuba tanks, flipper boots
+      {
+        id: 'lake_emerald', name: 'Lake Emerald', category: 'nature', priceCents: 249, currency: 'USD', rarity: 'rare',
+        blurb: 'Deep-water Okanagan diver with a brass-rimmed porthole helmet, twin scuba tanks, and flippers.',
+        palette: { shell: { color: 0x0d9488, metalness: 0.45, roughness: 0.2 }, cream: { color: 0xd97706, metalness: 0.75, roughness: 0.28 }, cover: { color: 0x134e4a }, eye: { color: 0x5eead4 }, eyeGlow: { color: 0x2dd4bf }, led: { color: 0x2dd4bf } },
+        shape: _shape({ kind: 'lathe', profile: skinBallHead(0.34, 0.05, 1.0), sx: 1.02, sz: 1.02 }, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, { kind: 'box', w: 0.18, h: 0.06, l: 0.34, toe: 0.09, sole: 0.02 }, { ears: 'none', antenna: false, mouth: false }),
+        parts(M, R, add) {
+          add(R.head, keloMesh(new THREE.TorusGeometry(0.16, 0.03, 10, 24), M.cream, { pos: [0, 0.28, 0.28] }));
+          add(R.head, keloMesh(new THREE.TorusGeometry(0.24, 0.026, 8, 24).rotateX(Math.PI / 2), M.cream, { pos: [0, 0.02, 0] }));
+          [-1, 1].forEach(s => {
+            add(R.body, keloMesh(new THREE.CylinderGeometry(0.065, 0.065, 0.38, 12), M.cream, { pos: [s * 0.09, 0.38, -0.24] }));
+            add(R.head, keloMesh(new THREE.TorusGeometry(0.06, 0.015, 6, 12).rotateY(Math.PI / 2), M.cream, { pos: [s * 0.33, 0.28, 0] }));
+          });
+        }
+      },
+      // 10. NATURE — Sunflower Field ⭐ LEGENDARY: 10-petal rotating sunflower halo, vine gauntlets, pollen core
+      {
+        id: 'sunflower_field', name: 'Sunflower Field', category: 'nature', priceCents: 499, currency: 'USD', rarity: 'legendary',
+        blurb: 'Legendary Solar Bloom Guardian with a rotating 10-petal sunflower halo and glowing pollen core.',
+        palette: { shell: { color: 0xfacc15, roughness: 0.38 }, cream: { color: 0x15803d, roughness: 0.55 }, cover: { color: 0x713f12 }, eye: { color: 0x22c55e }, eyeGlow: { color: 0x4ade80 }, led: { color: 0xfacc15 } },
+        shape: KELO_SHAPE_CLASSIC,
+        parts(M, R, add) {
+          const petalMat = M.shell;
+          const halo = new THREE.Group(); halo.position.set(0, 0.3, -0.14);
+          for (let i = 0; i < 10; i++) {
+            const a = i * Math.PI / 5;
+            const p = keloMesh(new THREE.ConeGeometry(0.08, 0.22, 5), petalMat, { shadow: false });
+            p.position.set(Math.sin(a) * 0.4, Math.cos(a) * 0.4, 0);
+            p.rotation.z = -a;
+            halo.add(p);
+          }
+          _anim(R.head, halo);
+          add(R.body, keloMesh(new THREE.SphereGeometry(0.11, 14, 12), skinGlow(0xfef08a, 0.95), { pos: [0, 0.36, 0.2], shadow: false }));
+          R.fx = { halo };
+        },
+        update(R) { if (R.fx && R.fx.halo) R.fx.halo.rotation.z = skinNow() * 0.6; }
+      },
+      // 11. LA — Sunset Studio Gold ⭐ LEGENDARY: mirror-gold statue, spinning star-halo, red-carpet sash, drone
+      {
+        id: 'sunset_studio', name: 'Sunset Studio Gold', category: 'la', priceCents: 699, currency: 'USD', rarity: 'legendary',
+        blurb: 'Legendary Award-Night Premiere statue in mirror gold with a spinning star halo and red-carpet sash.',
+        palette: { shell: { color: 0xfbbf24, metalness: 0.95, roughness: 0.1, clearcoat: 1.0 }, cream: { color: 0xfef3c7, metalness: 0.7 }, cover: { color: 0x991b1b, roughness: 0.4 }, eye: { color: 0xffffff }, eyeGlow: { color: 0xfef08a }, led: { color: 0xfbbf24 } },
+        shape: _shape(KELO_SHAPE_CLASSIC.head, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { antenna: false }),
+        parts(M, R, add) {
+          const starGlow = skinGlow(0xfef08a, 1);
+          add(R.body, keloMesh(keloRoundedBox(0.46, 0.08, 0.42, 0.02, 0.01), M.cover, { pos: [0, 0.4, 0], rot: [0, 0, 0.62] }));
+          const halo = new THREE.Group(); halo.position.set(0, 0.74, 0);
+          halo.add(keloMesh(new THREE.TorusGeometry(0.24, 0.02, 8, 28).rotateX(Math.PI / 2), starGlow, { shadow: false }));
+          for (let i = 0; i < 5; i++) {
+            const a = i * Math.PI * 2 / 5;
+            halo.add(keloMesh(new THREE.OctahedronGeometry(0.045, 0), starGlow, { pos: [Math.cos(a) * 0.24, 0.03, Math.sin(a) * 0.24], shadow: false }));
+          }
+          _anim(R.head, halo); R.fx = { halo };
+        },
+        update(R) { if (R.fx && R.fx.halo) { R.fx.halo.rotation.y = skinNow() * 1.8; R.fx.halo.position.y = 0.74 + Math.sin(skinNow() * 3) * 0.03; } }
+      },
+      // 12. LA — Hollywood Noir (Epic): tilted fedora, tuxedo bowtie, trench lapels, glowing silver monocle
+      {
+        id: 'hollywood_noir', name: 'Hollywood Noir', category: 'la', priceCents: 399, currency: 'USD', rarity: 'epic',
+        blurb: 'Classic 1940s detective with a tilted fedora, tuxedo bowtie, trench lapels, and glowing monocle.',
+        palette: { shell: { color: 0x0f172a, metalness: 0.35, roughness: 0.32 }, cream: { color: 0xf8fafc, roughness: 0.28 }, cover: { color: 0x020617 }, eye: { color: 0xe2e8f0 }, eyeGlow: { color: 0xf8fafc }, led: { color: 0xcbd5e1 } },
+        shape: KELO_SHAPE_CLASSIC,
+        parts(M, R, add) {
+          const hat = new THREE.Group(); hat.position.set(0.03, 0.55, 0); hat.rotation.z = -0.14; hat.rotation.x = 0.08;
+          hat.add(keloMesh(new THREE.CylinderGeometry(0.38, 0.38, 0.025, 24), M.shell));
+          hat.add(keloMesh(new THREE.CylinderGeometry(0.2, 0.24, 0.22, 20), M.shell, { pos: [0, 0.12, 0] }));
+          hat.add(keloMesh(new THREE.CylinderGeometry(0.215, 0.22, 0.04, 20), M.cream, { pos: [0, 0.04, 0] }));
+          add(R.head, hat);
+          add(R.head, keloMesh(new THREE.TorusGeometry(0.085, 0.015, 8, 20), M.cream, { pos: [0.11, 0.27, 0.29], shadow: false }));
+          add(R.body, keloMesh(new THREE.ConeGeometry(0.06, 0.1, 4), M.cover, { pos: [-0.05, 0.52, 0.2], rot: [0, 0, -Math.PI / 2] }));
+          add(R.body, keloMesh(new THREE.ConeGeometry(0.06, 0.1, 4), M.cover, { pos: [0.05, 0.52, 0.2], rot: [0, 0, Math.PI / 2] }));
+        }
+      },
+      // 13. LA — Pacific Surfer (Rare): retro shades visor, surfboard strapped to back, sandal boots
+      {
+        id: 'pacific_surfer', name: 'Pacific Surfer', category: 'la', priceCents: 299, currency: 'USD', rarity: 'rare',
+        blurb: 'Santa Monica surfer with wrap-around shades and a coral-striped surfboard strapped to his back.',
+        palette: { shell: { color: 0x06b6d4, roughness: 0.26 }, cream: { color: 0xf472b6, roughness: 0.32 }, cover: { color: 0x164e63 }, eye: { color: 0xfef08a }, eyeGlow: { color: 0xfde047 }, led: { color: 0x22d3ee } },
+        shape: _shape(KELO_SHAPE_CLASSIC.head, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, { kind: 'box', w: 0.14, h: 0.05, l: 0.25, toe: 0.04, sole: 0.02 }, { antenna: false }),
+        parts(M, R, add) {
+          add(R.head, keloMesh(keloRoundedBox(0.42, 0.1, 0.06, 0.02, 0.01), M.cover, { pos: [0, 0.28, 0.28] }));
+          const board = new THREE.Group(); board.position.set(0, 0.42, -0.26); board.rotation.z = 0.38;
+          board.add(keloMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.95, 16).scale(1, 1, 0.25), M.cream));
+          board.add(keloMesh(keloRoundedBox(0.05, 0.85, 0.08, 0.01, 0.005), M.shell, { shadow: false }));
+          add(R.body, board);
+        }
+      },
+      // 14. LA — Venice Pastel ⭐ LEGENDARY: glowing roller-skate wheels, oversized DJ headphones, spinning disco chest
+      {
+        id: 'venice_pastel', name: 'Venice Pastel', category: 'la', priceCents: 549, currency: 'USD', rarity: 'legendary',
+        blurb: 'Legendary Boardwalk Roller Disco bot with glowing skate wheels, DJ cans, and a spinning disco core.',
+        palette: { shell: { color: 0xc084fc, metalness: 0.4, roughness: 0.25 }, cream: { color: 0xfde68a, roughness: 0.35 }, cover: { color: 0x581c87 }, eye: { color: 0xf0abfc }, eyeGlow: { color: 0xe879f9 }, led: { color: 0xc084fc } },
+        shape: KELO_SHAPE_CLASSIC,
+        parts(M, R, add) {
+          const neon = skinGlow(0xf0abfc, 1);
+          ['lFoot', 'rFoot'].forEach(k => {
+            [-0.07, 0.07].forEach(z => add(R[k], keloMesh(new THREE.CylinderGeometry(0.04, 0.04, 0.16, 12).rotateZ(Math.PI / 2), neon, { pos: [0, -0.05, z], shadow: false })));
+          });
+          [-1, 1].forEach(s => add(R.head, keloMesh(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 16).rotateZ(Math.PI / 2), M.cream, { pos: [s * 0.34, 0.28, 0] })));
+          add(R.head, keloMesh(new THREE.TorusGeometry(0.34, 0.025, 8, 24, Math.PI), M.cover, { pos: [0, 0.28, 0] }));
+          const disco = keloMesh(new THREE.IcosahedronGeometry(0.12, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.95, roughness: 0.05, flatShading: true }), { pos: [0, 0.36, 0.21] });
+          _anim(R.body, disco); R.fx = { disco };
+        },
+        update(R) { if (R.fx && R.fx.disco) R.fx.disco.rotation.y = skinNow() * 2.8; }
+      },
+      // 15. LA — Kuber VIP ⭐ LEGENDARY: glowing amber KUBER taxi roof sign, chrome grille, headlight knees
+      {
+        id: 'kuber_vip', name: 'Kuber VIP', category: 'la', priceCents: 599, currency: 'USD', rarity: 'legendary',
+        blurb: 'Legendary Midnight VIP Chauffeur with an illuminated KUBER roof beacon, chrome grille, and headlight knees.',
+        palette: { shell: { color: 0x111827, metalness: 0.65, roughness: 0.2 }, clearcoat: 0.9, cream: { color: 0xf59e0b, roughness: 0.28 }, cover: { color: 0x030712 }, eye: { color: 0x38bdf8 }, eyeGlow: { color: 0x38bdf8 }, led: { color: 0xf59e0b } },
+        shape: _shape(KELO_SHAPE_CLASSIC.head, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { antenna: false }),
+        parts(M, R, add) {
+          const amber = skinGlow(0xfbbf24, 1), cyan = skinGlow(0x38bdf8, 1);
+          const sign = keloMesh(keloRoundedBox(0.28, 0.1, 0.12, 0.02, 0.01), amber, { pos: [0, 0.62, 0], shadow: false });
+          _anim(R.head, sign);
+          add(R.head, keloMesh(keloRoundedBox(0.3, 0.03, 0.14, 0.01, 0.005), M.cover, { pos: [0, 0.56, 0] }));
+          [-0.06, 0, 0.06].forEach(y => add(R.body, keloMesh(keloRoundedBox(0.26, 0.018, 0.03, 0.005, 0.002), M.cream, { pos: [0, 0.38 + y, 0.22] })));
+          ['lKnee', 'rKnee'].forEach(k => add(R[k], keloMesh(new THREE.CircleGeometry(0.05, 14), cyan, { pos: [0, 0, 0.11], shadow: false })));
+          R.fx = { sign };
+        },
+        update(R) { if (R.fx && R.fx.sign) R.fx.sign.material.opacity = 0.72 + 0.28 * Math.sin(skinNow() * 5); }
+      },
+      // 16. COSMIC — Aurora Borealis ⭐ LEGENDARY: shimmering twin aurora ribbon arcs & floating prism halo
+      {
+        id: 'aurora_borealis', name: 'Aurora Borealis', category: 'cosmic', priceCents: 649, currency: 'USD', rarity: 'legendary',
+        blurb: 'Legendary Northern Lights Sovereign with shimmering emerald-violet ribbon arcs and floating prism halo.',
+        palette: { shell: { color: 0x10b981, metalness: 0.7, roughness: 0.18 }, cream: { color: 0x8b5cf6, metalness: 0.55 }, cover: { color: 0x064e3b }, eye: { color: 0x6ee7b7 }, eyeGlow: { color: 0x34d399 }, led: { color: 0xa78bfa } },
+        shape: _shape(KELO_SHAPE_CLASSIC.head, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { antenna: false }),
+        parts(M, R, add) {
+          const em = skinGlow(0x34d399, 0.85), vio = skinGlow(0xa78bfa, 0.85);
+          const arcs = new THREE.Group(); arcs.position.set(0, 0.48, -0.08);
+          arcs.add(keloMesh(new THREE.TorusGeometry(0.46, 0.028, 8, 32, Math.PI * 1.2), em, { rot: [0, 0, -Math.PI * 0.1], shadow: false }));
+          arcs.add(keloMesh(new THREE.TorusGeometry(0.54, 0.022, 8, 32, Math.PI * 1.1), vio, { rot: [0.2, 0, -Math.PI * 0.05], shadow: false }));
+          _anim(R.body, arcs);
+          add(R.head, keloMesh(new THREE.OctahedronGeometry(0.08, 0), vio, { pos: [0, 0.68, 0], shadow: false }));
+          R.fx = { arcs };
+        },
+        update(R) { if (R.fx && R.fx.arcs) R.fx.arcs.rotation.z = Math.sin(skinNow() * 1.8) * 0.14; }
+      },
+      // 17. COSMIC — Solar Flare ⭐ LEGENDARY: 8-ray solar corona crown & twin articulated plasma wings
+      {
+        id: 'solar_flare', name: 'Solar Flare', category: 'cosmic', priceCents: 649, currency: 'USD', rarity: 'legendary',
+        blurb: 'Legendary Star-Core Phoenix with an 8-ray solar corona crown and breathing plasma wings.',
+        palette: { shell: { color: 0xea580c, metalness: 0.65, roughness: 0.22 }, cream: { color: 0xfef08a, roughness: 0.28 }, cover: { color: 0x7c2d12 }, eye: { color: 0xffffff }, eyeGlow: { color: 0xfbbf24 }, led: { color: 0xf97316 } },
+        shape: _shape(KELO_SHAPE_CLASSIC.head, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { ears: 'none', antenna: false }),
+        parts(M, R, add) {
+          const sun = skinGlow(0xfbbf24, 0.95);
+          for (let i = 0; i < 8; i++) {
+            const a = i * Math.PI / 4;
+            add(R.head, keloMesh(new THREE.ConeGeometry(0.045, 0.22, 4), sun, { pos: [Math.sin(a) * 0.26, 0.45 + Math.cos(a) * 0.2, -0.05], rot: [0, 0, -a], shadow: false }));
+          }
+          const wings = new THREE.Group(); wings.position.set(0, 0.46, -0.2);
+          [-1, 1].forEach(s => {
+            const w = keloMesh(keloRoundedBox(0.55, 0.22, 0.03, 0.02, 0.008), sun, { pos: [s * 0.34, 0.1, 0], rot: [0, s * -0.25, s * 0.35], shadow: false });
+            wings.add(w);
+          });
+          _anim(R.body, wings); R.fx = { wings };
+        },
+        update(R) { if (R.fx && R.fx.wings) { const s = 0.94 + 0.08 * Math.sin(skinNow() * 3.5); R.fx.wings.scale.set(s, s, 1); } }
+      },
+      // 18. COSMIC — Cyber Synth (Epic): neon-magenta laser visor, boombox backpack, cyan wireframe rings
+      {
+        id: 'cyber_synth', name: 'Cyber Synth', category: 'cosmic', priceCents: 399, currency: 'USD', rarity: 'epic',
+        blurb: 'Retro-futuristic synthwave rider with a neon-magenta laser visor and cassette boombox pack.',
+        palette: { shell: { color: 0xdb2777, metalness: 0.58, roughness: 0.24 }, cream: { color: 0x22d3ee, roughness: 0.28 }, cover: { color: 0x1e1b4b }, eye: { color: 0x22d3ee }, eyeGlow: { color: 0x06b6d4 }, led: { color: 0xf472b6 } },
+        shape: _shape(KELO_SHAPE_CLASSIC.head, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { antenna: false }),
+        parts(M, R, add) {
+          const cy = skinGlow(0x22d3ee, 1), pk = skinGlow(0xf472b6, 1);
+          add(R.head, keloMesh(keloRoundedBox(0.46, 0.09, 0.08, 0.015, 0.008), pk, { pos: [0, 0.28, 0.28], shadow: false }));
+          add(R.body, keloMesh(keloRoundedBox(0.36, 0.22, 0.12, 0.02, 0.01), M.cover, { pos: [0, 0.4, -0.24] }));
+          [-0.1, 0.1].forEach(x => add(R.body, keloMesh(new THREE.TorusGeometry(0.055, 0.012, 6, 16), cy, { pos: [x, 0.4, -0.305], shadow: false })));
+          ['lElbow', 'rElbow', 'lKnee', 'rKnee'].forEach(k => add(R[k], skinLimbRing(0.095, 0.014, -0.1, cy)));
+        }
+      },
+      // 19. COSMIC — Nebula Violet (Epic): pointed astrologer hat, floating brass astrolabe waist ring
+      {
+        id: 'nebula_violet', name: 'Nebula Violet', category: 'cosmic', priceCents: 349, currency: 'USD', rarity: 'epic',
+        blurb: 'Starlight astronomer in a pointed wizard-astrologer hat with a brass astrolabe waist ring.',
+        palette: { shell: { color: 0x6d28d9, metalness: 0.6, roughness: 0.26 }, cream: { color: 0xe9d5ff, roughness: 0.35 }, cover: { color: 0x2e1065 }, eye: { color: 0xf9a8d4 }, eyeGlow: { color: 0xf472b6 }, led: { color: 0xa78bfa } },
+        shape: KELO_SHAPE_CLASSIC,
+        parts(M, R, add) {
+          const star = skinGlow(0xfde047, 1);
+          add(R.head, keloMesh(new THREE.CylinderGeometry(0.4, 0.42, 0.025, 24), M.cover, { pos: [0, 0.54, 0] }));
+          add(R.head, keloMesh(new THREE.ConeGeometry(0.22, 0.48, 20), M.shell, { pos: [0, 0.78, 0] }));
+          add(R.head, keloMesh(new THREE.OctahedronGeometry(0.055, 0), star, { pos: [0, 1.03, 0], shadow: false }));
+          add(R.body, keloMesh(new THREE.TorusGeometry(0.36, 0.018, 8, 28).rotateX(Math.PI / 2 - 0.25), star, { pos: [0, 0.24, 0], shadow: false }));
+        }
+      },
+      // 20. COSMIC — Obsidian Starlight ⭐ LEGENDARY: volcanic obsidian armor, twin orbiting golden moons, chest sigil
+      {
+        id: 'obsidian_star', name: 'Obsidian Starlight', category: 'cosmic', priceCents: 699, currency: 'USD', rarity: 'legendary',
+        blurb: 'Legendary Celestial Void Emperor in volcanic obsidian glass with twin orbiting golden moons.',
+        palette: { shell: { color: 0x090d16, metalness: 0.88, roughness: 0.1, clearcoat: 1.0 }, cream: { color: 0x1e293b, metalness: 0.75 }, cover: { color: 0x020617 }, eye: { color: 0xfde047 }, eyeGlow: { color: 0xfacc15 }, led: { color: 0xfde047 } },
+        shape: _shape({ kind: 'lathe', profile: skinBallHead(0.32, 0.04, 1.02), sx: 1.04, sz: 1.02 }, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { ears: 'none', antenna: false }),
+        parts(M, R, add) {
+          const gold = skinGlow(0xfde047, 1);
+          add(R.body, keloMesh(new THREE.TorusGeometry(0.11, 0.014, 6, 6), gold, { pos: [0, 0.36, 0.21], shadow: false }));
+          [-1, 1].forEach(s => add(R.body, keloMesh(_hex(0.055, 0.26), M.cover, { pos: [s * 0.32, 0.58, 0], rot: [0, 0, s * -0.35] })));
+          const orbit = new THREE.Group(); orbit.position.set(0, 0.45, 0);
+          orbit.add(keloMesh(new THREE.SphereGeometry(0.055, 12, 10), gold, { pos: [0.46, 0.06, 0], shadow: false }));
+          orbit.add(keloMesh(new THREE.SphereGeometry(0.04, 12, 10), gold, { pos: [-0.46, -0.06, 0], shadow: false }));
+          _anim(R.head, orbit); R.fx = { orbit };
+        },
+        update(R) { if (R.fx && R.fx.orbit) R.fx.orbit.rotation.y = skinNow() * 2.1; }
+      }
+    ];
+  })()
 ];
 const KELO_SKIN_BY_ID = Object.fromEntries(KELO_SKINS.map(s => [s.id, s]));
 

@@ -39,7 +39,7 @@
     const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
     const year = typeof worldNow === 'function' ? (worldNow().year || 1) : 1;
     const pers = api.computePersonality(st, lt);
-    const career = api.laCareerFor(lt.laGigs);
+    const tally = keloLifeTally(st);
     const demand = api.SEASONAL_DEMAND[season] || api.SEASONAL_DEMAND.Spring;
     const curFest = api.FESTIVALS.find(f => f.season === season) || api.FESTIVALS[0];
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -49,7 +49,7 @@
 
     const tabs = [
       ['overview', 'Kelo’s Legacy'],
-      ['projects', 'Autonomous Career'],
+      ['projects', 'Ideas & Plans'],
       ['journal', 'Field Guide & Chapters']
     ];
     const tabBar = `<div class="flex gap-1 mb-2">${tabs.map(([id, label]) =>
@@ -70,10 +70,10 @@
           <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800"><div class="text-slate-400">Personality</div><div class="font-bold text-slate-100">✨ ${esc(pers.archetype)}${nickBadge}</div></div>
           <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800"><div class="text-slate-400">Kelowna Town Era</div><div class="font-bold text-slate-100">🏛️ Era ${lt.townEra} (Year ${year})</div></div>
         </div>
-        <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] mb-2">
-          <div class="flex justify-between font-semibold text-slate-200 mb-1"><span>🎯 Kelo’s Goal: ${esc(lt.savingsGoal.title)}</span><span>$${Math.round(keloWalletAmount())} / $${lt.savingsGoal.target}</span></div>
+        ${tally.laUnlocked ? `<div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] mb-2">
+          <div class="flex justify-between font-semibold text-slate-200 mb-1"><span>🎯 Kelo’s Dream: ${esc(lt.savingsGoal.title)}</span><span>$${Math.round(keloWalletAmount())} / $${lt.savingsGoal.target}</span></div>
           <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-400" style="width:${savPct}%"></div></div>
-        </div>
+        </div>` : ''}
         <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] space-y-0.5 mb-2">
           <div class="font-semibold text-slate-200">📌 Town Bulletin &amp; Home Comfort (${esc(season)})</div>
           <div class="text-slate-300">${esc(demand.label)} · Regular: ${esc(reg.name)}</div>
@@ -98,8 +98,8 @@
         </div>
         ${showReview ? `<div class="mt-2 p-2.5 rounded-xl bg-gradient-to-br from-slate-800/90 to-slate-900 border border-amber-400/40 text-xs text-slate-100 space-y-1">
           <div class="font-bold text-amber-300">🃏 Kelo-1 Year ${year} in Review</div>
-          <div class="text-[11px] text-slate-300">Personality: <b>${esc(pers.archetype)}</b> · Town Era: <b>${lt.townEra}</b> · Crafts: <b>${st.workshopDone || 0}</b> · Masterworks: <b>${lt.masterworks}</b></div>
-          <div class="text-[11px] text-slate-300">LA Gigs: <b>${lt.laGigs}</b> · Landmarks: <b>${lt.landmarks.length}</b> · Field Guide: <b>${Object.keys(lt.fieldGuide).length}/${api.FIELD_SPECIES.length}</b></div>
+          <div class="text-[11px] text-slate-300">Personality: <b>${esc(pers.archetype)}</b> · Town Era: <b>${lt.townEra}</b> · Crafts: <b>${tally.crafts}</b> · Harvests: <b>${tally.harvests}</b></div>
+          <div class="text-[11px] text-slate-300">${tally.laUnlocked ? `LA Roles: <b>${tally.laRoles}</b> · ` : ''}Landmarks: <b>${lt.landmarks.length}</b> · Field Guide: <b>${Object.keys(lt.fieldGuide).length}/${api.FIELD_SPECIES.length}</b></div>
         </div>` : ''}`;
     } else if (activeTab === 'projects') {
       const megaHtml = api.MEGA_PROJECTS.map(p => {
@@ -107,20 +107,20 @@
         const step = lt.megaProgress[p.id] || 0;
         return `<div class="flex items-center justify-between gap-2 p-2 rounded-lg border ${done ? 'bg-emerald-950/40 border-emerald-700/50 text-emerald-100' : 'bg-slate-900/70 border-slate-800 text-slate-200'}">
           <div class="min-w-0 flex-1"><div class="text-xs font-semibold truncate">${p.icon} ${esc(p.title)}</div><div class="text-[11px] text-slate-400 truncate">${esc(p.desc)}</div></div>
-          <span class="text-[11px] font-mono font-bold shrink-0">${done ? '✓ Built' : `${step}/${p.steps}`}</span>
+          <span class="text-[11px] font-mono font-bold shrink-0">${done ? '✓ Built' : step ? `${step}/${p.steps}` : 'Idea'}</span>
         </div>`;
       }).join('');
-      const bpList = lt.savedBlueprints.slice(0, 5).map(b => `<span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-200">${esc(b)}</span>`).join('') || '<span class="text-[11px] text-slate-400">Kelo will research blueprints on his own.</span>';
+      const bpList = lt.savedBlueprints.slice(0, 5).map(b => `<span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-200">✏️ ${esc(b)}</span>`).join('') || '<span class="text-[11px] text-slate-400">No sketches yet.</span>';
       const contactLine = api.LA_CONTACTS.map(c => esc(c.name)).join(' · ');
       body = `
-        <div class="text-[11px] text-slate-400 mb-1.5">Kelo-1 advances his own projects, research, career, and upgrades autonomously as he lives and saves.</div>
+        <div class="text-[11px] text-slate-400 mb-1.5">Ideas Kelo-1 thinks about between jobs. Nothing on this list is built, bought or earned by itself; the numbers below come from what he has really done.</div>
         <div class="space-y-1.5 mb-2">${megaHtml}</div>
         <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] space-y-1 mb-2">
-          <div class="flex justify-between"><span>🎬 LA Acting: <b>${esc(career.title)}</b> (${lt.laFilms.length} films)</span><span>Gigs: ${lt.laGigs} (+$${career.payBonus})</span></div>
-          <div class="flex justify-between"><span>🛠️ Tool Lv.${lt.toolTier} · Masterworks: ${lt.masterworks}</span><span>📦 Storage Lv.${lt.storageTier} · 🌱 Soil Lv.${lt.soilRichness}</span></div>
-          <div class="flex justify-between"><span>🏎️ Livery: <b>${esc(lt.vehicleLivery)}</b> · ⛏️ Deep Finds: ${lt.deepFinds.length}</span><span>${lt.laLoftUnlocked ? '🏖️ Beach Loft Owned' : `✈️ LA Exports: ${lt.laExports}`}</span></div>
-          <div class="text-slate-400 truncate">🤝 LA Contacts: ${contactLine}</div>
+          <div class="flex justify-between"><span>🛠️ Things built: <b>${tally.crafts}</b></span><span>🌾 Harvests: <b>${tally.harvests}</b></span></div>
+          ${tally.laUnlocked ? `<div class="flex justify-between"><span>🚆 LA trips: <b>${tally.laTrips}</b></span><span>🎬 Roles acted: <b>${tally.laRoles}</b></span></div>
+          <div class="text-slate-400 truncate">🤝 LA Contacts: ${contactLine}</div>` : ''}
         </div>
+        <div class="text-[11px] text-slate-400 mb-1">Notebook sketches (drawings only):</div>
         <div class="flex flex-wrap gap-1">${bpList}</div>`;
     } else {
       const fgHtml = api.FIELD_SPECIES.map(sp => {
@@ -137,11 +137,11 @@
       ).join('');
       body = `
         <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] mb-2 flex items-center justify-between gap-2">
-          <div><div class="font-semibold text-slate-200">${curFest.icon} Seasonal Festival: ${esc(curFest.title)}</div><div class="text-slate-400">Keepsake: ${esc(curFest.keepsake)}</div></div>
-          <span class="text-[11px] font-semibold ${lt.festivalsAttended.includes(curFest.id) ? 'text-emerald-300' : 'text-slate-400'}">${lt.festivalsAttended.includes(curFest.id) ? '✓ Attended' : 'Upcoming'}</span>
+          <div><div class="font-semibold text-slate-200">${curFest.icon} A festival Kelo wishes for: ${esc(curFest.title)}</div><div class="text-slate-400">Kelowna does not hold it yet.</div></div>
+          <span class="text-[11px] font-semibold text-slate-400">Idea</span>
         </div>
         <div class="space-y-1 mb-2">${fgHtml}</div>
-        <div class="text-[11px] text-slate-400 mb-1.5">🐾 Tricks: ${esc(lt.companionTricks.join(', '))} · 🕹️ Arcade Best: ${lt.arcadeBest} · 🏄 Surf Tricks: ${lt.surfTricks}</div>
+        <div class="text-[11px] text-slate-400 mb-1.5">🕹️ Your Pier Arcade best: ${lt.arcadeBest}</div>
         <div class="flex flex-wrap gap-1 mb-2">${lmHtml}</div>
         <div class="space-y-0.5">${chapters}</div>`;
     }
@@ -221,9 +221,8 @@
         const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
         const inLA = typeof laTrip !== 'undefined' && Boolean(laTrip.inLA);
         const todayStr = new Date().toISOString().slice(0, 10);
-        const shadow = keloSideGameState();
-        const note = api.runAutonomousLegacyStep(lt, shadow, season, inLA, todayStr);
-        keloSideGameSettle(shadow, note);
+        // Ideas and plans only (js/longterm-data.js): it reads state and changes no money or stats
+        const note = api.runAutonomousLegacyStep(lt, state, season, inLA, todayStr);
         if (note) {
           persist();
           if (!state.speechBubble) state.speechBubble = note;

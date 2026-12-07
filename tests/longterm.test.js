@@ -1,48 +1,32 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
+require('../js/polish.js');
 require('../js/longterm-data.js');
 
-test('longterm: multi-year progression, mega-projects, capsules, field guide & save backup', async (t) => {
+test('longterm: ideas & plans, capsules, field guide & save backup', async (t) => {
   const api = globalThis.keloLongTermApi;
   assert.ok(api, 'keloLongTermApi should be exposed');
 
-  await t.test('mega-projects advance stages, deduct wallet, and level townEra', () => {
-    const lt = api.defaultLongTerm();
-    const st = { wallet: 1500 };
-    for (let i = 0; i < 4; i++) {
-      assert.equal(api.contributeMegaProject(lt, 'lighthouse', st).ok, true);
-      assert.equal(api.contributeMegaProject(lt, 'foothill_bridge', st).ok, true);
+  await t.test('the timer-driven money/progress stubs are gone from the API', () => {
+    for (const k of ['contributeMegaProject', 'rollMasterwork', 'digDeepVein', 'rotateCrops', 'doActingGig',
+      'practiceSurfTrick', 'playArcadeRun', 'tryNightMarket', 'teachCompanionTrick', 'forageWeatherEvent']) {
+      assert.equal(api[k], undefined, `${k} should not exist`);
     }
-    assert.ok(lt.megaCompleted.includes('lighthouse'));
-    assert.ok(lt.megaCompleted.includes('foothill_bridge'));
-    assert.equal(lt.townEra, 3);
   });
 
-  await t.test('computePersonality & doActingGig advance LA career and films', () => {
+  await t.test('computePersonality reads what he really did (state.la.roles, life.builds, farm harvests)', () => {
     const lt = api.defaultLongTerm();
-    const st = { wallet: 0 };
-    for (let i = 0; i < 5; i++) api.doActingGig(lt, st);
-    const p = api.computePersonality({ workshopDone: 0, cropsHarvested: 0 }, lt);
-    assert.equal(p.archetype, 'Actor');
-    assert.equal(api.laCareerFor(lt.laGigs).title, 'Indie Feature Lead');
-    assert.ok(lt.laFilms.length >= 2);
-    assert.ok(st.wallet > 250);
+    assert.equal(api.computePersonality({ la: { roles: [{ id: 'a' }, { id: 'b' }] } }, lt).archetype, 'Actor');
+    assert.equal(api.computePersonality({ life: { builds: 9 } }, lt).archetype, 'Builder');
+    assert.equal(api.computePersonality({ farm: { harvests: [{}, {}, {}], mixed: { harvests: [{}] } } }, lt).archetype, 'Farmer');
+    // the old fields nothing writes count for nothing
+    assert.equal(api.computePersonality({ workshopDone: 50, cropsHarvested: 50 }, lt).scores.Builder, 0);
   });
 
-  await t.test('masterworks, deep veins, soil rotation, surf, arcade, tricks, nicknames & capsules work cleanly', () => {
+  await t.test('nicknames & capsules work cleanly', () => {
     const lt = api.defaultLongTerm();
-    const st = { wallet: 100 };
-    assert.equal(api.rollMasterwork(lt, st, 0.05).isMasterwork, true);
-    assert.equal(api.digDeepVein(lt, st, 0.5).ok, true);
-    assert.equal(api.rotateCrops(lt), 2);
-    assert.equal(api.practiceSurfTrick(lt), 1);
-    assert.equal(api.playArcadeRun(lt, 0.9).isBest, true);
-    assert.equal(api.teachCompanionTrick(lt, 'High Five'), true);
     assert.equal(api.addNickname(lt, 'Cap'), true);
-    assert.ok(api.forageWeatherEvent(lt, st, false, '2026-05-01'));
-    assert.equal(api.forageWeatherEvent(lt, st, false, '2026-05-01'), null);
-
     const t0 = Date.UTC(2026, 0, 1);
     const cap = api.sealTimeCapsule(lt, 'Happy New Year Kelo!', 30, t0);
     assert.ok(cap);
@@ -78,11 +62,39 @@ test('longterm: multi-year progression, mega-projects, capsules, field guide & s
     assert.equal(restored.fieldGuide.aurora.count, 1);
   });
 
-  await t.test('runAutonomousLegacyStep advances Kelo-1 life & island snapshot summarizes cleanly', () => {
+  await t.test('loadLongTerm hands every caller the same copy, so a save never writes back stale data', () => {
+    const store = new Map();
+    const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
+    const panelCopy = api.loadLongTerm(storage);
+    // the arcade's finishGame loads, sets its record and saves
+    const arcadeCopy = api.loadLongTerm(storage);
+    arcadeCopy.arcadeBest = 900;
+    api.saveLongTerm(arcadeCopy, storage);
+    // the panel's next persist() must not put the old record back
+    api.saveLongTerm(panelCopy, storage);
+    assert.equal(JSON.parse(store.get(api.LT_KEY)).arcadeBest, 900);
+  });
+
+  await t.test('runAutonomousLegacyStep only voices ideas: no money, stats, purchases or progress', () => {
+    const wallet = { v: 2, balance: 2000, ledger: [] };
+    const st = { wallet, health: 50, fullness: 50, unlockedFeatures: {} };
     const lt = api.defaultLongTerm();
-    const st = { wallet: 1000, workshopDone: 4 };
-    const msg1 = api.runAutonomousLegacyStep(lt, st, 'Spring', false, '2026-06-01', 0.1);
-    assert.ok(msg1 && lt.laLoftUnlocked);
+    const before = JSON.stringify({ ...lt, savedBlueprints: [], researchUnlocked: [] });
+    for (let i = 0; i < 60; i++) {
+      const note = api.runAutonomousLegacyStep(lt, st, ['Spring', 'Summer', 'Autumn', 'Winter'][i % 4], false, '2026-06-01', (i * 0.137) % 1);
+      assert.ok(note && note.length > 5);
+      assert.doesNotMatch(note, /\+\$|Unlocked|Finished building|Upgraded|Shipped|LA |Los Angeles|Loft/);
+    }
+    assert.equal(st.wallet, wallet);
+    assert.equal(wallet.balance, 2000);
+    assert.equal(wallet.ledger.length, 0);
+    assert.equal(st.health, 50);
+    assert.equal(st.fullness, 50);
+    assert.equal(lt.laLoftUnlocked, false);
+    assert.deepEqual(lt.megaCompleted, []);
+    assert.deepEqual(lt.megaProgress, {});
+    assert.deepEqual(lt.festivalsAttended, []);
+    assert.equal(JSON.stringify({ ...lt, savedBlueprints: [], researchUnlocked: [] }), before);
     const snap = api.exportIslandSnapshot(lt, st);
     const sum = api.summarizeIslandSnapshot(snap);
     assert.ok(sum && sum.includes('Era 1'));

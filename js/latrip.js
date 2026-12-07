@@ -105,9 +105,12 @@ function laKeepStub() {
         if (Array.isArray(state.unstoredItems)) state.unstoredItems.push(name);
       }
     }
-// His paper ticket (carried in his hands, then pocketed)
+// His paper ticket (carried in his hands, then pocketed). Every ticket shares one printed material: a
+// stowed ticket only frees its own geometry (keloHandoffDispose), so a new texture each time would leak.
+let laTicketMat = null;
 function laTicketMesh() {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.012, 0.12), new THREE.MeshStandardMaterial({ map: laSignTexture('VALLEY ⇄ LA · FREE PASS $0.00', { bg: '#fef3c7', fg: '#1d4ed8', w: 512, h: 128, font: 'bold 34px Inter, Arial, sans-serif' }), roughness: 0.8 }));
+      if (!laTicketMat) laTicketMat = new THREE.MeshStandardMaterial({ map: laSignTexture('VALLEY ⇄ LA · FREE PASS $0.00', { bg: '#fef3c7', fg: '#1d4ed8', w: 512, h: 128, font: 'bold 34px Inter, Arial, sans-serif' }), roughness: 0.8 });
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.012, 0.12), laTicketMat);
       m.scale.setScalar(1.001);
       m.userData.laTicket = true;
       return m;
@@ -505,8 +508,9 @@ async function laTripStart(reason = 'Off to LA') {
         laTrip.station = st;
         const line = laHomeLine(st);
         laTrip.homePath = line.path; laTrip.homeStopS = line.stopS;
-        if (!(await laWalkTo(st.entrance))) throw new Error('could not reach the station');
+        const reached = await laWalkTo(st.entrance);
         if (laTrip.abort) throw new Error('aborted');
+        if (!reached) throw new Error('could not reach the station');
         // From the entrance the trip walks him (up the ramp, along the platform)
         laTrip.walkRoot = new THREE.Group();
         laTrip.walkRoot.name = 'la-walk-home';

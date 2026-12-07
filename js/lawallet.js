@@ -7,7 +7,8 @@
 //   seen      the last earnings total read from each of his businesses: anything they earn past it is
 //             credited here (farm sales: state.farm.earnings, his website shop: state.shop.earnings,
 //             the quarry: state.quarry.earnings), so their own books keep working unchanged
-//   migrated  when an old save was first given a wallet: his past farm earnings were credited once
+//   migrated  when an old save was first given a wallet: his past farm, shop and quarry earnings were
+//             credited once (v2; a v1 wallet was given the shop and quarry part it had missed, once)
 //
 // Earning: quarry sales, workshop builds and farm sales (through their own books, watched here) and the
 // Trade Counter (tradeCounterSell). Spending: the LA shops (walletSpend). Workshop and farm supplies still
@@ -44,12 +45,15 @@ function walletState() {
       if (!W.migrated) {
         walletMigrate(W);
       } else if ((Number(W.v) || 1) < 2) {
-        // v1 saves marked shop & quarry as seen without crediting prior Homeworld earnings
+        // v1 saves marked shop & quarry as seen without crediting prior Homeworld earnings. What was credited
+        // since is read back from the ledger; a full ledger may have dropped its oldest credits (it keeps 80),
+        // and then the sum would come out short and pay those again, so a full one backfills nothing.
+        const complete = W.ledger.length < 80;
         const credited = src => W.ledger.filter(e => e.source === src && e.amount > 0).reduce((s, e) => s + e.amount, 0);
         Object.entries(WALLET_SOURCES).forEach(([k, s]) => {
           const v = s.read();
           if (Number.isFinite(v) && v > 0) {
-            const miss = walletRound(v - credited(k));
+            const miss = complete ? walletRound(v - credited(k)) : 0;
             if (miss > 0.004 && (k !== 'farm' || (W.balance === 0 && W.ledger.length === 0))) {
               walletAdd(W, miss, k, `Past ${s.label}, moved into wallet`);
             }
@@ -318,6 +322,7 @@ async function laWalkTo(target, ms = 240000) {
       const t0 = Date.now();
       let last = { ...state.botPos }, still = Date.now();
       while (Date.now() - t0 < ms) {
+        if (typeof laTrip !== 'undefined' && laTrip.busy && laTrip.abort) return false;   // the LA trip was called off on the way
         // (nothing else sends him somewhere else on the way: the trip is what he is doing)
         if (state.targetPos.x !== target.x || state.targetPos.z !== target.z) state.targetPos = { x: target.x, z: target.z };
         state.isBusy = true;

@@ -1175,10 +1175,17 @@ function plantHoverAt(clientX, clientY) {
       const targets = [aggregatePlantGroup];
       if (concretePourGroup) targets.push(concretePourGroup);
       const trucks = (state.vehicles || []).filter(v => v.kind === 'mixer' || (v.kind === 'truck' && v.hotMix)).map(v => vehicleMeshes[v.id]).filter(Boolean);
-      const hits = plantRay.intersectObjects([...targets, ...trucks], true).filter(h => h.object.visible && !(h.object.isSprite));
+      // (the raycaster ignores visibility: a hit counts only if it and every group above it are shown,
+      // so a hidden far stand-in never covers the close-up parts, nor a hidden model the stand-in)
+      const shown = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+      const hits = plantRay.intersectObjects([...targets, ...trucks], true).filter(h => !h.object.isSprite && shown(h.object));
       for (const h of hits) {
         const o = h.object;
-        if (o.userData.perfStandIn) return o.parent === aggregatePlantGroup ? 'Kelo-1 concrete and asphalt plant' : null;
+        if (o.userData.perfStandIn) {
+          // (a stand-in hangs off the plant group, or off its own wrapper group there: js/plantsite.js)
+          const top = o.parent && o.parent.userData.plantStandIns ? o.parent.parent : o.parent;
+          return top === aggregatePlantGroup ? 'Kelo-1 concrete and asphalt plant' : null;
+        }
         if (o.isInstancedMesh && o.userData.labels && h.instanceId != null && o.userData.labels[h.instanceId]) return o.userData.labels[h.instanceId];
         let p = o;
         while (p) {

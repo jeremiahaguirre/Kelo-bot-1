@@ -632,6 +632,7 @@ plantStandIns = function (kind) {
       const spots = PLANT_SOLIDS[kind].filter(s => s.w * s.d > 3 || s.h > 8).map(s => ({ x: s.x, y: s.y0 || 0, z: s.z, w: s.w, h: s.h - (s.y0 || 0), d: s.d, round: Boolean(s.round), color: s.color || 0x8b929b }));
       // the silos, tanks and stack as cylinders (not white slabs), the rest as boxes: two draws
       const g = new THREE.Group(), boxes = spots.filter(s => !s.round), rounds = spots.filter(s => s.round);
+      g.userData.plantStandIns = true;
       if (boxes.length) g.add(perfStandIns(boxes, { castShadow: true }));
       if (rounds.length) g.add(perfStandIns(rounds, { castShadow: true, round: true }));
       return g;

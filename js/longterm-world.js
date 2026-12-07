@@ -35,6 +35,28 @@
     addObstacle(o);
   }
 
+  // A mega-project shows only what is built: its parts (children, in build order) appear stage by stage
+  // as lt.megaProgress[id] climbs to the project's steps, all of them once it is complete. Returns how
+  // far along it is (0 = nothing built, 1 = complete).
+  function ltStage(g, id, lt, inLA) {
+    if (!g.userData.steps) {
+      const api = globalThis.keloLongTermApi;
+      const P = api && api.MEGA_PROJECTS ? api.MEGA_PROJECTS.find(p => p.id === id) : null;
+      g.userData.steps = P ? P.steps : 1;
+    }
+    const steps = g.userData.steps;
+    const done = Boolean(lt && Array.isArray(lt.megaCompleted) && lt.megaCompleted.includes(id));
+    const built = done ? steps : Math.min(steps, (lt && lt.megaProgress && lt.megaProgress[id]) || 0);
+    const frac = built / steps;
+    if (g.userData.stageFrac !== frac) {
+      g.userData.stageFrac = frac;
+      const n = g.children.length, show = Math.ceil(frac * n);
+      for (let i = 0; i < n; i++) g.children[i].visible = i < show;
+    }
+    g.visible = !inLA && frac > 0;
+    return frac;
+  }
+
   // The lowest ground under a point: the drawn ground or, out in the lake, its natural bed
   function ltBed(x, z) {
     const g = getIslandGroundHeight(x, z);
@@ -168,6 +190,7 @@
       fbBox(fbSpan, 0.35, 0.18, fbSteel, 0, fbH - 0.3, sz * fbW / 2);               // edge girder
       for (let x = -fbSpan / 2; x <= fbSpan / 2 + 0.01; x += fbSpan / 10) fbBox(0.1, 1.76, 0.1, fbSteel, x, fbH + 0.88, sz * fbW / 2);
     });
+    const fbTowerStart = footbridge.children.length;
     [-1, 1].forEach(sx => {
       const ex = sx * fbSpan / 2;
       // a column pair under each end of the span and a landing
@@ -186,6 +209,10 @@
       footbridge.add(stair);
       fbBox(0.3, fbH / 2, 0.3, fbSteel, sx0, fbH / 4, fbW / 2 + fbRun / 2);   // the stair's mid-span prop
     });
+    const fbTowerCount = footbridge.children.length - fbTowerStart;
+    // (build order for the stages: the stair towers and columns first, the span last)
+    const fbSpanParts = footbridge.children.slice(0, footbridge.children.length - fbTowerCount);
+    fbSpanParts.forEach(c => { footbridge.remove(c); footbridge.add(c); });
     footbridge.position.set(fbX, fbY, fbZ);
     footbridge.rotation.y = Math.atan2(-fbAcross.z, fbAcross.x);
     // solid where the stair towers stand on the ground (the road under the span stays open)
@@ -227,6 +254,8 @@
       pile.position.set(px, -len / 2, pz);
       boathouse.add(pile);
     });
+    // (build order for the stages: the piles first, then the walls, roof and door)
+    [bhBody, bhRoof, bhDoor].forEach(c => { boathouse.remove(c); boathouse.add(c); });
     boathouse.position.set(bhX, bhY, bhZ);
     boathouse.userData.obstacle = typeof obstacleBox === 'function' ? obstacleBox(bhX, bhZ, 3.4, 5.0, { building: 'boathouse' }) : { x: bhX, z: bhZ, r: 5.9 };
     boathouse.visible = false;
@@ -375,25 +404,25 @@
     const api = globalThis.keloLongTermApi;
     // the shared in-memory copy (the Life panel's own), never a localStorage read per frame
     const lt = api ? api.liveLongTerm(window.localStorage) : null;
-    const completed = lt && Array.isArray(lt.megaCompleted) ? lt.megaCompleted : [];
     const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
     const year = typeof worldNow === 'function' ? (worldNow().year || 1) : 1;
 
-    lighthouse.visible = !inLA && completed.includes('lighthouse');
-    if (lighthouse.visible && lhBeam) {
+    // (each shows the stages built so far; the lighthouse's beam only once it is complete)
+    const lhFrac = ltStage(lighthouse, 'lighthouse', lt, inLA);
+    if (lhBeam) {
       const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
-      lhBeam.visible = dark > 0.2;
+      lhBeam.visible = lhFrac >= 1 && dark > 0.2;
       if (lhBeam.visible) lhBeam.rotation.y = now * 0.0009;
     }
-
-    observatory.visible = !inLA && completed.includes('observatory');
-    ferryPier.visible = !inLA && completed.includes('ferry_pier');
-    footbridge.visible = !inLA && completed.includes('foothill_bridge');
-    boathouse.visible = !inLA && completed.includes('boathouse_restore');
-    if (completed.includes('lighthouse')) ltObstacle(lighthouse);
-    if (completed.includes('observatory')) ltObstacle(observatory);
-    if (completed.includes('boathouse_restore')) ltObstacle(boathouse);
-    if (completed.includes('foothill_bridge') && !footbridge.userData.obstacleAdded && typeof addObstacle === 'function') {
+    const obsFrac = ltStage(observatory, 'observatory', lt, inLA);
+    ltStage(ferryPier, 'ferry_pier', lt, inLA);
+    const fbFrac = ltStage(footbridge, 'foothill_bridge', lt, inLA);
+    const bhFrac = ltStage(boathouse, 'boathouse_restore', lt, inLA);
+    // (solid from the first stage: the site is fenced off while it is built)
+    if (lhFrac > 0) ltObstacle(lighthouse);
+    if (obsFrac > 0) ltObstacle(observatory);
+    if (bhFrac > 0) ltObstacle(boathouse);
+    if (fbFrac > 0 && !footbridge.userData.obstacleAdded && typeof addObstacle === 'function') {
       footbridge.userData.obstacleAdded = true;
       addObstacle(footbridge.userData.obstacles);
     }

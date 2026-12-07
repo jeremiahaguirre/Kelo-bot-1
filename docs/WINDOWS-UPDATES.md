@@ -51,7 +51,9 @@ When an update is ready, the game shows a popup (`js/desktopupdate.js`, `#deskto
 
 Rules:
 - Once per update: the ones already shown are kept in `localStorage` (`kelo1_update_popup_seen`, newest 20).
-- Never while Kelo is away on the LA trip (`laIsAway`), and not while a save is queued. It waits and looks again every second.
+- Never while Kelo is away on the LA trip (`laIsAway`), and not while someone is typing in a text box (chat, a name, a search). It waits and looks again every second.
+- It doesn't wait for saves: a save runs in one go, and **Restart now** has the app save the game first (`flushPage` in `desktop/main.js`) on both restart paths.
+- Focus starts on **Later**, so an Enter meant for something else never restarts the game.
 - After **Later**, **Restart to update** (or **Download page**) stays in Settings.
 - Only in the Windows app (it needs `window.keloDesktop.updates`); never on the website or the phone apps.
 

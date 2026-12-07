@@ -389,7 +389,7 @@
       const sheet = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.63), new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xf43f5e, emissiveIntensity: 0.35 }));
       sheet.position.z = 0.065;
       laPoster.add(frame, sheet);
-      const at = laShopToLocal(off, 2.6, 0.12);
+      const at = laShopToLocal(off, 3.4, 0.24);   // (proud of the 0.3 wall, clear of the door sconce)
       laPoster.position.set(at.x, 0.1 + 1.6, at.z);
       laPoster.rotation.y = laShopYaw(off, 0);
       laPoster.visible = false;

@@ -86,11 +86,11 @@ function keloImportSaveAndReload(payload, storage, reload) {
           <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800"><div class="text-slate-400">Personality</div><div class="font-bold text-slate-100">✨ ${esc(pers.archetype)}${nickBadge}</div></div>
           <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800"><div class="text-slate-400">Kelowna Town Era</div><div class="font-bold text-slate-100">🏛️ Era ${lt.townEra} (Year ${year})</div></div>
         </div>
-        ${tally.laUnlocked ? (lt.laLoftUnlocked ? `<div class="p-2 rounded-lg bg-emerald-950/40 border border-emerald-700/50 text-[11px] mb-2 text-emerald-100 font-semibold">🏖️ Kelo owns his ${esc(lt.savingsGoal.title)}</div>`
+        ${tally.laUnlocked ? (lt.laLoftUnlocked ? `<div class="p-2 rounded-lg bg-emerald-950/40 border border-emerald-700/50 text-[11px] mb-2 text-emerald-100 font-semibold">🏙️ Kelo owns his ${esc(lt.savingsGoal.title)}</div>`
           : `<div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] mb-2">
           <div class="flex justify-between font-semibold text-slate-200 mb-1"><span>🎯 Kelo’s Dream: ${esc(lt.savingsGoal.title)}</span><span>$${Math.round(keloWalletAmount())} / $${lt.savingsGoal.target}</span></div>
           <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-400" style="width:${savPct}%"></div></div>
-          ${savPct >= 100 ? `<button type="button" id="btnBuyLoft" class="ui-btn ui-btn-sm mt-1.5">🏖️ Buy the loft ($${lt.savingsGoal.target} from his wallet)</button>` : ''}
+          <div class="text-slate-400 mt-1">${savPct >= 100 ? 'He has saved enough. Whether and when to go and buy it is his own decision.' : 'He is saving toward it.'}</div>
         </div>`) : ''}
         <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] space-y-0.5 mb-2">
           <div class="font-semibold text-slate-200">📌 Town Bulletin &amp; Home Comfort (${esc(season)})</div>
@@ -183,20 +183,6 @@ function keloImportSaveAndReload(payload, storage, reload) {
       const days = document.getElementById('ltCapsuleDays')?.value;
       const cap = api.sealTimeCapsule(lt, note, days);
       if (cap) { persist(); if (typeof showToast === 'function') showToast('⏳ Time Capsule sealed!'); renderPanel(); }
-    });
-    document.getElementById('btnBuyLoft')?.addEventListener('click', () => {
-      // Only with LA unlocked, and paid from his wallet (a ledger entry) or not at all
-      if (lt.laLoftUnlocked || !keloLifeTally().laUnlocked || typeof walletSpend !== 'function') return;
-      if (!walletSpend(lt.savingsGoal.target, lt.savingsGoal.title, 'la')) { if (typeof showToast === 'function') showToast('Not enough in his wallet yet.'); renderPanel(); return; }
-      lt.laLoftUnlocked = true;
-      persist();
-      if (typeof state !== 'undefined' && state) {
-        state.speechBubble = `My own ${lt.savingsGoal.title}! I saved for it, and now it's mine.`;
-        if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'A Dream Come True', location: typeof currentPlaceLabel === 'function' ? currentPlaceLabel() : '', mood: '🏖️ Bought the LA Beach Loft', vitals: '', text: `Dear Diary, I bought my ${lt.savingsGoal.title} today for $${lt.savingsGoal.target}, money I saved myself.` });
-        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
-      }
-      if (typeof showToast === 'function') showToast(`🏖️ Kelo-1 bought the ${lt.savingsGoal.title}`);
-      renderPanel();
     });
     host.querySelectorAll('[data-mega-plan]').forEach(b => {
       b.addEventListener('click', () => {

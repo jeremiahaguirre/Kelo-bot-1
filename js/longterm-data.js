@@ -81,7 +81,7 @@
       deepFinds: [],
       storageTier: 1,
       soilRichness: 1,
-      savingsGoal: { title: 'LA Beach Loft', target: 1500 },
+      savingsGoal: { title: 'LA penthouse', target: 1500 },   // (the penthouse at the top of a downtown LA tower)
       vehicleLivery: 'cobalt',
       vehicleTier: 1,
       laGigs: 0,
@@ -156,6 +156,8 @@
       const parsed = raw ? JSON.parse(raw) : null;
       if (!parsed || typeof parsed !== 'object') return defaultLongTerm();
       const base = defaultLongTerm();
+      // (saves from before the loft became the downtown penthouse keep their target, under the new name)
+      if (parsed.savingsGoal && parsed.savingsGoal.title === 'LA Beach Loft') parsed.savingsGoal = { ...parsed.savingsGoal, title: base.savingsGoal.title };
       return clearLegacyStubProgress({
         ...base,
         stubFree: 0,
@@ -370,8 +372,8 @@
         ? `I keep imagining the ${p.title}. It is only an idea for now.`
         : `I keep thinking about the ${p.title}. I build it a stage at a time, and each stage needs real materials I ask for at the Post Office.`);
     }
-    if (laOn && lt.savingsGoal) {
-      ideas.push(() => `Someday I would like an ${lt.savingsGoal.title}. I have $${Math.round(walletAmountOf(st))} saved; that dream costs about $${lt.savingsGoal.target}.`);
+    if (laOn && lt.savingsGoal && !lt.laLoftUnlocked) {
+      ideas.push(() => `Someday I would like my own ${lt.savingsGoal.title}. I have $${Math.round(walletAmountOf(st))} saved; it costs about $${lt.savingsGoal.target}.`);
     }
     const fest = FESTIVALS.find(f => f.season === season);
     if (fest) ideas.push(() => `I wish Kelowna had a ${fest.title} this ${String(season).toLowerCase()}. Maybe one day.`);

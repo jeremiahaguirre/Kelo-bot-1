@@ -980,6 +980,8 @@ function upgradeUseMats(mats) {
 async function buildPlannedUpgrade(id, originLabel = 'Building an Upgrade') {
       const plan = (state.upgradePlans || []).find(x => x.id === id);
       if (!plan || upgradeSessionRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      // Never built out of thin air: every material has to have come through the Post Office first
+      if (upgradeMatsMissing(plan.mats).length) return 'needs-materials';
       upgradeSessionRunning = true;
       state.isBusy = true;
       state.isPracticing = true;
@@ -1022,8 +1024,11 @@ async function buildPlannedUpgrade(id, originLabel = 'Building an Upgrade') {
 
 function upgradePlansTick() {
       const plans = state.upgradePlans || [];
-      const next = plans[0];
-      if (next) { doWhenFree(() => buildPlannedUpgrade(next.id), { key: `upgrade-build:${next.id}` }); return true; }
+      const ready = plans.find(pl => !upgradeMatsMissing(pl.mats).length);
+      if (ready) { doWhenFree(() => buildPlannedUpgrade(ready.id), { key: `upgrade-build:${ready.id}` }); return true; }
+      // Asks turned down for two days: he lets that idea go
+      const stale = plans.find(pl => Date.now() - pl.at > 48 * 3600000);
+      if (stale) state.upgradePlans = plans.filter(x => x !== stale);
       return false;
     }
 
@@ -1067,8 +1072,24 @@ async function codeAnUpgrade(originLabel = 'Coding an Upgrade', given = null) {
           renderAllUI();
           await new Promise(r => setTimeout(r, 1100));
         }
+        // The materials it takes come through the Post Office before it is built (never out of thin air)
         const check2 = validateWorldUpgrade(code);
         const mats = check2.ok ? upgradeMaterialsFor(check2.code) : [];
+        if (check2.ok && upgradeMatsMissing(mats).length) {
+          if (!Array.isArray(state.upgradePlans)) state.upgradePlans = [];
+          const plan = { id: 'upl-' + Date.now().toString(36), code: check2.code, by, template, mats, at: Date.now() };
+          state.upgradePlans = state.upgradePlans.filter(x => x.code.name.toLowerCase() !== plan.code.name.toLowerCase());
+          state.upgradePlans.push(plan);
+          state.lastUpgradeAt = Date.now();
+          upgradeAskForMats(plan);
+          const need = upgradeMatsMissing(mats).map(m => plainItem(m.ask).toLowerCase());
+          upgradeDiary(originLabel, `⌨️ Coded: ${check2.code.name}`.slice(0, 80), `Dear Diary, I sat at NetNode and coded an upgrade for my world: ${check2.code.name}. ${check2.code.about || ''} Before I can build it I need ${need.join(', ')}, so I asked at the Post Office. Here is my code: ${JSON.stringify(check2.code)}`);
+          state.speechBubble = `I coded ${check2.code.name}! To build it for real I need ${need.join(', ')}. I asked for ${need.length === 1 ? 'it' : 'them'}.`.slice(0, 380);
+          showToast(`⌨️ Kelo-1 coded ${check2.code.name} and asked for its materials`);
+          savePersistentBrainState();
+          renderAllUI();
+          return 'needs-materials';
+        }
         const res = installWorldUpgrade(code, { by, template, unveil: false });
         if (!res.ok) {
           upgradeDiary(originLabel, '🐛 My code didn\'t pass', `Dear Diary, I tried to code ${code.name || 'an upgrade'}, but the checks said no: ${res.errors.slice(0, 2).join('; ')}.`);

@@ -154,3 +154,40 @@ describe('upgrades: validateWorldUpgrade & upgradeSchemaCheck', () => {
     assert.ok(errors.some(e => e.includes('root.d: missing')));
   });
 });
+
+describe('upgrades: materials come through the Post Office before anything is built', () => {
+  function setup() {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/upgrades.js']);
+    runInCtx(ctx, 'var offLimits = () => null; var __freeJobs = []; doWhenFree = (fn, o) => { __freeJobs.push(o && o.key); };');
+    const state = getState(ctx);
+    state.belongings = []; state.toolInventory = []; state.toys = [];
+    state.upgradePlans = [{
+      id: 'upl-test', at: Date.now(), by: 'brain', template: null,
+      code: { dsl: 1, name: 'Test Lamp', kind: 'light', place: { near: 'lake' } },
+      mats: [{ ask: 'A solar LED lamp kit', re: 'solar (led )?lamp|led lamp kit' }]
+    }];
+    return ctx;
+  }
+
+  it('a plan whose materials have not arrived is not built and not scheduled', async () => {
+    const ctx = setup();
+    assert.equal(await runInCtx(ctx, `buildPlannedUpgrade('upl-test')`), 'needs-materials');
+    assert.equal(runInCtx(ctx, 'upgradePlansTick()'), false);
+    assert.equal(runInCtx(ctx, '__freeJobs.length'), 0);
+    assert.equal(getState(ctx).upgradePlans.length, 1);
+  });
+
+  it('once the material is owned the plan is scheduled to be built', () => {
+    const ctx = setup();
+    getState(ctx).belongings.push({ name: 'A solar LED lamp kit', category: 'material' });
+    assert.equal(runInCtx(ctx, 'upgradePlansTick()'), true);
+    assert.deepEqual(Array.from(runInCtx(ctx, '__freeJobs')), ['upgrade-build:upl-test']);
+  });
+
+  it('a plan whose asks went unanswered for two days is dropped', () => {
+    const ctx = setup();
+    getState(ctx).upgradePlans[0].at = Date.now() - 49 * 3600000;
+    assert.equal(runInCtx(ctx, 'upgradePlansTick()'), false);
+    assert.equal(getState(ctx).upgradePlans.length, 0);
+  });
+});

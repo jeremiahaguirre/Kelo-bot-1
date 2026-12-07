@@ -1631,9 +1631,19 @@ function wsObstacles(floor) {
     }
 
 // Walk inside to a local point on the floor he is on
-function wsWalkTo(site, from, to) {
+function wsWalkTo(site, from, to, { leaving = false } = {}) {
       const y = wsFloorY(workshopTrip.floor);
-      return tripWalk(routeInside(site, from, to).map(p => siteToWorld(site, p.x, p.z, y)));
+      let route = routeInsideOrNull(site, from, to);
+      // (on his way out he still walks out, straight, rather than being put outside by the clean-up;
+      // the routes from every stand to the door are checked clear in tests/workshop-access.test.js)
+      if (!route && leaving) { console.warn('workshop: no clear way out, walking straight'); route = [to]; }
+      if (!route) {
+        // No clear way (something parked in the aisle): he says so and the visit stops, never walking through it
+        state.speechBubble = "Something is in the way and I can't get through to it. I'll come back when the way is clear.";
+        if (typeof renderAllUI === 'function') renderAllUI();
+        return Promise.reject(new Error('no clear route inside the Workshop'));
+      }
+      return tripWalk(route.map(p => siteToWorld(site, p.x, p.z, y)));
     }
 
 function wsOnLift(p) {
@@ -1785,7 +1795,11 @@ async function runWorkshopVisit(plan) {
           if (floor !== workshopTrip.floor && !veh) cur = await wsChangeFloor(site, cur, floor);
           const def = stop.key ? WORKSHOP_MACHINES[stop.key] : null;
           const stand = stop.stand || (def ? machineStand(def) : null);
-          if (stand) { await wsWalkTo(site, cur, stand); cur = stand; }
+          if (stand) {
+            // (no clear way to this machine: the stop fails and the visit ends; he has said why)
+            try { await wsWalkTo(site, cur, stand); } catch (e) { console.warn('workshop walk', e.message); results.push(false); break; }
+            cur = stand;
+          }
           const spotPos = def && def.at ? def.at : stand;
           if (spotPos) {
             taskLight.position.set(spotPos.x, wsFloorY(floor) + 2.4, spotPos.z);
@@ -1820,7 +1834,7 @@ async function runWorkshopVisit(plan) {
         } else {
           if (workshopTrip.floor !== 1) cur = await wsChangeFloor(site, cur, 1);
           const hub = site.walkIn[site.walkIn.length - 1];
-          await wsWalkTo(site, cur, hub);
+          await wsWalkTo(site, cur, hub, { leaving: true });
           await tripWalk([...site.walkIn.slice().reverse().map(p => siteToWorld(site, p.x, p.z, p.y)), outside]);
         }
         return results;

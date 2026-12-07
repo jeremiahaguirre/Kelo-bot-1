@@ -581,29 +581,35 @@ function buildWorkshop3D() {
       const ridge = mmBox(wsGroup, W * 0.8, 0.25, 0.5, roofMat, 0, WS_EAVE + 1.1, 0);
       if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(ridge);
       // Roof exhaust turbine vents (hidden cleanly with cutawayRoofMeshes)
+      // (own see-through materials, so they fade with the roof panels and are never baked into the walls)
+      const ventDuct = ductMat.clone(), ventCap = strapMat.clone();
+      [ventDuct, ventCap].forEach(m => { m.transparent = true; m.opacity = 0.95; });
       const roofSpinners = [];
       [-4.2, 4.2].forEach(vx => {
         const vGroup = mmGroup(wsGroup, vx, WS_EAVE + 0.82, -2.2);
-        mmBox(vGroup, 0.72, 0.35, 0.72, ductMat, 0, 0, 0);
-        const turb = mmCyl(vGroup, 0.32, 0.38, ductMat, 0, 0.52, 0);
-        mmCyl(vGroup, 0.42, 0.1, strapMat, 0, 0.74, 0);
+        mmBox(vGroup, 0.72, 0.35, 0.72, ventDuct, 0, 0, 0);
+        const turb = mmCyl(vGroup, 0.32, 0.38, ventDuct, 0, 0.52, 0);
+        mmCyl(vGroup, 0.42, 0.1, ventCap, 0, 0.74, 0);
         roofSpinners.push(turb);
         if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(vGroup);
       });
-      exhaustPuffs.onBeforeRender = () => {
+      // (animated from the frame loop: three.js never calls onBeforeRender for a Group)
+      if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
+        if (wsAnimSkip(S.x, S.z)) return;
         const busy = (typeof state !== 'undefined' && state.isBuilding) || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning));
         const now = performance.now() * 0.001;
         const spin = busy ? 7.5 : 1.4;
-        roofSpinners.forEach(t => { t.rotation.y = now * spin; });
-        puffBalls.forEach(p => {
-          if (!busy) { p.material.opacity = 0; p.visible = false; return; }
+        for (let i = 0; i < roofSpinners.length; i++) roofSpinners[i].rotation.y = now * spin;
+        for (let i = 0; i < puffBalls.length; i++) {
+          const p = puffBalls[i];
+          if (!busy) { p.material.opacity = 0; p.visible = false; continue; }
           p.visible = true;
           const u = (now * 0.45 + p.userData.phase) % 1;
           p.position.set(Math.sin(u * 6 + p.userData.phase * 5) * 0.18, u * 2.1, Math.cos(u * 5) * 0.12);
           p.scale.setScalar(0.8 + u * 1.4);
           p.material.opacity = (1 - u) * 0.32;
-        });
-      };
+        }
+      });
       if (typeof dressBuilding === 'function') dressBuilding(wsGroup, [[roofMat, 'metalroof', 1.2], [plinth, 'stone', 2]]);
 
       // Structure inside: steel columns along the walls and roof trusses
@@ -625,16 +631,19 @@ function buildWorkshop3D() {
       mmCyl(hook10, 0.01, 3.5, steel, 0, -1.7, 0);
       mmBox(hook10, 0.22, 0.28, 0.14, yellow, 0, -3.45, 0);
       mmLabel(crane, '10 T', 0.5, 0.2, 1.6, 0.25, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
-      crane.onBeforeRender = () => {
+      // (animated from the frame loop: three.js never calls onBeforeRender for a Group)
+      if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
+        if (wsAnimSkip(S.x, S.z)) return;
         const busy = (typeof state !== 'undefined' && state.isBuilding) || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning));
         const t = performance.now();
         craneBeaconMat.emissiveIntensity = busy ? (1.0 + 0.9 * Math.sin(t * 0.009)) : 0.05;
-        if (busy) {
+        // (a job that moves the crane itself, the Taurus casting lift in js/cnc.js, marks it scripted)
+        if (busy && !crane.userData.scripted) {
           crane.position.z = 0.4 + Math.sin(t * 0.0007) * 2.2;
           trolley10.position.x = Math.sin(t * 0.0011) * 0.95;
           hook10.position.y = -0.35 + Math.sin(t * 0.0016) * 0.45;
         }
-      };
+      });
       wsGroup.userData.crane = crane;
       // Rolling red tool cart & metal scrap/swarf bin on Floor 1
       const cart = mmGroup(wsGroup, -1.8, WS_F1, 2.2);
@@ -843,12 +852,22 @@ function buildWorkshop3D() {
       if (typeof perfEvery === 'function') perfEvery(4000, wsUpdateLighting); else setInterval(wsUpdateLighting, 4000);
     }
 
+// The frame-loop animations (roof vents, exhaust, cranes) rest while he is in LA or the camera is far off
+function wsAnimSkip(x, z) {
+      if (typeof laTrip !== 'undefined' && laTrip.inLA) return true;
+      if (typeof camera === 'undefined' || !camera) return false;
+      const dx = camera.position.x - x, dz = camera.position.z - z;
+      return dx * dx + dz * dz > 160 * 160;
+    }
+
 // Fewer draw calls: the building's many fixed little parts (trim, mullions, railings, columns...) are
 // baked into one mesh per material. Anything that moves or fades is left alone.
 function wsMergeStatic(root, keep, keepTrees) {
       root.updateMatrixWorld(true);
       const skip = new Set();
       keepTrees.forEach(t => { if (t) t.traverse(o => skip.add(o)); });
+      // A group in `keep` (a roof vent fading with the roofs) keeps everything under it
+      keep.forEach(k => { if (k && !k.isMesh && typeof k.traverse === 'function') k.traverse(o => skip.add(o)); });
       const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
       const byMat = new Map();
       root.traverse(o => {
@@ -1118,11 +1137,14 @@ function buildWorkshopHangar3D() {
         if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(roof);
       });
       const hK = typeof bldKit === 'function' ? bldKit() : null;
+      // (own see-through materials, so the vents fade with the roof and are never baked into the walls)
+      const hvDuct = (hK ? hK.gutter : mmMat('steel')).clone(), hvCap = (hK ? hK.darkMetal : navy).clone();
+      [hvDuct, hvCap].forEach(m => { m.transparent = true; m.opacity = 0.95; });
       [-5.5, 5.5].forEach(vx => {
         const hv = mmGroup(g, vx, H.h + 0.72, -1.6);
-        mmBox(hv, 0.76, 0.35, 0.76, hK ? hK.gutter : mmMat('steel'), 0, 0, 0);
-        mmCyl(hv, 0.34, 0.36, hK ? hK.gutter : mmMat('steel'), 0, 0.52, 0);
-        mmCyl(hv, 0.44, 0.1, hK ? hK.darkMetal : navy, 0, 0.72, 0);
+        mmBox(hv, 0.76, 0.35, 0.76, hvDuct, 0, 0, 0);
+        mmCyl(hv, 0.34, 0.36, hvDuct, 0, 0.52, 0);
+        mmCyl(hv, 0.44, 0.1, hvCap, 0, 0.72, 0);
         if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(hv);
       });
       for (let x = -hx + 0.3; x <= hx - 0.2; x += H.w / 6) {
@@ -1141,18 +1163,20 @@ function buildWorkshopHangar3D() {
       mmCyl(hook, 0.012, 3.0, 'steel', 0, -1.5, 0);
       mmBox(hook, 0.3, 0.3, 0.15, yellow, 0, -3.1, 0);
       mmLabel(crane, '20 T', 0.6, 0.3, 0.62, 0.3, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
-      crane.onBeforeRender = () => {
+      // (animated from the frame loop: three.js never calls onBeforeRender for a Group)
+      if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
+        if (wsAnimSkip(H.x, H.z)) return;
         const busy = (typeof state !== 'undefined' && state.isBuilding)
           || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning))
           || (typeof makerJob !== 'undefined' && Boolean(makerJob));
         const t = performance.now();
         hBeaconMat.emissiveIntensity = busy ? (1.0 + 0.9 * Math.sin(t * 0.009)) : 0.05;
-        if (busy) {
+        if (busy && !crane.userData.scripted) {
           crane.position.x = Math.sin(t * 0.00055) * (H.w * 0.25);
           trolley.position.z = Math.sin(t * 0.00095) * (H.d * 0.22);
           hook.position.y = -0.1 - (0.5 + 0.5 * Math.sin(t * 0.0014)) * 1.1;
         }
-      };
+      });
       g.userData.crane = crane;
       g.userData.hook = hook;
       // Lights under the trusses, facing down

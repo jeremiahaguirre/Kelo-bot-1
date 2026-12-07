@@ -364,7 +364,11 @@ registerWorkshopMachine({
           const u = ctx.model.userData, m = ctx.model;
           await writeCam(ctx, this, name, strokePoints(PART_STROKES, 1.0, 2.6));
           const crane = wsGroup.userData.crane;
-          await machineStep(ctx, 'Craning the casting onto the fixtures', 2400, k => { if (crane) crane.position.z = 0.4 - Math.sin(k * Math.PI) * 2.0; }, 'Slowly... onto the fixture plates, bolted down.');
+          // (scripted: the crane's idle sweep in js/workshopbuilding.js leaves it alone meanwhile)
+          if (crane) crane.userData.scripted = true;
+          try {
+            await machineStep(ctx, 'Craning the casting onto the fixtures', 2400, k => { if (crane) crane.position.z = 0.4 - Math.sin(k * Math.PI) * 2.0; }, 'Slowly... onto the fixture plates, bolted down.');
+          } finally { if (crane) { crane.userData.scripted = false; crane.position.z = 0.4; } }
           useWorkshopSupply('bigCasting', 1, 'Taurus job');
           useWorkshopSupply('faceMill', 1, 'Taurus job');
           useWorkshopSupply('coolant', 1, 'Taurus job');

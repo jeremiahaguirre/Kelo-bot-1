@@ -195,7 +195,7 @@
   if (typeof globalThis !== 'undefined') {
     globalThis.keloNextGenApi = {
       NG_KEY, FISH_SPECIES, LANG_PACKS, CHANGELOG_V114, WORKSHOP_ROOF_ARRAY,
-      defaultNextGen, loadNextGen, reloadNextGen, saveNextGen,
+      defaultNextGen, loadNextGen, reloadNextGen, saveNextGen, liveNextGen: loadNextGen,
       tideLevelFor, updateSolarGrid, buildStlFromTriangles, runAutonomousNextGenStep
     };
   }

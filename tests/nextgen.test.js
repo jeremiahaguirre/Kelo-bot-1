@@ -63,3 +63,29 @@ test('nextgen: wishes, solar grid, STL export', async (t) => {
     assert.equal(st.fullness, 30);
   });
 });
+
+test('nextgen: one shared live copy, read from storage once', () => {
+  const api = globalThis.keloNextGenApi;
+  let reads = 0;
+  const storage = { getItem: () => { reads += 1; return null; }, setItem: () => {} };
+  const a = api.liveNextGen(storage);
+  for (let i = 0; i < 60; i++) assert.equal(api.liveNextGen(storage), a);
+  assert.equal(reads, 1);
+});
+
+test('nextgen: no fruit, honey or cavern earnings from the step (wishes only, with or without the orchard, hives and adit)', () => {
+  const api = globalThis.keloNextGenApi;
+  const orig = Math.random;
+  try {
+    for (const extra of [{}, { orchard: true, hives: true, cavern: true }]) for (let i = 0; i < 40; i++) {
+      Math.random = () => i / 40;
+      const ng = api.defaultNextGen();
+      ng.secondPet = 'Owl';
+      const st = { wallet: 0 };
+      api.runAutonomousNextGenStep(ng, st, 'Summer', false, extra);
+      assert.equal(ng.honeyJars || 0, 0);
+      assert.equal(ng.orchardYield || 0, 0);
+      assert.equal(st.wallet, 0);
+    }
+  } finally { Math.random = orig; }
+});

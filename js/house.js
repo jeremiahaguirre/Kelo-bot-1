@@ -254,20 +254,35 @@ function buildKeloHouse3D() {
         smokeGroup.add(sm);
         return sm;
       });
-      smokeGroup.onBeforeRender = () => {
-        const season = typeof worldNow === 'function' ? String(worldNow().season || '').toLowerCase() : '';
-        const hr = typeof worldNow === 'function' ? worldNow().hour : 12;
-        const active = (season === 'autumn' || season === 'winter' || hr < 8 || hr > 18) || (typeof state !== 'undefined' && state.isSleeping);
-        const now = performance.now() * 0.001;
-        smokePuffs.forEach(p => {
-          if (!active) { p.visible = false; return; }
+      // (animated from the frame loop: three.js never calls onBeforeRender for a Group)
+      // (the season and hour are read once a second; nothing runs in LA or with the camera far off)
+      let smokeSeasonOn = false, smokeCheckAt = 0;
+      if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
+        if (typeof laTrip !== 'undefined' && laTrip.inLA) return;
+        if (typeof camera !== 'undefined' && camera) {
+          const dx = camera.position.x - HOUSE.x, dz = camera.position.z - HOUSE.z;
+          if (dx * dx + dz * dz > 160 * 160) return;
+        }
+        const nowMs = performance.now();
+        if (nowMs > smokeCheckAt) {
+          smokeCheckAt = nowMs + 1000;
+          const wn = typeof worldNow === 'function' ? worldNow() : null;
+          const season = wn ? String(wn.season || '').toLowerCase() : '';
+          const hr = wn ? wn.hour : 12;
+          smokeSeasonOn = season === 'autumn' || season === 'winter' || hr < 8 || hr > 18;
+        }
+        const active = smokeSeasonOn || (typeof state !== 'undefined' && state.isSleeping);
+        const now = nowMs * 0.001;
+        for (let i = 0; i < smokePuffs.length; i++) {
+          const p = smokePuffs[i];
+          if (!active) { p.visible = false; continue; }
           p.visible = true;
           const u = (now * 0.32 + p.userData.phase) % 1;
           p.position.set(Math.sin(u * 4 + p.userData.phase * 6) * 0.22 + u * 0.35, u * 2.4, Math.cos(u * 3) * 0.14);
           p.scale.setScalar(0.75 + u * 1.6);
           p.material.opacity = (1 - u) * 0.26;
-        });
-      };
+        }
+      });
       house.add(smokeGroup);
 
       // --- Modern floating timber deck porch with glass balustrade & steel pergola canopy
@@ -549,8 +564,11 @@ function buildKeloHouse3D() {
       // Seasonal winter snow cap on the flat roof (visible only in Winter)
       const snowCap = new THREE.Mesh(new THREE.BoxGeometry(w + 1.25, 0.08, d + 1.35), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9, transparent: true, opacity: state.roofCutaway ? 0.12 : 0.95 }));
       snowCap.position.set(0, ridgeY + 0.27, 0.1);
-      snowCap.visible = typeof currentSeason === 'function' && currentSeason() === 'Winter';
-      snowCap.onBeforeRender = () => { snowCap.visible = typeof currentSeason === 'function' && currentSeason() === 'Winter'; };
+      // (the season shows or hides its material: the object's own visibility belongs to the roof
+      // cutaway, and an onBeforeRender on a hidden mesh would never run to bring it back)
+      const snowSeason = () => { snowCap.material.visible = typeof currentSeason === 'function' && currentSeason() === 'Winter'; };
+      snowSeason();
+      if (typeof perfEvery === 'function') perfEvery(5000, snowSeason);
       house.add(snowCap); cutawayRoofMeshes.push(snowCap);
 
       // Smooth architectural stucco, matte steel, concrete and warm cedar at real size (js/materials.js)

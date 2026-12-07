@@ -108,6 +108,7 @@ async function walkToNetNodeAndLookUp(words, visitor) {
       if (state.isBusy || state.isBuilding || state.isPracticing) {
         const found = [];
         for (const w of words.slice(0, 2)) found.push([w, await lookUpWord(w)]);
+        found.where = typeof currentPlaceLabel === 'function' ? currentPlaceLabel() : null;
         return found;
       }
       state.isBusy = true;
@@ -126,6 +127,7 @@ async function walkToNetNodeAndLookUp(words, visitor) {
           const meaning = await lookUpWord(w);
           found.push([w, meaning]);
         }
+        found.where = 'NetNode Cyber Cafe';
         return found;
       } finally {
         state.isBusy = false;
@@ -420,7 +422,11 @@ Return JSON: {"reply": "...", "unknownWords": [words in their message you genuin
       if (kind === 'farewell') return sayToVisitor(`Bye ${visitor}! Come back soon. I'll tell you what I find.`, visitor);
       if (kind === 'thanks') return sayToVisitor(`You're welcome, ${visitor}!`, visitor);
       if (unknown.length && kind !== 'request') {
-        sayToVisitor(`Hmm, I don't know what "${unknown[0]}" means${unknown.length > 1 ? `, or "${unknown[1]}"` : ''}. Let me go and look it up at NetNode.`, visitor);
+        // (busy: he says so; he waits up to a minute to be free, then looks it up from wherever he is
+        // if he still isn't: walkToNetNodeAndLookUp)
+        const busyNow = state.isBusy || state.isBuilding || state.isPracticing;
+        const later = busyNow ? " I'm busy right now, so I'll look it up as soon as I can." : ' Let me go and look it up at NetNode.';
+        sayToVisitor(`Hmm, I don't know what "${unknown[0]}" means${unknown.length > 1 ? `, or "${unknown[1]}"` : ''}.${later}`, visitor);
         await explainAfterLookingUp(unknown, visitor, message);
         return;
       }
@@ -452,11 +458,11 @@ async function explainAfterLookingUp(words, visitor, message) {
       const found = await walkToNetNodeAndLookUp(words, visitor);
       const learned = found.filter(([, m]) => m);
       const reply = learned.length
-        ? `I looked it up! ${learned.map(([w, m]) => `"${w}": ${m}`).join(' And ')} Now I understand what you meant, ${visitor}.`
+        ? `I looked it up! ${learned.map(([w, m]) => `"${w}": ${m}`).join(' And ')} Now I understand what you meant about "${message.length > 50 ? message.slice(0, 47) + '...' : message}", ${visitor}.`
         : `I searched for "${found.map(([w]) => w).join('" and "')}" but couldn't find anything. Could you explain it to me, ${visitor}?`;
       sayToVisitor(reply.slice(0, 700), visitor);
       state.diaryEntries.unshift({
-        time: 'Learning New Words', location: 'NetNode Cyber Cafe', mood: '📖 Learned a new word',
+        time: 'Learning New Words', location: found.where || 'NetNode Cyber Cafe', mood: '📖 Learned a new word',
         vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
         text: `Dear Diary, ${visitor} said "${message.slice(0, 120)}" and I didn't understand all of it, so I looked it up. ${learned.map(([w, m]) => `"${w}" means: ${m}`).join(' ')}`
       });

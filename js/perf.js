@@ -363,7 +363,8 @@ function perfLRU(max, onEvict) {
 // Simple stand-ins for things too far away to see properly: one small box per spot, all drawn in one go.
 // spots: [{ x, y, z, w, h, d, color, rotY }] in the parent's space.
 function perfStandIns(spots, opts = {}) {
-      const geo = new THREE.BoxGeometry(1, 1, 1);
+      // (opts.round: upright cylinders, for silos and tanks)
+      const geo = opts.round ? new THREE.CylinderGeometry(0.5, 0.5, 1, 18) : new THREE.BoxGeometry(1, 1, 1);
       geo.translate(0, 0.5, 0); // sits on its spot
       const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
       const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));

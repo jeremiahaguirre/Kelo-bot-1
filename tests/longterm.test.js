@@ -163,3 +163,24 @@ test('longterm: ideas & plans, capsules, field guide & save backup', async (t) =
     assert.equal(ng.secondPet, 'Coastal Barn Owl');
   });
 });
+
+test('longterm: one shared live copy, so per-frame reads never parse storage and saves never revert other writes', () => {
+  const api = globalThis.keloLongTermApi;
+  const mem = new Map();
+  let reads = 0;
+  const storage = { getItem: k => { reads += 1; return mem.has(k) ? mem.get(k) : null; }, setItem: (k, v) => mem.set(k, String(v)) };
+  const panel = api.liveLongTerm(storage);           // the Life panel's copy
+  for (let i = 0; i < 120; i++) api.liveLongTerm(storage);   // two seconds of frames
+  assert.equal(reads, 1, 'storage is read once, not every frame');
+  // the arcade sets a record on the same object and saves it...
+  const arcade = api.liveLongTerm(storage);
+  assert.equal(arcade, panel);
+  arcade.arcadeBest = 4200;
+  api.saveLongTerm(arcade, storage);
+  // ...and the panel's next save (an autonomous legacy step) keeps it
+  panel.townEra = 2;
+  api.saveLongTerm(panel, storage);
+  const back = api.loadLongTerm(storage);
+  assert.equal(back.arcadeBest, 4200);
+  assert.equal(back.townEra, 2);
+});

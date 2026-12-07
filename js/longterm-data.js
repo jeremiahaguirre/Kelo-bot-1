@@ -8,7 +8,7 @@
     { id: 'lighthouse', title: 'Okanagan Island Lighthouse', desc: 'A guiding beacon on the southern point.', icon: '🗼', cost: 400, steps: 4 },
     { id: 'observatory', title: 'Hilltop Solar Observatory', desc: 'Telescope dome for stargazing & solar research.', icon: '🔭', cost: 650, steps: 5 },
     { id: 'ferry_pier', title: 'Okanagan Ferry Pier', desc: 'Expanded timber pier for lakeside voyages.', icon: '⛴️', cost: 900, steps: 5 },
-    { id: 'foothill_bridge', title: 'Foothill Scenic Footbridge', desc: 'Timber arch bridge linking foothill trails.', icon: '🌉', cost: 500, steps: 4 },
+    { id: 'foothill_bridge', title: 'Foothill Scenic Footbridge', desc: 'Steel footbridge carrying the foothill trail over the quarry haul road.', icon: '🌉', cost: 500, steps: 4 },
     { id: 'boathouse_restore', title: 'Old Boathouse Restoration', desc: 'Restores the weathered shoreline boathouse.', icon: '🏚️', cost: 550, steps: 4 },
     { id: 'indie_film', title: 'LA Indie Short Film', desc: 'Co-produce and star in Kelo-1’s own short film.', icon: '🎞️', cost: 1200, steps: 6 }
   ];
@@ -399,7 +399,7 @@
     globalThis.keloLongTermApi = {
       LT_KEY, MEGA_PROJECTS, LA_CAREER_RANKS, FESTIVALS, FIELD_SPECIES, REGULARS, LA_CONTACTS,
       SEASONAL_DEMAND, VINYL_TRACKS, HOUSE_THEMES, COMPANION_TRICK_POOL,
-      defaultLongTerm, loadLongTerm, reloadLongTerm, saveLongTerm, computePersonality, laCareerFor,
+      defaultLongTerm, loadLongTerm, reloadLongTerm, saveLongTerm, liveLongTerm: loadLongTerm, computePersonality, laCareerFor,
       addNamedLandmark, sealTimeCapsule, checkDueTimeCapsules, discoverResearch,
       addNickname, advanceDreamArc, comfortRitualFor, buildJournalChapters,
       recordFieldSighting, exportAllSaveData, importAllSaveData,

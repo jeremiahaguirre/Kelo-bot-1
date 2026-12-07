@@ -7,7 +7,7 @@
   const api = globalThis.keloNextGenApi;
   if (!api) return;
 
-  const ng = api.loadNextGen(window.localStorage);
+  const ng = api.liveNextGen(window.localStorage);
   let arcadeLoop = null;
   let lastAutoCheck = 0;
 
@@ -132,7 +132,7 @@
     canvasEl.width = W; canvasEl.height = H;
     const ctx = canvasEl.getContext('2d');
     const ltApi = globalThis.keloLongTermApi;
-    let best = ltApi ? (ltApi.loadLongTerm(window.localStorage).arcadeBest || 0) : 0;
+    let best = ltApi ? (ltApi.liveLongTerm(window.localStorage).arcadeBest || 0) : 0;
 
     let score = 0, lives = 3, level = 1, alive = true, lastT = 0;
     const keys = { left: false, right: false, up: false, down: false, fire: false };
@@ -157,7 +157,7 @@
       arcadeSfx('over');
       let isNewBest = false;
       if (ltApi) {
-        const lt = ltApi.loadLongTerm(window.localStorage);
+        const lt = ltApi.liveLongTerm(window.localStorage);
         if (score > (lt.arcadeBest || 0)) { lt.arcadeBest = score; best = score; isNewBest = true; ltApi.saveLongTerm(lt, window.localStorage); }
       }
       if (typeof showToast === 'function') showToast(isNewBest ? `🏆 New Arcade Record: ${score} pts!` : `🕹️ Game Over: ${score} pts`);

@@ -456,8 +456,8 @@ async function laRideCoaster(W) {
         }
         C.wantStop = true;
         state.moodTitle = 'Waiting for the roller coaster';
-        for (let i = 0; i < 300 && !C.hold; i++) await laWait(100);
-        if (!C.hold) { C.u = C.stationU; C.hold = true; C.wantStop = false; }
+        // (the train always comes round to the station within a lap: wait for it, never move it there)
+        while (!C.hold) await laWait(100);
         await laWait(350);
         C.lapDist = 0;
         // step over into the front car and sit down, then off it goes
@@ -477,8 +477,7 @@ async function laRideCoaster(W) {
           await laWait(100);
         }
         C.wantStop = true;
-        for (let i = 0; i < 150 && !C.hold; i++) await laWait(100);
-        if (!C.hold) { C.u = C.stationU; C.hold = true; C.wantStop = false; }
+        while (!C.hold) await laWait(100);
         // stand up and step back out on to the station deck
         indoorTrip.pose = null;
         await laTween(900, k => { C.boardK = 1 - k; });
@@ -520,8 +519,7 @@ async function laRideCarousel(W) {
         }
         // it stops with horse 0 at the gate; he steps up on to the platform beside it and climbs on
         cr.wantStop = true;
-        for (let i = 0; i < 160 && !cr.hold; i++) await laWait(100);
-        if (!cr.hold) { cr.spin.rotation.y = Math.PI * 1.5; cr.hold = true; cr.wantStop = false; }
+        while (!cr.hold) await laWait(100);   // (within a turn it stops at the gate)
         await laWalkLocal([{ x: cr.c.x, z: cr.c.z + 7.5, y: cr.Y }, { x: cr.c.x, z: cr.c.z + 5.4 * 1.12, y: cr.Y + 0.4 }], 1.2);
         cr.mountK = 0;
         cr.rider = 0;
@@ -533,8 +531,7 @@ async function laRideCarousel(W) {
         await laWait(9000);
         // round to the gate again, stop, and down he gets
         cr.wantStop = true;
-        for (let i = 0; i < 160 && !cr.hold; i++) await laWait(100);
-        if (!cr.hold) { cr.spin.rotation.y = Math.PI * 1.5; cr.hold = true; cr.wantStop = false; }
+        while (!cr.hold) await laWait(100);   // (within a turn it stops at the gate)
         indoorTrip.pose = null;
         await laTween(800, k => { cr.mountK = 1 - k; });
         cr.rider = null;
@@ -675,7 +672,11 @@ async function laSnack(W) {
       laFace(Math.PI);
       state.speechBubble = `One ${st.food}, please.`;
       await laWait(1200);
-      if (!walletSpend(st.price, `${st.food} (pier food stall)`, 'la-food')) return;
+      if (!walletSpend(st.price, `${st.food} (pier food stall)`, 'la-food')) {
+        state.speechBubble = 'Not enough in my wallet. Maybe later.';
+        await laWalkLocal([{ x: st.x, z: st.z + 2.8 }]);
+        return;
+      }
       if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: st.food, model: st.food, color: 0xd97706 }), 0, { from: new THREE.Vector3(st.x + LA_ORIGIN.x, 1.2, st.z - 1.2 + LA_ORIGIN.z) });
       const tb = W.tables[Math.floor(Math.random() * W.tables.length)];
       // (along the stalls' row, then straight down beside the table column: clear of the chairs)
@@ -879,7 +880,11 @@ async function laEatIceCream(W) {
       laFace(laShopYaw(s, Math.PI));
       state.speechBubble = `A ${it.name}, please!`;
       await laWait(1500);
-      if (!walletSpend(it.price, `${it.name} (Boardwalk Ice Cream)`, 'la-food')) return;
+      if (!walletSpend(it.price, `${it.name} (Boardwalk Ice Cream)`, 'la-food')) {
+        state.speechBubble = 'Not enough in my wallet for ice cream today.';
+        await laWalkLocal([P(-3.6, 4.0)]);
+        return;
+      }
       const cone = new THREE.Group();
       const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 10), new THREE.MeshStandardMaterial({ color: 0xd4a15a, roughness: 0.8 })); c1.rotation.x = Math.PI; c1.position.y = -0.1; cone.add(c1);
       const sc = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshStandardMaterial({ color: it.id === 'bi-mint' ? 0xa7f3d0 : 0xfbcfe8, roughness: 0.6 })); sc.position.y = 0.06; cone.add(sc);

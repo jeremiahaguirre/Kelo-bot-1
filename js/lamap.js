@@ -28,6 +28,8 @@ const LA_PLAN = {
   station: { trackA: 1775, trackB: 1858, platformW: [1742, 1762], island: [1790, 1843], y0: 880, y1: 1168, hall: [1668, 1738, 1000, 1110] },
   portal: { px: 1882, py: 1430 }
 };
+// The waterline, LA-local x (the sea is west of it): used by the surf walk, the fireworks and the surf sound
+const LA_BEACH_EDGE = (LA_PLAN.shore - 1000) * LA_K;
 
 // --- Ground -----------------------------------------------------------------------------------------
 // LA-local ground height: the beach falls to the sea in the west, the hills rise in the north, the

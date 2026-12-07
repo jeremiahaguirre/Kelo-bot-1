@@ -211,6 +211,7 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
     - LA standards: penthouse on Tower B with the lift in the central core, traffic lights, real door sizes.
     - The Kuber failed the realism standard (14 confirmed problems: drives on the lane line, turns wrong, runs red lights, 68 mph, appears and vanishes in view, no door, seat or driver). The LA machine reports them fixed (`5bf0338`); an independent re-review (code + live ride + screenshots) is running. Next for that machine: an amber phase (3-4 s) plus ~1 s all-red, and background traffic brought to the Kuber standard.
     - The background traffic has the same lane bug.
+    - Queued after the current list (Jeremiah, 2026-12-07): a walkable glass station bridge (supports to the ground, stairs and lift at both ends, Kelo uses it), and the Tower B penthouse and Tower A Sky Lounge brought up to the home world's building realism (real sizes, structure, furnished and lit rooms, PBR and weathering, Kelo uses them). Each gets an independent audit before it goes forward.
   - `fix/std-la-look` (new, based on `fix/std-la`): brings LA up to the home world's look. A side-by-side review found LA missing or weaker on:
     - ground shader, trees, grass and flowers;
     - water reflections, contact shadows, weathering;

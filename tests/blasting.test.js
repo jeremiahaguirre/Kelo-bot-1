@@ -127,4 +127,21 @@ describe('blasting: distances (real practice, as far as the map allows)', () => 
     runInCtx(ctx, `state.vehicles[0].x = -50; state.vehicles[0].broken = { why: 'a flat battery' };`);
     assert.match(runInCtx(ctx, `blastSafeAt({ x: -40, z: -300 })`), /cannot be moved/);
   });
+  it('the Workshop, garage hall, plants and the quarry office and magazine count as buildings; the crusher keeps 20 m', () => {
+    const ctx = setup();
+    ground(ctx, '() => 1');
+    const at = { x: 0, z: -300 };
+    for (const tag of ['{ workshop: true, north: true }', '{ plant: "batch" }', '{ quarry: true, part: "office" }', '{ quarry: true, part: "explosives magazine" }']) {
+      runInCtx(ctx, `worldObstacles.length = 0; worldObstacles.push(Object.assign(${tag}, { x: 60, z: -300 }))`);
+      assert.match(runInCtx(ctx, `blastSafeAt(${JSON.stringify(at)})`), /building/, tag);
+    }
+    // the crusher: 41.6 units away (the first quarry face) is fine, 25 is not
+    runInCtx(ctx, `worldObstacles.length = 0; worldObstacles.push({ quarry: true, part: 'crusher', x: 41.6, z: -300 })`);
+    assert.equal(runInCtx(ctx, `blastSafeAt(${JSON.stringify(at)})`), null);
+    runInCtx(ctx, `worldObstacles[0].x = 25`);
+    assert.match(runInCtx(ctx, `blastSafeAt(${JSON.stringify(at)})`), /crusher/);
+    // his home
+    runInCtx(ctx, `worldObstacles.length = 0; globalThis.HOUSE = { x: 70, z: -300, w: 8.4, d: 6.3 }`);
+    assert.match(runInCtx(ctx, `blastSafeAt(${JSON.stringify(at)})`), /home/);
+  });
 });

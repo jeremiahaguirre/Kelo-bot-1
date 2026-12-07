@@ -23,12 +23,24 @@
 // - Machines are driven out to at least 50 m (BLAST_MACHINE_DIST, 80 units) before the charge goes in; one he
 //   cannot move (broken down, a boat, a helicopter) stops the blast.
 // - No charge within 50 m of a building (BLAST_KEEP_BUILDINGS, 80 units), or of town.
-// The quarry face (more than 150 units from the quarry's buildings) and road lines out in the foothills stay
-// usable; a road line near buildings or town is refused when the line is planned (blastRouteCheck).
+// The quarry face (measured: the office 82 units and the magazine 88 units from the first face, the face moving
+// away from them as the quarry grows) and road lines out in the foothills stay usable; a road line near
+// buildings or town is refused when the line is planned (blastRouteCheck).
 const BLAST_SAFE_DIST = 240;          // 150 m: as far back as he goes, when the ground lets him
 const BLAST_MIN_SAFE = 96;            // 60 m: never fired from closer than this
 const BLAST_MACHINE_DIST = 80;        // 50 m: machines moved at least this far from the charge
 const BLAST_KEEP_BUILDINGS = 80;      // 50 m: no charge closer than this to a building or to town
+const BLAST_KEEP_PLANT = 32;          // 20 m: no charge closer than this to the quarry's crusher and screens
+// What counts as a building for BLAST_KEEP_BUILDINGS: anything people go into or that holds explosives. The town
+// buildings and the Storehouse and museum (`building`), the Workshop, garage hall and hangar (`workshop`), the
+// concrete and asphalt plants (`plant`), his home (HOUSE, js/house.js), and the quarry's office and explosives
+// magazine. The Machine Park is a parking yard, not a building: the machines on it are moved out of the blast
+// first, or the blast is refused (BLAST_MACHINE_DIST). The quarry's crusher and screens are plant made to stand
+// at the face, as at a real quarry: the shot is designed to throw the rock forward off the face, not back at
+// them, so they keep only BLAST_KEEP_PLANT (the crusher is 26 m from the first face).
+function blastBuildingObstacle(o) {
+      return !!(o && (o.building || o.workshop || o.plant || (o.quarry && (o.part === 'office' || o.part === 'explosives magazine'))));
+    }
 const BLAST_RETREAT_STEPS = [240, 200, 160, 128, 96];
 const BLAST_NO_TARGET = { x: 1e6, z: 1e6 };   // (pointBlocked ignores an obstacle that holds its target: none here)
 const BLAST_ROCK_GRADE = 0.55;       // ground steeper than this on a road line is rock to blast
@@ -39,7 +51,9 @@ if (typeof RW_SUPPLIES !== 'undefined' && !RW_SUPPLIES.dynamite) {
 
 // --- Is it safe to blast here? -------------------------------------------------------------------------
 function blastSafeAt(p) {
-      if (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => o.building && obstacleProbe(o, p.x, p.z).d < BLAST_KEEP_BUILDINGS)) return 'too close to a building';
+      if (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => blastBuildingObstacle(o) && obstacleProbe(o, p.x, p.z).d < BLAST_KEEP_BUILDINGS)) return 'too close to a building';
+      if (typeof HOUSE !== 'undefined' && Math.max(0, Math.hypot(HOUSE.x - p.x, HOUSE.z - p.z) - Math.hypot(HOUSE.w, HOUSE.d) / 2) < BLAST_KEEP_BUILDINGS) return 'too close to my home';
+      if (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => o.quarry && (o.part === 'crusher' || o.part === 'screens') && obstacleProbe(o, p.x, p.z).d < BLAST_KEEP_PLANT)) return 'too close to the crusher and screens';
       const K = BLAST_KEEP_BUILDINGS;
       if (typeof TOWN !== 'undefined' && p.x > TOWN.minX - K && p.x < TOWN.maxX + K && p.z > TOWN.minZ - K && p.z < TOWN.maxZ + K) return 'too close to town';
       // (machines he can drive out of the way are moved before the charge goes in: blastClearMachines)

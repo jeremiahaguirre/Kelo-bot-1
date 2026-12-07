@@ -791,6 +791,58 @@ function weatherSummaryForAI() {
     }
 
 let weatherSnowmanMesh = null;
+// The snowman he builds by his house (balls start unbuilt: scale 0, face hidden; a saved one is whole)
+function weatherBuildSnowman(sx, sz, whole) {
+      if (typeof scene === 'undefined' || !scene || typeof THREE === 'undefined') return null;
+      weatherRemoveSnowman();
+      const sm = new THREE.Group();
+      const snow = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
+      const coal = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
+      const carrot = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 });
+      const scarf = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.8 });
+      const balls = [], face = [];
+      // (each ball's origin at its bottom, so it grows up from the one below)
+      [[0.52, 0.45], [0.38, 1.18], [0.27, 1.72]].forEach(([r, y]) => {
+        const b = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10).translate(0, r, 0), snow);
+        b.position.y = y - r; b.castShadow = true; b.scale.setScalar(whole ? 1 : 0); sm.add(b); balls.push(b);
+      });
+      [-0.09, 0.09].forEach(ex => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), coal);
+        eye.position.set(ex, 1.78, 0.24); sm.add(eye); face.push(eye);
+      });
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.2, 6), carrot);
+      nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.71, 0.32); sm.add(nose); face.push(nose);
+      const sc = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.05, 6, 14), scarf);
+      sc.rotation.x = Math.PI / 2; sc.position.y = 1.48; sm.add(sc); face.push(sc);
+      face.forEach(o => { o.visible = Boolean(whole); });
+      // (its base sunk a little into the snow, on the ground where it stands)
+      const sy = typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(sx, sz) : 0;
+      sm.position.set(sx, sy - 0.05, sz);
+      sm.userData = { balls, face, melt: 1 };
+      scene.add(sm);
+      weatherSnowmanMesh = sm;
+      return sm;
+    }
+function weatherRemoveSnowman() {
+      if (!weatherSnowmanMesh) return;
+      scene.remove(weatherSnowmanMesh);
+      weatherSnowmanMesh.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      weatherSnowmanMesh = null;
+    }
+// Every few seconds: the saved snowman is put back after a reload; at the thaw it slumps and melts away
+function weatherSnowmanTick() {
+      const sn = state.snowman;
+      if (!sn) { if (weatherSnowmanMesh && !state.isPracticing) weatherRemoveSnowman(); return; }
+      const winter = currentSeason() === 'Winter';
+      if (!weatherSnowmanMesh && winter) weatherBuildSnowman(sn.x, sn.z, true);
+      if (!weatherSnowmanMesh) { if (!winter) state.snowman = null; return; }
+      if (winter) return;
+      const u = weatherSnowmanMesh.userData;
+      u.melt = Math.max(0, u.melt - 0.1);
+      weatherSnowmanMesh.scale.set(1 + (1 - u.melt) * 0.25, Math.max(0.05, u.melt), 1 + (1 - u.melt) * 0.25);
+      if (u.melt <= 0) { weatherRemoveSnowman(); state.snowman = null; }
+    }
+
 async function buildSnowmanActivity(originLabel = 'Winter Fun') {
       if (currentSeason() !== 'Winter' || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       const run = async () => {
@@ -803,30 +855,25 @@ async function buildSnowmanActivity(originLabel = 'Winter Fun') {
         state.moodTitle = 'Building a snowman';
         state.speechBubble = 'The snow is packing together nicely—time to build a snowman!';
         renderAllUI();
-        await waitForArrival(45000);
-        if (typeof scene !== 'undefined' && scene) {
-          if (weatherSnowmanMesh) scene.remove(weatherSnowmanMesh);
-          const sm = new THREE.Group();
-          const snow = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
-          const coal = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
-          const carrot = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 });
-          const scarf = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.8 });
-          [[0.52, 0.45], [0.38, 1.18], [0.27, 1.72]].forEach(([r, y]) => {
-            const b = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), snow);
-            b.position.y = y; b.castShadow = true; sm.add(b);
-          });
-          [-0.09, 0.09].forEach(ex => {
-            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), coal);
-            eye.position.set(ex, 1.78, 0.24); sm.add(eye);
-          });
-          const nose = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.2, 6), carrot);
-          nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.71, 0.32); sm.add(nose);
-          const sc = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.05, 6, 14), scarf);
-          sc.rotation.x = Math.PI / 2; sc.position.y = 1.48; sm.add(sc);
-          const sy = typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(sx, sz) : 0;
-          sm.position.set(sx, sy, sz);
-          scene.add(sm);
-          weatherSnowmanMesh = sm;
+        if ((await waitForArrival(45000)) === false) {
+          state.speechBubble = 'I couldn\'t get to the yard for the snowman. Another time.';
+          renderAllUI();
+          return false;
+        }
+        // He rolls the base, the middle and the head one after another, then gives it a face and a scarf
+        const sm = weatherBuildSnowman(sx, sz);
+        if (sm) {
+          state.microPose = 'crouch_inspect';
+          const steps = ['Rolling the big ball for the base...', 'Now the middle, and lifting it on...', 'And the head on top.'];
+          for (let i = 0; i < 3; i++) {
+            state.speechBubble = steps[i];
+            renderAllUI();
+            const ball = sm.userData.balls[i];
+            for (let k = 1; k <= 8; k++) { ball.scale.setScalar(k / 8); await new Promise(r => setTimeout(r, 500)); }
+          }
+          sm.userData.face.forEach(o => { o.visible = true; });
+          if (state.microPose === 'crouch_inspect') state.microPose = 'normal';
+          state.snowman = { x: sx, z: sz, year: typeof worldNow === 'function' ? worldNow().year || 0 : 0 };
         }
         state.happiness = Math.min(100, (state.happiness || 0) + 10);
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 8);
@@ -843,16 +890,31 @@ async function buildSnowmanActivity(originLabel = 'Winter Fun') {
 async function summerCampfireStory(originLabel = 'Summer Dusk') {
       if (currentSeason() !== 'Summer' || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       const run = async () => {
+        // (his own fire ring by the house, js/pastimes.js: he walks there and lights it, and it burns down
+        // after he leaves)
         const cf = typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.campfire ? MAP_LAYOUT.campfire : { x: -33, z: -12.5 };
+        if (typeof buildCampfire3D === 'function') buildCampfire3D();
         state.currentLocKey = 'custom';
-        state.customPlaceName = 'the lakeside campfire';
-        state.targetPos = { x: cf.x + 1.8, z: cf.z + 1.2 };
+        state.customPlaceName = 'the campfire by his house';
+        state.targetPos = { x: cf.x - 1.5, z: cf.z + 1.3 };
         state.moodEmoji = '🔥';
+        state.moodTitle = 'Lighting the campfire';
+        renderAllUI();
+        if ((await waitForArrival(45000)) === false) {
+          state.speechBubble = 'I couldn\'t get to the fire ring tonight.';
+          renderAllUI();
+          return false;
+        }
+        if (typeof rainShown === 'number' && rainShown > 0.5) {
+          state.speechBubble = 'Too wet for a fire tonight. The logs would only smoke.';
+          renderAllUI();
+          return false;
+        }
+        if (typeof pastimeFireSitting !== 'undefined') pastimeFireSitting = true;
         state.moodTitle = 'Telling stories by the campfire';
         state.speechBubble = 'Warm summer dusk by the fire—let me tell a story about the valley.';
         renderAllUI();
-        await waitForArrival(45000);
-        await new Promise(r => setTimeout(r, 3500));
+        try { await new Promise(r => setTimeout(r, 3500)); } finally { if (typeof pastimeFireLeave === 'function') pastimeFireLeave(); }
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 10);
         state.happiness = Math.min(100, (state.happiness || 0) + 8);
         if (typeof companionSay === 'function') companionSay('That was a great story, Kelo!', 3200);
@@ -883,6 +945,7 @@ window.addEventListener('DOMContentLoaded', () => {
       applyIceLook();
       rainWatersPlants(4000);
       rainReactionTick();
+      weatherSnowmanTick();
     };
     if (typeof perfEvery === 'function') perfEvery(4000, weatherSlow);
     else setInterval(weatherSlow, 4000);

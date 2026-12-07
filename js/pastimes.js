@@ -727,6 +727,17 @@ async function goSwimming(originLabel = 'Going for a Swim') {
 // --- The campfire ------------------------------------------------------------------------------
 let pastimeFire = null;
 let pastimeFireSitting = false;
+// The fire burns only when he has lit it: while he sits by it, then it burns down over PASTIME_FIRE_BURN_MS
+// once he leaves (embers glowing to the end), and rain puts it out
+const PASTIME_FIRE_BURN_MS = 8 * 60 * 1000;
+let pastimeFireBurnUntil = 0;
+function pastimeFireLeave() { pastimeFireSitting = false; pastimeFireBurnUntil = Date.now() + PASTIME_FIRE_BURN_MS; }
+// 0..1: how strongly the fire is burning now
+function pastimeFireStrength() {
+      if (pastimeFireSitting) return 1;
+      if (typeof rainShown === 'number' && rainShown > 0.5) pastimeFireBurnUntil = 0;
+      return Math.max(0, Math.min(1, (pastimeFireBurnUntil - Date.now()) / PASTIME_FIRE_BURN_MS));
+    }
 
 function buildCampfire3D() {
       if (pastimeFire || typeof scene === 'undefined' || !scene) return;
@@ -818,7 +829,7 @@ async function sitByCampfire(originLabel = 'By the Campfire') {
         renderAllUI();
         return true;
       } finally {
-        pastimeFireSitting = false;
+        if (pastimeFireSitting) pastimeFireLeave();
         if (state.microPose === 'crouch_inspect') state.microPose = 'normal';
         state.isPracticing = false;
       }
@@ -953,19 +964,19 @@ function updatePastimes(t) {
           p.material.opacity = 0.45 * (1 - k);
         });
       }
-      // Campfire: lit at night (or while he sits by it), cold ashes by day
+      // Campfire: burning only once he has lit it, dying down after he leaves (pastimeFireStrength), cold ashes
       if (pastimeFire) {
-        const lit = pastimeIsNight() || pastimeFireSitting;
+        const k = pastimeFireStrength(), lit = k > 0.04, kf = Math.sqrt(k);
         pastimeFire.flames.forEach(f => {
           f.visible = lit;
           if (!lit) return;
-          const fl = 0.85 + Math.sin(t * (9 + f.userData.i * 3)) * 0.1 + Math.sin(t * 23 + f.userData.i) * 0.06;
+          const fl = (0.85 + Math.sin(t * (9 + f.userData.i * 3)) * 0.1 + Math.sin(t * 23 + f.userData.i) * 0.06) * kf;
           f.scale.set(1 - (fl - 0.85) * 0.5, fl, 1 - (fl - 0.85) * 0.5);
           f.position.y = 0.15 + (f.userData.h * fl) / 2;
           f.rotation.y = t * (0.6 + f.userData.i * 0.3);
         });
-        pastimeFire.light.intensity = lit ? 2.2 + Math.sin(t * 17) * 0.35 + Math.sin(t * 7.3) * 0.25 : 0;
-        pastimeFire.ember.material.emissiveIntensity = lit ? 1.1 : 0.05;
+        pastimeFire.light.intensity = lit ? (2.2 + Math.sin(t * 17) * 0.35 + Math.sin(t * 7.3) * 0.25) * kf : 0;
+        pastimeFire.ember.material.emissiveIntensity = k > 0 ? 0.25 + 0.85 * kf : 0.05;
       }
       // Constellation fades after a while
       if (pastimeSky && Date.now() > pastimeSky.until) hideConstellation();

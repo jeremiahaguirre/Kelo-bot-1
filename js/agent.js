@@ -410,6 +410,8 @@ const state = {
   "mealsCooked": [],
   "soundMuted": false,
   "voiceEnabled": true,
+  // the snowman he built this winter, { x, z, year } (js/weather.js): it stands until the thaw
+  "snowman": null,
   "shop": { "listings": [], "sold": [], "earnings": 0, "builtAt": null },
   "workshop": { "known": {}, "made": [], "jobs": 0, "programs": {}, "log": [], "asked": {}, "gadgetUses": 0 },
   "printer": { "setUp": false, "skill": 0, "prints": 0, "fails": 0, "spools": [], "loadedSpoolId": null, "lessons": {}, "history": [], "designs": {}, "welcomeSent": false },

@@ -355,10 +355,24 @@ if (typeof rwLineGot === 'function') {
 function maintPartsMissing(v, service) {
       return maintServiceLines(v, service).filter(l => maintLedgerOf(l.key).owned < l.qty);
     }
+// The open parts list for this job (none once its parts were used), without touching it
+function maintFindList(v, service) {
+      return (state.requestsToUser || []).find(r => r.category === 'joblist' && r.service && r.svcVehicle === v.id && r.svcKind === service && !r.declined && !r.used) || null;
+    }
 function maintListRequest(v, service) {
-      const req = (state.requestsToUser || []).find(r => r.category === 'joblist' && r.service && r.svcVehicle === v.id && r.svcKind === service && !r.declined && !r.used) || null;
+      const req = maintFindList(v, service);
       if (req) maintSyncList(req, v, service);
       return req;
+    }
+// A part he need not ask for again: enough of it in the shop or in his arms, or already sent on another open
+// list for this machine that its own job does not use (an older save's engine list that sent the air filter,
+// before it moved to the oil service). A part both jobs use (the oil) is asked for on each.
+function maintPartCovered(v, service, l) {
+      const L = maintLedgerOf(l.key);
+      if (L.owned + L.carrying >= l.qty) return true;
+      return (state.requestsToUser || []).some(r => r.category === 'joblist' && r.service && r.svcVehicle === v.id && r.svcKind !== service && !r.declined && !r.used
+        && Array.isArray(r.lines) && r.lines.some(x => x.key === l.key && x.sent > 0)
+        && !maintServiceLines(v, r.svcKind).some(x => x.key === l.key));
     }
 // A list sent before a job's parts changed (the air filter moved from the engine job to the oil service) would
 // wait forever for a part it never asked for: the missing line is added to it once (and the list shows it
@@ -369,7 +383,7 @@ function maintSyncList(req, v, service) {
       let changed = false;
       want.forEach(l => {
         if (req.lines.some(x => x.id === l.id)) return;
-        if (maintLedgerOf(l.key).owned >= l.qty) return;
+        if (maintPartCovered(v, service, l)) return;
         req.lines.push({ ...l, sent: 0, got: 0 });
         changed = true;
       });
@@ -386,7 +400,7 @@ function maintSyncList(req, v, service) {
 function maintSendList(v, service) {
       let req = maintListRequest(v, service);
       if (req) return req;
-      const need = maintPartsMissing(v, service).map(l => ({ ...l, sent: 0, got: 0 }));
+      const need = maintPartsMissing(v, service).filter(l => !maintPartCovered(v, service, l)).map(l => ({ ...l, sent: 0, got: 0 }));
       if (!need.length) return null;
       const plain = typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name;
       req = { id: 'req-svc-' + v.id + '-' + service + '-' + Date.now().toString(36), category: 'joblist', service: true, svcVehicle: v.id, svcKind: service, icon: '🔧', urgency: 'Parts list',
@@ -494,7 +508,8 @@ if (typeof runMachineJob === 'function') {
         }
         const r = await maintBaseRunJob(key, job, originLabel);
         // used up: this machine's parts leave the ledger, and its list is done with
-        if (r === true && v && service) { maintServiceLines(v, service).forEach(l => { const L = maintLedgerOf(l.key); L.owned = Math.max(0, L.owned - l.qty); }); const req = maintListRequest(v, service); if (req) req.used = true; maintNote('parts-used', { id: v.id, service }); }
+        // (the list is found before the parts come off, and is not synced: a sync then would ask for them again)
+        if (r === true && v && service) { const req = maintFindList(v, service); maintServiceLines(v, service).forEach(l => { const L = maintLedgerOf(l.key); L.owned = Math.max(0, L.owned - l.qty); }); if (req) req.used = true; maintNote('parts-used', { id: v.id, service }); }
         return r;
       }
       return maintBaseRunJob(key, job, originLabel);

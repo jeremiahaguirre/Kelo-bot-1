@@ -1,0 +1,1054 @@
+[
+ {
+  "findings": [
+   {
+    "id": "VFX-WORK-1",
+    "severity": "high",
+    "title": "LA boardwalk fireworks are culled while in view: the bounding sphere is computed once and never refreshed",
+    "where": "js/lacoast.js:1235-1271",
+    "evidence": "fwGeo positions are rewritten every frame (needsUpdate) and the burst origin jumps up to 24 u in x and 50 u in z each burst, but geometry.boundingSphere is never reset or set. I ran a probe against the shipped three r187 (js/vendor/three/three-global.js). After burst 1 the cached sphere is centre (-40,30,-25), r=0.115. For burst 2 at (-40,30,25) seen from the pier, 36 of 36 points are inside the frustum, yet Frustum.intersectsObject(pts) returns false, so three skips the draw. Compare ambience.js:110, where chimney smoke sets an explicit boundingSphere.",
+    "how": "ran",
+    "fix": "Set fwPts.frustumCulled=false, or give fwGeo a fixed boundingSphere that covers the whole burst region (origin box plus an 11 u radius)."
+   },
+   {
+    "id": "VFX-WORK-2",
+    "severity": "high",
+    "title": "CNC flood-coolant splash almost never appears, and chips are integrated with the coolant's settings",
+    "where": "js/cnc.js:18-50, 278-282 (Haas), 381-384 (Taurus)",
+    "evidence": "wsSpray keeps one pool, u.spray, plus u.sprayDue and u.sprayLastMs per model. The Haas and the Taurus call it twice per frame (chips, then coolant), so the coolant call sees dt of about 0 and floor(sprayDue) is 0. Node probe of the real wsSpray over the 9 s Haas cycle: coolant drops emitted were 2 at 30 fps, 4 at 60 fps and 10 at 144 fps, against about 590 chips. Every call also integrates the whole pool with its own opts, so chips are culled at the coolant's life (0.45 s, or 0.4 s on the Taurus) instead of 0.6 or 0.8 s, and fall at the coolant's gravity of 6.",
+    "how": "ran",
+    "fix": "Keep a separate pool and timer for each stream (key them by opts.key), and integrate each particle with the opts it was born with."
+   },
+   {
+    "id": "VFX-WORK-3",
+    "severity": "high",
+    "title": "wsSpray allocates a new Material, Mesh and Vector3 per particle every frame, and never disposes the materials",
+    "where": "js/cnc.js:29-38, 52-56; callers garage.js:305,395, woodshop.js:333, glassstudio.js:309, cnc.js:175,279,282,382,384",
+    "evidence": "`opts.mat || (opts.mat = new THREE.MeshStandardMaterial(...))`, but every caller passes a fresh object literal each frame, so the cache never survives. My probe counted 300 distinct chip materials in one 9 s Haas cycle at 60 fps, and 590 at 144 fps. Each particle also gets a new Mesh and a new Vector3 (`p.userData.v`). Callers allocate too: `new THREE.Vector3(...)` tip, `tip.clone().add(new THREE.Vector3(...))`, and `u.spray.filter` makes a new array every frame. wsClearSpray removes the meshes but never disposes their materials.",
+    "how": "ran",
+    "fix": "Pool the particle meshes per model (or use one Points or InstancedMesh). Cache the material per colour on the model. Pass reusable scratch vectors."
+   },
+   {
+    "id": "VFX-WORK-4",
+    "severity": "high",
+    "title": "Quarry fallback shot fires without a safe blast, without rock and without sound",
+    "where": "js/quarry.js:544-556, 622-638; js/worldsfx.js:320-330",
+    "evidence": "If blastRock returns ok:false (for example 'someone is nearby', 'a machine is parked too close' or 'not far enough back'), quarryShift goes on to 'Charging the holes' and then quarryBlastFx(face). quarryBlastFx draws only 16 dust spheres that rise as one rigid group (g.position.y += k*10 over 9 s), driven by requestAnimationFrame. It has no flash, no flying rock, no ground cut and no 'blast' world edit, yet the shift's output is still counted. The boom in worldsfx is keyed on the global blastFx, which this path never sets, so the shot is silent.",
+    "how": "read",
+    "fix": "Drop the fallback: when blastRock refuses, stop the shift and say why. Otherwise route the shot through blastRock and blastEffect so the cut, the debris and the sound all happen."
+   },
+   {
+    "id": "VFX-WORK-5",
+    "severity": "medium",
+    "title": "The welding crackle follows state.isBuilding, not the arc",
+    "where": "js/worldsfx.js:438-450; js/workshop.js:103-247; js/welding.js:1028-1034",
+    "evidence": "isWelding = Boolean(state.isBuilding). isBuilding is true for the whole runWeldJob: walking to the studio, hooking up hoses, setting the regulator, putting the hood on and off, inspecting, and carrying the piece to the museum. It is also set by shopmaker.js:730 and wind.js:683. The visual arc is gated on weldRig.arc && holdingGun (welding.js:1229), so the 1850\u00b1450 Hz crackle plays with no arc showing. The gaps between the tacks are not reflected either.",
+    "how": "read",
+    "fix": "Key the crackle gain on weldRig.arc (with weldRig.arcStarted for the onset), and attenuate it from weldRig.arcAt."
+   },
+   {
+    "id": "VFX-WORK-6",
+    "severity": "medium",
+    "title": "Garage MIG and plasma sound like a spindle and look like dull orange cubes, with no arc light",
+    "where": "js/garage.js:302-308, 391-398; js/worldsfx.js:438-447; js/machines.js:429",
+    "evidence": "These run as workshop machine jobs (workshopJobRunning is set and isBuilding is false), so worldsfx plays the 132 Hz 'isMachining' hum and no arc crackle. The sparks are wsSpray boxes using a lit MeshStandardMaterial (color 0xffb74d / 0xffa94d, metalness 0, not emissive, not additive), so they do not glow or bloom. There is no flickering light (contrast welding.js forgeArcLight). The glow is only wsGlowSet on the tip and arc mesh. Sparks fall at the wsSpray default of 4 u/s\u00b2 (2.5 m/s\u00b2).",
+    "how": "read",
+    "fix": "Reuse the welding.js arc kit for these stations: an additive Points spark pool, a light that is kept in the scene at intensity 0, and arc-gated audio."
+   },
+   {
+    "id": "VFX-WORK-7",
+    "severity": "medium",
+    "title": "Work particles fall at a fraction of real gravity (1 g is 15.7 u/s\u00b2 at 1.6 u/m)",
+    "where": "js/welding.js:1263; js/cnc.js:43 (default), 175; js/woodshop.js:333; js/garage.js:305; js/blasting.js:86",
+    "evidence": "Weld sparks fall at 3.2 u/s\u00b2 = 2.0 m/s\u00b2, or 0.20 g. With vy up to 1.8 u/s they peak 0.51 u (32 cm) above the seam after 0.56 s, where real gravity gives about 6 cm, and they travel up to 1.3 u (0.83 m) in their 0.35-1.05 s life. Garage sparks and metal chips use the wsSpray default of 4 u/s\u00b2 (2.5 m/s\u00b2). Router dust and sawdust use 2.5 u/s\u00b2 (1.6 m/s\u00b2). Coolant uses 6 u/s\u00b2 (3.75 m/s\u00b2). Blast rocks use 22 u/s\u00b2 = 13.75 m/s\u00b2 (1.4 g, which is close but over).",
+    "how": "read",
+    "fix": "Use g = 9.81*1.6 for sparks, chips, droplets and rock, and model the floatiness of light dust with drag (v *= exp(-k*dt)), not with low gravity."
+   },
+   {
+    "id": "VFX-WORK-8",
+    "severity": "medium",
+    "title": "Blast dust: frame-rate-dependent drag, a short life, no settling and no wind",
+    "where": "js/blasting.js:52-60, 83",
+    "evidence": "`m.userData.v.multiplyScalar(0.96)` runs once per frame, so the total travel is v0*dt/(1-0.96): 0.83*v0 at 30 fps, 0.42*v0 at 60 fps and 0.17*v0 at 144 fps. The dust cloud's height and spread change about 4.8\u00d7 between 30 and 144 fps. With vy 2-5 u/s the cloud rises only about 0.8-2.1 u (0.5-1.3 m) at 60 fps. It grows to radius 1+2.2t u and is fully faded at t = 6.25 s (opacity 0.75-0.12t), so it never falls back and never drifts downwind. The puffs use MeshStandardMaterial spheres. Count on Fast: 8 puffs and 10 rocks; on Balanced and High: 18 and 26.",
+    "how": "read",
+    "fix": "Use exp(-k*dt) damping, add a drift from windShown (the way ambience.js chimney smoke does), and keep the cloud for tens of seconds with slow settling."
+   },
+   {
+    "id": "VFX-WORK-9",
+    "severity": "medium",
+    "title": "Blast flying rock vanishes in view at t = 7 s, and the blast light is added and removed at runtime",
+    "where": "js/blasting.js:46-47, 63-71, 87-99",
+    "evidence": "Landed rocks sit at v=0 until F.t > 7, when the whole root is removed, so 10-26 rocks pop out of existence where the player can see them. The rubble pile is made separately by earthPile beside the cut. A new PointLight(0xffb347, 60, 40, 2) is added at the shot and removed 7 s later. That changes the scene's point-light count, which in three.js changes the program key for lit materials. A recompile hitch is likely but unmeasured (no GPU here). The existing pattern is a light that is always in the scene at intensity 0 (scene.js:154 forgeArcLight). Note: a second blastEffect within 7 s would overwrite blastFx and orphan the first root. From the procedure timing I don't think that can happen.",
+    "how": "read",
+    "fix": "Fade or sink the rocks into the rubble pile (or leave them as world rubble). Keep one blast light in the scene at intensity 0 and position and pulse it."
+   },
+   {
+    "id": "VFX-WORK-10",
+    "severity": "medium",
+    "title": "Vehicle dust and exhaust: wrong stack position, tiny and short-lived, unlit, and blind to wind",
+    "where": "js/vehicles.js:502-545, 614-640; stacks js/heavymodels.js:77,141,375 with js/heavykit.js:5,16,628",
+    "evidence": "Exhaust puffs spawn at m.position.y + 2.35 u (1.47 m), -0.5 u behind centre and 0.45 u to the side, for every heavy machine. The real stack tops (metres \u00d7 HV_U 1.6, nose +x) are: dozer at x +1.05 m, top 2.56 m = 4.1 u; grader top 3.10 m = 4.96 u; dump truck top 3.15 m = 5.04 u. So the smoke starts 1.7-2.7 u below the stack, inside the body, and on the wrong side of the dozer's centre. Dust puffs: sphere radius 0.18 \u00d7 size (0.45-1.15) \u00d7 up to 3.2 growth, so at most 0.66 u (0.41 m) across, living 0.75 s. Exhaust: radius up to 0.32 u, living 0.9 s. The pool is 28 meshes using MeshBasicMaterial, so dust stays full brightness at night (no lighting). The puffs only rise (vy +0.45 to +0.75) and never settle, and windShown is ignored. No puff is tagged userData.fx.",
+    "how": "read",
+    "fix": "Let each model export its stack-top marker (the hvExhaust position) and emit from it. Use a lit or fog-and-sky-tinted material. Make puffs larger and longer-lived with settling and wind drift."
+   },
+   {
+    "id": "VFX-WORK-11",
+    "severity": "medium",
+    "title": "Concrete appears up to about 12 u from a parked mixer, and the diary overstates its size by 1.6 to 2.56\u00d7",
+    "where": "js/plants.js:852-856, 885-913, 922-924",
+    "evidence": "The truck parks once at 'side' near the start of the pour. The pour then appears in 4 steps of 25% along a path up to 12.5 u (w=1.2) long while Kelo walks it, with no stream from the chute and no truck move. truck.pouring=true sets the drum and chute moving wherever the truck is, even if readyToOperate failed and it was never driven over. The line 'down the chute...' is said even when there is no truck. Diary: `${len} m long and ${w} m wide (${m3} m\u00b3)` uses world units as metres. A path w=1.2 u is 0.75 m wide, and m3 = len*w*0.1 overstates the volume by 1.6\u00b2 = 2.56\u00d7. For example, the 12.5 u maximum reports 1.5 m\u00b3 where the real figure is 0.59 m\u00b3.",
+    "how": "read",
+    "fix": "Move the truck (or add chute extensions or a wheelbarrow) so each section is filled from within the chute's reach, and show the concrete stream. Divide by 1.6 in the diary and the m\u00b3 figure."
+   },
+   {
+    "id": "VFX-WORK-12",
+    "severity": "medium",
+    "title": "The welding rig allocates and uploads every frame, including when idle and while in LA",
+    "where": "js/welding.js:176, 358-376, 1166-1218, 1222-1241, 1248, 520-548; js/weldstudio.js:312-317; js/realism.js:682",
+    "evidence": "updateWeldingStudio runs every frame (realism.js:682), and once the rig is built (at studio build) updateWeldingRigAfterPose runs every frame. Allocations: Object.values(weldRig.cables); per cable, `c.a(new THREE.Vector3())`, `c.b(new THREE.Vector3())` and a 6\u00d7toFixed key string. While the hand moves, the key changes, so a new CatmullRomCurve3 and TubeGeometry (len\u00d730 segments) are built each frame along with 5 clones. updateWeldArc calls `weldLocal(0, 0.92, 0)` without an out vector. The weld pose calls weldLocal(...) twice without out, plus `seam.clone()`. updateWeldBead sets instanceMatrix.needsUpdate and instanceColor.needsUpdate on 4 InstancedMeshes (140/140/70/70) every frame even with 0 ripples, and the spark position and colour attributes are re-uploaded with 0 sparks alive.",
+    "how": "read",
+    "fix": "Skip the rig update when !weldRig.active and nothing is alive. Pass scratch outs. Only rebuild a cable when an endpoint moves by more than about 1 cm, and reuse a fixed-segment tube via a position attribute. Only flag needsUpdate when something changed."
+   },
+   {
+    "id": "VFX-WORK-13",
+    "severity": "medium",
+    "title": "No work or machine effect is tagged userData.fx, so the required fx-count proof can't be produced",
+    "where": "js/welding.js, cnc.js, garage.js, woodshop.js, glassstudio.js, additive.js, blasting.js, quarry.js, vehicles.js, plantmodels.js, lacoast.js",
+    "evidence": "grep finds userData.fx only in ambience.js (air motes, chimney smoke, flags, townspeople, cars, lamplight pools) and scatter.js (grass, flowers). GEMINI.md:115 requires 'userData.fx counts showing the effects are actually drawn'.",
+    "how": "read",
+    "fix": "Tag every effect root (weld sparks, arc, fumes, bead; spray; puffs; blast; quarry dust; vehicle dust and exhaust; plant plumes; fireworks; pier steam)."
+   },
+   {
+    "id": "VFX-WORK-14",
+    "severity": "medium",
+    "title": "The blast boom is probably ducked to 35% by Kelo's own 'Fire in the hole' line",
+    "where": "js/blasting.js:136-139; js/voice.js:260-282; js/worldsfx.js:282-284",
+    "evidence": "The bubble 'Fire in the hole! Fire in the hole! Fire in the hole!' (53 characters) is set, and blastEffect follows 1800 ms later. TTS starts 450 ms after the bubble (bubbleTimer) at rate 0.88-1.12. worldsfx sets master gain to 0.35 while keloVoice.speaking. At typical TTS speeds (about 13-20 chars/s, which is 2.7-4 s for this line) the speech is still running at the blast, so the boom plays ducked. The shot also goes off while he is still calling the warning. This is an estimate: there is no TTS or audio in headless.",
+    "how": "read",
+    "fix": "await the end of the warning (an onend promise) before firing, and don't duck one-shot impacts (send the boom past the ducked master)."
+   },
+   {
+    "id": "VFX-WORK-15",
+    "severity": "low",
+    "title": "Spoken work lines that don't match what he does, or that read sound effects aloud",
+    "where": "js/welding.js:986-1012; js/voice.js:73-86",
+    "evidence": "keloShouldSpeakBubble does not filter onomatopoeia, so TTS reads 'Bzzzzzzt... push the puddle along' and 'Crackle... drag the rod along'. TIG: 'Dab the filler rod in' is said, but the left hand rests on the table (weldSolveArm('left', weldLocal(0.32,0.96,0.64))) with nothing in it. Stick: 'Chip the slag off' is said, but there is no slag mesh, no chipping hammer and no chipping motion (2600 ms 'look' pose). 'Hood down. Tack, tack, tack' is set before weldHoodDown() runs. The ~70-character tack line is probably cut off by interrupt=true when 'Tacks look good...' arrives about 3.5 s later (estimated; no TTS here).",
+    "how": "read",
+    "fix": "Strip onomatopoeia or speak it as SFX. Add a filler rod in the left hand for TIG, and a slag layer plus a chipping step for stick. Order the line after the hood is down."
+   },
+   {
+    "id": "VFX-WORK-16",
+    "severity": "low",
+    "title": "LA fireworks physics and scale are well short of real shells, and there is no sound or launch",
+    "where": "js/lacoast.js:1249-1271",
+    "evidence": "Bursts happen at y 24-36 u (15-22.5 m), and display shells break at about 100 m or more. The burst radius is 11 u (6.9 m) and grows linearly at a constant 3.3 m/s (real stars start at tens of m/s and then decelerate). Fall is k\u00b2\u00d74.5 u over 2.1 s, an effective 2.04 u/s\u00b2 = 1.27 m/s\u00b2. There are 36 single-colour points of size 0.75 u (0.47 m), no rising shell trail, and no sound in worldsfx. They fire every 7-14 s whenever skyDarkness \u2265 0.65, with no event or schedule behind them. The LA layer is correct: laSceneEnter runs laOnLayers(laWorld.group) after the builders.",
+    "how": "read",
+    "fix": "Launch a shell with a trail to about 100 m+ (160 u+). Give the stars drag-limited ballistic motion at real g with a few colours, add a delayed boom (distance/343 m/s), and tie the show to an event."
+   },
+   {
+    "id": "VFX-WORK-17",
+    "severity": "low",
+    "title": "Post-processing puffs and the EDM spark freeze in place when a step ends",
+    "where": "js/additive.js:90-105, 112-118, 124-146",
+    "evidence": "wsPuff only ages and removes puffs while it is being called. postStop never clears u.puffs, and no stop passes opts.after, so up to 10 puffs (opacity up to 0.7) stay hanging inside the depowder, bead-blast, waterjet and unpack stations. EDM leaves u.spark visible with an 80% chance and at a random glow. powderBedFrame allocates 3 Vector3s per frame (top, the up axis, top.clone()).",
+    "how": "read",
+    "fix": "Clear the puffs and hide the spark in postStop after machineStep, and hoist the vectors to module scratch."
+   },
+   {
+    "id": "VFX-WORK-18",
+    "severity": "low",
+    "title": "Glass-shop steam is drawn as solid tumbling cubes",
+    "where": "js/glassstudio.js:307-310; js/cnc.js:30-41",
+    "evidence": "wsSpray with color 0xf1f5f9 is MM_GEO.box at 0.02 u (1.25 cm), MeshStandardMaterial opacity 0.9, spinning at 12 rad/s about x, for a 0.7 s life.",
+    "how": "read",
+    "fix": "Use soft sprites or Points with the plant puff texture (the plantmodels.js makePlantPlume pattern)."
+   },
+   {
+    "id": "VFX-WORK-19",
+    "severity": "low",
+    "title": "Dirt tipping: the dump box snaps up instantly, the dirt drops into the pit as one rigid tumbling lump, and a material leaks",
+    "where": "js/earthworks.js:255-283; js/disposal.js:85-107, 188-205",
+    "evidence": "truckTip sets `u.bed.rotation.z = 0.85` in one step and later sets it back to `0`, with no hoist travel. tipDirtIntoPit sets truck.rotY instantly to face the pit (the truck spins on the spot). The load is one DodecahedronGeometry clump on a linear path plus a sine arc that tumbles at 6.4 and 3.6 rad/s, with no dust. dropIntoPit disposes the geometry but not the clump's MeshStandardMaterial.",
+    "how": "read",
+    "fix": "Tween the hoist (about 10-15 s on real trucks), drive or turn the truck to the rim, pour the load as particles or a slumping mesh with dust, and dispose the material."
+   },
+   {
+    "id": "VFX-WORK-20",
+    "severity": "low",
+    "title": "Plant and crusher plumes ignore the real wind; the hot-mix truck's plume drifts in the truck's own frame",
+    "where": "js/plantmodels.js:1014-1027; js/plants.js:1044-1052; js/quarry.js:394-401",
+    "evidence": "updatePlantPlume drifts along local +x at a fixed `wind` (0.35, or 0.2 for trucks). The truck plume is parented to the truck mesh, so its drift turns with the truck's heading. Quarry crusher dust rises straight up 5.2 u. windShown (wind.js) is used only by ambience.js and look.js.",
+    "how": "read",
+    "fix": "Use windShown.angle and windShown.s in world space (convert into the parent's local frame), as the chimney smoke shader does."
+   }
+  ],
+  "meets": [
+   "Weld arc kit (welding.js:1222-1300): the arc line, the white-hot core, the studio flare, forgeArcLight and spark emission all switch on only when weldRig.arc && holdingGun && keloWeldTipGlow, and switch off with weldStrike(false), finishWeldingSession's finally, and a reload (DOMContentLoaded resets the hood and gloves). Effect and action are tied together.",
+   "Weld colours: arc 0xb8dcff/0xeaf4ff blue-white with a per-frame flicker; sparks cool from (1.7,1.0,0.4) yellow-white to dark red over 0.35-1.05 s; the bead's heat colour fades from white-yellow through orange to dull red over 7 s while the solid layer greys. This matches his 'glowing orange and cooling to grey' line. The lens darkens when the arc strikes.",
+   "Weld spark emission is frame-rate independent (360/s accumulator, capped at 12 per frame, pool N=180), and so is wsSpray emission per stream. The sparks are one Points draw, and the bead and spatter are instanced.",
+   "Welding fumes: 10 sprites rising 0.35 u/s (0.22 m/s) and drifting towards the extractor over a 2.2 s life. A plausible scale.",
+   "Blast flyrock stays inside the safe line: vy at most 14 u/s, horizontal at most 11 u/s, g 22 u/s\u00b2, so the range is at most about 14 u, under BLAST_SAFE_DIST 22 u. The 'fourteen metres' in the diary matches 22 u / 1.6.",
+   "blastEffect disposes all of its geometries and materials at t > 7 s, and the count drops on Fast (hvLow: 8 puffs and 10 rocks instead of 18 and 26).",
+   "No runtime downloads in any audited effect: every texture is a canvas (weldGlowTexture, flare, mixerDrumTexture, plantPuffTexture) and all audio is synthesized WebAudio (worldsfx.js header).",
+   "Graphics levels: the code's levels are high, balanced and fast (Low = fast). No audited work effect is turned off at any level, so they all render on every level. Only blasting scales its counts (hvLow).",
+   "LA layering: the fireworks and pier steam live in laWorld.group, which gets laOnLayers at laSceneEnter (latrip.js:440). No other audited work effect can happen in LA (welding, workshop, quarry, roadworks and the plants are home-only).",
+   "Mixer truck: the drum turns (rate -2.5 while pouring, 3.5 while charging), the chute swings, and the hopper load shows while pouring or charging (plants.js:1031-1036). The batch-plant chute stream shows only while V.chute is set.",
+   "Vehicle dust and exhaust are emitted only while Kelo is riding and moving or working. driveVehicle sets state.riding (vehicles.js:893), so the machines he drives do get dust.",
+   "The blast boom is distance-attenuated (35-220 u) and fires once per blastFx; the crusher drone is gated on quarryCrushing."
+  ],
+  "notChecked": [
+   "Nothing was observed live: no in-game run and no screenshots. Every finding except VFX-WORK-1, 2 and 3 comes from reading the code.",
+   "GPU-side behaviour, which headless has no GPU for: the actual shader recompile cost of the blast PointLight; how the additive weld sparks and arc look with bloom on High, where bloom is false on balanced and fast (realism.js GRAPHICS_LEVELS), so their glow on Medium and Low is unverified; the frame-time cost of the per-frame cable TubeGeometry rebuilds.",
+   "Audio: headless has no audio output and no speechSynthesis. The weld crackle, spindle hum, blast boom loudness and ducking, TTS line lengths and cut-offs (VFX-WORK-5, 6, 14, 15) are worked out from code and TTS-rate estimates, not heard.",
+   "No headless Playwright run, because no work effect can happen in LA and node probes covered the measurable parts. The serving and probing in ports 8970-8979 was not used.",
+   "3D printer (printer.js): I only grepped it. It has no particle effect. Nozzle heat glow and failure visuals were not audited.",
+   "The glass studio's furnace and glory-hole glow, the CNC u.streams coolant nozzles and u.chips mesh, and the Taurus chip colour against the casting material were only skimmed.",
+   "Roadworks paving: hot-mix steam on the paver and roller, line-painting effects, and asphalt laid via rwTipTruck with noPile (it emits 0x334155 puffs). Not traced in depth.",
+   "Mining (mining.js glint sprite) and landfill tipping effects: not audited beyond a grep.",
+   "Pastimes effects other than the LA fireworks (for example campfires and kites in pastimes.js and hobbies.js): not audited.",
+   "Whether the asset-licensing rule is met for every texture: all of them are canvas-generated in the audited files, but I didn't audit the vendor bundle's licences beyond its header (three r187 MIT, n8ao ISC/CC0)."
+  ]
+ },
+ {
+  "findings": [
+   {
+    "id": "VFX-WORLD-1",
+    "severity": "high",
+    "title": "Rain never reaches half the wet-weather effects: they read state.weather, which nothing ever sets",
+    "where": "js/realism.js:1576 (second puddle set, road/asphalt wet sheen, rain mist, firefly rain gate); js/nextgen-world.js:241 (lake rain ripple); js/lamap.js:324 (LA wet asphalt and sidewalk)",
+    "evidence": "A grep for `state.weather` finds only these three reads and no assignment anywhere in js/. The probe's `state.weather` came back undefined. The real rain state is isRaining() / rainShown (weather.js:39, 250). So `raining` is always false in all three places: the 5 street puddles never fill, the road roughness/env sheen never changes, the nextgen rain ripple stays at opacity 0, and LA streets never go wet. That last one is the 'wet streets' item GEMINI lists as missing in LA. Only weather.js's own puddles and terrain darkening respond to rain.",
+    "fix": "Use isRaining()/rainShown (or a shared wetness value such as wetShown) in all three places. Better: delete the duplicate realism.js puddle set and keep weather.js's.",
+    "how": "ran"
+   },
+   {
+    "id": "VFX-WORLD-2",
+    "severity": "high",
+    "title": "The LA half of map-realism-30.js is never drawn: all 8 LA objects sit on layer 0, and the LA camera draws only layer 5",
+    "where": "js/map-realism-30.js:140-216 (ensureLaBuilt), 296-319; js/latrip.js:396",
+    "evidence": "The ON AIR sign, spot beam, neon, Ferris halo, pier lights, fountain mist, truck glow and loft lamp are each added with a plain scene.add(), with no layers.enable(LA_LAYER) or laOnLayers(). Their per-frame code makes them visible only when laTrip.inLA. But while in LA, laShowLayers calls camera.layers.set(LA_LAYER) (latrip.js:396). So they are never visible at home (inLA false) and never rendered in LA (wrong layer). Also, if the level is Low when LA first loads, builtLA=true is set and they are never built at all (line 143). Not run in situ: the LA bundle was not loaded in the probes.",
+    "fix": "Call laOnLayers() on each object, place them against the real LA_PLAN landmarks, and add a Low variant. Or delete them and move the work to js/lalook.js (fix/std-la-look).",
+    "how": "read"
+   },
+   {
+    "id": "VFX-WORLD-3",
+    "severity": "high",
+    "title": "Fires, snowmen and a sandcastle appear on their own, which breaks 'Kelo does it himself'",
+    "where": "js/nextgen-world.js:30-45, 155-171, 252-257, 289-290; js/pastimes.js:901-913; js/weather.js:760-807",
+    "evidence": "(a) The nextgen 'shoreline bonfire' at (-4.5, 6.2) burns every night of every season (fireGlow.visible = dark > 0.2), in rain and in winter. Nobody lights it, it has no fuel, and there is no PointLight. map-realism-30's 14 embers rise from it nightly. (b) The pastimes campfire is 'lit = pastimeIsNight() || sitting': it lights itself every night and burns all night, rain or not. (c) The nextgen snowman at (-6.5, -4.5) appears automatically every winter in town (inTown = true), at y = 0 over ground at -0.18, so it floats 0.11 m. A sandcastle appears every summer. (d) weather.js buildSnowmanActivity: after waitForArrival, the whole snowman is added in one frame with no building time, and its result is not checked. weatherSnowmanMesh is only removed when a new one is built, so it stays through spring and summer until a reload, which then loses it (it is not saved). (e) summerCampfireStory runs from hour 18.5, but the fire lights only at isNight (21:00), so the story is told beside an unlit fire. It does not build the campfire if the wish feature is off, it ignores waitForArrival, and it calls the spot 'lakeside' at z = -12.5, which is inland (the shore is near z = 7.8).",
+    "fix": "Light fires only through a Kelo action (walk there, carry wood, light it, it burns out), and give each a real light. Remove the nextgen snowman and sandcastle, or make them results of his own activity. Build the snowman over time, save it, and melt it at the end of winter.",
+    "how": "read"
+   },
+   {
+    "id": "VFX-WORLD-4",
+    "severity": "high",
+    "title": "Flags are never built in a normal session, yet the fx proof says they are drawn",
+    "where": "js/ambience.js:160-200, 503-508, 557-564",
+    "evidence": "Headless probe on Medium: ambFlags.children.length was 0 at every sample from 24.7 s to 52.6 s after load. Over the same period ambRoofTop() found the post office roof at y = 7.02. Calling ambBuildFlags() by hand gave 3 masts. The empty group still carries userData.fx = 'flags', so it appears in the fx proof list ('flags' showed up in the probe's fx scan). The cause is unverified: probably ambApplyLevel runs 1.5 s after finishRealisticWorld, before the roofs can be ray-hit, and ambWant.flags then blocks any retry.",
+    "fix": "Retry the build until all spots find a roof (or use the known roof heights from TOWN_BUILDINGS), and set userData.fx only when masts exist.",
+    "how": "ran"
+   },
+   {
+    "id": "VFX-WORLD-5",
+    "severity": "medium",
+    "title": "Rain and snow fall inside rooms when the roof is hidden, while Kelo says 'Dry in here'",
+    "where": "js/weather.js:93-107, 258-279; js/seasons.js:196-230; js/interiors.js:492; js/weather.js:436",
+    "evidence": "Both systems are boxes centred on controls.target with no roof or interior test. When the target was put at the house: 4 of 2200 drops lay inside the house volume. With no occlusion the expected count is (8.4\u00d76.3)/56\u00b2 \u00d7 (3.6/24) \u00d7 2200 \u2248 5.6, so 4 means nothing stops them. Interior visits hide the roof (interiors.js:492, room.roof.visible = !open), so those drops are seen in the room. The shelter line is 'Dry in here. I can hear it drumming on the roof.' Snow (1400 flakes in a 60\u00d725\u00d760 box) behaves the same way.",
+    "fix": "When an indoor trip or cutaway is active, discard particles inside the building's footprint (a shader test against a footprint uniform), or hide the systems while the camera is in a room.",
+    "how": "ran"
+   },
+   {
+    "id": "VFX-WORLD-6",
+    "severity": "medium",
+    "title": "Precipitation physics: rain 39% too fast, snowflakes ~9 cm and blind to wind, autumn leaves too slow",
+    "where": "js/weather.js:266; js/seasons.js:181, 216; js/ambience.js:36",
+    "evidence": "Measured from the code (1.6 u/m). Rain: fall = 20 u/s = 12.5 m/s against about 9 m/s terminal for large drops. Streaks are 0.45 u = 0.28 m. The wind slant is fine: velocity angle atan(5.6/20) = 15.6\u00b0 against a 20\u00b0 streak lean at full wind. Snow: 0.045\u00d760 = 2.7 u/s = 1.69 m/s against about 1 m/s. PointsMaterial size 0.14 u = 8.75 cm with size attenuation, against real flakes of 0.5\u20135 mm (clumps about 2\u20133 cm). Snow X only gets a sin sway and no windNow() term, while rain, smoke, motes and flags all lean with the wind. Autumn leaves: fall 0.35 u/s \u00d7 (0.6\u20131.4) = 0.13\u20130.31 m/s against about 1 m/s. (The headless dy sample was discarded: swiftshader frame rate plus the dt clamp.)",
+    "fix": "Rain about 14.4 u/s; snow about 1.6 u/s with wind drift; flake size about 0.03\u20130.04 u; leaves about 1.2\u20131.6 u/s with tumble.",
+    "how": "read"
+   },
+   {
+    "id": "VFX-WORLD-7",
+    "severity": "medium",
+    "title": "Weather model is not real for the Okanagan: snow every hour of winter, rain only in spring, no storms",
+    "where": "js/seasons.js:177; js/weather.js:33-44; js/realism.js:417-421",
+    "evidence": "snowfall.visible = season === 'Winter', so it snows non-stop for the whole winter. skyOvercast() then gives 0.4 for the whole winter. That value also greys the sky and dims the stars and moon in LA, where snow is correctly not drawn (snowfall layer mask = 1). isRaining() returns false outside Spring, so there is never autumn or summer rain. A grep for lightning/thunder in js/ finds no weather effect (only a badge icon).",
+    "fix": "One hourly weather state (clear/overcast/rain/snow/storm) per season with real frequencies, driving snowfall, overcast and the LA sky (LA from its own climate). Add lightning flashes with thunder delayed by distance.",
+    "how": "ran"
+   },
+   {
+    "id": "VFX-WORLD-8",
+    "severity": "medium",
+    "title": "Rain and snow are unlit: as bright at midnight as at noon",
+    "where": "js/weather.js:102, 260; js/seasons.js:191",
+    "evidence": "Rain is a LineBasicMaterial 0xc9d6e8 at opacity 0.6\u00d7rainShown, and snow a PointsMaterial 0xffffff at opacity 0.85. Neither is scaled by SKY_STATE.day/night. The air motes (airLight = 0.25 + 0.75\u00b7day) and smoke (k = 0.3 + 0.7\u00b7day) do scale, so these two stand out at night.",
+    "fix": "Scale the colour/opacity by the same light factor the motes use, plus a little lamp glow near lit windows.",
+    "how": "read"
+   },
+   {
+    "id": "VFX-WORLD-9",
+    "severity": "medium",
+    "title": "map-realism-30 home props sit at pre-2026 map coordinates: floating, or detached from what they show",
+    "where": "js/map-realism-30.js:23-137, 225-293",
+    "evidence": "Raycast down at each point (all layers) found no building or structure under: the weld flash (16.5, -14) and hangar strobe (22.5, -12), while MAP_LAYOUT.weld is now (50.7, -24.7); the post-office flag at (-2.5, 4.4, -15.5) with no pole, while the post office is at (11.1, 1.2); the cafe umbrella cone 2.25 u up at (4.5, -14.5) with no pole or table, while the cafe is at (-19, 0.5); the crossing lights at (-13.8, -21.5), which blink red 24/7 with no crossing or rail there; the dock lanterns at (\u00b12.5, 9.8) over water, while the dock is at (-8.5, 8.75). The propAO discs are at y = 0.04 over ground at -0.25 to 0, floating up to 0.29 u. The espresso steam at (HOUSE.x + 2.4, 1.5, HOUSE.z - 1.2) runs every frame forever and sits about 1 m from the machine (house.js:523, local x \u2248 3.84, z -2.1). MAP_LAYOUT.was still holds the old positions these match (e.g. weld -1.2, -8.2).",
+    "fix": "Anchor each prop to its building object (TOWN_BUILDINGS / MAP_LAYOUT / the machine's group) and drive it from real state: steam only while he makes coffee, crossing lights only when a train passes. Or delete them.",
+    "how": "ran"
+   },
+   {
+    "id": "VFX-WORLD-10",
+    "severity": "medium",
+    "title": "Two chimney-smoke systems that disagree in height and schedule",
+    "where": "js/ambience.js:95-138, 549-554; js/house.js:248-262",
+    "evidence": "Probe: the house.js chimney puffs emit at world y = 5.28, and the ambience emitter at y = 7.22, so the ambience plume starts 1.94 u (1.2 m) above the flue cap, in the air. house.js smokes only in autumn/winter, before 8:00, after 18:00 or while he sleeps. ambience always smokes, at 0.22 even at summer noon. The plume physics are plausible: lifetime 1/0.09 = 11.1 s, rise 5.5 u (3.4 m) at a constant 0.31 m/s, wind drift up to 7\u00b7sp u. But neither system is tied to the hearth actually burning: the ember stove at house.js:405 has emissive 0.8 permanently.",
+    "fix": "Keep the GPU ambience plume, emit it at the real flue top (read it from the house group), and drive both off one 'stove lit' state that Kelo sets. Remove the house.js sphere puffs.",
+    "how": "ran"
+   },
+   {
+    "id": "VFX-WORLD-11",
+    "severity": "medium",
+    "title": "Duplicate effect systems contradict each other or the season",
+    "where": "js/realism.js:1440-1640; js/ambience.js:33-91; js/weather.js:318-354; js/nextgen-world.js:20-26",
+    "evidence": "Fireflies: ambience shows them on summer nights only, but realism.js's 28 PointsMaterial fireflies show every night of every season, including on winter snow (hr >= 18 || hr <= 5.5; there is no season check). Lake mist: weather.js 4 planes (5.2\u20138.5 h, off in rain) plus realism.js 4 planes (5\u20139.5 h every day). Neither checks for ice, and nor does the realism.js shoreline foam (z 8.6/9.4), so mist and foam animate over the frozen lake. Leaves/flurries: ambience leaves and seasons.js snowfall, plus realism.js seasonPts (36 world-fixed points). Puddles: two sets (one dead, see VFX-WORLD-1). Cloud shadows: look.js shader plus nextgen's flat 22 u dark disc at fixed y = 0.06. Snowmen: weather.js plus nextgen. Fires: nextgen bonfire plus pastimes campfire.",
+    "fix": "Keep one system per effect (the ambience/weather/look ones), gate each by season, ice and weather, and delete the realism.js \u00a715, nextgen and map-realism-30 duplicates.",
+    "how": "read"
+   },
+   {
+    "id": "VFX-WORLD-12",
+    "severity": "medium",
+    "title": "Graphics levels: Low loses whole effect families, and switching level never rebuilds or removes them",
+    "where": "js/look.js:85-87; js/realism.js:20-22, 1449-1450; js/map-realism-30.js:17-18, 141-143; js/nextgen-world.js:18",
+    "evidence": "Probe: Low has airParticles 0, rainRipples 0 and shafts off (shafts are High only; Medium has none). The realism.js \u00a715 extras, map-realism-30 and nextgen-world all return early if graphicsLevel === 'fast' on their first frame and set built = true, so a later switch to Medium/High never builds them. Likewise a switch from Medium to Low leaves them running. Rain (2200) and snow (1400) are the same count at every level, as the probe showed. Smoke and flags are on at every level, which meets the standard.",
+    "fix": "Give Low a cheap variant (e.g. 40 motes, ripples via the normal-map tweak), and rebuild or dispose these modules on applyGraphicsLevel.",
+    "how": "ran"
+   },
+   {
+    "id": "VFX-WORLD-13",
+    "severity": "low",
+    "title": "Per-frame allocations in the weather and fire paths",
+    "where": "js/worldclock.js:38; js/weather.js:249, 330; js/house.js:256-262; js/pastimes.js:902; js/realism.js:900; js/ambience.js:206; js/map-realism-30.js:236, 283",
+    "evidence": "worldNow() returns a new object on every call. It is called every frame by isRaining() and by the mist's worldNow().hour in updateWeatherLook, by pastimeIsNight(), twice per render in the house smoke's onBeforeRender (along with String().toLowerCase()), and twice per frame in realism.js \u00a715 and nextgen-world. That is at least 6\u20138 objects and strings per frame. updateRealisticWater does waterWakePrev.boats.set(v.id, {x, z}), a new object per boat per frame, in a Map that is never pruned. Arrow closures are passed to forEach every frame in puddles, meteors, flags, lanterns and steam.",
+    "fix": "Cache worldNow() once per frame (or reuse an out-object), mutate the stored boat entry, and use for-loops.",
+    "how": "read"
+   },
+   {
+    "id": "VFX-WORLD-14",
+    "severity": "low",
+    "title": "Zoomed out, rain and snow are a visible 35 m cube around the target",
+    "where": "js/weather.js:263, 272-273; js/seasons.js:212",
+    "evidence": "Probe: the default camera sits 30 u from the target at y = 19.4, just inside the rain box (\u00b128 u horizontally, -4 to +20 u vertically). controls.maxDistance = 160 u, so the camera can be up to about 132 u outside the box, and the box has no edge fade. The air motes do fade at their edge (smoothstep in the shader). Not visually confirmed (no GPU screenshot).",
+    "fix": "Fade by distance from the box centre and/or centre the box between the camera and the target.",
+    "how": "ran"
+   },
+   {
+    "id": "VFX-WORLD-15",
+    "severity": "low",
+    "title": "The dt clamp turns rain, snow and smoke into slow motion below 10 fps",
+    "where": "js/weather.js:841; js/seasons.js:208; js/ambience.js:522",
+    "evidence": "dt = min(0.1, \u2026). At 5 fps, rain falls at 2 u per real second instead of 4, so 6.25 m/s, and the same applies to snow and the ambTime clock. Plausible on low-end phones on Low. The headless sample (dy = -4 over 3.4 s) showed this clamp, not the real speed.",
+    "fix": "Let the particle step use a larger cap (e.g. 0.25 s) or wrap positions by real elapsed time.",
+    "how": "ran"
+   },
+   {
+    "id": "VFX-WORLD-16",
+    "severity": "low",
+    "title": "No footprints or tracks, no walking or driving dust, no splash particles; the puddle splash exists only in the diary",
+    "where": "js/weather.js:455-470; js/realism.js:1524-1535",
+    "evidence": "Grep finds no footprint, tyre-track, dust-kick or splash effect in js/. The only 'dust' is two 2.8 u spheres over the quarry and plant while they run (opacity 0.22/0.18, not gated by level, home only). enjoyTheRain says 'A puddle! Splash!' and writes 'splashed through a puddle' to the diary, but no splash is drawn (only the cheer emote). Swimming does have ripple and wake rings (pastimes.js:922-944) and shader wakes.",
+    "fix": "Add a pooled splash burst for puddles and water entry, decal footprints and tyre tracks in snow, sand and mud that fade, and a dust puff behind wheels on dirt.",
+    "how": "read"
+   },
+   {
+    "id": "VFX-WORLD-17",
+    "severity": "low",
+    "title": "The Ogopogo click toast claims a sighting that is not drawn, even when the lake is frozen",
+    "where": "js/agent.js:3058-3063; js/scene.js:238-240; js/weather.js:217",
+    "evidence": "Any ground click with z > 12 calls splashOgopogo(): 'Ogopogo just surfaced near the sailboat!' and +7 Wonder. It draws no splash. In winter applyIceLook hides both ogopogoGroup and sailboatGroup, but the toast still fires.",
+    "fix": "Only report the sighting if the creature actually surfaces on screen, and never while the lake is iced.",
+    "how": "read"
+   },
+   {
+    "id": "VFX-WORLD-18",
+    "severity": "low",
+    "title": "Night light pools are glow decals, not real light; the house front gets two, and an electric porch light flickers like a flame",
+    "where": "js/ambience.js:470-499; js/map-realism-30.js:23-29, 225-227",
+    "evidence": "ambPools: 6 additive decals in front of each building at night, with no PointLight and no check for a lamp fixture above them (whether a fixture exists was not checked). The map-realism porchGlow (radius 3.2 u at HOUSE.z + 3.8, y = 0.16 over ground at -0.09) overlaps the ambience pool at HOUSE.z + 5.55, and flickers at sin(t\u00b75.2)\u00b70.02. Standard: 'real light sources, not only emissive'.",
+    "fix": "Use real lights (shadowless PointLight or SpotLight per lamp, culled by distance) that match visible fixtures, and drop the duplicate porch disc.",
+    "how": "read"
+   },
+   {
+    "id": "VFX-WORLD-19",
+    "severity": "low",
+    "title": "(Outside this area) The page loads Tailwind, Phosphor icons and Google Fonts from CDNs at runtime",
+    "where": "index.html",
+    "evidence": "Probe request log for non-localhost requests: cdn.tailwindcss.com/3.4.17, unpkg.com/@phosphor-icons/web@2.1.1, fonts.googleapis.com and fonts.gstatic.com. These are UI, not VFX. The rule says assets ship locally.",
+    "fix": "Vendor them into the bundle (scripts/build-web may already do this for mobile; not checked).",
+    "how": "ran"
+   }
+  ],
+  "meets": [
+   "Rain eases in and out (rainShown, rate 0.9/s); the ground soaks quickly (0.25/s) and dries slowly (0.03/s). Wet terrain darkens 22% and its roughness drops 0.95 to 0.55. Up to 48 puddles go in flat, open spots and avoid buildings, town pins and obstacles (weather.js:110-139).",
+   "Rain slant follows the wind: velocity angle 15.6\u00b0 against a 20\u00b0 streak lean at full strength. Rain darkens the sky, fog and sun (sun -50%) and dims the stars and moon.",
+   "Lake rain-drop rings follow rain and are off on ice (realism.js:885-886). Wakes come from boats, swimming Kelo and Ogopogo, up to 4, with no new allocation other than the boat entry noted in VFX-WORLD-13.",
+   "Ice is modelled by thickness (forms about 1.2 cm/day, rots at the end of winter), and the boats and Ogopogo are hidden while it is frozen.",
+   "Air motes (dust, pollen, leaves, fireflies) and chimney smoke are GPU shaders with no per-particle JS. They fade at their edges, lean with the wind and are lit by day/night. Motes switch off when overcast > 0.3 or in winter.",
+   "Flag cloth waves in a vertex shader driven by FOLIAGE_WIND and turns downwind (once built, see VFX-WORLD-4). Pole 2.6 u = 1.6 m; cloth 1.5\u00d70.8 u = 0.94\u00d70.5 m.",
+   "Light shafts are gated by a low sun, facing the sun and (1 - overcast). Grading desaturates when overcast.",
+   "Flowers are off in winter and boosted \u00d71.8 in spring (scatter.js:413-414). Snow on the terrain follows the season's snow line and spares cliffs. Leaf trees turn colour and drop their leaves in winter.",
+   "Rain is put on the LA layer when entering LA (latrip.js:404). Snow is correctly not drawn in LA.",
+   "Every VFX texture is drawn on a canvas at runtime (soft dot, mist, flag, pools, ice) or shipped locally (assets/textures/...). No VFX asset is fetched at runtime.",
+   "No page errors in 3 headless loads (swiftshader)."
+  ],
+  "notChecked": [
+   "Voice. The relayed request asks to check it, but this subagent's assigned area is world VFX, so voice was not audited here.",
+   "All audio: rain, fire, smoke and the missing thunder. Headless Chromium has no audio output.",
+   "How the effects actually look on a GPU (swiftshader only), and the side-by-side screenshot proof against the home world. No screenshots were taken.",
+   "LA in situ: the LA bundle was never loaded in the probes. VFX-WORLD-2 and the LA rain/overcast points come from reading the code.",
+   "The fix/std-la-look branch (js/lalook.js) was not compared.",
+   "Frame-time cost of the particle loops on real phones. Only the counts and per-frame work were read; nothing was timed.",
+   "Whether each lamplight pool has a lamp fixture above it.",
+   "The cause of the empty flags group (likely build timing; not traced).",
+   "The interior camera view while it rains: indoor drops were measured at the house volume, not seen during an actual interior trip.",
+   "Whether the desktop and mobile builds vendor the CDN UI assets."
+  ]
+ },
+ {
+  "findings": [
+   {
+    "id": "VOICE-1",
+    "severity": "high",
+    "title": "The voice ducking resets the World volume slider about 10 times a second, so 0% comes back to 100%",
+    "where": "js/worldsfx.js:294 (and 42, 481-486), js/polish.js:511-525",
+    "evidence": "wsfxTick runs every WSFX_POLL_MS = 100 (line 7). On every tick it calls nodes.master.gain.setTargetAtTime(speaking ? 0.35 : 1.0, t, 0.08) (line 294), writing absolute values. The user's level is applied to the same master gain: on boot by master.gain.value = savedVol (line 42), and by keloSetWorldVolume(v) through setTargetAtTime(vol, ...) (line 485), called by the Settings slider #worldVolumeRange (polish.js:524). Nothing multiplies the duck by the saved volume. With the slider at 0%, the next tick (\u2264100 ms) ramps the world sound back to 1.0 (100%), and to 0.35 while Kelo speaks. The slider and its saved % are therefore not honoured.",
+    "how": "read",
+    "fix": "Keep the user volume in a variable and set the gain to vol * (speaking ? 0.35 : 1)."
+   },
+   {
+    "id": "VOICE-2",
+    "severity": "medium",
+    "title": "Kelo keeps speaking when the tab is hidden; only pagehide stops the voice",
+    "where": "js/voice.js:320, js/main.js:43-44 (keloSpeakBubble inside renderAllUI)",
+    "evidence": "voice.js has no visibilitychange listener (only window 'pagehide' \u2192 keloVoiceStop). keloSpeak/keloSpeakBubble check soundMuted and voiceEnabled, never document.hidden. worldsfx.js silences itself when hidden (lines 282 and 509-510), so the two disagree. Headless probe (mock speechSynthesis; document.hidden and visibilityState overridden to hidden, visibilitychange dispatched): a new bubble 'This is said while the tab is hidden.' still produced cancel + speak:'This is said while the tab is hidden.' (voice_run2.json A.hidden). The probe did not simulate real background-tab timer throttling.",
+    "how": "ran",
+    "fix": "On visibilitychange to hidden, call keloVoiceStop() and treat document.hidden like mute in keloSpeak and keloSpeakBubble."
+   },
+   {
+    "id": "VOICE-3",
+    "severity": "medium",
+    "title": "Each new bubble cancels the line being spoken mid-sentence, chat replies included; truncated bubbles are read up to the cut",
+    "where": "js/voice.js:183-192 (interrupt default), 260-281; js/talk.js:426; js/agent.js:3242",
+    "evidence": "keloSpeak cancels by default (opts.interrupt !== false \u2192 speechSynthesis.cancel()). No caller passes interrupt:false, so this applies to bubbles, 'talk' chat replies and 'note' replies alike. The only protection is the 450 ms bubble debounce and a 3 s exact-duplicate filter. Probe run1 (mock TTS at 156 wpm, rate 1): 'To build it I need cedar boards, ... I've written letters asking for them.' started, then was cancelled after 5.78 s of its 8.85 s by the next bubble, which arrived 4.2 s after it ('Logged on at the NetNode cafe...'). Headless ran slowly (54 samples of 100 ms in 180 s), so the real gaps between bubbles are not measured. 20 speechBubble assignments are cut with .slice(0,N): 9\u00d7400, 4\u00d7380, 2\u00d7200, 1\u00d7300, 1\u00d7420, 1\u00d790, 1\u00d775. A cut bubble is spoken up to the cut, which can end mid-word. Good side: interrupting means there is no backlog. At most one utterance is queued.",
+    "how": "ran",
+    "fix": "Let a chat or note reply (and any line already under way) finish: queue at most one pending bubble and drop older ones. Cut text at a sentence or word boundary."
+   },
+   {
+    "id": "VOICE-4",
+    "severity": "medium",
+    "title": "The voice is not the same across platforms or sessions; it can be female or male, US or UK, and can change mid-session",
+    "where": "js/voice.js:40-71, 303-308; package.json; desktop/*.js; js/native.js",
+    "evidence": "The chosen voice is never saved (only state.voiceEnabled is), and there is no voice setting. Scores computed with node on keloScoreVoice: Google US English, Google UK English Female and Google UK English Male all 105; Microsoft Aria, Guy and Jenny Online (Natural) all 215; Samantha, Alex, Daniel and Karen all 90. en-GB and en-AU score the same as en-US (+35). On a tie the voice list order decides, so Kelo ('he') can get a female voice on one machine and a male one on another. The probe's mock list picked 'Google US English' by order. The name bonus covers 'andrew' but not 'AndrewMultilingual' (160, not 215). The voiceschanged handler clears preferredVoice and picks again, so the voice can change mid-session when network voices load late. There is no TTS plugin in package.json (the Capacitor plugins are app, filesystem, haptics, keep-awake, secure-storage and splash-screen), and desktop/*.js and js/native.js contain no speech code. So Electron uses whatever OS voices Chromium exposes, and the Android/iOS apps depend on WebView speechSynthesis (not verified here).",
+    "how": "ran",
+    "fix": "Pick by a fixed ordered list of preferred names per platform, with a male-voice tie-break. Save the chosen voice name. Do not switch voices once he has spoken. Consider a native TTS plugin for the Capacitor apps."
+   },
+   {
+    "id": "VOICE-5",
+    "severity": "medium",
+    "title": "The mouth and talking gestures run on bubble timing, not on the audio",
+    "where": "js/humanize.js:121-129, 215-222; js/voice.js:88-99",
+    "evidence": "keloIsTalking = ttsSpeaking || t < talkUntil. talkUntil is set on every bubble change to t + clamp(len*0.055, 1.4, 6) s, whatever the mute, voice-off, keloShouldSpeakBubble filter or TTS state. With voice on, the mouth therefore starts at least 450 ms (the debounce) plus engine latency before the audio. It also moves for bubbles that are never spoken ('Step 3 of 7', \u2328\ufe0f ticks, duplicates). Probe run1: 3 of 54 samples had keloIsTalking true with no mock audio playing; 0 samples had audio playing without ttsSpeaking. keloTalkMouth ignores ctx.resting (only the hands check it), so a spoken 'Zzz...' animates the mouth while he is asleep. The good parts: onstart/onend/onerror drive ttsSpeaking, and a watchdog of max(8 s, min(45 s, len*110/rate+3 s)) clears it. A 400-character line at rate 0.88 gets 45 s, against about 27-32 s of real speech.",
+    "how": "ran",
+    "fix": "When voice is on and speech is supported, drive the mouth only from ttsSpeaking. Use the bubble timer only when muted, voice is off or speech is unsupported."
+   },
+   {
+    "id": "VOICE-6",
+    "severity": "low",
+    "title": "Text cleaning misses several bubble forms, so the engine gets symbols and stage directions",
+    "where": "js/voice.js:24-38, 73-86",
+    "evidence": "node run of keloVoiceCleanText/keloShouldSpeakBubble: 'Zzz...' (js/needs.js:191, js/farm.js:615) is spoken. 'Good kitty, Mo. *purr*' keeps the asterisks. 'About 340 m\u00b3 of shot rock' and 'a real 120 m road' keep m\u00b3 and a bare 'm' (2 bubble templates). URLs, '$1500', 'm/s\u00b2', '\u00d7' and '\u2026' pass through unchanged. \u00b0C becomes 'degrees' without 'Celsius'. Handled correctly: emoji (Extended_Pictographic), \u00b7 \u2022 \u2014 | turned into commas, kW, km/h, coordinates (stripCoords), and percent ticks or 'step N of M' skipped. No bubble assignment in js/*.js contains a URL or emoji (grep of 479 assignments). How each engine reads 'm', '*' and 'm\u00b3' was not checked: there is no audio here.",
+    "how": "ran",
+    "fix": "Skip 'Zzz' lines and strip *\u2026* stage directions. Expand m, m\u00b3, m/s and the like. Drop URLs."
+   },
+   {
+    "id": "VOICE-7",
+    "severity": "low",
+    "title": "The Voice button says 'Voice on' when there is no speech engine, and also when sound is muted",
+    "where": "js/voice.js:291-301",
+    "evidence": "renderVoiceToggle shows only state.voiceEnabled. Probe B (speechSynthesis and SpeechSynthesisUtterance removed): keloVoiceSupported() false, button 'Voice on', title without any note. Probe A after setSoundMuted(true): button still 'Voice on'; only the tooltip mentions mute. Mute itself is honoured: no speak call while muted (A.muted = []), and setSoundMuted/setVoiceEnabled both call keloVoiceStop.",
+    "how": "ran",
+    "fix": "Disable the button and label it 'Voice unavailable' when speech is not supported. Show 'Voice on (sound off)' while muted."
+   },
+   {
+    "id": "VOICE-8",
+    "severity": "low",
+    "title": "Per-frame allocations in the talking and gaze code",
+    "where": "js/humanize.js:213, 243-251, 264, 316-325; js/animations.js:491",
+    "evidence": "Every frame: the `wrap` arrow function (line 213); a new `want` object while walking, turning or talking (lines 243-251); `a.lookTarget = {x:0,y:0,z:0}` every frame while he talks and the gaze is on (line 264); `keloHuman.puffs = keloHuman.puffs.filter(...)`, a new array and closure even with no puffs (lines 316-325); and the ctx literal `{ walking, riding, resting, idle, holding, locoOn }` passed from animations.js:491. That is about 4-5 small allocations per frame. Each puff also creates a new SpriteMaterial (line 140), which is not per frame. The voice's own cost is negligible: keloSpeakBubble does one string compare per renderAllUI.",
+    "how": "read",
+    "fix": "Hoist wrap, reuse scratch objects for want, lookTarget and ctx, and filter puffs in place only when the list is not empty."
+   },
+   {
+    "id": "VOICE-9",
+    "severity": "low",
+    "title": "In LA the \u266a, ~ and ? puffs above his head are invisible for up to 0.5 s of their 2 s life",
+    "where": "js/humanize.js:133-151; js/latrip.js:410-411, 953-954",
+    "evidence": "keloPuff adds a new Sprite to keloHead at runtime. In LA the camera draws only LA_LAYER (5) (latrip.js:396), and new children get layer 5 only from laKeloOnLayer, which runs every 500 ms (perfEvery(500, laLayerTick)). Life is 2 s with a 0.25 s fade-in, so up to 25% of a puff's life is not drawn in LA. The tick also traverses the whole keloGroup every 500 ms while in LA.",
+    "how": "read",
+    "fix": "In keloPuff, call sp.layers.enable(LA_LAYER) (or laOnLayers(sp)) when laTrip.inLA."
+   },
+   {
+    "id": "VOICE-10",
+    "severity": "low",
+    "title": "Unverified risks in the platform engines: a cut-off on long network voices and a block before the first tap",
+    "where": "js/voice.js:52, 177-181, 231-234",
+    "evidence": "The ranking gives +25 to voices with localService === false, so network voices such as 'Google US English' are preferred. Long bubbles go up to 420 characters, about 28 s of speech. Chrome's network voices are widely reported to stop long utterances (around 15 s) without firing onend. In that case only the watchdog (up to 45 s) stops the mouth. Chrome also refuses speak() without user activation, and the 3 s duplicate filter marks the line as spoken before the engine accepts it. Neither behaviour can be checked headless (mock engine, no audio).",
+    "how": "read",
+    "fix": "Split long text into sentences and speak them in sequence. Treat onerror 'not-allowed' as not spoken."
+   }
+  ],
+  "meets": [
+   "Mute is honoured: keloSpeak, keloSpeakBubble and the 450 ms timer all check state.soundMuted and voiceEnabled; setSoundMuted (pastimes.js:544-555) and setVoiceEnabled both call keloVoiceStop (cancel, timers cleared, mouth released). Probe: no speak call while muted.",
+   "voiceEnabled and soundMuted are saved: they are agent.js state defaults (lines 411-412) and not in TRANSIENT_STATE_KEYS (agent.js:1625).",
+   "Rate and pitch stay natural: rate is clamped to 0.88-1.12 by mood, calm and health; pitch to 0.94-1.06 when a voice is chosen; volume 0.9. Probe saw rate 1, pitch 1.",
+   "No backlog: interrupt mode keeps at most one utterance live; bubbles debounce 450 ms; exact duplicates within 3 s are dropped; the first bubble at boot is not spoken.",
+   "Emoji, coordinates, separators, \u00b0C, kW and km/h are cleaned before speaking; \u2328\ufe0f coding ticks and progress counters are not spoken.",
+   "A missing speechSynthesis is handled: keloVoiceSupported() guards every call; probe B threw no page errors.",
+   "onstart, onend and onerror plus a length-scaled watchdog (8-45 s) clear ttsSpeaking; stale callbacks of cancelled utterances are ignored (currentUtterance check).",
+   "API keys: callLLMJSON (agent.js:763) throws away any LLM reply that repeats a stored key before it can reach a bubble or be spoken; unknownWords echoes only lowercase alphabetic fragments.",
+   "World SFX duck to 0.35 while Kelo speaks (worldsfx.js:293-294), with a 0.08 s time constant (but see VOICE-1)."
+  ],
+  "notChecked": [
+   "Real audio output: headless Chromium has no audio device and no real voices. Every timing used a mock speechSynthesis (156 wpm, 150 ms latency), so actual pronunciation of 'Zzz', '*', 'm', 'm\u00b3' and '$' per engine is unverified.",
+   "Real gaps between bubbles: headless swiftshader ran far slower than real time (54 of 1800 expected 100 ms samples in 180 s), so the 4.2 s gap and the cut-off are a single observation, not a rate.",
+   "Which voice each real platform picks (Windows Chrome/Edge, macOS Safari, Electron desktop, Android/iOS Capacitor WebView), and whether the Android WebView implements speechSynthesis at all.",
+   "Chrome's cut-off on long network voices and the user-activation block on speak() (VOICE-10).",
+   "Background-tab timer throttling: the hidden-tab test overrode document.hidden; it did not background a real tab.",
+   "Ducking is applied only to worldsfx; hobby music (pastimes), the arcade sfx (nextgen-ui.js:50-75) and humanize hums/sighs are not ducked. Noted from reading, but how loud they are against TTS was not measured.",
+   "General VFX (particles, weather, smoke and so on) is outside this voice slice; only the voice-related puff sprites (VOICE-9) were checked. The relayed request to also check VFX needs its own audit if no other workflow step covers it.",
+   "Desktop Electron and native.js were checked only for the absence of speech code; neither was run."
+  ]
+ },
+ {
+  "verdicts": [
+   {
+    "id": "VFX-WORK-1",
+    "verdict": "CONFIRMED",
+    "evidence": "js/lacoast.js:1241-1271 never sets fwPts.frustumCulled or fwGeo.boundingSphere, and three r187 computes the sphere only when it is null (three-global.js:8153). I re-ran a probe in node against the shipped js/vendor/three/three-global.js: after a burst at (-40,30,-25) the cached sphere is centre (-40,30,-25) r=0.05. A burst at (-40,30,25) then gives Frustum.intersectsObject=false while containsPoint(origin)=true. By comparison, ambience.js:47/110/273 sets explicit spheres and ambience.js:81 sets frustumCulled=false."
+   },
+   {
+    "id": "VFX-WORK-2",
+    "verdict": "PARTLY",
+    "evidence": "Confirmed: wsSpray (cnc.js:18-50) keeps a single u.spray, u.sprayDue and u.sprayLastMs per model. The Haas (279/282) and the Taurus (382/384) call it twice per frame, so the second (coolant) call gets dt of a few microseconds and sprayDue almost never reaches 1. Each call filters the whole pool with its own opts.life, so the coolant call removes chips older than 0.45 s (Haas) or 0.4 s (Taurus).",
+    "correction": "The gravity claim is wrong. The coolant call's dt is about 0, so its gravity term (6*dt) and its position step do almost nothing. Chips are integrated in the chip call at gravity 4 and full dt, not at the coolant's 6. The only real cross-talk is the life cull (and the floor/max, which are the same here). I did not re-run the exact drop counts (2/4/10), but the mechanism holds."
+   },
+   {
+    "id": "VFX-WORK-3",
+    "verdict": "PARTLY",
+    "evidence": "Confirmed: every caller passes a fresh options literal, so `opts.mat || (opts.mat = new MeshStandardMaterial)` makes a new material on every call that emits at least one particle. Each particle gets a new Mesh and a new Vector3 (cnc.js:30-36). u.spray.filter allocates an array each call. wsClearSpray (52-56) removes meshes without disposing materials. Callers allocate as well: `new THREE.Vector3` tips (cnc.js:278, garage.js:305/395, glassstudio.js:309) and `tip.clone().add(new THREE.Vector3)`.",
+    "correction": "The material is not created per particle. It is created once per emitting call and shared by all particles born in that call, because it is cached on that call's opts object. The coolant streams pass the cached u.coolMat and do not leak. I did not reproduce the 300/590 material counts."
+   },
+   {
+    "id": "VFX-WORK-4",
+    "verdict": "CONFIRMED",
+    "evidence": "quarry.js:544-556: when blastRock returns ok:false (blasting.js:108 refusal reasons, :139 'not far enough back') or does not exist, the code goes on to 'Charging the holes', consumes an explosive and calls quarryBlastFx. quarryBlastFx (622-638) is 16 MeshStandardMaterial spheres in one group that scales and rises rigidly (y+k*10 over 9 s, rAF driven), plus a camera shake. There is no light, rock, earth cut or audio. The worldsfx boom (worldsfx.js:320-330) keys only on blastFx, which only blastEffect sets. The shift note at :618 still reports 'I drilled and fired the face'. A refused blastRock also already put a 'I won't blast there' bubble up, which the fallback then overrides."
+   },
+   {
+    "id": "VFX-WORK-5",
+    "verdict": "CONFIRMED",
+    "evidence": "worldsfx.js:430 sets isWelding = Boolean(state.isBuilding), and the filter is set to 1850+sin(37t)*450 Hz at 437. isBuilding is set true at workshop.js:103 (cleared at 247, around the whole build including walking and carrying), shopmaker.js:730 and wind.js:683 (balloon repair, not welding). The crackle is placed at MAP_LAYOUT.weld, not where Kelo is. The visual arc is gated on weldRig.arc && holdingGun (welding.js:1271), and weldStrike toggles arc on and off between tacks (1030-1033). The audio ignores both."
+   },
+   {
+    "id": "VFX-WORK-6",
+    "verdict": "CONFIRMED",
+    "evidence": "garage.js:302-308 (MIG) and 391-398 (plasma) run as workshop jobs. machines.js:429 sets workshopJobRunning before handing garage plans off (438), so worldsfx.js:431-439 plays the 132 Hz isMachining hum at WORKSHOP_SITE. isBuilding is not set, so there is no crackle. The sparks use wsSpray's MeshStandardMaterial (metalness 0 when there is no metal flag, not emissive, normal blending), with gravity left at the default 4. garage.js has no PointLight or forgeArcLight use (grep). The glow comes only from wsGlowSet on u.tip/u.arc."
+   },
+   {
+    "id": "VFX-WORK-7",
+    "verdict": "CONFIRMED",
+    "evidence": "welding.js:1344 p.vy -= 3.2*dt, with vy at most 0.4+1.4 = 1.8 u/s (1313). Peak = 1.8\u00b2/(2*3.2) = 0.506 u = 32 cm after 0.56 s, while real g gives 1.125\u00b2/19.62 = 6.4 cm. Horizontal speed is at most 2.1*0.6 = 1.26 u/s (+0.15 vz) over a life of at most 1.05 s, about 1.3 u. The wsSpray default is 4 (cnc.js:43), router/woodshop use 2.5 (cnc.js:175, woodshop.js:333), coolant uses 6, and blast rocks use 22 (blasting.js:86) = 13.75 m/s\u00b2. Caveat: wsSpray particles are children of the machine model, so if a workshop model is scaled, the world-space gravity differs. I did not verify the model scale (the weld sparks are in world space, so those numbers hold)."
+   },
+   {
+    "id": "VFX-WORK-8",
+    "verdict": "CONFIRMED",
+    "evidence": "blasting.js:83 multiplies by 0.96 once per frame. The geometric sum gives travel = v0*dt/0.04, which is 0.833 v0 at 30 fps, 0.417 v0 at 60 fps and 0.174 v0 at 144 fps (4.8\u00d7). With vy 2-5 (:58) the rise at 60 fps is 0.83-2.08 u. Scale is 1+2.2t, opacity 0.75-0.12t, reaching 0 at 6.25 s, and the root is removed at 7 s. The puffs are MeshStandardMaterial spheres. hvLow() is graphicsLevel==='fast' (heavykit.js:17), which gives 8 puffs and 10 rocks on fast and 18 and 26 otherwise. There is no wind term."
+   },
+   {
+    "id": "VFX-WORK-9",
+    "verdict": "CONFIRMED",
+    "evidence": "blasting.js:84-99: landed rocks keep v=0 and the whole root, rocks included, is removed when F.t > 7, with no fade or sink. blastEffect (:47) builds a new PointLight(0xffb347,60,40,2) per shot and removes it with the root. three's lights state changes the program for lit materials, so a recompile is expected. The hitch is unmeasured here (no GPU). The single-slot blastFx overwrite is real, but it is not reachable from the procedure's timing."
+   },
+   {
+    "id": "VFX-WORK-10",
+    "verdict": "PARTLY",
+    "evidence": "vehicles.js:636-639: exhaust at m.position.y+2.35, offset -0.5 behind and 0.45 to the side, for every heavy vehicle. Stack tops from heavymodels.js (hvExhaust y+h): dozer 1.96+0.6 = 2.56 m (4.1 u) at x=+1.05; grader 2.38+0.72 = 3.10 m (4.96 u); line 375 1.2+1.95 = 3.15 m (5.04 u), with HV_U=1.6. The pool is 28 MeshBasicMaterial spheres of r=0.18 (507-509). Dust life is 0.75 s, exhaust life 0.9 s. Exhaust radius is at most 0.18*0.55*3.2 = 0.32 u. The puffs only rise, there is no wind, and there is no userData.fx.",
+    "correction": "The dust size is understated by 2\u00d7. 0.18*1.15*3.2 = 0.66 u is the radius, so a puff is up to 1.32 u (0.83 m) across, not 0.66 u. The dust vy is 0.45-0.75 on land but 0.75-1.05 for water splash. The 'nose +x' frame for the model offsets is not verified."
+   },
+   {
+    "id": "VFX-WORK-11",
+    "verdict": "CONFIRMED",
+    "evidence": "plants.js:852-856: w=1.2 u for a path, max length 2/(1.2*0.1)*0.75 = 12.5 u. The truck is driven to 'side' once, only if readyToOperate passes (883-886). Then the pour appears in 4 steps along the path while Kelo walks it (898-905). `truck.pouring = true` is set whenever truck exists (899), even if it was never driven. The line 'down the chute' is fixed text. The diary at 922-924 prints len and w in units as metres and m3 = len*w*0.1. At 12.5 u that gives 1.5 m\u00b3, while the real figure is 7.81 m * 0.75 m * 0.1 = 0.59 m\u00b3 (2.56\u00d7). The diary also claims 'poured it from the mixer truck' unconditionally."
+   },
+   {
+    "id": "VFX-WORK-12",
+    "verdict": "CONFIRMED",
+    "evidence": "realism.js:682 calls updateWeldingStudio every frame, with no LA or early return between 624 and 682 that I found. weldstudio.js:317 calls updateWeldingRigAfterPose whenever weldRig.built. Per frame: Object.values(weldRig.cables) (1242), and updateWeldCable allocates 2 Vector3s and a toFixed key (360-361), rebuilding the CatmullRomCurve3 and TubeGeometry plus clones when the key changes (367-375). weldLocal(0,0.92,0) is called without out (1338). The pose calls weldLocal without out plus seam.clone() (1214-1216, 1221). updateWeldBead sets needsUpdate on 4 InstancedMeshes unconditionally (536, 548). The spark pos/col needsUpdate is unconditional (1358-1359)."
+   },
+   {
+    "id": "VFX-WORK-13",
+    "verdict": "PARTLY",
+    "evidence": "grep finds userData.fx only in ambience.js (air motes, chimney smoke, flags, etc.) and scatter.js. None of the work/machine effects in welding, cnc, garage, woodshop, glassstudio, additive, blasting, quarry, vehicles, plantmodels or lacoast is tagged.",
+    "correction": "GEMINI.md:115 requires userData.fx counts as the proof for a NEW PLACE matching the home-world realism standard (side-by-side screenshots). It does not say every work effect must be tagged. The missing tags are a real gap, but they do not break a stated rule."
+   },
+   {
+    "id": "VFX-WORK-14",
+    "verdict": "CONFIRMED",
+    "evidence": "blasting.js:140-145 sets the 53-character 'Fire in the hole! x3' bubble, waits 1800 ms, then calls blastEffect. keloSpeakBubble (voice.js:260-282) starts TTS 450 ms after the bubble changes (main.js:44). The worldsfx ducking is at worldsfx.js:292-294 (not 282-284): master gain goes to 0.35 while keloVoice.speaking, with a 0.08 s time constant, and the boom (wsfxTriggerBlast) goes through master. Speech would have to finish within about 1.35 s to avoid the duck, which is 39+ chars/s. That is unlikely, but the TTS duration cannot be verified headless (no speech or audio output)."
+   },
+   {
+    "id": "VFX-WORK-15",
+    "verdict": "CONFIRMED",
+    "evidence": "keloShouldSpeakBubble (voice.js:73-86) and keloVoiceCleanText have no onomatopoeia filter, so welding.js:995 'Bzzzzzzt...' and 'Crackle...' are spoken. In the weld pose the left hand always goes to weldLocal(0.32,0.96,0.64) on the table (1219-1221) for every process. There is no slag, filler or chipping mesh or step: grep finds 'filler' and 'slag' only in data text. The 'Chip the slag off' line (1012) is followed by a 2600 ms 'look' pose. The tack line (975) is set before weldHoodDown (979). The cut-off timing is an estimate: the 'Tacks look good' line arrives about 4.7 s later by my reckoning (3\u00d7(600+~400+440)+400 ms), not 3.5 s, and TTS timing is unverifiable headless."
+   },
+   {
+    "id": "VFX-WORK-16",
+    "verdict": "CONFIRMED",
+    "evidence": "lacoast.js:1253-1268: origin y 24-36 u (15-22.5 m), r = k*11 over 2.1 s (5.24 u/s = 3.3 m/s, linear), drop = k\u00b2*4.5, so g_eff = 2*4.5/2.1\u00b2 = 2.04 u/s\u00b2 = 1.27 m/s\u00b2. There are 36 points, size 0.75, one colour per burst, and no trail. Bursts repeat every 7-14 s whenever skyDarkness() \u2265 0.65. grep shows no firework sound in worldsfx. The LA layer is applied by laOnLayers(laWorld.group) at latrip.js:440."
+   },
+   {
+    "id": "VFX-WORK-17",
+    "verdict": "CONFIRMED",
+    "evidence": "wsPuff (additive.js:124-146) ages and removes puffs only while it is called. postStop (90-105) runs opts.after only if given, and none of the postStop calls (additive.js:278-626, shopmaker.js:361) pass one, so up to 10 puffs freeze at their last opacity (\u22640.7). EDM (116) leaves u.spark visible with 80% chance. powderBedFrame allocates `new Vector3` top, `new Vector3(0,1,0)` and top.clone() per frame while the beam is visible (additive.js:67-72)."
+   },
+   {
+    "id": "VFX-WORK-18",
+    "verdict": "CONFIRMED",
+    "evidence": "glassstudio.js:309 calls wsSpray with color 0xf1f5f9, size 0.02, life 0.7 and gravity -0.5. wsSpray builds each particle from MM_GEO.box (machinemodels.js:10, a 1\u00d71\u00d71 BoxGeometry) scaled to 0.02 u, with MeshStandardMaterial opacity 0.9 and rotation.x += 12*dt (cnc.js:30-46). 0.02 u = 1.25 cm, assuming the model is unscaled."
+   },
+   {
+    "id": "VFX-WORK-19",
+    "verdict": "CONFIRMED",
+    "evidence": "earthworks.js:260 sets `u.bed.rotation.z = 0.85` in one step and :281 sets it back to 0. That path does emit dust puffs. disposal.js:192-193 sets truck.rotY and the mesh's rotation.y instantly. dropIntoPit (85-107) moves a single DodecahedronGeometry clump on a linear path plus sin*1.2 arc, tumbling at 6.4/3.6 rad/s, with no dust, and disposes only the geometry (:105). The clump's MeshStandardMaterial (:199) leaks. Note: in disposal.js the bed tilt itself is tweened over 1.08 s (:195/:202), which is still far faster than a real hoist."
+   },
+   {
+    "id": "VFX-WORK-20",
+    "verdict": "CONFIRMED",
+    "evidence": "updatePlantPlume (plantmodels.js:1014-1028) drifts along the plume's local +x at a fixed wind of 0.35, or 0.2 for the hot-mix truck (plants.js:1051), with the plume made on the truck mesh m (:1046), so it turns with the heading. The quarry crusher dust (quarry.js:396-400) rises straight up to u*5.2 with no lateral wind. windShown is referenced only in ambience.js, look.js and wind.js."
+   }
+  ]
+ },
+ {
+  "verdicts": [
+   {
+    "id": "VFX-WORLD-1",
+    "verdict": "CONFIRMED",
+    "evidence": "grep finds state.weather only as reads at realism.js:1576, nextgen-world.js:241 and lamap.js:324. Nothing assigns it anywhere in js/. The probe showed Object.hasOwnProperty(state,'weather') === false. agent.js's save restore (around line 1490) only copies keys that already exist on state, so a save cannot add it either. The real rain state is isRaining()/rainShown/wetShown (weather.js:24-44). So the realism.js rain mist term, the firefly rain gate, the puddle/road sheen and nextgen's rainRipple never react to rain, and LA asphalt/sidewalk roughness always eases toward the dry value (0.92/0.88).",
+    "correction": "Small addition: realism.js's morning-mist hours (5-9.5) still work. Only the rain term is dead."
+   },
+   {
+    "id": "VFX-WORLD-2",
+    "verdict": "CONFIRMED",
+    "evidence": "map-realism-30.js:143-216: all 8 LA meshes go in with a plain scene.add(). The file never mentions layers, laOnLayers or LA_LAYER. latrip.js:396 calls camera.layers.set(LA_LAYER) in LA, and laShowLayers only adds the sky, the lights, rainfall and Kelo to layer 5. The frame code (296-319) sets visible = inLA && ..., so these meshes never show in either world. latrip.js (where LA_ORIGIN lives) is in the lazy LA list (laloader.js:11), so ensureLaBuilt runs on the first frame after LA loads. If graphicsLevel is 'fast' then, builtLA=true is set with nothing built (line 145). Read only: LA was not loaded in a probe."
+   },
+   {
+    "id": "VFX-WORLD-3",
+    "verdict": "CONFIRMED",
+    "evidence": "(a) nextgen-world.js:252-257: fireGlow.visible = dark > 0.2 with no season, rain or Kelo check, and the bonfire group has no light. map-realism-30.js:280-289: 14 embers at (-4.5, 6.2) whenever dark > 0.2. (b) pastimes.js:902-913: lit = pastimeIsNight() || pastimeFireSitting, with no rain check; isNight is hour < 5.5 || >= 21 (worldclock.js:38). (c) nextgen-world.js:289: snowman visible = !inLA && season==='Winter', and the sandcastle likewise in Summer. The probe measured ground at (-6.5,-4.5) as -0.185, with the snowman base at y=0, so it floats 0.185 u = 0.12 m. The bonfire also floats: ground -0.118, group at 0.05. (d) weather.js:771-795: one waitForArrival(45000), with the result unchecked, then the whole snowman is added in a single step. weatherSnowmanMesh is only removed when the next one is built and is never saved. (e) agent.js:2907 gates the story at hour >= 18.5, but the fire lights at 21:00. weather.js:812 uses MAP_LAYOUT.campfire = (-33,-12.5) (sitedata.js:37), and the shore is SITE.lake.shoreZ = 7.5, so the 'lakeside' spot is about 20 u inland. summerCampfireStory never calls buildCampfire3D (that runs only from sitByCampfire, shopmaker and wishfeatures).",
+    "correction": "Minor: the nextgen snowman shows anywhere !inLA (there is no 'inTown' variable). The shore is at z 7.5, not 7.8."
+   },
+   {
+    "id": "VFX-WORLD-4",
+    "verdict": "CONFIRMED",
+    "evidence": "My probe at Medium ('balanced'): the group with userData.fx==='flags' had 0 children at 30, 36, 42 and 48 s, and at every sample to 73 s in a second run. Calling ambBuildFlags() by hand then gave 3 masts. ambRoofTop found the post office roof at 7.02 and the cafe roof at 6.10. ambience.js:503-508: ambWant.flags is set before building, so it never retries. Line 194 sets userData.fx='flags' even when there are no masts. The root cause (timing at finishRealisticWorld + 1.5 s) remains unverified."
+   },
+   {
+    "id": "VFX-WORLD-5",
+    "verdict": "CONFIRMED",
+    "evidence": "weather.js:93-107 and 258-279: 2200 line drops in a 56\u00d724\u00d756 box that follows controls.target, with no roof, interior or footprint test. seasons.js:180-216: 1400 points in a 60\u00d725\u00d760 box, also with no test. interiors.js:492 sets room.roof.visible = !open, and weather.js:436 has the 'Dry in here...' line. I did not rerun the drops-in-volume count. The ~5.6 expected count is consistent with uniform sampling.",
+    "correction": "Not seen on screen (no GPU screenshot)."
+   },
+   {
+    "id": "VFX-WORLD-6",
+    "verdict": "CONFIRMED",
+    "evidence": "weather.js:266: fall = 20*dt, which is 20 u/s = 12.5 m/s, and streaks are 0.45 u = 0.28 m. seasons.js:208: 0.045*60 = 2.7 u/s = 1.69 m/s, with X getting only sin sway and no wind term. seasons.js:190: PointsMaterial size 0.14 with the default sizeAttenuation, which is 0.14 u = 8.75 cm. ambience.js:36: leaves fall 0.35 \u00d7 (0.6+0.8\u00b7seed.w), which is 0.21-0.49 u/s = 0.13-0.31 m/s.",
+    "correction": "The wind numbers are slightly off. From the code, full-strength drift is 6 u/s (w.strength\u00b76), so atan(6/20) = 16.7\u00b0. The streak lean is 0.18 over 0.45 u, which is 21.8\u00b0. The conclusion stands: the slant roughly matches."
+   },
+   {
+    "id": "VFX-WORLD-7",
+    "verdict": "CONFIRMED",
+    "evidence": "seasons.js:176: snowfall.visible = season==='Winter' all winter. weather.js:39-44: isRaining() returns false unless Spring. realism.js:417-421: skyOvercast returns 0.4 whenever snowfall.visible, with no inLA check. seasons.js never enables LA_LAYER on snowfall, so the snow is not drawn in LA, but the sky greys there all the same. There is no lightning or thunder weather effect. farmdata.js:245 even says 'Summer thunderstorms and autumn rain the game's sky doesn't show'.",
+    "correction": "Addition: rainfall IS put on LA_LAYER (weather.js:105) and follows the Okanagan spring schedule, so it rains in LA on Kelowna's rain hours too."
+   },
+   {
+    "id": "VFX-WORLD-8",
+    "verdict": "CONFIRMED",
+    "evidence": "Rain: the only thing that changes it is rainfall.material.opacity = 0.6*rainShown (weather.js:260, the sole write in js/). The colour 0xc9d6e8 is fixed. Snow is a PointsMaterial 0xffffff at opacity 0.85 that nothing modifies (grep). Neither is lit, since both are Basic/Points materials. By contrast ambience.js scales smoke by k = 0.3+0.7\u00b7day and motes by airLight."
+   },
+   {
+    "id": "VFX-WORLD-9",
+    "verdict": "CONFIRMED",
+    "evidence": "Positions read in map-realism-30.js: weld (16.5,1.4,-14), hangar (22.5,5.2,-12), postFlag (-2.5,4.4,-15.5), cafe umbrella (4.5,2.25,-14.5), crossing lights (-14.2/-13.4,2.6,-21.5), lanterns (\u00b12.5,1.9,9.8). My raycast through all visible meshes found only ground planes (y\u22480-0.23) under the weld, hangar, post flag and crossing points. Under the cafe it found only the umbrella cone itself at 2.47 over ground at 0.04. Under the lanterns: the lanterns, a mist plane at 0.60 and water at -0.18. MAP_LAYOUT.weld = (50.7,-24.7). propAO discs sit at y 0.04 over ground of -0.25, -0.143, -0.25, -0.004 and -0.118, so up to 0.29 u above the ground. Espresso steam at (HOUSE.x+2.4, HOUSE.z-1.2) is visible whenever !inLA && !reduced. The machine is at local x = w/2 - t - 0.36 (\u22483.7-3.8), z -2.1, about 1.6 u \u2248 1 m away."
+   },
+   {
+    "id": "VFX-WORLD-10",
+    "verdict": "PARTLY",
+    "evidence": "The heights are right: the house.js puff group sits at world y 5.28 and ambChimneys() y = 7.22 (probe), so the ambience plume starts 1.94 u (1.2 m) above the flue. ambience smokeAmt is 0.22 even in summer (ambience.js:552).",
+    "correction": "The house.js puffs never show at all. They use smokeGroup.onBeforeRender on a THREE.Group, and three r187 calls onBeforeRender only for rendered objects (three-global.js:31345 skips groups, 31499 is per render item). Probe in Autumn at 07:00, when house.js's own rule says it should smoke: a wrapped counter saw 0 calls in 4 s, and all 4 puffs stayed visible=true at opacity 0, drawn but invisible. So there is one visible plume, not two that disagree. The real problems: the ambience plume starts in the air and never stops; the house.js code is dead, with 4 empty transparent draws; and neither is tied to a lit stove."
+   },
+   {
+    "id": "VFX-WORLD-11",
+    "verdict": "CONFIRMED",
+    "evidence": "realism.js:1586: fireflies gated only by dusk = (hr>=18||hr<=5.5) && !raining (raining is the dead state.weather), with no season check. ambience.js:85-88 shows fireflies only in Summer at night and returns nothing in Winter. weather.js:325-353: mist from 5.2 to 8.5 h, off in rain. realism.js:1577: a second mist from 5 to 9.5 h. Neither has an ice check, and the realism foam (around 1568) has none either. The duplicates exist as listed (two puddle sets, two snowmen, the nextgen bonfire plus the pastimes campfire, the nextgen cloudShadow disc at y 0.06)."
+   },
+   {
+    "id": "VFX-WORLD-12",
+    "verdict": "CONFIRMED",
+    "evidence": "look.js:85-87: Low has airParticles 0 and shafts false, and Medium also has shafts false. realism.js:22: fast rainRipples 0. realism.js:1449-1450, map-realism-30.js:17-18/144-145 and nextgen-world.js:18 all set built=true and return when graphicsLevel==='fast'. No applyGraphicsLevel hook exists in those files. Rain count 2200 (probe: 4400 line vertices) and snow 1400 are hard-coded with no level check. Smoke and flags are true at every level."
+   },
+   {
+    "id": "VFX-WORLD-13",
+    "verdict": "PARTLY",
+    "evidence": "worldNow() returns a new object on every call (worldclock.js:38; probe: worldNow() !== worldNow()). It is called per frame by isRaining, by the weather mist, by pastimeIsNight, by realism \u00a715 (twice) and by nextgen-world (and String().toLowerCase()). realism.js:900 allocates {x,z} per boat per frame.",
+    "correction": "The house smoke onBeforeRender never runs (it is on a Group; see VFX-WORLD-10), so it adds no allocations. The boats Map is keyed by vehicle id, so it is bounded by the number of boat ids and is not an unbounded leak. The rest stands."
+   },
+   {
+    "id": "VFX-WORLD-14",
+    "verdict": "CONFIRMED",
+    "evidence": "weather.js:263/272-273: the box is \u00b128 u in x/z and -4 to +20 u in y around controls.target, with no fade. seasons.js:212: \u00b130 u, -3 to +22. Probe: camera 30.0 u from the target at y 19.8, controls.maxDistance 160.",
+    "correction": "Not seen on screen (no GPU)."
+   },
+   {
+    "id": "VFX-WORLD-15",
+    "verdict": "CONFIRMED",
+    "evidence": "weather.js:841, seasons.js:203 and ambience.js:522 all clamp dt to 0.1 s. Below 10 fps every per-frame step is capped, so at 5 fps rain falls 2 u per frame \u00d7 5 = 10 u/s (half of 20). seasons.js's own comment, 'at any frame rate', is therefore false below 10 fps."
+   },
+   {
+    "id": "VFX-WORLD-16",
+    "verdict": "CONFIRMED",
+    "evidence": "grep finds no footprint, tyre-track or splash particle effect (the 'footprint' hits are build-size helpers). weather.js:455-470: the 'A puddle! Splash!' path plays only playEmote('cheer').",
+    "correction": "Worse than stated: the diary line 'I stood out in it and splashed through a puddle' (line 469) is appended on firstTime even when no puddle was within 14 u and he never walked to one (that walk is inside the if)."
+   },
+   {
+    "id": "VFX-WORLD-17",
+    "verdict": "CONFIRMED",
+    "evidence": "scene.js:238-240: a terrain click with rz > 12 calls splashOgopogo() (agent.js:3058-3063), which only sets wonder and text and shows a toast, with no visual and no ice check.",
+    "correction": "weather.js:217-220 hides the sailboat and Ogopogo only while ice exists (cm > 0), not for the whole winter. The toast still fires then."
+   },
+   {
+    "id": "VFX-WORLD-18",
+    "verdict": "PARTLY",
+    "evidence": "ambience.js:466-499: pools are additive InstancedMesh decals, 'no real lights' by its own comment. There is one per TOWN_BUILDING, plus the house, storehouse and museum. The house pool is at HOUSE.z + d/2 + 2.4 (scale 7.2\u00d75.4 u), and map-realism-30's porchGlow (r 3.2 at HOUSE.z + 3.8) overlaps it, with opacity flicker sin(t\u00b75.2)\u00b70.02.",
+    "correction": "There are not 6 decals per building: it is one instance per building. The comment says the wall lamps (bldKit bulbs) are there, so the fixture claim is unverified, not refuted."
+   },
+   {
+    "id": "VFX-WORLD-19",
+    "verdict": "CONFIRMED",
+    "evidence": "My probe's request log of non-localhost requests: cdn.tailwindcss.com/3.4.17, unpkg.com/@phosphor-icons/web@2.1.1, fonts.googleapis.com/css2 and fonts.gstatic.com (Inter, Newsreader). index.html:12/14 load the scripts from CDNs.",
+    "correction": "Whether build:web vendors them was not checked."
+   }
+  ]
+ },
+ {
+  "verdicts": [
+   {
+    "id": "VOICE-1",
+    "verdict": "CONFIRMED",
+    "evidence": "js/worldsfx.js:277-294: wsfxTick runs from keloEveryFrame (line 524) and is throttled to WSFX_POLL_MS=100. Each tick calls nodes.master.gain.setTargetAtTime(speaking ? 0.35 : 1.0, t, 0.08), which sets absolute values. The saved volume is applied only at node creation (master.gain.value = savedVol, line 42) and in keloSetWorldVolume (lines 481-486, setTargetAtTime(vol, ..., 0.04)). polish.js:517-525 wires #worldVolumeRange to keloSetWorldVolume. The user volume is never kept in a variable or multiplied into the duck, so within 100 ms the next tick ramps toward 1.0 (or 0.35 while speaking), and the slider has almost no lasting effect. keloVoice is a top-level const in voice.js, which shares the bundle's global scope, so `typeof keloVoice` resolves and the duck path is live.",
+    "correction": ""
+   },
+   {
+    "id": "VOICE-2",
+    "verdict": "CONFIRMED",
+    "evidence": "voice.js only listens for 'pagehide' (line 320). There is no visibilitychange handler, and keloSpeak (line 170) and keloSpeakBubble (lines 275, 279) check only soundMuted and voiceEnabled, not document.hidden. worldsfx.js does silence on hidden (lines 282, 509-511), so the two disagree. The game keeps running in a hidden tab: scene.js:2599-2602 keeps scripted motion going on a slow timer, and renderAllUI (main.js:44 \u2192 keloSpeakBubble) is called from about 454 sites, so new bubbles get spoken. A line already in progress also keeps going. Caveat: perfEvery timers skip when hidden (perf.js:549), so some periodic work pauses. I did not rerun the reviewer's probe.",
+    "correction": ""
+   },
+   {
+    "id": "VOICE-3",
+    "verdict": "CONFIRMED",
+    "evidence": "voice.js:183-192: interrupt is the default (opts.interrupt !== false), which leads to speechSynthesis.cancel(). The only external callers are talk.js:426 keloSpeak(newest.text,{source:'talk'}) and agent.js:3242 keloSpeak(botReply,{source:'note'}), plus main.js:44 keloSpeakBubble. None of them passes interrupt:false. The only guards are the 450 ms bubble debounce (line 277-281) and the 3 s exact-duplicate filter (line 177). My grep of speechBubble assignments with .slice(0,N) found 9\u00d7400, 4\u00d7380, 2\u00d7200, 1\u00d7300, 1\u00d7420, 1\u00d790 and 1\u00d775, matching the report (plus two inner slice(0,2) and slice(0,5) on arrays). The timings from the reviewer's probe were not re-measured.",
+    "correction": ""
+   },
+   {
+    "id": "VOICE-4",
+    "verdict": "CONFIRMED",
+    "evidence": "I ran keloScoreVoice in node: Google US English, UK English Female and UK English Male all scored 105; Microsoft Aria and Guy Online (Natural) 215; AndrewMultilingual 160 (\\bandrew\\b does not match 'andrewmultilingual'); Samantha and Daniel 90. en-GB/AU get the same +35 as en-US (line 45). The sort is stable, so ties keep the getVoices order. preferredVoice is never persisted, and only state.voiceEnabled is saved (agent.js:412). The voiceschanged handler (lines 303-308) clears preferredVoice and picks again, so the voice can change mid-session. package.json has no TTS plugin (the Capacitor plugins are app, filesystem, haptics, splash-screen, secure-storage and keep-awake), and desktop/*.js and js/native.js contain no speechSynthesis or tts code. How the WebView TTS behaves on Android/iOS is unverified.",
+    "correction": ""
+   },
+   {
+    "id": "VOICE-5",
+    "verdict": "CONFIRMED",
+    "evidence": "humanize.js:121-129: keloIsTalking = ttsSpeaking || t < talkUntil, and keloTalkMouth uses it with no resting check (it is used at kelo-body.js:699). humanize.js:216-222 sets talkUntil = t + clamp(len*0.055, 1.4, 6) on any bubble change, regardless of mute, voice-off or keloShouldSpeakBubble. Spoken audio starts no earlier than the 450 ms debounce, so the mouth leads it. Watchdog: 400 chars at rate 0.88 gives 400*110/0.88+3000 = 53 s, capped at 45 s (voice.js:231). keloVoiceSyncHuman(false) resets talkUntil=-9 when the line was TTS-driven, so the mouth does stop when the audio ends.",
+    "correction": "Minor: talkUntil is set only when !ctx.resting && t > 1 (line 220), so it is not 'whatever the state'. While asleep, the mouth moves only through ttsSpeaking, which still happens for a spoken 'Zzz...' (needs.js:191, farm.js:615 pass keloShouldSpeakBubble), so the asleep-mouth point stands."
+   },
+   {
+    "id": "VOICE-6",
+    "verdict": "CONFIRMED",
+    "evidence": "I ran keloVoiceCleanText in node: 'Zzz...' is unchanged (and passes keloShouldSpeakBubble, since its length is 6 or more and no skip rule matches), '*purr*' keeps its asterisks, 'm\u00b3' is kept, '$1500 at https://x.y' is unchanged, and '21 \u00b0C' becomes '21 degrees' (no Celsius). Sources confirmed: companions.js:1265 '*purr*', blasting.js:171 'm\u00b3 of shot rock', roadworks.js:1024 'a real ${lenM} m road'. How engines pronounce these was not checked (no audio).",
+    "correction": ""
+   },
+   {
+    "id": "VOICE-7",
+    "verdict": "CONFIRMED",
+    "evidence": "voice.js:291-301: renderVoiceToggle sets textContent from state.voiceEnabled only, never checks keloVoiceSupported(), and mentions mute only in the title. setVoiceEnabled calls keloVoiceStop, and keloSpeak and keloSpeakBubble return early when muted, so mute itself is honoured.",
+    "correction": ""
+   },
+   {
+    "id": "VOICE-8",
+    "verdict": "CONFIRMED",
+    "evidence": "humanize.js:213 creates a `wrap` arrow on every keloHumanize call. Lines 244-251 build `want` object literals. Line 264 does a.lookTarget = {x:0,y:0,z:0} while talking with gaze weight above 0. keloUpdatePuffs (lines 158-167, called every frame at line 341) runs keloHuman.puffs.filter(...), which makes a new array and closure even when the list is empty. animations.js:491 passes a new ctx object literal each frame. keloPuff makes a new SpriteMaterial per puff (line 149), which is per event, not per frame. These are small, GC-only costs.",
+    "correction": ""
+   },
+   {
+    "id": "VOICE-9",
+    "verdict": "CONFIRMED",
+    "evidence": "keloPuff (humanize.js:133-156) adds a new Sprite to keloHead (a child of keloBody/keloGroup, kelo-body.js:385-387) with default layer 0 and does not enable LA_LAYER. In LA the camera uses camera.layers.set(LA_LAYER) (latrip.js:396). laKeloOnLayer traverses keloGroup only from perfEvery(500, laLayerTick) (latrip.js:953-954) and at the layer switch. Puff life is 2 s with a 0.25 s fade-in (line 164), so up to 0.5 s (about 0.25 s on average) of a puff's 2 s life is not drawn in LA. The tick traverses all of keloGroup every 500 ms while in LA.",
+    "correction": ""
+   },
+   {
+    "id": "VOICE-10",
+    "verdict": "UNVERIFIABLE",
+    "evidence": "The code facts are correct: localService===false gets +25 (voice.js:52), lastSpokenClean and lastSpokenAt are set before speak() (lines 180-181), and onerror calls finish() with no check of the error type (lines 243-246). The watchdog caps at 45 s. The risks themselves (Chrome cutting off long network-voice utterances around 15 s without onend, and speak() being refused before user activation) are engine behaviours that cannot be observed headless with no audio. Unverified here.",
+    "correction": ""
+   }
+  ]
+ },
+ {
+  "findings": [
+   {
+    "id": "SOUND-1",
+    "severity": "high",
+    "title": "All world SFX are silent. wsfxTick throws on every poll because a GainNode is treated as an AudioParam",
+    "where": "js/worldsfx.js:195-204 (node table), js/worldsfx.js:308 (first throw), js/worldsfx.js:213 (wsfxSilenceAll)",
+    "evidence": "In the node table, conveyor/crusher/engine/rain/wind/surf/workshop store the GainNode itself as `.gain` (e.g. `conveyor: { gain: convGain }`). The tick then calls `nodes.conveyor.gain.setTargetAtTime(...)`, a method that GainNode does not have. splash and blast are not affected because they call `.gain.gain`. Headless probe: the console shows `A per-frame update failed: TypeError: nodes.conveyor.gain.setTargetAtTime is not a function at wsfxTick (worldsfx.js:308)`. runKeloFrameHooks (scene.js:2633) catches the error and warns once, then keeps calling the hook, so it throws 10 times a second. All 16 gain values were read live: every bus gain stays 0. Over 6 s with state.isWalking=true and rainShown=1 near the camera, 0 new nodes were created, so no footsteps played, and the rain gain stayed 0. Nothing after line 308 has ever run: crusher, blast, engine, oar splash, rain, wind, surf/lake/fountain, hawk, train horn, workshop and footsteps. The bug has been in the code since 2fc571f, the commit that added the file (git blame). No test in tests/*.js covers worldsfx.",
+    "fix": "Store the gain AudioParam, or call `.gain.gain.setTargetAtTime` for those 7 buses in both wsfxTick and wsfxSilenceAll. Add a unit test that runs wsfxTick against a mock AudioContext.",
+    "how": "live"
+   },
+   {
+    "id": "SOUND-2",
+    "severity": "high",
+    "title": "Mute, tab-hidden and pagehide fade handlers in worldsfx throw before they silence anything",
+    "where": "js/worldsfx.js:209-224, 499-514",
+    "evidence": "Line 213, the first line of wsfxSilenceAll, is `wsfxNodes.conveyor.gain.setTargetAtTime`, which throws the same TypeError as SOUND-1. That function is called by the #btnSoundToggle click, visibilitychange, pagehide and the muted branch of the tick. Today this is invisible only because every bus is already stuck at 0. If SOUND-1 is fixed only in wsfxTick, mute and hide stop working. With a GainNode.setTargetAtTime shim, the fade itself works: rain gain went from 0.0384 to 0 within 500 ms of the mute click.",
+    "fix": "Fix both functions together with SOUND-1.",
+    "how": "live"
+   },
+   {
+    "id": "SOUND-3",
+    "severity": "high",
+    "title": "World volume slider has no effect: the duck line resets master to 1.0 every 100 ms",
+    "where": "js/worldsfx.js:294 vs keloSetWorldVolume js/worldsfx.js:484-490; slider js/polish.js:510-525",
+    "evidence": "Live: keloSetWorldVolume(0) stored kelo_world_vol='0', but master gain.value was 1 at 300 ms and still 1 at 1500 ms. The same happened in the shimmed run (1 at 1500 ms). The tick runs `master.gain.setTargetAtTime(speaking ? 0.35 : 1.0, ...)` on every poll and never multiplies by the saved volume. The slider shows a % value it does not apply, which breaks the honest-UI rule. The savedVol read at node creation is overwritten within 100 ms.",
+    "fix": "Keep worldVol in a variable and set the target to worldVol * (speaking ? 0.35 : 1).",
+    "how": "live"
+   },
+   {
+    "id": "SOUND-4",
+    "severity": "high",
+    "title": "LA_BEACH_EDGE is never defined. LA surf sound is skipped, and the laCoast builder throws, so the pier and beach activities and the fireworks are never built",
+    "where": "js/worldsfx.js:384; js/lacoast.js:1248 (laCoast builder), js/lacoast.js:1111 (laGoSurfing)",
+    "evidence": "No definition exists in js/ or in git history (`git log -S 'LA_BEACH_EDGE ='` returns nothing). The worldsfx `typeof` guard silently skips the LA ocean surf, so LA has no sea sound. Live: laBuildWorld logs `LA build laCoast ReferenceError: LA_BEACH_EDGE is not defined at lacoast.js:1248`. The builder stops at the night fireworks, so the fireworks VFX tick and the LA_ACTIVITIES registration at lacoast.js:1272-1274 never run. Measured after the build: 0 'coast:' activities registered (12 are expected: wheel, coaster, carousel, arcade, foodStalls, pretzels, lemonade, tackle, iceCream, bikeRental, pacificSurf, beach), out of 16 LA activities in total. laGoSurfing would also throw at line 1111 if it were ever reached.",
+    "fix": "Define LA_BEACH_EDGE in lamap.js from the C-102 sheet (the shoreline x in LA-local units, with the real-world reference in a comment), then re-check surf, fireworks and the coast activities.",
+    "how": "live"
+   },
+   {
+    "id": "SOUND-5",
+    "severity": "high",
+    "title": "LA has no traffic, crowd, city or Kuber ride sound",
+    "where": "js/la*.js (16 files), js/worldsfx.js:341",
+    "evidence": "grep for AudioContext/createOscillator/pastimeAudioCtx across js/la*.js finds nothing. In worldsfx the only LA branches are the surf (dead, see SOUND-4) and one downtown fountain at laSheet(1430,632) (ladowntown.js:173). The park fountain at ladowntown.js:357 has no sound. The engine sound needs state.riding, which LA never sets (lalife.js:368 and latrip.js:490 only read it), so a Kuber ride is silent. latraffic cars, lacrowd pedestrians and the LA train are silent.",
+    "fix": "Add LA buses for traffic (sum of nearby latraffic cars by distance), crowd murmur (density near Kelo), the Kuber engine and the train, all through the shared master, gated on laTrip.inLA.",
+    "how": "read"
+   },
+   {
+    "id": "SOUND-6",
+    "severity": "medium",
+    "title": "Engine pitch saturates at walking pace and has no RPM or gear model. Electric e-scooter and helicopter get the same sawtooth drone",
+    "where": "js/worldsfx.js:341-352",
+    "evidence": "rs.speed is in units/s (vehicles.js:563-566: along/dt, clamped to \u00b118). norm = min(1, speed/3.0) reaches 1 at 3 u/s = 1.875 m/s (6.75 km/h), so at town speed (11-15 m/s = 17.6-24 u/s) the pitch is pinned at the maximum of 44+52 = 96 Hz. There is no idle-to-redline curve and no gear shifts; the 0.08 s time constant tracks the speed value only. kind 'scooter' (an e-scooter in VEHICLE_TYPES) is not excluded, so it gets a combustion sawtooth. Boats with motors (mode 'water') get no engine sound at all. Latent behind SOUND-1.",
+    "fix": "Map speed in m/s through per-kind RPM and gear tables; give electric vehicles a whine, and motorboats an outboard sound.",
+    "how": "read"
+   },
+   {
+    "id": "SOUND-7",
+    "severity": "medium",
+    "title": "No positional audio: everything is mono, with distance gain from the camera only",
+    "where": "js/worldsfx.js:228-244 (wsfxDistAtten); all other audio callers",
+    "evidence": "Live counts: createPanner and createStereoPanner were never called (absent from the per-method counts after boot and after the walking scenario). wsfxDistAtten measures from camera.position with y scaled by 0.65, gives refDist/(refDist+d)\u00b7(1-d/maxDist), and sets no pan. upgradeSound (upgrades.js:623) measures distance from Kelo instead, so the listener model is inconsistent. The lake 'lap' is a single point at (0, shoreZ+6 = 13.5) with a 48-unit (30 m) cutoff, although the shore is a line. The hawk call (worldsfx.js:399-411) has a fixed gain of 0.018 with no distance, wherever the hawks are.",
+    "fix": "Use a StereoPannerNode (or PannerNode with the listener on the camera) per bus; use the nearest point on the shoreline and the actual hawk position.",
+    "how": "live"
+   },
+   {
+    "id": "SOUND-8",
+    "severity": "medium",
+    "title": "Indoors only rain is muffled, and only for 4 location keys. Wind, crusher, surf and engine play unchanged inside",
+    "where": "js/worldsfx.js:371-373; weather.js:369",
+    "evidence": "sheltered = RAIN_SHELTERS.includes(currentLocKey), where RAIN_SHELTERS = ['couch','cafe','cyber','post_office']. Shimmed run: rain gain was 0.0384 outdoors and 0.0256 at 'cafe', with the filter moved from 1200 to 520 Hz. In the house (bed, kitchen), storehouse, workshop interior, LA interiors (indoorTrip.active) and basements rain plays at the outdoor level. Wind gain (line 378) and every other bus ignore the indoor state.",
+    "fix": "Use one indoor flag (house rooms, indoorTrip.active, basements, workshop) that lowpasses the whole outdoor sub-mix.",
+    "how": "live"
+   },
+   {
+    "id": "SOUND-9",
+    "severity": "medium",
+    "title": "Sounds that bypass worldsfx (music, hum, barks, upgrades, arcade) are not ducked under the voice, ignore the world volume, and are not stopped when the tab is hidden",
+    "where": "js/pastimes.js:466 + 524-531; js/humanize.js:178; js/companions.js:644,662; js/upgrades.js:632,646; js/nextgen-ui.js:55-60",
+    "evidence": "Each of these connects straight to ctx.destination. None goes through worldsfx master, so the 0.35 duck (live-verified at 0.35 while keloVoice.speaking) and the slider do not reach them. No file calls ctx.suspend(). The only visibilitychange audio handler is worldsfx's. Hobby music reschedules with setTimeout (pastimes.js:529), and stopHobbyMusic runs only on finish or mute, so tunes keep playing in a hidden tab. The arcade creates a second AudioContext (window._keloArcadeAudio). companionPlayBark and keloSoftSound can play over TTS at full level.",
+    "fix": "Route all of them through a shared bus (master \u2192 destination) that ducks and follows the volume, and suspend or resume the context on visibilitychange.",
+    "how": "read"
+   },
+   {
+    "id": "SOUND-10",
+    "severity": "medium",
+    "title": "Voice (TTS) is not stopped or paused when the tab is hidden, and its volume ignores the world volume",
+    "where": "js/voice.js:205, 320",
+    "evidence": "utter.volume is fixed at 0.9. keloVoiceStop is bound only to pagehide (line 320) and to mute/voice-off; there is no visibilitychange handler. Ducking depends on keloVoice.speaking, which is set in onstart and cleared on end/error or by a watchdog of max(8 s, min(45 s, len*110/rate+3 s)). The duck itself works (live: master 0.35 while speaking=true).",
+    "fix": "Call speechSynthesis.pause()/cancel on hidden, and offer a voice volume control or scale TTS by a voice level.",
+    "how": "read"
+   },
+   {
+    "id": "SOUND-11",
+    "severity": "medium",
+    "title": "Wildlife sound is thin: no songbirds, dawn chorus, night insects, owls, deer or farm animals. The hawk call is unrelated to where the hawks are",
+    "where": "js/worldsfx.js:399-411; js/wildlife.js",
+    "evidence": "The only animal sounds are the hawk cry (gated on !inLA, wildHawks.length and skyDarkness<0.5; random 0.0025 per 100 ms poll, about 1 per 40 s; fixed gain) and pet barks or meows (companions.js). wildBirdFlocks, deer, fireflies and the farm animals have no audio (grep finds no audio calls in wildlife.js or farm*.js). The hawks circle all year, so a winter hawk call is consistent with the visuals (red-tails overwinter). Latent behind SOUND-1.",
+    "fix": "Add a time-of-day/season bird and insect bed, plus calls tied to flock and hawk positions.",
+    "how": "read"
+   },
+   {
+    "id": "SOUND-12",
+    "severity": "low",
+    "title": "Footstep surface map is a hard-coded box. 'wood' covers a 15\u00d710 m yard, and the cadence is fixed at 420 ms",
+    "where": "js/worldsfx.js:448-458",
+    "evidence": "wood = |x|<12 && |z+4|<8, a 24\u00d716-unit box (15\u00d710 m) that covers the house, storehouse (7.6,-8.4), weld spot and lawn, while the timber porch is 4.2\u00d71.6 units (house.js:274). Gravel is a radius of 40 units around (-190,-205) (matches SITE.quarry.crusher). There is no snow, mud, wet or interior floor. Steps fire every 420 ms or slower (frame-limited by the 100 ms poll) regardless of walk speed or stride. At the overview camera (0,22,27) the attenuation for Kelo at the origin is 0.025, below the 0.05 gate, so footsteps are silent there. Shimmed run: 6 steps in 10 s at headless fps, each creating 3 nodes that onended disconnects. Peak live sources was 8 (7 persistent loops plus 1 step), so there is no leak.",
+    "fix": "Take the surface from the terrain shader or ground type and the season (snow), and drive steps from the walk-cycle foot contacts.",
+    "how": "live"
+   },
+   {
+    "id": "SOUND-13",
+    "severity": "low",
+    "title": "The AudioContext and the 15 persistent sources keep running while muted or hidden",
+    "where": "js/worldsfx.js:32-207",
+    "evidence": "After unlock there are 8 oscillators and 7 looping noise BufferSources (live counts: createOscillator 8, createBufferSource 7, peak live 8 including the step). They never stop, and the context is never suspended. Mute and hide only set gains to 0, so the DSP keeps using CPU (relevant on mobile).",
+    "fix": "ctx.suspend() on mute or hidden, and resume() on unmute or visible.",
+    "how": "live"
+   },
+   {
+    "id": "SOUND-14",
+    "severity": "low",
+    "title": "Small allocations in the 10 Hz poll and per upgrade sound",
+    "where": "js/worldsfx.js:334 (state.vehicles.find closure), 390 (laSheet returns a new object every poll in LA), 418 ([277,349] array); js/upgrades.js:641-645",
+    "evidence": "These are polled allocations, not per-frame. upgradeSound('water') builds a new 1.2 s mono buffer (57,600 floats at 48 kHz) on every call, at most once every 8 s per upgrade (upgrades.js:521).",
+    "fix": "Cache the fountain position and the water buffer, and use a for loop instead of find.",
+    "how": "read"
+   },
+   {
+    "id": "SOUND-15",
+    "severity": "low",
+    "title": "Runtime CDN downloads at boot (outside the sound area, but they break the local-assets rule)",
+    "where": "index.html (tailwind, phosphor icons)",
+    "evidence": "Headless requestfailed: https://cdn.tailwindcss.com/3.4.17 and https://unpkg.com/@phosphor-icons/web@2.1.1 (ERR_TUNNEL_CONNECTION_FAILED in the sandbox). No audio file is downloaded.",
+    "fix": "Vendor both locally.",
+    "how": "live"
+   }
+  ],
+  "meets": [
+   "Licences: no audio files ship (find for mp3/ogg/wav/m4a/flac found none) and all sound is synthesized with WebAudio, so there are no licence or runtime-download problems for audio",
+   "Autoplay unlock: pastimes.js sets pastimeAudioUnlocked on the first pointerdown/keydown/touchstart (capture phase, so before worldsfx's listener). Live: after one click the context state was 'running' and 1 AudioContext had been created for the world",
+   "Voice ducking: master goes to 0.35 while keloVoice.speaking (live, shimmed run)",
+   "Mute fade works once SOUND-1/2 are fixed: rain gain went from 0.0384 to 0 within 500 ms of the mute click (shimmed run). Mute also cancels TTS and hobby music (pastimes.js:545-549)",
+   "No node leak: footstep nodes are disconnected on end. Peak live sources was 8 (7 loops plus 1 step) over 10 s of walking. Hawk and horn oscillators stop after 0.48 s and 0.7 s",
+   "Home sounds do not reach LA: LA_ORIGIN.x = 12000, far beyond every maxDist (at most 220 units); the hawk, lake and workshop branches are gated on !inLA",
+   "Rain sound follows rainShown, the eased value of the on-screen rain (live: 0.0384 outdoors, 0.0256 sheltered, lowpass 1200 Hz to 520 Hz)",
+   "Machine sounds are gated on the machine actually running: crusher on quarryCrushing, workshop on workshopJobRunning or state.isBuilding, storehouse on its LED emissive > 1.5. Read only; latent behind SOUND-1",
+   "Hawk cry only by day (skyDarkness < 0.5) and only in the home world"
+  ],
+  "notChecked": [
+   "Real audio output, timbre and loudness: headless Chromium has no audio device. The evidence is node graphs and gain values, not listening",
+   "The full VFX audit (the relayed request asks for VFX too). It is a separate area in this workflow and was not done here, except that SOUND-4 shows the LA pier fireworks VFX tick is never registered",
+   "Voice beyond its interaction with sound (voice choice, TTS quality, bubble filtering): headless has no speechSynthesis voices",
+   "Whether state.isBuilding is set for non-welding construction, which would place the welding crackle at the weld bench while he builds elsewhere: not traced",
+   "Behaviour in a really hidden tab (rAF and timer throttling) and on mobile or iOS Safari unlock: not run",
+   "LA weather: whether rainShown or wind apply in LA, and whether rain sound plays there while it rains only at home",
+   "The bundled _site/www build path (probes ran on unbundled index.html)",
+   "Blast audibility beyond 220 units (137 m) and the missing speed-of-sound delay: noted from code only, not assessed",
+   "Engine behaviour in a live drive (the probes did not drive a vehicle); the engine finding is read from code"
+  ]
+ },
+ {
+  "verdicts": [
+   {
+    "id": "SOUND-1",
+    "verdict": "CONFIRMED",
+    "evidence": "Checked by reading the code. I did not re-run the live probe, and headless has no audio output. In js/worldsfx.js:52-53, convGain is ctx.createGain(), a GainNode. The same is true of crushGain (74), engGain (118), rainGain (152), windGain (162), surfGain (172) and wsGain/wsOscGain (182-189). The node table at 196-204 stores those GainNodes under `.gain`. Line 308 then calls nodes.conveyor.gain.setTargetAtTime(...). GainNode has no setTargetAtTime method, so the call throws a TypeError. Lines 238-266 (blast/splash) correctly use `.gain.gain`. wsfxLastPoll is set at line 285, before the throw, so the hook throws once per 100 ms poll. runKeloFrameHooks (scene.js:2630-2634) catches the error, warns only once (h.failed), and keeps calling the hook. Everything after line 308 is unreachable: crusher, blast, engine, splash, rain, wind, surf/fountain, hawk, train horn, workshop and footsteps. Line 294 (the master duck) and wsfxEnsureNodes do run. `git show 2fc571f:js/worldsfx.js` contains the same `conveyor: { gain: convGain }` and `nodes.conveyor.gain.setTargetAtTime` (lines 166 and 273), so the bug has been there since the file was added. grep finds no test in tests/ that refers to worldsfx."
+   },
+   {
+    "id": "SOUND-2",
+    "verdict": "CONFIRMED",
+    "evidence": "Checked by reading the code. Line 213, the first statement of wsfxSilenceAll after the guard, is wsfxNodes.conveyor.gain.setTargetAtTime on a GainNode, so it throws the same TypeError. The callers I verified: the #btnSoundToggle click (500-505), visibilitychange when hidden (509-511), pagehide (512) and the muted branch of wsfxTick (290-292). The click, visibilitychange and pagehide handlers are plain event listeners with no try/catch, so they throw uncaught errors. Today nothing is audible anyway because of SOUND-1. A fix only in wsfxTick would leave mute and hide broken. I did not re-run the shim measurement (0.0384 to 0 in 500 ms)."
+   },
+   {
+    "id": "SOUND-3",
+    "verdict": "CONFIRMED",
+    "evidence": "keloSetWorldVolume (worldsfx.js:481-488) stores kelo_world_vol and sets master.gain to vol. wsfxTick line 294 runs on every 100 ms poll before the line-308 throw, and it sets master.gain with setTargetAtTime(speaking ? 0.35 : 1.0, t, 0.08), so the saved volume is never applied. savedVol is read only once, at node creation (39-42). The slider (polish.js:516-524) shows `${pct}%` and calls keloSetWorldVolume(pct/100). The UI therefore shows a level it does not apply, which breaks the honest-UI rule. This will also hold after SOUND-1 is fixed."
+   },
+   {
+    "id": "SOUND-4",
+    "verdict": "CONFIRMED",
+    "evidence": "grep finds LA_BEACH_EDGE only where it is used: worldsfx.js:384-385, lacoast.js:1111, 1248 and 1255. It is never declared. `git log -S 'LA_BEACH_EDGE ='` returns nothing. `git log -S LA_BEACH_EDGE` lists only the commits that use it: 1f18c4a, 3ae2720 and c024f6e. lacoast.js:1248 (`let ... fwOrigin = [LA_BEACH_EDGE - 38, ...]`) runs at build time, so the builder throws a ReferenceError there. That stops it before the fireworks tick is pushed (1249) and before the 12 'coast:' LA_ACTIVITIES registrations (1272-1274). lamap.js:211 catches the error per builder (console.warn('LA build', fn.name, e)), so the rest of LA still builds. worldsfx:384 guards with typeof, so the LA surf is silently skipped. laGoSurfing line 1111 would also throw if it ran. I did not re-run the live count of 16 activities."
+   },
+   {
+    "id": "SOUND-5",
+    "verdict": "PARTLY",
+    "evidence": "grep for AudioContext, createOscillator, pastimeAudioCtx, speechSynthesis and playSound across js/la*.js finds nothing. The only files with audio are companions, humanize, nextgen-ui, pastimes, upgrades and worldsfx. The LA branches in worldsfx are the surf (dead, see SOUND-4) and one fountain at laSheet(1430,632), which matches ladowntown.js:173. The second laMakeRunningFountain in the park (ladowntown.js:357) has no sound. No la*.js file assigns state.riding (grep 'state.riding *='), so a Kuber ride gets no engine sound. There is nothing for latraffic or lacrowd.",
+    "correction": "The train is not entirely without code. worldsfx.js:413-428 plays a two-tone horn (277/349 Hz) for laTrainOnLine() (latrip.js:838: the LA train while it is on the home line), with distance attenuation over 28 to 180 units. It is unreachable today because of SOUND-1. LA traffic, crowd, city ambience, the park fountain, the Kuber engine and train running or rail noise inside LA have no sound."
+   },
+   {
+    "id": "SOUND-6",
+    "verdict": "PARTLY",
+    "evidence": "worldsfx.js:341-352: norm = min(1, max(|rs.speed|/3.0, rotor*0.7)) and freq = 44 + 52\u00b7norm. The pitch therefore pins at 96 Hz once speed reaches 3 u/s (1.875 m/s). There is no RPM or gear model. rs.speed is along/dt in u/s, clamped to \u00b118 (vehicles.js:563-566). Vehicles excluded: 'bike' and mode 'water'. 'scooter' (an e-scooter, vehicles.js:14) is not excluded, so it gets the same sawtooth. All boats are mode 'water', so a motor boat gets no engine sound.",
+    "correction": "The quoted town speeds (11-15 m/s = 17.6-24 u/s) do not come from the code; 24 u/s cannot happen because of the \u00b118 clamp. The cruise speed in motion.js:229 is (0.082+0.058)\u00b760 = 8.4 u/s \u00d7 ridingSpeed. That gives a truck (\u00d72.0) 16.8 u/s = 10.5 m/s, an excavator (\u00d71.1) 9.2 u/s and a scooter (\u00d72.35) 19.7 u/s, which the clamp cuts to 18. All of these are far above 3 u/s, so the conclusion that pitch saturates still holds. One more case: kind 'air' also covers a hot-air balloon and a glider (vehicles.js:17), and both get the combustion sawtooth. This is latent behind SOUND-1."
+   },
+   {
+    "id": "SOUND-7",
+    "verdict": "CONFIRMED",
+    "evidence": "Outside the vendored three.js PositionalAudio class, grep finds no createPanner, createStereoPanner or PannerNode in js/. wsfxDistAtten (worldsfx.js:228-244) measures from camera.position with dy\u00d70.65 and computes ref/(ref+d)\u00b7(1-d/max). It sets no pan. upgradeSound (upgrades.js:623-626) measures distance from state.botPos and uses its own AudioContext (upgradeAudio = new AC()). The lake lap is a single point, (0, SITE.lake.shoreZ+6), with max 48 units = 30 m (line 387). The hawk uses a fixed 0.018 gain (403) with no position."
+   },
+   {
+    "id": "SOUND-8",
+    "verdict": "CONFIRMED",
+    "evidence": "weather.js:369 defines RAIN_SHELTERS = ['couch','cafe','cyber','post_office']. worldsfx.js:371-373 changes only the rain filter (520 vs 1200 Hz) and the rain gain (0.028 vs 0.042) when sheltered. Wind (375-379), crusher, surf, engine and the other buses do not check any indoor state. I did not re-run the shim numbers (0.0384/0.0256), but they match the code: rainAmt\u00d70.042 or \u00d70.028 after the 0.25 s time constant."
+   },
+   {
+    "id": "SOUND-9",
+    "verdict": "CONFIRMED",
+    "evidence": "Each of these connects straight to ctx.destination: pastimeNote (pastimes.js:466), keloSoftSound (humanize.js:178), the two companion barks (companions.js about 644 and 662), upgradeSound (upgrades.js:632 and 646, on its own AudioContext) and arcadeSfx (nextgen-ui.js:55-60, on a separate window._keloArcadeAudio context). None of them goes through worldsfx master, so neither the duck nor the volume reaches them. grep finds no .suspend() call in js/. The visibilitychange listeners in main.js:659 and memory.js:329 only save state; worldsfx.js:509 is the only one that touches audio. Hobby music re-arms itself with setTimeout (pastimes.js:529), and stopHobbyMusic is called only on mute (pastimes.js:545-547), when the hobby finishes, and in hobbies.js:196. Nothing stops it on hide. Note: this means the code has 3 AudioContexts (pastime, upgrade, arcade), not 2."
+   },
+   {
+    "id": "SOUND-10",
+    "verdict": "CONFIRMED",
+    "evidence": "voice.js:205 sets utter.volume = opts.volume or 0.9, and no caller passes a volume (grep 'opts.volume'). voice.js:320 binds keloVoiceStop to pagehide. voice.js contains no visibilitychange or document.hidden check (grep), and keloSpeak's early returns (lines 165-179) cover only support, mute, voice-off, empty text and dedupe, so new speech can even start in a hidden tab. The watchdog is max(8000, min(45000, len\u00b7110/max(0.5, rate)+3000)) ms, as stated."
+   },
+   {
+    "id": "SOUND-11",
+    "verdict": "CONFIRMED",
+    "evidence": "The hawk call (worldsfx.js:399-411) is gated on !inLA, wildHawks.length and skyDarkness()<0.5, with Math.random()<0.0025 per 100 ms poll, which gives a mean interval of 40 s. It plays at a fixed 0.018 peak with no position. Of all js files, only companions, humanize, nextgen-ui, pastimes, upgrades and worldsfx contain audio calls; wildlife.js and the farm files have none. This is latent behind SOUND-1."
+   },
+   {
+    "id": "SOUND-12",
+    "verdict": "PARTLY",
+    "evidence": "worldsfx.js:448-458: wood is |x|<12 && |z+4|<8, a 24\u00d716-unit box (15\u00d710 m). Gravel is r<40 around (-190,-205), which matches SITE.quarry.crusher (sitedata.js:76). The step interval is fixed at >420 ms and, because of the 100 ms poll, really fires about every 500 ms. There is no snow, mud or wet surface. I recomputed the overview camera (0,22,27) to Kelo at the origin: d = hypot(0, 22\u00b70.65, 27) = 30.55, att = 6/36.55 \u00d7 (1-30.55/36) = 0.025, which is below the 0.05 gate, so that figure is correct.",
+    "correction": "The description of what the wood box covers uses the stale MAP_LAYOUT.was coordinates (house -9.5,-8.7; storehouse 7.6,-8.4; weld -1.2,-8.2 in agent.js:57). The live layout comes from SITE.layout (sitedata.js:36): house (-9.5,-15.2), storehouse (9.6,-14.9), weld (50.7,-24.7). The box spans z from -12 to 4, so it no longer contains the house (z -18.35 to -12.05, HOUSE.d=6.3), the storehouse or the weld spot. It covers only the porch edge (z -12.05 to -10.45) and the town lawn and streets in front. The box is mis-placed for the current map, which is worse than the finding says."
+   },
+   {
+    "id": "SOUND-13",
+    "verdict": "CONFIRMED",
+    "evidence": "Lines 31-207 of worldsfx.js contain 8 createOscillator calls and 7 wsfxMakeNoiseLoop calls, all started and never stopped. The only lifecycle call on any context is pastimeAudioCtx's resume() when suspended (pastimes.js:459); grep finds no suspend() anywhere. Mute and hide only ramp gains to 0, and those paths also throw (SOUND-2). I could not measure CPU cost headless."
+   },
+   {
+    "id": "SOUND-14",
+    "verdict": "CONFIRMED",
+    "evidence": "worldsfx.js:334 calls state.vehicles.find with an arrow closure on every 10 Hz poll while riding. laSheet (lamap.js:20) returns a new {x,z} object on each call; it is called at line 390 in LA and again for the footstep surface at 452. Line 418 allocates [277,349] plus a forEach closure when the horn fires. upgradeSound('water') builds a buffer of floor(sampleRate\u00b71.2) samples, which is 57,600 at 48 kHz, on every call, rate-limited to once per 8 s per behaviour (upgrades.js:521). These are polled or event allocations, not per-frame ones, and most of them are unreachable today because of SOUND-1."
+   },
+   {
+    "id": "SOUND-15",
+    "verdict": "PARTLY",
+    "evidence": "The source index.html loads https://cdn.tailwindcss.com/3.4.17 (line 12) and https://unpkg.com/@phosphor-icons/web@2.1.1 (line 14). No audio file is downloaded.",
+    "correction": "This applies only to the unbuilt source page. scripts/build-site.mjs:74/94 and build-web.mjs:124/156 swap out the tailwind tag, and build-lib.mjs:175-221 vendors the Phosphor fonts and CSS and compiles Tailwind locally. Both builds stop with an error if cdn.tailwindcss or unpkg is still present (build-site.mjs:84, build-web.mjs:135). The shipped _site/ and www/ bundles therefore do not download these at runtime. build-site.mjs:125-126 deliberately keeps cdn.jsdelivr.net for the Anthropic SDK fallback brain."
+   }
+  ]
+ }
+]

@@ -14,7 +14,7 @@ const LA_TRAFFIC_LOOPS = [
 
 // A loop as a lane path: each corner rounded, offset into the right-hand lane of travel
 function laTrafficPath(loop) {
-      const P = loop.pts.map(([x, y]) => laSheet(x, y)), n = P.length, lane = LA_ROAD_HALF / 2, R = LA_ROAD_HALF * 0.9, out = [];
+      const P = loop.pts.map(([x, y]) => laSheet(x, y)), n = P.length, lane = LA_LANE_INNER, R = LA_ROAD_HALF * 0.9, out = [];
       for (let i = 0; i < n; i++) {
         const a = P[(i + n - 1) % n], b = P[i], c = P[(i + 1) % n];
         const d1 = { x: Math.sign(b.x - a.x), z: Math.sign(b.z - a.z) }, d2 = { x: Math.sign(c.x - b.x), z: Math.sign(c.z - b.z) };

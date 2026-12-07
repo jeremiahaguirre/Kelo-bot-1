@@ -6,6 +6,9 @@
 // crosswalks, and the doors of the places he goes, joined into a graph he finds his way on.
 
 const LA_ROAD_HALF = 11.6;     // half a four-lane street: 2 lanes of 3.5 m each way + gutter (7.25 m = 11.6 units)
+// the middles of the two lanes each way, from the street's centre line: the inner lane 1.75 m, the kerb lane
+// 5.25 m (the white lane dashes are between them, at LA_ROAD_HALF / 2); traffic drives in the inner lane
+const LA_LANE_INNER = 2.8;
 const LA_WALK_W = 6.4;         // sidewalk width (4 m)
 const LA_CURB = 0.15;          // sidewalk height
 

@@ -785,12 +785,12 @@ function finishPrint(idea, spool, grams, size) {
       if (keys.length > 30) delete p.designs[keys.sort((a, b) => p.designs[a].at - p.designs[b].at)[0]];
       if (idea.art) {
         // Art prints go to his Museum
-        state.inventedCreations.unshift({
+        // (he carries it to the Museum himself, js/workshop.js)
+        museumCarryLater({
           title: name.replace(/^A 3D-printed /, '3D-printed ').slice(0, 60), actionVerb: 'Printed on his 3D printer', emoji: '🖨️', x: PRINTER_SPOT.x, z: PRINTER_SPOT.z,
           archetype: 'custom_weld', colorHex: spool.color, secondaryColorHex: spool.color, parts: (idea.parts || printedRobotParts(spool.color)).map(pt => ({ ...pt, color: spool.color })),
-          createdTime: 'On display in the Museum', inMuseum: true, printed: true, philosophy: `I printed this in ${spool.material}, one thin layer at a time.`
+          printed: true, philosophy: `I printed this in ${spool.material}, one thin layer at a time.`
         });
-        if (typeof renderMuseum3D === 'function') renderMuseum3D();
       } else {
         state.belongings.unshift({ name, category: 'printed', emoji: '🖨️', from: 'his 3D printer' });
         state.unstoredItems.push(name);

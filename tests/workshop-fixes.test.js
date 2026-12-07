@@ -430,3 +430,22 @@ describe('H3: welds and pours are hands-on real time too', () => {
     assert.deepEqual(bad, []);
   });
 });
+
+describe('M10: art he makes is carried to the Museum, not put there from afar', () => {
+  it('a finished print or ornament waits in his pending builds and is placed only when he has carried it', async () => {
+    const ctx = weldSetup();
+    const state = getState(ctx);
+    runInCtx(ctx, `var __goes = 0, __toasts = []; weldGoToTable = async () => { __goes++; return true; }; showToast = t => __toasts.push(t);
+      runWorkshop = async () => {};   // (the queue runner itself is not under test here)
+      museumCarryLater({ title: 'Hand-blown glass ornament', x: 0, z: 0, archetype: 'custom_weld', colorHex: '#38bdf8' });`);
+    const before = state.inventedCreations.length;
+    assert.equal(state.pendingBuilds.length, 1);
+    assert.equal(state.pendingBuilds[0].creation.welded, true);
+    assert.equal(state.inventedCreations.length, before);
+    assert.equal(await runInCtx(ctx, `runWeldJob(state.pendingBuilds[0].creation, 'his Museum')`), true);
+    assert.equal(runInCtx(ctx, '__goes'), 0, 'not welded again');
+    assert.equal(state.inventedCreations.length, before + 1);
+    assert.match(runInCtx(ctx, '__toasts.slice(-1)[0]'), /carried to his Museum/);
+    assert.equal(state.pendingBuilds.length, 0);
+  });
+});

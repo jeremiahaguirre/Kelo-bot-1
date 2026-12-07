@@ -20,6 +20,12 @@ function weldAndPlace(creation, placeLabel = state.customPlaceName, resuming = f
       if (!workshopRunning) runWorkshop();
     }
 
+// A finished piece of art (a print, a glass ornament, a maker piece) goes to the Museum in his hands: the
+// same queue as a welded sculpture, already made, so it survives a reload and he carries it in himself
+function museumCarryLater(creation) {
+      weldAndPlace({ ...creation, welded: true, placedVerb: 'carried to his Museum' }, 'his Museum');
+    }
+
 async function runWorkshop() {
       workshopRunning = true;
       try {
@@ -260,7 +266,7 @@ async function runWeldJob(creation, destLabel) {
         state.speechBubble = `There. "${title}" is standing at ${destLabel} now.`;
         savePersistentBrainState();
         renderAllUI();
-        showToast(`🏗️ Kelo-1 welded and placed "${title}"`);
+        showToast(`🏗️ Kelo-1 ${creation.placedVerb || 'welded and placed'} "${title}"`);
         return true;
       } catch (err) {
         console.warn('Workshop job failed:', err);

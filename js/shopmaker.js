@@ -1024,16 +1024,15 @@ if (typeof addMadeThing === 'function') {
     // Art and abstract pieces go to the Museum; everything practical to the Storehouse
     if (k && k.art && Array.isArray(state.inventedCreations)) {
       const color = wsPick(['#38bdf8', '#f472b6', '#facc15', '#34d399', '#a78bfa']);
-      state.inventedCreations.unshift({ title: plainItem(name).replace(/^\w/, c => c.toUpperCase()).slice(0, 60), actionVerb: `Made on the ${from}`, emoji: opts.emoji || '🎨', x: 0, z: 0, archetype: 'custom_weld',
+      // (he carries it there himself: queued like a finished sculpture, js/workshop.js weldAndPlace)
+      museumCarryLater({ title: plainItem(name).replace(/^\w/, c => c.toUpperCase()).slice(0, 60), actionVerb: `Made on the ${from}`, emoji: opts.emoji || '🎨', x: 0, z: 0, archetype: 'custom_weld',
         colorHex: color, secondaryColorHex: color, parts: [{ shape: 'icosahedron', x: 0, y: 0.7, z: 0, sx: 0.5, sy: 0.7, sz: 0.5, rx: 0, ry: 0.4, rz: 0, color }, { shape: 'cylinder', x: 0, y: 0.2, z: 0, sx: 0.4, sy: 0.4, sz: 0.4, rx: 0, ry: 0, rz: 0, color: '#334155' }],
-        createdTime: 'On display in the Museum', inMuseum: true, philosophy: `Made by hand on the ${from}.` });
+        philosophy: `Made by hand on the ${from}.` });
       const w = workshopState();
       w.made.unshift({ name, from, at: Date.now(), museum: true });
       if (w.made.length > 40) w.made.length = 40;
       state.diaryEntries.unshift({ time: 'Made in the Workshop', location: 'his Workshop', mood: `${opts.emoji || '🎨'} Made ${wsThing(name)}`.slice(0, 80), vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-        text: `Dear Diary, I made ${wsThing(name)} on the ${from}. It isn't for anything but looking at, so it went into my Museum.` });
-      if (typeof renderMuseum3D === 'function') renderMuseum3D();
-      showToast(`🏛️ Kelo-1's ${plainItem(name).toLowerCase()} went to his Museum`);
+        text: `Dear Diary, I made ${wsThing(name)} on the ${from}. It isn't for anything but looking at, so I'm taking it to my Museum.` });
       if (job && job.order) { job.order.madeAt = Date.now(); job.order.where = 'museum'; }
       savePersistentBrainState();
       return name;

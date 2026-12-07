@@ -184,6 +184,19 @@ describe('maintenance: towing in, when the tow machine is not ready or the tow f
     assert.ok(runInCtx(ctx, `garageServiceDue()`), 'picked again once the wait is over');
   });
 
+  it('only a tow machine with an empty tank: the garage job is picked and he asks for its fuel', async () => {
+    const ctx = setup();
+    add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 0, z: 0, broken: { why: 'a flat battery', part: 'battery' } });
+    add(ctx, { id: 't', name: 'A diesel dump truck', kind: 'truck', x: 5, z: 5 });
+    runInCtx(ctx, `maintLedgerOf(maintParts(state.vehicles[0]).battery).owned = 1; state.knowHow.truck = true; fuelLeft = () => 0; var fuelAsked = []; requestFuel = (f, why) => fuelAsked.push(f);`);
+    assert.equal(runInCtx(ctx, `knowHowRule('A diesel dump truck').key`), 'truck');
+    assert.equal(runInCtx(ctx, `!!maintTowerFor(state.vehicles[0])`), false, 'the truck is not ready to tow');
+    assert.ok(runInCtx(ctx, `garageServiceDue()`));
+    assert.equal(await runInCtx(ctx, `runMachineJob('garage', garageServiceDue().job)`), 'no-tow');
+    assert.ok(runInCtx(ctx, `fuelAsked.length`) >= 1, 'its fuel is asked for');
+    assert.equal(runInCtx(ctx, `garageServiceDue()`), null);
+  });
+
   it('a tow that failed is not picked again until the wait is over', () => {
     const ctx = setup();
     add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 0, z: 0, broken: { why: 'a flat battery', part: 'battery' } });

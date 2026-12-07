@@ -105,7 +105,7 @@ describe('storehouse: old saves keep every copy on its floor', () => {
     assert.equal(state.storeCopies.find(c => c.name === 'Old thing 28').slot, 36);
   });
 
-  it('a save whose B1 copies would all fit in the free slots upstairs (counting 28) is not renumbered', () => {
+  it('a save made after the 28-slot rack went live is renumbered, gaps and all', () => {
     const ctx = setup();
     const state = fill(ctx, 0);
     const names = [];
@@ -115,13 +115,10 @@ describe('storehouse: old saves keep every copy on its floor', () => {
     state.storeCopyNext = names.length;
     state.storeSlotsPerFloor = null;
     const moved = runInCtx(ctx, 'cleanStoreCopies(); storeMigrateSlotsPerFloor(Date.UTC(2026, 11, 6, 12, 0, 0), undefined)');
-    assert.equal(moved, false);
-    names.forEach(n => assert.equal(state.storeCopies.find(c => c.name === n.nm).slot, n.slot));
-    assert.equal(runInCtx(ctx, `storehouseLevelOf('Thing 13')`), 0, 'slot 33 stays upstairs');
+    assert.notEqual(moved, false);
+    // 28-a-floor slot 30 is B1 tier 0 bay 2, which is slot 38 counting 36
+    assert.equal(state.storeCopies.find(c => c.name === 'Thing 10').slot, 38);
+    assert.equal(runInCtx(ctx, `storehouseLevelOf('Thing 10')`), 1, 'a B1 copy stays on B1');
     assert.equal(state.storeSlotsPerFloor, 36);
-    // and the check itself: a full floor with B1 in use reads as 28-a-floor; gaps upstairs do not
-    assert.equal(runInCtx(ctx, 'storeLooksLike28PerFloor(Array.from({ length: 30 }, (_, i) => ({ slot: i })))'), true);
-    assert.equal(runInCtx(ctx, 'storeLooksLike28PerFloor([{ slot: 0 }, { slot: 29 }])'), false);
-    assert.equal(runInCtx(ctx, 'storeLooksLike28PerFloor([{ slot: 3 }, { slot: 20 }])'), true);
   });
 });

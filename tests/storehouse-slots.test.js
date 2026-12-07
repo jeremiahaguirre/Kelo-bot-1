@@ -89,4 +89,39 @@ describe('storehouse: old saves keep every copy on its floor', () => {
     assert.equal(runInCtx(ctx, `storehouseLevelOf('Old thing 36')`), 1);
     assert.equal(state.storeSlotsPerFloor, 36);
   });
+
+  it('the cut-off is when Pages finished deploying the 28-slot rack (run 47544201542), not its commit time', () => {
+    const ctx = setup();
+    assert.equal(runInCtx(ctx, 'STORE_28_SLOT_SINCE'), Date.UTC(2026, 11, 5, 16, 49, 45));
+    // saved between the commit (16:48:50) and the deploy: still the 36-slot code
+    let state = fill(ctx, 40);
+    state.storeSlotsPerFloor = null;
+    runInCtx(ctx, 'cleanStoreCopies(); storeMigrateSlotsPerFloor(Date.UTC(2026, 11, 5, 16, 49, 30), undefined)');
+    state.storeCopies.forEach((c, i) => assert.equal(c.slot, i));
+    // saved just after the deploy: the 28-slot rack
+    state = fill(ctx, 40);
+    state.storeSlotsPerFloor = null;
+    runInCtx(ctx, 'cleanStoreCopies(); storeMigrateSlotsPerFloor(Date.UTC(2026, 11, 5, 16, 49, 46), undefined)');
+    assert.equal(state.storeCopies.find(c => c.name === 'Old thing 28').slot, 36);
+  });
+
+  it('a save whose B1 copies would all fit in the free slots upstairs (counting 28) is not renumbered', () => {
+    const ctx = setup();
+    const state = fill(ctx, 0);
+    const names = [];
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 30, 31, 32, 33].forEach((slot, i) => names.push({ nm: `Thing ${i}`, slot }));
+    state.belongings = names.map(n => ({ name: n.nm, category: 'thing' }));
+    state.storeCopies = names.map((n, i) => ({ id: 'sc' + (i + 1), name: n.nm, slot: n.slot, out: false }));
+    state.storeCopyNext = names.length;
+    state.storeSlotsPerFloor = null;
+    const moved = runInCtx(ctx, 'cleanStoreCopies(); storeMigrateSlotsPerFloor(Date.UTC(2026, 11, 6, 12, 0, 0), undefined)');
+    assert.equal(moved, false);
+    names.forEach(n => assert.equal(state.storeCopies.find(c => c.name === n.nm).slot, n.slot));
+    assert.equal(runInCtx(ctx, `storehouseLevelOf('Thing 13')`), 0, 'slot 33 stays upstairs');
+    assert.equal(state.storeSlotsPerFloor, 36);
+    // and the check itself: a full floor with B1 in use reads as 28-a-floor; gaps upstairs do not
+    assert.equal(runInCtx(ctx, 'storeLooksLike28PerFloor(Array.from({ length: 30 }, (_, i) => ({ slot: i })))'), true);
+    assert.equal(runInCtx(ctx, 'storeLooksLike28PerFloor([{ slot: 0 }, { slot: 29 }])'), false);
+    assert.equal(runInCtx(ctx, 'storeLooksLike28PerFloor([{ slot: 3 }, { slot: 20 }])'), true);
+  });
 });

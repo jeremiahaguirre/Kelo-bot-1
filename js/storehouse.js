@@ -229,14 +229,29 @@ function storeShelfLayout() {
       return out;
     }
 
-// A save made between 5 Dec 2026 16:48 UTC (when the AS/RS rack came in with 4 tiers of 7 bays, 28 slots a
-// floor) and this layout counted 28 a floor. Once, its copies are renumbered for 36 a floor, each keeping
-// its floor, tier and bay, so nothing changes floor without Kelo-1 carrying it. Saves from before then
-// counted 36 and keep their numbers. state.storeSlotsPerFloor records the count a save's slots use.
-const STORE_28_SLOT_SINCE = Date.UTC(2026, 11, 5, 16, 48, 50);
+// A save made after the 28-slot rack went live and before this layout counted 28 a floor. Once, its copies
+// are renumbered for 36 a floor, each keeping its floor, tier and bay, so nothing changes floor without Kelo-1
+// carrying it. Saves from before then counted 36 and keep their numbers. state.storeSlotsPerFloor records the
+// count a save's slots use, so only a save without that record is judged by when it was made.
+// The 28-slot rack (2e14ecb, merged to main as 4b1e36d) went live when the GitHub Pages run 47544201542
+// finished deploying it: 5 Dec 2026 16:49:45 UTC. A save stamped before that was made by the 36-slot code.
+const STORE_28_SLOT_SINCE = Date.UTC(2026, 11, 5, 16, 49, 45);
+// Could these slot numbers have come from the 28-slot rack? That rack filled the lowest free slot, so B1
+// (slot 28 and up, counting 28) only came into use with the floor above full. A save whose B1 copies would
+// all fit in the slots still free upstairs, counting 28, reads more like a 36-a-floor save with gaps (copies
+// sold or thrown out): it is not renumbered, so nothing it has upstairs is sent down to B1.
+function storeLooksLike28PerFloor(copies) {
+      const slots = copies.filter(c => c && Number.isInteger(c.slot) && c.slot >= 0).map(c => c.slot);
+      const below = slots.filter(n => n >= 28).length;
+      if (!below) return true;   // (all upstairs either way: renumbering keeps them there)
+      const upstairs = new Set(slots.filter(n => n < 28)).size;
+      return 28 - upstairs < below;
+    }
 // (savedPerFloor: the count the save itself recorded, undefined in a save from before the record)
 function storeMigrateSlotsPerFloor(savedAt, savedPerFloor) {
-      const was = Number(savedPerFloor) || (Number(savedAt) >= STORE_28_SLOT_SINCE ? 28 : STORE_SLOTS_PER_FLOOR);
+      const copies = Array.isArray(state.storeCopies) ? state.storeCopies : [];
+      const was = Number(savedPerFloor) ||
+        (Number(savedAt) >= STORE_28_SLOT_SINCE && storeLooksLike28PerFloor(copies) ? 28 : STORE_SLOTS_PER_FLOOR);
       state.storeSlotsPerFloor = STORE_SLOTS_PER_FLOOR;
       if (was !== 28 || !Array.isArray(state.storeCopies)) return false;
       state.storeCopies.forEach(c => {

@@ -254,9 +254,11 @@ function buildKeloHouse3D() {
         smokeGroup.add(sm);
         return sm;
       });
-      smokeGroup.onBeforeRender = () => {
-        const season = typeof worldNow === 'function' ? String(worldNow().season || '').toLowerCase() : '';
-        const hr = typeof worldNow === 'function' ? worldNow().hour : 12;
+      // (animated from the frame loop: three.js never calls onBeforeRender for a Group)
+      if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
+        const wn = typeof worldNow === 'function' ? worldNow() : null;
+        const season = wn ? String(wn.season || '').toLowerCase() : '';
+        const hr = wn ? wn.hour : 12;
         const active = (season === 'autumn' || season === 'winter' || hr < 8 || hr > 18) || (typeof state !== 'undefined' && state.isSleeping);
         const now = performance.now() * 0.001;
         smokePuffs.forEach(p => {
@@ -267,7 +269,7 @@ function buildKeloHouse3D() {
           p.scale.setScalar(0.75 + u * 1.6);
           p.material.opacity = (1 - u) * 0.26;
         });
-      };
+      });
       house.add(smokeGroup);
 
       // --- Modern floating timber deck porch with glass balustrade & steel pergola canopy

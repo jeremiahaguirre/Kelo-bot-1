@@ -364,7 +364,9 @@
     const open = MEGA_PROJECTS.filter(p => !lt.megaCompleted.includes(p.id) && (p.id !== 'indie_film' || laOn));
     if (open.length) {
       const p = open[Math.floor(rngVal * open.length) % open.length];
-      ideas.push(() => `I keep imagining the ${p.title}. It is only an idea for now: building it would need real materials, and I would ask for them at the Post Office first.`);
+      ideas.push(() => p.id === 'indie_film'
+        ? `I keep imagining the ${p.title}. It is only an idea for now.`
+        : `I keep thinking about the ${p.title}. I build it a stage at a time, and each stage needs real materials I ask for at the Post Office.`);
     }
     if (laOn && lt.savingsGoal) {
       ideas.push(() => `Someday I would like an ${lt.savingsGoal.title}. I have $${Math.round(walletAmountOf(st))} saved; that dream costs about $${lt.savingsGoal.target}.`);

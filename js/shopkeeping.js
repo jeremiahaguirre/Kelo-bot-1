@@ -525,7 +525,7 @@ const SHOP_KINDS = {
     candidates() {
       const out = [];
       if (Array.isArray(state.projects) && typeof planFor === 'function') {
-        state.projects.filter(p => p && p.status === 'built' && planFor(p.key)).forEach(p => {
+        state.projects.filter(p => p && p.status === 'built' && planFor(p.key) && !planFor(p.key).mega).forEach(p => {
           const ref = buildRefForProject(p);
           if (listedCount('build', ref)) return;
           const plan = planFor(p.key);
@@ -544,7 +544,7 @@ const SHOP_KINDS = {
       const want = String(name || '').trim().toLowerCase().replace(/^["']|["']$/g, '').replace(/^(a|an|the)\s+/, '');
       if (!want) return { matched: false };
       if (Array.isArray(state.projects) && typeof planFor === 'function') {
-        const p = state.projects.find(x => x && x.status === 'built' && planFor(x.key) && planFor(x.key).name.toLowerCase().replace(/^(a|an|the)\s+/, '') === want);
+        const p = state.projects.find(x => x && x.status === 'built' && planFor(x.key) && !planFor(x.key).mega && planFor(x.key).name.toLowerCase().replace(/^(a|an|the)\s+/, '') === want);
         if (p) {
           const ref = buildRefForProject(p);
           return { matched: true, candidate: listedCount('build', ref) ? null : { kind: 'build', ref, project: p, name: planFor(p.key).name, emoji: planFor(p.key).emoji || '🪵' } };

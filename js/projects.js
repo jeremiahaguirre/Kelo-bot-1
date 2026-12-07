@@ -45,11 +45,62 @@ const BUILD_TOOLS = {
   drill: { ask: 'A cordless drill', re: /drill(?! bits?)/i }
 };
 
+// --- Big projects in stages (the Life panel's "Ideas & Plans": lighthouse, observatory, ferry pier...) ---
+// Each one is built a stage at a time, through the same project machinery as a birdhouse: he reads how it is
+// done, asks at the Post Office for the stage's materials and tools (only his human supplies them), walks
+// out to the site once everything has arrived and builds that stage there, using the materials up. Only
+// this code writes the progress the Life panel and the world read (megaProgress / megaCompleted in
+// js/longterm-data.js); a landmark shows only once its last stage is built.
+// `work` is where he stands to build: on land, at the shore end of the pier and the boathouse. (The
+// landmarks themselves are placed by js/longterm-world.js; keep these in step if they move.)
+const MEGA_BUILDS = [
+  { id: 'lighthouse', title: 'Okanagan Island Lighthouse', wiki: 'Lighthouse', emoji: '🗼', work: { x: -21.5, z: 6.2 }, stages: [
+    { name: 'footing', materials: [{ ask: 'Bags of concrete mix', re: /concrete/i }, { ask: 'Lengths of rebar', re: /rebar/i }], tools: ['hammer'] },
+    { name: 'tower walls', materials: [{ ask: 'A pallet of concrete blocks', re: /concrete block|cinder block|\bcmu\b|blocks/i }, { ask: 'Bags of mortar mix', re: /mortar/i }], tools: ['hammer'] },
+    { name: 'gallery and lantern room', materials: [{ ask: 'Steel railing sections', re: /railing|steel/i }, { ask: 'Tempered glass panels', re: /glass/i }], tools: ['drill'] },
+    { name: 'beacon', materials: [{ ask: 'A marine LED beacon light', re: /beacon|led light|lantern/i }, { ask: 'A small solar panel kit', re: /solar/i }], tools: ['drill'] }
+  ] },
+  { id: 'observatory', title: 'Hilltop Solar Observatory', wiki: 'Observatory', emoji: '🔭', work: { x: -26, z: -30 }, stages: [
+    { name: 'footing', materials: [{ ask: 'Bags of concrete mix', re: /concrete/i }, { ask: 'Lengths of rebar', re: /rebar/i }], tools: ['hammer'] },
+    { name: 'round walls', materials: [{ ask: 'Pressure-treated 2x6 studs', re: /2x6|stud|lumber|timber/i, lumber: true }, { ask: 'Sheets of plywood', re: /plywood|sheathing/i }], tools: ['saw', 'hammer'] },
+    { name: 'dome frame', materials: [{ ask: 'Steel tube lengths', re: /tube|tubing|steel/i }, { ask: 'A bag of hex bolts', re: /bolt/i }], tools: ['drill'] },
+    { name: 'dome skin', materials: [{ ask: 'Aluminium sheet panels', re: /alumin|sheet metal/i }, { ask: 'A box of rivets', re: /rivet/i }], tools: ['drill'] },
+    { name: 'telescope pier', materials: [{ ask: 'A cardboard pier form tube', re: /form|sonotube/i }, { ask: 'Bags of concrete mix', re: /concrete/i }], tools: ['saw'] }
+  ] },
+  { id: 'ferry_pier', title: 'Okanagan Ferry Pier', wiki: 'Pier', emoji: '⛴️', work: { x: 10.5, z: 6.9 }, stages: [
+    { name: 'pilings', materials: [{ ask: 'Pressure-treated pilings', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    { name: 'beams', materials: [{ ask: 'Pressure-treated 2x10 beams', re: /2x10|beam|joist|lumber|timber/i, lumber: true }, { ask: 'A box of joist hangers', re: /hanger|bracket/i }], tools: ['saw', 'drill'] },
+    { name: 'decking', materials: [{ ask: 'Cedar decking boards', re: /deck|cedar|board|plank|lumber/i, lumber: true }, { ask: 'A box of deck screws', re: /screw/i }], tools: ['saw', 'drill'] },
+    { name: 'railings', materials: [{ ask: 'Cedar railing balusters', re: /rail|baluster|lumber|timber/i, lumber: true }, { ask: 'A box of deck screws', re: /screw/i }], tools: ['saw', 'drill'] },
+    { name: 'mooring cleats and ladder', materials: [{ ask: 'Galvanized mooring cleats', re: /cleat/i }, { ask: 'A swim ladder', re: /ladder/i }], tools: ['drill'] }
+  ] },
+  { id: 'foothill_bridge', title: 'Foothill Scenic Footbridge', wiki: 'Footbridge', emoji: '🌉', work: { x: -8, z: -22.5 }, stages: [
+    { name: 'abutments', materials: [{ ask: 'Bags of concrete mix', re: /concrete/i }, { ask: 'Lengths of rebar', re: /rebar/i }], tools: ['hammer'] },
+    { name: 'arch beams', materials: [{ ask: 'Glulam arch beams', re: /glulam|beam|lumber|timber/i, lumber: true }, { ask: 'A bag of structural bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    { name: 'decking', materials: [{ ask: 'Cedar decking boards', re: /deck|cedar|board|plank|lumber/i, lumber: true }, { ask: 'A box of deck screws', re: /screw/i }], tools: ['saw', 'drill'] },
+    { name: 'railings', materials: [{ ask: 'Cedar railing balusters', re: /rail|baluster|lumber|timber/i, lumber: true }, { ask: 'A box of deck screws', re: /screw/i }], tools: ['saw', 'drill'] }
+  ] },
+  { id: 'boathouse_restore', title: 'Old Boathouse Restoration', wiki: 'Boathouse', emoji: '🏚️', work: { x: 18, z: 6.6 }, stages: [
+    { name: 'new siding', materials: [{ ask: 'Cedar siding boards', re: /siding|cedar|board|plank|lumber/i, lumber: true }, { ask: 'A box of siding nails', re: /nail/i }], tools: ['saw', 'hammer'] },
+    { name: 'roof', materials: [{ ask: 'A bundle of asphalt roof shingles', re: /shingle|roofing/i }, { ask: 'A roll of roofing felt', re: /felt|underlay/i }], tools: ['hammer'] },
+    { name: 'doors', materials: [{ ask: 'Heavy barn door hinges', re: /hinge/i }, { ask: 'Cedar boards', re: /cedar|board|plank|lumber/i, lumber: true }], tools: ['saw', 'drill'] },
+    { name: 'paint', materials: [{ ask: 'A can of exterior wood paint', re: /paint|stain/i }, { ask: 'A paint brush', re: /brush|roller/i }], tools: [] }
+  ] }
+];
+// One project plan per stage, keyed 'mega_<id>_<stage>' (planFor finds them; the random picks and the
+// valley-builds list use BUILD_PLANS only, so he starts these on purpose: js/longterm-ui.js)
+const MEGA_BUILD_PLANS = MEGA_BUILDS.flatMap(b => b.stages.map((s, i) => ({
+  key: `mega_${b.id}_${i + 1}`, name: `${b.title}: ${s.name}`, wiki: b.wiki, emoji: b.emoji,
+  materials: s.materials, tools: s.tools,
+  mega: { id: b.id, stage: i + 1, steps: b.stages.length, title: b.title, stageName: s.name, work: b.work }
+})));
+
+
 const projectMeshes = {};
 const buildsQueued = new Map(); // project id -> when it was queued to wait for him to be free
 
 function planFor(key) {
-      return BUILD_PLANS.find(p => p.key === key) || null;
+      return BUILD_PLANS.find(p => p.key === key) || MEGA_BUILD_PLANS.find(p => p.key === key) || null;
     }
 
 function activeProject() {
@@ -113,6 +164,10 @@ function requestMissing(plan) {
 async function startProject(key, originLabel = 'Found Something to Build') {
       const plan = planFor(key);
       if (!plan || activeProject() || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      // a big project's stages go in order, each once
+      if (plan.mega && !megaStageOpen(plan)) return false;
+      const what = plan.mega ? `the ${plan.mega.stageName} of the ${plan.mega.title}` : `a ${plan.name.toLowerCase()}`;
+      const toolsText = plan.tools.length ? `, and a ${plan.tools.join(' and a ')}` : '';
       state.isBusy = true;
       state.isBrowsing = true;
       try {
@@ -121,16 +176,17 @@ async function startProject(key, originLabel = 'Found Something to Build') {
         state.customPlaceName = null;
         state.targetPos = { x: cafe.x, z: cafe.z };
         state.moodEmoji = plan.emoji;
-        state.moodTitle = `Reading how to build a ${plan.name.toLowerCase()}`;
-        state.speechBubble = `I found a real ${plan.name.toLowerCase()} online. I want to build one myself, properly.`;
+        state.moodTitle = `Reading how to build ${what}`;
+        state.speechBubble = plan.mega ? `Next for the ${plan.mega.title}: stage ${plan.mega.stage} of ${plan.mega.steps}, the ${plan.mega.stageName}. Let me read how it is done.`
+          : `I found a real ${plan.name.toLowerCase()} online. I want to build one myself, properly.`;
         renderAllUI();
         await waitForArrival(90000);
         await new Promise(r => setTimeout(r, 2500));
         let article = null;
         try { article = typeof wikiSummary === 'function' ? await wikiSummary(plan.wiki) : null; } catch (e) {}
         state.webHistory.unshift({
-          query: `How to build a ${plan.name.toLowerCase()}`, time: 'Just now',
-          verdict: `It takes ${plan.materials.map(m => m.ask.toLowerCase()).join(', ')}, and a ${plan.tools.join(' and a ')}.`,
+          query: `How to build ${what}`, time: 'Just now',
+          verdict: `It takes ${plan.materials.map(m => m.ask.toLowerCase()).join(', ')}${toolsText}.`,
           hops: article ? [{ title: article.title, url: article.url, extract: article.extract.slice(0, 280) }] : []
         });
         if (state.webHistory.length > 12) state.webHistory.length = 12;
@@ -138,15 +194,15 @@ async function startProject(key, originLabel = 'Found Something to Build') {
         const miss = requestMissing(plan);
         const asked = [...miss.materials.map(m => m.ask.toLowerCase()), ...miss.tools.map(t => BUILD_TOOLS[t].ask.toLowerCase())];
         const ownLogs = allocateMaterials(plan).some(a => a.fromLogs);
-        state.moodTitle = `Planning a ${plan.name.toLowerCase()}`;
+        state.moodTitle = `Planning ${what}`;
         state.speechBubble = (asked.length ? `To build it I need ${asked.join(', ')}. I've written letters asking for them.` : 'I already have everything it takes!')
           + (ownLogs ? " For the lumber I'll saw up my own firewood logs." : '');
         state.diaryEntries.unshift({
-          time: originLabel, location: 'NetNode Cyber Cafe', mood: `${plan.emoji} Planning a ${plan.name.toLowerCase()}`,
+          time: originLabel, location: 'NetNode Cyber Cafe', mood: `${plan.emoji} Planning ${what}`.slice(0, 80),
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-          text: `Dear Diary, I read about ${article ? article.title.toLowerCase() : `${plan.name.toLowerCase()}s`} and decided to build a real one. It takes ${plan.materials.map(m => m.ask.toLowerCase()).join(', ')}, and I'll need a ${plan.tools.join(' and a ')}.${asked.length ? ` I asked for ${asked.join(', ')}.` : ''}${ownLogs ? ' Instead of buying lumber, I can saw the logs from a tree I chopped into rough boards.' : ''}`
+          text: `Dear Diary, I read about ${article ? article.title.toLowerCase() : `${plan.name.toLowerCase()}s`} and decided to build ${plan.mega ? what : 'a real one'}. It takes ${plan.materials.map(m => m.ask.toLowerCase()).join(', ')}${plan.tools.length ? `, and I'll need a ${plan.tools.join(' and a ')}` : ''}.${asked.length ? ` I asked for ${asked.join(', ')}.` : ''}${ownLogs ? ' Instead of buying lumber, I can saw the logs from a tree I chopped into rough boards.' : ''}`
         });
-        showToast(`${plan.emoji} Kelo-1 is planning a ${plan.name.toLowerCase()}`);
+        showToast(`${plan.emoji} Kelo-1 is planning ${what}`);
         savePersistentBrainState();
         renderAllUI();
         return true;
@@ -229,6 +285,8 @@ async function buildProject(id, originLabel = 'Building Something Real') {
       const miss = missingFor(plan);
       if (miss.materials.length || miss.tools.length) return false;
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      // a big project's stage is built out at its site, not at the bench
+      if (plan.mega) return buildMegaStage(p, plan, originLabel);
       state.isPracticing = true;
       let wip = null;
       try {
@@ -856,3 +914,116 @@ window.addEventListener('DOMContentLoaded', () => {
     if (typeof perfEvery === 'function') perfEvery(8000, projectsTick); else setInterval(projectsTick, 8000);
   }, 500);
 });
+
+// --- Big projects: planning and building a stage (registry above, after BUILD_TOOLS) ---------------
+function megaLongTerm() {
+      const api = globalThis.keloLongTermApi;
+      return api && typeof window !== 'undefined' ? { api, lt: api.loadLongTerm(window.localStorage) } : null;
+    }
+
+// The stage he could plan next for a big project (null when it is built, or that stage is already under way)
+function megaNextStagePlan(id) {
+      const b = MEGA_BUILDS.find(x => x.id === id), L = megaLongTerm();
+      if (!b || !L || L.lt.megaCompleted.includes(id)) return null;
+      const plan = planFor(`mega_${id}_${(Number(L.lt.megaProgress[id]) || 0) + 1}`);
+      if (!plan) return null;
+      if ((state.projects || []).some(p => p.key === plan.key && (p.status === 'gathering' || p.status === 'paused'))) return null;
+      return plan;
+    }
+
+// Only the stage after the last one built may be started
+function megaStageOpen(plan) {
+      const L = megaLongTerm();
+      if (!L || L.lt.megaCompleted.includes(plan.mega.id)) return false;
+      return (Number(L.lt.megaProgress[plan.mega.id]) || 0) + 1 === plan.mega.stage;
+    }
+
+// Plan the next stage of a big project through the build planner (it starts once he is free). From the
+// Ideas & Plans tab, or now and then on his own when he has no other project.
+function megaPlanNextStage(id, why = 'Requested by Human') {
+      const plan = megaNextStagePlan(id);
+      if (!plan) return false;
+      if (Array.isArray(state.buildQueue) && state.buildQueue.some(q => q && q.key === plan.key)) return false;
+      if (typeof startOrQueueBuild === 'function') return startOrQueueBuild({ kind: 'plan', key: plan.key, name: plan.name, emoji: plan.emoji });
+      return typeof doWhenFree === 'function' ? doWhenFree(() => startProject(plan.key, why), { key: 'project:' + plan.key }) : false;
+    }
+function megaPlanOnMyOwn() {
+      if (activeProject() || (Array.isArray(state.buildQueue) && state.buildQueue.some(q => q && q.kind === 'plan'))) return false;
+      const open = MEGA_BUILDS.map(b => megaNextStagePlan(b.id)).filter(Boolean);
+      if (!open.length) return false;
+      // a project already begun comes first
+      const L = megaLongTerm();
+      open.sort((a, b) => (Number(L.lt.megaProgress[b.mega.id]) || 0) - (Number(L.lt.megaProgress[a.mega.id]) || 0));
+      return megaPlanNextStage(open[0].mega.id, 'My Big Project');
+    }
+
+// Build one stage on site: fetch the materials, walk out, work through the stage, use the materials up,
+// and only then record the stage (and the landmark, when it was the last)
+async function buildMegaStage(p, plan, originLabel) {
+      const g = plan.mega;
+      if (!megaStageOpen(plan)) return false;
+      state.isPracticing = true;
+      try {
+        const alloc = allocateMaterials(plan);
+        const material = (alloc.find(a => a.item) || {}).item;
+        if (typeof fetchFromStorehouse === 'function' && material) await fetchFromStorehouse(material);
+        if (p.status !== 'gathering') return 'interrupted';
+        state.currentLocKey = 'custom';
+        state.customPlaceName = `the ${g.title} site`;
+        state.targetPos = { x: g.work.x, z: g.work.z };
+        state.moodEmoji = plan.emoji;
+        state.moodTitle = `Heading out to build the ${g.title.toLowerCase()} ${g.stageName}`;
+        state.speechBubble = `Stage ${g.stage} of ${g.steps}: the ${g.stageName}. Everything I asked for has arrived.`;
+        renderAllUI();
+        await waitForArrival(120000);
+        if (p.status !== 'gathering') return 'interrupted';
+        if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        const metal = plan.materials.some(m => /steel|alumin|rivet|bolt|beacon/i.test(m.ask));
+        const steps = [[`Setting out the ${g.stageName}`, 'Measure, mark, check it is level.'], [`Building the ${g.stageName}`, metal ? 'Drill, bolt, tighten.' : 'Cut, fit, fix.'], ['Checking the work', 'Square, plumb and solid.']];
+        for (let i = 0; i < steps.length; i++) {
+          state.moodTitle = steps[i][0];
+          state.speechBubble = steps[i][1];
+          state.microPose = 'procedural_custom';
+          state.proceduralMotion = { headPitch: 0.35, headYawSpeed: 0.6, headTiltAmp: 0.08, armWaveAmp: i === 1 ? 0.55 : 0.25, armRaiseOffset: -0.6, bodyBounceAmp: 0.03, spinSpeed: 0, crouchOffset: i === 0 ? 0.2 : 0, sparkBurst: i === 1 && metal };
+          renderAllUI();
+          await new Promise(r => setTimeout(r, 4000));
+          if (p.status !== 'gathering') return 'interrupted';
+        }
+        alloc.forEach(a => {
+          if (!a.item) return;
+          if (!a.fromLogs && typeof useUpItem === 'function') useUpItem(a.item, 1, { why: `on the ${g.title.toLowerCase()}` });
+          else if (typeof forgetItem === 'function') forgetItem(a.item);
+        });
+        // The stage is built: now (and only now) it counts
+        const L = megaLongTerm();
+        let finished = false;
+        if (L) {
+          L.lt.megaProgress[g.id] = g.stage;
+          if (g.stage >= g.steps && !L.lt.megaCompleted.includes(g.id)) {
+            L.lt.megaCompleted.push(g.id);
+            L.lt.townEra = 1 + L.lt.megaCompleted.length;
+            finished = true;
+          }
+          L.api.saveLongTerm(L.lt, window.localStorage);
+        }
+        Object.assign(p, { status: 'built', builtAt: Date.now() });
+        if (typeof bumpLifeStat === 'function') bumpLifeStat('builds');
+        state.happiness = Math.min(100, state.happiness + (finished ? 20 : 10));
+        state.moodEmoji = plan.emoji;
+        state.moodTitle = finished ? `Finished the ${g.title}!` : `Built the ${g.title.toLowerCase()} ${g.stageName}`;
+        state.speechBubble = finished ? `The ${g.title} is finished. Every stage, built with my own hands.` : `Stage ${g.stage} of ${g.steps} is done. Next I'll need the materials for the next stage.`;
+        state.changedLatelySummary = state.moodTitle;
+        state.diaryEntries.unshift({
+          time: originLabel, location: `the ${g.title} site`, mood: `${plan.emoji} ${state.moodTitle}`.slice(0, 80),
+          vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+          text: `Dear Diary, I built the ${g.stageName} of the ${g.title} today (stage ${g.stage} of ${g.steps}) and used up ${usedUpText(alloc) || 'what I had'}.${finished ? ' That was the last stage: it is finished, and it is part of Kelowna now.' : ''}`
+        });
+        showToast(`${plan.emoji} ${state.moodTitle}`);
+        savePersistentBrainState();
+        renderAllUI();
+        return true;
+      } finally {
+        if (state.microPose === 'procedural_custom') state.microPose = 'normal';
+        state.isPracticing = false;
+      }
+    }

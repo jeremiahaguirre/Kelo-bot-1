@@ -262,52 +262,59 @@
     footbridge.visible = false;
     scene.add(footbridge);
 
-    // 5. Restored Shoreline Boathouse (#6): 4 x 6 m with 3.5 m walls, on piles where the lake gets deep off
-    // the west shore beyond the lighthouse, with a boardwalk on piles across the shallow flat to the beach
-    // (the shore there shelves very gently). Clear of the airfield's made land, build site, crates and
-    // wingspan (js/assembly.js, all east of x -30), the lighthouse's rock, West Road, the trailer row, the
-    // boat launch and every straight row his boats take (all east of the town).
+    // 5. Restored Shoreline Boathouse (#6): 4 x 6 m with 3.5 m walls, astride the water's edge off the west
+    // shore beyond the lighthouse (at x -62 the beach meets the water between z 7.6 and 8.8 and the bed
+    // drops away past z 10): its landward end stands on the beach with a person door and a step down to
+    // the sand; the rest stands on piles over the water, with the boat door at the lake end. Clear of the
+    // airfield's made land, build site, crates and wingspan (js/assembly.js, all east of x -30), the
+    // lighthouse's rock, West Road, the trailer row, the boat launch and every straight row his boats take
+    // (all east of the town). Its four build stages are four groups: the piles, the deck, the walls, the
+    // roof and doors (ltStage shows them in order).
     boathouse = new THREE.Group();
-    const bhX = -62, bhZ = 9.6, bhY = 0.35, bhWalk = 8.4;   // (the boardwalk runs 8.4 units back to the beach)
-    const bhBody = new THREE.Mesh(
-      new THREE.BoxGeometry(6.4, 5.6, 9.6),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 })
-    );
-    bhBody.position.y = 2.8;
-    const bhRoof = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.01, 4.4, 2.4, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 1.5),
-      new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.7 })
-    );
-    bhRoof.position.y = 5.6 + 1.2;
-    const bhDoor = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.8, 0.1), new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.6 }));
-    bhDoor.position.set(0, 1.9, 4.85);
-    const bhPileMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
-    const bhDeckMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.88 });
-    boathouse.add(bhBody, bhRoof, bhDoor);
-    // the boardwalk: 1.6 units (1 m) wide from the beach to the landward door, on its own piles
-    const walk = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.18, bhWalk), bhDeckMat);
-    walk.position.set(0, 0.0, -4.8 - bhWalk / 2);
-    boathouse.add(walk);
-    for (let k = 0; k <= 4; k++) {
-      [-0.7, 0.7].forEach(px => {
-        const pz = -4.8 - k * bhWalk / 4, len = Math.max(0.3, bhY - ltBed(bhX + px, bhZ + pz) + 0.2);
-        const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, len, 6), bhPileMat);
-        pile.position.set(px, -len / 2, pz);
-        boathouse.add(pile);
-      });
-    }
-    // (each pile runs from the floor down to the bed under it)
-    [[-2.9, -3.5], [2.9, -3.5], [-2.9, 0.5], [2.9, 0.5], [-2.9, 4.5], [2.9, 4.5]].forEach(([px, pz]) => {
+    const bhX = -62, bhZ = 11.6, bhY = 0.35;   // (z 6.8 to 16.4: the first 1.4 units on the beach)
+    const bhMat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 });
+    const bhPileMat = bhMat(0x451a03), bhDeckMat = bhMat(0x92400e);
+    const bhPart = (g, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+    // stage 1: the piles, each from the floor down to the bed under it
+    const bhPiles = new THREE.Group();
+    bhPiles.name = 'piles';
+    [-4.5, -1.5, 1.5, 4.5].forEach(pz => [-2.9, 2.9].forEach(px => {
       const len = Math.max(0.3, bhY - ltBed(bhX + px, bhZ + pz) + 0.3);
-      const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, len, 8), bhPileMat);
-      pile.position.set(px, -len / 2, pz);
-      boathouse.add(pile);
-    });
-    // (build order for the stages: the piles first, then the boardwalk, then the walls, roof and door)
-    [walk, bhBody, bhRoof, bhDoor].forEach(c => { boathouse.remove(c); boathouse.add(c); });
+      bhPart(bhPiles, new THREE.CylinderGeometry(0.16, 0.16, len, 8), bhPileMat, px, -len / 2, pz);
+    }));
+    // stage 2: the deck: a walkway down each side of the boat slip and a landing across the landward end,
+    // with a step down to the beach outside the person door
+    const bhDeck = new THREE.Group();
+    bhDeck.name = 'deck';
+    [-1, 1].forEach(sx => bhPart(bhDeck, new THREE.BoxGeometry(1.4, 0.2, 9.6), bhDeckMat, sx * 2.5, -0.1, 0));
+    bhPart(bhDeck, new THREE.BoxGeometry(3.6, 0.2, 2.2), bhDeckMat, 0, -0.1, -3.7);
+    const bhStepY = (ltBed(bhX, bhZ - 5.3) - bhY) / 2 - 0.1;   // (halfway from the floor to the sand)
+    bhPart(bhDeck, new THREE.BoxGeometry(1.8, 0.2, 0.9), bhDeckMat, 0, bhStepY, -5.3);
+    // stage 3: the walls
+    const bhWalls = new THREE.Group();
+    bhWalls.name = 'walls';
+    const bhWallMat = bhMat(0xe2e8f0);
+    [-1, 1].forEach(sx => bhPart(bhWalls, new THREE.BoxGeometry(0.2, 5.6, 9.6), bhWallMat, sx * 3.1, 2.8, 0));
+    // the landward wall with the person door's opening (1.44 x 3.36 units: 0.9 x 2.1 m)
+    [-1, 1].forEach(sx => bhPart(bhWalls, new THREE.BoxGeometry(2.48, 5.6, 0.2), bhWallMat, sx * 1.96, 2.8, -4.7));
+    bhPart(bhWalls, new THREE.BoxGeometry(1.44, 2.24, 0.2), bhWallMat, 0, 3.36 + 1.12, -4.7);
+    // the lake wall over the boat door's opening (4.2 x 3.8 units)
+    [-1, 1].forEach(sx => bhPart(bhWalls, new THREE.BoxGeometry(1.0, 5.6, 0.2), bhWallMat, sx * 2.6, 2.8, 4.7));
+    bhPart(bhWalls, new THREE.BoxGeometry(4.2, 1.8, 0.2), bhWallMat, 0, 3.8 + 0.9, 4.7);
+    // stage 4: the roof and both doors
+    const bhTop = new THREE.Group();
+    bhTop.name = 'roof and doors';
+    bhPart(bhTop, new THREE.CylinderGeometry(0.01, 4.4, 2.4, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 1.5), bhMat(0x0f766e), 0, 5.6 + 1.2, 0);
+    const bhDoorMat = bhMat(0x1e3a5f);
+    bhPart(bhTop, new THREE.BoxGeometry(4.2, 3.8, 0.1), bhDoorMat, 0, 1.9, 4.85);
+    bhPart(bhTop, new THREE.BoxGeometry(1.44, 3.36, 0.08), bhDoorMat, 0, 1.68, -4.84);
+    boathouse.add(bhPiles, bhDeck, bhWalls, bhTop);
     boathouse.position.set(bhX, bhY, bhZ);
-    boathouse.userData.treeClear = [0, 1, 2, 3, 4].map(k => ({ x: bhX, z: bhZ - 4.8 - k * bhWalk / 4 - 0.6, r: 1.4 }));
-    boathouse.userData.obstacle = typeof obstacleBox === 'function' ? obstacleBox(bhX, bhZ, 3.4, 5.0, { building: 'boathouse' }) : { x: bhX, z: bhZ, r: 5.9 };
+    // (trees off the beach in front of the person door, where he stands to work)
+    boathouse.userData.treeClear = [{ x: bhX, z: bhZ - 5.6, r: 1.6 }, { x: bhX, z: bhZ - 7.0, r: 1.6 }];
+    // solid over the walls and the step; the person door is reached from the beach outside it
+    boathouse.userData.obstacle = typeof obstacleBox === 'function' ? obstacleBox(bhX, bhZ - 0.475, 3.4, 5.3, { building: 'boathouse' }) : { x: bhX, z: bhZ - 0.475, r: 6.3 };
+    boathouse.userData.workSpot = { x: bhX, z: bhZ - 6.6 };
     boathouse.visible = false;
     scene.add(boathouse);
 
@@ -427,7 +434,7 @@
       { id: 'ferry_pier', x: 10.5, z: 12.2, footprint: [], workSpot: ltSpot(10.5, 7.9) },
       { id: 'foothill_bridge', x: footbridge.position.x, z: footbridge.position.z, footprint: footbridge.userData.obstacles,
         workSpot: ltSpot(footbridge.userData.workSpot.x, footbridge.userData.workSpot.z) },
-      { id: 'boathouse_restore', x: boathouse.position.x, z: boathouse.position.z, footprint: [boathouse.userData.obstacle], workSpot: ltSpot(boathouse.position.x, boathouse.position.z - 4.8 - bhWalk - 0.8) },
+      { id: 'boathouse_restore', x: boathouse.position.x, z: boathouse.position.z, footprint: [boathouse.userData.obstacle], workSpot: ltSpot(boathouse.userData.workSpot.x, boathouse.userData.workSpot.z) },
       { id: 'hall_of_fame', x: hallPedestal.position.x, z: hallPedestal.position.z, footprint: [hallPedestal.userData.obstacle], workSpot: ltSpot(hallPedestal.position.x - 1.5, hallPedestal.position.z) }
     );
     if (ltFast) [lighthouse, observatory, ferryPier, footbridge, boathouse, hallPedestal, porchWreath, annivBanner, porchRadio, heirloomTree, wildflowerGroup, aurora, meteor, laLoftSign].forEach(o => { if (o) scene.remove(o); });

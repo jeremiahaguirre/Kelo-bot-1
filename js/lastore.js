@@ -91,6 +91,9 @@ function laPhaseText(phase) {
 function renderLaStorePanel() {
       const box = document.getElementById('laStoreBody');
       if (!box) return;
+      // (the LA scripts load one after another; until latrip.js is in, the trip state isn't there yet and
+      // the panel waits for the next render)
+      if (typeof laState !== 'function') return;
       box.innerHTML = laStoreSectionHtml();
       const meta = document.getElementById('laStoreMeta');
       if (meta) meta.textContent = laOwned() ? 'On' : 'Locked';

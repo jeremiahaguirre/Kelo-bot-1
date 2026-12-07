@@ -170,3 +170,19 @@ function siteMapForAI() {
         + `the balloon field is the west meadow at (${B.x}, ${B.z}); the helipad is at (${H.x}, ${H.z}); foothills rise gently to the west and north, with forests on them; `
         + `a strip from (116, -16) north is reserved land: never build, plant or dig there`;
     }
+
+// (used by every file that cuts a speech bubble to length: js/voice.js reads bubbles aloud)
+// Cuts a line to at most n characters at the end of a sentence, or else between words with an ellipsis,
+// never in the middle of a word (bubbles are read aloud as they are shown)
+function clipSaid(text, n) {
+  const s = String(text ?? '');
+  if (s.length <= n) return s;
+  const cut = s.slice(0, n);
+  let end = -1;
+  for (let i = cut.length - 1; i >= n * 0.5; i--) {
+    if ('.!?'.includes(cut[i]) && (i === cut.length - 1 || cut[i + 1] === ' ')) { end = i + 1; break; }
+  }
+  if (end > 0) return cut.slice(0, end);
+  const sp = cut.lastIndexOf(' ', n - 1);
+  return (sp > n * 0.3 ? cut.slice(0, sp) : cut.slice(0, n - 1)).replace(/[\s,;:\-]+$/, '') + '\u2026';
+}

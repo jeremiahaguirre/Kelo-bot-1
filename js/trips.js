@@ -858,7 +858,7 @@ async function researchTransport(plan, originLabel = 'Planning a Trip') {
         if (state.webHistory.length > 12) state.webHistory.length = 12;
         const need = plan.missing.map(m => m.item.replace(/^A /, 'a '));
         state.moodTitle = `Worked out how to haul the ${plain}`.slice(0, 80);
-        state.speechBubble = `${how}${need.length ? ` So I need ${need.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : ''}`.slice(0, 400);
+        state.speechBubble = clipSaid(`${how}${need.length ? ` So I need ${need.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : ''}`, 400);
         state.diaryEntries.unshift({
           time: originLabel, location: 'NetNode Cyber Cafe', mood: `🧭 How to move a ${plain}`.slice(0, 80),
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',

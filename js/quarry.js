@@ -434,7 +434,7 @@ function quarryNote(title, emoji, text) {
       const Q = quarryState();
       Q.log.unshift({ at: Date.now(), title });
       state.diaryEntries.unshift({ time: title, location: 'The Stone Quarry', mood: `${emoji} ${title}`.slice(0, 80), vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, ${text}` });
-      state.speechBubble = text.slice(0, 300);
+      state.speechBubble = clipSaid(text, 300);
       renderAllUI();
     }
 function quarryMachine(re) { return (state.vehicles || []).find(v => re.test(v.name || '')) || null; }

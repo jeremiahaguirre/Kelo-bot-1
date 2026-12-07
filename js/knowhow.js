@@ -174,7 +174,7 @@ async function learnToUse(name, originLabel = 'Learning How Things Work') {
         });
         if (state.webHistory.length > 12) state.webHistory.length = 12;
         state.moodTitle = `Learned how to use ${rule.label}`;
-        state.speechBubble = `${firstSentence ? firstSentence + ' ' : ''}So: ${rule.how}`.slice(0, 400);
+        state.speechBubble = clipSaid(`${firstSentence ? firstSentence + ' ' : ''}So: ${rule.how}`, 400);
         state.changedLatelySummary = `Learned how to use ${rule.label} at NetNode`;
         state.wonderLevel = Math.min(100, state.wonderLevel + 6);
         state.diaryEntries.unshift({

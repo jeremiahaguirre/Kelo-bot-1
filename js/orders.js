@@ -558,7 +558,7 @@ async function vorderDeliverAndFulfil(id) {
   try {
     state.moodEmoji = '📦';
     state.moodTitle = `Delivering: ${order.title}`.slice(0, 80);
-    state.speechBubble = `Taking the ${vorderLabel(order)} "${order.title}" to ${spot.label}.`.slice(0, 200);
+    state.speechBubble = clipSaid(`Taking the ${vorderLabel(order)} "${order.title}" to ${spot.label}.`, 200);
     if (typeof renderAllUI === 'function') renderAllUI();
     if (typeof travelTo === 'function') await travelTo(spot, `Delivering ${order.title}`);
     else { state.targetPos = { x: spot.x, z: spot.z }; if (typeof waitForArrival === 'function') await waitForArrival(90000); }
@@ -570,7 +570,7 @@ async function vorderDeliverAndFulfil(id) {
     }
     if (!vorderAtSpot(spot)) {
       vorderTripFailedAt.set(id, Date.now());
-      state.speechBubble = `I didn't get to ${spot.label} with "${order.title}". I'll try again later.`.slice(0, 200);
+      state.speechBubble = clipSaid(`I didn't get to ${spot.label} with "${order.title}". I'll try again later.`, 200);
       return false;
     }
     vorderTripFailedAt.delete(id);

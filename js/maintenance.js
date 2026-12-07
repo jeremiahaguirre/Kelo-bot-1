@@ -382,7 +382,7 @@ if (typeof openRoadworkKit === 'function') {
       (parcel.jobKit.lines || []).forEach(([id, qty]) => { const l = req.lines.find(x => x.id === id); if (!l) return; maintLedgerOf(l.key).carrying += qty; got.push(l.name); });
       req.listRev = Date.now();
       const v = (state.vehicles || []).find(x => x.id === req.svcVehicle);
-      state.speechBubble = `The parts for the ${v ? plainItem(v.name).toLowerCase() : 'machine'}: ${got.join(', ')}. Thank you, ${parcel.from}! Off to the shop with them.`.slice(0, 400);
+      state.speechBubble = clipSaid(`The parts for the ${v ? plainItem(v.name).toLowerCase() : 'machine'}: ${got.join(', ')}. Thank you, ${parcel.from}! Off to the shop with them.`, 400);
       maintNote('parcel-opened', { id: req.svcVehicle, parts: got });
       if (typeof renderAllUI === 'function') renderAllUI();
       await maintCarryToShop(v, got);
@@ -454,7 +454,7 @@ if (typeof runMachineJob === 'function') {
         if (v && service && maintPartsMissing(v, service).length) {
           maintSendList(v, service);
           const plain = plainItem(v.name).toLowerCase();
-          state.speechBubble = `I can't do the ${service} service on the ${plain} without its parts: ${maintPartsMissing(v, service).map(l => l.name).join(', ')}. I've sent the list.`.slice(0, 380);
+          state.speechBubble = clipSaid(`I can't do the ${service} service on the ${plain} without its parts: ${maintPartsMissing(v, service).map(l => l.name).join(', ')}. I've sent the list.`, 380);
           if (typeof renderAllUI === 'function') renderAllUI();
           return 'waiting-parts';
         }

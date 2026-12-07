@@ -524,6 +524,18 @@ function keloSideGameSettle(s, note) {
         if (typeof window.keloSetWorldVolume === 'function') window.keloSetWorldVolume(pct / 100);
       });
     }
+    const vvRange = document.getElementById('voiceVolumeRange');
+    const vvVal = document.getElementById('voiceVolumeVal');
+    if (vvRange) {
+      const saved = typeof keloVoice !== 'undefined' ? Math.round(keloVoice.vol * 100) : 100;
+      vvRange.value = String(saved);
+      if (vvVal) vvVal.textContent = `${saved}%`;
+      vvRange.addEventListener('input', () => {
+        const pct = Math.max(0, Math.min(100, parseInt(vvRange.value, 10) || 0));
+        if (vvVal) vvVal.textContent = `${pct}%`;
+        if (typeof keloSetVoiceVolume === 'function') keloSetVoiceVolume(pct / 100);
+      });
+    }
 
     const rmToggle = document.getElementById('reducedMotionToggle');
     if (rmToggle) {

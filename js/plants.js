@@ -456,7 +456,7 @@ function requestPlantMaterials(kind, short, context) {
       const title = kind === 'batch' ? 'the concrete plant' : 'the asphalt plant';
       const sent = short.filter(m => addItemRequest(m.ask, 'material', `For one batch at ${title} I need ${fmtStock(m.key, m.need)} of ${m.label}, and I only have ${fmtStock(m.key, m.have)}.`, context)).length;
       const list = short.map(m => `${fmtStock(m.key, Math.max(0, m.need - m.have))} more ${m.label}`).join(', ');
-      state.speechBubble = `${title.charAt(0).toUpperCase() + title.slice(1)} is short: ${list}. ${plantAskWord(sent, short.length, short.map(m => m.ask.replace(/^an?\s+/i, '').toLowerCase()).join(', '))}`.slice(0, 400);
+      state.speechBubble = clipSaid(`${title.charAt(0).toUpperCase() + title.slice(1)} is short: ${list}. ${plantAskWord(sent, short.length, short.map(m => m.ask.replace(/^an?\s+/i, '').toLowerCase()).join(', '))}`, 400);
       if (sent) showToast(`🧱 Kelo-1 asked for materials for ${title}`);
       renderAllUI();
     }

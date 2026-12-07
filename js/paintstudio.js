@@ -219,7 +219,7 @@ async function researchMedium(medium, originLabel = 'Learning to Paint') {
         if (state.webHistory.length > 12) state.webHistory.length = 12;
         const gear = m.needs.map(n => n.ask.replace(/^an?\s+/i, '').toLowerCase());
         state.moodTitle = `Learned how ${m.title} works`.slice(0, 80);
-        state.speechBubble = `${m.learned} So I'll need: ${gear.join(', ')}.`.slice(0, 420);
+        state.speechBubble = clipSaid(`${m.learned} So I'll need: ${gear.join(', ')}.`, 420);
         state.changedLatelySummary = `Researched ${m.title} at NetNode`;
         state.diaryEntries.unshift({
           time: originLabel, location: 'NetNode Cyber Cafe', mood: `📘 Learned about ${m.title}`.slice(0, 80),

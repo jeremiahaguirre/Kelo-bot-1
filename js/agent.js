@@ -1537,7 +1537,7 @@ function loadPersistentBrainState() {
           const known = state.visitorMemories.find(v => v.name.toLowerCase() === saved.lastVisitorName.toLowerCase());
           if (known) {
             known.visits = (known.visits || 1) + 1;
-            state.speechBubble = `Oh, welcome back ${known.name}! I still remember you (${known.impression.slice(0, 75)}...).`;
+            state.speechBubble = `Oh, welcome back ${known.name}! I still remember you (${clipSaid(known.impression, 75)}).`;
           }
         }
       } catch (e) {}

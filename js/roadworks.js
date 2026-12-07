@@ -601,7 +601,7 @@ async function openRoadworkKit(parcel) {
       if (state.giftLog.length > 30) state.giftLog.length = 30;
       state.moodEmoji = parcel.emoji || '🚧';
       state.moodTitle = `Unpacked ${parcel.name.toLowerCase()}`.slice(0, 80);
-      state.speechBubble = `From my list: ${got.slice(0, 5).join(', ')}${got.length > 5 ? ` and ${got.length - 5} more` : ''}. Thank you, ${parcel.from}!`.slice(0, 400);
+      state.speechBubble = clipSaid(`From my list: ${got.slice(0, 5).join(', ')}${got.length > 5 ? ` and ${got.length - 5} more` : ''}. Thank you, ${parcel.from}!`, 400);
       state.giftLog[0].reaction = state.speechBubble;
       state.chatLog.push({ sender: 'Kelo-1', text: state.speechBubble, time: 'Just now', isBot: true });
       savePersistentBrainState();

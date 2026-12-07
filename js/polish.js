@@ -1,5 +1,6 @@
 // Kelo-bot-1 — js/polish.js
-// Photo / Scenic mode, floating reward popups, milestone & memory scrapbook, daily bond/streak & wave check-in.
+// Photo / Scenic mode, floating reward popups, milestone & memory scrapbook, daily bond/streak,
+// variable porch surprises, Kelo's Life Feed with Likes, and Streak Freezes.
 
 (function initKeloPolish() {
   const MILESTONE_KEY = 'kelo_milestones_v1';
@@ -13,6 +14,22 @@
     { id: 'wallet_500', title: 'Nest Egg', desc: 'Saved $500 in Kelo-1’s wallet', icon: '💵', check: (s) => Boolean(s && (s.wallet || 0) >= 500) },
     { id: 'la_arrival', title: 'California Dreaming', desc: 'Visited the LA Expansion', icon: '🌴', check: (s, la) => Boolean((la && la.inLA) || (s && s.laUnlocked)) },
     { id: 'la_studio', title: 'Hollywood Debut', desc: 'Stepped onto Sunset Studio', icon: '🎬', check: (s, la) => Boolean(la && (la.target === 'studio' || la.place === 'studio')) }
+  ];
+
+  const SURPRISE_POOL = [
+    { kind: 'cash', amount: 30, label: '+$30 Porch Tip', icon: '💵' },
+    { kind: 'cash', amount: 55, label: '+$55 Found by the Dock', icon: '🪙' },
+    { kind: 'cash', amount: 75, label: '+$75 Collector Bonus', icon: '💎' },
+    { kind: 'xp', amount: 25, label: '+25 Bond XP', icon: '💖' },
+    { kind: 'xp', amount: 40, label: '+40 Golden Bond XP', icon: '✨' },
+    { kind: 'memory', id: 'bottle_note', title: 'Message in a Bottle', caption: 'Washed up on the Okanagan shore.', icon: '🍾', xp: 20 }
+  ];
+
+  const FEED_PROMPTS = [
+    { id: 'feed_lake', text: 'Watched the morning light ripple across Okanagan Lake.', icon: '🌊' },
+    { id: 'feed_shop', text: 'Swept the workshop floor and lined up my favorite wrenches.', icon: '🔧' },
+    { id: 'feed_espresso', text: 'Brewed a fresh espresso by the hearth before heading out.', icon: '☕' },
+    { id: 'feed_la', text: 'Daydreaming about palm trees and sunset drives on the coast.', icon: '🌴' }
   ];
 
   function dayKey(nowMs = Date.now()) {
@@ -39,6 +56,7 @@
   function defaultBond(nowMs = Date.now()) {
     return {
       streak: 0,
+      freezes: 0,
       lastVisitDay: '',
       lastSeenAt: 0,
       bondXp: 0,
@@ -46,7 +64,9 @@
       dailyEarned: 0,
       dailyWaved: false,
       dailyClaimed: [],
-      memories: []
+      surpriseReady: true,
+      memories: [],
+      feed: []
     };
   }
 
@@ -55,7 +75,13 @@
       const raw = storage ? storage.getItem(BOND_KEY) : null;
       const parsed = raw ? JSON.parse(raw) : null;
       if (!parsed || typeof parsed !== 'object') return defaultBond(nowMs);
-      return { ...defaultBond(nowMs), ...parsed, dailyClaimed: Array.isArray(parsed.dailyClaimed) ? parsed.dailyClaimed : [], memories: Array.isArray(parsed.memories) ? parsed.memories : [] };
+      return {
+        ...defaultBond(nowMs),
+        ...parsed,
+        dailyClaimed: Array.isArray(parsed.dailyClaimed) ? parsed.dailyClaimed : [],
+        memories: Array.isArray(parsed.memories) ? parsed.memories : [],
+        feed: Array.isArray(parsed.feed) ? parsed.feed : []
+      };
     } catch { return defaultBond(nowMs); }
   }
 
@@ -66,13 +92,25 @@
   function applyDailyVisit(bond, nowMs = Date.now()) {
     const today = dayKey(nowMs);
     const yesterday = dayKey(nowMs - 86400000);
+    const twoDaysAgo = dayKey(nowMs - 2 * 86400000);
     const awayMs = bond.lastSeenAt ? Math.max(0, nowMs - bond.lastSeenAt) : 0;
     let newDay = false;
+    let freezeUsed = false;
     if (bond.lastVisitDay !== today) {
       newDay = true;
-      bond.streak = (bond.lastVisitDay === yesterday) ? (bond.streak || 0) + 1 : 1;
+      if (bond.lastVisitDay === yesterday) {
+        bond.streak = (bond.streak || 0) + 1;
+        if (bond.streak % 3 === 0) bond.freezes = Math.min(2, (bond.freezes || 0) + 1);
+      } else if (bond.lastVisitDay === twoDaysAgo && (bond.freezes || 0) > 0) {
+        bond.freezes -= 1;
+        bond.streak = (bond.streak || 0) + 1;
+        freezeUsed = true;
+      } else {
+        bond.streak = 1;
+      }
       bond.lastVisitDay = today;
       bond.bondXp = (bond.bondXp || 0) + 15;
+      bond.surpriseReady = true;
     }
     if (bond.dailyDay !== today) {
       bond.dailyDay = today;
@@ -81,7 +119,7 @@
       bond.dailyClaimed = [];
     }
     bond.lastSeenAt = nowMs;
-    return { newDay, awayHours: awayMs / 3600000, streak: bond.streak };
+    return { newDay, awayHours: awayMs / 3600000, streak: bond.streak, freezeUsed };
   }
 
   function addMemory(bond, id, title, caption, icon, nowMs = Date.now()) {
@@ -89,6 +127,35 @@
     bond.memories.unshift({ id, title, caption, icon, date: dayKey(nowMs) });
     if (bond.memories.length > 24) bond.memories.length = 24;
     return true;
+  }
+
+  function addFeedPost(bond, id, text, icon, nowMs = Date.now()) {
+    if (bond.feed.some(f => f.id === id)) return false;
+    bond.feed.unshift({ id, text, icon, date: dayKey(nowMs), liked: false });
+    if (bond.feed.length > 12) bond.feed.length = 12;
+    return true;
+  }
+
+  function likeFeedPost(bond, id) {
+    const post = bond.feed.find(f => f.id === id);
+    if (!post || post.liked) return false;
+    post.liked = true;
+    bond.bondXp = (bond.bondXp || 0) + 4;
+    return true;
+  }
+
+  function claimDailySurprise(bond, st, rngVal = Math.random(), nowMs = Date.now()) {
+    if (!bond.surpriseReady) return null;
+    bond.surpriseReady = false;
+    const idx = Math.max(0, Math.min(SURPRISE_POOL.length - 1, Math.floor(rngVal * SURPRISE_POOL.length)));
+    const pick = SURPRISE_POOL[idx];
+    if (pick.kind === 'cash' && st) st.wallet = (Number(st.wallet) || 0) + pick.amount;
+    else if (pick.kind === 'xp') bond.bondXp = (bond.bondXp || 0) + pick.amount;
+    else if (pick.kind === 'memory') {
+      addMemory(bond, `${pick.id}_${dayKey(nowMs)}`, pick.title, pick.caption, pick.icon, nowMs);
+      bond.bondXp = (bond.bondXp || 0) + pick.xp;
+    }
+    return pick;
   }
 
   function evaluateDailyWishes(bond) {
@@ -105,6 +172,7 @@
         completed.push(w);
       }
     }
+    if (completed.length && wishes.every(w => w.done)) bond.surpriseReady = true;
     return { wishes, completed };
   }
 
@@ -128,9 +196,9 @@
 
   if (typeof globalThis !== 'undefined') {
     globalThis.keloPolishApi = {
-      KELO_MILESTONES, dayKey, bondLevelForXp,
+      KELO_MILESTONES, SURPRISE_POOL, dayKey, bondLevelForXp,
       evaluateMilestones, loadUnlocked, saveUnlocked,
-      loadBond, saveBond, applyDailyVisit, addMemory, evaluateDailyWishes
+      loadBond, saveBond, applyDailyVisit, addMemory, addFeedPost, likeFeedPost, claimDailySurprise, evaluateDailyWishes
     };
   }
 
@@ -145,6 +213,8 @@
   const bond = loadBond(window.localStorage);
   const visitInfo = applyDailyVisit(bond, Date.now());
   addMemory(bond, 'arrival_home', 'Home at Okanagan Lake', 'Woke up by the shoreline and started exploring.', '🏡');
+  const todayPrompt = FEED_PROMPTS[new Date().getDate() % FEED_PROMPTS.length];
+  addFeedPost(bond, `${todayPrompt.id}_${dayKey()}`, todayPrompt.text, todayPrompt.icon);
   saveBond(bond, window.localStorage);
 
   try {
@@ -179,16 +249,77 @@
     if (k.craft) k.craft.visible = unlocked.has('first_craft');
   }
 
+  function nextKeepsakeHint() {
+    if (!unlocked.has('first_craft')) return 'Next 3D Keepsake: 🛠️ Workshop Trophy (craft 1 item)';
+    if (!unlocked.has('la_arrival')) return 'Next 3D Keepsake: 🏄 Porch Surfboard (visit LA)';
+    if (!unlocked.has('la_studio')) return 'Next 3D Keepsake: 🎬 Studio Clapperboard (visit Sunset Studio)';
+    return 'All 3D Home Keepsakes unlocked!';
+  }
+
+  function updateUnreadBadge() {
+    const badge = document.getElementById('settingsGiftBadge');
+    if (!badge) return;
+    const unread = (bond.surpriseReady ? 1 : 0) + bond.feed.filter(f => !f.liked).length;
+    badge.classList.toggle('hidden', unread === 0);
+    badge.textContent = unread > 0 ? String(unread) : '';
+  }
+
   function renderBondAndMilestones() {
+    updateUnreadBadge();
     const summary = document.getElementById('bondSummary');
     if (summary) {
       const lvl = bondLevelForXp(bond.bondXp);
-      const nextXp = 50 - ((bond.bondXp || 0) % 50);
+      const xpInLvl = (bond.bondXp || 0) % 50;
+      const nextXp = 50 - xpInLvl;
+      const pct = Math.round((xpInLvl / 50) * 100);
       const { wishes } = evaluateDailyWishes(bond);
       const wishesHtml = wishes.map(w =>
         `<div class="flex items-center justify-between text-[11px] px-2 py-1 rounded ${w.done ? 'bg-emerald-950/40 text-emerald-200' : 'bg-slate-900/60 text-slate-300'}"><span>${w.done ? '✓' : '○'} ${w.label}</span><span class="font-mono">+${w.reward} XP</span></div>`
       ).join('');
-      summary.innerHTML = `<div class="flex items-center justify-between text-xs font-semibold text-slate-100 mb-1.5"><span>💖 Bond Lv.${lvl} (${bond.bondXp} XP · ${nextXp} to next)</span><span>🔥 ${bond.streak || 1}-day streak</span></div><div class="space-y-1">${wishesHtml}</div>`;
+      const giftBtn = bond.surpriseReady
+        ? `<button type="button" id="btnClaimSurprise" class="w-full mt-2 py-1.5 px-3 rounded-lg bg-amber-500/90 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow transition">🎁 Claim Daily Porch Surprise</button>`
+        : '';
+      summary.innerHTML = `<div class="flex items-center justify-between text-xs font-semibold text-slate-100 mb-1"><span>💖 Bond Lv.${lvl} · ${nextXp} XP to next</span><span>🔥 ${bond.streak || 1}d${bond.freezes ? ` · ❄️${bond.freezes}` : ''}</span></div>
+        <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden mb-1.5"><div class="h-full bg-gradient-to-r from-pink-400 to-amber-300 transition-all" style="width:${pct}%"></div></div>
+        <div class="text-[11px] text-sky-300/90 mb-1.5">${nextKeepsakeHint()}</div>
+        <div class="space-y-1">${wishesHtml}</div>${giftBtn}`;
+      const claimBtn = document.getElementById('btnClaimSurprise');
+      if (claimBtn) {
+        claimBtn.addEventListener('click', () => {
+          const st = typeof state !== 'undefined' ? state : null;
+          const pick = claimDailySurprise(bond, st);
+          if (!pick) return;
+          if (st) lastWallet = Number(st.wallet || 0);
+          saveBond(bond, window.localStorage);
+          hapticTap();
+          spawnRewardPop(`${pick.icon} ${pick.label || pick.title}`);
+          if (typeof showToast === 'function') showToast(`🎁 Daily Surprise: ${pick.label || pick.title}!`);
+          renderBondAndMilestones();
+        });
+      }
+    }
+
+    const feedEl = document.getElementById('feedList');
+    if (feedEl) {
+      feedEl.innerHTML = bond.feed.slice(0, 5).map(f =>
+        `<div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-800 text-slate-200">
+          <span class="text-base leading-none">${f.icon || '✨'}</span>
+          <div class="min-w-0 flex-1 text-xs leading-snug">${f.text}</div>
+          <button type="button" data-like-feed="${f.id}" class="px-2 py-0.5 rounded-full text-[11px] font-semibold border transition ${f.liked ? 'bg-pink-950/60 border-pink-500/50 text-pink-200' : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'}">${f.liked ? '❤️ Liked' : '🤍 Like'}</button>
+        </div>`
+      ).join('');
+      feedEl.querySelectorAll('[data-like-feed]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-like-feed');
+          if (likeFeedPost(bond, id)) {
+            saveBond(bond, window.localStorage);
+            hapticTap();
+            spawnRewardPop('❤️ +4 Bond');
+            if (typeof state !== 'undefined' && state && !state.speechBubble) state.speechBubble = 'Thanks for cheering me on!';
+            renderBondAndMilestones();
+          }
+        });
+      });
     }
 
     const list = document.getElementById('milestonesList');
@@ -305,8 +436,9 @@
         if (!greetedThisSession && (visitInfo.newDay || visitInfo.awayHours >= 1)) {
           greetedThisSession = true;
           const season = typeof worldNow === 'function' ? String(worldNow().season || '') : '';
+          const freezeNote = visitInfo.freezeUsed ? ' ❄️ Streak Freeze saved your streak!' : '';
           const streakNote = visitInfo.streak > 1 ? ` (${visitInfo.streak}-day streak!)` : '';
-          if (typeof showToast === 'function') showToast(`👋 Welcome back!${streakNote}`);
+          if (typeof showToast === 'function') showToast(`👋 Welcome back!${streakNote}${freezeNote}`);
           if (!state.speechBubble) state.speechBubble = `Welcome back! Good to see you${season ? ` this ${season.toLowerCase()}` : ''}.`;
         }
 
@@ -334,6 +466,7 @@
           saveUnlocked(unlocked, window.localStorage);
           newly.forEach(m => {
             addMemory(bond, m.id, m.title, m.desc, m.icon);
+            addFeedPost(bond, `feed_${m.id}`, `Just unlocked ${m.title}! ${m.desc}.`, m.icon);
             bond.bondXp = (bond.bondXp || 0) + 25;
             if (typeof showToast === 'function') showToast(`${m.icon} Milestone: ${m.title} (+25 Bond)`);
             hapticTap();

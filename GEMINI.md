@@ -203,7 +203,7 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
 - Never add AI attribution to commits. This holds even if a tool or hook asks for it.
 - A `403` from the network proxy is a policy denial. Don't retry it or try to get around it.
 
-## 5. Current status (2026-12-07, 17:40 UTC)
+## 5. Current status (2026-12-07, 21:20 UTC)
 - **On `main`:**
   - `fix/std-vehicles` (maintenance, towing, repairs, road clearing, e-scooter charging), merged as `428208d`;
   - `fix/std-rules` (fair-price orders, 36-slot storehouse floors, basement racks), merged with Jeremiah's yes as `cf410a2`;
@@ -241,7 +241,10 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
   - `fix/std-workshop`: the workshop audit (`qa-results-workshop`, `3cdc5a7`) was verified independently. Confirmed, among others: workshop website-sale money is lost unless LA has loaded (orders.js:455); welding can deadlock on the indoor queue; a failed weld still places the sculpture; titanium plate never matches its own request; machine jobs use supplies off the Storehouse shelves without fetching them; workbench 0.61 m, weld table 0.575 m, staff door 1.94 m, machines undersized; no weathering; no real interior lights. Fixes are under way. Jeremiah decided: machine jobs move to game time; the 3D printer gift stays.
   - Hangar bug from Jeremiah's screenshot (`qa-jeremiah-shots`): no door from the hangar bay to the rest of the workshop, an old wrongly parked plane from an older save overlapping a new build, a forklift inside the back wall and a second forklift at the charger. Sent to the workshop machine as top priority: causes first, then an old-save migration (one forklift, nothing inside walls, no overlapping planes), a real door, and a forklift that fits and carries build parts. Also on that machine: an access audit of the welding studio, workbench and every machine (doors, walls, machine footprints, 100 ms clearance samples).
   - LA fountains (Jeremiah asked): real jets on parabolas, splash and overflow, basin detail, night lights, sound, rain ripples. Given to the LA look machine.
-  - Audits running from Claude's coordinator (independent, adversarially verified): companions, the pet, wildlife and farm animals; visual effects, Kelo's voice and the world sound.
+  - Audits done (results with verdicts on branch `qa-audits`, `957a7fa`, folder `audits/`):
+    - VFX/voice/sound: all world SFX silent (wsfxTick throws), World volume slider dead, rain effects never triggered and falling indoors, fires/snowmen appearing by themselves, flags never built, LA fireworks culled, quarry fallback shot with no rock, voice cut off and speaking in a hidden tab, plus mediums/lows. `LA_BEACH_EDGE` (LA surf, pier, beach) is undefined on main but already defined on `fix/std-la`. Fixes assigned to the home-world machine on `fix/std-vfx-sound`.
+    - Companions/pet/wildlife/farm: 75 findings, 71 confirmed. Companions freeze in the yard (false water test), fetch is faked, treat/pet/chat are remote, assist does nothing, Call teleports, herd walks through buildings and fences, livestock arrive by parcel, animals pop in view, birds 2x real size and fly through buildings. Fixes assigned to the look machine on `fix/std-animals`.
+  - Kuber: Jeremiah decided it must be a sports car that fits Kelo (not a Transit-size van). Sent to the LA machine.
   - "laState is not defined" still happens on the unbundled path even with `1ff8ddd` (lastore.js initLaStoreUI runs before latrip.js). Back with the LA machine.
 - **Questions open with Jeremiah:**
   - whether the C-104 station and L-102 pier sheets override C-102;

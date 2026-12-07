@@ -135,21 +135,8 @@ function laCrowdTick(W, dt) {
         if (!bucket) { bucket = []; laCrowdGrid.set(key, bucket); }
         bucket.push(o);
       }
-      const forEachNear = (x, z, fn) => {
-        const gx = Math.floor(x * 0.5) + 2048;
-        const gz = Math.floor(z * 0.5) + 2048;
-        for (let dx = -1; dx <= 1; dx++) {
-          for (let dz = -1; dz <= 1; dz++) {
-            const bucket = laCrowdGrid.get(((gx + dx) << 12) | (gz + dz));
-            if (!bucket || !bucket.length) continue;
-            for (let j = 0; j < bucket.length; j++) {
-              if (fn(bucket[j]) === true) return true;
-            }
-          }
-        }
-        return false;
-      };
-      C.people.forEach((p, i) => {
+      for (let i = 0; i < C.people.length; i++) {
+        const p = C.people[i];
         if (!p.fixed && !p.idleOnly) {
           if (p.wait > 0) p.wait -= dt;
           else if (!p.path.length) {
@@ -169,14 +156,15 @@ function laCrowdTick(W, dt) {
             let still = false;
             if (p.passT > 0) p.passT -= dt;
             if (!blocked && d > 0.01) {
-              forEachNear(p.root.position.x, p.root.position.z, o => {
-                if (o === p || !o.root.visible) return false;
+              const near = laCrowdNear(p.root.position.x, p.root.position.z);
+              for (let j = 0; j < near.length; j++) {
+                const o = near[j];
+                if (o === p || !o.root.visible) continue;
                 const standing = o.fixed || o.idleOnly || (!o.walking && o.wait > 0);
-                if (standing && p.passT > 0) return false;
+                if (standing && p.passT > 0) continue;
                 const ox = o.root.position.x - p.root.position.x, oz = o.root.position.z - p.root.position.z, along = (ox * dx + oz * dz) / d, across = Math.abs(ox * dz - oz * dx) / d;
-                if (along > 0.1 && along < 1.1 && across < 0.6) { blocked = true; still = standing; return true; }
-                return false;
-              });
+                if (along > 0.1 && along < LA_PERSON_GAP + 0.6 && across < LA_PERSON_GAP + 0.05) { blocked = true; still = standing; break; }
+              }
             }
             p.blockT = blocked && still ? (p.blockT || 0) + dt : 0;
             if (p.blockT > 1.5) { p.passT = 3; p.blockT = 0; }
@@ -187,7 +175,9 @@ function laCrowdTick(W, dt) {
               if (d - step < 0.05) {
                 p.path.shift();
                 if (!p.path.length) {
-                  const occupied = forEachNear(p.root.position.x, p.root.position.z, o => o !== p && Math.hypot(o.root.position.x - p.root.position.x, o.root.position.z - p.root.position.z) < 1.0);
+                  const near = laCrowdNear(p.root.position.x, p.root.position.z);
+                  let occupied = false;
+                  for (let j = 0; j < near.length && !occupied; j++) occupied = near[j] !== p && Math.hypot(near[j].root.position.x - p.root.position.x, near[j].root.position.z - p.root.position.z) < LA_PERSON_GAP * 2;
                   p.wait = occupied ? 0 : 2 + Math.random() * 6;
                 }
               }
@@ -212,27 +202,47 @@ function laCrowdTick(W, dt) {
         p.root.visible = far < 240;
         const every = far < 60 ? 1 : far < 140 ? 3 : 6;
         if (p.root.visible && (laCrowdFrame + i) % every === 0) p.mixer.update(dt * every * (p.walking ? p.speed * 0.8 : 1));
-      });
+      }
       // nobody stands inside anybody: a walker closer than LA_PERSON_GAP to another person eases away from them
       // (the other way along their sidewalk only ever a few centimetres)
-      C.people.forEach(p => {
-        if (p.fixed || p.idleOnly || !p.pos) return;
+      for (let i = 0; i < C.people.length; i++) {
+        const p = C.people[i];
+        if (p.fixed || p.idleOnly || !p.pos) continue;
         // and from Kelo-1 (he is a little wider than a person), whichever way he comes
         if (kp && laTrip.inLA) {
           const dx = p.root.position.x - kx, dz = p.root.position.z - kz, d = Math.hypot(dx, dz), gap = LA_PERSON_GAP + 0.35;
           if (d < gap && d > 1e-4) { const k = (gap - d) / d; p.pos.x += dx * k; p.pos.z += dz * k; p.root.position.x += dx * k; p.root.position.z += dz * k; }
         }
-        forEachNear(p.root.position.x, p.root.position.z, o => {
-          if (o === p) return false;
-          const dx = p.root.position.x - o.root.position.x, dz = p.root.position.z - o.root.position.z, d = Math.hypot(dx, dz);
-          if (d >= LA_PERSON_GAP || d < 1e-4) return false;
-          const k = (LA_PERSON_GAP - d) * (o.fixed || o.idleOnly ? 1 : 0.5) / d;
+        const near = laCrowdNear(p.root.position.x, p.root.position.z);
+        for (let j = 0; j < near.length; j++) {
+          const o = near[j];
+          if (o === p) continue;
+          let dx = p.root.position.x - o.root.position.x, dz = p.root.position.z - o.root.position.z, d = Math.hypot(dx, dz);
+          if (d >= LA_PERSON_GAP) continue;
+          // (exactly on the same spot: apart sideways, a different way for each)
+          if (d < 1e-4) { dx = Math.cos(i * 2.4); dz = Math.sin(i * 2.4); d = 1; }
+          const k = (LA_PERSON_GAP - Math.min(d, LA_PERSON_GAP)) * (o.fixed || o.idleOnly ? 1 : 0.5) / d;
           p.pos.x += dx * k; p.pos.z += dz * k;
           p.root.position.x += dx * k; p.root.position.z += dz * k;
-          return false;
-        });
-      });
+        }
+      }
     }
-const LA_PERSON_GAP = 0.55;
+// Two people's middles never closer than this: 0.5 m (shoulders are about 0.45 m across) at LA_U a metre
+const LA_PERSON_GAP = 0.8;
+// The people in the 2 m grid cells around (x, z): one reused list (no allocation each frame)
+const laCrowdNearList = [];
+function laCrowdNear(x, z) {
+      const out = laCrowdNearList;
+      out.length = 0;
+      const gx = Math.floor(x * 0.5) + 2048, gz = Math.floor(z * 0.5) + 2048;
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const bucket = laCrowdGrid.get(((gx + dx) << 12) | (gz + dz));
+          if (!bucket) continue;
+          for (let j = 0; j < bucket.length; j++) out.push(bucket[j]);
+        }
+      }
+      return out;
+    }
 
 LA_BUILDERS.push(function laCrowd(W) { laBuildCrowd(W); });

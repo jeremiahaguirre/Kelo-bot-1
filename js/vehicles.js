@@ -884,7 +884,7 @@ function vehicleDestination(v, type, target) {
 // Waits until he is there, as long as he is still getting somewhere: a long drive in a slow, heavy machine
 // (or a manoeuvre, which can take it away from the goal for a while) is not cut off at a fixed time. It ends
 // when he arrives (true), or when he has made no progress for stallMs, or after maxMs (false).
-function waitForDriveArrival(maxMs = 600000, stallMs = 40000) {
+function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
       return new Promise(resolve => {
         const t0 = Date.now();
         let best = Infinity, lastAt = t0, last = { x: state.botPos.x, z: state.botPos.z };
@@ -897,6 +897,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000) {
           // progress: closer than ever, or (in a manoeuvre) moving at all
           if (d < best - 0.4 || (manoeuvring && Math.hypot(p.x - last.x, p.z - last.z) > 0.3)) { best = Math.min(best, d); lastAt = now; }
           last = { x: p.x, z: p.z };
+          if (onCheck) { try { onCheck(d); } catch (e) {} }
           if (now - lastAt > stallMs || now - t0 > maxMs) return resolve(false);
           setTimeout(check, 500);
         };
@@ -952,8 +953,21 @@ async function driveVehicle(v, target, label, opts = {}) {
       if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
       try {
         state.targetPos = vehicleDestination(v, type, target);
-        if (posed && typeof currentPathKey !== 'undefined') currentPathKey = '';   // (plan now, from here: the manoeuvre into the pose)
-        await waitForDriveArrival();
+        // a stop with a heading: once it is near, the route is planned again from there, which plans the
+        // manoeuvre into the pose (js/manoeuvre.js manConsider)
+        let replanned = false;
+        await waitForDriveArrival(600000, 40000, posed ? d => {
+          if (!replanned && d < 36 && !manState.traj && typeof currentPathKey !== 'undefined') { replanned = true; currentPathKey = ''; }
+        } : null);
+        // there but not lined up: one more manoeuvre from where it stands (a turn in a few legs)
+        const want = opts.rotY + Math.PI / 2, err = Math.abs(Math.atan2(Math.sin(state.botRotY - want), Math.cos(state.botRotY - want)));
+        if (posed && state.riding === v.id && err > 0.15 && Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z) < 8) {
+          manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
+          if (typeof manConsider === 'function' && manConsider({ x: state.botPos.x, z: state.botPos.z }, [{ x: target.x, z: target.z }], { x: target.x, z: target.z }, true)) {
+            state.targetPos = { x: target.x, z: target.z };
+            await waitForDriveArrival(300000, 40000);
+          }
+        }
       } finally {
         if (posed) manSetPoseGoal(null);
       }

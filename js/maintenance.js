@@ -300,6 +300,8 @@ if (typeof garageServiceDue === 'function') {
           const svc = maintBrokenService(v), says = `My ${plain(v)} has broken down (${v.broken.why}): it needs ${GARAGE_SERVICES[svc].title}.`;
           if (waiting(v, svc)) continue;
           if (maintAtShop(v, svc)) return due(v, svc, says);
+          // (a tracked machine away from the shop is not towed: picked once so he says why, then it waits)
+          if (MAINT_TRACKED.has(v.kind)) { if (maintTowWaiting(v)) continue; return due(v, svc, `${says} It runs on tracks, so it can't be towed in.`); }
           // away from the shop: towed in first (maintTowIn). After a tow that failed, or one with nothing ready to
           // tow, he leaves it a while before trying again (the other workshop jobs go ahead meanwhile)
           if (maintTowWaiting(v)) continue;
@@ -706,8 +708,14 @@ if (typeof garageHallVisit === 'function') {
 // excavator, the grader...) and parks it in front, facing away.
 // - The tow truck lifts a wheeled machine: he lowers the wheel-lift, sets its cradles under the front tyres,
 //   straps them, and lifts the front wheels clear; it rolls on its back wheels close behind the truck.
-//   (A tracked machine cannot be wheel-lifted: the tow truck pulls it on a chain, like the others.)
-// - Any other machine pulls it on a chain hooked at both ends (and a safety chain).
+//   It lifts whichever end lets it set off toward the shop (the front wheels, or the back ones when the shop is
+//   behind the machine), so it never has to turn round with the load on; and the load never swings more than
+//   MAINT_LIFT_SWING to either side of the truck.
+// - A tracked machine (an excavator, a dozer) is not towed at all: no wheel-lift takes it and dragging it on a
+//   chain would wreck its tracks and final drives. Moving one needs a lowboy trailer, which he doesn't have: he
+//   says so and it waits where it broke down.
+// - Any other machine pulls a wheeled one on a chain hooked at both ends (and a safety chain). The chain goes
+//   slack if the tow machine backs up: the towed one is never pushed.
 // He drives to the shop by the road rules (js/driving.js), the broken machine following in its tracks (it only
 // ever goes where the tow machine has just been), unhooks there and leaves it for the repair.
 const MAINT_TOWERS = ['wrecker', 'dozer', 'truck', 'excavator', 'grader', 'mixer', 'farmbigtractor', 'farmtractor'];
@@ -717,6 +725,8 @@ const MAINT_TOW_ARRIVE = 4;   // units: the tow machine got to the shop spot
 const MAINT_LIFT_GAP = 2.1;   // units (1.3 m) from the tow truck's back to a lifted machine's front: the wheel-lift's
                               // cradles (about 3.5 m back from the truck) then sit under its front tyres
 const MAINT_LIFT_PITCH = 0.08, MAINT_LIFT_RISE = 0.35;   // a lifted machine: nose up (radians) and how much higher (units)
+const MAINT_LIFT_SWING = 0.65;   // radians: the most a load on the wheel-lift swings off the truck's line (37°)
+const MAINT_CHAIN_Y = 0.8;       // units over the ground: where the chain is hooked at each end
 let maintTow = null;     // { tow, v, trail: [{x,z,s}], s, chain: Mesh, D }
 // A tow that failed, or found nothing ready to tow with, is tried again only after this long (saved on the
 // breakdown, so the garage job is not picked over and over and the workshop queue goes ahead meanwhile)
@@ -739,7 +749,8 @@ function maintTowerFor(v, ready = true) {
 // dozer or a dump truck bought just to tow. True when the request is in the inbox.
 const MAINT_TOW_ASK = { wrecker: typeof WRECKER_ASK !== 'undefined' ? WRECKER_ASK : 'A heavy wrecker tow truck' };
 function maintAskForTower(v) {
-      if (maintTowerFor(v, false) || typeof addItemRequest !== 'function') return false;
+      // (a tracked machine is not towed at all: no tow truck is asked for it, maintTowIn)
+      if (MAINT_TRACKED.has(v.kind) || maintTowerFor(v, false) || typeof addItemRequest !== 'function') return false;
       const kind = Object.keys(MAINT_TOW_ASK).find(k => !(state.vehicles || []).some(o => o.kind === k));
       if (!kind) return false;
       const item = MAINT_TOW_ASK[kind], plain = typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name;
@@ -758,15 +769,28 @@ function maintTowFrame() {
       const a = tm.rotation.y, fx = Math.cos(a), fz = -Math.sin(a);
       const back = Number.isFinite(T.hitchOff) ? T.hitchOff : (() => { const tb = parkBody(T.tow, tm); return tb.cx - tb.len / 2; })();
       const hx = tm.position.x + fx * back, hz = tm.position.z + fz * back;
-      if (T.lift) { maintLiftFrame(T, vm, hx - fx * MAINT_LIFT_GAP, hz - fz * MAINT_LIFT_GAP); return; }
+      if (T.lift) { maintLiftFrame(T, vm, hx - fx * MAINT_LIFT_GAP, hz - fz * MAINT_LIFT_GAP, a); return; }
+      // (backing up: the chain goes slack, the towed one stays where it is, and the trail starts again from its
+      // tow eye, so going forward again takes up the slack before it moves)
+      const vb0 = parkBody(T.v, vm), r0 = T.v.rotY || 0, f0 = vb0.cx + vb0.len / 2;
+      const ex = T.v.x + Math.cos(r0) * f0, ez = T.v.z - Math.sin(r0) * f0;
+      const slackNow = Math.hypot(hx - ex, hz - ez) < MAINT_CHAIN - 0.3;   // (a little under: on a bend the chain's chord is shorter than the trail)
+      if (slackNow) {
+        T.trail.length = 0;
+        T.trail.push({ x: ex, z: ez, s: 0 }, { x: hx, z: hz, s: Math.hypot(hx - ex, hz - ez) });
+        maintChainDraw(T, tm, vm, hx, hz, ex, ez);
+        return;
+      }
       const last = T.trail[T.trail.length - 1];
       if (!last || Math.hypot(hx - last.x, hz - last.z) > 0.15) T.trail.push({ x: hx, z: hz, s: (last ? last.s + Math.hypot(hx - last.x, hz - last.z) : 0) });
       // the towed one's front sits the chain's length (or the wheel-lift's reach) back along the trail; it faces along it
       const end = T.trail[T.trail.length - 1].s, want = end - (T.lift ? MAINT_LIFT_GAP : MAINT_CHAIN);
       let i = T.trail.length - 1;
       while (i > 0 && T.trail[i - 1].s > want) i--;
+      // (the trail behind the towed one is dropped: it is never used again)
+      if (i > 32) { T.trail.splice(0, i - 2); i = 2; }
       const p = T.trail[Math.max(0, i - 1)], q = T.trail[i];
-      if (!p || !q || q.s - p.s < 1e-6 || want < 0) return;
+      if (!p || !q || q.s - p.s < 1e-6 || want < 0) { maintChainDraw(T, tm, vm, hx, hz, ex, ez); return; }
       const k = Math.max(0, Math.min(1, (want - p.s) / (q.s - p.s))), fxp = p.x + (q.x - p.x) * k, fzp = p.z + (q.z - p.z) * k;
       const head = Math.atan2(q.x - p.x, q.z - p.z), rotY = head - Math.PI / 2, vb = parkBody(T.v, vm), cfx = Math.cos(rotY), cfz = -Math.sin(rotY);
       // its own front at the chain's end: its middle is half its length behind that
@@ -774,26 +798,51 @@ function maintTowFrame() {
       T.v.x = fxp - cfx * front; T.v.z = fzp - cfz * front; T.v.rotY = rotY;
       vm.position.x = T.v.x; vm.position.z = T.v.z; vm.rotation.y = rotY;
       if (typeof vehicleGroundY === 'function') vm.position.y = vehicleGroundY(T.v);
-      // the chain between the hitch and its front
-      if (T.chain) { const mx = (hx + fxp) / 2, mz = (hz + fzp) / 2, L = Math.hypot(hx - fxp, hz - fzp); T.chain.position.set(mx, vm.position.y + 0.8, mz); T.chain.scale.set(1, Math.max(0.1, L), 1); T.chain.rotation.set(Math.PI / 2, Math.atan2(hx - fxp, hz - fzp), 0, 'YXZ'); }
+      maintChainDraw(T, tm, vm, hx, hz, fxp, fzp);
     }
-// On the wheel-lift its front is held in the cradles, and the rest swings behind like a trailer (forward or in
-// reverse): its back end is pulled straight toward the cradles, its body between the two
-function maintLiftFrame(T, vm, cx, cz) {
+// The chain from the hitch (at the tow machine's height) to the tow eye (at the towed one's), sloping with the
+// ground between them instead of level at one end's height
+let maintChainA = null, maintChainB = null, maintChainUp = null;
+function maintChainDraw(T, tm, vm, hx, hz, ex, ez) {
+      if (!T.chain || typeof THREE === 'undefined') return;
+      if (!maintChainA) { maintChainA = new THREE.Vector3(); maintChainB = new THREE.Vector3(); maintChainUp = new THREE.Vector3(0, 1, 0); }
+      maintChainA.set(hx, tm.position.y + MAINT_CHAIN_Y, hz);
+      maintChainB.set(ex, vm.position.y + MAINT_CHAIN_Y, ez);
+      T.chain.position.copy(maintChainA).add(maintChainB).multiplyScalar(0.5);
+      maintChainB.sub(maintChainA);
+      const L = maintChainB.length();
+      T.chain.scale.set(1, Math.max(0.1, L), 1);
+      if (L > 1e-6) T.chain.quaternion.setFromUnitVectors(maintChainUp, maintChainB.multiplyScalar(1 / L));
+    }
+// On the wheel-lift one end is held in the cradles, and the rest swings behind like a trailer (forward or in
+// reverse): its free end is pulled straight toward the cradles, its body between the two. It never swings more
+// than MAINT_LIFT_SWING off the truck's line (the cradles and the truck's back would meet before that).
+function maintLiftFrame(T, vm, cx, cz, ta) {
       const vb = parkBody(T.v, vm);
       if (!T.back) {
-        const r = T.v.rotY || 0;
-        T.back = { x: cx - Math.cos(r) * vb.len, z: cz + Math.sin(r) * vb.len };
+        // (the free end: its back, or its front when the back wheels are lifted)
+        const r = T.v.rotY || 0, k = T.rear ? -1 : 1;
+        T.back = { x: cx - k * Math.cos(r) * vb.len, z: cz + k * Math.sin(r) * vb.len };
       }
       let dx = cx - T.back.x, dz = cz - T.back.z;
       const L = Math.hypot(dx, dz) || 1;
       dx /= L; dz /= L;
+      // (the truck's line, its back to its front: the load's pull runs along it, give or take the swing)
+      const tx = Math.cos(ta), tz = -Math.sin(ta);
+      const swing = Math.atan2(tx * dz - tz * dx, tx * dx + tz * dz);
+      if (Math.abs(swing) > MAINT_LIFT_SWING) {
+        const g = Math.sign(swing) * MAINT_LIFT_SWING, c = Math.cos(g), s2 = Math.sin(g);
+        dx = tx * c - tz * s2; dz = tx * s2 + tz * c;
+      }
+      T.swing = Math.min(Math.abs(swing), MAINT_LIFT_SWING);
       T.back.x = cx - dx * vb.len; T.back.z = cz - dz * vb.len;
-      const rotY = Math.atan2(-dz, dx), front = vb.cx + vb.len / 2;
-      T.v.x = cx - dx * front; T.v.z = cz - dz * front; T.v.rotY = rotY;
+      // its facing: toward the cradles when its front is lifted, away from them when its back is
+      const k = T.rear ? -1 : 1, ffx = dx * k, ffz = dz * k;
+      const rotY = Math.atan2(-ffz, ffx), held = T.rear ? vb.cx - vb.len / 2 : vb.cx + vb.len / 2;
+      T.v.x = cx - ffx * held; T.v.z = cz - ffz * held; T.v.rotY = rotY;
       vm.position.x = T.v.x; vm.position.z = T.v.z; vm.rotation.y = rotY;
       if (typeof vehicleGroundY === 'function') vm.position.y = vehicleGroundY(T.v);
-      vm.rotation.z = MAINT_LIFT_PITCH; vm.position.y += MAINT_LIFT_RISE;
+      vm.rotation.z = T.rear ? -MAINT_LIFT_PITCH : MAINT_LIFT_PITCH; vm.position.y += MAINT_LIFT_RISE;
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(maintTowFrame);
 // While a machine is on the chain it is not an obstacle for the one pulling it (it is behind it, in its tracks)
@@ -806,6 +855,13 @@ if (typeof drvOtherVehicles === 'function') {
 }
 async function maintTowIn(v, service) {
       if (!v || !v.broken) return 'not-broken';
+      if (MAINT_TRACKED.has(v.kind)) {
+        state.speechBubble = `The ${plainItem(v.name).toLowerCase()} runs on tracks: a tow truck can't lift it, and dragging it on a chain would wreck its tracks and drive. Moving it needs a lowboy trailer, and I don't have one, so it waits where it is.`;
+        maintNote('tow-tracked', { id: v.id });
+        // (asked again only once a day: nothing changes until there is a lowboy)
+        v.broken.towRetryAt = Date.now() + 24 * 3600000;
+        return 'no-tow';
+      }
       const tow = maintTowerFor(v);
       const to = maintTowSpot(v, tow, service);
       const plain = n => plainItem(n.name).toLowerCase();
@@ -824,15 +880,20 @@ async function maintTowIn(v, service) {
       const vm = vehicleMeshes[v.id], vb = parkBody(v, vm), a = v.rotY || 0, fx = Math.cos(a), fz = -Math.sin(a);
       // the tow truck lifts a wheeled machine; a tracked one, or any other tow machine, goes on the chain
       const lift = tow.kind === 'wrecker' && !MAINT_TRACKED.has(v.kind) && !!(vehicleMeshes[tow.id] && vehicleMeshes[tow.id].userData.lift);
-      // 1. the tow machine in front of it, facing away (so the chain, or the wheel-lift, runs straight from its back)
+      // 1. the tow machine in front of it, facing away (so the chain, or the wheel-lift, runs straight from its back).
+      // The wheel-lift takes its back wheels instead when the shop is behind it, so the truck sets off toward the
+      // shop and never turns round with the load on.
       const tb = parkBody(tow, vehicleMeshes[tow.id]);
-      const ahead = vb.cx + vb.len / 2 + (lift ? MAINT_LIFT_GAP : MAINT_CHAIN) + tb.len / 2 - tb.cx;
-      const spot = { x: v.x + fx * ahead, z: v.z + fz * ahead };
+      const rear = lift && to && ((to.x - v.x) * fx + (to.z - v.z) * fz) < 0;
+      const ahead = rear ? -(vb.cx - vb.len / 2) + MAINT_LIFT_GAP + tb.len / 2 - tb.cx
+        : vb.cx + vb.len / 2 + (lift ? MAINT_LIFT_GAP : MAINT_CHAIN) + tb.len / 2 - tb.cx;
+      const sgn = rear ? -1 : 1, faceA = rear ? a + Math.PI : a;
+      const spot = { x: v.x + fx * ahead * sgn, z: v.z + fz * ahead * sgn };
       // (the last stretch is a manoeuvre into place, lined up with the broken machine: it backs up to it, as a
       // wrecker does)
-      maintNote('tow-start', { id: v.id, tow: tow.id, spot: [+spot.x.toFixed(1), +spot.z.toFixed(1)], from: [+tow.x.toFixed(1), +tow.z.toFixed(1)] });
-      await driveVehicle(tow, spot, `Bringing the ${plain(tow)} to tow the ${plain(v)}`, { rotY: a });
-      const off = Math.hypot(tow.x - spot.x, tow.z - spot.z), turn = Math.abs(Math.atan2(Math.sin((tow.rotY || 0) - a), Math.cos((tow.rotY || 0) - a)));
+      maintNote('tow-start', { id: v.id, tow: tow.id, spot: [+spot.x.toFixed(1), +spot.z.toFixed(1)], from: [+tow.x.toFixed(1), +tow.z.toFixed(1)], rear });
+      if ((await driveVehicle(tow, spot, `Bringing the ${plain(tow)} to tow the ${plain(v)}`, { rotY: faceA })) === false) { maintTowLater(v); return 'tow-failed'; }
+      const off = Math.hypot(tow.x - spot.x, tow.z - spot.z), turn = Math.abs(Math.atan2(Math.sin((tow.rotY || 0) - faceA), Math.cos((tow.rotY || 0) - faceA)));
       maintNote('tow-reach', { id: v.id, off: +off.toFixed(2), turn: +turn.toFixed(3) });
       if (state.riding || off > MAINT_REACH || turn > MAINT_REACH_TURN) {
         maintNote('tow-failed', { id: v.id, tow: tow.id, step: 'reach', towAt: [+tow.x.toFixed(1), +tow.z.toFixed(1)], off: +off.toFixed(2), turn: +turn.toFixed(3) });
@@ -842,9 +903,10 @@ async function maintTowIn(v, service) {
       }
       // 2. hook up: the chain from the tow machine's hitch to the broken one's tow point, then the safety chain
       const hitch = { x: tow.x - Math.cos(tow.rotY || 0) * (tb.len / 2 - tb.cx + 0.6), z: tow.z + Math.sin(tow.rotY || 0) * (tb.len / 2 - tb.cx + 0.6) };
-      const eye = { x: v.x + fx * (vb.cx + vb.len / 2 + 0.6), z: v.z + fz * (vb.cx + vb.len / 2 + 0.6) };
+      const endOff = rear ? vb.cx - vb.len / 2 - 0.6 : vb.cx + vb.len / 2 + 0.6;
+      const eye = { x: v.x + fx * endOff, z: v.z + fz * endOff };
       const hitchOff = tb.cx - tb.len / 2;
-      if (lift) return maintLiftTow(v, tow, to, hitch, eye, hitchOff);
+      if (lift) return maintLiftTow(v, tow, to, hitch, eye, hitchOff, rear);
       const chainProp = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.05, 6, 12), new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.5, metalness: 0.8 }));
       chainProp.name = 'tow chain'; chainProp.scale.set(1.001, 1.001, 1.001);
       if (typeof setCarriedObject === 'function') setCarriedObject(chainProp);
@@ -931,7 +993,7 @@ function maintLiftArm(tow, to, ms) {
     }
 // A wheeled machine on the tow truck's wheel-lift: lower the arm, cradles under its front tyres and strapped,
 // lift the front wheels clear, tow it in close behind, then down again, unstrapped and the arm stowed
-async function maintLiftTow(v, tow, to, controls, front, hitchOff) {
+async function maintLiftTow(v, tow, to, controls, front, hitchOff, rear = false) {
       const plain = n => plainItem(n.name).toLowerCase(), wait = ms => new Promise(r => setTimeout(r, ms));
       const vm = vehicleMeshes[v.id];
       state.moodTitle = `Lifting the ${plain(v)} on the wheel-lift`;
@@ -939,13 +1001,13 @@ async function maintLiftTow(v, tow, to, controls, front, hitchOff) {
       state.speechBubble = `Wheel-lift controls at the back of the ${plain(tow)}: lowering the arm to the ground.`;
       await maintLiftArm(tow, 'down', 2200);
       state.targetPos = { ...front }; await waitForArrival(30000);
-      state.speechBubble = `Cradles slid under both front tyres of the ${plain(v)}. Straps over the tyres and ratcheted, safety chains crossed. Out of gear, brakes off.`;
+      state.speechBubble = `Cradles slid under both ${rear ? 'back' : 'front'} tyres of the ${plain(v)}. Straps over the tyres and ratcheted, safety chains crossed. ${rear ? 'Steering locked straight, brakes off.' : 'Out of gear, brakes off.'}`;
       await wait(2200);
       state.targetPos = { ...controls }; await waitForArrival(30000);
-      state.speechBubble = 'Lifting: front wheels coming up clear of the ground.';
-      maintTow = { tow, v, trail: [], chain: null, following: true, lift: true, hitchOff };
+      state.speechBubble = `Lifting: ${rear ? 'back' : 'front'} wheels coming up clear of the ground.`;
+      maintTow = { tow, v, trail: [], chain: null, following: true, lift: true, hitchOff, rear };
       await maintLiftArm(tow, 'up', 1800);
-      if (vm) { vm.rotation.z = MAINT_LIFT_PITCH; vm.position.y += MAINT_LIFT_RISE; }   // (nose up as the arm lifts; the frame keeps it there)
+      if (vm) { vm.rotation.z = rear ? -MAINT_LIFT_PITCH : MAINT_LIFT_PITCH; vm.position.y += MAINT_LIFT_RISE; }   // (the lifted end up as the arm lifts; the frame keeps it there)
       maintNote('lifted', { id: v.id, tow: tow.id });
       try {
         if (to) await driveVehicle(tow, { x: to.x, z: to.z }, `Towing the ${plain(v)} to ${to.name} on the wheel-lift`);
@@ -957,7 +1019,7 @@ async function maintLiftTow(v, tow, to, controls, front, hitchOff) {
         if (vm) { vm.rotation.z = 0; if (typeof vehicleGroundY === 'function') vm.position.y = vehicleGroundY(v); }
       }
       state.targetPos = { ...maintBehind(tow, 1.2) }; await waitForArrival(30000);
-      state.speechBubble = `Lowering the ${plain(v)} onto its front wheels. Straps and chains off.`;
+      state.speechBubble = `Lowering the ${plain(v)} onto its ${rear ? 'back' : 'front'} wheels. Straps and chains off.`;
       await maintLiftArm(tow, 'down', 1600);
       await wait(1200);
       await maintLiftArm(tow, 'stowed', 1800);

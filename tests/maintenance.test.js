@@ -27,6 +27,7 @@ function setup() {
   runInCtx(ctx, garageSlice('function garageServiceFor', '// --- The garage job'));
   runInCtx(ctx, `
     VEHICLE_TYPES.unshift({ kind: 'dozer', re: /dozer/i, mode: 'land', speed: 1.2, scale: 1, seatY: 1 });
+    VEHICLE_TYPES.unshift({ kind: 'grader', re: /grader/i, mode: 'land', speed: 1.3, scale: 1, seatY: 1 });
     state.vehicles = [];
     state.requestsToUser = [];
     state.serviceParts = {};
@@ -151,7 +152,7 @@ describe('maintenance: a broken-down machine at the shop', () => {
 
   it('breaks down far from the shop with nothing to tow it: he asks for a machine that can', () => {
     const ctx = setup();
-    add(ctx, { id: 'd', name: 'A crawler bulldozer with a six-way blade', kind: 'dozer', x: 0, z: 0, maint: { battery: 101 } });
+    add(ctx, { id: 'd', name: 'A motor grader', kind: 'grader', x: 0, z: 0, maint: { battery: 101 } });
     runInCtx(ctx, `wearVehicle(state.vehicles[0], 1)`);
     const r = runInCtx(ctx, `({ gear: state.requestsToUser.filter(q => q.requestedGear).map(q => q.requestedGear), say: state.speechBubble, type: vehicleTypeFor(WRECKER_ASK).kind, know: knowHowRule(WRECKER_ASK) })`);
     // the tow truck, not a dozer or a dump truck: a vehicle he can drive, learn, and that runs on diesel
@@ -164,7 +165,7 @@ describe('maintenance: a broken-down machine at the shop', () => {
 
   it('nothing to tow it with: no garage job is picked for it (it waits for a tow machine)', () => {
     const ctx = setup();
-    add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 0, z: 0, broken: { why: 'a flat battery', part: 'battery' } });
+    add(ctx, { id: 'd', name: 'A motor grader', kind: 'grader', x: 0, z: 0, broken: { why: 'a flat battery', part: 'battery' } });
     runInCtx(ctx, `maintLedgerOf(maintParts(state.vehicles[0]).battery).owned = 1`);
     assert.equal(runInCtx(ctx, `garageServiceDue()`), null);
   });
@@ -173,12 +174,12 @@ describe('maintenance: a broken-down machine at the shop', () => {
 describe('maintenance: towing in, when the tow machine is not ready or the tow fails', () => {
   it('only a tow machine he has not learned yet: the garage job is picked, he sees to it, then waits a while', async () => {
     const ctx = setup();
-    add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 0, z: 0, broken: { why: 'a flat battery', part: 'battery' } });
+    add(ctx, { id: 'd', name: 'A motor grader', kind: 'grader', x: 0, z: 0, broken: { why: 'a flat battery', part: 'battery' } });
     add(ctx, { id: 't', name: 'A diesel dump truck', kind: 'truck', x: 5, z: 5 });
     runInCtx(ctx, `maintLedgerOf(maintParts(state.vehicles[0]).battery).owned = 1; var learnQueued = []; doWhenFree = (fn, o) => learnQueued.push(o && o.key);`);
     assert.equal(runInCtx(ctx, `!!maintTowerFor(state.vehicles[0])`), false, 'the truck is not ready to tow');
     const due = runInCtx(ctx, `garageServiceDue()`);
-    assert.ok(due && due.job.vehicle.id === 'd', 'the broken dozer is picked');
+    assert.ok(due && due.job.vehicle.id === 'd', 'the broken grader is picked');
     assert.match(due.why, /has to be ready to tow it in/);
     const r = await runInCtx(ctx, `runMachineJob('garage', garageServiceDue().job)`);
     assert.equal(r, 'no-tow');
@@ -190,7 +191,7 @@ describe('maintenance: towing in, when the tow machine is not ready or the tow f
 
   it('only a tow machine with an empty tank: the garage job is picked and he asks for its fuel', async () => {
     const ctx = setup();
-    add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 0, z: 0, broken: { why: 'a flat battery', part: 'battery' } });
+    add(ctx, { id: 'd', name: 'A motor grader', kind: 'grader', x: 0, z: 0, broken: { why: 'a flat battery', part: 'battery' } });
     add(ctx, { id: 't', name: 'A diesel dump truck', kind: 'truck', x: 5, z: 5 });
     runInCtx(ctx, `maintLedgerOf(maintParts(state.vehicles[0]).battery).owned = 1; state.knowHow.truck = true; fuelLeft = () => 0; var fuelAsked = []; requestFuel = (f, why) => fuelAsked.push(f);`);
     assert.equal(runInCtx(ctx, `knowHowRule('A diesel dump truck').key`), 'truck');
@@ -297,6 +298,71 @@ describe('maintenance: the tow truck', () => {
     // a full tank is plenty
     runInCtx(ctx, `state.vehicles[1].fuel = 100; delete state.vehicles[0].broken.towRetryAt`);
     assert.equal(await runInCtx(ctx, `maintTowFuel(state.vehicles[1], state.vehicles[0], { x: 100, z: -100 })`), null);
+  });
+});
+
+describe('maintenance: a tracked machine is not towed', () => {
+  it('a broken-down dozer away from the shop: no tow, no tow truck asked for, he says why and leaves it a day', async () => {
+    const ctx = setup();
+    add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 0, z: 0, broken: { why: 'a flat battery', part: 'battery' } });
+    add(ctx, { id: 'w', name: 'A heavy wrecker tow truck', kind: 'wrecker', x: 5, z: 5 });
+    runInCtx(ctx, `maintLedgerOf(maintParts(state.vehicles[0]).battery).owned = 1; readyToOperate = () => true;`);
+    assert.equal(runInCtx(ctx, `maintAskForTower(state.vehicles[0])`), false);
+    const due = runInCtx(ctx, `garageServiceDue()`);
+    assert.match(due.why, /runs on tracks/);
+    assert.equal(await runInCtx(ctx, `runMachineJob('garage', garageServiceDue().job)`), 'no-tow');
+    assert.equal(runInCtx(ctx, 'drives.length'), 0);
+    assert.match(runInCtx(ctx, 'state.speechBubble'), /lowboy/);
+    assert.ok(runInCtx(ctx, `state.vehicles[0].broken.towRetryAt`) > Date.now() + 23 * 3600000);
+    assert.equal(runInCtx(ctx, `garageServiceDue()`), null);
+  });
+});
+
+describe('maintenance: how a towed machine follows', () => {
+  const frameSetup = ctx => runInCtx(ctx, `
+    parkBody = v => ({ len: v.kind === 'wrecker' ? 10 : 7, cx: 0 });
+    vehicleGroundY = () => 0;
+    var wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+    var mkMesh = (x, rotY) => ({ position: { x, y: 0, z: 0 }, rotation: { y: rotY, z: 0 }, userData: {} });
+  `);
+  it('on the wheel-lift it never swings more than 37° off the truck, front or back wheels lifted', () => {
+    const ctx = setup();
+    frameSetup(ctx);
+    for (const rear of [false, true]) {
+      const r = runInCtx(ctx, `(() => {
+        const T = { v: { id: 'c', kind: 'truck', rotY: ${rear ? 'Math.PI' : '0'} }, rear: ${rear} }, vm = mkMesh(0, 0);
+        maintLiftFrame(T, vm, 0, 0, 0);               // the truck facing +x, the load straight behind it
+        const straight = wrap(T.v.rotY - ${rear ? 'Math.PI' : '0'});
+        maintLiftFrame(T, vm, 0, 0, Math.PI / 2);     // the truck turned a right angle in one go
+        return { straight, swing: T.swing, off: Math.abs(wrap(T.v.rotY - Math.PI / 2 - ${rear ? 'Math.PI' : '0'})) };
+      })()`);
+      assert.ok(Math.abs(r.straight) < 1e-9, 'lined up to start with');
+      assert.ok(Math.abs(r.swing - 0.65) < 1e-9, 'held at the limit');
+      assert.ok(Math.abs(r.off - 0.65) < 1e-6, `${rear ? 'back' : 'front'} lifted: 0.65 rad off the truck's line (${r.off})`);
+    }
+  });
+  it('on the chain, backing up leaves it where it is (the chain goes slack); going on pulls it again', () => {
+    const ctx = setup();
+    frameSetup(ctx);
+    const r = runInCtx(ctx, `(() => {
+      // tow machine 10 long at x 10 facing +x (its back at 5); the towed one 7 long with its front 3 behind, at 2
+      const tow = { id: 'w', kind: 'truck', x: 10, z: 0, rotY: 0 }, v = { id: 'c', kind: 'truck', x: -1.5, z: 0, rotY: 0 };
+      vehicleMeshes.w = mkMesh(10, 0); vehicleMeshes.c = mkMesh(-1.5, 0);
+      maintTow = { tow, v, trail: [], chain: null, following: true, hitchOff: -5 };
+      const out = [];
+      for (let x = 10; x <= 20; x += 0.5) { vehicleMeshes.w.position.x = x; maintTowFrame(); }
+      out.push(+v.x.toFixed(2));
+      for (let x = 20; x >= 17; x -= 0.5) { vehicleMeshes.w.position.x = x; maintTowFrame(); }
+      out.push(+v.x.toFixed(2));
+      for (let x = 17; x <= 26; x += 0.5) { vehicleMeshes.w.position.x = x; maintTowFrame(); }
+      out.push(+v.x.toFixed(2), maintTow.trail.length);
+      maintTow = null;
+      return out;
+    })()`);
+    assert.equal(r[0], 8.5, 'pulled along: its front 3 behind the hitch (20 - 5 - 3 - 3.5)');
+    assert.equal(r[1], 8.5, 'backing up 3 units did not push it');
+    assert.equal(r[2], 14.5, 'pulled again once the chain was taut');
+    assert.ok(r[3] < 40, 'the trail behind it is dropped');
   });
 });
 

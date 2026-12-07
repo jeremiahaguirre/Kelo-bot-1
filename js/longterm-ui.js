@@ -6,16 +6,34 @@
 // first (brainSavesBlocked: the brain's autosave and its pagehide/visibilitychange saves, the memory
 // archive, and the Life data and bond saves), the keys are written, and the page reloads, so nothing
 // running now can write the old data back over the import. A file that holds nothing lifts the hold.
+// If writing fails part way (storage full), the keys are put back as they were, the hold is lifted so his
+// saves go on, and the error is thrown with .restored (were all the keys put back?) for an honest message.
 function keloImportSaveAndReload(payload, storage, reload) {
   const api = globalThis.keloLongTermApi;
   if (!api) return 0;
   const hold = typeof brainSavesBlocked !== 'undefined';
   const was = hold ? brainSavesBlocked : false;
+  const keys = payload && payload.keys && typeof payload.keys === 'object' ? Object.keys(payload.keys) : [];
+  const snap = typeof keloSnapshotKeys === 'function' && storage ? keloSnapshotKeys(storage, keys) : [];
   if (hold) brainSavesBlocked = true;
-  const n = api.importAllSaveData(payload, storage);
+  let n = 0;
+  try {
+    n = api.importAllSaveData(payload, storage);
+  } catch (err) {
+    err.restored = typeof keloRestoreKeys === 'function' ? keloRestoreKeys(storage, snap) : false;
+    if (hold) brainSavesBlocked = was;
+    // (with some keys not put back, the game as it is now is saved over them)
+    if (!err.restored && typeof savePersistentBrainState === 'function') savePersistentBrainState();
+    throw err;
+  }
   if (!n) { if (hold) brainSavesBlocked = was; return 0; }
   if (typeof reload === 'function') setTimeout(reload, 600);
   return n;
+}
+function keloImportFailedText(err) {
+  return err && err.restored
+    ? '⚠️ The import failed while writing (the browser storage may be full). Nothing was imported; the current save is kept.'
+    : '⚠️ The import failed part way and not every key could be put back. Saving goes on from the game as it is now.';
 }
 
 (function initKeloLongTermUI() {
@@ -222,7 +240,9 @@ function keloImportSaveAndReload(payload, storage, reload) {
           if (sum && typeof showToast === 'function') showToast(`🏝️ ${sum}`);
           return;
         }
-        const n = keloImportSaveAndReload(parsed, window.localStorage, () => window.location.reload());
+        let n = 0;
+        try { n = keloImportSaveAndReload(parsed, window.localStorage, () => window.location.reload()); }
+        catch (err) { if (typeof showToast === 'function') showToast(keloImportFailedText(err)); return; }
         if (typeof showToast === 'function') showToast(n ? `✅ Imported ${n} save keys. Reloading...` : 'Invalid save file.');
       } catch { if (typeof showToast === 'function') showToast('Could not read file.'); }
     });

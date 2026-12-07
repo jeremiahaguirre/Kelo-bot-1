@@ -1693,6 +1693,16 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 // Save his whole self: memories, feelings, where he is, what he is doing, everything he owns
 // Set while a backup is being restored: the reload that follows must not save the old him over it
 let brainSavesBlocked = false;
+// For an import or restore: what the keys hold now, and putting it back if writing the new data fails
+// part way (the browser's storage full). keloRestoreKeys says whether every key was put back.
+function keloSnapshotKeys(storage, keys) {
+      return keys.map(k => { let v = null; try { v = storage.getItem(k); } catch (e) {} return [k, v]; });
+    }
+function keloRestoreKeys(storage, snap) {
+      let all = true;
+      snap.forEach(([k, v]) => { try { if (v === null || v === undefined) storage.removeItem(k); else storage.setItem(k, v); } catch (e) { all = false; } });
+      return all;
+    }
 
 function savePersistentBrainStateNow() {
       if (brainSavesBlocked) return;

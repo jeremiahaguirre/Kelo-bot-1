@@ -37,4 +37,24 @@ describe('import save: saves held off until the reload', () => {
     await new Promise(r => setTimeout(r, 20));
     assert.equal(runInCtx(ctx, `reloaded`), 0);
   });
+
+  it('a write that fails part way puts the old save back, lifts the hold and says so', () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      var reloaded = 0;
+      localStorage.setItem('kelo_longterm_v1', JSON.stringify({ arcadeBest: 5 }));
+      var full = { setItem(k, v) { if (k === 'kelo_b') throw new Error('QuotaExceededError'); localStorage.setItem(k, v); },
+        getItem: k => localStorage.getItem(k), removeItem: k => localStorage.removeItem(k) };
+      var caught = null;
+      try { keloImportSaveAndReload({ app: 'kelo-1-world', keys: { kelo_longterm_v1: JSON.stringify({ arcadeBest: 999 }), kelo_b: 'x' } }, full, () => { reloaded++; }); }
+      catch (e) { caught = e; }
+    `);
+    assert.ok(runInCtx(ctx, 'caught'), 'the failure is reported');
+    assert.equal(runInCtx(ctx, 'caught.restored'), true);
+    assert.equal(JSON.parse(runInCtx(ctx, `localStorage.getItem('kelo_longterm_v1')`)).arcadeBest, 5);
+    assert.equal(runInCtx(ctx, `localStorage.getItem('kelo_b')`), null);
+    assert.equal(runInCtx(ctx, 'brainSavesBlocked'), false);
+    assert.match(runInCtx(ctx, 'keloImportFailedText(caught)'), /Nothing was imported/);
+    assert.equal(runInCtx(ctx, 'reloaded'), 0);
+  });
 });

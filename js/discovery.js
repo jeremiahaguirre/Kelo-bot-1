@@ -7,7 +7,9 @@ const KELO_DISCOVERY_STARTER = {
   features: []
 };
 
-// Map valley location IDs to the capability/feature keys they unlock when Kelo discovers them
+// Map valley location IDs to the capability/feature keys they unlock when Kelo discovers them.
+// Keys are TOWN_LOCATIONS ids, or the ids of the sites in KELO_DISCOVERY_SITES (places on the map
+// that are not TOWN_LOCATIONS entries).
 const KELO_PLACE_FEATURES = {
   workshop: ['workshop', 'shopmaker'],
   workshopNorth: ['workshop', 'welding'],
@@ -18,13 +20,44 @@ const KELO_PLACE_FEATURES = {
   museum: ['museum', 'paint'],
   quarry: ['quarry'],
   farm: ['farm'],
-  farm2: ['farm'],
-  plant: ['plant'],
+  aggregate_plant: ['plant'],
+  runway: ['roadworks'],
   disposal_pit: ['disposal'],
   helipad: ['helipad'],
   garden: ['garden'],
   station: ['la']
 };
+
+// Sites he discovers by going near them that are not TOWN_LOCATIONS entries. box() is a rectangle in
+// world units (or null while the site does not exist yet); he discovers it within `near` of its edge.
+const KELO_DISCOVERY_SITES = [
+  { id: 'quarry', label: 'the Stone Quarry', near: 15, box: () => typeof SITE !== 'undefined' && SITE.quarry || null },
+  { id: 'workshopNorth', label: 'the North Yard', near: 15, box: () => typeof SITE !== 'undefined' && SITE.northYard || null },
+  { id: 'helipad', label: 'the Helipad', near: 15, box: () => keloDiscoveryPointBox(typeof SITE !== 'undefined' && SITE.helipad, typeof SITE !== 'undefined' && SITE.helipad && SITE.helipad.r) },
+  // the south end of the runway field, where it meets the north yard
+  { id: 'runway', label: 'the Runway Field', near: 15, box: () => {
+    const R = typeof SITE !== 'undefined' && SITE.runway;
+    return R ? { minX: R.minX, maxX: R.maxX, minZ: R.maxZ - 60, maxZ: R.maxZ } : null;
+  } },
+  // his farm exists only once he has surveyed and chosen its land (js/farm.js)
+  { id: 'farm', label: 'my Farm', near: 15, box: () => state.farm && state.farm.site && Number.isFinite(state.farm.site.minX) ? state.farm.site : null },
+  // the rail line and its stations exist only while the LA expansion is on (js/railway.js)
+  { id: 'station', label: 'Valley Station', near: 16, box: () => {
+    if (typeof laExpansionOn !== 'function' || !laExpansionOn() || typeof SITE === 'undefined' || !SITE.railCorridor) return null;
+    return keloDiscoveryPointBox(SITE.railCorridor.laStop, 6);
+  } }
+];
+
+function keloDiscoveryPointBox(p, r) {
+  if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return null;
+  const h = Number(r) || 0;
+  return { minX: p.x - h, maxX: p.x + h, minZ: p.z - h, maxZ: p.z + h };
+}
+
+function keloNearBox(b, x, z, near) {
+  const dx = Math.max(b.minX - x, 0, x - b.maxX), dz = Math.max(b.minZ - z, 0, z - b.maxZ);
+  return dx * dx + dz * dz <= near * near;
+}
 
 function keloEnsureDiscovered() {
   if (typeof state === 'undefined' || !state) return { places: {}, features: {}, la: {} };
@@ -111,6 +144,12 @@ function keloDiscoverNearTick() {
         keloDiscover('place', loc.id, loc.building || loc.id, false);
       }
     });
+  }
+  for (let i = 0; i < KELO_DISCOVERY_SITES.length; i++) {
+    const site = KELO_DISCOVERY_SITES[i];
+    if (keloHasDiscovered('place', site.id)) continue;
+    const b = site.box();
+    if (b && keloNearBox(b, bx, bz, site.near)) keloDiscover('place', site.id, site.label, false);
   }
 
   // Item-based capability discovery (e.g. receiving a 3D printer or seeds)

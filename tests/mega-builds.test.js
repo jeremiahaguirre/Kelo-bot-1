@@ -62,6 +62,8 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
       const site = runInCtx(ctx, `megaWorkSpot(MEGA_BUILDS.find(b => b.id === 'lighthouse'))`);
       assert.equal(state.botPos.x, site.x);
       assert.equal(state.botPos.z, site.z);
+      // the landmark's name is a proper name: never lower-cased
+      if (stage < 4) assert.equal(state.moodTitle, `Built the Okanagan Island Lighthouse ${['rock plinth and tower', 'red band and gallery', 'lantern room and cap'][stage - 1]}`);
     }
     assert.equal(JSON.stringify(lt(ctx).megaCompleted), '["lighthouse"]');
     assert.equal(lt(ctx).townEra, 2);

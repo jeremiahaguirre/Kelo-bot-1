@@ -1072,7 +1072,7 @@ async function buildMegaStage(p, plan, originLabel) {
           if (typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function' && typeof carriedObject !== 'undefined' && !carriedObject) setCarriedObject(buildItemModel3D(a.item, { label: false }));
           state.currentLocKey = 'custom';
           state.customPlaceName = `the ${g.title} site`;
-          state.moodTitle = `Carrying the ${megaAskName(a.item)} to the ${g.title.toLowerCase()} site`.slice(0, 80);
+          state.moodTitle = `Carrying the ${megaAskName(a.item)} to the ${g.title} site`.slice(0, 80);
           renderAllUI();
           await megaWalkTo(work);
           if (p.status !== 'gathering') return 'interrupted';
@@ -1084,7 +1084,7 @@ async function buildMegaStage(p, plan, originLabel) {
           if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { placed: o => megaSetDown.push(o) });
           await new Promise(r => setTimeout(r, 1200));
         }
-        state.moodTitle = `Building the ${g.title.toLowerCase()} ${g.stageName}`;
+        state.moodTitle = `Building the ${g.title} ${g.stageName}`;
         if (!atSite()) { await megaWalkTo(work); if (!atSite()) { state.speechBubble = `I couldn't get to the ${g.title} site, so nothing was built today.`; return 'interrupted'; } }
         const metal = plan.materials.some(m => /steel|alumin|rivet|bolt|beacon/i.test(m.ask));
         const steps = [[`Setting out the ${g.stageName}`, 'Measure, mark, check it is level.'], [`Building the ${g.stageName}`, metal ? 'Drill, bolt, tighten.' : 'Cut, fit, fix.'], ['Checking the work', 'Square, plumb and solid.']];
@@ -1109,7 +1109,7 @@ async function buildMegaStage(p, plan, originLabel) {
         const copies = n => ownedItemNames().filter(x => x === n).length;
         alloc.forEach(a => {
           const had = copies(a.item);
-          if (typeof useUpItem === 'function') useUpItem(a.item, 1, { why: `on the ${g.title.toLowerCase()}` });
+          if (typeof useUpItem === 'function') useUpItem(a.item, 1, { why: `on the ${g.title}` });
           if (copies(a.item) >= had && typeof forgetItem === 'function') forgetItem(a.item);
         });
         megaClearSetDown();   // (built in: no longer lying at the site)
@@ -1129,7 +1129,7 @@ async function buildMegaStage(p, plan, originLabel) {
         if (typeof bumpLifeStat === 'function') bumpLifeStat('builds');
         state.happiness = Math.min(100, state.happiness + (finished ? 20 : 10));
         state.moodEmoji = plan.emoji;
-        state.moodTitle = finished ? `Finished the ${g.title}!` : `Built the ${g.title.toLowerCase()} ${g.stageName}`;
+        state.moodTitle = finished ? `Finished the ${g.title}!` : `Built the ${g.title} ${g.stageName}`;
         state.speechBubble = finished ? `The ${g.title} is finished. Every stage, built with my own hands.` : `Stage ${g.stage} of ${g.steps} is done. Next I'll need the materials for the next stage.`;
         state.changedLatelySummary = state.moodTitle;
         state.diaryEntries.unshift({

@@ -81,7 +81,9 @@ if (typeof planFor === 'function') {
       if (t) agendaStep(t.id, 2);
       const r = await agendaOrigBuildProject(id, originLabel);
       const p = state.projects.find(q => q.id === id);
-      if (t && p && p.status === 'built') { agendaStep(t.id, 3); agendaDone(t.id, `I built the ${planFor(p.key).name.toLowerCase()} and set it out. Every material on the list went into it.`); }
+      if (t && p && p.status === 'built') { agendaStep(t.id, 3); const pl = planFor(p.key);
+        // (a big-project stage is built where it stands, at the landmark; a small project is built at the bench and set out)
+        agendaDone(t.id, pl.mega ? `I built the ${pl.mega.stageName} of the ${pl.mega.title} on site. Every material on the list went into it.` : `I built the ${pl.name.toLowerCase()} and set it out. Every material on the list went into it.`); }
       return r;
     };
 }

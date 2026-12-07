@@ -279,6 +279,21 @@ function maintShopSpot(v) {
       if (typeof workshopAssemblyBay === 'function') { const o = workshopAssemblyBay(1).outside; if (o) return { x: o.x, z: o.z, name: 'the Workshop' }; }
       return null;
     }
+// Where a tow machine stops with a broken-down vehicle: on the vehicle lane outside door 1 (or the
+// garage hall apron) with clearance for the tow machine's front end, never at the glass pedestrian door
+function maintTowSpot(v, tow) {
+      const tb = tow && typeof parkBody === 'function' && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[tow.id]
+        ? parkBody(tow, vehicleMeshes[tow.id]) : null;
+      const lead = tb ? Math.max(3.5, tb.len / 2 + tb.cx + 1.5) : 5.0;
+      if (v && typeof garageHallWanted === 'function' && garageHallWanted(v) && typeof garageHallBays === 'function') {
+        const b = garageHallBays()[0];
+        if (b && b.front) return { x: b.front.x, z: b.front.z + Math.max(2.0, lead - 3.0), name: 'the garage hall' };
+      }
+      if (typeof WORKSHOP_SITE !== 'undefined' && typeof WS_DOORS !== 'undefined' && WS_DOORS.vehicle) {
+        return { x: WORKSHOP_SITE.x + WS_DOORS.vehicle.x, z: WORKSHOP_SITE.z + WORKSHOP_SITE.d / 2 + Math.max(5.5, lead + 1.5), name: 'the Workshop' };
+      }
+      return maintShopSpot(v);
+    }
 // He carries the parcel (a box in his arms) to the shop; there the parts count as his
 async function maintCarryToShop(v, names) {
       const to = maintShopSpot(v);
@@ -560,8 +575,8 @@ if (typeof drvOtherVehicles === 'function') {
 }
 async function maintTowIn(v) {
       if (!v || !v.broken) return 'not-broken';
-      const to = maintShopSpot(v);
       const tow = maintTowerFor(v);
+      const to = maintTowSpot(v, tow);
       const plain = n => plainItem(n.name).toLowerCase();
       if (!tow) {
         state.speechBubble = `The ${plain(v)} has broken down and I have nothing to tow it with. I'll ask for a tow truck.`;

@@ -674,7 +674,9 @@ function garageHallWanted(v, job = {}) {
       if (!v) return false;
       if (job.hall || job.trailer) return true;
       const size = vehicleSizeOf(v);
-      if (!size || typeof wsFitsOne !== 'function') return false;
+      if (!size || typeof wsFitsOne !== 'function') {
+        return ['dozer', 'grader', 'excavator', 'mixer', 'paver', 'soilroller', 'tandemroller', 'combine', 'graintruck'].includes(v.kind);
+      }
       const f = wsFitsOne(size);
       return !(f.door1 && f.carElevator && f.garageLift);
     }

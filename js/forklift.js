@@ -276,8 +276,10 @@ async function forkliftMovePallet(what = null, to = null, originLabel = 'Moving 
       forkliftBusy = true;
       state.isPracticing = true;
       what = what || PALLET_GOODS[Math.floor(Math.random() * PALLET_GOODS.length)];
-      const bay = typeof workshopAssemblyBay === 'function' ? workshopAssemblyBay() : { x: 34.6, z: -15 };
-      to = to || { x: bay.x + 4, z: bay.z + 3.5 };
+      // (set down in the hangar's first parking bay, not in a build bay where a plane is being built)
+      const park = typeof workshopHangarBays === 'function' ? workshopHangarBays('parking')[0] : null;
+      const bay = park || (typeof workshopAssemblyBay === 'function' ? workshopAssemblyBay() : { x: 34.6, z: -15 });
+      to = to || (park ? { x: park.x, z: park.z } : { x: bay.x + 4, z: bay.z + 3.5 });
       try {
         v.plugged = false;
         forkliftChargerShow(v);
@@ -351,8 +353,43 @@ function forkliftWanted() {
       return true;
     }
 
+// One forklift: the Workshop has one charger and one parking place for it (a second gift of one stays an
+// item he owns, not a second truck parked in the overflow, which once put it through the hangar's wall)
+if (typeof registerVehicle === 'function') {
+  const baseRegisterVehicle = registerVehicle;
+  registerVehicle = function (name, ...rest) {
+    if (FORKLIFT_RE.test(String(name || '')) && theForklift()) return null;
+    return baseRegisterVehicle(name, ...rest);
+  };
+}
+
+// Old saves: a second forklift record goes (the first, the one every job drives, stays with its charge),
+// and the forklift at rest stands at its charger, not wherever an overflow slot once put it
+function forkliftTidyOnLoad() {
+      const all = (state.vehicles || []).filter(v => FORKLIFT_RE.test(v.name || ''));
+      const keep = all[0] || null;
+      const extra = all.slice(1);
+      if (extra.length) state.vehicles = state.vehicles.filter(v => !extra.includes(v));
+      let moved = false;
+      if (keep && FORKLIFT_CHARGER && FORKLIFT_CHARGER.park && Math.hypot(keep.x - FORKLIFT_CHARGER.park.x, keep.z - FORKLIFT_CHARGER.park.z) > 1) {
+        Object.assign(keep, { x: FORKLIFT_CHARGER.park.x, z: FORKLIFT_CHARGER.park.z, rotY: Number.isFinite(FORKLIFT_CHARGER.park.rotY) ? FORKLIFT_CHARGER.park.rotY : keep.rotY });
+        moved = true;
+      }
+      if (extra.length || moved) {
+        if (extra.length) console.warn('forklift: removed', extra.length, 'duplicate forklift record(s)');
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      }
+      return { removed: extra.length, moved };
+    }
+
 window.addEventListener('DOMContentLoaded', () => {
-  setTimeout(() => { try { buildForkliftCharger3D(); const v = theForklift(); if (v) forkliftChargerShow(v); } catch (e) { console.warn('forklift', e); } }, 50);
+  setTimeout(() => {
+    try {
+      forkliftTidyOnLoad();
+      if (typeof renderVehicles3D === 'function') renderVehicles3D();
+      buildForkliftCharger3D(); const v = theForklift(); if (v) forkliftChargerShow(v);
+    } catch (e) { console.warn('forklift', e); }
+  }, 50);
 });
 
 // Take a pallet up to another floor of the Workshop: down the lane, onto the car elevator, up, and back

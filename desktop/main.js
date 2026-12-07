@@ -369,6 +369,7 @@ function createTray() {
     tray = new Tray(icon);
     tray.setToolTip('Kelo-1 World');
     ipcMain.on('kelo:tray-status', (_e, text) => {
+      if (!fromAppPage(_e)) return;
       if (tray && text) tray.setToolTip(`Kelo-1 World — ${String(text).slice(0, 120)}`);
     });
     const contextMenu = Menu.buildFromTemplate([

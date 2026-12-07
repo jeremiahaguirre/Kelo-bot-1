@@ -35,3 +35,29 @@ describe('quarry: a rebuild frees what the last build made for itself', () => {
     assert.deepEqual({ ...r }, { dust: true, sign: true, tex: true, geo: true, shared: false, roofs: 1, kept: true });
   });
 });
+
+describe('quarry: a shot blastRock refuses is no shot at all', () => {
+  it('returns why, fires nothing and keeps the explosives', async () => {
+    const ctx = createGameContext([]);
+    const src = fs.readFileSync(path.join(ROOT, 'js/quarry.js'), 'utf8');
+    runInCtx(ctx, src.match(/async function quarryShift[\s\S]*?\n    }\n/)[0]);
+    const r = await runInCtx(ctx, `(async () => {
+      globalThis.state = { diaryEntries: [], speechBubble: '' };
+      globalThis.SITE = { quarry: { office: { x: 0, z: 0 }, crusher: { x: 10, z: 0 } } };
+      globalThis.GROUND_JOBS = { quarrying: { materials: [{ re: /dynamite/ }] } };
+      globalThis.QUARRY_MOUTH = { x: 50, z: 50 };
+      globalThis.hasItem = () => true;
+      globalThis.quarryState = () => ({ log: [] });
+      globalThis.quarryReach = () => 10;
+      globalThis.quarryWorkAt = async () => true;
+      globalThis.renderAllUI = () => {};
+      let used = 0, fx = 0;
+      globalThis.quarryConsumeExplosive = () => { used++; };
+      globalThis.quarryBlastFx = () => { fx++; };
+      globalThis.blastRock = async () => ({ ok: false, why: 'not far enough back' });
+      const res = await quarryShift();
+      return { res, used, fx, diary: state.diaryEntries.length };
+    })()`);
+    assert.deepEqual({ ...r }, { res: 'blast refused: not far enough back', used: 0, fx: 0, diary: 1 });
+  });
+});

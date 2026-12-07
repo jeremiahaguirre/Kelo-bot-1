@@ -34,8 +34,11 @@ const TRIP_NOT_VEHICLE_RE = /\b((?<!jet )fuel(?! injected)|gas can|cans? of gas|
 const TRAILER_SLOTS = [[27.0, 6.6], [33.5, 11.4], [40.0, 11.4]];
 const TRAILER_ROT_Y = Math.PI;
 
+// (the low-loader, js/lowloader.js, is a tractor unit with its own trailer: a machine he drives, not a trailer)
+const TRIP_LOWLOADER_RE = /heavy-haul tractor unit|\blow-?loader:/i;
 function trailerKindOf(name) {
       const n = String(name || '');
+      if (TRIP_LOWLOADER_RE.test(n)) return null;
       if (!/trailer|low-?boy|low-?bed|low ?loader|deck/i.test(n)) return null;
       return TRAILER_KINDS.find(t => t.re.test(n)) || null;
     }
@@ -43,6 +46,7 @@ function trailerKindOf(name) {
 // vehicleTypeFor (js/vehicles.js) asks this first: a type, null for "not a vehicle", undefined to carry on
 function tripVehicleType(name) {
       const n = String(name || '');
+      if (TRIP_LOWLOADER_RE.test(n)) return undefined;
       const trailer = trailerKindOf(n);
       if (trailer) return { ...TRIP_TYPE_TRAILER, re: trailer.re, trailer };
       if (/\btrailer\b/i.test(n)) return null; // some other trailer: nothing he can tow it for

@@ -145,10 +145,13 @@ function talkRunTrackedAction(label, fn, visitor, doneMsg) {
         if (chip && typeof talkSetStatus === 'function') talkSetStatus(chip, 'doing');
         try {
           const res = await fn();
+          // false/null, or a reason string ('rejected', 'needs-materials', 'busy', 'waiting', ...), means
+          // it did not happen
+          const failed = res === false || res === null || typeof res === 'string';
           if (chip && typeof talkSetStatus === 'function') {
-            talkSetStatus(chip, res === false ? 'blocked' : 'done', res === false ? 'Could not do that right now' : '');
+            talkSetStatus(chip, failed ? 'blocked' : 'done', failed ? (typeof res === 'string' ? `Could not do that right now (${res.replace(/-/g, ' ')})` : 'Could not do that right now') : '');
           }
-          if (res !== false && doneMsg && typeof sayToVisitor === 'function') sayToVisitor(doneMsg, visitor);
+          if (!failed && doneMsg && typeof sayToVisitor === 'function') sayToVisitor(doneMsg, visitor);
           return res;
         } catch (e) {
           if (chip && typeof talkSetStatus === 'function') talkSetStatus(chip, 'blocked', 'Stopped partway');
@@ -165,9 +168,23 @@ function talkRunTrackedAction(label, fn, visitor, doneMsg) {
       return true;
     }
 
+// Is this message asking Kelo to do something? Only then may a keyword start an activity: "I watched a
+// great film last night" or "your garden looks lovely" are things to answer, not orders. A request starts
+// with a verb ("check the mail", "please go dig", "Kelo, tend your shop") or asks him outright
+// ("could you...", "I want you to...", "let's...", "time to...").
+const CHAT_REQUEST_VERBS = new Set(['go', 'do', 'head', 'check', 'pick', 'put', 'tidy', 'clean', 'shelve', 'sell', 'tend', 'open', 'list', 'print',
+  'make', 'craft', 'use', 'water', 'harvest', 'dig', 'excavate', 'call', 'get', 'take', 'audition', 'try', 'code', 'upgrade', 'eat',
+  'grab', 'have', 'explore', 'wander', 'look', 'find', 'discover', 'fulfil', 'fulfill', 'work', 'farm', 'garden', 'hail', 'visit', 'catch', 'store', '3d']);
+function chatIsRequest(s) {
+      const t = String(s || '').trim().toLowerCase().replace(/^(hey|hi|ok(ay)?|so|now)[,!.]?\s+/, '').replace(/^kelo(-?1)?[,:!]?\s+/, '').replace(/^please\s+/, '');
+      const first = (t.match(/^[a-z0-9]+/) || [''])[0];
+      if (CHAT_REQUEST_VERBS.has(first)) return true;
+      return /\b(can|could|would|will) you\b|\bplease\b|\bi('d| would) like you to\b|\bi want you to\b|\blet'?s\b|\bwhy don'?t you\b|\byou should\b|\btime to\b|\bgo and\b/.test(t);
+    }
+
 function parseChatActionRequest(message) {
       const s = String(message || '').trim().toLowerCase();
-      if (!s || s.endsWith('?')) return null;
+      if (!s || s.endsWith('?') || !chatIsRequest(s)) return null;
       if (/\b(explore|wander|look around|find something new|discover)\b/.test(s) && typeof keloExploreToDiscover === 'function') {
         return {
           label: 'Exploring the valley',
@@ -175,7 +192,7 @@ function parseChatActionRequest(message) {
           run: () => keloExploreToDiscover()
         };
       }
-      if (/\b(check (your )?mail|post office|pick up.*mail|letters|parcels)\b/.test(s) && typeof pickUpMail === 'function') {
+      if (/\b(check (your |the )?mail|post office|pick up.*mail|letters|parcels)\b/.test(s) && typeof pickUpMail === 'function') {
         return {
           label: 'Checking the Post Office',
           reply: state.mailbox && state.mailbox.length ? `On my way to the Post Office — there's ${state.mailbox.length} waiting!` : 'I can go check the Post Office for you.',
@@ -246,7 +263,7 @@ function parseChatActionRequest(message) {
           run: () => (inLA && typeof laCallKuber === 'function' ? laCallKuber() : false)
         };
       }
-      if (/\b(act(ing)?|audition|movie|film|casting|studio lot)\b/.test(s)) {
+      if (/\b(audition|casting|studio lot|acting|act in|(be|star) in an? (movie|film))\b/.test(s)) {
         const unlocked = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
         const inLA = typeof laTripPhase === 'function' && laTripPhase() === 'la';
         return {

@@ -1,5 +1,5 @@
 // Kelo-bot-1 — js/laloader.js
-// Lazy-loads the 16 LA expansion scripts (or the single bundled kelo-la.<hash>.js in _site/ / www/)
+// Lazy-loads the 17 LA expansion scripts (or the single bundled kelo-la.<hash>.js in _site/ / www/)
 // on demand: either in the background on startup when the save already uses LA, or when the player
 // clicks Buy / Unlock for testing in #laStoreSection.
 
@@ -20,7 +20,8 @@ const ensureLaLoaded = (() => {
     './js/ladowntown.js',
     './js/lacrowd.js',
     './js/latraffic.js',
-    './js/laclip.js'
+    './js/laclip.js',
+    './js/lalook.js'
   ];
 
   const LA_BLURB = 'A train through the tunnel to a compact Los Angeles: Hollywood Boulevard, the studio lot, downtown, the pier and the beach. Kelo-1 shops with his own earnings and can land acting roles.';

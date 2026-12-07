@@ -75,7 +75,8 @@ export const LA_BUNDLE_FILES = [
   'js/ladowntown.js',
   'js/lacrowd.js',
   'js/latraffic.js',
-  'js/laclip.js'
+  'js/laclip.js',
+  'js/lalook.js'
 ];
 
 async function minifyAndJoinScripts({ files, srcRoot, outDir, name, sourcemap = true, seen = new Map() }) {

@@ -179,11 +179,11 @@ function goalStart(templateId, opts = {}) {
         g.agendaId = t && t.id;
       }
       const intro = {
-        visitor: `${g.sourceText ? `"${g.sourceText.replace(/"/g, '')}". ` : ''}A visitor got me thinking, and now I have a real goal: ${title.toLowerCase()}.`,
-        reading: `I keep thinking about what I read${g.sourceText ? ` (${g.sourceText.replace(/"/g, '').slice(0, 50)})` : ''}. So here's a goal for the next few days: ${title.toLowerCase()}.`,
-        interest: `I've decided on something bigger than one afternoon: ${title.toLowerCase()}, because ${g.why.replace(/\.$/, '')}.`,
-        self: `A new long goal, all my own: ${title.toLowerCase()}.`,
-        ai: `I set myself a goal: ${title.toLowerCase()}. ${g.why}`
+        visitor: `${g.sourceText ? `"${g.sourceText.replace(/"/g, '')}". ` : ''}A visitor got me thinking, and now I have a real goal: ${keloLowerTitle(title)}.`,
+        reading: `I keep thinking about what I read${g.sourceText ? ` (${g.sourceText.replace(/"/g, '').slice(0, 50)})` : ''}. So here's a goal for the next few days: ${keloLowerTitle(title)}.`,
+        interest: `I've decided on something bigger than one afternoon: ${keloLowerTitle(title)}, because ${g.why.replace(/\.$/, '')}.`,
+        self: `A new long goal, all my own: ${keloLowerTitle(title)}.`,
+        ai: `I set myself a goal: ${keloLowerTitle(title)}. ${g.why}`
       };
       goalDiary(g, `${intro[source] || intro.self} ${stages.length} stages: ${stages.map(s => s.name.toLowerCase()).join(', then ')}.`, '🎯 A new goal');
       goalTouch(g);
@@ -217,11 +217,11 @@ function goalDiary(g, text, mood) {
 
 // Varied lines for a step that went well (never the same opener twice in a row)
 const GOAL_STEP_LINES = [
-  (g, t, p) => `Another step towards ${g.title.toLowerCase()}: ${t}. ${p}`,
+  (g, t, p) => `Another step towards ${keloLowerTitle(g.title)}: ${t}. ${p}`,
   (g, t, p) => `Today I got through "${t}" for my goal. ${p}`,
   (g, t, p) => `${t[0].toUpperCase() + t.slice(1)}: done. ${g.title} is ${p.toLowerCase()}`,
-  (g, t, p) => `Little by little. I finished ${t} today, part of ${g.title.toLowerCase()}. ${p}`,
-  (g, t, p) => `It felt good to make real progress on ${g.title.toLowerCase()} (${t}). ${p}`,
+  (g, t, p) => `Little by little. I finished ${t} today, part of ${keloLowerTitle(g.title)}. ${p}`,
+  (g, t, p) => `It felt good to make real progress on ${keloLowerTitle(g.title)} (${t}). ${p}`,
   (g, t, p) => `One more piece of the bigger plan: ${t}. ${p}`
 ];
 let goalLineLast = -1;
@@ -236,12 +236,20 @@ function goalStepLine(g, label) {
     }
 
 function goalAdvance(g) {
+      // the step the goal is about could not be done: the goal is not reached
+      const lost = goalTasksFlat(g).find(t => t.essential && t.status === 'skipped');
+      if (lost) { goalAbandon(g, `I couldn't do the one thing it needs (${lost.lastWhy || 'it kept not working'})`); return false; }
       while (g.stages[g.stage] && !(g.stages[g.stage].tasks || []).some(t => t.status === 'todo')) {
         const st = g.stages[g.stage];
         g.stage++;
         if (g.stages[g.stage]) goalLog(g, `Finished the stage "${st.name}"`);
       }
-      if (!g.stages[g.stage]) { goalFinish(g); return false; }
+      if (!g.stages[g.stage]) {
+        // nothing in it was done (every step left out): that is not a goal reached
+        const real = goalTasksFlat(g).filter(t => !t.isFix);
+        if (real.length && real.every(t => t.status === 'skipped')) { goalAbandon(g, 'none of its steps could be done'); return false; }
+        goalFinish(g); return false;
+      }
       return true;
     }
 
@@ -254,7 +262,7 @@ function goalFinish(g) {
       const days = Math.max(1, goalDay() - (g.startDay || goalDay()) + 1);
       const mood = Math.round((state.happiness || 0) - (g.moodStart || 0));
       const skipped = goalTasksFlat(g).filter(t => t.status === 'skipped').length;
-      goalDiary(g, `I did it: ${g.title.toLowerCase()}. It took ${days} day${days === 1 ? '' : 's'}${skipped ? ` and I had to leave ${skipped} step${skipped === 1 ? '' : 's'} out` : ''}. ${mood > 3 ? 'I feel proud and a bit taller.' : mood < -3 ? 'I am tired, but it was worth it.' : 'It feels quietly good to finish something I set out to do.'}`, `🏁 Goal reached: ${g.title}`);
+      goalDiary(g, `I did it: ${keloLowerTitle(g.title)}. It took ${days} day${days === 1 ? '' : 's'}${skipped ? ` and I had to leave ${skipped} step${skipped === 1 ? '' : 's'} out` : ''}. ${mood > 3 ? 'I feel proud and a bit taller.' : mood < -3 ? 'I am tired, but it was worth it.' : 'It feels quietly good to finish something I set out to do.'}`, `🏁 Goal reached: ${g.title}`);
       state.happiness = Math.min(100, (state.happiness || 0) + 8);
       if (typeof outcomeRecord === 'function') outcomeRecord({ key: 'goal:' + g.template, at: g.createdAt, mood: g.moodStart, owned: 0, supplies: 0, probes: [] }, true);
       if (g.agendaId && typeof agendaDone === 'function') agendaDone(g.agendaId, `Crossed off my long goal "${g.title}".`);
@@ -267,7 +275,7 @@ function goalAbandon(g, why) {
       if (!g || g.status === 'done' || g.status === 'abandoned') return;
       g.status = 'abandoned';
       g.droppedWhy = String(why || 'I changed my mind').slice(0, 200);
-      goalDiary(g, `I'm letting go of ${g.title.toLowerCase()} for now: ${g.droppedWhy.replace(/\.$/, '')}. Maybe another time.`, `🍂 Set aside: ${g.title}`);
+      goalDiary(g, `I'm letting go of ${keloLowerTitle(g.title)} for now: ${g.droppedWhy.replace(/\.$/, '')}. Maybe another time.`, `🍂 Set aside: ${g.title}`);
       if (typeof outcomeRecord === 'function') outcomeRecord({ key: 'goal:' + g.template, at: g.createdAt, mood: g.moodStart, owned: 0, supplies: 0, probes: [] }, 'abandoned');
       if (g.agendaId && typeof agendaAbandon === 'function') agendaAbandon(g.agendaId, g.droppedWhy);
       goalArchive(g, Math.round((state.happiness || 0) - (g.moodStart || 0)));
@@ -417,7 +425,9 @@ function goalAfterStep(g, task, label, r) {
       if (task.tries >= GOAL_STEP_TRIES) {
         const why = (typeof OUTCOME_REASONS !== 'undefined' && OUTCOME_REASONS[r] && OUTCOME_REASONS[r].why) || `it kept not working (${String(r).replace(/-/g, ' ')})`;
         task.status = 'skipped';
-        goalDiary(g, `I tried ${label} ${task.tries} times for ${g.title.toLowerCase()}, but ${why}. I'm leaving that step out and carrying on with the rest instead of trying the same thing again.`, `↪️ ${g.title}: a different way`);
+        task.lastWhy = String(why).slice(0, 120);
+        if (task.essential) { goalLog(g, `I tried ${label} ${task.tries} times, but ${why}`); goalAdvance(g); return; }
+        goalDiary(g, `I tried ${label} ${task.tries} times for ${keloLowerTitle(g.title)}, but ${why}. I'm leaving that step out and carrying on with the rest instead of trying the same thing again.`, `↪️ ${g.title}: a different way`);
         if (!goalAdvance(g)) return;
         goalTouch(g);
         return;

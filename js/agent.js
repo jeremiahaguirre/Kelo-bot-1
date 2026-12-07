@@ -1695,6 +1695,10 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 let brainSavesBlocked = false;
 // For an import or restore: what the keys hold now, and putting it back if writing the new data fails
 // part way (the browser's storage full). keloRestoreKeys says whether every key was put back.
+// A title in the middle of a sentence: lower case, but a short all-capitals word (LA, CNC) stays as it is
+function keloLowerTitle(s) {
+      return String(s || '').split(/(\s+)/).map(w => /^[A-Z0-9]{2,}[.,:;!?]?$/.test(w) ? w : w.toLowerCase()).join('');
+    }
 function keloSnapshotKeys(storage, keys) {
       return keys.map(k => { let v = null; try { v = storage.getItem(k); } catch (e) {} return [k, v]; });
     }

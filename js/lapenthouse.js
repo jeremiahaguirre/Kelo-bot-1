@@ -10,7 +10,8 @@
 
 const PENTHOUSE_PLACE = 'penthouse';
 const PENTHOUSE_ACTIVITY = 'penthouse:buy';
-const PENTHOUSE_TRIP_MS = 30 * 60000;   // how long the goal step waits for the trip and the purchase
+const PENTHOUSE_TRIP_MS = 30 * 60000;   // the longest the goal step waits for the trip and the purchase
+const PENTHOUSE_SAVED_BOOST = 1.5;        // how much more he wants it once the money is saved (his savings goal)
 
 function penthouseLongTerm() {
       const api = globalThis.keloLongTermApi;
@@ -31,31 +32,46 @@ function penthouseChoosable() {
       return (Number(state.fullness) || 0) > 35 && (Number(state.health) || 0) > 35;
     }
 
-// In LA: to the tower, up to the top, and pay. True only when it is his.
+// What came of the last purchase attempt in LA (set by the LA activity, read by the goal step): 'bought',
+// 'no-tower' (no penthouse in LA yet), 'not-reached' (he could not get there), 'no-money' (at the tower he
+// could not pay, e.g. he spent some of it in LA first), or null while nothing is known yet
+let penthouseOutcome = null;
+
+// In LA: to the tower and pay there. True only when it is his. Every line he says matches what happened:
+// with the tower's lift sequence (penthouseViewing, the integration build) he rides up and looks round
+// first; without it he only gets as far as the tower.
 async function penthouseBuyInLa(W) {
       const L = penthouseLongTerm();
-      if (!L || L.lt.laLoftUnlocked || !penthouseLaOn()) return false;
+      if (!L || L.lt.laLoftUnlocked || !penthouseLaOn()) { penthouseOutcome = L && L.lt.laLoftUnlocked ? 'bought' : 'not-reached'; return false; }
       const price = penthousePrice(), name = L.lt.savingsGoal.title;
       if (!W || !W.places || !W.places[PENTHOUSE_PLACE] || typeof laGoTo !== 'function') {
         state.speechBubble = `I came to see the ${name}, but I can't find its tower in LA yet.`;
+        penthouseOutcome = 'no-tower';
         return false;
       }
       state.moodEmoji = '🏙️';
       state.moodTitle = `Going to the ${name}`;
       const there = await laGoTo(PENTHOUSE_PLACE, W);
-      if (!there) { state.speechBubble = `I couldn't get to the ${name} today.`; return false; }
+      if (!there) { state.speechBubble = `I couldn't get to the ${name}'s tower today.`; penthouseOutcome = 'not-reached'; return false; }
+      // up to it and round it before paying, when the tower's lift sequence is there
+      const viewed = typeof penthouseViewing === 'function' ? await penthouseViewing(W) : false;
+      const where = viewed ? `I rode the lift up and looked round the ${name}` : `I got to the ${name}'s tower`;
       if (typeof walletSpend !== 'function' || !walletSpend(price, name, 'la')) {
-        state.speechBubble = `I looked round the ${name}, but I don't have the $${price} for it after all.`;
+        state.speechBubble = `${where}, but I don't have the $${price} for it any more.`;
+        penthouseOutcome = 'no-money';
         return false;
       }
       L.lt.laLoftUnlocked = true;
       L.lt.penthouseBoughtAt = Date.now();
       L.api.saveLongTerm(L.lt, window.localStorage);
+      penthouseOutcome = 'bought';
       state.moodTitle = `Bought the ${name}`;
       state.speechBubble = `It's mine. I saved for this ${name}, and I just paid $${price} for it.`;
       if (Array.isArray(state.diaryEntries)) {
         state.diaryEntries.unshift({ time: 'A Dream Come True', location: `the ${name}`, mood: `🏙️ Bought the ${name}`, vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-          text: `Dear Diary, I took the train to LA, rode the lift to the top of the tower and bought the ${name} for $${price}, money I saved myself. I stood at the window for a long time.` });
+          text: viewed
+            ? `Dear Diary, I took the train to LA, rode the lift to the top of the tower, looked round the ${name} and bought it for $${price}, money I saved myself. I stood at the window for a long time.`
+            : `Dear Diary, I took the train to LA, went to the ${name}'s tower and bought it for $${price}, money I saved myself.` });
       }
       if (typeof showToast === 'function') showToast(`🏙️ Kelo-1 bought the ${name}`);
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
@@ -67,45 +83,60 @@ function penthouseRegisterActivity() {
       LA_ACTIVITIES.push({ key: PENTHOUSE_ACTIVITY, place: PENTHOUSE_PLACE, weight: () => 0, run: W => penthouseBuyInLa(W) });
     }
 
-// The goal step: to LA for it (the train and its ticket, js/latrip.js), the purchase there, and wait for it
+// The goal step: to LA for it (the train and its ticket, js/latrip.js), the purchase there, and it ends as
+// soon as the outcome is known. A trip that will not start right now (he is riding, indoors, busy) is not a
+// failure: false, so the goal waits a little and tries again. He says he is going only once he is on his way.
 async function penthouseTrip(why) {
       if (penthouseOwned()) return true;
       if (!penthouseLaOn()) return 'la-locked';
       if (!penthouseAffordable()) return 'no-money';
-      if (typeof ensureLaLoaded === 'function') { try { await ensureLaLoaded(); } catch (e) { return 'no-la'; } }
+      if (typeof ensureLaLoaded === 'function') { try { await ensureLaLoaded(); } catch (e) { return false; } }
       penthouseRegisterActivity();
+      penthouseOutcome = null;
+      const L = penthouseLongTerm(), name = L ? L.lt.savingsGoal.title : 'LA penthouse';
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const inLa = () => typeof laTrip !== 'undefined' && laTrip.phase !== 'home';
       if (typeof window !== 'undefined') window._laWantActivity = PENTHOUSE_ACTIVITY;
-      const L = penthouseLongTerm(), name = L ? L.lt.savingsGoal.title : 'penthouse';
-      state.speechBubble = `I've saved enough for the ${name}. I'm going to LA to buy it.`;
-      if (!(typeof laTrip !== 'undefined' && laTrip.phase === 'la')) {
-        if (typeof laTripStart !== 'function') return 'no-la';
-        const started = await laTripStart(why || `Buying the ${name}`);
-        if (started === false) { if (typeof window !== 'undefined' && window._laWantActivity === PENTHOUSE_ACTIVITY) window._laWantActivity = null; return 'no-trip'; }
+      if (!inLa()) {
+        if (typeof laTripStart !== 'function') return false;
+        let settled = null;
+        const trip = laTripStart(why || `Buying the ${name}`);
+        Promise.resolve(trip).then(r => { settled = r === false ? 'refused' : 'ok'; }, () => { settled = 'refused'; });
+        const t0 = Date.now();
+        while (!inLa() && settled === null && Date.now() - t0 < 15000) await wait(250);
+        if (settled === 'refused' || (!inLa() && settled === null)) {
+          if (typeof window !== 'undefined' && window._laWantActivity === PENTHOUSE_ACTIVITY) window._laWantActivity = null;
+          return false;
+        }
       }
+      if (!penthouseOutcome) state.speechBubble = `I've saved enough for the ${name}. I'm on my way to LA to buy it.`;
       const t0 = Date.now();
-      while (!penthouseOwned() && Date.now() - t0 < PENTHOUSE_TRIP_MS) {
-        // the trip is over (he came home) without buying it
-        if (typeof laTrip !== 'undefined' && laTrip.phase === 'home' && Date.now() - t0 > 5000) break;
-        await new Promise(r => setTimeout(r, 2000));
+      while (!penthouseOutcome && !penthouseOwned() && Date.now() - t0 < PENTHOUSE_TRIP_MS) {
+        if (!inLa() && Date.now() - t0 > 3000) break;   // the trip ended without getting to it
+        await wait(1000);
       }
-      return penthouseOwned() ? true : 'not-bought';
+      if (penthouseOwned()) return true;
+      if (typeof window !== 'undefined' && window._laWantActivity === PENTHOUSE_ACTIVITY) window._laWantActivity = null;
+      return penthouseOutcome && penthouseOutcome !== 'bought' ? penthouseOutcome : 'not-bought';
     }
 
 if (typeof registerGoalAction === 'function') {
   registerGoalAction('penthouse', {
-    key: () => 'la',
-    label: () => 'go to LA and buy the penthouse',
+    key: () => 'penthouse',
+    label: () => 'going to LA to buy the penthouse',
     done: () => penthouseOwned(),
     run: (t, g) => penthouseTrip(g && g.title)
   });
 }
 if (typeof registerGoalTemplate === 'function') {
   registerGoalTemplate('la-penthouse', {
+    // (once he has saved enough it is what he most wants: his own savings goal)
     emoji: '🏙️', base: 0.55, repeatAfterDays: 3,
     keywords: /\b(penthouse|skyscraper|los angeles|\bla\b|city view|downtown)\b/i,
     title: () => { const L = penthouseLongTerm(); return `Buy my ${L ? L.lt.savingsGoal.title : 'LA penthouse'}`; },
     why: () => 'I saved for it myself, and I want a home high above the city',
-    params: () => (penthouseChoosable() ? {} : null),
-    stages: () => [{ name: 'To LA and up the tower', tasks: [{ do: 'penthouse' }] }]
+    params: () => (penthouseChoosable() ? { boost: PENTHOUSE_SAVED_BOOST } : null),
+    // (the purchase is the goal: if it cannot be done, the goal is not reached, js/goals.js essential)
+    stages: () => [{ name: 'To LA and buy it', tasks: [{ do: 'penthouse', essential: true }] }]
   });
 }

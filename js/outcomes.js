@@ -113,7 +113,8 @@ function outcomeLabel(key) {
         plant: 'running the plant', shop: 'my shop', print: '3D printing', workshop: 'the Workshop', shopmaker: 'making something I read about',
         gadget: 'a gadget', paint: 'painting', codewish: 'a wish for my world', landscape: 'shaping the valley', stargaze: 'stargazing',
         boat: 'boating', wade: 'wading in the lake', ice: 'the frozen lake', repair: 'repairing the balloon', balloon: 'a balloon flight',
-        fire: 'a campfire', hobby: 'a hobby', mail: 'the mail', browse: 'reading at NetNode', dispose: 'clearing out junk'
+        fire: 'a campfire', hobby: 'a hobby', mail: 'the mail', browse: 'reading at NetNode', dispose: 'clearing out junk',
+        la: 'a trip to LA', penthouse: 'buying the LA penthouse'
       };
       if (labels[key]) return labels[key];
       return String(key || 'something').replace(/^(goal|agenda):/, '').replace(/[-_]/g, ' ');

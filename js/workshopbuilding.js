@@ -591,15 +591,17 @@ function buildWorkshop3D() {
       if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(ridge);
       // Roof exhaust turbine vents (hidden cleanly with cutawayRoofMeshes)
       const roofSpinners = [];
+      const ventGroups = [];
       [-4.2, 4.2].forEach(vx => {
         const vGroup = mmGroup(wsGroup, vx, WS_EAVE + 0.82, -2.2);
+        ventGroups.push(vGroup);
         mmBox(vGroup, 0.72, 0.35, 0.72, ductMat, 0, 0, 0);
         const turb = mmCyl(vGroup, 0.32, 0.38, ductMat, 0, 0.52, 0);
         mmCyl(vGroup, 0.42, 0.1, strapMat, 0, 0.74, 0);
         roofSpinners.push(turb);
         if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(vGroup);
       });
-      exhaustPuffs.onBeforeRender = () => {
+      wsFrameHook(exhaustPuffs, () => {
         const busy = (typeof state !== 'undefined' && state.isBuilding) || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning));
         const now = performance.now() * 0.001;
         const spin = busy ? 7.5 : 1.4;
@@ -612,7 +614,7 @@ function buildWorkshop3D() {
           p.scale.setScalar(0.8 + u * 1.4);
           p.material.opacity = (1 - u) * 0.32;
         });
-      };
+      });
       if (typeof dressBuilding === 'function') dressBuilding(wsGroup, [[roofMat, 'metalroof', 1.2], [plinth, 'stone', 2]]);
 
       // Structure inside: steel columns along the walls and roof trusses
@@ -634,7 +636,7 @@ function buildWorkshop3D() {
       mmCyl(hook10, 0.01, 3.5, steel, 0, -1.7, 0);
       mmBox(hook10, 0.22, 0.28, 0.14, yellow, 0, -3.45, 0);
       mmLabel(crane, '10 T', 0.5, 0.2, 1.6, 0.25, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
-      crane.onBeforeRender = () => {
+      wsFrameHook(crane, () => {
         const busy = (typeof state !== 'undefined' && state.isBuilding) || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning));
         const t = performance.now();
         craneBeaconMat.emissiveIntensity = busy ? (1.0 + 0.9 * Math.sin(t * 0.009)) : 0.05;
@@ -643,7 +645,7 @@ function buildWorkshop3D() {
           trolley10.position.x = Math.sin(t * 0.0011) * 0.95;
           hook10.position.y = -0.35 + Math.sin(t * 0.0016) * 0.45;
         }
-      };
+      });
       wsGroup.userData.crane = crane;
       // Rolling red tool cart & metal scrap/swarf bin on Floor 1
       const cart = mmGroup(wsGroup, -1.8, WS_F1, 2.2);
@@ -826,7 +828,7 @@ function buildWorkshop3D() {
       buildWorkshopWing3D({ cladding, cladDark, plinth, floorMat, doorMat, trim, glassMat, roofMat, lensMat });
 
       wsMergeStatic(wsGroup, new Set([...wsFrontFade, ...wsDeckMeshes, ...wsDeck3Meshes, ...(typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : [])]),
-        [wsLift, crane, ...Object.values(doors), ...Object.values(WORKSHOP_STATIONS).map(st => st.group).filter(Boolean), wsGroup.userData.ram]);
+        [wsLift, crane, ...ventGroups, exhaustPuffs, ...Object.values(doors), ...Object.values(WORKSHOP_STATIONS).map(st => st.group).filter(Boolean), wsGroup.userData.ram]);
       wsFloor1 = mmGroup(wsGroup, 0, WS_F1, 0);
       wsFloor2 = mmGroup(wsGroup, 0, WS_F2, 0);
       wsFloor3 = mmGroup(wsGroup, 0, WS_F3, 0);
@@ -854,6 +856,25 @@ function buildWorkshop3D() {
 
 // Fewer draw calls: the building's many fixed little parts (trim, mullions, railings, columns...) are
 // baked into one mesh per material. Anything that moves or fades is left alone.
+// Animated parts of the buildings (cranes, beacons, roof turbines, exhaust puffs), run from the one frame
+// loop (keloEveryFrame): onBeforeRender is never called on a THREE.Group. A hook runs only while its object
+// is in the scene and shown, and is dropped once its object has been removed.
+const wsFrameHooks = [];
+let wsFrameHooked = false;
+function wsFrameHook(obj, fn) {
+      wsFrameHooks.push({ obj, fn });
+      if (!wsFrameHooked && typeof keloEveryFrame === 'function') { wsFrameHooked = true; keloEveryFrame(wsFrameTick); }
+    }
+function wsFrameTick() {
+      for (let i = wsFrameHooks.length - 1; i >= 0; i--) {
+        const h = wsFrameHooks[i];
+        let o = h.obj, shown = true;
+        while (o && o.parent) { if (!o.visible) { shown = false; break; } o = o.parent; }
+        if (!o || !o.isScene) { if (!h.obj.parent) wsFrameHooks.splice(i, 1); continue; }
+        if (shown) h.fn();
+      }
+    }
+
 function wsMergeStatic(root, keep, keepTrees) {
       root.updateMatrixWorld(true);
       const skip = new Set();
@@ -1150,7 +1171,7 @@ function buildWorkshopHangar3D() {
       mmCyl(hook, 0.012, 3.0, 'steel', 0, -1.5, 0);
       mmBox(hook, 0.3, 0.3, 0.15, yellow, 0, -3.1, 0);
       mmLabel(crane, '20 T', 0.6, 0.3, 0.62, 0.3, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
-      crane.onBeforeRender = () => {
+      wsFrameHook(crane, () => {
         const busy = (typeof state !== 'undefined' && state.isBuilding)
           || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning))
           || (typeof makerJob !== 'undefined' && Boolean(makerJob));
@@ -1161,7 +1182,7 @@ function buildWorkshopHangar3D() {
           trolley.position.z = Math.sin(t * 0.00095) * (H.d * 0.22);
           hook.position.y = -0.1 - (0.5 + 0.5 * Math.sin(t * 0.0014)) * 1.1;
         }
-      };
+      });
       g.userData.crane = crane;
       g.userData.hook = hook;
       // Lights under the trusses, facing down

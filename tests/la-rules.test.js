@@ -192,4 +192,23 @@ describe('LA Kubers: routes and driving', () => {
     assert.ok(r.far.stoppedAt !== null && Math.abs(r.far.stoppedAt) < 0.05, 'far enough: stops at the line');
     assert.ok(r.far.maxB <= 6.4 + 1e-6, `${(r.far.maxB / 1.6).toFixed(2)} m/s²`);
   });
+  it('someone stepping out too close to stop for: it brakes as hard as it can (6 m/s²), not harder', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: -250, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
+      const route = laKuberLane(W, laKuberRoute(W, P, E), true, true);
+      const d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, pos: { x: 0, z: 0 }, light: { on: false } };
+      W.signalNsGo = false;
+      while (d.v < 20.7) laKuberDrive(W, d, 1 / 60);
+      const o = laPathAt(route.path, d.s + LA_KUBER.len / 2 + 6, {});
+      W.crowd.people.push({ root: { position: { x: o.x, z: o.z }, visible: true } });
+      let maxB = 0, why = '', minV = d.v;
+      for (let k = 0; k < 60; k++) { const v0 = d.v; laKuberDrive(W, d, 1 / 60); maxB = Math.max(maxB, (v0 - d.v) * 60); minV = Math.min(minV, d.v); why = why || d.why; }
+      W.crowd.people.length = 0;
+      return { maxB, minV, why };
+    })()`);
+    assert.equal(r.why, 'person');
+    assert.ok(r.minV < 20.8 - 9.6 * 0.4, 'braking hard until it is past');
+    assert.ok(r.maxB <= 9.6 + 1e-6, `${(r.maxB / 1.6).toFixed(2)} m/s²`);
+  });
 });

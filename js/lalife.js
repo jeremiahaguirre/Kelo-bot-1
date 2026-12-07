@@ -424,15 +424,16 @@ function laKuberLane(W, poly, kerbStart, kerbEnd) {
 // stop for, the car ahead, a car in the crossing or someone on it), then speed, place, steering, wheels and lamps.
 // Each of those is a speed to be down to (vEnd) a distance ahead: it drives no faster than it can brake for
 // them at its usual rate, and when one needs braking it brakes at the steady rate that stops it there.
-function laKuberLimit(d, v, dist, vEnd) {
-      const K = LA_KUBER;
+function laKuberLimit(d, v, dist, vEnd, why) {
+      const K = LA_KUBER, a0 = d.aReq, c0 = d.vCap;
       // (already at it, still moving: as hard as it can)
-      if (dist <= 0.02 && v > vEnd + 0.5) { d.aReq = K.brakeHard; d.vCap = Math.min(d.vCap, vEnd); }
+      if (dist <= 0.02 && v > vEnd + 0.5) { d.aReq = Math.max(d.aReq, K.brakeHard * 2); d.vCap = Math.min(d.vCap, vEnd); }
       else {
         if (v > vEnd) d.aReq = Math.max(d.aReq, (v * v - vEnd * vEnd) / (2 * Math.max(dist, 0.001)));
         d.vCap = Math.min(d.vCap, Math.sqrt(vEnd * vEnd + 2 * K.brake * Math.max(dist, 0)));
       }
       if (vEnd === 0) d.stopS = Math.min(d.stopS, d.s + Math.max(0, dist));
+      if (d.aReq > a0 || d.vCap < c0) d.why = why;   // what it is slowing for (a fixed word, for the log)
     }
 function laKuberDrive(W, d, dt) {
       if (d.done) return;
@@ -441,14 +442,14 @@ function laKuberDrive(W, d, dt) {
       const K = LA_KUBER, path = d.route.path, s = d.s, v = d.v, T = W.traffic;
       const p = laPathAt(path, s, laKuberTmpA), q = laPathAt(path, Math.min(path.len, s + 1), laKuberTmpB);
       const hx = q.x - p.x, hz = q.z - p.z, hl = Math.hypot(hx, hz) || 1, ax = hx / hl, az = hz / hl;
-      d.aReq = 0; d.vCap = K.vMax; d.stopS = path.len;
+      d.aReq = 0; d.vCap = K.vMax; d.stopS = path.len; d.why = '';
       const zones = d.route.zones, cross = d.route.cross;
       for (let i = 0; i < zones.length; i++) {
         const z = zones[i];
         if (s > z.s1) continue;
-        if (s >= z.s0) d.vCap = Math.min(d.vCap, K.vTurn); else laKuberLimit(d, v, z.s0 - s, K.vTurn);
+        if (s >= z.s0) { if (K.vTurn < d.vCap) { d.vCap = K.vTurn; d.why = 'corner'; } } else laKuberLimit(d, v, z.s0 - s, K.vTurn, 'corner');
       }
-      laKuberLimit(d, v, path.len - s, 0);
+      laKuberLimit(d, v, path.len - s, 0, 'stop');
       // the next crossing
       const front = s + K.len / 2;
       d.light.on = false;
@@ -469,19 +470,19 @@ function laKuberDrive(W, d, dt) {
           const r = pp.root.position;
           if (Math.abs(r.x - c.c.x) < zebra && Math.abs(r.z - c.c.z) < zebra && Math.abs((r.x - p.x) * az - (r.z - p.z) * ax) < 2.6) { hold = true; break; }
         }
-        if (hold && line > -0.5) laKuberLimit(d, v, line, 0);
+        if (hold && line > -0.5) laKuberLimit(d, v, line, 0, red ? 'red light' : 'crossing');
         const Lt = d.light; Lt.on = true; Lt.s = c.s; Lt.red = red; Lt.hold = hold; Lt.line = line;
         break;
       }
       // the car ahead in its lane, and anyone in the road just ahead
       if (T) for (const o of T.cars) {
         const dx = o.m.position.x - p.x, dz = o.m.position.z - p.z, along = dx * ax + dz * az;
-        if (along > 0 && along < 45 && Math.abs(dx * az - dz * ax) < 2.2) laKuberLimit(d, v, along - K.len / 2 - o.len / 2 - 2.5, 0);
+        if (along > 0 && along < 45 && Math.abs(dx * az - dz * ax) < 2.2) laKuberLimit(d, v, along - K.len / 2 - o.len / 2 - 2.5, 0, 'car ahead');
       }
       if (W.crowd && W.crowd.people) for (const pp of W.crowd.people) {
         if (pp.fixed || !pp.root.visible) continue;
         const dx = pp.root.position.x - p.x, dz = pp.root.position.z - p.z, along = dx * ax + dz * az;
-        if (along > 0 && along < K.len / 2 + 9 && Math.abs(dx * az - dz * ax) < 2.0) laKuberLimit(d, v, along - K.len / 2 - 1.5, 0);
+        if (along > 0 && along < K.len / 2 + 9 && Math.abs(dx * az - dz * ax) < 2.0) laKuberLimit(d, v, along - K.len / 2 - 1.5, 0, 'person');
       }
       let nv;
       if (d.aReq >= K.brake * 0.95) nv = Math.max(0, v - Math.min(d.aReq, K.brakeHard) * dt);
@@ -492,7 +493,9 @@ function laKuberDrive(W, d, dt) {
       }
       else nv = Math.max(d.vCap, v - K.brake * dt);
       let ns = s + (v + nv) / 2 * dt;
-      if (ns > d.stopS) { ns = Math.max(s, d.stopS); nv = 0; }
+      // (a stop it is braking for in the usual way ends exactly there; something too close to stop for, it
+      // brakes as hard as it can and stops where it does)
+      if (ns > d.stopS && d.aReq <= K.brakeHard) { ns = Math.max(s, d.stopS); nv = 0; }
       if (nv < 0.02) nv = 0;
       d.braking = nv < v - 0.05 * dt || (nv === 0 && d.vCap < 0.05);
       d.acc = (nv - v) / Math.max(dt, 1e-3);

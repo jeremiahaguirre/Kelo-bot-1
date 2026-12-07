@@ -883,13 +883,18 @@ function vehicleDestination(v, type, target) {
 
 // Waits until he is there, as long as he is still getting somewhere: a long drive in a slow, heavy machine
 // (or a manoeuvre, which can take it away from the goal for a while) is not cut off at a fixed time. It ends
-// when he arrives (true), or when he has made no progress for stallMs, or after maxMs (false).
+// when he arrives (true), or when he has made no progress for stallMs, or after maxMs (false). The times are
+// game time (the simulation's fixed steps, js/scene.js keloSimAdvance), so a very slow frame rate, where each
+// second moves him less, does not give up early; with no simulation (the tests) it is the clock.
+function driveGameMs() {
+      return typeof keloSim === 'object' && keloSim && Number.isFinite(keloSim.step) ? keloSim.step * KELO_SIM_H * 1000 : Date.now();
+    }
 function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
       return new Promise(resolve => {
-        const t0 = Date.now();
+        const t0 = driveGameMs();
         let best = Infinity, lastAt = t0, last = { x: state.botPos.x, z: state.botPos.z };
         const check = () => {
-          const tp = state.targetPos, p = state.botPos, now = Date.now();
+          const tp = state.targetPos, p = state.botPos, now = driveGameMs();
           const d = Math.hypot(tp.x - p.x, tp.z - p.z);
           const near = Math.max(0.6, typeof arrivalRadius === 'function' ? arrivalRadius(tp) + 0.15 : 0);
           const manoeuvring = state.riding && typeof manState !== 'undefined' && !!manState.traj;

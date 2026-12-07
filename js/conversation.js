@@ -139,15 +139,17 @@ function sayToVisitor(text, visitor) {
       renderAllUI();
     }
 
+// The strings an action returns when it did happen (js/mining.js digAt); any other string is a reason it did not
+const CHAT_ACTION_DONE = new Set(['found', 'dug']);
 function talkRunTrackedAction(label, fn, visitor, doneMsg) {
       const chip = typeof talkAddAction === 'function' ? talkAddAction(label, 'queued') : null;
       const run = async () => {
         if (chip && typeof talkSetStatus === 'function') talkSetStatus(chip, 'doing');
         try {
           const res = await fn();
-          // false/null, or a reason string ('rejected', 'needs-materials', 'busy', 'waiting', ...), means
-          // it did not happen
-          const failed = res === false || res === null || typeof res === 'string';
+          // false/null, or a reason string ('rejected', 'needs-materials', 'busy', 'waiting', 'town', ...),
+          // means it did not happen; digAt's 'found' and 'dug' are its successes
+          const failed = res === false || res === null || (typeof res === 'string' && !CHAT_ACTION_DONE.has(res));
           if (chip && typeof talkSetStatus === 'function') {
             talkSetStatus(chip, failed ? 'blocked' : 'done', failed ? (typeof res === 'string' ? `Could not do that right now (${res.replace(/-/g, ' ')})` : 'Could not do that right now') : '');
           }
@@ -168,23 +170,33 @@ function talkRunTrackedAction(label, fn, visitor, doneMsg) {
       return true;
     }
 
-// Is this message asking Kelo to do something? Only then may a keyword start an activity: "I watched a
-// great film last night" or "your garden looks lovely" are things to answer, not orders. A request starts
-// with a verb ("check the mail", "please go dig", "Kelo, tend your shop") or asks him outright
-// ("could you...", "I want you to...", "let's...", "time to...").
-const CHAT_REQUEST_VERBS = new Set(['go', 'do', 'head', 'check', 'pick', 'put', 'tidy', 'clean', 'shelve', 'sell', 'tend', 'open', 'list', 'print',
+// Is this message asking Kelo to do something, and if so, what is the ask? Only the ask itself may start an
+// activity: "I watched a great film last night", "your garden looks lovely", "have fun at the pier" or "the
+// post office is closed today, please stay home" are things to answer, not orders. A message that says no
+// ("don't go", "let's not", "never dig there", "will you ever...") is never acted on.
+// The ask is the whole message when it starts with a verb ("check the mail", "please go dig", "Kelo, tend
+// your shop"), or the words after an asking phrase ("could you ...", "I need you to ...", "mind ...",
+// "let's ...", "time for ...", "... please <ask>"). Returns that ask, or null.
+const CHAT_REQUEST_VERBS = new Set(['go', 'head', 'check', 'pick', 'put', 'tidy', 'clean', 'shelve', 'sell', 'tend', 'open', 'list', 'print',
   'make', 'craft', 'use', 'water', 'harvest', 'dig', 'excavate', 'call', 'get', 'take', 'audition', 'try', 'code', 'upgrade', 'eat',
-  'grab', 'have', 'explore', 'wander', 'look', 'find', 'discover', 'fulfil', 'fulfill', 'work', 'farm', 'garden', 'hail', 'visit', 'catch', 'store', '3d']);
-function chatIsRequest(s) {
-      const t = String(s || '').trim().toLowerCase().replace(/^(hey|hi|ok(ay)?|so|now)[,!.]?\s+/, '').replace(/^kelo(-?1)?[,:!]?\s+/, '').replace(/^please\s+/, '');
+  'grab', 'explore', 'wander', 'look', 'find', 'discover', 'fulfil', 'fulfill', 'work', 'hail', 'visit', 'catch', '3d']);
+const CHAT_NEGATION = /\b(not|never|ever|no|don'?t|doesn'?t|won'?t|wouldn'?t|shouldn'?t|can'?t|cannot|stop|quit|avoid|nope)\b/;
+const CHAT_ASK_PHRASE = /\b(?:(?:can|could|would|will) you(?: please)?|i(?:'d| would) like you to|i (?:want|need) you to|would you mind|do you mind|mind|let'?s|why don'?t you|you should|time to|time for|go and|please)\s+(.+)$/;
+function chatRequestCommand(message) {
+      const t = String(message || '').trim().toLowerCase()
+        .replace(/^(hey|hi|ok(ay)?|so|now)[,!.]?\s+/, '').replace(/^kelo(-?1)?[,:!]?\s+/, '').replace(/^please[,]?\s+/, '');
+      if (!t || CHAT_NEGATION.test(t)) return null;
       const first = (t.match(/^[a-z0-9]+/) || [''])[0];
-      if (CHAT_REQUEST_VERBS.has(first)) return true;
-      return /\b(can|could|would|will) you\b|\bplease\b|\bi('d| would) like you to\b|\bi want you to\b|\blet'?s\b|\bwhy don'?t you\b|\byou should\b|\btime to\b|\bgo and\b/.test(t);
+      if (CHAT_REQUEST_VERBS.has(first)) return t;
+      const m = t.match(CHAT_ASK_PHRASE);
+      return m ? m[1] : null;
     }
 
 function parseChatActionRequest(message) {
-      const s = String(message || '').trim().toLowerCase();
-      if (!s || s.endsWith('?') || !chatIsRequest(s)) return null;
+      const raw = String(message || '').trim();
+      if (!raw || raw.endsWith('?')) return null;
+      const s = chatRequestCommand(raw);
+      if (!s) return null;
       if (/\b(explore|wander|look around|find something new|discover)\b/.test(s) && typeof keloExploreToDiscover === 'function') {
         return {
           label: 'Exploring the valley',
@@ -192,7 +204,7 @@ function parseChatActionRequest(message) {
           run: () => keloExploreToDiscover()
         };
       }
-      if (/\b(check (your |the )?mail|post office|pick up.*mail|letters|parcels)\b/.test(s) && typeof pickUpMail === 'function') {
+      if (/\b(check(ing)? (your |the )?mail|post office|pick up.*mail|letters|parcels)\b/.test(s) && typeof pickUpMail === 'function') {
         return {
           label: 'Checking the Post Office',
           reply: state.mailbox && state.mailbox.length ? `On my way to the Post Office — there's ${state.mailbox.length} waiting!` : 'I can go check the Post Office for you.',

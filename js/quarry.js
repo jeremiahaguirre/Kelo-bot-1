@@ -526,6 +526,7 @@ async function quarryRunPlan(t) {
           if (r === 'no explosives') { agendaWait(t.id, { type: 'supply', label: 'a box of blasting explosives (dynamite)', items: [GROUND_JOBS.quarrying.materials[0].re.source] }); return 'waiting'; }
           if (r === 'stuck') { agendaWait(t.id, { type: 'owner', label: 'a clear path to the quarry' }); return 'waiting'; }
           if (r === 'broken') { agendaWait(t.id, { type: 'machine', label: 'the quarry excavator and dump truck to be fuelled and ready' }); return 'waiting'; }
+        if (typeof r === 'string' && r.startsWith('blast refused')) { agendaWait(t.id, { type: 'time', label: `a safe moment to fire the face (${r.slice(15)})`, until: Date.now() + 30 * 60000 }); return 'waiting'; }
           return r;
         }
       } finally { quarryBusy = null; state.isPracticing = false; quarryJobActive = false; }
@@ -539,14 +540,20 @@ async function quarryShift() {
       const face = { x: QUARRY_MOUTH.x - quarryReach(Q) * 0.7, z: QUARRY_MOUTH.z - quarryReach(Q) * 0.7 };
       // 1. drill a row of holes behind the face
       if (!(await quarryWorkAt({ x: face.x - 3, z: face.z - 3 }, 9000, 'digging', 'Drilling the blast holes'))) return 'stuck';
-      // 2. charge them and fire from well back (real blastRock when available, consuming 1 explosives unit)
-      let blasted = false;
+      // 2. charge them and fire from well back (blastRock, js/blasting.js: consuming 1 explosives unit). When
+      // blastRock will not fire (no safe firing point, a machine it could not move, someone near, the face out
+      // of reach, not far enough back) there is no blast at all: the shift waits and says why.
       if (typeof blastRock === 'function') {
         if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, 1500, 'normal', 'Fetching explosives from the magazine'))) return 'stuck';
         const res = await blastRock(face, { r: 4.5, forQuarry: true });
-        if (res && res.ok) { quarryConsumeExplosive(); blasted = true; }
-      }
-      if (!blasted) {
+        if (!(res && res.ok)) {
+          const why = String((res && res.why) || 'it was not safe to fire').slice(0, 80);
+          // (a diary line only: the quarry's log is the record of shifts done)
+          if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'No blast today', location: 'The Stone Quarry', mood: '🧨 No blast today', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, I didn't fire the quarry face: ${why}. The explosives stay locked in the box until it is safe.` });
+          return 'blast refused: ' + why;
+        }
+        quarryConsumeExplosive();
+      } else {
         if (!(await quarryWorkAt({ x: face.x - 2, z: face.z - 2 }, 5000, 'crouching', 'Charging the holes'))) return 'stuck';
         if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, 2500, 'normal', 'Clearing the quarry for the blast'))) return 'stuck';
         state.speechBubble = 'Fire in the hole! Three... two... one...';
@@ -675,6 +682,7 @@ async function quarryRunShift(t) {
         if (r === 'no explosives') { agendaWait(t.id, { type: 'supply', label: 'a box of blasting explosives (dynamite)', items: [GROUND_JOBS.quarrying.materials[0].re.source] }); return 'waiting'; }
         if (r === 'stuck') { agendaWait(t.id, { type: 'owner', label: 'a clear path to the quarry' }); return 'waiting'; }
         if (r === 'broken') { agendaWait(t.id, { type: 'machine', label: 'the quarry excavator and dump truck to be fuelled and ready' }); return 'waiting'; }
+        if (typeof r === 'string' && r.startsWith('blast refused')) { agendaWait(t.id, { type: 'time', label: `a safe moment to fire the face (${r.slice(15)})`, until: Date.now() + 30 * 60000 }); return 'waiting'; }
         return r;
       } finally { quarryBusy = null; state.isPracticing = false; quarryJobActive = false; }
     }

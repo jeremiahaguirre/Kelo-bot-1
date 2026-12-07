@@ -237,6 +237,19 @@ function exploreEase(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u +
 // --- The per-frame update (called from the animate loop in js/scene.js) --------------------------
 // Returns true when it placed the camera this frame
 const exploreScratchGoal = new THREE.Vector3(), exploreScratchAcc = new THREE.Vector3();
+
+// Liang-Barsky clip of the camera's sight line against one building box (the LA pull, below): one shared
+// state object and one function, not a new closure per box per frame
+const exploreClipT = { t0: 0, t1: 1 };
+function exploreClip(p, q) {
+      const T = exploreClipT;
+      if (Math.abs(p) < 1e-6) return q >= 0;
+      const r = q / p;
+      if (p < 0) { if (r > T.t1) return false; if (r > T.t0) T.t0 = r; }
+      else { if (r < T.t0) return false; if (r < T.t1) T.t1 = r; }
+      return true;
+    }
+
 function exploreCameraUpdate() {
       if (!exploreCam.ready || !camera || !controls) return false;
       const now = performance.now();
@@ -370,15 +383,10 @@ function exploreCameraUpdate() {
         for (let i = 0; i < boxes.length; i++) {
           const b = boxes[i], minX = b.x - b.hw - 0.9, maxX = b.x + b.hw + 0.9, minZ = b.z - b.hd - 0.9, maxZ = b.z + b.hd + 0.9;
           if (shown.target.x > minX && shown.target.x < maxX && shown.target.z > minZ && shown.target.z < maxZ) continue;
-          let t0 = 0, t1 = 1;
-          const clip = (p, q) => {
-            if (Math.abs(p) < 1e-6) return q >= 0;
-            const r = q / p;
-            if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
-            else { if (r < t0) return false; if (r < t1) t1 = r; }
-            return true;
-          };
-          if (clip(-off.x, shown.target.x - minX) && clip(off.x, maxX - shown.target.x) && clip(-off.z, shown.target.z - minZ) && clip(off.z, maxZ - shown.target.z) && t0 > 0.04 && t0 < 1) {
+          const T = exploreClipT;
+          T.t0 = 0; T.t1 = 1;
+          if (exploreClip(-off.x, shown.target.x - minX) && exploreClip(off.x, maxX - shown.target.x) && exploreClip(-off.z, shown.target.z - minZ) && exploreClip(off.z, maxZ - shown.target.z) && T.t0 > 0.04 && T.t0 < 1) {
+            const t0 = T.t0;
             if (shown.target.y + off.y * t0 < b.roof + 0.8) laPullTarget = Math.min(laPullTarget, Math.max(4.5 / Math.max(4.5, shown.dist), t0 - 0.03));
           }
         }

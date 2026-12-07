@@ -602,17 +602,22 @@ function pastimeSwimming() {
       return canSwim() && !state.riding && typeof waterDepthAt === 'function' && waterDepthAt(state.botPos) > 1.4;
     }
 
-// Smooth swimming buoyancy factor (0 on dry land/ankle-deep, 1 when floating/swimming)
+// Smooth swimming buoyancy factor (0 on dry land/ankle-deep, 1 when floating/swimming).
+// Called several times a frame (gait, pose, IK, eye camera, ripples), so it fills one shared object instead of
+// making a new one each call: read it straight away, don't keep it.
+const keloSwimNow = { active: false, k: 0, lessonFloat: false };
+function keloSwimSet(active, k, lessonFloat) {
+      keloSwimNow.active = active; keloSwimNow.k = k; keloSwimNow.lessonFloat = lessonFloat;
+      return keloSwimNow;
+    }
 function keloSwimState() {
-      if (state.riding || typeof waterDepthAt !== 'function') return { active: false, k: 0, lessonFloat: false };
-      if (state.isSwimLesson && waterDepthAt(state.botPos) > 0.35) {
-        return { active: true, k: 1, lessonFloat: true };
-      }
-      if (!canSwim()) return { active: false, k: 0, lessonFloat: false };
+      if (state.riding || typeof waterDepthAt !== 'function') return keloSwimSet(false, 0, false);
+      if (state.isSwimLesson && waterDepthAt(state.botPos) > 0.35) return keloSwimSet(true, 1, true);
+      if (!canSwim()) return keloSwimSet(false, 0, false);
       const depth = waterDepthAt(state.botPos);
-      if (depth <= 0.55) return { active: false, k: 0, lessonFloat: false };
+      if (depth <= 0.55) return keloSwimSet(false, 0, false);
       const k = Math.max(0, Math.min(1, (depth - 0.55) / 0.85));
-      return { active: k > 0.05, k, lessonFloat: false };
+      return keloSwimSet(k > 0.05, k, false);
     }
 
 async function goSwimming(originLabel = 'Going for a Swim') {

@@ -39,6 +39,8 @@ function wsGlowSet(mesh, k) {
       mesh.material.emissiveIntensity = (mesh.material.userData.glowMax || 2) * Math.max(0, Math.min(1, k));
     }
 
+// Scratch vectors for the laser beam in powderBedFrame (it runs every animation frame of a print)
+const PBF_BEAM_TOP = new THREE.Vector3(0, 0.22, 0), PBF_UP = new THREE.Vector3(0, 1, 0), PBF_DIR = new THREE.Vector3();
 // The default powder-bed process: the recoater sweeps a fresh layer, the beam scans, the bed drops
 function powderBedFrame(u, k, t, opts = {}) {
       const layers = opts.layers || 24;
@@ -64,12 +66,12 @@ function powderBedFrame(u, k, t, opts = {}) {
       if (u.beam) {
         u.beam.visible = Boolean(u.dot && u.dot.visible);
         if (u.beam.visible) {
-          const top = new THREE.Vector3(0, 0.22, 0);
+          const top = PBF_BEAM_TOP;
           const bot = u.dot.position;
           const len = top.distanceTo(bot);
           u.beam.scale.set(1, len, 1);
           u.beam.position.copy(top).add(bot).multiplyScalar(0.5);
-          u.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(bot).normalize());
+          u.beam.quaternion.setFromUnitVectors(PBF_UP, PBF_DIR.copy(top).sub(bot).normalize());
           wsGlowSet(u.beam, 0.7 + Math.random() * 0.3);
         }
       }

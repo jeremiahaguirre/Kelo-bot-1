@@ -1,8 +1,5 @@
 // Kelo-bot-1 — js/longterm-data.js
-// Persistent multi-year progression systems (#1–#50 except #7):
-// Town eras, named landmarks, bulletin board, personality archetypes, journal chapters,
-// mega-projects, procedural research, masterwork crafting, quarry deep veins, seasonal economy,
-// LA career ladder & beach loft, field guide, festivals, time capsules, and full save export/import.
+// Complete persistent multi-year progression systems (#1–#50 except #7).
 
 (function initKeloLongTermData() {
   const LT_KEY = 'kelo_longterm_v1';
@@ -11,6 +8,8 @@
     { id: 'lighthouse', title: 'Okanagan Island Lighthouse', desc: 'A guiding beacon on the southern point.', icon: '🗼', cost: 400, steps: 4 },
     { id: 'observatory', title: 'Hilltop Solar Observatory', desc: 'Telescope dome for stargazing & solar research.', icon: '🔭', cost: 650, steps: 5 },
     { id: 'ferry_pier', title: 'Okanagan Ferry Pier', desc: 'Expanded timber pier for lakeside voyages.', icon: '⛴️', cost: 900, steps: 5 },
+    { id: 'foothill_bridge', title: 'Foothill Scenic Footbridge', desc: 'Timber arch bridge linking foothill trails.', icon: '🌉', cost: 500, steps: 4 },
+    { id: 'boathouse_restore', title: 'Old Boathouse Restoration', desc: 'Restores the weathered shoreline boathouse.', icon: '🏚️', cost: 550, steps: 4 },
     { id: 'indie_film', title: 'LA Indie Short Film', desc: 'Co-produce and star in Kelo-1’s own short film.', icon: '🎞️', cost: 1200, steps: 6 }
   ];
 
@@ -42,6 +41,29 @@
     { id: 'chloe', name: 'Chloe (Studio Prop Lead)', fav: 'craft', note: 'Always hunting custom workshop props.' }
   ];
 
+  const LA_CONTACTS = [
+    { id: 'director', name: 'Elena (Casting Director)', role: 'Sunset Studio', line: 'Always has a callback ready for Kelo-1.' },
+    { id: 'surfer', name: 'Kai (Pier Surf Coach)', role: 'Pacific Pier', line: 'Teaches new cutbacks & barrel rides.' },
+    { id: 'barista', name: 'Mateo (Sunset Roasters)', role: 'Hollywood Blvd', line: 'Saves Kelo-1’s favorite oat cortado.' }
+  ];
+
+  const VINYL_TRACKS = ['Okanagan Lo-Fi', 'Pier Sunset Synth', 'Rain on Cedar', 'Midnight Observatory'];
+  const HOUSE_THEMES = ['cedar', 'alpine', 'midnight'];
+  const DEEP_VEIN_FINDS = [
+    { id: 'quartz', name: 'Okanagan Quartz Crystal', value: 45 },
+    { id: 'fossil', name: 'Trilobite Slate Fossil', value: 65 },
+    { id: 'meteorite', name: 'Iron Meteorite Fragment', value: 95 }
+  ];
+  const DREAM_CHAPTERS = [
+    'Chapter I: A lantern bobbing across misty Okanagan Lake.',
+    'Chapter II: Footsteps on an unbuilt cedar bridge into the hills.',
+    'Chapter III: A brass astrolabe humming inside a hilltop dome.',
+    'Chapter IV: Neon reflections on wet Hollywood pavement.',
+    'Chapter V: All roads leading back to a warm hearth at home.'
+  ];
+  const NIGHT_MARKET_SPECIALS = ['Truffle Street Tacos', 'Matcha Taiyaki', 'Grilled Elote', 'Yuzu Pier Lemonade'];
+  const COMPANION_TRICK_POOL = ['Sit', 'Dock Greet', 'Spin', 'Boat Watch', 'Station Wait', 'High Five'];
+
   const SEASONAL_DEMAND = {
     Spring: { tag: 'garden', label: 'Garden & Terrarium Boom (+20%)' },
     Summer: { tag: 'coastal', label: 'Surf & Iced Drinks Rush (+20%)' },
@@ -53,7 +75,8 @@
     return {
       townEra: 1,
       houseTheme: 'cedar',
-      radioTrack: 'Okanagan Lo-Fi',
+      deskPhoto: 'Home at Okanagan Lake',
+      radioTrack: VINYL_TRACKS[0],
       landmarks: [],
       megaProgress: {},
       megaCompleted: [],
@@ -84,6 +107,8 @@
         'Want to take the train or visit LA soon?'
       ],
       dreamArcStep: 0,
+      dreamArcDay: '',
+      weatherForagedDay: '',
       photoFilter: 'none'
     };
   }
@@ -197,6 +222,112 @@
     return bp;
   }
 
+  function rollMasterwork(lt, st, rngVal = Math.random()) {
+    const chance = Math.min(0.75, 0.2 + (lt.toolTier - 1) * 0.12);
+    const isMasterwork = rngVal < chance;
+    if (isMasterwork) {
+      lt.masterworks = (lt.masterworks || 0) + 1;
+      if (st) st.wallet = (Number(st.wallet) || 0) + 45;
+    } else if (st) {
+      st.wallet = (Number(st.wallet) || 0) + 20;
+    }
+    return { isMasterwork, masterworks: lt.masterworks };
+  }
+
+  function digDeepVein(lt, st, rngVal = Math.random()) {
+    if (st && (Number(st.wallet) || 0) < 25) return { ok: false, need: 25 };
+    if (st) st.wallet = (Number(st.wallet) || 0) - 25;
+    const pick = DEEP_VEIN_FINDS[Math.max(0, Math.min(DEEP_VEIN_FINDS.length - 1, Math.floor(rngVal * DEEP_VEIN_FINDS.length)))];
+    if (!lt.deepFinds.includes(pick.name)) lt.deepFinds.unshift(pick.name);
+    if (st) st.wallet = (Number(st.wallet) || 0) + pick.value;
+    return { ok: true, find: pick };
+  }
+
+  function rotateCrops(lt) {
+    lt.soilRichness = Math.min(10, (lt.soilRichness || 1) + 1);
+    return lt.soilRichness;
+  }
+
+  function doActingGig(lt, st) {
+    lt.laGigs = (lt.laGigs || 0) + 1;
+    const career = laCareerFor(lt.laGigs);
+    const pay = 55 + career.payBonus;
+    if (st) st.wallet = (Number(st.wallet) || 0) + pay;
+    if (lt.laGigs % 2 === 0) {
+      const filmTitles = ['Okanagan Sunset', 'Pacific Pier', 'Neon Boulevard', 'Starlight Drive', 'Cedar & Sand'];
+      const title = filmTitles[(lt.laFilms.length) % filmTitles.length];
+      if (!lt.laFilms.includes(title)) lt.laFilms.unshift(title);
+    }
+    return { gigs: lt.laGigs, pay, career };
+  }
+
+  function practiceSurfTrick(lt) {
+    lt.surfTricks = (lt.surfTricks || 0) + 1;
+    return lt.surfTricks;
+  }
+
+  function playArcadeRun(lt, rngVal = Math.random()) {
+    const score = 120 + Math.floor(rngVal * 480);
+    const isBest = score > (lt.arcadeBest || 0);
+    if (isBest) lt.arcadeBest = score;
+    return { score, isBest, best: lt.arcadeBest };
+  }
+
+  function tryNightMarket(lt, st) {
+    const idx = lt.nightMarketTried.length % NIGHT_MARKET_SPECIALS.length;
+    const item = NIGHT_MARKET_SPECIALS[idx];
+    if (!lt.nightMarketTried.includes(item)) lt.nightMarketTried.push(item);
+    if (st) st.wallet = Math.max(0, (Number(st.wallet) || 0) - 12);
+    return item;
+  }
+
+  function teachCompanionTrick(lt, trick) {
+    const clean = String(trick || '').trim().slice(0, 28);
+    if (!clean || lt.companionTricks.includes(clean)) return false;
+    lt.companionTricks.push(clean);
+    return true;
+  }
+
+  function addNickname(lt, nick) {
+    const clean = String(nick || '').trim().slice(0, 24);
+    if (!clean || lt.nicknames.includes(clean)) return false;
+    lt.nicknames.unshift(clean);
+    if (lt.nicknames.length > 10) lt.nicknames.length = 10;
+    return true;
+  }
+
+  function advanceDreamArc(lt, dayStr) {
+    if (lt.dreamArcDay === dayStr) return DREAM_CHAPTERS[lt.dreamArcStep % DREAM_CHAPTERS.length];
+    lt.dreamArcDay = dayStr;
+    lt.dreamArcStep = ((lt.dreamArcStep || 0) + 1) % DREAM_CHAPTERS.length;
+    return DREAM_CHAPTERS[lt.dreamArcStep];
+  }
+
+  function forageWeatherEvent(lt, st, inLA, todayStr) {
+    if (lt.weatherForagedDay === todayStr) return null;
+    lt.weatherForagedDay = todayStr;
+    const reward = inLA ? { label: 'Storm Driftwood Keepsake', cash: 35 } : { label: 'Spring Wildflower Bouquet', cash: 25 };
+    if (st) st.wallet = (Number(st.wallet) || 0) + reward.cash;
+    return reward;
+  }
+
+  function comfortRitualFor(st, weather) {
+    if (weather === 'rain') return 'Watching rain shimmer from the cedar porch.';
+    if (st && (st.health || 100) < 40) return 'Resting by the flickering hearth embers.';
+    return 'Sipping espresso at the kitchenette.';
+  }
+
+  function buildJournalChapters(memories, diaryEntries) {
+    const groups = new Map();
+    const push = (key, item) => {
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(item);
+    };
+    (memories || []).forEach(m => push(m.date ? m.date.slice(0, 7) : 'Memories', `${m.icon || '📸'} ${m.title}`));
+    (diaryEntries || []).slice(0, 12).forEach(d => push('Diary', `${d.mood || '📓'} ${(d.text || '').slice(0, 64)}`));
+    return [...groups.entries()].map(([chapter, entries]) => ({ chapter, entries }));
+  }
+
   function recordFieldSighting(lt, speciesId, nowMs = Date.now()) {
     const sp = FIELD_SPECIES.find(x => x.id === speciesId);
     if (!sp) return null;
@@ -235,10 +366,14 @@
 
   if (typeof globalThis !== 'undefined') {
     globalThis.keloLongTermApi = {
-      LT_KEY, MEGA_PROJECTS, LA_CAREER_RANKS, FESTIVALS, FIELD_SPECIES, REGULARS, SEASONAL_DEMAND,
+      LT_KEY, MEGA_PROJECTS, LA_CAREER_RANKS, FESTIVALS, FIELD_SPECIES, REGULARS, LA_CONTACTS,
+      SEASONAL_DEMAND, VINYL_TRACKS, HOUSE_THEMES, COMPANION_TRICK_POOL,
       defaultLongTerm, loadLongTerm, saveLongTerm, computePersonality, laCareerFor,
       contributeMegaProject, addNamedLandmark, sealTimeCapsule, checkDueTimeCapsules,
-      discoverResearch, recordFieldSighting, exportAllSaveData, importAllSaveData
+      discoverResearch, rollMasterwork, digDeepVein, rotateCrops, doActingGig,
+      practiceSurfTrick, playArcadeRun, tryNightMarket, teachCompanionTrick,
+      addNickname, advanceDreamArc, forageWeatherEvent, comfortRitualFor, buildJournalChapters,
+      recordFieldSighting, exportAllSaveData, importAllSaveData
     };
   }
 })();

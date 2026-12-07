@@ -24,6 +24,9 @@ const LL_RAMP = { up: -1.35, down: Math.asin(LL_DECK_Y / LL_RAMP_LEN) };   // ra
 const LL_MAX_ARTIC = 1.05;             // radians (60°): the most the trailer folds against the tractor
 const LL_LOADED_SPEED = 0.7;           // loaded, it goes at 70% of its empty speed (gentler braking too)
 const LL_WINCH_MS = 0.25, LL_CRAWL_MS = 0.4;   // metres a second up the ramps: on the winch, under its own power
+// units of straight run-in before it stops: driving straight, a trailer's fold halves about every 0.7 trailer
+// lengths, so 36 units (22 m) takes it from the 60° limit to under 6°
+const LL_RUN_IN = 36;
 
 function lowloaderModel() {
       const root = new THREE.Group(), P = hvParts(), low = hvLow();
@@ -302,8 +305,11 @@ async function lowloaderRecover(v, service) {
         const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;   // from the tractor's origin (negative)
         const ahead = end + 1.5 * HV_U - rampFoot;
         const spot = { x: v.x + ffx * ahead, z: v.z + ffz * ahead };
-        maintNote('lowloader-start', { id: v.id, ll: ll.id, spot: [+spot.x.toFixed(1), +spot.z.toFixed(1)], back });
-        if ((await driveVehicle(ll, spot, `Bringing the low-loader to the ${plain(v)}`, { rotY: face })) === false) { maintTowLater(v); return 'tow-failed'; }
+        // (it comes in straight over the last LL_RUN_IN units, so the trailer is straight behind it when it stops:
+        // an articulated rig is never backed and filled into place)
+        const via = { x: spot.x - ffx * LL_RUN_IN, z: spot.z - ffz * LL_RUN_IN };
+        maintNote('lowloader-start', { id: v.id, ll: ll.id, spot: [+spot.x.toFixed(1), +spot.z.toFixed(1)], via: [+via.x.toFixed(1), +via.z.toFixed(1)], back });
+        if ((await driveVehicle(ll, spot, `Bringing the low-loader to the ${plain(v)}`, { rotY: face, via })) === false) { maintTowLater(v); return 'tow-failed'; }
         const off = Math.hypot(ll.x - spot.x, ll.z - spot.z), turn = Math.abs(Math.atan2(Math.sin((ll.rotY || 0) - face), Math.cos((ll.rotY || 0) - face)));
         const artic = Math.abs(m.userData.llArtic || 0);
         maintNote('lowloader-reach', { id: v.id, off: +off.toFixed(2), turn: +turn.toFixed(3), artic: +artic.toFixed(3) });
@@ -356,13 +362,22 @@ async function lowloaderRecover(v, service) {
       // 5. to the shop, loaded: slower, wide turns (the trailer cuts in)
       if (!to) return 'tow-failed';
       const type = vehicleTypeFor(ll.name), speed0 = type.speed;
-      const dirX = 0, dirZ = 1;   // (it stops heading away from the door: the load comes off backward toward it)
+      // It pulls up along the apron in front of the bay (east or west, whichever way is open), driving in straight
+      // over the last LL_RUN_IN units; the machine comes off its ramps onto the apron beside the bay, and the
+      // garage job moves it the last metres in (MAINT_CRAWL)
       const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;
-      const cb = parkBody(v, cm), clear = Math.abs(cb.len) / 2 + 1.0 * HV_U;
-      const dest = { x: to.x + dirX * (clear - rampFoot), z: to.z + dirZ * (clear - rampFoot) };
+      const foot = { x: to.x, z: to.z + 6 };
+      const openAt = (x, z) => typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2);
+      let dest = null, via = null, headRot = 0;
+      for (const h of [0, Math.PI]) {
+        const fx2 = Math.cos(h), fz2 = -Math.sin(h);
+        const d = { x: foot.x - fx2 * rampFoot, z: foot.z - fz2 * rampFoot }, w = { x: d.x - fx2 * (LL_RUN_IN - rampFoot), z: d.z - fz2 * (LL_RUN_IN - rampFoot) };
+        if ([0, 0.25, 0.5, 0.75, 1].every(k => openAt(d.x + (w.x - d.x) * k, d.z + (w.z - d.z) * k))) { dest = d; via = w; headRot = h; break; }
+      }
+      if (!dest) { const h = 0; dest = { x: foot.x - rampFoot, z: foot.z }; via = { x: dest.x - LL_RUN_IN, z: dest.z }; headRot = h; }
       let drove;
       type.speed = speed0 * LL_LOADED_SPEED;
-      try { drove = await driveVehicle(ll, dest, `Hauling the ${plain(v)} to ${to.name} on the low-loader`, { rotY: -Math.PI / 2 }); } finally { type.speed = speed0; }
+      try { drove = await driveVehicle(ll, dest, `Hauling the ${plain(v)} to ${to.name} on the low-loader`, { rotY: headRot, via }); } finally { type.speed = speed0; }
       maintNote('tow-arrive', { id: v.id, towOff: +Math.hypot(ll.x - dest.x, ll.z - dest.z).toFixed(2), lowloader: true });
       if (drove === false || Math.hypot(ll.x - dest.x, ll.z - dest.z) > 4 || Math.abs(m.userData.llArtic || 0) > 0.2) {
         state.speechBubble = `The low-loader stopped short of ${to.name}. The ${plain(v)} stays chained on it; I'll finish the haul later.`;

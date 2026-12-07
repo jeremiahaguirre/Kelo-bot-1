@@ -90,7 +90,41 @@ function parkMoveOld() {
       state.machineParkV = 4;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
     }
-window.addEventListener('DOMContentLoaded', () => { setTimeout(() => { try { parkMoveOld(); } catch (e) { console.warn('machinepark:', e); } }, 50); });
+// Relocate any saved vehicle stuck inside or clipping the Workshop front glass wall back to its proper bay
+function parkUnstickFromWorkshop() {
+      if (typeof state === 'undefined' || !state || !Array.isArray(state.vehicles)) return;
+      if (typeof WORKSHOP_SITE === 'undefined') return;
+      if (typeof workshopTrip !== 'undefined' && workshopTrip && workshopTrip.active) return;
+      const S = WORKSHOP_SITE;
+      const minX = S.x - S.w / 2 - 1.2, maxX = S.x + S.w / 2 + 1.2;
+      const minZ = S.z - S.d / 2 - 1.2, maxZ = S.z + S.d / 2 + 3.2;
+      let moved = false;
+      state.vehicles.forEach(v => {
+        if (!v || v.id === state.riding) return;
+        if (v.x >= minX && v.x <= maxX && v.z >= minZ && v.z <= maxZ) {
+          const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
+          let bay = typeof homeBayFor === 'function' ? homeBayFor(v) : null;
+          if (!bay && type && typeof parkingSlotsFor === 'function' && typeof pickFreeParkingSlot === 'function') {
+            const slot = pickFreeParkingSlot(parkingSlotsFor(type, v.name), type, v.name, v);
+            if (slot) bay = { x: slot[0], z: slot[1], rotY: slot[2] !== undefined ? slot[2] : 0 };
+          }
+          if (!bay) {
+            const fb = (typeof MACHINE_PARK_BAYS !== 'undefined' ? MACHINE_PARK_BAYS[0] : null) || [54.2, -161, -Math.PI / 2];
+            bay = { x: fb[0], z: fb[1], rotY: fb[2] !== undefined ? fb[2] : 0 };
+          }
+          Object.assign(v, { x: bay.x, z: bay.z, rotY: bay.rotY !== undefined ? bay.rotY : 0 });
+          moved = true;
+        }
+      });
+      if (moved) {
+        if (typeof renderVehicles3D === 'function') renderVehicles3D();
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      }
+    }
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => { try { parkMoveOld(); parkUnstickFromWorkshop(); } catch (e) { console.warn('machinepark:', e); } }, 50);
+  setTimeout(() => { try { parkUnstickFromWorkshop(); } catch (e) {} }, 1200);
+});
 // The Machine Park counts as a parking area (a road, for the route planner; nothing grows or is dug there)
 if (typeof inParkingArea === 'function') {
   const parkBaseIn = inParkingArea;

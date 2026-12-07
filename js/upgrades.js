@@ -960,8 +960,17 @@ function upgradeMaterialsFor(code) {
     }
 function upgradeMatOwned(m) { return [...new Set(ownedItemNames())].find(n => new RegExp(m.re, 'i').test(n)) || null; }
 function upgradeMatsMissing(mats) { return (mats || []).filter(m => !upgradeMatOwned(m)); }
+// Asks for the missing materials not asked for yet; returns how many are now in the Requests inbox
+// (addItemRequest holds one back while too many requests are open). plan.asked: the asks that went out;
+// plan.askedAt: when an ask last went out.
 function upgradeAskForMats(plan) {
-      upgradeMatsMissing(plan.mats).forEach(m => addItemRequest(m.ask, 'material', `I coded "${plan.code.name}" for my world. To build it for real I need ${plainItem(m.ask).toLowerCase()}.`, `Building ${plan.code.name}`));
+      if (!Array.isArray(plan.asked)) plan.asked = [];
+      let sent = 0;
+      upgradeMatsMissing(plan.mats).forEach(m => {
+        if (plan.asked.includes(m.ask)) return;
+        if (addItemRequest(m.ask, 'material', `I coded "${plan.code.name}" for my world. To build it for real I need ${plainItem(m.ask).toLowerCase()}.`, `Building ${plan.code.name}`)) { plan.asked.push(m.ask); sent++; }
+      });
+      return sent;
     }
 // Used up when he builds it: each material goes into the upgrade
 function upgradeUseMats(mats) {
@@ -980,6 +989,8 @@ function upgradeUseMats(mats) {
 async function buildPlannedUpgrade(id, originLabel = 'Building an Upgrade') {
       const plan = (state.upgradePlans || []).find(x => x.id === id);
       if (!plan || upgradeSessionRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      // Never built out of thin air: every material has to have come through the Post Office first
+      if (upgradeMatsMissing(plan.mats).length) return 'needs-materials';
       upgradeSessionRunning = true;
       state.isBusy = true;
       state.isPracticing = true;
@@ -1020,10 +1031,28 @@ async function buildPlannedUpgrade(id, originLabel = 'Building an Upgrade') {
       }
     }
 
+// A plan from an older save has no `asked`: its asks went through the old addItemRequest, which could
+// drop one silently. Only those that are in the Requests list (open, answered or turned down) count as
+// asked; the rest are asked for now, and a turned-down one is not asked again.
+function upgradePlanRepair(pl) {
+      if (!Array.isArray(pl.asked)) {
+        const reqs = Array.isArray(state.requestsToUser) ? state.requestsToUser : [];
+        pl.asked = (pl.mats || []).map(m => m.ask).filter(a => reqs.some(r => r && r.requestedGear === a));
+      }
+      if (!Number.isFinite(pl.askedAt)) pl.askedAt = Number(pl.at) || Date.now();
+    }
+
 function upgradePlansTick() {
       const plans = state.upgradePlans || [];
-      const next = plans[0];
-      if (next) { doWhenFree(() => buildPlannedUpgrade(next.id), { key: `upgrade-build:${next.id}` }); return true; }
+      plans.forEach(upgradePlanRepair);
+      const ready = plans.find(pl => !upgradeMatsMissing(pl.mats).length);
+      if (ready) { doWhenFree(() => buildPlannedUpgrade(ready.id), { key: `upgrade-build:${ready.id}` }); return true; }
+      // Anything not asked for yet (held back while too many requests were open) is asked for now
+      plans.forEach(pl => { if (upgradeAskForMats(pl)) pl.askedAt = Date.now(); });
+      // Every missing material asked for, and no answer for two days since the last ask: he lets that idea
+      // go. A plan still waiting to ask (the Requests inbox full) is kept.
+      const stale = plans.find(pl => upgradeMatsMissing(pl.mats).every(m => pl.asked.includes(m.ask)) && Date.now() - pl.askedAt > 48 * 3600000);
+      if (stale) state.upgradePlans = plans.filter(x => x !== stale);
       return false;
     }
 
@@ -1067,8 +1096,25 @@ async function codeAnUpgrade(originLabel = 'Coding an Upgrade', given = null) {
           renderAllUI();
           await new Promise(r => setTimeout(r, 1100));
         }
+        // The materials it takes come through the Post Office before it is built (never out of thin air)
         const check2 = validateWorldUpgrade(code);
         const mats = check2.ok ? upgradeMaterialsFor(check2.code) : [];
+        if (check2.ok && upgradeMatsMissing(mats).length) {
+          if (!Array.isArray(state.upgradePlans)) state.upgradePlans = [];
+          const plan = { id: 'upl-' + Date.now().toString(36), code: check2.code, by, template, mats, at: Date.now(), askedAt: Date.now(), asked: [] };
+          state.upgradePlans = state.upgradePlans.filter(x => x.code.name.toLowerCase() !== plan.code.name.toLowerCase());
+          state.upgradePlans.push(plan);
+          state.lastUpgradeAt = Date.now();
+          const sent = upgradeAskForMats(plan);
+          const need = upgradeMatsMissing(mats).map(m => plainItem(m.ask).toLowerCase());
+          const asked = sent >= need.length ? 'so I asked at the Post Office' : sent ? 'so I asked at the Post Office for some of it, and I\'ll ask for the rest once my other requests are answered' : 'and I\'ll ask at the Post Office once my other requests are answered';
+          upgradeDiary(originLabel, `⌨️ Coded: ${check2.code.name}`.slice(0, 80), `Dear Diary, I sat at NetNode and coded an upgrade for my world: ${check2.code.name}. ${check2.code.about || ''} Before I can build it I need ${need.join(', ')}, ${asked}. Here is my code: ${JSON.stringify(check2.code)}`);
+          state.speechBubble = `I coded ${check2.code.name}! To build it for real I need ${need.join(', ')}. ${sent >= need.length ? `I asked for ${need.length === 1 ? 'it' : 'them'}.` : sent ? 'I asked for some of it; the rest once my other requests are answered.' : "I'll ask once my other requests are answered."}`.slice(0, 380);
+          showToast(sent ? `⌨️ Kelo-1 coded ${check2.code.name} and asked for its materials` : `⌨️ Kelo-1 coded ${check2.code.name}; its materials are still to be asked for`);
+          savePersistentBrainState();
+          renderAllUI();
+          return 'needs-materials';
+        }
         const res = installWorldUpgrade(code, { by, template, unveil: false });
         if (!res.ok) {
           upgradeDiary(originLabel, '🐛 My code didn\'t pass', `Dear Diary, I tried to code ${code.name || 'an upgrade'}, but the checks said no: ${res.errors.slice(0, 2).join('; ')}.`);

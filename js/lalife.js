@@ -75,6 +75,10 @@ async function laLife() {
           done++;
           const act = laPickActivity(laWorld);
           if (!act) { await laWait(3000); continue; }
+          if (typeof laState === 'function') {
+            laState().resume = { at: Date.now(), wantActivity: act.key, place: laLifeNow.at };
+            if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+          }
           laLifeNow.did.unshift(act.key);
           if (laLifeNow.did.length > 12) laLifeNow.did.length = 12;
           try { await act.run(laWorld); } catch (e) { console.warn('LA activity', act.key, e); }

@@ -451,6 +451,12 @@ window.addEventListener('DOMContentLoaded', () => {
     agendaMigrate();
     renderAgendaList();
     if (!agendaTickTimer) agendaTickTimer = setInterval(() => { try { agendaTick(); } catch (e) { console.warn('Agenda tick failed:', e); } }, AGENDA_TICK_MS);
+    if (agendaOpenTasks().some(t => t.status === 'paused' && t.pausedBy === 'reload')) {
+      setTimeout(() => {
+        if (typeof laState === 'function' && laState().resume) return;
+        if (typeof runAutonomousLifeTick === 'function' && typeof keloIsFree === 'function' && keloIsFree()) runAutonomousLifeTick();
+      }, 1800);
+    }
   }, 900);
 });
 

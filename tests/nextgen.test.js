@@ -45,3 +45,12 @@ test('nextgen: fishing, cooking, constellations, orchard, beehives, STL & autono
     assert.equal(ng.lastAutoNote, note);
   });
 });
+
+test('nextgen: one shared live copy, read from storage once', () => {
+  const api = globalThis.keloNextGenApi;
+  let reads = 0;
+  const storage = { getItem: () => { reads += 1; return null; }, setItem: () => {} };
+  const a = api.liveNextGen(storage);
+  for (let i = 0; i < 60; i++) assert.equal(api.liveNextGen(storage), a);
+  assert.equal(reads, 1);
+});

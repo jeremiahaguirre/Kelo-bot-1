@@ -242,7 +242,8 @@
     const reduced = Boolean(window.keloReducedMotion);
 
     const api = globalThis.keloNextGenApi;
-    const ng = api ? api.loadNextGen(typeof window !== 'undefined' ? window.localStorage : null) : null;
+    // the shared in-memory copies (the panels' own), never a localStorage read per frame
+    const ng = api ? api.liveNextGen(window.localStorage) : null;
 
     if (cloudShadow) {
       cloudShadow.visible = !inLA && !reduced && dark < 0.5;
@@ -301,7 +302,7 @@
     if (laRedCarpet) laRedCarpet.visible = Boolean(inLA && ng && ng.premiereAttended);
     if (laConvertible) laConvertible.visible = Boolean(inLA && ng && ng.convertibleUnlocked);
     const ltApi = globalThis.keloLongTermApi;
-    const lt = ltApi ? ltApi.loadLongTerm(typeof window !== 'undefined' ? window.localStorage : null) : null;
+    const lt = ltApi ? ltApi.liveLongTerm(window.localStorage) : null;
     if (scene.userData.keloGarageLift) scene.userData.keloGarageLift.visible = !inLA;
     if (scene.userData.keloLaLoftRoom) scene.userData.keloLaLoftRoom.visible = Boolean(inLA && lt && lt.laLoftUnlocked);
   });

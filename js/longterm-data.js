@@ -144,6 +144,16 @@
     try { if (storage) storage.setItem(LT_KEY, JSON.stringify(lt)); } catch {}
   }
 
+  // One shared in-memory copy per storage. The Life panel, the 3D world hooks and the
+  // arcade all read and change this same object, so per-frame code never re-reads or
+  // re-parses localStorage and one module's save can't overwrite another's change
+  // with a stale copy.
+  let liveLt = null, liveLtStorage = null;
+  function liveLongTerm(storage) {
+    if (!liveLt || liveLtStorage !== storage) { liveLt = loadLongTerm(storage); liveLtStorage = storage; }
+    return liveLt;
+  }
+
   function computePersonality(s, lt) {
     const scores = {
       Builder: (s && s.workshopDone || 0) * 2 + (lt && lt.megaCompleted ? lt.megaCompleted.length * 5 : 0),
@@ -458,7 +468,7 @@
     globalThis.keloLongTermApi = {
       LT_KEY, MEGA_PROJECTS, LA_CAREER_RANKS, FESTIVALS, FIELD_SPECIES, REGULARS, LA_CONTACTS,
       SEASONAL_DEMAND, VINYL_TRACKS, HOUSE_THEMES, COMPANION_TRICK_POOL,
-      defaultLongTerm, loadLongTerm, saveLongTerm, computePersonality, laCareerFor,
+      defaultLongTerm, loadLongTerm, saveLongTerm, liveLongTerm, computePersonality, laCareerFor,
       contributeMegaProject, addNamedLandmark, sealTimeCapsule, checkDueTimeCapsules,
       discoverResearch, rollMasterwork, digDeepVein, rotateCrops, doActingGig,
       practiceSurfTrick, playArcadeRun, tryNightMarket, teachCompanionTrick,

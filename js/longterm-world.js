@@ -13,6 +13,7 @@
   let porchWreath = null, heirloomTree = null, wildflowerGroup = null, aurora = null, meteor = null;
   let laStar = null, laPoster = null, laLoftSign = null;
   let meteorNextAt = 0, meteorStartAt = 0;
+  const LT_WREATH_COLOURS = { Spring: 0xf472b6, Summer: 0xfacc15, Autumn: 0xea580c, Winter: 0x16a34a };
 
   function ensureBuilt() {
     if (built || typeof scene === 'undefined' || !scene) return;
@@ -237,7 +238,8 @@
     if (!lighthouse) return;
     const inLA = typeof laTrip !== 'undefined' && laTrip.inLA;
     const api = globalThis.keloLongTermApi;
-    const lt = api ? api.loadLongTerm(typeof window !== 'undefined' ? window.localStorage : null) : null;
+    // the shared in-memory copy (the Life panel's own), never a localStorage read per frame
+    const lt = api ? api.liveLongTerm(window.localStorage) : null;
     const completed = lt && Array.isArray(lt.megaCompleted) ? lt.megaCompleted : [];
     const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
     const year = typeof worldNow === 'function' ? (worldNow().year || 1) : 1;
@@ -261,8 +263,7 @@
 
     if (porchWreath) {
       porchWreath.visible = !inLA;
-      const wColors = { Spring: 0xf472b6, Summer: 0xfacc15, Autumn: 0xea580c, Winter: 0x16a34a };
-      porchWreath.material.color.setHex(wColors[season] || 0x16a34a);
+      porchWreath.material.color.setHex(LT_WREATH_COLOURS[season] || 0x16a34a);
     }
 
     if (annivBanner) annivBanner.visible = !inLA && year >= 2;

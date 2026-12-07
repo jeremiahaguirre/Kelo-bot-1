@@ -7,7 +7,7 @@
   const api = globalThis.keloLongTermApi;
   if (!api) return;
 
-  const lt = api.loadLongTerm(window.localStorage);
+  const lt = api.liveLongTerm(window.localStorage);
   let activeTab = 'overview';
   let showReview = false;
   let lastLegacyAt = 0;

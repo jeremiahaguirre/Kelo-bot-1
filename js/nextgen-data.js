@@ -102,6 +102,14 @@
     try { if (storage) storage.setItem(NG_KEY, JSON.stringify(ng)); } catch {}
   }
 
+  // One shared in-memory copy per storage (see liveLongTerm in longterm-data.js):
+  // the panel and the per-frame world hooks read the same object, never localStorage.
+  let liveNg = null, liveNgStorage = null;
+  function liveNextGen(storage) {
+    if (!liveNg || liveNgStorage !== storage) { liveNg = loadNextGen(storage); liveNgStorage = storage; }
+    return liveNg;
+  }
+
   function castFishingLine(ng, st, season = 'Spring', rngVal = Math.random()) {
     const seasonal = FISH_SPECIES.filter(f => f.season === season);
     const pool = seasonal.length && rngVal < 0.7 ? seasonal : FISH_SPECIES;
@@ -222,7 +230,7 @@
     globalThis.keloNextGenApi = {
       NG_KEY, FISH_SPECIES, CONSTELLATIONS, KITCHEN_RECIPES, DETECTOR_RELICS,
       PHOTO_PROMPTS, LANG_PACKS, CHANGELOG_V114,
-      defaultNextGen, loadNextGen, saveNextGen,
+      defaultNextGen, loadNextGen, saveNextGen, liveNextGen,
       castFishingLine, discoverConstellation, cookKitchenRecipe, sweepMetalDetector,
       harvestHoney, tendOrchard, exploreQuarryCavern, paddleKayak,
       tideLevelFor, updateSolarGrid, buildCraftStlText, runAutonomousNextGenStep

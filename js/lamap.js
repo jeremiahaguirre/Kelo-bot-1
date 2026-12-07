@@ -154,6 +154,40 @@ function laPbrMaterials(M) {
         mat.color.lerp(new THREE.Color(0xffffff), 0.38);
         mat.needsUpdate = true;
       });
+      if (!low && typeof finishMaterial === 'function') {
+        finishMaterial(M.steel, 'steel');
+        finishMaterial(M.white, 'plaster');
+        finishMaterial(M.paint, 'painted');
+        finishMaterial(M.yellow, 'painted');
+        finishMaterial(M.glass, 'windowglass');
+      }
+    }
+
+function laDressAllBuildings(W) {
+      if (!W || !W.group || typeof finishMaterial !== 'function') return;
+      if (typeof graphicsLevel === 'string' && graphicsLevel === 'fast') return;
+      const doneMats = new Set();
+      let seed = 1;
+      W.group.traverse(o => {
+        if (!o.isMesh || !o.material || (o.userData && o.userData.isLabel)) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(m => {
+          if (!m || !m.isMeshStandardMaterial || m.userData.finish || m.map || m.normalMap) return;
+          if (m.transparent && m.opacity < 0.85) return;
+          if (!doneMats.has(m)) {
+            doneMats.add(m);
+            const c = m.color;
+            const key = m.metalness >= 0.5 ? 'steel'
+              : m.metalness >= 0.2 ? 'cladding'
+              : (c.r > 0.55 && c.g < 0.42 && c.b < 0.38) ? 'brick'
+              : 'plaster';
+            finishMaterial(m, key, { seed: seed++ });
+          }
+          if (!m.userData.laTile && typeof worldScaleUVs === 'function' && o.geometry) {
+            worldScaleUVs(o.geometry, 3.5);
+          }
+        });
+      });
     }
 
 // --- The world ----------------------------------------------------------------------------------------
@@ -180,6 +214,7 @@ function laBuildWorld() {
       if (typeof laFinishInteriors === 'function') try { laFinishInteriors(W); } catch (e) { console.warn('LA interiors', e); }
       // whatever no detailed builder has done yet stands as a plain massing
       if (typeof laBuildMassings === 'function') try { laBuildMassings(W); } catch (e) { console.warn('LA massings', e); }
+      laDressAllBuildings(W);
       // lamps, string lights and windows glow after dark (his clock: js/worldclock.js)
       let nextNight = 0;
       W.ticks.push(t => {

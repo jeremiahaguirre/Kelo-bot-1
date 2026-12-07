@@ -75,7 +75,7 @@
   function ensureBuilt() {
     if (built || typeof scene === 'undefined' || !scene) return;
     // (on the 'fast' graphics level nothing here is drawn, but the landmarks are still worked out, so their
-    // table of sites, footprints and work spots is there: they are made and then taken out of the scene)
+    // table of sites, footprints and work spots is there: they are made, then taken out and freed below)
     ltFast = typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
     built = true;
 
@@ -437,7 +437,16 @@
       { id: 'boathouse_restore', x: boathouse.position.x, z: boathouse.position.z, footprint: [boathouse.userData.obstacle], workSpot: ltSpot(boathouse.userData.workSpot.x, boathouse.userData.workSpot.z) },
       { id: 'hall_of_fame', x: hallPedestal.position.x, z: hallPedestal.position.z, footprint: [hallPedestal.userData.obstacle], workSpot: ltSpot(hallPedestal.position.x - 1.5, hallPedestal.position.z) }
     );
-    if (ltFast) [lighthouse, observatory, ferryPier, footbridge, boathouse, hallPedestal, porchWreath, annivBanner, porchRadio, heirloomTree, wildflowerGroup, aurora, meteor, laLoftSign].forEach(o => { if (o) scene.remove(o); });
+    // (on 'fast' nothing here is drawn: the meshes are taken out of the scene and their geometry and
+    // materials freed; the table above keeps only numbers)
+    if (ltFast) [lighthouse, observatory, ferryPier, footbridge, boathouse, hallPedestal, porchWreath, annivBanner, porchRadio, heirloomTree, wildflowerGroup, aurora, meteor, laLoftSign].forEach(o => {
+      if (!o) return;
+      scene.remove(o);
+      o.traverse(m => {
+        if (m.geometry) m.geometry.dispose();
+        (Array.isArray(m.material) ? m.material : m.material ? [m.material] : []).forEach(mt => { if (mt.map) mt.map.dispose(); mt.dispose(); });
+      });
+    });
   }
 
   // LA props live in the LA world's own group (LA-local; disposed with it) at the real places: his star

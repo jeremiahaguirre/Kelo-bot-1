@@ -696,16 +696,40 @@ function laBuildStationSurrounds(W) {
       laBox(g, bx1 - bx0, 4.0, 0.1, M.glass, (bx0 + bx1) / 2, 9.4, by + 2.05, { shadow: false });
       laBox(g, bx1 - bx0, 0.2, 4.4, M.canopy, (bx0 + bx1) / 2, 11.5, by);
       [bx0 + 1, bx1 - 1].forEach(x => laBox(g, 0.6, 7.2, 0.6, M.steel, x, 3.6, by));
-      // bus and taxi turnaround (an oval drive with a shelter), south of the hall
-      const tc = S(1705, 1140);
-      const oval = new THREE.Mesh(new THREE.RingGeometry(7.0, 14.0, 32).rotateX(-Math.PI / 2), M.asphalt);
-      oval.scale.set(1, 1, 0.6); oval.position.set(tc.x, 0.08, tc.z); oval.receiveShadow = true; g.add(oval);
-      laBox(g, 6.0, 0.15, 2.4, M.concrete, tc.x, 0.1, tc.z, { shadow: false });
-      laBox(g, 6.4, 0.15, 2.6, M.canopy, tc.x, 3.6, tc.z); [-2.6, 2.6].forEach(x => laBox(g, 0.14, 3.5, 0.14, M.steel, tc.x + x, 1.8, tc.z - 1.0));
-      const bus = new THREE.Group(); laBox(bus, 11, 3.0, 2.6, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }), 0, 1.9, 0); laBox(bus, 10.4, 1.0, 2.66, M.glass, 0, 2.5, 0, { shadow: false }); laBox(bus, 11.1, 0.4, 2.7, new THREE.MeshStandardMaterial({ color: 0x1d4ed8 }), 0, 1.0, 0);
-      [-3.5, 3.5].forEach(x => laCyl(bus, 0.55, 0.55, 2.7, M.dark, x, 0.55, 0, 12, { rx: Math.PI / 2 }));
-      bus.position.set(tc.x - 1, 0.05, tc.z - 6.0); g.add(bus);
-      [[-6, 1.5, 1.2], [5.5, 2.8, 0.3], [4.0, -3.2, -0.5]].forEach(([dx, dz, r]) => { const t = laCarModel(0xfacc15); t.position.set(tc.x + dx, 0.05, tc.z + dz); t.rotation.y = r; g.add(t); });
+      // Station parking / staging (C-104), at real size. North of the hall: an oval drive one way round (a 4.4 m
+      // aisle) with bays round its outside and the taxi rank on the island; south of it: the bus bay, a 40 ft
+      // bus (12.2 m) at the shelter. (C-104's bus turnaround: a 12 m bus needs about a 12.5 m outer turning
+      // radius, more than this 13 m deep corner holds, so the bus pulls straight through.)
+      const nl = { x0: S(1670, 0).x, x1: S(1738, 0).x, z0: S(0, 888).z, z1: S(0, 994).z }, nc = { x: (nl.x0 + nl.x1) / 2, z: (nl.z0 + nl.z1) / 2 };
+      laBox(g, nl.x1 - nl.x0, 0.04, nl.z1 - nl.z0, M.asphalt, nc.x, 0.1, nc.z, { shadow: false });
+      // the drive: an oval one way round beside the bays along the east side (5 m deep, 2.75 m wide)
+      const ox = (nl.x0 + nl.x1 - 8.4) / 2, rx = (nl.x1 - 8.4 - nl.x0) / 2, rz = (nl.z1 - nl.z0) / 2, aisle = 7.0;
+      const isl = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2), M.concrete);
+      isl.scale.set(rx - aisle, 1, rz - aisle); isl.position.set(ox, 0.16, nc.z); g.add(isl);
+      for (let k = 0; k < 36; k++) {                                       // the aisle's painted edges
+        const a2 = k / 36 * Math.PI * 2, c = Math.cos(a2), sn = Math.sin(a2);
+        [[rx - 0.3, rz - 0.3], [rx - aisle, rz - aisle]].forEach(([ex, ez]) => laBox(g, 0.12, 0.012, 1.2, M.paint, ox + c * ex, 0.13, nc.z + sn * ez, { ry: Math.atan2(-sn * ex, c * ez), shadow: false }));
+      }
+      const bays = [];
+      for (let z = nl.z0 + 3; z <= nl.z1 - 3; z += 4.4) { bays.push({ x: nl.x1 - 4.2, z, r: 0, y: 0.12 }); laBox(g, 8.0, 0.012, 0.12, M.paint, nl.x1 - 4.2, 0.13, z - 2.2, { shadow: false }); }
+      laParkedCars(W, bays.filter((b, i) => i % 3 !== 1), g);
+      // the taxi rank: three taxis queued in the drive on its west side, nose to tail
+      const mx = rx - aisle / 2, mz = rz - aisle / 2;
+      [-0.48, 0, 0.48].forEach(f => {
+        const t = laCarModel(0xfacc15), x = ox - mx * Math.cos(f), z = nc.z + mz * Math.sin(f);
+        t.position.set(x, 0.12, z); t.rotation.y = Math.atan2(-mz * Math.cos(f), mx * Math.sin(f)); g.add(t);
+      });
+      const taxiSign = laPolSignNight(W, 'TAXI', 1.6, 0.5, { bg: '#facc15', fg: '#111827', on: 1.2, day: 0.2 }); taxiSign.position.set(nl.x0 + 0.6, 2.6, nc.z - 13); taxiSign.rotation.y = -Math.PI / 2; g.add(taxiSign);
+      laCyl(g, 0.06, 0.06, 2.4, M.steel, nl.x0 + 0.6, 1.3, nc.z - 13.4, 8);
+      const sl = { x0: S(1668, 0).x, x1: S(1738, 0).x, z0: S(0, 1118).z, z1: S(0, 1165).z }, sc = { x: (sl.x0 + sl.x1) / 2, z: (sl.z0 + sl.z1) / 2 };
+      laBox(g, sl.x1 - sl.x0, 0.04, sl.z1 - sl.z0, M.asphalt, sc.x, 0.1, sc.z, { shadow: false });
+      laBox(g, 21, 0.012, 0.15, M.yellow, sc.x, 0.13, sc.z - 2.6, { shadow: false }); laBox(g, 21, 0.012, 0.15, M.yellow, sc.x, 0.13, sc.z + 2.6, { shadow: false });
+      const bus = laBusModel();                                              // (js/lamotors.js, real size)
+      bus.position.set(sc.x, 0.12, sc.z); bus.rotation.y = Math.PI; g.add(bus);
+      // the shelter on the bus's door side (north), on a raised kerb
+      laBox(g, 22, 0.15, 3.2, M.concrete, sc.x, 0.19, sc.z - 4.3, { shadow: false });
+      laBox(g, 7.0, 0.15, 2.6, M.canopy, sc.x - 2, 3.7, sc.z - 4.6); [-5.2, 1.2].forEach(x => laBox(g, 0.14, 3.5, 0.14, M.steel, sc.x + x, 1.95, sc.z - 5.6));
+      laBox(g, 6.4, 0.1, 0.5, M.steel, sc.x - 2, 0.75, sc.z - 5.3);
       laMergeStatic(g);
       W.group.add(g);
     }

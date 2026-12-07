@@ -155,6 +155,28 @@ function laCarModel(color, opts = {}) {
       return g;
     }
 
+// A city bus (a 40 ft low-floor bus, e.g. New Flyer Xcelsior: 12.2 m long, 2.6 m wide, 3.2 m high, 1.0 m
+// wheels, 2.5 m front overhang), length along x, its doors on the right (+z, the kerb side), weathered paint
+function laBusModel(color = 0xf8fafc, stripe = 0x1d4ed8) {
+      const g = new THREE.Group(), M = laCarMats(), paint = laCarPaint(color), band = laCarPaint(stripe);
+      const L = 19.5, W = 4.14, H = 5.1, cl = 0.45, R = 0.8, hw = W / 2, fx = L / 2 - 4.0, rx = -L / 2 + 5.2;
+      laBox(g, L, H - cl - 0.2, W, paint, 0, cl + (H - cl - 0.2) / 2, 0);                        // body
+      laBox(g, L - 1.0, 0.2, W - 0.3, paint, -0.3, H - 0.1, 0);                                  // roof
+      laBox(g, 3.0, 0.6, 2.2, M.rim, -3.5, H + 0.3, 0);                                         // roof cooling unit
+      laBox(g, L + 0.02, 0.45, W + 0.02, band, 0, 1.4, 0);                                       // the stripe
+      [-1, 1].forEach(sd => laBox(g, L - 1.6, 1.75, 0.04, M.glass, -0.3, 3.45, sd * (hw + 0.01), { shadow: false }));
+      laBox(g, 0.04, 2.2, W - 0.4, M.glass, L / 2 + 0.01, 3.2, 0, { shadow: false });             // windscreen
+      laBox(g, 0.04, 0.5, 2.4, M.head, L / 2 + 0.02, 4.6, 0, { shadow: false });                // route sign
+      // two doors on the kerb side: front (behind the front wheels' overhang) and middle
+      [[L / 2 - 1.6, 2.0], [-0.6, 2.0]].forEach(([x, w]) => laBox(g, w, 3.5, 0.05, M.glass, x, cl + 1.75, hw + 0.03, { shadow: false }));
+      [[fx, R], [rx, R]].forEach(([x, r]) => [-1, 1].forEach(sd => {
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.5, 18), M.tyre); t.rotation.x = Math.PI / 2; t.position.set(x, r, sd * (hw - 0.35)); t.castShadow = true; g.add(t);
+      }));
+      [-1, 1].forEach(sd => { laBox(g, 0.06, 0.3, 0.6, M.head, L / 2 + 0.02, 1.1, sd * (hw - 0.5), { shadow: false }); laBox(g, 0.06, 0.4, 0.4, M.trim, -L / 2 - 0.02, 1.2, sd * (hw - 0.5), { shadow: false }); });
+      g.userData.len = L; g.userData.w = W; g.userData.h = H;
+      return g;
+    }
+
 // A food truck (a step van with a kitchen body, e.g. a 20 ft / 6.1 m one: 6.1 m long, 2.4 m wide, 3.2 m high,
 // 0.8 m wheels on a 3.7 m wheelbase), length along x, the serving window on its left (-z). glow: the window's
 // lit material. Paint weathered like the cars.

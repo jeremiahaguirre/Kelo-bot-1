@@ -940,10 +940,12 @@ async function driveVehicle(v, target, label) {
 
 let returningVehicleHome = false;
 async function returnVehicleHome(v) {
-      if (!v || returningVehicleHome || state.riding) return false;
+      if (!v || returningVehicleHome || state.riding || v.broken) return false;   // (broken down: js/maintenance.js)
       if (typeof keloIsFree === 'function' && !keloIsFree()) return false;
       const type = vehicleTypeFor(v.name);
       if (!type || type.mode === 'water') return false;
+      // a flat e-scooter can't be ridden: he wheels it home to its dock by hand (js/escooter.js)
+      if (type.kind === 'scooter' && typeof fuelLeft === 'function' && fuelLeft(v) <= 0 && typeof scooterPushHome === 'function') return scooterPushHome(v);
       if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v, { quiet: true })) return false;
       if (type.mode === 'air' && typeof safeToFly === 'function' && !safeToFly(v)) return false;
       if (typeof maintTow !== 'undefined' && maintTow && maintTow.v && maintTow.v.id === v.id) return false;
@@ -984,7 +986,8 @@ function scheduleReturnHome(v) {
 async function travelTo(target, label) {
       const dist = Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z);
       // Only something he knows how to use and that has fuel/charge in it (otherwise he walks)
-      const usable = v => (typeof readyToOperate !== 'function' || readyToOperate(v.name, v, { quiet: true })) && (typeof safeToFly !== 'function' || safeToFly(v))
+      const usable = v => !v.broken && (typeof readyToOperate !== 'function' || readyToOperate(v.name, v, { quiet: true })) && (typeof safeToFly !== 'function' || safeToFly(v))
+        && (v.kind !== 'scooter' || typeof scooterRangeOk !== 'function' || scooterRangeOk(v, target)) // charge for there and back to the dock
         && (typeof canDriveThere !== 'function' || canDriveThere(v, target)); // its terrain all the way (js/trips.js)
       const ride = dist > 14 && (state.vehicles.find(v => v.kind === 'scooter' && usable(v))
         || state.vehicles.find(v => v.kind === 'air' && usable(v))

@@ -138,9 +138,71 @@ function scooterDockShow(v) {
       if (u.plug) u.plug.visible = plugged;
     }
 
+// A ride is only taken with charge for it and for the way back to the dock afterwards (burnFuel uses
+// SCOOTER_CHARGE_PER_UNIT a unit; roads wind, so straight-line distances get a third more)
+function scooterRangeOk(v, target) {
+      if (!v || !target) return false;
+      const there = Math.hypot(target.x - v.x, target.z - v.z), back = Math.hypot(SCOOTER_DOCK.x - target.x, SCOOTER_DOCK.z - target.z);
+      return scooterCharge(v) >= (there + back) * 1.33 * SCOOTER_CHARGE_PER_UNIT;
+    }
+
+// Flat away from the dock: he walks to it and wheels it home beside him (motor off, it rolls), then plugs it in
+let scooterPushing = null, scooterPushTriedAt = 0;
+async function scooterPushHome(sc) {
+      if (!sc || scooterPushing || state.riding) return false;
+      if (typeof keloIsFree === 'function' && !keloIsFree()) return false;
+      if (Math.hypot(sc.x - SCOOTER_DOCK.x, sc.z - SCOOTER_DOCK.z) < 2.2) { sc.plugged = true; scooterDockShow(sc); return true; }
+      scooterPushTriedAt = Date.now();
+      state.isBusy = true;
+      try {
+        state.moodEmoji = '🛴';
+        state.moodTitle = 'Walking to the flat e-scooter';
+        state.targetPos = typeof boardingSpot === 'function' ? boardingSpot(sc) : { x: sc.x, z: sc.z };
+        if (typeof renderAllUI === 'function') renderAllUI();
+        await waitForArrival(90000);
+        if (Math.hypot(state.botPos.x - sc.x, state.botPos.z - sc.z) > 2.6) return false;
+        state.speechBubble = 'Battery\'s flat. I\'ll wheel it home to the dock: it rolls fine with the motor off.';
+        state.moodTitle = 'Wheeling the e-scooter home to its dock';
+        scooterPushing = sc;
+        state.targetPos = { x: SCOOTER_DOCK.x - 0.9, z: SCOOTER_DOCK.z };
+        if (typeof renderAllUI === 'function') renderAllUI();
+        await waitForArrival(240000);
+      } finally {
+        scooterPushing = null;
+        state.isBusy = false;
+      }
+      if (Math.hypot(state.botPos.x - SCOOTER_DOCK.x, state.botPos.z - SCOOTER_DOCK.z) > 2.6) return false;
+      // on its stand at the dock, cable in
+      sc.x = SCOOTER_DOCK.x; sc.z = SCOOTER_DOCK.z; sc.rotY = SCOOTER_DOCK.rotY;
+      sc.plugged = true;
+      state.speechBubble = 'On the dock and plugged in. It\'ll charge up while I do something else.';
+      scooterDockShow(sc);
+      if (typeof renderVehicles3D === 'function') renderVehicles3D();
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      return true;
+    }
+// (while he wheels it, it rolls at his right hand, facing the way he walks)
+function scooterPushFrame() {
+      const sc = scooterPushing, m = sc && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[sc.id] : null;
+      if (!m) return;
+      const r = state.botRotY, fx = Math.sin(r), fz = Math.cos(r);
+      sc.x = state.botPos.x + fx * 0.35 - fz * 0.5;
+      sc.z = state.botPos.z + fz * 0.35 + fx * 0.5;
+      sc.rotY = r - Math.PI / 2;
+      m.position.set(sc.x, typeof vehicleGroundY === 'function' ? vehicleGroundY(sc) : m.position.y, sc.z);
+      m.rotation.y = sc.rotY;
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(scooterPushFrame);
+
 function scooterChargeTick() {
       const sc = findScooter();
       if (!sc) return;
+      // flat and left away from the dock (an older save, or a ride that ran it down): wheeled home when he is free
+      if (!sc.plugged && state.riding !== sc.id && scooterCharge(sc) <= 0 && !scooterPushing && Date.now() - scooterPushTriedAt > 5 * 60000
+        && typeof doWhenFree === 'function' && Math.hypot(sc.x - SCOOTER_DOCK.x, sc.z - SCOOTER_DOCK.z) >= 2.2) {
+        scooterPushTriedAt = Date.now();
+        doWhenFree(() => scooterPushHome(sc), { key: 'scooter-push-home' });
+      }
       if (sc.plugged && state.riding !== sc.id) {
         const cur = scooterCharge(sc);
         if (cur < 100) {

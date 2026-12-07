@@ -595,18 +595,20 @@ function buildWorkshop3D() {
       });
       // (animated from the frame loop: three.js never calls onBeforeRender for a Group)
       if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
+        if (wsAnimSkip(S.x, S.z)) return;
         const busy = (typeof state !== 'undefined' && state.isBuilding) || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning));
         const now = performance.now() * 0.001;
         const spin = busy ? 7.5 : 1.4;
-        roofSpinners.forEach(t => { t.rotation.y = now * spin; });
-        puffBalls.forEach(p => {
-          if (!busy) { p.material.opacity = 0; p.visible = false; return; }
+        for (let i = 0; i < roofSpinners.length; i++) roofSpinners[i].rotation.y = now * spin;
+        for (let i = 0; i < puffBalls.length; i++) {
+          const p = puffBalls[i];
+          if (!busy) { p.material.opacity = 0; p.visible = false; continue; }
           p.visible = true;
           const u = (now * 0.45 + p.userData.phase) % 1;
           p.position.set(Math.sin(u * 6 + p.userData.phase * 5) * 0.18, u * 2.1, Math.cos(u * 5) * 0.12);
           p.scale.setScalar(0.8 + u * 1.4);
           p.material.opacity = (1 - u) * 0.32;
-        });
+        }
       });
       if (typeof dressBuilding === 'function') dressBuilding(wsGroup, [[roofMat, 'metalroof', 1.2], [plinth, 'stone', 2]]);
 
@@ -631,10 +633,12 @@ function buildWorkshop3D() {
       mmLabel(crane, '10 T', 0.5, 0.2, 1.6, 0.25, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
       // (animated from the frame loop: three.js never calls onBeforeRender for a Group)
       if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
+        if (wsAnimSkip(S.x, S.z)) return;
         const busy = (typeof state !== 'undefined' && state.isBuilding) || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning));
         const t = performance.now();
         craneBeaconMat.emissiveIntensity = busy ? (1.0 + 0.9 * Math.sin(t * 0.009)) : 0.05;
-        if (busy) {
+        // (a job that moves the crane itself, the Taurus casting lift in js/cnc.js, marks it scripted)
+        if (busy && !crane.userData.scripted) {
           crane.position.z = 0.4 + Math.sin(t * 0.0007) * 2.2;
           trolley10.position.x = Math.sin(t * 0.0011) * 0.95;
           hook10.position.y = -0.35 + Math.sin(t * 0.0016) * 0.45;
@@ -846,6 +850,14 @@ function buildWorkshop3D() {
       try { buildWorkshopHangar3D(); } catch (e) { console.warn('hangar', e); }
       wsUpdateLighting();
       if (typeof perfEvery === 'function') perfEvery(4000, wsUpdateLighting); else setInterval(wsUpdateLighting, 4000);
+    }
+
+// The frame-loop animations (roof vents, exhaust, cranes) rest while he is in LA or the camera is far off
+function wsAnimSkip(x, z) {
+      if (typeof laTrip !== 'undefined' && laTrip.inLA) return true;
+      if (typeof camera === 'undefined' || !camera) return false;
+      const dx = camera.position.x - x, dz = camera.position.z - z;
+      return dx * dx + dz * dz > 160 * 160;
     }
 
 // Fewer draw calls: the building's many fixed little parts (trim, mullions, railings, columns...) are
@@ -1153,12 +1165,13 @@ function buildWorkshopHangar3D() {
       mmLabel(crane, '20 T', 0.6, 0.3, 0.62, 0.3, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
       // (animated from the frame loop: three.js never calls onBeforeRender for a Group)
       if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
+        if (wsAnimSkip(H.x, H.z)) return;
         const busy = (typeof state !== 'undefined' && state.isBuilding)
           || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning))
           || (typeof makerJob !== 'undefined' && Boolean(makerJob));
         const t = performance.now();
         hBeaconMat.emissiveIntensity = busy ? (1.0 + 0.9 * Math.sin(t * 0.009)) : 0.05;
-        if (busy) {
+        if (busy && !crane.userData.scripted) {
           crane.position.x = Math.sin(t * 0.00055) * (H.w * 0.25);
           trolley.position.z = Math.sin(t * 0.00095) * (H.d * 0.22);
           hook.position.y = -0.1 - (0.5 + 0.5 * Math.sin(t * 0.0014)) * 1.1;

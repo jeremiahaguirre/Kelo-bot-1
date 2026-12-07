@@ -135,7 +135,8 @@ const laPbrCache = {};
 // and bump, js/materials.js) instead, never flat colour. Called again when the level changes in LA.
 const LA_PBR_DRAWN = { asphalt: 'asphalt', sidewalk: 'stone', concrete: 'stone', concreteDark: 'stone', roof: 'gravel', stucco: 'plaster', promenade: 'stone', boardwalk: 'wood', brick: 'brick', ballast: 'gravel', hill: 'stone', hillDry: 'stone', canopy: 'metalroof' };
 function laPbrMaterials(M) {
-      const low = typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
+      // (the graphics level's own flag, as look.js lookCC0Material reads it: photo sets with normalDetail)
+      const low = typeof graphics === 'function' ? !graphics().normalDetail : typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
       Object.entries(LA_PBR).forEach(([k, [set, tile]]) => {
         const mat = M[k];
         if (!mat) return;

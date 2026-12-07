@@ -407,6 +407,36 @@ function buildKeloHouse3D() {
       box(0.38, 0.28, 0.04, emberMat, hX, floorY + 0.44, hZ + 0.22).castShadow = false;
       mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.9, 10), new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.6 }), hX, floorY + 1.85, hZ - 0.05);
 
+      // Earned 3D keepsakes inside/on Kelo's house (unlocked by real milestones)
+      const keepsakeSurf = new THREE.Group();
+      const surfBoard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.35, 0.06), new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.35 }));
+      const surfStripe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.25, 0.07), new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.4 }));
+      keepsakeSurf.add(surfBoard, surfStripe);
+      keepsakeSurf.position.set(wx(-1.65), floorY + 0.72, wz(d / 2 + 0.24));
+      keepsakeSurf.rotation.set(-0.22, 0.2, 0.12);
+      keepsakeSurf.visible = false;
+      house.add(keepsakeSurf);
+
+      const keepsakeClapper = new THREE.Group();
+      const clapBody = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.03), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 }));
+      const clapBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.035), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
+      clapBar.position.y = 0.11; clapBar.rotation.z = 0.18;
+      keepsakeClapper.add(clapBody, clapBar);
+      keepsakeClapper.position.set(wx(dkX + 0.52), floorY + 1.13, wz(dkZ + 0.15));
+      keepsakeClapper.rotation.y = -0.35;
+      keepsakeClapper.visible = false;
+      house.add(keepsakeClapper);
+
+      const keepsakeCraft = new THREE.Mesh(
+        new THREE.TorusGeometry(0.1, 0.035, 8, 12),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.25 })
+      );
+      keepsakeCraft.position.set(wx(hX + 0.18), floorY + 0.99, wz(hZ + 0.08));
+      keepsakeCraft.rotation.y = 0.4;
+      keepsakeCraft.visible = false;
+      house.add(keepsakeCraft);
+      window.keloHouseKeepsakes = { surf: keepsakeSurf, clapper: keepsakeClapper, craft: keepsakeCraft };
+
       // A framed mountain picture between the back window and the bookshelf
       const art = new THREE.Group();
       box(0.95, 0.7, 0.04, trimMat, 0, 0, 0, art);

@@ -11,7 +11,7 @@
   let lighthouse = null, lhBeam = null, observatory = null, ferryPier = null;
   let footbridge = null, boathouse = null, hallPedestal = null, annivBanner = null, porchRadio = null;
   let porchWreath = null, heirloomTree = null, wildflowerGroup = null, aurora = null, meteor = null;
-  let laStar = null, laPoster = null, laLoftSign = null;
+  let laStar = null, laPoster = null, laPropsFor = null;
   let meteorNextAt = 0, meteorStartAt = 0;
   const LT_WREATH_COLOURS = { Spring: 0xf472b6, Summer: 0xfacc15, Autumn: 0xea580c, Winter: 0x16a34a };
 
@@ -146,20 +146,58 @@
     ferryPier.visible = false;
     scene.add(ferryPier);
 
-    // 4. Foothill Scenic Footbridge (#4)
+    // 4. Foothill Scenic Footbridge (#4): a steel footbridge carrying the walk from the balloon field to
+    // the west forest over the Quarry Haul Road, with 5.5 m clear under it for the haul trucks, a stair
+    // tower at each end beside the road (never over it) and a 1.1 m railing
     footbridge = new THREE.Group();
-    const fbDeck = new THREE.Mesh(
-      new THREE.BoxGeometry(2.2, 0.2, 6.5),
-      new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.86 })
-    );
-    fbDeck.position.y = 0.55;
-    [-1.0, 1.0].forEach(rx => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.75, 6.5), pierPostMat);
-      rail.position.set(rx, 0.95, 0);
-      footbridge.add(rail);
+    const fbRoad = typeof SITE !== 'undefined' && SITE.roads ? SITE.roads.find(r => r.id === 'quarry_road') : null;
+    const fbA = fbRoad ? fbRoad.pts[2] : [-150, -100], fbB = fbRoad ? fbRoad.pts[3] : [-160, -150];
+    const fbX = (fbA[0] + fbB[0]) / 2, fbZ = (fbA[1] + fbB[1]) / 2;
+    const fbLen = Math.hypot(fbB[0] - fbA[0], fbB[1] - fbA[1]);
+    const fbRd = { x: (fbB[0] - fbA[0]) / fbLen, z: (fbB[1] - fbA[1]) / fbLen };   // along the road
+    const fbAcross = { x: -fbRd.z, z: fbRd.x };                                     // across it
+    const fbY = getIslandGroundHeight(fbX, fbZ);
+    const fbH = 5.5 * 1.6 + 0.3, fbSpan = 26, fbW = 2.4, fbRun = 14.4;   // deck height, span, width, stair run
+    const fbSteel = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.6 });
+    const fbDeckMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.86 });
+    const fbBox = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; footbridge.add(m); return m; };
+    // (local x runs across the road, local z along it)
+    fbBox(fbSpan, 0.3, fbW, fbDeckMat, 0, fbH, 0);
+    [-1, 1].forEach(sz => {
+      fbBox(fbSpan, 0.12, 0.12, fbSteel, 0, fbH + 1.76, sz * fbW / 2);             // handrail / top chord
+      fbBox(fbSpan, 0.35, 0.18, fbSteel, 0, fbH - 0.3, sz * fbW / 2);               // edge girder
+      for (let x = -fbSpan / 2; x <= fbSpan / 2 + 0.01; x += fbSpan / 10) fbBox(0.1, 1.76, 0.1, fbSteel, x, fbH + 0.88, sz * fbW / 2);
     });
-    footbridge.add(fbDeck);
-    footbridge.position.set(-8, getIslandGroundHeight(-8, -24), -24);
+    [-1, 1].forEach(sx => {
+      const ex = sx * fbSpan / 2;
+      // a column pair under each end of the span and a landing
+      [-1, 1].forEach(sz => fbBox(0.4, fbH, 0.4, fbSteel, ex, fbH / 2, sz * (fbW / 2 - 0.2)));
+      fbBox(3.0, 0.3, fbW + 0.4, fbDeckMat, ex + sx * 0.3, fbH, 0);
+      // the stair, running down alongside the road from the landing, its flight as a sloped deck with
+      // treads, stringers and a railing
+      const sx0 = ex + sx * (fbW / 2 + 0.6), slope = Math.atan2(fbH, fbRun), flight = Math.hypot(fbH, fbRun);
+      const stair = new THREE.Group();
+      stair.position.set(sx0, fbH / 2, fbW / 2 + fbRun / 2);
+      stair.rotation.x = slope;
+      const st = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; stair.add(m); };
+      st(fbW - 0.4, 0.22, flight, fbDeckMat, 0, 0, 0);
+      [-1, 1].forEach(s2 => { st(0.12, 0.45, flight, fbSteel, s2 * (fbW - 0.4) / 2, 0, 0); st(0.08, 0.08, flight, fbSteel, s2 * (fbW - 0.4) / 2, 1.76, 0); });
+      for (let k = 0; k < 32; k++) st(fbW - 0.5, 0.06, 0.12, fbSteel, 0, 0.14, -flight / 2 + (k + 0.5) * flight / 32);
+      footbridge.add(stair);
+      fbBox(0.3, fbH / 2, 0.3, fbSteel, sx0, fbH / 4, fbW / 2 + fbRun / 2);   // the stair's mid-span prop
+    });
+    footbridge.position.set(fbX, fbY, fbZ);
+    footbridge.rotation.y = Math.atan2(-fbAcross.z, fbAcross.x);
+    // solid where the stair towers stand on the ground (the road under the span stays open)
+    const fbObs = [];
+    [-1, 1].forEach(sx => {
+      const lx = sx * (fbSpan / 2 + fbW / 2 + 0.6);
+      for (let k = 0; k <= 4; k++) {
+        const lz = k * (fbW / 2 + fbRun) / 4;
+        fbObs.push({ x: fbX + fbAcross.x * lx - fbRd.x * lz, z: fbZ + fbAcross.z * lx - fbRd.z * lz, r: 1.6 });   // (local z runs back up the road)
+      }
+    });
+    footbridge.userData.obstacles = fbObs;
     footbridge.visible = false;
     scene.add(footbridge);
 
@@ -287,32 +325,47 @@
     meteor.visible = false;
     scene.add(meteor);
 
-    // 10. LA Hollywood Walk Star, Film Poster & Beach Loft Sign (#35, #36)
-    const laOx = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.x : 420;
-    const laOz = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.z : 0;
-    laStar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.85, 0.85, 0.04, 5),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.3 })
-    );
-    laStar.position.set(laOx + 18, 0.16, laOz + 12);
-    laStar.visible = false;
-    scene.add(laStar);
+    // 10. The LA Walk of Fame star and film poster (#35, #36) are built into the LA world at their real
+    // places (buildLaProps). (The beach loft has no building in LA yet, so it has no sign.)
+  }
 
-    laPoster = new THREE.Mesh(
-      new THREE.BoxGeometry(1.6, 2.2, 0.12),
-      new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xf43f5e, emissiveIntensity: 0.35 })
-    );
-    laPoster.position.set(laOx + 22, 2.6, laOz + 10);
-    laPoster.visible = false;
-    scene.add(laPoster);
-
-    laLoftSign = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 0.9, 0.2),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.45 })
-    );
-    laLoftSign.position.set(laOx - 24, 3.6, laOz - 16);
-    laLoftSign.visible = false;
-    scene.add(laLoftSign);
+  // LA props live in the LA world's own group (LA-local; disposed with it) at the real places: his star
+  // set into the Walk of Fame outside Star Lane, his film's poster in a lightbox on the casting office
+  function buildLaProps() {
+    const W = typeof laWorld !== 'undefined' ? laWorld : null;
+    if (!W || !W.group) { laPropsFor = null; laStar = laPoster = null; return; }
+    if (laPropsFor !== W) { laPropsFor = W; laStar = laPoster = null; }
+    const curb = typeof LA_CURB !== 'undefined' ? LA_CURB : 0.15;
+    const shop = W.shops && W.shops.starLane;
+    if (!laStar && shop && shop.g && typeof laShopToLocal === 'function') {
+      // a 0.9 m five-point brass star in a pink terrazzo square, flush with the paving
+      laStar = new THREE.Group();
+      const sq = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.6 }));
+      const shape = new THREE.Shape();
+      for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 0.29 : 0.72; k ? shape.lineTo(Math.cos(a) * r, Math.sin(a) * r) : shape.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+      const star = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.3 }));
+      star.position.y = 0.006;
+      laStar.add(sq, star);
+      const at = laShopToLocal(shop, shop.door.x + 3.2, shop.door.z + 3.6);
+      laStar.position.set(at.x, curb + 0.012, at.z);
+      laStar.rotation.y = laShopYaw(shop, 0);
+      laStar.visible = false;
+      W.group.add(laStar);
+    }
+    const off = W.studio && W.studio.offices;
+    if (!laPoster && off && off.g && typeof laShopToLocal === 'function') {
+      // a one-sheet (69 x 102 cm) in a lit poster case on the casting office front, beside its door
+      laPoster = new THREE.Group();
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.9, 0.12), new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.5, roughness: 0.4 }));
+      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.63), new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xf43f5e, emissiveIntensity: 0.35 }));
+      sheet.position.z = 0.065;
+      laPoster.add(frame, sheet);
+      const at = laShopToLocal(off, 2.6, 0.12);
+      laPoster.position.set(at.x, 0.1 + 1.6, at.z);
+      laPoster.rotation.y = laShopYaw(off, 0);
+      laPoster.visible = false;
+      W.group.add(laPoster);
+    }
   }
 
   keloEveryFrame((now) => {
@@ -340,6 +393,10 @@
     if (completed.includes('lighthouse')) ltObstacle(lighthouse);
     if (completed.includes('observatory')) ltObstacle(observatory);
     if (completed.includes('boathouse_restore')) ltObstacle(boathouse);
+    if (completed.includes('foothill_bridge') && !footbridge.userData.obstacleAdded && typeof addObstacle === 'function') {
+      footbridge.userData.obstacleAdded = true;
+      addObstacle(footbridge.userData.obstacles);
+    }
 
     if (hallPedestal) {
       hallPedestal.visible = !inLA && Boolean(lt && (lt.masterworks > 0 || (typeof state !== 'undefined' && state.workshopDone > 0)));
@@ -365,9 +422,9 @@
       );
     }
 
+    if (inLA) buildLaProps();
     if (laStar) laStar.visible = Boolean(inLA && lt && lt.laGigs > 0);
     if (laPoster) laPoster.visible = Boolean(inLA && lt && lt.laFilms && lt.laFilms.length > 0);
-    if (laLoftSign) laLoftSign.visible = Boolean(inLA && lt && lt.laLoftUnlocked);
 
     const t = now * 0.001;
     const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;

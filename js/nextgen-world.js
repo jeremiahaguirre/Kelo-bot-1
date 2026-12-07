@@ -13,7 +13,7 @@
   let cloudShadow = null, rcDrone = null, owl = null;
   let solarArray = null, hives = null, hivesPlaced = false, cavernArch = null, cavernAt = -1;
   let isletBuoy = null, butterflies = null, butterflyData = [], birds = null;
-  let sandcastle = null, rainRipple = null, laConvertible = null, laRedCarpet = null;
+  let sandcastle = null, rainRipple = null, laConvertible = null, laRedCarpet = null, laPropsFor = null;
 
   function ensureBuilt() {
     if (built || typeof scene === 'undefined' || !scene) return;
@@ -133,42 +133,9 @@
     rainRipple.position.set(0, -0.14, 11);
     scene.add(rainRipple);
 
-    // 10. LA Classic Convertible & Red Carpet (#38, #40)
-    const laOx = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.x : 420;
-    const laOz = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.z : 0;
-    laRedCarpet = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.2, 14).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.85 })
-    );
-    laRedCarpet.position.set(laOx + 16, 0.16, laOz + 14);
-    laRedCarpet.visible = false;
-    scene.add(laRedCarpet);
-
-    laConvertible = new THREE.Group();
-    const convBody = new THREE.Mesh(
-      new THREE.BoxGeometry(3.8, 0.85, 1.8),
-      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.55, roughness: 0.25 })
-    );
-    convBody.position.y = 0.55;
-    laConvertible.add(convBody);
-    laConvertible.position.set(laOx - 12, 0.15, laOz + 16);
-    laConvertible.visible = false;
-    scene.add(laConvertible);
-
-    // 11. Walk-In LA Beach Loft Interior (#37) (#27's garage lift is the Workshop's own, inside it)
-    const laLoftRoom = new THREE.Group();
-    const loftFloor = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.18, 4.5), new THREE.MeshStandardMaterial({ color: 0xd6b88a, roughness: 0.72 }));
-    const loftWall = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.8, 0.18), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 }));
-    loftWall.position.set(0, 1.4, -2.16);
-    const loftBed = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.55, 2.1), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.85 }));
-    loftBed.position.set(-1.3, 0.36, -0.7);
-    const loftRug = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.8).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.9 }));
-    loftRug.position.set(1.1, 0.11, 0.4);
-    laLoftRoom.add(loftFloor, loftWall, loftBed, loftRug);
-    laLoftRoom.position.set(laOx - 24, 0.16, laOz - 16);
-    laLoftRoom.visible = false;
-    scene.add(laLoftRoom);
-    scene.userData.keloLaLoftRoom = laLoftRoom;
+    // 10-11. The LA props (#38 premiere carpet, #40 convertible) are built into the LA world when it is
+    // built, at the real places they belong (buildLaProps). (#37's beach loft has no building in LA yet,
+    // so no loft room is drawn.)
   }
 
   // Real panels (1.7 x 1.0 m) in two rows on the Workshop's south roof slope, lying on the roof and
@@ -213,6 +180,59 @@
     const x = QUARRY_MOUTH.x + fx / fl * d, z = QUARRY_MOUTH.z + fz / fl * d;
     cavernArch.position.set(x, getIslandGroundHeight(x, z), z);
     cavernArch.rotation.y = Math.atan2(-fx, -fz);
+  }
+
+  // LA props live in the LA world's own group (LA-local coordinates; disposed with it when he leaves)
+  // and are placed from the real buildings: the premiere carpet out of Sound Stage 2's door, the
+  // convertible on Pacific Motors' front display lot
+  function buildLaProps() {
+    const W = typeof laWorld !== 'undefined' ? laWorld : null;
+    if (!W || !W.group) { laPropsFor = null; laRedCarpet = laConvertible = null; return; }
+    if (laPropsFor !== W) { laPropsFor = W; laRedCarpet = laConvertible = null; }
+    const curb = typeof LA_CURB !== 'undefined' ? LA_CURB : 0.15;
+    const st2 = W.studio && W.studio.stage;
+    if (!laRedCarpet && st2 && st2.g && typeof laShopToLocal === 'function') {
+      // a 1.5 m x 4 m carpet from the stage door across the apron, with brass posts and velvet ropes
+      laRedCarpet = new THREE.Group();
+      const carpet = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 6.4).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.85 }));
+      carpet.position.set(0, 0.02, 3.2);
+      laRedCarpet.add(carpet);
+      const brass = new THREE.MeshStandardMaterial({ color: 0xd4a537, metalness: 0.8, roughness: 0.3 });
+      const rope = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.7 });
+      [-1, 1].forEach(sx => {
+        [0.8, 3.2, 5.6].forEach(z => { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 1.5, 8), brass); post.position.set(sx * 1.6, 0.75, z); laRedCarpet.add(post); });
+        const r = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 4.8, 6).rotateX(Math.PI / 2), rope);
+        r.position.set(sx * 1.6, 1.3, 3.2);
+        laRedCarpet.add(r);
+      });
+      const at = laShopToLocal(st2, st2.door.x, st2.door.z);
+      laRedCarpet.position.set(at.x, curb, at.z);
+      laRedCarpet.rotation.y = laShopYaw(st2, 0);
+      laRedCarpet.visible = false;
+      W.group.add(laRedCarpet);
+    }
+    if (!laConvertible && typeof laMotorsFrame === 'function' && W.done && W.done.motors) {
+      // a 4.5 m open two-seater, roof down, on the pink display paving beside the cars on show
+      const Fr = laMotorsFrame(W);
+      laConvertible = new THREE.Group();
+      const paint = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.55, roughness: 0.25 });
+      const trim = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.9, roughness: 0.2 });
+      const seat = new THREE.MeshStandardMaterial({ color: 0xf5f5f4, roughness: 0.7 });
+      const glass = new THREE.MeshStandardMaterial({ color: 0x1d2a36, roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.6 });
+      const tyre = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 });
+      const box = (w, h, d, m, x, y, z, rz = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.z = rz; b.castShadow = true; laConvertible.add(b); };
+      box(7.2, 0.8, 2.8, paint, 0, 0.95, 0);
+      box(2.2, 0.5, 2.6, paint, 2.4, 1.55, 0);          // bonnet
+      box(1.6, 0.5, 2.6, paint, -2.8, 1.55, 0);         // boot deck
+      box(0.06, 0.8, 2.5, glass, 1.15, 1.95, 0, -0.35); // windscreen
+      [-0.6, 0.6].forEach(z => { box(1.0, 0.25, 1.0, seat, -0.6, 1.45, z); box(0.25, 0.9, 1.0, seat, -1.15, 1.8, z); });
+      box(7.3, 0.12, 2.9, trim, 0, 0.6, 0);             // bumpers and sill trim
+      [[2.4, 1.3], [2.4, -1.3], [-2.4, 1.3], [-2.4, -1.3]].forEach(([x, z]) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.4, 14).rotateX(Math.PI / 2), tyre); w.position.set(x, 0.55, z); laConvertible.add(w); });
+      laConvertible.position.set(Fr.x0 + 25, curb + 0.07, Fr.z0 + 6);
+      laConvertible.rotation.y = 0.5;
+      laConvertible.visible = false;
+      W.group.add(laConvertible);
+    }
   }
 
   keloEveryFrame((now) => {
@@ -283,10 +303,8 @@
       }
     }
 
+    if (inLA) buildLaProps();
     if (laRedCarpet) laRedCarpet.visible = Boolean(inLA && ng && ng.premiereAttended);
     if (laConvertible) laConvertible.visible = Boolean(inLA && ng && ng.convertibleUnlocked);
-    const ltApi = globalThis.keloLongTermApi;
-    const lt = ltApi ? ltApi.liveLongTerm(window.localStorage) : null;
-    if (scene.userData.keloLaLoftRoom) scene.userData.keloLaLoftRoom.visible = Boolean(inLA && lt && lt.laLoftUnlocked);
   });
 })();

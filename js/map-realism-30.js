@@ -8,8 +8,7 @@
   let built = false;
   let porchGlow = null, espressoSteam = null, hangarStrobe = null;
   let bonfireEmbers = null, emberData = [];
-  let laStageOnAir = null, laSpotBeam = null, laNeonSign = null, laPierLights = null;
-  let laTruckGlow = null, laLoftLamp = null;
+  let laSpotBeam = null;
 
   function ensureBuilt() {
     if (built || typeof scene === 'undefined' || !scene) return;
@@ -71,62 +70,35 @@
     scene.add(bonfireEmbers);
   }
 
-  let builtLA = false;
+  // LA (16-30): Sound Stage 2's door already has its red ON AIR lamp, the Hollywood shops their neon, the
+  // pier its string lights and the food trucks their lit serving windows (js/lastudio.js, lahollywood.js,
+  // lacoast.js, ladowntown.js), so only the premiere searchlight is added: on Sound Stage 2's roof,
+  // sweeping the night sky, built into the LA world's own group (disposed with it)
+  let laSpotFor = null;
   function ensureLaBuilt() {
-    if (builtLA || typeof scene === 'undefined' || !scene || typeof LA_ORIGIN === 'undefined') return;
-    if (typeof graphicsLevel === 'string' && graphicsLevel === 'fast') { builtLA = true; return; }
-    builtLA = true;
-
-    // 16-30. LA Expansion building- & landmark-specific realism
-    const laOx = LA_ORIGIN.x;
-    const laOz = LA_ORIGIN.z;
-
-    // 16. Sunset Studio Stage 1 blinking ON AIR sign & sweeping backlot spot
-    laStageOnAir = new THREE.Mesh(
-      new THREE.BoxGeometry(1.4, 0.42, 0.12),
-      new THREE.MeshBasicMaterial({ color: 0xef4444 })
+    const W = typeof laWorld !== 'undefined' ? laWorld : null;
+    if (!W || !W.group) { laSpotFor = null; laSpotBeam = null; return; }
+    if (laSpotFor === W && laSpotBeam) return;
+    const st2 = W.studio && W.studio.stage;
+    if (!st2 || !st2.g || typeof laShopToLocal !== 'function') return;
+    laSpotFor = W;
+    laSpotBeam = new THREE.Group();
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.3, 14), new THREE.MeshStandardMaterial({ color: 0x374151, metalness: 0.6, roughness: 0.4 }));
+    drum.rotation.x = Math.PI / 2;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 1.6), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6 }));
+    base.position.y = -0.9;
+    const beam = new THREE.Mesh(
+      new THREE.ConeGeometry(2.8, 40, 12, 1, true).translate(0, -20, 0).rotateX(Math.PI),
+      new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
     );
-    laStageOnAir.position.set(laOx - 12, 6.4, laOz - 26);
-    scene.add(laStageOnAir);
-
-    laSpotBeam = new THREE.Mesh(
-      new THREE.ConeGeometry(2.8, 18, 12, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
-    );
-    laSpotBeam.position.set(laOx - 16, 9, laOz - 22);
-    scene.add(laSpotBeam);
-
-    // 18-20. Hollywood Blvd neon flicker accent
-    laNeonSign = new THREE.Mesh(
-      new THREE.BoxGeometry(2.6, 0.45, 0.1),
-      new THREE.MeshBasicMaterial({ color: 0xf472b6 })
-    );
-    laNeonSign.position.set(laOx + 16, 4.6, laOz + 8);
-    scene.add(laNeonSign);
-
-    // 21-25. Pier string lights sway (the Ferris wheel's own rim is lit at night: js/lacoast.js)
-    laPierLights = new THREE.Mesh(
-      new THREE.BoxGeometry(0.15, 0.15, 18),
-      new THREE.MeshBasicMaterial({ color: 0xfef08a })
-    );
-    laPierLights.position.set(laOx - 56, 4.2, laOz + 16);
-    scene.add(laPierLights);
-
-    // (26: the plaza fountain runs on its own: js/ladowntown.js)
-    // 27. Park Food Trucks warm amber serving window glow & 29. Beach Loft evening lamp
-    laTruckGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.4, 1.0),
-      new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.4, side: THREE.DoubleSide })
-    );
-    laTruckGlow.position.set(laOx + 34, 1.8, laOz - 12);
-    scene.add(laTruckGlow);
-
-    laLoftLamp = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32, 8, 6),
-      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.55 })
-    );
-    laLoftLamp.position.set(laOx - 24, 2.2, laOz - 16);
-    scene.add(laLoftLamp);
+    const head = new THREE.Group();
+    head.add(drum, beam);
+    laSpotBeam.add(base, head);
+    laSpotBeam.userData.head = head;
+    laSpotBeam.userData.beam = beam;
+    const at = laShopToLocal(st2, -st2.w / 2 + 4, -4);
+    laSpotBeam.position.set(at.x, st2.H + 1.4, at.z);
+    W.group.add(laSpotBeam);
   }
 
   keloEveryFrame((now) => {
@@ -176,21 +148,16 @@
       }
     }
 
-    // LA updates
-    if (laStageOnAir) laStageOnAir.visible = inLA && (Math.floor(t * 2) % 2 === 0);
+    // LA updates: the searchlight sweeps the sky at night (not while he is inside the stage, whose
+    // roof hides then)
+    if (inLA) ensureLaBuilt();
     if (laSpotBeam) {
-      laSpotBeam.visible = inLA && dark > 0.2;
-      if (laSpotBeam.visible) laSpotBeam.rotation.z = Math.sin(t * 0.65) * 0.35;
+      const inside = typeof indoorTrip !== 'undefined' && indoorTrip.active;
+      laSpotBeam.visible = inLA && !inside;
+      laSpotBeam.userData.beam.visible = dark > 0.2;
+      const h = laSpotBeam.userData.head;
+      h.rotation.x = -0.35 + Math.sin(t * 0.4) * 0.25;
+      h.rotation.z = Math.sin(t * 0.65) * 0.45;
     }
-    if (laNeonSign) {
-      laNeonSign.visible = inLA && dark > 0.15;
-      if (laNeonSign.visible) laNeonSign.material.color.setHex(Math.sin(t * 19) > -0.88 ? 0xf472b6 : 0x831843);
-    }
-    if (laPierLights) {
-      laPierLights.visible = inLA && dark > 0.15;
-      if (laPierLights.visible) laPierLights.rotation.z = Math.sin(t * 1.4) * 0.04;
-    }
-    if (laTruckGlow) laTruckGlow.visible = inLA && dark > 0.15;
-    if (laLoftLamp) laLoftLamp.visible = inLA && dark > 0.15;
   });
 })();

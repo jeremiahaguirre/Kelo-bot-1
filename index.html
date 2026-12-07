@@ -52,8 +52,10 @@
           <button type="button" id="btnActiveJob" class="explore-bar-btn" aria-label="Jump to Active Job" title="Jump to current job site"><i class="ph-bold ph-briefcase" data-hud-emoji="🛠️" aria-hidden="true"></i><span class="hud-bar-label">Active Job</span></button>
           <button type="button" id="btnPlaces" class="explore-bar-btn" aria-expanded="false" aria-controls="explorePlaces" aria-label="Places" title="Jump to a place"><i class="ph-bold ph-map-pin" data-hud-emoji="📍" aria-hidden="true"></i><span class="hud-bar-label">Places</span></button>
           <button type="button" id="btnPointLook" class="explore-bar-btn" aria-pressed="false" aria-label="Point for Kelo" title="Tap anywhere to send Kelo-1 there"><i class="ph-bold ph-hand-pointing" data-hud-emoji="👀" aria-hidden="true"></i><span class="hud-bar-label">Point</span></button>
+          <button type="button" id="btnPhotoMode" class="explore-bar-btn explore-round" aria-pressed="false" aria-label="Photo mode" title="Hide HUD for scenic view (H)"><i class="ph-bold ph-camera" data-hud-emoji="📷" aria-hidden="true"></i></button>
           <button type="button" data-explore-help class="explore-bar-btn explore-round" aria-label="How to explore" title="How to explore (?)"><i class="ph-bold ph-question" data-hud-emoji="?" aria-hidden="true"></i></button>
         </div>
+        <button type="button" id="photoExitPill" class="hidden fixed top-3 right-3 z-50 px-3 py-1.5 rounded-full bg-slate-900/80 border border-slate-700/80 backdrop-blur text-xs font-semibold text-slate-100 shadow-lg hover:bg-slate-800 transition">Exit Photo Mode (H)</button>
         <div id="explorePreviewChip" class="hidden absolute z-20 hud-preview-chip"></div>
         <div id="contextActionPill" class="hidden absolute z-20 left-1/2 -translate-x-1/2 bottom-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/85 border border-slate-700/80 backdrop-blur text-xs text-slate-100 shadow-lg">
           <button type="button" data-ctx-act="pet" data-ctx-pet class="hidden px-2 py-0.5 rounded-full hover:bg-slate-800 transition">🐾 Pet</button>
@@ -1050,6 +1052,16 @@
         </select>
       </section>
       <section class="ui-dialog-section">
+        <h4 class="ui-section-title">Audio &amp; comfort</h4>
+        <label class="ui-label flex items-center justify-between" for="worldVolumeRange"><span>World sound effects &amp; ambience</span><span id="worldVolumeVal" class="font-mono text-xs text-slate-300">100%</span></label>
+        <input id="worldVolumeRange" type="range" min="0" max="100" value="100" class="w-full accent-sky-400">
+        <label class="flex items-center justify-between gap-3 text-xs text-slate-300 mt-2"><span>Reduced motion (disables falling leaves/snow &amp; popups)</span><input id="reducedMotionToggle" type="checkbox" role="switch" class="ui-toggle"></label>
+      </section>
+      <section class="ui-dialog-section">
+        <h4 class="ui-section-title">Milestones</h4>
+        <div id="milestonesList" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
+      </section>
+      <section class="ui-dialog-section">
         <label class="ui-section-title" for="shopContactInput">Where buyers reach you about his shop</label>
         <p class="ui-note">No payments go through the shop; you handle each order. Saved only on this device, and included when you export the shop.</p>
         <input id="shopContactInput" type="text" autocomplete="off" maxlength="300" placeholder="you@example.com or https://..." class="ui-input">
@@ -1256,6 +1268,7 @@
   <script src="./js/menuui.js"></script>
   <script src="./js/skinsui.js"></script>
   <script src="./js/laloader.js"></script>
+  <script src="./js/polish.js"></script>
   <script src="./js/worldsfx.js"></script>
 </body>
 </html>

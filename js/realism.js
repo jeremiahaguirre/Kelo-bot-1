@@ -1443,6 +1443,7 @@ function updateGrassTufts() {
   if (typeof window === 'undefined' || typeof keloEveryFrame !== 'function') return;
   let built = false, foamA = null, foamB = null, mistGroup = null, reedMesh = null;
   let fireflies = null, fireflyData = [], puddleGroup = null, hazeGroup = null;
+  let seasonPts = null, seasonData = [];
   const roadMats = [];
 
   function ensureBuilt() {
@@ -1532,6 +1533,21 @@ function updateGrassTufts() {
     hazeGroup.userData = { q: hzQ, p: hzP };
     scene.add(hazeGroup);
 
+    // 7. Seasonal particles (autumn falling leaves & winter snow flurries)
+    const sCount = 36;
+    const sPos = new Float32Array(sCount * 3);
+    for (let i = 0; i < sCount; i++) {
+      const sx = Math.sin(i * 11.7) * 26, sz = Math.cos(i * 8.3) * 18;
+      seasonData.push({ bx: sx, bz: sz, phase: (i / sCount), spd: 0.14 + (i % 5) * 0.03 });
+      sPos[i * 3] = sx; sPos[i * 3 + 1] = 6; sPos[i * 3 + 2] = sz;
+    }
+    const sGeo = new THREE.BufferGeometry();
+    sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+    const sMat = new THREE.PointsMaterial({ color: 0xf59e0b, size: 0.2, transparent: true, opacity: 0.72, depthWrite: false });
+    seasonPts = new THREE.Points(sGeo, sMat);
+    seasonPts.visible = false;
+    scene.add(seasonPts);
+
     // Collect road/concrete materials for rain sheen
     scene.traverse(o => {
       if (o.isMesh && o.material && !o.material.transparent && o.material.isMeshStandardMaterial) {
@@ -1556,6 +1572,7 @@ function updateGrassTufts() {
 
     // Morning mist
     const hr = typeof worldNow === 'function' ? worldNow().hour : 12;
+    const season = typeof worldNow === 'function' ? String(worldNow().season || '').toLowerCase() : '';
     const raining = typeof state !== 'undefined' && state.weather === 'rain';
     const mistWant = (hr >= 5 && hr <= 9.5) ? 0.18 : (raining ? 0.14 : 0);
     if (mistGroup) {
@@ -1603,6 +1620,24 @@ function updateGrassTufts() {
       pm.material.opacity += ((pBusy ? 0.18 : 0) - pm.material.opacity) * 0.05;
       pm.visible = pm.material.opacity > 0.01;
       if (pm.visible) pm.scale.setScalar(1.0 + Math.cos(t * 0.8) * 0.2);
+    }
+
+    // Seasonal falling leaves (autumn) & snow flurries (winter)
+    if (seasonPts) {
+      const reduced = typeof window !== 'undefined' && Boolean(window.keloReducedMotion);
+      const showSeason = !reduced && (season === 'autumn' || season === 'winter');
+      seasonPts.visible = showSeason;
+      if (showSeason) {
+        seasonPts.material.color.setHex(season === 'winter' ? 0xf8fafc : 0xea580c);
+        seasonPts.material.size = season === 'winter' ? 0.14 : 0.2;
+        const pos = seasonPts.geometry.attributes.position;
+        for (let i = 0; i < seasonData.length; i++) {
+          const d = seasonData[i];
+          const u = (t * d.spd + d.phase) % 1;
+          pos.setXYZ(i, d.bx + Math.sin(t * 0.9 + d.phase * 6) * 1.4, 9.0 * (1 - u), d.bz + Math.cos(t * 0.7 + d.phase * 5) * 1.1);
+        }
+        pos.needsUpdate = true;
+      }
     }
   });
 })();

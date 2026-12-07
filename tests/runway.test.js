@@ -34,6 +34,24 @@ describe('runway: built only through its build stages', () => {
     assert.equal(runInCtx(ctx, 'RUNWAY_FIELD.stage'), 'lit');
   });
 
+  it('a save made partway through the runway job reloads at the stage the job reached', () => {
+    const ctx = makeCtx();
+    const state = getState(ctx);
+    const stepOf = key => runInCtx(ctx, `RWY_STEPS.findIndex(s => s[0] === ${JSON.stringify(key)})`);
+    state.worldEdits = [{ id: 'road-1', type: 'road', pro: true, runway: true, surface: 'works', stage: 'loose', prog: 0.5 }];
+    // Grading done, side drains next (an open job after a reload is paused)
+    state.agenda = { tasks: [{ id: 't1', kind: 'roadwork', status: 'paused', step: stepOf('drain'), data: { runway: true } }], focusId: null, migrated: {} };
+    runInCtx(ctx, 'runwaySyncFromEdits()');
+    assert.equal(runInCtx(ctx, 'RUNWAY_FIELD.developed'), false);
+    assert.equal(runInCtx(ctx, 'RUNWAY_FIELD.stage'), 'graded');
+    state.agenda.tasks[0].step = stepOf('stripe');   // rolled, markings next
+    runInCtx(ctx, 'runwaySyncFromEdits()');
+    assert.equal(runInCtx(ctx, 'RUNWAY_FIELD.stage'), 'paved');
+    state.agenda.tasks[0].status = 'abandoned';
+    runInCtx(ctx, 'runwaySyncFromEdits()');
+    assert.equal(runInCtx(ctx, 'RUNWAY_FIELD.stage'), 'field');
+  });
+
   it('the strip the job builds is 720 m long and 45 m wide', () => {
     const ctx = makeCtx();
     const g = runInCtx(ctx, 'runwayStripGeometry()');

@@ -69,7 +69,7 @@ function laBuildTraffic(W) {
           m.add(sh);
           m.scale.setScalar(0.85);
           g.add(m);
-          cars.push({ m, path, loop: li, s: path.len * i / count, v: 0, max: 7 + (i % 3), len: 7.2 * 0.85, sigR });
+          cars.push({ m, path, loop: li, s: path.len * i / count, v: 0, max: 7 + (i % 3), len: 7.2 * 0.85, sig: li === 2 ? sigL : sigR });
         }
       });
       W.group.add(g);
@@ -80,9 +80,9 @@ function laBuildTraffic(W) {
         laTrafficTick(W, dt);
         const blink = Math.floor(t * 4) % 2 === 0;
         cars.forEach(c => {
-          if (!c.sigR) return;
+          if (!c.sig) return;
           const nearCorner = c.path.corners && c.path.corners.some(pt => Math.hypot(pt.x - c.m.position.x, pt.z - c.m.position.z) < 22);
-          c.sigR.visible = Boolean(nearCorner && blink);
+          c.sig.visible = Boolean(nearCorner && blink);
         });
       });
     }

@@ -257,7 +257,7 @@ function buildKeloHouse3D() {
       smokeGroup.onBeforeRender = () => {
         const season = typeof worldNow === 'function' ? String(worldNow().season || '').toLowerCase() : '';
         const hr = typeof worldNow === 'function' ? worldNow().hour : 12;
-        const active = (season === 'autumn' || season === 'winter' || hr < 8 || hr > 18) || (typeof state !== 'undefined' && (state.isSleeping || state.isCooking));
+        const active = (season === 'autumn' || season === 'winter' || hr < 8 || hr > 18) || (typeof state !== 'undefined' && state.isSleeping);
         const now = performance.now() * 0.001;
         smokePuffs.forEach(p => {
           if (!active) { p.visible = false; return; }

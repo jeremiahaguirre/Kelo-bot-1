@@ -238,7 +238,8 @@
     const inLA = typeof laTrip !== 'undefined' && laTrip.inLA;
     const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
     const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
-    const raining = typeof state !== 'undefined' && state.weather === 'rain';
+    // (the rain on screen, js/weather.js rainShown)
+    const raining = typeof rainShown === 'number' && rainShown > 0.3;
     const reduced = Boolean(window.keloReducedMotion);
 
     const api = globalThis.keloNextGenApi;

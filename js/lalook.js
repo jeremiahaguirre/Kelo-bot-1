@@ -487,11 +487,26 @@ if (typeof lookApplyLevelExtras === 'function') {
     };
 }
 
+// --- The palms other builders asked for after the street palms were planted ---------------------------
+// lacoast.js (the beach-shop plaza) and lamotors.js (the display lot) add to W.palmExtra, but laPalms (lacity.js)
+// has already run by then and nothing read it: those palms were never built. Planted here, after every builder.
+// (lacoast gives world points, lamotors LA-local ones: anything past half LA_ORIGIN is a world point.)
+function laLookExtraPalms(W) {
+      const list = W.palmExtra || [];
+      if (!list.length || typeof laPalms !== 'function') return 0;
+      const half = Math.abs(LA_ORIGIN.x) / 2;
+      const spots = list.map(p => (Math.abs(p.x) > half ? { x: p.x - LA_ORIGIN.x, z: p.z - LA_ORIGIN.z } : { x: p.x, z: p.z }));
+      laPalms(W, spots);
+      W.palmSpots = (W.palmSpots || []).concat(spots);
+      return spots.length;
+    }
+
 // --- Hooked into the LA build (after the detailed builders, before the massings and the dressing) -----------
 LA_BUILDERS.push(function laLookBuild(W) {
       laLookInit(W);
       laLookBakeHeights(W);
       laLookJoinTrees(W);
+      W.laLook.extraPalms = laLookExtraPalms(W);
       laLookContact(W);
       laLookFlags(W);
       laLookPuddles(W);
@@ -546,8 +561,10 @@ function laLookJoinTrees(W) {
       W.laLook.treeSpots = trees.map(t => t.userData.laLookTree);
       trees.forEach(t => {
         t.updateMatrixWorld(true);
-        t.children.slice().forEach(c => {
-          if (!c.isMesh) return;
+        // (the home builder can nest its parts a level down: every mesh, at any depth)
+        const parts = [];
+        t.traverse(c => { if (c.isMesh) parts.push(c); });
+        parts.forEach(c => {
           m4.multiplyMatrices(inv, c.matrixWorld);
           c.matrix.copy(m4); c.matrix.decompose(c.position, c.quaternion, c.scale);
           c.userData = {};

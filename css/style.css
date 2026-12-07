@@ -973,6 +973,30 @@ body.shopvisit-on #btnShowMinimap, body.shopvisit-on [data-where-kelo], body.sho
   border-color: rgb(148 163 184 / 0.2);
 }
 
+/* Photo / Scenic mode & floating reward popups (js/polish.js) */
+body.photo-mode #hudTop,
+body.photo-mode #exploreBar,
+body.photo-mode #explorePlaces,
+body.photo-mode #explorePreviewChip,
+body.photo-mode #contextActionPill,
+body.photo-mode #explorePad,
+body.photo-mode #hudBottom,
+body.photo-mode #keloOverheadHUD { opacity: 0 !important; pointer-events: none !important; transition: opacity 180ms ease; }
+.kelo-reward-pop {
+  position: absolute; left: 50%; bottom: 108px; transform: translateX(-50%);
+  z-index: 35; pointer-events: none; padding: 4px 12px; border-radius: 9999px;
+  background: rgb(6 78 59 / 0.9); border: 1px solid rgb(52 211 153 / 0.55);
+  color: #d1fae5; font-size: 13px; font-weight: 700; letter-spacing: 0.01em;
+  box-shadow: 0 6px 20px -4px rgb(0 0 0 / 0.55);
+  animation: keloRewardFloat 1.6s cubic-bezier(.2,.8,.2,1) forwards;
+}
+@keyframes keloRewardFloat {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.92); }
+  18% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  80% { opacity: 1; transform: translate(-50%, -22px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -34px) scale(0.96); }
+}
+
 /* .hidden always hides. In the app builds Tailwind's stylesheet loads before this one, so a component's own
    display (.ui-btn, .ui-row, .ui-empty, .journal-featured ...) used to win and "hidden" things stayed on screen.
    Elements with a responsive override (hidden sm:grid) are left to Tailwind. */

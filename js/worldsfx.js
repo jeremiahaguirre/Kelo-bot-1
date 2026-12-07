@@ -36,11 +36,14 @@
     if (!ctx || ctx.state !== 'running') return null;
     if (wsfxNodes && wsfxNodes.ctx === ctx) return wsfxNodes;
 
+    let savedVol = 1.0;
+    try { const rawV = localStorage.getItem('kelo_world_vol'); if (rawV !== null) savedVol = Math.max(0, Math.min(1, parseFloat(rawV) || 0)); } catch {}
     const master = ctx.createGain();
-    master.gain.value = 1.0;
+    master.gain.value = savedVol;
     master.connect(ctx.destination);
 
     const noiseBuf = wsfxCreateNoiseBuffer(ctx);
+    noiseBufRef = noiseBuf;
 
     // 1. AS/RS Storehouse conveyor & lift hum
     const convFilter = ctx.createBiquadFilter();
@@ -439,7 +442,49 @@
       nodes.workshop.gain.setTargetAtTime(0, t, 0.08);
       nodes.workshop.oscGain.setTargetAtTime(0, t, 0.08);
     }
+
+    // 11. Subtle surface-aware footsteps when Kelo-1 is walking outdoors
+    const walking = typeof state !== 'undefined' && state.isWalking && !state.riding;
+    if (walking && (!wsfxLastStepAt || now - wsfxLastStepAt > 420)) {
+      wsfxLastStepAt = now;
+      let surf = 'grass';
+      if (inLA) {
+        const bx = state.botPos ? state.botPos.x : 0;
+        surf = (typeof LA_ORIGIN !== 'undefined' && typeof laSheet === 'function' && bx < LA_ORIGIN.x + laSheet(318, 0).x) ? 'sand' : 'concrete';
+      } else if (state.botPos) {
+        if (Math.hypot(state.botPos.x + 190, state.botPos.z + 205) < 40) surf = 'gravel';
+        else if (Math.abs(state.botPos.x) < 12 && Math.abs(state.botPos.z + 4) < 8) surf = 'wood';
+      }
+      const att = wsfxDistAtten(state.botPos ? state.botPos.x : 0, 0, state.botPos ? state.botPos.z : 0, 6, 36);
+      if (att > 0.05 && noiseBufRef) {
+        const src = nodes.ctx.createBufferSource();
+        src.buffer = noiseBufRef;
+        const flt = nodes.ctx.createBiquadFilter();
+        flt.type = 'bandpass';
+        flt.frequency.value = surf === 'sand' ? 950 : surf === 'wood' ? 520 : surf === 'gravel' ? 1450 : surf === 'concrete' ? 780 : 640;
+        flt.Q.value = 1.6;
+        const g = nodes.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(att * 0.022, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+        src.connect(flt).connect(g).connect(nodes.master);
+        src.onended = () => { try { src.disconnect(); flt.disconnect(); g.disconnect(); } catch {} };
+        src.start(t);
+        src.stop(t + 0.085);
+      }
+    }
   }
+
+  let wsfxLastStepAt = 0;
+  let noiseBufRef = null;
+
+  window.keloSetWorldVolume = function keloSetWorldVolume(v) {
+    const vol = Math.max(0, Math.min(1, Number(v) || 0));
+    try { localStorage.setItem('kelo_world_vol', String(vol)); } catch {}
+    if (wsfxNodes && wsfxNodes.master && wsfxNodes.ctx) {
+      wsfxNodes.master.gain.setTargetAtTime(vol, wsfxNodes.ctx.currentTime, 0.04);
+    }
+  };
 
   function wsfxUnlock() {
     if (typeof state !== 'undefined' && state.soundMuted) return;

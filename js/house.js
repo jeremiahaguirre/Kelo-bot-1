@@ -617,5 +617,9 @@ function updateHouseLights(instant) {
       L.shadeMat.emissiveIntensity = 0.05 + 0.9 * L.level;
       L.lanternGlow.emissiveIntensity = 0.1 + 1.4 * L.level;
       L.bulbMat.emissiveIntensity = 0.1 + 1.6 * L.level;
-      if (L.emberMat) L.emberMat.emissiveIntensity = 0.35 + 1.15 * L.level;
+      if (L.emberMat) {
+        const nowS = performance.now() * 0.001;
+        const flicker = L.level > 0.05 ? (Math.sin(nowS * 5.3) * 0.14 + Math.sin(nowS * 8.7) * 0.08) * L.level : 0;
+        L.emberMat.emissiveIntensity = Math.max(0.2, 0.35 + 1.15 * L.level + flicker);
+      }
     }

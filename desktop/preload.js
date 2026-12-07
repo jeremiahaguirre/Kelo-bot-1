@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('keloDesktop', {
   fetchImage: (url) => ipcRenderer.invoke('kelo:image-fetch', String(url || '').slice(0, 2048)),
   onOpenSettings: (callback) => ipcRenderer.on('kelo:open-settings', () => callback()),
   onToggleMenu: (callback) => ipcRenderer.on('kelo:toggle-menu', () => callback()),
+  setTrayStatus: (text) => ipcRenderer.send('kelo:tray-status', String(text || '').slice(0, 120)),
   // Updates: the game from the website, the app from its GitHub Releases (desktop/content.js, desktop/shell-updater.js)
   updates: {
     info: () => ipcRenderer.invoke('kelo:updates-info'),

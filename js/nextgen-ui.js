@@ -86,6 +86,7 @@
       if (!alive || !document.body.contains(canvasEl)) {
         clearInterval(arcadeLoop); arcadeLoop = null;
         window.removeEventListener('keydown', onKey);
+        canvasEl.removeEventListener('pointerdown', onTap);
         return;
       }
       ctx.fillStyle = '#090d16'; ctx.fillRect(0, 0, 240, 120);
@@ -292,4 +293,20 @@
       } catch {}
     });
   }
+
+  // 5-second startup FPS probe (#7)
+  let fpsFrames = 0, fpsStart = 0;
+  function probeFps(ts) {
+    if (!fpsStart) fpsStart = ts;
+    fpsFrames += 1;
+    if (ts - fpsStart >= 5000) {
+      const avgFps = (fpsFrames * 1000) / Math.max(1, ts - fpsStart);
+      if (avgFps < 22 && typeof setGraphicsLevel === 'function' && typeof graphicsLevel === 'string' && graphicsLevel === 'high') {
+        setGraphicsLevel('balanced', false);
+      }
+      return;
+    }
+    requestAnimationFrame(probeFps);
+  }
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(probeFps);
 })();

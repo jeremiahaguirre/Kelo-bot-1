@@ -77,4 +77,14 @@ test('longterm: multi-year progression, mega-projects, capsules, field guide & s
     assert.equal(restored.landmarks[0].name, 'Kelo Lookout');
     assert.equal(restored.fieldGuide.aurora.count, 1);
   });
+
+  await t.test('runAutonomousLegacyStep advances Kelo-1 life & island snapshot summarizes cleanly', () => {
+    const lt = api.defaultLongTerm();
+    const st = { wallet: 1000, workshopDone: 4 };
+    const msg1 = api.runAutonomousLegacyStep(lt, st, 'Spring', false, '2026-06-01', 0.1);
+    assert.ok(msg1 && lt.laLoftUnlocked);
+    const snap = api.exportIslandSnapshot(lt, st);
+    const sum = api.summarizeIslandSnapshot(snap);
+    assert.ok(sum && sum.includes('Era 1'));
+  });
 });

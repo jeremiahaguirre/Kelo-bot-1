@@ -199,6 +199,35 @@
     laConvertible.position.set(laOx - 12, 0.15, laOz + 16);
     laConvertible.visible = false;
     scene.add(laConvertible);
+
+    // 11. 3D Garage Hydraulic Lift (#27) & Walk-In LA Beach Loft Interior (#37)
+    const garageLift = new THREE.Group();
+    const liftMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, metalness: 0.5, roughness: 0.4 });
+    [-1.4, 1.4].forEach(lx => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.6, 0.24), liftMat);
+      post.position.set(lx, 1.3, 0);
+      garageLift.add(post);
+    });
+    const liftBar = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.16, 0.28), liftMat);
+    liftBar.position.y = 2.55;
+    garageLift.add(liftBar);
+    garageLift.position.set(27.5, 0, -4.5);
+    scene.add(garageLift);
+    scene.userData.keloGarageLift = garageLift;
+
+    const laLoftRoom = new THREE.Group();
+    const loftFloor = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.18, 4.5), new THREE.MeshStandardMaterial({ color: 0xd6b88a, roughness: 0.72 }));
+    const loftWall = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.8, 0.18), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 }));
+    loftWall.position.set(0, 1.4, -2.16);
+    const loftBed = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.55, 2.1), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.85 }));
+    loftBed.position.set(-1.3, 0.36, -0.7);
+    const loftRug = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.8).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.9 }));
+    loftRug.position.set(1.1, 0.11, 0.4);
+    laLoftRoom.add(loftFloor, loftWall, loftBed, loftRug);
+    laLoftRoom.position.set(laOx - 24, 0.16, laOz - 16);
+    laLoftRoom.visible = false;
+    scene.add(laLoftRoom);
+    scene.userData.keloLaLoftRoom = laLoftRoom;
   }
 
   keloEveryFrame((now) => {
@@ -271,5 +300,9 @@
 
     if (laRedCarpet) laRedCarpet.visible = Boolean(inLA && ng && ng.premiereAttended);
     if (laConvertible) laConvertible.visible = Boolean(inLA && ng && ng.convertibleUnlocked);
+    const ltApi = globalThis.keloLongTermApi;
+    const lt = ltApi ? ltApi.loadLongTerm(typeof window !== 'undefined' ? window.localStorage : null) : null;
+    if (scene.userData.keloGarageLift) scene.userData.keloGarageLift.visible = !inLA;
+    if (scene.userData.keloLaLoftRoom) scene.userData.keloLaLoftRoom.visible = Boolean(inLA && lt && lt.laLoftUnlocked);
   });
 })();

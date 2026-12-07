@@ -73,6 +73,37 @@ Last updated: 2026-12-07 by Claude (coordinator session).
   - The whole map must match the sheets on branch `design/map-plan`: `docs/design/la/`, with `la-whole-map-C102-FINAL.jpg` as the master and 13 detail sheets. Scale is "full scale, wide shops".
 - **Loading:** GTA-style streaming. The game should be playable within seconds and cached on the device, with no loading screens except the tunnel. Stay on three.js and add WebGPU gradually.
 
+### The realism standard: the home world is the reference (Jeremiah, 2026-12-07)
+Everything new, in LA or anywhere else, must be built at least as real as the home world's machines and buildings. Check each item and measure it; don't judge by eye.
+- **Size:**
+  - Model in metres at 1.6 units per metre (`HV_U`, `LA_U`).
+  - Cars, trucks, doors, seats, steps, storeys, lanes and kerbs are real size. Cars are about 4.7–4.9 m long, 1.8 m wide and 1.5 m tall, with about 0.15 m ground clearance and the wheels inside the body.
+  - State the real-world reference in the code comment.
+- **Vehicles** (the reference is `js/driving.js`, `js/manoeuvre.js`, `js/boarding.js`, `js/cabs.js` and `js/heavykit.js`):
+  - **Where they drive:** on roads, in the correct lane (in LA: right-hand traffic, in the lane centre, never on the painted line). Never through buildings, kerbs, sidewalks, water, people or other vehicles.
+  - **Turning:** a real turning radius, with arcs at corners. They face the direction of travel and never slide sideways or move backwards across a junction. Many-point turns are done properly.
+  - **Speed:** a real speed profile. Accelerate and brake at about 2–3 m/s², slow down for corners, and keep to city speeds (about 11–15 m/s in town). A ride is timed by distance, not a fixed duration.
+  - **Traffic:** stop for red and amber (the amber rule), wait for cars ahead and for people on crossings.
+  - **Moving parts:** wheels spin with distance and the front wheels steer. Moving parts (booms, blades, lifts, doors) move on real pivots. Brake and indicator lights react.
+  - **Arriving and leaving:** a vehicle arrives by driving in from out of sight and leaves by driving out of sight. It never appears or vanishes in view, and never stops dead in a live lane.
+  - **Getting in and out:** Kelo walks to a real door (on the kerb side), the door opens, he sits in a real seat at real height (a driver is shown if he isn't driving), and the door closes. He never passes through a solid body. Pick-up and drop-off happen at the kerb, and he walks only on sidewalks and crossings.
+  - **Towed loads and trailers** follow real hitch geometry (no jumps, limited jackknife angle).
+- **Buildings and rooms:**
+  - real doors (0.9 × 2.1 m and up) and storeys (3–4.6 m);
+  - lifts and stairs he really uses;
+  - lit rooms (`lightPower`, `ownLight`);
+  - materials with weathering like the home world (`hvGrime`-style dirt and wear, PBR materials);
+  - things stand on the ground, with no floating or sinking.
+- **Kelo does it himself:** no teleporting, no instant results. Every task is walked, carried, driven or built on the spot, and supplies come only through the Post Office.
+- **Honest UI:** ETAs, captions, titles and the diary match what is really happening and update when it ends.
+- **Performance:**
+  - no per-frame allocations (pass `out` objects);
+  - dispose every geometry, material and texture a feature creates;
+  - LA objects go on `LA_LAYER` (`laOnLayers`).
+- **Proof needed:**
+  - a live run in the game with no help, sampled about every 100 ms (speed, acceleration, lane offset, heading against direction of travel, light state, clearances);
+  - screenshots of each step, looked at by the person reporting.
+
 ### More game rules decided by Jeremiah during the review (2026-12-07)
 - Kelo chooses big purchases (the LA penthouse) himself through his normal goal pipeline. There is no buy button.
 - The LA loft is a real penthouse at the top of Tower B. The lift is in the **middle** of the skyscraper, in a central stone core, and he rides it up to buy and to visit.

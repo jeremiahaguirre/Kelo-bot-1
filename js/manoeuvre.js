@@ -16,6 +16,10 @@ const MAN_HEADINGS = 36;           // heading bins (10°)
 const MAN_STEP = 1.1;              // arc length of one move (units)
 const MAN_MAX_EXP = 45000;         // search budget
 const manStats = { plans: 0, ok: 0, ms: 0, lastExp: 0 };
+// A stop with a heading that is not a parking bay (js/vehicles.js driveVehicle opts.rotY: the tow truck backing
+// up to a broken machine): planned into like a bay while it is set
+let manPoseGoal = null;   // { x, z, rotY }
+function manSetPoseGoal(g) { manPoseGoal = g ? { x: g.x, z: g.z, rotY: g.rotY } : null; if (!g) manState.tried = ''; }
 let manBuf = null;
 function manWrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 // Hard cells: the ground itself (steep, lake) and solid obstacles (the walking grid, not widened)
@@ -141,6 +145,7 @@ function manPlan(s, goal, me, opts = {}) {
 const manState = { traj: null, i: 0, s: 0, v: 0, pause: 0, goal: null, tried: '' };
 function manParkingBays(me) {
       const bays = [];
+      if (manPoseGoal) bays.push([manPoseGoal.x, manPoseGoal.z, manPoseGoal.rotY]);
       if (typeof YARD_HEAVY_BAYS !== 'undefined') bays.push(...YARD_HEAVY_BAYS);
       if (typeof MACHINE_PARK_BAYS !== 'undefined') bays.push(...MACHINE_PARK_BAYS);
       if (typeof MACHINE_PARK_OVERFLOW !== 'undefined') bays.push(...MACHINE_PARK_OVERFLOW);
@@ -172,7 +177,7 @@ function manConsider(from, route, to, force = false) {
       const h = state.botRotY || 0;
       // a parking bay: the last stretch is planned into the bay with the bay's heading
       const bay = manParkingBays(me).find(([x, z]) => Math.hypot(x - to.x, z - to.z) < 1);
-      if (bay && Math.hypot(from.x - bay[0], from.z - bay[1]) < 26) {
+      if (bay && Math.hypot(from.x - bay[0], from.z - bay[1]) < (manPoseGoal && bay[0] === manPoseGoal.x && bay[1] === manPoseGoal.z ? 40 : 26)) {
         const key = 'bay:' + bay[0] + ',' + bay[1];
         if (manState.tried === key) return false;
         manState.tried = key;

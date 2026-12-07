@@ -160,10 +160,10 @@ async function airPreflight(v) {
     }
 if (typeof driveVehicle === 'function') {
   const airBaseDrive = driveVehicle;
-  driveVehicle = async function (v, target, label) {
+  driveVehicle = async function (v, target, label, opts) {
       const kind = typeof flyKindOf === 'function' ? flyKindOf(v) : null;
       if (kind && kind !== 'plane' && state.riding !== v.id) await airPreflight(v);
-      return airBaseDrive(v, target, label);
+      return airBaseDrive(v, target, label, opts);
     };
 }
 if (typeof flyPlaneCircuit === 'function') {

@@ -175,7 +175,7 @@ function maintCheck(v) {
 // A broken-down machine will not drive (it stays where it stopped); a limping one goes at half speed
 if (typeof driveVehicle === 'function') {
   const maintBaseDrive = driveVehicle;
-  driveVehicle = async function (v, target, label) {
+  driveVehicle = async function (v, target, label, opts) {
       if (v && v.broken) maintClearStale(v);
       if (v && v.broken) {
         const plain = typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name;
@@ -193,14 +193,14 @@ if (typeof driveVehicle === 'function') {
           v.broken.crawled = true;
         }
         maintNote('crawl', { id: v.id, to: target && [+target.x.toFixed(1), +target.z.toFixed(1)] });
-        return maintBaseDriveLimp(maintBaseDrive, v, target, label);
+        return maintBaseDriveLimp(maintBaseDrive, v, target, label, opts);
       }
       const st = v ? maintStatus(v) : null;
       if (st && st.limp) {
-        const r = await maintBaseDriveLimp(maintBaseDrive, v, target, label);
+        const r = await maintBaseDriveLimp(maintBaseDrive, v, target, label, opts);
         return r;
       }
-      return maintBaseDrive(v, target, label);
+      return maintBaseDrive(v, target, label, opts);
     };
 }
 let maintLimpId = null, maintLimpApplied = false;
@@ -219,10 +219,10 @@ function maintCrawlOk(v, target) {
       if (!T || !target || !Number.isFinite(target.x) || !Number.isFinite(target.z)) return false;
       return Math.hypot(target.x - T.x, target.z - T.z) <= MAINT_CRAWL && Math.hypot(v.x - T.x, v.z - T.z) <= MAINT_CRAWL;
     }
-async function maintBaseDriveLimp(base, v, target, label) {
+async function maintBaseDriveLimp(base, v, target, label, opts) {
       // (the drive sets ridingSpeed from the vehicle type when he climbs in: halved for as long as he rides)
       maintLimpId = v.id; maintLimpApplied = false;
-      try { return await base(v, target, label); } finally { maintLimpId = null; maintLimpApplied = false; }
+      try { return await base(v, target, label, opts); } finally { maintLimpId = null; maintLimpApplied = false; }
     }
 // A repair (any garage service) clears a breakdown once nothing is left at 'broken'
 function maintRepaired(v, part) {
@@ -697,6 +697,8 @@ if (typeof garageHallVisit === 'function') {
 // ever goes where the tow machine has just been), unhooks there and leaves it for the repair.
 const MAINT_TOWERS = ['wrecker', 'dozer', 'truck', 'excavator', 'grader', 'mixer', 'farmbigtractor', 'farmtractor'];
 const MAINT_CHAIN = 3;   // units of chain between the two
+const MAINT_REACH = 1.5, MAINT_REACH_TURN = 0.2;   // how close (units) and how straight (radians) the tow machine must stop to hook up
+const MAINT_TOW_ARRIVE = 4;   // units: the tow machine got to the shop spot
 const MAINT_LIFT_GAP = 2.1;   // units (1.3 m) from the tow truck's back to a lifted machine's front: the wheel-lift's
                               // cradles (about 3.5 m back from the truck) then sit under its front tyres
 const MAINT_LIFT_PITCH = 0.08, MAINT_LIFT_RISE = 0.35;   // a lifted machine: nose up (radians) and how much higher (units)
@@ -806,10 +808,15 @@ async function maintTowIn(v, service) {
       const tb = parkBody(tow, vehicleMeshes[tow.id]);
       const ahead = vb.cx + vb.len / 2 + (lift ? MAINT_LIFT_GAP : MAINT_CHAIN) + tb.len / 2 - tb.cx;
       const spot = { x: v.x + fx * ahead, z: v.z + fz * ahead };
-      maintNote('tow-start', { id: v.id, tow: tow.id, spot: [+spot.x.toFixed(1), +spot.z.toFixed(1)] });
-      await driveVehicle(tow, spot, `Bringing the ${plain(tow)} to tow the ${plain(v)}`);
-      if (state.riding || Math.hypot(tow.x - spot.x, tow.z - spot.z) > 4) {
-        maintNote('tow-failed', { id: v.id, tow: tow.id, step: 'reach', towAt: [+tow.x.toFixed(1), +tow.z.toFixed(1)] });
+      // (it backs up to it, as a wrecker does: first to a spot a little further on in that line, then the last
+      // stretch is a manoeuvre into place, lined up with the broken machine)
+      const via = { x: spot.x + fx * (tb.len * 0.6 + 4), z: spot.z + fz * (tb.len * 0.6 + 4) };
+      maintNote('tow-start', { id: v.id, tow: tow.id, spot: [+spot.x.toFixed(1), +spot.z.toFixed(1)], from: [+tow.x.toFixed(1), +tow.z.toFixed(1)] });
+      await driveVehicle(tow, spot, `Bringing the ${plain(tow)} to tow the ${plain(v)}`, { rotY: a, via });
+      const off = Math.hypot(tow.x - spot.x, tow.z - spot.z), turn = Math.abs(Math.atan2(Math.sin((tow.rotY || 0) - a), Math.cos((tow.rotY || 0) - a)));
+      maintNote('tow-reach', { id: v.id, off: +off.toFixed(2), turn: +turn.toFixed(3) });
+      if (state.riding || off > MAINT_REACH || turn > MAINT_REACH_TURN) {
+        maintNote('tow-failed', { id: v.id, tow: tow.id, step: 'reach', towAt: [+tow.x.toFixed(1), +tow.z.toFixed(1)], off: +off.toFixed(2), turn: +turn.toFixed(3) });
         state.speechBubble = `I couldn't get the ${plain(tow)} up to the ${plain(v)} to tow it. I'll try again later.`;
         maintTowLater(v);
         return 'tow-failed';
@@ -837,6 +844,7 @@ async function maintTowIn(v, service) {
         // 3. to the shop: the tow machine stops so the towed one ends at the shop spot
         const dest = to ? { x: to.x, z: to.z } : null;
         if (dest) await driveVehicle(tow, dest, `Towing the ${plain(v)} to ${to.name}`);
+        if (dest) maintNote('tow-arrive', { id: v.id, towOff: +Math.hypot(tow.x - dest.x, tow.z - dest.z).toFixed(2), vOff: +Math.hypot(v.x - dest.x, v.z - dest.z).toFixed(2) });
       } finally {
         maintTow.following = false;
         if (chain.parent) chain.parent.remove(chain);
@@ -847,7 +855,7 @@ async function maintTowIn(v, service) {
       }
       // 4. unhook; at the shop it waits there for its repair (a tow that stopped short leaves it where it is)
       state.targetPos = boardingSpot(v); await waitForArrival(30000);
-      if (!to || Math.hypot(v.x - to.x, v.z - to.z) > MAINT_CRAWL) {
+      if (!to || Math.hypot(tow.x - to.x, tow.z - to.z) > MAINT_TOW_ARRIVE || Math.hypot(v.x - to.x, v.z - to.z) > MAINT_CRAWL) {
         state.speechBubble = `Unhooked. The tow stopped short of the shop, so the ${plain(v)} waits here. I'll tow it the rest of the way later.`;
         maintNote('tow-failed', { id: v.id, tow: tow.id, step: 'tow', at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: to && [to.x, to.z] });
         maintTowLater(v);
@@ -897,6 +905,7 @@ async function maintLiftTow(v, tow, to, controls, front) {
       maintNote('lifted', { id: v.id, tow: tow.id });
       try {
         if (to) await driveVehicle(tow, { x: to.x, z: to.z }, `Towing the ${plain(v)} to ${to.name} on the wheel-lift`);
+        if (to) maintNote('tow-arrive', { id: v.id, towOff: +Math.hypot(tow.x - to.x, tow.z - to.z).toFixed(2), vOff: +Math.hypot(v.x - to.x, v.z - to.z).toFixed(2), lift: true });
       } finally {
         maintTow.following = false;
         maintTow = null;
@@ -909,7 +918,7 @@ async function maintLiftTow(v, tow, to, controls, front) {
       await wait(1200);
       await maintLiftArm(tow, 'stowed', 1800);
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
-      if (!to || Math.hypot(v.x - to.x, v.z - to.z) > MAINT_CRAWL) {
+      if (!to || Math.hypot(tow.x - to.x, tow.z - to.z) > MAINT_TOW_ARRIVE || Math.hypot(v.x - to.x, v.z - to.z) > MAINT_CRAWL) {
         state.speechBubble = `Down off the wheel-lift. The tow stopped short of the shop, so the ${plain(v)} waits here. I'll tow it the rest of the way later.`;
         maintNote('tow-failed', { id: v.id, tow: tow.id, step: 'tow', at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: to && [to.x, to.z] });
         maintTowLater(v);

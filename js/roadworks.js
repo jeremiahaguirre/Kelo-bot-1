@@ -325,17 +325,29 @@ function rwPaverModel() {
       [-1, 1].forEach(z => b.add(rod([-0.3, 0.9, z * 1.25], [-1.9, 0.45, z * 1.25], 0.07, RW_DARK)));   // tow arms
       return miniature(b, { seat: { x: -1.1, y: 2.3 - KELO_SIT_OFFSET, z: -0.5 }, screed, auger, hopperMix });
     }
+// The machine he rides works only while it moves: roller drums vibrate, the paver's auger turns (about
+// 4.8 rad/s, whatever the frame rate) and its screed floats. The hot mix shows in the hopper only while
+// a load tipped into it is being laid (rwHopperLoaded, in the paving steps).
+function rwHopperLoaded(paver, on) {
+      const m = paver && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[paver.id] : null;
+      if (!m || !m.userData) return;
+      m.userData.hopperLoaded = Boolean(on);
+      if (m.userData.hopperMix) m.userData.hopperMix.visible = Boolean(on);
+    }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(now => {
   if (!state.riding || typeof vehicleMeshes === 'undefined') return;
   const m = vehicleMeshes[state.riding], u = m && m.userData;
-  if (!u) return;
+  if (!u || !(u.drums || u.auger || u.screed)) return;
+  const dt = u.rwLastT ? Math.min(0.1, (now - u.rwLastT) / 1000) : 0;
+  const moved = u.rwLastT ? Math.abs(m.position.x - u.rwLastX) + Math.abs(m.position.z - u.rwLastZ) > 1e-4 : false;
+  u.rwLastT = now; u.rwLastX = m.position.x; u.rwLastZ = m.position.z;
   if (u.drums && u.drums.length) {
-    const vib = Math.sin(now * 0.08) * 0.01;
+    const vib = moved ? Math.sin(now * 0.08) * 0.01 : 0;
     u.drums.forEach((d, i) => { d.position.y = (d.userData.wheelRadius || 0.62) + (i % 2 ? -vib : vib); });
   }
-  if (u.auger) u.auger.rotation.y += 0.08;
-  if (u.screed) u.screed.position.y = 0.22 + Math.sin(now * 0.07) * 0.008;
-  if (u.hopperMix) u.hopperMix.visible = true;
+  if (u.auger && moved) u.auger.rotation.y += 4.8 * dt;
+  if (u.screed) u.screed.position.y = 0.22 + (moved ? Math.sin(now * 0.07) * 0.008 : 0);
+  if (u.hopperMix) u.hopperMix.visible = Boolean(u.hopperLoaded);
 });
 
 // Tools and materials, in item units (about a metre), like the other groundwork tools
@@ -862,8 +874,9 @@ const RW_STEP_RUN = {
     await driveVehicle(paver, rwAlong(e, f0), 'Setting the paver at the joint');
     await driveVehicle(truck, rwAlong(e, Math.max(0, f0 - 0.08), -0.2), 'Backing the hot mix up to the paver');
     await rwTipTruck(truck);
+    rwHopperLoaded(paver, true);
     const stop = rwWatch(e, 'hot', f0, f1);
-    try { await driveVehicle(paver, rwAlong(e, f1), 'Laying the mat with the paver'); } finally { stop(); }
+    try { await driveVehicle(paver, rwAlong(e, f1), 'Laying the mat with the paver'); } finally { stop(); rwHopperLoaded(paver, false); }
     const name = hotMixName && hotMixName();
     if (name) useUpItem(name, 1, { quiet: true, why: 'paving my road' });
     if (typeof plantReconcileLoads === 'function') plantReconcileLoads();
@@ -1250,11 +1263,12 @@ async function rwyPaveSection(t) {
       await driveVehicle(paver, rwAlong(e, f0), 'Setting the paver at the joint');
       await driveVehicle(truck, rwAlong(e, Math.max(0, f0 - 0.01), -0.3), 'Hauling hot mix from my plant to the paver');
       await rwTipTruck(truck);
+      rwHopperLoaded(paver, true);
       const name = hotMixName && hotMixName();
       if (name) useUpItem(name, 1, { quiet: true, why: 'paving the runway' });
       if (typeof plantReconcileLoads === 'function') plantReconcileLoads();
       const stop = rwWatch(e, 'hot', f0, f1);
-      try { await driveVehicle(paver, rwAlong(e, f1), 'Laying the runway mat'); } finally { stop(); }
+      try { await driveVehicle(paver, rwAlong(e, f1), 'Laying the runway mat'); } finally { stop(); rwHopperLoaded(paver, false); }
       if (roller) { await driveVehicle(roller, rwAlong(e, f0), 'Breakdown rolling behind the paver'); await driveVehicle(roller, rwAlong(e, f1), 'Breakdown rolling'); }
       J.hmaDone = (J.hmaDone || 0) + share;
       if (RW_GEAR.paver.skill) gainSkill(RW_GEAR.paver.skill[0], RW_GEAR.paver.skill[1], 5);

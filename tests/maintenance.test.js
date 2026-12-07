@@ -316,4 +316,37 @@ describe('maintenance: the air filter is part of the oil service', () => {
     // and the engine job no longer waits for it
     assert.equal(runInCtx(ctx, `maintPartsMissing(state.vehicles[0], 'engine').some(l => l.id === 'svc-airFilter')`), false);
   });
+
+  it('the air filter already sent on the engine list is not asked for again on the oil list', () => {
+    const ctx = setup();
+    add(ctx, { id: 't', name: 'A diesel dump truck', kind: 'truck', x: 0, z: 0 });
+    runInCtx(ctx, `state.requestsToUser = [{ id: 'eng', category: 'joblist', service: true, svcVehicle: 't', svcKind: 'engine', fulfilled: true, declined: false,
+      lines: ['oil', 'oilFilter', 'airFilter'].map(k => ({ id: 'svc-' + k, fk: 'svc', key: maintParts(state.vehicles[0])[k], name: maintParts(state.vehicles[0])[k], qty: 1, sent: 1, got: 0 })) }]`);
+    // a new oil list: oil and oil filter, no air filter
+    const req = runInCtx(ctx, `maintSendList(state.vehicles[0], 'oil')`);
+    assert.deepEqual([...req.lines.map(l => l.id)], ['svc-oil', 'svc-oilFilter']);
+    // an older oil list without it is not given it either
+    runInCtx(ctx, `state.requestsToUser = state.requestsToUser.filter(r => r.svcKind !== 'oil'); state.requestsToUser.push({ id: 'oldoil', category: 'joblist', service: true, svcVehicle: 't', svcKind: 'oil', fulfilled: true, declined: false,
+      lines: maintServiceLines(state.vehicles[0], 'oil').filter(l => l.id !== 'svc-airFilter').map(l => ({ ...l, sent: 1, got: 0 })) })`);
+    const old = runInCtx(ctx, `maintListRequest(state.vehicles[0], 'oil')`);
+    assert.ok(!old.lines.some(l => l.id === 'svc-airFilter'));
+    assert.equal(old.fulfilled, true);
+    // nor one he is carrying to the shop
+    runInCtx(ctx, `state.requestsToUser = []; maintLedgerOf(maintParts(state.vehicles[0]).airFilter).carrying = 1`);
+    assert.ok(!runInCtx(ctx, `maintSendList(state.vehicles[0], 'oil')`).lines.some(l => l.id === 'svc-airFilter'));
+  });
+
+  it('after the job the used parts are not asked for again', async () => {
+    const ctx = setup();
+    add(ctx, { id: 't', name: 'A diesel dump truck', kind: 'truck', x: 0, z: 0 });
+    runInCtx(ctx, `const req = maintSendList(state.vehicles[0], 'oil'); req.lines.forEach(l => { l.sent = 1; }); req.fulfilled = true;
+      maintServiceLines(state.vehicles[0], 'oil').forEach(l => { maintLedgerOf(l.key).owned = 1; })`);
+    const r = await runInCtx(ctx, `runMachineJob('garage', { vehicle: state.vehicles[0], service: 'oil' })`);
+    assert.equal(r, true);
+    const req = runInCtx(ctx, `state.requestsToUser.find(r => r.svcKind === 'oil')`);
+    assert.equal(req.used, true);
+    assert.equal(req.fulfilled, true);
+    assert.ok(req.lines.every(l => l.sent > 0), 'no unsent line added back');
+    assert.equal(runInCtx(ctx, `maintListRequest(state.vehicles[0], 'oil')`), null);
+  });
 });

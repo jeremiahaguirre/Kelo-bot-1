@@ -2599,7 +2599,13 @@ function keloIsFree() {
 
 function hasQueuedFreeJob() {
       const now = Date.now();
-      for (let i = freeQueue.length - 1; i >= 0; i--) if (freeQueue[i].expires < now) { freeQueue.splice(i, 1); freeQueueDropped++; }
+      for (let i = freeQueue.length - 1; i >= 0; i--) {
+        if (freeQueue[i].expires >= now) continue;
+        const [job] = freeQueue.splice(i, 1);
+        freeQueueDropped++;
+        // the caller's clean-up for a job that never ran (js/assembly.js clears its planning flag with it)
+        if (typeof job.onDrop === 'function') { try { job.onDrop(); } catch (e) { console.warn('A dropped job could not clean up:', e); } }
+      }
       return freeQueue.length > 0;
     }
 
@@ -2613,7 +2619,7 @@ function doWhenFree(fn, opts = {}) {
       if (freeQueue.some(j => j.key === key)) return false;
       const now = Date.now();
       const delay = Math.max(0, Number.isFinite(opts.delayMs) ? opts.delayMs : 3000);
-      freeQueue.push({ fn, key, notBefore: now + delay, expires: now + (opts.maxWaitMs || 45 * 60000) });
+      freeQueue.push({ fn, key, notBefore: now + delay, expires: now + (opts.maxWaitMs || 45 * 60000), onDrop: typeof opts.onDrop === 'function' ? opts.onDrop : null });
       if (!freeQueueTimer) freeQueueTimer = setInterval(runFreeQueue, 2500);
       if (delay < 2500) setTimeout(runFreeQueue, delay + 25);
       return true;

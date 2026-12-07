@@ -456,8 +456,8 @@ async function laRideCoaster(W) {
         }
         C.wantStop = true;
         state.moodTitle = 'Waiting for the roller coaster';
-        // (the train always comes round to the station within a lap: wait for it, never move it there)
-        while (!C.hold) await laWait(100);
+        // (the train always comes round to the station within a lap: wait for it, never jump it there)
+        await laCoasterInStation(C);
         await laWait(350);
         C.lapDist = 0;
         // step over into the front car and sit down, then off it goes
@@ -477,7 +477,7 @@ async function laRideCoaster(W) {
           await laWait(100);
         }
         C.wantStop = true;
-        while (!C.hold) await laWait(100);
+        await laCoasterInStation(C);
         // stand up and step back out on to the station deck
         indoorTrip.pose = null;
         await laTween(900, k => { C.boardK = 1 - k; });
@@ -504,6 +504,27 @@ async function laRideCoaster(W) {
       }
     }
 
+// Wait for the coaster train to stop in the station. The rides move in the frame loop; with no frames for a
+// minute (a hidden tab) the train is brought in along its own track over a few seconds instead
+async function laCoasterInStation(C) {
+      const t0 = Date.now();
+      while (!C.hold && Date.now() - t0 < 60000) await laWait(100);
+      if (C.hold) return;
+      C.hold = true; C.wantStop = false;
+      const u0 = C.u, du = ((C.stationU - u0) % 1 + 1) % 1;
+      await laTween(4000, k => { const e = k * k * (3 - 2 * k); C.u = (u0 + du * e) % 1; });
+      C.u = C.stationU;
+    }
+// The same for the carousel: it turns on to the gate (rotation boardTheta, 3/2 pi, mod 2 pi) and stops
+async function laCarouselAtGate(cr) {
+      const t0 = Date.now();
+      while (!cr.hold && Date.now() - t0 < 60000) await laWait(100);
+      if (cr.hold) return;
+      cr.hold = true; cr.wantStop = false;
+      const TAU = Math.PI * 2, r0 = cr.spin.rotation.y, d = ((Math.PI * 1.5 - r0) % TAU + TAU) % TAU;
+      await laTween(3000, k => { cr.spin.rotation.y = r0 + d * (k * k * (3 - 2 * k)); });
+    }
+
 // Ride the pier carousel: walk to the edge, mount horse 0, ride ~9 seconds, dismount cleanly
 async function laRideCarousel(W) {
       const cr = W && W.carousel;
@@ -519,7 +540,7 @@ async function laRideCarousel(W) {
         }
         // it stops with horse 0 at the gate; he steps up on to the platform beside it and climbs on
         cr.wantStop = true;
-        while (!cr.hold) await laWait(100);   // (within a turn it stops at the gate)
+        await laCarouselAtGate(cr);   // (within a turn it stops at the gate)
         await laWalkLocal([{ x: cr.c.x, z: cr.c.z + 7.5, y: cr.Y }, { x: cr.c.x, z: cr.c.z + 5.4 * 1.12, y: cr.Y + 0.4 }], 1.2);
         cr.mountK = 0;
         cr.rider = 0;
@@ -531,7 +552,7 @@ async function laRideCarousel(W) {
         await laWait(9000);
         // round to the gate again, stop, and down he gets
         cr.wantStop = true;
-        while (!cr.hold) await laWait(100);   // (within a turn it stops at the gate)
+        await laCarouselAtGate(cr);   // (within a turn it stops at the gate)
         indoorTrip.pose = null;
         await laTween(800, k => { cr.mountK = 1 - k; });
         cr.rider = null;

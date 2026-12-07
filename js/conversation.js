@@ -181,20 +181,35 @@ const CHAT_REQUEST_VERBS = new Set(['go', 'head', 'check', 'pick', 'put', 'tidy'
   'make', 'craft', 'use', 'water', 'harvest', 'dig', 'excavate', 'call', 'get', 'take', 'audition', 'try', 'code', 'upgrade', 'eat',
   'grab', 'explore', 'wander', 'look', 'find', 'discover', 'fulfil', 'fulfill', 'work', 'hail', 'visit', 'catch', '3d']);
 const CHAT_NEGATION = /\b(not|never|ever|no|don'?t|doesn'?t|won'?t|wouldn'?t|shouldn'?t|can'?t|cannot|stop|quit|avoid|nope)\b/;
+// Imperatives that are requests only with the right words after them: "farm the field", "garden for a bit",
+// "have a snack" (not "have fun at the pier", "garden looks lovely" or "farm is big")
+const CHAT_GUARDED_ASK = /^(?:farm(?:\s+(?:the|your|some|a|for|now|today|this|tonight|please)\b|$)|garden(?:\s+(?:for|a|now|today|this|some|in|please|tonight)\b|$)|have (?:a |some )?(?:snack|bite|meal|lunch|dinner|breakfast|something to eat)\b)/;
+// A polite question that asks him to do something: can / could / would / will you + a request verb
+const CHAT_POLITE_ASK = /^(?:can|could|would|will) you(?: please)?\s+(.+)$/;
+function chatAskStarts(t) {
+      const first = (t.match(/^[a-z0-9]+/) || [''])[0];
+      return CHAT_REQUEST_VERBS.has(first) || CHAT_GUARDED_ASK.test(t);
+    }
 const CHAT_ASK_PHRASE = /\b(?:(?:can|could|would|will) you(?: please)?|i(?:'d| would) like you to|i (?:want|need) you to|would you mind|do you mind|mind|let'?s|why don'?t you|you should|time to|time for|go and|please)\s+(.+)$/;
 function chatRequestCommand(message) {
-      const t = String(message || '').trim().toLowerCase()
+      const raw = String(message || '').trim().toLowerCase();
+      const question = raw.endsWith('?');
+      const t = raw.replace(/[?!.]+$/, '').trim()
         .replace(/^(hey|hi|ok(ay)?|so|now)[,!.]?\s+/, '').replace(/^kelo(-?1)?[,:!]?\s+/, '').replace(/^please[,]?\s+/, '');
       if (!t || CHAT_NEGATION.test(t)) return null;
-      const first = (t.match(/^[a-z0-9]+/) || [''])[0];
-      if (CHAT_REQUEST_VERBS.has(first)) return t;
+      // a question is answered, unless it politely asks him to do something ("can you dig?")
+      if (question) {
+        const q = t.match(CHAT_POLITE_ASK);
+        return q && chatAskStarts(q[1]) ? q[1] : null;
+      }
+      if (chatAskStarts(t)) return t;
       const m = t.match(CHAT_ASK_PHRASE);
       return m ? m[1] : null;
     }
 
 function parseChatActionRequest(message) {
       const raw = String(message || '').trim();
-      if (!raw || raw.endsWith('?')) return null;
+      if (!raw) return null;
       const s = chatRequestCommand(raw);
       if (!s) return null;
       if (/\b(explore|wander|look around|find something new|discover)\b/.test(s) && typeof keloExploreToDiscover === 'function') {
@@ -298,13 +313,34 @@ function parseChatActionRequest(message) {
           }
         };
       }
-      if (/\b(go to la|los angeles|trip to la|office (job|shift)|hollywood|pier)\b/.test(s)) {
+      const laNamed = /\b(la|los angeles|hollywood|santa monica)\b/.test(s);
+      const inLaNow = typeof laTripPhase === 'function' && laTripPhase() === 'la';
+      const laPier = /\bpier\b/.test(s) && (laNamed || inLaNow);
+      if (laPier && inLaNow) {
+        // already in LA: the pier (its Ferris wheel) is what his LA day does next
+        return {
+          label: 'Going to the pier',
+          reply: "I'll head to the pier next!",
+          run: async () => {
+            if (typeof window !== 'undefined') window._laWantActivity = 'coast:wheel';
+            const t0 = Date.now();
+            while (Date.now() - t0 < 600000) {
+              if (typeof laLifeNow !== 'undefined' && laLifeNow.did[0] === 'coast:wheel') return true;
+              if (typeof laTripPhase === 'function' && laTripPhase() !== 'la') break;
+              await new Promise(r => setTimeout(r, 3000));
+            }
+            return 'not-there';
+          }
+        };
+      }
+      if (/\b(go to la|los angeles|trip to la|office (job|shift)|hollywood)\b/.test(s) || laPier) {
         const unlocked = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
         return {
           label: 'Taking the train to LA',
-          reply: unlocked ? 'Catching the train to Los Angeles!' : 'The LA train line is not unlocked yet — you can turn it on in the World tab!',
+          reply: unlocked ? `Catching the train to Los Angeles${laPier ? ', then out to the pier' : ''}!` : 'The LA train line is not unlocked yet — you can turn it on in the World tab!',
           run: () => {
             if (!unlocked) return false;
+            if (laPier && typeof window !== 'undefined') window._laWantActivity = 'coast:wheel';
             if (typeof laTripStart === 'function') return laTripStart('Asked in Chat');
             if (typeof ensureLaLoaded === 'function') return ensureLaLoaded().then(() => (typeof laTripStart === 'function' ? laTripStart('Asked in Chat') : false));
             return false;
@@ -317,7 +353,7 @@ function parseChatActionRequest(message) {
       if (/\b(go to (bed|sleep)|take a nap|get some rest)\b/.test(s) && typeof goToBed === 'function') {
         return { label: 'Heading to bed', reply: 'Okay, I could use some rest. Goodnight!', run: () => goToBed() };
       }
-      if (/\b(eat something|grab a bite|have a snack)\b/.test(s) && typeof eatSomething === 'function') {
+      if (/\b(eat something|grab a bite|have (a |some )?(snack|bite|meal|lunch|dinner|breakfast|something to eat))\b/.test(s) && typeof eatSomething === 'function') {
         return { label: 'Getting something to eat', reply: 'Good call — let me grab a bite!', run: () => eatSomething() };
       }
       return null;

@@ -60,8 +60,38 @@ test('chat: only requests start activities; remarks get answered', () => {
     assert.ok(r, m);
     assert.match(r.label, label, m);
   }
-  // a question is answered, not acted on
-  assert.equal(c.parseChatActionRequest('Can you check the mail?'), null);
+  // a question is answered, not acted on, unless it politely asks him to do something
+  for (const q of ['do you like the garden?', 'can you believe it?', 'will you ever dig?', 'could you not dig?', 'have you been to LA?', 'would you like a snack?'])
+    assert.equal(c.parseChatActionRequest(q), null, q);
+  for (const [q, label] of [['Can you check the mail?', /Post Office/], ['can you dig?', /Digging/], ['Kelo, could you please tend your shop?', /shop/], ['would you farm the field?', /farm/]]) {
+    const r = c.parseChatActionRequest(q);
+    assert.ok(r, q);
+    assert.match(r.label, label, q);
+  }
+});
+
+test('chat: farm, garden and have a snack are requests again; their remarks are not', () => {
+  const c = loadConversation();
+  for (const [m, label] of [['farm the field', /farm/], ['Garden for a bit', /garden/], ['have a snack', /eat/], ['Kelo, have some lunch', /eat/], ['please garden today', /garden/]]) {
+    const r = c.parseChatActionRequest(m);
+    assert.ok(r, m);
+    assert.match(r.label, label, m);
+  }
+  for (const m of ['Have fun at the pier', 'Garden looks lovely today', 'farm is huge', "don't farm the field", 'never have a snack before dinner'])
+    assert.equal(c.parseChatActionRequest(m), null, m);
+});
+
+test('chat: the pier means LA only when LA is named or he is there (home has a ferry pier)', () => {
+  const c = loadConversation();
+  assert.equal(c.parseChatActionRequest('go to the pier'), null);
+  assert.equal(c.parseChatActionRequest('could you walk out on the pier'), null);
+  const la = c.parseChatActionRequest('go to the pier in LA');
+  assert.ok(la);
+  assert.match(la.label, /train to LA/);
+  c.laTripPhase = () => 'la';
+  const there = c.parseChatActionRequest('go to the pier');
+  assert.ok(there);
+  assert.match(there.label, /pier/);
 });
 
 test('chat: a chip is done when the action ran (digAt found/dug), blocked on a reason string', async () => {

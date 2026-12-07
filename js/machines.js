@@ -356,8 +356,7 @@ function useWorkshopSupply(key, amount = 1, why = '') {
       const r = useUpItem(name, amount, { why });
       // The last of it: he'll need more for this machine, so he asks (once)
       if (r && r.ranOut && !supplyOwned(key) && !supplyAwaited(key)) {
-        addItemRequest(s.ask, s.kind === 'stock' || s.kind === 'consumable' ? 'material' : 'tool', `I used up the last of my ${wsThing(name)}${why ? ` (${why})` : ''}, and my Workshop needs more.`, 'Workshop');
-        workshopState().asked[key] = Date.now();
+        if (addItemRequest(s.ask, s.kind === 'stock' || s.kind === 'consumable' ? 'material' : 'tool', `I used up the last of my ${wsThing(name)}${why ? ` (${why})` : ''}, and my Workshop needs more.`, 'Workshop')) workshopState().asked[key] = Date.now();
       }
       return { ...r, name };
     }

@@ -2650,12 +2650,17 @@ function hasOpenRequest(test) {
     }
 
 // Add something Kelo-1 wants to the requests inbox
+// True when the request is in the Requests inbox (just added, or already waiting there); false when it
+// was not sent (too many open requests, too much stuff, or a vehicle he may not have yet), so callers
+// only say "I asked" when he did.
 function addItemRequest(item, category, why, context) {
-      if (!item || hasOpenRequest(r => r.requestedGear === item)) return;
-      if (keloRequestsCapped()) return;
-      if (keloInventoryCrowded() && category !== 'tool') return;
+      if (!item) return false;
+      if (hasOpenRequest(r => r.requestedGear === item)) return true;
+      if (keloRequestsCapped()) return false;
+      // Tools, and the materials and fuel his jobs use up (which only come from the owner), are still asked for
+      if (keloInventoryCrowded() && category !== 'tool' && category !== 'material' && category !== 'fuel') return false;
       // One of each kind of vehicle until he has a friend to share with (js/trips.js)
-      if (typeof vehicleRequestCheck === 'function') { const cap = vehicleRequestCheck(item, why); if (cap.blocked) return; why = cap.why; }
+      if (typeof vehicleRequestCheck === 'function') { const cap = vehicleRequestCheck(item, why); if (cap.blocked) return false; why = cap.why; }
       state.requestsToUser.unshift({
         id: newRequestId('item'),
         category,
@@ -2670,6 +2675,7 @@ function addItemRequest(item, category, why, context) {
         userAnswer: ''
       });
       savePersistentBrainState();
+      return true;
     }
 
 // Kelo-1 receives an item (a fulfilled request or a gift). It's stored where it belongs,

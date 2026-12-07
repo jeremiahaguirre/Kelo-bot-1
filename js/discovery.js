@@ -83,7 +83,14 @@ function keloEnsureDiscovered() {
   if (!state.discovered.places) state.discovered.places = {};
   if (!state.discovered.features) state.discovered.features = {};
   if (!state.discovered.la) state.discovered.la = {};
-  return state.discovered;
+  // A place found before its features were mapped to the right id (aggregate_plant once mapped as
+  // 'plant') still unlocks them: every known place gives its features
+  const d = state.discovered;
+  Object.keys(d.places).forEach(k => {
+    const fs = d.places[k] && KELO_PLACE_FEATURES[k];
+    if (fs) fs.forEach(fk => { if (!d.features[fk]) d.features[fk] = d.places[k]; });
+  });
+  return d;
 }
 
 function keloHasDiscovered(kind, key) {

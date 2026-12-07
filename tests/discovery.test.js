@@ -57,6 +57,13 @@ describe('discovery: keloEnsureDiscovered, proximity & feature gating', () => {
     assert.equal(runInCtx(ctx, 'keloHasDiscovered("feature", "plant")'), true);
   });
 
+  it('a save that already found the plant before the id fix gets the plant feature on load', () => {
+    const ctx = makeDiscoveryContext({ discovered: { places: { bed: 1, aggregate_plant: 1700000000000 }, features: {}, la: {} } });
+    runInCtx(ctx, 'keloEnsureDiscovered();');
+    assert.equal(runInCtx(ctx, 'keloHasDiscovered("feature", "plant")'), true);
+    assert.equal(runInCtx(ctx, 'keloHasDiscovered("feature", "roadworks")'), false);
+  });
+
   it('sites that are not TOWN_LOCATIONS (quarry, runway field) are discovered by going near them', () => {
     const ctx = makeDiscoveryContext();
     runInCtx(ctx, 'keloEnsureDiscovered();');

@@ -107,8 +107,11 @@ async function blastRock(at, opts = {}) {
       const why = blastSafeAt(at);
       if (why) { state.speechBubble = `I won't blast there: ${why}.`; if (typeof renderAllUI === 'function') renderAllUI(); return { ok: false, why }; }
       const r = opts.r || 4.5;
+      // opts.forQuarry: a quarry shift's shot. Its charge comes out of the quarry's own explosives box
+      // (quarryConsumeExplosive, js/quarry.js), never out of the dynamite sent for the road works.
+      const forQuarry = Boolean(opts.forQuarry);
       // 1. the charge from the Storehouse, carried in both hands
-      state.moodEmoji = '🧨'; state.moodTitle = 'Blasting rock for the road';
+      state.moodEmoji = '🧨'; state.moodTitle = forQuarry ? 'Firing the quarry face' : 'Blasting rock for the road';
       state.speechBubble = 'One charge from the magazine. Carried steady, caps kept apart.';
       if (typeof renderAllUI === 'function') renderAllUI();
       const charge = blastChargeModel();
@@ -162,13 +165,17 @@ async function blastRock(at, opts = {}) {
       earthFlush(true);
       const e = { id: typeof newEditId === 'function' ? newEditId('blast') : 'blast-' + Date.now(), type: 'blast', blast: true, x: Math.round(at.x * 10) / 10, z: Math.round(at.z * 10) / 10, r, level: Math.round(level * 100) / 100, m3: Math.round(vol / Math.pow(1.6, 3)), at: Date.now() };
       state.worldEdits.push(e);
-      if (typeof rwState === 'function' && typeof rwStock === 'function') { const S = rwState(); S.stock.dynamite = Math.max(0, rwStock('dynamite') - 12); }
+      if (!forQuarry && typeof rwState === 'function' && typeof rwStock === 'function') { const S = rwState(); S.stock.dynamite = Math.max(0, rwStock('dynamite') - 12); }
       await blastWait(3500);
       // 5. back to look at the cut
-      state.speechBubble = `All clear. About ${e.m3} m³ of rock is gone and the way is open.`;
+      state.speechBubble = forQuarry ? `All clear. About ${e.m3} m³ of shot rock is down off the face.` : `All clear. About ${e.m3} m³ of rock is gone and the way is open.`;
       state.targetPos = { x: at.x + dx / L * (r + 2), z: at.z + dz / L * (r + 2) };
       await waitForArrival(60000);
-      if (typeof addDiaryEntry === 'function') try { addDiaryEntry(`I blasted rock to open a way for the road: one charge set in the face, everyone clear, ${BLAST_SAFE_DIST >= 22 ? 'fourteen metres' : 'well'} back, then about ${e.m3} m³ of rock gone. The dozer can clear the rubble now.`); } catch (err) {}
+      if (typeof addDiaryEntry === 'function') try {
+        addDiaryEntry(forQuarry
+          ? `I fired the quarry face: the charge set in the drill holes, everyone clear, ${BLAST_SAFE_DIST >= 22 ? 'fourteen metres' : 'well'} back, then about ${e.m3} m³ of shot rock down for the excavator to load.`
+          : `I blasted rock to open a way for the road: one charge set in the face, everyone clear, ${BLAST_SAFE_DIST >= 22 ? 'fourteen metres' : 'well'} back, then about ${e.m3} m³ of rock gone. The dozer can clear the rubble now.`);
+      } catch (err) {}
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       return { ok: true, edit: e };
     }

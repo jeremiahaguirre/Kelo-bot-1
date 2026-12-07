@@ -527,7 +527,7 @@ async function quarryShift() {
       let blasted = false;
       if (typeof blastRock === 'function') {
         if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, 1500, 'normal', 'Fetching explosives from the magazine'))) return 'stuck';
-        const res = await blastRock(face, { r: 4.5 });
+        const res = await blastRock(face, { r: 4.5, forQuarry: true });
         if (res && res.ok) { quarryConsumeExplosive(); blasted = true; }
       }
       if (!blasted) {

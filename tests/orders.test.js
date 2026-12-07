@@ -125,4 +125,35 @@ describe('orders: he takes a physical order there himself', () => {
     assert.equal(state.quarry.stock.aggregate, 220);
     assert.equal(state.vorders.open.length, 0);
   });
+
+  it('walks the last of the way when a ride parks him short of the spot', async () => {
+    // travelTo rides and stops 6 units off; waitForArrival walks him to state.targetPos
+    const ctx = makeOrdersContext(`
+      var travelTo = async (t) => { state.botPos = { x: t.x + 6, z: t.z }; };
+      var waitForArrival = async () => { state.botPos = { x: state.targetPos.x, z: state.targetPos.z }; };`);
+    const state = getState(ctx);
+    state.botPos = { x: 0, z: 0 };
+    state.quarry.stock.aggregate = 230;
+    state.vorders = { v: 2, open: [quarryOrder(10)], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
+    assert.equal(await runInCtx(ctx, 'vorderDeliverAndFulfil("vo-q")'), true);
+    assert.equal(state.vorders.open.length, 0);
+  });
+
+  it('after a trip that ended short of the spot, the board does not send him straight back', async () => {
+    const ctx = makeOrdersContext(`
+      var travelTo = async (t) => { state.botPos = { x: t.x + 6, z: t.z }; };
+      var waitForArrival = async () => {};
+      var queued = [];
+      var doWhenFree = (fn, o) => { queued.push(o.key); return true; };`);
+    const state = getState(ctx);
+    state.botPos = { x: 0, z: 0 };
+    state.quarry.stock.aggregate = 230;
+    state.vorders = { v: 2, open: [quarryOrder(10)], completed: [], earned: 0, lastGenHour: 1e12, seq: 0 };
+    assert.equal(await runInCtx(ctx, 'vorderDeliverAndFulfil("vo-q")'), false);
+    assert.equal(runInCtx(ctx, 'vorderAutonomousTick()'), false);
+    assert.equal(runInCtx(ctx, 'queued.length'), 0);
+    runInCtx(ctx, 'vorderTripFailedAt.set("vo-q", Date.now() - VORDER_RETRY_MS - 1)');
+    assert.equal(runInCtx(ctx, 'vorderAutonomousTick()'), true);
+    assert.deepEqual([...runInCtx(ctx, 'queued')], ['vorder-fulfil-vo-q']);
+  });
 });

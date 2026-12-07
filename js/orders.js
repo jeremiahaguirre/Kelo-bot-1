@@ -526,6 +526,9 @@ function vorderAtSpot(spot) {
 }
 
 let vorderTripRunning = false;
+// Order id -> when a delivery trip last ended short of the spot (not saved): the board waits before sending him again
+const vorderTripFailedAt = new Map();
+const VORDER_RETRY_MS = 10 * 60000;
 async function vorderDeliverAndFulfil(id) {
   const V = vorderEnsureState();
   const order = V.open.find(o => o.id === id);
@@ -543,10 +546,18 @@ async function vorderDeliverAndFulfil(id) {
     if (typeof renderAllUI === 'function') renderAllUI();
     if (typeof travelTo === 'function') await travelTo(spot, `Delivering ${order.title}`);
     else { state.targetPos = { x: spot.x, z: spot.z }; if (typeof waitForArrival === 'function') await waitForArrival(90000); }
+    // A ride ends where the vehicle parks (a scooter's stand, open ground for an aircraft), not at the
+    // counter: he walks the last of the way himself
+    if (!vorderAtSpot(spot) && typeof waitForArrival === 'function') {
+      state.targetPos = { x: spot.x, z: spot.z };
+      await waitForArrival(45000);
+    }
     if (!vorderAtSpot(spot)) {
+      vorderTripFailedAt.set(id, Date.now());
       state.speechBubble = `I didn't get to ${spot.label} with "${order.title}". I'll try again later.`.slice(0, 200);
       return false;
     }
+    vorderTripFailedAt.delete(id);
   } finally {
     state.isBusy = false;
     vorderTripRunning = false;
@@ -596,7 +607,9 @@ function vorderAutonomousTick() {
   }
 
   // 2. Fulfil an accepted (or ready) order when Kelo is free
-  const ready = V.open.find(o => o.status === 'accepted' && vorderCanFulfil(o)) || V.open.find(o => vorderCanFulfil(o));
+  // (not one whose last trip ended short of the spot, until VORDER_RETRY_MS has passed)
+  const tryNow = o => vorderCanFulfil(o) && !(Date.now() - (vorderTripFailedAt.get(o.id) || 0) < VORDER_RETRY_MS);
+  const ready = V.open.find(o => o.status === 'accepted' && tryNow(o)) || V.open.find(tryNow);
   if (ready && typeof doWhenFree === 'function') {
     if (ready.status !== 'accepted') ready.status = 'accepted';
     return doWhenFree(() => vorderDeliverAndFulfil(ready.id), { key: 'vorder-fulfil-' + ready.id, delayMs: 3500 });

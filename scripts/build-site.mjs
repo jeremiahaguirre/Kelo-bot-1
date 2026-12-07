@@ -122,7 +122,8 @@ for (const f of bundledFiles) rmSync(join(OUT, f));
   const sw = readFileSync(join(ROOT, 'scripts', 'sw-template.js'), 'utf8').replace('__KELO_VERSION__', version).replace('__KELO_SHELL__', JSON.stringify(unique));
   writeFileSync(join(OUT, 'sw.js'), sw);
   html = swap(html, '</head>', `  <meta name="kelo-sw" content="./sw.js" />\n</head>`, 'index.html');
-  html = html.replace(/script-src 'self' file:[^;]+;/, "script-src 'self' file:;");
+  // Keep cdn.jsdelivr.net: js/agent.js imports the Anthropic SDK from it (the Claude fallback brain)
+  html = html.replace(/script-src 'self' file:[^;]+;/, "script-src 'self' file: https://cdn.jsdelivr.net;");
   html = html.replace(/style-src 'self' file: 'unsafe-inline'[^;]+;/, "style-src 'self' file: 'unsafe-inline';");
   writeFileSync(join(OUT, 'index.html'), html);
   log(`service worker sw.js (build ${version}, ${unique.length} files cached at install)`);

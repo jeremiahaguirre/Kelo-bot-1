@@ -40,6 +40,10 @@ const FUEL_TYPES = {
   propane: { re: /propane/i, ask: 'A full propane tank' }
 };
 const FUEL_PER_UNIT = 0.9; // percent of a tank used per unit driven
+// A machine whose tank goes much further than that: a heavy wrecker carries twin saddle tanks of a few hundred
+// litres each (a tow there and back, loaded, is its everyday work), so a unit takes a tenth as much of it
+const FUEL_RATE_KIND = { wrecker: 0.1 };
+function fuelPerUnit(v) { return FUEL_PER_UNIT * ((v && FUEL_RATE_KIND[v.kind]) || 1); }
 const SCOOTER_CHARGE_PER_UNIT = 0.45; // percent of the e-scooter's battery used per unit ridden
 
 function knowHowRule(name) {
@@ -137,7 +141,7 @@ function burnFuel(v, distance) {
         }
         return;
       }
-      v.fuel = Math.max(0, Math.round((fuelLeft(v) - distance * FUEL_PER_UNIT) * 10) / 10);
+      v.fuel = Math.max(0, Math.round((fuelLeft(v) - distance * fuelPerUnit(v)) * 10) / 10);
       if (v.fuel <= 0) {
         state.speechBubble = `The ${v.name.replace(/^(an?|the)\s+/i, '')} coughed and stopped. Out of ${fuel}.`;
         requestFuel(fuel, `I ran my ${v.name.replace(/^(an?|the)\s+/i, '')} until the tank was empty.`);

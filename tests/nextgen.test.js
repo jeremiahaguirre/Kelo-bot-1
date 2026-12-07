@@ -1,0 +1,47 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+require('../js/nextgen-data.js');
+
+test('nextgen: fishing, cooking, constellations, orchard, beehives, STL & autonomous Kelo-1', async (t) => {
+  const api = globalThis.keloNextGenApi;
+  assert.ok(api, 'keloNextGenApi should be exposed');
+
+  await t.test('fishing, metal detector, honey, orchard, cavern, kayak & constellations work cleanly', () => {
+    const ng = api.defaultNextGen();
+    const st = { wallet: 100, health: 50, fullness: 50 };
+
+    const fish = api.castFishingLine(ng, st, 'Spring', 0.1);
+    assert.ok(fish.name);
+    assert.ok(ng.fishCaught.length >= 1);
+
+    const rec = api.cookKitchenRecipe(ng, st, 'cedar_salmon');
+    assert.equal(rec.name, 'Cedar-Planked Salmon');
+    assert.ok(st.health > 50);
+
+    const relic = api.sweepMetalDetector(ng, st, 0.5);
+    assert.ok(relic.name);
+    assert.equal(api.harvestHoney(ng, st), 1);
+    assert.equal(api.tendOrchard(ng, st), 1);
+    assert.equal(api.exploreQuarryCavern(ng, st).count, 1);
+    assert.equal(api.paddleKayak(ng), 1);
+    assert.equal(api.discoverConstellation(ng), 'Okanagan Swan');
+  });
+
+  await t.test('solar micro-grid, tide cycle, STL export & autonomous Kelo-1 step behave cleanly', () => {
+    const ng = api.defaultNextGen();
+    const st = { wallet: 50 };
+    const grid = api.updateSolarGrid(ng, 12, 'clear');
+    assert.ok(grid.solarKw > 4);
+    assert.ok(grid.batteryPct >= 95);
+    assert.ok(Math.abs(api.tideLevelFor(3)) > 0.2);
+
+    const stl = api.buildCraftStlText('TestTrophy');
+    assert.ok(stl.startsWith('solid TestTrophy'));
+    assert.ok(stl.includes('endsolid TestTrophy'));
+
+    const note = api.runAutonomousNextGenStep(ng, st, 'Summer', false);
+    assert.ok(note.length > 5);
+    assert.equal(ng.lastAutoNote, note);
+  });
+});

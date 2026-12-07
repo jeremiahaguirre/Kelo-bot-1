@@ -1,0 +1,128 @@
+'use strict';
+
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { createGameContext, loadScript, runInCtx, getState } = require('./harness');
+
+// The digital orders board (js/orders.js) with the real wallet (js/lawallet.js)
+function makeOrdersContext(setup = '') {
+  const ctx = createGameContext(['js/sitedata.js', 'js/agent.js']);
+  runInCtx(ctx, `
+    function perfEvery() {}
+    var CustomEvent = class { constructor(type, o) { this.type = type; this.detail = o && o.detail; } };
+    state.farm = { earnings: 0 };
+    state.quarry = { stage: 5, stock: { aggregate: 0, gravel: 0, fines: 0 }, sold: 0, earnings: 0, log: [] };
+    state.wallet = { v: 2, balance: 0, ledger: [], seen: {}, migrated: 0 };
+    var quarryState = () => state.quarry;
+    var savePersistentBrainState = () => {};
+    var renderAllUI = () => {};
+    var showToast = () => {};
+    ${setup}
+  `);
+  loadScript(ctx, 'js/lawallet.js');
+  loadScript(ctx, 'js/orders.js');
+  return ctx;
+}
+
+const quarryOrder = (need, extra = {}) => ({
+  id: 'vo-q', kind: 'quarry', ref: 'vorder-quarry-aggregate', title: `${need} t aggregate`, channel: 'Lakeshore Aggregate & Civil',
+  status: 'accepted', expiresAtHour: 1e9, payout: 100,
+  reqs: [{ type: 'quarry', material: 'aggregate', label: 'aggregate', need, unit: 't' }], ...extra
+});
+
+describe('orders: no made-up buyers for his one-of-a-kind creations', () => {
+  it('never offers paintings, sculptures or hand-built projects', () => {
+    const ctx = makeOrdersContext(`
+      var SHOP_KINDS = {
+        build: { candidates: () => [{ ref: 'b1', name: 'Treehouse', project: true }], price: () => 400 },
+        painting: { candidates: () => [{ ref: 'p1', name: 'Lake at dusk', painting: { title: 'Lake at dusk' } }], price: () => 120 },
+        sculpture: { candidates: () => [{ ref: 's1', name: 'Heron' }], price: () => 90 }
+      };
+    `);
+    const kinds = Array.from(runInCtx(ctx, 'vorderBuildCandidates().map(c => c.kind)'));
+    assert.ok(!kinds.includes('build'));
+    assert.ok(!kinds.includes('painting'));
+    assert.ok(!kinds.includes('sculpture'));
+  });
+
+  it('drops open orders for creations that an older save still holds', () => {
+    const ctx = makeOrdersContext();
+    const state = getState(ctx);
+    state.vorders = { v: 2, open: [
+      { id: 'vo-a', kind: 'painting', reqs: [{ type: 'painting', ref: 'p1', need: 1 }] },
+      { id: 'vo-b', kind: 'build', reqs: [{ type: 'build_project', ref: 'b1', need: 1 }] },
+      quarryOrder(5)
+    ], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
+    runInCtx(ctx, 'vorderEnsureState()');
+    assert.deepEqual(state.vorders.open.map(o => o.id), ['vo-q']);
+  });
+});
+
+describe('orders: payout goes to the wallet, not the real shop book', () => {
+  it('a fulfilled order is a wallet ledger entry and leaves state.shop alone', () => {
+    const ctx = makeOrdersContext();
+    const state = getState(ctx);
+    state.quarry.stock.aggregate = 230;
+    state.vorders = { v: 2, open: [quarryOrder(10)], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
+    const shopEarnBefore = state.shop.earnings, soldBefore = state.shop.sold.length;
+    assert.equal(runInCtx(ctx, 'vorderFulfilOrder("vo-q")'), true);
+    assert.equal(state.shop.earnings, shopEarnBefore);
+    assert.equal(state.shop.sold.length, soldBefore);
+    assert.equal(runInCtx(ctx, 'walletBalance()'), 100);
+    assert.equal(state.wallet.ledger[0].source, 'orders');
+    assert.equal(state.quarry.stock.aggregate, 220);
+  });
+
+  it('an old save has its order payouts taken out of the shop book once, and the wallet keeps its money', () => {
+    const ctx = makeOrdersContext();
+    const state = getState(ctx);
+    state.shop.earnings = 260;
+    state.shop.sold = [{ name: '[Order] 18 t aggregate', price: 60 }, { name: 'Cedar bench', price: 200 }];
+    runInCtx(ctx, 'walletWatch()');
+    const bal = runInCtx(ctx, 'walletBalance()');
+    state.vorders = { v: 1, open: [], completed: [], earned: 60, lastGenHour: -1, seq: 0 };
+    runInCtx(ctx, 'vorderEnsureState(); vorderEnsureState(); walletWatch();');
+    assert.equal(state.shop.earnings, 200);
+    assert.deepEqual(state.shop.sold.map(x => x.name), ['Cedar bench']);
+    assert.equal(state.vorders.v, 2);
+    assert.equal(runInCtx(ctx, 'walletBalance()'), bal);
+  });
+});
+
+describe('orders: quarry stone keeps the 200 t reserve', () => {
+  it('only stone above the reserve counts and orders are sized from it', () => {
+    const ctx = makeOrdersContext();
+    const state = getState(ctx);
+    state.quarry.stock.aggregate = 200;
+    assert.equal(runInCtx(ctx, `vorderReqHave({ type: 'quarry', material: 'aggregate', need: 5 })`), 0);
+    state.quarry.stock.aggregate = 215;
+    assert.equal(runInCtx(ctx, `vorderReqHave({ type: 'quarry', material: 'aggregate', need: 5 })`), 15);
+    const c = runInCtx(ctx, `vorderBuildCandidates().find(c => c.ref === 'vorder-quarry-aggregate')`);
+    assert.equal(c.reqs[0].need, 6);   // 40 % of the 15 t above the reserve, at least 5
+  });
+});
+
+describe('orders: he takes a physical order there himself', () => {
+  it('is not fulfilled when he never reaches the weighbridge', async () => {
+    const ctx = makeOrdersContext('var travelTo = async () => {};');
+    const state = getState(ctx);
+    state.botPos = { x: 0, z: 0 };
+    state.quarry.stock.aggregate = 230;
+    state.vorders = { v: 2, open: [quarryOrder(10)], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
+    assert.equal(await runInCtx(ctx, 'vorderDeliverAndFulfil("vo-q")'), false);
+    assert.equal(state.quarry.stock.aggregate, 230);
+    assert.equal(state.vorders.open.length, 1);
+    assert.equal(state.isBusy, false);
+  });
+
+  it('is fulfilled once he has walked to the weighbridge', async () => {
+    const ctx = makeOrdersContext('var travelTo = async (t) => { state.botPos = { x: t.x + 1, z: t.z }; };');
+    const state = getState(ctx);
+    state.botPos = { x: 0, z: 0 };
+    state.quarry.stock.aggregate = 230;
+    state.vorders = { v: 2, open: [quarryOrder(10)], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
+    assert.equal(await runInCtx(ctx, 'vorderDeliverAndFulfil("vo-q")'), true);
+    assert.equal(state.quarry.stock.aggregate, 220);
+    assert.equal(state.vorders.open.length, 0);
+  });
+});

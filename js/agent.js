@@ -417,7 +417,7 @@ const state = {
   "makerThings": {},
   "makerOrders": [],
   "makerUses": {},
-  "vorders": { "v": 1, "open": [], "completed": [], "earned": 0, "lastGenHour": -1, "seq": 0 },
+  "vorders": { "v": 2, "open": [], "completed": [], "earned": 0, "lastGenHour": -1, "seq": 0 },
   "wallet": { "v": 2, "balance": 0, "ledger": [], "seen": {}, "migrated": 0 },
   // Declared here so loadPersistentBrainState restores them (it only restores keys that exist on state)
   "buildQueue": [],          // js/assembly.js Build Planner queue
@@ -1542,7 +1542,7 @@ function loadPersistentBrainState() {
       if (typeof normalizeKeloSkins === 'function') normalizeKeloSkins();
       // Digital orders board: older saves without vorders or with partial fields are repaired (js/orders.js)
       if (typeof vorderEnsureState === 'function') vorderEnsureState();
-      else if (!state.vorders || typeof state.vorders !== 'object' || Array.isArray(state.vorders)) state.vorders = { v: 1, open: [], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
+      else if (!state.vorders || typeof state.vorders !== 'object' || Array.isArray(state.vorders)) state.vorders = { v: 2, open: [], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
       // Things that get used up: older saves have no counts, so whatever he has starts full (js/itemuse.js)
       if (typeof ensureSupplies === 'function') ensureSupplies();
       // Anything he added in town earlier moves out (js/town.js)

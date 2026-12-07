@@ -704,7 +704,7 @@ function renderVordersPanel() {
         </div>
       </div>`;
     }).join('')}</div>` : `<p class="text-2xs text-slate-400">No digital orders right now. Orders arrive periodically as Kelo-1 builds, farms, prints, and quarries.</p>`}
-    <p class="ui-note">Remote digital requests from co-ops, kitchens, and studios. Accept to queue workshop builds, or fulfil when inventory is ready.</p>`;
+    <p class="ui-note">Online orders for his farm goods, stone, workshop items and print files, paid at the fair price. Accept to queue workshop builds, or fulfil when inventory is ready.</p>`;
 
   el.querySelector('#btnVorderRefresh')?.addEventListener('click', () => {
     const added = vorderGenerateBatch(2);

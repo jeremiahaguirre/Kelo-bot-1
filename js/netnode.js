@@ -95,10 +95,7 @@ async function duckDuckGoAnswer(query) {
 
 // Look anything up: Wikipedia first, then the dictionary, then DuckDuckGo
 async function lookUpAnywhere(query) {
-      // (the page summary is asked for straight away too: it follows redirects and fixes the first letter's
-      // case itself, so "quokka" finds Quokka even when the title check comes back empty)
       const tries = [async () => { const t = await wikiExistingTitle(query); return t ? wikiSummary(t) : null; },
-        () => wikiSummary(String(query).trim()),
         () => (/^[\p{L}'-]+$/u.test(String(query).trim()) ? wiktionaryDefinition(query) : null), () => duckDuckGoAnswer(query),
         async () => { const t = await wikiSearch(query); return t[0] ? wikiSummary(t[0]) : null; }];
       for (const attempt of tries) {

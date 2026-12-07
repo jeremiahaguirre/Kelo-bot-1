@@ -190,4 +190,19 @@ describe('upgrades: materials come through the Post Office before anything is bu
     assert.equal(runInCtx(ctx, 'upgradePlansTick()'), false);
     assert.equal(getState(ctx).upgradePlans.length, 0);
   });
+
+  it('an ask held back (too many open requests) is sent later, once, and only then counts as asked', () => {
+    const ctx = setup();
+    runInCtx(ctx, 'var plainItem = typeof plainItem === "function" ? plainItem : (s => s);');
+    const state = getState(ctx);
+    state.upgradePlans[0].asked = [];
+    state.requestsToUser = Array.from({ length: 6 }, (_, i) => ({ id: 'r' + i, requestedGear: 'Thing ' + i, fulfilled: false }));
+    runInCtx(ctx, 'upgradePlansTick()');
+    assert.deepEqual(Array.from(state.upgradePlans[0].asked), []);
+    state.requestsToUser = [];
+    runInCtx(ctx, 'upgradePlansTick(); upgradePlansTick();');
+    assert.deepEqual(Array.from(state.upgradePlans[0].asked), ['A solar LED lamp kit']);
+    assert.equal(state.requestsToUser.filter(r => r.requestedGear === 'A solar LED lamp kit').length, 1);
+  });
 });
+

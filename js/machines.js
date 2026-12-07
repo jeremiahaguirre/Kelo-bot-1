@@ -607,6 +607,7 @@ function machineLevel(key) {
 
 // A finished part goes into his things: a 'made' part (build material) or a gadget
 function addMadeThing(name, from, { gadget = false, emoji = '⚙️' } = {}) {
+      if (typeof name !== 'string' || !name.trim()) { console.warn('addMadeThing: a made thing needs a name', from); return null; }
       const w = workshopState();
       state.belongings.unshift({ name, category: gadget ? 'gadget' : 'made', emoji, from: `his Workshop (${from})` });
       state.unstoredItems.push(name);

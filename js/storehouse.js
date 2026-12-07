@@ -139,6 +139,7 @@ function syncStoreCopies() {
       const want = new Map();
       storeCopyKinds = new Map();
       owned.forEach(i => {
+        if (!i || typeof i.name !== 'string') return;
         const k = i.name.toLowerCase();
         const w = want.get(k) || { name: i.name, n: 0 };
         w.n++;
@@ -147,6 +148,8 @@ function syncStoreCopies() {
       });
       state.unstoredItems.forEach(n => { const w = want.get(String(n).toLowerCase()); if (w && w.n > 0) w.n--; });
       const have = new Map();
+      // (a copy or a belonging without a name, from an older bug, is skipped rather than breaking the shelves)
+      if (state.storeCopies.some(c => !c || typeof c.name !== 'string')) state.storeCopies = state.storeCopies.filter(c => c && typeof c.name === 'string');
       state.storeCopies.forEach(c => { const k = c.name.toLowerCase(); if (!have.has(k)) have.set(k, []); have.get(k).push(c); });
       const freed = [], gone = new Set();
       have.forEach((list, k) => {
@@ -1113,6 +1116,9 @@ async function putAwayItems() {
       if (!storehouseHasPutAway() || state.isBusy || state.isBuilding || state.isPracticing) return false;
       state.isPracticing = true;
       try {
+        // (an older bug could leave a made thing without a name: drop it, it can't be shelved or used)
+        state.unstoredItems = state.unstoredItems.filter(n => typeof n === 'string' && n.trim());
+        state.belongings = state.belongings.filter(b => b && typeof b.name === 'string' && b.name.trim());
         const items = state.unstoredItems.slice();
         const returns = storeCopiesOut().slice();
         const names = [...items, ...returns.map(c => c.name)];

@@ -331,7 +331,20 @@ function makerShopAwaited(m) {
       if (m.supply) return supplyAwaited(m.supply);
       return state.requestsToUser.some(r => !r.fulfilled && r.requestedGear === m.ask) || state.mailbox.some(x => x.name === m.ask);
     }
+// A job asked for by its kind only ({ make: 'steel bracket' }, from the Workshop's Run and Queue buttons)
+// gets the product name the shop would give it ("A welded steel bracket"): every run below names its item
+// from job.product, and an unnamed one used to come out as "undefined".
+function makerJobNamed(key, job = {}) {
+      if (!job || job.product || !job.make) return job || {};
+      const cap = makerCap(key);
+      const material = job.metal || (cap && Array.isArray(cap.mat) ? cap.mat[0] : '');
+      const product = cap && typeof cap.name === 'function'
+        ? makerProductName(cap, String(job.make), material === 'metal' ? 'steel' : material)
+        : `A ${String(job.make).replace(/^(an?|the)\s+/i, '')}`;
+      return { ...job, product };
+    }
 function makerShopRun(key, job, label) {
+      job = makerJobNamed(key, job);
       const out = MAKER_OUTSIDE_SHOPS[key];
       if (out) return out.run(job, label);
       return runMachineJob(makerRunKey(key), job, label);

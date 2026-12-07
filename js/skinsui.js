@@ -268,21 +268,25 @@ function closeSkinPreview(silent) {
 function skinConfirmSheet(skin) {
       return new Promise(resolve => {
         const dlg = document.getElementById('skinBuyDialog');
-        if (!dlg) return resolve(false);
+        if (!dlg) return resolve(true);
         const back = document.activeElement;
         document.getElementById('skinBuyTitle').textContent = `Unlock ${skin.name}?`;
         document.getElementById('skinBuyPrice').textContent = formatSkinPrice(skin);
+        dlg.style.zIndex = '70';
         dlg.classList.remove('hidden');
         const yes = document.getElementById('btnSkinBuyYes'), no = document.getElementById('btnSkinBuyNo');
         const done = v => {
           dlg.classList.add('hidden');
-          yes.removeEventListener('click', onYes); no.removeEventListener('click', onNo); dlg.removeEventListener('keydown', onKey);
+          yes.removeEventListener('click', onYes); no.removeEventListener('click', onNo);
+          dlg.removeEventListener('click', onBg); dlg.removeEventListener('keydown', onKey);
           try { if (back && back.focus && document.contains(back)) back.focus(); } catch (e) {}
           resolve(v);
         };
         const onYes = () => done(true), onNo = () => done(false);
+        const onBg = e => { if (e.target === dlg) done(false); };
         const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } else skinTrapTab(e, dlg); };
-        yes.addEventListener('click', onYes); no.addEventListener('click', onNo); dlg.addEventListener('keydown', onKey);
+        yes.addEventListener('click', onYes); no.addEventListener('click', onNo);
+        dlg.addEventListener('click', onBg); dlg.addEventListener('keydown', onKey);
         yes.focus();
       });
     }
@@ -299,19 +303,23 @@ function skinTrapTab(e, dlg) {
 
 async function skinBuyClicked(id) {
       const r = await buySkin(id);
-      if (r && r.ok && !r.already) {
+      if (r && r.ok) {
+        equipKeloSkin(id);
         renderKeloSkinsPanel();
-        const card = document.querySelector(`[data-skin-equip="${id}"]`);
+        const card = document.querySelector(`[data-skin="${id}"]`);
         if (card && typeof uiFlash === 'function') uiFlash(card);
       }
       return r;
     }
 
 // --- Wiring --------------------------------------------------------------------------------------------------
+let _keloSkinsInited = false;
 function initKeloSkinsUI() {
+      if (_keloSkinsInited) return;
       const grid = document.getElementById('skinsGrid');
       const dlg = document.getElementById('skinPreviewDialog');
       if (!grid) return;
+      _keloSkinsInited = true;
       const onClick = e => {
         const t = e.target.closest('[data-skin-equip], [data-skin-buy], [data-skin-preview]');
         if (!t) return;
@@ -343,4 +351,5 @@ function initKeloSkinsUI() {
       document.addEventListener('kelo-menu-shown', e => { if (e.detail && e.detail.tab === 'world') { renderKeloSkinsPanel(); queueSkinThumbs(); } });
       renderKeloSkinsPanel();
     }
-window.addEventListener('DOMContentLoaded', () => setTimeout(initKeloSkinsUI, 0));
+if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', () => setTimeout(initKeloSkinsUI, 0));
+else setTimeout(initKeloSkinsUI, 0);

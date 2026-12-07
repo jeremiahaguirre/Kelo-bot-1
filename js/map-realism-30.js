@@ -8,7 +8,7 @@
   let built = false;
   let porchGlow = null, espressoSteam = null, hangarStrobe = null;
   let bonfireEmbers = null, emberData = [];
-  let laSpotBeam = null;
+  let laSpotBeam = null, laLoftLamp = null, laLoftBuilt = false;
 
   function ensureBuilt() {
     if (built || typeof scene === 'undefined' || !scene) return;
@@ -72,10 +72,20 @@
 
   // LA (16-30): Sound Stage 2's door already has its red ON AIR lamp, the Hollywood shops their neon, the
   // pier its string lights and the food trucks their lit serving windows (js/lastudio.js, lahollywood.js,
-  // lacoast.js, ladowntown.js), so only the premiere searchlight is added: on Sound Stage 2's roof,
+  // lacoast.js, ladowntown.js), so the premiere searchlight is added: on Sound Stage 2's roof,
   // sweeping the night sky, built into the LA world's own group (disposed with it)
   let laSpotFor = null;
   function ensureLaBuilt() {
+    // 29. Beach Loft evening lamp
+    if (!laLoftBuilt && typeof scene !== 'undefined' && scene && typeof LA_ORIGIN !== 'undefined') {
+      laLoftBuilt = true;
+      laLoftLamp = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.55 })
+      );
+      laLoftLamp.position.set(LA_ORIGIN.x - 24, 2.2, LA_ORIGIN.z - 16);
+      scene.add(laLoftLamp);
+    }
     const W = typeof laWorld !== 'undefined' ? laWorld : null;
     if (!W || !W.group) { laSpotFor = null; laSpotBeam = null; return; }
     if (laSpotFor === W && laSpotBeam) return;
@@ -99,6 +109,7 @@
     const at = laShopToLocal(st2, -st2.w / 2 + 4, -4);
     laSpotBeam.position.set(at.x, st2.H + 1.4, at.z);
     W.group.add(laSpotBeam);
+    if (typeof laOnLayers === 'function') laOnLayers(laSpotBeam);   // (the LA camera draws only the LA layer)
   }
 
   keloEveryFrame((now) => {
@@ -151,6 +162,7 @@
     // LA updates: the searchlight sweeps the sky at night (not while he is inside the stage, whose
     // roof hides then)
     if (inLA) ensureLaBuilt();
+    if (laLoftLamp) laLoftLamp.visible = inLA && dark > 0.15;
     if (laSpotBeam) {
       const inside = typeof indoorTrip !== 'undefined' && indoorTrip.active;
       laSpotBeam.visible = inLA && !inside;

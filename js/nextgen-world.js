@@ -133,9 +133,25 @@
     rainRipple.position.set(0, -0.14, 11);
     scene.add(rainRipple);
 
-    // 10-11. The LA props (#38 premiere carpet, #40 convertible) are built into the LA world when it is
-    // built, at the real places they belong (buildLaProps). (#37's beach loft has no building in LA yet,
-    // so no loft room is drawn.)
+    // 10. The LA props (#38 premiere carpet, #40 convertible) are built into the LA world when it is
+    // built, at the real places they belong (buildLaProps)
+
+    // 11. Walk-In LA Beach Loft Interior (#37)
+    const laOx = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.x : 420;
+    const laOz = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.z : 0;
+    const laLoftRoom = new THREE.Group();
+    const loftFloor = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.18, 4.5), new THREE.MeshStandardMaterial({ color: 0xd6b88a, roughness: 0.72 }));
+    const loftWall = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.8, 0.18), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 }));
+    loftWall.position.set(0, 1.4, -2.16);
+    const loftBed = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.55, 2.1), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.85 }));
+    loftBed.position.set(-1.3, 0.36, -0.7);
+    const loftRug = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.8).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.9 }));
+    loftRug.position.set(1.1, 0.11, 0.4);
+    laLoftRoom.add(loftFloor, loftWall, loftBed, loftRug);
+    laLoftRoom.position.set(laOx - 24, 0.16, laOz - 16);
+    laLoftRoom.visible = false;
+    scene.add(laLoftRoom);
+    scene.userData.keloLaLoftRoom = laLoftRoom;
   }
 
   // Real panels (1.7 x 1.0 m) in two rows on the Workshop's south roof slope, lying on the roof and
@@ -210,6 +226,7 @@
       laRedCarpet.rotation.y = laShopYaw(st2, 0);
       laRedCarpet.visible = false;
       W.group.add(laRedCarpet);
+      if (typeof laOnLayers === 'function') laOnLayers(laRedCarpet);   // (the LA camera draws only the LA layer)
     }
     if (!laConvertible && typeof laMotorsFrame === 'function' && W.done && W.done.motors) {
       // a 4.5 m open two-seater, roof down, on the pink display paving beside the cars on show
@@ -232,6 +249,7 @@
       laConvertible.rotation.y = 0.5;
       laConvertible.visible = false;
       W.group.add(laConvertible);
+      if (typeof laOnLayers === 'function') laOnLayers(laConvertible);
     }
   }
 
@@ -306,5 +324,8 @@
     if (inLA) buildLaProps();
     if (laRedCarpet) laRedCarpet.visible = Boolean(inLA && ng && ng.premiereAttended);
     if (laConvertible) laConvertible.visible = Boolean(inLA && ng && ng.convertibleUnlocked);
+    const ltApi = globalThis.keloLongTermApi;
+    const lt = ltApi ? ltApi.liveLongTerm(window.localStorage) : null;
+    if (scene.userData.keloLaLoftRoom) scene.userData.keloLaLoftRoom.visible = Boolean(inLA && lt && lt.laLoftUnlocked);
   });
 })();

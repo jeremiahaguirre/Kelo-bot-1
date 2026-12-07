@@ -42,38 +42,24 @@ Checklist:
 6. Check the release page lists all four files. Without `latest.yml` the installed apps can't see the release.
 7. Installed apps (1.1.0 and later) check 20 seconds after start and every 4 hours. They download in the background, then show **Restart to update**. The portable app can't replace itself: it shows the download page instead.
 
-## The one-time switch from 1.0.0
+## 1.0.0 installs: no reminder (Jeremiah, 2026-12-07)
 
 Apps before 1.1.0 have no updater. Their only link to the website is `brain/growth.json`, which they read at start and show as diary entries.
 
-Before the notice:
-1. A release with the updater exists, with all four files above. (Done: v1.1.1–v1.1.4; `releases/latest` points at the newest.)
-2. The website has the current `js/growth.js`, which skips the notice so web players never see it. (Published from 5829d08.)
-3. The owner has approved the text.
+**Jeremiah's decision: no update reminder of any kind for 1.0.0 installs.** He did not want a diary entry, and a popup is impossible on 1.0.0. All four 1.0.0 builds (924b312, efc182e, 07b078e, f9c4e20) were checked:
+- they only load their packaged page (`desktop/main.js` `win.loadFile`), with no remote code and no native dialog;
+- anything they read from `growth.json` always becomes a diary entry first (`js/growth.js` `mergeDream`).
 
-The entry to add to `brain/growth.json` (`entries`, at the end). `at` is the time it is added, in milliseconds, and must be newer than every other entry:
-
-```json
-{
-  "at": 1796200000000,
-  "desktopUpdateNotice": true,
-  "topic": "a newer version of my world",
-  "title": "A newer home on this computer",
-  "text": "Dear Diary, I found out there is a newer version of my world for this computer. This copy can't update itself, but the new one can, and it keeps everything I remember: my diary, my farm, all of it. To get it, open github.com/jeremiahaguirre/Kelo-bot-1/releases/latest in a browser and run the installer. After that, I'll keep myself up to date."
-}
-```
-
-How it behaves:
-- **Old Windows builds:** each shows it once, as a diary entry, because they only take entries newer than their last sync.
-- **Current web, phone and desktop code:** skips entries flagged `desktopUpdateNotice`.
-- **The dream workflow** (`scripts/dream.mjs`) keeps flagged entries and never trims them or feeds them into his dreams.
-- **Old phone app builds** (if any were installed) read the same file and would show it too.
+So:
+- Never add a `desktopUpdateNotice` entry (or any update text) to `brain/growth.json`.
+- Players on 1.0.0 get the new version only by downloading it themselves from the releases page.
+- The skip code for `desktopUpdateNotice` in `js/growth.js` and `scripts/dream.mjs` stays harmless and can remain.
 
 ## Installing a current release over 1.0.0
 
 - Same `appId`, `productName` and NSIS settings, so the installer replaces the old app in place.
 - The app's data folder (`%APPDATA%\Kelo-1 World`) is not touched: his memory (`kelo-memory\`), the encrypted API keys and the settings stay.
-- Checked on Windows by the validation workflow (below), not yet by hand. Worth doing once by hand before the notice goes out:
+- Checked on Windows by the validation workflow (below), not yet by hand. Worth doing once by hand:
   1. Install 1.0.0.
   2. Play a little.
   3. Run the newest installer.

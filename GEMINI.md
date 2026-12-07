@@ -34,7 +34,7 @@ Last updated: 2026-12-07 by Claude (coordinator session).
 - Release type (app update or game update) is decided per change:
   - **App release** (a `v*` tag, which installed apps pick up with electron-updater): only for changes to `desktop/`, `package.json`, the Electron or electron-builder versions, or the updater code.
   - **Game update:** everything else reaches Windows through `content-manifest.json` from the website.
-- How each kind of update reaches players, the release checklist, the one-time notice for 1.0.0 installs and what is tested: `docs/WINDOWS-UPDATES.md`.
+- How each kind of update reaches players, the release checklist, why 1.0.0 installs get no reminder and what is tested: `docs/WINDOWS-UPDATES.md`.
 
 ### Code
 - All `js/*.js` files share one global scope (see `scripts/build-lib.mjs`). That means:
@@ -132,6 +132,9 @@ Everything new, in LA or anywhere else, must be built at least as real as the ho
 - Blasting: the crew retreats as far as the map allows (up to 240 units), and machines and buildings are kept clear.
 - Towing: a real tow truck (wrecker) drives out, hooks up and tows. Nothing is placed by hand.
 - The air filter is part of the oil service (with a migration for old saves). Wear on other machines comes later.
+- No winter in LA: no snow, no bare trees, and no winter overcast. Home seasons stay as they are.
+- Tracked machines (excavator, dozer) are moved on a low-loader trailer, never dragged on a chain.
+- No update reminder for 1.0.0 Windows installs: no diary entry, and a popup is impossible there (see `docs/WINDOWS-UPDATES.md`).
 - Kelowna sun: solar noon is about 1 pm all year. BC stays on UTC-7 from 1 November 2026 (tzdata 2026e).
 
 ## 4. How work is done here (follow this exactly)
@@ -232,12 +235,7 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
 - **Questions open with Jeremiah:**
   - whether the C-104 station and L-102 pier sheets override C-102;
   - whether road-line blasting (which never triggers on this map) should be enabled;
-  - whether LA gets winter (recommended: no snow and no bare trees in LA);
-  - the update notice:
-    - Jeremiah decided: no diary entry, a popup;
-    - 1.0.0 cannot show a popup without a diary entry (checked in all four 1.0.0 builds), so the choice there is none, or a toast plus a diary entry;
-    - whether 1.1.1+ should get a real update popup.
-  - whether tracked machines should get a low-loader trailer instead of a chain tow.
+  - whether 1.1.1+ should get a real update popup instead of the short in-game message.
 - **Later:**
   - wear for other machines;
   - the desktop Export/Import gap.

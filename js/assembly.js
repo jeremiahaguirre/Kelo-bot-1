@@ -1687,6 +1687,7 @@ function queueBuildEntry(entry) {
         name: String(entry.name || entry.target || '').trim().slice(0, 60),
         emoji: entry.emoji || '🛠️',
         site: entry.site || null,
+        why: entry.why ? String(entry.why).slice(0, 40) : null,   // 'My Big Project' when he planned it himself
         priority: prio,
         addedAt: Date.now()
       };
@@ -1718,7 +1719,7 @@ function startOrQueueBuild(entry, queueOnly = false) {
       if (entry.kind === 'plan') {
         if (projectPlanningPending || (typeof activeProject === 'function' && activeProject())) return Boolean(queueBuildEntry(entry));
         if (typeof startProject === 'function') {
-          assemblyPlanWhenFree(true, 'project:' + entry.key, () => startProject(entry.key, 'Requested by Human'), entry);
+          assemblyPlanWhenFree(true, 'project:' + entry.key, () => startProject(entry.key, entry.why || 'Requested by Human'), entry);
           showToast(`${entry.emoji || '🔨'} Kelo-1 will start ${entry.name} when free`);
           renderBuildPlanner();
           return true;
@@ -1749,7 +1750,7 @@ function processBuildQueue() {
       savePersistentBrainState();
       renderBuildPlanner();
       if (item.kind === 'plan' && typeof startProject === 'function') {
-        assemblyPlanWhenFree(true, 'project:' + item.key, () => startProject(item.key, 'From Build Queue'), item);
+        assemblyPlanWhenFree(true, 'project:' + item.key, () => startProject(item.key, item.why || 'From Build Queue'), item);
       } else {
         const target = item.target || item.name;
         assemblyPlanWhenFree(false, `build:${target}`, () => tryKey('assembly', () => researchBuild(target, 'Queued by my human', 'From Build Queue')), item);

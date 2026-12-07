@@ -94,6 +94,20 @@ const MEGA_BUILD_PLANS = MEGA_BUILDS.flatMap(b => b.stages.map((s, i) => ({
   materials: s.materials, tools: s.tools,
   mega: { id: b.id, stage: i + 1, steps: b.stages.length, title: b.title, stageName: s.name, work: b.work }
 })));
+const MEGA_AT_SITE = 3;                          // how close to the work spot he must be to build a stage
+const MEGA_SELF_PLAN_EVERY_MS = 6 * 3600000;     // he plans a stage on his own at most this often
+const MEGA_REPLAN_AFTER_MS = 24 * 3600000;       // an abandoned stage is not planned again before this
+
+// A big project's stage takes exactly what he asked the Post Office for (the parcel carries the name he
+// asked for), never something else that only looks like it, and never his firewood
+function megaAskName(n) { return String(n || '').trim().replace(/^(an?|the|some)\s+/i, '').toLowerCase(); }
+function megaAllocate(plan) {
+      const pool = ownedItemNames().slice();
+      return plan.materials.map(m => {
+        const i = pool.findIndex(n => megaAskName(n) === megaAskName(m.ask));
+        return { m, item: i >= 0 ? pool.splice(i, 1)[0] : null, fromLogs: false };
+      });
+    }
 
 
 const projectMeshes = {};
@@ -111,6 +125,7 @@ function activeProject() {
 // two lots of lumber takes two. Bought lumber goes first; with a saw, a stack of his own firewood logs
 // stands in for any lumber that is still missing (he rips the logs into rough boards).
 function allocateMaterials(plan) {
+      if (plan.mega) return megaAllocate(plan);
       // Only things meant for building count (no food or toys: js/itemuse.js); logs can stand in for lumber
       // Anything the plan itself asks for counts too (a coil of rope is for climbing and tying, but the
       // treehouse plan needs exactly that), as long as it is the same kind of thing as what was asked for
@@ -153,10 +168,15 @@ function isLumberStock(name) {
       return FIREWOOD_RE.test(String(name || ''));
     }
 
+// Asks for what is missing. miss.asked: what has a letter out for it now (sent now or still open);
+// miss.unsent: what he could not ask for (too many letters waiting, or no room for more things)
 function requestMissing(plan) {
       const miss = missingFor(plan);
-      miss.materials.forEach(m => addItemRequest(m.ask, 'material', `For the ${plan.name.toLowerCase()} I'm building.`, `Building a ${plan.name.toLowerCase()}`));
-      miss.tools.forEach(t => addItemRequest(BUILD_TOOLS[t].ask, 'tool', `I need it to build the ${plan.name.toLowerCase()}.`, `Building a ${plan.name.toLowerCase()}`));
+      const out = a => hasOpenRequest(r => r.requestedGear === a);
+      const ask = (a, cat, why) => { addItemRequest(a, cat, why, `Building a ${plan.name.toLowerCase()}`); (out(a) ? miss.asked : miss.unsent).push(a); };
+      miss.asked = []; miss.unsent = [];
+      miss.materials.forEach(m => ask(m.ask, 'material', `For the ${plan.name.toLowerCase()} I'm building.`));
+      miss.tools.forEach(t => ask(BUILD_TOOLS[t].ask, 'tool', `I need it to build the ${plan.name.toLowerCase()}.`));
       return miss;
     }
 
@@ -192,15 +212,16 @@ async function startProject(key, originLabel = 'Found Something to Build') {
         if (state.webHistory.length > 12) state.webHistory.length = 12;
         state.projects.unshift({ id: 'proj-' + Date.now().toString(36), key, status: 'gathering', startedAt: Date.now() });
         const miss = requestMissing(plan);
-        const asked = [...miss.materials.map(m => m.ask.toLowerCase()), ...miss.tools.map(t => BUILD_TOOLS[t].ask.toLowerCase())];
+        const asked = miss.asked.map(a => a.toLowerCase()), unsent = miss.unsent.map(a => a.toLowerCase());
         const ownLogs = allocateMaterials(plan).some(a => a.fromLogs);
         state.moodTitle = `Planning ${what}`;
-        state.speechBubble = (asked.length ? `To build it I need ${asked.join(', ')}. I've written letters asking for them.` : 'I already have everything it takes!')
-          + (ownLogs ? " For the lumber I'll saw up my own firewood logs." : '');
+        state.speechBubble = ((asked.length ? `To build it I need ${asked.join(', ')}. I've written letters asking for them.` : unsent.length ? '' : 'I already have everything it takes!')
+          + (unsent.length ? ` I couldn't ask for ${unsent.join(', ')} yet: too many of my letters are still waiting.` : '')
+          + (ownLogs ? " For the lumber I'll saw up my own firewood logs." : '')).trim();
         state.diaryEntries.unshift({
           time: originLabel, location: 'NetNode Cyber Cafe', mood: `${plan.emoji} Planning ${what}`.slice(0, 80),
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-          text: `Dear Diary, I read about ${article ? article.title.toLowerCase() : `${plan.name.toLowerCase()}s`} and decided to build ${plan.mega ? what : 'a real one'}. It takes ${plan.materials.map(m => m.ask.toLowerCase()).join(', ')}${plan.tools.length ? `, and I'll need a ${plan.tools.join(' and a ')}` : ''}.${asked.length ? ` I asked for ${asked.join(', ')}.` : ''}${ownLogs ? ' Instead of buying lumber, I can saw the logs from a tree I chopped into rough boards.' : ''}`
+          text: `Dear Diary, I read about ${article ? article.title.toLowerCase() : `${plan.name.toLowerCase()}s`} and decided to build ${plan.mega ? what : 'a real one'}. It takes ${plan.materials.map(m => m.ask.toLowerCase()).join(', ')}${plan.tools.length ? `, and I'll need a ${plan.tools.join(' and a ')}` : ''}.${asked.length ? ` I asked for ${asked.join(', ')}.` : ''}${unsent.length ? ` I couldn't ask for ${unsent.join(', ')} yet.` : ''}${ownLogs ? ' Instead of buying lumber, I can saw the logs from a tree I chopped into rough boards.' : ''}`
         });
         showToast(`${plan.emoji} Kelo-1 is planning ${what}`);
         savePersistentBrainState();
@@ -896,6 +917,7 @@ window.addEventListener('DOMContentLoaded', () => {
     renderProjectsList();
     // Once everything for the current project has arrived, he gets building
     const projectsTick = () => {
+      megaCloseStale();
       renderProjectsList();
       const p = activeProject();
       const plan = p && planFor(p.key);
@@ -921,13 +943,35 @@ function megaLongTerm() {
       return api && typeof window !== 'undefined' ? { api, lt: api.loadLongTerm(window.localStorage) } : null;
     }
 
-// The stage he could plan next for a big project (null when it is built, or that stage is already under way)
+// A stage still listed as under way that can no longer be built in order is closed: already counted
+// (built), or out of order (an earlier stage is not built: it is set aside so the right one can be planned)
+function megaCloseStale() {
+      const L = megaLongTerm();
+      if (!L) return 0;
+      let n = 0;
+      (state.projects || []).forEach(p => {
+        if (p.status !== 'gathering' && p.status !== 'paused') return;
+        const plan = planFor(p.key);
+        if (!plan || !plan.mega || megaStageOpen(plan)) return;
+        const counted = L.lt.megaCompleted.includes(plan.mega.id) || (Number(L.lt.megaProgress[plan.mega.id]) || 0) >= plan.mega.stage;
+        if (counted) Object.assign(p, { status: 'built', builtAt: p.builtAt || Date.now(), closedStale: true });
+        else Object.assign(p, { status: 'abandoned', abandonedAt: Date.now(), closedStale: true });
+        buildsQueued.delete(p.id);
+        n++;
+      });
+      if (n && typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      return n;
+    }
+
+// The stage he could plan next for a big project (null when it is built, that stage is already under way,
+// or it was abandoned less than a day ago)
 function megaNextStagePlan(id) {
       const b = MEGA_BUILDS.find(x => x.id === id), L = megaLongTerm();
       if (!b || !L || L.lt.megaCompleted.includes(id)) return null;
       const plan = planFor(`mega_${id}_${(Number(L.lt.megaProgress[id]) || 0) + 1}`);
       if (!plan) return null;
       if ((state.projects || []).some(p => p.key === plan.key && (p.status === 'gathering' || p.status === 'paused'))) return null;
+      if ((state.projects || []).some(p => p.key === plan.key && p.status === 'abandoned' && !p.closedStale && Date.now() - (Number(p.abandonedAt) || 0) < MEGA_REPLAN_AFTER_MS)) return null;
       return plan;
     }
 
@@ -944,17 +988,24 @@ function megaPlanNextStage(id, why = 'Requested by Human') {
       const plan = megaNextStagePlan(id);
       if (!plan) return false;
       if (Array.isArray(state.buildQueue) && state.buildQueue.some(q => q && q.key === plan.key)) return false;
-      if (typeof startOrQueueBuild === 'function') return startOrQueueBuild({ kind: 'plan', key: plan.key, name: plan.name, emoji: plan.emoji });
+      if (typeof startOrQueueBuild === 'function') return startOrQueueBuild({ kind: 'plan', key: plan.key, name: plan.name, emoji: plan.emoji, why });
       return typeof doWhenFree === 'function' ? doWhenFree(() => startProject(plan.key, why), { key: 'project:' + plan.key }) : false;
     }
 function megaPlanOnMyOwn() {
+      megaCloseStale();
       if (activeProject() || (Array.isArray(state.buildQueue) && state.buildQueue.some(q => q && q.kind === 'plan'))) return false;
-      const open = MEGA_BUILDS.map(b => megaNextStagePlan(b.id)).filter(Boolean);
+      if ((typeof keloRequestsCapped === 'function' && keloRequestsCapped()) || (typeof keloInventoryCrowded === 'function' && keloInventoryCrowded())) return false;
+      if (Date.now() - (Number(state.megaSelfPlannedAt) || 0) < MEGA_SELF_PLAN_EVERY_MS) return false;
+      // a stage he (or his human) abandoned is not one he picks up again by himself
+      const dropped = new Set((state.projects || []).filter(p => p.status === 'abandoned' && !p.closedStale).map(p => p.key));
+      const open = MEGA_BUILDS.map(b => megaNextStagePlan(b.id)).filter(p => p && !dropped.has(p.key));
       if (!open.length) return false;
       // a project already begun comes first
       const L = megaLongTerm();
       open.sort((a, b) => (Number(L.lt.megaProgress[b.mega.id]) || 0) - (Number(L.lt.megaProgress[a.mega.id]) || 0));
-      return megaPlanNextStage(open[0].mega.id, 'My Big Project');
+      const ok = megaPlanNextStage(open[0].mega.id, 'My Big Project');
+      if (ok) state.megaSelfPlannedAt = Date.now();
+      return ok;
     }
 
 // Build one stage on site: fetch the materials, walk out, work through the stage, use the materials up,
@@ -977,6 +1028,11 @@ async function buildMegaStage(p, plan, originLabel) {
         renderAllUI();
         await waitForArrival(120000);
         if (p.status !== 'gathering') return 'interrupted';
+        const bp = state.botPos || {};
+        if (!(Math.hypot((Number(bp.x) || 0) - g.work.x, (Number(bp.z) || 0) - g.work.z) <= MEGA_AT_SITE)) {
+          state.speechBubble = `I couldn't get to the ${g.title} site, so nothing was built today.`;
+          return 'interrupted';
+        }
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         const metal = plan.materials.some(m => /steel|alumin|rivet|bolt|beacon/i.test(m.ask));
         const steps = [[`Setting out the ${g.stageName}`, 'Measure, mark, check it is level.'], [`Building the ${g.stageName}`, metal ? 'Drill, bolt, tighten.' : 'Cut, fit, fix.'], ['Checking the work', 'Square, plumb and solid.']];
@@ -989,9 +1045,15 @@ async function buildMegaStage(p, plan, originLabel) {
           await new Promise(r => setTimeout(r, 4000));
           if (p.status !== 'gathering') return 'interrupted';
         }
+        // Everything for the stage must still be his, and the stage still the next one, or nothing counts
+        const still = ownedItemNames().slice();
+        const gone = alloc.filter(a => { const i = a.item ? still.indexOf(a.item) : -1; if (i >= 0) still.splice(i, 1); return i < 0; });
+        if (gone.length || !megaStageOpen(plan)) {
+          state.speechBubble = gone.length ? `Some of what the ${g.stageName} takes is gone (${gone.map(a => megaAskName(a.m.ask)).join(', ')}), so it isn't built.` : `The ${g.stageName} isn't the next stage any more, so I stopped.`;
+          return 'interrupted';
+        }
         alloc.forEach(a => {
-          if (!a.item) return;
-          if (!a.fromLogs && typeof useUpItem === 'function') useUpItem(a.item, 1, { why: `on the ${g.title.toLowerCase()}` });
+          if (typeof useUpItem === 'function') useUpItem(a.item, 1, { why: `on the ${g.title.toLowerCase()}` });
           else if (typeof forgetItem === 'function') forgetItem(a.item);
         });
         // The stage is built: now (and only now) it counts
@@ -1024,6 +1086,7 @@ async function buildMegaStage(p, plan, originLabel) {
         return true;
       } finally {
         if (state.microPose === 'procedural_custom') state.microPose = 'normal';
+        if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.isPracticing = false;
       }
     }

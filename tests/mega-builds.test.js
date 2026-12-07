@@ -11,16 +11,20 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     const fast = (fn) => setTimeout(fn, 0);
     const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/longterm-data.js', 'js/projects.js'], { setTimeout: fast });
     runInCtx(ctx, `
-      var used = [];
+      var used = [], carried = [], planned = [];
       function renderAllUI() {}
       function showToast() {}
       function savePersistentBrainState() {}
       async function waitForArrival() { state.botPos = { ...state.targetPos }; return true; }
       async function fetchFromStorehouse() {}
-      function useUpItem(name) { used.push(name); }
-      // everything the stage asks for has arrived
-      function allocateMaterials(plan) { return plan.materials.map(m => ({ m, item: m.ask, fromLogs: false })); }
+      function setCarriedObject(o) { carried.push(o); }
+      function useUpItem(name) { used.push(name); const i = state.belongings.findIndex(b => b.name === name); if (i >= 0) state.belongings.splice(i, 1); }
       function missingFor() { return { materials: [], tools: [] }; }
+      function startOrQueueBuild(entry) { planned.push(entry); return true; }
+      // what his human sent: the parcels carry the names he asked for
+      function give(names) { names.forEach(n => state.belongings.push({ name: n, category: 'material' })); }
+      function giveStage(key) { give(planFor(key).materials.map(m => m.ask)); }
+      state.belongings = []; state.requestsToUser = [];
     `);
     return ctx;
   }
@@ -49,7 +53,7 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     const ctx = setup();
     const state = getState(ctx);
     for (let stage = 1; stage <= 4; stage++) {
-      runInCtx(ctx, `state.projects.unshift({ id: 'p${stage}', key: 'mega_lighthouse_${stage}', status: 'gathering', startedAt: 1 })`);
+      runInCtx(ctx, `state.projects.unshift({ id: 'p${stage}', key: 'mega_lighthouse_${stage}', status: 'gathering', startedAt: 1 }); giveStage('mega_lighthouse_${stage}')`);
       assert.equal(lt(ctx).megaProgress.lighthouse || 0, stage - 1);
       const r = await runInCtx(ctx, `buildProject('p${stage}')`);
       assert.equal(r, true, `stage ${stage}`);
@@ -68,9 +72,120 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
 
   it('a stage that is interrupted records nothing', async () => {
     const ctx = setup();
-    runInCtx(ctx, `state.projects.unshift({ id: 'q1', key: 'mega_observatory_1', status: 'gathering', startedAt: 1 });
+    runInCtx(ctx, `state.projects.unshift({ id: 'q1', key: 'mega_observatory_1', status: 'gathering', startedAt: 1 }); giveStage('mega_observatory_1');
       waitForArrival = async () => { state.projects[0].status = 'paused'; return true; };`);
     assert.equal(await runInCtx(ctx, `buildProject('q1')`), 'interrupted');
     assert.equal(lt(ctx).megaProgress.observatory, undefined);
+    // his hands are empty again (whatever he carried out is put down)
+    assert.equal(runInCtx(ctx, `carried[carried.length - 1]`), null);
+  });
+
+  it('a stage takes exactly what he asked for: not look-alikes, not his firewood', () => {
+    const ctx = setup();
+    const key = 'mega_lighthouse_3';   // steel railing sections, tempered glass panels
+    runInCtx(ctx, `give(['A steel water bottle', 'A glass jar', 'A stack of firewood logs', 'unknown thing'])`);
+    assert.deepEqual([...runInCtx(ctx, `allocateMaterials(planFor('${key}')).map(a => a.item)`)], [null, null]);
+    // the parcels with the names he asked for (an article in front does not matter)
+    runInCtx(ctx, `give(['steel railing sections', 'Tempered glass panels'])`);
+    assert.deepEqual([...runInCtx(ctx, `allocateMaterials(planFor('${key}')).map(a => a.item)`)], ['steel railing sections', 'Tempered glass panels']);
+    // a lumber stage never takes firewood logs, even with a saw
+    runInCtx(ctx, `state.toolInventory.push('A hand saw')`);
+    assert.equal(runInCtx(ctx, `allocateMaterials(planFor('mega_ferry_pier_1')).some(a => a.item || a.fromLogs)`), false);
+  });
+
+  it('he must really be at the site: short of it, nothing is built, used or recorded', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `state.projects.unshift({ id: 's1', key: 'mega_lighthouse_1', status: 'gathering', startedAt: 1 }); giveStage('mega_lighthouse_1');
+      waitForArrival = async () => { state.botPos = { x: state.targetPos.x + 10, z: state.targetPos.z }; return false; };`);
+    assert.equal(await runInCtx(ctx, `buildProject('s1')`), 'interrupted');
+    assert.equal(lt(ctx).megaProgress.lighthouse, undefined);
+    assert.equal(runInCtx(ctx, `used.length`), 0);
+    assert.equal(runInCtx(ctx, `state.projects[0].status`), 'gathering');
+    assert.match(runInCtx(ctx, `state.speechBubble`), /couldn't get to/);
+  });
+
+  it('materials that went missing while he worked: nothing used, nothing recorded', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `state.projects.unshift({ id: 'm1', key: 'mega_lighthouse_1', status: 'gathering', startedAt: 1 }); giveStage('mega_lighthouse_1');
+      const arrive = waitForArrival;
+      waitForArrival = async () => { await arrive(); state.belongings = state.belongings.filter(b => !/rebar/i.test(b.name)); return true; };`);
+    assert.equal(await runInCtx(ctx, `buildProject('m1')`), 'interrupted');
+    assert.equal(lt(ctx).megaProgress.lighthouse, undefined);
+    assert.equal(runInCtx(ctx, `used.length`), 0);
+    assert.match(runInCtx(ctx, `state.speechBubble`), /rebar/);
+  });
+
+  it('a stage left open that can no longer be built in order is closed, so the right one can be planned', () => {
+    const ctx = setup();
+    const ltNow = lt(ctx);
+    ltNow.megaProgress.lighthouse = 2;
+    runInCtx(ctx, `keloLongTermApi.saveLongTerm(${JSON.stringify(ltNow)}, window.localStorage)`);
+    runInCtx(ctx, `state.projects.push({ id: 'old', key: 'mega_lighthouse_2', status: 'gathering', startedAt: 1 },
+      { id: 'early', key: 'mega_observatory_3', status: 'gathering', startedAt: 1 })`);
+    assert.equal(runInCtx(ctx, `megaCloseStale()`), 2);
+    assert.equal(runInCtx(ctx, `state.projects.find(p => p.id === 'old').status`), 'built');
+    assert.equal(runInCtx(ctx, `state.projects.find(p => p.id === 'early').status`), 'abandoned');
+    assert.equal(runInCtx(ctx, `activeProject()`), null);
+    assert.equal(runInCtx(ctx, `megaNextStagePlan('lighthouse').key`), 'mega_lighthouse_3');
+    assert.equal(runInCtx(ctx, `megaNextStagePlan('observatory').key`), 'mega_observatory_1');
+  });
+
+  it('planning on his own: his reason, not while his letters are full, not an abandoned stage, not too often', () => {
+    const ctx = setup();
+    runInCtx(ctx, `state.projects.push({ id: 'ab', key: 'mega_lighthouse_1', status: 'abandoned', abandonedAt: Date.now() })`);
+    // abandoned a moment ago: not planned again yet, not even from the button
+    assert.equal(runInCtx(ctx, `megaNextStagePlan('lighthouse')`), null);
+    runInCtx(ctx, `for (let i = 0; i < KELO_OPEN_REQUESTS_CAP; i++) state.requestsToUser.push({ id: 'r' + i, fulfilled: false })`);
+    assert.equal(runInCtx(ctx, `megaPlanOnMyOwn()`), false, 'too many letters waiting');
+    runInCtx(ctx, `state.requestsToUser = []`);
+    assert.equal(runInCtx(ctx, `megaPlanOnMyOwn()`), true);
+    const e = runInCtx(ctx, `planned[0]`);
+    assert.equal(e.why, 'My Big Project');
+    assert.notEqual(e.key, 'mega_lighthouse_1');
+    // and then not again for a while
+    assert.equal(runInCtx(ctx, `megaPlanOnMyOwn()`), false);
+    assert.equal(runInCtx(ctx, `planned.length`), 1);
+  });
+
+  it('he says only what he really asked for', () => {
+    const ctx = setup();
+    runInCtx(ctx, `for (let i = 0; i < KELO_OPEN_REQUESTS_CAP; i++) state.requestsToUser.push({ id: 'r' + i, fulfilled: false })`);
+    const miss = runInCtx(ctx, `requestMissing(Object.assign({}, planFor('mega_lighthouse_1'), { tools: [] }))`);
+    assert.equal(miss.asked.length, 0);
+    assert.equal(miss.unsent.length, 0);   // (missingFor is stubbed to nothing missing here)
+    runInCtx(ctx, `missingFor = plan => ({ materials: plan.materials, tools: [] })`);
+    const m2 = runInCtx(ctx, `requestMissing(planFor('mega_lighthouse_1'))`);
+    assert.deepEqual([...m2.asked], []);
+    assert.equal(m2.unsent.length, 2);
+    assert.equal(runInCtx(ctx, `addItemRequest('A thing', 'material', 'x', 'y')`), false);
+    runInCtx(ctx, `state.requestsToUser = []`);
+    const m3 = runInCtx(ctx, `requestMissing(planFor('mega_lighthouse_1'))`);
+    assert.equal(m3.asked.length, 2);
+    assert.equal(m3.unsent.length, 0);
+  });
+});
+
+// js/woodshop.js wraps buildProject: only a lumber stage of a big project is milled in the woodshop
+describe('mega builds: the woodshop mills wood stages only', () => {
+  it('a concrete stage goes straight to its site; a lumber stage is milled first', async () => {
+    const fast = (fn) => setTimeout(fn, 0);
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/longterm-data.js', 'js/projects.js', 'js/workshopbuilding.js', 'js/machines.js', 'js/woodshop.js'], { setTimeout: fast });
+    runInCtx(ctx, `
+      var milled = [];
+      function renderAllUI() {} function showToast() {} function savePersistentBrainState() {}
+      async function waitForArrival() { state.botPos = { ...state.targetPos }; return true; }
+      async function fetchFromStorehouse() {}
+      function useUpItem(name) { const i = state.belongings.findIndex(b => b.name === name); if (i >= 0) state.belongings.splice(i, 1); }
+      missingFor = () => ({ materials: [], tools: [] });
+      millProjectInWoodshop = async plan => { milled.push(plan.key); return true; };
+      state.belongings = [];
+      const give = key => planFor(key).materials.forEach(m => state.belongings.push({ name: m.ask }));
+      give('mega_lighthouse_1'); give('mega_ferry_pier_1');
+      state.projects.unshift({ id: 'c1', key: 'mega_lighthouse_1', status: 'gathering', startedAt: 1 });
+      state.projects.unshift({ id: 'w1', key: 'mega_ferry_pier_1', status: 'gathering', startedAt: 1 });
+    `);
+    assert.equal(await runInCtx(ctx, `buildProject('c1')`), true);
+    assert.equal(await runInCtx(ctx, `buildProject('w1')`), true);
+    assert.deepEqual([...runInCtx(ctx, 'milled')], ['mega_ferry_pier_1']);
   });
 });

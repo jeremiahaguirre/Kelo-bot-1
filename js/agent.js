@@ -422,6 +422,7 @@ const state = {
   "wallet": { "v": 2, "balance": 0, "ledger": [], "seen": {}, "migrated": 0 },
   // Declared here so loadPersistentBrainState restores them (it only restores keys that exist on state)
   "buildQueue": [],          // js/assembly.js Build Planner queue
+  "megaSelfPlannedAt": 0,    // js/projects.js: when he last planned a big-project stage on his own
   "consolidatedFacts": [],   // js/memory.js
   "entityMemory": {},        // js/memory.js
   "scrapbook": [],           // agent.js awardScrapbookStamp
@@ -2661,13 +2662,13 @@ function hasOpenRequest(test) {
       return state.requestsToUser.some(r => !r.fulfilled && test(r));
     }
 
-// Add something Kelo-1 wants to the requests inbox
+// Add something Kelo-1 wants to the requests inbox. True only when a new letter went out
 function addItemRequest(item, category, why, context) {
-      if (!item || hasOpenRequest(r => r.requestedGear === item)) return;
-      if (keloRequestsCapped()) return;
-      if (keloInventoryCrowded() && category !== 'tool') return;
+      if (!item || hasOpenRequest(r => r.requestedGear === item)) return false;
+      if (keloRequestsCapped()) return false;
+      if (keloInventoryCrowded() && category !== 'tool') return false;
       // One of each kind of vehicle until he has a friend to share with (js/trips.js)
-      if (typeof vehicleRequestCheck === 'function') { const cap = vehicleRequestCheck(item, why); if (cap.blocked) return; why = cap.why; }
+      if (typeof vehicleRequestCheck === 'function') { const cap = vehicleRequestCheck(item, why); if (cap.blocked) return false; why = cap.why; }
       state.requestsToUser.unshift({
         id: newRequestId('item'),
         category,
@@ -2682,6 +2683,7 @@ function addItemRequest(item, category, why, context) {
         userAnswer: ''
       });
       savePersistentBrainState();
+      return true;
     }
 
 // Kelo-1 receives an item (a fulfilled request or a gift). It's stored where it belongs,

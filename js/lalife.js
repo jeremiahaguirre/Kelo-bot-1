@@ -624,6 +624,7 @@ async function laKuberRide(id, W = laWorld) {
         laTrip.kuber = null;
         laTrip.kuberRoute = null;
         // out: the door opens, he steps out on to the kerb, the door shuts, the car drives on
+        state.moodTitle = `Getting out of the Kuber at ${dest.name}`;
         await laKuberDoor(car, true);
         d.rider = false;
         const step1 = laKuberAt(car, K.seat.x, K.w / 2 + 0.55, 0.06), kerb = laKuberAt(car, K.seat.x - 1.0, K.w / 2 + 2.0, LA_CURB);
@@ -633,8 +634,8 @@ async function laKuberRide(id, W = laWorld) {
         await laWalkLocal([kerb], 1.0);
         await laKuberDoor(car, false);
         const L = laState(); L.kubers = (L.kubers || 0) + 1;
-        state.moodTitle = `Arrived at ${dest.name}`;
-        state.speechBubble = `Arrived at ${dest.name}, thanks, Kuber!`;
+        state.moodTitle = `Walking to ${dest.name}`;
+        state.speechBubble = `Thanks, Kuber!`;
         await Promise.all([laKuberGo(W, d, away), laKuberWalkTo(W, dest.door)]);
         return true;
       } finally {

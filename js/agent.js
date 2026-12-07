@@ -320,6 +320,7 @@ const state = {
   "unstoredItems": [],
   // One record per copy on the Storehouse shelves, each with its own slot (js/storehouse.js); null until set up
   "storeCopies": null,
+  "storeSlotsPerFloor": null,  // how many shelf slots a floor the save's slot numbers count (js/storehouse.js)
   "storeCopyNext": 0,
   "foundItems": [],
   "life": {
@@ -1519,6 +1520,8 @@ function loadPersistentBrainState() {
         // (a save from before the shelf records: they are laid out from his loaded things, as the shelves showed them)
         if (!Array.isArray(saved.storeCopies)) state.storeCopies = null;
         if (typeof cleanStoreCopies === 'function') cleanStoreCopies();
+        // (a save from 5-7 Dec 2026 counted 28 slots a floor: its copies keep their floor: js/storehouse.js)
+        if (typeof storeMigrateSlotsPerFloor === 'function') storeMigrateSlotsPerFloor(saved.savedAt, saved.storeSlotsPerFloor);
         cleanNotesQueue();
         if (Array.isArray(saved.digSites)) state.digSites = saved.digSites.filter(d => d && Number.isFinite(d.x) && Number.isFinite(d.z) && Number.isFinite(d.depth));
         if (Array.isArray(saved.foundItems)) state.foundItems = saved.foundItems.filter(f => f && typeof f.id === 'string');
@@ -1588,6 +1591,7 @@ function freshWorldReset() {
       fresh('belongings', (state.belongings || []).filter(b => b && offShelf(b.name)));
       fresh('unstoredItems', []);
       fresh('storeCopies', []);
+      fresh('storeSlotsPerFloor', typeof STORE_SLOTS_PER_FLOOR !== 'undefined' ? STORE_SLOTS_PER_FLOOR : 36);
       // The map: everything he built or changed out there (landscaping, roads, plantings, dug holes,
       // fills, poured concrete, finished builds, upgrades and the farm), back to the untouched valley
       fresh('worldEdits', []);

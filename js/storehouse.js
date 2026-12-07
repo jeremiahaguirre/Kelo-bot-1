@@ -11,10 +11,18 @@
 const STOREHOUSE_SCALE = 1.6;
 const STOREHOUSE_MODEL = { w: 5.2, d: 3.6, wallH: 2.6 };
 const STOREHOUSE = { x: MAP_LAYOUT.storehouse.x, z: MAP_LAYOUT.storehouse.z, w: 5.2 * STOREHOUSE_SCALE, d: 3.6 * STOREHOUSE_SCALE, wallH: 2.6 * STOREHOUSE_SCALE };
-const SHELF_SLOT = 0.62;
+// 36 slots a floor, as every save before 5 Dec 2026 counted them (a copy's floor is slot / 36): one rack along
+// the back, 4 tiers of 9 bays, all of it inside the stacker crane's rail. A bay is 0.48 m wide (real AS/RS
+// bins are 0.4-0.6 m).
+const STORE_TIERS = 4, STORE_BAYS = 9, STORE_SLOTS_PER_FLOOR = STORE_TIERS * STORE_BAYS;
+const STORE_RACK_LEN = STOREHOUSE_MODEL.w - 0.86;   // 4.34 model units (m)
+const SHELF_SLOT = STORE_RACK_LEN / STORE_BAYS;
 // The room a thing has in its shelf slot (world units): the slot's width, the clear height under the
 // next shelf and the plank's depth. A thing bigger than that is shown smaller; long things lie across.
-const SHELF_FIT = { w: 0.92, h: 0.64, d: 0.68 };
+const SHELF_FIT = { w: SHELF_SLOT * STOREHOUSE_SCALE * 0.93, h: 0.64, d: 0.68 };
+// The crane's travel along its rail (model units from the middle): the rail is w - 0.76 long and the
+// carriage keeps 0.2 from each end
+const STORE_CRANE_REACH = (STOREHOUSE_MODEL.w - 0.76) / 2 - 0.2;
 // AS/RS layout in model units (local to the Storehouse).
 // Back half (z < -0.15) is the enclosed Automated Storage & Retrieval bay; front half is the operator floor.
 const STOREHOUSE_BARRIER_Z = -0.12;
@@ -125,6 +133,8 @@ function syncStoreCopies() {
       }
       const owned = storeShelfOwned();
       if (!Array.isArray(state.storeCopies)) storeMigrateCopies(owned);
+      // (slots handed out from here on count this layout's 36 a floor)
+      if (state.storeSlotsPerFloor == null) state.storeSlotsPerFloor = STORE_SLOTS_PER_FLOOR;
       const want = new Map();
       storeCopyKinds = new Map();
       owned.forEach(i => {
@@ -204,26 +214,37 @@ function cleanStoreCopies() {
       invalidateStoreCache();
     }
 
-// The racks' measurements (model units): the back rack's 4 tiers of 7 bays and the left-wall rack's 4 tiers
-// of 2 bays
+// The rack's measurements (model units): 4 tiers of 9 bays along the back
 function storeRackGeometry() {
-      const w = STOREHOUSE_MODEL.w, rackLen = w - 0.86;   // 4.34 units -> 7 bays of 0.62
-      const sideBays = 2;
-      return { rackLen, rackLevels: [0.28, 0.72, 1.16, 1.60], rackSlots: Math.floor(rackLen / SHELF_SLOT),
-        sideBays, sideLen: SHELF_SLOT * sideBays, sideX: -w / 2 + 0.36, sideZ0: STOREHOUSE_RACK_Z + 0.3 };
+      return { rackLen: STORE_RACK_LEN, rackLevels: [0.28, 0.72, 1.16, 1.60], rackSlots: STORE_BAYS };
     }
 
-// Every shelf slot on a floor, in slot order: the back rack tier by tier (0-27), then the left-wall rack
-// tier by tier (28-35). 36 a floor, so a slot's floor (slot / 36) is the same as in every older save.
+// Every shelf slot on a floor, in slot order, tier by tier: 36 a floor, each one within the crane's reach
 function storeShelfLayout() {
       const G = storeRackGeometry(), out = [];
       G.rackLevels.forEach((y, li) => {
         for (let k = 0; k < G.rackSlots; k++) out.push({ x: -G.rackLen / 2 + SHELF_SLOT * (k + 0.5), y: y + 0.032, z: STOREHOUSE_RACK_Z, rotY: 0, tier: li, bay: k });
       });
-      G.rackLevels.forEach((y, li) => {
-        for (let k = 0; k < G.sideBays; k++) out.push({ x: G.sideX, y: y + 0.032, z: G.sideZ0 + SHELF_SLOT * (k + 0.5), rotY: Math.PI / 2, tier: li, bay: G.rackSlots + k, side: true });
-      });
       return out;
+    }
+
+// A save made between 5 Dec 2026 16:48 UTC (when the AS/RS rack came in with 4 tiers of 7 bays, 28 slots a
+// floor) and this layout counted 28 a floor. Once, its copies are renumbered for 36 a floor, each keeping
+// its floor, tier and bay, so nothing changes floor without Kelo-1 carrying it. Saves from before then
+// counted 36 and keep their numbers. state.storeSlotsPerFloor records the count a save's slots use.
+const STORE_28_SLOT_SINCE = Date.UTC(2026, 11, 5, 16, 48, 50);
+// (savedPerFloor: the count the save itself recorded, undefined in a save from before the record)
+function storeMigrateSlotsPerFloor(savedAt, savedPerFloor) {
+      const was = Number(savedPerFloor) || (Number(savedAt) >= STORE_28_SLOT_SINCE ? 28 : STORE_SLOTS_PER_FLOOR);
+      state.storeSlotsPerFloor = STORE_SLOTS_PER_FLOOR;
+      if (was !== 28 || !Array.isArray(state.storeCopies)) return false;
+      state.storeCopies.forEach(c => {
+        if (!c || !Number.isFinite(c.slot)) return;
+        const floor = Math.floor(c.slot / 28), pos = c.slot % 28, tier = Math.floor(pos / 7), bay = pos % 7;
+        c.slot = floor * STORE_SLOTS_PER_FLOOR + tier * STORE_BAYS + bay;
+      });
+      invalidateStoreCache();
+      return true;
     }
 
 function buildStorehouse3D() {
@@ -279,11 +300,10 @@ function buildStorehouse3D() {
       sign.position.set(0, wallH - 0.24, d / 2 + 0.11);
       storehouseGroup.add(floor, back, left, right, frontL, frontR, header, roof, sign);
 
-      // High-Bay Automated AS/RS Racking along the back automated zone (4 tiers x 7 bays = 28 slots), and a
-      // short rack on the left wall (4 tiers x 2 bays = 8): 36 slots a floor, as every save has always
-      // counted them (a slot's floor is slot / 36), so slots 28-35 of an older save stay on their floor
+      // High-Bay Automated AS/RS Racking along the back automated zone (4 tiers x 9 bays = 36 slots), all
+      // within the stacker crane's rail
       shelfSlots = storeShelfLayout();
-      const { rackLen, rackLevels, rackSlots, sideBays, sideLen, sideX, sideZ0 } = storeRackGeometry();
+      const { rackLen, rackLevels, rackSlots } = storeRackGeometry();
       rackLevels.forEach((y, li) => {
         const plank = new THREE.Mesh(new THREE.BoxGeometry(rackLen, 0.05, 0.48), shelfWood);
         plank.position.set(0, y, STOREHOUSE_RACK_Z);
@@ -298,29 +318,6 @@ function buildStorehouse3D() {
         lab.position.set(0, y - 0.015, STOREHOUSE_RACK_Z + 0.275);
         storehouseGroup.add(lab);
       });
-      // The left-wall rack (slots 28-35): two bays along the wall, turned to face into the room
-      rackLevels.forEach((y, li) => {
-        const plank = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.05, sideLen), shelfWood);
-        plank.position.set(sideX, y, sideZ0 + sideLen / 2);
-        plank.castShadow = true;
-        storehouseGroup.add(plank);
-        [1, -1].forEach(side => {
-          const beam = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.065, sideLen), rackOrange);
-          beam.position.set(sideX + side * 0.25, y - 0.015, sideZ0 + sideLen / 2);
-          storehouseGroup.add(beam);
-        });
-        const lab = storeRackLabels('B', li, sideBays, sideLen);
-        lab.rotation.y = Math.PI / 2;
-        lab.position.set(sideX + 0.275, y - 0.015, sideZ0 + sideLen / 2);
-        storehouseGroup.add(lab);
-      });
-      for (let b = 0; b <= sideBays; b++) {
-        [1, -1].forEach(side => {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.055, 2.02, 0.055), rackBlue);
-          post.position.set(sideX + side * 0.25, 1.01, sideZ0 + SHELF_SLOT * b);
-          storehouseGroup.add(post);
-        });
-      }
       // Blue high-bay upright frames + top tie bar
       const rackBays = Math.max(1, rackSlots);
       for (let b = 0; b <= rackBays; b++) {
@@ -729,7 +726,8 @@ function setStorehouseScanLaser(active, mode = 'lookup') {
     }
 
 function setStorehouseShuttlePose(x, y) {
-      if (storehouseShuttle) storehouseShuttle.position.x = x;
+      // (it runs on its rail: never past either end)
+      if (storehouseShuttle) storehouseShuttle.position.x = Math.max(-STORE_CRANE_REACH, Math.min(STORE_CRANE_REACH, x));
       if (storehouseShuttleCarriage) storehouseShuttleCarriage.position.y = y;
     }
 

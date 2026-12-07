@@ -384,8 +384,13 @@
       surfAtt = wsfxDistAtten(0, 0, SITE.lake.shoreZ + 6, 12, 48) * 0.45;
     }
     const waveSwell = 0.6 + 0.4 * Math.sin(t * 0.85);
-    nodes.surf.filter.frequency.setTargetAtTime(260 + waveSwell * 240, t, 0.2);
-    nodes.surf.gain.setTargetAtTime(surfAtt * waveSwell * 0.036, t, 0.2);
+    let fountAtt = 0;
+    if (inLA && typeof laSheet === 'function' && typeof LA_ORIGIN !== 'undefined') {
+      const f1 = laSheet(1430, 632);
+      fountAtt = wsfxDistAtten(LA_ORIGIN.x + f1.x, 1.5, LA_ORIGIN.z + f1.z, 10, 52);
+    }
+    nodes.surf.filter.frequency.setTargetAtTime(fountAtt > surfAtt ? 950 : 260 + waveSwell * 240, t, 0.2);
+    nodes.surf.gain.setTargetAtTime(Math.max(surfAtt * waveSwell * 0.036, fountAtt * 0.026), t, 0.2);
 
     // 9. Occasional distant hawk call in Home World daytime & train horn near stations
     if (!inLA && typeof wildHawks !== 'undefined' && wildHawks.length && Math.random() < 0.0025) {

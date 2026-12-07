@@ -301,6 +301,14 @@ function laBuildGround(W, ext) {
       const foam2 = new THREE.Mesh(new THREE.PlaneGeometry(1.8, sz + 120).rotateX(-Math.PI / 2), foam2Mat);
       foam2.position.set(shoreX - 2.4, LA_SEA_Y + 0.025, cz);
       W.group.add(foam2);
+      const swashMat = new THREE.MeshStandardMaterial({
+        color: 0x9c8454, roughness: 0.16, metalness: 0.12, envMapIntensity: 1.35,
+        transparent: true, opacity: 0.45, depthWrite: false
+      });
+      if (typeof materialReflections === 'function') swashMat.envMap = materialReflections();
+      const swash = new THREE.Mesh(new THREE.PlaneGeometry(5.5, sz + 120).rotateX(-Math.PI / 2), swashMat);
+      swash.position.set(shoreX + 3.6, LA_SEA_Y + 0.035, cz);
+      W.group.add(swash);
       W.ticks.push((t, dt) => {
         if (M.sea && M.sea.normalMap) {
           M.sea.normalMap.offset.x = (M.sea.normalMap.offset.x + dt * 0.035) % 1;
@@ -312,6 +320,10 @@ function laBuildGround(W, ext) {
         foamMat.opacity = 0.28 + (wave * 0.5 + 0.5) * 0.26;
         foam2.position.x = shoreX - 2.4 + wave2 * 0.65;
         foam2Mat.opacity = 0.14 + (wave2 * 0.5 + 0.5) * 0.22;
+        swashMat.opacity = 0.34 + (1 - (wave * 0.5 + 0.5)) * 0.22;
+        const raining = typeof state !== 'undefined' && state.weather === 'rain';
+        if (M.asphalt) M.asphalt.roughness += ((raining ? 0.2 : 0.92) - M.asphalt.roughness) * 0.05;
+        if (M.sidewalk) M.sidewalk.roughness += ((raining ? 0.28 : 0.88) - M.sidewalk.roughness) * 0.05;
       });
     }
 

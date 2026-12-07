@@ -1437,3 +1437,171 @@ function updateGrassTufts() {
       grassTufts.instanceMatrix.needsUpdate = true;
       if (grassTufts.instanceColor) grassTufts.instanceColor.needsUpdate = true;
     }
+
+// --- 15. Homeworld Shoreline Foam, Mist, Reeds, Fireflies, Rain Puddles & Dust Haze -----------------
+(function initHomeRealismExtras() {
+  if (typeof window === 'undefined' || typeof keloEveryFrame !== 'function') return;
+  let built = false, foamA = null, foamB = null, mistGroup = null, reedMesh = null;
+  let fireflies = null, fireflyData = [], puddleGroup = null, hazeGroup = null;
+  const roadMats = [];
+
+  function ensureBuilt() {
+    if (built || typeof scene === 'undefined' || !scene) return;
+    if (typeof graphicsLevel === 'string' && graphicsLevel === 'fast') { built = true; return; }
+    built = true;
+
+    // 1. Okanagan Lake shoreline foam & wet sand sheen along the beach
+    const wl = typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18;
+    const fMatA = new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.36, depthWrite: false });
+    const fMatB = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.22, depthWrite: false });
+    foamA = new THREE.Mesh(new THREE.PlaneGeometry(58, 0.9).rotateX(-Math.PI / 2), fMatA);
+    foamB = new THREE.Mesh(new THREE.PlaneGeometry(58, 0.6).rotateX(-Math.PI / 2), fMatB);
+    foamA.position.set(0, wl + 0.025, 8.6);
+    foamB.position.set(0, wl + 0.02, 9.4);
+    scene.add(foamA, foamB);
+
+    // 2. Morning lake mist ribbons
+    mistGroup = new THREE.Group();
+    const mistMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(24 + i * 4, 5.5).rotateX(-Math.PI / 2), mistMat);
+      m.position.set(-18 + i * 12, wl + 0.45 + i * 0.12, 14 + (i % 2) * 5);
+      mistGroup.add(m);
+    }
+    mistGroup.userData.mat = mistMat;
+    scene.add(mistGroup);
+
+    // 3. Instanced lakeside reeds (avoiding the boat dock around x = -3..7)
+    const reedGeo = new THREE.ConeGeometry(0.035, 1.05, 4).translate(0, 0.52, 0);
+    const reedMat = new THREE.MeshStandardMaterial({ color: 0x4d7c3a, roughness: 0.88 });
+    if (typeof markSway === 'function') markSway(reedGeo, 0, 1.05, 0.9);
+    const reedSpots = [];
+    for (let x = -26; x <= 26; x += 0.85) {
+      if (x > -3.5 && x < 7.5) continue;
+      if (Math.sin(x * 1.9) > -0.15) reedSpots.push([x + Math.sin(x * 3.7) * 0.25, 7.6 + Math.cos(x * 2.3) * 0.45, 0.75 + (Math.sin(x * 4.1) * 0.5 + 0.5) * 0.6]);
+    }
+    reedMesh = new THREE.InstancedMesh(reedGeo, reedMat, reedSpots.length);
+    const rm4 = new THREE.Matrix4(), rq = new THREE.Quaternion(), rs = new THREE.Vector3(), rp = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    reedSpots.forEach(([rx, rz, sc], i) => {
+      const ry = typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(rx, rz) : 0;
+      rq.setFromAxisAngle(up, i * 0.8);
+      rm4.compose(rp.set(rx, ry - 0.03, rz), rq, rs.set(1, sc, 1));
+      reedMesh.setMatrixAt(i, rm4);
+    });
+    scene.add(reedMesh);
+
+    // 4. Dusk fireflies over garden & lakeside
+    const ffCount = 28;
+    const ffPos = new Float32Array(ffCount * 3);
+    for (let i = 0; i < ffCount; i++) {
+      const gx = (i % 2 === 0 ? -10 : 4) + (Math.sin(i * 7.3) * 9);
+      const gz = (i % 2 === 0 ? -2 : 6.5) + (Math.cos(i * 5.1) * 4);
+      fireflyData.push({ bx: gx, bz: gz, phase: i * 0.9 });
+      ffPos[i * 3] = gx; ffPos[i * 3 + 1] = 0.8; ffPos[i * 3 + 2] = gz;
+    }
+    const ffGeo = new THREE.BufferGeometry();
+    ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+    const ffMat = new THREE.PointsMaterial({ color: 0xfef08a, size: 0.16, transparent: true, opacity: 0, depthWrite: false });
+    fireflies = new THREE.Points(ffGeo, ffMat);
+    scene.add(fireflies);
+
+    // 5. Rain puddles along town street & yard
+    puddleGroup = new THREE.Group();
+    const pudMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.06, metalness: 0.35, envMapIntensity: 1.4, transparent: true, opacity: 0, depthWrite: false });
+    if (typeof materialReflections === 'function') pudMat.envMap = materialReflections();
+    const pudGeo = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
+    [[-6, 1.2, 1.3], [3, 0.8, 1.6], [11, 1.5, 1.2], [-14, 2.2, 1.4], [22, -1.5, 1.5]].forEach(([px, pz, r]) => {
+      const pm = new THREE.Mesh(pudGeo, pudMat);
+      const py = typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(px, pz) : 0;
+      pm.position.set(px, py + 0.025, pz);
+      pm.scale.set(r * 1.3, 1, r * 0.9);
+      puddleGroup.add(pm);
+    });
+    puddleGroup.userData.mat = pudMat;
+    scene.add(puddleGroup);
+
+    // 6. Quarry & Aggregate Plant active dust haze
+    hazeGroup = new THREE.Group();
+    const hzMat = new THREE.MeshBasicMaterial({ color: 0xd6d3d1, transparent: true, opacity: 0, depthWrite: false });
+    const hzGeo = new THREE.SphereGeometry(2.8, 8, 6);
+    const hzQ = new THREE.Mesh(hzGeo, hzMat.clone());
+    hzQ.position.set(-190, 5, -205);
+    const hzP = new THREE.Mesh(hzGeo, hzMat.clone());
+    hzP.position.set(42, 4, 28);
+    hazeGroup.add(hzQ, hzP);
+    hazeGroup.userData = { q: hzQ, p: hzP };
+    scene.add(hazeGroup);
+
+    // Collect road/concrete materials for rain sheen
+    scene.traverse(o => {
+      if (o.isMesh && o.material && !o.material.transparent && o.material.isMeshStandardMaterial) {
+        const nm = (o.name || '').toLowerCase();
+        if (nm.includes('road') || nm.includes('asphalt') || nm.includes('yard')) {
+          roadMats.push({ m: o.material, baseR: o.material.roughness, baseEnv: o.material.envMapIntensity || 1 });
+        }
+      }
+    });
+  }
+
+  keloEveryFrame(now => {
+    if (typeof laTrip !== 'undefined' && laTrip.inLA) return;
+    ensureBuilt();
+    if (!foamA) return;
+    const t = now * 0.001;
+    const wl = typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18;
+    const w1 = Math.sin(t * 1.25), w2 = Math.sin(t * 1.25 + 1.9);
+    foamA.position.z = 8.6 + w1 * 0.35;
+    foamA.material.opacity = 0.24 + (w1 * 0.5 + 0.5) * 0.2;
+    foamB.position.z = 9.3 + w2 * 0.3;
+    foamB.material.opacity = 0.14 + (w2 * 0.5 + 0.5) * 0.16;
+
+    // Morning mist
+    const hr = typeof worldNow === 'function' ? worldNow().hour : 12;
+    const raining = typeof state !== 'undefined' && state.weather === 'rain';
+    const mistWant = (hr >= 5 && hr <= 9.5) ? 0.18 : (raining ? 0.14 : 0);
+    if (mistGroup) {
+      mistGroup.userData.mat.opacity += (mistWant - mistGroup.userData.mat.opacity) * 0.04;
+      mistGroup.visible = mistGroup.userData.mat.opacity > 0.01;
+      if (mistGroup.visible) mistGroup.children.forEach((c, i) => { c.position.x = -18 + i * 12 + Math.sin(t * 0.08 + i) * 4; });
+    }
+
+    // Dusk fireflies
+    if (fireflies) {
+      const dusk = (hr >= 18 || hr <= 5.5) && !raining;
+      fireflies.material.opacity += ((dusk ? (0.55 + 0.35 * Math.sin(t * 3.1)) : 0) - fireflies.material.opacity) * 0.06;
+      fireflies.visible = fireflies.material.opacity > 0.02;
+      if (fireflies.visible) {
+        const pos = fireflies.geometry.attributes.position;
+        for (let i = 0; i < fireflyData.length; i++) {
+          const d = fireflyData[i];
+          pos.setXYZ(i, d.bx + Math.sin(t * 0.7 + d.phase) * 0.8, 0.55 + Math.sin(t * 1.4 + d.phase) * 0.35, d.bz + Math.cos(t * 0.6 + d.phase) * 0.8);
+        }
+        pos.needsUpdate = true;
+      }
+    }
+
+    // Rain puddles & wet sheen
+    if (puddleGroup) {
+      const wantPud = raining ? 0.48 : 0;
+      puddleGroup.userData.mat.opacity += (wantPud - puddleGroup.userData.mat.opacity) * 0.04;
+      puddleGroup.visible = puddleGroup.userData.mat.opacity > 0.01;
+    }
+    roadMats.forEach(r => {
+      const targetR = raining ? Math.min(r.baseR, 0.22) : r.baseR;
+      r.m.roughness += (targetR - r.m.roughness) * 0.05;
+    });
+
+    // Quarry & plant dust haze
+    if (hazeGroup) {
+      const qBusy = typeof quarryCrushing !== 'undefined' && Boolean(quarryCrushing);
+      const pBusy = typeof plantBusyWith === 'function' && Boolean(plantBusyWith());
+      const qm = hazeGroup.userData.q, pm = hazeGroup.userData.p;
+      qm.material.opacity += ((qBusy ? 0.22 : 0) - qm.material.opacity) * 0.05;
+      qm.visible = qm.material.opacity > 0.01;
+      if (qm.visible) qm.scale.setScalar(1.2 + Math.sin(t * 0.9) * 0.25);
+      pm.material.opacity += ((pBusy ? 0.18 : 0) - pm.material.opacity) * 0.05;
+      pm.visible = pm.material.opacity > 0.01;
+      if (pm.visible) pm.scale.setScalar(1.0 + Math.cos(t * 0.8) * 0.2);
+    }
+  });
+})();

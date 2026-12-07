@@ -245,6 +245,30 @@ function buildKeloHouse3D() {
       box(0.82, ridgeY + 1.25 - floorY + 0.3, 0.92, stoneMat, chimX, (ridgeY + 1.25 + floorY - 0.3) / 2, chimZ);
       box(0.9, 0.12, 1.0, trimMat, chimX, ridgeY + 1.3, chimZ);
       box(0.24, 0.28, 0.24, trimMat, chimX, ridgeY + 1.48, chimZ);
+      const smokeGroup = new THREE.Group();
+      smokeGroup.position.set(wx(chimX), ridgeY + 1.66, wz(chimZ));
+      const smokeGeo = new THREE.SphereGeometry(0.16, 7, 6);
+      const smokePuffs = [0, 1, 2, 3].map(i => {
+        const sm = new THREE.Mesh(smokeGeo, new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0, depthWrite: false }));
+        sm.userData.phase = i / 4;
+        smokeGroup.add(sm);
+        return sm;
+      });
+      smokeGroup.onBeforeRender = () => {
+        const season = typeof worldNow === 'function' ? String(worldNow().season || '').toLowerCase() : '';
+        const hr = typeof worldNow === 'function' ? worldNow().hour : 12;
+        const active = (season === 'autumn' || season === 'winter' || hr < 8 || hr > 18) || (typeof state !== 'undefined' && (state.isSleeping || state.isCooking));
+        const now = performance.now() * 0.001;
+        smokePuffs.forEach(p => {
+          if (!active) { p.visible = false; return; }
+          p.visible = true;
+          const u = (now * 0.32 + p.userData.phase) % 1;
+          p.position.set(Math.sin(u * 4 + p.userData.phase * 6) * 0.22 + u * 0.35, u * 2.4, Math.cos(u * 3) * 0.14);
+          p.scale.setScalar(0.75 + u * 1.6);
+          p.material.opacity = (1 - u) * 0.26;
+        });
+      };
+      house.add(smokeGroup);
 
       // --- Modern floating timber deck porch with glass balustrade & steel pergola canopy
       const porchD = 1.6, porchW = 4.2;

@@ -1192,6 +1192,192 @@ async function laGoSurfing(W) {
       }
     }
 
+// --- The Beach Loft ------------------------------------------------------------------------------------------
+// A one-room loft apartment on a new upper floor at the north end of the south row of beach shops (C-102 marks
+// only the north row single-storey). An open steel stair on the street (east) side climbs from the sidewalk to
+// its door; the glass front looks west over the beach. It is for sale until he owns it (the purchase is the
+// long-term plan's laLoftUnlocked); then his name is by the door and its lamps are lit. Place id 'beachLoft'.
+// Real sizes at LA_U: a 2.7 m room, a 1.0 x 2.2 m door, a 1 m stair of 18 risers (0.18 m) and 0.28 m treads.
+function laLoftOwned() {
+      if (typeof state !== 'undefined' && state && state.longTerm && state.longTerm.laLoftUnlocked) return true;
+      const api = globalThis.keloLongTermApi;
+      try { const lt = api && api.loadLongTerm(typeof window !== 'undefined' ? window.localStorage : null); return Boolean(lt && lt.laLoftUnlocked); } catch (e) { return false; }
+    }
+function laBuildBeachLoft(W) {
+      const L = laLot('beachShopsS'), lot = LA_LOTS.find(l => l.key === 'beachShopsS');
+      if (!L || !lot) return;
+      const M = laMaterials(), U = LA_U;
+      const bw = L.w - 1, xE = L.cx + bw / 2, xW = L.cx - bw / 2;          // the massing's east and west faces
+      const floorY = lot.h + 0.32 + 0.3;                                   // on the shops' roof (cornice + slab)
+      const len = laM(10), roomH = laM(2.7), doorW = laM(1.0), doorH = laM(2.2), D = xE - xW;
+      const z0 = L.z0 + 0.5, zDoor = z0 + len / 2;
+      // the room's own frame, like a shop's: origin at the door, local -z into the room (west), local +x north
+      const frame = new THREE.Group();
+      frame.name = 'la-beach-loft';
+      frame.position.set(xE, floorY, zDoor);
+      frame.rotation.y = Math.PI / 2;
+      W.group.add(frame);
+      const shell = new THREE.Group(), half = len / 2;
+      laBox(shell, len, 0.3, D, M.concrete, 0, -0.15, -D / 2);                                   // floor slab
+      laBox(shell, len - 0.4, 0.02, D - 0.4, new THREE.MeshStandardMaterial({ color: 0xc8a77e, roughness: 0.7 }), 0, 0.01, -D / 2, { shadow: false }); // oak floor
+      // east wall with the door, north and south walls with a window each, the glass front west
+      laBox(shell, half - doorW / 2, roomH, 0.25, M.stucco, -(half + doorW / 2) / 2, roomH / 2, -0.12);
+      laBox(shell, half - doorW / 2, roomH, 0.25, M.stucco, (half + doorW / 2) / 2, roomH / 2, -0.12);
+      laBox(shell, doorW, roomH - doorH, 0.25, M.stucco, 0, doorH + (roomH - doorH) / 2, -0.12);
+      [-1, 1].forEach(sd => {
+        const wx = sd * (half - 0.12), win = laM(1.6), wy0 = laM(0.9), wy1 = laM(2.2);
+        laBox(shell, 0.25, wy0, D, M.stucco, wx, wy0 / 2, -D / 2);
+        laBox(shell, 0.25, roomH - wy1, D, M.stucco, wx, wy1 + (roomH - wy1) / 2, -D / 2);
+        laBox(shell, 0.25, wy1 - wy0, (D - win) / 2, M.stucco, wx, (wy0 + wy1) / 2, -(D - win) / 4);
+        laBox(shell, 0.25, wy1 - wy0, (D - win) / 2, M.stucco, wx, (wy0 + wy1) / 2, -D + (D - win) / 4);
+        laBox(shell, 0.08, wy1 - wy0, win, M.glass, wx, (wy0 + wy1) / 2, -D / 2, { shadow: false });
+      });
+      laBox(shell, len, roomH, 0.1, M.glass, 0, roomH / 2, -D + 0.1, { shadow: false });
+      for (let k = 0; k <= 5; k++) laBox(shell, 0.14, roomH, 0.18, M.steel, -half + k * len / 5, roomH / 2, -D + 0.1);
+      laBox(shell, len, 0.14, 0.18, M.steel, 0, laM(0.9), -D + 0.1, { shadow: false });           // the rail across the glass
+      // the door: a frame and a leaf standing open against the wall inside
+      laBox(shell, 0.1, doorH, 0.3, M.steel, -doorW / 2, doorH / 2, -0.12); laBox(shell, 0.1, doorH, 0.3, M.steel, doorW / 2, doorH / 2, -0.12);
+      laBox(shell, doorW, 0.1, 0.3, M.steel, 0, doorH, -0.12);
+      laBox(shell, 0.06, doorH - 0.05, doorW - 0.1, new THREE.MeshStandardMaterial({ color: 0x1f4e5f, roughness: 0.5 }), doorW / 2 + 0.05, doorH / 2, -0.3 - (doorW - 0.1) / 2);
+      laMergeStatic(shell);
+      frame.add(shell);
+      // the roof (hidden while he is inside, like a shop's)
+      const roof = new THREE.Group();
+      laBox(roof, len + 0.5, 0.3, D + 0.5, M.concreteDark, 0, roomH + 0.15, -D / 2);
+      laMergeStatic(roof);
+      frame.add(roof);
+      W.roofs = W.roofs || [];
+      W.roofs.push({ group: frame, roof, D, H: floorY + roomH });
+      // the furniture (real sizes), in its own interior group
+      const room = laInteriorGroup(frame, 0);
+      const wood = new THREE.MeshStandardMaterial({ color: 0x8b5e3c, roughness: 0.6 }), linen = new THREE.MeshStandardMaterial({ color: 0xf1ede4, roughness: 0.9 });
+      const fabric = new THREE.MeshStandardMaterial({ color: 0x2f6f8f, roughness: 0.85 }), rugM = new THREE.MeshStandardMaterial({ color: 0xd9a066, roughness: 0.95 });
+      const bed = { x: half - laM(1.3), z: -D + laM(1.6) };
+      laBox(room, laM(2.1), laM(0.3), laM(1.6), wood, bed.x, laM(0.15), bed.z);                 // double bed, its head on the north wall
+      laBox(room, laM(2.0), laM(0.22), laM(1.5), linen, bed.x - 0.05, laM(0.41), bed.z);
+      laBox(room, laM(0.4), laM(0.12), laM(1.4), fabric, bed.x + laM(0.75), laM(0.58), bed.z);
+      laBox(room, laM(0.08), laM(1.0), laM(1.6), wood, half - laM(0.2), laM(0.5), bed.z);
+      laBox(room, laM(0.45), laM(0.5), laM(0.4), wood, half - laM(0.4), laM(0.25), bed.z + laM(1.1));   // nightstand
+      const sofa = { x: -laM(0.6), z: -D + laM(3.4) };                                          // a 2 m sofa facing the glass front
+      laBox(room, laM(2.0), laM(0.42), laM(0.9), fabric, sofa.x, laM(0.21), sofa.z);
+      laBox(room, laM(2.0), laM(0.85), laM(0.2), fabric, sofa.x, laM(0.42), sofa.z + laM(0.4), { rx: 0.08 });
+      laBox(room, laM(1.1), laM(0.4), laM(0.55), wood, sofa.x, laM(0.2), sofa.z - laM(1.15));    // coffee table
+      laBox(room, laM(3.0), 0.02, laM(2.4), rugM, sofa.x, 0.03, sofa.z - laM(0.6), { shadow: false });
+      laBox(room, laM(2.4), laM(0.9), laM(0.6), M.white, -half + laM(1.5), laM(0.45), -laM(0.6));   // kitchenette on the south wall side
+      laBox(room, laM(2.4), laM(0.04), laM(0.62), M.concreteDark, -half + laM(1.5), laM(0.92), -laM(0.6));
+      laBox(room, laM(0.8), laM(0.04), laM(0.8), wood, -half + laM(1.4), laM(0.74), -laM(2.2));     // little dining table, two chairs
+      laBox(room, laM(0.06), laM(0.72), laM(0.06), wood, -half + laM(1.4), laM(0.36), -laM(2.2));
+      [-1, 1].forEach(sd => laBox(room, laM(0.42), laM(0.45), laM(0.42), wood, -half + laM(1.4) + sd * laM(0.65), laM(0.225), -laM(2.2)));
+      laCyl(room, laM(0.18), laM(0.14), laM(0.35), M.concreteDark, half - laM(0.4), laM(0.175), -laM(0.6), 12);   // a potted palm by the door
+      laCyl(room, laM(0.03), laM(0.03), laM(1.1), new THREE.MeshStandardMaterial({ color: 0x5b4636 }), half - laM(0.4), laM(0.9), -laM(0.6), 6);
+      laCyl(room, laM(0.35), laM(0.05), laM(0.5), new THREE.MeshStandardMaterial({ color: 0x3f7d3a, roughness: 0.9 }), half - laM(0.4), laM(1.55), -laM(0.6), 8);
+      // the lamps: a floor lamp by the sofa and a pendant over the table; lit only once it is his
+      const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.6 });
+      laCyl(frame, laM(0.02), laM(0.02), laM(1.5), M.steel, sofa.x + laM(1.3), laM(0.75), sofa.z + laM(0.2), 6);
+      const shade = laCyl(frame, laM(0.18), laM(0.24), laM(0.28), lampMat, sofa.x + laM(1.3), laM(1.55), sofa.z + laM(0.2), 14, { shadow: false });
+      const pendant = laCyl(frame, laM(0.2), laM(0.2), laM(0.18), lampMat, -half + laM(1.4), roomH - laM(0.6), -laM(2.2), 14, { shadow: false });
+      // the stair up the east side (outside the room's frame: LA-local), 1 m wide against the wall
+      const st = new THREE.Group(), rise = floorY - LA_CURB, n = 18, riser = rise / n, tread = laM(0.28), sw = laM(1.0), sx = xE + 0.3 + sw / 2;
+      const zLandS = zDoor + doorW / 2 + 0.3, zFoot = zLandS + (n - 1) * tread;
+      for (let i = 0; i < n - 1; i++) {
+        const zz = zFoot - i * tread;
+        laBox(st, sw, 0.08, tread + 0.04, M.steel, sx, LA_CURB + (i + 1) * riser - 0.04, zz - tread / 2);
+      }
+      const stringer = Math.hypot(zFoot - zLandS, rise), pitch = Math.atan2(rise, zFoot - zLandS);
+      [-1, 1].forEach(sd => {
+        laBox(st, 0.1, 0.3, stringer, M.steel, sx + sd * sw / 2, LA_CURB + rise / 2, (zFoot + zLandS) / 2, { rx: pitch });
+        laBox(st, 0.06, 0.06, stringer, M.steel, sx + sd * (sw / 2 + 0.02), LA_CURB + rise / 2 + laM(0.9), (zFoot + zLandS) / 2, { rx: pitch, shadow: false });   // handrail
+      });
+      // the landing at the door, on two posts
+      const zLandN = zDoor - doorW / 2 - 0.3;
+      laBox(st, sw, 0.12, zLandS - zLandN, M.steel, sx, floorY - 0.06, (zLandS + zLandN) / 2);
+      [zLandN, zLandS].forEach(zz => laBox(st, 0.12, floorY, 0.12, M.steel, sx + sw / 2 - 0.06, floorY / 2, zz));
+      laBox(st, 0.06, laM(1.0), zLandS - zLandN, M.steel, sx + sw / 2, floorY + laM(0.5), (zLandS + zLandN) / 2, { shadow: false });
+      laMergeStatic(st);
+      W.group.add(st);
+      // the sign by the door: FOR SALE until it is his, then his name; a board on the beach front says the same
+      const sale = laPolSignNight(W, 'BEACH LOFT · FOR SALE', laM(2.4), laM(0.5), { bg: '#b91c1c', fg: '#ffffff', on: 0.8, day: 0.1, family: 'Arial Black, Arial, sans-serif' });
+      sale.position.set(-doorW / 2 - laM(1.6), laM(1.5), 0.06); frame.add(sale);
+      const saleW = laPolSignNight(W, 'LOFT FOR SALE', laM(3.0), laM(0.6), { bg: '#b91c1c', fg: '#ffffff', on: 0.8, day: 0.1, family: 'Arial Black, Arial, sans-serif' });
+      saleW.position.set(0, -laM(0.45), -D - 0.02); saleW.rotation.y = Math.PI; frame.add(saleW);
+      const plate = laPolSignNight(W, 'KELO-1', laM(0.6), laM(0.18), { bg: '#1e293b', fg: '#fde68a', on: 1.4, day: 0.2, family: 'Arial, sans-serif' });
+      plate.position.set(doorW / 2 + laM(0.45), laM(1.5), 0.06); frame.add(plate);
+      const loft = { id: 'beachLoft', name: 'the Beach Loft', g: frame, H: floorY + roomH, camH: 11, camOut: 9, sofa, bed, half, D, doorW, signs: { sale, saleW, plate }, lampMat };
+      W.beachLoft = loft;
+      let owned = null, next = 0;
+      const showOwner = () => {
+        const now = laLoftOwned();
+        if (now === owned) return;
+        owned = now;
+        sale.visible = saleW.visible = !owned;
+        plate.visible = owned;
+      };
+      showOwner();
+      // his lamps: lit once it is his, brighter as it gets dark (checked now and then, not every frame)
+      W.ticks.push(t => {
+        if (t < next) return;
+        next = t + 2;
+        showOwner();
+        const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
+        lampMat.emissiveIntensity = owned ? 0.4 + 1.8 * dark : 0;
+      });
+      // the place: the stair's foot on the sidewalk, and the way up as the loft's own path
+      laPlace(W, 'beachLoft', 'the Beach Loft', { x: sx, z: zFoot + laM(0.8), y: LA_CURB });
+      loft.stairUp = [
+        { x: sx, z: zFoot + laM(0.3), y: LA_CURB }, { x: sx, z: zFoot, y: LA_CURB + riser },
+        { x: sx, z: zLandS, y: floorY }, { x: sx, z: zDoor, y: floorY }, { x: xE - laM(0.6), z: zDoor, y: floorY }
+      ];
+    }
+
+// A visit to his loft (only once it is his): up the stair, in, a sit on the sofa looking at the sea, a look out
+// of the glass front, and back down
+async function laVisitLoft(W) {
+      const lf = W && W.beachLoft;
+      if (!lf || !laLoftOwned()) return;
+      await laGoTo('beachLoft', W);
+      const P = (x, z) => { const p = laShopToLocal(lf, x, z); return { x: p.x, z: p.z, y: lf.g.position.y }; };
+      let inside = false;
+      try {
+        state.moodTitle = 'Going up to his Beach Loft';
+        state.speechBubble = 'Home away from home!';
+        await laWalkLocal(lf.stairUp, 1.4);
+        laShowRoomOf(lf, true);
+        inside = true;
+        // over to the sofa, sit facing the beach
+        const sofaFront = P(lf.sofa.x, lf.sofa.z - laM(0.7));
+        await laWalkLocal([P(0, -laM(1.2)), P(lf.sofa.x - laM(1.4), lf.sofa.z - laM(0.7)), sofaFront], 1.4);
+        laFace(laShopYaw(lf, Math.PI));
+        const seat = P(lf.sofa.x, lf.sofa.z + laM(0.05)), y0 = indoorTrip.pos.y, x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z;
+        const sy = lf.g.position.y + laM(0.42) - (KELO_LEG_Y - KELO_THIGH_R);
+        indoorTrip.pose = () => keloAction('sit');
+        await laTween(700, k => { indoorTrip.pos.x = x0 + (seat.x + LA_ORIGIN.x - x0) * k; indoorTrip.pos.z = z0 + (seat.z + LA_ORIGIN.z - z0) * k; indoorTrip.pos.y = y0 + (sy - y0) * k; });
+        state.moodTitle = 'Relaxing in his Beach Loft';
+        state.speechBubble = 'The sound of the waves from my own sofa…';
+        await laWait(8000);
+        indoorTrip.pose = null;
+        await laTween(600, k => { indoorTrip.pos.x = seat.x + LA_ORIGIN.x + (x0 - seat.x - LA_ORIGIN.x) * k; indoorTrip.pos.z = seat.z + LA_ORIGIN.z + (z0 - seat.z - LA_ORIGIN.z) * k; indoorTrip.pos.y = sy + (y0 - sy) * k; });
+        // to the glass front for the view, then out and down
+        await laWalkLocal([P(lf.sofa.x - laM(1.4), lf.sofa.z - laM(0.7)), P(lf.sofa.x - laM(1.4), -lf.D + laM(0.8))], 1.4);
+        laFace(laShopYaw(lf, Math.PI));
+        state.speechBubble = 'What a view of the Pacific.';
+        await laWait(3000);
+        await laWalkLocal([P(0, -laM(1.2)), P(0, -laM(0.4))], 1.4);
+        laShowRoomOf(lf, false);
+        state.moodTitle = 'Leaving his Beach Loft';
+        inside = false;
+        await laWalkLocal(lf.stairUp.slice().reverse(), 1.4);
+        state.happiness = Math.min(100, (state.happiness || 0) + 8);
+        state.calmLevel = Math.min(100, (state.calmLevel || 0) + 10);
+      } finally {
+        indoorTrip.pose = null;
+        if (inside) laShowRoomOf(lf, false);
+      }
+    }
+LA_BUILDERS.push(function laBeachLoftBuild(W) {
+      laBuildBeachLoft(W);
+      if (!LA_ACTIVITIES.some(a => a.key === 'loft:visit')) LA_ACTIVITIES.push({ key: 'loft:visit', place: 'beachLoft', weight: () => (laLoftOwned() ? 0.8 : 0), run: laVisitLoft });
+    });
+
 LA_BUILDERS.push(function laCoast(W) {
       laBuildBeach(W);
       laBuildPier(W);

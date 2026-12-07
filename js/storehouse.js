@@ -46,7 +46,7 @@ let storehouseKioskTex = null;
 let storehouseWallCanvas = null;
 let storehouseWallCtx = null;
 let storehouseWallTex = null;
-let shelfSlots = [];
+let shelfSlots = storeShelfLayout();   // (the 36 slots a floor, known before the building is drawn)
 let shelfRenderKey = null;
 let storeHoverTag = null;
 let storeHovered = null;
@@ -204,6 +204,28 @@ function cleanStoreCopies() {
       invalidateStoreCache();
     }
 
+// The racks' measurements (model units): the back rack's 4 tiers of 7 bays and the left-wall rack's 4 tiers
+// of 2 bays
+function storeRackGeometry() {
+      const w = STOREHOUSE_MODEL.w, rackLen = w - 0.86;   // 4.34 units -> 7 bays of 0.62
+      const sideBays = 2;
+      return { rackLen, rackLevels: [0.28, 0.72, 1.16, 1.60], rackSlots: Math.floor(rackLen / SHELF_SLOT),
+        sideBays, sideLen: SHELF_SLOT * sideBays, sideX: -w / 2 + 0.36, sideZ0: STOREHOUSE_RACK_Z + 0.3 };
+    }
+
+// Every shelf slot on a floor, in slot order: the back rack tier by tier (0-27), then the left-wall rack
+// tier by tier (28-35). 36 a floor, so a slot's floor (slot / 36) is the same as in every older save.
+function storeShelfLayout() {
+      const G = storeRackGeometry(), out = [];
+      G.rackLevels.forEach((y, li) => {
+        for (let k = 0; k < G.rackSlots; k++) out.push({ x: -G.rackLen / 2 + SHELF_SLOT * (k + 0.5), y: y + 0.032, z: STOREHOUSE_RACK_Z, rotY: 0, tier: li, bay: k });
+      });
+      G.rackLevels.forEach((y, li) => {
+        for (let k = 0; k < G.sideBays; k++) out.push({ x: G.sideX, y: y + 0.032, z: G.sideZ0 + SHELF_SLOT * (k + 0.5), rotY: Math.PI / 2, tier: li, bay: G.rackSlots + k, side: true });
+      });
+      return out;
+    }
+
 function buildStorehouse3D() {
       const { x: cx, z: cz } = STOREHOUSE, { w, d, wallH } = STOREHOUSE_MODEL, S = STOREHOUSE_SCALE;
       const gy = getAnalyticalGroundHeight(cx, cz);
@@ -257,11 +279,11 @@ function buildStorehouse3D() {
       sign.position.set(0, wallH - 0.24, d / 2 + 0.11);
       storehouseGroup.add(floor, back, left, right, frontL, frontR, header, roof, sign);
 
-      // High-Bay Automated AS/RS Racking along the back automated zone (4 tiers x 7 bays = 28 slots)
-      shelfSlots = [];
-      const rackLen = w - 0.86; // 4.34 units -> 7 bays of 0.62
-      const rackLevels = [0.28, 0.72, 1.16, 1.60];
-      const rackSlots = Math.floor(rackLen / SHELF_SLOT);
+      // High-Bay Automated AS/RS Racking along the back automated zone (4 tiers x 7 bays = 28 slots), and a
+      // short rack on the left wall (4 tiers x 2 bays = 8): 36 slots a floor, as every save has always
+      // counted them (a slot's floor is slot / 36), so slots 28-35 of an older save stay on their floor
+      shelfSlots = storeShelfLayout();
+      const { rackLen, rackLevels, rackSlots, sideBays, sideLen, sideX, sideZ0 } = storeRackGeometry();
       rackLevels.forEach((y, li) => {
         const plank = new THREE.Mesh(new THREE.BoxGeometry(rackLen, 0.05, 0.48), shelfWood);
         plank.position.set(0, y, STOREHOUSE_RACK_Z);
@@ -275,11 +297,30 @@ function buildStorehouse3D() {
         const lab = storeRackLabels('A', li, rackSlots, rackLen);
         lab.position.set(0, y - 0.015, STOREHOUSE_RACK_Z + 0.275);
         storehouseGroup.add(lab);
-        for (let k = 0; k < rackSlots; k++) {
-          const offset = -rackLen / 2 + SHELF_SLOT * (k + 0.5);
-          shelfSlots.push({ x: offset, y: y + 0.032, z: STOREHOUSE_RACK_Z, rotY: 0, tier: li, bay: k });
-        }
       });
+      // The left-wall rack (slots 28-35): two bays along the wall, turned to face into the room
+      rackLevels.forEach((y, li) => {
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.05, sideLen), shelfWood);
+        plank.position.set(sideX, y, sideZ0 + sideLen / 2);
+        plank.castShadow = true;
+        storehouseGroup.add(plank);
+        [1, -1].forEach(side => {
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.065, sideLen), rackOrange);
+          beam.position.set(sideX + side * 0.25, y - 0.015, sideZ0 + sideLen / 2);
+          storehouseGroup.add(beam);
+        });
+        const lab = storeRackLabels('B', li, sideBays, sideLen);
+        lab.rotation.y = Math.PI / 2;
+        lab.position.set(sideX + 0.275, y - 0.015, sideZ0 + sideLen / 2);
+        storehouseGroup.add(lab);
+      });
+      for (let b = 0; b <= sideBays; b++) {
+        [1, -1].forEach(side => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.055, 2.02, 0.055), rackBlue);
+          post.position.set(sideX + side * 0.25, 1.01, sideZ0 + SHELF_SLOT * b);
+          storehouseGroup.add(post);
+        });
+      }
       // Blue high-bay upright frames + top tie bar
       const rackBays = Math.max(1, rackSlots);
       for (let b = 0; b <= rackBays; b++) {
@@ -745,7 +786,7 @@ function setStorehouseKioskStatus(label, mode = 'idle', bayCode = '') {
       const isAmber = mode === 'place' || mode === 'store' || mode === 'stored';
       const accent = isAmber ? '#f59e0b' : '#22d3ee';
       const total = typeof storedItems === 'function' ? storedItems().length : 0;
-      const openBays = Math.max(0, (shelfSlots ? shelfSlots.length : 28) - total);
+      const openBays = Math.max(0, (shelfSlots && shelfSlots.length ? shelfSlots.length : 36) - total);
       g.fillStyle = '#07111e';
       g.fillRect(0, 0, W, H);
       g.strokeStyle = accent;

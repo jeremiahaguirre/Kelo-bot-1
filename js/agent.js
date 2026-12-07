@@ -1552,7 +1552,7 @@ function loadPersistentBrainState() {
       freshWorldOnce();
       // Map 2026: an older save moves onto the new map once (js/sitemigrate.js)
       if (typeof siteMigrateOnce === 'function') siteMigrateOnce(true);
-      if (typeof keloEnsureDiscovered === 'function') keloEnsureDiscovered();
+      if (typeof keloRepairDiscoveredFeatures === 'function') keloRepairDiscoveredFeatures();
       installLogCaps();
     }
 

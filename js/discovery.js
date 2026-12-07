@@ -83,9 +83,14 @@ function keloEnsureDiscovered() {
   if (!state.discovered.places) state.discovered.places = {};
   if (!state.discovered.features) state.discovered.features = {};
   if (!state.discovered.la) state.discovered.la = {};
-  // A place found before its features were mapped to the right id (aggregate_plant once mapped as
-  // 'plant') still unlocks them: every known place gives its features
-  const d = state.discovered;
+  return state.discovered;
+}
+
+// Once, when a save is loaded (loadPersistentBrainState): a place found before its features were mapped
+// to the right id (aggregate_plant once mapped as 'plant') still unlocks them, so every known place gives
+// its features. (keloDiscover gives a new place's features as it is found.)
+function keloRepairDiscoveredFeatures() {
+  const d = keloEnsureDiscovered();
   Object.keys(d.places).forEach(k => {
     const fs = d.places[k] && KELO_PLACE_FEATURES[k];
     if (fs) fs.forEach(fk => { if (!d.features[fk]) d.features[fk] = d.places[k]; });

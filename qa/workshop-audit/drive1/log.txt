@@ -1,0 +1,91 @@
+[21.8s] MOOD NetNode Internet Cafe | SAY Logged on at the NetNode cafe to look up "GPS".
+[30.0s] TOAST 🎯 Kelo-1 set himself a goal: Become an expert on 128th air refueling wing
+[43.6s] TOAST ✨ Kelo-1 discovered that things are buried on the island
+[49.1s] ACTION send request A sturdy shovel clicked Send
+[51.7s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[60.4s] STATUS {"mail":["A 3D printer","A sturdy shovel"],"reqs":[],"known":[],"printer":"{\"setUp\":false,\"prints\":0,\"spools\":0}","busy":[true,false,false,true],"running":null}
+[84.0s] shot t1m
+[117.4s] ACTION bell; mail= ["A 3D printer","A sturdy shovel"]
+[119.6s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[119.6s] MOOD Post Office | SAY Walked to the post office to see what people sent (2 waiting).
+[126.9s] TOAST ✨ Daily wish done: Earn $50 together today (+20 Bond)
+[165.0s] TOAST 📬 Kelo-1 picked up 2 items from the post office
+[165.0s] MOOD Unwrapping 3D printer | SAY Walked to the post office to see what people sent (2 waiting).
+[183.1s] TOAST ⚗️ New concept: Printer Representatives Loop
+[183.1s] TOAST 🪶 Kelo-1 decided: Take a closer look at the 3D printer
+[183.1s] TOAST 🔧 Kelo-1 decided: Show off the sturdy shovel
+[183.1s] MOOD Show off the sturdy shovel | SAY I decided to show off the sturdy shovel. Nobody planned this. I just wanted to, for the joy of it.
+[187.9s] MOOD Walking to the Stand-up electric scooter | SAY I decided to show off the sturdy shovel. Nobody planned this. I just wanted to, for the joy of it.
+[202.9s] MOOD Putting away A sturdy shovel | SAY Taking A sturdy shovel to the Storehouse.
+[226.0s] TOAST 🖥️ Graphics set to Low to keep things smooth
+[242.6s] ACTION Learn fdm clicked
+[245.1s] TOAST 📘 Kelo-1 will learn Prusa FDM printer when free
+[245.1s] MOOD Heading to the Workshop | SAY Taking A sturdy shovel to the Storehouse.
+[294.0s] TOAST 🖥️ Drawing less of the far valley to keep things smooth
+[396.0s] MOOD Checking in sturdy shovel for storage (BAY A-02) | SAY Logging sturdy shovel into the AS/RS terminal...
+[400.7s] MOOD Placing sturdy shovel on intake conveyor -> BAY A-02 | SAY Logging sturdy shovel into the AS/RS terminal...
+[403.2s] MOOD Scanning & routing sturdy shovel on conveyor (BAY A-02) | SAY Logging sturdy shovel into the AS/RS terminal...
+[407.9s] MOOD Stored sturdy shovel in BAY A-02 | SAY Logging sturdy shovel into the AS/RS terminal...
+[413.1s] TOAST ✨ Kelo-1 formed a core memory
+[413.1s] MOOD Looking up how to use a shovel | SAY Before I touch the sturdy shovel, I want to know how it's meant to work.
+[421.4s] STATUS {"mail":[],"reqs":[],"known":[],"printer":"{\"setUp\":false,\"prints\":0,\"spools\":0}","busy":[true,false,false,true],"running":null}
+[427.5s] shot t7m
+[480.2s] TOAST 📘 Kelo-1 learned how to use a shovel
+[480.2s] MOOD Learned how to use a shovel | SAY So: Step on the blade to push it in, lever the handle back, then lift and throw the dirt.
+[482.8s] MOOD Researching the Prusa FDM printer | SAY Before I run the Prusa FDM printer I want to know how it's really done, and what it needs.
+[509.7s] TOAST 📘 Kelo-1 researched the Prusa FDM printer
+[509.7s] MOOD Learned how the Prusa FDM printer works | SAY FDM melts plastic filament in a hot nozzle and lays it down one thin line at a time; the bed must be level and clean, and supports hold up o
+[510.5s] ACTION Run fdm clicked known= fdm,printbench
+[512.9s] TOAST ⚙️ Kelo-1 will run Prusa FDM printer when free
+[512.9s] TOAST 🧵 Kelo-1 asked for a spool of pla filament
+[512.9s] TOAST 🏭 Kelo-1 asked for what the Prusa FDM printer needs
+[512.9s] MOOD Walking to the Stand-up electric scooter | SAY For the Prusa FDM printer I still need spool of pla filament. It is on my list already; I'm waiting for it.
+[514.6s] ACTION send request A spool of PLA filament clicked Send
+[517.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[574.0s] MOOD Parking the Stand-up electric scooter at its bay | SAY For the Prusa FDM printer I still need spool of pla filament. It is on my list already; I'm waiting for it.
+[601.3s] STATUS {"mail":["A spool of PLA filament"],"reqs":[],"known":["fdm","printbench"],"printer":"{\"setUp\":false,\"prints\":0,\"spools\":0}","busy":[true,false,false,false],"running":null}
+[666.5s] ACTION bell; mail= ["A spool of PLA filament"]
+[668.8s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[668.8s] MOOD Post Office | SAY Off to the post office: a spool of pla filament waiting for me.
+[711.1s] TOAST 📬 Kelo-1 picked up 1 item from the post office
+[711.1s] TOAST 🧭 Kelo-1 decided: Write a poem about the spool of PLA filament
+[711.1s] MOOD Write a poem about the spool of PLA filament | SAY I decided to write a poem about the spool of PLA filament. Nobody planned this. I just wanted to, because nobody asked him to.
+[712.5s] ACTION send request A basket of Okanagan cherries clicked Send
+[713.2s] ACTION Run fdm clicked known= fdm,printbench
+[715.4s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[715.4s] TOAST ⚙️ Kelo-1 will run Prusa FDM printer when free
+[715.4s] MOOD Putting away A spool of PLA filament | SAY Taking A spool of PLA filament to the Storehouse.
+[717.8s] TOAST 🧭 Kelo-1 formed a core memory
+[750.4s] ACTION bell; mail= ["A basket of Okanagan cherries"]
+[753.3s] MOOD Heading to the Workshop | SAY Off to the Workshop to use the Prusa FDM printer.
+[761.3s] shot running-start
+[806.0s] MOOD Slicing the model and levelling the bed | SAY Slice, level, heat up. PLA at 215, the bed at 60.
+[808.1s] MOOD Printing a go-kart dash mount | SAY Slice, level, heat up. PLA at 215, the bed at 60.
+[818.4s] MOOD The print came off the bed! | SAY It lifted at the corner and knocked loose. Glue stick and a cleaner bed next time.
+[826.2s] MOOD Printing a go-kart dash mount | SAY The FDM print failed. I learned something about bed adhesion.
+[826.9s] ACTION bell; mail= ["A basket of Okanagan cherries"]
+[829.4s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[829.4s] MOOD Post Office | SAY The post office had something for me, starting with a basket of okanagan cherries.
+[865.0s] TOAST 📬 Kelo-1 picked up 1 item from the post office
+[865.0s] TOAST 🧭 Kelo-1 decided: Invent a game with the basket of Okanagan cherries
+[865.0s] MOOD Invent a game with the basket of Okanagan cherries | SAY I decided to invent a game with the basket of Okanagan cherries. Nobody planned this. I just wanted to, because it made him curious.
+[865.8s] ACTION Run fdm clicked known= fdm,printbench
+[867.9s] TOAST ⚙️ Kelo-1 will run Prusa FDM printer when free
+[870.1s] MOOD Putting away A basket of Okanagan cherries | SAY Taking A basket of Okanagan cherries to the Storehouse.
+[899.4s] MOOD Checking in basket of Okanagan cherries for storage (BAY A-04) | SAY Logging basket of Okanagan cherries into the AS/RS terminal...
+[903.6s] MOOD Placing basket of Okanagan cherries on intake conveyor -> BAY A-04 | SAY Logging basket of Okanagan cherries into the AS/RS terminal...
+[908.0s] MOOD Scanning & routing basket of Okanagan cherries on conveyor (BAY A-04) | SAY Logging basket of Okanagan cherries into the AS/RS terminal...
+[910.2s] MOOD Stored basket of Okanagan cherries in BAY A-04 | SAY Logging basket of Okanagan cherries into the AS/RS terminal...
+[914.6s] MOOD Heading to the Workshop | SAY Off to the Workshop to use the Prusa FDM printer.
+[920.4s] shot running-start
+[959.4s] MOOD Slicing the model and levelling the bed | SAY Slice, level, heat up. PLA at 215, the bed at 60.
+[962.1s] MOOD Printing a go-kart dash mount | SAY Slice, level, heat up. PLA at 215, the bed at 60.
+[969.2s] MOOD Flexing it off the steel sheet | SAY Slice, level, heat up. PLA at 215, the bed at 60.
+[981.2s] TOAST 🖨️ Kelo-1 made FDM-printed go-kart dash mount
+[981.2s] TOAST 🎓 Kelo-1 got better at FDM printing: level 1
+[981.2s] MOOD Printed a go-kart dash mount | SAY Slice, level, heat up. PLA at 215, the bed at 60.
+[981.9s] ACTION Run fdm clicked known= fdm,printbench
+[981.9s] MADE ["An FDM-printed go-kart dash mount"] LOG [{"key":"fdm","at":1796661782552,"ok":true,"what":"An FDM-printed go-kart dash mount"},{"key":"fdm","at":1796661628945,"ok":false,"what":"An FDM-printed go-kart dash mount"}]
+[981.9s] DIARY ["🎓 FDM printing: level 1 | Dear Diary, I can feel myself getting better at FDM printing. I still wobble and second-guess every move, but it is starting to make sense.","🖨️ Made FDM-printed go-kart dash mount | Dear Diary, I made a FDM-printed go-kart dash mount on the FDM printer. It's a vehicle to ride or drive, so it goes in my Storehouse and I'll use it for riding.","📦 Putting things away | Dear Diary, I put A basket of Okanagan cherries into the Storehouse AS/RS. I like knowing where everything is."]
+[987.7s] shot made
+[987.7s] JUMPS 0 pageerrors [] consoleErr ["Failed to load resource: net::ERR_FAILED","Failed to load resource: net::ERR_FAILED","Failed to load resource: net::ERR_FAILED","Failed to load resource: net::ERR_FAILED","Failed to load resource: net::ERR_FAILED"]

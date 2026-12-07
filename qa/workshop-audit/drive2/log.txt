@@ -1,0 +1,329 @@
+[24.0s] MOOD Post Office | SAY Off to the post office: a 3d printer waiting for me. | sup []
+[30.6s] TOAST 🎯 Kelo-1 set himself a goal: Become an expert on 128th air refueling wing
+[30.6s] TOAST ✨ Kelo-1 discovered that things are buried on the island
+[30.6s] MOOD Discovered something under the ground | SAY While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for them! | sup []
+[38.6s] ACTION send tool A sturdy shovel clicked
+[40.9s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[43.4s] ACTION Learn haasvs1 clicked
+[45.9s] TOAST 📘 Kelo-1 will learn Haas VS-1 when free
+[56.1s] TOAST 📬 Kelo-1 picked up 2 items from the post office
+[56.1s] MOOD Unwrapping 3D printer | SAY While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for them! | sup []
+[69.1s] TOAST 🕯️ Kelo-1 decided: Show off the 3D printer
+[69.1s] TOAST 🔭 Kelo-1 decided: Find the perfect spot for the sturdy shovel
+[69.1s] MOOD Find the perfect spot for the sturdy shovel | SAY I decided to find the perfect spot for the sturdy shovel. Nobody planned this. I just wanted to, to see what happens. | sup []
+[76.9s] ACTION send place A lakeside dock clicked
+[84.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[87.7s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[87.7s] TOAST ✨ Kelo-1 formed a core memory
+[87.7s] MOOD Researching the Haas VS-1 | SAY Before I run the Haas VS-1 I want to know how it's really done, and what it needs. | sup []
+[95.3s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[107.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[117.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[128.1s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[137.9s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[140.4s] TOAST 📘 Kelo-1 researched the Haas VS-1
+[140.4s] MOOD Learned how the Haas VS-1 works | SAY A vertical machining centre holds the stock in a vise, swaps tools from its carousel and mills the part from G-code written in CAM. You home it, touch off each  | sup []
+[143.4s] ACTION bell; mail= ["A lakeside dock"]
+[153.3s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[155.7s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[155.7s] TOAST ⚙️ Kelo-1 sent you a Workshop list for the Haas VS-1
+[155.7s] MOOD Post Office | SAY For the Haas VS-1 I still need block of 6061 aluminium, set of carbide end mills, 3 inch face mill with carbide inserts, 6 inch kurt machining vise, 5 gal pail  | sup []
+[163.4s] ACTION send joblist Workshop list: Haas VS-1 clicked
+[170.9s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[173.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[173.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[173.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[173.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[173.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[173.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[180.9s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[180.9s] STATUS {"mail":["A lakeside dock","A block of 6061 aluminium","A set of carbide end mills","A 3 inch face mill with carbide inserts","A 6 inch Kurt machining vise","A 5 gal pail of water-soluble coolant","A pair of safety glasses"],"reqs":["Why Did I Want to Show off the 3D printer?"],"known":["haasvs1"],"sup":[],"busy":[false,false,true,false,false],"running":null,"queue":[]}
+[191.1s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[193.7s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[193.7s] TOAST 🌀 Kelo-1 decided: Test the limits of the lakeside dock
+[193.7s] TOAST 🪵 Kelo-1 decided: Study the block of 6061 aluminium
+[193.7s] TOAST 🌀 Kelo-1 decided: Find the perfect spot for the set of carbide end mills
+[193.7s] MOOD Putting away 4 things | SAY Taking my new things to the Storehouse. | sup ["A set of carbide end mills","A block of 6061 aluminium"]
+[200.8s] ACTION send material 100 m of copper wire clicked
+[208.2s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[212.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[212.0s] MOOD Heading to the Workshop | SAY Taking my new things to the Storehouse. | sup ["A set of carbide end mills","A block of 6061 aluminium"]
+[225.9s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[228.1s] TOAST 🖥️ Graphics set to Low to keep things smooth
+[231.2s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[236.5s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[241.6s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[244.3s] TOAST ✨ Daily wish done: Earn $50 together today (+20 Bond)
+[247.5s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[253.3s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[258.6s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[270.1s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[275.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[281.3s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[285.5s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[292.6s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[299.3s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[304.5s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[310.0s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[312.2s] TOAST 🖥️ Drawing less of the far valley to keep things smooth
+[315.2s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[320.3s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[324.0s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[326.1s] MOOD Checking in sturdy shovel for storage (BAY A-02) | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A set of carbide end mills","A block of 6061 aluminium"]
+[328.0s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[330.2s] MOOD Placing sturdy shovel on intake conveyor -> BAY A-02 | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A set of carbide end mills","A block of 6061 aluminium"]
+[332.3s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[334.8s] MOOD Scanning & routing sturdy shovel on conveyor (BAY A-02) | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A set of carbide end mills","A block of 6061 aluminium"]
+[336.4s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[338.8s] MOOD Placing lakeside dock on intake conveyor -> BAY A-03 | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A set of carbide end mills","A block of 6061 aluminium"]
+[340.5s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[342.9s] MOOD Scanning & routing lakeside dock on conveyor (BAY A-03) | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A set of carbide end mills","A block of 6061 aluminium"]
+[344.6s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[346.8s] MOOD Placing block of 6061 aluminium on intake conveyor -> BAY A-04 | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A set of carbide end mills","A block of 6061 aluminium"]
+[348.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[351.1s] MOOD Scanning & routing block of 6061 aluminium on conveyor (BAY A-04) | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A set of carbide end mills","A block of 6061 aluminium"]
+[353.3s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[355.4s] MOOD Stored block of 6061 aluminium in BAY A-04 | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A set of carbide end mills","A block of 6061 aluminium"]
+[357.3s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[359.4s] MOOD Placing set of carbide end mills on intake conveyor -> BAY A-05 | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A set of carbide end mills","A block of 6061 aluminium"]
+[361.5s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[361.5s] STATUS {"mail":["A 3 inch face mill with carbide inserts","A 6 inch Kurt machining vise","A 5 gal pail of water-soluble coolant","A pair of safety glasses","100 m of copper wire"],"reqs":["Why Did I Want to Show off the 3D printer?"],"known":["haasvs1"],"sup":["A set of carbide end mills","A block of 6061 aluminium"],"busy":[false,true,false,false,false],"running":null,"queue":[]}
+[363.9s] MOOD Stored set of carbide end mills in BAY A-05 | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A set of carbide end mills","A block of 6061 aluminium"]
+[365.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[369.2s] ACTION bell; mail= ["A 3 inch face mill with carbide inserts","A 6 inch Kurt machining vise","A 5 gal pail of water-soluble coolant","A pair of safety glasses","100 m of copper wire"]
+[372.0s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[374.6s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[374.6s] TOAST 📮 Kelo-1 formed a core memory
+[374.6s] MOOD Post Office | SAY The post office had 5 things for me, starting with a 3 inch face mill with carbide inserts. | sup ["A set of carbide end mills","A block of 6061 aluminium"]
+[377.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[382.3s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[387.5s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[392.6s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[398.2s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[402.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[407.2s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[412.2s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[414.4s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[414.4s] TOAST 🪶 Kelo-1 decided: Take a closer look at the 3 inch face mill with carbide inserts
+[414.4s] TOAST 🔮 New concept: Machining Servos Geometry
+[414.4s] TOAST 🌀 Kelo-1 decided: Build something around the 6 inch Kurt machining vise
+[414.4s] TOAST 🌀 New concept: Water-soluble Catherine Effect
+[414.4s] TOAST 🔧 Kelo-1 decided: Write a poem about the 5 gal pail of water-soluble coolant
+[414.4s] MOOD Looking up how to use a shovel | SAY Before I touch the sturdy shovel, I want to know how it's meant to work. | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[416.9s] ACTION send companion A tank of glowing jellyfish clicked
+[419.3s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[421.9s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[424.1s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[428.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[433.2s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[439.0s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[444.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[449.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[454.2s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[458.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[461.0s] TOAST 📘 Kelo-1 learned how to use a shovel
+[461.0s] MOOD Learned how to use a shovel | SAY So: Step on the blade to push it in, lever the handle back, then lift and throw the dirt. | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[461.9s] ACTION bell; mail= ["A pair of safety glasses","100 m of copper wire","A tank of glowing jellyfish"]
+[464.2s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[466.7s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[466.7s] MOOD Researching MIG welding steel | SAY If I'm going to do MIG welding steel, I want to do it properly. | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[469.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[472.3s] TOAST 📘 Kelo-1 researched MIG welding steel
+[472.3s] TOAST 🧰 Kelo-1 asked for what he needs for MIG welding steel
+[472.3s] TOAST 📘 Kelo-1 formed a core memory
+[472.3s] MOOD Walking to the Stand-up electric scooter | SAY For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leather welding gloves, 75/25 argon-co2 shielding gas cylinder, spool of er | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[475.0s] ACTION send material A bundle of mild steel stock (square tube, angle, flat bar and plate) clicked
+[477.2s] ACTION send material A spool of ER70S-6 MIG wire (0.030 inch) clicked
+[479.7s] ACTION send material A 75/25 argon-CO2 shielding gas cylinder clicked
+[481.8s] ACTION send tool A pair of leather welding gloves clicked
+[484.0s] ACTION send tool A welding hood with an auto-darkening lens clicked
+[486.2s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[488.3s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[488.3s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[488.3s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[488.3s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[488.3s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[491.1s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[496.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[501.5s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[507.3s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[512.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[518.6s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[524.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[530.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[533.3s] MOOD Parking the Stand-up electric scooter at its bay | SAY For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leather welding gloves, 75/25 argon-co2 shielding gas cylinder, spool of er | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[535.4s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[541.4s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[541.4s] STATUS {"mail":["A pair of safety glasses","100 m of copper wire","A tank of glowing jellyfish","A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens"],"reqs":["Why Did I Want to Show off the 3D printer?"],"known":["haasvs1"],"sup":["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"],"busy":[true,false,false,false,false],"running":null,"queue":[]}
+[547.2s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[553.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[559.0s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[565.1s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[570.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[575.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[579.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[584.6s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[589.0s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[593.4s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[599.0s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[604.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[610.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[616.9s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[623.3s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[625.8s] MOOD Putting away 3 things | SAY Taking my new things to the Storehouse. | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[629.2s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[634.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[640.6s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[646.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[654.3s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[660.2s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[665.6s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[671.0s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[676.9s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[679.3s] MOOD Checking in 3 inch face mill with carbide inserts for storage (BAY A-06) | SAY Logging 3 inch face mill with carbide inserts into the AS/RS terminal... | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[680.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[683.5s] MOOD Placing 3 inch face mill with carbide inserts on intake conveyor -> BAY A-06 | SAY Logging 3 inch face mill with carbide inserts into the AS/RS terminal... | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[685.2s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[687.2s] MOOD Scanning & routing 3 inch face mill with carbide inserts on conveyor (BAY A-06) | SAY Logging 3 inch face mill with carbide inserts into the AS/RS terminal... | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[689.5s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[692.0s] MOOD Placing 6 inch Kurt machining vise on intake conveyor -> BAY A-07 | SAY Logging 3 inch face mill with carbide inserts into the AS/RS terminal... | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[693.9s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[696.0s] MOOD Scanning & routing 6 inch Kurt machining vise on conveyor (BAY A-07) | SAY Logging 3 inch face mill with carbide inserts into the AS/RS terminal... | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[698.1s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[700.7s] MOOD Placing 5 gal pail of water-soluble coolant on intake conveyor -> BAY A-08 | SAY Logging 3 inch face mill with carbide inserts into the AS/RS terminal... | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[702.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[705.0s] MOOD Scanning & routing 5 gal pail of water-soluble coolant on conveyor (BAY A-08) | SAY Logging 3 inch face mill with carbide inserts into the AS/RS terminal... | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[706.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[709.4s] MOOD Stored 5 gal pail of water-soluble coolant in BAY A-08 | SAY Logging 3 inch face mill with carbide inserts into the AS/RS terminal... | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[711.3s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[714.0s] TOAST 🧰 Kelo-1 asked for what he needs for MIG welding steel
+[715.2s] ACTION bell; mail= ["A pair of safety glasses","100 m of copper wire","A tank of glowing jellyfish","A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens"]
+[718.2s] ACTION send material A bundle of mild steel stock (square tube, angle, flat bar and plate) clicked
+[721.5s] ACTION send material A spool of ER70S-6 MIG wire (0.030 inch) clicked
+[724.8s] ACTION send material A 75/25 argon-CO2 shielding gas cylinder clicked
+[727.7s] ACTION send tool A pair of leather welding gloves clicked
+[730.1s] ACTION send tool A welding hood with an auto-darkening lens clicked
+[732.5s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[735.3s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[735.3s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[735.3s] TOAST 🛠 Kelo-1 formed a core memory
+[735.3s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[735.3s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[735.3s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[735.3s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[735.3s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[735.3s] MOOD Post Office | SAY I went down for the mail. 8 things waiting, a pair of safety glasses first. | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[737.9s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[743.1s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[747.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[751.9s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[756.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[761.6s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[763.9s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[763.9s] TOAST 🕯️ Kelo-1 decided: Take a closer look at the pair of safety glasses
+[763.9s] TOAST 🌀 New concept: Copper Refueling Principle
+[763.9s] TOAST 🧪 Kelo-1 decided: Share the 100 m of copper wire
+[763.9s] TOAST 🎵 Kelo-1 decided: Take apart the tank of glowing jellyfish
+[763.9s] TOAST 🛠 Kelo-1 formed a core memory
+[763.9s] MOOD Take apart the tank of glowing jellyfish | SAY I decided to take apart the tank of glowing jellyfish. Nobody planned this. I just wanted to, to understand it better. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[766.1s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[767.0s] ACTION Run haasvs1 clicked sup= ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[769.3s] TOAST ⚙️ Kelo-1 will run Haas VS-1 when free
+[769.3s] MOOD Putting away 3 things | SAY Taking my new things to the Storehouse. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[771.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[776.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[782.4s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[788.4s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[793.1s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[798.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[801.3s] MOOD Walking to the Stand-up electric scooter | SAY Safety glasses on. Let's make chips. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[803.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[814.1s] shot step-Walking_to_the_Stand_up_electr
+[814.1s] RELOAD mid-job {"running":{"key":"haasvs1","at":1796664470165,"title":"Machining an aluminium go-kart pedal on the Haas VS-1","product":"A Haas-machined aluminium go-kart pedal"},"mood":"Walking to the Stand-up electric scooter","sup":["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"],"queue":[]}
+[848.7s] AFTER-RELOAD {"mood":"Post Office","running":null,"sup":["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"],"made":[],"wlog":[],"queue":[],"busy":[false,false,true,false,false]}
+[851.1s] MOOD Post Office | SAY I went down for the mail. 10 things waiting, a bundle of mild steel stock (square tub first. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[853.4s] ACTION send material A bundle of mild steel stock (square tube, angle, flat bar and plate) clicked
+[855.5s] ACTION send material A spool of ER70S-6 MIG wire (0.030 inch) clicked
+[857.8s] ACTION send material A 75/25 argon-CO2 shielding gas cylinder clicked
+[860.1s] ACTION send tool A pair of leather welding gloves clicked
+[863.4s] ACTION send tool A welding hood with an auto-darkening lens clicked
+[865.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[868.1s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[868.1s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[868.1s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[868.1s] TOAST 🧱 Kelo-1 formed a core memory
+[868.1s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[868.1s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[870.9s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[873.5s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[873.5s] TOAST 🧪 Kelo-1 decided: Write a poem about the bundle of mild steel stock (square tube, angle, flat bar 
+[873.5s] TOAST 🌀 New concept: Spool Valley Craft
+[873.5s] TOAST 🔧 Kelo-1 decided: Write a poem about the spool of ER70S-6 MIG wire (0.030 inch)
+[873.5s] TOAST 🪵 Kelo-1 decided: Share the 75/25 argon-CO2 shielding gas cylinder
+[873.5s] MOOD Putting away 3 things | SAY Taking my new things to the Storehouse. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[875.8s] ACTION send food Smoked salmon clicked
+[878.0s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[880.6s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[883.1s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[885.3s] TOAST 🛠 Kelo-1 formed a core memory
+[887.5s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[892.1s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[896.4s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[898.9s] TOAST 🖥️ Drawing less of the far valley to keep things smooth
+[901.4s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[901.4s] STATUS {"mail":["A pair of leather welding gloves","A welding hood with an auto-darkening lens","A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","Smoked salmon"],"reqs":["Why Did I Want to Show off the 3D printer?"],"known":["haasvs1"],"sup":["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"],"busy":[false,true,false,false,false],"running":null,"queue":[]}
+[905.9s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[908.9s] ACTION bell; mail= ["A pair of leather welding gloves","A welding hood with an auto-darkening lens","A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","Smoked salmon"]
+[910.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[911.5s] ACTION Run haasvs1 clicked sup= ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[914.2s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[914.2s] TOAST ⚙️ Kelo-1 will run Haas VS-1 when free
+[916.4s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[918.6s] MOOD Walking to the Stand-up electric scooter | SAY Safety glasses on. Let's make chips. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[921.0s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[929.7s] shot step-Walking_to_the_Stand_up_electr
+[934.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[939.6s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[944.9s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[950.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[953.0s] MOOD Heading to the Workshop | SAY Safety glasses on. Let's make chips. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[956.0s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[961.0s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[966.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[971.5s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[976.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[979.5s] TOAST 🎓 Kelo-1 got better at riding the bike: level 1
+[982.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[993.4s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[999.5s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[1005.4s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[1011.1s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[1016.7s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[1019.0s] MOOD Writing CAM for an aluminium bracket | SAY Toolpaths done: 29 lines of G-code. Feeds and speeds checked twice. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1021.9s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[1024.6s] MOOD Clamping the stock in the vise | SAY Parallels under it, vise snug, tapped down with a dead blow. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1027.3s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[1029.7s] TOAST 🫙 Kelo-1 used up: block of 6061 aluminium
+[1029.7s] MOOD Tool change: face mill in | SAY T2 M6: the arm swaps the face mill in. T1, the end mill, goes back in the carousel after. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant"]
+[1032.3s] ACTION send material A block of 6061 aluminium clicked
+[1034.9s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[1037.8s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[1037.8s] MOOD Cutting with flood coolant | SAY T2 M6: the arm swaps the face mill in. T1, the end mill, goes back in the carousel after. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant"]
+[1040.6s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[1044.0s] MOOD Deburring and checking it with calipers | SAY Within two hundredths of a millimetre. Nice. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant"]
+[1047.0s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[1051.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[1058.0s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[1063.6s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[1069.1s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[1074.6s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[1077.5s] TOAST ⚙️ Kelo-1 made Haas-machined aluminium bracket
+[1077.5s] TOAST 🎓 Kelo-1 got better at Machining on the Haas VS-1: level 1
+[1077.5s] TOAST 🧰 Kelo-1 asked for what he needs for MIG welding steel
+[1077.5s] TOAST 🛠 Kelo-1 formed a core memory
+[1077.5s] MOOD Walking to the Stand-up electric scooter | SAY For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leather welding gloves. I asked for them. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A Haas-machined aluminium bracket","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant"]
+[1080.5s] ACTION send tool A pair of leather welding gloves clicked
+[1083.2s] ACTION send tool A welding hood with an auto-darkening lens clicked
+[1085.8s] ACTION send Open Question Why Did I Want to Show off the 3D printer? NO BUTTON
+[1085.8s] MADE ["A Haas-machined aluminium bracket"] WLOG [{"key":"haasvs1","at":1796664743142,"ok":true,"what":"A Haas-machined aluminium bracket"}] sup after ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A Haas-machined aluminium bracket","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant"]
+[1094.7s] shot made

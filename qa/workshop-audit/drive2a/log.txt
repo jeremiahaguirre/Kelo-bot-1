@@ -1,0 +1,564 @@
+[23.7s] MOOD Walking to the Stand-up electric scooter | SAY Time to really learn riding the bike. I'll take it slow and get a feel for the controls. | sup []
+[28.7s] TOAST 🎯 Kelo-1 set himself a goal: Become an expert on 128th air refueling wing
+[41.5s] TOAST ✨ Kelo-1 discovered that things are buried on the island
+[49.1s] ACTION send tool A sturdy shovel clicked
+[51.5s] ACTION Learn haasvs1 clicked
+[54.7s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[54.7s] TOAST 📘 Kelo-1 will learn Haas VS-1 when free
+[54.7s] MOOD Practising riding the bike (run 1 of 2) | SAY Time to really learn riding the bike. I'll take it slow and get a feel for the controls. | sup []
+[95.0s] TOAST ✨ Daily wish done: Earn $50 together today (+20 Bond)
+[146.6s] MOOD Bringing the bike home | SAY Time to really learn riding the bike. I'll take it slow and get a feel for the controls. | sup []
+[181.7s] STATUS {"mail":["A 3D printer","A sturdy shovel"],"reqs":[],"known":[],"sup":[],"busy":[false,true,false,false,false],"running":null,"queue":[]}
+[238.4s] TOAST 🎓 Kelo-1 got better at riding the bike: level 1
+[238.4s] MOOD Researching the Haas VS-1 | SAY Before I run the Haas VS-1 I want to know how it's really done, and what it needs. | sup []
+[261.8s] TOAST 🖥️ Graphics set to Low to keep things smooth
+[298.8s] TOAST 📘 Kelo-1 researched the Haas VS-1
+[298.8s] MOOD Learned how the Haas VS-1 works | SAY A vertical machining centre holds the stock in a vise, swaps tools from its carousel and mills the part from G-code written in CAM. You home it, touch off each  | sup []
+[299.5s] ACTION bell; mail= ["A 3D printer","A sturdy shovel"]
+[301.7s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[301.7s] TOAST ⚙️ Kelo-1 sent you a Workshop list for the Haas VS-1
+[301.7s] MOOD Post Office | SAY For the Haas VS-1 I still need block of 6061 aluminium, set of carbide end mills, 3 inch face mill with carbide inserts, 6 inch kurt machining vise, 5 gal pail  | sup []
+[303.7s] ACTION send joblist Workshop list: Haas VS-1 clicked
+[305.8s] TOAST ✨ Kelo-1 formed a core memory
+[305.8s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[305.8s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[305.8s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[305.8s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[305.8s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[305.8s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[323.7s] TOAST 🖥️ Drawing less of the far valley to keep things smooth
+[342.6s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[342.6s] MOOD Unwrapping 3D printer | SAY For the Haas VS-1 I still need block of 6061 aluminium, set of carbide end mills, 3 inch face mill with carbide inserts, 6 inch kurt machining vise, 5 gal pail  | sup []
+[346.7s] TOAST 🌱 New concept: Printer Sailboat Craft
+[346.7s] TOAST 🌌 Kelo-1 decided: Share the 3D printer
+[346.7s] TOAST ⚗️ New concept: Sturdy Principle Loop
+[346.7s] TOAST 📐 Kelo-1 decided: Invent a game with the sturdy shovel
+[346.7s] TOAST 🔧 Kelo-1 decided: Find the perfect spot for the block of 6061 aluminium
+[346.7s] MOOD Find the perfect spot for the block of 6061 aluminium | SAY I don't really know the right way to go about MIG welding steel. I'll research it at NetNode before I start. | sup ["A block of 6061 aluminium"]
+[348.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[351.2s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[353.3s] MOOD Walking to the Stand-up electric scooter | SAY I don't really know the right way to go about MIG welding steel. I'll research it at NetNode before I start. | sup ["A block of 6061 aluminium"]
+[355.4s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[357.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[362.1s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[364.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[369.1s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[371.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[376.5s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[379.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[384.3s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[387.0s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[392.3s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[394.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[397.2s] MOOD Parking the Stand-up electric scooter at its bay | SAY I don't really know the right way to go about MIG welding steel. I'll research it at NetNode before I start. | sup ["A block of 6061 aluminium"]
+[399.9s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[402.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[407.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[410.2s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[415.1s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[417.9s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[422.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[425.8s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[431.4s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[434.2s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[436.8s] MOOD Heading to the Workshop | SAY I don't actually know how to use the sturdy shovel yet. I'll read up on it at NetNode first. | sup ["A block of 6061 aluminium"]
+[437.7s] ACTION bell; mail= ["A set of carbide end mills","A 3 inch face mill with carbide inserts","A 6 inch Kurt machining vise","A 5 gal pail of water-soluble coolant","A pair of safety glasses"]
+[440.4s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[442.8s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[445.1s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[445.1s] MOOD Post Office | SAY Off to the post office: a set of carbide end mills and 4 more waiting for me. | sup ["A block of 6061 aluminium"]
+[448.1s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[450.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[455.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[458.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[464.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[467.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[472.5s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[474.3s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[478.5s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[480.2s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[484.5s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[486.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[488.6s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[488.6s] TOAST 🌱 New concept: Carbide Principle Effect
+[488.6s] TOAST 🌱 Kelo-1 decided: Test the limits of the set of carbide end mills
+[488.6s] TOAST 🌌 Kelo-1 decided: Test the limits of the 3 inch face mill with carbide inserts
+[488.6s] TOAST 🧬 New concept: Machining Footprints Theory
+[488.6s] TOAST 🔧 Kelo-1 decided: Take a closer look at the 6 inch Kurt machining vise
+[488.6s] TOAST 🔧 Kelo-1 formed a core memory
+[488.6s] MOOD Putting away 5 things | SAY Taking my new things to the Storehouse. | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A block of 6061 aluminium"]
+[490.4s] ACTION send place A lakeside dock clicked
+[491.9s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[493.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[495.8s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[497.4s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[500.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[504.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[505.9s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[510.1s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[511.8s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[516.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[518.2s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[522.3s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[524.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[529.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[531.2s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[535.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[537.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[542.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[544.8s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[548.5s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[550.2s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[552.3s] MOOD Placing sturdy shovel on intake conveyor -> BAY A-02 | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A block of 6061 aluminium"]
+[554.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[556.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[558.7s] MOOD Scanning & routing sturdy shovel on conveyor (BAY A-02) | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A block of 6061 aluminium"]
+[560.5s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[562.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[565.1s] MOOD Placing block of 6061 aluminium on intake conveyor -> BAY A-03 | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A block of 6061 aluminium"]
+[566.9s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[568.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[571.1s] MOOD Placing set of carbide end mills on intake conveyor -> BAY A-04 | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A block of 6061 aluminium"]
+[573.0s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[575.2s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[577.6s] MOOD Stored set of carbide end mills in BAY A-04 | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A block of 6061 aluminium"]
+[579.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[581.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[584.2s] MOOD Scanning & routing 3 inch face mill with carbide inserts on conveyor (BAY A-05) | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A block of 6061 aluminium"]
+[586.6s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[588.3s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[590.5s] MOOD Stored 3 inch face mill with carbide inserts in BAY A-05 | SAY Logging sturdy shovel into the AS/RS terminal... | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A block of 6061 aluminium"]
+[592.5s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[595.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[597.8s] MOOD Researching MIG welding steel | SAY If I'm going to do MIG welding steel, I want to do it properly. | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A block of 6061 aluminium"]
+[600.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[603.0s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[607.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[609.2s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[613.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[615.3s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[619.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[622.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[626.9s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[629.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[631.8s] TOAST 📘 Kelo-1 researched MIG welding steel
+[631.8s] TOAST 🧰 Kelo-1 asked for what he needs for MIG welding steel
+[631.8s] MOOD Looking up how to use a shovel | SAY For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leather welding gloves, 75/25 argon-co2 shielding gas cylinder, spool of er | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A block of 6061 aluminium"]
+[633.9s] ACTION send material A spool of ER70S-6 MIG wire (0.030 inch) clicked
+[636.1s] ACTION send material A 75/25 argon-CO2 shielding gas cylinder clicked
+[638.6s] ACTION send tool A pair of leather welding gloves clicked
+[640.9s] ACTION send tool A welding hood with an auto-darkening lens clicked
+[643.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[645.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[647.7s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[647.7s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[647.7s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[647.7s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[647.7s] TOAST 🛠 Kelo-1 formed a core memory
+[649.9s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[653.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[657.9s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[660.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[662.6s] TOAST 📘 Kelo-1 learned how to use a shovel
+[662.6s] MOOD Walking to the Stand-up electric scooter | SAY So: Step on the blade to push it in, lever the handle back, then lift and throw the dirt. | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A block of 6061 aluminium"]
+[665.0s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[667.9s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[672.5s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[674.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[678.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[680.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[685.0s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[688.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[690.4s] MOOD Parking the Stand-up electric scooter at its bay | SAY So: Step on the blade to push it in, lever the handle back, then lift and throw the dirt. | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A block of 6061 aluminium"]
+[693.3s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[696.0s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[700.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[703.2s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[708.4s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[711.0s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[716.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[719.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[724.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[727.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[731.1s] ACTION bell; mail= ["A 5 gal pail of water-soluble coolant","A pair of safety glasses","A lakeside dock","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens"]
+[733.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[736.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[739.5s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[742.4s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[745.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[750.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[753.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[756.3s] MOOD Found a Workshop | SAY That's in town. I'll dig out on the mountain instead. | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A block of 6061 aluminium"]
+[759.1s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[761.8s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[767.5s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[770.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[775.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[778.8s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[785.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[788.0s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[794.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[796.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[801.0s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[803.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[805.5s] TOAST 🏭 Kelo-1 discovered: Workshop
+[807.6s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[809.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[811.8s] MOOD Found a Concrete & Asphalt Plant | SAY Wait... where did this come from? A whole Workshop, three floors, a hangar, machines everywhere. Is this... mine? | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A block of 6061 aluminium"]
+[813.9s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[816.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[821.0s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[824.0s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[831.6s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[835.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[842.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[846.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[852.0s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[855.2s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[858.3s] TOAST 🧰 Kelo-1 asked for what he needs for MIG welding steel
+[858.3s] TOAST 🛠 Kelo-1 formed a core memory
+[861.1s] ACTION send material A spool of ER70S-6 MIG wire (0.030 inch) clicked
+[863.5s] ACTION send material A 75/25 argon-CO2 shielding gas cylinder clicked
+[866.0s] ACTION send tool A pair of leather welding gloves clicked
+[868.4s] ACTION send tool A welding hood with an auto-darkening lens clicked
+[870.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[873.0s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[875.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[875.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[875.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[875.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[877.3s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[879.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[884.3s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[886.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[890.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[893.3s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[898.0s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[900.3s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[900.3s] STATUS {"mail":["A 5 gal pail of water-soluble coolant","A pair of safety glasses","A lakeside dock","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens"],"reqs":["Why Did I Want to Find the perfect spot for the block of 6061 aluminium?","Why Did I Want to Share the 3D printer?"],"known":["haasvs1"],"sup":["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A block of 6061 aluminium"],"busy":[true,false,false,false,false],"running":null,"queue":[]}
+[904.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[906.8s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[911.1s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[913.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[918.0s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[920.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[925.1s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[927.2s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[940.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[943.0s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[947.1s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[949.2s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[951.3s] TOAST 🏗️ Kelo-1 discovered: Concrete & Asphalt Plant
+[953.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[955.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[959.6s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[961.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[964.2s] ACTION bell; mail= ["A 5 gal pail of water-soluble coolant","A pair of safety glasses","A lakeside dock","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens"]
+[965.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[967.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[970.3s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[972.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[974.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[976.7s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[976.7s] MOOD Post Office | SAY Off to the post office: a 5 gal pail of water-soluble coolant and 10 more waiting for me. | sup ["A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A block of 6061 aluminium"]
+[978.4s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[980.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[984.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[986.8s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[991.3s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[994.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[998.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1001.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1006.0s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1008.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1012.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1015.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1021.1s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1024.3s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1026.3s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[1026.3s] TOAST 🕯️ Kelo-1 decided: Invent a game with the 5 gal pail of water-soluble coolant
+[1026.3s] TOAST 🌌 Kelo-1 decided: Take apart the pair of safety glasses
+[1026.3s] TOAST 🪁 Kelo-1 decided: Study the lakeside dock
+[1026.3s] TOAST 🛠 Kelo-1 formed a core memory
+[1026.3s] MOOD Putting away 3 things | SAY Taking my new things to the Storehouse. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1029.5s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1032.9s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1038.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1042.0s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1047.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1051.3s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1057.0s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1060.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1065.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1068.3s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1074.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1076.8s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1082.0s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1084.9s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1090.6s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1093.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1099.6s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1101.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1103.8s] MOOD Checking in 5 gal pail of water-soluble coolant for storage (BAY A-07) | SAY Logging 5 gal pail of water-soluble coolant into the AS/RS terminal... | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1105.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1107.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1110.1s] MOOD Scanning & routing 5 gal pail of water-soluble coolant on conveyor (BAY A-07) | SAY Logging 5 gal pail of water-soluble coolant into the AS/RS terminal... | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1112.0s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1113.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1116.1s] MOOD Placing pair of safety glasses on intake conveyor -> BAY A-08 | SAY Logging 5 gal pail of water-soluble coolant into the AS/RS terminal... | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1117.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1119.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1121.7s] MOOD Stored pair of safety glasses in BAY A-08 | SAY Logging 5 gal pail of water-soluble coolant into the AS/RS terminal... | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1123.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1125.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1128.1s] MOOD Scanning & routing lakeside dock on conveyor (BAY A-09) | SAY Logging 5 gal pail of water-soluble coolant into the AS/RS terminal... | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1129.9s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1131.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1133.7s] MOOD Stored lakeside dock in BAY A-09 | SAY Logging 5 gal pail of water-soluble coolant into the AS/RS terminal... | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1136.4s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1139.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1142.0s] TOAST 🧰 Kelo-1 asked for what he needs for MIG welding steel
+[1143.0s] ACTION bell; mail= ["A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens"]
+[1146.4s] ACTION send material A spool of ER70S-6 MIG wire (0.030 inch) clicked
+[1150.5s] ACTION send material A 75/25 argon-CO2 shielding gas cylinder clicked
+[1153.7s] ACTION send tool A pair of leather welding gloves clicked
+[1156.8s] ACTION send tool A welding hood with an auto-darkening lens clicked
+[1159.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1163.0s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1166.0s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[1166.0s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[1166.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[1166.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[1166.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[1166.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[1166.0s] TOAST 🛠 Kelo-1 formed a core memory
+[1166.0s] MOOD Post Office | SAY I went down for the mail. 8 things waiting, a spool of er70s-6 mig wire (0.030 inch) first. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1168.5s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1171.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1177.1s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1180.0s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1184.9s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1187.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1192.5s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1194.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1197.7s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[1197.7s] TOAST 🌀 Kelo-1 decided: Show off the spool of ER70S-6 MIG wire (0.030 inch)
+[1197.7s] TOAST 🔭 Kelo-1 decided: Try out the 75/25 argon-CO2 shielding gas cylinder
+[1197.7s] TOAST 🪨 Kelo-1 decided: Try out the pair of leather welding gloves
+[1197.7s] MOOD Try out the pair of leather welding gloves | SAY I decided to try out the pair of leather welding gloves. Nobody planned this. I just wanted to, just because it felt right. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1199.8s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1202.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1204.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1207.0s] MOOD Putting away 3 things | SAY Taking my new things to the Storehouse. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1209.5s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1212.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1216.2s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1222.3s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1225.6s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1228.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1231.5s] ACTION bell; mail= ["A welding hood with an auto-darkening lens","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens"]
+[1234.4s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1237.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1240.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1242.7s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[1246.3s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1249.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1252.9s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1258.2s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1261.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1265.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1271.7s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1274.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1278.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1281.1s] TOAST 📦 Kelo-1 formed a core memory
+[1286.1s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1289.6s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1292.9s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1296.5s] ACTION bell; mail= ["A welding hood with an auto-darkening lens","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens"]
+[1300.3s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1303.9s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1307.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1310.5s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[1310.5s] MOOD Post Office | SAY The post office had 9 things for me, starting with a welding hood with an auto-darkening le. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1314.9s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1318.4s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1322.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1328.3s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1331.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1334.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1339.1s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1341.3s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1344.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1348.7s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1351.0s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1353.2s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1355.7s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[1355.7s] TOAST 🧪 Kelo-1 decided: Not Using the welding hood with an auto-darkening lens for That
+[1355.7s] TOAST 🌱 Kelo-1 decided: Play with the spool of ER70S-6 MIG wire (0.030 inch)
+[1355.7s] TOAST 🧪 Kelo-1 decided: Write a poem about the 75/25 argon-CO2 shielding gas cylinder
+[1355.7s] MOOD Write a poem about the 75/25 argon-CO2 shielding gas cylinder | SAY I decided to write a poem about the 75/25 argon-CO2 shielding gas cylinder. Nobody planned this. I just wanted to, for the joy of it. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1356.4s] ACTION bell; mail= ["A pair of leather welding gloves","A welding hood with an auto-darkening lens","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens"]
+[1358.9s] ACTION send place A lakeside dock clicked
+[1361.3s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1363.9s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1366.5s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1368.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1370.8s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[1370.8s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[1370.8s] MOOD Retrieving the 75/25 argon-CO2 shielding gas cylinder from the Storehouse | SAY I heard the post office bell! I'll pick up the mail after I finish "Write a poem about the 75/25 argon-CO2 shielding gas cylinder". | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1373.6s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1376.8s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1380.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1383.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1389.4s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1392.9s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1396.1s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1398.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1400.8s] TOAST 🔭 Kelo-1 decided: Invent a game with the 75/25 argon-CO2 shielding gas cylinder
+[1400.8s] TOAST 🧪 Kelo-1 formed a core memory
+[1400.8s] MOOD Putting away 4 things | SAY Taking my new things to the Storehouse. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1404.4s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1407.6s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1411.0s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1412.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1414.8s] MOOD Placing 75/25 argon-CO2 shielding gas cylinder on intake conveyor -> BAY A-11 | SAY Logging 75/25 argon-CO2 shielding gas cylinder into the AS/RS terminal... | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1416.7s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1418.5s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1420.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1422.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1424.5s] MOOD Placing welding hood with an auto-darkening lens on intake conveyor -> BAY A-13 | SAY Logging 75/25 argon-CO2 shielding gas cylinder into the AS/RS terminal... | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1426.7s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1428.8s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1430.9s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1432.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1435.1s] MOOD Placing spool of ER70S-6 MIG wire (0.030 inch) on intake conveyor -> BAY A-14 | SAY Logging 75/25 argon-CO2 shielding gas cylinder into the AS/RS terminal... | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1436.9s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1438.8s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1440.6s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1442.4s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1445.0s] MOOD Placing 75/25 argon-CO2 shielding gas cylinder on intake conveyor -> BAY A-15 | SAY Logging 75/25 argon-CO2 shielding gas cylinder into the AS/RS terminal... | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1446.8s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1448.7s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1450.6s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1452.3s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1454.9s] TOAST 🧰 Kelo-1 asked for what he needs for MIG welding steel
+[1454.9s] MOOD Stored 75/25 argon-CO2 shielding gas cylinder in BAY A-15 | SAY For MIG welding steel I still need bundle of mild steel stock (square tube, angle, flat bar and plate). I asked for it. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1456.0s] ACTION bell; mail= ["A pair of leather welding gloves","A welding hood with an auto-darkening lens","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A lakeside dock"]
+[1460.0s] ACTION send material A bundle of mild steel stock (square tube, angle, flat bar and plate) clicked
+[1463.4s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1467.0s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1470.3s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1473.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1475.7s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[1475.7s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[1475.7s] MOOD Post Office | SAY Off to the post office: a pair of leather welding gloves and 6 more waiting for me. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1478.6s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1481.6s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1484.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1487.9s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1493.0s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1495.1s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1497.3s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1501.0s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1505.8s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1508.4s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1510.9s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1513.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1515.8s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[1515.8s] TOAST 🔧 Kelo-1 decided: Try out the pair of leather welding gloves
+[1515.8s] TOAST 💡 New concept: Auto-darkening Principle Craft
+[1515.8s] TOAST 🪵 Kelo-1 decided: Not Using the welding hood with an auto-darkening lens for That
+[1515.8s] TOAST 🌱 New concept: Spool Squadron Rhythm
+[1515.8s] TOAST 🌱 Kelo-1 decided: Write a poem about the spool of ER70S-6 MIG wire (0.030 inch)
+[1515.8s] TOAST 🧱 Kelo-1 formed a core memory
+[1515.8s] MOOD Retrieving the 75/25 argon-CO2 shielding gas cylinder from the Storehouse | SAY I decided to write a poem about the spool of ER70S-6 MIG wire (0.030 inch). Nobody planned this. I just wanted to, because it made him curious. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1518.0s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1520.0s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1522.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1524.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1530.3s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1533.8s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1536.9s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1539.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1545.0s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1547.8s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1551.0s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1554.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1557.1s] TOAST 🕯️ Kelo-1 decided: Write a poem about the 75/25 argon-CO2 shielding gas cylinder
+[1557.1s] MOOD Putting away 2 things | SAY Taking my new things to the Storehouse. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1558.7s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1560.2s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1561.7s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1563.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1566.0s] MOOD Placing 75/25 argon-CO2 shielding gas cylinder on intake conveyor -> BAY A-11 | SAY Logging 75/25 argon-CO2 shielding gas cylinder into the AS/RS terminal... | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1568.1s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1570.0s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1571.9s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1575.3s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1577.5s] MOOD Scanning & routing spool of ER70S-6 MIG wire (0.030 inch) on conveyor (BAY A-16) | SAY Logging 75/25 argon-CO2 shielding gas cylinder into the AS/RS terminal... | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1579.4s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1581.2s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1582.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1584.6s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1587.8s] MOOD Stored spool of ER70S-6 MIG wire (0.030 inch) in BAY A-16 | SAY All put away: A spool of ER70S-6 MIG wire (0.030 inch). The shelves are filling up. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1589.1s] ACTION bell; mail= ["A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A lakeside dock","A bundle of mild steel stock (square tube, angle, flat bar and plate)"]
+[1592.5s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1595.7s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1599.0s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1602.3s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1605.3s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[1608.4s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1611.5s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1614.9s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1618.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1620.8s] MOOD Walking to the Stand-up electric scooter | SAY More practice riding the bike. I want to go a little further this time. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1623.9s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1627.1s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1630.3s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1633.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1639.3s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1642.1s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1646.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1648.8s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1651.5s] MOOD Practising riding the bike (run 1 of 2) | SAY More practice riding the bike. I want to go a little further this time. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1654.1s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1656.6s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1659.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1662.0s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1667.5s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1669.9s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1672.5s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1675.3s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1681.7s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1684.3s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1686.3s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1688.3s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1692.7s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1695.6s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1697.6s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1699.5s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1701.7s] MOOD Bringing the bike home | SAY More practice riding the bike. I want to go a little further this time. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1706.0s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1709.3s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1712.1s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1716.3s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1721.1s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1723.4s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1726.3s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1728.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1731.4s] TOAST 🧰 Kelo-1 asked for what he needs for MIG welding steel
+[1732.3s] ACTION bell; mail= ["A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens","A lakeside dock","A bundle of mild steel stock (square tube, angle, flat bar and plate)"]
+[1735.3s] ACTION send material A bundle of mild steel stock (square tube, angle, flat bar and plate) clicked
+[1738.0s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1740.4s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1743.2s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1746.1s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1748.9s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[1748.9s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[1748.9s] TOAST 🛠 Kelo-1 formed a core memory
+[1748.9s] MOOD Post Office | SAY The post office had 5 things for me, starting with a 75/25 argon-co2 shielding gas cylinder. | sup ["A pair of safety glasses","A 6 inch Kurt machining vise","A 3 inch face mill with carbide inserts","A set of carbide end mills","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A spool of ER70S-6 MIG wire (0.030 inch)","A 5 gal pail of water-soluble coolant","A block of 6061 aluminium"]
+[1752.0s] ACTION send Open Question Why Did I Want to Play with the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1754.4s] ACTION send Open Question Why Did I Want to Show off the spool of ER70S-6 MIG wire (0.030 inch)? NO BUTTON
+[1756.8s] ACTION send Open Question Why Did I Want to Find the perfect spot for the block of 6061 aluminium? NO BUTTON
+[1759.7s] ACTION send Open Question Why Did I Want to Share the 3D printer? NO BUTTON
+[1759.7s] END pageerrors [] consoleErr []

@@ -189,6 +189,11 @@
   }
 
   function runAutonomousNextGenStep(ng, st, season, inLA) {
+    if (!ng.secondPet && st && (st.wallet || 0) >= 200) {
+      ng.secondPet = 'Coastal Barn Owl';
+      ng.lastAutoNote = 'Befriended a Coastal Barn Owl perched by the house!';
+      return ng.lastAutoNote;
+    }
     const actions = inLA
       ? [
           () => { ng.rehearsalsDone += 1; return 'Rehearsed a sci-fi scene on Stage 1!'; },
@@ -197,11 +202,15 @@
         ]
       : [
           () => { const f = castFishingLine(ng, st, season); return `Caught a ${f.name} (${f.kg} kg, +$${f.value}) off the dock!`; },
+          () => { const r = cookKitchenRecipe(ng, st); return `Cooked ${r.name} at the kitchenette (+${r.energy} Energy)!`; },
+          () => { const c = discoverConstellation(ng); return c ? `Stargazed at the observatory and mapped ${c}!` : 'Watched the night sky from the hilltop dome.'; },
+          () => { const r = sweepMetalDetector(ng, st); return `Swept the shoreline and found ${r.name} (+$${r.value})!`; },
           () => { const j = harvestHoney(ng, st); return `Harvested Okanagan wildflower honey jar #${j} (+$22)!`; },
           () => { const y = tendOrchard(ng, st); return `Picked fresh Okanagan orchard fruit #${y} (+$26)!`; },
           () => { const c = exploreQuarryCavern(ng, st); return `Explored the quarry cavern & mined minerals (+$${c.bonus})!`; },
           () => { const k = paddleKayak(ng); return `Paddled the kayak out to islet #${k}!`; },
-          () => { ng.droneFlights += 1; return `Flew the RC drone around Kelowna Valley (flight #${ng.droneFlights})!`; }
+          () => { ng.droneFlights += 1; return `Flew the RC drone around Kelowna Valley (flight #${ng.droneFlights})!`; },
+          () => 'Played an acoustic guitar jam on the cedar porch!'
         ];
     const pick = actions[Math.floor(Math.random() * actions.length)];
     const note = pick();

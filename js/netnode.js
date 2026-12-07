@@ -276,7 +276,7 @@ async function searchOnce(query, originLabel) {
           ? { item: str(reflection.wantToRequest.item, 120), category: str(reflection.wantToRequest.category, 24), why: str(reflection.wantToRequest.why, 240) }
           : wantedThingFromArticles(hops);
         if (wanted) {
-          if (addItemRequest(wanted.item, categorizeItem(wanted.item, wanted.category), wanted.why, '')) showToast(`✉️ Kelo-1 read about ${wanted.item} and wrote a letter asking for it`);
+          if (addItemRequest(wanted.item, categorizeItem(wanted.item, wanted.category), wanted.why, '', { wish: true })) showToast(`✉️ Kelo-1 read about ${wanted.item} and wrote a letter asking for it`);
         }
 
         const next = str(reflection.nextCuriosity, 100);

@@ -68,6 +68,12 @@ describe('inventory-cap: soft caps, log bounds, and O(1) storehouse cache', () =
     assert.equal(runInCtx(ctx, `addItemRequest('A jerry can of petrol', 'fuel', 'Tank is dry', 'Test')`), true);
     assert.equal(state.requestsToUser.length, 2);
     state.requestsToUser.length = 0;
+    // A wish the AI labelled 'material' or 'fuel' itself (decision request, reading at NetNode) is not a job supply
+    assert.equal(runInCtx(ctx, `addItemRequest('A crate of rare marble', 'material', 'Curious about it', '', { wish: true })`), false);
+    assert.equal(runInCtx(ctx, `addItemRequest('A barrel of rocket fuel', 'fuel', 'Curious about it', '', { wish: true })`), false);
+    assert.equal(runInCtx(ctx, `addItemRequest('A brass telescope', 'tool', 'Curious about it', '', { wish: true })`), true);
+    assert.equal(state.requestsToUser.length, 1);
+    state.requestsToUser.length = 0;
 
     // Disposal and shop chances are boosted when crowded
     assert.equal(runInCtx(ctx, `disposalChance()`), 0.35);
@@ -139,5 +145,11 @@ describe('inventory-cap: soft caps, log bounds, and O(1) storehouse cache', () =
     assert.ok(after.some(n => /snapped shovel/.test(n)), JSON.stringify(after));
     assert.ok(!after.some(n => /sturdy shovel/.test(n)));
   });
-});
 
+  it('the agenda wrapper of addItemRequest passes the wish flag on', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/agenda.js', 'js/agendalinks.js'], { setInterval: () => 0, clearInterval: () => {} });
+    runInCtx(ctx, 'keloInventoryCrowded = () => true; savePersistentBrainState = () => {};');
+    assert.equal(runInCtx(ctx, `addItemRequest('A crate of rare marble', 'material', 'Curious', '', { wish: true })`), false);
+    assert.equal(runInCtx(ctx, `addItemRequest('A crate of rare marble', 'material', 'For the patio', 'Building a patio')`), true);
+  });
+});

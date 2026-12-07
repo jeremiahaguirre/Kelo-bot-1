@@ -105,6 +105,8 @@ function rwAbsorbSupplies() {
           for (let i = list.length - 1; i >= 0; i--) {
             const n = typeof list[i] === 'string' ? list[i] : list[i] && list[i].name;
             if (!n || !s.re.test(n)) continue;
+            // The quarry's own box of blasting explosives (js/quarry.js) stays in its locked box for the quarry
+            if (key === 'dynamite' && /blasting explosives/i.test(n)) continue;
             list.splice(i, 1);
             state.unstoredItems = (state.unstoredItems || []).filter(u => u !== n);
             rwState().stock[key] = rwStock(key) + s.per;
@@ -974,7 +976,7 @@ async function rwRunTask(t) {
         if (J.runway && RWY_SECTIONED.has(key) && (J.sec || 0) + 1 < RWY_SECTIONS) { J.sec = (J.sec || 0) + 1; savePersistentBrainState(); return true; }
         J.sec = 0;
         // The field's own progress stage (agent/runway: field -> cleared -> graded -> base -> paved -> marked -> lit)
-        const rwyStage = { clear: 'cleared', grade: 'graded', compactbase: 'base', roll: 'paved', stripe: 'marked', lights: 'lit' }[key];
+        const rwyStage = RWY_STEP_STAGE[key];
         if (J.runway && rwyStage && typeof RUNWAY_FIELD !== 'undefined' && RUNWAY_FIELD) RUNWAY_FIELD.stage = rwyStage;
         const label = rwStepName(t);
         if (t.step >= rwStepList(t).length - 1) { rwFinish(t); return true; }
@@ -1202,6 +1204,22 @@ const RWY_STEPS = [
   ['compactbase', 'Compact the base'], ['prime', 'Prime coat'], ['pave', 'Pave in lanes with my own hot mix'], ['roll', 'Finish rolling'], ['cure', 'Let it cool and cure'],
   ['stripe', 'Runway markings (threshold, numbers, centre line)'], ['lights', 'Edge lights, threshold lights, signs and windsock']
 ];
+// RUNWAY_FIELD is not saved: on load `developed` comes back from his runway edit in state.worldEdits,
+// which is finished (asphalt, marked) only when the runway job's last step ran (rwFinish), and `stage`
+// from the steps his open runway job has done (the same step -> stage map as the job uses)
+const RWY_STEP_STAGE = { clear: 'cleared', grade: 'graded', compactbase: 'base', roll: 'paved', stripe: 'marked', lights: 'lit' };
+function runwaySyncFromEdits() {
+      if (typeof RUNWAY_FIELD === 'undefined' || !RUNWAY_FIELD) return false;
+      const built = (state.worldEdits || []).some(e => e && e.runway && e.type === 'road' && e.surface === 'asphalt' && e.marked);
+      RUNWAY_FIELD.developed = built;
+      if (built) { RUNWAY_FIELD.stage = 'lit'; return true; }
+      const tasks = state.agenda && Array.isArray(state.agenda.tasks) ? state.agenda.tasks : [];
+      const t = tasks.find(x => x && x.kind === 'roadwork' && x.data && x.data.runway && x.status !== 'done' && x.status !== 'abandoned');
+      let stage = 'field';
+      if (t) RWY_STEPS.slice(0, Math.max(0, t.step || 0)).forEach(([key]) => { if (RWY_STEP_STAGE[key]) stage = RWY_STEP_STAGE[key]; });
+      RUNWAY_FIELD.stage = stage;
+      return false;
+    }
 function runwayFieldReady() {
       return typeof RUNWAY_FIELD !== 'undefined' && RUNWAY_FIELD && typeof RUNWAY_FIELD === 'object' && !RUNWAY_FIELD.developed
         && [RUNWAY_FIELD.minX, RUNWAY_FIELD.maxX, RUNWAY_FIELD.minZ, RUNWAY_FIELD.maxZ].every(Number.isFinite);

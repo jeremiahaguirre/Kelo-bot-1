@@ -254,9 +254,9 @@ function paintReady(medium, context = 'Painting', { quiet = false } = {}) {
       const missing = paintMissing(medium);
       if (missing.length) {
         if (!quiet) {
-          missing.forEach(n => addItemRequest(n.ask, categorizeItem(n.ask, n.role === 'tool' ? 'tool' : 'material'), `For ${m.title} I need ${n.ask.replace(/^an?\s+/i, 'a ').toLowerCase()}: ${n.why}.`, context));
-          state.speechBubble = `For ${m.title} I still need ${missing.map(n => n.ask.replace(/^an?\s+/i, '').toLowerCase()).join(', ')}. I asked for ${missing.length === 1 ? 'it' : 'them'}.`;
-          showToast(`🎨 Kelo-1 asked for what he needs for ${m.title}`);
+          const sent = missing.filter(n => addItemRequest(n.ask, categorizeItem(n.ask, n.role === 'tool' ? 'tool' : 'material'), `For ${m.title} I need ${n.ask.replace(/^an?\s+/i, 'a ').toLowerCase()}: ${n.why}.`, context)).length;
+          state.speechBubble = `For ${m.title} I still need ${missing.map(n => n.ask.replace(/^an?\s+/i, '').toLowerCase()).join(', ')}. ${sent === missing.length ? `I asked for ${missing.length === 1 ? 'it' : 'them'}.` : sent ? 'I asked for some of it; the rest once my other requests are answered.' : "I'll ask once my other requests are answered."}`;
+          if (sent) showToast(`🎨 Kelo-1 asked for what he needs for ${m.title}`);
           renderAllUI();
         }
         return false;

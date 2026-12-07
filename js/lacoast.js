@@ -1188,8 +1188,9 @@ LA_BUILDERS.push(function laCoast(W) {
         });
         W.ticks.push((t) => {
           boats.forEach(b => {
-            const span = 260;
-            const z = ((b.z0 + t * b.speed * b.dir + span) % (span * 2)) - span;
+            const span = 260, period = span * 2;
+            const raw = b.z0 + t * b.speed * b.dir + span;
+            const z = (((raw % period) + period) % period) - span;
             b.g.position.set(b.x, LA_SEA_Y + Math.sin(t * 1.6 + b.phase) * 0.14, z);
             b.g.rotation.y = b.dir > 0 ? 0 : Math.PI;
             b.g.rotation.z = Math.sin(t * 1.3 + b.phase) * 0.05;

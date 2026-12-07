@@ -269,6 +269,7 @@ function laPalms(W, spots) {
       const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide });
       const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length), crowns = new THREE.InstancedMesh(laPalmCrownGeometry(), leafMat, spots.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
+      const crownTransforms = [];
       spots.forEach((sp, i) => {
         const h = laM(15 + ((i * 37) % 8)) * (sp.tall || 1), y = laGroundLocal(sp.x, sp.z) + LA_CURB, lean = i * 1.7;
         q.setFromAxisAngle(up, lean);
@@ -276,14 +277,28 @@ function laPalms(W, spots) {
         trunks.setColorAt(i, tint.setHSL(0.08 + ((i * 13) % 5) * 0.006, 0.16, 0.85 + ((i * 19) % 7) * 0.025));
         // (the crown sits on the trunk's bent top)
         const bend = laM(0.9), tx = Math.cos(lean) * bend, tz = -Math.sin(lean) * bend;
-        q.setFromAxisAngle(up, i * 0.9);
-        m4.compose(v.set(sp.x + tx, y + h, sp.z + tz), q, s.set(1, 1, 1)); crowns.setMatrixAt(i, m4);
+        const cx = sp.x + tx, cy = y + h, cz = sp.z + tz, yaw = i * 0.9;
+        q.setFromAxisAngle(up, yaw);
+        m4.compose(v.set(cx, cy, cz), q, s.set(1, 1, 1)); crowns.setMatrixAt(i, m4);
         crowns.setColorAt(i, tint.setHSL(0.24 + ((i * 11) % 5) * 0.012, 0.12, 0.9 + ((i * 17) % 6) * 0.025));
+        crownTransforms.push({ x: cx, y: cy, z: cz, yaw, phase: i * 0.7 });
       });
       trunks.castShadow = crowns.castShadow = true;
       trunks.receiveShadow = true;
       W.group.add(trunks, crowns);
-      if (W.ticks) W.ticks.push(t => { crowns.rotation.z = Math.sin(t * 0.85) * 0.008; });
+      if (W.ticks && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
+        const qSway = new THREE.Quaternion(), euler = new THREE.Euler();
+        W.ticks.push(t => {
+          for (let i = 0; i < crownTransforms.length; i++) {
+            const c = crownTransforms[i];
+            euler.set(Math.sin(t * 0.7 + c.phase) * 0.022, c.yaw, Math.cos(t * 0.85 + c.phase) * 0.026);
+            qSway.setFromEuler(euler);
+            m4.compose(v.set(c.x, c.y, c.z), qSway, s.set(1, 1, 1));
+            crowns.setMatrixAt(i, m4);
+          }
+          crowns.instanceMatrix.needsUpdate = true;
+        });
+      }
     }
 
 // Street lights: a slim pole with an arm and a lamp that glows after dark (W.nightMats)

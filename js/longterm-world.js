@@ -87,15 +87,9 @@
       new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.28 })
     );
     obsDome.position.y = 4.8;
-    const obsSlit = new THREE.Mesh(
-      new THREE.BoxGeometry(1.2, 0.1, 4.3),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
-    );
-    obsSlit.position.set(0, 4.8 + 3.0, 1.9);
-    obsSlit.rotation.x = -0.8;
     const obsDoor = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3.4, 0.12), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 }));
     obsDoor.position.set(0, 1.7, 4.15);
-    observatory.add(obsBase, obsDome, obsSlit, obsDoor);
+    observatory.add(obsBase, obsDome, obsDoor);
     observatory.position.set(-28, getIslandGroundHeight(-28, -32), -32);
     observatory.userData.obstacle = { x: -28, z: -32, r: 4.6 };
     observatory.visible = false;

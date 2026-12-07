@@ -42,6 +42,21 @@ Checklist:
 6. Check the release page lists all four files. Without `latest.yml` the installed apps can't see the release.
 7. Installed apps (1.1.0 and later) check 20 seconds after start and every 4 hours. They download in the background, then show **Restart to update**. The portable app can't replace itself: it shows the download page instead.
 
+## The update popup (game code, reaches 1.1.1 and later)
+
+When an update is ready, the game shows a popup (`js/desktopupdate.js`, `#desktopUpdateModal` in `index.html`):
+- **App update downloaded:** "Kelo-1 World X is downloaded." **Restart now** saves, installs and reopens; **Later** keeps playing.
+- **Game update downloaded:** "A new version of the game is downloaded." **Restart now** saves and reopens on the new game; **Later** keeps playing.
+- **Portable app, new version out:** "This portable copy can't update itself." **Open download page** opens the release page; **Later** keeps playing.
+
+Rules:
+- Once per update: the ones already shown are kept in `localStorage` (`kelo1_update_popup_seen`, newest 20).
+- Never while Kelo is away on the LA trip (`laIsAway`), and not while someone is typing in a text box (chat, a name, a search). It waits and looks again every second.
+- It doesn't wait for saves: a save runs in one go, and **Restart now** has the app save the game first (`flushPage` in `desktop/main.js`) on both restart paths.
+- Focus starts on **Later**, so an Enter meant for something else never restarts the game.
+- After **Later**, **Restart to update** (or **Download page**) stays in Settings.
+- Only in the Windows app (it needs `window.keloDesktop.updates`); never on the website or the phone apps.
+
 ## 1.0.0 installs: no reminder (Jeremiah, 2026-12-07)
 
 Apps before 1.1.0 have no updater. Their only link to the website is `brain/growth.json`, which they read at start and show as diary entries.
@@ -98,7 +113,7 @@ Tested in Electron 44 (on Linux, with a local server standing in for the website
 
 Not yet tested:
 - An app update from a real GitHub Release on a player's machine (the validation uses a local feed).
-- The portable app's "new version" notice.
+- The portable app's "new version" popup in a real portable build. The popup itself is tested in the browser with the app's bridge stubbed.
 
 Not built:
 - Code signing. Windows SmartScreen warns on unsigned installers; signing needs a certificate and a secret in the build.

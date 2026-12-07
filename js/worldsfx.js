@@ -10,6 +10,10 @@
   let wsfxLastBlastFx = null;
   let wsfxLastRowPhase = -1;
   let wsfxBooted = false;
+  // The World volume slider's level (polish.js), saved as 'kelo_world_vol'. Every gain change on the
+  // master (the ducking while he speaks, below) is relative to it, so the slider's level sticks.
+  let wsfxUserVol = 1.0;
+  try { const rawV = localStorage.getItem('kelo_world_vol'); if (rawV !== null) wsfxUserVol = Math.max(0, Math.min(1, parseFloat(rawV) || 0)); } catch {}
 
   function wsfxCreateNoiseBuffer(ctx) {
     const len = Math.max(1, Math.floor(ctx.sampleRate * 2));
@@ -36,10 +40,8 @@
     if (!ctx || ctx.state !== 'running') return null;
     if (wsfxNodes && wsfxNodes.ctx === ctx) return wsfxNodes;
 
-    let savedVol = 1.0;
-    try { const rawV = localStorage.getItem('kelo_world_vol'); if (rawV !== null) savedVol = Math.max(0, Math.min(1, parseFloat(rawV) || 0)); } catch {}
     const master = ctx.createGain();
-    master.gain.value = savedVol;
+    master.gain.value = wsfxUserVol;
     master.connect(ctx.destination);
 
     const noiseBuf = wsfxCreateNoiseBuffer(ctx);
@@ -291,7 +293,7 @@
 
     // Duck gently while js/voice.js TTS is speaking
     const speaking = typeof keloVoice !== 'undefined' && Boolean(keloVoice.speaking);
-    nodes.master.gain.setTargetAtTime(speaking ? 0.35 : 1.0, t, 0.08);
+    nodes.master.gain.setTargetAtTime(wsfxUserVol * (speaking ? 0.35 : 1.0), t, 0.08);
 
     // 1. AS/RS storehouse conveyor/lift hum while kiosk/conveyor is active
     const asrsActive = typeof storehouseLedMeshes !== 'undefined' &&
@@ -480,9 +482,11 @@
 
   window.keloSetWorldVolume = function keloSetWorldVolume(v) {
     const vol = Math.max(0, Math.min(1, Number(v) || 0));
+    wsfxUserVol = vol;
     try { localStorage.setItem('kelo_world_vol', String(vol)); } catch {}
     if (wsfxNodes && wsfxNodes.master && wsfxNodes.ctx) {
-      wsfxNodes.master.gain.setTargetAtTime(vol, wsfxNodes.ctx.currentTime, 0.04);
+      const speaking = typeof keloVoice !== 'undefined' && Boolean(keloVoice.speaking);
+      wsfxNodes.master.gain.setTargetAtTime(vol * (speaking ? 0.35 : 1.0), wsfxNodes.ctx.currentTime, 0.04);
     }
   };
 

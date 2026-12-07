@@ -155,7 +155,7 @@ function skinCardHtml(s) {
       let action;
       if (on) action = `<span class="ui-chip skin-equipped"><i class="ph-bold ph-check" data-hud-emoji="✓" aria-hidden="true"></i>Equipped</span>`;
       else if (owned) action = `<button type="button" class="ui-btn ui-btn-sm" data-skin-equip="${escapeHtml(s.id)}" aria-label="Equip ${name}">Equip</button>`;
-      else action = `<button type="button" class="ui-btn ui-btn-sm" data-skin-buy="${escapeHtml(s.id)}" aria-label="Buy ${name} for ${escapeHtml(formatSkinPrice(s))}">Buy</button>`;
+      else action = `<button type="button" class="ui-btn ui-btn-sm" data-skin-buy="${escapeHtml(s.id)}" aria-label="Unlock ${name} (${escapeHtml(formatSkinPrice(s))})">${escapeHtml(formatSkinPrice(s))} · Unlock</button>`;
       return `<li class="skin-card${owned ? '' : ' skin-locked'}${on ? ' skin-on' : ''}" data-skin="${escapeHtml(s.id)}">
         <button type="button" class="skin-face" data-skin-preview="${escapeHtml(s.id)}" aria-label="Preview ${name}${owned ? '' : ', locked'}">
           <span class="skin-pic">${img}${owned ? '' : '<i class="ph-bold ph-lock-simple skin-lock" data-hud-emoji="🔒" aria-hidden="true"></i>'}</span>
@@ -188,7 +188,7 @@ function renderKeloSkinsPanel() {
       if (meta) meta.textContent = `${state.skins.owned.length}/${KELO_SKINS.length}`;
       const note = document.getElementById('skinsNote');
       if (note) note.textContent = KELO_DEV_UNLOCK
-        ? 'Dev mode: Buy unlocks any paid look for free. No payment is taken.'
+        ? 'Dev mode: Unlock any paid look for free right now. No payment is taken.'
         : 'Payments coming soon. Looks he already has stay his.';
       if (skinUI.preview) skinPreviewActions();
       const pane = document.getElementById('tab-world');
@@ -251,7 +251,7 @@ function skinPreviewActions() {
       let html = '';
       if (on) html = '<span class="ui-chip"><i class="ph-bold ph-check" data-hud-emoji="✓" aria-hidden="true"></i>Equipped</span>';
       else if (owned) html = `<button type="button" class="ui-btn ui-btn-primary" data-skin-equip="${escapeHtml(s.id)}"><i class="ph-bold ph-t-shirt" data-hud-emoji="👕" aria-hidden="true"></i>Equip</button>`;
-      else html = `<button type="button" class="ui-btn ui-btn-primary" data-skin-buy="${escapeHtml(s.id)}"><i class="ph-bold ph-lock-simple-open" data-hud-emoji="🔓" aria-hidden="true"></i>Buy for ${escapeHtml(formatSkinPrice(s))}</button>`;
+      else html = `<button type="button" class="ui-btn ui-btn-primary" data-skin-buy="${escapeHtml(s.id)}"><i class="ph-bold ph-lock-simple-open" data-hud-emoji="🔓" aria-hidden="true"></i>${escapeHtml(formatSkinPrice(s))} · Unlock</button>`;
       box.innerHTML = html;
     }
 

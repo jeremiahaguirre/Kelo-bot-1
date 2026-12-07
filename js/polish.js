@@ -1,6 +1,6 @@
 // Kelo-bot-1 — js/polish.js
-// Photo / Scenic mode, floating reward popups, milestone & memory scrapbook, daily bond/streak,
-// variable porch surprises, Kelo's Life Feed with Likes, and Streak Freezes.
+// Photo / Scenic mode, floating reward popups, unbounded milestones & memory scrapbook,
+// daily bond/streak, variable porch surprises, dynamic Life Feed, and Streak Freezes.
 
 (function initKeloPolish() {
   const MILESTONE_KEY = 'kelo_milestones_v1';
@@ -39,6 +39,60 @@
 
   function bondLevelForXp(xp) {
     return 1 + Math.floor(Math.max(0, Number(xp) || 0) / 50);
+  }
+
+  function bondTitleForLevel(lvl) {
+    if (lvl >= 50) return 'Legend of Kelowna';
+    if (lvl >= 25) return 'Lifelong Partner';
+    if (lvl >= 12) return 'Kindred Spirit';
+    if (lvl >= 6) return 'Trusted Friend';
+    if (lvl >= 3) return 'Companion';
+    return 'Acquaintance';
+  }
+
+  function nextScaleTarget(val, baseTiers) {
+    const v = Math.max(0, Number(val) || 0);
+    for (const t of baseTiers) {
+      if (v < t) return t;
+    }
+    let tier = baseTiers[baseTiers.length - 1] * 2;
+    while (tier <= v) tier *= 2;
+    return tier;
+  }
+
+  function buildDynamicMilestones(s, bond, unlocked) {
+    const out = [];
+    const wallet = Number((s && s.wallet) || 0);
+    const crafts = Math.max(Number((s && s.workshopDone) || 0), Array.isArray(s && s.madeThings) ? s.madeThings.length : 0);
+    const harvests = Number((s && s.cropsHarvested) || 0);
+    const skillCount = s && s.skills ? Object.keys(s.skills).length : 0;
+    const streak = Number((bond && bond.streak) || 1);
+
+    const defs = [
+      { prefix: 'dyn_wallet_', val: wallet, tiers: [1000, 2500, 5000, 10000, 25000, 50000], title: (t) => `Fortune $${t.toLocaleString()}`, desc: (t) => `Saved $${t.toLocaleString()} in Kelo-1’s wallet`, icon: '💰' },
+      { prefix: 'dyn_craft_', val: crafts, tiers: [5, 15, 30, 50, 100, 250], title: (t) => `Master Builder (${t})`, desc: (t) => `Crafted ${t} workshop creations`, icon: '⚙️' },
+      { prefix: 'dyn_harvest_', val: harvests, tiers: [10, 25, 50, 100, 250, 500], title: (t) => `Green Thumb (${t})`, desc: (t) => `Harvested ${t} crops`, icon: '🌻' },
+      { prefix: 'dyn_skills_', val: skillCount, tiers: [3, 6, 10, 15, 25, 40], title: (t) => `Polymath (${t} Skills)`, desc: (t) => `Practiced ${t} distinct skills`, icon: '🎓' },
+      { prefix: 'dyn_streak_', val: streak, tiers: [7, 30, 100, 365], title: (t) => `${t}-Day Companion`, desc: (t) => `Visited Kelo-1 for ${t} days`, icon: '🔥' }
+    ];
+
+    for (const d of defs) {
+      // Check any crossed base tiers or doubling tiers not yet unlocked
+      let tier = d.tiers[0];
+      let idx = 0;
+      while (tier <= d.val || !unlocked || !unlocked.has(`${d.prefix}${tier}`)) {
+        const id = `${d.prefix}${tier}`;
+        const reached = d.val >= tier;
+        if (!unlocked || !unlocked.has(id)) {
+          out.push({ id, title: d.title(tier), desc: d.desc(tier), icon: d.icon, check: () => reached });
+          if (!reached) break;
+        }
+        idx += 1;
+        tier = idx < d.tiers.length ? d.tiers[idx] : tier * 2;
+        if (idx > 24) break;
+      }
+    }
+    return out;
   }
 
   function loadUnlocked(storage) {
@@ -126,14 +180,14 @@
   function addMemory(bond, id, title, caption, icon, nowMs = Date.now()) {
     if (bond.memories.some(m => m.id === id)) return false;
     bond.memories.unshift({ id, title, caption, icon, date: dayKey(nowMs) });
-    if (bond.memories.length > 24) bond.memories.length = 24;
+    if (bond.memories.length > 500) bond.memories.length = 500;
     return true;
   }
 
   function addFeedPost(bond, id, text, icon, nowMs = Date.now()) {
     if (bond.feed.some(f => f.id === id)) return false;
     bond.feed.unshift({ id, text, icon, date: dayKey(nowMs), liked: false });
-    if (bond.feed.length > 12) bond.feed.length = 12;
+    if (bond.feed.length > 24) bond.feed.length = 24;
     return true;
   }
 
@@ -177,9 +231,10 @@
     return { wishes, completed };
   }
 
-  function evaluateMilestones(s, la, unlocked) {
+  function evaluateMilestones(s, la, unlocked, bond) {
     const newly = [];
-    for (const m of KELO_MILESTONES) {
+    const all = [...KELO_MILESTONES, ...buildDynamicMilestones(s, bond, unlocked)];
+    for (const m of all) {
       if (!unlocked.has(m.id) && m.check(s, la)) {
         unlocked.add(m.id);
         newly.push(m);
@@ -197,7 +252,8 @@
 
   if (typeof globalThis !== 'undefined') {
     globalThis.keloPolishApi = {
-      KELO_MILESTONES, SURPRISE_POOL, dayKey, bondLevelForXp,
+      KELO_MILESTONES, SURPRISE_POOL, dayKey, bondLevelForXp, bondTitleForLevel,
+      nextScaleTarget, buildDynamicMilestones,
       evaluateMilestones, loadUnlocked, saveUnlocked,
       loadBond, saveBond, applyDailyVisit, addMemory, addFeedPost, likeFeedPost, claimDailySurprise, evaluateDailyWishes
     };
@@ -265,11 +321,26 @@
     badge.textContent = unread > 0 ? String(unread) : '';
   }
 
+  function syncDynamicFeed(s, la) {
+    if (!s) return;
+    const dk = dayKey();
+    if (s.skills) {
+      const topSkill = Object.values(s.skills).sort((a, b) => (b.xp || 0) - (a.xp || 0))[0];
+      if (topSkill && topSkill.level >= 1) {
+        addFeedPost(bond, `feed_skill_${topSkill.label}_${topSkill.level}`, `Reached level ${topSkill.level} in ${topSkill.label}—still learning new tricks!`, '🎓');
+      }
+    }
+    if (la && la.inLA) {
+      addFeedPost(bond, `feed_la_visit_${dk}`, 'Cruising through LA today—always something new around the corner.', '🌴');
+    }
+  }
+
   function renderBondAndMilestones() {
     updateUnreadBadge();
     const summary = document.getElementById('bondSummary');
     if (summary) {
       const lvl = bondLevelForXp(bond.bondXp);
+      const title = bondTitleForLevel(lvl);
       const xpInLvl = (bond.bondXp || 0) % 50;
       const nextXp = 50 - xpInLvl;
       const pct = Math.round((xpInLvl / 50) * 100);
@@ -280,7 +351,7 @@
       const giftBtn = bond.surpriseReady
         ? `<button type="button" id="btnClaimSurprise" class="w-full mt-2 py-1.5 px-3 rounded-lg bg-amber-500/90 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow transition">🎁 Claim Daily Porch Surprise</button>`
         : '';
-      summary.innerHTML = `<div class="flex items-center justify-between text-xs font-semibold text-slate-100 mb-1"><span>💖 Bond Lv.${lvl} · ${nextXp} XP to next</span><span>🔥 ${bond.streak || 1}d${bond.freezes ? ` · ❄️${bond.freezes}` : ''}</span></div>
+      summary.innerHTML = `<div class="flex items-center justify-between text-xs font-semibold text-slate-100 mb-1"><span>💖 Lv.${lvl} ${title} · ${nextXp} XP to next</span><span>🔥 ${bond.streak || 1}d${bond.freezes ? ` · ❄️${bond.freezes}` : ''}</span></div>
         <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden mb-1.5"><div class="h-full bg-gradient-to-r from-pink-400 to-amber-300 transition-all" style="width:${pct}%"></div></div>
         <div class="text-[11px] text-sky-300/90 mb-1.5">${nextKeepsakeHint()}</div>
         <div class="space-y-1">${wishesHtml}</div>${giftBtn}`;
@@ -302,7 +373,7 @@
 
     const feedEl = document.getElementById('feedList');
     if (feedEl) {
-      feedEl.innerHTML = bond.feed.slice(0, 5).map(f =>
+      feedEl.innerHTML = bond.feed.slice(0, 6).map(f =>
         `<div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-800 text-slate-200">
           <span class="text-base leading-none">${f.icon || '✨'}</span>
           <div class="min-w-0 flex-1 text-xs leading-snug">${f.text}</div>
@@ -325,7 +396,9 @@
 
     const list = document.getElementById('milestonesList');
     if (list) {
-      list.innerHTML = KELO_MILESTONES.map(m => {
+      const st = typeof state !== 'undefined' ? state : null;
+      const all = [...KELO_MILESTONES, ...buildDynamicMilestones(st, bond, unlocked)];
+      list.innerHTML = all.map(m => {
         const done = unlocked.has(m.id);
         return `<div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border ${done ? 'bg-emerald-950/40 border-emerald-700/50 text-emerald-100' : 'bg-slate-900/60 border-slate-800 text-slate-400'}">
           <span class="text-base leading-none">${m.icon}</span>
@@ -340,7 +413,7 @@
 
     const memEl = document.getElementById('memoriesList');
     if (memEl) {
-      memEl.innerHTML = bond.memories.slice(0, 6).map(m =>
+      memEl.innerHTML = bond.memories.slice(0, 8).map(m =>
         `<div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-800 text-slate-200">
           <span class="text-base leading-none">${m.icon || '📸'}</span>
           <div class="min-w-0 flex-1"><div class="text-xs font-semibold truncate">${m.title}</div><div class="text-[11px] text-slate-400 truncate">${m.caption}</div></div>
@@ -462,7 +535,8 @@
         }
 
         const la = typeof laTrip !== 'undefined' ? laTrip : null;
-        const newly = evaluateMilestones(state, la, unlocked);
+        syncDynamicFeed(state, la);
+        const newly = evaluateMilestones(state, la, unlocked, bond);
         if (newly.length) {
           saveUnlocked(unlocked, window.localStorage);
           newly.forEach(m => {

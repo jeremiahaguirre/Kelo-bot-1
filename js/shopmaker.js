@@ -1483,15 +1483,18 @@ function parseExplicitShopAsk(message) {
       const msg = String(message || '');
       const hit = MAKER_EXPLICIT_SHOPS.find(([, re]) => re.test(msg));
       if (!hit) return null;
-      const [shop, , fallbackWhat] = hit;
+      const [shop] = hit;
       const mk = parseMakerAsk(msg);
       if (mk) return { what: mk.what, shop };
       // Only a real request: naming a shop ("how is the batch plant doing?", "I love your concrete plant")
-      // is not an order. "batch" is a verb only when it isn't the plant's name.
-      const m = msg.match(/\b(?:make|build|craft|carve|print|turn|blow|fabricate|weld|cast|pour|batch(?!\s+plant))\s+(?:(?:me|us)\s+)?(?:an?|some|a pair of|the)?\s*([a-z][a-z -]{2,40}?)(?:\s+(?:please|for me|on|with|in|at|out of)\b|[.!?]|$)/i);
+      // or asking about what he did ("what did you weld at the welding table?") is not an order
+      if (/^\s*(?:did|what|how|when|where|why|who|have|has|had|was|were|is|are|do|does)\b/i.test(msg)) return null;
+      // "batch" is a verb only when it isn't the plant's name; an article needs a space after it ("an" is not "anything")
+      const m = msg.match(/\b(?:make|build|craft|carve|print|turn|blow|fabricate|weld|cast|pour|batch(?!\s+plant))\s+(?:(?:me|us)\s+)?(?:(?:an?|some|a pair of|the)\s+)?([a-z][a-z -]{2,40}?)(?:\s+(?:please|for me|on|with|in|at|out of)\b|[.!?]|$)/i);
       if (!m) return null;
-      let what = m ? m[1].trim().replace(/\s+(please|for me|now|today)$/i, '') : '';
-      if (!what || MAKER_EXPLICIT_SHOPS.some(([, re]) => re.test(what)) || /^(it|that|this|something|anything)$/i.test(what)) what = fallbackWhat;
+      const what = m[1].trim().replace(/\s+(please|for me|now|today)$/i, '');
+      // Nothing named, or only the shop itself: he does not make up an item nobody asked for
+      if (!what || MAKER_EXPLICIT_SHOPS.some(([, re]) => re.test(what)) || /^(it|that|this|something|anything|stuff|things?)$/i.test(what)) return null;
       return { what, shop };
     }
 

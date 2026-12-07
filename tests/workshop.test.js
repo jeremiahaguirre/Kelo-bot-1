@@ -395,7 +395,8 @@ describe('shopmaker: naming a shop in Talk is not an order', () => {
 
   it('questions and compliments that mention the weld studio or batch plant start nothing', () => {
     const ctx = setup();
-    ['How is the batch plant doing?', 'Is the welding table clean?', 'I love your concrete plant'].forEach(msg => {
+    ['How is the batch plant doing?', 'Is the welding table clean?', 'I love your concrete plant',
+      'What did you weld at the welding table today?', 'Did you build anything at the batch plant?', 'Build something at the weld shop'].forEach(msg => {
       assert.equal(runInCtx(ctx, `parseExplicitShopAsk(${JSON.stringify(msg)})`), null, msg);
     });
   });

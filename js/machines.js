@@ -670,7 +670,11 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
       const isGrinder = /grinder|cutoff|chop|sander/.test(mKey);
       const hasCustomAnimModel = /fdm|sla|dlp|msla|sls|dmls|mjf|polyjet|binder|ded|ebm|lom|haas|avid|altmill|shopsaber|laguna|taurus|woodlathe|tablesaw|laser|pcbmill|pcbline|paste|pnp|reflow|aoi|wave|encbench|glass|gloryhole|annealer|marver|plasma|edm/.test(mKey)
         || Boolean(host && host.userData && (host.userData.head || host.userData.gantry || host.userData.platform || host.userData.doors || host.userData.work || host.userData.inner));
-      if (host && typeof THREE !== 'undefined' && !hasCustomAnimModel) {
+      // The stand-in workpiece and tool only on a machine that says where its work surface is
+      // (userData.worktopY, model units): elsewhere (the garage's lifts, compressor, press...) they floated
+      // in mid-air over the machine
+      const worktopY = host && host.userData ? host.userData.worktopY : undefined;
+      if (host && typeof THREE !== 'undefined' && !hasCustomAnimModel && Number.isFinite(worktopY)) {
         const geo = isLathe
           ? new THREE.CylinderGeometry(0.085, 0.085, 0.48, 12).rotateZ(Math.PI / 2)
           : isWood
@@ -682,7 +686,7 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
           metalness: isWood ? 0.05 : 0.45
         });
         liveWp = new THREE.Mesh(geo, wpMat);
-        liveWp.position.set(0, 0.98, 0);
+        liveWp.position.set(0, worktopY + (isLathe ? 0.12 : 0.05), 0);
         host.add(liveWp);
 
         // Moving spindle quill / lathe carriage toolhead
@@ -690,7 +694,7 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
           isLathe ? new THREE.BoxGeometry(0.08, 0.12, 0.14) : new THREE.CylinderGeometry(0.03, 0.015, 0.28, 8),
           new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.25 })
         );
-        toolHead.position.set(0, isLathe ? 0.98 : 1.32, isLathe ? 0.14 : 0);
+        toolHead.position.set(0, isLathe ? worktopY + 0.12 : worktopY + 0.4, isLathe ? 0.14 : 0);
         host.add(toolHead);
 
         const cCount = 12;
@@ -703,7 +707,7 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
           transparent: true, opacity: 0.85, depthWrite: false
         });
         chipPts = new THREE.Points(chipGeo, chipMat);
-        chipPts.position.set(0, 1.0, 0);
+        chipPts.position.set(0, worktopY + 0.05, 0);
         host.add(chipPts);
 
         if (typeof setKeloReach === 'function') {
@@ -735,7 +739,7 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
         if (toolHead) {
           if (isLathe) toolHead.position.x = -0.2 + p * 0.4;
           else {
-            toolHead.position.y = 1.32 - Math.sin(p * Math.PI) * 0.24;
+            toolHead.position.y = worktopY + 0.4 - Math.sin(p * Math.PI) * 0.24;
             toolHead.rotation.y = tt * 18;
           }
         }

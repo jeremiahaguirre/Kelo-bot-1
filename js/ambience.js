@@ -140,7 +140,7 @@ void main() {
 
 // --- 4. Flags ------------------------------------------------------------------------------------
 // Original pennants in the town's colours on short masts on the roofs (no obstacles needed up there)
-let ambFlags = null;
+let ambFlags = null, ambFlagTries = 0;
 function ambFlagTexture() {
       const cv = document.createElement('canvas');
       cv.width = 128; cv.height = 64;
@@ -199,6 +199,9 @@ function ambBuildFlags() {
       ambFlags.userData.fx = 'flags';
       if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) ambFlags.traverse(o => chunkDynamic.add(o));
       scene.add(ambFlags);
+      // Built before the town's buildings stood (the roof ray found nothing): no mast went up, and nothing built them
+      // again. Try again in a few seconds, for up to a minute, until a roof is there.
+      if (!ambFlags.children.length && ambFlagTries < 20) { ambFlagTries++; setTimeout(() => { if (ambFlags && !ambFlags.children.length && graphics().flags) ambBuildFlags(); }, 3000); }
     }
 // The flags turn to stream downwind
 function ambUpdateFlags() {

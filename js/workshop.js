@@ -99,7 +99,10 @@ async function runWeldJob(creation, destLabel) {
       if (occupied()) return false;
       // Welding takes the know-how, the right gas, wire and safety gear (js/welding.js): until he has them,
       // he researches and asks, and the build waits
-      if (typeof weldingReady === 'function' && !weldingReady(creation)) return 'waiting';
+      if (!creation.welded && typeof weldingReady === 'function' && !weldingReady(creation)) return 'waiting';
+      // One job at the welding rig at a time (the Welding Studio's shop jobs use it too)
+      const rigWho = 'build:' + (creation.title || '');
+      if (!creation.welded && typeof weldRigTake === 'function' && !weldRigTake(rigWho)) return 'waiting';
       state.isBuilding = true;
       const title = creation.title || 'something new';
       let dest = { x: clampNumber(creation.x, WORLD_MIN_X, WORLD_MAX_X, 0), z: clampNumber(creation.z, WORLD_VALLEY_MIN_Z, WORLD_MAX_Z, 0) };
@@ -165,21 +168,14 @@ async function runWeldJob(creation, destLabel) {
               benchWorkpiece.userData.weldBead.mat.emissiveIntensity = 0.25;
             }
           };
+          let welded = false;
           try {
-            if (typeof weldTheJob === 'function') {
-              await weldTheJob(creation, assemblePartByPart);
-            } else {
-              state.currentLocKey = 'weld';
-              const parts = Array.isArray(creation.parts) ? creation.parts.length : 4;
-              const weldMs = Math.min(9000, 3500 + parts * 300);
-              const started = Date.now();
-              while (Date.now() - started < weldMs) { assemblePartByPart((Date.now() - started) / weldMs); await sleep(100); }
-              if (typeof useWeldingSupplies === 'function') useWeldingSupplies();
-            }
+            welded = (await weldTheJob(creation, assemblePartByPart)) === true;
           } finally {
             if (typeof clearKeloReach === 'function') clearKeloReach(weldReachFn);
           }
           clearBenchWorkpiece();
+          return welded;
         };
 
         // 1 & 2. Walk to the welding table (inside Workshop if built) and weld piece by piece
@@ -189,13 +185,34 @@ async function runWeldJob(creation, destLabel) {
         state.speechBubble = `Heading to the welding table to make "${title}".`;
         state.changedLatelySummary = `Going to the welding table to build "${title}"`;
         renderAllUI();
-        if (typeof goIntoWorkshop === 'function' && typeof wsGroup !== 'undefined' && wsGroup && typeof WORKSHOP_STATIONS !== 'undefined' && WORKSHOP_STATIONS.weld) {
-          await goIntoWorkshop({ stops: [{ floor: 1, stand: workshopStationStandLocal('weld'), act: doWeldAtBench }] });
-        } else {
-          state.targetPos = { x: bench.x, z: bench.z };
-          await waitForArrival(45000);
-          await doWeldAtBench();
+        // (a piece welded before a reload or a failed carry is not welded again: creation.welded is saved
+        // with the pending build)
+        if (!creation.welded) {
+          // Gear still on a Storehouse shelf goes to the table first, before the visit (js/welding.js)
+          const geared = await weldBringGearAhead(creation);
+          const welded = geared && await weldGoToTable(doWeldAtBench);
+          if (!welded) {
+            clearBenchWorkpiece();
+            creation.weldTries = (creation.weldTries || 0) + 1;
+            const giveUp = creation.weldTries >= 3;
+            state.moodTitle = (giveUp ? `Gave up welding ${title}` : `Couldn't weld ${title} yet`).slice(0, 80);
+            state.speechBubble = giveUp
+              ? `Three tries and "${title}" still isn't welded. I'm letting that one go.`
+              : `I couldn't finish welding "${title}" this time. I'll try again later.`;
+            if (giveUp) {
+              state.pendingBuilds = (state.pendingBuilds || []).filter(j => j.creation !== creation);
+              state.diaryEntries.unshift({ time: 'At the welding table', location: bench.building, mood: `🔥 Gave up on ${title}`.slice(0, 80),
+                vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+                text: `Dear Diary, I tried three times to weld "${title}" and it never came together, so I let it go.` });
+            }
+            savePersistentBrainState();
+            renderAllUI();
+            return giveUp ? true : 'waiting';
+          }
+          creation.welded = true;
+          savePersistentBrainState();
         }
+        if (typeof weldRigFree === 'function') weldRigFree(rigWho);
 
         // 3. Carry it to the spot he chose
         if (typeof setCarriedObject === 'function') {
@@ -211,7 +228,17 @@ async function runWeldJob(creation, destLabel) {
         state.moodTitle = `Carrying ${title}`.slice(0, 80);
         state.speechBubble = `Done! Now carrying "${title}" to ${destLabel}.`;
         renderAllUI();
-        await waitForArrival(60000);
+        // He has to get there with it: only then is it set down (a walk that times out is tried again)
+        const nearDest = () => Math.hypot(state.botPos.x - dest.x, state.botPos.z - dest.z)
+          <= Math.max(0.8, (typeof arrivalRadius === 'function' ? arrivalRadius(dest) : 0) + 0.4);
+        for (let i = 0; i < 3 && !nearDest(); i++) { state.targetPos = dest; await waitForArrival(60000); }
+        if (!nearDest()) {
+          if (typeof setCarriedObject === 'function') setCarriedObject(null);
+          state.speechBubble = `I couldn't get "${title}" to ${destLabel} just now. It's welded; I'll carry it over later.`;
+          savePersistentBrainState();
+          renderAllUI();
+          return 'waiting';
+        }
 
         // Into the Museum and onto its plinth (down to a lower gallery if the floors above are full)
         if (creation.inMuseum && typeof carryIntoMuseum === 'function') await carryIntoMuseum('sculpture', creation, `"${title}"`);
@@ -244,6 +271,7 @@ async function runWeldJob(creation, destLabel) {
         savePersistentBrainState();
         return true; // a failed job is dropped, not retried
       } finally {
+        if (typeof weldRigFree === 'function') weldRigFree(rigWho);
         state.isBuilding = false;
       }
     }

@@ -737,37 +737,50 @@ async function makerRunOrder(id) {
 async function makerWeldRun(job, label = 'Welding Something Real') {
       if (typeof weldTheJob !== 'function') return false;
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || (typeof workshopJobRunning !== 'undefined' && workshopJobRunning)) return false;
+      job = makerJobNamed('weldstudio', job);
       const creation = { title: plainItem(job.product || job.make || 'a steel piece'), material: job.metal || 'steel', x: 0, z: 0 };
       if (typeof weldingReady === 'function' && !weldingReady(creation, label)) return 'not-ready';
+      // One job at the welding rig at a time (his sculpture builds use it too: js/workshop.js)
+      const rigWho = 'shop:' + job.product;
+      if (typeof weldRigTake === 'function' && !weldRigTake(rigWho)) return false;
       const bench = TOWN_LOCATIONS.weld;
       state.isBuilding = true;
       let piece = null;
       try {
         state.currentLocKey = 'custom';
         state.customPlaceName = bench.building;
-        state.targetPos = { x: bench.x, z: bench.z };
         state.moodEmoji = '👨‍🏭';
         state.moodTitle = `Welding ${wsWhat(job.product).replace(/\bwelded /, '')}`.slice(0, 80);
         state.speechBubble = `Off to my Welding Studio: ${wsWhat(job.product)}, cut, fitted and welded from steel stock.`;
         renderAllUI();
-        await waitForArrival(45000);
-        // The piece grows on the table as it is tacked and welded
-        piece = lifeSize(buildItemModel3D(job.product, { label: false }), 1);
-        const bx = WELD_TABLE_TOP.x, bz = WELD_TABLE_TOP.z - 0.3;
-        piece.position.set(bx, getAnalyticalGroundHeight(bx, bz) + 0.93, bz);
-        piece.scale.multiplyScalar(0.05);
-        const full = piece.scale.x / 0.05;
-        scene.add(piece);
-        const grow = k => { if (piece) piece.scale.setScalar(full * (0.05 + 0.95 * Math.min(1, k))); };
-        await weldTheJob(creation, grow);
-        grow(1);
-        // (screenshots: window.__keloShotHold = 'weld' keeps the finished piece on the table until cleared)
-        if (window.__keloShotHold === 'weld') { window.__keloShotHeld = 'weld'; for (let k = 0; k < 600 && window.__keloShotHold === 'weld'; k++) await new Promise(r => setTimeout(r, 500)); window.__keloShotHeld = null; }
+        // Gear still on a Storehouse shelf goes to the table first (js/welding.js weldBringGearAhead)
+        if (!(await weldBringGearAhead(creation))) return false;
+        const atTable = async () => {
+          // The piece grows on the table as it is tacked and welded
+          piece = lifeSize(buildItemModel3D(job.product, { label: false }), 1);
+          const bx = WELD_TABLE_TOP.x, bz = WELD_TABLE_TOP.z - 0.3;
+          const gy = typeof weldStudio !== 'undefined' && weldStudio && Number.isFinite(weldStudio.gy) ? weldStudio.gy : getAnalyticalGroundHeight(bx, bz);
+          piece.position.set(bx, gy + 0.93, bz);
+          piece.scale.multiplyScalar(0.05);
+          const full = piece.scale.x / 0.05;
+          scene.add(piece);
+          const grow = k => { if (piece) piece.scale.setScalar(full * (0.05 + 0.95 * Math.min(1, k))); };
+          const ok = (await weldTheJob(creation, grow)) === true;
+          if (ok) grow(1);
+          // (screenshots: window.__keloShotHold = 'weld' keeps the finished piece on the table until cleared)
+          if (ok && window.__keloShotHold === 'weld') { window.__keloShotHeld = 'weld'; for (let k = 0; k < 600 && window.__keloShotHold === 'weld'; k++) await new Promise(r => setTimeout(r, 500)); window.__keloShotHeld = null; }
+          return ok;
+        };
+        if (!(await weldGoToTable(atTable))) {
+          state.speechBubble = `I couldn't finish welding ${wsWhat(job.product)} this time.`;
+          return false;
+        }
         if (typeof gainSkill === 'function') gainSkill('welding', 'welding', 6);
         addMadeThing(job.product, 'Welding Studio', { emoji: '🔥' });
         return true;
       } finally {
         if (piece && piece.parent) piece.parent.remove(piece);
+        if (typeof weldRigFree === 'function') weldRigFree(rigWho);
         state.isBuilding = false;
         renderAllUI();
       }

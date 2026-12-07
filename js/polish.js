@@ -90,9 +90,10 @@
   }
 
   function applyDailyVisit(bond, nowMs = Date.now()) {
+    const dNow = new Date(nowMs);
     const today = dayKey(nowMs);
-    const yesterday = dayKey(nowMs - 86400000);
-    const twoDaysAgo = dayKey(nowMs - 2 * 86400000);
+    const yesterday = dayKey(new Date(dNow.getFullYear(), dNow.getMonth(), dNow.getDate() - 1).getTime());
+    const twoDaysAgo = dayKey(new Date(dNow.getFullYear(), dNow.getMonth(), dNow.getDate() - 2).getTime());
     const awayMs = bond.lastSeenAt ? Math.max(0, nowMs - bond.lastSeenAt) : 0;
     let newDay = false;
     let freezeUsed = false;

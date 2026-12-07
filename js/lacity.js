@@ -484,18 +484,28 @@ function laBuildMassings(W) {
       g.name = 'la-massings';
       W.done = W.done || {};
       const litWin = laPolNightMat(W, { color: 0x5c7388, emissive: 0xffe4a8, on: 0.85, day: 0, roughness: 0.15, metalness: 0.3 });
-      LA_LOTS.forEach(lot => {
+      LA_LOTS.forEach((lot, lotIdx) => {
         if (W.done[lot.key]) return;
         const L = laLotLocal(lot);
         // the lot's paving
         laBox(g, L.w, 0.1, L.d, lot.key === 'park' ? M.grass : M.concrete, L.cx, 0.05, L.cz, { shadow: false });
         if (!lot.h) return;
         const mat = new THREE.MeshStandardMaterial({ color: lot.c, roughness: 0.78, metalness: lot.h > 30 ? 0.3 : 0.05 });
+        if (typeof finishMaterial === 'function' && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
+          finishMaterial(mat, lot.h > 30 ? 'cladding' : 'plaster', { seed: lotIdx + 1 });
+        }
+        mat.userData.laTile = 4;
         const bw = L.w - 1, bd = L.d - 1;
         laBox(g, bw, lot.h, bd, mat, L.cx, lot.h / 2, L.cz);
-        // architectural base plinth, cornice + rooftop HVAC
+        // architectural base plinth, corner pilasters, mid belt course, cornice + rooftop HVAC
         laBox(g, bw + 0.35, 0.65, bd + 0.35, M.concreteDark, L.cx, 0.325, L.cz, { shadow: false });
         laBox(g, bw + 0.5, 0.32, bd + 0.5, M.concreteDark, L.cx, lot.h + 0.16, L.cz);
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+          laBox(g, 0.42, lot.h, 0.42, M.concreteDark, L.cx + sx * (bw / 2 - 0.1), lot.h / 2, L.cz + sz * (bd / 2 - 0.1), { shadow: false });
+        });
+        if (lot.h >= 7.5 && lot.h <= 30) {
+          laBox(g, bw + 0.22, 0.22, bd + 0.22, M.concreteDark, L.cx, 3.85, L.cz, { shadow: false });
+        }
         laPolRooftopUnits(g, bw, bd, lot.h + 0.32, { cx: L.cx, cz: L.cz, count: Math.max(1, Math.floor(Math.max(bw, bd) / 16)) });
         if (lot.h > 30) {
           // a glass band every floor on the towers + night glow + mullions + ground lobby door
@@ -516,7 +526,7 @@ function laBuildMassings(W) {
           laPolDoor(W, g, L.x0 + 0.42, 0, L.cz, -Math.PI / 2, { w: 3.0, h: 3.2, double: true, slide: true, frameMat: M.steel });
           laBox(g, 2.0, 0.16, 4.4, M.steel, L.x0 - 0.35, 3.45, L.cz, { shadow: false });
         } else {
-          // real recessed storefront windows, upper-story windows, and framed double door facing the street
+          // real recessed storefront windows, upper-story windows on street sides, and framed double door
           const bays = Math.max(3, Math.floor((bd - 4) / 5.5));
           const midBay = Math.floor(bays / 2);
           for (let i = 0; i < bays; i++) {
@@ -525,10 +535,12 @@ function laBuildMassings(W) {
               laPolDoor(W, g, L.x0 + 0.44, 0, bz, -Math.PI / 2, { w: 2.4, h: 2.9, double: true, frameMat: M.steel });
             } else {
               laPolWindow(W, g, L.x0 + 0.46, 2.0, bz, -Math.PI / 2, 3.4, 2.3, { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
+              laPolWindow(W, g, L.x1 - 0.46, 2.0, bz, Math.PI / 2, 3.0, 2.1, { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
             }
             if (lot.h >= 8) {
               for (let fy = 5.4; fy < lot.h - 1.5; fy += 3.4) {
                 laPolWindow(W, g, L.x0 + 0.46, fy, bz, -Math.PI / 2, 2.8, 1.8, { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
+                laPolWindow(W, g, L.x1 - 0.46, fy, bz, Math.PI / 2, 2.8, 1.8, { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
               }
             }
           }

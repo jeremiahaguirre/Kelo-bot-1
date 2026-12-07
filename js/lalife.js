@@ -24,9 +24,23 @@ function laHere() {
       const p = indoorTrip.pos;
       return { x: p.x - LA_ORIGIN.x, z: p.z - LA_ORIGIN.z, y: p.y };
     }
-// LA-local points to a world walk
-function laWalkLocal(pts, speed) {
-      return laWalk(pts.map(p => ({ x: p.x + LA_ORIGIN.x, z: p.z + LA_ORIGIN.z, y: p.y !== undefined ? p.y : LA_CURB })), speed);
+// LA-local points to a world walk. At the kerb of a signalled crossing he waits for the green going his way
+// (js/latraffic.js laWalkSignalOk) before he steps out.
+async function laWalkLocal(pts, speed) {
+      const W = laWorld, world = p => ({ x: p.x + LA_ORIGIN.x, z: p.z + LA_ORIGIN.z, y: p.y !== undefined ? p.y : LA_CURB });
+      let chunk = [], from = laHere();
+      for (const p of pts) {
+        if (typeof laWalkSignalOk === 'function' && !laWalkSignalOk(W, from.x, from.z, p.x, p.z)) {
+          if (chunk.length) { await laWalk(chunk.map(world), speed); chunk = []; }
+          const title = state.moodTitle;
+          state.moodTitle = 'Waiting for the walk signal';
+          for (let i = 0; i < 600 && !laWalkSignalOk(W, from.x, from.z, p.x, p.z); i++) await laWait(100);
+          state.moodTitle = title;
+        }
+        chunk.push(p);
+        from = p;
+      }
+      if (chunk.length) await laWalk(chunk.map(world), speed);
     }
 
 // Walk (or take a free Kuber) to a place's door the shortest way along the sidewalks and crossings

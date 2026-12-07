@@ -35,7 +35,7 @@ describe('LA Kubers: routes and driving', () => {
   const setup = () => {
     const ctx = createGameContext([]);
     runInCtx(ctx, `
-      var LA_ROAD_HALF = 11.6, LA_LANE_INNER = 2.8, LA_ORIGIN = { x: 12000, z: 0 }, LA_BUILDERS = [];
+      var LA_ROAD_HALF = 11.6, LA_WALK_W = 6.4, LA_LANE_INNER = 2.8, LA_ORIGIN = { x: 12000, z: 0 }, LA_BUILDERS = [];
       var indoorTrip = { pos: { x: 0, y: 0, z: 0 } }, laTrip = {}, KELO_LEG_Y = 1.04, KELO_THIGH_R = 0.1;
       function laOnReady() {}
     `);
@@ -185,6 +185,18 @@ describe('LA Kubers: routes and driving', () => {
     assert.equal(r.same, 'car ahead');
     assert.notEqual(r.across, 'car ahead');
   });
+  it('people on foot cross with the green going their way, never on amber or red', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      // across Studio Way (north-south) on the crossing's north side, walking east; and across Beachfront Boulevard
+      // (east-west) on its west side, walking south; and a walk along a sidewalk
+      const ew = [95.7 - 14, 41.2 - 13, 95.7 + 14, 41.2 - 13], ns = [95.7 - 13, 41.2 - 14, 95.7 - 13, 41.2 + 14], along = [60, 41.2 - 15, 75, 41.2 - 15];
+      const ok = (seg, a, b) => { W.signalNs = a; W.signalEw = b; return laWalkSignalOk(W, ...seg); };
+      return { ewGreen: ok(ew, 'red', 'green'), ewAmber: ok(ew, 'red', 'amber'), ewRed: ok(ew, 'green', 'red'),
+        nsGreen: ok(ns, 'green', 'red'), nsRed: ok(ns, 'red', 'green'), along: ok(along, 'red', 'red') };
+    })()`);
+    assert.equal(JSON.stringify(r), JSON.stringify({ ewGreen: true, ewAmber: false, ewRed: false, nsGreen: true, nsRed: false, along: true }));
+  });
   it('background traffic: round and round its loop, stopping at the line on red every time', () => {
     const ctx = setup();
     const r = runInCtx(ctx, `(() => {
@@ -215,5 +227,37 @@ describe('LA Kubers: routes and driving', () => {
     assert.ok(r.stops.every(x => Math.abs(x) < 0.05), JSON.stringify(r.stops));
     assert.ok(r.maxV <= 20.8 + 1e-6);
     assert.ok(r.rights >= 8 && r.lefts === 0, 'four right turns a lap, indicated');
+  });
+});
+
+// The LA train runs at real speeds (js/latrip.js laRunPlan): 1.0 m/s² away and braking, 32.5 m/s on the line
+describe('LA train: speed profile', () => {
+  const ctx = createGameContext([]);
+  runInCtx(ctx, `var LA_BUILDERS = []; function laOnReady() {}`);
+  loadScript(ctx, 'js/latrip.js');
+  const check = (D, profile) => runInCtx(ctx, `(() => {
+    const P = laRunPlan(${D}, '${profile}'), n = 4000, dt = P.T / n;
+    let maxV = 0, maxA = 0, prevV = null, v0 = null, vEnd = 0;
+    for (let i = 1; i <= n; i++) {
+      const v = (P.at(i * dt) - P.at((i - 1) * dt)) / dt;
+      if (v0 === null) v0 = v;
+      if (prevV !== null) maxA = Math.max(maxA, Math.abs(v - prevV) / dt);
+      maxV = Math.max(maxV, v); prevV = v; vEnd = v;
+    }
+    return { T: P.T, end: P.at(P.T), maxV, maxA, v0, vEnd };
+  })()`);
+  it('arrives at line speed or less and brakes at 1 m/s² to a stand at the platform', () => {
+    for (const D of [260, 2000]) {
+      const r = check(D, 'stop');
+      assert.ok(Math.abs(r.end - D) < 1e-6);
+      assert.ok(r.maxV <= 52 + 0.05 && r.maxA <= 1.6 + 0.01 && r.vEnd < 0.1, JSON.stringify(r));
+    }
+  });
+  it('sets off from a stand at 1 m/s² up to line speed', () => {
+    for (const D of [300, 2000]) {
+      const r = check(D, 'go');
+      assert.ok(Math.abs(r.end - D) < 1e-6);
+      assert.ok(r.v0 < 0.1 && r.maxV <= 52 + 0.05 && r.maxA <= 1.6 + 0.01, JSON.stringify(r));
+    }
   });
 });

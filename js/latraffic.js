@@ -34,6 +34,26 @@ function laSignalAt(W, ns) {
       return st || 'green';
     }
 
+// May someone on foot set off from a to b (LA-local)? A walk across a street at a signalled crossing waits for
+// the green of the traffic going the same way (walking north-south goes with the north-south green); anything
+// else may go. (Nobody starts across on amber.)
+function laWalkSignalOk(W, ax, az, bx, bz) {
+      const cs = W && W.streets && W.streets.crossings;
+      if (!cs || W.signalNs === undefined) return true;
+      const dx = bx - ax, dz = bz - az;
+      if (Math.hypot(dx, dz) < LA_ROAD_HALF) return true;
+      const mx = (ax + bx) / 2, mz = (az + bz) / 2, reach = LA_ROAD_HALF + LA_WALK_W;
+      for (let i = 0; i < cs.length; i++) {
+        const c = cs[i];
+        if (Math.abs(mx - c.x) > reach || Math.abs(mz - c.z) > reach) continue;
+        // it crosses a road when its middle is on the road (not on a corner)
+        const onRoad = Math.abs(mx - c.x) < LA_ROAD_HALF || Math.abs(mz - c.z) < LA_ROAD_HALF;
+        if (!onRoad) continue;
+        return laSignalAt(W, Math.abs(dz) > Math.abs(dx)) === 'green';
+      }
+      return true;
+    }
+
 // A centre-line route (LA-local points) as a car's own path: in the inner lane, round each corner on a curve,
 // from and to the kerb where it stops (kerbStart / kerbEnd). zones: the corners (slow, and which way it
 // turns); cross: where it reaches each crossing, and which way it is going there; plan: the speed it plans at

@@ -790,10 +790,10 @@ function laBuildSignals(W) {
       }));
       [pole, arm, head].forEach(m => { m.castShadow = true; W.group.add(m); });
       [lampR_NS, lampA_NS, lampG_NS, lampR_EW, lampA_EW, lampG_EW].forEach(m => { m.castShadow = false; W.group.add(m); });
-      // The cycle: each way 12 s green, 3 s amber (about the 3 s used for 50 km/h streets), then 1 s with both
-      // red before the other way goes. W.signalNs / W.signalEw: 'green' | 'amber' | 'red', read by the drivers
-      // (js/latraffic.js laSignalAt)
-      const G = 12, A = 3, R = 1, cycle = 2 * (G + A + R);
+      // The cycle: each way 12 s green, 3 s amber (about the 3 s used for 50 km/h streets), then 2 s with both
+      // red (a car turning through on the last of the amber clears the crossing) before the other way goes.
+      // W.signalNs / W.signalEw: 'green' | 'amber' | 'red', read by the drivers and walkers (js/latraffic.js)
+      const G = 12, A = 3, R = 2, cycle = 2 * (G + A + R);
       const lamp = (m, on) => { m.emissiveIntensity = on ? 1.6 : 0.05; };
       let lastNs = '', lastEw = '';
       W.signalNs = 'green'; W.signalEw = 'red';

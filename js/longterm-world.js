@@ -428,6 +428,22 @@
     // One table of the landmarks for whatever builds them stage by stage (js/projects.js MEGA_BUILDS when
     // the branches meet): where each stands, its footprint (the path obstacles) and a dry spot outside
     // that footprint where Kelo-1 stands to work on it
+    // The home world's surfaces on every landmark (js/materials.js finishMaterial: its textures, the normal
+    // detail of js/surfacedetail.js, the CC0 sets and the weathered-wall shader of js/look.js), as on the
+    // North Yard sheds and the town: stone and concrete, painted plaster, metal roofs, steel, timber
+    if (!ltFast && typeof finishMaterial === 'function') {
+      const fin = (m, key) => { if (m && m.material) finishMaterial(m.material, key); else if (m && m.isMaterial) finishMaterial(m, key); };
+      fin(lhRock, 'stone'); fin(lhTower, 'plaster'); fin(lhBand, 'plaster'); fin(lhGallery, 'steel'); fin(lhCap, 'metalroof');
+      fin(obsPlinth, 'stone'); fin(obsBase, 'plaster'); fin(obsDome, 'metalroof'); fin(obsDoor, 'painted');
+      fin(pierDeck, 'wood'); fin(pierPostMat, 'wood');
+      fin(fbSteel, 'steel'); fin(fbDeckMat, 'wood');
+      boathouse.traverse(o => {
+        if (!o.isMesh || !o.material || o.material.userData.ltFin) return;
+        o.material.userData.ltFin = true;
+        const c = o.material.color.getHex();
+        finishMaterial(o.material, c === 0xe2e8f0 ? 'siding' : c === 0x0f766e ? 'metalroof' : c === 0x1e3a5f ? 'paintedwood' : 'wood');
+      });
+    }
     const ltSpot = (x, z) => ({ x, z, y: getIslandGroundHeight(x, z) });
     LT_LANDMARK_SITES.length = 0;
     LT_LANDMARK_SITES.push(

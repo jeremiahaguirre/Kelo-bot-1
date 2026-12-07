@@ -299,6 +299,7 @@ function laBuildCoreLift(g, W, T, h, yTop, glowMat, name, plantDoor = true, towe
       const cabW = 1.6 * U, cabD = 1.4 * U, cabH = 2.3 * U, doorW = laM(0.9), doorH = 2.2 * U;
       const cx = T.cx, cz = T.cz, sw = cabW + 0.5, sd = cabD + 0.5, sH = 6.5 - LA_CURB, wall = 0.3;
       const stone = new THREE.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.7 });
+      if (typeof finishMaterial === 'function' && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) finishMaterial(stone, 'stone');
       // the shaft in the lobby (above the lobby ceiling it is inside the tower's body)
       laBox(g, wall, sH, sd + wall * 2, stone, cx - sw / 2 - wall / 2, LA_CURB + sH / 2, cz);
       laBox(g, wall, sH, sd + wall * 2, stone, cx + sw / 2 + wall / 2, LA_CURB + sH / 2, cz);
@@ -415,7 +416,8 @@ function laBuildPenthouse(g, W, tb, h) {
       const coreZ = lift.z - zS, sh = lift.shaft;               // the core's middle, local z; its outside size
       const shell = new THREE.Group(), steel = M.steel, glass = M.glass;
       laBox(shell, len, 0.3, D, M.concrete, 0, -0.15, -D / 2);
-      laBox(shell, len - 0.4, 0.02, D - 0.4, new THREE.MeshStandardMaterial({ color: 0xb08b62, roughness: 0.6 }), 0, 0.01, -D / 2, { shadow: false });
+      const phFloor = new THREE.MeshStandardMaterial({ color: 0xb08b62, roughness: 0.6 });
+      laBox(shell, len - 0.4, 0.02, D - 0.4, phFloor, 0, 0.01, -D / 2, { shadow: false });
       // glass on all four sides with steel posts about every 2.5 m, a rail at 1 m
       laBox(shell, len, roomH, 0.1, glass, 0, roomH / 2, 0, { shadow: false });
       laBox(shell, len, roomH, 0.1, glass, 0, roomH / 2, -D, { shadow: false });
@@ -425,6 +427,8 @@ function laBuildPenthouse(g, W, tb, h) {
       for (let k = 1; k < nz; k++) [-half, half].forEach(x => laBox(shell, 0.14, roomH, 0.14, steel, x, roomH / 2, -k * D / nz));
       // the lift core: stone walls floor to ceiling round the shaft, its door facing south into the living space
       const core = new THREE.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.7 }), cw = sh.w, cd = sh.d, t = 0.3;
+      // the home world's surfaces (finishMaterial: texture, normal detail, weathering): a stone core, an oak floor
+      if (typeof finishMaterial === 'function' && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) { finishMaterial(core, 'stone'); finishMaterial(phFloor, 'wood'); }
       laBox(shell, t, roomH, cd, core, -cw / 2 + t / 2, roomH / 2, coreZ);
       laBox(shell, t, roomH, cd, core, cw / 2 - t / 2, roomH / 2, coreZ);
       laBox(shell, cw, roomH, t, core, 0, roomH / 2, coreZ - cd / 2 + t / 2);

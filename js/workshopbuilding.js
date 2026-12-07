@@ -297,17 +297,21 @@ function wsPanel(parent, w, h, d, mat, x, y, z, tile = 2.4) {
 
 // A wall along x (front/back) or z (sides) from a to b, with openings [{ c, w, h, y0 }]
 function wsWallWithOpenings(parent, axis, fixed, a, b, h, thick, mat, openings, tile, list) {
+      // Openings may overlap along the wall (a door under a long window band): the wall is cut into strips
+      // at every opening edge, and each strip is solid only where no opening covers it, so a window's
+      // below-sill panel never closes a door under it
+      const cuts = [a, b];
+      openings.forEach(o => { cuts.push(Math.max(a, Math.min(b, o.c - o.w / 2)), Math.max(a, Math.min(b, o.c + o.w / 2))); });
+      const xs = [...new Set(cuts)].sort((p, q) => p - q);
       const segs = [];
-      let cur = a;
-      openings.slice().sort((p, q) => p.c - q.c).forEach(o => {
-        const o0 = o.c - o.w / 2, o1 = o.c + o.w / 2;
-        if (o0 > cur) segs.push([cur, o0, 0, h]);
-        // Above the opening (and below it, for windows)
-        segs.push([o0, o1, (o.y0 || 0) + o.h, h]);
-        if (o.y0) segs.push([o0, o1, 0, o.y0]);
-        cur = o1;
-      });
-      if (cur < b) segs.push([cur, b, 0, h]);
+      for (let i = 0; i < xs.length - 1; i++) {
+        const s0 = xs[i], s1 = xs[i + 1], mid = (s0 + s1) / 2;
+        const holes = openings.filter(o => mid > o.c - o.w / 2 && mid < o.c + o.w / 2)
+          .map(o => [o.y0 || 0, (o.y0 || 0) + o.h]).sort((p, q) => p[0] - q[0]);
+        let y = 0;
+        holes.forEach(([h0, h1]) => { if (h0 > y) segs.push([s0, s1, y, Math.min(h0, h)]); y = Math.max(y, h1); });
+        if (y < h) segs.push([s0, s1, y, h]);
+      }
       segs.forEach(([s0, s1, y0, y1]) => {
         if (s1 - s0 < 0.01 || y1 - y0 < 0.01) return;
         const len = s1 - s0, mid = (s0 + s1) / 2;

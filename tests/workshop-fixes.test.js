@@ -486,3 +486,19 @@ describe('M19: Workshop doors are real size (1.6 units a metre)', () => {
     assert.ok(door('vehicle').h >= 2.8 && door('hangar').h >= 2.8);
   });
 });
+
+describe('Hangar door 5: a wall with a door under a window band leaves the doorway open', () => {
+  it('no wall panel covers any part of a door opening', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js']);
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'workshopbuilding.js'), 'utf8');
+    const i = src.indexOf('function wsWallWithOpenings(');
+    runInCtx(ctx, `var __panels = []; function wsPanel(parent, w, hh, d, mat, x, y, z) { __panels.push({ w, hh, d, x, y, z }); return {}; }` + src.slice(i, src.indexOf('\n    }\n', i) + 7));
+    // the hangar's east wall: the full-width window band and door 5 (4.4 wide, 4.9 high, centred at -3)
+    runInCtx(ctx, `wsWallWithOpenings({}, 'z', 10.5, -7, 7, 9, 0.16, null, [{ c: 0, w: 11, h: 1.4, y0: 6.6 }, { c: -3, w: 4.4, h: 4.9 }], 1.28)`);
+    const panels = JSON.parse(runInCtx(ctx, 'JSON.stringify(__panels)'));
+    const blocking = panels.filter(p => p.z + p.d / 2 > -5.2 + 1e-6 && p.z - p.d / 2 < -0.8 - 1e-6 && p.y < 4.9 - 1e-6);
+    assert.deepEqual(blocking, []);
+    // and the wall is still closed elsewhere: something stands beside the door and under the window band
+    assert.ok(panels.some(p => p.z > 0 && p.y === 0 && p.hh >= 6.5));
+  });
+});

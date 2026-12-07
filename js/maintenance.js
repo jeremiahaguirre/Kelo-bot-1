@@ -166,7 +166,7 @@ function maintCheck(v) {
         v.broken = { at: Date.now(), why: f.name, part: f.part, x: +v.x.toFixed(2), z: +v.z.toFixed(2) };
         if (typeof maintNote === 'function') maintNote('broken', { id: v.id, why: f.name });
         // away from the shop with nothing he owns that could tow it: he asks for a machine that can
-        if (!maintAtShop(v, MAINT_FAULT_SERVICE[f.part]) && maintAskForTower(v)) state.speechBubble += ' I\'ve asked you for a machine to tow it in with.';
+        if (!maintAtShop(v, MAINT_FAULT_SERVICE[f.part]) && maintAskForTower(v)) state.speechBubble += MAINT_TRACKED.has(v.kind) ? ' It runs on tracks, so I\'ve asked you for a low-loader to bring it in on.' : ' I\'ve asked you for a machine to tow it in with.';
       }
       return st;
     }
@@ -301,7 +301,11 @@ if (typeof garageServiceDue === 'function') {
           if (waiting(v, svc)) continue;
           if (maintAtShop(v, svc)) return due(v, svc, says);
           // (a tracked machine away from the shop is not towed: picked once so he says why, then it waits)
-          if (MAINT_TRACKED.has(v.kind)) { if (maintTowWaiting(v)) continue; return due(v, svc, `${says} It runs on tracks, so it can't be towed in.`); }
+          if (MAINT_TRACKED.has(v.kind)) {
+            if (maintTowWaiting(v)) continue;
+            const ll = typeof lowloaderFor === 'function' ? lowloaderFor() : null;
+            return due(v, svc, `${says} It runs on tracks, so ${ll ? 'it comes in on the low-loader' : 'it has to come in on a low-loader'}.`);
+          }
           // away from the shop: towed in first (maintTowIn). After a tow that failed, or one with nothing ready to
           // tow, he leaves it a while before trying again (the other workshop jobs go ahead meanwhile)
           if (maintTowWaiting(v)) continue;
@@ -749,8 +753,9 @@ function maintTowerFor(v, ready = true) {
 // dozer or a dump truck bought just to tow. True when the request is in the inbox.
 const MAINT_TOW_ASK = { wrecker: typeof WRECKER_ASK !== 'undefined' ? WRECKER_ASK : 'A heavy wrecker tow truck' };
 function maintAskForTower(v) {
-      // (a tracked machine is not towed at all: no tow truck is asked for it, maintTowIn)
-      if (MAINT_TRACKED.has(v.kind) || maintTowerFor(v, false) || typeof addItemRequest !== 'function') return false;
+      // (a tracked machine is not towed: a low-loader is asked for it instead, js/lowloader.js)
+      if (MAINT_TRACKED.has(v.kind)) return typeof lowloaderAsk === 'function' ? lowloaderAsk(v) : false;
+      if (maintTowerFor(v, false) || typeof addItemRequest !== 'function') return false;
       const kind = Object.keys(MAINT_TOW_ASK).find(k => !(state.vehicles || []).some(o => o.kind === k));
       if (!kind) return false;
       const item = MAINT_TOW_ASK[kind], plain = typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name;
@@ -855,10 +860,11 @@ if (typeof drvOtherVehicles === 'function') {
 }
 async function maintTowIn(v, service) {
       if (!v || !v.broken) return 'not-broken';
+      // (a tracked machine goes on the low-loader, js/lowloader.js: never on a chain or the wheel-lift)
       if (MAINT_TRACKED.has(v.kind)) {
-        state.speechBubble = `The ${plainItem(v.name).toLowerCase()} runs on tracks: a tow truck can't lift it, and dragging it on a chain would wreck its tracks and drive. Moving it needs a lowboy trailer, and I don't have one, so it waits where it is.`;
+        if (typeof lowloaderRecover === 'function') return lowloaderRecover(v, service);
+        state.speechBubble = `The ${plainItem(v.name).toLowerCase()} runs on tracks: it has to go on a low-loader, and I don't have one, so it waits where it is.`;
         maintNote('tow-tracked', { id: v.id });
-        // (asked again only once a day: nothing changes until there is a lowboy)
         v.broken.towRetryAt = Date.now() + 24 * 3600000;
         return 'no-tow';
       }

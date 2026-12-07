@@ -312,9 +312,33 @@ describe('maintenance: a tracked machine is not towed', () => {
     assert.match(due.why, /runs on tracks/);
     assert.equal(await runInCtx(ctx, `runMachineJob('garage', garageServiceDue().job)`), 'no-tow');
     assert.equal(runInCtx(ctx, 'drives.length'), 0);
-    assert.match(runInCtx(ctx, 'state.speechBubble'), /lowboy/);
+    assert.match(runInCtx(ctx, 'state.speechBubble'), /low-loader/);
     assert.ok(runInCtx(ctx, `state.vehicles[0].broken.towRetryAt`) > Date.now() + 23 * 3600000);
     assert.equal(runInCtx(ctx, `garageServiceDue()`), null);
+  });
+});
+
+describe('maintenance: a tracked machine goes on the low-loader', () => {
+  it('with no low-loader: he asks for one at the Post Office (once), says why, no tow truck, and it waits a day', async () => {
+    const ctx = setup();
+    loadScript(ctx, 'js/lowloader.js');
+    add(ctx, { id: 'x', name: 'A KX308 excavator', kind: 'excavator', x: 0, z: 0, broken: { why: 'a burst hydraulic hose', part: 'hydraulics' } });
+    add(ctx, { id: 'w', name: 'A heavy wrecker tow truck', kind: 'wrecker', x: 5, z: 5 });
+    runInCtx(ctx, `VEHICLE_TYPES.unshift({ kind: 'excavator', re: /excavator/i, mode: 'land', speed: 0.8, scale: 1, seatY: 1 }); readyToOperate = () => true; maintParts(state.vehicles[0]).hydraulics && (maintLedgerOf(maintParts(state.vehicles[0]).hydraulics).owned = 1);`);
+    assert.match(runInCtx(ctx, `garageServiceDue().why`), /has to come in on a low-loader/);
+    assert.equal(await runInCtx(ctx, `runMachineJob('garage', garageServiceDue().job)`), 'no-tow');
+    const asks = runInCtx(ctx, `state.requestsToUser.filter(r => r.requestedGear).map(r => r.requestedGear)`);
+    assert.deepEqual([...asks], [runInCtx(ctx, 'LOWLOADER_ASK')]);
+    assert.match(runInCtx(ctx, 'state.speechBubble'), /low-loader/);
+    assert.equal(runInCtx(ctx, 'drives.length'), 0, 'the wrecker does not go for it');
+    assert.equal(runInCtx(ctx, `garageServiceDue()`), null, 'it waits');
+    // asked once only
+    runInCtx(ctx, `delete state.vehicles[0].broken.towRetryAt`);
+    await runInCtx(ctx, `runMachineJob('garage', garageServiceDue().job)`);
+    assert.equal(runInCtx(ctx, `state.requestsToUser.filter(r => r.requestedGear === LOWLOADER_ASK).length`), 1);
+    // the low-loader is a diesel machine he learns, not a trailer
+    assert.equal(runInCtx(ctx, `vehicleTypeFor(LOWLOADER_ASK).kind`), 'lowloader');
+    assert.equal(runInCtx(ctx, `knowHowRule(LOWLOADER_ASK).fuel`), 'diesel');
   });
 });
 

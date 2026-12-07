@@ -1502,6 +1502,9 @@ function loadPersistentBrainState() {
           if (!state[k] || !Number.isFinite(state[k].x) || !Number.isFinite(state[k].z)) state[k] = { x: -9.5, z: -4.6 };
         });
         if (state.microPose === 'digging') state.microPose = 'normal';
+        // Saves from before followCam existed keep the camera they had: the default (true, Follow) must not
+        // replace a saved free camera (js/explore.js picks the camera from followCam at start-up)
+        if (typeof saved.followCam !== 'boolean' && saved.cameraMode === 'explore') state.followCam = false;
         // The loop above restores every field; these also clean out entries from older or damaged saves
         if (Array.isArray(saved.curiosityQueue)) state.curiosityQueue = saved.curiosityQueue.filter(q => typeof q === 'string');
         if (Array.isArray(saved.mailbox)) state.mailbox = saved.mailbox.filter(m => m && m.id && m.kind);

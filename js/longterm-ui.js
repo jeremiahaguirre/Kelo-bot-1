@@ -70,10 +70,12 @@
           <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800"><div class="text-slate-400">Personality</div><div class="font-bold text-slate-100">✨ ${esc(pers.archetype)}${nickBadge}</div></div>
           <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800"><div class="text-slate-400">Kelowna Town Era</div><div class="font-bold text-slate-100">🏛️ Era ${lt.townEra} (Year ${year})</div></div>
         </div>
-        ${tally.laUnlocked ? `<div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] mb-2">
+        ${tally.laUnlocked ? (lt.laLoftUnlocked ? `<div class="p-2 rounded-lg bg-emerald-950/40 border border-emerald-700/50 text-[11px] mb-2 text-emerald-100 font-semibold">🏖️ Kelo owns his ${esc(lt.savingsGoal.title)}</div>`
+          : `<div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] mb-2">
           <div class="flex justify-between font-semibold text-slate-200 mb-1"><span>🎯 Kelo’s Dream: ${esc(lt.savingsGoal.title)}</span><span>$${Math.round(keloWalletAmount())} / $${lt.savingsGoal.target}</span></div>
           <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-400" style="width:${savPct}%"></div></div>
-        </div>` : ''}
+          ${savPct >= 100 ? `<button type="button" id="btnBuyLoft" class="ui-btn ui-btn-sm mt-1.5">🏖️ Buy the loft ($${lt.savingsGoal.target} from his wallet)</button>` : ''}
+        </div>`) : ''}
         <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] space-y-0.5 mb-2">
           <div class="font-semibold text-slate-200">📌 Town Bulletin &amp; Home Comfort (${esc(season)})</div>
           <div class="text-slate-300">${esc(demand.label)} · Regular: ${esc(reg.name)}</div>
@@ -102,18 +104,23 @@
           <div class="text-[11px] text-slate-300">${tally.laUnlocked ? `LA Roles: <b>${tally.laRoles}</b> · ` : ''}Landmarks: <b>${lt.landmarks.length}</b> · Field Guide: <b>${Object.keys(lt.fieldGuide).length}/${api.FIELD_SPECIES.length}</b></div>
         </div>` : ''}`;
     } else if (activeTab === 'projects') {
-      const megaHtml = api.MEGA_PROJECTS.map(p => {
+      const megaHtml = api.MEGA_PROJECTS.filter(p => p.id !== 'indie_film' || tally.laUnlocked).map(p => {
         const done = lt.megaCompleted.includes(p.id);
         const step = lt.megaProgress[p.id] || 0;
+        const buildable = typeof MEGA_BUILDS !== 'undefined' && MEGA_BUILDS.some(b => b.id === p.id);
+        const underWay = buildable && (st.projects || []).find(q => q.key === `mega_${p.id}_${step + 1}` && (q.status === 'gathering' || q.status === 'paused'));
+        const queued = buildable && Array.isArray(st.buildQueue) && st.buildQueue.some(q => q && q.key === `mega_${p.id}_${step + 1}`);
+        const status = done ? '✓ Built' : underWay ? `Stage ${step + 1}/${p.steps}: gathering` : queued ? `Stage ${step + 1}/${p.steps}: queued` : step ? `${step}/${p.steps} stages built` : buildable ? 'Not started' : 'Idea';
+        const btn = buildable && !done && !underWay && !queued ? `<button type="button" data-mega-plan="${esc(p.id)}" class="ui-btn ui-btn-sm shrink-0">Plan stage ${step + 1}</button>` : '';
         return `<div class="flex items-center justify-between gap-2 p-2 rounded-lg border ${done ? 'bg-emerald-950/40 border-emerald-700/50 text-emerald-100' : 'bg-slate-900/70 border-slate-800 text-slate-200'}">
           <div class="min-w-0 flex-1"><div class="text-xs font-semibold truncate">${p.icon} ${esc(p.title)}</div><div class="text-[11px] text-slate-400 truncate">${esc(p.desc)}</div></div>
-          <span class="text-[11px] font-mono font-bold shrink-0">${done ? '✓ Built' : step ? `${step}/${p.steps}` : 'Idea'}</span>
+          <span class="text-[11px] font-mono font-bold shrink-0">${status}</span>${btn}
         </div>`;
       }).join('');
       const bpList = lt.savedBlueprints.slice(0, 5).map(b => `<span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-200">✏️ ${esc(b)}</span>`).join('') || '<span class="text-[11px] text-slate-400">No sketches yet.</span>';
       const contactLine = api.LA_CONTACTS.map(c => esc(c.name)).join(' · ');
       body = `
-        <div class="text-[11px] text-slate-400 mb-1.5">Ideas Kelo-1 thinks about between jobs. Nothing on this list is built, bought or earned by itself; the numbers below come from what he has really done.</div>
+        <div class="text-[11px] text-slate-400 mb-1.5">Big projects Kelo-1 builds a stage at a time: he asks at the Post Office for each stage's materials, then walks out and builds it. A stage counts only once he has built it. The film is only an idea.</div>
         <div class="space-y-1.5 mb-2">${megaHtml}</div>
         <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] space-y-1 mb-2">
           <div class="flex justify-between"><span>🛠️ Things built: <b>${tally.crafts}</b></span><span>🌾 Harvests: <b>${tally.harvests}</b></span></div>
@@ -160,6 +167,27 @@
       const days = document.getElementById('ltCapsuleDays')?.value;
       const cap = api.sealTimeCapsule(lt, note, days);
       if (cap) { persist(); if (typeof showToast === 'function') showToast('⏳ Time Capsule sealed!'); renderPanel(); }
+    });
+    document.getElementById('btnBuyLoft')?.addEventListener('click', () => {
+      // Only with LA unlocked, and paid from his wallet (a ledger entry) or not at all
+      if (lt.laLoftUnlocked || !keloLifeTally().laUnlocked || typeof walletSpend !== 'function') return;
+      if (!walletSpend(lt.savingsGoal.target, lt.savingsGoal.title, 'la')) { if (typeof showToast === 'function') showToast('Not enough in his wallet yet.'); renderPanel(); return; }
+      lt.laLoftUnlocked = true;
+      persist();
+      if (typeof state !== 'undefined' && state) {
+        state.speechBubble = `My own ${lt.savingsGoal.title}! I saved for it, and now it's mine.`;
+        if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'A Dream Come True', location: typeof currentPlaceLabel === 'function' ? currentPlaceLabel() : '', mood: '🏖️ Bought the LA Beach Loft', vitals: '', text: `Dear Diary, I bought my ${lt.savingsGoal.title} today for $${lt.savingsGoal.target}, money I saved myself.` });
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      }
+      if (typeof showToast === 'function') showToast(`🏖️ Kelo-1 bought the ${lt.savingsGoal.title}`);
+      renderPanel();
+    });
+    host.querySelectorAll('[data-mega-plan]').forEach(b => {
+      b.addEventListener('click', () => {
+        const ok = typeof megaPlanNextStage === 'function' && megaPlanNextStage(b.getAttribute('data-mega-plan'));
+        if (!ok && typeof showToast === 'function') showToast('That stage is already planned or under way.');
+        renderPanel();
+      });
     });
     document.getElementById('btnYearReview')?.addEventListener('click', () => {
       showReview = !showReview;
@@ -221,7 +249,10 @@
         const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
         const inLA = typeof laTrip !== 'undefined' && Boolean(laTrip.inLA);
         const todayStr = new Date().toISOString().slice(0, 10);
-        // Ideas and plans only (js/longterm-data.js): it reads state and changes no money or stats
+        // Now and then, with no other project, he plans the next stage of a big project (js/projects.js: the
+        // build planner, Post Office requests, then he builds it on site)
+        if (!inLA && Math.random() < 0.15 && typeof megaPlanOnMyOwn === 'function' && megaPlanOnMyOwn()) return;
+        // Otherwise ideas and plans only (js/longterm-data.js): it reads state and changes no money or stats
         const note = api.runAutonomousLegacyStep(lt, state, season, inLA, todayStr);
         if (note) {
           persist();

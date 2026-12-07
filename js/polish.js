@@ -182,6 +182,7 @@ function keloLifeTally(s) {
   }
 
   function saveUnlocked(set, storage) {
+    if (typeof brainSavesBlocked !== 'undefined' && brainSavesBlocked) return;
     try { if (storage) storage.setItem(MILESTONE_KEY, JSON.stringify([...set])); } catch {}
   }
 
@@ -218,6 +219,7 @@ function keloLifeTally(s) {
   }
 
   function saveBond(bond, storage) {
+    if (typeof brainSavesBlocked !== 'undefined' && brainSavesBlocked) return; // (an import or restore waits for the reload)
     try { if (storage) storage.setItem(BOND_KEY, JSON.stringify(bond)); } catch {}
   }
 

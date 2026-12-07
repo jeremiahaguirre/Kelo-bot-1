@@ -2,6 +2,22 @@
 // Read-only Long-Term Life & Legacy Chronicle driven autonomously by Kelo-1,
 // plus player-only utilities (Photo Mode filters, Time Capsules, Nicknames, Island Snapshot & Save Backup).
 
+// Import Save (Life tab): like a brain backup restore (js/memory.js importBrain), every save is held off
+// first (brainSavesBlocked: the brain's autosave and its pagehide/visibilitychange saves, the memory
+// archive, and the Life data and bond saves), the keys are written, and the page reloads, so nothing
+// running now can write the old data back over the import. A file that holds nothing lifts the hold.
+function keloImportSaveAndReload(payload, storage, reload) {
+  const api = globalThis.keloLongTermApi;
+  if (!api) return 0;
+  const hold = typeof brainSavesBlocked !== 'undefined';
+  const was = hold ? brainSavesBlocked : false;
+  if (hold) brainSavesBlocked = true;
+  const n = api.importAllSaveData(payload, storage);
+  if (!n) { if (hold) brainSavesBlocked = was; return 0; }
+  if (typeof reload === 'function') setTimeout(reload, 600);
+  return n;
+}
+
 (function initKeloLongTermUI() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   const api = globalThis.keloLongTermApi;
@@ -220,8 +236,8 @@
           if (sum && typeof showToast === 'function') showToast(`🏝️ ${sum}`);
           return;
         }
-        const n = api.importAllSaveData(parsed, window.localStorage);
-        if (typeof showToast === 'function') showToast(n ? `✅ Imported ${n} save keys—reload to apply.` : 'Invalid save file.');
+        const n = keloImportSaveAndReload(parsed, window.localStorage, () => window.location.reload());
+        if (typeof showToast === 'function') showToast(n ? `✅ Imported ${n} save keys. Reloading...` : 'Invalid save file.');
       } catch { if (typeof showToast === 'function') showToast('Could not read file.'); }
     });
   }

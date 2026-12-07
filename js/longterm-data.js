@@ -179,6 +179,8 @@
   }
 
   function saveLongTerm(lt, storage) {
+    // (held off while an imported save waits for the reload: js/longterm-ui.js keloImportSaveAndReload)
+    if (typeof brainSavesBlocked !== 'undefined' && brainSavesBlocked) return;
     try { if (storage) storage.setItem(LT_KEY, JSON.stringify(lt)); } catch {}
   }
 

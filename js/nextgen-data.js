@@ -114,6 +114,7 @@
   }
 
   function saveNextGen(ng, storage) {
+    if (typeof brainSavesBlocked !== 'undefined' && brainSavesBlocked) return; // (an import waits for the reload)
     try { if (storage) storage.setItem(NG_KEY, JSON.stringify(ng)); } catch {}
   }
 

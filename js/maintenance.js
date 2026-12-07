@@ -732,6 +732,19 @@ function maintTowArrive(to) { return Math.max(MAINT_TOW_ARRIVE, typeof arrivalRa
 const MAINT_LIFT_GAP = 2.1;   // units (1.3 m) from the tow truck's back to a lifted machine's front: the wheel-lift's
                               // cradles (about 3.5 m back from the truck) then sit under its front tyres
 const MAINT_LIFT_PITCH = 0.08, MAINT_LIFT_RISE = 0.35;   // a lifted machine: nose up (radians) and how much higher (units)
+// ...worked out for each machine from its own axles: the lifted axle's tyres rest on the cradles' tops
+// (WRECKER_LIFT_TOP), the other axles stay on the ground; the constants are for a machine with no wheels found
+function maintLiftPose(v, vm, rear) {
+      const xs = [];
+      if (vm && vm.traverse) vm.traverse(o => { if (o.userData && Number.isFinite(o.userData.wheelRadius) && o.position) xs.push(o.position.x); });
+      if (xs.length < 2) return { pitch: rear ? -MAINT_LIFT_PITCH : MAINT_LIFT_PITCH, rise: MAINT_LIFT_RISE };
+      const top = typeof WRECKER_LIFT_TOP === 'number' ? WRECKER_LIFT_TOP : 0.67, front = Math.max(...xs), back = Math.min(...xs);
+      const lifted = rear ? back : front, ground = rear ? front : back;
+      const span = Math.abs(lifted - ground) || 1, s = Math.min(0.3, top / span);
+      const pitch = rear ? -Math.asin(s) : Math.asin(s);
+      // (the origin rises with the slope over the axle that stays down: that axle's tyres keep the ground)
+      return { pitch, rise: -ground * Math.sin(pitch) };
+    }
 const MAINT_LIFT_SWING = 0.65;   // radians: the most a load on the wheel-lift swings off the truck's line (37°)
 const MAINT_CHAIN_Y = 0.8;       // units over the ground: where the chain is hooked at each end
 let maintTow = null;     // { tow, v, trail: [{x,z,s}], s, chain: Mesh, D }
@@ -850,7 +863,8 @@ function maintLiftFrame(T, vm, cx, cz, ta) {
       T.v.x = cx - ffx * held; T.v.z = cz - ffz * held; T.v.rotY = rotY;
       vm.position.x = T.v.x; vm.position.z = T.v.z; vm.rotation.y = rotY;
       if (typeof vehicleGroundY === 'function') vm.position.y = vehicleGroundY(T.v);
-      vm.rotation.z = T.rear ? -MAINT_LIFT_PITCH : MAINT_LIFT_PITCH; vm.position.y += MAINT_LIFT_RISE;
+      if (!T.pose) T.pose = maintLiftPose(T.v, vm, T.rear);
+      vm.rotation.z = T.pose.pitch; vm.position.y += T.pose.rise;
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(maintTowFrame);
 // While a machine is on the chain it is not an obstacle for the one pulling it (it is behind it, in its tracks)
@@ -1016,7 +1030,7 @@ async function maintLiftTow(v, tow, to, controls, front, hitchOff, rear = false)
       state.speechBubble = `Lifting: ${rear ? 'back' : 'front'} wheels coming up clear of the ground.`;
       maintTow = { tow, v, trail: [], chain: null, following: true, lift: true, hitchOff, rear };
       await maintLiftArm(tow, 'up', 1800);
-      if (vm) { vm.rotation.z = rear ? -MAINT_LIFT_PITCH : MAINT_LIFT_PITCH; vm.position.y += MAINT_LIFT_RISE; }   // (the lifted end up as the arm lifts; the frame keeps it there)
+      if (vm) { maintTow.pose = maintLiftPose(v, vm, rear); vm.rotation.z = maintTow.pose.pitch; vm.position.y += maintTow.pose.rise; }   // (the lifted end up as the arm lifts; the frame keeps it there)
       maintNote('lifted', { id: v.id, tow: tow.id });
       try {
         if (to) await driveVehicle(tow, { x: to.x, z: to.z }, `Towing the ${plain(v)} to ${to.name} on the wheel-lift`);

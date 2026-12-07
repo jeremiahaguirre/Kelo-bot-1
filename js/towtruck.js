@@ -13,9 +13,11 @@ const WRECKER_U = typeof HV_U === 'number' ? HV_U : 1.6;
 const WRECKER_RE = /\b(tow ?truck|wrecker|recovery truck|rotator truck)\b/i;
 const WRECKER_ASK = 'A heavy wrecker tow truck';   // (with a recovery boom and a wheel-lift: the model below)
 // The wheel-lift arm's angles (radians about the truck's width axis): stowed folded up against the back (its
-// reach slid in), lowered to the ground under the tyres, and lifting a towed vehicle's front wheels about
-// 40 cm clear. `reach`: how far the inner arm slides out (model units)
-const WRECKER_LIFT = { stowed: 1.35, down: -0.16, up: -0.05 };
+// reach slid in), lowered with its cradles on the ground, and lifting with the cradles' tops 0.42 m up (the
+// cradles are 2.95 m out from the hinge, 0.75 m up, with the reach slid out: asin(0.69 / 2.95) and
+// asin(0.33 / 2.95)). `reach`: how far the inner arm slides out (model units)
+const WRECKER_LIFT = { stowed: 1.35, down: -0.236, up: -0.112 };
+const WRECKER_LIFT_TOP = 0.42 * WRECKER_U;   // units: the cradles' tops (so the lifted tyres' bottoms) when lifted
 const WRECKER_REACH = { in: -0.2, out: -1.4 };
 
 function wreckerModel() {

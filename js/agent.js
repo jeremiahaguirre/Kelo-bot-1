@@ -1805,7 +1805,8 @@ function scheduleNextOrganicImpulse() {
           // Workshop machine job, or a walk through a building; only flags nothing is holding are stale)
           const realJob = (typeof weldRigOwner !== 'undefined' && weldRigOwner)
             || (typeof workshopJobRunning !== 'undefined' && workshopJobRunning)
-            || (typeof indoorTrip !== 'undefined' && indoorTrip.active);
+            || (typeof indoorTrip !== 'undefined' && indoorTrip.active)
+            || (typeof makerCastBusy !== 'undefined' && makerCastBusy);
           if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip && !realJob) {
             if (!_busyStuckSince) _busyStuckSince = Date.now();
             else if (Date.now() - _busyStuckSince > 45000) {

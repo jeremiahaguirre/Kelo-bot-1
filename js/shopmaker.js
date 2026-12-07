@@ -786,6 +786,10 @@ async function makerWeldRun(job, label = 'Welding Something Real') {
       }
     }
 
+const CAST_POUR_GAME_HOURS = 0.5;
+// True while he is pouring a form (the busy watchdog in agent.js leaves a real job alone)
+let makerCastBusy = false;
+
 // --- The batch plant as a shop: ready-mix cast in a form in the plant yard, then it cures ----------------
 // state.makerCastings: [{ id, order, product, noun, x, z, castAt }]; the form comes off after a world day
 async function makerCastRun(job, label = 'Casting Concrete') {
@@ -817,6 +821,11 @@ async function makerCastRun(job, label = 'Casting Concrete') {
           ['Shovelling ready-mix into the form', 'In it goes, a layer at a time, rodded into the corners.', 0.7],
           ['Tapping the form to bring the air out', 'Tap, tap, tap: the bubbles come up and the face fills in.', 0.95],
           ['Striking it off and covering it to cure', 'Struck off flat, then a plastic sheet over it so it stays damp.', 1]];
+        // Oiling, filling, rodding and striking off a small form by hand takes about half an hour (one world hour
+        // is 30 real minutes, js/worldclock.js), shared out over the four steps; counted on the wall clock so it
+        // goes on in a hidden tab. Curing then takes a world day (makerCastingTick).
+        makerCastBusy = true;
+        const stepMs = Math.round(CAST_POUR_GAME_HOURS * (typeof wsWorldHourMs === 'function' ? wsWorldHourMs() : 1800000) / steps.length);
         for (const [title, say, h] of steps) {
           state.moodTitle = title;
           state.speechBubble = say;
@@ -824,9 +833,16 @@ async function makerCastRun(job, label = 'Casting Concrete') {
           renderAllUI();
           const y0 = mesh.scale.y / full;
           const grow = k => { mesh.scale.y = full * Math.max(0.02, y0 + (h - y0) * k); };
-          if (typeof keloTween === 'function') await keloTween(2500, grow);
-          else { const t0 = Date.now(); while (Date.now() - t0 < 2500) { grow((Date.now() - t0) / 2500); await new Promise(r => setTimeout(r, 100)); } }
+          const t0 = Date.now();
+          let lastSay = 0;
+          while (Date.now() - t0 < stepMs) {
+            grow((Date.now() - t0) / stepMs);
+            if (Date.now() - lastSay > 5000 && typeof wsGameTime === 'function') { lastSay = Date.now(); state.moodTitle = `${title} · ${wsGameTime(stepMs - (Date.now() - t0))} left`.slice(0, 60); renderAllUI(); }
+            await new Promise(r => setTimeout(r, document.hidden ? 1000 : 50));
+          }
+          grow(1);
         }
+        makerCastBusy = false;
         useReadyMixFor(`casting ${wsWhat(job.product)}`);
         const s = makerState();
         if (!Array.isArray(s.makerCastings)) s.makerCastings = [];
@@ -839,6 +855,7 @@ async function makerCastRun(job, label = 'Casting Concrete') {
         savePersistentBrainState();
         return 'curing';
       } finally {
+        makerCastBusy = false;
         if (mesh && mesh.parent) mesh.parent.remove(mesh);
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.microPose = 'normal';

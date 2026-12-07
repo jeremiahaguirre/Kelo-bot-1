@@ -159,6 +159,7 @@ describe('upgrades: materials come through the Post Office before anything is bu
   function setup() {
     const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/upgrades.js']);
     runInCtx(ctx, 'var offLimits = () => null; var __freeJobs = []; doWhenFree = (fn, o) => { __freeJobs.push(o && o.key); };');
+    runInCtx(ctx, 'var plainItem = typeof plainItem === "function" ? plainItem : (s => s);');
     const state = getState(ctx);
     state.belongings = []; state.toolInventory = []; state.toys = [];
     state.upgradePlans = [{
@@ -186,9 +187,38 @@ describe('upgrades: materials come through the Post Office before anything is bu
 
   it('a plan whose asks went unanswered for two days is dropped', () => {
     const ctx = setup();
-    getState(ctx).upgradePlans[0].at = Date.now() - 49 * 3600000;
+    const pl = getState(ctx).upgradePlans[0];
+    pl.at = pl.askedAt = Date.now() - 49 * 3600000;
+    pl.asked = ['A solar LED lamp kit'];
     assert.equal(runInCtx(ctx, 'upgradePlansTick()'), false);
     assert.equal(getState(ctx).upgradePlans.length, 0);
+  });
+
+  it('a plan still waiting to ask (Requests inbox full) is not dropped after two days', () => {
+    const ctx = setup();
+    const state = getState(ctx);
+    const pl = state.upgradePlans[0];
+    pl.at = pl.askedAt = Date.now() - 49 * 3600000;
+    pl.asked = [];
+    state.requestsToUser = Array.from({ length: 6 }, (_, i) => ({ id: 'r' + i, requestedGear: 'Thing ' + i, fulfilled: false }));
+    runInCtx(ctx, 'upgradePlansTick()');
+    assert.equal(state.upgradePlans.length, 1);
+  });
+
+  it("an older save's plan asks only for what never reached the Requests list", () => {
+    const ctx = setup();
+    runInCtx(ctx, 'var plainItem = typeof plainItem === "function" ? plainItem : (s => s);');
+    const state = getState(ctx);
+    const pl = state.upgradePlans[0];
+    delete pl.asked;
+    pl.at = Date.now() - 10 * 3600000;
+    pl.mats.push({ ask: 'A cast stone fountain basin', re: 'fountain basin' });
+    // The lamp kit was asked for and turned down; the basin ask was dropped by the old addItemRequest
+    state.requestsToUser = [{ id: 'r-old', requestedGear: 'A solar LED lamp kit', fulfilled: true, declined: true }];
+    runInCtx(ctx, 'upgradePlansTick()');
+    assert.deepEqual(Array.from(pl.asked), ['A solar LED lamp kit', 'A cast stone fountain basin']);
+    assert.equal(state.requestsToUser.filter(r => r.requestedGear === 'A solar LED lamp kit').length, 1);
+    assert.equal(state.requestsToUser.filter(r => r.requestedGear === 'A cast stone fountain basin').length, 1);
   });
 
   it('an ask held back (too many open requests) is sent later, once, and only then counts as asked', () => {

@@ -961,8 +961,8 @@ function upgradeMaterialsFor(code) {
 function upgradeMatOwned(m) { return [...new Set(ownedItemNames())].find(n => new RegExp(m.re, 'i').test(n)) || null; }
 function upgradeMatsMissing(mats) { return (mats || []).filter(m => !upgradeMatOwned(m)); }
 // Asks for the missing materials not asked for yet; returns how many are now in the Requests inbox
-// (addItemRequest holds one back while too many requests are open). plan.asked: the asks that went out
-// (a plan from an older save has none recorded: everything was asked for when it was made).
+// (addItemRequest holds one back while too many requests are open). plan.asked: the asks that went out;
+// plan.askedAt: when an ask last went out.
 function upgradeAskForMats(plan) {
       if (!Array.isArray(plan.asked)) plan.asked = [];
       let sent = 0;
@@ -1031,15 +1031,27 @@ async function buildPlannedUpgrade(id, originLabel = 'Building an Upgrade') {
       }
     }
 
+// A plan from an older save has no `asked`: its asks went through the old addItemRequest, which could
+// drop one silently. Only those that are in the Requests list (open, answered or turned down) count as
+// asked; the rest are asked for now, and a turned-down one is not asked again.
+function upgradePlanRepair(pl) {
+      if (!Array.isArray(pl.asked)) {
+        const reqs = Array.isArray(state.requestsToUser) ? state.requestsToUser : [];
+        pl.asked = (pl.mats || []).map(m => m.ask).filter(a => reqs.some(r => r && r.requestedGear === a));
+      }
+      if (!Number.isFinite(pl.askedAt)) pl.askedAt = Number(pl.at) || Date.now();
+    }
+
 function upgradePlansTick() {
       const plans = state.upgradePlans || [];
+      plans.forEach(upgradePlanRepair);
       const ready = plans.find(pl => !upgradeMatsMissing(pl.mats).length);
       if (ready) { doWhenFree(() => buildPlannedUpgrade(ready.id), { key: `upgrade-build:${ready.id}` }); return true; }
-      // Anything not asked for yet (held back while too many requests were open) is asked for now;
-      // a plan counts its two days from the last time an ask went out
-      plans.forEach(pl => { if (Array.isArray(pl.asked) && upgradeAskForMats(pl)) pl.at = Date.now(); });
-      // Asks turned down for two days: he lets that idea go
-      const stale = plans.find(pl => Date.now() - pl.at > 48 * 3600000);
+      // Anything not asked for yet (held back while too many requests were open) is asked for now
+      plans.forEach(pl => { if (upgradeAskForMats(pl)) pl.askedAt = Date.now(); });
+      // Every missing material asked for, and no answer for two days since the last ask: he lets that idea
+      // go. A plan still waiting to ask (the Requests inbox full) is kept.
+      const stale = plans.find(pl => upgradeMatsMissing(pl.mats).every(m => pl.asked.includes(m.ask)) && Date.now() - pl.askedAt > 48 * 3600000);
       if (stale) state.upgradePlans = plans.filter(x => x !== stale);
       return false;
     }
@@ -1089,7 +1101,7 @@ async function codeAnUpgrade(originLabel = 'Coding an Upgrade', given = null) {
         const mats = check2.ok ? upgradeMaterialsFor(check2.code) : [];
         if (check2.ok && upgradeMatsMissing(mats).length) {
           if (!Array.isArray(state.upgradePlans)) state.upgradePlans = [];
-          const plan = { id: 'upl-' + Date.now().toString(36), code: check2.code, by, template, mats, at: Date.now(), asked: [] };
+          const plan = { id: 'upl-' + Date.now().toString(36), code: check2.code, by, template, mats, at: Date.now(), askedAt: Date.now(), asked: [] };
           state.upgradePlans = state.upgradePlans.filter(x => x.code.name.toLowerCase() !== plan.code.name.toLowerCase());
           state.upgradePlans.push(plan);
           state.lastUpgradeAt = Date.now();

@@ -1449,8 +1449,11 @@ function buildCafe3D() {
       });
       // Dusk-lit town lampposts along Main Street and Shore Promenade
       const lampBulbMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfbbf24, emissiveIntensity: 0.05 });
-      [[-24, -5.0], [-14, -5.0], [-4, -5.0], [6, -5.0], [-18, 5.2], [-2, 5.2], [12, 5.2]].forEach(([lx, lz], li) => {
+      // (-15.2 rather than -14: Garden Lane runs north from Main Street at x -13.4, 1.6 wide; each post is an
+      // obstacle he walks round)
+      [[-24, -5.0], [-15.2, -5.0], [-4, -5.0], [6, -5.0], [-18, 5.2], [-2, 5.2], [12, 5.2]].forEach(([lx, lz], li) => {
         const ly = getAnalyticalGroundHeight(lx, lz);
+        worldObstacles.push({ x: lx, z: lz, r: 0.25 });
         const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 2.9, 6), umbPoleMat);
         lp.position.set(lx, ly + 1.45, lz); lp.castShadow = false;
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), lampBulbMat);

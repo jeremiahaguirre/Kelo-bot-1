@@ -246,6 +246,29 @@ function parseChatActionRequest(message) {
           run: () => (inLA && typeof laCallKuber === 'function' ? laCallKuber() : false)
         };
       }
+      if (/\b(act(ing)?|audition|movie|film|casting|studio lot)\b/.test(s)) {
+        const unlocked = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
+        const inLA = typeof laTripPhase === 'function' && laTripPhase() === 'la';
+        return {
+          label: inLA ? 'Auditioning at the LA Studio Lot' : 'Taking the train to LA to audition',
+          reply: !unlocked
+            ? 'The LA train line is not unlocked yet — turn on Los Angeles in the World tab and I can catch the train to audition at the Studio Lot!'
+            : inLA
+              ? 'Heading over to the Studio Lot casting office to audition for a role!'
+              : 'Catching the train to Los Angeles to audition for an acting role at the Studio Lot!',
+          run: () => {
+            if (!unlocked) return false;
+            if (inLA && typeof LA_ACTIVITIES !== 'undefined') {
+              const act = LA_ACTIVITIES.find(a => a.key === 'studio:act');
+              if (act && typeof laWorld !== 'undefined' && laWorld) return act.run(laWorld);
+            }
+            if (typeof window !== 'undefined') window._laWantActivity = 'studio:act';
+            if (typeof laTripStart === 'function') return laTripStart('Asked in Chat');
+            if (typeof ensureLaLoaded === 'function') return ensureLaLoaded().then(() => (typeof laTripStart === 'function' ? laTripStart('Asked in Chat') : false));
+            return false;
+          }
+        };
+      }
       if (/\b(go to la|los angeles|trip to la|office (job|shift)|hollywood|pier)\b/.test(s)) {
         const unlocked = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
         return {

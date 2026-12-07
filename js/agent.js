@@ -2235,6 +2235,7 @@ async function generateLLMDecision(trigger, image = null) {
       const sitText = `${currentPlaceLabel()} ${trigger || ''} ${focus ? focus.title : ''} ${intent || ''}`;
       const relevantLessons = typeof outcomeRelevantForAI === 'function' ? outcomeRelevantForAI(sitText, 4) : [];
       const visionSnap = image || (Math.random() < 0.35 ? captureVisionSnapshot() : null);
+      const laOn = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
       const prompt = `MOMENT: decide what you want to do next. There is no menu: go anywhere, stay put, rest, create, explore, make art, start or resume a project, work towards one of your long goals, ask a question, or invent something new.${phase1 ? `\nYour chosen intent: "${phase1.intent}" — Plan: ${phase1.plan}` : ''}
 
 Current state (the most relevant parts of your life right now):
@@ -2246,7 +2247,7 @@ Current state (the most relevant parts of your life right now):
 ${relevantLessons.length ? `- RELEVANT LESSONS FROM EXPERIENCE:\n  * ${relevantLessons.join('\n  * ')}\n` : ''}${ranked.lines.join('\n')}${ranked.summary ? '\n' + ranked.summary : ''}
 - Your most recent decisions: ${typeof recentDecisionsForAI === 'function' ? recentDecisionsForAI() : 'none yet'}. Choose something genuinely DIFFERENT this time: don't repeat or rephrase any of them, and don't retry something you are still waiting on (tools, materials, fuel or a delivery), or something that failed the same way before (see what you learned). Do something else meanwhile.
 - Welding: ${recentlyWelded() ? 'you welded a piece within the last 15 minutes, so "build" must be null this time' : 'one of many things you do; most decisions have no "build"'}. Pieces stand outdoors (never in town); only overflow goes to your Museum.
-- The town (x ${TOWN.minX} to ${TOWN.maxX}, z ${TOWN.minZ} to ${TOWN.maxZ}) is not yours to build in: creations, plantings, roads and digs go out of town or on the beach; art for a spot in town goes to your Museum. World: ${siteMapForAI()}
+- The town (x ${TOWN.minX} to ${TOWN.maxX}, z ${TOWN.minZ} to ${TOWN.maxZ}) is not yours to build in: creations, plantings, roads and digs go out of town or on the beach; art for a spot in town goes to your Museum. World: ${siteMapForAI()}${laOn ? `\n- Los Angeles (LA Express unlocked): You can catch the train at Valley Station to LA — explore Hollywood, the Studio Lot (audition for acting roles, get in costume & makeup, film on Stage 2, earn an acting fee, and hang the movie poster in your Museum), work an office shift Downtown, or visit the Pier and Beach.` : ''}
 ${trigger ? `- Something just prompted you (you may follow it, reinterpret it, or decline): ${brainUntrusted(trigger, 800)}` : '- Nothing prompted you. This is purely your own impulse.'}${!image && visionSnap ? '\n- Attached is a live view from your eyes right now — notice what is around you if relevant.' : ''}
 
 Return JSON:
@@ -2282,6 +2283,7 @@ ${typeof workshopPromptLine === 'function' && (typeof keloHasDiscovered !== 'fun
   "shape": null OR {"action": "chop" | "plant" | "road" | "pave" | "hill" | "hollow" | "undo", "x": number, "z": number, "toX": number, "toZ": number, "id": "an id from your list, for undo", "why": "1 sentence"} (change your world yourself, anywhere except town: the meadows, woods, mountain slopes, beach and land you made are all yours. Chop a tree with an axe, plant seeds you have, lay a gravel road, pave one of your gravel roads with asphalt (give its id), raise a hill or dig a hollow with a shovel, or undo something you added; town and the buildings are never touched. x runs ${WORLD_MIN_X} to ${WORLD_MAX_X}, z runs ${WORLD_MIN_Z} (mountain) to 9 (beach); town is x ${TOWN.minX} to ${TOWN.maxX}, z ${TOWN.minZ} to ${TOWN.maxZ}),
 ${offer.plant ? `  "runPlant": null OR {"plant": "concrete" | "asphalt", "pour": "path" | "pad", "why": "1 sentence"} (run your own plant: concrete is batched into your mixer truck and poured as a path or pad that cures over days; asphalt is made only to pave one of your gravel roads, because it cools and is wasted if it waits),
 ` : ''}${offer.trip ? `  "takeTrip": null OR {"vehicle": "one of your vehicles", "to": "the mountain | the lake | a place you know", "why": "1 sentence"} (you plan it like a person: if it can't get there on its own ground you haul it on a trailer, and ask for anything missing),
+` : ''}${laOn ? `  "goToLA": null OR {"activity": "acting" | "explore" | "office" | "beach", "why": "1 sentence"} (take the train to Los Angeles — choose "acting" to audition for a role at the Studio Lot),
 ` : ''}  "practise": null OR "one of your vehicles, your telescope or a hobby to go and practise for real right now (e.g. 'the helicopter')",
   "buildProject": null OR "one of the real things you know how to build" (look it up and ask for the materials it takes; one project at a time),
 ${typeof buildAnythingPromptLine === 'function' ? buildAnythingPromptLine() + '\n' : ''}${offer.land ? `  "expandLand": null OR {"x": number, "why": "1 sentence"} (from now on, tip the dirt you dig into the lake off the beach near x to make new land, instead of the Disposal Pit; deeper water needs more dirt),
@@ -2472,6 +2474,19 @@ function applyDecision(decision, originLabel) {
       if (typeof applyGoalDecision === 'function') applyGoalDecision(decision);
       if (decision.print && typeof printDecision === 'function') printDecision(decision.print);
       if (decision.useMachine && typeof useMachineDecision === 'function') useMachineDecision(decision.useMachine);
+      if (decision.goToLA && typeof decision.goToLA === 'object') {
+        const laOn = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
+        if (laOn) {
+          const act = String(decision.goToLA.activity || '').toLowerCase();
+          if (act === 'acting' && typeof window !== 'undefined') window._laWantActivity = 'studio:act';
+          else if (act === 'office' && typeof window !== 'undefined') window._laWantActivity = 'office:shift';
+          doWhenFree(() => {
+            if (typeof laTripStart === 'function') return laTripStart(title);
+            if (typeof ensureLaLoaded === 'function') return ensureLaLoaded().then(() => (typeof laTripStart === 'function' ? laTripStart(title) : false));
+            return false;
+          }, { key: 'go-to-la:' + (act || 'explore') });
+        }
+      }
 
       const used = findConcept(decision.usedConcept);
       if (used) used.uses = (used.uses || 0) + 1;

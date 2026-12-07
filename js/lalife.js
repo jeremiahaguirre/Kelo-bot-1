@@ -95,6 +95,12 @@ async function laLifeStop() {
 
 // Something he hasn't just done, by weight (places in LA are discovered by strolling past or visiting them)
 function laPickActivity(W) {
+      if (typeof window !== 'undefined' && window._laWantActivity) {
+        const want = window._laWantActivity;
+        window._laWantActivity = null;
+        const forced = LA_ACTIVITIES.find(a => a.key === want);
+        if (forced) return forced;
+      }
       const hasLa = id => !id || typeof keloHasDiscovered !== 'function' || keloHasDiscovered('la', id);
       const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
         .filter(x => x.w > 0 && (!x.a.place || (W.places && W.places[x.a.place] && hasLa(x.a.place))));

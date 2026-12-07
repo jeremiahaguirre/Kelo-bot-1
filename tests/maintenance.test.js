@@ -273,7 +273,7 @@ describe('maintenance: the tow truck', () => {
     assert.equal(r, 'towed');
     assert.deepEqual([...runInCtx(ctx, 'lifted')], ['down', 'up', 'down', 'stowed']);
     // the tow truck parked in front of it, the wheel-lift's reach (not the chain) from its front
-    assert.equal(runInCtx(ctx, `drives[0].x`), 3.5 + 2.2 + 5);
+    assert.equal(runInCtx(ctx, `drives[0].x`), 3.5 + runInCtx(ctx, 'MAINT_LIFT_GAP') + 5);
     assert.equal(runInCtx(ctx, `state.vehicles[0].broken.towed`), true);
     assert.equal(runInCtx(ctx, `meshes.c.rotation.z`), 0, 'set back down level');
   });

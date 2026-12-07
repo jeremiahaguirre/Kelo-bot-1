@@ -41,9 +41,11 @@ const GARAGE_SERVICES = {
   hydraulics: { title: 'a hydraulic repair', words: /hydraulic/i, needs: ['gloves', 'safetyGlasses'] },
   oil: { title: 'an oil change', words: /oil/i, needs: ['engineOil', 'oilFilter', 'gloves'] },
   brakes: { title: 'a brake job', words: /brake/i, needs: ['brakePads', 'brakeCleaner', 'airToolOil', 'gloves', 'safetyGlasses'] },
-  engine: { title: 'an engine pull and rebuild', words: /engine|motor|rebuild|pull/i, needs: ['gasketSet', 'solvent', 'engineOil', 'gloves', 'safetyGlasses'] },
-  body: { title: 'a weld repair on the frame', words: /weld|frame|body|crack/i, needs: ['migWire', 'shieldGas', 'weldHelmet', 'gloves'] },
-  battery: { title: 'a new battery', words: /battery|batteries|won't start/i, needs: ['gloves', 'safetyGlasses'] }
+  // (the first whose words match is the job: the battery is ahead of the engine, so "the engine won't start"
+  // or "the motor's battery" is the battery job; "motor" is a whole word, so a motorbike is not an engine pull)
+  battery: { title: 'a new battery', words: /battery|batteries|won['’]?t start/i, needs: ['gloves', 'safetyGlasses'] },
+  engine: { title: 'an engine pull and rebuild', words: /engine|\bmotor\b|rebuild|\bpull/i, needs: ['gasketSet', 'solvent', 'engineOil', 'gloves', 'safetyGlasses'] },
+  body: { title: 'a weld repair on the frame', words: /weld|frame|body|crack/i, needs: ['migWire', 'shieldGas', 'weldHelmet', 'gloves'] }
 };
 
 // Which vehicles the garage takes (called every frame from the cab's lamps: no new array each call)

@@ -196,3 +196,16 @@ describe('maintenance: towing in, when the tow machine is not ready or the tow f
     assert.ok(runInCtx(ctx, `garageServiceDue()`));
   });
 });
+
+describe('garage: which job the words name', () => {
+  it('a motorbike battery is the battery job, not an engine pull; won’t start with either apostrophe', () => {
+    const ctx = setup();
+    const f = t => runInCtx(ctx, `garageServiceFor({ make: ${JSON.stringify(t)} })`);
+    assert.equal(f('change the motorbike battery'), 'battery');
+    assert.equal(f('the truck won’t start'), 'battery');
+    assert.equal(f("the truck won't start"), 'battery');
+    assert.equal(f('weld the motorbike frame'), 'body');
+    assert.equal(f('pull the engine on the truck'), 'engine');
+    assert.equal(f('change the hydraulic oil'), 'hydraulics');
+  });
+});

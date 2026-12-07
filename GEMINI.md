@@ -92,7 +92,7 @@ Everything new, in LA or anywhere else, must be built at least as real as the ho
 - **Buildings and rooms:**
   - real doors (0.9 × 2.1 m and up) and storeys (3–4.6 m);
   - lifts and stairs he really uses;
-  - lit rooms (`lightPower`, `ownLight`);
+  - lit rooms: real light sources in the room, like the house's `roomLight` PointLight (`js/house.js`) or an LA shop's (`js/lashops.js`), not only emissive lenses or the global sky light;
   - materials with weathering like the home world (`hvGrime`-style dirt and wear, PBR materials);
   - things stand on the ground, with no floating or sinking.
 - **Look: the same visual systems as the home world.** Anything new must use these (or match them, where LA has its own version), at every graphics level (Low/Medium/High in `graphics()`):
@@ -235,7 +235,7 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
     - one tow empties the tank.
     Also: a low-loader trailer for tracked machines (Jeremiah's decision).
   - `fix/update-popup` (draft PR #133): Windows app 1.1.1+ shows a real update popup (app, game, portable). Independent review found Enter while typing in chat presses "Restart now" (confirmed), and the save-queue hold is redundant (restart already flushes saves). Being fixed; then Jeremiah's yes is needed to merge.
-  - `fix/std-workshop`: an audit of every part of the workshop is running (audit only so far); findings are verified independently before any fix.
+  - `fix/std-workshop`: the workshop audit (`qa-results-workshop`, `3cdc5a7`) was verified independently. Confirmed, among others: workshop website-sale money is lost unless LA has loaded (orders.js:455); welding can deadlock on the indoor queue; a failed weld still places the sculpture; titanium plate never matches its own request; machine jobs use supplies off the Storehouse shelves without fetching them; workbench 0.61 m, weld table 0.575 m, staff door 1.94 m, machines undersized; no weathering; no real interior lights. Fixes are under way. Waiting on Jeremiah: whether machine jobs should run on world time (they take 4-42 real seconds), and whether to keep the automatic 3D printer gift from "his human".
 - **Questions open with Jeremiah:**
   - whether the C-104 station and L-102 pier sheets override C-102;
   - whether road-line blasting (which never triggers on this map) should be enabled;

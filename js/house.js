@@ -10,6 +10,23 @@
 // Centre of the house walls in world space; the house faces south (+z) toward town
 const HOUSE = { x: MAP_LAYOUT.house.x, z: MAP_LAYOUT.house.z, w: 8.4, d: 6.3, wallH: 3.6, floorY: 0.02, doorW: 1.8, doorH: 3.1 };
 let houseLights = null;
+let houseFlue = null;
+// The wood stove by the hearth: Kelo keeps it going while he is home on a cold day or evening (winter all day,
+// spring and autumn before 9 and after 6, never in summer) or asleep; left alone it burns out in 20 minutes.
+// The ember glow and the chimney smoke (js/ambience.js) follow it.
+const HOUSE_STOVE_BURN_MS = 20 * 60 * 1000;
+const houseStove = { tendedAt: 0, lit: 0 };
+function houseStoveTick() {
+      const w = typeof worldNow === 'function' ? worldNow() : null;
+      const season = w ? String(w.season || '') : '';
+      const cold = season === 'Winter' || ((season === 'Autumn' || season === 'Spring') && w && (w.hour < 9 || w.hour >= 18));
+      const p = typeof state !== 'undefined' && state.botPos;
+      const home = (typeof state !== 'undefined' && state.isSleeping) || (p && Math.abs(p.x - HOUSE.x) < HOUSE.w / 2 + 3 && Math.abs(p.z - HOUSE.z) < HOUSE.d / 2 + 3);
+      if (cold && home) houseStove.tendedAt = Date.now();
+      const left = houseStove.tendedAt ? HOUSE_STOVE_BURN_MS - (Date.now() - houseStove.tendedAt) : 0;
+      houseStove.lit = Math.max(0, Math.min(1, left / (HOUSE_STOVE_BURN_MS * 0.25)));
+      return houseStove.lit;
+    }
 
 // A straight wall along local x, with rectangular holes cut for windows and doors.
 // openings: [{ x, w, y0, y1 }] measured from the wall's centre and its foot.
@@ -245,30 +262,10 @@ function buildKeloHouse3D() {
       box(0.82, ridgeY + 1.25 - floorY + 0.3, 0.92, stoneMat, chimX, (ridgeY + 1.25 + floorY - 0.3) / 2, chimZ);
       box(0.9, 0.12, 1.0, trimMat, chimX, ridgeY + 1.3, chimZ);
       box(0.24, 0.28, 0.24, trimMat, chimX, ridgeY + 1.48, chimZ);
-      const smokeGroup = new THREE.Group();
-      smokeGroup.position.set(chimX, ridgeY + 1.66, chimZ);
-      const smokeGeo = new THREE.SphereGeometry(0.16, 7, 6);
-      const smokePuffs = [0, 1, 2, 3].map(i => {
-        const sm = new THREE.Mesh(smokeGeo, new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0, depthWrite: false }));
-        sm.userData.phase = i / 4;
-        smokeGroup.add(sm);
-        return sm;
-      });
-      smokeGroup.onBeforeRender = () => {
-        const season = typeof worldNow === 'function' ? String(worldNow().season || '').toLowerCase() : '';
-        const hr = typeof worldNow === 'function' ? worldNow().hour : 12;
-        const active = (season === 'autumn' || season === 'winter' || hr < 8 || hr > 18) || (typeof state !== 'undefined' && state.isSleeping);
-        const now = performance.now() * 0.001;
-        smokePuffs.forEach(p => {
-          if (!active) { p.visible = false; return; }
-          p.visible = true;
-          const u = (now * 0.32 + p.userData.phase) % 1;
-          p.position.set(Math.sin(u * 4 + p.userData.phase * 6) * 0.22 + u * 0.35, u * 2.4, Math.cos(u * 3) * 0.14);
-          p.scale.setScalar(0.75 + u * 1.6);
-          p.material.opacity = (1 - u) * 0.26;
-        });
-      };
-      house.add(smokeGroup);
+      // The flue's top: where the chimney smoke comes out (js/ambience.js reads it; the plume follows houseStove)
+      houseFlue = new THREE.Object3D();
+      houseFlue.position.set(chimX, ridgeY + 1.62, chimZ);
+      house.add(houseFlue);
 
       // --- Modern floating timber deck porch with glass balustrade & steel pergola canopy
       const porchD = 1.6, porchW = 4.2;
@@ -648,8 +645,9 @@ function updateHouseLights(instant) {
       L.lanternGlow.emissiveIntensity = 0.1 + 1.4 * L.level;
       L.bulbMat.emissiveIntensity = 0.1 + 1.6 * L.level;
       if (L.emberMat) {
-        const nowS = performance.now() * 0.001;
-        const flicker = L.level > 0.05 ? (Math.sin(nowS * 5.3) * 0.14 + Math.sin(nowS * 8.7) * 0.08) * L.level : 0;
-        L.emberMat.emissiveIntensity = Math.max(0.2, 0.35 + 1.15 * L.level + flicker);
+        // (the embers glow only while the stove burns)
+        const lit = houseStoveTick(), nowS = performance.now() * 0.001;
+        const flicker = lit > 0.05 ? (Math.sin(nowS * 5.3) * 0.14 + Math.sin(nowS * 8.7) * 0.08) * lit : 0;
+        L.emberMat.emissiveIntensity = lit > 0.02 ? 0.35 + 1.0 * lit + 0.3 * L.level + flicker : 0.03;
       }
     }

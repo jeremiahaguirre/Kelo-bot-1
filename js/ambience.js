@@ -95,7 +95,12 @@ function ambAirLook() {
 let ambSmoke = null;
 function ambChimneys() {
       const out = [];
-      if (typeof HOUSE !== 'undefined') out.push({ x: HOUSE.x - HOUSE.w / 2 - 0.45, y: HOUSE.floorY + HOUSE.wallH + 2.1 + 1.5, z: HOUSE.z - 1.6 });
+      // (the top of the house's flue, js/house.js houseFlue; the old estimate put it 1.2 m up in the air)
+      if (typeof houseFlue !== 'undefined' && houseFlue) {
+        houseFlue.updateWorldMatrix(true, false);
+        const p = houseFlue.getWorldPosition(new THREE.Vector3());
+        out.push({ x: p.x, y: p.y, z: p.z });
+      } else if (typeof HOUSE !== 'undefined') out.push({ x: HOUSE.x - HOUSE.w / 2 - 0.45, y: HOUSE.floorY + HOUSE.wallH + 2.1 + 1.5, z: HOUSE.z - 1.6 });
       return out;
     }
 function ambBuildSmoke() {
@@ -564,9 +569,12 @@ function ambFrame(now) {
       if (ambSmoke) {
         const u = ambSmoke.material.uniforms, k = 0.3 + 0.7 * s.day;
         u.smokeColor.value.set(0.78 * k + 0.05, 0.78 * k + 0.05, 0.8 * k + 0.07);
-        // a thicker plume on cold days, mornings and evenings
+        // smoke only while his stove burns (js/house.js houseStove), thicker in winter and in the cold of the
+        // morning and evening; it thins out as the fire dies
         const season = typeof seasonApplied !== 'undefined' ? seasonApplied : 'Summer';
-        u.smokeAmt.value = (season === 'Winter' ? 0.6 : season === 'Summer' ? 0.22 : 0.4) + 0.2 * Math.max(s.dusk, s.night);
+        const lit = typeof houseStove !== 'undefined' ? houseStove.lit : 0;
+        const want = lit * ((season === 'Winter' ? 0.6 : 0.4) + 0.2 * Math.max(s.dusk, s.night));
+        u.smokeAmt.value += (want - u.smokeAmt.value) * Math.min(1, dt * 0.5);
       }
       ambUpdateFlags();
       ambUpdatePools();

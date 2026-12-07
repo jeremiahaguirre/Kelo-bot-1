@@ -1633,9 +1633,9 @@ const BRAIN_PARTS = [
   // photos he liked at the NetNode cafe (js/photobrowse.js): small thumbnails and their credits, capped
   { key: 'kelo1_brain_v4_photos', fields: ['photoFavourites'] },
   // valley edits and multi-step projects (unbounded / rarely-changing)
-  { key: 'kelo1_brain_v4_world', fields: ['worldEdits', 'projects', 'buildProjects'] },
+  { key: 'kelo1_brain_v4_world', fields: ['worldEdits', 'projects', 'buildProjects'], exact: true },
   // creations, custom shapes and Museum murals
-  { key: 'kelo1_brain_v4_creations', fields: ['inventedCreations', 'shapeLibrary', 'murals'] }
+  { key: 'kelo1_brain_v4_creations', fields: ['inventedCreations', 'shapeLibrary', 'murals'], exact: true }
 ];
 const BRAIN_PICTURES_KEY = 'kelo1_brain_v4_shop_pictures';
 const brainWritten = {};   // storage key -> what was last written there (nothing is rewritten unchanged)
@@ -1712,8 +1712,11 @@ function savePersistentBrainStateNow() {
         const fullCheck = Date.now() - brainPartsCheckedAt > 60000;
         if (fullCheck) brainPartsCheckedAt = Date.now();
         BRAIN_PARTS.forEach(part => {
-          const sig = brainPartSignature(part.fields);
-          if (!fullCheck && brainPartSig[part.key] === sig && part.key in brainWritten) return;
+          // `exact` parts (world edits, projects, creations, murals) change in the middle and in place (a build
+          // step 3 -> 4), which no cheap signature sees: they are always turned into text and compared, as
+          // when they were in the main save (writeBrainKey still skips an unchanged write)
+          const sig = part.exact ? null : brainPartSignature(part.fields);
+          if (sig !== null && !fullCheck && brainPartSig[part.key] === sig && part.key in brainWritten) return;
           const data = {};
           part.fields.forEach(f => { data[f] = state[f]; });
           writeBrainKey(part.key, JSON.stringify(data));

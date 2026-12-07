@@ -126,7 +126,8 @@ function laDriveLimit(d, v, dist, vEnd, why) {
       if (dist <= 0.02 && vEnd > 0) d.vCap = Math.min(d.vCap, vEnd);
       else if (dist <= 0.02 && v > 0.5) { d.aReq = Math.max(d.aReq, K.brakeHard * 2); d.vCap = 0; }
       else {
-        if (v > vEnd) d.aReq = Math.max(d.aReq, (v * v - vEnd * vEnd) / (2 * Math.max(dist, 0.001)));
+        // (slowing for a slower stretch, a corner, is never more than its usual braking)
+        if (v > vEnd) d.aReq = Math.max(d.aReq, vEnd > 0 ? Math.min(K.brake, (v * v - vEnd * vEnd) / (2 * Math.max(dist, 0.001))) : (v * v) / (2 * Math.max(dist, 0.001)));
         d.vCap = Math.min(d.vCap, Math.sqrt(vEnd * vEnd + 2 * K.brake * Math.max(dist, 0)));
       }
       if (vEnd === 0) d.stopS = Math.min(d.stopS, d.s + Math.max(0, dist));
@@ -140,6 +141,8 @@ function laDriveAhead(d, o, p, ax, az) {
       if (same > 0.5 && along > 0 && along < 60 && Math.abs(dx * az - dz * ax) < 2.2) {
         const vo = Math.max(0, (o.v || 0) * same);
         laDriveLimit(d, d.v, along - d.len / 2 - o.len / 2 - 2.5 - d.v * 1.5, vo, 'car ahead');
+        // (and room to stop behind it at its usual braking, should it stop as hard as a car can)
+        laDriveLimit(d, d.v, along - d.len / 2 - o.len / 2 - 2.5 + vo * vo / (2 * d.spec.brakeHard), 0, 'car ahead');
       }
     }
 function laDriveLaneBusy(d, list, p, ax, az) {

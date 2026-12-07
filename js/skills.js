@@ -57,6 +57,8 @@ function skillCandidates() {
         const kind = /balloon/i.test(v.name) ? 'balloon' : v.kind;
         const word = SKILL_WORDS.find(s => s.kind === kind) || w;
         if (!word || v.kind === 'trailer') return; // a trailer is towed, not practised
+        // (a broken-down machine won't go, and one chained on the low-loader isn't driven: neither is practised)
+        if (v.broken) return;
         // A snowmobile only counts when there's snow it can get to, by itself or on its trailer (js/trips.js)
         if (kind === 'snowmobile' && !(typeof snowmobileHasSnow === 'function' ? snowmobileHasSnow(v) : /winter/i.test(typeof currentSeason === 'function' ? currentSeason() : ''))) return;
         out.push({ key: `${word.verb} ${word.noun}`, label: `${word.verb} the ${word.noun}`, vehicle: v, kind });

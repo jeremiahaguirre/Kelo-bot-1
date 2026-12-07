@@ -323,3 +323,110 @@ describe('M6: a food order says what was really asked for, and asks again later'
     assert.equal(state.requestsToUser.filter(r => /flour|eggs/i.test(r.requestedGear)).length, 2);
   });
 });
+
+describe('H3: machine jobs take real time on the world clock', () => {
+  // A machine with a main step, steps after it in the same stop, and a post-processing stop
+  function cycleSetup() {
+    const ctx = setup();
+    const state = getState(ctx);
+    state.belongings = [];
+    state.workshop = { known: { fdm: { at: 1 } } };
+    runInCtx(ctx, `
+      var __log = [];
+      var WORKSHOP_MACHINES = {
+        fdm: { key: 'fdm', name: 'Prusa FDM printer', short: 'FDM printer', needs: [],
+          plan: job => {
+            const name = job.product || ('An FDM-printed thing ' + Math.floor(Math.random() * 1e6));
+            return { title: 'Printing', product: name, stops: [
+              { key: 'fdm', act: async ctx => { await machineStep(ctx, 'Slicing the model', 10); __log.push('slice');
+                await machineStep(ctx, 'Printing ' + name, 7000); __log.push('after-print-step');
+                await machineStep(ctx, 'Flexing it off the steel sheet', 10); __log.push('flex'); return true; } },
+              { key: 'wash', act: async ctx => { __log.push('post'); return true; } }
+            ], finish: () => { addMadeThing(name, 'FDM printer'); __log.push('finish'); } };
+          } }
+      };
+      // the Workshop visit: each stop in turn, stopping when a machine is left running
+      goIntoWorkshop = async plan => { const r = []; for (const st of plan.stops) { if (plan.leave && plan.leave()) break;
+        r.push(await st.act({ say() {}, work() {}, wait: ms => new Promise(res => setTimeout(res, Math.min(ms, 5))), animate: ms => new Promise(res => setTimeout(res, Math.min(ms, 5))) })); } return r; };
+      buildWorkshop3D = () => {};
+    `);
+    return { ctx, state };
+  }
+
+  it('game time: one world hour is 30 real minutes; the FDM cycle is 3 game hours', () => {
+    const { ctx } = cycleSetup();
+    assert.equal(runInCtx(ctx, 'wsWorldHourMs()'), 30 * 60000);
+    assert.equal(runInCtx(ctx, 'wsGameTime(30 * 60000)'), '1 h');
+    assert.equal(runInCtx(ctx, 'wsGameTime(45 * 60000)'), '1 h 30 min');
+    assert.equal(runInCtx(ctx, 'WS_CYCLES.fdm.hours * wsWorldHourMs()'), 3 * 30 * 60000);
+  });
+
+  it('an unattended print is started, he leaves, and nothing is made until he collects it', async () => {
+    const { ctx, state } = cycleSetup();
+    const t0 = Date.now();
+    assert.equal(await runInCtx(ctx, `runMachineJob('fdm', {}, 'test')`), 'running');
+    // the stop's own code runs to its end (its later machine steps are skipped), the next stop waits
+    assert.deepEqual(Array.from(runInCtx(ctx, '__log')), ['slice', 'after-print-step', 'flex']);
+    assert.ok(Date.now() - t0 < 10000);
+    assert.equal(state.workshop.cycles.length, 1);
+    const rec = state.workshop.cycles[0];
+    assert.equal(rec.alone, true);
+    assert.equal(rec.durMs, 3 * 30 * 60000);
+    assert.equal(state.workshop.made.length, 0);
+    // not done yet: no collection, however often the tick runs
+    assert.equal(await runInCtx(ctx, `wsCollectCycle(state.workshop.cycles[0])`), false);
+    // done (its time has passed on the clock): he collects it, the post stop runs, then the product
+    rec.startAt -= rec.durMs + 1000;
+    assert.equal(await runInCtx(ctx, `wsCollectCycle(state.workshop.cycles[0])`), true);
+    assert.deepEqual(Array.from(runInCtx(ctx, '__log')), ['slice', 'after-print-step', 'flex', 'post', 'finish']);
+    assert.equal(state.workshop.cycles.length, 0);
+    assert.equal(state.workshop.made[0].name, rec.product);
+  });
+
+  it('after a reload a running print finishes under the name it was started with, never instantly', async () => {
+    const { ctx, state } = cycleSetup();
+    await runInCtx(ctx, `runMachineJob('fdm', {}, 'test')`);
+    const rec = JSON.parse(JSON.stringify(state.workshop.cycles[0]));
+    // a new page: same save, no plans in memory
+    const b = cycleSetup();
+    b.state.workshop.cycles = [rec];
+    runInCtx(b.ctx, 'var __sched = []; doWhenFree = (fn, o) => __sched.push(o.key);');
+    runInCtx(b.ctx, 'wsCycleTick()');
+    assert.equal(runInCtx(b.ctx, '__sched.length'), 0);
+    assert.equal(await runInCtx(b.ctx, `wsCollectCycle(state.workshop.cycles[0])`), false);
+    b.state.workshop.cycles[0].startAt -= rec.durMs + 1000;
+    runInCtx(b.ctx, 'wsCycleTick()');
+    assert.equal(runInCtx(b.ctx, '__sched.length'), 1);
+    assert.equal(await runInCtx(b.ctx, `wsCollectCycle(state.workshop.cycles[0])`), true);
+    assert.equal(b.state.workshop.made[0].name, rec.product);
+  });
+
+  it('hands-on work counts only while he is at it, and a reload half-way sends him back to finish it', async () => {
+    const { ctx, state } = cycleSetup();
+    runInCtx(ctx, `WS_CYCLES.fdm = { step: /^Printing /, hours: 0.0002, alone: false };`);   // 0.36 s of real work
+    assert.equal(await runInCtx(ctx, `runMachineJob('fdm', {}, 'test')`), true);
+    assert.deepEqual(Array.from(runInCtx(ctx, '__log')), ['slice', 'after-print-step', 'flex', 'post', 'finish']);
+    assert.equal(state.workshop.cycles.length, 0);
+    // a save from half-way through the work: he goes back, does the rest, then finishes it
+    const b = cycleSetup();
+    runInCtx(b.ctx, `WS_CYCLES.fdm = { step: /^Printing /, hours: 0.0002, alone: false };`);
+    b.state.workshop.cycles = [{ id: 'cyc-x', key: 'fdm', job: { product: 'An FDM-printed bracket' }, product: 'An FDM-printed bracket', title: 'Printing An FDM-printed bracket',
+      alone: false, startAt: Date.now() - 1e6, durMs: 360, doneMs: 180, stopIdx: 0, stopKey: 'fdm', floor: 1 }];
+    const t0 = Date.now();
+    assert.equal(await runInCtx(b.ctx, `wsCollectCycle(state.workshop.cycles[0])`), true);
+    assert.ok(Date.now() - t0 >= 150, 'the remaining work takes its time');
+    assert.equal(b.state.workshop.made[0].name, 'An FDM-printed bracket');
+    assert.equal(b.state.workshop.cycles.length, 0);
+  });
+});
+
+describe('H3: welds and pours are hands-on real time too', () => {
+  it('a weld bead is 45 game minutes (22.5 real), a pour 30 game minutes (15 real); every cycle has a real time', () => {
+    const ctx = weldSetup();
+    for (const f of ['js/machines.js', 'js/shopmaker.js']) loadScript(ctx, f);
+    assert.equal(runInCtx(ctx, 'WELD_BEAD_GAME_HOURS * wsWorldHourMs()'), 22.5 * 60000);
+    assert.equal(runInCtx(ctx, 'CAST_POUR_GAME_HOURS * wsWorldHourMs()'), 15 * 60000);
+    const bad = JSON.parse(runInCtx(ctx, `JSON.stringify(Object.entries(WS_CYCLES).filter(([, c]) => !(c.hours > 0) || !(c.step && typeof c.step.test === 'function') || (c.alone && !c.collect)).map(([k]) => k))`));
+    assert.deepEqual(bad, []);
+  });
+});

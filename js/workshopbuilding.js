@@ -1737,6 +1737,8 @@ async function runWorkshopVisit(plan) {
         const taskLight = new THREE.PointLight(0xffe8c2, 0, 7, 1.8);
         wsGroup.add(taskLight);
         for (const stop of plan.stops || []) {
+          // (a machine left running by itself: the stops after it wait for the collection, js/machines.js)
+          if (plan.leave && plan.leave()) break;
           const floor = stop.floor || 1;
           workshopTrip.stop = { key: stop.key || null, i: plan.stops.indexOf(stop), n: plan.stops.length, t0: performance.now() };
           if (floor !== workshopTrip.floor && !veh) cur = await wsChangeFloor(site, cur, floor);

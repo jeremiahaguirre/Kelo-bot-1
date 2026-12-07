@@ -135,8 +135,85 @@ function workshopState() {
       if (!Array.isArray(w.queue)) w.queue = [];
       // Supplies he has carried over from the Storehouse and set down in the Workshop: { lower-case name: copies }
       if (!w.kept || typeof w.kept !== 'object' || Array.isArray(w.kept)) w.kept = {};
+      // Machine cycles running on the world clock (wsCycleStart): [{ id, key, job, product, title, startAt, durMs, ... }]
+      if (!Array.isArray(w.cycles)) w.cycles = [];
       return w;
     }
+
+// --- Real cycle times, on the world clock --------------------------------------------------------------
+// Jeremiah (2026-12-07): Workshop jobs take game time. One world day is 12 real hours (js/worldclock.js
+// WORLD_DAY_MS), so one world hour is 30 real minutes. Each machine's main step (step: its title) takes the
+// real time below, counted on the wall clock (Date.now()), so it goes on in a hidden tab and while the page
+// is closed. alone: the machine runs by itself once started (he sets it up, starts it, goes off and comes
+// back to collect); otherwise it is hands-on work and he stays for all of it. Times are typical figures for a
+// small part like the ones he makes (a bracket, a pedal, a dash mount, a gear, a small sign).
+const WS_CYCLES = {
+  // Prusa MK4: a ~40 g PETG part at 0.2 mm layers, PrusaSlicer estimate about 2.5-3.5 h
+  fdm: { step: /^Printing /, hours: 3, alone: true, collect: 'Taking the print off the steel sheet' },
+  // Formlabs Form 3 (SLA, 50 um layers, ~5 cm tall part): about 4 h; DLP and MSLA expose a whole layer at once: about 2 h
+  sla: { step: /layer by layer$/, hours: 4, alone: true, collect: 'Lifting the platform off and draining it' },
+  dlp: { step: /layer by layer$/, hours: 2, alone: true, collect: 'Lifting the platform off and draining it' },
+  msla: { step: /layer by layer$/, hours: 2, alone: true, collect: 'Lifting the platform off and draining it' },
+  // EOS Formiga P 110 (SLS): a build plus the slow cool in the chamber, about 12 h
+  sls: { step: /^Sintering /, hours: 12, alone: true, collect: 'Taking the cooled build cake out' },
+  // EOS M 290 (DMLS/SLM, 316L at 40 um layers): a small part about 16 h
+  dmls: { step: /^Laser-melting /, hours: 16, alone: true, collect: 'Opening the chamber and lifting the build plate out' },
+  // HP Jet Fusion 5200 (MJF): a build about 11 h, then it cools in the build unit
+  mjf: { step: /^Fusing /, hours: 11, alone: true, collect: 'Rolling the build unit out' },
+  // Stratasys J850 (PolyJet): a small multi-material part about 6 h
+  polyjet: { step: /^Jetting /, hours: 6, alone: true, collect: 'Taking the part off the tray' },
+  // ExOne InnoventX (binder jetting): printing a small job about 4 h
+  binder: { step: /^Binder jetting /, hours: 4, alone: true, collect: 'Lifting the box out of the printer' },
+  // Arcam Q10 (EBM, Ti-6Al-4V): a build about 15 h
+  ebm: { step: /^EBM melting /, hours: 15, alone: true, collect: 'Venting the chamber and taking the build out' },
+  // Mcor LOM (paper laminate): a small model about 5 h
+  lom: { step: /^Gluing and cutting sheet/, hours: 5, alone: true, collect: 'Lifting the block off the plate' },
+  // Sodick wire EDM: a 10 mm steel gear, a rough cut and two skim passes, about 1.5 h (it runs lights-out)
+  edm: { step: /out of the plate$/, hours: 1.5, alone: true, collect: 'Taking the part out of the tank' },
+  // Haas VS-1/VS-3: a small aluminium part, facing plus profile and pockets, a cycle of about 30 min
+  haasvs1: { step: /^Cutting with flood coolant/, hours: 0.5, alone: true, collect: 'Opening the doors, blowing the chips off' },
+  haasvs3: { step: /^Cutting with flood coolant/, hours: 0.5, alone: true, collect: 'Opening the doors, blowing the chips off' },
+  // Waldrich Coburg Taurus: roughing and finishing a big casting, about 6 h
+  taurus: { step: /^Milling /, hours: 6, alone: true, collect: 'Stopping the gantry and checking the part' },
+  // LPKF ProtoMat: milling the traces of a small two-layer board, about 45 min
+  pcbmill: { step: /^Milling the traces/, hours: 0.75, alone: true, collect: 'Taking the board off the mill' },
+  // PCB line: pick-and-place of a small board runs by itself, about 15 min
+  pcbline: { step: /^Placing the components/, hours: 0.25, alone: true, collect: 'Taking the board off the placer' },
+  // Hands-on (he stays): a CNC router job is watched (fire risk), about 45 min for a sign or a part
+  avid4896: { step: /^Routing /, hours: 0.75 }, avid60120: { step: /^Routing /, hours: 0.75 }, altmill: { step: /^Routing /, hours: 0.75 },
+  shopsaber: { step: /^Routing /, hours: 0.75 }, laguna: { step: /^Routing /, hours: 0.75 },
+  // A laser cutter is never left alone: cutting an acrylic enclosure, about 15 min
+  laser: { step: /^Laser cutting /, hours: 0.25 },
+  // DED robot cell, watched while it deposits: a small part about 3 h
+  ded: { step: /^Depositing /, hours: 3 },
+  // Fabricating a trailer hitch: tacking and MIG welding it out, about 1.5 h
+  migtig: { step: /^Tacking and MIG welding/, hours: 1.5 },
+  // CNC plasma: cutting a few brackets out of a sheet, about 15 min
+  plasma: { step: /out of the plate$/, hours: 0.25 },
+  // Glass: shaping a small piece at the bench, about 30 min of the work
+  glassstudio: { step: /^Shaping at the bench/, hours: 0.5 },
+  // Woodshop: sanding a small piece of furniture through four grits by hand, about 45 min
+  woodshop: { step: /^Sanding through/, hours: 0.75 },
+  // Wood lathe: turning a bowl from a blank, about 1.5 h
+  woodturning: { step: /^Turning the bowl/, hours: 1.5 }
+};
+function wsWorldHourMs() { return (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 12 * 3600000) / 24; }
+// Real milliseconds as game time: "2 h 10 min", "25 min"
+function wsGameTime(ms) {
+      const min = Math.max(0, Math.round(ms / (wsWorldHourMs() / 60)));
+      if (min < 60) return `${Math.max(1, min)} min`;
+      const h = Math.floor(min / 60), m = min % 60;
+      return m ? `${h} h ${m} min` : `${h} h`;
+    }
+function wsCycleLeft(rec, now = Date.now()) {
+      return rec.alone ? Math.max(0, rec.startAt + rec.durMs - now) : Math.max(0, rec.durMs - (rec.doneMs || 0));
+    }
+// The job being worked right now (set by runMachineJob and wsCollectCycle for one visit)
+let wsCycleRun = null;
+// Plans of cycles started this session (after a reload the plan is made again from the saved job)
+const wsCyclePlans = new Map();
+// Cycles being worked in a visit right now (an attended one is resumed only if nobody is at it)
+const wsCycleLive = new Set();
 
 // --- Supplies kept in the Workshop -----------------------------------------------------------------
 // A delivery goes onto a Storehouse shelf. Before a job he takes what the machine needs off the shelf and
@@ -524,7 +601,24 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
         // He sets them down at the machine, at the first stop, before he starts
         const stops = (plan.stops || []).map((st, i) => (i === 0 && sup.fetched.length ? { ...st, act: async ctx => { wsSetDownSupplies(sup.fetched); return st.act(ctx); } } : st));
         // (a plan with its own visit, like the garage hall's, goes there instead of into the Workshop)
-        const results = plan.visit ? await plan.visit() : await goIntoWorkshop({ vehicle: job.vehicle || null, stops });
+        wsCycleRun = { key, job, plan, rec: null, leave: false };
+        const results = plan.visit ? await plan.visit() : await goIntoWorkshop({ vehicle: job.vehicle || null, stops, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
+        const started = wsCycleRun && wsCycleRun.leave && wsCycleRun.rec;
+        if (wsCycleRun && wsCycleRun.rec) {
+          wsCycleLive.delete(wsCycleRun.rec.id);
+          // a hands-on cycle finished in this visit is done with; one left half done is resumed later
+          if (!started && wsCycleRun.rec.done) { const w0 = workshopState(); w0.cycles = w0.cycles.filter(c => c !== wsCycleRun.rec); }
+        }
+        wsCycleRun = null;
+        if (started && results) {
+          // An unattended cycle is running: the product comes when he collects it (wsCollectCycle)
+          state.moodTitle = wsBadgeTitle(`Left the ${def.short || def.name} running`);
+          state.speechBubble = `The ${def.name} is running: about ${wsGameTime(started.durMs)} to go. I'll come back for ${wsThing(started.product || 'it')}.`;
+          if (typeof wsCycleStartedNote === 'function') wsCycleStartedNote(started);
+          savePersistentBrainState();
+          renderAllUI();
+          return 'running';
+        }
         if (plan.visit && results) wsSetDownSupplies(sup.fetched);
         if (!results) {
           state.speechBubble = `I couldn't get into the Workshop just now. I'll try the ${def.name} later.`;
@@ -542,6 +636,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
         renderAllUI();
         return ok;
       } finally {
+        wsCycleRun = null;
         workshopJobRunning = null;
         state.isPracticing = false;
       }
@@ -558,6 +653,10 @@ function wsBadgeTitle(t, max = 42) {
     }
 
 async function machineStep(ctx, title, ms, anim = null, speech = null) {
+      // An unattended cycle was just started in this visit: the rest of this stop waits for the collection
+      if (wsCycleRun && wsCycleRun.leave) return;
+      const cyc = wsCycleRun && WS_CYCLES[wsCycleRun.key];
+      const isCycle = Boolean(cyc && cyc.step.test(title) && !(wsCycleRun.rec && wsCycleRun.rec.alone));
       title = wsBadgeTitle(title);
       ctx.say(title, speech);
       if (ctx.def) ctx.work();
@@ -665,7 +764,8 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
           }
           window.__wsHeld = null;
         }
-        if (anim || liveWp) await ctx.animate(ms, wrappedAnim);
+        if (isCycle) await wsCycleStep(ctx, cyc, title, wrappedAnim);
+        else if (anim || liveWp) await ctx.animate(ms, wrappedAnim);
         else await ctx.wait(ms);
       } finally {
         if (reachFn && typeof clearKeloReach === 'function') clearKeloReach(reachFn);
@@ -680,6 +780,146 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
         if (chipGeo) chipGeo.dispose();
         if (chipMat) chipMat.dispose();
       }
+    }
+
+// The main step of a job, in real time. Unattended: the cycle is started and saved, he leaves (the rest of
+// this visit is skipped) and comes back to collect it when it is done (wsCycleTick). Hands-on: he stays and
+// works the whole time; how much is done is saved, so after a reload he goes back and does the rest.
+async function wsCycleStep(ctx, cyc, title, anim) {
+      const w = workshopState();
+      const run = wsCycleRun;
+      let rec = run.rec;
+      if (!rec) {
+        const stop = typeof workshopTrip !== 'undefined' && workshopTrip.stop ? workshopTrip.stop : { key: null, i: 0 };
+        const planStop = run.plan && run.plan.stops ? run.plan.stops[stop.i] : null;
+        rec = run.rec = {
+          id: 'cyc-' + Date.now().toString(36) + Math.floor(Math.random() * 1000), key: run.key,
+          job: { ...(run.job || {}), product: run.plan && run.plan.product || (run.job && run.job.product) || null },
+          product: run.plan && run.plan.product || null, title, alone: Boolean(cyc.alone),
+          startAt: Date.now(), durMs: Math.round(cyc.hours * wsWorldHourMs()), doneMs: 0,
+          stopIdx: stop.i, stopKey: stop.key || run.key, floor: planStop && planStop.floor || 1
+        };
+        w.cycles.push(rec);
+        wsCycleLive.add(rec.id);
+        if (run.plan) wsCyclePlans.set(rec.id, run.plan);
+        savePersistentBrainState();
+      }
+      const def = WORKSHOP_MACHINES[rec.key];
+      const name = def ? def.name : rec.key;
+      if (rec.alone) {
+        // Started: a few seconds to see it go, then he leaves it to run
+        ctx.say(wsBadgeTitle(title), `The ${name} runs by itself now: about ${wsGameTime(rec.durMs)}. I'll come back for it.`);
+        const t0 = performance.now();
+        while (performance.now() - t0 < 2500) {
+          try { anim(0.02 * (performance.now() - t0) / 2500, (performance.now() - t0) / 1000); } catch (e) {}
+          await new Promise(r => setTimeout(r, document.hidden ? 500 : 33));
+        }
+        run.leave = true;
+        state.moodTitle = wsBadgeTitle(`Left the ${def ? def.short || def.name : rec.key} running`);
+        renderAllUI();
+        return;
+      }
+      // Hands-on: real time, counted only while he is at it
+      let last = Date.now(), lastSay = 0, lastSave = Date.now();
+      const t0 = performance.now();
+      while ((rec.doneMs || 0) < rec.durMs) {
+        const now = Date.now();
+        rec.doneMs = Math.min(rec.durMs, (rec.doneMs || 0) + Math.max(0, now - last));
+        last = now;
+        try { anim(rec.doneMs / rec.durMs, (performance.now() - t0) / 1000); } catch (e) {}
+        if (now - lastSay > 5000) {
+          lastSay = now;
+          state.moodTitle = wsBadgeTitle(`${title} · ${wsGameTime(wsCycleLeft(rec))} left`, 60);
+          renderAllUI();
+        }
+        if (now - lastSave > 15000) { lastSave = now; savePersistentBrainState(); }
+        await new Promise(r => setTimeout(r, document.hidden ? 1000 : 33));
+      }
+      rec.done = true;
+      savePersistentBrainState();
+    }
+
+// A finished job's product, under the name it was started with (a plan made again after a reload may
+// otherwise pick a different name)
+function wsFinishAs(plan, product) {
+      if (!plan || !plan.finish) return;
+      if (!product) return plan.finish();
+      const orig = addMadeThing;
+      addMadeThing = (name, ...rest) => orig(product, ...rest);
+      try { plan.finish(); } finally { addMadeThing = orig; }
+    }
+
+// He goes back for a cycle: an unattended one that has finished (he collects it and runs the stops after it,
+// like washing and curing), or a hands-on one a reload interrupted (he finishes the work, then collects)
+async function wsCollectCycle(rec) {
+      const w = workshopState();
+      const def = WORKSHOP_MACHINES[rec.key];
+      if (!def || !def.plan) { w.cycles = w.cycles.filter(c => c !== rec); savePersistentBrainState(); return false; }
+      if (workshopJobRunning || wsCycleLive.has(rec.id) || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      if (rec.alone && wsCycleLeft(rec) > 0) return false;
+      const plan = wsCyclePlans.get(rec.id) || def.plan({ ...(rec.job || {}) });
+      if (!plan) return false;
+      const cyc = WS_CYCLES[rec.key] || {};
+      workshopJobRunning = { key: rec.key, at: Date.now(), title: plan.title || '', product: rec.product || plan.product || '' };
+      state.isPracticing = true;
+      wsCycleLive.add(rec.id);
+      wsCycleRun = { key: rec.key, job: rec.job, plan, rec, leave: false };
+      try {
+        state.currentLocKey = 'workshop';
+        state.customPlaceName = 'his Workshop';
+        state.moodEmoji = def.emoji || '🏭';
+        state.moodTitle = wsBadgeTitle(rec.alone ? `Going to collect from the ${def.short || def.name}` : `Back to finish at the ${def.short || def.name}`);
+        state.speechBubble = rec.alone ? `The ${def.name} should be done. Let's see.` : `I left this half done. Back to it.`;
+        renderAllUI();
+        const collect = {
+          key: rec.stopKey || rec.key, floor: rec.floor || 1, act: async ctx => {
+            if (!rec.alone && wsCycleLeft(rec) > 0) await machineStep(ctx, rec.title, 0);
+            await machineStep(ctx, cyc.collect || `Taking it off the ${def.short || def.name}`, 2500, null, rec.alone ? 'Done, and it came out right.' : null);
+            return true;
+          }
+        };
+        const stops = [collect, ...(plan.stops || []).slice((rec.stopIdx || 0) + 1)];
+        const results = await goIntoWorkshop({ vehicle: null, stops });
+        if (!results) return false;
+        const ok = results.every(r => r !== false);
+        w.cycles = w.cycles.filter(c => c !== rec);
+        wsCyclePlans.delete(rec.id);
+        w.jobs += 1;
+        w.log.unshift({ key: rec.key, at: Date.now(), ok, what: rec.product || plan.product || plan.title || def.name });
+        if (w.log.length > 30) w.log.length = 30;
+        if (ok) wsFinishAs(plan, rec.product);
+        else if (plan.failed) plan.failed();
+        savePersistentBrainState();
+        renderAllUI();
+        return ok;
+      } finally {
+        wsCycleLive.delete(rec.id);
+        wsCycleRun = null;
+        workshopJobRunning = null;
+        state.isPracticing = false;
+      }
+    }
+
+// Every few seconds: a cycle that is done, or a hands-on job left half done (a reload), gets him back
+function wsCycleTick() {
+      const w = state.workshop;
+      if (!w || !Array.isArray(w.cycles) || !w.cycles.length) return;
+      const rec = w.cycles.find(c => !wsCycleLive.has(c.id) && !c.collecting && (c.alone ? wsCycleLeft(c) <= 0 : true));
+      if (!rec || typeof doWhenFree !== 'function') return;
+      doWhenFree(() => wsCollectCycle(rec), { key: 'ws-collect:' + rec.id });
+    }
+
+// For the Workshop panel: what is running and when it is done (game time)
+function wsCyclesSummary() {
+      const w = state.workshop;
+      if (!w || !Array.isArray(w.cycles)) return [];
+      return w.cycles.map(c => {
+        const def = WORKSHOP_MACHINES[c.key];
+        const left = wsCycleLeft(c);
+        return { id: c.id, machine: def ? def.short || def.name : c.key, product: c.product, alone: c.alone,
+          text: c.alone ? (left > 0 ? `running, about ${wsGameTime(left)} left` : 'done, waiting to be collected')
+            : (wsCycleLive.has(c.id) ? `${wsGameTime(left)} of work left` : `half done (${wsGameTime(left)} of work left), he'll go back to it`) };
+      });
     }
 
 function machineSkill(key, amount = 6) {
@@ -834,7 +1074,7 @@ function workshopOnMyOwn() {
         if (qItem) { qItem.status = 'running'; w.lastBatchMachine = qItem.machine; savePersistentBrainState(); renderWorkshopBrain(); }
         const finishQueue = ok => {
           if (!qItem) return;
-          if (ok === true || ok === 'curing') {
+          if (ok === true || ok === 'curing' || ok === 'running') {
             if ((qItem.batchCount || 1) > 1) { qItem.batchCount -= 1; qItem.status = 'queued'; }
             else { const i = w.queue.indexOf(qItem); if (i >= 0) w.queue.splice(i, 1); }
           } else {
@@ -857,7 +1097,7 @@ function workshopOnMyOwn() {
       const p = runMachineJob(pick.key, pick.job, qItem ? `Queued job on the ${def.name}` : `Felt like using the ${def.name}`);
       if (qItem && p && typeof p.then === 'function') {
         return p.then(ok => {
-          if (ok === true) {
+          if (ok === true || ok === 'running') {
             if ((qItem.batchCount || 1) > 1) { qItem.batchCount -= 1; qItem.status = 'queued'; }
             else { const i = w.queue.indexOf(qItem); if (i >= 0) w.queue.splice(i, 1); }
           } else {
@@ -970,6 +1210,7 @@ function workshopStatusLine() {
         + `; waiting on supplies: ${known.filter(d => missingSupplies(d).length).map(d => d.short || d.name).slice(0, 6).join(', ') || 'none'}`
         + (outside.length ? `; outside shops: ${outside.join(', ')}` : '')
         + (queuedCount ? `; ${queuedCount} queued` : '')
+        + (wsCyclesSummary().length ? `; running: ${wsCyclesSummary().map(c => `${c.machine} ${c.text}`).join(', ')}` : '')
         + `; ${w.jobs} jobs done${w.made.length ? `, last made ${w.made[0].name}` : ''}${worn ? `; ${worn.why}` : ''}`;
     }
 
@@ -1060,7 +1301,11 @@ function renderWorkshopBrain() {
           queuedByMachine.set(q.machine, (queuedByMachine.get(q.machine) || 0) + (q.batchCount || 1));
         }
       });
-      const queueHtml = floorHudHtml + (w.queue.length ? `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">Workshop Queue (${w.queue.reduce((s, q) => s + (q.batchCount || 1), 0)})</div>`
+      // Machines running on the world clock (WS_CYCLES): what, and how long to go in game time
+      const cyc = wsCyclesSummary();
+      const cyclesHtml = cyc.length ? `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">⏱️ Running (game time)</div>` + cyc.map(c => `
+          <div class="ui-row text-2xs flex items-center gap-2"><span class="flex-1 truncate">${escapeHtml(c.machine)}: ${escapeHtml(c.product || '')}</span><span class="${c.alone ? 'text-sky-300' : 'text-amber-300'}">${escapeHtml(c.text)}</span></div>`).join('') : '';
+      const queueHtml = floorHudHtml + cyclesHtml + (w.queue.length ? `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">Workshop Queue (${w.queue.reduce((s, q) => s + (q.batchCount || 1), 0)})</div>`
         + w.queue.map((q, idx) => {
           const def = WORKSHOP_MACHINES[q.machine];
           const label = def ? (def.short || def.name) : (typeof makerShopName === 'function' ? makerShopName(q.machine) : q.machine);
@@ -1201,8 +1446,8 @@ window.addEventListener('DOMContentLoaded', () => {
     let wasRunning = false;
     w.queue.forEach(q => { if (q.status === 'running') { q.status = 'queued'; wasRunning = true; } });
     renderWorkshopBrain();
-    if (typeof perfEvery === 'function') perfEvery(5000, renderWorkshopBrain);
-    else setInterval(renderWorkshopBrain, 5000);
+    if (typeof perfEvery === 'function') { perfEvery(5000, renderWorkshopBrain); perfEvery(5000, wsCycleTick); }
+    else { setInterval(renderWorkshopBrain, 5000); setInterval(wsCycleTick, 5000); }
     if (wasRunning) {
       setTimeout(() => {
         if (typeof laState === 'function' && laState().resume) return;

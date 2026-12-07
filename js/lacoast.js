@@ -120,7 +120,9 @@ function laBuildPier(W) {
       const rail = M.white;
       const railRun = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(-(z1 - z0), x1 - x0); laBox(g, l, 0.09, 0.09, rail, (x0 + x1) / 2, Y + 1.7, (z0 + z1) / 2, { ry: yaw }); for (let k = 0; k <= l; k += 2.0) laBox(g, 0.08, 1.7, 0.08, rail, x0 + (x1 - x0) * k / l, Y + 0.85, z0 + (z1 - z0) * k / l, { shadow: false }); };
       railRun(walk.a.x, walk.a.z, walk.b.x, walk.a.z); railRun(walk.a.x, walk.b.z, walk.b.x, walk.b.z);
-      railRun(sq.a.x, sq.a.z, sq.b.x, sq.a.z); railRun(sq.a.x, sq.b.z, sq.b.x, sq.b.z); railRun(sq.a.x, sq.a.z, sq.a.x, sq.b.z);
+      // (the west side open where the walk out to the observation deck starts, js/lapier.js)
+      const extZ = { z0: sq.a.z + 14 - 3.2, z1: sq.a.z + 14 + 3.2 };
+      railRun(sq.a.x, sq.a.z, sq.b.x, sq.a.z); railRun(sq.a.x, sq.b.z, sq.b.x, sq.b.z); railRun(sq.a.x, sq.a.z, sq.a.x, extZ.z0); railRun(sq.a.x, extZ.z1, sq.a.x, sq.b.z);
       railRun(sq.b.x, sq.a.z, sq.b.x, walk.a.z); railRun(sq.b.x, walk.b.z, sq.b.x, sq.b.z);
       // pier entrance welcome arch at the top of the ramp
       const archX = walk.b.x - 0.5, archZ = (walk.a.z + walk.b.z) / 2;
@@ -375,7 +377,7 @@ function laBuildPier(W) {
       const lightPts = [];
       for (let x = walk.a.x; x <= walk.b.x + 0.1; x += 8) lightPts.push({ x, y: Y, z: walk.b.z - 0.3 });
       laStringLights(W, lightPts, 4.2, 0.6);
-      W.pier = { walk, sq, Y };
+      W.pier = { walk, sq, Y, extZ };
     }
 
 // The wheel turns a sixteenth at a time and pauses at the bottom to load (shorter with him aboard). Each step

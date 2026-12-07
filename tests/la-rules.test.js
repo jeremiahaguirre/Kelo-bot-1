@@ -382,3 +382,34 @@ describe('LA station footbridge', () => {
   });
 });
 
+
+// The far end of the pier (js/lapier.js, sheet L-102)
+describe('LA pier: the walk out to the observation deck', () => {
+  const ctx = createGameContext([]);
+  runInCtx(ctx, `var LA_U = 1.6, LA_SEA_Y = -0.7, LA_BUILDERS = []; var LA_ACTIVITIES = [];`);
+  loadScript(ctx, 'js/lapier.js');
+  const r = runInCtx(ctx, `(() => {
+    const pier = { Y: 1.0, sq: { a: { x: -391.04, z: -54.5 }, b: { x: -341.12, z: 37.0 } }, extZ: { z0: -43.7, z1: -37.3 } };
+    const P = laPierEndPlan(pier), pv = P.pav;
+    // does any leg of his way out cross the pavilion (with 0.4 units to spare)?
+    let hits = 0;
+    const pts = [{ x: -360, z: 0 }].concat(P.out);
+    for (let i = 1; i < pts.length; i++) for (let k = 0; k <= 100; k++) {
+      const x = pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k / 100, z = pts[i - 1].z + (pts[i].z - pts[i - 1].z) * k / 100;
+      if (x > pv.x0 - 0.4 && x < pv.x1 + 0.4 && z > pv.z0 - 0.4 && z < pv.z1 + 0.4) hits++;
+    }
+    return { walkLen: (P.walk.x1 - P.walk.x0) / LA_U, walkW: (P.walk.z1 - P.walk.z0) / LA_U, deck: [(P.deck.x1 - P.deck.x0) / LA_U, (P.deck.z1 - P.deck.z0) / LA_U],
+      rise: P.stair.rise / LA_U, tread: P.stair.tread / LA_U, landAboveSea: (P.stair.yl - LA_SEA_Y) / LA_U, hits };
+  })()`);
+  it('runs 37.5 m out, 4 m wide, to a 16 x 14 m deck', () => {
+    assert.equal(r.walkLen, 37.5);
+    assert.ok(Math.abs(r.walkW - 4) < 1e-9);
+    assert.equal(JSON.stringify(r.deck), JSON.stringify([16.25, 13.75]));
+  });
+  it('has real stairs down to a landing just above the sea', () => {
+    assert.ok(r.rise <= 0.18 && Math.abs(r.tread - 0.28) < 1e-9 && r.landAboveSea > 0.25 && r.landAboveSea < 0.35, JSON.stringify(r));
+  });
+  it('his way out to the binoculars goes round the carousel pavilion, not through it', () => {
+    assert.equal(r.hits, 0);
+  });
+});

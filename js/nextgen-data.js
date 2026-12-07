@@ -121,13 +121,18 @@
     return Math.sin(((Number(hour) || 12) / 12) * Math.PI * 2) * 0.28;
   }
 
+  // The solar array on the Workshop roof: 3 panels of 2.4 x 1.4 m (js/nextgen-world.js), about the size of a
+  // 650 W utility-scale module. (When the roof array's panel count changes, keep WORKSHOP_ROOF_ARRAY in step.)
+  // Output = panels x rating x sun (0 at night, rising to 1 at midday between 6:00 and 19:00) x weather
+  // (overcast rain lets through about a third). There is no battery, so none is shown.
+  const WORKSHOP_ROOF_ARRAY = { panels: 3, kwEach: 0.65 };
   function updateSolarGrid(ng, hour, weather) {
-    const h = Number(hour) || 12;
+    const h = Number.isFinite(Number(hour)) ? Number(hour) : 12;
     const sun = h >= 6 && h <= 19 ? Math.sin(((h - 6) / 13) * Math.PI) : 0;
     const wxMul = weather === 'rain' ? 0.35 : 1.0;
-    ng.solarKw = Math.round(sun * 5.2 * wxMul * 10) / 10;
-    ng.batteryPct = Math.max(15, Math.min(100, Math.round(70 + sun * 30 * wxMul)));
-    return { solarKw: ng.solarKw, batteryPct: ng.batteryPct };
+    const peakKw = Math.round(WORKSHOP_ROOF_ARRAY.panels * WORKSHOP_ROOF_ARRAY.kwEach * 100) / 100;
+    ng.solarKw = Math.round(peakKw * sun * wxMul * 100) / 100;
+    return { solarKw: ng.solarKw, panels: WORKSHOP_ROOF_ARRAY.panels, peakKw };
   }
 
   // ASCII STL from a flat list of triangle corners [x0,y0,z0, x1,y1,z1, x2,y2,z2, ...] in metres (the
@@ -188,7 +193,7 @@
 
   if (typeof globalThis !== 'undefined') {
     globalThis.keloNextGenApi = {
-      NG_KEY, FISH_SPECIES, LANG_PACKS, CHANGELOG_V114,
+      NG_KEY, FISH_SPECIES, LANG_PACKS, CHANGELOG_V114, WORKSHOP_ROOF_ARRAY,
       defaultNextGen, loadNextGen, reloadNextGen, saveNextGen,
       tideLevelFor, updateSolarGrid, buildStlFromTriangles, runAutonomousNextGenStep
     };

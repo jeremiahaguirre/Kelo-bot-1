@@ -16,9 +16,14 @@ test('nextgen: wishes, solar grid, STL export', async (t) => {
 
   await t.test('solar micro-grid & tide cycle', () => {
     const ng = api.defaultNextGen();
-    const grid = api.updateSolarGrid(ng, 12, 'clear');
-    assert.ok(grid.solarKw > 4);
-    assert.ok(grid.batteryPct >= 95);
+    // the Workshop roof array: 3 panels x 0.65 kW, scaled by the sun and the weather
+    const noon = api.updateSolarGrid(ng, 12.5, 'clear');
+    assert.equal(noon.panels, 3);
+    assert.equal(noon.peakKw, 1.95);
+    assert.ok(noon.solarKw > 1.9 && noon.solarKw <= 1.95);
+    assert.ok(api.updateSolarGrid(ng, 12.5, 'rain').solarKw < 0.7);
+    assert.equal(api.updateSolarGrid(ng, 0, 'clear').solarKw, 0);
+    assert.equal(api.updateSolarGrid(ng, 22, 'clear').solarKw, 0);
     assert.ok(Math.abs(api.tideLevelFor(3)) > 0.2);
   });
 

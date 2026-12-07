@@ -479,7 +479,7 @@
     if (!host) return;
     const st = typeof state !== 'undefined' ? state : {};
     const hr = typeof worldNow === 'function' ? worldNow().hour : 12;
-    const grid = api.updateSolarGrid(ng, hr, st.weather);
+    const grid = api.updateSolarGrid(ng, hr, typeof isRaining === 'function' && isRaining() ? 'rain' : 'clear');
     const ltApi = globalThis.keloLongTermApi;
     const hi = ltApi ? (ltApi.loadLongTerm(window.localStorage).arcadeBest || 0) : 0;
     // What he really did (js/pastimes.js keeps these)
@@ -490,7 +490,7 @@
 
     host.innerHTML = `
       <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] space-y-1 mb-2">
-        <div class="flex justify-between"><span>⚡ Solar Micro-Grid: <b>${grid.solarKw} kW</b></span><span>🔋 Battery: <b>${grid.batteryPct}%</b></span></div>
+        <div class="flex justify-between"><span>⚡ Workshop roof solar array: <b>${grid.solarKw} kW</b></span><span>${grid.panels} panels · ${grid.peakKw} kW peak</span></div>
         <div class="flex justify-between"><span>🐟 Fish caught: ${fishCaught} · ✨ Constellations: ${starsKnown}</span><span>🍳 Meals cooked: ${mealsCooked}${ng.secondPet ? ` · 🦉 ${esc(ng.secondPet)}` : ''}</span></div>
         <div class="text-sky-300/90">💭 Kelo-1 is thinking: ${esc(ng.lastAutoNote)}</div>
       </div>

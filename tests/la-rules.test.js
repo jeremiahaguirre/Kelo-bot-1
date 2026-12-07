@@ -185,6 +185,42 @@ describe('LA Kubers: routes and driving', () => {
     assert.equal(r.same, 'car ahead');
     assert.notEqual(r.across, 'car ahead');
   });
+  it('corners are true arcs of 5.5 m, taken at no more than 3 m/s² sideways', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: -100 });
+      const R = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), o = {};
+      let minR = Infinity;
+      R.zones.forEach(z => {
+        // the circle through three points 2 units apart along the path
+        for (let s = z.s0 + 2; s < z.s1 - 2; s += 0.25) {
+          const a = laPathAt(R.path, s - 2, {}), b = laPathAt(R.path, s, {}), c = laPathAt(R.path, s + 2, {});
+          const ab = Math.hypot(b.x - a.x, b.z - a.z), bc = Math.hypot(c.x - b.x, c.z - b.z), ca = Math.hypot(a.x - c.x, a.z - c.z);
+          const area2 = Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x));
+          if (area2 > 1e-9) minR = Math.min(minR, ab * bc * ca / (2 * area2));
+        }
+      });
+      return { minR, lat: LA_KUBER.vTurn * LA_KUBER.vTurn / minR / 1.6 };
+    })()`);
+    assert.ok(r.minR >= 8.8 * 0.97, `tightest radius ${(r.minR / 1.6).toFixed(2)} m`);
+    assert.ok(r.lat <= 3.0, `${r.lat.toFixed(2)} m/s² sideways`);
+  });
+  it('waits for Kelo-1 on the zebra, on a green light', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
+      const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+      W.signalNs = 'red'; W.signalEw = 'green';
+      laTrip.inLA = true;
+      indoorTrip.pos = { x: LA_ORIGIN.x + 95.7 - 12.9, y: 0.15, z: LA_ORIGIN.z + 41.2 + 2.8 };   // on the zebra, in its lane
+      for (let k = 0; k < 60 * 40 && !d.done; k++) laDrive(W, d, 1 / 60);
+      const stopped = { v: d.v, line: d.light.line, why: d.why };
+      laTrip.inLA = false;
+      return stopped;
+    })()`);
+    assert.equal(r.v, 0);
+    assert.ok(r.line >= 0 && r.line < 0.1, JSON.stringify(r));
+  });
   it('people on foot cross with the green going their way, never on amber or red', () => {
     const ctx = setup();
     const r = runInCtx(ctx, `(() => {

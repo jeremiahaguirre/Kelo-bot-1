@@ -181,12 +181,12 @@ LA_BUILDERS.push(function laLifePlaces(W) {
 const LA_KUBER = {
   len: 7.68, w: 2.9, h: 2.32, clear: 0.24, floor: 0.4, wheelR: 0.552, axle: 2.3,
   vMax: 20.8,        // 13 m/s in town
-  vTurn: 6.4,        // 4 m/s round a corner (about 3 m/s² sideways on its 5.5 m curve)
+  vTurn: 6.4,        // 4 m/s round a corner: 2.9 m/s² sideways on its 5.5 m arc
   accel: 4.0,        // 2.5 m/s²
   brake: 4.8,        // 3 m/s², planned stops
   brakeLight: 6.4,   // 4 m/s², the most it brakes for a light that turns red (more than that, it goes on through)
   brakeHard: 9.6,    // 6 m/s², the most it will do (someone stepping out in front)
-  turnR: 8.8,        // 5.5 m corner curve
+  turnR: 8.8,        // corner arc radius (centre path), 5.5 m (the tightest a 2.875 m wheelbase turns is 4.2 m)
   kerbOff: 9.67,     // its middle from the street's centre line when pulled over: 0.3 m from the kerb
   seat: { x: -1.5, z: 0.62, top: 0.95 },   // the kerb-side rear seat (car frame: +x ahead, +z the kerb side)
   door: { hinge: -0.7, len: 1.6, open: 1.15 },

@@ -18,12 +18,13 @@ const LA_TRAFFIC_LOOPS = [
 const LA_DRIVE = {
   len: 7.68, axle: 2.3, wheelR: 0.552,
   vMax: 20.8,        // 13 m/s in town (each background car keeps to its own 11.5-13.4 m/s)
-  vTurn: 6.4,        // 4 m/s round a corner (about 3 m/s² sideways on its 5.5 m curve)
+  vTurn: 6.4,        // 4 m/s round a corner: 2.9 m/s² sideways on its 5.5 m arc
   accel: 4.0,        // 2.5 m/s²
   brake: 4.8,        // 3 m/s², planned stops
   brakeLight: 6.4,   // 4 m/s², the most it brakes for an amber light (more than that, it goes on through)
   brakeHard: 9.6,    // 6 m/s², the most it will do (someone stepping out in front)
-  turnR: 8.8,        // 5.5 m corner curve
+  turnR: 8.8,        // the corner arc's radius (its centre path), 5.5 m: more than the 4.2 m a car with a 2.875 m
+                     // wheelbase turns at its 0.6 rad steering lock
   kerbOff: 9.67      // its middle from the street's centre line when pulled over: 0.3 m from the kerb
 };
 const laDriveTmpA = {}, laDriveTmpB = {}, laDriveTmpC = {}, laDriveTmpD = {};
@@ -66,11 +67,15 @@ function laDriveLane(W, poly, kerbStart, kerbEnd, K = LA_DRIVE) {
       // the corners' curves
       const arcs = [];
       for (let i = 1; i < n - 1; i++) {
+        // a true circular arc of radius turnR (its centre path), tangent to the lane before and after the corner
         const d1 = dir(i - 1), d2 = dir(i), c = { x: poly[i].x - d1.z * Lin - d2.z * Lin, z: poly[i].z + d1.x * Lin + d2.x * Lin };
-        const R = Math.min(K.turnR, d1.l * 0.45, d2.l * 0.45), a = { x: c.x - d1.x * R, z: c.z - d1.z * R }, b = { x: c.x + d2.x * R, z: c.z + d2.z * R }, list = [];
-        for (let k = 0; k <= 10; k++) { const t = k / 10, u = 1 - t; list.push({ x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, z: u * u * a.z + 2 * u * t * c.z + t * t * b.z }); }
-        // (north is -z: turning from d1 to d2 is to the left when d1 x d2 < 0)
-        arcs[i] = { list, left: d1.x * d2.z - d1.z * d2.x < 0 };
+        const cr = d1.x * d2.z - d1.z * d2.x, th = Math.acos(Math.max(-1, Math.min(1, d1.x * d2.x + d1.z * d2.z)));
+        const R = Math.min(K.turnR, d1.l * 0.45 / Math.max(1e-3, Math.tan(th / 2)), d2.l * 0.45 / Math.max(1e-3, Math.tan(th / 2))), T = R * Math.tan(th / 2);
+        const a = { x: c.x - d1.x * T, z: c.z - d1.z * T }, sg = cr > 0 ? 1 : -1;
+        // (the centre: R to the inside of the turn from where it starts turning; north is -z, so d1 x d2 > 0 turns right)
+        const o = { x: a.x - d1.z * R * sg, z: a.z + d1.x * R * sg }, a0 = Math.atan2(a.z - o.z, a.x - o.x), list = [];
+        for (let k = 0; k <= 24; k++) { const an = a0 + sg * th * k / 24; list.push({ x: o.x + R * Math.cos(an), z: o.z + R * Math.sin(an) }); }
+        arcs[i] = { list, left: cr < 0 };
       }
       for (let i = 0; i < n - 1; i++) {
         const d = dir(i);
@@ -141,6 +146,10 @@ function laDriveInBox(list, d, c, box) {
       for (let i = 0; i < list.length; i++) { const o = list[i]; if (o !== d && o.pos && Math.abs(o.pos.x - c.x) < box && Math.abs(o.pos.z - c.z) < box) return true; }
       return false;
     }
+// Kelo-1 walking about LA (not riding in a Kuber)
+function laDriveKeloOnFoot() {
+      return typeof indoorTrip !== 'undefined' && Boolean(indoorTrip.pos) && typeof laTrip !== 'undefined' && Boolean(laTrip.inLA) && !laTrip.kuber;
+    }
 // Someone in the road just ahead
 function laDrivePerson(d, x, z, p, ax, az) {
       const dx = x - p.x, dz = z - p.z, along = dx * ax + dz * az;
@@ -187,6 +196,11 @@ function laDrive(W, d, dt) {
           const r = pp.root.position;
           if (Math.abs(r.x - c.c.x) < zebra && Math.abs(r.z - c.c.z) < zebra && Math.abs((r.x - p.x) * az - (r.z - p.z) * ax) < 2.6) { hold = true; break; }
         }
+        // (Kelo-1 too, when he is on foot)
+        if (!hold && laDriveKeloOnFoot()) {
+          const kx = indoorTrip.pos.x - LA_ORIGIN.x, kz = indoorTrip.pos.z - LA_ORIGIN.z;
+          if (Math.abs(kx - c.c.x) < zebra && Math.abs(kz - c.c.z) < zebra && Math.abs((kx - p.x) * az - (kz - p.z) * ax) < 2.6) hold = true;
+        }
         if (hold && line > -0.5) laDriveLimit(d, v, line, 0, st === 'red' ? 'red light' : st === 'amber' ? 'amber light' : 'crossing');
         const Lt = d.light; Lt.on = true; Lt.s = c.s; Lt.state = st; Lt.red = st !== 'green'; Lt.hold = hold; Lt.line = line;
         break;
@@ -200,8 +214,7 @@ function laDrive(W, d, dt) {
         if (pp.fixed || !pp.root.visible) continue;
         laDrivePerson(d, pp.root.position.x, pp.root.position.z, p, ax, az);
       }
-      const kp = typeof indoorTrip !== 'undefined' && indoorTrip.pos;
-      if (kp && typeof laTrip !== 'undefined' && laTrip.inLA && !laTrip.kuber) laDrivePerson(d, kp.x - LA_ORIGIN.x, kp.z - LA_ORIGIN.z, p, ax, az);
+      if (laDriveKeloOnFoot()) laDrivePerson(d, indoorTrip.pos.x - LA_ORIGIN.x, indoorTrip.pos.z - LA_ORIGIN.z, p, ax, az);
       let nv;
       if (d.aReq >= K.brake * 0.95) nv = Math.max(0, v - Math.min(d.aReq, K.brakeHard) * dt);
       else if (v < d.vCap) {

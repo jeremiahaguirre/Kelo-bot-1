@@ -724,6 +724,7 @@ function farmFieldOpDone(f, opKey) {
       if (opKey === 'spray') { if (f.pest) { f.pest = null; f.p = 0; } else { const yr = farmState().seasonYear; f.sprayCount = f.sprayYear === yr ? (f.sprayCount || 0) + 1 : 1; f.sprayYear = yr; } f.w = Math.min(f.w, 0.03); f.sprayed = (f.sprayed || 0) + 1; }
       if (opKey === 'harvest') {
         const t = Math.round((f.harvestedT || 0) * 100) / 100;
+        if (typeof bumpLifeStat === 'function') bumpLifeStat('harvests');
         farmState().harvests.unshift({ field: f.name, crop: f.crop, t, ha: Math.round(farmFieldHa(f) * 100) / 100, tPerHa: Math.round(t / farmFieldHa(f) * 100) / 100, moisture: Math.round((f.grainM || C.harvestMoisture) * 10) / 10, day: Math.floor(farmDayNow()), year: worldNow().year });
         f.history.push(f.crop); if (f.history.length > 6) f.history.shift();
         f.lastCrop = f.crop; f.crop = null; f.planned = null; f.soil = 'stubble'; f.g = 0;

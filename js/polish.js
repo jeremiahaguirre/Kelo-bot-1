@@ -42,18 +42,37 @@ function keloSideGameSettle(s, note) {
   });
 }
 
+// What Kelo-1 has really done, read from the fields the game keeps (the milestones, keepsakes and the
+// Legacy panel used to read cropsHarvested/workshopDone/madeThings/laUnlocked, which nothing writes).
+// harvests: life.harvests counts every farm harvest from now on; older saves fall back to the harvest
+// logs (each capped at 30). crafts: finished builds (life.builds) or his workshop creations.
+function keloLifeTally(s) {
+  const st = s || (typeof state !== 'undefined' ? state : null) || {};
+  const life = st.life && typeof st.life === 'object' ? st.life : {};
+  const farm = st.farm && typeof st.farm === 'object' ? st.farm : {};
+  const logged = (Array.isArray(farm.harvests) ? farm.harvests.length : 0) + (farm.mixed && Array.isArray(farm.mixed.harvests) ? farm.mixed.harvests.length : 0);
+  const la = st.la && typeof st.la === 'object' ? st.la : {};
+  return {
+    harvests: Math.max(Number(life.harvests) || 0, logged),
+    crafts: Math.max(Number(life.builds) || 0, Array.isArray(st.inventedCreations) ? st.inventedCreations.length : 0),
+    laTrips: Number(la.trips) || 0,
+    laRoles: Array.isArray(la.roles) ? la.roles.length : 0,
+    laUnlocked: Boolean(st.unlockedFeatures && st.unlockedFeatures.laExpansion)
+  };
+}
+
 (function initKeloPolish() {
   const MILESTONE_KEY = 'kelo_milestones_v1';
   const BOND_KEY = 'kelo_bond_v1';
   const REDUCED_KEY = 'kelo_reduced_motion';
 
   const KELO_MILESTONES = [
-    { id: 'first_harvest', title: 'First Harvest', desc: 'Harvested a crop on the farm', icon: '🌾', check: (s) => Boolean(s && ((s.cropsHarvested || 0) > 0 || (s.farmEarnings || 0) > 0)) },
-    { id: 'first_craft', title: 'Workshop Crafter', desc: 'Built an item in the workshop', icon: '🛠️', check: (s) => Boolean(s && ((s.workshopDone || 0) > 0 || (Array.isArray(s.madeThings) && s.madeThings.length > 0))) },
+    { id: 'first_harvest', title: 'First Harvest', desc: 'Harvested a crop on the farm', icon: '🌾', check: (s) => keloLifeTally(s).harvests > 0 },
+    { id: 'first_craft', title: 'Workshop Crafter', desc: 'Built an item in the workshop', icon: '🛠️', check: (s) => keloLifeTally(s).crafts > 0 },
     { id: 'first_vehicle', title: 'Wheels on the Road', desc: 'Added your first vehicle', icon: '🚗', check: (s) => Boolean(s && Array.isArray(s.vehicles) && s.vehicles.length > 0) },
-    { id: 'wallet_500', title: 'Nest Egg', desc: 'Saved $500 in Kelo-1’s wallet', icon: '💵', check: (s) => Boolean(s && (s.wallet || 0) >= 500) },
-    { id: 'la_arrival', title: 'California Dreaming', desc: 'Visited the LA Expansion', icon: '🌴', check: (s, la) => Boolean((la && la.inLA) || (s && s.laUnlocked)) },
-    { id: 'la_studio', title: 'Hollywood Debut', desc: 'Stepped onto Sunset Studio', icon: '🎬', check: (s, la) => Boolean(la && (la.target === 'studio' || la.place === 'studio')) }
+    { id: 'wallet_500', title: 'Nest Egg', desc: 'Saved $500 in Kelo-1’s wallet', icon: '💵', check: (s) => Boolean(s && (Number(s.wallet) || 0) >= 500) },
+    { id: 'la_arrival', title: 'California Dreaming', desc: 'Visited the LA Expansion', icon: '🌴', check: (s, la) => Boolean((la && la.inLA) || keloLifeTally(s).laTrips > 0) },
+    { id: 'la_studio', title: 'Hollywood Debut', desc: 'Acted in his first role at Sunset Studio', icon: '🎬', check: (s) => keloLifeTally(s).laRoles > 0 }
   ];
 
   const SURPRISE_POOL = [
@@ -103,8 +122,9 @@ function keloSideGameSettle(s, note) {
   function buildDynamicMilestones(s, bond, unlocked) {
     const out = [];
     const wallet = Number((s && s.wallet) || 0);
-    const crafts = Math.max(Number((s && s.workshopDone) || 0), Array.isArray(s && s.madeThings) ? s.madeThings.length : 0);
-    const harvests = Number((s && s.cropsHarvested) || 0);
+    const tally = keloLifeTally(s);
+    const crafts = tally.crafts;
+    const harvests = tally.harvests;
     const skillCount = s && s.skills ? Object.keys(s.skills).length : 0;
     const streak = Number((bond && bond.streak) || 1);
 
@@ -292,6 +312,7 @@ function keloSideGameSettle(s, note) {
 
   if (typeof globalThis !== 'undefined') {
     globalThis.keloPolishApi = {
+      keloLifeTally,
       KELO_MILESTONES, SURPRISE_POOL, dayKey, bondLevelForXp, bondTitleForLevel,
       nextScaleTarget, buildDynamicMilestones,
       evaluateMilestones, loadUnlocked, saveUnlocked,

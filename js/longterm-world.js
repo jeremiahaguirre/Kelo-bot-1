@@ -255,7 +255,7 @@
     boathouse.visible = !inLA && completed.includes('boathouse_restore');
 
     if (hallPedestal) {
-      hallPedestal.visible = !inLA && Boolean(lt && (lt.masterworks > 0 || (typeof state !== 'undefined' && state.workshopDone > 0)));
+      hallPedestal.visible = !inLA && Boolean(lt && (lt.masterworks > 0 || (typeof keloLifeTally === 'function' && keloLifeTally().crafts > 0)));
       if (hallPedestal.visible && hallPedestal.userData.trophy) hallPedestal.userData.trophy.rotation.y = now * 0.0012;
     }
 

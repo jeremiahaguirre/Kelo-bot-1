@@ -9,14 +9,20 @@ test('polish: milestone, bond, streak freeze, daily surprise, feed & scrapbook',
 
   await t.test('evaluates Homeworld and LA milestones without duplicating unlocks', () => {
     const unlocked = new Set();
-    const first = api.evaluateMilestones({ cropsHarvested: 1, wallet: 500, vehicles: [{ id: 'v1' }] }, { inLA: false }, unlocked);
+    // the fields the game really keeps: farm harvest logs / life.harvests, life.builds / inventedCreations,
+    // state.la.trips and state.la.roles (the old cropsHarvested/workshopDone fields were never written)
+    assert.deepEqual(api.evaluateMilestones({ cropsHarvested: 5, workshopDone: 5, wallet: 0 }, { inLA: false }, new Set()), []);
+
+    const first = api.evaluateMilestones({ farm: { harvests: [{ crop: 'wheat' }] }, wallet: 500, vehicles: [{ id: 'v1' }] }, { inLA: false }, unlocked);
     assert.deepEqual(first.map(m => m.id), ['first_harvest', 'first_vehicle', 'wallet_500']);
 
-    const second = api.evaluateMilestones({ cropsHarvested: 2, workshopDone: 1, wallet: 600, vehicles: [{ id: 'v1' }] }, { inLA: true, target: 'studio' }, unlocked);
-    assert.deepEqual(second.map(m => m.id), ['first_craft', 'la_arrival', 'la_studio']);
+    // being in LA is not a role: Hollywood Debut waits for a real one
+    const second = api.evaluateMilestones({ life: { harvests: 2, builds: 1 }, wallet: 600, vehicles: [{ id: 'v1' }], la: { trips: 1, roles: [] } }, { inLA: true }, unlocked);
+    assert.deepEqual(second.map(m => m.id), ['first_craft', 'la_arrival']);
 
-    const third = api.evaluateMilestones({ cropsHarvested: 3, workshopDone: 2, wallet: 900 }, { inLA: true, target: 'studio' }, unlocked);
-    assert.deepEqual(third, []);
+    const third = api.evaluateMilestones({ life: { harvests: 3, builds: 2 }, wallet: 900, la: { trips: 2, roles: [{ id: 'diner' }] } }, { inLA: false }, unlocked);
+    assert.deepEqual(third.map(m => m.id), ['la_studio']);
+    assert.deepEqual(api.evaluateMilestones({ life: { harvests: 3, builds: 2 }, wallet: 900, la: { trips: 2, roles: [{ id: 'diner' }] } }, { inLA: false }, unlocked), []);
   });
 
   await t.test('saveUnlocked and loadUnlocked round-trip cleanly via storage', () => {
@@ -80,12 +86,13 @@ test('polish: milestone, bond, streak freeze, daily surprise, feed & scrapbook',
 
   await t.test('unbounded scaling milestones & bond titles keep growing over years', () => {
     const unlocked = new Set();
-    const st = { wallet: 120000, workshopDone: 300, cropsHarvested: 600, skills: { a: {}, b: {}, c: {}, d: {} } };
+    const st = { wallet: 120000, life: { builds: 300, harvests: 600 }, skills: { a: {}, b: {}, c: {}, d: {} } };
     const bond = { streak: 400 };
     const newly = api.evaluateMilestones(st, null, unlocked, bond);
     assert.ok(newly.some(m => m.id === 'dyn_wallet_100000'));
     assert.ok(newly.some(m => m.id === 'dyn_craft_250'));
     assert.ok(newly.some(m => m.id === 'dyn_streak_365'));
+    assert.ok(newly.some(m => m.id === 'dyn_harvest_500'));
     assert.equal(api.bondTitleForLevel(50), 'Legend of Kelowna');
   });
 });

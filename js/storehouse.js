@@ -12,10 +12,11 @@ const STOREHOUSE_SCALE = 1.6;
 const STOREHOUSE_MODEL = { w: 5.2, d: 3.6, wallH: 2.6 };
 const STOREHOUSE = { x: MAP_LAYOUT.storehouse.x, z: MAP_LAYOUT.storehouse.z, w: 5.2 * STOREHOUSE_SCALE, d: 3.6 * STOREHOUSE_SCALE, wallH: 2.6 * STOREHOUSE_SCALE };
 // 36 slots a floor, as every save before 5 Dec 2026 counted them (a copy's floor is slot / 36): one rack along
-// the back, 4 tiers of 9 bays, all of it inside the stacker crane's rail. A bay is 0.48 m wide (real AS/RS
-// bins are 0.4-0.6 m).
+// the back, 4 tiers of 9 bays, all of it inside the stacker crane's rail. The model is drawn in metres and
+// scaled 1.6 into the world (1.6 units a metre): a bay is 0.48 m (0.77 world units) wide, and a thing gets
+// 0.45 m (SHELF_FIT.w, 0.72 world units) of it.
 const STORE_TIERS = 4, STORE_BAYS = 9, STORE_SLOTS_PER_FLOOR = STORE_TIERS * STORE_BAYS;
-const STORE_RACK_LEN = STOREHOUSE_MODEL.w - 0.86;   // 4.34 model units (m)
+const STORE_RACK_LEN = STOREHOUSE_MODEL.w - 0.86;   // 4.34 model units: 4.34 m
 const SHELF_SLOT = STORE_RACK_LEN / STORE_BAYS;
 // The room a thing has in its shelf slot (world units): the slot's width, the clear height under the
 // next shelf and the plank's depth. A thing bigger than that is shown smaller; long things lie across.

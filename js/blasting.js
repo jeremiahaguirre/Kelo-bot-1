@@ -193,7 +193,7 @@ function blastRouteCheck(x, z, toX, toZ, w) {
           if (typeof worldObstacles !== 'undefined') for (const ob of worldObstacles) {
             if (obstacleProbe(ob, px, pz).d >= KELO_RADIUS + 0.18) continue;
             const t = treeObs.get(ob);
-            if (t) { trees.add(t); continue; }
+            if (t && !t.hosting) { trees.add(t); continue; }                // (never the tree with his treehouse)
             return null;                                                   // something that is not a tree
           }
           const H = getAnalyticalGroundHeight, g = (Math.abs(H(px + 1, pz) - H(px - 1, pz)) + Math.abs(H(px, pz + 1) - H(px, pz - 1))) / 2;
@@ -222,6 +222,21 @@ if (typeof rwRouteOk === 'function') {
     };
 }
 let blastLastCheck = null;
+// The dozer leans into the trunk and the tree goes over away from it (along the road line, dx/dz), then the
+// blade grubs out the roots
+async function blastFellTree(tr, dozer, dx, dz) {
+      const g = tr.group, m = vehicleMeshes[dozer.id];
+      const x0 = dozer.x, z0 = dozer.z, push = 0.7;
+      const tween = typeof keloTween === 'function' ? keloTween : async (ms, fn) => fn(1);
+      await tween(1800, k => {
+        const p = Math.min(1, k * 1.5) * push, a = k * k * Math.PI / 2;
+        if (m) { m.position.x = x0 + dx * p; m.position.z = z0 + dz * p; }
+        if (g) { g.rotation.z = -a * dx; g.rotation.x = a * dz; }
+      });
+      dozer.x = Math.round((x0 + dx * push) * 100) / 100; dozer.z = Math.round((z0 + dz * push) * 100) / 100;
+      state.speechBubble = 'Timber! Blade down, roots out.';
+      await new Promise(r => setTimeout(r, 1500));
+    }
 // Remember what the chosen line needs (trees to fell, rock to blast) on the job
 if (typeof rwPickRoute === 'function') {
   const blastBasePick = rwPickRoute;
@@ -250,14 +265,31 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.clear) {
           if (!res.ok) return false;
           b.done = true;
         }
-        // trees on the line: felled and grubbed out ahead of the blade (each kept as a chop, so it stays gone)
+        // trees on the line, in order along it: he drives the dozer up to each one, pushes it over with the blade
+        // and grubs the roots out, then it is gone (kept as a chop, so it stays gone). Nothing is felled without
+        // the dozer there; without one the step waits (rwPass below says so too)
         const len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, dx = (e.toX - e.x) / len, dz = (e.toZ - e.z) / len, half = (J.width || RW_LANE_UNITS) / 2 + 1.2;
-        (typeof valleyTrees !== 'undefined' ? valleyTrees : []).filter(tr => !tr.removed).forEach(tr => {
-          const s = (tr.x - e.x) * dx + (tr.z - e.z) * dz, o = Math.abs((tr.x - e.x) * dz - (tr.z - e.z) * dx);
-          if (s < -1 || s > len + 1 || o > half) return;
+        const along = tr => (tr.x - e.x) * dx + (tr.z - e.z) * dz;
+        const onLine = (typeof valleyTrees !== 'undefined' ? valleyTrees : []).filter(tr => {
+          const s = along(tr), o = Math.abs((tr.x - e.x) * dz - (tr.z - e.z) * dx);
+          return !tr.removed && !tr.hosting && s >= -1 && s <= len + 1 && o <= half;
+        }).sort((a, b) => along(a) - along(b));
+        const dozer = onLine.length && typeof rwGearOwned === 'function' ? rwGearOwned('dozer') : null;
+        if (onLine.length && !dozer) return blastBaseClear(t);
+        for (const tr of onLine) {
+          const m = vehicleMeshes[dozer.id], b = m && typeof parkBody === 'function' ? parkBody(dozer, m) : null;
+          const back = b ? b.len / 2 + b.cx + 0.9 : 4.0;   // its blade just short of the trunk
+          const at = { x: tr.x - dx * back, z: tr.z - dz * back };
+          await driveVehicle(dozer, at, 'Bringing the dozer up to a tree on the road line');
+          if (Math.hypot(dozer.x - at.x, dozer.z - at.z) > 3) return false;
+          rwSay(t, `${t.title}: felling a tree on the line`, 'Blade up high against the trunk, push... and over it goes. Then blade down to rip the roots out.');
+          await blastFellTree(tr, dozer, dx, dz);
           removeValleyTree(tr.id, tr.x, tr.z);
-          state.worldEdits.push({ id: typeof newEditId === 'function' ? newEditId('chop') : 'chop-' + Date.now(), type: 'chop', treeId: tr.id, x: tr.x, z: tr.z, at: Date.now(), why: 'felled for the new road' });
-        });
+          const chop = { id: typeof newEditId === 'function' ? newEditId('chop') : 'chop-' + Date.now(), type: 'chop', treeId: tr.id, x: tr.x, z: tr.z, at: Date.now(), why: 'pushed over and grubbed out by the dozer for the new road' };
+          state.worldEdits.push(chop);
+          if (typeof renderEdit === 'function') renderEdit(chop);
+          if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+        }
       }
       return blastBaseClear(t);
     };

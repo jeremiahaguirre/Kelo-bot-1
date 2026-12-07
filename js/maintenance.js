@@ -808,11 +808,10 @@ async function maintTowIn(v, service) {
       const tb = parkBody(tow, vehicleMeshes[tow.id]);
       const ahead = vb.cx + vb.len / 2 + (lift ? MAINT_LIFT_GAP : MAINT_CHAIN) + tb.len / 2 - tb.cx;
       const spot = { x: v.x + fx * ahead, z: v.z + fz * ahead };
-      // (it backs up to it, as a wrecker does: first to a spot a little further on in that line, then the last
-      // stretch is a manoeuvre into place, lined up with the broken machine)
-      const via = { x: spot.x + fx * (tb.len * 0.6 + 4), z: spot.z + fz * (tb.len * 0.6 + 4) };
+      // (the last stretch is a manoeuvre into place, lined up with the broken machine: it backs up to it, as a
+      // wrecker does)
       maintNote('tow-start', { id: v.id, tow: tow.id, spot: [+spot.x.toFixed(1), +spot.z.toFixed(1)], from: [+tow.x.toFixed(1), +tow.z.toFixed(1)] });
-      await driveVehicle(tow, spot, `Bringing the ${plain(tow)} to tow the ${plain(v)}`, { rotY: a, via });
+      await driveVehicle(tow, spot, `Bringing the ${plain(tow)} to tow the ${plain(v)}`, { rotY: a });
       const off = Math.hypot(tow.x - spot.x, tow.z - spot.z), turn = Math.abs(Math.atan2(Math.sin((tow.rotY || 0) - a), Math.cos((tow.rotY || 0) - a)));
       maintNote('tow-reach', { id: v.id, off: +off.toFixed(2), turn: +turn.toFixed(3) });
       if (state.riding || off > MAINT_REACH || turn > MAINT_REACH_TURN) {

@@ -57,9 +57,19 @@ function laBuildTraffic(W) {
               m.add(bm);
             }
           });
+          const sigGeo = new THREE.BoxGeometry(0.1, 0.18, 0.24);
+          const sigMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+          const sigL = new THREE.Mesh(sigGeo, sigMat); sigL.position.set(3.55, 1.0, -1.38); sigL.visible = false; m.add(sigL);
+          const sigR = new THREE.Mesh(sigGeo, sigMat); sigR.position.set(3.55, 1.0, 1.38); sigR.visible = false; m.add(sigR);
+          const sh = new THREE.Mesh(
+            new THREE.CircleGeometry(3.8, 14).rotateX(-Math.PI / 2),
+            new THREE.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.34, depthWrite: false })
+          );
+          sh.position.y = 0.04; sh.scale.set(1.05, 1, 0.46);
+          m.add(sh);
           m.scale.setScalar(0.85);
           g.add(m);
-          cars.push({ m, path, loop: li, s: path.len * i / count, v: 0, max: 7 + (i % 3), len: 7.2 * 0.85 });
+          cars.push({ m, path, loop: li, s: path.len * i / count, v: 0, max: 7 + (i % 3), len: 7.2 * 0.85, sigR });
         }
       });
       W.group.add(g);
@@ -68,6 +78,12 @@ function laBuildTraffic(W) {
         const dark = typeof skyDarkness === 'function' ? skyDarkness() : (typeof worldNow === 'function' && worldNow().isNight ? 1 : 0);
         beamMat.opacity = Math.max(0, Math.min(1, dark)) * 0.16;
         laTrafficTick(W, dt);
+        const blink = Math.floor(t * 4) % 2 === 0;
+        cars.forEach(c => {
+          if (!c.sigR) return;
+          const nearCorner = c.path.corners && c.path.corners.some(pt => Math.hypot(pt.x - c.m.position.x, pt.z - c.m.position.z) < 22);
+          c.sigR.visible = Boolean(nearCorner && blink);
+        });
       });
     }
 

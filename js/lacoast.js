@@ -1156,6 +1156,54 @@ LA_BUILDERS.push(function laCoast(W) {
       laNavAddLine(W, [{ x, z: rz, y: py }, { x: laSheet(318, 0).x - 0.4, z: rz, y: py }, { x: W.pier.walk.b.x - 0.8, z: rz, y: LA_PIER_Y }, { x: W.pier.walk.b.x - 3, z: pz, y: LA_PIER_Y }, { x: cc.x, z: pz, y: LA_PIER_Y }, { x: W.pier.walk.a.x + 2, z: pz, y: LA_PIER_Y }, { x: wc.x + 4, z: pz, y: LA_PIER_Y }], 6);
       laNavAddLine(W, [{ x: cc.x, z: pz, y: LA_PIER_Y }, { x: cc.x, z: cc.z + 8.0, y: LA_PIER_Y }], 6);
       laNavAddLine(W, [{ x: W.pier.walk.a.x + 2, z: pz, y: LA_PIER_Y }, { x: W.pier.walk.a.x - 1.5, z: pz, y: LA_PIER_Y }, { x: W.pier.walk.a.x - 1.5, z: cs.z, y: LA_PIER_Y }, cs], 6);
+
+      // Offshore cruising sailboats & circling coastal seagulls
+      if (!(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
+        const shoreX = laSheet(LA_PLAN.shore, 0).x;
+        const boatHullMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+        const sailMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, side: THREE.DoubleSide });
+        const boats = [0, 1, 2].map(i => {
+          const bg = new THREE.Group();
+          const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 6.2), boatHullMat);
+          hull.position.y = 0.25;
+          const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 6.8, 6), laMaterials().steel);
+          mast.position.y = 3.6;
+          const sail = new THREE.Mesh(new THREE.ConeGeometry(2.2, 5.4, 3), sailMat);
+          sail.position.set(0, 3.8, -0.4);
+          sail.scale.set(0.15, 1, 1.3);
+          bg.add(hull, mast, sail);
+          bg.position.set(shoreX - 55 - i * 38, LA_SEA_Y, (i - 1) * 95);
+          W.group.add(bg);
+          return { g: bg, x: shoreX - 55 - i * 38, z0: (i - 1) * 95, dir: i % 2 === 0 ? 1 : -1, speed: 3.2 + i * 0.7, phase: i * 1.4 };
+        });
+        const gullMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
+        const wingGeo = new THREE.PlaneGeometry(0.65, 0.22);
+        const gulls = [0, 1, 2, 3, 4].map(i => {
+          const gg = new THREE.Group();
+          const lw = new THREE.Mesh(wingGeo, gullMat); lw.position.x = -0.32;
+          const rw = new THREE.Mesh(wingGeo, gullMat); rw.position.x = 0.32;
+          gg.add(lw, rw);
+          W.group.add(gg);
+          return { g: gg, lw, rw, cx: shoreX - 18 + (i % 3) * 14, cz: pz + (i - 2) * 38, r: 16 + i * 5, y: 14 + (i % 3) * 3.5, spd: 0.32 + i * 0.05, phase: i * 1.3 };
+        });
+        W.ticks.push((t) => {
+          boats.forEach(b => {
+            const span = 260;
+            const z = ((b.z0 + t * b.speed * b.dir + span) % (span * 2)) - span;
+            b.g.position.set(b.x, LA_SEA_Y + Math.sin(t * 1.6 + b.phase) * 0.14, z);
+            b.g.rotation.y = b.dir > 0 ? 0 : Math.PI;
+            b.g.rotation.z = Math.sin(t * 1.3 + b.phase) * 0.05;
+          });
+          gulls.forEach(u => {
+            const a = t * u.spd + u.phase;
+            u.g.position.set(u.cx + Math.cos(a) * u.r, u.y + Math.sin(t * 1.5 + u.phase) * 0.8, u.cz + Math.sin(a) * u.r);
+            u.g.rotation.y = -a;
+            const flap = Math.sin(t * 7.5 + u.phase) * 0.45;
+            u.lw.rotation.z = flap;
+            u.rw.rotation.z = -flap;
+          });
+        });
+      }
       laPlace(W, 'wheel', 'the Ferris wheel', { x: wc.x + 5.5, z: wc.z + 4.5, y: LA_PIER_Y });
       laPlace(W, 'carousel', 'the carousel', { x: cc.x, z: cc.z + 8.0, y: LA_PIER_Y });
       laPlace(W, 'coaster', 'the roller coaster', cs);

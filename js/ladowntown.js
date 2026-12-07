@@ -363,7 +363,15 @@ function laBuildPark(W) {
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => laCyl(g, 0.12, 0.12, 4.6, new THREE.MeshStandardMaterial({ color: play[0] }), L.x0 + 16 + a * 1.9, 2.3, L.z0 + 16 + b * 1.9, 8));
       laBox(g, 1.2, 0.15, 5, new THREE.MeshStandardMaterial({ color: play[2] }), L.x0 + 16, 1.25, L.z0 + 20.0, { rx: 0.45 });
       laBox(g, 6, 0.15, 0.15, M.steel, L.x0 + 28, 3.2, L.z0 + 15); [-3, 3].forEach(x => laBox(g, 0.15, 3.2, 0.15, M.steel, L.x0 + 28 + x, 1.6, L.z0 + 15));
-      [-1.5, 1.5].forEach(x => { laBox(g, 0.04, 2.0, 0.04, M.steel, L.x0 + 28 + x, 2.2, L.z0 + 15); laBox(g, 0.7, 0.08, 0.3, M.dark, L.x0 + 28 + x, 1.15, L.z0 + 15); });
+      const swings = [-1.5, 1.5].map((x, idx) => {
+        const sg = new THREE.Group();
+        sg.position.set(L.x0 + 28 + x, 3.2, L.z0 + 15);
+        laBox(sg, 0.04, 2.0, 0.04, M.steel, 0, -1.0, 0);
+        laBox(sg, 0.7, 0.08, 0.3, M.dark, 0, -2.05, 0);
+        g.add(sg);
+        return { sg, phase: idx * 1.1 };
+      });
+      W.ticks.push(t => { swings.forEach(s => { s.sg.rotation.x = Math.sin(t * 1.3 + s.phase) * 0.12; }); });
       // the performance circle with terraced seating (south-west of the lawn)
       const pc = { x: L.x0 + 84, z: L.z0 + 72 };
       laCyl(g, 9.0, 9.0, 0.25, new THREE.MeshStandardMaterial({ color: 0xbfb6a8, roughness: 0.8 }), pc.x, 0.2, pc.z, 32);
@@ -386,6 +394,9 @@ function laBuildPark(W) {
       laBox(g, 34, 0.05, 42, path, L.x0 + 190, 0.19, L.z0 + 62, { shadow: false });
       const trucks = [[0xf97316, 'TACOS'], [0x22c55e, 'GREENS'], [0xec4899, 'CREPES']];
       const truckWinGlow = laPolNightMat(W, { color: 0x1f2937, emissive: 0xffe4a8, on: 1.4, day: 0.1 });
+      const grillPuffs = [];
+      const vaporGeo = new THREE.SphereGeometry(0.18, 6, 5);
+      const vaporMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.24, depthWrite: false });
       W.parkTrucks = [];
       trucks.forEach(([c, n], i) => {
         const x = L.x0 + 202, z = L.z0 + 46 + i * 12, t = new THREE.Group();
@@ -396,8 +407,21 @@ function laBuildPark(W) {
         laBox(t, 1.2, 0.35, 1.0, M.steel, -0.5, 3.75, 0);
         [-2, 2.6].forEach(dx => laCyl(t, 0.5, 0.5, 2.7, M.dark, dx, 0.5, 0, 12, { rx: Math.PI / 2 }));
         const sgn = laPolSignNight(W, n, 2.6, 0.6, { bg: '#ffffff', fg: '#' + c.toString(16).padStart(6, '0'), on: 1.0, day: 0.1 }); sgn.position.set(-0.5, 3.3, -1.32); sgn.rotation.y = Math.PI; t.add(sgn);
+        for (let v = 0; v < 2; v++) {
+          const vp = new THREE.Mesh(vaporGeo, vaporMat.clone());
+          t.add(vp);
+          grillPuffs.push({ m: vp, phase: (i * 0.3 + v * 0.5) % 1 });
+        }
         t.position.set(x, 0, z); t.rotation.y = Math.PI / 2; g.add(t);
         W.parkTrucks.push({ x: x - 2.6, z, name: n });
+      });
+      W.ticks.push(t => {
+        grillPuffs.forEach(p => {
+          const u = (t * 0.45 + p.phase) % 1;
+          p.m.position.set(-0.5 + Math.sin(u * 5) * 0.16, 4.0 + u * 1.6, Math.cos(u * 4) * 0.12);
+          p.m.scale.setScalar(0.8 + u * 1.4);
+          p.m.material.opacity = (1 - u) * 0.24;
+        });
       });
       for (let i = 0; i < 4; i++) { const x = L.x0 + 180 + (i % 2) * 8, z = L.z0 + 72 + Math.floor(i / 2) * 7; laBox(g, 3, 0.1, 1.2, M.boardwalk, x, 1.0, z); [-1, 1].forEach(s2 => laBox(g, 3, 0.08, 0.4, M.boardwalk, x, 0.55, z + s2 * 1.0)); }
       // benches and lamps along the paths

@@ -552,4 +552,26 @@ LA_BUILDERS.push(function laHollywoodShops(W) {
         } catch (e) { console.warn('LA shop', key, e); }
       });
       try { laHollywoodPromenade(W); } catch (e) { console.warn('LA promenade', e); }
+      if (!(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
+        const bulbGeo = new THREE.SphereGeometry(0.11, 6, 5);
+        const bulbA = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const bulbB = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+        const marqueeBulbs = [];
+        Object.values(W.shops || {}).forEach(sh => {
+          if (!sh || !sh.door) return;
+          for (let i = -3; i <= 3; i++) {
+            const p = laShopToLocal(sh, sh.door.x + i * 1.1, sh.door.z + 0.15);
+            const bm = new THREE.Mesh(bulbGeo, i % 2 === 0 ? bulbA : bulbB);
+            bm.position.set(p.x, 4.35, p.z);
+            W.group.add(bm);
+            marqueeBulbs.push(bm);
+          }
+        });
+        W.ticks.push(t => {
+          const dark = typeof skyDarkness === 'function' ? skyDarkness() : (typeof worldNow === 'function' && worldNow().isNight ? 1 : 0);
+          const on = dark > 0.2;
+          const phase = Math.floor(t * 3.5) % 2;
+          marqueeBulbs.forEach((b, idx) => { b.visible = on && ((idx % 2) === phase || dark > 0.7); });
+        });
+      }
     });

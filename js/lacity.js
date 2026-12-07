@@ -283,6 +283,7 @@ function laPalms(W, spots) {
       trunks.castShadow = crowns.castShadow = true;
       trunks.receiveShadow = true;
       W.group.add(trunks, crowns);
+      if (W.ticks) W.ticks.push(t => { crowns.rotation.z = Math.sin(t * 0.85) * 0.008; });
     }
 
 // Street lights: a slim pole with an arm and a lamp that glows after dark (W.nightMats)

@@ -229,8 +229,31 @@ function renderVehicles3D() {
         let m = vehicleMeshes[v.id];
         if (!m) {
           m = buildVehicleMesh(v);
+          if (v.mode !== 'water' && !m.userData.contactShadow) {
+            const sh = new THREE.Mesh(
+              new THREE.CircleGeometry(v.kind === 'scooter' ? 0.55 : 1.5, 16).rotateX(-Math.PI / 2),
+              new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.28, depthWrite: false })
+            );
+            sh.position.y = 0.03;
+            sh.scale.set(1.25, 1, 0.78);
+            m.add(sh);
+            m.userData.contactShadow = sh;
+            const beamGeo = new THREE.ConeGeometry(0.9, 4.5, 10, 1, true);
+            beamGeo.rotateZ(-Math.PI / 2);
+            const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+            const beam = new THREE.Mesh(beamGeo, beamMat);
+            beam.position.set(v.kind === 'scooter' ? 2.4 : 3.2, 0.55, 0);
+            m.add(beam);
+            m.userData.headBeam = beam;
+          }
           scene.add(m);
           vehicleMeshes[v.id] = m;
+        }
+        if (m.userData.headBeam) {
+          const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
+          const riding = state.riding === v.id;
+          m.userData.headBeam.material.opacity = riding && dark > 0.25 ? 0.16 * dark : 0;
+          m.userData.headBeam.visible = m.userData.headBeam.material.opacity > 0.01;
         }
         if (state.riding !== v.id) {
           m.position.set(v.x, vehicleGroundY(v), v.z);

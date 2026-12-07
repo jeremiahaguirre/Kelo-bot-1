@@ -27,3 +27,25 @@ describe('road works: only the road supplies go into the road stock', () => {
     assert.equal(runInCtx(ctx, `rwStock('dynamite')`), 50);
   });
 });
+
+describe('road works: a pass he could not start is not done', () => {
+  it('when he cannot get to the machine, the pass returns false, the road stage does not move and no skill is gained', async () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/agenda.js', 'js/roadworks.js', 'js/blasting.js'], {
+      setInterval: () => 0, clearInterval: () => {}
+    });
+    const r = await runInCtx(ctx, `(async () => {
+      const e = { id: 'r1', x: 0, z: 0, toX: 40, toZ: 0, prog: 0, stage: 'staked' };
+      rwEdit = () => e;
+      rwGearOwned = () => ({ id: 'g', name: 'A motor grader' });
+      rwRender = () => {};
+      rwSetStage = (ed, st) => { ed.stage = st; };
+      let skills = 0, drives = 0;
+      gainSkill = () => { skills++; };
+      driveVehicle = async () => { drives++; return false; };
+      const t = { data: {} };
+      const res = await rwPass(t, 'grader', 'graded', 'Grading.');
+      return { res, drives, skills, prog: e.prog };
+    })()`);
+    assert.deepEqual({ ...r }, { res: false, drives: 1, skills: 0, prog: 0 });
+  });
+});

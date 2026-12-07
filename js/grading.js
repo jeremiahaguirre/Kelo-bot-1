@@ -339,7 +339,7 @@ function gradeEndPass(e) {
 // from where he got to, up to three more times, so a pass is only counted done where he really went
 async function gradeDriveTo(e, v, target, endF, dir, label) {
       for (let i = 0; i < 4; i++) {
-        await driveVehicle(v, target, i ? `${label} (carrying on)` : label);
+        if ((await driveVehicle(v, target, i ? `${label} (carrying on)` : label)) === false) return false;
         const f = rwProgressOf(e);
         if (dir > 0 ? f >= endF - 0.04 : f <= endF + 0.04) return true;
       }
@@ -353,7 +353,7 @@ async function gradeRoadPasses(t, stage, say, opts = {}) {
       const name = rwPlain(v.name).replace(/ with .*$/, '');
       state.speechBubble = say;
       const a = rwAlong(e, from), b = rwAlong(e, to);
-      await driveVehicle(v, a, `Bringing the ${name} to the start`);
+      if ((await driveVehicle(v, a, `Bringing the ${name} to the start`)) === false) return false;
       const G = gradePlan(e);
       // First pass: cut to the grade, the windrow rolling off the trailing end
       if ((G.done || 0) < 1) {

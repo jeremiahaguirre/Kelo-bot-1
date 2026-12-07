@@ -255,7 +255,7 @@ function forkliftMast(v, h, tilt) {
     }
 
 async function forkliftToCharger(v, label = 'Charging the forklift') {
-      if (typeof driveVehicle === 'function') await driveVehicle(v, { x: FORKLIFT_CHARGER.park.x, z: FORKLIFT_CHARGER.park.z }, 'Driving the forklift to its charger');
+      if (typeof driveVehicle === 'function' && (await driveVehicle(v, { x: FORKLIFT_CHARGER.park.x, z: FORKLIFT_CHARGER.park.z }, 'Driving the forklift to its charger')) === false) return false;
       state.moodEmoji = '🔌';
       state.moodTitle = label;
       state.speechBubble = `Battery at ${Math.round(forkliftCharge(v))}%. Plugging it in.`;
@@ -286,7 +286,7 @@ async function forkliftMovePallet(what = null, to = null, originLabel = 'Moving 
         state.speechBubble = 'Beacon on, forks low, looking where I drive.';
         renderAllUI();
         const r = PALLET_RACK;
-        await driveVehicle(v, { x: r.x, z: r.z + 3.0 }, 'Driving the forklift to the racking');
+        if ((await driveVehicle(v, { x: r.x, z: r.z + 3.0 }, 'Driving the forklift to the racking')) === false) return false;
         const m = vehicleMeshes[v.id];
         if (m) { m.rotation.y = Math.PI / 2; } // forks toward the rack
         state.moodTitle = `Lifting the pallet of ${what} off the racking`.slice(0, 80);
@@ -299,7 +299,8 @@ async function forkliftMovePallet(what = null, to = null, originLabel = 'Moving 
         await forkliftAnim(2200, k => forkliftMast(v, H + 0.05 - k * (H - 0.1), 0.08));
         state.moodTitle = `Carrying the pallet of ${what} on the forklift`.slice(0, 80);
         renderAllUI();
-        await driveVehicle(v, to, `Carrying a pallet of ${what}`);
+        // (he could not get back to it: the pallet stays on its forks, and nothing is set down)
+        if ((await driveVehicle(v, to, `Carrying a pallet of ${what}`)) === false) return false;
         state.moodTitle = `Setting the pallet of ${what} down`.slice(0, 80);
         renderAllUI();
         await forkliftAnim(1600, k => forkliftMast(v, 0.15 - k * 0.15, 0.08 * (1 - k)));

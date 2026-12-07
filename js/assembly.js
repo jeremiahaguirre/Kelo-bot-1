@@ -759,7 +759,13 @@ async function pourFoundation(p, sub, site) {
       const truck = typeof findVehicle === 'function' ? findVehicle('mixer') : null;
       try {
         if (mix && truck && typeof driveVehicle === 'function' && typeof readyToOperate === 'function' && readyToOperate(truck.name, truck, { quiet: true })) {
-          await driveVehicle(truck, { x: site.x + 4.5, z: site.z - 2.4 }, 'Driving the mixer truck to the footings');
+          // (he could not get to the mixer truck: no pour; the forms come up and the ready-mix stays in the drum)
+          if ((await driveVehicle(truck, { x: site.x + 4.5, z: site.z - 2.4 }, 'Driving the mixer truck to the footings')) === false) {
+            state.concretePours = state.concretePours.filter(x => x !== pour);
+            state.speechBubble = `I couldn't get to the mixer truck, so the ${subProse(sub.name)} waits for now.`;
+            renderAllUI();
+            return false;
+          }
         }
         const stages = [['forms', 'Setting the forms', 'Forms set level and staked, and the rebar in.'], ['pouring', 'Pouring the concrete', mix ? 'Down the chute, spread into every corner.' : 'Mixing the bags in the barrow and shovelling it in.'], ['screeded', 'Screeding it level', 'Struck off level and floated. Now it has to cure.']];
         for (const [stage, title, say] of stages) {

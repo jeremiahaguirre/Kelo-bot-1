@@ -82,7 +82,8 @@ const MAINT_FAULTS = [
   { part: 'brakes', lamp: 85, limp: 95, broken: 999, name: 'worn-out brakes', lampKey: null }
 ];
 // The garage job (GARAGE_SERVICES) that fixes each fault: its parts are what he asks for
-const MAINT_FAULT_SERVICE = { oil: 'oil', oilFilter: 'oil', airFilter: 'engine', engine: 'engine', hydraulics: 'hydraulics', tires: 'tires', tracks: 'tires', battery: 'battery', brakes: 'brakes' };
+// (a clogged air filter is changed with the oil and its filter, as in a real service, not by pulling the engine)
+const MAINT_FAULT_SERVICE = { oil: 'oil', oilFilter: 'oil', airFilter: 'oil', engine: 'engine', hydraulics: 'hydraulics', tires: 'tires', tracks: 'tires', battery: 'battery', brakes: 'brakes' };
 // A small fixed spread per machine and part, always earlier (so the same wear does not fail every machine at once)
 function maintSpread(v, part) {
       let h = 2166136261;
@@ -246,7 +247,7 @@ function maintNote(what, extra = {}) {
     }
 
 // --- The garage's services reset the new parts too ---------------------------------------------------------
-const MAINT_SERVICE_RESETS = { oil: ['oilFilter'], engine: ['oilFilter', 'airFilter'], tires: ['tracks'], brakes: [], body: [], hydraulics: [], battery: [] };
+const MAINT_SERVICE_RESETS = { oil: ['oilFilter', 'airFilter'], engine: ['oilFilter'], tires: ['tracks'], brakes: [], body: [], hydraulics: [], battery: [] };
 function maintAfterService(v, service) {
       const s = maintService(v);
       (MAINT_SERVICE_RESETS[service] || []).forEach(k => { s[k] = 0; });
@@ -328,8 +329,8 @@ if (typeof garageServiceDue === 'function') {
 // comes to the Post Office, Kelo collects it there and carries it to the shop before it counts) -----------
 // The parts a service needs, for this machine (names from MAINT_PARTS)
 const MAINT_SERVICE_PARTS = {
-  oil: v => [['oil', 1], ['oilFilter', 1]],
-  engine: v => [['oil', 1], ['oilFilter', 1], ['airFilter', 1]],
+  oil: v => [['oil', 1], ['oilFilter', 1], ['airFilter', 1]],
+  engine: v => [['oil', 1], ['oilFilter', 1]],
   tires: v => MAINT_TRACKED.has(v.kind) ? [['tracks', 1]] : [['tires', 1]],
   brakes: v => [['brakes', 1]],
   body: v => [['body', 1]],
@@ -355,7 +356,31 @@ function maintPartsMissing(v, service) {
       return maintServiceLines(v, service).filter(l => maintLedgerOf(l.key).owned < l.qty);
     }
 function maintListRequest(v, service) {
-      return (state.requestsToUser || []).find(r => r.category === 'joblist' && r.service && r.svcVehicle === v.id && r.svcKind === service && !r.declined && !r.used) || null;
+      const req = (state.requestsToUser || []).find(r => r.category === 'joblist' && r.service && r.svcVehicle === v.id && r.svcKind === service && !r.declined && !r.used) || null;
+      if (req) maintSyncList(req, v, service);
+      return req;
+    }
+// A list sent before a job's parts changed (the air filter moved from the engine job to the oil service) would
+// wait forever for a part it never asked for: the missing line is added to it once (and the list shows it
+// again). A line nothing sent yet that the job no longer needs comes off.
+function maintSyncList(req, v, service) {
+      if (!Array.isArray(req.lines)) return false;
+      const want = maintServiceLines(v, service);
+      let changed = false;
+      want.forEach(l => {
+        if (req.lines.some(x => x.id === l.id)) return;
+        if (maintLedgerOf(l.key).owned >= l.qty) return;
+        req.lines.push({ ...l, sent: 0, got: 0 });
+        changed = true;
+      });
+      const keep = req.lines.filter(x => !(x.fk === 'svc' && !want.some(l => l.id === x.id) && !(x.sent > 0) && !(x.got > 0)));
+      if (keep.length !== req.lines.length) { req.lines = keep; changed = true; }
+      if (changed) {
+        req.listRev = Date.now();
+        if (req.fulfilled && req.lines.some(x => !(x.sent > 0))) req.fulfilled = false;
+        maintNote('list-synced', { id: v.id, service, lines: req.lines.map(l => l.name) });
+      }
+      return changed;
     }
 // One list per job (the joblist card, Send all), not one request per part
 function maintSendList(v, service) {
@@ -612,6 +637,8 @@ async function maintOilSequence(stepBase, which) {
         const nw = maintPropsAdd('filterNew', fxp, under - 0.25, fzp);
         maintHold(null);
         await stepBase('New filter on, hand-tight plus three quarters', 2000, k => { nw.position.y = under - 0.25 + k * 0.2; nw.rotation.y = k * Math.PI * 3; }, 'Hand tight, then three quarters of a turn. No wrench on a new filter.');
+        // the air filter goes with the oil service (MAINT_SERVICE_PARTS.oil)
+        if (P.airFilter) await stepBase(`New air filter element in (${P.airFilter.replace(/^An? /, '')})`, 1800, null, 'Air box clips open, the dusty old element out, a clean one in, clips shut.');
         return;
       }
       if (which === 'refill') {

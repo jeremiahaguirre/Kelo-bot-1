@@ -28,7 +28,32 @@ function keloVoiceCleanText(text) {
   try {
     s = s.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, ' ');
   } catch (e) {}
+  // Smooth out technical abbreviations and dividers for natural human speech pacing
+  s = s
+    .replace(/\s*[·•—|]+\s*/g, ', ')
+    .replace(/(\d+(?:\.\d+)?)\s*°\s*C\b/gi, '$1 degrees')
+    .replace(/(\d+(?:\.\d+)?)\s*kW\b/gi, '$1 kilowatts')
+    .replace(/(\d+(?:\.\d+)?)\s*km\/h\b/gi, '$1 kilometers per hour');
   return s.replace(/\s+/g, ' ').trim();
+}
+
+function keloScoreVoice(v) {
+  if (!v) return -999;
+  const name = String(v.name || '').toLowerCase();
+  const lang = String(v.lang || '').toLowerCase();
+  let score = 0;
+  if (/^en[-_](us|ca|gb|au)\b/.test(lang)) score += 35;
+  else if (/^en\b/.test(lang)) score += 20;
+  else score -= 50;
+  // Strongly prefer modern neural / natural / studio human voices
+  if (/\b(natural|neural|online|wavenet|studio|enhanced|premium|siri)\b/.test(name)) score += 100;
+  if (/\b(aria|guy|jenny|andrew|brian|emma|ava|ryan|sonia|libby|samantha|daniel|karen|moira|serena|alex|allison|tom|oliver)\b/.test(name)) score += 55;
+  if (/\bgoogle (us|uk|australian|canadian) english\b/.test(name)) score += 45;
+  if (v.localService === false) score += 25;
+  if (v.default) score += 5;
+  // Strongly penalize robotic, legacy, or novelty voices
+  if (/\b(espeak|mbrola|festival|robot|whisper|zarvox|trinoids|boing|bubbles|cellos|albert|bad news|good news|hysterical|organ|fred|ralph|kathy|junior|princess)\b/.test(name)) score -= 150;
+  return score;
 }
 
 function keloPickVoice() {
@@ -37,9 +62,8 @@ function keloPickVoice() {
   try {
     const voices = window.speechSynthesis.getVoices() || [];
     if (!voices.length) return null;
-    const en = voices.filter(v => /^en\b/i.test(v.lang));
-    const pool = en.length ? en : voices;
-    keloVoice.preferredVoice = pool.find(v => v.default) || pool[0] || null;
+    const ranked = voices.slice().sort((a, b) => keloScoreVoice(b) - keloScoreVoice(a));
+    keloVoice.preferredVoice = ranked[0] || null;
     return keloVoice.preferredVoice;
   } catch (e) {
     return null;
@@ -169,11 +193,16 @@ function keloSpeak(text, opts = {}) {
 
   const moodParams = keloVoiceMoodParams();
   const utter = new SpeechSynthesisUtterance(clean);
-  utter.rate = typeof opts.rate === 'number' ? opts.rate : moodParams.rate;
-  utter.pitch = typeof opts.pitch === 'number' ? opts.pitch : moodParams.pitch;
-  utter.volume = typeof opts.volume === 'number' ? opts.volume : 0.9;
   const voice = keloPickVoice();
-  if (voice) utter.voice = voice;
+  if (voice) {
+    utter.voice = voice;
+    if (voice.lang) utter.lang = voice.lang;
+  }
+  utter.rate = typeof opts.rate === 'number' ? opts.rate : moodParams.rate;
+  utter.pitch = typeof opts.pitch === 'number'
+    ? opts.pitch
+    : (voice ? Math.round(Math.max(0.94, Math.min(1.06, 1.0 + (moodParams.pitch - 1.05) * 0.4)) * 1000) / 1000 : moodParams.pitch);
+  utter.volume = typeof opts.volume === 'number' ? opts.volume : 0.9;
 
   const finish = () => {
     if (keloVoice.currentUtterance === utter) {

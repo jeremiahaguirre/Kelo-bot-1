@@ -127,11 +127,15 @@ function laDriveLimit(d, v, dist, vEnd, why) {
       if (vEnd === 0) d.stopS = Math.min(d.stopS, d.s + Math.max(0, dist));
       if (d.aReq > a0 || d.vCap < c0) d.why = why;
     }
-// Another car in the way: o ahead of d in its lane and going its way
+// Another car in the way: o ahead of d in its lane and going its way. It follows it: no faster than it is
+// going (along d's way), a gap of 1.5 s at d's speed plus 2.5 units (1.6 m) behind it (stopped: 1.6 m)
 function laDriveAhead(d, o, p, ax, az) {
       if (o === d || !o.pos || !o.car) return;
-      const dx = o.pos.x - p.x, dz = o.pos.z - p.z, along = dx * ax + dz * az, oy = o.car.rotation.y;
-      if (Math.cos(oy) * ax - Math.sin(oy) * az > 0.5 && along > 0 && along < 45 && Math.abs(dx * az - dz * ax) < 2.2) laDriveLimit(d, d.v, along - d.len / 2 - o.len / 2 - 2.5, 0, 'car ahead');
+      const dx = o.pos.x - p.x, dz = o.pos.z - p.z, along = dx * ax + dz * az, oy = o.car.rotation.y, same = Math.cos(oy) * ax - Math.sin(oy) * az;
+      if (same > 0.5 && along > 0 && along < 60 && Math.abs(dx * az - dz * ax) < 2.2) {
+        const vo = Math.max(0, (o.v || 0) * same);
+        laDriveLimit(d, d.v, along - d.len / 2 - o.len / 2 - 2.5 - d.v * 1.5, vo, 'car ahead');
+      }
     }
 function laDriveInBox(list, d, c, box) {
       for (let i = 0; i < list.length; i++) { const o = list[i]; if (o !== d && o.pos && Math.abs(o.pos.x - c.x) < box && Math.abs(o.pos.z - c.z) < box) return true; }

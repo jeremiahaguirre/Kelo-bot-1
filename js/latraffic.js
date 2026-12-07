@@ -109,6 +109,10 @@ function laTrafficBlocked(W, car, pos, ahead) {
       for (const o of T.cars) {
         if (o !== car && laTrafficInLane(o.m.position.x, o.m.position.z, pos, ahead, car.len + 3.5, 2.2)) return 'car';
       }
+      // and a Kuber (js/lalife.js) driving its fare about
+      if (T.others) for (const o of T.others) {
+        if (o.pos && laTrafficInLane(o.pos.x, o.pos.z, pos, ahead, car.len / 2 + o.len / 2 + 3.5, 2.2)) return 'car';
+      }
       // a crossing just ahead: wait at the line on red, or while another car is inside it
       const nx = pos.x + ahead.x * (car.len / 2 + 3), nz = pos.z + ahead.z * (car.len / 2 + 3);
       const box = LA_ROAD_HALF + 0.5;
@@ -124,6 +128,9 @@ function laTrafficBlocked(W, car, pos, ahead) {
         }
         for (const o of T.cars) {
           if (o !== car && Math.abs(o.m.position.x - cx.x) < box && Math.abs(o.m.position.z - cx.z) < box) return 'crossing';
+        }
+        if (T.others) for (const o of T.others) {
+          if (o.pos && Math.abs(o.pos.x - cx.x) < box && Math.abs(o.pos.z - cx.z) < box) return 'crossing';
         }
       }
       return null;

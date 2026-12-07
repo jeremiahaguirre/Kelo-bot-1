@@ -137,10 +137,17 @@
       propAO.add(d);
     });
     scene.add(propAO);
+  }
+
+  let builtLA = false;
+  function ensureLaBuilt() {
+    if (builtLA || typeof scene === 'undefined' || !scene || typeof LA_ORIGIN === 'undefined') return;
+    if (typeof graphicsLevel === 'string' && graphicsLevel === 'fast') { builtLA = true; return; }
+    builtLA = true;
 
     // 16-30. LA Expansion building- & landmark-specific realism
-    const laOx = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.x : 420;
-    const laOz = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.z : 0;
+    const laOx = LA_ORIGIN.x;
+    const laOz = LA_ORIGIN.z;
 
     // 16. Sunset Studio Stage 1 blinking ON AIR sign & sweeping backlot spot
     laStageOnAir = new THREE.Mesh(
@@ -207,6 +214,7 @@
 
   keloEveryFrame((now) => {
     ensureBuilt();
+    ensureLaBuilt();
     if (!porchGlow) return;
 
     const t = now * 0.001;

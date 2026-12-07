@@ -84,6 +84,8 @@ function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
     }
 
 function laMakeOrganicTree(g, trunkMat, leafMat, x, yBase, z, scale = 1, seed = 0) {
+      // the home broadleaf with leaf cards that sway on the GPU (js/lalook.js); the old clusters where it is missing
+      if (typeof laLookTree === 'function' && laLookTree(g, x, yBase, z, scale, seed)) return;
       const h = 3.2 * scale;
       laCyl(g, 0.22 * scale, 0.34 * scale, h, trunkMat, x, yBase + h / 2, z, 8);
       // 4-5 overlapping foliage clusters instead of a single icosahedron ball
@@ -107,10 +109,9 @@ function laMakeOrganicTree(g, trunkMat, leafMat, x, yBase, z, scale = 1, seed = 
     }
 
 function laMakeRunningFountain(W, g, x, z, radius = 7.5, opts = {}) {
-      const low = typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
       const rimMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.65, metalness: 0.05 });
       const stoneMat = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.55, metalness: 0.05 });
-      if (!low && typeof finishMaterial === 'function') {
+      if (typeof finishMaterial === 'function') {   // (every level)
         finishMaterial(rimMat, 'stone');
         finishMaterial(stoneMat, 'marble');
       }
@@ -119,14 +120,14 @@ function laMakeRunningFountain(W, g, x, z, radius = 7.5, opts = {}) {
       laCyl(g, radius + 0.18, radius + 0.18, 0.14, stoneMat, x, 0.78, z, 32);
       // Rippled water surface using LA's sea normal map
       const M = laMaterials();
-      const waterMat = new THREE.MeshPhysicalMaterial({
+      const waterMat = (typeof laLookFountainMaterial === 'function' && laLookFountainMaterial(W)) || new THREE.MeshPhysicalMaterial({
         color: 0x1e88b8, roughness: 0.05, metalness: 0.05, ior: 1.333, reflectivity: 0.9,
         envMapIntensity: 1.4,
         normalMap: M.sea && M.sea.normalMap ? M.sea.normalMap.clone() : null,
         normalScale: new THREE.Vector2(0.35, 0.35),
         transparent: true, opacity: 0.86
       });
-      if (waterMat.normalMap) { waterMat.normalMap.needsUpdate = true; waterMat.normalMap.repeat.set(3, 3); }
+      if (!waterMat.userData.laLook && waterMat.normalMap) { waterMat.normalMap.needsUpdate = true; waterMat.normalMap.repeat.set(3, 3); }
       const water = new THREE.Mesh(new THREE.CylinderGeometry(radius - 0.45, radius - 0.45, 0.1, 32), waterMat);
       water.position.set(x, 0.66, z);
       water.userData.laKeep = true;
@@ -202,7 +203,7 @@ function laBuildDowntown(W) {
       const bollardGlow = laPolNightMat(W, { color: 0xfff3d6, emissive: 0xffd28a, on: 2.0, day: 0.05 });
       const plazaTrunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4f3a, roughness: 0.92 });
       const plazaLeafMat = new THREE.MeshStandardMaterial({ color: 0x528238, roughness: 0.85 });
-      if (typeof finishMaterial === 'function' && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
+      if (typeof finishMaterial === 'function') {   // (every level: the drawn finish; photo sets only Medium/High)
         finishMaterial(plazaTrunkMat, 'bark');
         finishMaterial(plazaLeafMat, 'leaf');
       }
@@ -716,13 +717,13 @@ function laBuildPark(W) {
       g.name = 'la-park';
       const z1 = laSheet(0, 1488).z, d = z1 - L.z0, cz = (L.z0 + z1) / 2;
       const turf = new THREE.MeshStandardMaterial({ color: 0x79a84e, roughness: 0.96 }), path = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.9 }), sandP = new THREE.MeshStandardMaterial({ color: 0xe2c9a0, roughness: 0.96 });
-      if (typeof finishMaterial === 'function' && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
+      if (typeof finishMaterial === 'function') {   // (every level: the drawn finish; photo sets only Medium/High)
         finishMaterial(turf, 'leaf');
         finishMaterial(path, 'stone');
         finishMaterial(sandP, 'gravel');
       }
       turf.userData.laTile = 6; path.userData.laTile = 4; sandP.userData.laTile = 3;
-      laBox(g, L.w, 0.14, d, turf, L.cx, 0.07, cz, { shadow: false });
+      if (!(typeof laLookLawn === 'function' && laLookLawn(W, g, L.w, 0.14, d, L.cx, 0.07, cz, 0x79a84e))) laBox(g, L.w, 0.14, d, turf, L.cx, 0.07, cz, { shadow: false });
       // meandering paths (gentle curves as short straight pieces)
       const curve = (pts, w = 3.2) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(L.x0 + x, 0.16, L.z0 + z))); const P = c.getSpacedPoints(40); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b.x - a.x, b.z - a.z) + 0.2; laBox(g, l, 0.04, w, path, (a.x + b.x) / 2, 0.16, (a.z + b.z) / 2, { ry: Math.atan2(-(b.z - a.z), b.x - a.x), shadow: false }); } };
       curve([[4, 8], [38, 26], [86, 18], [134, 34], [182, 14], [212, 8]]);
@@ -753,7 +754,7 @@ function laBuildPark(W) {
       for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.RingGeometry(10.5 + i * 2.1, 12.3 + i * 2.1, 32, 1, Math.PI * 0.95, Math.PI * 1.1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.8, side: THREE.DoubleSide })); ring.position.set(pc.x, 0.45 + i * 0.45, pc.z); g.add(ring); }
       // organic multi-cluster trees on the lawn
       const treeMat = new THREE.MeshStandardMaterial({ color: 0x4e7d35, roughness: 0.85 }), trunk = new THREE.MeshStandardMaterial({ color: 0x6b4f3a, roughness: 0.92 });
-      if (typeof finishMaterial === 'function' && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
+      if (typeof finishMaterial === 'function') {   // (every level: the drawn finish; photo sets only Medium/High)
         finishMaterial(treeMat, 'leaf');
         finishMaterial(trunk, 'bark');
       }
@@ -807,6 +808,7 @@ function laBuildPark(W) {
         laCyl(g, 0.06, 0.09, 3.6, M.steel, bx + 2.0, 1.9, bz - 0.5, 8);
         const gl = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), parkLampMat); gl.position.set(bx + 2.0, 3.85, bz - 0.5); g.add(gl);
       }
+      if (typeof laLookNoteGround === 'function') laLookNoteGround(W, g);   // lawn and what stands on it, for the grass
       laMergeStatic(g);
       W.group.add(g);
       W.done.park = true;

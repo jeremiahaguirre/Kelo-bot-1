@@ -129,14 +129,27 @@ const LA_PBR = {
   stucco: ['beige_wall_001', 5], promenade: ['concrete_floor_worn_001', 4], boardwalk: ['wood_table_worn', 2.5], brick: ['red_brick', 3],
   ballast: ['rock_face_03', 3.5], hill: ['rock_face_03', 10], hillDry: ['rock_face_03', 10], canopy: ['corrugated_iron', 3]
 };
+const LA_PBR_WEATHER = { stucco: 'plaster', brick: 'brick', concrete: 'concrete', concreteDark: 'concrete' };
 const laPbrCache = {};
+// Low has no photo sets (as at home, look.js lookCC0Material): the same materials get the drawn finish (texture
+// and bump, js/materials.js) instead, never flat colour. Called again when the level changes in LA.
+const LA_PBR_DRAWN = { asphalt: 'asphalt', sidewalk: 'stone', concrete: 'stone', concreteDark: 'stone', roof: 'gravel', stucco: 'plaster', promenade: 'stone', boardwalk: 'wood', brick: 'brick', ballast: 'gravel', hill: 'stone', hillDry: 'stone', canopy: 'metalroof' };
 function laPbrMaterials(M) {
       const low = typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
       Object.entries(LA_PBR).forEach(([k, [set, tile]]) => {
         const mat = M[k];
         if (!mat) return;
         mat.userData.laTile = tile;
-        if (low) return;
+        if (!mat.userData.laBase) mat.userData.laBase = { color: mat.color.getHex(), rough: mat.roughness, metal: mat.metalness };
+        const B = mat.userData.laBase;
+        mat.color.setHex(B.color);
+        if (low) {
+          mat.map = mat.normalMap = mat.roughnessMap = mat.bumpMap = null;
+          delete mat.userData.finish;
+          if (typeof finishMaterial === 'function' && LA_PBR_DRAWN[k]) finishMaterial(mat, LA_PBR_DRAWN[k]);
+          mat.needsUpdate = true;
+          return;
+        }
         const load = (kind, color) => {
           const key = set + '_' + kind;
           if (!laPbrCache[key]) {
@@ -152,11 +165,16 @@ function laPbrMaterials(M) {
         mat.map = load('diff', true);
         mat.normalMap = load('nor_gl', false);
         mat.roughnessMap = load('rough', false);
+        mat.bumpMap = null;
+        mat.roughness = B.rough; mat.metalness = B.metal;
         // (the old flat colour becomes a tint, slightly lighter so the photo's own colour shows with rich contrast)
         mat.color.lerp(new THREE.Color(0xffffff), 0.38);
         mat.needsUpdate = true;
       });
-      if (!low && typeof finishMaterial === 'function') {
+      // the walls these make (every massing's plinth, pilaster, cornice) weather like the home walls (look.js:
+      // grime and splash low down, rain streaks), on every level
+      if (typeof lookWeatherMaterial === 'function') Object.entries(LA_PBR_WEATHER).forEach(([k, key]) => { if (M[k]) lookWeatherMaterial(M[k], key); });
+      if (typeof finishMaterial === 'function' && !M.steel.userData.finish) {
         finishMaterial(M.steel, 'steel');
         finishMaterial(M.white, 'plaster');
         finishMaterial(M.paint, 'painted');
@@ -167,28 +185,61 @@ function laPbrMaterials(M) {
 
 function laDressAllBuildings(W) {
       if (!W || !W.group || typeof finishMaterial !== 'function') return;
-      if (typeof graphicsLevel === 'string' && graphicsLevel === 'fast') return;
+      // (every level: Low keeps the drawn finishes, only the photo sets are Medium/High, look.js)
       const doneMats = new Set();
       let seed = 1;
+      // how big the biggest thing made of each material is: wall finishes (and their grime) only for building-sized
+      // things; a bench, a bin or a planter gets a painted finish (no wall grime)
+      const big = new Map(), box = new THREE.Box3(), size = new THREE.Vector3();
+      W.group.updateMatrixWorld(true);
+      W.group.traverse(o => {
+        if (!o.isMesh || !o.material || Array.isArray(o.material) || !o.geometry) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).getSize(size);
+        big.set(o.material, Math.max(big.get(o.material) || 0, Math.min(size.y, Math.max(size.x, size.z))));
+      });
       W.group.traverse(o => {
         if (!o.isMesh || !o.material || (o.userData && o.userData.isLabel)) return;
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         mats.forEach(m => {
-          if (!m || !m.isMeshStandardMaterial || m.userData.finish || m.map || m.normalMap) return;
+          if (!m || !m.isMeshStandardMaterial || m.userData.finish || m.userData.keloTerrain || m.map || m.normalMap) return;
           if (m.transparent && m.opacity < 0.85) return;
           if (!doneMats.has(m)) {
             doneMats.add(m);
-            const c = m.color;
+            const c = m.color, building = (big.get(m) || 0) >= laM(3);
             const key = m.metalness >= 0.5 ? 'steel'
               : m.metalness >= 0.2 ? 'cladding'
               : (c.r > 0.55 && c.g < 0.42 && c.b < 0.38) ? 'brick'
               : 'plaster';
+            // (small things keep the drawn finish but not the walls' grime: look.js skips a material already marked)
+            if (!building && m.metalness < 0.5) m.userData.lookWeather = 'none (not a wall)';
             finishMaterial(m, key, { seed: seed++ });
           }
           if (!m.userData.laTile && typeof worldScaleUVs === 'function' && o.geometry) {
             worldScaleUVs(o.geometry, 3.5);
           }
         });
+      });
+      laGroundWeathering(W);
+    }
+// The wall grime (look.js) is measured up from the mesh's own origin: a merged group's origin is the street, but
+// an unmerged box is centred, so its grime band sat at mid-height. Each such box's origin moves to its foot.
+function laGroundWeathering(W) {
+      const seen = new Set();
+      W.group.traverse(o => {
+        if (!o.isMesh || o.isInstancedMesh || !o.geometry || seen.has(o.geometry) || Array.isArray(o.material) || !o.material || !o.material.userData.lookWeather) return;
+        if (o.rotation.x || o.rotation.z || o.geometry.userData.laFoot) return;
+        seen.add(o.geometry);
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        const y0 = o.geometry.boundingBox.min.y;
+        if (y0 > -0.01) return;
+        // (a geometry shared by several meshes moves once, and every one of them with it)
+        const users = [];
+        W.group.traverse(u => { if (u.isMesh && u.geometry === o.geometry) users.push(u); });
+        if (users.some(u => u.rotation.x || u.rotation.z)) return;
+        o.geometry.translate(0, -y0, 0);
+        o.geometry.userData.laFoot = true;
+        users.forEach(u => { u.position.y += y0 * u.scale.y; });
       });
     }
 
@@ -217,13 +268,21 @@ function laBuildWorld() {
       // whatever no detailed builder has done yet stands as a plain massing
       if (typeof laBuildMassings === 'function') try { laBuildMassings(W); } catch (e) { console.warn('LA massings', e); }
       laDressAllBuildings(W);
-      // lamps, string lights and windows glow after dark (his clock: js/worldclock.js)
+      // lamps, string lights and windows glow after dark: from the sky, as the home windows do (look.js
+      // lookUpdateWindows: night, and the dusk of the evening more than the morning's), so a dark winter
+      // afternoon or a storm lights them too; his clock only where the sky state is missing
       let nextNight = 0;
       W.ticks.push(t => {
         if (t < nextNight) return;
         nextNight = t + 1;
-        const h = typeof worldNow === 'function' ? worldNow().hour : 12;
-        const night = h < 6 || h > 20 ? 1 : h < 7.5 ? (7.5 - h) / 1.5 : h > 18.5 ? (h - 18.5) / 1.5 : 0;
+        let night;
+        if (typeof SKY_STATE !== 'undefined' && Number.isFinite(SKY_STATE.night)) {
+          const S = SKY_STATE;
+          night = Math.min(1, Math.max(S.night, (S.dusk || 0) * (S.hour > 12 ? 0.7 : 0.2), (S.overcast || 0) * 0.35));
+        } else {
+          const h = typeof worldNow === 'function' ? worldNow().hour : 12;
+          night = h < 6 || h > 20 ? 1 : h < 7.5 ? (7.5 - h) / 1.5 : h > 18.5 ? (h - 18.5) / 1.5 : 0;
+        }
         (W.nightMats || []).forEach(n => { n.mat[n.prop || 'emissiveIntensity'] = n.on * night + (n.day || 0) * (1 - night); });
       });
       return W;
@@ -233,6 +292,7 @@ function laWorldDispose(W) {
       if (W.group.parent) W.group.parent.remove(W.group);
       if (W.floors.parent) W.floors.parent.remove(W.floors);
       const shared = new Set(Object.values(laMaterials()).concat(Object.values(laTrainMaterials())));
+      if (typeof laLookTreeMats !== 'undefined') laLookTreeMats.forEach(m => shared.add(m));
       const drop = o => {
         // (crowd people share their meshes and materials, but each clone has its own skeleton: its bone texture goes)
         if (o.userData && o.userData.laShared) { o.traverse(c => { if (c.isSkinnedMesh && c.skeleton) c.skeleton.dispose(); }); return; }
@@ -263,7 +323,7 @@ function laBuildGround(W, ext) {
         if (uv) uv.setXY(i, x * 0.08, z * 0.08);
         const px = x / LA_K + 1000, py = z / LA_K + 746;
         const n = Math.sin(x * 0.13) * Math.cos(z * 0.13) * 0.06 + Math.sin((x + z) * 0.31) * 0.03;
-        if (py < LA_PLAN.hillsFoot && y > 0.4) c.setHex(y > 8 ? 0xa59c63 : 0x7c8f4b);
+        if (py < LA_PLAN.hillsFoot && y > 0.4) c.setHex(y > 8 ? 0x8f7f52 : 0x7c8f4b);
         else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb59c69 : 0xe4cf9b);
         else if (laCuttingAt(px, py) !== null) c.setHex(0x6d6860);
         else c.setHex(0x88847d);
@@ -274,7 +334,9 @@ function laBuildGround(W, ext) {
       geo.computeVertexNormals();
       const norMap = laPbrCache['rock_face_03_nor_gl'] || (typeof finishTexture === 'function' ? finishTexture('stone') : null);
       const rghMap = laPbrCache['rock_face_03_rough'] || null;
-      const gMat = new THREE.MeshStandardMaterial({
+      // the home terrain shader (js/lalook.js): dirt patches, scree and rock up the hills, sand and wet sand,
+      // strata, moss, cloud shadows, long terrain shadows; the plain material where it is missing
+      const gMat = (typeof laLookTerrain === 'function' && laLookTerrain(W)) || new THREE.MeshStandardMaterial({
         vertexColors: true, roughness: 0.92, metalness: 0,
         normalMap: laPbrCache['rock_face_03_nor_gl'] || null,
         normalScale: new THREE.Vector2(0.45, 0.45),
@@ -285,9 +347,13 @@ function laBuildGround(W, ext) {
       const ground = new THREE.Mesh(geo, gMat);
       ground.receiveShadow = true;
       ground.name = 'la-ground';
+      if (gMat.userData.laLook) ground.userData.fx = 'LA ground blend';
       W.group.add(ground);
       // the Pacific with animated wave ripples & shoreline surf
-      const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, sz + 600).rotateX(-Math.PI / 2), M.sea);
+      // (the home water shader with LA's own depth map: reflections, sun glitter, shore foam, rain rings; js/lalook.js)
+      const seaMat = (typeof laLookSeaMaterial === 'function' && laLookSeaMaterial(W)) || M.sea;
+      const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, sz + 600).rotateX(-Math.PI / 2), seaMat);
+      if (seaMat !== M.sea) sea.userData.fx = 'LA sea (reflections, glitter)';
       const shoreX = laSheet(LA_PLAN.shore, 0).x;
       sea.position.set(shoreX - 440, LA_SEA_Y, cz);
       sea.receiveShadow = true;
@@ -323,9 +389,7 @@ function laBuildGround(W, ext) {
         foam2.position.x = shoreX - 2.4 + wave2 * 0.65;
         foam2Mat.opacity = 0.14 + (wave2 * 0.5 + 0.5) * 0.22;
         swashMat.opacity = 0.34 + (1 - (wave * 0.5 + 0.5)) * 0.22;
-        const raining = typeof state !== 'undefined' && state.weather === 'rain';
-        if (M.asphalt) M.asphalt.roughness += ((raining ? 0.2 : 0.92) - M.asphalt.roughness) * 0.05;
-        if (M.sidewalk) M.sidewalk.roughness += ((raining ? 0.28 : 0.88) - M.sidewalk.roughness) * 0.05;
+        // (wet streets and puddles in the rain: js/lalook.js laLookWetFrame, from the weather's own wetShown)
       });
     }
 

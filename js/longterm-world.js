@@ -11,7 +11,7 @@
   let lighthouse = null, lhBeam = null, observatory = null, ferryPier = null;
   let footbridge = null, boathouse = null, hallPedestal = null, annivBanner = null, porchRadio = null;
   let porchWreath = null, heirloomTree = null, wildflowerGroup = null, aurora = null, meteor = null;
-  let laStar = null, laPoster = null, laLoftSign = null, laPropsFor = null;
+  let laStar = null, laPoster = null, laPropsFor = null;
   let meteorNextAt = 0, meteorStartAt = 0;
   // (filled when the world is built; read through window.keloLandmarkSites)
   const LT_LANDMARK_SITES = [];
@@ -423,15 +423,7 @@
 
     // 10. The LA Walk of Fame star and film poster (#35, #36) are built into the LA world at their real
     // places (buildLaProps)
-    const laOx = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.x : 420;
-    const laOz = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.z : 0;
-    laLoftSign = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 0.9, 0.2),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.45 })
-    );
-    laLoftSign.position.set(laOx - 24, 3.6, laOz - 16);
-    laLoftSign.visible = false;
-    scene.add(laLoftSign);
+    // (his LA home is the Tower B penthouse, js/ladowntown.js: the old loft sign is gone)
 
     // One table of the landmarks for whatever builds them stage by stage (js/projects.js MEGA_BUILDS when
     // the branches meet): where each stands, its footprint (the path obstacles) and a dry spot outside
@@ -449,7 +441,7 @@
     );
     // (on 'fast' nothing here is drawn: the meshes are taken out of the scene and their geometry and
     // materials freed; the table above keeps only numbers)
-    if (ltFast) [lighthouse, observatory, ferryPier, footbridge, boathouse, hallPedestal, porchWreath, annivBanner, porchRadio, heirloomTree, wildflowerGroup, aurora, meteor, laLoftSign].forEach(o => {
+    if (ltFast) [lighthouse, observatory, ferryPier, footbridge, boathouse, hallPedestal, porchWreath, annivBanner, porchRadio, heirloomTree, wildflowerGroup, aurora, meteor].forEach(o => {
       if (!o) return;
       scene.remove(o);
       o.traverse(m => {
@@ -554,7 +546,6 @@
     if (inLA) buildLaProps();
     if (laStar) laStar.visible = Boolean(inLA && lt && lt.laGigs > 0);
     if (laPoster) laPoster.visible = Boolean(inLA && lt && lt.laFilms && lt.laFilms.length > 0);
-    if (laLoftSign) laLoftSign.visible = Boolean(inLA && lt && lt.laLoftUnlocked);
 
     const t = now * 0.001;
     const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;

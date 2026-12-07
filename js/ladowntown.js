@@ -109,6 +109,8 @@ function laMakeOrganicTree(g, trunkMat, leafMat, x, yBase, z, scale = 1, seed = 
     }
 
 function laMakeRunningFountain(W, g, x, z, radius = 7.5, opts = {}) {
+      // the real tiered fountain: particle jets on true arcs, splashes, the overflow sheet, the basin, lights, pump hours (js/lalook.js)
+      if (typeof laLookFountain === 'function') return laLookFountain(W, g, x, z, radius, opts);
       const rimMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.65, metalness: 0.05 });
       const stoneMat = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.55, metalness: 0.05 });
       if (typeof finishMaterial === 'function') {   // (every level)

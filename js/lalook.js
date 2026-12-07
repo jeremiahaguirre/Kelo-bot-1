@@ -517,6 +517,7 @@ LA_BUILDERS.push(function laLookBuild(W) {
       const prevDispose = W.dispose;
       W.dispose = () => { laLookSkyOff(); if (typeof prevDispose === 'function') prevDispose(); };
       W.ticks.push((t) => { laLookGrassFrame(W); laLookWaterFrame(W, t); laLookFlagFrame(W, t); laLookAirFrame(); laLookWetFrame(W); });
+      W.ticks.push((t, dt) => laLookFountainFrame(W, t, dt || 0.016));
     });
 
 // --- Trees: the home broadleaf (leaf cards, GPU sway) at LA's size -------------------------------------
@@ -582,4 +583,267 @@ function laLookJoinTrees(W) {
       all.userData.laKeep = true;
       W.laLook.treeCount = trees.length;
       return joined.length;
+    }
+
+// --- Fountains (Jeremiah: "improve LA expansion fountain realism") --------------------------------------
+// A real tiered plaza fountain (the reference: a stone two-tier city fountain, basin wall 0.45 m, water 0.35 m
+// deep, a centre plume of about 3 m and arching jets of about 1.4 m), at LA_U (1.6 units a metre):
+//   jets     GPU particles on true parabolas: nozzle speed v = sqrt(2 g h) for the jet's height h, g = 9.81 m/s²;
+//            a stream near the nozzle that breaks into drops near the top, drifts a little with the shown wind,
+//            and splashes where it lands; mist near the plume's top that catches the sun (Medium, High)
+//   water    the home water shader (clear shallow water over a tiled floor), its own ripple and foam rings
+//            where the jets land (waterWakes), and rain rings like the lake
+//   overflow the upper bowl brim-full, a falling sheet from its lip into the pool, a foam ring where it lands
+//   basin    stone wall and coping, the wet darker band inside, a tiled floor, a drain, nozzle fittings
+//   night    underwater lights glow on the floor and light the spray; the pump runs 06:30-23:00 (as city
+//            fountains are timed: off overnight, the water still and the lights out)
+//   sound    the flowing water near either fountain while the pump runs (worldsfx.js asks laLookFountainSound)
+const LA_LOOK_G = 9.81 * LA_U;                     // gravity in units/s²
+const LA_LOOK_PUMP = [6.5, 23];                    // the pump's hours
+function laLookPumpOn() {
+      const h = typeof SKY_STATE !== 'undefined' && Number.isFinite(SKY_STATE.hour) ? SKY_STATE.hour : (typeof worldNow === 'function' ? worldNow().hour : 12);
+      return h >= LA_LOOK_PUMP[0] && h < LA_LOOK_PUMP[1];
+    }
+// A soft round dot for the drops and mist
+let laLookDotTex = null;
+function laLookDotTexture() {
+      if (laLookDotTex) return laLookDotTex;
+      const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+      const g = cv.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+      laLookDotTex = new THREE.CanvasTexture(cv);
+      return laLookDotTex;
+    }
+// The pool floor: small blue-grey glazed tiles with pale grout
+function laLookTileTexture() {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+      const g = cv.getContext('2d');
+      g.fillStyle = '#d9dcd6'; g.fillRect(0, 0, 128, 128);
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
+        const k = Math.sin(i * 12.9 + j * 78.2) * 43758.5, f = k - Math.floor(k);
+        g.fillStyle = `rgb(${Math.round(70 + f * 30)},${Math.round(118 + f * 30)},${Math.round(140 + f * 25)})`;
+        g.fillRect(i * 16 + 1, j * 16 + 1, 14, 14);
+      }
+      const t = new THREE.CanvasTexture(cv);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      if (typeof keloPictureTexture === 'function') keloPictureTexture(t);
+      return t;
+    }
+// The falling sheet: thin vertical streaks of water, scrolled down
+function laLookSheetTexture() {
+      const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64;
+      const g = cv.getContext('2d');
+      g.fillStyle = '#000'; g.fillRect(0, 0, 128, 64);
+      for (let i = 0; i < 70; i++) {
+        const k = Math.sin(i * 91.7) * 43758.5, f = k - Math.floor(k);
+        g.fillStyle = `rgba(255,255,255,${0.25 + f * 0.6})`;
+        g.fillRect(Math.floor(f * 128), Math.floor((k * 7 % 1 + 1) % 1 * 64), 1 + Math.floor(f * 2), 18 + f * 30);
+      }
+      const t = new THREE.CanvasTexture(cv);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(6, 1.5);
+      return t;
+    }
+
+// The particle jets: one Points object per fountain. Each drop has its jet's nozzle, its start velocity, the
+// time it lands on the water and a seed; the vertex shader places it from the time alone.
+function laLookJetMaterial(W) {
+      const tex = laLookDotTexture();
+      return new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uG: { value: LA_LOOK_G }, uWind: { value: new THREE.Vector2(0, 0) }, uOn: { value: 1 }, uLight: { value: 0 }, uDay: { value: 1 },
+          uPixel: { value: 800 }, map: { value: tex } },
+        vertexShader: `attribute vec3 aVel; attribute vec4 aSeed; attribute vec2 aLand;
+uniform float uTime; uniform float uG; uniform vec2 uWind; uniform float uOn; uniform float uPixel; uniform float uDay;
+varying float vA; varying float vMist;
+void main() {
+	float tl = aLand.x, life = tl + 0.45;
+	float age = mod( uTime + aSeed.x * life, life );
+	vec3 p; float a = 1.0, size = 0.1;
+	vMist = step( 0.965, aSeed.w );
+	vec3 rnd = vec3( aSeed.y - 0.5, aSeed.z - 0.5, fract( aSeed.y * 7.3 + aSeed.z ) - 0.5 );
+	if ( age < tl ) {
+		float u = age / tl;
+		p = position + aVel * age + vec3( 0.0, -0.5 * uG * age * age, 0.0 );
+		// the stream breaks into drops past the top of its arc, and the wind takes them a little
+		p += rnd * smoothstep( 0.42, 1.0, u ) * 0.55;
+		p.xz += uWind * age * age;
+		size = mix( 0.09, 0.14, u );
+	} else {
+		// a splash where it landed: drops jump and fall back
+		float a2 = age - tl;
+		vec3 land = position + aVel * tl + vec3( 0.0, -0.5 * uG * tl * tl, 0.0 );
+		land.xz += uWind * tl * tl;
+		p = land + vec3( rnd.x * 1.4, 1.1 + rnd.z * 0.8, rnd.y * 1.4 ) * a2 + vec3( 0.0, -0.5 * uG * a2 * a2, 0.0 );
+		p.y = max( p.y, aLand.y );
+		a = 1.0 - a2 / 0.45;
+		size = 0.06;
+	}
+	// mist: big soft puffs near the top of the stream, seen best against the sun
+	if ( vMist > 0.5 ) { size *= 9.0; a *= 0.12 * ( 0.4 + 0.6 * uDay ); }
+	vA = a * uOn;
+	vec4 mv = modelViewMatrix * vec4( p, 1.0 );
+	gl_Position = projectionMatrix * mv;
+	gl_PointSize = size * uPixel / max( - mv.z, 0.5 );
+}`,
+        fragmentShader: `uniform sampler2D map; uniform float uLight; uniform float uDay;
+varying float vA; varying float vMist;
+void main() {
+	float a = texture2D( map, gl_PointCoord ).a * vA;
+	if ( a < 0.02 ) discard;
+	// daylight white-blue, lit warm from below at night by the pool lights
+	vec3 c = mix( vec3( 0.86, 0.93, 1.0 ) * ( 0.35 + 0.65 * uDay ), vec3( 1.0, 0.92, 0.75 ), uLight * 0.8 );
+	gl_FragColor = vec4( c, a * ( vMist > 0.5 ? 1.0 : 0.85 ) );
+}`,
+        transparent: true, depthWrite: false
+      });
+    }
+// Drops for one jet: a nozzle (LA-local units), a jet height (m) and where it should come down (horizontal
+// offset from the nozzle, units, 0 for straight up) and the water level it lands on
+function laLookJetDrops(list, nozzle, heightM, reach, waterY, n) {
+      const h = heightM * LA_U, vy = Math.sqrt(2 * LA_LOOK_G * h);
+      // time to fall from the top back to the water level
+      const tUp = vy / LA_LOOK_G, tDown = Math.sqrt(Math.max(0, 2 * (nozzle.y + h - waterY) / LA_LOOK_G)), tl = tUp + tDown;
+      const vh = reach.len / tl;
+      for (let i = 0; i < n; i++) {
+        const k = list.length;
+        const s = Math.sin(k * 12.9898 + 4.1) * 43758.5453, f1 = s - Math.floor(s), f2 = (s * 7.31) % 1, f3 = (s * 3.17) % 1;
+        // (a little spread in the nozzle's aim: a real jet is not one line)
+        list.push({ p: nozzle, v: [reach.dx * vh + (f2 - 0.5) * 0.25, vy * (0.97 + f3 * 0.05), reach.dz * vh + (f3 - 0.5) * 0.25], seed: [i / n, Math.abs(f2), Math.abs(f3), f1], land: [tl, waterY] });
+      }
+    }
+
+function laLookFountain(W, g, x, z, radius = 7.5, opts = {}) {
+      const L = laLookInit(W), q = graphics(), U = LA_U;
+      const low = !q.normalDetail, many = low ? 0.4 : graphicsLevel === 'high' ? 1 : 0.8;
+      // real heights
+      const wallH = 0.45 * U, waterY = 0.38 * U, floorY = 0.03 * U, copeT = 0.1 * U, copeW = 0.32 * U;
+      const stone = new THREE.MeshStandardMaterial({ color: 0xd8d3c8, roughness: 0.7 }), marble = new THREE.MeshStandardMaterial({ color: 0xe9e6df, roughness: 0.45 });
+      const wet = new THREE.MeshStandardMaterial({ color: 0x8f877a, roughness: 0.22, metalness: 0.02 });
+      const brass = new THREE.MeshStandardMaterial({ color: 0xb08a4a, roughness: 0.35, metalness: 0.85 });
+      if (typeof finishMaterial === 'function') { finishMaterial(stone, 'stone'); finishMaterial(marble, 'marble'); }
+      wet.userData.finish = 'wet stone';
+      // the basin: the wall, the coping on it, the wet band inside (splashed and lapped), the tiled floor, the drain
+      laCyl(g, radius, radius + 0.06, wallH, stone, x, wallH / 2, z, 40);
+      const cope = new THREE.Mesh(new THREE.RingGeometry(radius - copeW * 0.6, radius + copeW * 0.5, 48).rotateX(-Math.PI / 2), marble);
+      cope.position.set(x, wallH + 0.005, z); g.add(cope);
+      laCyl(g, radius + copeW * 0.5, radius + copeW * 0.5, copeT, marble, x, wallH - copeT / 2 + 0.004, z, 48);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(radius - copeW * 0.6 + 0.01, radius - copeW * 0.6 + 0.01, wallH - floorY, 40, 1, true), wet);
+      band.material.side = THREE.BackSide;
+      band.position.set(x, (wallH + floorY) / 2, z); band.userData.laKeep = true; g.add(band);
+      const tileTex = laLookTileTexture(); L.textures.push(tileTex);
+      tileTex.repeat.set(radius / 1.2, radius / 1.2);
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tileTex, roughness: 0.3, emissive: 0x9fd4ff, emissiveIntensity: 0 });
+      floorMat.userData.finish = 'tiles';
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(radius - copeW * 0.6, 40).rotateX(-Math.PI / 2), floorMat);
+      floor.position.set(x, floorY, z); floor.userData.laKeep = true; floor.receiveShadow = true; g.add(floor);
+      const drain = new THREE.Mesh(new THREE.CircleGeometry(0.22 * U, 16).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2a2d30, roughness: 0.5, metalness: 0.6 }));
+      drain.position.set(x + radius * 0.62, floorY + 0.01, z + radius * 0.3); drain.userData.laKeep = true; g.add(drain);
+      // the water: the home water shader, clear and 0.35 m deep, its own ripple rings where the jets land
+      const depth = laLookDepthTexture(W, new THREE.Vector4(0, 0, 1, 1), 1, 1, () => waterY - floorY);
+      const waterMat = laLookWater(W, new THREE.Vector4(-1e6, -1e6, 2e6, 2e6), depth);
+      const water = new THREE.Mesh(new THREE.CircleGeometry(radius - copeW * 0.6, 48).rotateX(-Math.PI / 2), waterMat || new THREE.MeshStandardMaterial({ color: 0x5f9c94, transparent: true, opacity: 0.6 }));
+      water.position.set(x, waterY, z); water.userData.laKeep = true; water.userData.fx = 'fountain water'; g.add(water);
+      // the pedestal and (tiered) the upper bowl, brim-full, with its sheet falling from the lip
+      const pedR = radius * 0.16, pedH = opts.tier ? 1.5 * U : 0.9 * U;
+      laCyl(g, pedR * 0.8, pedR, pedH, marble, x, pedH / 2, z, 24);
+      const drops = [], ox = W.group.position.x, oz = W.group.position.z, impacts = [];
+      let topY = pedH, bowl = null;
+      if (opts.tier) {
+        const bowlR = radius * 0.42, bowlH = 0.35 * U, lipY = pedH + bowlH;
+        laCyl(g, bowlR, bowlR * 0.55, bowlH, marble, x, pedH + bowlH / 2, z, 32);
+        const top = new THREE.Mesh(new THREE.CircleGeometry(bowlR - 0.08, 32).rotateX(-Math.PI / 2), waterMat || marble);
+        top.position.set(x, lipY - 0.02, z); top.userData.laKeep = true; g.add(top);
+        const sheetTex = laLookSheetTexture(); L.textures.push(sheetTex);
+        const sheetMat = new THREE.MeshStandardMaterial({ color: 0xe8f4ff, alphaMap: sheetTex, transparent: true, opacity: 0.7, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false });
+        sheetMat.userData.finish = 'water sheet';
+        const sheet = new THREE.Mesh(new THREE.CylinderGeometry(bowlR + 0.02, bowlR * 1.12, lipY - waterY, 40, 1, true), sheetMat);
+        sheet.position.set(x, (lipY + waterY) / 2, z); sheet.userData.laKeep = true; sheet.userData.fx = 'overflow sheet'; g.add(sheet);
+        const foamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false });
+        const foam = new THREE.Mesh(new THREE.RingGeometry(bowlR * 1.02, bowlR * 1.3, 40).rotateX(-Math.PI / 2), foamMat);
+        foam.position.set(x, waterY + 0.015, z); foam.userData.laKeep = true; g.add(foam);
+        bowl = { sheetTex, foamMat, sheet };
+        topY = lipY;
+        // the finial the plume rises from
+        laCyl(g, 0.12 * U, 0.2 * U, 0.5 * U, marble, x, lipY + 0.25 * U, z, 16);
+        topY = lipY + 0.5 * U;
+      }
+      // the nozzles: brass fittings; the centre plume (3 m tiered, 2.2 m plain) and a ring of arching jets
+      // (1.4 m high) leaning in to land half way to the pedestal
+      const plumeN = { x, y: topY, z }, ringR = radius * 0.62, nRing = 8;
+      laCyl(g, 0.05 * U, 0.07 * U, 0.12 * U, brass, x, topY + 0.06 * U, z, 10);
+      laLookJetDrops(drops, plumeN, opts.tier ? 3.0 : 2.2, { dx: 0, dz: 0, len: 0 }, opts.tier ? topY - 0.5 * U : waterY, Math.round(260 * many));
+      impacts.push({ x, z, k: 0.9 });
+      for (let i = 0; i < nRing; i++) {
+        const a = i / nRing * Math.PI * 2, nx = x + Math.cos(a) * ringR, nz = z + Math.sin(a) * ringR, ny = waterY + 0.04;
+        laCyl(g, 0.04 * U, 0.06 * U, 0.1 * U, brass, nx, ny, nz, 8);
+        const reach = ringR - Math.max(pedR * 1.6, ringR * 0.45);
+        laLookJetDrops(drops, { x: nx, y: ny + 0.05 * U, z: nz }, 1.4, { dx: -Math.cos(a), dz: -Math.sin(a), len: reach }, waterY, Math.round(130 * many));
+        impacts.push({ x: nx - Math.cos(a) * reach, z: nz - Math.sin(a) * reach, k: 0.5 });
+      }
+      const n = drops.length, pos = new Float32Array(n * 3), vel = new Float32Array(n * 3), seed = new Float32Array(n * 4), land = new Float32Array(n * 2);
+      drops.forEach((d, i) => {
+        pos[i * 3] = d.p.x; pos[i * 3 + 1] = d.p.y; pos[i * 3 + 2] = d.p.z;
+        vel[i * 3] = d.v[0]; vel[i * 3 + 1] = d.v[1]; vel[i * 3 + 2] = d.v[2];
+        seed[i * 4] = d.seed[0]; seed[i * 4 + 1] = d.seed[1]; seed[i * 4 + 2] = d.seed[2]; seed[i * 4 + 3] = low ? 0 : d.seed[3];
+        land[i * 2] = d.land[0]; land[i * 2 + 1] = d.land[1];
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('aVel', new THREE.BufferAttribute(vel, 3));
+      geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
+      geo.setAttribute('aLand', new THREE.BufferAttribute(land, 2));
+      geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, topY, z), radius + 6 * U);
+      const jetMat = laLookJetMaterial(W);
+      const jets = new THREE.Points(geo, jetMat);
+      jets.userData = { laKeep: true, noShadow: true, fx: 'fountain jets' };
+      jets.frustumCulled = true;
+      g.add(jets);
+      // the pool lights: small lamps set in the floor, glowing at night while the pump runs
+      const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff1cf, transparent: true, opacity: 0 });
+      for (let i = 0; i < 6; i++) {
+        const a = (i + 0.5) / 6 * Math.PI * 2, lm = new THREE.Mesh(new THREE.CircleGeometry(0.12 * U, 12).rotateX(-Math.PI / 2), lampMat);
+        lm.position.set(x + Math.cos(a) * ringR * 0.8, floorY + 0.012, z + Math.sin(a) * ringR * 0.8); lm.userData.laKeep = true; g.add(lm);
+      }
+      const F = { x: x + ox, z: z + oz, radius, on: 1, jets, jetMat, waterMat, floorMat, lampMat, bowl, impacts: impacts.slice(0, 4).map(p => ({ x: p.x + ox, z: p.z + oz, k: p.k })) };
+      // (the wake slots: the plume and three of the ring jets' landing spots, spread round)
+      if (impacts.length > 4) F.impacts = [impacts[0], impacts[1], impacts[4], impacts[7]].filter(Boolean).map(p => ({ x: p.x + ox, z: p.z + oz, k: p.k }));
+      (L.fountains = L.fountains || []).push(F);
+      return F;
+    }
+function laLookFountainFrame(W, t, dt) {
+      const L = W.laLook;
+      if (!L || !L.fountains) return;
+      const S = typeof SKY_STATE !== 'undefined' ? SKY_STATE : {}, pump = laLookPumpOn() ? 1 : 0;
+      const night = Math.min(1, Math.max(S.night || 0, (S.dusk || 0) * 0.6)), day = Math.max(0.15, 1 - night);
+      const px = renderer.getPixelRatio() * renderer.domElement.clientHeight * 0.6;
+      const wl = typeof FOLIAGE_WIND !== 'undefined' ? FOLIAGE_WIND.keloWindLean.value : 0, wd = typeof FOLIAGE_WIND !== 'undefined' ? FOLIAGE_WIND.keloWindDir.value : null;
+      for (let i = 0; i < L.fountains.length; i++) {
+        const F = L.fountains[i];
+        // the pump eases on and off (a few seconds), it doesn't snap
+        F.on += (pump - F.on) * Math.min(1, dt * 0.6);
+        const u = F.jetMat.uniforms;
+        u.uTime.value = t; u.uOn.value = F.on; u.uLight.value = night * F.on; u.uDay.value = day; u.uPixel.value = px;
+        if (wd) u.uWind.value.set(wd.x * wl * 1.2, wd.y * wl * 1.2);
+        F.jets.visible = F.on > 0.01;
+        F.floorMat.emissiveIntensity = night * F.on * 0.55;
+        F.lampMat.opacity = night * F.on;
+        if (F.waterMat) {
+          const wk = F.waterMat.userData.uniforms.waterWakes.value;
+          for (let k = 0; k < 4; k++) { const p = F.impacts[k]; if (p) wk[k].set(p.x, p.z, 0, p.k * F.on); else wk[k].set(0, 0, 0, 0); }
+        }
+        if (F.bowl) {
+          F.bowl.sheetTex.offset.y = (F.bowl.sheetTex.offset.y + dt * 1.4) % 1;
+          F.bowl.sheet.material.opacity = 0.7 * Math.max(0.15, F.on);
+          F.bowl.foamMat.opacity = (0.35 + 0.15 * Math.sin(t * 5.3)) * F.on;
+        }
+      }
+    }
+// How loud the fountains are where the camera is (worldsfx.js: dist(x, y, z, near, far) -> 0..1)
+function laLookFountainSound(dist) {
+      const L = laWorld && laWorld.laLook;
+      if (!L || !L.fountains) return 0;
+      let a = 0;
+      L.fountains.forEach(F => { a = Math.max(a, dist(F.x, 1.5, F.z, 6 + F.radius, 30 + F.radius * 3) * F.on); });
+      return a;
     }

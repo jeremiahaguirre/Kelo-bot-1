@@ -194,3 +194,58 @@ describe('H6 / M4: every Workshop supply is recognised once it is delivered, as 
     assert.equal(runInCtx(ctx, `supplyOwned('polyjetCart')`), 'A PolyJet VeroWhite model cartridge');
   });
 });
+
+describe('H2: he carries a job\'s supplies from the Storehouse to the machine', () => {
+  function jobSetup() {
+    const ctx = setup();
+    const state = getState(ctx);
+    state.belongings = [{ name: 'A block of 6061 aluminium', category: 'material' }, { name: 'A pair of safety glasses', category: 'tool' }];
+    state.unstoredItems = [];
+    state.storeCopies = [{ id: 'sc1', name: 'A block of 6061 aluminium', slot: 0, out: false }, { id: 'sc2', name: 'A pair of safety glasses', slot: 1, out: false }];
+    state.workshop = { known: { mill: { at: 1 } } };
+    runInCtx(ctx, `
+      var __log = [];
+      var WORKSHOP_MACHINES = { mill: null };
+      WORKSHOP_MACHINES.mill = { key: 'mill', name: 'Test mill', needs: ['aluStock', 'safetyGlasses'],
+        plan: () => ({ title: 'Milling', product: 'A Haas-machined aluminium part', stops: [{ key: 'mill', act: async () => { __log.push(['stop', JSON.stringify(workshopState().kept)]); return true; } }],
+          finish: () => __log.push(['finish']) }) };
+      fetchFromStorehouse = async n => { __log.push(['fetch', n]); const c = state.storeCopies.find(c => c.name === n); if (c) c.out = true; invalidateStoreCache(); return { name: n }; };
+      goIntoWorkshop = async plan => { __log.push(['visit']); const r = []; for (const st of plan.stops) r.push(await st.act({})); return r; };
+      buildWorkshop3D = () => {}; setCarriedObject = () => {}; buildItemModel3D = () => ({});
+    `);
+    return { ctx, state };
+  }
+
+  it('fetches each supply off its shelf before the visit and sets them down at the first stop', async () => {
+    const { ctx, state } = jobSetup();
+    assert.equal(await runInCtx(ctx, `runMachineJob('mill', {}, 'test')`), true);
+    const log = JSON.parse(runInCtx(ctx, 'JSON.stringify(__log)'));
+    assert.deepEqual(log.map(l => l[0]), ['fetch', 'fetch', 'visit', 'stop', 'finish']);
+    assert.deepEqual(JSON.parse(log[3][1]), { 'a block of 6061 aluminium': 1, 'a pair of safety glasses': 1 });
+    // in the Workshop now: off the shelves
+    assert.deepEqual(Array.from(runInCtx(ctx, 'storedItems().map(i => i.name)')), []);
+    // the next job finds them there and fetches nothing
+    runInCtx(ctx, '__log.length = 0');
+    assert.equal(await runInCtx(ctx, `runMachineJob('mill', {}, 'test')`), true);
+    assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(__log)')).map(l => l[0]), ['visit', 'stop', 'finish']);
+    assert.ok(state.workshop.kept);
+  });
+
+  it('a used-up supply leaves the Workshop record; a new delivery of it goes on the shelf, not into the Workshop', async () => {
+    const { ctx, state } = jobSetup();
+    await runInCtx(ctx, `runMachineJob('mill', {}, 'test')`);
+    state.belongings = state.belongings.filter(b => b.name !== 'A block of 6061 aluminium');
+    runInCtx(ctx, 'wsKeptSync()');
+    assert.equal(runInCtx(ctx, `keptInWorkshop('A block of 6061 aluminium')`), 0);
+    state.belongings.push({ name: 'A block of 6061 aluminium', category: 'material' });
+    runInCtx(ctx, 'invalidateStoreCache()');
+    assert.deepEqual(Array.from(runInCtx(ctx, 'storedItems().map(i => i.name)')), ['A block of 6061 aluminium']);
+  });
+
+  it('if a supply cannot be fetched, the job does not run', async () => {
+    const { ctx } = jobSetup();
+    runInCtx(ctx, `fetchFromStorehouse = async () => null;`);
+    assert.equal(await runInCtx(ctx, `runMachineJob('mill', {}, 'test')`), false);
+    assert.ok(!JSON.parse(runInCtx(ctx, 'JSON.stringify(__log)')).some(l => l[0] === 'visit'));
+  });
+});

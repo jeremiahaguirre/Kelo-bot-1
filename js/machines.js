@@ -133,7 +133,83 @@ function workshopState() {
       if (!Array.isArray(w.log)) w.log = [];
       if (!w.asked || typeof w.asked !== 'object') w.asked = {};
       if (!Array.isArray(w.queue)) w.queue = [];
+      // Supplies he has carried over from the Storehouse and set down in the Workshop: { lower-case name: copies }
+      if (!w.kept || typeof w.kept !== 'object' || Array.isArray(w.kept)) w.kept = {};
       return w;
+    }
+
+// --- Supplies kept in the Workshop -----------------------------------------------------------------
+// A delivery goes onto a Storehouse shelf. Before a job he takes what the machine needs off the shelf and
+// carries it into the Workshop; it stays there (and off the shelves) until it is used up.
+function wsOwnedCount(name) {
+      const k = String(name).toLowerCase();
+      return ownedItemNames().filter(n => n.toLowerCase() === k).length;
+    }
+// Never more kept than he still owns (a used-up block is gone from the Workshop too)
+function wsKeptSync() {
+      const kept = workshopState().kept;
+      Object.keys(kept).forEach(k => {
+        const n = Math.min(Number(kept[k]) || 0, wsOwnedCount(k));
+        if (n > 0) kept[k] = n; else delete kept[k];
+      });
+      return kept;
+    }
+// How many copies of this name are in the Workshop (js/storehouse.js leaves that many off the shelves)
+function keptInWorkshop(name) {
+      const w = state.workshop;
+      return w && w.kept && typeof w.kept === 'object' ? Number(w.kept[String(name).toLowerCase()]) || 0 : 0;
+    }
+// The owned thing that answers a supply key (filament: one of his spools)
+function wsSupplyItemName(key) {
+      const s = WORKSHOP_SUPPLIES[key];
+      if (!s) return null;
+      if (s.special === 'filament') return ownedItemNames().find(n => /filament/i.test(n) && !isMadeThing(n)) || null;
+      return supplyOwned(key);
+    }
+// Take this job's supplies off the Storehouse shelves (one AS/RS trip each). True when every one he
+// needs is now in his hands or already in the Workshop. What he took: wsFetched (names), set down
+// at the machine by wsSetDownSupplies.
+async function wsFetchSupplies(def, job = {}) {
+      wsKeptSync();
+      const fetched = [];
+      if (typeof fetchFromStorehouse !== 'function' || typeof storedItems !== 'function') return { ok: true, fetched };
+      for (const k of jobNeeds(def, job)) {
+        const name = wsSupplyItemName(k);
+        if (!name || keptInWorkshop(name) > 0) continue;
+        const key = name.toLowerCase();
+        const onShelf = storedItems().some(i => i.name.toLowerCase() === key);
+        const inHand = state.unstoredItems.some(n => String(n).toLowerCase() === key);
+        if (!onShelf && !inHand) continue;
+        if (onShelf) {
+          const got = await fetchFromStorehouse(name);
+          if (!got) return { ok: false, fetched };
+        } else {
+          // Not shelved yet (still with the rest of a delivery): he takes it straight from there
+          const at = state.unstoredItems.findIndex(n => String(n).toLowerCase() === key);
+          if (at >= 0) state.unstoredItems.splice(at, 1);
+        }
+        fetched.push(name);
+      }
+      if (fetched.length > 1 && typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') {
+        setCarriedObject(buildItemModel3D('A tote of workshop supplies', { label: false }));
+      }
+      return { ok: true, fetched };
+    }
+function wsSetDownSupplies(fetched) {
+      if (!fetched || !fetched.length) return;
+      const kept = workshopState().kept;
+      fetched.forEach(n => {
+        const k = n.toLowerCase();
+        kept[k] = (Number(kept[k]) || 0) + 1;
+        // its shelf record (taken out for this trip) goes: the copy lives in the Workshop now, its slot is free
+        if (Array.isArray(state.storeCopies)) {
+          const i = state.storeCopies.findIndex(c => c && c.out && typeof c.name === 'string' && c.name.toLowerCase() === k);
+          if (i >= 0) state.storeCopies.splice(i, 1);
+        }
+      });
+      if (typeof setCarriedObject === 'function') setCarriedObject(null);
+      if (typeof invalidateStoreCache === 'function') invalidateStoreCache();
+      savePersistentBrainState();
     }
 
 const WS_PRIORITY_RANK = { high: 0, normal: 1, low: 2 };
@@ -354,6 +430,7 @@ function useWorkshopSupply(key, amount = 1, why = '') {
       // Things that don't get used up (a respirator, a vise) are simply used
       if (typeof isConsumableItem === 'function' && !isConsumableItem(name)) return { used: 0, name };
       const r = useUpItem(name, amount, { why });
+      wsKeptSync();
       // The last of it: he'll need more for this machine, so he asks (once)
       if (r && r.ranOut && !supplyOwned(key) && !supplyAwaited(key)) {
         if (addItemRequest(s.ask, s.kind === 'stock' || s.kind === 'consumable' ? 'material' : 'tool', `I used up the last of my ${wsThing(name)}${why ? ` (${why})` : ''}, and my Workshop needs more.`, 'Workshop')) workshopState().asked[key] = Date.now();
@@ -429,14 +506,26 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
       workshopJobRunning = { key, at: Date.now(), title: plan.title || '', product: plan.product || '' };
       state.isPracticing = true;
       try {
+        // First the supplies: off the Storehouse shelves and into his hands (they come with him)
+        const sup = await wsFetchSupplies(def, job);
+        if (!sup.ok) {
+          state.speechBubble = `I couldn't get what the ${def.name} needs out of the Storehouse just now. I'll try later.`;
+          if (sup.fetched.length && typeof setCarriedObject === 'function') setCarriedObject(null);
+          return false;
+        }
         state.currentLocKey = 'workshop';
         state.customPlaceName = "his Workshop";
         state.moodEmoji = def.emoji || '🏭';
         state.moodTitle = plan.visit ? wsBadgeTitle(plan.title || `Using the ${def.name}`) : `Heading to the Workshop`;
-        state.speechBubble = plan.speech || `Off to the Workshop to use the ${def.name}.`;
+        state.speechBubble = sup.fetched.length
+          ? `Carrying ${sup.fetched.length === 1 ? wsThing(sup.fetched[0]) : `${sup.fetched.length} things`} over to the ${def.name}.`
+          : plan.speech || `Off to the Workshop to use the ${def.name}.`;
         renderAllUI();
+        // He sets them down at the machine, at the first stop, before he starts
+        const stops = (plan.stops || []).map((st, i) => (i === 0 && sup.fetched.length ? { ...st, act: async ctx => { wsSetDownSupplies(sup.fetched); return st.act(ctx); } } : st));
         // (a plan with its own visit, like the garage hall's, goes there instead of into the Workshop)
-        const results = plan.visit ? await plan.visit() : await goIntoWorkshop({ vehicle: job.vehicle || null, stops: plan.stops });
+        const results = plan.visit ? await plan.visit() : await goIntoWorkshop({ vehicle: job.vehicle || null, stops });
+        if (plan.visit && results) wsSetDownSupplies(sup.fetched);
         if (!results) {
           state.speechBubble = `I couldn't get into the Workshop just now. I'll try the ${def.name} later.`;
           return false;

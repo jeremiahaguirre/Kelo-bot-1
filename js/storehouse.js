@@ -70,10 +70,20 @@ function storeShelfOwned() {
       ].reverse();
       // Vehicles are parked outside (js/vehicles.js), not kept on shelves
       // (and a 3D printer that's set up stands on its own bench, js/printer.js; wreck pieces lie where the balloon crashed)
-      return all.filter(i => i.name && typeof i.name === 'string' && !(typeof vehicleTypeFor === 'function' && vehicleTypeFor(i.name))
-        && !(typeof wreckPieceAtCrash === 'function' && wreckPieceAtCrash(i.name))
-        && !(typeof isSetUpMachine === 'function' && isSetUpMachine(i.name))
-        && !(typeof keptAtWeldStudio === 'function' && keptAtWeldStudio(i.name)));
+      // (supplies he carried into the Workshop stay there: that many copies are off the shelves, js/machines.js)
+      const inWorkshop = new Map();
+      return all.filter(i => {
+        if (!i.name || typeof i.name !== 'string' || (typeof vehicleTypeFor === 'function' && vehicleTypeFor(i.name))
+          || (typeof wreckPieceAtCrash === 'function' && wreckPieceAtCrash(i.name))
+          || (typeof isSetUpMachine === 'function' && isSetUpMachine(i.name))
+          || (typeof keptAtWeldStudio === 'function' && keptAtWeldStudio(i.name))) return false;
+        if (typeof keptInWorkshop === 'function') {
+          const k = i.name.toLowerCase(), left = inWorkshop.has(k) ? inWorkshop.get(k) : keptInWorkshop(i.name);
+          if (left > 0) { inWorkshop.set(k, left - 1); return false; }
+          inWorkshop.set(k, 0);
+        }
+        return true;
+      });
     }
 
 // Each copy on the shelves has its own record: state.storeCopies = [{ id, name, slot, out }].

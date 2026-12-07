@@ -306,3 +306,20 @@ describe('M5: a curing casting and a food order survive a reload', () => {
     assert.equal(state.foodOrders.length, 1);
   });
 });
+
+describe('M6: a food order says what was really asked for, and asks again later', () => {
+  it('a capped inbox is said as such, and foodTick asks once it can', async () => {
+    const ctx = setup();
+    const state = getState(ctx);
+    runInCtx(ctx, `var __said = []; sayToVisitor = (t) => __said.push(t); recordVisitorMemory = () => {}; foodAdvance = () => {};
+      foodRecipeFor = async () => ({ dish: 'pancakes', drink: false, from: 'basics', ingredients: [{ ask: 'A bag of flour', re: '\\\\bflour' }, { ask: 'A dozen eggs', re: '\\\\begg' }] });
+      keloRequestsCapped = () => true;`);
+    await runInCtx(ctx, `answerFoodAsk({ what: 'pancakes' }, 'Jeremiah')`);
+    const said = runInCtx(ctx, '__said[0]');
+    assert.doesNotMatch(said, /I asked at the Post Office/);
+    assert.match(said, /can't ask for .* just yet/);
+    assert.equal(state.requestsToUser.length, 0);
+    runInCtx(ctx, `keloRequestsCapped = () => false; state.foodOrders[0].askedAt = 0; foodTick();`);
+    assert.equal(state.requestsToUser.filter(r => /flour|eggs/i.test(r.requestedGear)).length, 2);
+  });
+});

@@ -1813,16 +1813,33 @@ function foodReservedNames() {
       return out;
     }
 
+// Ask for an order's missing ingredients that aren't already coming. { missing, asked, coming, unasked }
+// (addItemRequest says no when his letters are full, or an ingredient while his things are crowded: those
+// are asked again later from foodTick)
+function foodAskMissing(o) {
+      const missing = o.ingredients.filter(i => !foodIngredientOwned(i));
+      const re = i => new RegExp(i.re, 'i');
+      const isComing = i => (state.mailbox || []).some(p => re(i).test(p.name || ''))
+        || (state.requestsToUser || []).some(r => !r.fulfilled && !r.declined && re(i).test(r.requestedGear || ''));
+      const coming = missing.filter(isComing);
+      const asked = missing.filter(i => !isComing(i)
+        && addItemRequest(i.ask, 'ingredient', `To make ${o.for} ${/^[aeiou]/.test(o.dish) ? 'an' : 'a'} ${o.dish} I need ${plainItem(i.ask).toLowerCase()}.`, `Making ${o.dish} for ${o.for}`));
+      o.askedAt = Date.now();
+      return { missing, asked, coming, unasked: missing.filter(i => !coming.includes(i) && !asked.includes(i)) };
+    }
+
 async function answerFoodAsk(ask, visitor) {
       const what = String(ask.what || '').toLowerCase().replace(/^(a|an|some|the)\s+/, '');
       const recipe = await foodRecipeFor(what);
       const o = { id: 'food-' + Date.now().toString(36), dish: recipe.dish, drink: recipe.drink, ingredients: recipe.ingredients, for: visitor, status: 'waiting', at: Date.now(), from: recipe.from };
       foodState().unshift(o);
       if (state.foodOrders.length > 10) state.foodOrders.length = 10;
-      const missing = o.ingredients.filter(i => !foodIngredientOwned(i));
-      missing.forEach(i => addItemRequest(i.ask, 'ingredient', `To make ${visitor} ${/^[aeiou]/.test(o.dish) ? 'an' : 'a'} ${o.dish} I need ${plainItem(i.ask).toLowerCase()}.`, `Making ${o.dish} for ${visitor}`));
+      const { missing, asked, coming, unasked } = foodAskMissing(o);
+      const ing = list => list.map(i => plainItem(i.ask).toLowerCase()).join(', ');
+      const how = [asked.length ? `I asked at the Post Office for ${ing(asked)}.` : '', coming.length ? `${ing(coming)} ${coming.length === 1 ? 'is' : 'are'} already on the way.` : '',
+        unasked.length ? `I can't ask for ${ing(unasked)} just yet; I'll ask as soon as I can.` : ''].filter(Boolean).join(' ');
       const reply = missing.length
-        ? `${/^[aeiou]/.test(o.dish) ? 'An' : 'A'} ${o.dish}? I'd love to, ${visitor}! That's a job for my stove, not my Workshop. I need ${missing.map(i => plainItem(i.ask).toLowerCase()).join(', ')}, so I asked at the Post Office. I'll make it as soon as they come.`
+        ? `${/^[aeiou]/.test(o.dish) ? 'An' : 'A'} ${o.dish}? I'd love to, ${visitor}! That's a job for my stove, not my Workshop. I need ${ing(missing)}. ${how} I'll make it as soon as I have them.`
         : `${/^[aeiou]/.test(o.dish) ? 'An' : 'A'} ${o.dish}? Coming up, ${visitor}! I have everything, so I'll make it at my stove as soon as I'm free.`;
       if (typeof sayToVisitor === 'function') sayToVisitor(reply, visitor);
       if (typeof recordVisitorMemory === 'function') recordVisitorMemory(visitor, `Asked me to make ${o.dish} (I said yes; it's a kitchen job).`);
@@ -1903,7 +1920,13 @@ async function cookFoodOrder(id) {
       }
     }
 
-function foodTick() { foodState().forEach(o => { if (o.status === 'waiting' || (o.status === 'ready' && !state.isPracticing)) foodAdvance(o); }); }
+function foodTick() {
+      foodState().forEach(o => {
+        // Still waiting on an ingredient nobody was asked for (his letters were full): ask again, now and then
+        if (o.status === 'waiting' && Date.now() - (o.askedAt || 0) > 10 * 60000) foodAskMissing(o);
+        if (o.status === 'waiting' || (o.status === 'ready' && !state.isPracticing)) foodAdvance(o);
+      });
+    }
 
 // Ingredients that come for a food order are kept for it: not eaten on arrival, not eaten as a snack
 if (typeof receiveItem === 'function') {

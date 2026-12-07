@@ -40,6 +40,7 @@ const FUEL_TYPES = {
   propane: { re: /propane/i, ask: 'A full propane tank' }
 };
 const FUEL_PER_UNIT = 0.9; // percent of a tank used per unit driven
+const SCOOTER_CHARGE_PER_UNIT = 0.45; // percent of the e-scooter's battery used per unit ridden
 
 function knowHowRule(name) {
       return GEAR_KNOWHOW.find(r => r.re.test(String(name || ''))) || null;
@@ -130,7 +131,7 @@ function burnFuel(v, distance) {
       if (!fuel) return;
       if (fuel === 'charge') {
         v.plugged = false;
-        v.charge = Math.max(0, Math.round((fuelLeft(v) - distance * 0.45) * 10) / 10);
+        v.charge = Math.max(0, Math.round((fuelLeft(v) - distance * SCOOTER_CHARGE_PER_UNIT) * 10) / 10);
         if (typeof scooterDockShow === 'function') scooterDockShow(v);
         if (v.charge <= 0) {
           state.speechBubble = `The ${v.name.replace(/^(an?|the)\s+/i, '')}'s battery ran flat. Time to recharge at the house dock.`;

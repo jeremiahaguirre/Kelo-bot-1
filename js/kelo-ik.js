@@ -213,8 +213,7 @@ function keloApplyIK(t, dt, ctx) {
         K.L.planted = K.R.planted = false;
         K.drop = 0; K.dropV = 0;
         keloApplyPedals(dt, ctx, legs, toLocal);
-        keloApplyReach(t, dt, ctx);
-        keloApplyHeadAndTorsoIK(t, dt, ctx);
+        keloApplyReach(t, dt, ctx); // (which applies the head and torso IK too, once)
         return;
       }
       K.pedalW = 0;

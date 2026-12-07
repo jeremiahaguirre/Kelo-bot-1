@@ -286,9 +286,18 @@ if (typeof garageServiceDue === 'function') {
       let best = null;
       for (const v of garageVehicles().filter(maintCovered)) {
         if (v.broken) {
-          const svc = maintBrokenService(v);
-          // (away from the shop with nothing to tow it: it waits for a tow machine, asked for in maintTowIn)
-          if (!waiting(v, svc) && (maintAtShop(v, svc) || maintTowerFor(v))) return due(v, svc, `My ${plain(v)} has broken down (${v.broken.why}): it needs ${GARAGE_SERVICES[svc].title}.`);
+          const svc = maintBrokenService(v), says = `My ${plain(v)} has broken down (${v.broken.why}): it needs ${GARAGE_SERVICES[svc].title}.`;
+          if (waiting(v, svc)) continue;
+          if (maintAtShop(v, svc)) return due(v, svc, says);
+          // away from the shop: towed in first (maintTowIn). After a tow that failed, or one with nothing ready to
+          // tow, he leaves it a while before trying again (the other workshop jobs go ahead meanwhile)
+          if (maintTowWaiting(v)) continue;
+          if (maintTowerFor(v)) return due(v, svc, says);
+          // a machine he owns that could tow it once it has fuel or he has learned it: the job is picked so that
+          // maintTowIn sees to that first (fuel asked for, the learning queued)
+          const idle = maintTowerFor(v, false);
+          if (idle) return due(v, svc, `${says} First my ${plain(idle)} has to be ready to tow it in.`);
+          // (nothing at all that could tow it: it waits for the machine asked for in maintCheck)
           continue;
         }
         for (const f of maintStatus(v).faults) {
@@ -648,6 +657,15 @@ if (typeof garageHallVisit === 'function') {
 const MAINT_TOWERS = ['dozer', 'truck', 'excavator', 'grader', 'mixer', 'farmbigtractor', 'farmtractor'];
 const MAINT_CHAIN = 3;   // units of chain between the two
 let maintTow = null;     // { tow, v, trail: [{x,z,s}], s, chain: Mesh, D }
+// A tow that failed, or found nothing ready to tow with, is tried again only after this long (saved on the
+// breakdown, so the garage job is not picked over and over and the workshop queue goes ahead meanwhile)
+const MAINT_TOW_RETRY_MS = 10 * 60000;
+function maintTowWaiting(v) {
+      return !!(v && v.broken && Number.isFinite(v.broken.towRetryAt) && Date.now() < v.broken.towRetryAt);
+    }
+function maintTowLater(v) {
+      if (v && v.broken) v.broken.towRetryAt = Date.now() + MAINT_TOW_RETRY_MS;
+    }
 // (only a machine heavy enough to pull another: never a scooter, a bike or the forklift; and one that can go now)
 // (`ready` false: one he owns that could tow once it has fuel or he has learned it)
 function maintTowerFor(v, ready = true) {
@@ -714,7 +732,8 @@ async function maintTowIn(v, service) {
         state.speechBubble = `The ${plain(v)} has broken down and I have nothing that can tow it in right now.${asked ? ' I\'ve asked you for a machine that can.' : ''}`;
         // (one he owns that is out of fuel or not learned yet: he sees to that, as for any drive)
         if (idle && typeof readyToOperate === 'function') readyToOperate(idle.name, idle);
-        maintNote('tow-none', { id: v.id });
+        maintNote('tow-none', { id: v.id, idle: idle ? idle.id : null });
+        maintTowLater(v);
         return 'no-tow';
       }
       const vm = vehicleMeshes[v.id], vb = parkBody(v, vm), a = v.rotY || 0, fx = Math.cos(a), fz = -Math.sin(a);
@@ -727,6 +746,7 @@ async function maintTowIn(v, service) {
       if (state.riding || Math.hypot(tow.x - spot.x, tow.z - spot.z) > 4) {
         maintNote('tow-failed', { id: v.id, tow: tow.id, step: 'reach', towAt: [+tow.x.toFixed(1), +tow.z.toFixed(1)] });
         state.speechBubble = `I couldn't get the ${plain(tow)} up to the ${plain(v)} to tow it. I'll try again later.`;
+        maintTowLater(v);
         return 'tow-failed';
       }
       // 2. hook up: the chain from the tow machine's hitch to the broken one's tow point, then the safety chain
@@ -764,10 +784,12 @@ async function maintTowIn(v, service) {
       if (!to || Math.hypot(v.x - to.x, v.z - to.z) > MAINT_CRAWL) {
         state.speechBubble = `Unhooked. The tow stopped short of the shop, so the ${plain(v)} waits here. I'll tow it the rest of the way later.`;
         maintNote('tow-failed', { id: v.id, tow: tow.id, step: 'tow', at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: to && [to.x, to.z] });
+        maintTowLater(v);
         return 'tow-failed';
       }
       state.speechBubble = `Unhooked. The ${plain(v)} is at ${to.name} for its repair.`;
       Object.assign(v.broken, { towed: true, towedTo: { x: +to.x.toFixed(2), z: +to.z.toFixed(2) } });
+      delete v.broken.towRetryAt;
       maintNote('towed-in', { id: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: [to.x, to.z] });
       return 'towed';
     }

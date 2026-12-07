@@ -165,3 +165,34 @@ describe('maintenance: a broken-down machine at the shop', () => {
     assert.equal(runInCtx(ctx, `garageServiceDue()`), null);
   });
 });
+
+describe('maintenance: towing in, when the tow machine is not ready or the tow fails', () => {
+  it('only a tow machine he has not learned yet: the garage job is picked, he sees to it, then waits a while', async () => {
+    const ctx = setup();
+    add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 0, z: 0, broken: { why: 'a flat battery', part: 'battery' } });
+    add(ctx, { id: 't', name: 'A diesel dump truck', kind: 'truck', x: 5, z: 5 });
+    runInCtx(ctx, `maintLedgerOf(maintParts(state.vehicles[0]).battery).owned = 1; var learnQueued = []; doWhenFree = (fn, o) => learnQueued.push(o && o.key);`);
+    assert.equal(runInCtx(ctx, `!!maintTowerFor(state.vehicles[0])`), false, 'the truck is not ready to tow');
+    const due = runInCtx(ctx, `garageServiceDue()`);
+    assert.ok(due && due.job.vehicle.id === 'd', 'the broken dozer is picked');
+    assert.match(due.why, /has to be ready to tow it in/);
+    const r = await runInCtx(ctx, `runMachineJob('garage', garageServiceDue().job)`);
+    assert.equal(r, 'no-tow');
+    assert.ok(runInCtx(ctx, `learnQueued.some(k => /^learn:/.test(k))`), 'learning the truck is queued');
+    assert.equal(runInCtx(ctx, `garageServiceDue()`), null, 'not picked again straight away');
+    runInCtx(ctx, `state.vehicles[0].broken.towRetryAt = Date.now() - 1`);
+    assert.ok(runInCtx(ctx, `garageServiceDue()`), 'picked again once the wait is over');
+  });
+
+  it('a tow that failed is not picked again until the wait is over', () => {
+    const ctx = setup();
+    add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 0, z: 0, broken: { why: 'a flat battery', part: 'battery' } });
+    add(ctx, { id: 't', name: 'A diesel dump truck', kind: 'truck', x: 5, z: 5 });
+    runInCtx(ctx, `maintLedgerOf(maintParts(state.vehicles[0]).battery).owned = 1; state.knowHow.truck = true; readyToOperate = () => true;`);
+    assert.ok(runInCtx(ctx, `garageServiceDue()`));
+    runInCtx(ctx, `maintTowLater(state.vehicles[0])`);
+    assert.equal(runInCtx(ctx, `garageServiceDue()`), null);
+    runInCtx(ctx, `state.vehicles[0].broken.towRetryAt = Date.now() - 1`);
+    assert.ok(runInCtx(ctx, `garageServiceDue()`));
+  });
+});

@@ -144,13 +144,15 @@ function laCrowdTick(W, dt) {
             const nodes = W.nav.nodes, to = nodes[Math.floor(Math.random() * nodes.length)];
             if (Math.hypot(to.x - p.pos.x, to.z - p.pos.z) > 25 && Math.hypot(to.x - p.pos.x, to.z - p.pos.z) < 160) {
               const from = p.node || laNavNearest(W, p.pos.x, p.pos.z), path = laNavPath(W, from, to);
-              if (path) { p.path = path.slice(1); p.node = to; }
+              if (path) { p.path = path.slice(1); p.node = to; p.crossOk = false; }
             } else p.wait = 0.5;
           } else {
             const n = p.path[0], dx = n.x - p.pos.x, dz = n.z - p.pos.z, d = Math.hypot(dx, dz);
             // Kelo-1 just ahead: wait for him
             const ax = kx - p.pos.x, az = kz - p.pos.z, ad = Math.hypot(ax, az);
             let blocked = ad < 1.8 && d > 0.01 && (ax * dx + az * dz) / d > 0.2;
+            // at the kerb of a signalled crossing: wait for the green going this way (js/latraffic.js)
+            if (!blocked && !p.crossOk) { if (typeof laWalkSignalOk !== 'function' || laWalkSignalOk(W, p.pos.x, p.pos.z, n.x, n.z)) p.crossOk = true; else blocked = true; }
             // someone just ahead on the same side of the sidewalk: slow to their pace (wait); someone standing
             // still there (they will not move on): after a moment, step out and pass them on the other side
             let still = false;
@@ -174,6 +176,7 @@ function laCrowdTick(W, dt) {
               // (at the end of the way: a pause there, unless someone is already standing on that spot)
               if (d - step < 0.05) {
                 p.path.shift();
+                p.crossOk = false;
                 if (!p.path.length) {
                   const near = laCrowdNear(p.root.position.x, p.root.position.z);
                   let occupied = false;

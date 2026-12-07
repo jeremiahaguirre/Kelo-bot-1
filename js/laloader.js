@@ -27,6 +27,9 @@ const ensureLaLoaded = (() => {
   const LA_BLURB = 'A train through the tunnel to a compact Los Angeles: Hollywood Boulevard, the studio lot, downtown, the pier and the beach. Kelo-1 shops with his own earnings and can land acting roles.';
 
   let laReady = false;
+  // All of LA is in: the last file's (laclip.js) function is defined. (lastore.js, the 2nd of the files, defines
+  // renderLaStorePanel long before latrip.js defines laState, so that is no test while the files load one by one.)
+  const laAllIn = () => laReady || typeof laClipMuseumClick === 'function';
   let laPromise = null;
 
   function loadScript(src) {
@@ -41,7 +44,7 @@ const ensureLaLoaded = (() => {
   }
 
   function loadAll() {
-    if (laReady || typeof renderLaStorePanel === 'function') {
+    if (laAllIn()) {
       laReady = true;
       return Promise.resolve();
     }
@@ -69,7 +72,7 @@ const ensureLaLoaded = (() => {
   }
 
   function renderLockedLaStore(loading) {
-    if (laReady || typeof renderLaStorePanel === 'function') return;
+    if (laAllIn()) return;
     const box = document.getElementById('laStoreBody');
     if (!box) return;
     const meta = document.getElementById('laStoreMeta');
@@ -99,7 +102,7 @@ const ensureLaLoaded = (() => {
     const sec = document.getElementById('laStoreSection');
     if (sec) {
       sec.addEventListener('click', async e => {
-        if (laReady || typeof renderLaStorePanel === 'function') return;
+        if (laAllIn()) return;
         const b = e.target.closest('button');
         if (!b || b.disabled) return;
         const isBuy = b.hasAttribute('data-la-buy');
@@ -121,7 +124,7 @@ const ensureLaLoaded = (() => {
       });
     }
     document.addEventListener('kelo-menu-shown', e => {
-      if (!laReady && typeof renderLaStorePanel !== 'function' && e.detail && e.detail.tab === 'world') {
+      if (!laAllIn() && e.detail && e.detail.tab === 'world') {
         renderLockedLaStore(Boolean(laPromise));
       }
     });

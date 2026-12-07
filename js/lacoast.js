@@ -246,31 +246,35 @@ function laBuildPier(W) {
       [-1.0, 1.0].forEach(pz => laBox(stGrp, 0.1, 1.0, 0.1, M.white, 2.6 + rampRun, 0.5, pz));
       g.add(stGrp);
       const coasterLen = curve.getLength();
-      W.coaster = { curve, len: coasterLen, cars, u: 0, stationU, stationPos: stPt, stationSide: stSide, stationDeck: stDeck, stationRampTop: stRampTop, stationFoot: stFoot, rider: false, hold: false, wantStop: false, lapDist: 0, boardK: 1 };
+      // the track's highest point: the train's speed anywhere is what it gains falling from there (the lift
+      // hill's chain takes it up at 2 m/s)
+      let topY = -Infinity; for (let i = 0; i < 400; i++) topY = Math.max(topY, curve.getPointAt(i / 400).y);
+      W.coaster = { curve, len: coasterLen, cars, u: 0, v: 0, topY, stationU, stationPos: stPt, stationSide: stSide, stationDeck: stDeck, stationRampTop: stRampTop, stationFoot: stFoot, rider: false, hold: false, wantStop: false, lapDist: 0, boardK: 1 };
       const _cp0 = new THREE.Vector3(), _cp1 = new THREE.Vector3(), _cp = new THREE.Vector3(), _cq = new THREE.Vector3();
+      // Real speeds (units/s, LA_U 1.6 a metre): g 9.81 m/s², 2 m/s on the lift, 15 m/s at most; away from the
+      // station at 1.5 m/s², braking into it at 3 m/s² to a stand at the platform
+      const CG = 9.81 * LA_U, CLIFT = 2 * LA_U, CMAX = 15 * LA_U, CGO = 1.5 * LA_U, CBRAKE = 3 * LA_U;
       W.ticks.push((t, dt) => {
         const C = W.coaster, len = C.len;
-        if (!C.hold) {
-          // faster downhill, slower up
+        dt = Math.min(dt, 0.25);
+        if (C.hold) { C.v = 0; C.braking = false; }
+        else {
           C.curve.getPointAt(C.u, _cp0);
-          C.curve.getPointAt((C.u + 0.002) % 1, _cp1);
-          const slope = (_cp1.y - _cp0.y) / 0.002 / len;
-          const du = dt * (15 - slope * 22) / len;
-          const prevU = C.u;
-          const nextU = (prevU + du + 1) % 1;
-          if (C.rider) C.lapDist += du;
+          const vE = Math.min(CMAX, Math.sqrt(CLIFT * CLIFT + 2 * CG * Math.max(0, C.topY - _cp0.y)));
+          let v = Math.min(vE, C.v + CGO * dt);
+          if (C.v > vE) v = vE;
+          // called to the station: brake steadily (about 3 m/s²) to stop at the platform; called too late to stop
+          // there gently, it goes round once more
+          const toStation = (((C.stationU - C.u) % 1 + 1) % 1) * len;
           if (C.wantStop) {
-            const crossed = (prevU <= C.stationU && nextU >= C.stationU) || (prevU > nextU && (C.stationU >= prevU || C.stationU <= nextU));
-            if (crossed || Math.abs(((nextU - C.stationU + 1.5) % 1) - 0.5) < 0.015) {
-              C.u = C.stationU;
-              C.hold = true;
-              C.wantStop = false;
-            } else {
-              C.u = nextU;
-            }
-          } else {
-            C.u = nextU;
+            const need = C.v * C.v / (2 * Math.max(toStation, 1e-3));
+            if (C.braking || (need >= CBRAKE * 0.95 && need <= CBRAKE * 1.15)) { C.braking = true; v = Math.max(0, C.v - need * dt); }
           }
+          const ds = (C.v + v) / 2 * dt;
+          C.v = v;
+          if (C.rider) C.lapDist += ds / len;
+          if (C.braking && (ds >= toStation || v === 0)) { C.u = C.stationU; C.v = 0; C.hold = true; C.wantStop = false; C.braking = false; }
+          else C.u = (C.u + ds / len) % 1;
         }
         for (let i = 0; i < C.cars.length; i++) {
           const c = C.cars[i];
@@ -318,19 +322,26 @@ function laBuildPier(W) {
         h.add(body); spin.add(h); horses.push(body);
       }
       g.add(spin);
-      W.carousel = { c: cc, spin, horses, rider: null, Y, hold: false, wantStop: false, mountK: 1 };
+      W.carousel = { c: cc, spin, horses, rider: null, Y, hold: false, wantStop: false, mountK: 1, w: 0 };
       // (it stops for boarding with horse 0 due south, at the gate: spin angle 3/2 pi, mod 2 pi)
       const boardTheta = Math.PI * 1.5;
       W.ticks.push((t, dt) => {
         const cr = W.carousel;
-        if (!cr.hold) {
-          const prev = cr.spin.rotation.y, next = prev + dt * 0.5;
-          const turnsPrev = Math.floor((prev - boardTheta) / (Math.PI * 2)), turnsNext = Math.floor((next - boardTheta) / (Math.PI * 2));
-          if (cr.wantStop && turnsNext > turnsPrev) {
-            cr.spin.rotation.y = boardTheta + turnsNext * Math.PI * 2;
-            cr.hold = true;
-            cr.wantStop = false;
-          } else cr.spin.rotation.y = next;
+        // about 5 turns a minute (0.5 rad/s); it winds up and slows down at 0.15 rad/s² (0.8 m/s² at the outer
+        // horses), and when called to the gate it slows to a stand there (called too late, it goes round again)
+        const dtc = Math.min(dt, 0.25), TAU = Math.PI * 2;
+        if (cr.hold) { cr.w = 0; cr.braking = false; }
+        else {
+          const prev = cr.spin.rotation.y, toGate = ((boardTheta - prev) % TAU + TAU) % TAU;
+          let w = Math.min(0.5, (cr.w || 0) + 0.15 * dtc);
+          if (cr.wantStop) {
+            const need = (cr.w || 0) * (cr.w || 0) / (2 * Math.max(toGate, 1e-4));
+            if (cr.braking || (need >= 0.14 && need <= 0.2)) { cr.braking = true; w = Math.max(0, (cr.w || 0) - need * dtc); }
+          }
+          const dth = ((cr.w || 0) + w) / 2 * dtc;
+          cr.w = w;
+          if (cr.braking && (dth >= toGate || w === 0)) { cr.spin.rotation.y = prev + toGate; cr.hold = true; cr.wantStop = false; cr.braking = false; cr.w = 0; }
+          else cr.spin.rotation.y = prev + dth;
         }
         for (let i = 0; i < cr.horses.length; i++) {
           cr.horses[i].position.y = 1.8 + Math.sin(t * 2 + i) * 0.38;
@@ -367,12 +378,13 @@ function laBuildPier(W) {
       W.pier = { walk, sq, Y };
     }
 
-// The wheel turns a sixteenth at a time and pauses at the bottom to load (faster with him aboard)
+// The wheel turns a sixteenth at a time and pauses at the bottom to load (shorter with him aboard). Each step
+// moves the gondolas 4.4 m round at an average 0.4 m/s (about 0.6 m/s at most), a big wheel's slow pace
 function laWheelTick(t, dt) {
       const W = laWorld, wh = W && W.wheel;
       if (!wh) return;
       wh.t += dt;
-      const turnS = 1.9, pauseS = wh.rider ? 0.6 : 2.4;
+      const turnS = wh.R * wh.step / LA_U / 0.4, pauseS = wh.rider ? 0.6 : 2.4;
       if (wh.phase === 'turn') {
         const k = Math.min(1, wh.t / turnS), e = k * k * (3 - 2 * k);
         wh.angle = wh.base + wh.step * e;
@@ -412,7 +424,7 @@ async function laRideWheel(W) {
         return;
       }
       // wait for the wheel to stop with a gondola at the bottom
-      for (let i = 0; i < 80 && wh.phase !== 'pause'; i++) await laWait(100);
+      for (let i = 0; i < 200 && wh.phase !== 'pause'; i++) await laWait(100);
       wh.hold = true;
       const gi = laWheelBottom(wh), gd = wh.gondolas[gi];
       await laWalkLocal([P(gd.position.x, gd.position.z + 2.2), P(gd.position.x, gd.position.z - 0.3, Y + 0.12)], 1.2);
@@ -425,14 +437,15 @@ async function laRideWheel(W) {
       state.speechBubble = 'Whoa, I can see the whole city from up here!';
       const stops0 = wh.stops || 0;
       // once round: sixteen steps
-      for (let i = 0; i < 600 && (wh.stops || 0) - stops0 < 16; i++) await laWait(100 / LA_TIME_SCALE * LA_TIME_SCALE);
-      for (let i = 0; i < 40 && wh.phase !== 'pause'; i++) await laWait(100);
+      for (let i = 0; i < 3000 && (wh.stops || 0) - stops0 < 16; i++) await laWait(100);
+      for (let i = 0; i < 200 && wh.phase !== 'pause'; i++) await laWait(100);
       wh.hold = true;
       wh.rider = null;
       indoorTrip.pose = null;
-      const out = { x: gd.position.x + LA_ORIGIN.x, z: gd.position.z + LA_ORIGIN.z - 0.3, y: Y + 0.12 };
-      indoorTrip.pos.x = out.x; indoorTrip.pos.z = out.z; indoorTrip.pos.y = out.y;
-      await laWait(1200);
+      // he stands up and steps out of the gondola
+      const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z, y0 = indoorTrip.pos.y, out = { x: gd.position.x + LA_ORIGIN.x, z: gd.position.z + LA_ORIGIN.z - 0.3, y: Y + 0.12 };
+      await laTween(900, k => { const e = k * k * (3 - 2 * k); indoorTrip.pos.x = x0 + (out.x - x0) * e; indoorTrip.pos.z = z0 + (out.z - z0) * e; indoorTrip.pos.y = y0 + (out.y - y0) * e + Math.sin(k * Math.PI) * 0.12; });
+      await laWait(600);
       await laWalkLocal([P(gd.position.x, gd.position.z + 2.4)], 1.2);
       wh.hold = false;
       state.speechBubble = 'That was amazing.';
@@ -1240,17 +1253,18 @@ LA_BUILDERS.push(function laCoast(W) {
         const sailMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, side: THREE.DoubleSide });
         const boats = [0, 1, 2].map(i => {
           const bg = new THREE.Group();
-          const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 6.2), boatHullMat);
-          hull.position.y = 0.25;
-          const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 6.8, 6), laMaterials().steel);
-          mast.position.y = 3.6;
-          const sail = new THREE.Mesh(new THREE.ConeGeometry(2.2, 5.4, 3), sailMat);
-          sail.position.set(0, 3.8, -0.4);
-          sail.scale.set(0.15, 1, 1.3);
+          // a 25 ft sloop (Catalina 25: 7.6 m long, 2.4 m beam, the mast about 9.5 m above the deck), bow to +z
+          const hull = new THREE.Mesh(new THREE.BoxGeometry(3.84, 1.4, 12.2), boatHullMat);
+          hull.position.y = 0.45;
+          const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 15.2, 6), laMaterials().steel);
+          mast.position.set(0, 1.15 + 7.6, 1.0);
+          const sail = new THREE.Mesh(new THREE.ConeGeometry(3.4, 13.6, 3), sailMat);
+          sail.position.set(0, 1.15 + 7.2, -1.2);
+          sail.scale.set(0.12, 1, 1.0);
           bg.add(hull, mast, sail);
           bg.position.set(shoreX - 55 - i * 38, LA_SEA_Y, (i - 1) * 95);
           W.group.add(bg);
-          return { g: bg, x: shoreX - 55 - i * 38, z0: (i - 1) * 95, dir: i % 2 === 0 ? 1 : -1, speed: 3.2 + i * 0.7, phase: i * 1.4 };
+          return { g: bg, x: shoreX - 55 - i * 38, z0: (i - 1) * 95, dir: i % 2 === 0 ? 1 : -1, speed: 3.2 + i * 0.7, phase: i * 1.4, p: {} };
         });
         const gullMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
         const wingGeo = new THREE.PlaneGeometry(0.65, 0.22);
@@ -1263,12 +1277,11 @@ LA_BUILDERS.push(function laCoast(W) {
           return { g: gg, lw, rw, cx: shoreX - 18 + (i % 3) * 14, cz: pz + (i - 2) * 38, r: 16 + i * 5, y: 14 + (i % 3) * 3.5, spd: 0.32 + i * 0.05, phase: i * 1.3 };
         });
         W.ticks.push((t) => {
+          // up and down the coast and back, turning round at each end (never jumping)
           boats.forEach(b => {
-            const span = 260, period = span * 2;
-            const raw = b.z0 + t * b.speed * b.dir + span;
-            const z = (((raw % period) + period) % period) - span;
-            b.g.position.set(b.x, LA_SEA_Y + Math.sin(t * 1.6 + b.phase) * 0.14, z);
-            b.g.rotation.y = b.dir > 0 ? 0 : Math.PI;
+            laBoatCourse(b.z0 + t * b.speed * b.dir, 260, 14, b.p);
+            b.g.position.set(b.x + b.p.x, LA_SEA_Y + Math.sin(t * 1.6 + b.phase) * 0.14, b.p.z);
+            b.g.rotation.y = b.p.yaw;
             b.g.rotation.z = Math.sin(t * 1.3 + b.phase) * 0.05;
           });
           gulls.forEach(u => {
@@ -1350,3 +1363,20 @@ LA_BUILDERS.push(function laCoast(W) {
         if (!LA_ACTIVITIES.some(a => a.key === 'coast:' + place)) LA_ACTIVITIES.push({ key: 'coast:' + place, place, weight: () => w, run: fn });
       });
     });
+
+// A boat's course: north and south along the coast between z -span and span, turning on a half circle of
+// radius r at each end (out to sea at the north end, back at the south). d: distance along it (any number).
+// out: { x (offset seaward), z, yaw (three's rotation.y for a bow along +z) }
+function laBoatCourse(d, span, r, out) {
+      const leg = 2 * span, P = 2 * leg + 2 * Math.PI * r;
+      let u = ((d % P) + P) % P;
+      if (u < leg) { out.x = 0; out.z = -span + u; out.yaw = 0; return out; }
+      u -= leg;
+      const arc = Math.PI * r;
+      if (u < arc) { const a = u / r; out.x = -r + r * Math.cos(a); out.z = span + r * Math.sin(a); out.yaw = -a; return out; }
+      u -= arc;
+      if (u < leg) { out.x = -2 * r; out.z = span - u; out.yaw = Math.PI; return out; }
+      u -= leg;
+      const a = u / r; out.x = -r - r * Math.cos(a); out.z = -span - r * Math.sin(a); out.yaw = Math.PI - a;
+      return out;
+    }

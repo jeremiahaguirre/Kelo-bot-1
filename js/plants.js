@@ -39,6 +39,11 @@ const PLANT_BLEND_NORTH = 9;        // the cut slope into the cliff behind the b
 const PLANT_OLD_SITE = { minX: 29.5, maxX: 57.0, minZ: 2.0, maxZ: 10.5 };
 let aggregatePlantSiteDone = false;
 
+// What he says about asking: only what addItemRequest actually put in the Requests inbox
+function plantAskWord(sent, total, what) {
+      if (sent >= total) return `I asked for ${what}.`;
+      return sent ? 'I asked for some of it; the rest once my other requests are answered.' : "I'll ask once my other requests are answered.";
+    }
 function aggregatePlantSite() {
       if (aggregatePlantSiteDone) return AGGREGATE_PLANT_SITE;
       aggregatePlantSiteDone = true;
@@ -449,13 +454,10 @@ function plantShortfall(kind, use) {
 
 function requestPlantMaterials(kind, short, context) {
       const title = kind === 'batch' ? 'the concrete plant' : 'the asphalt plant';
-      short.forEach(m => {
-        if (state.requestsToUser.some(r => !r.fulfilled && r.requestedGear === m.ask)) return;
-        addItemRequest(m.ask, 'material', `For one batch at ${title} I need ${fmtStock(m.key, m.need)} of ${m.label}, and I only have ${fmtStock(m.key, m.have)}.`, context);
-      });
+      const sent = short.filter(m => addItemRequest(m.ask, 'material', `For one batch at ${title} I need ${fmtStock(m.key, m.need)} of ${m.label}, and I only have ${fmtStock(m.key, m.have)}.`, context)).length;
       const list = short.map(m => `${fmtStock(m.key, Math.max(0, m.need - m.have))} more ${m.label}`).join(', ');
-      state.speechBubble = `${title.charAt(0).toUpperCase() + title.slice(1)} is short: ${list}. I asked for ${short.map(m => m.ask.replace(/^an?\s+/i, '').toLowerCase()).join(', ')}.`.slice(0, 400);
-      showToast(`🧱 Kelo-1 asked for materials for ${title}`);
+      state.speechBubble = `${title.charAt(0).toUpperCase() + title.slice(1)} is short: ${list}. ${plantAskWord(sent, short.length, short.map(m => m.ask.replace(/^an?\s+/i, '').toLowerCase()).join(', '))}`.slice(0, 400);
+      if (sent) showToast(`🧱 Kelo-1 asked for materials for ${title}`);
       renderAllUI();
     }
 
@@ -516,7 +518,8 @@ async function plantReadyForService(kind) {
         if (!hasItem(s.re)) addItemRequest(s.ask, 'material', s.why, kind === 'batch' ? 'Servicing the concrete plant' : 'Servicing the asphalt plant');
       });
       if (still.length) {
-        state.speechBubble = `${PLANT_SPARES[still[0]].why} I won't run it like that. I asked for ${PLANT_SPARES[still[0]].ask.replace(/^an?\s+/i, '').toLowerCase()}.`;
+        const sp = PLANT_SPARES[still[0]], waiting = state.requestsToUser.some(r => !r.fulfilled && r.requestedGear === sp.ask);
+        state.speechBubble = `${sp.why} I won't run it like that. ${plantAskWord(waiting ? 1 : 0, 1, sp.ask.replace(/^an?\s+/i, '').toLowerCase())}`;
         renderAllUI();
         return false;
       }
@@ -561,8 +564,8 @@ function plantPreflight(kind, use) {
       const truck = findVehicle(truckKind);
       if (!truck) {
         const ask = kind === 'batch' ? 'A concrete mixer truck' : 'A dump truck';
-        addItemRequest(ask, 'vehicle', kind === 'batch' ? 'Ready-mix has to go straight into a mixer truck that keeps it turning, or it starts to set.' : 'Hot asphalt is loaded straight from the silo into a dump truck and taken to the road.', title);
-        state.speechBubble = `The plant loads straight into a truck, and I don't have ${ask.toLowerCase().replace(/^an? /, 'a ')}. I asked for one.`;
+        const sentTruck = addItemRequest(ask, 'vehicle', kind === 'batch' ? 'Ready-mix has to go straight into a mixer truck that keeps it turning, or it starts to set.' : 'Hot asphalt is loaded straight from the silo into a dump truck and taken to the road.', title);
+        state.speechBubble = `The plant loads straight into a truck, and I don't have ${ask.toLowerCase().replace(/^an? /, 'a ')}. ${sentTruck ? 'I asked for one.' : "I'll ask for one once my other requests are answered."}`;
         renderAllUI();
         return 'needs-truck';
       }
@@ -758,8 +761,8 @@ async function paveWithOwnAsphalt(why = '', originLabel = 'Paving With His Own A
       if (!jobKnown('paving')) { groundworkReady('paving', 'Paving a road'); return 'researching'; }
       const tools = missingForJob('paving').filter(m => m.kind === 'tool');
       if (tools.length) {
-        tools.forEach(m => addItemRequest(m.ask, 'tool', `For paving a road I need ${m.ask.toLowerCase()} ${m.why}.`, 'Paving a road'));
-        state.speechBubble = `To lay my own asphalt I still need ${tools.map(m => m.ask.replace(/^an?\s+/i, '').toLowerCase()).join(', ')}. I asked for ${tools.length === 1 ? 'it' : 'them'}.`;
+        const sent = tools.filter(m => addItemRequest(m.ask, 'tool', `For paving a road I need ${m.ask.toLowerCase()} ${m.why}.`, 'Paving a road')).length;
+        state.speechBubble = `To lay my own asphalt I still need ${tools.map(m => m.ask.replace(/^an?\s+/i, '').toLowerCase()).join(', ')}. ${plantAskWord(sent, tools.length, tools.length === 1 ? 'it' : 'them')}`;
         renderAllUI();
         return 'getting-ready';
       }

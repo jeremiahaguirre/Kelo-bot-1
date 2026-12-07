@@ -141,7 +141,7 @@ function filamentRequested() {
 function requestFilament(why, material = 'PLA') {
       if (filamentRequested()) return false;
       const ask = material === 'PLA' ? 'A spool of PLA filament' : `A spool of ${material} filament`;
-      addItemRequest(ask, 'material', why, 'My 3D printer');
+      if (!addItemRequest(ask, 'material', why, 'My 3D printer')) return false;
       showToast(`🧵 Kelo-1 asked for ${ask.toLowerCase()}`);
       return true;
     }

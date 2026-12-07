@@ -154,3 +154,85 @@ describe('upgrades: validateWorldUpgrade & upgradeSchemaCheck', () => {
     assert.ok(errors.some(e => e.includes('root.d: missing')));
   });
 });
+
+describe('upgrades: materials come through the Post Office before anything is built', () => {
+  function setup() {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/upgrades.js']);
+    runInCtx(ctx, 'var offLimits = () => null; var __freeJobs = []; doWhenFree = (fn, o) => { __freeJobs.push(o && o.key); };');
+    runInCtx(ctx, 'var plainItem = typeof plainItem === "function" ? plainItem : (s => s);');
+    const state = getState(ctx);
+    state.belongings = []; state.toolInventory = []; state.toys = [];
+    state.upgradePlans = [{
+      id: 'upl-test', at: Date.now(), by: 'brain', template: null,
+      code: { dsl: 1, name: 'Test Lamp', kind: 'light', place: { near: 'lake' } },
+      mats: [{ ask: 'A solar LED lamp kit', re: 'solar (led )?lamp|led lamp kit' }]
+    }];
+    return ctx;
+  }
+
+  it('a plan whose materials have not arrived is not built and not scheduled', async () => {
+    const ctx = setup();
+    assert.equal(await runInCtx(ctx, `buildPlannedUpgrade('upl-test')`), 'needs-materials');
+    assert.equal(runInCtx(ctx, 'upgradePlansTick()'), false);
+    assert.equal(runInCtx(ctx, '__freeJobs.length'), 0);
+    assert.equal(getState(ctx).upgradePlans.length, 1);
+  });
+
+  it('once the material is owned the plan is scheduled to be built', () => {
+    const ctx = setup();
+    getState(ctx).belongings.push({ name: 'A solar LED lamp kit', category: 'material' });
+    assert.equal(runInCtx(ctx, 'upgradePlansTick()'), true);
+    assert.deepEqual(Array.from(runInCtx(ctx, '__freeJobs')), ['upgrade-build:upl-test']);
+  });
+
+  it('a plan whose asks went unanswered for two days is dropped', () => {
+    const ctx = setup();
+    const pl = getState(ctx).upgradePlans[0];
+    pl.at = pl.askedAt = Date.now() - 49 * 3600000;
+    pl.asked = ['A solar LED lamp kit'];
+    assert.equal(runInCtx(ctx, 'upgradePlansTick()'), false);
+    assert.equal(getState(ctx).upgradePlans.length, 0);
+  });
+
+  it('a plan still waiting to ask (Requests inbox full) is not dropped after two days', () => {
+    const ctx = setup();
+    const state = getState(ctx);
+    const pl = state.upgradePlans[0];
+    pl.at = pl.askedAt = Date.now() - 49 * 3600000;
+    pl.asked = [];
+    state.requestsToUser = Array.from({ length: 6 }, (_, i) => ({ id: 'r' + i, requestedGear: 'Thing ' + i, fulfilled: false }));
+    runInCtx(ctx, 'upgradePlansTick()');
+    assert.equal(state.upgradePlans.length, 1);
+  });
+
+  it("an older save's plan asks only for what never reached the Requests list", () => {
+    const ctx = setup();
+    runInCtx(ctx, 'var plainItem = typeof plainItem === "function" ? plainItem : (s => s);');
+    const state = getState(ctx);
+    const pl = state.upgradePlans[0];
+    delete pl.asked;
+    pl.at = Date.now() - 10 * 3600000;
+    pl.mats.push({ ask: 'A cast stone fountain basin', re: 'fountain basin' });
+    // The lamp kit was asked for and turned down; the basin ask was dropped by the old addItemRequest
+    state.requestsToUser = [{ id: 'r-old', requestedGear: 'A solar LED lamp kit', fulfilled: true, declined: true }];
+    runInCtx(ctx, 'upgradePlansTick()');
+    assert.deepEqual(Array.from(pl.asked), ['A solar LED lamp kit', 'A cast stone fountain basin']);
+    assert.equal(state.requestsToUser.filter(r => r.requestedGear === 'A solar LED lamp kit').length, 1);
+    assert.equal(state.requestsToUser.filter(r => r.requestedGear === 'A cast stone fountain basin').length, 1);
+  });
+
+  it('an ask held back (too many open requests) is sent later, once, and only then counts as asked', () => {
+    const ctx = setup();
+    runInCtx(ctx, 'var plainItem = typeof plainItem === "function" ? plainItem : (s => s);');
+    const state = getState(ctx);
+    state.upgradePlans[0].asked = [];
+    state.requestsToUser = Array.from({ length: 6 }, (_, i) => ({ id: 'r' + i, requestedGear: 'Thing ' + i, fulfilled: false }));
+    runInCtx(ctx, 'upgradePlansTick()');
+    assert.deepEqual(Array.from(state.upgradePlans[0].asked), []);
+    state.requestsToUser = [];
+    runInCtx(ctx, 'upgradePlansTick(); upgradePlansTick();');
+    assert.deepEqual(Array.from(state.upgradePlans[0].asked), ['A solar LED lamp kit']);
+    assert.equal(state.requestsToUser.filter(r => r.requestedGear === 'A solar LED lamp kit').length, 1);
+  });
+});
+

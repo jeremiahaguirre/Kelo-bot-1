@@ -360,6 +360,8 @@ function replaceOwnedItem(oldName, newName, brokenEmoji = '🪵') {
       }
       const ui = state.unstoredItems.indexOf(oldName);
       if (ui >= 0) state.unstoredItems[ui] = newName;
+      // A rename in place changes no list's length or ends, so the Storehouse cache must be told
+      if ((found || ui >= 0) && typeof invalidateStoreCache === 'function') invalidateStoreCache();
       if (found && typeof renderStorehouseShelves3D === 'function') renderStorehouseShelves3D();
       return found;
     }

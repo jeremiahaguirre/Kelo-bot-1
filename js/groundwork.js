@@ -85,9 +85,9 @@ function groundworkReady(key, context = 'Shaping the valley', { quiet = false } 
       const missing = missingForJob(key);
       if (missing.length) {
         if (!quiet) {
-          missing.forEach(m => addItemRequest(m.ask, m.kind, `For ${job.title} I need ${m.ask.replace(/^an?\s+/i, 'a ').toLowerCase()} ${m.why}.`, context));
-          state.speechBubble = `For ${job.title} I still need ${missing.map(m => m.ask.replace(/^an?\s+/i, '').toLowerCase()).join(', ')}. I asked for ${missing.length === 1 ? 'it' : 'them'}.`;
-          showToast(`🧰 Kelo-1 asked for what he needs for ${job.title}`);
+          const sent = missing.filter(m => addItemRequest(m.ask, m.kind, `For ${job.title} I need ${m.ask.replace(/^an?\s+/i, 'a ').toLowerCase()} ${m.why}.`, context)).length;
+          state.speechBubble = `For ${job.title} I still need ${missing.map(m => m.ask.replace(/^an?\s+/i, '').toLowerCase()).join(', ')}. ${sent === missing.length ? `I asked for ${missing.length === 1 ? 'it' : 'them'}.` : sent ? 'I asked for some of it; the rest once my other requests are answered.' : "I'll ask once my other requests are answered."}`;
+          if (sent) showToast(`🧰 Kelo-1 asked for what he needs for ${job.title}`);
           renderAllUI();
         }
         return false;

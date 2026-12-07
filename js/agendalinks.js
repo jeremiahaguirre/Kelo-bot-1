@@ -260,9 +260,9 @@ agendaRegisterKind('delivery', {
 });
 {
   const agendaOrigAddItemRequest = addItemRequest;
-  addItemRequest = function (item, category, why, context) {
+  addItemRequest = function (item, category, why, context, opts) {
       const before = state.requestsToUser[0];
-      const r = agendaOrigAddItemRequest(item, category, why, context);
+      const r = agendaOrigAddItemRequest(item, category, why, context, opts);
       const req = state.requestsToUser[0];
       if (req && req !== before && req.requestedGear === item) agendaTrackDelivery(req);
       return r;

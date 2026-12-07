@@ -2,7 +2,7 @@
 
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { createGameContext, runInCtx, getState } = require('./harness');
+const { createGameContext, loadScript, runInCtx, getState } = require('./harness');
 
 describe('inventory-cap: soft caps, log bounds, and O(1) storehouse cache', () => {
   function setup() {
@@ -60,9 +60,20 @@ describe('inventory-cap: soft caps, log bounds, and O(1) storehouse cache', () =
     assert.equal(runInCtx(ctx, `workshopChance()`), 0);
     assert.equal(runInCtx(ctx, `workshopOnMyOwn()`), false);
 
-    // Non-tool requests are blocked when crowded
-    runInCtx(ctx, `addItemRequest('Decorative Vase', 'decor', 'Just looks nice', 'Test')`);
+    // Non-tool requests are blocked when crowded, and the caller is told so
+    assert.equal(runInCtx(ctx, `addItemRequest('Decorative Vase', 'decor', 'Just looks nice', 'Test')`), false);
     assert.equal(state.requestsToUser.length, 0);
+    // Materials and fuel his jobs use up (only the owner supplies them) are still asked for
+    assert.equal(runInCtx(ctx, `addItemRequest('A spool of PLA filament', 'material', 'Printer ran out', 'Test')`), true);
+    assert.equal(runInCtx(ctx, `addItemRequest('A jerry can of petrol', 'fuel', 'Tank is dry', 'Test')`), true);
+    assert.equal(state.requestsToUser.length, 2);
+    state.requestsToUser.length = 0;
+    // A wish the AI labelled 'material' or 'fuel' itself (decision request, reading at NetNode) is not a job supply
+    assert.equal(runInCtx(ctx, `addItemRequest('A crate of rare marble', 'material', 'Curious about it', '', { wish: true })`), false);
+    assert.equal(runInCtx(ctx, `addItemRequest('A barrel of rocket fuel', 'fuel', 'Curious about it', '', { wish: true })`), false);
+    assert.equal(runInCtx(ctx, `addItemRequest('A brass telescope', 'tool', 'Curious about it', '', { wish: true })`), true);
+    assert.equal(state.requestsToUser.length, 1);
+    state.requestsToUser.length = 0;
 
     // Disposal and shop chances are boosted when crowded
     assert.equal(runInCtx(ctx, `disposalChance()`), 0.35);
@@ -82,8 +93,10 @@ describe('inventory-cap: soft caps, log bounds, and O(1) storehouse cache', () =
     assert.equal(runInCtx(ctx, `keloOpenRequestsCount()`), 6);
     assert.equal(runInCtx(ctx, `keloRequestsCapped()`), true);
 
-    runInCtx(ctx, `addItemRequest('Tool 7', 'tool', 'Need another', 'Test')`);
+    assert.equal(runInCtx(ctx, `addItemRequest('Tool 7', 'tool', 'Need another', 'Test')`), false);
     assert.equal(state.requestsToUser.length, 6);
+    // One already waiting in the inbox counts as asked
+    assert.equal(runInCtx(ctx, `addItemRequest('Tool 3', 'tool', 'Need it', 'Test')`), true);
     assert.deepEqual(Array.from(runInCtx(ctx, `wkSendList(WORKSHOP_MACHINES.cnc, ['safety_glasses'], 'Workshop')`)), []);
   });
 
@@ -118,5 +131,25 @@ describe('inventory-cap: soft caps, log bounds, and O(1) storehouse cache', () =
     const third = runInCtx(ctx, `storedItems()`);
     assert.notEqual(third, first);
     assert.equal(third.length, 3);
+  });
+
+  it('a belonging renamed in place (a snapped shovel) is seen by the Storehouse cache', () => {
+    const ctx = setup();
+    loadScript(ctx, 'js/materials.js');
+    const state = getState(ctx);
+    state.belongings = [{ name: 'Brass Compass', category: 'other' }, { name: 'A sturdy shovel', category: 'tool' }, { name: 'Copper Mug', category: 'other' }];
+    const before = Array.from(runInCtx(ctx, `storedItems()`), x => x.name || x);
+    assert.ok(before.some(n => /sturdy shovel/.test(n)));
+    runInCtx(ctx, `replaceOwnedItem('A sturdy shovel', 'A snapped shovel')`);
+    const after = Array.from(runInCtx(ctx, `storedItems()`), x => x.name || x);
+    assert.ok(after.some(n => /snapped shovel/.test(n)), JSON.stringify(after));
+    assert.ok(!after.some(n => /sturdy shovel/.test(n)));
+  });
+
+  it('the agenda wrapper of addItemRequest passes the wish flag on', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/agenda.js', 'js/agendalinks.js'], { setInterval: () => 0, clearInterval: () => {} });
+    runInCtx(ctx, 'keloInventoryCrowded = () => true; savePersistentBrainState = () => {};');
+    assert.equal(runInCtx(ctx, `addItemRequest('A crate of rare marble', 'material', 'Curious', '', { wish: true })`), false);
+    assert.equal(runInCtx(ctx, `addItemRequest('A crate of rare marble', 'material', 'For the patio', 'Building a patio')`), true);
   });
 });

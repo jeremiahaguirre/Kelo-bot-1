@@ -153,6 +153,14 @@ function workshopStation(key) {
         stand: workshopToWorld(st.local.x, st.local.z - (st.size.d / 2 + 0.55), st.floor) };
     }
 
+// Where he stands to work at a station, in the Workshop's own (local) frame: what goIntoWorkshop stops
+// and wsWalkTo take (workshopStation(key).stand is the same spot in world coordinates)
+function workshopStationStandLocal(key) {
+      const st = WORKSHOP_STATIONS[key];
+      if (!st || st.world || !st.local) return null;
+      return { x: st.local.x, z: st.local.z - (st.size.d / 2 + 0.55) };
+    }
+
 // A pin and a place on the map, and his name for it (added before the scene builds its labels)
 if (typeof TOWN_LOCATIONS !== 'undefined' && !TOWN_LOCATIONS.workshop) {
   TOWN_LOCATIONS.workshop = {

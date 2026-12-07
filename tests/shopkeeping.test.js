@@ -147,4 +147,34 @@ describe('shopkeeping: SHOP_KINDS, quarry 200t reserve, listForSale & markListin
     assert.ok(shop.listings[0].sales >= 2);
     assert.equal(shop.earnings, 9.98);
   });
+
+  it('a farm-goods sale is counted once: in the farm book, not again in the shop book', () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      var CustomEvent = class { constructor(type, o) { this.type = type; this.detail = o && o.detail; } };
+      function perfEvery() {}
+      var _farm = { earnings: 0, sold: [], flour: 20 };
+      state.farm = _farm;
+      function farmState() { return _farm; }
+      // What js/farm.js does when a farm listing sells: the goods leave and the farm book is paid
+      const shopOrigRemoveSold = removeSoldThing;
+      removeSoldThing = function (l) {
+        if (l && l.kind === 'farmgoods' && l.farm) { _farm.flour -= 10; _farm.earnings += Number(l.price) || 0; return; }
+        return shopOrigRemoveSold(l);
+      };
+    `);
+    const { loadScript } = require('./harness');
+    loadScript(ctx, 'js/lawallet.js');
+    const state = getState(ctx);
+    runInCtx(ctx, 'walletWatch()');
+    const before = runInCtx(ctx, 'walletBalance()');
+    const shopBefore = state.shop.earnings;
+    runInCtx(ctx, `ensureShop().listings.unshift({ id: 'farm-flour-t', kind: 'farmgoods', name: 'Flour', price: 30, farm: { flour: true, kg: 10 }, sales: 0 })`);
+    runInCtx(ctx, `markListingSold('farm-flour-t'); walletWatch();`);
+    assert.equal(state.shop.earnings, shopBefore);
+    assert.equal(state.farm.earnings, 30);
+    assert.equal(runInCtx(ctx, 'walletBalance()') - before, 30);
+    assert.equal(state.shop.sold[0].name, 'Flour');
+  });
 });
+

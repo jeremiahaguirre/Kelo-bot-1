@@ -683,6 +683,9 @@ const SHOP_KINDS = {
     panelTag: 'Farm',
     cap: 4,
     reusable: false,
+    // The farm keeps its own book (F.earnings, credited by the farm.js / farm2year.js wrappers of
+    // removeSoldThing), and the wallet reads that book; counting it here as well paid every sale twice
+    skipShopEarnings: true,
     candidates() { return farmGoodsCandidates(); },
     resolve(name) {
       const want = String(name || '').trim().toLowerCase().replace(/^["']|["']$/g, '');
@@ -1014,10 +1017,6 @@ function markListingSold(id) {
       if (!(def && def.skipShopEarnings)) {
         const earned = Number(l.price) || 0;
         shop.earnings = Math.round((shop.earnings + earned) * 100) / 100;
-        if (earned > 0 && typeof laState === 'function') {
-          const L = laState();
-          L.cash = Math.round(((L.cash || 0) + earned * 0.25) * 100) / 100;
-        }
       }
       shop.sold.unshift({ id: l.id, name: l.name, price: l.price, soldAt: Date.now() });
       if (shop.sold.length > 30) shop.sold.length = 30;

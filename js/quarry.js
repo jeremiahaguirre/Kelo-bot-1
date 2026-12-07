@@ -126,6 +126,22 @@ function quarryMats() {
         aggregate: std(0x8d877c, 0.95, 0), gravel: std(0xa39a8c, 0.95, 0), fines: std(0xb8ab94, 0.95, 0) };
       return quarryMats.m;
     }
+// Take the last build out: its geometries, the materials made for it alone (the dust puffs, the signs and
+// their canvas textures; quarryMats() are shared and stay), and its office roof from the cutaway list
+function quarryDispose3D(group, shared) {
+      scene.remove(group);
+      const keep = new Set(Object.values(shared));
+      const meshes = new Set();
+      group.traverse(o => {
+        meshes.add(o);
+        if (o.geometry) o.geometry.dispose();
+        const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+        mats.forEach(m => { if (keep.has(m)) return; if (m.map) m.map.dispose(); m.dispose(); });
+      });
+      if (typeof cutawayRoofMeshes !== 'undefined') {
+        for (let i = cutawayRoofMeshes.length - 1; i >= 0; i--) if (meshes.has(cutawayRoofMeshes[i])) cutawayRoofMeshes.splice(i, 1);
+      }
+    }
 function quarryBuild3D() {
       if (typeof scene === 'undefined' || !scene) return;
       const Q = quarryState(), M = quarryMats(), PU = SITE.unitsPerMetre, S = SITE.quarry;
@@ -134,7 +150,7 @@ function quarryBuild3D() {
         worldObstacles = worldObstacles.filter(o => !o.quarry);
         if (worldObstacles.length !== prevLen && typeof obstacleVersion !== 'undefined') obstacleVersion++;
       }
-      if (quarryGroup) { scene.remove(quarryGroup); quarryGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+      if (quarryGroup) quarryDispose3D(quarryGroup, M);
       quarryGroup = new THREE.Group(); quarryGroup.name = 'quarry';
       quarryPiles = {};
       quarryCrusherJaw = null;

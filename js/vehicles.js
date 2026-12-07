@@ -221,6 +221,15 @@ function renderVehicles3D() {
             });
             rs.wakeRings = null;
           }
+          // (the headlight pool on the ground is the scene's, not the mesh's: it goes with the vehicle)
+          if (rs && rs.headPool) {
+            scene.remove(rs.headPool);
+            rs.headPool.geometry.dispose();
+            rs.headPool.material.dispose();
+            rs.headPool = null;
+          }
+          // (the contact shadow and the headlight cone were made for this mesh alone)
+          [old.userData.contactShadow, old.userData.headBeam].forEach(o => { if (o) { o.geometry.dispose(); o.material.dispose(); } });
           scene.remove(old);
           delete vehicleMeshes[id];
         }
@@ -229,7 +238,10 @@ function renderVehicles3D() {
         let m = vehicleMeshes[v.id];
         if (!m) {
           m = buildVehicleMesh(v);
-          if (v.mode !== 'water' && !m.userData.contactShadow) {
+          // (a ground shadow and headlights for what drives on the ground: not boats, not aircraft, whose
+          // mesh rises off the ground with them)
+          const vt = vehicleTypeFor(v.name), grounded = vt && (vt.mode === 'land' || vt.mode === 'snow');
+          if (grounded && !m.userData.contactShadow) {
             const sh = new THREE.Mesh(
               new THREE.CircleGeometry(v.kind === 'scooter' ? 0.55 : 1.5, 16).rotateX(-Math.PI / 2),
               new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.28, depthWrite: false })

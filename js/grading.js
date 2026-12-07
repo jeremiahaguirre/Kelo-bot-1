@@ -214,7 +214,7 @@ function gradeFrame(now) {
           if (d.sprayAt >= 0.12) {
             d.sprayAt = 0;
             const gSide = (W && W.e && W.e.grade ? W.e.grade.side : 1) || 1;
-            const p = new THREE.Vector3(0.35, -0.15, gSide * 1.15);
+            const p = _gradeP.set(0.35, -0.15, gSide * 1.15);
             d.board.localToWorld(p);
             const col = mode === 'cut' ? 0x7d5a38 : 0x9ca3af;
             _vehEmitPuff(p.x, p.y + 0.08, p.z, col, 0.55, 0.65, (Math.random() - 0.5) * 0.5, 0.45 + Math.random() * 0.25, (Math.random() - 0.5) * 0.5);

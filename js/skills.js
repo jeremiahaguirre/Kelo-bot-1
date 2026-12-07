@@ -214,9 +214,8 @@ function skillsSummaryForAI() {
       return `${list.length ? list.join(', ') : 'no practised skills yet'}${untried.length ? `; given to you but never really practised: ${untried.join(', ')}` : ''}`;
     }
 
-// How far he is from his current level to the next one (0..1); level 10 is the top
+// How far he is from his current level to the next one (0..1), uncapped for multi-year growth
 function skillProgress(s) {
-      if (s.level >= 10) return 1;
       return Math.max(0, Math.min(1, (s.xp - 6 * s.level * s.level) / Math.max(1, 6 * ((s.level + 1) ** 2 - s.level ** 2))));
     }
 
@@ -240,7 +239,7 @@ function renderSkillsList() {
           <div class="min-w-0 flex-1 space-y-1">
             <div class="flex items-baseline justify-between gap-2">
               <span class="brain-card-title truncate">${escapeHtml(String(s.label || '').replace(/^./, ch => ch.toUpperCase()))}</span>
-              <span class="brain-card-meta shrink-0">${s.level >= 10 ? 'Mastered' : `${pct}% to Lv ${escapeHtml(Number(s.level) + 1)}`}</span>
+              <span class="brain-card-meta shrink-0">${pct}% to Lv ${escapeHtml(Number(s.level) + 1)}</span>
             </div>
             <div class="brain-bar" role="progressbar" aria-label="${escapeHtml(s.label)}: level ${escapeHtml(s.level)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
             <div class="brain-card-meta">${escapeHtml(s.sessions || 0)} ${s.sessions === 1 ? 'session' : 'sessions'}${ago ? ` · last ${ago}` : ''}</div>

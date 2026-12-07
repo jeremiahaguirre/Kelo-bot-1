@@ -135,6 +135,9 @@ Everything new, in LA or anywhere else, must be built at least as real as the ho
 - No winter in LA: no snow, no bare trees, and no winter overcast. Home seasons stay as they are.
 - Tracked machines (excavator, dozer) are moved on a low-loader trailer, never dragged on a chain.
 - No update reminder for 1.0.0 Windows installs: no diary entry, and a popup is impossible there (see `docs/WINDOWS-UPDATES.md`).
+- 1.1.1+ Windows installs get a real update popup (merged from PR #133).
+- Workshop machine jobs and building stages take game time: real-world durations on the world clock (`WORLD_DAY_MS` = 12 h real, so 1 world hour = 30 real minutes), driven from the world clock so they survive reloads and hidden tabs, with honest progress and ETA (Jeremiah, 2026-12-07).
+- Keep the 3D printer gift from "his human" at the start of a new game (Jeremiah, 2026-12-07); it is the one standing exception to supplies coming only through Post Office requests.
 - Kelowna sun: solar noon is about 1 pm all year. BC stays on UTC-7 from 1 November 2026 (tzdata 2026e).
 
 ## 4. How work is done here (follow this exactly)
@@ -176,7 +179,7 @@ Everything new, in LA or anywhere else, must be built at least as real as the ho
 Run all of these on the branch before reporting it, on the trial merge, and again on the merge commit before pushing `main`:
 - Syntax: `for f in js/*.js desktop/*.js scripts/*.mjs tests/*.js; do node --check "$f" || exit 1; done`
 - Duplicate top-level names: `grep -ohE '^(function|const|let|var|class) [A-Za-z_$][A-Za-z0-9_$]*' js/*.js | awk '{print $2}' | sort | uniq -d` must print nothing.
-- `npm test`: every suite passes. The count only grows, and new work adds tests. It was 180/180 on `main` after the rules merge on 2026-12-07 (186/186 on `fix/update-popup`).
+- `npm test`: every suite passes. The count only grows, and new work adds tests. It was 180/180 on `main` after the rules merge on 2026-12-07 and 186/186 after the update popup merge.
 - `npm run build:site` and `npm run build:web`.
 - The six game scenarios in a real browser (Playwright with Chromium): `reload`, `ui`, `chat`, `vehicle`, `haul`, `basement`. Claude's QA harness (`harness.js`) is not in the repo yet. Until it is, ask Jeremiah to get it from Claude, or write Playwright runs that do the same thing: serve the site, load the game, drive each scenario and collect page errors.
   - Each must end with `page errors: none`.
@@ -204,9 +207,9 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
 - **On `main`:**
   - `fix/std-vehicles` (maintenance, towing, repairs, road clearing, e-scooter charging), merged as `428208d`;
   - `fix/std-rules` (fair-price orders, 36-slot storehouse floors, basement racks), merged with Jeremiah's yes as `cf410a2`;
-  - the Windows updates guide `docs/WINDOWS-UPDATES.md`, merged with Jeremiah's yes as `92aa024` (PR #132).
+  - the Windows updates guide `docs/WINDOWS-UPDATES.md`, merged with Jeremiah's yes as `92aa024` (PR #132);
+  - `fix/update-popup` (PR #133): a real update popup in the Windows app (1.1.1+), merged with Jeremiah's yes. Installed app or game update: Restart now / Later; portable: Open download page / Later. Once per update, held while Kelo is on the LA trip or someone is typing; focus starts on Later. Never on the website or phones. Not tested in a real packaged app.
 - **Being fixed or reviewed (Claude's machines):**
-  - `fix/update-popup` (Jeremiah asked for it): a real update popup in the Windows app (1.1.1+) instead of the short message. Game code only (`js/desktopupdate.js`, `index.html`, `js/main.js`), so it reaches players as a game update; no app release. Installed app or game update: Restart now / Later. Portable app: Open download page / Later. Once per update, held while Kelo is away on the LA trip or someone is typing; focus starts on Later. Never on the website or phones. Tested: unit tests, a browser run with the app bridge stubbed (17/17, screenshots looked at), the gates. Draft PR, waiting for review and Jeremiah's yes.
   - `fix/std-world`: home map look, LA loading fix, chat lookups, boathouse and steel footbridge as staged builds. Reviewed, nothing left open.
   - `fix/std-la`:
     - LA standards: penthouse on Tower B with the lift in the central core, traffic lights, real door sizes.
@@ -235,8 +238,7 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
     - the wrecker is too low;
     - one tow empties the tank.
     Also: a low-loader trailer for tracked machines (Jeremiah's decision).
-  - `fix/update-popup` (draft PR #133): Windows app 1.1.1+ shows a real update popup (app, game, portable). Independent review found Enter while typing in chat presses "Restart now" (confirmed), and the save-queue hold is redundant (restart already flushes saves). Being fixed; then Jeremiah's yes is needed to merge.
-  - `fix/std-workshop`: the workshop audit (`qa-results-workshop`, `3cdc5a7`) was verified independently. Confirmed, among others: workshop website-sale money is lost unless LA has loaded (orders.js:455); welding can deadlock on the indoor queue; a failed weld still places the sculpture; titanium plate never matches its own request; machine jobs use supplies off the Storehouse shelves without fetching them; workbench 0.61 m, weld table 0.575 m, staff door 1.94 m, machines undersized; no weathering; no real interior lights. Fixes are under way. Waiting on Jeremiah: whether machine jobs should run on world time (they take 4-42 real seconds), and whether to keep the automatic 3D printer gift from "his human".
+  - `fix/std-workshop`: the workshop audit (`qa-results-workshop`, `3cdc5a7`) was verified independently. Confirmed, among others: workshop website-sale money is lost unless LA has loaded (orders.js:455); welding can deadlock on the indoor queue; a failed weld still places the sculpture; titanium plate never matches its own request; machine jobs use supplies off the Storehouse shelves without fetching them; workbench 0.61 m, weld table 0.575 m, staff door 1.94 m, machines undersized; no weathering; no real interior lights. Fixes are under way. Jeremiah decided: machine jobs move to game time; the 3D printer gift stays.
 - **Questions open with Jeremiah:**
   - whether the C-104 station and L-102 pier sheets override C-102;
   - whether road-line blasting (which never triggers on this map) should be enabled;

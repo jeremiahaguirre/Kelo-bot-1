@@ -204,44 +204,110 @@ function laBuildDowntown(W) {
       const sc = S(1430, 1040);
       laCyl(g, 7.5, 7.5, 0.5, hedge, sc.x, 0.25, sc.z, 24);
       const ta = laLot('towerA');
-      laBox(g, 8.5, 0.35, 8.5, M.steel, ta.cx, 64.2, ta.cz);
-      laBox(g, 5.2, 2.8, 5.2, M.glass, ta.cx, 65.7, ta.cz, { shadow: false });
-      const loungeGlow = laPolNightMat(W, { color: 0xfef3c7, emissive: 0xfbbf24, on: 2.2, day: 0.15 });
-      laBox(g, 4.6, 0.25, 4.6, loungeGlow, ta.cx, 67.15, ta.cz, { shadow: false });
+      laBuildSkyLounge(g, W, ta, 64);
       laMergeStatic(g);
       W.group.add(g);
       W.bank = bankB;
       laBuildCafe(W);
       laBuildStationSurrounds(W);
       laPlace(W, 'plaza', 'the downtown plaza', { x: fc.x - 26, z: fc.z + 20, y: 0.12 });
-      laPlace(W, 'skyLounge', 'the Sky Lounge Observatory', { x: ta.cx, z: ta.cz, y: 64.4, lobby: { x: ta.cx, z: ta.z1 + 2.2, y: LA_CURB } });
+      // (its door is the glass elevator's landing in front of Tower A: the lounge itself is only reached by riding it)
+      laPlace(W, 'skyLounge', 'the Sky Lounge Observatory', { x: W.skyLift.x, z: W.skyLift.z + W.skyLift.d / 2 + 1.6, y: LA_CURB });
       laPlace(W, 'bank', 'the bank', { x: bankB.door.x, z: bankB.door.z, y: LA_CURB });
       if (!LA_ACTIVITIES.some(a => a.key === 'downtown:skyLounge')) {
         LA_ACTIVITIES.push({ key: 'downtown:skyLounge', place: 'skyLounge', weight: () => 0.45, run: laVisitSkyLounge });
       }
     }
 
+// The Sky Lounge on Tower A's roof (h is the tower's height): a glass pavilion on the crown, south of the
+// plant room, reached by a glass elevator that runs up the tower's south face. The cab moves (W.skyLift.cab);
+// the rest is static. Real sizes at LA_U: the cab is 2.2 m square inside with 2.2 m door openings, the
+// lounge a 2.8 m storey.
+function laBuildSkyLounge(g, W, ta, h) {
+      const M = laMaterials(), U = LA_U;
+      const roofY = h + 1.2;                    // top of the crown
+      const floorY = roofY + 0.3;               // the lounge floor and the cab floor at the top stop
+      const cabW = 2.2 * U, cabD = 2.2 * U, cabH = 2.6 * U, doorH = 2.2 * U;
+      const ex = ta.x0 + 9, ez = ta.z1 + 0.35 + cabD / 2;
+      // the lounge: floor, glass walls with an opening on to the elevator, a lit roof
+      const lx0 = ta.x0 + 2, lx1 = ta.x0 + 18, lz0 = ta.z1 - 9, lz1 = ta.z1 - 0.6, LH = 2.8 * U;
+      const lcx = (lx0 + lx1) / 2, lcz = (lz0 + lz1) / 2, lw = lx1 - lx0, ld = lz1 - lz0;
+      laBox(g, lw, 0.3, ld, M.steel, lcx, roofY + 0.15, lcz);
+      laBox(g, lw, 0.12, ld + 1.0, M.steel, lcx, floorY - 0.06, lcz + 0.5, { shadow: false });   // (the landing to the cab)
+      laBox(g, 0.12, LH, ld, M.glass, lx0, floorY + LH / 2, lcz, { shadow: false });
+      laBox(g, 0.12, LH, ld, M.glass, lx1, floorY + LH / 2, lcz, { shadow: false });
+      laBox(g, lw, LH, 0.12, M.glass, lcx, floorY + LH / 2, lz0, { shadow: false });
+      const gap0 = ex - cabW / 2, gap1 = ex + cabW / 2;
+      laBox(g, gap0 - lx0, LH, 0.12, M.glass, (lx0 + gap0) / 2, floorY + LH / 2, lz1, { shadow: false });
+      laBox(g, lx1 - gap1, LH, 0.12, M.glass, (gap1 + lx1) / 2, floorY + LH / 2, lz1, { shadow: false });
+      laBox(g, cabW, LH - doorH, 0.12, M.glass, ex, floorY + doorH + (LH - doorH) / 2, lz1, { shadow: false });
+      [[lx0, lz0], [lx1, lz0], [lx0, lz1], [lx1, lz1], [gap0, lz1], [gap1, lz1]].forEach(([x, z]) => laBox(g, 0.18, LH, 0.18, M.steel, x, floorY + LH / 2, z));
+      laBox(g, lw + 0.4, 0.3, ld + 0.4, M.steel, lcx, floorY + LH + 0.15, lcz);
+      const loungeGlow = laPolNightMat(W, { color: 0xfef3c7, emissive: 0xfbbf24, on: 2.2, day: 0.15 });
+      laBox(g, lw - 1.0, 0.06, ld - 1.0, loungeGlow, lcx, floorY + LH - 0.03, lcz, { shadow: false });
+      // the elevator's guide rails up the south face, and its machine head above the top stop
+      const topY = floorY + cabH + 1.2;
+      [-1, 1].forEach(sd => laBox(g, 0.22, topY, 0.22, M.steel, ex + sd * (cabW / 2 + 0.2), topY / 2, ta.z1 + 0.45));
+      laBox(g, cabW + 0.9, 1.0, cabD + 0.4, M.steel, ex, topY + 0.5, ez);
+      // the cab (moves): glass sides, open ends with steel jambs, floor and roof
+      const cab = new THREE.Group();
+      cab.name = 'la-sky-lift';
+      laBox(cab, cabW + 0.2, 0.3, cabD + 0.2, M.steel, 0, -0.15, 0);
+      laBox(cab, cabW + 0.2, 0.3, cabD + 0.2, M.steel, 0, cabH + 0.15, 0);
+      [-1, 1].forEach(sd => {
+        laBox(cab, 0.1, cabH, cabD, M.glass, sd * (cabW / 2 + 0.05), cabH / 2, 0, { shadow: false });
+        [-1, 1].forEach(sz => laBox(cab, 0.16, cabH, 0.16, M.steel, sd * (cabW / 2 + 0.05), cabH / 2, sz * cabD / 2));
+        // above the door openings at both ends
+        laBox(cab, cabW, cabH - doorH, 0.12, M.steel, 0, doorH + (cabH - doorH) / 2, sd * cabD / 2);
+      });
+      laBox(cab, cabW * 0.8, 0.05, cabD * 0.8, loungeGlow, 0, cabH - 0.03, 0, { shadow: false });
+      cab.position.set(ex, LA_CURB, ez);
+      W.group.add(cab);
+      W.skyLift = { cab, x: ex, z: ez, d: cabD, y0: LA_CURB, y1: floorY, lounge: { x0: lx0, x1: lx1, z0: lz0, z1: lz1 } };
+    }
+
+// Ride the cab between its stops, carrying him (he stands in the middle): about 6 m/s at full speed
+async function laSkyLiftRide(L, up) {
+      const ya = up ? L.y0 : L.y1, yb = up ? L.y1 : L.y0, ms = 3000 + Math.abs(yb - ya) / LA_U / 6 * 1000;
+      await laTween(ms, k => {
+        const e = k * k * (3 - 2 * k), y = ya + (yb - ya) * e;
+        L.cab.position.y = y;
+        indoorTrip.pos.y = y;
+      });
+    }
+
 async function laVisitSkyLounge(W) {
-      const p = W && W.places && W.places.skyLounge;
-      if (!p) return;
-      const lobby = p.door && p.door.lobby ? p.door.lobby : { x: p.door.x, z: p.door.z + 18, y: LA_CURB };
-      await laGoTo('plaza', W);
-      state.moodEmoji = '🏙️';
-      state.moodTitle = 'Riding the express elevator to the Sky Lounge';
-      state.speechBubble = 'Heading up to the Tower A Sky Lounge Observatory!';
-      if (typeof laCaption === 'function') laCaption('Tower A Sky Lounge Observatory — panoramic view over Los Angeles', 2400);
-      indoorTrip.pos.x = p.door.x + LA_ORIGIN.x;
-      indoorTrip.pos.z = p.door.z + LA_ORIGIN.z;
-      indoorTrip.pos.y = 64.45;
-      indoorTrip.pose = () => keloAction('observe');
-      await laWait(3200);
-      indoorTrip.pose = null;
-      indoorTrip.pos.x = lobby.x + LA_ORIGIN.x;
-      indoorTrip.pos.z = lobby.z + LA_ORIGIN.z;
-      indoorTrip.pos.y = LA_CURB;
+      const p = W && W.places && W.places.skyLounge, L = W && W.skyLift;
+      if (!p || !L) return;
+      await laGoTo('skyLounge', W);
+      const at = (x, z, y) => ({ x, z, y });
+      try {
+        state.moodEmoji = '🏙️';
+        state.moodTitle = 'Taking the glass elevator up Tower A';
+        state.speechBubble = 'Up to the Sky Lounge!';
+        await laWalkLocal([at(L.x, L.z, L.y0)], 1.2);
+        laFace(0);
+        await laSkyLiftRide(L, true);
+        state.moodTitle = 'At the Tower A Sky Lounge';
+        if (typeof laCaption === 'function') laCaption('Tower A Sky Lounge Observatory — panoramic view over Los Angeles', 2400);
+        const lo = L.lounge, vx = Math.min(lo.x1 - 1.5, L.x + 3.5), vz = lo.z1 - 2.2;
+        await laWalkLocal([at(L.x, lo.z1 - 1.2, L.y1), at(vx, vz, L.y1)], 1.2);
+        laFace(0);
+        indoorTrip.pose = () => keloAction('observe');
+        state.speechBubble = 'You can see all the way to the ocean from up here!';
+        await laWait(4200);
+        indoorTrip.pose = null;
+        await laWalkLocal([at(L.x, lo.z1 - 1.2, L.y1), at(L.x, L.z, L.y1)], 1.2);
+        laFace(Math.PI);
+        state.moodTitle = 'Taking the glass elevator down';
+        await laSkyLiftRide(L, false);
+        await laWalkLocal([at(p.door.x, p.door.z, LA_CURB)], 1.2);
+      } finally {
+        indoorTrip.pose = null;
+      }
       state.wonderLevel = Math.min(100, (state.wonderLevel || 0) + 10);
       state.happiness = Math.min(100, (state.happiness || 0) + 6);
-      if (typeof awardScrapbookStamp === 'function') awardScrapbookStamp('la_skylounge', 'LA Sky Lounge Observatory', '🏙️', 'Took the express lift to the Tower A rooftop.');
+      if (typeof awardScrapbookStamp === 'function') awardScrapbookStamp('la_skylounge', 'LA Sky Lounge Observatory', '🏙️', 'Rode the glass elevator to the Tower A rooftop lounge.');
     }
 
 // A bank: pale stone, columns and steps across the front, a pediment, an ATM beside the doors
@@ -353,7 +419,8 @@ function laBuildPark(W) {
       const curve = (pts, w = 3.2) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(L.x0 + x, 0.16, L.z0 + z))); const P = c.getSpacedPoints(40); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b.x - a.x, b.z - a.z) + 0.2; laBox(g, l, 0.04, w, path, (a.x + b.x) / 2, 0.16, (a.z + b.z) / 2, { ry: Math.atan2(-(b.z - a.z), b.x - a.x), shadow: false }); } };
       curve([[4, 8], [38, 26], [86, 18], [134, 34], [182, 14], [212, 8]]);
       curve([[14, 92], [44, 64], [72, 52], [114, 68], [156, 56], [186, 82], [210, 92]]);
-      curve([[86, 18], [84, 44], [72, 52]], 2.6);
+      // (the link between them swings round the east side of the fountain, clear of its basin)
+      curve([[86, 18], [90, 30], [91.5, 42], [88, 49], [80, 51], [72, 52]], 2.6);
       // running tiered stone fountain at the heart of the park lawn
       laMakeRunningFountain(W, g, L.x0 + 84, L.z0 + 42, 4.6, { tier: true });
       // the playground (west): soft sand surface, a climbing frame, slide, swings
@@ -448,7 +515,7 @@ async function laCoffee(W) {
       laFace(Math.PI / 2);
       state.speechBubble = 'One flat white, please.';
       await laWait(1500);
-      walletSpend(4.5, 'Coffee (Café Solana)', 'la-food');
+      if (!walletSpend(4.5, 'Coffee (Café Solana)', 'la-food')) return;
       const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.12, 10), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }));
       cup.scale.setScalar(1.6);
       if (typeof setCarriedObject === 'function') setCarriedObject(cup, 0, { from: new THREE.Vector3(C.counter.x + LA_ORIGIN.x, 1.1, C.counter.z + LA_ORIGIN.z) });

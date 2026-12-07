@@ -181,7 +181,7 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
 - Duplicate top-level names: `grep -ohE '^(function|const|let|var|class) [A-Za-z_$][A-Za-z0-9_$]*' js/*.js | awk '{print $2}' | sort | uniq -d` must print nothing.
 - `npm test`: every suite passes. The count only grows, and new work adds tests. It was 180/180 on `main` after the rules merge on 2026-12-07 and 186/186 after the update popup merge.
 - `npm run build:site` and `npm run build:web`.
-- The six game scenarios in a real browser (Playwright with Chromium): `reload`, `ui`, `chat`, `vehicle`, `haul`, `basement`. Claude's QA harness (`harness.js`) is not in the repo yet. Until it is, ask Jeremiah to get it from Claude, or write Playwright runs that do the same thing: serve the site, load the game, drive each scenario and collect page errors.
+- The six game scenarios in a real browser (Playwright with Chromium): `reload`, `ui`, `chat`, `vehicle`, `haul`, `basement`. Claude's QA harness is on the branch `qa-tools` (folder `qa/`, not part of the game): `NODE_PATH=<playwright>/.. KELO_ROOT=<checkout> PORT=89xx node qa/harness.js <scenario>`, and `node qa/brain.js` for the brain test (122 checks). `chat` and `haul` need 15-25 minutes each; a run killed by a timeout is not a pass.
   - Each must end with `page errors: none`.
   - The only console errors allowed are the 404s from the harness blocking Google Fonts.
   - `chat` and `haul` can take more than 10 minutes, so give them a long timeout. A run killed by a timeout is **not** a pass: run it again.

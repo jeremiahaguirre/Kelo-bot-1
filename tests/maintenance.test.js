@@ -46,6 +46,7 @@ function setup() {
     var jobsRun = [];
     async function runMachineJob(key, job) { jobsRun.push({ key, service: job.service, id: job.vehicle && job.vehicle.id }); return true; }
   `);
+  loadScript(ctx, 'js/towtruck.js');
   loadScript(ctx, 'js/maintenance.js');
   return ctx;
 }
@@ -152,9 +153,12 @@ describe('maintenance: a broken-down machine at the shop', () => {
     const ctx = setup();
     add(ctx, { id: 'd', name: 'A crawler bulldozer with a six-way blade', kind: 'dozer', x: 0, z: 0, maint: { battery: 101 } });
     runInCtx(ctx, `wearVehicle(state.vehicles[0], 1)`);
-    const r = runInCtx(ctx, `({ gear: state.requestsToUser.filter(q => q.requestedGear).map(q => q.requestedGear), say: state.speechBubble, type: vehicleTypeFor('A diesel dump truck').kind })`);
-    assert.deepEqual([...r.gear], ['A diesel dump truck']);
-    assert.equal(r.type, 'truck');
+    const r = runInCtx(ctx, `({ gear: state.requestsToUser.filter(q => q.requestedGear).map(q => q.requestedGear), say: state.speechBubble, type: vehicleTypeFor(WRECKER_ASK).kind, know: knowHowRule(WRECKER_ASK) })`);
+    // the tow truck, not a dozer or a dump truck: a vehicle he can drive, learn, and that runs on diesel
+    assert.deepEqual([...r.gear], [runInCtx(ctx, 'WRECKER_ASK')]);
+    assert.equal(r.type, 'wrecker');
+    assert.equal(r.know.key, 'wrecker');
+    assert.equal(r.know.fuel, 'diesel');
     assert.match(r.say, /asked you for a machine to tow it in/);
   });
 
@@ -220,5 +224,57 @@ describe('garage: which job the words name', () => {
     assert.equal(f('weld the motorbike frame'), 'body');
     assert.equal(f('pull the engine on the truck'), 'engine');
     assert.equal(f('change the hydraulic oil'), 'hydraulics');
+  });
+});
+
+describe('maintenance: the tow truck', () => {
+  it('maintTowerFor prefers the tow truck over the dozer and the dump truck; without it they still tow', () => {
+    const ctx = setup();
+    add(ctx, { id: 'c', name: 'A diesel dump truck', kind: 'truck', x: 0, z: 0, broken: { why: 'a flat battery', part: 'battery' } });
+    add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 5, z: 0 });
+    add(ctx, { id: 'w', name: runInCtx(ctx, 'WRECKER_ASK'), kind: 'wrecker', x: 9, z: 0 });
+    runInCtx(ctx, `readyToOperate = () => true`);
+    assert.equal(runInCtx(ctx, `maintTowerFor(state.vehicles[0]).id`), 'w');
+    runInCtx(ctx, `state.vehicles.pop()`);
+    assert.equal(runInCtx(ctx, `maintTowerFor(state.vehicles[0]).id`), 'd');
+  });
+
+  it('the tow truck has its own parts and is serviced like the other machines', () => {
+    const ctx = setup();
+    const v = add(ctx, { id: 'w', name: runInCtx(ctx, 'WRECKER_ASK'), kind: 'wrecker', x: 0, z: 0 });
+    assert.equal(runInCtx(ctx, `maintCovered(state.vehicles[0])`), true);
+    assert.match(runInCtx(ctx, `maintParts(state.vehicles[0]).oilFilter`), /tow truck/);
+    assert.equal(runInCtx(ctx, `MAINT_HYD.has('wrecker')`), true);
+    assert.ok(v);
+  });
+
+  it('a wheeled machine goes on the wheel-lift (not the chain), parked the lift\'s reach ahead of it', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      readyToOperate = () => true;
+      var meshes = vehicleMeshes;
+      const mk = (len, lift) => ({ position: { x: 0, y: 0, z: 0 }, rotation: { y: 0, z: 0 }, userData: lift ? { lift: { rotation: { z: -WRECKER_LIFT.stowed } } } : {} });
+      function parkBody(v) { return { len: v.kind === 'wrecker' ? 10 : 7, cx: 0 }; }
+      function boardingSpot(v) { return { x: v.x, z: v.z + 2 }; }
+      async function waitForArrival() { state.botPos = { ...state.targetPos }; return true; }
+      function setCarriedObject() {}
+      function getIslandGroundHeight() { return 0; }
+      var lifted = [];
+      maintLiftArm = (tow, to) => { lifted.push(to); vehicleMeshes[tow.id].userData.lift.rotation.z = -WRECKER_LIFT[to]; return Promise.resolve(); };
+      maintTowSpot = () => ({ x: 100, z: -100, name: 'the Workshop' });
+      // (the frame hook that keeps the lifted one behind the truck does not run here: move it along with the tow)
+      const towDrive = driveVehicle;
+      driveVehicle = async (v, t, l) => { const r = await towDrive(v, t, l); if (maintTow && maintTow.tow === v) { maintTow.v.x = t.x - 9; maintTow.v.z = t.z; } return r; };
+      state.vehicles.push({ id: 'c', name: 'A diesel dump truck', kind: 'truck', x: 0, z: 0, rotY: 0, broken: { why: 'a flat battery', part: 'battery' } });
+      state.vehicles.push({ id: 'w', name: WRECKER_ASK, kind: 'wrecker', x: 30, z: 0, rotY: 0 });
+      meshes.c = mk(7, false); meshes.w = mk(10, true);
+    `);
+    const r = await runInCtx(ctx, `maintTowIn(state.vehicles[0], 'battery')`);
+    assert.equal(r, 'towed');
+    assert.deepEqual([...runInCtx(ctx, 'lifted')], ['down', 'up', 'down', 'stowed']);
+    // the tow truck parked in front of it, the wheel-lift's reach (not the chain) from its front
+    assert.equal(runInCtx(ctx, `drives[0].x`), 3.5 + 2.2 + 5);
+    assert.equal(runInCtx(ctx, `state.vehicles[0].broken.towed`), true);
+    assert.equal(runInCtx(ctx, `meshes.c.rotation.z`), 0, 'set back down level');
   });
 });

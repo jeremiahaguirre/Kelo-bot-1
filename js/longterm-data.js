@@ -28,9 +28,15 @@
   ];
 
   const FIELD_SPECIES = [
-    { id: 'eagle', name: 'Okanagan Bald Eagle', season: 'Spring', area: 'Kelowna', icon: '🦅' },
-    { id: 'fox', name: 'Foothill Red Fox', season: 'Autumn', area: 'Kelowna', icon: '🦊' },
-    { id: 'whale', name: 'Pacific Gray Whale', season: 'Summer', area: 'LA Pier', icon: '🐋' },
+    // Only animals that live in his world: each is written in when he really sees one (js/wildlife.js,
+    // the LA gulls in js/lacoast.js). (Older saves may still hold eagle/fox/whale entries; they are not listed.)
+    { id: 'mule_deer', name: 'Mule Deer', season: 'All year', area: 'West Meadow', icon: '🦌' },
+    { id: 'robin', name: 'American Robin', season: 'Spring to autumn', area: 'West Meadow', icon: '🐦' },
+    { id: 'chickadee', name: 'Black-capped Chickadee', season: 'All year', area: 'West Meadow', icon: '🐦' },
+    { id: 'stellers_jay', name: "Steller's Jay", season: 'All year', area: 'West Meadow', icon: '🐦' },
+    { id: 'meadowlark', name: 'Western Meadowlark', season: 'March to October', area: 'West Meadow', icon: '🐦' },
+    { id: 'red_tailed_hawk', name: 'Red-tailed Hawk', season: 'All year', area: 'Valley sky', icon: '🦅' },
+    { id: 'western_gull', name: 'Western Gull', season: 'All year', area: 'LA Beach', icon: '🕊️' },
     { id: 'aurora', name: 'Winter Aurora Borealis', season: 'Winter', area: 'Kelowna Sky', icon: '🌌' },
     { id: 'meteor', name: 'Perseid Meteor Streak', season: 'Summer', area: 'Night Sky', icon: '☄️' }
   ];
@@ -138,6 +144,23 @@
         keloQuestions: Array.isArray(parsed.keloQuestions) ? parsed.keloQuestions : base.keloQuestions
       };
     } catch { return defaultLongTerm(); }
+  }
+
+  // Field-guide sightings are written by other code too (js/wildlife.js, js/lacoast.js, js/longterm-world.js),
+  // each straight to storage. Before an older copy is saved, take in what is stored: every species seen
+  // there, with the higher count and the earlier first sighting. Returns the target.
+  function mergeFieldGuide(target, source) {
+    if (!target || !source || !source.fieldGuide) return target;
+    if (!target.fieldGuide || typeof target.fieldGuide !== 'object') target.fieldGuide = {};
+    for (const [id, seen] of Object.entries(source.fieldGuide)) {
+      const mine = target.fieldGuide[id];
+      if (!mine) target.fieldGuide[id] = { ...seen };
+      else {
+        mine.count = Math.max(Number(mine.count) || 1, Number(seen.count) || 1);
+        if (seen.firstSeen && (!mine.firstSeen || seen.firstSeen < mine.firstSeen)) mine.firstSeen = seen.firstSeen;
+      }
+    }
+    return target;
   }
 
   function saveLongTerm(lt, storage) {
@@ -458,7 +481,7 @@
     globalThis.keloLongTermApi = {
       LT_KEY, MEGA_PROJECTS, LA_CAREER_RANKS, FESTIVALS, FIELD_SPECIES, REGULARS, LA_CONTACTS,
       SEASONAL_DEMAND, VINYL_TRACKS, HOUSE_THEMES, COMPANION_TRICK_POOL,
-      defaultLongTerm, loadLongTerm, saveLongTerm, computePersonality, laCareerFor,
+      defaultLongTerm, loadLongTerm, saveLongTerm, mergeFieldGuide, computePersonality, laCareerFor,
       contributeMegaProject, addNamedLandmark, sealTimeCapsule, checkDueTimeCapsules,
       discoverResearch, rollMasterwork, digDeepVein, rotateCrops, doActingGig,
       practiceSurfTrick, playArcadeRun, tryNightMarket, teachCompanionTrick,

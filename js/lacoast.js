@@ -1220,6 +1220,7 @@ LA_BUILDERS.push(function laCoast(W) {
         const steamMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.28, depthWrite: false });
         const puffs = Array.from({ length: 4 }, (_, i) => {
           const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), steamMat);
+          m.userData.fx = 'pier steam';
           m.position.set(fs.door.x - 1.2 + i * 0.4, LA_PIER_Y + 2.8, fs.door.z);
           W.group.add(m);
           return { m, baseX: m.position.x, baseZ: m.position.z, phase: i * 1.4 };

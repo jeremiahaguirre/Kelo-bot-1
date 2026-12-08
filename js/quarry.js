@@ -214,6 +214,7 @@ function quarryBuild3D() {
         if (typeof obstacleBox === 'function') addQObs(obstacleBox(C.x, C.z, 5.2, 2.8, { quarry: true, part: 'crusher' }));
         // crushing dust puffs above the jaw crusher
         quarryDust = new THREE.Group();
+        quarryDust.userData.fx = 'crusher dust';
         quarryDust.position.set(C.x + 1.2, cyc + 4.8, C.z);
         for (let i = 0; i < 14; i++) {
           const dMat = new THREE.MeshStandardMaterial({ color: 0xc2b8a3, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false });

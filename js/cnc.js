@@ -33,6 +33,7 @@ function wsSpray(model, from, opts) {
         const mat = opts.mat || (opts.mat = new THREE.MeshStandardMaterial({ color: opts.color, roughness: 0.4, metalness: opts.metal ? 0.8 : 0, transparent: true, opacity: 0.9, depthWrite: false }));
         const p = new THREE.Mesh(MM_GEO.box, mat);
         p.userData.sharedGeometry = true;
+        p.userData.fx = 'work spray';
         p.scale.setScalar(opts.size || 0.015);
         p.position.copy(from);
         const a = Math.random() * Math.PI * 2, sp = (opts.speed || 1) * (0.5 + Math.random());

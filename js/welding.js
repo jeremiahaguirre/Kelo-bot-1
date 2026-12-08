@@ -438,6 +438,7 @@ function buildWeldingRig3D() {
       const arcGeo = new THREE.BufferGeometry();
       arcGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3));
       weldRig.arcLine = new THREE.Line(arcGeo, new THREE.LineBasicMaterial({ color: 0xd8ecff, transparent: true, opacity: 0.95, toneMapped: false, blending: THREE.AdditiveBlending }));
+      weldRig.arcLine.userData.fx = 'weld arc';
       weldRig.arcLine.frustumCulled = false;
       weldRig.arcLine.visible = false;
       g.add(weldRig.arcLine);
@@ -448,12 +449,14 @@ function buildWeldingRig3D() {
       sGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
       weldRig.sparks = new THREE.Points(sGeo, new THREE.PointsMaterial({ size: 0.028, map: weldGlowTexture('rgba(255,255,255,1)', 'rgba(255,220,150,0.9)', 'rgba(255,120,20,0)'), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
       weldRig.sparks.frustumCulled = false;
+      weldRig.sparks.userData.fx = 'weld sparks';
       weldRig.sparks.userData.p = Array.from({ length: N }, () => ({ life: 1, max: 1, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0 }));
       g.add(weldRig.sparks);
       // Fumes rising to the extractor hood
       weldRig.fumes = Array.from({ length: 10 }, () => {
         const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: weldGlowTexture('rgba(200,200,200,0.5)', 'rgba(170,170,170,0.25)', 'rgba(150,150,150,0)'), transparent: true, depthWrite: false, opacity: 0 }));
         s.userData.life = 1;
+        s.userData.fx = 'weld fumes';
         s.visible = false;
         g.add(s);
         return s;
@@ -485,6 +488,7 @@ function buildWeldBead() {
         m.count = 0;
       });
       weldRig.bead = { solid, glow, ripples: [], MAXB };
+      solid.userData.fx = glow.userData.fx = 'weld bead';
       weldRig.spatter = { solid: spat, glow: spatGlow, dots: [], MAXS };
       // Two steel plates butted together along the seam
       const plates = new THREE.Group();

@@ -10,3 +10,4 @@ Playwright runs of the game (Chromium, SwiftShader). Scripts use the QA harness 
 - Screenshots: `A-lane-start-in-view-no-rig.png`, `B-near-again-no-rig.png`, `1-after-hidden-visit.png`, `2-lane-end-in-view-no-rig.png` (from proof3), and companion shots `treat.png`, `ball-in-lake.png`.
 
 Headless Chromium kept drawing frames for a background tab, so "hidden" was emulated by setting the page's hidden state and stopping its frame callbacks.
+- `proof5.js` / `proof5.log` / `H-camera-400u-cow-aboard.png` — on `fix/std-animals-farm5` (4c8c9b5): camera parked 400 u from the barn with the farm still near (animals not stepped by the farm frame for 49 s), looking away; Clover sold: hauler came, she started walking 8 s into the sale, aboard at 11 s (no 600 s wait, no snap), 54 steps over 1.85 s, largest step 0.44 u. The screenshot is the camera's view (farm not in it).

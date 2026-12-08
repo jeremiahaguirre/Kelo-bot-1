@@ -1,0 +1,6 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+camera {"a":0,"look":"away","d0":400} {"near":true,"steppedAgoMs":49211}
+t 0 {"rig":"32/166","walking":false,"boarded":false,"gone":false,"departures":1,"near":true,"steppedAgoMs":51786}
+PROOF-H {"steps":{"n":54,"max":0.4399991425384863,"first":58419,"last":60265},"stepsWalkMs":1846,"samples":8,"walkingSamples":1,"maxStep":10,"firstWalk":{"t":59369,"x":425.6,"z":-74.8,"walking":true,"boarded":false,"step":10},"lastWalk":{"t":59369,"x":425.6,"z":-74.8,"walking":true,"boarded":false,"step":10},"ship":"true","walkStartS":8,"boardedAtS":11}
+page errors: none
+exit 0

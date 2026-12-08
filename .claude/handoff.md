@@ -654,3 +654,16 @@ Coordinator's job (GEMINI.md §3 "Look"). New file `js/lalook.js` (registered in
 - Home change (the one allowed): the town's flags were built before the roofs stood and never again (0 masts); `ambBuildFlags` retries for a minute (now 3 masts).
 - QA scripts (scratchpad, not in the repo): `qa/la/larig.js` (home/LA pairs, fx counts, draw calls, real 2x via CDP capture), `flagshots.js`, `finalset.sh`, `gateset.sh`.
 - Known, not ours: page error "laState is not defined" after a test unlock (before and after; passed to the LA machine).
+- 2026-12-08: the review fixes landed in 01a5f96:
+  - the pump stops (real-time ease);
+  - LA's own terrain pictures, disposed with LA;
+  - spray with no hard edge;
+  - wet asphalt darkens and is no longer a mirror;
+  - puddles in the lanes;
+  - no allocations in the grass-ring frame;
+  - the loader waits for `laLookFountain`.
+- fix/std-la (4a686be) is merged in 0bfd5bb:
+  - LA now has 19 scripts, with `lalook.js` last;
+  - the loader test in `tests/la-rules.test.js` counts the files `js/laloader.js` lists.
+- Real High was only proven after main's 44ba302. Before it, the start-up fps check turned a chosen High into Medium, so the first set's "High" ran at Medium.
+- Results and gates are in the `qa-results-la-look` branch at 7f7a28c (qa/la-look/README.md).

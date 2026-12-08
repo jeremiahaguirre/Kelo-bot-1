@@ -89,6 +89,7 @@ let companionWasSleeping = false;
 let companionWeldSince = 0;
 let companionFetch = null;     // the fetch game in progress: { phase, ball, petGoal, ... }
 let companionTreat = null;     // a treat he put down: { mesh, x, z, eatenFor }
+let companionLooseBall = null; // the ball, when a game ended with it out where he couldn't reach it: { x, y, z, state }
 let companionPetHappyUntil = 0;   // game-clock seconds
 let companionLastBarkAt = 0;
 let companionGameClock = 0;    // the latest frame time (seconds), for code that runs between frames
@@ -1527,17 +1528,41 @@ function companionBallHand(ball) {
       ball.y = companionGroundY(kp.x, kp.z) + 1.45;
     }
 
+// The solid thing the ball touches at (x, z), by its real radius (one shared result), or null
+const _companionBallHitOut = { nx: 0, nz: 0 };
+function companionBallHit(x, z) {
+      if (typeof worldObstacles === 'undefined' || typeof obstacleProbe !== 'function') return null;
+      for (let i = 0; i < worldObstacles.length; i++) {
+        const P = obstacleProbe(worldObstacles[i], x, z);
+        if (P.d < COMPANION_BALL_R) { _companionBallHitOut.nx = P.nx; _companionBallHitOut.nz = P.nz; return _companionBallHitOut; }
+      }
+      return null;
+    }
+// Bounce its sideways speed off the surface it hit (a tennis ball keeps about half off a wall)
+function companionBallReflect(ball) {
+      const n = _companionBallHitOut, vn = ball.vx * n.nx + ball.vz * n.nz;
+      if (vn < 0) { ball.vx -= 1.5 * vn * n.nx; ball.vz -= 1.5 * vn * n.nz; }
+      ball.vx *= 0.8; ball.vz *= 0.8;
+    }
+
 function companionFetchFrame(p, dt, petGy) {
       const F = companionFetch, ball = F.ball, S = p.species;
       if (ball.state === 'kelo') companionBallHand(ball);
       else if (ball.state === 'flight' || ball.state === 'roll') {
-        const gyB = companionGroundY(ball.x, ball.z) + COMPANION_BALL_R;
         if (ball.state === 'flight') {
           ball.vy -= COMPANION_G * dt;
-          ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.z += ball.vz * dt;
-          if (ball.y <= gyB) {
-            ball.y = gyB;
-            if (Math.abs(ball.vy) * COMPANION_BALL_BOUNCE > 1.2) { ball.vy = -ball.vy * COMPANION_BALL_BOUNCE; ball.vx *= 0.8; ball.vz *= 0.8; F.bounces++; }
+          const fx = ball.x + ball.vx * dt, fz = ball.z + ball.vz * dt;
+          // A wall, post or trunk in the way: it bounces off (everything solid at home stands taller than
+          // a thrown ball flies: the house walls are 3.6 units)
+          if (companionBallHit(fx, fz)) { companionBallReflect(ball); F.wallHits++; }
+          else { ball.x = fx; ball.z = fz; }
+          ball.y += ball.vy * dt;
+          const wet = companionInWater(ball.x, ball.z);
+          const floor = wet ? (typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18) + COMPANION_BALL_R * 0.4 : companionGroundY(ball.x, ball.z) + COMPANION_BALL_R;
+          if (ball.y <= floor) {
+            ball.y = floor;
+            if (wet) { ball.vx = 0; ball.vy = 0; ball.vz = 0; ball.state = 'float'; }   // it floats where it came down
+            else if (Math.abs(ball.vy) * COMPANION_BALL_BOUNCE > 1.2) { ball.vy = -ball.vy * COMPANION_BALL_BOUNCE; ball.vx *= 0.8; ball.vz *= 0.8; F.bounces++; }
             else { ball.vy = 0; ball.state = 'roll'; }
           }
         } else {
@@ -1546,8 +1571,9 @@ function companionFetchFrame(p, dt, petGy) {
           if (nv <= 0.02) { ball.vx = 0; ball.vz = 0; ball.state = 'rest'; }
           else { ball.vx *= nv / v; ball.vz *= nv / v; }
           const nx = ball.x + ball.vx * dt, nz = ball.z + ball.vz * dt;
-          // It stops against a wall or at the water's edge instead of rolling through
-          if (companionNoGo(nx, nz) || (typeof pointBlocked === 'function' && pointBlocked(nx, nz, COMPANION_NOWHERE) && !pointBlocked(ball.x, ball.z, COMPANION_NOWHERE))) { ball.vx = 0; ball.vz = 0; ball.state = 'rest'; }
+          // Off a wall it rolls back a little; at the water's edge (or the pit's rim) it stops
+          if (companionBallHit(nx, nz)) { companionBallReflect(ball); F.wallHits++; }
+          else if (companionNoGo(nx, nz)) { ball.vx = 0; ball.vz = 0; ball.state = 'rest'; }
           else { ball.x = nx; ball.z = nz; }
           ball.y = companionGroundY(ball.x, ball.z) + COMPANION_BALL_R;
           ball.roll += v * dt / COMPANION_BALL_R;
@@ -1611,7 +1637,9 @@ function companionFetchFrame(p, dt, petGy) {
 // A clear throw from where he stands: open dry ground 5-13 units off (3-8 m), with nothing between
 // him and it at ground level (so it never flies through the house), away from the lake
 function pickFetchLandingSpot(origin, throwNo) {
-      const shoreMaxZ = companionLakeMaxZ() - 1.0;
+      // (9 units back from the water: bounces and the roll carry it up to about 11 units past where
+      // it first lands, and the throws go every way)
+      const shoreMaxZ = companionLakeMaxZ() - 9.0;
       const valid = (x, z) => {
         if (z > shoreMaxZ) return false;
         if (companionPosBlocked(x, z, null)) return false;
@@ -1671,6 +1699,22 @@ async function playFetch(originLabel = 'Playing Fetch') {
       const cat = p.kind === 'cat';
       try {
         const yard = companionHomeSpot('yard');
+        // Last time the ball ended up somewhere he couldn't get to: he goes for it first
+        if (companionLooseBall) {
+          const L = companionLooseBall;
+          companionFetch = {
+            phase: 'left', cat, petGoal: { x: p.pos.x, z: p.pos.z }, petSpeed: p.species.trot, petArrive: 0.3,
+            ball: { x: L.x, y: L.y, z: L.z, vx: 0, vy: 0, vz: 0, roll: 0, state: L.state }, chaseUntil: 0, batUntil: 0, bounces: 0, wallHits: 0
+          };
+          state.speechBubble = 'First I need the ball back from where it ended up.';
+          renderAllUI();
+          if (!(await companionKeloFetchesBall(companionFetch))) {
+            state.speechBubble = 'The ball is still out where I can\'t reach it. No fetch today.';
+            renderAllUI();
+            return false;
+          }
+          companionLooseBall = null;
+        }
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the yard by his house';
         state.targetPos = { x: yard.x, z: yard.z };
@@ -1681,10 +1725,12 @@ async function playFetch(originLabel = 'Playing Fetch') {
         p.mode = 'follow'; p.followUntil = p.clock + 60;
         renderAllUI();
         await waitForArrival(60000);
-        const F = companionFetch = {
+        const F = companionFetch || (companionFetch = {
           phase: 'hold', cat, petGoal: { x: p.pos.x, z: p.pos.z }, petSpeed: p.species.trot, petArrive: 0.3,
-          ball: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, roll: 0, state: 'kelo' }, chaseUntil: 0, batUntil: 0, bounces: 0
-        };
+          ball: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, roll: 0, state: 'kelo' }, chaseUntil: 0, batUntil: 0, bounces: 0, wallHits: 0
+        });
+        F.phase = 'hold';
+        F.ball.state = 'kelo';
         companionBallHand(F.ball);
         // Wait for the pet to come up beside him
         for (let i = 0; i < 60 && Math.hypot(p.pos.x - state.botPos.x, p.pos.z - state.botPos.z) > 3; i++) await companionSleep(250);
@@ -1749,17 +1795,21 @@ async function playFetch(originLabel = 'Playing Fetch') {
         renderAllUI();
         return true;
       } finally {
-        // He puts the ball back in his pocket
+        // In his hand: he puts it back in his pocket. Still out there (he couldn't reach it): it stays
+        // where it lies, in sight, until he goes for it at the start of the next game
+        let leftOut = false;
         if (companionFetch) {
-          const F = companionFetch;
-          if (F.ball.state !== 'kelo' && F.ball.state !== 'pocket') {
-            // (it is still out there: it stays where it lies until he goes for it next time)
-            p.carrying = false;
-          }
-          F.ball.state = 'pocket';
+          const F = companionFetch, b = F.ball;
+          if (b.state === 'flight' || b.state === 'roll' || b.state === 'rest' || b.state === 'float' || b.state === 'mouth') {
+            if (b.state === 'mouth') { b.state = 'rest'; b.y = companionGroundY(b.x, b.z) + COMPANION_BALL_R; }
+            if (b.state === 'flight' || b.state === 'roll') { b.state = 'rest'; b.y = companionGroundY(b.x, b.z) + COMPANION_BALL_R; }
+            companionLooseBall = { x: b.x, y: b.y, z: b.z, state: b.state };
+            if (p) p.ball.position.set(b.x, b.y, b.z);
+            leftOut = true;
+          } else b.state = 'pocket';
         }
         companionFetch = null;
-        if (p) { p.carrying = false; p.ball.visible = false; p.mode = 'roam'; companionPickRoamTarget(p); }
+        if (p) { p.carrying = false; p.ball.visible = leftOut; p.mode = 'roam'; companionPickRoamTarget(p); }
         state.isPracticing = false;
       }
     }

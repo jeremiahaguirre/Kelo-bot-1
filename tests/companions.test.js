@@ -280,3 +280,61 @@ describe('js/companions.js: the robot only counts help it really gives beside hi
     assert.deepEqual({ ...r.near }, { crates: 1, crate: true });
   });
 });
+
+describe('js/companions.js: the fetch ball meets walls and water', () => {
+  // One wall across the throw at x 4 (a box 0.4 wide, 6 long), probed like js/scene.js obstacleProbe
+  const WALL = `
+    var worldObstacles = [{ x: 4, z: -4, hw: 0.2, hd: 3 }];
+    var __P = { d: 0, nx: 0, nz: 0 };
+    var obstacleProbe = (o, x, z) => {
+      const lx = x - o.x, lz = z - o.z, qx = Math.abs(lx) - o.hw, qz = Math.abs(lz) - o.hd;
+      if (qx > 0 || qz > 0) { const ox = Math.max(qx, 0), oz = Math.max(qz, 0), l = Math.hypot(ox, oz); __P.d = l; __P.nx = ox / l * Math.sign(lx || 1); __P.nz = oz / l * Math.sign(lz || 1); }
+      else if (qx > qz) { __P.d = qx; __P.nx = Math.sign(lx || 1); __P.nz = 0; } else { __P.d = qz; __P.nx = 0; __P.nz = Math.sign(lz || 1); }
+      return __P;
+    };`;
+
+  it('bounces off a wall in flight instead of passing through it', () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, WALL + `
+      const b = { x: 0, y: -0.25 + 2.3, z: -4, vx: 0, vy: 0, vz: 0, roll: 0, state: 'flight' };
+      companionThrowVelocity(b, { x: 10, z: -4 }, b);
+      const p = ${FAKE_PET(-30, -30)};
+      companionFetch = { phase: 'hold', cat: false, petGoal: { x: 0, z: 0 }, ball: b, chaseUntil: 0, bounces: 0, wallHits: 0 };
+      let maxX = -Infinity;
+      for (let i = 0; i < 60 * 10 && b.state !== 'rest'; i++) { companionFetchFrame(p, 1 / 60, -0.25); maxX = Math.max(maxX, b.x); }
+      ({ maxX, x: b.x, state: b.state, wallHits: companionFetch.wallHits });
+    `);
+    assert.ok(r.wallHits >= 1, 'it hit the wall');
+    assert.ok(r.maxX < 4 - 0.2, `never got past the wall's near face (max x ${r.maxX})`);
+    assert.equal(r.state, 'rest');
+    assert.ok(r.x < 3.8, `came to rest on the thrower's side (x ${r.x})`);
+  });
+
+  it("floats where it comes down in the lake (it doesn't bounce or roll on water)", () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, `
+      const b = { x: 0, y: -0.25 + 2.3, z: 2, vx: 0, vy: 0, vz: 0, roll: 0, state: 'flight' };
+      companionThrowVelocity(b, { x: 0, z: 12 }, b);
+      const p = ${FAKE_PET(-30, -30)};
+      companionFetch = { phase: 'hold', cat: false, petGoal: { x: 0, z: 0 }, ball: b, chaseUntil: 0, bounces: 0, wallHits: 0 };
+      for (let i = 0; i < 60 * 10 && b.state === 'flight'; i++) companionFetchFrame(p, 1 / 60, -0.25);
+      const at = { z: b.z, y: b.y, state: b.state };
+      for (let i = 0; i < 60; i++) companionFetchFrame(p, 1 / 60, -0.25);
+      ({ at, after: { z: b.z, state: b.state }, bounces: companionFetch.bounces });
+    `);
+    assert.equal(r.at.state, 'float');
+    assert.ok(r.at.y > -0.18 && r.at.y < -0.1, `on the surface (y ${r.at.y})`);
+    assert.equal(r.after.z, r.at.z, 'it stays where it came down');
+    assert.equal(r.bounces, 0);
+  });
+
+  it('a throw lands well back from the water: 9 units inside the lake edge', () => {
+    const ctx = companionsCtx();
+    const worst = runInCtx(ctx, `
+      let worst = -Infinity;
+      for (let n = 0; n < 3; n++) { const l = pickFetchLandingSpot({ x: -13.2, z: -9.1 }, n); if (l) worst = Math.max(worst, l.z); }
+      worst;
+    `);
+    assert.ok(worst <= 7.15 - 9 + 1e-9, `landing z ${worst}`);
+  });
+});

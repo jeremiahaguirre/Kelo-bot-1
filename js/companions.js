@@ -253,7 +253,8 @@ function companionEscapesBlock(cx, cz, tx, tz, goal) {
       if (!companionPosBlocked(tx, tz, goal)) return true;
       const maxZ = companionLakeMaxZ();
       if (cz > maxZ && tz < cz) return true;
-      if (companionNoGo(cx, cz) && !companionNoGo(tx, tz)) return true;
+      // Inside a keep-out area (a save from before, or a works site marked round it): it may walk out
+      if (companionNoGo(cx, cz)) return true;
       const curD = companionMinObstacleDist(cx, cz, goal);
       const nextD = companionMinObstacleDist(tx, tz, goal);
       if (curD < (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.55) && nextD > curD + 1e-4) return true;
@@ -274,6 +275,11 @@ function companionPlan(c, gx, gz, t) {
       N.path.length = 0;
       N.plans++;
       const direct = typeof segmentClear !== 'function' || segmentClear(c.pos.x, c.pos.z, gx, gz, N.goal);
+      if (direct) {
+        // The walls are clear; the keep-out areas (the A* grid doesn't know them) get a way round
+        const via = companionNoGoDetour(c.pos.x, c.pos.z, gx, gz);
+        if (via) { N.path.push(via); N.direct = false; return; }
+      }
       if (direct || typeof findPath !== 'function') { N.direct = true; return; }
       // findPath is Kelo's own walker's: keep his "partial path" flag as it was
       const keep = typeof currentPathPartial !== 'undefined' ? currentPathPartial : false;
@@ -285,6 +291,34 @@ function companionPlan(c, gx, gz, t) {
       N.direct = false;
     }
 
+// A straight line that crosses a keep-out area (the pit, a works site, the vehicle yard): a waypoint
+// off to the side that both legs clear, or null if the line is fine (planning time only)
+function companionNoGoLineHit(ax, az, bx, bz) {
+      const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5);
+      const startIn = companionNoGo(ax, az);
+      for (let i = 1; i < n; i++) {
+        const k = i / n, x = ax + (bx - ax) * k, z = az + (bz - az) * k;
+        if (companionNoGo(x, z) && !(startIn && k < 0.35)) return k;
+      }
+      return -1;
+    }
+function companionNoGoDetour(ax, az, bx, bz) {
+      const k = companionNoGoLineHit(ax, az, bx, bz);
+      if (k < 0) return null;
+      const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz) || 1, px = -dz / len, pz = dx / len;
+      const mx = ax + dx * k, mz = az + dz * k;
+      for (const off of [4, 7, 11, 16]) {
+        for (const side of [1, -1]) {
+          const wx = mx + px * off * side, wz = Math.min(companionLakeMaxZ() - 0.5, mz + pz * off * side);
+          if (companionPosBlocked(wx, wz, null)) continue;
+          if (companionNoGoLineHit(ax, az, wx, wz) >= 0 || companionNoGoLineHit(wx, wz, bx, bz) >= 0) continue;
+          if (typeof segmentClear === 'function' && (!segmentClear(ax, az, wx, wz, COMPANION_NOWHERE) || !segmentClear(wx, wz, bx, bz, COMPANION_NOWHERE))) continue;
+          return { x: wx, z: wz };
+        }
+      }
+      return null;
+    }
+
 // Where to steer this frame: the next waypoint, or the goal itself once the way is clear
 function companionWaypoint(c, gx, gz, t, out) {
       const N = companionNavState(c);
@@ -293,7 +327,9 @@ function companionWaypoint(c, gx, gz, t, out) {
       else if (c.stuckTime > 1.0 && N.direct && t >= N.nextPlanAt) companionPlan(c, gx, gz, t);
       if (!N.direct) {
         while (N.idx < N.path.length && Math.hypot(N.path[N.idx].x - c.pos.x, N.path[N.idx].z - c.pos.z) < 0.45) N.idx++;
-        if (N.idx < N.path.length - 1) { out.x = N.path[N.idx].x; out.z = N.path[N.idx].z; return out; }
+        // (an A* path ends at the goal itself; a detour is a single waypoint before it)
+        const last = N.path.length - (N.path.length === 1 ? 0 : 1);
+        if (N.idx < last) { out.x = N.path[N.idx].x; out.z = N.path[N.idx].z; return out; }
       }
       out.x = gx; out.z = gz;
       return out;
@@ -749,7 +785,7 @@ function updateCompanionBot(t) {
       c._stepOpts.keep = c.mode === 'rest' ? 0 : BOT_SPEC.keep;
       const moved = companionStep(c, goal, moveSpeed, dt, c._stepOpts);
       const goalD = Math.hypot(goal.x - c.pos.x, goal.z - c.pos.z);
-      if ((c.mode === 'roam' || c.mode === 'assist') && moved < 0.002) c.stuckTime += dt;
+      if (moved < 0.002 && goalD > 0.5 && !chatting && c.mode !== 'idle' && c.mode !== 'inspect' && c.mode !== 'assist_work') c.stuckTime += dt;
       else c.stuckTime = 0;
       // Night: if it can't get to the bedside, it parks where it is (and the diary won't say it kept watch)
       if (c.mode === 'rest' && !c.restHere) {
@@ -1380,8 +1416,8 @@ function updatePetAnimal(t) {
       p._stepOpts.keep = (p.mode === 'rest' || (companionFetch && companionFetch.phase === 'carry')) ? 0 : petKeepDist(p);
       const moved = companionStep(p, goal, speed, dt, p._stepOpts);
       const goalD = Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z);
-      if (p.mode === 'roam' && moved < 0.002) p.stuckTime += dt;
-      else if (companionFetch && moved < 0.002 && goalD > 0.4) p.stuckTime += dt;
+      // Not getting anywhere toward a goal (any mode): counts as stuck, so the way is planned again
+      if (moved < 0.002 && goalD > 0.5 && p.mode !== 'wait' && p.mode !== 'idle' && p.mode !== 'sniff') p.stuckTime += dt;
       else p.stuckTime = 0;
       // Can't reach the rug: it curls up where it is
       if (p.mode === 'rest' && !p.restHere) {
@@ -1938,7 +1974,7 @@ function renderCompanionsUI() {
         if (hasFriend) parts.push(`${companionName()} roams near Kelo-1, keeps him company while he works (it watches; it can't do the work), and keeps watch by his bed at night when it can get there`);
         if (hasPet) {
           const left = bag && typeof supplyNote === 'function' ? supplyNote(bag) : '';
-          parts.push(`${petName()} roams near him, comes when called, plays fetch by day, and eats the treats he carries over (${bag ? `${left || 'a bag'} left` : 'none yet: ask the Post Office'})`);
+          parts.push(`${petName()} roams near him, comes when called, plays fetch by day, and eats the treats he carries over (${bag ? (left || 'a bag left') : 'none yet: ask the Post Office'})`);
         }
         note.textContent = parts.join('. ') + '.';
       }

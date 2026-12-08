@@ -118,3 +118,32 @@ describe('LA gulls: what stands on the pier', () => {
     assert.equal(r.crossSq, 31 + 3.5);
   });
 });
+
+describe('LA gulls: none is built without a clear spot', () => {
+  function build(spot) {
+    const T = { ...require('three') };
+    let made = 0;
+    const G0 = T.Group;
+    T.Group = class extends G0 { constructor() { super(); made++; } };
+    const c = createGameContext([], { LA_BUILDERS: [], LA_U: 1.6, LA_SEA_Y: -0.7, THREE: T, LA_PLAN: { shore: 0 },
+      laSheet: () => ({ x: -260, z: 0 }), laGroundLocal: () => 0 });
+    const fs = require('node:fs'), path = require('node:path');
+    for (const f of ['lapier.js', 'lacoast.js']) runInCtx(c, fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'));
+    runInCtx(c, `var W = { group: new THREE.Group(), ticks: [], promenade: { x0: 40, x1: 46 }, pier: { Y: 1.0, walk: { a: { x: -60, z: -8 }, b: { x: 30, z: 8 } },
+      sq: { a: { x: -150, z: -30 }, b: { x: -60, z: 30 } }, ramp: { a: { x: 30, z: -8 }, b: { x: 42, z: 8 } }, extZ: { z0: -19.2, z1: -12.8 } } };`);
+    if (spot === 'none') runInCtx(c, 'laGullBeachSpot = () => null;');
+    const before = made;
+    runInCtx(c, 'laBuildGulls(W, 0)');
+    return { groupsMade: made - before, added: runInCtx(c, 'W.group.children.length') };
+  }
+  it('builds and adds no gull at all when the whole beach is covered', () => {
+    const r = build('none');
+    assert.equal(r.added, 0);
+    assert.equal(r.groupsMade, 0, `gull groups made with no spot: ${r.groupsMade}`);
+  });
+  it('builds and adds them when there is room', () => {
+    const r = build('room');
+    assert.equal(r.added, 6);
+    assert.ok(r.groupsMade >= 6);
+  });
+});

@@ -415,13 +415,29 @@ describe('js/companions.js: a treat he cannot get back to', () => {
     for (let i = 0; i < 40 && !runInCtx(ctx, 'Boolean(companionTreat)'); i++) await new Promise(r => setTimeout(r, 50));
     runInCtx(ctx, 'var T0 = companionTreat; T0.x += 5;');
     const ok = await runInCtx(ctx, 'run');
-    const r = runInCtx(ctx, '({ used: used.length, crouches, visible: companionTreatMesh.mesh.visible, lost: T0.lost === true, speech: state.speechBubble })');
+    const r = runInCtx(ctx, '({ used: used.length, crouches, visible: T0.mesh.visible, lost: T0.lost === true, speech: state.speechBubble })');
     assert.equal(ok, false);
     assert.equal(r.crouches, 1, 'he crouched to put it down, not to pick it up');
     assert.equal(r.visible, true, 'it is still lying there, in sight');
     assert.equal(r.lost, true);
     assert.equal(r.used, 1, 'out of the bag, so the bag counts one less');
     assert.match(r.speech, /still lying there/);
+
+    // The next treat gets its own biscuit: the one in the grass stays where it is
+    runInCtx(ctx, `companionPet.mode = 'roam'; companionPet.pos.x = state.botPos.x + 1.5; var run2 = dropPetTreat();`);
+    for (let i = 0; i < 40 && !runInCtx(ctx, 'Boolean(companionTreat)'); i++) await new Promise(res => setTimeout(res, 50));
+    const two = runInCtx(ctx, '({ newMesh: companionTreat.mesh !== T0.mesh, lostStill: T0.mesh.visible, lostCount: companionLostTreats.length })');
+    assert.deepEqual({ ...two }, { newMesh: true, lostStill: true, lostCount: 1 });
+    runInCtx(ctx, 'companionTreat.done = true; companionTreat.mesh.visible = false; companionTreat = null;');
+    await runInCtx(ctx, 'run2');
+
+    // Later, roaming near it, the pet sniffs it out and goes to eat it
+    const found = runInCtx(ctx, `
+      companionPet.mode = 'roam'; companionPet.nextSniffAt = 0; companionPet.pos.x = T0.x + 4; companionPet.pos.z = T0.z;
+      const got = companionPetSniffsTreat(companionPet, 100);
+      ({ got, eating: companionPet.mode, same: companionTreat === T0 });
+    `);
+    assert.deepEqual({ ...found }, { got: true, eating: 'eat', same: true });
   });
 });
 

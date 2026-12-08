@@ -90,6 +90,7 @@ let companionWasSleeping = false;
 let companionWeldSince = 0;
 let companionFetch = null;     // the fetch game in progress: { phase, ball, petGoal, ... }
 let companionTreat = null;     // a treat he put down: { mesh, x, z, eatenFor }
+const companionLostTreats = [];   // treats left lying where he couldn't get back to them: the pet finds them later
 let companionLooseBall = null; // the ball, when a game ended with it out where he couldn't reach it: { x, y, z, state }
 let companionPetHappyUntil = 0;   // game-clock seconds
 let companionLastBarkAt = 0;
@@ -1323,6 +1324,23 @@ function petKeepDist(p) {
       return S.keep * S.scale + (1 - S.scale) * 0.55;
     }
 
+// A treat left lying within its nose's range (about 10 units): it goes for it. Looked at once a second.
+function companionPetSniffsTreat(p, now) {
+      if (now < (p.nextSniffAt || 0)) return false;
+      p.nextSniffAt = now + 1;
+      let best = null, bestD = 10;
+      for (let i = 0; i < companionLostTreats.length; i++) {
+        const T = companionLostTreats[i], d = Math.hypot(T.x - p.pos.x, T.z - p.pos.z);
+        if (d < bestD && !companionPosBlocked(T.x, T.z, T)) { bestD = d; best = T; }
+      }
+      if (!best) return false;
+      best.eatenFor = 0;
+      companionTreat = best;
+      p.mode = 'eat';
+      p.modeUntil = now + 30;
+      return true;
+    }
+
 // Which gait for this speed, with a little hysteresis so it doesn't flicker between two
 function petGaitFor(p, speed) {
       const S = p.species;
@@ -1376,6 +1394,8 @@ function updatePetAnimal(t) {
           p.mode = 'roam';
           companionPickRoamTarget(p);
         }
+      } else if (p.mode !== 'follow' && !companionTreat && companionLostTreats.length && companionPetSniffsTreat(p, now)) {
+        // (found a treat left lying: it goes and eats it)
       } else if (p.mode !== 'follow') {
         if (p.mode === 'roam') {
           const td = Math.hypot(p.target.x - p.pos.x, p.target.z - p.pos.z);
@@ -1519,8 +1539,14 @@ function updatePetAnimal(t) {
       if (eating) {
         companionTreat.eatenFor += dt;
         if (companionTreat.eatenFor >= COMPANION_TREAT_EAT_SECS) {
-          if (companionTreat.mesh) companionTreat.mesh.visible = false;
-          companionTreat.done = true;
+          const E = companionTreat;
+          if (E.mesh) E.mesh.visible = false;
+          E.done = true;
+          if (E.lost) {
+            const k = companionLostTreats.indexOf(E);
+            if (k >= 0) companionLostTreats.splice(k, 1);
+            if (E.mesh) companionDisposeGroup(E.mesh);
+          }
           companionTreat = null;
           p.modeUntil = now + 1.5;
           companionPetHappyUntil = now + 8;
@@ -2030,7 +2056,7 @@ async function dropPetTreat() {
         const ry = state.botRotY, put = Math.min(0.75, stand - 0.25);
         const tx = state.botPos.x + Math.sin(ry) * put, tz = state.botPos.z + Math.cos(ry) * put;
         const mesh = companionTreatMesh();
-        companionTreat = { mesh, x: tx, z: tz, eatenFor: 0, done: false };
+        const T = companionTreat = { mesh, x: tx, z: tz, eatenFor: 0, done: false };
         if (mesh) { mesh.position.set(tx, companionGroundY(tx, tz) + 0.012, tz); mesh.rotation.y = ry + 0.6; mesh.visible = true; }
         await companionSleep(600);
         if (typeof keloDoing === 'function') keloDoing(null);
@@ -2038,7 +2064,6 @@ async function dropPetTreat() {
         p.mode = 'eat';
         p.modeUntil = p.clock + 20;
         renderAllUI();
-        const T = companionTreat;
         const until = Date.now() + COMPANION_TREAT_WAIT.ms;
         while (!T.done && Date.now() < until) await companionSleep(250);
         if (!T.done) {
@@ -2055,6 +2080,9 @@ async function dropPetTreat() {
           // where it lies, and it's out of the bag now, so the bag counts one less
           if (Math.hypot(T.x - state.botPos.x, T.z - state.botPos.z) > COMPANION_TREAT_REACH) {
             T.lost = true;
+            // It keeps its own biscuit in the grass (the next treat gets a new one), for the pet to find
+            if (companionTreatMesh.mesh === T.mesh) companionTreatMesh.mesh = null;
+            companionLostTreats.push(T);
             if (typeof useUpItem === 'function') useUpItem(bag, 1, { quiet: true, why: `a treat ${n} left lying` });
             state.speechBubble = `I couldn't get back to the treat. It's still lying there.`;
             renderAllUI();

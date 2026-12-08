@@ -164,7 +164,7 @@ function farm2BuildFences() {
       // (to the barn doors), north (to the milk house) and east (to the lane out to the pasture)
       if (stalls) {
         const R = FARM2_LAYOUT.pen, c = [[R.x0, R.d0], [R.x1, R.d0], [R.x1, R.d1], [R.x0, R.d1], [R.x0, R.d0]].map(([a, b]) => farmWorld(a, b));
-        const gates = [farmWorld(66, R.d0), farmWorld(66, R.d1), farmWorld(R.x1, 44)].map(p => ({ x: p.x, z: p.z, r: 1.4 * FARM_U }));
+        const gates = [farmWorld(62, R.d0), farmWorld(66, R.d0), farmWorld(66, R.d1), farmWorld(R.x1, 44)].map(p => ({ x: p.x, z: p.z, r: 1.4 * FARM_U }));
         const runs = []; for (let i = 0; i < 4; i++) runs.push([c[i].x, c[i].z, c[i + 1].x, c[i + 1].z]);
         g.add(farm2FenceMesh(runs, { postM: 2.4, h: 1.4, strands: [0.45, 0.9, 1.3], postColour: 0x7a5a3a, wireColour: 0x9a7a52, wireK: 4, gaps: gates }));
       }
@@ -184,7 +184,8 @@ function farm2BuildFences() {
 // muzzle to the grass and folds her legs to lie down.
 const FARM2_SPOKES = {
   // pen <-> barn: out of the pen's south gate, along the front of the barn and in at its south doors to the stalls
-  barn: [[66, 38], [66, 36], [66, 34], [50, 34], [50, 37.5], [50, 41]],
+  // (by the pen's west south gate at x 62: the loading gate at x 66 is where the hauler's trailer parks)
+  barn: [[62, 38], [62, 36], [62, 34], [50, 34], [50, 37.5], [50, 41]],
   // pen <-> the milking robot: the pen's north gate is a step from the milk house door
   milk: [[66, 50], [66, 52], [65, 53.2], [65, 55.6]],
   // pen <-> pasture: the east gate, up the edge of the field road past the bins and the dryer, across the yard

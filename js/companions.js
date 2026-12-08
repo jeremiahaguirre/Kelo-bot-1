@@ -1331,14 +1331,34 @@ function companionPetSniffsTreat(p, now) {
       let best = null, bestD = 10;
       for (let i = 0; i < companionLostTreats.length; i++) {
         const T = companionLostTreats[i], d = Math.hypot(T.x - p.pos.x, T.z - p.pos.z);
+        if (now < (T.skipUntil || 0)) continue;   // it couldn't get to this one a little while ago
         if (d < bestD && !companionPosBlocked(T.x, T.z, T)) { bestD = d; best = T; }
       }
       if (!best) return false;
       best.eatenFor = 0;
-      companionTreat = best;
+      // The pet's own target (not companionTreat, which is only the treat he is giving it now), so
+      // whatever calls it away from it (fetch, a Call, the Post Office, Kelo coming over) leaves the
+      // treat on the ground for later
+      p.lostTarget = best;
       p.mode = 'eat';
       p.modeUntil = now + 30;
+      p.lostUntil = now + 20;
       return true;
+    }
+
+// A lost treat it was going for: dropped as soon as something else calls it away (the treat stays on
+// the ground for later), and given up on (left there, skipped for 2 minutes) if it can't get to it in
+// 20 s or is stuck for 6
+function companionPetLostTreatTick(p, now) {
+      if (!p.lostTarget) return;
+      if (p.mode !== 'eat' || companionTreat) { p.lostTarget = null; return; }
+      if (now > p.lostUntil || p.stuckTime > 6) {
+        p.lostTarget.skipUntil = now + 120;
+        p.lostTarget = null;
+        p.mode = 'roam';
+        p.stuckTime = 0;
+        companionPickRoamTarget(p);
+      }
     }
 
 // Which gait for this speed, with a little hysteresis so it doesn't flicker between two
@@ -1376,6 +1396,8 @@ function updatePetAnimal(t) {
       const shelter = companionWorld.raining || (companionWorld.hour >= 13.5 && companionWorld.hour < 15);
       const nightRest = asleep || ((companionIsNightOrSleep() || shelter) && p.mode !== 'follow' && p.mode !== 'alert' && p.mode !== 'wait' && p.mode !== 'eat' && !companionFetch);
 
+      companionPetLostTreatTick(p, now);
+
       // State transitions
       if (companionFetch) {
         p.mode = 'fetch';
@@ -1383,7 +1405,7 @@ function updatePetAnimal(t) {
         p.mode = 'roam';
         companionPickRoamTarget(p);
       } else if (p.mode === 'wait' || p.mode === 'eat') {
-        if (now > p.modeUntil && !(p.mode === 'eat' && companionTreat)) { p.mode = 'roam'; companionPickRoamTarget(p); }
+        if (now > p.modeUntil && !(p.mode === 'eat' && companionTreat)) { p.mode = 'roam'; p.lostTarget = null; companionPickRoamTarget(p); }
       } else if (nightRest) {
         if (p.mode !== 'rest') { p.mode = 'rest'; p.restStuck = 0; p.restHere = false; }
       } else if (p.mode === 'rest') {
@@ -1421,11 +1443,12 @@ function updatePetAnimal(t) {
         goal.x = fg.x; goal.z = fg.z;
         speed = companionFetch.petSpeed || S.gallop;
         p._stepOpts.arrive = companionFetch.petArrive || 0.2;
-      } else if (p.mode === 'eat' && companionTreat) {
+      } else if (p.mode === 'eat' && (companionTreat || p.lostTarget)) {
+        const TT = companionTreat || p.lostTarget;
         // Nose over the treat
-        const a = Math.atan2(companionTreat.x - p.pos.x, companionTreat.z - p.pos.z);
+        const a = Math.atan2(TT.x - p.pos.x, TT.z - p.pos.z);
         const reach = 0.72 * S.scale;
-        goal.x = companionTreat.x - Math.sin(a) * reach; goal.z = companionTreat.z - Math.cos(a) * reach;
+        goal.x = TT.x - Math.sin(a) * reach; goal.z = TT.z - Math.cos(a) * reach;
         speed = S.trot;
         p._stepOpts.arrive = 0.08;
       } else if (p.mode === 'wait') {
@@ -1485,7 +1508,8 @@ function updatePetAnimal(t) {
       p.group.rotation.y = p.heading;
       p.group.rotation.x = p.slopePitch;
 
-      const eating = p.mode === 'eat' && companionTreat && goalD < 0.15;
+      const eatT = p.mode === 'eat' ? (companionTreat || p.lostTarget) : null;
+      const eating = Boolean(eatT) && goalD < 0.15;
       const lieGoal = restingOnRug ? 1 : 0;
       const sniffing = !restingOnRug && moved < 0.002 && !companionFetch && !eating && (p.mode === 'sniff' || (p.mode === 'idle' && now > companionPetHappyUntil && Math.sin(t * 0.35 + 2) > 0.7));
       const sitGoal = !lieGoal && !sniffing && !eating && p.speed < 0.15 && p.mode !== 'alert' && !(companionFetch && companionFetch.phase !== 'hold') ? 1 : 0;
@@ -1537,9 +1561,9 @@ function updatePetAnimal(t) {
 
       // Eating the treat he put down
       if (eating) {
-        companionTreat.eatenFor += dt;
-        if (companionTreat.eatenFor >= COMPANION_TREAT_EAT_SECS) {
-          const E = companionTreat;
+        eatT.eatenFor += dt;
+        if (eatT.eatenFor >= COMPANION_TREAT_EAT_SECS) {
+          const E = eatT;
           if (E.mesh) E.mesh.visible = false;
           E.done = true;
           if (E.lost) {
@@ -1547,7 +1571,8 @@ function updatePetAnimal(t) {
             if (k >= 0) companionLostTreats.splice(k, 1);
             if (E.mesh) companionDisposeGroup(E.mesh);
           }
-          companionTreat = null;
+          if (companionTreat === E) companionTreat = null;
+          if (p.lostTarget === E) p.lostTarget = null;
           p.modeUntil = now + 1.5;
           companionPetHappyUntil = now + 8;
         }

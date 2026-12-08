@@ -1,0 +1,6 @@
+CHECK OK
+# pass 233
+# fail 0
+[build:site] ../../../tmp/claude-0/s/282494990728/scratchpad/site-step2/ is ready (44.1 MB)
+[build:web] www/ is ready (32.2 MB). Next: npx cap sync
+no duplicate top-level const/let/class/var across js/*.js (vendor excluded)

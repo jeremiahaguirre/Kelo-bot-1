@@ -1,0 +1,15 @@
+[32.0s] setup {"built":true,"pd":["A1","A2","A3","A4","A5","A6","B1","B2","B3","B4","dock","lift"],"ground":[0.05,0.05,0.05000000074505806]}
+[72.4s] shot north-building-from-the-south-east
+[99.8s] shot north-building-floor-1-from-above
+[132.5s] shot road-crossing-rear-door-to-south-door
+[138.2s] PLANNED "skipped (see north2-try1-log.txt)"
+[358.0s] LIVE {"key":"A1","ok":true,"waited":215,"legs":["drive:109","lift","back:9","drive:178","lower","back:12","drive:146"],"driveS":65,"used":0.33,"say":"The test are at P/D A1 in the north building. Forklift back on charge at 100%."}
+[358.9s] LIVE CHECK A1 {"margin":0.5,"framesDrawn":203,"poses":90,"inside":53,"outside":37,"inBigHangar":0,"loaded":38,"hitCount":0,"hits":[],"maxStep":1.51,"end":[50.83,-17.85],"park":[50.825,-17.85]}
+[607.7s] LIVE {"key":"B4","ok":true,"waited":248,"legs":["drive:109","lift","back:9","drive:291","lower","back:12","drive:251"],"driveS":99,"used":0.5,"say":"The test are at P/D B4 in the north building. Forklift back on charge at 100%."}
+[608.7s] LIVE CHECK B4 {"margin":0.5,"framesDrawn":530,"poses":140,"inside":54,"outside":86,"inBigHangar":0,"loaded":63,"hitCount":0,"hits":[],"maxStep":1.54,"end":[50.83,-17.85],"park":[50.825,-17.85]}
+[788.7s] LIVE {"key":"dock","ok":true,"waited":179,"legs":["drive:109","lift","back:9","drive:224","lower","back:12","drive:174"],"driveS":77,"used":0.39,"say":"The test are at P/D dock in the north building. Forklift back on charge at 100%."}
+[789.6s] LIVE CHECK dock {"margin":0.5,"framesDrawn":597,"poses":106,"inside":55,"outside":51,"inBigHangar":0,"loaded":48,"hitCount":0,"hits":[],"maxStep":1.54,"end":[50.83,-17.85],"park":[50.825,-17.85]}
+[1167.6s] LIVE {"key":"lift","ok":true,"waited":377,"legs":["drive:109","lift","back:9","drive:347","lower","back:12","drive:315"],"driveS":118,"used":0.6,"say":"The test are at P/D lift in the north building. Forklift back on charge at 99%."}
+[1168.5s] LIVE CHECK lift {"margin":0.5,"framesDrawn":1428,"poses":164,"inside":54,"outside":110,"inBigHangar":0,"loaded":75,"hitCount":0,"hits":[],"maxStep":1.64,"end":[50.83,-17.85],"park":[50.825,-17.85]}
+[1178.0s] shot north-building-pallets-at-P-D
+[1179.3s] page errors 0 []

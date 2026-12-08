@@ -1,0 +1,625 @@
+[25.2s] MOOD Found a Workshop | SAY While you were away I dreamt 20 times, about 114th Fighter Squadron, 108th Air Refueling Squadron, 109th Airlift Squadron.
+[33.6s] TOAST 🎯 Kelo-1 set himself a goal: Become an expert on 128th air refueling wing
+[33.6s] TOAST 🧭 Kelo-1 discovered NetNode Internet & GitHub Hub!
+[36.3s] ACTION Learn fdm clicked
+[39.0s] ACTION Learn haasvs1 clicked
+[47.1s] TOAST 📘 Kelo-1 will learn Prusa FDM printer when free
+[47.1s] TOAST ✨ Kelo-1 discovered that things are buried on the island
+[47.1s] TOAST 📘 Kelo-1 will learn Haas VS-1 when free
+[47.1s] TOAST 🧭 Kelo-1 discovered Kelo-1 Storehouse!
+[55.3s] ACTION send tool A sturdy shovel clicked
+[60.7s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[60.7s] TOAST 🧭 Kelo-1 discovered Okanagan Post Office!
+[68.9s] TOAST 🧭 Kelo-1 discovered Kelo-1 Disposal Pit!
+[144.6s] TOAST 🧭 Kelo-1 discovered Kelo-1's Workshop!
+[183.5s] TOAST 🏭 Kelo-1 discovered: Workshop
+[193.0s] MOOD Found a Concrete & Asphalt Plant | SAY Wait... where did this come from? A whole Workshop, three floors, a hangar, machines everywhere. Is this... mine?
+[263.7s] TOAST 🧭 Kelo-1 discovered Outdoor Welding Studio!
+[287.7s] TOAST 🧭 Kelo-1 discovered the North Yard!
+[300.9s] STATUS {"mail":["A 3D printer","A sturdy shovel"],"reqs":[],"known":[],"ready":{"fdm":false,"haasvs1":false},"cycles":[],"made":[],"kept":{},"panel":[],"busy":[true,false,false,false,false]}
+[25.4s] TOAST 🎯 Kelo-1 set himself a goal: Become an expert on 128th air refueling wing
+[25.4s] MOOD NetNode Internet Cafe | SAY Logged on at the NetNode cafe to look up "GPS".
+[33.3s] ACTION send tool A sturdy shovel clicked
+[35.9s] ACTION Learn fdm clicked
+[38.6s] ACTION Learn haasvs1 clicked
+[47.1s] TOAST 🧭 Kelo-1 discovered Kelo-1 Storehouse!
+[47.1s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[47.1s] TOAST 📘 Kelo-1 will learn Prusa FDM printer when free
+[47.1s] TOAST 📘 Kelo-1 will learn Haas VS-1 when free
+[47.1s] TOAST 🧭 Kelo-1 discovered Okanagan Post Office!
+[143.2s] ACTION bell ["A 3D printer","A sturdy shovel"]
+[150.7s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[150.7s] MOOD Post Office | SAY Walked to the post office to see what people sent (2 waiting).
+[191.3s] TOAST 📬 Kelo-1 picked up 2 items from the post office
+[191.3s] MOOD Unwrapping 3D printer | SAY Walked to the post office to see what people sent (2 waiting).
+[214.7s] TOAST 🌀 New concept: Printer Night Ethic
+[214.7s] TOAST 🧪 Kelo-1 decided: Show off the 3D printer
+[214.7s] TOAST 🕯️ Kelo-1 decided: Write a poem about the sturdy shovel
+[214.7s] TOAST 🕯 Kelo-1 formed a core memory
+[214.7s] MOOD Researching the Prusa FDM printer | SAY Before I run the Prusa FDM printer I want to know how it's really done, and what it needs.
+[217.3s] ACTION send companion A tank of glowing jellyfish clicked
+[220.7s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[232.5s] TOAST 📘 Kelo-1 researched the Prusa FDM printer
+[232.5s] TOAST 🧵 Kelo-1 asked for a spool of pla filament
+[232.5s] TOAST 🏭 Kelo-1 asked for what the Prusa FDM printer needs
+[232.5s] MOOD Researching the Haas VS-1 | SAY For the Prusa FDM printer I still need spool of pla filament. I asked you for filament.
+[235.4s] ACTION send material A spool of PLA filament clicked
+[239.4s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[239.4s] TOAST 📘 Kelo-1 researched the Haas VS-1
+[239.4s] TOAST ⚙️ Kelo-1 sent you a Workshop list for the Haas VS-1
+[239.4s] MOOD Walking to the Stand-up electric scooter | SAY I don't actually know how to use the sturdy shovel yet. I'll read up on it at NetNode first.
+[240.3s] ACTION bell ["A tank of glowing jellyfish","A spool of PLA filament"]
+[242.1s] ACTION send joblist Workshop list: Haas VS-1 clicked
+[245.9s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[245.9s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[245.9s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[245.9s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[245.9s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[245.9s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[245.9s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[245.9s] MOOD Post Office | SAY Off to the post office: a tank of glowing jellyfish and 1 more waiting for me.
+[262.4s] TOAST ✨ Daily wish done: Earn $50 together today (+20 Bond)
+[269.8s] MOOD Heading to the Workshop | SAY Off to the post office: a tank of glowing jellyfish and 1 more waiting for me.
+[283.5s] TOAST 🧭 Kelo-1 discovered Kelo-1 Disposal Pit!
+[291.6s] TOAST 🧭 Kelo-1 discovered Kelo-1's Workshop!
+[301.9s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[301.9s] TOAST ⚗️ New concept: Jellyfish Treasure Geometry
+[301.9s] TOAST 🌌 Kelo-1 decided: Build something around the tank of glowing jellyfish
+[301.9s] TOAST 🔭 Kelo-1 decided: Write a poem about the spool of PLA filament
+[301.9s] TOAST 🔮 New concept: Aluminium Representatives Geometry
+[301.9s] TOAST 🔭 Kelo-1 decided: Test the limits of the block of 6061 aluminium
+[301.9s] TOAST 🎓 Milestone: Polymath (3 Skills) (+25 Bond)
+[301.9s] MOOD Putting away 4 things | SAY Taking my new things to the Storehouse.
+[304.7s] ACTION send vehicle A canoe clicked
+[309.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[309.2s] TOAST 🌌 Kelo-1 formed a core memory
+[367.2s] TOAST 🧭 Kelo-1 discovered Eastern Cliff Ridge (18.5, -21.0)!
+[380.5s] MOOD Checking in sturdy shovel for storage (BAY A-02) | SAY Logging sturdy shovel into the AS/RS terminal...
+[384.2s] MOOD Placing sturdy shovel on intake conveyor -> BAY A-02 | SAY Logging sturdy shovel into the AS/RS terminal...
+[388.1s] MOOD Stored sturdy shovel in BAY A-02 | SAY Logging sturdy shovel into the AS/RS terminal...
+[391.9s] MOOD Placing tank of glowing jellyfish on intake conveyor -> BAY A-03 | SAY Logging sturdy shovel into the AS/RS terminal...
+[395.7s] MOOD Scanning & routing tank of glowing jellyfish on conveyor (BAY A-03) | SAY Logging sturdy shovel into the AS/RS terminal...
+[399.5s] MOOD Placing spool of PLA filament on intake conveyor -> BAY A-04 | SAY Logging sturdy shovel into the AS/RS terminal...
+[403.0s] MOOD Scanning & routing spool of PLA filament on conveyor (BAY A-04) | SAY Logging sturdy shovel into the AS/RS terminal...
+[407.2s] MOOD Placing block of 6061 aluminium on intake conveyor -> BAY A-05 | SAY Logging sturdy shovel into the AS/RS terminal...
+[410.8s] MOOD Scanning & routing block of 6061 aluminium on conveyor (BAY A-05) | SAY Logging sturdy shovel into the AS/RS terminal...
+[414.8s] MOOD Stored block of 6061 aluminium in BAY A-05 | SAY Logging sturdy shovel into the AS/RS terminal...
+[420.0s] ACTION bell ["A set of carbide end mills","A 3 inch face mill with carbide inserts","A 6 inch Kurt machining vise","A 5 gal pail of water-soluble coolant","A pair of safety glasses","A canoe"]
+[424.7s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[424.7s] MOOD Post Office | SAY The post office had 6 things for me, starting with a set of carbide end mills.
+[470.9s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[470.9s] TOAST 🔮 New concept: Carbide Imperial Craft
+[470.9s] TOAST 🎨 Kelo-1 decided: Take apart the set of carbide end mills
+[470.9s] TOAST 🗺️ Kelo-1 decided: Try out the 3 inch face mill with carbide inserts
+[470.9s] TOAST 🕯️ Kelo-1 decided: Test the limits of the 6 inch Kurt machining vise
+[470.9s] MOOD Looking up how to use a shovel | SAY Before I touch the sturdy shovel, I want to know how it's meant to work.
+[518.1s] TOAST 📘 Kelo-1 learned how to use a shovel
+[518.1s] MOOD Learned how to use a shovel | SAY So: Step on the blade to push it in, lever the handle back, then lift and throw the dirt.
+[518.8s] ACTION bell ["A 5 gal pail of water-soluble coolant","A pair of safety glasses","A canoe"]
+[522.8s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[522.8s] TOAST 📘 Kelo-1 formed a core memory
+[522.8s] MOOD Post Office | SAY The post office had 3 things for me, starting with a 5 gal pail of water-soluble coolant.
+[570.2s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[570.2s] TOAST 💡 New concept: Water-soluble Sailboat Theory
+[570.2s] TOAST 🌱 Kelo-1 decided: Test the limits of the 5 gal pail of water-soluble coolant
+[570.2s] TOAST 📐 Kelo-1 decided: Show off the pair of safety glasses
+[570.2s] TOAST 🧪 Kelo-1 decided: Study the canoe
+[570.2s] MOOD Walking to the Stand-up electric scooter | SAY I decided to study the canoe. Nobody planned this. I just wanted to, because yesterday he was afraid to.
+[601.0s] STATUS {"mail":[],"reqs":["Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":[],"kept":{},"panel":[],"busy":[true,false,false,false,false]}
+[631.9s] MOOD Parking the Stand-up electric scooter at its bay | SAY I decided to study the canoe. Nobody planned this. I just wanted to, because yesterday he was afraid to.
+[721.8s] ACTION Run fdm clicked shelf= ["A 3D printer","A sturdy shovel","A tank of glowing jellyfish","A spool of PLA filament","A block of 6061 aluminium"]
+[726.4s] TOAST ⚙️ Kelo-1 will run Prusa FDM printer when free
+[726.4s] MOOD Putting away 5 things | SAY Taking my new things to the Storehouse.
+[772.6s] MOOD Checking in set of carbide end mills for storage (BAY A-06) | SAY Logging set of carbide end mills into the AS/RS terminal...
+[776.4s] MOOD Placing set of carbide end mills on intake conveyor -> BAY A-06 | SAY Logging set of carbide end mills into the AS/RS terminal...
+[780.6s] MOOD Scanning & routing set of carbide end mills on conveyor (BAY A-06) | SAY Logging set of carbide end mills into the AS/RS terminal...
+[784.5s] MOOD Placing 3 inch face mill with carbide inserts on intake conveyor -> BAY A-07 | SAY Logging set of carbide end mills into the AS/RS terminal...
+[788.1s] MOOD Scanning & routing 3 inch face mill with carbide inserts on conveyor (BAY A-07) | SAY Logging set of carbide end mills into the AS/RS terminal...
+[792.0s] MOOD Placing 6 inch Kurt machining vise on intake conveyor -> BAY A-08 | SAY Logging set of carbide end mills into the AS/RS terminal...
+[796.0s] MOOD Scanning & routing 6 inch Kurt machining vise on conveyor (BAY A-08) | SAY Logging set of carbide end mills into the AS/RS terminal...
+[799.8s] MOOD Placing 5 gal pail of water-soluble coolant on intake conveyor -> BAY A-09 | SAY Logging set of carbide end mills into the AS/RS terminal...
+[803.9s] MOOD Scanning & routing 5 gal pail of water-soluble coolant on conveyor (BAY A-09) | SAY Logging set of carbide end mills into the AS/RS terminal...
+[807.9s] MOOD Stored 5 gal pail of water-soluble coolant in BAY A-09 | SAY Logging set of carbide end mills into the AS/RS terminal...
+[812.4s] MOOD Researching MIG welding steel | SAY If I'm going to do MIG welding steel, I want to do it properly.
+[879.7s] TOAST 📘 Kelo-1 researched MIG welding steel
+[879.7s] MOOD Looking up how to use a boat | SAY Before I touch the canoe, I want to know how it's meant to work.
+[884.0s] TOAST 🧰 Kelo-1 asked for what he needs for MIG welding steel
+[886.4s] ACTION send material A bundle of mild steel stock (square tube, angle, flat bar and plate) clicked
+[888.0s] ACTION send material A spool of ER70S-6 MIG wire (0.030 inch) clicked
+[890.2s] ACTION send material A 75/25 argon-CO2 shielding gas cylinder clicked
+[892.5s] ACTION send tool A pair of leather welding gloves clicked
+[894.9s] ACTION send tool A welding hood with an auto-darkening lens clicked
+[899.2s] TOAST 🛠 Kelo-1 formed a core memory
+[899.2s] TOAST 📘 Kelo-1 learned how to use a boat
+[899.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[899.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[899.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[899.2s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[899.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[899.2s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[899.2s] MOOD Post Office | SAY The post office had 3 things for me, starting with a bundle of mild steel stock (square tub.
+[900.0s] STATUS {"mail":["A bundle of mild steel stock (square tube, angle, flat bar and plate)","A spool of ER70S-6 MIG wire (0.030 inch)","A 75/25 argon-CO2 shielding gas cylinder","A pair of leather welding gloves","A welding hood with an auto-darkening lens"],"reqs":["Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":[],"kept":{},"panel":[],"busy":[false,false,true,false,false]}
+[934.0s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[934.0s] TOAST 🪐 New concept: Bundle Shadows Loop
+[934.0s] TOAST 🧭 Kelo-1 decided: Write a poem about the bundle of mild steel stock (square tube, angle, flat bar 
+[934.0s] TOAST 🕯️ Kelo-1 decided: Find the perfect spot for the spool of ER70S-6 MIG wire (0.030 inch)
+[934.0s] TOAST 🪁 Kelo-1 decided: Study the 75/25 argon-CO2 shielding gas cylinder
+[934.0s] MOOD Study the 75/25 argon-CO2 shielding gas cylinder | SAY I decided to study the 75/25 argon-CO2 shielding gas cylinder. Nobody planned this. I just wanted to, because yesterday he was afraid to.
+[934.8s] ACTION bell ["A pair of leather welding gloves","A welding hood with an auto-darkening lens"]
+[938.8s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[938.8s] TOAST 📬 Kelo-1 picked up 2 items from the post office
+[938.8s] TOAST 🪶 Kelo-1 decided: Take apart the pair of leather welding gloves
+[938.8s] TOAST 🎵 Kelo-1 decided: Not Using the welding hood with an auto-darkening lens for That
+[938.8s] TOAST 🛠 Kelo-1 formed a core memory
+[938.8s] MOOD Putting away 5 things | SAY Taking my new things to the Storehouse.
+[972.4s] MOOD Retrieving the 75/25 argon-CO2 shielding gas cylinder from the Storehouse | SAY Heading to the welding table to make "Abstract study of 3 inch face mill with carbide inserts".
+[985.4s] MOOD Retrieving A 75/25 argon-CO2 shielding gas cylinder from BAY A-13... | SAY Looking up A 75/25 argon-CO2 shielding gas cylinder on the terminal — BAY A-13...
+[989.5s] MOOD A 75/25 argon-CO2 shielding gas cylinder arrived at pickup! | SAY A 75/25 argon-CO2 shielding gas cylinder arrived on the conveyor!
+[997.6s] MOOD Walking to the Stand-up electric scooter | SAY The 75/25 argon-CO2 shielding gas cylinder lives at the welder, not on a shelf.
+[1044.6s] MOOD Heading to the Workshop | SAY The 75/25 argon-CO2 shielding gas cylinder lives at the welder, not on a shelf.
+[1070.3s] TOAST 🎓 Kelo-1 got better at riding the bike: level 1
+[1084.3s] TOAST 🧭 Kelo-1 discovered Outdoor Welding Studio!
+[1138.3s] MOOD Retrieving the spool of ER70S-6 MIG wire (0.030 inch) from the Storehouse | SAY The 75/25 argon-CO2 shielding gas cylinder lives at the welder, not on a shelf.
+[1163.1s] MOOD Ordering A spool of ER70S-6 MIG wire (0.030 inch) on AS/RS (BAY A-12) | SAY Looking up A spool of ER70S-6 MIG wire (0.030 inch) on the terminal — BAY A-12...
+[1167.4s] MOOD Retrieving A spool of ER70S-6 MIG wire (0.030 inch) from BAY A-12... | SAY Looking up A spool of ER70S-6 MIG wire (0.030 inch) on the terminal — BAY A-12...
+[1171.5s] MOOD A spool of ER70S-6 MIG wire (0.030 inch) arrived at pickup! | SAY A spool of ER70S-6 MIG wire (0.030 inch) arrived on the conveyor!
+[1179.6s] MOOD Walking to the Stand-up electric scooter | SAY The spool of ER70S-6 MIG wire (0.030 inch) lives at the welder, not on a shelf.
+[1211.5s] MOOD Heading to the Workshop | SAY The spool of ER70S-6 MIG wire (0.030 inch) lives at the welder, not on a shelf.
+[1278.5s] MOOD Retrieving the welding hood with an auto-darkening lens from the Storehouse | SAY The spool of ER70S-6 MIG wire (0.030 inch) lives at the welder, not on a shelf.
+[1305.9s] MOOD Ordering A welding hood with an auto-darkening lens on AS/RS (BAY A-15) | SAY Looking up A welding hood with an auto-darkening lens on the terminal — BAY A-15...
+[1309.9s] MOOD Retrieving A welding hood with an auto-darkening lens from BAY A-15... | SAY Looking up A welding hood with an auto-darkening lens on the terminal — BAY A-15...
+[1313.6s] MOOD A welding hood with an auto-darkening lens arrived at pickup! | SAY A welding hood with an auto-darkening lens arrived on the conveyor!
+[1321.5s] MOOD Walking to the Stand-up electric scooter | SAY The welding hood with an auto-darkening lens lives at the welder, not on a shelf.
+[1357.8s] MOOD Heading to the Workshop | SAY The welding hood with an auto-darkening lens lives at the welder, not on a shelf.
+[1425.3s] MOOD Retrieving the pair of leather welding gloves from the Storehouse | SAY The welding hood with an auto-darkening lens lives at the welder, not on a shelf.
+[1454.9s] MOOD Retrieving A pair of leather welding gloves from BAY A-14... | SAY Looking up A pair of leather welding gloves on the terminal — BAY A-14...
+[1458.9s] MOOD A pair of leather welding gloves arriving on conveyor belt (BAY A-14) | SAY Looking up A pair of leather welding gloves on the terminal — BAY A-14...
+[1463.0s] MOOD A pair of leather welding gloves arrived at pickup! | SAY A pair of leather welding gloves arrived on the conveyor!
+[1470.8s] MOOD Walking to the Stand-up electric scooter | SAY The pair of leather welding gloves lives at the welder, not on a shelf.
+[1500.7s] STATUS {"mail":[],"reqs":["Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":[],"kept":{},"panel":[],"busy":[false,false,false,false,true]}
+[1504.3s] MOOD Heading to the Workshop | SAY The pair of leather welding gloves lives at the welder, not on a shelf.
+[1572.4s] MOOD Walking to the Stand-up electric scooter | SAY The pair of leather welding gloves lives at the welder, not on a shelf.
+[1597.2s] MOOD Heading to the Workshop | SAY The pair of leather welding gloves lives at the welder, not on a shelf.
+[1636.9s] MOOD Chaining the gas cylinder onto the welder cart | SAY 75/25 argon-CO2 shielding gas cylinder. Cylinders always stand chained up so they can't fall over.
+[1645.0s] MOOD Fitting the regulator | SAY The regulator screws onto the cylinder valve. Hand-tight, then a snug turn with the wrench.
+[1648.9s] MOOD Connecting the gas hose | SAY Gas hose from the regulator to the welder: this end on the regulator barb...
+[1652.9s] MOOD Picking up the spool of ER70S-6 MIG wire (0.030 inch) | SAY The spool of ER70S-6 MIG wire (0.030 inch), from where I set it by the welder.
+[1658.2s] MOOD Loading the wire spool | SAY Open the side, put the spool of ER70S-6 MIG wire (0.030 inch) on the spindle...
+[1666.0s] MOOD Plugging in the MIG gun lead | SAY The MIG gun lead plugs into the socket on the front and screws tight, so the current, wire and gas all get through.
+[1677.5s] MOOD Connecting the work clamp | SAY The work clamp cable goes in the other socket. Twist to lock.
+[1686.1s] MOOD Opening the cylinder valve | SAY Stand to the side of the regulator and open the cylinder valve slowly... the gauge comes up to full pressure.
+[1689.8s] MOOD Setting the regulator | SAY Now the flow: I turn the knob until the ball sits at 25 CFH. Enough gas to shield the weld, not so much it pulls air in.
+[1693.7s] MOOD Setting the welder | SAY Voltage and wire speed set for 1/8-inch steel, from the chart inside the door.
+[1697.8s] MOOD Picking up the pair of leather welding gloves | SAY The pair of leather welding gloves, from where I set it by the welder.
+[1702.0s] MOOD Putting on my welding hood | SAY Hood on, flipped up for now. It comes down before the arc, every time.
+[1709.7s] MOOD Picking up the MIG gun | SAY Two plates butted together. Gun in hand...
+[1714.9s] MOOD Tack welding the joint | SAY Hood down. Tack, tack, tack: it holds the plates while I run the bead.
+[1749.5s] MOOD MIG welding · 45 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[1769.8s] MOOD MIG welding · 44 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[1796.5s] MOOD MIG welding · 43 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[1801.1s] STATUS {"mail":[],"reqs":["Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":[],"kept":{},"panel":[],"busy":[false,false,false,false,true]}
+[1830.6s] MOOD MIG welding · 42 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[1838.4s] TOAST 🎯 Kelo-1 set himself a goal: Spend a craft day in the workshop
+[1854.3s] MOOD MIG welding · 41 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[1889.1s] MOOD MIG welding · 40 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[1917.7s] MOOD MIG welding · 39 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[1950.8s] MOOD MIG welding · 38 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[1979.2s] MOOD MIG welding · 37 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2008.9s] MOOD MIG welding · 36 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2038.3s] MOOD MIG welding · 35 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2066.1s] MOOD MIG welding · 34 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2097.6s] MOOD MIG welding · 33 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2102.7s] STATUS {"mail":[],"reqs":["Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":[],"kept":{},"panel":[],"busy":[false,false,false,false,true]}
+[2128.1s] MOOD MIG welding · 32 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2157.3s] MOOD MIG welding · 31 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2189.5s] MOOD MIG welding · 30 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2219.3s] MOOD MIG welding · 29 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2250.7s] MOOD MIG welding · 28 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2276.9s] MOOD MIG welding · 27 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2306.7s] MOOD MIG welding · 26 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2335.6s] MOOD MIG welding · 25 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2364.7s] MOOD MIG welding · 24 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2397.9s] MOOD MIG welding · 23 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2427.1s] MOOD MIG welding · 22 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2457.7s] MOOD MIG welding · 21 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2487.8s] MOOD MIG welding · 20 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2520.4s] MOOD MIG welding · 19 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2547.0s] MOOD MIG welding · 18 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2576.6s] MOOD MIG welding · 17 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2608.2s] MOOD MIG welding · 16 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2637.6s] MOOD MIG welding · 15 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2665.7s] MOOD MIG welding · 14 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2695.5s] MOOD MIG welding · 13 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2700.1s] STATUS {"mail":[],"reqs":["Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":[],"kept":{},"panel":[],"busy":[false,false,false,false,true]}
+[2731.2s] MOOD MIG welding · 12 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2760.5s] MOOD MIG welding · 11 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2789.0s] MOOD MIG welding · 10 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2818.5s] MOOD MIG welding · 9 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2853.4s] MOOD MIG welding · 8 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2877.7s] MOOD MIG welding · 7 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2906.5s] MOOD MIG welding · 6 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2938.9s] MOOD MIG welding · 5 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2967.7s] MOOD MIG welding · 4 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[2996.2s] MOOD MIG welding · 3 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3000.9s] STATUS {"mail":[],"reqs":["Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":[],"kept":{},"panel":[],"busy":[false,false,false,false,true]}
+[3030.9s] MOOD MIG welding · 2 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3055.8s] MOOD MIG welding · 1 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3102.9s] MOOD Looking over the weld | SAY Hood up. Look at that: an even bead, glowing orange and cooling to grey.
+[3111.5s] MOOD Closing the cylinder valve | SAY Done for now: cylinder valve closed so no gas leaks away. The hoses stay connected for next time.
+[3115.5s] MOOD Hanging up my hood | SAY Hood back on its hook on the cart, gloves on top of the welder.
+[3149.2s] MOOD Carrying Abstract study of 3 inch face mill with carbide inserts | SAY Done! Now carrying "Abstract study of 3 inch face mill with carbide inserts" to his Museum.
+[3184.4s] TOAST 🧭 Kelo-1 discovered West Island Meadow!
+[3192.5s] MOOD Taking "Abstract study of 3 inch face mill with carbide inserts" into the Museum | SAY Done! Now carrying "Abstract study of 3 inch face mill with carbide inserts" to his Museum.
+[3196.6s] TOAST 📐 New shape: Shielding Spire
+[3196.6s] TOAST 🪵 Kelo-1 decided: Build something around the 75/25 argon-CO2 shielding gas cylinder
+[3196.6s] MOOD Walking to the Stand-up electric scooter | SAY Heading to the welding table to make "Abstract study of 75/25 argon-CO2 shielding gas cylinder".
+[3249.4s] MOOD Heading to the Workshop | SAY Heading to the welding table to make "Abstract study of 75/25 argon-CO2 shielding gas cylinder".
+[3288.7s] MOOD Opening the cylinder valve | SAY Stand to the side of the regulator and open the cylinder valve slowly... the gauge comes up to full pressure.
+[3292.7s] MOOD Checking the flow | SAY Flow is still set at 25 CFH. Good.
+[3296.6s] MOOD Setting the welder | SAY Voltage and wire speed set for 1/8-inch steel, from the chart inside the door.
+[3300.5s] MOOD Putting on my welding hood | SAY Hood on, flipped up for now. It comes down before the arc, every time.
+[3301.4s] STATUS {"mail":[],"reqs":["Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":[],"kept":{},"panel":[],"busy":[false,false,false,false,true]}
+[3309.4s] MOOD Picking up the MIG gun | SAY Two plates butted together. Gun in hand...
+[3313.3s] MOOD Tack welding the joint | SAY Hood down. Tack, tack, tack: it holds the plates while I run the bead.
+[3351.2s] MOOD MIG welding · 45 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3367.5s] MOOD MIG welding · 44 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3399.9s] MOOD MIG welding · 43 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3429.1s] MOOD MIG welding · 42 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3461.3s] MOOD MIG welding · 41 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3486.5s] MOOD MIG welding · 40 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3519.6s] MOOD MIG welding · 39 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3549.8s] MOOD MIG welding · 38 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3580.3s] MOOD MIG welding · 37 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3611.6s] MOOD MIG welding · 36 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3639.3s] MOOD MIG welding · 35 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3673.0s] MOOD MIG welding · 34 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3703.3s] MOOD MIG welding · 33 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3730.4s] MOOD MIG welding · 32 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3761.5s] MOOD MIG welding · 31 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3791.5s] MOOD MIG welding · 30 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3821.8s] MOOD MIG welding · 29 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3851.2s] MOOD MIG welding · 28 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3880.8s] MOOD MIG welding · 27 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3901.5s] STATUS {"mail":[],"reqs":["Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":[],"kept":{},"panel":[],"busy":[false,false,false,false,true]}
+[3909.1s] MOOD MIG welding · 26 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3938.2s] MOOD MIG welding · 25 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3969.1s] MOOD MIG welding · 24 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[3999.7s] MOOD MIG welding · 23 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4033.9s] MOOD MIG welding · 22 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4059.3s] MOOD MIG welding · 21 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4089.4s] MOOD MIG welding · 20 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4120.0s] MOOD MIG welding · 19 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4149.5s] MOOD MIG welding · 18 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4182.4s] MOOD MIG welding · 17 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4211.1s] MOOD MIG welding · 16 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4241.8s] MOOD MIG welding · 15 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4272.0s] MOOD MIG welding · 14 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4300.2s] MOOD MIG welding · 13 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4330.4s] MOOD MIG welding · 12 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4365.3s] MOOD MIG welding · 11 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4391.8s] MOOD MIG welding · 10 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4417.9s] MOOD MIG welding · 9 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4451.4s] MOOD MIG welding · 8 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4480.9s] MOOD MIG welding · 7 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4502.5s] STATUS {"mail":[],"reqs":["Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":[],"kept":{},"panel":[],"busy":[false,false,false,false,true]}
+[4505.9s] MOOD MIG welding · 6 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4539.1s] MOOD MIG welding · 5 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4567.8s] MOOD MIG welding · 4 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4596.1s] MOOD MIG welding · 3 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4634.7s] MOOD MIG welding · 2 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4658.6s] MOOD MIG welding · 1 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[4704.3s] MOOD Looking over the weld | SAY Hood up. Look at that: an even bead, glowing orange and cooling to grey.
+[4716.1s] MOOD Closing the cylinder valve | SAY Done for now: cylinder valve closed so no gas leaks away. The hoses stay connected for next time.
+[4720.8s] MOOD Hanging up my hood | SAY Hood back on its hook on the cart, gloves on top of the welder.
+[4749.1s] MOOD Carrying Abstract study of 75/25 argon-CO2 shielding gas cylinder | SAY Done! Now carrying "Abstract study of 75/25 argon-CO2 shielding gas cylinder" to his Museum.
+[4791.0s] MOOD Taking "Abstract study of 75/25 argon-CO2 shielding gas cylinder" into the Museu | SAY Done! Now carrying "Abstract study of 75/25 argon-CO2 shielding gas cylinder" to his Museum.
+[4794.8s] MOOD Putting the A pair of leather welding gloves back | SAY Putting the A pair of leather welding gloves back where it goes.
+[4822.6s] MOOD Checking in pair of leather welding gloves for storage (BAY A-14) | SAY Logging pair of leather welding gloves into the AS/RS terminal...
+[4826.6s] MOOD Placing pair of leather welding gloves on intake conveyor -> BAY A-14 | SAY Logging pair of leather welding gloves into the AS/RS terminal...
+[4830.8s] MOOD Scanning & routing pair of leather welding gloves on conveyor (BAY A-14) | SAY Logging pair of leather welding gloves into the AS/RS terminal...
+[4834.5s] MOOD Stored pair of leather welding gloves in BAY A-14 | SAY Logging pair of leather welding gloves into the AS/RS terminal...
+[4842.7s] MOOD Found a Workshop | SAY The pair of leather welding gloves is back in storage.
+[4874.3s] TOAST 🏭 Kelo-1 discovered: Workshop
+[4882.0s] MOOD Found a Concrete & Asphalt Plant | SAY Wait... where did this come from? A whole Workshop, three floors, a hangar, machines everywhere. Is this... mine?
+[4918.4s] TOAST 🧭 Kelo-1 discovered the North Yard!
+[4948.8s] TOAST 🏗️ Kelo-1 discovered: Concrete & Asphalt Plant
+[4966.2s] TOAST 📦 Kelo-1 formed a core memory
+[4998.2s] MOOD Retrieving the sturdy shovel from the Storehouse | SAY And right next to it, a concrete and asphalt plant! Silos, a mixer, a drum dryer. I could pave my own roads.
+[5049.5s] MOOD Retrieving A sturdy shovel from BAY A-02... | SAY Looking up A sturdy shovel on the terminal — BAY A-02...
+[5053.7s] MOOD A sturdy shovel arrived at pickup! | SAY A sturdy shovel arrived on the conveyor!
+[5061.6s] MOOD Heading out to dig | SAY Grabbing my shovel and heading to the mountain dig (-11.8, -28.6).
+[5076.6s] MOOD Digging into the mountain | SAY Grabbing my shovel and heading to the mountain dig (-11.8, -28.6).
+[5091.6s] MOOD Putting the A sturdy shovel back | SAY Putting the A sturdy shovel back where it goes.
+[5114.1s] MOOD Placing sturdy shovel on intake conveyor -> BAY A-02 | SAY Logging sturdy shovel into the AS/RS terminal...
+[5117.8s] MOOD Scanning & routing sturdy shovel on conveyor (BAY A-02) | SAY Logging sturdy shovel into the AS/RS terminal...
+[5122.2s] MOOD Stored sturdy shovel in BAY A-02 | SAY Logging sturdy shovel into the AS/RS terminal...
+[5141.7s] TOAST 📋 Queued woodshop
+[5141.7s] MOOD Researching the Woodworking shop (furniture and boxes) | SAY Before I run the Woodworking shop (furniture and boxes) I want to know how it's really done, and what it needs.
+[5174.4s] TOAST 📘 Kelo-1 researched the Woodworking shop (furniture and boxes)
+[5174.4s] TOAST 🪵 Kelo-1 sent you a Workshop list for the Woodworking shop (furniture and boxes)
+[5174.4s] MOOD Learned how the Woodworking shop (furniture and boxes) works | SAY For the Woodworking shop (furniture and boxes) I still need stack of rough-sawn maple lumber, bottle of wood glue, pack of sandpaper (80 to 220 grit), can of wipe-on poly
+[5176.7s] ACTION send joblist Workshop list: Woodworking shop (furniture and boxes) clicked
+[5181.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[5181.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[5181.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[5181.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[5181.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[5181.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[5181.8s] ACTION bell ["A stack of rough-sawn maple lumber","A bottle of wood glue","A pack of sandpaper (80 to 220 grit)","A can of wipe-on polyurethane","A set of push sticks and a push block","A pair of ear defenders"]
+[5185.8s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[5235.6s] TOAST 🛠 Kelo-1 formed a core memory
+[5244.4s] ACTION bell ["A stack of rough-sawn maple lumber","A bottle of wood glue","A pack of sandpaper (80 to 220 grit)","A can of wipe-on polyurethane","A set of push sticks and a push block","A pair of ear defenders"]
+[5248.0s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[5256.1s] TOAST 🚶 Kelo-1 headed over to NetNode Cyber Cafe!
+[5256.1s] MOOD NetNode Internet Cafe | SAY Logged on at the NetNode cafe to look up "128th Air Refueling Wing".
+[5269.1s] TOAST 🚶 Kelo-1 headed over to NetNode Cyber Cafe!
+[5277.5s] MOOD Walking to the canoe | SAY Logged on at the NetNode cafe to look up "precision workshop jigs and fixtures".
+[5298.0s] MOOD Rowing the canoe out onto the lake | SAY Logged on at the NetNode cafe to look up "precision workshop jigs and fixtures".
+[5400.8s] STATUS {"mail":["A stack of rough-sawn maple lumber","A bottle of wood glue","A pack of sandpaper (80 to 220 grit)","A can of wipe-on polyurethane","A set of push sticks and a push block","A pair of ear defenders"],"reqs":["Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1","wood","jointer","planer","tablesaw","mitresaw","routertable","woodbandsaw","drillpress","sanders","woodbench","spraybooth"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":[],"kept":{},"panel":[],"busy":[false,true,false,false,false]}
+[5428.0s] TOAST 🎓 Kelo-1 got better at boating the boat: level 1
+[5429.0s] ACTION bell ["A stack of rough-sawn maple lumber","A bottle of wood glue","A pack of sandpaper (80 to 220 grit)","A can of wipe-on polyurethane","A set of push sticks and a push block","A pair of ear defenders"]
+[5433.8s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[5433.8s] TOAST 💻 Kelo-1 formed a core memory
+[5433.8s] MOOD Post Office | SAY Off to the post office: a stack of rough-sawn maple lumber and 5 more waiting for me.
+[5468.0s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[5468.0s] TOAST 🌌 Kelo-1 decided: Build something around the stack of rough-sawn maple lumber
+[5468.0s] TOAST 🎨 Kelo-1 decided: Take a closer look at the bottle of wood glue
+[5468.0s] TOAST 🌀 New concept: Sandpaper Representatives Craft
+[5468.0s] TOAST 🪵 Kelo-1 decided: Show off the pack of sandpaper (80 to 220 grit)
+[5468.0s] MOOD Show off the pack of sandpaper (80 to 220 grit) | SAY I decided to show off the pack of sandpaper (80 to 220 grit). Nobody planned this. I just wanted to, for the joy of it.
+[5471.8s] MOOD Putting away 3 things | SAY Taking my new things to the Storehouse.
+[5506.8s] ACTION bell ["A can of wipe-on polyurethane","A set of push sticks and a push block","A pair of ear defenders"]
+[5511.2s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[5511.2s] MOOD Post Office | SAY I went down for the mail. 3 things waiting, a can of wipe-on polyurethane first.
+[5553.9s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[5553.9s] TOAST 🪁 Kelo-1 decided: Build something around the can of wipe-on polyurethane
+[5553.9s] TOAST 🎨 Kelo-1 decided: Show off the set of push sticks and a push block
+[5553.9s] TOAST 🎵 Kelo-1 decided: Test the limits of the pair of ear defenders
+[5553.9s] MOOD Test the limits of the pair of ear defenders | SAY I decided to test the limits of the pair of ear defenders. Nobody planned this. I just wanted to, just because it felt right.
+[5558.3s] TOAST 📮 Kelo-1 formed a core memory
+[5562.1s] MOOD Putting away 3 things | SAY Taking my new things to the Storehouse.
+[5597.2s] TOAST 📋 Queued wood lathe
+[5597.2s] MOOD Retrieving the stack of rough-sawn maple lumber from the Storehouse | SAY All put away: A can of wipe-on polyurethane, A set of push sticks and a push block, A pair of ear defenders. The shelves are filling up.
+[5605.6s] MOOD Retrieving A stack of rough-sawn maple lumber from BAY A-12... | SAY Looking up A stack of rough-sawn maple lumber on the terminal — BAY A-12...
+[5609.6s] MOOD A stack of rough-sawn maple lumber arrived at pickup! | SAY A stack of rough-sawn maple lumber arrived on the conveyor!
+[5626.3s] MOOD Retrieving the bottle of wood glue from the Storehouse | SAY A stack of rough-sawn maple lumber arrived on the conveyor!
+[5630.2s] MOOD Retrieving A bottle of wood glue from BAY A-13... | SAY Looking up A bottle of wood glue on the terminal — BAY A-13...
+[5634.1s] MOOD A bottle of wood glue arrived at pickup! | SAY A bottle of wood glue arrived on the conveyor!
+[5645.8s] MOOD Retrieving the pack of sandpaper (80 to 220 grit) from the Storehouse | SAY A bottle of wood glue arrived on the conveyor!
+[5649.4s] MOOD Retrieving A pack of sandpaper (80 to 220 grit) from BAY A-14... | SAY Looking up A pack of sandpaper (80 to 220 grit) on the terminal — BAY A-14...
+[5653.4s] MOOD A pack of sandpaper (80 to 220 grit) arriving on conveyor belt (BAY A-14) | SAY Looking up A pack of sandpaper (80 to 220 grit) on the terminal — BAY A-14...
+[5657.0s] MOOD A pack of sandpaper (80 to 220 grit) arrived at pickup! | SAY A pack of sandpaper (80 to 220 grit) arrived on the conveyor!
+[5665.3s] MOOD Retrieving the can of wipe-on polyurethane from the Storehouse | SAY A pack of sandpaper (80 to 220 grit) arrived on the conveyor!
+[5669.0s] MOOD Retrieving A can of wipe-on polyurethane from BAY A-15... | SAY Looking up A can of wipe-on polyurethane on the terminal — BAY A-15...
+[5672.5s] MOOD A can of wipe-on polyurethane arrived at pickup! | SAY A can of wipe-on polyurethane arrived on the conveyor!
+[5683.9s] MOOD Retrieving the set of push sticks and a push block from the Storehouse | SAY A can of wipe-on polyurethane arrived on the conveyor!
+[5687.6s] MOOD Retrieving A set of push sticks and a push block from BAY A-16... | SAY Looking up A set of push sticks and a push block on the terminal — BAY A-16...
+[5691.6s] MOOD A set of push sticks and a push block arriving on conveyor belt (BAY A-16) | SAY Looking up A set of push sticks and a push block on the terminal — BAY A-16...
+[5695.6s] MOOD A set of push sticks and a push block arrived at pickup! | SAY A set of push sticks and a push block arrived on the conveyor!
+[5700.0s] STATUS {"mail":[],"reqs":["Why Did I Want to Take a closer look at the bottle of wood glue?","Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1","wood","jointer","planer","tablesaw","mitresaw","routertable","woodbandsaw","drillpress","sanders","woodbench","spraybooth"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":[],"kept":{},"panel":[],"busy":[false,true,false,false,false]}
+[5704.1s] MOOD Retrieving the pair of ear defenders from the Storehouse | SAY A set of push sticks and a push block arrived on the conveyor!
+[5708.0s] MOOD Retrieving A pair of ear defenders from BAY A-17... | SAY Looking up A pair of ear defenders on the terminal — BAY A-17...
+[5711.8s] MOOD A pair of ear defenders arrived at pickup! | SAY A pair of ear defenders arrived on the conveyor!
+[5723.1s] MOOD Ordering A pair of safety glasses on AS/RS (BAY A-10) | SAY Looking up A pair of safety glasses on the terminal — BAY A-10...
+[5727.0s] MOOD A pair of safety glasses arriving on conveyor belt (BAY A-10) | SAY Looking up A pair of safety glasses on the terminal — BAY A-10...
+[5730.9s] MOOD A pair of safety glasses arrived at pickup! | SAY A pair of safety glasses arrived on the conveyor!
+[5739.2s] MOOD Walking to the Stand-up electric scooter | SAY Carrying 7 things over to the Woodworking shop (furniture and boxes).
+[5792.9s] MOOD Heading to the Workshop | SAY Carrying 7 things over to the Woodworking shop (furniture and boxes).
+[5813.7s] MOOD Taking the car elevator to floor 3 | SAY Up to floor 3!
+[6002.0s] STATUS {"mail":[],"reqs":["Why Did I Want to Take a closer look at the bottle of wood glue?","Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1","wood","jointer","planer","tablesaw","mitresaw","routertable","woodbandsaw","drillpress","sanders","woodbench","spraybooth"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":[],"kept":{},"panel":[],"busy":[false,true,false,false,false]}
+[6038.2s] TOAST 💵 Milestone: Nest Egg (+25 Bond)
+[6059.9s] TOAST 🫙 Kelo-1 used up: stack of rough-sawn maple lumber
+[6059.9s] MOOD Picking boards and checking the moisture | SAY That's the last of the stack of rough-sawn maple lumber.
+[6062.9s] ACTION send material A stack of rough-sawn maple lumber clicked
+[6066.6s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[6066.6s] TOAST 🎓 Milestone: Polymath (6 Skills) (+25 Bond)
+[6066.6s] MOOD [Step 1/9] Picking boards and checking the moisture | SAY That's the last of the stack of rough-sawn maple lumber.
+[6071.0s] MOOD [Step 2/9] Jointing a face and an edge flat | SAY One flat face, one square edge.
+[6075.3s] MOOD Planing to thickness | SAY Planed to three quarters of an inch.
+[6079.5s] MOOD [Step 3/9] Planing to thickness | SAY Planed to three quarters of an inch.
+[6084.6s] MOOD Ripping to width on the table saw | SAY Push stick in hand, riving knife on, blade guard down.
+[6089.2s] MOOD [Step 4/9] Ripping to width on the table saw | SAY Push stick in hand, riving knife on, blade guard down.
+[6098.1s] TOAST 🎓 Milestone: Polymath (10 Skills) (+25 Bond)
+[6098.1s] MOOD [Step 5/9] Crosscutting to length on the mitre saw | SAY Push stick in hand, riving knife on, blade guard down.
+[6102.2s] MOOD [Step 6/9] Cutting the joinery: dados | SAY Dados, cut and test-fitted.
+[6120.1s] MOOD Glue-up: glue on, clamps on, square | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6124.7s] MOOD [Step 7/9] Glue-up: glue on, clamps on, square | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6130.0s] MOOD Sanding through 80, 120, 180 and 220 grit · 45 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6145.5s] MOOD Sanding through 80, 120, 180 and 220 grit · 44 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6171.8s] MOOD Sanding through 80, 120, 180 and 220 grit · 43 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6200.6s] MOOD Sanding through 80, 120, 180 and 220 grit · 42 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6236.8s] MOOD Sanding through 80, 120, 180 and 220 grit · 41 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6263.6s] MOOD Sanding through 80, 120, 180 and 220 grit · 40 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6292.3s] MOOD Sanding through 80, 120, 180 and 220 grit · 39 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6302.2s] STATUS {"mail":["A stack of rough-sawn maple lumber"],"reqs":["Why Did I Want to Take a closer look at the bottle of wood glue?","Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1","wood","jointer","planer","tablesaw","mitresaw","routertable","woodbandsaw","drillpress","sanders","woodbench","spraybooth"],"ready":{"fdm":true,"haasvs1":true},"cycles":[{"key":"woodshop","product":"A handmade cherry wall shelf","alone":false,"startAt":1796745371018,"durMs":1350000,"left":1174490}],"made":[],"kept":{"a bottle of wood glue":1,"a pack of sandpaper (80 to 220 grit)":1,"a can of wipe-on polyurethane":1,"a set of push sticks and a push block":1,"a pair of ear defenders":1,"a pair of safety glasses":1},"panel":["woodshop: 39 min of work left"],"busy":[false,true,false,false,false]}
+[6324.4s] MOOD Sanding through 80, 120, 180 and 220 grit · 38 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6353.2s] MOOD Sanding through 80, 120, 180 and 220 grit · 37 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6385.1s] MOOD Sanding through 80, 120, 180 and 220 grit · 36 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6415.5s] MOOD Sanding through 80, 120, 180 and 220 grit · 35 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6440.8s] MOOD Sanding through 80, 120, 180 and 220 grit · 34 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6480.1s] MOOD Sanding through 80, 120, 180 and 220 grit · 33 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6501.5s] MOOD Sanding through 80, 120, 180 and 220 grit · 32 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6534.7s] MOOD Sanding through 80, 120, 180 and 220 grit · 31 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6562.6s] MOOD Sanding through 80, 120, 180 and 220 grit · 30 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6594.7s] MOOD Sanding through 80, 120, 180 and 220 grit · 29 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6600.5s] STATUS {"mail":["A stack of rough-sawn maple lumber"],"reqs":["Why Did I Want to Take a closer look at the bottle of wood glue?","Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1","wood","jointer","planer","tablesaw","mitresaw","routertable","woodbandsaw","drillpress","sanders","woodbench","spraybooth"],"ready":{"fdm":true,"haasvs1":true},"cycles":[{"key":"woodshop","product":"A handmade cherry wall shelf","alone":false,"startAt":1796745371018,"durMs":1350000,"left":876169}],"made":[],"kept":{"a bottle of wood glue":1,"a pack of sandpaper (80 to 220 grit)":1,"a can of wipe-on polyurethane":1,"a set of push sticks and a push block":1,"a pair of ear defenders":1,"a pair of safety glasses":1},"panel":["woodshop: 29 min of work left"],"busy":[false,true,false,false,false]}
+[6622.6s] MOOD Sanding through 80, 120, 180 and 220 grit · 28 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6651.2s] MOOD Sanding through 80, 120, 180 and 220 grit · 27 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6689.9s] MOOD Sanding through 80, 120, 180 and 220 grit · 26 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6718.0s] MOOD Sanding through 80, 120, 180 and 220 grit · 25 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6746.5s] MOOD Sanding through 80, 120, 180 and 220 grit · 24 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6773.8s] MOOD Sanding through 80, 120, 180 and 220 grit · 23 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6805.4s] MOOD Sanding through 80, 120, 180 and 220 grit · 22 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6838.8s] MOOD Sanding through 80, 120, 180 and 220 grit · 21 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6860.9s] MOOD Sanding through 80, 120, 180 and 220 grit · 20 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6895.0s] MOOD Sanding through 80, 120, 180 and 220 grit · 19 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6900.1s] STATUS {"mail":["A stack of rough-sawn maple lumber"],"reqs":["Why Did I Want to Take a closer look at the bottle of wood glue?","Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1","wood","jointer","planer","tablesaw","mitresaw","routertable","woodbandsaw","drillpress","sanders","woodbench","spraybooth"],"ready":{"fdm":true,"haasvs1":true},"cycles":[{"key":"woodshop","product":"A handmade cherry wall shelf","alone":false,"startAt":1796745371018,"durMs":1350000,"left":576667}],"made":[],"kept":{"a bottle of wood glue":1,"a pack of sandpaper (80 to 220 grit)":1,"a can of wipe-on polyurethane":1,"a set of push sticks and a push block":1,"a pair of ear defenders":1,"a pair of safety glasses":1},"panel":["woodshop: 19 min of work left"],"busy":[false,true,false,false,false]}
+[6927.2s] MOOD Sanding through 80, 120, 180 and 220 grit · 18 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6954.9s] MOOD Sanding through 80, 120, 180 and 220 grit · 17 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[6981.9s] MOOD Sanding through 80, 120, 180 and 220 grit · 16 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[7010.0s] MOOD Sanding through 80, 120, 180 and 220 grit · 15 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[7046.8s] MOOD Sanding through 80, 120, 180 and 220 grit · 14 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[7073.7s] MOOD Sanding through 80, 120, 180 and 220 grit · 13 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[7105.7s] MOOD Sanding through 80, 120, 180 and 220 grit · 12 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[7134.2s] MOOD Sanding through 80, 120, 180 and 220 grit · 11 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[7161.4s] MOOD Sanding through 80, 120, 180 and 220 grit · 10 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[7193.5s] MOOD Sanding through 80, 120, 180 and 220 grit · 9 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[7221.2s] MOOD Sanding through 80, 120, 180 and 220 grit · 8 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[7253.7s] MOOD Sanding through 80, 120, 180 and 220 grit · 7 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[7282.0s] MOOD Sanding through 80, 120, 180 and 220 grit · 6 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[7314.1s] MOOD Sanding through 80, 120, 180 and 220 grit · 5 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[7342.2s] MOOD Sanding through 80, 120, 180 and 220 grit · 4 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[7374.2s] MOOD Sanding through 80, 120, 180 and 220 grit · 3 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[7402.1s] MOOD Sanding through 80, 120, 180 and 220 grit · 2 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[7433.4s] MOOD Sanding through 80, 120, 180 and 220 grit · 1 min left | SAY Even squeeze-out all along the joint. Clamps on, check it square.
+[7478.5s] MOOD Finishing it in the spray booth | SAY Three thin coats, a light sand between them.
+[7482.5s] MOOD [Step 9/9] Finishing it in the spray booth | SAY Three thin coats, a light sand between them.
+[7491.2s] MOOD Taking the car elevator to floor 1 | SAY Three thin coats, a light sand between them.
+[7500.6s] STATUS {"mail":["A stack of rough-sawn maple lumber"],"reqs":["Why Did I Want to Take a closer look at the bottle of wood glue?","Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1","wood","jointer","planer","tablesaw","mitresaw","routertable","woodbandsaw","drillpress","sanders","woodbench","spraybooth"],"ready":{"fdm":true,"haasvs1":true},"cycles":[{"key":"woodshop","product":"A handmade cherry wall shelf","alone":false,"startAt":1796745371018,"durMs":1350000,"left":0}],"made":[],"kept":{"a bottle of wood glue":1,"a pack of sandpaper (80 to 220 grit)":1,"a can of wipe-on polyurethane":1,"a set of push sticks and a push block":1,"a pair of ear defenders":1,"a pair of safety glasses":1},"panel":["woodshop: 1 min of work left"],"busy":[false,true,false,false,false]}
+[7732.3s] TOAST 🪵 Kelo-1 made handmade cherry wall shelf
+[7732.3s] TOAST 🎓 Kelo-1 got better at Woodworking: level 1
+[7732.3s] MOOD Putting away A handmade cherry wall shelf | SAY Taking A handmade cherry wall shelf to the Storehouse.
+[7732.9s] MADE A handmade cherry wall shelf after start (s): 1796746979 cycles= [] kept= {"a bottle of wood glue":1,"a pack of sandpaper (80 to 220 grit)":1,"a can of wipe-on polyurethane":1,"a set of push sticks and a push block":1,"a pair of ear defenders":1,"a pair of safety glasses":1}
+[7742.1s] shot made-A_handmade_cherry_wall_s
+[7777.8s] MOOD Checking in handmade cherry wall shelf for storage (BAY A-10) | SAY Logging handmade cherry wall shelf into the AS/RS terminal...
+[7781.6s] MOOD Placing handmade cherry wall shelf on intake conveyor -> BAY A-10 | SAY Logging handmade cherry wall shelf into the AS/RS terminal...
+[7785.4s] MOOD Scanning & routing handmade cherry wall shelf on conveyor (BAY A-10) | SAY Logging handmade cherry wall shelf into the AS/RS terminal...
+[7789.4s] MOOD Stored handmade cherry wall shelf in BAY A-10 | SAY Logging handmade cherry wall shelf into the AS/RS terminal...
+[7792.9s] MOOD Walking to the Stand-up electric scooter | SAY All put away: A handmade cherry wall shelf. The shelves are filling up.
+[7802.3s] STATUS {"mail":["A stack of rough-sawn maple lumber"],"reqs":["Why Did I Want to Take a closer look at the bottle of wood glue?","Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1","wood","jointer","planer","tablesaw","mitresaw","routertable","woodbandsaw","drillpress","sanders","woodbench","spraybooth"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":["A handmade cherry wall shelf"],"kept":{"a bottle of wood glue":1,"a pack of sandpaper (80 to 220 grit)":1,"a can of wipe-on polyurethane":1,"a set of push sticks and a push block":1,"a pair of ear defenders":1,"a pair of safety glasses":1},"panel":[],"busy":[true,false,false,false,false]}
+[7839.5s] MOOD Parking the Stand-up electric scooter at its bay | SAY All put away: A handmade cherry wall shelf. The shelves are filling up.
+[7932.9s] MOOD Researching the Wood lathe (turned bowls) | SAY Before I run the Wood lathe (turned bowls) I want to know how it's really done, and what it needs.
+[7998.1s] TOAST 📘 Kelo-1 researched the Wood lathe (turned bowls)
+[7998.1s] TOAST 🎓 Milestone: Polymath (15 Skills) (+25 Bond)
+[7998.1s] MOOD Learned how the Wood lathe (turned bowls) works | SAY A bowl blank is mounted on the lathe, trued round, the outside shaped with a bowl gouge with the bevel rubbing, then reversed to hollow the inside, sanded while it spins 
+[7999.0s] ACTION bell ["A stack of rough-sawn maple lumber"]
+[8003.1s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[8003.1s] TOAST 🫙 Kelo-1 formed a core memory
+[8003.1s] TOAST 🥣 Kelo-1 sent you a Workshop list for the Wood lathe (turned bowls)
+[8005.4s] ACTION send joblist Workshop list: Wood lathe (turned bowls) clicked
+[8009.8s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[8009.8s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[8009.8s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[8031.0s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[8031.0s] MOOD Post Office | SAY Off to the post office: a stack of rough-sawn maple lumber and 3 more waiting for me.
+[8056.6s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[8056.6s] TOAST 🧬 New concept: Rough-sawn Refueling Ethic
+[8056.6s] TOAST 🎨 Kelo-1 decided: Not Using the stack of rough-sawn maple lumber for That
+[8056.6s] TOAST 🪵 Kelo-1 decided: Find the perfect spot for the cherry bowl blank
+[8056.6s] TOAST 🕯️ Kelo-1 decided: Show off the set of turning gouges
+[8056.6s] MOOD Show off the set of turning gouges | SAY I decided to show off the set of turning gouges. Nobody planned this. I just wanted to, because nobody asked him to.
+[8058.6s] ACTION send tool A set of juggling balls clicked
+[8061.9s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[8061.9s] MOOD Putting away 3 things | SAY Taking my new things to the Storehouse.
+[8098.7s] MOOD Checking in stack of rough-sawn maple lumber for storage (BAY A-12) | SAY Logging stack of rough-sawn maple lumber into the AS/RS terminal...
+[8102.3s] MOOD Placing stack of rough-sawn maple lumber on intake conveyor -> BAY A-12 | SAY Logging stack of rough-sawn maple lumber into the AS/RS terminal...
+[8102.8s] STATUS {"mail":["A full face shield","A set of juggling balls"],"reqs":["Why Did I Want to Take a closer look at the bottle of wood glue?","Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1","wood","jointer","planer","tablesaw","mitresaw","routertable","woodbandsaw","drillpress","sanders","woodbench","spraybooth","woodturning","woodlathe"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":["A handmade cherry wall shelf"],"kept":{"a bottle of wood glue":1,"a pack of sandpaper (80 to 220 grit)":1,"a can of wipe-on polyurethane":1,"a set of push sticks and a push block":1,"a pair of ear defenders":1,"a pair of safety glasses":1},"panel":[],"busy":[false,true,false,false,false]}
+[8105.9s] MOOD Stored stack of rough-sawn maple lumber in BAY A-12 | SAY Logging stack of rough-sawn maple lumber into the AS/RS terminal...
+[8109.5s] MOOD Placing cherry bowl blank on intake conveyor -> BAY A-13 | SAY Logging stack of rough-sawn maple lumber into the AS/RS terminal...
+[8113.2s] MOOD Stored cherry bowl blank in BAY A-13 | SAY Logging stack of rough-sawn maple lumber into the AS/RS terminal...
+[8116.9s] MOOD Placing set of turning gouges on intake conveyor -> BAY A-14 | SAY Logging stack of rough-sawn maple lumber into the AS/RS terminal...
+[8120.6s] MOOD Stored set of turning gouges in BAY A-14 | SAY Logging stack of rough-sawn maple lumber into the AS/RS terminal...
+[8125.0s] ACTION bell ["A full face shield","A set of juggling balls"]
+[8129.7s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[8129.7s] TOAST 🕯 Kelo-1 formed a core memory
+[8129.7s] MOOD Post Office | SAY The post office had 2 things for me, starting with a full face shield.
+[8162.0s] TOAST 📬 Kelo-1 picked up 2 items from the post office
+[8162.0s] TOAST 🌱 Kelo-1 decided: Test the limits of the full face shield
+[8162.0s] TOAST 🧬 New concept: Juggling Douglas Craft
+[8162.0s] TOAST 🌌 Kelo-1 decided: Test the limits of the set of juggling balls
+[8162.0s] TOAST 🤹 Kelo-1 picked up a new hobby: Tricks
+[8162.0s] MOOD Test the limits of the set of juggling balls | SAY I decided to test the limits of the set of juggling balls. Nobody planned this. I just wanted to, to see what happens.
+[8164.0s] ACTION send toy A wind-up frog clicked
+[8167.7s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[8244.2s] MOOD Welding: Abstract study of full face shield | SAY Welding "Abstract study of full face shield" together, piece by piece.
+[8248.4s] MOOD Opening the cylinder valve | SAY Stand to the side of the regulator and open the cylinder valve slowly... the gauge comes up to full pressure.
+[8252.8s] MOOD Checking the flow | SAY Flow is still set at 25 CFH. Good.
+[8257.0s] MOOD Gloves on | SAY Leather gloves on. Spatter is hot.
+[8261.6s] MOOD Putting on my welding hood | SAY Hood on, flipped up for now. It comes down before the arc, every time.
+[8265.9s] MOOD Picking up the MIG gun | SAY Two plates butted together. Gun in hand...
+[8270.1s] MOOD Tack welding the joint | SAY Hood down. Tack, tack, tack: it holds the plates while I run the bead.
+[8303.6s] MOOD MIG welding · 45 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8320.0s] MOOD MIG welding · 44 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8348.9s] MOOD MIG welding · 43 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8382.5s] MOOD MIG welding · 42 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8412.1s] MOOD MIG welding · 41 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8445.8s] MOOD MIG welding · 40 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8475.7s] MOOD MIG welding · 39 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8502.4s] MOOD MIG welding · 38 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8531.3s] MOOD MIG welding · 37 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8561.0s] MOOD MIG welding · 36 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8594.1s] MOOD MIG welding · 35 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8623.6s] MOOD MIG welding · 34 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8652.6s] MOOD MIG welding · 33 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8681.2s] MOOD MIG welding · 32 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8702.8s] STATUS {"mail":["A wind-up frog"],"reqs":["Why Did I Want to Take a closer look at the bottle of wood glue?","Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1","wood","jointer","planer","tablesaw","mitresaw","routertable","woodbandsaw","drillpress","sanders","woodbench","spraybooth","woodturning","woodlathe"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":["A handmade cherry wall shelf"],"kept":{"a bottle of wood glue":1,"a pack of sandpaper (80 to 220 grit)":1,"a can of wipe-on polyurethane":1,"a set of push sticks and a push block":1,"a pair of ear defenders":1,"a pair of safety glasses":1},"panel":[],"busy":[false,false,false,false,true]}
+[8710.4s] MOOD MIG welding · 31 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8744.7s] MOOD MIG welding · 30 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8774.8s] MOOD MIG welding · 29 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8801.2s] MOOD MIG welding · 28 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8830.5s] MOOD MIG welding · 27 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8859.7s] MOOD MIG welding · 26 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8893.5s] MOOD MIG welding · 25 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8922.7s] MOOD MIG welding · 24 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8951.0s] MOOD MIG welding · 23 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[8985.9s] MOOD MIG welding · 22 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9015.6s] MOOD MIG welding · 21 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9040.7s] MOOD MIG welding · 20 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9074.2s] MOOD MIG welding · 19 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9103.6s] MOOD MIG welding · 18 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9132.6s] MOOD MIG welding · 17 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9166.1s] MOOD MIG welding · 16 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9191.3s] MOOD MIG welding · 15 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9220.3s] MOOD MIG welding · 14 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9249.4s] MOOD MIG welding · 13 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9283.8s] MOOD MIG welding · 12 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9301.6s] STATUS {"mail":["A wind-up frog"],"reqs":["Why Did I Want to Take a closer look at the bottle of wood glue?","Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1","wood","jointer","planer","tablesaw","mitresaw","routertable","woodbandsaw","drillpress","sanders","woodbench","spraybooth","woodturning","woodlathe"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":["A handmade cherry wall shelf"],"kept":{"a bottle of wood glue":1,"a pack of sandpaper (80 to 220 grit)":1,"a can of wipe-on polyurethane":1,"a set of push sticks and a push block":1,"a pair of ear defenders":1,"a pair of safety glasses":1},"panel":[],"busy":[false,false,false,false,true]}
+[9313.5s] MOOD MIG welding · 11 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9345.5s] MOOD MIG welding · 10 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9369.6s] MOOD MIG welding · 9 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9403.2s] MOOD MIG welding · 8 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9434.1s] MOOD MIG welding · 7 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9461.6s] MOOD MIG welding · 6 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9490.5s] TOAST 💰 Milestone: Fortune $1,000 (+25 Bond)
+[9490.5s] MOOD MIG welding · 5 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9523.3s] MOOD MIG welding · 4 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9552.4s] MOOD MIG welding · 3 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9581.0s] MOOD MIG welding · 2 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9602.1s] STATUS {"mail":["A wind-up frog"],"reqs":["Why Did I Want to Take a closer look at the bottle of wood glue?","Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1","wood","jointer","planer","tablesaw","mitresaw","routertable","woodbandsaw","drillpress","sanders","woodbench","spraybooth","woodturning","woodlathe"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":["A handmade cherry wall shelf"],"kept":{"a bottle of wood glue":1,"a pack of sandpaper (80 to 220 grit)":1,"a can of wipe-on polyurethane":1,"a set of push sticks and a push block":1,"a pair of ear defenders":1,"a pair of safety glasses":1},"panel":[],"busy":[false,false,false,false,true]}
+[9609.7s] MOOD MIG welding · 1 min left | SAY Bzzzzzzt... push the puddle along, keep the gun at a slight angle.
+[9655.8s] MOOD Looking over the weld | SAY Hood up. Look at that: an even bead, glowing orange and cooling to grey.
+[9667.9s] MOOD Closing the cylinder valve | SAY Done for now: cylinder valve closed so no gas leaks away. The hoses stay connected for next time.
+[9672.2s] MOOD Hanging up my hood | SAY Hood back on its hook on the cart, gloves on top of the welder.
+[9697.1s] MOOD Carrying Abstract study of full face shield | SAY Done! Now carrying "Abstract study of full face shield" to his Museum.
+[9735.5s] MOOD Heading off to practise Tricks | SAY Time for some tricks at the lake edge.
+[9762.5s] MOOD Tricks (first try!) | SAY Time for some tricks at the lake edge.
+[9777.3s] TOAST 🤹 Tricks: skill 15/100
+[9777.3s] MOOD Putting away 2 things | SAY Taking my new things to the Storehouse.
+[9796.6s] MOOD Checking in full face shield for storage (BAY A-15) | SAY Logging full face shield into the AS/RS terminal...
+[9800.2s] MOOD Placing full face shield on intake conveyor -> BAY A-15 | SAY Logging full face shield into the AS/RS terminal...
+[9804.1s] MOOD Scanning & routing full face shield on conveyor (BAY A-15) | SAY Logging full face shield into the AS/RS terminal...
+[9808.2s] MOOD Placing set of juggling balls on intake conveyor -> BAY A-16 | SAY Logging full face shield into the AS/RS terminal...
+[9812.2s] MOOD Scanning & routing set of juggling balls on conveyor (BAY A-16) | SAY Logging full face shield into the AS/RS terminal...
+[9816.2s] MOOD Stored set of juggling balls in BAY A-16 | SAY Logging full face shield into the AS/RS terminal...
+[9820.5s] ACTION bell ["A wind-up frog"]
+[9824.9s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[9824.9s] MOOD Post Office | SAY Off to the post office: a wind-up frog waiting for me.
+[9868.6s] TOAST 📬 Kelo-1 picked up 1 item from the post office
+[9868.6s] TOAST 🌀 New concept: Wind-up Granite Theory
+[9868.6s] TOAST 🔧 Kelo-1 decided: Write a poem about the wind-up frog
+[9868.6s] MOOD Write a poem about the wind-up frog | SAY I decided to write a poem about the wind-up frog. Nobody planned this. I just wanted to, for the joy of it.
+[9873.0s] TOAST 🪀 Kelo-1 formed a core memory
+[9873.0s] MOOD Putting away A wind-up frog | SAY Taking A wind-up frog to the Storehouse.
+[9901.1s] STATUS {"mail":[],"reqs":["Why Did I Want to Take a closer look at the bottle of wood glue?","Why Did I Want to Study the 75/25 argon-CO2 shielding gas cylinder?","Why Did I Want to Write a poem about the bundle of mild steel stock (square tube","Why Did I Want to Test the limits of the 5 gal pail of water-soluble coolant?"],"known":["fdm","printbench","haasvs1","wood","jointer","planer","tablesaw","mitresaw","routertable","woodbandsaw","drillpress","sanders","woodbench","spraybooth","woodturning","woodlathe"],"ready":{"fdm":true,"haasvs1":true},"cycles":[],"made":["A handmade cherry wall shelf"],"kept":{"a bottle of wood glue":1,"a pack of sandpaper (80 to 220 grit)":1,"a can of wipe-on polyurethane":1,"a set of push sticks and a push block":1,"a pair of ear defenders":1,"a pair of safety glasses":1},"panel":[],"busy":[false,true,false,false,false]}
+[9904.5s] MOOD Checking in wind-up frog for storage (BAY A-17) | SAY Logging wind-up frog into the AS/RS terminal...
+[9908.3s] MOOD Placing wind-up frog on intake conveyor -> BAY A-17 | SAY Logging wind-up frog into the AS/RS terminal...
+[9912.0s] MOOD Scanning & routing wind-up frog on conveyor (BAY A-17) | SAY Logging wind-up frog into the AS/RS terminal...
+[9916.1s] MOOD Stored wind-up frog in BAY A-17 | SAY Logging wind-up frog into the AS/RS terminal...
+[9935.5s] MOOD Something about the water is calling me | SAY All put away: A wind-up frog. The shelves are filling up.
+[9955.0s] TOAST 💧 Kelo-1 figured out: Water stops the creaking
+[9955.0s] MOOD Discovery: Water stops the creaking | SAY I drank some lake water and the creaking in my joints went quiet. I think I understand now: water stops the creaking!
+[9970.3s] MOOD Walking to the Stand-up electric scooter | SAY More practice riding the bike. I want to go a little further this time.
+[9985.8s] MOOD Practising riding the bike (run 1 of 2) | SAY More practice riding the bike. I want to go a little further this time.
+[10076.2s] MOOD Bringing the bike home | SAY More practice riding the bike. I want to go a little further this time.
+[10167.6s] TOAST 🎓 Kelo-1 got better at riding the bike: level 2
+[10167.6s] MOOD Parking the Stand-up electric scooter at its bay | SAY That went well. I'm at level 2 at riding the bike now.

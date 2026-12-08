@@ -27,7 +27,7 @@ const LA_DRIVE = {
                      // wheelbase turns at its 0.6 rad steering lock
   kerbOff: 9.67      // its middle from the street's centre line when pulled over: 0.3 m from the kerb
 };
-const laDriveTmpA = {}, laDriveTmpB = {}, laDriveTmpC = {}, laDriveTmpD = {};
+const laDriveTmpA = {}, laDriveTmpB = {}, laDriveTmpC = {}, laDriveTmpD = {}, laDriveTmpE = {}, laDriveTmpF = {};
 
 // The light for a way through a crossing: 'green' | 'amber' | 'red' (js/lacity.js laBuildSignals)
 function laSignalAt(W, ns) {
@@ -138,10 +138,14 @@ function laDriveLimit(d, v, dist, vEnd, why) {
 // it is closing in (v·Δv / 2√(a·b), b its usual 3 m/s²), and it eases off or brakes gently by how far inside that
 // gap it is, so it slows with the car ahead instead of late and hard. And room to stop behind it, should it stop as
 // hard as a car can.
+// How far ahead a driver looks for the car in front: more than the follow model's widest wanted gap (2 s and the
+// closing-in margin at 13 m/s up to a stopped car: 93.5 units) plus two car lengths, so it never first sees a car
+// already well inside the gap it wants
+const LA_DRIVE_SEE = 115;
 function laDriveAhead(d, o, p, ax, az) {
       if (o === d || !o.pos || !o.car) return;
       const dx = o.pos.x - p.x, dz = o.pos.z - p.z, along = dx * ax + dz * az, oy = o.car.rotation.y, same = Math.cos(oy) * ax - Math.sin(oy) * az;
-      if (same > 0.5 && along > 0 && along < 60 && Math.abs(dx * az - dz * ax) < 2.2) {
+      if (same > 0.5 && along > 0 && along < LA_DRIVE_SEE && Math.abs(dx * az - dz * ax) < 2.2) {
         const vo = Math.max(0, (o.v || 0) * same), K = d.spec, v = d.v, gap = along - d.len / 2 - o.len / 2;
         const want = 2.5 + Math.max(0, v * 2.0 + v * (v - vo) / (2 * Math.sqrt(K.accel * K.brake)));
         const a = K.accel * (1 - (want / Math.max(gap, 0.1)) ** 2);
@@ -160,18 +164,34 @@ function laDriveLaneBusy(d, list, p, ax, az) {
       }
       return false;
     }
-// A car in the crossing's box, or one that will be in it in 1.5 s at its speed (seen coming, so the driver eases
-// off in time rather than braking hard when it arrives). Not one going d's way (ax, az): that is the car ahead,
-// which d follows through.
-function laDriveInBox(list, d, c, box, ax, az) {
+// A car whose way through the crossing's box (half-width box, centre c) crosses d's while d is in it. d (heading ax, az)
+// gets to the box in tArr seconds and is through it in about tIn more; the other car's place is looked ahead along
+// its heading at its speed over that time, so one already leaving is not waited for and one about to come in is
+// seen in time (with no tArr given: now and 1.5 s on). Not one going d's way (the car ahead, which d follows
+// through), and not oncoming traffic whose way never crosses d's: both straight on or turning right; it crosses
+// when either of them turns left (dTurn: d's turn here; the other car's own indicator). One stopped in the box is
+// always in the way. Going straight on (p: where d is), only a car in d's own way across counts: within 4.5 units
+// (its lane's middle, half a car and a margin) of the line d drives along.
+// Turning (ex, ez: the way it leaves), a car already heading out that way is the car ahead after the turn, not in its way.
+function laDriveInBox(list, d, c, box, ax, az, tArr, dTurn, p, ex, ez) {
+      const times = tArr === undefined ? [0, 1.5] : [tArr, tArr + 1, tArr + 2.5];
+      if (tArr !== undefined && tArr < 1) times.unshift(0);
       for (let i = 0; i < list.length; i++) {
         const o = list[i];
         if (o === d || !o.pos) continue;
-        const oy = o.car ? o.car.rotation.y : 0, fx = Math.cos(oy), fz = -Math.sin(oy);
-        if (ax !== undefined && o.car && fx * ax + fz * az > 0.5) continue;
-        if (Math.abs(o.pos.x - c.x) < box && Math.abs(o.pos.z - c.z) < box) return true;
-        const ahead = (o.v || 0) * 1.5, px = o.pos.x + fx * ahead, pz = o.pos.z + fz * ahead;
-        if (ahead > 0.5 && Math.abs(px - c.x) < box && Math.abs(pz - c.z) < box) return true;
+        const oy = o.car ? o.car.rotation.y : 0, fx = Math.cos(oy), fz = -Math.sin(oy), v = o.v || 0;
+        if (ax !== undefined && o.car) {
+          const dot = fx * ax + fz * az;
+          if (dot > 0.5) continue;
+          if (dot < -0.5 && dTurn !== 'left' && o.signal !== 'left') continue;
+          if (dTurn && ex !== undefined && fx * ex + fz * ez > 0.5) continue;
+        }
+        const inBox = (t) => {
+          const x = o.pos.x + fx * v * t, z = o.pos.z + fz * v * t;
+          if (Math.abs(x - c.x) >= box || Math.abs(z - c.z) >= box) return false;
+          return !p || dTurn || Math.abs((x - p.x) * az - (z - p.z) * ax) < 4.5;
+        };
+        if (v < 0.5 ? inBox(0) : times.some(inBox)) return true;
       }
       return false;
     }
@@ -216,6 +236,9 @@ function laDrive(W, d, dt) {
         // the stop line: 1 unit (0.6 m) short of the zebra
         const line = c.s - 1.0 - front, box = LA_ROAD_HALF + 0.5, zebra = LA_ROAD_HALF + 2.5, st = laSignalAt(W, c.ns);
         if (st === 'green') { c.committed = false; c.decided = false; }
+        // (committed to going on through, but stopped at or short of the line after all, for a car or someone in the
+        // way, or slowed so that it can now stop there at its usual braking: the light still rules, and it waits for green)
+        else if (c.committed && line > -0.5 && (v < 0.05 || line > v * v / (2 * K.brake))) c.committed = false;
         else if (!c.decided) {
           // amber: stop if it can at 4 m/s² or less, otherwise on through. Red when it first sees it (a car just
           // setting off) and too close to stop at all: on through.
@@ -223,7 +246,13 @@ function laDrive(W, d, dt) {
           c.committed = line < v * v / (2 * (st === 'amber' ? K.brakeLight : K.brakeHard));
         }
         let hold = st !== 'green' && !c.committed;
-        if (!hold && T) hold = laDriveInBox(T.cars, d, c.c, box, ax, az) || (T.others ? laDriveInBox(T.others, d, c.c, box, ax, az) : false);
+        if (!hold && T) {
+          // (when it gets to the box, and whether it turns there)
+          const tArr = Math.max(0, line) / Math.max(v, 1), zt = zones.find(z => z.s1 > c.s - box && z.s0 < c.s + box), dTurn = zt ? (zt.left ? 'left' : 'right') : null;
+          let ex, ez;
+          if (zt) { const e0 = laPathAt(path, Math.min(path.len, zt.s1 + 1), laDriveTmpE), e1 = laPathAt(path, Math.min(path.len, zt.s1 + 2), laDriveTmpF), el = Math.hypot(e1.x - e0.x, e1.z - e0.z) || 1; ex = (e1.x - e0.x) / el; ez = (e1.z - e0.z) / el; }
+          hold = laDriveInBox(T.cars, d, c.c, box, ax, az, tArr, dTurn, p, ex, ez) || (T.others ? laDriveInBox(T.others, d, c.c, box, ax, az, tArr, dTurn, p, ex, ez) : false);
+        }
         if (!hold && W.crowd && W.crowd.people) for (const pp of W.crowd.people) {
           const r = pp.root.position;
           if (Math.abs(r.x - c.c.x) < zebra && Math.abs(r.z - c.c.z) < zebra && Math.abs((r.x - p.x) * az - (r.z - p.z) * ax) < 2.6) { hold = true; break; }

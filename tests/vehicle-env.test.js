@@ -31,3 +31,29 @@ describe('vehicle-env: vehicleTerrainFactor terrain grip, slope & shoreline phys
     assert.ok(res.shallowWater < res.offRoadFlat, 'shallow water should add extra drag');
   });
 });
+
+describe('vehicles: what a vehicle leaves in the scene goes with it', () => {
+  it('releaseVehicleSceneExtras takes the headlight pool and wake rings out of the scene and disposes them', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/vehicles.js']);
+    const r = runInCtx(ctx, `
+      var removed = [], disposed = 0;
+      scene = { remove: o => removed.push(o.name) };
+      const part = name => ({ name, geometry: { dispose: () => disposed++ }, material: { dispose: () => disposed++ } });
+      const m = {};
+      const rs = { headPool: part('pool'), wakeRings: [{ mesh: part('ring') }] };
+      vehicleRideStates.set(m, rs);
+      releaseVehicleSceneExtras(m);
+      ({ removed, disposed, pool: rs.headPool, rings: rs.wakeRings })
+    `);
+    assert.deepEqual([...r.removed].sort(), ['pool', 'ring']);
+    assert.equal(r.disposed, 4);
+    assert.equal(r.pool, null);
+    assert.equal(r.rings, null);
+  });
+
+  it('a vehicle sunk in the Disposal Pit releases them too', () => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js/disposal.js'), 'utf8');
+    const sink = src.slice(src.indexOf('async function sinkVehicleIntoPit'), src.indexOf('async function disposeItem'));
+    assert.match(sink, /releaseVehicleSceneExtras\(m\)[\s\S]*scene\.remove\(m\)/);
+  });
+});

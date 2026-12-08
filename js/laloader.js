@@ -80,6 +80,10 @@ const ensureLaLoaded = (() => {
     return laPromise;
   }
 
+  // "Unlock for testing" only while the owner's dev unlock is on (Settings; js/skins.js KELO_DEV_UNLOCK), the same
+  // rule as js/lastore.js laTestUnlockOn
+  const devUnlockOn = () => typeof KELO_DEV_UNLOCK === 'undefined' || Boolean(KELO_DEV_UNLOCK);
+
   function esc(s) {
     return typeof escapeHtml === 'function' ? escapeHtml(s) : String(s);
   }
@@ -94,7 +98,7 @@ const ensureLaLoaded = (() => {
     box.innerHTML = `<p class="text-xs text-slate-300">${esc(LA_BLURB)}</p>
       <div class="flex flex-wrap gap-2 mt-2">
         <button type="button" class="ui-btn ui-btn-primary" data-la-buy ${loading ? 'disabled' : ''}><i class="ph-bold ph-lock-simple-open" data-hud-emoji="🔓" aria-hidden="true"></i>${loading ? 'Loading LA Expansion…' : `Buy for ${esc(price)}`}</button>
-        <button type="button" class="ui-btn" data-la-test-unlock ${loading ? 'disabled' : ''} title="For the owner: switches it on free, no payment">Unlock for testing</button>
+        ${devUnlockOn() ? `<button type="button" class="ui-btn" data-la-test-unlock ${loading ? 'disabled' : ''} title="For the owner: switches it on free, no payment">Unlock for testing</button>` : ''}
       </div>
       ${loading ? '<p class="text-2xs text-slate-400 mt-2">Loading Los Angeles expansion…</p>' : ''}`;
   }
@@ -120,7 +124,7 @@ const ensureLaLoaded = (() => {
         if (!b || b.disabled) return;
         const isBuy = b.hasAttribute('data-la-buy');
         const isUnlock = b.hasAttribute('data-la-test-unlock');
-        if (!isBuy && !isUnlock) return;
+        if (!isBuy && !(isUnlock && devUnlockOn())) return;
         renderLockedLaStore(true);
         try {
           await loadAll();

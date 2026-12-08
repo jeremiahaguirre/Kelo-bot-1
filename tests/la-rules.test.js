@@ -302,6 +302,105 @@ describe('LA Kubers: routes and driving', () => {
     assert.equal(r.sameWay, false, 'the car ahead going its way');
     assert.equal(r.across, true, 'a car in it, crossing');
   });
+  it('committed to going through, but held short of the line by a car in the box: waits for green after all', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
+      const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), cx = route.cross[0];
+      // it stands 2 units short of the line, having decided on amber to go on through; the light is red now
+      const d = { car, route, s: cx.s - 1.0 - LA_KUBER.len / 2 - 2, v: 0, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+      cx.decided = true; cx.committed = true; W.signalNs = 'green'; W.signalEw = 'red';
+      // a car crossing stopped in the box holds it, then drives off
+      const other = { pos: { x: cx.c.x, z: cx.c.z }, v: 0, len: 7.68, car: { rotation: { y: Math.PI / 2 } } };
+      W.traffic.cars.push(other);
+      for (let k = 0; k < 120; k++) laDrive(W, d, 1 / 60);
+      W.traffic.cars.length = 0;
+      let minLine = 1e9;
+      for (let k = 0; k < 600; k++) { laDrive(W, d, 1 / 60); minLine = Math.min(minLine, cx.s - 1.0 - (d.s + LA_KUBER.len / 2)); }
+      return { minLine, v: d.v };
+    })()`);
+    assert.ok(r.minLine >= -0.02, `never over the line on red (${r.minLine.toFixed(2)})`);
+    assert.equal(r.v, 0);
+  });
+  it('committed on amber at speed, then held by a car stopped in the box: rests at the line and waits for green', () => {
+    // (the reviewer's case: it comes to rest exactly at the line, then the light is red and the box clears)
+    for (const L0 of [20, 25, 28, 30, 33]) {
+      const ctx = setup();
+      const r = runInCtx(ctx, `(() => {
+        const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
+        const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), cx = route.cross[0];
+        const d = { car, route, s: cx.s - 1.0 - LA_KUBER.len / 2 - ${L0}, v: LA_KUBER.vMax, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+        W.signalNs = cx.ns ? 'amber' : 'red'; W.signalEw = cx.ns ? 'red' : 'amber';
+        laDrive(W, d, 1 / 60);
+        const committed = cx.committed, lanePt = laPathAt(route.path, cx.s + 3, {});
+        W.traffic.cars.push({ pos: { x: lanePt.x, z: lanePt.z }, v: 0, len: 7.68, car: { rotation: { y: Math.PI / 2 } } });
+        if (cx.ns) W.signalNs = 'red'; else W.signalEw = 'red';
+        for (let k = 0; k < 600 && d.v > 0; k++) laDrive(W, d, 1 / 60);
+        const restLine = cx.s - 1.0 - (d.s + LA_KUBER.len / 2);
+        for (let j = 0; j < 30; j++) laDrive(W, d, 1 / 60);
+        W.traffic.cars.length = 0;
+        let minLine = 1e9;
+        for (let j = 0; j < 600; j++) { laDrive(W, d, 1 / 60); minLine = Math.min(minLine, cx.s - 1.0 - (d.s + LA_KUBER.len / 2)); }
+        return { committed, restLine, minLine };
+      })()`);
+      // (from 20 units at 13 m/s it cannot stop short even as hard as it can: it is in the crossing, and clears it)
+      if (L0 >= 25) assert.ok(r.restLine >= -0.5, `from ${L0} units: comes to rest at the line (${r.restLine.toFixed(2)})`);
+      if (r.restLine >= -0.5) assert.ok(r.minLine >= -0.6, `from ${L0} units: never on into the crossing on red (${r.minLine.toFixed(2)})`);
+    }
+  });
+  it('a crossing: oncoming traffic going straight is not in its way, unless one of them turns left', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const c = { x: 0, z: 0 }, box = 12.1, d = {};
+      // d heading +x; oncoming heading -x (ry = pi) in the box, at 4 units/s
+      const on = { pos: { x: 3, z: -3 }, v: 4, car: { rotation: { y: Math.PI } } }, onLeft = { ...on, signal: 'left' };
+      return { straight: laDriveInBox([on], d, c, box, 1, 0, 1, null), dLeft: laDriveInBox([on], d, c, box, 1, 0, 1, 'left'), oLeft: laDriveInBox([onLeft], d, c, box, 1, 0, 1, null),
+        // a car turning out of the box ahead of it, leaving at 6 units/s: gone before d gets there in 3 s
+        leaving: laDriveInBox([{ pos: { x: 2, z: -8 }, v: 6, car: { rotation: { y: Math.PI / 2 } } }], d, c, box, 1, 0, 3, null),
+        stopped: laDriveInBox([{ pos: { x: 2, z: -8 }, v: 0, car: { rotation: { y: Math.PI / 2 } } }], d, c, box, 1, 0, 3, null),
+        // going straight on along z = -2.8 (its lane): a car still in the box's far half, leaving, is not in its way;
+        // one stopped across its lane is
+        farHalf: laDriveInBox([{ pos: { x: 3.6, z: 8 }, v: 6.4, car: { rotation: { y: -1.15 } } }], d, c, box, 1, 0, 0.5, null, { x: -20, z: -2.8 }),
+        // turning right (heading +x, leaving heading -z): a car already heading out -z is the car ahead after the turn
+        outSameWay: laDriveInBox([{ pos: { x: 3, z: -6 }, v: 6.4, car: { rotation: { y: Math.PI / 2 } } }], d, c, box, 1, 0, 0.5, 'right', { x: -20, z: -2.8 }, 0, -1),
+        inLane: laDriveInBox([{ pos: { x: 3, z: -2 }, v: 0, car: { rotation: { y: Math.PI / 2 } } }], d, c, box, 1, 0, 0.5, null, { x: -20, z: -2.8 }) };
+    })()`);
+    assert.equal(r.straight, false, 'both straight on');
+    assert.equal(r.dLeft, true, 'it turns left across them');
+    assert.equal(r.oLeft, true, 'they turn left across it');
+    assert.equal(r.leaving, false, 'a car leaving the box before it gets there');
+    assert.equal(r.stopped, true, 'a car stopped in the box');
+    assert.equal(r.farHalf, false, 'a car leaving across the far half of the box, not its lane');
+    assert.equal(r.inLane, true, 'a car stopped across its lane');
+    assert.equal(r.outSameWay, false, 'turning: a car leaving the way it turns is the car ahead');
+  });
+  it('a stopped car ahead comes into view far enough off to slow for it gently', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: -250, z: 60 }), E = laKuberStreetSpot(W, { x: 0, z: 60 });
+      const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER);
+      route.cross.length = 0;
+      const d = { car, route, s: 0, v: LA_KUBER.vMax, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+      const at = laPathAt(route.path, 160, {}), stopped = { pos: { x: at.x, z: at.z }, v: 0, len: 7.68, car: { rotation: { y: 0 } } };
+      W.traffic.cars.push(stopped);
+      let maxB = 0, firstSeen = null;
+      for (let k = 0; k < 60 * 30; k++) {
+        const v0 = d.v; laDrive(W, d, 1 / 60);
+        if (d.why === 'car ahead' && firstSeen === null) firstSeen = 160 - d.s;
+        if (v0 > 0.3) maxB = Math.max(maxB, (v0 - d.v) * 60);
+      }
+      return { maxB, firstSeen, gap: 160 - d.s - LA_KUBER.len / 2 - 7.68 / 2 };
+    })()`);
+    assert.ok(r.firstSeen >= 100, `seen ${r.firstSeen && r.firstSeen.toFixed(1)} units off`);
+    assert.ok(r.maxB <= 4.8 * 1.05, `slows at no more than 3 m/s² (${(r.maxB / 1.6).toFixed(2)} m/s²)`);
+    assert.ok(Math.abs(r.gap - 2.5) < 0.3, `stops 1.6 m behind it (${r.gap.toFixed(2)} units)`);
+  });
+  it('his day starts where he came out: the station door, or the foot of the footbridge tower', async () => {
+    const ctx = setup();
+    const at = async (over) => runInCtx(ctx, `(async () => { laTrip.phase = 'home'; laTrip.overBridge = ${over}; laLifeNow.running = false; await laLife(); return laLifeNow.at; })()`);
+    assert.equal(await at(true), 'stationBridge');
+    assert.equal(await at(false), 'station');
+  });
   it('people on foot cross with the green going their way, never on amber or red', () => {
     const ctx = setup();
     const r = runInCtx(ctx, `(() => {
@@ -396,7 +495,28 @@ describe('LA station footbridge', () => {
     }
     return { riseA: B.riseA / LA_U, rise2: B.S2.rise / LA_U, tread: B.tread / LA_U, stairW: B.stairW / LA_U, clear: B.clearUnder / LA_U,
       width: (B.deck.z1 - B.deck.z0 - 0.2) / LA_U, maxRiseStep: maxRiseStep / LA_U, ups, downs, start: up[0], end: up[up.length - 1], Yd: B.Yd,
-      overStreet: B.deck.x0 < B.sx - LA_ROAD_HALF && B.deck.x1 > B.sx + LA_ROAD_HALF, endInHall: up[up.length - 1].x > hall.x0 && up[up.length - 1].x < hall.x1 };
+      overStreet: B.deck.x0 < B.sx - LA_ROAD_HALF && B.deck.x1 > B.sx + LA_ROAD_HALF, endInHall: up[up.length - 1].x > hall.x0 && up[up.length - 1].x < hall.x1,
+      glass: (() => {
+        // the tower's glass (as js/labridge.js builds it): where each piece of the walk crosses a wall's plane, is it
+        // in an opening? (west and south walls: none; east: only where the deck joins, above its beam; north: the
+        // door at the foot of flight A, x0 to x0 + 2, and everything below 3.6)
+        const T = B.T, D = B.deck, dz0 = Math.max(T.zLand0, D.z0), dz1 = Math.min(T.zTop1, D.z1), hits = [];
+        for (let i = 1; i < up.length; i++) {
+          const a = up[i - 1], b = up[i];
+          const at = (k) => ({ x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, y: a.y + (b.y - a.y) * k });
+          [[T.x0 - 0.05, 'x', 'west'], [T.x1 + 0.05, 'x', 'east'], [T.zLand0 - 0.05, 'z', 'south'], [T.zTop1 + 0.05, 'z', 'north']].forEach(([w, ax, name]) => {
+            const ka = a[ax] - w, kb = b[ax] - w; if (ka * kb >= 0) return;
+            const p = at(ka / (ka - kb));
+            const inWall = ax === 'x' ? p.z > T.zLand0 && p.z < T.zTop1 : p.x > T.x0 && p.x < T.x1;
+            if (!inWall) return;
+            const open = name === 'east' ? (p.z > dz0 && p.z < dz1 && p.y > B.Yd - D.depth - 0.05) : name === 'north' ? (p.x < T.x0 + 2.0 || p.y < 3.6) : false;
+            if (!open) hits.push(name + ' ' + i);
+          });
+        }
+        return hits;
+      })(),
+      // where it starts (the place he walks to along the sidewalk): outside the tower, on its sidewalk (east) side
+      startOutside: up[0].x > B.T.x1 + 0.3 };
   })()`);
   it('has real stairs: risers 0.18 m or less, treads 0.28 m, 1.2 m wide', () => {
     assert.ok(r.riseA <= 0.18 && r.rise2 <= 0.18, JSON.stringify(r));
@@ -412,6 +532,10 @@ describe('LA station footbridge', () => {
     assert.equal(r.ups, 32);
     assert.equal(r.downs, 31);
     assert.ok(Math.abs(r.start.y - 0.15) < 1e-9 && Math.abs(r.end.y - 0.3) < 1e-9 && r.endInHall);
+  });
+  it("never walks through the tower's glass: in at its door, out on to the deck where it joins", () => {
+    assert.equal(JSON.stringify(r.glass), '[]');
+    assert.ok(r.startOutside, 'it starts on the sidewalk outside the tower, not inside its glass');
   });
 });
 
@@ -479,5 +603,35 @@ describe('LA loader: ready callbacks wait for every LA file', () => {
     await wait(10);
     assert.deepEqual(ran, [true]);
     assert.equal(runInCtx(ctx, 'laReadyGate.open'), true);
+  });
+});
+
+// The LA loader's locked panel (js/laloader.js): "Unlock for testing" only while the owner's dev unlock is on
+describe('LA loader: unlock for testing follows the dev unlock setting', () => {
+  const make = async (dev) => {
+    const ctx = createGameContext([]);
+    runInCtx(ctx, `var KELO_DEV_UNLOCK = ${dev}; var __unlocked = 0; function laSetUnlocked() { __unlocked++; }`);
+    const doc = runInCtx(ctx, 'document');
+    const sec = doc.createElement('section'), body = doc.createElement('div');
+    doc._elementsById.set('laStoreSection', sec); doc._elementsById.set('laStoreBody', body);
+    const appended = [];
+    doc.body.appendChild = s => { appended.push(s); return s; };
+    loadScript(ctx, 'js/laloader.js');
+    await new Promise(r => setTimeout(r, 20));
+    const btn = { disabled: false, hasAttribute: a => a === 'data-la-test-unlock' };
+    sec.dispatchEvent({ type: 'click', target: { closest: () => btn } });
+    await new Promise(r => setTimeout(r, 20));
+    return { html: body.innerHTML, unlocked: runInCtx(ctx, '__unlocked'), loading: appended.length };
+  };
+  it('dev unlock off: no button, and a click on one does nothing', async () => {
+    const r = await make(false);
+    assert.ok(!/data-la-test-unlock/.test(r.html), 'no Unlock for testing button');
+    assert.ok(/data-la-buy/.test(r.html), 'Buy is still there');
+    assert.equal(r.unlocked, 0);
+    assert.equal(r.loading, 0, 'nothing loaded');
+  });
+  it('dev unlock on: the button is there', async () => {
+    const r = await make(true);
+    assert.ok(/data-la-test-unlock/.test(r.html));
   });
 });

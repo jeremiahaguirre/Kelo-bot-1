@@ -190,7 +190,7 @@ async function runWeldJob(creation, destLabel) {
         state.changedLatelySummary = `Going to the welding table to build "${title}"`;
         renderAllUI();
         if (typeof goIntoWorkshop === 'function' && typeof wsGroup !== 'undefined' && wsGroup && typeof WORKSHOP_STATIONS !== 'undefined' && WORKSHOP_STATIONS.weld) {
-          await goIntoWorkshop({ stops: [{ floor: 1, stand: WORKSHOP_STATIONS.weld.stand, act: doWeldAtBench }] });
+          await goIntoWorkshop({ stops: [{ floor: 1, stand: workshopStationStandLocal('weld'), act: doWeldAtBench }] });
         } else {
           state.targetPos = { x: bench.x, z: bench.z };
           await waitForArrival(45000);

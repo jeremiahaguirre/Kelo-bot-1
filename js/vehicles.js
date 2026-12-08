@@ -957,6 +957,24 @@ async function driveVehicle(v, target, label, opts = {}) {
       if (typeof windWillCrash === 'function' && windWillCrash(v)) return crashInWind(v, target);
       // (round the plants' one-way truck loop first, when the trip goes into, out of or about it: js/plantsite.js)
       for (const wp of (typeof plantLoopWaypoints === 'function' ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
+      // An articulated rig with a pose to reach drives a forward-only path at its turning circle (js/lowloader.js
+      // articRoute), point by point, taking the next point once it is within 8 units (no stopping at each)
+      if (type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
+        const g = opts.via || target, h = opts.rotY + Math.PI / 2;
+        const pts = articRoute(v, type.articulated, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+        for (const wp of pts) {
+          state.targetPos = { x: wp.x, z: wp.z };
+          let best = Infinity, bestAt = driveGameMs();
+          for (;;) {
+            const d = Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z), now = driveGameMs();
+            if (d < 8 || state.riding !== v.id) break;
+            if (d < best - 0.4) { best = d; bestAt = now; }
+            if (now - bestAt > 30000) break;
+            await new Promise(r => setTimeout(r, 100));
+          }
+          if (state.riding !== v.id || Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z) >= 8) break;
+        }
+      }
       const posed = opts && Number.isFinite(opts.rotY) && type.mode === 'land' && typeof manSetPoseGoal === 'function';
       if (posed && opts.via) { state.targetPos = { x: opts.via.x, z: opts.via.z }; await waitForDriveArrival(); }
       if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });

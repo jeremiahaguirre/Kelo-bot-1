@@ -14,14 +14,18 @@ const FORKLIFT_RE = /fork ?lift|lift truck/i;
 // The charger and the pallet racking stand in the Workshop's north wing (WS_WING.spots, js/workshopbuilding.js)
 const FORKLIFT_CHARGER = (() => {
   const S = WORKSHOP_SITE, c = WS_WING.spots.charger;
-  return { x: S.x + c.x, z: S.z + c.z, park: { x: S.x + c.park.x, z: S.z + c.park.z }, flip: c.park.x > c.x };
+  return { x: S.x + c.x, z: S.z + c.z, ry: c.ry || 0, park: { x: S.x + c.park.x, z: S.z + c.park.z, rotY: c.park.rotY || 0 } };
 })();
 const PALLET_RACK = (() => {
   const S = WORKSHOP_SITE, r = WS_WING.spots.rack;
   return { x: S.x + r.x, z: S.z + r.z, w: r.w };
 })();
-// The model is drawn in metres; at 1.6 units a metre (lifeSize) a real counterbalance truck is this
-// much bigger than its model: the overhead guard about 2.15 m high, so Kelo-1 sits under it.
+// The model is drawn in model metres and put in the world at 1.5 units each (1.6 units = 1 m), so it is
+// the size of a 2 t electric counterbalance truck. Reference: Toyota 8FBE20U listing (ritchiespecs.com,
+// lectura-specs.com): overall width about 1.05-1.08 m, length to the fork face about 1.96 m, outside
+// turning radius about 1.6 m; standard forks 42 in (1.07 m). Here: 1.09 m wide (1.74 units), 2.01 m to the
+// fork face (3.22 units), forks 1.03 m, overhead guard 2.17 m (Kelo-1 sits under it). (The guard height is
+// not from that listing; its 'mast lowered' height is about 1.97 m.)
 const FORKLIFT_SCALE = 1.5;
 const FORKLIFT_RACK_Y = 2.4;      // the racking's upper beam (world units, about 1.5 m)
 const FORKLIFT_PICK_H = 1.35;     // carriage height (model units) that puts the forks into that level's pallets
@@ -32,19 +36,19 @@ function forkliftModel() {
       const b = group();
       // Chassis with rounded corners, the cast counterweight at the back with its tow pin and lamps
       // (+x is forward, toward the forks)
-      mmRBox(b, 1.9, 0.55, 1.25, 'yellow', 0, 0.28, 0, { r: 0.08 });
-      mmRBox(b, 0.55, 0.85, 1.25, 'anthracite', -0.95, 0.28, 0, { r: 0.12 });
-      mmBox(b, 0.05, 0.08, 0.5, 'black', -1.22, 0.45, 0);
-      mmCyl(b, 0.04, 0.12, 'steel', -1.25, 0.5, 0);
-      [-0.45, 0.45].forEach(z => { mmBox(b, 0.03, 0.08, 0.14, mmMat('lampRed'), -1.225, 0.95, z); mmBox(b, 0.04, 0.1, 0.12, mmMat('lampAmber'), 0.96, 0.75, z * 1.15); });
-      mmBox(b, 1.7, 0.03, 1.27, 'black', 0, 0.82, 0);
+      mmRBox(b, 1.7, 0.55, 1.12, 'yellow', 0.05, 0.28, 0, { r: 0.08 });
+      mmRBox(b, 0.55, 0.85, 1.12, 'anthracite', -0.75, 0.28, 0, { r: 0.12 });
+      mmBox(b, 0.05, 0.08, 0.5, 'black', -1.02, 0.45, 0);
+      mmCyl(b, 0.04, 0.12, 'steel', -1.04, 0.5, 0);
+      [-0.42, 0.42].forEach(z => { mmBox(b, 0.03, 0.08, 0.14, mmMat('lampRed'), -1.025, 0.95, z); mmBox(b, 0.04, 0.1, 0.12, mmMat('lampAmber'), 0.96, 0.75, z * 1.1); });
+      mmBox(b, 1.55, 0.03, 1.12, 'black', 0.05, 0.82, 0);
       // Step and grab handle on each side, the floor plate and pedals
-      [-1, 1].forEach(s => { mmBox(b, 0.4, 0.04, 0.12, 'castIron', 0.2, 0.3, s * 0.66); mmBox(b, 0.3, 0.02, 0.11, 'black', 0.2, 0.34, s * 0.66); });
+      [-1, 1].forEach(s => { mmBox(b, 0.4, 0.04, 0.1, 'castIron', 0.2, 0.3, s * 0.52); mmBox(b, 0.3, 0.02, 0.09, 'black', 0.2, 0.34, s * 0.52); });
       mmBox(b, 0.5, 0.02, 0.9, 'castIron', 0.3, 0.83, 0);
       [-0.15, 0.15].forEach(z => mmBox(b, 0.1, 0.03, 0.08, 'black', 0.5, 0.86, z, { rz: 0.4 }));
       // Battery hood under the seat, with its plug on the side
       mmRBox(b, 0.9, 0.35, 0.95, 'anthracite', -0.2, 0.83, 0, { r: 0.05 });
-      mmBox(b, 0.12, 0.1, 0.18, 'red', -0.75, 0.85, 0.6);
+      mmBox(b, 0.12, 0.1, 0.12, 'red', -0.6, 0.85, 0.5);
       // Suspension seat with its backrest and hip restraints, the steering column, wheel and spinner knob
       mmRBox(b, 0.45, 0.12, 0.5, 'plasticDark', -0.3, 1.19, 0, { r: 0.05 });
       mmRBox(b, 0.12, 0.5, 0.5, 'plasticDark', -0.52, 1.25, 0, { r: 0.05 });
@@ -61,16 +65,16 @@ function forkliftModel() {
       // Hydraulic levers
       for (let i = 0; i < 3; i++) { mmCyl(b, 0.008, 0.15, 'steel', 0.5, 1.33, 0.3 + i * 0.05, { rz: -0.3 }); mmSphere(b, 0.02, 'plasticDark', 0.48, 1.4, 0.3 + i * 0.05); }
       // Overhead guard: four tube posts and a slatted roof with work lights
-      [[0.45, -0.55], [0.45, 0.55], [-0.75, -0.55], [-0.75, 0.55]].forEach(([x, z]) => mmCyl(b, 0.04, 1.45, 'black', x, 1.55, z, { rz: x > 0 ? -0.08 : 0 }));
-      mmRBox(b, 1.35, 0.06, 1.2, 'black', -0.15, 2.22, 0, { r: 0.03 });
-      for (let i = 0; i < 5; i++) mmBox(b, 1.2, 0.02, 0.05, 'blackAnod', -0.15, 2.29, -0.5 + i * 0.25);
+      [[0.45, -0.5], [0.45, 0.5], [-0.75, -0.5], [-0.75, 0.5]].forEach(([x, z]) => mmCyl(b, 0.04, 1.45, 'black', x, 1.55, z, { rz: x > 0 ? -0.08 : 0 }));
+      mmRBox(b, 1.35, 0.06, 1.08, 'black', -0.15, 2.22, 0, { r: 0.03 });
+      for (let i = 0; i < 5; i++) mmBox(b, 1.2, 0.02, 0.05, 'blackAnod', -0.15, 2.29, -0.44 + i * 0.22);
       [-0.4, 0.4].forEach(z => mmBox(b, 0.04, 0.08, 0.12, mmMat('lampAmber'), 0.53, 2.2, z));
       // Warning beacon on the guard
       const beacon = mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 12), 0xf59e0b, { emissive: 0xf59e0b, emissiveIntensity: 0.2 });
       b.add(at(beacon, -0.6, 2.38, 0));
       mmCyl(b, 0.075, 0.02, 'black', -0.6, 2.31, 0);
       // Wheels: solid tyres on steel rims (the drive tyres at the front, the steer tyres at the back)
-      [[0.55, 0.32], [-0.75, 0.26]].forEach(([x, r]) => [-0.6, 0.6].forEach(z => {
+      [[0.55, 0.32], [-0.7, 0.26]].forEach(([x, r]) => [-0.47, 0.47].forEach(z => {
         const w = mesh(new THREE.CylinderGeometry(r, r, 0.22, 20), 0x111111);
         w.material = mmMat('tire');
         w.rotation.x = Math.PI / 2;
@@ -80,7 +84,7 @@ function forkliftModel() {
         mmCyl(w, r * 0.25, 0.24, 'steel', 0, 0, 0);
         b.add(at(w, x, r, z));
       }));
-      [-1, 1].forEach(s => mmRBox(b, 0.75, 0.06, 0.24, 'anthracite', 0.55, 0.62, s * 0.6, { r: 0.03 }));
+      [-1, 1].forEach(s => mmRBox(b, 0.75, 0.06, 0.24, 'anthracite', 0.55, 0.62, s * 0.46, { r: 0.03 }));
       // The mast (tilts at its foot): two channels, the cross members, the lift cylinder and chains;
       // the carriage with its backrest grille and forks rides up it
       const mast = group();
@@ -150,7 +154,7 @@ if (typeof tripCanStep === 'function') {
 if (typeof parkingSlotsFor === 'function') {
   const baseParkingSlots = parkingSlotsFor;
   parkingSlotsFor = function (type, name) {
-    if (type && type.kind === 'forklift') return [[FORKLIFT_CHARGER.park.x, FORKLIFT_CHARGER.park.z]];
+    if (type && type.kind === 'forklift') return [[FORKLIFT_CHARGER.park.x, FORKLIFT_CHARGER.park.z, FORKLIFT_CHARGER.park.rotY]];
     return baseParkingSlots(type, name);
   };
 }
@@ -177,9 +181,8 @@ function buildForkliftCharger3D() {
       const C = FORKLIFT_CHARGER, y = (typeof WORKSHOP_PAD_Y !== 'undefined' ? WORKSHOP_PAD_Y : 0) + 0.12;
       g.position.set(C.x, y, C.z);
       g.userData.isWorkshop = true;
-      // (it stands against a west wall, facing east, when its parking box is east of it)
-      if (C.flip) g.rotation.y = Math.PI;
-      const sgn = C.flip ? -1 : 1;
+      // (the cabinet's face is its -x side; C.ry turns it to face out from its wall)
+      g.rotation.y = C.ry || 0;
       // Wall-mounted charger cabinet: rounded case, cooling louvres, the charge bar, status lamps, the
       // mains conduit up the wall and the charging lead coiled on its hook
       mmRBox(g, 0.25, 0.8, 0.55, 'lightGrey', 0, 1.0, 0, { r: 0.03 });
@@ -192,22 +195,28 @@ function buildForkliftCharger3D() {
       mmCyl(g, 0.012, 0.4, 'steel', -0.2, 0.85, -0.1, { axis: 'x' });
       const cable = mmCable(g, [[-0.13, 1.0, -0.1], [-0.3, 0.7, -0.05], [-0.25, 0.85, -0.12], [-0.4, 0.4, -0.1], [-0.42, 0.32, -0.1]], 0.02, 'rubber');
       const plug = mmRBox(g, 0.12, 0.1, 0.16, 'red', -0.42, 0.25, -0.1, { r: 0.02 });
-      // Parking box on the floor
-      const P = { x: sgn * (C.park.x - C.x), z: sgn * (C.park.z - C.z) };
-      [[0, -1.25, 4.0, 0.08], [0, 1.25, 4.0, 0.08], [-2.0, 0, 0.08, 2.5], [2.0, 0, 0.08, 2.5]].forEach(([dx, dz, w, d]) => mmBox(g, w, 0.01, d, 'stripe', P.x + dx, 0.006, P.z + dz));
-      mmLabel(g, 'FORKLIFT CHARGING', 1.6, 0.3, P.x, 0.02, P.z + 0.6, { bg: '#b9bab5', fg: '#1d4ed8' }).rotation.x = -Math.PI / 2;
+      // Parking box on the floor round the parked truck (its own group, square to the truck)
+      const pk = new THREE.Group();
+      pk.position.set(C.park.x, y, C.park.z);
+      pk.rotation.y = C.park.rotY || 0;
+      pk.userData.isWorkshop = true;
+      [[0, -1.25, 4.0, 0.08], [0, 1.25, 4.0, 0.08], [-2.0, 0, 0.08, 2.5], [2.0, 0, 0.08, 2.5]].forEach(([dx, dz, w, d]) => mmBox(pk, w, 0.01, d, 'stripe', dx, 0.006, dz));
+      mmLabel(pk, 'FORKLIFT CHARGING', 1.6, 0.3, 0, 0.02, 0.6, { bg: '#b9bab5', fg: '#1d4ed8' }).rotation.x = -Math.PI / 2;
+      scene.add(pk);
       g.userData = { bar, cable, plug };
-      // Pallet racking along the hangar's back wall, two levels of pallets
+      // Pallet racking along the wing's back wall, two levels of pallets (its own group, at its spot)
       const r = PALLET_RACK;
-      const rack = mmGroup(g, sgn * (r.x - C.x), 0, sgn * (r.z - C.z));
-      rack.rotation.y = C.flip ? Math.PI : 0;
+      const rack = new THREE.Group();
+      rack.position.set(r.x, y, r.z);
+      rack.userData.isWorkshop = true;
+      scene.add(rack);
       [0.15, FORKLIFT_RACK_Y].forEach(yy => mmBox(rack, r.w, 0.12, 1.1, 'orange', 0, yy, 0));
       const bays = Math.max(1, Math.floor(r.w / 2.0));
       for (let i = 0; i <= bays; i++) mmBox(rack, 0.1, 3.9, 1.1, 'blue', -r.w / 2 + i * r.w / bays, 0, 0);
       PALLET_GOODS.forEach((what, i) => { if (i < bays) { const p = palletModel(what); p.scale.setScalar(FORKLIFT_SCALE); p.position.set(-r.w / 2 + r.w / bays * (i + 0.5), FORKLIFT_RACK_Y + 0.06, 0); rack.add(p); } });
       mmLabel(rack, 'PALLET RACKING', 1.4, 0.25, 0, 3.6, 0.56, { bg: '#ea580c', fg: '#fff' });
       g.userData.rack = rack;
-      if (typeof machineMergeStatic === 'function') machineMergeStatic(g);
+      if (typeof machineMergeStatic === 'function') { machineMergeStatic(g); machineMergeStatic(rack); machineMergeStatic(pk); }
       scene.add(g);
       worldObstacles.push({ x: r.x - r.w / 4, z: r.z, r: 0.9, workshop: true }, { x: r.x + r.w / 4, z: r.z, r: 0.9, workshop: true }, { x: C.x, z: C.z, r: 0.4, workshop: true });
       if (typeof perfEvery === 'function') perfEvery(5000, forkliftChargeTick); else setInterval(forkliftChargeTick, 5000);
@@ -377,6 +386,17 @@ function forkliftTidyOnLoad() {
       }
       if (extra.length || moved) {
         if (extra.length) console.warn('forklift: removed', extra.length, 'duplicate forklift record(s)');
+        // What was tidied goes in his diary. A second forklift that really came (two of them among his
+        // things) stays his, as a belonging in his things, not a second truck at the one charger; a record
+        // with no delivery behind it is only taken off the floor.
+        const owned = typeof ownedItemNames === 'function' ? ownedItemNames().filter(n => FORKLIFT_RE.test(n)).length : 0;
+        const bits = [];
+        if (extra.length) bits.push(owned >= 2 ? `a second forklift had been parked as well (it was delivered twice); there is one charger, so the spare stays with my things and only one stands at the charger`
+          : `a second forklift was showing that never came in the mail; I took it off the floor, nothing of mine is gone`);
+        if (moved) bits.push('my forklift was standing away from its charger, so I parked it back in its charging box in the north wing');
+        if (state.diaryEntries) state.diaryEntries.unshift({ time: 'In the Workshop', location: 'his Workshop', mood: '🏗️ Tidied the forklift',
+          vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+          text: `Dear Diary, ${bits.join('; and ')}.` });
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       }
       return { removed: extra.length, moved };
@@ -424,5 +444,389 @@ async function forkliftDeliverUpstairs(floor = 3, what = 'glass batch') {
       } finally {
         forkliftBusy = false;
         state.isPracticing = false;
+      }
+    }
+
+// --- Carrying heavy build parts in the hangar ---------------------------------------------------------
+// The parts for a heavy sub-assembly of a plane built in the hangar arrive on a pallet in parking bay 1;
+// he drives the forklift from its charger through door 5, picks the pallet up, carries it to the build
+// bay, sets it down beside the build and drives back to the charger. Every pose of every leg is worked out
+// first and checked: the truck's footprint (body, and the forks or the load on them) against every wall,
+// door edge, machine, rack and parked thing on the floor. If any pose hits, he does not drive it.
+// Sizes in world units on the Workshop's grid (x forward from the model's origin, which is between the
+// drive and steer axles; see FORKLIFT_SCALE for the real truck):
+const FL_SIZE = {
+  back: -1.025 * FORKLIFT_SCALE,          // the counterweight's back face
+  bodyFront: 1.12 * FORKLIFT_SCALE,       // the fork face
+  forkTip: 2.2 * FORKLIFT_SCALE,          // the fork tips
+  halfW: 0.58 * FORKLIFT_SCALE,           // the tyres' outer faces
+  forkHalfW: 0.31 * FORKLIFT_SCALE,       // the forks' outer edges
+  load: 1.65 * FORKLIFT_SCALE,            // the middle of a pallet on the forks
+  loadHalf: { x: 0.6 * FORKLIFT_SCALE, z: 0.5 * FORKLIFT_SCALE },   // a 1.2 x 1.0 m pallet
+  axle: 0.55 * FORKLIFT_SCALE             // the drive axle
+};
+// Turning: a counterbalance truck steers with its back wheels and turns about a point on the line of the
+// drive axle. With the 1.6 m outside turning radius above, measured at the counterweight's outer corner,
+// that point is (1.6 * 1.6 = 2.56 units)^2 = (r + halfW)^2 + (axle - back)^2 -> r = 0.12 units (7 cm) from
+// the axle's middle; it is taken as on it: he turns about the middle of the drive axle, in 5 degree steps.
+const FL_TURN_STEP = 5 * Math.PI / 180;
+const FL_SPEED = 1.6;                     // units a second (1 m/s), turning 45 degrees a second
+const FL_TURN_SPEED = Math.PI / 4;
+const FORKLIFT_PART_LB = 40;              // a sub-assembly at least this heavy comes on a pallet
+
+function flFwd(ry) { return { x: Math.cos(ry), z: -Math.sin(ry) }; }
+function flSide(ry) { return { x: Math.sin(ry), z: Math.cos(ry) }; }
+function flAxle(p) { const f = flFwd(p.ry); return { x: p.x + f.x * FL_SIZE.axle, z: p.z + f.z * FL_SIZE.axle }; }
+function flFromAxle(a, ry) { const f = flFwd(ry); return { x: a.x - f.x * FL_SIZE.axle, z: a.z - f.z * FL_SIZE.axle, ry }; }
+
+// Is a point on the Workshop's grid on a floor he can drive on (inside the shop, the wing or the hangar,
+// or in door 4 or door 5)?
+let flFloorRects = null;
+function flOnFloor(p) {
+      if (!flFloorRects) {
+        // the same areas as workshopAreaAt (inside the walls), and the two doorways
+        const S = WORKSHOP_SITE, b = wsWingBounds(), h = wsHangarLocal(), hd = WS_WING.doors.hangar, sd = WS_WING.doors.shop;
+        flFloorRects = [[-WS_IN.x, WS_IN.x, -WS_IN.z, WS_IN.z], [b.x0 + 0.15, b.x1 - 0.15, b.z0 + 0.15, b.z1 - 0.15], [h.x0 + 0.3, h.x1 - 0.3, h.z0 + 0.3, h.z1 - 0.3],
+          [h.x1 - 0.5, b.x0 + 0.5, hd.z - hd.w / 2 + 0.1, hd.z + hd.w / 2 - 0.1], [sd.x - sd.w / 2 + 0.1, sd.x + sd.w / 2 - 0.1, -S.d / 2 - 0.6, -S.d / 2 + 0.6]];
+      }
+      return flFloorRects.some(r => p.x > r[0] && p.x < r[1] && p.z > r[2] && p.z < r[3]);
+    }
+
+// Obstacles bucketed on a 2-unit grid, so a pose only looks at the ones within its reach
+function flPrep(circles) {
+      if (circles.__near) return circles;
+      const B = 2, buckets = new Map(), reach = 3.6;
+      circles.forEach(c => {
+        const r = c.r + reach;
+        for (let i = Math.floor((c.x - r) / B); i <= Math.floor((c.x + r) / B); i++) for (let j = Math.floor((c.z - r) / B); j <= Math.floor((c.z + r) / B); j++) {
+          const k = i * 100003 + j;
+          if (!buckets.has(k)) buckets.set(k, []);
+          buckets.get(k).push(c);
+        }
+      });
+      const out = circles.slice();
+      out.__near = q => buckets.get(Math.floor(q.x / B) * 100003 + Math.floor(q.z / B)) || [];
+      return out;
+    }
+
+// What a pose of the truck hits: null when clear, else a few words saying what
+function forkliftPoseHit(q, circles, loaded) {
+      const f = flFwd(q.ry), sd = flSide(q.ry);
+      const rects = [[FL_SIZE.back, FL_SIZE.bodyFront, FL_SIZE.halfW], [FL_SIZE.bodyFront, FL_SIZE.forkTip, FL_SIZE.forkHalfW]];
+      if (loaded) rects.push([FL_SIZE.load - FL_SIZE.loadHalf.x, FL_SIZE.load + FL_SIZE.loadHalf.x, FL_SIZE.loadHalf.z]);
+      for (const c of (circles.__near ? circles.__near(q) : circles)) {
+        const dx = c.x - q.x, dz = c.z - q.z, u = dx * f.x + dz * f.z, v = dx * sd.x + dz * sd.z;
+        for (const [u0, u1, hw] of rects) {
+          const cu = Math.max(u0, Math.min(u1, u)), cv = Math.max(-hw, Math.min(hw, v));
+          if (Math.hypot(u - cu, v - cv) < c.r - 1e-6) return `${c.contents ? 'something parked' : 'a wall or a machine'} at (${c.x.toFixed(1)}, ${c.z.toFixed(1)})`;
+        }
+      }
+      for (const [u0, u1, hw] of rects) {
+        for (let u = u0; u <= u1 + 1e-6; u += Math.max(0.05, Math.min(0.35, u1 - u0))) for (let v = -hw; v <= hw + 1e-6; v += Math.max(0.05, Math.min(0.35, hw))) {
+          const p = { x: q.x + f.x * u + sd.x * v, z: q.z + f.z * u + sd.z * v };
+          if (!flOnFloor(p)) return `the wall at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`;
+        }
+      }
+      return null;
+    }
+
+// The poses of one leg, forwards from `from` to `to` (both { x, z, ry } of the origin): the drive axle's
+// middle follows a route round the obstacles (kept a truck's half width and a little more off them), turns
+// on the spot about it at each bend, forwards or backing, and comes in forks first, straight, on the last
+// 2.2 units. { poses } or { fail }.
+// The manoeuvre planner. The truck's drive-axle middle moves on a 0.25-unit grid, heading along one of
+// the four axes (the Workshop's aisles and doors are square to them): one step forwards or back along its
+// heading, or a quarter turn on the spot (in 5 degree steps; see FL_TURN_STEP). A step or a turn is only
+// taken when every pose of it is clear (forkliftPoseHit), so it reverses out of tight spots and turns only
+// where the whole swing of the counterweight and the forks is free. Shortest by time (A*). { poses } or { fail }.
+const FL_GRID = 0.25;
+const FL_DIRS = [[1, 0], [0, -1], [-1, 0], [0, 1]];   // heading h: ry = h * 90 degrees
+function flHeading(ry) { return ((Math.round(ry / (Math.PI / 2)) % 4) + 4) % 4; }
+async function forkliftLeg(site, from, to, circles, loaded) {
+      circles = flPrep(circles);
+      const a0 = flAxle(from), a1 = flAxle(to), h0 = flHeading(from.ry), h1 = flHeading(to.ry);
+      if (Math.abs(Math.atan2(Math.sin(from.ry - h0 * Math.PI / 2), Math.cos(from.ry - h0 * Math.PI / 2))) > 0.01 || Math.abs(Math.atan2(Math.sin(to.ry - h1 * Math.PI / 2), Math.cos(to.ry - h1 * Math.PI / 2))) > 0.01) return { fail: 'not square to the aisles' };
+      const G = FL_GRID, i0 = Math.round(a0.x / G), j0 = Math.round(a0.z / G), i1 = Math.round(a1.x / G), j1 = Math.round(a1.z / G);
+      if (Math.hypot(i0 * G - a0.x, j0 * G - a0.z) > 0.02 || Math.hypot(i1 * G - a1.x, j1 * G - a1.z) > 0.02) return { fail: 'not on the grid' };
+      const pose = (i, j, ry) => flFromAxle({ x: i * G, z: j * G }, ry);
+      const clearMemo = new Map();
+      const clear = (i, j, h) => {
+        const k = `${i},${j},${h}`;
+        if (!clearMemo.has(k)) clearMemo.set(k, !forkliftPoseHit(pose(i, j, h * Math.PI / 2), circles, loaded));
+        return clearMemo.get(k);
+      };
+      const turnMemo = new Map();
+      const turnClear = (i, j, h, d) => {
+        const k = `${i},${j},${h},${d}`;
+        if (!turnMemo.has(k)) {
+          let ok = true;
+          for (let a = FL_TURN_STEP; a < Math.PI / 2 - 1e-6 && ok; a += FL_TURN_STEP) ok = !forkliftPoseHit(pose(i, j, h * Math.PI / 2 + d * a), circles, loaded);
+          turnMemo.set(k, ok && clear(i, j, (h + d + 4) % 4));
+        }
+        return turnMemo.get(k);
+      };
+      if (!clear(i0, j0, h0)) return { fail: `where it stands: ${forkliftPoseHit(from, circles, loaded)}` };
+      if (!clear(i1, j1, h1)) return { fail: `at the end: ${forkliftPoseHit(to, circles, loaded)}` };
+      const step = G / FL_SPEED, back = step * 1.3, turnT = (Math.PI / 2) / FL_TURN_SPEED;
+      const key = (i, j, h) => `${i},${j},${h}`, goal = key(i1, j1, h1);
+      // (a binary heap on the estimated total time)
+      const heap = [];
+      const hpush = e => { heap.push(e); let c = heap.length - 1; while (c) { const pa = (c - 1) >> 1; if (heap[pa][0] <= heap[c][0]) break; [heap[pa], heap[c]] = [heap[c], heap[pa]]; c = pa; } };
+      const hpop = () => {
+        const top = heap[0], last = heap.pop();
+        if (heap.length) {
+          heap[0] = last;
+          let c = 0;
+          for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; }
+        }
+        return top;
+      };
+      hpush([Math.hypot(i1 - i0, j1 - j0) * step, 0, i0, j0, h0]);
+      const best = new Map([[key(i0, j0, h0), 0]]), prev = new Map();
+      let found = false, n = 0;
+      while (heap.length && n++ < 400000) {
+        // (a long search gives the page its frames back now and then)
+        if (n % 2000 === 0) await new Promise(r => setTimeout(r, 0));
+        const [, g, i, j, h] = hpop();
+        const k = key(i, j, h);
+        if (g > best.get(k)) continue;
+        if (k === goal) { found = true; break; }
+        const [dx, dz] = FL_DIRS[h];
+        const nexts = [[i + dx, j + dz, h, step, 'f'], [i - dx, j - dz, h, back, 'b']];
+        [1, -1].forEach(d => { if (turnClear(i, j, h, d)) nexts.push([i, j, (h + d + 4) % 4, turnT, d > 0 ? 'l' : 'r']); });
+        for (const [ni, nj, nh, c, how] of nexts) {
+          if (how === 'f' || how === 'b') { if (!clear(ni, nj, nh)) continue; }
+          const nk = key(ni, nj, nh), ng = g + c;
+          if (best.has(nk) && best.get(nk) <= ng) continue;
+          best.set(nk, ng); prev.set(nk, [k, how]);
+          hpush([ng + Math.hypot(i1 - ni, j1 - nj) * step, ng, ni, nj, nh]);
+        }
+      }
+      if (!found) return { fail: 'no way through wide enough for the forklift to drive and turn' };
+      const chain = [];
+      for (let k = goal; k !== key(i0, j0, h0); k = prev.get(k)[0]) chain.unshift([k, prev.get(k)[1]]);
+      const poses = [from];
+      let [ci, cj, ch] = [i0, j0, h0];
+      for (const [k, how] of chain) {
+        const [ni, nj, nh] = k.split(',').map(Number);
+        if (how === 'l' || how === 'r') {
+          const d = how === 'l' ? 1 : -1;
+          for (let a = FL_TURN_STEP; a < Math.PI / 2 + 1e-6; a += FL_TURN_STEP) poses.push(pose(ci, cj, ch * Math.PI / 2 + d * Math.min(a, Math.PI / 2)));
+          // (the heading carries on from where it was, so a turn never spins the long way round)
+          poses[poses.length - 1].ry = ch * Math.PI / 2 + d * Math.PI / 2;
+        } else poses.push({ ...pose(ni, nj, 0), ...flFromAxle({ x: ni * G, z: nj * G }, poses[poses.length - 1].ry) });
+        [ci, cj, ch] = [ni, nj, nh];
+      }
+      poses[poses.length - 1] = { ...to, ry: poses[poses.length - 1].ry };
+      return { poses };
+    }
+
+// Put an axle position on the planner's grid
+function flSnap(p, ry) {
+      const a = flAxle({ ...p, ry });
+      return flFromAxle({ x: Math.round(a.x / FL_GRID) * FL_GRID, z: Math.round(a.z / FL_GRID) * FL_GRID }, ry);
+    }
+
+// Straight back by `dist` from pose p
+function forkliftBackOut(p, dist, circles, loaded) {
+      circles = flPrep(circles);
+      const f = flFwd(p.ry), poses = [], n = Math.ceil(dist / 0.25);
+      for (let i = 0; i <= n; i++) poses.push({ x: p.x - f.x * dist * i / n, z: p.z - f.z * dist * i / n, ry: p.ry });
+      for (const q of poses) { const hit = forkliftPoseHit(q, circles, loaded); if (hit) return { fail: hit, poses }; }
+      return { poses };
+    }
+
+// Where the parts pallet is picked up: in parking bay 1 (where deliveries for the hangar are set down);
+// and where it goes: beside the build (outside its
+// footprint box), facing it. Each is the pallet's middle and the heading the forks point.
+function forkliftPartsSpots(p) {
+      const S = WORKSHOP_SITE, park = workshopHangarBays('parking')[0];
+      // (forks pointing south first: the bay is against the hangar's front wall, so coming in from the north
+      // is the way with room to line up)
+      const sources = [-Math.PI / 2, Math.PI, 0].map(ry => ({ x: park.x - S.x, z: park.z - S.z, ry, where: 'parking bay 1' }));
+      let box = null;
+      const m = typeof assemblyMeshes !== 'undefined' && assemblyMeshes[p.id];
+      if (m && typeof THREE !== 'undefined' && THREE.Box3) { try { box = new THREE.Box3().setFromObject(m); } catch (e) { box = null; } }
+      const site = p.site || {};
+      const b = box && box.min && Number.isFinite(box.min.x) && Number.isFinite(box.max.x) ? { x0: box.min.x - S.x, x1: box.max.x - S.x, z0: box.min.z - S.z, z1: box.max.z - S.z }
+        : { x0: site.x - S.x - 1, x1: site.x - S.x + 1, z0: site.z - S.z - 1, z1: site.z - S.z + 1 };
+      const gap = FL_SIZE.loadHalf.x + 0.6, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, drops = [];
+      // the side toward door 5 first (east), then the door side (south), then the west side
+      [0, -2, 2].forEach(o => drops.push({ x: b.x1 + gap, z: cz + o, ry: Math.PI }));
+      [0, -2, 2].forEach(o => drops.push({ x: cx + o, z: b.z1 + gap, ry: Math.PI / 2 }));
+      [0, 2].forEach(o => drops.push({ x: b.x0 - gap, z: cz + o, ry: 0 }));
+      return { sources, drops };
+    }
+
+// The truck pose (on the planner's grid) that puts the middle of the forks' load at spot, heading ry
+function flPoseForLoad(spot, ry) {
+      const f = flFwd(ry);
+      return flSnap({ x: spot.x - f.x * FL_SIZE.load, z: spot.z - f.z * FL_SIZE.load }, ry);
+    }
+function flLoadAt(pose) { const f = flFwd(pose.ry); return { x: pose.x + f.x * FL_SIZE.load, z: pose.z + f.z * FL_SIZE.load }; }
+
+// The whole run planned: legs [{ kind: 'drive' | 'back' | 'lift' | 'lower', poses, loaded }]; or { fail }
+async function forkliftPartsPlan(site, v, p) {
+      const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE;
+      const here = { x: mesh.position.x - S.x, z: mesh.position.z - S.z, ry: mesh.rotation.y };
+      // (it sets off square to the aisles, on the grid: at its charger it already is)
+      const start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
+      wsContentsCache.t = -1e9;
+      const base = wsObstacles(1);
+      const { sources, drops } = forkliftPartsSpots(p);
+      let why = 'no source';
+      const tried = [];
+      for (const src of sources) {
+        const pick = flPoseForLoad(src, src.ry), stage = flLoadAt(pick);
+        const palletCircle = { x: stage.x, z: stage.z, r: FL_SIZE.loadHalf.x };
+        if (src.where === 'parking bay 1' && base.some(c => Math.hypot(c.x - stage.x, c.z - stage.z) < c.r + palletCircle.r)) { why = 'parking bay 1 is not clear'; continue; }
+        const toPick = await forkliftLeg(site, start, pick, base, false);
+        if (toPick.fail) { why = `to ${src.where}: ${toPick.fail}`; tried.push(why); continue; }
+        const out1 = forkliftBackOut(pick, 2.0, base, true);
+        if (out1.fail) { why = `backing out of ${src.where}: ${out1.fail}`; tried.push(why); continue; }
+        const afterPick = out1.poses[out1.poses.length - 1];
+        for (const d of drops) {
+          const drop = flPoseForLoad(d, d.ry), at = flLoadAt(drop);
+          const dropCircle = { x: at.x, z: at.z, r: FL_SIZE.loadHalf.x, contents: true };
+          if (base.some(c => Math.hypot(c.x - at.x, c.z - at.z) < c.r + dropCircle.r) || !flOnFloor(at)) { tried.push(`drop (${at.x.toFixed(1)}, ${at.z.toFixed(1)}) not clear`); continue; }
+          const toDrop = await forkliftLeg(site, afterPick, drop, base, true);
+          if (toDrop.fail) { why = `to the build: ${toDrop.fail}`; tried.push(why); continue; }
+          const withDrop = [...base, dropCircle];
+          // (backing off, the forks slide out from under the pallet: checked against everything else)
+          const out2 = forkliftBackOut(drop, 2.0, base, false);
+          if (out2.fail) { tried.push(`backing off the drop: ${out2.fail}`); continue; }
+          const home = await forkliftLeg(site, out2.poses[out2.poses.length - 1], start, withDrop, false);
+          if (home.fail) { why = `back to the charger: ${home.fail}`; tried.push(why); continue; }
+          return { start, here, stage, from: src.where, drop: at, legs: [
+            { kind: 'drive', poses: [here, ...toPick.poses], loaded: false, say: `To the parts pallet in ${src.where}` },
+            { kind: 'lift', high: src.where === 'the pallet racking' },
+            { kind: 'back', poses: out1.poses, loaded: true, say: 'Backing out with the pallet' },
+            { kind: 'drive', poses: toDrop.poses, loaded: true, say: 'Carrying the parts to the build bay' },
+            { kind: 'lower' },
+            { kind: 'back', poses: out2.poses, loaded: false, say: 'Backing away from the pallet' },
+            { kind: 'drive', poses: home.poses, loaded: false, say: 'Back to the charger' }
+          ] };
+        }
+      }
+      return { fail: why, tried };
+    }
+
+// Drive a list of poses (the vehicle mesh on the Workshop's grid), Kelo-1 in the seat
+async function forkliftDrivePoses(v, poses) {
+      const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE;
+      if (!mesh || poses.length < 2) return;
+      // time per step: by distance, or by angle when it turns on the spot
+      const t = [0];
+      for (let i = 1; i < poses.length; i++) {
+        const a = poses[i - 1], b = poses[i];
+        t.push(t[i - 1] + Math.max(Math.hypot(b.x - a.x, b.z - a.z) / FL_SPEED, Math.abs(Math.atan2(Math.sin(b.ry - a.ry), Math.cos(b.ry - a.ry))) / FL_TURN_SPEED) * 1000);
+      }
+      const total = t[t.length - 1];
+      indoorTrip.pose = () => wsDrivePose();
+      let i = 0;
+      await wsAnimate(total, k => {
+        const now = k * total;
+        while (i < t.length - 2 && t[i + 1] < now) i++;
+        const a = poses[i], b = poses[i + 1], u = Math.max(0, Math.min(1, (now - t[i]) / Math.max(1, t[i + 1] - t[i])));
+        const d = Math.atan2(Math.sin(b.ry - a.ry), Math.cos(b.ry - a.ry));
+        mesh.position.x = S.x + a.x + (b.x - a.x) * u;
+        mesh.position.z = S.z + a.z + (b.z - a.z) * u;
+        mesh.position.y = wsGroup.position.y + WS_F1;
+        mesh.rotation.y = a.ry + d * u;
+        workshopTrip.vehicleAt = { x: mesh.position.x - S.x, z: mesh.position.z - S.z };
+        workshopTrip.forkliftPose = { x: workshopTrip.vehicleAt.x, z: workshopTrip.vehicleAt.z, ry: mesh.rotation.y };
+        wsHoldVehicle(mesh);
+        wsSeatKelo(mesh);
+      });
+    }
+
+// The parts pallet for a sub-assembly, waiting in parking bay 1
+let forkliftPartsPallet = null;
+
+// Carry the parts for a heavy sub-assembly of a hangar build with the forklift. true when they were
+// carried; false (he says why) when the forklift isn't there, isn't ready, or the way isn't clear.
+async function forkliftCarryBuildParts(p, sub) {
+      const v = theForklift();
+      if (!v || forkliftBusy || typeof goIntoWorkshop !== 'function' || typeof vehicleMeshes === 'undefined' || !vehicleMeshes[v.id]) return false;
+      if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v)) return false;
+      if (forkliftCharge(v) < 15) { state.speechBubble = 'The forklift battery is low, so I carry these by hand this time.'; return false; }
+      const what = `${String(sub.name || 'build').toLowerCase()} parts`;
+      forkliftBusy = true;
+      try {
+        const S = WORKSHOP_SITE, mesh = vehicleMeshes[v.id];
+        const board = boardingSpot(v);
+        const res = await goIntoWorkshop({ title: `Fetching the ${what} with the forklift`, endInside: true, stops: [{ stand: { x: board.x - S.x, z: board.z - S.z }, floor: 1, act: async ctx => {
+          workshopTrip.vehicle = v;
+          try {
+            ctx.say('Forklift: working out the way', `Working out a clear way for the forklift with the ${what}.`);
+            const plan = await forkliftPartsPlan(ctx.site, v, p);
+            workshopTrip.forkliftPlan = plan;
+            if (plan.fail) {
+              ctx.say('The forklift does not fit that way', `I can't get the forklift through with the ${what}: ${plan.fail}. I'll carry them by hand.`);
+              return false;
+            }
+            // the parts, on a pallet in parking bay 1 (on the floor) or on the racking's beam
+            if (forkliftPartsPallet && forkliftPartsPallet.parent) forkliftPartsPallet.parent.remove(forkliftPartsPallet);
+            const high = plan.from === 'the pallet racking';
+            const pallet = palletModel(what);
+            pallet.scale.setScalar(FORKLIFT_SCALE);
+            pallet.position.set(S.x + plan.stage.x, wsGroup.position.y + WS_F1 + (high ? FORKLIFT_RACK_Y + 0.06 - WS_F1 : 0), S.z + plan.stage.z);
+            pallet.rotation.y = plan.legs[0].poses[plan.legs[0].poses.length - 1].ry;
+            scene.add(pallet);
+            forkliftPartsPallet = pallet;
+            workshopTrip.forkliftPallet = pallet;
+            v.plugged = false;
+            forkliftChargerShow(v);
+            ctx.say(`Forklift: fetching the ${what}`, `The ${what} are on a pallet in ${plan.from}. Beacon on, forks low.`);
+            const H = high ? FORKLIFT_PICK_H : 0.25;
+            for (const leg of plan.legs) {
+              if (leg.kind === 'drive' || leg.kind === 'back') {
+                ctx.say(`Forklift: ${leg.say.toLowerCase()}`);
+                await forkliftDrivePoses(v, leg.poses);
+              } else if (leg.kind === 'lift') {
+                ctx.say(`Forklift: picking up the ${what}`);
+                const m = vehicleMeshes[v.id];
+                if (pallet.parent) pallet.parent.remove(pallet);
+                pallet.scale.setScalar(1);
+                pallet.position.set(0, 0, 0);
+                if (m && m.userData.load) m.userData.load.add(pallet);
+                await forkliftAnim(high ? 2500 : 1400, k => forkliftMast(v, k * H, k * 0.08));
+                if (high) await forkliftAnim(2000, k => forkliftMast(v, H - k * (H - 0.25), 0.08));
+              } else if (leg.kind === 'lower') {
+                ctx.say(`Forklift: setting the ${what} down by the build`);
+                await forkliftAnim(1400, k => forkliftMast(v, 0.25 * (1 - k), 0.08 * (1 - k)));
+                const wp = pallet.getWorldPosition(new THREE.Vector3());
+                if (pallet.parent) pallet.parent.remove(pallet);
+                pallet.position.set(wp.x, wsGroup.position.y + WS_F1, wp.z);
+                pallet.rotation.y = mesh.rotation.y;
+                pallet.scale.setScalar(FORKLIFT_SCALE);
+                scene.add(pallet);
+                (state.workshop.pallets = state.workshop.pallets || []).unshift({ what, x: wp.x, z: wp.z, at: Date.now() });
+                if (state.workshop.pallets.length > 6) state.workshop.pallets.length = 6;
+              }
+            }
+            v.x = mesh.position.x; v.z = mesh.position.z; v.rotY = mesh.rotation.y;
+            v.charge = Math.max(0, forkliftCharge(v) - 6);
+            v.plugged = true;
+            forkliftChargerShow(v);
+            if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 3);
+            state.diaryEntries.unshift({ time: 'In the hangar', location: 'his Workshop', mood: `🏗️ Forklifted the ${what}`.slice(0, 80),
+              vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+              text: `Dear Diary, the ${what} for my ${String(p.bom.name).toLowerCase()} were on a pallet in ${plan.from}. I drove the forklift from its charger through door 5, picked the pallet up, set it down beside the build and plugged the forklift back in. Battery at ${Math.round(v.charge)}%.` });
+            ctx.say(`Forklift: the ${what} are by the build`, `The ${what} are beside the ${String(p.bom.name).toLowerCase()}. Forklift back on charge at ${Math.round(v.charge)}%.`);
+            return true;
+          } finally {
+            workshopTrip.vehicle = null;
+            workshopTrip.vehPose = null;
+            indoorTrip.pose = null;
+            const b2 = boardingSpot(v);
+            indoorTrip.pos = { x: b2.x, y: wsGroup.position.y + WS_F1, z: b2.z };
+            if (typeof renderVehicles3D === 'function') renderVehicles3D();
+          }
+        } }] });
+        savePersistentBrainState();
+        return Array.isArray(res) && res[0] === true;
+      } finally {
+        forkliftBusy = false;
       }
     }

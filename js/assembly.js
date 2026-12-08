@@ -893,6 +893,12 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         const site = siteFor(p);
         if (!p.cleared && p.bom.site === 'airfield' && !(await clearAirfield(p))) return 'clearing-site';
         const model = placeAssemblyMesh(p);
+        // The parts for a heavy piece of a plane in the hangar come on a pallet: the forklift brings them
+        // from parking bay 1 to the build (js/forklift.js). Without it (or with no clear way) he carries them.
+        if (site.inWorkshop && p.bom.vehicle === 'plane' && !sub.forked && !sub.stepsDone && (sub.weight || 0) >= (typeof FORKLIFT_PART_LB === 'number' ? FORKLIFT_PART_LB : Infinity) && typeof forkliftCarryBuildParts === 'function') {
+          if (await forkliftCarryBuildParts(p, sub)) { sub.forked = true; savePersistentBrainState(); }
+          if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
+        }
         const spot = stepWorkSpot(p, sub, sub.steps[Math.min(sub.stepsDone, sub.steps.length - 1)]).pos;
         state.currentLocKey = 'custom';
         state.customPlaceName = site.name;

@@ -40,17 +40,24 @@ describe('hangar: one forklift, parked at its charger, never in a wall', () => {
         { id: 'fk1', name: 'An electric forklift', x: 44.4, z: -19.1, rotY: 0, charge: 63 },
         { id: 'fk2', name: 'An electric forklift', x: FORKLIFT_CHARGER.park.x, z: FORKLIFT_CHARGER.park.z, rotY: 0, charge: 90 }
       ];
+      state.diaryEntries = [];
       const t = forkliftTidyOnLoad();
+      const diary = state.diaryEntries.map(e => e.text);
       const fks = state.vehicles.filter(v => /forklift/i.test(v.name));
       state.belongings.push({ name: 'An electric forklift', category: 'vehicle' }, { name: 'An electric forklift', category: 'vehicle' });
       const again = registerVehicle('An electric forklift');
-      return JSON.stringify({ t, n: fks.length, id: fks[0].id, charge: fks[0].charge, at: [fks[0].x, fks[0].z], park: [FORKLIFT_CHARGER.park.x, FORKLIFT_CHARGER.park.z], again });
+      return JSON.stringify({ t, n: fks.length, id: fks[0].id, charge: fks[0].charge, at: [fks[0].x, fks[0].z], park: [FORKLIFT_CHARGER.park.x, FORKLIFT_CHARGER.park.z], again, diary, rotY: fks[0].rotY, parkRy: FORKLIFT_CHARGER.park.rotY });
     })()`));
     assert.equal(r.n, 1);
     assert.equal(r.id, 'fk1');
     assert.equal(r.charge, 63);
     assert.deepEqual(r.at, r.park);
     assert.equal(r.again, null);
+    assert.equal(r.rotY, r.parkRy, 'parked square in its box');
+    // what was tidied is in his diary, and a record with no delivery behind it is not called his
+    assert.equal(r.diary.length, 1);
+    assert.match(r.diary[0], /never came in the mail/);
+    assert.match(r.diary[0], /charging box/);
   });
 
   it('the parking overflow keeps out of the Workshop buildings, even on load before their walls exist', () => {

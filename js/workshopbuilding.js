@@ -31,7 +31,9 @@ const WS_WING = {
   doors: { shop: { x: 5.85, w: 4.15, h: 4.9 }, hangar: { z: -10.9, w: 4.4, h: 4.9 } },
   spots: {
     rack: { x: -5.3, z: -14.7, w: 4.6 },                       // pallet racking
-    charger: { x: -7.55, z: -8.45, park: { x: -5.5, z: -8.45 } },
+    // The charger is on the shop's back wall; the truck parks in the aisle's widest stretch, forks toward
+    // door 5, where it has room to turn on the spot (a 1.6 m truck in a 2.6 m aisle: js/forklift.js)
+    charger: { x: -0.85, z: -7.78, ry: -Math.PI / 2, park: { x: -2.675, z: -10.75, rotY: Math.PI } },
     barRack: { x: 6.75, z: -14.6, w: 1.8 }                       // cantilever rack for bar stock and sheet
   }
 };
@@ -1633,7 +1635,7 @@ function wsFloorContents() {
         if (!obj || typeof THREE === 'undefined' || !THREE.Box3) return;
         let box = null;
         try { box = new THREE.Box3().setFromObject(obj); } catch (e) { box = null; }
-        if (!box || box.isEmpty()) return;
+        if (!box || !box.min || !Number.isFinite(box.min.x) || !Number.isFinite(box.max.x)) return;
         const x0 = box.min.x - S.x, x1 = box.max.x - S.x, z0 = box.min.z - S.z, z1 = box.max.z - S.z;
         const w = x1 - x0, d = z1 - z0;
         if (!(w > 0.05 && d > 0.05) || w > 40 || d > 40) return;
@@ -1721,6 +1723,12 @@ function wsObstacles(floor) {
         // The hangar's east wall against the wing and the shop, open only at door 5
         const hl = wsHangarLocal(), wb = wsWingBounds(), hd = WS_WING.doors.hangar, wx = (hl.x1 + wb.x0) / 2;
         for (let z = wb.z0; z <= WORKSHOP_SITE.d / 2 + 1e-6; z += 0.4) if (Math.abs(z - hd.z) > hd.w / 2 - 0.2) out.push({ x: wx, z, r: 0.32 });
+        // The wing's pallet racking, its bar-stock rack and the forklift charger (built by js/forklift.js
+        // and buildWorkshopWing3D; their footprints, not only the outdoor path boxes)
+        const sp = WS_WING.spots;
+        [-1.6, 0, 1.6].forEach(dx => out.push({ x: sp.rack.x + dx * sp.rack.w / 4.6, z: sp.rack.z, r: 0.8 }));
+        [-0.45, 0.45].forEach(dx => out.push({ x: sp.barRack.x + dx * sp.barRack.w / 1.8, z: sp.barRack.z, r: 0.5 }));
+        out.push({ x: sp.charger.x, z: sp.charger.z, r: 0.4 });
         out.push(...wsFloorContents());
       } else {
         // The open edge over the high bay (floor 2; the floor-3 deck covers it) and stairwell cutout (floor 3)

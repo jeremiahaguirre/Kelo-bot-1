@@ -92,12 +92,20 @@ function laCamBuildingBoxes() {
     }
 
 // --- Streets ----------------------------------------------------------------------------------------
+// The streets on the map (LA-local): the horizontal ones (z, from a to b in x), the vertical ones (x, from a to b in z)
+// and their crossings
+function laStreetsPlan() {
+      const hs = LA_STREETS.h.map(s => ({ ...s, z: laSheet(0, s.y).z, a: laSheet(s.x0, 0).x, b: laSheet(s.x1, 0).x }));
+      const vs = LA_STREETS.v.map(s => ({ ...s, x: laSheet(s.x, 0).x, a: laSheet(0, s.y0).z, b: laSheet(0, s.y1).z }));
+      const crossings = [];
+      hs.forEach(h => vs.forEach(v => { if (v.x > h.a - 1 && v.x < h.b + 1 && h.z > v.a - 1 && h.z < v.b + 1) crossings.push({ x: v.x, z: h.z }); }));
+      return { hs, vs, crossings };
+    }
 function laBuildStreets(W) {
       const M = laMaterials(), g = new THREE.Group();
       g.name = 'la-streets';
       const H = LA_ROAD_HALF, SW = LA_WALK_W, C = LA_CURB;
-      const hs = LA_STREETS.h.map(s => ({ ...s, z: laSheet(0, s.y).z, a: laSheet(s.x0, 0).x, b: laSheet(s.x1, 0).x }));
-      const vs = LA_STREETS.v.map(s => ({ ...s, x: laSheet(s.x, 0).x, a: laSheet(0, s.y0).z, b: laSheet(0, s.y1).z }));
+      const SP = laStreetsPlan(), hs = SP.hs, vs = SP.vs;
       W.streets = { hs, vs };
       // asphalt
       hs.forEach(s => laBox(g, s.b - s.a, 0.06, H * 2, M.asphalt, (s.a + s.b) / 2, 0.03, s.z, { shadow: false }));
@@ -115,8 +123,7 @@ function laBuildStreets(W) {
         }
       });
       // centre lines (double yellow) and lane dashes, broken at the crossings
-      const crossings = [];
-      hs.forEach(h => vs.forEach(v => { if (v.x > h.a - 1 && v.x < h.b + 1 && h.z > v.a - 1 && h.z < v.b + 1) crossings.push({ x: v.x, z: h.z }); }));
+      const crossings = SP.crossings;
       W.streets.crossings = crossings;
       const nearX = (x, z) => crossings.some(c => Math.abs(c.x - x) < H + SW + 1 && Math.abs(c.z - z) < H + 0.5);
       const nearZ = (x, z) => crossings.some(c => Math.abs(c.z - z) < H + SW + 1 && Math.abs(c.x - x) < H + 0.5);
@@ -179,7 +186,7 @@ function laBuildStreets(W) {
       W.walkOfFame = { x0: hb.a.x, x1: hb.b.x, z0: hb.a.z, z1: hb.b.z };
       laPavingDetail(W, g, hs, vs, hb);
       // the beach promenade (a boardwalk along the top of the sand) and the street back from the beach
-      const pr = { x0: laSheet(318, 0).x, x1: laSheet(345, 0).x, z0: laSheet(0, 380).z, z1: laSheet(0, 1450).z };
+      const pr = laPromenadePlan();
       laBox(g, pr.x1 - pr.x0, 0.2, pr.z1 - pr.z0, M.boardwalk, (pr.x0 + pr.x1) / 2, laGroundLocal(pr.x1, 0) + 0.1, (pr.z0 + pr.z1) / 2);
       W.promenade = pr;
       laMergeStatic(g);
@@ -691,15 +698,17 @@ function laNavAddLine(W, pts, join = 9) {
 
 // A place's door joins the network: a node at the door, one on the nearest sidewalk line, and (if the
 // sidewalk line has no node there) the line is split so the walk follows the sidewalk
-function laNavPlace(W, id, door, via = []) {
+// (joined to the nearest line at its door, or at the point given as at: a place whose way in starts somewhere other
+// than beside its door, e.g. a pier stall reached across the walkway, not from the line behind it)
+function laNavPlace(W, id, door, via = [], at = door) {
       const N = W.nav;
       let best = null, bd = Infinity;
       W.navLines.forEach(L => {
         for (let i = 1; i < L.list.length; i++) {
           const a = L.list[i - 1], b = L.list[i];
           const ax = b.x - a.x, az = b.z - a.z, l2 = ax * ax + az * az || 1;
-          const t = Math.max(0, Math.min(1, ((door.x - a.x) * ax + (door.z - a.z) * az) / l2));
-          const x = a.x + ax * t, z = a.z + az * t, d = Math.hypot(door.x - x, door.z - z);
+          const t = Math.max(0, Math.min(1, ((at.x - a.x) * ax + (at.z - a.z) * az) / l2));
+          const x = a.x + ax * t, z = a.z + az * t, d = Math.hypot(at.x - x, at.z - z);
           if (d < bd) { bd = d; best = { L, i, x, z, t }; }
         }
       });

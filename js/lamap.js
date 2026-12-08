@@ -35,6 +35,8 @@ const LA_PLAN = {
 // map's south edge). The top of the beach (sandEnd, the promenade and the street behind it) stays north-south.
 const LA_COAST = { pivotPy: 380, slope: Math.tan(22 * Math.PI / 180) };
 function laShorePx(py) { return LA_PLAN.shore - Math.max(0, py - LA_COAST.pivotPy) * LA_COAST.slope; }
+// The promenade (a boardwalk along the top of the sand, sheet x 318 to the sand's top at 345, y 380 to 1450): LA-local
+function laPromenadePlan() { return { x0: laSheet(318, 0).x, x1: laSheet(LA_PLAN.sandEnd, 0).x, z0: laSheet(0, 380).z, z1: laSheet(0, 1450).z }; }
 // The waterline's LA-local x at LA-local z (the sea is west of it)
 function laBeachEdge(z) { return (laShorePx(z / LA_K + 746) - 1000) * LA_K; }
 // The waterline at its north end, LA-local x (the surf sound's place)
@@ -376,7 +378,10 @@ function laBuildGround(W, ext) {
       const foam2Mat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.25, depthWrite: false });
       const swashMat = new THREE.MeshStandardMaterial({
         color: 0x9c8454, roughness: 0.16, metalness: 0.12, envMapIntensity: 1.35,
-        transparent: true, opacity: 0.45, depthWrite: false
+        transparent: true, opacity: 0.45, depthWrite: false,
+        // (flat at the sea's height while the sand under it slopes as little as 0.006 a unit south of the pier: drawn
+        // pulled toward the eye, so it wins over the sand where they meet rather than flickering with it)
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
       });
       if (typeof materialReflections === 'function') swashMat.envMap = materialReflections();
       const zPivot = laSheet(0, LA_COAST.pivotPy).z, zN = cz - sz / 2 - 60, zS = cz + sz / 2 + 60;

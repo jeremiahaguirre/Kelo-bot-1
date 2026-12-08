@@ -399,6 +399,8 @@ function farm2AnimalsFrame(now) {
       farm2V.lastAnim = now;
       const st = farmBuildingRect('barn'), d0 = Math.hypot(camera.position.x - st.x, camera.position.z - st.z);
       if (d0 > 330) return;
+      // (when the sprites were last really stepped here: js/farmhaul.js steps walking cattle itself when this is stale)
+      farm2V.steppedAt = now;
       const U = FARM_U, T = farm2Tmp, night = worldNow().isNight, A = farm2V.anim, C = T.counts, detail = farm2DetailM(lv) * U;
       C.dairy = 0; C.beef = 0; C.hen = 0;
       ['dairy', 'beef', 'hen'].forEach(k => A[k].box.makeEmpty());

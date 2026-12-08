@@ -117,7 +117,7 @@ async function farmHaulWalk(list, ms) {
       while (list.some(s => s && s.path.length > s.pi) && Date.now() - t0 < ms) {
         await farmHaulNext();
         const now = performance.now(), dt = Math.min(5, (now - last) / 1000) * farmFastK(); last = now;
-        if (now - (farm2V.lastAnim || 0) > 300) {
+        if (now - (farm2V.steppedAt || 0) > 300) {
           const lv = farm2Level();
           // (in small steps, so a long wake doesn't cut corners off the route)
           for (let left = dt; left > 0; left -= 0.25) list.forEach(s => { if (s && s.path.length > s.pi) farm2StepSprite(s, Math.min(0.25, left), now, lv, false); });

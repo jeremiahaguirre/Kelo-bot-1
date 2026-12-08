@@ -1,0 +1,35 @@
+== _site
+before LA: {"la":false,"scripts":[]}
+sale before LA: {"booked":true,"order":10,"website":5,"afterTicks":0,"rows":1,"ledgerGrew":2}
+LA loaded: {"ms":2394,"la":true,"scripts":["kelo-la.5af30dbcde.js"]}
+same functions after LA: {"walletEarn":true,"walletWatch":true,"walletState":true,"walletAdd":true,"laOnReady":true}
+sale after LA: {"booked":true,"order":10,"website":5,"afterTicks":0,"rows":1,"ledgerGrew":2}
+page errors: 0 []
+== repo
+before LA: {"la":false,"scripts":["http://kelo.test/js/lawallet.js"]}
+sale before LA: {"booked":true,"order":10,"website":5,"afterTicks":0,"rows":1,"ledgerGrew":2}
+LA loaded: {"ms":33715,"la":true,"scripts":["lawallet.js","landfill.js","landscape.js","laloader.js","lastore.js","latrain.js","latrip.js","lamap.js","lacity.js","lalife.js","lashops.js","lahollywood.js","lamotors.js","lacoast.js","lastudio.js","ladowntown.js","lacrowd.js","latraffic.js","laclip.js"]}
+same functions after LA: {"walletEarn":true,"walletWatch":true,"walletState":true,"walletAdd":true,"laOnReady":true}
+sale after LA: {"booked":true,"order":10,"website":5,"afterTicks":75,"rows":1,"ledgerGrew":3}
+page errors: 0 []
+== repo (rows)
+before LA: {"la":false,"scripts":["http://kelo.test/js/lawallet.js"]}
+sale before LA: {"newRows":[{"at":1796710935154,"amount":5,"source":"shop","note":"workshop builds sold"},{"at":1796710935154,"amount":10,"source":"shop","note":"Online order: Wallet check A"},{"at":1796710935154,"amount":5,"source":"shop","note":"workshop builds sold"},{"at":1796710935154,"amount":10,"source":"shop","note":"Online order: Wallet check A"}],"booked":true,"order":10,"website":5,"afterTicks":0,"rows":1,"ledgerGrew":2}
+LA loaded: {"ms":32784,"la":true,"scripts":["lawallet.js","landfill.js","landscape.js","laloader.js","lastore.js","latrain.js","latrip.js","lamap.js","lacity.js","lalife.js","lashops.js","lahollywood.js","lamotors.js","lacoast.js","lastudio.js","ladowntown.js","lacrowd.js","latraffic.js","laclip.js"]}
+same functions after LA: {"walletEarn":true,"walletWatch":true,"walletState":true,"walletAdd":true,"laOnReady":true}
+sale after LA: {"newRows":[{"at":1796710935154,"amount":5,"source":"shop","note":"workshop builds sold"},{"at":1796710935154,"amount":10,"source":"shop","note":"Online order: Wallet check A"},{"at":1796710987547,"amount":5,"source":"shop","note":"workshop builds sold"},{"at":1796710987547,"amount":10,"source":"shop","note":"Online order: Wallet check B"}],"booked":true,"order":10,"website":5,"afterTicks":0,"rows":1,"ledgerGrew":2}
+page errors: 0 []
+== repo diff 1
+before LA: {"la":false,"scripts":["http://kelo.test/js/lawallet.js"]}
+sale before LA: {"during":[],"booked":true,"order":10,"website":5,"afterTicks":0,"rows":1,"ledgerGrew":2}
+LA loaded: {"ms":34897,"la":true,"scripts":["lawallet.js","landfill.js","landscape.js","laloader.js","lastore.js","latrain.js","latrip.js","lamap.js","lacity.js","lalife.js","lashops.js","lahollywood.js","lamotors.js","lacoast.js","lastudio.js","ladowntown.js","lacrowd.js","latraffic.js","laclip.js"]}
+same functions after LA: {"walletEarn":true,"walletWatch":true,"walletState":true,"walletAdd":true,"laOnReady":true}
+sale after LA: {"during":[],"booked":true,"order":10,"website":5,"afterTicks":0,"rows":1,"ledgerGrew":2}
+page errors: 0 []
+== repo diff 2
+before LA: {"la":false,"scripts":["http://kelo.test/js/lawallet.js"]}
+sale before LA: {"during":[],"booked":true,"order":10,"website":5,"afterTicks":0,"rows":1,"ledgerGrew":2}
+LA loaded: {"ms":32628,"la":true,"scripts":["lawallet.js","landfill.js","landscape.js","laloader.js","lastore.js","latrain.js","latrip.js","lamap.js","lacity.js","lalife.js","lashops.js","lahollywood.js","lamotors.js","lacoast.js","lastudio.js","ladowntown.js","lacrowd.js","latraffic.js","laclip.js"]}
+same functions after LA: {"walletEarn":true,"walletWatch":true,"walletState":true,"walletAdd":true,"laOnReady":true}
+sale after LA: {"during":[{"at":1796711201007,"amount":26,"source":"life","note":"Picked fresh Okanagan orchard fruit #1 (+$26)!"}],"booked":true,"order":10,"website":5,"afterTicks":26,"rows":1,"ledgerGrew":3}
+page errors: 0 []

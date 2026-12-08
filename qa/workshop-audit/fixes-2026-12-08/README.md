@@ -72,3 +72,18 @@ Tests: `tests/forklift-hangar.test.js`.
 **The picture:** one plane in bay 1, nothing through the east wall, and the forklift at its charger, seen through door 5.
 
 It is night in the game clock, so the pictures are dark; the roofs were switched off with the game's own roof setting.
+
+## 4. Wallet after LA loads (`wallet-after-la.js`, log `wallet-after-la-log.txt`)
+
+Each run booked one online order ($10) and one website sale in the shop's book ($5) before LA loaded, then the same again after `ensureLaLoaded()`. After each pair it waited 12 s (two ticks of the wallet watcher).
+
+- **Built site (`_site`):**
+  - only `kelo-la.<hash>.js` was added;
+  - `walletEarn`, `walletWatch`, `walletState`, `walletAdd` and `laOnReady` are the same functions after LA loads (no second init);
+  - before and after: order +10, website +5, nothing more after the ticks, one ledger row per sale;
+  - 0 page errors.
+- **Repo checkout (separate files):** the same results, and no second `lawallet.js` among the scripts loaded.
+- **The extra money in some runs:**
+  - in two of the four repo runs, money arrived during the 12 s wait;
+  - the ledger diff names one of them: a `life` row, "Picked fresh Okanagan orchard fruit #1 (+$26)!" — Kelo's own earning, not a second credit of a sale;
+  - the other ($75) came before the diff was added, so its row was not logged.

@@ -215,7 +215,7 @@ function laBuildPier(W) {
       const plank = (a, b) => {
         laBox(g, b.x - a.x, 0.3, b.z - a.z, deck, (a.x + b.x) / 2, Y - 0.15, (a.z + b.z) / 2);
         laBox(PF, b.x - a.x, 0.1, b.z - a.z, M.proxy, (a.x + b.x) / 2, Y - 0.05, (a.z + b.z) / 2, { shadow: false });
-        for (let x = a.x + 2; x < b.x - 1; x += 4.5) for (let z = a.z + 1.5; z < b.z - 1; z += 5) laCyl(g, 0.25, 0.25, Y + 4, pile, x, Y - 2.2, z, 8);
+        for (let x = a.x + 2; x < b.x - 1; x += 4.5) for (let z = a.z + 1.5; z < b.z - 1; z += 5) laCyl(g, 0.25, 0.25, Y + 3.4, pile, x, (Y - 4) / 2, z, 8);
       };
       plank(walk.a, walk.b);
       plank(sq.a, sq.b);
@@ -1441,13 +1441,6 @@ LA_BUILDERS.push(function laCoast(W) {
       laNavAddLine(W, pts, 12);
       const pz = W.pier.walk.b.z - 2.6, wc = W.wheel.c, cc = W.carousel.c, cs = W.coaster.stationFoot;
       const rz = (laSheet(0, 715).z + laSheet(0, 775).z) / 2;
-      // the beach promenade along the sand and its angled paths up to the top (laBeachWalkPlan): joined to the rest only
-      // where its paths meet the promenade, never across to the pier beside it
-      if (W.beachWalk) {
-        const gy = (q) => ({ x: q.x, z: q.z, y: laGroundLocal(q.x, q.z) + 0.1 });
-        W.beachWalk.runs.forEach(r => laNavAddLine(W, r.map(gy), 0.5));
-        W.beachWalk.links.forEach(([a, b]) => laNavAddLine(W, [gy(a), gy({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }), gy(b), { x, z: b.z, y: py }], 2.5));
-      }
       // (on the pier: its own frame, turned on to the map)
       const Q = (qx, qz) => laPierPt({ x: qx, z: qz, y: LA_PIER_Y }), RP = W.pierRamp;
       laNavAddLine(W, [{ x, z: RP.mid.z, y: py }, { x: RP.mid.x - 0.3, z: RP.mid.z, y: RP.yFoot }, Q(W.pier.walk.b.x - 0.8, rz), Q(W.pier.walk.b.x - 3, pz), Q(cc.x, pz), Q(W.pier.walk.a.x + 2, pz), Q(wc.x + 4, pz)], 6);
@@ -1456,6 +1449,14 @@ LA_BUILDERS.push(function laCoast(W) {
       // arch, and out on to it
       const OB = W.pier.obs;
       if (OB) laNavAddLine(W, [Q(W.pier.walk.b.x - 0.8, rz), Q(W.pier.walk.b.x - 1.8, rz), Q(W.pier.walk.b.x - 1.8, W.pier.walk.a.z + 2.5), Q((OB.x0 + OB.x1) / 2, W.pier.walk.a.z + 2.5), Q((OB.x0 + OB.x1) / 2, OB.z0 + 3.2)], 1.5);
+      // the beach promenade along the sand and its angled paths up to the top (laBeachWalkPlan): joined to the rest only
+      // where its paths meet the promenade, never across to the pier beside it (added after the pier's lines, and with a
+      // small reach, so no line of the pier's can link down to it through a railing)
+      if (W.beachWalk) {
+        const gy = (q) => ({ x: q.x, z: q.z, y: laGroundLocal(q.x, q.z) + 0.1 });
+        W.beachWalk.runs.forEach(r => laNavAddLine(W, r.map(gy), 0.5));
+        W.beachWalk.links.forEach(([a, b]) => laNavAddLine(W, [gy(a), gy({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }), gy(b), { x, z: b.z, y: py }], 2.5));
+      }
       laNavAddLine(W, [Q(W.pier.walk.a.x + 2, pz), Q(W.pier.walk.a.x - 1.5, pz), Q(W.pier.walk.a.x - 1.5, cs.z), laPierPt(cs)], 6);
 
       // Offshore cruising sailboats & circling coastal seagulls

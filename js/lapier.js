@@ -31,7 +31,7 @@ function laBuildPierEnd(W) {
       const plank = (a, y = Y) => {
         laBox(g, a.x1 - a.x0, 0.3, a.z1 - a.z0, deckMat, (a.x0 + a.x1) / 2, y - 0.15, (a.z0 + a.z1) / 2);
         laBox(F, a.x1 - a.x0, 0.1, a.z1 - a.z0, M.proxy, (a.x0 + a.x1) / 2, y - 0.05, (a.z0 + a.z1) / 2, { shadow: false });
-        for (let x = a.x0 + 1.5; x < a.x1 - 0.5; x += 4.5) for (let z = a.z0 + 1.2; z < a.z1 - 0.5; z += 4.8) laCyl(g, 0.25, 0.25, y + 4, pile, x, y - 2.2, z, 8);
+        for (let x = a.x0 + 1.5; x < a.x1 - 0.5; x += 4.5) for (let z = a.z0 + 1.2; z < a.z1 - 0.5; z += 4.8) laCyl(g, 0.25, 0.25, y + 3.4, pile, x, (y - 4) / 2, z, 8);
       };
       plank(P.walk); plank(P.deck); plank(P.land, P.stair.yl);
       // railings 1.07 m round it all, open where the walk meets the decks and at the stair head

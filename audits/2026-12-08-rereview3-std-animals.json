@@ -1,0 +1,117 @@
+{
+ "branch": "fix/std-animals",
+ "head": "3836eaa",
+ "date": "2026-12-08",
+ "result": [
+  {
+   "part": "farm",
+   "items": [
+    {
+     "id": "A",
+     "status": "FIXED",
+     "evidence": "js/farmhaul.js:75-86: farmHaulBoxUnseen now returns true only when there is no frustum helper or no camera (so an undefined camera does not throw). With always=true it skips the farmHaulDrawnNow() distance shortcut and tests the camera frustum against a box around the truck front, the hitch and the trailer rear. farmHaulRigUnseen (line 89) passes always=true. farm.js:1651 keeps farmGroup.visible = true at all distances, so the rig really is always drawn, and checking only the view is correct. The rig can still become visible: farmHaulPlace sets visible = true at farmhaulhaul.js:60. The added test A passes (16/16 in tests/farm-animals.test.js). Remaining trade-off, not a defect: a distant camera looking down the lane can now keep farmHaulWaitUnseen waiting until its timeout (180 s in, 600 s out), after which the rig appears or disappears anyway."
+    },
+    {
+     "id": "B",
+     "status": "FIXED",
+     "evidence": "farmhaul.js:43 sets userData.haulRig = true on the truck and the trailer before farmGroup.add. farm.js:1655 skips children marked haulRig when the near flag flips. No other code sets visibility on every farmGroup child (grep for farmGroup.children and haulRig found only these two places). The rig's visibility is now set only by farmHaulPlace and farmHaulHide."
+    },
+    {
+     "id": "C",
+     "status": "FIXED",
+     "evidence": "farmhaul.js:102: dt = Math.min(5, elapsed) * farmFastK(), up from 0.5 s. A jump cannot cut through gates or obstacles: r.s is clamped to L, and farmHaulPose/farmHaulAt place the truck, hitch and trailer rear on the leg's own polyline, so a long step only moves the rig further along the road. At the normal 1 s hidden-tab timer the rig keeps full speed (test C passes). Residual, not verified in a browser: under Chrome's intensive throttling (about one wake per minute) the rig still covers only 5 s of road per wake."
+    },
+    {
+     "id": "D",
+     "status": "PARTLY",
+     "evidence": "farmHaulWalk (farmhaul.js:114-127) steps the cattle itself only when now - farm2V.lastAnim > 300. This covers a hidden tab and the farm being far off (farm2AnimalsFrame returns before it updates lastAnim when near === false). It misses one case: farm2AnimalsFrame (farm2view.js:399-402) sets farm2V.lastAnim = now and then returns without stepping any sprite when the camera is more than 330 units from the barn. The farm is still 'near' anywhere within 420 units of its site box grown by 60, so there is a band where no code moves the cattle (new finding below). The double-step risk when frames resume is small: once frames run again lastAnim is fresh and the walker stops stepping, and at most one anim frame of 0.5 s or less overlaps. Test D passes for the no-frames case only."
+    }
+   ],
+   "checked": [
+    {
+     "kind": "item",
+     "id": "D",
+     "status": "PARTLY",
+     "evidence": "farmHaulWalk (farmhaul.js:114-127) steps the cattle itself only when now - farm2V.lastAnim > 300. This covers a hidden tab and the farm being far off (farm2AnimalsFrame returns before it updates lastAnim when near === false). It misses one case: farm2AnimalsFrame (farm2view.js:399-402) sets farm2V.lastAnim = now and then returns without stepping any sprite when the camera is more than 330 units from the barn. The farm is still 'near' anywhere within 420 units of its site box grown by 60, so there is a band where no code moves the cattle (new finding below). The double-step risk when frames resume is small: once frames run again lastAnim is fresh and the walker stops stepping, and at most one anim frame of 0.5 s or less overlaps. Test D passes for the no-frames case only.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "I could not refute the PARTLY verdict on D. The gap is in the code at 3836eaa.\n\nWhat the code does:\n- In js/farmhaul.js:119-123, farmHaulWalk steps the sprites itself only when `now - farm2V.lastAnim > 300`.\n- In js/farm2view.js:394-401, farm2AnimalsFrame returns early only when `farmGroup.userData.near === false`. Past that check it sets `farm2V.lastAnim = now` (line 399), then returns at line 401 when the camera is more than 330 units from the barn rect, without calling farm2StepSprite.\n- In js/farm.js:1646-1650, `near` is true while the camera is under 420 units from the farm site box grown by 60.\n\nSo with the camera at about 331 to 480+ units from the barn and still inside the near zone, lastAnim keeps being refreshed (it is called through farm2FieldsFrame, farm2view.js:485), but nothing steps the cattle. Neither farmHaulWalk nor the anim frame moves them.\n\nConcrete failure: a sale haul runs while the player has the camera parked in that band. At farmhaul.js:215, `await farmHaulWalk([s], 600000)` makes no progress and times out after 10 minutes. Then lines 216-217 set `s.boarded = true` and farmHaulCarry snaps the animal into the trailer slot. This is the same wait-then-snap behaviour D was meant to remove, just with a longer wait. Arrivals have the same problem at line 202: a 120 s timeout, then farm2Place3D snaps the cattle into place.\n\nThe haul is held up the whole time. The fix covers the hidden-tab and far-farm cases, but not this band."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "Hauler cattle freeze, then teleport, when the camera is near the farm but over 330 units from the barn",
+     "file": "js/farmhaul.js",
+     "line": 120,
+     "severity": "MEDIUM",
+     "scenario": "farm2AnimalsFrame (js/farm2view.js:399-402) sets farm2V.lastAnim = now on every frame, then returns early without calling farm2StepSprite when the camera is more than 330 units from the barn. The farm counts as near (farmGroup.userData.near true) out to 420 units beyond the site box grown by 60. Put the camera about 350-480 units from the barn while still near, for example following Kelo working off-site or panning the free camera, during a hauler visit. lastAnim is always fresh, so farmHaulWalk's check now - farm2V.lastAnim > 300 is never true and it never steps the cattle. The anim frame does not step them either. A sold cow keeps her path and stands still for the whole 600000 ms farmHaulWalk timeout. Then the code sets s.boarded = true and farmHaulCarry snaps her into the trailer slot from wherever she stood, which is the teleport item D was meant to remove. Bought cattle likewise stand still for 120 s before farm2Place3D. Fix idea: let farmHaulWalk step whenever the anim frame did not actually step the sprites (for example, set lastAnim only after the d0 check, or keep a separate stepped timestamp).",
+     "verdict": {
+      "real": true,
+      "severity": "MEDIUM",
+      "reason": "The code confirms the claim. At js/farm2view.js:394-402, farm2AnimalsFrame returns early when farmGroup.userData.near === false. Otherwise it sets farm2V.lastAnim = now (line 399) before the `if (d0 > 330) return;` check (line 401), so it never calls farm2StepSprite (line 406) in that case. near is worked out in js/farm.js:1643-1653 as the distance to the site box grown by 60 being under 420. The barn is inside that box, so the distance to the box is at most the distance to the barn. A camera 331 to about 420 units from the barn (more, depending on direction) therefore always counts as near. The anim frame runs every frame through keloEveryFrame (farm2view.js:604 -> farm2FieldsFrame -> farm2AnimalsFrame), so lastAnim is always fresh. The fallback check in farmHaulWalk, `now - farm2V.lastAnim > 300` (js/farmhaul.js:120), is then never true. The only callers of farm2StepSprite are farm2view.js:406 and farmhaul.js:123, so in this band nothing steps the hauled sprites. The sell path (farmhaul.js:215) waits the whole 600000 ms. Then it sets s.boarded and farmHaulCarry snaps the cow into the trailer slot. The buy path (farmhaul.js:202) waits 120000 ms, then farm2Place3D places the cattle. Before this change the old loop would also have stalled, but farmHaulWalk was added specifically to step sprites when the anim frame does not, and its gate misses this case. Mitigating: while the camera is over 330 units away the instance matrices are not redrawn either, so the snap is mostly not seen live. The real effect is a stall of up to 10 minutes per sold animal and a position jump rather than a walk. Fix: set lastAnim only after the d0 check, or keep a separate stepped timestamp."
+     }
+    }
+   ]
+  },
+  {
+   "part": "comp",
+   "items": [
+    {
+     "id": "E",
+     "status": "FIXED",
+     "evidence": "js/companions.js:1607 sets the wall-line touch radius to COMPANION_BALL_R+0.1 (the wall face, walls 0.2 thick per house.js:118-119). companionIsHouseWallPost (1577-1590) skips the perimeter posts from house.js:614-619 (x step 0.84 from -w/2 to w/2 at z=\u00b1d/2, z step 0.9 at x=\u00b1w/2) inside companionBallHit (1594). A ball held at the face can no longer sit inside a post. Escape check: the line test covers lo-R..hi+R, so corners are sealed. It misses only when the ball starts inside the 0.154-unit slab. Kelo's hand (1566-1570, about 0.41 from his centre) cannot get that close to a wall line, because his centre stays at least about 0.76 from it through the 0.32-radius posts. The doorway had no posts before either, so I found no new escape path. Furniture circles are not skipped. companions.test.js passes 21/21."
+    },
+    {
+     "id": "F",
+     "status": "FIXED",
+     "evidence": "js/companions.js:706-708: the held object is classified once by companionHeldIsTool (904-911, toolInventory or a tool-type itemKindOf kind) and excluded from carrying. Line 714 starts crateOn only on kd<4 && state.isWalking, then keeps it while kd<5.5, so standing at the bench with a hammer neither shows nor counts the crate. Real hauls still show it: once he walks with a non-tool load within 4 units, crateOn holds through pauses, and lines 861-862 show and count it. Side effect: a tool he hauls somewhere (for example a toolbox, kind 'hand tool') no longer gets the crate. This looks like the intended behaviour."
+    },
+    {
+     "id": "G",
+     "status": "PARTLY",
+     "evidence": "Lost treats now keep their own mesh: 2084 detaches it from the shared slot and 2085 pushes it to companionLostTreats. A pet within 10 units goes to eat it (1328-1342, 1397), and an eaten lost treat is spliced out and its mesh disposed (1545-1549). The list is never saved, so old saves are unaffected. The basic case is fixed, but the new path leaves a lost treat stuck as companionTreat. That only clears at 1550 (eaten) and 2072 (dropPetTreat's own T). If the pet is pulled off it (fetch at 1381-1385, follow at 1832/1943), companionTreat stays set, and companionTreatMesh (2007) then hands the lost treat's biscuit to the next treat. See newFindings."
+    }
+   ],
+   "checked": [
+    {
+     "kind": "item",
+     "id": "G",
+     "status": "PARTLY",
+     "evidence": "Lost treats now keep their own mesh: 2084 detaches it from the shared slot and 2085 pushes it to companionLostTreats. A pet within 10 units goes to eat it (1328-1342, 1397), and an eaten lost treat is spliced out and its mesh disposed (1545-1549). The list is never saved, so old saves are unaffected. The basic case is fixed, but the new path leaves a lost treat stuck as companionTreat. That only clears at 1550 (eaten) and 2072 (dropPetTreat's own T). If the pet is pulled off it (fetch at 1381-1385, follow at 1832/1943), companionTreat stays set, and companionTreatMesh (2007) then hands the lost treat's biscuit to the next treat. See newFindings.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "I tried to refute the PARTLY verdict and could not; the code at 3836eaa bears it out. companionPetSniffsTreat (js/companions.js:1326-1341) sets the global companionTreat to the lost treat and puts the pet in 'eat' mode. companionTreat is only cleared at 1550 (the treat is eaten) and 2072 (only when companionTreat === dropPetTreat's own T). callCompanions (1925-1946) has no check on the pet's mode, so a Call while the pet is walking to a lost treat sets companionPet.mode = 'follow' (1943) and companionTreat stays set. playFetch can do the same: it sets mode 'follow' (1832) and companionFetch (1812/1835), and line 1380 then forces mode 'fetch'. When follow or fetch ends, the pet goes back to 'roam' (1370-1372 / 1380-1382 / 1919), and companionTreat still points at the lost treat. Two things go wrong after that. (1) The sniff branch at 1397 requires !companionTreat, so the pet never looks for that treat, or any other lost treat, again. (2) On the next dropPetTreat, companionTreatMesh() returns companionTreat.mesh (2007), which is the lost treat's own biscuit. Line 2060 moves that mesh to the new spot, so the lost treat disappears from where it lay, while its entry stays in companionLostTreats with a mesh it now shares with the new treat. If the new treat is eaten, the shared mesh is hidden but not disposed. The pet can later sniff the stale lost entry and eat an invisible treat. If the new treat is also lost, both lost entries hold the same mesh, and eating one calls companionDisposeGroup on the biscuit the other still uses. Concrete scenario: a treat is lost, the pet sniffs it from 8 units away and heads for it, then the player presses Call. After the follow ends, the lost treat is never eaten, and the next treat put down takes away its biscuit. These are the same leftover state the item was meant to fix (a lost treat vanishing when the next treat is put down), now reached through Call or Fetch. Old saves are unaffected because the list is never saved."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "A lost treat the pet was walking to stays as companionTreat after the pet is interrupted; the next treat takes its biscuit and pet sniffing stops",
+     "file": "js/companions.js",
+     "line": 2007,
+     "severity": "LOW",
+     "scenario": "A treat is lost (T1, mesh A, in companionLostTreats). The pet sniffs it (1338: companionTreat=T1, mode 'eat'). Before it gets there, Kelo starts fetch (1381 sets p.mode='fetch', then 1384 sets it to 'roam') or calls the pet to follow (1832/1943). Nothing clears companionTreat: it is only nulled at 1550 (eaten) and 2072 (dropPetTreat's own T). Result 1: line 1397 requires !companionTreat, so the pet never sniffs a lost treat again. Result 2: on the next dropPetTreat, companionTreatMesh() returns companionTreat.mesh (2007), so mesh A, the biscuit lying in the grass at T1, jumps to the new treat's spot. After the new treat is eaten, A is hidden but not disposed, because that treat is not lost (1544-1549). T1 stays in companionLostTreats with a hidden mesh, so the pet later walks to an empty spot and 'eats' an invisible treat. If that new treat is also lost, two list entries share mesh A, and eating the first disposes the biscuit the second still shows. Fix: clear companionTreat when the pet leaves 'eat' mode, and make companionTreatMesh ignore a lost treat's mesh.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "This defect is real; I checked it by reading the code at 3836eaa. I did not run anything. companionPetSniffsTreat (js/companions.js:1338) sets companionTreat to a lost treat (T1) and puts the pet in 'eat' mode. Several places then switch the pet out of 'eat' without clearing companionTreat: fetch (1381, then 1383), the fetch walk (1832), call-to-follow (1943), the Post Office alert (1301), and companionWalkTo's 'wait' (1102), which dropPetTreat itself calls. companionTreat is set to null in only two places: 1550, when a treat is eaten (only in 'eat' mode), and 2072, which only clears dropPetTreat's own T. After such an interruption: (1) the sniff check at 1397 requires !companionTreat, so the pet never goes for lost treats again; the eat goal at 1424 only runs in 'eat' mode, so it doesn't go back to T1 either. (2) On the next dropPetTreat, companionTreatMesh() returns companionTreat.mesh (2007). That is T1's biscuit, mesh A, so it is moved to the new treat's spot (2059-2060). When the new treat is eaten, A is hidden but not disposed, because that treat is not lost (1543-1549). T1 stays in companionLostTreats with a hidden mesh, so the pet can later walk to an empty spot and eat an invisible treat. Easiest way to hit it: tap 'treat' while the pet is trotting to a lost treat. The companionWalkTo inside dropPetTreat moves the pet out of 'eat', and mesh A is then reused at 2058. The claim is LOW because it is a visual and behavior glitch with no crash and no save corruption."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "A pet chasing an unreachable lost treat stays in 'eat' mode forever and never goes to sleep",
+     "file": "js/companions.js",
+     "line": 1386,
+     "severity": "LOW",
+     "scenario": "companionPetSniffsTreat checks only that the treat point itself is clear (1334, companionPosBlocked). It does not check that the pet can reach the nose-goal 0.72*scale short of the treat (1426-1428), which needs goalD<0.15 to start eating (1488). Lost treats are by definition places Kelo could not get back to. If the pet cannot reach that goal (for example the goal falls on an obstacle or behind a no-go edge), the eat mode never times out: 1386 keeps 'eat' while companionTreat is set, ignoring modeUntil=now+30. The lost treat has no 20 s dropPetTreat wait to clear it. nightRest also excludes mode 'eat' (1377). The pet then trots at the treat indefinitely, never roams or rests on the rug at night, and never eats any other lost treat.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "Confirmed by reading js/companions.js at 3836eaa. At line 1386, eat mode leaves only when `now > p.modeUntil && !(p.mode === 'eat' && companionTreat)`. While companionTreat is set, the 30 s modeUntil set by companionPetSniffsTreat (1339) never ends it. Only two places clear companionTreat. One is eating it (1540-1550), which needs goalD < 0.15 (1488). The other is the dropPetTreat timeout (2072). That timeout only covers a freshly dropped treat. A lost treat picked by the sniff (1338) gets no timeout. Nothing in eat mode reads p.stuckTime: it only triggers a re-plan in companionWaypoint (330-331). When findPath fails, companionPlan falls back to direct (295), and companionStep then just slides against or stops at the obstacle. nightRest excludes mode 'eat' (1377). The sniff branch needs !companionTreat (1397), so no other lost treat can be chosen. An unreachable goal is not an edge case. A treat only becomes lost (2081-2085) after the pet was already in eat mode on that same treat and failed to eat it within COMPANION_TREAT_WAIT (20 s, line 53). Kelo then also failed to reach it. So lost treats skew toward spots the pet cannot path to. companionPetSniffsTreat checks only companionPosBlocked at the treat point (1334), not whether a path exists. It sends the pet back to the same treat that already failed, now with no time limit. Result: the pet stays in 'eat' indefinitely, pushing at the obstacle. It never roams, never goes to the rug at night or in rain, and never picks another lost treat. LOW because it is cosmetic behaviour. Nothing is corrupted, and save/load is unaffected. Not run, only verified by reading the code."
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -12,22 +12,39 @@
 // Play from: the poster in the Museum (click it), or the "His films" list in the LA Expansion card.
 
 const LA_CLIP_W = 480, LA_CLIP_H = 270, LA_CLIP_FPS = 15;
-const laClip = { open: null };
+const laClip = { open: null, loopHooked: false };
+let _laClipNdc = null, _laClipRay = null;
 
 // The timeline of one take: walk to each mark, play the beat, hold; times in seconds
 function laClipTimeline(role) {
       const marks = [{ x: -3.5, z: -11.5 }, { x: 0.5, z: -14.5 }, { x: 4.0, z: -12.5 }], out = [];
-      let t = 1.2, at = marks[role.beats[0].mark];
+      const beats = Array.isArray(role.beats) && role.beats.length ? role.beats : [{ mark: 0, act: 'greet', line: '' }];
+      let t = 1.2, at = marks[beats[0].mark] || marks[0];
       out.push({ t0: 0, t1: t, kind: 'slate' });
-      role.beats.forEach((b, i) => {
-        const m = marks[b.mark];
+      beats.forEach((b, i) => {
+        const m = marks[b.mark] || marks[0];
         if (i > 0) { const d = Math.hypot(m.x - at.x, m.z - at.z), dur = d / 1.6; out.push({ t0: t, t1: t + dur, kind: 'walk', from: at, to: m }); t += dur; at = m; }
         out.push({ t0: t, t1: t + 3.2, kind: 'beat', at: m, act: b.act, line: b.line });
         t += 3.2;
       });
       out.push({ t0: t, t1: t + 1.2, kind: 'end', at });
-      return { parts: out, len: t + 1.2, start: marks[role.beats[0].mark] };
+      return { parts: out, len: t + 1.2, start: marks[beats[0].mark] || marks[0] };
     }
+
+// Single frame-loop tick (hooks keloEveryFrame; falls back to rAF only when keloEveryFrame is absent)
+function laClipTick(now) {
+      const C = laClip.open;
+      if (!C) return;
+      if (C.last && now - C.last < 1000 / LA_CLIP_FPS) return;
+      const dt = C.last ? Math.min(0.2, (now - C.last) / 1000) : 0;
+      C.last = now;
+      if (!C.paused) C.t = Math.min(C.tl.len, C.t + dt);
+      try { laClipFrame(C); } catch (e) { console.warn('LA clip', e); }
+    }
+if (typeof keloEveryFrame === 'function') {
+  keloEveryFrame(laClipTick);
+  laClip.loopHooked = true;
+}
 
 // The player: a dialog with a canvas, Play/Pause, Replay, Close
 function laClipOpen(roleRec) {
@@ -62,24 +79,27 @@ function laClipOpen(roleRec) {
         });
         dlg.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); laClipClose(); } });
       }
-      document.getElementById('laClipTitle').textContent = `${role.title} · starring Kelo-1`;
+      const venueTag = role.location === 'backlot' ? ' · Backlot' : '';
+      document.getElementById('laClipTitle').textContent = `${role.title} · ${role.genre}${venueTag} · starring Kelo-1`;
       dlg.querySelector('[data-clip-play]').textContent = 'Pause';
       dlg.classList.remove('hidden');
-      // build the little scene now (and only now)
+      // build the little scene now (and only now — never before Play is pressed)
       const P = laClipBuild(role, clip.skin, costume);
       laClip.open = { ...P, role, t: 0, paused: false, last: 0, raf: 0, tl: laClipTimeline(role) };
       laClip.builds = (laClip.builds || 0) + 1;
-      const tick = now => {
-        const C = laClip.open;
-        if (!C) return;
-        C.raf = requestAnimationFrame(tick);
-        if (C.last && now - C.last < 1000 / LA_CLIP_FPS) return;
-        const dt = C.last ? Math.min(0.2, (now - C.last) / 1000) : 0;
-        C.last = now;
-        if (!C.paused) C.t = Math.min(C.tl.len, C.t + dt);
-        try { laClipFrame(C); } catch (e) { console.warn('LA clip', e); }
-      };
-      laClip.open.raf = requestAnimationFrame(tick);
+      if (!laClip.loopHooked && typeof keloEveryFrame === 'function') {
+        keloEveryFrame(laClipTick);
+        laClip.loopHooked = true;
+      }
+      if (!laClip.loopHooked && typeof requestAnimationFrame === 'function') {
+        const rafTick = now => {
+          const C = laClip.open;
+          if (!C) return;
+          C.raf = requestAnimationFrame(rafTick);
+          laClipTick(now);
+        };
+        laClip.open.raf = requestAnimationFrame(rafTick);
+      }
       dlg.querySelector('[data-clip-play]').focus();
       return true;
     }
@@ -89,31 +109,49 @@ function laClipClose() {
       const dlg = document.getElementById('laClipDialog');
       if (dlg) dlg.classList.add('hidden');
       if (!C) return;
-      cancelAnimationFrame(C.raf);
-      // everything the clip built goes again
-      const sharedMats = new Set(Object.values(laMaterials()));
-      const mats = new Set();
-      C.scene.traverse(o => {
-        if (o.geometry) o.geometry.dispose();
-        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m && !sharedMats.has(m)) mats.add(m); });
-      });
-      mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
-      if (C.fig && typeof disposeKeloFigure === 'function') try { disposeKeloFigure(C.fig); } catch (e) {}
+      if (C.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(C.raf);
+      // Dispose the stand-in figure first (owns its own textures & geometries)
+      if (C.fig && typeof disposeKeloFigure === 'function') {
+        try { disposeKeloFigure(C.fig); } catch (e) {}
+      }
+      // Dispose every geometry, non-shared material, and texture built for the clip
+      if (typeof laDisposeObject === 'function') {
+        laDisposeObject(C.scene);
+      } else {
+        const sharedMats = new Set(typeof laMaterials === 'function' ? Object.values(laMaterials()) : []);
+        const mats = new Set(), texs = new Set();
+        const mapKeys = ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'alphaMap', 'aoMap', 'lightMap'];
+        C.scene.traverse(o => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+            if (!m || sharedMats.has(m)) return;
+            mats.add(m);
+            mapKeys.forEach(k => { if (m[k]) texs.add(m[k]); });
+          });
+        });
+        texs.forEach(t => { try { t.dispose(); } catch (e) {} });
+        mats.forEach(m => { try { m.dispose(); } catch (e) {} });
+      }
       C.rt.dispose();
       laClip.open = null;
       laClip.closes = (laClip.closes || 0) + 1;
     }
 
-// The little scene: stage floor and walls, the set of the role, key/fill/rim lights, Kelo-1's figure
+// The little scene: stage floor (or sunny backlot street), the set of the role, key/fill/rim lights, Kelo-1's figure
 function laClipBuild(role, skin, costume) {
       const scene2 = new THREE.Scene();
-      scene2.background = new THREE.Color(0x0b0b0e);
-      scene2.add(new THREE.HemisphereLight(0xfff4e0, 0x202024, 0.8));
-      const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(-4, 8, -4); key.target.position.set(0, 1, -13); scene2.add(key, key.target);
+      const isBacklot = role.location === 'backlot';
+      const isNightBacklot = isBacklot && role.id === 'boulevard_heist';
+      scene2.background = new THREE.Color(isBacklot ? (isNightBacklot ? 0x0f172a : 0x7ec8e8) : 0x0b0b0e);
+      scene2.add(new THREE.HemisphereLight(isBacklot && !isNightBacklot ? 0xe0f2fe : 0xfff4e0, isBacklot ? 0x3b3834 : 0x202024, isBacklot && !isNightBacklot ? 1.15 : 0.85));
+      const key = new THREE.DirectionalLight(isNightBacklot ? 0xddd6fe : 0xffffff, isBacklot && !isNightBacklot ? 2.8 : 2.4);
+      key.position.set(-4, 8, -4); key.target.position.set(0, 1, -13); scene2.add(key, key.target);
       const rim = new THREE.DirectionalLight(0xbfd8ff, 1.0); rim.position.set(5, 6, -20); scene2.add(rim);
       const stage = { F: 0, g: new THREE.Group() };
       scene2.add(stage.g);
-      laBox(stage.g, 30, 0.1, 30, new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.8 }), 0, -0.05, -12);
+      const floorMat = new THREE.MeshStandardMaterial({ color: isBacklot ? 0x52525b : 0x3f3f46, roughness: 0.85 });
+      floorMat.userData.laNoShare = true;
+      laBox(stage.g, 30, 0.1, 30, floorMat, 0, -0.05, -12);
       const set = laStageSet(stage, role.set);
       set.traverse(o => o.layers.set(0));
       // Studio Fresnel light stands & volumetric beams flanking the set
@@ -121,7 +159,9 @@ function laClipBuild(role, skin, costume) {
       const standMat = M ? M.steel : new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.7, roughness: 0.35 });
       const darkMat = M ? M.dark : new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6 });
       const lensMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 2.2 });
-      const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff4d6, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+      lensMat.userData.laNoShare = true;
+      const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff4d6, transparent: true, opacity: isBacklot && !isNightBacklot ? 0.05 : 0.1, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+      beamMat.userData.laNoShare = true;
       [-6.8, 6.8].forEach(lx => {
         const st = new THREE.Group(); st.position.set(lx, 0, -10.0);
         laCyl(st, 0.045, 0.055, 3.6, standMat, 0, 1.8, 0, 8);
@@ -135,11 +175,13 @@ function laClipBuild(role, skin, costume) {
         stage.g.add(st);
       });
       // 3D Clapperboard for the opening slate beat
+      const slateWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
+      slateWhite.userData.laNoShare = true;
       const slate = new THREE.Group();
       laBox(slate, 0.46, 0.34, 0.03, darkMat, 0, 0, 0);
-      laBox(slate, 0.38, 0.2, 0.01, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 }), 0, -0.04, 0.02, { shadow: false });
+      laBox(slate, 0.38, 0.2, 0.01, slateWhite, 0, -0.04, 0.02, { shadow: false });
       const slateArm = new THREE.Group(); slateArm.position.set(-0.23, 0.17, 0);
-      laBox(slateArm, 0.46, 0.07, 0.035, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 }), 0.23, 0.035, 0);
+      laBox(slateArm, 0.46, 0.07, 0.035, slateWhite, 0.23, 0.035, 0);
       for (let s = 0; s < 4; s++) laBox(slateArm, 0.06, 0.075, 0.04, darkMat, 0.06 + s * 0.11, 0.035, 0);
       slate.add(slateArm); slate.userData.arm = slateArm;
       scene2.add(slate);
@@ -157,7 +199,8 @@ function laClipBuild(role, skin, costume) {
       const cam = new THREE.PerspectiveCamera(38, LA_CLIP_W / LA_CLIP_H, 0.1, 100);
       const rt = new THREE.WebGLRenderTarget(LA_CLIP_W, LA_CLIP_H);
       const canvas = document.getElementById('laClipCanvas');
-      return { scene: scene2, fig, slate, cam, rt, canvas, ctx: canvas.getContext('2d'), img: canvas.getContext('2d').createImageData(LA_CLIP_W, LA_CLIP_H), px: new Uint8Array(LA_CLIP_W * LA_CLIP_H * 4) };
+      const ctx = canvas.getContext('2d');
+      return { scene: scene2, fig, slate, cam, rt, canvas, ctx, img: ctx.createImageData(LA_CLIP_W, LA_CLIP_H), px: new Uint8Array(LA_CLIP_W * LA_CLIP_H * 4) };
     }
 
 // One frame: where he is and what he does at time t, the camera, the subtitle
@@ -213,7 +256,7 @@ function laClipFrame(C) {
             if (F.rElbow) F.rElbow.rotation.x = -0.4;
           }
         }
-        if (F.update) try { F.update(t); } catch (e) {}
+        if (F.update && (F.rig || F.fx)) try { F.update(F.rig || F); } catch (e) {}
       }
       // the camera: a slow push in, a little off his shoulder
       C.cam.position.set(x * 0.4 - 1.5, 2.6 - Math.min(1, t / C.tl.len) * 0.5, z + 7.5 - Math.min(1, t / C.tl.len) * 2.0);
@@ -245,10 +288,10 @@ const LA_CLIP_GAMMA = (() => { const a = new Uint8Array(256); for (let i = 0; i 
 function laClipMuseumClick(e) {
       if (!laUnlocked() || typeof museumGroup === 'undefined' || !museumGroup || typeof camera === 'undefined') return;
       const el = renderer.domElement, r = el.getBoundingClientRect();
-      const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-      const ray = new THREE.Raycaster();
-      ray.setFromCamera(ndc, camera);
-      const hit = ray.intersectObject(museumGroup, true).find(h => { for (let o = h.object; o; o = o.parent) if (o.userData && o.userData.laPosterAt) return true; return false; });
+      if (!_laClipNdc) { _laClipNdc = new THREE.Vector2(); _laClipRay = new THREE.Raycaster(); }
+      _laClipNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      _laClipRay.setFromCamera(_laClipNdc, camera);
+      const hit = _laClipRay.intersectObject(museumGroup, true).find(h => { for (let o = h.object; o; o = o.parent) if (o.userData && o.userData.laPosterAt) return true; return false; });
       if (!hit) return;
       let o = hit.object; while (o && !(o.userData && o.userData.laPosterAt)) o = o.parent;
       const rec = (laState().roles || []).find(x => x.at === o.userData.laPosterAt);

@@ -246,7 +246,11 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
     - the forklift reaches the big hangar: the haul road (a), and its own forklift there, bought from the wallet through the Post Office (b);
     - M20 real sizes, Jeremiah: "Go real sizes" (1.6 u/m). The plan is `LAYOUT-PLAN-real-sizes.md` on `qa-results-workshop`. Kelo does not build it: it is simply the world, and old saves move to it on load (`state.workshop.layoutVersion` 0→1, logged once, a diary line, nothing lost). Forklift rule: 3.5 m aisles, no pose within 0.31 m (`FL_MARGIN` 0.5 u) of anything, a P/D point per machine, rack and bay.
       - Step 1 (in progress, 2026-12-08): the hangar is 24 × 17 (22 in the plan; 24 so the lane is 5.8 u, the aisle with its margin), with a rear door onto a new forklift road behind it and the wing; a raised, drained apron outside the big door; the margin in both forklift hit checks; the migration.
-      - Next: step 2 (north building shell, aisles, P/D points) and step 4 (door 4, turning boxes). On hold for Jeremiah: step 3 (the Taurus's zone) and step 5 (wing +5 m or move a Haas).
+      - Step 1 done (`7e8141c`–`6a49255`); the apron/road slab heights fixed (`2bf6e35`); the haul run proven from Kelo's own build job with no stubs.
+      - Step 2 done (`eac51fc`, `7fe4630`): the north building (three storeys, freight lift shaft, south door across the road from the hangar's rear door, east dock door), 5.6-unit aisles, 12 P/D points; forklift deliveries to them proven (planned for all 12, live for 4, 0 hits).
+      - Jeremiah decided: the Taurus is replaced by a smaller real machine with a published footprint (step 3), the wing extends 5 m north and both Haas stay (step 5), and the vehicle yard moves off the plane's take-off strip ("move the parking lot").
+      - Next: the yard move (site being confirmed: the west candidates fail the margin between cars), then step 4 (door 4 turning boxes), then steps 3 and 5.
+      - The duplicate-name gate: check `js/*.js` without `js/vendor` (index.html writes `./js/...`; a check that matches no files proves nothing).
 - **Questions open with Jeremiah:**
   - whether the C-104 station and L-102 pier sheets override C-102;
   - whether road-line blasting (which never triggers on this map) should be enabled;

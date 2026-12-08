@@ -1,0 +1,60 @@
+== mksave 14:44:59
+console.warning: LA build laCoast ReferenceError: LA_BEACH_EDGE is not defined
+    at laCoast (http://localhost:8952/js/lacoast.js:1248:52)
+    at http://localhost:8952/js/lamap.js:211:15
+    at Array.forEach (<anonymous>)
+    at laBuildWorld (http://localhost:8952/js/lamap.js:209:63)
+    at laSceneEnter (http://loc
+saved {"unlocked":true,"la":{"v":1,"trips":0,"bag":[],"bought":[],"roles":[],"lastTripAt":0,"fares":0,"resume":null},"wallet":{"balance":321.5,"rows":1},"phase":"home"} keys 18 errors 1 [ 'aborted' ]
+== loadsave 14:46:24
+loaded {"laLoaded":true,"unlocked":true,"flag":{"at":1796741174119,"via":"test","receipt":null},"la":{"v":1,"trips":0,"bag":[],"bought":[],"roles":[],"lastTripAt":0,"fares":0,"resume":null},"phase":"home","wallet":{"balance":321.5,"rows":1,"last":[{"at":1796741174120,"amount":321.5,"source":"farm","note":"old-save test earnings"}]},"kuber":{"kuberCar":false,"fares":0},"botPos":[-1,3]}
+errors 0 []
+== visit 14:47:37
+75s phase to-station
+126s phase ticket
+149s phase waiting
+268s phase boarding
+284s phase riding-out
+700s phase tunnel-out
+807s phase arriving-la
+930s phase la
+930s in LA true
+930s over the footbridge true
+shot /tmp/claude-0/-home-user-Kelo-bot-1/06ca9d33-646a-5dad-8e57-1614bb0a2557/scratchpad/qa/pm/shots/pm-arrived.png
+1509s hollywood walk {"a":true,"b":true}
+shot /tmp/claude-0/-home-user-Kelo-bot-1/06ca9d33-646a-5dad-8e57-1614bb0a2557/scratchpad/qa/pm/shots/pm-hollywood.png
+1826s kuber ride {"r":true,"s":314,"fares":1}
+1827s phase leaving-la
+2084s phase riding-back
+2207s phase tunnel-back
+2208s phase arriving
+2756s phase home
+2756s home true
+shot /tmp/claude-0/-home-user-Kelo-bot-1/06ca9d33-646a-5dad-8e57-1614bb0a2557/scratchpad/qa/pm/shots/pm-home.png
+2763s result {"frames":5003,"maxWalkStep":3.72,"jumps":[{"d":3.64,"ph":"arriving","from":[192,-1506],"to":[191,-1502],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[191,-1502],"to":[189,-1499],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[189,-1499],"to":[188,-1496],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[188,-1496],"to":[187,-1492],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[187,-1492],"to":[185,-1489],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[185,-1489],"to":[184,-1486],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[184,-1486],"to":[183,-1482],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[183,-1482],"to":[181,-1479],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[181,-1479],"to":[180,-1475],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[180,-1475],"to":[179,-1472],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[179,-1472],"to":[177,-1469],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[177,-1469],"to":[176,-1465],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[176,-1465],"to":[175,-1462],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[175,-1462],"to":[173,-1458],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[173,-1458],"to":[172,-1455],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[172,-1455],"to":[171,-1452],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[171,-1452],"to":[170,-1448],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[170,-1448],"to":[168,-1445],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[168,-1445],"to":[167,-1441],"inLA":false,"kuber":false},{"d":3.64,"ph":"arriving","from":[167,-1441],"to":[166,-1438],"inLA":false,"kuber":false}],"nJumps":386,"phases":{"to-station":76,"ticket":43,"waiting":221,"boarding":30,"riding-out":642,"tunnel-out":279,"arriving-la":272,"la":1907,"leaving-la":502,"riding-back":293,"tunnel-back":5,"arriving":719,"home":14},"newRows":[],"balance":400,"fares":2,"laWorld":false,"camLayers":1}
+2763s errors 0 []
+== traffic 15:33:41
+sim s 8.7 samples 890
+sim s 22.3 samples 2465
+sim s 37.1 samples 4175
+sim s 52.0 samples 5425
+sim s 67.1 samples 7170
+sim s 82.1 samples 9295
+sim s 96.8 samples 11305
+sim s 109.8 samples 12390
+sim s 122.0 samples 12885
+sim s 133.0 samples 13410
+sim s 147.9 samples 14605
+sim s 160.9 samples 15015
+sim s 171.6 samples 15285
+sim s 185.0 samples 15910
+sim s 199.8 samples 16680
+sim s 213.9 samples 16975
+sim s 227.6 samples 17260
+sim s 236.6 samples 17440
+sim s 246.8 samples 17645
+{"simT":247.02566666666593,"maxV":13.306965319186666,"maxA":2.5000000000000466,"maxB":5.999999999999999,"hardWhy":{"crossing":9},"laneMed":1.75,"laneP5":1.75,"laneP95":1.75,"laneN":4000,"stops":34,"minGap":3.5001221348227216,"minGapSameWay_centres_m":92.48792447365332,"stuck":0,"redRun":0,"sig":{"left":2499,"right":5158},"carSpecs":[{"len_m":4.8,"vMax":11.5},{"len_m":4.8,"vMax":12.12},{"len_m":4.8,"vMax":13.37},{"len_m":4.8,"vMax":12.75},{"len_m":4.8,"vMax":13.37}],"bbox_m":{"len":5.28,"h":1.65,"w":2.19,"bottom":-0.134},"stopStates":{"red/red light":30,"amber/amber light":2,"green/crossing":2},"maxStopLine":0.088}
+errors 0 []
+== done 15:39:34
+
+[exited with code 0]

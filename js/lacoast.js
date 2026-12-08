@@ -1402,7 +1402,9 @@ LA_BUILDERS.push(function laCoast(W) {
 // three of them, without shadows, on the Low setting.
 const GULL_MIN_R = 20 * 1.6; // the tightest circle a soaring gull flies (20 m radius)
 const GULL_PIER_MARGIN = 4;  // units kept clear of the pier's footprint (deck, piles, ramp) when landing or circling
-const GULL_PIER_CLEAR = 3.5; // and how far above its deck a gull flies across it
+const GULL_PIER_CLEAR = 3.5; // and how far above the tallest thing on the pier under its path a gull flies across it
+const GULL_TURN_STAND = 2.0, GULL_TURN_FLY = 1.2; // how fast a gull turns (rad/s) standing and flying
+const GULL_UPM = 1.6;
 
 // The pier's footprint on the ground, as boxes {x0, x1, z0, z1}: read from the pier's own data (the walk, the
 // amusement square, the ramp, and the far end's walk, deck and landing), so a moved or reshaped pier still works
@@ -1432,7 +1434,109 @@ function laGullBeachSpot(boxes, x0, x1, zc, ground, rnd = Math.random) {
       }
       // (all tries fell on the pier: the beach well to one side of it)
       for (let z = zc + 60; z > zc - 200; z -= 7) for (let x = x0; x <= x1; x += 5) if (!laInBoxes(boxes, x, z, GULL_PIER_MARGIN)) return { x, z, y: ground(x, z) };
-      return { x: x0, z: zc - 60, y: ground(x0, zc - 60) };
+      return null; // nowhere clear: the caller keeps the gull where it is
+    }
+
+// The pier's structures as boxes with their tops ({x0, x1, z0, z1, top}): every mesh of the coast world that
+// stands on the pier's footprint (the arch, the carousel canopy, the wheel, rails, lamps...), read from the
+// built world, so whatever stands on the pier now is counted
+function laPierStructures(W, boxes) {
+      const out = [];
+      if (!W || !W.group || !boxes.length) return out;
+      const bb = new THREE.Box3();
+      W.group.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(W.group.matrixWorld).invert();
+      W.group.traverse(o => {
+        if (!o.isMesh || !o.geometry) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        if (!o.geometry.boundingBox) return;
+        bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(inv); // (in the coast world's own frame)
+        if (bb.max.x - bb.min.x > 400 || bb.max.z - bb.min.z > 400) return; // ground, sea, sky: not a structure
+        const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
+        if (laInBoxes(boxes, cx, cz, GULL_PIER_MARGIN)) out.push({ x0: bb.min.x, x1: bb.max.x, z0: bb.min.z, z1: bb.max.z, top: bb.max.y });
+      });
+      return out;
+    }
+
+// How high a gull must fly to cross from (ax, az) to (bx, bz): above the tallest pier structure within
+// `corridor` units of that line, plus a margin (and never lower than `base`)
+function laGullCrossY(structs, ax, az, bx, bz, base, corridor = 16) {
+      let top = -Infinity;
+      const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, bz - az) / 3));
+      for (const s of structs) {
+        if (s.top <= top) continue;
+        for (let i = 0; i <= n; i++) {
+          const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n;
+          if (x > s.x0 - corridor && x < s.x1 + corridor && z > s.z0 - corridor && z < s.z1 + corridor) { top = s.top; break; }
+        }
+      }
+      return Math.max(base, top + GULL_PIER_CLEAR);
+    }
+
+// One gull, one step. Its travel always follows its body: the body turns at a real rate (about 2 rad/s
+// standing, 1.2 flying) and it moves along the way it faces, so it never flies sideways or backwards.
+// env: { speed, night, boxes, structs, base, beachSpot, ground }
+function laGullStep(u, dt, env) {
+      const { speed, night } = env;
+      if (u.yaw === undefined) u.yaw = u.heading;
+      const turnTo = (want, rate) => { let d = want - u.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); u.yaw += Math.max(-rate * dt, Math.min(rate * dt, d)); return Math.abs(d); };
+      const fly = (want, sp) => { // turn toward `want`, then move along the body (slower while the turn is big)
+        const err = turnTo(want, GULL_TURN_FLY);
+        const v = sp * Math.max(0.25, Math.cos(Math.min(err, Math.PI / 2)));
+        u.x += Math.sin(u.yaw) * v * dt; u.z += Math.cos(u.yaw) * v * dt;
+        return err;
+      };
+      u.timer -= dt;
+      if (u.mode === 'stand') {
+        if (u.takeoff) {
+          // Face along the circle first, then go: the take-off runs straight along the body
+          const want = Math.atan2(-(u.z - u.cz), u.x - u.cx);
+          if (turnTo(want, GULL_TURN_STAND) < 0.05) { u.mode = 'soar'; u.takeoff = false; u.alt = u.y; u.timer = 30 + Math.random() * 60; }
+        } else if (u.timer <= 0 && !night) {
+          // A wide circle (20-40 m radius) round a centre beside it, clear of the pier all the way round
+          for (let k = 0; k < 12; k++) {
+            const ang = Math.random() * Math.PI * 2, r = GULL_MIN_R + Math.random() * GULL_MIN_R;
+            const cx = u.x - Math.cos(ang) * r, cz = u.z - Math.sin(ang) * r;
+            if (!laGullCircleClear(env.boxes, cx, cz, r)) continue;
+            u.r = r; u.cx = cx; u.cz = cz; u.takeoff = true;
+            break;
+          }
+          if (!u.takeoff) u.timer = 5 + Math.random() * 10; // no clear circle from here just now: wait
+        } else {
+          if (Math.random() < dt * 0.15) u.heading += (Math.random() - 0.5) * 1.5; // looking about
+          turnTo(u.heading, GULL_TURN_STAND);
+        }
+      } else if (u.mode === 'soar') {
+        // Follow the circle: along its tangent, steering back onto it
+        const px = u.x - u.cx, pz = u.z - u.cz, d = Math.hypot(px, pz) || 1, k = (d - u.r) / u.r;
+        const vx = -pz / d - (px / d) * k * 2, vz = px / d - (pz / d) * k * 2;
+        fly(Math.atan2(vx, vz), speed);
+        u.alt = Math.min(u.alt + 1.6 * GULL_UPM * dt, env.ground(u.x, u.z) + 18 * GULL_UPM);
+        u.y = u.alt;
+        if (u.timer <= 0 || night) {
+          const tgt = env.beachSpot();
+          if (tgt) { u.mode = 'land'; u.target = tgt; u.stage = 0; u.crossY = laGullCrossY(env.structs, u.x, u.z, tgt.x, tgt.z, env.base); }
+          else u.timer = 10;
+        }
+      } else if (u.mode === 'land' && u.stage !== 2) {
+        // Landing: up above anything on the pier along the way (if lower), across to above the spot, then down
+        const want = Math.atan2(u.target.x - u.x, u.target.z - u.z);
+        if (u.stage === 0) { turnTo(want, GULL_TURN_FLY); if (u.y < u.crossY) u.y = Math.min(u.crossY, u.y + 1.6 * GULL_UPM * dt); else u.stage = 1; }
+        else {
+          const d = Math.hypot(u.target.x - u.x, u.target.z - u.z);
+          if (d < 1) u.stage = 2;
+          else fly(want, Math.min(speed, 0.5 + d * 1.2));
+        }
+      } else if (u.mode === 'land') {
+        const dx = u.target.x - u.x, dy = u.target.y - u.y, dz = u.target.z - u.z, d = Math.hypot(dx, dy, dz);
+        if (d < 0.05) { u.mode = 'stand'; u.x = u.target.x; u.y = u.target.y; u.z = u.target.z; u.heading = u.yaw; u.timer = night ? 1e9 : 15 + Math.random() * 40; }
+        else {
+          // Dropping onto the spot (it is under it already: the last metre or so is mostly down)
+          const step = Math.min(d, Math.max(1, Math.min(speed, d * 1.2)) * dt);
+          u.x += dx / d * step; u.y += dy / d * step; u.z += dz / d * step;
+        }
+      }
+      if (u.mode === 'stand' && u.timer > 1e8 && !night) u.timer = Math.random() * 10; // morning: off they go
     }
 
 // Is a circle (centre, radius) clear of the pier's footprint all the way round?
@@ -1457,7 +1561,9 @@ function laBuildGulls(W, pierZ) {
       // Never on, under or right beside the pier (deck, piles, ramp, the far end): its footprint plus a margin
       const pierBoxes = laPierFootprint(W);
       const beachSpot = () => laGullBeachSpot(pierBoxes, beachX0, beachX1, pierZ, laGroundLocal);
-      const clearY = (W.pier ? W.pier.Y : LA_PIER_Y) + GULL_PIER_CLEAR; // flying over the pier, at least this high
+      const base = (W.pier ? W.pier.Y : LA_PIER_Y) + GULL_PIER_CLEAR; // flying over the pier, at least this high
+      const env = { speed: 9 * M, night: false, boxes: pierBoxes, structs: [], base, beachSpot, ground: laGroundLocal };
+      let structsDone = false;
       const gulls = [];
       for (let i = 0; i < (low ? 3 : 6); i++) {
         const g = new THREE.Group();
@@ -1472,62 +1578,20 @@ function laBuildGulls(W, pierZ) {
         g.add(body, head, bill, tail, legs, wingL, wingR);
         g.traverse(o => { if (o.isMesh) o.castShadow = !low; });
         const s = beachSpot();
+        if (!s) continue;
         g.position.set(s.x, s.y, s.z);
         W.group.add(g);
         gulls.push({ g, wingL, wingR, legs, mode: 'stand', x: s.x, y: s.y, z: s.z, heading: Math.random() * 6.28, timer: 2 + Math.random() * 20,
           cx: 0, cz: 0, r: 20 + Math.random() * 15, ang: 0, alt: 0, target: null, phase: Math.random() * 6 });
       }
-      const speed = 9 * M;
       W.ticks.push((t, dt = 1 / 60) => {
         dt = Math.min(0.1, Math.max(0.001, dt || 1 / 60));
-        const night = typeof skyDarkness === 'function' && skyDarkness() > 0.5;
+        // (the pier's structures, read once the whole coast world is built)
+        if (!structsDone) { structsDone = true; env.structs = laPierStructures(W, pierBoxes); }
+        env.night = typeof skyDarkness === 'function' && skyDarkness() > 0.5;
         for (const u of gulls) {
-          u.timer -= dt;
-          if (u.mode === 'stand') {
-            if (u.timer <= 0 && !night) {
-              // A wide circle (20-40 m radius) round a centre beside it: at 9 m/s that is one turn every 14-28 s
-              // (the whole circle clear of the pier, so it never climbs out under or through the deck)
-              for (let k = 0; k < 12; k++) {
-                const ang = Math.random() * Math.PI * 2, r = GULL_MIN_R + Math.random() * GULL_MIN_R;
-                const cx = u.x - Math.cos(ang) * r, cz = u.z - Math.sin(ang) * r;
-                if (!laGullCircleClear(pierBoxes, cx, cz, r)) continue;
-                u.mode = 'soar'; u.ang = ang; u.r = r; u.cx = cx; u.cz = cz; u.alt = u.y; u.timer = 30 + Math.random() * 60;
-                break;
-              }
-              if (u.mode !== 'soar') u.timer = 5 + Math.random() * 10; // no clear circle from here just now: wait
-            } else if (Math.random() < dt * 0.15) u.heading += (Math.random() - 0.5) * 1.5; // looking about
-          } else if (u.mode === 'soar') {
-            u.ang += speed / Math.max(GULL_MIN_R, u.r) * dt; // never tighter than the minimum circle
-            u.x = u.cx + Math.cos(u.ang) * u.r; u.z = u.cz + Math.sin(u.ang) * u.r;
-            u.alt = Math.min(u.alt + 1.6 * M * dt, laGroundLocal(u.x, u.z) + 18 * M);
-            u.y = u.alt;
-            u.heading = -u.ang;
-            if (u.timer <= 0 || night) { u.mode = 'land'; u.target = beachSpot(); u.stage = 0; }
-          } else if (u.mode === 'land' && u.stage !== 2) {
-            // Landing: first up above the pier's height (if lower), then across to above the spot, then down onto it
-            if (u.stage === 0) { if (u.y < clearY) u.y = Math.min(clearY, u.y + 1.6 * M * dt); else u.stage = 1; }
-            else {
-              const dx = u.target.x - u.x, dz = u.target.z - u.z, d = Math.hypot(dx, dz);
-              if (d < 0.3) u.stage = 2;
-              else { const step = Math.min(d, speed * dt); u.x += dx / d * step; u.z += dz / d * step; u.heading = Math.atan2(dx, dz); }
-            }
-          } else if (u.mode === 'land') {
-            const dx = u.target.x - u.x, dy = u.target.y - u.y, dz = u.target.z - u.z, d = Math.hypot(dx, dy, dz);
-            if (d < 0.05) { u.mode = 'stand'; u.x = u.target.x; u.y = u.target.y; u.z = u.target.z; u.timer = night ? 1e9 : 15 + Math.random() * 40; }
-            else {
-              const step = Math.min(d, Math.max(1, Math.min(speed, d * 1.2)) * dt);
-              u.x += dx / d * step; u.y += dy / d * step; u.z += dz / d * step;
-              u.heading = Math.atan2(dx, dz);
-            }
-          }
-          if (u.mode === 'stand' && u.timer > 1e8 && !night) u.timer = Math.random() * 10; // morning: off they go
+          laGullStep(u, dt, env);
           u.g.position.set(u.x, u.y, u.z);
-          // Turn toward the heading at a real rate, never in one frame (standing about 2 rad/s, flying about 1.2)
-          if (u.yaw === undefined) u.yaw = u.heading;
-          let dYaw = u.heading - u.yaw;
-          dYaw = Math.atan2(Math.sin(dYaw), Math.cos(dYaw));
-          const maxTurn = (u.mode === 'stand' ? 2.0 : 1.2) * dt;
-          u.yaw += Math.max(-maxTurn, Math.min(maxTurn, dYaw));
           u.g.rotation.y = u.yaw;
           u.g.rotation.z = u.mode === 'soar' ? -0.25 : 0;
           const up = u.mode === 'stand';

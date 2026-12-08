@@ -42,7 +42,10 @@ const BUILD_PLANS = [
 const BUILD_TOOLS = {
   hammer: { ask: 'A claw hammer', re: /^(?!.*jack ?hammer).*(hammer|mallet)/i },
   saw: { ask: 'A hand saw', re: /\bsaw\b|handsaw/i },
-  drill: { ask: 'A cordless drill', re: /drill(?! bits?)/i }
+  drill: { ask: 'A cordless drill', re: /drill(?! bits?)/i },
+  // (a big project's stage with a pallet or more of something: Jeremiah, 8 Dec, "he should ask for a forklift
+  // if he doesn't already have one"; js/forklift.js drives it)
+  forklift: { ask: 'An electric forklift', re: /fork ?lift|lift truck/i }
 };
 
 // --- Big projects in stages (the Life panel's "Ideas & Plans": lighthouse, observatory, ferry pier...) ---
@@ -189,7 +192,7 @@ function megaScaledHours(h) { return Math.round(h * MEGA_TIME_SCALE * 10) / 10; 
 // valley-builds list use BUILD_PLANS only, so he starts these on purpose: js/longterm-ui.js)
 const MEGA_BUILD_PLANS = MEGA_BUILDS.flatMap(b => b.stages.map((s, i) => ({
   key: `mega_${b.id}_${i + 1}`, name: `${b.title}: ${s.name}`, wiki: b.wiki, emoji: b.emoji,
-  materials: s.materials, tools: s.tools,
+  materials: s.materials, tools: s.materials.some(m => m.haul && m.haul.n >= m.haul.pallet) ? s.tools.concat('forklift') : s.tools,
   mega: { id: b.id, stage: i + 1, steps: b.stages.length, title: b.title, stageName: s.name, work: b.work,
     realHours: (MEGA_STAGE_WORK[`${b.id}_${i + 1}`] || { h: 8 }).h, realCureHours: (MEGA_STAGE_WORK[`${b.id}_${i + 1}`] || { cure: 0 }).cure,
     hours: megaScaledHours((MEGA_STAGE_WORK[`${b.id}_${i + 1}`] || { h: 8 }).h), cureHours: megaScaledHours((MEGA_STAGE_WORK[`${b.id}_${i + 1}`] || { cure: 0 }).cure) }
@@ -298,7 +301,8 @@ function allocateMaterials(plan) {
 
 // What is still missing for a plan: materials and tools he doesn't have yet
 function missingFor(plan) {
-      const owned = typeof buildableOwnedNames === 'function' ? buildableOwnedNames() : ownedItemNames();
+      // (his vehicles count too: a forklift he has is in his yard, not among his things)
+      const owned = (typeof buildableOwnedNames === 'function' ? buildableOwnedNames() : ownedItemNames()).concat((state.vehicles || []).map(v => v && v.name).filter(Boolean));
       return {
         materials: allocateMaterials(plan).filter(a => !a.item).map(a => a.m),
         tools: plan.tools.filter(t => !owned.some(n => BUILD_TOOLS[t].re.test(n)))
@@ -567,7 +571,8 @@ function projectChance() {
 
 function projectInventoryScore(plan) {
       if (!plan) return -999;
-      const owned = typeof buildableOwnedNames === 'function' ? buildableOwnedNames() : ownedItemNames();
+      // (his vehicles count too: a forklift he has is in his yard, not among his things)
+      const owned = (typeof buildableOwnedNames === 'function' ? buildableOwnedNames() : ownedItemNames()).concat((state.vehicles || []).map(v => v && v.name).filter(Boolean));
       const alloc = allocateMaterials(plan);
       const haveMat = alloc.filter(a => a.item).length;
       const missMat = alloc.length - haveMat;

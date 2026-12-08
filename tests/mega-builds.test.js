@@ -310,6 +310,17 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     assert.equal(await runInCtx(ctx, `buildUntil('hd')`), true);
     assert.equal(runInCtx(ctx, `state.projects[0].work.hauled[0]`), 69);
   });
+
+  it('a stage with a pallet or more of something asks for a forklift, unless he already has one', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js', 'js/disposal.js', 'js/longterm-data.js', 'js/projects.js']);
+    runInCtx(ctx, `state.belongings = []; state.vehicles = []; state.toolInventory = [];`);
+    assert.deepEqual([...runInCtx(ctx, `planFor('mega_lighthouse_1').tools`)], ['hammer', 'forklift']);
+    assert.deepEqual([...runInCtx(ctx, `planFor('mega_boathouse_restore_4').tools`)], ['hammer', 'drill']);   // 10 bundles: under a pallet
+    assert.ok(runInCtx(ctx, `missingFor(planFor('mega_lighthouse_1')).tools`).includes('forklift'));
+    assert.equal(runInCtx(ctx, `BUILD_TOOLS.forklift.ask`), 'An electric forklift');
+    runInCtx(ctx, `state.vehicles.push({ id: 'f', name: 'Electric forklift' });`);
+    assert.ok(!runInCtx(ctx, `missingFor(planFor('mega_lighthouse_1')).tools`).includes('forklift'));
+  });
 });
 
 // js/woodshop.js wraps buildProject: only a lumber stage of a big project is milled in the woodshop

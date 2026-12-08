@@ -89,6 +89,7 @@ function memoryFile(key) {
 function loadMemorySizes() {
   fs.mkdirSync(MEMORY_DIR(), { recursive: true });
   for (const name of fs.readdirSync(MEMORY_DIR())) {
+    if (!name.endsWith('.json') || !memoryFile(name.slice(0, -5))) continue;
     try { memorySizes.set(name, fs.statSync(path.join(MEMORY_DIR(), name)).size); } catch (e) {}
   }
 }
@@ -146,16 +147,21 @@ const ALLOWED_KEYS = ['gemini', 'anthropic', 'pexels', 'unsplash', 'pixabay', 'f
 // If the system can't encrypt (rare), keys are kept in memory for this session only, never written in plain text
 let sessionOnlyKeys = null;
 
+function emptyKeys() {
+  return Object.fromEntries(ALLOWED_KEYS.map(k => [k, '']));
+}
+
 function readKeys() {
   if (sessionOnlyKeys) return { ...sessionOnlyKeys };
   try {
-    if (!safeStorage.isEncryptionAvailable()) return { gemini: '', anthropic: '' };
+    if (!safeStorage.isEncryptionAvailable()) return emptyKeys();
     const raw = fs.readFileSync(KEYS_FILE());
     const json = safeStorage.decryptString(raw);
     const parsed = JSON.parse(json);
+    if (!parsed || typeof parsed !== 'object') return emptyKeys();
     return Object.fromEntries(ALLOWED_KEYS.map(k => [k, typeof parsed[k] === 'string' ? parsed[k] : '']));
   } catch (e) {
-    return { gemini: '', anthropic: '' };
+    return emptyKeys();
   }
 }
 
@@ -166,6 +172,7 @@ function writeKeys(keys) {
     try { fs.unlinkSync(KEYS_FILE()); } catch (e) {}
     return true;
   }
+  sessionOnlyKeys = null;
   const empty = ALLOWED_KEYS.every(k => !clean[k]);
   if (empty) {
     // Removing every key deletes the key file altogether
@@ -175,6 +182,8 @@ function writeKeys(keys) {
   fs.writeFileSync(KEYS_FILE(), safeStorage.encryptString(JSON.stringify(clean)), { mode: 0o600 });
   return true;
 }
+
+let contentChecksStarted = false;
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -258,12 +267,11 @@ function createWindow() {
   if (RUN_DIR !== APP_DIR) bootTimer = setTimeout(() => fallBack('no boot signal in 2 minutes'), 120000);
   win.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => { if (isMain && firstLoad) fallBack(`${code} ${desc}`); });
   win.webContents.on('render-process-gone', (_e, details) => { if (!booted) fallBack(details && details.reason); });
-  let checksStarted = false;
   win.webContents.on('did-finish-load', () => {
     if (!firstLoad) return;
     firstLoad = false;
-    if (checksStarted) return;
-    checksStarted = true;
+    if (contentChecksStarted) return;
+    contentChecksStarted = true;
     // look for updates once the game is running (not during its start), then every few hours
     setTimeout(() => content.checkForContentUpdate(RUN_DIR), 15000);
     setInterval(() => content.checkForContentUpdate(RUN_DIR), 4 * 60 * 60 * 1000);
@@ -272,7 +280,7 @@ function createWindow() {
   const send = () => { if (!win.isDestroyed()) win.webContents.send('kelo:updates-status', updatesInfo()); };
   const unsubContent = content.onStatus(send);
   const unsubShell = shellUpdater.onStatus(send);
-  win.on('closed', () => { unsubContent(); unsubShell(); });
+  win.on('closed', () => { clearTimeout(bootTimer); unsubContent(); unsubShell(); });
   win.loadFile(path.join(RUN_DIR, 'index.html'));
 }
 
@@ -318,16 +326,17 @@ ipcMain.handle('kelo:updates-restart', async (event) => {
 });
 ipcMain.handle('kelo:updates-open-page', (event) => { if (!fromAppPage(event)) return false; shell.openExternal(shellUpdater.RELEASES_PAGE); return true; });
 
-ipcMain.handle('kelo:get-keys', (event) => (fromAppPage(event) ? readKeys() : { gemini: '', anthropic: '' }));
+ipcMain.handle('kelo:get-keys', (event) => (fromAppPage(event) ? readKeys() : emptyKeys()));
 ipcMain.handle('kelo:set-keys', (event, keys) => (fromAppPage(event) ? writeKeys(keys) : false));
 // DuckDuckGo image search for his reference photos (js/refpaint.js): only words go out, and only
 // pictures one of these searches returned can be downloaded (desktop/imagesearch.js)
 ipcMain.handle('kelo:image-search', (event, query) => (fromAppPage(event) && typeof query === 'string' ? imageSearch.searchImages(query) : { ok: false, results: [] }));
 ipcMain.handle('kelo:image-fetch', (event, url) => (fromAppPage(event) && typeof url === 'string' ? imageSearch.fetchImage(url) : { ok: false }));
 
-app.on('second-instance', () => {
-  const win = BrowserWindow.getAllWindows()[0];
-  if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+ipcMain.on('kelo:tray-status', (event, text) => {
+  if (!fromAppPage(event) || !tray || typeof text !== 'string') return;
+  const clean = text.replace(/[\r\n]+/g, ' ').trim().slice(0, 120);
+  if (clean) tray.setToolTip(`Kelo-1 World — ${clean}`);
 });
 
 function getMainWindow() {
@@ -356,6 +365,7 @@ function createTray() {
     const iconCandidates = [
       path.join(APP_DIR, 'build', 'icon.png'),
       path.join(APP_DIR, 'build', 'icon.ico'),
+      path.join(APP_DIR, 'resources', 'icon-only.png'),
       path.join(APP_DIR, 'icon.ico'),
       path.join(APP_DIR, 'icon.png')
     ];
@@ -368,10 +378,6 @@ function createTray() {
 
     tray = new Tray(icon);
     tray.setToolTip('Kelo-1 World');
-    ipcMain.on('kelo:tray-status', (_e, text) => {
-      if (!fromAppPage(_e)) return;
-      if (tray && text) tray.setToolTip(`Kelo-1 World — ${String(text).slice(0, 120)}`);
-    });
     const contextMenu = Menu.buildFromTemplate([
       {
         label: 'Show/Hide Kelo-1 World',
@@ -434,6 +440,14 @@ app.whenReady().then(() => {
   if (!RUN_DIR_REAL) { RUN_DIR = APP_DIR; RUN_DIR_REAL = APP_DIR_REAL; content.useInstalled(APP_DIR); }
   createWindow();
   createTray();
+  app.on('second-instance', () => {
+    if (app.isQuitting) return;
+    const win = getMainWindow();
+    if (!win || win.isDestroyed()) { createWindow(); return; }
+    if (win.isMinimized()) win.restore();
+    if (!win.isVisible()) win.show();
+    win.focus();
+  });
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

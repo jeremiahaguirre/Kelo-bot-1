@@ -29,24 +29,86 @@ function laBeachWalkPlan() {
       pts.forEach(q => { if (q.pier) { if (cur.length > 1) runs.push(cur); cur = []; } else cur.push(q); });
       if (cur.length > 1) runs.push(cur);
       // (each run's links up to the top of the sand: from its ends, at 35 degrees off square to the water)
-      const top = laSheet(LA_PLAN.sandEnd, 0).x - 2.5, links = [];
+      // (their top at the boardwalk's west edge (sheet x 318, js/lacity.js), where they step up on to it: not on
+      // the boardwalk or across its bike path)
+      const top = laPromenadePlan().x0, links = [];
       runs.forEach(r => [r[0], r[r.length - 1]].forEach((e, k) => {
         const dz = (top - e.x) * Math.tan(35 * Math.PI / 180) * (k === 0 ? 1 : -1);
         if (!laNearPier(top, e.z + dz, 4)) links.push([{ x: e.x, z: e.z }, { x: top, z: e.z + dz }]);
       }));
-      return { runs, links, w: 4.8 };
+      return { runs, links, w: 4.8, lw: 3.2 };   // (the walk 3 m wide, its links 2 m)
+    }
+
+// The points (about every 5 units) on the sand's surface strictly between x0 and x1 along z: a walk over the sand
+// following its curve, not one straight chord sunk into it (the sand is concave from the top down to the water)
+function laSandWay(x0, x1, z) {
+      const n = Math.max(1, Math.round(Math.abs(x1 - x0) / 5)), out = [];
+      for (let k = 1; k < n; k++) { const x = x0 + (x1 - x0) * k / n; out.push({ x, z, y: laGroundLocal(x, z) }); }
+      return out;
+    }
+// How far a spot (LA-local) is from the segment a-b
+function laSegDist(x, z, a, b) {
+      const ax = b.x - a.x, az = b.z - a.z, l2 = ax * ax + az * az || 1, t = Math.max(0, Math.min(1, ((x - a.x) * ax + (z - a.z) * az) / l2));
+      return Math.hypot(x - a.x - ax * t, z - a.z - az * t);
+    }
+// How far a spot is from the beach walk's nearest edge (its runs BW.w wide, its links BW.lw); negative on it
+function laBeachWalkGap(BW, x, z) {
+      let d = Infinity;
+      BW.runs.forEach(r => { for (let i = 1; i < r.length; i++) d = Math.min(d, laSegDist(x, z, r[i - 1], r[i]) - BW.w / 2); });
+      BW.links.forEach(([a, b]) => { d = Math.min(d, laSegDist(x, z, a, b) - BW.lw / 2); });
+      return d;
+    }
+// A walk slab between two points on the sand at heights ya and yb: its middle and its turn (rotation order YXZ:
+// ry along a to b, rx tipping its b end up when yb is higher), its top 0.09 above the sand at each end
+function laWalkSlabPose(a, b, ya, yb) {
+      const l = Math.hypot(b.x - a.x, b.z - a.z);
+      return { l, x: (a.x + b.x) / 2, y: (ya + yb) / 2 + 0.04, z: (a.z + b.z) / 2, rx: -Math.atan2(yb - ya, l), ry: Math.atan2(b.x - a.x, b.z - a.z) };
+    }
+// Where the beach's props stand (laBuildBeach): the volleyball courts, the lifeguard towers, the surfboard racks and
+// the umbrellas, each with the radius it takes up on the sand. None is on the beach walk or its links (laBeachWalkGap
+// at least LA_BEACH_PROP_GAP past its radius), none on the pier
+const LA_BEACH_PROP_GAP = 1.0;
+function laBeachPropPlan(BW) {
+      const clear = (x, z, r) => laBeachWalkGap(BW, x, z) >= r + LA_BEACH_PROP_GAP && !laNearPier(x, z, r + 2);
+      // (the courts: 13.6 by 25.6 with their long sides along the water; their corners and sides tested)
+      const courts = [930, 1010].map(py => { const c = laBeachSpot(py, 0.3); return { py, x: c.x, z: c.z, yaw: laBeachSeaYaw(py) + Math.PI / 2, hw: 6.8, hl: 12.8 }; });
+      const towers = [[0.82, 470, 1], [0.85, 1080, 2], [0.85, 1330, 3]].map(([f, py, num]) => { const c = laBeachSpot(py, f); return { f, py, num, x: c.x, z: c.z, r: 6.5 }; });
+      // (the racks near the beach access, moved along the sand off its links where one would stand on one)
+      const racks = [540, 1180].map(py0 => {
+        for (let k = 0; k < 12; k++) { const py = py0 + k * 6, c = laSheet(308, py); if (clear(c.x, c.z, 1.6)) return { py, x: c.x, z: c.z, r: 1.6 }; }
+        return null;
+      }).filter(Boolean);
+      const umbrellas = [];
+      for (let i = 0; i < 22; i++) {
+        const py = 420 + i * 48 + ((i * 37) % 20), f = [0.18, 0.4, 0.72][i % 3] + ((i * 53) % 10) * 0.006;
+        // (the lines he walks down to the water at sheet rows 1100 and 1120, and the courts, kept clear)
+        if (Math.abs(py - 1100) < 14 || Math.abs(py - 1120) < 14 || (py > 905 && py < 1040 && f < 0.5)) continue;
+        const c = laBeachSpot(py, f);
+        // (its pole and the towel beside it: 2.3 units round the pole)
+        if (!clear(c.x, c.z, 2.3)) continue;
+        umbrellas.push({ i, x: c.x, z: c.z, r: 2.3 });
+      }
+      return { courts, towers, racks, umbrellas };
+    }
+// The points round a court's edge (every 2 units), for testing it against the walk
+function laCourtEdge(ct) {
+      const out = [], c = Math.cos(ct.yaw), s = Math.sin(ct.yaw);
+      for (let u = -ct.hw; u <= ct.hw + 1e-9; u += 2) for (const v of [-ct.hl, ct.hl]) out.push({ x: ct.x + u * c + v * s, z: ct.z - u * s + v * c });
+      for (let v = -ct.hl; v <= ct.hl + 1e-9; v += 2) for (const u of [-ct.hw, ct.hw]) out.push({ x: ct.x + u * c + v * s, z: ct.z - u * s + v * c });
+      return out;
     }
 
 function laBuildBeach(W) {
       const M = laMaterials(), g = new THREE.Group();
       g.name = 'la-beach';
-      const S = laSheet;
       // two volleyball courts on the sand south of the pier
       const sandNet = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
-      // (their long sides along the water, as on L-102; a third of the way down the sand)
-      [930, 1010].forEach(py => {
-        const c = laBeachSpot(py, 0.3), y = laGroundLocal(c.x, c.z), ct = new THREE.Group();
-        ct.position.set(c.x, y, c.z); ct.rotation.y = laBeachSeaYaw(py) + Math.PI / 2;
+      // (their long sides along the water, as on L-102; a third of the way down the sand: laBeachPropPlan)
+      const BW = laBeachWalkPlan(), PP = laBeachPropPlan(BW);
+      W.beachWalk = BW;
+      PP.courts.forEach(C => {
+        const y = laGroundLocal(C.x, C.z), ct = new THREE.Group();
+        ct.position.set(C.x, y, C.z); ct.rotation.y = C.yaw;
         // court lines (a blue rope rectangle) and the net across the middle
         [[0, -12.8, 12.8, 0.1], [0, 12.8, 12.8, 0.1]].forEach(([dx, dz, w, d]) => laBox(ct, w, 0.03, d, M.canopy, dx, 0.02, dz, { shadow: false }));
         [-6.4, 6.4].forEach(dx => laBox(ct, 0.1, 0.03, 25.6, M.canopy, dx, 0.02, 0, { shadow: false }));
@@ -59,7 +121,7 @@ function laBuildBeach(W) {
       const orange = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
       // (near the water, facing out to sea square to it)
       const tower = (f, py, num) => {
-        const c = laBeachSpot(py, f), y = laGroundLocal(c.x, c.z), t = new THREE.Group();
+        const c = laBeachSpot(py, f), y = laGroundLocal(c.x, c.z), t = new THREE.Group();   // (laBeachPropPlan's towers)
         t.position.set(c.x, y, c.z); t.rotation.y = laBeachSeaYaw(py);
         const blue = new THREE.MeshStandardMaterial({ color: 0x7cc4e8, roughness: 0.6 }), wood = new THREE.MeshStandardMaterial({ color: 0xd8c3a0, roughness: 0.8 });
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => laBox(t, 0.24, 4.2, 0.24, wood, a * 1.8, 2.1, b * 1.8));
@@ -83,10 +145,10 @@ function laBuildBeach(W) {
         laBox(t, 1.6, 0.15, 5.6, wood, 0, 2.1, 4.2, { rx: 0.75 });
         g.add(t);
       };
-      [[0.82, 470, 1], [0.85, 1080, 2], [0.85, 1330, 3]].forEach(([f, y, n]) => tower(f, y, n));
-      // surfboard racks near the beach access
-      [540, 1180].forEach(py => {
-        const c = S(308, py), y = laGroundLocal(c.x, c.z);
+      PP.towers.forEach(T => tower(T.f, T.py, T.num));
+      // surfboard racks near the beach access (off its links)
+      PP.racks.forEach(c => {
+        const y = laGroundLocal(c.x, c.z);
         [-1.1, 1.1].forEach(dz => laBox(g, 0.12, 1.8, 0.12, M.boardwalk, c.x, y + 0.9, c.z + dz));
         laBox(g, 0.12, 0.12, 2.4, M.boardwalk, c.x, y + 1.5, c.z);
         [0xf59e0b, 0x38bdf8, 0xef4444].forEach((col, k) => {
@@ -96,31 +158,25 @@ function laBuildBeach(W) {
       });
       // shade cabanas and umbrellas dotted over the sand
       const cols = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf472b6];
-      // (over the sand either side of the beach promenade, clear of the pier, the courts, the promenade itself and
-      // the lines he walks down to the water at sheet rows 1100 and 1120)
-      const BW = laBeachWalkPlan(), onWalk = (x, z) => BW.runs.some(r => r.some(q => Math.hypot(q.x - x, q.z - z) < BW.w / 2 + 3.5));
-      W.beachWalk = BW;
-      for (let i = 0; i < 22; i++) {
-        const py = 420 + i * 48 + ((i * 37) % 20), f = [0.18, 0.4, 0.72][i % 3] + ((i * 53) % 10) * 0.006;
-        if (Math.abs(py - 1100) < 14 || Math.abs(py - 1120) < 14 || (py > 905 && py < 1040 && f < 0.5)) continue;
-        const c = laBeachSpot(py, f);
-        if (laNearPier(c.x, c.z, 6) || onWalk(c.x, c.z)) continue;
-        const y = laGroundLocal(c.x, c.z);
+      // (over the sand either side of the beach promenade, clear of the pier, the courts, the beach walk and its links
+      // and the lines he walks down to the water: laBeachPropPlan)
+      PP.umbrellas.forEach(({ i, x, z }) => {
+        const c = { x, z }, y = laGroundLocal(c.x, c.z);
         laCyl(g, 0.06, 0.06, 3.8, M.white, c.x, y + 1.9, c.z, 6);
         const cone = new THREE.Mesh(new THREE.ConeGeometry(2.2, 0.8, 10), new THREE.MeshStandardMaterial({ color: cols[i % cols.length], roughness: 0.7, side: THREE.DoubleSide }));
         cone.position.set(c.x, y + 3.9, c.z); cone.castShadow = true; g.add(cone);
         laBox(g, 1.4, 0.04, 2.8, new THREE.MeshStandardMaterial({ color: cols[(i + 2) % cols.length], roughness: 0.9 }), c.x + 1.5, y + 0.03, c.z, { shadow: false });
-      }
+      });
       // the beach promenade along the sand (L-102) and its angled paths up to the promenade at the top: 3 m concrete
       // on the sand, following its fall
       const walkMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.9 });
       const seg = (a, b, w) => {
-        const l = Math.hypot(b.x - a.x, b.z - a.z), ya = laGroundLocal(a.x, a.z), yb = laGroundLocal(b.x, b.z);
-        const m = laBox(g, w, 0.1, l + 0.4, walkMat, (a.x + b.x) / 2, (ya + yb) / 2 + 0.04, (a.z + b.z) / 2, { shadow: false });
-        m.rotation.order = 'YXZ'; m.rotation.set(Math.atan2(yb - ya, l), Math.atan2(b.x - a.x, b.z - a.z), 0);
+        const P = laWalkSlabPose(a, b, laGroundLocal(a.x, a.z), laGroundLocal(b.x, b.z));
+        const m = laBox(g, w, 0.1, P.l + 0.4, walkMat, P.x, P.y, P.z, { shadow: false });
+        m.rotation.order = 'YXZ'; m.rotation.set(P.rx, P.ry, 0);
       };
       BW.runs.forEach(r => { for (let i = 1; i < r.length; i++) seg(r[i - 1], r[i], BW.w); });
-      BW.links.forEach(([a, b]) => seg(a, b, 3.2));
+      BW.links.forEach(([a, b]) => seg(a, b, BW.lw));
       laMergeStatic(g);
       W.group.add(g);
     }
@@ -178,7 +234,7 @@ function laFacePier(yaw) { laFace(laPierYaw(yaw)); }
 // pier's turn puts it, its foot straight across the promenade's west edge (sheet x 318) level with the promenade;
 // a slab sloping between them (two triangles, so its four corners are exact), and the same as the floor he walks on
 function laPierRampPlan() {
-      const a = laPierPt(laSheet(298, 715)), b = laPierPt(laSheet(298, 775)), x0 = laSheet(318, 0).x;
+      const a = laPierPt(laSheet(298, 715)), b = laPierPt(laSheet(298, 775)), x0 = laPromenadePlan().x0;
       const yTop = LA_PIER_Y, yFoot = laGroundLocal(x0 + 0.5, 0) + 0.2;
       return { head: [a, b], foot: [{ x: x0, z: a.z }, { x: x0, z: b.z }], yTop, yFoot, mid: { x: x0, z: (a.z + b.z) / 2 }, headMid: { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 } };
     }
@@ -205,13 +261,21 @@ function laPierGroup(parent, name) {
       return inner;
     }
 
+// The pier's layout in its own frame (laPierPt puts it on the map): the walkway from the land, the amusement square
+// at its sea end, the observation deck off the walkway's north side at the land end, and the walk out west to the
+// far end (extZ, js/lapier.js laPierEndPlan); the deck's height Y
+function laPierPlan() {
+      const S = laSheet, walk = { a: S(180, 700), b: S(298, 790) }, sq = { a: S(60, 615), b: S(180, 835) };
+      const obs = { x0: walk.b.x - 13, x1: walk.b.x - 1, z0: walk.a.z - 9, z1: walk.a.z };
+      return { walk, sq, obs, extZ: { z0: sq.a.z + 14 - 3.2, z1: sq.a.z + 14 + 3.2 }, Y: LA_PIER_Y };
+    }
 function laBuildPier(W) {
       const M = laMaterials(), g = new THREE.Group();
       g.name = 'la-pier';
       const S = laSheet, Y = LA_PIER_Y, PF = laPierGroup(W.floors, 'la-pier-floors');
       const deck = new THREE.MeshStandardMaterial({ color: 0x8b6b4a, roughness: 0.85 }), pile = new THREE.MeshStandardMaterial({ color: 0x4a3b2c, roughness: 0.9 });
       // (the deck ends on the sand west of the promenade; a ramp runs up to it from the promenade)
-      const walk = { a: S(180, 700), b: S(298, 790) }, sq = { a: S(60, 615), b: S(180, 835) };
+      const PL = laPierPlan(), walk = PL.walk, sq = PL.sq;
       const plank = (a, b) => {
         laBox(g, b.x - a.x, 0.3, b.z - a.z, deck, (a.x + b.x) / 2, Y - 0.15, (a.z + b.z) / 2);
         laBox(PF, b.x - a.x, 0.1, b.z - a.z, M.proxy, (a.x + b.x) / 2, Y - 0.05, (a.z + b.z) / 2, { shadow: false });
@@ -226,7 +290,7 @@ function laBuildPier(W) {
       const rail = M.white;
       const railRun = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(-(z1 - z0), x1 - x0); laBox(g, l, 0.09, 0.09, rail, (x0 + x1) / 2, Y + 1.7, (z0 + z1) / 2, { ry: yaw }); for (let k = 0; k <= l; k += 2.0) laBox(g, 0.08, 1.7, 0.08, rail, x0 + (x1 - x0) * k / l, Y + 0.85, z0 + (z1 - z0) * k / l, { shadow: false }); };
       // (the north side open at the land end on to the observation deck)
-      const obs = { x0: walk.b.x - 13, x1: walk.b.x - 1, z0: walk.a.z - 9, z1: walk.a.z };
+      const obs = PL.obs;
       railRun(walk.a.x, walk.a.z, obs.x0, walk.a.z); railRun(obs.x1, walk.a.z, walk.b.x, walk.a.z); railRun(walk.a.x, walk.b.z, walk.b.x, walk.b.z);
       // the observation deck (L-102, beside the carousel at the land end): planks on piles, railings round its three
       // open sides, two benches facing the sea, two coin binoculars, its sign
@@ -237,7 +301,7 @@ function laBuildPier(W) {
       const obsSg = laSignPlane('OBSERVATION DECK', 4.4, 0.6, { bg: '#1e3a5f', fg: '#fde68a' }); obsSg.position.set((obs.x0 + obs.x1) / 2, Y + 2.6, obs.z1 - 0.1); obsSg.rotation.y = Math.PI; g.add(obsSg);
       [obs.x0 + 0.3, obs.x1 - 0.3].forEach(x => laBox(g, 0.12, 2.6, 0.12, M.steel, x, Y + 1.3, obs.z1 - 0.1));
       // (the west side open where the walk out to the observation deck starts, js/lapier.js)
-      const extZ = { z0: sq.a.z + 14 - 3.2, z1: sq.a.z + 14 + 3.2 };
+      const extZ = PL.extZ;
       railRun(sq.a.x, sq.a.z, sq.b.x, sq.a.z); railRun(sq.a.x, sq.b.z, sq.b.x, sq.b.z); railRun(sq.a.x, sq.a.z, sq.a.x, extZ.z0); railRun(sq.a.x, extZ.z1, sq.a.x, sq.b.z);
       railRun(sq.b.x, sq.a.z, sq.b.x, walk.a.z); railRun(sq.b.x, walk.b.z, sq.b.x, sq.b.z);
       // pier entrance welcome arch at the top of the ramp
@@ -518,11 +582,15 @@ function laBuildPier(W) {
       const lightPts = [];
       for (let x = walk.a.x; x <= walk.b.x + 0.1; x += 8) lightPts.push(laPierPt({ x, y: Y, z: walk.b.z - 0.3 }));
       laStringLights(W, lightPts, 4.2, 0.6);
-      // (walk, sq, extZ and obs are in the pier's own frame (local: laPierPt puts them on the map); the ramp,
-      // built square to the promenade, is on the map already: its box round its four corners)
-      const rc = W.pierRamp.head.concat(W.pierRamp.foot);
+      W.pier = laPierRecord(PL, W.pierRamp);
+    }
+// What the world keeps of the pier (W.pier): its layout (walk, sq, extZ and obs in the pier's own frame: local, so
+// laPierPt puts them on the map) and the ramp's box (built square to the promenade, on the map already: the box round
+// its four corners)
+function laPierRecord(PL, R) {
+      const rc = R.head.concat(R.foot);
       const ramp = { a: { x: Math.min(...rc.map(q => q.x)), z: Math.min(...rc.map(q => q.z)) }, b: { x: Math.max(...rc.map(q => q.x)), z: Math.max(...rc.map(q => q.z)) } };
-      W.pier = { walk, sq, Y, extZ, obs, ramp, local: true };
+      return { walk: PL.walk, sq: PL.sq, Y: PL.Y, extZ: PL.extZ, obs: PL.obs, ramp, local: true };
     }
 
 // The wheel turns a sixteenth at a time and pauses at the bottom to load (shorter with him aboard). Each step
@@ -1315,12 +1383,17 @@ async function laRentSurfboard(W) {
         const doorP = P(s.door.x, s.door.z + 2.6, LA_CURB);
         const zSurf = laSheet(0, 1100).z;
         const sandX = laSheet(305, 0).x, shoreX = laBeachEdge(zSurf), shallowX = shoreX - 3.3, waveX = shoreX - 10.0;   // (the waterline where he goes in: L-102's diagonal coast)
+        // (off the boardwalk at its west edge, a step down to the sand, then down the sand on its surface)
+        const offA = { x: pr.x0 + 0.3, z: zSurf, y: py }, offB = { x: pr.x0 - 0.3, z: zSurf, y: laGroundLocal(pr.x0 - 0.3, zSurf) };
         state.moodTitle = 'Heading to the surf';
         state.speechBubble = 'Time to catch a wave!';
         await laWalkLocal([
           { x: pxMid, z: doorP.z, y: py },
           { x: pxMid, z: zSurf, y: py },
+          offA, offB,
+          ...laSandWay(offB.x, sandX, zSurf),
           { x: sandX, z: zSurf, y: laGroundLocal(sandX, zSurf) },
+          ...laSandWay(sandX, shoreX, zSurf),
           { x: shoreX, z: zSurf, y: LA_SEA_Y },
           { x: shallowX, z: zSurf, y: LA_SEA_Y - 0.06 }
         ]);
@@ -1369,7 +1442,10 @@ async function laRentSurfboard(W) {
         // walk back to Pacific Surf Co. and return the board
         await laWalkLocal([
           { x: shoreX, z: zSurf, y: LA_SEA_Y },
+          ...laSandWay(shoreX, sandX, zSurf),
           { x: sandX, z: zSurf, y: laGroundLocal(sandX, zSurf) },
+          ...laSandWay(sandX, offB.x, zSurf),
+          offB, offA,
           { x: pxMid, z: zSurf, y: py },
           { x: pxMid, z: doorP.z, y: py },
           doorP
@@ -1403,6 +1479,7 @@ async function laGoSurfing(W) {
         state.moodTitle = 'Bodysurfing at Pacific Beach';
         state.speechBubble = 'Wading out to catch a wave!';
         await laWalkLocal([
+          ...laSandWay(p.door.x, edge + 1.5, zSurf),
           { x: edge + 1.5, z: zSurf, y: laGroundLocal(edge + 1.5, zSurf) },
           { x: shoreX, z: zSurf, y: LA_SEA_Y }
         ]);
@@ -1424,6 +1501,7 @@ async function laGoSurfing(W) {
         // back up the sand to where he came down
         await laWalkLocal([
           { x: edge + 1.5, z: zSurf, y: laGroundLocal(edge + 1.5, zSurf) },
+          ...laSandWay(edge + 1.5, p.door.x, zSurf),
           { x: p.door.x, z: p.door.z, y: p.door.y !== undefined ? p.door.y : laGroundLocal(p.door.x, p.door.z) }
         ]);
         state.happiness = Math.min(100, (state.happiness || 0) + 8);
@@ -1459,7 +1537,8 @@ LA_BUILDERS.push(function laCoast(W) {
       if (W.beachWalk) {
         const gy = (q) => ({ x: q.x, z: q.z, y: laGroundLocal(q.x, q.z) + 0.1 });
         W.beachWalk.runs.forEach(r => laNavAddLine(W, r.map(gy), 0.5));
-        W.beachWalk.links.forEach(([a, b]) => laNavAddLine(W, [gy(a), gy({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }), gy(b), { x, z: b.z, y: py }], 2.5));
+        // (each link's top at the boardwalk's west edge: a step up on to it there, then across to its walking line)
+        W.beachWalk.links.forEach(([a, b]) => laNavAddLine(W, [gy(a), gy({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }), gy(b), { x: b.x + 0.3, z: b.z, y: py }, { x, z: b.z, y: py }], 2.5));
       }
       laNavAddLine(W, [Q(W.pier.walk.a.x + 2, pz), Q(W.pier.walk.a.x - 1.5, pz), Q(W.pier.walk.a.x - 1.5, cs.z), laPierPt(cs)], 6);
 
@@ -1520,7 +1599,9 @@ LA_BUILDERS.push(function laCoast(W) {
       }
       if (W.pierStalls) {
         Object.values(W.pierStalls).forEach(st => {
-          laPlace(W, st.id, st.title, Q(st.x, st.z), [Q(st.x, pz)]);
+          // (joined to the walkway's line straight across from its counter, not to whichever line is nearest behind it:
+          // the observation deck's runs past the stalls' backs, and a way in from there would cross the carousel)
+          laPlace(W, st.id, st.title, Q(st.x, st.z), [Q(st.x, pz)], { joinAt: Q(st.x, pz) });
         });
       }
       laPlace(W, 'beach', 'the beach', { x: laSheet(300, 1100).x, z: laSheet(300, 1100).z, y: laGroundLocal(laSheet(300, 1100).x, laSheet(300, 1100).z) });

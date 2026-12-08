@@ -479,7 +479,10 @@ const FL_SIZE = {
 const FL_TURN_STEP = 5 * Math.PI / 180;
 const FL_SPEED = 1.6;                     // units a second (1 m/s), turning 45 degrees a second
 const FL_TURN_SPEED = Math.PI / 4;
-const FORKLIFT_PART_LB = 30;              // a sub-assembly at least this heavy (a 38 lb go-kart engine, a 98 lb plane engine) comes on a pallet
+const FORKLIFT_PART_LB = 30;
+// Jeremiah's margin rule (layout 1): no pose of the truck, its forks or its load comes within 0.31 m
+// (0.5 units) of a wall, door jamb, machine, rack or anything parked
+const FL_MARGIN = 0.5;              // a sub-assembly at least this heavy (a 38 lb go-kart engine, a 98 lb plane engine) comes on a pallet
 
 function flFwd(ry) { return { x: Math.cos(ry), z: -Math.sin(ry) }; }
 function flSide(ry) { return { x: Math.sin(ry), z: Math.cos(ry) }; }
@@ -497,6 +500,9 @@ function flOnFloor(p) {
           [h.x1 - 0.5, b.x0 + 0.5, hd.z - hd.w / 2 + 0.1, hd.z + hd.w / 2 - 0.1], [sd.x - sd.w / 2 + 0.1, sd.x + sd.w / 2 - 0.1, -S.d / 2 - 0.6, -S.d / 2 + 0.6],
           // the hangar's big front door and the apron outside it
           [h.doorX - h.doorW / 2 + 0.3, h.doorX + h.doorW / 2 - 0.3, h.z1 - 0.6, h.z1 + 8.0],
+          // (layout 1) the hangar's rear door onto the forklift road, and the road behind it
+          ...(WORKSHOP_HANGAR.rearDoor ? [[h.doorX + WORKSHOP_HANGAR.rearDoor.x - WORKSHOP_HANGAR.rearDoor.w / 2 + 0.1, h.doorX + WORKSHOP_HANGAR.rearDoor.x + WORKSHOP_HANGAR.rearDoor.w / 2 - 0.1, h.z0 - 1.0, h.z0 + 0.6]] : []),
+          ...(WORKSHOP_LAND.road ? [[WORKSHOP_LAND.road.minX - S.x, WORKSHOP_LAND.road.maxX - S.x, WORKSHOP_LAND.road.minZ - S.z, h.z0 - 0.5]] : []),
           // door 1 (the vehicle door at the front, onto the car elevator) and the lane just outside it
           [WS_DOORS.vehicle.x - WS_DOORS.vehicle.w / 2 + 0.1, WS_DOORS.vehicle.x + WS_DOORS.vehicle.w / 2 - 0.1, S.d / 2 - 0.6, S.d / 2 + 8.0]];
       }
@@ -506,7 +512,7 @@ function flOnFloor(p) {
 // Obstacles bucketed on a 2-unit grid, so a pose only looks at the ones within its reach
 function flPrep(circles) {
       if (circles.__near) return circles;
-      const B = 2, buckets = new Map(), reach = 3.6;
+      const B = 2, buckets = new Map(), reach = 4.2;   // (the fork tips or the load, plus the margin)
       circles.forEach(c => {
         const r = c.r + reach;
         for (let i = Math.floor((c.x - r) / B); i <= Math.floor((c.x + r) / B); i++) for (let j = Math.floor((c.z - r) / B); j <= Math.floor((c.z + r) / B); j++) {
@@ -529,10 +535,12 @@ function forkliftPoseHit(q, circles, loaded) {
         const dx = c.x - q.x, dz = c.z - q.z, u = dx * f.x + dz * f.z, v = dx * sd.x + dz * sd.z;
         for (const [u0, u1, hw] of rects) {
           const cu = Math.max(u0, Math.min(u1, u)), cv = Math.max(-hw, Math.min(hw, v));
-          if (Math.hypot(u - cu, v - cv) < c.r - 1e-6) return `${c.contents ? (c.what || 'something parked') : 'a wall or a machine'} at (${c.x.toFixed(1)}, ${c.z.toFixed(1)})`;
+          if (Math.hypot(u - cu, v - cv) < c.r + FL_MARGIN - 1e-6) return `${c.contents ? (c.what || 'something parked') : 'a wall or a machine'} at (${c.x.toFixed(1)}, ${c.z.toFixed(1)})`;
         }
       }
-      for (const [u0, u1, hw] of rects) {
+      const M = FL_MARGIN;
+      for (const [r0, r1, rh] of rects) {
+        const u0 = r0 - M, u1 = r1 + M, hw = rh + M;
         for (let u = u0; u <= u1 + 1e-6; u += Math.max(0.05, Math.min(0.35, u1 - u0))) for (let v = -hw; v <= hw + 1e-6; v += Math.max(0.05, Math.min(0.35, hw))) {
           const p = { x: q.x + f.x * u + sd.x * v, z: q.z + f.z * u + sd.z * v };
           if (!flOnFloor(p)) return `the wall at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`;
@@ -662,7 +670,7 @@ function forkliftPartsSpots(p) {
       const site = p.site || {};
       const b = box && box.min && Number.isFinite(box.min.x) && Number.isFinite(box.max.x) ? { x0: box.min.x - S.x, x1: box.max.x - S.x, z0: box.min.z - S.z, z1: box.max.z - S.z }
         : { x0: site.x - S.x - 1, x1: site.x - S.x + 1, z0: site.z - S.z - 1, z1: site.z - S.z + 1 };
-      const gap = FL_SIZE.loadHalf.x + 0.6, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, drops = [];
+      const gap = FL_SIZE.loadHalf.x + 0.6 + FL_MARGIN, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, drops = [];
       // the side toward door 5 first (east), then the door side (south), then the west side
       [0, -2, 2].forEach(o => drops.push({ x: b.x1 + gap, z: cz + o, ry: Math.PI }));
       [0, -2, 2].forEach(o => drops.push({ x: cx + o, z: b.z1 + gap, ry: Math.PI / 2 }));
@@ -705,7 +713,7 @@ async function forkliftPartsPlan(site, v, p) {
           if (toDrop.fail) { why = `to the build: ${toDrop.fail}`; tried.push(why); continue; }
           const withDrop = [...base, dropCircle];
           // (backing off, the forks slide out from under the pallet: checked against everything else)
-          const out2 = forkliftBackOut(drop, 2.0, base, false);
+          const out2 = forkliftBackOut(drop, 2.0 + FL_MARGIN + 0.25, base, false);   // (the fork tips clear of the set-down pallet by the margin)
           if (out2.fail) { tried.push(`backing off the drop: ${out2.fail}`); continue; }
           const home = await forkliftLeg(site, out2.poses[out2.poses.length - 1], start, withDrop, false);
           if (home.fail) { why = `back to the charger: ${home.fail}`; tried.push(why); continue; }
@@ -747,7 +755,8 @@ async function forkliftDrivePoses(v, poses, outside = false) {
         if (outside) {
           const wx = mesh.position.x, wz = mesh.position.z, H = typeof NORTH_HANGAR !== 'undefined' ? NORTH_HANGAR : null;
           const inNorth = H && Math.abs(wx - H.x) < H.w / 2 && Math.abs(wz - H.z) < H.d / 2;
-          mesh.position.y = inNorth ? WORKSHOP_PAD_Y + 0.12 : getIslandGroundHeight(wx, wz);
+          // (a leg that starts or ends inside the Workshop, through the hangar's rear door: on its floor there)
+          mesh.position.y = inNorth ? WORKSHOP_PAD_Y + 0.12 : typeof workshopAreaAt === 'function' && workshopAreaAt(wx, wz) ? wsGroup.position.y + WS_F1 : getIslandGroundHeight(wx, wz);
         } else mesh.position.y = wsGroup.position.y + WS_F1;
         mesh.rotation.y = a.ry + d * u;
         workshopTrip.vehicleAt = { x: mesh.position.x - S.x, z: mesh.position.z - S.z };
@@ -869,7 +878,7 @@ async function forkliftRunPlan(v, plan, p, what, say) {
       if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 3);
       state.diaryEntries.unshift({ time: 'In the hangar', location: plan.place || 'his Workshop', mood: `🏗️ Forklifted the ${what}`.slice(0, 80),
         vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-        text: `Dear Diary, the ${what} for my ${String(p.bom.name).toLowerCase()} were on a pallet in ${plan.from}. ${plan.story || (plan.north ? 'I drove the forklift through door 4, picked the pallet up, drove it out of door 1 and up the haul road to my big hangar, in at its back door, set it down beside the build and drove home to the charger' : 'I drove the forklift from its charger through door 5, picked the pallet up, set it down beside the build and plugged the forklift back in')} (${plan.driveS < 90 ? `${plan.driveS} seconds` : `${Math.round(plan.driveS / 60)} minutes`} of driving, ${plan.used}% of the battery). Battery at ${Math.round(v.charge)}%.` });
+        text: `Dear Diary, the ${what} for my ${String(p.bom.name).toLowerCase()} were on a pallet in ${plan.from}. ${plan.story || (plan.north ? 'I drove the forklift through door 5, picked the pallet up, drove it down the hangar lane, out of the rear door, along the forklift road and up the haul road to my big hangar, in at its back door, set it down beside the build and drove home to the charger' : 'I drove the forklift from its charger through door 5, picked the pallet up, set it down beside the build and plugged the forklift back in')} (${plan.driveS < 90 ? `${plan.driveS} seconds` : `${Math.round(plan.driveS / 60)} minutes`} of driving, ${plan.used}% of the battery). Battery at ${Math.round(v.charge)}%.` });
       say(`Forklift: the ${what} are by the build`, `The ${what} are beside the ${String(p.bom.name).toLowerCase()}. Forklift back on charge at ${Math.round(v.charge)}%.`);
       return true;
     }
@@ -895,7 +904,7 @@ function flRects(loaded) {
 
 // The world's obstacles (and anything else given) bucketed on a 2-unit grid in world coordinates
 function flWorldPrep(list) {
-      const B = 2, buckets = new Map(), reach = 3.8;
+      const B = 2, buckets = new Map(), reach = 4.4;
       list.forEach(o => {
         const r = (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r) + reach;
         for (let i = Math.floor((o.x - r) / B); i <= Math.floor((o.x + r) / B); i++) for (let j = Math.floor((o.z - r) / B); j <= Math.floor((o.z + r) / B); j++) {
@@ -924,7 +933,9 @@ function forkliftWorldHit(q, prep, loaded, onFloor = flPaved) {
           const u = u0 + (u1 - u0) * a / nu, v = -hw + 2 * hw * b / nv;
           const wx = S.x + q.x + f.x * u + sd.x * v, wz = S.z + q.z + f.z * u + sd.z * v;
           if (!onFloor(wx, wz)) return `off the paved ground at (${wx.toFixed(1)}, ${wz.toFixed(1)})`;
-          for (const o of near) if (obstacleProbe(o, wx, wz).d < 0) return `${o.flWhat || (o.hw !== undefined ? 'a wall or building' : 'something in the way')} at (${wx.toFixed(1)}, ${wz.toFixed(1)})`;
+          // (the margin: within FL_MARGIN of an obstacle counts as touching it; obstacleProbe's d is the
+          // distance outside it, so the footprint's edge samples cover the band round the truck)
+          for (const o of near) if (obstacleProbe(o, wx, wz).d < (a === 0 || a === nu || b === 0 || b === nv ? FL_MARGIN : 0)) return `${o.flWhat || (o.hw !== undefined ? 'a wall or building' : 'something in the way')} at (${wx.toFixed(1)}, ${wz.toFixed(1)})`;
         }
       }
       if (typeof getIslandGroundHeight === 'function') {
@@ -1036,33 +1047,49 @@ async function forkliftHaulPlan(site, v, p) {
       wsContentsCache.t = -1e9;
       // (the car elevator's edges only matter when its platform is away from floor 1)
       const base = wsObstacles(1).filter(c => !(c.lift && !(workshopTrip.liftY > 0.05)));
-      const wsHit = loaded => q => forkliftPoseHit(q, flPrep(base), loaded);
       const world = flWorldPrep(flWorldObstacles(v));
       const outHit = loaded => q => forkliftWorldHit(q, world, loaded);
       const northHit = loaded => q => forkliftWorldHit(q, world, loaded, flNorthFloor);
-      // (the way out is through door 4, the shop and door 1: the hangar's big door opens onto ground that dips
-      // under the lake's level just outside it, and the game's own route planner will not take a vehicle there.
-      // Door 4 is checked against its real jambs (the floor plan, flOnFloor) rather than the walking route's
-      // padded wall circles: to line up with it the truck turns at 2 units from the wing's east wall, which a
-      // 2.5-2.7 unit swing only clears that close to the real walls.)
-      const tight = base.filter(c => !c.wall4);
-      // 1. the parts pallet, staged in the shop's east aisle on the line from door 4 to door 1 (x 5.25: clear of
-      // the router and the plasma table on the west side, 0.07 to spare). Empty, the truck turns onto that line
-      // in the wing (its 2.5-unit swing clears the east wall there; with a pallet, 2.7, it would not), comes
-      // through door 4 and picks the pallet up forks pointing south, toward door 1.
-      const lineX = 5.25, stageW = { x: lineX, z: -3.0 }, pick = flPoseForLoad(stageW, -Math.PI / 2), stage = flLoadAt(pick);
-      const toPick = await forkliftLeg(site, start, pick, tight, false);
-      if (toPick.fail) return { fail: `to the parts pallet: ${toPick.fail}` };
-      // 2. straight on, over the car elevator (platform down) and out of door 1 onto the lane, forks first
-      const exitPose = flSnap({ x: lineX, z: S.d / 2 + 2.6 }, -Math.PI / 2);
-      const toLane = await forkliftLeg(site, pick, exitPose, tight, true);
-      if (toLane.fail) return { fail: `out of the Workshop with the pallet: ${toLane.fail}` };
+      // Layout 1: the way out is the hangar's rear door and the forklift road behind the hangar and the wing,
+      // to the haul road. Inside, the Workshop's walls and machines (forkliftPoseHit, its floor plan includes
+      // the rear doorway and the road); once outside the buildings, the world's obstacles and ground as well.
+      const both = loaded => { const w = flPrep(base); return q => forkliftPoseHit(q, w, loaded) || (workshopAreaAt(S.x + q.x, S.z + q.z) ? null : forkliftWorldHit(q, world, loaded)); };
+      // 1. the parts pallet, staged in the hangar's parking bay 1 (the same spot as for a build in bay 1)
+      const { sources } = forkliftPartsSpots(p);
+      const HG = WORKSHOP_HANGAR, RD = WORKSHOP_LAND.road, g = x => Math.round(x / FL_GRID) * FL_GRID;
+      // (on the road's centre line: its 7.7 units are the loaded truck's 2.66-unit swing and the margin each side)
+      const roadPose = flFromAxle({ x: g(HG.x + HG.rearDoor.x - S.x), z: g((RD.minZ + RD.maxZ) / 2 - S.z) }, 0);
+      let toPick = null, out1 = null, toRoad = null, pick = null, stage = null, why = 'no source';
+      for (const src of sources) {
+        const pk = flPoseForLoad(src, src.ry), st = flLoadAt(pk);
+        if (base.some(c => Math.hypot(c.x - st.x, c.z - st.z) < c.r + FL_SIZE.loadHalf.x)) { why = 'parking bay 1 is not clear'; continue; }
+        const a = await forkliftLeg(site, start, pk, base, false);
+        if (a.fail) { why = `to the parts pallet: ${a.fail}`; continue; }
+        const b = forkliftBackOut(pk, 2.0, base, true);
+        if (b.fail) { why = `backing out with the pallet: ${b.fail}`; continue; }
+        // 2. down the lane, out of the rear door onto the forklift road, heading east
+        const c = await forkliftLeg(site, b.poses[b.poses.length - 1], roadPose, [], true, both(true));
+        if (c.fail) { why = `out of the rear door with the pallet: ${c.fail}`; continue; }
+        toPick = a; out1 = b; toRoad = c; pick = pk; stage = st; break;
+      }
+      if (!toRoad) return { fail: why };
       // 3. the haul road: the game's own route from the lane to just outside the big hangar's back door
       const doorOut = { x: H.x, z: H.z + H.d / 2 + 3.0 };
-      const laneW = { x: S.x + flAxle(exitPose).x, z: S.z + flAxle(exitPose).z };
+      // (east along the forklift road to its end in the pass first: the game's own route would cut north
+      // across the slope behind the hangar)
+      // (it turns north just past the road's end, on the pass's levelled ground, where its loaded swing and the
+      // margin are clear of the wing's back corner by about a unit)
+      const roadEnd = { x: g(RD.maxX + 1.5 - S.x), z: flAxle(roadPose).z };
+      // (and on north into the pass, so the game's route carries on up it rather than back round the wing)
+      const passIn = { x: roadEnd.x, z: g(RD.minZ - 8 - S.z) };
+      const alongRoad = flPosesAlong(roadPose, [roadEnd, passIn], null, outHit(true));
+      if (alongRoad.fail) return { fail: `along the forklift road: ${alongRoad.fail}` };
+      const endPose = alongRoad.poses[alongRoad.poses.length - 1];
+      const roadEndW = { x: S.x + passIn.x, z: S.z + passIn.z };
       const atDoor = flSnap({ x: doorOut.x - S.x, z: doorOut.z - S.z + FL_SIZE.axle }, Math.PI / 2);
-      const haulOut = flRoadPoses(v, exitPose, laneW, doorOut, flAxle(atDoor), Math.PI / 2, outHit(true), world);
-      if (haulOut.fail) return { fail: `on the haul road: ${haulOut.fail}` };
+      const haulUp = flRoadPoses(v, endPose, roadEndW, doorOut, flAxle(atDoor), Math.PI / 2, outHit(true), world);
+      if (haulUp.fail) return { fail: `on the haul road: ${haulUp.fail}` };
+      const haulOut = { poses: [...alongRoad.poses, ...haulUp.poses.slice(1)], pts: [roadEnd, passIn, ...haulUp.pts] };
       const atDoor2 = haulOut.poses[haulOut.poses.length - 1];
       // 4. in at the back door to beside the build, forks at it
       const { drops } = forkliftPartsSpots(p);
@@ -1072,34 +1099,35 @@ async function forkliftHaulPlan(site, v, p) {
         if (!flNorthFloor(S.x + la.x, S.z + la.z)) continue;
         const leg = await forkliftLeg(site, flSnap(atDoor2, atDoor2.ry), dp, [], true, northHit(true));
         if (leg.fail) continue;
-        const back = forkliftBackOut(dp, 2.0, [], false, northHit(false));
+        const back = forkliftBackOut(dp, 2.0 + FL_MARGIN + 0.25, [], false, northHit(false));
         if (back.fail) continue;
         inside = leg; drop = dp; at = la; out2 = back; break;
       }
       if (!inside) return { fail: 'no clear way in the big hangar to beside the build' };
-      // 5. back out of the big hangar, the haul road home, in at door 1 and back to the charger
+      // 5. back out of the big hangar, the haul road home, in at the hangar's rear door and back to the charger
       const withPallet = flWorldPrep([...flWorldObstacles(v), { x: S.x + at.x, z: S.z + at.z, r: FL_SIZE.loadHalf.x, flWhat: 'the parts pallet' }]);
       const outDoor = flSnap({ x: doorOut.x - S.x, z: doorOut.z - S.z + FL_SIZE.axle }, -Math.PI / 2);
       const toDoorOut = await forkliftLeg(site, out2.poses[out2.poses.length - 1], outDoor, [], false, q => forkliftWorldHit(q, withPallet, false, flNorthFloor));
       if (toDoorOut.fail) return { fail: `back out of the big hangar: ${toDoorOut.fail}` };
       // (home the same way it came: the corridor already checked with a pallet on, which is the wider load)
       const back = haulOut.pts.slice(0, -1).reverse();
-      const haulHome = flPosesAlong(outDoor, [...back, flAxle(exitPose)], Math.PI / 2, q => forkliftWorldHit(q, withPallet, false));
+      const haulHome = flPosesAlong(outDoor, [...back, flAxle(roadPose)], Math.PI, q => forkliftWorldHit(q, withPallet, false));
       if (haulHome.fail) return { fail: `on the haul road home: ${haulHome.fail}` };
-      const atLane = flSnap(haulHome.poses[haulHome.poses.length - 1], Math.PI / 2);
-      const home = await forkliftLeg(site, atLane, start, tight, false);
+      const atRoad = flSnap(haulHome.poses[haulHome.poses.length - 1], Math.PI);
+      const home = await forkliftLeg(site, atRoad, start, [], false, both(false));
       if (home.fail) return { fail: `back in to the charger: ${home.fail}` };
-      return { start, here, stage, from: 'the shop, by the car elevator', drop: at, north: true, legs: [
-        { kind: 'drive', poses: [here, ...toPick.poses], loaded: false, say: 'Through door 4 to the parts pallet in the shop' },
+      return { start, here, stage, from: 'parking bay 1 in the hangar', drop: at, north: true, legs: [
+        { kind: 'drive', poses: [here, ...toPick.poses], loaded: false, say: 'Through door 5 to the parts pallet in the hangar' },
         { kind: 'lift' },
-        { kind: 'drive', poses: toLane.poses, loaded: true, say: 'Across the shop and out of door 1' },
-        { kind: 'drive', poses: haulOut.poses, loaded: true, say: 'Up the haul road to the big hangar', outside: true },
+        { kind: 'back', poses: out1.poses, loaded: true, say: 'Backing out with the pallet' },
+        { kind: 'drive', poses: toRoad.poses, loaded: true, say: 'Down the lane and out of the rear door onto the forklift road', outside: true },
+        { kind: 'drive', poses: haulOut.poses, loaded: true, say: 'Along the forklift road and up the haul road to the big hangar', outside: true },
         { kind: 'drive', poses: inside.poses, loaded: true, say: 'In at the big hangar\'s back door to the build', outside: true },
         { kind: 'lower' },
         { kind: 'back', poses: out2.poses, loaded: false, say: 'Backing away from the pallet', outside: true },
         { kind: 'drive', poses: toDoorOut.poses, loaded: false, say: 'Out of the big hangar', outside: true },
         { kind: 'drive', poses: haulHome.poses, loaded: false, say: 'Down the haul road home', outside: true },
-        { kind: 'drive', poses: home.poses, loaded: false, say: 'In at door 1, through door 4 and back to the charger' }
+        { kind: 'drive', poses: home.poses, loaded: false, say: 'In at the rear door, through door 5 and back to the charger', outside: true }
       ] };
     }
 
@@ -1267,7 +1295,7 @@ async function forkliftNorthPlan(site, v, p) {
           if (!flNorthFloor(S.x + at.x, S.z + at.z)) continue;
           const toDrop = await forkliftLeg(site, out1.poses[out1.poses.length - 1], drop, [], true, hit(true));
           if (toDrop.fail) { why = `to the build: ${toDrop.fail}`; continue; }
-          const out2 = forkliftBackOut(drop, 2.0, [], false, hit(false));
+          const out2 = forkliftBackOut(drop, 2.0 + FL_MARGIN + 0.25, [], false, hit(false));
           if (out2.fail) continue;
           const withPallet = flWorldPrep([...others, { x: S.x + at.x, z: S.z + at.z, r: FL_SIZE.loadHalf.x, flWhat: 'the parts pallet' }]);
           const home = await forkliftLeg(site, out2.poses[out2.poses.length - 1], start, [], false, q => forkliftWorldHit(q, withPallet, false, flNorthFloor));

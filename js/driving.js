@@ -494,7 +494,9 @@ function drvArticStep(m, err, p, dist, dt, me) {
         if (!hold && typeof currentPathKey !== 'undefined') currentPathKey = '';
       } else S.holdSince = 0;
       const R = me.turnR, reach = dist >= 2 * R * Math.abs(Math.sin(err)) - 0.5;
-      const steerErr = Math.abs(err) > 0.3 && !reach ? -Math.sign(err) * Math.PI / 2 : err;
+      // (on a planned route, js/lowloader.js articRoute, the points are on curves it can drive: it turns toward
+      // them, never the other way, or a moment's lag would send it off round the wrong side)
+      const steerErr = Math.abs(err) > 0.3 && !reach && !S.articFollow ? -Math.sign(err) * Math.PI / 2 : err;
       if (!S.articNoted && Math.abs(steerErr - err) > 1e-9) { S.articNoted = true; drvNote('artic-swing-wide', { err: +err.toFixed(2), dist: +dist.toFixed(1) }); }
       if (Math.abs(steerErr - err) < 1e-9) S.articNoted = false;
       const clip = m.speed > 0.02 || !hold ? drvArticClipped(me, p, m.heading) : null;

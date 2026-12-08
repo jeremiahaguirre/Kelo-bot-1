@@ -113,7 +113,8 @@ async function farmGo(target, ms = 240000) {
 async function farmBoard(v) {
       if (state.riding === v.id) return true;
       if (state.riding) farmUnboard(state.vehicles.find(x => x.id === state.riding));
-      await farmGo(boardingSpot(v), 300000);
+      // (he climbs in only once he is beside it: no jumping into a seat from wherever he got stuck)
+      if (!(await farmGo(boardingSpot(v), 300000))) return false;
       const type = vehicleTypeFor(v.name);
       state.riding = v.id; state.ridingSpeed = type.speed; state.ridingMode = type.mode;
       state.botPos = { x: v.x, z: v.z }; state.targetPos = { ...state.botPos };
@@ -129,7 +130,7 @@ function farmUnboard(v) {
       state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
     }
 async function farmDrive(v, target, speedK = 1, ms = 300000) {
-      await farmBoard(v);
+      if (!(await farmBoard(v))) return false;
       const type = vehicleTypeFor(v.name);
       state.ridingSpeed = type.speed * speedK * Math.min(3, farmFastK());
       const from = { ...state.botPos };
@@ -325,7 +326,14 @@ async function farmOpenKit(parcel, req) {
       (parcel.jobKit.lines || []).forEach(([id, qty]) => {
         const l = req.lines.find(x => x.id === id);
         if (!l) return;
-        if (l.fk === 'supply') { const s = FARM_SUPPLIES[l.key]; farmAdd(l.key, qty * s.per); l.got = Math.min(l.qty, (l.got || 0) + qty); got.push(`${farmFmt(l.key, qty * s.per)} of ${s.label}`); return; }
+        if (l.fk === 'supply') {
+          // bulk loads go straight to the farm with whoever sells them; the rest waits at the Post Office until he
+          // hauls it out (js/farmhaul.js), and only then is it on the farm's books
+          const s = FARM_SUPPLIES[l.key], amt = qty * s.per;
+          if (typeof farmToHaul === 'function' && !farmHaulDirect(l.key)) { const H = farmToHaul(); H[l.key] = Math.round(((H[l.key] || 0) + amt) * 100) / 100; }
+          else farmAdd(l.key, amt);
+          l.got = Math.min(l.qty, (l.got || 0) + qty); got.push(`${farmFmt(l.key, amt)} of ${s.label}`); return;
+        }
         if (l.fk === 'part') { l.got = Math.min(l.qty, (l.got || 0) + qty); got.push(`${qty} × ${l.name.replace(/\s*\(.*\)$/, '')}`); return; }
         if (l.fk === 'impl') { F.owned[l.key] = { at: Date.now() }; state.belongings.unshift({ name: l.name, category: 'tool', emoji: '🚜', from: parcel.from }); got.push(farmPlain(l.name)); return; }
         if (l.fk === 'machine' || l.fk === 'rw') {
@@ -342,7 +350,7 @@ async function farmOpenKit(parcel, req) {
       if (state.giftLog.length > 30) state.giftLog.length = 30;
       state.moodEmoji = parcel.emoji || '🌾';
       state.moodTitle = `Unpacked ${parcel.name.toLowerCase()}`.slice(0, 80);
-      state.speechBubble = `For the farm: ${got.slice(0, 5).join(', ')}${got.length > 5 ? ` and ${got.length - 5} more` : ''}. Thank you, ${parcel.from}! It goes out to the farm on the next trip.`.slice(0, 400);
+      state.speechBubble = `For the farm: ${got.slice(0, 5).join(', ')}${got.length > 5 ? ` and ${got.length - 5} more` : ''}. Thank you, ${parcel.from}! ${typeof farmToHaulKeys === 'function' && farmToHaulKeys().length ? 'I will haul it out to the farm.' : 'It is delivered out to the farm.'}`.slice(0, 400);
       state.giftLog[0].reaction = state.speechBubble;
       state.chatLog.push({ sender: 'Kelo-1', text: state.speechBubble, time: 'Just now', isBot: true });
       farmLog(`Kit arrived: ${got.slice(0, 3).join(', ')}`);
@@ -1643,7 +1651,8 @@ function farmVisibilityFrame() {
       farmGroup.visible = true;
       if (farmGroup.userData.near !== near) {
         farmGroup.userData.near = near;
-        farmGroup.children.forEach(c => { if (c !== farmGroundMesh) c.visible = near; });
+        // (the livestock hauler's rig is shown only while it is on a run: js/farmhaul.js)
+        farmGroup.children.forEach(c => { if (c !== farmGroundMesh && !(c.userData && c.userData.haulRig)) c.visible = near; });
       }
     }
 window.addEventListener('DOMContentLoaded', () => {

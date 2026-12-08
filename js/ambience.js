@@ -83,7 +83,9 @@ void main() {
       scene.add(ambAir);
     }
 function ambAirLook() {
-      const s = SKY_STATE, season = typeof seasonApplied !== 'undefined' ? seasonApplied : 'Summer';
+      // (no winter in LA, Jeremiah 2026-12-07: there the air is a summer's, whatever the home season)
+      const inLA = typeof laTrip !== 'undefined' && laTrip && laTrip.inLA;
+      const s = SKY_STATE, season = !inLA && typeof seasonApplied !== 'undefined' ? seasonApplied : 'Summer';
       if ((s.overcast || 0) > 0.3 || season === 'Winter') return null; // rain and snow have their own
       if (s.night > 0.6) return season === 'Summer' ? 'fireflies' : null;
       if (season === 'Autumn') return 'leaves';
@@ -138,7 +140,7 @@ void main() {
 
 // --- 4. Flags ------------------------------------------------------------------------------------
 // Original pennants in the town's colours on short masts on the roofs (no obstacles needed up there)
-let ambFlags = null;
+let ambFlags = null, ambFlagTries = 0;
 function ambFlagTexture() {
       const cv = document.createElement('canvas');
       cv.width = 128; cv.height = 64;
@@ -197,6 +199,9 @@ function ambBuildFlags() {
       ambFlags.userData.fx = 'flags';
       if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) ambFlags.traverse(o => chunkDynamic.add(o));
       scene.add(ambFlags);
+      // Built before the town's buildings stood (the roof ray found nothing): no mast went up, and nothing built them
+      // again. Try again in a few seconds, for up to a minute, until a roof is there.
+      if (!ambFlags.children.length && ambFlagTries < 20) { ambFlagTries++; setTimeout(() => { if (ambFlags && !ambFlags.children.length && graphics().flags) ambBuildFlags(); }, 3000); }
     }
 // The flags turn to stream downwind
 function ambUpdateFlags() {

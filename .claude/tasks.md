@@ -1,6 +1,7 @@
 # Open tasks (keep this list current)
 
 ## Current Status on `main` (PRs #4–#130 merged, Release `v1.1.2` / `package.json` `1.1.4`)
+- **2026-12-08 merges (Jeremiah's yes each):** `fix/gfx-chosen` (`44ba302`), `fix/std-la` (`ed0ceab`), `fix/std-la-look` (`aac0749`; wet streets restored on leaving, night fountains start off, LA texture anisotropy, grass ring releases the old world; reviewed twice, audits on `qa-audits`). Main after `aac0749`: syntax clean, `npm test` 225/225 (needs `npm ci`, three 0.187), build:site and build:web OK. Follow-up tests merged (`fix/la-look-tests`, Jeremiah's yes): npm test 228/228. PR #134 animals merged (`6ea1811`, Jeremiah's "134 can go live"): npm test 289/289; follow-up `fix/animals-followup` (PR #137) merged as `f08fe11`, npm test 292/292; `fix/animals-followup2` next for LOW items.
 - **Merged & verified (`npm test` 104/104 across 21 suites, `node --check`, `npm run build:site`, `npm run build:web`):**
   - **PRs #91–#120 (Long-Term Autonomy, Next-Gen Life Tab, LA Realism & Polish):** CSP/form/chunked boot fixes (`#91`), train door & Kuber street-lane routing (`#94`, `#96`), LA `state.wallet` persistence (`#97`), LA PBR buildings/fountains/traffic/palm sway (`#98`–`#104`), standalone Kelo life & legacy (`longterm-data.js`, `longterm-ui.js`), 50-feature expansion (`nextgen-data.js`, `nextgen-world.js`, `nextgen-ui.js`), and player-facing add-ins moved into dedicated `Life` tab (`#120`).
   - **PRs #121–#130 (30 Map Realism Upgrades, 20 Unique 3D Skins, Voice, Arcade, Workshop & Console Fixes):**

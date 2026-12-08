@@ -75,7 +75,10 @@ export const LA_BUNDLE_FILES = [
   'js/ladowntown.js',
   'js/lacrowd.js',
   'js/latraffic.js',
-  'js/laclip.js'
+  'js/labridge.js',
+  'js/lapier.js',
+  'js/laclip.js',
+  'js/lalook.js'
 ];
 
 async function minifyAndJoinScripts({ files, srcRoot, outDir, name, sourcemap = true, seen = new Map() }) {
@@ -159,7 +162,7 @@ export async function bundleGameScripts({ html, srcRoot, outDir, page = 'index.h
   return { html: out, ...res };
 }
 
-// Separate lazy-loaded bundle for the 16 LA expansion scripts, validated against the main bundle's
+// Separate lazy-loaded bundle for the 19 LA expansion scripts, validated against the main bundle's
 // top-level symbols so there are no global clashes when loaded into the same page.
 export async function bundleLaScripts({ html, srcRoot, outDir, page = 'index.html', name = 'kelo-la', files = LA_BUNDLE_FILES, sourcemap = true, seen = new Map() }) {
   const res = await minifyAndJoinScripts({ files, srcRoot, outDir, name, sourcemap, seen });

@@ -34,6 +34,7 @@ Last updated: 2026-12-07 by Claude (coordinator session).
 - Release type (app update or game update) is decided per change:
   - **App release** (a `v*` tag, which installed apps pick up with electron-updater): only for changes to `desktop/`, `package.json`, the Electron or electron-builder versions, or the updater code.
   - **Game update:** everything else reaches Windows through `content-manifest.json` from the website.
+- How each kind of update reaches players, the release checklist, why 1.0.0 installs get no reminder and what is tested: `docs/WINDOWS-UPDATES.md`.
 
 ### Code
 - All `js/*.js` files share one global scope (see `scripts/build-lib.mjs`). That means:
@@ -73,6 +74,55 @@ Last updated: 2026-12-07 by Claude (coordinator session).
   - The whole map must match the sheets on branch `design/map-plan`: `docs/design/la/`, with `la-whole-map-C102-FINAL.jpg` as the master and 13 detail sheets. Scale is "full scale, wide shops".
 - **Loading:** GTA-style streaming. The game should be playable within seconds and cached on the device, with no loading screens except the tunnel. Stay on three.js and add WebGPU gradually.
 
+### The realism standard: the home world is the reference (Jeremiah, 2026-12-07)
+Everything new, in LA or anywhere else, must be built at least as real as the home world's machines and buildings. Check each item and measure it; don't judge by eye.
+- **Size:**
+  - Model in metres at 1.6 units per metre (`HV_U`, `LA_U`).
+  - Cars, trucks, doors, seats, steps, storeys, lanes and kerbs are real size. Cars are about 4.7–4.9 m long, 1.8 m wide and 1.5 m tall, with about 0.15 m ground clearance and the wheels inside the body.
+  - State the real-world reference in the code comment.
+- **Vehicles** (the reference is `js/driving.js`, `js/manoeuvre.js`, `js/boarding.js`, `js/cabs.js` and `js/heavykit.js`):
+  - **Where they drive:** on roads, in the correct lane (in LA: right-hand traffic, in the lane centre, never on the painted line). Never through buildings, kerbs, sidewalks, water, people or other vehicles.
+  - **Turning:** a real turning radius, with arcs at corners. They face the direction of travel and never slide sideways or move backwards across a junction. Many-point turns are done properly.
+  - **Speed:** a real speed profile. Accelerate and brake at about 2–3 m/s², slow down for corners, and keep to city speeds (about 11–15 m/s in town). A ride is timed by distance, not a fixed duration.
+  - **Traffic:** stop for red and amber (the amber rule), wait for cars ahead and for people on crossings.
+  - **Moving parts:** wheels spin with distance and the front wheels steer. Moving parts (booms, blades, lifts, doors) move on real pivots. Brake and indicator lights react.
+  - **Arriving and leaving:** a vehicle arrives by driving in from out of sight and leaves by driving out of sight. It never appears or vanishes in view, and never stops dead in a live lane.
+  - **Getting in and out:** Kelo walks to a real door (on the kerb side), the door opens, he sits in a real seat at real height (a driver is shown if he isn't driving), and the door closes. He never passes through a solid body. Pick-up and drop-off happen at the kerb, and he walks only on sidewalks and crossings.
+  - **Towed loads and trailers** follow real hitch geometry (no jumps, limited jackknife angle).
+- **Buildings and rooms:**
+  - real doors (0.9 × 2.1 m and up) and storeys (3–4.6 m);
+  - lifts and stairs he really uses;
+  - lit rooms: real light sources in the room, like the house's `roomLight` PointLight (`js/house.js`) or an LA shop's (`js/lashops.js`), not only emissive lenses or the global sky light;
+  - materials with weathering like the home world (`hvGrime`-style dirt and wear, PBR materials);
+  - things stand on the ground, with no floating or sinking.
+- **Look: the same visual systems as the home world.** Anything new must use these (or match them, where LA has its own version), at every graphics level (Low/Medium/High in `graphics()`):
+  - **Surfaces:** real textures with surface detail (`surfacedetail.js`: normal maps from the textures for siding, brick, plaster, shingles, metal roof, cladding, wood, stone), weathering (`hvGrime`-style dirt low down and wear on edges), and PBR materials through `finishMaterial`.
+  - **Building detail** like the North Yard sheds:
+    - plinths, eaves, glazing and mullions;
+    - door lamps, rooflights, canopies and signs;
+    - window frames and real door frames;
+    - interiors that are furnished and lit.
+  - **Ground:** the terrain shader's dirt patches, scree and rock with height, sand and wet sand at water, rock strata and moss, cliff and ground normal maps, cloud shadows, and blending into the ground.
+  - **Plants:** trees as leaf cards and fir skirts that sway on the GPU, sized and leaning a little differently, with seasons (leaf colour, bare in winter, snow); grass tufts and flowers near the camera.
+  - **Water:** reflections (`LOOK.water`), sun glitter, foam at the shore.
+  - **Light and air:**
+    - contact shadows under buildings, trees and rocks, and soft shadows;
+    - ambient occlusion (N8AO), haze and mist, sun in-scatter, light shafts, bloom and colour grading;
+    - sky clouds;
+    - weather (rain, snow, overcast) and day/night with lit windows and street lamps;
+    - air particles, chimney smoke and flags.
+  - **Performance:** static objects are registered in chunks (`chunks.js`) or merged, and draw calls are watched.
+  - **Proof:** side-by-side screenshots of the new place and a matching home-world view at the same time of day and graphics level, plus `userData.fx` counts showing the effects are actually drawn.
+- **Kelo does it himself:** no teleporting, no instant results. Every task is walked, carried, driven or built on the spot, and supplies come only through the Post Office.
+- **Honest UI:** ETAs, captions, titles and the diary match what is really happening and update when it ends.
+- **Performance:**
+  - no per-frame allocations (pass `out` objects);
+  - dispose every geometry, material and texture a feature creates;
+  - LA objects go on `LA_LAYER` (`laOnLayers`).
+- **Proof needed:**
+  - a live run in the game with no help, sampled about every 100 ms (speed, acceleration, lane offset, heading against direction of travel, light state, clearances);
+  - screenshots of each step, looked at by the person reporting.
+
 ### More game rules decided by Jeremiah during the review (2026-12-07)
 - Kelo chooses big purchases (the LA penthouse) himself through his normal goal pipeline. There is no buy button.
 - The LA loft is a real penthouse at the top of Tower B. The lift is in the **middle** of the skyscraper, in a central stone core, and he rides it up to buy and to visit.
@@ -82,7 +132,16 @@ Last updated: 2026-12-07 by Claude (coordinator session).
 - Blasting: the crew retreats as far as the map allows (up to 240 units), and machines and buildings are kept clear.
 - Towing: a real tow truck (wrecker) drives out, hooks up and tows. Nothing is placed by hand.
 - The air filter is part of the oil service (with a migration for old saves). Wear on other machines comes later.
+- No winter in LA: no snow, no bare trees, and no winter overcast. Home seasons stay as they are.
+- Tracked machines (excavator, dozer) are moved on a low-loader trailer, never dragged on a chain.
+- No update reminder for 1.0.0 Windows installs: no diary entry, and a popup is impossible there (see `docs/WINDOWS-UPDATES.md`).
+- 1.1.1+ Windows installs get a real update popup (merged from PR #133).
+- Workshop machine jobs and building stages take game time: real-world durations on the world clock (`WORLD_DAY_MS` = 12 h real, so 1 world hour = 30 real minutes), driven from the world clock so they survive reloads and hidden tabs, with honest progress and ETA (Jeremiah, 2026-12-07).
+- Keep the 3D printer gift from "his human" at the start of a new game (Jeremiah, 2026-12-07); it is the one standing exception to supplies coming only through Post Office requests.
 - Kelowna sun: solar noon is about 1 pm all year. BC stays on UTC-7 from 1 November 2026 (tzdata 2026e).
+- LA design sheets (Jeremiah, 2026-12-08, "C 102 for Pacific motors, l 102 for pier"): Pacific Motors follows sheet C-102 (Ocean Avenue on its north side, park to the west; C-101's layout turned to match). The pier and beach follow sheet L-102 (diagonal coast, pier at the drawn angle). L-102's diagonal coast differs from C-102's north-south coast, so the coastal streets near the pier must bend to meet it when that district is built. Details: `qa-results-la` shots/sheets/PACIFIC-MOTORS-FEATURES.md and PIER-BEACH-FEATURES.md; feature lists for the other districts are in shots/sheets/*-FEATURES.md.
+- L-102 coast work goes on a separate later branch `fix/std-la-coast`, started from `fix/std-la` only after that branch is reviewed and merged (Jeremiah left it to the coordinator, 2026-12-08). It covers: the diagonal shoreline (lamap ground/sea/surf, LA_BEACH_EDGE, lacoast beach build), the pier realigned to the sheet's angle, Beachfront Blvd and Ocean Ave bent to meet the coast (crossings, Kuber network, traffic loops), and the missing L-102 items (tilting-arm ride, octagonal carousel with deck, US flag on the pier, bike path with yellow centre line, planted medians, south beach parking). Pacific Motors already matches C-102.
+- Big projects (2026-12-08): real material quantities for a build of that size, and build hours shortened to a tenth of the real labour time, in game time.
 
 ## 4. How work is done here (follow this exactly)
 
@@ -123,9 +182,9 @@ Last updated: 2026-12-07 by Claude (coordinator session).
 Run all of these on the branch before reporting it, on the trial merge, and again on the merge commit before pushing `main`:
 - Syntax: `for f in js/*.js desktop/*.js scripts/*.mjs tests/*.js; do node --check "$f" || exit 1; done`
 - Duplicate top-level names: `grep -ohE '^(function|const|let|var|class) [A-Za-z_$][A-Za-z0-9_$]*' js/*.js | awk '{print $2}' | sort | uniq -d` must print nothing.
-- `npm test`: every suite passes. The count only grows, and new work adds tests. It was 180/180 on `main` after the rules merge on 2026-12-07.
+- `npm test`: every suite passes. The count only grows, and new work adds tests. It was 180/180 on `main` after the rules merge on 2026-12-07 and 186/186 after the update popup merge.
 - `npm run build:site` and `npm run build:web`.
-- The six game scenarios in a real browser (Playwright with Chromium): `reload`, `ui`, `chat`, `vehicle`, `haul`, `basement`. Claude's QA harness (`harness.js`) is not in the repo yet. Until it is, ask Jeremiah to get it from Claude, or write Playwright runs that do the same thing: serve the site, load the game, drive each scenario and collect page errors.
+- The six game scenarios in a real browser (Playwright with Chromium): `reload`, `ui`, `chat`, `vehicle`, `haul`, `basement`. Claude's QA harness is on the branch `qa-tools` (folder `qa/`, not part of the game): `NODE_PATH=<playwright>/.. KELO_ROOT=<checkout> PORT=89xx node qa/harness.js <scenario>`, and `node qa/brain.js` for the brain test (122 checks). `chat` and `haul` need 15-25 minutes each; a run killed by a timeout is not a pass.
   - Each must end with `page errors: none`.
   - The only console errors allowed are the 404s from the harness blocking Google Fonts.
   - `chat` and `haul` can take more than 10 minutes, so give them a long timeout. A run killed by a timeout is **not** a pass: run it again.
@@ -134,6 +193,19 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
 - For anything visual: take screenshots, look at them, and compare against the design sheets on `design/map-plan`.
 - For anything new: a test that runs the feature in the game the way a player would see it.
 - Report the actual numbers. Never write "tests pass" without running them.
+- Code map (Jeremiah asked for it on 2026-12-08): use Graphify (`graphifyy` on PyPI, Apache-2.0) to find code fast.
+  - Install outside the repo: `python3 -m venv <scratch>/gvenv && <scratch>/gvenv/bin/pip install graphifyy`.
+  - Build or refresh from the checkout: `<scratch>/gvenv/bin/graphify update .` (about 15 s, code only, no AI service, nothing leaves the machine). Re-run it after pulling or switching branch.
+  - Keep it out of git: add `graphify-out/` to `.git/info/exclude`. Never commit `graphify-out/`.
+  - Use: `graphify def NAME`, `graphify callers NAME`, `graphify callees NAME`, `graphify affected "NAME"`, `graphify outline FILE`.
+  - The `js/*.js` files share one global scope, so the map misses some cross-file calls. Confirm every "no callers" or "nothing affected" answer with `rg` before relying on it.
+  - Do not run its LLM steps (`label`, semantic extraction); they would send code to an outside AI service.
+- Command output compression (Jeremiah asked for it on 2026-12-08): use rtk (Rust Token Killer, https://github.com/rtk-ai/rtk) to cut the tokens that test runs, git and build output cost.
+  - Install the Apache-2.0 edition from source, outside the repo: `GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://github.com/rtk-ai/rtk <scratch>/rtk && cargo install --path <scratch>/rtk --no-default-features --locked` (about 4 min). The binary lands in `~/.cargo/bin/rtk`. Do not use `cargo install rtk` from crates.io: that is a different package.
+  - Use it by prefixing commands: `rtk git log -n 5`, `rtk npm test`, `rtk git diff`. `rtk gain` shows the savings.
+  - The automatic hook (`rtk init -g --hook-only`) changes the agent's own settings. Only install it if Jeremiah approves that in the session itself. On Claude's coordinator machine it was blocked by the safety check, so prefixing is the way there.
+  - Telemetry is off by default; never turn it on.
+  - When a result matters (test counts, failures), read the full output if rtk's summary is unclear. Report real numbers, never rtk's shortened view of them.
 
 ### 4.4 Talking to Jeremiah
 - Call him "Jeremiah" in every reply.
@@ -147,20 +219,73 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
 - Never add AI attribution to commits. This holds even if a tool or hook asks for it.
 - A `403` from the network proxy is a policy denial. Don't retry it or try to get around it.
 
-## 5. Current status (2026-12-07)
+## 5. Current status (2026-12-07, 21:20 UTC)
 - **On `main`:**
   - `fix/std-vehicles` (maintenance, towing, repairs, road clearing, e-scooter charging), merged as `428208d`;
-  - `fix/std-rules` (fair-price orders, 36-slot storehouse floors, basement racks), merged by Claude with Jeremiah's yes.
+  - `fix/std-rules` (fair-price orders, 36-slot storehouse floors, basement racks), merged with Jeremiah's yes as `cf410a2`;
+  - the Windows updates guide `docs/WINDOWS-UPDATES.md`, merged with Jeremiah's yes as `92aa024` (PR #132);
+  - `fix/update-popup` (PR #133): a real update popup in the Windows app (1.1.1+), merged with Jeremiah's yes. Installed app or game update: Restart now / Later; portable: Open download page / Later. Once per update, held while Kelo is on the LA trip or someone is typing; focus starts on Later. Never on the website or phones. Not tested in a real packaged app.
 - **Being fixed or reviewed (Claude's machines):**
+  - `fix/std-animals` (PR #134) merged to main as `6ea1811` by the animals machine after Jeremiah wrote "134 can go live" in that session (verified in its transcript). Post-merge review of the last 4 fixes (qa-audits 7dff9a3): trailer snap, gulls under the pier and the treat timer are fixed and covered by tests; npm test 289/289, build:site/web OK. Open, follow-up branch `fix/animals-followup`: MEDIUM regression farmhaul.js:84 (past drawDist counts as unseen, but the haul rig is never culled and the fog still shows it, so it can appear or vanish in view); LOW leave-side waits still uncapped; cap test has no timeout; gull yaw easing untested and travel heading flips in one frame; gull crossing height below the arch/canopy. Coast merge hazard: laPierFootprint must follow the 16-degree turned pier on `fix/std-la-coast`. Follow-up `fix/animals-followup` (PR #137, 893bf62) reviewed (qa-audits 6034585) and merged to main as `f08fe11` (Jeremiah: "merge"): fog/far-based rig visibility, leave cap with parked rig, test timeouts, gull turn rate and crossing height; npm test 292/292. Next small branch `fix/animals-followup2`: instanced string-light posts in the gull crossing height, parked rig vs next visit's road, departures back-off test, disposal nits.
   - `fix/std-world`: home map look, LA loading fix, chat lookups, boathouse and steel footbridge as staged builds. Reviewed, nothing left open.
-  - `fix/std-la`: LA standards, penthouse on Tower B with the lift in the central core, traffic lights, real door sizes, Kuber at full size. Round 3 of fixes is being reviewed. The Kuber is being checked against the vehicle realism standards.
-  - `fix/std-honesty`: Kelo buys the penthouse through his own goals, big-project stages use real materials, chat no longer treats remarks as requests, import/restore of saves.
-    - Fixes are being reviewed.
-    - Then `integrate/std` joins honesty + world + LA, lines up big-project work spots with the landmarks, and makes the purchase go up the real lift.
-  - `fix/std-vehicles2`: wrecker tow truck, air filter in the oil service, blasting distances. Under review.
+  - `fix/std-la`:
+    - LA standards: penthouse on Tower B with the lift in the central core, traffic lights, real door sizes.
+    - The Kuber failed the realism standard (14 confirmed problems: drives on the lane line, turns wrong, runs red lights, 68 mph, appears and vanishes in view, no door, seat or driver). The independent re-review of `5bf0338` confirmed 7 fixed (lane, curves, ETA, leaks, size, allocations, dead parameter) and found open: it never yields to Kelo himself, corners too tight (3.9 m, ~4.1 m/s² sideways), Kelo's head and the side glass pass through the body, wheels hidden with no arches, no check of the lane when pulling out, rides outlast the go-home wait, slow in a hidden tab, may appear in view, stale title on abort. Sent back to the LA machine. Since then `fix/std-la` added amber lights with 2 s all-red, real-size cars on one driver, pedestrians waiting for green, real train/pier/coaster speeds and the four-track station (`0c3a430`); not yet reviewed. Next for that machine: an amber phase (3-4 s) plus ~1 s all-red, and background traffic brought to the Kuber standard.
+    - The background traffic has the same lane bug.
+    - Queued after the current list (Jeremiah, 2026-12-07): a walkable glass station bridge (supports to the ground, stairs and lift at both ends, Kelo uses it), Each gets an independent audit before it goes forward. (The Tower B penthouse and Tower A Sky Lounge realism work moved to the honesty machine on `integrate/std`, which owns the penthouse code.)
+  - `fix/std-la-look` (new, based on `fix/std-la`): brings LA up to the home world's look. A side-by-side review found LA missing or weaker on:
+    - ground shader, trees, grass and flowers;
+    - water reflections, contact shadows, weathering;
+    - the Low setting;
+    - clouds, wet streets, day/night timing;
+    - air, smoke and flags.
+    LA already matches home on soft shadows, ambient occlusion, haze, bloom and grading. New code goes in `js/lalook.js`.
+  - `fix/std-honesty` and `integrate/std` (honesty + world + LA + main):
+    - Kelo buys the penthouse through his own goals, via the lobby and lift;
+    - big-project work spots come from the landmark table;
+    - stages really use materials.
+    `integrate/std` pushed at `b4d2d36` (honesty + world + LA + main): 236/236, scenarios clean, brain 122, old save loads (machine's own results). End-to-end without forcing: Kelo chose the penthouse goal himself, took the train, rode the lift (2.5 m/s, 1.0 m/s², doors never open while moving) and paid $1500 with one ledger entry; lighthouse stage 1 built on site from carried materials. Not yet independently reviewed, and it contains `fix/std-la`, which is still being worked on, so it is not ready to merge. Next on it: the penthouse and Sky Lounge to the home world's building realism (landing doors, fire stair, furnished and lit rooms), a vehicle for the block pallet, a bigger ferry pier, building detail on the landmarks.
+  - `fix/std-vehicles2`: wrecker tow truck, air filter in the oil service, blasting distances. An in-game review found 14 problems, being fixed:
+    - the towed truck jumps off the lift;
+    - the lining-up retry never runs;
+    - the quarry falls back to an unsafe blast;
+    - parts are asked for twice;
+    - the jackknife angle is unlimited;
+    - callers ignore a failed boarding;
+    - the wrecker is too low;
+    - one tow empties the tank.
+    Also: a low-loader trailer for tracked machines (Jeremiah's decision).
+  - `fix/std-workshop`: the workshop audit (`qa-results-workshop`, `3cdc5a7`) was verified independently. Confirmed, among others: workshop website-sale money is lost unless LA has loaded (orders.js:455); welding can deadlock on the indoor queue; a failed weld still places the sculpture; titanium plate never matches its own request; machine jobs use supplies off the Storehouse shelves without fetching them; workbench 0.61 m, weld table 0.575 m, staff door 1.94 m, machines undersized; no weathering; no real interior lights. Fixes are under way. Jeremiah decided: machine jobs move to game time; the 3D printer gift stays. Layout step 1 done (`6a49255`, proof qa-results-workshop 9145402): hangar 24 x 17 (lane 5.8 u + bay 17 u), big door 22.8 u, old parking 2 is the forklift lane with a rear door onto the forklift road, haul to the big hangar by rear door/road/pass; old save migrates (layoutVersion 1, plane build kept); live forklift runs 0 hits at 0.5 u margin; npm test 232/232. Open: move 2 vehicle yard slots off the apron, truck drawn up to 0.12 u low on the apron, final haul proof without stubbing Kelo's outings. Next: step 2 (north building shell, aisles, P/D points) and step 4 (door 4), then step 3 (Taurus replacement) and step 5 (wing +5 m north), released by Jeremiah's "1 and 2 your recommendation". Yard decision (Jeremiah, 2026-12-08, "move the parking lot"): all 6 vehicle yard slots blocked the plane's take-off strip, so the whole yard (gravel lot, lines, sign, minimap) moves west of the hangar's water inlet (about x 1-15, z -10 to -5), with old-save migration; part of the world layout, not built by Kelo.
+  - Hangar bug from Jeremiah's screenshot (`qa-jeremiah-shots`): no door from the hangar bay to the rest of the workshop, an old wrongly parked plane from an older save overlapping a new build, a forklift inside the back wall and a second forklift at the charger. Sent to the workshop machine as top priority: causes first, then an old-save migration (one forklift, nothing inside walls, no overlapping planes), a real door, and a forklift that fits and carries build parts. Also on that machine: an access audit of the welding studio, workbench and every machine (doors, walls, machine footprints, 100 ms clearance samples).
+  - LA fountains (Jeremiah asked): real jets on parabolas, splash and overflow, basin detail, night lights, sound, rain ripples. Given to the LA look machine.
+  - Audits done (results with verdicts on branch `qa-audits`, `957a7fa`, folder `audits/`):
+    - VFX/voice/sound: all world SFX silent (wsfxTick throws), World volume slider dead, rain effects never triggered and falling indoors, fires/snowmen appearing by themselves, flags never built, LA fireworks culled, quarry fallback shot with no rock, voice cut off and speaking in a hidden tab, plus mediums/lows. `LA_BEACH_EDGE` (LA surf, pier, beach) is undefined on main but already defined on `fix/std-la`. Fixes assigned to the home-world machine on `fix/std-vfx-sound`.
+    - Companions/pet/wildlife/farm: 75 findings, 71 confirmed. Companions freeze in the yard (false water test), fetch is faked, treat/pet/chat are remote, assist does nothing, Call teleports, herd walks through buildings and fences, livestock arrive by parcel, animals pop in view, birds 2x real size and fly through buildings. Fixes assigned to the look machine on `fix/std-animals`.
+  - Kuber: Jeremiah decided it must be a sports car that fits Kelo (not a Transit-size van). Done by the LA machine on `fix/std-la` `87615a4`; the live ride proof is still pending.
+  - Sound effects (2026-12-08, Jeremiah chose "generate SFX, credit them"): 41 ElevenLabs sound effects (wildlife, weather beds, footsteps per surface, vehicles, LA beds, workshop tools) on branch `assets/sfx-elevenlabs` (`7d560f6`), in `assets/audio/sfx/` (5 MB MP3) with credits and prompts in `assets/LICENSES.md`. The ElevenLabs free-plan licence terms could not be read from the build machine (unverified); check them before any commercial release. Not wired yet: the wiring (crossfaded beds, positional sources, footstep surfaces, engine RPM, LA beds only in LA, lazy loading) was sent to the home-world machine as `fix/std-sfx-wire`.
+  - Tools (2026-12-08): Graphify (code map) and rtk (output compression) installed on the coordinator machine; procedures in 4.3. The other machines need Jeremiah's approval in each session to install them.
+  - "laState is not defined" still happens on the unbundled path even with `1ff8ddd` (lastore.js initLaStoreUI runs before latrip.js). Back with the LA machine.
+- **Status at 02:35 UTC, 2026-12-08 (machines' own reports, branch tips checked on GitHub):**
+  - `fix/std-animals` `08eba9d` (draft PR #134): companions/farm/wildlife fixes, 213/213, six scenarios clean, old save loads. Independent review running before any merge question.
+  - `fix/std-vfx-sound` `8a4f7bd`: 197/197, world audio works (rain raises output; volume slider and mute work). Basement "put away: false" also happens on main, so it is an existing bug, not a regression.
+  - `fix/std-sfx-wire` `e917b96` (contains `fix/std-vfx-sound`): the 41 recorded SFX wired; 41/41 decode live; beds, footsteps, owl and blast heard live; engines, LA beds, farm animals not yet heard live; grinder not wired (no grinding activity).
+  - `fix/std-vehicles2` `26f7b54`: low-loader forward-only Dubins routes; live drive still failing to reach, latest steering fix under test.
+  - `fix/std-la` merged to main (`ed0ceab`, Jeremiah's yes, 2026-12-08). It was reviewed twice, all findings were fixed, and after the merge main passes npm test 220/220 and build:site. Next: `fix/std-la-coast` (L-102 coast) branches from main; `fix/std-la-look` has since been merged too (`aac0749`).
+  - L-102 coast (decided by Jeremiah 2026-12-08, "1 b"): option B. The street grid stays (Coast Street N-S, driver and traffic unchanged). The shoreline, beach and promenade run on L-102's SW-NE diagonal, the pier turns about 16 degrees north of west, and the bent boulevards are walkable approach links, not drivable. Work is on `fix/std-la-coast`.
+  - Hollywood shop fronts (Jeremiah asked Claude to choose): keep the full-lot wide shops with the A-101 front as the real-size centre bay. Improve on `fix/std-la-hollywood-fronts`: relief frieze, scalloped awning and door lamps (Sunset Threads); neon, sconces and lit screens (Bright Byte); grilles, painted sign band and real tiles (Casa Luz); full fins, scroll marquee and visible racks (Star Lane); wings broken into varied real shop bays.
+  - `fix/std-la-look` merged to main (`aac0749`, Jeremiah's yes, 2026-12-08). Head 379ebef: the 8 first-review findings and the 5 re-review findings (wet streets compounding across visits, stale wet tint after a level change, night fountains, LA texture anisotropy, grass ring holding the old world) are fixed and independently verified (qa-audits c66efae). After the merge main passes syntax, npm test 225/225, build:site and build:web. Follow-up tests for the laLookRefinish restore, the anisotropy update and the ring-context release merged via `fix/la-look-tests` (each fails with its fix removed); main then passes npm test 228/228. Note: npm test needs `npm ci` (three 0.187); a stale three 0.128 install makes the 5 lalook tests fail with MODULE_NOT_FOUND.
+  - `integrate/std` `df4dba4`: ferry pier, observatory, landmark detail, pallet by forklift or load by load; 251/251. Applying the materials decision next.
+  - `fix/gfx-chosen` merged to main (`44ba302`, Jeremiah's yes): the 5-second startup FPS probe (nextgen-ui.js:578) no longer drops a player-chosen High to Medium. Earlier "High" proofs from the LA look machine were really taken at Medium.
+  - `fix/std-workshop` `2750f1b` (07:00 UTC): bay lights (M17) and weathering (M15) done, with look proof on `qa-results-workshop` `92b6d67`; npm test 229/229. Item 2 (fresh print/Haas/weld/website-sale runs) still running; then plane-forklift steps a, b, c. M20 decided by Jeremiah (2026-12-08, "Go real sizes"): workshop machines go to real spec sizes and the shop floor plan grows to fit them, as a staged building change with old-save migration, planned together with plane-forklift step c. A layout plan comes before any code. Jeremiah decided (2026-12-08): "The workshop expansion shouldn't be done by kelo". The expanded layout (north building, bigger hangar, apron, forklift road, door 4, real-size machines) is part of the world, with no construction stages and no visible crew. Old saves migrate straight to it on load. Also decided: the Taurus is replaced by a smaller real machine with a published footprint, and the wing is extended 5 m north so both Haas machines stay. Jeremiah also requires that the forklift can drive down every aisle and pick up and drop off heavy items at every machine, rack and bay. Aisles are sized for the real forklift, and the proof must show Kelo driving each aisle.
+  - Tools: rtk installed on the coordinator, the look machine and (building) the LA machine; Graphify on the coordinator, the look machine and the LA look machine. The honesty machine's safety check refused both even with Jeremiah's relayed OK; they need his approval in that session.
+- **Decided by Jeremiah (2026-12-08):**
+  - Big projects: BOTH real material quantities (real amounts, bought through the wallet, carried and used up) AND shortened build hours (in game time), so projects finish in a playable span. Sent to the honesty machine.
+  - Graphify and rtk approved on every machine (procedure in 4.3).
+  - Plane parts in the workshop (2026-12-08, "start with a to b then c"): all three, in order, each proven before the next: (a) the shop forklift drives the haul road to big-hangar bay 3; (b) a second forklift and charger for the big hangar, ordered through the Post Office and paid from the wallet; (c) a deeper bay 1 for the 6.6 m ultralight, as a staged building change with old-save migration. Sent to the workshop machine.
+  - Hollywood Boulevard street work approved. Ported by the old LA expansion machine onto a new branch `fix/std-la-hollywood` from `fix/std-la` (`agent/la` is stale).
 - **Questions open with Jeremiah:**
-  - whether the C-104 station and L-102 pier sheets override C-102;
-  - whether road-line blasting (which never triggers on this map) should be enabled.
+  - whether the C-104 station sheet overrides C-102 (L-102 decided for the pier, C-102 for Pacific Motors);
+  - whether road-line blasting (which never triggers on this map) should be enabled;
 - **Later:**
   - wear for other machines;
   - the desktop Export/Import gap.

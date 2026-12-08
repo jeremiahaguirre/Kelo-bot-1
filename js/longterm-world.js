@@ -306,6 +306,11 @@
         meteor.position.set(-45 + Math.random() * 90, 48, -60 - Math.random() * 35);
         meteor.rotation.set(-0.35, 0.4, 0.25);
         meteor.visible = true;
+        // (the field guide's Perseid streak: a meteor he saw on a summer night)
+        if (season === 'Summer' && !inLA && api && lt && !lt.fieldGuide.meteor) {
+          api.recordFieldSighting(lt, 'meteor');
+          api.saveLongTerm(lt, window.localStorage);
+        }
       }
       if (meteor.visible) {
         const u = (now - meteorStartAt) / 1100;

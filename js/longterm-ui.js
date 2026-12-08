@@ -16,7 +16,9 @@
     return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  function persist() { api.saveLongTerm(lt, window.localStorage); }
+  // (this page keeps one copy loaded since startup; sightings written since then are merged in, never lost)
+  function syncFieldGuide() { if (api.mergeFieldGuide) api.mergeFieldGuide(lt, api.loadLongTerm(window.localStorage)); }
+  function persist() { syncFieldGuide(); api.saveLongTerm(lt, window.localStorage); }
 
   function applyPhotoFilter(mode) {
     lt.photoFilter = mode || 'none';
@@ -35,6 +37,7 @@
   function renderPanel() {
     const host = document.getElementById('longTermHost');
     if (!host) return;
+    syncFieldGuide();
     const st = typeof state !== 'undefined' ? state : {};
     const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
     const year = typeof worldNow === 'function' ? (worldNow().year || 1) : 1;

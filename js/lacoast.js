@@ -120,7 +120,9 @@ function laBuildPier(W) {
       const rail = M.white;
       const railRun = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(-(z1 - z0), x1 - x0); laBox(g, l, 0.09, 0.09, rail, (x0 + x1) / 2, Y + 1.7, (z0 + z1) / 2, { ry: yaw }); for (let k = 0; k <= l; k += 2.0) laBox(g, 0.08, 1.7, 0.08, rail, x0 + (x1 - x0) * k / l, Y + 0.85, z0 + (z1 - z0) * k / l, { shadow: false }); };
       railRun(walk.a.x, walk.a.z, walk.b.x, walk.a.z); railRun(walk.a.x, walk.b.z, walk.b.x, walk.b.z);
-      railRun(sq.a.x, sq.a.z, sq.b.x, sq.a.z); railRun(sq.a.x, sq.b.z, sq.b.x, sq.b.z); railRun(sq.a.x, sq.a.z, sq.a.x, sq.b.z);
+      // (the west side open where the walk out to the observation deck starts, js/lapier.js)
+      const extZ = { z0: sq.a.z + 14 - 3.2, z1: sq.a.z + 14 + 3.2 };
+      railRun(sq.a.x, sq.a.z, sq.b.x, sq.a.z); railRun(sq.a.x, sq.b.z, sq.b.x, sq.b.z); railRun(sq.a.x, sq.a.z, sq.a.x, extZ.z0); railRun(sq.a.x, extZ.z1, sq.a.x, sq.b.z);
       railRun(sq.b.x, sq.a.z, sq.b.x, walk.a.z); railRun(sq.b.x, walk.b.z, sq.b.x, sq.b.z);
       // pier entrance welcome arch at the top of the ramp
       const archX = walk.b.x - 0.5, archZ = (walk.a.z + walk.b.z) / 2;
@@ -246,31 +248,35 @@ function laBuildPier(W) {
       [-1.0, 1.0].forEach(pz => laBox(stGrp, 0.1, 1.0, 0.1, M.white, 2.6 + rampRun, 0.5, pz));
       g.add(stGrp);
       const coasterLen = curve.getLength();
-      W.coaster = { curve, len: coasterLen, cars, u: 0, stationU, stationPos: stPt, stationSide: stSide, stationDeck: stDeck, stationRampTop: stRampTop, stationFoot: stFoot, rider: false, hold: false, wantStop: false, lapDist: 0 };
+      // the track's highest point: the train's speed anywhere is what it gains falling from there (the lift
+      // hill's chain takes it up at 2 m/s)
+      let topY = -Infinity; for (let i = 0; i < 400; i++) topY = Math.max(topY, curve.getPointAt(i / 400).y);
+      W.coaster = { curve, len: coasterLen, cars, u: 0, v: 0, topY, stationU, stationPos: stPt, stationSide: stSide, stationDeck: stDeck, stationRampTop: stRampTop, stationFoot: stFoot, rider: false, hold: false, wantStop: false, lapDist: 0, boardK: 1 };
       const _cp0 = new THREE.Vector3(), _cp1 = new THREE.Vector3(), _cp = new THREE.Vector3(), _cq = new THREE.Vector3();
+      // Real speeds (units/s, LA_U 1.6 a metre): g 9.81 m/s², 2 m/s on the lift, 15 m/s at most; away from the
+      // station at 1.5 m/s², braking into it at 3 m/s² to a stand at the platform
+      const CG = 9.81 * LA_U, CLIFT = 2 * LA_U, CMAX = 15 * LA_U, CGO = 1.5 * LA_U, CBRAKE = 3 * LA_U;
       W.ticks.push((t, dt) => {
         const C = W.coaster, len = C.len;
-        if (!C.hold) {
-          // faster downhill, slower up
+        dt = Math.min(dt, 0.25);
+        if (C.hold) { C.v = 0; C.braking = false; }
+        else {
           C.curve.getPointAt(C.u, _cp0);
-          C.curve.getPointAt((C.u + 0.002) % 1, _cp1);
-          const slope = (_cp1.y - _cp0.y) / 0.002 / len;
-          const du = dt * (15 - slope * 22) / len;
-          const prevU = C.u;
-          const nextU = (prevU + du + 1) % 1;
-          if (C.rider) C.lapDist += du;
+          const vE = Math.min(CMAX, Math.sqrt(CLIFT * CLIFT + 2 * CG * Math.max(0, C.topY - _cp0.y)));
+          let v = Math.min(vE, C.v + CGO * dt);
+          if (C.v > vE) v = vE;
+          // called to the station: brake steadily (about 3 m/s²) to stop at the platform; called too late to stop
+          // there gently, it goes round once more
+          const toStation = (((C.stationU - C.u) % 1 + 1) % 1) * len;
           if (C.wantStop) {
-            const crossed = (prevU <= C.stationU && nextU >= C.stationU) || (prevU > nextU && (C.stationU >= prevU || C.stationU <= nextU));
-            if (crossed || Math.abs(((nextU - C.stationU + 1.5) % 1) - 0.5) < 0.015) {
-              C.u = C.stationU;
-              C.hold = true;
-              C.wantStop = false;
-            } else {
-              C.u = nextU;
-            }
-          } else {
-            C.u = nextU;
+            const need = C.v * C.v / (2 * Math.max(toStation, 1e-3));
+            if (C.braking || (need >= CBRAKE * 0.95 && need <= CBRAKE * 1.15)) { C.braking = true; v = Math.max(0, C.v - need * dt); }
           }
+          const ds = (C.v + v) / 2 * dt;
+          C.v = v;
+          if (C.rider) C.lapDist += ds / len;
+          if (C.braking && (ds >= toStation || v === 0)) { C.u = C.stationU; C.v = 0; C.hold = true; C.wantStop = false; C.braking = false; }
+          else C.u = (C.u + ds / len) % 1;
         }
         for (let i = 0; i < C.cars.length; i++) {
           const c = C.cars[i];
@@ -281,10 +287,12 @@ function laBuildPier(W) {
           c.lookAt(_cq);
           c.rotateY(-Math.PI / 2);
           if (i === 0 && C.rider) {
-            const dx = _cq.x - _cp.x, dz = _cq.z - _cp.z, hLen = Math.hypot(dx, dz) || 1;
-            indoorTrip.pos.x = _cp.x + (dx / hLen) * 0.15 + LA_ORIGIN.x;
-            indoorTrip.pos.z = _cp.z + (dz / hLen) * 0.15 + LA_ORIGIN.z;
-            indoorTrip.pos.y = _cp.y + 1.05 - (KELO_LEG_Y - KELO_THIGH_R);
+            // in his seat; while boarding or getting off (boardK 0..1) he steps between the deck and it
+            const dx = _cq.x - _cp.x, dz = _cq.z - _cp.z, hLen = Math.hypot(dx, dz) || 1, k = C.boardK, D = C.stationDeck;
+            const sx = _cp.x + (dx / hLen) * 0.15, sz = _cp.z + (dz / hLen) * 0.15, sy = _cp.y + 1.05 - (KELO_LEG_Y - KELO_THIGH_R);
+            indoorTrip.pos.x = D.x + (sx - D.x) * k + LA_ORIGIN.x;
+            indoorTrip.pos.z = D.z + (sz - D.z) * k + LA_ORIGIN.z;
+            indoorTrip.pos.y = D.y + (sy - D.y) * k + Math.sin(k * Math.PI) * 0.25;
             indoorTrip.rotY = Math.atan2(dx, dz);
           }
         }
@@ -316,10 +324,27 @@ function laBuildPier(W) {
         h.add(body); spin.add(h); horses.push(body);
       }
       g.add(spin);
-      W.carousel = { c: cc, spin, horses, rider: null, Y };
+      W.carousel = { c: cc, spin, horses, rider: null, Y, hold: false, wantStop: false, mountK: 1, w: 0 };
+      // (it stops for boarding with horse 0 due south, at the gate: spin angle 3/2 pi, mod 2 pi)
+      const boardTheta = Math.PI * 1.5;
       W.ticks.push((t, dt) => {
         const cr = W.carousel;
-        cr.spin.rotation.y += dt * 0.5;
+        // about 5 turns a minute (0.5 rad/s); it winds up and slows down at 0.15 rad/s² (0.8 m/s² at the outer
+        // horses), and when called to the gate it slows to a stand there (called too late, it goes round again)
+        const dtc = Math.min(dt, 0.25), TAU = Math.PI * 2;
+        if (cr.hold) { cr.w = 0; cr.braking = false; }
+        else {
+          const prev = cr.spin.rotation.y, toGate = ((boardTheta - prev) % TAU + TAU) % TAU;
+          let w = Math.min(0.5, (cr.w || 0) + 0.15 * dtc);
+          if (cr.wantStop) {
+            const need = (cr.w || 0) * (cr.w || 0) / (2 * Math.max(toGate, 1e-4));
+            if (cr.braking || (need >= 0.14 && need <= 0.2)) { cr.braking = true; w = Math.max(0, (cr.w || 0) - need * dtc); }
+          }
+          const dth = ((cr.w || 0) + w) / 2 * dtc;
+          cr.w = w;
+          if (cr.braking && (dth >= toGate || w === 0)) { cr.spin.rotation.y = prev + toGate; cr.hold = true; cr.wantStop = false; cr.braking = false; cr.w = 0; }
+          else cr.spin.rotation.y = prev + dth;
+        }
         for (let i = 0; i < cr.horses.length; i++) {
           cr.horses[i].position.y = 1.8 + Math.sin(t * 2 + i) * 0.38;
         }
@@ -329,9 +354,11 @@ function laBuildPier(W) {
           const a = cr.rider / cr.horses.length * Math.PI * 2;
           const hx = Math.cos(a) * 5.4, hz = Math.sin(a) * 5.4;
           const cosT = Math.cos(theta), sinT = Math.sin(theta);
-          indoorTrip.pos.x = cr.c.x + hx * cosT + hz * sinT + LA_ORIGIN.x;
-          indoorTrip.pos.z = cr.c.z - hx * sinT + hz * cosT + LA_ORIGIN.z;
-          indoorTrip.pos.y = cr.Y + 0.4 + b.position.y + 0.4 - (KELO_LEG_Y - KELO_THIGH_R);
+          // on the horse; while mounting or getting down (mountK 0..1) between it and the platform beside it
+          const k = cr.mountK, ox = 1 + (1 - k) * 0.12;
+          indoorTrip.pos.x = cr.c.x + (hx * cosT + hz * sinT) * ox + LA_ORIGIN.x;
+          indoorTrip.pos.z = cr.c.z + (-hx * sinT + hz * cosT) * ox + LA_ORIGIN.z;
+          indoorTrip.pos.y = cr.Y + 0.4 + (b.position.y + 0.4 - (KELO_LEG_Y - KELO_THIGH_R)) * k;
           indoorTrip.rotY = theta - a;
         }
       });
@@ -350,15 +377,16 @@ function laBuildPier(W) {
       const lightPts = [];
       for (let x = walk.a.x; x <= walk.b.x + 0.1; x += 8) lightPts.push({ x, y: Y, z: walk.b.z - 0.3 });
       laStringLights(W, lightPts, 4.2, 0.6);
-      W.pier = { walk, sq, Y };
+      W.pier = { walk, sq, Y, extZ, ramp: { a: r0, b: r1 } };
     }
 
-// The wheel turns a sixteenth at a time and pauses at the bottom to load (faster with him aboard)
+// The wheel turns a sixteenth at a time and pauses at the bottom to load (shorter with him aboard). Each step
+// moves the gondolas 4.4 m round at an average 0.4 m/s (about 0.6 m/s at most), a big wheel's slow pace
 function laWheelTick(t, dt) {
       const W = laWorld, wh = W && W.wheel;
       if (!wh) return;
       wh.t += dt;
-      const turnS = 1.9, pauseS = wh.rider ? 0.6 : 2.4;
+      const turnS = wh.R * wh.step / LA_U / 0.4, pauseS = wh.rider ? 0.6 : 2.4;
       if (wh.phase === 'turn') {
         const k = Math.min(1, wh.t / turnS), e = k * k * (3 - 2 * k);
         wh.angle = wh.base + wh.step * e;
@@ -388,12 +416,17 @@ function laWheelBottom(wh) {
 async function laRideWheel(W) {
       const wh = W.wheel, Y = LA_PIER_Y;
       const P = (x, z, y = Y) => ({ x, z, y });
+      if (!walletCanAfford(5)) return;
       await laGoTo('wheel', W);
       await laWalkLocal([P(wh.c.x + 4.0, wh.c.z + 2.8), P(wh.c.x + 2.2, wh.c.z + 2.4)]);
       state.speechBubble = 'One ticket for the wheel, please!';
-      walletSpend(5, 'Ride on the wheel (pier)', 'la-fun');
+      if (!walletSpend(5, 'Ride on the wheel (pier)', 'la-fun')) {
+        state.speechBubble = 'Not enough in my wallet for the wheel. Another time!';
+        await laWalkLocal([P(wh.c.x + 4.0, wh.c.z + 2.8)]);
+        return;
+      }
       // wait for the wheel to stop with a gondola at the bottom
-      for (let i = 0; i < 80 && wh.phase !== 'pause'; i++) await laWait(100);
+      for (let i = 0; i < 200 && wh.phase !== 'pause'; i++) await laWait(100);
       wh.hold = true;
       const gi = laWheelBottom(wh), gd = wh.gondolas[gi];
       await laWalkLocal([P(gd.position.x, gd.position.z + 2.2), P(gd.position.x, gd.position.z - 0.3, Y + 0.12)], 1.2);
@@ -406,14 +439,15 @@ async function laRideWheel(W) {
       state.speechBubble = 'Whoa, I can see the whole city from up here!';
       const stops0 = wh.stops || 0;
       // once round: sixteen steps
-      for (let i = 0; i < 600 && (wh.stops || 0) - stops0 < 16; i++) await laWait(100 / LA_TIME_SCALE * LA_TIME_SCALE);
-      for (let i = 0; i < 40 && wh.phase !== 'pause'; i++) await laWait(100);
+      for (let i = 0; i < 3000 && (wh.stops || 0) - stops0 < 16; i++) await laWait(100);
+      for (let i = 0; i < 200 && wh.phase !== 'pause'; i++) await laWait(100);
       wh.hold = true;
       wh.rider = null;
       indoorTrip.pose = null;
-      const out = { x: gd.position.x + LA_ORIGIN.x, z: gd.position.z + LA_ORIGIN.z - 0.3, y: Y + 0.12 };
-      indoorTrip.pos.x = out.x; indoorTrip.pos.z = out.z; indoorTrip.pos.y = out.y;
-      await laWait(1200);
+      // he stands up and steps out of the gondola
+      const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z, y0 = indoorTrip.pos.y, out = { x: gd.position.x + LA_ORIGIN.x, z: gd.position.z + LA_ORIGIN.z - 0.3, y: Y + 0.12 };
+      await laTween(900, k => { const e = k * k * (3 - 2 * k); indoorTrip.pos.x = x0 + (out.x - x0) * e; indoorTrip.pos.z = z0 + (out.z - z0) * e; indoorTrip.pos.y = y0 + (out.y - y0) * e + Math.sin(k * Math.PI) * 0.12; });
+      await laWait(600);
       await laWalkLocal([P(gd.position.x, gd.position.z + 2.4)], 1.2);
       wh.hold = false;
       state.speechBubble = 'That was amazing.';
@@ -437,12 +471,15 @@ async function laRideCoaster(W) {
         }
         C.wantStop = true;
         state.moodTitle = 'Waiting for the roller coaster';
-        for (let i = 0; i < 300 && !C.hold; i++) await laWait(100);
-        if (!C.hold) { C.u = C.stationU; C.hold = true; C.wantStop = false; }
+        // (the train always comes round to the station within a lap: wait for it, never jump it there)
+        await laCoasterInStation(C);
         await laWait(350);
         C.lapDist = 0;
-        indoorTrip.pose = () => keloAction('sit');
+        // step over into the front car and sit down, then off it goes
+        C.boardK = 0;
         C.rider = true;
+        await laTween(900, k => { C.boardK = k; });
+        indoorTrip.pose = () => keloAction('sit');
         C.hold = false;
         state.moodTitle = 'Riding the roller coaster';
         state.speechBubble = 'Hold on — here we go!';
@@ -455,12 +492,12 @@ async function laRideCoaster(W) {
           await laWait(100);
         }
         C.wantStop = true;
-        for (let i = 0; i < 150 && !C.hold; i++) await laWait(100);
-        C.rider = false;
+        await laCoasterInStation(C);
+        // stand up and step back out on to the station deck
         indoorTrip.pose = null;
-        indoorTrip.pos.x = C.stationDeck.x + LA_ORIGIN.x;
-        indoorTrip.pos.z = C.stationDeck.z + LA_ORIGIN.z;
-        indoorTrip.pos.y = C.stationDeck.y;
+        await laTween(900, k => { C.boardK = 1 - k; });
+        C.rider = false;
+        C.boardK = 1;
         await laWait(800);
         C.hold = false;
         state.happiness = Math.min(100, (state.happiness || 0) + 10);
@@ -475,10 +512,32 @@ async function laRideCoaster(W) {
         await laWalkLocal([C.stationRampTop, C.stationFoot]);
       } finally {
         C.rider = false;
+        C.boardK = 1;
         C.hold = false;
         C.wantStop = false;
         indoorTrip.pose = null;
       }
+    }
+
+// Wait for the coaster train to stop in the station. The rides move in the frame loop; with no frames for a
+// minute (a hidden tab) the train is brought in along its own track over a few seconds instead
+async function laCoasterInStation(C) {
+      const t0 = Date.now();
+      while (!C.hold && Date.now() - t0 < 60000) await laWait(100);
+      if (C.hold) return;
+      C.hold = true; C.wantStop = false;
+      const u0 = C.u, du = ((C.stationU - u0) % 1 + 1) % 1;
+      await laTween(4000, k => { const e = k * k * (3 - 2 * k); C.u = (u0 + du * e) % 1; });
+      C.u = C.stationU;
+    }
+// The same for the carousel: it turns on to the gate (rotation boardTheta, 3/2 pi, mod 2 pi) and stops
+async function laCarouselAtGate(cr) {
+      const t0 = Date.now();
+      while (!cr.hold && Date.now() - t0 < 60000) await laWait(100);
+      if (cr.hold) return;
+      cr.hold = true; cr.wantStop = false;
+      const TAU = Math.PI * 2, r0 = cr.spin.rotation.y, d = ((Math.PI * 1.5 - r0) % TAU + TAU) % TAU;
+      await laTween(3000, k => { cr.spin.rotation.y = r0 + d * (k * k * (3 - 2 * k)); });
     }
 
 // Ride the pier carousel: walk to the edge, mount horse 0, ride ~9 seconds, dismount cleanly
@@ -494,19 +553,27 @@ async function laRideCarousel(W) {
           await laWalkLocal([{ x: cr.c.x, z: cr.c.z + 8.0, y: cr.Y }]);
           return;
         }
-        // Wait briefly for horse 0 to swing near the south side
-        for (let i = 0; i < 130 && Math.sin(cr.spin.rotation.y) > -0.6; i++) await laWait(100);
-        await laWalkLocal([{ x: cr.c.x, z: cr.c.z + 5.6, y: cr.Y + 0.4 }]);
-        indoorTrip.pose = () => keloAction('sit');
+        // it stops with horse 0 at the gate; he steps up on to the platform beside it and climbs on
+        cr.wantStop = true;
+        await laCarouselAtGate(cr);   // (within a turn it stops at the gate)
+        await laWalkLocal([{ x: cr.c.x, z: cr.c.z + 7.5, y: cr.Y }, { x: cr.c.x, z: cr.c.z + 5.4 * 1.12, y: cr.Y + 0.4 }], 1.2);
+        cr.mountK = 0;
         cr.rider = 0;
+        await laTween(800, k => { cr.mountK = k; });
+        indoorTrip.pose = () => keloAction('sit');
+        cr.hold = false;
         state.moodTitle = 'Riding the carousel';
         state.speechBubble = 'Up and down! This is so relaxing.';
         await laWait(9000);
-        cr.rider = null;
+        // round to the gate again, stop, and down he gets
+        cr.wantStop = true;
+        await laCarouselAtGate(cr);   // (within a turn it stops at the gate)
         indoorTrip.pose = null;
-        indoorTrip.pos.x = cr.c.x + LA_ORIGIN.x;
-        indoorTrip.pos.z = cr.c.z + 7.8 + LA_ORIGIN.z;
-        indoorTrip.pos.y = cr.Y;
+        await laTween(800, k => { cr.mountK = 1 - k; });
+        cr.rider = null;
+        cr.mountK = 1;
+        await laWalkLocal([{ x: cr.c.x, z: cr.c.z + 7.8, y: cr.Y }], 1.2);
+        cr.hold = false;
         await laWait(600);
         state.happiness = Math.min(100, (state.happiness || 0) + 6);
         if (typeof state.calmLevel === 'number') state.calmLevel = Math.min(100, state.calmLevel + 8);
@@ -516,6 +583,9 @@ async function laRideCarousel(W) {
         await laWalkLocal([{ x: cr.c.x, z: cr.c.z + 8.0, y: cr.Y }, { x: cr.c.x, z: pz, y: cr.Y }]);
       } finally {
         cr.rider = null;
+        cr.mountK = 1;
+        cr.hold = false;
+        cr.wantStop = false;
         indoorTrip.pose = null;
       }
     }
@@ -598,13 +668,19 @@ function laBuildAmusements(W) {
 // Play a game in the arcade: in, to a free machine, coin in, both hands on the controls, a few rounds
 async function laPlayArcade(W) {
       const a = W.arcade;
+      if (!walletCanAfford(2)) return;
       await laGoTo('arcade', W);
       const S = (x, z, y) => { const p = laShopToLocal(a, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
       laShowRoomOf(a, true);
       const m = a.machines[Math.floor(Math.random() * a.machines.length)];
       await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.5), S(0, m.z + 2.0), S(m.x, m.z + 2.0)]);
       laFace(laShopYaw(a, Math.PI));
-      walletSpend(2, 'Arcade game tokens', 'la-fun');
+      if (!walletSpend(2, 'Arcade game tokens', 'la-fun')) {
+        state.speechBubble = 'Out of money for tokens. Just looking today.';
+        await laWalkLocal([S(0, m.z + 2.0), S(0, -2.5), S(0, 1.8, LA_CURB)]);
+        laShowRoomOf(a, false);
+        return;
+      }
       const pl = laShopToLocal(a, m.x - 0.28, m.z + 0.8), pr = laShopToLocal(a, m.x + 0.28, m.z + 0.8);
       const y = LA_CURB + 0.05 + 1.45;
       const L = new THREE.Vector3(pl.x + LA_ORIGIN.x, y, pl.z + LA_ORIGIN.z), R = new THREE.Vector3(pr.x + LA_ORIGIN.x, y, pr.z + LA_ORIGIN.z);
@@ -632,7 +708,11 @@ async function laSnack(W) {
       laFace(Math.PI);
       state.speechBubble = `One ${st.food}, please.`;
       await laWait(1200);
-      walletSpend(st.price, `${st.food} (pier food stall)`, 'la-food');
+      if (!walletSpend(st.price, `${st.food} (pier food stall)`, 'la-food')) {
+        state.speechBubble = 'Not enough in my wallet. Maybe later.';
+        await laWalkLocal([{ x: st.x, z: st.z + 2.8 }]);
+        return;
+      }
       if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: st.food, model: st.food, color: 0xd97706 }), 0, { from: new THREE.Vector3(st.x + LA_ORIGIN.x, 1.2, st.z - 1.2 + LA_ORIGIN.z) });
       const tb = W.tables[Math.floor(Math.random() * W.tables.length)];
       // (along the stalls' row, then straight down beside the table column: clear of the chairs)
@@ -736,7 +816,7 @@ function laBuildBeachShops(W) {
       });
       // the plaza in front (concrete promenade) with palms in planters and string lights
       const g = new THREE.Group(), x0 = laSheet(345, 0).x, z1 = zStart + 4 * (Wd + 0.6);
-      laBox(g, fx - x0, LA_CURB, z1 - zStart + 4, M.sidewalk, (x0 + fx) / 2, LA_CURB / 2, (zStart + z1) / 2, { shadow: false });
+      laBox(g, fx - x0, LA_CURB, z1 - zStart + 4, M.promenade, (x0 + fx) / 2, LA_CURB / 2, (zStart + z1) / 2, { shadow: false });
       W.group.add(g);
       const pts = []; for (let k = 0; k <= 4; k++) pts.push({ x: fx - 9.5, y: LA_CURB, z: zStart - 0.3 + k * (Wd + 0.6) });
       laStringLights(W, pts, 5.4, 0.8);
@@ -757,6 +837,18 @@ function laBeachSurf(W, fx, z, Wd, D) {
       [-2.6, 2.6].forEach(sx => laPolSconce(W, f, sx, 3.8, 0.05));
       [-6.8, 0, 6.8].forEach(x => { const aw = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.8), canvas); aw.position.set(x, 5.5, 0.75); aw.rotation.x = -0.9; f.add(aw); });
       [[0xf59e0b, -0.65], [0x38bdf8, 0.65]].forEach(([c, o], k) => { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 3.6, 4, 10), new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 })); b.scale.z = 0.25; b.position.set(-10.2, 2.7 + o, 0.4); b.rotation.z = 0.08; f.add(b); });
+      // (A-106) the surfboard display: three longboards (2.7 m) lying on brackets in front of the left window
+      [[0xf59e0b, 1.5], [0xfbbf24, 2.6], [0x7dd3fc, 3.7]].forEach(([c, y]) => {
+        const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 4.32 - 0.8, 4, 12), new THREE.MeshStandardMaterial({ color: c, roughness: 0.35 }));
+        b.rotation.z = Math.PI / 2; b.scale.z = 0.22; b.position.set(-6.75, y, 0.45); f.add(b);
+        [-8.4, -5.1].forEach(x => laBox(f, 0.12, 0.1, 0.5, M.steel, x, y - 0.12, 0.3, { shadow: false }));
+      });
+      // outdoor apparel: a rail of tees on two posts right of the door
+      [4.4, 9.4].forEach(x => laBox(f, 0.08, 2.6, 0.08, M.steel, x, 1.3, 1.6, { shadow: false }));
+      laClothesRun(f, 4.4, 1.6, 9.4, 1.6, 2.6, [0x38bdf8, 0xf97316, 0xffffff, 0x22c55e, 0xfacc15].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })));
+      // the shaka emblems either side of the sign
+      const shaka = laShakaTexture(), shakaMat = new THREE.MeshStandardMaterial({ map: shaka, transparent: true, roughness: 0.7 });
+      [-7.6, 7.6].forEach(x => { const e = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32), shakaMat); e.position.set(x, 7.0, 0.1); f.add(e); });
       g.add(f);
       laPolRooftopUnits(sh.roof, Wd, D, H + 0.35, { count: 1, hatch: true });
       const inner = laInteriorGroup(g, sh.F);
@@ -836,7 +928,11 @@ async function laEatIceCream(W) {
       laFace(laShopYaw(s, Math.PI));
       state.speechBubble = `A ${it.name}, please!`;
       await laWait(1500);
-      walletSpend(it.price, `${it.name} (Boardwalk Ice Cream)`, 'la-food');
+      if (!walletSpend(it.price, `${it.name} (Boardwalk Ice Cream)`, 'la-food')) {
+        state.speechBubble = 'Not enough in my wallet for ice cream today.';
+        await laWalkLocal([P(-3.6, 4.0)]);
+        return;
+      }
       const cone = new THREE.Group();
       const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 10), new THREE.MeshStandardMaterial({ color: 0xd4a15a, roughness: 0.8 })); c1.rotation.x = Math.PI; c1.position.y = -0.1; cone.add(c1);
       const sc = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshStandardMaterial({ color: it.id === 'bi-mint' ? 0xa7f3d0 : 0xfbcfe8, roughness: 0.6 })); sc.position.y = 0.06; cone.add(sc);
@@ -874,6 +970,19 @@ function laBeachGear(W, fx, z, Wd, D) {
       // racks and bins out front
       const cols = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf472b6];
       [-6.8, 6.8].forEach((x, k) => { laBox(f, 2.4, 1.0, 1.5, new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 }), x, 0.5, 2.0); for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), new THREE.MeshStandardMaterial({ color: cols[(i + k) % 5], roughness: 0.5 })); b.position.set(x - 0.75 + (i % 3) * 0.75, 1.25, 1.7 + Math.floor(i / 3) * 0.6); f.add(b); } });
+      // (A-106) the outdoor display under the canopy: tees and bags hanging along its edge, a towel rack,
+      // boogie boards in a rack, a beach umbrella, sand toys in a bin
+      const cm = cols.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
+      laClothesRun(f, -8.4, 2.3, 8.4, 2.3, 5.6, cm);
+      [-3.6, -2.2, -0.8].forEach((x, i) => { laBox(f, 0.5, 0.6, 0.18, cm[(i + 2) % 5], x, 4.6, 2.35, { shadow: false }); laBox(f, 0.04, 0.4, 0.04, M.steel, x, 5.2, 2.35, { shadow: false }); });
+      laBox(f, 0.08, 2.2, 0.08, M.steel, -4.2, 1.1, 1.8); laBox(f, 0.08, 2.2, 0.08, M.steel, -1.4, 1.1, 1.8); laBox(f, 2.8, 0.06, 0.06, M.steel, -2.8, 2.15, 1.8);
+      for (let i = 0; i < 6; i++) laBox(f, 0.42, 1.8, 0.05, cm[i % 5], -4.0 + i * 0.48, 1.2, 1.8, { shadow: false });
+      laBox(f, 2.6, 0.2, 0.9, M.steel, 2.6, 0.1, 1.9);
+      for (let i = 0; i < 6; i++) laBox(f, 0.06, 1.65, 0.6, cm[(i + 1) % 5], 1.6 + i * 0.4, 0.95, 1.9, { rz: 0.12, shadow: false });
+      laCyl(f, 0.04, 0.04, 3.4, M.steel, 9.6, 1.7, 2.8, 6);
+      const umb = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.7, 12), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.8 })); umb.position.set(9.6, 3.4, 2.8); f.add(umb);
+      laBox(f, 1.2, 0.7, 0.9, new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 }), 4.9, 0.35, 2.2);
+      for (let i = 0; i < 4; i++) laCyl(f, 0.12, 0.16, 0.3, cm[(i + 3) % 5], 4.5 + (i % 2) * 0.6, 0.85, 2.0 + Math.floor(i / 2) * 0.4, 8);
       g.add(f);
       laPolRooftopUnits(sh.roof, Wd, D, H + 0.35, { count: 1 });
       const inner = laInteriorGroup(g, sh.F);
@@ -947,7 +1056,10 @@ async function laRentBike(W) {
       laFace(laShopYaw(s, Math.PI));
       state.speechBubble = 'One cruiser for an hour, please.';
       await laWait(1500);
-      walletSpend(12, 'Beach cruiser rental (Surfside)', 'la-fun');
+      if (!walletSpend(12, 'Beach cruiser rental (Surfside)', 'la-fun')) {
+        await laWalkLocal([P(4.5, -3.2, LA_CURB + 0.05), P(4.5, 2.2)]);
+        return;
+      }
       await laWalkLocal([P(4.5, -3.2, LA_CURB + 0.05), P(4.5, 4.2), P(-2.8, 4.2)]);
       // take a bike off the rack: it rides under him
       const bike = s.bikes[2], wp = new THREE.Vector3();
@@ -970,6 +1082,25 @@ async function laRentBike(W) {
       bike.visible = true;
       state.speechBubble = 'Back in one piece. Thank you!';
       await laWait(800);
+    }
+
+// The round "SHAKA COASTAL" emblem on Pacific Surf Co.'s front (A-106): one canvas for both
+let laShakaTex = null;
+function laShakaTexture() {
+      if (laShakaTex) return laShakaTex;
+      const c = document.createElement('canvas'); c.width = c.height = 256;
+      const x = c.getContext('2d');
+      x.fillStyle = '#efe3c6'; x.beginPath(); x.arc(128, 128, 124, 0, Math.PI * 2); x.fill();
+      x.strokeStyle = '#3f2e1f'; x.lineWidth = 8; x.beginPath(); x.arc(128, 128, 112, 0, Math.PI * 2); x.stroke();
+      x.fillStyle = '#3f2e1f'; x.font = 'bold 34px Arial Black, Arial, sans-serif'; x.textAlign = 'center';
+      x.fillText('SHAKA', 128, 70); x.fillText('COASTAL', 128, 214);
+      // the shaka hand: a fist with the thumb and little finger out
+      x.beginPath(); x.ellipse(128, 132, 34, 28, 0, 0, Math.PI * 2); x.fill();
+      x.save(); x.translate(100, 112); x.rotate(-0.9); x.fillRect(-9, -40, 18, 42); x.restore();
+      x.save(); x.translate(158, 112); x.rotate(0.9); x.fillRect(-8, -36, 16, 38); x.restore();
+      laShakaTex = new THREE.CanvasTexture(c);
+      laShakaTex.colorSpace = THREE.SRGBColorSpace;
+      return laShakaTex;
     }
 
 // Helper: build a surfboard mesh (uses buildItemModel3D when available, with a simple fallback)
@@ -1108,37 +1239,41 @@ async function laGoSurfing(W) {
       const p = W && W.places && W.places.beach;
       if (!p) return;
       await laGoTo('beach', W);
-      const shoreX = LA_BEACH_EDGE - 1.5, wx0 = LA_BEACH_EDGE - 12.0, zSurf = p.door.z;
-      const board = laSurfboardModel();
-      const drop = () => { if (board.parent) board.parent.remove(board); };
+      // no board (that is the Pacific Surf Co. rental): he walks down the sand and bodysurfs a wave in
+      const zSurf = p.door.z, shoreX = LA_BEACH_EDGE - 1.5, wx0 = LA_BEACH_EDGE - 12.0;
       try {
-        laTrip.walkRoot.add(board);
-        board.position.set(shoreX + LA_ORIGIN.x, LA_SEA_Y + 0.06, zSurf + LA_ORIGIN.z);
-        state.moodEmoji = '🏄';
-        state.moodTitle = 'Catching a wave at Pacific Beach';
-        state.speechBubble = 'Paddling out to catch a clean wave!';
+        state.moodEmoji = '🌊';
+        state.moodTitle = 'Bodysurfing at Pacific Beach';
+        state.speechBubble = 'Wading out to catch a wave!';
+        await laWalkLocal([
+          { x: LA_BEACH_EDGE + 1.5, z: zSurf, y: laGroundLocal(LA_BEACH_EDGE + 1.5, zSurf) },
+          { x: shoreX, z: zSurf, y: LA_SEA_Y }
+        ]);
+        laFace(-Math.PI / 2);
         await laTween(2400, k => {
-          const x = shoreX + (wx0 - shoreX) * k;
-          indoorTrip.pos.x = x + LA_ORIGIN.x;
-          indoorTrip.pos.y = LA_SEA_Y + 0.05 + Math.sin(k * Math.PI * 4) * 0.05;
+          indoorTrip.pos.x = shoreX + (wx0 - shoreX) * k + LA_ORIGIN.x;
+          indoorTrip.pos.y = LA_SEA_Y - 0.06 + Math.sin(k * Math.PI * 4) * 0.05;
           indoorTrip.pos.z = zSurf + LA_ORIGIN.z;
-          board.position.set(indoorTrip.pos.x, LA_SEA_Y + 0.02, indoorTrip.pos.z);
         });
+        laFace(Math.PI / 2);
         indoorTrip.pose = () => keloAction('celebrate');
+        state.speechBubble = 'Here it comes — riding it in!';
         await laTween(3200, k => {
-          const x = wx0 + (shoreX - wx0) * k;
-          indoorTrip.pos.x = x + LA_ORIGIN.x;
-          indoorTrip.pos.y = LA_SEA_Y + 0.1 + Math.sin(k * Math.PI * 3) * 0.08;
+          indoorTrip.pos.x = wx0 + (shoreX - wx0) * k + LA_ORIGIN.x;
+          indoorTrip.pos.y = LA_SEA_Y + Math.sin(k * Math.PI * 3) * 0.08;
           indoorTrip.pos.z = zSurf + LA_ORIGIN.z + Math.sin(k * Math.PI) * 2.5;
-          board.position.set(indoorTrip.pos.x, indoorTrip.pos.y - 0.08, indoorTrip.pos.z);
-          board.rotation.z = Math.sin(k * Math.PI * 2) * 0.12;
         });
+        indoorTrip.pose = null;
+        // back up the sand to where he came down
+        await laWalkLocal([
+          { x: LA_BEACH_EDGE + 1.5, z: zSurf, y: laGroundLocal(LA_BEACH_EDGE + 1.5, zSurf) },
+          { x: p.door.x, z: p.door.z, y: p.door.y !== undefined ? p.door.y : laGroundLocal(p.door.x, p.door.z) }
+        ]);
         state.happiness = Math.min(100, (state.happiness || 0) + 8);
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 6);
-        if (typeof awardScrapbookStamp === 'function') awardScrapbookStamp('la_surf', 'Pacific Beach Surfer', '🏄', 'Caught a wave off Pacific Beach in LA.');
+        if (typeof awardScrapbookStamp === 'function') awardScrapbookStamp('la_surf', 'Pacific Beach Surfer', '🏄', 'Bodysurfed a wave off Pacific Beach in LA.');
       } finally {
         indoorTrip.pose = null;
-        drop();
       }
     }
 
@@ -1157,54 +1292,41 @@ LA_BUILDERS.push(function laCoast(W) {
       laNavAddLine(W, [{ x: cc.x, z: pz, y: LA_PIER_Y }, { x: cc.x, z: cc.z + 8.0, y: LA_PIER_Y }], 6);
       laNavAddLine(W, [{ x: W.pier.walk.a.x + 2, z: pz, y: LA_PIER_Y }, { x: W.pier.walk.a.x - 1.5, z: pz, y: LA_PIER_Y }, { x: W.pier.walk.a.x - 1.5, z: cs.z, y: LA_PIER_Y }, cs], 6);
 
-      // Offshore cruising sailboats & circling coastal seagulls
+      // Offshore cruising sailboats (not on the Low setting)
       if (!(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
         const shoreX = laSheet(LA_PLAN.shore, 0).x;
         const boatHullMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
         const sailMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, side: THREE.DoubleSide });
+        // (their lanes, up and down the coast and back 28 units further out, all beyond the pier's far end
+        // (js/lapier.js), so none sails through the pier)
+        const pierFar = typeof laPierEndPlan === 'function' && W.pier ? laPierEndPlan(W.pier).deck.x0 : W.pier ? W.pier.sq.a.x : shoreX - 25;
+        const laneX = Math.min(shoreX - 55, pierFar - 20);
         const boats = [0, 1, 2].map(i => {
           const bg = new THREE.Group();
-          const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 6.2), boatHullMat);
-          hull.position.y = 0.25;
-          const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 6.8, 6), laMaterials().steel);
-          mast.position.y = 3.6;
-          const sail = new THREE.Mesh(new THREE.ConeGeometry(2.2, 5.4, 3), sailMat);
-          sail.position.set(0, 3.8, -0.4);
-          sail.scale.set(0.15, 1, 1.3);
+          // a 25 ft sloop (Catalina 25: 7.6 m long, 2.4 m beam, the mast about 9.5 m above the deck), bow to +z
+          const hull = new THREE.Mesh(new THREE.BoxGeometry(3.84, 1.4, 12.2), boatHullMat);
+          hull.position.y = 0.45;
+          const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 15.2, 6), laMaterials().steel);
+          mast.position.set(0, 1.15 + 7.6, 1.0);
+          const sail = new THREE.Mesh(new THREE.ConeGeometry(3.4, 13.6, 3), sailMat);
+          sail.position.set(0, 1.15 + 7.2, -1.2);
+          sail.scale.set(0.12, 1, 1.0);
           bg.add(hull, mast, sail);
-          bg.position.set(shoreX - 55 - i * 38, LA_SEA_Y, (i - 1) * 95);
+          bg.position.set(laneX - i * 38, LA_SEA_Y, (i - 1) * 95);
           W.group.add(bg);
-          return { g: bg, x: shoreX - 55 - i * 38, z0: (i - 1) * 95, dir: i % 2 === 0 ? 1 : -1, speed: 3.2 + i * 0.7, phase: i * 1.4 };
-        });
-        const gullMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
-        const wingGeo = new THREE.PlaneGeometry(0.65, 0.22);
-        const gulls = [0, 1, 2, 3, 4].map(i => {
-          const gg = new THREE.Group();
-          const lw = new THREE.Mesh(wingGeo, gullMat); lw.position.x = -0.32;
-          const rw = new THREE.Mesh(wingGeo, gullMat); rw.position.x = 0.32;
-          gg.add(lw, rw);
-          W.group.add(gg);
-          return { g: gg, lw, rw, cx: shoreX - 18 + (i % 3) * 14, cz: pz + (i - 2) * 38, r: 16 + i * 5, y: 14 + (i % 3) * 3.5, spd: 0.32 + i * 0.05, phase: i * 1.3 };
+          return { g: bg, x: laneX - i * 38, z0: (i - 1) * 95, dir: i % 2 === 0 ? 1 : -1, speed: 3.2 + i * 0.7, phase: i * 1.4, p: {} };
         });
         W.ticks.push((t) => {
+          // up and down the coast and back, turning round at each end (never jumping)
           boats.forEach(b => {
-            const span = 260, period = span * 2;
-            const raw = b.z0 + t * b.speed * b.dir + span;
-            const z = (((raw % period) + period) % period) - span;
-            b.g.position.set(b.x, LA_SEA_Y + Math.sin(t * 1.6 + b.phase) * 0.14, z);
-            b.g.rotation.y = b.dir > 0 ? 0 : Math.PI;
+            laBoatCourse(b.z0 + t * b.speed * b.dir, 260, 14, b.p);
+            b.g.position.set(b.x + b.p.x, LA_SEA_Y + Math.sin(t * 1.6 + b.phase) * 0.14, b.p.z);
+            b.g.rotation.y = b.p.yaw;
             b.g.rotation.z = Math.sin(t * 1.3 + b.phase) * 0.05;
-          });
-          gulls.forEach(u => {
-            const a = t * u.spd + u.phase;
-            u.g.position.set(u.cx + Math.cos(a) * u.r, u.y + Math.sin(t * 1.5 + u.phase) * 0.8, u.cz + Math.sin(a) * u.r);
-            u.g.rotation.y = -a;
-            const flap = Math.sin(t * 7.5 + u.phase) * 0.45;
-            u.lw.rotation.z = flap;
-            u.rw.rotation.z = -flap;
           });
         });
       }
+      laBuildGulls(W, pz);
       laPlace(W, 'wheel', 'the Ferris wheel', { x: wc.x + 5.5, z: wc.z + 4.5, y: LA_PIER_Y });
       laPlace(W, 'carousel', 'the carousel', { x: cc.x, z: cc.z + 8.0, y: LA_PIER_Y });
       laPlace(W, 'coaster', 'the roller coaster', cs);
@@ -1274,3 +1396,228 @@ LA_BUILDERS.push(function laCoast(W) {
         if (!LA_ACTIVITIES.some(a => a.key === 'coast:' + place)) LA_ACTIVITIES.push({ key: 'coast:' + place, place, weight: () => w, run: fn });
       });
     });
+
+// Western gulls over the beach (recall: 55-66 cm long, about 1.3-1.4 m wingspan; soar at about 8-12 m/s,
+// land on the sand to stand and walk, and roost on the beach at night). Lit, real size (1.6 units = 1 m);
+// three of them, without shadows, on the Low setting.
+const GULL_MIN_R = 20 * 1.6; // the tightest circle a soaring gull flies (20 m radius)
+const GULL_PIER_MARGIN = 4;  // units kept clear of the pier's footprint (deck, piles, ramp) when landing or circling
+const GULL_PIER_CLEAR = 3.5; // and how far above the tallest thing on the pier under its path a gull flies across it
+const GULL_TURN_STAND = 2.0, GULL_TURN_FLY = 1.2; // how fast a gull turns (rad/s) standing and flying
+const GULL_UPM = 1.6;
+
+// The pier's footprint on the ground, as boxes {x0, x1, z0, z1}: read from the pier's own data (the walk, the
+// amusement square, the ramp, and the far end's walk, deck and landing), so a moved or reshaped pier still works
+function laPierFootprint(W) {
+      const P = W && W.pier, out = [];
+      if (!P) return out;
+      const ab = r => r && r.a && r.b && out.push({ x0: Math.min(r.a.x, r.b.x), x1: Math.max(r.a.x, r.b.x), z0: Math.min(r.a.z, r.b.z), z1: Math.max(r.a.z, r.b.z) });
+      ab(P.walk); ab(P.sq); ab(P.ramp);
+      if (typeof laPierEndPlan === 'function' && P.extZ) {
+        const E = laPierEndPlan(P);
+        for (const k of ['walk', 'deck', 'land']) if (E[k]) out.push({ x0: E[k].x0, x1: E[k].x1, z0: E[k].z0, z1: E[k].z1 });
+        if (E.stair) out.push({ x0: E.stair.x - E.stair.w / 2, x1: E.stair.x + E.stair.w / 2, z0: E.stair.z0, z1: E.stair.z0 + E.stair.n * E.stair.tread });
+      }
+      return out;
+    }
+
+function laInBoxes(boxes, x, z, m = 0) {
+      for (const b of boxes) if (x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m) return true;
+      return false;
+    }
+
+// A spot on the sand between the shore and the promenade, clear of the pier (null if none is found)
+function laGullBeachSpot(boxes, x0, x1, zc, ground, rnd = Math.random) {
+      for (let i = 0; i < 60; i++) {
+        const x = x0 + rnd() * Math.max(1, x1 - x0), z = zc + (rnd() - 0.5) * 120;
+        if (!laInBoxes(boxes, x, z, GULL_PIER_MARGIN)) return { x, z, y: ground(x, z) };
+      }
+      // (all tries fell on the pier: the beach well to one side of it)
+      for (let z = zc + 60; z > zc - 200; z -= 7) for (let x = x0; x <= x1; x += 5) if (!laInBoxes(boxes, x, z, GULL_PIER_MARGIN)) return { x, z, y: ground(x, z) };
+      return null; // nowhere clear: the caller keeps the gull where it is
+    }
+
+// The pier's structures as boxes with their tops ({x0, x1, z0, z1, top}): every mesh of the coast world that
+// stands on the pier's footprint (the arch, the carousel canopy, the wheel, rails, lamps...), read from the
+// built world, so whatever stands on the pier now is counted
+function laPierStructures(W, boxes) {
+      const out = [];
+      if (!W || !W.group || !boxes.length) return out;
+      const bb = new THREE.Box3();
+      W.group.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(W.group.matrixWorld).invert();
+      W.group.traverse(o => {
+        if (!o.isMesh || !o.geometry) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        if (!o.geometry.boundingBox) return;
+        bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(inv); // (in the coast world's own frame)
+        if (bb.max.x - bb.min.x > 400 || bb.max.z - bb.min.z > 400) return; // ground, sea, sky: not a structure
+        const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
+        if (laInBoxes(boxes, cx, cz, GULL_PIER_MARGIN)) out.push({ x0: bb.min.x, x1: bb.max.x, z0: bb.min.z, z1: bb.max.z, top: bb.max.y });
+      });
+      return out;
+    }
+
+// How high a gull must fly to cross from (ax, az) to (bx, bz): above the tallest pier structure within
+// `corridor` units of that line, plus a margin (and never lower than `base`)
+function laGullCrossY(structs, ax, az, bx, bz, base, corridor = 16) {
+      let top = -Infinity;
+      const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, bz - az) / 3));
+      for (const s of structs) {
+        if (s.top <= top) continue;
+        for (let i = 0; i <= n; i++) {
+          const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n;
+          if (x > s.x0 - corridor && x < s.x1 + corridor && z > s.z0 - corridor && z < s.z1 + corridor) { top = s.top; break; }
+        }
+      }
+      return Math.max(base, top + GULL_PIER_CLEAR);
+    }
+
+// One gull, one step. Its travel always follows its body: the body turns at a real rate (about 2 rad/s
+// standing, 1.2 flying) and it moves along the way it faces, so it never flies sideways or backwards.
+// env: { speed, night, boxes, structs, base, beachSpot, ground }
+function laGullStep(u, dt, env) {
+      const { speed, night } = env;
+      if (u.yaw === undefined) u.yaw = u.heading;
+      const turnTo = (want, rate) => { let d = want - u.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); u.yaw += Math.max(-rate * dt, Math.min(rate * dt, d)); return Math.abs(d); };
+      const fly = (want, sp) => { // turn toward `want`, then move along the body (slower while the turn is big)
+        const err = turnTo(want, GULL_TURN_FLY);
+        const v = sp * Math.max(0.25, Math.cos(Math.min(err, Math.PI / 2)));
+        u.x += Math.sin(u.yaw) * v * dt; u.z += Math.cos(u.yaw) * v * dt;
+        return err;
+      };
+      u.timer -= dt;
+      if (u.mode === 'stand') {
+        if (u.takeoff) {
+          // Face along the circle first, then go: the take-off runs straight along the body
+          const want = Math.atan2(-(u.z - u.cz), u.x - u.cx);
+          if (turnTo(want, GULL_TURN_STAND) < 0.05) { u.mode = 'soar'; u.takeoff = false; u.alt = u.y; u.timer = 30 + Math.random() * 60; }
+        } else if (u.timer <= 0 && !night) {
+          // A wide circle (20-40 m radius) round a centre beside it, clear of the pier all the way round
+          for (let k = 0; k < 12; k++) {
+            const ang = Math.random() * Math.PI * 2, r = GULL_MIN_R + Math.random() * GULL_MIN_R;
+            const cx = u.x - Math.cos(ang) * r, cz = u.z - Math.sin(ang) * r;
+            if (!laGullCircleClear(env.boxes, cx, cz, r)) continue;
+            u.r = r; u.cx = cx; u.cz = cz; u.takeoff = true;
+            break;
+          }
+          if (!u.takeoff) u.timer = 5 + Math.random() * 10; // no clear circle from here just now: wait
+        } else {
+          if (Math.random() < dt * 0.15) u.heading += (Math.random() - 0.5) * 1.5; // looking about
+          turnTo(u.heading, GULL_TURN_STAND);
+        }
+      } else if (u.mode === 'soar') {
+        // Follow the circle: along its tangent, steering back onto it
+        const px = u.x - u.cx, pz = u.z - u.cz, d = Math.hypot(px, pz) || 1, k = (d - u.r) / u.r;
+        const vx = -pz / d - (px / d) * k * 2, vz = px / d - (pz / d) * k * 2;
+        fly(Math.atan2(vx, vz), speed);
+        u.alt = Math.min(u.alt + 1.6 * GULL_UPM * dt, env.ground(u.x, u.z) + 18 * GULL_UPM);
+        u.y = u.alt;
+        if (u.timer <= 0 || night) {
+          const tgt = env.beachSpot();
+          if (tgt) { u.mode = 'land'; u.target = tgt; u.stage = 0; u.crossY = laGullCrossY(env.structs, u.x, u.z, tgt.x, tgt.z, env.base); }
+          else u.timer = 10;
+        }
+      } else if (u.mode === 'land' && u.stage !== 2) {
+        // Landing: up above anything on the pier along the way (if lower), across to above the spot, then down
+        const want = Math.atan2(u.target.x - u.x, u.target.z - u.z);
+        if (u.stage === 0) { turnTo(want, GULL_TURN_FLY); if (u.y < u.crossY) u.y = Math.min(u.crossY, u.y + 1.6 * GULL_UPM * dt); else u.stage = 1; }
+        else {
+          const d = Math.hypot(u.target.x - u.x, u.target.z - u.z);
+          if (d < 1) u.stage = 2;
+          else fly(want, Math.min(speed, 0.5 + d * 1.2));
+        }
+      } else if (u.mode === 'land') {
+        const dx = u.target.x - u.x, dy = u.target.y - u.y, dz = u.target.z - u.z, d = Math.hypot(dx, dy, dz);
+        if (d < 0.05) { u.mode = 'stand'; u.x = u.target.x; u.y = u.target.y; u.z = u.target.z; u.heading = u.yaw; u.timer = night ? 1e9 : 15 + Math.random() * 40; }
+        else {
+          // Dropping onto the spot (it is under it already: the last metre or so is mostly down)
+          const step = Math.min(d, Math.max(1, Math.min(speed, d * 1.2)) * dt);
+          u.x += dx / d * step; u.y += dy / d * step; u.z += dz / d * step;
+        }
+      }
+      if (u.mode === 'stand' && u.timer > 1e8 && !night) u.timer = Math.random() * 10; // morning: off they go
+    }
+
+// Is a circle (centre, radius) clear of the pier's footprint all the way round?
+function laGullCircleClear(boxes, cx, cz, r) {
+      for (let k = 0; k < 64; k++) {
+        const a = k / 64 * Math.PI * 2;
+        if (laInBoxes(boxes, cx + Math.cos(a) * r, cz + Math.sin(a) * r, GULL_PIER_MARGIN)) return false;
+      }
+      return true;
+    }
+function laBuildGulls(W, pierZ) {
+      const low = typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
+      const shoreX = laSheet(LA_PLAN.shore, 0).x, pr = W.promenade;
+      const beachX0 = shoreX + 2, beachX1 = Math.min(pr.x0, pr.x1) - 2;
+      const white = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.7 });
+      const grey = new THREE.MeshStandardMaterial({ color: 0x8f99a3, roughness: 0.65 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x222428, roughness: 0.6 });
+      const yellow = new THREE.MeshStandardMaterial({ color: 0xe8c547, roughness: 0.5 });
+      const M = 1.6;
+      const wingGeo = new THREE.BoxGeometry(0.66 * M, 0.02 * M, 0.17 * M).translate(0.33 * M, 0, 0);
+      const tipGeo = new THREE.BoxGeometry(0.12 * M, 0.021 * M, 0.11 * M).translate(0.6 * M, 0, -0.02 * M);
+      // Never on, under or right beside the pier (deck, piles, ramp, the far end): its footprint plus a margin
+      const pierBoxes = laPierFootprint(W);
+      const beachSpot = () => laGullBeachSpot(pierBoxes, beachX0, beachX1, pierZ, laGroundLocal);
+      const base = (W.pier ? W.pier.Y : LA_PIER_Y) + GULL_PIER_CLEAR; // flying over the pier, at least this high
+      const env = { speed: 9 * M, night: false, boxes: pierBoxes, structs: [], base, beachSpot, ground: laGroundLocal };
+      let structsDone = false;
+      const gulls = [];
+      for (let i = 0; i < (low ? 3 : 6); i++) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.1 * M, 10, 8), white); body.scale.set(0.8, 0.8, 2.1); body.position.y = 0.2 * M;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.055 * M, 8, 6), white); head.position.set(0, 0.28 * M, 0.21 * M);
+        const bill = new THREE.Mesh(new THREE.ConeGeometry(0.012 * M, 0.06 * M, 5), yellow); bill.rotation.x = Math.PI / 2; bill.position.set(0, 0.27 * M, 0.28 * M);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.1 * M, 0.015 * M, 0.1 * M), white); tail.position.set(0, 0.21 * M, -0.23 * M);
+        const legs = new THREE.Mesh(new THREE.BoxGeometry(0.06 * M, 0.12 * M, 0.02 * M), yellow); legs.position.y = 0.06 * M;
+        const wingL = new THREE.Group(), wingR = new THREE.Group();
+        wingL.add(new THREE.Mesh(wingGeo, grey), new THREE.Mesh(tipGeo, dark)); wingL.position.set(0.06 * M, 0.23 * M, 0.02 * M);
+        wingR.add(new THREE.Mesh(wingGeo, grey), new THREE.Mesh(tipGeo, dark)); wingR.position.set(-0.06 * M, 0.23 * M, 0.02 * M); wingR.scale.x = -1;
+        g.add(body, head, bill, tail, legs, wingL, wingR);
+        g.traverse(o => { if (o.isMesh) o.castShadow = !low; });
+        const s = beachSpot();
+        if (!s) continue;
+        g.position.set(s.x, s.y, s.z);
+        W.group.add(g);
+        gulls.push({ g, wingL, wingR, legs, mode: 'stand', x: s.x, y: s.y, z: s.z, heading: Math.random() * 6.28, timer: 2 + Math.random() * 20,
+          cx: 0, cz: 0, r: 20 + Math.random() * 15, ang: 0, alt: 0, target: null, phase: Math.random() * 6 });
+      }
+      W.ticks.push((t, dt = 1 / 60) => {
+        dt = Math.min(0.1, Math.max(0.001, dt || 1 / 60));
+        // (the pier's structures, read once the whole coast world is built)
+        if (!structsDone) { structsDone = true; env.structs = laPierStructures(W, pierBoxes); }
+        env.night = typeof skyDarkness === 'function' && skyDarkness() > 0.5;
+        for (const u of gulls) {
+          laGullStep(u, dt, env);
+          u.g.position.set(u.x, u.y, u.z);
+          u.g.rotation.y = u.yaw;
+          u.g.rotation.z = u.mode === 'soar' ? -0.25 : 0;
+          const up = u.mode === 'stand';
+          u.legs.visible = up || u.mode === 'land';
+          // Folded along the body on the ground; held out gliding, a few slow beats (about 3 Hz) now and then
+          const beat = !up && Math.sin(t * 0.5 + u.phase) > 0.7 ? Math.sin(t * 3 * 6.283) * 0.4 : 0.06;
+          u.wingL.rotation.set(0, up ? -1.35 : 0, up ? 0 : beat);
+          u.wingR.rotation.set(0, up ? 1.35 : 0, up ? 0 : -beat);
+          if (!up && typeof wildRecordSighting === 'function' && typeof worldNow === 'function' && !u.seenDay) { u.seenDay = 1; wildRecordSighting('western_gull', { day: worldNow().day }); }
+        }
+      });
+    }
+
+// A boat's course: north and south along the coast between z -span and span, turning on a half circle of
+// radius r at each end (out to sea at the north end, back at the south). d: distance along it (any number).
+// out: { x (offset seaward), z, yaw (three's rotation.y for a bow along +z) }
+function laBoatCourse(d, span, r, out) {
+      const leg = 2 * span, P = 2 * leg + 2 * Math.PI * r;
+      let u = ((d % P) + P) % P;
+      if (u < leg) { out.x = 0; out.z = -span + u; out.yaw = 0; return out; }
+      u -= leg;
+      const arc = Math.PI * r;
+      if (u < arc) { const a = u / r; out.x = -r + r * Math.cos(a); out.z = span + r * Math.sin(a); out.yaw = -a; return out; }
+      u -= arc;
+      if (u < leg) { out.x = -2 * r; out.z = span - u; out.yaw = Math.PI; return out; }
+      u -= leg;
+      const a = u / r; out.x = -r - r * Math.cos(a); out.z = -span - r * Math.sin(a); out.yaw = Math.PI - a;
+      return out;
+    }

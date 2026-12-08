@@ -27,7 +27,8 @@ const LA_ORIGIN = { x: 12000, z: 0 };
 const LA_LAYER = 5;
 // Tickets (owner's rule): he needs one in each direction and it is free (a $0.00 "free pass"); the fare never
 // touches his balance. No ticket, no boarding: he goes back to the machine first.
-const LA_TRAIN_SPEED = 52;                  // world units a second at line speed (~115 km/h)
+const LA_TRAIN_SPEED = 52;                  // world units a second at line speed (32.5 m/s, 117 km/h)
+const LA_TRAIN_ACCEL = 1.6;                 // units/s², speeding up and braking (1.0 m/s², a commuter train's)
 const LA_WALK = 1.9;                        // his walking pace on the trip's scripted paths
 // Tests on slow machines shorten rides and pauses with this (1 = real time)
 let LA_TIME_SCALE = 1;
@@ -47,7 +48,7 @@ function laState() {
 const laTrip = {
   phase: 'home', busy: false, train: null, homePath: null, homeStopS: 0, station: null,
   walkRoot: null, inLA: false, cam: null, camCur: null, reason: '', abort: false, ticket: null,
-  saved: null, homeHidden: false
+  saved: null, homeHidden: false, inHall: false, overBridge: false
 };
 
 function laTripPhase() { return laTrip.phase; }
@@ -105,9 +106,12 @@ function laKeepStub() {
         if (Array.isArray(state.unstoredItems)) state.unstoredItems.push(name);
       }
     }
-// His paper ticket (carried in his hands, then pocketed)
+// His paper ticket (carried in his hands, then pocketed). Every ticket shares one printed material: a
+// stowed ticket only frees its own geometry (keloHandoffDispose), so a new texture each time would leak.
+let laTicketMat = null;
 function laTicketMesh() {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.012, 0.12), new THREE.MeshStandardMaterial({ map: laSignTexture('VALLEY ⇄ LA · FREE PASS $0.00', { bg: '#fef3c7', fg: '#1d4ed8', w: 512, h: 128, font: 'bold 34px Inter, Arial, sans-serif' }), roughness: 0.8 }));
+      if (!laTicketMat) laTicketMat = new THREE.MeshStandardMaterial({ map: laSignTexture('VALLEY ⇄ LA · FREE PASS $0.00', { bg: '#fef3c7', fg: '#1d4ed8', w: 512, h: 128, font: 'bold 34px Inter, Arial, sans-serif' }), roughness: 0.8 });
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.012, 0.12), laTicketMat);
       m.scale.setScalar(1.001);
       m.userData.laTicket = true;
       return m;
@@ -176,13 +180,32 @@ async function laTween(ms, fn) {
     }
 
 // --- Riding: the train moves and he moves with it (in the frame that draws them) ----------------------
-// The train's front goes from s0 to s1 along path over ms. profile: 'stop' eases out (arriving),
-// 'go' eases in (departing), 'both' (a whole run). onFrame(k, s) runs each frame after it moves.
-async function laRun(path, s0, s1, ms, profile = 'both', onFrame = null) {
+// How far along a run of D units the train is after tau seconds, and how long the run takes, at its real
+// acceleration and braking (LA_TRAIN_ACCEL) and line speed (LA_TRAIN_SPEED). profile: 'stop' arrives (at line
+// speed, or as fast as it can still stop from, then brakes to a stand), 'go' departs (from a stand up to line
+// speed), 'both' a whole run.
+function laRunPlan(D, profile) {
+      const a = LA_TRAIN_ACCEL, V = LA_TRAIN_SPEED, dB = V * V / (2 * a);
+      if (profile === 'stop') {
+        if (D <= dB) { const v0 = Math.sqrt(2 * a * D); return { T: v0 / a, at: t => v0 * t - a * t * t / 2 }; }
+        const tc = (D - dB) / V;
+        return { T: tc + V / a, at: t => t < tc ? V * t : (D - dB) + V * (t - tc) - a * (t - tc) * (t - tc) / 2 };
+      }
+      if (profile === 'go') {
+        if (D <= dB) return { T: Math.sqrt(2 * D / a), at: t => a * t * t / 2 };
+        const t1 = V / a;
+        return { T: t1 + (D - dB) / V, at: t => t < t1 ? a * t * t / 2 : dB + V * (t - t1) };
+      }
+      const vp = Math.min(V, Math.sqrt(a * D)), t1 = vp / a, d1 = vp * vp / (2 * a), tc = (D - 2 * d1) / vp, T = 2 * t1 + tc;
+      return { T, at: t => t < t1 ? a * t * t / 2 : t < t1 + tc ? d1 + vp * (t - t1) : D - a * (T - t) * (T - t) / 2 };
+    }
+// The train's front goes from s0 to s1 along path at its real speeds (laRunPlan); onFrame(k, s) runs each
+// frame after it moves (k: 0..1 of the run's time)
+async function laRun(path, s0, s1, profile = 'both', onFrame = null) {
       if (laTrip.abort) throw new Error('aborted');
-      const ease = profile === 'stop' ? (t => 1 - Math.pow(1 - t, 2.2)) : profile === 'go' ? (t => Math.pow(t, 1.9)) : (t => tripRideEase(t));
-      await tripRide(ms * LA_TIME_SCALE, (e, t) => {
-        const s = s0 + (s1 - s0) * ease(t);
+      const D = Math.abs(s1 - s0), dir = Math.sign(s1 - s0), plan = laRunPlan(D, profile);
+      await tripRide(plan.T * 1000 * LA_TIME_SCALE, (e, t) => {
+        const s = s0 + dir * Math.min(D, plan.at(t * plan.T));
         laTrainPlace(laTrip.train, path, s);
         laSeatFollow();
         if (onFrame) try { onFrame(t, s); } catch (err) {}
@@ -351,8 +374,9 @@ function laRoomCamFrame(dt) {
       loc.set(k.x, k.y, k.z).applyMatrix4(inv);
       const want = g.localToWorld(laCamTmp.p.set(loc.x * 0.6, (r.camH || 15), loc.z + (r.camOut || 11)));
       const look = laCamTmp.t.set(k.x, k.y + 1.0, k.z);
-      if (!laTrip.camCur) laTrip.camCur = { p: camera.position.clone(), t: controls.target.clone() };
-      const e = 1 - Math.exp(-4 * dt);
+      // (a room with cutIn starts from its own framing, a cut, not a pan from wherever the camera was)
+      if (!laTrip.camCur) laTrip.camCur = r.cutIn ? { p: want.clone(), t: look.clone() } : { p: camera.position.clone(), t: controls.target.clone() };
+      const e = r.camSnap ? 1 : 1 - Math.exp(-4 * dt);   // (a room that moves, like a lift cab, is followed without lag)
       laTrip.camCur.p.lerp(want, e);
       laTrip.camCur.t.lerp(look, e);
       camera.position.copy(laTrip.camCur.p);
@@ -505,8 +529,9 @@ async function laTripStart(reason = 'Off to LA') {
         laTrip.station = st;
         const line = laHomeLine(st);
         laTrip.homePath = line.path; laTrip.homeStopS = line.stopS;
-        if (!(await laWalkTo(st.entrance))) throw new Error('could not reach the station');
+        const reached = await laWalkTo(st.entrance);
         if (laTrip.abort) throw new Error('aborted');
+        if (!reached) throw new Error('could not reach the station');
         // From the entrance the trip walks him (up the ramp, along the platform)
         laTrip.walkRoot = new THREE.Group();
         laTrip.walkRoot.name = 'la-walk-home';
@@ -534,7 +559,7 @@ async function laTripStart(reason = 'Off to LA') {
         const focus = () => laTrip.train.cars[0].group.position;
         if (typeof setKeloFocus === 'function') setKeloFocus(focus);
         state.speechBubble = 'Here it comes.';
-        await laRun(path, from, stopS, Math.max(3200, (from - stopS) / LA_TRAIN_SPEED * 1000 * 1.4), 'stop');
+        await laRun(path, from, stopS, 'stop');
         const side = laPlatformSide(laTrip.train, st.waitSpot);
         await laWait(600);
         // Doors open; on he gets
@@ -554,9 +579,8 @@ async function laTripStart(reason = 'Off to LA') {
         laTrainLights(laTrip.train, 1);
         laTrip.cam = 'ride';
         laTrip.camSide = side;
-        const runLen = path.len + 40 - stopS;
         let faded = false;
-        await laRun(path, stopS, path.len + 40, Math.max(4500, runLen / LA_TRAIN_SPEED * 1000 * 1.15), 'go', (k, s) => {
+        await laRun(path, stopS, path.len + 40, 'go', (k, s) => {
           if (!faded && s > path.len - 25) { faded = true; laFade(true, 'In the tunnel…'); }
         });
         if (!faded) await laFade(true, 'In the tunnel…');
@@ -636,7 +660,7 @@ async function laArriveLA(W) {
       // (the time it took to build LA counts towards the black)
       await laWait(Math.max(300, 1500 - (laTrip.buildMs || 0)));
       laFade(false, '');
-      await laRun(path, 0, L.stopS, Math.max(3800, L.stopS / LA_TRAIN_SPEED * 1000 * 1.35), 'stop');
+      await laRun(path, 0, L.stopS, 'stop');
       const side = laPlatformSide(laTrip.train, L.waitSpot);
       laTrip.camSide = side;
       laSetPhase('arriving-la');
@@ -645,8 +669,14 @@ async function laArriveLA(W) {
       laTrip.cam = null;
       await laAlight(L.platformY, side);
       await laDoors(side, false);
-      // the train stays in the station (its doors shut) until he goes home
-      await laWalk(L.toPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));
+      // the train stays in the station (its doors shut) until he goes home. Out to the street, or (half the
+      // time) up to the footbridge and over it to the downtown plaza (js/labridge.js)
+      const SB = laWorld.stationBridge;
+      laTrip.overBridge = Boolean(SB && Math.random() < 0.5);
+      if (laTrip.overBridge) {
+        await laWalk(L.toPlaza.slice(0, 3).map(p => ({ x: p.x, z: p.z, y: p.y })));
+        await laWalk(SB.down.map(p => ({ x: p.x + LA_ORIGIN.x, z: p.z + LA_ORIGIN.z, y: p.y })), 1.4);
+      } else await laWalk(L.toPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));
       indoorTrip.door = null;
       laSetPhase('la');
       state.moodTitle = 'In Los Angeles';
@@ -674,7 +704,9 @@ async function laTripReturn() {
         }
         state.moodTitle = 'Going home';
         state.speechBubble = 'Time to go home.';
-        await laWalk(L.fromPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));
+        // (over the footbridge he is already in the hall)
+        if (laTrip.inHall) laTrip.inHall = false;
+        else await laWalk(L.fromPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));
         await laBuyTicket(L.ticketMachine, L.platformY, 'the Valley');
         laTrip.ticketMachine = { tm: L.ticketMachine, to: 'the Valley' };
         await laWalk([...L.toPlatform, { x: L.waitSpot.x, z: L.waitSpot.z, y: L.platformY }]);
@@ -688,7 +720,7 @@ async function laTripReturn() {
         laTrip.cam = 'ride';
         laTrip.camSide = side;
         let faded = false;
-        await laRun(W.line, L.stopS, -40, Math.max(4500, (L.stopS + 40) / LA_TRAIN_SPEED * 1000 * 1.15), 'go', (k, s) => {
+        await laRun(W.line, L.stopS, -40, 'go', (k, s) => {
           if (!faded && s < 20) { faded = true; laFade(true, 'In the tunnel…'); }
         });
         if (!faded) await laFade(true, 'In the tunnel…');
@@ -730,7 +762,7 @@ async function laArriveHome() {
       await laWait(1200);
       laFade(false, '');
       laSetPhase('arriving');
-      await laRun(path, from, line.stopS, Math.max(4200, (from - line.stopS) / LA_TRAIN_SPEED * 1000 * 1.35), 'stop');
+      await laRun(path, from, line.stopS, 'stop');
       const side = laPlatformSide(laTrip.train, st.waitSpot);
       await laWait(400);
       await laDoors(side, true);
@@ -741,7 +773,7 @@ async function laArriveHome() {
       laUnpackBag();
       // The train goes back into the tunnel while he walks off the platform
       laTrainLights(laTrip.train, 1);
-      const leave = laRun(path, line.stopS, path.len + 40, 16000, 'go');
+      const leave = laRun(path, line.stopS, path.len + 40, 'go');
       const back = st.ramp ? st.ramp.slice().reverse() : [];
       const gy = getIslandGroundHeight(st.entrance.x, st.entrance.z);
       await laWalk([...back.map((p, i) => ({ x: p.x, z: p.z, y: i === back.length - 1 ? gy + 0.2 : st.platformY })), { x: st.entrance.x, z: st.entrance.z, y: gy }]);
@@ -772,6 +804,7 @@ function laFinishHome(at) {
 // (switched off mid-trip, an error, or a reload)
 function laTripAbortHome(quiet) {
       laTrip.abort = true;
+      laTrip.overBridge = false;   // (an arrival over the footbridge cut short: nowhere to start from)
       laState().resume = null;
       try { if (typeof laLifeStop === 'function') laLifeStop(); } catch (e) {}
       try { laSceneExit(); } catch (e) {}
@@ -810,6 +843,7 @@ function laUnpackBag() {
 // built, home hidden, his life in LA starts). laTripAbortHome() brings him back.
 function laTripTeleport() {
       if (!laUnlocked() || laTrip.phase !== 'home' || laTrip.busy || !laHomeStation()) return false;
+      laTrip.overBridge = false;   // (he starts at the station's door)
       const W = laSceneEnter();
       if (!W) return false;
       laTrip.station = laHomeStation();
@@ -946,6 +980,7 @@ function laInstallHooks() {
           const dt = last ? Math.min(0.25, (now - last) / 1000) : 1 / 60;
           last = now;
           if (!laTrip.inLA || !laWorld || !laWorld.ticks) return;
+          laWorld.frameAt = now;
           for (const f of laWorld.ticks) { try { f(now / 1000, dt); } catch (e) { if (!f.failed) { f.failed = true; console.warn('LA tick', e); } } }
         });
       }

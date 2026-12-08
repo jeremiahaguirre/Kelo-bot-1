@@ -189,10 +189,11 @@ LA_BUILDERS.push(function laLifePlaces(W) {
 // for red lights (going through only if it was too close to stop when they changed), for the car ahead, for a
 // car in the crossing and for anyone on it. At the other end it pulls over to the kerb on that side, he gets out
 // on to the sidewalk, and it drives on until it is out of sight.
-// Sizes at LA_U 1.6 units a metre: a coupe of the Mustang / Challenger class (LA_CAR_SPECS.coupe, js/lamotors.js:
-// 4.80 x 1.92 x 1.42 m) with its front seats sized to Kelo-1 (2.59 units tall, 1.03 across his arms): in the
-// bucket seat (js/kelo-clips.js KP.coupe, reclined 29 degrees) his head is 1.43 units over the cushion, 0.08
-// under the roof lining; his soles rest on the floor 0.34 below the cushion, his feet 1.02 ahead of his hips.
+// Sizes at LA_U 1.6 units a metre: a coupe of the Challenger class (LA_CAR_SPECS.coupe, js/lamotors.js:
+// 4.80 x 1.92 x 1.45 m) with its front seats sized to Kelo-1 (2.59 units tall, 1.03 across his arms), as measured
+// in the game: in the bucket seat (js/kelo-clips.js KP.coupe, reclined 36 degrees) the top of his antenna is 1.52
+// units over the cushion, 0.10 under the roof lining; his soles rest on the floor 0.34 below the cushion, his
+// feet 1.02 ahead of his hips.
 // The kerb-side door is 1.28 m long, hinged at its front edge, and swings out 63 degrees over the sidewalk.
 const LA_KUBER = {
   len: 7.68, w: 3.07, wheelR: 0.55, axle: 2.18,
@@ -204,8 +205,8 @@ const LA_KUBER = {
   brakeHard: 9.6,    // 6 m/s², the most it will do (someone stepping out in front)
   turnR: 8.8,        // corner arc radius (centre path), 5.5 m (a Mustang's turning circle is 12.2 m)
   kerbOff: 9.585,    // its middle from the street's centre line when pulled over: 0.3 m from the kerb
-  seat: { x: -0.35, z: 0.68, top: 0.66 },  // the kerb-side front seat: his hips over x (car frame: +x ahead, +z the kerb side), the cushion's top
-  recline: 0.5,      // the seat backs, from upright
+  seat: { x: -0.35, z: 0.68, top: 0.60 },  // the kerb-side front seat: his hips over x (car frame: +x ahead, +z the kerb side), the cushion's top
+  recline: 0.62,     // the seat backs, from upright (36 degrees)
   door: { x0: -1.05, x1: 1.0, open: 1.1 }, // the door's opening; it swings out on its front hinge (x1) to 63 degrees
   reach: 160         // it comes from and drives off to a street's end at least this far away (100 m)
 };

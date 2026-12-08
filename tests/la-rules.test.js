@@ -273,13 +273,14 @@ describe('LA Kubers: routes and driving', () => {
     const ctx = setup();
     loadScript(ctx, 'js/lamotors.js');
     const r = runInCtx(ctx, `({ S: LA_CAR_SPECS.coupe, K: LA_KUBER })`), S = r.S, K = r.K;
-    // js/kelo-clips.js KP.coupe, measured live: his top 1.427 units over the cushion, his soles 0.341 under it,
-    // 0.478 each side of his middle, his feet 1.02 ahead of his hips
-    const top = 1.427, soles = 0.341, half = 0.478, feet = 1.02;
-    // a real coupe: 4.8 x 1.92 x 1.42 m at 1.6 units a metre
+    // js/kelo-clips.js KP.coupe, measured in the game seated in the car (every vertex, in the car's frame): the top
+    // of his antenna 1.517 units over the cushion, his soles 0.341 under it, 0.504 each side of the seat's middle at
+    // most, his feet 1.02 ahead of his hips
+    const top = 1.517, soles = 0.341, half = 0.504, feet = 1.02;
+    // a real coupe: 4.8 x 1.92 x 1.45 m at 1.6 units a metre
     assert.ok(Math.abs(S.L / 1.6 - 4.8) < 0.01 && Math.abs(S.W / 1.6 - 1.92) < 0.01 && S.roof / 1.6 <= 1.45, 'coupe-sized');
     const headroom = S.roof - 0.1 - (K.seat.top + top);
-    assert.ok(headroom >= 0.05 && headroom <= 0.2, `his head under the roof lining (${(headroom / 1.6).toFixed(3)} m)`);
+    assert.ok(headroom >= 0.09 && headroom <= 0.2, `his head under the roof lining (${(headroom / 1.6).toFixed(3)} m)`);
     assert.ok(Math.abs(K.seat.top - soles - S.fl) < 0.04, 'his feet on the floor');
     assert.ok(K.seat.z + half <= S.W / 2 - 0.08 && K.seat.z - half >= 0.15, 'between the door and the console');
     assert.ok(K.seat.x + feet < 1.25 - 0.275, 'his feet clear of the dash');

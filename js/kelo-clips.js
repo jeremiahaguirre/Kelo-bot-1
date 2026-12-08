@@ -59,9 +59,9 @@ const KP = (() => {
     stance: { lLegX: -0.2, lKneeX: 0.22, rLegX: 0.18, rKneeX: 0.12 },
     // lying flat on his back (the bed tips his whole body over)
     lie: { lLegX: 0, rLegX: 0, lKneeX: 0.08, rKneeX: 0.08, lArmX: 0.05, rArmX: 0.05, lArmZ: -0.12, rArmZ: 0.12, lElbowX: -0.3, rElbowX: -0.3, lGrip: 0.35, rGrip: 0.35, headY: 0, headX: 0 },
-    // low in a sports car's bucket seat: reclined about 29 degrees, thighs a little above level, knees bent
+    // low in a sports car's bucket seat: reclined about 36 degrees, thighs a little above level, knees bent
     // and feet out on the floor ahead, hands on his thighs, head up to see the road (js/lalife.js the Kuber)
-    coupe: { bodyX: -0.5, headX: 0.38, lLegX: -1.75, rLegX: -1.75, lLegZ: -0.05, rLegZ: 0.05, lKneeX: 1.0, rKneeX: 1.0, lFootX: -0.35, rFootX: -0.35, lArmX: -0.75, rArmX: -0.75, lArmZ: -0.12, rArmZ: 0.12, lElbowX: -0.75, rElbowX: -0.75, lGrip: 0.3, rGrip: 0.3, lift: 0 },
+    coupe: { bodyX: -0.62, headX: 0.48, lLegX: -1.75, rLegX: -1.75, lLegZ: -0.05, rLegZ: 0.05, lKneeX: 1.0, rKneeX: 1.0, lFootX: -0.35, rFootX: -0.35, lArmX: -0.75, rArmX: -0.75, lArmZ: -0.12, rArmZ: 0.12, lElbowX: -0.75, rElbowX: -0.75, lGrip: 0.3, rGrip: 0.3, lift: 0 },
     // hands on a wheel or handlebars
     wheel: { lArmX: -0.62, rArmX: -0.62, lArmZ: 0.04, rArmZ: -0.04, lElbowX: -0.72, rElbowX: -0.72, lGrip: 0.85, rGrip: 0.85 },
     // a palette in his left hand, held at his side in front
@@ -510,12 +510,12 @@ const KELO_CLIP_DEFS = {
     [2.05, kpm(KP.coupe, { root: 0, tilt: 0 }), 'b']] },
   coupeRide: { k: [
     [0, kpm(KP.coupe)],
-    [1.6, { headY: 0.22, headX: 0.36 }, 's'], [3.0, { headY: 0.24, headZ: 0.05 }, 's'],
+    [1.6, { headY: 0.22, headX: 0.46 }, 's'], [3.0, { headY: 0.24, headZ: 0.05 }, 's'],
     [4.2, { headY: -0.18 }, 's'], [5.2, { headY: -0.2 }, 's'],
     [6.2, { headY: 0 }, 's']], base: 'first' },
   coupeLook: { k: [   // looks out of his window at the street going by, then ahead again
     [0, kpm(KP.coupe)],
-    [0.8, { headY: -0.95, headX: 0.3, bodyY: -0.08 }, 's'], [2.4, { headY: -1.0, headZ: -0.05 }, 's'],
+    [0.8, { headY: -0.95, headX: 0.42, bodyY: -0.08 }, 's'], [2.4, { headY: -1.0, headZ: -0.05 }, 's'],
     [3.4, { headY: 0 }, 's']], base: 'first' },
   // Out on to the kerb: legs out first, lean forward, a hand on the door frame, up and out under the roof's edge
   getOutCoupe: { k: [

@@ -932,6 +932,9 @@ async function driveVehicle(v, target, label, opts = {}) {
       state.riding = v.id;
       state.ridingSpeed = type.speed;
       state.ridingMode = type.mode;
+      // (an articulated rig keeps facing the way it stands when he climbs in: the cab follows his heading, and
+      // turning the tractor on the spot to the way he walked up would fold the trailer)
+      if (type.articulated) state.botRotY = (v.rotY || 0) + Math.PI / 2;
       if (type.kind === 'scooter') {
         v.plugged = false;
         if (typeof scooterDockShow === 'function') scooterDockShow(v);
@@ -1024,8 +1027,12 @@ async function returnVehicleHome(v) {
       returningVehicleHome = true;
       state.isBusy = true;
       try {
-        if ((await driveVehicle(v, { x: bay.x, z: bay.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its bay`)) === false) return false;
-        if (Math.hypot(v.x - bay.x, v.z - bay.z) < 2.2) {
+        // (an articulated rig drives through its place: in straight from behind it, js/lowloader.js LL_RUN_IN,
+        // and it is never turned on the spot into it)
+        const A = type.articulated, ax = Math.cos(bay.rotY || 0), az = -Math.sin(bay.rotY || 0);
+        const opts = A ? { rotY: bay.rotY, via: { x: bay.x - ax * A.runIn, z: bay.z - az * A.runIn } } : undefined;
+        if ((await driveVehicle(v, { x: bay.x, z: bay.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its bay`, opts)) === false) return false;
+        if (Math.hypot(v.x - bay.x, v.z - bay.z) < 2.2 && (!A || Math.abs(Math.atan2(Math.sin((v.rotY || 0) - bay.rotY), Math.cos((v.rotY || 0) - bay.rotY))) < 0.2)) {
           v.rotY = bay.rotY;
           if (type.kind === 'scooter') {
             v.plugged = true;

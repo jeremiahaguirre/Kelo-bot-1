@@ -2,6 +2,46 @@
 // Photo / Scenic mode, floating reward popups, unbounded milestones & memory scrapbook,
 // daily bond/streak, variable porch surprises, dynamic Life Feed, and Streak Freezes.
 
+// state.wallet is the shared wallet object { v, balance, ledger, ... } (js/lawallet.js). The Life & Play
+// side games (polish/longterm/nextgen) were written for a plain number and assigned numbers to it, which
+// replaced the object and wiped the balance. They now work on a shadow copy, and keloSideGameSettle moves
+// what they earned or spent into the real wallet as ledger entries (Jeremiah: these are real ways for him
+// to make money, alongside farm/shop/quarry earnings and the Trade Counter).
+function keloWalletAmount() {
+  const w = typeof state !== 'undefined' && state ? state.wallet : null;
+  if (typeof w === 'number') return w;
+  const b = w && typeof w === 'object' ? Number(w.balance) : 0;
+  return Number.isFinite(b) ? b : 0;
+}
+function keloSideGameState() {
+  const s = Object.create(state);
+  s.wallet = keloWalletAmount();
+  return s;
+}
+// Apply a side game's result: money it earned or spent goes through the wallet (balance + ledger), and the
+// non-money fields it may change (nextgen-data.js changes health and fullness) are copied back.
+function keloSideGameSettle(s, note) {
+  const delta = Math.round(((Number(s.wallet) || 0) - keloWalletAmount()) * 100) / 100;
+  if (delta) {
+    const why = String(note || 'Life & Play').slice(0, 120);
+    if (delta > 0 && typeof walletEarn === 'function') walletEarn(delta, 'life', why);
+    else if (delta < 0 && typeof walletSpend === 'function') walletSpend(-delta, why, 'life');
+    else {
+      // LA scripts (js/lawallet.js) not loaded yet: same entry shape as walletAdd
+      let W = state.wallet;
+      if (!W || typeof W !== 'object' || Array.isArray(W)) W = state.wallet = { v: 2, balance: 0, ledger: [], seen: {}, migrated: 0 };
+      if (!Array.isArray(W.ledger)) W.ledger = [];
+      W.balance = Math.max(0, Math.round(((Number(W.balance) || 0) + delta) * 100) / 100);
+      W.ledger.unshift({ at: Date.now(), amount: delta, source: 'life', note: why });
+      if (W.ledger.length > 80) W.ledger.length = 80;
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+    }
+  }
+  ['health', 'fullness'].forEach(k => {
+    if (Object.prototype.hasOwnProperty.call(s, k) && Number.isFinite(Number(s[k]))) state[k] = Number(s[k]);
+  });
+}
+
 (function initKeloPolish() {
   const MILESTONE_KEY = 'kelo_milestones_v1';
   const BOND_KEY = 'kelo_bond_v1';
@@ -358,10 +398,10 @@
       const claimBtn = document.getElementById('btnClaimSurprise');
       if (claimBtn) {
         claimBtn.addEventListener('click', () => {
-          const st = typeof state !== 'undefined' ? state : null;
+          const st = typeof state !== 'undefined' && state ? keloSideGameState() : null;
           const pick = claimDailySurprise(bond, st);
           if (!pick) return;
-          if (st) lastWallet = Number(st.wallet || 0);
+          if (st) { keloSideGameSettle(st, pick.label); lastWallet = keloWalletAmount(); }
           saveBond(bond, window.localStorage);
           hapticTap();
           spawnRewardPop(`${pick.icon} ${pick.label || pick.title}`);
@@ -522,7 +562,7 @@
           if (!state.speechBubble) state.speechBubble = `Welcome back! Good to see you${season ? ` this ${season.toLowerCase()}` : ''}.`;
         }
 
-        const w = Number(state.wallet || 0);
+        const w = keloWalletAmount();
         if (lastWallet === null) lastWallet = w;
         else if (w - lastWallet >= 1) {
           const gain = Math.round(w - lastWallet);
@@ -542,7 +582,7 @@
 
         const la = typeof laTrip !== 'undefined' ? laTrip : null;
         syncDynamicFeed(state, la);
-        const newly = evaluateMilestones(state, la, unlocked, bond);
+        const newly = evaluateMilestones(keloSideGameState(), la, unlocked, bond);
         if (newly.length) {
           saveUnlocked(unlocked, window.localStorage);
           newly.forEach(m => {

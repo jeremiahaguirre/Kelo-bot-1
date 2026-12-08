@@ -3,8 +3,10 @@
 ## Working preferences
 - Address the owner as "Jeremiah" in every reply, without exception.
 - State only what has been verified (read in the code, run, measured or seen); never guess or invent results. Say plainly when something is unverified.
+- Always keep `GEMINI.md` updated so Gemini knows the procedures and process set up here: the review process, the testing process and the level of thoroughness (section 4), plus the current status. Update it whenever the state or a procedure changes.
 
 ## Handoff & Tracking (Read First)
+- [`GEMINI.md`](GEMINI.md) — continual handoff for Gemini/Antigravity and the shared standards; keep it current whenever the project state changes.
 - [`.claude/tasks.md`](.claude/tasks.md) — Current `main` status (through PR #130+), merged features, and remaining open QA/optimization items.
 - [`.claude/handoff.md`](.claude/handoff.md) — Detailed architecture notes, module boundaries, and system behaviors across Valley, LA, Desktop, and Mobile.
 - [`DESIGN.md`](DESIGN.md), [`BRAIN.md`](BRAIN.md), [`GOALS.md`](GOALS.md), [`docs/BUILD.md`](docs/BUILD.md), [`docs/MOBILE.md`](docs/MOBILE.md) — Core design, AI/brain architecture, goals, and build docs.

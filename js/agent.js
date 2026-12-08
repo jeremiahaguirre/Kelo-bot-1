@@ -320,6 +320,7 @@ const state = {
   "unstoredItems": [],
   // One record per copy on the Storehouse shelves, each with its own slot (js/storehouse.js); null until set up
   "storeCopies": null,
+  "storeSlotsPerFloor": null,  // how many shelf slots a floor the save's slot numbers count (js/storehouse.js)
   "storeCopyNext": 0,
   "foundItems": [],
   "life": {
@@ -417,8 +418,14 @@ const state = {
   "makerThings": {},
   "makerOrders": [],
   "makerUses": {},
-  "vorders": { "v": 1, "open": [], "completed": [], "earned": 0, "lastGenHour": -1, "seq": 0 },
+  "vorders": { "v": 3, "open": [], "completed": [], "earned": 0, "lastGenHour": -1, "seq": 0 },
   "wallet": { "v": 2, "balance": 0, "ledger": [], "seen": {}, "migrated": 0 },
+  // Declared here so loadPersistentBrainState restores them (it only restores keys that exist on state)
+  "buildQueue": [],          // js/assembly.js Build Planner queue
+  "consolidatedFacts": [],   // js/memory.js
+  "entityMemory": {},        // js/memory.js
+  "scrapbook": [],           // agent.js awardScrapbookStamp
+  "serviceParts": {},        // js/maintenance.js parts ledger
   "la": { "v": 1, "trips": 0, "bag": [], "bought": [], "roles": [], "lastTripAt": 0, "fares": 0, "resume": null },
   "discovered": null
 };
@@ -1513,6 +1520,8 @@ function loadPersistentBrainState() {
         // (a save from before the shelf records: they are laid out from his loaded things, as the shelves showed them)
         if (!Array.isArray(saved.storeCopies)) state.storeCopies = null;
         if (typeof cleanStoreCopies === 'function') cleanStoreCopies();
+        // (a save from 5-7 Dec 2026 counted 28 slots a floor: its copies keep their floor: js/storehouse.js)
+        if (typeof storeMigrateSlotsPerFloor === 'function') storeMigrateSlotsPerFloor(saved.savedAt, saved.storeSlotsPerFloor);
         cleanNotesQueue();
         if (Array.isArray(saved.digSites)) state.digSites = saved.digSites.filter(d => d && Number.isFinite(d.x) && Number.isFinite(d.z) && Number.isFinite(d.depth));
         if (Array.isArray(saved.foundItems)) state.foundItems = saved.foundItems.filter(f => f && typeof f.id === 'string');
@@ -1534,9 +1543,11 @@ function loadPersistentBrainState() {
       } catch (e) {}
       // His skins: older saves have none (Classic), and a damaged entry is repaired (js/skins.js)
       if (typeof normalizeKeloSkins === 'function') normalizeKeloSkins();
+      // The runway field is built only by his runway job: its state comes from the finished runway edit (js/roadworks.js)
+      if (typeof runwaySyncFromEdits === 'function') runwaySyncFromEdits();
       // Digital orders board: older saves without vorders or with partial fields are repaired (js/orders.js)
       if (typeof vorderEnsureState === 'function') vorderEnsureState();
-      else if (!state.vorders || typeof state.vorders !== 'object' || Array.isArray(state.vorders)) state.vorders = { v: 1, open: [], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
+      else if (!state.vorders || typeof state.vorders !== 'object' || Array.isArray(state.vorders)) state.vorders = { v: 3, open: [], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
       // Things that get used up: older saves have no counts, so whatever he has starts full (js/itemuse.js)
       if (typeof ensureSupplies === 'function') ensureSupplies();
       // Anything he added in town earlier moves out (js/town.js)
@@ -1544,7 +1555,7 @@ function loadPersistentBrainState() {
       freshWorldOnce();
       // Map 2026: an older save moves onto the new map once (js/sitemigrate.js)
       if (typeof siteMigrateOnce === 'function') siteMigrateOnce(true);
-      if (typeof keloEnsureDiscovered === 'function') keloEnsureDiscovered();
+      if (typeof keloRepairDiscoveredFeatures === 'function') keloRepairDiscoveredFeatures();
       installLogCaps();
     }
 
@@ -1580,6 +1591,7 @@ function freshWorldReset() {
       fresh('belongings', (state.belongings || []).filter(b => b && offShelf(b.name)));
       fresh('unstoredItems', []);
       fresh('storeCopies', []);
+      fresh('storeSlotsPerFloor', typeof STORE_SLOTS_PER_FLOOR !== 'undefined' ? STORE_SLOTS_PER_FLOOR : 36);
       // The map: everything he built or changed out there (landscaping, roads, plantings, dug holes,
       // fills, poured concrete, finished builds, upgrades and the farm), back to the untouched valley
       fresh('worldEdits', []);
@@ -1625,9 +1637,9 @@ const BRAIN_PARTS = [
   // photos he liked at the NetNode cafe (js/photobrowse.js): small thumbnails and their credits, capped
   { key: 'kelo1_brain_v4_photos', fields: ['photoFavourites'] },
   // valley edits and multi-step projects (unbounded / rarely-changing)
-  { key: 'kelo1_brain_v4_world', fields: ['worldEdits', 'projects', 'buildProjects'] },
+  { key: 'kelo1_brain_v4_world', fields: ['worldEdits', 'projects', 'buildProjects'], exact: true },
   // creations, custom shapes and Museum murals
-  { key: 'kelo1_brain_v4_creations', fields: ['inventedCreations', 'shapeLibrary', 'murals'] }
+  { key: 'kelo1_brain_v4_creations', fields: ['inventedCreations', 'shapeLibrary', 'murals'], exact: true }
 ];
 const BRAIN_PICTURES_KEY = 'kelo1_brain_v4_shop_pictures';
 const brainWritten = {};   // storage key -> what was last written there (nothing is rewritten unchanged)
@@ -1648,6 +1660,16 @@ function brainPartSignature(fields) {
         }
         return String(v);
       }).join('|');
+    }
+
+// The signature of an `exact` part: all of it, except that a string over 1 KB (a picture's data URL) is
+// only its length and its first and last 48 characters, so a save doesn't copy megabytes of JPEG to see
+// whether a step changed. (A picture swapped in place for one of the same length and ends is still saved
+// by the full check once a minute.)
+function brainPartExactSignature(fields) {
+      const data = {};
+      fields.forEach(f => { data[f] = state[f]; });
+      return JSON.stringify(data, (k, v) => (typeof v === 'string' && v.length > 1024 ? `\u0001${v.length}:${v.slice(0, 48)}${v.slice(-48)}` : v));
     }
 
 function writeBrainKey(key, text) {
@@ -1704,7 +1726,10 @@ function savePersistentBrainStateNow() {
         const fullCheck = Date.now() - brainPartsCheckedAt > 60000;
         if (fullCheck) brainPartsCheckedAt = Date.now();
         BRAIN_PARTS.forEach(part => {
-          const sig = brainPartSignature(part.fields);
+          // `exact` parts (world edits, projects, creations, murals) change in the middle and in place (a build
+          // step 3 -> 4), which no cheap signature sees: their signature is the whole part as text, with long
+          // strings (the posters' JPEG stills) standing in as their length and ends
+          const sig = part.exact ? brainPartExactSignature(part.fields) : brainPartSignature(part.fields);
           if (!fullCheck && brainPartSig[part.key] === sig && part.key in brainWritten) return;
           const data = {};
           part.fields.forEach(f => { data[f] = state[f]; });
@@ -2454,7 +2479,7 @@ function applyDecision(decision, originLabel) {
       // He can ask visitors for absolutely anything (older decisions may still use requestGear)
       const rq = (decision.request && typeof decision.request === 'object') ? decision.request
         : (str(decision.requestGear, 160) ? { item: decision.requestGear, category: 'tool' } : null);
-      if (rq) addItemRequest(str(rq.item, 120), categorizeItem(rq.item, str(rq.category, 24)), str(rq.why, 240), title);
+      if (rq) addItemRequest(str(rq.item, 120), categorizeItem(rq.item, str(rq.category, 24)), str(rq.why, 240), title, { wish: true });
 
       const cp = decision.codeProject;
       if (cp && typeof cp === 'object') {
@@ -2639,12 +2664,20 @@ function hasOpenRequest(test) {
     }
 
 // Add something Kelo-1 wants to the requests inbox
-function addItemRequest(item, category, why, context) {
-      if (!item || hasOpenRequest(r => r.requestedGear === item)) return;
-      if (keloRequestsCapped()) return;
-      if (keloInventoryCrowded() && category !== 'tool') return;
+// True when the request is in the Requests inbox (just added, or already waiting there); false when it
+// was not sent (too many open requests, too much stuff, or a vehicle he may not have yet), so callers
+// only say "I asked" when he did.
+// opts.wish: something the AI wants for itself (a decision's request, a wish from reading), whose category
+// the model chose; only a tool gets past a crowded Storehouse then, as before.
+function addItemRequest(item, category, why, context, opts = {}) {
+      if (!item) return false;
+      if (hasOpenRequest(r => r.requestedGear === item)) return true;
+      if (keloRequestsCapped()) return false;
+      // Tools, and the materials and fuel his jobs use up (which only come from the owner), are still asked for
+      const supply = category === 'material' || category === 'fuel';
+      if (keloInventoryCrowded() && category !== 'tool' && !(supply && !(opts && opts.wish))) return false;
       // One of each kind of vehicle until he has a friend to share with (js/trips.js)
-      if (typeof vehicleRequestCheck === 'function') { const cap = vehicleRequestCheck(item, why); if (cap.blocked) return; why = cap.why; }
+      if (typeof vehicleRequestCheck === 'function') { const cap = vehicleRequestCheck(item, why); if (cap.blocked) return false; why = cap.why; }
       state.requestsToUser.unshift({
         id: newRequestId('item'),
         category,
@@ -2659,6 +2692,7 @@ function addItemRequest(item, category, why, context) {
         userAnswer: ''
       });
       savePersistentBrainState();
+      return true;
     }
 
 // Kelo-1 receives an item (a fulfilled request or a gift). It's stored where it belongs,

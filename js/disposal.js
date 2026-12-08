@@ -115,6 +115,8 @@ async function sinkVehicleIntoPit(v) {
       await waitForArrival(20000);
       const m = vehicleMeshes[v.id];
       if (m) {
+        // (its headlight pool and wake rings are the scene's, not the mesh's: they go now too)
+        if (typeof releaseVehicleSceneExtras === 'function') releaseVehicleSceneExtras(m);
         scene.remove(m);
         delete vehicleMeshes[v.id];
         m.rotation.set(0, 0, 0);

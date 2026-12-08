@@ -1,9 +1,11 @@
 // Kelo-bot-1 — js/desktopupdate.js
 // The Windows app's updates in Settings (desktop only: window.keloDesktop.updates, desktop/preload.js):
 // the app's version and which game build runs, a "Check for updates" button, and "Restart to update"
-// once a game update (from the website) or an app update (from GitHub Releases) is downloaded. A
-// toast says so when one is ready. The portable app gets the download page instead.
-const desktopUpd = { info: null, toasted: '' };
+// once a game update (from the website) or an app update (from GitHub Releases) is downloaded. When
+// one is ready a popup says so, with Restart now and Later (Settings keeps its Restart button); the
+// portable app, which can't update itself, gets a popup with the download page instead.
+const desktopUpd = { info: null, pending: null, holdTimer: 0, back: null };
+const DESKTOP_UPDATE_SEEN_KEY = 'kelo1_update_popup_seen';
 function desktopUpdateText(info) {
       if (!info) return { line: '', status: '' };
       const c = info.content || {}, s = info.shell || {};
@@ -30,11 +32,139 @@ function desktopUpdateRender(info) {
       const ready = Boolean(s.state === 'ready' || c.state === 'ready');
       if ($('btnRestartUpdate')) $('btnRestartUpdate').classList.toggle('hidden', !ready);
       if ($('btnOpenReleases')) $('btnOpenReleases').classList.toggle('hidden', !(s.state === 'available-portable' || c.state === 'needs-app-update'));
-      const key = ready ? `${s.state || ''}:${s.version || ''}:${c.available || ''}` : '';
-      if (ready && key !== desktopUpd.toasted && typeof showToast === 'function') {
-        desktopUpd.toasted = key;
-        showToast('An update for Kelo-1 is ready: restart from Settings to use it.');
-      }
+      desktopUpdateOffer(info);
+    }
+
+// --- The update popup -------------------------------------------------------------------------------
+// What the popup says for this status, or null. One popup per downloaded update (its key): the app's
+// installer for a version, a game build, or (portable app) a published version.
+function desktopUpdatePopupFor(info) {
+      if (!info) return null;
+      const s = info.shell || {}, c = info.content || {};
+      const name = v => (v ? `Kelo-1 World ${v}` : 'A new version of Kelo-1 World');
+      const later = 'Later keeps playing; Restart to update stays in Settings.';
+      if (s.state === 'ready') return {
+        key: `app:${s.version || '?'}`, kind: 'app', action: 'restart',
+        title: 'Update ready', primary: 'Restart now',
+        text: `${name(s.version)} is downloaded.`,
+        note: `Restart now saves Kelo-1's progress, installs it and opens the game again. ${later}`
+      };
+      if (c.state === 'ready' && c.available) return {
+        key: `game:${c.available}`, kind: 'game', action: 'restart',
+        title: 'Game update ready', primary: 'Restart now',
+        text: 'A new version of the game is downloaded.',
+        note: `Restart now saves Kelo-1's progress and opens the game again on the new version. ${later}`
+      };
+      if (s.state === 'available-portable') return {
+        key: `portable:${s.version || '?'}`, kind: 'portable', action: 'open-page',
+        title: 'New version available', primary: 'Open download page',
+        text: `${name(s.version)} is out. This portable copy can't update itself.`,
+        note: 'Open download page opens the release page in your web browser; download the new version there. Later keeps playing; the Download page button stays in Settings.'
+      };
+      return null;
+    }
+// Shown once: the keys already shown are kept on this computer (newest 20)
+function desktopUpdatePopupSeen(key) {
+      try { const seen = JSON.parse(localStorage.getItem(DESKTOP_UPDATE_SEEN_KEY) || '[]'); return Array.isArray(seen) && seen.includes(key); } catch (e) { return false; }
+    }
+function desktopUpdatePopupMarkSeen(key) {
+      try {
+        let seen = [];
+        try { seen = JSON.parse(localStorage.getItem(DESKTOP_UPDATE_SEEN_KEY) || '[]'); } catch (e) {} // a broken value starts the list again
+        if (!Array.isArray(seen)) seen = [];
+        if (!seen.includes(key)) seen.push(key);
+        localStorage.setItem(DESKTOP_UPDATE_SEEN_KEY, JSON.stringify(seen.slice(-20)));
+      } catch (e) {}
+    }
+// Someone is typing (chat, a name, a search): a popup now would take the keys meant for the text box
+function desktopUpdateTyping() {
+      const el = typeof document !== 'undefined' && document.activeElement;
+      if (!el || el === document.body) return false;
+      if (el.isContentEditable) return true;
+      const tag = (el.tagName || '').toLowerCase();
+      if (tag === 'textarea') return !el.disabled && !el.readOnly;
+      if (tag !== 'input' || el.disabled || el.readOnly) return false;
+      return ['', 'text', 'search', 'email', 'url', 'tel', 'password', 'number'].includes((el.getAttribute('type') || '').toLowerCase());
+    }
+// A safe moment for it: not while Kelo is away on the LA trip (the ride, the tunnel and his time in LA:
+// laIsAway, js/latrip.js), and not while someone is typing. Saves need no wait: a save runs in one go, so
+// the popup never lands in the middle of one, and "Restart now" has the app save the page first
+// (desktop/main.js flushPage -> onFlush: savePersistentBrainStateNow + flushMemoryArchive) on both paths.
+function desktopUpdateSafeNow() {
+      if (typeof laIsAway === 'function' && laIsAway()) return false;
+      if (desktopUpdateTyping()) return false;
+      return true;
+    }
+// A new ready update: show its popup now if it is a safe moment, else hold it and look again every second
+function desktopUpdateOffer(info) {
+      const p = desktopUpdatePopupFor(info);
+      if (!p || desktopUpdatePopupSeen(p.key)) return;
+      if (desktopUpd.pending && desktopUpd.pending.key === p.key) return;
+      desktopUpd.pending = p;
+      if (desktopUpdateTryShow()) return;
+      if (!desktopUpd.holdTimer) desktopUpd.holdTimer = typeof perfEvery === 'function' ? perfEvery(1000, desktopUpdateTryShow) : setInterval(desktopUpdateTryShow, 1000);
+    }
+function desktopUpdateTryShow() {
+      const p = desktopUpd.pending;
+      if (!p) return true;
+      if (desktopUpdatePopupSeen(p.key) || !desktopUpdateSafeNow()) return false;
+      if (desktopUpd.holdTimer) { clearInterval(desktopUpd.holdTimer); desktopUpd.holdTimer = 0; }
+      desktopUpd.pending = null;
+      desktopUpdatePopupMarkSeen(p.key);
+      desktopUpdateOpenPopup(p);
+      return true;
+    }
+function desktopUpdateOpenPopup(p) {
+      const $ = id => document.getElementById(id), m = $('desktopUpdateModal');
+      if (!m) return;
+      $('desktopUpdateModalTitle').textContent = p.title;
+      $('desktopUpdateModalText').textContent = p.text;
+      $('desktopUpdateModalNote').textContent = p.note;
+      const primary = $('btnDesktopUpdatePrimary');
+      primary.textContent = p.primary; primary.disabled = false;
+      primary.dataset.action = p.action;
+      if (m.classList.contains('hidden')) desktopUpd.back = document.activeElement;
+      m.classList.remove('hidden'); m.classList.add('flex');
+      // Focus on Later: an Enter meant for something else never restarts the game
+      const later = $('btnDesktopUpdateLater');
+      (later || primary).focus({ preventScroll: true });
+    }
+function desktopUpdateClosePopup() {
+      const m = document.getElementById('desktopUpdateModal');
+      if (!m || m.classList.contains('hidden')) return;
+      m.classList.add('hidden'); m.classList.remove('flex');
+      const back = desktopUpd.back; desktopUpd.back = null;
+      if (back && back.isConnected && typeof back.focus === 'function' && back.offsetParent !== null) back.focus({ preventScroll: true });
+    }
+// The popup's buttons, Escape (Later), the backdrop (Later) and Tab kept inside it
+function desktopUpdateWirePopup(U) {
+      const $ = id => document.getElementById(id), m = $('desktopUpdateModal');
+      if (!m) return;
+      const primary = $('btnDesktopUpdatePrimary'), note = $('desktopUpdateModalNote');
+      [$('btnDesktopUpdateLater'), $('btnDesktopUpdateClose')].forEach(b => b && b.addEventListener('click', desktopUpdateClosePopup));
+      m.addEventListener('click', e => { if (e.target === m) desktopUpdateClosePopup(); });
+      m.addEventListener('keydown', e => {
+        // (Escape closes only this popup, not Settings or a panel behind it)
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); desktopUpdateClosePopup(); return; }
+        if (e.key !== 'Tab') return;
+        const items = [...m.querySelectorAll('button:not([disabled])')];
+        if (!items.length) return;
+        const first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      });
+      primary.addEventListener('click', () => {
+        if (primary.dataset.action === 'open-page') { Promise.resolve(U.openReleasesPage()).catch(() => {}); desktopUpdateClosePopup(); return; }
+        primary.disabled = true;
+        primary.textContent = 'Restarting…';
+        Promise.resolve(U.restart())
+          .then(ok => { if (!ok) throw new Error('not restarted'); })
+          .catch(() => {
+            primary.disabled = false;
+            primary.textContent = 'Restart now';
+            note.textContent = "It couldn't restart just now. Try again, or use Restart to update in Settings.";
+          });
+      });
     }
 // The app trusts a downloaded game build once its game loop runs (desktop/main.js falls back otherwise);
 // before a restart it asks the page to save, as closing the window would
@@ -54,6 +184,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const U = window.keloDesktop && window.keloDesktop.updates;
       if (!U) return;
       desktopUpdateBootWatch(U);
+      desktopUpdateWirePopup(U);
       const $ = id => document.getElementById(id);
       if ($('desktopUpdateSection')) $('desktopUpdateSection').classList.remove('hidden');
       U.onStatus(desktopUpdateRender);

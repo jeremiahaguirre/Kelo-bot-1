@@ -207,20 +207,36 @@ function vehicleFinish(root) {
       });
     }
 
+// What a vehicle mesh left in the scene itself, not under the mesh (its boat wake rings, its headlight pool on
+// the ground): taken out and disposed when the vehicle goes, however it goes (sold, or sunk in the Disposal Pit,
+// js/disposal.js, which takes the mesh away itself)
+function releaseVehicleSceneExtras(m) {
+      const rs = m && typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
+      if (!rs) return;
+      if (rs.wakeRings) {
+        rs.wakeRings.forEach(r => {
+          scene.remove(r.mesh);
+          if (r.mesh.material) r.mesh.material.dispose();
+          if (r.mesh.geometry && r.mesh.geometry !== _wakeRingGeo) r.mesh.geometry.dispose();
+        });
+        rs.wakeRings = null;
+      }
+      if (rs.headPool) {
+        scene.remove(rs.headPool);
+        rs.headPool.geometry.dispose();
+        rs.headPool.material.dispose();
+        rs.headPool = null;
+      }
+    }
+
 function renderVehicles3D() {
       if (!scene) return;
       Object.keys(vehicleMeshes).forEach(id => {
         if (!state.vehicles.some(v => v.id === id)) {
           const old = vehicleMeshes[id];
-          const rs = vehicleRideStates.get(old);
-          if (rs && rs.wakeRings) {
-            rs.wakeRings.forEach(r => {
-              scene.remove(r.mesh);
-              if (r.mesh.material) r.mesh.material.dispose();
-              if (r.mesh.geometry && r.mesh.geometry !== _wakeRingGeo) r.mesh.geometry.dispose();
-            });
-            rs.wakeRings = null;
-          }
+          releaseVehicleSceneExtras(old);
+          // (the contact shadow and the headlight cone were made for this mesh alone)
+          [old.userData.contactShadow, old.userData.headBeam].forEach(o => { if (o) { o.geometry.dispose(); o.material.dispose(); } });
           scene.remove(old);
           delete vehicleMeshes[id];
         }
@@ -229,7 +245,10 @@ function renderVehicles3D() {
         let m = vehicleMeshes[v.id];
         if (!m) {
           m = buildVehicleMesh(v);
-          if (v.mode !== 'water' && !m.userData.contactShadow) {
+          // (a ground shadow and headlights for what drives on the ground: not boats, not aircraft, whose
+          // mesh rises off the ground with them)
+          const vt = vehicleTypeFor(v.name), grounded = vt && (vt.mode === 'land' || vt.mode === 'snow');
+          if (grounded && !m.userData.contactShadow) {
             const sh = new THREE.Mesh(
               new THREE.CircleGeometry(v.kind === 'scooter' ? 0.55 : 1.5, 16).rotateX(-Math.PI / 2),
               new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.28, depthWrite: false })
@@ -928,10 +947,12 @@ async function driveVehicle(v, target, label) {
 
 let returningVehicleHome = false;
 async function returnVehicleHome(v) {
-      if (!v || returningVehicleHome || state.riding) return false;
+      if (!v || returningVehicleHome || state.riding || v.broken) return false;   // (broken down: js/maintenance.js)
       if (typeof keloIsFree === 'function' && !keloIsFree()) return false;
       const type = vehicleTypeFor(v.name);
       if (!type || type.mode === 'water') return false;
+      // a flat e-scooter can't be ridden: he wheels it home to its dock by hand (js/escooter.js)
+      if (type.kind === 'scooter' && typeof fuelLeft === 'function' && fuelLeft(v) <= 0 && typeof scooterPushHome === 'function') return scooterPushHome(v);
       if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v, { quiet: true })) return false;
       if (type.mode === 'air' && typeof safeToFly === 'function' && !safeToFly(v)) return false;
       if (typeof maintTow !== 'undefined' && maintTow && maintTow.v && maintTow.v.id === v.id) return false;
@@ -972,7 +993,8 @@ function scheduleReturnHome(v) {
 async function travelTo(target, label) {
       const dist = Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z);
       // Only something he knows how to use and that has fuel/charge in it (otherwise he walks)
-      const usable = v => (typeof readyToOperate !== 'function' || readyToOperate(v.name, v, { quiet: true })) && (typeof safeToFly !== 'function' || safeToFly(v))
+      const usable = v => !v.broken && (typeof readyToOperate !== 'function' || readyToOperate(v.name, v, { quiet: true })) && (typeof safeToFly !== 'function' || safeToFly(v))
+        && (v.kind !== 'scooter' || typeof scooterRangeOk !== 'function' || scooterRangeOk(v, target)) // charge for there and back to the dock
         && (typeof canDriveThere !== 'function' || canDriveThere(v, target)); // its terrain all the way (js/trips.js)
       const ride = dist > 14 && (state.vehicles.find(v => v.kind === 'scooter' && usable(v))
         || state.vehicles.find(v => v.kind === 'air' && usable(v))

@@ -557,7 +557,9 @@
         if (typeof state !== 'undefined' && state && !state.isSleeping && !state.isBusy) {
           const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
           const inLA = typeof laTrip !== 'undefined' && Boolean(laTrip.inLA);
-          const note = api.runAutonomousNextGenStep(ng, state, season, inLA);
+          const shadow = keloSideGameState();
+          const note = api.runAutonomousNextGenStep(ng, shadow, season, inLA);
+          keloSideGameSettle(shadow, note);
           persist();
           if (!state.speechBubble) state.speechBubble = note;
         }

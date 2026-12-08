@@ -36,14 +36,25 @@ g2({ key: 'airtools', name: 'Air tools: impact wrench, air jack, sandblaster', s
 // The garage itself: what the AI or a visitor asks for ("change the truck's oil")
 const GARAGE_SERVICES = {
   tires: { title: 'a tire change', words: /tire|tyre|wheel/i, needs: ['tires', 'wheelWeights', 'airToolOil', 'safetyGlasses', 'gloves'] },
+  // (the hydraulic and battery jobs use the machine's own parts from the Post Office, js/maintenance.js;
+  // hydraulics is ahead of oil so "hydraulic oil" names the hydraulic job)
+  hydraulics: { title: 'a hydraulic repair', words: /hydraulic/i, needs: ['gloves', 'safetyGlasses'] },
   oil: { title: 'an oil change', words: /oil/i, needs: ['engineOil', 'oilFilter', 'gloves'] },
   brakes: { title: 'a brake job', words: /brake/i, needs: ['brakePads', 'brakeCleaner', 'airToolOil', 'gloves', 'safetyGlasses'] },
-  engine: { title: 'an engine pull and rebuild', words: /engine|motor|rebuild|pull/i, needs: ['gasketSet', 'solvent', 'engineOil', 'gloves', 'safetyGlasses'] },
+  // (the first whose words match is the job: the battery is ahead of the engine, so "the engine won't start"
+  // or "the motor's battery" is the battery job; "motor" is a whole word, so a motorbike is not an engine pull)
+  battery: { title: 'a new battery', words: /battery|batteries|won['’]?t start/i, needs: ['gloves', 'safetyGlasses'] },
+  engine: { title: 'an engine pull and rebuild', words: /engine|\bmotor\b|rebuild|\bpull/i, needs: ['gasketSet', 'solvent', 'engineOil', 'gloves', 'safetyGlasses'] },
   body: { title: 'a weld repair on the frame', words: /weld|frame|body|crack/i, needs: ['migWire', 'shieldGas', 'weldHelmet', 'gloves'] }
 };
 
+// Which vehicles the garage takes (called every frame from the cab's lamps: no new array each call)
+const GARAGE_TAKES_KINDS = new Set(['truck', 'excavator', 'bike', 'snowmobile']);
+function garageTakes(v) {
+      return GARAGE_TAKES_KINDS.has(v.kind) || /truck|car|jeep|van|kart/i.test(v.name);
+    }
 function garageVehicles() {
-      return (state.vehicles || []).filter(v => ['truck', 'excavator', 'bike', 'snowmobile'].includes(v.kind) || /truck|car|jeep|van|kart/i.test(v.name));
+      return (state.vehicles || []).filter(garageTakes);
     }
 
 // --- Wear and condition ------------------------------------------------------------------------------
@@ -149,7 +160,7 @@ registerWorkshopMachine({
       useWorkshopSupply('gloves', 1, 'Garage work');
       await machineStep(ctx, 'Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.');
       await machineStep(ctx, `Raising the ${vname}`, 100);
-      await liftTo(ctx, service === 'oil' || service === 'engine' ? 1.9 : 1.2, 2800);
+      await liftTo(ctx, service === 'oil' || service === 'engine' || service === 'hydraulics' ? 1.9 : 1.2, 2800);
       machineSkill('lift2', 2);
       return true;
     });
@@ -299,6 +310,25 @@ registerWorkshopMachine({
         return true;
       });
     }
+    if (service === 'hydraulics') {
+      at('lift2', under, async ctx => {
+        ctx.reach(2.2);
+        await machineStep(ctx, 'Draining the hydraulic tank', 3500, null, 'Cylinders all retracted first, then the tank drain open. The old fluid goes into the caddy.');
+        await machineStep(ctx, 'New seals on the leaking line, new return filter', 4000, null, 'The weeping fitting gets new O-rings. A fresh return filter while the tank is empty.');
+        ctx.idle();
+        await liftTo(ctx, 0, 2200);
+        await machineStep(ctx, 'Refilling and bleeding the cylinders', 4000, null, 'Filled to the sight glass, every cylinder run end to end to push the air out, then topped up again.');
+        return true;
+      });
+    }
+    if (service === 'battery') {
+      at('lift2', side, async ctx => {
+        await machineStep(ctx, 'Old battery out, negative first', 2500, null, 'Negative clamp off first, then positive, then the hold-down. Lift with the legs.');
+        await machineStep(ctx, 'Terminals cleaned, new battery in', 3000, null, 'Wire brush on the clamps. New battery in, positive on first, then negative. Hold-down tight.');
+        await machineStep(ctx, 'Starting it, checking the charge', 2000, null, 'It turns over first time, and the voltmeter shows the alternator charging it.');
+        return true;
+      });
+    }
     if (service === 'tires' || service === 'brakes') {
       at('airtools', side, async ctx => {
         await machineStep(ctx, 'Wheels on, torqued in a star pattern', 2500, null, 'Impact wrench to snug, then the torque wrench: 140 ft-lb.');
@@ -307,7 +337,7 @@ registerWorkshopMachine({
     }
     // Down it comes (unless it already is)
     at('lift2', side, async ctx => {
-      if (service !== 'oil' && service !== 'engine') await liftTo(ctx, 0, 2200);
+      if (service !== 'oil' && service !== 'engine' && service !== 'hydraulics') await liftTo(ctx, 0, 2200);
       await machineStep(ctx, 'Swinging the arms out', 900);
       return true;
     });
@@ -317,7 +347,8 @@ registerWorkshopMachine({
       stops,
       finish: () => {
         const s = vehicleService(v);
-        s[service] = 0;
+        // (hydraulics and the battery are not in GARAGE_PARTS: js/maintenance.js keeps their wear)
+        if (GARAGE_PARTS[service]) s[service] = 0;
         if (service === 'engine') s.oil = 0;
         v.wear = Math.round(100 - vehicleCondition(v));
         machineSkill('garage', 8);

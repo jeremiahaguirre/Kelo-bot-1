@@ -63,7 +63,7 @@
         persist();
         dueCaps.forEach(c => { if (typeof showToast === 'function') showToast(`⏳ Time Capsule opened: "${c.note}"`); });
       }
-      const walletNum = typeof api.walletBal === 'function' ? api.walletBal(st) : (typeof st.wallet === 'object' && st.wallet ? Number(st.wallet.balance) || 0 : Number(st.wallet) || 0);
+      const walletNum = typeof keloWalletAmount === 'function' ? keloWalletAmount() : (typeof api.walletBal === 'function' ? api.walletBal(st) : 0);
       const savPct = Math.min(100, Math.round((walletNum / Math.max(1, lt.savingsGoal.target)) * 100));
       const reg = api.REGULARS[(new Date().getDate()) % api.REGULARS.length];
       body = `
@@ -222,7 +222,9 @@
         const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
         const inLA = typeof laTrip !== 'undefined' && Boolean(laTrip.inLA);
         const todayStr = new Date().toISOString().slice(0, 10);
-        const note = api.runAutonomousLegacyStep(lt, state, season, inLA, todayStr);
+        const shadow = keloSideGameState();
+        const note = api.runAutonomousLegacyStep(lt, shadow, season, inLA, todayStr);
+        keloSideGameSettle(shadow, note);
         if (note) {
           persist();
           if (!state.speechBubble) state.speechBubble = note;

@@ -190,6 +190,19 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
 - For anything visual: take screenshots, look at them, and compare against the design sheets on `design/map-plan`.
 - For anything new: a test that runs the feature in the game the way a player would see it.
 - Report the actual numbers. Never write "tests pass" without running them.
+- Code map (Jeremiah asked for it on 2026-12-08): use Graphify (`graphifyy` on PyPI, Apache-2.0) to find code fast.
+  - Install outside the repo: `python3 -m venv <scratch>/gvenv && <scratch>/gvenv/bin/pip install graphifyy`.
+  - Build or refresh from the checkout: `<scratch>/gvenv/bin/graphify update .` (about 15 s, code only, no AI service, nothing leaves the machine). Re-run it after pulling or switching branch.
+  - Keep it out of git: add `graphify-out/` to `.git/info/exclude`. Never commit `graphify-out/`.
+  - Use: `graphify def NAME`, `graphify callers NAME`, `graphify callees NAME`, `graphify affected "NAME"`, `graphify outline FILE`.
+  - The `js/*.js` files share one global scope, so the map misses some cross-file calls. Confirm every "no callers" or "nothing affected" answer with `rg` before relying on it.
+  - Do not run its LLM steps (`label`, semantic extraction); they would send code to an outside AI service.
+- Command output compression (Jeremiah asked for it on 2026-12-08): use rtk (Rust Token Killer, https://github.com/rtk-ai/rtk) to cut the tokens that test runs, git and build output cost.
+  - Install the Apache-2.0 edition from source, outside the repo: `GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://github.com/rtk-ai/rtk <scratch>/rtk && cargo install --path <scratch>/rtk --no-default-features --locked` (about 4 min). The binary lands in `~/.cargo/bin/rtk`. Do not use `cargo install rtk` from crates.io: that is a different package.
+  - Use it by prefixing commands: `rtk git log -n 5`, `rtk npm test`, `rtk git diff`. `rtk gain` shows the savings.
+  - The automatic hook (`rtk init -g --hook-only`) changes the agent's own settings. Only install it if Jeremiah approves that in the session itself. On Claude's coordinator machine it was blocked by the safety check, so prefixing is the way there.
+  - Telemetry is off by default; never turn it on.
+  - When a result matters (test counts, failures), read the full output if rtk's summary is unclear. Report real numbers, never rtk's shortened view of them.
 
 ### 4.4 Talking to Jeremiah
 - Call him "Jeremiah" in every reply.
@@ -245,8 +258,26 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
   - Audits done (results with verdicts on branch `qa-audits`, `957a7fa`, folder `audits/`):
     - VFX/voice/sound: all world SFX silent (wsfxTick throws), World volume slider dead, rain effects never triggered and falling indoors, fires/snowmen appearing by themselves, flags never built, LA fireworks culled, quarry fallback shot with no rock, voice cut off and speaking in a hidden tab, plus mediums/lows. `LA_BEACH_EDGE` (LA surf, pier, beach) is undefined on main but already defined on `fix/std-la`. Fixes assigned to the home-world machine on `fix/std-vfx-sound`.
     - Companions/pet/wildlife/farm: 75 findings, 71 confirmed. Companions freeze in the yard (false water test), fetch is faked, treat/pet/chat are remote, assist does nothing, Call teleports, herd walks through buildings and fences, livestock arrive by parcel, animals pop in view, birds 2x real size and fly through buildings. Fixes assigned to the look machine on `fix/std-animals`.
-  - Kuber: Jeremiah decided it must be a sports car that fits Kelo (not a Transit-size van). Sent to the LA machine.
+  - Kuber: Jeremiah decided it must be a sports car that fits Kelo (not a Transit-size van). Done by the LA machine on `fix/std-la` `87615a4`; the live ride proof is still pending.
+  - Sound effects (2026-12-08, Jeremiah chose "generate SFX, credit them"): 41 ElevenLabs sound effects (wildlife, weather beds, footsteps per surface, vehicles, LA beds, workshop tools) on branch `assets/sfx-elevenlabs` (`7d560f6`), in `assets/audio/sfx/` (5 MB MP3) with credits and prompts in `assets/LICENSES.md`. The ElevenLabs free-plan licence terms could not be read from the build machine (unverified); check them before any commercial release. Not wired yet: the wiring (crossfaded beds, positional sources, footstep surfaces, engine RPM, LA beds only in LA, lazy loading) was sent to the home-world machine as `fix/std-sfx-wire`.
+  - Tools (2026-12-08): Graphify (code map) and rtk (output compression) installed on the coordinator machine; procedures in 4.3. The other machines need Jeremiah's approval in each session to install them.
   - "laState is not defined" still happens on the unbundled path even with `1ff8ddd` (lastore.js initLaStoreUI runs before latrip.js). Back with the LA machine.
+- **Status at 02:35 UTC, 2026-12-08 (machines' own reports, branch tips checked on GitHub):**
+  - `fix/std-animals` `08eba9d` (draft PR #134): companions/farm/wildlife fixes, 213/213, six scenarios clean, old save loads. Independent review running before any merge question.
+  - `fix/std-vfx-sound` `8a4f7bd`: 197/197, world audio works (rain raises output; volume slider and mute work). Basement "put away: false" also happens on main, so it is an existing bug, not a regression.
+  - `fix/std-sfx-wire` `e917b96` (contains `fix/std-vfx-sound`): the 41 recorded SFX wired; 41/41 decode live; beds, footsteps, owl and blast heard live; engines, LA beds, farm animals not yet heard live; grinder not wired (no grinding activity).
+  - `fix/std-vehicles2` `26f7b54`: low-loader forward-only Dubins routes; live drive still failing to reach, latest steering fix under test.
+  - `fix/std-la` `2e05204`: Kuber coupe sized to Kelo seated (reclined 36 degrees); final ride proof running.
+  - `fix/std-la-look` `05aa67f`: fountains; proof on `qa-results-la-look`.
+  - `integrate/std` `df4dba4`: ferry pier, observatory, landmark detail, pallet by forklift or load by load; 251/251. Applying the materials decision next.
+  - `fix/std-workshop` `7bc4576` (5 h old): live door-5/hangar/forklift walk still running.
+  - `fix/std-la-hollywood`: not pushed yet.
+  - Tools: rtk installed on the coordinator, the look machine and (building) the LA machine; Graphify on the coordinator, the look machine and the LA look machine. The honesty machine's safety check refused both even with Jeremiah's relayed OK; they need his approval in that session.
+- **Decided by Jeremiah (2026-12-08):**
+  - Big projects: BOTH real material quantities (real amounts, bought through the wallet, carried and used up) AND shortened build hours (in game time), so projects finish in a playable span. Sent to the honesty machine.
+  - Graphify and rtk approved on every machine (procedure in 4.3).
+  - Plane parts in the workshop (2026-12-08, "start with a to b then c"): all three, in order, each proven before the next: (a) the shop forklift drives the haul road to big-hangar bay 3; (b) a second forklift and charger for the big hangar, ordered through the Post Office and paid from the wallet; (c) a deeper bay 1 for the 6.6 m ultralight, as a staged building change with old-save migration. Sent to the workshop machine.
+  - Hollywood Boulevard street work approved. Ported by the old LA expansion machine onto a new branch `fix/std-la-hollywood` from `fix/std-la` (`agent/la` is stale).
 - **Questions open with Jeremiah:**
   - whether the C-104 station and L-102 pier sheets override C-102;
   - whether road-line blasting (which never triggers on this map) should be enabled;

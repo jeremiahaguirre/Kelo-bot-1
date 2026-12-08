@@ -163,6 +163,8 @@ Kelo-bot-1/
 │   ├── cnc.js           # Avid, AltMill, ShopSaber and Laguna routers, Haas VS-1/VS-3 and the Waldrich Coburg Taurus
 │   ├── electronics.js   # Floor 2 PCB line (mill, paste, place, reflow, AOI, wave, laser, enclosures) and the gadgets he builds
 │   ├── garage.js        # Floor 2 garage: lifts, tire changer, balancer, brake lathe, hoist, press, welder, compressor, plasma; vehicle wear
+│   ├── maintenance.js   # Breakdowns, service parts, and towing a broken machine in (wrecker: chain or wheel-lift)
+│   ├── lowloader.js     # The low-loader: a tractor and lowboy trailer that carries tracked machines (ramps, winch, chains); forward-only routes at its turning circle. The KX308 rides at 2.62 m wide, a permitted oversize load, as a real excavator that size travels
 │   ├── upgrades.js      # World upgrades he codes himself in a safe, validated JSON language (never JavaScript)
 │   ├── main.js          # UI wiring
 │   ├── portal.js        # Send-him-something panel

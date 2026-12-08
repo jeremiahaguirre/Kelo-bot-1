@@ -1465,7 +1465,13 @@ function laBuildGulls(W, pierZ) {
           }
           if (u.mode === 'stand' && u.timer > 1e8 && !night) u.timer = Math.random() * 10; // morning: off they go
           u.g.position.set(u.x, u.y, u.z);
-          u.g.rotation.y = u.heading;
+          // Turn toward the heading at a real rate, never in one frame (standing about 2 rad/s, flying about 1.2)
+          if (u.yaw === undefined) u.yaw = u.heading;
+          let dYaw = u.heading - u.yaw;
+          dYaw = Math.atan2(Math.sin(dYaw), Math.cos(dYaw));
+          const maxTurn = (u.mode === 'stand' ? 2.0 : 1.2) * dt;
+          u.yaw += Math.max(-maxTurn, Math.min(maxTurn, dYaw));
+          u.g.rotation.y = u.yaw;
           u.g.rotation.z = u.mode === 'soar' ? -0.25 : 0;
           const up = u.mode === 'stand';
           u.legs.visible = up || u.mode === 'land';

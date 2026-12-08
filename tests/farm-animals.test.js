@@ -251,3 +251,92 @@ describe('farm hauler: hidden tab, unseen, pen fence (re-review)', () => {
     assert.ok(Math.abs(r.southWireM - 7.2) < 0.05, `south side wire: ${r.southWireM.toFixed(2)} m`);
   });
 });
+
+// The second re-review: the rig is drawn wherever it is (A), a hidden rig stays hidden when the farm comes near (B),
+// a once-a-second hidden-tab timer doesn't halve its speed (C), cattle walk onto the trailer without frames (D)
+describe('farm hauler: rig visibility and walking without frames (re-review 2)', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const scene = fs.readFileSync(path.join(__dirname, '..', 'js', 'scene.js'), 'utf8');
+  const frameCode = scene.slice(scene.indexOf('var keloFrameWaiters'), scene.indexOf('function runKeloFrameHooks'));
+  function setup4(site = 0) {
+    const THREE = require('three');
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/seasons.js', 'js/agenda.js', 'js/farmdata.js', 'js/farmland.js', 'js/farmmodels.js', 'js/farm.js', 'js/farmlife.js', 'js/farm2models.js', 'js/farm2.js', 'js/farm2year.js', 'js/farm2view.js', 'js/farmhaul.js'], { THREE });
+    runInCtx(ctx, frameCode);
+    runInCtx(ctx, `
+      function farmDayNow() { return 180; }
+      function farmDayInfo(d) { return { day: d, doy: 180, season: 'Summer', frozen: false, heat: 0.8, rainH: 0 }; }
+      function worldNow() { return { year: 1, day: 180, season: 'Summer', hour: 12, isNight: false }; }
+      function getAnalyticalGroundHeight() { return 0; }
+      function savePersistentBrainState() {}
+      function renderAllUI() {}
+      window.farmFastFactor = 4;
+      state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES[${site}] };
+      state.farm.mixed = farm2Default(); state.farm.mixed.startedAt = 1;
+      farmGroup = new THREE.Group();
+      var camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 6000);
+    `);
+    return ctx;
+  }
+  it('A: the rig is in view on the lane outside the farm draw range, so it is not "unseen"', () => {
+    const ctx = setup4(1);
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      const legs = farmHaulLegs(), P0 = legs.into[0];
+      camera.position.set(20, 40, 20); camera.lookAt(182, 0, -170); camera.updateMatrixWorld();
+      return JSON.stringify({ P0: [Math.round(P0.x), Math.round(P0.z)], dist: Math.round(Math.hypot(20 - P0.x, 20 - P0.z)), drawn: farmHaulDrawnNow(), rigUnseen: farmHaulRigUnseen(legs.into, 0, false),
+        endUnseen: farmHaulRigUnseen(legs.out, farmHaulLen(legs.out), false) });
+    })()`));
+    assert.deepEqual(r.P0, [182, -170]);
+    assert.equal(r.drawn, false, `farm not drawn from ${r.dist} u`);
+    assert.equal(r.rigUnseen, false, 'but the rig at the lane start is in frame');
+    assert.equal(r.endUnseen, false, 'and so is the end of the out leg');
+  });
+  it('B: a hidden rig stays hidden when the farm comes near again', () => {
+    const ctx = setup4(0);
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      farmHaulEnsure3D(); farmHaulV.truck.visible = true; farmHaulV.trailer.visible = true; farmHaulHide();
+      const S = farmSite(), out = [];
+      camera.position.set(S.minX - 2000, 50, S.maxZ); farmVisibilityFrame(); out.push(farmGroup.userData.near);
+      camera.position.set((S.minX + S.maxX) / 2, 50, S.maxZ); farmVisibilityFrame(); out.push(farmGroup.userData.near);
+      return JSON.stringify({ nearFlips: out, truck: farmHaulV.truck.visible, trailer: farmHaulV.trailer.visible });
+    })()`));
+    assert.deepEqual(r.nearFlips, [false, true]);
+    assert.equal(r.truck, false); assert.equal(r.trailer, false);
+  });
+  it('C: with the timer waking once a second, the rig keeps its speed', async (t) => {
+    const ctx = setup4(0);
+    const r = await runInCtx(ctx, `(async () => {
+      farmHaulEnsure3D();
+      keloNextFrame = () => new Promise(res => setTimeout(res, 1000));   // (a hidden tab's throttled timer)
+      const P = [farmWorld(0, 10), farmWorld(60, 10)];
+      let t0 = Date.now();
+      await farmHaulDrive(P, false, 4.2);
+      const ms = Date.now() - t0;
+      // the same leg with the old clamp (0.5 s per wake)
+      const oldDrive = eval('(' + farmHaulDrive.toString().replace('Math.min(5,', 'Math.min(0.5,') + ')');
+      t0 = Date.now();
+      await oldDrive(P, false, 4.2);
+      return { ms, oldMs: Date.now() - t0 };
+    })()`);
+    // (each wake now carries the whole second it slept; the old clamp dropped half of it)
+    t.diagnostic(`new ${r.ms} ms, old clamp ${r.oldMs} ms`);
+    assert.ok(r.ms <= r.oldMs * 0.75, `there in ${r.ms} ms; with the old clamp ${r.oldMs} ms`);
+  });
+  it('D: a sold cow walks the route to the trailer on the clock when no frames are drawn, in small steps', async (t) => {
+    const ctx = setup4(0);
+    const r = await runInCtx(ctx, `(async () => {
+      farm2V.lastAnim = 0;
+      const a = farmWorld(66, 44), b = farmWorld(66, 38), c = farmWorld(66, 35);
+      const s = farm2NewSprite('a9', 'dairy', a.x, a.z, 'pen');
+      s.h = -Math.PI / 2; s.path = [{ x: b.x, z: b.z }, { x: c.x, z: c.z }]; s.pi = 0; s.mode = 'walk';
+      let maxStep = 0, px = s.x, pz = s.z;
+      const orig = farm2StepSprite;
+      farm2StepSprite = (...args) => { const m = orig(...args); maxStep = Math.max(maxStep, Math.hypot(s.x - px, s.z - pz)); px = s.x; pz = s.z; return m; };
+      const t0 = Date.now(), ok = await farmHaulWalk([s], 20000);
+      return { ok, ms: Date.now() - t0, maxStep, d: Math.hypot(s.x - c.x, s.z - c.z) };
+    })()`);
+    t.diagnostic(`arrived in ${r.ms} ms, ${r.d.toFixed(2)} u off, largest step ${r.maxStep.toFixed(2)} u`);
+    assert.equal(r.ok, true, 'arrived');
+    assert.ok(r.d < 1, `at the trailer (${r.d.toFixed(2)} u off)`);
+    assert.ok(r.maxStep < 1.2, `no jumps: largest step ${r.maxStep.toFixed(2)} u`);
+  });
+});

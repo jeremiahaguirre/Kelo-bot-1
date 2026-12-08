@@ -1651,7 +1651,8 @@ function farmVisibilityFrame() {
       farmGroup.visible = true;
       if (farmGroup.userData.near !== near) {
         farmGroup.userData.near = near;
-        farmGroup.children.forEach(c => { if (c !== farmGroundMesh) c.visible = near; });
+        // (the livestock hauler's rig is shown only while it is on a run: js/farmhaul.js)
+        farmGroup.children.forEach(c => { if (c !== farmGroundMesh && !(c.userData && c.userData.haulRig)) c.visible = near; });
       }
     }
 window.addEventListener('DOMContentLoaded', () => {

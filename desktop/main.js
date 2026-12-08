@@ -89,6 +89,7 @@ function memoryFile(key) {
 function loadMemorySizes() {
   fs.mkdirSync(MEMORY_DIR(), { recursive: true });
   for (const name of fs.readdirSync(MEMORY_DIR())) {
+    if (!name.endsWith('.json') || !memoryFile(name.slice(0, -5))) continue;
     try { memorySizes.set(name, fs.statSync(path.join(MEMORY_DIR(), name)).size); } catch (e) {}
   }
 }
@@ -181,6 +182,8 @@ function writeKeys(keys) {
   return true;
 }
 
+let contentChecksStarted = false;
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440,
@@ -263,12 +266,11 @@ function createWindow() {
   if (RUN_DIR !== APP_DIR) bootTimer = setTimeout(() => fallBack('no boot signal in 2 minutes'), 120000);
   win.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => { if (isMain && firstLoad) fallBack(`${code} ${desc}`); });
   win.webContents.on('render-process-gone', (_e, details) => { if (!booted) fallBack(details && details.reason); });
-  let checksStarted = false;
   win.webContents.on('did-finish-load', () => {
     if (!firstLoad) return;
     firstLoad = false;
-    if (checksStarted) return;
-    checksStarted = true;
+    if (contentChecksStarted) return;
+    contentChecksStarted = true;
     // look for updates once the game is running (not during its start), then every few hours
     setTimeout(() => content.checkForContentUpdate(RUN_DIR), 15000);
     setInterval(() => content.checkForContentUpdate(RUN_DIR), 4 * 60 * 60 * 1000);
@@ -277,7 +279,7 @@ function createWindow() {
   const send = () => { if (!win.isDestroyed()) win.webContents.send('kelo:updates-status', updatesInfo()); };
   const unsubContent = content.onStatus(send);
   const unsubShell = shellUpdater.onStatus(send);
-  win.on('closed', () => { unsubContent(); unsubShell(); });
+  win.on('closed', () => { clearTimeout(bootTimer); unsubContent(); unsubShell(); });
   win.loadFile(path.join(RUN_DIR, 'index.html'));
 }
 

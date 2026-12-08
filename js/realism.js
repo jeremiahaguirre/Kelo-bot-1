@@ -418,7 +418,9 @@ function updateEnvironment() {
 // winter (js/seasons.js). The sky, haze, clouds, stars and the lake all follow it.
 function skyOvercast() {
       const rain = typeof rainShown !== 'undefined' ? rainShown : 0;
-      const snow = typeof snowfall !== 'undefined' && snowfall && snowfall.visible ? 0.4 : 0;
+      // (in LA no snow falls, so its grey stays out of LA's sky: LA's seasons wait for Jeremiah's decision)
+      const inLA = typeof laTrip !== 'undefined' && laTrip && laTrip.inLA;
+      const snow = !inLA && typeof snowfall !== 'undefined' && snowfall && snowfall.visible ? 0.4 : 0;
       return Math.max(rain, snow);
     }
 
@@ -739,18 +741,23 @@ window.addEventListener('DOMContentLoaded', () => {
 let seaMaterial = null, seaDepthTexture = null, seaDepthSig = '';
 const SEA_DEPTH_BOX = { x: -100, z: 6, w: 200, d: 36, cols: 320, rows: 96 };
 
-function makeRealisticWaterMaterial() {
+// opts (another world's water, js/lalook.js): { depthTexture, depthBox: Vector4 } — its own depth map; the
+// lake's material, depth map and re-bake are left alone. Without opts: the lake, as always.
+function makeRealisticWaterMaterial(opts = null) {
+      const own = Boolean(opts && opts.depthTexture);
       const loader = new THREE.TextureLoader();
       const normals = loader.load('assets/textures/waternormals.jpg');
       normals.wrapS = normals.wrapT = THREE.RepeatWrapping;
-      seaDepthTexture = new THREE.DataTexture(new Uint8Array(SEA_DEPTH_BOX.cols * SEA_DEPTH_BOX.rows * 4), SEA_DEPTH_BOX.cols, SEA_DEPTH_BOX.rows, THREE.RGBAFormat);
-      seaDepthTexture.magFilter = seaDepthTexture.minFilter = THREE.LinearFilter;
-      bakeSeaDepth();
+      if (!own) {
+        seaDepthTexture = new THREE.DataTexture(new Uint8Array(SEA_DEPTH_BOX.cols * SEA_DEPTH_BOX.rows * 4), SEA_DEPTH_BOX.cols, SEA_DEPTH_BOX.rows, THREE.RGBAFormat);
+        seaDepthTexture.magFilter = seaDepthTexture.minFilter = THREE.LinearFilter;
+        bakeSeaDepth();
+      }
       const mat = new THREE.MeshStandardMaterial({ color: 0x0e3b48, roughness: 0.05, metalness: 0, transparent: true, envMapIntensity: 1.0 });
       const uniforms = {
         waterNormals: { value: normals },
-        depthMap: { value: seaDepthTexture },
-        depthBox: { value: new THREE.Vector4(SEA_DEPTH_BOX.x, SEA_DEPTH_BOX.z, SEA_DEPTH_BOX.w, SEA_DEPTH_BOX.d) },
+        depthMap: { value: own ? opts.depthTexture : seaDepthTexture },
+        depthBox: { value: own ? opts.depthBox.clone() : new THREE.Vector4(SEA_DEPTH_BOX.x, SEA_DEPTH_BOX.z, SEA_DEPTH_BOX.w, SEA_DEPTH_BOX.d) },
         shallowColor: { value: new THREE.Color(0x5f9c94) },
         deepColor: { value: new THREE.Color(0x06222c) },
         waterTime: { value: 0 },
@@ -848,6 +855,7 @@ vec3 keloWakeSample( vec2 p, float t ) {
 	keloWorldN = normalize( mix( keloWorldN, vec3( 0.0, 1.0, 0.0 ), keloFar * 0.6 + keloShallow * 0.3 ) );
 	normal = normalize( ( viewMatrix * vec4( keloWorldN, 0.0 ) ).xyz );`);
       };
+      if (own) return mat;
       seaMaterial = mat;
       // The lake bed changes when he tips dirt in (js/landfill.js): re-bake now and then
       const seaDepthTick = () => {

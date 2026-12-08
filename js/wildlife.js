@@ -52,8 +52,9 @@ const WILD_BIRD_FLUSH = 7 * WILD_UPM, WILD_BIRD_FLUSH_QUIET = 3.5 * WILD_UPM, WI
 // Where deer live: the open West Meadow between the town and the west forest (outside the balloon field and
 // the roads), and the north meadow between the town and the north yard. Every spot is still checked.
 const WILD_DEER_RANGES = [
-  { minX: -230, maxX: -45, minZ: -250, maxZ: 3, label: 'the West Meadow' },   // about 115 m x 158 m
-  { minX: -45, maxX: 14, minZ: -97, maxZ: -24, label: 'the north meadow' }      // about 37 m x 46 m
+  // (kept 25 m+ clear of the town, so a deer isn't put to flight every time Kelo-1 is at home)
+  { minX: -230, maxX: -60, minZ: -250, maxZ: 3, label: 'the West Meadow' },   // about 106 m x 158 m
+  { minX: -60, maxX: 14, minZ: -100, maxZ: -60, label: 'the north meadow' }   // about 46 m x 25 m
 ];
 // Where the songbirds fly and feed: west of the town, over the meadow and its trees (never over buildings)
 const WILD_BIRD_SKY = { minX: -120, maxX: -30, minZ: -70, maxZ: 5 };

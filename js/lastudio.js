@@ -17,10 +17,10 @@
 
 const LA_ACTING_RANKS = [
   { rank: 0, title: 'Background Extra', credits: 0, distinct: 0, payBonus: 0, perk: 'Commercials & backlot crowd calls' },
-  { rank: 1, title: 'Day Player', credits: 2, distinct: 2, payBonus: 0.15, perk: '+15% acting fees · Drama, Western & Adventure roles' },
-  { rank: 2, title: 'Supporting Cast', credits: 4, distinct: 3, payBonus: 0.30, perk: '+30% acting fees · Noir, Musical & Sci-Fi roles' },
-  { rank: 3, title: 'Featured Lead', credits: 7, distinct: 5, payBonus: 0.50, perk: '+50% acting fees · Spy & Backlot Thriller leads' },
-  { rank: 4, title: 'Award-Nominated Star', credits: 10, distinct: 6, payBonus: 0.75, perk: '+75% acting fees · Indie Feature lead & Walk of Fame Star' }
+  { rank: 1, title: 'Day Player', credits: 3, distinct: 2, payBonus: 0.15, perk: '+15% acting fees · Drama, Western & Adventure roles' },
+  { rank: 2, title: 'Supporting Cast', credits: 6, distinct: 4, payBonus: 0.30, perk: '+30% acting fees · Noir, Musical & Sci-Fi roles' },
+  { rank: 3, title: 'Featured Lead', credits: 9, distinct: 6, payBonus: 0.50, perk: '+50% acting fees · Spy & Backlot Thriller leads' },
+  { rank: 4, title: 'Award-Nominated Star', credits: 11, distinct: 8, payBonus: 0.75, perk: '+75% acting fees · Indie Feature lead & Walk of Fame Star' }
 ];
 
 // The roles on offer (made-up productions). minRank: career rank required (stretch auditions open 1 rank up).
@@ -208,7 +208,8 @@ function laCareerState() {
       if (typeof C.indieDone !== 'boolean') C.indieDone = C.distinctIds.includes('indie_star');
       if (typeof C.walkOfFameAt !== 'number' || !Number.isFinite(C.walkOfFameAt)) C.walkOfFameAt = 0;
       const computed = laCareerRankFor(C.credits, C.distinctIds.length);
-      C.rank = Math.max(typeof C.rank === 'number' ? Math.min(LA_ACTING_RANKS.length - 1, Math.max(0, C.rank)) : 0, computed.rank);
+      const savedRank = typeof C.rank === 'number' && Number.isFinite(C.rank) ? Math.min(LA_ACTING_RANKS.length - 1, Math.max(0, Math.floor(C.rank))) : 0;
+      C.rank = Math.max(savedRank, computed.rank);
       return C;
     }
 
@@ -227,8 +228,8 @@ function laAuditionPass(role, career = laCareerState(), rng = Math.random) {
       const need = role.minRank || 0;
       if (need <= career.rank) return true;
       if (career.callbacks && career.callbacks[role.id]) return true;
-      // Stretch audition (1 rank above): scales honestly with craft, never unfair
-      const chance = Math.min(0.85, 0.25 + (career.craft || 0) / 100);
+      // Stretch audition (1 rank above): scales honestly with craft, leaving real callback tension even at high craft
+      const chance = Math.min(0.78, 0.22 + (career.craft || 0) * 0.0056);
       return rng() < chance;
     }
 function laCareerRecordCallback(role) {
@@ -1029,9 +1030,9 @@ function laNextRole(career = laCareerState()) {
       // 2. Unplayed role at or below current rank
       const eligibleNew = LA_ROLES.filter(r => (r.minRank || 0) <= rank && !done.includes(r.id));
       if (eligibleNew.length) return laPickGig(eligibleNew[0]);
-      // 3. Stretch audition 1 rank above when craft is building or all current-tier roles are done
+      // 3. Stretch audition 1 rank above once current-tier new roles are complete
       const stretch = LA_ROLES.filter(r => (r.minRank || 0) === rank + 1 && !done.includes(r.id));
-      if (stretch.length && (career.craft >= 25 || !eligibleNew.length)) return laPickGig({ ...stretch[0], isStretch: true });
+      if (stretch.length) return laPickGig({ ...stretch[0], isStretch: true });
       // 4. Replay an eligible role (avoiding repeating the exact last role when possible)
       const eligible = LA_ROLES.filter(r => (r.minRank || 0) <= rank);
       const pool = eligible.length ? eligible : LA_ROLES;
@@ -1646,13 +1647,15 @@ function laBuildWalkOfFameStar(W) {
       plaque.position.y = 0.005;
       plaque.receiveShadow = true;
       grp.add(border, plaque);
-      grp.visible = Boolean(laCareerState().walkOfFameAt);
+      const earned = Boolean(laCareerState().walkOfFameAt);
+      grp.visible = earned;
       laOnLayers(grp);
       W.group.add(grp);
       W.studio = W.studio || {};
       W.studio.walkOfFameStar = grp;
-      W.studio.walkOfFameSpot = { x: starX, z: starZ };
-      laPlace(W, 'keloStar', "Kelo-1's Walk of Fame Star", { x: starX, z: starZ + 1.4 * U, y: LA_CURB });
+      const starDoor = { x: starX, z: starZ + 1.4 * U, y: LA_CURB };
+      W.studio.walkOfFameSpot = { x: starX, z: starZ, door: starDoor };
+      if (earned) laPlace(W, 'keloStar', "Kelo-1's Walk of Fame Star", starDoor);
       return grp;
     }
 
@@ -1660,13 +1663,16 @@ function laUpdateWalkOfFameStar(W = typeof laWorld !== 'undefined' ? laWorld : n
       if (!W || !W.studio || !W.studio.walkOfFameStar) return false;
       const earned = Boolean(laCareerState().walkOfFameAt);
       W.studio.walkOfFameStar.visible = earned;
+      if (earned && (!W.places || !W.places.keloStar) && W.studio.walkOfFameSpot && W.studio.walkOfFameSpot.door && typeof laPlace === 'function') {
+        laPlace(W, 'keloStar', "Kelo-1's Walk of Fame Star", W.studio.walkOfFameSpot.door);
+      }
       return earned;
     }
 
 async function laVisitWalkOfFame(W, isUnveiling = false) {
-      if (!W || !W.places || !W.places.keloStar) return false;
+      if (!W) return false;
       laUpdateWalkOfFameStar(W);
-      if (!laCareerState().walkOfFameAt) return false;
+      if (!laCareerState().walkOfFameAt || !W.places || !W.places.keloStar) return false;
       await laGoTo('keloStar', W);
       laFace(Math.PI);
       state.moodTitle = isUnveiling ? 'Unveiling my Hollywood Walk of Fame star!' : 'Visiting my Walk of Fame star';

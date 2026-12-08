@@ -1,0 +1,65 @@
+{
+ "branch": "fix/animals-followup",
+ "head": "893bf62",
+ "date": "2026-12-08",
+ "note": "fixes agent failed (usage limit); gates agent verified items and mutations",
+ "result": {
+  "fixes": null,
+  "gates": {
+   "gates": "Worktree animals-rr3 at detached 893bf62 (HEAD verified), clean tree, no node test process running beforehand, node_modules/three 0.187.0.\n- Syntax loop (js, desktop, scripts, tests): all OK.\n- npm run build:site: rc 0 (165 scripts into kelo.d94a82e871.js, 19 LA scripts into kelo-la.7a992284b1.js).\n- npm test (20 min limit): 292/292 pass, 0 fail, 0 cancelled, about 27 s.\n- npm run build:web: rc 0. Then rm -rf _site www; tree clean afterwards.\nMutation checks (whole commit's js reverted, then git checkout -- js; tree clean after each):\n- bbcdd76 (farmhaul.js), tests/farm-animals.test.js: FAIL as expected. The fog/far-plane test fails (farmHaulGoneDepth is not defined), the leave-cap parked test fails or times out, and 2 tests are cancelled.\n- 843b29d (lacoast.js), tests/lagulls.test.js: FAIL, 2 of 5. The whole-commit revert fails only through ReferenceError (laGullStep and laGullCrossY not defined), so I also ran targeted one-line mutations on 893bf62:\n  - M1, travel along the wanted direction instead of the body yaw: the turn/fly-the-way-it-faces test fails.\n  - M2, unlimited turn rate: the same test fails.\n  - M3, laGullCrossY returns base: the cross test fails.\n  - M4, the old unchecked fallback spot in laGullBeachSpot: the cross/no-spot test fails.\n- Targeted farm mutations (whole farm-animals file):\n  - F1, removing the 10 min/fastK `until` back-off in farm2ShipDepartures: ALL 23 PASS, so the back-off is untested.\n  - F2, dropping the FogExp2 clamp: the fog test fails.\n  - F3, replacing farmHaulParkOut with an unbounded wait: the leave-cap test is cancelled (timeout).\nNot committed or pushed. Scratch files: /tmp/claude-0/-home-user-kelo-bot-1/11ef1b8d-4709-5592-8d3c-d96184b34ee6/scratchpad/rr3-npmtest.log, rr3-mut-farm.log, rr3-mut-gull.log, rr3-inst.js (same folder).",
+   "items": [
+    {
+     "id": "1",
+     "status": "FIXED",
+     "file": "js/farmhaul.js",
+     "line": 83,
+     "evidence": "The chunkDrawDistance shortcut is removed. The rig now counts as gone only when the nearest box corner's view depth (-z after camera.matrixWorldInverse, the same value as three's vFogDepth = -mvPosition.z at look.js:160) is past min(camera.far, LOOK.edgeFade.to = 2350 at look.js:27, 2.146/FogExp2 density). 2.146 = sqrt(ln 100), which matches three's exp2 fog under 1% visible. A box that contains the camera returns depth 0. The new test checks a clear-day fog of 0.0006: seen at 600 and 2000, unseen past the far plane at 2600, thick-fog cutoff 537. The F2 mutation makes it fail. The LOOK.edgeFade clamp is not exercised in tests (LOOK is undefined there)."
+    },
+    {
+     "id": "2",
+     "status": "FIXED",
+     "file": "js/farmhaul.js",
+     "line": 228,
+     "evidence": "farmHaulLeave now waits at most FARM_HAUL_WAIT.leave (600 s). After that it detaches the rig to farmHaulParkOut, which keeps the rig visible, hides it and removes it once unseen, and returns false. The visit's finally then clears farmHaulBusy, and farmHaulEnsure3D builds a fresh rig because the truck is null. chunkDynamic is a WeakSet (chunks.js:39), so the detached rigs do not leak. farm2ShipDepartures returns until = now + 10 min/fastK, and farm2year.js:219 uses r.until. The cap is tested (F3 mutation fails); the back-off is not (see NEW item)."
+    },
+    {
+     "id": "3",
+     "status": "FIXED",
+     "file": "tests/farm-animals.test.js",
+     "line": 500,
+     "evidence": "The new leave-cap test and the earlier async hauler tests (item 1, C, D, H, leaving, called-off) now have { timeout: 60000 }. In the whole-commit revert run, those tests ended with 'test timed out after 60000ms' instead of hanging."
+    },
+    {
+     "id": "4",
+     "status": "FIXED",
+     "file": "js/lacoast.js",
+     "line": 1480,
+     "evidence": "The new laGullStep moves the gull along its body yaw (fly()), with the turn rate capped at 2.0 rad/s standing and 1.2 rad/s flying. Take-off now faces the circle's tangent before it soars. The new test runs 3000 steps through stand, soar, land1 and stand2 and asserts the largest turn per step is at most 0.1 and the slip is under 0.35 rad. The M1 and M2 mutations each make it fail."
+    },
+    {
+     "id": "5",
+     "status": "FIXED",
+     "file": "js/lacoast.js",
+     "line": 1437,
+     "evidence": "laGullBeachSpot now returns null instead of an unchecked spot. The callers handle null: gull creation skips it (continue) and soar sets timer = 10. The crossing height is now laGullCrossY: the tallest structure within a 16-unit corridor + 3.5, never below deck + 3.5. Tested, and the M3 and M4 mutations each make the test fail. The real built world's structures were not run through it; see the NEW item on InstancedMesh."
+    },
+    {
+     "id": "N1",
+     "status": "NEW",
+     "severity": "LOW",
+     "file": "js/lacoast.js",
+     "line": 1451,
+     "evidence": "laPierStructures uses o.geometry.boundingBox for every mesh. For an InstancedMesh that box covers one instance at the mesh origin, not the real instance positions. The pier walkway string lights (laStringLights, lacoast.js:379; posts to deck + 4.6, an InstancedMesh at lines 90/95) are therefore placed wrongly. I checked this with a script (rr3-inst.js): an instanced post at x = -50 on the walk (top 5.6) gives laGullCrossY 4.5 (deck + 3.5), below the post top, while a plain mesh gives 9.1. The phantom entry lands at x\u22480 with top 4.6. A gull still below crossing height when it lands (for example, night falling soon after take-off) can fly through the walkway lights. Using o.computeBoundingBox()/o.boundingBox for instanced meshes would fix it."
+    },
+    {
+     "id": "N2",
+     "status": "NEW",
+     "severity": "LOW",
+     "file": "js/farmhaul.js",
+     "line": 428,
+     "evidence": "The farm2ShipDepartures back-off (until: Date.now() + 10*60000/farmFastK() when the visit returns false) is untested. Mutation F1 restored the old { type: 'time', label: 'the hauler' } with no until, and all 23 farm-animals tests still pass."
+    }
+   ]
+  }
+ }
+}

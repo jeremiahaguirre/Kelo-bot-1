@@ -163,10 +163,16 @@ function farm2BuildFences() {
       // the barnyard pen beside the barn (built with the stalls): board fence on all four sides, with a gate south
       // (to the barn doors), north (to the milk house) and east (to the lane out to the pasture)
       if (stalls) {
-        const R = FARM2_LAYOUT.pen, c = [[R.x0, R.d0], [R.x1, R.d0], [R.x1, R.d1], [R.x0, R.d1], [R.x0, R.d0]].map(([a, b]) => farmWorld(a, b));
-        const gates = [farmWorld(62, R.d0), farmWorld(66, R.d0), farmWorld(66, R.d1), farmWorld(R.x1, 44)].map(p => ({ x: p.x, z: p.z, r: 1.4 * FARM_U }));
-        const runs = []; for (let i = 0; i < 4; i++) runs.push([c[i].x, c[i].z, c[i + 1].x, c[i + 1].z]);
-        g.add(farm2FenceMesh(runs, { postM: 2.4, h: 1.4, strands: [0.45, 0.9, 1.3], postColour: 0x7a5a3a, wireColour: 0x9a7a52, wireK: 4, gaps: gates }));
+        // (each side is drawn in pieces, with a 2.4 m opening at each gate: south at x 62 and 66, north at x 66, east at d 44)
+        const R = FARM2_LAYOUT.pen, gw = 1.2;
+        const seg = (a, b) => { const p = farmWorld(a[0], a[1]), q = farmWorld(b[0], b[1]); return [p.x, p.z, q.x, q.z]; };
+        const runs = [
+          seg([R.x0, R.d0], [62 - gw, R.d0]), seg([62 + gw, R.d0], [66 - gw, R.d0]), seg([66 + gw, R.d0], [R.x1, R.d0]),
+          seg([R.x1, R.d0], [R.x1, 44 - gw]), seg([R.x1, 44 + gw], [R.x1, R.d1]),
+          seg([R.x1, R.d1], [66 + gw, R.d1]), seg([66 - gw, R.d1], [R.x0, R.d1]),
+          seg([R.x0, R.d1], [R.x0, R.d0])
+        ];
+        g.add(farm2FenceMesh(runs, { postM: 2.4, h: 1.4, strands: [0.45, 0.9, 1.3], postColour: 0x7a5a3a, wireColour: 0x9a7a52, wireK: 4 }));
       }
       if (coop) {
         const R = FARM2_LAYOUT.run, c = [[R.x0, R.d0], [R.x0, R.d1], [R.x1, R.d1], [R.x1, R.d0], [R.x0, R.d0]].map(([a, b]) => farmWorld(a, b)), rr = [];

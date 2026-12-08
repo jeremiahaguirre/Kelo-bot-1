@@ -383,3 +383,62 @@ describe('farm hauler: cattle walk when the farm frame runs but does not step th
     assert.ok(r.maxStep < 0.6, `largest step ${r.maxStep.toFixed(2)} u`);
   });
 });
+
+// Final round: the rig never appears or vanishes in view. Lane start in view too long -> it comes in from the
+// farthest out-of-view spot back along its real road (or keeps waiting); leaving, it drives on until out of view.
+describe('farm hauler: spawning back along the road, leaving out of view', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const scene = fs.readFileSync(path.join(__dirname, '..', 'js', 'scene.js'), 'utf8');
+  function setupS() {
+    const THREE = require('three');
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/seasons.js', 'js/agenda.js', 'js/farmdata.js', 'js/farmland.js', 'js/farmmodels.js', 'js/farm.js', 'js/farmlife.js', 'js/farm2models.js', 'js/farm2.js', 'js/farm2year.js', 'js/farm2view.js', 'js/farmhaul.js'], { THREE });
+    runInCtx(ctx, scene.slice(scene.indexOf('var keloFrameWaiters'), scene.indexOf('function runKeloFrameHooks')));
+    runInCtx(ctx, `
+      function farmDayNow() { return 180; }
+      function farmDayInfo(d) { return { day: d, doy: 180, season: 'Summer', frozen: false, heat: 0.8, rainH: 0 }; }
+      function worldNow() { return { year: 1, day: 180, season: 'Summer', hour: 12, isNight: false }; }
+      function getAnalyticalGroundHeight() { return 0; }
+      window.farmFastFactor = 40;
+      state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES[0] };
+      state.farm.mixed = farm2Default(); state.farm.mixed.startedAt = 1;
+      farmGroup = new THREE.Group();
+      var camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 9000);
+      var look = (px, py, pz, tx, tz) => { camera.position.set(px, py, pz); camera.lookAt(tx, 0, tz); camera.updateMatrixWorld(); };
+    `);
+    return ctx;
+  }
+  it('every spot along the road in view: no spawn spot (it keeps waiting)', () => {
+    const ctx = setupS();
+    const r = JSON.parse(runInCtx(ctx, `(() => { look(190, 3000, -20, 190, -20.1); return JSON.stringify({ site: farmSite().id, pick: farmHaulPickSpawn(farmHaulLegs().into) }); })()`));
+    assert.equal(r.site, 'east');
+    assert.equal(r.pick, null);
+  });
+  it('some spots out of view: the farthest one back along the road is chosen, and the next one farther back is in view', (t) => {
+    const ctx = setupS();
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      // a narrow view of the town end of East Road only: the far end of the road is in view, the plants' loop and the lane are not
+      camera.fov = 10; camera.updateProjectionMatrix(); look(60, 10, 60, 65, 5.2);
+      const pick = farmHaulPickSpawn(farmHaulLegs().into), Lr = farmHaulLen(farmHaulRoads().into);
+      return JSON.stringify({ Lr: Math.round(Lr), back: pick && pick.back, unseen: pick && farmHaulRigUnseen(pick.P, pick.s, false), fartherSeen: pick && !farmHaulRigUnseen(pick.P, pick.s - 8, false), laneStartSeen: !farmHaulRigUnseen(farmHaulLegs().into, 0, false) });
+    })()`));
+    t.diagnostic(`road ${r.Lr} u long; spawn ${r.back} u back from the lane start`);
+    assert.ok(r.back > 0 && r.back < r.Lr, `not the very end of the road: ${r.back} of ${r.Lr}`);
+    assert.equal(r.unseen, true);
+    assert.equal(r.fartherSeen, true, 'one sample farther back is in view');
+  });
+  it('leaving with the lane start in view: it drives on and hides only once the whole rig is out of view', async (t) => {
+    const ctx = setupS();
+    const r = await runInCtx(ctx, `(async () => {
+      farmHaulEnsure3D();
+      const R = farmHaulRoads();
+      look(330, 40, 10, 300, -25);   // over the lane start and the end of Farm Road
+      const startSeen = !farmHaulRigUnseen(R.out, 2, false);
+      await farmHaulLeaveByRoad(R.out[0]);
+      return { startSeen, stopS: Math.round(farmHaulV.lastS), L: Math.round(farmHaulLen(R.out)), endUnseen: farmHaulRigUnseen(R.out, farmHaulV.lastS, false), justBeforeSeen: !farmHaulRigUnseen(R.out, farmHaulV.lastS - 6, false) };
+    })()`);
+    t.diagnostic(`stopped ${r.stopS} u along a ${r.L} u road`);
+    assert.equal(r.startSeen, true);
+    assert.equal(r.endUnseen, true, 'hidden only out of view');
+    assert.equal(r.justBeforeSeen, true, 'it stopped at the first spot out of view, not before');
+  });
+});

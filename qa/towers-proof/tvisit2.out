@@ -1,0 +1,27 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+0 {"mood":"Going to the station","say":"I'm taking the train to LA!","phase":"to-station","want":"downtown:penthouse"}
+53 {"mood":"Buying a ticket","say":"I'm taking the train to LA!","phase":"ticket","want":"downtown:penthouse"}
+73 {"mood":"Waiting for the train","say":"My free pass to LA. Got it!","phase":"waiting","want":"downtown:penthouse"}
+146 {"mood":"On the train to LA","say":"Next stop, Los Angeles.","phase":"riding-out","want":"downtown:penthouse"}
+458 {"mood":"Walking to the Tower B Penthouse","say":"Los Angeles! Where first?","phase":"la","want":null}
+568 {"mood":"Going up to his penthouse","say":"Home, high above LA!","phase":"la","want":null}
+589 {"mood":"Riding the lift up Tower B","say":"Home, high above LA!","phase":"la","want":null}
+shot visit2-lift-ride
+604 {"mood":"In his penthouse","say":"Home, high above LA!","phase":"la","want":null}
+shot visit2-ph-arrive
+608 {"mood":"Making a coffee in his kitchen","say":"Home, high above LA!","phase":"la","want":"downtown:skyLounge"}
+shot visit2-ph-coffee
+621 {"mood":"Relaxing in his penthouse","say":"The whole of LA out of my own window…","phase":"la","want":"downtown:skyLounge"}
+shot visit2-ph-sofa
+637 {"mood":"Leaving his penthouse","say":"The ocean on one side, the hills on the other.","phase":"la","want":"downtown:skyLounge"}
+698 {"mood":"Walking to the Sky Lounge Observatory","say":"The ocean on one side, the hills on the other.","phase":"la","want":null}
+828 {"mood":"Taking the lift up Tower A","say":"Up to the Sky Lounge!","phase":"la","want":null}
+872 {"mood":"At the Tower A Sky Lounge","say":"Up to the Sky Lounge!","phase":"la","want":null}
+shot visit2-sky-arrive
+897 {"mood":"Taking in the view from the Sky Lounge","say":"You can see all the way to the ocean from up here!","phase":"la","want":null}
+shot visit2-sky-seat
+922 {"mood":"Taking the lift down","say":"You can see all the way to the ocean from up here!","phase":"la","want":null}
+962 {"mood":"Calling a Kuber to Star Lane Souvenirs","say":"Calling a free Kuber to Star Lane Souvenirs!","phase":"la","want":null}
+result {"n":779,"lifts":[{"rides":[{"s":17.2,"m":35.8},{"s":17.6,"m":-35.8}],"maxV":2.64,"maxA":1.45,"open":1.08,"shut":0.38000000000000006,"bad":{"movedOpen":1,"topOpenAway":0,"lobOpenAway":0},"topStates":[0.36,0.616,1.08,0.926],"lobStates":[1.08,0.92,0.363,0.36,0.59]},{"rides":[{"s":19.6,"m":40.8},{"s":20.3,"m":-40.8}],"maxV":2.71,"maxA":1.21,"open":1.08,"shut":0.38000000000000006,"bad":{"movedOpen":2,"topOpenAway":0,"lobOpenAway":0},"topStates":[0.36,0.512,1.06,1.08,0.597,0.367],"lobStates":[1.08,0.634,0.36,0.56,1.077]}],"walk":{"segs":96,"hits":0,"first":[]}}
+perframe {"moves":126,"bad":0,"ex":[]}
+page errors: none

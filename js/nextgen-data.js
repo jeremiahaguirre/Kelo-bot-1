@@ -102,12 +102,32 @@
     try { if (storage) storage.setItem(NG_KEY, JSON.stringify(ng)); } catch {}
   }
 
+  function ngWalletBal(st) {
+    if (!st) return 0;
+    if (typeof st.wallet === 'object' && st.wallet !== null) return Number(st.wallet.balance) || 0;
+    return Number(st.wallet) || 0;
+  }
+
+  function ngWalletAdd(st, delta, note = 'Kelo activity') {
+    if (!st || !Number.isFinite(delta) || delta === 0) return ngWalletBal(st);
+    if (globalThis.keloLongTermApi && typeof globalThis.keloLongTermApi.walletAdd === 'function') {
+      return globalThis.keloLongTermApi.walletAdd(st, delta, note);
+    }
+    if (typeof st.wallet === 'object' && st.wallet !== null) {
+      if (delta > 0 && typeof walletEarn === 'function') walletEarn(delta, 'life', note);
+      else st.wallet.balance = Math.max(0, Math.round(((Number(st.wallet.balance) || 0) + delta) * 100) / 100);
+      return Number(st.wallet.balance) || 0;
+    }
+    st.wallet = Math.max(0, Math.round(((Number(st.wallet) || 0) + delta) * 100) / 100);
+    return st.wallet;
+  }
+
   function castFishingLine(ng, st, season = 'Spring', rngVal = Math.random()) {
     const seasonal = FISH_SPECIES.filter(f => f.season === season);
     const pool = seasonal.length && rngVal < 0.7 ? seasonal : FISH_SPECIES;
     const pick = pool[Math.floor(rngVal * pool.length) % pool.length];
     if (!ng.fishCaught.includes(pick.name)) ng.fishCaught.unshift(pick.name);
-    if (st) st.wallet = (Number(st.wallet) || 0) + pick.value;
+    if (st) ngWalletAdd(st, pick.value, `Caught ${pick.name}`);
     return pick;
   }
 
@@ -131,26 +151,26 @@
   function sweepMetalDetector(ng, st, rngVal = Math.random()) {
     const pick = DETECTOR_RELICS[Math.floor(rngVal * DETECTOR_RELICS.length) % DETECTOR_RELICS.length];
     if (!ng.relicsFound.includes(pick.name)) ng.relicsFound.unshift(pick.name);
-    if (st) st.wallet = (Number(st.wallet) || 0) + pick.value;
+    if (st) ngWalletAdd(st, pick.value, `Found ${pick.name}`);
     return pick;
   }
 
   function harvestHoney(ng, st) {
     ng.honeyJars = (ng.honeyJars || 0) + 1;
-    if (st) st.wallet = (Number(st.wallet) || 0) + 22;
+    if (st) ngWalletAdd(st, 22, 'Apiary honey harvest');
     return ng.honeyJars;
   }
 
   function tendOrchard(ng, st) {
     ng.orchardYield = (ng.orchardYield || 0) + 1;
-    if (st) st.wallet = (Number(st.wallet) || 0) + 26;
+    if (st) ngWalletAdd(st, 26, 'Orchard fruit harvest');
     return ng.orchardYield;
   }
 
   function exploreQuarryCavern(ng, st) {
     ng.cavernFinds = (ng.cavernFinds || 0) + 1;
     const bonus = 35 + (ng.cavernFinds % 3) * 15;
-    if (st) st.wallet = (Number(st.wallet) || 0) + bonus;
+    if (st) ngWalletAdd(st, bonus, 'Quarry cavern find');
     return { count: ng.cavernFinds, bonus };
   }
 
@@ -189,7 +209,7 @@
   }
 
   function runAutonomousNextGenStep(ng, st, season, inLA) {
-    if (!ng.secondPet && st && (st.wallet || 0) >= 200) {
+    if (!ng.secondPet && st && ngWalletBal(st) >= 200) {
       ng.secondPet = 'Coastal Barn Owl';
       ng.lastAutoNote = 'Befriended a Coastal Barn Owl perched by the house!';
       return ng.lastAutoNote;

@@ -366,16 +366,18 @@ if (typeof findPath === 'function') {
       const me = drvRiding();
       if (!me || (typeof pathOffGrid === 'function' && (pathOffGrid(from) || pathOffGrid(to)))) return drvBaseFindPath(from, to);
       // over the range by the pass, each leg planned with the rules
-      const pass = typeof pathPassRoute === 'function' ? pathPassRoute(from, to) : null;
-      if (pass) {
-        currentPathPartial = false;
-        const a = drvFindPath(from, pass[0]);
-        if (currentPathPartial) return a;
-        const b = drvFindPath(pass[pass.length - 1], to);
-        return [...a, ...pass.slice(1), ...b];
-      }
       currentPathPartial = false;
-      try { return drvFindPath(from, to) || drvBaseFindPath(from, to); }
+      try {
+        const pass = typeof pathPassRoute === 'function' ? pathPassRoute(from, to) : null;
+        if (pass) {
+          const a = drvFindPath(from, pass[0]);
+          if (!a) return drvBaseFindPath(from, to);
+          if (currentPathPartial) return a;
+          const b = drvFindPath(pass[pass.length - 1], to);
+          return b ? [...a, ...pass.slice(1), ...b] : drvBaseFindPath(from, to);
+        }
+        return drvFindPath(from, to) || drvBaseFindPath(from, to);
+      }
       catch (e) { console.warn('driving.js route:', e); return drvBaseFindPath(from, to); }
     };
 }

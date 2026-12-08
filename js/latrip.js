@@ -746,7 +746,7 @@ async function laArriveHome() {
       const gy = getIslandGroundHeight(st.entrance.x, st.entrance.z);
       await laWalk([...back.map((p, i) => ({ x: p.x, z: p.z, y: i === back.length - 1 ? gy + 0.2 : st.platformY })), { x: st.entrance.x, z: st.entrance.z, y: gy }]);
       laFinishHome(st.entrance);
-      leave.then(() => laClearTrain());
+      leave.then(() => laClearTrain(), () => laClearTrain());
     }
 
 function laClearTrain() {

@@ -1156,7 +1156,7 @@ const KELO_SKINS = [
       {
         id: 'kuber_vip', name: 'Kuber VIP', category: 'la', priceCents: 599, currency: 'USD', rarity: 'legendary',
         blurb: 'Legendary Midnight VIP Chauffeur with an illuminated KUBER roof beacon, chrome grille, and headlight knees.',
-        palette: { shell: { color: 0x111827, metalness: 0.65, roughness: 0.2 }, clearcoat: 0.9, cream: { color: 0xf59e0b, roughness: 0.28 }, cover: { color: 0x030712 }, eye: { color: 0x38bdf8 }, eyeGlow: { color: 0x38bdf8 }, led: { color: 0xf59e0b } },
+        palette: { shell: { color: 0x111827, metalness: 0.65, roughness: 0.2, clearcoat: 0.9 }, cream: { color: 0xf59e0b, roughness: 0.28 }, cover: { color: 0x030712 }, eye: { color: 0x38bdf8 }, eyeGlow: { color: 0x38bdf8 }, led: { color: 0xf59e0b } },
         shape: _shape(KELO_SHAPE_CLASSIC.head, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { antenna: false }),
         parts(M, R, add) {
           const amber = skinGlow(0xfbbf24, 1), cyan = skinGlow(0x38bdf8, 1);

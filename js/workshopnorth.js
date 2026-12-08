@@ -979,7 +979,7 @@ async function runwayScenicFlight() {
       state.speechBubble = 'Cleared for takeoff on Runway 16/34 — going for a scenic loop over the valley!';
       state.changedLatelySummary = 'Flew a scenic loop from Runway 16/34 over the valley and lake.';
       renderAllUI();
-      const startX = R.centerX, startZ = R.maxZ - 14, baseY = R.groundY;
+      const startX = R.centerX, startZ = R.maxZ - 14, baseY = (R.groundY !== undefined ? R.groundY : R.y) || 0.05;
       state.targetPos = { x: startX, z: startZ };
       await waitForArrival(45000);
       const plane = new THREE.Group();
@@ -1019,6 +1019,8 @@ async function runwayScenicFlight() {
         return true;
       } finally {
         if (plane.parent) plane.parent.remove(plane);
+        plane.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        bodyMat.dispose(); trimMat.dispose();
         state.botPos.x = startX; state.botPos.z = startZ;
         state.targetPos = { x: startX, z: startZ };
         renderAllUI();

@@ -63,7 +63,8 @@
         persist();
         dueCaps.forEach(c => { if (typeof showToast === 'function') showToast(`⏳ Time Capsule opened: "${c.note}"`); });
       }
-      const savPct = Math.min(100, Math.round(((Number(st.wallet) || 0) / Math.max(1, lt.savingsGoal.target)) * 100));
+      const walletNum = typeof api.walletBal === 'function' ? api.walletBal(st) : (typeof st.wallet === 'object' && st.wallet ? Number(st.wallet.balance) || 0 : Number(st.wallet) || 0);
+      const savPct = Math.min(100, Math.round((walletNum / Math.max(1, lt.savingsGoal.target)) * 100));
       const reg = api.REGULARS[(new Date().getDate()) % api.REGULARS.length];
       body = `
         <div class="grid grid-cols-2 gap-1.5 text-[11px] mb-2">
@@ -71,7 +72,7 @@
           <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800"><div class="text-slate-400">Kelowna Town Era</div><div class="font-bold text-slate-100">🏛️ Era ${lt.townEra} (Year ${year})</div></div>
         </div>
         <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] mb-2">
-          <div class="flex justify-between font-semibold text-slate-200 mb-1"><span>🎯 Kelo’s Goal: ${esc(lt.savingsGoal.title)}</span><span>$${Math.round(Number(st.wallet) || 0)} / $${lt.savingsGoal.target}</span></div>
+          <div class="flex justify-between font-semibold text-slate-200 mb-1"><span>🎯 Kelo’s Goal: ${esc(lt.savingsGoal.title)}</span><span>$${Math.round(walletNum)} / $${lt.savingsGoal.target}</span></div>
           <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-400" style="width:${savPct}%"></div></div>
         </div>
         <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] space-y-0.5 mb-2">

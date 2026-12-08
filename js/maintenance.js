@@ -584,9 +584,9 @@ async function maintTowIn(v) {
         maintNote('tow-none', { id: v.id });
         return 'no-tow';
       }
-      const vm = vehicleMeshes[v.id], vb = parkBody(v, vm), a = v.rotY || 0, fx = Math.cos(a), fz = -Math.sin(a);
+      const vm = vehicleMeshes[v.id], vb = vm ? parkBody(v, vm) : { cx: 0, len: 5, half: 1.5 }, a = v.rotY || 0, fx = Math.cos(a), fz = -Math.sin(a);
       // 1. the tow machine in front of it, facing away (so the chain runs straight from its hitch)
-      const tb = parkBody(tow, vehicleMeshes[tow.id]);
+      const tm = vehicleMeshes[tow.id], tb = tm ? parkBody(tow, tm) : { cx: 0, len: 6, half: 1.8 };
       const ahead = vb.cx + vb.len / 2 + MAINT_CHAIN + tb.len / 2 - tb.cx;
       const spot = { x: v.x + fx * ahead, z: v.z + fz * ahead };
       maintNote('tow-start', { id: v.id, tow: tow.id, spot: [+spot.x.toFixed(1), +spot.z.toFixed(1)] });

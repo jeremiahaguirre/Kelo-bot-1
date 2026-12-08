@@ -344,17 +344,28 @@ async function laKuberRide(id, W = laWorld, pathPts = null) {
         if (typeof keloGroup !== 'undefined' && keloGroup) keloGroup.scale.setScalar(1);
         indoorTrip.pose = null;
         if (routeLine.parent) routeLine.parent.remove(routeLine);
+        if (routeLine.geometry) routeLine.geometry.dispose();
+        if (routeLine.material) routeLine.material.dispose();
         if (car.parent) car.parent.remove(car);
-        car.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        car.traverse(o => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+        });
       }
     }
 
 async function laCallKuber(destId = null) {
       if (laTrip.phase !== 'la' || !laWorld || !laWorld.places) return false;
+      if (laTrip.kuber || laLifeNow.running) return false;
       const ids = Object.keys(laWorld.places).filter(id => id !== laLifeNow.at);
       if (!ids.length) return false;
       const target = destId && laWorld.places[destId] ? destId : ids[Math.floor(Math.random() * ids.length)];
-      return await laGoTo(target, laWorld, { kuber: true });
+      laLifeNow.running = true;
+      try {
+        return await laGoTo(target, laWorld, { kuber: true });
+      } finally {
+        laLifeNow.running = false;
+      }
     }
 
 // Now and then, with the expansion on, money in the bank and nothing to do, he decides to spend a day in

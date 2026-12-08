@@ -178,29 +178,7 @@
     rainRipple.position.set(0, -0.14, 11);
     scene.add(rainRipple);
 
-    // 10. LA Classic Convertible & Red Carpet (#38, #40)
-    const laOx = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.x : 420;
-    const laOz = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.z : 0;
-    laRedCarpet = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.2, 14).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.85 })
-    );
-    laRedCarpet.position.set(laOx + 16, 0.16, laOz + 14);
-    laRedCarpet.visible = false;
-    scene.add(laRedCarpet);
-
-    laConvertible = new THREE.Group();
-    const convBody = new THREE.Mesh(
-      new THREE.BoxGeometry(3.8, 0.85, 1.8),
-      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.55, roughness: 0.25 })
-    );
-    convBody.position.y = 0.55;
-    laConvertible.add(convBody);
-    laConvertible.position.set(laOx - 12, 0.15, laOz + 16);
-    laConvertible.visible = false;
-    scene.add(laConvertible);
-
-    // 11. 3D Garage Hydraulic Lift (#27) & Walk-In LA Beach Loft Interior (#37)
+    // 11. 3D Garage Hydraulic Lift (#27)
     const garageLift = new THREE.Group();
     const liftMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, metalness: 0.5, roughness: 0.4 });
     [-1.4, 1.4].forEach(lx => {
@@ -214,6 +192,38 @@
     garageLift.position.set(27.5, 0, -4.5);
     scene.add(garageLift);
     scene.userData.keloGarageLift = garageLift;
+  }
+
+  let builtLA = false;
+  function ensureLaBuilt() {
+    if (builtLA || typeof scene === 'undefined' || !scene || typeof LA_ORIGIN === 'undefined') return;
+    builtLA = true;
+    const setLayer = (obj) => {
+      if (typeof LA_LAYER === 'number') obj.traverse(o => { if (o.layers) o.layers.set(LA_LAYER); });
+    };
+    // 10. LA Classic Convertible, Red Carpet & Walk-In LA Beach Loft Interior (#37, #38, #40)
+    const laOx = LA_ORIGIN.x;
+    const laOz = LA_ORIGIN.z;
+    laRedCarpet = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.2, 14).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.85 })
+    );
+    laRedCarpet.position.set(laOx + 16, 0.16, laOz + 14);
+    laRedCarpet.visible = false;
+    setLayer(laRedCarpet);
+    scene.add(laRedCarpet);
+
+    laConvertible = new THREE.Group();
+    const convBody = new THREE.Mesh(
+      new THREE.BoxGeometry(3.8, 0.85, 1.8),
+      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.55, roughness: 0.25 })
+    );
+    convBody.position.y = 0.55;
+    laConvertible.add(convBody);
+    laConvertible.position.set(laOx - 12, 0.15, laOz + 16);
+    laConvertible.visible = false;
+    setLayer(laConvertible);
+    scene.add(laConvertible);
 
     const laLoftRoom = new THREE.Group();
     const loftFloor = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.18, 4.5), new THREE.MeshStandardMaterial({ color: 0xd6b88a, roughness: 0.72 }));
@@ -226,12 +236,15 @@
     laLoftRoom.add(loftFloor, loftWall, loftBed, loftRug);
     laLoftRoom.position.set(laOx - 24, 0.16, laOz - 16);
     laLoftRoom.visible = false;
+    setLayer(laLoftRoom);
     scene.add(laLoftRoom);
     scene.userData.keloLaLoftRoom = laLoftRoom;
   }
 
+  let cachedNg = null, lastNgPoll = -9999;
   keloEveryFrame((now) => {
     ensureBuilt();
+    ensureLaBuilt();
     if (!cloudShadow) return;
 
     const t = now * 0.001;
@@ -241,8 +254,12 @@
     const raining = typeof state !== 'undefined' && state.weather === 'rain';
     const reduced = Boolean(window.keloReducedMotion);
 
-    const api = globalThis.keloNextGenApi;
-    const ng = api ? api.loadNextGen(typeof window !== 'undefined' ? window.localStorage : null) : null;
+    if (!cachedNg || now - lastNgPoll > 1000) {
+      lastNgPoll = now;
+      const api = globalThis.keloNextGenApi;
+      cachedNg = api ? api.loadNextGen(typeof window !== 'undefined' ? window.localStorage : null) : null;
+    }
+    const ng = cachedNg;
 
     if (cloudShadow) {
       cloudShadow.visible = !inLA && !reduced && dark < 0.5;

@@ -146,16 +146,20 @@ const ALLOWED_KEYS = ['gemini', 'anthropic', 'pexels', 'unsplash', 'pixabay', 'f
 // If the system can't encrypt (rare), keys are kept in memory for this session only, never written in plain text
 let sessionOnlyKeys = null;
 
+function emptyKeys() {
+  return Object.fromEntries(ALLOWED_KEYS.map(k => [k, '']));
+}
+
 function readKeys() {
   if (sessionOnlyKeys) return { ...sessionOnlyKeys };
   try {
-    if (!safeStorage.isEncryptionAvailable()) return { gemini: '', anthropic: '' };
+    if (!safeStorage.isEncryptionAvailable()) return emptyKeys();
     const raw = fs.readFileSync(KEYS_FILE());
     const json = safeStorage.decryptString(raw);
     const parsed = JSON.parse(json);
     return Object.fromEntries(ALLOWED_KEYS.map(k => [k, typeof parsed[k] === 'string' ? parsed[k] : '']));
   } catch (e) {
-    return { gemini: '', anthropic: '' };
+    return emptyKeys();
   }
 }
 
@@ -354,6 +358,7 @@ function toggleOrFocusMainWindow() {
 function createTray() {
   try {
     const iconCandidates = [
+      path.join(APP_DIR, 'resources', 'icon-only.png'),
       path.join(APP_DIR, 'build', 'icon.png'),
       path.join(APP_DIR, 'build', 'icon.ico'),
       path.join(APP_DIR, 'icon.ico'),
@@ -369,6 +374,7 @@ function createTray() {
     tray = new Tray(icon);
     tray.setToolTip('Kelo-1 World');
     ipcMain.on('kelo:tray-status', (_e, text) => {
+      if (!fromAppPage(_e)) return;
       if (tray && text) tray.setToolTip(`Kelo-1 World — ${String(text).slice(0, 120)}`);
     });
     const contextMenu = Menu.buildFromTemplate([

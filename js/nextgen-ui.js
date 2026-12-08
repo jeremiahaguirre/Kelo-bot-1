@@ -145,6 +145,7 @@
 
     // --- Input wiring ---
     const onKeyDown = (e) => {
+      if (document.getElementById('sideMenu')?.classList.contains('translate-x-full')) return;
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key) && document.activeElement?.tagName !== 'INPUT') {
         // only prevent scroll if canvas is in view
         if (document.body.contains(canvasEl)) e.preventDefault();
@@ -495,8 +496,15 @@
         const inp = document.getElementById('chatInput');
         if (inp && txt) { inp.value = txt; inp.focus(); }
       };
-      rec.start();
-      if (typeof showToast === 'function') showToast('🎙️ Listening...');
+      rec.onerror = (ev) => {
+        if (typeof showToast === 'function') showToast('🎙️ Mic error: ' + (ev?.error || 'unavailable'));
+      };
+      try {
+        rec.start();
+        if (typeof showToast === 'function') showToast('🎙️ Listening...');
+      } catch (err) {
+        if (typeof showToast === 'function') showToast('🎙️ Could not start microphone.');
+      }
     });
     document.getElementById('btnNgLang')?.addEventListener('click', () => {
       const keys = Object.keys(api.LANG_PACKS);
@@ -529,9 +537,12 @@
   }
 
   function bindUI() {
-    document.getElementById('btnToggleMenu')?.addEventListener('click', renderNextGenPanel);
+    document.getElementById('btnToggleMenu')?.addEventListener('click', () => {
+      const menu = document.getElementById('sideMenu');
+      if (menu && !menu.classList.contains('translate-x-full') && !ngArcadeRaf) renderNextGenPanel();
+    });
     document.addEventListener('kelo-menu-shown', (e) => {
-      if (e.detail && e.detail.tab === 'life') renderNextGenPanel();
+      if (e.detail && e.detail.tab === 'life' && !ngArcadeRaf) renderNextGenPanel();
     });
     renderNextGenPanel();
   }

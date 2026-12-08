@@ -203,16 +203,25 @@
     );
     meteor.visible = false;
     scene.add(meteor);
+  }
 
+  let builtLA = false;
+  function ensureLaBuilt() {
+    if (builtLA || typeof scene === 'undefined' || !scene || typeof LA_ORIGIN === 'undefined') return;
+    builtLA = true;
+    const setLayer = (obj) => {
+      if (typeof LA_LAYER === 'number') obj.traverse(o => { if (o.layers) o.layers.set(LA_LAYER); });
+    };
     // 10. LA Hollywood Walk Star, Film Poster & Beach Loft Sign (#35, #36)
-    const laOx = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.x : 420;
-    const laOz = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN.z : 0;
+    const laOx = LA_ORIGIN.x;
+    const laOz = LA_ORIGIN.z;
     laStar = new THREE.Mesh(
       new THREE.CylinderGeometry(0.85, 0.85, 0.04, 5),
       new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.3 })
     );
     laStar.position.set(laOx + 18, 0.16, laOz + 12);
     laStar.visible = false;
+    setLayer(laStar);
     scene.add(laStar);
 
     laPoster = new THREE.Mesh(
@@ -221,6 +230,7 @@
     );
     laPoster.position.set(laOx + 22, 2.6, laOz + 10);
     laPoster.visible = false;
+    setLayer(laPoster);
     scene.add(laPoster);
 
     laLoftSign = new THREE.Mesh(
@@ -229,15 +239,22 @@
     );
     laLoftSign.position.set(laOx - 24, 3.6, laOz - 16);
     laLoftSign.visible = false;
+    setLayer(laLoftSign);
     scene.add(laLoftSign);
   }
 
+  let cachedLt = null, lastLtPoll = -9999;
   keloEveryFrame((now) => {
     ensureBuilt();
+    ensureLaBuilt();
     if (!lighthouse) return;
     const inLA = typeof laTrip !== 'undefined' && laTrip.inLA;
-    const api = globalThis.keloLongTermApi;
-    const lt = api ? api.loadLongTerm(typeof window !== 'undefined' ? window.localStorage : null) : null;
+    if (!cachedLt || now - lastLtPoll > 1000) {
+      lastLtPoll = now;
+      const api = globalThis.keloLongTermApi;
+      cachedLt = api ? api.loadLongTerm(typeof window !== 'undefined' ? window.localStorage : null) : null;
+    }
+    const lt = cachedLt;
     const completed = lt && Array.isArray(lt.megaCompleted) ? lt.megaCompleted : [];
     const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
     const year = typeof worldNow === 'function' ? (worldNow().year || 1) : 1;

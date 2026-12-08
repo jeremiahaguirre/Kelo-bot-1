@@ -90,7 +90,7 @@ const ensureLaLoaded = (() => {
       if (Array.isArray(state.la.roles) && state.la.roles.length > 0) return true;
       if (Array.isArray(state.la.bag) && state.la.bag.length > 0) return true;
     }
-    if (state.botPos && state.botPos.x > 18000) return true;
+    if (state.botPos && state.botPos.x > 10000) return true;
     return false;
   }
 

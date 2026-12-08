@@ -84,7 +84,7 @@ function laStoreSectionHtml() {
 
 function laPhaseText(phase) {
       return ({ home: 'At home', 'to-station': 'Walking to the station', ticket: 'Buying a ticket', waiting: 'Waiting on the platform', boarding: 'Boarding the train',
-        'riding-out': 'On the train to LA', 'tunnel-out': 'In the tunnel', la: 'In Los Angeles', 'leaving-la': 'Boarding at LA Station', 'riding-back': 'On the train home', 'tunnel-back': 'In the tunnel',
+        'riding-out': 'On the train to LA', 'tunnel-out': 'In the tunnel', 'arriving-la': 'Arriving in LA', la: 'In Los Angeles', 'leaving-la': 'Boarding at LA Station', 'riding-back': 'On the train home', 'tunnel-back': 'In the tunnel',
         arriving: 'Arriving home' })[phase] || phase;
     }
 

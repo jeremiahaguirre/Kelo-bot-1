@@ -167,12 +167,34 @@
     return cur;
   }
 
+  function walletBal(st) {
+    if (!st) return 0;
+    if (typeof st.wallet === 'object' && st.wallet !== null) return Number(st.wallet.balance) || 0;
+    return Number(st.wallet) || 0;
+  }
+
+  function walletAdd(st, delta, note = 'Kelo activity') {
+    if (!st || !Number.isFinite(delta) || delta === 0) return walletBal(st);
+    if (typeof st.wallet === 'object' && st.wallet !== null) {
+      if (delta > 0 && typeof walletEarn === 'function') {
+        walletEarn(delta, 'life', note);
+      } else if (delta < 0 && typeof walletSpend === 'function') {
+        walletSpend(-delta, note, 'life');
+      } else {
+        st.wallet.balance = Math.max(0, Math.round(((Number(st.wallet.balance) || 0) + delta) * 100) / 100);
+      }
+      return Number(st.wallet.balance) || 0;
+    }
+    st.wallet = Math.max(0, Math.round(((Number(st.wallet) || 0) + delta) * 100) / 100);
+    return st.wallet;
+  }
+
   function contributeMegaProject(lt, id, st) {
     const proj = MEGA_PROJECTS.find(p => p.id === id);
     if (!proj || lt.megaCompleted.includes(id)) return { ok: false, reason: 'done' };
     const stepCost = Math.round(proj.cost / proj.steps);
-    if (st && (Number(st.wallet) || 0) < stepCost) return { ok: false, reason: 'funds', need: stepCost };
-    if (st) st.wallet = Math.round((Number(st.wallet) || 0) - stepCost);
+    if (st && walletBal(st) < stepCost) return { ok: false, reason: 'funds', need: stepCost };
+    if (st) walletAdd(st, -stepCost, proj.title);
     const next = (lt.megaProgress[id] || 0) + 1;
     lt.megaProgress[id] = next;
     let completedNow = false;
@@ -227,19 +249,19 @@
     const isMasterwork = rngVal < chance;
     if (isMasterwork) {
       lt.masterworks = (lt.masterworks || 0) + 1;
-      if (st) st.wallet = (Number(st.wallet) || 0) + 45;
+      if (st) walletAdd(st, 45, 'Workshop Masterwork');
     } else if (st) {
-      st.wallet = (Number(st.wallet) || 0) + 20;
+      walletAdd(st, 20, 'Custom workshop piece');
     }
     return { isMasterwork, masterworks: lt.masterworks };
   }
 
   function digDeepVein(lt, st, rngVal = Math.random()) {
-    if (st && (Number(st.wallet) || 0) < 25) return { ok: false, need: 25 };
-    if (st) st.wallet = (Number(st.wallet) || 0) - 25;
+    if (st && walletBal(st) < 25) return { ok: false, need: 25 };
+    if (st) walletAdd(st, -25, 'Quarry deep vein dig');
     const pick = DEEP_VEIN_FINDS[Math.max(0, Math.min(DEEP_VEIN_FINDS.length - 1, Math.floor(rngVal * DEEP_VEIN_FINDS.length)))];
     if (!lt.deepFinds.includes(pick.name)) lt.deepFinds.unshift(pick.name);
-    if (st) st.wallet = (Number(st.wallet) || 0) + pick.value;
+    if (st) walletAdd(st, pick.value, pick.name);
     return { ok: true, find: pick };
   }
 
@@ -252,7 +274,7 @@
     lt.laGigs = (lt.laGigs || 0) + 1;
     const career = laCareerFor(lt.laGigs);
     const pay = 55 + career.payBonus;
-    if (st) st.wallet = (Number(st.wallet) || 0) + pay;
+    if (st) walletAdd(st, pay, `LA Acting Gig (${career.title})`);
     if (lt.laGigs % 2 === 0) {
       const filmTitles = ['Okanagan Sunset', 'Pacific Pier', 'Neon Boulevard', 'Starlight Drive', 'Cedar & Sand'];
       const title = filmTitles[(lt.laFilms.length) % filmTitles.length];
@@ -277,7 +299,7 @@
     const idx = lt.nightMarketTried.length % NIGHT_MARKET_SPECIALS.length;
     const item = NIGHT_MARKET_SPECIALS[idx];
     if (!lt.nightMarketTried.includes(item)) lt.nightMarketTried.push(item);
-    if (st) st.wallet = Math.max(0, (Number(st.wallet) || 0) - 12);
+    if (st) walletAdd(st, -12, `LA Night Market (${item})`);
     return item;
   }
 
@@ -307,7 +329,7 @@
     if (lt.weatherForagedDay === todayStr) return null;
     lt.weatherForagedDay = todayStr;
     const reward = inLA ? { label: 'Storm Driftwood Keepsake', cash: 35 } : { label: 'Spring Wildflower Bouquet', cash: 25 };
-    if (st) st.wallet = (Number(st.wallet) || 0) + reward.cash;
+    if (st) walletAdd(st, reward.cash, reward.label);
     return reward;
   }
 
@@ -385,11 +407,11 @@
 
   function runAutonomousLegacyStep(lt, st, season, inLA, todayStr, rngVal = Math.random()) {
     if (!lt || !st) return null;
-    const wallet = Number(st.wallet) || 0;
+    const wallet = walletBal(st);
 
     // 1. Unlock LA Beach Loft when Kelo has saved comfortably
     if (!lt.laLoftUnlocked && wallet >= 950) {
-      st.wallet = wallet - 800;
+      walletAdd(st, -800, 'LA Beach Loft');
       lt.laLoftUnlocked = true;
       return 'Unlocked my own LA Beach Loft near the coast!';
     }
@@ -411,7 +433,7 @@
     // 3. Upgrade workshop tools & storage when affordable
     const toolCost = 120 * (lt.toolTier || 1);
     if (wallet >= toolCost + 150 && (lt.toolTier || 1) < 6) {
-      st.wallet = wallet - toolCost;
+      walletAdd(st, -toolCost, `Workshop Upgrade Lv.${lt.toolTier + 1}`);
       lt.toolTier += 1;
       lt.storageTier += 1;
       return `Upgraded workshop tools & storage to Lv.${lt.toolTier}!`;
@@ -438,7 +460,7 @@
           () => { const r = rollMasterwork(lt, st, rngVal); return r.isMasterwork ? 'Crafted a Masterwork in the workshop (+$45)!' : 'Finished a custom workshop piece (+$20)!'; },
           () => { const v = digDeepVein(lt, st, rngVal); return v.ok ? `Prospected a deep quarry vein and found ${v.find.name}!` : 'Checked the quarry rock strata.'; },
           () => `Rotated farm beds—soil richness is now Lv.${rotateCrops(lt)}!`,
-          () => { st.wallet = wallet + 65; lt.laExports += 1; return 'Shipped Kelowna crafts to LA boutiques (+$65)!'; },
+          () => { walletAdd(st, 65, 'LA Boutique Craft Export'); lt.laExports += 1; return 'Shipped Kelowna crafts to LA boutiques (+$65)!'; },
           () => {
             const topics = ['Solar Windmill', 'Kinetic Sculpture', 'Cedar Kayak', 'Hydroponic Tower', 'Brass Astrolabe', 'Acoustic Guitar'];
             const topic = topics[lt.researchUnlocked.length % topics.length] + (lt.researchUnlocked.length >= topics.length ? ` v${Math.floor(lt.researchUnlocked.length / topics.length) + 1}` : '');
@@ -463,7 +485,7 @@
       practiceSurfTrick, playArcadeRun, tryNightMarket, teachCompanionTrick,
       addNickname, advanceDreamArc, forageWeatherEvent, comfortRitualFor, buildJournalChapters,
       recordFieldSighting, exportAllSaveData, importAllSaveData,
-      exportIslandSnapshot, summarizeIslandSnapshot, runAutonomousLegacyStep
+      exportIslandSnapshot, summarizeIslandSnapshot, runAutonomousLegacyStep, walletBal, walletAdd
     };
   }
 })();

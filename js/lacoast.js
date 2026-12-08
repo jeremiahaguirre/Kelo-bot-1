@@ -7,6 +7,7 @@
 // Skate Rental. Made-up names only.
 
 const LA_PIER_Y = 1.0;               // the pier's deck height
+const LA_BEACH_EDGE = typeof LA_PLAN !== 'undefined' && typeof laSheet === 'function' ? laSheet(LA_PLAN.shore, 0).x : -320;
 
 // --- The beach -----------------------------------------------------------------------------------------
 function laBuildBeach(W) {
@@ -388,38 +389,45 @@ function laWheelBottom(wh) {
 async function laRideWheel(W) {
       const wh = W.wheel, Y = LA_PIER_Y;
       const P = (x, z, y = Y) => ({ x, z, y });
+      if (typeof walletCanAfford === 'function' && !walletCanAfford(5)) return;
       await laGoTo('wheel', W);
       await laWalkLocal([P(wh.c.x + 4.0, wh.c.z + 2.8), P(wh.c.x + 2.2, wh.c.z + 2.4)]);
       state.speechBubble = 'One ticket for the wheel, please!';
-      walletSpend(5, 'Ride on the wheel (pier)', 'la-fun');
-      // wait for the wheel to stop with a gondola at the bottom
-      for (let i = 0; i < 80 && wh.phase !== 'pause'; i++) await laWait(100);
-      wh.hold = true;
-      const gi = laWheelBottom(wh), gd = wh.gondolas[gi];
-      await laWalkLocal([P(gd.position.x, gd.position.z + 2.2), P(gd.position.x, gd.position.z - 0.3, Y + 0.12)], 1.2);
-      laFace(0);
-      await laWait(300);
-      indoorTrip.pose = () => keloAction('sit');
-      wh.rider = { i: gi };
-      wh.hold = false;
-      state.moodTitle = 'On the Ferris wheel';
-      state.speechBubble = 'Whoa, I can see the whole city from up here!';
-      const stops0 = wh.stops || 0;
-      // once round: sixteen steps
-      for (let i = 0; i < 600 && (wh.stops || 0) - stops0 < 16; i++) await laWait(100 / LA_TIME_SCALE * LA_TIME_SCALE);
-      for (let i = 0; i < 40 && wh.phase !== 'pause'; i++) await laWait(100);
-      wh.hold = true;
-      wh.rider = null;
-      indoorTrip.pose = null;
-      const out = { x: gd.position.x + LA_ORIGIN.x, z: gd.position.z + LA_ORIGIN.z - 0.3, y: Y + 0.12 };
-      indoorTrip.pos.x = out.x; indoorTrip.pos.z = out.z; indoorTrip.pos.y = out.y;
-      await laWait(1200);
-      await laWalkLocal([P(gd.position.x, gd.position.z + 2.4)], 1.2);
-      wh.hold = false;
-      state.speechBubble = 'That was amazing.';
-      if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'In LA', location: 'the pier, Los Angeles', mood: '🎡 On the wheel', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-        text: 'Dear Diary, I rode the big wheel on the pier. From the top I could see the ocean on one side and the whole city on the other, all the way up to the sign on the hills.' });
-      await laWalkLocal([P(wh.c.x + 4.0, wh.c.z + 2.8)]);
+      if (!walletSpend(5, 'Ride on the wheel (pier)', 'la-fun')) return;
+      try {
+        // wait for the wheel to stop with a gondola at the bottom
+        for (let i = 0; i < 80 && wh.phase !== 'pause'; i++) await laWait(100);
+        wh.hold = true;
+        const gi = laWheelBottom(wh), gd = wh.gondolas[gi];
+        await laWalkLocal([P(gd.position.x, gd.position.z + 2.2), P(gd.position.x, gd.position.z - 0.3, Y + 0.12)], 1.2);
+        laFace(0);
+        await laWait(300);
+        indoorTrip.pose = () => keloAction('sit');
+        wh.rider = { i: gi };
+        wh.hold = false;
+        state.moodTitle = 'On the Ferris wheel';
+        state.speechBubble = 'Whoa, I can see the whole city from up here!';
+        const stops0 = wh.stops || 0;
+        // once round: sixteen steps
+        for (let i = 0; i < 600 && (wh.stops || 0) - stops0 < 16; i++) await laWait(100);
+        for (let i = 0; i < 40 && wh.phase !== 'pause'; i++) await laWait(100);
+        wh.hold = true;
+        wh.rider = null;
+        indoorTrip.pose = null;
+        const out = { x: gd.position.x + LA_ORIGIN.x, z: gd.position.z + LA_ORIGIN.z - 0.3, y: Y + 0.12 };
+        indoorTrip.pos.x = out.x; indoorTrip.pos.z = out.z; indoorTrip.pos.y = out.y;
+        await laWait(1200);
+        await laWalkLocal([P(gd.position.x, gd.position.z + 2.4)], 1.2);
+        wh.hold = false;
+        state.speechBubble = 'That was amazing.';
+        if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'In LA', location: 'the pier, Los Angeles', mood: '🎡 On the wheel', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+          text: 'Dear Diary, I rode the big wheel on the pier. From the top I could see the ocean on one side and the whole city on the other, all the way up to the sign on the hills.' });
+        await laWalkLocal([P(wh.c.x + 4.0, wh.c.z + 2.8)]);
+      } finally {
+        wh.rider = null;
+        wh.hold = false;
+        indoorTrip.pose = null;
+      }
     }
 
 // Ride the pier roller coaster: walk up to the boarding station, wait for the train, ride one full lap
@@ -598,29 +606,34 @@ function laBuildAmusements(W) {
 // Play a game in the arcade: in, to a free machine, coin in, both hands on the controls, a few rounds
 async function laPlayArcade(W) {
       const a = W.arcade;
+      if (typeof walletCanAfford === 'function' && !walletCanAfford(2)) return;
       await laGoTo('arcade', W);
       const S = (x, z, y) => { const p = laShopToLocal(a, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
-      laShowRoomOf(a, true);
-      const m = a.machines[Math.floor(Math.random() * a.machines.length)];
-      await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.5), S(0, m.z + 2.0), S(m.x, m.z + 2.0)]);
-      laFace(laShopYaw(a, Math.PI));
-      walletSpend(2, 'Arcade game tokens', 'la-fun');
-      const pl = laShopToLocal(a, m.x - 0.28, m.z + 0.8), pr = laShopToLocal(a, m.x + 0.28, m.z + 0.8);
-      const y = LA_CURB + 0.05 + 1.45;
-      const L = new THREE.Vector3(pl.x + LA_ORIGIN.x, y, pl.z + LA_ORIGIN.z), R = new THREE.Vector3(pr.x + LA_ORIGIN.x, y, pr.z + LA_ORIGIN.z);
-      const reach = () => { const t = performance.now() / 1000; return { l: L.clone().add(new THREE.Vector3(Math.sin(t * 9) * 0.05, 0, Math.cos(t * 7) * 0.04)), r: R.clone().add(new THREE.Vector3(0, Math.max(0, Math.sin(t * 13)) * 0.04, 0)) }; };
-      const scrP = laShopToLocal(a, m.x, m.z + 0.55), scr = new THREE.Vector3(scrP.x + LA_ORIGIN.x, LA_CURB + 2.1, scrP.z + LA_ORIGIN.z);
-      if (typeof setKeloFocus === 'function') setKeloFocus(() => scr);
-      if (typeof setKeloReach === 'function') setKeloReach(reach);
-      state.moodTitle = 'Playing an arcade game';
-      state.speechBubble = 'Come on, come on… yes!';
-      await laWait(9000);
-      if (typeof clearKeloReach === 'function') clearKeloReach(reach);
-      if (typeof clearKeloFocus === 'function') clearKeloFocus();
-      state.happiness = Math.min(100, (state.happiness || 0) + 6);
-      state.speechBubble = ['High score!', 'So close. One more time next visit.', 'I beat level three!'][Math.floor(Math.random() * 3)];
-      await laWalkLocal([S(0, m.z + 2.0), S(0, -2.5), S(0, 1.8, LA_CURB)]);
-      laShowRoomOf(a, false);
+      let reach = null;
+      try {
+        laShowRoomOf(a, true);
+        const m = a.machines[Math.floor(Math.random() * a.machines.length)];
+        await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.5), S(0, m.z + 2.0), S(m.x, m.z + 2.0)]);
+        laFace(laShopYaw(a, Math.PI));
+        if (!walletSpend(2, 'Arcade game tokens', 'la-fun')) return;
+        const pl = laShopToLocal(a, m.x - 0.28, m.z + 0.8), pr = laShopToLocal(a, m.x + 0.28, m.z + 0.8);
+        const y = LA_CURB + 0.05 + 1.45;
+        const L = new THREE.Vector3(pl.x + LA_ORIGIN.x, y, pl.z + LA_ORIGIN.z), R = new THREE.Vector3(pr.x + LA_ORIGIN.x, y, pr.z + LA_ORIGIN.z);
+        reach = () => { const t = performance.now() / 1000; return { l: L.clone().add(new THREE.Vector3(Math.sin(t * 9) * 0.05, 0, Math.cos(t * 7) * 0.04)), r: R.clone().add(new THREE.Vector3(0, Math.max(0, Math.sin(t * 13)) * 0.04, 0)) }; };
+        const scrP = laShopToLocal(a, m.x, m.z + 0.55), scr = new THREE.Vector3(scrP.x + LA_ORIGIN.x, LA_CURB + 2.1, scrP.z + LA_ORIGIN.z);
+        if (typeof setKeloFocus === 'function') setKeloFocus(() => scr);
+        if (typeof setKeloReach === 'function') setKeloReach(reach);
+        state.moodTitle = 'Playing an arcade game';
+        state.speechBubble = 'Come on, come on… yes!';
+        await laWait(9000);
+        state.happiness = Math.min(100, (state.happiness || 0) + 6);
+        state.speechBubble = ['High score!', 'So close. One more time next visit.', 'I beat level three!'][Math.floor(Math.random() * 3)];
+        await laWalkLocal([S(0, m.z + 2.0), S(0, -2.5), S(0, 1.8, LA_CURB)]);
+      } finally {
+        if (reach && typeof clearKeloReach === 'function') clearKeloReach(reach);
+        if (typeof clearKeloFocus === 'function') clearKeloFocus();
+        laShowRoomOf(a, false);
+      }
     }
 
 // A snack from a food stall, eaten sitting at one of the tables

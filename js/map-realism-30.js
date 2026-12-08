@@ -40,18 +40,27 @@
     espressoSteam.position.set(hx + 2.4, 1.5, hz - 1.2);
     scene.add(espressoSteam);
 
+    const wsX = typeof WORKSHOP_SITE !== 'undefined' && WORKSHOP_SITE ? WORKSHOP_SITE.x : 53.5;
+    const wsZ = typeof WORKSHOP_SITE !== 'undefined' && WORKSHOP_SITE ? WORKSHOP_SITE.z : -7.1;
+    const hgX = typeof WORKSHOP_HANGAR !== 'undefined' && WORKSHOP_HANGAR ? WORKSHOP_HANGAR.x : 34.6;
+    const hgZ = typeof WORKSHOP_HANGAR !== 'undefined' && WORKSHOP_HANGAR ? WORKSHOP_HANGAR.z : -15.0;
+    const cafePos = typeof TOWN_BUILDINGS !== 'undefined' && TOWN_BUILDINGS.cafe ? TOWN_BUILDINGS.cafe : { x: -19.0, z: 0.5 };
+    const postPos = typeof TOWN_BUILDINGS !== 'undefined' && TOWN_BUILDINGS.post_office ? TOWN_BUILDINGS.post_office : { x: 11.1, z: 1.2 };
+    const crossPos = typeof SITE !== 'undefined' && SITE.railCorridor && SITE.railCorridor.crossing ? SITE.railCorridor.crossing : { x: 116, z: -12 };
+    const firePos = typeof SITE !== 'undefined' && SITE.layout && SITE.layout.campfire ? SITE.layout.campfire : { x: -33, z: -12.5 };
+
     // 3. Workshop main bay weld arc flash & 4. Skylight dust motes
     weldFlash = new THREE.Mesh(
       new THREE.SphereGeometry(0.45, 8, 6),
       new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })
     );
-    weldFlash.position.set(16.5, 1.4, -14.0);
+    weldFlash.position.set(wsX - 2.8, 1.4, wsZ - 17.6);
     scene.add(weldFlash);
 
     const dmCount = 18;
     const dmPos = new Float32Array(dmCount * 3);
     for (let i = 0; i < dmCount; i++) {
-      const dx = 14 + (i % 6) * 1.4, dz = -17 + Math.floor(i / 6) * 2.2;
+      const dx = (wsX - 3.5) + (i % 6) * 1.4, dz = (wsZ - 4.0) + Math.floor(i / 6) * 2.2;
       moteData.push({ bx: dx, bz: dz, phase: i * 0.7 });
       dmPos[i * 3] = dx; dmPos[i * 3 + 1] = 2.5; dmPos[i * 3 + 2] = dz;
     }
@@ -65,7 +74,7 @@
       new THREE.SphereGeometry(0.22, 8, 6),
       new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0 })
     );
-    hangarStrobe.position.set(22.5, 5.2, -12.0);
+    hangarStrobe.position.set(hgX, 8.6, hgZ + 7.2);
     scene.add(hangarStrobe);
 
     roofTurbine = new THREE.Group();
@@ -77,7 +86,7 @@
       roofTurbine.add(bl);
     }
     roofTurbine.add(hub);
-    roofTurbine.position.set(18.5, 7.6, -15.5);
+    roofTurbine.position.set(wsX, 20.6, wsZ);
     scene.add(roofTurbine);
 
     // 7. Bean & Byte Cafe umbrella sway & 8. Post Office flag flutter
@@ -85,22 +94,22 @@
       new THREE.ConeGeometry(1.15, 0.45, 8),
       new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.75 })
     );
-    cafeUmbrella.position.set(4.5, 2.25, -14.5);
+    cafeUmbrella.position.set(cafePos.x + 2.8, 2.25, cafePos.z + 3.2);
     scene.add(cafeUmbrella);
 
     postFlag = new THREE.Mesh(
       new THREE.PlaneGeometry(0.85, 0.48, 4, 2),
       new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.8, side: THREE.DoubleSide })
     );
-    postFlag.position.set(-2.5, 4.4, -15.5);
+    postFlag.position.set(postPos.x, 4.6, postPos.z + 2.2);
     scene.add(postFlag);
 
     // 10. Valley Station alternating red crossing lights
     const clGeo = new THREE.SphereGeometry(0.16, 8, 6);
     crossLightA = new THREE.Mesh(clGeo, new THREE.MeshBasicMaterial({ color: 0xef4444 }));
     crossLightB = new THREE.Mesh(clGeo, new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-    crossLightA.position.set(-14.2, 2.6, -21.5);
-    crossLightB.position.set(-13.4, 2.6, -21.5);
+    crossLightA.position.set(crossPos.x - 0.4, 2.6, crossPos.z);
+    crossLightB.position.set(crossPos.x + 0.4, 2.6, crossPos.z);
     scene.add(crossLightA, crossLightB);
 
     // 11. Okanagan Boat Dock swaying lanterns
@@ -119,8 +128,8 @@
     const emCount = 14;
     const emPos = new Float32Array(emCount * 3);
     for (let i = 0; i < emCount; i++) {
-      emberData.push({ phase: i / emCount, ang: i * 2.1 });
-      emPos[i * 3] = -4.5; emPos[i * 3 + 1] = 0.4; emPos[i * 3 + 2] = 6.2;
+      emberData.push({ phase: i / emCount, ang: i * 2.1, bx: firePos.x, bz: firePos.z });
+      emPos[i * 3] = firePos.x; emPos[i * 3 + 1] = 0.4; emPos[i * 3 + 2] = firePos.z;
     }
     const emGeo = new THREE.BufferGeometry();
     emGeo.setAttribute('position', new THREE.BufferAttribute(emPos, 3));
@@ -131,7 +140,7 @@
     propAO = new THREE.Group();
     const aoGeo = new THREE.CircleGeometry(1.1, 12).rotateX(-Math.PI / 2);
     const aoMat = new THREE.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.24, depthWrite: false });
-    [[-18, -1.5], [-22, -7.5], [-15.5, -2.5], [4.5, -14.5], [-4.5, 6.2]].forEach(([ax, az]) => {
+    [[cafePos.x + 2.8, cafePos.z + 3.2], [firePos.x, firePos.z], [hx, hz + 3.8]].forEach(([ax, az]) => {
       const d = new THREE.Mesh(aoGeo, aoMat);
       d.position.set(ax, 0.04, az);
       propAO.add(d);
@@ -144,10 +153,16 @@
     if (builtLA || typeof scene === 'undefined' || !scene || typeof LA_ORIGIN === 'undefined') return;
     if (typeof graphicsLevel === 'string' && graphicsLevel === 'fast') { builtLA = true; return; }
     builtLA = true;
+    const setLayer = (obj) => {
+      if (typeof LA_LAYER === 'number') obj.traverse(o => { if (o.layers) o.layers.set(LA_LAYER); });
+    };
 
     // 16-30. LA Expansion building- & landmark-specific realism
     const laOx = LA_ORIGIN.x;
     const laOz = LA_ORIGIN.z;
+    const S = typeof laSheet === 'function' ? laSheet : (px, py) => ({ x: (px - 1000) * 0.4, z: (py - 746) * 0.4 });
+    const ferrisP = S(118, 742);
+    const pierP = S(180, 742);
 
     // 16. Sunset Studio Stage 1 blinking ON AIR sign & sweeping backlot spot
     laStageOnAir = new THREE.Mesh(
@@ -155,14 +170,14 @@
       new THREE.MeshBasicMaterial({ color: 0xef4444 })
     );
     laStageOnAir.position.set(laOx - 12, 6.4, laOz - 26);
-    scene.add(laStageOnAir);
+    setLayer(laStageOnAir); scene.add(laStageOnAir);
 
     laSpotBeam = new THREE.Mesh(
       new THREE.ConeGeometry(2.8, 18, 12, 1, true),
       new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
     );
     laSpotBeam.position.set(laOx - 16, 9, laOz - 22);
-    scene.add(laSpotBeam);
+    setLayer(laSpotBeam); scene.add(laSpotBeam);
 
     // 18-20. Hollywood Blvd neon flicker accent
     laNeonSign = new THREE.Mesh(
@@ -170,23 +185,23 @@
       new THREE.MeshBasicMaterial({ color: 0xf472b6 })
     );
     laNeonSign.position.set(laOx + 16, 4.6, laOz + 8);
-    scene.add(laNeonSign);
+    setLayer(laNeonSign); scene.add(laNeonSign);
 
     // 21-25. Pacific Pier Ferris wheel rim halo & string lights sway
     laFerrisHalo = new THREE.Mesh(
-      new THREE.TorusGeometry(9.5, 0.22, 8, 24),
+      new THREE.TorusGeometry(18.0, 0.28, 8, 28),
       new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    laFerrisHalo.position.set(laOx - 72, 13.5, laOz + 22);
+    laFerrisHalo.position.set(laOx + ferrisP.x, 22.85, laOz + ferrisP.z);
     laFerrisHalo.rotation.y = Math.PI / 2;
-    scene.add(laFerrisHalo);
+    setLayer(laFerrisHalo); scene.add(laFerrisHalo);
 
     laPierLights = new THREE.Mesh(
-      new THREE.BoxGeometry(0.15, 0.15, 18),
+      new THREE.BoxGeometry(18, 0.15, 0.15),
       new THREE.MeshBasicMaterial({ color: 0xfef08a })
     );
-    laPierLights.position.set(laOx - 56, 4.2, laOz + 16);
-    scene.add(laPierLights);
+    laPierLights.position.set(laOx + pierP.x, 4.2, laOz + pierP.z);
+    setLayer(laPierLights); scene.add(laPierLights);
 
     // 26. Downtown Plaza fountain mist halo
     laFountainMist = new THREE.Mesh(
@@ -194,7 +209,7 @@
       new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.18, depthWrite: false })
     );
     laFountainMist.position.set(laOx + 28, 1.8, laOz - 8);
-    scene.add(laFountainMist);
+    setLayer(laFountainMist); scene.add(laFountainMist);
 
     // 27. Park Food Trucks warm amber serving window glow & 29. Beach Loft evening lamp
     laTruckGlow = new THREE.Mesh(
@@ -202,14 +217,14 @@
       new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.4, side: THREE.DoubleSide })
     );
     laTruckGlow.position.set(laOx + 34, 1.8, laOz - 12);
-    scene.add(laTruckGlow);
+    setLayer(laTruckGlow); scene.add(laTruckGlow);
 
     laLoftLamp = new THREE.Mesh(
       new THREE.SphereGeometry(0.32, 8, 6),
       new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.55 })
     );
     laLoftLamp.position.set(laOx - 24, 2.2, laOz - 16);
-    scene.add(laLoftLamp);
+    setLayer(laLoftLamp); scene.add(laLoftLamp);
   }
 
   keloEveryFrame((now) => {
@@ -284,7 +299,7 @@
         for (let i = 0; i < emberData.length; i++) {
           const d = emberData[i];
           const u = (t * 0.55 + d.phase) % 1;
-          pos.setXYZ(i, -4.5 + Math.cos(d.ang + u * 4) * (0.18 + u * 0.3), 0.35 + u * 2.2, 6.2 + Math.sin(d.ang + u * 4) * (0.18 + u * 0.3));
+          pos.setXYZ(i, d.bx + Math.cos(d.ang + u * 4) * (0.18 + u * 0.3), 0.35 + u * 2.2, d.bz + Math.sin(d.ang + u * 4) * (0.18 + u * 0.3));
         }
         pos.needsUpdate = true;
       }

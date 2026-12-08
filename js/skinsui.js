@@ -18,7 +18,7 @@ function buildKeloFigure(skinId) {
       let fig;
       try {
         buildKelo1Character3D({ skin: skinId, detached: true });
-        fig = { group: keloGroup, M: keloSkinBuilt.M, update: keloSkinBuilt.update, lArm: keloLeftArm, rArm: keloRightArm, lElbow: keloLeftElbow, rElbow: keloRightElbow, head: keloHead };
+        fig = { group: keloGroup, M: keloSkinBuilt.M, rig: keloSkinRig, update: keloSkinBuilt.update, lArm: keloLeftArm, rArm: keloRightArm, lElbow: keloLeftElbow, rElbow: keloRightElbow, head: keloHead };
       } finally {
         ({ keloGroup, keloBody, keloHead, keloLeftArm, keloRightArm, keloLeftElbow, keloRightElbow, keloLeftHand, keloRightHand,
           keloLeftLeg, keloRightLeg, keloLeftKnee, keloRightKnee, keloLeftFoot, keloRightFoot, keloLeftEye, keloRightEye,
@@ -33,7 +33,12 @@ function disposeKeloFigure(fig) {
       if (!fig) return;
       const keepGeo = new Set(typeof _keloHandParts !== 'undefined' && _keloHandParts ? Object.values(_keloHandParts) : []);
       const mats = keloDisposeTree(fig.group, keepGeo);
-      mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+      mats.forEach(m => {
+        ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'alphaMap'].forEach(k => {
+          if (m[k] && typeof m[k].dispose === 'function') m[k].dispose();
+        });
+        m.dispose();
+      });
       if (fig.group.parent) fig.group.parent.remove(fig.group);
     }
 
@@ -140,9 +145,9 @@ const skinFilter = { cat: 'all', q: '' };
 
 function skinCatOf(s) {
       if (s.category) return s.category;
-      if (s.id === 'clockwork' || s.id === 'retro') return 'tech';
+      if (s.id === 'clockwork' || s.id === 'retro' || s.id === 'kitbot' || s.id === 'spark' || s.id === 'aegis') return 'tech';
       if (s.id === 'forest') return 'nature';
-      if (s.id === 'astro') return 'cosmic';
+      if (s.id === 'astro' || s.id === 'nebula' || s.id === 'explorer' || s.id === 'twirl' || s.id === 'marshmallow' || s.id === 'ember') return 'cosmic';
       return 'classic';
     }
 
@@ -237,6 +242,7 @@ function openSkinPreview(id) {
         if (!P.drag) P.yaw += P.spin * dt;
         // he turns his head a little and bobs his antenna while you look
         P.fig.head.rotation.y = Math.sin(now / 1400) * 0.18;
+        if (typeof P.fig.update === 'function' && P.fig.rig) P.fig.update(P.fig.rig);
         try { drawKeloFigure(P.fig, P.yaw, canvas, 1.25); } catch (e) {}
         P.raf = requestAnimationFrame(tick);
       };

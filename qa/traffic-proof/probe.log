@@ -1,0 +1,18 @@
+sim s 9.2 samples 2565
+sim s 24.2 samples 7911
+sim s 39.3 samples 13446
+sim s 54.3 samples 18936
+sim s 69.3 samples 24813
+sim s 84.3 samples 30186
+sim s 99.3 samples 35820
+sim s 113.2 samples 41472
+sim s 128.3 samples 47664
+sim s 143.3 samples 54036
+sim s 158.3 samples 60453
+sim s 173.3 samples 66528
+sim s 188.3 samples 72414
+sim s 203.4 samples 78678
+sim s 218.4 samples 84321
+sim s 233.4 samples 89604
+sim s 248.4 samples 94923
+pageerrors: 0 []

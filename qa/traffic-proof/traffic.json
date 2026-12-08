@@ -1,0 +1,434 @@
+{
+ "simT": 248.4420666666652,
+ "maxV": 13.322822831675651,
+ "maxA": 2.5000000000000613,
+ "maxB": 6.36411385745965,
+ "hardWhy": {
+  "crossing": 249,
+  "car ahead": 184,
+  "red light": 2
+ },
+ "laneMed": 1.75,
+ "laneP5": 1.75,
+ "laneP95": 1.75,
+ "laneN": 4000,
+ "stops": [
+  {
+   "line": 0.005,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.006,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.02,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.078,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "green",
+   "why": "crossing"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0.001,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  },
+  {
+   "line": 0,
+   "st": "red",
+   "why": "red light"
+  }
+ ],
+ "minGap": 3.5000001446146953,
+ "minGapSameWay_centres_m": 6.421174049999934,
+ "stuck": 0,
+ "redRun": 0,
+ "sig": {
+  "left": 16488,
+  "right": 27233
+ },
+ "carSpecs": [
+  {
+   "len_m": 4.8,
+   "vMax": 11.5
+  },
+  {
+   "len_m": 4.8,
+   "vMax": 12.12
+  },
+  {
+   "len_m": 4.8,
+   "vMax": 12.75
+  },
+  {
+   "len_m": 4.8,
+   "vMax": 13.37
+  },
+  {
+   "len_m": 4.8,
+   "vMax": 11.5
+  },
+  {
+   "len_m": 4.8,
+   "vMax": 12.75
+  },
+  {
+   "len_m": 4.8,
+   "vMax": 13.37
+  },
+  {
+   "len_m": 4.8,
+   "vMax": 11.5
+  },
+  {
+   "len_m": 4.8,
+   "vMax": 12.12
+  }
+ ],
+ "bbox_m": {
+  "len": 9.54,
+  "h": 1.57,
+  "w": 2.5,
+  "bottom": -0.049
+ }
+}

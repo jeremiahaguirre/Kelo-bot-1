@@ -1,0 +1,11 @@
+0 ["Walking to the bank",0] 0 fps 0.0
+27 ["Waiting for the walk signal",0] 0 fps 0.0
+28 ["Walking to the bank",0] 0 fps 0.0
+112 ["Calling a Kuber to Star Lane Souvenirs",1] 0 fps 0.0
+163 ["In a Kuber to Star Lane Souvenirs ()",1] 153 fps 0.7
+227 ["Getting out of the Kuber at Star Lane Souvenirs",1] 345 fps 1.1
+240 ["Walking to Star Lane Souvenirs",1] 374 fps 1.2
+358 ["Walking to Star Lane Souvenirs",2] 737 fps 1.6
+clip {"inMaxTop":1.333,"outMaxTop":1.369,"inSamples":12,"outSamples":6}
+events [["atStart",259995.09999999963],["done",565926.8999999994,true]] samples 737 shots 1-arriving,2-door-open,2-getting-in,3-seated-side-roof-on,4-driving-in-lane,5-getting-out,6-driving-away
+pageerrors: 0 []

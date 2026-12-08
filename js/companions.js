@@ -50,7 +50,8 @@ const BOT_SPEC = { roam: 1.0 * COMPANION_U, walk: 1.4 * COMPANION_U, run: 2.4 * 
 const COMPANION_BALL_R = 0.0335 * COMPANION_U;  // a tennis ball: 6.7 cm across
 const COMPANION_G = 9.81 * COMPANION_U;         // gravity in units/s²
 const COMPANION_TREAT_EAT_SECS = 2.5;
-const COMPANION_TREAT_WAIT = { ms: 20000 };   // how long he waits for the pet to come for a treat
+const COMPANION_TREAT_WAIT = { ms: 20000 };
+const COMPANION_TREAT_REACH = 1.2;   // how far his hand reaches crouching (0.75 m)   // how long he waits for the pet to come for a treat
 
 // Spots round the house. companionHomeSpot fills one shared object per spot (used every frame);
 // COMPANION_HOME's getters hand out a fresh copy for callers that keep it.
@@ -2007,10 +2008,20 @@ async function dropPetTreat() {
           if (companionTreat === T) companionTreat = null;
           companionReleaseWait(p, 0);
           if (p.mode === 'eat') { p.mode = 'roam'; companionPickRoamTarget(p); }
-          state.speechBubble = `${n} didn't come for it. I'll put it back in the bag.`;
+          state.speechBubble = `${n} didn't come for it. I'll pick it up.`;
           renderAllUI();
           const back = companionSafeSpot(T.x - Math.sin(ry) * 0.6, T.z - Math.cos(ry) * 0.6, T);
           if (Math.hypot(back.x - state.botPos.x, back.z - state.botPos.z) > 0.4) { state.targetPos = { x: back.x, z: back.z }; await waitForArrival(30000); }
+          // Only if he really got to it (crouching, his hand reaches about 1.2 units); otherwise it stays
+          // where it lies, and it's out of the bag now, so the bag counts one less
+          if (Math.hypot(T.x - state.botPos.x, T.z - state.botPos.z) > COMPANION_TREAT_REACH) {
+            T.lost = true;
+            if (typeof useUpItem === 'function') useUpItem(bag, 1, { quiet: true, why: `a treat ${n} left lying` });
+            state.speechBubble = `I couldn't get back to the treat. It's still lying there.`;
+            renderAllUI();
+            return false;
+          }
+          state.speechBubble = 'Back in the bag it goes.';
           if (typeof keloDoing === 'function') keloDoing('inspect');
           await companionSleep(900);
           if (T.mesh) T.mesh.visible = false;

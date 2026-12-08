@@ -152,7 +152,7 @@ describe('js/companions.js: treats come from his supplies', () => {
     assert.equal(r.treat, null);
     assert.equal(r.meshVisible, false, 'picked up, not left lying');
     assert.notEqual(r.petMode, 'wait', 'the pet is free again');
-    assert.match(r.speech, /back in the bag/);
+    assert.match(r.speech, /back in the bag/i);
   });
 
   it('with a bag he puts one treat down, the pet eats it, and the bag has one less', async () => {
@@ -392,5 +392,35 @@ describe('js/companions.js: one haul is one crate', () => {
     assert.equal(r.one, 1, 'one haul, one crate');
     assert.equal(r.flips, 0, 'the crate stayed out the whole haul');
     assert.equal(r.two, 2, 'the next thing he hauls counts again');
+  });
+});
+
+describe('js/companions.js: a treat he cannot get back to', () => {
+  it('stays lying where it is (and is out of the bag) when his walk to it fails', async () => {
+    const ctx = companionsCtx();
+    runInCtx(ctx, `
+      var used = [];
+      var ownedItemFor = (purpose) => purpose === 'feed pet' ? 'A bag of dog treats' : null;
+      var useUpItem = (name, n) => { used.push([name, n]); return { used: n, left: 9, ranOut: false }; };
+      var crouches = 0;
+      keloDoing = (a) => { if (a === 'inspect') crouches++; };
+      var scene = new THREE.Group();
+      COMPANION_TREAT_WAIT.ms = 600;
+      // His walk gets nowhere (blocked): he stays where he is
+      waitForArrival = () => Promise.resolve();
+      companionPet = ${FAKE_PET(-8, -4.6)};
+      var run = dropPetTreat();
+    `);
+    // Once it is down, it ends up somewhere he can't reach from where he stands
+    for (let i = 0; i < 40 && !runInCtx(ctx, 'Boolean(companionTreat)'); i++) await new Promise(r => setTimeout(r, 50));
+    runInCtx(ctx, 'var T0 = companionTreat; T0.x += 5;');
+    const ok = await runInCtx(ctx, 'run');
+    const r = runInCtx(ctx, '({ used: used.length, crouches, visible: companionTreatMesh.mesh.visible, lost: T0.lost === true, speech: state.speechBubble })');
+    assert.equal(ok, false);
+    assert.equal(r.crouches, 1, 'he crouched to put it down, not to pick it up');
+    assert.equal(r.visible, true, 'it is still lying there, in sight');
+    assert.equal(r.lost, true);
+    assert.equal(r.used, 1, 'out of the bag, so the bag counts one less');
+    assert.match(r.speech, /still lying there/);
   });
 });

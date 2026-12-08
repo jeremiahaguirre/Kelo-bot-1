@@ -338,3 +338,31 @@ describe('js/companions.js: the fetch ball meets walls and water', () => {
     assert.ok(worst <= 7.15 - 9 + 1e-9, `landing z ${worst}`);
   });
 });
+
+describe('js/companions.js: the ball cannot slip between the house wall posts', () => {
+  it('a slow frame (0.25 s step) aimed between two posts still bounces off the wall', () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, `
+      // A house like js/house.js: 8.4 x 6.3, its walls kept as r 0.32 posts every 0.84 for walking
+      var HOUSE = { x: 0, z: -10, w: 8.4, d: 6.3, doorW: 1.8 };
+      var worldObstacles = [];
+      for (let x = -4.2; x <= 4.21; x += 0.84) { worldObstacles.push({ x, z: -10 - 3.15, r: 0.32 }); }
+      var __P = { d: 0, nx: 0, nz: 0 };
+      var obstacleProbe = (o, x, z) => { const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz); __P.d = d - o.r; __P.nx = dx / (d || 1); __P.nz = dz / (d || 1); return __P; };
+      // The gap between the posts at x 0 and 0.84 is 0.2 wide; the ball (0.107) fits through it
+      const b = { x: 0.42, y: 1.2, z: -20, vx: 0, vy: 0, vz: 11, roll: 0, state: 'flight' };
+      const p = ${FAKE_PET(-30, -30)};
+      companionFetch = { phase: 'hold', cat: false, petGoal: { x: 0, z: 0 }, ball: b, chaseUntil: 0, bounces: 0, wallHits: 0 };
+      let inside = 0, maxZ = -Infinity;
+      for (let i = 0; i < 40; i++) {
+        companionFetchFrame(p, 0.25, -0.25);
+        maxZ = Math.max(maxZ, b.z);
+        if (Math.abs(b.x) < 4.0 && Math.abs(b.z + 10) < 2.95) inside++;
+      }
+      ({ inside, maxZ, hits: companionFetch.wallHits, z: b.z });
+    `);
+    assert.equal(r.inside, 0, 'never inside the house');
+    assert.ok(r.hits >= 1, 'it hit the wall');
+    assert.ok(r.maxZ <= -13.15, `stayed outside the north wall (max z ${r.maxZ})`);
+  });
+});

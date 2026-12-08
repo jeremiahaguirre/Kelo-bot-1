@@ -1538,6 +1538,48 @@ function companionBallHit(x, z) {
       }
       return null;
     }
+// The house's walls as solid lines (js/house.js keeps them as a row of posts for walking, with gaps a
+// ball fits through): where along this step the ball first touches one, with its doorway left open.
+// Moves the ball to the touch point and bounces it; returns true on a hit. Allocation-free.
+function companionBallWallLine(ball, dx, dz, along, wall, lo, hi, doorHalf, centre) {
+      // along: 'z' for a wall at z = wall (running in x), 'x' for one at x = wall (running in z)
+      const R = COMPANION_BALL_R;
+      const p = along === 'z' ? ball.z : ball.x, dp = along === 'z' ? dz : dx;
+      const side = p >= wall ? 1 : -1;
+      if (dp * side >= 0) return -1;   // moving away from it (or along it)
+      const t = (wall + side * R - p) / dp;
+      if (t < 0 || t > 1) return -1;
+      const q = along === 'z' ? ball.x + dx * t : ball.z + dz * t;
+      if (q < lo - R || q > hi + R) return -1;
+      if (doorHalf > 0 && Math.abs(q - centre) < doorHalf - R) return -1;
+      return t;
+    }
+function companionBallHouseHit(ball, dx, dz) {
+      if (typeof HOUSE === 'undefined' || !HOUSE || !HOUSE.w) return false;
+      const hx = HOUSE.x, hz = HOUSE.z, w2 = HOUSE.w / 2, d2 = HOUSE.d / 2, door = (HOUSE.doorW || 1.8) / 2;
+      let best = 2, axis = 0, t;
+      if ((t = companionBallWallLine(ball, dx, dz, 'z', hz - d2, hx - w2, hx + w2, 0, hx)) >= 0 && t < best) { best = t; axis = 2; }
+      if ((t = companionBallWallLine(ball, dx, dz, 'z', hz + d2, hx - w2, hx + w2, door, hx)) >= 0 && t < best) { best = t; axis = 2; }
+      if ((t = companionBallWallLine(ball, dx, dz, 'x', hx - w2, hz - d2, hz + d2, 0, hz)) >= 0 && t < best) { best = t; axis = 1; }
+      if ((t = companionBallWallLine(ball, dx, dz, 'x', hx + w2, hz - d2, hz + d2, 0, hz)) >= 0 && t < best) { best = t; axis = 1; }
+      if (!axis) return false;
+      ball.x += dx * best; ball.z += dz * best;
+      if (axis === 2) { ball.vz = -ball.vz * 0.5; ball.vx *= 0.8; } else { ball.vx = -ball.vx * 0.5; ball.vz *= 0.8; }
+      return true;
+    }
+// One step of the ball across the ground, swept: the house walls as lines, then everything else in
+// sub-steps no longer than the ball's radius, so a long step (a slow frame) can't jump through anything
+function companionBallMoveXZ(ball, dt, F) {
+      const dx = ball.vx * dt, dz = ball.vz * dt;
+      if (companionBallHouseHit(ball, dx, dz)) { F.wallHits = (F.wallHits || 0) + 1; return true; }
+      const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / COMPANION_BALL_R));
+      for (let i = 0; i < n; i++) {
+        const nx = ball.x + dx / n, nz = ball.z + dz / n;
+        if (companionBallHit(nx, nz)) { companionBallReflect(ball); F.wallHits = (F.wallHits || 0) + 1; return true; }
+        ball.x = nx; ball.z = nz;
+      }
+      return false;
+    }
 // Bounce its sideways speed off the surface it hit (a tennis ball keeps about half off a wall)
 function companionBallReflect(ball) {
       const n = _companionBallHitOut, vn = ball.vx * n.nx + ball.vz * n.nz;
@@ -1551,11 +1593,9 @@ function companionFetchFrame(p, dt, petGy) {
       else if (ball.state === 'flight' || ball.state === 'roll') {
         if (ball.state === 'flight') {
           ball.vy -= COMPANION_G * dt;
-          const fx = ball.x + ball.vx * dt, fz = ball.z + ball.vz * dt;
           // A wall, post or trunk in the way: it bounces off (everything solid at home stands taller than
           // a thrown ball flies: the house walls are 3.6 units)
-          if (companionBallHit(fx, fz)) { companionBallReflect(ball); F.wallHits++; }
-          else { ball.x = fx; ball.z = fz; }
+          companionBallMoveXZ(ball, dt, F);
           ball.y += ball.vy * dt;
           const wet = companionInWater(ball.x, ball.z);
           const floor = wet ? (typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18) + COMPANION_BALL_R * 0.4 : companionGroundY(ball.x, ball.z) + COMPANION_BALL_R;
@@ -1572,9 +1612,8 @@ function companionFetchFrame(p, dt, petGy) {
           else { ball.vx *= nv / v; ball.vz *= nv / v; }
           const nx = ball.x + ball.vx * dt, nz = ball.z + ball.vz * dt;
           // Off a wall it rolls back a little; at the water's edge (or the pit's rim) it stops
-          if (companionBallHit(nx, nz)) { companionBallReflect(ball); F.wallHits++; }
-          else if (companionNoGo(nx, nz)) { ball.vx = 0; ball.vz = 0; ball.state = 'rest'; }
-          else { ball.x = nx; ball.z = nz; }
+          if (companionNoGo(nx, nz)) { ball.vx = 0; ball.vz = 0; ball.state = 'rest'; }
+          else companionBallMoveXZ(ball, dt, F);
           ball.y = companionGroundY(ball.x, ball.z) + COMPANION_BALL_R;
           ball.roll += v * dt / COMPANION_BALL_R;
         }

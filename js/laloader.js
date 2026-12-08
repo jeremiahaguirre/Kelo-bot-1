@@ -1,7 +1,11 @@
 // Kelo-bot-1 — js/laloader.js
-// Lazy-loads the 17 LA expansion scripts (or the single bundled kelo-la.<hash>.js in _site/ / www/)
+// Lazy-loads the 19 LA expansion scripts (or the single bundled kelo-la.<hash>.js in _site/ / www/)
 // on demand: either in the background on startup when the save already uses LA, or when the player
 // clicks Buy / Unlock for testing in #laStoreSection.
+
+// LA's ready callbacks (laOnReady, js/lawallet.js) wait here until every LA file has run: loaded one by one
+// (the unbundled dev serve), a timer can fire between lastore.js and latrip.js, before laState exists.
+const laReadyGate = { open: false, queue: [] };
 
 const ensureLaLoaded = (() => {
   const LA_FILES = [
@@ -20,6 +24,8 @@ const ensureLaLoaded = (() => {
     './js/ladowntown.js',
     './js/lacrowd.js',
     './js/latraffic.js',
+    './js/labridge.js',
+    './js/lapier.js',
     './js/laclip.js',
     './js/lalook.js'
   ];
@@ -27,11 +33,17 @@ const ensureLaLoaded = (() => {
   const LA_BLURB = 'A train through the tunnel to a compact Los Angeles: Hollywood Boulevard, the studio lot, downtown, the pier and the beach. Kelo-1 shops with his own earnings and can land acting roles.';
 
   let laReady = false;
-  // All of LA is in: the last file's (laclip.js) function is defined. (lastore.js, the 2nd of the files, defines
+  // All of LA is in: the last file's (lalook.js) function is defined. (lastore.js, the 2nd of the files, defines
   // renderLaStorePanel long before latrip.js defines laState, so that is no test while the files load one by one.)
-  // (the last file in the list defines this: js/lalook.js)
   const laAllIn = () => laReady || typeof laLookFountain === 'function';
   let laPromise = null;
+
+  function openReadyGate() {
+    laReady = true;
+    if (laReadyGate.open) return;
+    laReadyGate.open = true;
+    for (const fn of laReadyGate.queue.splice(0)) setTimeout(fn, 0);
+  }
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -46,7 +58,7 @@ const ensureLaLoaded = (() => {
 
   function loadAll() {
     if (laAllIn()) {
-      laReady = true;
+      openReadyGate();
       return Promise.resolve();
     }
     if (laPromise) return laPromise;
@@ -60,7 +72,7 @@ const ensureLaLoaded = (() => {
           await loadScript(src);
         }
       }
-      laReady = true;
+      openReadyGate();
     })().catch(err => {
       laPromise = null;
       throw err;

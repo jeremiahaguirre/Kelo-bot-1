@@ -21,6 +21,10 @@ function laMotorsFrame(W) {
 // (the bottom of the side windows) 0.92 m.
 const LA_CAR_SPECS = {
   sedan: { L: 7.68, W: 2.9, cl: 0.24, fl: 0.4, belt: 1.47, bonnet: 1.4, boot: 1.48, roof: 2.32, bonnetX: 1.9, bootX: -2.7, R: 0.552, ax: 2.3 },
+  // a two-door sports coupe (Dodge Challenger class: 4.80 m long, 1.92 m wide, 1.45 m high, 2.72 m wheelbase,
+  // 0.69 m wheels, 0.13 m ground clearance): the Kuber. Its roof is sized to Kelo-1 in its bucket seat
+  // (js/lalife.js LA_KUBER): reclined 36 degrees, his antenna 0.95 m over the cushion and 6 cm under the lining
+  coupe: { L: 7.68, W: 3.07, cl: 0.21, fl: 0.26, belt: 1.44, bonnet: 1.36, boot: 1.46, roof: 2.32, bonnetX: 1.0, bootX: -1.95, R: 0.55, ax: 2.18 },
   pickup: { L: 9.44, W: 3.25, cl: 0.38, fl: 0.6, belt: 1.85, bonnet: 1.85, boot: 1.6, roof: 3.14, bonnetX: 2.3, bootX: -0.9, R: 0.64, ax: 2.94 }
 };
 // The lower body round the wheels: nose, tail, bonnet and boot tops, sides (skins, so a car with an interior
@@ -49,8 +53,8 @@ function laCarBody(g, mats, s, o = {}) {
       [-ax, ax].forEach(x => box(x - arch, x + arch, fl, top, W - 0.9, mats.trim)); // wheel housings
     }
 // The glass house on a sedan: the windscreen and rear window raked from the belt line to the roof's edges, the
-// A and C pillars along them, the B pillar, side windows (doorCut: none where an opening door has its own) and
-// the roof
+// A and C pillars along them, the B pillar (o.bPillar: its x), side windows (o.doorCut: none where an opening
+// door has its own) and the roof
 function laCarCabin(g, mats, s, o = {}) {
       const { W, belt, roof, bonnetX, bootX } = s, hw = W / 2, h = roof - belt;
       const xb = bonnetX + 0.5, xt = bonnetX - 0.5, rb = bootX - 0.3, rt = bootX + 0.6;
@@ -63,7 +67,7 @@ function laCarCabin(g, mats, s, o = {}) {
       [-1, 1].forEach(sd => {
         rake(xb, xt, 0.12, 0.1, mats.trim, sd * (hw - 0.06), true);
         rake(rb, rt, 0.3, 0.1, mats.trim, sd * (hw - 0.06), true);
-        laBox(g, 0.2, h, 0.1, mats.trim, -0.66, belt + h / 2, sd * (hw - 0.06));
+        laBox(g, 0.2, h, 0.1, mats.trim, o.bPillar !== undefined ? o.bPillar : -0.66, belt + h / 2, sd * (hw - 0.06));
       });
       const win = (x0, x1, sd) => { if (x1 - x0 > 0.05) laBox(g, x1 - x0, h - 0.1, 0.04, mats.glass, (x0 + x1) / 2, belt + h / 2, sd * (hw - 0.05), { shadow: false }); };
       const c = o.doorCut;

@@ -341,7 +341,9 @@ function laUnlocked() {
       return Boolean(typeof state !== 'undefined' && state && state.unlockedFeatures && state.unlockedFeatures.laExpansion);
     }
 
+// Runs fn once the page is up and every LA file has run (the loader's laReadyGate, js/laloader.js).
 function laOnReady(fn) {
+      if (typeof laReadyGate !== 'undefined' && !laReadyGate.open) { laReadyGate.queue.push(fn); return; }
       if (document.readyState !== 'loading') setTimeout(fn, 0);
       else window.addEventListener('DOMContentLoaded', fn);
     }

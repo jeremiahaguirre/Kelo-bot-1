@@ -48,7 +48,7 @@ function laState() {
 const laTrip = {
   phase: 'home', busy: false, train: null, homePath: null, homeStopS: 0, station: null,
   walkRoot: null, inLA: false, cam: null, camCur: null, reason: '', abort: false, ticket: null,
-  saved: null, homeHidden: false
+  saved: null, homeHidden: false, inHall: false
 };
 
 function laTripPhase() { return laTrip.phase; }
@@ -669,8 +669,13 @@ async function laArriveLA(W) {
       laTrip.cam = null;
       await laAlight(L.platformY, side);
       await laDoors(side, false);
-      // the train stays in the station (its doors shut) until he goes home
-      await laWalk(L.toPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));
+      // the train stays in the station (its doors shut) until he goes home. Out to the street, or (half the
+      // time) up to the footbridge and over it to the downtown plaza (js/labridge.js)
+      const SB = laWorld.stationBridge;
+      if (SB && Math.random() < 0.5) {
+        await laWalk(L.toPlaza.slice(0, 3).map(p => ({ x: p.x, z: p.z, y: p.y })));
+        await laWalk(SB.down.map(p => ({ x: p.x + LA_ORIGIN.x, z: p.z + LA_ORIGIN.z, y: p.y })), 1.4);
+      } else await laWalk(L.toPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));
       indoorTrip.door = null;
       laSetPhase('la');
       state.moodTitle = 'In Los Angeles';
@@ -698,7 +703,9 @@ async function laTripReturn() {
         }
         state.moodTitle = 'Going home';
         state.speechBubble = 'Time to go home.';
-        await laWalk(L.fromPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));
+        // (over the footbridge he is already in the hall)
+        if (laTrip.inHall) laTrip.inHall = false;
+        else await laWalk(L.fromPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));
         await laBuyTicket(L.ticketMachine, L.platformY, 'the Valley');
         laTrip.ticketMachine = { tm: L.ticketMachine, to: 'the Valley' };
         await laWalk([...L.toPlatform, { x: L.waitSpot.x, z: L.waitSpot.z, y: L.platformY }]);
@@ -970,6 +977,7 @@ function laInstallHooks() {
           const dt = last ? Math.min(0.25, (now - last) / 1000) : 1 / 60;
           last = now;
           if (!laTrip.inLA || !laWorld || !laWorld.ticks) return;
+          laWorld.frameAt = now;
           for (const f of laWorld.ticks) { try { f(now / 1000, dt); } catch (e) { if (!f.failed) { f.failed = true; console.warn('LA tick', e); } } }
         });
       }

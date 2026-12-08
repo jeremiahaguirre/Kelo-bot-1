@@ -692,13 +692,7 @@ function laBuildStationSurrounds(W) {
       [-1, 1].forEach(sd => { laCyl(g, 0.08, 0.1, 4.0, M.steel, gl.cx, lv * 4.4 + 2.0, gl.cz + sd * (gl.d * 0.28), 8); laBox(g, 0.6, 0.16, 0.3, gLamp, gl.cx, lv * 4.4 + 4.05, gl.cz + sd * (gl.d * 0.28), { shadow: false }); });
       const ps = laPolSignNight(W, 'STATION PARKING', 6, 0.8, { bg: '#1e3a5f', on: 1.0, day: 0.05 }); ps.position.set(gl.cx, 11.0, gl.z1 + 0.1); g.add(ps);
       W.done.stationGarageN = true;
-      // the pedestrian bridge: from the downtown south block over Station Street to the hall's upper level
-      const by = S(0, 1015).z, bx0 = S(1590, 0).x, bx1 = S(1668, 0).x;
-      laBox(g, bx1 - bx0, 0.4, 4.2, M.steel, (bx0 + bx1) / 2, 7.2, by);
-      laBox(g, bx1 - bx0, 4.0, 0.1, M.glass, (bx0 + bx1) / 2, 9.4, by - 2.05, { shadow: false });
-      laBox(g, bx1 - bx0, 4.0, 0.1, M.glass, (bx0 + bx1) / 2, 9.4, by + 2.05, { shadow: false });
-      laBox(g, bx1 - bx0, 0.2, 4.4, M.canopy, (bx0 + bx1) / 2, 11.5, by);
-      [bx0 + 1, bx1 - 1].forEach(x => laBox(g, 0.6, 7.2, 0.6, M.steel, x, 3.6, by));
+      // (the footbridge over Station Street to the hall: js/labridge.js)
       // Station parking / staging (C-104), at real size. North of the hall: an oval drive one way round (a 4.4 m
       // aisle) with bays round its outside and the taxi rank on the island; south of it: the bus bay, a 40 ft
       // bus (12.2 m) at the shelter. (C-104's bus turnaround: a 12 m bus needs about a 12.5 m outer turning

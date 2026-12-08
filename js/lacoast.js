@@ -120,7 +120,9 @@ function laBuildPier(W) {
       const rail = M.white;
       const railRun = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(-(z1 - z0), x1 - x0); laBox(g, l, 0.09, 0.09, rail, (x0 + x1) / 2, Y + 1.7, (z0 + z1) / 2, { ry: yaw }); for (let k = 0; k <= l; k += 2.0) laBox(g, 0.08, 1.7, 0.08, rail, x0 + (x1 - x0) * k / l, Y + 0.85, z0 + (z1 - z0) * k / l, { shadow: false }); };
       railRun(walk.a.x, walk.a.z, walk.b.x, walk.a.z); railRun(walk.a.x, walk.b.z, walk.b.x, walk.b.z);
-      railRun(sq.a.x, sq.a.z, sq.b.x, sq.a.z); railRun(sq.a.x, sq.b.z, sq.b.x, sq.b.z); railRun(sq.a.x, sq.a.z, sq.a.x, sq.b.z);
+      // (the west side open where the walk out to the observation deck starts, js/lapier.js)
+      const extZ = { z0: sq.a.z + 14 - 3.2, z1: sq.a.z + 14 + 3.2 };
+      railRun(sq.a.x, sq.a.z, sq.b.x, sq.a.z); railRun(sq.a.x, sq.b.z, sq.b.x, sq.b.z); railRun(sq.a.x, sq.a.z, sq.a.x, extZ.z0); railRun(sq.a.x, extZ.z1, sq.a.x, sq.b.z);
       railRun(sq.b.x, sq.a.z, sq.b.x, walk.a.z); railRun(sq.b.x, walk.b.z, sq.b.x, sq.b.z);
       // pier entrance welcome arch at the top of the ramp
       const archX = walk.b.x - 0.5, archZ = (walk.a.z + walk.b.z) / 2;
@@ -375,7 +377,7 @@ function laBuildPier(W) {
       const lightPts = [];
       for (let x = walk.a.x; x <= walk.b.x + 0.1; x += 8) lightPts.push({ x, y: Y, z: walk.b.z - 0.3 });
       laStringLights(W, lightPts, 4.2, 0.6);
-      W.pier = { walk, sq, Y };
+      W.pier = { walk, sq, Y, extZ };
     }
 
 // The wheel turns a sixteenth at a time and pauses at the bottom to load (shorter with him aboard). Each step
@@ -835,6 +837,18 @@ function laBeachSurf(W, fx, z, Wd, D) {
       [-2.6, 2.6].forEach(sx => laPolSconce(W, f, sx, 3.8, 0.05));
       [-6.8, 0, 6.8].forEach(x => { const aw = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.8), canvas); aw.position.set(x, 5.5, 0.75); aw.rotation.x = -0.9; f.add(aw); });
       [[0xf59e0b, -0.65], [0x38bdf8, 0.65]].forEach(([c, o], k) => { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 3.6, 4, 10), new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 })); b.scale.z = 0.25; b.position.set(-10.2, 2.7 + o, 0.4); b.rotation.z = 0.08; f.add(b); });
+      // (A-106) the surfboard display: three longboards (2.7 m) lying on brackets in front of the left window
+      [[0xf59e0b, 1.5], [0xfbbf24, 2.6], [0x7dd3fc, 3.7]].forEach(([c, y]) => {
+        const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 4.32 - 0.8, 4, 12), new THREE.MeshStandardMaterial({ color: c, roughness: 0.35 }));
+        b.rotation.z = Math.PI / 2; b.scale.z = 0.22; b.position.set(-6.75, y, 0.45); f.add(b);
+        [-8.4, -5.1].forEach(x => laBox(f, 0.12, 0.1, 0.5, M.steel, x, y - 0.12, 0.3, { shadow: false }));
+      });
+      // outdoor apparel: a rail of tees on two posts right of the door
+      [4.4, 9.4].forEach(x => laBox(f, 0.08, 2.6, 0.08, M.steel, x, 1.3, 1.6, { shadow: false }));
+      laClothesRun(f, 4.4, 1.6, 9.4, 1.6, 2.6, [0x38bdf8, 0xf97316, 0xffffff, 0x22c55e, 0xfacc15].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })));
+      // the shaka emblems either side of the sign
+      const shaka = laShakaTexture(), shakaMat = new THREE.MeshStandardMaterial({ map: shaka, transparent: true, roughness: 0.7 });
+      [-7.6, 7.6].forEach(x => { const e = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32), shakaMat); e.position.set(x, 7.0, 0.1); f.add(e); });
       g.add(f);
       laPolRooftopUnits(sh.roof, Wd, D, H + 0.35, { count: 1, hatch: true });
       const inner = laInteriorGroup(g, sh.F);
@@ -956,6 +970,19 @@ function laBeachGear(W, fx, z, Wd, D) {
       // racks and bins out front
       const cols = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf472b6];
       [-6.8, 6.8].forEach((x, k) => { laBox(f, 2.4, 1.0, 1.5, new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 }), x, 0.5, 2.0); for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), new THREE.MeshStandardMaterial({ color: cols[(i + k) % 5], roughness: 0.5 })); b.position.set(x - 0.75 + (i % 3) * 0.75, 1.25, 1.7 + Math.floor(i / 3) * 0.6); f.add(b); } });
+      // (A-106) the outdoor display under the canopy: tees and bags hanging along its edge, a towel rack,
+      // boogie boards in a rack, a beach umbrella, sand toys in a bin
+      const cm = cols.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
+      laClothesRun(f, -8.4, 2.3, 8.4, 2.3, 5.6, cm);
+      [-3.6, -2.2, -0.8].forEach((x, i) => { laBox(f, 0.5, 0.6, 0.18, cm[(i + 2) % 5], x, 4.6, 2.35, { shadow: false }); laBox(f, 0.04, 0.4, 0.04, M.steel, x, 5.2, 2.35, { shadow: false }); });
+      laBox(f, 0.08, 2.2, 0.08, M.steel, -4.2, 1.1, 1.8); laBox(f, 0.08, 2.2, 0.08, M.steel, -1.4, 1.1, 1.8); laBox(f, 2.8, 0.06, 0.06, M.steel, -2.8, 2.15, 1.8);
+      for (let i = 0; i < 6; i++) laBox(f, 0.42, 1.8, 0.05, cm[i % 5], -4.0 + i * 0.48, 1.2, 1.8, { shadow: false });
+      laBox(f, 2.6, 0.2, 0.9, M.steel, 2.6, 0.1, 1.9);
+      for (let i = 0; i < 6; i++) laBox(f, 0.06, 1.65, 0.6, cm[(i + 1) % 5], 1.6 + i * 0.4, 0.95, 1.9, { rz: 0.12, shadow: false });
+      laCyl(f, 0.04, 0.04, 3.4, M.steel, 9.6, 1.7, 2.8, 6);
+      const umb = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.7, 12), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.8 })); umb.position.set(9.6, 3.4, 2.8); f.add(umb);
+      laBox(f, 1.2, 0.7, 0.9, new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 }), 4.9, 0.35, 2.2);
+      for (let i = 0; i < 4; i++) laCyl(f, 0.12, 0.16, 0.3, cm[(i + 3) % 5], 4.5 + (i % 2) * 0.6, 0.85, 2.0 + Math.floor(i / 2) * 0.4, 8);
       g.add(f);
       laPolRooftopUnits(sh.roof, Wd, D, H + 0.35, { count: 1 });
       const inner = laInteriorGroup(g, sh.F);
@@ -1055,6 +1082,25 @@ async function laRentBike(W) {
       bike.visible = true;
       state.speechBubble = 'Back in one piece. Thank you!';
       await laWait(800);
+    }
+
+// The round "SHAKA COASTAL" emblem on Pacific Surf Co.'s front (A-106): one canvas for both
+let laShakaTex = null;
+function laShakaTexture() {
+      if (laShakaTex) return laShakaTex;
+      const c = document.createElement('canvas'); c.width = c.height = 256;
+      const x = c.getContext('2d');
+      x.fillStyle = '#efe3c6'; x.beginPath(); x.arc(128, 128, 124, 0, Math.PI * 2); x.fill();
+      x.strokeStyle = '#3f2e1f'; x.lineWidth = 8; x.beginPath(); x.arc(128, 128, 112, 0, Math.PI * 2); x.stroke();
+      x.fillStyle = '#3f2e1f'; x.font = 'bold 34px Arial Black, Arial, sans-serif'; x.textAlign = 'center';
+      x.fillText('SHAKA', 128, 70); x.fillText('COASTAL', 128, 214);
+      // the shaka hand: a fist with the thumb and little finger out
+      x.beginPath(); x.ellipse(128, 132, 34, 28, 0, 0, Math.PI * 2); x.fill();
+      x.save(); x.translate(100, 112); x.rotate(-0.9); x.fillRect(-9, -40, 18, 42); x.restore();
+      x.save(); x.translate(158, 112); x.rotate(0.9); x.fillRect(-8, -36, 16, 38); x.restore();
+      laShakaTex = new THREE.CanvasTexture(c);
+      laShakaTex.colorSpace = THREE.SRGBColorSpace;
+      return laShakaTex;
     }
 
 // Helper: build a surfboard mesh (uses buildItemModel3D when available, with a simple fallback)

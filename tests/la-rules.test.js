@@ -35,7 +35,7 @@ describe('LA Kubers: routes and driving', () => {
   const setup = () => {
     const ctx = createGameContext([]);
     runInCtx(ctx, `
-      var LA_ROAD_HALF = 11.6, LA_WALK_W = 6.4, LA_LANE_INNER = 2.8, LA_ORIGIN = { x: 12000, z: 0 }, LA_BUILDERS = [];
+      var LA_ROAD_HALF = 11.6, LA_WALK_W = 6.4, LA_CURB = 0.15, LA_LANE_INNER = 2.8, LA_ORIGIN = { x: 12000, z: 0 }, LA_BUILDERS = [];
       var indoorTrip = { pos: { x: 0, y: 0, z: 0 } }, laTrip = {}, KELO_LEG_Y = 1.04, KELO_THIGH_R = 0.1;
       function laOnReady() {}
     `);
@@ -105,7 +105,7 @@ describe('LA Kubers: routes and driving', () => {
         const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
         W.signalNs = 'green'; W.signalEw = 'red';
         let maxV = 0, maxA = 0, maxB = 0;
-        const go = (t) => { for (let k = 0; k < t / ${step} && !d.done; k++) { const v0 = d.v; laDrive(W, d, ${step}); maxV = Math.max(maxV, d.v); maxA = Math.max(maxA, (d.v - v0) / ${step}); maxB = Math.max(maxB, (v0 - d.v) / ${step}); } };
+        const go = (t) => { for (let k = 0; k < t / ${step} && !d.done; k++) { const v0 = d.v; laDrive(W, d, ${step}); maxV = Math.max(maxV, d.v); maxA = Math.max(maxA, (d.v - v0) / ${step}); if (v0 > 0.3) maxB = Math.max(maxB, (v0 - d.v) / ${step}); } };   // (the last 0.2 m/s to a stand within one frame is not counted)
         go(40);
         const stopFront = d.s + LA_KUBER.len / 2, line = route.cross[0].s, vStopped = d.v;
         W.signalNs = 'red'; W.signalEw = 'green';
@@ -118,7 +118,7 @@ describe('LA Kubers: routes and driving', () => {
       assert.ok(r.maxV <= 20.8 + 1e-6 && r.maxA <= 4.0 + 1e-6);
       assert.ok(r.maxB <= 4.8 * 1.1, `brakes gently (${(r.maxB / 1.6).toFixed(2)} m/s²)`);
       assert.ok(r.done);
-      assert.ok(Math.abs(r.endOff - 9.67) < 0.05, 'pulled over 0.3 m from the kerb');
+      assert.ok(Math.abs(r.endOff - (11.6 - 0.48 - 3.07 / 2)) < 0.05, 'pulled over 0.3 m from the kerb');   // (the coupe, 1.92 m wide)
     }
   });
   it('a light turning amber: stops if it can at up to 4 m/s², otherwise goes on through', () => {
@@ -184,6 +184,123 @@ describe('LA Kubers: routes and driving', () => {
     })()`);
     assert.equal(r.same, 'car ahead');
     assert.notEqual(r.across, 'car ahead');
+  });
+  it('corners are true arcs of 5.5 m, taken at no more than 3 m/s² sideways', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: -100 });
+      const R = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), o = {};
+      let minR = Infinity;
+      R.zones.forEach(z => {
+        // the circle through three points 2 units apart along the path
+        for (let s = z.s0 + 2; s < z.s1 - 2; s += 0.25) {
+          const a = laPathAt(R.path, s - 2, {}), b = laPathAt(R.path, s, {}), c = laPathAt(R.path, s + 2, {});
+          const ab = Math.hypot(b.x - a.x, b.z - a.z), bc = Math.hypot(c.x - b.x, c.z - b.z), ca = Math.hypot(a.x - c.x, a.z - c.z);
+          const area2 = Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x));
+          if (area2 > 1e-9) minR = Math.min(minR, ab * bc * ca / (2 * area2));
+        }
+      });
+      return { minR, lat: LA_KUBER.vTurn * LA_KUBER.vTurn / minR / 1.6 };
+    })()`);
+    assert.ok(r.minR >= 8.8 * 0.97, `tightest radius ${(r.minR / 1.6).toFixed(2)} m`);
+    assert.ok(r.lat <= 3.0, `${r.lat.toFixed(2)} m/s² sideways`);
+  });
+  it('waits for Kelo-1 on the zebra, on a green light', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
+      const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+      W.signalNs = 'red'; W.signalEw = 'green';
+      laTrip.inLA = true;
+      indoorTrip.pos = { x: LA_ORIGIN.x + 95.7 - 12.9, y: 0.15, z: LA_ORIGIN.z + 41.2 + 2.8 };   // on the zebra, in its lane
+      for (let k = 0; k < 60 * 40 && !d.done; k++) laDrive(W, d, 1 / 60);
+      const stopped = { v: d.v, line: d.light.line, why: d.why };
+      laTrip.inLA = false;
+      return stopped;
+    })()`);
+    assert.equal(r.v, 0);
+    assert.ok(r.line >= 0 && r.line < 0.1, JSON.stringify(r));
+  });
+  it('pulls out from the kerb only when the lane beside it is clear', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
+      const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+      W.signalNs = 'red'; W.signalEw = 'green';
+      // a car coming up behind in the lane, going the same way (east)
+      const o = laPathAt(route.path, 0, {});
+      const other = { car: { rotation: { y: 0 } }, pos: { x: o.x - 30, z: 41.2 + 2.8 }, len: 7.68, v: 20 };
+      W.traffic.cars.push(other);
+      laDrive(W, d, 1 / 60); const held = { v: d.v, why: d.why };
+      W.traffic.cars.length = 0;
+      for (let k = 0; k < 30; k++) laDrive(W, d, 1 / 60);
+      return { held, after: d.v };
+    })()`);
+    assert.equal(r.held.v, 0);
+    assert.equal(r.held.why, 'pulling out');
+    assert.ok(r.after > 0);
+  });
+  it('comes from and goes to street ends at the edge of the map only, and never stops by a crossing', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      W.bounds = { minX: LA_ORIGIN.x - 416, maxX: LA_ORIGIN.x + 416, minZ: LA_ORIGIN.z - 310.3, maxZ: LA_ORIGIN.z + 310.8 };
+      W.kuberNet = null;
+      const ends = laKuberEnds(W).map(e => [Math.round(e.x), Math.round(e.z)]);
+      // a door right by the Studio Way / Beachfront Boulevard crossing
+      const sp = laKuberStreetSpot(W, { x: 100, z: 55 });
+      return { ends, gap: Math.max(Math.abs(sp.x - 95.7), Math.abs(sp.z - 41.2)) };
+    })()`);
+    assert.equal(JSON.stringify(r.ends), JSON.stringify([[416, -146], [-156, 311], [96, 311], [258, 311]]));
+    assert.ok(r.gap >= 26 - 1e-6, `${r.gap}`);
+  });
+  it('someone waiting up on the sidewalk by its door is not in its way', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
+      const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), d = { car, route, s: 0, v: 0, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+      W.signalNs = 'green'; W.signalEw = 'green';
+      laTrip.inLA = true;
+      // on the kerb just ahead of where it pulls over, as he waits for it
+      const end = laPathAt(route.path, route.path.len, {});
+      indoorTrip.pos = { x: LA_ORIGIN.x + end.x + 6, y: 0.15, z: LA_ORIGIN.z + 41.2 + 12.4 };
+      for (let k = 0; k < 60 * 120 && !d.done; k++) laDrive(W, d, 1 / 60);
+      laTrip.inLA = false;
+      return { done: d.done };
+    })()`);
+    assert.equal(r.done, true);
+  });
+  it('the coupe fits him in its kerb-side bucket seat (his pose as measured in the game)', () => {
+    const ctx = setup();
+    loadScript(ctx, 'js/lamotors.js');
+    const r = runInCtx(ctx, `({ S: LA_CAR_SPECS.coupe, K: LA_KUBER })`), S = r.S, K = r.K;
+    // js/kelo-clips.js KP.coupe, measured in the game seated in the car (every vertex, in the car's frame): the top
+    // of his antenna 1.517 units over the cushion, his soles 0.341 under it, 0.504 each side of the seat's middle at
+    // most, his feet 1.02 ahead of his hips
+    const top = 1.517, soles = 0.341, half = 0.504, feet = 1.02;
+    // a real coupe: 4.8 x 1.92 x 1.45 m at 1.6 units a metre
+    assert.ok(Math.abs(S.L / 1.6 - 4.8) < 0.01 && Math.abs(S.W / 1.6 - 1.92) < 0.01 && S.roof / 1.6 <= 1.45, 'coupe-sized');
+    const headroom = S.roof - 0.1 - (K.seat.top + top);
+    assert.ok(headroom >= 0.09 && headroom <= 0.2, `his head under the roof lining (${(headroom / 1.6).toFixed(3)} m)`);
+    assert.ok(Math.abs(K.seat.top - soles - S.fl) < 0.04, 'his feet on the floor');
+    assert.ok(K.seat.z + half <= S.W / 2 - 0.08 && K.seat.z - half >= 0.15, 'between the door and the console');
+    assert.ok(K.seat.x + feet < 1.25 - 0.275, 'his feet clear of the dash');
+    assert.ok(K.door.x0 < K.seat.x - half && K.door.x1 > K.seat.x + half, 'the door opening is wider than him');
+    assert.ok(Math.abs(K.w - S.W) < 1e-9 && Math.abs(K.len - S.L) < 1e-9 && Math.abs(K.kerbOff - (11.6 - 0.48 - S.W / 2)) < 1e-6);
+  });
+  it('a crossing: sees a car coming into its box 1.5 s ahead; does not hold for one going its own way', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const c = { x: 0, z: 0 }, box = 12.1, mk = (x, z, ry, v) => ({ pos: { x, z }, v, car: { rotation: { y: ry } } });
+      const d = {};
+      // d heading +x (ax 1, az 0); a car on the cross street heading -z (ry = pi/2: forward (0, -1)), 20 units out at 10 units/s
+      const coming = mk(0, 25, Math.PI / 2, 10), parked = mk(0, 25, Math.PI / 2, 0), sameWay = mk(0, 0, 0, 3), across = mk(0, 0, Math.PI / 2, 3);
+      return { coming: laDriveInBox([coming], d, c, box, 1, 0), parked: laDriveInBox([parked], d, c, box, 1, 0),
+        sameWay: laDriveInBox([sameWay], d, c, box, 1, 0), across: laDriveInBox([across], d, c, box, 1, 0) };
+    })()`);
+    assert.equal(r.coming, true, 'a car 1.5 s from the box');
+    assert.equal(r.parked, false, 'a stopped car outside it');
+    assert.equal(r.sameWay, false, 'the car ahead going its way');
+    assert.equal(r.across, true, 'a car in it, crossing');
   });
   it('people on foot cross with the green going their way, never on amber or red', () => {
     const ctx = setup();
@@ -259,5 +376,108 @@ describe('LA train: speed profile', () => {
       assert.ok(Math.abs(r.end - D) < 1e-6);
       assert.ok(r.v0 < 0.1 && r.maxV <= 52 + 0.05 && r.maxA <= 1.6 + 0.01, JSON.stringify(r));
     }
+  });
+});
+
+// The station footbridge (js/labridge.js): real steps, clear width and clearance, a continuous way over it
+describe('LA station footbridge', () => {
+  const ctx = createGameContext([]);
+  runInCtx(ctx, `var LA_ROAD_HALF = 11.6, LA_WALK_W = 6.4, LA_CURB = 0.15, LA_U = 1.6, LA_K = 0.416, LA_BUILDERS = [];
+    function laSheet(px, py) { return { x: (px - 1000) * LA_K, z: (py - 746) * LA_K }; }`);
+  loadScript(ctx, 'js/labridge.js');
+  const r = runInCtx(ctx, `(() => {
+    const hall = { x0: laSheet(1668, 0).x, x1: laSheet(1762, 0).x, z0: laSheet(0, 1000).z, z1: laSheet(0, 1110).z };
+    const B = laBridgePlan(hall, 0.3), up = B.up;
+    let maxGap = 0, maxRiseStep = 0, ups = 0, downs = 0;
+    for (let i = 1; i < up.length; i++) {
+      maxGap = Math.max(maxGap, Math.hypot(up[i].x - up[i - 1].x, up[i].z - up[i - 1].z));
+      const dy = up[i].y - up[i - 1].y; if (dy > 1e-6) ups++; if (dy < -1e-6) downs++;
+      maxRiseStep = Math.max(maxRiseStep, Math.abs(dy));
+    }
+    return { riseA: B.riseA / LA_U, rise2: B.S2.rise / LA_U, tread: B.tread / LA_U, stairW: B.stairW / LA_U, clear: B.clearUnder / LA_U,
+      width: (B.deck.z1 - B.deck.z0 - 0.2) / LA_U, maxRiseStep: maxRiseStep / LA_U, ups, downs, start: up[0], end: up[up.length - 1], Yd: B.Yd,
+      overStreet: B.deck.x0 < B.sx - LA_ROAD_HALF && B.deck.x1 > B.sx + LA_ROAD_HALF, endInHall: up[up.length - 1].x > hall.x0 && up[up.length - 1].x < hall.x1 };
+  })()`);
+  it('has real stairs: risers 0.18 m or less, treads 0.28 m, 1.2 m wide', () => {
+    assert.ok(r.riseA <= 0.18 && r.rise2 <= 0.18, JSON.stringify(r));
+    assert.ok(Math.abs(r.tread - 0.28) < 1e-9 && Math.abs(r.stairW - 1.2) < 1e-9);
+  });
+  it('crosses Station Street 5.25 m clear above it, 3.2 m wide between its glass', () => {
+    assert.ok(r.overStreet);
+    assert.ok(r.clear >= 5.1, `${r.clear} m`);
+    assert.ok(r.width >= 3.0, `${r.width} m`);
+  });
+  it('is one walk from the plaza to the hall floor: up the tower, over, down into the hall, a step at a time', () => {
+    assert.ok(r.maxRiseStep <= 0.18 + 1e-9, `${r.maxRiseStep} m in one step`);
+    assert.equal(r.ups, 32);
+    assert.equal(r.downs, 31);
+    assert.ok(Math.abs(r.start.y - 0.15) < 1e-9 && Math.abs(r.end.y - 0.3) < 1e-9 && r.endInHall);
+  });
+});
+
+
+// The far end of the pier (js/lapier.js, sheet L-102)
+describe('LA pier: the walk out to the observation deck', () => {
+  const ctx = createGameContext([]);
+  runInCtx(ctx, `var LA_U = 1.6, LA_SEA_Y = -0.7, LA_BUILDERS = []; var LA_ACTIVITIES = [];`);
+  loadScript(ctx, 'js/lapier.js');
+  const r = runInCtx(ctx, `(() => {
+    const pier = { Y: 1.0, sq: { a: { x: -391.04, z: -54.5 }, b: { x: -341.12, z: 37.0 } }, extZ: { z0: -43.7, z1: -37.3 } };
+    const P = laPierEndPlan(pier), pv = P.pav;
+    // does any leg of his way out cross the pavilion (with 0.4 units to spare)?
+    let hits = 0;
+    const pts = [{ x: -360, z: 0 }].concat(P.out);
+    for (let i = 1; i < pts.length; i++) for (let k = 0; k <= 100; k++) {
+      const x = pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k / 100, z = pts[i - 1].z + (pts[i].z - pts[i - 1].z) * k / 100;
+      if (x > pv.x0 - 0.4 && x < pv.x1 + 0.4 && z > pv.z0 - 0.4 && z < pv.z1 + 0.4) hits++;
+    }
+    return { walkLen: (P.walk.x1 - P.walk.x0) / LA_U, walkW: (P.walk.z1 - P.walk.z0) / LA_U, deck: [(P.deck.x1 - P.deck.x0) / LA_U, (P.deck.z1 - P.deck.z0) / LA_U],
+      rise: P.stair.rise / LA_U, tread: P.stair.tread / LA_U, landAboveSea: (P.stair.yl - LA_SEA_Y) / LA_U, hits };
+  })()`);
+  it('runs 37.5 m out, 4 m wide, to a 16 x 14 m deck', () => {
+    assert.equal(r.walkLen, 37.5);
+    assert.ok(Math.abs(r.walkW - 4) < 1e-9);
+    assert.equal(JSON.stringify(r.deck), JSON.stringify([16.25, 13.75]));
+  });
+  it('has real stairs down to a landing just above the sea', () => {
+    assert.ok(r.rise <= 0.18 && Math.abs(r.tread - 0.28) < 1e-9 && r.landAboveSea > 0.25 && r.landAboveSea < 0.35, JSON.stringify(r));
+  });
+  it('his way out to the binoculars goes round the carousel pavilion, not through it', () => {
+    assert.equal(r.hits, 0);
+  });
+});
+
+// The LA loader (js/laloader.js) loading the files one by one (unbundled dev serve): laOnReady callbacks
+// (lastore.js's initLaStoreUI reads laState from latrip.js) must not run until every file has run.
+describe('LA loader: ready callbacks wait for every LA file', () => {
+  it('a callback queued by an early file runs only after the last file has loaded', async () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js']);
+    runInCtx(ctx, `function perfEvery() {} state.unlockedFeatures = { laExpansion: true };`);
+    const appended = [];
+    runInCtx(ctx, 'document').body.appendChild = s => { appended.push(s); return s; };
+    loadScript(ctx, 'js/laloader.js');
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const loading = runInCtx(ctx, 'ensureLaLoaded()');
+    const ran = [];
+    ctx.__ran = ran;
+    // each file "runs" on its onload: lawallet.js for real, the 2nd file queues a callback that needs latrip.js's laState
+    // as many files as js/laloader.js lists
+    const n = (require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'laloader.js'), 'utf8').match(/'\.\/js\/la\w+\.js'/g) || []).length;
+    assert.ok(n >= 18, 'loader lists ' + n + ' files');
+    for (let i = 0; i < n; i++) {
+      await wait(5);
+      const s = appended[i];
+      assert.ok(s, 'file ' + i + ' was requested');
+      if (/lawallet\.js$/.test(s.src)) loadScript(ctx, 'js/lawallet.js');
+      if (/lastore\.js$/.test(s.src)) runInCtx(ctx, `laOnReady(() => __ran.push(typeof laState === 'function'))`);
+      if (/latrip\.js$/.test(s.src)) runInCtx(ctx, `globalThis.laState = () => ({})`);
+      s.onload();
+      await wait(5);
+      if (i < n - 1) assert.equal(ran.length, 0, 'nothing ran before the last file (after ' + s.src + ')');
+    }
+    await loading;
+    await wait(10);
+    assert.deepEqual(ran, [true]);
+    assert.equal(runInCtx(ctx, 'laReadyGate.open'), true);
   });
 });

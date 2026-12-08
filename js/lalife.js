@@ -411,12 +411,19 @@ function laKuberFar(W, spot, inbound) {
       return best && bl >= 20 ? best : null;
     }
 // Him in the Kuber's kerb-side rear seat, as the car moves (js/latraffic.js laDrivePose calls this)
+// (LA's frame updates run after his body was placed for this frame (js/scene.js): his body moves with the seat
+// here too, or it is drawn where the seat was a frame ago, 21 cm back at 13 m/s)
 function laKuberSeat(d, yaw) {
-      const K = LA_KUBER, car = d.car, c = Math.cos(yaw), sn = Math.sin(yaw), lx = K.seat.x, lz = K.seat.z;
-      indoorTrip.pos.x = car.position.x + c * lx + sn * lz;
-      indoorTrip.pos.z = car.position.z - sn * lx + c * lz;
-      indoorTrip.pos.y = car.position.y + K.seat.top - (KELO_LEG_Y - KELO_THIGH_R);
+      const K = LA_KUBER, car = d.car, c = Math.cos(yaw), sn = Math.sin(yaw), lx = K.seat.x, lz = K.seat.z, P = indoorTrip.pos;
+      const x0 = P.x, y0 = P.y, z0 = P.z, r0 = indoorTrip.rotY;
+      P.x = car.position.x + c * lx + sn * lz;
+      P.z = car.position.z - sn * lx + c * lz;
+      P.y = car.position.y + K.seat.top - (KELO_LEG_Y - KELO_THIGH_R);
       indoorTrip.rotY = yaw + Math.PI / 2;
+      if (d.rider && typeof keloGroup !== 'undefined' && keloGroup) {
+        keloGroup.position.x += P.x - x0; keloGroup.position.y += P.y - y0; keloGroup.position.z += P.z - z0;
+        keloGroup.rotation.y += indoorTrip.rotY - r0;
+      }
     }
 // Drive a route to its end: frame by frame (W.ticks); with no frames for half a second (a hidden tab), ten
 // times a second from a timer instead

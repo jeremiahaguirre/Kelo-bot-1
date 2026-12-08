@@ -79,13 +79,34 @@ function farmHaulBoxUnseen(pts, pad = 2, h = 4, always = false) {
       S.box.makeEmpty();
       for (const p of pts) { const y = getAnalyticalGroundHeight(p.x, p.z); S.box.expandByPoint(S.v.set(p.x, y, p.z)); S.box.expandByPoint(S.v.set(p.x, y + h, p.z)); }
       S.box.expandByScalar(pad);
-      // (past the game's own draw distance: the graphics level's drawDist, cut to where the fog leaves 1% of a thing
-      // showing, js/chunks.js chunkDrawDistance. Every part of it is that far away: nothing of it shows)
-      if (typeof chunkDrawDistance === 'function' && S.box.distanceToPoint(camera.position) > chunkDrawDistance()) return true;
       camera.updateMatrixWorld();
+      // (so far off that nothing of it shows: its nearest corner deeper than farmHaulGoneDepth())
+      if (farmHaulNearestDepth(S.box) > farmHaulGoneDepth()) return true;
       S.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       S.fr.setFromProjectionMatrix(S.pm);
       return !S.fr.intersectsBox(S.box);
+    }
+// How deep into the view (view-space depth, what the fog uses) a thing has to be to be gone: past the camera's far
+// plane, past the look's edge fade (js/look.js LOOK.edgeFade.to: everything is fog by then), or where the scene's
+// own fog, as it is right now, leaves under 1% of it showing (FogExp2: shown = exp(-(depth·density)²), so
+// depth > 2.146 / density; linear Fog: its far)
+function farmHaulGoneDepth() {
+      let d = camera.far || 2400;
+      if (typeof LOOK !== 'undefined' && LOOK.edgeFade && LOOK.edgeFade.to) d = Math.min(d, LOOK.edgeFade.to);
+      const f = typeof scene !== 'undefined' && scene ? scene.fog : null;
+      if (f && f.isFogExp2 && f.density > 0) d = Math.min(d, 2.146 / f.density);
+      else if (f && f.isFog && f.far) d = Math.min(d, f.far);
+      return d;
+    }
+const farmHaulCorner = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+function farmHaulNearestDepth(box) {
+      let m = Infinity;
+      for (let i = 0; i < 8; i++) {
+        farmHaulCorner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(camera.matrixWorldInverse);
+        m = Math.min(m, -farmHaulCorner.z);
+      }
+      // (the box reaches round the camera: it is near)
+      return box.containsPoint(camera.position) ? 0 : m;
     }
 function farmHaulUnseen(p) { return farmHaulBoxUnseen([p], 2.5 * FARM_U, 2 * FARM_U); }
 // The whole rig where it would stand at s along a leg
@@ -180,7 +201,7 @@ const FARM_HAUL_ROADS = {
   west: { into: [[106, -106], [140, -120], [182, -170]], out: [[182, -170], [140, -120], [106, -106]] }
 };
 // How long it waits for the lane's start to be out of view before coming in from farther back instead (ms; tests shorten it)
-const FARM_HAUL_WAIT = { in: 180000, giveUp: 360000 };
+const FARM_HAUL_WAIT = { in: 180000, giveUp: 360000, leave: 600000 };
 function farmHaulRoads() {
       const S = farmSite(), R = S && FARM_HAUL_ROADS[S.id];
       if (!R) return null;
@@ -206,15 +227,27 @@ function farmHaulPickSpawn(into) {
 function farmHaulOutPath(legs) { const R = farmHaulRoads(); return R ? legs.out.concat(R.out.slice(1)) : legs.out; }
 async function farmHaulLeave(legs) {
       const P = farmHaulOutPath(legs), Lo = farmHaulLen(legs.out), L = farmHaulLen(P);
-      if (P === legs.out) {
-        await farmHaulDrive(P, false, 4.2);
-        await farmHaulWaitUnseen(P, L, false, 1e12);
-        return;
-      }
-      // (along the lane at its own pace, slowing for the end only if it stops there)
-      await farmHaulDrive(P, false, 4.2, 0, s => s >= Lo && farmHaulRigUnseen(P, s, false));
-      const s = farmHaulV.lastS != null ? farmHaulV.lastS : L;
-      while (!farmHaulRigUnseen(P, Math.min(s, L), false)) await farmPause(1000);
+      if (P === legs.out) await farmHaulDrive(P, false, 4.2);
+      // (along the lane at its own pace, then on along the road to the first spot out of view)
+      else await farmHaulDrive(P, false, 4.2, 0, s => s >= Lo && farmHaulRigUnseen(P, s, false));
+      const s = Math.min(farmHaulV.lastS != null ? farmHaulV.lastS : L, L);
+      if (await farmHaulWaitUnseen(P, s, false, FARM_HAUL_WAIT.leave)) return true;
+      // still in view past the cap: it stays parked where it is (it is never hidden in view) and goes once it is
+      // out of view; the hauler is free for the next visit meanwhile (a fresh rig)
+      farmHaulParkOut(P, s);
+      return false;
+    }
+function farmHaulParkOut(P, s) {
+      // (the cattle aboard stay in its box with it)
+      const parked = { truck: farmHaulV.truck, trailer: farmHaulV.trailer, P, s, aboard: farmHaulV.aboard || [] };
+      farmHaulV.truck = null; farmHaulV.trailer = null; farmHaulV.aboard = [];
+      farmLog('The hauler is parked out on the road: it goes once no one is watching');
+      (async () => {
+        while (!farmHaulRigUnseen(parked.P, parked.s, false)) await farmPause(2000);
+        await farmHaulDrawnFrame();
+        [parked.truck, parked.trailer].forEach(m => { if (!m) return; m.visible = false; if (m.parent) m.parent.remove(m); });
+        parked.aboard.forEach(q => { q.boarded = false; if (typeof farm2V !== 'undefined') farm2V.sprites.delete(q.id); });
+      })();
     }
 // Wait (up to a few minutes) until nobody can see the whole rig where it appears or disappears
 async function farmHaulWaitUnseen(P, s, rev, ms = 180000) {
@@ -392,7 +425,7 @@ async function farm2ShipDepartures() {
       if (!ids.length) return true;
       await farmGo(farm2PenSpot(), 240000);
       const r = await farmHaulVisit({ load: ids });
-      return r ? true : { type: 'time', label: 'the hauler' };
+      return r ? true : { type: 'time', label: 'the hauler (coming another time)', until: Date.now() + 10 * 60000 / farmFastK() };
     }
 
 // --- Farm supplies: unpacked at the Post Office, on the farm's books when they get there -------------------------

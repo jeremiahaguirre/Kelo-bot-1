@@ -190,6 +190,13 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
 - For anything visual: take screenshots, look at them, and compare against the design sheets on `design/map-plan`.
 - For anything new: a test that runs the feature in the game the way a player would see it.
 - Report the actual numbers. Never write "tests pass" without running them.
+- Code map (Jeremiah asked for it on 2026-12-08): use Graphify (`graphifyy` on PyPI, Apache-2.0) to find code fast.
+  - Install outside the repo: `python3 -m venv <scratch>/gvenv && <scratch>/gvenv/bin/pip install graphifyy`.
+  - Build or refresh from the checkout: `<scratch>/gvenv/bin/graphify update .` (about 15 s, code only, no AI service, nothing leaves the machine). Re-run it after pulling or switching branch.
+  - Keep it out of git: add `graphify-out/` to `.git/info/exclude`. Never commit `graphify-out/`.
+  - Use: `graphify def NAME`, `graphify callers NAME`, `graphify callees NAME`, `graphify affected "NAME"`, `graphify outline FILE`.
+  - The `js/*.js` files share one global scope, so the map misses some cross-file calls. Confirm every "no callers" or "nothing affected" answer with `rg` before relying on it.
+  - Do not run its LLM steps (`label`, semantic extraction); they would send code to an outside AI service.
 
 ### 4.4 Talking to Jeremiah
 - Call him "Jeremiah" in every reply.

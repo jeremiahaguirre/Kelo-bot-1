@@ -1,57 +1,43 @@
 // Kelo-bot-1 — js/lastudio.js
-// The studio lot (sheets C-102 and C-103) and Kelo-1's acting.
-// North block: the security gatehouse and vehicle gates on Beachfront Boulevard, the casting and
+// The studio lot (sheets C-102 and C-103) and Kelo-1's acting career.
+// North block: Art Deco security gatehouse and vehicle gates on Beachfront Boulevard, the casting and
 // production offices (a lobby with the casting board, an audition room), costume and make-up, the camera
-// and grip equipment store, the equipment yard, the scenic shop and prop storage, and the backlot street
-// sets (false fronts round a square). South block: three sound stages with sound-proof doors and red
-// "rolling" lights; Stage 2 is fitted out inside (lighting grid, lights on stands, two cameras, a boom,
-// the director's chair, video village and the set of the day).
+// and grip equipment store, the equipment yard (light towers, crane, real-size grip/generator trucks),
+// the scenic shop and prop storage, and the backlot street sets (false fronts round a square where
+// exterior scenes are filmed). South block: three sound stages with sound-proof doors, concrete access
+// ramps and red "rolling" lights; Stage 2 is fitted out inside (lighting grid, Fresnel spots on stands,
+// two cameras, a boom, the director's chair, video village and the set of the day).
 //
-// Acting: he reads the casting notices, auditions on a mark in front of the casting table, gets the part,
-// goes through costume and make-up, then shoots the scene on Stage 2: places, lights, camera rolling,
-// slate, action; he walks to his marks and plays his beats on the director's cues; cut; several takes;
-// a wrap. He is paid (walletEarn) and a poster of the role, with a still from the shoot, goes up in his
-// Museum (state.murals kind 'laPoster'). His roles: state.la.roles [{ id, title, at, fee, takes, still }].
+// Acting career: Kelo-1 progresses from Background Extra -> Day Player -> Supporting Cast -> Featured
+// Lead -> Award-Nominated Star (earning an indie feature lead and a Hollywood Walk of Fame star). He
+// reads the casting notices, auditions on a mark (stretch roles can earn a callback + craft instead of
+// an automatic part), goes through costume and make-up, then shoots on Stage 2 or the Backlot Street
+// Sets. Each wrapped shoot pays once (walletEarn) and hangs a live-lit poster in his Museum.
+// Career state: state.la.career (migrated lazily from state.la.roles on old saves without double pay).
 
-// The roles on offer (made-up productions). beats: what he does at each mark, and the line he says.
+const LA_ACTING_RANKS = [
+  { rank: 0, title: 'Background Extra', credits: 0, distinct: 0, payBonus: 0, perk: 'Commercials & backlot crowd calls' },
+  { rank: 1, title: 'Day Player', credits: 2, distinct: 2, payBonus: 0.15, perk: '+15% acting fees · Drama, Western & Adventure roles' },
+  { rank: 2, title: 'Supporting Cast', credits: 4, distinct: 3, payBonus: 0.30, perk: '+30% acting fees · Noir, Musical & Sci-Fi roles' },
+  { rank: 3, title: 'Featured Lead', credits: 7, distinct: 5, payBonus: 0.50, perk: '+50% acting fees · Spy & Backlot Thriller leads' },
+  { rank: 4, title: 'Award-Nominated Star', credits: 10, distinct: 6, payBonus: 0.75, perk: '+75% acting fees · Indie Feature lead & Walk of Fame Star' }
+];
+
+// The roles on offer (made-up productions). minRank: career rank required (stretch auditions open 1 rank up).
+// location: 'stage2' | 'backlot'; backdrop (for backlot): which false front on the backlot square.
 const LA_ROLES = [
-  { id: 'diner', title: 'Diner at Dawn', genre: 'Drama', set: 'diner', fee: 380, poster: ['#1f2937', '#f59e0b'],
-    notice: 'DRAMA · "Diner at Dawn" · a quiet robot who orders coffee and changes a stranger\'s day',
-    beats: [{ mark: 0, act: 'think', line: 'Coffee, black. Like the sky before sunrise.' }, { mark: 1, act: 'water', line: 'Morning. Let me top off your mug before you go.' }, { mark: 2, act: 'greet', line: 'Funny. I came in for coffee and stayed for the company.' }],
+  { id: 'cafe_extra', title: 'Coffee House Crowd', genre: 'Commercial', set: 'cafe_extra', minRank: 0, location: 'backlot', backdrop: 'DINER', fee: 220, poster: ['#451a03', '#fcd34d'],
+    notice: 'EXTRA CALL · "Coffee House Crowd" (Backlot) · a friendly robot ordering espresso on a sunny street',
+    beats: [{ mark: 0, act: 'greet', line: 'Morning! One oat-oil latte for the patio table, please.' }, { mark: 1, act: 'inspect', line: 'Best street-corner aroma in all of Los Angeles.' }, { mark: 2, act: 'celebrate', line: 'Cheers to a bright start on the boulevard!' }],
     scripts: [
-      [{ mark: 0, act: 'think', line: 'Coffee, black. Like the sky before sunrise.' }, { mark: 1, act: 'water', line: 'Morning. Let me top off your mug before you go.' }, { mark: 2, act: 'greet', line: 'Funny. I came in for coffee and stayed for the company.' }],
-      [{ mark: 0, act: 'inspect', line: 'Rain on the neon sign… and the pie case is still warm.' }, { mark: 1, act: 'greet', line: 'Pull up a stool. Nobody should eat breakfast alone.' }, { mark: 2, act: 'celebrate', line: 'To new friends and second cups!' }],
-      [{ mark: 0, act: 'water', line: 'Two sugars, steady pour, and a quiet booth.' }, { mark: 1, act: 'think', line: 'You know, every regular here has a story.' }, { mark: 2, act: 'greet', line: 'See you tomorrow at six, pal.' }]
+      [{ mark: 0, act: 'greet', line: 'Morning! One oat-oil latte for the patio table, please.' }, { mark: 1, act: 'inspect', line: 'Best street-corner aroma in all of Los Angeles.' }, { mark: 2, act: 'celebrate', line: 'Cheers to a bright start on the boulevard!' }],
+      [{ mark: 0, act: 'think', line: 'Checking the menu board… croissant or cinnamon roll?' }, { mark: 1, act: 'water', line: 'Steady pour, not a single drop spilled on the sidewalk.' }, { mark: 2, act: 'greet', line: 'Save me a seat by the awning tomorrow!' }]
     ],
     costumes: [
-      { label: 'cream diner cap & crimson neckerchief', makeup: 'warm cheek blush', wear: [{ kind: 'cap', color: 0xf5f5f4 }, { kind: 'scarf', color: 0xdc2626 }, { kind: 'blush', color: 0xfb7185 }] },
-      { label: 'espresso cap & amber bow-tie', makeup: 'golden star freckle', wear: [{ kind: 'cap', color: 0x451a03 }, { kind: 'bowtie', color: 0xf59e0b }, { kind: 'star', color: 0xfde047 }] }
+      { label: 'barista cap & sunny amber scarf', makeup: 'warm sunlit blush', wear: [{ kind: 'cap', color: 0x78350f }, { kind: 'scarf', color: 0xf59e0b }, { kind: 'blush', color: 0xfb7185 }] },
+      { label: 'cream street cap & espresso bow-tie', makeup: 'morning patio glow', wear: [{ kind: 'cap', color: 0xf5f5f4 }, { kind: 'bowtie', color: 0x451a03 }, { kind: 'blush', color: 0xfda4af }] }
     ] },
-  { id: 'starship', title: 'Starlight Run', genre: 'Science fiction', set: 'starship', fee: 520, poster: ['#0b1020', '#38bdf8'],
-    notice: 'SCI-FI · "Starlight Run" · a ship\'s engineer robot who saves the day',
-    beats: [{ mark: 0, act: 'typeStand', line: 'Captain, the core is holding… barely.' }, { mark: 1, act: 'twist', line: 'Give me ten seconds and a plasma wrench.' }, { mark: 2, act: 'celebrate', line: 'Engines are back! Let\'s go home.' }],
-    scripts: [
-      [{ mark: 0, act: 'typeStand', line: 'Captain, the core is holding… barely.' }, { mark: 1, act: 'twist', line: 'Give me ten seconds and a plasma wrench.' }, { mark: 2, act: 'celebrate', line: 'Engines are back! Let\'s go home.' }],
-      [{ mark: 0, act: 'machine', line: 'Rerouting shields to deck three — hang on!' }, { mark: 1, act: 'inspect', line: 'The warp coil just needed a gentle tap.' }, { mark: 2, act: 'greet', line: 'Course plotted for Earth, Captain!' }],
-      [{ mark: 0, act: 'inspect', line: 'Sensor sweep shows an asteroid field ahead.' }, { mark: 1, act: 'typeStand', line: 'Engaging thrusters… threading the needle now!' }, { mark: 2, act: 'celebrate', line: 'Cleared the belt without a scratch!' }]
-    ],
-    costumes: [
-      { label: 'cyan holo-visor & fleet badge', makeup: 'metallic visor sheen', wear: [{ kind: 'visor', color: 0x38bdf8 }, { kind: 'badge', color: 0x38bdf8 }] },
-      { label: 'comms headset & gold fleet badge', makeup: 'nebula silver star', wear: [{ kind: 'headphones', color: 0x1e293b }, { kind: 'badge', color: 0xfacc15 }, { kind: 'star', color: 0x7dd3fc }] }
-    ] },
-  { id: 'saloon', title: 'Dust and Daylight', genre: 'Western', set: 'saloon', fee: 450, poster: ['#3b1d0e', '#fbbf24'],
-    notice: 'WESTERN · "Dust and Daylight" · a polite tin stranger rides into town',
-    beats: [{ mark: 0, act: 'greet', line: 'Afternoon, folks. Name\'s Kelo.' }, { mark: 1, act: 'water', line: 'I\'m not here for trouble. Just a tall glass of milk.' }, { mark: 2, act: 'celebrate', line: 'Well, that settles it. Drinks are on me.' }],
-    scripts: [
-      [{ mark: 0, act: 'greet', line: 'Afternoon, folks. Name\'s Kelo.' }, { mark: 1, act: 'water', line: 'I\'m not here for trouble. Just a tall glass of milk.' }, { mark: 2, act: 'celebrate', line: 'Well, that settles it. Drinks are on me.' }],
-      [{ mark: 0, act: 'inspect', line: 'High noon already, and my boots are full of canyon dust.' }, { mark: 1, act: 'think', line: 'A good sheriff listens before drawing conclusions.' }, { mark: 2, act: 'greet', line: 'Much obliged, partner. Ride safe!' }],
-      [{ mark: 0, act: 'greet', line: 'Howdy, town! Heard you needed a steady hand.' }, { mark: 1, act: 'twist', line: 'Just tightening the stagecoach wheel for ya.' }, { mark: 2, act: 'celebrate', line: 'Yeehaw! Back on the trail!' }]
-    ],
-    costumes: [
-      { label: 'saddle-brown hat & crimson bandana', makeup: 'sunlit cheek blush', wear: [{ kind: 'hat', color: 0x78350f, band: 0xfbbf24 }, { kind: 'bandana', color: 0xb91c1c }, { kind: 'blush', color: 0xfca5a5 }] },
-      { label: 'tan trail hat & sheriff star badge', makeup: 'desert dust highlight', wear: [{ kind: 'hat', color: 0xa16207, band: 0x1c1917 }, { kind: 'badge', color: 0xfbbf24 }, { kind: 'bandana', color: 0x0f766e }] }
-    ] },
-  { id: 'cereal', title: 'Sunny Crunch (commercial)', genre: 'Commercial', set: 'kitchen', fee: 260, poster: ['#fde68a', '#dc2626'],
+  { id: 'cereal', title: 'Sunny Crunch (commercial)', genre: 'Commercial', set: 'kitchen', minRank: 0, location: 'stage2', fee: 260, poster: ['#fde68a', '#dc2626'],
     notice: 'COMMERCIAL · a cheerful robot for a breakfast-cereal advert',
     beats: [{ mark: 0, act: 'greet', line: 'Good morning, world!' }, { mark: 1, act: 'water', line: 'Pour the milk — hear that sunny crunch!' }, { mark: 2, act: 'celebrate', line: 'Sunny Crunch! Breakfast that smiles back.' }],
     scripts: [
@@ -63,7 +49,43 @@ const LA_ROLES = [
       { label: 'sunny yellow cap & red bow-tie', makeup: 'rosy cheeks & gold star', wear: [{ kind: 'cap', color: 0xfacc15 }, { kind: 'bowtie', color: 0xdc2626 }, { kind: 'blush', color: 0xfb7185 }, { kind: 'star', color: 0xfde047 }] },
       { label: 'cherry-red cap & bright neckerchief', makeup: 'cheerful cheek blush', wear: [{ kind: 'cap', color: 0xdc2626 }, { kind: 'scarf', color: 0xfacc15 }, { kind: 'blush', color: 0xfda4af }] }
     ] },
-  { id: 'noir', title: 'Rain on Pier 4', genre: 'Noir', set: 'noir', fee: 490, poster: ['#0f172a', '#94a3b8'],
+  { id: 'diner', title: 'Diner at Dawn', genre: 'Drama', set: 'diner', minRank: 1, location: 'stage2', fee: 380, poster: ['#1f2937', '#f59e0b'],
+    notice: 'DRAMA · "Diner at Dawn" · a quiet robot who orders coffee and changes a stranger\'s day',
+    beats: [{ mark: 0, act: 'think', line: 'Coffee, black. Like the sky before sunrise.' }, { mark: 1, act: 'water', line: 'Morning. Let me top off your mug before you go.' }, { mark: 2, act: 'greet', line: 'Funny. I came in for coffee and stayed for the company.' }],
+    scripts: [
+      [{ mark: 0, act: 'think', line: 'Coffee, black. Like the sky before sunrise.' }, { mark: 1, act: 'water', line: 'Morning. Let me top off your mug before you go.' }, { mark: 2, act: 'greet', line: 'Funny. I came in for coffee and stayed for the company.' }],
+      [{ mark: 0, act: 'inspect', line: 'Rain on the neon sign… and the pie case is still warm.' }, { mark: 1, act: 'greet', line: 'Pull up a stool. Nobody should eat breakfast alone.' }, { mark: 2, act: 'celebrate', line: 'To new friends and second cups!' }],
+      [{ mark: 0, act: 'water', line: 'Two sugars, steady pour, and a quiet booth.' }, { mark: 1, act: 'think', line: 'You know, every regular here has a story.' }, { mark: 2, act: 'greet', line: 'See you tomorrow at six, pal.' }]
+    ],
+    costumes: [
+      { label: 'cream diner cap & crimson neckerchief', makeup: 'warm cheek blush', wear: [{ kind: 'cap', color: 0xf5f5f4 }, { kind: 'scarf', color: 0xdc2626 }, { kind: 'blush', color: 0xfb7185 }] },
+      { label: 'espresso cap & amber bow-tie', makeup: 'golden star freckle', wear: [{ kind: 'cap', color: 0x451a03 }, { kind: 'bowtie', color: 0xf59e0b }, { kind: 'star', color: 0xfde047 }] }
+    ] },
+  { id: 'saloon', title: 'Dust and Daylight', genre: 'Western', set: 'saloon', minRank: 1, location: 'backlot', backdrop: 'SALOON', fee: 450, poster: ['#3b1d0e', '#fbbf24'],
+    notice: 'WESTERN · "Dust and Daylight" (Backlot) · a polite tin stranger rides into town',
+    beats: [{ mark: 0, act: 'greet', line: 'Afternoon, folks. Name\'s Kelo.' }, { mark: 1, act: 'water', line: 'I\'m not here for trouble. Just a tall glass of milk.' }, { mark: 2, act: 'celebrate', line: 'Well, that settles it. Drinks are on me.' }],
+    scripts: [
+      [{ mark: 0, act: 'greet', line: 'Afternoon, folks. Name\'s Kelo.' }, { mark: 1, act: 'water', line: 'I\'m not here for trouble. Just a tall glass of milk.' }, { mark: 2, act: 'celebrate', line: 'Well, that settles it. Drinks are on me.' }],
+      [{ mark: 0, act: 'inspect', line: 'High noon already, and my boots are full of canyon dust.' }, { mark: 1, act: 'think', line: 'A good sheriff listens before drawing conclusions.' }, { mark: 2, act: 'greet', line: 'Much obliged, partner. Ride safe!' }],
+      [{ mark: 0, act: 'greet', line: 'Howdy, town! Heard you needed a steady hand.' }, { mark: 1, act: 'twist', line: 'Just tightening the stagecoach wheel for ya.' }, { mark: 2, act: 'celebrate', line: 'Yeehaw! Back on the trail!' }]
+    ],
+    costumes: [
+      { label: 'saddle-brown hat & crimson bandana', makeup: 'sunlit cheek blush', wear: [{ kind: 'hat', color: 0x78350f, band: 0xfbbf24 }, { kind: 'bandana', color: 0xb91c1c }, { kind: 'blush', color: 0xfca5a5 }] },
+      { label: 'tan trail hat & sheriff star badge', makeup: 'desert dust highlight', wear: [{ kind: 'hat', color: 0xa16207, band: 0x1c1917 }, { kind: 'badge', color: 0xfbbf24 }, { kind: 'bandana', color: 0x0f766e }] }
+    ] },
+  { id: 'forest', title: 'Valley of the Pines', genre: 'Adventure', set: 'forest', minRank: 1, location: 'stage2', fee: 430, poster: ['#064e3b', '#6ee7b7'],
+    notice: 'ADVENTURE · "Valley of the Pines" · a trail-blazing robot charting an ancient redwood valley',
+    beats: [{ mark: 0, act: 'inspect', line: 'These redwoods were standing before the first gears turned.' }, { mark: 1, act: 'greet', line: 'Look! The ridge trail opens right onto the river.' }, { mark: 2, act: 'celebrate', line: 'Mapped from canyon to crest — what a view!' }],
+    scripts: [
+      [{ mark: 0, act: 'inspect', line: 'These redwoods were standing before the first gears turned.' }, { mark: 1, act: 'greet', line: 'Look! The ridge trail opens right onto the river.' }, { mark: 2, act: 'celebrate', line: 'Mapped from canyon to crest — what a view!' }],
+      [{ mark: 0, act: 'think', line: 'Compass points north… moss grows thick on the cedar bark.' }, { mark: 1, act: 'water', line: 'Fresh mountain spring water — cool and clear.' }, { mark: 2, act: 'celebrate', line: 'We found the lost lookout!' }],
+      [{ mark: 0, act: 'paint', line: 'Sketching the pine-line horizon into my field journal.' }, { mark: 1, act: 'inspect', line: 'Eagle tracks by the wooden signpost!' }, { mark: 2, act: 'greet', line: 'Follow me up the pass, crew!' }]
+    ],
+    costumes: [
+      { label: 'forest ranger hat & emerald bandana', makeup: 'outdoorsy cheek glow', wear: [{ kind: 'hat', color: 0x14532d, band: 0xd97706 }, { kind: 'bandana', color: 0x059669 }, { kind: 'blush', color: 0xfda4af }] },
+      { label: 'explorer cap & trail-scout badge', makeup: 'pine-gold star emblem', wear: [{ kind: 'cap', color: 0x065f46 }, { kind: 'scarf', color: 0xd97706 }, { kind: 'badge', color: 0x34d399 }] }
+    ] },
+  { id: 'noir', title: 'Rain on Pier 4', genre: 'Noir', set: 'noir', minRank: 2, location: 'stage2', fee: 490, poster: ['#0f172a', '#94a3b8'],
     notice: 'NOIR · "Rain on Pier 4" · a rain-slicked detective robot with one last clue',
     beats: [{ mark: 0, act: 'think', line: 'The fog rolled in at midnight. So did the truth.' }, { mark: 1, act: 'inspect', line: 'A brass key, still warm from someone\'s pocket.' }, { mark: 2, act: 'greet', line: 'Case closed, harbor master. Tell the papers.' }],
     scripts: [
@@ -75,19 +97,7 @@ const LA_ROLES = [
       { label: 'slate detective fedora & dark shades', makeup: 'noir shadow tint', wear: [{ kind: 'fedora', color: 0x1e293b, band: 0x64748b }, { kind: 'sunglasses', color: 0x0f172a }] },
       { label: 'charcoal fedora & trench scarf', makeup: 'silver detective pin', wear: [{ kind: 'fedora', color: 0x18181b, band: 0x94a3b8 }, { kind: 'scarf', color: 0x334155 }, { kind: 'badge', color: 0xcbd5e1 }] }
     ] },
-  { id: 'vault', title: 'The Clockwork Vault', genre: 'Spy', set: 'vault', fee: 560, poster: ['#18181b', '#eab308'],
-    notice: 'SPY · "The Clockwork Vault" · a tuxedoed robot cracking the world\'s trickiest safe',
-    beats: [{ mark: 0, act: 'twist', line: 'Three tumblers left. Quiet as a wristwatch.' }, { mark: 1, act: 'typeStand', line: 'Bypassing the laser grid… steady.' }, { mark: 2, act: 'celebrate', line: 'Vault\'s open! And not a single alarm.' }],
-    scripts: [
-      [{ mark: 0, act: 'twist', line: 'Three tumblers left. Quiet as a wristwatch.' }, { mark: 1, act: 'typeStand', line: 'Bypassing the laser grid… steady.' }, { mark: 2, act: 'celebrate', line: 'Vault\'s open! And not a single alarm.' }],
-      [{ mark: 0, act: 'inspect', line: 'Swiss gears, titanium bolts… impressive.' }, { mark: 1, act: 'machine', line: 'Entering the final sequence on the keypad.' }, { mark: 2, act: 'greet', line: 'Agent Kelo-1, mission accomplished.' }],
-      [{ mark: 0, act: 'think', line: 'Left to seven… right to twelve… listen for the click.' }, { mark: 1, act: 'twist', line: 'One last turn of the brass wheel.' }, { mark: 2, act: 'celebrate', line: 'Got the golden blueprint! Time to vanish.' }]
-    ],
-    costumes: [
-      { label: 'tuxedo bow-tie & spy shades', makeup: 'gold lapel emblem', wear: [{ kind: 'bowtie', color: 0x111827 }, { kind: 'sunglasses', color: 0x111827 }, { kind: 'badge', color: 0xeab308 }] },
-      { label: 'amber spy visor & midnight bow-tie', makeup: 'stealth visor sheen', wear: [{ kind: 'visor', color: 0xf59e0b }, { kind: 'bowtie', color: 0x1e293b }, { kind: 'badge', color: 0xfacc15 }] }
-    ] },
-  { id: 'roxy', title: 'Encore at the Roxy', genre: 'Musical', set: 'roxy', fee: 470, poster: ['#4c0519', '#fb7185'],
+  { id: 'roxy', title: 'Encore at the Roxy', genre: 'Musical', set: 'roxy', minRank: 2, location: 'stage2', fee: 470, poster: ['#4c0519', '#fb7185'],
     notice: 'MUSICAL · "Encore at the Roxy" · a tap-dancing stage robot stealing the spotlight',
     beats: [{ mark: 0, act: 'greet', line: 'Good evening, Los Angeles! Ready for a show?' }, { mark: 1, act: 'paint', line: 'One, two, three — hit the brass!' }, { mark: 2, act: 'celebrate', line: 'Thank you! We\'ll be here all season!' }],
     scripts: [
@@ -99,19 +109,210 @@ const LA_ROLES = [
       { label: 'velvet top hat & rose bow-tie', makeup: 'crimson stage rouge', wear: [{ kind: 'tophat', color: 0x18181b, band: 0xfb7185 }, { kind: 'bowtie', color: 0xe11d48 }, { kind: 'blush', color: 0xfb7185 }] },
       { label: 'gold-band top hat & starlight makeup', makeup: 'gold star & stage blush', wear: [{ kind: 'tophat', color: 0x4c0519, band: 0xfacc15 }, { kind: 'bowtie', color: 0xfacc15 }, { kind: 'star', color: 0xfde047 }, { kind: 'blush', color: 0xfda4af }] }
     ] },
-  { id: 'forest', title: 'Valley of the Pines', genre: 'Adventure', set: 'forest', fee: 430, poster: ['#064e3b', '#6ee7b7'],
-    notice: 'ADVENTURE · "Valley of the Pines" · a trail-blazing robot charting an ancient redwood valley',
-    beats: [{ mark: 0, act: 'inspect', line: 'These redwoods were standing before the first gears turned.' }, { mark: 1, act: 'greet', line: 'Look! The ridge trail opens right onto the river.' }, { mark: 2, act: 'celebrate', line: 'Mapped from canyon to crest — what a view!' }],
+  { id: 'starship', title: 'Starlight Run', genre: 'Science fiction', set: 'starship', minRank: 2, location: 'stage2', fee: 520, poster: ['#0b1020', '#38bdf8'],
+    notice: 'SCI-FI · "Starlight Run" · a ship\'s engineer robot who saves the day',
+    beats: [{ mark: 0, act: 'typeStand', line: 'Captain, the core is holding… barely.' }, { mark: 1, act: 'twist', line: 'Give me ten seconds and a plasma wrench.' }, { mark: 2, act: 'celebrate', line: 'Engines are back! Let\'s go home.' }],
     scripts: [
-      [{ mark: 0, act: 'inspect', line: 'These redwoods were standing before the first gears turned.' }, { mark: 1, act: 'greet', line: 'Look! The ridge trail opens right onto the river.' }, { mark: 2, act: 'celebrate', line: 'Mapped from canyon to crest — what a view!' }],
-      [{ mark: 0, act: 'think', line: 'Compass points north… moss grows thick on the cedar bark.' }, { mark: 1, act: 'water', line: 'Fresh mountain spring water — cool and clear.' }, { mark: 2, act: 'celebrate', line: 'We found the lost lookout!' }],
-      [{ mark: 0, act: 'paint', line: 'Sketching the pine-line horizon into my field journal.' }, { mark: 1, act: 'inspect', line: 'Eagle tracks by the wooden signpost!' }, { mark: 2, act: 'greet', line: 'Follow me up the pass, crew!' }]
+      [{ mark: 0, act: 'typeStand', line: 'Captain, the core is holding… barely.' }, { mark: 1, act: 'twist', line: 'Give me ten seconds and a plasma wrench.' }, { mark: 2, act: 'celebrate', line: 'Engines are back! Let\'s go home.' }],
+      [{ mark: 0, act: 'machine', line: 'Rerouting shields to deck three — hang on!' }, { mark: 1, act: 'inspect', line: 'The warp coil just needed a gentle tap.' }, { mark: 2, act: 'greet', line: 'Course plotted for Earth, Captain!' }],
+      [{ mark: 0, act: 'inspect', line: 'Sensor sweep shows an asteroid field ahead.' }, { mark: 1, act: 'typeStand', line: 'Engaging thrusters… threading the needle now!' }, { mark: 2, act: 'celebrate', line: 'Cleared the belt without a scratch!' }]
     ],
     costumes: [
-      { label: 'forest ranger hat & emerald bandana', makeup: 'outdoorsy cheek glow', wear: [{ kind: 'hat', color: 0x14532d, band: 0xd97706 }, { kind: 'bandana', color: 0x059669 }, { kind: 'blush', color: 0xfda4af }] },
-      { label: 'explorer cap & trail-scout badge', makeup: 'pine-gold star emblem', wear: [{ kind: 'cap', color: 0x065f46 }, { kind: 'scarf', color: 0xd97706 }, { kind: 'badge', color: 0x34d399 }] }
+      { label: 'cyan holo-visor & fleet badge', makeup: 'metallic visor sheen', wear: [{ kind: 'visor', color: 0x38bdf8 }, { kind: 'badge', color: 0x38bdf8 }] },
+      { label: 'comms headset & gold fleet badge', makeup: 'nebula silver star', wear: [{ kind: 'headphones', color: 0x1e293b }, { kind: 'badge', color: 0xfacc15 }, { kind: 'star', color: 0x7dd3fc }] }
+    ] },
+  { id: 'vault', title: 'The Clockwork Vault', genre: 'Spy', set: 'vault', minRank: 3, location: 'stage2', fee: 560, poster: ['#18181b', '#eab308'],
+    notice: 'SPY · "The Clockwork Vault" · a tuxedoed robot cracking the world\'s trickiest safe',
+    beats: [{ mark: 0, act: 'twist', line: 'Three tumblers left. Quiet as a wristwatch.' }, { mark: 1, act: 'typeStand', line: 'Bypassing the laser grid… steady.' }, { mark: 2, act: 'celebrate', line: 'Vault\'s open! And not a single alarm.' }],
+    scripts: [
+      [{ mark: 0, act: 'twist', line: 'Three tumblers left. Quiet as a wristwatch.' }, { mark: 1, act: 'typeStand', line: 'Bypassing the laser grid… steady.' }, { mark: 2, act: 'celebrate', line: 'Vault\'s open! And not a single alarm.' }],
+      [{ mark: 0, act: 'inspect', line: 'Swiss gears, titanium bolts… impressive.' }, { mark: 1, act: 'machine', line: 'Entering the final sequence on the keypad.' }, { mark: 2, act: 'greet', line: 'Agent Kelo-1, mission accomplished.' }],
+      [{ mark: 0, act: 'think', line: 'Left to seven… right to twelve… listen for the click.' }, { mark: 1, act: 'twist', line: 'One last turn of the brass wheel.' }, { mark: 2, act: 'celebrate', line: 'Got the golden blueprint! Time to vanish.' }]
+    ],
+    costumes: [
+      { label: 'tuxedo bow-tie & spy shades', makeup: 'gold lapel emblem', wear: [{ kind: 'bowtie', color: 0x111827 }, { kind: 'sunglasses', color: 0x111827 }, { kind: 'badge', color: 0xeab308 }] },
+      { label: 'amber spy visor & midnight bow-tie', makeup: 'stealth visor sheen', wear: [{ kind: 'visor', color: 0xf59e0b }, { kind: 'bowtie', color: 0x1e293b }, { kind: 'badge', color: 0xfacc15 }] }
+    ] },
+  { id: 'boulevard_heist', title: 'Midnight on Sunset', genre: 'Thriller', set: 'boulevard_heist', minRank: 3, location: 'backlot', backdrop: 'THEATRE', fee: 620, poster: ['#1e1b4b', '#c084fc'],
+    notice: 'THRILLER · "Midnight on Sunset" (Backlot) · a sharp-eyed courier robot outsmarting rivals outside the marquee',
+    beats: [{ mark: 0, act: 'inspect', line: 'The marquee lights flicker twice — that\'s our signal.' }, { mark: 1, act: 'think', line: 'Two exits on this block, and I checked both locks.' }, { mark: 2, act: 'celebrate', line: 'The reel is safe in the vault. Premiere is back on!' }],
+    scripts: [
+      [{ mark: 0, act: 'inspect', line: 'The marquee lights flicker twice — that\'s our signal.' }, { mark: 1, act: 'think', line: 'Two exits on this block, and I checked both locks.' }, { mark: 2, act: 'celebrate', line: 'The reel is safe in the vault. Premiere is back on!' }],
+      [{ mark: 0, act: 'think', line: 'Quiet street, bright theatre sign, one missing film canister.' }, { mark: 1, act: 'typeStand', line: 'Cross-checking the courier tag by streetlamp glow.' }, { mark: 2, act: 'greet', line: 'Showtime at eight, Director — not a frame missing.' }]
+    ],
+    costumes: [
+      { label: 'midnight fedora & violet theatre scarf', makeup: 'marquee silver highlight', wear: [{ kind: 'fedora', color: 0x0f172a, band: 0xc084fc }, { kind: 'scarf', color: 0x581c87 }, { kind: 'sunglasses', color: 0x020617 }] },
+      { label: 'premiere top hat & sterling badge', makeup: 'spotlight visor sheen', wear: [{ kind: 'tophat', color: 0x1e1b4b, band: 0xe9d5ff }, { kind: 'bowtie', color: 0x9333ea }, { kind: 'badge', color: 0xe2e8f0 }] }
+    ] },
+  { id: 'indie_star', title: 'Okanagan Horizon', genre: 'Indie feature', set: 'indie_star', minRank: 4, location: 'stage2', fee: 850, poster: ['#0c4a6e', '#fbbf24'],
+    notice: 'INDIE FEATURE LEAD · "Okanagan Horizon" · a valley robot\'s journey from a lakeside workshop to the silver screen',
+    beats: [{ mark: 0, act: 'think', line: 'Back home by the lake, every bolt had a reason.' }, { mark: 1, act: 'paint', line: 'You carry the valley with you, even under Hollywood lights.' }, { mark: 2, act: 'celebrate', line: 'Here\'s to building a life one honest day at a time!' }],
+    scripts: [
+      [{ mark: 0, act: 'think', line: 'Back home by the lake, every bolt had a reason.' }, { mark: 1, act: 'paint', line: 'You carry the valley with you, even under Hollywood lights.' }, { mark: 2, act: 'celebrate', line: 'Here\'s to building a life one honest day at a time!' }],
+      [{ mark: 0, act: 'inspect', line: 'Look at that painted skyline — golden sun over pine ridges.' }, { mark: 1, act: 'greet', line: 'Every friend who wrote me a postcard is in this scene.' }, { mark: 2, act: 'celebrate', line: 'Cut and print — that one came straight from the heart!' }]
+    ],
+    costumes: [
+      { label: 'director-gold premiere bow-tie & star emblem', makeup: 'golden festival starlight', wear: [{ kind: 'bowtie', color: 0xf59e0b }, { kind: 'star', color: 0xfde047 }, { kind: 'badge', color: 0xfbbf24 }] },
+      { label: 'festival fedora & lake-blue scarf', makeup: 'warm premiere blush', wear: [{ kind: 'fedora', color: 0x0c4a6e, band: 0xfbbf24 }, { kind: 'scarf', color: 0x0284c7 }, { kind: 'star', color: 0xfef08a }] }
     ] }
 ];
+
+// --- Acting career state & old-save migration ---------------------------------------------------------------
+function laCareerRankFor(credits, distinctCount) {
+      let best = LA_ACTING_RANKS[0];
+      for (let i = 0; i < LA_ACTING_RANKS.length; i++) {
+        const r = LA_ACTING_RANKS[i];
+        if (credits >= r.credits && distinctCount >= r.distinct) best = r;
+      }
+      return best;
+    }
+
+function laCareerState() {
+      const L = laState();
+      if (!L.career || typeof L.career !== 'object' || Array.isArray(L.career)) {
+        // Lazy migration from old saves that only stored state.la.roles (never re-credits money)
+        const roles = Array.isArray(L.roles) ? L.roles : [];
+        const seen = [];
+        let earned = 0;
+        let lastAt = 0;
+        roles.forEach(r => {
+          if (!r) return;
+          if (r.id && !seen.includes(r.id)) seen.push(r.id);
+          if (typeof r.fee === 'number' && Number.isFinite(r.fee) && r.fee > 0) earned += r.fee;
+          if (typeof r.at === 'number' && r.at > lastAt) lastAt = r.at;
+        });
+        const credits = roles.length;
+        const rankInfo = laCareerRankFor(credits, seen.length);
+        L.career = {
+          v: 1,
+          credits,
+          auditions: credits,
+          craft: Math.min(100, credits * 10),
+          rank: rankInfo.rank,
+          distinctIds: seen,
+          totalEarned: earned,
+          callbacks: {},
+          indieDone: seen.includes('indie_star'),
+          walkOfFameAt: rankInfo.rank >= 4 ? (lastAt || Date.now()) : 0,
+          lastRoleAt: lastAt
+        };
+      }
+      const C = L.career;
+      if (typeof C.credits !== 'number' || !Number.isFinite(C.credits) || C.credits < 0) C.credits = 0;
+      if (typeof C.auditions !== 'number' || !Number.isFinite(C.auditions) || C.auditions < C.credits) C.auditions = C.credits;
+      if (typeof C.craft !== 'number' || !Number.isFinite(C.craft)) C.craft = 0;
+      C.craft = Math.max(0, Math.min(100, Math.round(C.craft)));
+      if (!Array.isArray(C.distinctIds)) C.distinctIds = [];
+      if (typeof C.totalEarned !== 'number' || !Number.isFinite(C.totalEarned) || C.totalEarned < 0) C.totalEarned = 0;
+      if (!C.callbacks || typeof C.callbacks !== 'object' || Array.isArray(C.callbacks)) C.callbacks = {};
+      if (typeof C.indieDone !== 'boolean') C.indieDone = C.distinctIds.includes('indie_star');
+      if (typeof C.walkOfFameAt !== 'number' || !Number.isFinite(C.walkOfFameAt)) C.walkOfFameAt = 0;
+      const computed = laCareerRankFor(C.credits, C.distinctIds.length);
+      C.rank = Math.max(typeof C.rank === 'number' ? Math.min(LA_ACTING_RANKS.length - 1, Math.max(0, C.rank)) : 0, computed.rank);
+      return C;
+    }
+
+function laCareerRank(career = laCareerState()) {
+      return LA_ACTING_RANKS[Math.min(LA_ACTING_RANKS.length - 1, Math.max(0, career.rank || 0))];
+    }
+function laCareerNextRank(career = laCareerState()) {
+      const idx = (career.rank || 0) + 1;
+      return idx < LA_ACTING_RANKS.length ? LA_ACTING_RANKS[idx] : null;
+    }
+function laRoleFee(role, rank = laCareerState().rank) {
+      const info = LA_ACTING_RANKS[Math.min(LA_ACTING_RANKS.length - 1, Math.max(0, rank || 0))];
+      return Math.round((role.fee || 0) * (1 + (info ? info.payBonus : 0)));
+    }
+function laAuditionPass(role, career = laCareerState(), rng = Math.random) {
+      const need = role.minRank || 0;
+      if (need <= career.rank) return true;
+      if (career.callbacks && career.callbacks[role.id]) return true;
+      // Stretch audition (1 rank above): scales honestly with craft, never unfair
+      const chance = Math.min(0.85, 0.25 + (career.craft || 0) / 100);
+      return rng() < chance;
+    }
+function laCareerRecordCallback(role) {
+      const C = laCareerState();
+      C.auditions += 1;
+      C.craft = Math.min(100, C.craft + 12);
+      C.callbacks[role.id] = true;
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      laCareerRefreshUI();
+      return C;
+    }
+function laCareerRecordRole(rec, role) {
+      const C = laCareerState();
+      const prevRank = C.rank;
+      C.credits += 1;
+      C.auditions += 1;
+      C.craft = Math.min(100, C.craft + 10);
+      if (role && role.id && !C.distinctIds.includes(role.id)) C.distinctIds.push(role.id);
+      if (role && role.id && C.callbacks[role.id]) delete C.callbacks[role.id];
+      C.totalEarned += (rec && rec.fee) || 0;
+      C.lastRoleAt = (rec && rec.at) || Date.now();
+      if (role && role.id === 'indie_star') C.indieDone = true;
+      const computed = laCareerRankFor(C.credits, C.distinctIds.length);
+      if (computed.rank > C.rank) C.rank = computed.rank;
+      let earnedStar = false;
+      if (C.rank >= 4 && !C.walkOfFameAt) {
+        C.walkOfFameAt = C.lastRoleAt;
+        earnedStar = true;
+      }
+      return { prevRank, newRank: C.rank, promoted: C.rank > prevRank, earnedStar, rankInfo: laCareerRank(C) };
+    }
+function laCareerRefreshUI() {
+      try { if (typeof renderLaStorePanel === 'function') renderLaStorePanel(); } catch (e) {}
+    }
+function laCareerCardHtml() {
+      const esc = typeof escapeHtml === 'function' ? escapeHtml : s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const C = laCareerState(), cur = laCareerRank(C), next = laCareerNextRank(C);
+      const money = typeof walletMoney === 'function' ? walletMoney(C.totalEarned) : `$${C.totalEarned}`;
+      const cbList = Object.keys(C.callbacks || {}).map(id => { const r = LA_ROLES.find(x => x.id === id); return r ? r.title : null; }).filter(Boolean);
+      const nextLine = next
+        ? `Next rank: ${esc(next.title)} (${Math.min(C.credits, next.credits)}/${next.credits} credits · ${Math.min(C.distinctIds.length, next.distinct)}/${next.distinct} distinct roles)`
+        : 'Top acting rank reached — Hollywood Boulevard legend!';
+      return `<div class="mt-3 p-2.5 rounded-lg bg-slate-900/60 border border-slate-700/60" id="laActingCareerCard">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="ui-section-title">Acting Career · <span class="text-amber-300">${esc(cur.title)}</span></div>
+          ${C.walkOfFameAt ? '<span class="ui-chip">★ Walk of Fame Star</span>' : `<span class="text-2xs text-slate-400">Rank ${cur.rank + 1}/${LA_ACTING_RANKS.length}</span>`}
+        </div>
+        <div class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-2xs text-slate-300">
+          <span>Credits: <strong>${C.credits}</strong></span>
+          <span>Distinct roles: <strong>${C.distinctIds.length}/${LA_ROLES.length}</strong></span>
+          <span>Craft: <strong>${C.craft}%</strong></span>
+          <span>Earned: <strong>${esc(money)}</strong></span>
+        </div>
+        <div class="mt-1.5 h-1.5 w-full rounded bg-slate-800 overflow-hidden" role="progressbar" aria-label="Acting craft" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${C.craft}">
+          <div class="h-full bg-amber-400" style="width:${C.craft}%"></div>
+        </div>
+        <div class="mt-1 text-2xs text-slate-400">${nextLine}</div>
+        ${cbList.length ? `<div class="mt-1 text-2xs text-amber-300">Callback ready: ${cbList.map(esc).join(', ')}</div>` : ''}
+      </div>`;
+    }
+function laInjectCareerPanel() {
+      if (typeof document === 'undefined' || typeof laOwned !== 'function' || !laOwned()) return;
+      const box = document.getElementById('laStoreBody');
+      if (!box) return;
+      const old = document.getElementById('laActingCareerCard');
+      if (old) old.remove();
+      const wrap = document.createElement('div');
+      wrap.innerHTML = laCareerCardHtml();
+      const card = wrap.firstElementChild;
+      if (!card) return;
+      // Insert cleanly before "His films" or Balance section
+      const titles = box.querySelectorAll('.ui-section-title');
+      const anchor = titles.length ? titles[0].parentElement : null;
+      if (anchor && anchor.parentElement === box) box.insertBefore(card, anchor);
+      else box.appendChild(card);
+    }
+if (typeof renderLaStorePanel === 'function') {
+  const laOrigStorePanel = renderLaStorePanel;
+  renderLaStorePanel = function () {
+      laOrigStorePanel.apply(this, arguments);
+      laInjectCareerPanel();
+    };
+}
+
 
 // --- Studio north ----------------------------------------------------------------------------------------
 function laBuildStudioNorth(W) {
@@ -176,9 +377,14 @@ function laBuildStudioNorth(W) {
       offices.g.add(of);
       laPolRooftopUnits(offices.roof, ow, 24, 8.75, { count: 2, hatch: true });
       const oi = laInteriorGroup(offices.g, offices.F);
-      // the casting board (cork, pinned notices) on the lobby's west wall
-      laBox(oi, 0.12, 2.0, 4.0, new THREE.MeshStandardMaterial({ color: 0xb08968, roughness: 0.9 }), -ow / 2 + 0.45, 1.8, -4.0);
-      LA_ROLES.forEach((r, i) => { const n = laSignPlane(r.title, 0.86, 0.62, { bg: '#fffbeb', fg: '#1f2937', font: 'bold 28px Georgia, serif' }); n.position.set(-ow / 2 + 0.53, 1.45 + (i % 2) * 0.78, -5.42 + Math.floor(i / 2) * 0.95); n.rotation.y = Math.PI / 2; oi.add(n); });
+      // the casting board (cork, pinned notices) on the lobby's west wall (3 rows x 4 cols for all roles)
+      laBox(oi, 0.12, 2.2, 4.8, new THREE.MeshStandardMaterial({ color: 0xb08968, roughness: 0.9 }), -ow / 2 + 0.45, 1.85, -4.0);
+      LA_ROLES.forEach((r, i) => {
+        const n = laSignPlane(r.title, 0.92, 0.52, { bg: '#fffbeb', fg: '#1f2937', font: 'bold 26px Georgia, serif' });
+        n.position.set(-ow / 2 + 0.53, 1.2 + (i % 3) * 0.65, -5.65 + Math.floor(i / 3) * 1.1);
+        n.rotation.y = Math.PI / 2;
+        oi.add(n);
+      });
       // waiting chairs in the lobby
       [-2.5, -1.7, -0.9].forEach(zz => intChairLA(oi, -ow / 2 + 3.2, zz - 6.0, Math.PI / 2));
       // the audition room (east half): a partition with a doorway, the casting table and two casting people
@@ -529,10 +735,26 @@ function laPickGig(role) {
       const costumeIdx = pickIdx(costumes.length, prev && prev.clip ? prev.clip.costumeIdx : -1);
       return { ...role, beats: scripts[scriptIdx], costume: costumes[costumeIdx], scriptIdx, costumeIdx };
     }
-function laNextRole() {
-      const done = (laState().roles || []).map(r => r.id);
-      const base = LA_ROLES.find(r => !done.includes(r.id)) || LA_ROLES[Math.floor(Math.random() * LA_ROLES.length)];
-      return laPickGig(base);
+function laNextRole(career = laCareerState()) {
+      const done = career.distinctIds || [];
+      const rank = career.rank || 0;
+      const cbs = career.callbacks || {};
+      // 1. Return for any open callback first
+      const cbRole = LA_ROLES.find(r => cbs[r.id]);
+      if (cbRole) return laPickGig({ ...cbRole, isCallback: true });
+      // 2. Unplayed role at or below current rank
+      const eligibleNew = LA_ROLES.filter(r => (r.minRank || 0) <= rank && !done.includes(r.id));
+      if (eligibleNew.length) return laPickGig(eligibleNew[0]);
+      // 3. Stretch audition 1 rank above when craft is building or all current-tier roles are done
+      const stretch = LA_ROLES.filter(r => (r.minRank || 0) === rank + 1 && !done.includes(r.id));
+      if (stretch.length && (career.craft >= 25 || !eligibleNew.length)) return laPickGig({ ...stretch[0], isStretch: true });
+      // 4. Replay an eligible role (avoiding repeating the exact last role when possible)
+      const eligible = LA_ROLES.filter(r => (r.minRank || 0) <= rank);
+      const pool = eligible.length ? eligible : LA_ROLES;
+      const lastId = (laState().roles && laState().roles[0] && laState().roles[0].id) || null;
+      const alt = pool.filter(r => r.id !== lastId);
+      const list = alt.length ? alt : pool;
+      return laPickGig(list[Math.floor(Math.random() * list.length)]);
     }
 
 // The casting board, the audition
@@ -543,48 +765,76 @@ async function laAudition(W) {
       await laWait(1200);
       await laGoTo('casting', W);
       laShowRoomOf(of, true);
-      await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.0), S(-of.Wd / 2 + 1.6, -4.2)]);
-      laFace(laShopYaw(of, -Math.PI / 2));
-      const board = S(-of.Wd / 2 + 0.5, -4.0, LA_CURB + 0.05 + 1.9), bv = new THREE.Vector3(board.x + LA_ORIGIN.x, board.y, board.z + LA_ORIGIN.z);
-      const focus = () => bv;
-      if (typeof setKeloFocus === 'function') setKeloFocus(focus);
-      indoorTrip.pose = () => keloAction('inspect');
-      const role = laNextRole();
-      state.moodTitle = 'Reading the casting notices';
-      await laCaption(`Casting board: ${role.notice}`, 3200);
-      indoorTrip.pose = null;
-      if (typeof clearKeloFocus === 'function') clearKeloFocus(focus);
-      state.speechBubble = `"${role.title}"… I could do that!`;
-      // wait his turn on a lobby chair
-      const ch = S(-of.Wd / 2 + 3.2, -7.7);
-      await laWalkLocal([S(-of.Wd / 2 + 4.6, -4.2), S(-of.Wd / 2 + 4.2, -7.7)]);
-      laFace(laShopYaw(of, -Math.PI / 2));
-      indoorTrip.pos.x = ch.x + LA_ORIGIN.x; indoorTrip.pos.z = ch.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.05 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
-      indoorTrip.pose = () => keloAction('sit');
-      await laCaption('Casting assistant: "Kelo-1? They\'re ready for you."', 2600);
-      indoorTrip.pose = null;
-      const up = S(-of.Wd / 2 + 4.2, -7.7);
-      indoorTrip.pos.x = up.x + LA_ORIGIN.x; indoorTrip.pos.z = up.z + LA_ORIGIN.z; indoorTrip.pos.y = up.y;
-      await laWait(1200);
-      // into the audition room, onto the mark facing the casting table
-      await laWalkLocal([S(1.0, -7.7), S(3.2, -7.5), S(9.0, -7.5)]);
-      laFace(laShopYaw(of, Math.PI));
-      await laCaption('Casting director: "Whenever you\'re ready."', 2200);
-      for (const b of role.beats.slice(0, 2)) {
-        indoorTrip.pose = () => keloAction(b.act);
-        state.speechBubble = b.line;
-        await laWait(2600);
+      let focus = null;
+      try {
+        await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.0), S(-of.Wd / 2 + 1.6, -4.2)]);
+        laFace(laShopYaw(of, -Math.PI / 2));
+        const board = S(-of.Wd / 2 + 0.5, -4.0, LA_CURB + 0.05 + 1.9), bv = new THREE.Vector3(board.x + LA_ORIGIN.x, board.y, board.z + LA_ORIGIN.z);
+        focus = () => bv;
+        if (typeof setKeloFocus === 'function') setKeloFocus(focus);
+        indoorTrip.pose = () => keloAction('inspect');
+        const career = laCareerState();
+        const role = laNextRole(career);
+        state.moodTitle = role.isCallback ? `Callback audition: "${role.title}"` : 'Reading the casting notices';
+        await laCaption(`Casting board: ${role.notice}`, 3200);
         indoorTrip.pose = null;
-        await laWait(400);
+        if (typeof clearKeloFocus === 'function') clearKeloFocus(focus);
+        focus = null;
+        state.speechBubble = role.isCallback
+          ? `It's my callback for "${role.title}" — I practiced all week!`
+          : `"${role.title}"… I could do that!`;
+        // wait his turn on a lobby chair
+        const ch = S(-of.Wd / 2 + 3.2, -7.7);
+        await laWalkLocal([S(-of.Wd / 2 + 4.6, -4.2), S(-of.Wd / 2 + 4.2, -7.7)]);
+        laFace(laShopYaw(of, -Math.PI / 2));
+        indoorTrip.pos.x = ch.x + LA_ORIGIN.x; indoorTrip.pos.z = ch.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.05 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
+        indoorTrip.pose = () => keloAction('sit');
+        await laCaption('Casting assistant: "Kelo-1? They\'re ready for you."', 2600);
+        indoorTrip.pose = null;
+        const up = S(-of.Wd / 2 + 4.2, -7.7);
+        indoorTrip.pos.x = up.x + LA_ORIGIN.x; indoorTrip.pos.z = up.z + LA_ORIGIN.z; indoorTrip.pos.y = up.y;
+        await laWait(1200);
+        // into the audition room, onto the mark facing the casting table
+        await laWalkLocal([S(1.0, -7.7), S(3.2, -7.5), S(9.0, -7.5)]);
+        laFace(laShopYaw(of, Math.PI));
+        await laCaption('Casting director: "Whenever you\'re ready."', 2200);
+        for (const b of role.beats.slice(0, 2)) {
+          indoorTrip.pose = () => keloAction(b.act);
+          state.speechBubble = b.line;
+          await laWait(2600);
+          indoorTrip.pose = null;
+          await laWait(400);
+        }
+        state.speechBubble = '';
+        const passed = laAuditionPass(role, career);
+        if (!passed) {
+          laCareerRecordCallback(role);
+          await laCaption('Casting director: "Good instincts, Kelo-1 — tighten that second beat and come back for a callback."', 3400);
+          indoorTrip.pose = () => keloAction('think');
+          state.speechBubble = `They asked me back for a callback on "${role.title}"! Next time it's mine.`;
+          await laWait(2000);
+          indoorTrip.pose = null;
+          state.speechBubble = '';
+          if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({
+            time: 'In LA', location: 'Casting & Production Offices, Los Angeles', mood: '🎭 Auditioning',
+            vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+            text: `Dear Diary, I auditioned for "${role.title}" (${role.genre.toLowerCase()}) at the studio casting office. It was a stretch role above my current rank (${laCareerRank(career).title}), and the casting director gave me notes and invited me back for a callback. No part today, no pay yet, but my craft grew to ${career.craft}%.`
+          });
+          await laWalkLocal([S(3.2, -7.5), S(1.0, -7.7), S(0, -2.0), S(0, 1.8, LA_CURB)]);
+          return null;
+        }
+        const venueLabel = role.location === 'backlot' ? 'Backlot Street Sets' : 'Stage 2';
+        await laCaption(`Casting director: "Lovely. You've got the part! ${venueLabel} — costume first."`, 3000);
+        indoorTrip.pose = () => keloAction('celebrate');
+        await laWait(1600);
+        indoorTrip.pose = null;
+        await laWalkLocal([S(3.2, -7.5), S(1.0, -7.7), S(0, -2.0), S(0, 1.8, LA_CURB)]);
+        return role;
+      } finally {
+        indoorTrip.pose = null;
+        if (focus && typeof clearKeloFocus === 'function') clearKeloFocus(focus);
+        laShowRoomOf(of, false);
       }
-      state.speechBubble = '';
-      await laCaption('Casting director: "Lovely. You\'ve got the part! Stage 2 — costume first."', 3000);
-      indoorTrip.pose = () => keloAction('celebrate');
-      await laWait(1600);
-      indoorTrip.pose = null;
-      await laWalkLocal([S(3.2, -7.5), S(1.0, -7.7), S(0, -2.0), S(0, 1.8, LA_CURB)]);
-      laShowRoomOf(of, false);
-      return role;
     }
 
 // Costume and make-up: in the chair at the mirror, fitted with the role's look
@@ -593,26 +843,63 @@ async function laMakeup(W, role) {
       const costume = role.costume || { label: 'studio wardrobe', makeup: 'visor polish', wear: [] };
       await laGoTo('costume', W);
       laShowRoomOf(cs, true);
-      await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.0), S(-2.8, -16.6)]);
-      laFace(laShopYaw(cs, Math.PI));
-      const ch = S(-4.0, -17.2);
-      indoorTrip.pos.x = ch.x + LA_ORIGIN.x; indoorTrip.pos.z = ch.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.05 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
-      indoorTrip.pose = () => keloAction('sit');
-      const makeupOnly = costume.wear.filter(w => ['blush', 'star', 'visor', 'badge'].includes(w.kind));
-      if (makeupOnly.length && typeof laSetStageCostume === 'function') laSetStageCostume(makeupOnly);
-      await laCaption(`Make-up: "Adding ${costume.makeup}… steady now."`, 2200);
-      if (costume.wear.length && typeof laSetStageCostume === 'function') laSetStageCostume(costume.wear);
-      await laCaption(`Costume: "Fitted with the ${costume.label}!"`, 2200);
-      indoorTrip.pose = null;
-      const up = S(-2.8, -16.6);
-      indoorTrip.pos.x = up.x + LA_ORIGIN.x; indoorTrip.pos.z = up.z + LA_ORIGIN.z; indoorTrip.pos.y = up.y;
-      indoorTrip.pose = () => keloAction('celebrate');
-      state.speechBubble = `Whoa — this ${costume.label} looks ready for the cameras!`;
-      await laWait(1600);
-      indoorTrip.pose = null;
-      state.speechBubble = '';
-      await laWalkLocal([S(0, -2.0), S(0, 1.8, LA_CURB)]);
-      laShowRoomOf(cs, false);
+      try {
+        await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.0), S(-2.8, -16.6)]);
+        laFace(laShopYaw(cs, Math.PI));
+        const ch = S(-4.0, -17.2);
+        indoorTrip.pos.x = ch.x + LA_ORIGIN.x; indoorTrip.pos.z = ch.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.05 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
+        indoorTrip.pose = () => keloAction('sit');
+        const makeupOnly = costume.wear.filter(w => ['blush', 'star', 'visor', 'badge'].includes(w.kind));
+        if (makeupOnly.length && typeof laSetStageCostume === 'function') laSetStageCostume(makeupOnly);
+        await laCaption(`Make-up: "Adding ${costume.makeup}… steady now."`, 2200);
+        if (costume.wear.length && typeof laSetStageCostume === 'function') laSetStageCostume(costume.wear);
+        await laCaption(`Costume: "Fitted with the ${costume.label}!"`, 2200);
+        indoorTrip.pose = null;
+        const up = S(-2.8, -16.6);
+        indoorTrip.pos.x = up.x + LA_ORIGIN.x; indoorTrip.pos.z = up.z + LA_ORIGIN.z; indoorTrip.pos.y = up.y;
+        indoorTrip.pose = () => keloAction('celebrate');
+        state.speechBubble = `Whoa — this ${costume.label} looks ready for the cameras!`;
+        await laWait(1600);
+        indoorTrip.pose = null;
+        state.speechBubble = '';
+        await laWalkLocal([S(0, -2.0), S(0, 1.8, LA_CURB)]);
+      } finally {
+        indoorTrip.pose = null;
+        laShowRoomOf(cs, false);
+      }
+    }
+
+// Record a wrapped shoot: single wallet ledger entry, career progression, Museum poster, honest diary
+function laRecordWrappedShoot(W, role, takes, still, venueName) {
+      const L = laState();
+      const career = laCareerState();
+      const fee = laRoleFee(role, career.rank);
+      L.roles = L.roles || [];
+      const rec = {
+        id: role.id, title: role.title, genre: role.genre, location: role.location || 'stage2',
+        at: Date.now(), fee, takes, still,
+        clip: {
+          v: 2, role: role.id, takes, scriptIdx: role.scriptIdx || 0, costumeIdx: role.costumeIdx || 0,
+          beats: role.beats, costume: role.costume || null,
+          skin: typeof keloEquippedSkinId === 'function' ? keloEquippedSkinId() : 'classic'
+        }
+      };
+      L.roles.unshift(rec);
+      if (L.roles.length > 36) L.roles.length = 36;
+      const prog = laCareerRecordRole(rec, role);
+      walletEarn(fee, 'acting', `Acting fee: ${role.title}`);
+      laAddPoster(rec, role);
+      const promoText = prog.promoted ? ` Promoted to ${prog.rankInfo.title}!` : '';
+      const starText = prog.earnedStar ? ' I earned a star on the Hollywood Walk of Fame!' : '';
+      state.speechBubble = `I got paid ${walletMoney(fee)} for acting!${promoText}${starText} I'm putting the poster in my Museum.`;
+      if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({
+        time: 'In LA', location: `${venueName}, Los Angeles`, mood: '🎬 On set',
+        vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+        text: `Dear Diary, I acted today! I read the casting notices, auditioned, and got a part in "${role.title}" (${role.genre.toLowerCase()}). In costume (${(role.costume && role.costume.label) || 'studio wardrobe'}), I hit my marks at ${venueName} under the lights while the cameras rolled: ${takes} takes, then "That's a wrap!" They paid me ${walletMoney(fee)} (${prog.rankInfo.title}, credit #${career.credits}).${promoText}${starText} The poster is going up in my Museum.`
+      });
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      laCareerRefreshUI();
+      return { rec, fee, prog };
     }
 
 // The shoot on Stage 2
@@ -694,17 +981,7 @@ async function laShoot(W, role) {
         try { shot(1, true); still = laFilmStill(st); } catch (e) { still = null; }
         laTrip.shot = null;
         // paid, and the role goes in his books and his Museum
-        const L = laState();
-        L.roles = L.roles || [];
-        const rec = { id: role.id, title: role.title, genre: role.genre, at: Date.now(), fee: role.fee, takes, still, clip: { v: 2, role: role.id, takes, scriptIdx: role.scriptIdx || 0, costumeIdx: role.costumeIdx || 0, beats: role.beats, costume: role.costume || null, skin: typeof keloEquippedSkinId === 'function' ? keloEquippedSkinId() : 'classic' } };
-        L.roles.unshift(rec);
-        if (L.roles.length > 24) L.roles.length = 24;
-        walletEarn(role.fee, 'acting', `Acting fee: ${role.title}`);
-        laAddPoster(rec, role);
-        state.speechBubble = `I got paid ${walletMoney(role.fee)} for acting! I'm putting the poster in my Museum.`;
-        if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'In LA', location: 'Sound Stage 2, Los Angeles', mood: '🎬 On set', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-          text: `Dear Diary, I acted today! I read the casting notices, auditioned, and got a part in "${role.title}" (${role.genre.toLowerCase()}). In costume (${(role.costume && role.costume.label) || 'studio wardrobe'}), I hit my marks on Stage 2 under the lights while the cameras rolled: ${takes} takes, then "That's a wrap!" They paid me ${walletMoney(role.fee)}. The poster is going up in my Museum.` });
-        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+        laRecordWrappedShoot(W, role, takes, still, 'Sound Stage 2');
       } finally {
         laTrip.shot = null;
         setLights(false);

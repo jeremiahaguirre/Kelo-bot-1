@@ -1244,7 +1244,7 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
           return 'turned-back';
         }
         // (he could not get to the aircraft: no trip, no diary of one)
-        if (plan.mode === 'fly' && (await runFlyTrip(plan)) === false) { renderAllUI(); return 'turned-back'; }
+        if (plan.mode === 'fly') { if ((await runFlyTrip(plan)) === false) { renderAllUI(); return 'turned-back'; } }
         else if (plan.mode !== 'haul') await runDirectTrip(plan);
         const skill = typeof skillCandidates === 'function' && skillCandidates().find(c => c.vehicle === v);
         if (skill && typeof gainSkill === 'function') gainSkill(skill.key, skill.label, 8);

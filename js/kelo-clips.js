@@ -504,8 +504,8 @@ const KELO_CLIP_DEFS = {
   // duck his head under the roof's edge and lower himself in, then swing his legs in and sit back
   getInCoupe: { k: [
     [0, { root: 1, tilt: 1 }],
-    [0.45, keloClipSquat(0.3, { bodyX: 0.55, headX: 0.35, lArmX: -0.5, rArmX: -0.9, rElbowX: -0.6, rGrip: 0.8, root: 0.9, tilt: 0.75 }), 's'],
-    [1.05, { lLegX: -1.4, rLegX: -1.4, lKneeX: 1.5, rKneeX: 1.5, lift: -0.05, bodyX: 0.45, headX: 0.3, lArmX: -0.5, rArmX: -0.6, root: 0.3, tilt: 0.45 }, 's'],
+    [0.45, keloClipSquat(0.42, { bodyX: 0.6, headX: 0.45, lArmX: -0.5, rArmX: -0.9, rElbowX: -0.6, rGrip: 0.8, root: 0.9, tilt: 0.75 }), 's'],
+    [1.05, { lLegX: -1.4, rLegX: -1.4, lKneeX: 1.5, rKneeX: 1.5, lift: -0.12, bodyX: 0.55, headX: 0.42, lArmX: -0.5, rArmX: -0.6, root: 0.3, tilt: 0.45 }, 's'],
     [1.6, kpm(KP.coupe, { lLegX: -1.6, rLegX: -1.6, lKneeX: 1.3, rKneeX: 1.3, bodyX: 0.05, headX: 0.1, root: 0.06, tilt: 0.08 }), 's'],
     [2.05, kpm(KP.coupe, { root: 0, tilt: 0 }), 'b']] },
   coupeRide: { k: [
@@ -520,8 +520,8 @@ const KELO_CLIP_DEFS = {
   // Out on to the kerb: legs out first, lean forward, a hand on the door frame, up and out under the roof's edge
   getOutCoupe: { k: [
     [0, kpm(KP.coupe, { root: 1, tilt: 1 })],
-    [0.5, { lLegX: -1.4, rLegX: -1.4, lKneeX: 1.5, rKneeX: 1.5, bodyX: 0.35, headX: 0.3, rArmX: -1.2, rElbowX: -0.7, rGrip: 0.8, root: 0.85, tilt: 0.5 }, 's'],
-    [1.1, keloClipSquat(0.3, { bodyX: 0.55, headX: 0.35, rArmX: -0.9, rElbowX: -0.6, rGrip: 0.8, root: 0.35, tilt: 0.15 }), 's'],
+    [0.5, { lLegX: -1.4, rLegX: -1.4, lKneeX: 1.5, rKneeX: 1.5, lift: -0.08, bodyX: 0.5, headX: 0.42, rArmX: -1.2, rElbowX: -0.7, rGrip: 0.8, root: 0.85, tilt: 0.5 }, 's'],
+    [1.1, keloClipSquat(0.42, { bodyX: 0.6, headX: 0.45, rArmX: -0.9, rElbowX: -0.6, rGrip: 0.8, root: 0.35, tilt: 0.15 }), 's'],
     [1.6, keloClipSquat(0.06, { bodyX: 0.1, root: 0, tilt: 0 }), 'o'],
     [1.9, { root: 0 }, 'b']] },
   // Getting into a vehicle: grab, step up, swing in, settle; and out again

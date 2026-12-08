@@ -526,6 +526,7 @@ async function quarryRunPlan(t) {
           if (r === 'no explosives') { agendaWait(t.id, { type: 'supply', label: 'a box of blasting explosives (dynamite)', items: [GROUND_JOBS.quarrying.materials[0].re.source] }); return 'waiting'; }
           if (r === 'stuck') { agendaWait(t.id, { type: 'owner', label: 'a clear path to the quarry' }); return 'waiting'; }
           if (r === 'broken') { agendaWait(t.id, { type: 'machine', label: 'the quarry excavator and dump truck to be fuelled and ready' }); return 'waiting'; }
+          if (typeof r === 'string' && r.startsWith('blast refused')) { agendaWait(t.id, { type: 'time', label: `a safe moment to fire the face (${r.slice(15)})`, until: Date.now() + 30 * 60000 }); return 'waiting'; }
           return r;
         }
       } finally { quarryBusy = null; state.isPracticing = false; quarryJobActive = false; }
@@ -539,22 +540,18 @@ async function quarryShift() {
       const face = { x: QUARRY_MOUTH.x - quarryReach(Q) * 0.7, z: QUARRY_MOUTH.z - quarryReach(Q) * 0.7 };
       // 1. drill a row of holes behind the face
       if (!(await quarryWorkAt({ x: face.x - 3, z: face.z - 3 }, 9000, 'digging', 'Drilling the blast holes'))) return 'stuck';
-      // 2. charge them and fire from well back (real blastRock when available, consuming 1 explosives unit)
-      let blasted = false;
-      if (typeof blastRock === 'function') {
-        if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, 1500, 'normal', 'Fetching explosives from the magazine'))) return 'stuck';
-        const res = await blastRock(face, { r: 4.5, forQuarry: true });
-        if (res && res.ok) { quarryConsumeExplosive(); blasted = true; }
+      // 2. charge them and fire from well back (js/blasting.js blastRock: the retreat, the warning, the cut in the
+      // face, the flying rock and the boom; one explosives unit). If it can't be fired safely there is no shot:
+      // the shift stops and he says why (no quieter shot without rock or sound instead)
+      if (typeof blastRock !== 'function') return 'no blasting';
+      if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, 1500, 'normal', 'Fetching explosives from the magazine'))) return 'stuck';
+      const res = await blastRock(face, { r: 4.5, forQuarry: true });
+      if (!res || !res.ok) {
+        const why = (res && res.why) || 'the shot could not be fired';
+        quarryNote('Quarry shift stopped', '🧨', `I didn't fire the face today: ${why}. No shot, no rock to load.`);
+        return 'blast refused: ' + why;
       }
-      if (!blasted) {
-        if (!(await quarryWorkAt({ x: face.x - 2, z: face.z - 2 }, 5000, 'crouching', 'Charging the holes'))) return 'stuck';
-        if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, 2500, 'normal', 'Clearing the quarry for the blast'))) return 'stuck';
-        state.speechBubble = 'Fire in the hole! Three... two... one...';
-        renderAllUI();
-        quarryConsumeExplosive();
-        quarryBlastFx(face);
-        await new Promise(r => setTimeout(r, 4000));
-      }
+      quarryConsumeExplosive();
       // 3. load the shot rock with the excavator, 4. haul it to the crusher in the dump truck
       const ex = quarryMachine(QUARRY_EXCAVATOR_RE), tr = quarryMachine(QUARRY_TRUCK_RE);
       const faceSpot = { x: face.x + 4, z: face.z + 4 }, loadSpot = { x: face.x + 9, z: face.z + 6 }, crushSpot = { x: S.crusher.x - 8, z: S.crusher.z };
@@ -619,24 +616,6 @@ async function quarryShift() {
       savePersistentBrainState();
       return true;
     }
-// Dust and a thump at the face
-function quarryBlastFx(p) {
-      if (typeof scene === 'undefined' || !scene) return;
-      const y = getAnalyticalGroundHeight(p.x, p.z), g = new THREE.Group();
-      const mat = new THREE.MeshStandardMaterial({ color: 0xb8ab94, roughness: 1, transparent: true, opacity: 0.75, depthWrite: false });
-      for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(2 + Math.random() * 3, 10, 8), mat); m.position.set((Math.random() - 0.5) * 16, Math.random() * 6, (Math.random() - 0.5) * 10); g.add(m); }
-      g.position.set(p.x, y + 2, p.z);
-      scene.add(g);
-      const t0 = performance.now();
-      const step = () => {
-        const k = (performance.now() - t0) / 9000;
-        if (k >= 1) { scene.remove(g); g.traverse(o => o.geometry && o.geometry.dispose()); mat.dispose(); return; }
-        g.scale.setScalar(1 + k * 2.4); g.position.y = y + 2 + k * 10; mat.opacity = 0.75 * (1 - k);
-        requestAnimationFrame(step);
-      };
-      step();
-      if (typeof camera !== 'undefined' && Math.hypot(camera.position.x - p.x, camera.position.z - p.z) < 200 && typeof shakeCamera === 'function') shakeCamera(0.4);
-    }
 // His own plants take what they need first (up to each bin's capacity)
 function quarrySupplyPlants() {
       if (typeof ensureAggregatePlantState !== 'function' || typeof plantFeed !== 'function') return 0;
@@ -675,6 +654,7 @@ async function quarryRunShift(t) {
         if (r === 'no explosives') { agendaWait(t.id, { type: 'supply', label: 'a box of blasting explosives (dynamite)', items: [GROUND_JOBS.quarrying.materials[0].re.source] }); return 'waiting'; }
         if (r === 'stuck') { agendaWait(t.id, { type: 'owner', label: 'a clear path to the quarry' }); return 'waiting'; }
         if (r === 'broken') { agendaWait(t.id, { type: 'machine', label: 'the quarry excavator and dump truck to be fuelled and ready' }); return 'waiting'; }
+        if (typeof r === 'string' && r.startsWith('blast refused')) { agendaWait(t.id, { type: 'time', label: `a safe moment to fire the face (${r.slice(15)})`, until: Date.now() + 30 * 60000 }); return 'waiting'; }
         return r;
       } finally { quarryBusy = null; state.isPracticing = false; quarryJobActive = false; }
     }

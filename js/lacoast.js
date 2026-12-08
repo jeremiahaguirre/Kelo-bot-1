@@ -1242,6 +1242,10 @@ LA_BUILDERS.push(function laCoast(W) {
         fwGeo.setAttribute('position', new THREE.BufferAttribute(fwPos, 3));
         const fwMat = new THREE.PointsMaterial({ color: 0xfde047, size: 0.75, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
         const fwPts = new THREE.Points(fwGeo, fwMat);
+        // (its points move every burst, anywhere over the water: its bounds, worked out once at the start, would
+        // cull a burst in plain view)
+        fwPts.frustumCulled = false;
+        fwPts.userData.fx = 'fireworks';
         fwPts.visible = false;
         W.group.add(fwPts);
         const fwColors = [0xfde047, 0x38bdf8, 0xf472b6, 0x4ade80, 0xfb923c];

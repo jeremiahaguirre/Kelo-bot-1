@@ -700,7 +700,7 @@ function laNavPlace(W, id, door, via = []) {
           const ax = b.x - a.x, az = b.z - a.z, l2 = ax * ax + az * az || 1;
           const t = Math.max(0, Math.min(1, ((door.x - a.x) * ax + (door.z - a.z) * az) / l2));
           const x = a.x + ax * t, z = a.z + az * t, d = Math.hypot(door.x - x, door.z - z);
-          if (d < bd) { bd = d; best = { L, i, x, z }; }
+          if (d < bd) { bd = d; best = { L, i, x, z, t }; }
         }
       });
       const n = { id, x: door.x, z: door.z, y: door.y !== undefined ? door.y : LA_CURB };
@@ -708,7 +708,8 @@ function laNavPlace(W, id, door, via = []) {
       const link = (a, b) => { const d = Math.hypot(a.x - b.x, a.z - b.z); N.adj.get(a).push({ n: b, d }); N.adj.get(b).push({ n: a, d }); };
       if (!best) return n;
       const a = best.L.list[best.i - 1], b = best.L.list[best.i];
-      const m = { id: id + ':walk', x: best.x, z: best.z, y: LA_CURB };
+      // (at the line's own height there: a pier deck's, a ramp's, not always the sidewalk's)
+      const m = { id: id + ':walk', x: best.x, z: best.z, y: a.y + (b.y - a.y) * best.t };
       N.nodes.push(m); N.adj.set(m, []);
       // split a-b at m
       N.adj.set(a, N.adj.get(a).filter(e => e.n !== b));

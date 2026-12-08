@@ -240,9 +240,10 @@ function parseChatActionRequest(message) {
       }
       if (/\b(kuber|uber)\b/.test(s)) {
         const inLA = typeof laTripPhase === 'function' && laTripPhase() === 'la';
+        const busyLA = inLA && typeof laLifeNow !== 'undefined' && laLifeNow.running;
         return {
           label: 'Calling a free Kuber',
-          reply: inLA ? 'Calling a free Kuber right now!' : 'I can only hail a free Kuber once I\'m in Los Angeles!',
+          reply: !inLA ? 'I can only hail a free Kuber once I\'m in Los Angeles!' : busyLA ? 'I\'ll call a free Kuber as soon as I\'ve finished what I\'m doing.' : 'Calling a free Kuber right now!',
           run: () => (inLA && typeof laCallKuber === 'function' ? laCallKuber() : false)
         };
       }

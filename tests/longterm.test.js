@@ -88,3 +88,20 @@ test('longterm: multi-year progression, mega-projects, capsules, field guide & s
     assert.ok(sum && sum.includes('Era 1'));
   });
 });
+
+test('longterm: a copy loaded before a sighting keeps the sighting when it is saved', () => {
+  const api = globalThis.keloLongTermApi;
+  const store = new Map();
+  const storage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
+  const stale = api.loadLongTerm(storage);           // the panel's copy, loaded at page load
+  api.recordFieldSighting(stale, 'robin');           // something it saw itself
+  const live = api.loadLongTerm(storage);            // wildlife writes straight to storage
+  api.recordFieldSighting(live, 'mule_deer');
+  api.recordFieldSighting(live, 'mule_deer');
+  api.saveLongTerm(live, storage);
+  api.mergeFieldGuide(stale, api.loadLongTerm(storage)); // what the panel's persist() now does
+  api.saveLongTerm(stale, storage);
+  const after = api.loadLongTerm(storage);
+  assert.equal(after.fieldGuide.mule_deer.count, 2);
+  assert.equal(after.fieldGuide.robin.count, 1);
+});

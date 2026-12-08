@@ -497,38 +497,133 @@ function farm2TreeGeometries() {
       return farm2TreeGeos;
     }
 
-// --- Animals: a body and a separate head (instanced), so the head can go down to graze --------------------
-// Built facing +x, feet on y = 0; the head's pivot is at the top of the neck (headPivot)
-const FARM2_HEAD_PIVOT = { cow: [0.95, 1.25], hen: [0.12, 0.32] };
+// --- Animals: body, neck-and-head, and legs as separate instances ------------------------------------------
+// So a cow can put her muzzle to the grass, fold her legs to lie down, and walk on legs that move.
+// Built facing +x, feet on y = 0, in metres × FARM_U. The sizes (approximate breed figures, not checked against
+// a published source here):
+//   Jersey cow: about 1.25 m at the withers, ~450 kg, a fine, narrow frame (about 0.55 m across the ribs);
+//   Black Angus cow: about 1.30 m at the withers, ~600 kg, a deep, wide body (about 0.7 m across);
+//   ISA Brown hen: about 0.45 m long and 0.4 m tall, ~2 kg.
+// neck: the shoulder point the neck and head swing down from; hip: where each leg hangs from (x, z), at hipY;
+// legL: hip to the ground. The head geometry is built relative to the shoulder point.
+const FARM2_BREEDS = {
+  dairy: { body: [0.78, 0.33, 0.27], bodyY: 0.92, rump: [0.36, 0.33, 0.26], neck: [0.5, 0.98], poll: [0.9, 1.12], hips: [[0.52, 0.16], [0.52, -0.16], [-0.58, 0.16], [-0.58, -0.16]], hipY: 0.8, legL: 0.8, legW: 0.12, tail: -0.86 },
+  beef: { body: [0.85, 0.37, 0.35], bodyY: 0.93, rump: [0.42, 0.38, 0.33], neck: [0.52, 0.98], poll: [0.92, 1.1], hips: [[0.56, 0.2], [0.56, -0.2], [-0.62, 0.2], [-0.62, -0.2]], hipY: 0.78, legL: 0.78, legW: 0.14, tail: -0.94 },
+  hen: { neck: [0.1, 0.3], hip: [0, 0.15], hips: [[0.01, 0.045], [0.01, -0.045]], hipY: 0.15, legL: 0.15, legW: 0.012 }
+};
 let farm2AnimalGeos = null;
 function farm2AnimalGeometries() {
       if (farm2AnimalGeos) return farm2AnimalGeos;
       const U = FARM_U;
-      const cowBody = (coat, legs, udder, belly) => {
-        const p = [farm2Ellipsoid(0.92 * U, 0.42 * U, 0.33 * U, coat, 0, 1.05 * U, 0, 9), farm2Ellipsoid(0.4 * U, 0.38 * U, 0.3 * U, coat, -0.55 * U, 1.1 * U, 0, 7),
-          farm2BoxG(0.42 * U, 0.3 * U, 0.26 * U, coat, 0.82 * U, 1.18 * U, 0, 0, 0, -0.5)];
-        if (belly) p.push(farm2Ellipsoid(0.55 * U, 0.2 * U, 0.3 * U, belly, 0.05 * U, 0.82 * U, 0, 7));
-        [[0.58, 0.18], [0.58, -0.18], [-0.62, 0.18], [-0.62, -0.18]].forEach(([x, z]) => { p.push(farm2BoxG(0.14 * U, 0.78 * U, 0.14 * U, legs, x * U, 0.39 * U, z * U)); p.push(farm2BoxG(0.15 * U, 0.08 * U, 0.15 * U, 0x2a2420, x * U, 0.04 * U, z * U)); });
-        if (udder) { p.push(farm2Ellipsoid(0.2 * U, 0.13 * U, 0.16 * U, udder, -0.45 * U, 0.66 * U, 0, 7)); [[-0.38, 0.07], [-0.38, -0.07], [-0.52, 0.07], [-0.52, -0.07]].forEach(([x, z]) => p.push(farm2CylG(0.02 * U, 0.02 * U, 0.08 * U, 4, udder, x * U, 0.52 * U, z * U))); }
-        p.push(farm2CylG(0.025 * U, 0.02 * U, 0.75 * U, 4, coat, -0.98 * U, 0.85 * U, 0, 0, 0, 0.12)); p.push(farm2Ellipsoid(0.05 * U, 0.1 * U, 0.05 * U, 0x2a2420, -1.02 * U, 0.46 * U, 0, 4));
+      const cowBody = (B, coat, udder, belly) => {
+        const [rx, ry, rz] = B.body, [qx, qy, qz] = B.rump;
+        const p = [farm2Ellipsoid(rx * U, ry * U, rz * U, coat, 0, B.bodyY * U, 0, 10), farm2Ellipsoid(qx * U, qy * U, qz * U, coat, -0.52 * U, (B.bodyY + 0.04) * U, 0, 8),
+          // the shoulders and the top of the legs (the rest of each leg is its own instance)
+          farm2Ellipsoid(0.3 * U, 0.3 * U, rz * 0.95 * U, coat, 0.48 * U, (B.bodyY + 0.02) * U, 0, 7)];
+        if (belly) p.push(farm2Ellipsoid(0.5 * U, 0.16 * U, rz * 0.9 * U, belly, 0.05 * U, (B.bodyY - ry * 0.55) * U, 0, 7));
+        B.hips.forEach(([x, z]) => p.push(farm2Ellipsoid(0.11 * U, 0.16 * U, 0.1 * U, coat, x * U, (B.hipY + 0.02) * U, z * U, 5)));
+        if (udder) { p.push(farm2Ellipsoid(0.19 * U, 0.12 * U, 0.15 * U, udder, -0.45 * U, (B.bodyY - ry - 0.02) * U, 0, 7)); [[-0.38, 0.07], [-0.38, -0.07], [-0.52, 0.07], [-0.52, -0.07]].forEach(([x, z]) => p.push(farm2CylG(0.02 * U, 0.02 * U, 0.07 * U, 4, udder, x * U, (B.bodyY - ry - 0.15) * U, z * U))); }
+        p.push(farm2CylG(0.025 * U, 0.02 * U, 0.7 * U, 4, coat, B.tail * U, (B.bodyY - 0.1) * U, 0, 0, 0, 0.12)); p.push(farm2Ellipsoid(0.05 * U, 0.1 * U, 0.05 * U, 0x2a2420, (B.tail - 0.04) * U, (B.bodyY - 0.48) * U, 0, 4));
         return farmJoinGeos(p);
       };
-      const cowHead = (coat, muzzle) => {
-        // relative to the pivot: the head hangs forward and down from the top of the neck
-        const p = [farm2BoxG(0.5 * U, 0.3 * U, 0.26 * U, coat, 0.28 * U, -0.1 * U, 0, 0, 0, -0.5), farm2BoxG(0.18 * U, 0.2 * U, 0.22 * U, muzzle, 0.55 * U, -0.27 * U, 0, 0, 0, -0.5)];
-        [-1, 1].forEach(s => p.push(farm2BoxG(0.08 * U, 0.05 * U, 0.2 * U, coat, 0.12 * U, 0.02 * U, s * 0.2 * U, 0.3 * s)));
-        [-1, 1].forEach(s => p.push(farm2Ellipsoid(0.025 * U, 0.025 * U, 0.025 * U, 0x101010, 0.33 * U, -0.02 * U, s * 0.13 * U, 4)));
+      // neck and head together, relative to the shoulder point: they swing down as one to graze
+      const cowHead = (B, coat, muzzle) => {
+        const [sx, sy] = B.neck, [px, py] = B.poll, dx = (px - sx) * U, dy = (py - sy) * U, len = Math.hypot(dx, dy);
+        const p = [farm2BoxG(len + 0.1 * U, 0.34 * U, 0.24 * U, coat, dx / 2, dy / 2, 0, 0, 0, Math.atan2(dy, dx))];
+        const head = [farm2BoxG(0.48 * U, 0.28 * U, 0.24 * U, coat, 0.26 * U, -0.1 * U, 0, 0, 0, -0.5), farm2BoxG(0.17 * U, 0.19 * U, 0.21 * U, muzzle, 0.52 * U, -0.26 * U, 0, 0, 0, -0.5)];
+        [-1, 1].forEach(s => head.push(farm2BoxG(0.08 * U, 0.05 * U, 0.2 * U, coat, 0.1 * U, 0.02 * U, s * 0.19 * U, 0.3 * s)));
+        [-1, 1].forEach(s => head.push(farm2Ellipsoid(0.025 * U, 0.025 * U, 0.025 * U, 0x101010, 0.31 * U, -0.02 * U, s * 0.12 * U, 4)));
+        head.forEach(g => { g.translate(dx, dy, 0); p.push(g); });
         return farmJoinGeos(p);
       };
-      const hen = [farm2Ellipsoid(0.16 * U, 0.13 * U, 0.11 * U, 0x8a4a22, 0, 0.24 * U, 0, 7), farm2Ellipsoid(0.08 * U, 0.1 * U, 0.07 * U, 0x6e3a1a, -0.15 * U, 0.33 * U, 0, 5),
-        farm2CylG(0.012 * U, 0.012 * U, 0.14 * U, 4, 0xd9a43a, 0.02 * U, 0.07 * U, 0.04 * U), farm2CylG(0.012 * U, 0.012 * U, 0.14 * U, 4, 0xd9a43a, 0.02 * U, 0.07 * U, -0.04 * U)];
-      const henHead = [farm2Ellipsoid(0.06 * U, 0.065 * U, 0.055 * U, 0x9a5228, 0.03 * U, 0.03 * U, 0, 6), farm2BoxG(0.06 * U, 0.05 * U, 0.015 * U, 0xc81e1e, 0.03 * U, 0.1 * U, 0), farm2Part(new THREE.ConeGeometry(0.018 * U, 0.05 * U, 4), 0xe0b040, 0.1 * U, 0.02 * U, 0, 0, 0, -Math.PI / 2)];
+      // one leg: from the hip (y = 0) down to the ground (y = -legL), with the hoof (or the hen's foot)
+      const cowLeg = (B, colour) => farmJoinGeos([farm2BoxG(B.legW * U, (B.legL - 0.07) * U, B.legW * U, colour, 0, -(B.legL - 0.07) / 2 * U, 0), farm2BoxG((B.legW + 0.01) * U, 0.08 * U, (B.legW + 0.01) * U, 0x2a2420, 0.01 * U, -(B.legL - 0.04) * U, 0)]);
+      const H = FARM2_BREEDS.hen;
+      const hen = [farm2Ellipsoid(0.16 * U, 0.13 * U, 0.11 * U, 0x8a4a22, 0, 0.27 * U, 0, 7), farm2Ellipsoid(0.08 * U, 0.1 * U, 0.07 * U, 0x6e3a1a, -0.15 * U, 0.35 * U, 0, 5)];
+      // the hen's neck and head, relative to its neck point
+      const henHead = [farm2CylG(0.025 * U, 0.035 * U, 0.09 * U, 5, 0x9a5228, 0.01 * U, 0.03 * U, 0, 0, 0, -0.3), farm2Ellipsoid(0.055 * U, 0.06 * U, 0.05 * U, 0x9a5228, 0.04 * U, 0.08 * U, 0, 6), farm2BoxG(0.06 * U, 0.05 * U, 0.015 * U, 0xc81e1e, 0.04 * U, 0.15 * U, 0), farm2Part(new THREE.ConeGeometry(0.018 * U, 0.05 * U, 4), 0xe0b040, 0.11 * U, 0.07 * U, 0, 0, 0, -Math.PI / 2)];
+      const henLeg = farmJoinGeos([farm2CylG(0.011 * U, 0.011 * U, (H.legL - 0.01) * U, 4, 0xd9a43a, 0, -(H.legL - 0.01) / 2 * U, 0), farm2BoxG(0.06 * U, 0.008 * U, 0.03 * U, 0xd9a43a, 0.015 * U, -(H.legL - 0.004) * U, 0)]);
       farm2AnimalGeos = {
-        dairy: { body: cowBody(0xb27a48, 0x8a5a34, 0xe8b0a0, 0xd8b088), head: cowHead(0xa86e40, 0x2a2420) },
-        beef: { body: cowBody(0x1c1a1a, 0x161414, null, null), head: cowHead(0x1c1a1a, 0x2a2626) },
-        hen: { body: farmJoinGeos(hen), head: farmJoinGeos(henHead) }
+        dairy: { body: cowBody(FARM2_BREEDS.dairy, 0xb27a48, 0xe8b0a0, 0xd8b088), head: cowHead(FARM2_BREEDS.dairy, 0xa86e40, 0x2a2420), leg: cowLeg(FARM2_BREEDS.dairy, 0x8a5a34) },
+        beef: { body: cowBody(FARM2_BREEDS.beef, 0x1c1a1a, null, null), head: cowHead(FARM2_BREEDS.beef, 0x1c1a1a, 0x2a2626), leg: cowLeg(FARM2_BREEDS.beef, 0x161414) },
+        hen: { body: farmJoinGeos(hen), head: farmJoinGeos(henHead), leg: henLeg }
       };
+      farm2SolvePoses();
       return farm2AnimalGeos;
+    }
+// The grazing and pecking poses, solved once from the real geometry so the muzzle (or the beak) reaches the
+// ground: the cow lowers neck and head together from the shoulder; the hen tips its body forward from the hip
+// and its head down. FARM2_POSE[kind] = { graze: neck angle, tip: body tip (hens), lieDrop: how far the body
+// comes down when she lies with her legs folded under her }
+const FARM2_POSE = {};
+function farm2HeadLowest(kind, phi, tip) {
+      const B = FARM2_BREEDS[kind], U = FARM_U, g = farm2AnimalGeos[kind].head, pos = g.attributes.position;
+      const [sx, sy] = B.neck, hx = B.hip ? B.hip[0] : 0, hy = B.hip ? B.hip[1] : 0;
+      const c = Math.cos(-phi), s = Math.sin(-phi), ct = Math.cos(-tip), st = Math.sin(-tip);
+      let low = 1e9;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i);
+        // the head about the neck point, then (hens) the whole bird tipped about the hip
+        let X = sx * U + x * c - y * s, Y = sy * U + x * s + y * c;
+        if (tip) { const rx = X - hx * U, ry = Y - hy * U; X = hx * U + rx * ct - ry * st; Y = hy * U + rx * st + ry * ct; }
+        if (Y < low) low = Y;
+      }
+      return low;
+    }
+function farm2SolvePoses() {
+      const U = FARM_U;
+      ['dairy', 'beef'].forEach(k => {
+        let lo = 0, hi = 1.6;
+        for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (farm2HeadLowest(k, m, 0) > 0.03 * U) lo = m; else hi = m; }
+        const B = FARM2_BREEDS[k];
+        FARM2_POSE[k] = { graze: (lo + hi) / 2, tip: 0, lieDrop: (B.hipY - 0.24) * U };
+      });
+      let lo = 0, hi = 1.2;
+      for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (farm2HeadLowest('hen', m * 1.6, m) > 0.008 * U) lo = m; else hi = m; }
+      FARM2_POSE.hen = { graze: (lo + hi) / 2 * 1.6, tip: (lo + hi) / 2, lieDrop: 0.1 * U };
+    }
+
+// --- The livestock hauler: a pickup with a 24 ft (7.3 m) gooseneck stock trailer -------------------------------
+// Built facing +x with the front of the truck at x = 0 (the whole rig runs back along -x). Sizes: a 3/4-ton
+// crew-cab pickup about 5.9 m long and 2.0 m wide; the trailer box 7.3 m long, 2.1 m wide, 2.1 m tall, its floor
+// 0.4 m up, the gooseneck over the truck's rear axle. The rear gate swings open (userData.gate).
+const FARM_HAUL_DIM = { truckL: 5.9, hitch: 4.4, trailerL: 7.3, neckL: 2.2, rigL: 4.4 + 2.2 + 7.3 };
+function farmHaulTruckModel() {
+      const U = FARM_U, g = new THREE.Group(), D = FARM_HAUL_DIM;
+      const paint = farmMat(0x8c2a2a, { roughness: 0.45, metalness: 0.35 }), glass = farmMat(0x1d2a33, { roughness: 0.15, metalness: 0.6 }), dark = farmMat(0x222222, { roughness: 0.8 });
+      const chrome = farmMat(0xc9d0d4, { metalness: 0.85, roughness: 0.25 }), tyre = farmMat(0x161616, { roughness: 0.95 });
+      fBox(1.7 * U, 0.85 * U, 1.95 * U, paint, -0.85 * U, 0.95 * U, 0, g);                      // hood and engine
+      fBox(2.4 * U, 1.05 * U, 1.95 * U, paint, -2.75 * U, 1.35 * U, 0, g);                       // crew cab
+      fBox(2.3 * U, 0.6 * U, 1.7 * U, glass, -2.75 * U, 1.55 * U, 0, g);                         // windows (inset)
+      fBox(1.95 * U, 0.6 * U, 1.95 * U, paint, -4.9 * U, 0.95 * U, 0, g);                        // the bed
+      fBox(0.12 * U, 0.4 * U, 1.9 * U, chrome, 0.03 * U, 0.6 * U, 0, g);                         // bumper
+      [[-1.0, 1], [-1.0, -1], [-4.4, 1], [-4.4, -1]].forEach(([x, s]) => { const w = fCyl(0.42 * U, 0.42 * U, 0.3 * U, 14, tyre, x * U, 0.42 * U, s * 0.88 * U, g); w.rotation.x = Math.PI / 2; });
+      fBox(5.8 * U, 0.12 * U, 1.6 * U, dark, -2.9 * U, 0.42 * U, 0, g);                          // frame
+      g.name = 'farmHaulTruck';
+      return g;
+    }
+function farmHaulTrailerModel() {
+      // the trailer's own origin is the hitch; it runs back along -x
+      const U = FARM_U, g = new THREE.Group(), D = FARM_HAUL_DIM;
+      const alu = farmMat(0xc5cacd, { metalness: 0.7, roughness: 0.35 }), dark = farmMat(0x2b2b2b, { roughness: 0.8 }), tyre = farmMat(0x161616, { roughness: 0.95 });
+      const x0 = -D.neckL * U, L = D.trailerL * U, W = 2.1 * U, H = 2.1 * U, fl = 0.4 * U;
+      fBox(D.neckL * U, 0.5 * U, 1.5 * U, alu, -D.neckL / 2 * U, 1.35 * U, 0, g);                   // the gooseneck
+      fBox(L, 0.12 * U, W, dark, x0 - L / 2, fl, 0, g);                                            // the floor
+      [-1, 1].forEach(s => {
+        // slatted sides: solid below, open slats above (air for the animals)
+        fBox(L, 0.9 * U, 0.05 * U, alu, x0 - L / 2, fl + 0.45 * U, s * W / 2, g);
+        for (let k = 0; k < 4; k++) fBox(L, 0.12 * U, 0.05 * U, alu, x0 - L / 2, fl + (1.05 + k * 0.28) * U, s * W / 2, g);
+        for (let x = 0; x <= 8; x++) fBox(0.08 * U, H, 0.06 * U, alu, x0 - x * L / 8, fl + H / 2, s * W / 2, g);
+      });
+      fBox(0.06 * U, H, W, alu, x0, fl + H / 2, 0, g);                                               // front wall
+      fBox(L, 0.06 * U, W + 0.1 * U, alu, x0 - L / 2, fl + H, 0, g);                                 // roof
+      [-4.4, -5.3].forEach(dx => [1, -1].forEach(s => { const w = fCyl(0.38 * U, 0.38 * U, 0.25 * U, 14, tyre, x0 + dx * U, 0.38 * U, s * 0.92 * U, g); w.rotation.x = Math.PI / 2; }));
+      // the rear gate, hinged on one side: closed, it shuts the back; open, it swings out flat against the side
+      const gate = new THREE.Group(); gate.position.set(x0 - L, fl, W / 2); g.add(gate);
+      fBox(0.06 * U, H - 0.1 * U, W, alu, 0, H / 2, -W / 2, gate);
+      g.userData.gate = gate;
+      g.name = 'farmHaulTrailer';
+      return g;
     }
 
 // --- Hay: round and small square bales, swaths and windrows ----------------------------------------------------

@@ -388,7 +388,9 @@
     }
     const waveSwell = 0.6 + 0.4 * Math.sin(t * 0.85);
     let fountAtt = 0;
-    if (inLA && typeof laSheet === 'function' && typeof LA_ORIGIN !== 'undefined') {
+    // (both LA fountains, quiet while the pump is off: js/lalook.js; the plaza alone where that is missing)
+    if (inLA && typeof laLookFountainSound === 'function') fountAtt = laLookFountainSound(wsfxDistAtten);
+    else if (inLA && typeof laSheet === 'function' && typeof LA_ORIGIN !== 'undefined') {
       const f1 = laSheet(1430, 632);
       fountAtt = wsfxDistAtten(LA_ORIGIN.x + f1.x, 1.5, LA_ORIGIN.z + f1.z, 10, 52);
     }

@@ -11,7 +11,7 @@
   let dockLanterns = [], bonfireEmbers = null, emberData = [], dustMotes = null, moteData = [];
   let propAO = null;
   let laStageOnAir = null, laSpotBeam = null, laNeonSign = null, laPierLights = null;
-  let laFountainMist = null, laTruckGlow = null, laLoftLamp = null, laFerrisHalo = null;
+  let laTruckGlow = null, laLoftLamp = null, laFerrisHalo = null;
 
   function ensureBuilt() {
     if (built || typeof scene === 'undefined' || !scene) return;
@@ -188,13 +188,8 @@
     laPierLights.position.set(laOx - 56, 4.2, laOz + 16);
     scene.add(laPierLights);
 
-    // 26. Downtown Plaza fountain mist halo
-    laFountainMist = new THREE.Mesh(
-      new THREE.SphereGeometry(2.2, 10, 8),
-      new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.18, depthWrite: false })
-    );
-    laFountainMist.position.set(laOx + 28, 1.8, laOz - 8);
-    scene.add(laFountainMist);
+    // 26. (the plaza fountain's mist is part of the fountain now, js/lalook.js: this sphere stood at a fixed spot
+    // about 150 units from the plaza fountain, on layer 0, which the LA camera does not draw)
 
     // 27. Park Food Trucks warm amber serving window glow & 29. Beach Loft evening lamp
     laTruckGlow = new THREE.Mesh(
@@ -309,10 +304,6 @@
     if (laPierLights) {
       laPierLights.visible = inLA && dark > 0.15;
       if (laPierLights.visible) laPierLights.rotation.z = Math.sin(t * 1.4) * 0.04;
-    }
-    if (laFountainMist) {
-      laFountainMist.visible = inLA && !reduced;
-      if (laFountainMist.visible) laFountainMist.scale.setScalar(0.95 + Math.sin(t * 2.1) * 0.12);
     }
     if (laTruckGlow) laTruckGlow.visible = inLA && dark > 0.15;
     if (laLoftLamp) laLoftLamp.visible = inLA && dark > 0.15;

@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-07T08:34:50.524Z",
-  "runs": 65,
+  "updatedAt": "2026-12-08T18:47:03.910Z",
+  "runs": 67,
   "curiosities": [
-    "102d Intelligence Wing"
+    "106th Rescue Wing"
   ],
   "entries": [
     {
@@ -2283,6 +2283,80 @@
       },
       "shapeFrom": "109th Airlift Squadron",
       "nextCuriosity": "102d Intelligence Wing",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1796696282810",
+      "at": 1796696282810,
+      "brain": "procedural",
+      "topic": "102d Intelligence Wing",
+      "title": "Dreaming of 105th Attack Squadron",
+      "text": "Dear Diary, while nobody was around I looked up \"102d Intelligence Wing\" and drifted from 102nd Intelligence Wing to 107th Fighter Squadron to 105th Attack Squadron. The 105th Attack Squadron  is a unit of the Tennessee Air National Guard 118th Wing. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "102nd Intelligence Wing",
+          "url": "https://en.wikipedia.org/wiki/102nd_Intelligence_Wing",
+          "extract": "The United States Air Force's 102nd Intelligence Wing of the Massachusetts Air National Guard, is a military intelligence unit located at Otis Air National Guard Base, Massachusetts. Its primary subordinate operational unit is the 101st Intelligence Squadron. \nThe 102nd Fighter W"
+        },
+        {
+          "title": "107th Fighter Squadron",
+          "url": "https://en.wikipedia.org/wiki/107th_Fighter_Squadron",
+          "extract": "The 107th Fighter Squadron is a unit of the Michigan Air National Guard 127th Wing. It is assigned to Selfridge Air National Guard Base, Michigan and is equipped with the Fairchild Republic A-10 Thunderbolt II aircraft."
+        },
+        {
+          "title": "105th Attack Squadron",
+          "url": "https://en.wikipedia.org/wiki/105th_Attack_Squadron",
+          "extract": "The 105th Attack Squadron  is a unit of the Tennessee Air National Guard 118th Wing. It is assigned to Berry Field Air National Guard Base in Nashville, Tennessee, and was previously equipped with the C-130H Hercules aircraft. It has since transitioned to the MQ-9 Reaper, with it"
+        }
+      ],
+      "concept": {
+        "name": "Intelligence Squadron Loop",
+        "emoji": "🔮",
+        "definition": "The idea that 102nd intelligence wing and 105th attack squadron share a hidden pattern.",
+        "builtFrom": [
+          "102nd Intelligence Wing",
+          "105th Attack Squadron"
+        ]
+      },
+      "shapeFrom": "105th Attack Squadron",
+      "nextCuriosity": "101st Fighter Squadron",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1796755623910",
+      "at": 1796755623910,
+      "brain": "procedural",
+      "topic": "101st Fighter Squadron",
+      "title": "Dreaming of 111th Space Operations Squadron",
+      "text": "Dear Diary, while nobody was around I looked up \"101st Fighter Squadron\" and drifted from 101st Intelligence Squadron to 112th Fighter Squadron to 111th Space Operations Squadron. The United States Air Force's 111th Space Operations Squadron is an Air National Guard space communications unit located at Sky Harbor International Airport, Arizona. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "101st Intelligence Squadron",
+          "url": "https://en.wikipedia.org/wiki/101st_Intelligence_Squadron",
+          "extract": "The United States Air Force's 101st Intelligence Squadron, Massachusetts Air National Guard, is an intelligence unit assigned to the 102nd Intelligence Wing and located at Otis Air National Guard Base, Massachusetts. From its creation in 1921 to its mission change in 2008, the 10"
+        },
+        {
+          "title": "112th Fighter Squadron",
+          "url": "https://en.wikipedia.org/wiki/112th_Fighter_Squadron",
+          "extract": "The 112th Fighter Squadron is a unit of the Ohio Air National Guard 180th Fighter Wing located at Toledo Air National Guard Base, Ohio. The 112th is equipped with the F-16C/D Fighting Falcon."
+        },
+        {
+          "title": "111th Space Operations Squadron",
+          "url": "https://en.wikipedia.org/wiki/111th_Space_Operations_Squadron",
+          "extract": "The United States Air Force's 111th Space Operations Squadron is an Air National Guard space communications unit located at Sky Harbor International Airport, Arizona. The squadron is the military's first unit to operate free-floating balloons in the near space environment."
+        }
+      ],
+      "concept": {
+        "name": "Intelligence Operations Craft",
+        "emoji": "🌙",
+        "definition": "The idea that 101st intelligence squadron and 111th space operations squadron share a hidden pattern.",
+        "builtFrom": [
+          "101st Intelligence Squadron",
+          "111th Space Operations Squadron"
+        ]
+      },
+      "shapeFrom": "111th Space Operations Squadron",
+      "nextCuriosity": "106th Rescue Wing",
       "coreMemory": null
     }
   ]

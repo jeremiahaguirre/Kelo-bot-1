@@ -16,25 +16,42 @@ function farm2Default() {
         plots: [], hayId: null, irrigating: {}, pasture: { kg: 900, fenced: 0 },
         herd: [], flock: { n: 0, since: null, nestEggs: 0, layToday: 0, light: true }, nextId: 1,
         bunk: 0, feeder: 0, hay: { round: 0, square: 0, q: 0.8 }, store: {}, tankL: 0,
-        births: [], deaths: [], sales: [], vet: [], lastCheck: 0, lastChores: 0, budget: null, decisions: [], earned: 0
+        births: [], deaths: [], sales: [], vet: [], lastCheck: 0, lastChores: 0, budget: null, decisions: [], earned: 0,
+        // animals bought and on their way (they come on the livestock hauler, js/farmhaul.js), and animals that
+        // have left the books but are still standing (or lying) on the farm until they go
+        incoming: [], departures: []
       };
     }
+// (the defaults are checked against a template made once; a fresh default is only built when something is missing)
+let farm2DefaultTpl = null;
 function farm2NewBlock() { return { fruitKg: 0, setYear: null, prunedYear: null, sprayedYear: null, sprays: 0, frost: 0, pest: null, p: 0, pickedKg: 0, droppedKg: 0, ripe: false, fruitG: 0 }; }
 function farm2State() {
       const F = farmState();
-      const d = farm2Default();
-      if (!F.mixed || typeof F.mixed !== 'object' || Array.isArray(F.mixed)) F.mixed = d;
+      if (!farm2DefaultTpl) farm2DefaultTpl = farm2Default();
+      const d = farm2DefaultTpl;
+      let fresh = null;
+      const fill = k => (fresh || (fresh = farm2Default()))[k];
+      if (!F.mixed || typeof F.mixed !== 'object' || Array.isArray(F.mixed)) F.mixed = farm2Default();
       const X = F.mixed;
-      Object.keys(d).forEach(k => {
-        if (X[k] === undefined || X[k] === null && d[k] !== null) X[k] = d[k];
-        else if (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) && (typeof X[k] !== 'object' || Array.isArray(X[k]))) X[k] = d[k];
-        else if (Array.isArray(d[k]) && !Array.isArray(X[k])) X[k] = d[k];
-      });
-      ['planted', 'plantedDay', 'blocks'].forEach(k => { if (!X.orchard[k] || typeof X.orchard[k] !== 'object') X.orchard[k] = d.orchard[k]; });
+      for (const k in d) {
+        if (X[k] === undefined || X[k] === null && d[k] !== null) X[k] = fill(k);
+        else if (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) && (typeof X[k] !== 'object' || Array.isArray(X[k]))) X[k] = fill(k);
+        else if (Array.isArray(d[k]) && !Array.isArray(X[k])) X[k] = fill(k);
+      }
+      if (!X.orchard.planted || typeof X.orchard.planted !== 'object') X.orchard.planted = fill('orchard').planted;
+      if (!X.orchard.plantedDay || typeof X.orchard.plantedDay !== 'object') X.orchard.plantedDay = fill('orchard').plantedDay;
+      if (!X.orchard.blocks || typeof X.orchard.blocks !== 'object') X.orchard.blocks = fill('orchard').blocks;
+      if (!Number.isFinite(X.flock.dead)) X.flock.dead = 0;
+      if (!Number.isFinite(X.flock.hungry)) X.flock.hungry = 0;
       ['apple', 'cherry'].forEach(c => { if (!X.orchard.blocks[c]) X.orchard.blocks[c] = farm2NewBlock(); if (!Number.isFinite(X.orchard.planted[c])) X.orchard.planted[c] = 0; });
       ['round', 'square'].forEach(k => { if (!Number.isFinite(X.hay[k])) X.hay[k] = 0; });
       if (X.herd.length > 60) X.herd.length = 60;
-      ['births', 'deaths', 'sales', 'vet', 'decisions'].forEach(k => { if (X[k].length > 40) X[k].length = 40; });
+      if (X.births.length > 40) X.births.length = 40;
+      if (X.deaths.length > 40) X.deaths.length = 40;
+      if (X.sales.length > 40) X.sales.length = 40;
+      if (X.vet.length > 40) X.vet.length = 40;
+      if (X.decisions.length > 40) X.decisions.length = 40;
+      if (X.departures.length > 30) X.departures.length = 30;
       return X;
     }
 function farm2Started() { const F = state.farm; return Boolean(F && F.mixed && F.mixed.startedAt); }
@@ -224,7 +241,8 @@ function farm2Day(d) {
         // what they need (as fed), what the pasture gives in season, and the rest from the bunk
         const need = farm2CattleDemand(d);
         let fromPasture = 0;
-        if (farm2GrazingSeason(d) && X.pasture.fenced >= 1) {
+        // (only while the herd is out on it: penned or housed, they eat from the bunk)
+        if (X.herdOut && farm2GrazingSeason(d) && X.pasture.fenced >= 1) {
           const want = cattle.reduce((s, a) => s + (a.calf && d - a.born < 60 ? 0 : FARM_ANIMALS[a.kind].grazeKgDM * Math.min(1, a.kg / FARM_ANIMALS[a.kind].kg)), 0) * 0.6;
           fromPasture = Math.min(want, Math.max(0, X.pasture.kg - 150 * farm2PastureHa()));
           X.pasture.kg -= fromPasture;
@@ -241,8 +259,19 @@ function farm2Day(d) {
         X.feeder = Math.round((X.feeder - got) * 100) / 100;
         const fed = need ? got / need : 1;
         X.fedHens = Math.round(fed * 100) / 100;
-        if (fed < 0.5 && farm2Hash(6800000 + day) < 0.15) { X.flock.n = Math.max(0, X.flock.n - 1); X.deaths.unshift({ day, what: 'a hen (hungry, cold)' }); }
-        const eggs = X.flock.n * farm2HenLay(d) * (0.4 + 0.6 * fed);
+        // days without (enough) feed: laying stops within two or three days, and hens start to die after
+        // about four, more of the flock the longer it goes on (and faster in the cold)
+        X.flock.hungry = fed < 0.5 ? X.flock.hungry + 1 : 0;
+        if (X.flock.hungry >= 4) {
+          const rate = Math.min(0.25, 0.015 * (X.flock.hungry - 3) * (w.frozen ? 1.6 : 1)), exp = X.flock.n * rate;
+          const k = Math.min(X.flock.n, Math.floor(exp) + (farm2Hash(6800000 + day) < exp - Math.floor(exp) ? 1 : 0));
+          if (k > 0) {
+            X.flock.n -= k; X.flock.dead += k;
+            farm2DeathNotice(day, `${k} hen${k > 1 ? 's' : ''} (no feed for ${X.flock.hungry} days${w.frozen ? ', and the cold' : ''})`, 'hen');
+          }
+        }
+        const layK = X.flock.hungry >= 3 ? 0 : Math.max(0, fed * 1.25 - 0.25);
+        const eggs = X.flock.n * farm2HenLay(d) * layK;
         // eggs left in the boxes: some get broken or pecked
         X.flock.nestEggs = Math.round(X.flock.nestEggs * 0.95 + eggs);
         X.flock.layToday = Math.round(eggs);
@@ -258,10 +287,14 @@ function farm2Day(d) {
 function farm2AnimalDay(a, d, fed, w) {
       const X = farm2State(), A = FARM_ANIMALS[a.kind], day = Math.floor(d), h = farm2Hash(6900000 + day * 17 + parseInt(a.id.slice(1), 10) * 7);
       // body condition follows the feed; health follows condition and illness
-      a.bcs = Math.max(1.5, Math.min(4.2, a.bcs + (fed - 0.92) * 0.04));
-      if (a.calf) a.kg = Math.min(A.kg * (a.sex === 'm' ? 1.05 : 0.95), a.kg + (a.kind === 'beef' ? 1.05 : 0.75) * Math.max(0.2, fed));
-      if (a.sick) a.health = Math.max(5, a.health - 2.5);
-      else a.health = Math.min(100, a.health + (fed > 0.85 ? 1 : -1.5));
+      a.bcs = Math.max(1, Math.min(4.2, a.bcs + (fed - 0.92) * 0.04));
+      a.hungry = fed < 0.5 ? (a.hungry || 0) + 1 : 0;
+      if (a.calf) a.kg = Math.max(A.calfKg * 0.8, Math.min(A.kg * (a.sex === 'm' ? 1.05 : 0.95), a.kg + (fed < 0.5 ? -(0.5 - fed) * 1.2 : (a.kind === 'beef' ? 1.05 : 0.75) * fed)));
+      // a grown animal on short feed loses weight (about a kilo a day with nothing), and puts it back on slowly
+      else if (fed < 0.5) a.kg = Math.max(A.kg * 0.6, a.kg - (0.5 - fed) * 2.4);
+      else if (fed > 0.9 && a.kg < A.kg) a.kg = Math.min(A.kg, a.kg + 0.5);
+      if (a.sick) a.health = Math.max(0, a.health - 2.5 - (fed < 0.5 ? 2 : 0));
+      else a.health = Math.max(0, Math.min(100, a.health + (fed > 0.85 ? 1 : fed >= 0.5 ? -0.5 : -(1 + (0.5 - fed) * 6))));
       // illness: a small chance any day, much more when hungry or thin
       const risk = 0.0018 + (fed < 0.8 ? 0.012 : 0) + (a.bcs < 2.3 ? 0.01 : 0) + (a.calf && d - a.born < 30 ? 0.006 : 0);
       if (!a.sick && h < risk) {
@@ -269,7 +302,9 @@ function farm2AnimalDay(a, d, fed, w) {
         a.sickDay = day;
         farmLog(`${a.name} is sick: ${a.sick}`);
       }
-      if (a.health <= 5 && a.sick && d - (a.sickDay || d) > 12) { a.dead = true; X.deaths.unshift({ day, what: `${a.name} the ${A.short} (${a.sick}, untreated)` }); }
+      if (a.health <= 5 && a.sick && d - (a.sickDay || d) > 12) { a.dead = true; farm2DeathNotice(day, `${a.name} the ${A.short} (${a.sick}, untreated)`, a.kind, a); }
+      // starved: weeks with too little to eat
+      else if (a.health <= 0 && a.hungry >= 10) { a.dead = true; farm2DeathNotice(day, `${a.name} the ${A.short} (starved: ${a.hungry} days short of feed)`, a.kind, a); }
       // calving
       if (a.due != null && d >= a.due && !a.calf) {
         const sex = h < 0.5 ? 'm' : 'f';
@@ -286,7 +321,28 @@ function farm2AnimalDay(a, d, fed, w) {
       // a heifer calf grows up: bred at 15 months, first calf at two years
       if (a.calf && d - a.born >= 450 && a.sex === 'f') { a.calf = false; a.due = day + A.gestation; a.bred = day; a.name = a.name.replace(/'s heifer calf$/, ' II'); }
     }
-function farm2Remove(ids) { const X = farm2State(); X.herd = X.herd.filter(a => !ids.includes(a.id)); }
+// Off the books. What leaves is still on the farm until it goes: a sold or culled animal walks up the ramp of
+// the livestock hauler (js/farmhaul.js), a dead one lies where it fell until the deadstock truck collects it
+// (out of sight), so nothing just vanishes in view. why: 'sold' | 'beef' | 'dead'
+function farm2Remove(ids, why = 'sold', to = '') {
+      const X = farm2State(), day = Math.floor(farmDayNow());
+      X.herd.forEach(a => {
+        if (!ids.includes(a.id) || X.departures.some(q => q.id === a.id)) return;
+        X.departures.unshift({ id: a.id, kind: a.kind, name: a.name, calf: Boolean(a.calf), kg: Math.round(a.kg), why: a.dead ? 'dead' : why, to, day });
+      });
+      X.herd = X.herd.filter(a => !ids.includes(a.id));
+    }
+// A death: on the books, in the farm log, and (when it is today's news, not a long catch-up) in his diary
+function farm2DeathNotice(day, what, kind, a = null) {
+      const X = farm2State();
+      X.deaths.unshift({ day, what, kind });
+      if (X.deaths.length > 40) X.deaths.length = 40;
+      farmLog(`Died: ${what}`);
+      if (day >= Math.floor(farmDayNow()) - 2 && typeof farmDiary === 'function') {
+        try { farmDiary(kind === 'hen' ? 'Lost hens' : `${a ? a.name : 'One of the cows'} died`, '🕯️', `${what[0].toUpperCase() + what.slice(1)} died on the farm. ${kind === 'hen' ? 'The feeder has to stay full.' : 'I should have seen it coming. The deadstock truck will come for the body.'}`); } catch (e) {}
+      }
+    }
+function farm2DeathsSince(day) { return farm2State().deaths.filter(x => x.day >= day); }
 
 // --- The store: the cooler, the bottled milk, the hay stack ------------------------------------------------
 // store[key] = { kg (or dozen, litres, quarters), day }; fruit and vegetables keep their keepDays in the cooler
@@ -349,5 +405,5 @@ function farm2Simulate(now = Date.now()) {
       while (d < today) { d++; farm2Day(d); }
       X.lastDay = today;
       const dead = X.herd.filter(a => a.dead).map(a => a.id);
-      if (dead.length) farm2Remove(dead);
+      if (dead.length) farm2Remove(dead, 'dead');
     }

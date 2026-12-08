@@ -98,6 +98,11 @@ function farm2Chores() {
       // a machine of his he can't drive yet: he learns it first (nothing on the plots happens without it)
       const unlearned = state.vehicles.find(v => FARM_VEHICLE_KINDS.has((vehicleTypeFor(v.name) || {}).kind) && knowHowRule(v.name) && !state.knowHow[knowHowRule(v.name).key]);
       if (unlearned) add(72, 'learn', `Learn to drive the ${farmPlain(unlearned.name).replace(/ with .*$/, '')}`, () => farm2Learn(unlearned));
+      // what is on its way or waiting to go: the hauler with bought animals, sold ones, supplies at the Post Office
+      if (typeof farm2Incoming === 'function' && farm2Incoming().length && farm2PlanStepNow() >= FARM2_PLAN.length) add(98, 'receive', 'Meet the livestock hauler', farm2ReceiveAnimals);
+      if (typeof farm2ShipDepartures === 'function' && X.departures.some(q => q.why !== 'dead')) add(86, 'ship', 'Load the sold cattle on the hauler', farm2ShipDepartures);
+      if (typeof farmToHaulKeys === 'function' && farmToHaulKeys().length) add(88, 'supplies', 'Haul the farm supplies out from the Post Office', farmHaulSupplies);
+      if (X.flock.dead > 0) add(70, 'deadhens', 'Pick up the dead hens', farm2PickUpDeadHens);
       // the animals: feed and water first
       if (cattle.length && B.bunkDays < 1.2) add(B.bunkDays < 0.5 ? 100 : 66 - B.bunkDays * 5, 'feedcattle', 'Mix and feed the cattle ration', farm2FeedCattle);
       if (X.flock.n && B.feederDays < 2) add(B.feederDays < 0.7 ? 95 : 60, 'feedhens', 'Grind layer mash and fill the hen feeder', farm2FeedHens);
@@ -114,8 +119,12 @@ function farm2Chores() {
       if (X.flock.nestEggs >= 36 || (X.flock.nestEggs >= 12 && day - (X.lastEggs || 0) >= 2)) add(day - (X.lastEggs || day) >= 2 || X.flock.nestEggs >= 120 ? 58 : 40, 'eggs', 'Collect, wash and pack the eggs', farm2CollectEggs);
       // herd out on grass in the season, back to the pen for winter
       if (cattle.length && X.pasture.fenced >= 1) {
-        const want = farm2GrazingSeason(d) && X.pasture.kg > 300 * farm2PastureHa();
-        if (want !== Boolean(X.herdOut)) add(52, 'moveherd', want ? 'Turn the herd out on the pasture' : 'Bring the herd in to the barn', () => farm2MoveHerd(want));
+        // (with a margin each way, so they are not walked back and forth: out once the grass has come back,
+        // in once it is grazed down, or at the end of the season. The paddock is small for the herd, so the bunk
+        // tops them up while they are out.)
+        const ha = farm2PastureHa(), season = farm2GrazingSeason(d);
+        const want = X.herdOut ? season && X.pasture.kg > 200 * ha : season && X.pasture.kg > 600 * ha;
+        if (want !== Boolean(X.herdOut)) add(52, 'moveherd', want ? 'Turn the herd out on the pasture' : 'Bring the herd in off the pasture', () => farm2MoveHerd(want));
       }
       if (cattle.length && day - (X.lastCheck || 0) >= 3) add(30 + (day - (X.lastCheck || 0)), 'healthcheck', 'Walk through the herd: condition, feet, eyes', farm2HealthCheck);
       // the hay chain
@@ -223,7 +232,8 @@ agendaRegisterKind('farmmixed', { label: 'mixed farm year', check: t => { const 
 function farm2YearSummary(year) {
       const X = farm2State(), H = (X.hayLog || []).filter(h => h.bales);
       const veg = (X.harvests || []).filter(h => h.year === year).map(h => `${Math.round(h.kg)} kg ${h.crop}`).join(', ');
-      return `${X.births.filter(b => b).length} calves born so far, ${farm2Cattle().length} cattle and ${X.flock.n} hens now; hay: ${H.map(h => `${h.bales} ${h.kind}`).join(', ') || 'none baled yet'}; plots: ${veg || 'nothing dug yet'}; the mixed farm has earned ${farm2Money(X.earned || 0)}.`;
+      const died = X.deaths.length ? `${X.deaths.length} death${X.deaths.length > 1 ? 's' : ''} on the books (${X.deaths.slice(0, 3).map(x => x.what).join('; ')})` : 'no deaths';
+      return `${X.births.filter(b => b).length} calves born so far, ${died}, ${farm2Cattle().length} cattle and ${X.flock.n} hens now; hay: ${H.map(h => `${h.bales} ${h.kind}`).join(', ') || 'none baled yet'}; plots: ${veg || 'nothing dug yet'}; the mixed farm has earned ${farm2Money(X.earned || 0)}.`;
     }
 
 async function farm2Learn(v) {
@@ -237,7 +247,8 @@ async function farm2Learn(v) {
 
 // --- Feeding: his own hay and grain, mixed -------------------------------------------------------------------------
 function farm2Spot(key, dx = 0, dz = 0) { const r = farmBuildingRect(key); return { x: r.x + dx * FARM_U, z: r.z + r.hd + 2.5 * FARM_U + dz * FARM_U }; }
-function farm2PenSpot() { const p = farm2RectWorld(FARM2_LAYOUT.pen); return { x: (p.x0 + p.x1) / 2, z: p.z1 + 1.5 }; }
+// (outside the pen's east gate, on the field road: the feed alley side)
+function farm2PenSpot() { const p = farmWorld(FARM2_LAYOUT.pen.x1 + 2.5, 44); return { x: p.x, z: p.z }; }
 async function farm2FeedCattle() {
       const X = farm2State(), dem = farm2CattleDemand(), days = 3;
       const want = Math.round(dem.tmr * days), hayKg = want * FARM_FEED.tmr.hay, cornKg = want * FARM_FEED.tmr.corn, wheatKg = want * FARM_FEED.tmr.wheat;
@@ -252,8 +263,10 @@ async function farm2FeedCattle() {
       const hayUse = Math.min(haveHay, hayKg + Math.max(0, cornKg + wheatKg - corn - wheat) * 0.8);
       const cornUse = Math.min(corn, cornKg + Math.max(0, hayKg - haveHay) * 0.5), wheatUse = Math.min(wheat, wheatKg);
       const mineralUse = Math.min(farmStock('mineral'), want * FARM_FEED.tmr.mineral);
-      if (useMixer) {
-        if (!(await farmFuelUp(tractor))) return farmFuelUp.why || { type: 'supply', label: 'diesel for the tractor' };
+      let mixer = useMixer;
+      // no diesel (or he can't drive it yet): the cattle are fed by hand rather than not at all
+      if (mixer && !(await farmFuelUp(tractor))) { mixer = false; farmLog('No diesel for the tractor: feeding the cattle by hand'); }
+      if (mixer) {
         await farmHitch(tractor, 'mixer');
         await farmDrive(tractor, farm2Spot('hayshed', 0, 1));
         farmSay('Loading the mixer', '🌾', `Bale spear on the loader: ${Math.ceil(hayUse / 450)} round bale${hayUse > 450 ? 's' : ''} into the TMR mixer, the knives cutting it short.`);
@@ -391,15 +404,29 @@ async function farm2HealthCheck() {
       return true;
     }
 async function farm2MoveHerd(out) {
-      const X = farm2State(), R = farm2Rects();
-      const gate = farm2W(FARM2_LAYOUT.pasture.gateX, FARM2_LAYOUT.pasture.d0);
-      await farmGo(farm2PenSpot(), 240000);
-      farmSay(out ? 'Turning the herd out' : 'Bringing the herd in', '🐄', out ? 'Gate open, the cows walk the lane to the pasture and put their heads straight down.' : 'The grass is done for the year: the cows come back to the barn and the bunk.');
-      await farmGo({ x: gate.x, z: gate.z + 2 }, 240000);
+      const X = farm2State();
+      const gate = farm2W(FARM2_LAYOUT.pasture.gateX, FARM2_LAYOUT.pasture.d0 - 1.5);
+      // he opens the gate the herd leaves by, walks behind them, and shuts the other one after them
+      await farmGo(out ? farm2PenSpot() : { x: gate.x, z: gate.z }, 240000);
+      farmSay(out ? 'Turning the herd out' : 'Bringing the herd in', '🐄', out ? 'East gate open: the cows go up the field road past the bins, across the yard and in at the pasture gate.' : `The pasture is grazed down${farm2GrazingSeason() ? '' : ' and the season is over'}: back down the lane to the pen, the bunk, and the barn stalls at night.`);
       X.herdOut = out;
       farm2Place3D();
-      await farmPause(2000);
-      farmLog(out ? 'Herd out on pasture' : 'Herd in for winter');
+      const t0 = Date.now();
+      const walking = () => typeof farm2V !== 'undefined' && [...farm2V.sprites.values()].some(s => s.kind !== 'hen' && !s.dead && s.path.length > s.pi);
+      await farmGo(out ? { x: gate.x, z: gate.z } : farm2PenSpot(), 240000);
+      while (walking() && Date.now() - t0 < 300000 / farmFastK()) await farmPause(1000);
+      farmLog(out ? 'Herd out on pasture' : 'Herd in off the pasture');
+      return true;
+    }
+async function farm2PickUpDeadHens() {
+      const X = farm2State(), n = X.flock.dead;
+      if (!n) return true;
+      await farmGo(farm2Spot('coop', 1), 240000);
+      farmSay('A sad job', '🐔', `${n} dead hen${n > 1 ? 's' : ''} out of the run and the coop, into a bag for the deadstock bin.`);
+      await farmPause(2500);
+      X.flock.dead = 0;
+      if (typeof farm2Place3D === 'function') farm2Place3D();
+      farmLog(`Picked up ${n} dead hen${n > 1 ? 's' : ''}`);
       return true;
     }
 
@@ -421,13 +448,22 @@ async function farm2BottleMilk() {
     }
 async function farm2CollectEggs() {
       const X = farm2State(), eggs = X.flock.nestEggs;
-      await farmGo(farm2Spot('coop', -1.5), 240000);
-      const dozen = Math.min(Math.floor(eggs / 12), Math.floor(farmStock('cartons')));
-      farmSay('Collecting eggs', '🥚', `${eggs} eggs from the nest boxes. Washed, candled, sized: ${dozen} dozen into cartons and into the cooler.`);
+      if (!(await farmGo(farm2Spot('coop', -1.5), 240000))) return { type: 'time', label: 'getting to the coop' };
       if (typeof holdJobTool === 'function') holdJobTool(/basket|bucket/i, 'normal');
+      farmSay('Collecting eggs', '🥚', `${eggs} eggs from the nest boxes into the basket.`);
+      await farmPause(2000);
+      if (X.flock.dead > 0) await farm2PickUpDeadHens();
+      // he carries them to the packing shed (its cooler), or the farmhouse kitchen before the shed is built
+      const cool = farm2Done('packshed');
+      // (until he is there the eggs are in his basket, not in the cooler: nothing is booked)
+      if (!(await farmGo(farm2Spot(cool ? 'packshed' : 'farmhouse'), 240000))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return { type: 'time', label: `getting the eggs to the ${cool ? 'cooler' : 'kitchen'}` }; }
+      const dozen = Math.min(Math.floor(eggs / 12), Math.floor(farmStock('cartons'))), loose = eggs - dozen * 12;
+      farmSay('Packing eggs', '🥚', `Washed, candled, sized: ${dozen} dozen into cartons and into the ${cool ? 'cooler' : 'kitchen fridge'}.${loose ? ` ${loose} left over${dozen * 12 + 12 <= eggs ? ' with no cartons for them' : ''}: they go in a flat for the kitchen.` : ''}`);
       await farmPause(3500);
+      if (typeof setCarriedObject === 'function') setCarriedObject(null);
       farmUse('cartons', dozen);
       farm2StoreAdd('eggs', dozen);
+      if (loose) { X.kitchenEggs = (X.kitchenEggs || 0) + loose; farmLog(`${loose} eggs not packed (${dozen * 12 + 12 <= eggs ? 'out of cartons' : 'less than a dozen'})`); }
       X.flock.nestEggs = 0; X.lastEggs = Math.floor(farmDayNow());
       if (farmStock('cartons') < 30) farm2SupplyOrder(['cartons'], 'Nearly out of egg cartons');
       return true;
@@ -611,7 +647,8 @@ async function farm2SellCalf(a) {
       await farmPause(2000);
       farm2Earn(260, `${a.name} (dairy bull calf)`);
       X.sales.unshift({ day: Math.floor(farmDayNow()), what: a.name, price: 260 });
-      farm2Remove([a.id]);
+      farm2Remove([a.id], 'sold', 'a neighbour');
+      if (typeof farm2ShipDepartures === 'function') await farm2ShipDepartures();
       return true;
     }
 const FARM2_STALLS = 12;
@@ -625,20 +662,22 @@ async function farm2SellSurplus() {
       await farmPause(2000);
       farm2Earn(price, `${pick.name} (${FARM_ANIMALS[pick.kind].breed}, sold to a neighbour)`);
       X.sales.unshift({ day: Math.floor(d), what: pick.name, price });
-      farm2Remove([pick.id]);
+      farm2Remove([pick.id], 'sold', 'a neighbour');
+      if (typeof farm2ShipDepartures === 'function') await farm2ShipDepartures();
       return true;
     }
 async function farm2Beef(a) {
       const X = farm2State();
       if (!farm2Done('packshed')) return { type: 'machine', label: 'a cooler to hang the beef in' };
       await farmGo(farm2PenSpot(), 240000);
-      farmSay(`${a.name} goes for beef`, '🥩', `${Math.round(a.kg)} kg, grass-fed and finished on my own rolled corn. The licensed mobile abattoir comes to the farm; the carcass hangs 14 days, then it is cut and wrapped.`);
+      farmSay(`${a.name} goes for beef`, '🥩', `${Math.round(a.kg)} kg, grass-fed and finished on my own rolled corn. He goes on the hauler to the licensed abattoir; the carcass hangs 14 days, then it is cut and wrapped.`);
       await farmPause(3500);
       const hanging = a.kg * 0.6, retail = hanging * 0.68, quarters = Math.max(1, Math.round(retail / FARM_RETAIL.beef.kg));
       farm2StoreAdd('beef', quarters);
       farm2Earn(-Math.round(hanging * 1.6), `Abattoir and butcher for ${a.name}`);
       X.sales.unshift({ day: Math.floor(farmDayNow()), what: `${a.name}: ${quarters} quarters of beef`, price: 0 });
-      farm2Remove([a.id]);
+      farm2Remove([a.id], 'beef', 'the abattoir');
+      if (typeof farm2ShipDepartures === 'function') await farm2ShipDepartures();
       farmDiary('Beef from my own steer', '🥩', `${a.name}, born here, went for beef today: ${Math.round(hanging)} kg hanging, about ${Math.round(retail)} kg of cuts, ${quarters} quarters for my website. It is a strange feeling, raising an animal for this. I made sure he had a good life on grass.`);
       return true;
     }
@@ -658,7 +697,7 @@ async function farm2FeedReview() {
         if (b.hayShortKg > dem.hay * 120 && cows.length > 2) {
           const cull = cows.filter(a => a.kind === 'beef').sort((a, c) => (a.calved == null) - (c.calved == null) || a.born - c.born)[0] || cows[0];
           decisions.push(`sell ${cull.name}, ${cull.due == null ? 'the oldest open cow' : 'my oldest beef cow'}, rather than buy ${bales} bales`);
-          farm2Earn(1900, `${cull.name} (cow sold before winter)`); X.sales.unshift({ day: d, what: cull.name, price: 1900 }); farm2Remove([cull.id]);
+          farm2Earn(1900, `${cull.name} (cow sold before winter)`); X.sales.unshift({ day: d, what: cull.name, price: 1900 }); farm2Remove([cull.id], 'sold', 'a neighbour');
           const left = farm2FeedBudget();
           if (left.hayShortKg > 0) { farm2OrderHay(Math.ceil(left.hayShortKg / 450), 'The winter feed budget is still short'); decisions.push(`buy ${Math.ceil(left.hayShortKg / 450)} round bales`); }
         } else { farm2OrderHay(bales, 'The winter feed budget is short'); decisions.push(`buy ${bales} round bales from a neighbour`); }

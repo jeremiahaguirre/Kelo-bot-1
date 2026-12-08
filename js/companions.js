@@ -383,6 +383,9 @@ function companionStep(c, goal, speed, dt, opts) {
       if (sepMag > 0.01) { dirX += sep.x; dirZ += sep.z; }
       // Stop gently at the goal: no faster than it can still brake for
       let want = wp ? Math.min(speed, Math.sqrt(2 * accel * 0.7 * Math.max(0, dg - arrive * 0.6)) + 0.15) : 0;
+      // Close to the goal it slows so its turning circle (speed / turn rate) fits inside the distance
+      // left: no circling round the spot
+      if (wp) want = Math.min(want, Math.max(0.05, dg * turn * 0.5));
       if (sepMag > 0.05) want = Math.max(want, Math.min(speed, 0.6 + sepMag));
       const dirLen = Math.hypot(dirX, dirZ);
       if (dirLen > 1e-4) {

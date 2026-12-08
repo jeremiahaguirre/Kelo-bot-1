@@ -335,6 +335,8 @@ describe('LA Kubers: routes and driving', () => {
         // going straight on along z = -2.8 (its lane): a car still in the box's far half, leaving, is not in its way;
         // one stopped across its lane is
         farHalf: laDriveInBox([{ pos: { x: 3.6, z: 8 }, v: 6.4, car: { rotation: { y: -1.15 } } }], d, c, box, 1, 0, 0.5, null, { x: -20, z: -2.8 }),
+        // turning right (heading +x, leaving heading -z): a car already heading out -z is the car ahead after the turn
+        outSameWay: laDriveInBox([{ pos: { x: 3, z: -6 }, v: 6.4, car: { rotation: { y: Math.PI / 2 } } }], d, c, box, 1, 0, 0.5, 'right', { x: -20, z: -2.8 }, 0, -1),
         inLane: laDriveInBox([{ pos: { x: 3, z: -2 }, v: 0, car: { rotation: { y: Math.PI / 2 } } }], d, c, box, 1, 0, 0.5, null, { x: -20, z: -2.8 }) };
     })()`);
     assert.equal(r.straight, false, 'both straight on');
@@ -344,6 +346,7 @@ describe('LA Kubers: routes and driving', () => {
     assert.equal(r.stopped, true, 'a car stopped in the box');
     assert.equal(r.farHalf, false, 'a car leaving across the far half of the box, not its lane');
     assert.equal(r.inLane, true, 'a car stopped across its lane');
+    assert.equal(r.outSameWay, false, 'turning: a car leaving the way it turns is the car ahead');
   });
   it('a stopped car ahead comes into view far enough off to slow for it gently', () => {
     const ctx = setup();

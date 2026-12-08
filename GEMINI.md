@@ -275,6 +275,7 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
 - **Decided by Jeremiah (2026-12-08):**
   - Big projects: BOTH real material quantities (real amounts, bought through the wallet, carried and used up) AND shortened build hours (in game time), so projects finish in a playable span. Sent to the honesty machine.
   - Graphify and rtk approved on every machine (procedure in 4.3).
+  - Plane parts in the workshop (2026-12-08, "start with a to b then c"): all three, in order, each proven before the next: (a) the shop forklift drives the haul road to big-hangar bay 3; (b) a second forklift and charger for the big hangar, ordered through the Post Office and paid from the wallet; (c) a deeper bay 1 for the 6.6 m ultralight, as a staged building change with old-save migration. Sent to the workshop machine.
   - Hollywood Boulevard street work approved. Ported by the old LA expansion machine onto a new branch `fix/std-la-hollywood` from `fix/std-la` (`agent/la` is stale).
 - **Questions open with Jeremiah:**
   - whether the C-104 station and L-102 pier sheets override C-102;

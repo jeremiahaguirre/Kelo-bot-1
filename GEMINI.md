@@ -241,7 +241,9 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
     - Kelo's indoor routes cover the shop, the north wing and the hangar. He goes through door 5, never through a wall or a machine, and leaves by the nearest clear door; with no clear way he says so and stays put. There is no straight-line fallback;
     - the forklift is the size of a real 2 t electric truck. A grid planner checks every pose. It carries a heavy plane sub-assembly's parts pallet from parking bay 1 to the build;
     - hangar fixes: one plane per bay, one forklift at its charger, and what was tidied goes in the diary.
-    Not done yet: M20 real sizes elsewhere, M17 bay lights, M15 weathering, the look proof beside home.
+    - bay lights in the shop, the wing and the hangar (three point lights, turned up and down) and weathering on the buildings (hvGrime, measured from the ground);
+    - the wallet after LA loads is checked: there is no second init and no double credit.
+    Waiting on Jeremiah: M20 real machine sizes (the models are compact on purpose, so this is a layout decision) and how the forklift should reach plane builds in the big hangar.
 - **Questions open with Jeremiah:**
   - whether the C-104 station and L-102 pier sheets override C-102;
   - whether road-line blasting (which never triggers on this map) should be enabled;

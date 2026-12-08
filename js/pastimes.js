@@ -148,6 +148,25 @@ function pastimeUpdateFishingLine(line, a, b, sag) {
       line.geometry.computeBoundingSphere();
     }
 
+// Run a short animation over `ms`: step(u) with u from 0 to 1 on each drawn frame. A hidden tab draws no
+// frames, so a timer finishes it (step(1)) regardless: the outing never hangs waiting for a frame.
+function pastimeAnimate(ms, step) {
+      return new Promise(resolve => {
+        const t0 = performance.now();
+        let done = false;
+        const finish = () => { if (done) return; done = true; try { step(1); } catch (e) {} resolve(); };
+        const frame = () => {
+          if (done) return;
+          const u = Math.min(1, (performance.now() - t0) / ms);
+          if (u >= 1) return finish();
+          try { step(u); } catch (e) { return finish(); }
+          requestAnimationFrame(frame);
+        };
+        frame();
+        setTimeout(finish, ms + 250);
+      });
+    }
+
 async function goFishing(originLabel = 'Gone Fishing') {
       if (pastimeBusy()) return false;
       // A frozen lake has no open water: no cast onto the ice (fishing through the ice would need a hole
@@ -320,20 +339,14 @@ async function goFishing(originLabel = 'Gone Fishing') {
         phase = 'landing';
         const liftFrom = bobPos.clone();
         const handAt = new THREE.Vector3(state.botPos.x + Math.sin(state.botRotY) * 0.8, state.botAltitudeY + 1.7, state.botPos.z + Math.cos(state.botRotY) * 0.8);
-        await new Promise(resolve => {
-          const t0 = performance.now();
-          const lift = () => {
-            if (!props.parent) return resolve();
-            const u = Math.min(1, (performance.now() - t0) / 1100), e = u * u * (3 - 2 * u);
-            fishMesh.position.lerpVectors(liftFrom, handAt, e);
-            fishMesh.position.y += Math.sin(u * Math.PI) * 0.25;
-            fishMesh.rotation.x = Math.sin(performance.now() / 60) * 0.25 * (1 - u); // it thrashes on the line
-            rod.userData.tipAnchor.getWorldPosition(tipScratch);
-            pastimeUpdateFishingLine(line, tipScratch, fishMesh.position, 0.01);
-            if (u >= 1) return resolve();
-            requestAnimationFrame(lift);
-          };
-          lift();
+        await pastimeAnimate(1100, u => {
+          if (!props.parent) return;
+          const e = u * u * (3 - 2 * u);
+          fishMesh.position.lerpVectors(liftFrom, handAt, e);
+          fishMesh.position.y += Math.sin(u * Math.PI) * 0.25;
+          fishMesh.rotation.x = Math.sin(performance.now() / 60) * 0.25 * (1 - u); // it thrashes on the line
+          rod.userData.tipAnchor.getWorldPosition(tipScratch);
+          pastimeUpdateFishingLine(line, tipScratch, fishMesh.position, 0.01);
         });
         fishMesh.rotation.set(0, state.botRotY + Math.PI / 2, 0);
         line.visible = false;
@@ -361,21 +374,14 @@ async function goFishing(originLabel = 'Gone Fishing') {
           state.fishLog.unshift({ fish: fish.name, kg, at: Date.now(), fate: 'released' });
           // He lowers it to the water at the dock edge and it swims off, down out of sight
           const from = fishMesh.position.clone(), edge = new THREE.Vector3(spot.x, WATER_LEVEL - 0.02, spot.z + 1.1);
-          await new Promise(resolve => {
-            const t0 = performance.now();
-            const go = () => {
-              if (!props.parent) return resolve();
-              const u = Math.min(1, (performance.now() - t0) / 2600);
-              if (u < 0.4) fishMesh.position.lerpVectors(from, edge, u / 0.4);
-              else {
-                const k = (u - 0.4) / 0.6;
-                fishMesh.position.set(edge.x + Math.sin(k * 4) * 0.1, WATER_LEVEL - 0.02 - k * 0.9, edge.z + k * 3.2);
-                fishMesh.rotation.y = -Math.PI / 2 + Math.sin(k * 18) * 0.25; // swimming away from the dock
-              }
-              if (u >= 1) { fishMesh.visible = false; return resolve(); }
-              requestAnimationFrame(go);
-            };
-            go();
+          await pastimeAnimate(2600, u => {
+            if (u < 0.4) fishMesh.position.lerpVectors(from, edge, u / 0.4);
+            else {
+              const k = (u - 0.4) / 0.6;
+              fishMesh.position.set(edge.x + Math.sin(k * 4) * 0.1, WATER_LEVEL - 0.02 - k * 0.9, edge.z + k * 3.2);
+              fishMesh.rotation.y = -Math.PI / 2 + Math.sin(k * 18) * 0.25; // swimming away from the dock
+            }
+            if (u >= 1) fishMesh.visible = false;
           });
         }
         if (state.fishLog.length > 30) state.fishLog.length = 30;

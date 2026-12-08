@@ -188,7 +188,7 @@ describe('farm hauler: hidden tab, unseen, pen fence (re-review)', () => {
     `);
     return ctx;
   }
-  it('with no frames drawn (a hidden tab), a leg of the drive and the gate still finish (item 1)', async () => {
+  it('with no frames drawn (a hidden tab), a leg of the drive and the gate still finish (item 1)', { timeout: 60000 }, async () => {
     const ctx = setup3();
     // (nothing ever calls the frame hooks here: only keloNextFrame's 250 ms timer moves it)
     const r = await runInCtx(ctx, `(async () => {
@@ -302,7 +302,7 @@ describe('farm hauler: rig visibility and walking without frames (re-review 2)',
     assert.deepEqual(r.nearFlips, [false, true]);
     assert.equal(r.truck, false); assert.equal(r.trailer, false);
   });
-  it('C: with the timer waking once a second, the rig keeps its speed', async (t) => {
+  it('C: with the timer waking once a second, the rig keeps its speed', { timeout: 60000 }, async (t) => {
     const ctx = setup4(0);
     const r = await runInCtx(ctx, `(async () => {
       farmHaulEnsure3D();
@@ -321,7 +321,7 @@ describe('farm hauler: rig visibility and walking without frames (re-review 2)',
     t.diagnostic(`new ${r.ms} ms, old clamp ${r.oldMs} ms`);
     assert.ok(r.ms <= r.oldMs * 0.75, `there in ${r.ms} ms; with the old clamp ${r.oldMs} ms`);
   });
-  it('D: a sold cow walks the route to the trailer on the clock when no frames are drawn, in small steps', async (t) => {
+  it('D: a sold cow walks the route to the trailer on the clock when no frames are drawn, in small steps', { timeout: 60000 }, async (t) => {
     const ctx = setup4(0);
     const r = await runInCtx(ctx, `(async () => {
       farm2V.lastAnim = 0; farm2V.steppedAt = 0;
@@ -344,7 +344,7 @@ describe('farm hauler: rig visibility and walking without frames (re-review 2)',
 // Third re-review H: with the camera 331-480 units from the barn the farm is still "near" and its frame still runs,
 // but it doesn't step the animals; the hauler's walk must then step them itself
 describe('farm hauler: cattle walk when the farm frame runs but does not step them (re-review 3)', () => {
-  it('H: camera ~400 u from the barn, frames running: a sold cow still walks to the trailer, in small steps', async (t) => {
+  it('H: camera ~400 u from the barn, frames running: a sold cow still walks to the trailer, in small steps', { timeout: 60000 }, async (t) => {
     const THREE = require('three');
     const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/seasons.js', 'js/agenda.js', 'js/farmdata.js', 'js/farmland.js', 'js/farmmodels.js', 'js/farm.js', 'js/farmlife.js', 'js/farm2models.js', 'js/farm2.js', 'js/farm2year.js', 'js/farm2view.js', 'js/farmhaul.js'], { THREE });
     const fs = require('node:fs'), path = require('node:path');
@@ -426,7 +426,7 @@ describe('farm hauler: spawning back along the road, leaving out of view', () =>
     assert.equal(r.unseen, true);
     assert.equal(r.fartherSeen, true, 'one sample farther back is in view');
   });
-  it('leaving with the lane start in view: one continuous drive, hidden only once the whole rig is out of view', async (t) => {
+  it('leaving with the lane start in view: one continuous drive, hidden only once the whole rig is out of view', { timeout: 60000 }, async (t) => {
     const ctx = setupS();
     const r = await runInCtx(ctx, `(async () => {
       farmHaulEnsure3D();
@@ -455,19 +455,30 @@ describe('farm hauler: spawning back along the road, leaving out of view', () =>
     assert.equal(r.justBeforeSeen, true, 'it stopped at the first spot out of view, not before');
     assert.ok(r.jH < 1.05 && r.jR < 1.05, 'no snap at the lane/road junction');
   });
-  it('past the game draw distance (fog 1% / graphics drawDist) the rig counts as out of view', () => {
+  it('out of view only where the scene really hides it: the fog as it is (under 1% showing) or past the far plane', (t) => {
     const ctx = setupS();
     const r = JSON.parse(runInCtx(ctx, `(() => {
-      globalThis.chunkDrawDistance = () => 600;
-      const P0 = farmHaulLegs().into[0];
-      look(P0.x + 400, 40, P0.z, P0.x, P0.z); const near = farmHaulRigUnseen(farmHaulLegs().into, 0, false);
-      look(P0.x + 700, 40, P0.z, P0.x, P0.z); const far = farmHaulRigUnseen(farmHaulLegs().into, 0, false);
-      return JSON.stringify({ near, far });
+      globalThis.scene = new THREE.Scene();
+      camera.far = 2400; camera.fov = 60; camera.updateProjectionMatrix();
+      const P0 = farmHaulLegs().into[0], at = d => { look(P0.x + d, 40, P0.z, P0.x, P0.z); return farmHaulRigUnseen(farmHaulLegs().into, 0, false); };
+      // a clear day's haze (FogExp2 0.0006, js/agent.js presets): at 600 u (the Balanced draw distance) 88% still shows
+      scene.fog = new THREE.FogExp2(0xcccccc, 0.0006);
+      const clear = { at600: at(600), at2000: at(2000), at2600: at(2600), gone: Math.round(farmHaulGoneDepth()) };
+      // thick fog (0.004): under 1% showing past 2.146/0.004 = 536 u
+      scene.fog = new THREE.FogExp2(0xcccccc, 0.004);
+      const thick = { at400: at(400), at700: at(700), gone: Math.round(farmHaulGoneDepth()) };
+      return JSON.stringify({ clear, thick });
     })()`));
-    assert.equal(r.near, false, 'in frame at 400 u: seen');
-    assert.equal(r.far, true, 'in frame but beyond 600 u: out of view');
+    t.diagnostic(JSON.stringify(r));
+    assert.equal(r.clear.at600, false, 'clear day, 600 u: seen (the old 600 u draw-distance cut said unseen)');
+    assert.equal(r.clear.at2000, false, 'clear day, 2000 u: seen (still ~24% shows)');
+    assert.equal(r.clear.at2600, true, 'past the 2400 u far plane: unseen');
+    assert.equal(r.clear.gone, 2400);
+    assert.equal(r.thick.at400, false);
+    assert.equal(r.thick.at700, true, 'thick fog: gone past ~536 u');
+    assert.equal(r.thick.gone, 537);
   });
-  it('a visit that can never come in unseen is called off before the rig exists (Kelo is not held)', async () => {
+  it('a visit that can never come in unseen is called off before the rig exists (Kelo is not held)', { timeout: 60000 }, async () => {
     const ctx = setupS();
     const r = await runInCtx(ctx, `(async () => {
       farm2Ensure3D(); farmHaulEnsure3D();
@@ -483,5 +494,35 @@ describe('farm hauler: spawning back along the road, leaving out of view', () =>
     assert.equal(r.visible, false);
     assert.equal(r.busy, false, 'free for the next try');
     assert.equal(r.incoming, 1, 'the cow is still on her way');
+  });
+});
+
+describe('farm hauler: leaving with every spot in view (post-merge 2)', () => {
+  it('past the leave cap it stays parked, not hidden in view, the hauler is free, and it goes once out of view', { timeout: 60000 }, async () => {
+    const fs = require('node:fs'), path = require('node:path'), THREE = require('three');
+    const scene = fs.readFileSync(path.join(__dirname, '..', 'js', 'scene.js'), 'utf8');
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/seasons.js', 'js/agenda.js', 'js/farmdata.js', 'js/farmland.js', 'js/farmmodels.js', 'js/farm.js', 'js/farmlife.js', 'js/farm2models.js', 'js/farm2.js', 'js/farm2year.js', 'js/farm2view.js', 'js/farmhaul.js'], { THREE });
+    runInCtx(ctx, scene.slice(scene.indexOf('var keloFrameWaiters'), scene.indexOf('function runKeloFrameHooks')));
+    const r = await runInCtx(ctx, `(async () => {
+      globalThis.farmDayNow = () => 180; globalThis.getAnalyticalGroundHeight = () => 0;
+      window.farmFastFactor = 40;
+      state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES[0] };
+      farmGroup = new THREE.Group();
+      globalThis.camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 9000);
+      camera.position.set(190, 3000, -20); camera.lookAt(190, 0, -20.1); camera.updateMatrixWorld();   // the whole road in view
+      FARM_HAUL_WAIT.leave = 500;
+      farmHaulEnsure3D();
+      const truck = farmHaulV.truck, left = await farmHaulLeave(farmHaulLegs());
+      const parked = { left, stillShown: truck.visible, detached: farmHaulV.truck === null };
+      camera.lookAt(190, 0, 3000); camera.updateMatrixWorld();   // turned away
+      const t0 = Date.now();
+      while (truck.visible && Date.now() - t0 < 20000) await new Promise(res => setTimeout(res, 200));
+      return { ...parked, hiddenOnceUnseen: !truck.visible, removed: !truck.parent };
+    })()`);
+    assert.equal(r.left, false);
+    assert.equal(r.stillShown, true, 'not hidden while in view');
+    assert.equal(r.detached, true, 'the hauler is free (a fresh rig for the next visit)');
+    assert.equal(r.hiddenOnceUnseen, true);
+    assert.equal(r.removed, true);
   });
 });

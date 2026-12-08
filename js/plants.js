@@ -456,7 +456,7 @@ function requestPlantMaterials(kind, short, context) {
       const title = kind === 'batch' ? 'the concrete plant' : 'the asphalt plant';
       const sent = short.filter(m => addItemRequest(m.ask, 'material', `For one batch at ${title} I need ${fmtStock(m.key, m.need)} of ${m.label}, and I only have ${fmtStock(m.key, m.have)}.`, context)).length;
       const list = short.map(m => `${fmtStock(m.key, Math.max(0, m.need - m.have))} more ${m.label}`).join(', ');
-      state.speechBubble = `${title.charAt(0).toUpperCase() + title.slice(1)} is short: ${list}. ${plantAskWord(sent, short.length, short.map(m => m.ask.replace(/^an?\s+/i, '').toLowerCase()).join(', '))}`.slice(0, 400);
+      state.speechBubble = clipSaid(`${title.charAt(0).toUpperCase() + title.slice(1)} is short: ${list}. ${plantAskWord(sent, short.length, short.map(m => m.ask.replace(/^an?\s+/i, '').toLowerCase()).join(', '))}`, 400);
       if (sent) showToast(`🧱 Kelo-1 asked for materials for ${title}`);
       renderAllUI();
     }
@@ -844,6 +844,28 @@ function concretePourLabel(id) {
       return p.stage === 'cured' ? `${what}: cured (${concreteStrengthPct(p)}% strength)` : `${what}: curing, ${age.toFixed(1)} of ${CONCRETE_CURE_DAYS} days (${concreteStrengthPct(p)}% strength)${age < 1 ? ', forms still on' : ''}`;
     }
 
+// The concrete running down the mixer's chute to where it lands (one mesh kept for it; null hides it)
+let plantPourStreamMesh = null;
+function plantPourStream(truck, sx, sz) {
+      if (typeof scene === 'undefined' || !scene) return;
+      const m = truck && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[truck.id] : null;
+      if (!m || sx === null) { if (plantPourStreamMesh) plantPourStreamMesh.visible = false; return; }
+      if (!plantPourStreamMesh) {
+        plantPourStreamMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 1, 10), new THREE.MeshStandardMaterial({ color: 0x8f8a80, roughness: 0.35 }));
+        plantPourStreamMesh.userData.fx = 'concrete pour';
+        scene.add(plantPourStreamMesh);
+      }
+      // from the chute at the back of the drum, about 1.2 m up, to the ground at the section
+      const a = m.rotation.y, half = typeof drvSize === 'function' && drvSize(truck) ? drvSize(truck).len / 2 : 4;
+      const top = new THREE.Vector3(m.position.x - Math.cos(a) * half, m.position.y + 1.9, m.position.z + Math.sin(a) * half);
+      const bot = new THREE.Vector3(sx, getAnalyticalGroundHeight(sx, sz) + 0.05, sz);
+      const d = bot.clone().sub(top), L = d.length();
+      plantPourStreamMesh.position.copy(top).addScaledVector(d, 0.5);
+      plantPourStreamMesh.scale.set(1, L, 1);
+      plantPourStreamMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      plantPourStreamMesh.visible = L < 7;
+    }
+
 // Pour a concrete path (or pad) outside town: forms, pour, screed, then it cures over world days
 async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ = null, why = '', originLabel = 'Pouring Concrete') {
       kind = kind === 'pad' ? 'pad' : 'path';
@@ -852,7 +874,8 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
       const w = kind === 'pad' ? 3.6 : 1.2;
       if (Number.isFinite(x) && Number.isFinite(z)) {
         let tx = Number.isFinite(toX) ? toX : x + (kind === 'pad' ? 3.6 : 10), tz = Number.isFinite(toZ) ? toZ : z;
-        const len = Math.hypot(tx - x, tz - z), max = kind === 'pad' ? 3.6 : 2 / (w * 0.1) * 0.75;  // 2 m³ at 10 cm thick, with some to spare
+        // (2 m³ at 10 cm thick, with some to spare: the length in metres for its width in metres, then in units)
+        const len = Math.hypot(tx - x, tz - z), max = kind === 'pad' ? 3.6 : 2 / (w / 1.6 * 0.1) * 0.75 * 1.6;
         if (len > max) { tx = x + (tx - x) * max / len; tz = z + (tz - z) * max / len; }
         if (concretePathSpotOk(x, z, tx, tz, w)) spot = { x, z, toX: tx, toZ: tz };
         else { state.speechBubble = `I can't pour there: ${offLimits(x, z) ? `that's by ${offLimits(x, z)}` : 'it crosses something already there'}. I'll find open ground instead.`; renderAllUI(); }
@@ -901,6 +924,19 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
           state.targetPos = { x: p.x, z: p.z };
           await waitForArrival(30000);
           for (let i = 1; i <= steps; i++) {
+            // the chute reaches about 3 m (4.8 units): the mixer is moved along beside each section before it is poured
+            if (st.stage === 'pouring' && truck && typeof driveVehicle === 'function') {
+              const sx = p.x + (p.toX - p.x) * (i - 0.5) / steps, sz = p.z + (p.toZ - p.z) * (i - 0.5) / steps;
+              if (Math.hypot(truck.x - sx, truck.z - sz) > 4.8) {
+                truck.pouring = false;
+                const a = Math.atan2(p.toX - p.x, p.toZ - p.z);
+                const beside = plantDrySpot({ x: sx - Math.cos(a) * 3.2, z: sz + Math.sin(a) * 3.2 });
+                await driveVehicle(truck, beside, 'Moving the mixer along the pour');
+                truck.pouring = Math.hypot(truck.x - sx, truck.z - sz) <= 6;
+                if (!truck.pouring) { state.speechBubble = 'The chute won\'t reach this part from where the truck can stand: I\'m barrowing it over.'; renderAllUI(); }
+              }
+              plantPourStream(truck.pouring ? truck : null, sx, sz);
+            }
             p.stage = st.stage;
             if (st.stage === 'forms') renderConcretePour({ ...p }, 0);
             else renderConcretePour(p, st.stage === 'pouring' ? i / steps : 1);
@@ -909,6 +945,7 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
             await plantWait(len > 6 ? 900 : 600);
           }
           if (st.stage === 'pouring') {
+            plantPourStream(null, null, null);
             p.stage = 'poured';
             renderConcretePour(p, 1);
             if (truck) truck.pouring = false;
@@ -920,9 +957,10 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
         useUpItem(mixName, 1, { quiet: true, why: 'pouring concrete' });
         plantReconcileLoads();
         if (typeof gainSkill === 'function') gainSkill('pouring concrete', 'pouring concrete', 6);
-        const m3 = Math.round(len * w * (kind === 'pad' ? 0.15 : 0.1) * 10) / 10;
+        // (in metres: 1.6 units a metre)
+        const lenM = len / 1.6, wM = w / 1.6, m3 = Math.round(lenM * wM * (kind === 'pad' ? 0.15 : 0.1) * 10) / 10;
         sayAndLog(kind === 'pad' ? 'Poured a concrete pad' : 'Poured a concrete path', '🧱', `Done! Now it has to cure. In a week it will be about 70% strong, and fully strong in four weeks.`,
-          `I poured a concrete ${kind}, ${Math.round(len * 10) / 10} m long and ${w} m wide (${m3} m³), with ${p.mix}, water-cement ratio ${p.wc}. Dug and levelled the ground, laid a gravel base, set the form boards on stakes, poured it from the mixer truck, screeded it level, floated it smooth and cut control joints. The forms come off tomorrow and it cures over the next ${CONCRETE_CURE_DAYS} days. ${why}`, originLabel);
+          `I poured a concrete ${kind}, ${Math.round(lenM * 10) / 10} m long and ${Math.round(wM * 100) / 100} m wide (${m3} m³), with ${p.mix}, water-cement ratio ${p.wc}. Dug and levelled the ground, laid a gravel base, set the form boards on stakes, poured it from the mixer truck, screeded it level, floated it smooth and cut control joints. The forms come off tomorrow and it cures over the next ${CONCRETE_CURE_DAYS} days. ${why}`, originLabel);
         // The truck goes home and is washed out
         if (truck) {
           truck.readyMix = null;
@@ -933,6 +971,7 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
         console.warn('pour', e);
         return false;
       } finally {
+        plantPourStream(null, null, null);
         if (p.stage !== 'curing' && p.stage !== 'cured') {
           // Didn't get finished: the forms come up again
           state.concretePours = state.concretePours.filter(x => x !== p);

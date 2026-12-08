@@ -175,7 +175,7 @@ function keloSoftSound(kind) {
         keloHuman.lastSound = now;
         const ctx = pastimeAudio, at = ctx.currentTime + 0.02;
         const out = ctx.createGain();
-        out.connect(ctx.destination);
+        out.connect(keloAudioOut(ctx));
         out.gain.setValueAtTime(0.0001, at);
         const osc = ctx.createOscillator();
         osc.type = 'sine';

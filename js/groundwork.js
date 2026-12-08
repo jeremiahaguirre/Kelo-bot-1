@@ -131,7 +131,7 @@ async function researchJob(key, originLabel = 'Researching the Right Way') {
         state.webHistory.unshift({ query: `How to do ${job.title}`, time: 'Just now', verdict: job.learned, hops });
         if (state.webHistory.length > 12) state.webHistory.length = 12;
         state.moodTitle = `Learned how ${job.title} is done`.slice(0, 80);
-        state.speechBubble = `${job.learned} So I'll need: ${gear.join(', ')}.`.slice(0, 400);
+        state.speechBubble = clipSaid(`${job.learned} So I'll need: ${gear.join(', ')}.`, 400);
         state.changedLatelySummary = `Researched ${job.title} at NetNode`;
         state.wonderLevel = Math.min(100, state.wonderLevel + 6);
         state.diaryEntries.unshift({

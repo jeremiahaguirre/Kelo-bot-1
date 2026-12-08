@@ -451,6 +451,58 @@ if (typeof window !== 'undefined') {
   };
   ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, _unlockAudio, { once: true, capture: true, passive: true }));
 }
+// --- The game's sound output --------------------------------------------------------------------
+// Every sound the game makes (world effects and ambience, hobby music, hums, barks, upgrade chimes, the
+// arcade) goes out through one gain per AudioContext (keloAudioOut), never straight to ctx.destination,
+// so three things reach all of them: the player's World volume (Settings, saved as kelo_world_vol),
+// the duck to 35% while Kelo is speaking (js/voice.js keloVoice.speaking) and silence in a hidden tab
+// (the contexts are suspended there and resumed when the tab comes back, unless sound is muted)
+const KELO_AUDIO_DUCK = 0.35;
+const keloAudio = { vol: 1, level: -1, ctxs: [] };
+try { const raw = localStorage.getItem('kelo_world_vol'); if (raw !== null) keloAudio.vol = Math.max(0, Math.min(1, parseFloat(raw) || 0)); } catch (e) {}
+function keloAudioLevel() {
+      if ((typeof state !== 'undefined' && state.soundMuted) || (typeof document !== 'undefined' && document.hidden)) return 0;
+      const speaking = typeof keloVoice !== 'undefined' && Boolean(keloVoice.speaking);
+      return keloAudio.vol * (speaking ? KELO_AUDIO_DUCK : 1);
+    }
+function keloAudioOut(ctx) {
+      if (!ctx._keloOut) {
+        const g = ctx.createGain();
+        g.gain.value = keloAudioLevel();
+        g.connect(ctx.destination);
+        ctx._keloOut = g;
+        keloAudio.ctxs.push(ctx);
+      }
+      return ctx._keloOut;
+    }
+// Brings every output to the level it should be at now (only when that changed; tc: seconds to get there)
+function keloAudioApply(tc = 0.08, force = false) {
+      const lv = keloAudioLevel();
+      if (!force && lv === keloAudio.level) return lv;
+      keloAudio.level = lv;
+      for (const ctx of keloAudio.ctxs) {
+        try { ctx._keloOut.gain.cancelScheduledValues(ctx.currentTime); ctx._keloOut.gain.setTargetAtTime(lv, ctx.currentTime, tc); } catch (e) {}
+      }
+      return lv;
+    }
+function keloSetWorldVolume(v) {
+      keloAudio.vol = Math.max(0, Math.min(1, Number(v) || 0));
+      try { localStorage.setItem('kelo_world_vol', String(keloAudio.vol)); } catch (e) {}
+      keloAudioApply(0.04);
+    }
+if (typeof window !== 'undefined') {
+  window.keloSetWorldVolume = keloSetWorldVolume;
+  document.addEventListener('visibilitychange', () => {
+    keloAudioApply(0.02, true);
+    for (const ctx of keloAudio.ctxs) {
+      try {
+        if (document.hidden) { if (ctx.state === 'running') ctx.suspend().catch(() => {}); }
+        else if (ctx.state === 'suspended' && !(typeof state !== 'undefined' && state.soundMuted)) ctx.resume().catch(() => {});
+      } catch (e) {}
+    }
+  });
+}
+
 function pastimeAudioCtx() {
       if (state.soundMuted || !pastimeAudioUnlocked) return null;
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -463,7 +515,7 @@ function pastimeAudioCtx() {
 // One note shaped like the instrument he is playing
 function pastimeNote(ctx, kind, freq, at, dur, gain = 0.12) {
       const out = ctx.createGain();
-      out.connect(ctx.destination);
+      out.connect(keloAudioOut(ctx));
       out.gain.setValueAtTime(0.0001, at);
       const osc = ctx.createOscillator();
       osc.frequency.setValueAtTime(freq, at);
@@ -521,6 +573,8 @@ function playHobbyMusic(hobby) {
       const phrase = () => {
         const now = ctx.currentTime + 0.05;
         const beat = kind === 'drum' ? 0.25 : 0.32;
+        // (in a hidden tab the audio is suspended: no notes are queued up to burst out when it comes back)
+        if (typeof document !== 'undefined' && document.hidden) { pastimeMusicTimer = setTimeout(phrase, 8 * beat * 1000 + 600); return; }
         for (let i = 0; i < 8; i++) {
           // Better players wander less and land on the home note
           step = Math.max(0, Math.min(scale.length - 1, step + pick([-2, -1, -1, 0, 1, 1, 2])));
@@ -550,6 +604,7 @@ function setSoundMuted(muted) {
           try { window.speechSynthesis.cancel(); } catch (e) {}
         }
       }
+      keloAudioApply(0.02);
       renderSoundToggle();
       if (typeof renderVoiceToggle === 'function') renderVoiceToggle();
       savePersistentBrainState();
@@ -672,6 +727,17 @@ async function goSwimming(originLabel = 'Going for a Swim') {
 // --- The campfire ------------------------------------------------------------------------------
 let pastimeFire = null;
 let pastimeFireSitting = false;
+// The fire burns only when he has lit it: while he sits by it, then it burns down over PASTIME_FIRE_BURN_MS
+// once he leaves (embers glowing to the end), and rain puts it out
+const PASTIME_FIRE_BURN_MS = 8 * 60 * 1000;
+let pastimeFireBurnUntil = 0;
+function pastimeFireLeave() { pastimeFireSitting = false; pastimeFireBurnUntil = Date.now() + PASTIME_FIRE_BURN_MS; }
+// 0..1: how strongly the fire is burning now
+function pastimeFireStrength() {
+      if (pastimeFireSitting) return 1;
+      if (typeof rainShown === 'number' && rainShown > 0.5) pastimeFireBurnUntil = 0;
+      return Math.max(0, Math.min(1, (pastimeFireBurnUntil - Date.now()) / PASTIME_FIRE_BURN_MS));
+    }
 
 function buildCampfire3D() {
       if (pastimeFire || typeof scene === 'undefined' || !scene) return;
@@ -763,7 +829,7 @@ async function sitByCampfire(originLabel = 'By the Campfire') {
         renderAllUI();
         return true;
       } finally {
-        pastimeFireSitting = false;
+        if (pastimeFireSitting) pastimeFireLeave();
         if (state.microPose === 'crouch_inspect') state.microPose = 'normal';
         state.isPracticing = false;
       }
@@ -898,19 +964,19 @@ function updatePastimes(t) {
           p.material.opacity = 0.45 * (1 - k);
         });
       }
-      // Campfire: lit at night (or while he sits by it), cold ashes by day
+      // Campfire: burning only once he has lit it, dying down after he leaves (pastimeFireStrength), cold ashes
       if (pastimeFire) {
-        const lit = pastimeIsNight() || pastimeFireSitting;
+        const k = pastimeFireStrength(), lit = k > 0.04, kf = Math.sqrt(k);
         pastimeFire.flames.forEach(f => {
           f.visible = lit;
           if (!lit) return;
-          const fl = 0.85 + Math.sin(t * (9 + f.userData.i * 3)) * 0.1 + Math.sin(t * 23 + f.userData.i) * 0.06;
+          const fl = (0.85 + Math.sin(t * (9 + f.userData.i * 3)) * 0.1 + Math.sin(t * 23 + f.userData.i) * 0.06) * kf;
           f.scale.set(1 - (fl - 0.85) * 0.5, fl, 1 - (fl - 0.85) * 0.5);
           f.position.y = 0.15 + (f.userData.h * fl) / 2;
           f.rotation.y = t * (0.6 + f.userData.i * 0.3);
         });
-        pastimeFire.light.intensity = lit ? 2.2 + Math.sin(t * 17) * 0.35 + Math.sin(t * 7.3) * 0.25 : 0;
-        pastimeFire.ember.material.emissiveIntensity = lit ? 1.1 : 0.05;
+        pastimeFire.light.intensity = lit ? (2.2 + Math.sin(t * 17) * 0.35 + Math.sin(t * 7.3) * 0.25) * kf : 0;
+        pastimeFire.ember.material.emissiveIntensity = k > 0 ? 0.25 + 0.85 * kf : 0.05;
       }
       // Constellation fades after a while
       if (pastimeSky && Date.now() > pastimeSky.until) hideConstellation();

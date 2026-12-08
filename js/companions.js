@@ -641,7 +641,7 @@ function companionPlayBark(kind = 'dog') {
         const at = ctx.currentTime + 0.02;
         if (kind === 'cat') {
           const out = ctx.createGain();
-          out.connect(ctx.destination);
+          out.connect(keloAudioOut(ctx));
           out.gain.setValueAtTime(0.0001, at);
           out.gain.exponentialRampToValueAtTime(0.035, at + 0.06);
           out.gain.exponentialRampToValueAtTime(0.0001, at + 0.36);
@@ -659,7 +659,7 @@ function companionPlayBark(kind = 'dog') {
         for (let b = 0; b < 2; b++) {
           const bt = at + b * 0.19;
           const out = ctx.createGain();
-          out.connect(ctx.destination);
+          out.connect(keloAudioOut(ctx));
           out.gain.setValueAtTime(0.0001, bt);
           out.gain.exponentialRampToValueAtTime(0.045, bt + 0.02);
           out.gain.exponentialRampToValueAtTime(0.0001, bt + 0.13);

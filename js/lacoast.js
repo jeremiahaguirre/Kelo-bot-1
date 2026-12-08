@@ -1220,6 +1220,7 @@ LA_BUILDERS.push(function laCoast(W) {
         const steamMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.28, depthWrite: false });
         const puffs = Array.from({ length: 4 }, (_, i) => {
           const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), steamMat);
+          m.userData.fx = 'pier steam';
           m.position.set(fs.door.x - 1.2 + i * 0.4, LA_PIER_Y + 2.8, fs.door.z);
           W.group.add(m);
           return { m, baseX: m.position.x, baseZ: m.position.z, phase: i * 1.4 };
@@ -1242,6 +1243,10 @@ LA_BUILDERS.push(function laCoast(W) {
         fwGeo.setAttribute('position', new THREE.BufferAttribute(fwPos, 3));
         const fwMat = new THREE.PointsMaterial({ color: 0xfde047, size: 0.75, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
         const fwPts = new THREE.Points(fwGeo, fwMat);
+        // (its points move every burst, anywhere over the water: its bounds, worked out once at the start, would
+        // cull a burst in plain view)
+        fwPts.frustumCulled = false;
+        fwPts.userData.fx = 'fireworks';
         fwPts.visible = false;
         W.group.add(fwPts);
         const fwColors = [0xfde047, 0x38bdf8, 0xf472b6, 0x4ade80, 0xfb923c];

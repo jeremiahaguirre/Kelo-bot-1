@@ -321,9 +321,10 @@ function laBuildGround(W, ext) {
         foam2.position.x = shoreX - 2.4 + wave2 * 0.65;
         foam2Mat.opacity = 0.14 + (wave2 * 0.5 + 0.5) * 0.22;
         swashMat.opacity = 0.34 + (1 - (wave * 0.5 + 0.5)) * 0.22;
-        const raining = typeof state !== 'undefined' && state.weather === 'rain';
-        if (M.asphalt) M.asphalt.roughness += ((raining ? 0.2 : 0.92) - M.asphalt.roughness) * 0.05;
-        if (M.sidewalk) M.sidewalk.roughness += ((raining ? 0.28 : 0.88) - M.sidewalk.roughness) * 0.05;
+        // wet streets: as wet as the ground is (js/weather.js wetShown, eased; it dries slower than the rain stops)
+        const wet = typeof wetShown === 'number' ? wetShown : 0, k = 1 - Math.exp(-3 * Math.min(dt || 0, 0.25));
+        if (M.asphalt) M.asphalt.roughness += ((0.92 - 0.72 * wet) - M.asphalt.roughness) * k;
+        if (M.sidewalk) M.sidewalk.roughness += ((0.88 - 0.6 * wet) - M.sidewalk.roughness) * k;
       });
     }
 

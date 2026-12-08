@@ -54,10 +54,11 @@
       if (!AC) return;
       if (!window._keloArcadeAudio) window._keloArcadeAudio = new AC();
       const ctx = window._keloArcadeAudio;
+      if (document.hidden) return;
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
       const o = ctx.createOscillator();
       const g = ctx.createGain();
-      o.connect(g); g.connect(ctx.destination);
+      o.connect(g); g.connect(typeof keloAudioOut === 'function' ? keloAudioOut(ctx) : ctx.destination);
       const t = ctx.currentTime;
       if (type === 'shoot') {
         o.type = 'square'; o.frequency.setValueAtTime(760, t); o.frequency.exponentialRampToValueAtTime(240, t + 0.08);

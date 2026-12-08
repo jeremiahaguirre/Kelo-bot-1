@@ -350,6 +350,7 @@ function hvParts(scale = HV_U) {
             mesh.name = mat.name;
             g.add(mesh);
           });
+          (P.stacks || []).forEach(([x, y, z]) => { const o = new THREE.Object3D(); o.name = 'hvExhaustTop'; o.position.set(x * U, y * U, z * U); g.add(o); });
           return g;
         }
       };
@@ -626,6 +627,8 @@ function hvSteps(P, x, y0, z, n, dy, w = 0.36, d = 0.2, side = 1) {
     }
 // A dished exhaust stack with a rain cap, from (x, y, z) up h metres
 function hvExhaust(P, x, y, z, h, r = 0.06, mat = 'chrome') {
+      // (its top is marked in the built model, 'hvExhaustTop': the exhaust puffs come out there, js/vehicles.js)
+      (P.stacks || (P.stacks = [])).push([x, y + h + 0.08, z]);
       P.add(hvCyl(r, r * 1.08, h, 14), mat, x, y + h / 2, z);
       P.add(hvCyl(r * 1.25, r * 1.25, 0.05, 14), 'black', x, y + 0.12, z);
       P.add(hvCyl(r * 1.05, r * 0.95, 0.08, 14), 'black', x, y + h + 0.03, z, 0, 0, 0.25);

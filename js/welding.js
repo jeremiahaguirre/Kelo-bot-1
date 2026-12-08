@@ -352,16 +352,18 @@ function makeWeldCable(radius, color, sag = 0.25) {
       mesh.frustumCulled = false;
       mesh.visible = false;
       weldRig.group.add(mesh);
-      return { mesh, radius, sag, a: null, b: null, aDir: new THREE.Vector3(0, 0, 1), bDir: new THREE.Vector3(0, 0, 1), key: '' };
+      return { mesh, radius, sag, a: null, b: null, aDir: new THREE.Vector3(0, 0, 1), bDir: new THREE.Vector3(0, 0, 1) };
     }
 
 function updateWeldCable(c) {
       if (!c.a || !c.b) { c.mesh.visible = false; return; }
-      const A = c.a(new THREE.Vector3()), B = c.b(new THREE.Vector3());
-      const key = `${A.x.toFixed(3)},${A.y.toFixed(3)},${A.z.toFixed(3)},${B.x.toFixed(3)},${B.y.toFixed(3)},${B.z.toFixed(3)}`;
+      // (its ends into the cable's own scratch vectors; the tube is rebuilt only when an end has moved more than
+      // about 1 cm since the last build)
+      if (!c.A) { c.A = new THREE.Vector3(); c.B = new THREE.Vector3(); c.lastA = new THREE.Vector3(1e9, 0, 0); c.lastB = new THREE.Vector3(1e9, 0, 0); }
+      const A = c.a(c.A), B = c.b(c.B);
       c.mesh.visible = true;
-      if (key === c.key) return;
-      c.key = key;
+      if (A.distanceToSquared(c.lastA) < 0.016 * 0.016 && B.distanceToSquared(c.lastB) < 0.016 * 0.016) return;
+      c.lastA.copy(A); c.lastB.copy(B);
       const floor = (weldStudio ? weldStudio.gy : 0) + 0.03 + c.radius;
       const len = A.distanceTo(B);
       const a1 = A.clone().addScaledVector(c.aDir, 0.06);
@@ -436,6 +438,7 @@ function buildWeldingRig3D() {
       const arcGeo = new THREE.BufferGeometry();
       arcGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3));
       weldRig.arcLine = new THREE.Line(arcGeo, new THREE.LineBasicMaterial({ color: 0xd8ecff, transparent: true, opacity: 0.95, toneMapped: false, blending: THREE.AdditiveBlending }));
+      weldRig.arcLine.userData.fx = 'weld arc';
       weldRig.arcLine.frustumCulled = false;
       weldRig.arcLine.visible = false;
       g.add(weldRig.arcLine);
@@ -446,12 +449,14 @@ function buildWeldingRig3D() {
       sGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
       weldRig.sparks = new THREE.Points(sGeo, new THREE.PointsMaterial({ size: 0.028, map: weldGlowTexture('rgba(255,255,255,1)', 'rgba(255,220,150,0.9)', 'rgba(255,120,20,0)'), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
       weldRig.sparks.frustumCulled = false;
+      weldRig.sparks.userData.fx = 'weld sparks';
       weldRig.sparks.userData.p = Array.from({ length: N }, () => ({ life: 1, max: 1, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0 }));
       g.add(weldRig.sparks);
       // Fumes rising to the extractor hood
       weldRig.fumes = Array.from({ length: 10 }, () => {
         const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: weldGlowTexture('rgba(200,200,200,0.5)', 'rgba(170,170,170,0.25)', 'rgba(150,150,150,0)'), transparent: true, depthWrite: false, opacity: 0 }));
         s.userData.life = 1;
+        s.userData.fx = 'weld fumes';
         s.visible = false;
         g.add(s);
         return s;
@@ -483,6 +488,7 @@ function buildWeldBead() {
         m.count = 0;
       });
       weldRig.bead = { solid, glow, ripples: [], MAXB };
+      solid.userData.fx = glow.userData.fx = 'weld bead';
       weldRig.spatter = { solid: spat, glow: spatGlow, dots: [], MAXS };
       // Two steel plates butted together along the seam
       const plates = new THREE.Group();
@@ -517,6 +523,13 @@ function addWeldRipple(x, z, big = 1) {
 function updateWeldBead(t) {
       const b = weldRig.bead;
       if (!b) return;
+      // (nothing to upload once every ripple and spatter dot has cooled and none were added: 7 s and 2.5 s)
+      const s0 = weldRig.spatter, nR = b.ripples.length, nS = s0 ? s0.dots.length : 0;
+      let warm = false;
+      for (let i = 0; i < nR && !warm; i++) if (weldRig.clock - b.ripples[i].born < 7.2) warm = true;
+      for (let i = 0; i < nS && !warm; i++) if (weldRig.clock - s0.dots[i].born < 2.7) warm = true;
+      if (!warm && b.doneR === nR && b.doneS === nS) return;
+      b.doneR = nR; b.doneS = nS;
       const y = weldLocal(0, WELD_JOINT.y, 0, _weldV).y;
       b.ripples.forEach((r, i) => {
         const age = weldRig.clock - r.born;
@@ -657,7 +670,8 @@ function syncWeldRig() {
       if (weldRig.hood) weldRig.hood.visible = s.hoodAt === 'head';
       ensureWeldGauntlets();
       weldRig.gauntlets.forEach(gl => { gl.visible = s.glovesAt === 'hands'; });
-      Object.values(C).forEach(c => { c.key = ''; });
+      Object.values(C).forEach(c => { if (c.lastA) c.lastA.set(1e9, 0, 0); });   // (redrawn on the next frame)
+      weldRig.idleSince = undefined;
     }
 
 // The hood on his head: pivots at his headphone ears (js/kelo-body.js head rig)
@@ -1229,6 +1243,12 @@ function poseKeloForWelding(t) {
 let weldLastT = null;
 function updateWeldingRigAfterPose(t) {
       if (!weldRig.built) return false;
+      // Nothing to move while he is away from it: in LA, or 10 s after the rig was last in use with nothing in
+      // his hand (the hood, door, cables, sparks and bead have all settled by then)
+      if ((typeof laTrip !== 'undefined' && laTrip.inLA) || (!weldRig.active && !weldRig.inHand && !weldRig.arc)) {
+        if (weldRig.idleSince === undefined) weldRig.idleSince = t;
+        if (t - weldRig.idleSince > 10) { weldLastT = t; return false; }
+      } else weldRig.idleSince = undefined;
       const dt = weldLastT === null ? 1 / 60 : Math.max(0, Math.min(0.1, t - weldLastT));
       weldLastT = t;
       weldRig.clock += dt;
@@ -1341,7 +1361,7 @@ function updateWeldArc(dt) {
       pts.forEach((p, i) => {
         if (p.life < p.max) {
           p.life += dt;
-          p.vy -= 3.2 * dt;
+          p.vy -= 9.81 * 1.6 * dt;   // (real gravity, 1.6 units a metre)
           p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
           const onTable = Math.abs(p.x - WELD_STUDIO.x) < 1.2 && Math.abs(p.z - WELD_STUDIO.z) < 0.7;
           const floorY = onTable ? tableY : (weldStudio.gy + 0.06);

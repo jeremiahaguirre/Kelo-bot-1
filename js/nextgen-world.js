@@ -1,17 +1,17 @@
 // Kelo-bot-1 — js/nextgen-world.js
 // Realism-grade 3D visuals & animations for #1-#42:
-// Water shimmer, golden-hour shafts, rain ripples, cloud shadows, shoreline bonfire,
+// Water shimmer, golden-hour shafts, rain ripples, cloud shadows,
 // RC drone, coastal owl, workshop sorting arm & solar panels, beehives, orchard,
-// quarry cavern arch, outer islet, butterflies/birds, snowman/sandcastle, and LA props.
+// quarry cavern arch, outer islet, butterflies/birds, and LA props.
 
 (function initKeloNextGenWorld() {
   if (typeof window === 'undefined' || typeof keloEveryFrame !== 'function') return;
 
   let built = false;
-  let cloudShadow = null, bonfire = null, fireGlow = null, rcDrone = null, owl = null;
+  let cloudShadow = null, rcDrone = null, owl = null;
   let solarArray = null, sortArm = null, hives = null, orchard = null, cavernArch = null;
   let isletBuoy = null, butterflies = null, butterflyData = [], birds = null;
-  let snowman = null, sandcastle = null, rainRipple = null, laConvertible = null, laRedCarpet = null;
+  let rainRipple = null, laConvertible = null, laRedCarpet = null;
 
   function ensureBuilt() {
     if (built || typeof scene === 'undefined' || !scene) return;
@@ -26,23 +26,7 @@
     cloudShadow.position.set(0, 0.06, -12);
     scene.add(cloudShadow);
 
-    // 2. Shoreline Bonfire (#5)
-    bonfire = new THREE.Group();
-    const logMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.92 });
-    for (let i = 0; i < 3; i++) {
-      const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.9, 6).rotateZ(Math.PI / 2), logMat);
-      lg.rotation.y = (i * Math.PI) / 3;
-      lg.position.y = 0.08;
-      bonfire.add(lg);
-    }
-    fireGlow = new THREE.Mesh(
-      new THREE.ConeGeometry(0.24, 0.55, 7),
-      new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85 })
-    );
-    fireGlow.position.y = 0.34;
-    bonfire.add(fireGlow);
-    bonfire.position.set(-4.5, 0.05, 6.2);
-    scene.add(bonfire);
+    // (2: a shoreline bonfire that burnt every night by itself; fires are lit by Kelo, js/pastimes.js)
 
     // 3. Flying 3D RC Drone (#11)
     rcDrone = new THREE.Group();
@@ -152,25 +136,8 @@
     scene.add(birds);
 
     // 9. Seasonal Snowman & Sandcastle (#35) & Rain Ripple (#3)
-    snowman = new THREE.Group();
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
-    const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), snowMat); s1.position.y = 0.42;
-    const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), snowMat); s2.position.y = 1.02;
-    const s3 = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), snowMat); s3.position.y = 1.44;
-    snowman.add(s1, s2, s3);
-    snowman.position.set(-6.5, 0, -4.5);
-    snowman.visible = false;
-    scene.add(snowman);
-
-    sandcastle = new THREE.Group();
-    const sandMat = new THREE.MeshStandardMaterial({ color: 0xe7d3a3, roughness: 0.95 });
-    const scBase = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 0.9), sandMat); scBase.position.y = 0.18;
-    const scTower = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.65, 8), sandMat); scTower.position.y = 0.45;
-    sandcastle.add(scBase, scTower);
-    sandcastle.position.set(3.5, 0.05, 6.8);
-    sandcastle.visible = false;
-    scene.add(sandcastle);
-
+    // (the snowman and sandcastle that appeared by themselves each winter and summer are gone: Kelo
+    // builds his own snowman, js/weather.js)
     rainRipple = new THREE.Mesh(
       new THREE.RingGeometry(0.4, 0.52, 16).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })
@@ -238,7 +205,8 @@
     const inLA = typeof laTrip !== 'undefined' && laTrip.inLA;
     const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
     const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
-    const raining = typeof state !== 'undefined' && state.weather === 'rain';
+    // (the rain on screen, js/weather.js rainShown)
+    const raining = typeof rainShown === 'number' && rainShown > 0.3;
     const reduced = Boolean(window.keloReducedMotion);
 
     const api = globalThis.keloNextGenApi;
@@ -247,14 +215,6 @@
     if (cloudShadow) {
       cloudShadow.visible = !inLA && !reduced && dark < 0.5;
       if (cloudShadow.visible) cloudShadow.position.x = Math.sin(t * 0.06) * 32;
-    }
-
-    if (bonfire) {
-      bonfire.visible = !inLA;
-      if (fireGlow) {
-        fireGlow.visible = dark > 0.2;
-        if (fireGlow.visible) fireGlow.scale.setScalar(0.9 + Math.sin(t * 9) * 0.15);
-      }
     }
 
     if (rcDrone) {
@@ -285,9 +245,6 @@
       birds.visible = !inLA && !reduced && dark < 0.4;
       if (birds.visible) birds.position.x = ((t * 3.5 + 50) % 100) - 50;
     }
-
-    if (snowman) snowman.visible = !inLA && season === 'Winter';
-    if (sandcastle) sandcastle.visible = !inLA && season === 'Summer';
 
     if (rainRipple) {
       rainRipple.visible = !inLA && !reduced && raining;

@@ -33,7 +33,8 @@ let ambAir = null;
 const AMB_AIR_LOOKS = {
   dust: { color: [1.0, 0.93, 0.78], size: 0.06, opacity: 0.55, fall: 0.02, glow: 0 },
   pollen: { color: [1.0, 0.95, 0.6], size: 0.07, opacity: 0.6, fall: -0.01, glow: 0 },
-  leaves: { color: [0.86, 0.46, 0.16], size: 0.2, opacity: 0.95, fall: 0.35, glow: 0 },
+  // (a falling leaf tumbles down at about 1 m/s: 1.4 units a second times 0.6-1.4)
+  leaves: { color: [0.86, 0.46, 0.16], size: 0.2, opacity: 0.95, fall: 1.4, glow: 0 },
   fireflies: { color: [0.85, 1.0, 0.45], size: 0.09, opacity: 1.0, fall: 0.0, glow: 1 }
 };
 function ambBuildAir(n) {
@@ -94,7 +95,12 @@ function ambAirLook() {
 let ambSmoke = null;
 function ambChimneys() {
       const out = [];
-      if (typeof HOUSE !== 'undefined') out.push({ x: HOUSE.x - HOUSE.w / 2 - 0.45, y: HOUSE.floorY + HOUSE.wallH + 2.1 + 1.5, z: HOUSE.z - 1.6 });
+      // (the top of the house's flue, js/house.js houseFlue; the old estimate put it 1.2 m up in the air)
+      if (typeof houseFlue !== 'undefined' && houseFlue) {
+        houseFlue.updateWorldMatrix(true, false);
+        const p = houseFlue.getWorldPosition(new THREE.Vector3());
+        out.push({ x: p.x, y: p.y, z: p.z });
+      } else if (typeof HOUSE !== 'undefined') out.push({ x: HOUSE.x - HOUSE.w / 2 - 0.45, y: HOUSE.floorY + HOUSE.wallH + 2.1 + 1.5, z: HOUSE.z - 1.6 });
       return out;
     }
 function ambBuildSmoke() {
@@ -158,7 +164,14 @@ function ambRoofTop(x, z, top) {
       return hits.length ? hits[0].point.y : null;
     }
 function ambBuildFlags() {
-      if (ambFlags) { scene.remove(ambFlags); ambFlags.traverse(o => { if (o.geometry) o.geometry.dispose(); }); ambFlags = null; }
+      if (ambFlags) {
+        scene.remove(ambFlags);
+        // (its geometry, materials and the flag texture are its own: all freed)
+        const mats = new Set();
+        ambFlags.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) mats.add(o.material); });
+        mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+        ambFlags = null;
+      }
       if (typeof TOWN_BUILDINGS === 'undefined') return;
       const spots = [TOWN_BUILDINGS.post_office, TOWN_BUILDINGS.cafe].filter(Boolean).map(b => ({ x: b.x + b.w * 0.3, z: b.z - b.d * 0.25 }));
       if (typeof STOREHOUSE !== 'undefined') spots.push({ x: STOREHOUSE.x - STOREHOUSE.w * 0.3, z: STOREHOUSE.z });
@@ -177,9 +190,10 @@ function ambBuildFlags() {
 	}`);
       };
       const poleMat = new THREE.MeshStandardMaterial({ color: 0xd9dde0, roughness: 0.35, metalness: 0.7 });
+      let missing = 0;
       spots.forEach(s => {
         const roof = ambRoofTop(s.x, s.z, 30);
-        if (roof === null) return;
+        if (roof === null) { missing++; return; }
         const mast = new THREE.Group();
         mast.position.set(s.x, roof, s.z);
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 2.6, 6), poleMat);
@@ -194,13 +208,23 @@ function ambBuildFlags() {
         mast.add(pole, knob, cloth);
         ambFlags.add(mast);
       });
-      ambFlags.userData.fx = 'flags';
+      // (a roof not found yet, still being built or hidden: ambUpdateFlags tries again; the group counts as
+      // drawn flags only with masts in it)
+      ambFlags.userData.missing = missing;
+      if (ambFlags.children.length) ambFlags.userData.fx = 'flags';
       if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) ambFlags.traverse(o => chunkDynamic.add(o));
       scene.add(ambFlags);
     }
 // The flags turn to stream downwind
+const ambFlagRetry = { tries: 0, at: 0 };
 function ambUpdateFlags() {
-      if (!ambFlags || typeof windShown === 'undefined') return;
+      if (!ambFlags) return;
+      if (ambFlags.userData.missing && ambFlagRetry.tries < 30 && AMB_U.ambTime.value > ambFlagRetry.at) {
+        ambFlagRetry.tries++; ambFlagRetry.at = AMB_U.ambTime.value + 2;
+        ambBuildFlags();
+        if (!ambFlags) return;
+      }
+      if (typeof windShown === 'undefined') return;
       const a = -(windShown.angle || 0);
       ambFlags.children.forEach(m => { const c = m.children[2]; if (c) c.rotation.y = a + Math.sin(AMB_U.ambTime.value * 0.7) * 0.15; });
     }
@@ -505,7 +529,7 @@ function ambApplyLevel() {
       const q = graphics();
       if (ambWant.air !== q.airParticles) { ambWant.air = q.airParticles; ambBuildAir(q.airParticles || 0); }
       if (ambWant.smoke !== Boolean(q.smoke)) { ambWant.smoke = Boolean(q.smoke); if (q.smoke) ambBuildSmoke(); else if (ambSmoke) ambSmoke.visible = false; }
-      if (ambWant.flags !== Boolean(q.flags)) { ambWant.flags = Boolean(q.flags); if (q.flags) ambBuildFlags(); else if (ambFlags) { scene.remove(ambFlags); ambFlags = null; } }
+      if (ambWant.flags !== Boolean(q.flags)) { ambWant.flags = Boolean(q.flags); ambFlagRetry.tries = 0; if (q.flags) ambBuildFlags(); else if (ambFlags) { scene.remove(ambFlags); ambFlags = null; } }
       if (!ambPools) ambBuildPools();
       // (the owner's choice: nobody lives in the home town but Kelo-1: no walkers, no town cars; LOOK.life.homeTown)
       const lifeWanted = LOOK.life.homeTown ? (q.townLife || 0) : 0;
@@ -545,9 +569,12 @@ function ambFrame(now) {
       if (ambSmoke) {
         const u = ambSmoke.material.uniforms, k = 0.3 + 0.7 * s.day;
         u.smokeColor.value.set(0.78 * k + 0.05, 0.78 * k + 0.05, 0.8 * k + 0.07);
-        // a thicker plume on cold days, mornings and evenings
+        // smoke only while his stove burns (js/house.js houseStove), thicker in winter and in the cold of the
+        // morning and evening; it thins out as the fire dies
         const season = typeof seasonApplied !== 'undefined' ? seasonApplied : 'Summer';
-        u.smokeAmt.value = (season === 'Winter' ? 0.6 : season === 'Summer' ? 0.22 : 0.4) + 0.2 * Math.max(s.dusk, s.night);
+        const lit = typeof houseStove !== 'undefined' ? houseStove.lit : 0;
+        const want = lit * ((season === 'Winter' ? 0.6 : 0.4) + 0.2 * Math.max(s.dusk, s.night));
+        u.smokeAmt.value += (want - u.smokeAmt.value) * Math.min(1, dt * 0.5);
       }
       ambUpdateFlags();
       ambUpdatePools();

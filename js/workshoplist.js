@@ -55,7 +55,7 @@ if (typeof requestSupplies === 'function') {
       const w = workshopState();
       missing.forEach(k => { if (asked.length && WORKSHOP_SUPPLIES[k]) w.asked[k] = w.asked[k] || Date.now(); });
       const names = missing.map(k => WORKSHOP_SUPPLIES[k] ? plainItem(WORKSHOP_SUPPLIES[k].ask).toLowerCase() : k);
-      state.speechBubble = `For the ${def.name} I still need ${names.join(', ')}.${asked.length ? ' I put it all on one list for you.' : ' It is on my list already; I\'m waiting for it.'}`.slice(0, 380);
+      state.speechBubble = clipSaid(`For the ${def.name} I still need ${names.join(', ')}.${asked.length ? ' I put it all on one list for you.' : ' It is on my list already; I\'m waiting for it.'}`, 380);
       savePersistentBrainState();
       renderAllUI();
       return asked;

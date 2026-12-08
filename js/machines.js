@@ -328,7 +328,7 @@ function requestSupplies(def, missing, context = 'Workshop') {
         asked.push(s.ask);
       });
       const names = missing.map(k => WORKSHOP_SUPPLIES[k] ? plainItem(WORKSHOP_SUPPLIES[k].ask).toLowerCase() : k);
-      state.speechBubble = `For the ${def.name} I still need ${names.join(', ')}.${asked.length ? ` I asked for ${asked.length === 1 ? 'it' : 'them'}.` : ' I\'m waiting for them to come.'}`.slice(0, 380);
+      state.speechBubble = clipSaid(`For the ${def.name} I still need ${names.join(', ')}.${asked.length ? ` I asked for ${asked.length === 1 ? 'it' : 'them'}.` : ' I\'m waiting for them to come.'}`, 380);
       if (asked.length) showToast(`🏭 Kelo-1 asked for what the ${def.name} needs`);
       savePersistentBrainState();
       renderAllUI();
@@ -394,7 +394,7 @@ async function researchMachine(key, originLabel = 'Reading Up on a Machine') {
         state.webHistory.unshift({ query: `How to use a ${def.name}`, time: 'Just now', verdict: def.learned, hops });
         if (state.webHistory.length > 12) state.webHistory.length = 12;
         state.moodTitle = `Learned how the ${def.name} works`.slice(0, 80);
-        state.speechBubble = `${def.learned} ${needs.length ? `It takes: ${needs.join(', ')}.` : ''}`.slice(0, 400);
+        state.speechBubble = clipSaid(`${def.learned} ${needs.length ? `It takes: ${needs.join(', ')}.` : ''}`, 400);
         state.changedLatelySummary = `Researched the ${def.name} at NetNode`;
         state.wonderLevel = Math.min(100, state.wonderLevel + 5);
         state.diaryEntries.unshift({

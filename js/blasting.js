@@ -41,11 +41,33 @@ function blastChargeModel() {
       return g;
     }
 let blastFx = null;
+// The flash's light stays in the scene at 0 between blasts (adding and removing a light recompiles every lit
+// material); it is moved to the blast and pulsed
+let blastLight = null;
+// A blast's dust hangs for BLAST_DUST_S seconds, drifting with the wind and settling slowly; the flying rock
+// lands and then sinks into the rubble over the last seconds
+const BLAST_DUST_S = 40, BLAST_WIND = 6;   // (units a second of drift at full wind)
+function blastFxDispose() {
+      const F = blastFx;
+      if (!F) return;
+      F.light.intensity = 0;
+      scene.remove(F.root);
+      const mats = new Set();
+      F.root.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m));
+      });
+      mats.forEach(m => m.dispose());
+      blastFx = null;
+    }
 function blastEffect(p) {
+      blastFxDispose();   // (a blast still settling when the next goes off)
       const y = getAnalyticalGroundHeight(p.x, p.z);
       const root = new THREE.Group(); root.position.set(p.x, y, p.z);
+      root.userData.fx = 'blast';
       // the flash
-      const light = new THREE.PointLight(0xffb347, 60, 40, 2); light.position.y = 1.5; root.add(light);
+      if (!blastLight) { blastLight = new THREE.PointLight(0xffb347, 0, 40, 2); blastLight.userData.fx = 'blast light'; scene.add(blastLight); }
+      const light = blastLight; light.position.set(p.x, y + 1.5, p.z);
       const fire = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffd18a, transparent: true, opacity: 0.9, depthWrite: false }));
       fire.position.y = 1; root.add(fire);
       // dust: a handful of soft spheres that grow and fade
@@ -80,23 +102,30 @@ function blastFrame(now) {
       F.t += dt;
       F.light.intensity = Math.max(0, 60 * (1 - F.t / 0.5));
       F.fire.scale.setScalar(1 + F.t * 9); F.fire.material.opacity = Math.max(0, 0.9 - F.t * 2.2); F.fire.visible = F.fire.material.opacity > 0.01;
-      F.puffs.forEach(m => { m.position.addScaledVector(m.userData.v, dt); m.userData.v.multiplyScalar(0.96); m.scale.setScalar(1 + F.t * 2.2); m.material.opacity = Math.max(0, 0.75 - F.t * 0.12); });
-      F.rocks.forEach(m => {
-        if (m.position.y < -0.2 + 0.1 && m.userData.v.y < 0) return;   // landed
-        m.userData.v.y -= 22 * dt; m.position.addScaledVector(m.userData.v, dt); m.rotation.x += dt * 6; m.rotation.z += dt * 5;
-        const gy = getAnalyticalGroundHeight(F.root.position.x + m.position.x, F.root.position.z + m.position.z) - F.root.position.y;
-        if (m.position.y < gy + 0.1) { m.position.y = gy + 0.1; m.userData.v.set(0, 0, 0); }
-      });
-      if (F.t > 7) {
-        scene.remove(F.root);
-        const mats = new Set();
-        F.root.traverse(o => {
-          if (o.geometry) o.geometry.dispose();
-          if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m));
-        });
-        mats.forEach(m => m.dispose());
-        blastFx = null;
+      // dust: the burst slows by drag (the same per second at any frame rate), then drifts with the wind,
+      // spreads, and settles back slowly as it thins out
+      const drag = Math.exp(-2.4 * dt), w = typeof windShown !== 'undefined' && windShown ? windShown : { s: 0, angle: 0 };
+      const wx = Math.cos(w.angle || 0) * (w.s || 0) * BLAST_WIND, wz = Math.sin(w.angle || 0) * (w.s || 0) * BLAST_WIND;
+      const fade = Math.min(1, F.t / 3) * Math.max(0, 1 - F.t / BLAST_DUST_S);
+      for (let i = 0; i < F.puffs.length; i++) {
+        const m = F.puffs[i], v = m.userData.v;
+        v.multiplyScalar(drag);
+        v.y -= 0.05 * dt;   // (settling)
+        m.position.x += (v.x + wx * Math.min(1, F.t / 4)) * dt;
+        m.position.y = Math.max(0.5, m.position.y + v.y * dt);
+        m.position.z += (v.z + wz * Math.min(1, F.t / 4)) * dt;
+        m.scale.setScalar(1 + Math.min(F.t, 12) * 0.9);
+        m.material.opacity = 0.75 * (1 - 0.7 * fade) * Math.max(0, 1 - F.t / BLAST_DUST_S);
       }
+      const sink = Math.max(0, F.t - (BLAST_DUST_S - 6)) / 6;
+      F.rocks.forEach(m => {
+        if (m.userData.landed) { m.position.y = m.userData.landed - sink * 0.6; return; }
+        if (m.position.y < -0.2 + 0.1 && m.userData.v.y < 0) return;   // landed
+        m.userData.v.y -= 9.81 * 1.6 * dt; m.position.addScaledVector(m.userData.v, dt); m.rotation.x += dt * 6; m.rotation.z += dt * 5;
+        const gy = getAnalyticalGroundHeight(F.root.position.x + m.position.x, F.root.position.z + m.position.z) - F.root.position.y;
+        if (m.position.y < gy + 0.1) { m.position.y = gy + 0.1; m.userData.v.set(0, 0, 0); m.userData.landed = m.position.y; }
+      });
+      if (F.t > BLAST_DUST_S) blastFxDispose();
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(blastFrame);
 
@@ -140,6 +169,11 @@ async function blastRock(at, opts = {}) {
       state.speechBubble = 'Fire in the hole! Fire in the hole! Fire in the hole!';
       if (typeof renderAllUI === 'function') renderAllUI();
       await blastWait(1800);
+      // (a shotfirer fires after the warning, not during it: he waits for his own voice to finish, and for the
+      // world sound to come back up from the duck under it, js/pastimes.js keloAudioApply, so the boom is heard
+      // at full level; at most 10 s)
+      for (let k = 0; k < 50 && typeof keloVoice !== 'undefined' && (keloVoice.speaking || keloVoice.pending); k++) await blastWait(200);
+      await blastWait(500);
       // 4. the blast: the rock goes
       scene.remove(set);
       blastEffect(at);

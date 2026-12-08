@@ -499,17 +499,21 @@ function vehicleRideStateFor(m) {
       return rs;
     }
 
+// Dust, splash and exhaust puffs: a pool that stays in the scene. Puffs are lit like the air (dim at night),
+// slow by drag, drift with the wind and settle (dust) or rise (exhaust)
 let _vehDustGeo = null;
 const _vehDustPool = [];
+const _vehStackV = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
 function _vehEmitPuff(x, y, z, color, size, life, vx, vy, vz) {
       if (typeof scene === 'undefined' || !scene) return;
       if (!_vehDustPool.length) {
         _vehDustGeo = new THREE.SphereGeometry(0.18, 6, 5);
-        for (let i = 0; i < 28; i++) {
+        for (let i = 0; i < 48; i++) {
           const pm = new THREE.Mesh(_vehDustGeo, new THREE.MeshBasicMaterial({ color: 0x9ca3af, transparent: true, opacity: 0, depthWrite: false }));
           pm.visible = false;
           scene.add(pm);
-          _vehDustPool.push({ mesh: pm, age: 0, maxAge: 1, active: false, vx: 0, vy: 0, vz: 0, baseScale: 1 });
+          pm.userData.fx = 'vehicle dust';
+          _vehDustPool.push({ mesh: pm, age: 0, maxAge: 1, active: false, vx: 0, vy: 0, vz: 0, baseScale: 1, rise: 0 });
         }
       }
       const slot = _vehDustPool.find(p => !p.active) || _vehDustPool.reduce((a, b) => (a.age > b.age ? a : b));
@@ -521,20 +525,28 @@ function _vehEmitPuff(x, y, z, color, size, life, vx, vy, vz) {
       slot.mesh.position.set(x, y, z);
       slot.mesh.scale.setScalar(size);
       slot.mesh.material.color.setHex(color);
+      const L = typeof weatherAirLight === 'function' ? weatherAirLight() : 1;
+      slot.mesh.material.color.multiplyScalar(L);
+      slot.rise = vy;
       slot.mesh.material.opacity = 0.35;
       slot.mesh.visible = true;
     }
 
 function _vehTickDust(dt) {
+      const w = typeof windShown !== 'undefined' && windShown ? windShown : null;
+      const wx = w ? Math.cos(w.angle || 0) * (w.s || 0) * 6 : 0, wz = w ? Math.sin(w.angle || 0) * (w.s || 0) * 6 : 0;
       for (const p of _vehDustPool) {
         if (!p.active) continue;
         p.age += dt;
         if (p.age >= p.maxAge) { p.active = false; p.mesh.visible = false; continue; }
-        const k = p.age / p.maxAge;
+        const k = p.age / p.maxAge, drag = Math.exp(-1.5 * dt);
+        p.vx = p.vx * drag + wx * (1 - drag); p.vz = p.vz * drag + wz * (1 - drag);
+        // (dust settles back once its kick is spent; exhaust keeps rising, slower)
+        p.vy = p.vy * drag + (p.rise > 1.4 ? 0.35 : -0.12) * (1 - drag);
         p.mesh.position.x += p.vx * dt;
         p.mesh.position.y += p.vy * dt;
         p.mesh.position.z += p.vz * dt;
-        p.mesh.scale.setScalar(p.baseScale * (1 + k * 2.2));
+        p.mesh.scale.setScalar(p.baseScale * (1 + k * 3));
         p.mesh.material.opacity = 0.32 * (1 - k);
       }
     }
@@ -626,15 +638,17 @@ function vehicleRideFrame(now) {
               const pz = working ? m.position.z + fz * 1.4 : m.position.z - fz * (rs.halfBase * 0.85);
               const py = getIslandGroundHeight(px, pz) + 0.15;
               const col = splashy ? 0xbae6fd : (snowy ? 0xe2e8f0 : (working ? 0x92400e : 0xa89f91));
-              _vehEmitPuff(px + (Math.random() - 0.5) * 0.4, py, pz + (Math.random() - 0.5) * 0.4, col, working ? 1.15 : (heavy ? 0.9 : 0.45), 0.75, -fx * 0.4, (splashy ? 0.75 : 0.45) + Math.random() * 0.3, -fz * 0.4);
+              _vehEmitPuff(px + (Math.random() - 0.5) * 0.4, py, pz + (Math.random() - 0.5) * 0.4, col, working ? 1.15 : (heavy ? 0.9 : 0.45), splashy ? 0.9 : 2.2, -fx * 0.4, (splashy ? 0.75 : 0.45) + Math.random() * 0.3, -fz * 0.4);
             }
             if (heavy && (rs.acc > 0.35 || working)) {
               rs.exhaustTimer = (rs.exhaustTimer || 0) + dt;
               if (rs.exhaustTimer >= 0.26) {
                 rs.exhaustTimer = 0;
-                const ex = m.position.x - fx * 0.5 + fz * 0.45;
-                const ez = m.position.z - fz * 0.5 - fx * 0.45;
-                _vehEmitPuff(ex, m.position.y + 2.35, ez, 0x475569, 0.55, 0.9, -fx * 0.35, 1.15, -fz * 0.35);
+                // out of the model's own stack top (js/heavykit.js hvExhaust), else a guess behind the cab
+                if (rs.stack === undefined) rs.stack = m.getObjectByName('hvExhaustTop') || null;
+                if (rs.stack) { rs.stack.getWorldPosition(_vehStackV); }
+                else _vehStackV.set(m.position.x - fx * 0.5 + fz * 0.45, m.position.y + 2.35, m.position.z - fz * 0.5 - fx * 0.45);
+                _vehEmitPuff(_vehStackV.x, _vehStackV.y, _vehStackV.z, 0x475569, 0.7, 2.5, -fx * 0.35, 1.6, -fz * 0.35);
               }
             }
           }

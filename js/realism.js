@@ -1559,11 +1559,16 @@ function updateGrassTufts() {
     });
   }
 
+  let rlLastNow = 0;
   keloEveryFrame(now => {
     if (typeof laTrip !== 'undefined' && laTrip.inLA) return;
     ensureBuilt();
     if (!foamA) return;
     const t = now * 0.001;
+    // (easing per second, the same at any frame rate)
+    const fdt = rlLastNow ? Math.min(0.25, Math.max(0, (now - rlLastNow) / 1000)) : 0;
+    rlLastNow = now;
+    const ease = rate => 1 - Math.exp(-rate * fdt);
     const w1 = Math.sin(t * 1.25), w2 = Math.sin(t * 1.25 + 1.9);
     foamA.position.z = 8.6 + w1 * 0.35;
     foamA.material.opacity = 0.24 + (w1 * 0.5 + 0.5) * 0.2;
@@ -1573,10 +1578,12 @@ function updateGrassTufts() {
     // Morning mist
     const hr = typeof worldNow === 'function' ? worldNow().hour : 12;
     const season = typeof worldNow === 'function' ? String(worldNow().season || '').toLowerCase() : '';
-    const raining = typeof state !== 'undefined' && state.weather === 'rain';
-    const mistWant = (hr >= 5 && hr <= 9.5) ? 0.18 : (raining ? 0.14 : 0);
+    // the rain on screen and how wet the ground is (js/weather.js rainShown / wetShown, both eased 0..1)
+    const rainAmt = typeof rainShown === 'number' ? rainShown : 0, wet = typeof wetShown === 'number' ? wetShown : 0;
+    const raining = rainAmt > 0.3;
+    const mistWant = (hr >= 5 && hr <= 9.5) ? 0.18 : 0.14 * rainAmt;
     if (mistGroup) {
-      mistGroup.userData.mat.opacity += (mistWant - mistGroup.userData.mat.opacity) * 0.04;
+      mistGroup.userData.mat.opacity += (mistWant - mistGroup.userData.mat.opacity) * ease(2.4);
       mistGroup.visible = mistGroup.userData.mat.opacity > 0.01;
       if (mistGroup.visible) mistGroup.children.forEach((c, i) => { c.position.x = -18 + i * 12 + Math.sin(t * 0.08 + i) * 4; });
     }
@@ -1584,7 +1591,7 @@ function updateGrassTufts() {
     // Dusk fireflies
     if (fireflies) {
       const dusk = (hr >= 18 || hr <= 5.5) && !raining;
-      fireflies.material.opacity += ((dusk ? (0.55 + 0.35 * Math.sin(t * 3.1)) : 0) - fireflies.material.opacity) * 0.06;
+      fireflies.material.opacity += ((dusk ? (0.55 + 0.35 * Math.sin(t * 3.1)) : 0) - fireflies.material.opacity) * ease(3.6);
       fireflies.visible = fireflies.material.opacity > 0.02;
       if (fireflies.visible) {
         const pos = fireflies.geometry.attributes.position;
@@ -1598,15 +1605,15 @@ function updateGrassTufts() {
 
     // Rain puddles & wet sheen
     if (puddleGroup) {
-      const wantPud = raining ? 0.48 : 0;
-      puddleGroup.userData.mat.opacity += (wantPud - puddleGroup.userData.mat.opacity) * 0.04;
+      const wantPud = 0.48 * wet;
+      puddleGroup.userData.mat.opacity += (wantPud - puddleGroup.userData.mat.opacity) * ease(2.4);
       puddleGroup.visible = puddleGroup.userData.mat.opacity > 0.01;
     }
     roadMats.forEach(r => {
-      const targetR = raining ? Math.min(r.baseR, 0.22) : r.baseR;
-      const targetEnv = raining ? Math.max(r.baseEnv, 1.35) : r.baseEnv;
-      r.m.roughness += (targetR - r.m.roughness) * 0.05;
-      r.m.envMapIntensity += (targetEnv - (r.m.envMapIntensity || 1)) * 0.05;
+      const targetR = r.baseR + (Math.min(r.baseR, 0.22) - r.baseR) * wet;
+      const targetEnv = r.baseEnv + (Math.max(r.baseEnv, 1.35) - r.baseEnv) * wet;
+      r.m.roughness += (targetR - r.m.roughness) * ease(3);
+      r.m.envMapIntensity += (targetEnv - (r.m.envMapIntensity || 1)) * ease(3);
     });
 
     // Quarry & plant dust haze

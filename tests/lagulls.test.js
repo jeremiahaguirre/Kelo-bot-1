@@ -66,4 +66,16 @@ describe('LA gulls and the pier', () => {
     })())`));
     assert.deepEqual(r, { out: 0, onPier: 0, inSea: 0 });
   });
+
+  it('on the turned pier, a spot just off the far end deck\'s far corner is rejected, and one well clear of it is taken', () => {
+    const c = ctx();
+    const r = JSON.parse(runInCtx(c, `JSON.stringify((() => {
+      W.pier.local = true;
+      const boxes = laPierFootprint(W), E = laPierEndPlan(W.pier);
+      // the deck's far (seaward, north) corner turned onto the map, then 2 units further out along the pier's axis
+      const k = laPierPt({ x: E.deck.x0 - 2, z: E.deck.z0 - 2 }), far = laPierPt({ x: E.deck.x0 - 40, z: E.deck.z0 - 40 });
+      return { near: laInBoxes(boxes, k.x, k.z, GULL_PIER_MARGIN), far: laInBoxes(boxes, far.x, far.z, GULL_PIER_MARGIN) };
+    })())`));
+    assert.deepEqual(r, { near: true, far: false });
+  });
 });

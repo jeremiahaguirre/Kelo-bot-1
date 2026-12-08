@@ -747,6 +747,15 @@ if (typeof printSomething === 'function') {
   };
 }
 
+if (typeof collectPrint === 'function') {
+  const baseCollectPrint = collectPrint;
+  collectPrint = function (originLabel) {
+    return printerErrandInWorkshop(baseCollectPrint, [originLabel], (phase) => {
+      if (phase === 'start') state.customPlaceName = 'his 3D printer in the Workshop';
+    });
+  };
+}
+
 if (typeof printerSummaryForAI === 'function') {
   const basePrinterSummary = printerSummaryForAI;
   printerSummaryForAI = function () {

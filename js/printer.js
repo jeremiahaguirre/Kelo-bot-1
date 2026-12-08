@@ -597,7 +597,7 @@ function animatePrint(job, ms, stopAt = 1, onUpdate = null) {
 async function printSomething(idea = null, originLabel = 'Printing Something') {
       const p = printerState();
       const name = printerName();
-      if (!name || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || printJob) return false;
+      if (!name || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || printJob || (state.printer && state.printer.running)) return false;
       if (!p.setUp) return setUpPrinter();
       // He has to know how it works first
       if (typeof readyToOperate === 'function' && !readyToOperate(name)) return false;
@@ -615,6 +615,7 @@ async function printSomething(idea = null, originLabel = 'Printing Something') {
       const grams = gramsFor(idea);
       state.isPracticing = true;
       printJob = { idea, grams, progress: 0, extruding: true };
+      let started = false;
       try {
         state.currentLocKey = 'custom';
         state.customPlaceName = 'his 3D printer';
@@ -626,64 +627,147 @@ async function printSomething(idea = null, originLabel = 'Printing Something') {
         renderAllUI();
         await waitForArrival(90000);
         state.botRotY = Math.PI;
-        if (!printerGroup) buildPrinterStation3D();
-        const printer = printerGroup.userData.printer;
-        const bed = printer.userData.bed;
-        // Build what's being printed, sitting on the bed, hidden above the current layer
-        const def = idea.def;
-        const raw = def ? def.build() : printedDesign(idea.parts, spool.color);
-        const size = def ? null : (idea.art ? 0.16 : 0.09);
-        const model = fitPrint(raw, size || modelMaxSize(raw));
-        model.position.y = bed.userData.top;
-        bed.add(model);
-        printerGroup.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(model);
-        printJob.baseY = box.min.y;
-        printJob.height = (box.max.y - box.min.y) / PRINTER_SCALE;
-        printJob.plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), printJob.baseY);
-        paintPrint(model, spool.color, printJob.plane);
-        printJob.object = model;
-        const ms = Math.max(PRINT_TIME.min, Math.min(PRINT_TIME.max, grams * PRINT_TIME.perGram));
-
         // Will it fail, or run out of filament?
         const fail = Math.random() < failureChance() ? pickFailure() : null;
         const runsOutAt = spool.grams < grams ? spool.grams / grams : 1;
         const failAt = fail ? randRange(0.25, 0.5) : 1;
         const stopAt = Math.min(runsOutAt, failAt);
+        // It prints by itself on the world clock while he gets on with other things (see PRINT_GRAMS_PER_HOUR)
+        const hours = Math.max(PRINT_GAME_HOURS.min, Math.min(PRINT_GAME_HOURS.max, grams / PRINT_GRAMS_PER_HOUR));
+        p.running = { what: idea.what, defKey: idea.def ? idea.def.key : null, parts: idea.def ? null : idea.parts || null, art: Boolean(idea.art),
+          grams, spoolId: spool.id, color: spool.color, startAt: Date.now(), durMs: Math.round(hours * printWorldHourMs()), stopAt, fail, runsOutAt, failAt };
+        mountRunningPrint(p.running, idea);
+        started = true;
+        const realMin = Math.round(p.running.durMs / 60000);
+        state.speechBubble = `${state.speechBubble} It's about ${printFmtHours(hours)} of printing (${realMin} real minutes). I'll leave it running and come back for it.`;
+        savePersistentBrainState();
+        renderAllUI();
+        return 'running';
+      } finally {
+        if (!started) { clearBed(); printJob = null; }
+        state.isPracticing = false;
+      }
+    }
 
-        if (fail === 'spaghetti' || fail === 'adhesion') {
-          // Printing goes on, but into thin air: strands pile up on the bed
-          const mess = spaghettiModel(spool.color, Math.max(0.03, printJob.height), 0.07, 2);
-          mess.position.y = bed.userData.top;
-          printJob.mess = mess;
-          bed.add(mess);
-          mess.visible = false;
-        }
-        const reached = await animatePrint(printJob, ms, stopAt, null);
+// Print time on the world clock: a desktop FDM printer with a 0.4 mm nozzle at 0.2 mm layers lays down
+// roughly 10-15 g of plastic an hour; 12 g an hour here, at least half an hour (warm-up, first layer) and
+// at most 12 hours. One world hour is WORLD_DAY_MS / 24 (30 real minutes).
+const PRINT_GRAMS_PER_HOUR = 12;
+const PRINT_GAME_HOURS = { min: 0.5, max: 12 };
+function printWorldHourMs() { return (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 12 * 3600000) / 24; }
+function printFmtHours(h) { const m = Math.round(h * 60); return m < 60 ? `${m} minutes` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`; }
+
+// How far the running print is (0..stopAt), from the clock
+function runningPrintProgress(r) {
+      return Math.max(0, Math.min(r.stopAt, (Date.now() - r.startAt) / Math.max(1, r.durMs)));
+    }
+
+// The idea a running print was started from (after a reload the save holds only its key or its parts)
+function runningPrintIdea(r) {
+      const def = r.defKey ? PRINTABLES.find(x => x.key === r.defKey) : null;
+      return def ? { what: r.what, def } : { what: r.what, parts: r.parts || [], art: r.art };
+    }
+
+// Put the print on the bed (hidden above the current layer) and set up printJob for it
+function mountRunningPrint(r, idea = runningPrintIdea(r)) {
+      if (!printerGroup) buildPrinterStation3D();
+      const printer = printerGroup && printerGroup.userData.printer;
+      if (!printer) return null;
+      const bed = printer.userData.bed;
+      const def = idea.def;
+      const raw = def ? def.build() : printedDesign(idea.parts, r.color);
+      const size = def ? null : (idea.art ? 0.16 : 0.09);
+      const model = fitPrint(raw, size || modelMaxSize(raw));
+      model.position.y = bed.userData.top;
+      bed.add(model);
+      printerGroup.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(model);
+      printJob = Object.assign(printJob || {}, { idea, grams: r.grams, progress: 0, extruding: true, size, running: true });
+      printJob.baseY = box.min.y;
+      printJob.height = (box.max.y - box.min.y) / PRINTER_SCALE;
+      printJob.plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), printJob.baseY);
+      paintPrint(model, r.color, printJob.plane);
+      printJob.object = model;
+      if (r.fail === 'spaghetti' || r.fail === 'adhesion') {
+        const mess = spaghettiModel(r.color, Math.max(0.03, printJob.height), 0.07, 2);
+        mess.position.y = bed.userData.top;
+        printJob.mess = mess;
+        bed.add(mess);
+        mess.visible = false;
+      }
+      showPrintProgress(runningPrintProgress(r));
+      return printJob;
+    }
+
+// Draw the print as far as it has got: the gantry at the layer, the print grown to it
+function showPrintProgress(progress) {
+      const printer = printerGroup && printerGroup.userData.printer;
+      if (!printer || !printJob || !printJob.plane) return;
+      const { bed, gantry } = printer.userData;
+      printJob.progress = progress;
+      const layerTop = printJob.height * progress;
+      gantry.position.y = bed.position.y + bed.userData.top + printer.userData.nozzleDrop + 0.002 + layerTop;
+      printJob.plane.constant = printJob.baseY + layerTop * PRINTER_SCALE;
+    }
+
+// Every few seconds: the running print grows on the clock (rebuilt after a reload); once it has got as
+// far as it will, he goes back for it when he is free
+function printerTick() {
+      const p = state.printer;
+      const r = p && p.running;
+      if (!r) return;
+      if (!printJob || !printJob.object) { try { mountRunningPrint(r); } catch (e) { console.warn('printer', e); return; } }
+      const prog = runningPrintProgress(r);
+      showPrintProgress(prog);
+      const head = printerGroup && printerGroup.userData.printer && printerGroup.userData.printer.userData.head;
+      if (head && prog < r.stopAt) head.position.x = Math.sin(Date.now() / 140) * 0.07;
+      if (prog >= r.stopAt && !r.collecting && !(state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping)) {
+        if (typeof doWhenFree === 'function') doWhenFree(() => collectPrint('Collecting a Print'), { key: 'print-collect' });
+        else collectPrint('Collecting a Print');
+      }
+    }
+if (typeof perfEvery === 'function') perfEvery(5000, printerTick); else setInterval(printerTick, 5000);
+
+// The print is done (or stopped where it failed or ran dry): he goes to the printer, takes it off the
+// bed or deals with what went wrong, exactly as when he watched it through
+async function collectPrint(originLabel = 'Collecting a Print') {
+      const p = printerState(), r = p.running;
+      if (!r || r.collecting || runningPrintProgress(r) < r.stopAt) return false;
+      if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      r.collecting = true;
+      state.isPracticing = true;
+      try {
+        if (!printJob || !printJob.object) mountRunningPrint(r);
+        const idea = printJob.idea, grams = r.grams;
+        state.currentLocKey = 'custom';
+        state.customPlaceName = 'his 3D printer';
+        state.moodEmoji = '🖨️';
+        state.moodTitle = `Back at the printer for ${r.what.replace(/^A 3D-printed /, 'a ')}`.slice(0, 80);
+        state.targetPos = { ...PRINTER_STAND };
+        renderAllUI();
+        await waitForArrival(90000);
+        state.botRotY = Math.PI;
+        const spool = p.spools.find(s => s.id === r.spoolId) || { id: r.spoolId, grams: 0, color: r.color, material: 'PLA' };
+        const reached = r.stopAt;
         const used = Math.min(spool.grams, Math.round(grams * reached * 10) / 10);
         spool.grams = Math.max(0, Math.round((spool.grams - used) * 10) / 10);
-
         let outcome;
-        if (reached < 1 && runsOutAt <= failAt) {
-          outcome = await outOfFilament(spool, idea, reached);
-        } else if (fail) {
-          outcome = await printFailed(fail, spool, idea, grams);
-        } else {
-          outcome = finishPrint(idea, spool, grams, size);
-        }
-        if (spool.grams <= 0) finishSpool(spool);
+        if (reached < 1 && r.runsOutAt <= r.failAt) outcome = await outOfFilament(spool, idea, reached);
+        else if (r.fail) outcome = await printFailed(r.fail, spool, idea, grams);
+        else outcome = finishPrint(idea, spool, grams, printJob.size);
+        if (spool.grams <= 0 && p.spools.includes(spool)) finishSpool(spool);
         refreshPrinterSpool();
         p.history.unshift({ key: idea.def ? idea.def.key : idea.what, what: idea.what, ok: outcome === 'ok', outcome, grams: used, at: Date.now() });
         if (p.history.length > 20) p.history.length = 20;
-        // Nothing left at all? He asks for more
         if (totalFilament() <= 0) requestFilament('I used up all my filament. My printer is hungry for more.');
+        p.running = null;
         savePersistentBrainState();
         renderAllUI();
         return outcome === 'ok';
       } finally {
-        await new Promise(r => setTimeout(r, outcomeHold()));
-        clearBed();
-        printJob = null;
+        if (p.running) p.running.collecting = false;
+        await new Promise(res => setTimeout(res, outcomeHold()));
+        if (!p.running) { clearBed(); printJob = null; }
         state.isPracticing = false;
       }
     }

@@ -487,7 +487,11 @@ function flOnFloor(p) {
         // the same areas as workshopAreaAt (inside the walls), and the two doorways
         const S = WORKSHOP_SITE, b = wsWingBounds(), h = wsHangarLocal(), hd = WS_WING.doors.hangar, sd = WS_WING.doors.shop;
         flFloorRects = [[-WS_IN.x, WS_IN.x, -WS_IN.z, WS_IN.z], [b.x0 + 0.15, b.x1 - 0.15, b.z0 + 0.15, b.z1 - 0.15], [h.x0 + 0.3, h.x1 - 0.3, h.z0 + 0.3, h.z1 - 0.3],
-          [h.x1 - 0.5, b.x0 + 0.5, hd.z - hd.w / 2 + 0.1, hd.z + hd.w / 2 - 0.1], [sd.x - sd.w / 2 + 0.1, sd.x + sd.w / 2 - 0.1, -S.d / 2 - 0.6, -S.d / 2 + 0.6]];
+          [h.x1 - 0.5, b.x0 + 0.5, hd.z - hd.w / 2 + 0.1, hd.z + hd.w / 2 - 0.1], [sd.x - sd.w / 2 + 0.1, sd.x + sd.w / 2 - 0.1, -S.d / 2 - 0.6, -S.d / 2 + 0.6],
+          // the hangar's big front door and the apron outside it
+          [h.doorX - h.doorW / 2 + 0.3, h.doorX + h.doorW / 2 - 0.3, h.z1 - 0.6, h.z1 + 8.0],
+          // door 1 (the vehicle door at the front, onto the car elevator) and the lane just outside it
+          [WS_DOORS.vehicle.x - WS_DOORS.vehicle.w / 2 + 0.1, WS_DOORS.vehicle.x + WS_DOORS.vehicle.w / 2 - 0.1, S.d / 2 - 0.6, S.d / 2 + 8.0]];
       }
       return flFloorRects.some(r => p.x > r[0] && p.x < r[1] && p.z > r[2] && p.z < r[3]);
     }
@@ -518,7 +522,7 @@ function forkliftPoseHit(q, circles, loaded) {
         const dx = c.x - q.x, dz = c.z - q.z, u = dx * f.x + dz * f.z, v = dx * sd.x + dz * sd.z;
         for (const [u0, u1, hw] of rects) {
           const cu = Math.max(u0, Math.min(u1, u)), cv = Math.max(-hw, Math.min(hw, v));
-          if (Math.hypot(u - cu, v - cv) < c.r - 1e-6) return `${c.contents ? 'something parked' : 'a wall or a machine'} at (${c.x.toFixed(1)}, ${c.z.toFixed(1)})`;
+          if (Math.hypot(u - cu, v - cv) < c.r - 1e-6) return `${c.contents ? (c.what || 'something parked') : 'a wall or a machine'} at (${c.x.toFixed(1)}, ${c.z.toFixed(1)})`;
         }
       }
       for (const [u0, u1, hw] of rects) {
@@ -542,8 +546,9 @@ function forkliftPoseHit(q, circles, loaded) {
 const FL_GRID = 0.25;
 const FL_DIRS = [[1, 0], [0, -1], [-1, 0], [0, 1]];   // heading h: ry = h * 90 degrees
 function flHeading(ry) { return ((Math.round(ry / (Math.PI / 2)) % 4) + 4) % 4; }
-async function forkliftLeg(site, from, to, circles, loaded) {
+async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
       circles = flPrep(circles);
+      const hitAt = hitFn || (q => forkliftPoseHit(q, circles, loaded));
       const a0 = flAxle(from), a1 = flAxle(to), h0 = flHeading(from.ry), h1 = flHeading(to.ry);
       if (Math.abs(Math.atan2(Math.sin(from.ry - h0 * Math.PI / 2), Math.cos(from.ry - h0 * Math.PI / 2))) > 0.01 || Math.abs(Math.atan2(Math.sin(to.ry - h1 * Math.PI / 2), Math.cos(to.ry - h1 * Math.PI / 2))) > 0.01) return { fail: 'not square to the aisles' };
       const G = FL_GRID, i0 = Math.round(a0.x / G), j0 = Math.round(a0.z / G), i1 = Math.round(a1.x / G), j1 = Math.round(a1.z / G);
@@ -552,7 +557,7 @@ async function forkliftLeg(site, from, to, circles, loaded) {
       const clearMemo = new Map();
       const clear = (i, j, h) => {
         const k = `${i},${j},${h}`;
-        if (!clearMemo.has(k)) clearMemo.set(k, !forkliftPoseHit(pose(i, j, h * Math.PI / 2), circles, loaded));
+        if (!clearMemo.has(k)) clearMemo.set(k, !hitAt(pose(i, j, h * Math.PI / 2)));
         return clearMemo.get(k);
       };
       const turnMemo = new Map();
@@ -560,13 +565,13 @@ async function forkliftLeg(site, from, to, circles, loaded) {
         const k = `${i},${j},${h},${d}`;
         if (!turnMemo.has(k)) {
           let ok = true;
-          for (let a = FL_TURN_STEP; a < Math.PI / 2 - 1e-6 && ok; a += FL_TURN_STEP) ok = !forkliftPoseHit(pose(i, j, h * Math.PI / 2 + d * a), circles, loaded);
+          for (let a = FL_TURN_STEP; a < Math.PI / 2 - 1e-6 && ok; a += FL_TURN_STEP) ok = !hitAt(pose(i, j, h * Math.PI / 2 + d * a));
           turnMemo.set(k, ok && clear(i, j, (h + d + 4) % 4));
         }
         return turnMemo.get(k);
       };
-      if (!clear(i0, j0, h0)) return { fail: `where it stands: ${forkliftPoseHit(from, circles, loaded)}` };
-      if (!clear(i1, j1, h1)) return { fail: `at the end: ${forkliftPoseHit(to, circles, loaded)}` };
+      if (!clear(i0, j0, h0)) return { fail: `where it stands: ${hitAt(from)}` };
+      if (!clear(i1, j1, h1)) return { fail: `at the end: ${hitAt(to)}` };
       const step = G / FL_SPEED, back = step * 1.3, turnT = (Math.PI / 2) / FL_TURN_SPEED;
       const key = (i, j, h) => `${i},${j},${h}`, goal = key(i1, j1, h1);
       // (a binary heap on the estimated total time)
@@ -628,11 +633,11 @@ function flSnap(p, ry) {
     }
 
 // Straight back by `dist` from pose p
-function forkliftBackOut(p, dist, circles, loaded) {
+function forkliftBackOut(p, dist, circles, loaded, hitFn = null) {
       circles = flPrep(circles);
       const f = flFwd(p.ry), poses = [], n = Math.ceil(dist / 0.25);
       for (let i = 0; i <= n; i++) poses.push({ x: p.x - f.x * dist * i / n, z: p.z - f.z * dist * i / n, ry: p.ry });
-      for (const q of poses) { const hit = forkliftPoseHit(q, circles, loaded); if (hit) return { fail: hit, poses }; }
+      for (const q of poses) { const hit = hitFn ? hitFn(q) : forkliftPoseHit(q, circles, loaded); if (hit) return { fail: hit, poses }; }
       return { poses };
     }
 
@@ -712,7 +717,7 @@ async function forkliftPartsPlan(site, v, p) {
     }
 
 // Drive a list of poses (the vehicle mesh on the Workshop's grid), Kelo-1 in the seat
-async function forkliftDrivePoses(v, poses) {
+async function forkliftDrivePoses(v, poses, outside = false) {
       const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE;
       if (!mesh || poses.length < 2) return;
       // time per step: by distance, or by angle when it turns on the spot
@@ -731,7 +736,12 @@ async function forkliftDrivePoses(v, poses) {
         const d = Math.atan2(Math.sin(b.ry - a.ry), Math.cos(b.ry - a.ry));
         mesh.position.x = S.x + a.x + (b.x - a.x) * u;
         mesh.position.z = S.z + a.z + (b.z - a.z) * u;
-        mesh.position.y = wsGroup.position.y + WS_F1;
+        // (outside: on the ground; in the big hangar on its floor slab)
+        if (outside) {
+          const wx = mesh.position.x, wz = mesh.position.z, H = typeof NORTH_HANGAR !== 'undefined' ? NORTH_HANGAR : null;
+          const inNorth = H && Math.abs(wx - H.x) < H.w / 2 && Math.abs(wz - H.z) < H.d / 2;
+          mesh.position.y = inNorth ? WORKSHOP_PAD_Y + 0.12 : getIslandGroundHeight(wx, wz);
+        } else mesh.position.y = wsGroup.position.y + WS_F1;
         mesh.rotation.y = a.ry + d * u;
         workshopTrip.vehicleAt = { x: mesh.position.x - S.x, z: mesh.position.z - S.z };
         workshopTrip.forkliftPose = { x: workshopTrip.vehicleAt.x, z: workshopTrip.vehicleAt.z, ry: mesh.rotation.y };
@@ -745,7 +755,7 @@ let forkliftPartsPallet = null;
 
 // Carry the parts for a heavy sub-assembly of a hangar build with the forklift. true when they were
 // carried; false (he says why) when the forklift isn't there, isn't ready, or the way isn't clear.
-async function forkliftCarryBuildParts(p, sub) {
+async function forkliftCarryBuildParts(p, sub, planFn = forkliftPartsPlan) {
       const v = theForklift();
       if (!v || forkliftBusy || typeof goIntoWorkshop !== 'function' || typeof vehicleMeshes === 'undefined' || !vehicleMeshes[v.id]) return false;
       if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v)) return false;
@@ -759,7 +769,7 @@ async function forkliftCarryBuildParts(p, sub) {
           workshopTrip.vehicle = v;
           try {
             ctx.say('Forklift: working out the way', `Working out a clear way for the forklift with the ${what}.`);
-            const plan = await forkliftPartsPlan(ctx.site, v, p);
+            const plan = await planFn(ctx.site, v, p);
             workshopTrip.forkliftPlan = plan;
             if (plan.fail) {
               ctx.say('The forklift does not fit that way', `I can't get the forklift through with the ${what}: ${plan.fail}. I'll carry them by hand.`);
@@ -782,16 +792,19 @@ async function forkliftCarryBuildParts(p, sub) {
             for (const leg of plan.legs) {
               if (leg.kind === 'drive' || leg.kind === 'back') {
                 ctx.say(`Forklift: ${leg.say.toLowerCase()}`);
+                workshopTrip.forkliftLeg = leg;
                 // (window.__wsHold = 'forklift' holds the loaded drive half way, for a picture)
-                const holdHere = leg.loaded && leg.kind === 'drive' && window.__wsHold && /forklift/i.test(window.__wsHold);
+                // (window.__wsHold = 'forklift:haul road' holds the loaded leg whose words include 'haul road')
+                const want = String(window.__wsHold || ''), which = want.split(':')[1];
+                const holdHere = leg.loaded && leg.kind === 'drive' && /forklift/i.test(want) && (!which || leg.say.toLowerCase().includes(which.toLowerCase()));
                 const half = holdHere ? Math.floor(leg.poses.length / 2) : leg.poses.length;
-                await forkliftDrivePoses(v, leg.poses.slice(0, half + 1));
+                await forkliftDrivePoses(v, leg.poses.slice(0, half + 1), leg.outside);
                 if (holdHere) {
                   window.__wsHeld = 'forklift';
                   const t0 = Date.now();
                   while (window.__wsHold && /forklift/i.test(window.__wsHold) && Date.now() - t0 < 600000) await tripPause(100);
                   window.__wsHeld = null;
-                  await forkliftDrivePoses(v, leg.poses.slice(half));
+                  await forkliftDrivePoses(v, leg.poses.slice(half), leg.outside);
                 }
               } else if (leg.kind === 'lift') {
                 ctx.say(`Forklift: picking up the ${what}`);
@@ -816,18 +829,23 @@ async function forkliftCarryBuildParts(p, sub) {
               }
             }
             v.x = mesh.position.x; v.z = mesh.position.z; v.rotY = mesh.rotation.y;
-            v.charge = Math.max(0, forkliftCharge(v) - 6);
+            // (the battery: the run's driving time against FL_BATTERY_HOURS of driving on a full charge)
+            const driveS = plan.legs.filter(l => l.poses).reduce((t, l) => t + flPosesSeconds(l.poses), 0);
+            plan.used = Math.round(driveS / 3600 / FL_BATTERY_HOURS * 100 * 100) / 100;
+            plan.driveS = Math.round(driveS);
+            v.charge = Math.max(0, Math.round((forkliftCharge(v) - plan.used) * 100) / 100);
             v.plugged = true;
             forkliftChargerShow(v);
             if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 3);
             state.diaryEntries.unshift({ time: 'In the hangar', location: 'his Workshop', mood: `🏗️ Forklifted the ${what}`.slice(0, 80),
               vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-              text: `Dear Diary, the ${what} for my ${String(p.bom.name).toLowerCase()} were on a pallet in ${plan.from}. I drove the forklift from its charger through door 5, picked the pallet up, set it down beside the build and plugged the forklift back in. Battery at ${Math.round(v.charge)}%.` });
+              text: `Dear Diary, the ${what} for my ${String(p.bom.name).toLowerCase()} were on a pallet in ${plan.from}. ${plan.north ? 'I drove the forklift through door 4, picked the pallet up, drove it out of door 1 and up the haul road to my big hangar, in at its back door, set it down beside the build and drove home to the charger' : 'I drove the forklift from its charger through door 5, picked the pallet up, set it down beside the build and plugged the forklift back in'} (${Math.round(plan.driveS / 60)} minutes of driving, ${plan.used}% of the battery). Battery at ${Math.round(v.charge)}%.` });
             ctx.say(`Forklift: the ${what} are by the build`, `The ${what} are beside the ${String(p.bom.name).toLowerCase()}. Forklift back on charge at ${Math.round(v.charge)}%.`);
             return true;
           } finally {
             workshopTrip.vehicle = null;
             workshopTrip.vehPose = null;
+            workshopTrip.forkliftLeg = null;
             indoorTrip.pose = null;
             const b2 = boardingSpot(v);
             indoorTrip.pos = { x: b2.x, y: wsGroup.position.y + WS_F1, z: b2.z };
@@ -839,4 +857,243 @@ async function forkliftCarryBuildParts(p, sub) {
       } finally {
         forkliftBusy = false;
       }
+    }
+
+// --- Out along the haul road to the big hangar ---------------------------------------------------------
+// Jeremiah (2026-12-08), step (a): the shop forklift carries the parts for a plane built in the big hangar's
+// bay 3 or 4 from the Workshop out along the haul road (up the east side, through the pass, into the north
+// yard), in at the big hangar's back door, sets them down beside the build and drives home to its charger.
+// Inside the Workshop the manoeuvre planner and its walls; outside, the game's own route for a land vehicle
+// (js/driving.js drvFindPath: roads first, no slopes, nothing parked in the way) turned into poses with the
+// same turning model; in the big hangar the planner again. Every pose is checked against the world's own
+// obstacles (walls, buildings, trees, parked vehicles, the builds) and its ground (paved yard, no steeper
+// than the forklift's 12% limit) before it moves.
+// Battery: a 2 t electric counterbalance truck runs about a working shift on a charge; 5.5 hours of driving
+// (at the 1 m/s here) empties it. The run's driving time is taken off the charge.
+const FL_BATTERY_HOURS = 5.5;
+
+function flRects(loaded) {
+      const r = [[FL_SIZE.back, FL_SIZE.bodyFront, FL_SIZE.halfW], [FL_SIZE.bodyFront, FL_SIZE.forkTip, FL_SIZE.forkHalfW]];
+      if (loaded) r.push([FL_SIZE.load - FL_SIZE.loadHalf.x, FL_SIZE.load + FL_SIZE.loadHalf.x, FL_SIZE.loadHalf.z]);
+      return r;
+    }
+
+// The world's obstacles (and anything else given) bucketed on a 2-unit grid in world coordinates
+function flWorldPrep(list) {
+      const B = 2, buckets = new Map(), reach = 3.8;
+      list.forEach(o => {
+        const r = (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r) + reach;
+        for (let i = Math.floor((o.x - r) / B); i <= Math.floor((o.x + r) / B); i++) for (let j = Math.floor((o.z - r) / B); j <= Math.floor((o.z + r) / B); j++) {
+          const k = i * 100003 + j;
+          if (!buckets.has(k)) buckets.set(k, []);
+          buckets.get(k).push(o);
+        }
+      });
+      return { near: (x, z) => buckets.get(Math.floor(x / B) * 100003 + Math.floor(z / B)) || [] };
+    }
+
+// Paved ground the forklift may drive on outside: the Workshop's levelled land (its pad, the lane, the
+// haul road, the pass and the north yard) and the campus yard
+function flPaved(x, z) {
+      if (typeof inWorkshopSite === 'function' && inWorkshopSite(x, z, 0.5)) return true;
+      return typeof SITE !== 'undefined' && SITE.campus && x > SITE.campus.minX && x < SITE.campus.maxX && z > SITE.campus.minZ && z < SITE.campus.maxZ;
+    }
+
+// What a pose (on the Workshop's grid) hits in the world: null when clear
+function forkliftWorldHit(q, prep, loaded, onFloor = flPaved) {
+      const S = WORKSHOP_SITE, f = flFwd(q.ry), sd = flSide(q.ry);
+      const near = prep.near(S.x + q.x, S.z + q.z);
+      for (const [u0, u1, hw] of flRects(loaded)) {
+        const nu = Math.max(1, Math.ceil((u1 - u0) / 0.25)), nv = Math.max(1, Math.ceil(2 * hw / 0.25));
+        for (let a = 0; a <= nu; a++) for (let b = 0; b <= nv; b++) {
+          const u = u0 + (u1 - u0) * a / nu, v = -hw + 2 * hw * b / nv;
+          const wx = S.x + q.x + f.x * u + sd.x * v, wz = S.z + q.z + f.z * u + sd.z * v;
+          if (!onFloor(wx, wz)) return `off the paved ground at (${wx.toFixed(1)}, ${wz.toFixed(1)})`;
+          for (const o of near) if (obstacleProbe(o, wx, wz).d < 0) return `${o.flWhat || (o.hw !== undefined ? 'a wall or building' : 'something in the way')} at (${wx.toFixed(1)}, ${wz.toFixed(1)})`;
+        }
+      }
+      if (typeof getIslandGroundHeight === 'function') {
+        const hs = [[FL_SIZE.back, -FL_SIZE.halfW], [FL_SIZE.back, FL_SIZE.halfW], [FL_SIZE.bodyFront, -FL_SIZE.halfW], [FL_SIZE.bodyFront, FL_SIZE.halfW]]
+          .map(([u, v]) => getIslandGroundHeight(S.x + q.x + f.x * u + sd.x * v, S.z + q.z + f.z * u + sd.z * v));
+        const span = Math.hypot(FL_SIZE.bodyFront - FL_SIZE.back, 2 * FL_SIZE.halfW);
+        if ((Math.max(...hs) - Math.min(...hs)) / span > 0.12) return `ground steeper than 12% at (${(S.x + q.x).toFixed(1)}, ${(S.z + q.z).toFixed(1)})`;
+      }
+      return null;
+    }
+
+// Poses along a list of axle points (Workshop grid): at each bend it turns on the spot (5 degree steps),
+// forwards or backing, whichever is the smaller turn, then drives straight in 0.25-unit steps; at the end
+// it turns to endRy (when given). { poses } or { fail } (every pose checked with hit).
+function flPosesAlong(start, points, endRy, hit) {
+      const poses = [start];
+      let cur = flAxle(start), ry = start.ry;
+      const push = () => poses.push(flFromAxle(cur, ry));
+      const turnTo = h => {
+        const d = Math.atan2(Math.sin(h - ry), Math.cos(h - ry)), n = Math.ceil(Math.abs(d) / FL_TURN_STEP), r0 = ry;
+        for (let i = 1; i <= n; i++) { ry = r0 + d * i / n; push(); }
+      };
+      for (const p of points) {
+        const dx = p.x - cur.x, dz = p.z - cur.z, L = Math.hypot(dx, dz);
+        if (L < 0.05) continue;
+        const h = Math.atan2(-dz, dx), turn = a => Math.abs(Math.atan2(Math.sin(a - ry), Math.cos(a - ry)));
+        turnTo(turn(h) <= turn(h + Math.PI) ? h : h + Math.PI);
+        const s0 = { ...cur }, n = Math.ceil(L / 0.25);
+        for (let i = 1; i <= n; i++) { cur = { x: s0.x + dx * i / n, z: s0.z + dz * i / n }; push(); }
+      }
+      if (Number.isFinite(endRy)) turnTo(endRy);
+      for (const q of poses) { const h = hit(q); if (h) return { fail: h, poses }; }
+      return { poses };
+    }
+
+// The game's own route for the forklift between two world points (as if he were driving it)
+function flRoadRoute(v, from, to) {
+      if (typeof drvFindPath !== 'function') return null;
+      const was = { riding: state.riding, mode: state.ridingMode };
+      state.riding = v.id; state.ridingMode = 'land';
+      let path = null;
+      try { path = drvFindPath(from, to); } catch (e) { path = null; }
+      state.riding = was.riding; state.ridingMode = was.mode;
+      return path && path.length && Math.hypot(path[path.length - 1].x - to.x, path[path.length - 1].z - to.z) < 1 ? path : null;
+    }
+
+// The game's route between two world points made into checked poses. Where a pose touches something
+// (its route keeps vehicles off buildings by the cell, not by this truck's width), a waypoint is put in
+// 1.5 units out from what it touched and the route planned again through it (up to 6 times).
+function flRoadPoses(v, startPose, fromW, toW, endAxleLocal, endRy, hit, prep) {
+      const S = WORKSHOP_SITE, vias = [];
+      let last = null;
+      for (let tries = 0; tries < 7; tries++) {
+        const stops = [fromW, ...vias, toW], pts = [];
+        for (let i = 0; i < stops.length - 1; i++) {
+          const r = flRoadRoute(v, stops[i], stops[i + 1]);
+          if (!r) return { fail: 'no road route for the forklift' };
+          pts.push(...r.slice(1));
+        }
+        const local = [...pts.map(q => ({ x: q.x - S.x, z: q.z - S.z })), endAxleLocal];
+        const res = flPosesAlong(startPose, local, endRy, hit);
+        if (!res.fail) return { ...res, vias: vias.length, pts: local };
+        last = res;
+        // where it touched: the first pose that hits, and the obstacle there
+        const bad = res.poses.find(q => hit(q));
+        const a = flAxle(bad), wx = S.x + a.x, wz = S.z + a.z;
+        let best = null;
+        for (const o of prep.near(wx, wz)) { const pr = obstacleProbe(o, wx, wz); if (!best || pr.d < best.d) best = { d: pr.d, nx: pr.nx, nz: pr.nz }; }
+        if (!best) break;
+        const via = { x: wx + best.nx * 1.5, z: wz + best.nz * 1.5 };
+        // (in order along the route: before the stops after it)
+        const along = q => { const d = (q.x - fromW.x) ** 2 + (q.z - fromW.z) ** 2; return d; };
+        vias.push(via);
+        vias.sort((p, q) => along(p) - along(q));
+      }
+      return last || { fail: 'no road route for the forklift' };
+    }
+
+// Everything the forklift must keep clear of outside and in the big hangar: the world's obstacles, the
+// vehicles parked (not itself) and the builds in the big hangar, as world circles and boxes
+function flWorldObstacles(v) {
+      const out = (typeof worldObstacles !== 'undefined' ? worldObstacles : []).slice();
+      const box = (obj, what) => {
+        if (!obj || typeof THREE === 'undefined' || !THREE.Box3) return;
+        let b = null;
+        try { b = new THREE.Box3().setFromObject(obj); } catch (e) { b = null; }
+        if (!b || !b.min || !Number.isFinite(b.min.x) || !Number.isFinite(b.max.x)) return;
+        out.push({ x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, hw: (b.max.x - b.min.x) / 2, hd: (b.max.z - b.min.z) / 2, rot: 0, flWhat: what });
+      };
+      if (typeof vehicleMeshes !== 'undefined') (state.vehicles || []).forEach(o => { if (o.id !== v.id) box(vehicleMeshes[o.id], `the parked ${String(o.name).replace(/^(an?|the)\s+/i, '').toLowerCase()}`); });
+      if (typeof assemblyMeshes !== 'undefined') Object.values(assemblyMeshes).forEach(m => box(m, 'a build'));
+      return out;
+    }
+
+// The big hangar's floor for the forklift: inside its walls, its back door and the yard just outside it
+function flNorthFloor(x, z) {
+      const H = NORTH_HANGAR;
+      if (Math.abs(x - H.x) < H.w / 2 - 0.35 && Math.abs(z - H.z) < H.d / 2 - 0.35) return true;
+      // the back door (4.4 wide, at the middle of the south wall) and the yard south of it
+      if (Math.abs(x - H.x) < 2.2 - 0.1 && z > H.z + H.d / 2 - 0.6 && z < H.z + H.d / 2 + 0.6) return true;
+      return z >= H.z + H.d / 2 + 0.6 && flPaved(x, z);
+    }
+
+// The whole run planned, legs as in forkliftPartsPlan; or { fail }
+async function forkliftHaulPlan(site, v, p) {
+      const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE, H = NORTH_HANGAR;
+      const here = { x: mesh.position.x - S.x, z: mesh.position.z - S.z, ry: mesh.rotation.y };
+      const start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
+      wsContentsCache.t = -1e9;
+      // (the car elevator's edges only matter when its platform is away from floor 1)
+      const base = wsObstacles(1).filter(c => !(c.lift && !(workshopTrip.liftY > 0.05)));
+      const wsHit = loaded => q => forkliftPoseHit(q, flPrep(base), loaded);
+      const world = flWorldPrep(flWorldObstacles(v));
+      const outHit = loaded => q => forkliftWorldHit(q, world, loaded);
+      const northHit = loaded => q => forkliftWorldHit(q, world, loaded, flNorthFloor);
+      // (the way out is through door 4, the shop and door 1: the hangar's big door opens onto ground that dips
+      // under the lake's level just outside it, and the game's own route planner will not take a vehicle there.
+      // Door 4 is checked against its real jambs (the floor plan, flOnFloor) rather than the walking route's
+      // padded wall circles: to line up with it the truck turns at 2 units from the wing's east wall, which a
+      // 2.5-2.7 unit swing only clears that close to the real walls.)
+      const tight = base.filter(c => !c.wall4);
+      // 1. the parts pallet, staged in the shop's east aisle on the line from door 4 to door 1 (x 5.25: clear of
+      // the router and the plasma table on the west side, 0.07 to spare). Empty, the truck turns onto that line
+      // in the wing (its 2.5-unit swing clears the east wall there; with a pallet, 2.7, it would not), comes
+      // through door 4 and picks the pallet up forks pointing south, toward door 1.
+      const lineX = 5.25, stageW = { x: lineX, z: -3.0 }, pick = flPoseForLoad(stageW, -Math.PI / 2), stage = flLoadAt(pick);
+      const toPick = await forkliftLeg(site, start, pick, tight, false);
+      if (toPick.fail) return { fail: `to the parts pallet: ${toPick.fail}` };
+      // 2. straight on, over the car elevator (platform down) and out of door 1 onto the lane, forks first
+      const exitPose = flSnap({ x: lineX, z: S.d / 2 + 2.6 }, -Math.PI / 2);
+      const toLane = await forkliftLeg(site, pick, exitPose, tight, true);
+      if (toLane.fail) return { fail: `out of the Workshop with the pallet: ${toLane.fail}` };
+      // 3. the haul road: the game's own route from the lane to just outside the big hangar's back door
+      const doorOut = { x: H.x, z: H.z + H.d / 2 + 3.0 };
+      const laneW = { x: S.x + flAxle(exitPose).x, z: S.z + flAxle(exitPose).z };
+      const atDoor = flSnap({ x: doorOut.x - S.x, z: doorOut.z - S.z + FL_SIZE.axle }, Math.PI / 2);
+      const haulOut = flRoadPoses(v, exitPose, laneW, doorOut, flAxle(atDoor), Math.PI / 2, outHit(true), world);
+      if (haulOut.fail) return { fail: `on the haul road: ${haulOut.fail}` };
+      const atDoor2 = haulOut.poses[haulOut.poses.length - 1];
+      // 4. in at the back door to beside the build, forks at it
+      const { drops } = forkliftPartsSpots(p);
+      let inside = null, drop = null, at = null, out2 = null;
+      for (const d of drops) {
+        const dp = flPoseForLoad(d, d.ry), la = flLoadAt(dp);
+        if (!flNorthFloor(S.x + la.x, S.z + la.z)) continue;
+        const leg = await forkliftLeg(site, flSnap(atDoor2, atDoor2.ry), dp, [], true, northHit(true));
+        if (leg.fail) continue;
+        const back = forkliftBackOut(dp, 2.0, [], false, northHit(false));
+        if (back.fail) continue;
+        inside = leg; drop = dp; at = la; out2 = back; break;
+      }
+      if (!inside) return { fail: 'no clear way in the big hangar to beside the build' };
+      // 5. back out of the big hangar, the haul road home, in at door 1 and back to the charger
+      const withPallet = flWorldPrep([...flWorldObstacles(v), { x: S.x + at.x, z: S.z + at.z, r: FL_SIZE.loadHalf.x, flWhat: 'the parts pallet' }]);
+      const outDoor = flSnap({ x: doorOut.x - S.x, z: doorOut.z - S.z + FL_SIZE.axle }, -Math.PI / 2);
+      const toDoorOut = await forkliftLeg(site, out2.poses[out2.poses.length - 1], outDoor, [], false, q => forkliftWorldHit(q, withPallet, false, flNorthFloor));
+      if (toDoorOut.fail) return { fail: `back out of the big hangar: ${toDoorOut.fail}` };
+      // (home the same way it came: the corridor already checked with a pallet on, which is the wider load)
+      const back = haulOut.pts.slice(0, -1).reverse();
+      const haulHome = flPosesAlong(outDoor, [...back, flAxle(exitPose)], Math.PI / 2, q => forkliftWorldHit(q, withPallet, false));
+      if (haulHome.fail) return { fail: `on the haul road home: ${haulHome.fail}` };
+      const atLane = flSnap(haulHome.poses[haulHome.poses.length - 1], Math.PI / 2);
+      const home = await forkliftLeg(site, atLane, start, tight, false);
+      if (home.fail) return { fail: `back in to the charger: ${home.fail}` };
+      return { start, here, stage, from: 'the shop, by the car elevator', drop: at, north: true, legs: [
+        { kind: 'drive', poses: [here, ...toPick.poses], loaded: false, say: 'Through door 4 to the parts pallet in the shop' },
+        { kind: 'lift' },
+        { kind: 'drive', poses: toLane.poses, loaded: true, say: 'Across the shop and out of door 1' },
+        { kind: 'drive', poses: haulOut.poses, loaded: true, say: 'Up the haul road to the big hangar', outside: true },
+        { kind: 'drive', poses: inside.poses, loaded: true, say: 'In at the big hangar\'s back door to the build', outside: true },
+        { kind: 'lower' },
+        { kind: 'back', poses: out2.poses, loaded: false, say: 'Backing away from the pallet', outside: true },
+        { kind: 'drive', poses: toDoorOut.poses, loaded: false, say: 'Out of the big hangar', outside: true },
+        { kind: 'drive', poses: haulHome.poses, loaded: false, say: 'Down the haul road home', outside: true },
+        { kind: 'drive', poses: home.poses, loaded: false, say: 'In at door 1, through door 4 and back to the charger' }
+      ] };
+    }
+
+// How long a list of poses takes to drive (seconds), as forkliftDrivePoses times it
+function flPosesSeconds(poses) {
+      let t = 0;
+      for (let i = 1; i < poses.length; i++) {
+        const a = poses[i - 1], b = poses[i];
+        t += Math.max(Math.hypot(b.x - a.x, b.z - a.z) / FL_SPEED, Math.abs(Math.atan2(Math.sin(b.ry - a.ry), Math.cos(b.ry - a.ry))) / FL_TURN_SPEED);
+      }
+      return t;
     }

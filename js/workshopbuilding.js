@@ -1657,7 +1657,7 @@ function wsFloorContents() {
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (now - wsContentsCache.t < 1500) return wsContentsCache.out;
       const out = [], S = WORKSHOP_SITE;
-      const add = obj => {
+      const add = (obj, what = 'something parked') => {
         if (!obj || typeof THREE === 'undefined' || !THREE.Box3) return;
         let box = null;
         try { box = new THREE.Box3().setFromObject(obj); } catch (e) { box = null; }
@@ -1670,15 +1670,15 @@ function wsFloorContents() {
           const t = n === 1 ? 0.5 : i / (n - 1);
           const x = w >= d ? x0 + r + t * (w - 2 * r) : (x0 + x1) / 2;
           const z = w >= d ? (z0 + z1) / 2 : z0 + r + t * (d - 2 * r);
-          out.push({ x, z, r: r * 1.15, contents: true });
+          out.push({ x, z, r: r * 1.15, contents: true, what });
         }
       };
       const inHere = (x, z) => { const a = workshopAreaAt(x, z); return a === 'hangar' || a === 'wing'; };
       if (typeof vehicleMeshes !== 'undefined') (state.vehicles || []).forEach(v => {
         if (workshopTrip.vehicle && workshopTrip.vehicle.id === v.id) return;
-        if (Number.isFinite(v.x) && inHere(v.x, v.z)) add(vehicleMeshes[v.id]);
+        if (Number.isFinite(v.x) && inHere(v.x, v.z)) add(vehicleMeshes[v.id], `the parked ${String(v.name).replace(/^(an?|the)\s+/i, '').toLowerCase()}`);
       });
-      if (typeof assemblyMeshes !== 'undefined') Object.values(assemblyMeshes).forEach(m => { if (m && m.position && inHere(m.position.x, m.position.z)) add(m); });
+      if (typeof assemblyMeshes !== 'undefined') Object.values(assemblyMeshes).forEach(m => { if (m && m.position && inHere(m.position.x, m.position.z)) add(m, 'a build'); });
       wsContentsCache.t = now;
       wsContentsCache.out = out;
       return out;
@@ -1737,15 +1737,15 @@ function wsObstacles(floor) {
       // The car elevator's open west side and north end (masts, rails, the shaft when the platform
       // is on another floor): he steps on and off only through the landing gate, never along its edge
       const lx0 = WS_LIFT.x - WS_LIFT.w / 2, lz0 = WS_LIFT.z - WS_LIFT.d / 2, lz1 = WS_LIFT.z + WS_LIFT.d / 2;
-      for (let z = lz0; z <= lz1 + 1e-6; z += 0.4) if (Math.abs(z - WS_LIFT_GATE) > 0.8) out.push({ x: lx0, z, r: 0.12 });
-      for (let x = lx0 + 0.4; x <= WS_LIFT.x + WS_LIFT.w / 2 + 1e-6; x += 0.4) out.push({ x, z: lz0, r: 0.12 });
+      for (let z = lz0; z <= lz1 + 1e-6; z += 0.4) if (Math.abs(z - WS_LIFT_GATE) > 0.8) out.push({ x: lx0, z, r: 0.12, lift: true });
+      for (let x = lx0 + 0.4; x <= WS_LIFT.x + WS_LIFT.w / 2 + 1e-6; x += 0.4) out.push({ x, z: lz0, r: 0.12, lift: true });
       if (floor === 1) {
         // The deck columns, the Taurus bay edge, the stations
         for (let z = -WS_IN.z + 1.45; z < WS_IN.z - 0.4; z += 3.5) out.push({ x: -3.8, z, r: 0.35 });
         ['weld', 'bench'].forEach(k => { const st = WORKSHOP_STATIONS[k]; out.push({ x: st.local.x - 0.7, z: st.local.z, r: 0.55 }, { x: st.local.x + 0.7, z: st.local.z, r: 0.55 }); });
         // The back wall between the shop and the wing, open at door 4
         const sd = WS_WING.doors.shop;
-        for (let x = -WS_IN.x; x <= WS_IN.x; x += 0.5) if (Math.abs(x - sd.x) > sd.w / 2 - 0.2) out.push({ x, z: -WORKSHOP_SITE.d / 2, r: 0.32 });
+        for (let x = -WS_IN.x; x <= WS_IN.x; x += 0.5) if (Math.abs(x - sd.x) > sd.w / 2 - 0.2) out.push({ x, z: -WORKSHOP_SITE.d / 2, r: 0.32, wall4: true });
         // The hangar's east wall against the wing and the shop, open only at door 5
         const hl = wsHangarLocal(), wb = wsWingBounds(), hd = WS_WING.doors.hangar, wx = (hl.x1 + wb.x0) / 2;
         for (let z = wb.z0; z <= WORKSHOP_SITE.d / 2 + 1e-6; z += 0.4) if (Math.abs(z - hd.z) > hd.w / 2 - 0.2) out.push({ x: wx, z, r: 0.32 });

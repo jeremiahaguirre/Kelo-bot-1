@@ -90,4 +90,34 @@ describe('Forklift: real size, fits the doors, plans a clear run with plane part
     assert.ok(r.hit, 'side-on in the doorway hits the wall');
     assert.equal(r.ok, null, 'straight through the doorway is clear');
   });
+
+  it('outside: a pose is checked against the world\'s boxes and circles and its ground; a straight route behind it is driven in reverse', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      const S = WORKSHOP_SITE;
+      getIslandGroundHeight = () => 0.05;
+      flPaved = () => true;
+      const wall = { x: S.x + 10, z: S.z + 20, hw: 0.3, hd: 3, rot: 0 };
+      const tree = { x: S.x + 20, z: S.z + 20, r: 0.5 };
+      const prep = flWorldPrep([wall, tree]);
+      const clear = forkliftWorldHit({ x: 5, z: 20, ry: 0 }, prep, true);
+      const intoWall = forkliftWorldHit({ x: 8, z: 20, ry: 0 }, prep, true);
+      const intoTree = forkliftWorldHit({ x: 17.5, z: 20, ry: 0 }, prep, false);
+      // a steep bank under it
+      getIslandGroundHeight = (x, z) => (x - S.x) * 0.3;
+      const steep = forkliftWorldHit({ x: 30, z: 20, ry: 0 }, flWorldPrep([]), false);
+      getIslandGroundHeight = () => 0.05;
+      // heading east, the route goes west: it backs along it rather than turning round
+      const start = flFromAxle({ x: 0, z: 0 }, 0);
+      const along = flPosesAlong(start, [{ x: -6, z: 0 }], null, () => null);
+      const turned = along.poses.some(q => Math.abs(q.ry) > 1e-9);
+      return JSON.stringify({ clear, intoWall, intoTree, steep, n: along.poses.length, turned, end: flAxle(along.poses[along.poses.length - 1]) });
+    })()`));
+    assert.equal(r.clear, null);
+    assert.match(r.intoWall, /wall or building/);
+    assert.match(r.intoTree, /in the way/);
+    assert.match(r.steep, /steeper than 12%/);
+    assert.equal(r.turned, false);
+    assert.ok(Math.abs(r.end.x + 6) < 1e-6 && r.n === 25);
+  });
 });

@@ -898,9 +898,13 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         const model = placeAssemblyMesh(p);
         // The parts for a heavy piece of a build in the Workshop's hangar (bays 1 and 2) come on a pallet: the
         // forklift brings them from parking bay 1 to the build (js/forklift.js). Without it (or with no clear
-        // way) he carries them. (The big hangar's bays 3 and 4 are over the pass, out of the forklift's reach.)
-        if (site.inWorkshop && (site.bay || 1) <= 2 && !sub.forked && !sub.stepsDone && (sub.weight || 0) >= (typeof FORKLIFT_PART_LB === 'number' ? FORKLIFT_PART_LB : Infinity) && typeof forkliftCarryBuildParts === 'function') {
-          if (await forkliftCarryBuildParts(p, sub)) { sub.forked = true; savePersistentBrainState(); }
+        // way) he carries them. For the big hangar's bays 3 and 4 it takes the haul road (forkliftHaulPlan).
+        if (site.inWorkshop && !sub.forked && !sub.stepsDone && (sub.weight || 0) >= (typeof FORKLIFT_PART_LB === 'number' ? FORKLIFT_PART_LB : Infinity) && typeof forkliftCarryBuildParts === 'function') {
+          // (bays 3 and 4 are in the big hangar: the shop forklift takes the haul road there)
+          const far = (site.bay || 1) >= 3;
+          if (!far || typeof forkliftHaulPlan === 'function') {
+            if (await forkliftCarryBuildParts(p, sub, far ? forkliftHaulPlan : undefined)) { sub.forked = true; savePersistentBrainState(); }
+          }
           if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         }
         const spot = stepWorkSpot(p, sub, sub.steps[Math.min(sub.stepsDone, sub.steps.length - 1)]).pos;

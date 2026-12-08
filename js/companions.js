@@ -50,6 +50,7 @@ const BOT_SPEC = { roam: 1.0 * COMPANION_U, walk: 1.4 * COMPANION_U, run: 2.4 * 
 const COMPANION_BALL_R = 0.0335 * COMPANION_U;  // a tennis ball: 6.7 cm across
 const COMPANION_G = 9.81 * COMPANION_U;         // gravity in units/s²
 const COMPANION_TREAT_EAT_SECS = 2.5;
+const COMPANION_TREAT_WAIT = { ms: 20000 };   // how long he waits for the pet to come for a treat
 
 // Spots round the house. companionHomeSpot fills one shared object per spot (used every frame);
 // COMPANION_HOME's getters hand out a fresh copy for callers that keep it.
@@ -88,6 +89,7 @@ let companionWasSleeping = false;
 let companionWeldSince = 0;
 let companionFetch = null;     // the fetch game in progress: { phase, ball, petGoal, ... }
 let companionTreat = null;     // a treat he put down: { mesh, x, z, eatenFor }
+let companionLooseBall = null; // the ball, when a game ended with it out where he couldn't reach it: { x, y, z, state }
 let companionPetHappyUntil = 0;   // game-clock seconds
 let companionLastBarkAt = 0;
 let companionGameClock = 0;    // the latest frame time (seconds), for code that runs between frames
@@ -698,7 +700,12 @@ function updateCompanionBot(t) {
       const asleep = keloAsleepInBed();
       const nightRest = asleep || (companionIsNightOrSleep() && c.mode !== 'follow');
       const welding = c.mode === 'follow' && state.currentLocKey === 'weld' && !state.isWalking;
-      const hauling = c.mode === 'follow' && typeof carriedObject !== 'undefined' && carriedObject && state.isWalking && !state.riding;
+      const haulingAnywhere = c.mode === 'follow' && typeof carriedObject !== 'undefined' && carriedObject && state.isWalking && !state.riding;
+      // It only carries a crate (and counts it) beside him, and only hands tools (and counts them) once it
+      // is at its spot by the welding table with him there: not while it is still rolling over
+      const hauling = haulingAnywhere && kd < 4;
+      const weldSpot = companionHomeSpot('weld');
+      const atWeld = welding && kd < 3.5 && Math.hypot(weldSpot.x - c.pos.x, weldSpot.z - c.pos.z) < 0.8;
       const chatting = Boolean(c.mode === 'wait' || (state.isPracticing && kd < 4.5 && !companionFetch && c.mode !== 'rest'));
 
       // State transitions for its own roaming
@@ -847,7 +854,7 @@ function updateCompanionBot(t) {
       c.wasHauling = Boolean(hauling);
       let armL = 0.15, armR = 0.15;
       if (hauling) { armL = armR = Math.PI - 0.25; }
-      if (welding) {
+      if (atWeld) {
         if (!companionWeldSince) companionWeldSince = t;
         const cycle = (t - companionWeldSince) % 6;
         c.tool.visible = true;
@@ -869,7 +876,7 @@ function updateCompanionBot(t) {
         }
       }
       c.armL.pivot.rotation.x = -armL + (c.speed > 0.3 && !hauling ? Math.sin(t * 8) * 0.25 : 0);
-      c.armR.pivot.rotation.x = -armR + (c.speed > 0.3 && !hauling && !welding ? -Math.sin(t * 8) * 0.25 : 0);
+      c.armR.pivot.rotation.x = -armR + (c.speed > 0.3 && !hauling && !atWeld ? -Math.sin(t * 8) * 0.25 : 0);
 
       // Time actually spent near him, and nights actually spent by his bed
       if (kd < 6 && !asleep) c.togetherSecs += dt;
@@ -1521,17 +1528,41 @@ function companionBallHand(ball) {
       ball.y = companionGroundY(kp.x, kp.z) + 1.45;
     }
 
+// The solid thing the ball touches at (x, z), by its real radius (one shared result), or null
+const _companionBallHitOut = { nx: 0, nz: 0 };
+function companionBallHit(x, z) {
+      if (typeof worldObstacles === 'undefined' || typeof obstacleProbe !== 'function') return null;
+      for (let i = 0; i < worldObstacles.length; i++) {
+        const P = obstacleProbe(worldObstacles[i], x, z);
+        if (P.d < COMPANION_BALL_R) { _companionBallHitOut.nx = P.nx; _companionBallHitOut.nz = P.nz; return _companionBallHitOut; }
+      }
+      return null;
+    }
+// Bounce its sideways speed off the surface it hit (a tennis ball keeps about half off a wall)
+function companionBallReflect(ball) {
+      const n = _companionBallHitOut, vn = ball.vx * n.nx + ball.vz * n.nz;
+      if (vn < 0) { ball.vx -= 1.5 * vn * n.nx; ball.vz -= 1.5 * vn * n.nz; }
+      ball.vx *= 0.8; ball.vz *= 0.8;
+    }
+
 function companionFetchFrame(p, dt, petGy) {
       const F = companionFetch, ball = F.ball, S = p.species;
       if (ball.state === 'kelo') companionBallHand(ball);
       else if (ball.state === 'flight' || ball.state === 'roll') {
-        const gyB = companionGroundY(ball.x, ball.z) + COMPANION_BALL_R;
         if (ball.state === 'flight') {
           ball.vy -= COMPANION_G * dt;
-          ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.z += ball.vz * dt;
-          if (ball.y <= gyB) {
-            ball.y = gyB;
-            if (Math.abs(ball.vy) * COMPANION_BALL_BOUNCE > 1.2) { ball.vy = -ball.vy * COMPANION_BALL_BOUNCE; ball.vx *= 0.8; ball.vz *= 0.8; F.bounces++; }
+          const fx = ball.x + ball.vx * dt, fz = ball.z + ball.vz * dt;
+          // A wall, post or trunk in the way: it bounces off (everything solid at home stands taller than
+          // a thrown ball flies: the house walls are 3.6 units)
+          if (companionBallHit(fx, fz)) { companionBallReflect(ball); F.wallHits++; }
+          else { ball.x = fx; ball.z = fz; }
+          ball.y += ball.vy * dt;
+          const wet = companionInWater(ball.x, ball.z);
+          const floor = wet ? (typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18) + COMPANION_BALL_R * 0.4 : companionGroundY(ball.x, ball.z) + COMPANION_BALL_R;
+          if (ball.y <= floor) {
+            ball.y = floor;
+            if (wet) { ball.vx = 0; ball.vy = 0; ball.vz = 0; ball.state = 'float'; }   // it floats where it came down
+            else if (Math.abs(ball.vy) * COMPANION_BALL_BOUNCE > 1.2) { ball.vy = -ball.vy * COMPANION_BALL_BOUNCE; ball.vx *= 0.8; ball.vz *= 0.8; F.bounces++; }
             else { ball.vy = 0; ball.state = 'roll'; }
           }
         } else {
@@ -1540,8 +1571,9 @@ function companionFetchFrame(p, dt, petGy) {
           if (nv <= 0.02) { ball.vx = 0; ball.vz = 0; ball.state = 'rest'; }
           else { ball.vx *= nv / v; ball.vz *= nv / v; }
           const nx = ball.x + ball.vx * dt, nz = ball.z + ball.vz * dt;
-          // It stops against a wall or at the water's edge instead of rolling through
-          if (companionNoGo(nx, nz) || (typeof pointBlocked === 'function' && pointBlocked(nx, nz, COMPANION_NOWHERE) && !pointBlocked(ball.x, ball.z, COMPANION_NOWHERE))) { ball.vx = 0; ball.vz = 0; ball.state = 'rest'; }
+          // Off a wall it rolls back a little; at the water's edge (or the pit's rim) it stops
+          if (companionBallHit(nx, nz)) { companionBallReflect(ball); F.wallHits++; }
+          else if (companionNoGo(nx, nz)) { ball.vx = 0; ball.vz = 0; ball.state = 'rest'; }
           else { ball.x = nx; ball.z = nz; }
           ball.y = companionGroundY(ball.x, ball.z) + COMPANION_BALL_R;
           ball.roll += v * dt / COMPANION_BALL_R;
@@ -1605,7 +1637,9 @@ function companionFetchFrame(p, dt, petGy) {
 // A clear throw from where he stands: open dry ground 5-13 units off (3-8 m), with nothing between
 // him and it at ground level (so it never flies through the house), away from the lake
 function pickFetchLandingSpot(origin, throwNo) {
-      const shoreMaxZ = companionLakeMaxZ() - 1.0;
+      // (9 units back from the water: bounces and the roll carry it up to about 11 units past where
+      // it first lands, and the throws go every way)
+      const shoreMaxZ = companionLakeMaxZ() - 9.0;
       const valid = (x, z) => {
         if (z > shoreMaxZ) return false;
         if (companionPosBlocked(x, z, null)) return false;
@@ -1665,6 +1699,22 @@ async function playFetch(originLabel = 'Playing Fetch') {
       const cat = p.kind === 'cat';
       try {
         const yard = companionHomeSpot('yard');
+        // Last time the ball ended up somewhere he couldn't get to: he goes for it first
+        if (companionLooseBall) {
+          const L = companionLooseBall;
+          companionFetch = {
+            phase: 'left', cat, petGoal: { x: p.pos.x, z: p.pos.z }, petSpeed: p.species.trot, petArrive: 0.3,
+            ball: { x: L.x, y: L.y, z: L.z, vx: 0, vy: 0, vz: 0, roll: 0, state: L.state }, chaseUntil: 0, batUntil: 0, bounces: 0, wallHits: 0
+          };
+          state.speechBubble = 'First I need the ball back from where it ended up.';
+          renderAllUI();
+          if (!(await companionKeloFetchesBall(companionFetch))) {
+            state.speechBubble = 'The ball is still out where I can\'t reach it. No fetch today.';
+            renderAllUI();
+            return false;
+          }
+          companionLooseBall = null;
+        }
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the yard by his house';
         state.targetPos = { x: yard.x, z: yard.z };
@@ -1675,10 +1725,12 @@ async function playFetch(originLabel = 'Playing Fetch') {
         p.mode = 'follow'; p.followUntil = p.clock + 60;
         renderAllUI();
         await waitForArrival(60000);
-        const F = companionFetch = {
+        const F = companionFetch || (companionFetch = {
           phase: 'hold', cat, petGoal: { x: p.pos.x, z: p.pos.z }, petSpeed: p.species.trot, petArrive: 0.3,
-          ball: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, roll: 0, state: 'kelo' }, chaseUntil: 0, batUntil: 0, bounces: 0
-        };
+          ball: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, roll: 0, state: 'kelo' }, chaseUntil: 0, batUntil: 0, bounces: 0, wallHits: 0
+        });
+        F.phase = 'hold';
+        F.ball.state = 'kelo';
         companionBallHand(F.ball);
         // Wait for the pet to come up beside him
         for (let i = 0; i < 60 && Math.hypot(p.pos.x - state.botPos.x, p.pos.z - state.botPos.z) > 3; i++) await companionSleep(250);
@@ -1743,17 +1795,21 @@ async function playFetch(originLabel = 'Playing Fetch') {
         renderAllUI();
         return true;
       } finally {
-        // He puts the ball back in his pocket
+        // In his hand: he puts it back in his pocket. Still out there (he couldn't reach it): it stays
+        // where it lies, in sight, until he goes for it at the start of the next game
+        let leftOut = false;
         if (companionFetch) {
-          const F = companionFetch;
-          if (F.ball.state !== 'kelo' && F.ball.state !== 'pocket') {
-            // (it is still out there: it stays where it lies until he goes for it next time)
-            p.carrying = false;
-          }
-          F.ball.state = 'pocket';
+          const F = companionFetch, b = F.ball;
+          if (b.state === 'flight' || b.state === 'roll' || b.state === 'rest' || b.state === 'float' || b.state === 'mouth') {
+            if (b.state === 'mouth') { b.state = 'rest'; b.y = companionGroundY(b.x, b.z) + COMPANION_BALL_R; }
+            if (b.state === 'flight' || b.state === 'roll') { b.state = 'rest'; b.y = companionGroundY(b.x, b.z) + COMPANION_BALL_R; }
+            companionLooseBall = { x: b.x, y: b.y, z: b.z, state: b.state };
+            if (p) p.ball.position.set(b.x, b.y, b.z);
+            leftOut = true;
+          } else b.state = 'pocket';
         }
         companionFetch = null;
-        if (p) { p.carrying = false; p.ball.visible = false; p.mode = 'roam'; companionPickRoamTarget(p); }
+        if (p) { p.carrying = false; p.ball.visible = leftOut; p.mode = 'roam'; companionPickRoamTarget(p); }
         state.isPracticing = false;
       }
     }
@@ -1884,11 +1940,11 @@ async function dropPetTreat() {
         state.moodTitle = `Taking a treat over to ${n}`;
         const stand = petKeepDist(p) + 0.05;
         const there = await companionWalkTo(p, stand, 60000);
-        if (!there) { state.speechBubble = `I couldn't get over to ${n} just now.`; renderAllUI(); return false; }
+        if (!there) { companionReleaseWait(p, 0); state.speechBubble = `I couldn't get over to ${n} just now.`; renderAllUI(); return false; }
         if (typeof keloDoing === 'function') keloDoing('inspect');
         await companionSleep(900);
-        const used = typeof useUpItem === 'function' ? useUpItem(bag, 1, { quiet: true, why: `giving ${n} treats` }) : { used: 1, left: 0 };
-        if (!used || !used.used) { if (typeof keloDoing === 'function') keloDoing(null); state.speechBubble = 'The bag is empty.'; renderAllUI(); return false; }
+        // (the bag's count goes down when the treat is eaten, not when it is put down: one the pet leaves
+        // goes back in the bag)
         // Down on the ground between them, within his reach
         const ry = state.botRotY, put = Math.min(0.75, stand - 0.25);
         const tx = state.botPos.x + Math.sin(ry) * put, tz = state.botPos.z + Math.cos(ry) * put;
@@ -1902,15 +1958,29 @@ async function dropPetTreat() {
         p.modeUntil = p.clock + 20;
         renderAllUI();
         const T = companionTreat;
-        for (let i = 0; i < 80 && !T.done; i++) await companionSleep(250);
+        const until = Date.now() + COMPANION_TREAT_WAIT.ms;
+        while (!T.done && Date.now() < until) await companionSleep(250);
         if (!T.done) {
-          // It never got to it: he picks it back up and puts it in the bag
-          if (T.mesh) T.mesh.visible = false;
+          // It never got to it: he goes to the treat, crouches, picks it up and puts it back in the bag
+          // (the bag's count was never touched). Until he is there it lies in the grass where he put it.
           if (companionTreat === T) companionTreat = null;
-          state.speechBubble = `${n} didn't come for it. I'll keep it for later.`;
+          companionReleaseWait(p, 0);
+          if (p.mode === 'eat') { p.mode = 'roam'; companionPickRoamTarget(p); }
+          state.speechBubble = `${n} didn't come for it. I'll put it back in the bag.`;
+          renderAllUI();
+          const back = companionSafeSpot(T.x - Math.sin(ry) * 0.6, T.z - Math.cos(ry) * 0.6, T);
+          if (Math.hypot(back.x - state.botPos.x, back.z - state.botPos.z) > 0.4) { state.targetPos = { x: back.x, z: back.z }; await waitForArrival(30000); }
+          if (typeof keloDoing === 'function') keloDoing('inspect');
+          await companionSleep(900);
+          if (T.mesh) T.mesh.visible = false;
+          T.returned = true;
+          if (typeof keloDoing === 'function') keloDoing(null);
           renderAllUI();
           return false;
         }
+        // Eaten: one less in the bag now
+        const used = typeof useUpItem === 'function' ? useUpItem(bag, 1, { quiet: true, why: `giving ${n} treats` }) : { used: 1, left: 0 };
+        T.used = used ? used.used : 0;
         state.happiness = Math.min(100, (state.happiness || 0) + 4);
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 3);
         const left = typeof supplyNote === 'function' ? supplyNote(bag) : '';

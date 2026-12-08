@@ -131,6 +131,30 @@ describe('js/companions.js: treats come from his supplies', () => {
     assert.equal(r.treat, null);
   });
 
+  it('a treat the pet never comes for goes back in the bag: he picks it up, the bag is untouched', async () => {
+    const ctx = companionsCtx();
+    runInCtx(ctx, `
+      var used = [];
+      var ownedItemFor = (purpose) => purpose === 'feed pet' ? 'A bag of dog treats' : null;
+      var useUpItem = (name, n) => { used.push([name, n]); return { used: n, left: 9, ranOut: false }; };
+      var crouches = 0;
+      keloDoing = (a) => { if (a === 'inspect') crouches++; };
+      var scene = new THREE.Group();
+      COMPANION_TREAT_WAIT.ms = 600;
+      companionPet = ${FAKE_PET(-8, -4.6)};
+      var run = dropPetTreat();
+    `);
+    const ok = await runInCtx(ctx, 'run');
+    const r = runInCtx(ctx, '({ used: used.length, crouches, treat: companionTreat, meshVisible: companionTreatMesh.mesh ? companionTreatMesh.mesh.visible : null, petMode: companionPet.mode, speech: state.speechBubble })');
+    assert.equal(ok, false);
+    assert.equal(r.used, 0, 'nothing taken off the bag');
+    assert.equal(r.crouches, 2, 'he crouched to put it down and again to pick it up');
+    assert.equal(r.treat, null);
+    assert.equal(r.meshVisible, false, 'picked up, not left lying');
+    assert.notEqual(r.petMode, 'wait', 'the pet is free again');
+    assert.match(r.speech, /back in the bag/);
+  });
+
   it('with a bag he puts one treat down, the pet eats it, and the bag has one less', async () => {
     const ctx = companionsCtx();
     runInCtx(ctx, `
@@ -145,7 +169,7 @@ describe('js/companions.js: treats come from his supplies', () => {
     for (let i = 0; i < 40 && runInCtx(ctx, "companionPet.mode") !== 'eat'; i++) await new Promise(r => setTimeout(r, 100));
     const placed = runInCtx(ctx, '({ x: companionTreat.x, z: companionTreat.z, mode: companionPet.mode, used: used.length })');
     assert.equal(placed.mode, 'eat');
-    assert.equal(placed.used, 1, 'one treat taken out of the bag');
+    assert.equal(placed.used, 0, 'the bag is counted when it is eaten, not when it is put down');
     runInCtx(ctx, 'companionTreat.done = true; companionTreat = null;');
     const ok = await runInCtx(ctx, 'run');
     assert.equal(ok, true);
@@ -201,5 +225,116 @@ describe('js/companions.js: fetch', () => {
     assert.deepEqual({ ...r.picked }, { phase: 'carry', carrying: true, ballState: 'mouth' });
     assert.equal(r.stillCarrying, true, 'still carrying until it reaches him');
     assert.deepEqual({ ...r.delivered }, { phase: 'delivered', carrying: false, ballState: 'rest' });
+  });
+});
+
+// A robot without real meshes, enough for updateCompanionBot
+const FAKE_BOT = (x, z) => `(() => {
+  const G = () => new THREE.Group();
+  const tool = G(); tool.userData.kinds = [{ m: G(), name: 'the wrench' }, { m: G(), name: 'the hammer' }, { m: G(), name: 'a filler rod' }];
+  const arm = () => ({ pivot: G(), hand: G() });
+  return { group: G(), wheel: G(), body: G(), head: G(), eyes: [G(), G()], antennaTip: G(), armL: arm(), armR: arm(), crate: G(), tool,
+    nightLight: { intensity: 0 }, glow: { emissiveIntensity: 1 },
+    pos: { x: ${x}, z: ${z} }, target: { x: ${x}, z: ${z} }, _goal: { x: 0, z: 0 },
+    _stepOpts: { accel: BOT_SPEC.accel, turn: BOT_SPEC.turn, keep: BOT_SPEC.keep, arrive: 0.3 }, _groundOut: { gy: 0, targetPitch: 0 },
+    mode: 'follow', modeUntil: 0, followUntil: 1e9, clock: 0, nextAssistAt: 1e9, assistSite: null, stuckTime: 0, restStuck: 0, restHere: false,
+    heading: 0, slopePitch: 0, speed: 0, roll: 0, toolIdx: 0, handOut: 0, wasHauling: false, asleepSecs: 0, watchSecs: 0, togetherSecs: 0, rememberAt: 1e9 };
+})()`;
+
+describe('js/companions.js: the robot only counts help it really gives beside him', () => {
+  it('hands tools (and counts them) only at the welding table with him, not while rolling over', () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, `
+      state.currentLocKey = 'weld';
+      state.unlockedFeatures.friend.stats = {};
+      keloGroup.position.x = -1.2; keloGroup.position.z = -14.0;
+      Math.random = () => 0;
+      companionBot = ${FAKE_BOT(28, -14)};
+      let t = 1000;
+      for (let i = 0; i < 60 * 8; i++) { t += 1 / 60; companionBot.pos.x = 28; companionBot.pos.z = -14; updateCompanionBot(t); }
+      const far = { handed: state.unlockedFeatures.friend.stats.toolsHanded || 0, tool: companionBot.tool.visible };
+      const w = companionHomeSpot('weld');
+      companionBot.pos.x = w.x; companionBot.pos.z = w.z;
+      for (let i = 0; i < 60 * 8; i++) { t += 1 / 60; updateCompanionBot(t); }
+      ({ far, near: { handed: state.unlockedFeatures.friend.stats.toolsHanded || 0 } });
+    `);
+    assert.deepEqual({ ...r.far }, { handed: 0, tool: false });
+    assert.ok(r.near.handed >= 1, `handed ${r.near.handed} at the table`);
+  });
+
+  it('carries a crate (and counts it) only when it is beside him', () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, `
+      state.unlockedFeatures.friend.stats = {};
+      state.isWalking = true;
+      var carriedObject = { name: 'crate' };
+      companionBot = ${FAKE_BOT(20, -4.6)};
+      let t = 1000;
+      for (let i = 0; i < 60; i++) { t += 1 / 60; companionBot.pos.x = 20; companionBot.pos.z = -4.6; updateCompanionBot(t); }
+      const far = { crates: state.unlockedFeatures.friend.stats.cratesCarried || 0, crate: companionBot.crate.visible };
+      companionBot.pos.x = -11.5; companionBot.pos.z = -4.6;
+      for (let i = 0; i < 10; i++) { t += 1 / 60; updateCompanionBot(t); }
+      ({ far, near: { crates: state.unlockedFeatures.friend.stats.cratesCarried || 0, crate: companionBot.crate.visible } });
+    `);
+    assert.deepEqual({ ...r.far }, { crates: 0, crate: false });
+    assert.deepEqual({ ...r.near }, { crates: 1, crate: true });
+  });
+});
+
+describe('js/companions.js: the fetch ball meets walls and water', () => {
+  // One wall across the throw at x 4 (a box 0.4 wide, 6 long), probed like js/scene.js obstacleProbe
+  const WALL = `
+    var worldObstacles = [{ x: 4, z: -4, hw: 0.2, hd: 3 }];
+    var __P = { d: 0, nx: 0, nz: 0 };
+    var obstacleProbe = (o, x, z) => {
+      const lx = x - o.x, lz = z - o.z, qx = Math.abs(lx) - o.hw, qz = Math.abs(lz) - o.hd;
+      if (qx > 0 || qz > 0) { const ox = Math.max(qx, 0), oz = Math.max(qz, 0), l = Math.hypot(ox, oz); __P.d = l; __P.nx = ox / l * Math.sign(lx || 1); __P.nz = oz / l * Math.sign(lz || 1); }
+      else if (qx > qz) { __P.d = qx; __P.nx = Math.sign(lx || 1); __P.nz = 0; } else { __P.d = qz; __P.nx = 0; __P.nz = Math.sign(lz || 1); }
+      return __P;
+    };`;
+
+  it('bounces off a wall in flight instead of passing through it', () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, WALL + `
+      const b = { x: 0, y: -0.25 + 2.3, z: -4, vx: 0, vy: 0, vz: 0, roll: 0, state: 'flight' };
+      companionThrowVelocity(b, { x: 10, z: -4 }, b);
+      const p = ${FAKE_PET(-30, -30)};
+      companionFetch = { phase: 'hold', cat: false, petGoal: { x: 0, z: 0 }, ball: b, chaseUntil: 0, bounces: 0, wallHits: 0 };
+      let maxX = -Infinity;
+      for (let i = 0; i < 60 * 10 && b.state !== 'rest'; i++) { companionFetchFrame(p, 1 / 60, -0.25); maxX = Math.max(maxX, b.x); }
+      ({ maxX, x: b.x, state: b.state, wallHits: companionFetch.wallHits });
+    `);
+    assert.ok(r.wallHits >= 1, 'it hit the wall');
+    assert.ok(r.maxX < 4 - 0.2, `never got past the wall's near face (max x ${r.maxX})`);
+    assert.equal(r.state, 'rest');
+    assert.ok(r.x < 3.8, `came to rest on the thrower's side (x ${r.x})`);
+  });
+
+  it("floats where it comes down in the lake (it doesn't bounce or roll on water)", () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, `
+      const b = { x: 0, y: -0.25 + 2.3, z: 2, vx: 0, vy: 0, vz: 0, roll: 0, state: 'flight' };
+      companionThrowVelocity(b, { x: 0, z: 12 }, b);
+      const p = ${FAKE_PET(-30, -30)};
+      companionFetch = { phase: 'hold', cat: false, petGoal: { x: 0, z: 0 }, ball: b, chaseUntil: 0, bounces: 0, wallHits: 0 };
+      for (let i = 0; i < 60 * 10 && b.state === 'flight'; i++) companionFetchFrame(p, 1 / 60, -0.25);
+      const at = { z: b.z, y: b.y, state: b.state };
+      for (let i = 0; i < 60; i++) companionFetchFrame(p, 1 / 60, -0.25);
+      ({ at, after: { z: b.z, state: b.state }, bounces: companionFetch.bounces });
+    `);
+    assert.equal(r.at.state, 'float');
+    assert.ok(r.at.y > -0.18 && r.at.y < -0.1, `on the surface (y ${r.at.y})`);
+    assert.equal(r.after.z, r.at.z, 'it stays where it came down');
+    assert.equal(r.bounces, 0);
+  });
+
+  it('a throw lands well back from the water: 9 units inside the lake edge', () => {
+    const ctx = companionsCtx();
+    const worst = runInCtx(ctx, `
+      let worst = -Infinity;
+      for (let n = 0; n < 3; n++) { const l = pickFetchLandingSpot({ x: -13.2, z: -9.1 }, n); if (l) worst = Math.max(worst, l.z); }
+      worst;
+    `);
+    assert.ok(worst <= 7.15 - 9 + 1e-9, `landing z ${worst}`);
   });
 });

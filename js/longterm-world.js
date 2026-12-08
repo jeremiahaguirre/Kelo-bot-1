@@ -173,29 +173,66 @@
     const obsPlinth = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.6, obsPlinthH, 18), new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.9 }));
     obsPlinth.position.y = 0.15 - obsPlinthH / 2;
     [obsBase, obsDome, obsDoor].forEach(m => { m.position.y += 0.15; });
-    observatory.add(obsPlinth, obsBase, obsDome, obsDoor);
+    // stage 5: the telescope pier inside, and the telescope on it seen through the opened dome shutter
+    const obsScope = new THREE.Group();
+    obsScope.name = 'telescope pier';
+    const obsScopeMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.4, metalness: 0.5 });
+    const obsPier = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 2.0, 12), new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.9 }));
+    obsPier.position.y = 0.15 + 1.0; obsScope.add(obsPier);
+    const obsTube = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 6.2, 16), obsScopeMat);
+    obsTube.rotation.x = Math.PI / 2 - 0.7; obsTube.position.set(0, 2.6 + Math.sin(0.7) * 3.1, Math.cos(0.7) * 3.1); obsTube.castShadow = true; obsScope.add(obsTube);
+    const obsSlit = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 3.4), new THREE.MeshStandardMaterial({ color: 0x0b0f14, roughness: 0.9 }));
+    obsSlit.position.set(0, 4.95 + 4.13 * Math.sin(Math.PI / 4), 4.13 * Math.cos(Math.PI / 4)); obsSlit.rotation.x = Math.PI / 4; obsScope.add(obsSlit);
+    observatory.add(obsPlinth, obsBase, obsDome, obsDoor, obsScope);
     observatory.position.set(-28, obsHi, -32);
     observatory.userData.obstacle = { x: -28, z: -32, r: 4.6 };
     observatory.visible = false;
     scene.add(observatory);
 
-    // 3. Expanded Ferry Pier (Mega-Project #3)
+    // 3. Expanded Ferry Pier (Mega-Project #3): a timber pier 3 m wide and 10 m long off the town shore,
+    // its deck about 0.5 m over the water, on four bents of two 0.3 m piles (timber piles are 0.25-0.35 m
+    // across) under 0.2 x 0.3 m cap beams, about 2.8 m apart; then the deck on three stringers, its bull rails,
+    // cleats, two lamp posts and a ladder down to the water at the lake end. Its five build stages are five
+    // groups: the four bents, one at a time, and the deck (ltStage shows them in order).
     ferryPier = new THREE.Group();
-    const pierDeck = new THREE.Mesh(
-      new THREE.BoxGeometry(3.2, 0.22, 8.5),
-      new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.88 })
-    );
-    pierDeck.position.y = 0.28;
+    const fpLen = 16, fpW = 4.8, fpTop = 0.6, fpX = 10.5, fpZ = 7.95 + fpLen / 2;
+    const pierDeck = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.88 });
     const pierPostMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
-    [[-1.3, 3.8], [1.3, 3.8], [-1.3, -3.5], [1.3, -3.5]].forEach(([px, pz]) => {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.4, 8), pierPostMat);
-      post.position.set(px, 0.55, pz);
-      ferryPier.add(post);
+    const fpSteel = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.45, metalness: 0.7 });
+    const fpBox = (g, w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
+    [-6.8, -2.27, 2.27, 6.8].forEach((bz, k) => {
+      const bent = new THREE.Group();
+      bent.name = `bent ${k + 1}`;
+      [-1.95, 1.95].forEach(bx => {
+        const bed = ltBed(fpX + bx, fpZ + bz), len = Math.max(0.6, fpTop - 0.5 - bed + 0.5);
+        const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, len, 10), pierPostMat);
+        pile.position.set(bx, fpTop - 0.5 - len / 2, bz); pile.castShadow = true; bent.add(pile);
+      });
+      fpBox(bent, fpW + 0.2, 0.48, 0.32, pierPostMat, 0, fpTop - 0.5 - 0.24 + 0.1, bz);
+      ferryPier.add(bent);
     });
-    ferryPier.add(pierDeck);
-    ferryPier.position.set(10.5, 0, 12.2);
+    const fpDeckG = new THREE.Group();
+    fpDeckG.name = 'deck';
+    [-1.6, 0, 1.6].forEach(x => fpBox(fpDeckG, 0.16, 0.4, fpLen, pierPostMat, x, fpTop - 0.36, 0));
+    const fpBoards = fpBox(fpDeckG, fpW, 0.1, fpLen, pierDeck, 0, fpTop - 0.05, 0);
+    if (typeof worldScaleUVs === 'function') worldScaleUVs(fpBoards.geometry, 1.6);   // (boards at real size: a texture repeat a metre)
+    [-1, 1].forEach(sx => fpBox(fpDeckG, 0.24, 0.24, fpLen - 0.6, pierPostMat, sx * (fpW / 2 - 0.12), fpTop + 0.12, 0));   // bull rails
+    [[-1, -4], [-1, 5], [1, -4], [1, 5]].forEach(([sx, z]) => {                                                         // cleats
+      fpBox(fpDeckG, 0.12, 0.1, 0.5, fpSteel, sx * (fpW / 2 - 0.12), fpTop + 0.29, z);
+    });
+    [[-1, -6.5], [1, 6.5]].forEach(([sx, z]) => {                                                                       // lamp posts, lit at dusk
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 4.8, 8), fpSteel);
+      post.position.set(sx * (fpW / 2 - 0.4), fpTop + 2.4, z); fpDeckG.add(post);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), typeof bldKit === 'function' ? bldKit().bulb : fpSteel);
+      bulb.position.set(sx * (fpW / 2 - 0.4), fpTop + 4.9, z); fpDeckG.add(bulb);
+    });
+    for (let r = 0; r < 4; r++) fpBox(fpDeckG, 0.6, 0.06, 0.06, fpSteel, 0, fpTop - 0.3 - r * 0.45, fpLen / 2 + 0.1);   // the ladder's rungs
+    [-0.32, 0.32].forEach(x => fpBox(fpDeckG, 0.06, 2.0, 0.06, fpSteel, x, fpTop - 0.8, fpLen / 2 + 0.1));
+    ferryPier.add(fpDeckG);
+    ferryPier.position.set(fpX, 0, fpZ);
     ferryPier.visible = false;
     scene.add(ferryPier);
+    window.keloFerryPierBox = { x0: fpX - fpW / 2 - 0.6, x1: fpX + fpW / 2 + 0.6, z0: fpZ - fpLen / 2, z1: fpZ + fpLen / 2 + 0.6 };
 
     // 4. Foothill Scenic Footbridge (#4): a steel footbridge carrying the walk from the balloon field to
     // the west forest over the Quarry Haul Road, with 5.5 m clear under its girders for the haul trucks,
@@ -462,12 +499,43 @@
         finishMaterial(o.material, c === 0xe2e8f0 ? 'siding' : c === 0x0f766e ? 'metalroof' : c === 0x1e3a5f ? 'paintedwood' : 'wood');
       });
     }
+    // The building detail the town's buildings have (js/materials.js bld kit: door casings with handles, wall
+    // lamps that light at dusk, framed windows with sills, a canopy), in metres on a face scaled to 1.6 units
+    // a metre; each detail belongs to the part of its stage, so it appears (and grows) with it
+    if (typeof bldDoor === 'function') {
+      const K = bldKit();
+      const face = (parent, x, y, z, ry = 0) => { const f = new THREE.Group(); f.position.set(x, y, z); f.rotation.y = ry; f.scale.setScalar(1.6); parent.add(f); return f; };
+      // the lighthouse: a steel door at the foot of the tower facing the shore, its lamp and canopy; three small
+      // windows up the stair; a 1.07 m railing round the gallery
+      const lhR = y => 3.2 - (y + 11.2) / 22.4 * 1.2;    // the tower's radius at a height (tower-local)
+      const lhDoorF = face(lhTower, 0, -11.2, lhR(-11.2) - 0.08, 0);
+      bldBox(lhDoorF, 0.9, 2.1, 0.06, K.darkMetal, 0, 1.05, 0.0);
+      bldDoor(lhDoorF, 0, 0.9, 2.1, { step: false });
+      bldLamp(lhDoorF, 0.75, 2.35);
+      bldBox(lhDoorF, 1.4, 0.06, 0.55, K.darkMetal, 0, 2.3, 0.28);
+      [-4, 1.5, 6.5].forEach(y => bldWindow(face(lhTower, 0, y, lhR(y) - 0.04, 0), 0, 0, 0.45, 0.75, { sill: true }));
+      const railMat = K.darkMetal;
+      for (let a = 0; a < 16; a++) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.71, 6), railMat);
+        post.position.set(Math.cos(a / 16 * Math.PI * 2) * 2.6, 0.15 + 0.86, Math.sin(a / 16 * Math.PI * 2) * 2.6); lhGallery.add(post);
+      }
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.06, 6, 40), railMat);
+      ring.rotation.x = Math.PI / 2; ring.position.y = 0.15 + 1.71; lhGallery.add(ring);
+      // the observatory: a canopy and a lamp over its door
+      const obsF = face(obsDoor, 0, -1.7, 0.06, 0);
+      bldBox(obsF, 1.3, 0.06, 0.6, K.darkMetal, 0, 2.3, 0.3);
+      bldLamp(obsF, 0.72, 2.1);
+      bldDoor(obsF, 0, 0.94, 2.12, { step: false, doorDepth: 0 });
+      // the boathouse: two framed windows in each side wall; a lamp by the person door
+      [-1, 1].forEach(sx => [-2.2, 2.2].forEach(z => bldWindow(face(bhWalls, sx * 3.21, 3.1, z, sx * Math.PI / 2), 0, 0, 0.9, 0.7)));
+      bldLamp(face(bhTop, 0, 0, -4.9, Math.PI), -0.75, 2.3);
+    }
     const ltSpot = (x, z) => ({ x, z, y: getIslandGroundHeight(x, z) });
     LT_LANDMARK_SITES.length = 0;
     LT_LANDMARK_SITES.push(
       { id: 'lighthouse', x: -50, z: 9.2, footprint: [lighthouse.userData.obstacle], workSpot: ltSpot(-50, 3.2) },
       { id: 'observatory', x: -28, z: -32, footprint: [observatory.userData.obstacle], workSpot: ltSpot(-28, -26.5) },
-      { id: 'ferry_pier', x: 10.5, z: 12.2, footprint: [], workSpot: ltSpot(10.5, 7.9) },
+      { id: 'ferry_pier', x: 10.5, z: 7.95 + 8, footprint: [], workSpot: ltSpot(10.5, 7.9) },
       { id: 'foothill_bridge', x: footbridge.position.x, z: footbridge.position.z, footprint: footbridge.userData.obstacles,
         workSpot: ltSpot(footbridge.userData.workSpot.x, footbridge.userData.workSpot.z) },
       { id: 'boathouse_restore', x: boathouse.position.x, z: boathouse.position.z, footprint: [boathouse.userData.obstacle], workSpot: ltSpot(boathouse.userData.workSpot.x, boathouse.userData.workSpot.z) },

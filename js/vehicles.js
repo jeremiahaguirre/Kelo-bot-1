@@ -1069,6 +1069,13 @@ async function haulDirt(site) {
     }
 
 // --- The lake -------------------------------------------------------------------------------
+// Whether any stage of the ferry pier is built (its piles stand in the water)
+function boatPierStanding() {
+      try {
+        const api = globalThis.keloLongTermApi, lt = api && api.liveLongTerm ? api.liveLongTerm(window.localStorage) : null;
+        return Boolean(lt && ((lt.megaProgress && lt.megaProgress.ferry_pier > 0) || (lt.megaCompleted || []).includes('ferry_pier')));
+      } catch (e) { return false; }
+    }
 async function goBoating(originLabel = 'Out on the Lake') {
       const boat = findVehicle('boat');
       if (!boat || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
@@ -1081,7 +1088,11 @@ async function goBoating(originLabel = 'Out on the Lake') {
       if (typeof boatOnLand === 'function' && boatOnLand(boat)) return takeTrip(boat.name, 'lake', 'I want to go out on the lake.', originLabel);
       state.isPracticing = true;
       try {
-        const spots = Array.from({ length: 3 }, () => ({ x: randRange(-20, 20), z: randRange(14, 32) }));
+        // (once the ferry pier stands, js/longterm-world.js, he rows west of it: the docks are west of it, so
+        // every straight row stays clear of its piles)
+        const pier = typeof window !== 'undefined' && window.keloFerryPierBox && boatPierStanding() ? window.keloFerryPierBox : null;
+        const maxX = pier ? Math.min(20, pier.x0 - 1) : 20;
+        const spots = Array.from({ length: 3 }, () => ({ x: randRange(-20, maxX), z: randRange(14, 32) }));
         await driveVehicle(boat, spots[0], `Rowing the ${boat.name.replace(/^(an?|the)\s+/i, '')} out onto the lake`);
         for (const s of spots.slice(1)) {
           state.riding = boat.id;

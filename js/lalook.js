@@ -76,9 +76,14 @@ function laLookInit(W) {
       W.laLook = { lawns: [], blocks: [], textures: [], waters: [] };
       const prev = W.dispose;
       W.dispose = () => {
+        // (the street materials are shared and outlive this world: their dry look goes back first)
+        try { laLookWetRestore(W); } catch (e) {}
         if (typeof prev === 'function') try { prev(); } catch (e) {}
         W.laLook.textures.forEach(t => t.dispose());
         W.laLook.textures.length = 0;
+        // (the grass ring's reused context lets go of this world)
+        const C = laLookRingCtx;
+        if (C.W === W) { C.W = C.L = null; C.lawns.length = 0; C.blocks.length = 0; }
       };
       return W.laLook;
     }
@@ -486,6 +491,22 @@ function laLookPuddles(W) {
       W.group.add(m);
       W.laLook.puddles = m;
     }
+// The street materials (laMaterials) are shared by every LA visit: what the rain changed goes back to the dry
+// look taken before the first wet frame, when he leaves and before a level change re-finishes them.
+function laLookWetRestore(W) {
+      const L = W.laLook;
+      if (!L) return;
+      if (L.dry) {
+        const M = laMaterials();
+        for (let i = 0; i < LA_LOOK_WET_KEYS.length; i++) {
+          const k = LA_LOOK_WET_KEYS[i], m = M[k], d = L.dry[k];
+          if (!m || !d) continue;
+          m.roughness = d[0]; m.envMapIntensity = d[1]; m.color.copy(d[2]);
+        }
+      }
+      L.dry = null;
+      L.wetAt = undefined;
+    }
 function laLookWetFrame(W) {
       const wet = typeof wetShown !== 'undefined' ? wetShown : 0, M = laMaterials(), L = W.laLook;
       if (!L.dry) { L.dry = {}; LA_LOOK_WET_KEYS.forEach(k => { if (M[k]) L.dry[k] = [M[k].roughness, M[k].envMapIntensity, M[k].color.clone()]; }); }
@@ -505,6 +526,7 @@ function laLookWetFrame(W) {
 // contact shadows, flags); grass and air read the level every frame ---------------------------------
 function laLookRefinish(W) {
       const q = graphics(), L = W.laLook;
+      laLookWetRestore(W);   // (dry first: the next wet frame takes its baseline from the new finish)
       if (typeof laPbrMaterials === 'function') laPbrMaterials(laMaterials());
       if (typeof laDressAllBuildings === 'function') laDressAllBuildings(W);
       if (L.terrain) {
@@ -519,6 +541,11 @@ if (typeof lookApplyLevelExtras === 'function') {
   const laLookBaseLevelExtras = lookApplyLevelExtras;
   lookApplyLevelExtras = function () {
       laLookBaseLevelExtras.apply(this, arguments);
+      // LA's own five ground pictures follow the level's anisotropy, as realism.js does for TERRAIN_TEXTURES
+      if (typeof laWorld !== 'undefined' && laWorld && laWorld.laLook && typeof renderer !== 'undefined' && renderer) {
+        const a = Math.min(graphics().anisotropy || 1, renderer.capabilities.getMaxAnisotropy());
+        laWorld.laLook.textures.forEach(t => { if (t && t.anisotropy !== a) { t.anisotropy = a; if (t.image) t.needsUpdate = true; } });
+      }
       if (typeof laTrip !== 'undefined' && laTrip.inLA && laWorld && laWorld.laLook) try { laLookRefinish(laWorld); } catch (e) { console.warn('LA refinish', e); }
     };
 }
@@ -853,7 +880,8 @@ function laLookFountain(W, g, x, z, radius = 7.5, opts = {}) {
         const a = (i + 0.5) / 6 * Math.PI * 2, lm = new THREE.Mesh(new THREE.CircleGeometry(0.12 * U, 12).rotateX(-Math.PI / 2), lampMat);
         lm.position.set(x + Math.cos(a) * ringR * 0.8, floorY + 0.012, z + Math.sin(a) * ringR * 0.8); lm.userData.laKeep = true; g.add(lm);
       }
-      const F = { x: x + ox, z: z + oz, radius, on: 1, jets, jetMat, waterMat, floorMat, lampMat, bowl, impacts: impacts.slice(0, 4).map(p => ({ x: p.x + ox, z: p.z + oz, k: p.k })) };
+      // (the pump's state at the hour he arrives: a night arrival finds it still, not winding down)
+      const F = { x: x + ox, z: z + oz, radius, on: laLookPumpOn() ? 1 : 0, jets, jetMat, waterMat, floorMat, lampMat, bowl, impacts: impacts.slice(0, 4).map(p => ({ x: p.x + ox, z: p.z + oz, k: p.k })) };
       // (the wake slots: the plume and three of the ring jets' landing spots, spread round)
       if (impacts.length > 4) F.impacts = [impacts[0], impacts[1], impacts[4], impacts[7]].filter(Boolean).map(p => ({ x: p.x + ox, z: p.z + oz, k: p.k }));
       (L.fountains = L.fountains || []).push(F);

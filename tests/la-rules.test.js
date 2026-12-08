@@ -697,3 +697,39 @@ describe('LA beach parking', () => {
     assert.ok(r.P.stalls.every(s => s.z + r.P.stallW / 2 <= r.P.loop.z0 + 1e-9), 'the turning loop clear');
   });
 });
+
+// The L-102 coast (option B): the diagonal waterline (js/lamap.js), the pier turned 16 degrees north of west and the
+// beach promenade along the sand (js/lacoast.js)
+describe('LA coast per L-102', () => {
+  const ctx = createGameContext([]);
+  runInCtx(ctx, `var LA_ROAD_HALF = 11.6, LA_WALK_W = 6.4, LA_CURB = 0.15, LA_LANE_INNER = 2.8, LA_ACTIVITIES = [], LA_U = 1.6;
+    var indoorTrip = { pos: { x: 0, y: 0, z: 0 } }, laTrip = {}, KELO_LEG_Y = 1.04, KELO_THIGH_R = 0.1, LA_ORIGIN = { x: 12000, z: 0 };
+    function laOnReady() {}`);
+  loadScript(ctx, 'js/lamap.js');
+  loadScript(ctx, 'js/lacoast.js');
+  const r = runInCtx(ctx, `(() => {
+    const m = px => px * LA_K / 1.6;
+    // the pier's line: its walkway's middle, from the land end out west, on the map
+    const a = laPierPt({ x: laSheet(298, 745).x, z: laSheet(298, 745).z }), b = laPierPt({ x: laSheet(60, 745).x, z: laSheet(60, 745).z });
+    const pierBearing = Math.atan2(-(b.z - a.z), -(b.x - a.x)) * 180 / Math.PI;   // (north of west, degrees)
+    const shoreAngle = Math.atan2(laShorePx(380) - laShorePx(1380), 1000) * 180 / Math.PI;   // (west of south, going south)
+    const BW = laBeachWalkPlan(), onPier = BW.runs.some(rr => rr.some(q => laNearPier(q.x, q.z, 0))) || BW.links.some(l => l.some(q => laNearPier(q.x, q.z, 0)));
+    const farEnd = laPierPt(laSheet(60, 745));
+    return { pierBearing, shoreAngle, north: m(LA_PLAN.sandEnd - laShorePx(380)), atPier: m(LA_PLAN.sandEnd - laShorePx(745)), south: m(LA_PLAN.sandEnd - laShorePx(1493)),
+      runs: BW.runs.length, links: BW.links.length, onPier, farEndInSea: farEnd.x < laBeachEdge(farEnd.z) - 10, ground: [laGroundLocal(laSheet(LA_PLAN.sandEnd - 1, 1000).x, laSheet(0, 1000).z), laGroundLocal(laBeachEdge(laSheet(0, 1000).z) + 0.01, laSheet(0, 1000).z)] };
+  })()`);
+  it('the waterline bears 22 degrees west of south from the promenade north end: the sand 19 m wide there, 55 m at the pier', () => {
+    assert.ok(Math.abs(r.shoreAngle - 22) < 0.01, `${r.shoreAngle}`);
+    assert.ok(Math.abs(r.north - 19.5) < 0.1 && r.atPier > 50 && r.south > 120, JSON.stringify(r));
+    assert.ok(Math.abs(r.ground[0]) < 0.05 && Math.abs(r.ground[1] + 0.7) < 0.02, 'the sand falls from the top to the water, 0.7');
+  });
+  it('the pier runs out 16 degrees north of west, its far end well out at sea', () => {
+    assert.ok(Math.abs(r.pierBearing - 16) < 1e-6, `${r.pierBearing}`);
+    assert.ok(r.farEndInSea);
+  });
+  it('the beach promenade runs along the sand either side of the pier, with paths up to the top, never on the pier', () => {
+    assert.equal(r.runs, 2);
+    assert.ok(r.links >= 3, `${r.links}`);
+    assert.equal(r.onPier, false);
+  });
+});

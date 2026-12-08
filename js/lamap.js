@@ -29,7 +29,15 @@ const LA_PLAN = {
   station: { trackA: 1775, trackB: 1858, trackC: 1878, trackD: 1896, platformW: [1742, 1762], island: [1790, 1843], y0: 880, y1: 1168, hall: [1668, 1738, 1000, 1110] },
   portal: { px: 1882, py: 1430 }
 };
-// The waterline, LA-local x (the sea is west of it): used by the surf walk, the fireworks and the surf sound
+// The coast as sheet L-102 draws it (Jeremiah, 2026-12-08, option B): the waterline runs south-west to north-east.
+// North of the promenade's north end (sheet y 380) it is C-102's line at x 270; from there south it bears off
+// 22 degrees west of south, so the sand widens southward (19 m at the north end, 55 m at the pier, 136 m at the
+// map's south edge). The top of the beach (sandEnd, the promenade and the street behind it) stays north-south.
+const LA_COAST = { pivotPy: 380, slope: Math.tan(22 * Math.PI / 180) };
+function laShorePx(py) { return LA_PLAN.shore - Math.max(0, py - LA_COAST.pivotPy) * LA_COAST.slope; }
+// The waterline's LA-local x at LA-local z (the sea is west of it)
+function laBeachEdge(z) { return (laShorePx(z / LA_K + 746) - 1000) * LA_K; }
+// The waterline at its north end, LA-local x (the surf sound's place)
 const LA_BEACH_EDGE = (LA_PLAN.shore - 1000) * LA_K;
 
 // --- Ground -----------------------------------------------------------------------------------------
@@ -40,8 +48,9 @@ function laGroundLocal(x, z) {
       let y = 0;
       // beach and sea
       if (px < LA_PLAN.sandEnd) {
-        const k = (LA_PLAN.sandEnd - px) / (LA_PLAN.sandEnd - LA_PLAN.shore);
-        y = k <= 1 ? -1.1 * k * k * 0.6 - 0.04 * k : -0.7 - (px < LA_PLAN.shore ? (LA_PLAN.shore - px) * LA_K * 0.12 : 0);
+        const shore = laShorePx(py), k = (LA_PLAN.sandEnd - px) / (LA_PLAN.sandEnd - shore);
+        // (the sand falls 0.7 to the waterline however wide it is; under the sea, 12 cm a metre)
+        y = k <= 1 ? -1.1 * k * k * 0.6 - 0.04 * k : -0.7 - (px < shore ? (shore - px) * LA_K * 0.12 : 0);
       }
       // the hills (north)
       if (py < LA_PLAN.hillsFoot) {
@@ -251,9 +260,10 @@ function laBuildGround(W, ext) {
       const M = laMaterials();
       const sx = ext.maxX - ext.minX, sz = ext.maxZ - ext.minZ;
       const nx = 210, nz = 160;
-      const geo = new THREE.PlaneGeometry(sx + 120, sz + 120, nx, nz).rotateX(-Math.PI / 2);
+      // (120 units wider on the west, where the diagonal coast's sand runs out past the map's edge in the south)
+      const geo = new THREE.PlaneGeometry(sx + 240, sz + 120, nx + 12, nz).rotateX(-Math.PI / 2);
       const pos = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(pos.count * 3);
-      const cx = (ext.minX + ext.maxX) / 2, cz = (ext.minZ + ext.maxZ) / 2;
+      const cx = (ext.minX + ext.maxX) / 2 - 60, cz = (ext.minZ + ext.maxZ) / 2;
       const c = new THREE.Color();
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i) + cx, z = pos.getZ(i) + cz;
@@ -293,23 +303,34 @@ function laBuildGround(W, ext) {
       sea.name = 'la-sea';
       W.group.add(sea);
       W.parts.sea = sea;
+      // the surf along the waterline (laShorePx): foam, a second fainter line out at sea, the wet sand (swash);
+      // a straight piece north of the coast's bend, a diagonal one south of it, each moving to and from the beach
       const foamMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.42, depthWrite: false });
-      const foam = new THREE.Mesh(new THREE.PlaneGeometry(3.2, sz + 120).rotateX(-Math.PI / 2), foamMat);
-      foam.position.set(shoreX + 1.1, LA_SEA_Y + 0.03, cz);
-      foam.name = 'la-surf-foam';
-      W.group.add(foam);
       const foam2Mat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.25, depthWrite: false });
-      const foam2 = new THREE.Mesh(new THREE.PlaneGeometry(1.8, sz + 120).rotateX(-Math.PI / 2), foam2Mat);
-      foam2.position.set(shoreX - 2.4, LA_SEA_Y + 0.025, cz);
-      W.group.add(foam2);
       const swashMat = new THREE.MeshStandardMaterial({
         color: 0x9c8454, roughness: 0.16, metalness: 0.12, envMapIntensity: 1.35,
         transparent: true, opacity: 0.45, depthWrite: false
       });
       if (typeof materialReflections === 'function') swashMat.envMap = materialReflections();
-      const swash = new THREE.Mesh(new THREE.PlaneGeometry(5.5, sz + 120).rotateX(-Math.PI / 2), swashMat);
-      swash.position.set(shoreX + 3.6, LA_SEA_Y + 0.035, cz);
-      W.group.add(swash);
+      const zPivot = laSheet(0, LA_COAST.pivotPy).z, zN = cz - sz / 2 - 60, zS = cz + sz / 2 + 60;
+      const pieces = [[zN, zPivot], [zPivot, zS]].map(([z0, z1]) => {
+        const a = { x: laBeachEdge(z0 + 0.01), z: z0 }, b = { x: laBeachEdge(z1 - 0.01), z: z1 }, l = Math.hypot(b.x - a.x, b.z - a.z);
+        // (nx, nz: the way to the beach, square to the waterline)
+        return { a, b, l, yaw: Math.atan2(b.x - a.x, b.z - a.z), nx: (b.z - a.z) / l, nz: -(b.x - a.x) / l };
+      });
+      const strips = [];
+      const strip = (w, mat, off, y, amp, ph) => pieces.forEach(pc => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, pc.l + 2).rotateX(-Math.PI / 2), mat);
+        m.rotation.y = pc.yaw;
+        const bx = (pc.a.x + pc.b.x) / 2 + pc.nx * off, bz = (pc.a.z + pc.b.z) / 2 + pc.nz * off;
+        m.position.set(bx, y, bz);
+        m.name = 'la-surf-foam';
+        W.group.add(m);
+        strips.push({ m, bx, bz, nx: pc.nx, nz: pc.nz, amp, ph });
+      });
+      strip(3.2, foamMat, 1.1, LA_SEA_Y + 0.03, 0.85, 0);
+      strip(1.8, foam2Mat, -2.4, LA_SEA_Y + 0.025, 0.65, 1.8);
+      strip(5.5, swashMat, 3.6, LA_SEA_Y + 0.035, 0, 0);
       W.ticks.push((t, dt) => {
         if (M.sea && M.sea.normalMap) {
           M.sea.normalMap.offset.x = (M.sea.normalMap.offset.x + dt * 0.035) % 1;
@@ -317,9 +338,8 @@ function laBuildGround(W, ext) {
         }
         const wave = Math.sin(t * 1.15);
         const wave2 = Math.sin(t * 1.15 + 1.8);
-        foam.position.x = shoreX + 1.1 + wave * 0.85;
+        for (let i = 0; i < strips.length; i++) { const q = strips[i], w = Math.sin(t * 1.15 + q.ph) * q.amp; q.m.position.x = q.bx + q.nx * w; q.m.position.z = q.bz + q.nz * w; }
         foamMat.opacity = 0.28 + (wave * 0.5 + 0.5) * 0.26;
-        foam2.position.x = shoreX - 2.4 + wave2 * 0.65;
         foam2Mat.opacity = 0.14 + (wave2 * 0.5 + 0.5) * 0.22;
         swashMat.opacity = 0.34 + (1 - (wave * 0.5 + 0.5)) * 0.22;
         const raining = typeof state !== 'undefined' && state.weather === 'rain';

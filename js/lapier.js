@@ -24,7 +24,7 @@ function laPierEndPlan(pier) {
 
 function laBuildPierEnd(W) {
       if (!W.pier || !W.pier.extZ) return;
-      const M = laMaterials(), g = new THREE.Group(), F = W.floors, P = laPierEndPlan(W.pier), Y = P.Y;
+      const M = laMaterials(), g = new THREE.Group(), F = laPierGroup(W.floors, 'la-pier-end-floors'), P = laPierEndPlan(W.pier), Y = P.Y;   // (in the pier's turned frame, js/lacoast.js)
       g.name = 'la-pier-end';
       const deckMat = new THREE.MeshStandardMaterial({ color: 0x8b6b4a, roughness: 0.85 }), pile = new THREE.MeshStandardMaterial({ color: 0x4a3b2c, roughness: 0.9 });
       if (typeof finishMaterial === 'function') { finishMaterial(deckMat, 'wood'); finishMaterial(pile, 'wood'); }
@@ -94,10 +94,13 @@ function laBuildPierEnd(W) {
       const lamp = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffe2a3, on: 2.2, day: 0.05 });
       [[w.x0 + 10, w.z0 + 0.3], [w.x0 + 35, w.z1 - 0.3], [d.x0 + 0.4, d.z0 + 0.4], [d.x1 - 0.4, d.z1 - 0.4]].forEach(([x, z]) => { laCyl(g, 0.07, 0.09, 4.2, M.steel, x, Y + 2.1, z, 8); laBox(g, 0.5, 0.2, 0.5, lamp, x, Y + 4.25, z, { shadow: false }); });
       laMergeStatic(g);
-      W.group.add(g);
+      laPierGroup(W.group, 'la-pier-end-frame').add(g);
       W.pierEnd = P;
-      // (the map ends at sheet x 0: the deck is beyond it, so the bounds grow to take it in)
-      if (W.bounds) W.bounds.minX = Math.min(W.bounds.minX, LA_ORIGIN.x + d.x0 - 20);
+      // (the map ends at sheet x 0: the deck is beyond it, so the bounds grow to take it in, turned with the pier)
+      if (W.bounds) [[d.x0, d.z0], [d.x0, d.z1], [d.x1, d.z0], [d.x1, d.z1]].forEach(([x, z]) => {
+        const q = laPierPt({ x, z });
+        W.bounds.minX = Math.min(W.bounds.minX, LA_ORIGIN.x + q.x - 20); W.bounds.minZ = Math.min(W.bounds.minZ, LA_ORIGIN.z + q.z - 20);
+      });
       if (!LA_ACTIVITIES.some(a => a.key === 'pier:end')) LA_ACTIVITIES.push({ key: 'pier:end', place: 'wheel', weight: () => 0.5, run: laVisitPierEnd });
     }
 
@@ -106,14 +109,14 @@ async function laVisitPierEnd(W) {
       const P = W && W.pierEnd;
       if (!P || !await laGoTo('wheel', W)) return;
       state.moodTitle = 'Walking out to the end of the pier';
-      await laWalkLocal(P.out);
-      laFace(-Math.PI / 2);
+      await laWalkPier(P.out);
+      laFacePier(-Math.PI / 2);
       state.moodTitle = 'Looking out to sea from the end of the pier';
       state.speechBubble = 'Nothing but ocean out there. And a sailboat!';
       await laWait(6000);
       if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'In LA', location: 'the pier, Los Angeles', mood: '🌊 At the end of the pier', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
         text: 'Dear Diary, I walked right out to the end of the pier, past the old carousel, and looked through the binoculars. Sailboats, a lot of ocean, and the whole beach behind me.' });
       state.moodTitle = 'Walking back along the pier';
-      await laWalkLocal(P.back);
+      await laWalkPier(P.back);
     }
 LA_BUILDERS.push(function laPierEnd(W) { laBuildPierEnd(W); });

@@ -1,0 +1,20 @@
+0 Walking to the station footbridge start 0
+1 Walking to the station footbridge start 0
+2 Walking to the station footbridge start 0
+3 Waiting for the walk signal start 0
+4 Walking to the station footbridge start 0
+5 Walking to the station footbridge start 0
+6 Walking to the station footbridge start 0
+7 Walking to the station footbridge start 0
+8 Walking to the station footbridge start 0
+9 Walking to the station footbridge start 0
+10 Walking to the station footbridge start,atBase 16
+11 Walking to the station footbridge start,atBase 47
+12 Walking to the station footbridge start,atBase 80
+13 Walking to the station footbridge start,atBase 112
+14 Walking to the station footbridge start,atBase 145
+15 Walking to the station footbridge start,atBase 179
+16 Walking to the station footbridge start,atBase 212
+17 Calling a Kuber to Sunset Threads start,atBase,inHall,done 250
+{"frames":251,"yMin":0.15,"yMax":9,"maxDyPerFrame":0.43800000000000017,"maxMovePerFrame":0.7000000000007276,"shots":["1-on-the-tower-stairs","2-mid-bridge","3-arriving-in-the-hall","4-supports-wide"]}
+pageerrors: 0 []

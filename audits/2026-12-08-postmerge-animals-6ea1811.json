@@ -1,0 +1,101 @@
+{
+ "branch": "main (PR #134 merged)",
+ "head": "6ea1811",
+ "fixes_range": "db0447e..f9c0ef5",
+ "date": "2026-12-08",
+ "result": {
+  "fixes": {
+   "gates": "Checked out 6ea1811 (detached). node_modules three is 0.187.0 (from package.json; the require('three/build/three.cjs') probe fails with ERR_PACKAGE_PATH_NOT_EXPORTED because of the exports map, not because of the version). Syntax check passed: node --check on js/*.js, desktop/*.js, scripts/*.mjs and tests/*.js reported no failures. Targeted tests passed: node --test tests/lagulls.test.js tests/companions.test.js tests/farm-animals.test.js gave 49 tests, 49 pass, 0 fail. The full npm test was not verified: it was cut off at my 900 s timeout (exit 143) without printing a summary. Nothing was committed or pushed.",
+   "items": [
+    {
+     "id": "1",
+     "status": "FIXED",
+     "file": "js/farmhaul.js",
+     "line": 206,
+     "evidence": "The old two-drive exit (db0447e:205-208: legs.out, then a separate drive on R.out) is replaced by a single polyline. farmHaulOutPath (206) returns legs.out.concat(R.out.slice(1)), and farmHaulLeave (207-218) runs one farmHaulDrive over it, stopping at the first unseen spot at or after Lo. Junction continuity: legs.out ends at lane[0] (line 25), and farmHaulRoads (189) only returns roads when lane[0] is within 1 u of R.into's end, which is also R.out[0]. The concat therefore kinks by at most 1 u, and farmHaulPose samples the hitch and rear from the same path every frame. The no-roads branch (209-212) drives legs.out and waits at its real end pose; before, it used a synthetic two-point path. The visit's leave path (310) now calls only farmHaulLeave. The test 'one continuous drive' asserts the hitch and rear move under 1.05 u for 1 u of travel at the junction, and it passes. Pre-existing nit: with stopAt set, line 120 drives at full speed, so a road end reached while in view stops abruptly from 4.2 m/s, and the comment at 214 ('slowing for the end') does not match the code."
+    },
+    {
+     "id": "2",
+     "status": "PARTIAL",
+     "file": "js/farmhaul.js",
+     "line": 217,
+     "evidence": "The arrival wait is now capped. FARM_HAUL_WAIT.giveUp is 360000 ms (183), measured from tIn (240), which is taken before the 180 s first wait. It is wall-clock time and not scaled by farmFastK. When the cap is hit, line 246 logs and returns false before any farmHaulPlace. The finally block (317) hides the rig, sets run=null and clears farmHaulBusy. farm2TakeIncoming has not run yet, so the incoming animals stay listed (test asserts incoming=1, busy=false, never placed). There is no haul fee in the visit, so nothing is charged or lost. farm2ReceiveAnimals (381) backs off 10 min/farmFastK, and farm2year.js:219 honours r.until. Not capped: the leave-side waits that were also flagged (old ~206/208) are still unbounded. Line 211 (farmHaulWaitUnseen(P, L, false, 1e12)) and line 217 (while !unseen, farmPause) leave the rig parked and farmHaulBusy true for as long as its stop spot stays in view. Any later visit then waits 900 s at 231 and returns false. Also, farm2ShipDepartures (394) still returns {type:'time'} with no until, so farm2year.js:219 retries after 30 s/fastK. Each retry walks Kelo to the pen (farmGo) and waits up to another 6 min before giving up."
+    },
+    {
+     "id": "3",
+     "status": "FIXED",
+     "file": "js/lacoast.js",
+     "line": 1407,
+     "evidence": "Fixed on main. laPierFootprint (1407-1419) builds boxes for walk, sq, ramp (now saved on W.pier at 380), and the laPierEndPlan walk, deck, land and stair. Stand and landing spots come from laGullBeachSpot with a 4 u margin (1427-1435, used at 1459). Take-off circles must pass laGullCircleClear (64 samples, 1438-1445, used at 1489-1497); if no clear circle is found it waits 5-15 s. Landing (1505-1513): stage 0 climbs in place to deck Y+3.5, stage 1 flies level to above the target, stage 2 descends onto a clear spot. No state goes under the deck. Residuals (LOW): (a) clearY is only deck+3.5 = 4.5 u. If night cuts a soar short while the gull is still low, stage 1 crosses the walk at 4.5 u, below the arch (Y+5.8, line ~129) and the carousel canopy (Y+3.4 to ~Y+10, 302-308), which sit where the walk crosses the beach. (b) The last-resort return in laGullBeachSpot (1434) is not box-checked. Merge hazard with fix/std-la-coast: on origin/fix/std-la-coast (2f94ded), W.pier = {walk, sq, Y, extZ} (lacoast.js:458) is in the pier's own frame and has no ramp; map positions go through laPierPt (155-160), which turns 16 degrees about sheet (298,745). laPierFootprint reads those coordinates directly as axis-aligned LA-local boxes, so after the merge the boxes would be off by roughly sin16 x distance from the pivot, about 50 u at the far end and more than the pier is wide. That branch has no laBuildGulls yet, so this will show up at merge time. Fix direction: inverse-rotate the query point into the pier frame (through laPierPt's inverse) before laInBoxes. The beach range from LA_PLAN.shore (1448-1449) also will not follow the diagonal waterline there."
+    },
+    {
+     "id": "4",
+     "status": "FIXED",
+     "file": "js/companions.js",
+     "line": 1356,
+     "evidence": "The give-up at 1356 now requires !(lostTarget.eatenFor > 0), so once chewing starts, neither the 20 s lostUntil nor stuckTime>6 cancels it. The only other exit is modeUntil = now+30, set at sniff (1344) and checked at 1409. The pet must arrive by lostUntil (20 s) and COMPANION_TREAT_EAT_SECS is 2.5 (line 52), so chewing ends by 22.5 s, before 30 s. On finishing (1565-1577) the treat is hidden, removed from companionLostTreats and lostTarget is cleared. If the pet is called away mid-chew, line 1354 drops lostTarget and the next sniff resets eatenFor to 0 (1338). The test 'reached at 19 s ... eaten to the end' passes."
+    },
+    {
+     "id": "N1",
+     "status": "NEW",
+     "severity": "MEDIUM",
+     "file": "js/farmhaul.js",
+     "line": 84,
+     "evidence": "The new draw-distance shortcut treats any box farther than chunkDrawDistance() as unseen. The rig is not culled at that distance. Its meshes are added to chunkDynamic (line 43), and chunks.js:80 (chunkIsDynamic) exempts them from chunk range culling. farm.js:1655 also exempts haulRig from the farm's near/far hiding. camera.far is 2400 (scene.js:115) and the look.js edgeFade starts at 1750. chunkDrawDistance (chunks.js:346-352) is min(drawDist 440/600/900, 2.146/fogDensity). With the clear-day density of 0.0006 (lighting.js:113; x0.65 = 0.00039 on High) that gives drawDist. FogExp2 then still shows exp(-(d*D)^2) of the object, which I computed as 0.933 at 440 u (Fast), 0.878 at 600 u (Balanced), 0.884 at 900 u (High) and 0.595 at 1200 u. So on a clear day the 22-unit rig counts as unseen while it is plainly visible between drawDist and about 1750 u. That lets farmHaulPickSpawn spawn it, the 180 s wait end, and farmHaulLeave stop and hide it in view, which regresses b0b3eca. The same rule also applies to the non-always checks (farmHaulUnseen for deadstock and lying cows) when the object is more than 440 u away while the farm is still drawn (within 420 u of the site box +60) on Fast. The test at farm-animals.test.js:461 stubs chunkDrawDistance and checks only the boolean, not real visibility."
+    },
+    {
+     "id": "N2",
+     "status": "NEW",
+     "severity": "LOW",
+     "file": "js/lacoast.js",
+     "line": 1525,
+     "evidence": "fa1b613 eases the drawn yaw at 1.2 rad/s in flight (1525-1531), but the direction of motion still changes in a single frame. On soar to land stage 1 (1509-1511) the gull immediately moves straight toward the target at full speed. On stand to soar, motion follows the circle tangent at once. The body can therefore point up to pi off its direction of travel and visibly fly sideways or backwards for up to about pi/1.2 = 2.6 s. Cosmetic."
+    }
+   ]
+  },
+  "gates": {
+   "gates": "Worktree /tmp/claude-0/-home-user-kelo-bot-1/11ef1b8d-4709-5592-8d3c-d96184b34ee6/scratchpad/animals-rr3 at detached 6ea1811. node_modules three = 0.187.0 (from package.json). The task's check `require('three/build/three.cjs')` throws ERR_PACKAGE_PATH_NOT_EXPORTED here and also in /home/user/kelo-bot-1, because of three's exports map, so it cannot detect the version. I did not copy node_modules.\nGates on 6ea1811: syntax loop OK (all files pass node --check); npm run build:site exit 0 (_site ready, 44.5 MB); npm test exit 0, 289/289 pass, 0 fail; npm run build:web exit 0 (168 scripts plus 19 LA scripts bundled, www ready); _site and www removed afterwards.\nMutation checks (git show <c> -- js | git apply -R; all four applied cleanly; git checkout -- js after each; git status clean at the end):\n- a14d53b (farmhaul.js) -> tests/farm-animals.test.js FAILS: 'leaving with the lane start in view: one continuous drive...' (issue 1) and 'past the game draw distance ... counts as out of view' both fail. Subtest 5, 'a visit that can never come in unseen is called off before the rig exists' (issue 2, wait cap), never finished: the run hung for over 10 minutes and I killed it. So the cap test catches the revert by hanging, not by a failed assertion.\n- 634298e (lacoast.js pier) -> tests/lagulls.test.js FAILS 3/3 (footprint read, landing-spot margin, take-off circles).\n- 447f97b (companions.js) -> tests/companions.test.js FAILS 1/24: 'reached at 19 s of its 20, it chews through the 20 s mark, eats it...'.\n- fa1b613 (lacoast.js gull yaw easing) -> tests/lagulls.test.js PASSES 3/3. No test covers this fix, and the commit has no test changes.\nSide note: a second `npm test` (pid 4201/4202, started 15:55:39) was running in this same worktree. I did not start it. It began while the a14d53b mutation was applied and was still running when I finished, so its results are not valid. I left it running.",
+   "items": [
+    {
+     "id": "1",
+     "status": "FIXED",
+     "evidence": "Reverting a14d53b's js changes makes tests/farm-animals.test.js 'leaving with the lane start in view: one continuous drive' fail (assertion at line ~468 area) along with the draw-distance test.",
+     "file": "js/farmhaul.js"
+    },
+    {
+     "id": "2",
+     "status": "FIXED",
+     "evidence": "With a14d53b reverted, the test 'a visit that can never come in unseen is called off before the rig exists' (tests/farm-animals.test.js:470) never finishes (hung >10 min, killed): it catches the revert only by hanging, with no assertion failure and no test timeout.",
+     "file": "js/farmhaul.js"
+    },
+    {
+     "id": "3",
+     "status": "FIXED",
+     "evidence": "Reverting 634298e's lacoast.js changes fails all 3 tests in tests/lagulls.test.js.",
+     "file": "js/lacoast.js"
+    },
+    {
+     "id": "4",
+     "status": "FIXED",
+     "evidence": "Reverting 447f97b's companions.js change fails tests/companions.test.js 'reached at 19 s of its 20, it chews through the 20 s mark, eats it' (23/24 pass).",
+     "file": "js/companions.js"
+    },
+    {
+     "id": "fa1b613-untested",
+     "status": "NEW",
+     "severity": "LOW",
+     "evidence": "Reverting fa1b613 (gull yaw easing, lacoast.js) leaves tests/lagulls.test.js at 3/3 passing, and the commit has no test changes, so no test covers the turn-rate fix.",
+     "file": "js/lacoast.js"
+    },
+    {
+     "id": "farm-cap-test-no-timeout",
+     "status": "NEW",
+     "severity": "LOW",
+     "evidence": "tests/farm-animals.test.js:470 has no timeout, so when the cap regresses it hangs node --test indefinitely instead of failing.",
+     "file": "tests/farm-animals.test.js",
+     "line": 470
+    }
+   ]
+  }
+ }
+}

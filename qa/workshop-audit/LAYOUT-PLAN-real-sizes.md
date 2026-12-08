@@ -1,0 +1,281 @@
+# Workshop layout plan: real sizes, forklift aisles, deeper bay 1, apron (draft for Jeremiah, 2026-12-08)
+
+No code has been written for this plan. Scale: 1.6 units = 1 m.
+
+**Spec status:**
+- "est" marks an estimate.
+- "unverified" marks a figure from the research where no spec sheet could be read.
+- Sources are listed per machine in [Appendix A](#appendix-a-real-machine-dimensions-and-sources).
+
+## 1. Why the building has to grow
+
+Real footprints, each with its working zone and a forklift pick-up/drop-off (P/D) spot, plus aisles, give these floor areas:
+
+| Zone | Machines (real) | Needed floor | Today |
+|---|---|---|---|
+| A. Additive (shop floor 1) | 28 m² | ~265 m² | |
+| B. CNC routers (shop floor 1) | 40 m² | ~150 m² | |
+| A + B together | | ~415 m² | shop floor 1: 10 × 9.4 m = 94 m² |
+| C. Machining (wing) | 43 m² | ~185 m² | wing: 10 × 7.6 m = 76 m² |
+| D. Electronics (floor 2) | | ~140 m² | |
+| E. Garage (floor 2) | | ~260 m² | |
+| D + E together | | ~400 m² | floor 2 decks: about 80 m² |
+| F. Glass (floor 3) | | ~80 m² | |
+| G. Wood (floor 3) | | ~180 m² | |
+| F + G together | | ~265 m² | floor 3 deck: about 60 m² |
+
+**How "needed floor" is worked out:**
+- Each machine gets a cell of (W + 1.2 m) × (D + 1.2 m): 1.2 m between machines, and a 1.2 m standing / P/D strip in front.
+- Machines face 3.5 m aisles from both sides.
+- There is a 0.31 m margin each side of every aisle.
+
+**The Waldrich Coburg Taurus is not in these totals.** Even the smallest TAURUS 25 has 2.5 m clearance width and a 2 × 4 m table. It is a foundation-mounted gantry mill of many tonnes. Its footprint was not found; my estimate is about 6 × 11 m with table travel. Options for Jeremiah:
+- (i) its own heavy-machining hall;
+- (ii) replace it with a real machine that fits a shop (for example a bed mill);
+- (iii) drop it.
+
+## 2. Proposed footprint
+
+All coordinates are world units; the map is below.
+
+```
+ z -72 ┌──────────────────────────── NORTH BUILDING (new) ───────┐
+       │ 16.6 × 25 m (x 24.0–50.5, z -71.6 to -31.6), 3 storeys │   pass / haul road
+       │ fl.1: A additive + B routers   fl.2: D electronics + E garage │   x 51–73 (unchanged)
+       │ fl.3: F glass + G wood          freight lift 2.5 × 5.0 m      │
+       │ receiving dock door 4.2 m on the east side, to the haul road  │◄── haul road
+ z -31.6└───────────────────────────────────────────────────────┘
+       │      FORKLIFT ROAD 4.1 m (6.6 u), east–west, z -31.6 to -25        │
+ z -25 ┌─── HANGAR (deeper, d 14→17) ──┐┌── WING: C machining ──┐
+       │ bay 1 12.7 u deep              ││ Haas VS-1, Haas VS-3, racks,│
+       │ x 24.1–45.1                    ││ weld table, bench           │
+ z  -8 └──── big door 18.4 u ─────┘└──── door 4 (re-aligned) ──┘
+       │ APRON (new) 13 × 5 m, above lake level │  SHOP (old floor 1 becomes
+ z  -0 └────────────────────────────┘    receiving / parts staging)
+```
+
+### North building (new)
+
+- **Plot:** 16.6 × 25 m (x 24.0–50.5, z −71.6 to −31.6).
+- **Ground:** currently flat at 0–1 units (measured from the game's terrain). It is west of the pass, so the haul road keeps its full width.
+- **Floor 1:** additive (zone A) and CNC routers (zone B).
+- **Floor 2:** electronics (zone D) and the garage (zone E).
+- **Floor 3:** glass (zone F) and wood (zone G).
+- **Freight lift:** cab 2.5 × 5.0 m. The forklift with a pallet is 3.2 m long and 1.2 m wide.
+- **Receiving dock:** a 4.2 m roll-up door on the east side, onto the haul road.
+
+### Forklift road
+
+- An east–west road 4.1 m wide between the hangar's new back wall and the north building.
+- It links door 5 (wing–hangar), the north building's west door and the haul road.
+- A marked 5.6 × 5.6 m turnaround sits at its west end.
+
+### Hangar
+
+- **Size:** 21 × 14 u → 22 × 17 u.
+  - The back wall moves north from z −22 to −25; the front door stays at z −8.
+  - The west wall moves 1 u west, from x 24.1 to 23.1. The ground there is flat (0 u); the water is further west, at x 16–20.
+- **Bay 1:** 17 × 12.7 u (10.6 × 7.9 m), against today's 16 × 9.7 u. For the ultralight (9.87 m span × 6.63 m long) that leaves:
+  - 0.37 m each side of the span;
+  - 0.64 m fore and aft;
+  - both inside the 0.31 m margin rule.
+- **Other bays:** they keep their world positions.
+
+### Wing (zone C, machining)
+
+- The wing keeps its walls and becomes the machining bay.
+- Real Haas VS-1: footprint about 3.6 × 3.9 m. This is from Haas's layout drawing, whose axes are unlabelled, so it is unverified.
+- Haas VS-3: estimated 4.9 × 3.9 m.
+- The 185 m² zone does not fit the 76 m² wing. Choose one:
+  - (a) extend the wing north by 5 m into the forklift-road strip, with the road moved north to match;
+  - (b) move one Haas to the north building.
+  I recommend (a).
+
+### Shop (old floor 1)
+
+- Becomes receiving and parts staging, with the forklift charger and the pallet racking.
+- Floors 2 and 3 of the old shop (car elevator and decks) stay, holding the overflow.
+- The car elevator (2.5 × 5.8 m platform) keeps the old upper floors reachable by forklift.
+
+## 3. Forklift aisles and margin (Jeremiah's rule)
+
+### The truck
+
+- Real size: 1.09 m wide, 2.01 m to the fork face, 1.07 m forks, outer turning radius 1.6 m.
+- Loaded with a 1.2 × 1.0 m pallet, it swings 1.66 m about its drive axle.
+
+### Aisles
+
+- Right-angle stacking aisle of about 3.4 m (turning radius + axle-to-fork-face + pallet + 0.2 m). I round this to **3.5 m (5.6 u) clear for every aisle.**
+- This applies to the north building's floors, the wing, the shop staging area and between the hangar bays.
+
+### Margin
+
+- **No truck, fork or load pose comes within 0.31 m (0.5 u) of any machine envelope, rack, wall or door jamb.** All planned poses are checked with obstacles widened by this margin.
+- The 5 cm and 0.07 u gaps the current layout forces are no longer allowed.
+
+### Door 4
+
+- Re-aligned onto the wing aisle centreline, 4.2 m wide.
+- A clear 5.6 × 5.6 m turning box on each side, so the loaded truck can turn at the door.
+
+### P/D points and dead ends
+
+- Every machine, rack and bay gets a P/D point: a 1.2 × 1.0 m pallet spot in front of its loading face, at the aisle edge.
+- The approach line is perpendicular to the aisle.
+- They will be listed per machine in the build data.
+- Every dead-end aisle gets a marked 5.6 × 5.6 m turnaround. There is no blind reversing.
+
+### Storehouse
+
+- Its shelf aisles will be measured against the same 3.5 m rule.
+- If they are narrower, its shelving is re-spaced in its own stage.
+
+### Proof
+
+The forklift, with Kelo driving and no teleporting, drives down every aisle. It picks up and sets down a pallet at every machine, rack and bay P/D point. Every pose is checked with the margin, and any spot it cannot reach is reported.
+
+## 4. Hangar apron (terrain fix)
+
+**Problem:** the ground in front of the big door dips under the lake level (−0.22 at z −3; water is at −0.18).
+
+**Fix:** a raised, drained concrete apron.
+- **Size:** 13.1 × 5.0 m (x 24.4–45.1, z −8 to 0), about 65 m².
+- **Level:** top at the hangar floor level at the door, falling 1.5% away from the door to a drain line at the outer edge. The outer edge sits about 0.25 m above the lake.
+- **Build-up:**
+  - compacted fill to raise the low corner: about 0.2 m over half the area, ~7 m³;
+  - crushed-gravel base, 150 mm: ~10 m³;
+  - 150 mm concrete slab with welded wire mesh: ~10 m³ (10.3 m³ with 5% waste);
+  - a 0.3 m edge beam along the water side: ~2 m³.
+- **Result:** the big door becomes a forklift and plane exit.
+
+## 5. Construction stages (Kelo builds them, real quantities, 1/10 of real hours)
+
+**How the hours are worked out:**
+- Real hours are labour estimates from common rules of thumb for small steel buildings: about 3–4 crew-hours per m² of floor for a multi-storey steel shell with fit-out.
+- In game, each stage takes 1/10 of its real hours on the world clock (1 world hour = 30 real minutes).
+- All quantities below are estimates.
+
+| Stage | Main quantities (est) | Real crew-hours (est) | Game hours (1/10) |
+|---|---|---|---|
+| S1 Apron | 7 m³ fill, 10 m³ gravel, 10.3 m³ concrete, 66 m² mesh, edge beam 2 m³ | 70 | 7 |
+| S2 Hangar extension | north 13.75 × 1.9 m and west 0.63 × 10.6 m: excavate and level, footings ~6 m³, slab ~5 m³; move the back and west walls (reuse panels); crane rails +1.9 m | 320 | 32 |
+| S3 Forklift road | 26 × 4.1 m: 16 m³ gravel base, 16 m³ concrete (150 mm) | 160 | 16 |
+| S4 North building: site and footings | excavate ~420 m² × 0.3 m = 125 m³; footings ~25 m³; slab 62 m³ | 900 | 90 |
+| S5 Steel frame | ~44 t structural steel (≈35 kg per m² of floor × 1245 m²) | 1300 | 130 |
+| S6 Floors 2–3 | 830 m² composite deck + 100 m³ concrete | 900 | 90 |
+| S7 Walls, roof, doors | ~1000 m² insulated wall panel, 415 m² roof panel, dock door 4.2 m, freight lift | 900 | 90 |
+| S8 Services | power, compressed air, dust extraction, glass-studio gas | 450 | 45 |
+| S9 Move-in by zone | machines moved by forklift, zone by zone, each to its new P/D-checked spot | 300 | 30 |
+| S10 Wing re-fit | door 4 re-aligned and widened; machining layout; wing extension if option (a) | 350 | 35 |
+
+**Total:** about 5,700 crew-hours, which is about 570 game hours: roughly 24 world days, or about 12 real days.
+
+**Paid from his wallet?** Material costs would be very large: on the order of $1.5–2.5 M for the north building alone (estimate). If they should come from his wallet, that changes the pace of the game. That is Jeremiah's call.
+
+**Order:** S1 → S2 → S3 come first, because they unblock the plane forklift (step c) and the apron exit. S4–S10 follow.
+
+## 6. Old saves
+
+- **A layout stage in the save:** `state.workshop.layoutStage` (0 = today's layout).
+  - The geometry functions read it, so an old save loads exactly as it is today.
+  - Each finished construction stage switches its part of the layout. For example, the hangar depth reads 17 only after S2 is done.
+- **Buildings in progress keep their stages:** a build in a bay keeps its progress.
+- **Moving builds and vehicles:**
+  - When S2 finishes, builds and vehicles in bays are re-sited with the same overlap check as the un-stacking: a build never ends up on another build or a parked aircraft.
+  - A plane build moved to bay 3 earlier may move back to bay 1 if it is free. Its progress is kept and a diary line is written.
+- **Machines:**
+  - Each keeps its current (small) model and spot until its zone's move-in stage (S9).
+  - It is then moved by the forklift to its real-size spot, and swapped to its real-size model.
+  - Jobs on that machine wait while it moves. Unattended world-clock cycles are carried over.
+- **What is checked on every stage:** walk routes, forklift routes, doors, and the website, Haas and print jobs. A save from before each stage is loaded in the tests.
+
+## 7. Decisions for Jeremiah
+
+1. The Taurus: its own hall, a smaller real machine, or drop it.
+2. Machining zone: extend the wing (recommended) or move a Haas to the north building.
+3. Should construction materials be paid from Kelo's wallet (very large sums) or not?
+4. Confirm the order: S1–S3 first.
+
+## Appendix A: Real machine dimensions and sources
+
+Collected by a research pass from web search results. It could not open haascnc.com or avidcnc.com pages directly.
+
+- **"ord?"** means the source did not say which axis is width.
+- **"ship"** means shipping weight.
+- **Weights in the table** are given where the source had one.
+
+| key | real model used | W × D × H (m) | weight (kg) | heavy | source | notes |
+|---|---|---|---|---|---|---|
+| printbench | Uline H-1137-ESD packing table | 1.83 × 0.76 × 0.76–0.94 | 73 | no | uline.com/Product/Detail/H-1137-ESD | stand-in |
+| fdm | Prusa MK4 | 0.50 × 0.55 × 0.40 | 7 | no | help.prusa3d.com FAQ | |
+| sla | Formlabs Form 3 | 0.405 × 0.375 × 0.53 | 17.5 | no | formlabs.com support (dimensions) | |
+| dlp | Anycubic Photon Ultra | 0.222 × 0.227 × 0.383 | 4 | no | store.anycubic.com | |
+| msla | Elegoo Saturn 4 Ultra | 0.327 × 0.329 × 0.548 | 14.5 | no | bhphotovideo.com | retailer |
+| wash | Form Wash V2 | 0.396 × 0.372 × 0.530 | 8.6 | no | formlabs.com | may be package size |
+| cure | Form Cure V2 | 0.337 × 0.404 × 0.372 (ord?) | 12.1 | no | formlabs.com | |
+| sls | EOS FORMIGA P 110 Velocis | 1.32 × 1.067 × 2.204 | ~600 | yes | EOS datasheet (findlight.net) | |
+| depowder | Formlabs Fuse Sift | 1.015 × 0.61 × 1.545 | 93 | no | formlabs.com Fuse Sift specs | EOS/HP station not found |
+| beadblast | Clemco Zero BNP 220P | 1.42 × 1.02 × 2.12 | 524–912 | yes | directindustry PDF | |
+| dmls | EOS M 290 | 2.50 × 1.30 × 2.19 | ~1250 | yes | EOS M290 datasheet (pitt.edu) | powder unit 1.3 × 0.8 m, 500 kg |
+| edm | Sodick ALN400G | 2.19 × 2.425 × 2.205 (ord?) | ~3350 | yes | sales.sodick.com | |
+| bandsaw | JET HVBS-7MW | 1.28 × 0.45 × 1.02 | 130 | no | usatoolsinc.com | figures differ between retailers |
+| furnace | Nabertherm L 9/11 | 0.415 × 0.455 × 0.515 | 35 | no | profilab24.com | |
+| mjf | HP Jet Fusion 5200 | 2.21 × 1.268 × 1.804 | 880 | yes | HP 5200 brochure (cadmicro.com) | |
+| mjfstation | HP 5200 Processing Station | 2.99 × 0.934 × 2.40 | 485 | yes | same | |
+| polyjet | Stratasys J850 Prime | 1.40 × 1.26 × 1.10 | 430 | yes | stratasys.com brochure | material cabinet 1.12 × 0.66 m |
+| waterjet | PowerBlast / Oryx | not found | — | ? | — | est 1.0 × 0.8 m |
+| binder | ExOne InnoventX | 1.208 × 0.935 × 1.434 | 500 | yes | desktopmetal.com spec sheet | |
+| ded | Meltio M450 | 0.56 × 0.60 × 1.40 | 250 | yes | meltio3d.com specs | |
+| ebm | Arcam Q10plus | 2.06 × 1.066 × 2.608 | 1681 | yes | directindustry PDF | |
+| lom | Mcor ARKe | 0.88 × 0.633 × 0.593 | ~50 | no | pick3dp.com | |
+| avid4896 | Avid PRO4896 | ~3.66 × 2.03 × 2.03 | — | yes | sigmaequipment.com (used) | official PDF unreadable |
+| avid60120 | Avid PRO60120 | not found | — | yes | — | est 4.3 × 2.4 m |
+| altmill | Sienci AltMill 4×8 | 1.676 × 2.896 × 0.975 | ~181 | borderline | resources.sienci.com | |
+| shopsaber | ShopSabre IS 510 | not found | — | yes | equipt.com (table ~1.65 × 3.18) | est 2.2 × 3.2 m |
+| laguna | Laguna SmartShop II 4×8 | ~2.29 × 4.06 | 1590–2040 | yes | equipt.com (dealer) | |
+| dust | Laguna P\|Flux 1 | 1.07 × 0.64 × 1.73 | 105 | no | lagunatools.com | |
+| haasvs1 | Haas VS-1 | ~3.6 × 3.9 (layout drawing, axes unlabelled) | — | yes | haascnc.com pre-install guide | unverified |
+| haasvs3 | Haas VS-3 | not verified | 10,242 | yes | directindustry.com | travels 3.81 × 1.27 × 1.27 m |
+| taurus | Waldrich Coburg TAURUS 25 | not found | — | yes | multistation.com overview PDF | clearance 2.5 m; tables 2 × 4 m or 2.5 × 5 m |
+| esd | Uline H-6342-ESD | 1.83 × 0.76 | 105 | no | uline.com | |
+| paste | DEK Horizon 03iX | 2.06 × 1.50 × 1.50 (ord?) | 700–820 | yes | exapro.com (used) | |
+| pnp | Juki RS-1R | 1.50 × 1.81 × 1.44 | ~1700 | yes | jukiamericas.com | |
+| reflow | Heller 1707 MK7 | 3.60 × 1.52 × 1.44 (ord?) | 1550 | yes | pcbdirectory.com | |
+| aoi | Mirtec MV-6 OMNI | 1.08 × 1.47 × 1.50 | 950 | yes | pcbdirectory.com | |
+| wave | Ersa POWERFLOW | 4.20–4.95 × 1.515 × 1.565 | 2200–3000 | yes | kurtzersa.com | |
+| pcbmill | LPKF ProtoMat S64 | 0.68 × 0.80 × 0.56 | 95 | no | LPKF datasheet copy | |
+| laser | Trotec Speedy 400 | 1.428 × 0.952 × 1.05 | ~300 | yes | Trotec datasheet (duke.edu) | |
+| lift2 | BendPak 10AP | 3.43–3.68 W × ? × 3.68 | 784 (ship) | yes | bendpak.com | depth not found |
+| lift4 | BendPak HD-9 | 2.80 × 5.09 × 2.24 | 733 (ship) | yes | zoro.com / bendpak.com | |
+| tirechanger | Coats RC-45 | 0.89 × 1.12 × 1.78 | 272 (ship) | yes | Coats sale sheet | |
+| balancer | Coats 1300-2D | 1.52 × 1.52 × 1.98 (operating envelope) | 290 (ship) | yes | Coats sale sheet | |
+| brakelathe | Ammco 4000E | 1.07 × 0.86 × 0.56 | ~181 | borderline | govets.com | |
+| hoist | 2 t folding engine crane | 1.57 × 1.04 × 1.50 | 74 | no | knockoutengine.com | |
+| press | Dake F-20 | 0.86 × 0.66 × 1.78 | 128 | no | trick-tools.com | |
+| partswasher | Graymills DH436R | 0.99 × 0.79 × 1.09 | 68 (ship) | no | southern-tool.com | |
+| migtig | Miller Multimatic 220 + cart | ~0.6 × 1.0 × 1.1 (est) | 25 | no | weldersupply.com | cart size unverified |
+| compressor | Ingersoll Rand 2475N5-V | 0.71 × 0.97 × 1.75 | 271 | yes | ingersollrand.com | |
+| plasma | Langmuir CrossFire PRO | 1.38 × 1.77 × ? | 101 | no | langmuirsystems.com | |
+| glassfurnace | Spiral Arts 200 lb pot furnace | 0.99 × 1.19 × 1.83 | 1180 full | yes | reach.dog (Spiral Arts) | |
+| gloryhole | Spiral Arts medium | 0.99 × 1.19 × 1.42 | — | yes (est) | reach.dog | |
+| marver | stainless work table | 1.42 × 0.86 × 0.76 | — | no | abrimagery.com | stand-in |
+| lumberrack | Uline H-7837 | 1.42 × 3.05 × 1.52 | 145 | borderline | uline.ca | |
+| jointer | Powermatic 60HH | 1.85 × 0.64 × 1.17 (ord?) | 222 | yes | beavertools.com | |
+| planer | Powermatic 15HH | 1.22 × 0.71 × 1.10 | 228 | yes | woodcraft.com | |
+| woodbandsaw | Laguna 14\|12 | 0.80 × 0.68 × 1.78 | 117 | no | penntoolco.com | |
+| drillpress | Powermatic PM2800B | 0.46 × 0.51 × 1.80 | 112 | no | powermatic.com | |
+| routertable | Kreg PRS1045 | 0.813 × 0.609 × 0.79–0.99 | 22 | no | kregtool.com | |
+| mitresaw | DeWalt DWS780 + DWX726 | stand 0.83 × 1.52 | 25.5 | no | dewalt.com | |
+| tablesaw | SawStop PCS 3 HP 52" | 2.17 × 0.84 × 0.86 | 204 | yes | sawstop.com | |
+| wooddust | JET DC-1100VX | 0.94 × 0.71 × 2.01 | 47 | no | jettools.com | |
+| woodlathe | Powermatic 3520C | 1.77 × 0.93 × 1.19 | 329 | yes | powermatic.com | |
+| sanders | JET JSG-6DCK | 0.89 × 0.56 × 0.88 | 110 | no | woodcraft.com | |
+| woodbench / workbench | Uline H-3626 96 × 36" | 2.44 × 0.91 × ~0.86 | 122 | no | uline.com | |
+| spraybooth | GFS bench booth | 0.91 × 0.61 work area | — | no | globalfinishing.com | exterior not given |
+| charger | Hawker 48 V cabinet | 0.89 × 0.71 × 1.17 | 145 | borderline | eliftruck.com | |
+| pallet rack bay | Uline H-6191 | 2.74 × 1.07 × 3.05 | — | no | uline.com | |
+| cantilever rack | Uline H-3846 | 2.03 × 1.02 × 2.44 | 165 | borderline | uline.com | |
+| welding table | Siegmund System 16, 2400 × 1200 | 2.40 × 1.20 × ~0.88 | 518 | yes | siegmund.com | |
+
+**Not found** (estimates will be marked in the data): the annealer, pipe warmer, glass bins, safety station, clamp rack, drying rack and air-tool cart.

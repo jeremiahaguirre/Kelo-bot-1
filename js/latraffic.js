@@ -254,7 +254,7 @@ function laDrive(W, d, dt) {
       // brakes as hard as it can and stops where it does)
       // (and never harder than it can: it comes to rest there only from a speed it can lose in this step)
       if (ns > d.stopS && d.aReq <= K.brakeHard) { ns = Math.max(s, d.stopS); nv = v <= K.brakeHard * dt ? 0 : Math.max(0, v - K.brakeHard * dt); }
-      if (nv < 0.02 && v <= K.brakeHard * dt + 0.02) nv = 0;   // (to rest, no harder than it can brake)
+      if (nv < 0.02 && v <= K.brakeHard * dt) nv = 0;   // (to rest, no harder than it can brake)
       d.braking = nv < v - 0.05 * dt || (nv === 0 && d.vCap < 0.05);
       d.v = nv;
       d.s = Math.min(path.len, ns);

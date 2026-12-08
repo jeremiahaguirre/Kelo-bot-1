@@ -962,7 +962,8 @@ async function driveVehicle(v, target, label, opts = {}) {
       if (type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
         const g = opts.via || target, h = opts.rotY + Math.PI / 2;
         const pts = articRoute(v, type.articulated, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
-        for (const wp of pts) {
+        if (pts.length && typeof drvState !== 'undefined') drvState.articFollow = true;
+        try { for (const wp of pts) {
           state.targetPos = { x: wp.x, z: wp.z };
           let best = Infinity, bestAt = driveGameMs();
           for (;;) {
@@ -973,7 +974,7 @@ async function driveVehicle(v, target, label, opts = {}) {
             await new Promise(r => setTimeout(r, 100));
           }
           if (state.riding !== v.id || Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z) >= 8) break;
-        }
+        } } finally { if (typeof drvState !== 'undefined') drvState.articFollow = false; }
       }
       const posed = opts && Number.isFinite(opts.rotY) && type.mode === 'land' && typeof manSetPoseGoal === 'function';
       if (posed && opts.via) { state.targetPos = { x: opts.via.x, z: opts.via.z }; await waitForDriveArrival(); }

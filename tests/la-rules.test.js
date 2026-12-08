@@ -536,3 +536,33 @@ describe('LA loader: ready callbacks wait for every LA file', () => {
     assert.equal(runInCtx(ctx, 'laReadyGate.open'), true);
   });
 });
+
+// The LA loader's locked panel (js/laloader.js): "Unlock for testing" only while the owner's dev unlock is on
+describe('LA loader: unlock for testing follows the dev unlock setting', () => {
+  const make = async (dev) => {
+    const ctx = createGameContext([]);
+    runInCtx(ctx, `var KELO_DEV_UNLOCK = ${dev}; var __unlocked = 0; function laSetUnlocked() { __unlocked++; }`);
+    const doc = runInCtx(ctx, 'document');
+    const sec = doc.createElement('section'), body = doc.createElement('div');
+    doc._elementsById.set('laStoreSection', sec); doc._elementsById.set('laStoreBody', body);
+    const appended = [];
+    doc.body.appendChild = s => { appended.push(s); return s; };
+    loadScript(ctx, 'js/laloader.js');
+    await new Promise(r => setTimeout(r, 20));
+    const btn = { disabled: false, hasAttribute: a => a === 'data-la-test-unlock' };
+    sec.dispatchEvent({ type: 'click', target: { closest: () => btn } });
+    await new Promise(r => setTimeout(r, 20));
+    return { html: body.innerHTML, unlocked: runInCtx(ctx, '__unlocked'), loading: appended.length };
+  };
+  it('dev unlock off: no button, and a click on one does nothing', async () => {
+    const r = await make(false);
+    assert.ok(!/data-la-test-unlock/.test(r.html), 'no Unlock for testing button');
+    assert.ok(/data-la-buy/.test(r.html), 'Buy is still there');
+    assert.equal(r.unlocked, 0);
+    assert.equal(r.loading, 0, 'nothing loaded');
+  });
+  it('dev unlock on: the button is there', async () => {
+    const r = await make(true);
+    assert.ok(/data-la-test-unlock/.test(r.html));
+  });
+});

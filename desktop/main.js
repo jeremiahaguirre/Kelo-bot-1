@@ -326,8 +326,17 @@ ipcMain.handle('kelo:image-search', (event, query) => (fromAppPage(event) && typ
 ipcMain.handle('kelo:image-fetch', (event, url) => (fromAppPage(event) && typeof url === 'string' ? imageSearch.fetchImage(url) : { ok: false }));
 
 app.on('second-instance', () => {
-  const win = BrowserWindow.getAllWindows()[0];
-  if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+  const win = getMainWindow();
+  if (!win) { createWindow(); return; }
+  if (win.isMinimized()) win.restore();
+  if (!win.isVisible()) win.show();
+  win.focus();
+});
+
+ipcMain.on('kelo:tray-status', (event, text) => {
+  if (!fromAppPage(event) || !tray || typeof text !== 'string') return;
+  const clean = text.replace(/[\r\n]+/g, ' ').trim().slice(0, 120);
+  if (clean) tray.setToolTip(`Kelo-1 World — ${clean}`);
 });
 
 function getMainWindow() {
@@ -356,6 +365,7 @@ function createTray() {
     const iconCandidates = [
       path.join(APP_DIR, 'build', 'icon.png'),
       path.join(APP_DIR, 'build', 'icon.ico'),
+      path.join(APP_DIR, 'resources', 'icon-only.png'),
       path.join(APP_DIR, 'icon.ico'),
       path.join(APP_DIR, 'icon.png')
     ];
@@ -368,10 +378,6 @@ function createTray() {
 
     tray = new Tray(icon);
     tray.setToolTip('Kelo-1 World');
-    ipcMain.on('kelo:tray-status', (_e, text) => {
-      if (!fromAppPage(_e)) return;
-      if (tray && text) tray.setToolTip(`Kelo-1 World — ${String(text).slice(0, 120)}`);
-    });
     const contextMenu = Menu.buildFromTemplate([
       {
         label: 'Show/Hide Kelo-1 World',

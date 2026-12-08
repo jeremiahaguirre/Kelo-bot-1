@@ -882,9 +882,69 @@ async function forkliftRunPlan(v, plan, p, what, say) {
       if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 3);
       state.diaryEntries.unshift({ time: 'In the hangar', location: plan.place || 'his Workshop', mood: `🏗️ Forklifted the ${what}`.slice(0, 80),
         vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-        text: `Dear Diary, the ${what} for my ${String(p.bom.name).toLowerCase()} were on a pallet in ${plan.from}. ${plan.story || (plan.north ? 'I drove the forklift through door 5, picked the pallet up, drove it down the hangar lane, out of the rear door, along the forklift road and up the haul road to my big hangar, in at its back door, set it down beside the build and drove home to the charger' : 'I drove the forklift from its charger through door 5, picked the pallet up, set it down beside the build and plugged the forklift back in')} (${plan.driveS < 90 ? `${plan.driveS} seconds` : `${Math.round(plan.driveS / 60)} minutes`} of driving, ${plan.used}% of the battery). Battery at ${Math.round(v.charge)}%.` });
-      say(`Forklift: the ${what} are by the build`, `The ${what} are beside the ${String(p.bom.name).toLowerCase()}. Forklift back on charge at ${Math.round(v.charge)}%.`);
+        text: plan.diaryText ? plan.diaryText(plan, v) : `Dear Diary, the ${what} for my ${String(p.bom.name).toLowerCase()} were on a pallet in ${plan.from}. ${plan.story || (plan.north ? 'I drove the forklift through door 5, picked the pallet up, drove it down the hangar lane, out of the rear door, along the forklift road and up the haul road to my big hangar, in at its back door, set it down beside the build and drove home to the charger' : 'I drove the forklift from its charger through door 5, picked the pallet up, set it down beside the build and plugged the forklift back in')} (${plan.driveS < 90 ? `${plan.driveS} seconds` : `${Math.round(plan.driveS / 60)} minutes`} of driving, ${plan.used}% of the battery). Battery at ${Math.round(v.charge)}%.` });
+      if (plan.doneSay) say(...plan.doneSay(plan, v));
+      else say(`Forklift: the ${what} are by the build`, `The ${what} are beside the ${String(p.bom.name).toLowerCase()}. Forklift back on charge at ${Math.round(v.charge)}%.`);
       return true;
+    }
+
+// --- Layout step 2: to the north building ------------------------------------------------------------
+// A pallet from the hangar's parking bay 1, down the lane, out of the rear door, straight across the
+// forklift road and in at the north building's south door, along its aisles to a P/D point (js/
+// workshopbuilding.js northBuildingPD), set down there; then home to the charger. Each pose is checked
+// against the Workshop's own walls and machines while the truck is in the Workshop (the shop, the wing, the
+// hangar), and against the world's (walls and their door gaps, the lift shaft, the columns, the ground)
+// everywhere else, with the margin.
+function flSiteHit(base, world, loaded) {
+      const S = WORKSHOP_SITE, w = flPrep(base);
+      return q => (typeof workshopAreaAt === 'function' && workshopAreaAt(S.x + q.x, S.z + q.z) ? forkliftPoseHit(q, w, loaded) : forkliftWorldHit(q, world, loaded));
+    }
+async function forkliftNorthBuildingPlan(site, v, pdKey, what = 'parts') {
+      const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE;
+      const here = { x: mesh.position.x - S.x, z: mesh.position.z - S.z, ry: mesh.rotation.y };
+      const start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
+      wsContentsCache.t = -1e9;
+      const base = wsObstacles(1).filter(c => !(c.lift && !(workshopTrip.liftY > 0.05)));
+      const others = flWorldObstacles(v), world = flWorldPrep(others);
+      const pd = northBuildingPD().find(q => q.key === pdKey);
+      if (!pd) return { fail: `no P/D point ${pdKey}` };
+      const pw = northBuildingToWorld(pd.x, pd.z), spot = { x: pw.x - S.x, z: pw.z - S.z };
+      const { sources } = forkliftPartsSpots({ id: 'north-delivery', site: {} });
+      let why = 'no source';
+      for (const src of sources) {
+        const pick = flPoseForLoad(src, src.ry), stage = flLoadAt(pick);
+        if (base.some(c => Math.hypot(c.x - stage.x, c.z - stage.z) < c.r + FL_SIZE.loadHalf.x)) { why = 'parking bay 1 is not clear'; continue; }
+        const toPick = await forkliftLeg(site, start, pick, base, false);
+        if (toPick.fail) { why = `to the pallet: ${toPick.fail}`; continue; }
+        const out1 = forkliftBackOut(pick, 2.0, base, true);
+        if (out1.fail) { why = `backing out with the pallet: ${out1.fail}`; continue; }
+        const drop = flPoseForLoad(spot, pd.ry), at = flLoadAt(drop);
+        const toDrop = await forkliftLeg(site, out1.poses[out1.poses.length - 1], drop, [], true, flSiteHit(base, world, true));
+        if (toDrop.fail) { why = `to P/D ${pdKey}: ${toDrop.fail}`; continue; }
+        const out2 = forkliftBackOut(drop, 2.0 + FL_MARGIN + 0.25, [], false, flSiteHit(base, world, false));
+        if (out2.fail) { why = `backing off P/D ${pdKey}: ${out2.fail}`; continue; }
+        const withPallet = flWorldPrep([...others, { x: S.x + at.x, z: S.z + at.z, r: FL_SIZE.loadHalf.x, flWhat: 'the set-down pallet' }]);
+        const home = await forkliftLeg(site, out2.poses[out2.poses.length - 1], start, [], false, flSiteHit(base, withPallet, false));
+        if (home.fail) { why = `home from P/D ${pdKey}: ${home.fail}`; continue; }
+        return { start, here, stage, from: 'parking bay 1 in the hangar', drop: at, pd: pdKey, place: 'his north building', legs: [
+          { kind: 'drive', poses: [here, ...toPick.poses], loaded: false, say: 'Through door 5 to the pallet in the hangar' },
+          { kind: 'lift' },
+          { kind: 'back', poses: out1.poses, loaded: true, say: 'Backing out with the pallet' },
+          { kind: 'drive', poses: toDrop.poses, loaded: true, say: `Out of the rear door, across the road and into the north building to P/D ${pdKey}`, outside: true },
+          { kind: 'lower' },
+          { kind: 'back', poses: out2.poses, loaded: false, say: 'Backing away from the pallet', outside: true },
+          { kind: 'drive', poses: home.poses, loaded: false, say: 'Back across the road and through door 5 to the charger', outside: true }
+        ],
+        diaryText: (pl, tv) => `Dear Diary, I took a pallet of ${what} from the hangar to P/D ${pdKey} in the north building: out of the rear door, across the forklift road and in at its south door (${pl.driveS < 90 ? `${pl.driveS} seconds` : `${Math.round(pl.driveS / 60)} minutes`} of driving, ${pl.used}% of the battery). Battery at ${Math.round(tv.charge)}%.`,
+        doneSay: (pl, tv) => [`Forklift: the ${what} are at P/D ${pdKey}`, `The ${what} are at P/D ${pdKey} in the north building. Forklift back on charge at ${Math.round(tv.charge)}%.`] };
+      }
+      return { fail: why };
+    }
+
+// He takes a pallet to a P/D point in the north building (the visit and its clean-up as for build parts)
+async function forkliftNorthBuildingDelivery(pdKey, what = 'parts') {
+      const p = { id: 'north-delivery:' + pdKey, bom: { name: 'north building' }, site: {} };
+      return forkliftCarryBuildParts(p, { name: what }, (site, v) => forkliftNorthBuildingPlan(site, v, pdKey, String(what).toLowerCase()));
     }
 
 // --- Out along the haul road to the big hangar ---------------------------------------------------------

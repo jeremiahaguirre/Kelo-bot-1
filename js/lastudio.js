@@ -547,26 +547,54 @@ function laBuildStudioNorth(W) {
       W.studio.offices = offices; W.studio.casters = casters; W.studio.costume = costume;
       W.studio.backlot = { bl, fronts: backlotFronts };
       W.done.studioNorth = true;
-      // the gate: the studio is entered from Beachfront Boulevard; inside, a walk along the fronts
+      // the gate: the studio is entered from Beachfront Boulevard; inside, one shared hub connects
+      // Casting, Costume & Make-up, and the Backlot Street Sets without ever leaving the lot or crossing the fence
       laPlace(W, 'studioGate', 'the studio gate', { x: gx, z: L.z1 + 2.2, y: LA_CURB });
-      const walkZ = L.z1 - 2.2, gateIn = [{ x: gx, z: L.z1 + 2.2, y: LA_CURB }, { x: gx, z: L.z1 + 1.0, y: LA_CURB }, { x: gx, z: walkZ, y: 0.1 }];
+      const walkZ = L.z1 - 2.2;
       const door = laShopToLocal({ g: offices.g }, 0, 2.2);
-      laPlace(W, 'casting', 'the casting office', { x: door.x, z: door.z, y: 0.1 }, [...gateIn, { x: door.x, z: walkZ, y: 0.1 }]);
       const cdoor = laShopToLocal({ g: costume.g }, 0, 2.2);
-      laPlace(W, 'costume', 'Costume & Make-up', { x: cdoor.x, z: cdoor.z, y: 0.1 }, [...gateIn, { x: cdoor.x, z: walkZ, y: 0.1 }]);
-      // internal studio avenue from the gate walk north into the Backlot Street Sets square (clear of all buildings & bracing)
       const backlotMidZ = (bl.z0 + bl.z1) / 2;
       const backlotEntry = { x: backlotFronts.DINER ? backlotFronts.DINER.x : (bl.x0 + bl.x1) / 2, z: backlotMidZ, y: 0.1 };
-      if (typeof laNavAddLine === 'function') {
-        laNavAddLine(W, [
-          { x: gx, z: walkZ, y: 0.1 },
+      if (W.nav && W.nav.adj && W.places && W.places.studioGate && W.places.studioGate.node) {
+        const N = W.nav;
+        const addN = (id, p) => {
+          const n = { id, x: p.x, z: p.z, y: p.y !== undefined ? p.y : 0.1 };
+          N.nodes.push(n); N.adj.set(n, []); N.byId.set(id, n);
+          return n;
+        };
+        const linkN = (a, b) => {
+          const d = Math.hypot(a.x - b.x, a.z - b.z);
+          N.adj.get(a).push({ n: b, d }); N.adj.get(b).push({ n: a, d });
+        };
+        const chain = (from, id, name, pts) => {
+          let prev = from;
+          pts.forEach((p, idx) => {
+            const isLast = idx === pts.length - 1;
+            const n = addN(isLast ? id : `${id}:s${idx}`, p);
+            linkN(prev, n);
+            prev = n;
+          });
+          W.places[id] = { id, name, door: pts[pts.length - 1], node: prev };
+          return prev;
+        };
+        const gateMid = addN('studio:gateIn', { x: gx, z: L.z1 + 1.0, y: LA_CURB });
+        const hub = addN('studio:hub', { x: gx, z: walkZ, y: 0.1 });
+        linkN(W.places.studioGate.node, gateMid);
+        linkN(gateMid, hub);
+        chain(hub, 'casting', 'the casting office', [{ x: door.x, z: walkZ, y: 0.1 }, { x: door.x, z: door.z, y: 0.1 }]);
+        chain(hub, 'costume', 'Costume & Make-up', [{ x: cdoor.x, z: walkZ, y: 0.1 }, { x: cdoor.x, z: cdoor.z, y: 0.1 }]);
+        chain(hub, 'backlot', 'Backlot Street Sets', [
           { x: gx, z: -6.0, y: 0.1 },
           { x: bl.x0 - 12.0, z: -6.0, y: 0.1 },
           { x: bl.x0 - 12.0, z: backlotMidZ, y: 0.1 },
           backlotEntry
-        ], 3);
+        ]);
+      } else {
+        const gateIn = [{ x: gx, z: L.z1 + 2.2, y: LA_CURB }, { x: gx, z: L.z1 + 1.0, y: LA_CURB }, { x: gx, z: walkZ, y: 0.1 }];
+        laPlace(W, 'casting', 'the casting office', { x: door.x, z: door.z, y: 0.1 }, [...gateIn, { x: door.x, z: walkZ, y: 0.1 }]);
+        laPlace(W, 'costume', 'Costume & Make-up', { x: cdoor.x, z: cdoor.z, y: 0.1 }, [...gateIn, { x: cdoor.x, z: walkZ, y: 0.1 }]);
+        laPlace(W, 'backlot', 'Backlot Street Sets', backlotEntry, [...gateIn, { x: gx, z: -6.0, y: 0.1 }, { x: bl.x0 - 12.0, z: -6.0, y: 0.1 }, { x: bl.x0 - 12.0, z: backlotMidZ, y: 0.1 }]);
       }
-      laPlace(W, 'backlot', 'Backlot Street Sets', backlotEntry);
     }
 
 // A crew member / casting person (a simple figure until the LA crowds dress them, js/lacrowd.js)

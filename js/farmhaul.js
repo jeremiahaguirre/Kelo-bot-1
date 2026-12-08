@@ -40,7 +40,7 @@ function farmHaulAt(P, s, out) {
 function farmHaulEnsure3D() {
       if (farmHaulV.truck || typeof farmGroup === 'undefined' || !farmGroup || typeof farmHaulTruckModel !== 'function') return Boolean(farmHaulV.truck);
       farmHaulV.truck = farmHaulTruckModel(); farmHaulV.trailer = farmHaulTrailerModel();
-      [farmHaulV.truck, farmHaulV.trailer].forEach(m => { m.visible = false; m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(o); }); farmGroup.add(m); });
+      [farmHaulV.truck, farmHaulV.trailer].forEach(m => { m.visible = false; m.userData.haulRig = true; m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(o); }); farmGroup.add(m); });
       return true;
     }
 // Where the rig is: the truck at s along the leg; the trailer's hitch 4.4 m behind the truck's front and its
@@ -71,8 +71,10 @@ function farmHaulDrawnNow() {
     }
 const farmHaulSee = typeof THREE !== 'undefined' && THREE.Frustum ? { fr: new THREE.Frustum(), pm: new THREE.Matrix4(), box: new THREE.Box3(), v: new THREE.Vector3() } : null;
 // pts: world points ({x, z}) the thing covers; pad: how far it reaches past them (units); h: its height
-function farmHaulBoxUnseen(pts, pad = 2, h = 4) {
-      if (!farmHaulDrawnNow() || !farmHaulSee) return true;
+// always: the thing is drawn whatever the distance (the rig), so only the camera's view counts
+function farmHaulBoxUnseen(pts, pad = 2, h = 4, always = false) {
+      if (!farmHaulSee || typeof camera === 'undefined' || !camera) return true;
+      if (!always && !farmHaulDrawnNow()) return true;
       const S = farmHaulSee;
       S.box.makeEmpty();
       for (const p of pts) { const y = getAnalyticalGroundHeight(p.x, p.z); S.box.expandByPoint(S.v.set(p.x, y, p.z)); S.box.expandByPoint(S.v.set(p.x, y + h, p.z)); }
@@ -84,7 +86,7 @@ function farmHaulBoxUnseen(pts, pad = 2, h = 4) {
     }
 function farmHaulUnseen(p) { return farmHaulBoxUnseen([p], 2.5 * FARM_U, 2 * FARM_U); }
 // The whole rig where it would stand at s along a leg
-function farmHaulRigUnseen(P, s, rev) { const T = farmHaulPose(P, s, rev); return farmHaulBoxUnseen([{ x: T.f.x, z: T.f.z }, { x: T.h.x, z: T.h.z }, { x: T.r.x, z: T.r.z }], 1.5 * FARM_U, 3 * FARM_U); }
+function farmHaulRigUnseen(P, s, rev) { const T = farmHaulPose(P, s, rev); return farmHaulBoxUnseen([{ x: T.f.x, z: T.f.z }, { x: T.h.x, z: T.h.z }, { x: T.r.x, z: T.r.z }], 1.5 * FARM_U, 3 * FARM_U, true); }
 // Drive a leg: forward (or in reverse) at a farm-road speed, slowing for the end. It steps on the game's frames,
 // and on a slow timer when none are drawn (a hidden tab: keloNextFrame), so it always gets to the end.
 const farmHaulNext = () => (typeof keloNextFrame === 'function' ? keloNextFrame() : new Promise(r => setTimeout(r, 50)));
@@ -97,7 +99,7 @@ async function farmHaulDrive(P, rev, mps) {
       while (r.s < L) {
         await farmHaulNext();
         if (farmHaulV.run !== r) return false;
-        const now = performance.now(), dt = Math.min(0.5, (now - last) / 1000) * farmFastK(); last = now;
+        const now = performance.now(), dt = Math.min(5, (now - last) / 1000) * farmFastK(); last = now;
         const left = L - r.s, v = mps * U * Math.max(0.25, Math.min(1, left / (6 * U)));
         r.s = Math.min(L, r.s + v * dt);
         const T = farmHaulPlace(P, r.s, rev);
@@ -106,6 +108,22 @@ async function farmHaulDrive(P, rev, mps) {
       }
       farmHaulV.run = null;
       return true;
+    }
+// Walk sprites along their paths until they arrive (or ms runs out): the farm's frame moves them when it draws;
+// when it doesn't (a hidden tab, the farm far off), they step here on the clock, so nothing waits and then jumps
+async function farmHaulWalk(list, ms) {
+      const t0 = Date.now();
+      let last = performance.now();
+      while (list.some(s => s && s.path.length > s.pi) && Date.now() - t0 < ms) {
+        await farmHaulNext();
+        const now = performance.now(), dt = Math.min(5, (now - last) / 1000) * farmFastK(); last = now;
+        if (now - (farm2V.lastAnim || 0) > 300) {
+          const lv = farm2Level();
+          // (in small steps, so a long wake doesn't cut corners off the route)
+          for (let left = dt; left > 0; left -= 0.25) list.forEach(s => { if (s && s.path.length > s.pi) farm2StepSprite(s, Math.min(0.25, left), now, lv, false); });
+        }
+      }
+      return !list.some(s => s && s.path.length > s.pi);
     }
 // Slots in the trailer box (along its centre line) for the cattle aboard
 function farmHaulSlot(T, i, out) {
@@ -181,7 +199,7 @@ async function farmHaulVisit(job) {
           }
           // (until the last one is off the trailer and through the gate)
           const t0 = Date.now();
-          while (has3D && gotIn.cattle.some(a => { const s = farm2V.sprites.get(a.id); return s && s.path.length > s.pi; }) && Date.now() - t0 < 60000 / farmFastK()) await farmPause(500);
+          if (has3D) await farmHaulWalk(gotIn.cattle.map(a => farm2V.sprites.get(a.id)), 120000);
           farm2Place3D();
           farm2Log(`${gotIn.cattle.length} cattle off the hauler into the pen`);
         }
@@ -194,7 +212,7 @@ async function farmHaulVisit(job) {
             if (s) {
               s.path = farm2RouteBetween(s.area, 'pen'); s.path.push({ x: T.r.x, z: T.r.z }); s.pi = 0; s.mode = 'walk'; s.area = 'trailer';
               const t0 = Date.now();
-              while (s.path.length > s.pi && Date.now() - t0 < 240000 / farmFastK()) await farmPause(500);
+              await farmHaulWalk([s], 600000);
               s.boarded = true; farmHaulV.aboard.push(s);
               farmHaulCarry(T);
             }

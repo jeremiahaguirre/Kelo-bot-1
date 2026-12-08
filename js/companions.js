@@ -50,6 +50,7 @@ const BOT_SPEC = { roam: 1.0 * COMPANION_U, walk: 1.4 * COMPANION_U, run: 2.4 * 
 const COMPANION_BALL_R = 0.0335 * COMPANION_U;  // a tennis ball: 6.7 cm across
 const COMPANION_G = 9.81 * COMPANION_U;         // gravity in units/s²
 const COMPANION_TREAT_EAT_SECS = 2.5;
+const COMPANION_TREAT_WAIT = { ms: 20000 };   // how long he waits for the pet to come for a treat
 
 // Spots round the house. companionHomeSpot fills one shared object per spot (used every frame);
 // COMPANION_HOME's getters hand out a fresh copy for callers that keep it.
@@ -1889,11 +1890,11 @@ async function dropPetTreat() {
         state.moodTitle = `Taking a treat over to ${n}`;
         const stand = petKeepDist(p) + 0.05;
         const there = await companionWalkTo(p, stand, 60000);
-        if (!there) { state.speechBubble = `I couldn't get over to ${n} just now.`; renderAllUI(); return false; }
+        if (!there) { companionReleaseWait(p, 0); state.speechBubble = `I couldn't get over to ${n} just now.`; renderAllUI(); return false; }
         if (typeof keloDoing === 'function') keloDoing('inspect');
         await companionSleep(900);
-        const used = typeof useUpItem === 'function' ? useUpItem(bag, 1, { quiet: true, why: `giving ${n} treats` }) : { used: 1, left: 0 };
-        if (!used || !used.used) { if (typeof keloDoing === 'function') keloDoing(null); state.speechBubble = 'The bag is empty.'; renderAllUI(); return false; }
+        // (the bag's count goes down when the treat is eaten, not when it is put down: one the pet leaves
+        // goes back in the bag)
         // Down on the ground between them, within his reach
         const ry = state.botRotY, put = Math.min(0.75, stand - 0.25);
         const tx = state.botPos.x + Math.sin(ry) * put, tz = state.botPos.z + Math.cos(ry) * put;
@@ -1907,15 +1908,29 @@ async function dropPetTreat() {
         p.modeUntil = p.clock + 20;
         renderAllUI();
         const T = companionTreat;
-        for (let i = 0; i < 80 && !T.done; i++) await companionSleep(250);
+        const until = Date.now() + COMPANION_TREAT_WAIT.ms;
+        while (!T.done && Date.now() < until) await companionSleep(250);
         if (!T.done) {
-          // It never got to it: he picks it back up and puts it in the bag
-          if (T.mesh) T.mesh.visible = false;
+          // It never got to it: he goes to the treat, crouches, picks it up and puts it back in the bag
+          // (the bag's count was never touched). Until he is there it lies in the grass where he put it.
           if (companionTreat === T) companionTreat = null;
-          state.speechBubble = `${n} didn't come for it. I'll keep it for later.`;
+          companionReleaseWait(p, 0);
+          if (p.mode === 'eat') { p.mode = 'roam'; companionPickRoamTarget(p); }
+          state.speechBubble = `${n} didn't come for it. I'll put it back in the bag.`;
+          renderAllUI();
+          const back = companionSafeSpot(T.x - Math.sin(ry) * 0.6, T.z - Math.cos(ry) * 0.6, T);
+          if (Math.hypot(back.x - state.botPos.x, back.z - state.botPos.z) > 0.4) { state.targetPos = { x: back.x, z: back.z }; await waitForArrival(30000); }
+          if (typeof keloDoing === 'function') keloDoing('inspect');
+          await companionSleep(900);
+          if (T.mesh) T.mesh.visible = false;
+          T.returned = true;
+          if (typeof keloDoing === 'function') keloDoing(null);
           renderAllUI();
           return false;
         }
+        // Eaten: one less in the bag now
+        const used = typeof useUpItem === 'function' ? useUpItem(bag, 1, { quiet: true, why: `giving ${n} treats` }) : { used: 1, left: 0 };
+        T.used = used ? used.used : 0;
         state.happiness = Math.min(100, (state.happiness || 0) + 4);
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 3);
         const left = typeof supplyNote === 'function' ? supplyNote(bag) : '';

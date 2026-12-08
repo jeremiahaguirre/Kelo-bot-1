@@ -131,6 +131,30 @@ describe('js/companions.js: treats come from his supplies', () => {
     assert.equal(r.treat, null);
   });
 
+  it('a treat the pet never comes for goes back in the bag: he picks it up, the bag is untouched', async () => {
+    const ctx = companionsCtx();
+    runInCtx(ctx, `
+      var used = [];
+      var ownedItemFor = (purpose) => purpose === 'feed pet' ? 'A bag of dog treats' : null;
+      var useUpItem = (name, n) => { used.push([name, n]); return { used: n, left: 9, ranOut: false }; };
+      var crouches = 0;
+      keloDoing = (a) => { if (a === 'inspect') crouches++; };
+      var scene = new THREE.Group();
+      COMPANION_TREAT_WAIT.ms = 600;
+      companionPet = ${FAKE_PET(-8, -4.6)};
+      var run = dropPetTreat();
+    `);
+    const ok = await runInCtx(ctx, 'run');
+    const r = runInCtx(ctx, '({ used: used.length, crouches, treat: companionTreat, meshVisible: companionTreatMesh.mesh ? companionTreatMesh.mesh.visible : null, petMode: companionPet.mode, speech: state.speechBubble })');
+    assert.equal(ok, false);
+    assert.equal(r.used, 0, 'nothing taken off the bag');
+    assert.equal(r.crouches, 2, 'he crouched to put it down and again to pick it up');
+    assert.equal(r.treat, null);
+    assert.equal(r.meshVisible, false, 'picked up, not left lying');
+    assert.notEqual(r.petMode, 'wait', 'the pet is free again');
+    assert.match(r.speech, /back in the bag/);
+  });
+
   it('with a bag he puts one treat down, the pet eats it, and the bag has one less', async () => {
     const ctx = companionsCtx();
     runInCtx(ctx, `
@@ -145,7 +169,7 @@ describe('js/companions.js: treats come from his supplies', () => {
     for (let i = 0; i < 40 && runInCtx(ctx, "companionPet.mode") !== 'eat'; i++) await new Promise(r => setTimeout(r, 100));
     const placed = runInCtx(ctx, '({ x: companionTreat.x, z: companionTreat.z, mode: companionPet.mode, used: used.length })');
     assert.equal(placed.mode, 'eat');
-    assert.equal(placed.used, 1, 'one treat taken out of the bag');
+    assert.equal(placed.used, 0, 'the bag is counted when it is eaten, not when it is put down');
     runInCtx(ctx, 'companionTreat.done = true; companionTreat = null;');
     const ok = await runInCtx(ctx, 'run');
     assert.equal(ok, true);

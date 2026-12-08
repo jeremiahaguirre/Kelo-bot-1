@@ -1,0 +1,182 @@
+{
+ "branch": "fix/std-la-look",
+ "head": "67c7894",
+ "date": "2026-12-08",
+ "result": [
+  {
+   "part": "lalook",
+   "items": [
+    {
+     "id": 1,
+     "status": "FIXED",
+     "evidence": "lalook.js:870-875: F.on now eases toward laLookPumpOn() (06:30-23:00 from SKY_STATE.hour, which realism.js:432 applySkyForHour sets) using wall-clock dt from t (seconds; latrip.js:984 passes now/1000), with a snap at 0.004. Vertex shader lalook.js:701-702 scales aVel by uOn and hides drops below aLand.y, so the jets collapse as the pump stops. jets.visible = F.on>0.01, and lamps, floor glow, wakes, sheet, foam and sound (laLookFountainSound * F.on) all go to 0 overnight. Not checked visually."
+    },
+    {
+     "id": 2,
+     "status": "FIXED",
+     "evidence": "lalook.js:47-56 copies TERRAIN_TEXTURES before makeRealisticTerrainMaterial (realism.js:957-960 assigns its new textures synchronously), pushes LA's 5 new textures to W.laLook.textures and puts the home entries back. W.dispose (lalook.js:77-82) disposes them on LA exit via laWorldDispose (lamap.js:306). With home on fast (all null), the nulls are restored and LA's textures are still tracked."
+    },
+    {
+     "id": 4,
+     "status": "FIXED",
+     "evidence": "laloader.js:38 laAllIn = laReady || typeof laLookFountain === 'function'. lalook.js is the last entry of LA_FILES (laloader.js:29-30), and laLookFountain is defined in it (lalook.js:770)."
+    },
+    {
+     "id": 5,
+     "status": "FIXED",
+     "evidence": "Grass: the ring closure, the filter() arrays and the per-rebuild Spheres are replaced by the module-level laLookRingCtx, reused near-lists (laLookNear) and a numeric key (lalook.js:174-214, 229-252). Fountain: getDrawingBufferSize(laLookBuf) instead of a layout read (867). Sound: the forEach closure is replaced by a for loop (899). Wet frame: a for loop over LA_LOOK_WET_KEYS with no destructuring arrays. The other tick functions (water, flag, air) allocate nothing."
+    },
+    {
+     "id": 6,
+     "status": "FIXED",
+     "evidence": "lalook.js:718 mist size is down from x9 to x6 and alpha from 0.12 to 0.07. The fragment shader (727-730) no longer samples the dot texture: mist uses a gaussian exp(-3.5 d^2)*(1-d) with no hard rim, drops use smoothstep. On Low, mist is off (seed.w=0). Code only: not checked visually."
+    },
+    {
+     "id": 7,
+     "status": "FIXED",
+     "evidence": "LA_LOOK_WET (lalook.js:457) wet asphalt roughness factor is 0.5 (was 0.2), and roughness now only goes down (Math.min(w[0], d[0]), line 497), with a colour darkening of 0.72 added. The mirror-like low roughness that showed the photo relief as streaks is gone. Not checked visually. See the new finding on the colour baseline."
+    }
+   ],
+   "checked": [
+    {
+     "kind": "new",
+     "title": "Wet-street colour darkening compounds across LA visits (stale dry baseline on shared laMats)",
+     "file": "js/lalook.js",
+     "line": 492,
+     "severity": "MEDIUM",
+     "scenario": "laMaterials() is cached at module level (lamap.js:103-105) and never reset, and laWorldDispose (lamap.js:294) keeps it as shared. L.dry is per world and is taken on the first wet frame from the materials' current values, with no restore on exit. Leave LA while wetShown is about 1: asphalt colour stays at c*0.72 and roughness at 0.5. On the next visit the 'dry' baseline is c*0.72, so the streets stay dark when dry, and the next rain gives c*0.52, then c*0.37 and so on, until a page reload or an LA graphics-level change (laPbrMaterials). Before this branch only roughness and env intensity stuck (they cannot compound past the floor). The new colour term (line 498) compounds by multiplying. Fix: restore L.dry values in W.dispose, or keep the baseline in material.userData.laBase.",
+     "verdict": {
+      "real": true,
+      "severity": "MEDIUM",
+      "reason": "I checked this at 67c7894 and the defect is real.\n\n- **The materials outlive the LA world.** laMats (js/lamap.js:103-119) is created once and never reset; nothing assigns laMats = null. laWorldDispose (lamap.js:291-307) treats every laMaterials() entry as shared, so it neither disposes nor restores them.\n- **Each visit builds a new world.** laSceneExit (js/latrip.js:489-491) disposes laWorld and sets it to null. laSceneEnter (latrip.js:460-462) then calls laBuildWorld again, which gives a new W.laLook (js/lalook.js:76) with no L.dry.\n- **The dry baseline comes from whatever is on the shared materials.** On the first wet frame of a visit, laLookWetFrame (lalook.js:491) copies the current roughness, envMapIntensity and color.clone() from the shared materials into L.dry. Neither dispose hook (lalook.js:78-82 and lalook.js:550) puts them back.\n- **The colour term multiplies.** Line 498 sets color = dry * (1 - (1 - w[2]) * wet). Leave LA while wetShown is about 1 and asphalt keeps c*0.72. The next visit records c*0.72 as dry, so the streets stay dark when dry and reach c*0.52 in the next rain, then c*0.37, and so on.\n- **The window is wide.** wetShown dries at a rate of 0.03/s (js/weather.js:253), so it is still high for a minute or more after rain stops.\n- **Nothing resets it on a normal visit.** The only reset is laPbrMaterials, which restores colour from userData.laBase (lamap.js:143-145). It runs once when the materials are created (lamap.js:118) and again only on a graphics-level change in LA (lalook.js:508). Nothing in laBuildWorld restores colour.\n- **Roughness and env intensity do not compound.** They are clamped by min()/max() against the wet target (lalook.js:496-497), so they only stay at the wet values. The diff from 05aa67f shows the colour term is new on this branch.\n\nFix: restore the L.dry values in W.dispose, or take the baseline from material.userData.laBase."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "Wet baseline not refreshed after an in-LA graphics-level change",
+     "file": "js/lalook.js",
+     "line": 506,
+     "severity": "LOW",
+     "scenario": "laLookRefinish runs laPbrMaterials, which resets the colour to B.color (Low) or B.color lerped 0.38 toward white (Medium/High) and the roughness to B.rough, but L.dry and L.wetAt are not cleared. Switch High to Low during rain: the next wet frame copies the High tint stored in L.dry[k][2] onto the Low material, so Low streets are drawn in the wrong, lighter colour. The reverse switch gives darker photo streets. If wetShown is steady (change under 0.004), the refinished dry values stay while it is raining. Fix: set L.dry = null and L.wetAt = undefined in laLookRefinish.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "Confirmed in code. js/lalook.js:491: laLookWetFrame saves L.dry (roughness, envMapIntensity and a clone of the colour) only once, on its first tick, which can be a dry tick with wet=0 and wetAt -1. After that it writes m.color = d[2] * factor and m.roughness from d[0] whenever wetShown moves by 0.004 or more (lines 492-499). laLookRefinish (lalook.js:506-516) runs when the graphics level changes while in LA, through the lookApplyLevelExtras wrapper at :518-523. It calls laPbrMaterials (lamap.js:136-172), which sets mat.color to B.color, the flat tint on Low, and on Medium/High lerps it 0.38 toward white. It sets roughness to B.rough only on the photo path. laLookRefinish never clears L.dry or L.wetAt, and nothing else in js/ does. The asphalt, sidewalk, promenade, concrete and concreteDark keys are in both LA_PBR and LA_LOOK_WET. Failure scenario: enter LA on High, so L.dry holds the lightened tint, then switch to Low during rain while wetShown is easing (weather.js:253). On the next tick that changes wetShown by 0.004 or more, the stale High tint is copied onto the Low drawn-finish materials, so Low streets show the wrong, lighter colour. Switching from Low to High instead gives darker photo streets. The stale colour stays as the street drying back toward 0 is still written from it, so the error lasts until LA is rebuilt. It does not need rain to be falling at the moment of the switch: any later rain on the same world triggers it. If wetShown is steady (both dry and sitting at 0), the frame returns early and the refinished values stay, as the claim says. The effect is visual only, with no crash or leak, so LOW. The fix in the claim is correct: set L.dry = null and L.wetAt = undefined in laLookRefinish. With wetAt cleared, the dry values are captured again from the refinished materials on the next tick."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "Arriving in LA at night shows the fountains running, then winding down",
+     "file": "js/lalook.js",
+     "line": 858,
+     "severity": "LOW",
+     "scenario": "F is created with on: 1. In laLookFountainFrame the first frame has dtw=0, and the rate is 0.6/s after that, so entering LA at 02:00 shows full jets, splashes, wakes and fountain sound for about 5-9 s before they fade, though the pump should be off overnight. Fix: start on at laLookPumpOn() ? 1 : 0.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "I checked this against the code and it is a real defect. At js/lalook.js:856 each fountain is created with `on: 1`, whatever the hour. At js/lalook.js:873-876 the first frame has `F.lastT === undefined`, so dtw = 0 and `on` stays at 1. After that it moves toward the pump state at a rate of 0.6 per second. It only snaps to 0 once it is within 0.004, which takes about ln(250)/0.6 \u2248 9 s. The LA world is built new on every visit: laSceneEnter at js/latrip.js:460-462 builds it, and laSceneExit at js/latrip.js:490-491 disposes it and sets laWorld to null. So the fountain state is reset to 1 on every arrival. The ticks run only once inLA is true (js/latrip.js:982-984), so the fade-out plays while the player is in LA. If he arrives between 23:00 and 06:30, when laLookPumpOn() is false, the jets, pool lamps, floor glow, bowl sheet and foam, and water wakes all show at full strength and then fade over about 9 seconds. laLookFountainSound (js/lalook.js:899) scales the sound by F.on, so the fountain is also heard for that time. The comment at line 631 says the pump is off overnight. Whether you notice it depends on how close to a fountain he arrives, so the impact is cosmetic and LOW. The proposed fix is to start with `on: laLookPumpOn() ? 1 : 0`."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "LA terrain textures no longer follow anisotropy changes",
+     "file": "js/lalook.js",
+     "line": 51,
+     "severity": "LOW",
+     "scenario": "Anisotropy is now set once when LA is built. applyGraphicsLevel (realism.js:76) updates only the TERRAIN_TEXTURES entries, and laLookRefinish does not touch W.laLook.textures. Change the graphics level while in LA (for example Low to High): the LA ground and lawns keep the old anisotropy (blurry at grazing angles) until the next LA build. Before the fix they were in TERRAIN_TEXTURES and got updated.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "Confirmed in the code. At 67c7894, laLookTerrainMaterial (js/lalook.js:47-56) saves the home TERRAIN_TEXTURES entries, lets makeRealisticTerrainMaterial (realism.js:954-960) write LA's five new textures into TERRAIN_TEXTURES, then sets each LA texture's anisotropy once (line 50/53), pushes it to W.laLook.textures and puts the home entries back. After that the LA textures are no longer in TERRAIN_TEXTURES. The only code that follows a level change is applyGraphicsLevel (realism.js:76), which updates anisotropy and sets needsUpdate only for TERRAIN_TEXTURES. The LA hook (lookApplyLevelExtras -> laLookRefinish, lalook.js:506-517) updates KELO_BLEND/KELO_DETAIL defines, contact shadows, flags and grass, but never touches L.textures. At 05aa67f the LA textures were left in TERRAIN_TEXTURES, so applyGraphicsLevel did update them. That was the slot leak the fix removed. Failure case: enter LA on Fast (anisotropy 1), switch to High (8) while in LA, and the LA ground and lawn textures stay at anisotropy 1 until LA is rebuilt. Going from High to Fast leaves them at 8. The effect is visual only (sharpness at grazing angles plus some GPU cost). Nothing breaks, nothing leaks and saves are unaffected, so the severity is LOW. A fix would be one line in laLookRefinish that sets anisotropy and needsUpdate on L.textures. I verified this by reading the code, not by running it."
+     }
+    }
+   ]
+  },
+  {
+   "part": "others",
+   "items": [
+    {
+     "id": 1,
+     "status": "FIXED",
+     "evidence": "lalook.js:870-875 now eases F.on by real elapsed time (t - F.lastT, clamped to 2 s) and snaps to the target within 0.004. Jet velocity is multiplied by uOn in the shader (lines ~701/710), so the jets fall as the pressure drops, and F.jets.visible = F.on > 0.01. laLookPumpOn reads SKY_STATE.hour, which realism.js:432 sets. In the proof logs (qa-results-la-look logs/reproof/*-fount.log), the FON line at 00:30 reads {\"pumpOn\":false,\"on\":[0,0],\"jetsVisible\":[false,false]}."
+    },
+    {
+     "id": 2,
+     "status": "FIXED",
+     "evidence": "lalook.js:42-56 copies the home TERRAIN_TEXTURES before calling makeRealisticTerrainMaterial. It pushes each new texture into W.laLook.textures, which W.dispose disposes (lines 80-81), and puts the home entries back. look.js lookTerrainNormals caches its normal maps once, so nothing else leaks per visit."
+    },
+    {
+     "id": 3,
+     "status": "FIXED",
+     "evidence": "qa/la-look/README.md on origin/qa-results-la-look (7f7a28c) cites this branch's code. The re-proof ran on fix/std-la-look 01a5f96 and the gates on 0bfd5bb (trial merge d95fe1b). Caveat: head 67c7894 itself was not re-proven. After 01a5f96 the bridge merge changed lamap/ladowntown (hall 12.4 high with a west-wall gap), and main was merged in. lalook.js is unchanged since 01a5f96."
+    },
+    {
+     "id": 4,
+     "status": "FIXED",
+     "evidence": "laloader.js: laAllIn = () => laReady || typeof laLookFountain === 'function'. lalook.js is the last entry in LA_FILES and in build-lib LA_BUNDLE_FILES."
+    },
+    {
+     "id": 5,
+     "status": "FIXED",
+     "evidence": "The grass ring uses a reused global context (laLookRingCtx), laLookNear fills reused arrays, the bounding spheres are reused and the key is numeric (lalook.js:175-252). The fountain sound uses a for-loop (line ~899). The pixel size comes from renderer.getDrawingBufferSize(laLookBuf) with no layout read. The water, flag and wet frames allocate nothing."
+    },
+    {
+     "id": 6,
+     "status": "FIXED",
+     "evidence": "The fragment shader no longer samples the dot texture. Drops use smoothstep(1.0, 0.15, d), and mist uses a gaussian exp(-d*d*3.5)*(1-d) with no hard rim. Mist size dropped from 9x to 6x and its alpha from 0.12 to 0.07."
+    },
+    {
+     "id": 7,
+     "status": "FIXED",
+     "evidence": "LA_LOOK_WET asphalt roughness target is now 0.5 (was 0.2), env 1.15, and colour kept at 0.72, so wet asphalt darkens instead of mirroring. The README re-proof says the rain frames no longer show streaks. The new colour channel introduces a carry-over defect, reported under new findings."
+    },
+    {
+     "id": 8,
+     "status": "FIXED",
+     "evidence": "I checked the README's \u2212174..+152 against the fset VIEW lines. Low: fast plaza-rain 1070\u21921140 (+70), park-evening 1252\u21921220 (\u221232). Medium: balanced park-evening 1506\u21921332 (\u2212174), plaza-rain 1293\u21921387 (+94). High*: plaza-rain 1360\u21921228 (\u2212132), park-latenight 1374\u21921526 (+152). All per-level and overall ranges match."
+    }
+   ],
+   "checked": [
+    {
+     "kind": "new",
+     "title": "Wet street look carries over between LA visits and compounds (shared laMaterials never restored)",
+     "file": "js/lalook.js",
+     "line": 491,
+     "severity": "MEDIUM",
+     "scenario": "laMats (lamap.js:103) is a session singleton and laWorldDispose treats it as shared, so it is never reset. L.dry lives on the per-visit W.laLook and is captured lazily from whatever the shared materials hold at the first wet frame. Nothing writes the dry values back when he leaves: W.dispose only disposes textures, and the old lamap tick that eased asphalt roughness back to 0.92 was removed. Scenario: it rains in LA (wetShown about 1) and he leaves. Asphalt colour is now x0.72, roughness 0.5 and env 1.15. On the next visit in dry weather, the new L.dry records those values as dry, so the streets stay dark and glossy in sunshine. Each further rainy exit multiplies the colour by 0.72 again (asphalt, sidewalk, promenade, concrete, curb drift toward black) for the rest of the session. A related case has the same cause: laLookRefinish (lalook.js:508) calls laPbrMaterials on a graphics level change, which resets colour and roughness. The next wet step then copies the stale L.dry from the previous level back (for example Medium's lightened tint on Low). The fix is to restore L.dry in W.dispose and to clear L.dry in laLookRefinish.",
+     "verdict": {
+      "real": true,
+      "severity": "MEDIUM",
+      "reason": "Confirmed in the code at 67c7894. laMats (lamap.js:103-119) is a session singleton. laWorldDispose (lamap.js:291-307) puts every laMaterials() entry in the `shared` set, so those materials are never disposed and never rebuilt. laPbrMaterials, the only function that writes the base colour and roughness back (lamap.js:143-145, from userData.laBase), runs only when the materials are first created and in laLookRefinish on a graphics level change. It does not run on LA entry or exit.\n\nL.dry is captured lazily on the first wet frame from whatever the shared materials hold at that moment (lalook.js:491). It lives on the per-visit W.laLook, which laSceneExit throws away with laWorld = null (latrip.js:489-491). Neither W.dispose wrapper (lalook.js:78-82, which only disposes textures, and lalook.js:550, which only turns the sky off) writes L.dry back. The old lamap tick that eased asphalt and sidewalk roughness back toward 0.92/0.88 was removed on this branch (diff lines 202-203).\n\nwetShown is a global that the weather updates and that decays slowly (weather.js:253). If he leaves LA with wetShown > 0, the shared asphalt, sidewalk, promenade, concrete, concreteDark and curb materials keep their darkened colour, lower roughness and higher env intensity. On the next visit the new W.laLook takes those values as \"dry\", so dry weather still shows wet-looking streets. Each further wet exit multiplies the colour by the wet factor again, for example asphalt by 0.72 at full wet, so the streets darken more over the session.\n\nThe secondary refinish case: laPbrMaterials resets colour and roughness while L.dry is kept. The next frame in which wetShown has moved by at least 0.004 copies the old L.dry values back over the reset ones. Whether that changes anything visible depends on finishMaterial. That part is plausible but I did not check it further."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "laLookRingCtx keeps the disposed LA world alive while he is at home",
+     "file": "js/lalook.js",
+     "line": 175,
+     "severity": "LOW",
+     "scenario": "The global reused context holds W, L (W.laLook) and the lawns/blocks arrays after laSceneExit sets laWorld = null. The whole last LA world (W.group with every mesh's CPU-side geometry arrays, W.laLook) therefore cannot be garbage-collected while he is home. It is released only when the grass frame runs on the next LA visit. It does not build up over visits but pins one world's memory between visits. The fix is to null C.W and C.L and clear C.lawns and C.blocks at the end of laLookGrassFrame (or in W.dispose).",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "The claim holds. This branch adds a module-level object at js/lalook.js:175, `const laLookRingCtx = { W: null, L: null, ..., lawns: [], blocks: [] }`. laLookGrassFrame sets it at js/lalook.js:235-238 (`C.W = W; C.L = L;`) and fills C.lawns and C.blocks from L.lawns and L.blocks through laLookNear. Nothing clears these fields afterwards: laLookRing only reads C, and no other code writes C.W or C.L.\n\nWhen he leaves LA, laSceneExit (js/latrip.js:482-491) calls laWorldDispose, which removes W.group from the scene, disposes the geometries and materials and calls W.dispose. It then sets `laWorld = null`. GPU buffers are freed, but laLookRingCtx still references the old W object (W.group and its whole Object3D tree with CPU-side attribute arrays) and W.laLook (the L object). The lawn and block rect arrays are also kept. So one LA world cannot be garbage-collected while he is home. The lazy LA bundle stays loaded, so the const lives for the rest of the session. The references are only replaced when laLookGrassFrame runs again on the next LA visit.\n\nThe retention does not grow over repeat visits: it holds at most one stale world. That makes it LOW, not a cumulative leak. The suggested fix is cheap and correct: null C.W and C.L and set C.lawns.length = C.blocks.length = 0 at the end of laLookGrassFrame, or do the same in W.dispose. I did not measure heap retention at runtime. This finding comes from reading the code."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "Arriving in LA at night shows the fountains running, then spinning down",
+     "file": "js/lalook.js",
+     "line": 855,
+     "severity": "LOW",
+     "scenario": "Each fountain is created with on: 1, and the first frame's dtw is 0. If he arrives between 23:00 and 06:30, the jets, the overflow sheet, the pool lights and the water sound start at full and ease off over about 9 s of real time (0.6/s, snap at 0.004) on every night arrival. The pump looks as if it switches off as he arrives. The fix is to set the initial on value from laLookPumpOn() ? 1 : 0.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "The code supports the claim. js/lalook.js:856 creates every fountain with `on: 1`. In laLookFountainFrame (js/lalook.js:873-876) the first frame's dtw is 0 because F.lastT is undefined, and after that F.on eases toward the pump state at 0.6/s, snapping only within 0.004. That takes ln(250)/0.6, about 9.2 s of real time. LA_LOOK_PUMP is [6.5, 23], so between 23:00 and 06:30 pump = 0 and F.on falls from 1 over those ~9 s. Everything that scales with F.on follows it: the jets (uOn, visible while F.on > 0.01, lines 878-880), the night pool lights and floor glow (881-882), the water wakes (885), the overflow sheet and foam (889-890) and the fountain sound (899). Nothing resets this between visits: laSceneExit sets laWorld = null (js/latrip.js:491), so the world is rebuilt and the fountains start at on = 1 again on every night arrival. Ticks run as soon as inLA is true, after only a 450 ms transition flash (js/latrip.js:982-984), so a loading screen does not hide the transient. This contradicts the stated intent at lines 630-631 (\"off overnight, the water still and the lights out\"). Caveat: the player sees or hears it only if a fountain (the plaza at S(1430,632) or the park, js/ladowntown.js:203 and 754) is in view or within earshot during those first ~9 s. That is why it is LOW and cosmetic. The suggested fix of setting the initial `on` to laLookPumpOn() ? 1 : 0 is correct."
+     }
+    }
+   ]
+  }
+ ]
+}

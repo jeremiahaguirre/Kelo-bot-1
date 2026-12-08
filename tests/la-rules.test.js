@@ -585,7 +585,8 @@ describe('LA loader: ready callbacks wait for every LA file', () => {
     const ran = [];
     ctx.__ran = ran;
     // each file "runs" on its onload: lawallet.js for real, the 2nd file queues a callback that needs latrip.js's laState
-    for (let i = 0; i < 18; i++) {
+    const nFiles = (require('fs').readFileSync(require('path').join(__dirname, '..', 'js/laloader.js'), 'utf8').match(/'\.\/js\/la[a-z]+\.js'/g) || []).length;
+    for (let i = 0; i < nFiles; i++) {
       await wait(5);
       const s = appended[i];
       assert.ok(s, 'file ' + i + ' was requested');
@@ -594,7 +595,7 @@ describe('LA loader: ready callbacks wait for every LA file', () => {
       if (/latrip\.js$/.test(s.src)) runInCtx(ctx, `globalThis.laState = () => ({})`);
       s.onload();
       await wait(5);
-      if (i < 17) assert.equal(ran.length, 0, 'nothing ran before the last file (after ' + s.src + ')');
+      if (i < nFiles - 1) assert.equal(ran.length, 0, 'nothing ran before the last file (after ' + s.src + ')');
     }
     await loading;
     await wait(10);
@@ -630,5 +631,33 @@ describe('LA loader: unlock for testing follows the dev unlock setting', () => {
   it('dev unlock on: the button is there', async () => {
     const r = await make(true);
     assert.ok(/data-la-test-unlock/.test(r.html));
+  });
+});
+
+// The boulevards' planted medians (js/laboulevard.js, sheet L-102)
+describe('LA boulevards: planted medians', () => {
+  const ctx = createGameContext([]);
+  runInCtx(ctx, `var LA_ROAD_HALF = 11.6, LA_WALK_W = 6.4, LA_CURB = 0.15, LA_LANE_INNER = 2.8, LA_BUILDERS = [];`);
+  loadScript(ctx, 'js/lamotors.js');
+  loadScript(ctx, 'js/laboulevard.js');
+  const r = runInCtx(ctx, `(() => {
+    const hs = [{ name: 'Vista Boulevard', z: -146, a: -272.5, b: 416 }, { name: 'Beachfront Boulevard', z: 41.2, a: -272.5, b: 257.9 }, { name: 'Ocean Avenue', z: 190.9, a: -272.5, b: 257.9 }];
+    const vs = [{ x: -156 }, { x: 95.7 }, { x: 257.9 }], crossings = [];
+    hs.forEach(h => vs.forEach(v => crossings.push({ x: v.x, z: h.z })));
+    const plan = laMedianPlan({ streets: { hs, vs, crossings } });
+    const nearest = plan.map(p => Math.min(...crossings.filter(c => Math.abs(c.z - p.z) < 1).map(c => Math.min(Math.abs(c.x - p.x0), Math.abs(c.x - p.x1)))));
+    const widest = Math.max(...Object.values(LA_CAR_SPECS).map(s => s.W)) / 2;
+    return { n: plan.length, zs: [...new Set(plan.map(p => p.z))], minGap: Math.min(...nearest), clear: LA_LANE_INNER - widest - LA_MEDIAN.half, width: LA_MEDIAN.half * 2 / 1.6 };
+  })()`);
+  it('runs down Beachfront Boulevard and Ocean Avenue only, in pieces between the crossings', () => {
+    assert.equal(r.n, 6);
+    assert.equal(JSON.stringify(r.zs), '[41.2,190.9]');
+  });
+  it('stops short of every crossing: its box, the zebras, a metre more', () => {
+    assert.ok(r.minGap >= 11.6 + 6.4 + 1.0 - 1e-9, `${r.minGap}`);
+  });
+  it('is a real narrow median (1.19 m) the widest car passes clear of in its lane', () => {
+    assert.ok(Math.abs(r.width - 1.1875) < 1e-9);
+    assert.ok(r.clear >= 0.2, `${(r.clear / 1.6).toFixed(2)} m`);
   });
 });

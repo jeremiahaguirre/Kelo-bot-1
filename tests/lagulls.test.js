@@ -85,3 +85,36 @@ describe('LA gulls: turning and flying', () => {
     assert.equal(runInCtx(c, 'laGullBeachSpot([{ x0: -1000, x1: 1000, z0: -1000, z1: 1000 }], -260, 40, 0, () => 0)'), null);
   });
 });
+
+describe('LA gulls: what stands on the pier', () => {
+  it('counts each instanced post where it stands, and tall rides on the pier', () => {
+    const c = createGameContext([], { LA_BUILDERS: [], LA_U: 1.6, LA_SEA_Y: -0.7, THREE: require('three') });
+    const fs = require('node:fs'), path = require('node:path');
+    for (const f of ['lapier.js', 'lacoast.js']) runInCtx(c, fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'));
+    const r = JSON.parse(runInCtx(c, `JSON.stringify((() => {
+      const W = { group: new THREE.Group(), pier: { Y: 1.0, walk: { a: { x: -60, z: -8 }, b: { x: 30, z: 8 } }, sq: { a: { x: -150, z: -30 }, b: { x: -60, z: 30 } },
+        ramp: { a: { x: 30, z: -8 }, b: { x: 42, z: 8 } }, extZ: { z0: -19.2, z1: -12.8 } } };
+      W.group.position.set(500, 0, -300); // (the coast world sits away from the origin; boxes come back in its own frame)
+      // String-light posts along the walk: one instanced mesh, its geometry at the origin, 4.6 units tall from the deck
+      const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, 4.6, 6).translate(0, 2.3, 0), new THREE.MeshBasicMaterial(), 5);
+      const m = new THREE.Matrix4();
+      for (let i = 0; i < 5; i++) { m.makeTranslation(-50 + i * 16, 1.0, 7.7); posts.setMatrixAt(i, m); }
+      W.group.add(posts);
+      // A ride tower on the amusement square (the wheel): 30 units up
+      const wheel = new THREE.Mesh(new THREE.BoxGeometry(2, 30, 20).translate(0, 16, 0), new THREE.MeshBasicMaterial());
+      wheel.position.set(-100, 0, 10); W.group.add(wheel);
+      // Something off the pier (a beach umbrella) is not counted
+      const off = new THREE.Mesh(new THREE.BoxGeometry(1, 3, 1), new THREE.MeshBasicMaterial()); off.position.set(-100, 0, 150); W.group.add(off);
+      const s = laPierStructures(W, laPierFootprint(W));
+      const postTops = s.filter(b => b.x1 - b.x0 < 1 && b.top > 5 && b.top < 6);
+      return { n: s.length, posts: postTops.length, postX: postTops.map(b => +((b.x0 + b.x1) / 2).toFixed(1)), wheelTop: Math.max(...s.map(b => b.top)), offCounted: s.some(b => b.z0 > 100),
+        crossWalk: laGullCrossY(s, -26, -60, -26, 60, 4.5), crossSq: laGullCrossY(s, -100, -60, -100, 60, 4.5) };
+    })())`));
+    assert.equal(r.posts, 5, JSON.stringify(r));
+    assert.deepEqual(r.postX, [-50, -34, -18, -2, 14]);
+    assert.equal(r.wheelTop, 31);
+    assert.equal(r.offCounted, false);
+    assert.ok(Math.abs(r.crossWalk - (5.6 + 3.5)) < 1e-6, `crossing the walk at ${r.crossWalk}`);
+    assert.equal(r.crossSq, 31 + 3.5);
+  });
+});

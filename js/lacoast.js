@@ -1443,17 +1443,23 @@ function laGullBeachSpot(boxes, x0, x1, zc, ground, rnd = Math.random) {
 function laPierStructures(W, boxes) {
       const out = [];
       if (!W || !W.group || !boxes.length) return out;
-      const bb = new THREE.Box3();
+      const bb = new THREE.Box3(), im = new THREE.Matrix4(), toW = new THREE.Matrix4();
       W.group.updateMatrixWorld(true);
       const inv = new THREE.Matrix4().copy(W.group.matrixWorld).invert();
+      const take = () => {
+        if (bb.max.x - bb.min.x > 400 || bb.max.z - bb.min.z > 400) return; // ground, sea, sky: not a structure
+        const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
+        if (laInBoxes(boxes, cx, cz, GULL_PIER_MARGIN)) out.push({ x0: bb.min.x, x1: bb.max.x, z0: bb.min.z, z1: bb.max.z, top: bb.max.y });
+      };
       W.group.traverse(o => {
         if (!o.isMesh || !o.geometry) return;
         if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
         if (!o.geometry.boundingBox) return;
-        bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(inv); // (in the coast world's own frame)
-        if (bb.max.x - bb.min.x > 400 || bb.max.z - bb.min.z > 400) return; // ground, sea, sky: not a structure
-        const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
-        if (laInBoxes(boxes, cx, cz, GULL_PIER_MARGIN)) out.push({ x0: bb.min.x, x1: bb.max.x, z0: bb.min.z, z1: bb.max.z, top: bb.max.y });
+        toW.multiplyMatrices(inv, o.matrixWorld); // (into the coast world's own frame)
+        if (o.isInstancedMesh) {
+          // Each instance where it stands (the geometry's box alone ignores the instance matrices)
+          for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, im); bb.copy(o.geometry.boundingBox).applyMatrix4(im).applyMatrix4(toW); take(); }
+        } else { bb.copy(o.geometry.boundingBox).applyMatrix4(toW); take(); }
       });
       return out;
     }
@@ -1566,6 +1572,8 @@ function laBuildGulls(W, pierZ) {
       let structsDone = false;
       const gulls = [];
       for (let i = 0; i < (low ? 3 : 6); i++) {
+        const s = beachSpot();
+        if (!s) continue; // (nowhere clear on the sand: no gull is built for it)
         const g = new THREE.Group();
         const body = new THREE.Mesh(new THREE.SphereGeometry(0.1 * M, 10, 8), white); body.scale.set(0.8, 0.8, 2.1); body.position.y = 0.2 * M;
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.055 * M, 8, 6), white); head.position.set(0, 0.28 * M, 0.21 * M);
@@ -1577,8 +1585,6 @@ function laBuildGulls(W, pierZ) {
         wingR.add(new THREE.Mesh(wingGeo, grey), new THREE.Mesh(tipGeo, dark)); wingR.position.set(-0.06 * M, 0.23 * M, 0.02 * M); wingR.scale.x = -1;
         g.add(body, head, bill, tail, legs, wingL, wingR);
         g.traverse(o => { if (o.isMesh) o.castShadow = !low; });
-        const s = beachSpot();
-        if (!s) continue;
         g.position.set(s.x, s.y, s.z);
         W.group.add(g);
         gulls.push({ g, wingL, wingR, legs, mode: 'stand', x: s.x, y: s.y, z: s.z, heading: Math.random() * 6.28, timer: 2 + Math.random() * 20,

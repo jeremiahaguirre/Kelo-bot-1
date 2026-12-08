@@ -197,6 +197,12 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
   - Use: `graphify def NAME`, `graphify callers NAME`, `graphify callees NAME`, `graphify affected "NAME"`, `graphify outline FILE`.
   - The `js/*.js` files share one global scope, so the map misses some cross-file calls. Confirm every "no callers" or "nothing affected" answer with `rg` before relying on it.
   - Do not run its LLM steps (`label`, semantic extraction); they would send code to an outside AI service.
+- Command output compression (Jeremiah asked for it on 2026-12-08): use rtk (Rust Token Killer, https://github.com/rtk-ai/rtk) to cut the tokens that test runs, git and build output cost.
+  - Install the Apache-2.0 edition from source, outside the repo: `GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://github.com/rtk-ai/rtk <scratch>/rtk && cargo install --path <scratch>/rtk --no-default-features --locked` (about 4 min). The binary lands in `~/.cargo/bin/rtk`. Do not use `cargo install rtk` from crates.io: that is a different package.
+  - Use it by prefixing commands: `rtk git log -n 5`, `rtk npm test`, `rtk git diff`. `rtk gain` shows the savings.
+  - The automatic hook (`rtk init -g --hook-only`) changes the agent's own settings. Only install it if Jeremiah approves that in the session itself. On Claude's coordinator machine it was blocked by the safety check, so prefixing is the way there.
+  - Telemetry is off by default; never turn it on.
+  - When a result matters (test counts, failures), read the full output if rtk's summary is unclear. Report real numbers, never rtk's shortened view of them.
 
 ### 4.4 Talking to Jeremiah
 - Call him "Jeremiah" in every reply.
@@ -251,7 +257,9 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
   - Audits done (results with verdicts on branch `qa-audits`, `957a7fa`, folder `audits/`):
     - VFX/voice/sound: all world SFX silent (wsfxTick throws), World volume slider dead, rain effects never triggered and falling indoors, fires/snowmen appearing by themselves, flags never built, LA fireworks culled, quarry fallback shot with no rock, voice cut off and speaking in a hidden tab, plus mediums/lows. `LA_BEACH_EDGE` (LA surf, pier, beach) is undefined on main but already defined on `fix/std-la`. Fixes assigned to the home-world machine on `fix/std-vfx-sound`.
     - Companions/pet/wildlife/farm: 75 findings, 71 confirmed. Companions freeze in the yard (false water test), fetch is faked, treat/pet/chat are remote, assist does nothing, Call teleports, herd walks through buildings and fences, livestock arrive by parcel, animals pop in view, birds 2x real size and fly through buildings. Fixes assigned to the look machine on `fix/std-animals`.
-  - Kuber: Jeremiah decided it must be a sports car that fits Kelo (not a Transit-size van). Sent to the LA machine.
+  - Kuber: Jeremiah decided it must be a sports car that fits Kelo (not a Transit-size van). Done by the LA machine on `fix/std-la` `87615a4`; the live ride proof is still pending.
+  - Sound effects (2026-12-08, Jeremiah chose "generate SFX, credit them"): 41 ElevenLabs sound effects (wildlife, weather beds, footsteps per surface, vehicles, LA beds, workshop tools) on branch `assets/sfx-elevenlabs` (`7d560f6`), in `assets/audio/sfx/` (5 MB MP3) with credits and prompts in `assets/LICENSES.md`. The ElevenLabs free-plan licence terms could not be read from the build machine (unverified); check them before any commercial release. Not wired yet: the wiring (crossfaded beds, positional sources, footstep surfaces, engine RPM, LA beds only in LA, lazy loading) was sent to the home-world machine as `fix/std-sfx-wire`.
+  - Tools (2026-12-08): Graphify (code map) and rtk (output compression) installed on the coordinator machine; procedures in 4.3. The other machines need Jeremiah's approval in each session to install them.
   - "laState is not defined" still happens on the unbundled path even with `1ff8ddd` (lastore.js initLaStoreUI runs before latrip.js). Back with the LA machine.
 - **Questions open with Jeremiah:**
   - whether the C-104 station and L-102 pier sheets override C-102;

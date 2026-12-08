@@ -526,3 +526,74 @@ describe('farm hauler: leaving with every spot in view (post-merge 2)', () => {
     assert.equal(r.removed, true);
   });
 });
+
+// Review of fix/animals-followup: one parked rig at most, taken over by the next visit; the sale back-off
+describe('farm hauler: one parked rig, reused; the sale back-off', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const sceneSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'scene.js'), 'utf8');
+  function setupP() {
+    const THREE = require('three');
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/seasons.js', 'js/agenda.js', 'js/farmdata.js', 'js/farmland.js', 'js/farmmodels.js', 'js/farm.js', 'js/farmlife.js', 'js/farm2models.js', 'js/farm2.js', 'js/farm2year.js', 'js/farm2view.js', 'js/farmhaul.js'], { THREE });
+    runInCtx(ctx, sceneSrc.slice(sceneSrc.indexOf('var keloFrameWaiters'), sceneSrc.indexOf('function runKeloFrameHooks')));
+    runInCtx(ctx, `
+      globalThis.farmDayNow = () => 180; globalThis.getAnalyticalGroundHeight = () => 0;
+      globalThis.farmDayInfo = d => ({ day: d, doy: 180, season: 'Summer', frozen: false, heat: 0.8, rainH: 0 });
+      globalThis.worldNow = () => ({ year: 1, day: 180, season: 'Summer', hour: 12, isNight: false });
+      globalThis.savePersistentBrainState = () => {}; globalThis.renderAllUI = () => {};
+      window.farmFastFactor = 40;
+      state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES[0] };
+      state.farm.mixed = farm2Default(); state.farm.mixed.startedAt = 1;
+      farmGroup = new THREE.Group();
+      globalThis.camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 9000);
+      camera.position.set(190, 3000, -20); camera.lookAt(190, 0, -20.1); camera.updateMatrixWorld();   // everything in view
+      FARM_HAUL_WAIT.leave = 300; FARM_HAUL_WAIT.in = 300; FARM_HAUL_WAIT.giveUp = 2000;
+    `);
+    return ctx;
+  }
+  it('two time-outs leave at most one parked rig, and the next visit takes it over from where it stands (never a second rig)', { timeout: 120000 }, async (t) => {
+    const ctx = setupP();
+    const r = await runInCtx(ctx, `(async () => {
+      const rigs = () => farmGroup.children.filter(c => c.userData && c.userData.haulRig).length;
+      let maxRigs = 0; const watch = setInterval(() => { maxRigs = Math.max(maxRigs, rigs()); }, 20);
+      farmHaulEnsure3D();
+      // first time-out: it parks out on the road
+      await farmHaulLeave(farmHaulLegs());
+      const pk = farmHaulV.parked, parkedAt = { x: pk.truck.position.x, z: pk.truck.position.z };
+      // the next visit, everything still in view: it takes the parked rig, which drives on from where it stands
+      let firstPlace = null; const orig = farmHaulPlace;
+      farmHaulPlace = (P, s, rev) => { const T = orig(P, s, rev); if (!firstPlace) firstPlace = { x: farmHaulV.truck.position.x, z: farmHaulV.truck.position.z, sameTruck: farmHaulV.truck === pk.truck }; return T; };
+      farm2AnimalsArrive('dairy', 1);
+      const got = await farmHaulVisit({ unload: [{ kind: 'dairy', qty: 1 }] });
+      farmHaulPlace = orig;
+      // its leaving times out again: still one parked rig
+      const t0 = Date.now(); while (farmHaulBusy && Date.now() - t0 < 60000) await new Promise(res => setTimeout(res, 100));
+      clearInterval(watch);
+      const out = { got: Boolean(got && got.cattle && got.cattle.length), firstPlace, parkedAt, maxRigs, rigsNow: rigs(), parkedNow: Boolean(farmHaulV.parked) };
+      // and once no one is looking it goes (and its geometry is let go)
+      const geo = farmHaulV.parked.truck.children.find(c => c.isMesh).geometry; let disposed = false; geo.addEventListener('dispose', () => { disposed = true; });
+      camera.lookAt(190, 0, 3000); camera.updateMatrixWorld();
+      const t1 = Date.now(); while (farmHaulV.parked && Date.now() - t1 < 20000) await new Promise(res => setTimeout(res, 100));
+      return { ...out, goneOnceUnseen: !farmHaulV.parked, rigsAfter: rigs(), disposed };
+    })()`);
+    t.diagnostic(JSON.stringify(r));
+    assert.equal(r.got, true, 'the cow was delivered');
+    assert.equal(r.firstPlace.sameTruck, true, 'the parked rig, not a new one');
+    assert.ok(Math.hypot(r.firstPlace.x - r.parkedAt.x, r.firstPlace.z - r.parkedAt.z) < 0.01, 'it set off from where it was parked');
+    assert.equal(r.maxRigs, 2, 'never more than one truck and one trailer in the world');
+    assert.equal(r.parkedNow, true); assert.equal(r.rigsNow, 2);
+    assert.equal(r.goneOnceUnseen, true); assert.equal(r.rigsAfter, 0); assert.equal(r.disposed, true, 'geometry disposed');
+  });
+  it('a sale whose hauler cannot come backs off 10 minutes (he is not walked to the pen every 30 s)', { timeout: 30000 }, async () => {
+    const ctx = setupP();
+    const r = await runInCtx(ctx, `(async () => {
+      window.farmFastFactor = 1;
+      globalThis.farmGo = async () => true;
+      globalThis.farmHaulVisit = async () => false;
+      const X = farm2State(); const a = farm2NewAnimal('dairy'); X.herd = [a]; farm2Remove([a.id], 'sold', 'a neighbour');
+      const t0 = Date.now(), res = await farm2ShipDepartures();
+      return { type: res.type, waitMin: res.until ? (res.until - t0) / 60000 : 0 };
+    })()`);
+    assert.equal(r.type, 'time');
+    assert.ok(r.waitMin > 9.9 && r.waitMin < 10.1, `backs off ${r.waitMin.toFixed(2)} min`);
+  });
+});

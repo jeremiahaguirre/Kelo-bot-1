@@ -12,7 +12,7 @@
 // All names start with farmHaul / FARM_HAUL.
 
 // --- The rig and its run ---------------------------------------------------------------------------------------
-const farmHaulV = { truck: null, trailer: null, run: null, frame: false };
+const farmHaulV = { truck: null, trailer: null, run: null, frame: false, parked: null };
 // The rig's legs, in farm-local metres (after the lane from the road, which is in world units):
 // in: along the farm lane, up the yard and round in a loop to face south at x 66, pulled forward until straight;
 // back: reversed north until the trailer's rear is at the pen's south gate; out: south and away down the lane.
@@ -92,7 +92,7 @@ function farmHaulBoxUnseen(pts, pad = 2, h = 4, always = false) {
 // depth > 2.146 / density; linear Fog: its far)
 function farmHaulGoneDepth() {
       let d = camera.far || 2400;
-      if (typeof LOOK !== 'undefined' && LOOK.edgeFade && LOOK.edgeFade.to) d = Math.min(d, LOOK.edgeFade.to);
+      if (typeof LOOK_FOG_OK !== 'undefined' && LOOK_FOG_OK && typeof LOOK !== 'undefined' && LOOK.edgeFade && LOOK.edgeFade.to) d = Math.min(d, LOOK.edgeFade.to);
       const f = typeof scene !== 'undefined' && scene ? scene.fog : null;
       if (f && f.isFogExp2 && f.density > 0) d = Math.min(d, 2.146 / f.density);
       else if (f && f.isFog && f.far) d = Math.min(d, f.far);
@@ -237,17 +237,40 @@ async function farmHaulLeave(legs) {
       farmHaulParkOut(P, s);
       return false;
     }
+// (there is only ever one parked rig: farmHaulV.parked. The next visit takes it over and drives on from there;
+// it doesn't make a second one)
 function farmHaulParkOut(P, s) {
       // (the cattle aboard stay in its box with it)
-      const parked = { truck: farmHaulV.truck, trailer: farmHaulV.trailer, P, s, aboard: farmHaulV.aboard || [] };
+      const parked = { truck: farmHaulV.truck, trailer: farmHaulV.trailer, P, s, aboard: farmHaulV.aboard || [], gone: false };
       farmHaulV.truck = null; farmHaulV.trailer = null; farmHaulV.aboard = [];
+      farmHaulV.parked = parked;
       farmLog('The hauler is parked out on the road: it goes once no one is watching');
       (async () => {
-        while (!farmHaulRigUnseen(parked.P, parked.s, false)) await farmPause(2000);
+        while (farmHaulV.parked === parked && !farmHaulRigUnseen(parked.P, parked.s, false)) await farmPause(2000);
+        if (farmHaulV.parked !== parked) return;   // (taken over by the next visit)
         await farmHaulDrawnFrame();
-        [parked.truck, parked.trailer].forEach(m => { if (!m) return; m.visible = false; if (m.parent) m.parent.remove(m); });
+        if (farmHaulV.parked !== parked) return;
+        farmHaulV.parked = null; parked.gone = true;
+        [parked.truck, parked.trailer].forEach(m => {
+          if (!m) return;
+          m.visible = false; if (m.parent) m.parent.remove(m);
+          m.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });   // (materials are shared: farmMat)
+        });
         parked.aboard.forEach(q => { q.boarded = false; if (typeof farm2V !== 'undefined') farm2V.sprites.delete(q.id); });
       })();
+    }
+// The next visit with a rig parked out on the road: empty, it is taken over and drives on from where it stands (the
+// out-road's end is the in-road's start); with sold cattle still aboard it can't come back for more, so the visit
+// waits for it to go (and is called off if that takes too long)
+async function farmHaulTakeParked() {
+      const t0 = Date.now();
+      while (farmHaulV.parked && farmHaulV.parked.aboard.length && Date.now() - t0 < FARM_HAUL_WAIT.giveUp) await farmPause(1000);
+      const pk = farmHaulV.parked;
+      if (!pk) return null;
+      if (pk.aboard.length) return false;
+      farmHaulV.parked = null;
+      farmHaulV.truck = pk.truck; farmHaulV.trailer = pk.trailer;
+      return pk;
     }
 // Wait (up to a few minutes) until nobody can see the whole rig where it appears or disappears
 async function farmHaulWaitUnseen(P, s, rev, ms = 180000) {
@@ -267,11 +290,18 @@ async function farmHaulVisit(job) {
       let handedOff = false;
       const X = farm2State(), gotIn = { cattle: [], hens: 0 };
       try {
+        const reuse = await farmHaulTakeParked();
+        if (reuse === false) { farmLog('The hauler is still out on the road with a load: it comes another time'); return false; }
         const legs = farmHaulLegs(), has3D = farmHaulEnsure3D() && typeof farm2Ensure3D === 'function' && farm2Ensure3D();
         // it comes in from the road at the end of the lane: not while that spot is in view
         let inP = legs.into, inS = 0;
         const tIn = Date.now();
-        if (has3D && !(await farmHaulWaitUnseen(legs.into, 0, false, FARM_HAUL_WAIT.in))) {
+        if (reuse) {
+          // (from where it is parked: on to the end of the out-road, back up the in-road, the lane)
+          const R = farmHaulRoads();
+          inP = reuse.P.concat(R ? R.into.slice(1) : [], legs.into.slice(1)); inS = reuse.s;
+          farmLog('The parked hauler drives on round and comes back in');
+        } else if (has3D && !(await farmHaulWaitUnseen(legs.into, 0, false, FARM_HAUL_WAIT.in))) {
           // the lane's start stays in view: it comes in from farther back along the road, where it is out of view
           let pick = farmHaulPickSpawn(legs.into);
           while (!pick && !farmHaulRigUnseen(legs.into, 0, false)) {

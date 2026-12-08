@@ -1,0 +1,7 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+camera on the lane start {"P0":[312,-24],"laneStartUnseen":false,"wait":5000}
+t 0 {"vis":false,"run":null,"busy":true,"herd":0,"events":0}
+t 15 {"vis":true,"run":null,"busy":true,"herd":3,"events":1}
+PROOF6 {"seconds":73,"events":[{"ev":"first shown","inView":false,"x":65,"z":5,"t":57710},{"ev":"last shown","inView":false,"x":208,"z":-22,"t":119755}],"frames":33,"framesShown":28,"framesShownInView":7,"herd":3,"log":["3 cattle and 0 hens arrived on the hauler","3 cattle off the hauler into the pen","The livestock hauler is on its way","The hauler comes in up the road from 325 units back","3 jersey dairy cows bought: they come on the livestock hauler"]}
+page errors: none
+exit 0

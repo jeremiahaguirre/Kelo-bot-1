@@ -120,7 +120,7 @@ function lowloaderModel() {
 // under the 60° limit) and 0.6 m each side of its 2.6 m for the trailer cutting in.
 const LL_U = typeof HV_U === 'number' ? HV_U : 1.6;
 const LL_ARTIC = {
-  len: (3.8 - LL_DECK_REAR) * LL_U, cx: ((3.8 + LL_DECK_REAR) / 2) * LL_U, planWidth: (2.6 + 2 * 0.6) * LL_U, turnR: 15 * LL_U,
+  len: (3.8 - LL_DECK_REAR) * LL_U, cx: ((3.8 + LL_DECK_REAR) / 2) * LL_U, planWidth: (2.6 + 2 * 0.6) * LL_U, turnR: 15 * LL_U, runIn: LL_RUN_IN,
   // the points checked every step: the tractor's front corners, the trailer's front, middle and rear corners
   corners(v, p, heading) {
     const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, u = m && m.userData;
@@ -461,9 +461,12 @@ if (typeof registerVehicle === 'function') {
     return v;
   };
 }
-// Its parking place: too long for any Machine Park bay (15.4 m), it stands on the open ground between the two
-// rows of bays, heading east (measured clear: the rig spans x 25 to 50 there, inside the gap from x 12 to 51)
-const LL_PARK = [[44, -161, 0]];
+// Its parking place: too long for any Machine Park bay (15.4 m), it stands in the open yard north of the
+// workshop and garage hall, heading east, as a drive-through place: it comes in straight from the west and
+// leaves straight ahead to the east, with open ground on every side for its wide turns (measured clear by
+// obstacleClearAt over x 0-130, z -106 to -50). Between the bays (44, -161) it had to swing north past the
+// workshop block (x 60-108, z -110 to -146) and its corner ran into it.
+const LL_PARK = [[40, -86, 0]];
 if (typeof parkingSlotsFor === 'function') {
   const llBaseSlots = parkingSlotsFor;
   parkingSlotsFor = function (type, name = '') { return type && type.kind === 'lowloader' ? LL_PARK : llBaseSlots(type, name); };

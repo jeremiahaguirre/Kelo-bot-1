@@ -53,44 +53,73 @@ const BUILD_TOOLS = {
 // js/longterm-data.js); a landmark shows only once its last stage is built.
 // `work` is where he stands to build: on land, at the shore end of the pier and the boathouse. (The
 // landmarks themselves are placed by js/longterm-world.js; keep these in step if they move.)
+// Each stage asks for what a real build of the landmark as drawn takes (Jeremiah, 8 Dec: real quantities).
+// A bulk material says how it is moved (haul): n units, so many to a pallet (the forklift takes a pallet a
+// trip), to a wheelbarrow load, or in his hands. Quantities worked out from js/longterm-world.js at 1.6 units
+// a metre: bagged concrete 0.017 m³ an 80 lb bag, 56 bags a pallet; 12.5 concrete blocks a m², 90 a pallet;
+// masonry paint about 30 m² a gallon a coat; deck and siding boards 140 mm wide; shingles 3 bundles a 9.3 m² square.
 const MEGA_BUILDS = [
   // (js/longterm-world.js: the rock and the tower, then the red band and the gallery, then the lantern room
   // and its cap, then the beam)
   { id: 'lighthouse', title: 'Okanagan Island Lighthouse', wiki: 'Lighthouse', emoji: '🗼', work: { x: -50, z: 3.2 }, stages: [
-    { name: 'rock plinth and tower', materials: [{ ask: 'Bags of concrete mix', re: /concrete/i }, { ask: 'A pallet of concrete blocks', re: /concrete block|cinder block|\bcmu\b|blocks/i }], tools: ['hammer'] },
-    { name: 'red band and gallery', materials: [{ ask: 'A can of red exterior masonry paint', re: /paint/i }, { ask: 'Steel railing sections', re: /railing|steel/i }], tools: ['drill'] },
-    { name: 'lantern room and cap', materials: [{ ask: 'Tempered glass panels', re: /glass/i }, { ask: 'A red steel lantern cap', re: /cap|roof/i }], tools: ['drill'] },
+    // the rock: about 26 m³ of concrete; the 14 m tower: about 140 m² of blockwork
+    { name: 'rock plinth and tower', materials: [
+      { ask: '1,530 bags of concrete mix (80 lb)', re: /concrete mix/i, haul: { n: 1530, unit: 'bags', pallet: 56, barrow: 2, hand: 1 } },
+      { ask: '1,750 concrete blocks', re: /concrete block|cinder block|\bcmu\b/i, haul: { n: 1750, unit: 'blocks', pallet: 90, barrow: 6, hand: 2 } }], tools: ['hammer'] },
+    // the band: 24 m², two coats; the gallery's railing: 10.7 m round
+    { name: 'red band and gallery', materials: [{ ask: '2 gallons of red exterior masonry paint', re: /paint/i }, { ask: '7 steel railing sections (1.5 m)', re: /railing|steel/i }], tools: ['drill'] },
+    { name: 'lantern room and cap', materials: [{ ask: '8 tempered glass panels', re: /glass/i }, { ask: 'A red steel lantern cap', re: /cap|roof/i }], tools: ['drill'] },
     { name: 'beacon', materials: [{ ask: 'A marine LED beacon light', re: /beacon|led light|lantern/i }, { ask: 'A small solar panel kit', re: /solar/i }], tools: ['drill'] }
   ] },
-  // (the concrete plinth, the drum, the dome, the door; the telescope pier is inside)
+  // (the concrete plinth, the drum, the dome, the door; the telescope pier inside)
   { id: 'observatory', title: 'Hilltop Solar Observatory', wiki: 'Observatory', emoji: '🔭', work: { x: -28, z: -26.5 }, stages: [
-    { name: 'concrete plinth', materials: [{ ask: 'Bags of concrete mix', re: /concrete/i }, { ask: 'Lengths of rebar', re: /rebar/i }], tools: ['hammer'] },
-    { name: 'round walls', materials: [{ ask: 'Pressure-treated 2x6 studs', re: /2x6|stud|lumber|timber/i, lumber: true }, { ask: 'Sheets of plywood', re: /plywood|sheathing/i }], tools: ['saw', 'hammer'] },
-    { name: 'dome', materials: [{ ask: 'Steel tube lengths', re: /tube|tubing|steel/i }, { ask: 'Aluminium sheet panels', re: /alumin|sheet metal/i }], tools: ['drill'] },
+    // a 5.75 m plinth 0.3 m thick: about 7.8 m³; rebar both ways at 0.3 m: about 220 m in 6 m lengths
+    { name: 'concrete plinth', materials: [
+      { ask: '460 bags of concrete mix (80 lb)', re: /concrete mix/i, haul: { n: 460, unit: 'bags', pallet: 56, barrow: 2, hand: 1 } },
+      { ask: '37 lengths of rebar (6 m)', re: /rebar/i }], tools: ['hammer'] },
+    // the drum 15.7 m round and 3 m high: studs at 0.4 m, 47 m² of sheathing
+    { name: 'round walls', materials: [{ ask: '40 pressure-treated 2x6 studs', re: /2x6|stud|lumber|timber/i, lumber: true }, { ask: '16 sheets of plywood', re: /plywood|sheathing/i }], tools: ['saw', 'hammer'] },
+    // 12 ribs; about 40 m² of panels at 2.9 m² each
+    { name: 'dome', materials: [{ ask: '12 steel tube lengths', re: /tube|tubing|steel/i }, { ask: '14 aluminium sheet panels', re: /alumin|sheet metal/i }], tools: ['drill'] },
     { name: 'door', materials: [{ ask: 'A steel observatory door', re: /door/i }, { ask: 'A bag of hex bolts', re: /bolt/i }], tools: ['drill'] },
-    { name: 'telescope pier (inside)', materials: [{ ask: 'A cardboard pier form tube', re: /form|sonotube/i }, { ask: 'Bags of concrete mix', re: /concrete/i }], tools: ['saw'] }
+    // 0.1 m³ in the form
+    { name: 'telescope pier (inside)', materials: [{ ask: 'A cardboard pier form tube', re: /form|sonotube/i }, { ask: '6 bags of concrete mix (80 lb)', re: /concrete mix/i }], tools: ['saw'] }
   ] },
-  // (four pilings, one at a time, then the deck)
+  // (four bents of two pilings, one at a time, then the deck: js/longterm-world.js)
   { id: 'ferry_pier', title: 'Okanagan Ferry Pier', wiki: 'Pier', emoji: '⛴️', work: { x: 10.5, z: 7.9 }, stages: [
-    { name: 'first piling', materials: [{ ask: 'A pressure-treated piling', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
-    { name: 'second piling', materials: [{ ask: 'A pressure-treated piling', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
-    { name: 'third piling', materials: [{ ask: 'A pressure-treated piling', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
-    { name: 'fourth piling', materials: [{ ask: 'A pressure-treated piling', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
-    { name: 'deck', materials: [{ ask: 'Cedar decking boards', re: /deck|cedar|board|plank|lumber/i, lumber: true }, { ask: 'A box of deck screws', re: /screw/i }], tools: ['saw', 'drill'] }
+    { name: 'first bent', materials: [{ ask: '2 pressure-treated pilings', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    { name: 'second bent', materials: [{ ask: '2 pressure-treated pilings', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    { name: 'third bent', materials: [{ ask: '2 pressure-treated pilings', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    { name: 'fourth bent', materials: [{ ask: '2 pressure-treated pilings', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    // 3 m boards across a 10 m deck
+    { name: 'deck', materials: [
+      { ask: '69 cedar decking boards (3 m)', re: /deck|cedar|board|plank|lumber/i, lumber: true, haul: { n: 69, unit: 'boards', pallet: 69, barrow: 6, hand: 3 } },
+      { ask: '2 boxes of deck screws', re: /screw/i }], tools: ['saw', 'drill'] }
   ] },
   // (a steel footbridge: the east tower, the west tower, the span, the railings)
   { id: 'foothill_bridge', title: 'Foothill Scenic Footbridge', wiki: 'Footbridge', emoji: '🌉', work: { x: -134, z: -111.8 }, stages: [
-    { name: 'east tower', materials: [{ ask: 'Steel columns and a stair', re: /column|stair|steel/i }, { ask: 'A bag of structural bolts', re: /bolt/i }], tools: ['drill'] },
-    { name: 'west tower', materials: [{ ask: 'Steel columns and a stair', re: /column|stair|steel/i }, { ask: 'A bag of structural bolts', re: /bolt/i }], tools: ['drill'] },
-    { name: 'span', materials: [{ ask: 'Steel edge girders', re: /girder|beam|steel/i }, { ask: 'Steel deck grating', re: /grating|deck/i }], tools: ['drill'] },
-    { name: 'railings', materials: [{ ask: 'Steel railing sections', re: /railing|steel/i }, { ask: 'A bag of structural bolts', re: /bolt/i }], tools: ['drill'] }
+    { name: 'east tower', materials: [{ ask: '2 steel columns and a steel stair', re: /column|stair|steel/i }, { ask: 'A bag of structural bolts', re: /bolt/i }], tools: ['drill'] },
+    { name: 'west tower', materials: [{ ask: '2 steel columns and a steel stair', re: /column|stair|steel/i }, { ask: 'A bag of structural bolts', re: /bolt/i }], tools: ['drill'] },
+    // a 16 m span 1.5 m wide
+    { name: 'span', materials: [{ ask: '2 steel edge girders (16 m)', re: /girder|beam|steel/i }, { ask: '16 steel deck grating panels', re: /grating|deck/i }], tools: ['drill'] },
+    // two 16 m sides in 1.5 m sections
+    { name: 'railings', materials: [{ ask: '22 steel railing sections (1.5 m)', re: /railing|steel/i }, { ask: 'A bag of structural bolts', re: /bolt/i }], tools: ['drill'] }
   ] },
   // (the piles, the deck, the walls, the roof and both doors)
   { id: 'boathouse_restore', title: 'Old Boathouse Restoration', wiki: 'Boathouse', emoji: '🏚️', work: { x: -61, z: -1.5 }, stages: [
-    { name: 'piles', materials: [{ ask: 'Pressure-treated pilings', re: /piling|post|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
-    { name: 'deck', materials: [{ ask: 'Cedar decking boards', re: /deck|cedar|board|plank|lumber/i, lumber: true }, { ask: 'A box of deck screws', re: /screw/i }], tools: ['saw', 'drill'] },
-    { name: 'walls', materials: [{ ask: 'Cedar siding boards', re: /siding|cedar|board|plank|lumber/i, lumber: true }, { ask: 'A box of siding nails', re: /nail/i }], tools: ['saw', 'hammer'] },
-    { name: 'roof and doors', materials: [{ ask: 'A bundle of asphalt roof shingles', re: /shingle|roofing/i }, { ask: 'Heavy barn door hinges', re: /hinge/i }], tools: ['hammer', 'drill'] }
+    { name: 'piles', materials: [{ ask: '8 pressure-treated pilings', re: /piling|post|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    // about 17 m² of deck
+    { name: 'deck', materials: [
+      { ask: '40 cedar decking boards (3 m)', re: /deck|cedar|board|plank|lumber/i, lumber: true, haul: { n: 40, unit: 'boards', pallet: 40, barrow: 6, hand: 3 } },
+      { ask: 'A box of deck screws', re: /screw/i }], tools: ['saw', 'drill'] },
+    // about 60 m² of siding at 0.5 m² a 3.6 m board
+    { name: 'walls', materials: [
+      { ask: '120 cedar siding boards (3.6 m)', re: /siding|cedar|board|plank|lumber/i, lumber: true, haul: { n: 120, unit: 'boards', pallet: 120, barrow: 8, hand: 4 } },
+      { ask: 'A box of siding nails', re: /nail/i }], tools: ['saw', 'hammer'] },
+    // about 30 m² of roof: 3.2 squares
+    { name: 'roof and doors', materials: [
+      { ask: '10 bundles of asphalt roof shingles', re: /shingle|roofing/i, haul: { n: 10, unit: 'bundles', pallet: 42, barrow: 2, hand: 1 } },
+      { ask: '3 pairs of heavy barn door hinges', re: /hinge/i }], tools: ['hammer', 'drill'] }
   ] }
 ];
 // Where he stands to build: the world's own landmark table (js/longterm-world.js window.keloLandmarkSites,
@@ -150,13 +179,20 @@ const MEGA_STAGE_WORK = {
   // about 30 m² of shingles at 2.5 m² an hour; the two doors hung 6 h
   boathouse_restore_4: { h: 18, cure: 0 }
 };
+// The hours above are what one person really takes. Jeremiah (8 Dec): real quantities, but shorter build
+// hours, so a landmark is finished in a playable span of game time: a stage takes a tenth of its real
+// hours of work and of its cure (lighthouse stage 1: 231 real hours of work, 23.1 world hours here, about
+// 11.5 real hours of his working sessions). He still does every step on site; only the hours are shortened.
+const MEGA_TIME_SCALE = 0.1;
+function megaScaledHours(h) { return Math.round(h * MEGA_TIME_SCALE * 10) / 10; }
 // One project plan per stage, keyed 'mega_<id>_<stage>' (planFor finds them; the random picks and the
 // valley-builds list use BUILD_PLANS only, so he starts these on purpose: js/longterm-ui.js)
 const MEGA_BUILD_PLANS = MEGA_BUILDS.flatMap(b => b.stages.map((s, i) => ({
   key: `mega_${b.id}_${i + 1}`, name: `${b.title}: ${s.name}`, wiki: b.wiki, emoji: b.emoji,
   materials: s.materials, tools: s.tools,
   mega: { id: b.id, stage: i + 1, steps: b.stages.length, title: b.title, stageName: s.name, work: b.work,
-    hours: (MEGA_STAGE_WORK[`${b.id}_${i + 1}`] || { h: 8 }).h, cureHours: (MEGA_STAGE_WORK[`${b.id}_${i + 1}`] || { cure: 0 }).cure }
+    realHours: (MEGA_STAGE_WORK[`${b.id}_${i + 1}`] || { h: 8 }).h, realCureHours: (MEGA_STAGE_WORK[`${b.id}_${i + 1}`] || { cure: 0 }).cure,
+    hours: megaScaledHours((MEGA_STAGE_WORK[`${b.id}_${i + 1}`] || { h: 8 }).h), cureHours: megaScaledHours((MEGA_STAGE_WORK[`${b.id}_${i + 1}`] || { cure: 0 }).cure) }
 })));
 // The work runs on the world clock (js/worldclock.js: a world day is 12 real hours, so a world hour is 30
 // real minutes). He works in sessions of up to MEGA_SESSION_H world hours in daylight (MEGA_DAY_START to
@@ -1102,60 +1138,64 @@ function megaHoursText(h) {
       const d = Math.floor(h / 24), r = Math.round(h - d * 24);
       return `${d} day${d === 1 ? '' : 's'}${r ? ` and ${r} hour${r === 1 ? '' : 's'}` : ''}`;
     }
-// A pallet out to a site. A pallet of concrete blocks is about 90 blocks of about 16 kg (1.4 t with the
-// pallet): with his forklift (js/forklift.js, as at home) it goes on the forks in one trip; without one,
-// a load at a time, 6 blocks a trip in a wheelbarrow (about 100 kg) or 2 in his hands, out and back,
-// every trip walked. True once it is all at the site.
-const MEGA_PALLET_RE = /pallet/i, MEGA_PALLET_UNITS = 90;
-async function megaHaulPallet(p, g, item, work) {
-      const plain = megaAskName(item), store = TOWN_LOCATIONS.storehouse || { x: 6.4, z: -4.0 };
+// A bulk material out to a site, load by load (its haul: n units, so many to a pallet, to a wheelbarrow, in
+// his hands). With his forklift (js/forklift.js, as at home: charged and one he can drive) a pallet a trip;
+// without it a wheelbarrow load a trip, or what he can carry. Every trip is driven or walked, out from the
+// Storehouse and back. What is already out is kept on the project (p.work.hauled), so if he stops (the dark,
+// sleep, a meal) he carries on from there. True once it is all at the site; 'stopped for now' or 'interrupted'.
+function megaHaulTrips(h, how) { return Math.ceil(h.n / Math.max(1, how === 'forklift' ? h.pallet : how === 'barrow' ? h.barrow : h.hand)); }
+async function megaHaul(p, g, a, idx, work) {
+      const h = a.m.haul, W = megaWork(p), plain = megaAskName(a.m.ask).replace(/^[\d,]+\s+/, ''), store = TOWN_LOCATIONS.storehouse || { x: 6.4, z: -4.0 };
+      W.hauled = W.hauled && typeof W.hauled === 'object' ? W.hauled : {};
       const fl = typeof theForklift === 'function' ? theForklift() : null;
-      const flReady = fl && !(typeof forkliftBusy !== 'undefined' && forkliftBusy) && (typeof forkliftCharge !== 'function' || forkliftCharge(fl) >= 25)
+      const flReady = () => fl && !(typeof forkliftBusy !== 'undefined' && forkliftBusy) && (typeof forkliftCharge !== 'function' || forkliftCharge(fl) >= 25)
         && (typeof readyToOperate !== 'function' || readyToOperate(fl.name, fl) === true) && typeof driveVehicle === 'function';
-      if (typeof setCarriedObject === 'function') setCarriedObject(null);
-      if (flReady) {
-        state.moodTitle = `Bringing the forklift for the ${plain}`.slice(0, 80);
-        renderAllUI();
-        await driveVehicle(fl, { x: store.x, z: store.z + 2.5 }, 'Driving the forklift to the Storehouse');
-        if (p.status !== 'gathering') return 'interrupted';
-        const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[fl.id] : null;
-        const pal = typeof palletModel === 'function' ? palletModel(plain) : null;
-        if (m && m.userData.load && pal) m.userData.load.add(pal);
-        state.moodTitle = `Carrying the ${plain} to the ${g.title} site on the forklift`.slice(0, 80);
-        renderAllUI();
-        await driveVehicle(fl, { x: work.x + 2.5, z: work.z }, `Carrying the ${plain} on the forklift`);
-        if (p.status !== 'gathering') return 'interrupted';
-        if (pal && pal.parent) {
-          const wp = pal.getWorldPosition(new THREE.Vector3());
-          pal.parent.remove(pal);
-          pal.position.copy(wp);
-          if (typeof FORKLIFT_SCALE === 'number') pal.scale.setScalar(FORKLIFT_SCALE);
-          scene.add(pal);
-          megaSetDown.push(pal);
-        }
-        if (typeof forkliftCharge === 'function') fl.charge = Math.max(0, forkliftCharge(fl) - 10);
-        state.speechBubble = `The ${plain} is at the site, set down off the forklift.`;
-        return true;
-      }
       const barrow = ownedItemNames().some(n => /wheelbarrow/i.test(n));
-      const per = barrow ? 6 : 2, trips = Math.ceil(MEGA_PALLET_UNITS / per);
-      for (let t = 1; t <= trips; t++) {
-        if (t > 1) {
-          state.moodTitle = `Back to the Storehouse for more of the ${plain} (${t} of ${trips})`.slice(0, 80);
+      if (typeof setCarriedObject === 'function') setCarriedObject(null);
+      while ((Number(W.hauled[idx]) || 0) < h.n) {
+        const done = Number(W.hauled[idx]) || 0;
+        const how = flReady() ? 'forklift' : barrow ? 'barrow' : 'hand';
+        const per = how === 'forklift' ? h.pallet : how === 'barrow' ? h.barrow : h.hand, load = Math.min(per, h.n - done);
+        const trips = megaHaulTrips({ ...h, n: h.n - done }, how), label = `${load} of the ${h.n.toLocaleString('en-US')} ${h.unit}`;
+        if (done > 0 && megaWhyNotNow(p)) return 'stopped for now';
+        if (how === 'forklift') {
+          state.moodTitle = `Fetching a pallet of ${h.unit} with the forklift (${trips} pallet${trips === 1 ? '' : 's'} to go)`.slice(0, 80);
           renderAllUI();
-          await megaWalkTo(store);
+          await driveVehicle(fl, { x: store.x, z: store.z + 2.5 }, 'Driving the forklift to the Storehouse');
           if (p.status !== 'gathering') return 'interrupted';
+          const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[fl.id] : null;
+          const pal = typeof palletModel === 'function' ? palletModel(plain) : null;
+          if (m && m.userData && m.userData.load && pal) m.userData.load.add(pal);
+          state.moodTitle = `Carrying ${label} to the ${g.title} site on the forklift`.slice(0, 80);
+          renderAllUI();
+          await driveVehicle(fl, { x: work.x + 2.5, z: work.z }, `Carrying ${label} on the forklift`);
+          if (p.status !== 'gathering') return 'interrupted';
+          if (pal && pal.parent) {
+            const wp = pal.getWorldPosition(new THREE.Vector3());
+            pal.parent.remove(pal); pal.position.copy(wp);
+            if (typeof FORKLIFT_SCALE === 'number') pal.scale.setScalar(FORKLIFT_SCALE);
+            scene.add(pal); megaSetDown.push(pal);
+          }
+          if (typeof forkliftCharge === 'function') fl.charge = Math.max(0, forkliftCharge(fl) - 2);
+        } else {
+          if (done > 0) {
+            state.moodTitle = `Back to the Storehouse for more ${h.unit} (${trips} trip${trips === 1 ? '' : 's'} to go)`.slice(0, 80);
+            renderAllUI();
+            await megaWalkTo(store);
+            if (p.status !== 'gathering') return 'interrupted';
+          }
+          if (typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(buildItemModel3D(how === 'barrow' ? 'wheelbarrow' : plain, { label: false }));
+          state.moodTitle = `Taking ${label} out ${how === 'barrow' ? 'in the wheelbarrow' : 'by hand'} (${trips} trip${trips === 1 ? '' : 's'} to go)`.slice(0, 80);
+          renderAllUI();
+          await megaWalkTo(work);
+          if (p.status !== 'gathering') return 'interrupted';
+          const bp = state.botPos || {};
+          if (Math.hypot((Number(bp.x) || 0) - work.x, (Number(bp.z) || 0) - work.z) > MEGA_AT_SITE) { state.speechBubble = `I couldn't get to the ${g.title} site, so nothing was built today.`; return 'interrupted'; }
+          if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, done + load >= h.n ? { placed: o => megaSetDown.push(o) } : undefined);
+          await new Promise(r => setTimeout(r, 800));
         }
-        if (typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(buildItemModel3D(barrow ? 'wheelbarrow' : 'concrete block', { label: false }));
-        state.moodTitle = `Taking ${per} of the ${plain} out ${barrow ? 'in the wheelbarrow' : 'by hand'} (trip ${t} of ${trips})`.slice(0, 80);
-        state.speechBubble = barrow ? 'Six blocks a load in the barrow.' : `No forklift and no wheelbarrow: two blocks a trip, ${trips} trips.`;
-        renderAllUI();
-        await megaWalkTo(work);
-        if (p.status !== 'gathering') return 'interrupted';
-        const bp = state.botPos || {};
-        if (Math.hypot((Number(bp.x) || 0) - work.x, (Number(bp.z) || 0) - work.z) > MEGA_AT_SITE) return 'interrupted';
-        if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, t === trips ? { placed: o => megaSetDown.push(o) } : undefined);
-        await new Promise(r => setTimeout(r, 1500));
+        W.hauled[idx] = done + load;
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       }
       return true;
     }
@@ -1248,14 +1288,21 @@ async function buildMegaStage(p, plan, originLabel) {
         if (!W.carried) {
           state.speechBubble = `Stage ${g.stage} of ${g.steps}: the ${g.stageName}. Everything I asked for has arrived.`;
           // Each material out of the Storehouse and carried to the site in his hands, set down there (one trip each)
+          W.hauled = W.hauled && typeof W.hauled === 'object' ? W.hauled : {};
           for (const a of alloc) {
             if (!a.item) continue;
+            // (already out at the site before he stopped last time)
+            const idx = alloc.indexOf(a);
+            if (W.hauled[idx] === 'set' || (a.m.haul && W.hauled[idx] >= a.m.haul.n)) continue;
             if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(a.item);
             if (p.status !== 'gathering') return 'interrupted';
-            // a pallet (about a tonne) is never carried in his arms: the forklift, or load by load
-            if (MEGA_PALLET_RE.test(a.item)) {
-              const r = await megaHaulPallet(p, g, a.item, work);
-              if (r !== true) return 'interrupted';
+            // a bulk material (a pallet is about a tonne) is never carried out at once: the forklift, or load by load
+            if (a.m.haul) {
+              const r = await megaHaul(p, g, a, alloc.indexOf(a), work);
+              if (r !== true) {
+                if (r === 'stopped for now') { W.restUntil = megaNow() + MEGA_BREAK_H * MEGA_HOUR_MS; state.speechBubble = `I'm stopping for now (${megaWhyNotNow(p) || 'a break'}). The ${megaAskName(a.m.ask)} are ${W.hauled[alloc.indexOf(a)] || 0} out at the site; I'll bring the rest.`; renderAllUI(); }
+                return r;
+              }
               continue;
             }
             if (typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function' && typeof carriedObject !== 'undefined' && !carriedObject) setCarriedObject(buildItemModel3D(a.item, { label: false }));
@@ -1271,6 +1318,7 @@ async function buildMegaStage(p, plan, originLabel) {
             }
             // set down at the site, where it stays until it is built in
             if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { placed: o => megaSetDown.push(o) });
+            W.hauled[idx] = 'set';
             await new Promise(r => setTimeout(r, 1200));
           }
           W.carried = true;

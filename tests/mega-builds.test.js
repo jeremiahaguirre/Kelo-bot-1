@@ -105,8 +105,8 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     runInCtx(ctx, `give(['A steel water bottle', 'A can of paint', 'A stack of firewood logs', 'unknown thing'])`);
     assert.deepEqual([...runInCtx(ctx, `allocateMaterials(planFor('${key}')).map(a => a.item)`)], [null, null]);
     // the parcels with the names he asked for (an article in front does not matter)
-    runInCtx(ctx, `give(['a can of red exterior masonry paint', 'Steel railing sections'])`);
-    assert.deepEqual([...runInCtx(ctx, `allocateMaterials(planFor('${key}')).map(a => a.item)`)], ['a can of red exterior masonry paint', 'Steel railing sections']);
+    runInCtx(ctx, `give(['2 gallons of red exterior masonry paint', '7 steel railing sections (1.5 m)'])`);
+    assert.deepEqual([...runInCtx(ctx, `allocateMaterials(planFor('${key}')).map(a => a.item)`)], ['2 gallons of red exterior masonry paint', '7 steel railing sections (1.5 m)']);
     // a lumber stage never takes firewood logs, even with a saw
     runInCtx(ctx, `state.toolInventory.push('A hand saw')`);
     assert.equal(runInCtx(ctx, `allocateMaterials(planFor('mega_ferry_pier_1')).some(a => a.item || a.fromLogs)`), false);
@@ -192,9 +192,13 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
   it('a stage takes its real hours of work (world hours: 30 real minutes each) and concrete cures after', () => {
     const ctx = setup();
     assert.equal(runInCtx(ctx, `MEGA_HOUR_MS`), 30 * 60000);
-    assert.equal(runInCtx(ctx, `planFor('mega_lighthouse_1').mega.hours`), 231);
-    assert.equal(runInCtx(ctx, `planFor('mega_lighthouse_1').mega.cureHours`), 672);
-    assert.equal(runInCtx(ctx, `planFor('mega_observatory_1').mega.cureHours`), 168);
+    // real hours, and (Jeremiah, 8 Dec) a tenth of them in game: real quantities, shorter build hours
+    assert.equal(runInCtx(ctx, `planFor('mega_lighthouse_1').mega.realHours`), 231);
+    assert.equal(runInCtx(ctx, `planFor('mega_lighthouse_1').mega.hours`), 23.1);
+    assert.equal(runInCtx(ctx, `planFor('mega_lighthouse_1').mega.cureHours`), 67.2);
+    assert.equal(runInCtx(ctx, `planFor('mega_observatory_1').mega.cureHours`), 16.8);
+    // the real quantities: 26 m³ of concrete and 140 m² of blockwork for the rock and the 14 m tower
+    assert.deepEqual([...runInCtx(ctx, `planFor('mega_lighthouse_1').materials.map(m => m.haul.n)`)], [1530, 1750]);
     assert.equal(runInCtx(ctx, `MEGA_BUILD_PLANS.every(p => p.mega.hours > 0)`), true);
     assert.equal(runInCtx(ctx, `megaHoursText(231)`), '9 days and 15 hours');
     assert.equal(runInCtx(ctx, `megaHoursText(0.5)`), '30 minutes');
@@ -202,14 +206,15 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
   it('he works in sessions: one stops after 4 world hours with the work kept; the next carries on without fetching again', async () => {
     const ctx = setup();
     runInCtx(ctx, `var fetched = 0; fetchFromStorehouse = async () => { fetched++; };
-      state.projects.unshift({ id: 'g1', key: 'mega_observatory_1', status: 'gathering', startedAt: 1 }); giveStage('mega_observatory_1');`);
+      state.projects.unshift({ id: 'g1', key: 'mega_observatory_1', status: 'gathering', startedAt: 1 }); giveStage('mega_observatory_1');
+      megaWalkTo = async spot => { state.botPos = { x: spot.x, z: spot.z }; return true; };`);
     assert.equal(await runInCtx(ctx, `buildProject('g1')`), 'stopped for now');
     const w = runInCtx(ctx, `state.projects[0].work`);
     assert.ok(w.workedMs >= 4 * 1800000 - 600000 && w.workedMs <= 4 * 1800000 + 600000, `worked ${w.workedMs / 1800000} h`);
     assert.equal(w.carried, true);
     assert.equal(runInCtx(ctx, 'fetched'), 2);
     assert.equal(lt(ctx).megaProgress.observatory, undefined, 'nothing counts until the stage is done');
-    assert.match(runInCtx(ctx, `state.speechBubble`), /% done, about \d+ (hour|day)/);
+    assert.match(runInCtx(ctx, `state.speechBubble`), /% done, about \d+ (minute|hour|day)/);
     // straight away he is on a break; then back to it, from where he was, nothing fetched again
     assert.equal(await runInCtx(ctx, `buildProject('g1')`), 'not now');
     assert.equal(await runInCtx(ctx, `buildUntil('g1')`), true);
@@ -218,34 +223,35 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
   });
   it('he does not build in the dark, asleep, or hungry: nothing is added', async () => {
     const ctx = setup();
-    runInCtx(ctx, `state.projects.unshift({ id: 'n1', key: 'mega_boathouse_restore_1', status: 'gathering', startedAt: 1 }); giveStage('mega_boathouse_restore_1');`);
+    runInCtx(ctx, `{ const L = megaLongTerm(); L.lt.megaProgress.lighthouse = 1; L.api.saveLongTerm(L.lt, window.localStorage); }
+      state.projects.unshift({ id: 'n1', key: 'mega_lighthouse_2', status: 'gathering', startedAt: 1 }); giveStage('mega_lighthouse_2');`);
     runInCtx(ctx, `var hour = 22; worldNow = () => ({ hour });`);
     assert.equal(await runInCtx(ctx, `buildProject('n1')`), 'not now');
     runInCtx(ctx, `hour = 10; state.isSleeping = false; state.fullness = 10;`);
     assert.equal(await runInCtx(ctx, `buildProject('n1')`), 'not now');
     assert.equal(runInCtx(ctx, `megaWork(state.projects[0]).workedMs`), 0);
     // nightfall while he works stops him, with the work so far kept
-    runInCtx(ctx, `state.fullness = 90; let calls = 0; worldNow = () => ({ hour: ++calls > 8 ? 20 : 10 });`);
+    runInCtx(ctx, `state.fullness = 90; let calls = 0; worldNow = () => ({ hour: ++calls > 4 ? 20 : 10 });`);
     assert.equal(await runInCtx(ctx, `buildProject('n1')`), 'stopped for now');
     assert.match(runInCtx(ctx, `state.speechBubble`), /dark/);
     assert.ok(runInCtx(ctx, `megaWork(state.projects[0]).workedMs`) > 0);
   });
   it('a reload half-way keeps what was done: the saved project carries on from there', async () => {
     const ctx = setup();
-    runInCtx(ctx, `{ const L = megaLongTerm(); L.lt.megaProgress.lighthouse = 1; L.api.saveLongTerm(L.lt, window.localStorage); }
-      state.projects.unshift({ id: 'h1', key: 'mega_lighthouse_2', status: 'gathering', startedAt: 1 }); giveStage('mega_lighthouse_2');`);
+    runInCtx(ctx, `{ const L = megaLongTerm(); L.lt.megaProgress.ferry_pier = 4; L.api.saveLongTerm(L.lt, window.localStorage); }
+      state.projects.unshift({ id: 'h1', key: 'mega_ferry_pier_5', status: 'gathering', startedAt: 1 }); giveStage('mega_ferry_pier_5');`);
     assert.equal(await runInCtx(ctx, `buildProject('h1')`), 'stopped for now');
     const saved = JSON.stringify(runInCtx(ctx, `({ projects: state.projects, belongings: state.belongings })`));
     // a fresh game from that save (the long-term plan: lighthouse stage 1 built)
     const ctx2 = setup();
     runInCtx(ctx2, `const s = ${saved}; state.projects = s.projects; state.belongings = s.belongings;
       var fetched = 0; fetchFromStorehouse = async () => { fetched++; };`);
-    runInCtx(ctx2, `{ const L = megaLongTerm(); L.lt.megaProgress.lighthouse = 1; L.api.saveLongTerm(L.lt, window.localStorage); }`);
-    const before = runInCtx(ctx2, `megaStageProgress(state.projects[0], planFor('mega_lighthouse_2')).frac`);
-    assert.ok(before > 0.1 && before < 0.2, `${before}`);
+    runInCtx(ctx2, `{ const L = megaLongTerm(); L.lt.megaProgress.ferry_pier = 4; L.api.saveLongTerm(L.lt, window.localStorage); }`);
+    const before = runInCtx(ctx2, `megaStageProgress(state.projects[0], planFor('mega_ferry_pier_5')).frac`);
+    assert.ok(before > 0.6 && before < 0.9, `${before}`);
     assert.equal(await runInCtx(ctx2, `buildUntil('h1')`), true);
     assert.equal(runInCtx(ctx2, 'fetched'), 0, 'the materials were already at the site');
-    assert.equal(lt(ctx2).megaProgress.lighthouse, 2);
+    assert.equal(lt(ctx2).megaProgress.ferry_pier, 5);
   });
   it('an old save: a stage under way with no record of work starts from nothing and loads', () => {
     const ctx = setup();
@@ -258,7 +264,7 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     runInCtx(ctx, `state.projects.unshift({ id: 'k1', key: 'mega_observatory_1', status: 'gathering', startedAt: 1 }); giveStage('mega_observatory_1');`);
     assert.equal(await runInCtx(ctx, `buildUntil('k1')`), true);
     const until = runInCtx(ctx, `state.megaCureUntil.observatory`), now = runInCtx(ctx, 'fakeNow');
-    assert.ok(until - now > 160 * 1800000, 'about 7 world days to go');
+    assert.ok(until - now > 16 * 1800000 && until - now < 17 * 1800000, 'a tenth of 7 days: 16.8 world hours to go');
     assert.equal(runInCtx(ctx, `megaNextStagePlan('observatory')`), null);
     runInCtx(ctx, `state.projects.unshift({ id: 'k2', key: 'mega_observatory_2', status: 'gathering', startedAt: 1 }); giveStage('mega_observatory_2');`);
     assert.equal(await runInCtx(ctx, `buildProject('k2')`), 'not now');
@@ -266,27 +272,43 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     assert.equal(runInCtx(ctx, `megaNextStagePlan('observatory').key`), 'mega_observatory_2');
   });
 
-  it('a pallet of blocks goes on his forklift in one trip; without it, 6 blocks a wheelbarrow load or 2 by hand, every trip walked', async () => {
+  it('a bulk material goes out on his forklift a pallet a trip, or load by load (wheelbarrow or hand), every trip walked', async () => {
     const run = async (extra) => {
       const ctx = setup();
-      runInCtx(ctx, `var walks = 0, drives = []; const arrive0 = waitForArrival;
+      runInCtx(ctx, `var walks = 0, drives = [];
         megaWalkTo = async spot => { walks++; state.botPos = { x: spot.x, z: spot.z }; return true; };
+        { const L = megaLongTerm(); L.lt.megaProgress.ferry_pier = 4; L.api.saveLongTerm(L.lt, window.localStorage); }
         ${extra}
-        state.projects.unshift({ id: 'pl', key: 'mega_lighthouse_1', status: 'gathering', startedAt: 1 }); giveStage('mega_lighthouse_1');`);
+        state.projects.unshift({ id: 'pl', key: 'mega_ferry_pier_5', status: 'gathering', startedAt: 1 }); giveStage('mega_ferry_pier_5');`);
       assert.equal(await runInCtx(ctx, `buildUntil('pl')`), true);
-      return { walks: runInCtx(ctx, 'walks'), drives: runInCtx(ctx, 'drives.length') };
+      return { walks: runInCtx(ctx, 'walks'), drives: runInCtx(ctx, 'drives.length'), hauled: runInCtx(ctx, 'JSON.stringify(state.projects[0].work.hauled)') };
     };
-    // by hand: 45 trips out (and 44 back), plus the bags of concrete mix carried out once
+    // 69 decking boards: by hand 3 a trip = 23 trips out and 22 back, plus the screws carried out once
     const hand = await run('');
     assert.equal(hand.drives, 0);
-    assert.equal(hand.walks, 45 + 44 + 1);
+    assert.equal(hand.walks, 23 + 22 + 1);
+    assert.equal(hand.hauled, '{"0":69,"1":"set"}');
     const barrow = await run(`state.belongings.push({ name: 'A wheelbarrow', category: 'tool' });`);
-    assert.equal(barrow.walks, 15 + 14 + 1);
+    assert.equal(barrow.walks, 12 + 11 + 1);
     const fork = await run(`state.vehicles = [{ id: 'f1', name: 'Electric forklift', x: 0, z: 0, charge: 80 }];
       theForklift = () => state.vehicles[0]; forkliftCharge = v => v.charge; readyToOperate = () => true;
       driveVehicle = async (v, to) => { drives.push(to); state.botPos = { x: to.x, z: to.z }; return true; };`);
-    assert.equal(fork.drives, 2, 'to the Storehouse and out to the site');
-    assert.equal(fork.walks, 1, 'only the bags walked out');
+    assert.equal(fork.drives, 2, 'one pallet: to the Storehouse and out to the site');
+    assert.equal(fork.walks, 1, 'only the screws walked out');
+  });
+  it('hauling stops for the dark with what is out kept, and carries on from there', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `var walks = 0; megaWalkTo = async spot => { walks++; state.botPos = { x: spot.x, z: spot.z }; return true; };
+      { const L = megaLongTerm(); L.lt.megaProgress.ferry_pier = 4; L.api.saveLongTerm(L.lt, window.localStorage); }
+      let calls = 0; worldNow = () => ({ hour: ++calls > 6 ? 20 : 10 });
+      state.projects.unshift({ id: 'hd', key: 'mega_ferry_pier_5', status: 'gathering', startedAt: 1 }); giveStage('mega_ferry_pier_5');`);
+    assert.equal(await runInCtx(ctx, `buildProject('hd')`), 'stopped for now');
+    const out = runInCtx(ctx, `state.projects[0].work.hauled[0]`);
+    assert.ok(out > 0 && out < 69, `${out} out`);
+    assert.match(runInCtx(ctx, 'state.speechBubble'), /I'll bring the rest/);
+    runInCtx(ctx, `worldNow = () => ({ hour: 10 });`);
+    assert.equal(await runInCtx(ctx, `buildUntil('hd')`), true);
+    assert.equal(runInCtx(ctx, `state.projects[0].work.hauled[0]`), 69);
   });
 });
 

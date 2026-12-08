@@ -203,3 +203,56 @@ describe('js/companions.js: fetch', () => {
     assert.deepEqual({ ...r.delivered }, { phase: 'delivered', carrying: false, ballState: 'rest' });
   });
 });
+
+// A robot without real meshes, enough for updateCompanionBot
+const FAKE_BOT = (x, z) => `(() => {
+  const G = () => new THREE.Group();
+  const tool = G(); tool.userData.kinds = [{ m: G(), name: 'the wrench' }, { m: G(), name: 'the hammer' }, { m: G(), name: 'a filler rod' }];
+  const arm = () => ({ pivot: G(), hand: G() });
+  return { group: G(), wheel: G(), body: G(), head: G(), eyes: [G(), G()], antennaTip: G(), armL: arm(), armR: arm(), crate: G(), tool,
+    nightLight: { intensity: 0 }, glow: { emissiveIntensity: 1 },
+    pos: { x: ${x}, z: ${z} }, target: { x: ${x}, z: ${z} }, _goal: { x: 0, z: 0 },
+    _stepOpts: { accel: BOT_SPEC.accel, turn: BOT_SPEC.turn, keep: BOT_SPEC.keep, arrive: 0.3 }, _groundOut: { gy: 0, targetPitch: 0 },
+    mode: 'follow', modeUntil: 0, followUntil: 1e9, clock: 0, nextAssistAt: 1e9, assistSite: null, stuckTime: 0, restStuck: 0, restHere: false,
+    heading: 0, slopePitch: 0, speed: 0, roll: 0, toolIdx: 0, handOut: 0, wasHauling: false, asleepSecs: 0, watchSecs: 0, togetherSecs: 0, rememberAt: 1e9 };
+})()`;
+
+describe('js/companions.js: the robot only counts help it really gives beside him', () => {
+  it('hands tools (and counts them) only at the welding table with him, not while rolling over', () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, `
+      state.currentLocKey = 'weld';
+      state.unlockedFeatures.friend.stats = {};
+      keloGroup.position.x = -1.2; keloGroup.position.z = -14.0;
+      Math.random = () => 0;
+      companionBot = ${FAKE_BOT(28, -14)};
+      let t = 1000;
+      for (let i = 0; i < 60 * 8; i++) { t += 1 / 60; companionBot.pos.x = 28; companionBot.pos.z = -14; updateCompanionBot(t); }
+      const far = { handed: state.unlockedFeatures.friend.stats.toolsHanded || 0, tool: companionBot.tool.visible };
+      const w = companionHomeSpot('weld');
+      companionBot.pos.x = w.x; companionBot.pos.z = w.z;
+      for (let i = 0; i < 60 * 8; i++) { t += 1 / 60; updateCompanionBot(t); }
+      ({ far, near: { handed: state.unlockedFeatures.friend.stats.toolsHanded || 0 } });
+    `);
+    assert.deepEqual({ ...r.far }, { handed: 0, tool: false });
+    assert.ok(r.near.handed >= 1, `handed ${r.near.handed} at the table`);
+  });
+
+  it('carries a crate (and counts it) only when it is beside him', () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, `
+      state.unlockedFeatures.friend.stats = {};
+      state.isWalking = true;
+      var carriedObject = { name: 'crate' };
+      companionBot = ${FAKE_BOT(20, -4.6)};
+      let t = 1000;
+      for (let i = 0; i < 60; i++) { t += 1 / 60; companionBot.pos.x = 20; companionBot.pos.z = -4.6; updateCompanionBot(t); }
+      const far = { crates: state.unlockedFeatures.friend.stats.cratesCarried || 0, crate: companionBot.crate.visible };
+      companionBot.pos.x = -11.5; companionBot.pos.z = -4.6;
+      for (let i = 0; i < 10; i++) { t += 1 / 60; updateCompanionBot(t); }
+      ({ far, near: { crates: state.unlockedFeatures.friend.stats.cratesCarried || 0, crate: companionBot.crate.visible } });
+    `);
+    assert.deepEqual({ ...r.far }, { crates: 0, crate: false });
+    assert.deepEqual({ ...r.near }, { crates: 1, crate: true });
+  });
+});

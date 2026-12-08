@@ -698,7 +698,12 @@ function updateCompanionBot(t) {
       const asleep = keloAsleepInBed();
       const nightRest = asleep || (companionIsNightOrSleep() && c.mode !== 'follow');
       const welding = c.mode === 'follow' && state.currentLocKey === 'weld' && !state.isWalking;
-      const hauling = c.mode === 'follow' && typeof carriedObject !== 'undefined' && carriedObject && state.isWalking && !state.riding;
+      const haulingAnywhere = c.mode === 'follow' && typeof carriedObject !== 'undefined' && carriedObject && state.isWalking && !state.riding;
+      // It only carries a crate (and counts it) beside him, and only hands tools (and counts them) once it
+      // is at its spot by the welding table with him there: not while it is still rolling over
+      const hauling = haulingAnywhere && kd < 4;
+      const weldSpot = companionHomeSpot('weld');
+      const atWeld = welding && kd < 3.5 && Math.hypot(weldSpot.x - c.pos.x, weldSpot.z - c.pos.z) < 0.8;
       const chatting = Boolean(c.mode === 'wait' || (state.isPracticing && kd < 4.5 && !companionFetch && c.mode !== 'rest'));
 
       // State transitions for its own roaming
@@ -847,7 +852,7 @@ function updateCompanionBot(t) {
       c.wasHauling = Boolean(hauling);
       let armL = 0.15, armR = 0.15;
       if (hauling) { armL = armR = Math.PI - 0.25; }
-      if (welding) {
+      if (atWeld) {
         if (!companionWeldSince) companionWeldSince = t;
         const cycle = (t - companionWeldSince) % 6;
         c.tool.visible = true;
@@ -869,7 +874,7 @@ function updateCompanionBot(t) {
         }
       }
       c.armL.pivot.rotation.x = -armL + (c.speed > 0.3 && !hauling ? Math.sin(t * 8) * 0.25 : 0);
-      c.armR.pivot.rotation.x = -armR + (c.speed > 0.3 && !hauling && !welding ? -Math.sin(t * 8) * 0.25 : 0);
+      c.armR.pivot.rotation.x = -armR + (c.speed > 0.3 && !hauling && !atWeld ? -Math.sin(t * 8) * 0.25 : 0);
 
       // Time actually spent near him, and nights actually spent by his bed
       if (kd < 6 && !asleep) c.togetherSecs += dt;

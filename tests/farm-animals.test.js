@@ -324,7 +324,7 @@ describe('farm hauler: rig visibility and walking without frames (re-review 2)',
   it('D: a sold cow walks the route to the trailer on the clock when no frames are drawn, in small steps', async (t) => {
     const ctx = setup4(0);
     const r = await runInCtx(ctx, `(async () => {
-      farm2V.lastAnim = 0;
+      farm2V.lastAnim = 0; farm2V.steppedAt = 0;
       const a = farmWorld(66, 44), b = farmWorld(66, 38), c = farmWorld(66, 35);
       const s = farm2NewSprite('a9', 'dairy', a.x, a.z, 'pen');
       s.h = -Math.PI / 2; s.path = [{ x: b.x, z: b.z }, { x: c.x, z: c.z }]; s.pi = 0; s.mode = 'walk';
@@ -338,5 +338,48 @@ describe('farm hauler: rig visibility and walking without frames (re-review 2)',
     assert.equal(r.ok, true, 'arrived');
     assert.ok(r.d < 1, `at the trailer (${r.d.toFixed(2)} u off)`);
     assert.ok(r.maxStep < 1.2, `no jumps: largest step ${r.maxStep.toFixed(2)} u`);
+  });
+});
+
+// Third re-review H: with the camera 331-480 units from the barn the farm is still "near" and its frame still runs,
+// but it doesn't step the animals; the hauler's walk must then step them itself
+describe('farm hauler: cattle walk when the farm frame runs but does not step them (re-review 3)', () => {
+  it('H: camera ~400 u from the barn, frames running: a sold cow still walks to the trailer, in small steps', async (t) => {
+    const THREE = require('three');
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/seasons.js', 'js/agenda.js', 'js/farmdata.js', 'js/farmland.js', 'js/farmmodels.js', 'js/farm.js', 'js/farmlife.js', 'js/farm2models.js', 'js/farm2.js', 'js/farm2year.js', 'js/farm2view.js', 'js/farmhaul.js'], { THREE });
+    const fs = require('node:fs'), path = require('node:path');
+    const scene = fs.readFileSync(path.join(__dirname, '..', 'js', 'scene.js'), 'utf8');
+    runInCtx(ctx, scene.slice(scene.indexOf('var keloFrameWaiters'), scene.indexOf('function runKeloFrameHooks')));
+    const r = await runInCtx(ctx, `(async () => {
+      function farmDayNow() { return 180; }
+      globalThis.farmDayNow = farmDayNow;
+      globalThis.farmDayInfo = d => ({ day: d, doy: 180, season: 'Summer', frozen: false, heat: 0.8, rainH: 0 });
+      globalThis.worldNow = () => ({ year: 1, day: 180, season: 'Summer', hour: 12, isNight: false });
+      globalThis.getAnalyticalGroundHeight = () => 0;
+      window.farmFastFactor = 4;
+      state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES[0] };
+      state.farm.mixed = farm2Default(); state.farm.mixed.startedAt = 1;
+      farmGroup = new THREE.Group(); farmGroup.userData.near = true;
+      globalThis.camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 6000);
+      farm2Ensure3D(); farm2EnsureAnimalMeshes();
+      const barn = farmBuildingRect('barn');
+      camera.position.set(barn.x + 400, 60, barn.z);
+      const a = farmWorld(66, 44), b = farmWorld(66, 38), c = farmWorld(66, 35);
+      const s = farm2NewSprite('a9', 'dairy', a.x, a.z, 'pen');
+      s.h = -Math.PI / 2; s.path = [{ x: b.x, z: b.z }, { x: c.x, z: c.z }]; s.pi = 0; s.mode = 'walk';
+      farm2V.sprites.set('a9', s);
+      // the game's frame keeps running (about 30 a second) the whole time
+      const hook = setInterval(() => farm2AnimalsFrame(performance.now()), 33);
+      let maxStep = 0, px = s.x, pz = s.z;
+      const orig = farm2StepSprite;
+      farm2StepSprite = (...args) => { const m = orig(...args); maxStep = Math.max(maxStep, Math.hypot(s.x - px, s.z - pz)); px = s.x; pz = s.z; return m; };
+      const t0 = Date.now(), ok = await farmHaulWalk([s], 15000);
+      clearInterval(hook);
+      return { ok, ms: Date.now() - t0, maxStep, d: Math.hypot(s.x - c.x, s.z - c.z), dist: Math.round(Math.hypot(camera.position.x - barn.x, camera.position.z - barn.z)) };
+    })()`);
+    t.diagnostic(`camera ${r.dist} u from the barn: arrived ${r.ok} in ${r.ms} ms, ${r.d.toFixed(2)} u off, largest step ${r.maxStep.toFixed(2)} u`);
+    assert.equal(r.ok, true, 'arrived');
+    assert.ok(r.ms < 15000);
+    assert.ok(r.maxStep < 0.6, `largest step ${r.maxStep.toFixed(2)} u`);
   });
 });

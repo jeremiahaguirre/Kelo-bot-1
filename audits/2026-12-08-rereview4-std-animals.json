@@ -1,0 +1,122 @@
+{
+ "branch": "fix/std-animals",
+ "head": "db0447e",
+ "date": "2026-12-08",
+ "result": [
+  {
+   "part": "farm",
+   "items": [
+    {
+     "id": "H",
+     "status": "FIXED",
+     "evidence": "js/farm2view.js:399-403: lastAnim is still set before the `d0 > 330` return, but the new farm2V.steppedAt is set only after it, and only once the sprites really are stepped. js/farmhaul.js:138 farmHaulWalk now checks `now - (farm2V.steppedAt || 0) > 300`. So when the camera is between 330 units and the near cutoff from the barn (or near === false), steppedAt goes stale and farmHaulWalk steps the walking cattle itself. They no longer freeze and then jump. The slowest animHz is 15 (67 ms < 300 ms), so there is no double-stepping at normal frame rates. tests/farm-animals.test.js passes 20/20."
+    },
+    {
+     "id": "K",
+     "status": "PARTLY",
+     "evidence": "Inbound works as claimed. js/farmhaul.js:230-236: after FARM_HAUL_WAIT.in, farmHaulPickSpawn (189-198) walks the real approach road from far to near (East Road, then the plant loop, then Farm Road for east; Helipad Lane for west) and returns the farthest spot where the whole rig is unseen. The path is R.into concatenated with legs.into, so the rig drives one continuous polyline. farmHaulDrive (105-107) places the rig, then waits for farmHaulDrawnFrame before it moves. If no spot is unseen it keeps waiting. On leaving, farmHaulLeaveByRoad (201-208) drives R.out with a stopAt test every 2 units. If the road runs out it waits at the end, then gets a drawn frame before it hides (302). Saves are unaffected: the rig and the visit are not persisted, and farm2TakeIncoming still guards a reload. Two gaps (see new findings): (1) where legs.out hands over to the road, the trailer snaps by about 5 units in view, and this branch only runs while the lane's end is in view; (2) the wait to come in and the wait at the end of the road no longer have any cap."
+    }
+   ],
+   "checked": [
+    {
+     "kind": "item",
+     "id": "K",
+     "status": "PARTLY",
+     "evidence": "Inbound works as claimed. js/farmhaul.js:230-236: after FARM_HAUL_WAIT.in, farmHaulPickSpawn (189-198) walks the real approach road from far to near (East Road, then the plant loop, then Farm Road for east; Helipad Lane for west) and returns the farthest spot where the whole rig is unseen. The path is R.into concatenated with legs.into, so the rig drives one continuous polyline. farmHaulDrive (105-107) places the rig, then waits for farmHaulDrawnFrame before it moves. If no spot is unseen it keeps waiting. On leaving, farmHaulLeaveByRoad (201-208) drives R.out with a stopAt test every 2 units. If the road runs out it waits at the end, then gets a drawn frame before it hides (302). Saves are unaffected: the rig and the visit are not persisted, and farm2TakeIncoming still guards a reload. Two gaps (see new findings): (1) where legs.out hands over to the road, the trailer snaps by about 5 units in view, and this branch only runs while the lane's end is in view; (2) the wait to come in and the wait at the end of the road no longer have any cap.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "I could not refute the PARTLY judgement. I checked it against the code at db0447e.\n\n**Inbound works.** In js/farmhaul.js, farmHaulPickSpawn (189-198) searches R.into joined with legs.into, from the far end inward, for an out-of-view spot. farmHaulDrive (105-107) places the rig there and waits for farmHaulDrawnFrame before it moves. farmHaulVisit (230-236) keeps waiting while no spot is out of view.\n\n**Gap (1), the trailer snap when leaving, is confirmed by working through the east-site geometry.** That site has minX 320 and maxZ -6, FARM_U is 1.6 and FARM_GATE_DM is 10.\n- legs.out (farmHaulLegs, line 24) ends with W(44,10)=(390.4,-22), then W(0,10)=(320,-22), then the lane reversed: (320,-22) to (312,-24).\n- At the end of legs.out, farmHaulPose (49-52) puts the hitch 7.04 units back along the lane, at about (318.8,-22.3). The trailer's rear is 22.24 units back, on the gate segment, at about (334.0,-22.0).\n- farmHaulLeaveByRoad (201-205) then calls farmHaulDrive(R.out, false, 4.2, 0, ...). farmHaulDrive calls farmHaulPlace(P, 0) straight away (line 105). R.out starts with [312,-24] to [298,-22], so farmHaulAt (29) extends backward from P[0] along (0.99,-0.14).\n- That puts the hitch at about (319.0,-25.0), a jump of about 2.7 units, and the rear at about (334.0,-27.1), a jump of about 5.1 units.\n- The trailer's heading turns by about 22 degrees, and the truck's heading changes too, because it is computed from f to h.\n- No farmHaulDrawnFrame or out-of-view check comes before this placement. The only check is s0 > 0, and here s0 is 0.\n- Line 296 enters this branch only when !farmHaulRigUnseen(legs.out, Lo), meaning the rig at the lane's start is in view. So the snap always happens on screen, which breaks the no-pop rule.\n\n**Gap (2), no cap on either wait, is confirmed** by the while loops at lines 233 and 206. Both wait with no timeout while farmHaulBusy stays true. A later visit gives up after 15 minutes (lines 222-223). This is a trade-off made on purpose rather than a pop-in, so it is minor.\n\n**Verdict:** K is PARTLY fixed. The remaining defect is the visible trailer snap of about 5 units and 22 degrees at js/farmhaul.js:105, reached through line 204 when the lane's start is in view."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "Rig's trailer snaps sideways (about 5 units) in view where it turns from the farm lane onto the approach road",
+     "file": "js/farmhaul.js",
+     "line": 205,
+     "severity": "MEDIUM",
+     "scenario": "East site, camera looking at the lane's end when the hauler leaves. At js/farmhaul.js:298, farmHaulRigUnseen(legs.out, Lo) is false, so farmHaulLeaveByRoad starts a new leg P = R.out = [[312,-24],[298,-22],...]. farmHaulDrive calls farmHaulPlace(P, 0) straight away. At s=0 the trailer is extrapolated straight back along the 312->298 line (farmHaulAt, s<0), not along the lane it is on. I computed both poses with the real farmHaulAt/farmHaulPose. End of legs.out: hitch (318.83,-22.29), rear (333.99,-22.00). Start of R.out: hitch (318.97,-25.00), rear (334.02,-27.15). That is a 2.7-unit jump at the hitch and 5.1 units at the rear in one frame, and the truck's heading turns about 22 degrees at the same time. All of it is in view, because this branch only runs when the spot is seen. The west site jumps about 2 units (a 6-degree bend at [182,-170]). Fix: drive legs.out and R.out as one concatenated polyline (as the inbound side already does with R.into.concat(into.slice(1))), with stopAt only past the lane's length.",
+     "verdict": {
+      "real": true,
+      "severity": "MEDIUM",
+      "reason": "Confirmed from the code and by recomputing the poses by hand. The lead's numbers match.\n\n**What happens:** the hauler finishes `legs.out` (`js/farmhaul.js:297`). If the rig is still in view there (the check at line 299), `farmHaulLeaveByRoad` starts a new leg, `P = R.out` (line 203). `farmHaulDrive` then calls `farmHaulPlace(P, 0)` straight away, at line 108, in the same frame and with no wait.\n\n**East site.** The farm is at minX 320, maxZ -6 (`js/sitedata.js:87`), so the lane's end point gz is -22 and `farmLanePoints` is [[312,-24],[320,-22]] (`js/farmland.js:33`).\n- End of `legs.out`: the truck is at (312,-24). The hitch is 4.4 \u00d7 1.6 = 7.04 units back along the lane segment, at (318.83,-22.29). The rear is 22.24 units back, on the z = -22 segment, at (333.99,-22.00).\n- Start of `R.out` (s = 0): `farmHaulAt` (s \u2264 0) extends the 312\u2192298 line backwards. That puts the hitch at (318.97,-25.00) and the rear at (334.02,-27.15).\n- So the hitch jumps about 2.7 units and the trailer's rear about 5.1 units in one frame. The truck's heading also snaps about 22 degrees, from the lane's (-8,-2) direction to the road's (-14,+2).\n\n**West site.** The bend between the lane segment (236,-250)\u2192(182,-170) and the road segment (182,-170)\u2192(140,-120) is about 6 degrees. That gives about a 2.3-unit jump at the rear.\n\n**Why it is seen:** this branch only runs when `farmHaulRigUnseen(legs.out, Lo)` is false, so the rig is in view and the snap breaks the no-pop rule.\n\n**Where it comes from:** the `farmHaulLeaveByRoad` / `FARM_HAUL_ROADS` code is new in this diff (3836eaa..db0447e). The inbound side avoids the same problem by driving one joined path: `R.into.concat(into.slice(1))`.\n\n**Fix:** leave along one joined path too, `legs.out` followed by `R.out.slice(1)`, and check `stopAt` only past the lane's length."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "No cap on the hauler's waits: Kelo's farm job and farmHaulBusy can stay blocked for as long as the camera sees the road",
+     "file": "js/farmhaul.js",
+     "line": 234,
+     "severity": "LOW",
+     "scenario": "farmHaulRigUnseen passes always=true, so only the frustum counts: no distance check and no occlusion, and the camera's far plane is 2400 (js/scene.js:115). With the camera at the east farm facing west (e.g. following Kelo at the pen, where farm2ReceiveAnimals sends him), the lane's end at (312,-24) and the whole ~330-unit approach road back to (65,5.2) sit inside a 45-degree view. farmHaulPickSpawn then returns null every second and `while (!pick && !farmHaulRigUnseen(legs.into,0,false))` loops for as long as the camera stays. farm2ReceiveAnimals/farm2WelcomeAnimals block, with Kelo standing at the pen. The old code gave up after 180 s. Leaving has the same problem: line 207 `while (!farmHaulRigUnseen(P, Math.min(s,L), false)) await farmPause(1000);` has no limit (the old wait capped at 600 s), so farmHaulBusy stays true, and the next visit (farm2ShipDepartures) gives up after 900 s and returns {type:'time'}. Not having the rig pop in is right, but there is no fallback, such as bringing it in from beyond East Road along Workshop Road, or a bounded give-up that reschedules.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "The code supports this claim. In js/farmhaul.js:234, `while (!pick && !farmHaulRigUnseen(legs.into,0,false)) { await farmPause(1000); ... }` has no time limit. In js/farmhaul.js:207 (farmHaulLeaveByRoad), `while (!farmHaulRigUnseen(P, Math.min(s,L), false)) await farmPause(1000);` also has no limit. Before this change the waits were capped: 180 s for arriving (the default in farmHaulWaitUnseen) and 600 s for leaving. farmHaulRigUnseen (line 89) passes always=true to farmHaulBoxUnseen (lines 75-86), so the drawn-frame check is skipped and only the frustum test counts. That test still runs in a hidden tab, where the camera does not move, so the wait cannot end there either. I checked the geometry with three.js using the game's camera (fov 45, 16:9, far 2400, js/scene.js:115). Placed at (420,25,-30), (380,15,-25) or (360,10,-20) and looking west, it has every 4-unit sample of the FARM_HAUL_ROADS.east.into road (with a padded box) inside the frustum. In that case farmHaulPickSpawn returns null, as the test at tests/farm-animals.test.js:410 itself asserts (\"it keeps waiting\"), and the loop at line 234 never ends. Meanwhile farm2ReceiveAnimals (line 367) and farm2WelcomeAnimals (js/farm2.js:370) keep Kelo standing at the pen. The camera following him stays still, so a view pointed west keeps the condition true. The same applies to leaving: farmHaulBusy stays true, and the next farmHaulVisit gives up after 900 s and returns {type:'time'}. Not letting the rig pop in is right, but nothing bounds the wait or offers a fallback. Severity is LOW because it needs the camera to keep the whole approach road in view."
+     }
+    }
+   ]
+  },
+  {
+   "part": "comp-merge",
+   "items": [
+    {
+     "id": "I",
+     "status": "FIXED",
+     "evidence": "js/companions.js:1342 companionPetSniffsTreat now sets p.lostTarget (not companionTreat). companionPetLostTreatTick (js/companions.js:1352-1354) clears lostTarget whenever mode !== 'eat' or a real companionTreat exists. Mode changes to fetch, follow or alert all leave 'eat', so the tick drops the target on the next frame. The eat timeout also clears it (js/companions.js:1408). The treat stays in companionLostTreats with its mesh visible. The goal and eating code use companionTreat || p.lostTarget (1446-1447, 1511-1512). On eating, the treat is spliced out and disposed, and only the matching reference is nulled (1569-1575). With several lost treats, the pet goes back to 'roam' 1.5 s after eating one and sniffs for the next. A reachable lost treat is still eaten: it goes eat, then reaches the treat, then eatenFor reaches 2.5 s. Lost treats were never saved, before or after this change (only entry.spot is persisted, js/companions.js:504-510), so this is not a save regression. Test 'called away (a Call)...' passes."
+    },
+    {
+     "id": "J",
+     "status": "FIXED",
+     "evidence": "js/companions.js:1345 sets lostUntil = now+20. The tick (1355-1360) gives up when now > lostUntil or stuckTime > 6: it sets skipUntil = now+120, clears the target, switches to roam and picks a new roam target. The sniff loop skips the treat while now < skipUntil (1334). stuckTime grows during the eat approach (1489) and companionPlan does not reset it. Test 'gives up after 20 s (or 6 s stuck)...' passes. Two edge cases are listed in newFindings: the 20 s also counts time spent eating, and skipUntil uses the pet's own clock."
+    },
+    {
+     "id": "M",
+     "status": "FIXED",
+     "evidence": "git diff HEAD^2..HEAD -- js/lacoast.js: compared with main, the merge only (a) removes main's old flat-plane circling gulls from the sailboat block, (b) adds the single call laBuildGulls(W, pz) after that block (js/lacoast.js:1329), and (c) adds laBuildGulls and GULL_MIN_R (1403-1479). fix/std-la's sailboats are kept as-is: they use laneX = min(shoreX-55, pierFar-20), and pierFar comes from laPierEndPlan(...).deck.x0. laBoatCourse is defined once (1484). laBuildGulls, GULL_MIN_R and laBoatCourse each have a single definition across js/*.js. Gulls land only on beach spots (x from shore+2 to promenade-2), so not on the new pier end, which is over the sea. LA has no gull/fishing interaction: the fishing landing in js/lapier.js is a structure only, and pastimes fishing is at home. node --check passes on all js/tests files. npm test: 275/275 pass, 0 fail."
+    }
+   ],
+   "checked": [
+    {
+     "kind": "new",
+     "title": "Gulls land under, and take off through, the pier deck",
+     "file": "js/lacoast.js",
+     "line": 1421,
+     "severity": "LOW",
+     "scenario": "beachSpot() picks x between shore+2 and promenade-2 (sheet px 272..316) and z in pierZ\u00b160. The pier walk (js/lacoast.js:107, px 180..298 x 700..790, deck at Y=1, piles every 4.5x5 units) covers about 59% of that x range and about 37 of the 120 z units, so roughly 18% of picks fall under the deck. laGroundLocal is analytic terrain (sand around -0.5), not the deck. A gull landing there flies a straight 3D line from soaring altitude (up to ~29 units) and crosses y=1 inside the deck footprint. It then stands under the deck, possibly inside a pile. On take-off it climbs 2.56 u/s while moving 14.4 u/s and passes up through the planks. Kelo walks this deck, so the clipping is visible. The bug predates this round: the gulls were already in the branch at 3836eaa. The merge did not cause it.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "I checked this against the code at db0447e and it holds. In js/lacoast.js:1415-1418, beachSpot() picks x between beachX0 = shoreX+2 (sheet px about 274.8) and beachX1 = promenade.x0-2 (about px 313.2). It picks z as pierZ \u00b1 60. laBuildGulls is called with pz = W.pier.walk.b.z - 2.6, which is about 15.7, so z runs from about -44 to 76. The pier walk deck (lacoast.js:107-114) spans px 180..298 and sheet y 700..790, which is z -19.1..18.3, at LA_PIER_Y = 1. That covers about 60% of the x range and about 31% of the z range. The ramp (px 298..318, y 715..775) also lies over part of the rest. So roughly 19% or more of picks land under the deck. The landing height is laGroundLocal (lamap.js:38), which is analytic sand: about -0.45 at px 285, under a deck whose underside is at 0.7. The 'land' mode (lacoast.js:1457-1463) flies a straight 3D line from soaring altitude, which can be up to ground + 28.8. The line therefore crosses y = 1 a few units from a target that can sit up to about 18 units inside the deck, so the gull passes through the planks. Take-off (lines 1446-1453) puts the gull in a circle at 14.4 u/s and climbs it at 2.56 u/s from under the deck, so it rises up through the planks too. The gull can also stand inside one of the 0.25-radius piles. Nothing in the code excludes the pier footprint. The same beachSpot exists at 3836eaa (line 1276), so the bug predates the merge. The defect is visual only and does not break anything, so LOW."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "Lost-treat 20 s limit also counts eating time: the pet can abandon a treat mid-chew",
+     "file": "js/companions.js",
+     "line": 1355,
+     "severity": "LOW",
+     "scenario": "lostUntil = now+20 is set when the pet sniffs the treat, and the tick checks now > lostUntil even while the pet is eating (goalD < 0.15). Eating takes COMPANION_TREAT_EAT_SECS = 2.5 s. Example: a cat (trot 2.4 u/s) whose A* detour gets it to the treat at 18.5 s starts eating. At 20 s it gives up: it walks off mid-chew, the treat stays whole on the ground (eatenFor is reset next time), and it is skipped for 2 min. The tick should not time out while the pet is eating, or the timer should stop once it arrives.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "I confirmed this in the code; I did not run it. The lost-treat logic is new in this diff (3836eaa..db0447e). When the pet sniffs a treat, companionPetSniffsTreat sets p.lostUntil = now + 20 and best.eatenFor = 0 (js/companions.js:1338 and 1345). Every frame, companionPetLostTreatTick checks `if (now > p.lostUntil || p.stuckTime > 6)` at js/companions.js:1355 and never checks whether the pet is already eating. Eating is computed later in the same frame (eatT/eating at 1511-1512, where goalD < 0.15), and eatenFor only increases there (1564) until it reaches COMPANION_TREAT_EAT_SECS = 2.5 (line 52). The 20 s timer is not stopped when the pet reaches the treat. So if the pet arrives after about 17.5 s, which is possible with a long A* detour, the tick clears lostTarget, sets skipUntil = now + 120 and switches the pet to roam. The pet walks away mid-chew and leaves the treat whole on the ground, and it skips that treat for 2 minutes. eatenFor is reset to 0 on the next sniff. The window is narrow (the pet must arrive late but not get stuck for 6 s), and nothing pops in or out of view, so it is a minor behaviour glitch: LOW. Fix: skip the timeout while the pet is within eating distance, or stop the timer on arrival."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "skipUntil uses the pet's own clock: after the pet is rebuilt, a skipped treat is ignored far longer than 2 min",
+     "file": "js/companions.js",
+     "line": 1356,
+     "severity": "LOW",
+     "scenario": "skipUntil = p.clock + 120. p.clock starts at 0 on every new pet (js/companions.js:1266), and the pet is rebuilt when its kind changes (js/companions.js:1192, disposeCompanionPet). Example: the dog gives up on a lost treat at clock 3000, so skipUntil = 3120. The player switches to a cat, whose clock starts at 0. The cat ignores that treat for 52 minutes instead of 2, while companionLostTreats keeps it.",
+     "verdict": {
+      "real": false,
+      "severity": "NONE",
+      "reason": "The scenario can't happen. disposeCompanionPet (js/companions.js:1276) is called in only one place, buildPet3D at js/companions.js:1192, and only when petKind() differs from the built pet's kind. petKind() (js/companions.js:674) reads state.unlockedFeatures.pet.kind. The only place that kind is written is enableWishFeature (js/wishfeatures.js:150), inside `if (!already)`, so it is set once when the pet is first unlocked and never changed after that. No code anywhere lets the player switch a dog to a cat during a session, and nothing else reassigns state.unlockedFeatures.pet. Lost treats live only in memory: companionLostTreats is a module const (js/companions.js:93), its only push is at js/companions.js:2110, and it is never saved. A page reload therefore clears any stale skipUntil together with the treat. While the pet stays the same, p.clock only goes up, so skipUntil = now + 120 (js/companions.js:1356) is a correct 2-minute window on that pet's clock. The \"player switches to a cat\" step does not exist in the code, so the treat cannot be ignored for longer than 2 minutes."
+     }
+    }
+   ]
+  }
+ ]
+}

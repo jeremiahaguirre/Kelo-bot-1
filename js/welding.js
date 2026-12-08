@@ -1341,7 +1341,7 @@ function updateWeldArc(dt) {
       pts.forEach((p, i) => {
         if (p.life < p.max) {
           p.life += dt;
-          p.vy -= 3.2 * dt;
+          p.vy -= 9.81 * 1.6 * dt;   // (real gravity, 1.6 units a metre)
           p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
           const onTable = Math.abs(p.x - WELD_STUDIO.x) < 1.2 && Math.abs(p.z - WELD_STUDIO.z) < 0.7;
           const floorY = onTable ? tableY : (weldStudio.gy + 0.06);

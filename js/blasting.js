@@ -83,7 +83,7 @@ function blastFrame(now) {
       F.puffs.forEach(m => { m.position.addScaledVector(m.userData.v, dt); m.userData.v.multiplyScalar(0.96); m.scale.setScalar(1 + F.t * 2.2); m.material.opacity = Math.max(0, 0.75 - F.t * 0.12); });
       F.rocks.forEach(m => {
         if (m.position.y < -0.2 + 0.1 && m.userData.v.y < 0) return;   // landed
-        m.userData.v.y -= 22 * dt; m.position.addScaledVector(m.userData.v, dt); m.rotation.x += dt * 6; m.rotation.z += dt * 5;
+        m.userData.v.y -= 9.81 * 1.6 * dt; m.position.addScaledVector(m.userData.v, dt); m.rotation.x += dt * 6; m.rotation.z += dt * 5;
         const gy = getAnalyticalGroundHeight(F.root.position.x + m.position.x, F.root.position.z + m.position.z) - F.root.position.y;
         if (m.position.y < gy + 0.1) { m.position.y = gy + 0.1; m.userData.v.set(0, 0, 0); }
       });

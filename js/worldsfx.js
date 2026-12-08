@@ -427,14 +427,18 @@
       }
     }
 
-    // 10. Workshop spindle hum, dust/fume extractor airflow & welding arc crackle
-    const isWelding = typeof state !== 'undefined' && Boolean(state.isBuilding);
-    const isMachining = typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning);
+    // 10. Workshop spindle hum, dust/fume extractor airflow & welding arc crackle: the crackle only while an
+    // arc really burns (js/welding.js weldRig.arc, the garage MIG and plasma table js/cnc.js wsArc), from where it is
+    const studioArc = typeof weldRig !== 'undefined' && weldRig.arc;
+    const shopArc = typeof wsArc !== 'undefined' && wsArc.on;
+    const isWelding = Boolean(studioArc || shopArc);
+    const isMachining = typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning) && !shopArc;
     if (!inLA && (isWelding || isMachining)) {
       const ws = typeof WORKSHOP_SITE !== 'undefined' ? WORKSHOP_SITE : null;
-      const wx = isMachining && ws ? ws.x : (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.weld ? MAP_LAYOUT.weld.x : 50.7);
-      const wz = isMachining && ws ? ws.z : (typeof MAP_LAYOUT !== 'undefined' && MAP_LAYOUT.weld ? MAP_LAYOUT.weld.z : -24.7);
-      const wAtt = wsfxDistAtten(wx, 1.8, wz, 16, 80);
+      const ap = studioArc ? weldRig.arcAt : shopArc ? wsArc.at : null;
+      const wx = ap ? ap.x : ws ? ws.x : 50.7;
+      const wz = ap ? ap.z : ws ? ws.z : -24.7;
+      const wAtt = wsfxDistAtten(wx, ap ? ap.y : 1.8, wz, 16, 80);
       nodes.workshop.filter.frequency.setTargetAtTime(isWelding ? 1850 + Math.sin(t * 37) * 450 : 720, t, 0.05);
       nodes.workshop.gain.setTargetAtTime(wAtt * (isWelding ? 0.028 : 0.020), t, 0.06);
       nodes.workshop.osc.frequency.setTargetAtTime(isMachining ? 132 : 96, t, 0.06);

@@ -302,7 +302,8 @@ registerWorkshopMachine({
         ctx.face(LIFT2.x, LIFT2.z);
         await machineStep(ctx, 'MIG welding the cracked frame', 4500, (k, t) => {
           wsGlowSet(u.tip, Math.random());
-          if (typeof wsSpray === 'function') wsSpray(ctx.model, new THREE.Vector3(0.38, 0.62, 0.2), { color: 0xffb74d, rate: 3, speed: 1.2, up: 0.9, size: 0.012, floor: 0.02, life: 0.45, max: 36 });
+          // the arc at the gun's tip: its light, its sparks and its crackle (js/cnc.js wsArcSet)
+          if (typeof wsArcSet === 'function') wsArcSet(ctx.model, 0.38, 0.62, 0.2, 'mig');
         }, 'Helmet down. A nice stack of dimes.');
         wsGlowSet(u.tip, 0);
         if (typeof wsClearSpray === 'function') wsClearSpray(ctx.model);
@@ -392,7 +393,7 @@ registerWorkshopMachine({
           u.torch.position.z = a.z + (b.z - a.z) * uu;
           u.arc.visible = b.down;
           wsGlowSet(u.arc, b.down ? 0.8 + Math.random() * 0.2 : 0);
-          if (b.down) wsSpray(m, new THREE.Vector3(u.gantry.position.x + 0.06, 0.6, u.torch.position.z), { color: 0xffa94d, rate: 3, speed: 0.4, up: -0.2, size: 0.012, floor: 0.0, life: 0.4, max: 40 });
+          if (b.down) wsArcSet(m, u.gantry.position.x + 0.06, 0.6, u.torch.position.z, 'plasma');
         }, 'Shade 5 lenses down. The arc screams through the steel.');
         wsGlowSet(u.arc, 0);
         wsClearSpray(m);

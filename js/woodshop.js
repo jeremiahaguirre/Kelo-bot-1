@@ -330,7 +330,7 @@ const WOOD_PROJECTS = {
 };
 
 function sawdust(model, at, color = 0xe8cfa0) {
-      if (typeof wsSpray === 'function') wsSpray(model, at, { color, rate: 3, speed: 0.6, up: 1.0, size: 0.012, gravity: 2.5, floor: 0.02, life: 0.8, max: 40 });
+      if (typeof wsSpray === 'function') wsSpray(model, at, { color, rate: 3, speed: 0.6, up: 1.0, size: 0.012, drag: 4, floor: 0.02, life: 0.8, max: 40 });
     }
 
 registerWorkshopMachine({

@@ -14,6 +14,9 @@
 //   - Waldrich Coburg Taurus: a giant gantry mill in its own high bay
 
 // --- Chips, dust and coolant ------------------------------------------------------------------------
+// Real gravity in world units (9.81 m/s² at 1.6 units a metre): chips, sparks and droplets fall at it; light
+// dust floats by drag (opts.drag: velocity times e^-drag·dt), not by weaker gravity
+const KELO_G = 9.81 * 1.6;
 // A small pool of particles per machine while it cuts (they fly, fall and fade)
 function wsSpray(model, from, opts) {
       const u = model.userData;
@@ -40,7 +43,8 @@ function wsSpray(model, from, opts) {
       }
       u.spray = u.spray.filter(p => {
         p.userData.life += dt;
-        p.userData.v.y -= (opts.gravity === undefined ? 4 : opts.gravity) * dt;
+        p.userData.v.y -= (opts.gravity === undefined ? KELO_G : opts.gravity) * dt;
+        if (opts.drag) p.userData.v.multiplyScalar(Math.exp(-opts.drag * dt));
         p.position.addScaledVector(p.userData.v, dt);
         if (p.position.y < (opts.floor || 0)) { p.position.y = opts.floor || 0; p.userData.v.set(0, 0, 0); }
         p.rotation.x += 12 * dt;
@@ -48,6 +52,76 @@ function wsSpray(model, from, opts) {
         return true;
       });
     }
+
+// --- An arc at a machine (the garage MIG welder, the plasma table) -----------------------------------
+// Like the welding studio's (js/welding.js): an additive spark pool and a blue-white light that stay in the
+// scene (the light at 0 when no arc), and the arc's place and kind for its sound (js/worldsfx.js). Called
+// every frame the arc burns, with the arc's point in the model's own units; it goes out by itself a moment
+// after the calls stop.
+const WS_ARC_SPARKS = 64;
+const wsArc = { on: false, kind: '', at: null, floor: 0, until: 0, light: null, sparks: null, p: null, due: 0, last: 0 };
+function wsArcBuild() {
+      if (wsArc.sparks || typeof scene === 'undefined' || !scene) return Boolean(wsArc.sparks);
+      wsArc.at = new THREE.Vector3();
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(WS_ARC_SPARKS * 3).fill(-99), 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(WS_ARC_SPARKS * 3), 3));
+      const tex = typeof weldGlowTexture === 'function' ? weldGlowTexture('rgba(255,255,255,1)', 'rgba(255,220,150,0.9)', 'rgba(255,120,20,0)') : null;
+      wsArc.sparks = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.03, map: tex, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      wsArc.sparks.frustumCulled = false;
+      wsArc.sparks.userData.fx = 'arc sparks';
+      wsArc.p = Array.from({ length: WS_ARC_SPARKS }, () => ({ life: 1, max: 1, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0 }));
+      const decay = typeof KELO_LIGHTING !== 'undefined' ? KELO_LIGHTING.lamps.forgeArc.decay : 2;
+      wsArc.light = new THREE.PointLight(0xcfe3ff, 0, 8, decay);
+      wsArc.light.userData.fx = 'arc light';
+      scene.add(wsArc.sparks, wsArc.light);
+      return true;
+    }
+function wsArcSet(model, lx, ly, lz, kind) {
+      if (!wsArcBuild()) return;
+      model.updateWorldMatrix(true, false);
+      wsArc.at.set(lx, ly, lz);
+      model.localToWorld(wsArc.at);
+      wsArc.floor = model.getWorldPosition(wsArc.light.position).y + 0.02;
+      wsArc.light.position.copy(wsArc.at);
+      wsArc.on = true; wsArc.kind = kind; wsArc.until = performance.now() + 150;
+    }
+function wsArcFrame(now) {
+      if (!wsArc.sparks) return;
+      const dt = wsArc.last ? Math.min(0.1, Math.max(0, (now - wsArc.last) / 1000)) : 0;
+      wsArc.last = now;
+      if (wsArc.on && now > wsArc.until) wsArc.on = false;
+      const plasma = wsArc.kind === 'plasma';
+      wsArc.light.intensity = wsArc.on ? (typeof KELO_LIGHTING !== 'undefined' ? KELO_LIGHTING.lamps.forgeArc.intensity : 14) * (0.7 + Math.random() * 0.5) : 0;
+      // sparks: born at the arc (a MIG puddle spits a few, a plasma cut throws a stream down through the plate)
+      if (wsArc.on) {
+        wsArc.due = Math.min(12, wsArc.due + (plasma ? 160 : 70) * dt);
+        for (let i = 0; i < WS_ARC_SPARKS && wsArc.due >= 1; i++) {
+          const s = wsArc.p[i];
+          if (s.life < s.max) continue;
+          wsArc.due -= 1;
+          const a = Math.random() * Math.PI * 2, sp = (plasma ? 1.5 : 2.5) * (0.4 + Math.random());
+          s.life = 0; s.max = 0.4 + Math.random() * 0.6; s.x = wsArc.at.x; s.y = wsArc.at.y; s.z = wsArc.at.z;
+          s.vx = Math.cos(a) * sp; s.vy = plasma ? -1.5 - Math.random() * 2 : Math.random() * sp; s.vz = Math.sin(a) * sp;
+        }
+      }
+      const pos = wsArc.sparks.geometry.attributes.position, col = wsArc.sparks.geometry.attributes.color;
+      let alive = 0;
+      for (let i = 0; i < WS_ARC_SPARKS; i++) {
+        const s = wsArc.p[i];
+        if (s.life < s.max) {
+          s.life += dt; s.vy -= KELO_G * dt;
+          s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+          if (s.y < wsArc.floor) { s.y = wsArc.floor; s.vy *= -0.35; s.vx *= 0.6; s.vz *= 0.6; }
+          const k = 1 - s.life / s.max;
+          col.setXYZ(i, 1.4 * k + 0.3, 0.9 * k * k + 0.1, 0.4 * k * k * k);
+          pos.setXYZ(i, s.x, s.y, s.z);
+          alive++;
+        } else if (s.y !== -99) { s.y = -99; col.setXYZ(i, 0, 0, 0); pos.setXYZ(i, 0, -99, 0); alive++; }
+      }
+      if (alive) { pos.needsUpdate = true; col.needsUpdate = true; }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(wsArcFrame);
 
 function wsClearSpray(model) {
       const u = model.userData;
@@ -172,7 +246,7 @@ function routerPlan(def, job) {
               const g = grooves[grooves.length - 1];
               if (g && b.down) g.scale.x = Math.max(0.001, g.userData.full * uu);
               grooves.slice(0, -1).forEach(gg => { gg.scale.x = gg.userData.full; });
-              if (b.down) wsSpray(m, new THREE.Vector3(u.gantry.position.x + 0.2, u.bedTop + 0.06, u.carriage.position.z), { color: mdf ? 0xa47f55 : 0xe8cfa0, rate: 2, speed: 0.5, up: 1.2, size: 0.012, gravity: 2.5, floor: u.bedTop + 0.04, life: 0.7 });
+              if (b.down) wsSpray(m, new THREE.Vector3(u.gantry.position.x + 0.2, u.bedTop + 0.06, u.carriage.position.z), { color: mdf ? 0xa47f55 : 0xe8cfa0, rate: 2, speed: 0.5, up: 1.2, size: 0.012, drag: 4, floor: u.bedTop + 0.04, life: 0.7 });
             });
             routerHead(u, 0, 0, 0);
             wsClearSpray(m);
@@ -279,7 +353,7 @@ async function haasCycle(ctx, u, title, ms, name) {
         wsSpray(m, tip, { color: /steel/i.test(name) ? 0x6b7280 : 0xd1d5db, metal: true, rate: 2, speed: 0.8, up: 0.8, size: 0.01, floor: u.plate.y - 0.15, life: 0.6, max: 30 });
         u.coolant = u.coolant || { color: 0x60a5fa };
         if (!u.coolMat) u.coolMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.65, depthWrite: false });
-        wsSpray(m, tip.clone().add(new THREE.Vector3(0, 0.12, 0.04)), { mat: u.coolMat, rate: 3, speed: 0.4, up: 0.1, size: 0.02, gravity: 6, floor: u.plate.y - 0.15, life: 0.45, max: 70 });
+        wsSpray(m, tip.clone().add(new THREE.Vector3(0, 0.12, 0.04)), { mat: u.coolMat, rate: 3, speed: 0.4, up: 0.1, size: 0.02, floor: u.plate.y - 0.15, life: 0.45, max: 70 });
       });
       wsClearSpray(m);
       if (u.streams) u.streams.visible = false;
@@ -381,7 +455,7 @@ registerWorkshopMachine({
             const tip = new THREE.Vector3(u.slide.position.x, 0.98, u.gantry.position.z + 0.5);
             wsSpray(m, tip, { color: 0xc9a227, metal: true, rate: 3, speed: 1.2, up: 1, size: 0.035, floor: 0.6, life: 0.8, max: 40 });
             if (!u.coolMat) u.coolMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.6, depthWrite: false });
-            wsSpray(m, tip.clone().add(new THREE.Vector3(0, 0.4, 0)), { mat: u.coolMat, rate: 3, speed: 0.6, up: 0.1, size: 0.04, gravity: 6, floor: 0.65, life: 0.4, max: 80 });
+            wsSpray(m, tip.clone().add(new THREE.Vector3(0, 0.4, 0)), { mat: u.coolMat, rate: 3, speed: 0.6, up: 0.1, size: 0.04, floor: 0.65, life: 0.4, max: 80 });
           });
           wsClearSpray(m);
           mmSetTower(u.tower, 'idle');

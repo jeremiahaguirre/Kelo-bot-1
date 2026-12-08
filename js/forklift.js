@@ -782,7 +782,17 @@ async function forkliftCarryBuildParts(p, sub) {
             for (const leg of plan.legs) {
               if (leg.kind === 'drive' || leg.kind === 'back') {
                 ctx.say(`Forklift: ${leg.say.toLowerCase()}`);
-                await forkliftDrivePoses(v, leg.poses);
+                // (window.__wsHold = 'forklift' holds the loaded drive half way, for a picture)
+                const holdHere = leg.loaded && leg.kind === 'drive' && window.__wsHold && /forklift/i.test(window.__wsHold);
+                const half = holdHere ? Math.floor(leg.poses.length / 2) : leg.poses.length;
+                await forkliftDrivePoses(v, leg.poses.slice(0, half + 1));
+                if (holdHere) {
+                  window.__wsHeld = 'forklift';
+                  const t0 = Date.now();
+                  while (window.__wsHold && /forklift/i.test(window.__wsHold) && Date.now() - t0 < 600000) await tripPause(100);
+                  window.__wsHeld = null;
+                  await forkliftDrivePoses(v, leg.poses.slice(half));
+                }
               } else if (leg.kind === 'lift') {
                 ctx.say(`Forklift: picking up the ${what}`);
                 const m = vehicleMeshes[v.id];

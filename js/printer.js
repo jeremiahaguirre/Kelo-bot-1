@@ -726,7 +726,7 @@ function printerTick() {
         else collectPrint('Collecting a Print');
       }
     }
-if (typeof perfEvery === 'function') perfEvery(5000, printerTick); else setInterval(printerTick, 5000);
+if (typeof perfEvery === 'function') perfEvery(5000, printerTick);
 
 // The print is done (or stopped where it failed or ran dry): he goes to the printer, takes it off the
 // bed or deals with what went wrong, exactly as when he watched it through

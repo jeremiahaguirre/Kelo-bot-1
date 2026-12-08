@@ -154,8 +154,19 @@ function laDriveLaneBusy(d, list, p, ax, az) {
       }
       return false;
     }
-function laDriveInBox(list, d, c, box) {
-      for (let i = 0; i < list.length; i++) { const o = list[i]; if (o !== d && o.pos && Math.abs(o.pos.x - c.x) < box && Math.abs(o.pos.z - c.z) < box) return true; }
+// A car in the crossing's box, or one that will be in it in 1.5 s at its speed (seen coming, so the driver eases
+// off in time rather than braking hard when it arrives). Not one going d's way (ax, az): that is the car ahead,
+// which d follows through.
+function laDriveInBox(list, d, c, box, ax, az) {
+      for (let i = 0; i < list.length; i++) {
+        const o = list[i];
+        if (o === d || !o.pos) continue;
+        const oy = o.car ? o.car.rotation.y : 0, fx = Math.cos(oy), fz = -Math.sin(oy);
+        if (ax !== undefined && o.car && fx * ax + fz * az > 0.5) continue;
+        if (Math.abs(o.pos.x - c.x) < box && Math.abs(o.pos.z - c.z) < box) return true;
+        const ahead = (o.v || 0) * 1.5, px = o.pos.x + fx * ahead, pz = o.pos.z + fz * ahead;
+        if (ahead > 0.5 && Math.abs(px - c.x) < box && Math.abs(pz - c.z) < box) return true;
+      }
       return false;
     }
 // Kelo-1 walking about LA (not riding in a Kuber)
@@ -206,7 +217,7 @@ function laDrive(W, d, dt) {
           c.committed = line < v * v / (2 * (st === 'amber' ? K.brakeLight : K.brakeHard));
         }
         let hold = st !== 'green' && !c.committed;
-        if (!hold && T) hold = laDriveInBox(T.cars, d, c.c, box) || (T.others ? laDriveInBox(T.others, d, c.c, box) : false);
+        if (!hold && T) hold = laDriveInBox(T.cars, d, c.c, box, ax, az) || (T.others ? laDriveInBox(T.others, d, c.c, box, ax, az) : false);
         if (!hold && W.crowd && W.crowd.people) for (const pp of W.crowd.people) {
           const r = pp.root.position;
           if (Math.abs(r.x - c.c.x) < zebra && Math.abs(r.z - c.c.z) < zebra && Math.abs((r.x - p.x) * az - (r.z - p.z) * ax) < 2.6) { hold = true; break; }
@@ -241,7 +252,8 @@ function laDrive(W, d, dt) {
       let ns = s + (v + nv) / 2 * dt;
       // (a stop it is braking for in the usual way ends exactly there; something too close to stop for, it
       // brakes as hard as it can and stops where it does)
-      if (ns > d.stopS && d.aReq <= K.brakeHard) { ns = Math.max(s, d.stopS); nv = 0; }
+      // (and never harder than it can: it comes to rest there only from a speed it can lose in this step)
+      if (ns > d.stopS && d.aReq <= K.brakeHard) { ns = Math.max(s, d.stopS); nv = v <= K.brakeHard * dt ? 0 : Math.max(0, v - K.brakeHard * dt); }
       if (nv < 0.02) nv = 0;
       d.braking = nv < v - 0.05 * dt || (nv === 0 && d.vCap < 0.05);
       d.v = nv;

@@ -287,6 +287,21 @@ describe('LA Kubers: routes and driving', () => {
     assert.ok(K.door.x0 < K.seat.x - half && K.door.x1 > K.seat.x + half, 'the door opening is wider than him');
     assert.ok(Math.abs(K.w - S.W) < 1e-9 && Math.abs(K.len - S.L) < 1e-9 && Math.abs(K.kerbOff - (11.6 - 0.48 - S.W / 2)) < 1e-6);
   });
+  it('a crossing: sees a car coming into its box 1.5 s ahead; does not hold for one going its own way', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const c = { x: 0, z: 0 }, box = 12.1, mk = (x, z, ry, v) => ({ pos: { x, z }, v, car: { rotation: { y: ry } } });
+      const d = {};
+      // d heading +x (ax 1, az 0); a car on the cross street heading -z (ry = pi/2: forward (0, -1)), 20 units out at 10 units/s
+      const coming = mk(0, 25, Math.PI / 2, 10), parked = mk(0, 25, Math.PI / 2, 0), sameWay = mk(0, 0, 0, 3), across = mk(0, 0, Math.PI / 2, 3);
+      return { coming: laDriveInBox([coming], d, c, box, 1, 0), parked: laDriveInBox([parked], d, c, box, 1, 0),
+        sameWay: laDriveInBox([sameWay], d, c, box, 1, 0), across: laDriveInBox([across], d, c, box, 1, 0) };
+    })()`);
+    assert.equal(r.coming, true, 'a car 1.5 s from the box');
+    assert.equal(r.parked, false, 'a stopped car outside it');
+    assert.equal(r.sameWay, false, 'the car ahead going its way');
+    assert.equal(r.across, true, 'a car in it, crossing');
+  });
   it('people on foot cross with the green going their way, never on amber or red', () => {
     const ctx = setup();
     const r = runInCtx(ctx, `(() => {

@@ -46,9 +46,9 @@ All coordinates are world units; the map is below.
        │ receiving dock door 4.2 m on the east side, to the haul road  │◄── haul road
  z -31.6└───────────────────────────────────────────────────────┘
        │      FORKLIFT ROAD 4.1 m (6.6 u), east–west, z -31.6 to -25        │
- z -25 ┌─── HANGAR (deeper, d 14→17) ──┐┌── WING: C machining ──┐
-       │ bay 1 12.7 u deep              ││ Haas VS-1, Haas VS-3, racks,│
-       │ x 24.1–45.1                    ││ weld table, bench           │
+ z -25 ┌─── HANGAR (22 × 17 u, was 21 × 14) ┐┌── WING: C machining ──┐
+       │ bay 1 17 × 12.7 u              ││ Haas VS-1, Haas VS-3, racks,│
+       │ x 23.1–45.1                    ││ weld table, bench           │
  z  -8 └──── big door 18.4 u ─────┘└──── door 4 (re-aligned) ──┘
        │ APRON (new) 13 × 5 m, above lake level │  SHOP (old floor 1 becomes
  z  -0 └────────────────────────────┘    receiving / parts staging)

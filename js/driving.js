@@ -512,7 +512,8 @@ function drvArticStep(m, err, p, dist, dt, me) {
 function drvArticClipped(me, p, heading) {
       const pts = typeof me.artic.corners === 'function' ? me.artic.corners(me.v, p, heading) : [];
       // (its own parked footprint is still among the obstacles for a moment after he climbs in: not counted)
-      const own = typeof worldObstacles !== 'undefined' ? worldObstacles.filter(o => o.parkedMachine && o.parkedMachine === me.v.id) : [];
+      // (nor is the machine on its deck: it rides on the trailer)
+      const own = typeof worldObstacles !== 'undefined' ? worldObstacles.filter(o => o.parkedMachine && (o.parkedMachine === me.v.id || (me.v.load && o.parkedMachine === me.v.load))) : [];
       if (own.length) worldObstacles = worldObstacles.filter(o => !own.includes(o));
       try {
         for (const [x, z] of pts) if (drvSpotBlocked(x, z, me, 0.15)) return [+x.toFixed(1), +z.toFixed(1)];

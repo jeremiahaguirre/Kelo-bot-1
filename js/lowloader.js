@@ -268,6 +268,18 @@ function lowloaderFrame() {
         dx /= d; dz /= d;
         let rel = Math.atan2(-dz, dx) - a;
         rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+        // Backing up, a semi-trailer's angle grows unless the driver counter-steers; he does (a short straight
+        // reverse, js/lowloader.js lowloaderRecover), which brings it back in line over about a trailer length
+        // of travel (the tractor's small steering corrections are not drawn)
+        if (u.llLastK) {
+          const mvx = kx - u.llLastK.x, mvz = kz - u.llLastK.z, back = mvx * Math.cos(a) - mvz * Math.sin(a);
+          if (back < -1e-4 && back > -5) {
+            rel *= Math.exp(back / Lt);
+            const tt = a + rel;
+            u.llAxle.x = kx - Math.cos(tt) * Lt; u.llAxle.z = kz + Math.sin(tt) * Lt;
+          }
+        } else u.llLastK = { x: kx, z: kz };
+        u.llLastK.x = kx; u.llLastK.z = kz;
         if (Math.abs(rel) > LL_MAX_ARTIC) rel = Math.sign(rel) * LL_MAX_ARTIC;
         const t = a + rel;
         u.llAxle.x = kx - Math.cos(t) * Lt; u.llAxle.z = kz + Math.sin(t) * Lt;

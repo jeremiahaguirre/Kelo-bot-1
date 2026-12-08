@@ -256,6 +256,32 @@ const llAnim = {};   // per rig id: a load or unload in progress (the machine's 
 // over the gooseneck, the bucket 1.42 m up). Set while it rides on the deck, its own pose back once it is off.
 const LL_HAUL_POSE = { excavator: { boom: -0.3, stick: -2.8, bucket: 0.8 } };
 const llHaulSaved = {};   // machine id -> its pose before the haul pose
+const llLive = new Set();   // machines going up or down the ramps in this session (not saved)
+// After a reload: a machine whose loading or unloading was cut off part way (marked in the save, not going on
+// now) is put back where it stood before the loading, or at the foot of the ramps after the unloading, so it
+// never sits on the ground under the trailer; the job is tried again from there
+let llResumed = false;
+function llResumeLoads() {
+      if (!Array.isArray(state.vehicles) || typeof vehicleMeshes === 'undefined') return;
+      llResumed = true;
+      for (const v of state.vehicles) {
+        const b = v.broken;
+        if (!b || llLive.has(v.id)) continue;
+        const rig = state.vehicles.find(r => r.kind === 'lowloader' && r.load === v.id);
+        let at = null;
+        if (b.loadingOnto && !rig && b.loadFrom) at = b.loadFrom;
+        else if (b.onLowloader && !rig && b.unloadTo) at = b.unloadTo;
+        else if (b.onLowloader && !rig) delete b.onLowloader;
+        if (at) {
+          Object.assign(v, { x: at.x, z: at.z, rotY: at.rotY });
+          const m = vehicleMeshes[v.id];
+          if (m) { m.position.x = at.x; m.position.z = at.z; m.position.y = typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(at.x, at.z) : m.position.y; m.rotation.y = at.rotY; }
+          if (b.onLowloader) delete b.onLowloader;
+          if (typeof maintNote === 'function') maintNote('lowloader-resume', { id: v.id, at: [+at.x.toFixed(1), +at.z.toFixed(1)] });
+        }
+        delete b.loadingOnto; delete b.loadFrom; delete b.unloadTo;
+      }
+    }
 function llHaulPose(cargo, cm, on) {
       const u = cm && cm.userData, P = cargo && LL_HAUL_POSE[cargo.kind];
       if (!u || !P) return;
@@ -272,9 +298,10 @@ function llHaulPose(cargo, cm, on) {
     }
 function lowloaderFrame() {
       if (typeof state === 'undefined' || !Array.isArray(state.vehicles)) return;
-      // (a machine that came off the deck gets its own pose back)
+      if (!llResumed) llResumeLoads();
+      // (a machine that came off the deck, and down the ramps, gets its own pose back)
       for (const id in llHaulSaved) {
-        if (state.vehicles.some(r => r.kind === 'lowloader' && r.load === id)) continue;
+        if (llLive.has(id) || state.vehicles.some(r => r.kind === 'lowloader' && r.load === id)) continue;
         const c = state.vehicles.find(x => x.id === id);
         if (c && vehicleMeshes[id]) llHaulPose(c, vehicleMeshes[id], false); else delete llHaulSaved[id];
       }
@@ -346,8 +373,12 @@ if (typeof drvOtherVehicles === 'function') {
 }
 
 // --- The recovery -------------------------------------------------------------------------------------
-function lowloaderFor() {
-      return (state.vehicles || []).find(v => v.kind === 'lowloader' && !v.broken) || null;
+// A rig ready to go (not broken down); for a given machine, one that is empty or already carries that machine
+// (a loaded rig delivers its load before it fetches another)
+function lowloaderFor(cargo) {
+      const rigs = (state.vehicles || []).filter(v => v.kind === 'lowloader' && !v.broken);
+      if (!cargo) return rigs[0] || null;
+      return rigs.find(r => !r.load || r.load === cargo.id) || null;
     }
 // He asks for one (once: the request stays in the inbox until it comes)
 function lowloaderAsk(v) {
@@ -445,7 +476,14 @@ async function lowloaderRecover(v, service) {
     }
 async function llRecoverRun(v, service) {
       const plain = n => (typeof plainItem === 'function' ? plainItem(n.name) : n.name).toLowerCase();
-      const ll = lowloaderFor();
+      const ll = lowloaderFor(v);
+      if (!ll && lowloaderFor()) {
+        const busy = lowloaderFor(), on = state.vehicles.find(x => x.id === busy.load);
+        state.speechBubble = `The low-loader is still carrying the ${on ? plain(on) : 'last machine'}: that one goes in first, then I'll fetch the ${plain(v)}.`;
+        maintNote('lowloader-busy', { id: v.id, ll: busy.id, load: busy.load });
+        maintTowLater(v);
+        return 'tow-failed';
+      }
       if (!ll) {
         const asked = lowloaderAsk(v);
         state.speechBubble = `The ${plain(v)} runs on tracks and can't be towed: it has to go on a low-loader, and I don't have one.${asked ? ' I\'ve asked you for one.' : ''} It waits where it is.`;
@@ -490,7 +528,12 @@ async function llRecoverRun(v, service) {
         if ((await driveVehicle(ll, fwd, `Bringing the low-loader to the ${plain(v)}`, { rotY: face, via })) === false) { maintTowLater(v); return 'tow-failed'; }
         // back in the cab, and straight back to the loading spot, slowly, mirrors on the ramps
         state.targetPos = boardingSpot(ll); await waitForArrival(60000);
-        if (Math.hypot(state.botPos.x - state.targetPos.x, state.botPos.z - state.targetPos.z) < 3 && Math.abs(Math.atan2(Math.sin((ll.rotY || 0) - face), Math.cos((ll.rotY || 0) - face))) < 0.2 && typeof tripReverse === 'function') {
+        // (only from where the drive really stopped on the run-in line: within 1.5 units of it, past the loading
+        // spot; a drive that gave up anywhere else is not reversed sideways into place: it fails and is retried)
+        const along = (ll.x - spot.x) * ffx + (ll.z - spot.z) * ffz, across = Math.abs(-(ll.x - spot.x) * ffz + (ll.z - spot.z) * ffx);
+        const onLine = across <= 1.5 && along >= 2 && along <= Math.hypot(fwd.x - spot.x, fwd.z - spot.z) + 4;
+        if (!onLine) maintNote('lowloader-offline', { id: v.id, along: +along.toFixed(1), across: +across.toFixed(1) });
+        if (onLine && Math.hypot(state.botPos.x - state.targetPos.x, state.botPos.z - state.targetPos.z) < 3 && Math.abs(Math.atan2(Math.sin((ll.rotY || 0) - face), Math.cos((ll.rotY || 0) - face))) < 0.2 && typeof tripReverse === 'function') {
           state.riding = ll.id; state.ridingMode = 'land'; state.ridingSpeed = 0.5;
           state.botPos = { x: ll.x, z: ll.z }; state.botRotY = (ll.rotY || 0) + Math.PI / 2;
           state.moodTitle = `Backing the low-loader up to the ${plain(v)}`;
@@ -519,6 +562,13 @@ async function llRecoverRun(v, service) {
         await lowloaderRampsTo(ll, 'down', 2600);
         // 3. up the ramps: under its own power with a booster pack on a flat battery, else on the winch
         Object.assign(v.broken, { loadedBack: back });
+        // (the operator stows the boom for the haul before it goes up, so its place on the deck is worked out for
+        // the pose it rides in: no jump when it arrives; and the loading is marked in the save, so a reload part way
+        // through puts it back where it stood, llResumeLoads)
+        llHaulPose(v, cm, true);
+        Object.assign(v.broken, { loadingOnto: ll.id, loadFrom: { x: v.x, z: v.z, rotY: v.rotY || 0 } });
+        llLive.add(v.id);
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
         // (from where it stands now: no jump)
         const path = [{ x: cm.position.x, z: cm.position.z, y: cm.position.y }, ...lowloaderRampPath(ll, v)], rotY = face + (back ? Math.PI : 0);
         const crawl = v.broken.part === 'battery';
@@ -534,6 +584,8 @@ async function llRecoverRun(v, service) {
         }
         ll.load = v.id;
         v.broken.onLowloader = ll.id;
+        delete v.broken.loadingOnto; delete v.broken.loadFrom;
+        llLive.delete(v.id);
         maintNote('lowloader-loaded', { id: v.id, crawl, back });
         // 4. chained down at four points, ramps up
         const u = m.userData;
@@ -594,9 +646,13 @@ async function llRecoverRun(v, service) {
       const rotY = (ll.rotY || 0) + (v.broken.loadedBack ? Math.PI : 0);
       const crawl = v.broken.part === 'battery';
       state.speechBubble = crawl ? `Down the ramps under its own power, slowly.` : `Easing the ${plain(v)} down the ramps on the winch brake.`;
+      // (marked in the save: a reload part way down puts it on the ground at the foot of the ramps)
+      const groundEnd = path[path.length - 1];
+      v.broken.unloadTo = { x: +groundEnd.x.toFixed(2), z: +groundEnd.z.toFixed(2), rotY };
+      llLive.add(v.id);
       ll.load = null;
-      await lowloaderMove(ll, v, path, crawl ? LL_CRAWL_MS : LL_WINCH_MS, rotY, !crawl);
-      delete v.broken.onLowloader;
+      try { await lowloaderMove(ll, v, path, crawl ? LL_CRAWL_MS : LL_WINCH_MS, rotY, !crawl); } finally { llLive.delete(v.id); }
+      delete v.broken.onLowloader; delete v.broken.unloadTo;
       state.targetPos = { ...lever }; await waitForArrival(60000);
       await lowloaderRampsTo(ll, 'up', 2400);
       if (typeof renderVehicles3D === 'function') renderVehicles3D();

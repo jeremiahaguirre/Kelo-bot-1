@@ -333,6 +333,67 @@ function assemblyUnstackBays() {
       return moved.map(m => m.p);
     }
 
+// Layout 1 (real sizes, 2026-12-08): the hangar is 24 x 17 (was 21 x 14), its bays bigger and moved, the
+// old parking bay 2 is now the forklift lane. The new layout is simply how the world is, not something he
+// builds: an old save (no state.workshop.layoutVersion) moves straight to it when it loads. Builds in the
+// hangar's bays keep their progress and are re-sited in their bay (or the next that fits and is free, the
+// same overlap rules as a new build); vehicles parked in the hangar move to the same place in the new bays,
+// and one in the old parking bay 2 (now the forklift lane) to its own parking place outside. Logged once,
+// and a diary line when anything moved.
+const WS_LAYOUT_V0 = { hangar: { x: 34.6, z: -15.0, w: 21, d: 14 }, bays: [
+  { key: 'build1', x: -2.15, z: -2.0, w: 16, d: 9.7 }, { key: 'build2', x: -6.6, z: 4.9, w: 7.0, d: 3.6 },
+  { key: 'park1', x: 1.5, z: 4.9, w: 8.8, d: 3.6 }, { key: 'park2', x: 8.3, z: 2.9, w: 4.0, d: 7.6 }, { key: 'lane', x: 8.3, z: -3.9, w: 4.0, d: 5.8 }] };
+function workshopLayoutMigrate() {
+      state.workshop = state.workshop || {};
+      if ((state.workshop.layoutVersion || 0) >= 1) return null;
+      const H0 = WS_LAYOUT_V0.hangar, H = WORKSHOP_HANGAR;
+      const inOld = (x, z) => Math.abs(x - H0.x) < H0.w / 2 && Math.abs(z - H0.z) < H0.d / 2;
+      const oldBayAt = (x, z) => WS_LAYOUT_V0.bays.find(b => Math.abs(x - (H0.x + b.x)) <= b.w / 2 && Math.abs(z - (H0.z + b.z)) <= b.d / 2) || null;
+      const newBay = key => WORKSHOP_HANGAR_BAYS.find(b => b.key === key) || null;
+      const builds = [], vehicles = [];
+      // builds in bays 1 and 2 (the big hangar's bays 3 and 4 did not move)
+      const open = p => p.bom && p.status !== 'finished' && p.status !== 'complete' && p.status !== 'abandoned';
+      (state.buildProjects || []).filter(p => open(p) && p.site && p.site.inWorkshop && (p.site.bay === 1 || p.site.bay === 2)).forEach(p => {
+        const old = p.site, from = old.bay;
+        p.site = null;
+        let s = null;
+        try { s = workshopBayFor(p); } catch (e) { s = null; }
+        if (s) { p.site = s; builds.push({ name: p.bom.name || 'build', from, to: s.bay, place: s.name }); }
+        else p.site = old;
+      });
+      // vehicles parked in the hangar (not the forklifts: each goes to its charger, js/forklift.js)
+      (state.vehicles || []).forEach(v => {
+        if (!Number.isFinite(v.x) || !Number.isFinite(v.z) || !inOld(v.x, v.z)) return;
+        if (typeof FORKLIFT_RE !== 'undefined' && FORKLIFT_RE.test(v.name || '')) return;
+        const ob = oldBayAt(v.x, v.z);
+        let to = null;
+        if (ob && newBay(ob.key) && ob.key !== 'lane') {
+          const nb = newBay(ob.key);
+          // the same place in the bay, as a share of its size
+          to = { x: H.x + nb.x + (v.x - (H0.x + ob.x)) * nb.w / ob.w, z: H.z + nb.z + (v.z - (H0.z + ob.z)) * nb.d / ob.d, where: ob.key };
+        } else {
+          // the old parking bay 2 and the lane (now the forklift aisle; parking 1 is where parts pallets are
+          // staged): its own parking place outside, as when it is first registered (js/vehicles.js)
+          const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
+          const slot = type && typeof pickFreeParkingSlot === 'function' ? pickFreeParkingSlot(parkingSlotsFor(type, v.name), type, v.name, v) : null;
+          to = slot ? { x: slot[0], z: slot[1], rotY: Number.isFinite(slot[2]) ? slot[2] : 0, where: 'its parking place outside' } : null;
+        }
+        if (!to) return;
+        vehicles.push({ name: v.name, from: ob ? ob.key : 'hangar', to: to.where });
+        v.x = to.x; v.z = to.z;
+        if (Number.isFinite(to.rotY)) v.rotY = to.rotY;
+      });
+      // (a new game, or a save with nothing in the hangar, starts on layout 1 with nothing to tell)
+      state.workshop.layoutVersion = 1;
+      if (!builds.length && !vehicles.length) { if (typeof savePersistentBrainState === 'function') savePersistentBrainState(); return { builds, vehicles, nothingMoved: true }; }
+      console.log('workshop layout 0 -> 1:', JSON.stringify({ builds, vehicles }));
+      if (state.diaryEntries) state.diaryEntries.unshift({ time: 'In the hangar', location: 'his Workshop', mood: '📐 The hangar at its real size',
+        vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+        text: `Dear Diary, the hangar is its real size now, 24 by 17, with an apron outside the big door and a forklift road behind it.${builds.length ? ' ' + builds.map(b => `My ${String(b.name).toLowerCase()} build is in ${b.place}, everything I had done on it kept.`).join(' ') : ''}${vehicles.length ? ` ${vehicles.map(x => `My ${String(x.name).replace(/^an? /i, '')} is ${x.to === 'its parking place outside' ? 'at its parking place outside (its old bay is the forklift lane now)' : 'in ' + ({ build1: 'build bay 1', build2: 'build bay 2', park1: 'parking 1' }[x.to] || x.to) + ', in the same place'}.`).join(' ')}` : ''} Nothing of mine is lost.` });
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      return { builds, vehicles };
+    }
+
 function siteFor(p) {
       if (p.site && Number.isFinite(p.site.x)) {
         // A workshop that went up after the build started: the unfinished build moves inside
@@ -2151,6 +2212,7 @@ window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     if (!Array.isArray(state.buildProjects)) state.buildProjects = [];
     ensureBuildQueue();
+    try { workshopLayoutMigrate(); } catch (e) { console.warn('workshopLayoutMigrate', e); }
     try { assemblyUnstackBays(); } catch (e) { console.warn('assemblyUnstackBays', e); }
     state.buildProjects.forEach(p => { if (p.bom && p.status !== 'abandoned') { p.partial = null; placeAssemblyMesh(p); } });
     renderBuildProjectsList();

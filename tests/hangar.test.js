@@ -32,8 +32,8 @@ describe('hangar: never two aircraft in one build bay', () => {
   });
 });
 
-describe('hangar: the same in the big hangar', () => {
-  it('at its real size (longer than bay 1 is deep) the plane goes to bay 3; a build stacked on it there moves to bay 4', () => {
+describe('hangar: real sizes (layout 1)', () => {
+  it('at its real size the plane fits bay 1 of the 24 x 17 hangar; a build stacked on it there moves to the big hangar\'s bay 3', () => {
     const { run } = loadBundle();
     const r = JSON.parse(run(`(() => {
       buildFootprintCache.ultralight = { length: 10.61, width: 15.79, height: 3.25, centerX: -1.99 };
@@ -47,11 +47,42 @@ describe('hangar: the same in the big hangar', () => {
       const moved = assemblyUnstackBays().map(p => p.id);
       return JSON.stringify({ b1: s1.bay, moved, stuckBay: stuck.site.bay, diary: state.diaryEntries.map(e => e.text) });
     })()`));
-    assert.equal(r.b1, 3);
+    assert.equal(r.b1, 1);
     assert.deepEqual(r.moved, ['stuck']);
-    assert.equal(r.stuckBay, 4);
-    assert.match(r.diary[0], /build bay 3 right on top of another airplane/);
-    assert.match(r.diary[0], /build bay 4/);
+    assert.equal(r.stuckBay, 3);
+    assert.match(r.diary[0], /build bay 1 right on top of another airplane/);
+    assert.match(r.diary[0], /build bay 3/);
+  });
+
+  it('an old save moves to layout 1 once: its build re-sited in its bay with its progress, a vehicle in old parking 2 (now the forklift lane) to its parking place outside, logged once', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      buildFootprintCache.ultralight = { length: 10.61, width: 15.79, height: 3.25, centerX: -1.99 };
+      state.workshop = { known: {} };
+      // the old layout: bay 1 at hangar (34.6, -15) + (-2.15, -2.0); the pickup in old parking 2 at (34.6 + 8.3, -15 + 2.9)
+      const b = { id: 'b', status: 'building', progress: { done: ['frame', 'wings'] }, bom: bomFromTemplate('ultralight'), site: { x: 32.45, z: -17, rotY: -Math.PI / 2, bay: 1, inWorkshop: true, name: 'build bay 1 in his hangar' } };
+      state.buildProjects = [b];
+      state.vehicles = [{ id: 'pk', name: 'A pickup truck', x: 42.9, z: -12.1, rotY: Math.PI / 2 }, { id: 'car', name: 'A car', x: 0, z: 0, rotY: 0 }];
+      state.diaryEntries = [{ text: 'an old day' }];
+      const logs = []; const cl = console.log; console.log = (...a) => logs.push(a.join(' '));
+      const first = workshopLayoutMigrate(), second = workshopLayoutMigrate();
+      console.log = cl;
+      const bay1 = workshopAssemblyBay(1), park1 = WORKSHOP_HANGAR_BAYS.find(x => x.key === 'park1');
+      return JSON.stringify({ v: state.workshop.layoutVersion, second, bay: b.site.bay, inBay: Math.abs(b.site.x - bay1.x) < 0.01, progress: b.progress, status: b.status,
+        pk: [state.vehicles[0].x, state.vehicles[0].z], inHangar: workshopAreaAt(state.vehicles[0].x, state.vehicles[0].z), car: [state.vehicles[1].x, state.vehicles[1].z],
+        logs: logs.filter(l => /workshop layout/.test(l)).length, diary: state.diaryEntries.filter(e => /real size/.test(e.text)).map(e => e.text) });
+    })()`));
+    assert.equal(r.v, 1);
+    assert.equal(r.second, null, 'only once');
+    assert.equal(r.bay, 1);
+    assert.ok(r.inBay, 're-sited on the new bay 1');
+    assert.deepEqual(r.progress, { done: ['frame', 'wings'] });
+    assert.equal(r.status, 'building');
+    assert.notEqual(r.inHangar, 'hangar', 'out of the forklift lane, to its parking place outside');
+    assert.deepEqual(r.car, [0, 0], 'a vehicle outside the hangar stays');
+    assert.equal(r.logs, 1);
+    assert.equal(r.diary.length, 1);
+    assert.match(r.diary[0], /Nothing of mine is lost/);
   });
 });
 

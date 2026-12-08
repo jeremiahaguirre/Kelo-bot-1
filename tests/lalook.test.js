@@ -15,6 +15,10 @@ function lookContext(hour) {
     var SKY_STATE = { hour: ${hour}, night: ${hour < 6 || hour > 20 ? 1 : 0}, dusk: 0 };
     var renderer = { getDrawingBufferSize: v => v.set(1280, 800), capabilities: { getMaxAnisotropy: () => 8 } };
     function graphics() { return { normalDetail: true, shafts: false, anisotropy: 4 }; }
+    // (look.js's level hook; lalook.js wraps it when it loads)
+    var lookLevelExtrasRuns = 0;
+    function lookApplyLevelExtras() { lookLevelExtrasRuns++; }
+    var laTrip = { inLA: true };
     function laCyl(g, r0, r1, h, mat, x, y, z, seg = 12) {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), mat); m.position.set(x, y, z); g.add(m); return m;
     }
@@ -100,5 +104,51 @@ describe('LA look: fountains on arrival', () => {
     const r = runInCtx(lookContext(12), build);
     assert.equal(r.on, 1);
     assert.equal(r.jets, true);
+  });
+});
+
+describe('LA look: a graphics-level change and leaving LA', () => {
+  it('laLookRefinish (a level change while in LA) puts the dry look back before re-finishing', () => {
+    const ctx = lookContext(12);
+    const before = runInCtx(ctx, snap);
+    const r = runInCtx(ctx, `(() => {
+      const W = { group: new THREE.Group() };
+      laWorld = W; laLookInit(W);
+      wetShown = 1; laLookWetFrame(W);
+      const wetRough = laMaterials().asphalt.roughness;
+      laLookRefinish(W);
+      return { wetRough, dry: W.laLook.dry, wetAt: W.laLook.wetAt };
+    })()`);
+    assert.ok(r.wetRough < before.asphalt[0], 'the rain had changed the asphalt');
+    assert.equal(r.dry, null);
+    assert.equal(r.wetAt, undefined);
+    assert.deepEqual(runInCtx(ctx, snap), before);
+  });
+  it('the level hook (lookApplyLevelExtras) gives LA\'s ground pictures the level\'s anisotropy', () => {
+    const ctx = lookContext(12);
+    const r = runInCtx(ctx, `(() => {
+      const W = { group: new THREE.Group() };
+      laWorld = W; laLookInit(W);
+      const t = new THREE.Texture(); t.anisotropy = 1; W.laLook.textures.push(t);
+      lookApplyLevelExtras();
+      return { a: t.anisotropy, base: lookLevelExtrasRuns };
+    })()`);
+    assert.equal(r.base, 1, 'the home hook still runs');
+    assert.equal(r.a, 4);
+  });
+  it('leaving LA (W.dispose) lets the grass ring\'s context go of that world', () => {
+    const ctx = lookContext(12);
+    const r = runInCtx(ctx, `(() => {
+      const W = { group: new THREE.Group() };
+      laWorld = W; laLookInit(W);
+      const C = laLookRingCtx;
+      C.W = W; C.L = W.laLook; C.lawns.push({}); C.blocks.push({});
+      W.dispose(); laWorld = null;
+      return { W: C.W, L: C.L, lawns: C.lawns.length, blocks: C.blocks.length };
+    })()`);
+    assert.equal(r.W, null);
+    assert.equal(r.L, null);
+    assert.equal(r.lawns, 0);
+    assert.equal(r.blocks, 0);
   });
 });

@@ -90,13 +90,24 @@ function farmHaulRigUnseen(P, s, rev) { const T = farmHaulPose(P, s, rev); retur
 // Drive a leg: forward (or in reverse) at a farm-road speed, slowing for the end. It steps on the game's frames,
 // and on a slow timer when none are drawn (a hidden tab: keloNextFrame), so it always gets to the end.
 const farmHaulNext = () => (typeof keloNextFrame === 'function' ? keloNextFrame() : new Promise(r => setTimeout(r, 50)));
+// Until a frame has really been drawn with the rig where it is now (two animation frames), or 3 s (a hidden tab
+// draws nothing, so nothing can be seen there anyway)
+function farmHaulDrawnFrame() {
+      return new Promise(res => {
+        let done = false;
+        const t = setTimeout(() => { done = true; res(); }, 3000);
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(() => { if (!done) { clearTimeout(t); res(); } }));
+      });
+    }
 // (s0: where along the leg it starts; stopAt(s): stop there once it says so, e.g. the first spot out of view)
 async function farmHaulDrive(P, rev, mps, s0 = 0, stopAt = null) {
       const L = farmHaulLen(P), U = FARM_U;
       const r = farmHaulV.run = { P, rev, s: s0, L, mps };
       if (!farmHaulV.truck) { r.s = L; farmHaulV.run = null; return true; }
-      let last = performance.now();
       farmHaulPlace(P, s0, rev);
+      // (brought in from back along the road: drawn there, out of view, before it moves)
+      if (s0 > 0) await farmHaulDrawnFrame();
+      let last = performance.now();
       let stopped = false;
       while (r.s < L && !stopped) {
         if (stopAt && stopAt(r.s)) break;
@@ -286,6 +297,9 @@ async function farmHaulVisit(job) {
             const Lo = farmHaulLen(legs.out);
             // (if the lane's start is in view, it doesn't vanish there: it drives on along the road until it is out of view)
             if (!farmHaulRigUnseen(legs.out, Lo, false)) await farmHaulLeaveByRoad(legs.out[legs.out.length - 1]);
+            // (a frame drawn with it standing out of view before it goes: at a low frame rate the last frame drawn
+            // could otherwise still show it where it was before, in view)
+            await farmHaulDrawnFrame();
           } finally { farmHaulHide(); farmHaulBusy = false; }
         })();
         return gotIn;

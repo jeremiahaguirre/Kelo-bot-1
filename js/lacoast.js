@@ -147,10 +147,11 @@ function laStringLights(W, pts, h = 4.6, sag = 0.7) {
 
 // --- The pier ----------------------------------------------------------------------------------------------
 // The pier turned to sheet L-102's angle (Jeremiah, 2026-12-08, option B): 16 degrees north of west, about the
-// east end of its walkway where the ramp comes up from the promenade (sheet 298, 745). Everything on the pier is
+// north-east corner of its walkway (sheet 298, 700), so the whole land end swings away from the promenade and the
+// ramp up to it stays 1 in 12 or gentler. Everything on the pier is
 // laid out square in its own frame (as C-102 drew it, due west) and the frame is turned; these carry its places
 // and headings out on to the map.
-const LA_PIER_TURN = (() => { const p = laSheet(298, 745), a = -16 * Math.PI / 180; return { px: p.x, pz: p.z, a, c: Math.cos(a), s: Math.sin(a) }; })();
+const LA_PIER_TURN = (() => { const p = laSheet(298, 700), a = -16 * Math.PI / 180; return { px: p.x, pz: p.z, a, c: Math.cos(a), s: Math.sin(a) }; })();
 // A pier-frame point (LA-local) on the map: into out, or a new { x, z, y }
 function laPierPt(p, out) {
       const T = LA_PIER_TURN, dx = p.x - T.px, dz = p.z - T.pz, o = out || {};
@@ -173,6 +174,28 @@ function laPierV3(x, y, z) { const p = laPierPt({ x, z }); return new THREE.Vect
 // Walks and headings given in the pier's frame
 function laWalkPier(pts, speed) { return laWalkLocal(pts.map(q => laPierPt(q)), speed); }
 function laFacePier(yaw) { laFace(laPierYaw(yaw)); }
+// The ramp from the promenade up to the pier: its head the walkway's land end (sheet x 298, rows 715-775) as the
+// pier's turn puts it, its foot straight across the promenade's west edge (sheet x 318) level with the promenade;
+// a slab sloping between them (two triangles, so its four corners are exact), and the same as the floor he walks on
+function laPierRampPlan() {
+      const a = laPierPt(laSheet(298, 715)), b = laPierPt(laSheet(298, 775)), x0 = laSheet(318, 0).x;
+      const yTop = LA_PIER_Y, yFoot = laGroundLocal(x0 + 0.5, 0) + 0.2;
+      return { head: [a, b], foot: [{ x: x0, z: a.z }, { x: x0, z: b.z }], yTop, yFoot, mid: { x: x0, z: (a.z + b.z) / 2 }, headMid: { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 } };
+    }
+function laPierRamp(W, mat, proxy) {
+      const R = laPierRampPlan(), [a, b] = R.head, [c, d] = R.foot;
+      const v = [a.x, R.yTop, a.z, b.x, R.yTop, b.z, d.x, R.yFoot, d.z, c.x, R.yFoot, c.z];
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+      geo.setIndex([0, 1, 2, 0, 2, 3]);   // (head north, head south, foot south, foot north: facing up)
+      geo.computeVertexNormals();
+      const top = new THREE.Mesh(geo, mat); top.receiveShadow = true; top.castShadow = true;
+      W.group.add(top);
+      const fl = new THREE.Mesh(geo, proxy); W.floors.add(fl);
+      // its sides: a board down each edge to the sand
+      [[a, c], [b, d]].forEach(([h, f]) => { const l = Math.hypot(f.x - h.x, f.z - h.z), m = laBox(W.group, 0.12, 0.3, l, mat, (h.x + f.x) / 2, (R.yTop + R.yFoot) / 2 - 0.15, (h.z + f.z) / 2); m.rotation.order = 'YXZ'; m.rotation.set(Math.atan2(R.yTop - R.yFoot, l), Math.atan2(f.x - h.x, f.z - h.z), 0); });   // (its foot end down)
+      W.pierRamp = R;
+    }
 // The pier's frame as a group (and its floors' twin): what is built in pier-frame coordinates goes in it
 function laPierGroup(parent, name) {
       const T = LA_PIER_TURN, outer = new THREE.Group(), inner = new THREE.Group();
@@ -196,14 +219,23 @@ function laBuildPier(W) {
       };
       plank(walk.a, walk.b);
       plank(sq.a, sq.b);
-      // the ramp up from the promenade
-      const r0 = S(298, 715), r1 = S(318, 775), rl = r1.x - r0.x, ry0 = laGroundLocal(r1.x + 0.5, 0) + 0.2;
-      const ramp = laBox(g, Math.hypot(rl, Y - ry0), 0.3, r1.z - r0.z, deck, (r0.x + r1.x) / 2, (Y + ry0) / 2 - 0.15, (r0.z + r1.z) / 2, { rz: -Math.atan2(Y - ry0, rl) });
-      laBox(PF, Math.hypot(rl, Y - ry0), 0.1, r1.z - r0.z, M.proxy, (r0.x + r1.x) / 2, (Y + ry0) / 2 - 0.05, (r0.z + r1.z) / 2, { rz: -Math.atan2(Y - ry0, rl), shadow: false });
+      // the ramp up from the promenade: square to the promenade's edge at its foot and to the turned walkway at its
+      // head, so it meets both cleanly (laPierRamp; built on the map, not in the pier's frame)
+      laPierRamp(W, deck, M.proxy);
       // railings round the edges (open at the land end)
       const rail = M.white;
       const railRun = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(-(z1 - z0), x1 - x0); laBox(g, l, 0.09, 0.09, rail, (x0 + x1) / 2, Y + 1.7, (z0 + z1) / 2, { ry: yaw }); for (let k = 0; k <= l; k += 2.0) laBox(g, 0.08, 1.7, 0.08, rail, x0 + (x1 - x0) * k / l, Y + 0.85, z0 + (z1 - z0) * k / l, { shadow: false }); };
-      railRun(walk.a.x, walk.a.z, walk.b.x, walk.a.z); railRun(walk.a.x, walk.b.z, walk.b.x, walk.b.z);
+      // (the north side open at the land end on to the observation deck)
+      const obs = { x0: walk.b.x - 13, x1: walk.b.x - 1, z0: walk.a.z - 9, z1: walk.a.z };
+      railRun(walk.a.x, walk.a.z, obs.x0, walk.a.z); railRun(obs.x1, walk.a.z, walk.b.x, walk.a.z); railRun(walk.a.x, walk.b.z, walk.b.x, walk.b.z);
+      // the observation deck (L-102, beside the carousel at the land end): planks on piles, railings round its three
+      // open sides, two benches facing the sea, two coin binoculars, its sign
+      plank({ x: obs.x0, z: obs.z0 }, { x: obs.x1, z: obs.z1 });
+      railRun(obs.x0, obs.z0, obs.x1, obs.z0); railRun(obs.x0, obs.z0, obs.x0, obs.z1); railRun(obs.x1, obs.z0, obs.x1, obs.z1);
+      [obs.x0 + 3, obs.x0 + 7].forEach(x => { laBox(g, 2.6, 0.08, 0.7, deck, x, Y + 0.72, obs.z0 + 1.6); laBox(g, 2.6, 0.7, 0.12, deck, x, Y + 1.05, obs.z0 + 1.95); });
+      [obs.x0 + 1.2, obs.x1 - 2.2].forEach(x => { laCyl(g, 0.08, 0.1, 1.7, M.steel, x, Y + 0.85, obs.z0 + 0.8, 8); laBox(g, 0.6, 0.3, 0.45, new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4, metalness: 0.5 }), x, Y + 1.75, obs.z0 + 0.8); });
+      const obsSg = laSignPlane('OBSERVATION DECK', 4.4, 0.6, { bg: '#1e3a5f', fg: '#fde68a' }); obsSg.position.set((obs.x0 + obs.x1) / 2, Y + 2.6, obs.z1 - 0.1); obsSg.rotation.y = Math.PI; g.add(obsSg);
+      [obs.x0 + 0.3, obs.x1 - 0.3].forEach(x => laBox(g, 0.12, 2.6, 0.12, M.steel, x, Y + 1.3, obs.z1 - 0.1));
       // (the west side open where the walk out to the observation deck starts, js/lapier.js)
       const extZ = { z0: sq.a.z + 14 - 3.2, z1: sq.a.z + 14 + 3.2 };
       railRun(sq.a.x, sq.a.z, sq.b.x, sq.a.z); railRun(sq.a.x, sq.b.z, sq.b.x, sq.b.z); railRun(sq.a.x, sq.a.z, sq.a.x, extZ.z0); railRun(sq.a.x, extZ.z1, sq.a.x, sq.b.z);
@@ -378,15 +410,46 @@ function laBuildPier(W) {
           }
         }
       });
+      // The tilting-arm ride (A-105's green ride): a tower 6 m tall on the square's north side, an arm 9 m across on
+      // a pivot at its top swinging up and over, a four-seat car at each end that stays level; turning slowly on its
+      // base. It runs for show (he watches it).
+      const tc = { x: (sq.a.x + sq.b.x) / 2, z: wc.z - 22 }, tH = 9.6, green = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45, metalness: 0.3 });
+      laCyl(g, 3.2, 3.6, 0.5, M.steel, tc.x, Y + 0.25, tc.z, 16);
+      const tilt = new THREE.Group(); tilt.position.set(tc.x, Y + 0.5, tc.z); tilt.userData.laKeep = true;
+      laCyl(tilt, 0.6, 0.85, tH, green, 0, tH / 2, 0, 12);
+      const arm = new THREE.Group(); arm.position.y = tH; arm.userData.laKeep = true;
+      laBox(arm, 14.4, 0.6, 0.6, green, 0, 0, 0);
+      const seats = [-1, 1].map(sd => {
+        const sg = new THREE.Group(); sg.position.x = sd * 7.2; sg.userData.laKeep = true;
+        laBox(sg, 0.2, 1.6, 0.2, M.steel, 0, -0.8, 0);
+        laBox(sg, 2.4, 0.9, 1.8, new THREE.MeshStandardMaterial({ color: sd > 0 ? 0xfacc15 : 0xef4444, roughness: 0.5 }), 0, -1.9, 0);
+        arm.add(sg); return sg;
+      });
+      tilt.add(arm); g.add(tilt);
+      const tSign = laSignPlane('THE TILT', 3.0, 0.6, { bg: '#14532d', fg: '#fde68a' }); tSign.position.set(tc.x, Y + 2.2, tc.z + 3.7); g.add(tSign);
+      W.tiltRide = { c: tc, tilt, arm, seats };
+      W.ticks.push((t) => {
+        const T = W.tiltRide, a = Math.sin(t * 0.55) * 1.25;
+        T.tilt.rotation.y = t * 0.18;
+        T.arm.rotation.z = a;
+        for (let i = 0; i < T.seats.length; i++) T.seats[i].rotation.z = -a;   // (the cars stay level)
+      });
       // The carousel near the pier's land end: a striped canopy over horses that rise and fall as it turns
       const cc = { x: walk.b.x - 11.5, z: (walk.a.z + walk.b.z) / 2 + 0.3 };
       laCyl(g, 7.2, 7.2, 0.4, new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 }), cc.x, Y + 0.2, cc.z, 24);
-      const canopy = new THREE.Mesh(new THREE.ConeGeometry(8.2, 3.4, 16), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 }));
-      canopy.position.set(cc.x, Y + 8.2, cc.z); canopy.castShadow = true; g.add(canopy);
+      // (L-102's historic carousel at the land end: an octagonal pavilion, eight posts, an octagonal roof with a dome
+      // and lantern on top)
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 }), domeMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.4, metalness: 0.3 });
+      const canopy = new THREE.Mesh(new THREE.ConeGeometry(8.7, 2.6, 8), roofMat);
+      canopy.position.set(cc.x, Y + 7.9, cc.z); canopy.rotation.y = Math.PI / 8; canopy.castShadow = true; g.add(canopy);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(2.6, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
+      dome.position.set(cc.x, Y + 8.9, cc.z); dome.castShadow = true; g.add(dome);
+      laCyl(g, 0.5, 0.5, 1.2, M.white, cc.x, Y + 11.7, cc.z, 8);
+      for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2; laCyl(g, 0.16, 0.16, 6.4, M.white, cc.x + Math.cos(a) * 8.0, Y + 3.4, cc.z + Math.sin(a) * 8.0, 8); }
       const carRim = laPolNightMat(W, { color: 0xfef3c7, emissive: 0xffd27a, on: 2.0, day: 0.2 });
-      const carEave = new THREE.Mesh(new THREE.TorusGeometry(8.15, 0.12, 6, 32).rotateX(Math.PI / 2), carRim);
+      const carEave = new THREE.Mesh(new THREE.TorusGeometry(8.4, 0.12, 6, 8).rotateX(Math.PI / 2).rotateY(Math.PI / 8), carRim);
       carEave.position.set(cc.x, Y + 6.5, cc.z); g.add(carEave);
-      laCyl(g, 0.08, 0.2, 1.4, new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.7 }), cc.x, Y + 10.4, cc.z, 8);
+      laCyl(g, 0.08, 0.2, 1.4, new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.7 }), cc.x, Y + 12.9, cc.z, 8);
       laCyl(g, 0.6, 0.6, 6.8, M.white, cc.x, Y + 3.6, cc.z, 12);
       const carSign = laPolSignNight(W, 'CAROUSEL', 3.4, 0.72, { bg: '#991b1b', fg: '#fde68a', on: 1.5, day: 0.2, family: 'Arial Black, Arial, sans-serif' });
       carSign.position.set(cc.x + 3.6, Y + 3.0, cc.z + 7.6); g.add(carSign);
@@ -455,7 +518,7 @@ function laBuildPier(W) {
       const lightPts = [];
       for (let x = walk.a.x; x <= walk.b.x + 0.1; x += 8) lightPts.push(laPierPt({ x, y: Y, z: walk.b.z - 0.3 }));
       laStringLights(W, lightPts, 4.2, 0.6);
-      W.pier = { walk, sq, Y, extZ };
+      W.pier = { walk, sq, Y, extZ, obs };
     }
 
 // The wheel turns a sixteenth at a time and pauses at the bottom to load (shorter with him aboard). Each step
@@ -664,6 +727,18 @@ async function laRideCarousel(W) {
         cr.wantStop = false;
         indoorTrip.pose = null;
       }
+    }
+
+// Out on the observation deck at the pier's land end: the binoculars, the sea, the tilt ride swinging
+async function laVisitPierObs(W) {
+      const OB = W && W.pier && W.pier.obs;
+      if (!OB || !await laGoTo('pierObs', W)) return;
+      await laWalkPier([{ x: OB.x0 + 1.2, z: OB.z0 + 1.6, y: LA_PIER_Y }]);
+      laFacePier(Math.PI);
+      state.moodTitle = 'On the observation deck';
+      state.speechBubble = 'You can see the whole beach from here, and the Tilt swinging away!';
+      await laWait(5000);
+      await laWalkPier([{ x: (OB.x0 + OB.x1) / 2, z: OB.z0 + 3.2, y: LA_PIER_Y }]);
     }
 
 // --- The arcade hall and the food stalls on the land end of the pier -----------------------------------------
@@ -1374,9 +1449,13 @@ LA_BUILDERS.push(function laCoast(W) {
         W.beachWalk.links.forEach(([a, b]) => laNavAddLine(W, [gy(a), gy({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }), gy(b), { x, z: b.z, y: py }], 2.5));
       }
       // (on the pier: its own frame, turned on to the map)
-      const Q = (qx, qz) => laPierPt({ x: qx, z: qz, y: LA_PIER_Y }), rampTop = laPierPt({ x: laSheet(318, 0).x - 0.4, z: rz });
-      laNavAddLine(W, [{ x, z: rampTop.z, y: py }, { x: rampTop.x, z: rampTop.z, y: py }, Q(W.pier.walk.b.x - 0.8, rz), Q(W.pier.walk.b.x - 3, pz), Q(cc.x, pz), Q(W.pier.walk.a.x + 2, pz), Q(wc.x + 4, pz)], 6);
+      const Q = (qx, qz) => laPierPt({ x: qx, z: qz, y: LA_PIER_Y }), RP = W.pierRamp;
+      laNavAddLine(W, [{ x, z: RP.mid.z, y: py }, { x: RP.mid.x - 0.3, z: RP.mid.z, y: RP.yFoot }, Q(W.pier.walk.b.x - 0.8, rz), Q(W.pier.walk.b.x - 3, pz), Q(cc.x, pz), Q(W.pier.walk.a.x + 2, pz), Q(wc.x + 4, pz)], 6);
       laNavAddLine(W, [Q(cc.x, pz), Q(cc.x, cc.z + 8.0)], 6);
+      // to the observation deck: up the walkway's east end, round the carousel's north side between the stalls and the
+      // arch, and out on to it
+      const OB = W.pier.obs;
+      if (OB) laNavAddLine(W, [Q(W.pier.walk.b.x - 0.8, rz), Q(W.pier.walk.b.x - 1.8, rz), Q(W.pier.walk.b.x - 1.8, W.pier.walk.a.z + 2.5), Q((OB.x0 + OB.x1) / 2, W.pier.walk.a.z + 2.5), Q((OB.x0 + OB.x1) / 2, OB.z0 + 3.2)], 1.5);
       laNavAddLine(W, [Q(W.pier.walk.a.x + 2, pz), Q(W.pier.walk.a.x - 1.5, pz), Q(W.pier.walk.a.x - 1.5, cs.z), laPierPt(cs)], 6);
 
       // Offshore cruising sailboats & circling coastal seagulls
@@ -1446,6 +1525,11 @@ LA_BUILDERS.push(function laCoast(W) {
       laPlace(W, 'wheel', 'the Ferris wheel', Q(wc.x + 5.5, wc.z + 4.5));
       laPlace(W, 'carousel', 'the carousel', Q(cc.x, cc.z + 8.0));
       laPlace(W, 'coaster', 'the roller coaster', laPierPt(cs));
+      if (W.pier.obs) {
+        const OB = W.pier.obs;
+        laPlace(W, 'pierObs', 'the observation deck', Q((OB.x0 + OB.x1) / 2, OB.z0 + 3.2));
+        if (!LA_ACTIVITIES.some(a => a.key === 'pier:obs')) LA_ACTIVITIES.push({ key: 'pier:obs', place: 'pierObs', weight: () => 0.4, run: laVisitPierObs });
+      }
       if (W.pierStalls) {
         Object.values(W.pierStalls).forEach(st => {
           laPlace(W, st.id, st.title, Q(st.x, st.z), [Q(st.x, pz)]);

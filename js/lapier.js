@@ -93,6 +93,19 @@ function laBuildPierEnd(W) {
       P.binos.forEach(b => { laCyl(g, 0.08, 0.1, 1.7, M.steel, b.x, Y + 0.85, b.z, 8); laBox(g, 0.45, 0.3, 0.6, new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4, metalness: 0.5 }), b.x, Y + 1.85, b.z); });
       const lamp = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffe2a3, on: 2.2, day: 0.05 });
       [[w.x0 + 10, w.z0 + 0.3], [w.x0 + 35, w.z1 - 0.3], [d.x0 + 0.4, d.z0 + 0.4], [d.x1 - 0.4, d.z1 - 0.4]].forEach(([x, z]) => { laCyl(g, 0.07, 0.09, 4.2, M.steel, x, Y + 2.1, z, 8); laBox(g, 0.5, 0.2, 0.5, lamp, x, Y + 4.25, z, { shadow: false }); });
+      // the US flag (A-105) on a 6 m pole at the deck's north-east corner, waving
+      const fx = d.x1 - 1.0, fz = d.z0 + 0.9, poleH = 9.6;
+      laCyl(g, 0.07, 0.1, poleH, M.white, fx, Y + poleH / 2, fz, 8);
+      laCyl(g, 0.16, 0.16, 0.2, new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.7 }), fx, Y + poleH + 0.1, fz, 8);
+      const flagGeo = new THREE.PlaneGeometry(3.04, 1.6, 12, 3).translate(1.52, 0, 0);
+      const flag = new THREE.Mesh(flagGeo, new THREE.MeshStandardMaterial({ map: laFlagTexture(), roughness: 0.8, side: THREE.DoubleSide }));
+      flag.position.set(fx, Y + poleH - 0.9, fz); flag.rotation.y = Math.PI; flag.userData.laKeep = true; flag.castShadow = true;
+      g.add(flag);
+      const fp = flagGeo.attributes.position, fx0 = Float32Array.from({ length: fp.count }, (_, i) => fp.getX(i));
+      W.ticks.push(t => {
+        for (let i = 0; i < fp.count; i++) { const x = fx0[i]; fp.setZ(i, Math.sin(x * 1.6 - t * 4.2) * 0.16 * (x / 3.04)); }
+        fp.needsUpdate = true;
+      });
       laMergeStatic(g);
       laPierGroup(W.group, 'la-pier-end-frame').add(g);
       W.pierEnd = P;
@@ -102,6 +115,22 @@ function laBuildPierEnd(W) {
         W.bounds.minX = Math.min(W.bounds.minX, LA_ORIGIN.x + q.x - 20); W.bounds.minZ = Math.min(W.bounds.minZ, LA_ORIGIN.z + q.z - 20);
       });
       if (!LA_ACTIVITIES.some(a => a.key === 'pier:end')) LA_ACTIVITIES.push({ key: 'pier:end', place: 'wheel', weight: () => 0.5, run: laVisitPierEnd });
+    }
+
+// The Stars and Stripes (1.9:1): thirteen stripes, the blue canton with fifty white stars in rows of six and five
+let laFlagTex = null;
+function laFlagTexture() {
+      if (laFlagTex) return laFlagTex;
+      const c = document.createElement('canvas'); c.width = 380; c.height = 200;
+      const x = c.getContext('2d'), sh = 200 / 13;
+      for (let i = 0; i < 13; i++) { x.fillStyle = i % 2 ? '#ffffff' : '#b22234'; x.fillRect(0, i * sh, 380, sh + 0.5); }
+      const cw = 152, ch = sh * 7;
+      x.fillStyle = '#3c3b6e'; x.fillRect(0, 0, cw, ch);
+      x.fillStyle = '#ffffff';
+      for (let r = 0; r < 9; r++) { const n = r % 2 ? 5 : 6; for (let k = 0; k < n; k++) { const sx = (k * 2 + (r % 2 ? 2 : 1)) * cw / 12, sy = (r + 1) * ch / 10; x.beginPath(); x.arc(sx, sy, 3.2, 0, Math.PI * 2); x.fill(); } }
+      laFlagTex = new THREE.CanvasTexture(c);
+      if (THREE.SRGBColorSpace) laFlagTex.colorSpace = THREE.SRGBColorSpace;
+      return laFlagTex;
     }
 
 // Out along the pier to the observation deck, a look through the binoculars, and back

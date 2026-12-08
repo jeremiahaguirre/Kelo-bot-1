@@ -715,7 +715,11 @@ describe('LA coast per L-102', () => {
     const shoreAngle = Math.atan2(laShorePx(380) - laShorePx(1380), 1000) * 180 / Math.PI;   // (west of south, going south)
     const BW = laBeachWalkPlan(), onPier = BW.runs.some(rr => rr.some(q => laNearPier(q.x, q.z, 0))) || BW.links.some(l => l.some(q => laNearPier(q.x, q.z, 0)));
     const farEnd = laPierPt(laSheet(60, 745));
-    return { pierBearing, shoreAngle, north: m(LA_PLAN.sandEnd - laShorePx(380)), atPier: m(LA_PLAN.sandEnd - laShorePx(745)), south: m(LA_PLAN.sandEnd - laShorePx(1493)),
+    const R = laPierRampPlan(), h0 = laPierPt(laSheet(298, 715)), h1 = laPierPt(laSheet(298, 775));
+    const ramp = { headOk: Math.hypot(R.head[0].x - h0.x, R.head[0].z - h0.z) < 1e-9 && Math.hypot(R.head[1].x - h1.x, R.head[1].z - h1.z) < 1e-9,
+      footOnEdge: R.foot.every(f => Math.abs(f.x - laSheet(318, 0).x) < 1e-9), square: Math.abs(R.foot[0].z - R.head[0].z) < 1e-9 && Math.abs(R.foot[1].z - R.head[1].z) < 1e-9,
+      slope: (R.yTop - R.yFoot) / Math.min(R.foot[0].x - R.head[0].x, R.foot[1].x - R.head[1].x) };
+    return { ramp, pierBearing, shoreAngle, north: m(LA_PLAN.sandEnd - laShorePx(380)), atPier: m(LA_PLAN.sandEnd - laShorePx(745)), south: m(LA_PLAN.sandEnd - laShorePx(1493)),
       runs: BW.runs.length, links: BW.links.length, onPier, farEndInSea: farEnd.x < laBeachEdge(farEnd.z) - 10, ground: [laGroundLocal(laSheet(LA_PLAN.sandEnd - 1, 1000).x, laSheet(0, 1000).z), laGroundLocal(laBeachEdge(laSheet(0, 1000).z) + 0.01, laSheet(0, 1000).z)] };
   })()`);
   it('the waterline bears 22 degrees west of south from the promenade north end: the sand 19 m wide there, 55 m at the pier', () => {
@@ -726,6 +730,10 @@ describe('LA coast per L-102', () => {
   it('the pier runs out 16 degrees north of west, its far end well out at sea', () => {
     assert.ok(Math.abs(r.pierBearing - 16) < 1e-6, `${r.pierBearing}`);
     assert.ok(r.farEndInSea);
+  });
+  it("the ramp up to the turned pier meets the walkway at its head and the promenade's edge square at its foot", () => {
+    assert.ok(r.ramp.headOk && r.ramp.footOnEdge && r.ramp.square, JSON.stringify(r.ramp));
+    assert.ok(r.ramp.slope <= 1 / 12 + 1e-9, `no steeper than 1 in 12 (${r.ramp.slope.toFixed(3)})`);
   });
   it('the beach promenade runs along the sand either side of the pier, with paths up to the top, never on the pier', () => {
     assert.equal(r.runs, 2);

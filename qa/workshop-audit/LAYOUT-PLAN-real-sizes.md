@@ -1,4 +1,4 @@
-# Workshop layout plan: real sizes, forklift aisles, deeper bay 1, apron (draft for Jeremiah, 2026-12-08)
+# Workshop layout plan: real sizes, forklift aisles, deeper bay 1, apron (revised 2026-12-08: the new layout is part of the world, not built by Kelo)
 
 No code has been written for this plan. Scale: 1.6 units = 1 m.
 
@@ -139,7 +139,7 @@ The forklift, with Kelo driving and no teleporting, drives down every aisle. It 
 
 **Problem:** the ground in front of the big door dips under the lake level (−0.22 at z −3; water is at −0.18).
 
-**Fix:** a raised, drained concrete apron.
+**Fix:** a raised, drained concrete apron. It is part of the new layout, not something Kelo builds.
 - **Size:** 13.1 × 5.0 m (x 24.4–45.1, z −8 to 0), about 65 m².
 - **Level:** top at the hangar floor level at the door, falling 1.5% away from the door to a drain line at the outer edge. The outer edge sits about 0.25 m above the lake.
 - **Build-up:**
@@ -149,53 +149,50 @@ The forklift, with Kelo driving and no teleporting, drives down every aisle. It 
   - a 0.3 m edge beam along the water side: ~2 m³.
 - **Result:** the big door becomes a forklift and plane exit.
 
-## 5. Construction stages (Kelo builds them, real quantities, 1/10 of real hours)
+## 5. How it comes into the world (Jeremiah, 2026-12-08)
 
-**How the hours are worked out:**
-- Real hours are labour estimates from common rules of thumb for small steel buildings: about 3–4 crew-hours per m² of floor for a multi-storey steel shell with fit-out.
-- In game, each stage takes 1/10 of its real hours on the world clock (1 world hour = 30 real minutes).
-- All quantities below are estimates.
+Kelo does not build the expansion, and there is no construction crew (no one lives in the home town). The new layout is simply part of the world:
+- the north building;
+- the bigger hangar;
+- the apron;
+- the forklift road;
+- door 4, and the wing's re-fit;
+- the machines at real size in their new spots.
 
-| Stage | Main quantities (est) | Real crew-hours (est) | Game hours (1/10) |
-|---|---|---|---|
-| S1 Apron | 7 m³ fill, 10 m³ gravel, 10.3 m³ concrete, 66 m² mesh, edge beam 2 m³ | 70 | 7 |
-| S2 Hangar extension | north 13.75 × 1.9 m and west 0.63 × 10.6 m: excavate and level, footings ~6 m³, slab ~5 m³; move the back and west walls (reuse panels); crane rails +1.9 m | 320 | 32 |
-| S3 Forklift road | 26 × 4.1 m: 16 m³ gravel base, 16 m³ concrete (150 mm) | 160 | 16 |
-| S4 North building: site and footings | excavate ~420 m² × 0.3 m = 125 m³; footings ~25 m³; slab 62 m³ | 900 | 90 |
-| S5 Steel frame | ~44 t structural steel (≈35 kg per m² of floor × 1245 m²) | 1300 | 130 |
-| S6 Floors 2–3 | 830 m² composite deck + 100 m³ concrete | 900 | 90 |
-| S7 Walls, roof, doors | ~1000 m² insulated wall panel, 415 m² roof panel, dock door 4.2 m, freight lift | 900 | 90 |
-| S8 Services | power, compressed air, dust extraction, glass-studio gas | 450 | 45 |
-| S9 Move-in by zone | machines moved by forklift, zone by zone, each to its new P/D-checked spot | 300 | 30 |
-| S10 Wing re-fit | door 4 re-aligned and widened; machining layout; wing extension if option (a) | 350 | 35 |
+There are no construction stages, no material lists, and nothing is paid from Kelo's wallet.
 
-**Total:** about 5,700 crew-hours, which is about 570 game hours: roughly 24 world days, or about 12 real days.
+**Order of work (code):**
+1. Apron, hangar 22 × 17 u and the forklift road. These unblock the plane forklift and the big door.
+2. North building shell (floors 1–3, freight lift, dock door) and its aisles and P/D points.
+3. Machines to real size in their new spots, zone by zone (A, B, D–G), each zone proven with the forklift before the next.
+4. Door 4 re-aligned, with its turning boxes.
+5. Wing re-fit (zone C).
 
-**Paid from his wallet?** Material costs would be very large: on the order of $1.5–2.5 M for the north building alone (estimate). If they should come from his wallet, that changes the pace of the game. That is Jeremiah's call.
-
-**Order:** S1 → S2 → S3 come first, because they unblock the plane forklift (step c) and the apron exit. S4–S10 follow.
+**On hold until Jeremiah decides:** the Taurus, and extending the wing by 5 m versus moving a Haas.
 
 ## 6. Old saves
 
-- **A layout stage in the save:** `state.workshop.layoutStage` (0 = today's layout).
-  - The geometry functions read it, so an old save loads exactly as it is today.
-  - Each finished construction stage switches its part of the layout. For example, the hangar depth reads 17 only after S2 is done.
-- **Buildings in progress keep their stages:** a build in a bay keeps its progress.
-- **Moving builds and vehicles:**
-  - When S2 finishes, builds and vehicles in bays are re-sited with the same overlap check as the un-stacking: a build never ends up on another build or a parked aircraft.
-  - A plane build moved to bay 3 earlier may move back to bay 1 if it is free. Its progress is kept and a diary line is written.
-- **Machines:**
-  - Each keeps its current (small) model and spot until its zone's move-in stage (S9).
-  - It is then moved by the forklift to its real-size spot, and swapped to its real-size model.
-  - Jobs on that machine wait while it moves. Unattended world-clock cycles are carried over.
-- **What is checked on every stage:** walk routes, forklift routes, doors, and the website, Haas and print jobs. A save from before each stage is loaded in the tests.
+**On load, a save migrates straight to the new layout.** `state.workshop.layoutVersion` goes from 0 to 1 once, and the migration is logged once (console, plus one diary line saying what moved).
 
-## 7. Decisions for Jeremiah
+| What | What happens |
+|---|---|
+| Builds in bays | Keep their progress and are re-sited with the same overlap check as the un-stacking: never on another build or a parked aircraft. A plane build that was moved to bay 3 may go back to bay 1 if it is free. |
+| Machines | Move to their new spots and switch to their real-size models. |
+| Kept supplies and stock at machines | Move with their machine. |
+| Pallets and racks | Move to the new receiving area or racking. |
+| Forklifts | Each moves to its own charger. |
+| Jobs | Carry over. World-clock cycles keep their start time and length. A job running in a machine finishes there in its new spot. Queued jobs keep their order. |
+
+Nothing is lost.
+
+**Checks:**
+- A save from today's layout loads in the tests: every build, machine, stock item, job and vehicle is still there after the migration, nothing overlaps, and the migration runs only once.
+- Walk and forklift routes, doors, and the website, Haas and print jobs are proven on the new layout.
+
+## 7. Decisions still open with Jeremiah
 
 1. The Taurus: its own hall, a smaller real machine, or drop it.
-2. Machining zone: extend the wing (recommended) or move a Haas to the north building.
-3. Should construction materials be paid from Kelo's wallet (very large sums) or not?
-4. Confirm the order: S1–S3 first.
+2. Machining zone: extend the wing north by 5 m (recommended), or move a Haas to the north building.
 
 ## Appendix A: Real machine dimensions and sources
 

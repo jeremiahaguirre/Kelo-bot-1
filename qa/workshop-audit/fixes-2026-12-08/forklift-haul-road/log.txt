@@ -1,0 +1,7 @@
+[49.8s] setup {"v":[50.825,-17.85,3.141592653589793,80],"site":[3,48.5,-130.99,"build bay 3 in his big hangar"],"sub":96}
+[337.9s] shot haul-road-with-the-pallet
+[340.0s] released the look-only hold at {"x":7.878666274042942,"z":-60.433606600084566,"ry":-1.5066616419559904}
+[546.1s] RESULT {"ok":true,"ms":493591,"from":"the shop, by the car elevator","drop":{"x":-5,"z":-115.14999999999999},"legs":["drive:79","lift","drive:64","drive:640","drive:141","lower","back:9","drive:140","drive:622","drive:141"],"driveS":271,"used":1.37,"charge":94.63,"say":"The wings (pair) parts are beside the ultralight airplane. Forklift back on charge at 95%.","diary":"Dear Diary, the wings (pair) parts for my ultralight airplane were on a pallet in the shop, by the car elevator. I drove the forklift through door 4, picked the pallet up, drove it out of door 1 and up the haul road to my big hangar, in at its back door, set it down beside the build and drove home to the charger (5 minutes of driving, 1.37% of the battery). Battery at 95%."}
+[547.4s] CHECK {"framesDrawn":422,"framesWithPose":354,"inWorkshop":27,"outside":204,"inBigHangar":123,"loadedFrames":156,"hits":[],"hitCount":0,"maxStepPerFrame":8.69,"end":[50.83,-17.85,3.142],"park":[50.825,-17.85,3.141592653589793],"pallets":[{"what":"wings (pair) parts","x":48.5,"z":-122.25184239631837,"at":1796715906720}]}
+[567.8s] shot big-hangar-pallet-by-the-build
+[569.6s] page errors 0 []

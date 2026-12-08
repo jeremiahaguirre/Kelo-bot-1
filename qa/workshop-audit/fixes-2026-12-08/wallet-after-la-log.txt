@@ -33,3 +33,24 @@ LA loaded: {"ms":32628,"la":true,"scripts":["lawallet.js","landfill.js","landsca
 same functions after LA: {"walletEarn":true,"walletWatch":true,"walletState":true,"walletAdd":true,"laOnReady":true}
 sale after LA: {"during":[{"at":1796711201007,"amount":26,"source":"life","note":"Picked fresh Okanagan orchard fruit #1 (+$26)!"}],"booked":true,"order":10,"website":5,"afterTicks":26,"rows":1,"ledgerGrew":3}
 page errors: 0 []
+== repo diff extra 1
+before LA: {"la":false,"scripts":["http://kelo.test/js/lawallet.js"]}
+sale before LA: {"during":[],"booked":true,"order":10,"website":5,"afterTicks":0,"rows":1,"ledgerGrew":2}
+LA loaded: {"ms":36417,"la":true,"scripts":["lawallet.js","landfill.js","landscape.js","laloader.js","lastore.js","latrain.js","latrip.js","lamap.js","lacity.js","lalife.js","lashops.js","lahollywood.js","lamotors.js","lacoast.js","lastudio.js","ladowntown.js","lacrowd.js","latraffic.js","laclip.js"]}
+same functions after LA: {"walletEarn":true,"walletWatch":true,"walletState":true,"walletAdd":true,"laOnReady":true}
+sale after LA: {"during":[],"booked":true,"order":10,"website":5,"afterTicks":0,"rows":1,"ledgerGrew":2}
+page errors: 0 []
+== repo diff extra 2
+before LA: {"la":false,"scripts":["http://kelo.test/js/lawallet.js"]}
+sale before LA: {"during":[{"at":1796713373128,"amount":22,"source":"life","note":"Harvested Okanagan wildflower honey jar #1 (+$22)!"}],"booked":true,"order":10,"website":5,"afterTicks":22,"rows":1,"ledgerGrew":3}
+LA loaded: {"ms":43793,"la":true,"scripts":["lawallet.js","landfill.js","landscape.js","laloader.js","lastore.js","latrain.js","latrip.js","lamap.js","lacity.js","lalife.js","lashops.js","lahollywood.js","lamotors.js","lacoast.js","lastudio.js","ladowntown.js","lacrowd.js","latraffic.js","laclip.js"]}
+same functions after LA: {"walletEarn":true,"walletWatch":true,"walletState":true,"walletAdd":true,"laOnReady":true}
+sale after LA: {"during":[],"booked":true,"order":10,"website":5,"afterTicks":0,"rows":1,"ledgerGrew":2}
+page errors: 0 []
+== repo diff extra 3
+before LA: {"la":false,"scripts":["http://kelo.test/js/lawallet.js"]}
+sale before LA: {"during":[],"booked":true,"order":10,"website":5,"afterTicks":0,"rows":1,"ledgerGrew":2}
+LA loaded: {"ms":33200,"la":true,"scripts":["lawallet.js","landfill.js","landscape.js","laloader.js","lastore.js","latrain.js","latrip.js","lamap.js","lacity.js","lalife.js","lashops.js","lahollywood.js","lamotors.js","lacoast.js","lastudio.js","ladowntown.js","lacrowd.js","latraffic.js","laclip.js"]}
+same functions after LA: {"walletEarn":true,"walletWatch":true,"walletState":true,"walletAdd":true,"laOnReady":true}
+sale after LA: {"during":[],"booked":true,"order":10,"website":5,"afterTicks":0,"rows":1,"ledgerGrew":2}
+page errors: 0 []

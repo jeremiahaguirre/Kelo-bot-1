@@ -90,22 +90,40 @@ function farmHaulRigUnseen(P, s, rev) { const T = farmHaulPose(P, s, rev); retur
 // Drive a leg: forward (or in reverse) at a farm-road speed, slowing for the end. It steps on the game's frames,
 // and on a slow timer when none are drawn (a hidden tab: keloNextFrame), so it always gets to the end.
 const farmHaulNext = () => (typeof keloNextFrame === 'function' ? keloNextFrame() : new Promise(r => setTimeout(r, 50)));
-async function farmHaulDrive(P, rev, mps) {
+// Until a frame has really been drawn with the rig where it is now (two animation frames), or 3 s (a hidden tab
+// draws nothing, so nothing can be seen there anyway)
+function farmHaulDrawnFrame() {
+      return new Promise(res => {
+        let done = false;
+        const t = setTimeout(() => { done = true; res(); }, 3000);
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(() => { if (!done) { clearTimeout(t); res(); } }));
+      });
+    }
+// (s0: where along the leg it starts; stopAt(s): stop there once it says so, e.g. the first spot out of view)
+async function farmHaulDrive(P, rev, mps, s0 = 0, stopAt = null) {
       const L = farmHaulLen(P), U = FARM_U;
-      const r = farmHaulV.run = { P, rev, s: 0, L, mps };
+      const r = farmHaulV.run = { P, rev, s: s0, L, mps };
       if (!farmHaulV.truck) { r.s = L; farmHaulV.run = null; return true; }
+      farmHaulPlace(P, s0, rev);
+      // (brought in from back along the road: drawn there, out of view, before it moves)
+      if (s0 > 0) await farmHaulDrawnFrame();
       let last = performance.now();
-      farmHaulPlace(P, 0, rev);
-      while (r.s < L) {
+      let stopped = false;
+      while (r.s < L && !stopped) {
+        if (stopAt && stopAt(r.s)) break;
         await farmHaulNext();
         if (farmHaulV.run !== r) return false;
         const now = performance.now(), dt = Math.min(5, (now - last) / 1000) * farmFastK(); last = now;
-        const left = L - r.s, v = mps * U * Math.max(0.25, Math.min(1, left / (6 * U)));
-        r.s = Math.min(L, r.s + v * dt);
+        const left = L - r.s, v = mps * U * (stopAt ? 1 : Math.max(0.25, Math.min(1, left / (6 * U))));
+        const ns = Math.min(L, r.s + v * dt);
+        // (with a stop test, checked every 2 units along the way, so it stops at the first spot that passes it)
+        if (stopAt) { for (let q = r.s + 2; q < ns; q += 2) if (stopAt(q)) { r.s = q; stopped = true; break; } }
+        if (!stopped) r.s = ns;
         const T = farmHaulPlace(P, r.s, rev);
         // the cattle that are aboard ride along in the box
         if (farmHaulV.aboard && farmHaulV.aboard.length) farmHaulCarry(T);
       }
+      farmHaulV.lastS = r.s;
       farmHaulV.run = null;
       return true;
     }
@@ -149,6 +167,46 @@ function farmHaulHide() {
       (farmHaulV.aboard || []).forEach(s => { s.boarded = false; farm2V.sprites.delete(s.id); });
       farmHaulV.aboard = [];
     }
+// The roads a truck from the highway takes to the lane's start (world units, from far to near, as SITE.roads has
+// them): the east site's lane begins at the end of Farm Road, reached up East Road and round the plants' one-way
+// truck loop; the benchland's lane begins at the top of Helipad Lane. Leaving, it goes back the same way (the
+// loop's last side runs west, the way out).
+const FARM_HAUL_ROADS = {
+  east: { into: [[65, 5.2], [92, 2], [112, -12], [132, -22], [146, -22], [146, -57.45], [292, -57.45], [292, -22], [298, -22], [312, -24]],
+    out: [[312, -24], [298, -22], [292, -22], [146, -22], [132, -22], [112, -12], [92, 2], [65, 5.2]] },
+  west: { into: [[106, -106], [140, -120], [182, -170]], out: [[182, -170], [140, -120], [106, -106]] }
+};
+// How long it waits for the lane's start to be out of view before coming in from farther back instead (ms; tests shorten it)
+const FARM_HAUL_WAIT = { in: 180000 };
+function farmHaulRoads() {
+      const S = farmSite(), R = S && FARM_HAUL_ROADS[S.id];
+      if (!R) return null;
+      const P0 = farmLanePoints()[0];
+      // (only if the lane really starts where the road ends)
+      if (!P0 || Math.hypot(P0[0] - R.into[R.into.length - 1][0], P0[1] - R.into[R.into.length - 1][1]) > 1) return null;
+      return { into: R.into.map(([x, z]) => ({ x, z })), out: R.out.map(([x, z]) => ({ x, z })) };
+    }
+// Where to bring it in from when the lane's start is in view: the farthest spot back along the road where the
+// whole rig is out of view (sampled every 8 units). null: every spot is in view, so it keeps waiting.
+function farmHaulPickSpawn(into) {
+      const R = farmHaulRoads();
+      if (!R) return null;
+      const P = R.into.concat(into.slice(1)), Lr = farmHaulLen(R.into);
+      for (let back = Lr; back > 0; back -= 8) {
+        if (farmHaulRigUnseen(P, Lr - back, false)) return { P, s: Lr - back, back: Math.round(back) };
+      }
+      return null;
+    }
+// Leaving: from the lane's start, on along the road until the first spot where the whole rig is out of view
+// (if the road runs out in view, it waits at its end until it isn't)
+async function farmHaulLeaveByRoad(fromP) {
+      const R = farmHaulRoads();
+      if (!R) { await farmHaulWaitUnseen([fromP, { x: fromP.x + 1, z: fromP.z }], 0, false, 1e12); return; }
+      const P = R.out;
+      await farmHaulDrive(P, false, 4.2, 0, s => s > 2 && farmHaulRigUnseen(P, s, false));
+      const L = farmHaulLen(P), s = farmHaulV.lastS != null ? farmHaulV.lastS : L;
+      while (!farmHaulRigUnseen(P, Math.min(s, L), false)) await farmPause(1000);
+    }
 // Wait (up to a few minutes) until nobody can see the whole rig where it appears or disappears
 async function farmHaulWaitUnseen(P, s, rev, ms = 180000) {
       const t0 = Date.now();
@@ -169,9 +227,15 @@ async function farmHaulVisit(job) {
       try {
         const legs = farmHaulLegs(), has3D = farmHaulEnsure3D() && typeof farm2Ensure3D === 'function' && farm2Ensure3D();
         // it comes in from the road at the end of the lane: not while that spot is in view
-        if (has3D) await farmHaulWaitUnseen(legs.into, 0, false);
+        let inP = legs.into, inS = 0;
+        if (has3D && !(await farmHaulWaitUnseen(legs.into, 0, false, FARM_HAUL_WAIT.in))) {
+          // the lane's start stays in view: it comes in from farther back along the road, where it is out of view
+          let pick = farmHaulPickSpawn(legs.into);
+          while (!pick && !farmHaulRigUnseen(legs.into, 0, false)) { await farmPause(1000); pick = farmHaulPickSpawn(legs.into); }
+          if (pick) { inP = pick.P; inS = pick.s; farmLog(`The hauler comes in up the road from ${pick.back} units back`); }
+        }
         farmLog(job.load && job.load.length ? 'The livestock hauler is coming for the animals I sold' : 'The livestock hauler is on its way');
-        await farmHaulDrive(legs.into, false, 4.2);
+        await farmHaulDrive(inP, false, 4.2, inS);
         await farmHaulDrive(legs.back, true, 1.2);
         if (farmHaulV.trailer) farmHaulV.trailer.userData.parked = true;
         await farmHaulGate(true);
@@ -230,7 +294,12 @@ async function farmHaulVisit(job) {
           try {
             if (farmHaulV.trailer) farmHaulV.trailer.userData.parked = false;
             await farmHaulDrive(legs.out, false, 4.2);
-            await farmHaulWaitUnseen(legs.out, farmHaulLen(legs.out), false, 600000);
+            const Lo = farmHaulLen(legs.out);
+            // (if the lane's start is in view, it doesn't vanish there: it drives on along the road until it is out of view)
+            if (!farmHaulRigUnseen(legs.out, Lo, false)) await farmHaulLeaveByRoad(legs.out[legs.out.length - 1]);
+            // (a frame drawn with it standing out of view before it goes: at a low frame rate the last frame drawn
+            // could otherwise still show it where it was before, in view)
+            await farmHaulDrawnFrame();
           } finally { farmHaulHide(); farmHaulBusy = false; }
         })();
         return gotIn;

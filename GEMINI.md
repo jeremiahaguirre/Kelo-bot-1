@@ -235,7 +235,13 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
     - one tow empties the tank.
     Also: a low-loader trailer for tracked machines (Jeremiah's decision).
   - `fix/update-popup` (draft PR #133): Windows app 1.1.1+ shows a real update popup (app, game, portable). Independent review found Enter while typing in chat presses "Restart now" (confirmed), and the save-queue hold is redundant (restart already flushes saves). Being fixed; then Jeremiah's yes is needed to merge.
-  - `fix/std-workshop`: an audit of every part of the workshop is running (audit only so far); findings are verified independently before any fix.
+  - `fix/std-workshop`: audit done; fixes going in as small commits with tests (not merged; the coordinator reviews independently). In so far:
+    - wallet (`js/lawallet.js`) moved into the main bundle, so website sales are paid without LA loaded; lost workshop payouts are paid once by migration;
+    - Workshop machine jobs, post-processing stations, weld beads, casting pours and the home 3D printer run on the world clock (1 world hour = 30 real minutes), by themselves, through reloads;
+    - Kelo's indoor routes cover the shop, the north wing and the hangar. He goes through door 5, never through a wall or a machine, and leaves by the nearest clear door; with no clear way he says so and stays put. There is no straight-line fallback;
+    - the forklift is the size of a real 2 t electric truck. A grid planner checks every pose. It carries a heavy plane sub-assembly's parts pallet from parking bay 1 to the build;
+    - hangar fixes: one plane per bay, one forklift at its charger, and what was tidied goes in the diary.
+    Not done yet: M20 real sizes elsewhere, M17 bay lights, M15 weathering, the look proof beside home.
 - **Questions open with Jeremiah:**
   - whether the C-104 station and L-102 pier sheets override C-102;
   - whether road-line blasting (which never triggers on this map) should be enabled;

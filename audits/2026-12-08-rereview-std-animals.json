@@ -1,0 +1,173 @@
+{
+ "branch": "fix/std-animals",
+ "commit": "ac83f3d",
+ "date": "2026-12-08",
+ "method": "re-review of the 08eba9d findings + new defects, each new finding adversarially verified",
+ "results": [
+  {
+   "dim": "farm",
+   "items": [
+    {
+     "item": "Hauler busy race: only one visit at a time (old F1/F3)",
+     "status": "fixed",
+     "evidence": "js/farmhaul.js:133-136: a new visit waits while farmHaulBusy is set (up to 900 s) before it starts. Line 198 sets handedOff=true before the detached out-leg starts. farmHaulBusy is now cleared only in the out-leg's finally, after farmHaulDrive(legs.out) and farmHaulWaitUnseen (line 204). The outer finally (line 207) clears it only when the visit failed before hand-off, and then it also hides the rig and sets run=null. So a second visit can no longer overwrite farmHaulV.run mid-leg or inherit farmHaulV.aboard, because farmHaulHide empties aboard (line 120) before busy is released. The take-off loop is single-threaded: the first waiter to wake sets busy synchronously (line 136)."
+    },
+    {
+     "item": "Duplicate delivery on reload: delivery is idempotent (old F2)",
+     "status": "fixed",
+     "evidence": "js/farmhaul.js:155-158: each cow is taken off X.incoming (farm2TakeIncoming, lines 210-216) in the same synchronous step as X.herd.push, and a kind with nothing left is skipped. Hens (lines 237-242) take `got` off incoming and add `X.flock.n += got` in one synchronous step, and stop if no hen order is left. farm2ReceiveAnimals no longer clears X.incoming wholesale (line 271). No save can fall between take and credit. tests/farm-animals.test.js adds a partial-take/reload test, and `node --test tests/farm-animals.test.js` gives 9/9 pass on ac83f3d. That test covers farm2TakeIncoming only, not a full farmHaulVisit. Minor cosmetic point: after a partial reload, farm2HaulNewCow's index k restarts at 0, which only affects due-date spacing."
+    },
+    {
+     "item": "Steps credited without arriving: hens, shed supplies, eggs, Post Office supplies (old F3/F4)",
+     "status": "fixed",
+     "evidence": "Hens: js/farmhaul.js:233 and 236 each retry farmGo once and break on failure, before any credit at 240-242. Supplies by truck: line 304 checks the drive to the PO (unboards and returns 'time'). Lines 307-310 check the drive back to the shed before farmAdd at line 322. Supplies on foot: line 312 checks farmGo(po), and the existing shed check is at 316-318. Eggs: js/farm2year.js:451 checks the walk to the coop. js/farm2year.js:459 checks the walk to the packshed or farmhouse, and on failure it returns before farm2StoreAdd and leaves nestEggs uncleared, so nothing is lost. Residual issue outside the diff: farmBoard (js/farm.js:113-118) ignores its own farmGo(boardingSpot) result and then sets state.botPos to the truck. That is a teleport on the supplies truck path (lines 303-304) if he never reached the truck."
+    },
+    {
+     "item": "Trailer on the cattle pen-barn route (old F4)",
+     "status": "fixed",
+     "evidence": "js/farm2view.js:188: the barn spoke is now [[62,38],[62,36],[62,34],[50,34],...]. The parked trailer box spans x about 64.95-67.05 and d 27.6-34.9, so the spoke at x 62 clears it by about 3 m and the (62,34)->(50,34) leg is south-west of the box. A gate gap at (62, pen.d0) was added (line 167). Unloading still uses the loading gate at x 66 (js/farmhaul.js:163). The FARM-1 spoke test still passes. I did not run the game to see it on screen. See the new finding N1: the added gap removes most of the pen's south fence."
+    },
+    {
+     "item": "Hens snapped through the coop wall in bad weather (old F7)",
+     "status": "fixed",
+     "evidence": "js/farmhaul.js:246-252: after farm2Place3D, each new hen sprite is placed at the run's crate spot with s.path cleared, s.pi=0 and s.area='run'. If farm2HensIndoors() is true, farm2SendTo(s,'coop') gives it a path along the coop spoke through the pop door (farm2view.js:195, 210-214, 245-247), so the area clamp no longer snaps it to the coop rectangle."
+    },
+    {
+     "item": "'Nobody watching' pop-in (old F10)",
+     "status": "partly",
+     "evidence": "js/farmhaul.js:65-72 adds a frustum test (project with NDC margin 1.6, z>1 for behind the camera) on a reused Vector3, so there is no per-frame allocation. THREE loads before the bundle (index.html:18). But line 68 returns 'unseen' for any point more than 450 units from the camera before the frustum test runs. Meanwhile farmGroup, which holds the rig and the animals, is drawn whenever the camera is within 420 of the farm site box padded by 60 (js/farm.js:1645-1653). That distance is to the box edge, not to the point. The pasture runs to d 212 m (about 340 units: farmdata.js:606, FARM_U 1.6), so a dead cow there, or the rig, can be well over 450 units away, still drawn and in frame, and be counted unseen and popped. A cow at 450 units is roughly 10+ px tall on a 1080p screen (estimate). Second gap, from arithmetic, not a run: the single-point test with a 0.6 NDC margin does not cover the whole rig. The rig is rigL 13.9 m, about 22 units, while the comment at line 70 says 8 m. At fov 45\u00b0 the margin is about 0.25 x distance, so within about 90 units part of the rig can be in frame while the test point is outside it. The old far argument at lines 341 and 349 (farmHaulUnseen(s, 160)) is now ignored, which is harmless."
+    },
+    {
+     "item": "Hidden-tab rAF animations in farmhaul (old integration F5, farmhaul part)",
+     "status": "not_fixed",
+     "evidence": "The gate no longer uses raw requestAnimationFrame. It is now advanced in farmHaulGateFrame, which farmHaulFrame calls (js/farmhaul.js:83-84, 105-116), and farmHaulFrame is a keloEveryFrame hook (line 358). keloEveryFrame hooks run only from runKeloFrameHooks, whose only caller is the render loop (js/scene.js:3108). That loop is rAF-only (scene.js:2771, and main.js:663-668 has no document.hidden fallback). So in a hidden tab farmHaulGate and farmHaulDrive (lines 77, 93) still never resolve. keloNextFrame/keloTween (scene.js:2610-2628), which have the 250 ms timer fallback, are not used. The fix also makes this worse: busy is now held until the out-leg finishes (line 204), so if the tab is hidden while the rig drives out, any later visit spins in the 900 s wait (line 134) and then returns false. The fishing part (pastimes.js) was fixed separately in a7b5d7f; I did not review it here."
+    }
+   ],
+   "checked": [
+    "git fetch; origin/fix/std-animals = ac83f3d; read the old review at origin/qa-audits:audits/2026-12-08-review-std-animals.json (both dims)",
+    "git diff 08eba9d origin/fix/std-animals for js/farmhaul.js, js/farm2view.js, js/farm2year.js, tests/farm-animals.test.js; read js/farmhaul.js in full at ac83f3d in a scratch worktree (wt2, removed afterwards with git worktree remove --force)",
+    "farm.js farmGo/farmBoard/farmDrive (96-141), farmVisibilityFrame (1642-1654); farm2view.js spokes, areas, RouteBetween, SendTo, Place3D, AnimalsFrame (186-300, 388-396); farm2models.js FARM_HAUL_DIM and farm2FenceMesh gap logic; farm2.js farm2WelcomeAnimals; farm2year.js chore list (95-112) and farm2CollectEggs",
+    "scene.js keloEveryFrame/keloNextFrame/runKeloFrameHooks (2590-2635) and the render loop; grep shows that runKeloFrameHooks has only one caller (scene.js:3108); main.js:655-670 FPS-cap wrapper has no hidden-tab path",
+    "No duplicate top-level names: farmHaulSeeV, farmHaulGateFrame, farm2TakeIncoming and farmHaulUnseen are defined only in js/farmhaul.js and called from nowhere else",
+    "node --check js/farmhaul.js passes; node --test tests/farm-animals.test.js 9/9 pass at ac83f3d",
+    "Not checked: overlapping farm2ReceiveAnimals calls that could reach the queued-visit wait with a stale job (chores look serialised by farmBusy; not proven either way); real on-screen behaviour (no browser run); companions.js, wildlife, LA and fishing changes are out of this scope",
+    "Pre-existing, outside the diff: farmBoard (js/farm.js:113-118) teleports Kelo into the vehicle when farmGo(boardingSpot) fails"
+   ],
+   "findings": [
+    {
+     "id": "N1",
+     "severity": "low",
+     "file": "js/farm2view.js",
+     "line": 167,
+     "claim": "The new west gate gap at (62, pen.d0) removes the wire from most of the pen's south fence. With the new gap, the south side has no wire from x 60 to 69.6, and only posts at 60, 69.6 and 72 remain. Before the fix the wire ran 60-64.8 and 69.6-72.",
+     "evidence": "farm2FenceMesh (js/farm2models.js:650-658) skips a post inside a gap with `continue`, which also skips that post's outgoing wire. Along the pen's south run (x 60-72, postM 2.4, so posts at 60, 62.4, 64.8, 67.2, 69.6, 72), the gaps at 62 and 66 (r 1.4) skip posts 62.4, 64.8 and 67.2, and therefore their wires. The midpoint of wire 60-62.4 (61.2) is also inside the 62 gap. I simulated the same loop in node: before the fix, posts [60,62.4,69.6,72] and wires [[60,62.4],[62.4,64.8],[69.6,72]]; after, posts [60,69.6,72] and wires [[69.6,72]]. farmWorld scales uniformly by FARM_U (farmland.js:42), so the local-metre simulation holds. The cattle are kept in by the area-rect clamp, not by the fence mesh, so this is visual: a mostly open south side on the pen. It is not a containment bug. The root cause, skipping the outgoing wire of a gap post, was already there, but the new gap is what removes this stretch of fence.",
+     "verdict": {
+      "real": true,
+      "reason": "The finding is real. I checked it against the code. The new gap comes from b9eab16, which is on the branch and not on origin/main. ac83f3d itself only touches GEMINI.md. In js/farm2view.js, `farmWorld(62, R.d0)` was added to the gates, each with r = 1.4*FARM_U. FARM2_LAYOUT.pen is { x0: 60, x1: 72, d0: 36, d1: 52 } (js/farmdata.js:607). farmWorld (js/farmland.js) maps local metres linearly times FARM_U, mirrored for the west site, so distances scale uniformly and the local-metre maths holds. In farm2FenceMesh (js/farm2models.js), a post inside a gap hits `continue` before its outgoing wire is pushed, and a wire is also skipped when its midpoint is inside a gap. On the south run, len 12 and postM 2.4 give n = 5, so posts sit at 60, 62.4, 64.8, 67.2, 69.6 and 72. Before the fix, 64.8 and 67.2 were within 1.4 of 66 and were dropped. Wires 60-62.4 (midpoint 61.2) and 62.4-64.8 (midpoint 63.6) survived, as did 69.6-72. After the fix, 62.4 is 0.4 from 62 and is dropped. Wire 60-62.4 has its midpoint 61.2 only 0.8 from 62 and is dropped too. Only the 69.6-72 wire is left. So the south side runs open from 60 to 69.6, about 80% of it. The two intended openings, about 60.6-63.4 and 64.6-67.4, would leave fence at 63.4-64.6 and beyond 67.4. The finding's description of the effect is correct: a visual regression with no effect on containment, and low severity is right."
+     }
+    }
+   ]
+  },
+  {
+   "dim": "comp-wild",
+   "items": [
+    {
+     "item": "Field guide sightings wiped by the stale lt in longterm-ui (F1)",
+     "status": "fixed",
+     "evidence": "js/longterm-ui.js:20-21: persist() now runs syncFieldGuide(), which calls api.mergeFieldGuide(lt, api.loadLongTerm(localStorage)) before saveLongTerm. renderPanel() also syncs at line 40. js/longterm-data.js:152-164 mergeFieldGuide adds stored species, keeps the higher count and the earlier firstSeen, and is exported at :484. The legacy step at longterm-ui.js:231 goes through persist(), so wildlife.js:1171-1172 and lacoast.js:1337 (via wildRecordSighting) sightings are merged, not overwritten. The new test 'a copy loaded before a sighting keeps the sighting when it is saved' passes. Only fieldGuide is merged: other fields written by other code (for example arcadeBest at nextgen-ui.js:120) are still overwritten by the stale lt. That problem existed before this fix and is outside F1."
+    },
+    {
+     "item": "Robot counts tools/crates while far away (F6)",
+     "status": "fixed",
+     "evidence": "js/companions.js:706 `hauling = haulingAnywhere && kd < 4`. :707-708 `atWeld = welding && kd < 3.5 && dist(bot, weldSpot) < 0.8`. The tool, speech and companionBumpStat('toolsHanded') at :857-869 are now gated on atWeld. The crate and cratesCarried at :852-853 are gated on hauling, which now includes the kd check. Goal steering still uses `welding` (:772), so the bot still rolls to the spot. Not run in a browser."
+    },
+    {
+     "item": "Fetch ball collision (house, lake) (F5)",
+     "status": "partly",
+     "evidence": "Flight and roll now test companionBallHit (js/companions.js:1533-1539, 1557, 1575), with a reflect off the obstacle normal from obstacleProbe (scene.js:2113). Landing in water switches the ball to 'float' (:1560-1564). pickFetchLandingSpot keeps throws 9 units back from the shore (:1642). Two gaps remain. (1) The house walls are circles of r=0.32 spaced 0.84 apart (front and back) and 0.9 apart (sides) (house.js:615-624). The midpoint between two posts is 0.42 or 0.45 from each centre, which is more than 0.32 + COMPANION_BALL_R (0.0536) = 0.374, so companionBallHit returns null there and the ball passes through the wall. (2) The test samples only the end point of each step, and companionDt allows dt up to 0.1 (:891). At about 11 u/s that is a 1.1-unit step, larger than a 0.64-unit post, so the ball can tunnel through. On the lake: the code comment itself says bounces carry the ball 'up to about 11 units' while the margin is 9, so a straight throw toward +z can still touch down in the water. This is arithmetic from the old review, not a run."
+    },
+    {
+     "item": "Treat used before eaten and not returned (F8/F6)",
+     "status": "fixed",
+     "evidence": "js/companions.js: useUpItem now runs only after T.done, when the pet has eaten (:1981-1983). The uneaten branch (:1963-1979) never touches the count, says 'I'll put it back in the bag', walks back to the treat, crouches and hides the mesh. The !there early return now calls companionReleaseWait(p, 0) (:1943), and the uneaten branch releases the wait and resets the pet's 'eat' mode (:1967-1968)."
+    },
+    {
+     "item": "Ball vanishing in view (F9)",
+     "status": "fixed",
+     "evidence": "js/companions.js:1799-1812, finally block: when the ball is in flight, roll, rest, float or mouth state, it is stored in companionLooseBall, placed with p.ball.position.set, and left visible (`p.ball.visible = leftOut`). The next playFetch first walks Kelo to it (:1703-1717) and refuses to play if he can't reach it. companionLooseBall is in memory only, not saved, so after a reload the ball is simply back in his pocket."
+    },
+    {
+     "item": "Gull tight circles (F11)",
+     "status": "fixed",
+     "evidence": "js/lacoast.js:1264 `GULL_MIN_R = 20*1.6`. At take-off :1307-1309, r = GULL_MIN_R + rand*GULL_MIN_R (20-40 m), and the centre is placed so the gull starts on its circle (cx = x - cos(ang)*r), with no jump. The soar step at :1312 uses `speed / Math.max(GULL_MIN_R, u.r)`, which gives at most 14.4/32 = 0.45 rad/s. The const sits at top level in the LA bundle but is only read at runtime inside laBuildGulls (called from the builder at :1190), so there is no TDZ issue. No duplicate name found."
+    },
+    {
+     "item": "Fishing animation in a hidden tab (F5 pastimes)",
+     "status": "fixed",
+     "evidence": "js/pastimes.js:153-168 pastimeAnimate drives step(u) by rAF and also sets setTimeout(finish, ms+250), which runs step(1) and resolves even when no frames are drawn. Both the landing lift (:342) and the release (:377) now use it, and the release's step(1) hides the fish. The remaining rAF loop at :297 (the bobber tick) is cosmetic and nothing awaits it. The farmhaul.js part of that finding is outside this scope."
+    }
+   ],
+   "checked": [
+    "git fetch; origin/fix/std-animals = ac83f3d; read git diff 08eba9d origin/fix/std-animals for companions.js, longterm-ui.js, longterm-data.js, lacoast.js, pastimes.js (wildlife.js unchanged in the fix diff)",
+    "Read the old review findings from origin/qa-audits:audits/2026-12-08-review-std-animals.json (the findings for companions, longterm-ui, lacoast and pastimes)",
+    "Scratch worktree of origin/fix/std-animals: node --check on js/*.js desktop/*.js scripts/*.mjs tests/*.js all pass",
+    "npm test in the worktree: 222 tests, 61 suites, 222 pass, 0 fail (CLAUDE.md's 59/13 figure is out of date)",
+    "npm run build:web succeeded in the worktree (LA bundle 0.32 MB)",
+    "No duplicate top-level names for the new GULL_MIN_R, COMPANION_TREAT_WAIT, companionLooseBall, _companionBallHitOut, companionBallHit/Reflect, pastimeAnimate",
+    "No per-frame allocation added: companionBallHit reuses a shared out object, companionHomeSpot fills a shared object, pastimeAnimate allocates once per animation",
+    "Not checked: behaviour in a real browser (nothing was run on screen)",
+    "Removed the scratch worktree with git worktree remove --force; the main working tree was not touched"
+   ],
+   "findings": [
+    {
+     "id": "N1",
+     "severity": "medium",
+     "file": "js/companions.js",
+     "line": 1533,
+     "claim": "The new ball-wall test can be passed through: the ball slips between the house's wall posts and can tunnel through posts at low frame rates. The fix's comment that it 'bounces off' walls is not reliably true.",
+     "evidence": "companionBallHit only checks the end point (fx, fz) against `P.d < COMPANION_BALL_R` (0.0536). The house walls are r=0.32 circles spaced 0.84 and 0.9 apart (js/house.js:615-624). The midpoint between posts lies 0.42 or 0.45 from each centre, more than 0.374, so no hit is found there. companionDt caps dt at 0.1 (:891), so at the roughly 11 u/s bounce speed a step is about 1.1 units, more than a post's 0.64 diameter. This is geometry from the code; I did not run it.",
+     "verdict": {
+      "real": true,
+      "reason": "Jeremiah, I confirmed this by reading the code and running a simulation. One correction first: ac83f3d changes only GEMINI.md. The ball-wall code comes from 51b063e, and the finding is about the code as it stands at ac83f3d.\n\nWhat the code does:\n- companionBallHit (js/companions.js:1533) checks only the end point of each step: obstacleProbe(o, fx, fz).d < COMPANION_BALL_R. COMPANION_BALL_R is 0.0335 * 1.6 = 0.0536.\n- The house walls are r=0.32 circles. Front and back posts are 0.84 apart, side posts 0.9 apart (js/house.js:615-624).\n- obstacleProbe (js/scene.js:2113) returns distance minus radius. At the midpoint between front posts that is 0.42 - 0.32 = 0.10, more than 0.0536, so no hit is found there.\n- companionDt caps dt at 0.1 (js/companions.js:891). The code does not sweep the path between steps.\n\nWhat I ran: a temporary worktree at ac83f3d, the repo's own test harness, and a row of r=0.32 posts 0.84 apart at x=4. I threw the ball with companionThrowVelocity to x=10.\n- Aimed at the gap between posts (z=-3.38): it passed straight through with 0 wall hits at 60, 30 and 10 fps (final x of about 21 to 24).\n- Aimed just off a post's centre (z=-3.6, start x 0.9) at dt=0.1: it tunnelled through with 0 hits (final x 21.02).\n- At 30 fps, starting from x 0.3, it got through after 7 hits (final x 6.41).\n- Aimed straight at a post's centre at 60 fps: it bounced back as expected.\n\nCan a real throw reach the house? pickFetchLandingSpot runs segmentClear only from the thrower to the landing spot. Its own comment says bounces and the roll carry the ball about 11 units past that spot, and nothing checks that part of the path. So a ball can reach the walls after it lands. The rolling branch (line 1575) uses the same end-point-only check.\n\nThe committed test passes only because it uses a solid box wall (hw 0.2) at 60 fps, not the real house posts. The claim that the ball 'never passes through the house' is not reliably true. The temporary worktree has been removed."
+     }
+    },
+    {
+     "id": "N2",
+     "severity": "low",
+     "file": "js/companions.js",
+     "line": 706,
+     "claim": "cratesCarried is counted on each rising edge of `hauling`, and hauling now depends on kd < 4. If the bot's distance to Kelo crosses 4 back and forth during a single haul, one haul is counted several times and the crate flickers on and off.",
+     "evidence": ":706 `hauling = haulingAnywhere && kd < 4`. :852-854 `c.crate.visible = hauling; if (hauling && !c.wasHauling) companionBumpStat('cratesCarried')`. There is no hysteresis. The follow goal at :778-780 trails at 1.6 or 2.3 units and only chases directly when kd > 6, so kd between 4 and 6 is possible. This is plausible, not observed: I did not run it.",
+     "verdict": {
+      "real": true,
+      "reason": "The finding holds, though for a different reason than the one it gives. I checked the code with git show and did not run anything.\n\n**Where the change comes from.** ac83f3d itself only edits GEMINI.md. The `hauling = haulingAnywhere && kd < 4` gate at js/companions.js:706 was added on this branch in aa3a2ff. At the merge-base with origin/main, line 426 has no kd term. The counting at :852-854 has no hysteresis: `c.crate.visible = Boolean(hauling); if (hauling && !c.wasHauling) companionBumpStat('cratesCarried'); c.wasHauling = Boolean(hauling)`. So every time kd drops back below 4 while he is still walking, the haul is counted again.\n\n**Why kd crosses 4.** It is not about the 1.6 or 2.3 trail distance. Kelo is much faster than the bot:\n- Kelo's cruise speed (js/motion.js:229) is `(0.082 + 0.058*smoothstep(...))*60`, which is about 4.9 to 8.4 units/s.\n- The bot's follow speed (BOT_SPEC at :49, COMPANION_U 1.6) is 2.24 units/s, or 3.84 units/s only once kd > 8.\n- So once Kelo walks off while hauling, kd always climbs past 4 during that walk. The crate disappears and the arms drop mid-haul.\n\n**Why kd comes back under 4.** That needs Kelo to slow down while `state.isWalking` stays true. motion.js does this in several places:\n- He stops and turns on the spot (speed 0) for turns over about 100 degrees (KELO_GAIT.pivotAngle).\n- His speed is scaled by `facing*facing` when he faces away from the path.\n- He brakes before he arrives.\n- He walks slower in snow (snowWalkFactor).\n\nDuring any of these the bot closes the gap, so the rising-edge check counts the crate again and the crate reappears.\n\n**What is not shown.** That it re-crosses in a typical haul is plausible from the code, not observed. Also, even before this change the counter went up once per walk (each time isWalking turned on), not once per carried object. What this change adds is the extra counts and the crate flickering within a single walk.\n\nSeverity is low; it only affects a cosmetic stat and the crate display."
+     }
+    },
+    {
+     "id": "N3",
+     "severity": "low",
+     "file": "js/companions.js",
+     "line": 1972,
+     "claim": "When the pet leaves the treat, Kelo picks it up even if his walk back to it fails: the treat mesh disappears while he is somewhere else.",
+     "evidence": ":1972 `await waitForArrival(30000)`. The result is ignored, and :1973-1976 then crouches and sets T.mesh.visible = false. No supply is credited, so the wallet and supplies stay correct. The issue is visual: the item is picked up without arriving.",
+     "verdict": {
+      "real": true,
+      "reason": "Confirmed from the code at ac83f3d. In js/companions.js:1972 the code sets state.targetPos and then runs `await waitForArrival(30000)`. waitForArrival (js/postoffice.js:43-55) resolves with no value in two cases: when Kelo is near the target, or when 30s have passed. It never tells the caller which case happened, so the caller cannot know the walk failed. Lines 1973-1976 then run the 'inspect' crouch and set T.mesh.visible = false whatever happened. The earlier walk at :1942 does check its result (`if (!there) {...}`), so this unchecked one does not match it. If the walk times out or gets stuck, the treat vanishes while Kelo is somewhere else, which is the bug the finding describes. Two limits keep it at low severity. First, back = T - dir*0.6, and T sits only put <= 0.75 in front of Kelo's own position. Unless Kelo moved during the 20s wait, or companionSafeSpot moved the spot because the original one was blocked, `back` is usually within 0.4 of him, so no walk happens at all. Second, no supply is credited on this path, since useUpItem only runs on the eaten branch, so state stays correct and the problem is only visual. I did not run the game to watch it happen."
+     }
+    },
+    {
+     "id": "N4",
+     "severity": "low",
+     "file": "js/companions.js",
+     "line": 1564,
+     "claim": "A ball floating in the lake can never be picked up by the pet. The dog wades after it until chaseUntil (25 s) runs out, then gives up. The 9-unit shore margin is smaller than the roughly 11-unit bounce travel the code's own comment states.",
+     "evidence": ":1564 sets state 'float'. The pet pickup at :1603 needs ball.state 'roll' or 'rest'. :1640-1642 says 'bounces and the roll carry it up to about 11 units' but uses a 9.0 margin. companionKeloFetchesBall (:1671-1684) only succeeds within 1.3 units, so a ball further out becomes the loose ball, and every later playFetch will refuse until reload.",
+     "verdict": {
+      "real": false,
+      "reason": "The individual code facts are correct. Line 1564 sets 'float', the pickup at 1602 needs 'roll' or 'rest', and the comment says 11 units against a 9.0 margin. But the ball cannot get into the water in practice from where the throws start, so the bug does not happen.\n\nGeometry (computed from the code, not run):\n- companionLakeMaxZ() = SITE.lake.shoreZ (7.5) - 0.35 = 7.15, so shoreMaxZ = -1.85.\n- companionInWater is true for z > 7.15. Near the shore it can also be true for z >= 6.0, depending on ground height.\n- Throws start from the yard: companionHomeSpot('yard') = house (-9.5, -15.2) + (-3.7, +6.1) = (-13.2, -9.1). Kelo walks there before throwing and walks back there after each retrieval.\n- So a landing spot can be at most 7.25 units further toward the lake (+z) than the thrower.\n- The bounce distance follows the throw direction. Only its +z share moves the ball toward the water.\n- I worked the physics through by hand: 35\u00b0 launch, height about 1.9, G = 15.7, bounce factor 0.55, speed x0.8 per bounce, bounces stop below 1.2. The total bounce flight is about 4.9 units for d=5, 7.2 for d=8 and 11.0 for d=13 (so the comment's ~11 is right for a 13-unit throw).\n- The best case is a straight throw toward the lake of about 7.25 units. It lands at z \u2248 -1.85 and the bounces carry it to about z \u2248 4.8. Longer, slanted throws do worse: 13 units at cos 0.558 reaches about z = 4.3. Both stop short of the shore band (6.0) and well short of 7.15.\n- Rolling never enters water: line 1576 stops the ball at companionNoGo, which includes the lake.\n\nThe finding compares the 9-unit margin with the full 11-unit bounce length. That ignores the fact that a throw's movement toward the lake is limited by the yard's position (7.25 units). The 'float' state is effectively unreachable from normal fetch play, which makes the loose-ball and 'refuse until reload' chain moot. Wall reflections only shorten the travel."
+     }
+    }
+   ]
+  }
+ ]
+}

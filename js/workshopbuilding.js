@@ -49,6 +49,9 @@ const WORKSHOP_LAND = {
   // the hangar's rear door east to the haul road
   apron: { minX: 23.4, maxX: 42.8, minZ: -8.0, maxZ: 0.0 },
   road: { minX: 20.6, maxX: 63.5, minZ: -33.6, maxZ: -25.9 },
+  // Layout step 2: the north building's plot (the building, a skirt round it, and on the east side up to the
+  // pass, where its dock door opens onto the haul road)
+  north: { minX: 23.4, maxX: 51.5, minZ: -74.4, maxZ: -33.0 },
   // Task 7b, the north land (js/workshopnorth.js): a haul road up the east side of the Workshop from the
   // plant's pad, the pass cut through the range behind it, and the north yard over the crest where the
   // garage hall and the big hangar stand at the south end of the runway field. Each has its own cut
@@ -59,7 +62,7 @@ const WORKSHOP_LAND = {
   y: WORKSHOP_PAD_Y, blend: 3.2, blendNorth: 9, shore: 1.4
 };
 // Every piece of the Workshop's levelled land (the north land only once the field exists)
-const WORKSHOP_LAND_RECTS = [WORKSHOP_LAND.pad, WORKSHOP_LAND.lane, WORKSHOP_LAND.hangar, WORKSHOP_LAND.apron, WORKSHOP_LAND.road, WORKSHOP_LAND.eastRoad, WORKSHOP_LAND.pass, WORKSHOP_LAND.yard];
+const WORKSHOP_LAND_RECTS = [WORKSHOP_LAND.pad, WORKSHOP_LAND.lane, WORKSHOP_LAND.hangar, WORKSHOP_LAND.apron, WORKSHOP_LAND.road, WORKSHOP_LAND.north, WORKSHOP_LAND.eastRoad, WORKSHOP_LAND.pass, WORKSHOP_LAND.yard];
 // The hangar and assembly high bay: a single big bay beside the Workshop (west, north of the
 // helipad) for his biggest projects and vehicles: an ultralight with a 10 m span (16 units), a
 // pickup with its trailer, the dump truck, the mixer truck. A wide, tall roll-up door faces the
@@ -81,6 +84,49 @@ const WORKSHOP_HANGAR_BAYS = [
   // (the lane: 5.8 wide, the 3.5 m forklift aisle with its margin, from the rear door to the big door)
   { key: 'lane', kind: 'lane', label: 'DRIVE-THROUGH  •  FORKLIFT', x: 8.8, z: 0.05, w: 5.8, d: 16.5 }
 ];
+// Layout step 2 (real sizes, 2026-12-08): the north building, across the forklift road from the hangar.
+// 16.6 x 25 m (26.5 x 40 units), three storeys: floor 1 additive (zone A) and the CNC routers (zone B),
+// floor 2 electronics (D) and the garage (E), floor 3 glass (F) and wood (G). Not built by Kelo: it is
+// part of the world. Local coordinates: x east, z south (the south wall faces the road). Its south door is
+// straight across the road from the hangar's rear door, so the forklift crosses without turning; its dock
+// door on the east side opens onto the pass and the haul road; the freight lift (a 2.5 x 5.0 m cab) is in
+// the north-west corner. Aisles are 3.5 m (5.6 units) clear; every P/D point is a 1.2 x 1.0 m pallet spot
+// at an aisle edge, approached square to the aisle.
+const NORTH_BUILDING = {
+  x: 37.25, z: -53.6, w: 26.5, d: 40, h: 20.0, rise: 1.4,
+  floors: [0.12, 7.2, 13.6],                                   // floor tops above the pad (3.5 m+ clear on floor 1)
+  doors: {
+    south: { x: 4.65, w: 6.7, h: 4.9 },                         // (world x 41.9: the hangar's rear door's line)
+    dock: { z: 8.6, w: 6.7, h: 4.9 }                            // on the east wall (world z -45)
+  },
+  lift: { x: -10.5, z: -15, w: 4.0, d: 8.0 },                   // the cab's shaft, open to the east
+  // floor 1's aisles: the main aisle from the south door to the north wall, a cross aisle to the dock and
+  // one to the lift landing (which ends at the lift, so its T with the main aisle is the turnaround)
+  aisles: [
+    { key: 'main', x: 4.65, z: 0, w: 5.6, d: 39.2 },
+    { key: 'dock', x: 10.33, z: 8.6, w: 5.75, d: 5.6 },
+    { key: 'lift', x: -2.6, z: -15, w: 9.3, d: 5.6 }
+  ],
+  dockApron: { minX: 50.5, maxX: 56.5, minZ: -50.0, maxZ: -40.0 },          // world: concrete from the dock door onto the pass
+  zones: { A: { label: 'A  ADDITIVE', x: -6.1, z: 2.0, w: 14.3, d: 22.4 }, B: { label: 'B  CNC ROUTERS', x: 10.33, z: -4.0, w: 5.75, d: 16.6 } }
+};
+// The P/D points of floor 1 (local): pallet spots along the aisle edges, each with the side it is
+// approached from (ry: the truck's heading as it comes in, forks first)
+function northBuildingPD() {
+      const B = NORTH_BUILDING, main = B.aisles[0], out = [];
+      const west = main.x - main.w / 2, east = main.x + main.w / 2, half = 0.8;
+      // zone A along the main aisle's west edge, every 4 units
+      for (let z = 16; z >= -9; z -= 4.2) out.push({ key: `A${out.length + 1}`, zone: 'A', x: west - half - 0.15, z, ry: Math.PI });
+      // zone B along its east edge, north of the dock aisle
+      const nB = out.length;
+      for (let z = 3.6; z >= -11; z -= 4.2) out.push({ key: `B${out.length - nB + 1}`, zone: 'B', x: east + half + 0.15, z, ry: 0 });
+      // the dock (just inside its door) and the lift's landing (on the cab's floor)
+      out.push({ key: 'dock', zone: 'dock', x: B.w / 2 - 2.2, z: B.doors.dock.z + 1.8, ry: 0 });
+      out.push({ key: 'lift', zone: 'lift', x: B.lift.x, z: B.lift.z, ry: Math.PI });
+      return out;
+    }
+function northBuildingToWorld(lx, lz) { return { x: NORTH_BUILDING.x + lx, z: NORTH_BUILDING.z + lz }; }
+
 const WS_F1 = 0.12;                      // floor 1 top, above the pad
 const WS_F2 = 5.4;                       // floor 2 deck top
 const WS_F3 = 13.0;                      // floor 3 deck top (glass studio and woodshop)
@@ -127,6 +173,10 @@ function workshopRectDist(r, x, z) {
 // to the north); off the end of the lane it shelves down to the lake bed as a beach.
 function workshopLandAt(x, z, base) {
       const L = WORKSHOP_LAND;
+      // (under the apron, its threshold and the forklift road the ground comes up to just under the slab's
+      // top, so Kelo, his vehicles and the plane stand on the slab, not 0.05-0.12 below it)
+      const slab = workshopSlabTopAt(x, z);
+      if (slab !== null) return slab - 0.03;
       let k = 1;
       // (the north land and its slopes are all north of z -5: skip it for the valley's points)
       const rects = z > -5 ? WORKSHOP_LAND_RECTS.slice(0, 4) : WORKSHOP_LAND_RECTS;   // (the pass's mouth eases over 8 units, so z > -15.6 is never touched)
@@ -143,6 +193,22 @@ function workshopLandAt(x, z, base) {
 // (the name scene.js asks for)
 function workshopPadAt(x, z, base) {
       return workshopLandAt(x, z, base);
+    }
+
+// The top of the hangar's apron, its threshold and the forklift road (layout 1) at a world point, or null
+// off them: these slabs sit above the levelled ground (buildWorkshopHangar3D), so anything driven on them
+// stands on their top, not on the ground. Threshold and apron 0.12 above the pad at the door, the apron
+// falling 1.5% to its drain; the road 0.05 above it.
+function workshopSlabTopAt(x, z) {
+      const H = WORKSHOP_HANGAR, L = WORKSHOP_LAND, front = H.z + H.d / 2, back = H.z - H.d / 2;
+      const A = L.apron, R = L.road;
+      if (Math.abs(x - H.x) < H.door.w / 2 + 1 && z >= front && z <= front + 1.2) return L.y + 0.12;
+      if (A && x > A.minX && x < A.maxX && z > front + 1.2 && z < A.maxZ) return L.y + 0.12 - (z - front - 1.2) * 0.015;
+      if (R && x > R.minX && x < R.maxX && z > R.minZ && z < back) return L.y + 0.05;
+      // (and the north building's dock apron, layout step 2)
+      const DA = typeof NORTH_BUILDING !== 'undefined' ? NORTH_BUILDING.dockApron : null;
+      if (DA && x > DA.minX && x < DA.maxX && z > DA.minZ && z < DA.maxZ) return L.y + 0.05;
+      return null;
     }
 
 function inWorkshopSite(x, z, pad = 0) {
@@ -173,10 +239,6 @@ function workshopStationStandLocal(key) {
       const st = WORKSHOP_STATIONS[key];
       if (!st || st.world || !st.local) return null;
       return { x: st.local.x, z: st.local.z - (st.size.d / 2 + 0.55) };
-      // (under the apron, its threshold and the forklift road the ground comes up to just under the slab's
-      // top, so Kelo, his vehicles and the plane stand on the slab, not 0.05-0.12 below it)
-      const slab = workshopSlabTopAt(x, z);
-      if (slab !== null) return slab - 0.03;
     }
 
 // A pin and a place on the map, and his name for it (added before the scene builds its labels)
@@ -195,22 +257,6 @@ function registerWorkshopMachine(def) {
     }
 
 function workshopMachinesOn(floor) {
-// The top of the hangar's apron, its threshold and the forklift road (layout 1) at a world point, or null
-// off them: these slabs sit above the levelled ground (buildWorkshopHangar3D), so anything driven on them
-// stands on their top, not on the ground. Threshold and apron 0.12 above the pad at the door, the apron
-// falling 1.5% to its drain; the road 0.05 above it.
-function workshopSlabTopAt(x, z) {
-      const H = WORKSHOP_HANGAR, L = WORKSHOP_LAND, front = H.z + H.d / 2, back = H.z - H.d / 2;
-      const A = L.apron, R = L.road;
-      if (Math.abs(x - H.x) < H.door.w / 2 + 1 && z >= front && z <= front + 1.2) return L.y + 0.12;
-      if (A && x > A.minX && x < A.maxX && z > front + 1.2 && z < A.maxZ) return L.y + 0.12 - (z - front - 1.2) * 0.015;
-      if (R && x > R.minX && x < R.maxX && z > R.minZ && z < back) return L.y + 0.05;
-      // (and the north building's dock apron, layout step 2)
-      const DA = typeof NORTH_BUILDING !== 'undefined' ? NORTH_BUILDING.dockApron : null;
-      if (DA && x > DA.minX && x < DA.maxX && z > DA.minZ && z < DA.maxZ) return L.y + 0.05;
-      return null;
-    }
-
       return Object.values(WORKSHOP_MACHINES).filter(m => m.floor === floor && m.at);
     }
 

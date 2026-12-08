@@ -1335,6 +1335,7 @@ function grassFloorRects() {
       const out = [];
       if (typeof minimapBuildings === 'function') minimapBuildings().forEach(b => out.push({ minX: b.x - b.w / 2, maxX: b.x + b.w / 2, minZ: b.z - b.d / 2, maxZ: b.z + b.d / 2 }));
       if (typeof WORKSHOP_LAND !== 'undefined') [WORKSHOP_LAND.pad, WORKSHOP_LAND.lane, WORKSHOP_LAND.hangar, WORKSHOP_LAND.apron, WORKSHOP_LAND.road].forEach(r => r && out.push(r));
+      if (typeof NORTH_BUILDING !== 'undefined') out.push({ minX: NORTH_BUILDING.x - NORTH_BUILDING.w / 2, maxX: NORTH_BUILDING.x + NORTH_BUILDING.w / 2, minZ: NORTH_BUILDING.z - NORTH_BUILDING.d / 2, maxZ: NORTH_BUILDING.z + NORTH_BUILDING.d / 2 }, NORTH_BUILDING.dockApron);
       if (typeof keloRoadRects === 'function') out.push(...keloRoadRects());
       if (typeof aggregatePlantSite === 'function') {
         const S = aggregatePlantSite();

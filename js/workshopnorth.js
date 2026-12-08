@@ -58,7 +58,7 @@ function northHangarBays(kind) {
     }
 
 // --- The shed: walls, roof, trusses, lights, signs (the hangar's look, js/workshopbuilding.js) ---------
-const wnBuilt = { hall: null, hangar: null };
+const wnBuilt = { hall: null, hangar: null, north: null };
 const wnRoofs = [];            // their see-through roofs (in cutawayRoofMeshes too)
 const wnFade = { hall: {}, hangar: {} };    // wall materials that fade while he is inside (by side)
 let wnLightMat = null;
@@ -84,8 +84,11 @@ function wnShed(o) {
       // Front and back (along x) with their doors; the sides with a band of high windows
       wsWallWithOpenings(g, 'x', hz, -hx, hx, wallH, t, mats.front.clad, fronts, 1.28);
       wsWallWithOpenings(g, 'x', -hz, -hx, hx, wallH, t, mats.back.clad, [...backs, ...(o.backWindows ? [{ c: o.backWindows.c, w: o.backWindows.w, ...win }] : [])], 1.28);
-      wsWallWithOpenings(g, 'z', -hx, -hz, hz, wallH, t, mats.west.clad, [{ c: 0, w: o.d - 4, ...win }], 1.28);
-      wsWallWithOpenings(g, 'z', hx, -hz, hz, wallH, t, mats.east.clad, [{ c: 0, w: o.d - 4, ...win }], 1.28);
+      // (side doors, c along local z, for a building entered from its sides as well; and more window bands
+      // for a building of several storeys)
+      const wests = (o.west || []).map(door), easts = (o.east || []).map(door), bands = (o.bands || []).map(y0 => ({ c: 0, w: o.d - 4, h: win.h, y0 }));
+      wsWallWithOpenings(g, 'z', -hx, -hz, hz, wallH, t, mats.west.clad, [...wests, { c: 0, w: o.d - 4, ...win }, ...bands], 1.28);
+      wsWallWithOpenings(g, 'z', hx, -hz, hz, wallH, t, mats.east.clad, [...easts, { c: 0, w: o.d - 4, ...win }, ...bands], 1.28);
       // The dark band under the eaves carries a glazed strip all round, as on the Workshop
       const top = mmGroup(g, 0, wallH, 0), strip = { h: 0.9, y0: 0.3 };
       wsWallWithOpenings(top, 'x', hz, -hx, hx, 1.5, t, mats.front.band, [{ c: 0, w: o.w - 1.2, ...strip }], 1.28);
@@ -100,7 +103,7 @@ function wnShed(o) {
         for (let i = 0; i <= n; i++) { const u = c - w / 2 + i * w / n; if (axis === 'x') mmBox(g, 0.07, h, 0.1, navy, u, y0, fixed); else mmBox(g, 0.1, h, 0.07, navy, fixed, y0, u); }
         [y0, y0 + h - 0.06].forEach(y => { if (axis === 'x') mmBox(g, w, 0.06, 0.12, navy, c, y, fixed); else mmBox(g, 0.12, 0.06, w, navy, fixed, y, c); });
       };
-      [-hx, hx].forEach(x => glaze('z', x, 0, o.d - 4, win.y0, win.h));
+      [-hx, hx].forEach(x => { glaze('z', x, 0, o.d - 4, win.y0, win.h); bands.forEach(b => glaze('z', x, 0, b.w, b.y0, b.h)); });
       if (o.backWindows) glaze('x', -hz, o.backWindows.c, o.backWindows.w, win.y0, win.h);
       glaze('x', hz, 0, o.w - 1.2, wallH + strip.y0, strip.h);
       glaze('x', -hz, 0, o.w - 1.2, wallH + strip.y0, strip.h);
@@ -109,8 +112,8 @@ function wnShed(o) {
       const pt = t + 0.06, foot = list => list.map(d => ({ c: d.c, w: d.w, h: 0.9 }));
       wsWallWithOpenings(g, 'x', hz, -hx, hx, 0.9, pt, plinth, foot(fronts), 2.4);
       wsWallWithOpenings(g, 'x', -hz, -hx, hx, 0.9, pt, plinth, foot(backs), 2.4);
-      wsWallWithOpenings(g, 'z', -hx, -hz, hz, 0.9, pt, plinth, [], 2.4);
-      wsWallWithOpenings(g, 'z', hx, -hz, hz, 0.9, pt, plinth, [], 2.4);
+      wsWallWithOpenings(g, 'z', -hx, -hz, hz, 0.9, pt, plinth, foot(wests), 2.4);
+      wsWallWithOpenings(g, 'z', hx, -hz, hz, 0.9, pt, plinth, foot(easts), 2.4);
       // Doors: a header and guide rails each, the rolled-up curtain, bollards outside
       const doorRow = (z, list) => list.forEach(d => {
         const c = d.c;
@@ -125,6 +128,20 @@ function wnShed(o) {
       });
       doorRow(hz, fronts);
       doorRow(-hz, backs);
+      // side doors: the same, turned to face along x
+      const sideRow = (x, list) => list.forEach(d => {
+        const c = d.c, sx = Math.sign(x);
+        mmBox(g, 0.5, 0.7, d.w + 0.6, navy, x - sx * 0.1, d.h, c);
+        const curtain = new THREE.Mesh(wsUV(new THREE.BoxGeometry(0.05, 0.6, d.w), 1.2), doorMat);
+        curtain.position.set(x + sx * 0.05, d.h - 0.3, c);
+        g.add(curtain);
+        [-1, 1].forEach(s => {
+          mmBox(g, 0.2, d.h, 0.16, 'steel', x, 0, c + s * (d.w / 2 + 0.08));
+          if (o.bollards !== false && d.w > 3) mmCyl(g, 0.13, 1.0, yellow, x + sx * 0.9, 0.5, c + s * (d.w / 2 + 0.55));
+        });
+      });
+      sideRow(-hx, wests);
+      sideRow(hx, easts);
       const sign = makeSignMesh(o.sign, { bg: '#1e3a5f', fg: '#f8fafc', width: o.signW || 6.4, height: 0.8 });
       sign.position.set(o.signX || 0, o.h - 0.75, hz + 0.1);
       g.add(sign);
@@ -142,7 +159,7 @@ function wnShed(o) {
         c.rotation.x = -s * 0.12;
       });
       wsExteriorDetail(g, { W: o.w, D: o.d, eave: o.h, rise: o.rise, trim: navy,
-        walls: [{ side: 'west', a: -hz, b: hz, y0: 0.35, flash: true }, { side: 'east', a: -hz, b: hz, y0: 0.35, flash: true },
+        walls: [{ side: 'west', a: -hz, b: hz, y0: 0.35, flash: true, skip: wests.map(d => [d.c - d.w / 2, d.c + d.w / 2]) }, { side: 'east', a: -hz, b: hz, y0: 0.35, flash: true, skip: easts.map(d => [d.c - d.w / 2, d.c + d.w / 2]) },
           { side: 'back', a: -hx, b: hx, y0: 0.35, flash: true, skip: backs.map(d => [d.c - d.w / 2, d.c + d.w / 2]) },
           { side: 'front', a: -hx, b: hx, y0: 0.35, flash: true, skip: fronts.map(d => [d.c - d.w / 2, d.c + d.w / 2]) }],
         spouts: [[-hx, hz - 0.45, -1, 0], [hx, hz - 0.45, 1, 0], [-hx, -hz + 0.45, -1, 0], [hx, -hz + 0.45, 1, 0]],
@@ -414,6 +431,86 @@ function buildNorthHangar3D() {
       });
       addObstacle(...obs);
       wnBuilt.hangar = g;
+      return g;
+    }
+
+// --- Layout step 2: the north building (js/workshopbuilding.js NORTH_BUILDING) -------------------------
+// Three storeys across the forklift road from the hangar. A steel shed like the others, with concrete
+// decks for floors 2 and 3 on a row of columns, the freight lift's shaft in the north-west corner, the
+// south door onto the road and the dock door on the east side. Floor 1's aisles, P/D spots and zones are
+// painted on the floor. Its walls (open at the doors), the lift shaft and the columns are obstacles.
+function buildNorthBuilding3D() {
+      if (wnBuilt.north || !scene || typeof NORTH_BUILDING === 'undefined') return null;
+      const B = NORTH_BUILDING, hx = B.w / 2, hz = B.d / 2, SD = B.doors.south, DK = B.doors.dock, L = B.lift;
+      const s = wnShed({ w: B.w, d: B.d, h: B.h, rise: B.rise, front: [{ c: SD.x, w: SD.w, h: SD.h }], back: [], east: [{ c: DK.z, w: DK.w, h: DK.h }],
+        bands: [2.4, B.floors[1] + 2.4], doorW: SD.w, doorH: SD.h, sign: 'NORTH BUILDING  •  FABRICATION', signW: 9 });
+      const g = s.g;
+      g.position.set(B.x, WORKSHOP_PAD_Y, B.z);
+      g.userData.isWorkshop = true;
+      const yellow = mmMat('yellow'), white = mmMat('white'), navy = mmMat('navy');
+      const inside = mmGroup(g, 0, 0, 0);
+      // Decks for floors 2 and 3 (0.3 thick), open over the lift shaft
+      const lx0 = L.x - L.w / 2, lx1 = L.x + L.w / 2, lz0 = L.z - L.d / 2, lz1 = L.z + L.d / 2;
+      B.floors.slice(1).forEach(y => {
+        const t = 0.3, w = B.w - 0.3, y0 = y - t;
+        wsPanel(g, w, t, lz0 + hz - 0.15, s.floorMat, 0, y0, (-hz + 0.15 + lz0) / 2, 3.2);
+        wsPanel(g, w, t, hz - 0.15 - lz1, s.floorMat, 0, y0, (lz1 + hz - 0.15) / 2, 3.2);
+        wsPanel(g, hx - 0.15 - lx1, t, L.d, s.floorMat, (lx1 + hx - 0.15) / 2, y0, L.z, 3.2);
+        // a guard rail round the shaft's open side on the decks (a gate at the cab)
+        mmBox(g, 0.06, 1.1, L.d, yellow, lx1 + 0.1, y, L.z);
+        mmBox(g, L.w, 0.06, 0.06, yellow, L.x, y + 1.05, lz0 - 0.05);
+        mmBox(g, L.w, 0.06, 0.06, yellow, L.x, y + 1.05, lz1 + 0.05);
+      });
+      // Columns under the decks: a row down zone A and one along zone B's east side (outside the aisles)
+      const cols = [];
+      [-6.1, B.w / 2 - 0.9].forEach(x => [-16, -8, 0, 8, 16].forEach(z => {
+        if (B.aisles.some(a => Math.abs(x - a.x) < a.w / 2 + 0.4 && Math.abs(z - a.z) < a.d / 2 + 0.4)) return;
+        if (Math.abs(z - DK.z) < DK.w / 2 + 0.6 && x > 0) return;
+        mmBox(g, 0.36, B.floors[2] - 0.3, 0.36, navy, x, 0.12, z);
+        cols.push([x, z]);
+      }));
+      // The freight lift: shaft walls north and south, the cab's platform and its header, open to the east
+      const shaftH = B.floors[2] + 4.0;
+      mmBox(g, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz0 - 0.1);
+      mmBox(g, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz1 + 0.1);
+      const cab = mmGroup(g, L.x, 0.12, L.z);
+      mmBox(cab, L.w - 0.2, 0.08, L.d - 0.2, 'dark', 0, 0, 0);
+      [-1, 1].forEach(sz => mmBox(cab, L.w - 0.2, 0.012, 0.12, mmMat('hazard'), 0, 0.085, sz * (L.d / 2 - 0.25)));
+      mmBox(g, 0.3, 0.6, L.d + 0.3, navy, lx1 + 0.15, B.floors[0] + 5.0, L.z);
+      mmLabel(g, 'FREIGHT LIFT  2.5 x 5.0 m  •  4,000 kg', 3.2, 0.32, lx1 + 0.32, B.floors[0] + 5.0 + 0.15, L.z, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
+      g.userData.liftCab = cab;
+      // Floor 1: aisle edges (yellow), the P/D spots (white outlines, with their names), the zones
+      const line = (x, z, w, d, m = yellow) => mmBox(inside, w, 0.008, d, m, x, 0.125, z);
+      B.aisles.forEach(a => {
+        line(a.x - a.w / 2, a.z, 0.12, a.d); line(a.x + a.w / 2, a.z, 0.12, a.d);
+      });
+      northBuildingPD().forEach(p => {
+        const along = Math.abs(Math.cos(p.ry)) > 0.5, w = along ? 1.92 : 1.6, d = along ? 1.6 : 1.92;
+        line(p.x, p.z - d / 2, w, 0.07, white); line(p.x, p.z + d / 2, w, 0.07, white);
+        line(p.x - w / 2, p.z, 0.07, d, white); line(p.x + w / 2, p.z, 0.07, d, white);
+        const l = mmLabel(inside, 'P/D ' + p.key, 1.2, 0.26, p.x, 0.13, p.z, { bg: '#b9bab5', fg: '#334155' });
+        l.rotation.x = -Math.PI / 2;
+      });
+      Object.values(B.zones).forEach(zn => { const l = mmLabel(inside, zn.label, Math.min(zn.w - 1, 5), 0.5, zn.x, 0.13, zn.z, { bg: '#b9bab5', fg: '#a16207' }); l.rotation.x = -Math.PI / 2; });
+      // Concrete outside the dock door, out onto the pass (NORTH_BUILDING.dockApron, kept free of grass)
+      const DA = B.dockApron;
+      wsPanel(g, DA.maxX - DA.minX, 0.06, DA.maxZ - DA.minZ, s.floorMat, (DA.minX + DA.maxX) / 2 - B.x, -0.01, (DA.minZ + DA.maxZ) / 2 - B.z, 3.2).castShadow = false;
+      g.userData.inside = inside;
+      wsMergeStatic(inside, new Set(), []);
+      wsMergeStatic(g, new Set(s.roofs), [inside, cab]);
+      scene.add(g);
+      s.roofs.forEach(r => { wnRoofs.push(r); if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(r); });
+      // Walls (south door and east dock door open), the lift shaft's two walls, the columns
+      const tag = { workshop: true, north: true, northBuilding: true }, X = B.x, Z = B.z;
+      addObstacle(
+        obstacleWall(X - hx, Z + hz, X + hx, Z + hz, 0.6, [[hx + SD.x - SD.w / 2 - 0.2, hx + SD.x + SD.w / 2 + 0.2]], tag),
+        obstacleWall(X - hx, Z - hz, X + hx, Z - hz, 0.6, [], tag),
+        obstacleWall(X - hx, Z - hz, X - hx, Z + hz, 0.6, [], tag),
+        obstacleWall(X + hx, Z - hz, X + hx, Z + hz, 0.6, [[hz + DK.z - DK.w / 2 - 0.2, hz + DK.z + DK.w / 2 + 0.2]], tag),
+        obstacleWall(X - hx, Z + lz0 - 0.1, X + lx1 + 0.1, Z + lz0 - 0.1, 0.3, [], tag),
+        obstacleWall(X - hx, Z + lz1 + 0.1, X + lx1 + 0.1, Z + lz1 + 0.1, 0.3, [], tag),
+        ...cols.map(([x, z]) => ({ x: X + x, z: Z + z, r: 0.3, ...tag, flWhat: 'a column' })));
+      wnBuilt.north = g;
       return g;
     }
 
@@ -892,6 +989,7 @@ function northYardSummaryForAI() {
 function buildWorkshopNorth3D() {
       try { buildGarageHall3D(); } catch (e) { console.warn('garage hall', e); }
       try { buildNorthHangar3D(); } catch (e) { console.warn('big hangar', e); }
+      try { buildNorthBuilding3D(); } catch (e) { console.warn('north building', e); }
       try {
         const clad = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.6, metalness: 0.2 }), roof = new THREE.MeshStandardMaterial({ color: 0x8b98a6, roughness: 0.6, metalness: 0.4 });
         const look = k => wnBuilt[k] && wnBuilt[k].userData && wnBuilt[k].userData.shedLook;

@@ -57,3 +57,57 @@ MIT License, Copyright © 2010-2026 three.js authors (https://github.com/mrdoob/
 | `textures/terrain/grass.jpg`, `dirt.jpg`, `rock.jpg`, `sand.jpg`, `snow.jpg` | Tiling ground textures | Generated for this project by `scripts/terrain-textures.py` | CC0 1.0 |
 
 The sky, HDR loader and post-processing add-ons are part of `js/vendor/three/three-global.js` (see Code above).
+
+
+## Sound effects (`assets/audio/sfx/`)
+
+Generated on 2026-12-08 with ElevenLabs Sound Effects (model `eleven_text_to_sound_v3`, https://elevenlabs.io) from the text prompts below, on Jeremiah's ElevenLabs account (free plan at the time).
+Sound effects generated with ElevenLabs. Credit: ElevenLabs (elevenlabs.io).
+
+**Licence note (unverified):** the ElevenLabs terms for free-plan output (attribution, commercial use) could not be read from the build machine. Check https://elevenlabs.io/terms-of-use and the plan's licence before any commercial release; a paid plan may be needed.
+
+Processing: leading and trailing silence trimmed, loudness normalised (EBU R128: beds -24 LUFS, one-shots -18 LUFS), point sources down-mixed to mono at 64 kbps, ambience beds kept stereo at 96 kbps, all MP3 at 44.1 kHz.
+
+| File | Prompt |
+|---|---|
+| `cat_meow.mp3` | A house cat giving a single soft friendly meow indoors, close, short, no other sounds |
+| `chickadee.mp3` | Black-capped chickadee calling "chick-a-dee-dee-dee" and its two-note fee-bee whistle, winter forest, close, clean, no other sounds |
+| `coupe_engine.mp3` | Modern sports coupe with a turbocharged six-cylinder engine: start-up, smooth idle, then two light throttle blips, heard from just outside the car, about 8 seconds |
+| `cow_moo.mp3` | A single dairy cow mooing once in a farm pasture, medium distance, outdoors, natural, no other animals |
+| `coyotes.mp3` | Coyotes yipping and howling far away across hills at night, distant, echoing, natural, no other animals |
+| `crickets_night.mp3` | Warm summer night ambience in a dry valley: field crickets chirping steadily, very faint distant frogs, continuous even bed, no wind, no birds, no people |
+| `dawn_chorus.mp3` | Dawn chorus of North American songbirds (robins, chickadees, sparrows, finches) in a mixed pine and orchard valley, early morning, continuous natural ambience bed, no wind gusts, no people, no music |
+| `deer_alarm.mp3` | Mule deer startled: a sharp alarm snort then hooves bounding away over dry grass and twigs, outdoors, close-medium distance, about 3 seconds |
+| `dog_bark.mp3` | A friendly medium-sized dog giving two happy barks outdoors, close, short, no other sounds |
+| `excavator.mp3` | Heavy diesel excavator engine running at working RPM with hydraulic whine and occasional hydraulic hiss, outdoors at a quarry, continuous loop, no digging impacts |
+| `flock_takeoff.mp3` | A flock of small songbirds suddenly taking off from a tree, burst of fluttering wingbeats and a few chirps, outdoors, about 2 seconds |
+| `forklift.mp3` | Electric warehouse forklift driving slowly inside a large hangar: soft electric motor whine, then reversing with the standard beep-beep-beep reverse alarm, room reverb, about 6 seconds |
+| `grinder.mp3` | Angle grinder grinding a steel weld: motor spin-up, steady high-pitched grinding with metal scraping, spin-down, indoors in a workshop, about 6 seconds |
+| `hawk.mp3` | Red-tailed hawk scream, a single raspy descending "kee-eeer" cry from high in the sky, distant outdoors, short, no other sounds |
+| `helicopter.mp3` | Light helicopter hovering steadily nearby, rhythmic rotor blade chop and turbine whine, continuous even loop |
+| `hens.mp3` | A small flock of laying hens clucking contentedly and scratching in straw in a henhouse, close, natural, no rooster |
+| `la_crowd.mp3` | Busy outdoor pedestrian plaza crowd murmur in a sunny city, many indistinct conversations and footsteps, no intelligible words, continuous even ambience bed, no music, no traffic |
+| `la_gulls.mp3` | Western gulls calling and crying over a California pier and beach, several birds at medium distance, light surf far behind, about 10 seconds |
+| `la_lightrail.mp3` | Electric light-rail train passing by at moderate speed on street-level tracks: approach, wheel-on-rail clatter over joints, electric motor hum, bell dinging twice, fading away, about 10 seconds |
+| `la_surf.mp3` | Pacific ocean surf breaking on a wide sandy Southern California beach, rolling waves and foam washing up the sand, continuous natural ambience bed, no gulls, no people |
+| `la_traffic.mp3` | Downtown Los Angeles street ambience from the sidewalk: steady moderate traffic passing on a wide boulevard, tyre hiss, distant engines, occasional faraway car horn, continuous even ambience bed, no sirens, no music, no clear voices |
+| `lake_lap.mp3` | Gentle freshwater lake water lapping on a pebble shore, calm day, continuous even ambience bed, no birds, no wind gusts, no boats |
+| `meadowlark.mp3` | Western meadowlark singing its flute-like song in open dry grassland in the Okanagan valley, spring morning, medium distance, light breeze, no other birds, no music |
+| `outboard.mp3` | Small outboard motor boat cruising at steady speed on a lake, engine drone with water splashing against the hull, continuous even loop |
+| `owl.mp3` | Great horned owl hooting at night, deep soft "hoo h-hoo hoo hoo" sequence, from a pine tree, medium distance, quiet night, no insects |
+| `plasma_cut.mp3` | Handheld plasma cutter cutting through steel plate: air compressor hiss, sharp high-pitched plasma arc hiss and sparks, indoors in a workshop, about 6 seconds |
+| `quarry_blast.mp3` | Open-pit quarry rock blast heard from about 300 metres away: sharp deep boom, rumble echoing off the hills, then rocks and gravel raining down, about 8 seconds |
+| `rain_outdoor.mp3` | Steady moderate rain falling outdoors on grass, leaves and ground, continuous even ambience bed, no thunder, no roof |
+| `rain_roof_indoor.mp3` | Steady moderate rain falling on a house roof and gutters heard from indoors, continuous even ambience bed, no thunder |
+| `robin.mp3` | American robin song, a single bird singing from a tree branch, close-medium distance, clean, no other birds |
+| `scooter_electric.mp3` | Electric kick scooter riding at steady speed on pavement, quiet high-pitched electric motor whine and tyre hum, continuous even loop, no wind |
+| `steps_concrete.mp3` | Sequence of eight evenly spaced footsteps of a medium-weight robot with rubber-soled metal feet walking on a smooth concrete sidewalk outdoors, close, clean, about 4 seconds, no other sounds |
+| `steps_grass.mp3` | Sequence of eight evenly spaced footsteps of a medium-weight robot with rubber-soled metal feet walking on short grass, close, clean, about 4 seconds, no other sounds |
+| `steps_gravel.mp3` | Sequence of eight evenly spaced footsteps of a medium-weight robot with rubber-soled metal feet walking on loose gravel, crunching, close, clean, about 4 seconds, no other sounds |
+| `steps_metal.mp3` | Sequence of eight evenly spaced footsteps of a medium-weight robot with rubber-soled metal feet walking on a steel mezzanine floor inside a large workshop, slight hollow ring and room reverb, about 4 seconds, no other sounds |
+| `steps_snow.mp3` | Sequence of eight evenly spaced footsteps of a medium-weight robot with rubber-soled metal feet walking through fresh crunchy snow, close, clean, about 4 seconds, no other sounds |
+| `steps_wood.mp3` | Sequence of eight evenly spaced footsteps of a medium-weight robot with rubber-soled metal feet walking on a hollow wooden porch deck, close, clean, about 4 seconds, no other sounds |
+| `thunder_distant.mp3` | Distant rolling thunder rumbling across a mountain valley, single long rumble, no rain |
+| `truck_idle.mp3` | Gasoline pickup truck V8 engine idling steadily, heard from outside near the front, continuous even loop, no revving, no doors |
+| `weld_mig.mp3` | MIG welder laying a continuous bead on steel: steady frying bacon-like arc crackle and buzz, indoors in a workshop, continuous even loop, no grinding, no voices |
+| `wind_pines.mp3` | Steady wind blowing through ponderosa pine trees on a hillside, soft whooshing needles, continuous even ambience bed, no birds, no people |

@@ -133,14 +133,20 @@ function laDriveLimit(d, v, dist, vEnd, why) {
       if (vEnd === 0) d.stopS = Math.min(d.stopS, d.s + Math.max(0, dist));
       if (d.aReq > a0 || d.vCap < c0) d.why = why;
     }
-// Another car in the way: o ahead of d in its lane and going its way. It follows it: no faster than it is
-// going (along d's way), a gap of 2 s at d's speed (the two-second rule) plus 2.5 units (1.6 m) behind it (stopped: 1.6 m)
+// Another car in the way: o ahead of d in its lane and going its way. It follows it the way a driver does (the
+// Intelligent Driver Model): its wanted gap is 2.5 units (1.6 m) standing plus 2 s at its speed plus a margin when
+// it is closing in (v·Δv / 2√(a·b), b its usual 3 m/s²), and it eases off or brakes gently by how far inside that
+// gap it is, so it slows with the car ahead instead of late and hard. And room to stop behind it, should it stop as
+// hard as a car can.
 function laDriveAhead(d, o, p, ax, az) {
       if (o === d || !o.pos || !o.car) return;
       const dx = o.pos.x - p.x, dz = o.pos.z - p.z, along = dx * ax + dz * az, oy = o.car.rotation.y, same = Math.cos(oy) * ax - Math.sin(oy) * az;
       if (same > 0.5 && along > 0 && along < 60 && Math.abs(dx * az - dz * ax) < 2.2) {
-        const vo = Math.max(0, (o.v || 0) * same);
-        laDriveLimit(d, d.v, along - d.len / 2 - o.len / 2 - 2.5 - d.v * 2.0, vo, 'car ahead');
+        const vo = Math.max(0, (o.v || 0) * same), K = d.spec, v = d.v, gap = along - d.len / 2 - o.len / 2;
+        const want = 2.5 + Math.max(0, v * 2.0 + v * (v - vo) / (2 * Math.sqrt(K.accel * K.brake)));
+        const a = K.accel * (1 - (want / Math.max(gap, 0.1)) ** 2);
+        if (a < d.accCap) { d.accCap = a; d.accWhy = 'car ahead'; }
+        if (gap - 2.5 <= 0.02) laDriveLimit(d, v, gap - 2.5, 0, 'car ahead');
         // (and room to stop behind it at its usual braking, should it stop as hard as a car can)
         laDriveLimit(d, d.v, along - d.len / 2 - o.len / 2 - 2.5 + vo * vo / (2 * d.spec.brakeHard), 0, 'car ahead');
       }
@@ -189,7 +195,7 @@ function laDrive(W, d, dt) {
       const K = d.spec, path = d.route.path, s = d.s, v = d.v, T = W.traffic;
       const p = laPathAt(path, s, laDriveTmpA), q = laPathAt(path, Math.min(path.len, s + 1), laDriveTmpB);
       const hx = q.x - p.x, hz = q.z - p.z, hl = Math.hypot(hx, hz) || 1, ax = hx / hl, az = hz / hl;
-      d.aReq = 0; d.vCap = K.vMax; d.stopS = path.len; d.why = ''; d.signal = '';
+      d.aReq = 0; d.vCap = K.vMax; d.stopS = path.len; d.why = ''; d.signal = ''; d.accCap = Infinity; d.accWhy = '';
       const zones = d.route.zones, cross = d.route.cross;
       for (let i = 0; i < zones.length; i++) {
         const z = zones[i];
@@ -249,6 +255,8 @@ function laDrive(W, d, dt) {
         nv = Math.max(v, Math.min(nv, Math.sqrt(Math.max(0, d.vCap * d.vCap - 2 * K.brake * (v + nv) / 2 * dt))));
       }
       else nv = Math.max(d.vCap, v - K.brake * dt);
+      // (following a car ahead: no more than the follow model allows, and never harder than it can brake)
+      if (d.accCap < Infinity) { const lim = Math.max(0, v + Math.max(d.accCap, -K.brakeHard) * dt); if (nv > lim) { nv = lim; if (d.accCap < 0) d.why = d.accWhy; } }
       let ns = s + (v + nv) / 2 * dt;
       // (a stop it is braking for in the usual way ends exactly there; something too close to stop for, it
       // brakes as hard as it can and stops where it does)

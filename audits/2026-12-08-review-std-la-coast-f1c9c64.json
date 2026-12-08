@@ -1,0 +1,339 @@
+{
+ "branch": "fix/std-la-coast",
+ "head": "f1c9c64",
+ "date": "2026-12-08",
+ "result": {
+  "code": {
+   "gates": "Jeremiah, all checks were run in the review worktree /tmp/claude-0/-home-user-kelo-bot-1/11ef1b8d-4709-5592-8d3c-d96184b34ee6/scratchpad/coast-review at f1c9c64. I changed no tracked files.\n\n- Syntax check (node --check over js, desktop, scripts and tests): all pass.\n- npm test: 302 of 302 pass.\n- tests/bundle-load.test.js (the 20 LA files in LA_FILES order, checking for TDZ and ReferenceError): passes.\n- LA_FILES in js/laloader.js and LA_BUNDLE_FILES in scripts/build-lib.mjs: I read both and the 20 entries are in the same order. laboulevard.js comes after lapier.js and before laclip.js.\n- Duplicate top-level names: an acorn script over the index.html scripts plus the 20 LA files found no duplicate let/const/class names (0 hits).\n- Not run: npm run build:site and npm run build:web.\n\nOld saves: I read latrip.js (indoorTripSaveSpot and the laOnReady catch-all at lines 915-1013). A save made in LA always stores him at the home station door. A resume restarts the trip from the start. No LA-local position is ever saved, so the turned pier and the moved beach cannot put a saved position in the sea or inside geometry.\n\nAlready fixed (confirmed by reading and by tests):\n- The ramp foot now sits exactly on the promenade's west edge (sheet x 318) and its head on the turned walkway corners. Slope is at most 1 in 12 (test passes).\n- Pier piles now stop 0.3 under the deck.\n- The pier lines are added before the beach-walk lines. The coaster line is added after them, but its nearest beach node is 35.6 u away, more than its 15 u end-join reach, so it does not link down to the sand.\n- Everything on the pier now goes through the turned frame: laPierPt, laWalkPier, laFacePier and laPierSetHim, in rides, stalls, places, floors, the pier end and the gulls footprint.\n\nChecked with no bug found:\n- Sailboat lanes stay at least 98.6 u from the real waterline.\n- Medians keep at least 19 u from crossing centres, while corner arcs reach at most 11.6 u.\n- Per-frame cost added is small: 6 surf-strip updates, a 52-vertex flag rewrite, and the Tilt ride transforms.",
+   "findings": [
+    {
+     "id": "F1",
+     "severity": "MEDIUM",
+     "title": "Beach-promenade slabs are tilted the wrong way: on the angled sand links the high end is buried and the low end sticks up",
+     "file": "js/lacoast.js",
+     "line": 120,
+     "evidence": "seg() sets rotation (YXZ) x = atan2(yb - ya, l), with yaw pointing local +z toward b. In three.js, a positive X rotation lowers the +z end, so when yb > ya the b end goes down. The ramp side boards at line ~169 use the same formula on purpose ('its foot end down'); seg() wants the opposite. The runs are flat (f is constant, so ya = yb) and are not affected. All four links climb from y -0.222 on the sand to about -0.005 at the top (computed with laBeachWalkPlan), so all four are inverted.",
+     "verified": "Run: the seg transform applied with real three 0.187 (Object3D). For a = sand y -0.222 and b = top y 0, the slab's top surface came out at +0.090 at the sand end (0.31 above the sand) and -0.132 at the top end (buried). His nav nodes are at ground + 0.1, so he walks through the slab at both ends. Fix: use -atan2(yb - ya, l)."
+    },
+    {
+     "id": "F2",
+     "severity": "MEDIUM",
+     "title": "New observation-deck nav line pulls the Pier Lemonade Stand's place onto it; the walk there now goes through the carousel",
+     "file": "js/lacoast.js",
+     "line": 1523,
+     "evidence": "laNavPlace attaches a place to the nearest nav segment by 2D distance. The obs line (line 1455) is added before the stall places (line 1523). Working in the pier frame, the lemonade door (-312.12, -12.54) is 13.72 from the obs line's last segment. The next nearest is the carousel branch at 22.15 and then the main pier line at 28.24, so the place attaches to the obs line at m (-299.03, -16.64). The only way to the door is then m -> via Q(st.x, pz) -> door. The m -> via segment passes 2.03 u from the carousel centre (platform radius 7.2, horses inside it), so he walks through the carousel. Before the branch, the place attached to the carousel branch end, which does not cross the carousel. Pretzels and Tackle attach to the coaster line; that was already the case before this branch.",
+     "verified": "Computed in node: I replicated laNavPlace's nearest-segment rule over the pier lines in the pier frame (distances do not change under the rotation). The coaster station foot cs came from the real THREE.CatmullRomCurve3. I did not build the world. Fix options: add the stall places before the obs line, or give the stalls a via that keeps them on the main walkway line."
+    },
+    {
+     "id": "F3",
+     "severity": "MEDIUM",
+     "title": "An umbrella stands in the middle of the first angled beach path, and a surfboard rack sits on the edge of another",
+     "file": "js/lacoast.js",
+     "line": 101,
+     "evidence": "onWalk() keeps umbrellas off BW.runs only, not BW.links. Umbrella i=0 (py 420, f 0.18) has its pole 0.17 u from the centre line of link 1 (path width 3.2) and its towel 1.03 u from it. The nav line on that link runs straight through the pole. The surfboard rack at sheet (308, 540) (line 88) has posts 1.11 u and boards 1.39 u from link 2's centre line, so it overlaps the 1.6 u half-width.",
+     "verified": "Computed with laBeachWalkPlan/laBeachSpot loaded in the tests harness (lamap.js + lacoast.js): distances from the umbrella and rack positions to the link segments."
+    },
+    {
+     "id": "F4",
+     "severity": "LOW",
+     "title": "The angled sand links end 8.7 u onto the promenade, inside the bike path, and his feet sink about 10 cm into the boardwalk on that stretch",
+     "file": "js/lacoast.js",
+     "line": 32,
+     "evidence": "top = sandEnd x - 2.5 = -274.98. The promenade spans x -283.71..-272.48 and the bike path -277.58..-272.78. So each link's concrete and nav run under the boardwalk for 8.7 u at gy(b).y of about 0.10, while the boardwalk top is 0.2 (lacity.js:183). Then a 1-node step west to the promenade line puts him walking across the bike lane. His height comes only from the path's y (basements.js updateIndoorTrip), so his feet sit about 0.1 u inside the boardwalk there. This looks like the old 'ramp/promenade junction overlap' issue, carried over to the new links.",
+     "verified": "Computed in the harness: link b.x = -274.98 for all four links; prX0 -283.71, prX1 -272.48. Read: how he gets his height (basements.js lines 159-175)."
+    },
+    {
+     "id": "F5",
+     "severity": "LOW",
+     "title": "A promenade flag pole now stands in the roadway of Beachfront Boulevard",
+     "file": "js/lalook.js",
+     "line": 409,
+     "evidence": "prX = W.promenade.x1 + 0.8 = -271.68. That is 0.8 u east of the promenade, which is off it, not on its kerb as the comment says. The flags are at z = -120, -40, 40 and 120. Beachfront Boulevard runs from x -272.48 east, with z 41.2 \u00b1 11.6. So the 9 m pole at z = 40 stands 0.8 u into the road, 1.2 u from its centre line, just west of where the median starts. The old spot (LA_BEACH_EDGE + 30 = -273.68) was on the promenade.",
+     "verified": "Read lacity.js LA_STREETS (Beachfront y 845, x0 345) and computed the coordinates. I did not render it. The z = 120 pole is on the beach-shop plaza and the z = -40 pole is on the open plaza, both acceptable."
+    },
+    {
+     "id": "F6",
+     "severity": "LOW",
+     "title": "The surf sound now comes from dry sand under the pier walkway, about 50 u from the water",
+     "file": "js/worldsfx.js",
+     "line": 385,
+     "evidence": "The surf source is still at (LA_BEACH_EDGE - 12, z 0). With the diagonal coast, the waterline at z = 0 is at laBeachEdge(0) = -365.2, so the source at -315.7 is 49.5 u up the sand. Turned into the pier frame it is (-309.5, 5.8), which is inside the walkway box. worldsfx.js was not updated; the lamap.js comment calls LA_BEACH_EDGE 'the surf sound's place' at the north end, but worldsfx uses z = LA_ORIGIN.z, not the north end.",
+     "verified": "Computed in the harness: upSand 49.5, underWalk true."
+    },
+    {
+     "id": "F7",
+     "severity": "LOW",
+     "title": "His feet sink up to about 0.13 u into the sand on the straight two-point walks to the water",
+     "file": "js/lacoast.js",
+     "line": 1406,
+     "evidence": "laGoSurfing walks one straight segment from the beach door (sheet px 300, k = 0.12) to the waterline + 1.5 (k \u2248 1). laRentSurfboard (line 1323) walks from sandX (px 305) to shoreX at LA_SEA_Y. His height is linear between path points, but the sand is concave (y = -0.66k\u00b2 - 0.04k), so the straight chord runs below the sand by up to 0.66\u00b7(\u0394k/2)\u00b2 \u2248 0.126 u at the midpoint. Before the change the sand was 31 u wide and the sag was about 0.03; it is about 4 times worse now that the sand at row 1100 is about 152 u wide.",
+     "verified": "Calculated from the laGroundLocal formula (lamap.js:51-53) and how updateIndoorTrip interpolates height. I did not watch it run."
+    },
+    {
+     "id": "F8",
+     "severity": "LOW",
+     "title": "The sea depth map is about 4 times coarser, and it marks shallow water south of the ground mesh",
+     "file": "js/lalook.js",
+     "line": 291,
+     "evidence": "The box now spans from min(laBeachEdge over z = minZ-300..maxZ+300) - 90 to LA_BEACH_EDGE + 12, about 410 u across 256 texels: 1.60 u per texel, against 0.40 before. With the coast on a diagonal, the 7.6 u z-texels move the shoreline about 3.1 u per row, so the shader's foam and shallows will step. The depth function clamps z to the map bounds, so for z past maxZ the land at maxZ is reused: the sea plane south of the ground mesh (z > maxZ + 60) reads depth 0 from x \u2248 -491 to -294, a band about 200 u wide, where before it was 10 u. The ground mesh also ends there in a straight line through sand that is now about 240 u wide.",
+     "verified": "Computed the box sizes in the harness and read lalook.js:260-291. I have not seen how it renders."
+    },
+    {
+     "id": "F9",
+     "severity": "LOW",
+     "title": "The wet-sand swash strip is nearly flat against the much flatter southern sand (risk of z-fighting)",
+     "file": "js/lamap.js",
+     "line": 399,
+     "evidence": "The swash plane is flat at LA_SEA_Y + 0.035 and spans 0.85-6.35 u up from the waterline. The sand slope at the water is about 1.36 / (sand width): about 0.044 per u at the north, 0.0155 at the pier and about 0.0063 at the south edge. In the south the sand climbs only about 3.5 cm across the whole strip and crosses the plane at about 5.6 u, so the two surfaces meet at a very shallow angle there. The plane is transparent (depthWrite off) but still depth-tested.",
+     "verified": "Calculated from the laGroundLocal formula. Not seen rendered, so I can't confirm it flickers."
+    },
+    {
+     "id": "F10",
+     "severity": "NIT",
+     "title": "Pier turn pivot is (298, 700), not the land end (298, 745) the brief names",
+     "file": "js/lacoast.js",
+     "line": 154,
+     "evidence": "LA_PIER_TURN uses laSheet(298, 700), the walkway's north-east corner, as commit 1960b6e intends ('turned about its walkway's north-east corner', so the ramp stays 1 in 12). The review brief says 'about its walkway's land end (sheet 298,745)'. The bearing is 16 degrees either way (test). Only Jeremiah can say which pivot he wants.",
+     "verified": "Read the code and the commit message."
+    },
+    {
+     "id": "F11",
+     "severity": "NIT",
+     "title": "Small leftovers: fireworks use the pier-frame pz as a map z; the beach links' middle node floats about 6 cm; lot lamps float 7 cm",
+     "file": "js/lacoast.js",
+     "line": 1565,
+     "evidence": "(a) fwOrigin's z = pz \u00b1 25, where pz is the pier-frame walkway z. The pier's far end now sits about 30-60 u further north, so the bursts are off to the south of it; they stay offshore and high, so nothing breaks. (b) Each link nav has only 3 points (gy(a), gy(mid), gy(b)) over 20-140 u. (c) laStreetLamps puts lamp bases at LA_CURB + ground (0.15), while the beach parking asphalt top is at ground + 0.08 (js/laboulevard.js laBuildBeachParking).",
+     "verified": "Read and calculated. Not seen rendered."
+    }
+   ]
+  },
+  "gates": "Worktree /tmp/claude-0/-home-user-kelo-bot-1/11ef1b8d-4709-5592-8d3c-d96184b34ee6/scratchpad/coast-review is at f1c9c64ddf99 (checked with git rev-parse). The setup's worktree checkout hit a brief index.lock from the other agent. HEAD was already f1c9c64 and the lock had cleared when I checked again. git status was clean at the end of every step, and after each mutation I confirmed with grep that the -16 and tan(22 constants were back.\n\n1. Syntax loop (run): all 236 files pass node --check.\n2. Duplicate top-level names (run): I grepped js/*.js for let/const/class/function/async function/var at column 0. No duplicates.\n3. npm run build:site (run): passes. It reports \"bundled 165 scripts into js/kelo.fa09af3d87.js\" and \"bundled 20 LA scripts (0.75 MB) into js/kelo-la.a93e1ad18e.js\". LA_FILES in js/laloader.js lists 20 files with laboulevard.js between lapier.js and laclip.js. I diffed that list against LA_BUNDLE_FILES in scripts/build-lib.mjs: same files, same order.\n4. npm test (run, three 0.187.0 per node_modules/three/package.json): 302/302 pass, 0 fail, 87 suites, about 21.6 s. The log is at /tmp/claude-0/-home-user-kelo-bot-1/11ef1b8d-4709-5592-8d3c-d96184b34ee6/scratchpad/coast-npmtest.log.\n5. npm run build:web (run): passes. It bundled 168 scripts plus 20 LA scripts (kelo-la.a93e1ad18e.js). I then ran rm -rf _site www.\n6. The two new test files alone (run): node --test tests/la-rules.test.js tests/lagulls.test.js gives 50/50 pass.\n\nMutation checks (run; each change made with sed, then git checkout -- js straight after):\n- M1, pier turn set to 0 (js/lacoast.js:154, -16 changed to -0): 2 fail (\"pier runs out 16 degrees north of west, far end well out at sea\" and \"ramp ... meets the walkway\"). Both gull tests still pass. That is expected, because with no turn the turned corners are trivially inside the footprint.\n- M2, shore set to tan(0) (js/lamap.js:36): 2 fail (the \"waterline bears 22 degrees\" test and the ramp test).\n- M3, shore set to tan(25): 1 fail (the waterline 22 test).\n- M4, laPierFootprint ignoring the local turn (if (!local) changed to if (true)), turn still 16: 1 fail (gull test \"every turned corner inside its footprint\").\n- M5, footprint dropping the end 'deck' box: 2 fail (the old far-end-included test and the new test that rejects a spot 2 u past the far corner).\n- M6, beach walk no longer split at the pier (pier: false): 1 fail (\"never on the pier\").\nSo each claim you listed is covered by at least one test that fails when its constant or logic is broken.\n\nWhat the tests assert (read):\n- Shore bearing 22 deg: asserted to 0.01 deg, computed from laShorePx.\n- Sand widths: 19.5 m at the north end (\u00b10.1), more than 50 m at the pier (the real value works out to about 57.8 m from the constants), more than 120 m at the south end.\n- Sand ground profile: 0 at the top of the sand, -0.7 at the water.\n- Pier bearing: 16 deg to 1e-6, from the walkway centreline at sheet 298,745 to 60,745.\n- Far end: x less than laBeachEdge minus 10.\n- Beach promenade: 2 runs, at least 3 links, and no vertex inside laNearPier.\n- Gulls: the footprint contains every turned walk, square and obs corner; 2000 random beach spots land neither on the pier nor in the sea; laPierPt(deck.x0-2, deck.z0-2) is rejected and (-40,-40) is accepted.\n\nHeadless check: none found. scripts/ and tests/ have no LA nav, navcheck, walk, puppeteer or playwright script; the only near match is scripts/validate-windows-updates.cjs, which is not an LA nav check. So nothing was run for this step. The LA bundle load test (tests/bundle-load.test.js:119-126, which runs the LA_FILES code in a vm) passed as part of npm test.\n\nNot verified: in-game rendering, the walking paths on the bent boulevards, old-save loading, and the rules about no people in the home town or no winter in LA. No test for those was run beyond the full suite passing.",
+  "checked": [
+   {
+    "id": "F1",
+    "severity": "MEDIUM",
+    "title": "Beach-promenade slabs are tilted the wrong way: on the angled sand links the high end is buried and the low end sticks up",
+    "file": "js/lacoast.js",
+    "line": 120,
+    "evidence": "seg() sets rotation (YXZ) x = atan2(yb - ya, l), with yaw pointing local +z toward b. In three.js, a positive X rotation lowers the +z end, so when yb > ya the b end goes down. The ramp side boards at line ~169 use the same formula on purpose ('its foot end down'); seg() wants the opposite. The runs are flat (f is constant, so ya = yb) and are not affected. All four links climb from y -0.222 on the sand to about -0.005 at the top (computed with laBeachWalkPlan), so all four are inverted.",
+    "verified": "Run: the seg transform applied with real three 0.187 (Object3D). For a = sand y -0.222 and b = top y 0, the slab's top surface came out at +0.090 at the sand end (0.31 above the sand) and -0.132 at the top end (buried). His nav nodes are at ground + 0.1, so he walks through the slab at both ends. Fix: use -atan2(yb - ya, l).",
+    "src": "code",
+    "verdict": {
+     "real": true,
+     "severity": "MEDIUM",
+     "why": "Confirmed by reading the code at f1c9c64 and by running a script.\n\nRead: js/lacoast.js:120 has seg() call m.rotation.set(Math.atan2(yb - ya, l), Math.atan2(b.x - a.x, b.z - a.z), 0) with order 'YXZ'. laBox (js/latrain.js:46) only sets the position and adds no rotation, because seg passes no rx/ry options. The links go from a run end on the sand to x = laSheet(sandEnd,0).x - 2.5 (lacoast.js:32-35). laGroundLocal (lamap.js:50-53) gives y = -1.1*k^2*0.6 - 0.04k, which rises toward 0 as px approaches sandEnd, so yb > ya on every link. The runs share one f, so ya = yb along them and they are flat and unaffected. The ramp side boards at line 196 use the same formula going from top (h) to foot (f), commented '(its foot end down)'. That is consistent with how the formula behaves: the far (+z) end goes down.\n\nRan: applied the seg transform to a three.js Object3D from node_modules, with a = sand y -0.222 and b = top y 0 over a 5 m link. The top surface came out at y +0.099 at the a (sand) end and -0.141 at the b (top) end. So the slab sticks up about 0.32 above the sand at its low end and is buried at its high end, which is the reverse of the intended slope. Positive X rotation sends local +z to (0, -sin, cos), so the end toward b goes down. Using -atan2(yb - ya, l) fixes it.\n\nNot checked: the exact y values of the four links, and the nav-node clipping claim. Neither changes the verdict."
+    }
+   },
+   {
+    "id": "F2",
+    "severity": "MEDIUM",
+    "title": "New observation-deck nav line pulls the Pier Lemonade Stand's place onto it; the walk there now goes through the carousel",
+    "file": "js/lacoast.js",
+    "line": 1523,
+    "evidence": "laNavPlace attaches a place to the nearest nav segment by 2D distance. The obs line (line 1455) is added before the stall places (line 1523). Working in the pier frame, the lemonade door (-312.12, -12.54) is 13.72 from the obs line's last segment. The next nearest is the carousel branch at 22.15 and then the main pier line at 28.24, so the place attaches to the obs line at m (-299.03, -16.64). The only way to the door is then m -> via Q(st.x, pz) -> door. The m -> via segment passes 2.03 u from the carousel centre (platform radius 7.2, horses inside it), so he walks through the carousel. Before the branch, the place attached to the carousel branch end, which does not cross the carousel. Pretzels and Tackle attach to the coaster line; that was already the case before this branch.",
+    "verified": "Computed in node: I replicated laNavPlace's nearest-segment rule over the pier lines in the pier frame (distances do not change under the rotation). The coaster station foot cs came from the real THREE.CatmullRomCurve3. I did not build the world. Fix options: add the stall places before the obs line, or give the stalls a via that keeps them on the main walkway line.",
+    "src": "code",
+    "verdict": {
+     "real": true,
+     "severity": "MEDIUM",
+     "why": "Jeremiah, the finding holds. I checked it by reading the code at f1c9c64 and recomputing the geometry in node. I did not build the world.\n\nWhat the code does:\n- `laNavPlace` (js/lacity.js:694) goes through every line in `W.navLines` and attaches the place to the nearest point on any segment.\n- For the stalls, `laPlace(W, st.id, ..., Q(st.x, st.z), [Q(st.x, pz)])` (js/lacoast.js:1523) runs after the new observation-deck line is added (js/lacoast.js:1455, join 1.5). That line does not exist on origin/main.\n- The door node is linked only to its via node, and the via node only to m. So every route to the stall goes m -> via -> door.\n- `laGoTo` (js/lalife.js:47) walks the Dijkstra path exactly as returned.\n\nNumbers I computed in node, in the pier frame (rotation does not change distances), with LA_K 0.416:\n- The Lemonade door is at (-312.12, -12.536).\n- The nearest point on the obs line is (-299.032, -16.636), at 13.72.\n- The next nearest is the carousel branch end, (-303.532, 7.884), at 22.15.\n- The main pier line is at 22.78, nearest at its point (-292.83, -0.416). The finding says 28.24. That figure is off, but the conclusion does not change.\n- The m -> via segment, (-299.03, -16.64) to (-312.12, 15.70), passes 2.03 from the carousel centre cc (-303.532, -0.116). The platform radius is 7.2 and the horses ride at 5.4, so he walks through the carousel.\n\nLines I ruled out by reading, not by measuring:\n- The beach-walk runs are cut wherever they come within 6 of the pier box, sheet (60, 615) to (298, 835) in the pier frame.\n- The coaster line runs at x \u2264 -339.1.\n- The promenade and the streets are east of x \u2248 -284.\n- js/lapier.js adds its lines in a later builder.\n\nNone of these can be nearer than 13.72.\n\nOn main, with no obs line, the stall attached to the carousel branch end (22.15 against 22.78 for the main line). That path did not cross the platform."
+    }
+   },
+   {
+    "id": "F3",
+    "severity": "MEDIUM",
+    "title": "An umbrella stands in the middle of the first angled beach path, and a surfboard rack sits on the edge of another",
+    "file": "js/lacoast.js",
+    "line": 101,
+    "evidence": "onWalk() keeps umbrellas off BW.runs only, not BW.links. Umbrella i=0 (py 420, f 0.18) has its pole 0.17 u from the centre line of link 1 (path width 3.2) and its towel 1.03 u from it. The nav line on that link runs straight through the pole. The surfboard rack at sheet (308, 540) (line 88) has posts 1.11 u and boards 1.39 u from link 2's centre line, so it overlaps the 1.6 u half-width.",
+    "verified": "Computed with laBeachWalkPlan/laBeachSpot loaded in the tests harness (lamap.js + lacoast.js): distances from the umbrella and rack positions to the link segments.",
+    "src": "code",
+    "verdict": {
+     "real": true,
+     "severity": "MEDIUM",
+     "why": "Checked by reading and running code at f1c9c64. In js/lacoast.js:101, onWalk() checks only BW.runs; BW.links is never checked when umbrellas are placed. The rack loop at line 87 does no path check at all.\n\nI loaded lamap.js, lapier.js and lacoast.js into the tests/harness context (the same setup as tests/lagulls.test.js), then replayed the umbrella loop and the rack positions and measured each one's distance to the BW.links segments.\n\n- **Umbrella i=0** (py 420, f 0.18): survives every skip test. Its pole is 0.17 u from link index 0 and its towel centre is 1.03 u from it. Every link is drawn 3.2 u wide (half-width 1.6), so both sit inside the path.\n- **Surfboard rack at sheet (308, 540):** its nearest link is index 1. Post distances are 2.91 and 1.11 u, and board distances are 2.46, 1.93 and 1.39 u. One post and one board are inside the 1.6 u half-width.\n\nThe finding calls these \"link 1\" and \"link 2\" because it counts from 1. They are indices 0 and 1, which is the same geometry.\n\nThe nav line for each link (lacoast.js:1462) runs a, midpoint, b. That is a straight line, so it passes 0.17 u from the umbrella pole.\n\nThe rack at py 1180 is clear (more than 39 u away). Every other umbrella is at least 9.4 u from any link.\n\nNot checked: whether the poles block movement. I found no collision code that would stop Kelo, so the visible symptom is that he walks through a pole on the path."
+    }
+   },
+   {
+    "id": "F4",
+    "severity": "LOW",
+    "title": "The angled sand links end 8.7 u onto the promenade, inside the bike path, and his feet sink about 10 cm into the boardwalk on that stretch",
+    "file": "js/lacoast.js",
+    "line": 32,
+    "evidence": "top = sandEnd x - 2.5 = -274.98. The promenade spans x -283.71..-272.48 and the bike path -277.58..-272.78. So each link's concrete and nav run under the boardwalk for 8.7 u at gy(b).y of about 0.10, while the boardwalk top is 0.2 (lacity.js:183). Then a 1-node step west to the promenade line puts him walking across the bike lane. His height comes only from the path's y (basements.js updateIndoorTrip), so his feet sit about 0.1 u inside the boardwalk there. This looks like the old 'ramp/promenade junction overlap' issue, carried over to the new links.",
+    "verified": "Computed in the harness: link b.x = -274.98 for all four links; prX0 -283.71, prX1 -272.48. Read: how he gets his height (basements.js lines 159-175).",
+    "src": "code",
+    "verdict": {
+     "real": true,
+     "severity": "LOW",
+     "why": "Jeremiah, F4 holds up. I checked it by reading the code at f1c9c64 and running a small node script that evals the real lamap.js and laBeachWalkPlan.\n\nGeometry (read): `top = laSheet(LA_PLAN.sandEnd,0).x - 2.5` (lacoast.js:32). The boardwalk spans sheet px 318 to 345 (lacity.js:182-183), with its top at `laGroundLocal(pr.x1,0)+0.2`. The bike path covers pr.x1-0.3-4.8 to pr.x1-0.3 (laboulevard.js:49-50).\n\nScript results:\n- **Positions:** promenade x -283.71 to -272.48; bike path -277.58 to -272.78; promenade nav line at x -278.10; deck top y 0.200.\n- **Link ends:** all four links end at x -274.98, which is inside the bike path. Each link runs 10.66 u (8.73 u in x) past the promenade's seaward edge.\n\nNav (read, lacoast.js:1460-1462):\n- Each link is `[gy(a), gy(mid), gy(b), {x: navx, z: b.z, y: py}]`, where `gy` gives ground + 0.1.\n- The end node b sits at y 0.095 to 0.099, against a deck top of 0.2.\n- The node before it is the midpoint, which is out on the sand at ground + 0.1. So under the boardwalk his y never rises above about 0.1 until the final leg.\n- That final leg goes west from x -274.98 to -278.10 at the link's own z. It crosses back over the bike lane he has just walked into, which he would not need to do because he comes from the sea side.\n\nHeight (read, basements.js:163-172): updateIndoorTrip interpolates pos.y between path nodes only, with no ground or deck snap. So his feet sit about 0.1 to 0.17 u under the boardwalk top on that stretch.\n\nAt 1.6 u/m that is about 6 to 11 cm, so the finding's \"about 10 cm\" is the upper end of that range. The link concrete (seg at ground + 0.04, 0.1 thick) is hidden under the 0.2 boardwalk, so it can't be seen.\n\nSeverity stays LOW: it is a small visual sink and a needless detour into the bike lane, not a broken route."
+    }
+   },
+   {
+    "id": "F5",
+    "severity": "LOW",
+    "title": "A promenade flag pole now stands in the roadway of Beachfront Boulevard",
+    "file": "js/lalook.js",
+    "line": 409,
+    "evidence": "prX = W.promenade.x1 + 0.8 = -271.68. That is 0.8 u east of the promenade, which is off it, not on its kerb as the comment says. The flags are at z = -120, -40, 40 and 120. Beachfront Boulevard runs from x -272.48 east, with z 41.2 \u00b1 11.6. So the 9 m pole at z = 40 stands 0.8 u into the road, 1.2 u from its centre line, just west of where the median starts. The old spot (LA_BEACH_EDGE + 30 = -273.68) was on the promenade.",
+    "verified": "Read lacity.js LA_STREETS (Beachfront y 845, x0 345) and computed the coordinates. I did not render it. The z = 120 pole is on the beach-shop plaza and the z = -40 pole is on the open plaza, both acceptable.",
+    "src": "code",
+    "verdict": {
+     "real": true,
+     "severity": "LOW",
+     "why": "Jeremiah, I confirmed this by reading the code at f1c9c64 and working out the coordinates with node. I did not render the scene.\n\n- **The pole's position.** js/lalook.js:410 sets `prX = W.promenade ? W.promenade.x1 + 0.8 : ...`. W.promenade is set only at js/lacity.js:184, with x1 = laSheet(345,0).x. LA_K is 0.416, so x1 = (345-1000)*0.416 = -272.48 and prX = -271.68. No code reassigns promenade.x0 or x1 (checked with grep).\n- **The flag spots.** The flags are at z = -120, -40, 40 and 120. Each is placed at ground + LA_CURB and given a 9 m pole (lines 431-445).\n- **The road.** Beachfront Boulevard is { y: 845, x0: 345 } in LA_STREETS. That puts z = (845-746)*0.416 = 41.184 and a = -272.48. The asphalt box at lacity.js:103 spans x from s.a eastward and z = s.z \u00b1 LA_ROAD_HALF (11.6), which is z 29.58 to 52.78.\n- **Result.** The pole at (-271.68, 40) is 0.8 u inside the asphalt's west end and 1.18 u from the centre line.\n- **The median.** The median plan in laboulevard.js starts at s.a + 2 = -270.48, so the pole stands just west of the median's start, as the finding says.\n- **The old position.** LA_BEACH_EDGE + 30 = (270-1000)*0.416 + 30 = -273.68. That lies inside the promenade (x -283.71 to -272.48), so the old pole was on the promenade.\n- **The code comment.** It says \"on the promenade's landward kerb\", but +0.8 places the pole east of the promenade, off its edge.\n\nSeverity is LOW: it is a visual and placement error, and I did not check whether any car path reaches x = -271.68."
+    }
+   },
+   {
+    "id": "F6",
+    "severity": "LOW",
+    "title": "The surf sound now comes from dry sand under the pier walkway, about 50 u from the water",
+    "file": "js/worldsfx.js",
+    "line": 385,
+    "evidence": "The surf source is still at (LA_BEACH_EDGE - 12, z 0). With the diagonal coast, the waterline at z = 0 is at laBeachEdge(0) = -365.2, so the source at -315.7 is 49.5 u up the sand. Turned into the pier frame it is (-309.5, 5.8), which is inside the walkway box. worldsfx.js was not updated; the lamap.js comment calls LA_BEACH_EDGE 'the surf sound's place' at the north end, but worldsfx uses z = LA_ORIGIN.z, not the north end.",
+    "verified": "Computed in the harness: upSand 49.5, underWalk true.",
+    "src": "code",
+    "verdict": {
+     "real": true,
+     "severity": "LOW",
+     "why": "I confirmed this by reading the code at f1c9c64 and running a small node script that copies its formulas.\n\n- **worldsfx.js was not changed.** `git diff --quiet origin/main...f1c9c64 -- js/worldsfx.js` reports no change. Line 385 still places the surf at `wsfxDistAtten(LA_ORIGIN.x + LA_BEACH_EDGE - 12, 0, LA_ORIGIN.z, 35, 160)`, which is LA-local (LA_BEACH_EDGE - 12, z 0).\n- **That point is now on dry sand.** In lamap.js, `LA_BEACH_EDGE` is still `(270 - 1000) * 0.416 = -303.68`, so the source sits at x -315.68. The new `laBeachEdge(z)` turns the shore 22 degrees below sheet y 380. At z 0 (sheet y 746) the waterline is at x -365.20. The source is therefore 49.5 u east of the water. The top of the beach (sandEnd 345) is at x -272.48, so the point lies on the sand between the two.\n- **That point is under the pier walkway.** I turned the point into the pier frame using the inverse of `laPierPt` (pivot at sheet 298,700, turned -16 degrees) and got (-309.49, 5.78). The walkway box (`walk`, sheet 180..298 by 700..790) spans x -341.12..-292.03 and z -19.14..18.30, and the point is inside it.\n- **Before the change it was in the sea.** On main the waterline at z 0 was -303.68, so the source was 12 u out over the water.\n- **The lamap.js comment is wrong for this use.** It calls LA_BEACH_EDGE \"the waterline at its north end (the surf sound's place)\". worldsfx uses z = LA_ORIGIN.z (LA-local z 0), not the north end, so that comment does not hold here.\n\nEffect: the surf sound now comes from the sand about 50 u back from the water. It is an ambient sound with a 35 to 160 falloff, and nothing breaks, so LOW is the right severity. A fix would be to use `laBeachEdge(0) - 12`, or a point placed on the water."
+    }
+   },
+   {
+    "id": "F7",
+    "severity": "LOW",
+    "title": "His feet sink up to about 0.13 u into the sand on the straight two-point walks to the water",
+    "file": "js/lacoast.js",
+    "line": 1406,
+    "evidence": "laGoSurfing walks one straight segment from the beach door (sheet px 300, k = 0.12) to the waterline + 1.5 (k \u2248 1). laRentSurfboard (line 1323) walks from sandX (px 305) to shoreX at LA_SEA_Y. His height is linear between path points, but the sand is concave (y = -0.66k\u00b2 - 0.04k), so the straight chord runs below the sand by up to 0.66\u00b7(\u0394k/2)\u00b2 \u2248 0.126 u at the midpoint. Before the change the sand was 31 u wide and the sag was about 0.03; it is about 4 times worse now that the sand at row 1100 is about 152 u wide.",
+    "verified": "Calculated from the laGroundLocal formula (lamap.js:51-53) and how updateIndoorTrip interpolates height. I did not watch it run.",
+    "src": "code",
+    "verdict": {
+     "real": true,
+     "severity": "LOW",
+     "why": "I confirmed this by reading the code at f1c9c64 and running a node script that copies the laGroundLocal formula. I did not watch it in the game.\n\nWhat the code does:\n- laGoSurfing (js/lacoast.js:1395-1408) first calls laGoTo('beach'). The beach door is set at line 1526, at sheet (300, 1100). He then walks one straight leg from the door to edge+1.5, then a short leg to edge-1.5 at LA_SEA_Y.\n- laRentSurfboard (js/lacoast.js:1321-1326) walks straight from sandX (sheet px 305) to shoreX at LA_SEA_Y. The walk back (line 1370) is the same leg reversed.\n- laWalkLocal (lalife.js:29) hands the points to laWalk. The walk updater in basements.js:172 eases pos.y toward the target point's y in step with the distance covered, so his height is a straight line between the two points.\n- The sand height in lamap.js:52 is y = -0.66k\u00b2 - 0.04k, which curves down toward the water, so a straight line between two points on it runs below it.\n\nWhat I measured:\n- At sheet row 1100 the waterline is at px -20.9, so the sand is 152.2 u wide. The door is at k = 0.123.\n- On the 132 u leg from the door to edge+1.5 he is up to 0.124 u below the sand.\n- On the 135.6 u laRentSurfboard leg from sandX to shoreX he is up to 0.131 u below the sand.\n- With main's straight coast (shore at px 270) a comparable leg sinks only about 0.026 u.\n\nSo the finding's numbers hold, and the sinking is about 4 to 5 times what it was on main.\n\nNot checked: whether the drawn sand mesh exactly matches laGroundLocal, and whether his feet sit at pos.y. The effect is only visual, so it stays LOW."
+    }
+   },
+   {
+    "id": "F8",
+    "severity": "LOW",
+    "title": "The sea depth map is about 4 times coarser, and it marks shallow water south of the ground mesh",
+    "file": "js/lalook.js",
+    "line": 291,
+    "evidence": "The box now spans from min(laBeachEdge over z = minZ-300..maxZ+300) - 90 to LA_BEACH_EDGE + 12, about 410 u across 256 texels: 1.60 u per texel, against 0.40 before. With the coast on a diagonal, the 7.6 u z-texels move the shoreline about 3.1 u per row, so the shader's foam and shallows will step. The depth function clamps z to the map bounds, so for z past maxZ the land at maxZ is reused: the sea plane south of the ground mesh (z > maxZ + 60) reads depth 0 from x \u2248 -491 to -294, a band about 200 u wide, where before it was 10 u. The ground mesh also ends there in a straight line through sand that is now about 240 u wide.",
+    "verified": "Computed the box sizes in the harness and read lalook.js:260-291. I have not seen how it renders.",
+    "src": "code",
+    "verdict": {
+     "real": true,
+     "severity": "LOW",
+     "why": "I read the code and recomputed the numbers in node from the f1c9c64 constants. I did not see it rendered.\n\nRead in js/lalook.js:285-293 (laLookSeaMaterial): the box now runs from min(laBeachEdge(minZ-300), laBeachEdge(maxZ+300), LA_BEACH_EDGE) - 90 to LA_BEACH_EDGE + 12, still with 256x160 texels.\n\nMeasured with LA_K 0.416, slope tan(22 deg), minZ -310.3, maxZ 310.8:\n- The west edge of the waterline is -612.0 and the east edge is -303.7, so the box is 410.3 u wide.\n- That is 1.603 u per x texel. On main the box was 102 u wide, or 0.398 u per texel, so it is about 4 times coarser. The z texels are 7.63 u, as before.\n- On the diagonal, the waterline moves about 3.08 u per z row.\n\nThe depth lambda clamps z to [b.minZ, b.maxZ]. So for every z past maxZ it uses the ground at maxZ. In that row, depth is <= 0 from x -490.5 to -292 (local), a band of about 198 u. On main the same band was about 12 u (-303.7 to -291.7).\n\nRead in js/lamap.js laBuildGround:\n- The ground mesh is PlaneGeometry(sx+240, sz+120) centred at cz, so it ends at z = maxZ + 60.\n- The sea plane is 900 x (sz+600), centred at shoreX - 440, so it reaches z = maxZ + 300 and x from about -1194 to -294.\n- So between z maxZ+60 and maxZ+300 the sea plane lies over no ground. There the depth map gives about 200 u of depth 0.\n\nRead in the realism.js shader: depth 0 gives full shallowColor, the foam terms and alpha about 0.32. That is a see-through shallow patch with foam, with nothing under it. The map edge at maxZ+60 is a straight cut through sand, which is about 240 u wide there (waterline -514 vs sandEnd -270).\n\nOne caveat: \"the foam will step\" is overstated. The texture is linearly filtered, so a 3 u per row shift gives a wobbly line rather than hard steps, and I have not seen it rendered. The coarser resolution and the 200 u band are confirmed in code. Whether the band is visible depends on camera reach south of the map, which I did not check."
+    }
+   },
+   {
+    "id": "F9",
+    "severity": "LOW",
+    "title": "The wet-sand swash strip is nearly flat against the much flatter southern sand (risk of z-fighting)",
+    "file": "js/lamap.js",
+    "line": 399,
+    "evidence": "The swash plane is flat at LA_SEA_Y + 0.035 and spans 0.85-6.35 u up from the waterline. The sand slope at the water is about 1.36 / (sand width): about 0.044 per u at the north, 0.0155 at the pier and about 0.0063 at the south edge. In the south the sand climbs only about 3.5 cm across the whole strip and crosses the plane at about 5.6 u, so the two surfaces meet at a very shallow angle there. The plane is transparent (depthWrite off) but still depth-tested.",
+    "verified": "Calculated from the laGroundLocal formula. Not seen rendered, so I can't confirm it flickers.",
+    "src": "code",
+    "verdict": {
+     "real": true,
+     "severity": "LOW (closer to a nit: the geometry is confirmed, but I did not see any flicker)",
+     "why": "The finding's numbers check out. I read the code at f1c9c64 and redid the maths in node. I did not render anything, so the flicker itself is unconfirmed.\n\nWhat the code does (read):\n- In js/lamap.js around line 399, the swash strip is drawn with strip(5.5, swashMat, 3.6, LA_SEA_Y + 0.035, 0, 0). It is flat at -0.665, does not move (amp 0), and runs from 0.85 to 6.35 u inland of the waterline.\n- swashMat is transparent with depthWrite false. It sets no polygonOffset, so it is still depth-tested against the ground.\n- The south piece of the strip follows the waterline exactly, because laShorePx is linear south of pivotPy 380.\n- Ground height comes from laGroundLocal: y = -0.66k\u00b2 - 0.04k, so the sand always rises 0.7 from the waterline to sandEnd, however wide the beach is.\n\nWhat I measured (node script copying laShorePx and laGroundLocal; distances square to the waterline):\n- North, py 300: sand 31.2 u wide, slope 0.043 per u. The sand passes the plane at 0.82 u, so almost the whole strip is under the sand. This is the same as on main.\n- At the pier, py 745: 92.5 u wide, slope 0.0158. It crosses at 2.24 u.\n- At the south edge, py 1493 to 1553: about 218 to 228 u wide, slope about 0.0065. It crosses at 5.3 to 5.5 u, and the sand rises only about 3.5 cm across the whole strip.\n\nThat matches the finding's 0.044, 0.0155, 0.0063 and about 5.6 u. On main (git show origin/main), the same strip was a single N-S plane over a beach 31 u wide everywhere, so it sat almost entirely under the sand. The diagonal coast is what makes it show in the south, where it meets the sand at about 0.4 degrees.\n\nHow bad it could be (an estimate, not measured):\n- The main camera's near plane is 0.25 (js/scene.js:115). With a 24-bit depth buffer, depth error grows roughly as d\u00b2 / (0.25 \u00d7 2^24).\n- That gives an unstable band along the line where the strip meets the sand of about 0.1 u at 50 u away and about 0.4 u at 100 u. That is roughly 1 to 2 pixels at a grazing angle.\n- So the realistic result is a slightly jagged, shimmering edge where the wet sand meets the dry sand, in the south, at mid-range. The whole strip would not flicker, because the surfaces cross at a line rather than lying on top of each other.\n\nTwo more things:\n- The opaque sea plane at -0.7 meets the sand at the same shallow slope at the waterline, so the same kind of edge risk already exists there.\n- Adding polygonOffset to swashMat would not remove the shallow crossing. Lifting or tilting the plane per piece would."
+    }
+   },
+   {
+    "id": "B1",
+    "severity": "LOW",
+    "title": "Pier turns about sheet (298,700), not the walkway land end (298,745) given in the intent; no test pins the pivot",
+    "file": "js/lacoast.js",
+    "line": 154,
+    "evidence": "LA_PIER_TURN = laSheet(298, 700), a = -16 deg. The comment at lines 149-151 says this is the walkway's north-east corner, chosen so 'the whole land end swings away from the promenade and the ramp ... stays 1 in 12'. The walkway spans rows 700-790 (line 214), so its middle is row 745. The bearing test does not depend on where the pivot is, and the ramp test only checks the ramp against wherever laPierPt puts the walkway. A pivot change would pass all tests.",
+    "verified": "read lacoast.js:149-160, :214; mutation runs show no test checks the pivot",
+    "src": "gates",
+    "verdict": {
+     "real": false,
+     "severity": "none",
+     "why": "Jeremiah, I don't think this finding holds up. Here is what I checked and how.\n\n1. The pivot really is sheet (298,700). I read js/lacoast.js:154, which says `const p = laSheet(298, 700), a = -16 * Math.PI / 180`.\n\n2. The move away from (298,745) was on purpose. I read the git history. Commit 2f94ded put the turn at (298,745). The next commit, 1960b6e, moved it to (298,700). Its message reads \"the land ramp square to the promenade at its foot, 1 in 12 at most (the pier turned about its walkway's north-east corner)\". The comment at lines 149-151 gives the reason. So the (298,745) in the intent text describes the earlier version, not a mistake in this one.\n\n3. The claim that \"a pivot change would pass all tests\" is wrong for the pivot the finding names. I changed line 154 back to laSheet(298, 745) and ran `node --test tests/la-rules.test.js`. The result was 44 passing and 1 failing. The failure is \"LA coast per L-102\", with the error 'no steeper than 1 in 12 (0.167)'. I then put the file back; `git status` shows it clean.\n\nSo the ramp-slope test does catch a move to the land-end centre. I did not test other pivot points. Some of them could still pass the tests, but that is only a small gap in test coverage, not a bug."
+    }
+   },
+   {
+    "id": "B2",
+    "severity": "LOW",
+    "title": "'Never on the pier' test uses the same check that built the plan, and checks link endpoints only",
+    "file": "tests/la-rules.test.js",
+    "line": 725,
+    "evidence": "onPier is computed with laNearPier(q.x,q.z,0) on run points and the two endpoints of each link. laBeachWalkPlan itself splits runs with laNearPier(...,6), and laNearPier is a hard-coded sheet rectangle (60..298, 615..835) rather than the pier data (W.pier, laPierFootprint). The test never checks link segments between their endpoints or the walk's 4.8 u width. It also never checks laNearPier against the real walk, square and obs (lines 214, 229); I checked by reading that the rectangle covers them today.",
+    "verified": "read lacoast.js:17-38, 214-240; M6 mutation fails as expected",
+    "src": "gates",
+    "verdict": {
+     "real": true,
+     "severity": "LOW (test-coverage weakness only; no current geometry defect)",
+     "why": "Jeremiah, the finding's factual claims hold at f1c9c64. Read: tests/la-rules.test.js:718 computes onPier with laNearPier(q.x,q.z,0), and only on run points and the two endpoints of each link. js/lacoast.js:17-21 defines laNearPier as one hard-coded sheet rectangle, laSheet(60,615)..laSheet(298,835), in the pier frame. It does not use W.pier or a footprint. laBeachWalkPlan (lacoast.js:24-38) splits the runs with that same predicate (margin 6) and drops links with it (margin 4). So the test mostly restates how the plan was built. It never samples link or run segments between points, and it ignores the 4.8 u width. The rectangle stops at sheet x 298, so the ramp (out to 318) is not covered either. Read and compared: the walk (180..298, 700..790), the square (60..180, 615..835) and obs (just north of walk.a.z, inside x 180..298) fall inside the rectangle today. Run: a node script with the test harness sampled every run and link segment in 1% steps at offsets 0 and \u00b12.4 u. It found 0 hits on the pier rectangle and 0 hits in the ramp's bounding box (2 runs, 4 links). So there is no actual overlap now; the weakness is that a future change could add one without the test noticing. Not verified: the M6 mutation result the finding cites (I did not rerun it). No tracked files were modified."
+    }
+   },
+   {
+    "id": "B3",
+    "severity": "LOW",
+    "title": "Beach promenade width (3 m concrete) is not asserted",
+    "file": "tests/la-rules.test.js",
+    "line": 740,
+    "evidence": "laBeachWalkPlan returns w: 4.8 (3 m at 1.6 u/m), but no test checks w. The other L-102 elements (median 1.19 m, bike path 3 m, stalls 2.7x5.5 m) do have width checks.",
+    "verified": "read test diff and lacoast.js:37",
+    "src": "gates",
+    "verdict": {
+     "real": true,
+     "severity": "LOW",
+     "why": "I checked this by reading the code at f1c9c64 (worktree HEAD = f1c9c64ddf99). js/lacoast.js:37 has laBeachWalkPlan return { runs, links, w: 4.8 }, which is 3 m at 1.6 u/m. That w sets the drawn width at lacoast.js:122 (seg(..., BW.w)) and the clearance check at :101. A grep of tests/ shows only one call to laBeachWalkPlan, at tests/la-rules.test.js:718. The test block built on it (lines 750-754) checks three things only: that there are 2 runs, at least 3 links, and that the promenade is never on the pier. Nothing in tests/ reads BW.w or checks 4.8 or 3 m for the promenade. The other L-102 elements do have width checks: the median at 1.1875 u (about 1.19 m, line 662), the bike path at 3.0 m (line 674) and the stalls at 2.7 x 5.5 m (line 691). So a change to w would pass the suite unnoticed. I worked that out from reading the tests; I did not run a mutation. The gap is in test coverage only, not a bug in behaviour, so LOW is the right severity."
+    }
+   },
+   {
+    "id": "B4",
+    "severity": "LOW",
+    "title": "Gull tests use a made-up pier layout, not the one built in lacoast.js",
+    "file": "tests/lagulls.test.js",
+    "line": 13,
+    "evidence": "W.pier is hand-written (walk -60..30, sq -150..-60) with local=true, while the real W.pier (lacoast.js:525) comes from sheet coordinates. The rotation logic is exercised: M4 and M5 fail as they should. A mismatch between the real built pier data and its footprint (for example the stair or land boxes on the real end plan) is not tested.",
+    "verified": "read lagulls.test.js and lacoast.js:521-525, 1599-1616",
+    "src": "gates",
+    "verdict": {
+     "real": true,
+     "severity": "LOW",
+     "why": "I confirmed this by reading the files at f1c9c64.\n\n- tests/lagulls.test.js:13-14 builds its own W.pier by hand (walk -60..30, sq -150..-60, a hand-written ramp, extZ -19.2..-12.8). Two tests then set local=true on it, and one adds its own obs box (lines 52 and 73). Every gull test runs laPierFootprint on this made-up pier.\n- In the game, W.pier is set at js/lacoast.js:525 as `{ walk, sq, Y, extZ, obs, ramp, local: true }`. Those values come from sheet coordinates, and the ramp is the bounding box of W.pierRamp.head and foot.\n- I searched tests/ with grep. No test builds the real lacoast pier and passes it to laPierFootprint. The only other pier test is la-rules.test.js:546. It calls laPierEndPlan on its own hand-written pier, with no `local` flag and no footprint check.\n\nSo the gap the finding describes is real. Nothing checks that the real pier data, and its turned end-plan boxes (stair and land), produce a footprint that covers the pier that is actually built. I did not check whether the real footprint is actually wrong. This is a missing test, not a bug I saw, so LOW fits. I also did not re-run the M4/M5 mutation results the finding mentions."
+    }
+   },
+   {
+    "id": "B5",
+    "severity": "LOW",
+    "title": "Median, bike path and parking tests use hand-written street and promenade coordinates, not the real plan",
+    "file": "tests/la-rules.test.js",
+    "line": 645,
+    "evidence": "The median test passes literal hs/vs (z 41.2, 190.9; x -156, 95.7, 257.9). The bike path and parking tests use literal sheet values (318/345, 548) and redefine laSheet. If the real street plan in lamap.js moves, these tests still pass while the medians or parking could overlap real crossings.",
+    "verified": "read test diff",
+    "src": "gates",
+    "verdict": {
+     "real": true,
+     "severity": "LOW",
+     "why": "I checked this by reading the code at f1c9c64 and running a short node calculation. The finding holds.\n\n1. **Medians (tests/la-rules.test.js lines 640-665).** The test builds its own street lists: z -146, 41.2 and 190.9, and x -156, 95.7 and 257.9. It also builds its own crossings and passes them all to laMedianPlan. It never loads js/lacity.js or LA_STREETS, and grep finds no test that does. The real plan (js/lacity.js lines 15-28) has Beachfront at sheet y 845 and Ocean at y 1205. The node calculation gives z 41.184 and 190.944 for these, and x -156, 95.68 and 257.92 for Coast, Studio and Station. So the literals copy the current plan by hand and are rounded.\n\n2. **Bike path (lines 668-681).** The test types the promenade box itself: (318 - 1000) * 0.416 and so on. It does not take it from W.promenade, which js/lacity.js line 182 builds from laSheet(318..345, 380..1450).\n\n3. **Parking (lines 684-702).** The test defines its own laSheet and LA_K. Its limits are typed numbers too: 190.9 for Ocean Avenue, 345 for the promenade edge and 548 for the south beach shops. The 548 copies the beachShopsS lot in js/lacity.js line 51 (r: [548, 595, 1240, 1410]).\n\nlaMedianPlan takes its streets and crossings from W.streets, which lacity sets at line 120. laBeachParkingPlan uses fixed sheet values and its driveway reads Ocean Avenue from W.streets.hs. So if LA_STREETS, LA_LOTS or the promenade moved, all three tests would still pass. The medians, parking or bike path could then overlap real crossings, sidewalks or shops without any test failing.\n\nRight now the literals match the real plan, so nothing is broken today. This is a test-coverage gap only, so LOW is the right severity."
+    }
+   },
+   {
+    "id": "B6",
+    "severity": "LOW",
+    "title": "'Far end at sea' checks sheet x 60, not the far end the pier data actually builds",
+    "file": "tests/la-rules.test.js",
+    "line": 727,
+    "evidence": "farEnd = laPierPt(laSheet(60, 745)). The pier's real far end (laPierEndPlan with extZ, from the square at sheet x 60) lies further out and is never checked against laBeachEdge. That is a weaker form of the claim, though under the current constants it holds a fortiori.",
+    "verified": "read test and lacoast.js:214, 240",
+    "src": "gates",
+    "verdict": {
+     "real": true,
+     "severity": "LOW",
+     "why": "Confirmed by reading the code and running a script at f1c9c64. tests/la-rules.test.js:718 sets farEnd = laPierPt(laSheet(60, 745)), and the 'far end well out at sea' assertion (farEndInSea) checks only that point. Sheet x 60 is sq.a.x, the west edge of the amusement-deck square (js/lacoast.js:214). In js/lapier.js:9-24, laPierEndPlan extends the pier further: the walk runs from sq.a.x - 60 to sq.a.x, the observation deck from walk.x0 - 26 to walk.x0, and the landing sits off the deck's south side. None of those far-end points is checked against laBeachEdge. I measured the margins by loading lamap.js, lacoast.js and lapier.js in the test harness and calling laPierEndPlan with the same sq and extZ that lacoast.js:240 builds. The tested point sits 38.7 u seaward of the waterline. The real far-end corners sit 107.9 u (walk end), 134-137 u (deck west corners) and 114.7 u (landing) seaward. So the claim holds even more strongly under the current constants, and no build behaviour is wrong. The weakness is only in what the test covers: a change that moved the waterline or shortened the walk or deck would not be caught at the real far end. That is a weak test, not a defect, so it is low severity (nit-level)."
+    }
+   }
+  ]
+ }
+}

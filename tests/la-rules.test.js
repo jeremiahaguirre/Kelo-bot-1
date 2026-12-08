@@ -661,3 +661,19 @@ describe('LA boulevards: planted medians', () => {
     assert.ok(r.clear >= 0.2, `${(r.clear / 1.6).toFixed(2)} m`);
   });
 });
+
+// The bike path on the beach promenade (js/laboulevard.js, L-102 / A-105)
+describe('LA promenade: bike path', () => {
+  const ctx = createGameContext([]);
+  runInCtx(ctx, `var LA_ROAD_HALF = 11.6, LA_WALK_W = 6.4, LA_CURB = 0.15, LA_LANE_INNER = 2.8, LA_BUILDERS = [];`);
+  loadScript(ctx, 'js/laboulevard.js');
+  const r = runInCtx(ctx, `(() => { const pr = { x0: (318 - 1000) * 0.416, x1: (345 - 1000) * 0.416, z0: (380 - 746) * 0.416, z1: (1450 - 746) * 0.416 }, B = laBikePathPlan(pr); return { B, pr, walkX: (pr.x0 + pr.x1) / 2 }; })()`);
+  it('is 3 m wide down the landward side of the 7 m promenade, leaving 3.8 m to walk', () => {
+    assert.ok(Math.abs((r.B.x1 - r.B.x0) / 1.6 - 3.0) < 1e-9);
+    assert.ok(r.B.x1 <= r.pr.x1 && (r.B.x0 - r.pr.x0) / 1.6 >= 3.8 - 1e-9, `${((r.B.x0 - r.pr.x0) / 1.6).toFixed(2)} m`);
+    assert.ok(r.walkX < r.B.x0, 'the walking line down the promenade is off it');
+  });
+  it('riding on the right: north in the east lane, south in the west', () => {
+    assert.ok(r.B.laneN > r.B.mid && r.B.laneS < r.B.mid);
+  });
+});

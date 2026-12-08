@@ -43,4 +43,31 @@ function laBuildMedians(W) {
       W.medians = plan;
     }
 
-LA_BUILDERS.push(function laBoulevardMedians(W) { laBuildMedians(W); });
+// The bike path along the beach promenade (L-102, A-105): a two-way path 3 m wide (4.8 units) down the promenade's
+// landward side, red-brown, a dashed yellow line between its two lanes, white edge lines and a bike painted on it
+// every 25 m; the rest of the 7 m promenade (3.8 m, on the beach side) is for walking. W.bikePath: its edges and the middle of each lane (laneN: going north, -z).
+function laBikePathPlan(pr) {
+      const w = 4.8, x1 = pr.x1 - 0.3, x0 = x1 - w;
+      return { x0, x1, z0: pr.z0 + 1.0, z1: pr.z1 - 1.0, mid: (x0 + x1) / 2, laneN: x0 + w * 0.75, laneS: x0 + w * 0.25 };   // (riding on the right: north in the east lane)
+    }
+function laBuildBikePath(W) {
+      const pr = W.promenade;
+      if (!pr) return;
+      const B = laBikePathPlan(pr), g = new THREE.Group(), y = laGroundLocal(pr.x1, 0) + 0.2, l = B.z1 - B.z0, cz = (B.z0 + B.z1) / 2;
+      g.name = 'la-bike-path';
+      const red = new THREE.MeshStandardMaterial({ color: 0x9b4a3c, roughness: 0.85 }), M = laMaterials();
+      laBox(g, B.x1 - B.x0, 0.02, l, red, B.mid, y + 0.01, cz, { shadow: false });
+      [B.x0 + 0.12, B.x1 - 0.12].forEach(x => laBox(g, 0.12, 0.012, l, M.paint, x, y + 0.026, cz, { shadow: false }));
+      for (let z = B.z0 + 1; z < B.z1 - 2; z += 4.8) laBox(g, 0.12, 0.012, 2.4, M.yellow, B.mid, y + 0.026, z + 1.2, { shadow: false });
+      // the bike symbols, one in each lane facing its way
+      const icon = (x, z, dir) => {
+        [-0.55, 0.55].forEach(dz => { const r = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.44, 16).rotateX(-Math.PI / 2), M.paint); r.position.set(x, y + 0.03, z + dz * dir); g.add(r); });
+        laBox(g, 0.1, 0.012, 1.2, M.paint, x, y + 0.03, z, { shadow: false });
+      };
+      for (let z = B.z0 + 10; z < B.z1 - 10; z += 40) { icon(B.laneN, z, -1); icon(B.laneS, z + 20, 1); }
+      laMergeStatic(g);
+      W.group.add(g);
+      W.bikePath = B;
+    }
+
+LA_BUILDERS.push(function laBoulevardMedians(W) { laBuildMedians(W); laBuildBikePath(W); });

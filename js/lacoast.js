@@ -1075,7 +1075,9 @@ async function laRentBike(W) {
       state.speechBubble = 'Wheee! Sea breeze!';
       const pr = W.promenade, x = (pr.x0 + pr.x1) / 2;
       const here = laHere();
-      await laWalkLocal([{ x, z: here.z, y: laGroundLocal(pr.x1, 0) + 0.2 }, { x, z: pr.z0 + 30, y: laGroundLocal(pr.x1, 0) + 0.2 }, { x, z: pr.z1 - 20, y: laGroundLocal(pr.x1, 0) + 0.2 }, { x, z: here.z, y: laGroundLocal(pr.x1, 0) + 0.2 }, here], 4.2);
+      // on the bike path (js/laboulevard.js) where there is one, keeping right: north in its east lane, south in its west
+      const py = laGroundLocal(pr.x1, 0) + 0.2, B = W.bikePath, xn = B ? B.laneN : x, xs = B ? B.laneS : x;
+      await laWalkLocal([{ x: xn, z: here.z, y: py }, { x: xn, z: pr.z0 + 30, y: py }, { x: xs, z: pr.z0 + 33, y: py }, { x: xs, z: pr.z1 - 20, y: py }, { x: xn, z: pr.z1 - 23, y: py }, { x: xn, z: here.z, y: py }, here], 4.2);
       indoorTrip.pose = null;
       keloGroup.remove(ride);
       ride.traverse(o => { if (o.geometry) o.geometry.dispose(); });

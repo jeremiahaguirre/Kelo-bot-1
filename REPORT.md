@@ -99,3 +99,10 @@
   exact rays at the door hit nothing with the door closed, after a visit, or forced open. (The audit tests the scene as it stands
   at the end of the run; the new real doors from laPolDoor open/close during the visit.)
 - Shots: shots/2026-12-08-stdla/looks-stdla-high-hollywood-{row,west,east}.png.
+
+## 2026-12-08 — full gate list on fix/std-la c6af548 (qa-tools c9e5f21 harness, Playwright Chromium)
+- Scenarios: reload, ui, chat, vehicle, haul, basement — each exit 0 and "page errors: none" (logs qa/gates-stdla/).
+  chat ran to its end (vocabulary check printed); haul tipped 4 loads into the Disposal Pit. Times: chat ~3 min, haul ~10 min.
+- Brain test: 122 / 122 passed, page errors none.
+- With the earlier: node --check all, no duplicate names, npm test 133/133, build:site and build:web ok, Hollywood live walk 0 page errors.
+- Not run: old-save load on this branch. Note: fix/std-la has moved on since c6af548 (other machine's proof references 087e35e).

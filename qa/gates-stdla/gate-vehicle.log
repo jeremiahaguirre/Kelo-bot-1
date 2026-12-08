@@ -1,0 +1,4 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+vehicle disposed false {"vehicles":["Stand-up electric scooter","Dump truck","Excavator"],"tools":["Dump truck","Excavator","A sturdy shovel"],"meshes":3}
+shot vehicle-after
+page errors: none

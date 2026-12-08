@@ -517,3 +517,64 @@ describe('low-loader: review fixes', () => {
     assert.deepEqual(JSON.parse(JSON.stringify(r)), { a: [-30, 0, 3.1], ab: [], b: [-26, 1, 0.2], bb: [] });
   });
 });
+
+// The recovery itself, step by step, with the 3D and the walking stubbed: what it does in which order
+describe('low-loader: the recovery sequence (re-review)', () => {
+  const recSetup = () => {
+    const ctx = setup();
+    loadScript(ctx, 'js/lowloader.js');
+    runInCtx(ctx, `
+      VEHICLE_TYPES.unshift({ kind: 'excavator', re: /excavator/i, mode: 'land', speed: 0.8, scale: 1, seatY: 1 });
+      readyToOperate = () => true;
+      var order = []; globalThis.HV_U = 1.6;
+      var mk = () => ({ position: { x: 0, y: 0, z: 0, copy() {} }, rotation: { y: 0, z: 0, set() {} }, userData: { boom: { rotation: { z: 0.75 } }, stick: { rotation: { z: -1.5 } }, bucket: { rotation: { z: 0.3 } }, chains: { visible: false }, trailer: { updateMatrixWorld() {} } }, updateMatrixWorld() {} });
+      Object.assign(vehicleMeshes, { L: mk(), x: mk() });
+      parkBody = () => ({ len: 7, cx: 0, half: 1.5 });
+      maintTowSpot = () => ({ x: 94, z: -103, name: 'the garage hall' });
+      maintTowFuel = async () => null;
+      boardingSpot = v => ({ x: v.x, z: v.z });
+      waitForArrival = async () => { state.botPos = { ...state.targetPos }; return true; };
+      articRoute = () => [];
+      lowloaderRampsTo = async (ll, dir) => { order.push('ramps ' + dir); };
+      lowloaderMove = async (ll, cargo) => { order.push('move ' + (llHaulSaved[cargo.id] ? 'stowed' : 'work-pose')); };
+      lowloaderRampPath = () => [{ x: 0, z: 0, y: 0 }, { x: 0, z: 0, y: 0 }];
+      lowloaderGroundEnd = () => ({ x: 0, z: 0, y: 0 });
+      tripReverse = async (v, to) => { order.push('reverse'); v.x = to.x; v.z = to.z; };
+      vehicleTypeFor = name => /low-?loader/i.test(name) ? { kind: 'lowloader', speed: 1.5, articulated: LL_ARTIC } : { kind: 'excavator', speed: 0.8 };
+      setTimeout = (f) => { f(); return 0; };
+    `);
+    add(ctx, { id: 'L', name: 'A heavy-haul low-loader', kind: 'lowloader', x: 40, z: -86, rotY: 0 });
+    add(ctx, { id: 'x', name: 'A KX308 excavator', kind: 'excavator', x: 20, z: -60, rotY: 0, broken: { why: 'a burst hydraulic hose', part: 'hydraulics' } });
+    return ctx;
+  };
+  it('#5: a drive to the run-in point that stopped off its line is not reversed sideways into place', async () => {
+    const ctx = recSetup();
+    // the drive "arrives" (returns true) but stops 6 units off the run-in line
+    runInCtx(ctx, `driveVehicle = async (v, target) => { v.x = target.x; v.z = target.z + 6; v.rotY = 0; return true; }`);
+    const r = await runInCtx(ctx, `lowloaderRecover(state.vehicles[1], 'hydraulics').then(res => ({ res, order: order.slice(), notes: maintLog.map(n => n.what) }))`);
+    assert.equal(r.res, 'tow-failed');
+    assert.equal([...r.order].includes('reverse'), false, 'no reverse from off the line');
+    assert.ok([...r.notes].includes('lowloader-offline'));
+  });
+  it('#9 and #3: the boom is stowed before it goes up the ramps; a reload between loading and chaining chains it before the haul', async () => {
+    const ctx = recSetup();
+    runInCtx(ctx, `driveVehicle = async (v, target) => { v.x = target.x; v.z = target.z; v.rotY = 0; if (v.kind === 'lowloader' && order.includes('ramps up')) order.push('haul ' + (state.vehicles[1].broken.tied ? 'tied' : 'loose')); return true; }`);
+    const r = await runInCtx(ctx, `lowloaderRecover(state.vehicles[1], 'hydraulics').then(res => ({ res, order: order.slice(), notes: maintLog.map(n => JSON.stringify(n)), say: state.speechBubble }))`);
+    assert.ok([...r.order].includes('move stowed'), JSON.stringify(r));
+    assert.equal([...r.order].includes('move work-pose'), false);
+    // loaded, not chained (a reload after the loading): the chaining runs first, then the haul, tied
+    const ctx2 = recSetup();
+    runInCtx(ctx2, `state.vehicles[0].load = 'x'; state.vehicles[1].broken.onLowloader = 'L';
+      driveVehicle = async (v, target) => { v.x = target.x; v.z = target.z; v.rotY = 0; if (v.kind === 'lowloader') order.push('haul ' + (state.vehicles[1].broken.tied ? 'tied' : 'loose')); return true; }`);
+    const r2 = await runInCtx(ctx2, `lowloaderRecover(state.vehicles[1], 'hydraulics').then(res => ({ res, order: order.slice(), tied: state.vehicles[1].broken.tied }))`);
+    assert.equal([...r2.order][0], 'ramps up', 'chained and ramps up before anything else');
+    assert.ok([...r2.order].includes('haul tied'));
+    assert.equal([...r2.order].includes('haul loose'), false);
+  });
+  it('NEW-2: a low-loader with a machine on its deck is never driven home', async () => {
+    const ctx = recSetup();
+    runInCtx(ctx, `state.vehicles[0].load = 'x'; homeBayFor = () => ({ x: 0, z: 0, rotY: 0 }); var drove = 0; driveVehicle = async () => { drove++; return true; };`);
+    assert.equal(await runInCtx(ctx, `returnVehicleHome(state.vehicles[0])`), false);
+    assert.equal(runInCtx(ctx, 'drove'), 0);
+  });
+});

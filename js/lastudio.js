@@ -314,6 +314,87 @@ if (typeof renderLaStorePanel === 'function') {
 }
 
 
+// Real-size 10-ton Hollywood grip & electric box truck at LA_U 1.6 u/m
+// Reference: Freightliner M2 106 26-ft studio grip truck (8.6 m long, 2.45 m wide, 3.45 m high,
+// 0.98 m tire diameter -> R = 0.784 u, 5.2 m wheelbase -> axle offset ±4.16 u, 0.45 m ground clearance).
+// Truck local frame: +x front cab, -x rear cargo box, y = 0 tire contact plane.
+function laBuildGripTruck(parent, x, y0, z, ry, livery, cabColor) {
+      const M = laMaterials(), g = new THREE.Group();
+      const U = typeof LA_U === 'number' ? LA_U : 1.6;
+      const m = v => v * U;
+      g.position.set(x, y0, z);
+      g.rotation.y = ry || 0;
+      const R = m(0.49), W = m(2.45), hw = W / 2;
+      const tyreMat = new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.92 });
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.75 });
+      const cabMat = new THREE.MeshStandardMaterial({ color: cabColor || 0x1e293b, roughness: 0.42, metalness: 0.25 });
+      const boxMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.55, metalness: 0.15 });
+      const stripeMat = new THREE.MeshStandardMaterial({ color: cabColor || 0x1e3a5f, roughness: 0.5 });
+      const headMat = new THREE.MeshStandardMaterial({ color: 0xfefce8, emissive: 0xfef08a, emissiveIntensity: 0.35, roughness: 0.2 });
+      const tailMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0xef4444, emissiveIntensity: 0.25, roughness: 0.3 });
+      const amberMat = new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0xf59e0b, emissiveIntensity: 0.35, roughness: 0.3 });
+      // Wheels touching y = 0: 2 front steer singles + 4 rear dual tires on axles
+      const wheelSpec = [
+        [m(2.75), -hw + m(0.18), m(0.28)], [m(2.75), hw - m(0.18), m(0.28)],
+        [m(-2.45), -hw + m(0.18), m(0.26)], [m(-2.45), -hw + m(0.48), m(0.26)],
+        [m(-2.45), hw - m(0.18), m(0.26)], [m(-2.45), hw - m(0.48), m(0.26)]
+      ];
+      wheelSpec.forEach(([wx, wz, tw]) => {
+        laCyl(g, R, R, tw, tyreMat, wx, R, wz, 14, { rx: Math.PI / 2 });
+        laCyl(g, R * 0.54, R * 0.54, tw + 0.04, rimMat, wx, R, wz, 10, { rx: Math.PI / 2 });
+      });
+      // Axles, steel chassis rails, fuel tank, steps, rear mudflaps
+      [m(2.75), m(-2.45)].forEach(ax => laCyl(g, m(0.08), m(0.08), W - m(0.4), M.dark, ax, R, 0, 8, { rx: Math.PI / 2 }));
+      [-m(0.45), m(0.45)].forEach(rz => laBox(g, m(8.2), m(0.24), m(0.14), M.dark, m(-0.1), m(0.86), rz));
+      [-1, 1].forEach(sd => {
+        laBox(g, m(1.2), m(0.45), m(0.42), M.steel, m(0.6), m(0.72), sd * (hw - m(0.28)));
+        laBox(g, m(0.55), m(0.06), m(0.28), M.steel, m(1.95), m(0.54), sd * (hw - m(0.12)));
+        laBox(g, m(0.06), m(0.65), m(0.6), M.dark, m(-3.15), m(0.65), sd * (hw - m(0.32)));
+      });
+      // Cargo box: 6.0 m long x 2.45 m wide x 2.42 m high (top at 3.45 m = 5.52 u)
+      const bx0 = m(-1.25), bLen = m(6.0), bH = m(2.42), bBot = m(1.03);
+      laBox(g, bLen, bH, W, boxMat, bx0, bBot + bH / 2, 0);
+      laBox(g, bLen + m(0.04), m(0.16), W + m(0.04), M.steel, bx0, bBot + m(0.08), 0);
+      laBox(g, bLen + m(0.04), m(0.22), W + m(0.04), stripeMat, bx0, bBot + m(0.55), 0);
+      // Vertical side panel ribs
+      for (let k = -2; k <= 2; k++) [-1, 1].forEach(sd => laBox(g, m(0.05), bH - m(0.2), m(0.04), M.steel, bx0 + k * m(1.15), bBot + bH / 2, sd * (hw + m(0.01)), { shadow: false }));
+      // Rear roll-up shutter door, latch bar, liftgate & ICC bumper
+      laBox(g, m(0.06), bH - m(0.28), W - m(0.28), M.steel, bx0 - bLen / 2 - m(0.02), bBot + bH / 2, 0);
+      for (let r = 0; r < 7; r++) laBox(g, m(0.08), m(0.03), W - m(0.32), M.dark, bx0 - bLen / 2 - m(0.04), bBot + m(0.3) + r * m(0.3), 0, { shadow: false });
+      laBox(g, m(0.35), m(0.1), W - m(0.15), M.steel, bx0 - bLen / 2 - m(0.18), bBot - m(0.02), 0);
+      laBox(g, m(0.14), m(0.14), W - m(0.3), M.steel, bx0 - bLen / 2 - m(0.08), m(0.55), 0);
+      // Cab (+x): engine hood, grille, front bumper, raked windscreen, side windows, mirrors
+      laBox(g, m(1.6), m(1.48), W - m(0.18), cabMat, m(2.55), m(1.78), 0);             // main cab lower + back
+      laBox(g, m(1.15), m(1.02), W - m(0.34), cabMat, m(3.65), m(1.45), 0);            // sloped bonnet
+      laBox(g, m(0.08), m(0.76), W - m(0.75), M.steel, m(4.24), m(1.44), 0);           // chrome grille
+      laBox(g, m(0.22), m(0.32), W + m(0.06), M.steel, m(4.26), m(0.68), 0);           // front bumper
+      laBox(g, m(0.08), m(0.74), W - m(0.38), M.glass, m(3.26), m(2.14), 0, { rz: 0.14, shadow: false }); // windscreen
+      [-1, 1].forEach(sd => {
+        laBox(g, m(1.05), m(0.66), m(0.05), M.glass, m(2.55), m(2.12), sd * (hw - m(0.08)), { shadow: false });
+        // Side mirror arm & housing
+        laBox(g, m(0.04), m(0.04), m(0.28), M.steel, m(3.0), m(2.05), sd * (hw + m(0.06)), { shadow: false });
+        laBox(g, m(0.08), m(0.34), m(0.12), M.dark, m(3.0), m(2.05), sd * (hw + m(0.2)), { shadow: false });
+        // Headlamps, rear tail lamps & amber roof clearance markers
+        laBox(g, m(0.08), m(0.18), m(0.28), headMat, m(4.24), m(1.02), sd * (hw - m(0.38)), { shadow: false });
+        laBox(g, m(0.08), m(0.16), m(0.3), tailMat, bx0 - bLen / 2 - m(0.04), bBot - m(0.12), sd * (hw - m(0.34)), { shadow: false });
+        laBox(g, m(0.08), m(0.08), m(0.12), amberMat, bx0 - bLen / 2 - m(0.03), bBot + bH - m(0.1), sd * (hw - m(0.18)), { shadow: false });
+        laBox(g, m(0.08), m(0.08), m(0.12), amberMat, m(3.15), m(2.55), sd * (hw - m(0.45)), { shadow: false });
+      });
+      // Cab roof fairing
+      laBox(g, m(1.55), m(0.24), W - m(0.22), cabMat, m(2.52), m(2.6), 0);
+      // Side studio livery signs (laKeep so canvas textures aren't merged)
+      if (livery) {
+        [-1, 1].forEach(sd => {
+          const sign = laSignPlane(livery, m(4.4), m(0.78), { bg: '#0f172a', fg: '#fde68a', font: 'bold 42px Inter, Arial, sans-serif' });
+          sign.position.set(bx0, bBot + m(1.48), sd * (hw + m(0.03)));
+          sign.rotation.y = sd > 0 ? 0 : Math.PI;
+          g.add(sign);
+        });
+      }
+      parent.add(g);
+      return g;
+    }
+
 // --- Studio north ----------------------------------------------------------------------------------------
 function laBuildStudioNorth(W) {
       const M = laMaterials(), L = laLot('studioNorth'), g = new THREE.Group();
@@ -321,28 +402,50 @@ function laBuildStudioNorth(W) {
       const S = (px, py) => laSheet(px, py);
       const lot = new THREE.MeshStandardMaterial({ color: 0xa8a39a, roughness: 0.9 });
       laBox(g, L.w, 0.1, L.d, lot, L.cx, 0.05, L.cz, { shadow: false });
-      // perimeter fence with the gate at the bottom middle (gatehouse, barrier arm)
+      // perimeter fence with Art Deco security gate at the bottom middle (reference: classic Hollywood
+      // studio arched entry, 5.5 m clear drive = 8.8 u, 4.8 m clearance = 7.68 u, fluted piers 5.4 m tall)
       const fence = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.5 });
       const gx = S(965, 0).x;
-      [[L.x0, L.z0, L.x1, L.z0], [L.x0, L.z0, L.x0, L.z1], [L.x1, L.z0, L.x1, L.z1], [L.x0, L.z1, gx - 6, L.z1], [gx + 6, L.z1, L.x1, L.z1]].forEach(([ax, az, bx, bz]) => { const l = Math.hypot(bx - ax, bz - az); laBox(g, ax === bx ? 0.12 : l, 4.2, ax === bx ? l : 0.12, fence, (ax + bx) / 2, 2.1, (az + bz) / 2, { shadow: false }); });
-      // the guard booth in the gate opening, east of the drive (clear of the walk along the fronts inside), the barrier raised
-      laBox(g, 3.2, 4.2, 3.2, M.white, gx + 5.2, 2.1, L.z1);
-      laBox(g, 0.05, 1.4, 2.2, M.glass, gx + 3.59, 2.6, L.z1, { shadow: false });
-      laBox(g, 3.8, 0.25, 3.8, M.canopy, gx + 5.2, 4.3, L.z1);
-      const arm = laBox(g, 0.15, 7.5, 0.15, new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 }), gx + 3.0, 4.75, L.z1 + 0.4);
-      const gs = laPolSignNight(W, 'KELO STUDIOS · SECURITY GATE', 7, 0.8, { bg: '#0f172a', fg: '#fde68a', on: 1.4, day: 0.15 }); gs.position.set(gx, 6.0, L.z1 + 0.3); g.add(gs);
-      laBox(g, 7.2, 0.4, 0.4, M.steel, gx, 6.45, L.z1 + 0.2);
-      laBox(g, 0.3, 6.0, 0.3, M.steel, gx - 3.4, 3.0, L.z1 + 0.2); laBox(g, 0.3, 6.0, 0.3, M.steel, gx + 3.4, 3.0, L.z1 + 0.2);
-      [-3.4, 3.4].forEach(dx => laPolSconce(W, g, gx + dx, 4.5, L.z1 + 0.35));
+      [[L.x0, L.z0, L.x1, L.z0], [L.x0, L.z0, L.x0, L.z1], [L.x1, L.z0, L.x1, L.z1], [L.x0, L.z1, gx - 6.0, L.z1], [gx + 9.2, L.z1, L.x1, L.z1]].forEach(([ax, az, bx, bz]) => { const l = Math.hypot(bx - ax, bz - az); laBox(g, ax === bx ? 0.12 : l, 4.2, ax === bx ? l : 0.12, fence, (ax + bx) / 2, 2.1, (az + bz) / 2, { shadow: false }); });
+      // Art Deco fluted entry piers flanking the 8.8 u (5.5 m) drive + warm globe lamps
+      [-5.2, 5.2].forEach(dx => {
+        const px = gx + dx;
+        laBox(g, 2.0, 0.65, 2.0, M.concreteDark, px, 0.325, L.z1 + 0.1);
+        laBox(g, 1.6, 7.6, 1.6, M.stucco, px, 4.1, L.z1 + 0.1);
+        // Vertical Art Deco flutes on front and back faces
+        [-0.45, 0, 0.45].forEach(fx => [-0.82, 0.82].forEach(fz => laBox(g, 0.16, 6.6, 0.08, M.concreteDark, px + fx, 4.1, L.z1 + 0.1 + fz, { shadow: false })));
+        // Stepped Art Deco crown capital + glowing globe finial
+        laBox(g, 1.9, 0.38, 1.9, M.concreteDark, px, 8.05, L.z1 + 0.1);
+        laBox(g, 1.45, 0.32, 1.45, M.stucco, px, 8.4, L.z1 + 0.1);
+        const globe = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), laShopLampMat());
+        globe.position.set(px, 8.95, L.z1 + 0.1);
+        g.add(globe);
+        laPolSconce(W, g, px, 4.6, L.z1 + 0.96);
+      });
+      // Overhead Art Deco marquee arch bridge spanning the entry piers (clear height 7.5 u = 4.7 m)
+      laBox(g, 11.4, 0.55, 1.35, M.stucco, gx, 7.85, L.z1 + 0.1);
+      laBox(g, 9.6, 0.35, 1.45, M.concreteDark, gx, 8.3, L.z1 + 0.1);
+      laBox(g, 7.2, 0.32, 1.45, M.stucco, gx, 8.62, L.z1 + 0.1);
+      const gs = laPolSignNight(W, 'THE STUDIO LOT', 7.8, 1.05, { bg: '#0f172a', fg: '#fde68a', on: 1.5, day: 0.18, family: 'Georgia, serif' });
+      gs.position.set(gx, 7.85, L.z1 + 0.82); g.add(gs);
+      // Guard booth east of the right pier (x: gx+6.0 .. gx+9.0), wraparound glass, roof overhang & raised barrier arm
+      laBox(g, 3.0, 4.2, 3.2, M.stucco, gx + 7.5, 2.1, L.z1);
+      laBox(g, 3.2, 0.4, 3.4, M.concreteDark, gx + 7.5, 0.2, L.z1, { shadow: false });
+      laBox(g, 0.06, 1.5, 2.2, M.glass, gx + 5.99, 2.65, L.z1, { shadow: false });
+      laBox(g, 2.2, 1.5, 0.06, M.glass, gx + 7.5, 2.65, L.z1 + 1.61, { shadow: false });
+      laBox(g, 3.7, 0.28, 3.8, M.canopy, gx + 7.5, 4.34, L.z1);
+      laBox(g, 0.15, 7.2, 0.15, new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 }), gx + 4.3, 4.6, L.z1 + 0.55);
       // the backlot street sets: false fronts round a square, braced from behind
       const fronts = [['SALOON', 0x8b5a2b], ['DINER', 0xef4444], ['HOTEL', 0x6b7280], ['GENERAL STORE', 0x15803d], ['BANK', 0xd6d3d1], ['THEATRE', 0x7c3aed], ['POST OFFICE', 0x1d4ed8], ['BAKERY', 0xf59e0b]];
       const bl = { x0: S(770, 0).x, x1: S(1120, 0).x, z0: S(0, 545).z, z1: S(0, 700).z };
+      const backlotFronts = {};
       const plywood = new THREE.MeshStandardMaterial({ color: 0xc9a978, roughness: 0.95 }), trimM = new THREE.MeshStandardMaterial({ color: 0xf2eadb, roughness: 0.7 });
       const setGlass = new THREE.MeshStandardMaterial({ color: 0x3a4a56, roughness: 0.1, metalness: 0.4 }), canopyM = new THREE.MeshStandardMaterial({ color: 0x5b3a22, roughness: 0.8 });
       fronts.forEach(([name, col], i) => {
         const side = i < 4 ? 0 : 1, k = i % 4, w = (bl.x1 - bl.x0) / 4 - 1.2, x = bl.x0 + w / 2 + 0.6 + k * ((bl.x1 - bl.x0) / 4), z = side ? bl.z1 : bl.z0, ry = side ? Math.PI : 0;
         const f = new THREE.Group(); f.position.set(x, 0, z); f.rotation.y = ry;
         const h = 10.5 + (i % 3) * 2.2, mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 });
+        backlotFronts[name] = { x, z, w, h, dir: side ? -1 : 1 };
         // painted face, bare plywood behind (a set flat): from the street a town, from behind the bracing
         laBox(f, w, h, 0.12, mat, 0, h / 2, 0.06);
         laBox(f, w, h, 0.12, plywood, 0, h / 2, -0.06);
@@ -422,11 +525,12 @@ function laBuildStudioNorth(W) {
       cam.g.add(kf);
       laPolRooftopUnits(cam.roof, cam.Wd, 20, 8.35, { count: 1 });
       laMergeStatic(cam.g);
-      // equipment yard (light towers, a crane arm, trucks), scenic shop and prop storage
+      // equipment yard (light towers, a crane arm, real-size grounded grip & generator trucks), scenic shop and prop storage
       const ey = S(1005, 492);
       for (let k = 0; k < 3; k++) { laBox(g, 0.3, 11.0, 0.3, M.steel, ey.x - 6 + k * 4, 5.5, ey.z); laBox(g, 2.2, 1.2, 0.4, laShopLampMat(), ey.x - 6 + k * 4, 11.3, ey.z); }
       laBox(g, 14.0, 0.6, 0.6, new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }), ey.x + 5, 6.0, ey.z + 3, { rz: 0.4 });
-      [0, 1].forEach(k => { laBox(g, 12.0, 5.2, 4.0, M.white, ey.x - 6 + k * 18, 2.8, ey.z + 6); laBox(g, 3.6, 4.0, 4.0, M.canopy, ey.x + 1.6 + k * 18, 2.2, ey.z + 6); });
+      laBuildGripTruck(g, ey.x - 10, 0.1, ey.z + 8.5, 0, 'KELO GRIP & ELECTRIC', 0x1e3a5f);
+      laBuildGripTruck(g, ey.x + 12, 0.1, ey.z + 8.5, 0, 'STUDIO GENERATOR', 0x334155);
       const sc = S(1122, 485);
       laBox(g, 32, 13, 20, new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.6, metalness: 0.3 }), sc.x, 6.5, sc.z);
       laPolRooftopUnits(g, 32, 20, 13.0, { cx: sc.x, cz: sc.z, count: 2 });
@@ -441,6 +545,7 @@ function laBuildStudioNorth(W) {
       W.group.add(g);
       W.studio = W.studio || {};
       W.studio.offices = offices; W.studio.casters = casters; W.studio.costume = costume;
+      W.studio.backlot = { bl, fronts: backlotFronts };
       W.done.studioNorth = true;
       // the gate: the studio is entered from Beachfront Boulevard; inside, a walk along the fronts
       laPlace(W, 'studioGate', 'the studio gate', { x: gx, z: L.z1 + 2.2, y: LA_CURB });
@@ -449,6 +554,19 @@ function laBuildStudioNorth(W) {
       laPlace(W, 'casting', 'the casting office', { x: door.x, z: door.z, y: 0.1 }, [...gateIn, { x: door.x, z: walkZ, y: 0.1 }]);
       const cdoor = laShopToLocal({ g: costume.g }, 0, 2.2);
       laPlace(W, 'costume', 'Costume & Make-up', { x: cdoor.x, z: cdoor.z, y: 0.1 }, [...gateIn, { x: cdoor.x, z: walkZ, y: 0.1 }]);
+      // internal studio avenue from the gate walk north into the Backlot Street Sets square (clear of all buildings & bracing)
+      const backlotMidZ = (bl.z0 + bl.z1) / 2;
+      const backlotEntry = { x: backlotFronts.DINER ? backlotFronts.DINER.x : (bl.x0 + bl.x1) / 2, z: backlotMidZ, y: 0.1 };
+      if (typeof laNavAddLine === 'function') {
+        laNavAddLine(W, [
+          { x: gx, z: walkZ, y: 0.1 },
+          { x: gx, z: -6.0, y: 0.1 },
+          { x: bl.x0 - 12.0, z: -6.0, y: 0.1 },
+          { x: bl.x0 - 12.0, z: backlotMidZ, y: 0.1 },
+          backlotEntry
+        ], 3);
+      }
+      laPlace(W, 'backlot', 'Backlot Street Sets', backlotEntry);
     }
 
 // A crew member / casting person (a simple figure until the LA crowds dress them, js/lacrowd.js)
@@ -466,6 +584,22 @@ function laCrewFigure(shirt) {
       return g;
     }
 
+// Shared architectural detail for a sound stage's elephant door (reference: 6.9 m x 7.5 m
+// Hollywood soundstage elephant door with steel frame, corrugated ribs, concrete access ramp & bollards)
+function laStageElephantDoor(parent, x, z, dir, M) {
+      // dir = +1 when front wall faces +z (Stage 2 local), -1 when front wall faces -z (Stages 1 & 3 world)
+      laBox(parent, 11.0, 12.0, 0.3, M.steel, x, 6.0, z + dir * 0.1);
+      // Horizontal corrugated door slats & heavy steel header/jambs
+      for (let ry = 1.2; ry < 11.6; ry += 1.15) laBox(parent, 10.6, 0.12, 0.12, M.concreteDark, x, ry, z + dir * 0.25, { shadow: false });
+      laBox(parent, 11.8, 0.55, 0.75, M.concreteDark, x, 12.2, z + dir * 0.35);
+      [-5.65, 5.65].forEach(dx => laBox(parent, 0.45, 12.2, 0.55, M.concreteDark, x + dx, 6.1, z + dir * 0.2));
+      // Concrete loading access ramp (C-103) sloping from door threshold to lot asphalt
+      laBox(parent, 11.6, 0.28, 3.2, M.concrete, x, 0.22, z + dir * 1.75, { rx: dir * 0.06, shadow: false });
+      [-5.7, 5.7].forEach(dx => laBox(parent, 0.28, 0.36, 3.2, M.concreteDark, x + dx, 0.28, z + dir * 1.75, { shadow: false }));
+      // Yellow safety bollards flanking the elephant door
+      [-6.2, 6.2].forEach(dx => laCyl(parent, 0.16, 0.18, 1.45, M.yellow, x + dx, 0.82, z + dir * 1.2, 10));
+    }
+
 // --- Studio south: the three sound stages; Stage 2 fitted out inside ------------------------------------------
 function laBuildStudioSouth(W) {
       const M = laMaterials(), L = laLot('studioSouth'), g = new THREE.Group();
@@ -481,10 +615,17 @@ function laBuildStudioSouth(W) {
         laBox(g, w, H, d, shell, cx, H / 2, cz);
         laBox(g, w + 0.6, 0.45, d + 0.6, M.concreteDark, cx, H + 0.22, cz);
         for (let k = -2; k <= 2; k++) [-1, 1].forEach(sd => laBox(g, 0.5, H, 0.45, M.concreteDark, cx + k * (w * 0.2), H / 2, cz + sd * (d / 2 + 0.15)));
+        // Exterior HVAC/electrical conduit runs on front facade
+        [-w * 0.36, w * 0.36].forEach(dx => {
+          laCyl(g, 0.16, 0.16, H - 1.5, M.steel, cx + dx, H / 2, st.z0 - 0.22, 8);
+          laBox(g, 0.7, 0.9, 0.45, M.steel, cx + dx, 2.2, st.z0 - 0.25);
+        });
         laPolRooftopUnits(g, w, d, H + 0.45, { cx, cz, count: 3 });
-        const nm = laPolSignNight(W, st.n, 4, 5, { bg: '#d6d3cd', fg: '#1f2937', family: 'Arial Black, Arial, sans-serif', on: 0.8, day: 0.05 }); nm.position.set(cx, H - 4, st.z0 - 0.02); nm.rotation.y = Math.PI; g.add(nm);
-        laBox(g, 11, 12, 0.3, M.steel, cx, 6.0, st.z0 - 0.1);
-        laBox(g, 2.2, 3.8, 0.2, M.canopy, cx + 8.0, 1.9, st.z0 - 0.1); laCyl(g, 0.18, 0.18, 0.1, new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0.3 }), cx + 8.0, 4.4, st.z0 - 0.2, 10, { rx: Math.PI / 2 });
+        const nm = laPolSignNight(W, st.n, 4, 5, { bg: '#d6d3cd', fg: '#1f2937', family: 'Arial Black, Arial, sans-serif', on: 0.8, day: 0.05 }); nm.position.set(cx, H - 4, st.z0 - 0.04); nm.rotation.y = Math.PI; g.add(nm);
+        laStageElephantDoor(g, cx - 2.0, st.z0, -1, M);
+        laBox(g, 2.2, 3.8, 0.2, M.canopy, cx + 8.0, 1.9, st.z0 - 0.1);
+        laCyl(g, 0.18, 0.18, 0.1, new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0.3 }), cx + 8.0, 4.4, st.z0 - 0.2, 10, { rx: Math.PI / 2 });
+        laPolSconce(W, g, cx + 6.4, 3.4, st.z0 - 0.12, Math.PI);
       });
       // Classic Hollywood studio water tower west of Stage 1
       const wt = S(672, 1080);
@@ -513,12 +654,18 @@ function laBuildStageTwo(W, st, H) {
       const sh = laShopShell(W, { id: 'stage2', name: 'Sound Stage 2', Wd: w, D: d, H, x: (st.x0 + st.x1) / 2, z: st.z0, ry: Math.PI, wall: new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.85 }), inner: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.95 }), floor: new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.8 }), ceiling: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 }) });
       const g = sh.g, f = new THREE.Group();
       laFrontWall(f, w, H, [{ x0: 6.0, x1: 8.0, y0: 0, y1: 3.8 }], new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.85 }));
-      const nm = laSignPlane('2', 4, 5, { bg: '#d6d3cd', fg: '#1f2937', family: 'Arial Black, Arial, sans-serif' }); nm.position.set(0, H - 4, 0.04); f.add(nm);
-      laBox(f, 11, 12, 0.3, M.steel, -3, 6.0, 0.1);
+      const nm = laPolSignNight(W, '2', 4, 5, { bg: '#d6d3cd', fg: '#1f2937', family: 'Arial Black, Arial, sans-serif', on: 0.8, day: 0.05 }); nm.position.set(0, H - 4, 0.06); f.add(nm);
+      laStageElephantDoor(f, -3, 0, 1, M);
       const sound = laSignPlane('SOUND STAGE · QUIET PLEASE', 5, 0.5, { bg: '#0f172a', fg: '#f8fafc' }); sound.position.set(7.0, 4.4, 0.08); f.add(sound);
       const red = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0.2 });
       const lamp = laCyl(f, 0.22, 0.22, 0.12, red, 7.0, 5.1, 0.12, 12, { rx: Math.PI / 2 });
       lamp.userData.laKeep = true;
+      laPolSconce(W, f, 5.4, 3.4, 0.08);
+      // Exterior HVAC/electrical conduit runs
+      [-w * 0.36, w * 0.36].forEach(dx => {
+        laCyl(f, 0.16, 0.16, H - 1.5, M.steel, dx, H / 2, 0.22, 8);
+        laBox(f, 0.7, 0.9, 0.45, M.steel, dx, 2.2, 0.25);
+      });
       for (let k = -2; k <= 2; k++) laBox(f, 0.5, H, 0.45, M.concreteDark, k * (w * 0.2), H / 2, -0.15);
       g.add(f);
       laPolRooftopUnits(sh.roof, w, d, H + 0.35, { count: 3, hatch: true });
@@ -567,9 +714,10 @@ function laBuildStageTwo(W, st, H) {
         beam.position.set(0, 0.05, 4.65);
         head.add(beam);
         if (idx < 2) {
-          const sp = new THREE.SpotLight(0xfff4d6, 0, 28, Math.PI / 4, 0.5, 1.2);
+          const sp = new THREE.SpotLight(0xfff4d6, 0, 34, Math.PI / 3.8, 0.55, 1.1);
           sp.position.set(0, 0.05, 0.4);
-          sp.target.position.set(0, 0.05, 8.0);
+          sp.target.position.set(0, 0.05, 9.0);
+          sp.layers.enable(LA_LAYER);
           head.add(sp); head.add(sp.target);
           spotLights.push(sp);
         }
@@ -635,7 +783,8 @@ function laBuildStageTwo(W, st, H) {
       const place = (c, x, z, ry) => { const p = laShopToLocal({ g }, x, z); c.position.set(p.x, sh.F, p.z); c.rotation.y = g.rotation.y + ry; W.group.add(c); };
       place(crew.director, -7.5, -5.0, Math.PI - 0.6); crew.director.userData.seated = true;
       place(crew.camera, -2.5, -4.5, Math.PI); place(crew.boom, 2.5, -8.6, Math.PI);
-      return { id: 'stage2', name: 'Sound Stage 2', g, F: sh.F, H, w, d, door: { x: 7.0, z: 0.8 }, entryIn: { x: 7.0, z: -2.0 }, marks, lights, spotLights, lightMat, beamMat, videoMat, cams, boom, slate, crew, redLamp: red, camH: 17, camOut: 4 };
+      // lightAt sits at lighting-grid level (y = 10) instead of near the 20-unit ceiling; Fresnel spots supply theatrical key light
+      return { id: 'stage2', name: 'Sound Stage 2', g, F: sh.F, H, w, d, lightAt: { x: 0, z: -12, y: 10 }, lightPower: 55, door: { x: 7.0, z: 0.8 }, entryIn: { x: 7.0, z: -2.0 }, marks, lights, spotLights, lightMat, beamMat, videoMat, cams, boom, slate, crew, redLamp: red, camH: 17, camOut: 4 };
     }
 
 // The set of the day on Stage 2 (built for the shoot, thrown away after)
@@ -1075,18 +1224,143 @@ if (typeof allMuseumPaintings === 'function') {
     };
 }
 
+// --- Kelo-1's earned Hollywood Walk of Fame Star (Rank 4: Award-Nominated Star) ---------------------------
+// Real size: 0.9 m x 0.9 m (laM(0.9) = 1.44 u), matching the real Hollywood Walk of Fame stars in lacity.js.
+// Recessed on row 0.48 of W.walkOfFame in front of Star Lane Souvenirs (clear of generic rows 0.66/0.84).
+function laKeloStarTexture() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const g = c.getContext('2d');
+      // Charcoal terrazzo tile with brass perimeter trim
+      g.fillStyle = '#2d262b'; g.fillRect(0, 0, 256, 256);
+      g.strokeStyle = '#d4af37'; g.lineWidth = 10; g.strokeRect(8, 8, 240, 240);
+      g.strokeStyle = '#f3d778'; g.lineWidth = 2; g.strokeRect(18, 18, 220, 220);
+      // Coral-pink five-pointed star outlined in brass
+      g.fillStyle = '#e58e9b';
+      g.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 ? 44 : 104, a = -Math.PI / 2 + i * Math.PI / 5;
+        g.lineTo(128 + Math.cos(a) * r, 124 + Math.sin(a) * r);
+      }
+      g.closePath(); g.fill();
+      g.strokeStyle = '#d4af37'; g.lineWidth = 6; g.stroke();
+      // Engraved brass name + classic motion-picture camera emblem
+      g.fillStyle = '#fef3c7';
+      g.font = 'bold 28px Georgia, serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('KELO-1', 128, 122);
+      g.fillStyle = '#d4af37';
+      g.fillRect(114, 146, 22, 14);
+      g.beginPath(); g.moveTo(136, 153); g.lineTo(146, 147); g.lineTo(146, 159); g.closePath(); g.fill();
+      g.beginPath(); g.arc(120, 142, 5, 0, Math.PI * 2); g.arc(130, 142, 5, 0, Math.PI * 2); g.fill();
+      const t = new THREE.CanvasTexture(c);
+      t.anisotropy = 4;
+      return t;
+    }
+
+function laBuildWalkOfFameStar(W) {
+      if (!W || !W.walkOfFame || !W.group) return null;
+      const hb = W.walkOfFame;
+      const U = typeof LA_U === 'number' ? LA_U : 1.6;
+      const size = 0.9 * U;
+      const starX = typeof laSheet === 'function' ? laSheet(1460, 0).x : (hb.x0 + hb.x1) * 0.72;
+      const starZ = hb.z0 + (hb.z1 - hb.z0) * 0.48;
+      const grp = new THREE.Group();
+      grp.name = 'la-kelo-walk-of-fame-star';
+      grp.position.set(starX, LA_CURB + 0.008, starZ);
+      grp.userData.laKeep = true;
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.28, metalness: 0.78 });
+      frameMat.userData.laNoShare = true;
+      const border = new THREE.Mesh(new THREE.BoxGeometry(size + 0.08, 0.014, size + 0.08), frameMat);
+      border.position.y = -0.004;
+      border.receiveShadow = true;
+      const tex = laKeloStarTexture();
+      const topMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.32, metalness: 0.25, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+      topMat.userData.laNoShare = true;
+      const plaque = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), topMat);
+      plaque.position.y = 0.005;
+      plaque.receiveShadow = true;
+      grp.add(border, plaque);
+      grp.visible = Boolean(laCareerState().walkOfFameAt);
+      laOnLayers(grp);
+      W.group.add(grp);
+      W.studio = W.studio || {};
+      W.studio.walkOfFameStar = grp;
+      W.studio.walkOfFameSpot = { x: starX, z: starZ };
+      laPlace(W, 'keloStar', "Kelo-1's Walk of Fame Star", { x: starX, z: starZ + 1.4 * U, y: LA_CURB });
+      return grp;
+    }
+
+function laUpdateWalkOfFameStar(W = typeof laWorld !== 'undefined' ? laWorld : null) {
+      if (!W || !W.studio || !W.studio.walkOfFameStar) return false;
+      const earned = Boolean(laCareerState().walkOfFameAt);
+      W.studio.walkOfFameStar.visible = earned;
+      return earned;
+    }
+
+async function laVisitWalkOfFame(W, isUnveiling = false) {
+      if (!W || !W.places || !W.places.keloStar) return false;
+      laUpdateWalkOfFameStar(W);
+      if (!laCareerState().walkOfFameAt) return false;
+      await laGoTo('keloStar', W);
+      laFace(Math.PI);
+      state.moodTitle = isUnveiling ? 'Unveiling my Hollywood Walk of Fame star!' : 'Visiting my Walk of Fame star';
+      try {
+        indoorTrip.pose = () => keloAction('inspect');
+        await laCaption(isUnveiling
+          ? 'Hollywood Boulevard: Kelo-1\'s brass star is unveiled on the Walk of Fame! ★'
+          : 'Hollywood Boulevard: Kelo-1 checks on his brass star on the Walk of Fame.', 3200);
+        indoorTrip.pose = () => keloAction('celebrate');
+        state.speechBubble = isUnveiling
+          ? 'My name on the Hollywood Walk of Fame! From a lakeside workshop to Hollywood Boulevard!'
+          : 'Still shining bright on Hollywood Boulevard!';
+        await laWait(2400);
+      } finally {
+        indoorTrip.pose = null;
+        state.speechBubble = '';
+      }
+      if (isUnveiling && Array.isArray(state.diaryEntries)) {
+        state.diaryEntries.unshift({
+          time: 'In LA', location: 'Hollywood Walk of Fame, Los Angeles', mood: '★ Star unveiled',
+          vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+          text: `Dear Diary, I earned my own star on the Hollywood Walk of Fame! After ${laCareerState().credits} film credits across ${laCareerState().distinctIds.length} roles, I walked down Hollywood Boulevard to see "KELO-1" set in terrazzo and brass in front of Star Lane.`
+        });
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      }
+      return true;
+    }
+
 LA_BUILDERS.push(function laStudio(W) {
       laBuildStudioNorth(W);
       laBuildStudioSouth(W);
+      laBuildWalkOfFameStar(W);
       if (!LA_ACTIVITIES.some(a => a.key === 'studio:act')) LA_ACTIVITIES.push({
         key: 'studio:act', place: 'casting',
-        // more likely while he has a part still to play
-        weight: () => ((laState().roles || []).length < LA_ROLES.length ? 1.6 : 0.5),
+        // more likely while Kelo is still climbing the acting career ranks or has unplayed roles
+        weight: () => {
+          const C = laCareerState();
+          return (C.rank < LA_ACTING_RANKS.length - 1 || C.distinctIds.length < LA_ROLES.length) ? 1.6 : 0.6;
+        },
         async run(W2) {
           const role = await laAudition(W2);
           if (!role) return;
           // (the costume and make-up come off however the day ends: shot, or the trip called off on the way)
-          try { await laMakeup(W2, role); await laShoot(W2, role); } finally { if (typeof laSetStageCostume === 'function') laSetStageCostume(null); }
+          let result = null;
+          try {
+            await laMakeup(W2, role);
+            result = await laShoot(W2, role);
+          } finally {
+            if (typeof laSetStageCostume === 'function') laSetStageCostume(null);
+          }
+          if (result && result.prog && result.prog.earnedStar) {
+            await laVisitWalkOfFame(W2, true);
+          }
         }
+      });
+      if (!LA_ACTIVITIES.some(a => a.key === 'studio:star')) LA_ACTIVITIES.push({
+        key: 'studio:star', place: 'keloStar',
+        weight: W2 => (laCareerState().walkOfFameAt > 0 && W2 && W2.places && W2.places.keloStar ? 0.45 : 0),
+        async run(W2) { await laVisitWalkOfFame(W2, false); }
       });
     });

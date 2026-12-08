@@ -134,13 +134,13 @@ function laDriveLimit(d, v, dist, vEnd, why) {
       if (d.aReq > a0 || d.vCap < c0) d.why = why;
     }
 // Another car in the way: o ahead of d in its lane and going its way. It follows it: no faster than it is
-// going (along d's way), a gap of 1.5 s at d's speed plus 2.5 units (1.6 m) behind it (stopped: 1.6 m)
+// going (along d's way), a gap of 2 s at d's speed (the two-second rule) plus 2.5 units (1.6 m) behind it (stopped: 1.6 m)
 function laDriveAhead(d, o, p, ax, az) {
       if (o === d || !o.pos || !o.car) return;
       const dx = o.pos.x - p.x, dz = o.pos.z - p.z, along = dx * ax + dz * az, oy = o.car.rotation.y, same = Math.cos(oy) * ax - Math.sin(oy) * az;
       if (same > 0.5 && along > 0 && along < 60 && Math.abs(dx * az - dz * ax) < 2.2) {
         const vo = Math.max(0, (o.v || 0) * same);
-        laDriveLimit(d, d.v, along - d.len / 2 - o.len / 2 - 2.5 - d.v * 1.5, vo, 'car ahead');
+        laDriveLimit(d, d.v, along - d.len / 2 - o.len / 2 - 2.5 - d.v * 2.0, vo, 'car ahead');
         // (and room to stop behind it at its usual braking, should it stop as hard as a car can)
         laDriveLimit(d, d.v, along - d.len / 2 - o.len / 2 - 2.5 + vo * vo / (2 * d.spec.brakeHard), 0, 'car ahead');
       }

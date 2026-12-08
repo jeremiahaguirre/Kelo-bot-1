@@ -756,7 +756,11 @@ async function forkliftDrivePoses(v, poses, outside = false) {
           const wx = mesh.position.x, wz = mesh.position.z, H = typeof NORTH_HANGAR !== 'undefined' ? NORTH_HANGAR : null;
           const inNorth = H && Math.abs(wx - H.x) < H.w / 2 && Math.abs(wz - H.z) < H.d / 2;
           // (a leg that starts or ends inside the Workshop, through the hangar's rear door: on its floor there)
-          mesh.position.y = inNorth ? WORKSHOP_PAD_Y + 0.12 : typeof workshopAreaAt === 'function' && workshopAreaAt(wx, wz) ? wsGroup.position.y + WS_F1 : getIslandGroundHeight(wx, wz);
+          // (on the apron, its threshold and the forklift road: on the slab's top, which stands above the ground)
+          const slab = typeof NORTH_BUILDING !== 'undefined' && Math.abs(wx - NORTH_BUILDING.x) < NORTH_BUILDING.w / 2 && Math.abs(wz - NORTH_BUILDING.z) < NORTH_BUILDING.d / 2 ? WORKSHOP_PAD_Y + NORTH_BUILDING.floors[0]
+            : typeof workshopSlabTopAt === 'function' ? workshopSlabTopAt(wx, wz) : null;
+          mesh.position.y = inNorth ? WORKSHOP_PAD_Y + 0.12 : typeof workshopAreaAt === 'function' && workshopAreaAt(wx, wz) ? wsGroup.position.y + WS_F1
+            : slab !== null ? Math.max(slab, getIslandGroundHeight(wx, wz)) : getIslandGroundHeight(wx, wz);
         } else mesh.position.y = wsGroup.position.y + WS_F1;
         mesh.rotation.y = a.ry + d * u;
         workshopTrip.vehicleAt = { x: mesh.position.x - S.x, z: mesh.position.z - S.z };

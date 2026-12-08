@@ -173,6 +173,10 @@ function workshopStationStandLocal(key) {
       const st = WORKSHOP_STATIONS[key];
       if (!st || st.world || !st.local) return null;
       return { x: st.local.x, z: st.local.z - (st.size.d / 2 + 0.55) };
+      // (under the apron, its threshold and the forklift road the ground comes up to just under the slab's
+      // top, so Kelo, his vehicles and the plane stand on the slab, not 0.05-0.12 below it)
+      const slab = workshopSlabTopAt(x, z);
+      if (slab !== null) return slab - 0.03;
     }
 
 // A pin and a place on the map, and his name for it (added before the scene builds its labels)
@@ -191,6 +195,22 @@ function registerWorkshopMachine(def) {
     }
 
 function workshopMachinesOn(floor) {
+// The top of the hangar's apron, its threshold and the forklift road (layout 1) at a world point, or null
+// off them: these slabs sit above the levelled ground (buildWorkshopHangar3D), so anything driven on them
+// stands on their top, not on the ground. Threshold and apron 0.12 above the pad at the door, the apron
+// falling 1.5% to its drain; the road 0.05 above it.
+function workshopSlabTopAt(x, z) {
+      const H = WORKSHOP_HANGAR, L = WORKSHOP_LAND, front = H.z + H.d / 2, back = H.z - H.d / 2;
+      const A = L.apron, R = L.road;
+      if (Math.abs(x - H.x) < H.door.w / 2 + 1 && z >= front && z <= front + 1.2) return L.y + 0.12;
+      if (A && x > A.minX && x < A.maxX && z > front + 1.2 && z < A.maxZ) return L.y + 0.12 - (z - front - 1.2) * 0.015;
+      if (R && x > R.minX && x < R.maxX && z > R.minZ && z < back) return L.y + 0.05;
+      // (and the north building's dock apron, layout step 2)
+      const DA = typeof NORTH_BUILDING !== 'undefined' ? NORTH_BUILDING.dockApron : null;
+      if (DA && x > DA.minX && x < DA.maxX && z > DA.minZ && z < DA.maxZ) return L.y + 0.05;
+      return null;
+    }
+
       return Object.values(WORKSHOP_MACHINES).filter(m => m.floor === floor && m.at);
     }
 

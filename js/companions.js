@@ -700,10 +700,13 @@ function updateCompanionBot(t) {
       const asleep = keloAsleepInBed();
       const nightRest = asleep || (companionIsNightOrSleep() && c.mode !== 'follow');
       const welding = c.mode === 'follow' && state.currentLocKey === 'weld' && !state.isWalking;
-      const haulingAnywhere = c.mode === 'follow' && typeof carriedObject !== 'undefined' && carriedObject && state.isWalking && !state.riding;
+      const carrying = c.mode === 'follow' && typeof carriedObject !== 'undefined' && carriedObject && !state.riding;
       // It only carries a crate (and counts it) beside him, and only hands tools (and counts them) once it
-      // is at its spot by the welding table with him there: not while it is still rolling over
-      const hauling = haulingAnywhere && kd < 4;
+      // is at its spot by the welding table with him there: not while it is still rolling over.
+      // The crate comes out within 4 units of him and goes away past 5.5 (no flicker at the edge, or when
+      // he pauses mid-haul); each thing he hauls counts once.
+      c.crateOn = Boolean(carrying && (c.crateOn ? kd < 5.5 : kd < 4));
+      const hauling = c.crateOn;
       const weldSpot = companionHomeSpot('weld');
       const atWeld = welding && kd < 3.5 && Math.hypot(weldSpot.x - c.pos.x, weldSpot.z - c.pos.z) < 0.8;
       const chatting = Boolean(c.mode === 'wait' || (state.isPracticing && kd < 4.5 && !companionFetch && c.mode !== 'rest'));
@@ -850,8 +853,7 @@ function updateCompanionBot(t) {
 
       // Holding things: a crate when he hauls something (while following), tools at the welding table
       c.crate.visible = Boolean(hauling);
-      if (hauling && !c.wasHauling) companionBumpStat('cratesCarried');
-      c.wasHauling = Boolean(hauling);
+      if (hauling && c.haulObj !== carriedObject) { companionBumpStat('cratesCarried'); c.haulObj = carriedObject; }
       let armL = 0.15, armR = 0.15;
       if (hauling) { armL = armR = Math.PI - 0.25; }
       if (atWeld) {

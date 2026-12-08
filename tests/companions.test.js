@@ -366,3 +366,31 @@ describe('js/companions.js: the ball cannot slip between the house wall posts', 
     assert.ok(r.maxZ <= -13.15, `stayed outside the north wall (max z ${r.maxZ})`);
   });
 });
+
+describe('js/companions.js: one haul is one crate', () => {
+  it('counts each thing he hauls once, and the crate does not flicker at the edge of 4 units', () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, `
+      state.unlockedFeatures.friend.stats = {};
+      var carriedObject = { name: 'a box of nails' };
+      companionBot = ${FAKE_BOT(-11.5, -4.6)};
+      let t = 1000, flips = 0, last = null;
+      // Back and forth across 4 units from him, and he stops and starts walking, all in one haul
+      for (let i = 0; i < 600; i++) {
+        t += 1 / 60;
+        state.isWalking = (i % 90) < 60;
+        companionBot.pos.x = -9.5 - (3.6 + 0.8 * Math.sin(i / 20)); companionBot.pos.z = -4.6;
+        updateCompanionBot(t);
+        if (last !== null && companionBot.crate.visible !== last) flips++;
+        last = companionBot.crate.visible;
+      }
+      const one = state.unlockedFeatures.friend.stats.cratesCarried || 0;
+      carriedObject = { name: 'a bag of gravel' };
+      for (let i = 0; i < 30; i++) { t += 1 / 60; companionBot.pos.x = -12; updateCompanionBot(t); }
+      ({ one, flips, two: state.unlockedFeatures.friend.stats.cratesCarried || 0 });
+    `);
+    assert.equal(r.one, 1, 'one haul, one crate');
+    assert.equal(r.flips, 0, 'the crate stayed out the whole haul');
+    assert.equal(r.two, 2, 'the next thing he hauls counts again');
+  });
+});

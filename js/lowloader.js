@@ -250,8 +250,34 @@ if (typeof FUEL_RATE_KIND !== 'undefined') FUEL_RATE_KIND.lowloader = 0.1;   // 
 // --- Every frame: the trailer follows the kingpin, the load rides on the deck --------------------------
 const llV = typeof THREE !== 'undefined' ? new THREE.Vector3() : null, llW = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
 const llAnim = {};   // per rig id: a load or unload in progress (the machine's pose comes from it, not the deck)
+// Hauled the way a machine really goes on a lowboy: an excavator's boom lowered and the stick tucked under,
+// the bucket curled and resting on the deck (measured on the KX308: nothing past the deck front or rear,
+// bucket 0.03 m above the deck, 3.99 m to the top; at its work pose the boom stood 0.57 m past the deck front
+// over the gooseneck, the bucket 1.42 m up). Set while it rides on the deck, its own pose back once it is off.
+const LL_HAUL_POSE = { excavator: { boom: -0.3, stick: -2.8, bucket: 0.8 } };
+const llHaulSaved = {};   // machine id -> its pose before the haul pose
+function llHaulPose(cargo, cm, on) {
+      const u = cm && cm.userData, P = cargo && LL_HAUL_POSE[cargo.kind];
+      if (!u || !P) return;
+      if (on && !llHaulSaved[cargo.id]) {
+        llHaulSaved[cargo.id] = { boom: u.boom && u.boom.rotation.z, stick: u.stick && u.stick.rotation.z, bucket: u.bucket && u.bucket.rotation.z };
+        if (u.boom) u.boom.rotation.z = P.boom; if (u.stick) u.stick.rotation.z = P.stick; if (u.bucket) u.bucket.rotation.z = P.bucket;
+      } else if (!on && llHaulSaved[cargo.id]) {
+        const S = llHaulSaved[cargo.id];
+        if (u.boom && S.boom !== undefined) u.boom.rotation.z = S.boom;
+        if (u.stick && S.stick !== undefined) u.stick.rotation.z = S.stick;
+        if (u.bucket && S.bucket !== undefined) u.bucket.rotation.z = S.bucket;
+        delete llHaulSaved[cargo.id];
+      }
+    }
 function lowloaderFrame() {
       if (typeof state === 'undefined' || !Array.isArray(state.vehicles)) return;
+      // (a machine that came off the deck gets its own pose back)
+      for (const id in llHaulSaved) {
+        if (state.vehicles.some(r => r.kind === 'lowloader' && r.load === id)) continue;
+        const c = state.vehicles.find(x => x.id === id);
+        if (c && vehicleMeshes[id]) llHaulPose(c, vehicleMeshes[id], false); else delete llHaulSaved[id];
+      }
       for (const ll of state.vehicles) {
         if (ll.kind !== 'lowloader') continue;
         const m = vehicleMeshes[ll.id], u = m && m.userData;
@@ -288,6 +314,7 @@ function lowloaderFrame() {
         ll.trailerYaw = Math.round(rel * 1000) / 1000;
         // the load on the deck (not while it goes up or down the ramps)
         const cargo = ll.load ? state.vehicles.find(v => v.id === ll.load) : null, cm = cargo && vehicleMeshes[cargo.id];
+        if (cm && !llAnim[ll.id]) llHaulPose(cargo, cm, true);
         if (cm && !llAnim[ll.id]) {
           u.trailer.updateMatrixWorld(true);
           const spot = lowloaderDeckSpot(cargo, cm);

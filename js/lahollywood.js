@@ -210,9 +210,9 @@ function laHwArchSign(W, text, rx, ry, t) {
       x.fillStyle = '#2f4f7f'; x.fillRect(0, 0, cw, ch);
       x.lineWidth = ch * t / ry * 0.78; x.strokeStyle = '#f6efe2'; ell(rx - t / 2, ry - t / 2); x.stroke();
       // the letters along the middle of the band, upright to it
-      const mx = rx - t / 2, my = ry - t / 2, fs = Math.round(ch * t / ry * 0.6);
+      const mx = rx - t / 2, my = ry - t / 2, fs = Math.round(ch * t / ry * 0.82);
       x.fillStyle = '#b5562e'; x.font = `bold ${fs}px Georgia, serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-      const chars = text.split(''), span = 1.3, a0 = Math.PI / 2 + span / 2;
+      const chars = text.split(''), span = 1.55, a0 = Math.PI / 2 + span / 2;
       chars.forEach((chr, i) => { const a = a0 - span * (i + 0.5) / chars.length, px = X(0.5 + Math.cos(a) * mx / (2 * rx)), py = Y(Math.sin(a) * my / ry); x.save(); x.translate(px, py); x.rotate(Math.PI / 2 - a); x.fillText(chr, 0, 0); x.restore(); });
       const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
       const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.05, side: THREE.DoubleSide });
@@ -494,7 +494,7 @@ function laBuildCasaLuz(W, lot) {
       });
       // the three barred windows: a warm-lit pane behind a wrought-iron grille (frame, 5 bars, 3 rails, curled tops) that
       // stands 12 cm proud of the wall, so the ironwork reads against the light
-      const barGlass = laPolNightMat(W, { color: 0x9c8466, emissive: 0xffd28a, on: 1.1, day: 0.12, roughness: 0.3, metalness: 0.1 });
+      const barGlass = laPolNightMat(W, { color: 0xe3cfa6, emissive: 0xffd28a, on: 1.1, day: 0.45, roughness: 0.6, metalness: 0 });
       const curl = laHwScroll(laM(0.11), 1.3, 0.45);
       [-laM(3.0), 0, laM(3.0)].forEach(x => {
         laBox(front, laM(1.0), laM(1.3), laM(0.05), barGlass, x, laM(6.3), hz + laM(0.01));
@@ -580,16 +580,17 @@ function laBuildStarLane(W, lot) {
       const bays = hero.concat(wing);
       laFrontWall(front, Wd, FH, bays.map(b => b.kind === 'door' ? { x0: b.c - b.w / 2, x1: b.c + b.w / 2, y0: 0, y1: laM(3.2) } : { x0: b.c - b.w / 2, x1: b.c + b.w / 2, y0: laM(0.5), y1: laM(3.4), glass: true }), lilac);
       const pil = x => { laBox(front, laM(0.9), FH - laM(0.4), laM(0.25), navy, x, (FH - laM(0.4)) / 2, laM(0.1)); for (let k = 0; k < 7; k++) { const m = new THREE.Mesh(star(laM(0.14)), starW); m.position.set(x, laM(0.5 + k * 0.82), laM(0.24)); front.add(m); } };
-      wing.forEach(b => [b.c - b.w / 2 - laM(0.45), b.c + b.w / 2 + laM(0.45)].forEach(x => { if (Math.abs(x) > Wd / 2 - laM(0.3) || Math.abs(x) < HW / 2 + laM(0.5)) return; pil(x); }));
       [-1, 1].forEach(sd => { pil(sd * (HW / 2 + laM(0.45))); pil(sd * laM(3.25)); });
       // real sliding glass double doors at the entry
       const doorCtrl = laPolDoor(W, front, 0, 0, -laM(0.2), 0, { w: laM(5.4), h: laM(3.15), double: true, slide: true, frameMat: navy, glassMat: M.glass, transom: false });
       // wings: the store's departments as pastel deco fronts between the star-studded pilasters, each its own height and sign
       laBox(front, Wd + laM(0.2), laM(0.45), laM(0.4), navy, 0, FH, 0);
       const pink = new THREE.MeshStandardMaterial({ color: 0xf4c6dc, roughness: 0.7 }), mint = new THREE.MeshStandardMaterial({ color: 0xbfe8d6, roughness: 0.7 });
+      // (the star-studded pilasters stand between the storefronts, never through one)
       [-1, 1].forEach(sd => laHwBays(W, front, wing.filter(b => Math.sign(b.c) === sd), HW / 2 + laM(0.9), Wd / 2, sd, {
         from: 3.75, tops: sd < 0 ? [7.6, 8.3, 7.9] : [8.1, 7.5, 8.4], walls: [pink, mint, lilac], trim: navy, noPil: true,
-        names: sd < 0 ? ['T-SHIRTS', 'POSTERS & PRINTS', 'STAR MAPS'] : ['MUGS & MAGNETS', 'HATS & CAPS', 'GIFTS'], signBg: '#23306b', signFg: '#f9a8d4', family: 'Arial Black, Arial, sans-serif', awn: null }));
+        names: sd < 0 ? ['T-SHIRTS', 'POSTERS & PRINTS', 'STAR MAPS'] : ['MUGS & MAGNETS', 'HATS & CAPS', 'GIFTS'], signBg: '#23306b', signFg: '#f9a8d4', family: 'Arial Black, Arial, sans-serif', awn: null })
+        .forEach(b => { if (b.hi < Wd / 2 - laM(0.5)) pil(sd * b.hi); }));
       // the centre bay above the entry: starry side panels, the marquee and the fins with the big star
       const hz = laM(0.35);
       laBox(front, HW, HH - FH + laM(0.4), laM(0.3), lilac, 0, (HH + FH - laM(0.4)) / 2, hz - laM(0.15));

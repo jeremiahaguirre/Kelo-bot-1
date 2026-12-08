@@ -39,13 +39,15 @@ function pastimeDisposeGroup(root) {
     }
 
 // --- Fishing ----------------------------------------------------------------------------------
+// Each fish: weight range (kg), length from weight by W = a·L³ (W in g, L in cm; a is a typical
+// length-weight coefficient for the species, recall, not checked against a source), and its colours
 const LAKE_FISH = [
-  { name: 'rainbow trout', weight: [0.4, 2.5], fact: 'Rainbow trout have a pink stripe down their sides. The big ones in Okanagan Lake can live for years and eat kokanee.' },
-  { name: 'kokanee salmon', weight: [0.2, 0.8], fact: 'Kokanee are sockeye salmon that never go to the sea. In autumn they turn bright red and swim up the creeks to spawn.' },
-  { name: 'lake whitefish', weight: [0.5, 2.0], fact: 'Lake whitefish have small mouths under their snouts and feed along the bottom on tiny insects and snails.' },
-  { name: 'yellow perch', weight: [0.1, 0.4], fact: 'Yellow perch have dark bars down their golden sides and swim in schools near weedy shallows.' },
-  { name: 'smallmouth bass', weight: [0.3, 2.0], fact: 'Smallmouth bass like rocky shores. The males guard their nests and the young fish until they can fend for themselves.' },
-  { name: 'burbot', weight: [0.8, 3.0], fact: 'The burbot is the only freshwater member of the cod family. It feeds at night and spawns under the ice in mid-winter.' }
+  { name: 'rainbow trout', weight: [0.4, 2.5], lw: 0.0119, look: { back: 0x5b6b4e, side: 0xc8c9bf, stripe: 0xd9667a, spots: true }, fact: 'Rainbow trout have a pink stripe down their sides. The big ones in Okanagan Lake can live for years and eat kokanee.' },
+  { name: 'kokanee salmon', weight: [0.2, 0.8], lw: 0.0105, look: { back: 0x3e5f7a, side: 0xd8dde2 }, fact: 'Kokanee are sockeye salmon that never go to the sea. In autumn they turn bright red and swim up the creeks to spawn.' },
+  { name: 'lake whitefish', weight: [0.5, 2.0], lw: 0.0095, look: { back: 0x6f7c84, side: 0xe6e9ea }, fact: 'Lake whitefish have small mouths under their snouts and feed along the bottom on tiny insects and snails.' },
+  { name: 'yellow perch', weight: [0.1, 0.4], lw: 0.0115, look: { back: 0x5d6a2c, side: 0xd9b54a, bars: true, deep: true }, fact: 'Yellow perch have dark bars down their golden sides and swim in schools near weedy shallows.' },
+  { name: 'smallmouth bass', weight: [0.3, 2.0], lw: 0.0135, look: { back: 0x5a4a2c, side: 0xa58a56, bars: true, deep: true }, fact: 'Smallmouth bass like rocky shores. The males guard their nests and the young fish until they can fend for themselves.' },
+  { name: 'burbot', weight: [0.8, 3.0], lw: 0.005, look: { back: 0x4b4232, side: 0x8a7c5c, long: true, spots: true }, fact: 'The burbot is the only freshwater member of the cod family. It feeds at night and spawns under the ice in mid-winter.' }
 ];
 
 function pastimeRod() {
@@ -80,11 +82,46 @@ function pastimeRod() {
       return rod;
     }
 
-function pastimeFishMesh() {
-      if (typeof fishModel === 'function') { try { const m = fishModel(); m.scale.multiplyScalar(1.6); return m; } catch (e) {} }
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.4 }));
-      m.scale.set(0.6, 0.8, 2);
-      return m;
+// How long a fish of this weight is (metres), from the species' length-weight relation
+function pastimeFishLength(fish, kg) {
+      return Math.cbrt(kg * 1000 / (fish.lw || 0.0115)) / 100;
+    }
+
+// A fish of this species at its real length (1.6 units = 1 m): the body runs along +x, nose forward
+function pastimeFishMesh(fish = LAKE_FISH[0], kg = 1) {
+      const L = pastimeFishLength(fish, kg) * 1.6, look = fish.look || {};
+      const depth = look.long ? 0.13 : look.deep ? 0.3 : 0.22, width = look.long ? 0.12 : 0.14;
+      const g = new THREE.Group();
+      const mat = (c, r = 0.4) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: 0.15 });
+      const side = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 12), mat(look.side || 0xc0c4c8, 0.32));
+      side.scale.set(1, depth, width);
+      const back = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2.4), mat(look.back || 0x475569));
+      back.scale.set(0.98, depth * 1.04, width * 1.04);
+      g.add(side, back);
+      if (look.stripe) {
+        const st = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 8), mat(look.stripe, 0.35));
+        st.scale.set(0.86, depth * 0.28, width * 1.02);
+        g.add(st);
+      }
+      if (look.bars) for (let i = 0; i < 5; i++) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.035, depth * 0.85, width * 1.03), mat(look.back));
+        bar.position.x = -0.22 + i * 0.1;
+        g.add(bar);
+      }
+      const finMat = mat(look.back || 0x64748b, 0.5);
+      finMat.side = THREE.DoubleSide;
+      const tailShape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(-0.16, depth * 0.55), new THREE.Vector2(-0.12, 0), new THREE.Vector2(-0.16, -depth * 0.55)]);
+      const tail = new THREE.Mesh(new THREE.ShapeGeometry(tailShape), finMat);
+      tail.position.x = -0.48;
+      const dorsal = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(look.long ? 0.45 : 0.16, 0), new THREE.Vector2(-0.04, depth * 0.35)])), finMat);
+      dorsal.position.set(look.long ? -0.25 : -0.06, depth * 0.46, 0);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), mat(0x111827, 0.2));
+      eye.position.set(0.38, depth * 0.12, width * 0.36);
+      const eye2 = eye.clone(); eye2.position.z = -eye.position.z;
+      g.add(tail, dorsal, eye, eye2);
+      g.scale.setScalar(L);
+      g.userData.lengthM = L / 1.6;
+      return g;
     }
 
 function pastimeBobberMesh() {
@@ -111,8 +148,34 @@ function pastimeUpdateFishingLine(line, a, b, sag) {
       line.geometry.computeBoundingSphere();
     }
 
+// Run a short animation over `ms`: step(u) with u from 0 to 1 on each drawn frame. A hidden tab draws no
+// frames, so a timer finishes it (step(1)) regardless: the outing never hangs waiting for a frame.
+function pastimeAnimate(ms, step) {
+      return new Promise(resolve => {
+        const t0 = performance.now();
+        let done = false;
+        const finish = () => { if (done) return; done = true; try { step(1); } catch (e) {} resolve(); };
+        const frame = () => {
+          if (done) return;
+          const u = Math.min(1, (performance.now() - t0) / ms);
+          if (u >= 1) return finish();
+          try { step(u); } catch (e) { return finish(); }
+          requestAnimationFrame(frame);
+        };
+        frame();
+        setTimeout(finish, ms + 250);
+      });
+    }
+
 async function goFishing(originLabel = 'Gone Fishing') {
       if (pastimeBusy()) return false;
+      // A frozen lake has no open water: no cast onto the ice (fishing through the ice would need a hole
+      // cut with an auger, which he can't do yet)
+      if (typeof lakeFrozen === 'function' && lakeFrozen()) {
+        state.speechBubble = 'The lake is frozen over, so there is no open water to cast into. The rod waits for the thaw.';
+        renderAllUI();
+        return false;
+      }
       state.isPracticing = true;
       const props = new THREE.Group();
       let rod = null, fishReach = null;
@@ -148,7 +211,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
 
         const castTarget = { x: spot.x + randRange(-1.4, 1.4), z: spot.z + randRange(3.6, 5.2) };
         const castStart = new THREE.Vector3();
-        let phase = 'cast'; // 'cast' | 'wait' | 'nibble' | 'fight' | 'done'
+        let phase = 'cast'; // 'cast' | 'wait' | 'nibble' | 'fight' | 'landing' | 'done'
         let phaseT = performance.now() / 1000;
         let rippleT = -10;
         let rodFlex = 0;
@@ -215,8 +278,11 @@ async function goFishing(originLabel = 'Gone Fishing') {
 
           rodFlex += (targetFlex - rodFlex) * 0.18;
           rod.userData.tipPivot.rotation.x = rodFlex;
-          bobber.position.copy(bobPos);
-          pastimeUpdateFishingLine(line, tipScratch, bobPos, sag);
+          if (phase === 'landing') targetFlex = 0.35; // the fish's weight on the line as he lifts it in
+          if (phase !== 'landing' && phase !== 'done') {
+            bobber.position.copy(bobPos);
+            pastimeUpdateFishingLine(line, tipScratch, bobPos, sag);
+          }
 
           // Expanding water ripple ring on splash / nibbles / fight
           const rAge = tt - rippleT;
@@ -260,21 +326,35 @@ async function goFishing(originLabel = 'Gone Fishing') {
         if (typeof keloDoing === 'function') keloDoing('fishReel', { rod });
         renderAllUI();
         await pastimeWait(2600);
-        phase = 'done';
 
         const fish = pick(LAKE_FISH);
         const kg = Math.round(randRange(fish.weight[0], fish.weight[1]) * 10) / 10;
-        // He holds it up to look at it
-        const fishMesh = pastimeFishMesh();
-        fishMesh.position.set(state.botPos.x + Math.sin(state.botRotY) * 0.8, state.botAltitudeY + 1.7, state.botPos.z + Math.cos(state.botRotY) * 0.8);
-        fishMesh.rotation.y = state.botRotY + Math.PI / 2;
+        // The fish comes up out of the water on the line and he lifts it in to hold it up
+        const fishMesh = pastimeFishMesh(fish, kg);
+        const lenM = Math.round(fishMesh.userData.lengthM * 100);
+        fishMesh.position.copy(bobPos);
+        fishMesh.rotation.set(0, state.botRotY + Math.PI / 2, Math.PI / 2.4);
         props.add(fishMesh);
         bobber.visible = false;
+        phase = 'landing';
+        const liftFrom = bobPos.clone();
+        const handAt = new THREE.Vector3(state.botPos.x + Math.sin(state.botRotY) * 0.8, state.botAltitudeY + 1.7, state.botPos.z + Math.cos(state.botRotY) * 0.8);
+        await pastimeAnimate(1100, u => {
+          if (!props.parent) return;
+          const e = u * u * (3 - 2 * u);
+          fishMesh.position.lerpVectors(liftFrom, handAt, e);
+          fishMesh.position.y += Math.sin(u * Math.PI) * 0.25;
+          fishMesh.rotation.x = Math.sin(performance.now() / 60) * 0.25 * (1 - u); // it thrashes on the line
+          rod.userData.tipAnchor.getWorldPosition(tipScratch);
+          pastimeUpdateFishingLine(line, tipScratch, fishMesh.position, 0.01);
+        });
+        fishMesh.rotation.set(0, state.botRotY + Math.PI / 2, 0);
         line.visible = false;
+        phase = 'done';
         state.moodEmoji = '🐟';
         state.moodTitle = `Caught a ${fish.name}!`;
         if (typeof keloDoing === 'function') keloDoing('fishShow', { rod });
-        state.speechBubble = `A ${fish.name}! About ${kg} kilograms. ${fish.fact.split('. ')[0]}.`;
+        state.speechBubble = `A ${fish.name}! About ${kg} kilograms and ${lenM} centimetres long. ${fish.fact.split('. ')[0]}.`;
         renderAllUI();
         await pastimeWait(3500);
         const hungry = state.knownNeeds && state.knownNeeds.food && state.fullness < 60;
@@ -292,13 +372,23 @@ async function goFishing(originLabel = 'Gone Fishing') {
         } else {
           what = 'I wasn\'t hungry, so I slipped it back into the water and watched it swim away.';
           state.fishLog.unshift({ fish: fish.name, kg, at: Date.now(), fate: 'released' });
-          fishMesh.position.set(castTarget.x, WATER_LEVEL - 0.05, castTarget.z);
+          // He lowers it to the water at the dock edge and it swims off, down out of sight
+          const from = fishMesh.position.clone(), edge = new THREE.Vector3(spot.x, WATER_LEVEL - 0.02, spot.z + 1.1);
+          await pastimeAnimate(2600, u => {
+            if (u < 0.4) fishMesh.position.lerpVectors(from, edge, u / 0.4);
+            else {
+              const k = (u - 0.4) / 0.6;
+              fishMesh.position.set(edge.x + Math.sin(k * 4) * 0.1, WATER_LEVEL - 0.02 - k * 0.9, edge.z + k * 3.2);
+              fishMesh.rotation.y = -Math.PI / 2 + Math.sin(k * 18) * 0.25; // swimming away from the dock
+            }
+            if (u >= 1) fishMesh.visible = false;
+          });
         }
         if (state.fishLog.length > 30) state.fishLog.length = 30;
         state.speechBubble = what;
         state.happiness = Math.min(100, state.happiness + 8);
         state.wonderLevel = Math.min(100, state.wonderLevel + 6);
-        wishDiary(originLabel, `🎣 Caught a ${fish.name}`, `Dear Diary, I went fishing at the lake and caught a ${fish.name}, about ${kg} kilograms. ${fish.fact} ${what}`, 'the lake edge');
+        wishDiary(originLabel, `🎣 Caught a ${fish.name}`, `Dear Diary, I went fishing at the lake and caught a ${fish.name}, about ${kg} kilograms and ${lenM} centimetres long. ${fish.fact} ${what}`, 'the lake edge');
         if (typeof bumpLifeStat === 'function') bumpLifeStat('fishCaught');
         showToast(`🎣 Kelo-1 caught a ${fish.name}`);
         savePersistentBrainState();

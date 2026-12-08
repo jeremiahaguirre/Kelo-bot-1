@@ -609,6 +609,7 @@ const FINISHES = {
   leaf:      { roughness: 0.7, metalness: 0, texture: 'leaf', bump: 0.04 },
   petal:     { roughness: 0.55, metalness: 0, texture: 'leaf', bump: 0.01 },
   mycelium:  { roughness: 0.9, metalness: 0, texture: 'fibres', bump: 0.04 },
+  fur:       { roughness: 0.95, metalness: 0, texture: 'fibres', bump: 0.03, smooth: true }, // animal coats and feathers (js/wildlife.js)
   soil:      { roughness: 1, metalness: 0, texture: 'soil', bump: 0.07, smooth: true },
   seed:      { roughness: 0.8, metalness: 0, texture: 'soil', bump: 0.05 },
   gravel:    { roughness: 0.95, metalness: 0, texture: 'gravel', bump: 0.06 },

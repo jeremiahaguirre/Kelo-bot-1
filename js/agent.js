@@ -2042,6 +2042,7 @@ function categorizeItem(name, hint) {
       if (h) return h.slice(0, 24);
       const n = String(name || '').toLowerCase();
       if (/fertili[sz]er|compost|bone ?meal|blood ?meal|plant food/.test(n)) return 'material'; // not a meal to eat
+      if (/\b(dog|cat|pet|puppy|kitten)\s+(treats?|biscuits?|chews?|food|kibble)\b|\bkibble\b/.test(n)) return 'thing'; // the pet's, not his (js/itemuse.js 'pet treats')
       // Whole words only, so "Topic" isn't a toy "top" and "team" isn't "tea"
       if (/\b(cherr(y|ies)|apples?|peach(es)?|bread|loaf|loaves|tarts?|cakes?|pies?|ramen|noodles?|soups?|cheeses?|cheddar|fudge|cocoa|coffee|tea|salmon|fish|berr(y|ies)|blueberr(y|ies)|fruits?|snacks?|pizzas?|tacos?|sandwich(es)?|cookies?|chocolates?|honey|food|meals?|carrots?|tomato(es)?|cobbler|stew|desserts?|pastr(y|ies)|buns?|croissants?|muffins?|bagels?)\b/.test(n)) return 'food';
       if (/\b(kites?|yo-?yos?|kaleidoscopes?|puzzles?|balls?|toys?|games?|dolls?|frogs?|spinning tops?|marbles?|lego|blocks?|harmonicas?|kalimbas?|ukuleles?|guitars?|flutes?|drums?)\b/.test(n)) return 'toy';

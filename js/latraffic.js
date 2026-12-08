@@ -170,8 +170,9 @@ function laDriveLaneBusy(d, list, p, ax, az) {
 // seen in time (with no tArr given: now and 1.5 s on). Not one going d's way (the car ahead, which d follows
 // through), and not oncoming traffic whose way never crosses d's: both straight on or turning right; it crosses
 // when either of them turns left (dTurn: d's turn here; the other car's own indicator). One stopped in the box is
-// always in the way.
-function laDriveInBox(list, d, c, box, ax, az, tArr, dTurn) {
+// always in the way. Going straight on (p: where d is), only a car in d's own way across counts: within 4.5 units
+// (its lane's middle, half a car and a margin) of the line d drives along.
+function laDriveInBox(list, d, c, box, ax, az, tArr, dTurn, p) {
       const times = tArr === undefined ? [0, 1.5] : [tArr, tArr + 1, tArr + 2.5];
       if (tArr !== undefined && tArr < 1) times.unshift(0);
       for (let i = 0; i < list.length; i++) {
@@ -183,7 +184,11 @@ function laDriveInBox(list, d, c, box, ax, az, tArr, dTurn) {
           if (dot > 0.5) continue;
           if (dot < -0.5 && dTurn !== 'left' && o.signal !== 'left') continue;
         }
-        const inBox = (t) => Math.abs(o.pos.x + fx * v * t - c.x) < box && Math.abs(o.pos.z + fz * v * t - c.z) < box;
+        const inBox = (t) => {
+          const x = o.pos.x + fx * v * t, z = o.pos.z + fz * v * t;
+          if (Math.abs(x - c.x) >= box || Math.abs(z - c.z) >= box) return false;
+          return !p || dTurn || Math.abs((x - p.x) * az - (z - p.z) * ax) < 4.5;
+        };
         if (v < 0.5 ? inBox(0) : times.some(inBox)) return true;
       }
       return false;
@@ -242,7 +247,7 @@ function laDrive(W, d, dt) {
         if (!hold && T) {
           // (when it gets to the box, and whether it turns there)
           const tArr = Math.max(0, line) / Math.max(v, 1), zt = zones.find(z => z.s1 > c.s - box && z.s0 < c.s + box), dTurn = zt ? (zt.left ? 'left' : 'right') : null;
-          hold = laDriveInBox(T.cars, d, c.c, box, ax, az, tArr, dTurn) || (T.others ? laDriveInBox(T.others, d, c.c, box, ax, az, tArr, dTurn) : false);
+          hold = laDriveInBox(T.cars, d, c.c, box, ax, az, tArr, dTurn, p) || (T.others ? laDriveInBox(T.others, d, c.c, box, ax, az, tArr, dTurn, p) : false);
         }
         if (!hold && W.crowd && W.crowd.people) for (const pp of W.crowd.people) {
           const r = pp.root.position;

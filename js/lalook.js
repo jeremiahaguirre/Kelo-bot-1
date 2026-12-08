@@ -669,7 +669,7 @@ void main() {
 		// the stream breaks into drops past the top of its arc, and the wind takes them a little
 		p += rnd * smoothstep( 0.42, 1.0, u ) * 0.55;
 		p.xz += uWind * age * age;
-		size = mix( 0.13, 0.17, u );
+		size = mix( 0.08, 0.13, u );
 	} else {
 		// a splash where it landed: drops jump and fall back
 		float a2 = age - tl;
@@ -772,7 +772,7 @@ function laLookFountain(W, g, x, z, radius = 7.5, opts = {}) {
         const sheet = new THREE.Mesh(new THREE.CylinderGeometry(bowlR + 0.02, bowlR * 1.12, lipY - waterY, 40, 1, true), sheetMat);
         sheet.position.set(x, (lipY + waterY) / 2, z); sheet.userData.laKeep = true; sheet.userData.fx = 'overflow sheet'; g.add(sheet);
         const foamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false });
-        const foam = new THREE.Mesh(new THREE.RingGeometry(bowlR * 1.02, bowlR * 1.3, 40).rotateX(-Math.PI / 2), foamMat);
+        const foam = new THREE.Mesh(new THREE.RingGeometry(bowlR * 1.05, bowlR * 1.17, 40).rotateX(-Math.PI / 2), foamMat);
         foam.position.set(x, waterY + 0.015, z); foam.userData.laKeep = true; g.add(foam);
         bowl = { sheetTex, foamMat, sheet };
         topY = lipY;
@@ -784,13 +784,13 @@ function laLookFountain(W, g, x, z, radius = 7.5, opts = {}) {
       // (1.4 m high) leaning in to land half way to the pedestal
       const plumeN = { x, y: topY, z }, ringR = radius * 0.62, nRing = 8;
       laCyl(g, 0.05 * U, 0.07 * U, 0.12 * U, brass, x, topY + 0.06 * U, z, 10);
-      laLookJetDrops(drops, plumeN, opts.tier ? 3.0 : 2.2, { dx: 0, dz: 0, len: 0 }, opts.tier ? topY - 0.5 * U : waterY, Math.round(420 * many));
+      laLookJetDrops(drops, plumeN, opts.tier ? 3.0 : 2.2, { dx: 0, dz: 0, len: 0 }, opts.tier ? topY - 0.5 * U : waterY, Math.round(700 * many));
       impacts.push({ x, z, k: 0.9 });
       for (let i = 0; i < nRing; i++) {
         const a = i / nRing * Math.PI * 2, nx = x + Math.cos(a) * ringR, nz = z + Math.sin(a) * ringR, ny = waterY + 0.04;
         laCyl(g, 0.04 * U, 0.06 * U, 0.1 * U, brass, nx, ny, nz, 8);
         const reach = ringR - Math.max(pedR * 1.6, ringR * 0.45);
-        laLookJetDrops(drops, { x: nx, y: ny + 0.05 * U, z: nz }, 1.4, { dx: -Math.cos(a), dz: -Math.sin(a), len: reach }, waterY, Math.round(210 * many));
+        laLookJetDrops(drops, { x: nx, y: ny + 0.05 * U, z: nz }, 1.4, { dx: -Math.cos(a), dz: -Math.sin(a), len: reach }, waterY, Math.round(400 * many));
         impacts.push({ x: nx - Math.cos(a) * reach, z: nz - Math.sin(a) * reach, k: 0.5 });
       }
       const n = drops.length, pos = new Float32Array(n * 3), vel = new Float32Array(n * 3), seed = new Float32Array(n * 4), land = new Float32Array(n * 2);
@@ -847,7 +847,7 @@ function laLookFountainFrame(W, t, dt) {
         if (F.bowl) {
           F.bowl.sheetTex.offset.y = (F.bowl.sheetTex.offset.y + dt * 1.4) % 1;
           F.bowl.sheet.material.opacity = 0.55 * F.on;
-          F.bowl.foamMat.opacity = (0.35 + 0.15 * Math.sin(t * 5.3)) * F.on;
+          F.bowl.foamMat.opacity = (0.2 + 0.08 * Math.sin(t * 5.3)) * F.on;
         }
       }
     }

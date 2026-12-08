@@ -39,7 +39,7 @@ describe('blasting: clearing trees on a new road line', () => {
   it('the dozer drives up to each tree in turn before it goes; off-line and treehouse trees stay', async () => {
     const ctx = setup();
     runInCtx(ctx, `dozer = { id: 'dz', name: 'A crawler bulldozer', kind: 'dozer', x: -10, z: 0 }`);
-    const ok = await runInCtx(ctx, `RW_STEP_RUN.clear({ title: 'Road', data: { blastsChecked: true, blasts: [], width: 4 } })`);
+    const ok = await runInCtx(ctx, `RW_STEP_RUN.clear({ title: 'Road', data: { blastsChecked: true, blastsRules: BLAST_RULES_V, blasts: [], width: 4 } })`);
     assert.equal(ok, true);
     const r = runInCtx(ctx, `({ log, edits: state.worldEdits.map(e => e.treeId), base: baseCleared })`);
     assert.deepEqual([...r.log], ['drive 6.0', 'fell t-near', 'drive 26.0', 'fell t-far']);
@@ -49,7 +49,7 @@ describe('blasting: clearing trees on a new road line', () => {
 
   it('without a dozer no tree is removed', async () => {
     const ctx = setup();
-    await runInCtx(ctx, `RW_STEP_RUN.clear({ title: 'Road', data: { blastsChecked: true, blasts: [], width: 4 } })`);
+    await runInCtx(ctx, `RW_STEP_RUN.clear({ title: 'Road', data: { blastsChecked: true, blastsRules: BLAST_RULES_V, blasts: [], width: 4 } })`);
     const r = runInCtx(ctx, `({ log, edits: state.worldEdits.length, removed: valleyTrees.filter(t => t.removed).length })`);
     assert.deepEqual([...r.log], []);
     assert.equal(r.edits, 0);
@@ -61,7 +61,7 @@ describe('blasting: the dozer at each tree', () => {
   it('he is in the cab while it pushes the tree over, and climbs out after', async () => {
     const ctx = setup();
     runInCtx(ctx, `dozer = { id: 'dz', name: 'A crawler bulldozer', kind: 'dozer', x: -10, z: 0 }; state.riding = null; var ridingInTween = []; keloTween = async (ms, fn) => { fn(1); ridingInTween.push(state.riding); };`);
-    await runInCtx(ctx, `RW_STEP_RUN.clear({ title: 'Road', data: { blastsChecked: true, blasts: [], width: 4 } })`);
+    await runInCtx(ctx, `RW_STEP_RUN.clear({ title: 'Road', data: { blastsChecked: true, blastsRules: BLAST_RULES_V, blasts: [], width: 4 } })`);
     const r = runInCtx(ctx, `({ during: ridingInTween, after: state.riding, rotY: dozer.rotY })`);
     assert.ok(r.during.length > 0);
     assert.ok(r.during.every(x => x === 'dz'), 'riding the dozer during every step of the push');
@@ -76,7 +76,7 @@ describe('blasting: the dozer at each tree', () => {
       driveVehicle = async (v, to) => { log.push('drive ' + to.x.toFixed(1)); if (Math.abs(to.x - 6) > 0.01 && Math.abs(to.x - 14) > 0.01) { v.x = to.x; v.z = to.z; } return true; };
       var chopTree = async (x, z) => { log.push('axe ' + x); valleyTrees.find(t => t.x === x && t.z === z).removed = true; return true; };
     `);
-    const ok = await runInCtx(ctx, `RW_STEP_RUN.clear({ title: 'Road', data: { blastsChecked: true, blasts: [], width: 4 } })`);
+    const ok = await runInCtx(ctx, `RW_STEP_RUN.clear({ title: 'Road', data: { blastsChecked: true, blastsRules: BLAST_RULES_V, blasts: [], width: 4 } })`);
     assert.equal(ok, true);
     const r = runInCtx(ctx, `({ log, edits: state.worldEdits.map(e => e.treeId) })`);
     assert.deepEqual([...r.log], ['drive 6.0', 'drive 14.0', 'axe 10', 'drive 26.0', 'fell t-far']);
@@ -86,7 +86,7 @@ describe('blasting: the dozer at each tree', () => {
   it('a broken-down dozer: the step waits and says why', async () => {
     const ctx = setup();
     runInCtx(ctx, `dozer = { id: 'dz', name: 'A crawler bulldozer', kind: 'dozer', x: -10, z: 0, broken: { why: 'a flat battery' } }`);
-    const ok = await runInCtx(ctx, `RW_STEP_RUN.clear({ title: 'Road', data: { blastsChecked: true, blasts: [], width: 4 } })`);
+    const ok = await runInCtx(ctx, `RW_STEP_RUN.clear({ title: 'Road', data: { blastsChecked: true, blastsRules: BLAST_RULES_V, blasts: [], width: 4 } })`);
     assert.equal(ok, false);
     assert.match(runInCtx(ctx, `state.speechBubble`), /broken down/);
     assert.equal(runInCtx(ctx, `log.length`), 0);
@@ -143,5 +143,20 @@ describe('blasting: distances (real practice, as far as the map allows)', () => 
     // his home
     runInCtx(ctx, `worldObstacles.length = 0; globalThis.HOUSE = { x: 70, z: -300, w: 8.4, d: 6.3 }`);
     assert.match(runInCtx(ctx, `blastSafeAt(${JSON.stringify(at)})`), /home/);
+  });
+});
+
+describe('blasting: a road job planned under older rules is planned again (review #8)', () => {
+  it('shots still to fire are replaced by today\'s plan; shots already fired stay done; the plan is stamped', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `blastRouteCheck = () => ({ blasts: [{ x: 20, z: 0 }, { x: 5, z: 0 }] }); rwStock = () => 0;`);
+    const r = await runInCtx(ctx, `(async () => {
+      const J = { blastsChecked: true, blasts: [{ x: 5, z: 0, done: true }, { x: 12, z: 3 }], width: 4 };
+      const ok = await RW_STEP_RUN.clear({ title: 'Road', data: J });
+      return { ok, blasts: J.blasts.map(b => [b.x, b.z, Boolean(b.done)]), rules: J.blastsRules, v: BLAST_RULES_V };
+    })()`);
+    assert.notEqual(r.ok, true, 'no dynamite: it waits');
+    assert.deepEqual(JSON.parse(JSON.stringify(r.blasts)), [[5, 0, true], [20, 0, false]]);
+    assert.equal(r.rules, r.v);
   });
 });

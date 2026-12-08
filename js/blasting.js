@@ -123,6 +123,9 @@ function blastChargeModel() {
       g.userData.blastCharge = true;
       return g;
     }
+// The version of the blasting rules a road job's shots were planned under (2: the distances from buildings, the
+// crusher and the firing point of the blasting standard); an older plan is planned again
+const BLAST_RULES_V = 2;
 let blastFx = null;
 function blastEffect(p) {
       const y = getAnalyticalGroundHeight(p.x, p.z);
@@ -399,11 +402,14 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.clear) {
   RW_STEP_RUN.clear = async function (t) {
       const J = t.data, e = typeof rwEdit === 'function' ? rwEdit(t) : null;
       if (e && !J.runway) {
-        if (!J.blastsChecked) {
-          // (a job made before this file: look at its line now)
+        if (!J.blastsChecked || J.blastsRules !== BLAST_RULES_V) {
+          // (a job made before this file, or planned under older blasting rules: its line is looked at again now;
+          // shots already fired stay done, the ones still to fire are planned under today's rules)
           const c = blastRouteCheck(e.x, e.z, e.toX, e.toZ, J.width || RW_LANE_UNITS);
-          J.blasts = J.blasts || (c ? c.blasts : []);
+          const done = (J.blasts || []).filter(b => b.done);
+          J.blasts = done.concat((c ? c.blasts : []).filter(nb => !done.some(ob => Math.hypot(ob.x - nb.x, ob.z - nb.z) < 4)));
           J.blastsChecked = true;
+          J.blastsRules = BLAST_RULES_V;
         }
         for (const b of (J.blasts || [])) {
           if (b.done) continue;

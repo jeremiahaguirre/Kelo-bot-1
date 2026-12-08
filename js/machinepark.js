@@ -187,7 +187,9 @@ function parkObstaclesFrame() {
         parkLastRiding = state.riding;
       }
       // (a machine on the tow chain, js/maintenance.js, moves every frame behind the one pulling it: not a parked obstacle)
-      const list = state.vehicles.filter(v => PARK_HEAVY.has(v.kind) && v.id !== state.riding && vehicleMeshes[v.id] && !(typeof maintTow !== 'undefined' && maintTow && maintTow.v.id === v.id));
+      // (nor a machine on a low-loader's deck, or going up or down its ramps: it moves with the rig)
+      const list = state.vehicles.filter(v => PARK_HEAVY.has(v.kind) && v.id !== state.riding && vehicleMeshes[v.id] && !(typeof maintTow !== 'undefined' && maintTow && maintTow.v.id === v.id) &&
+        !(v.broken && (v.broken.onLowloader || v.broken.loadingOnto)) && !state.vehicles.some(r => r.kind === 'lowloader' && r.load === v.id));
       const key = list.map(v => {
         const pose = parkPoseKey(vehicleMeshes[v.id]);
         if (parkPoseKeys[v.id] !== pose) { delete parkBodies[v.id]; parkPoseKeys[v.id] = pose; }

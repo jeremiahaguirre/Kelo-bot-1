@@ -460,6 +460,9 @@ function maintTowSpot(v, tow, service) {
 // Is the broken-down machine at the shop (towed in, or it broke down on the apron)?
 function maintAtShop(v, service) {
       if (!v || !v.broken) return true;
+      // (still chained on the low-loader, or being loaded onto it: not at the shop, wherever the rig stopped; the
+      // low-loader finishes the haul and unloads it first, js/lowloader.js)
+      if (v.broken.onLowloader || v.broken.loadingOnto) return false;
       if (v.broken.towed && v.broken.towedTo && Math.hypot(v.x - v.broken.towedTo.x, v.z - v.broken.towedTo.z) <= MAINT_CRAWL) return true;
       const to = maintTowSpot(v, null, service);
       if (to && Math.hypot(v.x - to.x, v.z - to.z) <= MAINT_CRAWL) { Object.assign(v.broken, { towed: true, towedTo: { x: +to.x.toFixed(2), z: +to.z.toFixed(2) } }); return true; }

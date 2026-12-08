@@ -482,3 +482,38 @@ describe('maintenance: the lifted machine sits on the cradles', () => {
     }
   });
 });
+
+describe('low-loader: review fixes', () => {
+  const llSetup = () => {
+    const ctx = setup();
+    loadScript(ctx, 'js/lowloader.js');
+    runInCtx(ctx, `VEHICLE_TYPES.unshift({ kind: 'excavator', re: /excavator/i, mode: 'land', speed: 0.8, scale: 1, seatY: 1 }); readyToOperate = () => true;`);
+    return ctx;
+  };
+  it('#2: a machine still chained on the low-loader is not at the shop, however close the rig stopped', () => {
+    const ctx = llSetup();
+    add(ctx, { id: 'L', name: 'A low-loader', kind: 'lowloader', x: 80, z: -95, load: 'x' });
+    add(ctx, { id: 'x', name: 'A KX308 excavator', kind: 'excavator', x: 80, z: -100, broken: { why: 'a burst hydraulic hose', part: 'hydraulics', onLowloader: 'L' } });
+    const r = runInCtx(ctx, `(() => { const v = state.vehicles[1]; return { at: maintAtShop(v, 'hydraulics'), towed: Boolean(v.broken.towed) }; })()`);
+    assert.deepEqual({ ...r }, { at: false, towed: false });
+    // without the low-loader flag the same spot counts as the shop (the check before this fix)
+    const r2 = runInCtx(ctx, `(() => { const v = state.vehicles[1]; delete v.broken.onLowloader; return maintAtShop(v, 'hydraulics'); })()`);
+    assert.equal(r2, true);
+  });
+  it('#3: a loaded rig is not sent for a second machine; it is for the one it carries', () => {
+    const ctx = llSetup();
+    add(ctx, { id: 'L', name: 'A low-loader', kind: 'lowloader', x: 0, z: 0, load: 'a' });
+    add(ctx, { id: 'a', name: 'A KX308 excavator', kind: 'excavator', x: 0, z: 0, broken: { onLowloader: 'L' } });
+    add(ctx, { id: 'b', name: 'A crawler bulldozer', kind: 'dozer', x: 50, z: 50, broken: {} });
+    const r = runInCtx(ctx, `({ forB: lowloaderFor(state.vehicles[2]), forA: lowloaderFor(state.vehicles[1]) && lowloaderFor(state.vehicles[1]).id, any: lowloaderFor() && lowloaderFor().id })`);
+    assert.deepEqual({ ...r }, { forB: null, forA: 'L', any: 'L' });
+  });
+  it('#4: after a reload part way up the ramps, the machine is put back where it stood; part way down, at the foot', () => {
+    const ctx = llSetup();
+    add(ctx, { id: 'L', name: 'A low-loader', kind: 'lowloader', x: 0, z: 0, load: null });
+    add(ctx, { id: 'up', name: 'A KX308 excavator', kind: 'excavator', x: -12, z: 0.4, rotY: 0, broken: { loadingOnto: 'L', loadFrom: { x: -30, z: 0, rotY: 3.1 } } });
+    add(ctx, { id: 'down', name: 'A crawler bulldozer', kind: 'dozer', x: -14, z: 0, broken: { onLowloader: 'L', unloadTo: { x: -26, z: 1, rotY: 0.2 } } });
+    const r = runInCtx(ctx, `(() => { llResumeLoads(); const [, a, b] = state.vehicles; return { a: [a.x, a.z, a.rotY], ab: Object.keys(a.broken).sort(), b: [b.x, b.z, b.rotY], bb: Object.keys(b.broken).sort() }; })()`);
+    assert.deepEqual(JSON.parse(JSON.stringify(r)), { a: [-30, 0, 3.1], ab: [], b: [-26, 1, 0.2], bb: [] });
+  });
+});

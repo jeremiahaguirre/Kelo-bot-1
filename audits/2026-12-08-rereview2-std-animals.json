@@ -1,0 +1,169 @@
+{
+ "branch": "fix/std-animals",
+ "head": "6787c75",
+ "date": "2026-12-08",
+ "result": [
+  {
+   "part": "farm",
+   "items": [
+    {
+     "id": 1,
+     "status": "FIXED",
+     "evidence": "farmhaul.js:89-108 farmHaulDrive is now an async loop that awaits farmHaulNext() -> keloNextFrame (scene.js:2610), which resolves on the next drawn frame (runKeloFrameHooks flushes waiters, scene.js:2630-2631) or on a 250 ms setTimeout fallback. The flush clears the timer and each loop step awaits exactly one promise, so the rAF path and the timer path cannot both step the same iteration: no double steps. dt comes from performance.now(), so the speed does not depend on how many frames are drawn. The old farmHaulFrame / farmHaulGateFrame keloEveryFrame hook is removed, and nothing else references gateAnim or lastNow. The gate (farmHaulGate, farmhaul.js:121-128) uses keloTween, whose k comes from the clock, so it always finishes. Abort: a superseded run returns false at farmhaul.js:99. I ran tests/farm-animals.test.js with three from /home/user/kelo-bot-1/node_modules: 12/12 pass, including the no-frames drive+gate test. Caveat (see new findings): dt is clamped to 0.5 s per wake, and cattle sprites still walk only on drawn frames."
+    },
+    {
+     "id": 2,
+     "status": "PARTLY",
+     "evidence": "farmHaulDrawnNow (farmhaul.js:66-71) copies the farm.js:1643-1650 rule exactly (camera within 420 of the site box grown by 60). farmHaulBoxUnseen/farmHaulRigUnseen test a Box3 over the truck front, hitch and trailer rear, padded, against the camera Frustum, so the whole-rig part is done. But the premise 'past that nothing of the farm shows' does not hold for the rig itself. farmHaulPlace sets tr.visible = tl.visible = true on every step (farmhaul.js:60), and farmVisibilityFrame only hides farmGroup children when `near` changes (farm.js:1652-1655), so the rig is drawn at any distance. For the west site the lane starts at (182,-170), about 250 u from the valley. I ran a probe with the real three.js: west site, camera at (20,40,20) looking straight at legs.into[0], 250 u away, gives farmHaulDrawnNow()=false and farmHaulRigUnseen(legs.into,0,false)=true. So the rig pops in at the lane start (and vanishes at the lane end on leaving) in full view. The old 450-from-point check would have blocked that. See new finding."
+    },
+    {
+     "id": 4,
+     "status": "FIXED",
+     "evidence": "farm2view.js:166-175: the pen (FARM2_LAYOUT.pen x 60-72, d 36-52, farmdata.js:607) is drawn as explicit segments with 1.2 m half-openings at south x62 and x66, north x66 and east d44, and farm2FenceMesh is no longer passed gaps. South wire = (60.8-60)+(64.8-63.2)+(72-67.2) = 0.8+1.6+4.8 = 7.2 m. The test 'pen fence keeps its wire' passes (measures 7.2 m across 3 strands)."
+    },
+    {
+     "id": 7,
+     "status": "FIXED",
+     "evidence": "farm.js:117: `if (!(await farmGo(boardingSpot(v), 300000))) return false;` comes before the state.riding / botPos assignment, so he no longer snaps into the seat after a failed walk. farmDrive (farm.js:133) and farmHaulSupplies (farmhaul.js:315) check the result. The quarry.js fallback callers (499, 565, 571, 597) still ignore it, but they only run when driveVehicle is undefined and do not teleport him (he walks via farmGo)."
+    }
+   ],
+   "checked": [
+    {
+     "kind": "item",
+     "id": 2,
+     "status": "PARTLY",
+     "evidence": "farmHaulDrawnNow (farmhaul.js:66-71) copies the farm.js:1643-1650 rule exactly (camera within 420 of the site box grown by 60). farmHaulBoxUnseen/farmHaulRigUnseen test a Box3 over the truck front, hitch and trailer rear, padded, against the camera Frustum, so the whole-rig part is done. But the premise 'past that nothing of the farm shows' does not hold for the rig itself. farmHaulPlace sets tr.visible = tl.visible = true on every step (farmhaul.js:60), and farmVisibilityFrame only hides farmGroup children when `near` changes (farm.js:1652-1655), so the rig is drawn at any distance. For the west site the lane starts at (182,-170), about 250 u from the valley. I ran a probe with the real three.js: west site, camera at (20,40,20) looking straight at legs.into[0], 250 u away, gives farmHaulDrawnNow()=false and farmHaulRigUnseen(legs.into,0,false)=true. So the rig pops in at the lane start (and vanishes at the lane end on leaving) in full view. The old 450-from-point check would have blocked that. See new finding.",
+     "verdict": {
+      "real": true,
+      "severity": "MEDIUM",
+      "reason": "The PARTLY verdict holds; I could not refute it. Item 2 is only partly fixed.\n\nWhat was fixed: farmHaulDrawnNow (js/farmhaul.js:66-71) uses the same rule as farmVisibilityFrame (js/farm.js:1646-1650): camera within 420 of the site box grown by 60. farmHaulRigUnseen (farmhaulhaul.js:87) checks a padded box over the truck front, hitch and trailer rear against the camera frustum. So the 22-unit rig is no longer tested as a single point.\n\nWhat is not fixed: the comment at farmhaul.js:63-64 says that past the 420 rule \"nothing of the farm shows\". That is false for the rig.\n- farmHaulPlace sets tr.visible = tl.visible = true on every step (farmhaul.js:60).\n- farmVisibilityFrame always sets farmGroup.visible = true (farm.js:1651). It only sets the children's visibility when `near` changes (farm.js:1652-1655), so it never hides the rig again while the camera stays far.\n- So when the camera is far, the rig is still drawn.\n\nFailure scenario, from the code:\n- farmHaulBoxUnseen returns true as soon as farmHaulDrawnNow() is false (farmhaul.js:76).\n- So farmHaulWaitUnseen(legs.into, 0) (farmhaul.js:154) passes at once. The truck then appears at the west lane start (182,-170), from farmland.js:32, and that point is far from the farm box.\n- A camera in the valley looking that way, more than 420 from the grown box, sees the rig pop in.\n- The exit check at farmhaul.js:215 has the same hole, so the rig vanishes at the lane end in view.\n- The old 450-from-the-point check would have caught a camera this close to the point. The new rule measures distance from the farm box instead.\n- The earlier reviewer's probe (west site, camera at (20,40,20), lane start 250 u away) reported DrawnNow=false and RigUnseen=true. I did not re-run it, but the code path matches.\n\nFix: drop the DrawnNow shortcut for the rig and always run the frustum test, or hide the rig whenever it is outside the draw rule.\n\nRelated, but earlier than this change and not re-checked against HEAD: the rig meshes are farmGroup children (farmhaul.js:43, same line in ac83f3d). When `near` turns true, farm.js:1654 sets every child visible = near. So after farmHaulHide, a rig that is not on a run becomes visible again at its last pose when the camera comes back near the farm."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "Hauler pops in and out in view: 'not drawn' treated as unseen, but the rig itself is always drawn",
+     "file": "js/farmhaul.js",
+     "line": 75,
+     "severity": "MEDIUM",
+     "scenario": "West farm site (minX 320, maxZ -390): the lane starts at (182,-170). With the camera in the valley at (20,40,20) looking at that spot, the camera is about 420 from the padded site box, so farmHaulDrawnNow() is false and farmHaulBoxUnseen returns true at once. farmHaulVisit then starts farmHaulDrive, and farmHaulPlace (line 60) sets truck/trailer visible=true. farmVisibilityFrame (farm.js:1652) only re-hides farmGroup children when `near` changes, so the 22-unit rig appears 250 u from the camera in the middle of the view. Verified with a probe on the real three.js (drawn=false, rigUnseen=true, dist 249.7). The same happens at the end of legs.out: farmHaulHide makes the rig vanish in view. Fix: the drawn-check should only short-circuit when the rig's meshes really are hidden (e.g. also hide them while !farmGroup.userData.near), or keep a distance-from-rig cutoff.",
+     "verdict": {
+      "real": true,
+      "severity": "MEDIUM",
+      "reason": "Confirmed from the code. farmHaulBoxUnseen (js/farmhaul.js:75) returns true as soon as farmHaulDrawnNow() is false, which only checks the camera's distance to the farm site box padded by 60 units. The rig itself does not follow that rule. The truck and trailer are farmGroup children, and farmHaulPlace (line 60) sets visible=true on every frame. farmVisibilityFrame (farm.js:1652-1654) only hides farmGroup children when `near` changes, so it never hides the rig again while it drives. chunks.js:80 skips culling objects in chunkDynamic, and the rig's meshes are added there. The geometry matches the claim. The west site in sitedata.js:88 has minX 320 and maxZ -390, and the lane starts at (182,-170) (farmland.js:32). A camera at (20,20) is about 424 units from the padded box, so drawnNow is false, but it is only about 250 units from the lane start. The camera's far plane is 2400 (scene.js:115). With FogExp2 at density 0.0035, about 46% of the rig still shows through the fog at that distance. So farmHaulWaitUnseen(legs.into, 0) passes at once, and the 22-unit rig appears in plain view. At the end of legs.out, farmHaulHide makes it vanish in view the same way. This is a regression: the old check measured the camera's distance to the spot itself (more than 450 counted as unseen) before testing the view. It breaks the stated goal of no pop-in."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "Hidden hauler rig reappears (ghost) whenever the camera comes back near the farm",
+     "file": "js/farm.js",
+     "line": 1654,
+     "severity": "MEDIUM",
+     "scenario": "After a visit, farmHaulHide sets truck/trailer visible=false, but both are direct children of farmGroup (farmhaul.js:43). The next time the camera crosses into the 420 range, farmVisibilityFrame runs farmGroup.children.forEach(c => c.visible = near), which sets them visible=true. The rig then stands at its last pose (the end of the lane, or wherever the last leg ended) with no visit under way. This is pre-existing, not added by this diff, but it breaks the 'no pop-in' guarantee item 2 relies on.",
+     "verdict": {
+      "real": true,
+      "severity": "MEDIUM",
+      "reason": "Confirmed from the code. farmHaulEnsure3D (js/farmhaul.js:43) adds the truck and trailer straight to farmGroup. farmHaulHide (js/farmhaul.js:129-130) hides a model only by setting m.visible = false. farmVisibilityFrame (js/farm.js:1650-1654) sets c.visible = near on every child of farmGroup except farmGroundMesh, and it does this each time near flips. No other code in farmhaul.js or farm2view.js hides the rig again: the only writes to its visible flag are lines 43, 60 (farmHaulPlace sets it true) and 130.\n\nHow it happens:\n1. A visit ends, and farmHaulHide runs in the handed-off async block's finally. The rig is hidden at its last pose, the end of legs.out.\n2. The camera moves past 420 units, so near becomes false and the rig's visible stays false.\n3. The camera comes back within 420 units, so near becomes true and farmGroup.children.forEach sets the rig to visible = true.\n4. The truck and trailer now stand at the end of the lane with no visit under way. They stay there until the next visit moves them, and the same thing happens after every later visit.\n\nThe early-exit path (the finally block when handedOff is false) has the same problem, and the rig is left wherever that leg stopped.\n\nThe bug is not new in the ac83f3d..6787c75 diff: ac83f3d:js/farmhaul.js already has the same lines 43 and 118. It is new relative to main, though, because main has no farmGroup.add in js/farmhaul.js, so it belongs to this branch. I did not run anything; this comes from reading the code only."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "Hauler drive clamps dt to 0.5 s per wake: crawls under hidden-tab timer throttling",
+     "file": "js/farmhaul.js",
+     "line": 100,
+     "severity": "LOW",
+     "scenario": "In a hidden tab the browser throttles keloNextFrame's 250 ms timer to 1 s (half speed), and Chrome's intensive throttling of chained timers after about 5 minutes hidden allows one wake per minute. With dt = Math.min(0.5, ...) the rig then moves 0.5 s worth per minute. The 'into' leg (about 300+ u at 6.7 u/s) would take hours instead of about a minute, which in effect still stalls the visit. keloTween avoids this by taking k from the clock. Fix: use a larger clamp, or integrate the leg position over the real elapsed time.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "The arithmetic in the claim holds. In js/farmhaul.js:100, farmHaulDrive moves the rig by `dt = Math.min(0.5, (now - last)/1000) * farmFastK()` on each wake, so any real time past 0.5 s between wakes is lost. When no frames are drawn, the wakes come from keloNextFrame (js/scene.js:2610), which is a setTimeout(250) that only the frame hook flushes early.\n\n- **Ordinary hidden-tab throttling (certain):** a hidden tab clamps chained timers to about 1 s, so each wake moves the rig 0.5 s worth. The legs run at half speed. They still finish.\n- **Chrome's intensive throttling (likely but not tested here):** after about 5 minutes hidden, Chrome allows chained timers about one wake per minute. The rig would then cover about 3.35 u per minute (6.7 u/s x 0.5 s), down to a quarter of that near the end of a leg. The into leg (lane plus farm road plus loop) would take tens of minutes to hours.\n\nOther scripted motion in the codebase avoids this by working out progress from the clock: keloTween (scene.js), tripDrive and tripTurnTo (trips.js:970-990) and forkliftAnim. So the hauler is the odd one out.\n\nWhy it is only LOW:\n- The leg always reaches the end, as the code comment promises.\n- No save or state is corrupted.\n- In that throttled state farmPause also wakes about once a minute, so the whole visit slows down anyway.\n- The previous code (ac83f3d) moved the rig only on drawn frames and stopped completely in a hidden tab, so this commit is an improvement that falls short rather than a regression.\n\nFix: work out the rig's position along the leg from the real elapsed time (no clamp, or a large one), the way keloTween does."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "Sold cattle still walk only on drawn frames: in a hidden tab each waits 240 s, then is snapped into the trailer",
+     "file": "js/farmhaul.js",
+     "line": 189,
+     "severity": "LOW",
+     "scenario": "The cattle sprites advance only in farm2StepSprite via the keloEveryFrame hook (farm2view.js:604). In a hidden tab, for each sold animal the loop `while (s.path.length > s.pi && Date.now()-t0 < 240000/farmFastK())` runs the full 4 minutes. Then s.boarded=true and farmHaulCarry teleports the animal from wherever it stood into the trailer slot. Unloading likewise waits 60 s and then farm2Place3D. The visit now completes (item 1), but slowly, and the animals are placed by teleport.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "The claim holds up in the code. Cattle sprites only move in farm2StepSprite. That is called from farm2AnimalsFrame (js/farm2view.js:406), which runs from farm2FieldsFrame through the keloEveryFrame hook (farm2view.js:604). Those hooks run only from runKeloFrameHooks on drawn frames (js/scene.js:2630). Unlike keloNextFrame (scene.js:2610), they have no slow fallback timer for a hidden tab. farm2AnimalsFrame also returns early when farmGroup.userData.near === false or when the camera is more than 330 units from the barn (farm2view.js:395-401). So the case is wider than a hidden tab: a visible tab with the camera away from the farm also stalls the walk.\n\nAt js/farmhaul.js:189 the loop `while (s.path.length > s.pi && Date.now()-t0 < 240000/farmFastK()) await farmPause(500)` can only end by timing out. That takes 240 s for each sold animal. After it, `s.boarded=true; farmHaulCarry(T)` moves the sprite straight from where it stood into its trailer slot. Unloading works the same way: line 182 waits the full 60 s, then farm2Place3D. The loop itself was not changed in this diff. Before, farmHaulDrive was frame-driven, so a hidden-tab visit stalled during the drive and never reached this code. Commit 6787c75 moved farmHaulDrive and farmHaulGate onto keloNextFrame/keloTween, so a hidden tab now gets here and runs these timeouts. With N sold cattle the visit takes about N \u00d7 4 minutes, and each animal is placed by teleport rather than walking. Nobody sees the jump, because the tab is hidden or the camera is far away. It is not Kelo teleporting, and the visit does finish, so severity is LOW."
+     }
+    }
+   ]
+  },
+  {
+   "part": "comp",
+   "items": [
+    {
+     "id": 3,
+     "status": "PARTLY",
+     "evidence": "The ball no longer goes through the house. companionBallMoveXZ (js/companions.js:1580-1591) tests the four walls as solid lines over the whole step first, then sub-steps of at most COMPANION_BALL_R against worldObstacles. The front doorway counts as open only when state.botPos is within 2.8 u of the door, he is not in bed, and the ball is lower than doorH, which matches house.js:214. I extracted the real functions into a node harness with the house.js wall posts. A ball at 7 u/s aimed between posts at dt 0.05 bounced back and never got inside. However, the wall-line test is checked before the posts, and the posts reach 0.32 u out from the line. At low fps a single step can cross a post's zone and reach the line, so the ball is placed 0.054 u from the wall, inside a post circle, and then freezes there (see new finding 1). At 60 fps the posts still catch it first and it bounces normally."
+    },
+    {
+     "id": 5,
+     "status": "FIXED",
+     "evidence": "js/companions.js:709 adds hysteresis to c.crateOn: the crate comes out within 4 u and goes away past 5.5 u. js/companions.js:857 counts cratesCarried once per distinct carriedObject (c.haulObj !== carriedObject). setCarriedObject builds a new Object3D for each haul in the callers I checked, so one haul gives one count. The new test 'one haul is one crate' covers this. Dropping the state.isWalking condition caused a regression (see new finding 2)."
+    },
+    {
+     "id": 6,
+     "status": "FIXED",
+     "evidence": "js/companions.js:2020-2029: after waitForArrival, if Math.hypot(T - botPos) > COMPANION_TREAT_REACH (1.2), he does not pick it up. The treat is marked T.lost, the bag goes down by one (useUpItem), he says it is still lying there, and the function returns false with no crouch. He crouches and hides the mesh only when he is within reach. The new test covers the failed walk. A side effect is reported as new finding 3."
+    }
+   ],
+   "checked": [
+    {
+     "kind": "item",
+     "id": 3,
+     "status": "PARTLY",
+     "evidence": "The ball no longer goes through the house. companionBallMoveXZ (js/companions.js:1580-1591) tests the four walls as solid lines over the whole step first, then sub-steps of at most COMPANION_BALL_R against worldObstacles. The front doorway counts as open only when state.botPos is within 2.8 u of the door, he is not in bed, and the ball is lower than doorH, which matches house.js:214. I extracted the real functions into a node harness with the house.js wall posts. A ball at 7 u/s aimed between posts at dt 0.05 bounced back and never got inside. However, the wall-line test is checked before the posts, and the posts reach 0.32 u out from the line. At low fps a single step can cross a post's zone and reach the line, so the ball is placed 0.054 u from the wall, inside a post circle, and then freezes there (see new finding 1). At 60 fps the posts still catch it first and it bounces normally.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "I could not refute the PARTLY judgement, though the problem is milder than \"freezes\" suggests. The tunnelling is fixed: in my node harness, using the real companionBallMoveXZ, companionBallHouseHit, companionBallWallLine, companionBallHit and companionBallReflect, plus obstacleProbe from scene.js:2113 and the house.js:615-624 posts (r 0.32, spaced 0.84), the ball never got past the back wall line. The leftover defect is real. companionBallHouseHit (js/companions.js:1564-1579) runs before the post sub-steps in companionBallMoveXZ (companions.js:1582-1590). It puts the ball at the line plus COMPANION_BALL_R (0.0536 u). Along most of the wall that spot is inside a post's reach: within about 0.37 u of a post centre, measured along the wall. On the next frames the first sub-step is still within R of the post, so companionBallHit returns true. companionBallMoveXZ then returns without moving the ball (lines 1586-1587), and companionBallReflect multiplies the speed by 0.8 each frame. The ball stops sideways and drops straight down beside the wall. In flight vy still applies; on the ground the roll then becomes 'rest'. The ball's end position was 0.024 u outside the post circle in one case, so it may still be fetchable. The previous reviewer said 60 fps is unaffected. That is not quite right: it also happens at 60 fps, though rarely. In a sweep of 169 start points along one back-wall bay, thrown straight at the wall, it stuck 4 times at 60 fps and 7 u/s, 12 to 38 times at 30 fps (7 and 10 u/s), and 16 to 32 times at 20 fps. Concrete case: a ball at x = -3.86 (0.34 u from the post at -4.2) at 7 u/s with dt 0.05 ends at z = -3.204 with speed 2e-19 and 199 recorded wall hits. In the middle of each gap it bounces normally. Severity is LOW: the ball stops dead against the wall instead of bouncing. It does not go through, and the fetch is probably not blocked. The wall face position is right: the walls are inset, with the outer face on the d/2 line (house.js:127), so the ball rests against the outer face, not inside the mesh."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "At low fps the ball freezes against the house wall inside a wall post instead of bouncing",
+     "file": "js/companions.js",
+     "line": 1583,
+     "severity": "MEDIUM",
+     "scenario": "companionBallHouseHit runs on the whole step before any post check. The walking posts (r 0.32) stand on the wall line and reach 0.32 u out from it. With a step longer than about 0.32 u (dt 0.05 or 0.1 at 7 u/s, so 10-20 fps; dt is capped at 0.1), the wall line is hit first, and the ball is put 0.054 u from the wall, inside a post circle. On every later frame, sub-step 0 of companionBallMoveXZ finds the post (d < R) and returns before moving the ball. companionBallReflect does nothing because the ball is already moving away from the post centre. Velocity only decays by x0.8 each frame. Node harness using the real functions and house.js post layout, ball at x=-0.84 and x=-0.6 rolling at vz=7 toward the back wall: at dt 0.05 and dt 0.1 it stuck at z=-3.204 with velocity going to 0 and wallHits at 53-57. At dt 1/60 it bounced back normally. The ball ends up lying inside a solid post's footprint, and F.wallHits counts one hit per frame. A step-ordering fix would test posts and walls together and keep the earliest contact.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "The defect is real, but its effect is smaller than claimed. I confirmed it with a Node harness that runs the real obstacleProbe (js/scene.js:2113) and the real companionBallHit, companionBallWallLine, companionBallHouseHit, companionBallMoveXZ and companionBallReflect (js/companions.js:1534-1597), with the back-wall posts laid out as in js/house.js:615-624 (r 0.32, every 0.84 along z=-d/2). How it happens: companionBallMoveXZ (line 1583) runs the wall-line sweep on the whole step before any post sub-step. A post reaches from z=-3.47 out to the wall contact line at z=-3.204, a gap of 0.32 u. When one step is longer than that gap, the wall line is hit first. The ball is then put at z=-3.204, only 0.054 u from a post centre and inside its circle (d < R). On every later frame, sub-step 0 hits that post and returns without moving the ball. companionBallReflect does nothing (vn > 0, since the ball is moving away from the centre) except multiply velocity by 0.8. Result, with the ball at x=-0.84 and vz=7: at dt=0.1 (the cap at companions.js:894) it stuck at z=-3.204, velocity fell to 0 and wallHits reached 58. At dt=1/60 it bounced back normally. At dt=0.05 it bounced in 4 of 4 starting positions I tried (the reviewer reports a stick at 0.05). So it depends on where the ball is along its path and needs a frame time near the 0.1 cap. Why LOW and not MEDIUM: the post is an invisible walking collider centred on the wall line, so the ball comes to rest just outside the visible wall at z=-3.204, not visibly inside anything. The player sees a ball that hits the back or side wall and stops dead instead of bouncing back, and only at about 10 fps. F.wallHits is read only by tests, never by game logic, so the extra count has no effect. I did not check whether the pet can still pick the ball up from inside the post circle. The reviewer's suggested fix is right: test posts and the wall line in one sweep and keep the earliest contact (or skip a post hit when the ball is already moving away from it)."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "Companion now shows and counts a crate while Kelo stands still holding a tool (state.isWalking dropped)",
+     "file": "js/companions.js",
+     "line": 704,
+     "severity": "LOW",
+     "scenario": "Before this change, carrying a crate required state.isWalking. Now 'carrying' is true for any carriedObject while following. holdAssemblyTool (js/assembly.js:376) puts a hand tool in carriedObject for each assembly step while he works at the bench. If the robot friend is following within 4 u, it raises a crate overhead (arms at PI-0.25) for the whole assembly and adds 1 to cratesCarried for each new tool model. The stat then reads 'it has carried a crate beside me N times when I hauled something' for bench work, where nothing was hauled.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "This is a real regression. In ac83f3d, haulingAnywhere required `state.isWalking`. At 6787c75, js/companions.js:704 sets `carrying` to `c.mode==='follow' && carriedObject && !state.riding`, with no walking check. Line 709 then sets `c.crateOn` from carrying plus distance only (under 4 u to start, under 5.5 u to keep it). At bench work, holdAssemblyTool (js/assembly.js:372-377, called at 877 and 981) puts each hand tool into carriedObject while Kelo stands still. Only stationary machines are excluded. So while the robot is in follow mode, it shows the crate (line 856), raises its arms to PI-0.25 (line 859) and calls companionBumpStat('cratesCarried') each time carriedObject changes to a new tool model (line 857). The stat line at 1073 then says it carried a crate \"when I hauled something\" for bench work. One limit on the scenario: follow mode lasts only 40 s (line 1125) or COMPANION_CALL_SECS plus up to 60 s (line 1879) after a call. So this happens only in that window after Kelo calls the robot, not for a whole long assembly. The fault is cosmetic and affects the stat only."
+     }
+    },
+    {
+     "kind": "new",
+     "title": "A treat left lying vanishes when the next treat is put down (shared mesh)",
+     "file": "js/companions.js",
+     "line": 2024,
+     "severity": "LOW",
+     "scenario": "When the walk back fails, T.lost leaves companionTreatMesh.mesh visible where the treat lies, and companionTreat is set to null. The pet can no longer eat that treat, because eating only reads companionTreat. On the next dropPetTreat, companionTreatMesh() returns the same shared mesh (companionTreatMesh.mesh) and moves it to the new spot. The treat that was 'still lying there' disappears with no one picking it up, which is a teleport. It also is not saved, so it is gone after a reload. The bag was already counted down by one, so the item count stays consistent, but the world does not.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "Confirmed by reading the code at 6787c75. In js/companions.js:2014, companionTreat is set to null before the walk back. If Kelo cannot reach the treat (lines 2022-2028), T.lost is set, the bag is counted down and the function returns, but T.mesh.visible is left true. Nothing else in js/ refers to T.lost or tracks the lying treat (I grepped for companionTreatMesh, .lost and companionTreat). The pet's eat mode only reads companionTreat (lines 1391 and 1455), so the pet can never eat it. On the next dropPetTreat, companionTreatMesh() (lines 1947-1957) sees that companionTreat is null and returns the shared singleton companionTreatMesh.mesh, which is the same object as T.mesh. Line 2001 then moves that mesh to the new spot. The visible treat 'still lying there' jumps to the new place and the old one is gone, with nobody picking it up. That is a teleport, which the game rules forbid. The lying treat is also not part of any saved state, so it is gone after a reload. The bag count stays consistent. It only happens in a rare path (the walk back fails or times out), so LOW."
+     }
+    }
+   ]
+  }
+ ]
+}

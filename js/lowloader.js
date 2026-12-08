@@ -178,21 +178,57 @@ function dubinsSample(a, word, R, step) {
       pts.push({ x, z, h: Math.PI / 2 - th });
       return pts;
     }
-// The rig's route from where it stands to a pose: the shortest Dubins path (planned at 1.15 times its turning
-// radius, for room) whose every point is open ground for its planning width; [] if none is (the route
-// planner takes over then). Only short trips in open ground: up to 140 units away.
+// The rig's route from where it stands to a pose: the shortest forward path whose every point is open ground for
+// its planning width, planned at 1.15 times its turning radius (for room). First a single Dubins path; when none
+// fits (a yard too small for the loop it needs), two joined at a pose on open ground between (headings every
+// 45 degrees, on a 12-unit grid round the trip), shortest first. [] if nothing fits within 160 units (the route
+// planner takes over then).
 function articRoute(v, A, from, goal) {
-      const R = A.turnR * 1.15;
-      if (Math.hypot(goal.x - from.x, goal.z - from.z) > 140) return [];
-      const open = (x, z) => (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, A.planWidth / 2)) && !(typeof drvBadGround === 'function' && drvBadGround(x, z));
+      const R = A.turnR * 1.15, D = Math.hypot(goal.x - from.x, goal.z - from.z);
+      if (D > 160) return [];
+      // (its own parked footprint, still in the obstacles the moment he climbs in, and its load don't count)
+      const own = o => o.parkedMachine && (o.parkedMachine === v.id || o.parkedMachine === v.load);
+      const cache = new Map();
+      const open = (x, z) => {
+        const k = Math.round(x) * 100003 + Math.round(z);
+        let r = cache.get(k);
+        if (r === undefined) {
+          r = !(typeof drvBadGround === 'function' && drvBadGround(x, z)) &&
+            !(typeof worldObstacles !== 'undefined' && worldObstacles.some(o => !own(o) && obstacleProbe(o, x, z).d < A.planWidth / 2));
+          cache.set(k, r);
+        }
+        return r;
+      };
+      const clear = (a, word) => dubinsSample(a, word, R, 1).every(p => open(p.x, p.z));
+      const why = [];
       for (const word of dubinsWords(from, goal, R)) {
-        if (word.len > 3 * Math.hypot(goal.x - from.x, goal.z - from.z) + 4 * R) continue;
-        const fine = dubinsSample(from, word, R, 1);
-        if (!fine.every(p => open(p.x, p.z))) continue;
-        if (typeof maintNote === 'function') maintNote('artic-route', { word: word.w, len: +word.len.toFixed(1) });
-        return dubinsSample(from, word, R, 8);
+        if (word.len > 3 * D + (2 * Math.PI + 4) * R) { why.push(word.w + ':long'); continue; }
+        if (clear(from, word)) {
+          if (typeof maintNote === 'function') maintNote('artic-route', { word: word.w, len: +word.len.toFixed(1) });
+          return dubinsSample(from, word, R, 8);
+        }
+        why.push(word.w);
       }
-      if (typeof maintNote === 'function') maintNote('artic-route-none', { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)] });
+      // two legs through a pose between
+      const cands = [], minX = Math.min(from.x, goal.x) - 2.5 * R, maxX = Math.max(from.x, goal.x) + 2.5 * R;
+      const minZ = Math.min(from.z, goal.z) - 2.5 * R, maxZ = Math.max(from.z, goal.z) + 2.5 * R;
+      for (let x = minX; x <= maxX; x += 12) for (let z = minZ; z <= maxZ; z += 12) {
+        if (!open(x, z)) continue;
+        for (let k = 0; k < 8; k++) {
+          const mid = { x, z, h: k * Math.PI / 4 };
+          const w1 = dubinsWords(from, mid, R)[0], w2 = dubinsWords(mid, goal, R)[0];
+          if (w1 && w2) cands.push({ mid, w1, w2, len: w1.len + w2.len });
+        }
+      }
+      cands.sort((p, q) => p.len - q.len);
+      for (let i = 0; i < cands.length && i < 400; i++) {
+        const c = cands[i];
+        if (c.len > 3 * D + 4 * Math.PI * R) break;
+        if (!clear(from, c.w1) || !clear(c.mid, c.w2)) continue;
+        if (typeof maintNote === 'function') maintNote('artic-route', { word: c.w1.w + '+' + c.w2.w, via: [Math.round(c.mid.x), Math.round(c.mid.z)], len: +c.len.toFixed(1) });
+        return dubinsSample(from, c.w1, R, 8).concat(dubinsSample(c.mid, c.w2, R, 8));
+      }
+      if (typeof maintNote === 'function') maintNote('artic-route-none', { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)], why, tried: Math.min(cands.length, 400) });
       return [];
     }
 

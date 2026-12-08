@@ -261,6 +261,17 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
   - Sound effects (2026-12-08, Jeremiah chose "generate SFX, credit them"): 41 ElevenLabs sound effects (wildlife, weather beds, footsteps per surface, vehicles, LA beds, workshop tools) on branch `assets/sfx-elevenlabs` (`7d560f6`), in `assets/audio/sfx/` (5 MB MP3) with credits and prompts in `assets/LICENSES.md`. The ElevenLabs free-plan licence terms could not be read from the build machine (unverified); check them before any commercial release. Not wired yet: the wiring (crossfaded beds, positional sources, footstep surfaces, engine RPM, LA beds only in LA, lazy loading) was sent to the home-world machine as `fix/std-sfx-wire`.
   - Tools (2026-12-08): Graphify (code map) and rtk (output compression) installed on the coordinator machine; procedures in 4.3. The other machines need Jeremiah's approval in each session to install them.
   - "laState is not defined" still happens on the unbundled path even with `1ff8ddd` (lastore.js initLaStoreUI runs before latrip.js). Back with the LA machine.
+- **Status at 02:35 UTC, 2026-12-08 (machines' own reports, branch tips checked on GitHub):**
+  - `fix/std-animals` `08eba9d` (draft PR #134): companions/farm/wildlife fixes, 213/213, six scenarios clean, old save loads. Independent review running before any merge question.
+  - `fix/std-vfx-sound` `8a4f7bd`: 197/197, world audio works (rain raises output; volume slider and mute work). Basement "put away: false" also happens on main, so it is an existing bug, not a regression.
+  - `fix/std-sfx-wire` `e917b96` (contains `fix/std-vfx-sound`): the 41 recorded SFX wired; 41/41 decode live; beds, footsteps, owl and blast heard live; engines, LA beds, farm animals not yet heard live; grinder not wired (no grinding activity).
+  - `fix/std-vehicles2` `26f7b54`: low-loader forward-only Dubins routes; live drive still failing to reach, latest steering fix under test.
+  - `fix/std-la` `2e05204`: Kuber coupe sized to Kelo seated (reclined 36 degrees); final ride proof running.
+  - `fix/std-la-look` `05aa67f`: fountains; proof on `qa-results-la-look`.
+  - `integrate/std` `df4dba4`: ferry pier, observatory, landmark detail, pallet by forklift or load by load; 251/251. Applying the materials decision next.
+  - `fix/std-workshop` `7bc4576` (5 h old): live door-5/hangar/forklift walk still running.
+  - `fix/std-la-hollywood`: not pushed yet.
+  - Tools: rtk installed on the coordinator, the look machine and (building) the LA machine; Graphify on the coordinator, the look machine and the LA look machine. The honesty machine's safety check refused both even with Jeremiah's relayed OK; they need his approval in that session.
 - **Decided by Jeremiah (2026-12-08):**
   - Big projects: BOTH real material quantities (real amounts, bought through the wallet, carried and used up) AND shortened build hours (in game time), so projects finish in a playable span. Sent to the honesty machine.
   - Graphify and rtk approved on every machine (procedure in 4.3).

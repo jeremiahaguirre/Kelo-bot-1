@@ -505,8 +505,9 @@ const KELO_CLIP_DEFS = {
   getInCoupe: { k: [
     [0, { root: 1, tilt: 1 }],
     [0.45, keloClipSquat(0.42, { bodyX: 0.6, headX: 0.45, lArmX: -0.5, rArmX: -0.9, rElbowX: -0.6, rGrip: 0.8, root: 0.9, tilt: 0.75 }), 's'],
-    [1.05, { lLegX: -1.4, rLegX: -1.4, lKneeX: 1.5, rKneeX: 1.5, lift: -0.12, bodyX: 0.55, headX: 0.42, lArmX: -0.5, rArmX: -0.6, root: 0.3, tilt: 0.45 }, 's'],
-    [1.6, kpm(KP.coupe, { lLegX: -1.6, rLegX: -1.6, lKneeX: 1.3, rKneeX: 1.3, bodyX: -0.4, headX: 0.35, root: 0.06, tilt: 0.08 }), 's'],
+    [1.05, { lLegX: -1.4, rLegX: -1.4, lKneeX: 1.5, rKneeX: 1.5, lift: -0.12, bodyX: 0.55, headX: 0.42, lArmX: -0.5, rArmX: -0.6, root: 0.2, tilt: 0.45 }, 's'],
+    [1.35, kpm(KP.coupe, { lLegX: -1.5, rLegX: -1.5, lKneeX: 1.4, rKneeX: 1.4, bodyX: -0.2, headX: 0.55, lift: -0.14, root: 0.08, tilt: 0.2 }), 's'],
+    [1.6, kpm(KP.coupe, { lLegX: -1.6, rLegX: -1.6, lKneeX: 1.3, rKneeX: 1.3, bodyX: -0.5, headX: 0.45, lift: -0.03, root: 0.03, tilt: 0.08 }), 's'],
     [2.05, kpm(KP.coupe, { root: 0, tilt: 0 }), 'b']] },
   coupeRide: { k: [
     [0, kpm(KP.coupe)],

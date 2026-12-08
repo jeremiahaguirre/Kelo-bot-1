@@ -1,0 +1,48 @@
+'use strict';
+
+// js/lacoast.js: LA gulls never land on, under or beside the pier, and never circle through it
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { createGameContext, runInCtx } = require('./harness');
+
+function ctx() {
+  const c = createGameContext([], { LA_BUILDERS: [], LA_U: 1.6, LA_SEA_Y: -0.7 });
+  const fs = require('node:fs'), path = require('node:path');
+  for (const f of ['lapier.js', 'lacoast.js']) runInCtx(c, fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'));
+  // A pier like the real one: the walk from the promenade, the amusement square, the ramp, and the far end
+  runInCtx(c, `var W = { pier: { Y: 1.0, walk: { a: { x: -60, z: -8 }, b: { x: 30, z: 8 } }, sq: { a: { x: -150, z: -30 }, b: { x: -60, z: 30 } },
+    ramp: { a: { x: 30, z: -8 }, b: { x: 42, z: 8 } }, extZ: { z0: -19.2, z1: -12.8 } } };`);
+  return c;
+}
+
+describe('LA gulls and the pier', () => {
+  it('reads the whole footprint from the pier data, far end included', () => {
+    const c = ctx();
+    const boxes = JSON.parse(runInCtx(c, 'JSON.stringify(laPierFootprint(W))'));
+    assert.ok(boxes.length >= 7, `boxes ${boxes.length}`);
+    const minX = Math.min(...boxes.map(b => b.x0));
+    assert.ok(minX < -150 - 60, 'the far-end deck beyond the square is in it');
+  });
+
+  it('never picks a landing spot within the margin of the footprint (5000 samples), though a plain beach pick often would', () => {
+    const c = ctx();
+    const r = JSON.parse(runInCtx(c, `JSON.stringify((() => {
+      const boxes = laPierFootprint(W); let bad = 0, plainBad = 0;
+      for (let i = 0; i < 5000; i++) {
+        const s = laGullBeachSpot(boxes, -260, 40, 0, () => 0);
+        if (laInBoxes(boxes, s.x, s.z, GULL_PIER_MARGIN - 1e-9)) bad++;
+        const x = -260 + Math.random() * 300, z = (Math.random() - 0.5) * 120;
+        if (laInBoxes(boxes, x, z, GULL_PIER_MARGIN)) plainBad++;
+      }
+      return { bad, plainBad };
+    })())`));
+    assert.equal(r.bad, 0);
+    assert.ok(r.plainBad > 500, `the old pick would land on the pier ${r.plainBad} times in 5000`);
+  });
+
+  it('only accepts take-off circles that stay clear of the pier', () => {
+    const c = ctx();
+    assert.equal(runInCtx(c, 'laGullCircleClear(laPierFootprint(W), -20, 40, 32)'), false, 'a circle over the walk');
+    assert.equal(runInCtx(c, 'laGullCircleClear(laPierFootprint(W), -20, 120, 32)'), true, 'a circle well to one side');
+  });
+});

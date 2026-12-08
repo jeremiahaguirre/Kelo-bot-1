@@ -191,15 +191,20 @@ function farmDefaultState() {
     }
 if (typeof state !== 'undefined' && !state.farm) state.farm = farmDefaultState();
 
+// (checked against a template made once: a fresh default is built only when something is missing)
+let farmDefaultTpl = null;
 function farmState() {
       if (!state.farm || typeof state.farm !== 'object' || Array.isArray(state.farm)) state.farm = farmDefaultState();
-      const f = state.farm, d = farmDefaultState();
-      Object.keys(d).forEach(k => {
-        if (f[k] === undefined || f[k] === null && d[k] !== null) f[k] = d[k];
-        else if (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) && (typeof f[k] !== 'object' || Array.isArray(f[k]))) f[k] = d[k];
-        else if (Array.isArray(d[k]) && !Array.isArray(f[k])) f[k] = d[k];
-      });
-      Object.keys(d.land).forEach(k => { if (!Number.isFinite(f.land[k])) f.land[k] = 0; });
+      if (!farmDefaultTpl) farmDefaultTpl = farmDefaultState();
+      const f = state.farm, d = farmDefaultTpl;
+      let fresh = null;
+      const fill = k => (fresh || (fresh = farmDefaultState()))[k];
+      for (const k in d) {
+        if (f[k] === undefined || f[k] === null && d[k] !== null) f[k] = fill(k);
+        else if (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) && (typeof f[k] !== 'object' || Array.isArray(f[k]))) f[k] = fill(k);
+        else if (Array.isArray(d[k]) && !Array.isArray(f[k])) f[k] = fill(k);
+      }
+      for (const k in d.land) { if (!Number.isFinite(f.land[k])) f.land[k] = 0; }
       if (f.log.length > 60) f.log.length = 60;
       return f;
     }

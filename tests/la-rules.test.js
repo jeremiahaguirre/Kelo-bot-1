@@ -302,6 +302,64 @@ describe('LA Kubers: routes and driving', () => {
     assert.equal(r.sameWay, false, 'the car ahead going its way');
     assert.equal(r.across, true, 'a car in it, crossing');
   });
+  it('committed to going through, but held short of the line by a car in the box: waits for green after all', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
+      const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), cx = route.cross[0];
+      // it stands 2 units short of the line, having decided on amber to go on through; the light is red now
+      const d = { car, route, s: cx.s - 1.0 - LA_KUBER.len / 2 - 2, v: 0, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+      cx.decided = true; cx.committed = true; W.signalNs = 'green'; W.signalEw = 'red';
+      // a car crossing stopped in the box holds it, then drives off
+      const other = { pos: { x: cx.c.x, z: cx.c.z }, v: 0, len: 7.68, car: { rotation: { y: Math.PI / 2 } } };
+      W.traffic.cars.push(other);
+      for (let k = 0; k < 120; k++) laDrive(W, d, 1 / 60);
+      W.traffic.cars.length = 0;
+      let minLine = 1e9;
+      for (let k = 0; k < 600; k++) { laDrive(W, d, 1 / 60); minLine = Math.min(minLine, cx.s - 1.0 - (d.s + LA_KUBER.len / 2)); }
+      return { minLine, v: d.v };
+    })()`);
+    assert.ok(r.minLine >= -0.02, `never over the line on red (${r.minLine.toFixed(2)})`);
+    assert.equal(r.v, 0);
+  });
+  it('a crossing: oncoming traffic going straight is not in its way, unless one of them turns left', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const c = { x: 0, z: 0 }, box = 12.1, d = {};
+      // d heading +x; oncoming heading -x (ry = pi) in the box, at 4 units/s
+      const on = { pos: { x: 3, z: -3 }, v: 4, car: { rotation: { y: Math.PI } } }, onLeft = { ...on, signal: 'left' };
+      return { straight: laDriveInBox([on], d, c, box, 1, 0, 1, null), dLeft: laDriveInBox([on], d, c, box, 1, 0, 1, 'left'), oLeft: laDriveInBox([onLeft], d, c, box, 1, 0, 1, null),
+        // a car turning out of the box ahead of it, leaving at 6 units/s: gone before d gets there in 3 s
+        leaving: laDriveInBox([{ pos: { x: 2, z: -8 }, v: 6, car: { rotation: { y: Math.PI / 2 } } }], d, c, box, 1, 0, 3, null),
+        stopped: laDriveInBox([{ pos: { x: 2, z: -8 }, v: 0, car: { rotation: { y: Math.PI / 2 } } }], d, c, box, 1, 0, 3, null) };
+    })()`);
+    assert.equal(r.straight, false, 'both straight on');
+    assert.equal(r.dLeft, true, 'it turns left across them');
+    assert.equal(r.oLeft, true, 'they turn left across it');
+    assert.equal(r.leaving, false, 'a car leaving the box before it gets there');
+    assert.equal(r.stopped, true, 'a car stopped in the box');
+  });
+  it('a stopped car ahead comes into view far enough off to slow for it gently', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `(() => {
+      const P = laKuberStreetSpot(W, { x: -250, z: 60 }), E = laKuberStreetSpot(W, { x: 0, z: 60 });
+      const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER);
+      route.cross.length = 0;
+      const d = { car, route, s: 0, v: LA_KUBER.vMax, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+      const at = laPathAt(route.path, 160, {}), stopped = { pos: { x: at.x, z: at.z }, v: 0, len: 7.68, car: { rotation: { y: 0 } } };
+      W.traffic.cars.push(stopped);
+      let maxB = 0, firstSeen = null;
+      for (let k = 0; k < 60 * 30; k++) {
+        const v0 = d.v; laDrive(W, d, 1 / 60);
+        if (d.why === 'car ahead' && firstSeen === null) firstSeen = 160 - d.s;
+        if (v0 > 0.3) maxB = Math.max(maxB, (v0 - d.v) * 60);
+      }
+      return { maxB, firstSeen, gap: 160 - d.s - LA_KUBER.len / 2 - 7.68 / 2 };
+    })()`);
+    assert.ok(r.firstSeen >= 100, `seen ${r.firstSeen && r.firstSeen.toFixed(1)} units off`);
+    assert.ok(r.maxB <= 4.8 * 1.05, `slows at no more than 3 m/s² (${(r.maxB / 1.6).toFixed(2)} m/s²)`);
+    assert.ok(Math.abs(r.gap - 2.5) < 0.3, `stops 1.6 m behind it (${r.gap.toFixed(2)} units)`);
+  });
   it('people on foot cross with the green going their way, never on amber or red', () => {
     const ctx = setup();
     const r = runInCtx(ctx, `(() => {

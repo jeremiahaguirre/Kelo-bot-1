@@ -1,0 +1,122 @@
+{
+ "branch": "fix/std-la-look",
+ "head": "379ebef",
+ "date": "2026-12-08",
+ "result": {
+  "fixes": {
+   "gates": "Checked out 379ebef in the worktree. Ran node --check on js/*.js, desktop/*.js, scripts/*.mjs and tests/*.js: all passed. Ran npm test: 225/225 passed, 0 failed, including the 5 new tests in tests/lalook.test.js. Did not run build:site or build:web. Nothing was committed or pushed.",
+   "items": [
+    {
+     "id": "1",
+     "status": "FIXED",
+     "severity": "MEDIUM",
+     "file": "js/lalook.js",
+     "line": 79,
+     "evidence": "The laLookInit wrapper on W.dispose now calls laLookWetRestore(W) first (lalook.js:78-80). laLookWetRestore (lalook.js:496-509) copies L.dry back into the shared laMaterials() and sets L.dry=null and L.wetAt=undefined. Exit paths: grep finds laSceneExit called only at latrip.js:731 (normal trip home) and latrip.js:810 (laTripAbortHome, which lastore.js:29 and latrip.js:598/736/746 use). laSceneExit always runs laWorldDispose (latrip.js:489), and that calls W.dispose last (lamap.js:306). Nothing else sets laWorld=null. There is no separate teleport or save/load path that drops the world, and a page reload rebuilds the materials anyway. Ordering against laWorldDispose: the wet keys are in laMaterials(), which is in the `shared` set (lamap.js:293), so they are not disposed before the restore writes to them. The outer laLookBuild wrapper (lalook.js:576-577) calls laLookSkyOff and then the inner wrapper, so the restore still runs. Baseline: after every exit the materials are back to dry, and each new world has L.dry=null, so the next visit's first wet frame (lalook.js:512) captures a dry baseline. Within a visit, a refinish restores before laPbrMaterials. Remaining gap: if the traversal in laWorldDispose (lamap.js:292-304, no try) threw, W.dispose would never run. That was already true before this commit and is unlikely. The test covers two wet visits followed by a dry one, calling W.dispose directly and not through laWorldDispose."
+    },
+    {
+     "id": "2",
+     "status": "FIXED",
+     "severity": "LOW",
+     "file": "js/lalook.js",
+     "line": 529,
+     "evidence": "laLookRefinish now calls laLookWetRestore(W) as its first step (lalook.js:529), before laPbrMaterials(laMaterials()) at 530. The restore puts back the dry roughness, envMapIntensity and colour and clears L.dry and L.wetAt. laPbrMaterials then sets colour from userData.laBase, and on the non-low path also roughness and metalness (lamap.js:143-145 and the roughness line). The low path leaves roughness alone, but the restore has already set it dry. With L.wetAt undefined, the next laLookWetFrame captures a new baseline from the new finish and applies wet again. Test gap: the test calls laLookWetRestore directly, not laLookRefinish."
+    },
+    {
+     "id": "3",
+     "status": "FIXED",
+     "severity": "LOW",
+     "file": "js/lalook.js",
+     "line": 884,
+     "evidence": "F.on is now laLookPumpOn() ? 1 : 0 (lalook.js:884). On the first laLookFountainFrame, F.lastT is undefined, so dtw=0 and F.on stays at the pump state (lalook.js:899-903). Jets, lamps and floor glow follow F.on. Tests at 00:30 (on=0, jets hidden, lamps 0) and at 12:00 (on=1) pass."
+    },
+    {
+     "id": "4",
+     "status": "FIXED",
+     "severity": "LOW",
+     "file": "js/lalook.js",
+     "line": 546,
+     "evidence": "The lookApplyLevelExtras wrapper (lalook.js:544-548) sets every laWorld.laLook.textures entry to min(graphics().anisotropy||1, renderer.capabilities.getMaxAnisotropy()), the same formula realism.js:76 uses for TERRAIN_TEXTURES. It sets needsUpdate only when t.image is present, so textures still loading are not flagged early. The look.js applyGraphicsLevel wrapper (look.js:214) calls lookApplyLevelExtras on level changes. It runs whenever laWorld exists, which means only while in LA. Note: the loop covers all of L.textures, not only the five terrain pictures. That includes the depth DataTexture, the contact, flag, tile and sheet canvas textures and the water normals, so they also get anisotropy and a re-upload on a level change. This is harmless and not a bug, but the comment saying 'five ground pictures' is inaccurate."
+    },
+    {
+     "id": "5",
+     "status": "FIXED",
+     "severity": "LOW",
+     "file": "js/lalook.js",
+     "line": 86,
+     "evidence": "In the dispose wrapper, if laLookRingCtx.W === W it sets C.W and C.L to null and clears C.lawns and C.blocks (lalook.js:85-86). Those four are the only world-derived fields on the context (lalook.js:180). The rest are numbers. Other module-level state in lalook.js: laLookTreeMats holds shared material clones, not the world. LA_LOOK_GROUND_U.keloHMap holds a DataTexture baked once and deliberately kept across visits, not the world (lalook.js:17-35). laLookDotTex is a texture. I found no other module-level reference to W in lalook.js. The step closure in laLookBakeHeights can hold W for a short time while a bake is in progress; that is transient and was already there before this commit."
+    }
+   ]
+  },
+  "gates": {
+   "gates": "Worktree at 379ebef (detached), checked against diff vs 67c7894 (js/lalook.js and tests/lalook.test.js only). Nothing committed or pushed. js/lalook.js was restored after the mutations, and `git status` is clean apart from the local node_modules.\n- Syntax loop (js, desktop, scripts, tests): all pass (SYNTAX_OK).\n- npm run build:site: succeeded. It bundled 164 scripts and 19 LA scripts and printed \"_site/ is ready\". _site was removed afterwards.\n- npm test with node_modules symlinked to /home/user/kelo-bot-1/node_modules: 220/225 passed, 5 failed. All 5 failures are the new lalook tests, each with MODULE_NOT_FOUND for node_modules/three/build/three.cjs. The shared install has three 0.128.0 (see node_modules/.package-lock.json), but package.json and package-lock.json pin 0.187.0, and 0.128 has no three.cjs. This is a stale local install, not a fault in the code.\n- npm test with a private worktree node_modules (the same symlinks, with three replaced by three@0.187.0 from npm pack in the scratchpad): 225/225 passed. tests/lalook.test.js alone: 5/5 passed.\n- Mutant: `git checkout 67c7894 -- js/lalook.js`, then `node --test tests/lalook.test.js` gave 2 passed, 3 failed. Failures: 'two rainy visits, then a dry one' (deepEqual mismatch, so the wet look builds up), 'a level change while wet starts from the dry look again' (laLookWetRestore is not defined), and 'a night arrival (00:30) finds the pump off' (expected on 0, actual 1). Still passing: 'rain darkens and smooths the asphalt' and 'a midday arrival finds it running', which are baseline behaviour. Restored with `git checkout 379ebef -- js/lalook.js`.\n- Extra mutant: deleting only the `laLookWetRestore(W)` line inside laLookRefinish left all 5 tests passing (5/5). Restored afterwards.",
+   "items": [
+    {
+     "id": "1",
+     "status": "FIXED",
+     "file": "js/lalook.js",
+     "line": 79,
+     "evidence": "W.dispose, added in laLookInit, now calls laLookWetRestore(W) first. That function (lines 496-509) copies the saved L.dry roughness, envMapIntensity and color back onto the shared laMaterials() and clears L.dry. The laWorldDispose path in lamap.js:306 calls W.dispose. Test 'two rainy visits, then a dry one' passes on 379ebef and fails on 67c7894."
+    },
+    {
+     "id": "2",
+     "status": "FIXED",
+     "file": "js/lalook.js",
+     "line": 529,
+     "evidence": "laLookRefinish now calls laLookWetRestore(W) before laPbrMaterials, and that sets L.dry = null and L.wetAt = undefined (lines 507-508). Confirmed by reading the code. The test covering this calls laLookWetRestore directly, not laLookRefinish (see T2)."
+    },
+    {
+     "id": "3",
+     "status": "FIXED",
+     "file": "js/lalook.js",
+     "line": 884,
+     "evidence": "F.on is now laLookPumpOn() ? 1 : 0. The pump hours are [6.5, 23), so at 00:30 F.on starts at 0 and laLookFountainFrame (lerp toward pump=0) leaves the jets hidden and the lamps at opacity 0. The night-arrival test passes on 379ebef and fails on 67c7894 (actual 1)."
+    },
+    {
+     "id": "4",
+     "status": "FIXED",
+     "file": "js/lalook.js",
+     "line": 545,
+     "evidence": "The lookApplyLevelExtras wrapper now sets anisotropy to min(graphics().anisotropy, max supported) on every texture in laWorld.laLook.textures, setting needsUpdate when there is an image. It runs after the base level extras and does not require inLA. Confirmed by reading the code only; no test covers it (see T3)."
+    },
+    {
+     "id": "5",
+     "status": "FIXED",
+     "file": "js/lalook.js",
+     "line": 85,
+     "evidence": "W.dispose now nulls laLookRingCtx.W and .L and empties lawns and blocks when C.W === W. Confirmed by reading the code only; no test covers it (see T4)."
+    },
+    {
+     "id": "T1",
+     "status": "NEW",
+     "severity": "LOW",
+     "file": "tests/lalook.test.js",
+     "line": 11,
+     "evidence": "The tests require node_modules/three/build/three.cjs (three >= ~0.160). The local /home/user/kelo-bot-1/node_modules has three 0.128.0 even though package.json pins 0.187.0, so npm test there gives 220/225 with 5 MODULE_NOT_FOUND failures. CLAUDE.md's '220/220' baseline only holds after `npm ci`. The tests do not skip when three.cjs is missing, so a stale install shows up as a hard failure."
+    },
+    {
+     "id": "T2",
+     "status": "NEW",
+     "severity": "LOW",
+     "file": "tests/lalook.test.js",
+     "line": 76,
+     "evidence": "'a level change while wet starts from the dry look again' calls laLookWetRestore(W) directly rather than laLookRefinish(W). Deleting the laLookWetRestore call from laLookRefinish still leaves 5/5 passing, so finding #2's refinish wiring is not regression-protected."
+    },
+    {
+     "id": "T3",
+     "status": "NEW",
+     "severity": "LOW",
+     "file": "tests/lalook.test.js",
+     "evidence": "No test exercises the lookApplyLevelExtras anisotropy update (finding #4). grep for 'anisotropy' in the test only finds the graphics() stub."
+    },
+    {
+     "id": "T4",
+     "status": "NEW",
+     "severity": "LOW",
+     "file": "tests/lalook.test.js",
+     "evidence": "No test checks that W.dispose releases laLookRingCtx (finding #5). grep for laLookRingCtx in the test finds no matches."
+    }
+   ]
+  }
+ }
+}

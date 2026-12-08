@@ -1,0 +1,268 @@
+{
+ "branch": "fix/std-animals",
+ "commit": "08eba9d",
+ "date": "2026-12-08",
+ "method": "two independent reviewers (correctness, integration), each finding adversarially verified by a separate agent reading the code; no browser run",
+ "results": [
+  {
+   "dim": "correctness",
+   "checked": [
+    "git fetch; origin/fix/std-animals = 08eba9dc; reviewed git diff origin/main...origin/fix/std-animals (23 files) in a worktree at that commit",
+    "node --check on js/*.js desktop/*.js scripts/*.mjs tests/*.js: all pass",
+    "npm test: 213/213 pass (57 suites); build:site and build:web both build",
+    "No duplicate top-level function/let/const/class names across js/*.js; every helper farmhaul.js calls exists in the bundle",
+    "farmhaul.js read in full: hauler legs and pose, visit, hens, supplies, deadstock",
+    "farm.js, farm2.js, farmlife.js, farmdata.js, farm2year.js diffs: incoming/departures, starvation, death notices, herd turn-out margin, hand feeding, egg packing, toHaul",
+    "farm2view.js: spokes and routes, farm2Place3D, sprite step, separation, area clamp, instanced draw",
+    "companions.js: water and no-go tests, planning and detours, step and separation, bot and pet update, chatter and diary, chat, call, petting, treats, fetch (flight, bounce, roll, chase, carry)",
+    "wildlife.js: ranges, spot checks, flee, deer update and step checks, flocks (take-off floor, landing, roost), perches, sky waypoints",
+    "pastimes.js fishing: frozen-lake gate, fish length, landing animation; lacoast.js gulls; itemuse/agent pet-treat kind; longterm field guide",
+    "Checked and found fine: findPath restores currentPathPartial; a calf's dam is stored as an id; w is defined in farm2Day; LA ticks get dt in seconds; DISPOSAL_PIT has r",
+    "Not reported, as unconfirmed: inputs re-ordered while supplies wait in toHaul (farmInputLines uses farmStock only; whether the timing happens was not shown)",
+    "Not verified by running: geometry of the herd routes against the farm buildings, and real on-screen behaviour (no browser run)",
+    "Removed the scratch worktree (scratchpad/wt) with git worktree remove --force; the main working tree was not touched"
+   ],
+   "findings": [
+    {
+     "id": "F1",
+     "severity": "high",
+     "file": "js/farmhaul.js",
+     "line": 181,
+     "claim": "The hauler's busy flag is cleared while the rig is still on its outbound leg. A second visit started in that window makes the rig jump back to the lane start, leaves the first trip's sold cattle still aboard, and can hide the truck in the middle of the second job.",
+     "evidence": "Lines 181-187 start the out-leg as a detached `(async () => { await farmHaulDrive(legs.out...); await farmHaulWaitUnseen(..., 600000); } finally { farmHaulHide(); })()`, which is not awaited. `return gotIn` (188) then runs, and the outer `finally { farmHaulBusy = false; }` (189) fires at once. Several things can start a new visit right after: farm2SellCalf, farm2SellSurplus and farm2Beef each call farm2ShipDepartures (farm2year.js ~650/665/679), and the 'receive' and 'ship' chores (farm2year.js:102-103) can too. When one does, farmHaulDrive (69) overwrites `farmHaulV.run`, so the first leg's promise never resolves and its `finally` never runs. `farmHaulPlace(P, 0, rev)` (71) then puts the truck at legs.into[0]. The wait at 129 only checks that the lane start is out of view, not where the truck is now, so the truck vanishes from view. `farmHaulV.aboard = farmHaulV.aboard || []` (162) keeps the previous trip's boarded sprites. If the first visit's out-leg is instead sitting in farmHaulWaitUnseen, its later farmHaulHide() hides the truck and trailer and deletes the boarded sprites while the second visit is still loading.",
+     "dim": "correctness",
+     "verdict": {
+      "real": true,
+      "reason": "Confirmed in the code at origin/fix/std-animals:js/farmhaul.js. Lines 181-187 start the out-leg as a detached async IIFE that is never awaited. `return gotIn` (188) then runs, and the outer `finally { farmHaulBusy = false; }` (189) clears the busy flag while the rig is still driving out (`farmHaulDrive(legs.out)`) or still inside the up-to-600s `farmHaulWaitUnseen`.\n\nA second visit can start in that window. `farm2ReceiveAnimals` (230) and `farm2ShipDepartures` (244) both call `farmHaulVisit`, and so do the 'ship'/'receive' chores and the sell paths in farm2year.js (103, 650, 665, 679). A 'ship' chore followed directly by a 'receive' chore is enough.\n\nWhen the second visit reaches `farmHaulDrive`, line 69 overwrites `farmHaulV.run`. The first leg's resolve is never called, so its `finally`/`farmHaulHide` never runs from that path. `farmHaulPlace(P, 0, rev)` (71) jumps the rig to the start of the lane.\n\nThe first trip's boarded sprites stay aboard. `farmHaulV.aboard` was not cleared, and line 162 only does `aboard = aboard || []`, so `farmHaulCarry` keeps carrying them and the second load is appended after them.\n\nIf the first out-leg had already finished driving and was in `farmHaulWaitUnseen(legs.out[last], 600000)`, its later `farmHaulHide()` (108-111) sets the truck and trailer invisible and deletes the aboard sprites mid-second-visit. The second visit's own wait gives up after 180s (129), well before the first's 600s timeout, so the two can overlap. While the rig is parked loading (no run), nothing makes the truck visible again, so it stays hidden.\n\nThe defect is clearly present."
+     }
+    },
+    {
+     "id": "F2",
+     "severity": "high",
+     "file": "js/farmhaul.js",
+     "line": 141,
+     "claim": "Bought animals are added to the herd and flock one at a time, but X.incoming is cleared only after the whole visit. A save taken mid-visit, followed by a reload, brings the hauler again and adds the same cattle and hens a second time, free.",
+     "evidence": "farmHaulVisit pushes each cow with `X.herd.push(a)` (141), then waits `farmPause(2500)` per cow, up to 60 s for the walk (155), and then farmHaulHens (179). That function does `X.flock.n += k` per crate trip (211), and each trip has two `farmGo(..., 240000)` calls (206, 209). farm2ReceiveAnimals sets `X.incoming = []` only after all of this returns (232). main.js:657 saves every 20 s, and agent.js:1693 saves on beforeunload. After a reload, farm2Incoming() is still non-empty, so the plan step (farm2.js:369 via farm2WelcomeAnimals) or the 'receive' chore (farm2year.js:102) runs farm2ReceiveAnimals again. Each farm2HaulNewCow (192-198) calls farm2NewAnimal, which mints new animals with new ids, so the herd is duplicated without any second payment.",
+     "dim": "correctness",
+     "verdict": {
+      "real": true,
+      "reason": "I read the code on origin/fix/std-animals and the duplication path is real. I did not run it to reproduce.\n\n1. Animals are added while the visit is still running. In js/farmhaul.js, farmHaulVisit builds each cow with farm2HaulNewCow, which calls farm2NewAnimal and so gives every cow a new id. It then does `X.herd.push(a)` one cow at a time, with `await farmPause(2500)` after each. Next it waits up to 60 s for the walk to the gate. The hens are added in farmHaulHens with `X.flock.n += k` per crate, and each crate trip has two `farmGo(..., 240000)` calls.\n2. The order is only cleared at the end. farm2ReceiveAnimals sets `X.incoming = []` only after `await farmHaulVisit(...)` returns.\n3. All of this state is saved. X is farmState().mixed, which is state.farm.mixed (farmdata.js:196, farmlife.js:28). main.js saves every 20 s and again on visibilitychange and pagehide. agent.js also saves pending changes on beforeunload and pagehide. So a save can hold the larger herd and flock with X.incoming still full.\n4. After a reload, farm2Incoming() is still non-empty, so the hauler comes again. The plan step 'animals' (farm2.js:267) calls farm2WelcomeAnimals, which calls farm2ReceiveAnimals while farm2Incoming().length is non-zero (farm2.js:367-370). The 'receive' chore (farm2year.js:102) does the same once the plan is finished. Each run makes new cows with new ids and adds the hens again.\n\nNothing in farmHaulVisit or farm2ReceiveAnimals checks for or undoes a visit that was cut off, and nothing marks the order as already delivered. The same cattle and hens are added a second time with no second payment."
+     }
+    },
+    {
+     "id": "F3",
+     "severity": "medium",
+     "file": "js/farmhaul.js",
+     "line": 206,
+     "claim": "Several steps the branch adds as physical ignore whether Kelo actually got there. Hens are added to the run, supplies are credited at the shed, and eggs go into the cooler even when his walk or drive failed.",
+     "evidence": "farmGo returns false after being stuck for 25 s or on timeout (farm.js:98-111), and farmDrive returns that same value (farm.js:136-140). farmHaulHens ignores `await farmGo(from, 240000)` (206) and `await farmGo(at, 240000)` (209), then does `X.flock.n += k` (211) and places the hens at the run (214) anyway. farmHaulSupplies ignores `await farmDrive(truck, po)` (265), the drive to the shed (268) and `await farmGo(po, 600000)` (271); only the final hand-truck leg is checked (277). It then runs `farmAdd(k, H[k])` (281). farm2CollectEggs ignores `await farmGo(farm2Spot(cool ? 'packshed' : 'farmhouse'), 240000)` (farm2year.js:458) and still stores the eggs. So FARM-11 ('eggs carried to the cooler', 'supplies hauled out') is not enforced, and the rule that Kelo physically does each task can be broken.",
+     "dim": "correctness",
+     "verdict": {
+      "real": true,
+      "reason": "Confirmed on origin/fix/std-animals. farmGo (js/farm.js:98-111) returns false when Kelo has been stuck for 25 s or the time runs out, and farmDrive passes that value back (farm.js:136-140). All the lines the finding cites are new on this branch (diff against the merge-base with origin/main), and none of them uses that result:\n- farmHaulHens (js/farmhaul.js:206, 209) ignores both `await farmGo(...)` calls, then still does `X.flock.n += k` and places the hen sprites at the run.\n- farmHaulSupplies ignores `farmDrive(truck, po)`, the drive back to the shed and `farmGo(po, 600000)`, then still runs `farmAdd(k, H[k])` and clears toHaul. Only the final hand-truck leg is checked (`if (!ok) return {type:'time'...}`).\n- farm2CollectEggs (js/farm2year.js:458) ignores the walk to the packshed or farmhouse, then still runs farm2StoreAdd('eggs', dozen).\nSo when a walk or drive fails, hens, supplies and eggs are credited anyway. The branch checks one leg in farmHaulSupplies, so it clearly meant to check legs and is inconsistent about it. Two things soften this. Ignoring farmGo's result was already common in older farm2year.js code (the hayshed, coop and pen walks at the merge-base). And the damage only happens when movement fails (stuck or out of time). Even so, the code plainly shows the defect the finding describes."
+     }
+    },
+    {
+     "id": "F4",
+     "severity": "medium",
+     "file": "js/farmhaul.js",
+     "line": 24,
+     "claim": "The parked trailer stands on the cattle's pen-barn route, so any cow moving between pen and barn while the hauler is at the gate walks through it.",
+     "evidence": "legs.back ends with the truck at farm-local (66, 21) (24). The trailer runs from the hitch at d = 21 + 4.4 = 25.4 to the rear at d = 21 + FARM_HAUL_DIM.rigL (13.9) = 34.9, along x = 66 (farm2models.js:590; farmHaulPose 49-52). The pen-barn route FARM2_SPOKES.barn is [[66,38],[66,36],[66,34],[50,34],...] (farm2view.js:187), so the waypoint (66,34) lies inside the trailer. Two cases send cows along it while the rig is parked. First, at night or out of season, farm2Place3D sends newly unloaded cattle to 'barn' (farm2view.js:232, 266). Second, sold cows coming from the barn are routed along the reversed barn spoke, then to the trailer rear (farmhaul.js:166). farm2Separate (farm2view.js:368-386) avoids only other animals and Kelo, not the trailer.",
+     "dim": "correctness",
+     "verdict": {
+      "real": true,
+      "reason": "I confirmed this in the code at 08eba9d. The parked trailer sits on the pen-barn route, and nothing keeps the cattle out of it.\n\nWhere the trailer parks: the `back` leg ends with the truck at farm-local (66, 21), reversing (farmhaul.js:24). With `rev` set, farmHaulPose places the hitch and rear further along the leg, past its end (farmhaul.js:49-52; farmHaulAt continues past the last point). That puts the hitch at d=25.4 and the rear at d=21+13.9=34.9 (FARM_HAUL_DIM, farm2models.js:590). farmWorld is linear in d (farmland.js:39-42), so the trailer lies along x=66. The trailer model has a 2.2 m neck, so the box itself runs from d\u224827.6 to 34.9. It is 2.1 m wide, so x runs from about 64.95 to 67.05.\n\nWhere the route goes: FARM2_SPOKES.barn is [[66,38],[66,36],[66,34],[50,34],...] (farm2view.js:186). The waypoint (66,34) is 0.9 m inside the rear of the box. The next leg, from (66,34) west to (50,34), crosses the box's west side wall.\n\nWhen cows use it while the rig is parked:\n1. Bought cattle: after unloading, farm2Place3D() runs before the gate closes and the rig drives off. At night or out of the grazing season, once the stalls are built, farm2AreaKey returns 'barn' (farm2view.js:232). farm2SendTo then routes the cows along the barn spoke from the pen.\n2. Sold cattle: departures keep their old sprite area, which can be 'barn'. They are routed with farm2RouteBetween(s.area,'pen'), which is the reversed barn spoke: (50,34) to (66,34) and on to the pen gate. Then the code pushes T.r, sending them back south to the trailer rear (farmhaul.js:166). So they cross the trailer's side wall on the way in.\n3. Herd cows: any herd cow sent to the barn while the rig is parked takes the same path.\n\nNothing pushes cattle out of the trailer. farm2Separate (farm2view.js:368-386) only keeps animals apart from each other and from Kelo. The `parked` userData flag is set but never read by animal movement.\n\nWhat I did not check: I verified this by reading the code only. I did not run the game or see the clipping on screen."
+     }
+    },
+    {
+     "id": "F5",
+     "severity": "medium",
+     "file": "js/companions.js",
+     "line": 1529,
+     "claim": "The fetch ball bounces with no collision check, so it can pass through the house or into the lake. The COMPANIONS-10 / PET-6 ask (check the flight path) is only partly met.",
+     "evidence": "In companionFetchFrame, the 'flight' branch (1529-1537) integrates x/y/z and bounces (`ball.vy = -ball.vy * COMPANION_BALL_BOUNCE; ball.vx *= 0.8`) without calling companionNoGo or pointBlocked. Only the 'roll' branch checks for collisions (1544). pickFetchLandingSpot (~1607-1625) checks only the first touchdown point and the ground line to it. Worked by hand from companionThrowVelocity, so an estimate, not a run: a 13-unit throw at 35\u00b0 from about 1.95 u height lands with vy \u2248 11 and vx \u2248 11 u/s. The bounces then carry it about 6.7 + 3.0 + 1.3 \u2248 11 units past the checked spot before it rolls. The yard is about 16 units from the lake's shoreZ.",
+     "dim": "correctness",
+     "verdict": {
+      "real": true,
+      "reason": "Confirmed from the code at origin/fix/std-animals:js/companions.js. In companionFetchFrame, the flight branch (lines 1529-1537) moves x/y/z and bounces (vy = -vy*0.55, vx/vz *= 0.8) without calling companionNoGo, pointBlocked or segmentClear. Only the roll branch (line 1544) checks for collisions. pickFetchLandingSpot (about lines 1607-1624) checks only the first landing point and that point's ground segment from the thrower (segmentClear). It also keeps the landing point only 1.0 unit inside companionLakeMaxZ. I redid the bounce sums by hand with the real constants (U=1.6, so G=15.7 u/s\u00b2, h0\u22481.4); this is arithmetic, not a run. A 13-unit throw comes in at vx\u224811.2 and vy\u224810.3. It then bounces about 6.5, 2.9 and 1.3 units (about 10.7 in all) in the throw direction with no check, then starts rolling at about 5.8 u/s. So a bounce can carry the ball through a wall or past the shoreline. The roll check does not undo this: once the ball is already inside a blocked footprint, the `!pointBlocked(ball.x, ball.z)` clause lets it keep rolling, and companionNoGo would only stop it in the water. The finding's numbers are close to mine (it says about 11 units). The defect is real."
+     }
+    },
+    {
+     "id": "F6",
+     "severity": "medium",
+     "file": "js/companions.js",
+     "line": 700,
+     "claim": "The robot counts 'tools handed' and 'crates carried', says so out loud and writes it in the diary, even while it is still far from Kelo or the welding table. COMPANIONS-4 / WILDLIFE-23 are only half fixed.",
+     "evidence": "`welding = c.mode === 'follow' && state.currentLocKey === 'weld' && !state.isWalking` (700) and `hauling = c.mode === 'follow' && carriedObject && state.isWalking && !state.riding` (701) never check distance. callCompanions puts the bot in follow mode from any distance (~1776-1779). It then shows the tool, says `Here, ${kinds[c.toolIdx].name}!` and runs companionBumpStat('toolsHanded') (851-862) while still rolling toward the weld spot. It also shows the crate and bumps 'cratesCarried' (845-846) while far behind him. companionChatterTick then writes those counts into the diary (1060-1061). Compare the bedside watch, which is gated on actually reaching the bed (restingAtBed, 811/877).",
+     "dim": "correctness",
+     "verdict": {
+      "real": true,
+      "reason": "The finding holds. I checked it against origin/fix/std-animals:js/companions.js (08eba9d).\n\n- **No distance check.** Line 700 is `welding = c.mode==='follow' && state.currentLocKey==='weld' && !state.isWalking` and line 701 is `hauling = c.mode==='follow' && carriedObject && state.isWalking && !state.riding`. Neither looks at kd (the bot's distance to Kelo) or at the distance to the weld spot.\n- **Follow mode starts at any distance.** callCompanions (1772-1776) sets mode='follow' wherever the bot is, and stretches followUntil by up to 60 s for a far-off bot. While following, the goal code sends the bot to the weld spot when welding is true, and it chases Kelo or his trail when kd > 6. So the bot can be in follow mode, still rolling over from far away, while welding or hauling is already true.\n- **Effects fire before it arrives.**\n  - The crate becomes visible and 'cratesCarried' goes up on the rising edge of hauling (845-846).\n  - At the welding table the tool shows, it says `Here, ${kinds[c.toolIdx].name}!` and 'toolsHanded' goes up (851-862). This can happen on the first frame, because companionWeldSince starts at t and cycle < 0.05 is true, and none of it is gated on reaching the weld spot.\n- **The diary repeats the inflated counts.** companionChatterTick writes 'handed me tools at the welding table N times' and 'carried a crate beside me N times' (1062-1063).\n- **The bedside watch is gated, these are not.** The watch uses restingAtBed, which requires goalD < 0.35 (804, 877). Nothing similar guards the tool and crate counts.\n\nOne part I did not check: the claim that COMPANIONS-4 / WILDLIFE-23 are 'half fixed'. That depends on what those tickets ask for. The defect in the code itself is confirmed."
+     }
+    },
+    {
+     "id": "F7",
+     "severity": "medium",
+     "file": "js/farmhaul.js",
+     "line": 214,
+     "claim": "Hens delivered at night, in rain, or on a frozen (winter) day are placed in the run, then snapped through the coop wall into the coop on the next frame.",
+     "evidence": "farmHaulHens calls farm2Place3D() (212). That creates the new hen sprites with area = 'coop' whenever farm2HensIndoors() is true (night, isRaining, or farmDayInfo(...).frozen; farm2view.js:218-221, 278, 284), with an empty path. Line 214 then moves those sprites to the run (`s.x = at.x ...; s.z = run.z0 + 0.6 ...`) without changing s.area or giving them a path. farm2AnimalsFrame clamps every sprite with no pending path into its area's rectangle (farm2view.js:406-411). The coop rectangle (x 42-46.4, farm2view.js:197) is several metres from the run (x 47.5-56, farmdata.js:608), so the hens jump through the wall in one frame.",
+     "dim": "correctness",
+     "verdict": {
+      "real": true,
+      "reason": "The finding holds on origin/fix/std-animals (08eba9d). I read the code but did not run it.\n\n1. In farmHaulHens (farmhaul.js), after X.flock.n += k, the code calls farm2Place3D(). For each new index i < n that has no sprite yet, farm2Place3D creates one with farm2NewSprite(id, 'hen', p.x, p.z, henArea). That sprite starts with path: [], pi: 0 and mode 'graze'.\n2. henArea = farm2HensIndoors() ? 'coop' : 'run'. farm2HensIndoors() is true when wn.isNight is set, when isRaining() is true, or when farmDayInfo(farmDayNow()).frozen is true.\n3. Line 214 then sets s.x to at.x plus a small jitter and s.z to run.z0 + 0.6\u20131.0, which is inside the run. It does not change s.area and does not set a path.\n4. In farm2AnimalsFrame, farm2StepSprite does not walk the hen anywhere: its mode is not 'walk' and it has no waypoint. The clamp loop then runs. It skips a sprite only when it is dead, boarded, or still has waypoints left (path.length > pi). Here 0 > 0 is false, so the hen is clamped into Ar[s.area], which is the coop rectangle.\n5. The coop is at x 42\u201346.4, d 102.6\u2013105.4 (FARM2_AREAS_M.coop). The run is at x 47.5\u201356, d 100\u2013108 (farmdata.js:608). The two rectangles do not overlap, so the hen jumps out of the run into the coop in a single frame, ignoring the pop-door spoke. The clamp waits only if the camera is far away (the d0 > 330 early return).\n\nIn daytime dry weather henArea is 'run' and the placement is consistent, so the defect only shows at night, in rain, or on frozen days, as the finding says."
+     }
+    },
+    {
+     "id": "F8",
+     "severity": "medium",
+     "file": "js/companions.js",
+     "line": 1890,
+     "claim": "A treat is used up from the Post Office bag before the pet eats it. If the pet never reaches it, Kelo says he keeps it for later, but it is never put back.",
+     "evidence": "dropPetTreat runs `useUpItem(bag, 1, ...)` (1890) as soon as he crouches, before the pet eats. If the pet does not eat within about 20 s (the 80 \u00d7 250 ms loop), the `!T.done` branch hides the mesh and says `${n} didn't come for it. I'll keep it for later.` (1910). Nothing gives the use back to state.supplies, so a paid treat is lost. Separately, on the `!there` early return (1887), and when useUpItem fails, the pet is left in the 'wait' mode companionWalkTo set, with modeUntil = clock + 70 s. Unlike petCompanion, dropPetTreat never calls companionReleaseWait.",
+     "dim": "correctness",
+     "verdict": {
+      "real": true,
+      "reason": "The main claim holds on origin/fix/std-animals. In js/companions.js, dropPetTreat calls useUpItem(bag, 1, ...) at line 1890, after he arrives and crouches but before the pet eats. useUpItem (js/itemuse.js:365) lowers state.supplies[key].cur right away, and when that empties a package it calls forgetItem and may delete the supply entry. If T.done is still false after 80 \u00d7 250 ms (about 20 s), the branch at lines 1907-1913 only hides the mesh, clears companionTreat and says \"I'll keep it for later.\" Nothing puts the use back into state.supplies, so a treat that came through the Post Office is lost while the speech says it was kept. If that was the last treat, noteRanOut may also file a restock request.\n\nThe secondary claim is also accurate. companionWalkTo (line 1076) sets c.mode='wait' and modeUntil=clock+70. dropPetTreat never calls companionReleaseWait, so on the !there return (line 1887) and on a failed useUpItem the pet stays in wait mode for up to about 70 s. On the success and timeout paths, p.mode is changed to 'eat', so the wait mode is replaced there. This part is minor: petCompanion's own !there path does not release the wait either."
+     }
+    },
+    {
+     "id": "F9",
+     "severity": "low",
+     "file": "js/companions.js",
+     "line": 1756,
+     "claim": "When Kelo gives up on a ball he can't reach, the ball disappears in view, although the comment says it stays where it lies.",
+     "evidence": "In playFetch, the path 'I can't get to the ball from here. I'll leave it.' breaks out of the loop with the ball state 'rest' out in the yard. The finally block's comment says '(it is still out there: it stays where it lies until he goes for it next time)'. The code there then sets `F.ball.state = 'pocket'` unconditionally (1753) and `p.ball.visible = false` (1756), so the ball vanishes on screen.",
+     "dim": "correctness",
+     "verdict": {
+      "real": true,
+      "reason": "The finding holds on origin/fix/std-animals (08eba9d). I checked it against js/companions.js on that branch.\n\n1. **Kelo can give up with the ball still in the yard.** In `playFetch`, when `companionKeloFetchesBall(F)` returns false (he can't get within 1.3 of the ball), the code says \"I can't get to the ball from here. I'll leave it.\" and breaks out of the loop. The ball's state at that point is 'rest' (or 'flight'), out in the yard.\n\n2. **The comment and the code disagree.** In the `finally` block, line 1750 says \"(it is still out there: it stays where it lies until he goes for it next time)\". But line 1753 sets `F.ball.state = 'pocket'` for every case, line 1755 sets `companionFetch = null`, and line 1756 sets `p.ball.visible = false`.\n\n3. **`p.ball` is the ball you see on screen.** `companionFetchFrame` places it at `ball.x/y/z` and sets `visible = ball.state !== 'pocket'` (lines 1557-1559). That function only runs while `companionFetch` is set (line 1507). Once the game ends, nothing makes the ball visible again, so it disappears from the yard.\n\n4. **Nothing remembers where it lay.** The next `playFetch` makes a brand-new `F.ball` that starts in Kelo's hand (state 'kelo', line 1678), so there is no ball \"where it lies\" for him to go back for.\n\nThe ball vanishing on screen contradicts what the comment describes. This is a minor visual and consistency defect, so low severity fits."
+     }
+    },
+    {
+     "id": "F10",
+     "severity": "low",
+     "file": "js/farmhaul.js",
+     "line": 64,
+     "claim": "'Nobody is watching' is tested by camera distance alone, much closer than the distance farm animals are drawn at. Deadstock removal and the rig appearing or disappearing can pop in plain view.",
+     "evidence": "farmHaulUnseen returns true when the camera is more than 140 units (or 160 in farmHaulDeadstockTick, 300/308) from the spot. It has no frustum or occlusion test. farm2AnimalsFrame keeps drawing animals until the camera is 330 units from the barn (farm2view.js:394). A dead cow at 161-330 units (about 100-206 m) is deleted from farm2V.sprites (302) while still drawn and possibly on screen. The rig appearing at the lane end (129) and farmHaulHide (186) use the same test.",
+     "dim": "correctness",
+     "verdict": {
+      "real": true,
+      "reason": "The code on origin/fix/std-animals (08eba9d) matches the finding. In js/farmhaul.js:64, farmHaulUnseen only checks the camera's horizontal distance (default far=140; farmHaulDeadstockTick passes 160 at lines 300 and 308). There is no frustum, facing or occlusion test. The animals stay on screen well past that distance. js/farm2view.js:394 keeps updating and drawing the instanced animals until the camera is 330 units from the barn. js/farm.js:1651 hides the farm group only when the camera is 420 or more units from the farm site's bounds, so beyond 330 the animals are still drawn, just frozen. FARM_U is 1.6 (farmdata.js:14), so 160 units is about 100 m, close enough for a cow lying dead to be clearly visible. When the camera is 160 to 330 units from a dead cow's sprite, farmHaulDeadstockTick deletes it from farm2V.sprites (line 302). On the next animal frame the instance count drops and the cow vanishes, whichever way the camera is facing. The same distance-only test decides when the truck and trailer appear at the lane end (lines 129 and 116) and when farmHaulHide makes them invisible after the default 140-unit wait (lines 185-186, 109). A rig about 90 m away can therefore appear or vanish in view. The comment at line 63 says the goal is 'no pop-in', and these thresholds sit well inside the draw distance, so the defect is real. Severity is low because it is only visual."
+     }
+    },
+    {
+     "id": "F11",
+     "severity": "low",
+     "file": "js/lacoast.js",
+     "line": 1306,
+     "claim": "A gull can soar in a tiny circle at full speed and spin several times a second.",
+     "evidence": "On take-off, laBuildGulls sets `u.cx = u.x + (Math.random() - 0.5) * 30; u.cz = u.z + (Math.random() - 0.5) * 30; u.r = Math.hypot(u.x - u.cx, u.z - u.cz) || 20`. The radius can therefore be anywhere from 0 to about 21 units, with no minimum. The soar step is `u.ang += speed / u.r * dt` with speed = 9 \u00d7 1.6 = 14.4 u/s. With r = 0.5 that is about 29 rad/s (about 4.6 turns a second) on a circle 1 unit across. Line number approximate: it is the soar-start line in the new laBuildGulls tick.",
+     "dim": "correctness",
+     "verdict": {
+      "real": true,
+      "reason": "The defect is real. I confirmed it at origin/fix/std-animals:js/lacoast.js lines 1306-1310. When a gull takes off, the code sets cx and cz to u.x and u.z plus a random offset of up to \u00b115 on each axis. It then sets u.r = Math.hypot(u.x-u.cx, u.z-u.cz) || 20. Nothing sets a minimum radius, so r can be any value from 0 to about 21.2. The `|| 20` fallback only applies when r is exactly 0. The soar step is u.ang += speed / u.r * dt, with speed = 9*M and M = 1.6 (line 1272), so speed is 14.4 u/s. When r is small the turn rate becomes very large. At r = 0.5 it is about 28.8 rad/s, which is about 4.6 turns a second. Each soar start draws a new random radius, so this case will come up in normal play. The heading follows -u.ang, so the bird model also spins visibly. Severity is low because the bug is cosmetic."
+     }
+    }
+   ]
+  },
+  {
+   "dim": "integration",
+   "checked": [
+    "Fetched origin and created a separate worktree of origin/fix/std-animals at 08eba9d (the existing scratchpad/wt was another task's worktree at b15fe82, so it was left alone). Removed it afterwards; the main working tree was not touched.",
+    "Merge base ba0a9f7. Since then main has changed only GEMINI.md and brain/growth.json, so no JS from main can conflict.",
+    "node --check over js/*.js, desktop/*.js, scripts/*.mjs and tests/*.js: all passed.",
+    "npm test: 213 tests in 57 suites, 213 pass, 0 fail (CLAUDE.md's figure of 59/59 is out of date).",
+    "npm run build:site and npm run build:web both succeed. The build's acorn name check found no duplicate top-level names across 165 main + 16 LA scripts; new top-level function laBuildGulls in lacoast.js does not collide.",
+    "New top-level const/let names used across files (FARM2_BREEDS, FARM2_POSE, FARM_HAUL_DIM): defined in farm2models.js, which loads before farm2view.js and farmhaul.js, and used only inside functions, so no temporal-dead-zone risk. index.html gains farmhaul.js after farm2view.js.",
+    "Old saves: farmlife farm2Default adds incoming/departures, and farm2State fills them plus flock.dead/hungry. farmToHaul() defaults F.toHaul. companionStartSpot falls back when entry.spot is missing. The FIELD_SPECIES change is safe because eagle/fox/whale were never recorded on main.",
+    "farmState/farm2State template caching: the cached template is used only for type checks, and fresh defaults are built for fills, so no shared-object aliasing.",
+    "Per-frame code: farm2AnimalsFrame reuses farm2Tmp scratch objects. farm2Separate is O(n^2) over non-hen sprites only (herd capped at 60). wildStepOk's deer loop covers a small herd. companionStep plans at most once per second per companion (findPath allocates a grid on each call, but not every frame). wildSpotOk uses the shared obstacleProbeOut.",
+    "LA layer: the gull tick gets dt from latrip.js:949. wildRecordSighting comes from the main bundle. Farm supply hauling is gated by keloIsFree, and the LA trip keeps state.isBusy true. Gulls use 3 birds without shadows on Low, and nothing is seasonal (no winter in LA).",
+    "itemuse 'pet treats' kind and agent.js categorizeItem: treats are requested via addItemRequest (the Post Office path), not given out of nowhere."
+   ],
+   "findings": [
+    {
+     "id": "F1",
+     "severity": "high",
+     "file": "js/longterm-ui.js",
+     "line": 228,
+     "claim": "Field guide sightings that the branch now writes from real sightings (wildlife.js wildRecordSighting, the LA gulls in lacoast.js, the meteor in longterm-world.js) get wiped within about 50 s. longterm-ui.js loads `lt` once at page load (line 10). Its keloEveryFrame legacy step then persists that stale object whenever runAutonomousLegacyStep returns a note, which its step-5 pool does on every pass while he is not asleep or busy. That save overwrites fieldGuide in localStorage.",
+     "evidence": "wildlife.js:1166-1173 does loadLongTerm -> recordFieldSighting -> saveLongTerm on a fresh copy. longterm-ui.js:10 `const lt = api.loadLongTerm(...)` is loaded once, and line 228 calls persist() = saveLongTerm(lt) with the stale copy. I reproduced it in node using js/longterm-data.js: after the wildlife-style sighting the saved fieldGuide was ['mule_deer']; after the UI's runAutonomousLegacyStep + saveLongTerm it was []. The Field Guide panel also renders from the same stale `lt`, so new sightings never show without a reload.",
+     "dim": "integration",
+     "verdict": {
+      "real": true,
+      "reason": "Confirmed from the code on origin/fix/std-animals. js/longterm-ui.js:10 loads `const lt = api.loadLongTerm(localStorage)` once, and persist() (line 19) does saveLongTerm(lt). saveLongTerm (longterm-data.js:149-150) is a plain setItem(JSON.stringify(lt)) with no merge. The keloEveryFrame step runs every 50 s while he is not asleep or busy. It calls runAutonomousLegacyStep, and that function's step-5 pool (longterm-data.js:436-460) always returns a non-empty string, so `if (note) persist()` (line 228) fires on essentially every pass. wildRecordSighting (wildlife.js ~1166-1173) loads a fresh copy, records the sighting and saves it, so the UI's next save overwrites fieldGuide with its stale copy. The meteor path in longterm-world.js:311-312 has the same problem: it saves its own copy, loaded once at line 240, and the UI's copy then clobbers it. The panel also renders lt.fieldGuide from the stale object. The stale-object pattern already existed for the aurora, but the sightings this branch adds get lost because of it. I did not rerun the node reproduction or check the lacoast gull call site separately (lacoast.js has no direct saveLongTerm, so it likely goes through wildRecordSighting)."
+     }
+    },
+    {
+     "id": "F2",
+     "severity": "medium",
+     "file": "js/farmhaul.js",
+     "line": 141,
+     "claim": "If the page reloads during a hauler visit, the animals are duplicated. Bought cattle go into X.herd one at a time (and hens into X.flock.n on each crate trip, line 211) during farmHaulVisit. X.incoming is cleared only after the whole visit returns (line 232). A save taken mid-visit therefore holds both the new animals and the pending incoming order, and after a reload the hauler delivers them again.",
+     "evidence": "farmhaul.js:139-151 runs X.herd.push(a) followed by `await farmPause(2500)` per cow, plus a wait of up to 60 s (line 155), hen trips of up to 240 s each (206-215), and the drive in and back. Only then does farm2ReceiveAnimals run `X.incoming = []` (line 232). main.js:657 saves state every 20 s with perfEvery(20000, savePersistentBrainState). After a reload, farm2Incoming() is still non-empty: the farm:mixed plan's 'animals' step calls farm2WelcomeAnimals -> farm2ReceiveAnimals again, as does the 'receive' chore (farm2year.js:102), and farmHaulVisit pushes another farm2HaulNewCow set.",
+     "dim": "integration",
+     "verdict": {
+      "real": true,
+      "reason": "Confirmed on origin/fix/std-animals. In farmhaul.js, farmHaulVisit pushes each bought cow into X.herd straight away (line 141) and adds hens to X.flock.n on every crate trip (line 211). Between those steps it awaits several long pauses: 2.5 s per cow, up to 60 s for the walk to the gate, and two farmGo calls of up to 240 s each per crate trip. X.incoming is cleared only after farmHaulVisit returns, in farm2ReceiveAnimals (line 232). Both values are saved: state.farm.mixed is in neither TRANSIENT_STATE_KEYS nor the separately stored BRAIN_PARTS, main.js:657 runs savePersistentBrainState every 20 s, and a pending save is flushed on beforeunload. A save taken mid-visit therefore holds the new animals and the non-empty incoming list together. After a reload, farm2Incoming() is still non-empty. The 'animals' plan step (farm2.js:267) calls farm2WelcomeAnimals, which calls farm2ReceiveAnimals (farm2.js:369-370), and so does the 'receive' chore (farm2year.js:102). Either one runs farmHaulVisit again, which builds fresh cows with farm2HaulNewCow/farm2NewAnimal (new ids, so nothing de-duplicates them) and adds the hens to X.flock.n a second time. Nothing in the code marks a delivery as in progress or guards against delivering it twice."
+     }
+    },
+    {
+     "id": "F3",
+     "severity": "medium",
+     "file": "js/farmhaul.js",
+     "line": 189,
+     "claim": "farmHaulBusy is reset as soon as the visit returns, while the rig is still driving out in a detached async block (lines 181-187). A second visit started in that window (the 'ship' chore, or farm2SellCalf / farm2SellSurplus / farm2Beef each calling farm2ShipDepartures right away) overwrites farmHaulV.run. The departing drive's promise never resolves, so its finally/farmHaulHide never runs, and the truck jumps from mid-lane to the lane start.",
+     "evidence": "Line 189: `} finally { farmHaulBusy = false; }` runs at `return gotIn` (188), before `await farmHaulDrive(legs.out...)` and farmHaulWaitUnseen(..., 600000) in the IIFE have finished. farmHaulDrive (66-72) assigns `farmHaulV.run = {...resolve}` and calls farmHaulPlace(P, 0), which teleports the shared truck and trailer. The new visit waits only until legs.into[0] is unseen (line 129), not the truck's current visible position. farmHaulV.aboard (sold cattle from the first trip) is not cleared, so those cattle ride along on the next trip.",
+     "dim": "integration",
+     "verdict": {
+      "real": true,
+      "reason": "The code at 08eba9d shows the defect. In farmHaulVisit (js/farmhaul.js 122-190), the outbound drive runs in a detached IIFE (181-187), and the function then hits `return gotIn` (188), so `finally { farmHaulBusy = false; }` (189) runs while the truck is still driving out or waiting up to 600 s to be unseen. Nothing else guards a new visit: git grep finds no other checks of farmHaulBusy, farmHaulV.run or truck visibility. A second visit can come from the chore at farm2year.js:103 (which offers 'ship' whenever live departures exist), from receive (farm2ReceiveAnimals), or from farm2SellCalf / farm2SellSurplus / farm2Beef (farm2year.js 650/665/679), each of which awaits farm2ShipDepartures right away. That second visit waits only on legs.into[0], and only for up to 180 s before going ahead anyway (line 129). It then calls farmHaulDrive(legs.into), which sets `farmHaulV.run = {...new resolve}` (line 69) and calls farmHaulPlace(P, 0) (line 71). That teleports the one shared truck and trailer to the start of the lane. farmHaulFrame only resolves the current run (line 83), so the first drive's promise never settles and its finally/farmHaulHide never runs. farmHaulV.aboard is therefore never cleared, and the second visit keeps it (`farmHaulV.aboard || []`, line 162), so the sold cattle from the first trip ride along on the next one (farmHaulCarry, line 82)."
+     }
+    },
+    {
+     "id": "F4",
+     "severity": "medium",
+     "file": "js/farmhaul.js",
+     "line": 263,
+     "claim": "Supplies are booked onto the farm even if he never got to the Post Office. Against the rule that Kelo does every task himself: in the truck branch neither farmDrive result is checked, and in the walking branch the farmGo(po) result is ignored. If he gets stuck (farmGo returns false after 25 s without moving) or times out, the code still runs farmAdd for every pending key.",
+     "evidence": "Lines 264-269: `await farmDrive(truck, po); ... await farmDrive(truck, {shed})` with return values discarded (farm.js:131-141 returns farmGo's ok). Line 271: `await farmGo(po, 600000);` is unchecked; only the shed leg (275-277) is checked. Line 281: `keys.forEach(k => { farmAdd(k, H[k]); delete H[k]; })` runs unconditionally after that.",
+     "dim": "integration",
+     "verdict": {
+      "real": true,
+      "reason": "Confirmed on origin/fix/std-animals. In js/farmhaul.js farmHaulSupplies, the truck branch (lines 264-269) discards the return values of both `await farmDrive(truck, po)` and the drive to the shed. farmDrive (farm.js:131-141) returns farmGo's ok, and farmGo (farm.js:98+) returns false when he is stuck for 25 s or when the timeout runs out. In the walking branch, `await farmGo(po, 600000)` at line 271 is also unchecked. Only the shed leg on foot is checked (`if (!ok) return {type:'time'...}`). Line 281 `keys.forEach(k => { farmAdd(k, H[k]); delete H[k]; })` then runs no matter what. So if he never reaches the Post Office, the supplies are still added to the farm and removed from toHaul. With the truck, this happens even if neither leg arrives."
+     }
+    },
+    {
+     "id": "F5",
+     "severity": "low",
+     "file": "js/pastimes.js",
+     "line": 330,
+     "claim": "New scripted animations are driven by requestAnimationFrame or the render loop, so they freeze in a hidden tab, and Kelo stays isPracticing until the tab is shown. This affects the fish lift and release (pastimes.js), the hauler gate (farmhaul.js:98-105, raw rAF) and the hauler drive (farmhaul.js:66-84, which resolves only from keloEveryFrame hooks run by the render loop). scene.js provides keloNextFrame/keloTween with a 250 ms timer fallback for exactly this case, but they are not used here.",
+     "evidence": "pastimes.js landing and release loops call `requestAnimationFrame(lift)` / `requestAnimationFrame(go)` inside awaited Promises. farmhaul.js:103 uses `requestAnimationFrame(step)`, and farmHaulDrive's promise resolves only in farmHaulFrame, which is registered via keloEveryFrame (line 317) and run from runKeloFrameHooks in the render loop (scene.js:2630). scene.js:2599-2615 documents the hidden-tab fallback (keloNextFrame setTimeout 250).",
+     "dim": "integration",
+     "verdict": {
+      "real": true,
+      "reason": "The finding holds on origin/fix/std-animals, and the severity is low. In js/pastimes.js, the fish lift and release loops are new in this branch (the diff adds the lines at +477 and +511). They advance only through `requestAnimationFrame(lift)` and `requestAnimationFrame(go)`, inside Promises the fishing routine awaits. The `finally` block that sets `state.isPracticing = false` runs only after those Promises resolve. In js/farmhaul.js, farmHaulGate (lines 95-106, also new) uses a raw `requestAnimationFrame(step)`. farmHaulDrive (line 66) resolves only from farmHaulFrame. That function is registered with keloEveryFrame (line 317), and runKeloFrameHooks calls it only from the render loop (scene.js line ~3108), which `requestAnimationFrame(animateDiorama)` drives. No other caller of runKeloFrameHooks or any hidden-tab ticker exists; the only visibilitychange handler saves state. Browsers stop requestAnimationFrame callbacks in a hidden tab, so these awaits stall until the tab is shown again. scene.js (lines ~2599-2628) has keloNextFrame and keloTween, with a 250 ms setTimeout fallback commented as being for hidden tabs, and this new code does not use them. The effect is a stalled scripted activity, not a crash or lost data. It continues once the tab is visible again."
+     }
+    },
+    {
+     "id": "F6",
+     "severity": "low",
+     "file": "js/companions.js",
+     "line": 1893,
+     "claim": "A treat the pet never comes for is still used up, although Kelo says he keeps it. useUpItem(bag, 1) runs before the treat is put down. If the pet does not eat it within about 20 s, the code hides the mesh and says \"I'll keep it for later\" but never returns the treat to the bag. He also does not walk over to pick it up; it simply disappears.",
+     "evidence": "companions.js dropPetTreat: `const used = useUpItem(bag, 1, ...)` comes before placing the treat. The not-eaten branch (`if (!T.done) { if (T.mesh) T.mesh.visible = false; ... state.speechBubble = `${n} didn't come for it. I'll keep it for later.`; return false; }`) has no supply refund.",
+     "dim": "integration",
+     "verdict": {
+      "real": true,
+      "reason": "I confirmed this in the code on origin/fix/std-animals (08eba9d), js/companions.js, dropPetTreat. At line 1890, `useUpItem(bag, 1, ...)` takes the treat out of the supply before the treat is put down at line 1896. The branch where the pet does not eat it (lines 1906-1912) runs after a wait of 80 x 250 ms, about 20 s. It only hides the mesh, clears companionTreat and says \"I'll keep it for later\". Its own comment says \"he picks it back up and puts it in the bag\". No code returns the item to the supply and Kelo does no pick-up action. Nothing else in companions.js puts the treat back either. companionTreat is only set to done or null at lines 1497-1501 (when the pet eats it) and at 1909. So a treat the pet never eats is lost, and the treat vanishes with no walk to pick it up, which goes against what the speech bubble says. Severity is low."
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -11,6 +11,9 @@
 //     needed and set it down. It can ride the car elevator between floors like any vehicle.
 
 const FORKLIFT_RE = /fork ?lift|lift truck/i;
+// The big hangar's own forklift (step b): bought from his wallet and kept at its own charger there
+const FORKLIFT_NORTH_NAME = 'An electric forklift for the big hangar';
+const FORKLIFT_NORTH_RE = /big hangar/i;
 // The charger and the pallet racking stand in the Workshop's north wing (WS_WING.spots, js/workshopbuilding.js)
 const FORKLIFT_CHARGER = (() => {
   const S = WORKSHOP_SITE, c = WS_WING.spots.charger;
@@ -154,6 +157,7 @@ if (typeof tripCanStep === 'function') {
 if (typeof parkingSlotsFor === 'function') {
   const baseParkingSlots = parkingSlotsFor;
   parkingSlotsFor = function (type, name) {
+    if (type && type.kind === 'forklift' && FORKLIFT_NORTH_RE.test(String(name || ''))) return [[FORKLIFT_NORTH_CHARGER.park.x, FORKLIFT_NORTH_CHARGER.park.z, FORKLIFT_NORTH_CHARGER.park.rotY]];
     if (type && type.kind === 'forklift') return [[FORKLIFT_CHARGER.park.x, FORKLIFT_CHARGER.park.z, FORKLIFT_CHARGER.park.rotY]];
     return baseParkingSlots(type, name);
   };
@@ -165,7 +169,7 @@ if (typeof GEAR_KNOWHOW !== 'undefined' && !GEAR_KNOWHOW.some(r => r.key === 'fo
 if (typeof ITEM_MODEL_RULES !== 'undefined') ITEM_MODEL_RULES.unshift([/fork ?lift|lift truck/, () => forkliftModel()]);
 
 function theForklift() {
-      return (state.vehicles || []).find(v => FORKLIFT_RE.test(v.name)) || null;
+      return (state.vehicles || []).find(v => FORKLIFT_RE.test(v.name) && !FORKLIFT_NORTH_RE.test(v.name)) || null;
     }
 
 function forkliftCharge(v) {
@@ -222,8 +226,8 @@ function buildForkliftCharger3D() {
       if (typeof perfEvery === 'function') perfEvery(5000, forkliftChargeTick); else setInterval(forkliftChargeTick, 5000);
     }
 
-function forkliftChargerShow(v) {
-      const u = forkliftChargerGroup && forkliftChargerGroup.userData;
+function forkliftChargerShow(v, group = forkliftChargerGroup) {
+      const u = group && group.userData;
       if (!u) return;
       const c = forkliftCharge(v) / 100;
       u.bar.scale.y = Math.max(0.05, c);
@@ -234,6 +238,9 @@ function forkliftChargerShow(v) {
 
 // Plugged in: it charges a little every few seconds (about 8 minutes from flat to full)
 function forkliftChargeTick() {
+      const n = theNorthForklift();
+      if (n && n.plugged) n.charge = Math.min(100, forkliftCharge(n) + 1);
+      if (n) forkliftChargerShow(n, forkliftNorthChargerGroup);
       const v = theForklift();
       if (!v) return;
       if (v.plugged) v.charge = Math.min(100, forkliftCharge(v) + 1);
@@ -367,7 +374,7 @@ function forkliftWanted() {
 if (typeof registerVehicle === 'function') {
   const baseRegisterVehicle = registerVehicle;
   registerVehicle = function (name, ...rest) {
-    if (FORKLIFT_RE.test(String(name || '')) && theForklift()) return null;
+    if (FORKLIFT_RE.test(String(name || '')) && (FORKLIFT_NORTH_RE.test(String(name)) ? theNorthForklift() : theForklift())) return null;
     return baseRegisterVehicle(name, ...rest);
   };
 }
@@ -375,7 +382,7 @@ if (typeof registerVehicle === 'function') {
 // Old saves: a second forklift record goes (the first, the one every job drives, stays with its charge),
 // and the forklift at rest stands at its charger, not wherever an overflow slot once put it
 function forkliftTidyOnLoad() {
-      const all = (state.vehicles || []).filter(v => FORKLIFT_RE.test(v.name || ''));
+      const all = (state.vehicles || []).filter(v => FORKLIFT_RE.test(v.name || '') && !FORKLIFT_NORTH_RE.test(v.name || ''));
       const keep = all[0] || null;
       const extra = all.slice(1);
       if (extra.length) state.vehicles = state.vehicles.filter(v => !extra.includes(v));
@@ -389,7 +396,7 @@ function forkliftTidyOnLoad() {
         // What was tidied goes in his diary. A second forklift that really came (two of them among his
         // things) stays his, as a belonging in his things, not a second truck at the one charger; a record
         // with no delivery behind it is only taken off the floor.
-        const owned = typeof ownedItemNames === 'function' ? ownedItemNames().filter(n => FORKLIFT_RE.test(n)).length : 0;
+        const owned = typeof ownedItemNames === 'function' ? ownedItemNames().filter(n => FORKLIFT_RE.test(n) && !FORKLIFT_NORTH_RE.test(n)).length : 0;
         const bits = [];
         if (extra.length) bits.push(owned >= 2 ? `a second forklift had been parked as well (it was delivered twice); there is one charger, so the spare stays with my things and only one stands at the charger`
           : `a second forklift was showing that never came in the mail; I took it off the floor, nothing of mine is gone`);
@@ -775,72 +782,7 @@ async function forkliftCarryBuildParts(p, sub, planFn = forkliftPartsPlan) {
               ctx.say('The forklift does not fit that way', `I can't get the forklift through with the ${what}: ${plan.fail}. I'll carry them by hand.`);
               return false;
             }
-            // the parts, on a pallet in parking bay 1 (on the floor) or on the racking's beam
-            if (forkliftPartsPallet && forkliftPartsPallet.parent) forkliftPartsPallet.parent.remove(forkliftPartsPallet);
-            const high = plan.from === 'the pallet racking';
-            const pallet = palletModel(what);
-            pallet.scale.setScalar(FORKLIFT_SCALE);
-            pallet.position.set(S.x + plan.stage.x, wsGroup.position.y + WS_F1 + (high ? FORKLIFT_RACK_Y + 0.06 - WS_F1 : 0), S.z + plan.stage.z);
-            pallet.rotation.y = plan.legs[0].poses[plan.legs[0].poses.length - 1].ry;
-            scene.add(pallet);
-            forkliftPartsPallet = pallet;
-            workshopTrip.forkliftPallet = pallet;
-            v.plugged = false;
-            forkliftChargerShow(v);
-            ctx.say(`Forklift: fetching the ${what}`, `The ${what} are on a pallet in ${plan.from}. Beacon on, forks low.`);
-            const H = high ? FORKLIFT_PICK_H : 0.25;
-            for (const leg of plan.legs) {
-              if (leg.kind === 'drive' || leg.kind === 'back') {
-                ctx.say(`Forklift: ${leg.say.toLowerCase()}`);
-                workshopTrip.forkliftLeg = leg;
-                // (window.__wsHold = 'forklift' holds the loaded drive half way, for a picture)
-                // (window.__wsHold = 'forklift:haul road' holds the loaded leg whose words include 'haul road')
-                const want = String(window.__wsHold || ''), which = want.split(':')[1];
-                const holdHere = leg.loaded && leg.kind === 'drive' && /forklift/i.test(want) && (!which || leg.say.toLowerCase().includes(which.toLowerCase()));
-                const half = holdHere ? Math.floor(leg.poses.length / 2) : leg.poses.length;
-                await forkliftDrivePoses(v, leg.poses.slice(0, half + 1), leg.outside);
-                if (holdHere) {
-                  window.__wsHeld = 'forklift';
-                  const t0 = Date.now();
-                  while (window.__wsHold && /forklift/i.test(window.__wsHold) && Date.now() - t0 < 600000) await tripPause(100);
-                  window.__wsHeld = null;
-                  await forkliftDrivePoses(v, leg.poses.slice(half), leg.outside);
-                }
-              } else if (leg.kind === 'lift') {
-                ctx.say(`Forklift: picking up the ${what}`);
-                const m = vehicleMeshes[v.id];
-                if (pallet.parent) pallet.parent.remove(pallet);
-                pallet.scale.setScalar(1);
-                pallet.position.set(0, 0, 0);
-                if (m && m.userData.load) m.userData.load.add(pallet);
-                await forkliftAnim(high ? 2500 : 1400, k => forkliftMast(v, k * H, k * 0.08));
-                if (high) await forkliftAnim(2000, k => forkliftMast(v, H - k * (H - 0.25), 0.08));
-              } else if (leg.kind === 'lower') {
-                ctx.say(`Forklift: setting the ${what} down by the build`);
-                await forkliftAnim(1400, k => forkliftMast(v, 0.25 * (1 - k), 0.08 * (1 - k)));
-                const wp = pallet.getWorldPosition(new THREE.Vector3());
-                if (pallet.parent) pallet.parent.remove(pallet);
-                pallet.position.set(wp.x, wsGroup.position.y + WS_F1, wp.z);
-                pallet.rotation.y = mesh.rotation.y;
-                pallet.scale.setScalar(FORKLIFT_SCALE);
-                scene.add(pallet);
-                (state.workshop.pallets = state.workshop.pallets || []).unshift({ what, x: wp.x, z: wp.z, at: Date.now() });
-                if (state.workshop.pallets.length > 6) state.workshop.pallets.length = 6;
-              }
-            }
-            v.x = mesh.position.x; v.z = mesh.position.z; v.rotY = mesh.rotation.y;
-            // (the battery: the run's driving time against FL_BATTERY_HOURS of driving on a full charge)
-            const driveS = plan.legs.filter(l => l.poses).reduce((t, l) => t + flPosesSeconds(l.poses), 0);
-            plan.used = Math.round(driveS / 3600 / FL_BATTERY_HOURS * 100 * 100) / 100;
-            plan.driveS = Math.round(driveS);
-            v.charge = Math.max(0, Math.round((forkliftCharge(v) - plan.used) * 100) / 100);
-            v.plugged = true;
-            forkliftChargerShow(v);
-            if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 3);
-            state.diaryEntries.unshift({ time: 'In the hangar', location: 'his Workshop', mood: `🏗️ Forklifted the ${what}`.slice(0, 80),
-              vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-              text: `Dear Diary, the ${what} for my ${String(p.bom.name).toLowerCase()} were on a pallet in ${plan.from}. ${plan.north ? 'I drove the forklift through door 4, picked the pallet up, drove it out of door 1 and up the haul road to my big hangar, in at its back door, set it down beside the build and drove home to the charger' : 'I drove the forklift from its charger through door 5, picked the pallet up, set it down beside the build and plugged the forklift back in'} (${Math.round(plan.driveS / 60)} minutes of driving, ${plan.used}% of the battery). Battery at ${Math.round(v.charge)}%.` });
-            ctx.say(`Forklift: the ${what} are by the build`, `The ${what} are beside the ${String(p.bom.name).toLowerCase()}. Forklift back on charge at ${Math.round(v.charge)}%.`);
+            await forkliftRunPlan(v, plan, p, what, ctx.say);
             return true;
           } finally {
             workshopTrip.vehicle = null;
@@ -857,6 +799,79 @@ async function forkliftCarryBuildParts(p, sub, planFn = forkliftPartsPlan) {
       } finally {
         forkliftBusy = false;
       }
+    }
+
+// Drive a planned run (forkliftPartsPlan, forkliftHaulPlan, forkliftNorthPlan): the parts pallet put where
+// it waits, each leg driven, the pallet picked up and set down, the battery and the diary
+async function forkliftRunPlan(v, plan, p, what, say) {
+      // the parts, on a pallet in parking bay 1 (on the floor) or on the racking's beam
+      if (forkliftPartsPallet && forkliftPartsPallet.parent) forkliftPartsPallet.parent.remove(forkliftPartsPallet);
+      const high = plan.from === 'the pallet racking';
+      const pallet = palletModel(what);
+      pallet.scale.setScalar(FORKLIFT_SCALE);
+      pallet.position.set(WORKSHOP_SITE.x + plan.stage.x, (plan.floorY !== undefined ? plan.floorY : wsGroup.position.y + WS_F1) + (high ? FORKLIFT_RACK_Y + 0.06 - WS_F1 : 0), WORKSHOP_SITE.z + plan.stage.z);
+      pallet.rotation.y = plan.legs[0].poses[plan.legs[0].poses.length - 1].ry;
+      scene.add(pallet);
+      forkliftPartsPallet = pallet;
+      workshopTrip.forkliftPallet = pallet;
+      v.plugged = false;
+      forkliftChargerShow(v, plan.charger || forkliftChargerGroup);
+      say(`Forklift: fetching the ${what}`, `The ${what} are on a pallet in ${plan.from}. Beacon on, forks low.`);
+      const H = high ? FORKLIFT_PICK_H : 0.25;
+      for (const leg of plan.legs) {
+        if (leg.kind === 'drive' || leg.kind === 'back') {
+          say(`Forklift: ${leg.say.toLowerCase()}`);
+          workshopTrip.forkliftLeg = leg;
+          // (window.__wsHold = 'forklift' holds the loaded drive half way, for a picture)
+          // (window.__wsHold = 'forklift:haul road' holds the loaded leg whose words include 'haul road')
+          const want = String(window.__wsHold || ''), which = want.split(':')[1];
+          const holdHere = leg.loaded && leg.kind === 'drive' && /forklift/i.test(want) && (!which || leg.say.toLowerCase().includes(which.toLowerCase()));
+          const half = holdHere ? Math.floor(leg.poses.length / 2) : leg.poses.length;
+          await forkliftDrivePoses(v, leg.poses.slice(0, half + 1), leg.outside);
+          if (holdHere) {
+            window.__wsHeld = 'forklift';
+            const t0 = Date.now();
+            while (window.__wsHold && /forklift/i.test(window.__wsHold) && Date.now() - t0 < 600000) await tripPause(100);
+            window.__wsHeld = null;
+            await forkliftDrivePoses(v, leg.poses.slice(half), leg.outside);
+          }
+        } else if (leg.kind === 'lift') {
+          say(`Forklift: picking up the ${what}`);
+          const m = vehicleMeshes[v.id];
+          if (pallet.parent) pallet.parent.remove(pallet);
+          pallet.scale.setScalar(1);
+          pallet.position.set(0, 0, 0);
+          if (m && m.userData.load) m.userData.load.add(pallet);
+          await forkliftAnim(high ? 2500 : 1400, k => forkliftMast(v, k * H, k * 0.08));
+          if (high) await forkliftAnim(2000, k => forkliftMast(v, H - k * (H - 0.25), 0.08));
+        } else if (leg.kind === 'lower') {
+          say(`Forklift: setting the ${what} down by the build`);
+          await forkliftAnim(1400, k => forkliftMast(v, 0.25 * (1 - k), 0.08 * (1 - k)));
+          const wp = pallet.getWorldPosition(new THREE.Vector3());
+          if (pallet.parent) pallet.parent.remove(pallet);
+          pallet.position.set(wp.x, plan.floorY !== undefined ? plan.floorY : wsGroup.position.y + WS_F1, wp.z);
+          pallet.rotation.y = vehicleMeshes[v.id].rotation.y;
+          pallet.scale.setScalar(FORKLIFT_SCALE);
+          scene.add(pallet);
+          (state.workshop.pallets = state.workshop.pallets || []).unshift({ what, x: wp.x, z: wp.z, at: Date.now() });
+          if (state.workshop.pallets.length > 6) state.workshop.pallets.length = 6;
+        }
+      }
+      const mesh = vehicleMeshes[v.id];
+      v.x = mesh.position.x; v.z = mesh.position.z; v.rotY = mesh.rotation.y;
+      // (the battery: the run's driving time against FL_BATTERY_HOURS of driving on a full charge)
+      const driveS = plan.legs.filter(l => l.poses).reduce((t, l) => t + flPosesSeconds(l.poses), 0);
+      plan.used = Math.round(driveS / 3600 / FL_BATTERY_HOURS * 100 * 100) / 100;
+      plan.driveS = Math.round(driveS);
+      v.charge = Math.max(0, Math.round((forkliftCharge(v) - plan.used) * 100) / 100);
+      v.plugged = true;
+      forkliftChargerShow(v, plan.charger || forkliftChargerGroup);
+      if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 3);
+      state.diaryEntries.unshift({ time: 'In the hangar', location: plan.place || 'his Workshop', mood: `🏗️ Forklifted the ${what}`.slice(0, 80),
+        vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+        text: `Dear Diary, the ${what} for my ${String(p.bom.name).toLowerCase()} were on a pallet in ${plan.from}. ${plan.story || (plan.north ? 'I drove the forklift through door 4, picked the pallet up, drove it out of door 1 and up the haul road to my big hangar, in at its back door, set it down beside the build and drove home to the charger' : 'I drove the forklift from its charger through door 5, picked the pallet up, set it down beside the build and plugged the forklift back in')} (${Math.round(plan.driveS / 60)} minutes of driving, ${plan.used}% of the battery). Battery at ${Math.round(v.charge)}%.` });
+      say(`Forklift: the ${what} are by the build`, `The ${what} are beside the ${String(p.bom.name).toLowerCase()}. Forklift back on charge at ${Math.round(v.charge)}%.`);
+      return true;
     }
 
 // --- Out along the haul road to the big hangar ---------------------------------------------------------
@@ -1096,4 +1111,228 @@ function flPosesSeconds(poses) {
         t += Math.max(Math.hypot(b.x - a.x, b.z - a.z) / FL_SPEED, Math.abs(Math.atan2(Math.sin(b.ry - a.ry), Math.cos(b.ry - a.ry))) / FL_TURN_SPEED);
       }
       return t;
+    }
+
+// --- Step (b): a forklift and charger of the big hangar's own ------------------------------------------
+// Jeremiah (2026-12-08): big-hangar jobs get their own forklift, so the shop's stays in the shop. It is not
+// given: he buys it from his own wallet through the Post Office (a used 2 t electric counterbalance truck
+// with its charger), it comes in the mail like anything else, and once he has picked it up he goes to the
+// big hangar and puts the charger up on the back wall before it is used.
+// Price: used 2 t (4,000 lb) electric counterbalance trucks are listed at about $13,000-$23,000; Machinio
+// lists the Toyota 8FBE20U this one is sized on at $20,950-$23,400. $21,500 with its charger.
+const FORKLIFT_NORTH_PRICE = 21500;
+const FORKLIFT_NORTH_SELLER = 'Okanagan Lift Truck Sales';
+const FORKLIFT_NORTH_DELIVERY_HOURS = 4;          // world hours from the order to the Post Office
+
+function theNorthForklift() {
+      return (state.vehicles || []).find(v => FORKLIFT_RE.test(v.name) && FORKLIFT_NORTH_RE.test(v.name)) || null;
+    }
+
+// Its charger: on the big hangar's back (south) wall at parking 3, the truck parked in that bay facing east
+// (world coordinates; the big hangar is js/workshopnorth.js, loaded later, so worked out when asked)
+function forkliftNorthCharger() {
+      const H = NORTH_HANGAR, S = WORKSHOP_SITE;
+      // (facing east: he gets on from the north side, the open floor, not from against the wall; the charger
+      // is behind it, at its counterweight)
+      const park = flSnap({ x: H.x + 17.5 - S.x, z: H.z + H.d / 2 - 3.4 - S.z }, 0);
+      return { x: H.x + 14.6, z: H.z + H.d / 2 - 0.45, ry: -Math.PI / 2, park: { x: S.x + park.x, z: S.z + park.z, rotY: 0 } };
+    }
+const FORKLIFT_NORTH_CHARGER = { get park() { return forkliftNorthCharger().park; } };
+
+let forkliftNorthChargerGroup = null;
+function buildForkliftNorthCharger3D() {
+      if (forkliftNorthChargerGroup || typeof scene === 'undefined' || !scene || typeof NORTH_HANGAR === 'undefined') return;
+      const C = forkliftNorthCharger(), y = WORKSHOP_PAD_Y + 0.12;
+      const g = forkliftNorthChargerGroup = new THREE.Group();
+      g.position.set(C.x, y, C.z);
+      g.rotation.y = C.ry;
+      g.userData.isWorkshop = true;
+      mmRBox(g, 0.25, 0.8, 0.55, 'lightGrey', 0, 1.0, 0, { r: 0.03 });
+      const bar = mmBox(g, 0.02, 0.5, 0.08, mmGlow('window'), -0.13, 1.15, 0.15);
+      bar.material.emissive.setHex(0x22c55e);
+      mmBox(g, 0.05, 1.6, 0.05, 'steel', 0.08, 1.8, -0.2);
+      const cable = mmCable(g, [[-0.13, 1.0, -0.1], [-0.3, 0.7, -0.05], [-0.25, 0.85, -0.12], [-0.4, 0.4, -0.1], [-0.42, 0.32, -0.1]], 0.02, 'rubber');
+      const plug = mmRBox(g, 0.12, 0.1, 0.16, 'red', -0.42, 0.25, -0.1, { r: 0.02 });
+      g.userData = { bar, cable, plug, isWorkshop: true };
+      const pk = new THREE.Group();
+      pk.position.set(C.park.x, y, C.park.z);
+      pk.rotation.y = C.park.rotY;
+      [[0, -1.25, 4.0, 0.08], [0, 1.25, 4.0, 0.08], [-2.0, 0, 0.08, 2.5], [2.0, 0, 0.08, 2.5]].forEach(([dx, dz, w, d]) => mmBox(pk, w, 0.01, d, 'stripe', dx, 0.006, dz));
+      mmLabel(pk, 'FORKLIFT 2 CHARGING', 1.6, 0.3, 0, 0.02, 0.6, { bg: '#b9bab5', fg: '#1d4ed8' }).rotation.x = -Math.PI / 2;
+      scene.add(g, pk);
+      g.userData.pk = pk;
+      addObstacle({ x: C.x, z: C.z, r: 0.4, workshop: true, north: true });
+    }
+
+// The order: placed once he needs it (a part for a build in the big hangar, no forklift of its own) and can
+// pay for it; paid from his wallet then and there; the mail comes FORKLIFT_NORTH_DELIVERY_HOURS later
+function forkliftNorthOrder() {
+      if (theNorthForklift() || (state.workshop && state.workshop.northForkliftOrder)) return false;
+      if (typeof walletCanAfford !== 'function' || !walletCanAfford(FORKLIFT_NORTH_PRICE)) {
+        const said = 'forklift-north-saving';
+        if (typeof activityCoolingDown !== 'function' || !activityCoolingDown(said)) {
+          state.speechBubble = `The big hangar needs a forklift of its own. A good used one is about $${FORKLIFT_NORTH_PRICE.toLocaleString('en-US')} with its charger; I have ${typeof walletMoney === 'function' ? walletMoney(walletBalance()) : 'less than that'}. I'll save up.`;
+          if (typeof coolDownActivity === 'function') coolDownActivity(said, 6 * 60 * 60 * 1000);
+        }
+        return false;
+      }
+      if (!walletSpend(FORKLIFT_NORTH_PRICE, `A used electric forklift and charger for the big hangar (${FORKLIFT_NORTH_SELLER})`, 'workshop')) return false;
+      const hourMs = (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 12 * 3600000) / 24;
+      state.workshop.northForkliftOrder = { at: Date.now(), price: FORKLIFT_NORTH_PRICE, arrivesAt: Date.now() + FORKLIFT_NORTH_DELIVERY_HOURS * hourMs, posted: false };
+      state.speechBubble = `I bought a used electric forklift and its charger for the big hangar: $${FORKLIFT_NORTH_PRICE.toLocaleString('en-US')} from my own earnings. It comes to the Post Office in about ${FORKLIFT_NORTH_DELIVERY_HOURS} hours.`;
+      state.diaryEntries.unshift({ time: 'At the Workshop', location: 'his Workshop', mood: '🏗️ Bought a second forklift',
+        vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+        text: `Dear Diary, my big hangar's builds need heavy parts moved, and the shop's forklift should stay in the shop. I bought a used electric forklift with its charger from ${FORKLIFT_NORTH_SELLER} for $${FORKLIFT_NORTH_PRICE.toLocaleString('en-US')}, paid from my wallet. It comes by mail.` });
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      if (typeof renderAllUI === 'function') renderAllUI();
+      return true;
+    }
+
+// Every so often: a paid order whose time has come goes to the Post Office; a forklift picked up from
+// there gets its charger put up in the big hangar
+function forkliftNorthTick() {
+      const O = state.workshop && state.workshop.northForkliftOrder;
+      if (O && !O.posted && Date.now() >= O.arrivesAt && typeof postMail === 'function') {
+        const e = postMail({ kind: 'gift', from: FORKLIFT_NORTH_SELLER, name: FORKLIFT_NORTH_NAME, category: 'vehicle', emoji: '🏗️', note: `Paid in full from Kelo-1's wallet ($${O.price.toLocaleString('en-US')}): a used 2 t electric forklift with its charger, for the big hangar.` });
+        if (e) { O.posted = true; O.mailId = e.id; if (typeof savePersistentBrainState === 'function') savePersistentBrainState(); }
+      }
+      const v = theNorthForklift();
+      if (v && !v.setUp && !forkliftBusy && !(state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping)) {
+        if (typeof doWhenFree === 'function') doWhenFree(() => forkliftNorthSetUp(), { key: 'forklift-north-setup' });
+        else forkliftNorthSetUp();
+      }
+      if (v && v.setUp) buildForkliftNorthCharger3D();
+    }
+if (typeof perfEvery === 'function') perfEvery(5000, forkliftNorthTick);
+
+// He walks to the big hangar, puts the charger up on the back wall by parking 3 and plugs the new forklift in
+async function forkliftNorthSetUp() {
+      const v = theNorthForklift();
+      if (!v || v.setUp || forkliftBusy) return false;
+      if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      forkliftBusy = true;
+      state.isPracticing = true;
+      try {
+        const C = forkliftNorthCharger();
+        const spot = { x: C.x, z: C.z - 1.2 };
+        state.moodEmoji = '🔌';
+        state.moodTitle = 'Putting up the big hangar\'s forklift charger';
+        state.speechBubble = 'The new forklift is here. Its charger goes on the big hangar\'s back wall, by parking 3.';
+        if (typeof renderAllUI === 'function') renderAllUI();
+        if (Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) > 14 && typeof travelTo === 'function') await travelTo(spot, 'Heading to the big hangar');
+        state.targetPos = { ...spot };
+        await waitForArrival(90000);
+        if (Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) > 2.5) return false;
+        state.botRotY = Math.atan2(C.x - state.botPos.x, C.z - state.botPos.z);
+        state.moodTitle = 'Mounting the charger, running the cable, plugging the forklift in';
+        if (typeof renderAllUI === 'function') renderAllUI();
+        await new Promise(r => setTimeout(r, 6000));
+        buildForkliftNorthCharger3D();
+        // (the truck into its charging box)
+        Object.assign(v, { x: C.park.x, z: C.park.z, rotY: C.park.rotY, plugged: true, setUp: Date.now() });
+        if (!Number.isFinite(v.charge)) v.charge = 60;
+        if (typeof renderVehicles3D === 'function') renderVehicles3D();
+        forkliftChargerShow(v, forkliftNorthChargerGroup);
+        state.diaryEntries.unshift({ time: 'In the big hangar', location: 'his big hangar', mood: '🔌 Set up forklift 2',
+          vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+          text: 'Dear Diary, I picked up the big hangar\'s new forklift at the Post Office, put its charger up on the back wall by parking 3 and plugged it in. Big-hangar jobs use it now; the shop\'s forklift stays in the shop.' });
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+        return true;
+      } finally {
+        forkliftBusy = false;
+        state.isPracticing = false;
+      }
+    }
+
+// A run in the big hangar: the parts pallet (delivered in at the back door, waiting in parking 4) to beside
+// the build, and back to the charger, all on the big hangar's floor
+async function forkliftNorthPlan(site, v, p) {
+      const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE, H = NORTH_HANGAR;
+      const here = { x: mesh.position.x - S.x, z: mesh.position.z - S.z, ry: mesh.rotation.y };
+      const start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
+      const others = flWorldObstacles(v);
+      const hit = loaded => { const w = flWorldPrep(others); return q => forkliftWorldHit(q, w, loaded, flNorthFloor); };
+      const park4 = northHangarBays('parking').find(b => b.key === 'park4') || northHangarBays('parking')[1];
+      const stageW = { x: park4.x - S.x, z: park4.z - S.z - 0.6 };
+      const { drops } = forkliftPartsSpots(p);
+      let why = 'no source';
+      for (const ry of [-Math.PI / 2, Math.PI / 2, 0, Math.PI]) {
+        const pick = flPoseForLoad(stageW, ry), stage = flLoadAt(pick);
+        const toPick = await forkliftLeg(site, start, pick, [], false, hit(false));
+        if (toPick.fail) { why = `to the parts pallet: ${toPick.fail}`; continue; }
+        const out1 = forkliftBackOut(pick, 2.0, [], true, hit(true));
+        if (out1.fail) { why = `backing out with the pallet: ${out1.fail}`; continue; }
+        for (const d of drops) {
+          const drop = flPoseForLoad(d, d.ry), at = flLoadAt(drop);
+          if (!flNorthFloor(S.x + at.x, S.z + at.z)) continue;
+          const toDrop = await forkliftLeg(site, out1.poses[out1.poses.length - 1], drop, [], true, hit(true));
+          if (toDrop.fail) { why = `to the build: ${toDrop.fail}`; continue; }
+          const out2 = forkliftBackOut(drop, 2.0, [], false, hit(false));
+          if (out2.fail) continue;
+          const withPallet = flWorldPrep([...others, { x: S.x + at.x, z: S.z + at.z, r: FL_SIZE.loadHalf.x, flWhat: 'the parts pallet' }]);
+          const home = await forkliftLeg(site, out2.poses[out2.poses.length - 1], start, [], false, q => forkliftWorldHit(q, withPallet, false, flNorthFloor));
+          if (home.fail) { why = `back to the charger: ${home.fail}`; continue; }
+          return { start, here, stage, from: 'parking 4 in the big hangar', drop: at, floorY: WORKSHOP_PAD_Y + 0.12, charger: forkliftNorthChargerGroup, place: 'his big hangar',
+            story: 'I drove the big hangar\'s own forklift from its charger, picked the pallet up, set it down beside the build and plugged the forklift back in', legs: [
+            { kind: 'drive', poses: [here, ...toPick.poses], loaded: false, say: 'To the parts pallet in parking 4', outside: true },
+            { kind: 'lift' },
+            { kind: 'back', poses: out1.poses, loaded: true, say: 'Backing out with the pallet', outside: true },
+            { kind: 'drive', poses: toDrop.poses, loaded: true, say: 'Carrying the parts to the build bay', outside: true },
+            { kind: 'lower' },
+            { kind: 'back', poses: out2.poses, loaded: false, say: 'Backing away from the pallet', outside: true },
+            { kind: 'drive', poses: home.poses, loaded: false, say: 'Back to the charger', outside: true }
+          ] };
+        }
+      }
+      return { fail: why };
+    }
+
+// The big-hangar run itself: he walks to the forklift there, sits in, and drives the planned run (the
+// Workshop's driving seat and pose, without a trip into the Workshop); afterwards he steps off beside it
+async function forkliftNorthCarry(p, sub) {
+      const v = theNorthForklift();
+      forkliftNorthCarry.why = null;
+      if (!v || !v.setUp || forkliftBusy || typeof vehicleMeshes === 'undefined' || !vehicleMeshes[v.id]) { forkliftNorthCarry.why = 'not set up, busy, or not drawn'; return false; }
+      if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v)) { forkliftNorthCarry.why = 'he has not learned to drive it'; return false; }
+      if (forkliftCharge(v) < 15) { forkliftNorthCarry.why = 'battery low'; return false; }
+      const what = `${String(sub.name || 'build').toLowerCase()} parts`;
+      forkliftBusy = true;
+      const board = boardingSpot(v);
+      let seated = false;
+      try {
+        if (Math.hypot(state.botPos.x - board.x, state.botPos.z - board.z) > 14 && typeof travelTo === 'function') await travelTo(board, 'Heading to the big hangar\'s forklift');
+        // (the last steps to its seat side; kept to that spot if something else tries to send him elsewhere)
+        for (let i = 0; i < 6 && Math.hypot(state.botPos.x - board.x, state.botPos.z - board.z) > 1; i++) {
+          state.targetPos = { x: board.x, z: board.z };
+          state.moodTitle = 'Walking to the big hangar\'s forklift';
+          await waitForArrival(30000);
+        }
+        if (Math.hypot(state.botPos.x - board.x, state.botPos.z - board.z) > 2.5) { forkliftNorthCarry.why = `could not walk to the forklift (at ${state.botPos.x.toFixed(1)}, ${state.botPos.z.toFixed(1)}; its seat side ${board.x.toFixed(1)}, ${board.z.toFixed(1)})`; return false; }
+        // (in the seat: the Workshop's ride code places him on the truck every frame)
+        seated = true;
+        // (the trip's building is the big hangar itself: his feet find its floor)
+        const hangarGroup = typeof wnBuilt !== 'undefined' && wnBuilt.hangar ? wnBuilt.hangar : null;
+        if (!hangarGroup) { forkliftNorthCarry.why = 'the big hangar is not built'; return false; }
+        Object.assign(indoorTrip, { active: true, site: { group: hangarGroup }, pos: { x: state.botPos.x, y: getIslandGroundHeight(state.botPos.x, state.botPos.z), z: state.botPos.z },
+          rotY: state.botRotY, path: null, pose: null, crouch: 0, crouchTarget: 0, lastT: null, cutLevel: 0 });
+        Object.assign(workshopTrip, { active: true, vehicle: v, floor: 1 });
+        const say = (title, speech) => { state.moodTitle = String(title).slice(0, 80); if (speech) state.speechBubble = speech; if (typeof renderAllUI === 'function') renderAllUI(); };
+        say('Forklift 2: working out the way', `Working out a clear way for the big hangar's forklift with the ${what}.`);
+        const plan = await forkliftNorthPlan(null, v, p);
+        workshopTrip.forkliftPlan = plan;
+        if (plan.fail) { say('The forklift does not fit that way', `I can't get the forklift through with the ${what}: ${plan.fail}. I'll carry them by hand.`); return false; }
+        await forkliftRunPlan(v, plan, p, what, say);
+        return true;
+      } finally {
+        if (seated) {
+          // (he climbs off beside the truck, where it now stands)
+          const b2 = boardingSpot(v);
+          Object.assign(workshopTrip, { active: false, vehicle: null, vehPose: null, forkliftLeg: null });
+          indoorTrip.active = false; indoorTrip.site = null; indoorTrip.pose = null;
+          state.botPos = { x: b2.x, z: b2.z }; state.targetPos = { ...state.botPos };
+        }
+        if (typeof renderVehicles3D === 'function') renderVehicles3D();
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+        forkliftBusy = false;
+      }
     }

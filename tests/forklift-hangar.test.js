@@ -120,4 +120,43 @@ describe('Forklift: real size, fits the doors, plans a clear run with plane part
     assert.equal(r.turned, false);
     assert.ok(Math.abs(r.end.x + 6) < 1e-6 && r.n === 25);
   });
+
+  it('the big hangar forklift: bought from the wallet only when he can pay, mailed when its time comes, one of each kind, each at its own charger', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      state.workshop = state.workshop || {};
+      let mailed = []; postMail = m => { mailed.push(m); return { id: 'm1' }; };
+      renderAllUI = () => {}; savePersistentBrainState = () => {};
+      // poor: no order, he says he is saving
+      walletState().balance = 900;
+      const poor = forkliftNorthOrder();
+      const poorSay = state.speechBubble;
+      // can pay: paid once, then no second order
+      walletState().balance = 30000;
+      const ok = forkliftNorthOrder(), again = forkliftNorthOrder();
+      const O = state.workshop.northForkliftOrder, bal = walletBalance(), row = walletState().ledger[0];
+      // not before its time; then to the Post Office once
+      forkliftNorthTick(); const early = mailed.length;
+      O.arrivesAt = Date.now() - 1; forkliftNorthTick(); forkliftNorthTick();
+      // one shop forklift and one big-hangar forklift, each parked at its own charger
+      state.belongings.push({ name: 'An electric forklift', category: 'vehicle' }, { name: FORKLIFT_NORTH_NAME, category: 'vehicle' }, { name: FORKLIFT_NORTH_NAME, category: 'vehicle' });
+      const shop = registerVehicle('An electric forklift'), north = registerVehicle(FORKLIFT_NORTH_NAME), third = registerVehicle(FORKLIFT_NORTH_NAME);
+      return JSON.stringify({ poor, poorSay, ok, again, price: O.price, bal, row, early, mailed: mailed.map(m => [m.from, m.name, m.category]),
+        shopIs: theForklift() && theForklift().id === (shop && shop.id), northIs: theNorthForklift() && theNorthForklift().id === (north && north.id), third,
+        shopAt: shop && [shop.x, shop.z], park: [FORKLIFT_CHARGER.park.x, FORKLIFT_CHARGER.park.z], northAt: north && [north.x, north.z], northPark: [forkliftNorthCharger().park.x, forkliftNorthCharger().park.z] });
+    })()`));
+    assert.equal(r.poor, false);
+    assert.match(r.poorSay, /save up/);
+    assert.equal(r.ok, true);
+    assert.equal(r.again, false);
+    assert.equal(r.price, 21500);
+    assert.equal(r.bal, 8500);
+    assert.equal(r.row.amount, -21500);
+    assert.equal(r.early, 0);
+    assert.deepEqual(r.mailed, [['Okanagan Lift Truck Sales', 'An electric forklift for the big hangar', 'vehicle']]);
+    assert.ok(r.shopIs && r.northIs);
+    assert.equal(r.third, null);
+    assert.deepEqual(r.shopAt, r.park);
+    assert.deepEqual(r.northAt, r.northPark);
+  });
 });

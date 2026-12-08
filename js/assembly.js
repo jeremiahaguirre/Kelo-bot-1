@@ -902,9 +902,14 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         if (site.inWorkshop && !sub.forked && !sub.stepsDone && (sub.weight || 0) >= (typeof FORKLIFT_PART_LB === 'number' ? FORKLIFT_PART_LB : Infinity) && typeof forkliftCarryBuildParts === 'function') {
           // (bays 3 and 4 are in the big hangar: the shop forklift takes the haul road there)
           const far = (site.bay || 1) >= 3;
-          if (!far || typeof forkliftHaulPlan === 'function') {
-            if (await forkliftCarryBuildParts(p, sub, far ? forkliftHaulPlan : undefined)) { sub.forked = true; savePersistentBrainState(); }
-          }
+          // (the big hangar's own forklift once he has bought it and put its charger up; until then he buys it
+          // when he can afford it, and the shop's forklift takes the haul road)
+          const north = far && typeof theNorthForklift === 'function' ? theNorthForklift() : null;
+          if (far && !north && typeof forkliftNorthOrder === 'function') forkliftNorthOrder();
+          let done = false;
+          if (north && north.setUp) done = await forkliftNorthCarry(p, sub);
+          else if (!far || typeof forkliftHaulPlan === 'function') done = await forkliftCarryBuildParts(p, sub, far ? forkliftHaulPlan : undefined);
+          if (done) { sub.forked = true; savePersistentBrainState(); }
           if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         }
         const spot = stepWorkSpot(p, sub, sub.steps[Math.min(sub.stepsDone, sub.steps.length - 1)]).pos;

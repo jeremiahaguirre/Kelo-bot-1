@@ -1,0 +1,182 @@
+{
+ "branch": "fix/std-vehicles2",
+ "head": "75dce91",
+ "date": "2026-12-08",
+ "result": {
+  "fixes": {
+   "gates": "Run in the detached worktree at 75dce91, with node_modules symlinked from /home/user/kelo-bot-1. node --check passed on every js/*.js and tests/*.js file. The touched suites (maintenance, trips-fly, roadworks-supplies, blasting) passed 48/48. npm test passed 211/211; the branch's own count differs from the 289 in CLAUDE.md, which is for main after PR #134. I did not run build:site or build:web. Each of llLive, llResumed, llResumeLoads and BLAST_RULES_V is declared once across js/ (grep), so there are no duplicate top-level declarations in the bundle. Nothing was committed or pushed. Scratch probe: /tmp/claude-0/-home-user-kelo-bot-1/11ef1b8d-4709-5592-8d3c-d96184b34ee6/scratchpad/near.test.js.\n\nAbout the loaded rig going back to its parking place between a failure and the retry (verified by reading, not run). When a haul stops short but driveVehicle still returns true, driveVehicle ends by calling scheduleReturnHome (vehicles.js:1027). returnVehicleHome (vehicles.js:1031-1066) checks v.broken, maintTow and tripLoadOf, but never ll.load, so the rig drives to LL_PARK [40,-86] with the machine still on the deck. The machine is safe in code terms:\n- ll.load and broken.onLowloader stay set.\n- lowloaderFrame (lowloader.js:345-353) pins it to the deck every frame while no load/unload animation runs.\n- drvOtherVehicles (lowloader.js:366-372) and driving.js:516 exempt it from collision checks.\n- The chains mesh is left visible.\n- maintAtShop now returns false for it (maintenance.js:465), so parking near the hall cannot trigger an early repair.\n\nIt is not realistic:\n- The drive home runs at full unloaded speed, because type.speed was already reset in the haul's finally (lowloader.js:620) and LL_LOADED_SPEED is never applied to it.\n- A driver would finish the delivery rather than take a loaded lowboy back to the yard.\n- The extra legs are not in that attempt's fuel budget; the next maintTowFuel only re-checks from wherever the rig is.\n\nSuggested fix: skip returnVehicleHome while v.load is set, or let the retry pick up from where the rig stopped.",
+   "items": [
+    {
+     "id": "1",
+     "status": "FIXED",
+     "file": "js/trips.js",
+     "line": 1247,
+     "severity": "HIGH",
+     "evidence": "Read: the line is now `if (plan.mode === 'fly') { if ((await runFlyTrip(plan)) === false) {...return 'turned-back'} } else if (plan.mode !== 'haul') await runDirectTrip(plan);`. A fly plan can no longer fall into runDirectTrip. Run: tests/trips-fly.test.js passes."
+    },
+    {
+     "id": "2",
+     "status": "FIXED",
+     "file": "js/maintenance.js",
+     "line": 465,
+     "severity": "HIGH",
+     "evidence": "Read: maintAtShop returns false while broken.onLowloader or broken.loadingOnto is set, before any distance check, so towed/towedTo are never set for a chained machine. garageServiceDue (maintenance.js:302) then takes the MAINT_TRACKED / towRetryAt branch. runMachineJob (maintenance.js:510-516) sends any garage job for a broken machine that is not at the shop through maintTowIn -> lowloaderRecover (line 885), and the retry takes the `loaded` path to the haul (lowloader.js:498, 610-628). Repair only starts after unloading clears onLowloader (lowloader.js:655-660). The base garage pick is intercepted the same way. tests/maintenance.test.js passes."
+    },
+    {
+     "id": "3",
+     "status": "FIXED",
+     "file": "js/lowloader.js",
+     "line": 379,
+     "severity": "HIGH",
+     "evidence": "Read: lowloaderFor(cargo) only returns a rig that is empty or already carries this machine. llRecoverRun (lines 479-486) answers 'busy' when every rig is loaded with another machine: it speaks, calls maintTowLater(v) and returns 'tow-failed', so a second machine is never winched onto the first. Neither machine is starved, because each failure sets its own towRetryAt. Unverified edge: if a loaded rig were itself broken, lowloaderFor() would return null, he would ask for a new low-loader, and a second rig could load the same machine. I could not confirm a low-loader can break down at all: by name it does not seem to match garageTakes or MAINT_GARAGE_EXTRA, so maintCovered is likely false."
+    },
+    {
+     "id": "4",
+     "status": "PARTIAL",
+     "file": "js/lowloader.js",
+     "line": 568,
+     "severity": "MEDIUM",
+     "evidence": "Read: loading now sets broken.loadingOnto and loadFrom and saves (lines 569-571). Unloading sets broken.unloadTo before ll.load=null (lines 649-652). llResumeLoads (lines 264-283) runs on the first frame after the synchronous loadPersistentBrainState (main.js:655) and puts the machine back at loadFrom, or at the foot of the ramps for an unload. That clears the old 'machine under the trailer, fails on every retry' loop. A reload mid-unload leaves it near the tow spot, where maintAtShop then holds. state.riding is transient (agent.js:1625), so the crawl case is safe too. Remaining gap (pre-existing window, not new): from ll.load=v.id (line 585) until the 'lowloader-tied' save (line 603) there are four chain walks, 900 ms each plus walking, and then the ramps going up. An autosave in that window stores ll.load set and onLowloader set. After a reload, loaded===true skips step 4, so it is hauled never chained. More generally, the rig mesh is built with chains.visible=false (line 109), and only line 598 sets it true. Any reload while loaded, even after 'tied', therefore hauls with no chains drawn. That part is visual only: the machine is still pinned by lowloaderFrame."
+    },
+    {
+     "id": "5",
+     "status": "FIXED",
+     "file": "js/lowloader.js",
+     "line": 533,
+     "severity": "MEDIUM",
+     "evidence": "Read: the reverse now needs the stopped rig to be on the run-in line: across <= 1.5 units, along between 2 and |fwd-spot|+4 (lines 533-536), plus the earlier cab-distance and heading checks. Off the line it logs 'lowloader-offline' and does not reverse. The off > 2.5 / turn / artic guard (line 551) then fails the attempt and calls maintTowLater. The largest possible sideways crab during tripReverse is now 1.5 units. Residual (pre-existing tolerance): a rig that stopped within 2.5 of the spot but with along < 2 loads without reversing, possibly up to about 1 unit closer to the machine than planned. Not run."
+    },
+    {
+     "id": "6",
+     "status": "FIXED",
+     "file": "js/machinepark.js",
+     "line": 191,
+     "severity": "MEDIUM",
+     "evidence": "Read: parkObstaclesFrame now leaves out any vehicle with broken.onLowloader or loadingOnto, or that is some rig's load. Its x/z changing during the winch, the haul or the unload therefore no longer changes parkObsKey every frame, so there is no per-frame obstacleVersion bump or findPath replan. It becomes an obstacle again only after unloading clears onLowloader (lowloader.js:655)."
+    },
+    {
+     "id": "7",
+     "status": "PARTIAL",
+     "file": "js/roadworks.js",
+     "line": 875,
+     "severity": "MEDIUM",
+     "evidence": "Read: road paving (lines 870-876), runway paving (lines 1276-1283) and the headwalls (line 804) now return false before any hot mix, aggregate, ready-mix, hmaDone or skill is used up or credited. Runway aggregate use was moved after the mat. Still wrong:\n(a) both paving blocks end with `finally { stop(); }`. rwWatch's stop defaults to done=true (line 698), so a failed mat drive still draws e.prog = f1. rwSetStage (lines 452-458) never lowers prog for the same stage, so the road keeps showing the mat laid to f1 until real paving catches up. rwPass gets this right with stop(drove).\n(b) The same kind of bug remains elsewhere (pre-existing, outside the finding's list): the breakdown-roller drives' results are ignored before hmaDone is credited (lines 882-885 and 1287). The runway base step ignores both truck drives, then calls rwUse('base', share) and rwSetStage(e,'loose',f1) (around lines 1258-1262) before the grader pass that can fail.\n(c) With no mixer at all, the headwalls are still poured (`if (mixer && ...)`). Unverified whether rwStepBlocker prevents that.\ntests/roadworks-supplies.test.js passes."
+    },
+    {
+     "id": "8",
+     "status": "PARTIAL",
+     "file": "js/blasting.js",
+     "line": 405,
+     "severity": "MEDIUM",
+     "evidence": "Read: a job whose blastsRules is not 2 is now re-planned: done shots are kept and the rest replaced by blastRouteCheck's plan. The endless 'won't blast there' loop is gone. But the re-plan always gets c = null, so every pending shot is dropped (see NEW-1). The unit test passes only because it stubs blastRouteCheck (tests/blasting.test.js:152)."
+    },
+    {
+     "id": "9",
+     "status": "FIXED",
+     "file": "js/lowloader.js",
+     "line": 568,
+     "severity": "LOW",
+     "evidence": "Read: llHaulPose(v, cm, true) is applied before the move up the ramps (line 568). llLive makes the restore loop skip it while it moves (line 304). On unloading, llLive is added before ll.load=null and removed in the finally after the move (lines 652-654), so the work pose comes back only once it is on the ground. The boom is now stowed on the ramps both ways. See NEW-3 for a possible deck-position snap that remains."
+    },
+    {
+     "id": "NEW-1",
+     "status": "NEW",
+     "file": "js/blasting.js",
+     "line": 322,
+     "severity": "MEDIUM",
+     "evidence": "Run (scratch harness near.test.js with a rocky stretch at x 18-22): blastRouteCheck(0,0,40,0,4) returns {blasts:[{x:19.2,z:0}]} with no road edit, and null once the job's own road edit {type:'road', same line} is in state.worldEdits. The cause is the `near` test at lines 322-323, which matches the job's own line. Read: rwRunStep creates that edit before every step from survey onward (roadworks.js:949-953), so it always exists at the clear step. The re-plan from fa56a1c (lines 408-410) therefore keeps only shots already fired and drops every pending shot. An old save's road is then cleared and built over rock that was never blasted, which breaks the 'Kelo physically does every task' rule. Pre-existing on main (git show origin/main): the same near check and `J.blasts = J.blasts || (c ? c.blasts : [])`. startRoadworks' data has no blasts (roadworks.js:1028), and grep finds no other writer of J.blasts. So road jobs never plan a blast, before or after this branch. Suggested fix: skip the edit with e.id === J.editId in the near test, and add a test that does not stub blastRouteCheck."
+    },
+    {
+     "id": "NEW-2",
+     "status": "NEW",
+     "file": "js/vehicles.js",
+     "line": 1027,
+     "severity": "LOW",
+     "evidence": "Pre-existing, read only. After a haul that stopped short but returned true, scheduleReturnHome -> returnVehicleHome drives the loaded low-loader to LL_PARK at full unloaded speed, because returnVehicleHome has no check on ll.load. The machine stays chained and pinned (details in gates). It is unrealistic and spends fuel outside the haul's budget."
+    },
+    {
+     "id": "NEW-3",
+     "status": "NEW",
+     "file": "js/machinepark.js",
+     "line": 157,
+     "severity": "LOW",
+     "evidence": "Plausible, from reading only. parkBody caches per id, and the cache is cleared only by parkObstaclesFrame's pose key or invalidateParkBody when state.riding changes (machinepark.js:184-186). f352c47 sets the haul pose and loadingOnto in the same tick. From the next frame the machine is out of the parked list, so the cache measured in the work pose is never cleared. lowloaderDeckSpot (and pDeck) on the winch path therefore use the work-pose body, not the haul-pose body. For the battery crawl, state.riding = v.id clears the cache on the next frame, so the deck spot during the haul (haul-pose body) can differ from the pDeck the move ended at: a jump on arrival. Deck placement after a reload also uses the haul-pose body, so it can differ from before the reload. The size of the cx difference was not measured."
+    }
+   ]
+  },
+  "gates": {
+   "gates": "Trial merge: origin/main 54ea5c5 merged with 75dce91 using --no-ff in a separate detached worktree, giving ed3efb6. The merge was clean: index.html, js/agent.js and .claude/tasks.md auto-merged with no conflicts. It was never pushed, and the worktree was removed afterwards (verified with git worktree list). Results below are from runs on the trial merge.\n- Syntax: node --check on every js/*.js, desktop/*.js, scripts/*.mjs and tests/*.js passed.\n- Duplicate top-level let/const/class names: an acorn script walked the 168 main scripts from index.html and the 19 LA_FILES and found 0 duplicates. js/maintenance.js and js/lowloader.js are listed in index.html (lines 1319-1320).\n- npm run build:site: exit 0. It bundled 167 scripts and 19 LA scripts and wrote _site.\n- npm test: 323/323 passed, 0 failed, about 27 s.\n- npm run build:web: exit 0. It bundled 170 scripts and 19 LA scripts and wrote www. _site and www were then deleted.\n\nMutation checks. Each fix commit's js changes were reverted with git show c -- js | git apply -R, its tests were run with node --test --test-timeout=120000, and js was restored with git checkout:\n- 14d6a45 (#1), tests/trips-fly.test.js: 1/2 passed. 'that succeeds flies there and back only' failed on an assertion. The test catches the bug.\n- fa56a1c (#8), tests/blasting.test.js: 4/10 passed. All 6 failures came from a ReferenceError (BLAST_RULES_V is not defined) because the reverted code no longer declares the constant. I then ran a behavioural mutation that keeps the constant and drops only the '|| J.blastsRules !== BLAST_RULES_V' check: 9/10 passed, and the #8 test 'shots still to fire are replaced...' failed. The test catches the bug.\n- a00acf9 (#7), tests/roadworks-supplies.test.js: 2/4 passed. The road and runway 'cannot get to the paver' tests failed, but with a ReferenceError (vehicleMeshes is not defined) thrown in rwTipTruck, not on the test's own checks. The old code carries on past driveVehicle and crashes when it reaches that function, so the bug is caught only indirectly. Separately, I reverted only the culvert headwall line (roadworks.js ~804): roadworks-supplies passed 4/4 and the full suite passed 323/323. The headwall part of #7 has no test.\n- f352c47 (#2-#6, #9), tests/maintenance.test.js: 29/32 passed. Tests #2 and #3 failed on assertions. Test #4 failed with 'llResumeLoads is not defined'. A behavioural mutation that turns llResumeLoads into an early return makes #4 fail on its assertion, so #4 is covered. The same full revert run over maintenance, articroute and driving-unchanged gave 32 passed, 3 failed (the same three).\n- Parts of f352c47 with no test, each checked by its own mutation against the full suite: #5 'onLine = true' gives 323/323 passed. #6 (machinepark.js change reverted) gives 323/323 passed. #9 (the llHaulPose(v, cm, true) call before the ramps removed) gives 323/323 passed.\n- I did not open or run anything in Task A's worktree (veh2-review, at 0b94433).",
+   "items": [
+    {
+     "id": "#1",
+     "status": "FIXED",
+     "file": "js/trips.js",
+     "evidence": "Run on the trial merge: with 14d6a45's js reverted, tests/trips-fly.test.js 'that succeeds flies there and back only' fails on an assertion. With the fix in place, the full suite passes 323/323."
+    },
+    {
+     "id": "#2",
+     "status": "FIXED",
+     "file": "js/maintenance.js",
+     "line": 465,
+     "evidence": "Read: maintAtShop returns false when v.broken.onLowloader or v.broken.loadingOnto is set. Run: with f352c47 reverted, maintenance.test.js #2 fails on an assertion; with the fix, it passes."
+    },
+    {
+     "id": "#3",
+     "status": "FIXED",
+     "file": "js/lowloader.js",
+     "evidence": "Read: lowloaderFor(cargo) returns a rig that is empty or already carries that machine. Run: with f352c47 reverted, test #3 fails on an assertion; with the fix, it passes."
+    },
+    {
+     "id": "#4",
+     "status": "FIXED",
+     "file": "js/lowloader.js",
+     "line": 264,
+     "evidence": "Read: loadingOnto/loadFrom/unloadTo are saved, and llResumeLoads puts the machine back where it stood. Run: making llResumeLoads an early return makes test #4 fail on its assertion."
+    },
+    {
+     "id": "#7",
+     "status": "PARTIAL",
+     "file": "js/roadworks.js",
+     "line": 804,
+     "evidence": "Run: the road and runway paving fixes are caught, but only indirectly: the reverted code crashes with a ReferenceError in rwTipTruck in the harness. Run: reverting only the culvert-headwall early return leaves roadworks-supplies at 4/4 and the full suite at 323/323."
+    },
+    {
+     "id": "#8",
+     "status": "FIXED",
+     "file": "js/blasting.js",
+     "evidence": "Run: dropping only the 'J.blastsRules !== BLAST_RULES_V' check, with the constant kept, makes the #8 test in blasting.test.js fail on its assertion (9/10 pass)."
+    },
+    {
+     "id": "T-#7-culvert",
+     "status": "NEW",
+     "severity": "LOW",
+     "file": "js/roadworks.js",
+     "line": 804,
+     "evidence": "Run: reverting only the culvert headwall 'driveVehicle(mixer) === false -> return false' line leaves roadworks-supplies at 4/4 and the full npm suite at 323/323. That part of the #7 fix has no test."
+    },
+    {
+     "id": "T-#5",
+     "status": "NEW",
+     "severity": "LOW",
+     "file": "js/lowloader.js",
+     "evidence": "Run: forcing 'const onLine = true' (no run-in-line check before the straight reverse) leaves maintenance, articroute and driving-unchanged at 35/35 and the full suite at 323/323. The #5 fix has no test."
+    },
+    {
+     "id": "T-#6",
+     "status": "NEW",
+     "severity": "LOW",
+     "file": "js/machinepark.js",
+     "evidence": "Run: reverting f352c47's machinepark.js change (a machine on the deck or ramps is no longer excluded from the parked obstacles) leaves the full suite at 323/323. The #6 fix has no test."
+    },
+    {
+     "id": "T-#9",
+     "status": "NEW",
+     "severity": "LOW",
+     "file": "js/lowloader.js",
+     "line": 568,
+     "evidence": "Run: removing the llHaulPose(v, cm, true) call before the ramps leaves the full suite at 323/323. The #9 boom-stow fix has no test."
+    }
+   ]
+  }
+ }
+}

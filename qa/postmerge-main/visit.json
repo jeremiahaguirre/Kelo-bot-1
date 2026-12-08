@@ -1,0 +1,307 @@
+{
+ "frames": 5003,
+ "maxWalkStep": 3.72,
+ "jumps": [
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    192,
+    -1506
+   ],
+   "to": [
+    191,
+    -1502
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    191,
+    -1502
+   ],
+   "to": [
+    189,
+    -1499
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    189,
+    -1499
+   ],
+   "to": [
+    188,
+    -1496
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    188,
+    -1496
+   ],
+   "to": [
+    187,
+    -1492
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    187,
+    -1492
+   ],
+   "to": [
+    185,
+    -1489
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    185,
+    -1489
+   ],
+   "to": [
+    184,
+    -1486
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    184,
+    -1486
+   ],
+   "to": [
+    183,
+    -1482
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    183,
+    -1482
+   ],
+   "to": [
+    181,
+    -1479
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    181,
+    -1479
+   ],
+   "to": [
+    180,
+    -1475
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    180,
+    -1475
+   ],
+   "to": [
+    179,
+    -1472
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    179,
+    -1472
+   ],
+   "to": [
+    177,
+    -1469
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    177,
+    -1469
+   ],
+   "to": [
+    176,
+    -1465
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    176,
+    -1465
+   ],
+   "to": [
+    175,
+    -1462
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    175,
+    -1462
+   ],
+   "to": [
+    173,
+    -1458
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    173,
+    -1458
+   ],
+   "to": [
+    172,
+    -1455
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    172,
+    -1455
+   ],
+   "to": [
+    171,
+    -1452
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    171,
+    -1452
+   ],
+   "to": [
+    170,
+    -1448
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    170,
+    -1448
+   ],
+   "to": [
+    168,
+    -1445
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    168,
+    -1445
+   ],
+   "to": [
+    167,
+    -1441
+   ],
+   "inLA": false,
+   "kuber": false
+  },
+  {
+   "d": 3.64,
+   "ph": "arriving",
+   "from": [
+    167,
+    -1441
+   ],
+   "to": [
+    166,
+    -1438
+   ],
+   "inLA": false,
+   "kuber": false
+  }
+ ],
+ "nJumps": 386,
+ "phases": {
+  "to-station": 76,
+  "ticket": 43,
+  "waiting": 221,
+  "boarding": 30,
+  "riding-out": 642,
+  "tunnel-out": 279,
+  "arriving-la": 272,
+  "la": 1907,
+  "leaving-la": 502,
+  "riding-back": 293,
+  "tunnel-back": 5,
+  "arriving": 719,
+  "home": 14
+ },
+ "newRows": [],
+ "balance": 400,
+ "fares": 2,
+ "laWorld": false,
+ "camLayers": 1
+}

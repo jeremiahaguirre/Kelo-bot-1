@@ -566,3 +566,40 @@ describe('js/companions.js: lost treats are the pet\'s own target, and it can gi
     assert.deepEqual({ ...r.stuck }, { mode: 'roam', target: null, skipUntil: 282 });
   });
 });
+
+describe('js/companions.js: a lost treat reached just in time is eaten to the end', () => {
+  it('reached at 19 s of its 20, it chews through the 20 s mark, eats it, and it is gone (no give-up)', () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, `
+      var scene = new THREE.Group();
+      const G = () => new THREE.Group();
+      // A pet with the parts updatePetAnimal moves
+      companionPet = Object.assign(${FAKE_PET(0, -4.6)}, {
+        group: G(), body: G(), head: G(), tail: G(), legs: [G(), G(), G(), G()], tongue: null,
+        gait: 0, gaitName: 'walk', legOff: [0.25, 0.75, 0, 0.5], sit: 0, lie: 0, eat: 0, restStuck: 0, restHere: false, rememberAt: 1e9
+      });
+      const L = { x: 4, z: -4.6, mesh: new THREE.Mesh(), lost: true, eatenFor: 0, done: false };
+      L.mesh.visible = true;
+      companionLostTreats.push(L);
+      companionPet.clock = 0;
+      companionPetSniffsTreat(companionPet, 0);              // 20 s to get to it
+      // It gets there at 19 s: nose over the treat
+      companionPet.clock = 19;
+      companionPet.pos.x = L.x - 0.72; companionPet.pos.z = L.z; companionPet.heading = Math.PI / 2;
+      let t = 5000, gaveUp = false;
+      for (let i = 0; i < 60 * 4 && !L.done; i++) {
+        t += 1 / 60;
+        updatePetAnimal(t);
+        if (L.skipUntil) gaveUp = true;
+      }
+      ({ clock: +companionPet.clock.toFixed(2), done: L.done, eatenFor: +L.eatenFor.toFixed(2), visible: L.mesh.visible, listed: companionLostTreats.includes(L), target: companionPet.lostTarget, gaveUp });
+    `);
+    assert.ok(r.clock > 20, `it ate past the 20 s mark (clock ${r.clock})`);
+    assert.equal(r.gaveUp, false, 'it did not give up mid-chew');
+    assert.equal(r.done, true, 'eaten');
+    assert.ok(r.eatenFor >= 2.5, `chewed for ${r.eatenFor} s`);
+    assert.equal(r.visible, false);
+    assert.equal(r.listed, false, 'gone from the ground');
+    assert.equal(r.target, null);
+  });
+});

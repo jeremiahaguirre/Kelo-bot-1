@@ -1352,7 +1352,8 @@ function companionPetSniffsTreat(p, now) {
 function companionPetLostTreatTick(p, now) {
       if (!p.lostTarget) return;
       if (p.mode !== 'eat' || companionTreat) { p.lostTarget = null; return; }
-      if (now > p.lostUntil || p.stuckTime > 6) {
+      // (only while it is still on its way: once it has got there and started eating, it finishes)
+      if (!(p.lostTarget.eatenFor > 0) && (now > p.lostUntil || p.stuckTime > 6)) {
         p.lostTarget.skipUntil = now + 120;
         p.lostTarget = null;
         p.mode = 'roam';

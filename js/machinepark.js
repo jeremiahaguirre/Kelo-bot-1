@@ -153,6 +153,15 @@ function parkPoseKey(m) {
         return k === 'carriage' ? p.position.y.toFixed(1) : k === 'house' ? p.rotation.y.toFixed(1) : p.rotation.z.toFixed(1);
       }).join(',');
     }
+// A heavy machine that is not standing parked: the one he drives, the one on the tow, and a machine on a
+// low-loader's deck or going up or down its ramps (it moves with the rig; rebuilding it as a parked obstacle every
+// frame of the haul would replan every route every frame)
+function parkMoving(v) {
+      if (v.id === state.riding) return true;
+      if (typeof maintTow !== 'undefined' && maintTow && maintTow.v && maintTow.v.id === v.id) return true;
+      if (v.broken && (v.broken.onLowloader || v.broken.loadingOnto)) return true;
+      return (state.vehicles || []).some(r => r.kind === 'lowloader' && r.load === v.id);
+    }
 function parkBody(v, m) {
       if (parkBodies[v.id]) return parkBodies[v.id];
       const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true);
@@ -187,9 +196,7 @@ function parkObstaclesFrame() {
         parkLastRiding = state.riding;
       }
       // (a machine on the tow chain, js/maintenance.js, moves every frame behind the one pulling it: not a parked obstacle)
-      // (nor a machine on a low-loader's deck, or going up or down its ramps: it moves with the rig)
-      const list = state.vehicles.filter(v => PARK_HEAVY.has(v.kind) && v.id !== state.riding && vehicleMeshes[v.id] && !(typeof maintTow !== 'undefined' && maintTow && maintTow.v.id === v.id) &&
-        !(v.broken && (v.broken.onLowloader || v.broken.loadingOnto)) && !state.vehicles.some(r => r.kind === 'lowloader' && r.load === v.id));
+      const list = state.vehicles.filter(v => PARK_HEAVY.has(v.kind) && vehicleMeshes[v.id] && !parkMoving(v));
       const key = list.map(v => {
         const pose = parkPoseKey(vehicleMeshes[v.id]);
         if (parkPoseKeys[v.id] !== pose) { delete parkBodies[v.id]; parkPoseKeys[v.id] = pose; }

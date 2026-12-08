@@ -28,9 +28,15 @@
   ];
 
   const FIELD_SPECIES = [
-    { id: 'eagle', name: 'Okanagan Bald Eagle', season: 'Spring', area: 'Kelowna', icon: '🦅' },
-    { id: 'fox', name: 'Foothill Red Fox', season: 'Autumn', area: 'Kelowna', icon: '🦊' },
-    { id: 'whale', name: 'Pacific Gray Whale', season: 'Summer', area: 'LA Pier', icon: '🐋' },
+    // Only animals that live in his world: each is written in when he really sees one (js/wildlife.js,
+    // the LA gulls in js/lacoast.js). (Older saves may still hold eagle/fox/whale entries; they are not listed.)
+    { id: 'mule_deer', name: 'Mule Deer', season: 'All year', area: 'West Meadow', icon: '🦌' },
+    { id: 'robin', name: 'American Robin', season: 'Spring to autumn', area: 'West Meadow', icon: '🐦' },
+    { id: 'chickadee', name: 'Black-capped Chickadee', season: 'All year', area: 'West Meadow', icon: '🐦' },
+    { id: 'stellers_jay', name: "Steller's Jay", season: 'All year', area: 'West Meadow', icon: '🐦' },
+    { id: 'meadowlark', name: 'Western Meadowlark', season: 'March to October', area: 'West Meadow', icon: '🐦' },
+    { id: 'red_tailed_hawk', name: 'Red-tailed Hawk', season: 'All year', area: 'Valley sky', icon: '🦅' },
+    { id: 'western_gull', name: 'Western Gull', season: 'All year', area: 'LA Beach', icon: '🕊️' },
     { id: 'aurora', name: 'Winter Aurora Borealis', season: 'Winter', area: 'Kelowna Sky', icon: '🌌' },
     { id: 'meteor', name: 'Perseid Meteor Streak', season: 'Summer', area: 'Night Sky', icon: '☄️' }
   ];

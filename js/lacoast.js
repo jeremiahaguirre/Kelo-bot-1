@@ -1157,7 +1157,7 @@ LA_BUILDERS.push(function laCoast(W) {
       laNavAddLine(W, [{ x: cc.x, z: pz, y: LA_PIER_Y }, { x: cc.x, z: cc.z + 8.0, y: LA_PIER_Y }], 6);
       laNavAddLine(W, [{ x: W.pier.walk.a.x + 2, z: pz, y: LA_PIER_Y }, { x: W.pier.walk.a.x - 1.5, z: pz, y: LA_PIER_Y }, { x: W.pier.walk.a.x - 1.5, z: cs.z, y: LA_PIER_Y }, cs], 6);
 
-      // Offshore cruising sailboats & circling coastal seagulls
+      // Offshore cruising sailboats (not on the Low setting)
       if (!(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
         const shoreX = laSheet(LA_PLAN.shore, 0).x;
         const boatHullMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
@@ -1176,16 +1176,6 @@ LA_BUILDERS.push(function laCoast(W) {
           W.group.add(bg);
           return { g: bg, x: shoreX - 55 - i * 38, z0: (i - 1) * 95, dir: i % 2 === 0 ? 1 : -1, speed: 3.2 + i * 0.7, phase: i * 1.4 };
         });
-        const gullMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
-        const wingGeo = new THREE.PlaneGeometry(0.65, 0.22);
-        const gulls = [0, 1, 2, 3, 4].map(i => {
-          const gg = new THREE.Group();
-          const lw = new THREE.Mesh(wingGeo, gullMat); lw.position.x = -0.32;
-          const rw = new THREE.Mesh(wingGeo, gullMat); rw.position.x = 0.32;
-          gg.add(lw, rw);
-          W.group.add(gg);
-          return { g: gg, lw, rw, cx: shoreX - 18 + (i % 3) * 14, cz: pz + (i - 2) * 38, r: 16 + i * 5, y: 14 + (i % 3) * 3.5, spd: 0.32 + i * 0.05, phase: i * 1.3 };
-        });
         W.ticks.push((t) => {
           boats.forEach(b => {
             const span = 260, period = span * 2;
@@ -1195,16 +1185,9 @@ LA_BUILDERS.push(function laCoast(W) {
             b.g.rotation.y = b.dir > 0 ? 0 : Math.PI;
             b.g.rotation.z = Math.sin(t * 1.3 + b.phase) * 0.05;
           });
-          gulls.forEach(u => {
-            const a = t * u.spd + u.phase;
-            u.g.position.set(u.cx + Math.cos(a) * u.r, u.y + Math.sin(t * 1.5 + u.phase) * 0.8, u.cz + Math.sin(a) * u.r);
-            u.g.rotation.y = -a;
-            const flap = Math.sin(t * 7.5 + u.phase) * 0.45;
-            u.lw.rotation.z = flap;
-            u.rw.rotation.z = -flap;
-          });
         });
       }
+      laBuildGulls(W, pz);
       laPlace(W, 'wheel', 'the Ferris wheel', { x: wc.x + 5.5, z: wc.z + 4.5, y: LA_PIER_Y });
       laPlace(W, 'carousel', 'the carousel', { x: cc.x, z: cc.z + 8.0, y: LA_PIER_Y });
       laPlace(W, 'coaster', 'the roller coaster', cs);
@@ -1274,3 +1257,82 @@ LA_BUILDERS.push(function laCoast(W) {
         if (!LA_ACTIVITIES.some(a => a.key === 'coast:' + place)) LA_ACTIVITIES.push({ key: 'coast:' + place, place, weight: () => w, run: fn });
       });
     });
+
+// Western gulls over the beach (recall: 55-66 cm long, about 1.3-1.4 m wingspan; soar at about 8-12 m/s,
+// land on the sand to stand and walk, and roost on the beach at night). Lit, real size (1.6 units = 1 m);
+// three of them, without shadows, on the Low setting.
+function laBuildGulls(W, pierZ) {
+      const low = typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
+      const shoreX = laSheet(LA_PLAN.shore, 0).x, pr = W.promenade;
+      const beachX0 = shoreX + 2, beachX1 = Math.min(pr.x0, pr.x1) - 2;
+      const white = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.7 });
+      const grey = new THREE.MeshStandardMaterial({ color: 0x8f99a3, roughness: 0.65 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x222428, roughness: 0.6 });
+      const yellow = new THREE.MeshStandardMaterial({ color: 0xe8c547, roughness: 0.5 });
+      const M = 1.6;
+      const wingGeo = new THREE.BoxGeometry(0.66 * M, 0.02 * M, 0.17 * M).translate(0.33 * M, 0, 0);
+      const tipGeo = new THREE.BoxGeometry(0.12 * M, 0.021 * M, 0.11 * M).translate(0.6 * M, 0, -0.02 * M);
+      const beachSpot = () => {
+        const x = beachX0 + Math.random() * Math.max(1, beachX1 - beachX0), z = pierZ + (Math.random() - 0.5) * 120;
+        return { x, z, y: laGroundLocal(x, z) };
+      };
+      const gulls = [];
+      for (let i = 0; i < (low ? 3 : 6); i++) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.1 * M, 10, 8), white); body.scale.set(0.8, 0.8, 2.1); body.position.y = 0.2 * M;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.055 * M, 8, 6), white); head.position.set(0, 0.28 * M, 0.21 * M);
+        const bill = new THREE.Mesh(new THREE.ConeGeometry(0.012 * M, 0.06 * M, 5), yellow); bill.rotation.x = Math.PI / 2; bill.position.set(0, 0.27 * M, 0.28 * M);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.1 * M, 0.015 * M, 0.1 * M), white); tail.position.set(0, 0.21 * M, -0.23 * M);
+        const legs = new THREE.Mesh(new THREE.BoxGeometry(0.06 * M, 0.12 * M, 0.02 * M), yellow); legs.position.y = 0.06 * M;
+        const wingL = new THREE.Group(), wingR = new THREE.Group();
+        wingL.add(new THREE.Mesh(wingGeo, grey), new THREE.Mesh(tipGeo, dark)); wingL.position.set(0.06 * M, 0.23 * M, 0.02 * M);
+        wingR.add(new THREE.Mesh(wingGeo, grey), new THREE.Mesh(tipGeo, dark)); wingR.position.set(-0.06 * M, 0.23 * M, 0.02 * M); wingR.scale.x = -1;
+        g.add(body, head, bill, tail, legs, wingL, wingR);
+        g.traverse(o => { if (o.isMesh) o.castShadow = !low; });
+        const s = beachSpot();
+        g.position.set(s.x, s.y, s.z);
+        W.group.add(g);
+        gulls.push({ g, wingL, wingR, legs, mode: 'stand', x: s.x, y: s.y, z: s.z, heading: Math.random() * 6.28, timer: 2 + Math.random() * 20,
+          cx: 0, cz: 0, r: 20 + Math.random() * 15, ang: 0, alt: 0, target: null, phase: Math.random() * 6 });
+      }
+      const speed = 9 * M;
+      W.ticks.push((t, dt = 1 / 60) => {
+        dt = Math.min(0.1, Math.max(0.001, dt || 1 / 60));
+        const night = typeof skyDarkness === 'function' && skyDarkness() > 0.5;
+        for (const u of gulls) {
+          u.timer -= dt;
+          if (u.mode === 'stand') {
+            if (u.timer <= 0 && !night) {
+              u.mode = 'soar'; u.cx = u.x + (Math.random() - 0.5) * 30; u.cz = u.z + (Math.random() - 0.5) * 30;
+              u.ang = Math.atan2(u.z - u.cz, u.x - u.cx); u.r = Math.hypot(u.x - u.cx, u.z - u.cz) || 20; u.alt = u.y; u.timer = 30 + Math.random() * 60;
+            } else if (Math.random() < dt * 0.15) u.heading += (Math.random() - 0.5) * 1.5; // looking about
+          } else if (u.mode === 'soar') {
+            u.ang += speed / u.r * dt;
+            u.x = u.cx + Math.cos(u.ang) * u.r; u.z = u.cz + Math.sin(u.ang) * u.r;
+            u.alt = Math.min(u.alt + 1.6 * M * dt, laGroundLocal(u.x, u.z) + 18 * M);
+            u.y = u.alt;
+            u.heading = -u.ang;
+            if (u.timer <= 0 || night) { u.mode = 'land'; u.target = beachSpot(); }
+          } else if (u.mode === 'land') {
+            const dx = u.target.x - u.x, dy = u.target.y - u.y, dz = u.target.z - u.z, d = Math.hypot(dx, dy, dz);
+            if (d < 0.05) { u.mode = 'stand'; u.x = u.target.x; u.y = u.target.y; u.z = u.target.z; u.timer = night ? 1e9 : 15 + Math.random() * 40; }
+            else {
+              const step = Math.min(d, Math.max(1, Math.min(speed, d * 1.2)) * dt);
+              u.x += dx / d * step; u.y += dy / d * step; u.z += dz / d * step;
+              u.heading = Math.atan2(dx, dz);
+            }
+          }
+          if (u.mode === 'stand' && u.timer > 1e8 && !night) u.timer = Math.random() * 10; // morning: off they go
+          u.g.position.set(u.x, u.y, u.z);
+          u.g.rotation.y = u.heading;
+          u.g.rotation.z = u.mode === 'soar' ? -0.25 : 0;
+          const up = u.mode === 'stand';
+          u.legs.visible = up || u.mode === 'land';
+          // Folded along the body on the ground; held out gliding, a few slow beats (about 3 Hz) now and then
+          const beat = !up && Math.sin(t * 0.5 + u.phase) > 0.7 ? Math.sin(t * 3 * 6.283) * 0.4 : 0.06;
+          u.wingL.rotation.set(0, up ? -1.35 : 0, up ? 0 : beat);
+          u.wingR.rotation.set(0, up ? 1.35 : 0, up ? 0 : -beat);
+          if (!up && typeof wildRecordSighting === 'function' && typeof worldNow === 'function' && !u.seenDay) { u.seenDay = 1; wildRecordSighting('western_gull', { day: worldNow().day }); }
+        }
+      });
+    }

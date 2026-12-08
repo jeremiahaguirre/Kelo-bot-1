@@ -183,37 +183,39 @@ LA_BUILDERS.push(function laLifePlaces(W) {
     });
 
 // --- Kubers: free ride-share cars in LA ($0.00) ---------------------------------------------------
-// A Kuber is a real-size sedan with a driver. It drives in from up the street (out of sight), pulls over to
-// the kerb on his side, opens its kerb-side rear door for him, and drives him there along the streets: in its
-// lane, round the corners on a curve, at city speeds with real acceleration and braking, stopping for red
-// lights (going through only if it was too close to stop when they changed), for the car ahead, for a car in
-// the crossing and for anyone on it. At the other end it pulls over to the kerb on that side, he gets out on
-// to the sidewalk, and it drives on until it is out of sight.
-// Sizes at LA_U 1.6 units a metre: a passenger van (LA_CAR_SPECS.van, js/lamotors.js: Ford Transit medium roof,
-// 5.98 x 2.07 x 2.53 m): seated on a seat of his chair height (0.69 units above the 0.63 m floor), Kelo-1 has his
-// feet on the floor and room over his antenna (a car's or minivan's 1.2-1.3 m of headroom is too little for him);
-// its kerb-side sliding door opens 1.31 m, with a step at 0.35 m.
+// A Kuber is a real-size two-door sports coupe with a driver. It drives in from up the street (out of sight),
+// pulls over to the kerb on his side and opens its kerb-side door for him, and drives him there along the
+// streets: in its lane, round the corners on a curve, at city speeds with real acceleration and braking, stopping
+// for red lights (going through only if it was too close to stop when they changed), for the car ahead, for a
+// car in the crossing and for anyone on it. At the other end it pulls over to the kerb on that side, he gets out
+// on to the sidewalk, and it drives on until it is out of sight.
+// Sizes at LA_U 1.6 units a metre: a coupe of the Mustang / Challenger class (LA_CAR_SPECS.coupe, js/lamotors.js:
+// 4.80 x 1.92 x 1.42 m) with its front seats sized to Kelo-1 (2.59 units tall, 1.03 across his arms): in the
+// bucket seat (js/kelo-clips.js KP.coupe, reclined 29 degrees) his head is 1.43 units over the cushion, 0.08
+// under the roof lining; his soles rest on the floor 0.34 below the cushion, his feet 1.02 ahead of his hips.
+// The kerb-side door is 1.28 m long, hinged at its front edge, and swings out 63 degrees over the sidewalk.
 const LA_KUBER = {
-  len: 9.57, w: 3.31, h: 4.05, clear: 0.28, floor: 1.0, wheelR: 0.6, axle: 3.0,
+  len: 7.68, w: 3.07, wheelR: 0.55, axle: 2.18,
   vMax: 20.8,        // 13 m/s in town
-  vTurn: 6.4,        // 4 m/s round a corner: 2.5 m/s² sideways on its 6.5 m arc
+  vTurn: 6.4,        // 4 m/s round a corner: 2.9 m/s² sideways on its 5.5 m arc
   accel: 4.0,        // 2.5 m/s²
   brake: 4.8,        // 3 m/s², planned stops
   brakeLight: 6.4,   // 4 m/s², the most it brakes for an amber light (more than that, it goes on through)
   brakeHard: 9.6,    // 6 m/s², the most it will do (someone stepping out in front)
-  turnR: 10.4,       // corner arc radius (centre path), 6.5 m (a Transit's turning circle is 13.3 m)
-  kerbOff: 9.465,    // its middle from the street's centre line when pulled over: 0.3 m from the kerb
-  seat: { x: -0.9, z: 0.62, top: 1.69 },   // the kerb-side second-row seat (car frame: +x ahead, +z the kerb side)
-  door: { x0: -1.6, x1: 0.5 },             // the sliding door's opening; it slides back past x0 to open
-  step: 0.56,        // the step below the door, 0.35 m up
+  turnR: 8.8,        // corner arc radius (centre path), 5.5 m (a Mustang's turning circle is 12.2 m)
+  kerbOff: 9.585,    // its middle from the street's centre line when pulled over: 0.3 m from the kerb
+  seat: { x: -0.35, z: 0.68, top: 0.66 },  // the kerb-side front seat: his hips over x (car frame: +x ahead, +z the kerb side), the cushion's top
+  recline: 0.5,      // the seat backs, from upright
+  door: { x0: -1.05, x1: 1.0, open: 1.1 }, // the door's opening; it swings out on its front hinge (x1) to 63 degrees
   reach: 160         // it comes from and drives off to a street's end at least this far away (100 m)
 };
 let laKuberMats = null, laKuberSignTex = null;
 function laKuberMaterials() {
       if (laKuberMats) return laKuberMats;
       laKuberMats = {
-        glass: new THREE.MeshStandardMaterial({ color: 0x9fb7c9, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false }),
+        glass: new THREE.MeshStandardMaterial({ color: 0x9fb7c9, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }),
         seat: new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.8 }),
+        stitch: new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.6 }),
         skin: new THREE.MeshStandardMaterial({ color: 0xc68e63, roughness: 0.7 }),
         shirt: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 }),
         hair: new THREE.MeshStandardMaterial({ color: 0x2a1d14, roughness: 0.9 }),
@@ -221,50 +223,72 @@ function laKuberMaterials() {
       };
       return laKuberMats;
     }
-// The van: the town's body parts (js/lamotors.js laCarBody, LA_CAR_SPECS.van) left hollow, with clear glass,
-// seats, a driver and a sliding door on the kerb side with a step below it. Its paint (weathered like the other cars) and
-// brake-light material are its own; everything else is shared.
+// The coupe: the town's body parts (js/lamotors.js laCarBody, LA_CAR_SPECS.coupe) left hollow, with clear glass,
+// two bucket seats and a 2+2 bench, the dash and wheel, a driver, and the kerb-side door on its hinge. Its paint
+// (weathered like the other cars) and brake-light material are its own; everything else is shared.
 function laKuberCar() {
-      const K = LA_KUBER, S = LA_CAR_SPECS.van, Mk = laKuberMaterials(), g = new THREE.Group();
+      const K = LA_KUBER, S = LA_CAR_SPECS.coupe, Mk = laKuberMaterials(), g = new THREE.Group();
       g.name = 'la-kuber';
       const mats = { ...laCarMats(), glass: Mk.glass, body: laCarPaint(0x0ea5e9) };
-      const hw = S.W / 2, belt = S.belt, roof = S.roof, door0 = K.door.x0, door1 = K.door.x1;
+      const hw = S.W / 2, belt = S.belt, roof = S.roof, d0 = K.door.x0, d1 = K.door.x1, rec = K.recline, sx = K.seat.x, top = K.seat.top;
       const box = (w, h, d, mat, x, y, z, o) => laBox(g, w, h, d, mat, x, y, z, o);
-      laCarBody(g, mats, S, { hollow: true, doorCut: [door0, door1] });
-      laCarCabin(g, mats, S, { doorCut: [door0, door1], bPillar: door1 + 0.12 });
-      // seats (cushions 0.69 units above the floor, like the town's chairs): two in front, then rows of
-      // two (the kerb side clear to the back) and a bench at the back
-      const chair = (x, z, top, w) => { box(0.7, 0.18, w, Mk.seat, x, top - 0.09, z); box(0.15, 0.95, w, Mk.seat, x - 0.42, top + 0.42, z, { rz: 0.14 }); box(0.5, top - 0.18 - S.fl, Math.min(w, 0.5), mats.trim, x, (top - 0.18 + S.fl) / 2, z); };
-      [-0.7, 0.7].forEach(z => chair(1.5, z, K.seat.top, 0.8));
-      [-0.62, 0.62].forEach(z => chair(K.seat.x, z, K.seat.top, 0.85));
-      [-0.62, 0.62].forEach(z => chair(-2.6, z, K.seat.top, 0.85));
-      chair(-3.9, 0, K.seat.top, S.W - 0.5);
-      box(0.6, 0.6, S.W - 0.3, mats.trim, 2.6, 2.05, 0);                                      // dashboard
-      box(0.08, S.roof - 0.3 - S.fl, 0.08, mats.trim, 1.0, (S.roof - 0.2 + S.fl) / 2, 0);   // (grab pole)
-      box(0.5, 0.06, 1.3, mats.rim, (K.door.x0 + K.door.x1) / 2, K.step, S.W / 2 + 0.2);   // the step
-      // the driver (front left): a seated person, his hands on the wheel
-      box(0.3, 0.75, 0.45, Mk.shirt, 1.35, K.seat.top + 0.42, -0.7);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), Mk.skin); head.position.set(1.37, K.seat.top + 0.97, -0.7); g.add(head);
-      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.175, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), Mk.hair); hair.position.set(1.35, K.seat.top + 1.0, -0.7); g.add(hair);
-      [-0.88, -0.52].forEach(z => box(0.75, 0.1, 0.1, Mk.shirt, 1.85, K.seat.top + 0.6, z, { rz: -0.3 }));
-      box(0.55, 0.16, 0.4, mats.trim, 1.85, K.seat.top + 0.06, -0.7);                       // his legs
-      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 6, 18), mats.trim); wheel.position.set(2.25, K.seat.top + 0.62, -0.7); wheel.rotation.y = Math.PI / 2; wheel.rotation.x = 0.4; g.add(wheel);
+      laCarBody(g, mats, S, { hollow: true, doorCut: [d0, d1] });
+      laCarCabin(g, mats, S, { doorCut: [d0, d1], bPillar: d0 - 0.12 });
+      // bucket seats: the cushion under his thighs, its base on the floor, the back (and its head rest) along his
+      // reclined back, bolsters each side
+      const along = (l, back) => [sx - 0.36 - l * Math.sin(rec) - back * Math.cos(rec), top + l * Math.cos(rec) - back * Math.sin(rec)];
+      [-K.seat.z, K.seat.z].forEach(z => {
+        box(0.8, 0.16, 0.9, Mk.seat, sx + 0.05, top - 0.08, z);
+        box(0.6, top - 0.16 - S.fl, 0.66, mats.trim, sx, (top - 0.16 + S.fl) / 2, z);
+        const [bx, by] = along(0.72, 0.09);
+        box(0.18, 1.44, 0.9, Mk.seat, bx, by, z, { rz: rec });
+        [-1, 1].forEach(sd => { box(0.8, 0.12, 0.1, Mk.seat, sx + 0.05, top + 0.02, z + sd * 0.42); const [ox, oy] = along(0.45, 0.04); box(0.1, 0.8, 0.1, Mk.seat, ox, oy, z + sd * 0.42, { rz: rec }); });
+        const [sx2, sy2] = along(0.72, 0.005); box(0.01, 1.3, 0.05, Mk.stitch, sx2, sy2, z, { rz: rec, shadow: false });
+      });
+      // the 2+2 bench behind them, under the rear window
+      box(0.55, 0.14, S.W - 1.0, Mk.seat, -1.75, S.fl + 0.3, 0);
+      box(0.14, 0.55, S.W - 1.0, Mk.seat, -2.05, S.fl + 0.62, 0, { rz: 0.3 });
+      // the centre console, the dash under the windscreen, the wheel on its column in front of the driver
+      box(1.3, 0.4, 0.3, mats.trim, 0.05, S.fl + 0.2, 0);
+      box(0.55, 0.45, S.W - 0.3, mats.trim, 1.25, belt - 0.1, 0);
+      const wy = top + 0.62, wx = 0.5;
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.028, 6, 18), mats.trim); wheel.position.set(wx, wy, -K.seat.z); wheel.rotation.y = Math.PI / 2; wheel.rotation.x = 0.45; g.add(wheel);
+      box(0.5, 0.06, 0.06, mats.trim, wx + 0.25, wy + 0.08, -K.seat.z, { rz: 0.3 });
+      // the driver (left front): a seated person reclined in his bucket, his hands on the wheel, feet to the pedals
+      const [tx, ty] = along(0.36, -0.2), [hx, hy] = along(0.95, -0.22), [shx, shy] = along(0.66, -0.2), dz = -K.seat.z;
+      box(0.28, 0.72, 0.44, Mk.shirt, tx, ty + 0.1, dz, { rz: rec });
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), Mk.skin); head.position.set(hx, hy + 0.12, dz); g.add(head);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), Mk.hair); hair.position.set(hx - 0.02, hy + 0.15, dz); g.add(hair);
+      [-0.17, 0.17].forEach(o => { const ax = wx - 0.04 - shx, ay = wy - (shy + 0.1), l = Math.hypot(ax, ay); box(l, 0.09, 0.09, Mk.shirt, (shx + wx - 0.04) / 2, (shy + 0.1 + wy) / 2, dz + o * 0.9, { rz: Math.atan2(ay, ax) }); });
+      box(0.75, 0.16, 0.4, mats.trim, sx + 0.38, top + 0.14, dz, { rz: 0.1 });
+      box(0.5, 0.14, 0.36, mats.trim, sx + 0.92, top - 0.05, dz, { rz: -0.9 });
       // the roof sign
-      box(0.95, 0.28, 1.35, Mk.sign, -0.6, roof + 0.14, 0);
+      box(0.7, 0.24, 1.0, Mk.sign, -0.45, roof + 0.12, 0);
       if (!laKuberSignTex && typeof laSignTexture === 'function') laKuberSignTex = laSignTexture('KUBER · FREE', { bg: '#0f172a', fg: '#38bdf8', w: 256, h: 64, font: 'bold 34px Inter, Arial, sans-serif' });
       if (laKuberSignTex) {
         Mk.signFace = Mk.signFace || new THREE.MeshBasicMaterial({ map: laKuberSignTex });
-        [-1, 1].forEach(sd => { const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.26), Mk.signFace); pl.position.set(-0.6, roof + 0.14, sd * 0.68); if (sd < 0) pl.rotation.y = Math.PI; g.add(pl); });
+        [-1, 1].forEach(sd => { const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.22), Mk.signFace); pl.position.set(-0.45, roof + 0.12, sd * 0.505); if (sd < 0) pl.rotation.y = Math.PI; g.add(pl); });
       }
-      // the sliding door on the kerb side, closed in its opening: it moves out 8 cm, then back along the body
-      const door = new THREE.Group(), dl = door1 - door0;
-      door.position.set((door0 + door1) / 2, 0, hw - 0.04);
-      laBox(door, dl, belt - (S.cl + 0.08), 0.08, mats.body, 0, (S.cl + 0.08 + belt) / 2, 0);
-      laBox(door, dl - 0.15, roof - belt - 0.15, 0.04, Mk.glass, 0, (belt + roof - 0.1) / 2, 0, { shadow: false });
-      laBox(door, 0.04, roof - belt - 0.1, 0.08, mats.trim, -dl / 2 + 0.02, (belt + roof - 0.1) / 2, 0);
-      laBox(door, 0.04, roof - belt - 0.1, 0.08, mats.trim, dl / 2 - 0.02, (belt + roof - 0.1) / 2, 0);
-      laBox(door, 0.04, 0.04, 0.3, mats.rim, dl / 2 - 0.2, belt - 0.12, 0.06);
-      door.userData.closed = { x: door.position.x, z: door.position.z };
+      // a sports car's bits: mirrors on the doors' front corners, a grille, twin exhausts, a boot-lid spoiler,
+      // bonnet vents
+      [-1, 1].forEach(sd => { box(0.2, 0.14, 0.24, mats.body, 1.3, belt + 0.12, sd * (hw + 0.14)); box(0.12, 0.05, 0.16, mats.trim, 1.33, belt + 0.06, sd * (hw + 0.04)); });
+      box(0.05, 0.3, 1.6, mats.trim, S.L / 2 + 0.01, S.cl + 0.5, 0);
+      [-0.62, 0.62].forEach(z => box(0.16, 0.11, 0.13, mats.rim, -S.L / 2 - 0.04, S.cl + 0.18, z));
+      box(0.28, 0.05, S.W - 0.5, mats.body, -S.L / 2 + 0.35, S.boot + 0.14, 0);
+      [-0.9, 0.9].forEach(z => box(0.06, 0.12, 0.06, mats.trim, -S.L / 2 + 0.38, S.boot + 0.06, z));
+      [-0.45, 0.45].forEach(z => box(0.55, 0.03, 0.22, mats.trim, 2.2, S.bonnet + 0.015, z));
+      // the kerb-side door, closed in its opening on its front hinge: the panel up to the belt, and its window up
+      // the A pillar's rake (laCarCabin's windscreen: bonnetX + 0.5 at the belt, bonnetX - 0.5 at the roof) to the roof
+      const door = new THREE.Group(), dl = d1 - d0, sill = S.cl + 0.08, h = roof - belt;
+      door.position.set(d1, 0, hw - 0.04);
+      laBox(door, dl, belt - sill, 0.08, mats.body, -dl / 2, (sill + belt) / 2, 0);
+      const aX = y => S.bonnetX + 0.5 - (y - belt) / h, top1 = roof - 0.09, yA = belt + (S.bonnetX + 0.5 - (d1 - 0.05)) * h;
+      const shape = new THREE.Shape();
+      shape.moveTo(d0 + 0.06 - d1, belt); shape.lineTo(-0.05, belt); shape.lineTo(-0.05, Math.min(yA, top1)); shape.lineTo(aX(top1) - d1, top1); shape.lineTo(d0 + 0.06 - d1, top1);
+      const glass = new THREE.Mesh(new THREE.ShapeGeometry(shape), Mk.glass); glass.position.z = 0.01; door.add(glass);
+      laBox(door, 0.05, top1 - belt, 0.07, mats.trim, d0 + 0.03 - d1, (belt + top1) / 2, 0);
+      laBox(door, 0.05, belt - sill - 0.1, 0.02, mats.trim, -dl / 2, belt - 0.3, -0.05);
+      laBox(door, 0.22, 0.04, 0.04, mats.rim, d0 + 0.35 - d1, belt - 0.12, 0.06);
       g.add(door);
       const brakeMat = new THREE.MeshStandardMaterial({ color: 0x5a0000, emissive: 0xff0000, emissiveIntensity: 0.3, roughness: 0.3 });
       const lamps = laCarLamps(g, mats, S, brakeMat), wh = laCarWheels(g, mats, S);
@@ -417,26 +441,20 @@ function laKuberAt(car, lx, lz, y) {
       const c = Math.cos(car.rotation.y), sn = Math.sin(car.rotation.y);
       return { x: car.position.x + c * lx + sn * lz - LA_ORIGIN.x, z: car.position.z - sn * lx + c * lz - LA_ORIGIN.z, y };
     }
-// The sliding door: out 8 cm (the first fifth), then back along the body by its own width and a bit
-// Him from point to point (LA-local, with heights) at a careful pace, stepping up or down at each: in and out of
-// the van over its step
-async function laKuberClimb(pts) {
-      for (const q of pts) {
-        const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z, y0 = indoorTrip.pos.y, x1 = q.x + LA_ORIGIN.x, z1 = q.z + LA_ORIGIN.z;
-        const ms = Math.max(350, Math.hypot(x1 - x0, z1 - z0) / 1.0 * 1000);
-        if (Math.hypot(x1 - x0, z1 - z0) > 0.05) indoorTrip.rotY = Math.atan2(x1 - x0, z1 - z0);
-        await laTween(ms, k => { const e = k * k * (3 - 2 * k), up = Math.min(1, k * 2.5); indoorTrip.pos.x = x0 + (x1 - x0) * e; indoorTrip.pos.z = z0 + (z1 - z0) * e; indoorTrip.pos.y = y0 + (q.y - y0) * (q.y > y0 ? up * up * (3 - 2 * up) : e); });
-      }
-    }
+// The door on its front hinge: swung out (or shut) over most of a second
 async function laKuberDoor(car, open) {
-      const dr = car.userData.kuber.door, c = dr.userData.closed, back = LA_KUBER.door.x1 - LA_KUBER.door.x0 + 0.1;
-      const k0 = dr.userData.k || 0, k1 = open ? 1 : 0;
-      await laTween(1100, k => {
-        const t = k0 + (k1 - k0) * k, out = Math.min(1, t * 5), slide = Math.max(0, (t - 0.2) / 0.8);
-        dr.position.z = c.z + 0.13 * out;
-        dr.position.x = c.x - back * slide * slide * (3 - 2 * slide);
-        dr.userData.k = t;
-      });
+      const dr = car.userData.kuber.door, a0 = dr.rotation.y, a1 = open ? LA_KUBER.door.open : 0;
+      await laTween(900, k => { const e = k * k * (3 - 2 * k); dr.rotation.y = a0 + (a1 - a0) * e; });
+    }
+// Him turning on the spot to face a way (a yaw), at a walker's turning pace
+async function laKuberTurn(yaw) {
+      const r0 = indoorTrip.rotY, d = Math.atan2(Math.sin(yaw - r0), Math.cos(yaw - r0));
+      await laTween(Math.max(200, Math.abs(d) * 420), k => { indoorTrip.rotY = r0 + d * k * k * (3 - 2 * k); });
+    }
+// Until his getting in (or out) of the seat has played through (js/kelo-clips.js), at most a few seconds
+async function laKuberSeatClip(phase) {
+      await laWait(150);
+      for (let i = 0; i < 60 && typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.phase === phase; i++) await laWait(100);
     }
 // Walk along the sidewalks (the walking network) from where he is to a spot beside the street, then to it
 async function laKuberWalkTo(W, spot) {
@@ -468,10 +486,10 @@ async function laKuberRide(id, W = laWorld) {
       laTrip.walkRoot.add(car);
       const d = { car, rig: car.userData.kuber, spec: K, len: K.len, rider: false, pos: { x: 0, z: 0 }, ox: LA_ORIGIN.x, oz: LA_ORIGIN.z };
       if (W.traffic) { W.traffic.others = W.traffic.others || []; W.traffic.others.push(d); }
-      // he waits on the sidewalk beside the car, just ahead of its sliding door (which slides back); he steps
-      // in from the kerb's edge, on the sidewalk, and out on to it (car frame: across from its middle)
-      const sideOff = LA_ROAD_HALF + 0.8, ahead = K.door.x1 + 1.0, kerbEdge = LA_ROAD_HALF + 0.35 - K.kerbOff, doorX = (K.door.x0 + K.door.x1) / 2;
-      const wait = { x: P.x + P.dx * ahead + (-P.dz) * sideOff, z: P.z + P.dz * ahead + P.dx * sideOff };
+      // he waits on the sidewalk just behind the door, clear of its swing; he gets in from the kerb's edge beside
+      // the seat, and out on to it (car frame: kerbEdge is 0.35 units in from the kerb, across from the car's middle)
+      const sideOff = LA_ROAD_HALF + 1.3, behind = K.door.x0 - 0.9, kerbEdge = LA_ROAD_HALF + 0.35 - K.kerbOff;
+      const wait = { x: P.x + P.dx * behind + (-P.dz) * sideOff, z: P.z + P.dz * behind + P.dx * sideOff };
       laLifeNow.kuberRiding = true;
       try {
         state.moodTitle = `Calling a Kuber to ${dest.name}`;
@@ -482,18 +500,19 @@ async function laKuberRide(id, W = laWorld) {
         indoorTrip.pose = () => keloAction('greet');
         await laWait(600);
         indoorTrip.pose = null;
-        // in: the door opens; from the kerb he steps up on to the step, up into the van, along to the kerb-side
-        // seat and sits; the door shuts
+        // in: the door swings open; he steps to the kerb's edge beside the seat, turns his back to it, ducks under
+        // the roof's edge and lowers himself in, swings his legs in and sits back (js/kelo-clips.js 'coupe': it
+        // glides him from where he stands to the seat); the door shuts
         await laKuberDoor(car, true);
-        const step = laKuberAt(car, doorX, kerbEdge, LA_CURB), seat = laKuberAt(car, K.seat.x, K.seat.z, 0);
+        const step = laKuberAt(car, K.seat.x, kerbEdge, LA_CURB), seat = laKuberAt(car, K.seat.x, K.seat.z, 0);
         await laWalkLocal([step], 1.0);
+        await laKuberTurn(car.rotation.y);
+        indoorTrip.pos.x = seat.x + LA_ORIGIN.x; indoorTrip.pos.z = seat.z + LA_ORIGIN.z;
+        indoorTrip.pos.y = car.position.y + K.seat.top - (KELO_LEG_Y - KELO_THIGH_R);
         indoorTrip.rotY = car.rotation.y + Math.PI / 2;
-        await laKuberClimb([laKuberAt(car, doorX, K.w / 2 + 0.2, K.step + 0.06), laKuberAt(car, doorX, K.w / 2 - 0.5, K.floor + 0.06), laKuberAt(car, K.seat.x + 0.55, K.seat.z, K.floor + 0.06)]);
-        const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z, y0 = indoorTrip.pos.y, sy = 0.06 + K.seat.top - (KELO_LEG_Y - KELO_THIGH_R);
-        indoorTrip.pose = () => keloAction('sit');
-        indoorTrip.rotY = car.rotation.y - Math.PI / 2 + Math.PI;
-        await laTween(800, k => { const e = k * k * (3 - 2 * k); indoorTrip.pos.x = x0 + (seat.x + LA_ORIGIN.x - x0) * e; indoorTrip.pos.z = z0 + (seat.z + LA_ORIGIN.z - z0) * e; indoorTrip.pos.y = y0 + (sy - y0) * e; });
+        indoorTrip.pose = () => keloAction('coupe');
         d.rider = true;
+        await laKuberSeatClip('in');
         await laKuberDoor(car, false);
         // the ride
         laTrip.kuber = car;
@@ -507,14 +526,16 @@ async function laKuberRide(id, W = laWorld) {
         try { await laKuberGo(W, d, ride); } finally { clearInterval(etaTimer); }
         laTrip.kuber = null;
         laTrip.kuberRoute = null;
-        // out: the door opens, he steps out on to the kerb, the door shuts, the car drives on
+        // out: the door swings open, he swings his legs out and climbs up out of the seat on to the kerb's edge
+        // (the clip glides him from the seat to there), walks clear of the door, the door shuts, the car drives on
         state.moodTitle = `Getting out of the Kuber at ${dest.name}`;
         await laKuberDoor(car, true);
         d.rider = false;
-        const step1 = laKuberAt(car, doorX, kerbEdge, LA_CURB), kerb = laKuberAt(car, K.door.x1 + 1.2, kerbEdge + 1.6, LA_CURB);
-        // up from the seat, to the door, down the step on to the kerb
+        const step1 = laKuberAt(car, K.seat.x, kerbEdge, LA_CURB), kerb = laKuberAt(car, K.door.x0 - 0.9, kerbEdge + 1.0, LA_CURB);
         indoorTrip.pose = null;
-        await laKuberClimb([laKuberAt(car, K.seat.x + 0.55, K.seat.z, K.floor + 0.06), laKuberAt(car, doorX, K.w / 2 - 0.5, K.floor + 0.06), laKuberAt(car, doorX, K.w / 2 + 0.2, K.step + 0.06), step1]);
+        indoorTrip.pos.x = step1.x + LA_ORIGIN.x; indoorTrip.pos.z = step1.z + LA_ORIGIN.z; indoorTrip.pos.y = step1.y;
+        indoorTrip.rotY = car.rotation.y;
+        await laKuberSeatClip('out');
         await laWalkLocal([kerb], 1.0);
         await laKuberDoor(car, false);
         const L = laState(); L.kubers = (L.kubers || 0) + 1;

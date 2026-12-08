@@ -21,10 +21,10 @@ function laMotorsFrame(W) {
 // (the bottom of the side windows) 0.92 m.
 const LA_CAR_SPECS = {
   sedan: { L: 7.68, W: 2.9, cl: 0.24, fl: 0.4, belt: 1.47, bonnet: 1.4, boot: 1.48, roof: 2.32, bonnetX: 1.9, bootX: -2.7, R: 0.552, ax: 2.3 },
-  // a passenger van (Ford Transit, medium roof: 5.98 m long, 2.07 m wide, 2.53 m high, 3.75 m wheelbase,
-  // 0.75 m wheels, the floor 0.63 m up, 1.83 m inside): the Kuber, so Kelo-1 sits on a seat of his own chair
-  // height (0.43 m) with his feet on the floor and room above his antenna
-  van: { L: 9.57, W: 3.31, cl: 0.28, fl: 1.0, belt: 2.0, bonnet: 1.75, boot: 2.0, roof: 4.05, bonnetX: 2.9, bootX: -4.45, R: 0.6, ax: 3.0 },
+  // a two-door sports coupe (Ford Mustang / Dodge Challenger class: 4.80 m long, 1.92 m wide, 1.42 m high,
+  // 2.72 m wheelbase, 0.69 m wheels, 0.13 m ground clearance): the Kuber. Its roof is sized to Kelo-1 in its
+  // bucket seat (js/lalife.js LA_KUBER): reclined 29 degrees, his head 0.89 m over the cushion, 5 cm under the lining
+  coupe: { L: 7.68, W: 3.07, cl: 0.21, fl: 0.32, belt: 1.44, bonnet: 1.36, boot: 1.46, roof: 2.27, bonnetX: 1.0, bootX: -1.95, R: 0.55, ax: 2.18 },
   pickup: { L: 9.44, W: 3.25, cl: 0.38, fl: 0.6, belt: 1.85, bonnet: 1.85, boot: 1.6, roof: 3.14, bonnetX: 2.3, bootX: -0.9, R: 0.64, ax: 2.94 }
 };
 // The lower body round the wheels: nose, tail, bonnet and boot tops, sides (skins, so a car with an interior

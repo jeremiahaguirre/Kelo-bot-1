@@ -118,7 +118,7 @@ describe('LA Kubers: routes and driving', () => {
       assert.ok(r.maxV <= 20.8 + 1e-6 && r.maxA <= 4.0 + 1e-6);
       assert.ok(r.maxB <= 4.8 * 1.1, `brakes gently (${(r.maxB / 1.6).toFixed(2)} m/s²)`);
       assert.ok(r.done);
-      assert.ok(Math.abs(r.endOff - (11.6 - 0.48 - 3.31 / 2)) < 0.05, 'pulled over 0.3 m from the kerb');
+      assert.ok(Math.abs(r.endOff - (11.6 - 0.48 - 3.07 / 2)) < 0.05, 'pulled over 0.3 m from the kerb');   // (the coupe, 1.92 m wide)
     }
   });
   it('a light turning amber: stops if it can at up to 4 m/s², otherwise goes on through', () => {
@@ -268,6 +268,23 @@ describe('LA Kubers: routes and driving', () => {
       return { done: d.done };
     })()`);
     assert.equal(r.done, true);
+  });
+  it('the coupe fits him in its kerb-side bucket seat (his pose as measured in the game)', () => {
+    const ctx = setup();
+    loadScript(ctx, 'js/lamotors.js');
+    const r = runInCtx(ctx, `({ S: LA_CAR_SPECS.coupe, K: LA_KUBER })`), S = r.S, K = r.K;
+    // js/kelo-clips.js KP.coupe, measured live: his top 1.427 units over the cushion, his soles 0.341 under it,
+    // 0.478 each side of his middle, his feet 1.02 ahead of his hips
+    const top = 1.427, soles = 0.341, half = 0.478, feet = 1.02;
+    // a real coupe: 4.8 x 1.92 x 1.42 m at 1.6 units a metre
+    assert.ok(Math.abs(S.L / 1.6 - 4.8) < 0.01 && Math.abs(S.W / 1.6 - 1.92) < 0.01 && S.roof / 1.6 <= 1.45, 'coupe-sized');
+    const headroom = S.roof - 0.1 - (K.seat.top + top);
+    assert.ok(headroom >= 0.05 && headroom <= 0.2, `his head under the roof lining (${(headroom / 1.6).toFixed(3)} m)`);
+    assert.ok(Math.abs(K.seat.top - soles - S.fl) < 0.04, 'his feet on the floor');
+    assert.ok(K.seat.z + half <= S.W / 2 - 0.08 && K.seat.z - half >= 0.15, 'between the door and the console');
+    assert.ok(K.seat.x + feet < 1.25 - 0.275, 'his feet clear of the dash');
+    assert.ok(K.door.x0 < K.seat.x - half && K.door.x1 > K.seat.x + half, 'the door opening is wider than him');
+    assert.ok(Math.abs(K.w - S.W) < 1e-9 && Math.abs(K.len - S.L) < 1e-9 && Math.abs(K.kerbOff - (11.6 - 0.48 - S.W / 2)) < 1e-6);
   });
   it('people on foot cross with the green going their way, never on amber or red', () => {
     const ctx = setup();

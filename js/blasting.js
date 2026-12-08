@@ -169,6 +169,11 @@ async function blastRock(at, opts = {}) {
       state.speechBubble = 'Fire in the hole! Fire in the hole! Fire in the hole!';
       if (typeof renderAllUI === 'function') renderAllUI();
       await blastWait(1800);
+      // (a shotfirer fires after the warning, not during it: he waits for his own voice to finish, and for the
+      // world sound to come back up from the duck under it, js/pastimes.js keloAudioApply, so the boom is heard
+      // at full level; at most 10 s)
+      for (let k = 0; k < 50 && typeof keloVoice !== 'undefined' && (keloVoice.speaking || keloVoice.pending); k++) await blastWait(200);
+      await blastWait(500);
       // 4. the blast: the rock goes
       scene.remove(set);
       blastEffect(at);

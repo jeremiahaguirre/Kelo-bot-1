@@ -1,6 +1,6 @@
 # Kelo-1: handoff for Gemini / Antigravity
 
-Read this file first, every time you start. Claude keeps it up to date whenever the state of the project changes, and keeps section 4 (how changes are reviewed, tested and merged) current whenever Jeremiah sets or changes a procedure. If you change the state yourself (a merge, a release, a decision from Jeremiah), update this file in the same pull request.
+Read this file first, every time you start. Claude keeps it up to date whenever the state of the project changes, and keeps section 4 (how changes are reviewed, tested and merged) current whenever Jeremiah sets or changes a procedure. If you change the state yourself (a merge, a release, a decision from Jeremiah), or when your tokens are running low and Claude needs to take over, update this file (plus `.claude/handoff.md` / `.claude/tasks.md` on your working branch) with your active branch, verified checks, and exact next steps. Claude reads this file to take over and updates it again for the reverse handoff back to Gemini.
 
 Last updated: 2026-12-07 by Claude (coordinator session).
 

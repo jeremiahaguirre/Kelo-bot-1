@@ -1,0 +1,8 @@
+branch {"hour":7.023443333333333,"night":false,"lamps":3,"house":[-9.5,-15.2]}
+branch page errors 0 []
+main {"hour":7.022761666666666,"night":false,"lamps":0,"house":[-9.5,-15.2]}
+main page errors 0 []
+branch {"hour":7.023721666666667,"night":false,"lamps":3,"house":[-9.5,-15.2]}
+branch page errors 0 []
+main {"hour":7.02065,"night":false,"lamps":0,"house":[-9.5,-15.2]}
+main page errors 0 []

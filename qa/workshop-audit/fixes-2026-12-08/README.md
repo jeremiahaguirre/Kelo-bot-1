@@ -87,3 +87,20 @@ Each run booked one online order ($10) and one website sale in the shop's book (
   - in two of the four repo runs, money arrived during the 12 s wait;
   - the ledger diff names one of them: a `life` row, "Picked fresh Okanagan orchard fruit #1 (+$26)!" — Kelo's own earning, not a second credit of a sale;
   - the other ($75) came before the diff was added, so its row was not logged.
+
+## 5. Look: bay lights (M17) and weathering (M15) (`look/`)
+
+Each `cmp-*.png` is **main** (left) and **this branch** (right), from the same camera in the same world at 7 am game time (dark). Roofs are off through the game's own roof setting.
+
+- **`cmp-shop-floor1.png`:** shop floor 1 from above. On main it is near black; here it is lit by the new bay light, so the machines, aisles and floor markings read.
+- **`cmp-hangar.png`:** the hangar is lit. The concrete shows the new scuffing; the cladding gets a low dirt band and worn edges, which are subtle.
+- **`cmp-outside-front.png`:** from the lane, the lit shop shows through door 1 and the staff door.
+- **`cmp-home.png`:** his house, the reference for warm interior light. It is unchanged between the two.
+
+**The lights:** three point lights (shop floor 1, north wing, hangar), with strengths in `KELO_LIGHTING.lamps.workshopBay` / `hangarBay`. They stay in the scene and only change intensity, so switching never recompiles a material. Three more lights are the cost.
+
+**The wing shot was dropped:** the camera ended up inside the shop's back wall.
+
+**Not done:**
+- a Haas mid-cut look shot on this head;
+- **M20 real sizes.** The models are compact on purpose (`js/machinemodels.js` header: "a bit compact so a whole real shop fits"). Real sizes would not fit the current floor plan, so that is a layout decision for Jeremiah.

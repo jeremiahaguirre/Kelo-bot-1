@@ -90,6 +90,7 @@ let companionWasSleeping = false;
 let companionWeldSince = 0;
 let companionFetch = null;     // the fetch game in progress: { phase, ball, petGoal, ... }
 let companionTreat = null;     // a treat he put down: { mesh, x, z, eatenFor }
+const companionLostTreats = [];   // treats left lying where he couldn't get back to them: the pet finds them later
 let companionLooseBall = null; // the ball, when a game ended with it out where he couldn't reach it: { x, y, z, state }
 let companionPetHappyUntil = 0;   // game-clock seconds
 let companionLastBarkAt = 0;
@@ -701,12 +702,16 @@ function updateCompanionBot(t) {
       const asleep = keloAsleepInBed();
       const nightRest = asleep || (companionIsNightOrSleep() && c.mode !== 'follow');
       const welding = c.mode === 'follow' && state.currentLocKey === 'weld' && !state.isWalking;
-      const carrying = c.mode === 'follow' && typeof carriedObject !== 'undefined' && carriedObject && !state.riding;
+      // What he has in his hands: a load he hauls, not a tool he works with (a hammer at the bench)
+      const held = typeof carriedObject !== 'undefined' ? carriedObject : null;
+      if (held !== c.heldChecked) { c.heldChecked = held; c.heldIsTool = companionHeldIsTool(held); }
+      const carrying = c.mode === 'follow' && held && !c.heldIsTool && !state.riding;
       // It only carries a crate (and counts it) beside him, and only hands tools (and counts them) once it
       // is at its spot by the welding table with him there: not while it is still rolling over.
       // The crate comes out within 4 units of him and goes away past 5.5 (no flicker at the edge, or when
       // he pauses mid-haul); each thing he hauls counts once.
-      c.crateOn = Boolean(carrying && (c.crateOn ? kd < 5.5 : kd < 4));
+      // (it starts only when he sets off walking with the load: standing at a bench isn't hauling)
+      c.crateOn = Boolean(carrying && (c.crateOn ? kd < 5.5 : kd < 4 && state.isWalking));
       const hauling = c.crateOn;
       const weldSpot = companionHomeSpot('weld');
       const atWeld = welding && kd < 3.5 && Math.hypot(weldSpot.x - c.pos.x, weldSpot.z - c.pos.z) < 0.8;
@@ -894,6 +899,15 @@ function companionDt(c, t) {
       const dt = c.lastT === undefined || t < c.lastT ? 0.016 : Math.min(0.1, t - c.lastT);
       c.lastT = t;
       return dt || 0.016;
+    }
+
+// Is the thing in his hands a tool (or a gadget) rather than a load to haul? Asked once per thing he picks up.
+function companionHeldIsTool(o) {
+      const name = o && o.userData && o.userData.itemName;
+      if (!name) return false;
+      if (Array.isArray(state.toolInventory) && state.toolInventory.includes(name)) return true;
+      const k = typeof itemKindOf === 'function' ? itemKindOf(name) : null;
+      return Boolean(k && /tool|hammer|saw|drill|welder|axe|knife|rock breaker|detector|fishing rod|camera|binoculars|telescope|instrument/.test(k.kind));
     }
 
 function companionBumpStat(key) {
@@ -1310,6 +1324,23 @@ function petKeepDist(p) {
       return S.keep * S.scale + (1 - S.scale) * 0.55;
     }
 
+// A treat left lying within its nose's range (about 10 units): it goes for it. Looked at once a second.
+function companionPetSniffsTreat(p, now) {
+      if (now < (p.nextSniffAt || 0)) return false;
+      p.nextSniffAt = now + 1;
+      let best = null, bestD = 10;
+      for (let i = 0; i < companionLostTreats.length; i++) {
+        const T = companionLostTreats[i], d = Math.hypot(T.x - p.pos.x, T.z - p.pos.z);
+        if (d < bestD && !companionPosBlocked(T.x, T.z, T)) { bestD = d; best = T; }
+      }
+      if (!best) return false;
+      best.eatenFor = 0;
+      companionTreat = best;
+      p.mode = 'eat';
+      p.modeUntil = now + 30;
+      return true;
+    }
+
 // Which gait for this speed, with a little hysteresis so it doesn't flicker between two
 function petGaitFor(p, speed) {
       const S = p.species;
@@ -1363,6 +1394,8 @@ function updatePetAnimal(t) {
           p.mode = 'roam';
           companionPickRoamTarget(p);
         }
+      } else if (p.mode !== 'follow' && !companionTreat && companionLostTreats.length && companionPetSniffsTreat(p, now)) {
+        // (found a treat left lying: it goes and eats it)
       } else if (p.mode !== 'follow') {
         if (p.mode === 'roam') {
           const td = Math.hypot(p.target.x - p.pos.x, p.target.z - p.pos.z);
@@ -1506,8 +1539,14 @@ function updatePetAnimal(t) {
       if (eating) {
         companionTreat.eatenFor += dt;
         if (companionTreat.eatenFor >= COMPANION_TREAT_EAT_SECS) {
-          if (companionTreat.mesh) companionTreat.mesh.visible = false;
-          companionTreat.done = true;
+          const E = companionTreat;
+          if (E.mesh) E.mesh.visible = false;
+          E.done = true;
+          if (E.lost) {
+            const k = companionLostTreats.indexOf(E);
+            if (k >= 0) companionLostTreats.splice(k, 1);
+            if (E.mesh) companionDisposeGroup(E.mesh);
+          }
           companionTreat = null;
           p.modeUntil = now + 1.5;
           companionPetHappyUntil = now + 8;
@@ -1533,9 +1572,28 @@ function companionBallHand(ball) {
 
 // The solid thing the ball touches at (x, z), by its real radius (one shared result), or null
 const _companionBallHitOut = { nx: 0, nz: 0 };
+// The posts js/house.js stands along its walls (for walking) are left to the wall lines below, so the
+// two tests never disagree (a ball held at the wall face would otherwise sit inside a post)
+let companionHouseWallPosts = null, companionHouseWallPostsFor = null;
+function companionIsHouseWallPost(o) {
+      if (typeof HOUSE === 'undefined' || !HOUSE || !Array.isArray(HOUSE.obstacles)) return false;
+      if (companionHouseWallPostsFor !== HOUSE.obstacles) {
+        companionHouseWallPostsFor = HOUSE.obstacles;
+        companionHouseWallPosts = new Set();
+        const w2 = HOUSE.w / 2, d2 = HOUSE.d / 2;
+        HOUSE.obstacles.forEach(q => {
+          const lx = q.x - HOUSE.x, lz = q.z - HOUSE.z;
+          const onNS = Math.abs(Math.abs(lz) - d2) < 0.05 && Math.abs(lx) <= w2 + 0.05;
+          const onEW = Math.abs(Math.abs(lx) - w2) < 0.05 && Math.abs(lz) <= d2 + 0.05;
+          if (onNS || onEW) companionHouseWallPosts.add(q);
+        });
+      }
+      return companionHouseWallPosts.has(o);
+    }
 function companionBallHit(x, z) {
       if (typeof worldObstacles === 'undefined' || typeof obstacleProbe !== 'function') return null;
       for (let i = 0; i < worldObstacles.length; i++) {
+        if (companionIsHouseWallPost(worldObstacles[i])) continue;
         const P = obstacleProbe(worldObstacles[i], x, z);
         if (P.d < COMPANION_BALL_R) { _companionBallHitOut.nx = P.nx; _companionBallHitOut.nz = P.nz; return _companionBallHitOut; }
       }
@@ -1546,7 +1604,8 @@ function companionBallHit(x, z) {
 // Moves the ball to the touch point and bounces it; returns true on a hit. Allocation-free.
 function companionBallWallLine(ball, dx, dz, along, wall, lo, hi, doorHalf, centre) {
       // along: 'z' for a wall at z = wall (running in x), 'x' for one at x = wall (running in z)
-      const R = COMPANION_BALL_R;
+      // (it touches the wall's face: the walls are 0.2 thick, js/house.js)
+      const R = COMPANION_BALL_R + 0.1;
       const p = along === 'z' ? ball.z : ball.x, dp = along === 'z' ? dz : dx;
       const side = p >= wall ? 1 : -1;
       if (dp * side >= 0) return -1;   // moving away from it (or along it)
@@ -1997,7 +2056,7 @@ async function dropPetTreat() {
         const ry = state.botRotY, put = Math.min(0.75, stand - 0.25);
         const tx = state.botPos.x + Math.sin(ry) * put, tz = state.botPos.z + Math.cos(ry) * put;
         const mesh = companionTreatMesh();
-        companionTreat = { mesh, x: tx, z: tz, eatenFor: 0, done: false };
+        const T = companionTreat = { mesh, x: tx, z: tz, eatenFor: 0, done: false };
         if (mesh) { mesh.position.set(tx, companionGroundY(tx, tz) + 0.012, tz); mesh.rotation.y = ry + 0.6; mesh.visible = true; }
         await companionSleep(600);
         if (typeof keloDoing === 'function') keloDoing(null);
@@ -2005,7 +2064,6 @@ async function dropPetTreat() {
         p.mode = 'eat';
         p.modeUntil = p.clock + 20;
         renderAllUI();
-        const T = companionTreat;
         const until = Date.now() + COMPANION_TREAT_WAIT.ms;
         while (!T.done && Date.now() < until) await companionSleep(250);
         if (!T.done) {
@@ -2022,6 +2080,9 @@ async function dropPetTreat() {
           // where it lies, and it's out of the bag now, so the bag counts one less
           if (Math.hypot(T.x - state.botPos.x, T.z - state.botPos.z) > COMPANION_TREAT_REACH) {
             T.lost = true;
+            // It keeps its own biscuit in the grass (the next treat gets a new one), for the pet to find
+            if (companionTreatMesh.mesh === T.mesh) companionTreatMesh.mesh = null;
+            companionLostTreats.push(T);
             if (typeof useUpItem === 'function') useUpItem(bag, 1, { quiet: true, why: `a treat ${n} left lying` });
             state.speechBubble = `I couldn't get back to the treat. It's still lying there.`;
             renderAllUI();

@@ -49,3 +49,26 @@ describe('road works: a pass he could not start is not done', () => {
     assert.deepEqual({ ...r }, { res: false, drives: 1, skills: 0, prog: 0 });
   });
 });
+
+describe('road works: paving he could not get to is not laid (review #7)', () => {
+  for (const runway of [false, true]) {
+    it(`${runway ? 'runway section' : 'road'}: when he cannot get to the paver, no hot mix or aggregate is used and nothing counts as laid`, async () => {
+      const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/agenda.js', 'js/roadworks.js', 'js/blasting.js'], {
+        setInterval: () => 0, clearInterval: () => {}
+      });
+      const r = await runInCtx(ctx, `(async () => {
+        const e = { id: 'r1', x: 0, z: 0, toX: 40, toZ: 0, prog: 0, stage: 'primed' };
+        globalThis.HMA_TONNES = 5; rwEdit = () => e; rwRender = () => {}; rwSay = () => {};
+        rwGearOwned = k => ({ id: k, name: 'A ' + k });
+        hasItem = () => true; hotMixName = () => 'Hot mix asphalt';
+        let used = 0, agg = 0, drives = 0;
+        useUpItem = () => { used++; }; rwUse = () => { agg++; };
+        driveVehicle = async () => { drives++; return false; };
+        const J = { runway: ${runway}, hmaDone: 0 };
+        const res = await RW_STEP_RUN.pave({ title: 'Road', data: J });
+        return { res, used, agg, drives, hma: J.hmaDone };
+      })()`);
+      assert.deepEqual({ ...r }, { res: false, used: 0, agg: 0, drives: 1, hma: 0 });
+    });
+  }
+});

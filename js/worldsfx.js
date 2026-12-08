@@ -382,7 +382,12 @@
     const inLA = typeof laTrip !== 'undefined' && laTrip.inLA;
     let surfAtt = 0;
     if (inLA && typeof LA_ORIGIN !== 'undefined' && typeof LA_BEACH_EDGE !== 'undefined') {
-      surfAtt = wsfxDistAtten(LA_ORIGIN.x + LA_BEACH_EDGE - 12, 0, LA_ORIGIN.z, 35, 160);
+      // (the breakers 12 units out from the waterline, level with the listener along the coast: the waterline runs
+      // on a slant south of the promenade's north end, js/lamap.js laBeachEdge; the coast's map length, z -310..310)
+      if (typeof laBeachEdge === 'function' && typeof camera !== 'undefined' && camera && camera.position) {
+        const sz = Math.max(-310, Math.min(310, camera.position.z - LA_ORIGIN.z));
+        surfAtt = wsfxDistAtten(LA_ORIGIN.x + laBeachEdge(sz) - 12, 0, LA_ORIGIN.z + sz, 35, 160);
+      } else surfAtt = wsfxDistAtten(LA_ORIGIN.x + LA_BEACH_EDGE - 12, 0, LA_ORIGIN.z, 35, 160);
     } else if (!inLA && typeof SITE !== 'undefined' && SITE.lake) {
       surfAtt = wsfxDistAtten(0, 0, SITE.lake.shoreZ + 6, 12, 48) * 0.45;
     }

@@ -281,14 +281,17 @@ function laLookWater(W, box, tex) {
       W.laLook.waters.push(mat);
       return mat;
     }
-// The Pacific: the shelf from 12 units up the beach to 90 out, LA's full width (the waterline runs diagonally,
-// js/lamap.js laBeachEdge: the shelf spans from 90 out of its furthest west to 12 up from its furthest east)
+// The Pacific: the shelf from 12 units up the beach to 90 out, along the coast as far as the surf runs (60 past
+// each end of the map, js/lamap.js); outside that box the shader reads deep water. The waterline runs on a slant
+// (laBeachEdge), so the box spans from 90 out of its furthest west to 12 up from its furthest east, and the map has
+// texels enough (512 by 768, about 0.6 by 1.0 units) that the shallows and foam step under half a unit a row along
+// the slant. The depth is the ground's own shape (laGroundWorld) all the way, the waterline carried on past the map
 function laLookSeaMaterial(W) {
-      const b = W.bounds, zs = [b.minZ - 300, b.maxZ + 300].map(z => z - LA_ORIGIN.z);
-      const xs = typeof laBeachEdge === 'function' ? zs.map(z => laBeachEdge(z)).concat([LA_BEACH_EDGE]) : [LA_BEACH_EDGE];
+      const b = W.bounds, z0 = b.minZ - 60, z1 = b.maxZ + 60;
+      const xs = typeof laBeachEdge === 'function' ? [z0, z1].map(z => laBeachEdge(z - LA_ORIGIN.z)).concat([LA_BEACH_EDGE]) : [LA_BEACH_EDGE];
       const west = LA_ORIGIN.x + Math.min(...xs), east = LA_ORIGIN.x + Math.max(...xs);
-      const box = new THREE.Vector4(west - 90, b.minZ - 300, east - west + 102, b.maxZ - b.minZ + 600);
-      const tex = laLookDepthTexture(W, box, 256, 160, (x, z) => LA_SEA_Y - laGroundWorld(x, Math.max(b.minZ, Math.min(b.maxZ, z))));
+      const box = new THREE.Vector4(west - 90, z0, east - west + 102, z1 - z0);
+      const tex = laLookDepthTexture(W, box, 512, 768, (x, z) => LA_SEA_Y - laGroundWorld(x, z));
       return laLookWater(W, box, tex);
     }
 // A fountain basin: shallow clear water everywhere (one texel, about 0.5 deep)
@@ -398,16 +401,21 @@ function laLookRoofY(W, lx, lz) {
       const hits = laLookRay.intersectObjects(W.group.children, true).filter(h => h.object.isMesh && h.object.visible && !h.object.isInstancedMesh && !(h.object.material && h.object.material.transparent));
       return hits.length ? hits[0].point.y : null;
     }
+// The promenade's four flag poles: on the boardwalk 0.6 in from its seaward (west) edge, so neither on the sand nor
+// in its bike path down the landward side (js/laboulevard.js), nor out in the street ends at its back
+function laPromenadeFlagSpots(pr) {
+      const out = [];
+      for (let i = 0; i < 4; i++) out.push({ x: pr.x0 + 0.6, z: -120 + i * 80 });
+      return out;
+    }
 function laLookFlags(W) {
       if (!graphics().flags || typeof FOLIAGE_WIND === 'undefined') return;
       const spots = [];
       ['towerA', 'towerB', 'towerC', 'towerD'].forEach(k => { const L = laLot(k); if (L) spots.push({ x: L.x0 + (L.x1 - L.x0) * 0.25, z: L.z0 + (L.z1 - L.z0) * 0.25, roof: true }); });
       const st = W.station && W.station.street;
       if (st) spots.push({ x: st.x - LA_ORIGIN.x, z: st.z - LA_ORIGIN.z - 6, roof: true });
-      // along the promenade by the beach, on tall poles
-      // (on the promenade's landward kerb, clear of its bike path, js/laboulevard.js)
-      const prX = W.promenade ? W.promenade.x1 + 0.8 : LA_BEACH_EDGE + 30;
-      for (let i = 0; i < 4; i++) spots.push({ x: prX, z: -120 + i * 80, pole: laM(9) });
+      // along the promenade by the beach, on tall poles (laPromenadeFlagSpots)
+      if (W.promenade) laPromenadeFlagSpots(W.promenade).forEach(q => spots.push({ x: q.x, z: q.z, pole: laM(9) }));
       W.group.updateMatrixWorld(true);
       const group = new THREE.Group();
       group.name = 'la-flags';

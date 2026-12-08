@@ -261,6 +261,10 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
   - Sound effects (2026-12-08, Jeremiah chose "generate SFX, credit them"): 41 ElevenLabs sound effects (wildlife, weather beds, footsteps per surface, vehicles, LA beds, workshop tools) on branch `assets/sfx-elevenlabs` (`7d560f6`), in `assets/audio/sfx/` (5 MB MP3) with credits and prompts in `assets/LICENSES.md`. The ElevenLabs free-plan licence terms could not be read from the build machine (unverified); check them before any commercial release. Not wired yet: the wiring (crossfaded beds, positional sources, footstep surfaces, engine RPM, LA beds only in LA, lazy loading) was sent to the home-world machine as `fix/std-sfx-wire`.
   - Tools (2026-12-08): Graphify (code map) and rtk (output compression) installed on the coordinator machine; procedures in 4.3. The other machines need Jeremiah's approval in each session to install them.
   - "laState is not defined" still happens on the unbundled path even with `1ff8ddd` (lastore.js initLaStoreUI runs before latrip.js). Back with the LA machine.
+- **Decided by Jeremiah (2026-12-08):**
+  - Big projects: BOTH real material quantities (real amounts, bought through the wallet, carried and used up) AND shortened build hours (in game time), so projects finish in a playable span. Sent to the honesty machine.
+  - Graphify and rtk approved on every machine (procedure in 4.3).
+  - Hollywood Boulevard street work approved. Ported by the old LA expansion machine onto a new branch `fix/std-la-hollywood` from `fix/std-la` (`agent/la` is stale).
 - **Questions open with Jeremiah:**
   - whether the C-104 station and L-102 pier sheets override C-102;
   - whether road-line blasting (which never triggers on this map) should be enabled;

@@ -78,4 +78,24 @@ describe('LA gulls and the pier', () => {
     })())`));
     assert.deepEqual(r, { near: true, far: false });
   });
+
+  it('on the real built pier (laPierRecord: its plan and ramp), spots on the slanted beach are never on or beside it, and its far deck is in the footprint', () => {
+    const { loadScript } = require('./harness');
+    const c = createGameContext([]);
+    runInCtx(c, 'var LA_ACTIVITIES = [], LA_U = 1.6;');
+    for (const f of ['lamap', 'lacity', 'lapier', 'lacoast']) loadScript(c, `js/${f}.js`);
+    const r = JSON.parse(runInCtx(c, `JSON.stringify((() => {
+      const W = { pier: laPierRecord(laPierPlan(), laPierRampPlan()) }, boxes = laPierFootprint(W), pr = laPromenadePlan();
+      const E = laPierEndPlan(W.pier), d = E.deck, zc = laPierPt({ x: W.pier.walk.b.x, z: W.pier.walk.b.z - 2.6 }).z;
+      let bad = 0, inSea = 0, deckOut = 0;
+      for (let i = 0; i < 3000; i++) {
+        const s = laGullBeachSpot(boxes, z => laBeachEdge(z) + 2, pr.x0 - 2, zc, laGroundLocal);
+        if (laInBoxes(boxes, s.x, s.z, GULL_PIER_MARGIN - 1e-9)) bad++;
+        if (s.x < laBeachEdge(s.z) + 2 - 1e-9) inSea++;
+      }
+      for (const [x, z] of [[d.x0, d.z0], [d.x1, d.z0], [d.x1, d.z1], [d.x0, d.z1]]) { const p = laPierPt({ x, z }); if (!laInBoxes(boxes, p.x, p.z, 1e-6)) deckOut++; }
+      return { bad, inSea, deckOut };
+    })())`));
+    assert.deepEqual(r, { bad: 0, inSea: 0, deckOut: 0 });
+  });
 });

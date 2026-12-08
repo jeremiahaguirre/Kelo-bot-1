@@ -637,23 +637,25 @@ describe('LA loader: unlock for testing follows the dev unlock setting', () => {
 });
 
 // The boulevards' planted medians (js/laboulevard.js, sheet L-102)
-describe('LA boulevards: planted medians', () => {
+// (the real modules together, as the LA bundle has them: the streets, promenade and lots from their own plans)
+function laRealCtx() {
   const ctx = createGameContext([]);
-  runInCtx(ctx, `var LA_ROAD_HALF = 11.6, LA_WALK_W = 6.4, LA_CURB = 0.15, LA_LANE_INNER = 2.8, LA_BUILDERS = [];`);
-  loadScript(ctx, 'js/lamotors.js');
-  loadScript(ctx, 'js/laboulevard.js');
+  runInCtx(ctx, 'var LA_ACTIVITIES = [], LA_U = 1.6;');
+  for (const f of ['lamap', 'lacity', 'lamotors', 'laboulevard']) loadScript(ctx, `js/${f}.js`);
+  return ctx;
+}
+describe('LA boulevards: planted medians', () => {
+  const ctx = laRealCtx();
   const r = runInCtx(ctx, `(() => {
-    const hs = [{ name: 'Vista Boulevard', z: -146, a: -272.5, b: 416 }, { name: 'Beachfront Boulevard', z: 41.2, a: -272.5, b: 257.9 }, { name: 'Ocean Avenue', z: 190.9, a: -272.5, b: 257.9 }];
-    const vs = [{ x: -156 }, { x: 95.7 }, { x: 257.9 }], crossings = [];
-    hs.forEach(h => vs.forEach(v => crossings.push({ x: v.x, z: h.z })));
-    const plan = laMedianPlan({ streets: { hs, vs, crossings } });
+    const S = laStreetsPlan(), crossings = S.crossings;
+    const plan = laMedianPlan({ streets: S });
     const nearest = plan.map(p => Math.min(...crossings.filter(c => Math.abs(c.z - p.z) < 1).map(c => Math.min(Math.abs(c.x - p.x0), Math.abs(c.x - p.x1)))));
     const widest = Math.max(...Object.values(LA_CAR_SPECS).map(s => s.W)) / 2;
-    return { n: plan.length, zs: [...new Set(plan.map(p => p.z))], minGap: Math.min(...nearest), clear: LA_LANE_INNER - widest - LA_MEDIAN.half, width: LA_MEDIAN.half * 2 / 1.6 };
+    return { n: plan.length, zs: [...new Set(plan.map(p => p.z))], wantZ: S.hs.filter(h => h.name === 'Beachfront Boulevard' || h.name === 'Ocean Avenue').map(h => h.z), minGap: Math.min(...nearest), clear: LA_LANE_INNER - widest - LA_MEDIAN.half, width: LA_MEDIAN.half * 2 / 1.6 };
   })()`);
   it('runs down Beachfront Boulevard and Ocean Avenue only, in pieces between the crossings', () => {
     assert.equal(r.n, 6);
-    assert.equal(JSON.stringify(r.zs), '[41.2,190.9]');
+    assert.equal(JSON.stringify(r.zs), JSON.stringify(r.wantZ));
   });
   it('stops short of every crossing: its box, the zebras, a metre more', () => {
     assert.ok(r.minGap >= 11.6 + 6.4 + 1.0 - 1e-9, `${r.minGap}`);
@@ -666,10 +668,8 @@ describe('LA boulevards: planted medians', () => {
 
 // The bike path on the beach promenade (js/laboulevard.js, L-102 / A-105)
 describe('LA promenade: bike path', () => {
-  const ctx = createGameContext([]);
-  runInCtx(ctx, `var LA_ROAD_HALF = 11.6, LA_WALK_W = 6.4, LA_CURB = 0.15, LA_LANE_INNER = 2.8, LA_BUILDERS = [];`);
-  loadScript(ctx, 'js/laboulevard.js');
-  const r = runInCtx(ctx, `(() => { const pr = { x0: (318 - 1000) * 0.416, x1: (345 - 1000) * 0.416, z0: (380 - 746) * 0.416, z1: (1450 - 746) * 0.416 }, B = laBikePathPlan(pr); return { B, pr, walkX: (pr.x0 + pr.x1) / 2 }; })()`);
+  const ctx = laRealCtx();
+  const r = runInCtx(ctx, `(() => { const pr = laPromenadePlan(), B = laBikePathPlan(pr); return { B, pr, walkX: (pr.x0 + pr.x1) / 2 }; })()`);
   it('is 3 m wide down the landward side of the 7 m promenade, leaving 3.8 m to walk', () => {
     assert.ok(Math.abs((r.B.x1 - r.B.x0) / 1.6 - 3.0) < 1e-9);
     assert.ok(r.B.x1 <= r.pr.x1 && (r.B.x0 - r.pr.x0) / 1.6 >= 3.8 - 1e-9, `${((r.B.x0 - r.pr.x0) / 1.6).toFixed(2)} m`);
@@ -682,11 +682,9 @@ describe('LA promenade: bike path', () => {
 
 // Beach parking at the south end (js/laboulevard.js, L-102)
 describe('LA beach parking', () => {
-  const ctx = createGameContext([]);
-  runInCtx(ctx, `var LA_ROAD_HALF = 11.6, LA_WALK_W = 6.4, LA_CURB = 0.15, LA_LANE_INNER = 2.8, LA_K = 0.416, LA_BUILDERS = [];
-    function laSheet(px, py) { return { x: (px - 1000) * LA_K, z: (py - 746) * LA_K }; }`);
-  loadScript(ctx, 'js/laboulevard.js');
-  const r = runInCtx(ctx, `(() => { const P = laBeachParkingPlan(); return { P, n: P.stalls.length, oaSouthWalk: 190.9 + LA_ROAD_HALF + LA_WALK_W, prX1: (345 - 1000) * LA_K, shopsX0: (548 - 1000) * LA_K }; })()`);
+  const ctx = laRealCtx();
+  const r = runInCtx(ctx, `(() => { const P = laBeachParkingPlan(), oa = laStreetsPlan().hs.find(h => h.name === 'Ocean Avenue'), shops = LA_LOTS.find(l => l.key === 'beachShopsS');
+    return { P, n: P.stalls.length, oaSouthWalk: oa.z + LA_ROAD_HALF + LA_WALK_W, prX1: laPromenadePlan().x1, shopsX0: laSheet(shops.r[0], 0).x }; })()`);
   it('has real stalls (2.7 x 5.5 m) on 7.3 m aisles, about fifty of them', () => {
     assert.ok(Math.abs(r.P.stallW / 1.6 - 2.7) < 1e-9 && Math.abs(r.P.stallD / 1.6 - 5.5) < 1e-9);
     assert.ok(Math.abs((r.P.aisles[0].x1 - r.P.aisles[0].x0) / 1.6 - 7.3125) < 1e-9);

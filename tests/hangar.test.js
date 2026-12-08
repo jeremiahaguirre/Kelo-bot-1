@@ -32,6 +32,29 @@ describe('hangar: never two aircraft in one build bay', () => {
   });
 });
 
+describe('hangar: the same in the big hangar', () => {
+  it('at its real size (longer than bay 1 is deep) the plane goes to bay 3; a build stacked on it there moves to bay 4', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      buildFootprintCache.ultralight = { length: 10.61, width: 15.79, height: 3.25, centerX: -1.99 };
+      const old = { id: 'old', status: 'finished', vehicleId: 'veh-p', bom: bomFromTemplate('ultralight'), site: null };
+      state.buildProjects = [old];
+      const s1 = siteFor(old);
+      state.vehicles = [{ id: 'veh-p', name: 'Home-built ultralight airplane', x: s1.x, z: s1.z, rotY: s1.rotY }];
+      const stuck = { id: 'stuck', status: 'gathering', bom: bomFromTemplate('ultralight'), site: { ...s1 } };
+      state.buildProjects = [stuck, old];
+      state.diaryEntries = [];
+      const moved = assemblyUnstackBays().map(p => p.id);
+      return JSON.stringify({ b1: s1.bay, moved, stuckBay: stuck.site.bay, diary: state.diaryEntries.map(e => e.text) });
+    })()`));
+    assert.equal(r.b1, 3);
+    assert.deepEqual(r.moved, ['stuck']);
+    assert.equal(r.stuckBay, 4);
+    assert.match(r.diary[0], /build bay 3 right on top of another airplane/);
+    assert.match(r.diary[0], /build bay 4/);
+  });
+});
+
 describe('hangar: one forklift, parked at its charger, never in a wall', () => {
   it('an old save with two forklifts keeps the first (its charge too), at the charger; a second is never registered', () => {
     const { run } = loadBundle();

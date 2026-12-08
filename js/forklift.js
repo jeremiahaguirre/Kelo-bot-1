@@ -472,7 +472,7 @@ const FL_SIZE = {
 const FL_TURN_STEP = 5 * Math.PI / 180;
 const FL_SPEED = 1.6;                     // units a second (1 m/s), turning 45 degrees a second
 const FL_TURN_SPEED = Math.PI / 4;
-const FORKLIFT_PART_LB = 40;              // a sub-assembly at least this heavy comes on a pallet
+const FORKLIFT_PART_LB = 30;              // a sub-assembly at least this heavy (a 38 lb go-kart engine, a 98 lb plane engine) comes on a pallet
 
 function flFwd(ry) { return { x: Math.cos(ry), z: -Math.sin(ry) }; }
 function flSide(ry) { return { x: Math.sin(ry), z: Math.cos(ry) }; }

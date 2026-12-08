@@ -308,26 +308,29 @@ function bayHasParkedAircraft(n, p = null) {
 function assemblyUnstackBays() {
       const moved = [];
       const open = p => p.bom && p.bom.vehicle === 'plane' && p.status !== 'finished' && p.status !== 'complete' && p.status !== 'abandoned';
-      const inBay1 = (state.buildProjects || []).filter(p => open(p) && p.site && p.site.inWorkshop && p.site.bay === 1);
-      inBay1.forEach((p, i) => {
-        // the newest build (first in the list) keeps bay 1 against another build; a parked plane always wins
-        const blocked = bayHasParkedAircraft(1, p) || i > 0;
-        if (!blocked) return;
+      // (any bay: the big hangar's bays 3 and 4 as well as bay 1)
+      const inBays = (state.buildProjects || []).filter(p => open(p) && p.site && p.site.inWorkshop && Number.isFinite(p.site.bay));
+      const seen = new Set();
+      inBays.forEach(p => {
+        const n = p.site.bay;
+        // the newest build (first in the list) keeps its bay against another build; a parked plane always wins
+        const blocked = bayHasParkedAircraft(n, p) || seen.has(n);
+        if (!blocked) { seen.add(n); return; }
         const old = p.site;
         p.site = null;
         const s = workshopBayFor(p);
-        if (s && s.bay !== 1) { p.site = s; moved.push(p); }
+        if (s && s.bay !== n) { p.site = s; moved.push({ p, from: n }); seen.add(s.bay); }
         else p.site = old;
       });
       if (moved.length) {
-        moved.forEach(p => {
+        moved.forEach(({ p, from }) => {
           state.diaryEntries.unshift({ time: 'In the hangar', location: 'his Workshop', mood: '✈️ Made room in the hangar',
             vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-            text: `Dear Diary, my ${String(p.bom.name || 'plane').toLowerCase()} build was sitting in build bay 1 right on top of my other airplane. I moved the build to ${p.site.name}, everything I had done on it kept.` });
+            text: `Dear Diary, my ${String(p.bom.name || 'plane').toLowerCase()} build was sitting in build bay ${from} right on top of another airplane. I moved the build to ${p.site.name}, everything I had done on it kept. My finished plane stays where it is parked, ready to fly.` });
         });
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       }
-      return moved;
+      return moved.map(m => m.p);
     }
 
 function siteFor(p) {
@@ -893,9 +896,10 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         const site = siteFor(p);
         if (!p.cleared && p.bom.site === 'airfield' && !(await clearAirfield(p))) return 'clearing-site';
         const model = placeAssemblyMesh(p);
-        // The parts for a heavy piece of a plane in the hangar come on a pallet: the forklift brings them
-        // from parking bay 1 to the build (js/forklift.js). Without it (or with no clear way) he carries them.
-        if (site.inWorkshop && p.bom.vehicle === 'plane' && !sub.forked && !sub.stepsDone && (sub.weight || 0) >= (typeof FORKLIFT_PART_LB === 'number' ? FORKLIFT_PART_LB : Infinity) && typeof forkliftCarryBuildParts === 'function') {
+        // The parts for a heavy piece of a build in the Workshop's hangar (bays 1 and 2) come on a pallet: the
+        // forklift brings them from parking bay 1 to the build (js/forklift.js). Without it (or with no clear
+        // way) he carries them. (The big hangar's bays 3 and 4 are over the pass, out of the forklift's reach.)
+        if (site.inWorkshop && (site.bay || 1) <= 2 && !sub.forked && !sub.stepsDone && (sub.weight || 0) >= (typeof FORKLIFT_PART_LB === 'number' ? FORKLIFT_PART_LB : Infinity) && typeof forkliftCarryBuildParts === 'function') {
           if (await forkliftCarryBuildParts(p, sub)) { sub.forked = true; savePersistentBrainState(); }
           if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         }

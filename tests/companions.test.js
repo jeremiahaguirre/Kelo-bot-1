@@ -435,7 +435,7 @@ describe('js/companions.js: a treat he cannot get back to', () => {
     const found = runInCtx(ctx, `
       companionPet.mode = 'roam'; companionPet.nextSniffAt = 0; companionPet.pos.x = T0.x + 4; companionPet.pos.z = T0.z;
       const got = companionPetSniffsTreat(companionPet, 100);
-      ({ got, eating: companionPet.mode, same: companionTreat === T0 });
+      ({ got, eating: companionPet.mode, same: companionPet.lostTarget === T0 && companionTreat === null });
     `);
     assert.deepEqual({ ...found }, { got: true, eating: 'eat', same: true });
   });
@@ -515,5 +515,54 @@ describe('js/companions.js: a tool in his hands is not a haul', () => {
     assert.deepEqual({ ...r.tool }, { crates: 0, shown: 0 });
     assert.deepEqual({ ...r.standing }, { crates: 0, shown: false });
     assert.deepEqual({ ...r.walking }, { crates: 1, shown: true });
+  });
+});
+
+describe('js/companions.js: lost treats are the pet\'s own target, and it can give up on one', () => {
+  const SETUP = `
+    var scene = new THREE.Group();
+    companionPet = ${FAKE_PET(0, -4.6)};
+    var L = { x: 4, z: -4.6, mesh: new THREE.Mesh(), lost: true, eatenFor: 0, done: false };
+    L.mesh.visible = true;
+    companionLostTreats.push(L);
+  `;
+
+  it('called away (a Call) while going for a lost treat: the treat stays on the ground and is not taken over', () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, SETUP + `
+      const got = companionPetSniffsTreat(companionPet, 10);
+      const before = { target: companionPet.lostTarget === L, shared: companionTreat };
+      featureOn = k => k === 'pet';
+      callCompanions();                       // the pet switches to follow
+      companionPetLostTreatTick(companionPet, 10.5);
+      const fresh = companionTreatMesh();     // what the next treat he puts down will use
+      ({ got, before, after: { target: companionPet.lostTarget, shared: companionTreat, listed: companionLostTreats.includes(L), visible: L.mesh.visible, ownMesh: fresh !== L.mesh },
+         again: (companionPet.mode = 'roam', companionPet.nextSniffAt = 0, companionPetSniffsTreat(companionPet, 40)) });
+    `);
+    assert.equal(r.got, true);
+    assert.deepEqual({ ...r.before }, { target: true, shared: null });
+    assert.deepEqual({ ...r.after }, { target: null, shared: null, listed: true, visible: true, ownMesh: true });
+    assert.equal(r.again, true, 'it can go for it again later');
+  });
+
+  it('a lost treat it cannot reach: it gives up after 20 s (or 6 s stuck), the treat stays, and it skips it for 2 minutes', () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, SETUP + `
+      companionPetSniffsTreat(companionPet, 10);
+      companionPetLostTreatTick(companionPet, 31);   // past the 20 s it gets
+      const timedOut = { mode: companionPet.mode, target: companionPet.lostTarget, listed: companionLostTreats.includes(L), skipUntil: L.skipUntil };
+      companionPet.nextSniffAt = 0;
+      const soon = companionPetSniffsTreat(companionPet, 40);
+      companionPet.nextSniffAt = 0;
+      const later = companionPetSniffsTreat(companionPet, 160);
+      // stuck for 6 s before the 20 are up
+      companionPet.stuckTime = 7;
+      companionPetLostTreatTick(companionPet, 162);
+      ({ timedOut, soon, later, stuck: { mode: companionPet.mode, target: companionPet.lostTarget, skipUntil: L.skipUntil } });
+    `);
+    assert.deepEqual({ ...r.timedOut }, { mode: 'roam', target: null, listed: true, skipUntil: 151 });
+    assert.equal(r.soon, false, 'skipped for now');
+    assert.equal(r.later, true, 'tried again after 2 minutes');
+    assert.deepEqual({ ...r.stuck }, { mode: 'roam', target: null, skipUntil: 282 });
   });
 });

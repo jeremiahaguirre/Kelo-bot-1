@@ -2,9 +2,83 @@
  "branch": "fix/animals-followup",
  "head": "893bf62",
  "date": "2026-12-08",
- "note": "fixes agent failed (usage limit); gates agent verified items and mutations",
  "result": {
-  "fixes": null,
+  "fixes": {
+   "gates": "Jeremiah, here is what I checked on detached 893bf62 in the animals-rr3 worktree. No commits and no pushes. No other npm test was running. node_modules has three 0.187.0. `node --check` passes on js/farmhaul.js, js/lacoast.js, tests/farm-animals.test.js and tests/lagulls.test.js. `node --test tests/farm-animals.test.js tests/lagulls.test.js` gives 28/28 passing in about 26 s. I did not run the full npm test or the site and web builds.\n\nI also ran my own simulation of the gulls against the test pier (laGullStep, 300 gulls \u00d7 20,000 steps at 1/60 s). No gull got stuck in landing. The largest drift off a soar circle was 0.06 u, and no soaring gull ever crossed the pier footprint. Every landing finished exactly on its target, the worst one took 34 s, and the curved approach added at most 12.2 u of path, which stays inside the 16 u corridor. No landing gull flew over the pier below base height.\n\nFour things are unverified and come from reading the code only. First, the sky-coloured fog hides a fully fogged rig against the sky. Second, the pier's merged M.white mesh (top rail bars plus the arch posts) carries the arch height over the whole pier. Third, the coaster and ride towers have their centres on the footprint. Fourth, the shadow a rig casts while it is out of frame is a separate, older issue that this diff does not touch.",
+   "items": [
+    {
+     "id": "1",
+     "status": "FIXED",
+     "file": "js/farmhaul.js",
+     "line": 85,
+     "severity": "MEDIUM",
+     "evidence": "The drawDist cut is gone. farmHaulBoxUnseen now returns true only when the box's nearest corner, measured as view depth (farmHaulNearestDepth, lines 103-111), is past farmHaulGoneDepth (lines 93-101). farmHaulGoneDepth takes the smallest of: camera.far (2400, scene.js:115), LOOK.edgeFade.to (2350, look.js:27) and 2.146/scene.fog.density. In the patched shader (look.js:164-169), FogExp2 shows exp(-(d\u00b7density)\u00b2) of a thing, and that falls below 1% at d\u00b7density = sqrt(ln 100) = 2.146, so the constant is right. The shader uses vFogDepth = -mvPosition.z, and the code compares the same view depth (camera.matrixWorldInverse after updateMatrixWorld). The closest point of a box is always at a corner, so the cut is safe. The linear-fog branch is behind `else`. That matters because lookSyncFog sets isFog=true and uses far to carry the mist amount (look.js:181,191), so f.far is not a distance; the isFogExp2 check runs first and the mist branch is never used. The density is read live, so night, overcast and rain, the high-camera thinning (look.js:716-722) and the postFactor all go into the cut. Mist only adds fog, so the cut stays on the safe side. Graphics levels no longer change the cut, which is correct for the rig: it is never culled (chunkDynamic, farm.js:1655). Lying cows and deadstock (lines 485, 493) still go through the farmHaulDrawnNow gate first (the 420 u test). Near the farm the gone depth is at least about 429 u (2.146 divided by the densest fog of about 0.005), so those checks are now frustum-only or a little more conservative than before. They are retried every 5 s and nothing waits on them, so nothing can stay counted as seen forever or block a visit. Small caveat: LOOK.edgeFade.to is used even when LOOK_FOG_OK is false (the shader patch failed). The edge fade then never happens, and a rig 2350-2400 u away would count as unseen while about 14% of it shows on a clear day. The test at tests/farm-animals.test.js:458 covers FogExp2 at 0.0006 and 0.004 plus the far plane. It does not cover the mist or the edge-fade path."
+    },
+    {
+     "id": "2",
+     "status": "FIXED",
+     "file": "js/farmhaul.js",
+     "line": 229,
+     "severity": "LOW",
+     "evidence": "farmHaulLeave now waits at most FARM_HAUL_WAIT.leave (600 s, line 205, real time) through farmHaulWaitUnseen. After that it calls farmHaulParkOut (lines 240-251) and returns false. The handoff finally block (line 347) frees farmHaulBusy; farmHaulHide sees truck=null and aboard=[], so the parked rig stays on screen. farm2ShipDepartures (line 427) returns until = now + 10 min/fastK, and farm2year.js:219 honours r.until (shifted when fast-forwarding, farm.js:1682). On your specific questions, all from reading the code. Cattle: the sold animals leave X.departures as each one boards (line 327), before any park. They are never in herd, and the sprites aboard keep boarded=true, so farm2view.js:299 keeps them and farm2view.js:273/334 never move them. That means no duplicate, lost or double-counted cattle and no ledger effect. Saving and loading: the parked rig is not part of the save, and the state is already final. Removal: the parked rig is removed only once it is out of view (it polls every 2 s with no limit). If the player keeps looking it stays, by design. Two rigs can exist together; see NEW-A. The new park test passes (tests/farm-animals.test.js:500)."
+    },
+    {
+     "id": "3",
+     "status": "FIXED",
+     "file": "tests/farm-animals.test.js",
+     "line": 471,
+     "evidence": "{ timeout: 60000 } is now on the call-off cap test (line 471) and on the frameless and long tests at lines 191, 305, 324, 347 and 429. The new park test (line 500) has one too. All pass."
+    },
+    {
+     "id": "4",
+     "status": "FIXED",
+     "file": "js/lacoast.js",
+     "line": 1479,
+     "severity": "LOW",
+     "evidence": "laGullStep now moves the gull only along u.yaw (the fly() helper, lines 1484-1489). Turning is capped at 2.0 rad/s standing and 1.2 rad/s flying, and the gull slows to between 0.25\u00d7 and cos(error) of full speed while it turns. On take-off it first turns to the circle's tangent; atan2(-pz, px) matches the tangent used in soar. Landing stage 1 pursues the target with this speed reduction, and stage 2 drops straight down onto the target. My simulation confirms no stuck turning or circling, no flying over the pier while soaring, and every landing exactly on target. New tests: tests/lagulls.test.js:69-77 (turn step \u2264 0.1 rad, slip < 0.35)."
+    },
+    {
+     "id": "5",
+     "status": "PARTIAL",
+     "file": "js/lacoast.js",
+     "line": 1443,
+     "severity": "LOW",
+     "evidence": "The crossing height now comes from laPierStructures (a mesh counts if its world box's centre is on the footprint + 4) and laGullCrossY (the tallest top within 16 u of the line, + 3.5). The null return is handled at both call sites: the spawn (line 1581, `if (!s) continue`) and the landing (line 1518, else timer=10). Those are the only callers. Runtime cost: the whole of W.group is traversed once, on the first tick (lines 1588-1589). Each landing then costs O(structs \u00d7 path/3). Nothing runs per frame. Gap: laPierStructures reads o.geometry.boundingBox for an InstancedMesh, which ignores the instance matrices. The pier walkway's string-light posts and bulbs (laStringLights at lines 90-97, called at line 379 with h=4.2, so the post tops reach about Y+4.6) end up near the coast origin, which is off the footprint, so they are dropped, and Y+4.6 is above the base crossing height of Y+3.5. Today that gap is covered by laMergeStatic: the top rail bars and the arch posts share M.white with cast shadow on, so they merge into one mesh spanning the whole pier with its top at Y+5.8. That merged mesh carries the arch height everywhere, and laPierStructures has no 'ground' filter that would drop it, since the pier is only about 107 u long. This protection is accidental. Change the materials or the merge and the gulls fly through the lights. Arch posts are not off the footprint: archX = walk.b.x-0.5, z within walk.a.z+1.2 to walk.b.z-1.2. I did not verify ride towers. Soaring gulls are at about 28.8 u, so crossY matters mainly for night landings right after take-off."
+    },
+    {
+     "id": "NEW-A",
+     "status": "NEW",
+     "file": "js/farmhaul.js",
+     "line": 240,
+     "severity": "LOW",
+     "evidence": "Once a rig parks, farmHaulBusy is free and the next visit builds a fresh rig with farmHaulEnsure3D. On the east site the parked rig stands at farmHaulV.lastS on the out road, or at the road's end [65,5.2] when every spot was in view. The next visit's in-road (FARM_HAUL_ROADS.east.into) uses the same [65,5.2]\u2192[146,-22] stretch. farmHaulPickSpawn only checks whether the new rig's spawn spot is out of view; it never checks for the parked rig. So the new rig can come in out of view and then drive in view straight through the parked one. Several visits that each time out while watched also pile parked rigs onto the same spot (s = L). This needs 10 minutes of continuous watching per visit. Found by reading only, not reproduced."
+    },
+    {
+     "id": "NEW-B",
+     "status": "NEW",
+     "file": "js/farmhaul.js",
+     "line": 249,
+     "severity": "nit",
+     "evidence": "A parked rig is removed from its parent but its geometries are never disposed. farmHaulTruckModel and farmHaulTrailerModel (farm2models.js:591, 605) build new geometry on every call, and every park makes the next visit build another rig. That is a small leak per park. chunkDynamic is a WeakSet (chunks.js:39), so it does not leak there."
+    },
+    {
+     "id": "NEW-C",
+     "status": "NEW",
+     "file": "js/farmhaul.js",
+     "line": 95,
+     "severity": "nit",
+     "evidence": "farmHaulGoneDepth uses LOOK.edgeFade.to without checking LOOK_FOG_OK. If the shader patch did not apply (look.js:158 regex miss), there is no edge fade, and the rig at 2350-2400 u counts as gone while about 14% of it shows. With three 0.187 the patch applies, so this is latent."
+    },
+    {
+     "id": "NEW-D",
+     "status": "NEW",
+     "file": "js/lacoast.js",
+     "line": 1581,
+     "severity": "nit",
+     "evidence": "When laGullBeachSpot returns null at spawn, the code `continue`s after building that gull's group and meshes. They are thrown away without being disposed, and the flock ends up smaller than planned. Harmless."
+    }
+   ]
+  },
   "gates": {
    "gates": "Worktree animals-rr3 at detached 893bf62 (HEAD verified), clean tree, no node test process running beforehand, node_modules/three 0.187.0.\n- Syntax loop (js, desktop, scripts, tests): all OK.\n- npm run build:site: rc 0 (165 scripts into kelo.d94a82e871.js, 19 LA scripts into kelo-la.7a992284b1.js).\n- npm test (20 min limit): 292/292 pass, 0 fail, 0 cancelled, about 27 s.\n- npm run build:web: rc 0. Then rm -rf _site www; tree clean afterwards.\nMutation checks (whole commit's js reverted, then git checkout -- js; tree clean after each):\n- bbcdd76 (farmhaul.js), tests/farm-animals.test.js: FAIL as expected. The fog/far-plane test fails (farmHaulGoneDepth is not defined), the leave-cap parked test fails or times out, and 2 tests are cancelled.\n- 843b29d (lacoast.js), tests/lagulls.test.js: FAIL, 2 of 5. The whole-commit revert fails only through ReferenceError (laGullStep and laGullCrossY not defined), so I also ran targeted one-line mutations on 893bf62:\n  - M1, travel along the wanted direction instead of the body yaw: the turn/fly-the-way-it-faces test fails.\n  - M2, unlimited turn rate: the same test fails.\n  - M3, laGullCrossY returns base: the cross test fails.\n  - M4, the old unchecked fallback spot in laGullBeachSpot: the cross/no-spot test fails.\n- Targeted farm mutations (whole farm-animals file):\n  - F1, removing the 10 min/fastK `until` back-off in farm2ShipDepartures: ALL 23 PASS, so the back-off is untested.\n  - F2, dropping the FogExp2 clamp: the fog test fails.\n  - F3, replacing farmHaulParkOut with an unbounded wait: the leave-cap test is cancelled (timeout).\nNot committed or pushed. Scratch files: /tmp/claude-0/-home-user-kelo-bot-1/11ef1b8d-4709-5592-8d3c-d96184b34ee6/scratchpad/rr3-npmtest.log, rr3-mut-farm.log, rr3-mut-gull.log, rr3-inst.js (same folder).",
    "items": [

@@ -137,6 +137,65 @@ const LL_ARTIC = {
     return out;
   }
 };
+// --- Forward-only routes for an articulated rig (Dubins paths) -------------------------------------------
+// The shortest forward path from one pose to another for a vehicle that can't turn tighter than R: a turn,
+// a straight and a turn (LSL, RSR, LSR, RSL). Poses: { x, z, h } with h the motion heading (forward is
+// (sin h, cos h)). Returns the points along it every `step` units, or null.
+const DUBINS_MOD = a => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+function dubinsWords(a, b, R) {
+      // in standard maths axes: X = x, Y = z, theta = pi/2 - h (forward (cos theta, sin theta))
+      const t0 = Math.PI / 2 - a.h, t1 = Math.PI / 2 - b.h, dx = b.x - a.x, dy = b.z - a.z;
+      const d = Math.hypot(dx, dy) / R, phi = Math.atan2(dy, dx);
+      const al = DUBINS_MOD(t0 - phi), be = DUBINS_MOD(t1 - phi);
+      const sa = Math.sin(al), sb = Math.sin(be), ca = Math.cos(al), cb = Math.cos(be), cab = Math.cos(al - be);
+      const out = [];
+      let p2 = 2 + d * d - 2 * cab + 2 * d * (sa - sb);
+      if (p2 >= 0) { const tmp = Math.atan2(cb - ca, d + sa - sb); out.push({ w: 'LSL', s: [DUBINS_MOD(-al + tmp), Math.sqrt(p2), DUBINS_MOD(be - tmp)] }); }
+      p2 = 2 + d * d - 2 * cab + 2 * d * (sb - sa);
+      if (p2 >= 0) { const tmp = Math.atan2(ca - cb, d - sa + sb); out.push({ w: 'RSR', s: [DUBINS_MOD(al - tmp), Math.sqrt(p2), DUBINS_MOD(-be + tmp)] }); }
+      p2 = -2 + d * d + 2 * cab + 2 * d * (sa + sb);
+      if (p2 >= 0) { const p = Math.sqrt(p2), tmp = Math.atan2(-ca - cb, d + sa + sb) - Math.atan2(-2, p); out.push({ w: 'LSR', s: [DUBINS_MOD(-al + tmp), p, DUBINS_MOD(-DUBINS_MOD(be) + tmp)] }); }
+      p2 = d * d - 2 + 2 * cab - 2 * d * (sa + sb);
+      if (p2 >= 0) { const p = Math.sqrt(p2), tmp = Math.atan2(ca + cb, d - sa - sb) - Math.atan2(2, p); out.push({ w: 'RSL', s: [DUBINS_MOD(al - tmp), p, DUBINS_MOD(be - tmp)] }); }
+      out.forEach(o => { o.len = (o.s[0] + o.s[1] + o.s[2]) * R; });
+      return out.sort((x, y) => x.len - y.len);
+    }
+function dubinsSample(a, word, R, step) {
+      let x = a.x, z = a.z, th = Math.PI / 2 - a.h;
+      const pts = [], ds = 0.5;
+      let since = 0;
+      for (let k = 0; k < 3; k++) {
+        const kind = word.w[k], L = word.s[k] * R;
+        for (let s = 0; s < L; s += ds) {
+          const q = Math.min(ds, L - s);
+          // (an arc step moves along its chord, at the mid heading: exact on a circle)
+          const dth = kind === 'L' ? q / R : kind === 'R' ? -q / R : 0, chord = dth ? 2 * R * Math.sin(Math.abs(dth) / 2) : q;
+          x += Math.cos(th + dth / 2) * chord; z += Math.sin(th + dth / 2) * chord; th += dth;
+          since += q;
+          if (since >= step) { pts.push({ x, z, h: Math.PI / 2 - th }); since = 0; }
+        }
+      }
+      pts.push({ x, z, h: Math.PI / 2 - th });
+      return pts;
+    }
+// The rig's route from where it stands to a pose: the shortest Dubins path (planned at 1.15 times its turning
+// radius, for room) whose every point is open ground for its planning width; [] if none is (the route
+// planner takes over then). Only short trips in open ground: up to 140 units away.
+function articRoute(v, A, from, goal) {
+      const R = A.turnR * 1.15;
+      if (Math.hypot(goal.x - from.x, goal.z - from.z) > 140) return [];
+      const open = (x, z) => (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, A.planWidth / 2)) && !(typeof drvBadGround === 'function' && drvBadGround(x, z));
+      for (const word of dubinsWords(from, goal, R)) {
+        if (word.len > 3 * Math.hypot(goal.x - from.x, goal.z - from.z) + 4 * R) continue;
+        const fine = dubinsSample(from, word, R, 1);
+        if (!fine.every(p => open(p.x, p.z))) continue;
+        if (typeof maintNote === 'function') maintNote('artic-route', { word: word.w, len: +word.len.toFixed(1) });
+        return dubinsSample(from, word, R, 8);
+      }
+      if (typeof maintNote === 'function') maintNote('artic-route-none', { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)] });
+      return [];
+    }
+
 if (typeof VEHICLE_TYPES !== 'undefined' && !VEHICLE_TYPES.some(t => t.kind === 'lowloader')) {
   VEHICLE_TYPES.unshift({ kind: 'lowloader', re: LOWLOADER_RE, mode: 'land', speed: 1.5, scale: 1, seatY: 1.3, articulated: LL_ARTIC });
 }

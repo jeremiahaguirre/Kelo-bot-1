@@ -533,6 +533,9 @@ async function lowloaderRecover(v, service) {
       }
       if (!dest) { const h = 0; dest = { x: foot.x - rampFoot, z: foot.z }; via = { x: dest.x - LL_RUN_IN, z: dest.z }; headRot = h; }
       let drove;
+      // (still his job: the tow holds isPracticing, js/maintenance.js; run 10 found it cleared by the time of the
+      // haul and the place-noticing walk, js/plants.js noticeNewPlaces, took him off across the yard)
+      state.isPracticing = true;
       type.speed = speed0 * LL_LOADED_SPEED;
       try { drove = await driveVehicle(ll, dest, `Hauling the ${plain(v)} to ${to.name} on the low-loader`, { rotY: headRot, via }); } finally { type.speed = speed0; }
       maintNote('tow-arrive', { id: v.id, towOff: +Math.hypot(ll.x - dest.x, ll.z - dest.z).toFixed(2), lowloader: true });

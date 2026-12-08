@@ -653,7 +653,7 @@ const KELO_ACTS = {
   drive: { in: 'getIn', loop: ['drive', 'drive', 'driveLook'], out: 'getOut', ride: 1, hold: 1, bi: 0.1 },
   scoot: { in: 'stepOnScooter', loop: ['scoot', 'scootLook'], out: 'stepOffScooter', ride: 1, hold: 1, bi: 0.1 },
   row: { in: 'getIn', loop: ['row'], out: 'getOut', ride: 1, hold: 1, bi: 0.1 },
-  coupe: { in: 'getInCoupe', loop: ['coupeRide', 'coupeRide', 'coupeLook'], out: 'getOutCoupe', hold: 1, bi: 0.1 }
+  coupe: { in: 'getInCoupe', loop: ['coupeRide', 'coupeRide', 'coupeLook'], out: 'getOutCoupe', ride: 1, hold: 1, bi: 0.1 }
 };
 
 // --- Compiling the clips (once, at load) ----------------------------------------------------------------

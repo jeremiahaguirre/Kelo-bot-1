@@ -160,3 +160,94 @@ describe('farm animals: delivery is idempotent (review HIGH 2)', () => {
     assert.equal(run(ctx, `farm2TakeIncoming('beef', 1)`), false, 'nothing more');
   });
 });
+
+// The re-review (hidden tab, what counts as unseen, the pen fence): with the real three.js and the game's own
+// keloNextFrame / keloTween taken from js/scene.js
+describe('farm hauler: hidden tab, unseen, pen fence (re-review)', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const scene = fs.readFileSync(path.join(__dirname, '..', 'js', 'scene.js'), 'utf8');
+  const frameCode = scene.slice(scene.indexOf('var keloFrameWaiters'), scene.indexOf('function runKeloFrameHooks'));
+  function setup3() {
+    const THREE = require('three');
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/seasons.js', 'js/agenda.js', 'js/farmdata.js', 'js/farmland.js', 'js/farmmodels.js', 'js/farm.js', 'js/farmlife.js', 'js/farm2models.js', 'js/farm2.js', 'js/farm2year.js', 'js/farm2view.js', 'js/farmhaul.js'], { THREE });
+    runInCtx(ctx, frameCode);
+    runInCtx(ctx, `
+      var _testDay = 180;
+      function farmDayNow() { return _testDay; }
+      function farmDayInfo(d) { return { day: d, doy: 180, season: 'Summer', frozen: false, heat: 0.8, rainH: 0 }; }
+      function worldNow() { return { year: 1, day: 180, season: 'Summer', hour: 12, isNight: false }; }
+      function getAnalyticalGroundHeight() { return 0; }
+      function savePersistentBrainState() {}
+      function renderAllUI() {}
+      window.farmFastFactor = 40;
+      state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES[0] };
+      state.farm.mixed = farm2Default(); state.farm.mixed.startedAt = 1;
+      state.farm.buildings.stalls = { stage: 'done' };
+      farmGroup = new THREE.Group();
+      var camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 6000);
+    `);
+    return ctx;
+  }
+  it('with no frames drawn (a hidden tab), a leg of the drive and the gate still finish (item 1)', async () => {
+    const ctx = setup3();
+    // (nothing ever calls the frame hooks here: only keloNextFrame's 250 ms timer moves it)
+    const r = await runInCtx(ctx, `(async () => {
+      farmHaulEnsure3D();
+      const P = [farmWorld(0, 10), farmWorld(30, 10)], t0 = Date.now();
+      const ok = await farmHaulDrive(P, false, 4.2);
+      const g = await farmHaulGate(true);
+      return { ok, g, gate: farmHaulV.trailer.userData.gate.rotation.y, ms: Date.now() - t0, atEnd: Math.abs(farmHaulV.truck.position.x - P[1].x) < 0.01 };
+    })()`);
+    assert.equal(r.ok, true); assert.equal(r.g, true); assert.equal(r.atEnd, true);
+    assert.ok(Math.abs(r.gate + Math.PI * 0.95) < 1e-6, `gate open: ${r.gate}`);
+    assert.ok(r.ms < 8000, `finished in ${r.ms} ms without frames`);
+  });
+  it('unseen follows the farm draw rule and the camera view, and tests the whole rig (item 2)', () => {
+    const ctx = setup3();
+    const res = JSON.parse(runInCtx(ctx, `(() => {
+      const S = farmSite(), out = {};
+      const far = { x: S.maxX - 5, z: S.minZ + 5 };
+      // camera 300 units west of the site, looking at its far corner: drawn (within 420 of the padded box)
+      camera.position.set(S.minX - 300, 80, S.maxZ + 40); camera.lookAt(far.x, 0, far.z); camera.updateMatrixWorld();
+      out.dist = Math.round(Math.hypot(camera.position.x - far.x, camera.position.z - far.z));
+      out.drawn = farmHaulDrawnNow();
+      out.farCornerUnseen = farmHaulUnseen(far);
+      // looking the other way: unseen
+      camera.lookAt(S.minX - 900, 0, S.maxZ + 40); camera.updateMatrixWorld();
+      out.lookingAwayUnseen = farmHaulUnseen(far);
+      // 600 units out past the padded box: nothing of the farm is drawn
+      camera.position.set(S.minX - 700, 80, S.maxZ); camera.lookAt(far.x, 0, far.z); camera.updateMatrixWorld();
+      out.beyondDrawUnseen = farmHaulUnseen(far);
+      // a rig whose front is just out of frame but whose trailer is in it counts as seen
+      camera.position.set(S.minX - 100, 60, S.maxZ + 40); camera.lookAt(S.minX + 40, 0, S.maxZ - 40); camera.updateMatrixWorld();
+      const offA = { x: S.minX - 100, z: S.maxZ + 400 };
+      const inB = { x: S.minX + 40, z: S.maxZ - 40 };
+      out.onePointOff = farmHaulBoxUnseen([offA]);
+      out.rigSpanning = farmHaulBoxUnseen([offA, inB]);
+      return JSON.stringify(out);
+    })()`));
+    assert.ok(res.dist > 450, `the far corner is ${res.dist} units away`);
+    assert.equal(res.drawn, true);
+    assert.equal(res.farCornerUnseen, false, 'drawn and in view: seen, though more than 450 away');
+    assert.equal(res.lookingAwayUnseen, true);
+    assert.equal(res.beyondDrawUnseen, true);
+    assert.equal(res.onePointOff, true);
+    assert.equal(res.rigSpanning, false, 'part of the rig in view: seen');
+  });
+  it('the pen fence keeps its wire except at the 2.4 m gate openings (item 4)', () => {
+    const ctx = setup3();
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      farm2Ensure3D(); farm2BuildFences();
+      const U = FARM_U, R = FARM2_LAYOUT.pen, zS = farmWorld(0, R.d0).z;
+      let south = 0;
+      farm2V.fences.traverse(o => {
+        if (!o.isInstancedMesh || o.count < 1 || o.geometry.type !== 'BoxGeometry') return;   // (the wire; the posts are cylinders)
+        const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+        for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); m.decompose(p, q, s); if (Math.abs(p.z - zS) < 0.05 && s.x > 0.5) south += s.x; }
+      });
+      return JSON.stringify({ southWireM: south / U / 3 });   // (three strands)
+    })()`));
+    // 12 m of south side, less two 2.4 m openings = 7.2 m of wire
+    assert.ok(Math.abs(r.southWireM - 7.2) < 0.05, `south side wire: ${r.southWireM.toFixed(2)} m`);
+  });
+});

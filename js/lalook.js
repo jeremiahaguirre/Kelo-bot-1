@@ -716,7 +716,7 @@ function laLookJetDrops(list, nozzle, heightM, reach, waterY, n) {
 
 function laLookFountain(W, g, x, z, radius = 7.5, opts = {}) {
       const L = laLookInit(W), q = graphics(), U = LA_U;
-      const low = !q.normalDetail, many = low ? 0.4 : graphicsLevel === 'high' ? 1 : 0.8;
+      const low = !q.normalDetail, many = low ? 0.4 : q.shafts ? 1 : 0.8   // (High: the level with light shafts);
       // real heights
       // (the basin stands on the ground surface: the plaza paving's top is 0.12, the park lawn's 0.14; a floor below
       // that was hidden under the paving)

@@ -1,0 +1,9 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+camera at the pen facing west {"drawDist":600,"laneStartUnseen":false,"pick":null}
+p2 0 {"vis":false,"run":null,"busy":true,"herd":0,"incoming":1}
+PROOF-2 {"seconds":15,"result":"{\"type\":\"time\",\"label\":\"the livestock hauler (coming another time)\",\"until\":1796741856974}","herd":0,"incoming":1,"kelofree":true,"events":[],"log":["The hauler could not come in without being seen: it comes another time","3 jersey dairy cows bought: they come on the livestock hauler"]}
+p1 0 {"vis":true,"run":null,"busy":true,"herd":2,"incoming":1}
+p1 15 {"vis":true,"run":"25/382","busy":true,"herd":3,"incoming":0,"done":"true"}
+PROOF-1 {"frames":27,"maxExcessMove":3.17,"worst":{"i":16,"tr":20.6748213362961,"ex":3.1726537296536392},"maxHeadingBeyondTurn":0,"events":[{"ev":"first shown","inView":false,"at":[65,5]},{"ev":"last shown","inView":false,"at":[209,-22]}],"result":"true"}
+page errors: none
+exit 0

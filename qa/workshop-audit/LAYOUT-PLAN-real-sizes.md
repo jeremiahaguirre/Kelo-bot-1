@@ -46,10 +46,10 @@ All coordinates are world units; the map is below.
        │ receiving dock door 4.2 m on the east side, to the haul road  │◄── haul road
  z -31.6└───────────────────────────────────────────────────────┘
        │      FORKLIFT ROAD 4.1 m (6.6 u), east–west, z -31.6 to -25        │
- z -25 ┌─── HANGAR (22 × 17 u, was 21 × 14) ┐┌── WING: C machining ──┐
+ z -25 ┌─── HANGAR (24 × 17 u, was 21 × 14) ┐┌── WING: C machining ──┐
        │ bay 1 17 × 12.7 u              ││ Haas VS-1, Haas VS-3, racks,│
        │ x 23.1–45.1                    ││ weld table, bench           │
- z  -8 └──── big door 18.4 u ─────┘└──── door 4 (re-aligned) ──┘
+ z  -8 └──── big door 22.8 u ─────┘└──── door 4 (re-aligned) ──┘
        │ APRON (new) 13 × 5 m, above lake level │  SHOP (old floor 1 becomes
  z  -0 └────────────────────────────┘    receiving / parts staging)
 ```
@@ -72,9 +72,10 @@ All coordinates are world units; the map is below.
 
 ### Hangar
 
-- **Size:** 21 × 14 u → 22 × 17 u.
+- **Size:** 21 × 14 u → 24 × 17 u (built in step 1; 22 in the first draft, see the note below).
   - The back wall moves north from z −22 to −25; the front door stays at z −8.
-  - The west wall moves 1 u west, from x 24.1 to 23.1. The ground there is flat (0 u); the water is further west, at x 16–20.
+  - The west wall moves 3 u west, from x 24.1 to 21.1. The ground there is flat (0 u); the water is further west, at x 16–20.
+  - **Step 1 note (2026-12-08):** 24 wide, not 22. The forklift lane needs 5.8 u (the 3.5 m aisle with its margin), and bay 1 needs 17 u, so the hangar is 24 wide. The big door is 22.8 u (14.25 m), so both the plane in bay 1 and the forklift in the lane come straight out onto the apron. The old parking 2 is now the lane, and a rear door (6.7 u) opens from it onto the forklift road.
 - **Bay 1:** 17 × 12.7 u (10.6 × 7.9 m), against today's 16 × 9.7 u. For the ultralight (9.87 m span × 6.63 m long) that leaves:
   - 0.37 m each side of the span;
   - 0.64 m fore and aft;
@@ -162,7 +163,7 @@ Kelo does not build the expansion, and there is no construction crew (no one liv
 There are no construction stages, no material lists, and nothing is paid from Kelo's wallet.
 
 **Order of work (code):**
-1. Apron, hangar 22 × 17 u and the forklift road. These unblock the plane forklift and the big door.
+1. Apron, hangar 24 × 17 u and the forklift road (done, see `fixes-2026-12-08/layout-step1/`). These unblock the plane forklift and the big door.
 2. North building shell (floors 1–3, freight lift, dock door) and its aisles and P/D points.
 3. Machines to real size in their new spots, zone by zone (A, B, D–G), each zone proven with the forklift before the next.
 4. Door 4 re-aligned, with its turning boxes.

@@ -1,0 +1,14 @@
+[58.4s] A seeded old save {}
+[97.4s] A after reload {"layoutVersion":1,"build":{"bay":1,"x":30.4,"z":-16.36,"name":"build bay 1 in his hangar","progress":{"steps":7},"status":"building"},"bay1":[30.400000000000002,-18.35],"pickup":[21.4,-4.6],"park1":[34,-10],"pickupArea":null,"diary":["Dear Diary, the hangar is its real size now, 24 by 17, with an apron outside the big door and a forklift road behind it. My ultralight airplane build is in build bay 1 in his hangar, everything I had done on it kept. My pickup truck is at its parking place outside (its old bay is the forklift lane now). Nothing of mine is lost."],"mesh":true} migration console lines: 1 ["workshop layout 0 -> 1: {\"builds\":[{\"name\":\"Ultralight airplane\",\"from\":1,\"to\":1,\"place\":\"build bay 1 in his hangar\"}],\"vehicles\":[{\"name\":\"A pickup truck\",\"from\":\"park2\",\"to\":\"its parking place outside\"}]}"]
+[97.4s] A page errors 0 []
+[130.7s] shot A-hangar-24x17-from-above
+[161.0s] shot A-apron-and-big-door
+[199.3s] shot A-rear-door-and-road
+[535.5s] B free true
+[693.4s] B RESULT {"ok":true,"from":"parking bay 1","drop":{"x":-23,"z":-3.8999999999999995},"legs":["drive:242","lift","back:9","drive:87","lower","back:12","drive:296"],"say":"The engine and propeller parts are beside the ultralight airplane. Forklift back on charge at 91%."}
+[694.4s] B CHECK {"margin":0.5,"framesDrawn":164,"poses":112,"inside":112,"outside":0,"inBigHangar":0,"loaded":16,"hitCount":0,"hits":[],"maxStep":1.91,"end":[50.83,-17.85],"park":[50.825,-17.85]}
+[914.3s] C free true
+[1066.8s] C RESULT {"bay":[3,"build bay 3 in his big hangar"],"ok":false,"legs":["drive:242","lift","back:9","drive:87","lower","back:12","drive:296"],"used":0.46,"say":"And right next to it, a concrete and asphalt plant! Silos, a mixer, a drum dryer. I could pave my own roads."}
+[1067.5s] C CHECK {"margin":0.5,"framesDrawn":440,"poses":1,"inside":1,"outside":0,"inBigHangar":0,"loaded":0,"hitCount":0,"hits":[],"maxStep":0,"end":[50.83,-17.85],"park":[50.825,-17.85]}
+[1100.3s] D PLANNED {"rear door -> road":{"poses":135,"hitsOnRecheck":0,"throughRearDoorLine":true,"ms":690},"rear door -> road (loaded)":{"poses":135,"hitsOnRecheck":0,"throughRearDoorLine":true,"ms":732},"road east end (haul road)":{"poses":185,"hitsOnRecheck":0,"throughRearDoorLine":true,"ms":557},"road east end (haul road) (loaded)":{"poses":185,"hitsOnRecheck":0,"throughRearDoorLine":true,"ms":686},"apron (big door)":{"poses":294,"hitsOnRecheck":0,"throughRearDoorLine":true,"ms":10656},"apron (big door) (loaded)":{"poses":296,"hitsOnRecheck":0,"throughRearDoorLine":true,"ms":18974}}
+[1100.3s] page errors 0 []

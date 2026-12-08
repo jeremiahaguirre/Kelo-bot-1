@@ -1,0 +1,10 @@
+[34.6s] setup {"layoutVersion":1,"b1":1,"b3":3,"v":[50.825,-17.85]}
+[59.7s] shot apron-and-big-door
+[86.7s] shot rear-door-and-road
+[241.0s] free true
+[443.4s] shot forklift-on-the-forklift-road-with-the-pallet
+[446.0s] released the look-only hold at {"x":-13,"z":-11.424999999999999,"ry":1.5707963267948966}
+[682.2s] C RESULT {"ok":true,"planned":true,"from":"parking bay 1 in the hangar","drop":{"x":-5,"z":-114.64999999999999},"legs":["drive:242","lift","back:9","drive:133","drive:542","drive:139","lower","back:12","drive:135","drive:550","drive:117"],"driveS":276,"used":1.4,"say":"The wings (pair) parts are beside the ultralight airplane. Forklift back on charge at 99%.","diary":"Dear Diary, the wings (pair) parts for my ultralight airplane were on a pallet in parking bay 1 in the hangar. I drove the forklift through door 5, picked the pallet up, drove it down the hangar lane, out of the rear door, along the forklift road and up the haul road to my big hangar, in at its back door, set it down beside the build and drove home to the charger (5 minutes of driving, 1.4% of the battery). Battery at 99%."}
+[683.6s] C VISIT [["say"," | Logged on at the NetNode cafe to look up \"128th Air Refueling Wing\"."],["start","{\"x\":53.8,\"z\":2.9000000000000004}",null,true],["say"," | Working out a clear way for the forklift with the wings (pair) parts."],["say"," | The wings (pair) parts are on a pallet in parking bay 1 in the hangar. Beacon on, forks low."],["ret","[true]","{\"x\":51.275000000000006,\"z\":-15.950000000000001}"]]
+[684.6s] C CHECK {"margin":0.5,"framesDrawn":642,"poses":491,"inside":72,"outside":286,"inBigHangar":133,"loaded":225,"hitCount":0,"hits":[],"maxStep":2.12,"end":[50.83,-17.85],"park":[50.825,-17.85]}
+[685.5s] page errors 0 []

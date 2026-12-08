@@ -1297,6 +1297,10 @@ LA_BUILDERS.push(function laCoast(W) {
         const shoreX = laSheet(LA_PLAN.shore, 0).x;
         const boatHullMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
         const sailMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, side: THREE.DoubleSide });
+        // (their lanes, up and down the coast and back 28 units further out, all beyond the pier's far end
+        // (js/lapier.js), so none sails through the pier)
+        const pierFar = typeof laPierEndPlan === 'function' && W.pier ? laPierEndPlan(W.pier).deck.x0 : W.pier ? W.pier.sq.a.x : shoreX - 25;
+        const laneX = Math.min(shoreX - 55, pierFar - 20);
         const boats = [0, 1, 2].map(i => {
           const bg = new THREE.Group();
           // a 25 ft sloop (Catalina 25: 7.6 m long, 2.4 m beam, the mast about 9.5 m above the deck), bow to +z
@@ -1308,9 +1312,9 @@ LA_BUILDERS.push(function laCoast(W) {
           sail.position.set(0, 1.15 + 7.2, -1.2);
           sail.scale.set(0.12, 1, 1.0);
           bg.add(hull, mast, sail);
-          bg.position.set(shoreX - 55 - i * 38, LA_SEA_Y, (i - 1) * 95);
+          bg.position.set(laneX - i * 38, LA_SEA_Y, (i - 1) * 95);
           W.group.add(bg);
-          return { g: bg, x: shoreX - 55 - i * 38, z0: (i - 1) * 95, dir: i % 2 === 0 ? 1 : -1, speed: 3.2 + i * 0.7, phase: i * 1.4, p: {} };
+          return { g: bg, x: laneX - i * 38, z0: (i - 1) * 95, dir: i % 2 === 0 ? 1 : -1, speed: 3.2 + i * 0.7, phase: i * 1.4, p: {} };
         });
         const gullMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
         const wingGeo = new THREE.PlaneGeometry(0.65, 0.22);

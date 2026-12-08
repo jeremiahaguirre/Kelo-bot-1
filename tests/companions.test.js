@@ -424,3 +424,50 @@ describe('js/companions.js: a treat he cannot get back to', () => {
     assert.match(r.speech, /still lying there/);
   });
 });
+
+describe('js/companions.js: the ball bounces off the house wall and never rests inside a wall post', () => {
+  // The house as js/house.js builds it: posts r 0.32 every 0.84 along the walls (a door gap in front)
+  const HOUSE_SETUP = `
+    var HOUSE = { x: 0, z: -10, w: 8.4, d: 6.3, doorW: 1.8, doorH: 3.1, obstacles: [] };
+    for (let x = -4.2; x <= 4.21; x += 0.84) {
+      HOUSE.obstacles.push({ x, z: -10 - 3.15, r: 0.32 });
+      if (Math.abs(x) > 0.9 + 0.5) HOUSE.obstacles.push({ x, z: -10 + 3.15, r: 0.32 });
+    }
+    for (let z = -3.15 + 0.9; z < 3.15 - 0.1; z += 0.9) HOUSE.obstacles.push({ x: -4.2, z: -10 + z, r: 0.32 }, { x: 4.2, z: -10 + z, r: 0.32 });
+    var worldObstacles = HOUSE.obstacles.slice();
+    var __P = { d: 0, nx: 0, nz: 0 };
+    var obstacleProbe = (o, x, z) => { const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz); __P.d = d - o.r; __P.nx = dx / (d || 1); __P.nz = dz / (d || 1); return __P; };
+    var minPostGap = (b) => Math.min(...HOUSE.obstacles.map(o => Math.hypot(b.x - o.x, b.z - o.z) - o.r));
+  `;
+  const run = (from, v) => `
+    const b = { x: ${from[0]}, y: 0.5, z: ${from[1]}, vx: ${v[0]}, vy: 0, vz: ${v[1]}, roll: 0, state: 'roll' };
+    const p = ${FAKE_PET(-30, -30)};
+    companionFetch = { phase: 'hold', cat: false, petGoal: { x: 0, z: 0 }, ball: b, chaseUntil: 0, bounces: 0, wallHits: 0 };
+    let worstGap = Infinity, flipped = false, startSign = Math.sign(b.vz), frames = 0;
+    for (; frames < 4 * 20 && b.state !== 'rest'; frames++) {
+      companionFetchFrame(p, 0.25, -0.25);   // 4 fps
+      worstGap = Math.min(worstGap, minPostGap(b));
+      if (Math.sign(b.vz) === -startSign && Math.abs(b.vz) > 0.01) flipped = true;
+    }
+    ({ worstGap, flipped, hits: companionFetch.wallHits, x: b.x, z: b.z, state: b.state, frames });
+  `;
+
+  it('from outside, rolling fast at the back wall', () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, HOUSE_SETUP + run([0.42, -16], [0, 9]));
+    assert.ok(r.hits >= 1, 'it hit the wall');
+    assert.equal(r.flipped, true, 'it bounced back');
+    assert.ok(r.worstGap >= -1e-9, `never inside a post (closest ${r.worstGap})`);
+    assert.ok(r.z < -13.15, `ended outside the back wall (z ${r.z})`);
+    assert.equal(r.state, 'rest');
+  });
+
+  it('from inside, rolling fast at the back wall', () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, HOUSE_SETUP + run([1.2, -8], [0, -9]));
+    assert.ok(r.hits >= 1, 'it hit the wall');
+    assert.equal(r.flipped, true, 'it bounced back');
+    assert.ok(r.worstGap >= -1e-9, `never inside a post (closest ${r.worstGap})`);
+    assert.ok(r.z > -13.15 && r.z < -6.85, `ended inside the house (z ${r.z})`);
+  });
+});

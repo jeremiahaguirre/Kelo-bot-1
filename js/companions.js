@@ -1533,9 +1533,28 @@ function companionBallHand(ball) {
 
 // The solid thing the ball touches at (x, z), by its real radius (one shared result), or null
 const _companionBallHitOut = { nx: 0, nz: 0 };
+// The posts js/house.js stands along its walls (for walking) are left to the wall lines below, so the
+// two tests never disagree (a ball held at the wall face would otherwise sit inside a post)
+let companionHouseWallPosts = null, companionHouseWallPostsFor = null;
+function companionIsHouseWallPost(o) {
+      if (typeof HOUSE === 'undefined' || !HOUSE || !Array.isArray(HOUSE.obstacles)) return false;
+      if (companionHouseWallPostsFor !== HOUSE.obstacles) {
+        companionHouseWallPostsFor = HOUSE.obstacles;
+        companionHouseWallPosts = new Set();
+        const w2 = HOUSE.w / 2, d2 = HOUSE.d / 2;
+        HOUSE.obstacles.forEach(q => {
+          const lx = q.x - HOUSE.x, lz = q.z - HOUSE.z;
+          const onNS = Math.abs(Math.abs(lz) - d2) < 0.05 && Math.abs(lx) <= w2 + 0.05;
+          const onEW = Math.abs(Math.abs(lx) - w2) < 0.05 && Math.abs(lz) <= d2 + 0.05;
+          if (onNS || onEW) companionHouseWallPosts.add(q);
+        });
+      }
+      return companionHouseWallPosts.has(o);
+    }
 function companionBallHit(x, z) {
       if (typeof worldObstacles === 'undefined' || typeof obstacleProbe !== 'function') return null;
       for (let i = 0; i < worldObstacles.length; i++) {
+        if (companionIsHouseWallPost(worldObstacles[i])) continue;
         const P = obstacleProbe(worldObstacles[i], x, z);
         if (P.d < COMPANION_BALL_R) { _companionBallHitOut.nx = P.nx; _companionBallHitOut.nz = P.nz; return _companionBallHitOut; }
       }
@@ -1546,7 +1565,8 @@ function companionBallHit(x, z) {
 // Moves the ball to the touch point and bounces it; returns true on a hit. Allocation-free.
 function companionBallWallLine(ball, dx, dz, along, wall, lo, hi, doorHalf, centre) {
       // along: 'z' for a wall at z = wall (running in x), 'x' for one at x = wall (running in z)
-      const R = COMPANION_BALL_R;
+      // (it touches the wall's face: the walls are 0.2 thick, js/house.js)
+      const R = COMPANION_BALL_R + 0.1;
       const p = along === 'z' ? ball.z : ball.x, dp = along === 'z' ? dz : dx;
       const side = p >= wall ? 1 : -1;
       if (dp * side >= 0) return -1;   // moving away from it (or along it)

@@ -42,8 +42,13 @@ const WS_WING = {
 const WORKSHOP_LAND = {
   pad: { minX: WORKSHOP_SITE.x - WORKSHOP_SITE.w / 2 - 1.2, maxX: WORKSHOP_SITE.x + WORKSHOP_SITE.w / 2 + 1.2, minZ: WORKSHOP_SITE.z + WS_WING.z - WS_WING.d / 2 - 1.0, maxZ: WORKSHOP_SITE.z + WORKSHOP_SITE.d / 2 + 0.3 },
   lane: { minX: WORKSHOP_SITE.x + 5.85 - 2.6, maxX: WORKSHOP_SITE.x + WORKSHOP_SITE.w / 2 + 1.0, minZ: WORKSHOP_SITE.z, maxZ: 9.0 },
-  // The hangar's pad (js/workshopbuilding.js, buildWorkshopHangar3D) and its apron down to the helipad
-  hangar: { minX: 23.6, maxX: 45.6, minZ: -22.9, maxZ: -6.9 },
+  // The hangar's pad (js/workshopbuilding.js, buildWorkshopHangar3D); 24 x 17 since layout 1 (real sizes)
+  hangar: { minX: 20.6, maxX: 45.6, minZ: -25.9, maxZ: -6.9 },
+  // The apron in front of its big door: a raised, drained concrete slab (before it the ground dipped under
+  // the lake's level just outside the door), and the forklift road behind the hangar and the wing, from
+  // the hangar's rear door east to the haul road
+  apron: { minX: 23.4, maxX: 42.8, minZ: -8.0, maxZ: 0.0 },
+  road: { minX: 20.6, maxX: 63.5, minZ: -33.6, maxZ: -25.9 },
   // Task 7b, the north land (js/workshopnorth.js): a haul road up the east side of the Workshop from the
   // plant's pad, the pass cut through the range behind it, and the north yard over the crest where the
   // garage hall and the big hangar stand at the south end of the runway field. Each has its own cut
@@ -54,21 +59,27 @@ const WORKSHOP_LAND = {
   y: WORKSHOP_PAD_Y, blend: 3.2, blendNorth: 9, shore: 1.4
 };
 // Every piece of the Workshop's levelled land (the north land only once the field exists)
-const WORKSHOP_LAND_RECTS = [WORKSHOP_LAND.pad, WORKSHOP_LAND.lane, WORKSHOP_LAND.hangar, WORKSHOP_LAND.eastRoad, WORKSHOP_LAND.pass, WORKSHOP_LAND.yard];
+const WORKSHOP_LAND_RECTS = [WORKSHOP_LAND.pad, WORKSHOP_LAND.lane, WORKSHOP_LAND.hangar, WORKSHOP_LAND.apron, WORKSHOP_LAND.road, WORKSHOP_LAND.eastRoad, WORKSHOP_LAND.pass, WORKSHOP_LAND.yard];
 // The hangar and assembly high bay: a single big bay beside the Workshop (west, north of the
 // helipad) for his biggest projects and vehicles: an ultralight with a 10 m span (16 units), a
 // pickup with its trailer, the dump truck, the mixer truck. A wide, tall roll-up door faces the
 // helipad so a finished plane rolls straight out onto it; a bridge crane spans the whole bay.
-const WORKSHOP_HANGAR = { x: 34.6, z: -15.0, w: 21, d: 14, h: 10.5, door: { w: 18.4, h: 8.0 }, craneY: 9.2 };
+// Layout 1 (real sizes, 2026-12-08): 24 x 17 (was 21 x 14). The front door and the east wall (door 5) stay
+// where they were; the back wall moved 3 north and the west wall 3 west, so bay 1 holds the 6.6 x 9.9 m
+// ultralight with real clearance and a 3.6 m forklift lane runs beside it from the rear door to the big door.
+// The big door spans 22.8 of the 24 (a 14.25 m stacking door, 0.375 m of wall each side) so both the plane in
+// bay 1 and the forklift in the lane come straight out onto the apron.
+const WORKSHOP_HANGAR = { x: 33.1, z: -16.5, w: 24, d: 17, h: 10.5, door: { w: 22.8, h: 8.0 }, craneY: 9.2, rearDoor: { x: 8.8, w: 6.7, h: 4.9 } };
 // What is marked out on the hangar floor (hangar-local x, z; w across x, d along z). Build bays take
 // the assembly builds, parking bays take vehicles, the lane is the drive-through and forklift lane
 // to the north wing (its door is in the hangar's east wall). 7b can widen the hangar and add bays here.
 const WORKSHOP_HANGAR_BAYS = [
-  { key: 'build1', kind: 'build', label: 'BUILD BAY 1  •  AIRCRAFT, 10 M SPAN', x: -2.15, z: -2.0, w: 16, d: 9.7 },
-  { key: 'build2', kind: 'build', label: 'BUILD BAY 2', x: -6.6, z: 4.9, w: 7.0, d: 3.6 },
-  { key: 'park1', kind: 'parking', label: 'PARKING 1', x: 1.5, z: 4.9, w: 8.8, d: 3.6, ry: 0 },
-  { key: 'park2', kind: 'parking', label: 'PARKING 2', x: 8.3, z: 2.9, w: 4.0, d: 7.6, ry: Math.PI / 2, lane: true },
-  { key: 'lane', kind: 'lane', label: 'DRIVE-THROUGH  •  FORKLIFT', x: 8.3, z: -3.9, w: 4.0, d: 5.8 }
+  // (bay 1: 10.6 x 7.9 m, the ultralight's 9.87 m span with 0.37 m a side and its 6.63 m with 0.64 m fore and aft)
+  { key: 'build1', kind: 'build', label: 'BUILD BAY 1  •  AIRCRAFT, 10 M SPAN', x: -2.7, z: -1.85, w: 17, d: 12.7 },
+  { key: 'build2', kind: 'build', label: 'BUILD BAY 2', x: -7.6, z: 6.5, w: 7.0, d: 3.6 },
+  { key: 'park1', kind: 'parking', label: 'PARKING 1', x: 0.9, z: 6.5, w: 8.8, d: 3.6, ry: 0 },
+  // (the lane: 5.8 wide, the 3.5 m forklift aisle with its margin, from the rear door to the big door)
+  { key: 'lane', kind: 'lane', label: 'DRIVE-THROUGH  •  FORKLIFT', x: 8.8, z: 0.05, w: 5.8, d: 16.5 }
 ];
 const WS_F1 = 0.12;                      // floor 1 top, above the pad
 const WS_F2 = 5.4;                       // floor 2 deck top
@@ -96,8 +107,8 @@ const WORKSHOP_MACHINES = {};            // key -> machine definition (registerW
 const WORKSHOP_STATIONS = {
   weld: { local: { x: -2.8, z: -17.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 2.2 }, label: 'Welding Studio' },
   bench: { local: { x: 2.8, z: -17.6 }, floor: 1, rotY: 0, size: { w: 3.2, d: 1.8 }, label: 'Work Bench' },
-  assembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 16, d: 9.7 }, label: 'Hangar build bay 1', world: { x: 34.6 - 2.15, z: -15.0 - 2.0 } },
-  assembly2: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 7.0, d: 3.6 }, label: 'Hangar build bay 2', world: { x: 34.6 - 6.6, z: -15.0 + 4.9 } },
+  assembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 17, d: 12.7 }, label: 'Hangar build bay 1', world: { x: 33.1 - 2.7, z: -16.5 - 1.85 } },
+  assembly2: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 7.0, d: 3.6 }, label: 'Hangar build bay 2', world: { x: 33.1 - 7.6, z: -16.5 + 6.5 } },
   smallAssembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 4.6 }, label: 'Small-parts assembly bay' },
   electronics: { local: { x: -2.9, z: -2.75 }, floor: 2, rotY: 0, size: { w: 1.6, d: 0.7 }, label: 'Electronics bench' },
   garage: { local: { x: 5.85, z: -2.0 }, floor: 2, rotY: 0, size: { w: 3.8, d: 8.4 }, label: 'Garage lift bay' }
@@ -118,7 +129,7 @@ function workshopLandAt(x, z, base) {
       const L = WORKSHOP_LAND;
       let k = 1;
       // (the north land and its slopes are all north of z -5: skip it for the valley's points)
-      const rects = z > -5 ? WORKSHOP_LAND_RECTS.slice(0, 3) : WORKSHOP_LAND_RECTS;   // (the pass's mouth eases over 8 units, so z > -15.6 is never touched)
+      const rects = z > -5 ? WORKSHOP_LAND_RECTS.slice(0, 4) : WORKSHOP_LAND_RECTS;   // (the pass's mouth eases over 8 units, so z > -15.6 is never touched)
       rects.forEach(r => {
         const d = workshopRectDist(r, x, z);
         const blend = d.dzS > 0 && r.blendS ? r.blendS : r.blend || (d.dzN > 0 ? L.blendNorth : d.dzS > 0 && r === L.lane ? L.shore : L.blend);
@@ -1130,11 +1141,37 @@ function buildWorkshopHangar3D() {
       wsPanel(g, H.w + 0.6, 0.38, H.d + 0.6, plinth, 0, -0.3, 0, 3).castShadow = false;
       const hfloor = wsPanel(g, H.w - 0.2, 0.04, H.d - 0.2, floorMat, 0, 0.08, 0, 3.2);
       hfloor.castShadow = false;
-      wsPanel(g, H.door.w + 2, 0.06, 1.2, floorMat, 0, -0.04, hz + 0.6, 3.2).castShadow = false;
+      // (the threshold, level with the hangar floor's top at 0.12)
+      wsPanel(g, H.door.w + 2, 0.06, 1.2, floorMat, 0, 0.06, hz + 0.6, 3.2).castShadow = false;
+      // The apron (layout 1): a 150 mm concrete slab on a gravel base over raised fill, its top level with the
+      // hangar floor at the door and falling 1.5% to a drain channel at the lake edge, a low edge beam beyond
+      // (it stays above the levelled ground, at 0, all the way out: 0.12 at the door, 0.02 at the drain)
+      const A = WORKSHOP_LAND.apron;
+      if (A) {
+        const aw = A.maxX - A.minX, ad = A.maxZ - (H.z + hz) - 1.2, ax = (A.minX + A.maxX) / 2 - H.x, az0 = hz + 1.2;
+        const fall = ad * 0.015;
+        const apron = new THREE.Mesh(wsUV(new THREE.BoxGeometry(aw, 0.25, ad), 3.2), floorMat);
+        apron.rotation.x = Math.atan2(fall, ad);
+        apron.position.set(ax, 0.12 - 0.125 - fall / 2, az0 + ad / 2);
+        apron.receiveShadow = true;
+        g.add(apron);
+        mmBox(g, aw, 0.03, 0.25, 'dark', ax, 0.1 - fall + 0.005, az0 + ad - 0.35);       // drain channel grate
+        mmBox(g, aw, 0.3, 0.3, plinth, ax, 0.1 - fall - 0.2, az0 + ad + 0.1);           // edge beam
+      }
+      // The forklift road behind the hangar and the wing (layout 1), concrete, with its centre line
+      const R = WORKSHOP_LAND.road;
+      if (R) {
+        // (up to the hangar's back wall, so the rear door opens straight onto it; its top level with the
+        // apron's, just above the levelled ground, so the ground never shows through)
+        const rw = R.maxX - R.minX, z1 = H.z - hz, rd = z1 - R.minZ, cz = (R.minZ + R.maxZ) / 2 - 0.3 - H.z;
+        wsPanel(g, rw, 0.06, rd, floorMat, (R.minX + R.maxX) / 2 - H.x, -0.01, (R.minZ + z1) / 2 - H.z, 3.2).castShadow = false;
+        mmBox(g, rw - 1, 0.008, 0.12, yellow, (R.minX + R.maxX) / 2 - H.x, 0.052, cz);
+      }
       const t = 0.16;
       // Front: the big door; back and sides: windows high up; a dark band under the eaves
       wsWallWithOpenings(g, 'x', hz, -hx, hx, H.h - 1.5, t, clad, [{ c: 0, w: H.door.w, h: H.door.h }], 1.28);
-      wsWallWithOpenings(g, 'x', -hz, -hx, hx, H.h - 1.5, t, clad, [{ c: 0, w: H.w - 3, h: 1.4, y0: 6.6 }], 1.28);
+      // (back: the rear roll-up door onto the forklift road, on the lane's line, under the window strip)
+      wsWallWithOpenings(g, 'x', -hz, -hx, hx, H.h - 1.5, t, clad, [{ c: 0, w: H.w - 3, h: 1.4, y0: 6.6 }, ...(H.rearDoor ? [{ c: H.rearDoor.x, w: H.rearDoor.w, h: H.rearDoor.h }] : [])], 1.28);
       // (the east wall has door 5 through to the Workshop's north wing, on the line of its aisle)
       const wingDoorZ = WORKSHOP_SITE.z + WS_WING.doors.hangar.z - H.z, wingDoor = { c: wingDoorZ, w: WS_WING.doors.hangar.w, h: WS_WING.doors.hangar.h };
       [-hx, hx].forEach(x => wsWallWithOpenings(g, 'z', x, -hz, hz, H.h - 1.5, t, clad, [{ c: 0, w: H.d - 3, h: 1.4, y0: 6.6 }, ...(x > 0 ? [wingDoor] : [])], 1.28));
@@ -1156,13 +1193,28 @@ function buildWorkshopHangar3D() {
         mmBox(g, 0.18, 1.8, 0.22, mmMat('hazard'), s * (H.door.w / 2 + 0.08), 0, hz + 0.02);
         mmCyl(g, 0.13, 1.0, yellow, s * (H.door.w / 2 + 0.6), 0.5, hz + 0.9);
       });
+      // The rear door (layout 1), onto the forklift road: coil box, the rolled-up curtain, guide rails with
+      // hazard bands, bollards outside and its sign
+      if (H.rearDoor) {
+        const R = H.rearDoor;
+        mmBox(g, R.w + 0.6, 0.7, 0.55, navy, R.x, R.h, -hz + 0.1);
+        const rc = new THREE.Mesh(wsUV(new THREE.BoxGeometry(R.w, 0.6, 0.05), 1.2), doorMat);
+        rc.position.set(R.x, R.h - 0.3, -hz - 0.05);
+        g.add(rc);
+        [-1, 1].forEach(s => {
+          mmBox(g, 0.14, R.h, 0.2, 'steel', R.x + s * (R.w / 2 + 0.07), 0, -hz);
+          mmBox(g, 0.16, 1.5, 0.22, mmMat('hazard'), R.x + s * (R.w / 2 + 0.07), 0, -hz - 0.02);
+          mmCyl(g, 0.12, 1.0, yellow, R.x + s * (R.w / 2 + 0.5), 0.5, -hz - 0.9);
+        });
+        mmLabel(g, 'REAR DOOR  FORKLIFT ROAD', 2.4, 0.22, R.x, R.h + 0.5, -hz - 0.12, { bg: '#facc15', fg: '#111827', ry: Math.PI });
+      }
       const sign = makeSignMesh('HANGAR & ASSEMBLY', { bg: '#1e3a5f', fg: '#f8fafc', width: 6.4, height: 0.8 });
       sign.position.set(0, H.h - 0.75, hz + 0.1);
       g.add(sign);
       // Outside: panel joints, flashing, gutters, downspouts, a rake trim and lamps (the east wall
       // stands against the Workshop and its north wing, so it stays plain)
       wsExteriorDetail(g, { W: H.w, D: H.d, eave: H.h, rise: 1.0, trim: navy,
-        walls: [{ side: 'west', a: -hz, b: hz, y0: 0.35, flash: true }, { side: 'back', a: -hx, b: hx, y0: 0.35, flash: true },
+        walls: [{ side: 'west', a: -hz, b: hz, y0: 0.35, flash: true }, { side: 'back', a: -hx, b: hx, y0: 0.35, flash: true, ...(H.rearDoor ? { skip: [[H.rearDoor.x - H.rearDoor.w / 2, H.rearDoor.x + H.rearDoor.w / 2]] } : {}) },
           { side: 'front', a: -hx, b: hx, y0: 0.35, flash: true, skip: [[-H.door.w / 2, H.door.w / 2]] }],
         gutter: [-hx - 0.4, hx + 0.2], rakes: [-1],
         spouts: [[-hx, hz - 0.45, -1, 0], [-hx + 0.45, -hz, 0, -1], [hx - 0.45, -hz, 0, -1]],
@@ -1266,7 +1318,7 @@ function buildWorkshopHangar3D() {
       // Walls are solid; the inside and the door are open to walk and drive through
       // (thin wall boxes, js/scene.js obstacleWall; the door gaps stay open)
       const ws = { workshop: true };
-      addObstacle(obstacleWall(H.x - hx, H.z - hz, H.x + hx, H.z - hz, 0.6, [], ws),
+      addObstacle(obstacleWall(H.x - hx, H.z - hz, H.x + hx, H.z - hz, 0.6, H.rearDoor ? [[hx + H.rearDoor.x - H.rearDoor.w / 2 - 0.2, hx + H.rearDoor.x + H.rearDoor.w / 2 + 0.2]] : [], ws),
         obstacleWall(H.x - hx, H.z - hz, H.x - hx, H.z + hz, 0.6, [], ws),
         obstacleWall(H.x + hx, H.z - hz, H.x + hx, H.z + hz, 0.6, [[wingDoorZ + hz - wingDoor.w / 2 - 0.2, wingDoorZ + hz + wingDoor.w / 2 + 0.2]], ws),
         obstacleWall(H.x - hx, H.z + hz, H.x + hx, H.z + hz, 0.6, [[hx - H.door.w / 2 - 0.3, hx + H.door.w / 2 + 0.3]], ws));

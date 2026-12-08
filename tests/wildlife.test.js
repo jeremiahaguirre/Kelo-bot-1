@@ -127,3 +127,28 @@ describe('field guide: only animals that live in his world', () => {
     for (const id of guideIds) assert.ok(ids.includes(id), `wildlife writes ${id}, which the guide lists`);
   });
 });
+
+describe('fishing: real fish, no casting onto ice', () => {
+  function fishCtx(frozen) {
+    const ctx = createGameContext([], { MAP_LAYOUT: { stove: { x: 0, z: 0 }, campfire: { x: 0, z: 0 } } });
+    runInCtx(ctx, `var state = {}; var sleep = () => Promise.resolve(); var lakeFrozen = () => ${frozen}; var spoke = []; var renderAllUI = () => spoke.push(state.speechBubble);`);
+    runInCtx(ctx, require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'pastimes.js'), 'utf8'));
+    return ctx;
+  }
+  it('gives each species a real length for its weight', () => {
+    const ctx = fishCtx(false);
+    const rows = J(ctx, 'LAKE_FISH.map(f => ({ n: f.name, lo: pastimeFishLength(f, f.weight[0]) * 100, hi: pastimeFishLength(f, f.weight[1]) * 100 }))');
+    const by = Object.fromEntries(rows.map(r => [r.n, r]));
+    assert.ok(by['yellow perch'].lo > 15 && by['yellow perch'].hi < 35, JSON.stringify(by['yellow perch']));
+    assert.ok(by['rainbow trout'].lo > 30 && by['rainbow trout'].hi < 70, JSON.stringify(by['rainbow trout']));
+    assert.ok(by.burbot.hi > by['lake whitefish'].hi, 'the burbot is the long one');
+  });
+  it('does not go out onto a frozen lake', async () => {
+    const ctx = fishCtx(true);
+    runInCtx(ctx, 'state.isBusy = false; state.isBuilding = false; state.isPracticing = false; state.isSleeping = false; state.isCollectingMail = false;');
+    const ok = await runInCtx(ctx, 'goFishing()');
+    assert.equal(ok, false);
+    assert.match(J(ctx, 'spoke.join(" ")'), /frozen/);
+    assert.equal(J(ctx, 'state.isPracticing'), false);
+  });
+});

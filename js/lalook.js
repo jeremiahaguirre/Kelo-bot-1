@@ -39,9 +39,21 @@ function laLookBakeHeights(W) {
 // The home terrain material with LA's numbers: wet sand at LA's waterline, scree and rock on the upper
 // hills (LA's hills rise to 30; the home rule starts rock at 2-4.5 for the valley floor), and no lake-shore
 // sand band (LA's beach is laid by the ground's own colour). null where the terrain shader is missing.
-function laLookTerrainMaterial() {
+function laLookTerrainMaterial(W) {
       if (typeof makeRealisticTerrainMaterial !== 'function') return null;
+      // makeRealisticTerrainMaterial loads its own five pictures and records them in the home's TERRAIN_TEXTURES (the
+      // graphics level sets their anisotropy there). LA keeps the five it got as its own, disposed with the LA world,
+      // and the home's entries are put back as they were: home ground is untouched.
+      const homeTex = typeof TERRAIN_TEXTURES !== 'undefined' ? Object.assign({}, TERRAIN_TEXTURES) : null;
       const mat = makeRealisticTerrainMaterial();
+      if (homeTex) {
+        const aniso = typeof renderer !== 'undefined' && renderer ? Math.min(graphics().anisotropy || 1, renderer.capabilities.getMaxAnisotropy()) : 1;
+        Object.keys(homeTex).forEach(k => {
+          const t = TERRAIN_TEXTURES[k];
+          if (t && t !== homeTex[k]) { t.anisotropy = aniso; if (W) laLookInit(W).textures.push(t); }
+          TERRAIN_TEXTURES[k] = homeTex[k];
+        });
+      }
       const prev = mat.onBeforeCompile;
       mat.onBeforeCompile = shader => {
         prev(shader);
@@ -74,7 +86,7 @@ function laLookInit(W) {
 // One terrain material for the LA ground and every lawn (made when the world is built)
 function laLookTerrain(W) {
       laLookInit(W);
-      if (W.laLook.terrain === undefined) W.laLook.terrain = laLookTerrainMaterial();
+      if (W.laLook.terrain === undefined) W.laLook.terrain = laLookTerrainMaterial(W);
       return W.laLook.terrain;
     }
 
@@ -159,6 +171,47 @@ function laLookGrassY(W, x, z, lawns, blocks) {
 
 const laLookM4 = new THREE.Matrix4(), laLookQ = new THREE.Quaternion(), laLookS = new THREE.Vector3(), laLookP = new THREE.Vector3(), laLookUp = new THREE.Vector3(0, 1, 0), laLookC = new THREE.Color();
 const LA_LOOK_LAWN = new THREE.Color(0x6f9a46), LA_LOOK_HILL = new THREE.Color(0x6e8644);
+// (no allocation in the frame: one reused context, reused near-lists and spheres, a numeric key)
+const laLookRingCtx = { W: null, L: null, tx: 0, tz: 0, R: 0, Ri: 0, ox: 0, oz: 0, flowerChance: 0, k: 0, kf: 0, lawns: [], blocks: [] };
+function laLookNear(list, out, tx, tz, R) {
+      out.length = 0;
+      for (let i = 0; i < list.length; i++) { const r = list[i]; if (r.maxX > tx - R - 1 && r.minX < tx + R + 1 && r.maxZ > tz - R - 1 && r.minZ < tz + R + 1) out.push(r); }
+      return out;
+    }
+function laLookRing(C, cell, rMin, rMax, sizeK, layer) {
+      const L = C.L, tx = C.tx, tz = C.tz, R = C.R, Ri = C.Ri;
+      const n = Math.ceil(rMax / cell), cx = Math.round(tx / cell), cz = Math.round(tz / cell);
+      for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+        const gi = cx + i, gj = cz + j;
+        if (grassHash(gi, gj, 1 + layer * 10) > 0.92) continue;
+        const x = gi * cell + (grassHash(gi, gj, 2 + layer * 10) - 0.5) * cell * 0.95, z = gj * cell + (grassHash(gi, gj, 3 + layer * 10) - 0.5) * cell * 0.95;
+        const d = Math.hypot(x - tx, z - tz);
+        if (d > rMax || d < rMin) continue;
+        const thin = (d - Ri * 0.5) / (R - Ri * 0.5);
+        if (thin > 0 && grassHash(gi, gj, 7 + layer * 10) < thin * 0.55) continue;
+        const y = laLookGrassY(C.W, x, z, C.lawns, C.blocks);
+        if (y === null) continue;
+        const fade = Math.min(1, (R - d) / (R * 0.25)), hs = grassHash(gi, gj, 4 + layer * 10);
+        laLookQ.setFromAxisAngle(laLookUp, grassHash(gi, gj, 5 + layer * 10) * Math.PI * 2);
+        if (C.flowerChance && C.kf < L.flowers.userData.cap && grassHash(gi, gj, 8 + layer * 10) < C.flowerChance * (0.6 + 0.8 * Math.sin(x * 0.21 + z * 0.17) ** 2)) {
+          const fs = (0.5 + hs * 0.3) * (0.4 + 0.6 * fade) * sizeK;
+          laLookM4.compose(laLookP.set(x - C.ox, y - 0.01, z - C.oz), laLookQ, laLookS.set(fs, fs * (0.8 + hs * 0.5), fs));
+          L.flowers.setMatrixAt(C.kf, laLookM4);
+          const pc = SCAT_PETALS[Math.floor(grassHash(Math.floor(x / 3), Math.floor(z / 3), 9) * SCAT_PETALS.length)];
+          L.flowers.setColorAt(C.kf, laLookC.setRGB(pc[0], pc[1], pc[2]));
+          C.kf++;
+          continue;
+        }
+        if (C.k >= L.grass.userData.cap) continue;
+        const sz = (0.28 + hs * 0.28) * (0.35 + 0.65 * fade) * sizeK;
+        laLookM4.compose(laLookP.set(x - C.ox, y - 0.01, z - C.oz), laLookQ, laLookS.set(sz * 1.4, sz * (0.85 + 0.3 * grassHash(gi, gj, 6 + layer * 10)), sz * 1.4));
+        L.grass.setMatrixAt(C.k, laLookM4);
+        laLookC.copy(laLookOnLawn ? LA_LOOK_LAWN : LA_LOOK_HILL).multiplyScalar((0.82 + grassHash(gi, gj, 6) * 0.4) * 1.35);   // (blades are lit edge-on: a little brighter than the lawn reads)
+        if (grassHash(gi >> 2, gj >> 2, 11) > 0.7) laLookC.setRGB(laLookC.r * 1.15, laLookC.g * 1.07, laLookC.b * 0.88);
+        L.grass.setColorAt(C.k, laLookC);
+        C.k++;
+      }
+    }
 function laLookGrassFrame(W) {
       const L = W.laLook, q = graphics(), R = q.grassRadius || 0;
       if (!L || !R || typeof controls === 'undefined' || !controls || typeof grassTuftGeometry !== 'function') {
@@ -173,58 +226,30 @@ function laLookGrassFrame(W) {
       const far = cam.y - laGroundWorld(cam.x, cam.z) > 45;
       L.grass.visible = !far;
       L.flowers.visible = !far && Boolean(q.flowers);
-      const key = R + '|' + (q.flowers ? 1 : 0) + '|' + (typeof seasonApplied !== 'undefined' ? seasonApplied : '');
+      // (LA has no seasons: the key is the radius and the flowers)
+      const key = R * 2 + (q.flowers ? 1 : 0);
       const now = performance.now();
       if (far || (Math.hypot(tx - L.gx, tz - L.gz) < R * 0.12 && (key === L.gkey || now - (L.gat || 0) < 1500))) return;
       L.gx = tx; L.gz = tz; L.gkey = key; L.gat = now;
-      const near = r => r.maxX > tx - R - 1 && r.minX < tx + R + 1 && r.maxZ > tz - R - 1 && r.minZ < tz + R + 1;
-      const lawns = L.lawns.filter(near), blocks = L.blocks.filter(near);
-      const ox = W.group.position.x, oz = W.group.position.z;
-      const flowerChance = q.flowers ? G.flowerChance * 0.7 : 0;
-      let k = 0, kf = 0;
-      const ring = (cell, rMin, rMax, sizeK, layer) => {
-        const n = Math.ceil(rMax / cell), cx = Math.round(tx / cell), cz = Math.round(tz / cell);
-        for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
-          const gi = cx + i, gj = cz + j;
-          if (grassHash(gi, gj, 1 + layer * 10) > 0.92) continue;
-          const x = gi * cell + (grassHash(gi, gj, 2 + layer * 10) - 0.5) * cell * 0.95, z = gj * cell + (grassHash(gi, gj, 3 + layer * 10) - 0.5) * cell * 0.95;
-          const d = Math.hypot(x - tx, z - tz);
-          if (d > rMax || d < rMin) continue;
-          const thin = (d - Ri * 0.5) / (R - Ri * 0.5);
-          if (thin > 0 && grassHash(gi, gj, 7 + layer * 10) < thin * 0.55) continue;
-          const y = laLookGrassY(W, x, z, lawns, blocks);
-          if (y === null) continue;
-          const fade = Math.min(1, (R - d) / (R * 0.25)), hs = grassHash(gi, gj, 4 + layer * 10);
-          laLookQ.setFromAxisAngle(laLookUp, grassHash(gi, gj, 5 + layer * 10) * Math.PI * 2);
-          if (flowerChance && kf < L.flowers.userData.cap && grassHash(gi, gj, 8 + layer * 10) < flowerChance * (0.6 + 0.8 * Math.sin(x * 0.21 + z * 0.17) ** 2)) {
-            const fs = (0.5 + hs * 0.3) * (0.4 + 0.6 * fade) * sizeK;
-            laLookM4.compose(laLookP.set(x - ox, y - 0.01, z - oz), laLookQ, laLookS.set(fs, fs * (0.8 + hs * 0.5), fs));
-            L.flowers.setMatrixAt(kf, laLookM4);
-            const pc = SCAT_PETALS[Math.floor(grassHash(Math.floor(x / 3), Math.floor(z / 3), 9) * SCAT_PETALS.length)];
-            L.flowers.setColorAt(kf, laLookC.setRGB(pc[0], pc[1], pc[2]));
-            kf++;
-            continue;
-          }
-          if (k >= L.grass.userData.cap) continue;
-          const s = (0.28 + hs * 0.28) * (0.35 + 0.65 * fade) * sizeK;
-          laLookM4.compose(laLookP.set(x - ox, y - 0.01, z - oz), laLookQ, laLookS.set(s * 1.4, s * (0.85 + 0.3 * grassHash(gi, gj, 6 + layer * 10)), s * 1.4));
-          L.grass.setMatrixAt(k, laLookM4);
-          laLookC.copy(laLookOnLawn ? LA_LOOK_LAWN : LA_LOOK_HILL).multiplyScalar((0.82 + grassHash(gi, gj, 6) * 0.4) * 1.35);   // (blades are lit edge-on: a little brighter than the lawn reads)
-          if (grassHash(gi >> 2, gj >> 2, 11) > 0.7) laLookC.setRGB(laLookC.r * 1.15, laLookC.g * 1.07, laLookC.b * 0.88);
-          L.grass.setColorAt(k, laLookC);
-          k++;
-        }
-      };
-      ring(ci, 0, Ri, 1, 0);
-      if (R > Ri) ring(co, Ri, R, 1.35, 1);
-      L.grass.count = k;
-      L.flowers.count = kf;
-      [L.grass, L.flowers].forEach(mm => {
-        const sph = new THREE.Sphere(new THREE.Vector3(tx - ox, laGroundWorld(tx, tz), tz - oz), R + 2);
-        mm.geometry.boundingSphere = sph; mm.boundingSphere = sph.clone();
+      const C = laLookRingCtx;
+      C.W = W; C.L = L; C.tx = tx; C.tz = tz; C.R = R; C.Ri = Ri; C.ox = W.group.position.x; C.oz = W.group.position.z;
+      C.flowerChance = q.flowers ? G.flowerChance * 0.7 : 0; C.k = 0; C.kf = 0;
+      laLookNear(L.lawns, C.lawns, tx, tz, R);
+      laLookNear(L.blocks, C.blocks, tx, tz, R);
+      laLookRing(C, ci, 0, Ri, 1, 0);
+      if (R > Ri) laLookRing(C, co, Ri, R, 1.35, 1);
+      L.grass.count = C.k;
+      L.flowers.count = C.kf;
+      const gy = laGroundWorld(tx, tz);
+      for (let i = 0; i < 2; i++) {
+        const mm = i ? L.flowers : L.grass;
+        if (!mm.geometry.boundingSphere) mm.geometry.boundingSphere = new THREE.Sphere();
+        if (!mm.boundingSphere) mm.boundingSphere = new THREE.Sphere();
+        mm.geometry.boundingSphere.center.set(tx - C.ox, gy, tz - C.oz); mm.geometry.boundingSphere.radius = R + 2;
+        mm.boundingSphere.copy(mm.geometry.boundingSphere);
         mm.instanceMatrix.needsUpdate = true;
         if (mm.instanceColor) mm.instanceColor.needsUpdate = true;
-      });
+      }
     }
 
 // --- Water: the home water shader (realism.js + look.js: reflections of the town, sun glitter, shore foam,
@@ -427,7 +452,10 @@ function laLookFlagFrame(W, t) {
 
 // --- Rain: wet streets and puddles, from the weather's own wetness (weather.js wetShown: it wets with the
 // rain and dries slowly after); the home town's roads do the same (realism.js) ------------------------
-const LA_LOOK_WET = { asphalt: [0.2, 1.4], sidewalk: [0.3, 1.2], promenade: [0.3, 1.2], concrete: [0.35, 1.1], concreteDark: [0.35, 1.1], curb: [0.35, 1.1] };
+// wet: [roughness factor, env intensity, colour kept]. Wet asphalt darkens and takes a soft sheen; it is not a
+// mirror (at 0.2 the photo's relief showed as long dark streaks down every lane)
+const LA_LOOK_WET = { asphalt: [0.5, 1.15, 0.72], sidewalk: [0.55, 1.05, 0.8], promenade: [0.55, 1.05, 0.8], concrete: [0.6, 1.0, 0.82], concreteDark: [0.6, 1.0, 0.82], curb: [0.6, 1.0, 0.82] };
+const LA_LOOK_WET_KEYS = Object.keys(LA_LOOK_WET);
 function laLookPuddles(W) {
       const S = W.streets;
       if (!S) return;
@@ -437,6 +465,9 @@ function laLookPuddles(W) {
       // in the gutter of each block's street, here and there (a fixed hash, so they are always in the same places)
       (S.hs || []).forEach(st => { for (let x = st.a + 10; x < st.b - 10; x += 23) if (scatHash(++n, 3) < 0.45) spots.push([x, st.z + (scatHash(n, 4) < 0.5 ? -1 : 1) * (H - 1.4 - scatHash(n, 5) * 1.6), 1.4 + scatHash(n, 6) * 1.6]); });
       (S.vs || []).forEach(st => { for (let z = st.a + 10; z < st.b - 10; z += 23) if (scatHash(++n, 3) < 0.45) spots.push([st.x + (scatHash(n, 4) < 0.5 ? -1 : 1) * (H - 1.4 - scatHash(n, 5) * 1.6), z, 1.4 + scatHash(n, 6) * 1.6]); });
+      // and in the lanes, where the wheels have worn the asphalt (a few per block, either side of the centre)
+      (S.hs || []).forEach(st => { for (let x = st.a + 18; x < st.b - 18; x += 37) if (scatHash(++n, 13) < 0.5) spots.push([x, st.z + (scatHash(n, 14) < 0.5 ? -1 : 1) * (2.2 + scatHash(n, 15) * 6), 1.8 + scatHash(n, 16) * 2.2]); });
+      (S.vs || []).forEach(st => { for (let z = st.a + 18; z < st.b - 18; z += 37) if (scatHash(++n, 13) < 0.5) spots.push([st.x + (scatHash(n, 14) < 0.5 ? -1 : 1) * (2.2 + scatHash(n, 15) * 6), z, 1.8 + scatHash(n, 16) * 2.2]); });
       if (!spots.length) return;
       const mat = new THREE.MeshStandardMaterial({ color: 0x2c333d, roughness: 0.02, metalness: 0.45, envMapIntensity: 2.0, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       if (typeof materialReflections === 'function') mat.envMap = materialReflections();
@@ -457,15 +488,16 @@ function laLookPuddles(W) {
     }
 function laLookWetFrame(W) {
       const wet = typeof wetShown !== 'undefined' ? wetShown : 0, M = laMaterials(), L = W.laLook;
-      if (!L.dry) { L.dry = {}; Object.keys(LA_LOOK_WET).forEach(k => { if (M[k]) L.dry[k] = [M[k].roughness, M[k].envMapIntensity]; }); }
+      if (!L.dry) { L.dry = {}; LA_LOOK_WET_KEYS.forEach(k => { if (M[k]) L.dry[k] = [M[k].roughness, M[k].envMapIntensity, M[k].color.clone()]; }); }
       if (Math.abs(wet - (L.wetAt === undefined ? -1 : L.wetAt)) < 0.004) return;
       L.wetAt = wet;
-      Object.entries(LA_LOOK_WET).forEach(([k, [r, e]]) => {
-        const m = M[k], d = L.dry[k];
-        if (!m || !d) return;
-        m.roughness = d[0] + (r - d[0]) * wet;
-        m.envMapIntensity = d[1] + (Math.max(e, d[1]) - d[1]) * wet;
-      });
+      for (let i = 0; i < LA_LOOK_WET_KEYS.length; i++) {
+        const k = LA_LOOK_WET_KEYS[i], m = M[k], d = L.dry[k], w = LA_LOOK_WET[k];
+        if (!m || !d) continue;
+        m.roughness = d[0] + (Math.min(w[0], d[0]) - d[0]) * wet;
+        m.envMapIntensity = d[1] + (Math.max(w[1], d[1]) - d[1]) * wet;
+        m.color.copy(d[2]).multiplyScalar(1 - (1 - w[2]) * wet);
+      }
       if (L.puddles) { L.puddles.material.opacity = Math.max(0, wet - 0.25) / 0.75 * 0.8; L.puddles.visible = L.puddles.material.opacity > 0.01; }
     }
 
@@ -598,7 +630,8 @@ function laLookJoinTrees(W) {
 //   night    underwater lights glow on the floor and light the spray; the pump runs 06:30-23:00 (as city
 //            fountains are timed: off overnight, the water still and the lights out)
 //   sound    the flowing water near either fountain while the pump runs (worldsfx.js asks laLookFountainSound)
-const LA_LOOK_G = 9.81 * LA_U;                     // gravity in units/s²
+const LA_LOOK_G = 9.81 * LA_U;
+const laLookBuf = new THREE.Vector2();                     // gravity in units/s²
 const LA_LOOK_PUMP = [6.5, 23];                    // the pump's hours
 function laLookPumpOn() {
       const h = typeof SKY_STATE !== 'undefined' && Number.isFinite(SKY_STATE.hour) ? SKY_STATE.hour : (typeof worldNow === 'function' ? worldNow().hour : 12);
@@ -665,15 +698,16 @@ void main() {
 	vec3 rnd = vec3( aSeed.y - 0.5, aSeed.z - 0.5, fract( aSeed.y * 7.3 + aSeed.z ) - 0.5 );
 	if ( age < tl ) {
 		float u = age / tl;
-		p = position + aVel * age + vec3( 0.0, -0.5 * uG * age * age, 0.0 );
+		p = position + aVel * uOn * age + vec3( 0.0, -0.5 * uG * age * age, 0.0 );
+		a *= step( aLand.y - 0.02, p.y );
 		// the stream breaks into drops past the top of its arc, and the wind takes them a little
 		p += rnd * smoothstep( 0.42, 1.0, u ) * 0.55;
 		p.xz += uWind * age * age;
-		size = mix( 0.08, 0.13, u );
+		size = mix( 0.055, 0.09, u );
 	} else {
 		// a splash where it landed: drops jump and fall back
 		float a2 = age - tl;
-		vec3 land = position + aVel * tl + vec3( 0.0, -0.5 * uG * tl * tl, 0.0 );
+		vec3 land = position + aVel * uOn * tl + vec3( 0.0, -0.5 * uG * tl * tl, 0.0 );
 		land.xz += uWind * tl * tl;
 		p = land + vec3( rnd.x * 1.4, 1.1 + rnd.z * 0.8, rnd.y * 1.4 ) * a2 + vec3( 0.0, -0.5 * uG * a2 * a2, 0.0 );
 		p.y = max( p.y, aLand.y );
@@ -681,7 +715,7 @@ void main() {
 		size = 0.06;
 	}
 	// mist: big soft puffs near the top of the stream, seen best against the sun
-	if ( vMist > 0.5 ) { size *= 9.0; a *= 0.12 * ( 0.4 + 0.6 * uDay ); }
+	if ( vMist > 0.5 ) { size *= 6.0; a *= 0.07 * ( 0.4 + 0.6 * uDay ); }
 	vA = a * uOn;
 	vec4 mv = modelViewMatrix * vec4( p, 1.0 );
 	gl_Position = projectionMatrix * mv;
@@ -690,8 +724,10 @@ void main() {
         fragmentShader: `uniform sampler2D map; uniform float uLight; uniform float uDay;
 varying float vA; varying float vMist;
 void main() {
-	float a = texture2D( map, gl_PointCoord ).a * vA;
-	if ( a < 0.02 ) discard;
+	// soft round falloff: a drop is a small soft point, the mist a gaussian haze (no hard rim)
+	float d = length( gl_PointCoord - 0.5 ) * 2.0;
+	float a = ( vMist > 0.5 ? exp( - d * d * 3.5 ) * ( 1.0 - d ) : smoothstep( 1.0, 0.15, d ) ) * vA;
+	if ( a < 0.01 ) discard;
 	// daylight white-blue, lit warm from below at night by the pool lights
 	vec3 c = mix( vec3( 0.86, 0.93, 1.0 ) * ( 0.35 + 0.65 * uDay ), vec3( 1.0, 0.92, 0.75 ), uLight * 0.8 );
 	gl_FragColor = vec4( c, a * ( vMist > 0.5 ? 1.0 : 0.85 ) );
@@ -828,12 +864,16 @@ function laLookFountainFrame(W, t, dt) {
       if (!L || !L.fountains) return;
       const S = typeof SKY_STATE !== 'undefined' ? SKY_STATE : {}, pump = laLookPumpOn() ? 1 : 0;
       const night = Math.min(1, Math.max(S.night || 0, (S.dusk || 0) * 0.6)), day = Math.max(0.15, 1 - night);
-      const px = renderer.getPixelRatio() * renderer.domElement.clientHeight * 0.6;
+      const px = renderer.getDrawingBufferSize(laLookBuf).y * 0.6;   // (the drawing buffer: no layout read)
       const wl = typeof FOLIAGE_WIND !== 'undefined' ? FOLIAGE_WIND.keloWindLean.value : 0, wd = typeof FOLIAGE_WIND !== 'undefined' ? FOLIAGE_WIND.keloWindDir.value : null;
       for (let i = 0; i < L.fountains.length; i++) {
         const F = L.fountains[i];
-        // the pump eases on and off (a few seconds), it doesn't snap
-        F.on += (pump - F.on) * Math.min(1, dt * 0.6);
+        // the pump spins up and down over a few seconds of real time (not frames: at a low frame rate the per-frame
+        // step barely moved); the jets drop as the pressure falls
+        const dtw = F.lastT === undefined ? 0 : Math.min(2, Math.max(0, t - F.lastT));
+        F.lastT = t;
+        F.on += (pump - F.on) * Math.min(1, dtw * 0.6);
+        if (Math.abs(F.on - pump) < 0.004) F.on = pump;
         const u = F.jetMat.uniforms;
         u.uTime.value = t; u.uOn.value = F.on; u.uLight.value = night * F.on; u.uDay.value = day; u.uPixel.value = px;
         if (wd) u.uWind.value.set(wd.x * wl * 1.2, wd.y * wl * 1.2);
@@ -856,6 +896,6 @@ function laLookFountainSound(dist) {
       const L = laWorld && laWorld.laLook;
       if (!L || !L.fountains) return 0;
       let a = 0;
-      L.fountains.forEach(F => { a = Math.max(a, dist(F.x, 1.5, F.z, 6 + F.radius, 30 + F.radius * 3) * F.on); });
+      for (let i = 0; i < L.fountains.length; i++) { const F = L.fountains[i]; a = Math.max(a, dist(F.x, 1.5, F.z, 6 + F.radius, 30 + F.radius * 3) * F.on); }
       return a;
     }

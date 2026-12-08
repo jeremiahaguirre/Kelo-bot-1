@@ -29,7 +29,8 @@ const ensureLaLoaded = (() => {
   let laReady = false;
   // All of LA is in: the last file's (laclip.js) function is defined. (lastore.js, the 2nd of the files, defines
   // renderLaStorePanel long before latrip.js defines laState, so that is no test while the files load one by one.)
-  const laAllIn = () => laReady || typeof laClipMuseumClick === 'function';
+  // (the last file in the list defines this: js/lalook.js)
+  const laAllIn = () => laReady || typeof laLookFountain === 'function';
   let laPromise = null;
 
   function loadScript(src) {

@@ -146,6 +146,23 @@
     } catch { return defaultLongTerm(); }
   }
 
+  // Field-guide sightings are written by other code too (js/wildlife.js, js/lacoast.js, js/longterm-world.js),
+  // each straight to storage. Before an older copy is saved, take in what is stored: every species seen
+  // there, with the higher count and the earlier first sighting. Returns the target.
+  function mergeFieldGuide(target, source) {
+    if (!target || !source || !source.fieldGuide) return target;
+    if (!target.fieldGuide || typeof target.fieldGuide !== 'object') target.fieldGuide = {};
+    for (const [id, seen] of Object.entries(source.fieldGuide)) {
+      const mine = target.fieldGuide[id];
+      if (!mine) target.fieldGuide[id] = { ...seen };
+      else {
+        mine.count = Math.max(Number(mine.count) || 1, Number(seen.count) || 1);
+        if (seen.firstSeen && (!mine.firstSeen || seen.firstSeen < mine.firstSeen)) mine.firstSeen = seen.firstSeen;
+      }
+    }
+    return target;
+  }
+
   function saveLongTerm(lt, storage) {
     try { if (storage) storage.setItem(LT_KEY, JSON.stringify(lt)); } catch {}
   }
@@ -464,7 +481,7 @@
     globalThis.keloLongTermApi = {
       LT_KEY, MEGA_PROJECTS, LA_CAREER_RANKS, FESTIVALS, FIELD_SPECIES, REGULARS, LA_CONTACTS,
       SEASONAL_DEMAND, VINYL_TRACKS, HOUSE_THEMES, COMPANION_TRICK_POOL,
-      defaultLongTerm, loadLongTerm, saveLongTerm, computePersonality, laCareerFor,
+      defaultLongTerm, loadLongTerm, saveLongTerm, mergeFieldGuide, computePersonality, laCareerFor,
       contributeMegaProject, addNamedLandmark, sealTimeCapsule, checkDueTimeCapsules,
       discoverResearch, rollMasterwork, digDeepVein, rotateCrops, doActingGig,
       practiceSurfTrick, playArcadeRun, tryNightMarket, teachCompanionTrick,

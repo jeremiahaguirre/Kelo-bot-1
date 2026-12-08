@@ -243,7 +243,10 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
     - hangar fixes: one plane per bay, one forklift at its charger, and what was tidied goes in the diary.
     - bay lights in the shop, the wing and the hangar (three point lights, turned up and down) and weathering on the buildings (hvGrime, measured from the ground);
     - the wallet after LA loads is checked: there is no second init and no double credit.
-    Waiting on Jeremiah: M20 real machine sizes (the models are compact on purpose, so this is a layout decision) and how the forklift should reach plane builds in the big hangar.
+    - the forklift reaches the big hangar: the haul road (a), and its own forklift there, bought from the wallet through the Post Office (b);
+    - M20 real sizes, Jeremiah: "Go real sizes" (1.6 u/m). The plan is `LAYOUT-PLAN-real-sizes.md` on `qa-results-workshop`. Kelo does not build it: it is simply the world, and old saves move to it on load (`state.workshop.layoutVersion` 0→1, logged once, a diary line, nothing lost). Forklift rule: 3.5 m aisles, no pose within 0.31 m (`FL_MARGIN` 0.5 u) of anything, a P/D point per machine, rack and bay.
+      - Step 1 (in progress, 2026-12-08): the hangar is 24 × 17 (22 in the plan; 24 so the lane is 5.8 u, the aisle with its margin), with a rear door onto a new forklift road behind it and the wing; a raised, drained apron outside the big door; the margin in both forklift hit checks; the migration.
+      - Next: step 2 (north building shell, aisles, P/D points) and step 4 (door 4, turning boxes). On hold for Jeremiah: step 3 (the Taurus's zone) and step 5 (wing +5 m or move a Haas).
 - **Questions open with Jeremiah:**
   - whether the C-104 station and L-102 pier sheets override C-102;
   - whether road-line blasting (which never triggers on this map) should be enabled;

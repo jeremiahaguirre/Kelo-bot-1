@@ -131,7 +131,8 @@ function farm2AnimalListLines() {
        ['bedding', 1, 'stalls and nest boxes'], ['cartons', 1, 'eggs'], ['bottles', 1, 'milk'], ['netwrap', 1, 'round bales'], ['twine', 1, 'small squares']].forEach(([k, q, why]) => lines.push(farm2Line(k, q, why)));
       return lines;
     }
-// Opening a mixed-farm kit: the animals come off the hauler's trailer (the rest is stage 1's code)
+// Opening a mixed-farm kit: the parcel holds the bill of sale and the haul booking; the animals themselves come
+// on the livestock hauler to the farm (js/farmhaul.js), and he meets it there (the rest is stage 1's code)
 if (typeof farmOpenKit === 'function') {
   const farm2OrigOpenKit = farmOpenKit;
   farmOpenKit = async function (parcel, req) {
@@ -143,21 +144,9 @@ if (typeof farmOpenKit === 'function') {
     };
 }
 function farm2AnimalsArrive(kind, qty) {
-      const X = farm2State(), d = Math.floor(farmDayNow()), doy = farmDayInfo(d).doy;
-      if (kind === 'hen') { X.flock.n += qty; if (X.flock.since == null) X.flock.since = d; X.feeder = Math.max(X.feeder, qty * FARM_ANIMALS.hen.feedKg * 4); }
-      else for (let i = 0; i < qty; i++) {
-        // bred cows, due in the spring (calving from day ~90 of the year)
-        // (bought in the spring itself: they are close to calving, a few weeks apart)
-        let toSpring = (92 + i * 6 - doy + DAYS_PER_YEAR) % DAYS_PER_YEAR;
-        if (toSpring < 25 || toSpring > 330) toSpring = 18 + i * 9;
-        const a = farm2NewAnimal(kind, { due: d + Math.min(toSpring, FARM_ANIMALS[kind].gestation - 30) });
-        if (kind === 'dairy') a.calved = d - 200 - i * 20;   // second lactation, still milking
-        X.herd.push(a);
-      }
-      // a day of hay in the bunk to settle them in
-      if (kind !== 'hen') X.bunk = Math.max(X.bunk, farm2CattleDemand().tmr * 1.5);
-      farm2Log(`${qty} ${FARM_ANIMALS[kind].label.toLowerCase()}${qty > 1 ? 's' : ''} arrived`);
-      farm2Place3D();
+      const X = farm2State();
+      X.incoming.push({ kind, qty, day: Math.floor(farmDayNow()) });
+      farm2Log(`${qty} ${FARM_ANIMALS[kind].label.toLowerCase()}${qty > 1 ? 's' : ''} bought: they come on the livestock hauler`);
     }
 // The building parts of stage 2 are on their own list
 if (typeof farmPartsHere === 'function') {
@@ -275,7 +264,8 @@ async function farm2RunPlan(t) {
         }
         if (key === 'animals') {
           if (!farmListDone('mixed-animals', l => l.fk === 'animal')) { agendaWait(t.id, { type: 'delivery', label: 'the cows and the hens', test: 'farmPlanCheck' }); return 'waiting'; }
-          await farm2WelcomeAnimals();
+          const wr = await farm2WelcomeAnimals();
+          if (wr && wr !== true && typeof wr === 'object') { agendaWait(t.id, { ...wr, test: 'farmPlanCheck' }); return 'waiting'; }
           agendaStep(t.id, t.step + 1, '');
           return true;
         }
@@ -375,12 +365,14 @@ async function farm2PlantOrchard() {
       return true;
     }
 async function farm2WelcomeAnimals() {
-      const X = farm2State(), pen = farm2RectWorld(FARM2_LAYOUT.pen);
-      await farmGo({ x: (pen.x0 + pen.x1) / 2, z: pen.z1 + 2 }, 240000);
-      farmSay('The animals are here', '🐄', `The hauler backed up to the barn: ${farm2Cattle().length} cows walked down the ramp into the pen, and ${X.flock.n} hens went into the coop in crates.`);
-      farm2Place3D();
+      const X = farm2State();
+      if (typeof farm2ReceiveAnimals === 'function' && farm2Incoming().length) {
+        const r = await farm2ReceiveAnimals();
+        if (r !== true) return r;
+      }
+      farmSay('The animals are here', '🐄', `The hauler backed up to the pen: ${farm2Cattle().length} cows walked off the trailer into the pen, and I carried ${X.flock.n} hens to the run in their crates.`);
       await farmPause(3000);
-      farmDiary('My cows and hens came home', '🐄', `${farm2Adults('dairy').map(a => a.name).join(', ')} are Jerseys, still milking; ${farm2Adults('beef').map(a => a.name).join(', ')} are Black Angus. All bred, due in the spring. ${X.flock.n} ISA Brown hens just at the point of lay. I gave each cow a look over, filled the bunk and the feeder, and checked the waterers. They are mine to look after every day now.`);
+      farmDiary('My cows and hens came home', '🐄', `${farm2Adults('dairy').map(a => a.name).join(', ')} are Jerseys, still milking; ${farm2Adults('beef').map(a => a.name).join(', ')} are Black Angus. All bred, due in the spring. ${X.flock.n} ISA Brown hens just at the point of lay. I gave each cow a look over${X.bunk > 0 ? ', filled the bunk' : ''}${X.feeder > 0 ? ' and the feeder' : ''}, and checked the waterers. They are mine to look after every day now.`);
     }
 function farm2PlanBlocker(t) {
       const key = (FARM2_PLAN[t.step] || [])[0], F = farmState(), X = farm2State();

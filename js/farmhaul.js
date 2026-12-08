@@ -1,0 +1,322 @@
+// Kelo-bot-1 — js/farmhaul.js
+// Loaded after farm2view.js. Things that come to the farm and leave it, in the world rather than on paper:
+// - the livestock hauler: a pickup with a gooseneck stock trailer (js/farm2models.js) that drives in from the
+//   end of the farm lane, swings round in the yard south of the barn, backs up to the pen's south gate, opens its
+//   rear gate, and the cattle walk off (or up into it), then drives away. It comes for the animals he bought
+//   (the order and the haul booking come in the Post Office parcel; the animals come on this) and for the
+//   ones he sells. The hens come in crates on the same trailer and he carries the crates to the run.
+// - the farm supplies from a Post Office kit: unpacked there, but only on the farm's books once he has
+//   hauled them out (in the farm truck if he has one, else on foot), and unloaded at the shed;
+// - the deadstock truck: a dead animal lies where it fell until it is collected, which happens while no one
+//   is watching that corner of the farm (it is logged), never in view.
+// All names start with farmHaul / FARM_HAUL.
+
+// --- The rig and its run ---------------------------------------------------------------------------------------
+const farmHaulV = { truck: null, trailer: null, run: null, frame: false };
+// The rig's legs, in farm-local metres (after the lane from the road, which is in world units):
+// in: along the farm lane, up the yard and round in a loop to face south at x 66, pulled forward until straight;
+// back: reversed north until the trailer's rear is at the pen's south gate; out: south and away down the lane.
+function farmHaulLegs() {
+      const lane = farmLanePoints().map(([x, z]) => ({ x, z })), W = (x, d) => farmWorld(x, d), U = FARM_U;
+      const loop = [];
+      for (let i = 0; i <= 10; i++) { const a = Math.PI - i / 10 * Math.PI; loop.push(W(57 + Math.cos(a) * 9, 22 + Math.sin(a) * 9)); }
+      const into = lane.concat([W(0, FARM_GATE_DM), W(44, FARM_GATE_DM), W(48, 14), W(48, 22)], loop.slice(1), [W(66, 16), W(66, 9)]);
+      const back = [W(66, 9), W(66, 21)];
+      const out = [W(66, 21), W(66, 14), W(64, 11), W(60, FARM_GATE_DM), W(44, FARM_GATE_DM), W(0, FARM_GATE_DM)].concat(lane.slice().reverse());
+      return { into, back, out, U };
+    }
+// A point along a polyline (extended straight past both ends), and the length
+function farmHaulLen(P) { let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z); return L; }
+function farmHaulAt(P, s, out) {
+      if (s <= 0) { const a = P[0], b = P[1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; out.x = a.x + (b.x - a.x) / l * s; out.z = a.z + (b.z - a.z) / l * s; return out; }
+      let acc = 0;
+      for (let i = 1; i < P.length; i++) {
+        const a = P[i - 1], b = P[i], l = Math.hypot(b.x - a.x, b.z - a.z);
+        if (acc + l >= s || i === P.length - 1) { const t = (s - acc) / (l || 1); out.x = a.x + (b.x - a.x) * t; out.z = a.z + (b.z - a.z) * t; return out; }
+        acc += l;
+      }
+      return out;
+    }
+function farmHaulEnsure3D() {
+      if (farmHaulV.truck || typeof farmGroup === 'undefined' || !farmGroup || typeof farmHaulTruckModel !== 'function') return Boolean(farmHaulV.truck);
+      farmHaulV.truck = farmHaulTruckModel(); farmHaulV.trailer = farmHaulTrailerModel();
+      [farmHaulV.truck, farmHaulV.trailer].forEach(m => { m.visible = false; m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(o); }); farmGroup.add(m); });
+      return true;
+    }
+// Where the rig is: the truck at s along the leg; the trailer's hitch 4.4 m behind the truck's front and its
+// rear 9.5 m further (reversing, the body lies ahead of s along the leg, since the rig points the other way)
+const farmHaulTmp = { f: { x: 0, z: 0 }, h: { x: 0, z: 0 }, r: { x: 0, z: 0 } };
+function farmHaulPose(P, s, rev) {
+      const D = FARM_HAUL_DIM, U = FARM_U, T = farmHaulTmp, k = rev ? 1 : -1;
+      farmHaulAt(P, s, T.f); farmHaulAt(P, s + k * D.hitch * U, T.h); farmHaulAt(P, s + k * (D.hitch + D.neckL + D.trailerL) * U, T.r);
+      return T;
+    }
+function farmHaulPlace(P, s, rev) {
+      const T = farmHaulPose(P, s, rev), tr = farmHaulV.truck, tl = farmHaulV.trailer;
+      if (!tr) return T;
+      const ht = Math.atan2(-(T.f.z - T.h.z), T.f.x - T.h.x), hl = Math.atan2(-(T.h.z - T.r.z), T.h.x - T.r.x);
+      tr.position.set(T.f.x, getAnalyticalGroundHeight(T.f.x, T.f.z), T.f.z); tr.rotation.set(0, ht, 0);
+      tl.position.set(T.h.x, getAnalyticalGroundHeight(T.h.x, T.h.z), T.h.z); tl.rotation.set(0, hl, 0);
+      tr.visible = true; tl.visible = true;
+      return T;
+    }
+// Nobody watching a spot (no pop-in): the camera far from it
+function farmHaulUnseen(p, far = 140) { return typeof camera === 'undefined' || !camera || Math.hypot(camera.position.x - p.x, camera.position.z - p.z) > far; }
+// Drive a leg: forward (or in reverse) at a farm-road speed, slowing for the end; resolves at the end
+function farmHaulDrive(P, rev, mps) {
+      return new Promise(resolve => {
+        const L = farmHaulLen(P), U = FARM_U;
+        const r = farmHaulV.run = { P, rev, s: rev ? 0 : 0, L, mps, resolve, last: performance.now() };
+        if (!farmHaulV.truck) { r.s = L; resolve(true); return; }
+        farmHaulPlace(P, 0, rev);
+      });
+    }
+function farmHaulFrame(now) {
+      const r = farmHaulV.run;
+      if (!r) return;
+      const dt = Math.min(0.25, (now - r.last) / 1000) * farmFastK(); r.last = now;
+      const U = FARM_U, left = r.L - r.s, v = r.mps * U * Math.max(0.25, Math.min(1, left / (6 * U)));
+      r.s = Math.min(r.L, r.s + v * dt);
+      const T = farmHaulPlace(r.P, r.s, r.rev);
+      // the cattle that are aboard ride along in the box
+      if (farmHaulV.aboard && farmHaulV.aboard.length) farmHaulCarry(T);
+      if (r.s >= r.L) { farmHaulV.run = null; r.resolve(true); }
+    }
+// Slots in the trailer box (along its centre line) for the cattle aboard
+function farmHaulSlot(T, i, out) {
+      const t = 0.25 + i * 0.22, x = T.r.x + (T.h.x - T.r.x) * Math.min(0.85, t), z = T.r.z + (T.h.z - T.r.z) * Math.min(0.85, t);
+      out.x = x; out.z = z; return out;
+    }
+const farmHaulSlotP = { x: 0, z: 0 };
+function farmHaulCarry(T) {
+      const h = Math.atan2(-(T.h.z - T.r.z), T.h.x - T.r.x);
+      farmHaulV.aboard.forEach((s, i) => { farmHaulSlot(T, i, farmHaulSlotP); s.x = farmHaulSlotP.x; s.z = farmHaulSlotP.z; s.h = h; });
+    }
+function farmHaulGate(open) {
+      const g = farmHaulV.trailer && farmHaulV.trailer.userData.gate;
+      if (!g) return farmPause(200);
+      return new Promise(resolve => {
+        const t0 = performance.now(), from = g.rotation.y, to = open ? -Math.PI * 0.95 : 0;
+        const step = () => {
+          const k = Math.min(1, (performance.now() - t0) * farmFastK() / 2500);
+          g.rotation.y = from + (to - from) * k;
+          if (k < 1) requestAnimationFrame(step); else resolve(true);
+        };
+        step();
+      });
+    }
+function farmHaulHide() {
+      [farmHaulV.truck, farmHaulV.trailer].forEach(m => { if (m) m.visible = false; });
+      (farmHaulV.aboard || []).forEach(s => { s.boarded = false; farm2V.sprites.delete(s.id); });
+      farmHaulV.aboard = [];
+    }
+// Wait (up to a few minutes) until nobody is looking at where the rig appears or disappears
+async function farmHaulWaitUnseen(p, ms = 180000) {
+      const t0 = Date.now();
+      while (!farmHaulUnseen(p) && Date.now() - t0 < ms) await farmPause(1000);
+      return farmHaulUnseen(p);
+    }
+
+// The visit. job: { unload: [{ kind, qty }] (bought cattle), hens: n, load: [departure ids] (sold cattle) }
+let farmHaulBusy = false;
+async function farmHaulVisit(job) {
+      if (farmHaulBusy) return false;
+      farmHaulBusy = true;
+      const X = farm2State(), gotIn = { cattle: [], hens: 0 };
+      try {
+        const legs = farmHaulLegs(), has3D = farmHaulEnsure3D() && typeof farm2Ensure3D === 'function' && farm2Ensure3D();
+        // it comes in from the road at the end of the lane: not while that spot is in view
+        if (has3D) await farmHaulWaitUnseen(legs.into[0]);
+        farmLog(job.load && job.load.length ? 'The livestock hauler is coming for the animals I sold' : 'The livestock hauler is on its way');
+        await farmHaulDrive(legs.into, false, 4.2);
+        await farmHaulDrive(legs.back, true, 1.2);
+        if (farmHaulV.trailer) farmHaulV.trailer.userData.parked = true;
+        await farmHaulGate(true);
+        const T = farmHaulPose(legs.back, farmHaulLen(legs.back), true), U = FARM_U;
+        // bought cattle: they walk off the back of the trailer and in at the pen's south gate
+        (job.unload || []).forEach(({ kind, qty }) => { for (let i = 0; i < qty; i++) gotIn.cattle.push(farm2HaulNewCow(kind, i, qty)); });
+        if (gotIn.cattle.length) {
+          for (let i = 0; i < gotIn.cattle.length; i++) {
+            const a = gotIn.cattle[i];
+            X.herd.push(a);
+            if (has3D) {
+              farmHaulSlot(T, i, farmHaulSlotP);
+              const s = farm2NewSprite(a.id, a.kind, farmHaulSlotP.x, farmHaulSlotP.z, 'pen');
+              s.ref = a; s.h = Math.atan2(-(T.r.z - T.h.z), T.r.x - T.h.x);
+              const gate = farmWorld(66, FARM2_LAYOUT.pen.d0 + 2.5);
+              s.path = [{ x: T.r.x, z: T.r.z }, { x: gate.x, z: gate.z }]; s.pi = 0; s.mode = 'walk';
+              farm2V.sprites.set(a.id, s);
+            }
+            farmSay('The cattle are here', '🐄', `${a.name} steps down out of the trailer and walks in at the pen gate.`);
+            await farmPause(2500);
+          }
+          // (until the last one is off the trailer and through the gate)
+          const t0 = Date.now();
+          while (has3D && gotIn.cattle.some(a => { const s = farm2V.sprites.get(a.id); return s && s.path.length > s.pi; }) && Date.now() - t0 < 60000 / farmFastK()) await farmPause(500);
+          farm2Place3D();
+          farm2Log(`${gotIn.cattle.length} cattle off the hauler into the pen`);
+        }
+        // sold cattle: from wherever they are, through the gates to the pen and up into the trailer
+        const leaving = (job.load || []).map(id => X.departures.find(q => q.id === id)).filter(q => q && q.why !== 'dead');
+        if (leaving.length) {
+          farmHaulV.aboard = farmHaulV.aboard || [];
+          for (const q of leaving) {
+            const s = has3D ? farm2V.sprites.get(q.id) : null;
+            if (s) {
+              s.path = farm2RouteBetween(s.area, 'pen'); s.path.push({ x: T.r.x, z: T.r.z }); s.pi = 0; s.mode = 'walk'; s.area = 'trailer';
+              const t0 = Date.now();
+              while (s.path.length > s.pi && Date.now() - t0 < 240000 / farmFastK()) await farmPause(500);
+              s.boarded = true; farmHaulV.aboard.push(s);
+              farmHaulCarry(T);
+            }
+            farmSay('Loading', '🐄', `${q.name} walks up into the trailer.`);
+            X.departures = X.departures.filter(o => o.id !== q.id);
+            await farmPause(1500);
+          }
+        }
+        await farmHaulGate(false);
+        // the hens come in crates: he carries them from the trailer to the run, three trips
+        if (job.hens > 0) gotIn.hens = await farmHaulHens(job.hens, T);
+        // and away, down the lane; it leaves the farm once out of sight
+        (async () => {
+          try {
+            if (farmHaulV.trailer) farmHaulV.trailer.userData.parked = false;
+            await farmHaulDrive(legs.out, false, 4.2);
+            await farmHaulWaitUnseen(legs.out[legs.out.length - 1], 600000);
+          } finally { farmHaulHide(); }
+        })();
+        return gotIn;
+      } finally { farmHaulBusy = false; }
+    }
+// One bought cow off the trailer: bred, due in the spring (as the old parcel did it)
+function farm2HaulNewCow(kind, i, qty) {
+      const d = Math.floor(farmDayNow()), doy = farmDayInfo(d).doy;
+      let toSpring = (92 + i * 6 - doy + DAYS_PER_YEAR) % DAYS_PER_YEAR;
+      if (toSpring < 25 || toSpring > 330) toSpring = 18 + i * 9;
+      const a = farm2NewAnimal(kind, { due: d + Math.min(toSpring, FARM_ANIMALS[kind].gestation - 30) });
+      if (kind === 'dairy') a.calved = d - 200 - i * 20;   // second lactation, still milking
+      return a;
+    }
+// The hens: in ten-bird crates on the trailer; he carries each crate to the run and lets them out
+async function farmHaulHens(n, T) {
+      const X = farm2State(), run = farm2RectWorld(FARM2_LAYOUT.run), at = { x: (run.x0 + run.x1) / 2, z: run.z0 - 0.5 }, from = { x: T.r.x + 0.8 * FARM_U, z: T.r.z };
+      let left = n, trips = 0;
+      while (left > 0 && trips < 8) {
+        const k = Math.min(10, left);
+        await farmGo(from, 240000);
+        if (typeof holdJobTool === 'function') holdJobTool(/crate|box|basket/i, 'normal');
+        farmSay('Carrying hens', '🐔', `A crate of ${k} hens out of the trailer, across the yard to the run.`);
+        await farmGo(at, 240000);
+        if (X.flock.since == null) X.flock.since = Math.floor(farmDayNow());
+        X.flock.n += k; left -= k; trips++;
+        farm2Place3D();
+        // they step out of the crate where he set it down
+        for (let i = X.flock.n - k; i < X.flock.n; i++) { const s = farm2V.sprites.get('hen' + i); if (s) { s.x = at.x + (Math.random() - 0.5) * 0.6; s.z = run.z0 + 0.6 + Math.random() * 0.4; } }
+        await farmPause(1500);
+      }
+      if (typeof setCarriedObject === 'function') setCarriedObject(null);
+      return n - left;
+    }
+
+// --- Animals on their way, received at the farm ---------------------------------------------------------------------
+// What the parcel brought was the bill of sale and the haul booking; the animals themselves go on X.incoming
+function farm2Incoming() { return farm2State().incoming.filter(q => q && q.qty > 0); }
+async function farm2ReceiveAnimals() {
+      const X = farm2State(), inc = farm2Incoming();
+      if (!inc.length) return true;
+      const cattle = inc.filter(q => q.kind !== 'hen'), hens = inc.filter(q => q.kind === 'hen').reduce((s, q) => s + q.qty, 0);
+      await farmGo(farm2PenSpot(), 240000);
+      farmSay('Waiting for the hauler', '🚚', `The livestock hauler is bringing ${cattle.reduce((s, q) => s + q.qty, 0)} cows${hens ? ` and ${hens} hens` : ''}. Gates open, water on.`);
+      const got = await farmHaulVisit({ unload: cattle.map(q => ({ kind: q.kind, qty: q.qty })), hens });
+      if (!got) return { type: 'time', label: 'the livestock hauler' };
+      X.incoming = [];
+      // settling them in: the bunk and the feeder filled on the spot, from what is here
+      if (got.cattle.length && typeof farm2FeedCattle === 'function') { const r = await farm2FeedCattle(); if (r !== true) farm2Log('No feed on hand for the new cattle yet'); }
+      if (got.hens && typeof farm2FeedHens === 'function') { const r = await farm2FeedHens(); if (r !== true) farm2Log('No feed on hand for the new hens yet'); }
+      farm2Log(`${got.cattle.length} cattle and ${got.hens} hens arrived on the hauler`);
+      return true;
+    }
+// Sold cattle leave on the buyer's hauler (or the abattoir's): every live departure waiting goes on this trip
+async function farm2ShipDepartures() {
+      const X = farm2State(), ids = X.departures.filter(q => q.why !== 'dead').map(q => q.id);
+      if (!ids.length) return true;
+      await farmGo(farm2PenSpot(), 240000);
+      const r = await farmHaulVisit({ load: ids });
+      return r ? true : { type: 'time', label: 'the hauler' };
+    }
+
+// --- Farm supplies: unpacked at the Post Office, on the farm's books when they get there -------------------------
+// Bulk loads (a tote of herbicide, diesel, propane, gravel, compost, bedding, a neighbour's hay) are delivered
+// straight to the farm by whoever sells them; the rest he hauls out himself.
+function farmHaulDirect(key) { const S = FARM_SUPPLIES[key]; return !S || key === 'hay_bought' || S.unit === 't' || S.unit === 'm³' || key === 'diesel' || key === 'propane'; }
+function farmToHaul() { const F = farmState(); if (!F.toHaul || typeof F.toHaul !== 'object' || Array.isArray(F.toHaul)) F.toHaul = {}; return F.toHaul; }
+function farmToHaulKeys() { const H = farmToHaul(); return Object.keys(H).filter(k => H[k] > 0); }
+function farmPostOfficeSpot() {
+      const B = typeof TOWN_BUILDINGS !== 'undefined' && TOWN_BUILDINGS.post_office;
+      return B ? { x: B.x, z: B.z + B.d / 2 + 1.5 } : { x: 11, z: 6 };
+    }
+async function farmHaulSupplies() {
+      const H = farmToHaul(), keys = farmToHaulKeys();
+      if (!keys.length) return true;
+      const truck = farmMachineOf('truck'), po = farmPostOfficeSpot(), shed = farmBuildingRect('shed');
+      const what = keys.map(k => `${farmFmt(k, H[k])} of ${FARM_SUPPLIES[k].label}`);
+      if (truck && !farmVehicleBlock(truck)) {
+        await farmBoard(truck);
+        await farmDrive(truck, po);
+        farmSay('Loading farm supplies', '🚚', `At the Post Office: ${what.slice(0, 4).join(', ')}${what.length > 4 ? ` and ${what.length - 4} more` : ''} into the truck.`);
+        await farmPause(3000);
+        await farmDrive(truck, { x: shed.x, z: shed.z + shed.hd + 3 * FARM_U });
+        farmUnboard(truck);
+      } else {
+        await farmGo(po, 600000);
+        farmSay('Carrying farm supplies', '📦', `From the Post Office: ${what.slice(0, 4).join(', ')}${what.length > 4 ? ` and ${what.length - 4} more` : ''}, out to the farm on the hand truck.`);
+        if (typeof holdJobTool === 'function') holdJobTool(/box|crate|bag/i, 'normal');
+        await farmPause(2000);
+        const ok = await farmGo({ x: shed.x, z: shed.z + shed.hd + 2 * FARM_U }, 600000);
+        if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        if (!ok) return { type: 'time', label: 'getting the supplies out to the farm' };
+      }
+      farmSay('Unloading at the shed', '📦', `${what.slice(0, 3).join(', ')}${what.length > 3 ? '…' : ''} into the machine shed.`);
+      await farmPause(2000);
+      keys.forEach(k => { farmAdd(k, H[k]); delete H[k]; });
+      farmLog(`Hauled out to the farm: ${what.slice(0, 3).join(', ')}`);
+      return true;
+    }
+// Stage 1 has no chore list of its own for this: when he is free, he goes and gets them
+function farmHaulSuppliesTick() {
+      if (!farmToHaulKeys().length || farmBusy || typeof keloIsFree !== 'function' || !keloIsFree()) return;
+      if (typeof farm2Started === 'function' && farm2Started()) return;   // (the mixed farm's chore list does it)
+      farmBusy = 'supplies'; state.isPracticing = true;
+      farmHaulSupplies().catch(e => console.warn('farm supplies', e)).finally(() => { farmBusy = null; state.isPracticing = false; if (state.riding) farmUnboard(state.vehicles.find(x => x.id === state.riding)); });
+    }
+
+// --- The dead: collected by the deadstock truck while that part of the farm is out of view -------------------------
+function farmHaulDeadstockTick() {
+      if (typeof farm2Started !== 'function' || !farm2Started()) return;
+      const X = farm2State(), d = Math.floor(farmDayNow());
+      const dead = X.departures.filter(q => q.why === 'dead');
+      dead.forEach(q => {
+        const s = typeof farm2V !== 'undefined' ? farm2V.sprites.get(q.id) : null;
+        if (s && !farmHaulUnseen(s, 160)) return;
+        X.departures = X.departures.filter(o => o.id !== q.id);
+        if (s) farm2V.sprites.delete(q.id);
+        farmLog(`The deadstock truck collected ${q.name}`);
+      });
+      // a sale whose hauler never came (an old save): the buyer collected while no one was watching
+      X.departures.filter(q => q.why !== 'dead' && d - q.day > 3).forEach(q => {
+        const s = typeof farm2V !== 'undefined' ? farm2V.sprites.get(q.id) : null;
+        if (s && !farmHaulUnseen(s, 160)) return;
+        X.departures = X.departures.filter(o => o.id !== q.id);
+        if (s) farm2V.sprites.delete(q.id);
+      });
+    }
+
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    try {
+      if (typeof keloEveryFrame === 'function') keloEveryFrame(now => { try { farmHaulFrame(now); } catch (e) {} });
+      const tick = () => { try { farmHaulSuppliesTick(); farmHaulDeadstockTick(); } catch (e) { console.warn('farm haul tick', e); } };
+      if (typeof perfEvery === 'function') perfEvery(5000, tick); else setInterval(tick, 5000);
+    } catch (e) { console.warn('farm haul init', e); }
+  }, 1200);
+});

@@ -1261,6 +1261,7 @@ LA_BUILDERS.push(function laCoast(W) {
 // Western gulls over the beach (recall: 55-66 cm long, about 1.3-1.4 m wingspan; soar at about 8-12 m/s,
 // land on the sand to stand and walk, and roost on the beach at night). Lit, real size (1.6 units = 1 m);
 // three of them, without shadows, on the Low setting.
+const GULL_MIN_R = 20 * 1.6; // the tightest circle a soaring gull flies (20 m radius)
 function laBuildGulls(W, pierZ) {
       const low = typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
       const shoreX = laSheet(LA_PLAN.shore, 0).x, pr = W.promenade;
@@ -1303,11 +1304,12 @@ function laBuildGulls(W, pierZ) {
           u.timer -= dt;
           if (u.mode === 'stand') {
             if (u.timer <= 0 && !night) {
-              u.mode = 'soar'; u.cx = u.x + (Math.random() - 0.5) * 30; u.cz = u.z + (Math.random() - 0.5) * 30;
-              u.ang = Math.atan2(u.z - u.cz, u.x - u.cx); u.r = Math.hypot(u.x - u.cx, u.z - u.cz) || 20; u.alt = u.y; u.timer = 30 + Math.random() * 60;
+              // A wide circle (20-40 m radius) round a centre beside it: at 9 m/s that is one turn every 14-28 s
+              u.mode = 'soar'; u.ang = Math.random() * Math.PI * 2; u.r = GULL_MIN_R + Math.random() * GULL_MIN_R;
+              u.cx = u.x - Math.cos(u.ang) * u.r; u.cz = u.z - Math.sin(u.ang) * u.r; u.alt = u.y; u.timer = 30 + Math.random() * 60;
             } else if (Math.random() < dt * 0.15) u.heading += (Math.random() - 0.5) * 1.5; // looking about
           } else if (u.mode === 'soar') {
-            u.ang += speed / u.r * dt;
+            u.ang += speed / Math.max(GULL_MIN_R, u.r) * dt; // never tighter than the minimum circle
             u.x = u.cx + Math.cos(u.ang) * u.r; u.z = u.cz + Math.sin(u.ang) * u.r;
             u.alt = Math.min(u.alt + 1.6 * M * dt, laGroundLocal(u.x, u.z) + 18 * M);
             u.y = u.alt;

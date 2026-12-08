@@ -152,3 +152,16 @@ describe('fishing: real fish, no casting onto ice', () => {
     assert.equal(J(ctx, 'state.isPracticing'), false);
   });
 });
+
+describe('fishing: animations finish in a hidden tab', () => {
+  it('ends the lift-in even when no frame is ever drawn', async () => {
+    const ctx = createGameContext([], { MAP_LAYOUT: { stove: { x: 0, z: 0 }, campfire: { x: 0, z: 0 } } });
+    runInCtx(ctx, 'var state = {}; var sleep = () => Promise.resolve();');
+    runInCtx(ctx, require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'pastimes.js'), 'utf8'));
+    // (the harness's requestAnimationFrame never calls back, like a hidden tab)
+    const t0 = Date.now();
+    const last = await runInCtx(ctx, 'new Promise(r => { let u = -1; pastimeAnimate(200, v => { u = v; }).then(() => r(u)); })');
+    assert.equal(last, 1);
+    assert.ok(Date.now() - t0 < 1500);
+  });
+});

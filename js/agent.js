@@ -1799,7 +1799,8 @@ function scheduleNextOrganicImpulse() {
         // Always schedule the next one, even if this one fails, or his life would stop here
         try {
           const onLATrip = typeof laTrip !== 'undefined' && (laTrip.busy || laTrip.inLA);
-          if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip) {
+          const longJob = typeof llRecovering !== 'undefined' && llRecovering;
+          if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip && !longJob) {
             if (!_busyStuckSince) _busyStuckSince = Date.now();
             else if (Date.now() - _busyStuckSince > 45000) {
               console.warn('Kelo-1 busy watchdog cleared stale lock flags');

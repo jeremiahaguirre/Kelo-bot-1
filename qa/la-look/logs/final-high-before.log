@@ -1,0 +1,21 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+VIEW home-street {"buf":"2560x1600","calls":3401,"tris":1085842,"fx":{"valley flowers":31,"chimney smoke":1,"flags":0,"grass":13,"flowers":1,"air motes":1,"contact shadows":162}}
+VIEW home-facade {"buf":"2560x1600","calls":2281,"tris":944644,"fx":{"valley flowers":31,"chimney smoke":1,"flags":0,"grass":69,"flowers":0,"air motes":1,"contact shadows":162}}
+VIEW home-park {"buf":"2560x1600","calls":2780,"tris":1064778,"fx":{"valley flowers":31,"chimney smoke":1,"flags":0,"grass":0,"flowers":0,"air motes":1,"contact shadows":162}}
+VIEW home-beach {"buf":"2560x1600","calls":166,"tris":695764,"fx":{"valley flowers":31,"chimney smoke":1,"flags":0,"grass":0,"flowers":0,"air motes":1,"contact shadows":162}}
+VIEW home-wide {"buf":"2560x1600","calls":2658,"tris":1040610,"fx":{"valley flowers":31,"chimney smoke":1,"flags":0,"air motes":1,"contact shadows":162}}
+VIEW home-night {"buf":"2560x1600","calls":3042,"tris":1019626,"fx":{"valley flowers":31,"chimney smoke":1,"flags":0,"lamplight pools":6,"grass":13,"flowers":1,"air motes":1,"contact shadows":162}}
+wet 0.81
+VIEW home-rain {"buf":"2560x1600","calls":3033,"tris":1018946,"fx":{"valley flowers":31,"chimney smoke":1,"flags":0,"grass":13,"flowers":1,"contact shadows":162}}
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+LA load {"ms":81649,"teleport":"function"}
+LA {"st0":true,"ok":true,"buildMs":755,"inLA":true}
+VIEW la-street {"buf":"2560x1600","calls":1074,"tris":2912084,"fx":{}}
+VIEW la-facade {"buf":"2560x1600","calls":664,"tris":2820512,"fx":{}}
+VIEW la-park {"buf":"2560x1600","calls":1775,"tris":2931944,"fx":{}}
+VIEW la-beach {"buf":"2560x1600","calls":554,"tris":1266986,"fx":{}}
+VIEW la-wide {"buf":"2560x1600","calls":1486,"tris":2943624,"fx":{}}
+VIEW la-night {"buf":"2560x1600","calls":967,"tris":2872728,"fx":{}}
+wet 0.81
+VIEW la-rain {"buf":"2560x1600","calls":945,"tris":2873492,"fx":{}}
+page errors: [ 'laState is not defined' ]

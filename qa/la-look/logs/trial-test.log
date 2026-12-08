@@ -1,0 +1,1449 @@
+
+> kelo-1-world@1.1.4 test
+> node --test tests/*.test.js
+
+TAP version 13
+# Subtest: ai-brain: model routing, outcome retrieval, goal scratchpad, and semantic memory
+    # Subtest: selectModelTier routes routine free-will ticks to fast and deep tasks/vision to deep
+    ok 1 - selectModelTier routes routine free-will ticks to fast and deep tasks/vision to deep
+      ---
+      duration_ms: 15.182602
+      type: 'test'
+      ...
+    # Subtest: outcomeRecordReflection stores causal takeaways and outcomeRelevantForAI retrieves matching lessons
+    ok 2 - outcomeRecordReflection stores causal takeaways and outcomeRelevantForAI retrieves matching lessons
+      ---
+      duration_ms: 6.847249
+      type: 'test'
+      ...
+    # Subtest: goalUpdatePlanNote persists bounded scratchpad notes on active goals and surfaces in goalsSummaryForAI
+    ok 3 - goalUpdatePlanNote persists bounded scratchpad notes on active goals and surfaces in goalsSummaryForAI
+      ---
+      duration_ms: 7.334183
+      type: 'test'
+      ...
+    # Subtest: recordConsolidatedFact and recordEntityFact feed consolidatedMemoriesForAI and brainCandidates
+    ok 4 - recordConsolidatedFact and recordEntityFact feed consolidatedMemoriesForAI and brainCandidates
+      ---
+      duration_ms: 9.062244
+      type: 'test'
+      ...
+    1..4
+ok 1 - ai-brain: model routing, outcome retrieval, goal scratchpad, and semantic memory
+  ---
+  duration_ms: 39.910922
+  type: 'suite'
+  ...
+# Subtest: blasting: clearing trees on a new road line
+    # Subtest: the dozer drives up to each tree in turn before it goes; off-line and treehouse trees stay
+    ok 1 - the dozer drives up to each tree in turn before it goes; off-line and treehouse trees stay
+      ---
+      duration_ms: 814.559836
+      type: 'test'
+      ...
+    # Subtest: without a dozer no tree is removed
+    ok 2 - without a dozer no tree is removed
+      ---
+      duration_ms: 3.899913
+      type: 'test'
+      ...
+    1..2
+ok 2 - blasting: clearing trees on a new road line
+  ---
+  duration_ms: 819.30964
+  type: 'suite'
+  ...
+# Subtest: blasting: the dozer at each tree
+    # Subtest: he is in the cab while it pushes the tree over, and climbs out after
+    ok 1 - he is in the cab while it pushes the tree over, and climbs out after
+      ---
+      duration_ms: 804.185457
+      type: 'test'
+      ...
+    # Subtest: a tree the dozer cannot reach from either side is felled by hand, not left to stall the road
+    ok 2 - a tree the dozer cannot reach from either side is felled by hand, not left to stall the road
+      ---
+      duration_ms: 405.354409
+      type: 'test'
+      ...
+    # Subtest: a broken-down dozer: the step waits and says why
+    ok 3 - a broken-down dozer: the step waits and says why
+      ---
+      duration_ms: 3.564394
+      type: 'test'
+      ...
+    1..3
+ok 3 - blasting: the dozer at each tree
+  ---
+  duration_ms: 1213.543667
+  type: 'suite'
+  ...
+# Subtest: build-planner: queueBuildEntry, startOrQueueBuild, processBuildQueue
+    # Subtest: queueBuildEntry normalizes priority, kind, and rejects empty names
+    ok 1 - queueBuildEntry normalizes priority, kind, and rejects empty names
+      ---
+      duration_ms: 12.54282
+      type: 'test'
+      ...
+    # Subtest: processBuildQueue respects busy/building/practicing/sleeping/assemblyJobRunning locks
+    ok 2 - processBuildQueue respects busy/building/practicing/sleeping/assemblyJobRunning locks
+      ---
+      duration_ms: 4.1244
+      type: 'test'
+      ...
+    # Subtest: processBuildQueue picks high > normal > low priority and preserves FIFO order within priority
+    ok 3 - processBuildQueue picks high > normal > low priority and preserves FIFO order within priority
+      ---
+      duration_ms: 7.284949
+      type: 'test'
+      ...
+    # Subtest: processBuildQueue skips bom items when activeBuild() is busy, but still starts eligible plan items
+    ok 4 - processBuildQueue skips bom items when activeBuild() is busy, but still starts eligible plan items
+      ---
+      duration_ms: 4.639508
+      type: 'test'
+      ...
+    # Subtest: startOrQueueBuild queues when queueOnly=true or when planning is pending, and starts immediately when free
+    ok 5 - startOrQueueBuild queues when queueOnly=true or when planning is pending, and starts immediately when free
+      ---
+      duration_ms: 3.587692
+      type: 'test'
+      ...
+    1..5
+ok 4 - build-planner: queueBuildEntry, startOrQueueBuild, processBuildQueue
+  ---
+  duration_ms: 33.642761
+  type: 'suite'
+  ...
+# Subtest: concatenated bundle top-level initialization
+    # Subtest: evaluates all main scripts and LA scripts in index.html order without TDZ or ReferenceError throws
+    ok 1 - evaluates all main scripts and LA scripts in index.html order without TDZ or ReferenceError throws
+      ---
+      duration_ms: 259.258715
+      type: 'test'
+      ...
+    1..1
+ok 5 - concatenated bundle top-level initialization
+  ---
+  duration_ms: 260.474215
+  type: 'suite'
+  ...
+# Subtest: discovery: keloEnsureDiscovered, proximity & feature gating
+    # Subtest: fresh world only knows starter places and has not discovered distant sites/features
+    ok 1 - fresh world only knows starter places and has not discovered distant sites/features
+      ---
+      duration_ms: 6.133205
+      type: 'test'
+      ...
+    # Subtest: walking near a landmark discovers the place and unlocks its features
+    ok 2 - walking near a landmark discovers the place and unlocks its features
+      ---
+      duration_ms: 3.771996
+      type: 'test'
+      ...
+    # Subtest: the Concrete & Asphalt Plant (TOWN_LOCATIONS id aggregate_plant) unlocks the plant feature
+    ok 3 - the Concrete & Asphalt Plant (TOWN_LOCATIONS id aggregate_plant) unlocks the plant feature
+      ---
+      duration_ms: 2.281874
+      type: 'test'
+      ...
+    # Subtest: a save that already found the plant before the id fix gets the plant feature on load
+    ok 4 - a save that already found the plant before the id fix gets the plant feature on load
+      ---
+      duration_ms: 2.867235
+      type: 'test'
+      ...
+    # Subtest: sites that are not TOWN_LOCATIONS (quarry, runway field) are discovered by going near them
+    ok 5 - sites that are not TOWN_LOCATIONS (quarry, runway field) are discovered by going near them
+      ---
+      duration_ms: 3.359364
+      type: 'test'
+      ...
+    # Subtest: Valley Station (and the la feature) cannot be discovered while the LA expansion is off
+    ok 6 - Valley Station (and the la feature) cannot be discovered while the LA expansion is off
+      ---
+      duration_ms: 1.489006
+      type: 'test'
+      ...
+    # Subtest: veteran saves retain discovered places and features on migration
+    ok 7 - veteran saves retain discovered places and features on migration
+      ---
+      duration_ms: 1.281006
+      type: 'test'
+      ...
+    # Subtest: discoverSummaryForAI reports discovered vs unexplored counts
+    ok 8 - discoverSummaryForAI reports discovered vs unexplored counts
+      ---
+      duration_ms: 1.785809
+      type: 'test'
+      ...
+    1..8
+ok 6 - discovery: keloEnsureDiscovered, proximity & feature gating
+  ---
+  duration_ms: 24.746785
+  type: 'suite'
+  ...
+# Subtest: escooter: stand-up e-scooter & outdoor house charging dock
+    # Subtest: classifies stand-up electric scooter separately from bike with fast speed and standRide
+    ok 1 - classifies stand-up electric scooter separately from bike with fast speed and standRide
+      ---
+      duration_ms: 13.327135
+      type: 'test'
+      ...
+    # Subtest: drains v.charge on burnFuel, unplugs, and recharges at SCOOTER_DOCK via scooterChargeTick
+    ok 2 - drains v.charge on burnFuel, unplugs, and recharges at SCOOTER_DOCK via scooterChargeTick
+      ---
+      duration_ms: 6.895162
+      type: 'test'
+      ...
+    # Subtest: readyToOperate blocks empty battery and queues scooterToDock instead of asking for gas
+    ok 3 - readyToOperate blocks empty battery and queues scooterToDock instead of asking for gas
+      ---
+      duration_ms: 5.168643
+      type: 'test'
+      ...
+    # Subtest: only rides when the charge covers the trip and the way back to the dock
+    ok 4 - only rides when the charge covers the trip and the way back to the dock
+      ---
+      duration_ms: 8.322492
+      type: 'test'
+      ...
+    # Subtest: a flat scooter away from the dock is wheeled home by hand and plugged in
+    ok 5 - a flat scooter away from the dock is wheeled home by hand and plugged in
+      ---
+      duration_ms: 3.990284
+      type: 'test'
+      ...
+    # Subtest: at the dock the scooter is rolled onto its stand, not dropped there
+    ok 6 - at the dock the scooter is rolled onto its stand, not dropped there
+      ---
+      duration_ms: 4.300592
+      type: 'test'
+      ...
+    # Subtest: always knows how to ride his e-scooter even if state.knowHow starts empty
+    ok 7 - always knows how to ride his e-scooter even if state.knowHow starts empty
+      ---
+      duration_ms: 4.046087
+      type: 'test'
+      ...
+    1..7
+ok 7 - escooter: stand-up e-scooter & outdoor house charging dock
+  ---
+  duration_ms: 47.900593
+  type: 'suite'
+  ...
+# Subtest: farm2: season index, seed windows, and farm2Chores transitions
+    # Subtest: farm2SeasonIndex maps Spring/Summer/Autumn/Winter to 0..3
+    ok 1 - farm2SeasonIndex maps Spring/Summer/Autumn/Winter to 0..3
+      ---
+      duration_ms: 23.457572
+      type: 'test'
+      ...
+    # Subtest: farm2Chores prioritizes starving animals and sick/newborn/calving above field work
+    ok 2 - farm2Chores prioritizes starving animals and sick/newborn/calving above field work
+      ---
+      duration_ms: 6.756788
+      type: 'test'
+      ...
+    # Subtest: farm2Chores transitions plot chores across till -> plant -> harvest within crop seed window
+    ok 3 - farm2Chores transitions plot chores across till -> plant -> harvest within crop seed window
+      ---
+      duration_ms: 8.430968
+      type: 'test'
+      ...
+    # Subtest: farm2Chores schedules seedorder in doy 60..120 and skips when frozen/out of window
+    ok 4 - farm2Chores schedules seedorder in doy 60..120 and skips when frozen/out of window
+      ---
+      duration_ms: 6.96627
+      type: 'test'
+      ...
+    # Subtest: farm2PlantOrchard enforces bare-root planting window (early spring <= 135 or late autumn >= 280, unfrozen)
+    ok 5 - farm2PlantOrchard enforces bare-root planting window (early spring <= 135 or late autumn >= 280, unfrozen)
+      ---
+      duration_ms: 7.17144
+      type: 'test'
+      ...
+    1..5
+ok 8 - farm2: season index, seed windows, and farm2Chores transitions
+  ---
+  duration_ms: 54.037458
+  type: 'suite'
+  ...
+# Subtest: inventory-cap: soft caps, log bounds, and O(1) storehouse cache
+    # Subtest: defines KELO_INVENTORY_SOFT_CAP = 42 and KELO_OPEN_REQUESTS_CAP = 6
+    ok 1 - defines KELO_INVENTORY_SOFT_CAP = 42 and KELO_OPEN_REQUESTS_CAP = 6
+      ---
+      duration_ms: 24.819364
+      type: 'test'
+      ...
+    # Subtest: throttles autonomous generation/requests when belongings >= 42 and boosts disposal/shop chances
+    ok 2 - throttles autonomous generation/requests when belongings >= 42 and boosts disposal/shop chances
+      ---
+      duration_ms: 11.994579
+      type: 'test'
+      ...
+    # Subtest: caps open requests at KELO_OPEN_REQUESTS_CAP = 6
+    ok 3 - caps open requests at KELO_OPEN_REQUESTS_CAP = 6
+      ---
+      duration_ms: 8.235036
+      type: 'test'
+      ...
+    # Subtest: bounds giftLog (60), diaryEntries (80), chatLog (100), and disposedItems (40) on push and trimBrainState
+    ok 4 - bounds giftLog (60), diaryEntries (80), chatLog (100), and disposedItems (40) on push and trimBrainState
+      ---
+      duration_ms: 8.927463
+      type: 'test'
+      ...
+    # Subtest: memoizes syncStoreCopies() and storedItems() in O(1) and invalidates on state changes
+    ok 5 - memoizes syncStoreCopies() and storedItems() in O(1) and invalidates on state changes
+      ---
+      duration_ms: 10.615666
+      type: 'test'
+      ...
+    # Subtest: a belonging renamed in place (a snapped shovel) is seen by the Storehouse cache
+    ok 6 - a belonging renamed in place (a snapped shovel) is seen by the Storehouse cache
+      ---
+      duration_ms: 7.144027
+      type: 'test'
+      ...
+    # Subtest: the agenda wrapper of addItemRequest passes the wish flag on
+    ok 7 - the agenda wrapper of addItemRequest passes the wish flag on
+      ---
+      duration_ms: 3.640211
+      type: 'test'
+      ...
+    1..7
+ok 9 - inventory-cap: soft caps, log bounds, and O(1) storehouse cache
+  ---
+  duration_ms: 76.76022
+  type: 'suite'
+  ...
+# Subtest: LA traffic: red lights
+    # Subtest: a car waits at red and goes on green, by its direction of travel
+    ok 1 - a car waits at red and goes on green, by its direction of travel
+      ---
+      duration_ms: 3.797223
+      type: 'test'
+      ...
+    # Subtest: a car too close to stop when the light changes goes on through (amber)
+    ok 2 - a car too close to stop when the light changes goes on through (amber)
+      ---
+      duration_ms: 1.759344
+      type: 'test'
+      ...
+    # Subtest: a car already inside the crossing clears it when the light changes
+    ok 3 - a car already inside the crossing clears it when the light changes
+      ---
+      duration_ms: 1.765598
+      type: 'test'
+      ...
+    # Subtest: still stops for a person in the lane, whatever the light
+    ok 4 - still stops for a person in the lane, whatever the light
+      ---
+      duration_ms: 1.572057
+      type: 'test'
+      ...
+    1..4
+ok 10 - LA traffic: red lights
+  ---
+  duration_ms: 11.646742
+  type: 'suite'
+  ...
+# Subtest: wallet: v1 backfill never pays twice
+    # Subtest: a full ledger (oldest credits dropped) backfills nothing
+    ok 1 - a full ledger (oldest credits dropped) backfills nothing
+      ---
+      duration_ms: 6.734245
+      type: 'test'
+      ...
+    # Subtest: spending what he has not got is refused and leaves no ledger entry
+    ok 2 - spending what he has not got is refused and leaves no ledger entry
+      ---
+      duration_ms: 2.154432
+      type: 'test'
+      ...
+    1..2
+ok 11 - wallet: v1 backfill never pays twice
+  ---
+  duration_ms: 9.055706
+  type: 'suite'
+  ...
+# Subtest: longterm: multi-year progression, mega-projects, capsules, field guide & save backup
+    # Subtest: mega-projects advance stages, deduct wallet, and level townEra
+    ok 1 - mega-projects advance stages, deduct wallet, and level townEra
+      ---
+      duration_ms: 0.651822
+      type: 'test'
+      ...
+    # Subtest: computePersonality & doActingGig advance LA career and films
+    ok 2 - computePersonality & doActingGig advance LA career and films
+      ---
+      duration_ms: 0.286146
+      type: 'test'
+      ...
+    # Subtest: masterworks, deep veins, soil rotation, surf, arcade, tricks, nicknames & capsules work cleanly
+    ok 3 - masterworks, deep veins, soil rotation, surf, arcade, tricks, nicknames & capsules work cleanly
+      ---
+      duration_ms: 0.342334
+      type: 'test'
+      ...
+    # Subtest: named landmarks, research blueprints, field guide & save export/import
+    ok 4 - named landmarks, research blueprints, field guide & save export/import
+      ---
+      duration_ms: 0.987136
+      type: 'test'
+      ...
+    # Subtest: runAutonomousLegacyStep advances Kelo-1 life & island snapshot summarizes cleanly
+    ok 5 - runAutonomousLegacyStep advances Kelo-1 life & island snapshot summarizes cleanly
+      ---
+      duration_ms: 0.654659
+      type: 'test'
+      ...
+    1..5
+ok 12 - longterm: multi-year progression, mega-projects, capsules, field guide & save backup
+  ---
+  duration_ms: 5.419142
+  type: 'test'
+  ...
+# Subtest: maintenance: which machines can break down
+    # Subtest: a kayak, a helicopter, the e-scooter and a bicycle never break down; a dozer does
+    ok 1 - a kayak, a helicopter, the e-scooter and a bicycle never break down; a dozer does
+      ---
+      duration_ms: 21.033312
+      type: 'test'
+      ...
+    # Subtest: a breakdown an earlier build saved on a kayak is cleared, and the kayak drives again
+    ok 2 - a breakdown an earlier build saved on a kayak is cleared, and the kayak drives again
+      ---
+      duration_ms: 4.513766
+      type: 'test'
+      ...
+    # Subtest: a tracked machine has no tyres to go flat
+    ok 3 - a tracked machine has no tyres to go flat
+      ---
+      duration_ms: 5.644091
+      type: 'test'
+      ...
+    1..3
+ok 13 - maintenance: which machines can break down
+  ---
+  duration_ms: 32.416526
+  type: 'suite'
+  ...
+# Subtest: maintenance: battery and hydraulics have a repair, with parts from the Post Office
+    # Subtest: a lamp on the hydraulics sends the parts list it promises
+    ok 1 - a lamp on the hydraulics sends the parts list it promises
+      ---
+      duration_ms: 5.218723
+      type: 'test'
+      ...
+    # Subtest: a flat battery: parts asked for, the job waits for them, then the battery job clears the breakdown
+    ok 2 - a flat battery: parts asked for, the job waits for them, then the battery job clears the breakdown
+      ---
+      duration_ms: 5.77857
+      type: 'test'
+      ...
+    # Subtest: with two broken parts, a repair leaves it waiting for the other one
+    ok 3 - with two broken parts, a repair leaves it waiting for the other one
+      ---
+      duration_ms: 6.752744
+      type: 'test'
+      ...
+    1..3
+ok 14 - maintenance: battery and hydraulics have a repair, with parts from the Post Office
+  ---
+  duration_ms: 18.100642
+  type: 'suite'
+  ...
+# Subtest: maintenance: a broken-down machine at the shop
+    # Subtest: towed in: moves the last metres into the bay, nothing further
+    ok 1 - towed in: moves the last metres into the bay, nothing further
+      ---
+      duration_ms: 5.420871
+      type: 'test'
+      ...
+    # Subtest: broken down far from the shop and not towed: it will not drive anywhere
+    ok 2 - broken down far from the shop and not towed: it will not drive anywhere
+      ---
+      duration_ms: 4.312011
+      type: 'test'
+      ...
+    # Subtest: a machine that broke down on the shop apron counts as at the shop
+    ok 3 - a machine that broke down on the shop apron counts as at the shop
+      ---
+      duration_ms: 3.952494
+      type: 'test'
+      ...
+    # Subtest: breaks down far from the shop with nothing to tow it: he asks for a machine that can
+    ok 4 - breaks down far from the shop with nothing to tow it: he asks for a machine that can
+      ---
+      duration_ms: 2.97622
+      type: 'test'
+      ...
+    # Subtest: nothing to tow it with: no garage job is picked for it (it waits for a tow machine)
+    ok 5 - nothing to tow it with: no garage job is picked for it (it waits for a tow machine)
+      ---
+      duration_ms: 2.632184
+      type: 'test'
+      ...
+    1..5
+ok 15 - maintenance: a broken-down machine at the shop
+  ---
+  duration_ms: 19.912262
+  type: 'suite'
+  ...
+# Subtest: maintenance: towing in, when the tow machine is not ready or the tow fails
+    # Subtest: only a tow machine he has not learned yet: the garage job is picked, he sees to it, then waits a while
+    ok 1 - only a tow machine he has not learned yet: the garage job is picked, he sees to it, then waits a while
+      ---
+      duration_ms: 8.572309
+      type: 'test'
+      ...
+    # Subtest: only a tow machine with an empty tank: the garage job is picked and he asks for its fuel
+    ok 2 - only a tow machine with an empty tank: the garage job is picked and he asks for its fuel
+      ---
+      duration_ms: 4.699227
+      type: 'test'
+      ...
+    # Subtest: a tow that failed is not picked again until the wait is over
+    ok 3 - a tow that failed is not picked again until the wait is over
+      ---
+      duration_ms: 4.090093
+      type: 'test'
+      ...
+    1..3
+ok 16 - maintenance: towing in, when the tow machine is not ready or the tow fails
+  ---
+  duration_ms: 17.616953
+  type: 'suite'
+  ...
+# Subtest: garage: which job the words name
+    # Subtest: a motorbike battery is the battery job, not an engine pull; won’t start with either apostrophe
+    ok 1 - a motorbike battery is the battery job, not an engine pull; won’t start with either apostrophe
+      ---
+      duration_ms: 6.03961
+      type: 'test'
+      ...
+    1..1
+ok 17 - garage: which job the words name
+  ---
+  duration_ms: 6.157795
+  type: 'suite'
+  ...
+# Subtest: new-systems: autonomy watchdog, IK clamping, 3D roads & scrapbook
+    # Subtest: agent.js: awardScrapbookStamp deduplicates and caps at 24 stamps
+    ok 1 - agent.js: awardScrapbookStamp deduplicates and caps at 24 stamps
+      ---
+      duration_ms: 12.758176
+      type: 'test'
+      ...
+    # Subtest: agent.js: dropLookBeacon sets custom target within world bounds
+    ok 2 - agent.js: dropLookBeacon sets custom target within world bounds
+      ---
+      duration_ms: 3.225891
+      type: 'test'
+      ...
+    # Subtest: agent.js: scheduleNextOrganicImpulse and runFamiliarRoutineTick are wired with watchdog and stay cap
+    ok 3 - agent.js: scheduleNextOrganicImpulse and runFamiliarRoutineTick are wired with watchdog and stay cap
+      ---
+      duration_ms: 1.808379
+      type: 'test'
+      ...
+    # Subtest: kelo-ik.js: keloApplyHeadAndTorsoIK clamps head look, turn bank, and forward lean
+    ok 4 - kelo-ik.js: keloApplyHeadAndTorsoIK clamps head look, turn bank, and forward lean
+      ---
+      duration_ms: 0.587534
+      type: 'test'
+      ...
+    # Subtest: roads.js: buildRoadSurfaces3D includes 3D gravel roads and town stone footpaths
+    ok 5 - roads.js: buildRoadSurfaces3D includes 3D gravel roads and town stone footpaths
+      ---
+      duration_ms: 1.835945
+      type: 'test'
+      ...
+    1..5
+ok 18 - new-systems: autonomy watchdog, IK clamping, 3D roads & scrapbook
+  ---
+  duration_ms: 22.347071
+  type: 'suite'
+  ...
+# Subtest: nextgen: fishing, cooking, constellations, orchard, beehives, STL & autonomous Kelo-1
+    # Subtest: fishing, metal detector, honey, orchard, cavern, kayak & constellations work cleanly
+    ok 1 - fishing, metal detector, honey, orchard, cavern, kayak & constellations work cleanly
+      ---
+      duration_ms: 0.819508
+      type: 'test'
+      ...
+    # Subtest: solar micro-grid, tide cycle, STL export & autonomous Kelo-1 step behave cleanly
+    ok 2 - solar micro-grid, tide cycle, STL export & autonomous Kelo-1 step behave cleanly
+      ---
+      duration_ms: 0.544167
+      type: 'test'
+      ...
+    1..2
+ok 19 - nextgen: fishing, cooking, constellations, orchard, beehives, STL & autonomous Kelo-1
+  ---
+  duration_ms: 2.222598
+  type: 'test'
+  ...
+# Subtest: orders: no made-up buyers for his one-of-a-kind creations
+    # Subtest: never offers paintings, sculptures or hand-built projects
+    ok 1 - never offers paintings, sculptures or hand-built projects
+      ---
+      duration_ms: 12.435031
+      type: 'test'
+      ...
+    # Subtest: drops open orders for creations that an older save still holds
+    ok 2 - drops open orders for creations that an older save still holds
+      ---
+      duration_ms: 5.732266
+      type: 'test'
+      ...
+    1..2
+ok 20 - orders: no made-up buyers for his one-of-a-kind creations
+  ---
+  duration_ms: 19.54068
+  type: 'suite'
+  ...
+# Subtest: orders: payout goes to the wallet, not the real shop book
+    # Subtest: a fulfilled order is a wallet ledger entry and leaves state.shop alone
+    ok 1 - a fulfilled order is a wallet ledger entry and leaves state.shop alone
+      ---
+      duration_ms: 4.334537
+      type: 'test'
+      ...
+    # Subtest: an old save has its order payouts taken out of the shop book once, and the wallet keeps its money
+    ok 2 - an old save has its order payouts taken out of the shop book once, and the wallet keeps its money
+      ---
+      duration_ms: 4.333943
+      type: 'test'
+      ...
+    1..2
+ok 21 - orders: payout goes to the wallet, not the real shop book
+  ---
+  duration_ms: 8.954289
+  type: 'suite'
+  ...
+# Subtest: orders: quarry stone keeps the 200 t reserve
+    # Subtest: only stone above the reserve counts and orders are sized from it
+    ok 1 - only stone above the reserve counts and orders are sized from it
+      ---
+      duration_ms: 3.364166
+      type: 'test'
+      ...
+    1..1
+ok 22 - orders: quarry stone keeps the 200 t reserve
+  ---
+  duration_ms: 3.585282
+  type: 'suite'
+  ...
+# Subtest: orders: he takes a physical order there himself
+    # Subtest: is not fulfilled when he never reaches the weighbridge
+    ok 1 - is not fulfilled when he never reaches the weighbridge
+      ---
+      duration_ms: 3.461482
+      type: 'test'
+      ...
+    # Subtest: is fulfilled once he has walked to the weighbridge
+    ok 2 - is fulfilled once he has walked to the weighbridge
+      ---
+      duration_ms: 3.457589
+      type: 'test'
+      ...
+    # Subtest: walks the last of the way when a ride parks him short of the spot
+    ok 3 - walks the last of the way when a ride parks him short of the spot
+      ---
+      duration_ms: 3.340156
+      type: 'test'
+      ...
+    # Subtest: after a trip that ended short of the spot, the board does not send him straight back
+    ok 4 - after a trip that ended short of the spot, the board does not send him straight back
+      ---
+      duration_ms: 4.887797
+      type: 'test'
+      ...
+    1..4
+ok 23 - orders: he takes a physical order there himself
+  ---
+  duration_ms: 15.841855
+  type: 'suite'
+  ...
+# Subtest: orders: the fair price, booked once under the business it came from
+    # Subtest: pays the fair price with no premium and names no made-up buyer
+    ok 1 - pays the fair price with no premium and names no made-up buyer
+      ---
+      duration_ms: 2.645544
+      type: 'test'
+      ...
+    # Subtest: an old save's open orders drop their premium and buyer name
+    ok 2 - an old save's open orders drop their premium and buyer name
+      ---
+      duration_ms: 2.430556
+      type: 'test'
+      ...
+    # Subtest: stone is counted once: the quarry book and one wallet entry, however often the watcher runs
+    ok 3 - stone is counted once: the quarry book and one wallet entry, however often the watcher runs
+      ---
+      duration_ms: 3.076463
+      type: 'test'
+      ...
+    # Subtest: farm goods go through the farm book once; workshop items into the wallet as shop, not the website book
+    ok 4 - farm goods go through the farm book once; workshop items into the wallet as shop, not the website book
+      ---
+      duration_ms: 4.817559
+      type: 'test'
+      ...
+    1..4
+ok 24 - orders: the fair price, booked once under the business it came from
+  ---
+  duration_ms: 13.18485
+  type: 'suite'
+  ...
+# Subtest: parking: pickFreeParkingSlot, parkingSlotOccupied, homeBayFor
+    # Subtest: parkingSlotsFor routes water, air, balloon, and land vehicles to their proper slot pools
+    ok 1 - parkingSlotsFor routes water, air, balloon, and land vehicles to their proper slot pools
+      ---
+      duration_ms: 9.252024
+      type: 'test'
+      ...
+    # Subtest: parkingSlotOccupied checks minDist (2.2 for land/water, PAD_RADIUS 4.8 for air)
+    ok 2 - parkingSlotOccupied checks minDist (2.2 for land/water, PAD_RADIUS 4.8 for air)
+      ---
+      duration_ms: 2.803458
+      type: 'test'
+      ...
+    # Subtest: pickFreeParkingSlot picks the first unoccupied slot and excludes the vehicle itself
+    ok 3 - pickFreeParkingSlot picks the first unoccupied slot and excludes the vehicle itself
+      ---
+      duration_ms: 4.254977
+      type: 'test'
+      ...
+    # Subtest: pickFreeParkingSlot falls back to overflowParkingSlot when all yard slots are occupied
+    ok 4 - pickFreeParkingSlot falls back to overflowParkingSlot when all yard slots are occupied
+      ---
+      duration_ms: 3.73966
+      type: 'test'
+      ...
+    # Subtest: homeBayFor keeps a parked vehicle in its current bay or assigns a free one
+    ok 5 - homeBayFor keeps a parked vehicle in its current bay or assigns a free one
+      ---
+      duration_ms: 2.736039
+      type: 'test'
+      ...
+    1..5
+ok 25 - parking: pickFreeParkingSlot, parkingSlotOccupied, homeBayFor
+  ---
+  duration_ms: 23.703347
+  type: 'suite'
+  ...
+# Subtest: polish: milestone, bond, streak freeze, daily surprise, feed & scrapbook
+    # Subtest: evaluates Homeworld and LA milestones without duplicating unlocks
+    ok 1 - evaluates Homeworld and LA milestones without duplicating unlocks
+      ---
+      duration_ms: 20.061995
+      type: 'test'
+      ...
+    # Subtest: saveUnlocked and loadUnlocked round-trip cleanly via storage
+    ok 2 - saveUnlocked and loadUnlocked round-trip cleanly via storage
+      ---
+      duration_ms: 0.541082
+      type: 'test'
+      ...
+    # Subtest: applyDailyVisit earns Streak Freezes every 3 days and protects missed day
+    ok 3 - applyDailyVisit earns Streak Freezes every 3 days and protects missed day
+      ---
+      duration_ms: 0.837876
+      type: 'test'
+      ...
+    # Subtest: claimDailySurprise, likeFeedPost & evaluateDailyWishes grant variable rewards once
+    ok 4 - claimDailySurprise, likeFeedPost & evaluateDailyWishes grant variable rewards once
+      ---
+      duration_ms: 2.11468
+      type: 'test'
+      ...
+    # Subtest: unbounded scaling milestones & bond titles keep growing over years
+    ok 5 - unbounded scaling milestones & bond titles keep growing over years
+      ---
+      duration_ms: 0.742456
+      type: 'test'
+      ...
+    1..5
+ok 26 - polish: milestone, bond, streak freeze, daily surprise, feed & scrapbook
+  ---
+  duration_ms: 26.009737
+  type: 'test'
+  ...
+# Subtest: postoffice: mailbox capacity & list-card order safety
+    # Subtest: postMail rejects parcels once mailbox reaches MAX_MAILBOX and preserves request state
+    ok 1 - postMail rejects parcels once mailbox reaches MAX_MAILBOX and preserves request state
+      ---
+      duration_ms: 31.279342
+      type: 'test'
+      ...
+    # Subtest: sendRoadworkList does not mark lines sent or fulfilled if postMail returns null
+    ok 2 - sendRoadworkList does not mark lines sent or fulfilled if postMail returns null
+      ---
+      duration_ms: 7.822529
+      type: 'test'
+      ...
+    1..2
+ok 27 - postoffice: mailbox capacity & list-card order safety
+  ---
+  duration_ms: 41.858375
+  type: 'suite'
+  ...
+# Subtest: quarry: a rebuild frees what the last build made for itself
+    # Subtest: disposes its own materials and textures, keeps the shared ones, and drops its roof from the cutaway list
+    ok 1 - disposes its own materials and textures, keeps the shared ones, and drops its roof from the cutaway list
+      ---
+      duration_ms: 5.971715
+      type: 'test'
+      ...
+    1..1
+ok 28 - quarry: a rebuild frees what the last build made for itself
+  ---
+  duration_ms: 7.241358
+  type: 'suite'
+  ...
+# Subtest: road works: only the road supplies go into the road stock
+    # Subtest: the quarry's box of blasting explosives stays his; a case of road dynamite is still taken in
+    ok 1 - the quarry's box of blasting explosives stays his; a case of road dynamite is still taken in
+      ---
+      duration_ms: 16.693833
+      type: 'test'
+      ...
+    1..1
+ok 29 - road works: only the road supplies go into the road stock
+  ---
+  duration_ms: 17.947782
+  type: 'suite'
+  ...
+# Subtest: runway: built only through its build stages
+    # Subtest: a fresh world has an undeveloped field and the runway job can start
+    ok 1 - a fresh world has an undeveloped field and the runway job can start
+      ---
+      duration_ms: 15.193449
+      type: 'test'
+      ...
+    # Subtest: a save with a half-built runway edit is not developed; a finished one is, after a reload
+    ok 2 - a save with a half-built runway edit is not developed; a finished one is, after a reload
+      ---
+      duration_ms: 6.334037
+      type: 'test'
+      ...
+    # Subtest: a save made partway through the runway job reloads at the stage the job reached
+    ok 3 - a save made partway through the runway job reloads at the stage the job reached
+      ---
+      duration_ms: 3.768291
+      type: 'test'
+      ...
+    # Subtest: the strip the job builds is 720 m long and 45 m wide
+    ok 4 - the strip the job builds is 720 m long and 45 m wide
+      ---
+      duration_ms: 5.272505
+      type: 'test'
+      ...
+    # Subtest: nothing outside the runway job marks the field developed at boot
+    ok 5 - nothing outside the runway job marks the field developed at boot
+      ---
+      duration_ms: 1.347011
+      type: 'test'
+      ...
+    1..5
+ok 30 - runway: built only through its build stages
+  ---
+  duration_ms: 33.840874
+  type: 'suite'
+  ...
+# Subtest: save: world and creations parts are written whenever they change
+    # Subtest: a build step that keeps the JSON length the same is saved straight away
+    ok 1 - a build step that keeps the JSON length the same is saved straight away
+      ---
+      duration_ms: 10.57468
+      type: 'test'
+      ...
+    # Subtest: a mural edited in the middle of the list is saved straight away
+    ok 2 - a mural edited in the middle of the list is saved straight away
+      ---
+      duration_ms: 3.898019
+      type: 'test'
+      ...
+    # Subtest: a poster's picture is saved in full, and a new picture is saved straight away
+    ok 3 - a poster's picture is saved in full, and a new picture is saved straight away
+      ---
+      duration_ms: 4.409378
+      type: 'test'
+      ...
+    1..3
+ok 31 - save: world and creations parts are written whenever they change
+  ---
+  duration_ms: 20.100774
+  type: 'suite'
+  ...
+# Subtest: shopkeeping: SHOP_KINDS, quarry 200t reserve, listForSale & markListingSold
+    # Subtest: SHOP_KINDS defines all 7 expected shop categories with caps and flags
+    ok 1 - SHOP_KINDS defines all 7 expected shop categories with caps and flags
+      ---
+      duration_ms: 7.611065
+      type: 'test'
+      ...
+    # Subtest: quarryCandidates enforces the 200 t reserve and 20 t listing cap
+    ok 2 - quarryCandidates enforces the 200 t reserve and 20 t listing cap
+      ---
+      duration_ms: 2.642875
+      type: 'test'
+      ...
+    # Subtest: clampPrice clamps prices within kind-specific bounds
+    ok 3 - clampPrice clamps prices within kind-specific bounds
+      ---
+      duration_ms: 3.174614
+      type: 'test'
+      ...
+    # Subtest: sellableCandidates gathers candidates and respects kind cap
+    ok 4 - sellableCandidates gathers candidates and respects kind cap
+      ---
+      duration_ms: 3.448119
+      type: 'test'
+      ...
+    # Subtest: listForSale lists a candidate and markListingSold updates earnings and inventory properly
+    ok 5 - listForSale lists a candidate and markListingSold updates earnings and inventory properly
+      ---
+      duration_ms: 3.304763
+      type: 'test'
+      ...
+    # Subtest: markListingSold keeps reusable printfile listings and increments sales count
+    ok 6 - markListingSold keeps reusable printfile listings and increments sales count
+      ---
+      duration_ms: 2.603509
+      type: 'test'
+      ...
+    # Subtest: a farm-goods sale is counted once: in the farm book, not again in the shop book
+    ok 7 - a farm-goods sale is counted once: in the farm book, not again in the shop book
+      ---
+      duration_ms: 3.08064
+      type: 'test'
+      ...
+    1..7
+ok 32 - shopkeeping: SHOP_KINDS, quarry 200t reserve, listForSale & markListingSold
+  ---
+  duration_ms: 26.709527
+  type: 'suite'
+  ...
+# Subtest: site-smoke: built _site integrity & production CSP
+    # Subtest: verifies _site/index.html exists, enforces strict CSP, and all local script/link targets exist
+    ok 1 - verifies _site/index.html exists, enforces strict CSP, and all local script/link targets exist
+      ---
+      duration_ms: 1.812958
+      type: 'test'
+      ...
+    1..1
+ok 33 - site-smoke: built _site integrity & production CSP
+  ---
+  duration_ms: 2.68242
+  type: 'suite'
+  ...
+# Subtest: standards: saves, wallet, API keys, CSP
+    # Subtest: declares lazily-created fields on state so reloads keep them
+    ok 1 - declares lazily-created fields on state so reloads keep them
+      ---
+      duration_ms: 9.232448
+      type: 'test'
+      ...
+    # Subtest: save export never includes API keys
+    ok 2 - save export never includes API keys
+      ---
+      duration_ms: 3.092266
+      type: 'test'
+      ...
+    # Subtest: side games work on a shadow; earnings and spending reach the wallet as ledger entries
+    ok 3 - side games work on a shadow; earnings and spending reach the wallet as ledger entries
+      ---
+      duration_ms: 5.57208
+      type: 'test'
+      ...
+    # Subtest: built CSP keeps cdn.jsdelivr.net for the Claude SDK import
+    ok 4 - built CSP keeps cdn.jsdelivr.net for the Claude SDK import
+      ---
+      duration_ms: 1.381346
+      type: 'test'
+      ...
+    1..4
+ok 34 - standards: saves, wallet, API keys, CSP
+  ---
+  duration_ms: 20.877893
+  type: 'suite'
+  ...
+# Subtest: storehouse: 36 slots a floor, all within the crane's reach
+    # Subtest: lays out 4 tiers of 9 bays along the back, inside the crane rail, none overlapping
+    ok 1 - lays out 4 tiers of 9 bays along the back, inside the crane rail, none overlapping
+      ---
+      duration_ms: 21.902829
+      type: 'test'
+      ...
+    # Subtest: the crane never runs past either end of its rail
+    ok 2 - the crane never runs past either end of its rail
+      ---
+      duration_ms: 7.87878
+      type: 'test'
+      ...
+    1..2
+ok 35 - storehouse: 36 slots a floor, all within the crane's reach
+  ---
+  duration_ms: 30.513871
+  type: 'suite'
+  ...
+# Subtest: storehouse: old saves keep every copy on its floor
+    # Subtest: a 28-a-floor save (5-7 Dec 2026) is renumbered once: same floor, tier and bay
+    ok 1 - a 28-a-floor save (5-7 Dec 2026) is renumbered once: same floor, tier and bay
+      ---
+      duration_ms: 5.98432
+      type: 'test'
+      ...
+    # Subtest: a save from before 5 Dec 2026 counted 36 a floor and keeps its numbers
+    ok 2 - a save from before 5 Dec 2026 counted 36 a floor and keeps its numbers
+      ---
+      duration_ms: 8.061435
+      type: 'test'
+      ...
+    # Subtest: the cut-off is when Pages finished deploying the 28-slot rack (run 47544201542), not its commit time
+    ok 3 - the cut-off is when Pages finished deploying the 28-slot rack (run 47544201542), not its commit time
+      ---
+      duration_ms: 8.294655
+      type: 'test'
+      ...
+    # Subtest: a save made after the 28-slot rack went live is renumbered, gaps and all
+    ok 4 - a save made after the 28-slot rack went live is renumbered, gaps and all
+      ---
+      duration_ms: 6.419834
+      type: 'test'
+      ...
+    1..4
+ok 36 - storehouse: old saves keep every copy on its floor
+  ---
+  duration_ms: 29.275357
+  type: 'suite'
+  ...
+# Subtest: desktop/content.js: semver, staging, verification & fallback
+    # Subtest: versionAtLeast compares numeric semver segments and handles v-prefix
+    ok 1 - versionAtLeast compares numeric semver segments and handles v-prefix
+      ---
+      duration_ms: 3.93199
+      type: 'test'
+      ...
+    # Subtest: chooseContentDir picks installedDir when disabled or no downloaded build exists
+    ok 2 - chooseContentDir picks installedDir when disabled or no downloaded build exists
+      ---
+      duration_ms: 4.759204
+      type: 'test'
+      ...
+    # Subtest: chooseContentDir picks valid downloaded build and rejects bad/older/incompatible builds
+    ok 3 - chooseContentDir picks valid downloaded build and rejects bad/older/incompatible builds
+      ---
+      duration_ms: 6.783576
+      type: 'test'
+      ...
+    # Subtest: checkForContentUpdate copies unchanged files, fetches changed files, verifies SHA-256, and cleans old builds
+    ok 4 - checkForContentUpdate copies unchanged files, fetches changed files, verifies SHA-256, and cleans old builds
+      ---
+      duration_ms: 6.527547
+      type: 'test'
+      ...
+    # Subtest: checkForContentUpdate handles invalid manifests, minShell gating, checksum mismatch, and path traversal
+    ok 5 - checkForContentUpdate handles invalid manifests, minShell gating, checksum mismatch, and path traversal
+      ---
+      duration_ms: 5.909723
+      type: 'test'
+      ...
+    1..5
+ok 37 - desktop/content.js: semver, staging, verification & fallback
+  ---
+  duration_ms: 29.035656
+  type: 'suite'
+  ...
+# Subtest: desktop/shell-updater.js: state transitions, test feed & install
+    # Subtest: reports unsupported when unpacked or non-Windows
+    ok 1 - reports unsupported when unpacked or non-Windows
+      ---
+      duration_ms: 1.195668
+      type: 'test'
+      ...
+    # Subtest: validates KELO_SHELL_UPDATE_BASE strictly and applies valid loopback feed
+    ok 2 - validates KELO_SHELL_UPDATE_BASE strictly and applies valid loopback feed
+      ---
+      duration_ms: 0.734418
+      type: 'test'
+      ...
+    # Subtest: transitions checking -> downloading -> ready -> quitAndInstall and preserves ready on re-check
+    ok 3 - transitions checking -> downloading -> ready -> quitAndInstall and preserves ready on re-check
+      ---
+      duration_ms: 5.718044
+      type: 'test'
+      ...
+    # Subtest: handles portable mode (available-portable) and checkForUpdates errors
+    ok 4 - handles portable mode (available-portable) and checkForUpdates errors
+      ---
+      duration_ms: 0.856706
+      type: 'test'
+      ...
+    1..4
+ok 38 - desktop/shell-updater.js: state transitions, test feed & install
+  ---
+  duration_ms: 8.992533
+  type: 'suite'
+  ...
+# Subtest: js/desktopupdate.js: combined status text formatting
+    # Subtest: formats shell ready, portable, content ready, needs-app-update, and errors cleanly
+    ok 1 - formats shell ready, portable, content ready, needs-app-update, and errors cleanly
+      ---
+      duration_ms: 0.572019
+      type: 'test'
+      ...
+    1..1
+ok 39 - js/desktopupdate.js: combined status text formatting
+  ---
+  duration_ms: 0.655544
+  type: 'suite'
+  ...
+# Subtest: upgrades: validateWorldUpgrade & upgradeSchemaCheck
+    # Subtest: accepts a valid upgrade JSON object and normalizes US "behaviors" to "behaviours"
+    ok 1 - accepts a valid upgrade JSON object and normalizes US "behaviors" to "behaviours"
+      ---
+      duration_ms: 15.929482
+      type: 'test'
+      ...
+    # Subtest: rejects invalid JSON strings, non-objects, and oversized payloads
+    ok 2 - rejects invalid JSON strings, non-objects, and oversized payloads
+      ---
+      duration_ms: 6.467087
+      type: 'test'
+      ...
+    # Subtest: rejects unknown fields, missing required fields, and script/markup injection
+    ok 3 - rejects unknown fields, missing required fields, and script/markup injection
+      ---
+      duration_ms: 4.147438
+      type: 'test'
+      ...
+    # Subtest: rejects empty upgrades with nothing to build or do
+    ok 4 - rejects empty upgrades with nothing to build or do
+      ---
+      duration_ms: 4.660069
+      type: 'test'
+      ...
+    # Subtest: enforces behaviour target references, schedule every, and sound default
+    ok 5 - enforces behaviour target references, schedule every, and sound default
+      ---
+      duration_ms: 4.730655
+      type: 'test'
+      ...
+    # Subtest: enforces particle cap, offLimits placement, and MAX_WORLD_UPGRADES cap
+    ok 6 - enforces particle cap, offLimits placement, and MAX_WORLD_UPGRADES cap
+      ---
+      duration_ms: 8.484041
+      type: 'test'
+      ...
+    # Subtest: upgradeSchemaCheck checks integers, ranges, enums, and nested arrays directly
+    ok 7 - upgradeSchemaCheck checks integers, ranges, enums, and nested arrays directly
+      ---
+      duration_ms: 5.490909
+      type: 'test'
+      ...
+    1..7
+ok 40 - upgrades: validateWorldUpgrade & upgradeSchemaCheck
+  ---
+  duration_ms: 51.42706
+  type: 'suite'
+  ...
+# Subtest: upgrades: materials come through the Post Office before anything is built
+    # Subtest: a plan whose materials have not arrived is not built and not scheduled
+    ok 1 - a plan whose materials have not arrived is not built and not scheduled
+      ---
+      duration_ms: 4.879252
+      type: 'test'
+      ...
+    # Subtest: once the material is owned the plan is scheduled to be built
+    ok 2 - once the material is owned the plan is scheduled to be built
+      ---
+      duration_ms: 4.648711
+      type: 'test'
+      ...
+    # Subtest: a plan whose asks went unanswered for two days is dropped
+    ok 3 - a plan whose asks went unanswered for two days is dropped
+      ---
+      duration_ms: 4.060694
+      type: 'test'
+      ...
+    # Subtest: a plan still waiting to ask (Requests inbox full) is not dropped after two days
+    ok 4 - a plan still waiting to ask (Requests inbox full) is not dropped after two days
+      ---
+      duration_ms: 4.05446
+      type: 'test'
+      ...
+    # Subtest: an older save's plan asks only for what never reached the Requests list
+    ok 5 - an older save's plan asks only for what never reached the Requests list
+      ---
+      duration_ms: 2.79843
+      type: 'test'
+      ...
+    # Subtest: an ask held back (too many open requests) is sent later, once, and only then counts as asked
+    ok 6 - an ask held back (too many open requests) is sent later, once, and only then counts as asked
+      ---
+      duration_ms: 2.870117
+      type: 'test'
+      ...
+    1..6
+ok 41 - upgrades: materials come through the Post Office before anything is built
+  ---
+  duration_ms: 23.852026
+  type: 'suite'
+  ...
+# Subtest: vehicle-env: vehicleTerrainFactor terrain grip, slope & shoreline physics
+    # Subtest: boosts speed on paved roads, slows off-road, uphill, and in shallow shoreline water
+    ok 1 - boosts speed on paved roads, slows off-road, uphill, and in shallow shoreline water
+      ---
+      duration_ms: 12.294327
+      type: 'test'
+      ...
+    1..1
+ok 42 - vehicle-env: vehicleTerrainFactor terrain grip, slope & shoreline physics
+  ---
+  duration_ms: 13.288223
+  type: 'suite'
+  ...
+# Subtest: vehicles: what a vehicle leaves in the scene goes with it
+    # Subtest: releaseVehicleSceneExtras takes the headlight pool and wake rings out of the scene and disposes them
+    ok 1 - releaseVehicleSceneExtras takes the headlight pool and wake rings out of the scene and disposes them
+      ---
+      duration_ms: 4.563863
+      type: 'test'
+      ...
+    # Subtest: a vehicle sunk in the Disposal Pit releases them too
+    ok 2 - a vehicle sunk in the Disposal Pit releases them too
+      ---
+      duration_ms: 2.153723
+      type: 'test'
+      ...
+    1..2
+ok 43 - vehicles: what a vehicle leaves in the scene goes with it
+  ---
+  duration_ms: 7.126697
+  type: 'suite'
+  ...
+# Subtest: voice: keloShouldSpeakBubble
+    # Subtest: rejects empty, whitespace-only, and very short strings (< 4 chars)
+    ok 1 - rejects empty, whitespace-only, and very short strings (< 4 chars)
+      ---
+      duration_ms: 3.180012
+      type: 'test'
+      ...
+    # Subtest: rejects live coding ticks with keyboard emoji
+    ok 2 - rejects live coding ticks with keyboard emoji
+      ---
+      duration_ms: 0.534366
+      type: 'test'
+      ...
+    # Subtest: rejects rapid progress counters and step/batch/percentage ticks
+    ok 3 - rejects rapid progress counters and step/batch/percentage ticks
+      ---
+      duration_ms: 1.437931
+      type: 'test'
+      ...
+    # Subtest: accepts normal spoken sentences and strips emojis cleanly
+    ok 4 - accepts normal spoken sentences and strips emojis cleanly
+      ---
+      duration_ms: 0.560757
+      type: 'test'
+      ...
+    # Subtest: allows long sentences (>= 80 chars) even if they mention a step number
+    ok 5 - allows long sentences (>= 80 chars) even if they mention a step number
+      ---
+      duration_ms: 0.304612
+      type: 'test'
+      ...
+    1..5
+ok 44 - voice: keloShouldSpeakBubble
+  ---
+  duration_ms: 7.520292
+  type: 'suite'
+  ...
+# Subtest: voice: keloVoiceMoodParams & keloSpeak mood modulation
+    # Subtest: defaults cleanly to rate 1.0 and pitch 1.05 when state is unavailable
+    ok 1 - defaults cleanly to rate 1.0 and pitch 1.05 when state is unavailable
+      ---
+      duration_ms: 1.530671
+      type: 'test'
+      ...
+    # Subtest: modulates rate and pitch by moodTitle, calmLevel, and health within safe bounds
+    ok 2 - modulates rate and pitch by moodTitle, calmLevel, and health within safe bounds
+      ---
+      duration_ms: 2.43966
+      type: 'test'
+      ...
+    # Subtest: applies modulated rate/pitch to SpeechSynthesisUtterance and honors explicit opts
+    ok 3 - applies modulated rate/pitch to SpeechSynthesisUtterance and honors explicit opts
+      ---
+      duration_ms: 3.446572
+      type: 'test'
+      ...
+    1..3
+ok 45 - voice: keloVoiceMoodParams & keloSpeak mood modulation
+  ---
+  duration_ms: 7.975185
+  type: 'suite'
+  ...
+# Subtest: wallet: Homeworld earnings migration & persistence into LA
+    # Subtest: declares state.wallet in agent.js and migrates farm, shop, and quarry earnings
+    ok 1 - declares state.wallet in agent.js and migrates farm, shop, and quarry earnings
+      ---
+      duration_ms: 9.175915
+      type: 'test'
+      ...
+    # Subtest: backfills uncredited shop and quarry earnings for existing v1 saves
+    ok 2 - backfills uncredited shop and quarry earnings for existing v1 saves
+      ---
+      duration_ms: 3.681306
+      type: 'test'
+      ...
+    1..2
+ok 46 - wallet: Homeworld earnings migration & persistence into LA
+  ---
+  duration_ms: 13.832148
+  type: 'suite'
+  ...
+# Subtest: workshop: workshopQueueJob, workshopMoveJob, workshopBatchGroups, makerPipelineFor
+    # Subtest: workshopQueueJob rejects unknown machines and queues valid workshop or outside-shop machines
+    ok 1 - workshopQueueJob rejects unknown machines and queues valid workshop or outside-shop machines
+      ---
+      duration_ms: 14.506234
+      type: 'test'
+      ...
+    # Subtest: workshopQueueJob batches identical queued jobs and upgrades priority when higher
+    ok 2 - workshopQueueJob batches identical queued jobs and upgrades priority when higher
+      ---
+      duration_ms: 3.321707
+      type: 'test'
+      ...
+    # Subtest: workshopMoveJob reorders queue items with up, down, top, bottom and handles boundaries
+    ok 3 - workshopMoveJob reorders queue items with up, down, top, bottom and handles boundaries
+      ---
+      duration_ms: 4.790424
+      type: 'test'
+      ...
+    # Subtest: workshopBatchGroups aggregates queued jobs per machine and ignores non-queued entries
+    ok 4 - workshopBatchGroups aggregates queued jobs per machine and ignores non-queued entries
+      ---
+      duration_ms: 3.911023
+      type: 'test'
+      ...
+    # Subtest: workshopCancelJob and workshopSetJobPriority manage queued entries
+    ok 5 - workshopCancelJob and workshopSetJobPriority manage queued entries
+      ---
+      duration_ms: 4.585763
+      type: 'test'
+      ...
+    # Subtest: makerPipelineFor returns multi-stage pipelines when defined and [shopKey] fallback otherwise
+    ok 6 - makerPipelineFor returns multi-stage pipelines when defined and [shopKey] fallback otherwise
+      ---
+      duration_ms: 3.22063
+      type: 'test'
+      ...
+    # Subtest: foodRecipeFor matches new FOOD_RECIPES (iced matcha latte, cedar-planked salmon, berry smoothie)
+    ok 7 - foodRecipeFor matches new FOOD_RECIPES (iced matcha latte, cedar-planked salmon, berry smoothie)
+      ---
+      duration_ms: 3.960539
+      type: 'test'
+      ...
+    # Subtest: bomFromReading uses new MAKER_FAMILIES (greenhouse, wind_turbine)
+    ok 8 - bomFromReading uses new MAKER_FAMILIES (greenhouse, wind_turbine)
+      ---
+      duration_ms: 8.223201
+      type: 'test'
+      ...
+    # Subtest: WORKSHOP_SUPPLIES includes brassStock, opticalLens, and carbonSheet with valid schema and ITEM_KINDS rules
+    ok 9 - WORKSHOP_SUPPLIES includes brassStock, opticalLens, and carbonSheet with valid schema and ITEM_KINDS rules
+      ---
+      duration_ms: 3.508981
+      type: 'test'
+      ...
+    # Subtest: MAKER_KINDS recognizes drone, lantern, compass, and terrarium and integrates with makerShopFor
+    ok 10 - MAKER_KINDS recognizes drone, lantern, compass, and terrarium and integrates with makerShopFor
+      ---
+      duration_ms: 8.853998
+      type: 'test'
+      ...
+    # Subtest: makerStartOrder prunes done/cancelled orders before dropping active orders and addMadeThing guards cancelled orders
+    ok 11 - makerStartOrder prunes done/cancelled orders before dropping active orders and addMadeThing guards cancelled orders
+      ---
+      duration_ms: 4.457615
+      type: 'test'
+      ...
+    # Subtest: edm.plan uses job.metal (aluStock, tiStock, steelPlate), migtig has own learnAs, and MAKER_CAPS covers new machines without double-run pipelines
+    ok 12 - edm.plan uses job.metal (aluStock, tiStock, steelPlate), migtig has own learnAs, and MAKER_CAPS covers new machines without double-run pipelines
+      ---
+      duration_ms: 6.034575
+      type: 'test'
+      ...
+    # Subtest: OUTCOME_RUNNERS includes shopmaker and gadget, and WORKSHOP_SUPPLIES are wired into jobNeeds
+    ok 13 - OUTCOME_RUNNERS includes shopmaker and gadget, and WORKSHOP_SUPPLIES are wired into jobNeeds
+      ---
+      duration_ms: 3.822718
+      type: 'test'
+      ...
+    # Subtest: wsStairWaypoints and wsChooseFloorRoute support both workshop stairs and lift across floors 1, 2, and 3
+    ok 14 - wsStairWaypoints and wsChooseFloorRoute support both workshop stairs and lift across floors 1, 2, and 3
+      ---
+      duration_ms: 3.547848
+      type: 'test'
+      ...
+    1..14
+ok 47 - workshop: workshopQueueJob, workshopMoveJob, workshopBatchGroups, makerPipelineFor
+  ---
+  duration_ms: 78.006001
+  type: 'suite'
+  ...
+# Subtest: shopmaker: naming a shop in Talk is not an order
+    # Subtest: questions and compliments that mention the weld studio or batch plant start nothing
+    ok 1 - questions and compliments that mention the weld studio or batch plant start nothing
+      ---
+      duration_ms: 5.156431
+      type: 'test'
+      ...
+    # Subtest: a real request at a named shop still becomes a maker order there
+    ok 2 - a real request at a named shop still becomes a maker order there
+      ---
+      duration_ms: 5.299223
+      type: 'test'
+      ...
+    # Subtest: the shop's own name is not a verb and an item, and questions about a shop are not orders
+    ok 3 - the shop's own name is not a verb and an item, and questions about a shop are not orders
+      ---
+      duration_ms: 6.17377
+      type: 'test'
+      ...
+    # Subtest: a vague ask makes up no item, with or without a shop named
+    ok 4 - a vague ask makes up no item, with or without a shop named
+      ---
+      duration_ms: 3.439757
+      type: 'test'
+      ...
+    # Subtest: real requests still become maker orders
+    ok 5 - real requests still become maker orders
+      ---
+      duration_ms: 3.543727
+      type: 'test'
+      ...
+    1..5
+ok 48 - shopmaker: naming a shop in Talk is not an order
+  ---
+  duration_ms: 23.869022
+  type: 'suite'
+  ...
+1..48
+# tests 186
+# suites 45
+# pass 186
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7509.206899
+test exit 0

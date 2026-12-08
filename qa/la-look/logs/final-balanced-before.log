@@ -1,0 +1,21 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+VIEW home-street {"buf":"2560x1600","calls":3148,"tris":600344,"fx":{"valley flowers":36,"air motes":1,"chimney smoke":1,"flags":0,"grass":13,"flowers":1,"contact shadows":164}}
+VIEW home-facade {"buf":"2560x1600","calls":2387,"tris":557858,"fx":{"valley flowers":36,"air motes":1,"chimney smoke":1,"flags":0,"grass":69,"flowers":0,"contact shadows":164}}
+VIEW home-park {"buf":"2560x1600","calls":3038,"tris":629288,"fx":{"valley flowers":36,"air motes":1,"chimney smoke":1,"grass":0,"flowers":0,"contact shadows":164}}
+VIEW home-beach {"buf":"2560x1600","calls":144,"tris":321940,"fx":{"valley flowers":36,"air motes":1,"chimney smoke":1,"flags":0,"grass":0,"flowers":0,"contact shadows":164}}
+VIEW home-wide {"buf":"2560x1600","calls":2725,"tris":607078,"fx":{"valley flowers":36,"air motes":1,"chimney smoke":1,"flags":0,"contact shadows":164}}
+VIEW home-night {"buf":"2560x1600","calls":3081,"tris":615034,"fx":{"valley flowers":36,"air motes":1,"chimney smoke":1,"flags":0,"lamplight pools":6,"grass":13,"flowers":1,"contact shadows":164}}
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+wet 0.81
+VIEW home-rain {"buf":"2560x1600","calls":3071,"tris":599276,"fx":{"valley flowers":36,"chimney smoke":1,"flags":0,"grass":13,"flowers":1,"contact shadows":164}}
+LA load {"ms":82642,"teleport":"function"}
+LA {"st0":true,"ok":true,"buildMs":735,"inLA":true}
+VIEW la-street {"buf":"2560x1600","calls":1043,"tris":2910350,"fx":{}}
+VIEW la-facade {"buf":"2560x1600","calls":693,"tris":2832672,"fx":{}}
+VIEW la-park {"buf":"2560x1600","calls":1792,"tris":2938088,"fx":{}}
+VIEW la-beach {"buf":"2560x1600","calls":623,"tris":1290576,"fx":{}}
+VIEW la-wide {"buf":"2560x1600","calls":1261,"tris":2877112,"fx":{}}
+VIEW la-night {"buf":"2560x1600","calls":976,"tris":2856532,"fx":{}}
+wet 0.81
+VIEW la-rain {"buf":"2560x1600","calls":952,"tris":2876224,"fx":{}}
+page errors: [ 'laState is not defined' ]

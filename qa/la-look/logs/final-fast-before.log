@@ -1,0 +1,28 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+VIEW home-street {"buf":"2560x1600","calls":3398,"tris":600166,"fx":{"valley flowers":15,"chimney smoke":1,"flags":0,"grass":0,"contact shadows":162}}
+VIEW home-facade {"buf":"2560x1600","calls":2090,"tris":498748,"fx":{"valley flowers":15,"chimney smoke":1,"flags":0,"grass":11,"contact shadows":162}}
+VIEW home-park {"buf":"2560x1600","calls":2564,"tris":567972,"fx":{"valley flowers":15,"chimney smoke":1,"flags":0,"grass":0,"contact shadows":162}}
+VIEW home-beach {"buf":"2560x1600","calls":80,"tris":286536,"fx":{"chimney smoke":1,"flags":0,"grass":0,"contact shadows":162}}
+VIEW home-wide {"buf":"2560x1600","calls":2293,"tris":558220,"fx":{"valley flowers":15,"chimney smoke":1,"flags":0,"contact shadows":162}}
+VIEW home-night {"buf":"2560x1600","calls":2528,"tris":548038,"fx":{"valley flowers":15,"chimney smoke":1,"flags":0,"lamplight pools":6,"grass":0,"contact shadows":162}}
+wet 0.81
+VIEW home-rain {"buf":"2560x1600","calls":2462,"tris":540894,"fx":{"valley flowers":15,"chimney smoke":1,"flags":0,"grass":0,"contact shadows":162}}
+LA load {"ms":35101,"teleport":"function"}
+LA {"st0":true,"ok":true,"buildMs":674,"inLA":true}
+VIEW la-street {"buf":"2560x1600","calls":1003,"tris":2893740,"fx":{}}
+VIEW la-facade {"buf":"2560x1600","calls":603,"tris":2810496,"fx":{}}
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+VIEW la-park {"buf":"2560x1600","calls":1520,"tris":2956144,"fx":{}}
+VIEW la-beach {"buf":"2560x1600","calls":434,"tris":1247984,"fx":{}}
+VIEW la-wide {"buf":"2560x1600","calls":1022,"tris":2812476,"fx":{}}
+VIEW la-night {"buf":"2560x1600","calls":978,"tris":2878264,"fx":{}}
+wet 0.82
+VIEW la-rain {"buf":"2560x1600","calls":778,"tris":2846696,"fx":{}}
+page errors: [ 'laState is not defined' ]

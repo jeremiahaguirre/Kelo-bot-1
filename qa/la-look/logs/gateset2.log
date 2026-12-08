@@ -1,0 +1,19 @@
+=== vehicle 20:03:04
+page errors: none
+exit 0
+=== haul 20:06:45
+page errors: none
+exit 0
+=== basement 20:16:00
+page errors: none
+exit 0
+=== brain 20:17:45
+SUMMARY 122 / 122 passed
+page errors: none
+exit 0
+=== oldsave 20:23:42
+loaded old save {"v":["truck","excavator","grader","scooter"],"edits":["road-old-1:nograde"],"diary":true,"ground":0.225}
+cab {"built":true,"ctrls":6,"dials":2,"screen":true,"grd":true}
+page errors: none
+exit 0
+=== gates done 20:24:26

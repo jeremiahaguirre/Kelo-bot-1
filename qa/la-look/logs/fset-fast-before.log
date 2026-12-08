@@ -1,0 +1,19 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+PAGEERROR ReferenceError: laState is not defined |     at laStoreSectionHtml (http://localhost:8931/js/lastore.js:82:28) |     at renderLaStorePanel (http://localhost:8931/js/lastore.js:99:23) |     at initLaStoreUI (http://localhost:8931/js/lastore.js:121:7)
+LA load {"teleport":"function"}
+LA {"ok":true,"inLA":true}
+FX-ALL []
+VIEW fountain-plaza-day {"buf":"2560x1600","calls":1092,"tris":2917134,"fx":{"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":0}}
+VIEW fountain-plaza-day-close {"buf":"2560x1600","calls":661,"tris":2881132,"fx":{"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":0}}
+VIEW fountain-plaza-evening {"buf":"2560x1600","calls":1060,"tris":2928458,"fx":{"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":0}}
+VIEW fountain-plaza-evening-close {"buf":"2560x1600","calls":662,"tris":2900626,"fx":{"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":0}}
+VIEW fountain-plaza-latenight {"buf":"2560x1600","calls":1048,"tris":2917346,"fx":{"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":0}}
+VIEW fountain-plaza-rain {"buf":"2560x1600","calls":1070,"tris":2927728,"fx":{"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"puddles":68,"grass":0}}
+VIEW fountain-park-day {"buf":"2560x1600","calls":1230,"tris":2943008,"fx":{"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":164}}
+VIEW fountain-park-day-close {"buf":"2560x1600","calls":348,"tris":2811144,"fx":{"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":64}}
+VIEW fountain-park-evening {"buf":"2560x1600","calls":1252,"tris":2223656,"fx":{"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":164}}
+VIEW fountain-park-evening-close {"buf":"2560x1600","calls":323,"tris":2089604,"fx":{"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":64}}
+VIEW fountain-park-latenight {"buf":"2560x1600","calls":1210,"tris":2222320,"fx":{"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":164}}
+VIEW fountain-park-rain {"buf":"2560x1600","calls":1196,"tris":2943144,"fx":{"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"puddles":68,"grass":164}}
+PUMP {"on":null,"fountains":null}
+page errors: [ 'laState is not defined' ]

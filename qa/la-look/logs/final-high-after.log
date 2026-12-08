@@ -1,0 +1,21 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+VIEW home-street {"buf":"2560x1600","calls":4552,"tris":1136936,"fx":{"valley flowers":60,"chimney smoke":1,"grass":13,"flowers":1,"contact shadows":162,"flags":9,"air motes":1}}
+VIEW home-facade {"buf":"2560x1600","calls":2272,"tris":944390,"fx":{"valley flowers":60,"chimney smoke":1,"grass":69,"flowers":0,"contact shadows":162,"flags":9,"air motes":1}}
+VIEW home-park {"buf":"2560x1600","calls":2852,"tris":1067128,"fx":{"valley flowers":60,"chimney smoke":1,"grass":0,"flowers":0,"contact shadows":162,"flags":9,"air motes":1}}
+VIEW home-beach {"buf":"2560x1600","calls":168,"tris":702388,"fx":{"valley flowers":60,"chimney smoke":1,"grass":0,"flowers":0,"contact shadows":162,"flags":9,"air motes":1}}
+VIEW home-wide {"buf":"2560x1600","calls":2664,"tris":1042208,"fx":{"valley flowers":60,"chimney smoke":1,"contact shadows":162,"flags":9,"air motes":1}}
+VIEW home-night {"buf":"2560x1600","calls":3145,"tris":1031072,"fx":{"valley flowers":60,"chimney smoke":1,"lamplight pools":6,"grass":13,"flowers":1,"contact shadows":162,"flags":9,"air motes":1}}
+wet 0.81
+VIEW home-rain {"buf":"2560x1600","calls":3076,"tris":1023216,"fx":{"valley flowers":60,"chimney smoke":1,"grass":13,"flowers":1,"contact shadows":162,"flags":9}}
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+LA load {"ms":86070,"teleport":"function"}
+LA {"st0":true,"ok":true,"buildMs":774,"inLA":true}
+VIEW la-street {"buf":"2560x1600","calls":1180,"tris":2946516,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":0,"flowers":0}}
+VIEW la-facade {"buf":"2560x1600","calls":813,"tris":2849952,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":0,"flowers":0}}
+VIEW la-park {"buf":"2560x1600","calls":2019,"tris":3066236,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":926,"flowers":56}}
+VIEW la-beach {"buf":"2560x1600","calls":604,"tris":1309352,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":0,"flowers":0}}
+VIEW la-wide {"buf":"2560x1600","calls":1276,"tris":2941572,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8}}
+VIEW la-night {"buf":"2560x1600","calls":1248,"tris":2956068,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":0,"flowers":0}}
+wet 0.81
+VIEW la-rain {"buf":"2560x1600","calls":1314,"tris":2958216,"fx":{"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"puddles":68,"grass":0,"flowers":0}}
+page errors: [ 'laState is not defined' ]

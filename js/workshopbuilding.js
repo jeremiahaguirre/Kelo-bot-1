@@ -408,6 +408,14 @@ function buildWorkshop3D() {
       const floorMat = new THREE.MeshStandardMaterial({ color: 0xb9bab5, roughness: 0.55, metalness: 0.05, map: conc });
       const slat = wsSlatTexture();
       const doorMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.45, metalness: 0.45, map: slat, bumpMap: slat, bumpScale: 0.02 });
+      // Weathering (M15): a splash band of road dirt up the foot of the walls and doors, worn edges, a
+      // little mottling, and scuffs on the floors (js/heavykit.js hvGrime, heights from the ground)
+      if (typeof hvGrime === 'function') {
+        [cladding, cladDark, cladFront, cladFrontDark].forEach(m => hvGrime(m, { world: true, top: 1.5, dirt: 0.42, wear: 0.25, mottle: 0.12, scale: 0.35 }));
+        hvGrime(plinth, { world: true, top: 1.0, dirt: 0.5, wear: 0.4, mottle: 0.2, scale: 0.35 });
+        hvGrime(doorMat, { world: true, top: 1.2, dirt: 0.45, wear: 0.35, mottle: 0.1, scale: 0.35 });
+        hvGrime(floorMat, { world: true, top: 0.01, dirt: 0.35, wear: 0, mottle: 0.18, scale: 0.22, dirtColor: 0x5a5148 });
+      }
       const steel = mmMat('steel'), yellow = mmMat('yellow');
       const glassMat = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.38, emissive: 0xffd9a0, emissiveIntensity: 0 });
       wsWindowGlass.push(glassMat);
@@ -825,8 +833,17 @@ function buildWorkshop3D() {
         if (!wsLights.some(l => l.mesh.material === lensMat)) wsLights.push({ mesh: lens });
       };
       for (let x = -hx + 0.3; x <= hx - 0.2; x += W / 5) [-4.5, 0, 4.5].forEach(z => fixture(x, WS_EAVE - 0.63, z));
-      // (no real point lights: each one would make every material in the world dearer to draw)
-      wsGroup.userData.lamps = [];
+      // Real light from the high-bays: one point light over the shop floor, one over the north wing and one
+      // over the hangar, like his house's room lamp (js/house.js). They stay in the scene and are only
+      // turned up and down (wsUpdateLighting), so switching them never recompiles a material; three
+      // more lights is the cost of lit interiors.
+      const lampCfg = KELO_LIGHTING.lamps, hl = wsHangarLocal(), wbx = wsWingBounds();
+      const bay = (cfg, x, y, z) => { const p = new THREE.PointLight(0xf1f5ff, 0, cfg.distance, cfg.decay); p.position.set(x, y, z); p.userData.full = cfg.intensity; wsGroup.add(p); return p; };
+      wsGroup.userData.lamps = [
+        bay(lampCfg.workshopBay, 0, WS_F1 + 4.6, 0),
+        bay(lampCfg.workshopBay, (wbx.x0 + wbx.x1) / 2, WS_F1 + 4.4, (wbx.z0 + wbx.z1) / 2),
+        bay(lampCfg.hangarBay, (hl.x0 + hl.x1) / 2, WS_F1 + 8.6, (hl.z0 + hl.z1) / 2)
+      ];
 
       // The work stations other systems can move into
       buildWorkshopStations();
@@ -1102,6 +1119,13 @@ function buildWorkshopHangar3D() {
       const floorMat = new THREE.MeshStandardMaterial({ color: 0xb9bab5, roughness: 0.55, metalness: 0.05, map: wsConcreteTexture() });
       const slat = wsSlatTexture();
       const doorMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.45, metalness: 0.45, map: slat, bumpMap: slat, bumpScale: 0.02 });
+      // Weathered like the Workshop (M15)
+      if (typeof hvGrime === 'function') {
+        [clad, band].forEach(m => hvGrime(m, { world: true, top: 1.5, dirt: 0.42, wear: 0.25, mottle: 0.12, scale: 0.35 }));
+        hvGrime(plinth, { world: true, top: 1.0, dirt: 0.5, wear: 0.4, mottle: 0.2, scale: 0.35 });
+        hvGrime(doorMat, { world: true, top: 1.2, dirt: 0.45, wear: 0.35, mottle: 0.1, scale: 0.35 });
+        hvGrime(floorMat, { world: true, top: 0.01, dirt: 0.35, wear: 0, mottle: 0.18, scale: 0.22, dirtColor: 0x5a5148 });
+      }
       const yellow = mmMat('yellow'), navy = mmMat('navy');
       wsPanel(g, H.w + 0.6, 0.38, H.d + 0.6, plinth, 0, -0.3, 0, 3).castShadow = false;
       const hfloor = wsPanel(g, H.w - 0.2, 0.04, H.d - 0.2, floorMat, 0, 0.08, 0, 3.2);
@@ -1509,6 +1533,8 @@ function wsUpdateLighting() {
       const near = camera && camera.position.distanceTo(wsGroup.position) < 45;
       const on = near || night || workshopTrip.active;
       wsLights.forEach(l => { l.mesh.material.emissiveIntensity = l.outdoor ? (night ? 1.6 : 0.1 + 1.4 * duskDark) : (on ? 1.4 : 0.2); });
+      // (the bay lights: on with the high-bays, a little softer with the roofs cut away, as at his house)
+      (wsGroup.userData.lamps || []).forEach(p => { p.intensity = on ? p.userData.full * (state.roofCutaway ? 0.68 : 1) : 0; });
       wsWindowGlass.forEach(m => { m.emissiveIntensity = 0.78 * duskDark; });
     }
 

@@ -62,7 +62,10 @@ function hvGrime(mat, o = {}) {
         Object.assign(shader.uniforms, U);
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', '#include <common>\nvarying vec3 vHvP;\nvarying vec3 vHvN;')
-          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHvP = position;\nvHvN = normal;');
+          .replace('#include <begin_vertex>', o.world
+            // (buildings: heights from the ground, whatever each wall panel's own origin is)
+            ? '#include <begin_vertex>\nvHvP = (modelMatrix * vec4(position, 1.0)).xyz;\nvHvN = normalize(mat3(modelMatrix) * normal);'
+            : '#include <begin_vertex>\nvHvP = position;\nvHvN = normal;');
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', `#include <common>
 varying vec3 vHvP;
@@ -95,7 +98,7 @@ metalnessFactor = mix(mix(metalnessFactor, 0.85, hvW), 0.0, hvD);`)
 material.clearcoat *= 1.0 - min(1.0, hvD * 1.6 + hvW);
 #endif`);
       };
-      mat.customProgramCacheKey = () => 'hvGrime' + (mat.isMeshPhysicalMaterial ? 'P' : 'S');
+      mat.customProgramCacheKey = () => 'hvGrime' + (mat.isMeshPhysicalMaterial ? 'P' : 'S') + (o.world ? 'W' : '');
       return mat;
     }
 

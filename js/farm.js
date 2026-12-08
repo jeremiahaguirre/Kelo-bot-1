@@ -113,7 +113,8 @@ async function farmGo(target, ms = 240000) {
 async function farmBoard(v) {
       if (state.riding === v.id) return true;
       if (state.riding) farmUnboard(state.vehicles.find(x => x.id === state.riding));
-      await farmGo(boardingSpot(v), 300000);
+      // (he climbs in only once he is beside it: no jumping into a seat from wherever he got stuck)
+      if (!(await farmGo(boardingSpot(v), 300000))) return false;
       const type = vehicleTypeFor(v.name);
       state.riding = v.id; state.ridingSpeed = type.speed; state.ridingMode = type.mode;
       state.botPos = { x: v.x, z: v.z }; state.targetPos = { ...state.botPos };
@@ -129,7 +130,7 @@ function farmUnboard(v) {
       state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
     }
 async function farmDrive(v, target, speedK = 1, ms = 300000) {
-      await farmBoard(v);
+      if (!(await farmBoard(v))) return false;
       const type = vehicleTypeFor(v.name);
       state.ridingSpeed = type.speed * speedK * Math.min(3, farmFastK());
       const from = { ...state.botPos };

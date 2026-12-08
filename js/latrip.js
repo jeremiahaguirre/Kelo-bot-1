@@ -804,6 +804,7 @@ function laFinishHome(at) {
 // (switched off mid-trip, an error, or a reload)
 function laTripAbortHome(quiet) {
       laTrip.abort = true;
+      laTrip.overBridge = false;   // (an arrival over the footbridge cut short: nowhere to start from)
       laState().resume = null;
       try { if (typeof laLifeStop === 'function') laLifeStop(); } catch (e) {}
       try { laSceneExit(); } catch (e) {}
@@ -842,6 +843,7 @@ function laUnpackBag() {
 // built, home hidden, his life in LA starts). laTripAbortHome() brings him back.
 function laTripTeleport() {
       if (!laUnlocked() || laTrip.phase !== 'home' || laTrip.busy || !laHomeStation()) return false;
+      laTrip.overBridge = false;   // (he starts at the station's door)
       const W = laSceneEnter();
       if (!W) return false;
       laTrip.station = laHomeStation();

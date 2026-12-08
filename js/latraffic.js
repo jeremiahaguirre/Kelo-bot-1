@@ -236,9 +236,9 @@ function laDrive(W, d, dt) {
         // the stop line: 1 unit (0.6 m) short of the zebra
         const line = c.s - 1.0 - front, box = LA_ROAD_HALF + 0.5, zebra = LA_ROAD_HALF + 2.5, st = laSignalAt(W, c.ns);
         if (st === 'green') { c.committed = false; c.decided = false; }
-        // (committed to going on through, but stopped short of the line after all, for a car or someone in the way:
-        // the light still rules, and it waits for green)
-        else if (c.committed && v < 0.05 && line > 0) c.committed = false;
+        // (committed to going on through, but stopped at or short of the line after all, for a car or someone in the
+        // way, or slowed so that it can now stop there at its usual braking: the light still rules, and it waits for green)
+        else if (c.committed && line > -0.5 && (v < 0.05 || line > v * v / (2 * K.brake))) c.committed = false;
         else if (!c.decided) {
           // amber: stop if it can at 4 m/s² or less, otherwise on through. Red when it first sees it (a car just
           // setting off) and too close to stop at all: on through.

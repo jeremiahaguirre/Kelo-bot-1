@@ -322,6 +322,32 @@ describe('LA Kubers: routes and driving', () => {
     assert.ok(r.minLine >= -0.02, `never over the line on red (${r.minLine.toFixed(2)})`);
     assert.equal(r.v, 0);
   });
+  it('committed on amber at speed, then held by a car stopped in the box: rests at the line and waits for green', () => {
+    // (the reviewer's case: it comes to rest exactly at the line, then the light is red and the box clears)
+    for (const L0 of [20, 25, 28, 30, 33]) {
+      const ctx = setup();
+      const r = runInCtx(ctx, `(() => {
+        const P = laKuberStreetSpot(W, { x: 20, z: 60 }), E = laKuberStreetSpot(W, { x: 200, z: 60 });
+        const route = laDriveLane(W, laKuberRoute(W, P, E), true, true, LA_KUBER), cx = route.cross[0];
+        const d = { car, route, s: cx.s - 1.0 - LA_KUBER.len / 2 - ${L0}, v: LA_KUBER.vMax, done: false, len: LA_KUBER.len, spec: LA_KUBER, rig: car.userData.kuber, pos: { x: 0, z: 0 }, light: { on: false } };
+        W.signalNs = cx.ns ? 'amber' : 'red'; W.signalEw = cx.ns ? 'red' : 'amber';
+        laDrive(W, d, 1 / 60);
+        const committed = cx.committed, lanePt = laPathAt(route.path, cx.s + 3, {});
+        W.traffic.cars.push({ pos: { x: lanePt.x, z: lanePt.z }, v: 0, len: 7.68, car: { rotation: { y: Math.PI / 2 } } });
+        if (cx.ns) W.signalNs = 'red'; else W.signalEw = 'red';
+        for (let k = 0; k < 600 && d.v > 0; k++) laDrive(W, d, 1 / 60);
+        const restLine = cx.s - 1.0 - (d.s + LA_KUBER.len / 2);
+        for (let j = 0; j < 30; j++) laDrive(W, d, 1 / 60);
+        W.traffic.cars.length = 0;
+        let minLine = 1e9;
+        for (let j = 0; j < 600; j++) { laDrive(W, d, 1 / 60); minLine = Math.min(minLine, cx.s - 1.0 - (d.s + LA_KUBER.len / 2)); }
+        return { committed, restLine, minLine };
+      })()`);
+      // (from 20 units at 13 m/s it cannot stop short even as hard as it can: it is in the crossing, and clears it)
+      if (L0 >= 25) assert.ok(r.restLine >= -0.5, `from ${L0} units: comes to rest at the line (${r.restLine.toFixed(2)})`);
+      if (r.restLine >= -0.5) assert.ok(r.minLine >= -0.6, `from ${L0} units: never on into the crossing on red (${r.minLine.toFixed(2)})`);
+    }
+  });
   it('a crossing: oncoming traffic going straight is not in its way, unless one of them turns left', () => {
     const ctx = setup();
     const r = runInCtx(ctx, `(() => {

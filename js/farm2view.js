@@ -8,7 +8,7 @@
 
 // --- Graphics levels --------------------------------------------------------------------------------------------
 const FARM2_LEVELS = {
-  fast: { animHz: 8, heads: false, bob: false, hens: 12, blossom: false, treeShadows: false },
+  fast: { animHz: 15, heads: true, bob: false, hens: 60, blossom: false, treeShadows: false },
   balanced: { animHz: 24, heads: true, bob: false, hens: 40, blossom: true, treeShadows: false },
   high: { animHz: 45, heads: true, bob: true, hens: 60, blossom: true, treeShadows: true }
 };
@@ -147,7 +147,7 @@ function farm2BuildFences() {
       const sig = `${Math.round(X.pasture.fenced * 4)}|${coop}|${stalls}`;
       if (sig === farm2V.fenceSig) return;
       farm2V.fenceSig = sig;
-      if (farm2V.fences) farm2Group.remove(farm2V.fences);
+      if (farm2V.fences) { farm2Group.remove(farm2V.fences); farm2V.fences.traverse(o => { if (o.isInstancedMesh) { o.geometry.dispose(); if (o.dispose) o.dispose(); } }); }
       const g = new THREE.Group(); g.name = 'farm2Fences'; farm2V.fences = g; farm2Group.add(g);
       const P = FARM2_LAYOUT.pasture, corners = [[P.x0, P.d0], [P.x0, P.d1], [P.x1, P.d1], [P.x1, P.d0], [P.x0, P.d0]].map(([a, b]) => farmWorld(a, b));
       const runs = [];
@@ -160,10 +160,13 @@ function farm2BuildFences() {
         fCyl(1.0 * FARM_U * 0.6, 1.0 * FARM_U * 0.6, 0.02, 18, farmMat(0x5b7f95, { roughness: 0.1 }), t.x, getAnalyticalGroundHeight(t.x, t.z) + 0.55 * FARM_U, t.z, g);
         tank.name = 'farm2Trough';
       }
-      // the barnyard pen beside the barn (built with the stalls): board fence, a gate on the north side
+      // the barnyard pen beside the barn (built with the stalls): board fence on all four sides, with a gate south
+      // (to the barn doors), north (to the milk house) and east (to the lane out to the pasture)
       if (stalls) {
-        const R = FARM2_LAYOUT.pen, c = [[R.x0, R.d0], [R.x1, R.d0], [R.x1, R.d1], [R.x0, R.d1]].map(([a, b]) => farmWorld(a, b)), gate = farmWorld((R.x0 + R.x1) / 2, R.d1);
-        g.add(farm2FenceMesh([[c[0].x, c[0].z, c[1].x, c[1].z], [c[1].x, c[1].z, c[2].x, c[2].z], [c[2].x, c[2].z, c[3].x, c[3].z]], { postM: 2.4, h: 1.4, strands: [0.45, 0.9, 1.3], postColour: 0x7a5a3a, wireColour: 0x9a7a52, wireK: 4, gaps: [{ x: gate.x, z: gate.z, r: 2.6 }] }));
+        const R = FARM2_LAYOUT.pen, c = [[R.x0, R.d0], [R.x1, R.d0], [R.x1, R.d1], [R.x0, R.d1], [R.x0, R.d0]].map(([a, b]) => farmWorld(a, b));
+        const gates = [farmWorld(66, R.d0), farmWorld(66, R.d1), farmWorld(R.x1, 44)].map(p => ({ x: p.x, z: p.z, r: 1.4 * FARM_U }));
+        const runs = []; for (let i = 0; i < 4; i++) runs.push([c[i].x, c[i].z, c[i + 1].x, c[i + 1].z]);
+        g.add(farm2FenceMesh(runs, { postM: 2.4, h: 1.4, strands: [0.45, 0.9, 1.3], postColour: 0x7a5a3a, wireColour: 0x9a7a52, wireK: 4, gaps: gates }));
       }
       if (coop) {
         const R = FARM2_LAYOUT.run, c = [[R.x0, R.d0], [R.x0, R.d1], [R.x1, R.d1], [R.x1, R.d0], [R.x0, R.d0]].map(([a, b]) => farmWorld(a, b)), rr = [];
@@ -173,83 +176,289 @@ function farm2BuildFences() {
       farm2Dyn(g);
     }
 
-// --- Animals: where each one is, walking, grazing, lying (not saved: they wander from where they are) --------------------------
-function farm2Sprite(id) { return farm2V.sprites.get(id) || null; }
-function farm2AreaFor(a, R) {
-      if (a.kind === 'hen') return R.run;
-      return a.inPen || !R.herdOut ? R.pen : R.pasture;
+// --- Animals: where each one is, and how it gets anywhere (not saved: they carry on from where they are) -------------
+// Every move between the pen, the barn, the milk house and the pasture follows the gates and the lane round the
+// milk house, the bins and the hen run (FARM2_SPOKES, farm-local metres, all leading out from the pen): nothing
+// walks through a building or a fence. Hens go in and out of the coop by its pop door. A cow walks on legs that
+// swing with her stride, turns before she sets off, keeps her distance from the others and from him, puts her
+// muzzle to the grass and folds her legs to lie down.
+const FARM2_SPOKES = {
+  // pen <-> barn: out of the pen's south gate, along the front of the barn and in at its south doors to the stalls
+  barn: [[66, 38], [66, 36], [66, 34], [50, 34], [50, 37.5], [50, 41]],
+  // pen <-> the milking robot: the pen's north gate is a step from the milk house door
+  milk: [[66, 50], [66, 52], [65, 53.2], [65, 55.6]],
+  // pen <-> pasture: the east gate, up the edge of the field road past the bins and the dryer, across the yard
+  // north of the bins, past the hen run and in at the pasture gate (FARM2_LAYOUT.pasture.gateX)
+  pasture: [[70, 44], [72, 44], [76, 44], [76, 96], [58, 96], [58, 110], [46, 110], [46, 112], [46, 115]],
+  // run <-> coop (hens): the pop door in the coop's east wall
+  coop: [[48.5, 104], [47.2, 104], [45.6, 104]]
+};
+// The areas animals stay in (farm-local metres): the barn stalls and the milk house floor are inside buildings
+const FARM2_AREAS_M = { barn: { x0: 44, x1: 56, d0: 40, d1: 63 }, milk: { x0: 63.8, x1: 66.2, d0: 55.4, d1: 58.5 }, coop: { x0: 42, x1: 46.4, d0: 102.6, d1: 105.4 } };
+const FARM2_GAIT = { dairy: { stride: 1.5, walk: 1.1, wander: 0.6, turn: 1.3, gap: 1.25, nose: 1.6, swing: 0.32 }, beef: { stride: 1.55, walk: 1.1, wander: 0.6, turn: 1.2, gap: 1.35, nose: 1.65, swing: 0.32 }, hen: { stride: 0.22, walk: 0.8, wander: 0.35, turn: 4, gap: 0.22, nose: 0.2, swing: 0.5 } };
+let farm2AreaCache = null;
+function farm2Areas() {
+      const S = farmSite(), key = S ? S.id + ':' + S.minX + ':' + S.maxZ : '';
+      if (farm2AreaCache && farm2AreaCache.key === key) return farm2AreaCache;
+      const W = R => farm2RectWorld(R), spokes = {};
+      Object.keys(FARM2_SPOKES).forEach(k => { spokes[k] = FARM2_SPOKES[k].map(([x, d]) => farmWorld(x, d)); });
+      farm2AreaCache = { key, pen: W(FARM2_LAYOUT.pen), pasture: W(FARM2_LAYOUT.pasture), run: W(FARM2_LAYOUT.run), barn: W(FARM2_AREAS_M.barn), milk: W(FARM2_AREAS_M.milk), coop: W(FARM2_AREAS_M.coop), spokes };
+      return farm2AreaCache;
     }
+// The way from one area to another: back out along one spoke to the pen, then out along the other
+function farm2RouteBetween(from, to) {
+      if (from === to) return [];
+      const A = farm2Areas(), out = [];
+      if (from === 'coop' || to === 'coop') { const s = A.spokes.coop; return (to === 'coop' ? s : s.slice().reverse()).map(p => ({ x: p.x, z: p.z })); }
+      if (from && from !== 'pen' && A.spokes[from]) A.spokes[from].slice().reverse().forEach(p => out.push({ x: p.x, z: p.z }));
+      if (to && to !== 'pen' && A.spokes[to]) A.spokes[to].forEach(p => out.push({ x: p.x, z: p.z }));
+      return out;
+    }
+function farm2Sprite(id) { return farm2V.sprites.get(id) || null; }
+function farm2HensIndoors() {
+      const wn = worldNow();
+      return Boolean(wn.isNight || (typeof isRaining === 'function' && isRaining()) || farmDayInfo(farmDayNow()).frozen);
+    }
+// Each dairy cow in milk walks to the robot about twice a day (her own time: the cows take turns)
+function farm2MilkTurn(a, hour) {
+      const i = parseInt(String(a.id).slice(1), 10) || 0, t0 = (i % 6) * 0.45;
+      return (hour >= 6 + t0 && hour < 6.4 + t0) || (hour >= 15 + t0 && hour < 15.4 + t0);
+    }
+function farm2AreaKey(a, herdOut) {
+      if (a.kind === 'hen') return farm2HensIndoors() ? 'coop' : 'run';
+      if (a.inPen) return 'pen';
+      if (herdOut) return 'pasture';
+      const wn = worldNow(), d = farmDayNow();
+      if (farm2Done('stalls') && (wn.isNight || !farm2GrazingSeason(d))) return 'barn';
+      if (a.kind === 'dairy' && !a.calf && farm2Done('milkhouse') && farm2MilkL(a, d) > 0 && farm2MilkTurn(a, wn.hour)) return 'milk';
+      return 'pen';
+    }
+// (kept for the chores: the old names of the areas)
+function farm2AreaFor(a, R) { return farm2Areas()[farm2AreaKey(a, R.herdOut)]; }
 function farm2RandIn(r, pad = 1.5) { return { x: r.x0 + pad + Math.random() * Math.max(0.1, r.x1 - r.x0 - 2 * pad), z: r.z0 + pad + Math.random() * Math.max(0.1, r.z1 - r.z0 - 2 * pad) }; }
+function farm2AreaPad(kind) { return (FARM2_GAIT[kind] || FARM2_GAIT.dairy).nose * FARM_U + 0.3 * FARM_U; }
+function farm2NewSprite(id, kind, x, z, area) {
+      return { id, kind, x, z, y: getAnalyticalGroundHeight(x, z), h: Math.random() * 6.28, tx: x, tz: z, path: [], pi: 0, mode: 'graze', t: Math.random() * 6, g: 0, lie: 0, phase: Math.random() * 6.28, area, sc: 1, ref: null, dead: false, leaving: null, boarded: false };
+    }
+// Send a sprite to another area: along the route, then to a spot inside it
+function farm2SendTo(s, area) {
+      const A = farm2Areas(), r = A[area] || A.pen, p = farm2RandIn(r, Math.min(farm2AreaPad(s.kind), (r.x1 - r.x0) / 2 - 0.1, (r.z1 - r.z0) / 2 - 0.1));
+      s.path = farm2RouteBetween(s.area, area); s.path.push(p); s.pi = 0; s.area = area; s.mode = 'walk';
+    }
 function farm2Place3D() {
       if (!farm2Ensure3D()) return;
-      const X = farm2State(), R = farm2Rects(), keep = new Set();
-      const all = X.herd.concat([...Array(Math.min(X.flock.n, 60)).keys()].map(i => ({ id: 'hen' + i, kind: 'hen' })));
-      all.forEach(a => {
+      const X = farm2State(), R = farm2Rects(), A = farm2Areas(), keep = farm2V.keep || (farm2V.keep = new Set());
+      keep.clear();
+      X.herd.forEach(a => {
         keep.add(a.id);
         let s = farm2V.sprites.get(a.id);
-        const area = farm2AreaFor(a, R);
-        if (!s) { const p = farm2RandIn(area); s = { x: p.x, z: p.z, h: Math.random() * 6.28, tx: p.x, tz: p.z, mode: 'graze', t: Math.random() * 6, pitch: 0, kind: a.kind, area }; farm2V.sprites.set(a.id, s); }
-        // moved to another area (turned out, brought in): walk there
-        if (s.area !== area) { s.area = area; const p = farm2RandIn(area); s.tx = p.x; s.tz = p.z; s.mode = 'walk'; }
-        if (a.x == null && a.kind !== 'hen') { a.x = s.x; a.z = s.z; }
+        const area = farm2AreaKey(a, R.herdOut);
+        if (!s) {
+          // a calf is born beside her dam; anything else (a reload) is where it was last, or somewhere in its area
+          let p = a.x != null && Number.isFinite(a.x) ? { x: a.x, z: a.z } : null;
+          if (a.dam) { const dam = farm2V.sprites.get(a.dam); if (dam) p = { x: dam.x - Math.cos(dam.h) * 0.8 * FARM_U, z: dam.z + Math.sin(dam.h) * 0.8 * FARM_U }; }
+          if (!p) p = farm2RandIn(A[area], farm2AreaPad(a.kind));
+          s = farm2NewSprite(a.id, a.kind, p.x, p.z, area);
+          farm2V.sprites.set(a.id, s);
+        }
+        s.ref = a; s.kind = a.kind; s.dead = false; s.leaving = null;
+        s.sc = a.calf ? 0.45 + 0.55 * Math.min(1, a.kg / FARM_ANIMALS[a.kind].kg) : 1;
+        if (s.area !== area && !s.boarded) farm2SendTo(s, area);
+        if (a.x == null) { a.x = s.x; a.z = s.z; }
       });
-      [...farm2V.sprites.keys()].forEach(id => { if (!keep.has(id)) farm2V.sprites.delete(id); });
+      // what has left the books but not the farm: sold ones wait for the hauler, dead ones lie where they fell
+      X.departures.forEach(q => {
+        const s = farm2V.sprites.get(q.id);
+        if (!s) return;
+        keep.add(q.id);
+        s.leaving = q.why; s.ref = null;
+        if (q.why === 'dead' && !s.dead) { s.dead = true; s.path.length = 0; s.mode = 'dead'; }
+      });
+      // the hens: hen0..hen(n-1); one that died lies in the run (or the coop) until he picks it up
+      const n = Math.min(X.flock.n, 60), henArea = farm2HensIndoors() ? 'coop' : 'run';
+      let dead = Math.min(X.flock.dead || 0, 20);
+      for (let i = 0; i < 60; i++) {
+        const id = 'hen' + i, s = farm2V.sprites.get(id);
+        if (i < n) {
+          keep.add(id);
+          if (!s) { const p = farm2RandIn(A[henArea], 0.4 * FARM_U); farm2V.sprites.set(id, farm2NewSprite(id, 'hen', p.x, p.z, henArea)); }
+          else if (s.area !== henArea && !s.boarded) farm2SendTo(s, henArea);
+        } else if (s && dead > 0) {
+          // this hen died: it stays where it is, as one of the dead ones
+          farm2V.sprites.delete(id); const did = 'deadhen' + (--dead); s.id = did; s.dead = true; s.mode = 'dead'; s.path.length = 0; farm2V.sprites.set(did, s);
+        }
+      }
+      for (let j = 0; j < Math.min(X.flock.dead || 0, 20); j++) keep.add('deadhen' + j);
+      farm2V.sprites.forEach((s, id) => { if (!keep.has(id) && !s.boarded) farm2V.sprites.delete(id); });
+      farm2V.big = [...farm2V.sprites.values()].filter(s => s.kind !== 'hen');
       farm2EnsureAnimalMeshes();
     }
 function farm2EnsureAnimalMeshes() {
       if (farm2V.anim) return farm2V.anim;
       const G = farm2AnimalGeometries(), A = {};
-      ['dairy', 'beef', 'hen'].forEach(k => { A[k] = { body: farm2Instanced(G[k].body, k === 'hen' ? 60 : 40, 'farm2' + k + 'Body'), head: farm2Instanced(G[k].head, k === 'hen' ? 60 : 40, 'farm2' + k + 'Head') }; A[k].body.castShadow = true; farm2Group.add(A[k].body, A[k].head); });
+      const mat = farm2AnimalMat();
+      const blob = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), blobMat = new THREE.MeshBasicMaterial({ color: 0x14110e, transparent: true, opacity: 0.3, depthWrite: false });
+      ['dairy', 'beef', 'hen'].forEach(k => {
+        const n = k === 'hen' ? 80 : 40, legs = FARM2_BREEDS[k].hips.length;
+        A[k] = { body: farm2Instanced(G[k].body, n, 'farm2' + k + 'Body', mat), head: farm2Instanced(G[k].head, n, 'farm2' + k + 'Head', mat), leg: farm2Instanced(G[k].leg, n * legs, 'farm2' + k + 'Legs', mat), blob: new THREE.InstancedMesh(blob, blobMat, n), legs };
+        A[k].body.castShadow = true; A[k].head.castShadow = true; A[k].leg.castShadow = k !== 'hen';
+        A[k].blob.name = 'farm2' + k + 'Shadow'; A[k].blob.count = 0; A[k].blob.renderOrder = 1;
+        if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(A[k].blob);
+        A[k].box = new THREE.Box3();
+        farm2Group.add(A[k].body, A[k].head, A[k].leg, A[k].blob);
+      });
       farm2V.anim = A;
       return A;
     }
-const farm2Tmp = { m: new THREE.Matrix4(), h: new THREE.Matrix4(), t: new THREE.Matrix4(), r: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
+// The coat: the shared vertex-coloured material with a fine hair texture and the look's weathering (js/materials.js)
+let farm2AnimalMatCache = null;
+function farm2AnimalMat() {
+      if (farm2AnimalMatCache) return farm2AnimalMatCache;
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 });
+      try { if (typeof finishMaterial === 'function') finishMaterial(m, 'mycelium'); m.roughness = 0.88; } catch (e) {}
+      farm2AnimalMatCache = m;
+      return m;
+    }
+const farm2Tmp = { m: new THREE.Matrix4(), h: new THREE.Matrix4(), t: new THREE.Matrix4(), r: new THREE.Matrix4(), b: new THREE.Matrix4(), l: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), v: new THREE.Vector3(), counts: { dairy: 0, beef: 0, hen: 0 } };
+// Graphics levels: what is animated within what distance (every animal is drawn at every level)
+function farm2DetailM(lv) { return lv.animHz <= 12 ? 55 : lv.animHz <= 30 ? 100 : 160; }
+function farm2StepSprite(s, dt, now, lv, night) {
+      const G = FARM2_GAIT[s.kind] || FARM2_GAIT.dairy, U = FARM_U, big = s.kind !== 'hen';
+      if (s.dead || s.boarded) { s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
+      let moved = 0;
+      s.t -= dt;
+      // the next point: along the route first, then the spot it was heading for
+      const wp = s.path.length > s.pi ? s.path[s.pi] : null;
+      if (s.mode === 'walk' || wp) {
+        const tx = wp ? wp.x : s.tx, tz = wp ? wp.z : s.tz, dx = tx - s.x, dz = tz - s.z, dist = Math.hypot(dx, dz);
+        if (dist < (wp ? 0.25 * U : 0.3)) {
+          if (wp) { s.pi++; if (s.pi >= s.path.length) { s.path.length = 0; s.pi = 0; s.tx = tx; s.tz = tz; } }
+          else { s.mode = big ? (night && Math.random() < 0.6 ? 'lie' : 'graze') : 'peck'; s.t = big ? (s.mode === 'lie' ? 40 + Math.random() * 60 : 8 + Math.random() * 14) : 1 + Math.random() * 3; }
+        } else {
+          s.mode = 'walk'; s.g += (0 - s.g) * Math.min(1, dt * 3);
+          // stand up first if lying, then turn toward it, and only then walk (no sliding sideways)
+          if (s.lie > 0.05) { s.lie = Math.max(0, s.lie - dt * 0.6); return 0; }
+          const want = Math.atan2(-dz, dx); let dh = want - s.h; while (dh > Math.PI) dh -= 6.283; while (dh < -Math.PI) dh += 6.283;
+          const turn = Math.sign(dh) * Math.min(Math.abs(dh), G.turn * dt);
+          s.h += turn; moved += Math.abs(turn) * 0.35 * U;
+          if (Math.abs(dh) < 0.6) {
+            const sp = (wp || dist > 12 * U ? G.walk : G.wander) * U * s.sc, k = Math.min(dist, sp * dt * (1 - Math.abs(dh) / 0.6 * 0.7));
+            s.x += Math.cos(s.h) * k; s.z -= Math.sin(s.h) * k; moved += k;
+          }
+        }
+      } else if (s.t <= 0) {
+        if (s.mode === 'stand' || s.mode === 'look') {
+          // a new spot nearby in its area (clear of the fence by its body length)
+          const A = farm2Areas(), r = A[s.area] || A.pen, pad = Math.min(farm2AreaPad(s.kind), (r.x1 - r.x0) / 2 - 0.1, (r.z1 - r.z0) / 2 - 0.1), near = big ? 6 : 2;
+          if (s.area === 'milk') { s.mode = 'stand'; s.t = 30; return 0; }
+          const p = farm2RandIn(r, pad);
+          s.tx = Math.max(r.x0 + pad, Math.min(r.x1 - pad, s.x + Math.max(-near, Math.min(near, p.x - s.x))));
+          s.tz = Math.max(r.z0 + pad, Math.min(r.z1 - pad, s.z + Math.max(-near, Math.min(near, p.z - s.z))));
+          s.mode = 'walk';
+        } else { s.mode = s.mode === 'lie' && !night ? 'stand' : 'look'; s.t = big ? 2 + Math.random() * 4 : 0.5 + Math.random(); }
+      }
+      // the head and the legs follow the mode
+      const wantG = s.mode === 'graze' ? 1 : s.mode === 'peck' ? (Math.sin(now * 0.012 + s.x) > 0.2 ? 1 : 0.25) : 0;
+      s.g += (wantG - s.g) * Math.min(1, dt * (big ? 1.5 : 6));
+      const wantLie = s.mode === 'lie' ? 1 : 0;
+      if (s.lie !== wantLie) s.lie = wantLie > s.lie ? Math.min(1, s.lie + dt * 0.4) : Math.max(0, s.lie - dt * 0.6);
+      return moved;
+    }
+// Keep apart: from each other (by body size) and from him
+function farm2Separate(list, dt) {
+      const U = FARM_U, kx = state.botPos ? state.botPos.x : 1e9, kz = state.botPos ? state.botPos.z : 1e9;
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        if (a.dead || a.boarded) continue;
+        const ga = FARM2_GAIT[a.kind] || FARM2_GAIT.dairy;
+        for (let j = i + 1; j < list.length; j++) {
+          const b = list[j];
+          if (b.dead || b.boarded) continue;
+          const gap = Math.max(ga.gap, (FARM2_GAIT[b.kind] || ga).gap) * U * Math.max(0.6, Math.min(a.sc, b.sc));
+          const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
+          if (d2 > gap * gap || d2 < 1e-6) continue;
+          const d = Math.sqrt(d2), push = Math.min(0.5 * U * dt, (gap - d) * 0.5);
+          a.x -= dx / d * push; a.z -= dz / d * push; b.x += dx / d * push; b.z += dz / d * push;
+        }
+        const dx = a.x - kx, dz = a.z - kz, d = Math.hypot(dx, dz), room = (ga.gap * 0.5 + 0.45) * U;
+        if (d < room && d > 1e-3) { const push = Math.min(0.8 * U * dt, room - d); a.x += dx / d * push; a.z += dz / d * push; }
+      }
+    }
 function farm2AnimalsFrame(now) {
       if (!farm2V.anim || !farm2Group || farmGroup.userData.near === false || !camera) return;
       const lv = farm2Level(), dtMs = now - farm2V.lastAnim;
       if (dtMs < 1000 / lv.animHz) return;
-      const dt = Math.min(0.5, dtMs / 1000);
+      const dt = Math.min(0.5, dtMs / 1000) * farmFastK();
       farm2V.lastAnim = now;
       const st = farmBuildingRect('barn'), d0 = Math.hypot(camera.position.x - st.x, camera.position.z - st.z);
       if (d0 > 330) return;
-      const X = farm2State(), U = FARM_U, T = farm2Tmp, night = worldNow().isNight, A = farm2V.anim;
-      const counts = { dairy: 0, beef: 0, hen: 0 }, pts = { dairy: [], beef: [], hen: [] };
-      const byId = new Map(X.herd.map(a => [a.id, a]));
-      let hensShown = 0;
-      farm2V.sprites.forEach((s, id) => {
-        const a = byId.get(id) || { kind: 'hen' }, kind = a.kind;
-        if (kind === 'hen' && (night || hensShown >= lv.hens)) return;
-        if (kind === 'hen') hensShown++;
-        const big = kind !== 'hen', speed = (big ? 0.55 : 0.35) * U * (s.mode === 'walk' && s.area && Math.hypot(s.tx - s.x, s.tz - s.z) > 25 ? 2.2 : 1);
-        s.t -= dt;
-        if (s.mode === 'walk') {
-          const dx = s.tx - s.x, dz = s.tz - s.z, dist = Math.hypot(dx, dz);
-          if (dist < 0.3) { s.mode = big ? (Math.random() < 0.15 && night ? 'lie' : 'graze') : 'peck'; s.t = big ? 5 + Math.random() * 12 : 1 + Math.random() * 3; }
-          else { const k = Math.min(dist, speed * dt); s.x += dx / dist * k; s.z += dz / dist * k; const want = Math.atan2(-dz, dx); let dh = want - s.h; while (dh > Math.PI) dh -= 6.283; while (dh < -Math.PI) dh += 6.283; s.h += dh * Math.min(1, dt * 3); }
-        } else if (s.t <= 0) {
-          if (s.mode === 'graze' || s.mode === 'peck' || s.mode === 'lie') { s.mode = 'look'; s.t = big ? 1.5 + Math.random() * 3 : 0.5 + Math.random(); }
-          else { const p = farm2RandIn(s.area || farm2AreaFor(a, farm2Rects())); const near = big ? 6 : 3; s.tx = s.x + Math.max(-near, Math.min(near, p.x - s.x)); s.tz = s.z + Math.max(-near, Math.min(near, p.z - s.z)); const r = s.area; if (r) { s.tx = Math.max(r.x0 + 1, Math.min(r.x1 - 1, s.tx)); s.tz = Math.max(r.z0 + 1, Math.min(r.z1 - 1, s.tz)); } s.mode = 'walk'; }
-        }
-        const wantPitch = !lv.heads ? 0.15 : s.mode === 'graze' ? 0.95 : s.mode === 'peck' ? (Math.sin(now * 0.02 + s.x) > 0 ? 1.1 : 0.2) : s.mode === 'lie' ? 0.1 : 0.05;
-        s.pitch += (wantPitch - s.pitch) * Math.min(1, dt * 4);
-        if (a.x !== undefined && big) { a.x = Math.round(s.x * 10) / 10; a.z = Math.round(s.z * 10) / 10; }
-        const sc = big ? (a.calf ? 0.45 + 0.55 * Math.min(1, a.kg / FARM_ANIMALS[kind].kg) : 1) : 1;
-        const bob = lv.bob && s.mode === 'walk' ? Math.abs(Math.sin(now * 0.006 + s.x)) * 0.05 * sc : 0;
-        const lie = s.mode === 'lie' ? -0.45 * U * sc : 0;
-        if (s.y == null || Math.random() < 0.05) s.y = getAnalyticalGroundHeight(s.x, s.z);
-        T.q.setFromAxisAngle(T.up, s.h);
-        T.m.compose(T.p.set(s.x, s.y + bob + lie, s.z), T.q, T.s.set(sc, sc, sc));
-        const M = A[kind];
-        if (counts[kind] >= M.body.instanceMatrix.count) return;
-        M.body.setMatrixAt(counts[kind], T.m);
-        const piv = kind === 'hen' ? FARM2_HEAD_PIVOT.hen : FARM2_HEAD_PIVOT.cow;
-        T.t.makeTranslation(piv[0] * U, piv[1] * U, 0); T.r.makeRotationZ(-s.pitch);
-        T.h.multiplyMatrices(T.m, T.t).multiply(T.r);
-        M.head.setMatrixAt(counts[kind], T.h);
-        pts[kind].push(new THREE.Vector3(s.x, s.y + 1, s.z));
-        counts[kind]++;
+      const U = FARM_U, T = farm2Tmp, night = worldNow().isNight, A = farm2V.anim, C = T.counts, detail = farm2DetailM(lv) * U;
+      C.dairy = 0; C.beef = 0; C.hen = 0;
+      ['dairy', 'beef', 'hen'].forEach(k => A[k].box.makeEmpty());
+      farm2V.sprites.forEach(s => {
+        const moved = farm2StepSprite(s, dt, now, lv, night);
+        if (moved > 0) s.phase += moved / ((FARM2_GAIT[s.kind] || FARM2_GAIT.dairy).stride * U * Math.max(0.5, s.sc)) * 6.283;
+        if (s.ref && s.kind !== 'hen') { s.ref.x = Math.round(s.x * 10) / 10; s.ref.z = Math.round(s.z * 10) / 10; }
       });
-      ['dairy', 'beef', 'hen'].forEach(k => { const M = A[k]; M.body.count = counts[k]; M.head.count = counts[k]; M.body.instanceMatrix.needsUpdate = true; M.head.instanceMatrix.needsUpdate = true; if (!M.boundAt || now - M.boundAt > 1500) { M.boundAt = now; farm2Bounds(M.body, pts[k], 6); M.head.boundingSphere = M.body.boundingSphere; } });
+      if (farm2V.big) farm2Separate(farm2V.big, dt);
+      // (nudged by the others: still inside its own area, unless it is on its way somewhere)
+      const Ar = farm2Areas();
+      farm2V.sprites.forEach(s => {
+        if (s.dead || s.boarded || s.path.length > s.pi) return;
+        const r = Ar[s.area]; if (!r) return;
+        const pad = Math.min((s.kind === 'hen' ? 0.15 : 0.5) * FARM_U, (r.x1 - r.x0) / 2, (r.z1 - r.z0) / 2);
+        s.x = Math.max(r.x0 + pad, Math.min(r.x1 - pad, s.x)); s.z = Math.max(r.z0 + pad, Math.min(r.z1 - pad, s.z));
+      });
+      farm2V.sprites.forEach(s => {
+        const kind = s.kind, M = A[kind];
+        if (!M || C[kind] >= M.body.instanceMatrix.count) return;
+        const i = C[kind]++, B = FARM2_BREEDS[kind], P = FARM2_POSE[kind] || { graze: 0, tip: 0, lieDrop: 0 }, sc = s.sc;
+        // the ground under it, every step
+        s.y = getAnalyticalGroundHeight(s.x, s.z);
+        const near = Math.hypot(camera.position.x - s.x, camera.position.z - s.z) < detail;
+        const lie = s.dead ? 0 : s.lie, drop = s.dead ? (kind === 'hen' ? 0.1 : B.body[2]) * U * sc : -P.lieDrop * lie * sc;
+        // body: up, heading, size; a hen tips forward to peck; a dead one lies on its side
+        T.q.setFromAxisAngle(T.up, s.h);
+        T.m.compose(T.p.set(s.x, s.y + drop, s.z), T.q, T.s.set(sc, sc, sc));
+        if (s.dead) { T.r.makeRotationX(Math.PI / 2); T.m.multiply(T.r); }
+        T.b.copy(T.m);
+        const tip = kind === 'hen' ? P.tip * s.g : 0;
+        if (tip) { const hx = B.hip[0] * U, hy = B.hip[1] * U; T.t.makeTranslation(hx, hy, 0); T.b.multiply(T.t); T.r.makeRotationZ(-tip); T.b.multiply(T.r); T.t.makeTranslation(-hx, -hy, 0); T.b.multiply(T.t); }
+        M.body.setMatrixAt(i, T.b);
+        // neck and head from the shoulder: down to the grass (only near: far off it is too small to see)
+        const phi = near || s.g > 0.5 ? (kind === 'hen' ? P.graze * s.g : P.graze * s.g + (s.mode === 'look' ? -0.15 : 0.05)) : 0.05;
+        T.t.makeTranslation(B.neck[0] * U, B.neck[1] * U, 0); T.r.makeRotationZ(-phi);
+        T.h.multiplyMatrices(T.b, T.t).multiply(T.r);
+        M.head.setMatrixAt(i, T.h);
+        // legs: swinging with the stride (diagonal pairs together), folded under when lying
+        const walk = s.mode === 'walk' && near, amp = (FARM2_GAIT[kind] || FARM2_GAIT.dairy).swing;
+        for (let k = 0; k < M.legs; k++) {
+          const [hx, hz] = B.hips[k], front = hx > 0, diag = kind === 'hen' ? k * Math.PI : (k === 0 || k === 3) ? 0 : Math.PI;
+          let a = walk ? Math.sin(s.phase + diag) * amp : 0;
+          // (folded: the front legs tuck back under the chest, the hind legs forward under the belly)
+          if (lie > 0) a = a * (1 - lie) + (front ? -1.45 : 1.45) * lie;
+          T.t.makeTranslation(hx * U, B.hipY * U, hz * U); T.r.makeRotationZ(a);
+          T.l.multiplyMatrices(T.m, T.t).multiply(T.r);
+          M.leg.setMatrixAt(i * M.legs + k, T.l);
+        }
+        // the soft contact shadow under it
+        const R = (kind === 'hen' ? 0.2 : 0.75) * U * sc;
+        T.q.setFromAxisAngle(T.up, s.h); T.r.compose(T.p.set(s.x, s.y + 0.03, s.z), T.q, T.s.set(R * (kind === 'hen' ? 1.2 : 1.5), 1, R * 0.7));
+        M.blob.setMatrixAt(i, T.r);
+        M.box.expandByPoint(T.v.set(s.x, s.y, s.z));
+      });
+      ['dairy', 'beef', 'hen'].forEach(k => {
+        const M = A[k], n = C[k];
+        M.body.count = n; M.head.count = n; M.leg.count = n * M.legs; M.blob.count = n;
+        M.body.instanceMatrix.needsUpdate = true; M.head.instanceMatrix.needsUpdate = true; M.leg.instanceMatrix.needsUpdate = true; M.blob.instanceMatrix.needsUpdate = true;
+        if (!M.boundAt || now - M.boundAt > 1500) {
+          M.boundAt = now;
+          if (!M.body.boundingSphere) M.body.boundingSphere = new THREE.Sphere();
+          if (M.box.isEmpty()) M.body.boundingSphere.radius = 0;
+          else { M.box.expandByScalar(6); M.box.getBoundingSphere(M.body.boundingSphere); }
+          M.head.boundingSphere = M.body.boundingSphere; M.leg.boundingSphere = M.body.boundingSphere; M.blob.boundingSphere = M.body.boundingSphere;
+        }
+      });
     }
 
 // --- All of it, refreshed (cheap when nothing changed: each part keeps a signature) -------------------------------------------
@@ -279,7 +488,7 @@ function farm2SummaryForAI() {
       if (!farm2Started()) return farm2Ready() ? 'not started (you could grow a mixed farm on the empty north-west of your farm: orchard, vegetables, cows, hens and hay)' : '';
       const X = farm2State(), b = farm2FeedBudget(), O = X.orchard;
       const chore = farm2NextChore();
-      return `orchard ${O.planted.apple} apple / ${O.planted.cherry} cherry trees (${farm2OrchardStage('apple')}); plots: ${farm2Veg().map(p => `${p.name.toLowerCase()} ${p.crop ? `${p.crop} ${(farmCropStage(p) || {}).name || ''}` : p.soil}`).join(', ')}; hay field: ${farm2HayField() ? `${Math.round(farm2HayField().g * 100)}% grown, ${farm2HayField().cutsThisYear || 0} cuts this year` : 'not sown yet'}; hay in shed ${X.hay.round} round + ${X.hay.square} square (${Math.round(b.hayHaveKg / 100) / 10} t, ${b.hayShortKg ? Math.round(b.hayShortKg / 100) / 10 + ' t short for winter' : 'enough'}); ${farm2Adults('dairy').length} dairy cows, ${farm2Adults('beef').length} beef cows, ${X.herd.filter(a => a.calf).length} calves, ${X.flock.n} hens; bunk ${b.bunkDays} days; sick: ${X.herd.filter(a => a.sick).map(a => a.name).join(', ') || 'none'}; store: ${Object.keys(X.store).filter(k => X.store[k].n > 0).map(k => `${Math.round(X.store[k].n)} ${k}`).join(', ') || 'empty'}; next chore: ${chore ? chore.label : 'none'}`;
+      return `orchard ${O.planted.apple} apple / ${O.planted.cherry} cherry trees (${farm2OrchardStage('apple')}); plots: ${farm2Veg().map(p => `${p.name.toLowerCase()} ${p.crop ? `${p.crop} ${(farmCropStage(p) || {}).name || ''}` : p.soil}`).join(', ')}; hay field: ${farm2HayField() ? `${Math.round(farm2HayField().g * 100)}% grown, ${farm2HayField().cutsThisYear || 0} cuts this year` : 'not sown yet'}; hay in shed ${X.hay.round} round + ${X.hay.square} square (${Math.round(b.hayHaveKg / 100) / 10} t, ${b.hayShortKg ? Math.round(b.hayShortKg / 100) / 10 + ' t short for winter' : 'enough'}); ${farm2Adults('dairy').length} dairy cows, ${farm2Adults('beef').length} beef cows, ${X.herd.filter(a => a.calf).length} calves, ${X.flock.n} hens; bunk ${b.bunkDays} days; sick: ${X.herd.filter(a => a.sick).map(a => a.name).join(', ') || 'none'}; store: ${Object.keys(X.store).filter(k => X.store[k].n > 0).map(k => `${Math.round(X.store[k].n)} ${k}`).join(', ') || 'empty'}${farm2DeathsSince(Math.floor(farmDayNow()) - 30).length ? `; died in the last 30 days: ${farm2DeathsSince(Math.floor(farmDayNow()) - 30).slice(0, 3).map(x => x.what).join('; ')}` : ''}; next chore: ${chore ? chore.label : 'none'}`;
     }
 if (typeof farmSummaryForAI === 'function') {
   const farm2OrigSummary = farmSummaryForAI;
@@ -306,6 +515,7 @@ function renderFarm2Panel() {
         `<div class="text-2xs text-slate-300">Animals: ${farm2Adults('dairy').length} Jersey, ${farm2Adults('beef').length} Angus, ${X.herd.filter(a => a.calf).length} calves, ${X.flock.n} hens · bunk ${b.bunkDays} d, feeder ${b.feederDays} d · tank ${Math.round(X.tankL)} L${X.herd.some(a => a.sick) ? ` · sick: ${escapeHtml(X.herd.filter(a => a.sick).map(a => a.name).join(', '))}` : ''}</div>`,
         `<div class="text-2xs text-slate-400">Winter feed: need ${Math.round(b.hayNeedKg / 100) / 10} t hay, have ${Math.round(b.hayHaveKg / 100) / 10} t${b.hayComingKg ? ` + ~${Math.round(b.hayComingKg / 100) / 10} t to cut` : ''}${b.hayShortKg ? ` · <span class="text-amber-300">${Math.round(b.hayShortKg / 100) / 10} t short</span>` : ''} · grain ${Math.round(b.grainHaveKg / 100) / 10} of ${Math.round(b.grainNeedKg / 100) / 10} t</div>`,
         `<div class="text-2xs text-slate-400">Store: ${escapeHtml(Object.keys(X.store).filter(k => X.store[k].n > 0).map(k => `${Math.round(X.store[k].n)} ${k === 'eggs' ? 'doz eggs' : k === 'milk' ? 'L milk' : k === 'beef' ? 'qtr beef' : 'kg ' + k}`).join(', ') || 'empty')} · earned ${escapeHtml(farm2Money(X.earned || 0))}</div>`,
+        ...(() => { const dd = farm2DeathsSince(Math.floor(farmDayNow()) - 30); return dd.length ? [`<div class="text-2xs text-rose-300">Died in the last 30 days: ${escapeHtml(dd.slice(0, 4).map(x => x.what).join('; '))}</div>`] : []; })(),
         `<div class="text-2xs text-slate-400">Next: ${escapeHtml(chore ? chore.label : 'nothing pressing')}${last ? ` · last: ${escapeHtml(last.label)}` : ''}</div>`
       ];
       const html = rows.join('');

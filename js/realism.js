@@ -217,7 +217,9 @@ function moonDirection(hour, dayOfYear, out) {
 
 function sunDirection(hour, dayOfYear, out) {
       const decl = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI * (dayOfYear - 81) / 365);
-      const h = (hour - 13) * 15 * Math.PI / 180; // solar noon around 1 pm (daylight time)
+      // solar noon around 1 pm all year: BC keeps UTC-7 the year round from 1 November 2026 (tzdata 2026e:
+      // America/Vancouver goes PDT to MST, UTC-7, and stays), so Kelowna's noon is about 12:50 in winter too
+      const h = (hour - 13) * 15 * Math.PI / 180;
       const sinElev = Math.sin(KELOWNA_LAT) * Math.sin(decl) + Math.cos(KELOWNA_LAT) * Math.cos(decl) * Math.cos(h);
       const elev = Math.asin(Math.max(-1, Math.min(1, sinElev)));
       let cosAz = (Math.sin(decl) - sinElev * Math.sin(KELOWNA_LAT)) / (Math.max(1e-4, Math.cos(elev)) * Math.cos(KELOWNA_LAT));

@@ -701,12 +701,16 @@ function updateCompanionBot(t) {
       const asleep = keloAsleepInBed();
       const nightRest = asleep || (companionIsNightOrSleep() && c.mode !== 'follow');
       const welding = c.mode === 'follow' && state.currentLocKey === 'weld' && !state.isWalking;
-      const carrying = c.mode === 'follow' && typeof carriedObject !== 'undefined' && carriedObject && !state.riding;
+      // What he has in his hands: a load he hauls, not a tool he works with (a hammer at the bench)
+      const held = typeof carriedObject !== 'undefined' ? carriedObject : null;
+      if (held !== c.heldChecked) { c.heldChecked = held; c.heldIsTool = companionHeldIsTool(held); }
+      const carrying = c.mode === 'follow' && held && !c.heldIsTool && !state.riding;
       // It only carries a crate (and counts it) beside him, and only hands tools (and counts them) once it
       // is at its spot by the welding table with him there: not while it is still rolling over.
       // The crate comes out within 4 units of him and goes away past 5.5 (no flicker at the edge, or when
       // he pauses mid-haul); each thing he hauls counts once.
-      c.crateOn = Boolean(carrying && (c.crateOn ? kd < 5.5 : kd < 4));
+      // (it starts only when he sets off walking with the load: standing at a bench isn't hauling)
+      c.crateOn = Boolean(carrying && (c.crateOn ? kd < 5.5 : kd < 4 && state.isWalking));
       const hauling = c.crateOn;
       const weldSpot = companionHomeSpot('weld');
       const atWeld = welding && kd < 3.5 && Math.hypot(weldSpot.x - c.pos.x, weldSpot.z - c.pos.z) < 0.8;
@@ -894,6 +898,15 @@ function companionDt(c, t) {
       const dt = c.lastT === undefined || t < c.lastT ? 0.016 : Math.min(0.1, t - c.lastT);
       c.lastT = t;
       return dt || 0.016;
+    }
+
+// Is the thing in his hands a tool (or a gadget) rather than a load to haul? Asked once per thing he picks up.
+function companionHeldIsTool(o) {
+      const name = o && o.userData && o.userData.itemName;
+      if (!name) return false;
+      if (Array.isArray(state.toolInventory) && state.toolInventory.includes(name)) return true;
+      const k = typeof itemKindOf === 'function' ? itemKindOf(name) : null;
+      return Boolean(k && /tool|hammer|saw|drill|welder|axe|knife|rock breaker|detector|fishing rod|camera|binoculars|telescope|instrument/.test(k.kind));
     }
 
 function companionBumpStat(key) {

@@ -471,3 +471,33 @@ describe('js/companions.js: the ball bounces off the house wall and never rests 
     assert.ok(r.z > -13.15 && r.z < -6.85, `ended inside the house (z ${r.z})`);
   });
 });
+
+describe('js/companions.js: a tool in his hands is not a haul', () => {
+  it('with a hand tool at the bench (standing, then walking) the robot shows and counts no crate', () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, `
+      state.unlockedFeatures.friend.stats = {};
+      state.toolInventory = ['A claw hammer'];
+      // holdAssemblyTool puts the step's tool in his hands (js/assembly.js)
+      var carriedObject = { userData: { itemName: 'A claw hammer' } };
+      companionBot = ${FAKE_BOT(-11, -4.6)};
+      let t = 1000, shown = 0;
+      state.isWalking = false;
+      for (let i = 0; i < 120; i++) { t += 1 / 60; companionBot.pos.x = -11; updateCompanionBot(t); if (companionBot.crate.visible) shown++; }
+      state.isWalking = true;
+      for (let i = 0; i < 120; i++) { t += 1 / 60; companionBot.pos.x = -11; updateCompanionBot(t); if (companionBot.crate.visible) shown++; }
+      const tool = { crates: state.unlockedFeatures.friend.stats.cratesCarried || 0, shown };
+      // A load (not a tool), standing still: still no crate until he sets off walking with it
+      carriedObject = { userData: { itemName: 'A bag of gravel' } };
+      state.isWalking = false;
+      for (let i = 0; i < 60; i++) { t += 1 / 60; companionBot.pos.x = -11; updateCompanionBot(t); }
+      const standing = { crates: state.unlockedFeatures.friend.stats.cratesCarried || 0, shown: companionBot.crate.visible };
+      state.isWalking = true;
+      for (let i = 0; i < 10; i++) { t += 1 / 60; companionBot.pos.x = -11; updateCompanionBot(t); }
+      ({ tool, standing, walking: { crates: state.unlockedFeatures.friend.stats.cratesCarried || 0, shown: companionBot.crate.visible } });
+    `);
+    assert.deepEqual({ ...r.tool }, { crates: 0, shown: 0 });
+    assert.deepEqual({ ...r.standing }, { crates: 0, shown: false });
+    assert.deepEqual({ ...r.walking }, { crates: 1, shown: true });
+  });
+});

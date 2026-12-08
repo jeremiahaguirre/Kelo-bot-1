@@ -3,6 +3,8 @@ const { open } = require('./lib');
 const GFX = process.env.GFX || 'high', TAG = process.env.TAG || 'before', ONLY = (process.env.VIEWS || '').split(',').filter(Boolean);
 (async () => {
   const G = await open({ dsf: 2, port: 8936, gfx: GFX }); const { page, shot, errors } = G;
+  // (LA's scripts load on demand on newer branches)
+  await page.evaluate(() => (typeof ensureLaLoaded === 'function' ? ensureLaLoaded() : null));
   await page.evaluate(() => { laSetUnlocked(true, 'test'); laLife = async () => {}; });
   await page.evaluate(() => laTripTeleport());
   await page.waitForTimeout(9000);

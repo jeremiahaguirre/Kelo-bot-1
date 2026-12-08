@@ -5,6 +5,8 @@ const { open } = require('./lib');
   const t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', ...a);
   const G = await open({ port: 8917 });
   const { page, errors } = G;
+  // (LA's scripts load on demand on newer branches)
+  await page.evaluate(() => (typeof ensureLaLoaded === 'function' ? ensureLaLoaded() : null));
   await page.evaluate(() => {
     laSetUnlocked(true, 'test'); LA_TIME_SCALE = 0.15; walletEarn(50000, 'test', 'test money'); laLife = async () => {};
     window.__segs = [];
@@ -36,7 +38,7 @@ const { open } = require('./lib');
         v.set(sg.a.x, Math.max(sg.a.y, sg.b.y) + h, sg.a.z).addScaledVector(side, off);
         ray.set(v, d); ray.far = len;
         const hit = ray.intersectObjects(solids, false)[0];
-        if (hit) { hits.push({ act: sg.act, at: [Math.round(hit.point.x - LA_ORIGIN.x), Math.round(hit.point.z - LA_ORIGIN.z)], h, mat: hit.object.material.color && hit.object.material.color.getHexString(), seg: [sg.a, sg.b].map(p => [+(p.x - LA_ORIGIN.x).toFixed(1), +(p.z - LA_ORIGIN.z).toFixed(1)]) }); return; }
+        if (hit) { hits.push({ act: sg.act, at: [Math.round(hit.point.x - LA_ORIGIN.x), Math.round(hit.point.z - LA_ORIGIN.z)], h, mat: hit.object.material.color && hit.object.material.color.getHexString(), chain: (() => { const c = []; let q = hit.object; while (q && q !== W.group) { c.push((q.name || q.type) + (q.userData.laKeep ? '*' : '')); q = q.parent; } return c.slice(0, 5).join('<'); })(), y: +Math.max(sg.a.y, sg.b.y).toFixed(2), seg: [sg.a, sg.b].map(p => [+(p.x - LA_ORIGIN.x).toFixed(1), +(p.z - LA_ORIGIN.z).toFixed(1)]) }); return; }
       }
     });
     return { segs: window.__segs.length, solids: solids.length, hits };

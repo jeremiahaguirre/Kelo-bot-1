@@ -86,3 +86,16 @@
   the grip store over a sidewalk was found and fixed just before) -> fixed; wheel + arcade re-run: 0 walk-throughs; 0 page errors.
 - Known: paving still reads mid-grey in daylight; other districts keep their old building sizes inside the full-scale map
   until their turn (owner approval of Hollywood first).
+
+## 2026-12-08 — Hollywood street work on fix/std-la (c6af548), measured
+- No port needed: agent/la 2823f96 (the approved Hollywood street work) is already an ancestor of origin/fix/std-la; each piece
+  checked present on fix/std-la (palm sight lines, real palms, chaparral, paving joints + Walk of Fame stars, real-size lamps,
+  signals, benches, promenade). No branch pushed (fix/std-la-hollywood would be identical to fix/std-la).
+- Gates on fix/std-la c6af548: node --check js/desktop/scripts/tests all pass; duplicate top-level names: none; npm test 133/133;
+  build:site ok (_site 43.9 MB, 166-file manifest); build:web ok (167 scripts + 18 LA scripts bundled).
+- Live walk (Playwright, High, LA loaded through ensureLaLoaded): stroll + Sunset Threads + Bright Byte + Casa Luz + Star Lane,
+  all ok; 0 page errors; walk-through audit 2 hits at Casa Luz's door in the multi-shop run. Not reproduced: Casa Luz alone
+  twice = 0; the door sampled every 100 ms during a visit was fully open (1.00) at every sample around his crossing; the audit's
+  exact rays at the door hit nothing with the door closed, after a visit, or forced open. (The audit tests the scene as it stands
+  at the end of the run; the new real doors from laPolDoor open/close during the visit.)
+- Shots: shots/2026-12-08-stdla/looks-stdla-high-hollywood-{row,west,east}.png.

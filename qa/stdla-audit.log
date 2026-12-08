@@ -1,0 +1,12 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+51s teleport true
+55s activities stroll shop:sunsetThreads shop:brightByte shop:casaLuz shop:starLane
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+394s stroll {"ok":true,"s":339.069} carry false
+743s shop:sunsetThreads {"ok":true,"s":348.203} carry false
+913s shop:brightByte {"ok":true,"s":169.294} carry false
+1047s shop:casaLuz {"ok":true,"s":133.134} carry false
+1183s shop:starLane {"ok":true,"s":135.201} carry false
+1184s segments 137 solids 1531 walk-throughs 2
+1184s    shop:casaLuz 2 [{"act":"shop:casaLuz","at":[94,-200],"h":0.5,"mat":"7a4a26","seg":[[94.6,-198.1],[94.6,-203.9]]},{"act":"shop:casaLuz","at":[95,-200],"h":0.5,"mat":"7a4a26","seg":[[94.6,-203.9],[94.6,-198.1]]}]
+1184s errors 0 []

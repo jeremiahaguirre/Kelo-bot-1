@@ -1,0 +1,13 @@
+[41.9s] ORDER {"shop":[50.825,-17.85,3.141592653589793],"site":[3,"build bay 3 in his big hangar"],"before":25000,"after":3500,"ordered":true,"order":{"price":21500,"inHours":4},"row":{"at":1796719976873,"amount":-21500,"source":"workshop","note":"A used electric forklift and charger for the big hangar (Okanagan Lift Truck Sales)"},"say":"I bought a used electric forklift and its charger for the big hangar: $21,500 from my own earnings. It comes to the Post Office in about 4 hours."}
+[44.7s] QA: delivery wait skipped (arrivesAt set to now)
+[53.2s] MAIL {"from":"Okanagan Lift Truck Sales","name":"An electric forklift for the big hangar","note":"Paid in full from Kelo-1's wallet ($21,500): a used 2 t electric forklift with its charger, for the big hangar."}
+[959.3s] TIMEOUT pickup
+[959.3s] PICKED UP null
+[1406.9s] SET UP {"at":[51.42,-115.35,0],"park":{"x":51.425,"z":-115.35,"rotY":0},"charge":60,"plugged":true,"diary":"yes","charger":true}
+[1418.7s] shot big-hangar-forklift-2-at-its-charger
+[1712.8s] free to start the job true
+[1843.0s] shot big-hangar-forklift-2-carrying
+[1844.2s] released the look-only hold
+[1864.2s] RESULT {"ok":true,"why":null,"from":"parking 4 in the big hangar","drop":{"x":-5,"z":-115.14999999999999},"legs":["drive:103","lift","back:9","drive:98","lower","back:9","drive:83"],"driveS":41,"used":0.21,"diary":"Dear Diary, the engine and propeller parts for my ultralight airplane were on a pallet in parking 4 in the big hangar. I drove the big hangar's own forklift from its charger, picked the pallet up, set it down beside the build and plugged the forklift back in (1 minutes of driving, 0.21% of the battery). Battery at 100%."}
+[1864.3s] CHECK {"framesWithPose":753,"loaded":235,"hits":[],"hitCount":0,"end":[51.43,-115.35],"park":{"x":51.425,"z":-115.35,"rotY":0},"shopBefore":[50.825,-17.85,3.141592653589793],"shopAfter":[50.825,-17.85,3.141592653589793],"charges":[100,99.79]}
+[1864.3s] page errors 0 []

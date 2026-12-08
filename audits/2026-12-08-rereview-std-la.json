@@ -1,0 +1,80 @@
+{
+ "branch": "fix/std-la",
+ "head": "9eff6f6",
+ "date": "2026-12-08",
+ "result": [
+  {
+   "part": "traffic",
+   "items": [
+    {
+     "id": 1,
+     "status": "PARTLY",
+     "evidence": "js/latraffic.js:241 clears `committed` only when `c.committed && v < 0.05 && line > 0`. The common case is a car that commits on amber at speed and then brakes for a car in the box. laDriveLimit(d, v, line, 0) sets stopS = s + line (latraffic.js:133), and laDrive clamps ns to stopS (line 289), so the car comes to rest exactly on the line with line == 0, not > 0. I ran a scratch test (/tmp/claude-0/-home-user-kelo-bot-1/11ef1b8d-4709-5592-8d3c-d96184b34ee6/scratchpad/rv/t1.test.js): route (20,60)->(200,60), EW amber, v = vMax, start 28 or 33 units before the line. The car commits, a stopped car is put in its lane in the box, and EW turns red. The car comes to rest at restLine = 0 with committed still true. When the box car is removed, it drives off on red (minLine -122, signalEw 'red'). The fix only takes effect by floating-point luck: at L0=25 and L0=30 the rest line came out 0 or +6e-6 and it held, which is the case the new test covers (it starts at v=0, 2 units short). The condition should be line > -0.5 (the same margin the hold uses) or line >= -eps. A car that is committed and only slowed to a crawl (v >= 0.05) before the line, for example behind a slow car, also still crosses on red."
+    },
+    {
+     "id": 4,
+     "status": "FIXED",
+     "evidence": "latraffic.js:183-194. Oncoming straight cars are skipped unless d turns left or o.signal==='left'. Every car in T.cars and T.others is driven by laDrive, so each has a signal (lalife.js:498, latraffic.js:223). The lane band of 4.5 u excludes the oncoming lane, whose middle is 5.6 u away (LA_LANE_INNER 2.8 each side). tArr uses Math.max(v,1), so there is no division by zero. I ran scratch simulations. An eastbound right-turner waiting at the line while a westbound left-turner into the same +z street arrives: it held, and the closest the two came was 10.7 u. An eastbound straight car and a westbound left-turner both starting from rest on green: no box overlap (OBB check). Their closest approach was 4.7 u because neither sees the other while v<0.5 (only inBox(0), and both are still outside the box). The same blind spot existed in the old code (ahead > 0.5). No mutual-hold deadlock is possible: a car stopped at its line is outside the box and is not counted. Cars that have passed line -0.5 no longer hold, so mutual holds resolve. la-rules tests: 33/33 pass."
+    },
+    {
+     "id": 5,
+     "status": "FIXED",
+     "evidence": "latraffic.js:144 sets LA_DRIVE_SEE = 115, used at line 148 (along < LA_DRIVE_SEE). The lateral filter |cross| < 2.2 and same > 0.5 still apply, so cars on parallel streets (more than 150 u apart) and cross-street cars are not picked up. One side effect, which is not a safety defect: before a turn, d now reacts to a stopped car up to 115 u along its current straight line beyond the crossing it is turning at, so it slows more than it needs to. The new test 'a stopped car ahead comes into view far enough off' passes."
+    }
+   ],
+   "checked": [
+    {
+     "kind": "item",
+     "id": 1,
+     "status": "PARTLY",
+     "evidence": "js/latraffic.js:241 clears `committed` only when `c.committed && v < 0.05 && line > 0`. The common case is a car that commits on amber at speed and then brakes for a car in the box. laDriveLimit(d, v, line, 0) sets stopS = s + line (latraffic.js:133), and laDrive clamps ns to stopS (line 289), so the car comes to rest exactly on the line with line == 0, not > 0. I ran a scratch test (/tmp/claude-0/-home-user-kelo-bot-1/11ef1b8d-4709-5592-8d3c-d96184b34ee6/scratchpad/rv/t1.test.js): route (20,60)->(200,60), EW amber, v = vMax, start 28 or 33 units before the line. The car commits, a stopped car is put in its lane in the box, and EW turns red. The car comes to rest at restLine = 0 with committed still true. When the box car is removed, it drives off on red (minLine -122, signalEw 'red'). The fix only takes effect by floating-point luck: at L0=25 and L0=30 the rest line came out 0 or +6e-6 and it held, which is the case the new test covers (it starts at v=0, 2 units short). The condition should be line > -0.5 (the same margin the hold uses) or line >= -eps. A car that is committed and only slowed to a crawl (v >= 0.05) before the line, for example behind a slow car, also still crosses on red.",
+     "verdict": {
+      "real": true,
+      "severity": "MEDIUM",
+      "reason": "I could not refute the PARTLY judgement on item 1, so it stands. The code and a re-run of the scratch test both confirm it. At js/latraffic.js:241 `committed` is cleared only when `c.committed && v < 0.05 && line > 0`. When a committed car is held for the box, line 261 calls laDriveLimit(d, v, line, 0). That sets stopS = d.s + max(0, line) (line 133), and line 289 clamps ns to stopS. So the car comes to rest with its front exactly on the stop line, and the next frame computes line = c.s - 1 - front = 0. That fails `line > 0`, so `committed` stays true and `hold = st !== 'green' && !c.committed` stays false. Once the box car leaves, nothing holds it and it drives through on red. I ran /tmp/claude-0/-home-user-kelo-bot-1/11ef1b8d-4709-5592-8d3c-d96184b34ee6/scratchpad/rv/t1.test.js against 9eff6f6. The setup: an EW-amber commit at vMax, a stopped car in the box, then EW red. Results: L0=28 and L0=33 gave restLine 0, committed still true after 30 more frames, then minLine -122.1 with signalEw 'red', which is a red-light run. L0=25 came to rest at exactly 0 but cleared and held, and L0=30 held at restLine +6e-6. So the fix works only when floating-point rounding happens to leave the car just short of the line. The new test starts at v=0, 2 units short, so it never covers the common at-speed case. A suggested fix is `line > -0.5`, the same margin the hold uses. A secondary gap I read in the code but did not run: a committed car that only crawls (v >= 0.05) short of the line, for example behind a slow car, never satisfies the clearing condition."
+     }
+    }
+   ]
+  },
+  {
+   "part": "world",
+   "items": [
+    {
+     "id": 2,
+     "status": "FIXED",
+     "evidence": "js/laloader.js:84 devUnlockOn() uses the same rule as js/lastore.js:38 laTestUnlockOn (typeof KELO_DEV_UNLOCK === 'undefined' || Boolean(KELO_DEV_UNLOCK)). The button is rendered only when it is on (line 100), and the click handler rejects data-la-test-unlock when it is off (line 126). The check runs at click time, after onBoot's setTimeout, so skins.js's `let` is never read in its TDZ. The Buy path (isBuy -> buyLaExpansion) is unchanged. The legit test path is unchanged: loadAll, then laSetUnlocked(true,'test'), with lastore.js:111 checking again. The 'LA loader: unlock for testing follows the dev unlock setting' suite passes (node --test tests/la-rules.test.js: 33/33)."
+    },
+    {
+     "id": 3,
+     "status": "FIXED",
+     "evidence": "js/labridge.js:39 now starts the walk at (T.x1+1.2, T.zTop1+1.5), which is on the Station St sidewalk (walkW+0.8, about z 115). It goes west north of the tower's NE column, past T.zTop1, and enters at x=T.l1 through the north side. The north glass (line 92) only runs from x0+2 to x1 above y 3.6, so the side is open below 3.6. The walk then goes south to the foot of flight A at zA0. On the east side (lines 87-90) the glass is open from dz0=D.z0 to dz1=T.zTop1 above the deck beam (Yd-depth-0.05), and the walk leaves at z=zb, inside that opening. Nothing it passes blocks it: the lift (z < zTop0), the corner columns at zTop1\u00b10.2, the bankNorth lot (z1\u224899.4, below the tower's zLand0\u2248100.9), the cafe (z\u2265138.9) and the sidewalk benches (z\u224892.3/130.7). The place door laPlace(...B.base) is now this sidewalk point, so laNavPlace links it along the sidewalk and no longer through the glass. The test glass-plane check returns [] and startOutside is true."
+    },
+    {
+     "id": 6,
+     "status": "FIXED",
+     "evidence": "js/latrip.js:675 sets laTrip.overBridge on every arrival, before the walk. js/lalife.js:91-92 reads it into laLifeNow.at ('stationBridge' or 'station') and clears it. The stationBridge door is B.up[0], exactly where SB.down ends, so the cached-node lookup in laGoTo matches. The flag is not in any saved state (laTrip is not persisted), so old saves are unaffected. The only gap: an aborted arrival can leave the flag stale for the teleport path (reported under newFindings, LOW)."
+    },
+    {
+     "id": 7,
+     "status": "FIXED",
+     "evidence": "js/lacoast.js:1302-1303: laneX = min(shoreX-55, laPierEndPlan(W.pier).deck.x0-20). W.pier is set by laBuildPier (lacoast.js:380), which runs earlier in the same builder (line 1282), and laPierEndPlan is a function declaration in the LA bundle. Computed values: shoreX\u2248-303.7, sq.a.x\u2248-391.0, deck.x0\u2248-477, so laneX\u2248-497. laBoatCourse offsets x by 0 to -28 (r=14), so the boats sail between x\u2248-497 and -601. That stays at least 20 u seaward of the pier's far deck and its stair landing (both inside deck.x0..x1), and inside the sea plane (lamap.js:289-291, x\u2248-1194..-294). I found nothing else placed out there for the boats to cross."
+    }
+   ],
+   "checked": [
+    {
+     "kind": "new",
+     "title": "laTrip.overBridge is not cleared when an arrival over the bridge is aborted, so a later teleport starts his day at the wrong place",
+     "file": "js/latrip.js",
+     "line": 675,
+     "severity": "LOW",
+     "scenario": "An arrival picks the bridge (overBridge=true), then the trip is aborted before laLife() runs: for example the expansion is switched off and laTripAbortHome runs, or laTrip.abort fires during the SB.down walk. laTripAbortHome does not reset the flag. Later, laTripTeleport (latrip.js ~865, the owner/test path) drops him at the station's street door and calls laLife(), which reads the stale flag. laLifeNow.at becomes 'stationBridge' while he is at the station door, so the stroll filter excludes the wrong place and the laGoTo cached-node lookup misses. Only this test/owner path is affected; a normal arrival reassigns the flag at line 675.",
+     "verdict": {
+      "real": true,
+      "severity": "LOW",
+      "reason": "The code supports the claim, but the effect is small and only shows up in a test/owner path. This diff (4a686be..HEAD) added the flag. latrip.js:675 sets laTrip.overBridge just before the awaited SB.down/toPlaza walks (676-679). Only laLife (lalife.js:91-92) reads and clears it. laTripAbortHome (latrip.js:805-825) sets laTrip.abort, which makes the walks throw 'aborted', but it never resets overBridge. If the arrival is aborted after line 675 and before laLife runs at line 686, the flag stays true. Later, laTripTeleport (latrip.js:843-867) puts him at W.station.street and calls laLife(), so laLifeNow.at becomes 'stationBridge' while he stands at the station's street door. A normal arrival always reassigns the flag at line 675 first, so only teleport is affected, and nothing in js/, desktop/ or tests calls laTripTeleport; it is a console-only owner/test helper. What actually goes wrong is cosmetic. The stroll filter (lalife.js:168) and laCallKuber (lalife.js:579) exclude 'stationBridge' instead of 'station', so his first stroll can pick the station he is standing at. The cached-node lookup at lalife.js:62-63 misses and falls back to laNavNearest, which still gives the right node. If he is leaving LA from that spot, line 138 still walks him to 'station'. There is no teleport, no walking through geometry, no save-compatibility problem and no traffic-rule breach. It is a real stale-state bug of LOW severity."
+     }
+    }
+   ]
+  }
+ ]
+}

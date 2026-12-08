@@ -272,7 +272,7 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
   - `fix/std-la` `2e05204`: Kuber coupe sized to Kelo seated (reclined 36 degrees); final ride proof running.
   - `fix/std-la-look` `05aa67f`: fountains; proof on `qa-results-la-look`.
   - `integrate/std` `df4dba4`: ferry pier, observatory, landmark detail, pallet by forklift or load by load; 251/251. Applying the materials decision next.
-  - `fix/std-workshop` `7bc4576` (5 h old): live door-5/hangar/forklift walk still running.
+  - `fix/std-workshop` `2750f1b` (07:00 UTC): bay lights (M17) and weathering (M15) done, with look proof on `qa-results-workshop` `92b6d67`; npm test 229/229. Item 2 (fresh print/Haas/weld/website-sale runs) still running; then plane-forklift steps a, b, c. M20 (real machine sizes) is open as a layout decision for Jeremiah: the models are compact by design so the shop fits, and real sizes would need a bigger floor plan.
   - `fix/std-la-hollywood`: not pushed yet.
   - Tools: rtk installed on the coordinator, the look machine and (building) the LA machine; Graphify on the coordinator, the look machine and the LA look machine. The honesty machine's safety check refused both even with Jeremiah's relayed OK; they need his approval in that session.
 - **Decided by Jeremiah (2026-12-08):**

@@ -1559,7 +1559,13 @@ function companionBallWallLine(ball, dx, dz, along, wall, lo, hi, doorHalf, cent
     }
 function companionBallHouseHit(ball, dx, dz) {
       if (typeof HOUSE === 'undefined' || !HOUSE || !HOUSE.w) return false;
-      const hx = HOUSE.x, hz = HOUSE.z, w2 = HOUSE.w / 2, d2 = HOUSE.d / 2, door = (HOUSE.doorW || 1.8) / 2;
+      const hx = HOUSE.x, hz = HOUSE.z, w2 = HOUSE.w / 2, d2 = HOUSE.d / 2;
+      // The front door slides open only while Kelo is within 2.8 units of it (js/house.js), and the
+      // opening is only door-high: otherwise the whole front wall is shut
+      const bp = state.botPos;
+      const doorOpen = bp && Math.hypot(bp.x - hx, bp.z - (hz + d2)) < 2.8 && state.currentLocKey !== 'bed'
+        && ball.y < companionGroundY(hx, hz + d2) + (HOUSE.doorH || 3.1);
+      const door = doorOpen ? (HOUSE.doorW || 1.8) / 2 : 0;
       let best = 2, axis = 0, t;
       if ((t = companionBallWallLine(ball, dx, dz, 'z', hz - d2, hx - w2, hx + w2, 0, hx)) >= 0 && t < best) { best = t; axis = 2; }
       if ((t = companionBallWallLine(ball, dx, dz, 'z', hz + d2, hx - w2, hx + w2, door, hx)) >= 0 && t < best) { best = t; axis = 2; }

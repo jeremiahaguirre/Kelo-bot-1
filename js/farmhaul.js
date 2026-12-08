@@ -60,21 +60,31 @@ function farmHaulPlace(P, s, rev) {
       tr.visible = true; tl.visible = true;
       return T;
     }
-// Nobody watching a spot (no pop-in): the camera far from it
-function farmHaulUnseen(p, far = 140) { return typeof camera === 'undefined' || !camera || Math.hypot(camera.position.x - p.x, camera.position.z - p.z) > far; }
+// Nobody watching a spot (no pop-in): beyond the distance the farm's animals and machines are drawn at (the
+// farm's things show within 420 units, js/farm.js farmVisibilityFrame), or outside the camera's view
+const farmHaulSeeV = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+function farmHaulUnseen(p) {
+      if (typeof camera === 'undefined' || !camera || !farmHaulSeeV) return true;
+      if (Math.hypot(camera.position.x - p.x, camera.position.z - p.z) > 450) return true;
+      farmHaulSeeV.set(p.x, (typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(p.x, p.z) : 0) + 1.5, p.z).project(camera);
+      // (behind the camera, or well outside the frame: an 8 m rig can't poke in from beyond this margin)
+      return farmHaulSeeV.z > 1 || Math.abs(farmHaulSeeV.x) > 1.6 || Math.abs(farmHaulSeeV.y) > 1.6;
+    }
 // Drive a leg: forward (or in reverse) at a farm-road speed, slowing for the end; resolves at the end
 function farmHaulDrive(P, rev, mps) {
       return new Promise(resolve => {
         const L = farmHaulLen(P), U = FARM_U;
-        const r = farmHaulV.run = { P, rev, s: rev ? 0 : 0, L, mps, resolve, last: performance.now() };
+        const r = farmHaulV.run = { P, rev, s: 0, L, mps, resolve };
         if (!farmHaulV.truck) { r.s = L; resolve(true); return; }
         farmHaulPlace(P, 0, rev);
       });
     }
 function farmHaulFrame(now) {
+      const fdt = Math.min(0.25, (now - (farmHaulV.lastNow || now)) / 1000) * farmFastK(); farmHaulV.lastNow = now;
+      farmHaulGateFrame(fdt);
       const r = farmHaulV.run;
       if (!r) return;
-      const dt = Math.min(0.25, (now - r.last) / 1000) * farmFastK(); r.last = now;
+      const dt = fdt;
       const U = FARM_U, left = r.L - r.s, v = r.mps * U * Math.max(0.25, Math.min(1, left / (6 * U)));
       r.s = Math.min(r.L, r.s + v * dt);
       const T = farmHaulPlace(r.P, r.s, r.rev);
@@ -95,15 +105,14 @@ function farmHaulCarry(T) {
 function farmHaulGate(open) {
       const g = farmHaulV.trailer && farmHaulV.trailer.userData.gate;
       if (!g) return farmPause(200);
-      return new Promise(resolve => {
-        const t0 = performance.now(), from = g.rotation.y, to = open ? -Math.PI * 0.95 : 0;
-        const step = () => {
-          const k = Math.min(1, (performance.now() - t0) * farmFastK() / 2500);
-          g.rotation.y = from + (to - from) * k;
-          if (k < 1) requestAnimationFrame(step); else resolve(true);
-        };
-        step();
-      });
+      return new Promise(resolve => { farmHaulV.gateAnim = { g, from: g.rotation.y, to: open ? -Math.PI * 0.95 : 0, k: 0, resolve }; });
+    }
+function farmHaulGateFrame(dt) {
+      const a = farmHaulV.gateAnim;
+      if (!a) return;
+      a.k = Math.min(1, a.k + dt / 2.5);
+      a.g.rotation.y = a.from + (a.to - a.from) * a.k;
+      if (a.k >= 1) { farmHaulV.gateAnim = null; a.resolve(true); }
     }
 function farmHaulHide() {
       [farmHaulV.truck, farmHaulV.trailer].forEach(m => { if (m) m.visible = false; });
@@ -118,10 +127,14 @@ async function farmHaulWaitUnseen(p, ms = 180000) {
     }
 
 // The visit. job: { unload: [{ kind, qty }] (bought cattle), hens: n, load: [departure ids] (sold cattle) }
+// (one visit at a time: busy from the moment it is booked until the rig has left the farm; another waits its turn)
 let farmHaulBusy = false;
 async function farmHaulVisit(job) {
+      const tw = Date.now();
+      while (farmHaulBusy && Date.now() - tw < 900000) await farmPause(1000);
       if (farmHaulBusy) return false;
       farmHaulBusy = true;
+      let handedOff = false;
       const X = farm2State(), gotIn = { cattle: [], hens: 0 };
       try {
         const legs = farmHaulLegs(), has3D = farmHaulEnsure3D() && typeof farm2Ensure3D === 'function' && farm2Ensure3D();
@@ -134,16 +147,20 @@ async function farmHaulVisit(job) {
         await farmHaulGate(true);
         const T = farmHaulPose(legs.back, farmHaulLen(legs.back), true), U = FARM_U;
         // bought cattle: they walk off the back of the trailer and in at the pen's south gate
-        (job.unload || []).forEach(({ kind, qty }) => { for (let i = 0; i < qty; i++) gotIn.cattle.push(farm2HaulNewCow(kind, i, qty)); });
-        if (gotIn.cattle.length) {
-          for (let i = 0; i < gotIn.cattle.length; i++) {
-            const a = gotIn.cattle[i];
+        const order = [];
+        (job.unload || []).forEach(({ kind, qty }) => { for (let i = 0; i < qty; i++) order.push([kind, i, qty]); });
+        if (order.length) {
+          for (let i = 0; i < order.length; i++) {
+            const [kind, k, qty] = order[i];
+            if (!farm2TakeIncoming(kind, 1)) continue;   // (already delivered: a reload in the middle of the visit)
+            const a = farm2HaulNewCow(kind, k, qty);
+            gotIn.cattle.push(a);
             X.herd.push(a);
             if (has3D) {
               farmHaulSlot(T, i, farmHaulSlotP);
               const s = farm2NewSprite(a.id, a.kind, farmHaulSlotP.x, farmHaulSlotP.z, 'pen');
               s.ref = a; s.h = Math.atan2(-(T.r.z - T.h.z), T.r.x - T.h.x);
-              const gate = farmWorld(66, FARM2_LAYOUT.pen.d0 + 2.5);
+              const gate = farmWorld(66, FARM2_LAYOUT.pen.d0 + 2.5);   // (in at the loading gate, beside the trailer's rear)
               s.path = [{ x: T.r.x, z: T.r.z }, { x: gate.x, z: gate.z }]; s.pi = 0; s.mode = 'walk';
               farm2V.sprites.set(a.id, s);
             }
@@ -178,15 +195,24 @@ async function farmHaulVisit(job) {
         // the hens come in crates: he carries them from the trailer to the run, three trips
         if (job.hens > 0) gotIn.hens = await farmHaulHens(job.hens, T);
         // and away, down the lane; it leaves the farm once out of sight
+        handedOff = true;
         (async () => {
           try {
             if (farmHaulV.trailer) farmHaulV.trailer.userData.parked = false;
             await farmHaulDrive(legs.out, false, 4.2);
             await farmHaulWaitUnseen(legs.out[legs.out.length - 1], 600000);
-          } finally { farmHaulHide(); }
+          } finally { farmHaulHide(); farmHaulBusy = false; }
         })();
         return gotIn;
-      } finally { farmHaulBusy = false; }
+      } finally { if (!handedOff) { farmHaulHide(); farmHaulV.run = null; farmHaulBusy = false; } }
+    }
+// Take animals off the list of the ones on their way (false: none of that kind left on it)
+function farm2TakeIncoming(kind, n) {
+      const X = farm2State(), q = X.incoming.find(o => o && o.kind === kind && o.qty > 0);
+      if (!q) return false;
+      q.qty -= n;
+      X.incoming = X.incoming.filter(o => o && o.qty > 0);
+      return true;
     }
 // One bought cow off the trailer: bred, due in the spring (as the old parcel did it)
 function farm2HaulNewCow(kind, i, qty) {
@@ -203,17 +229,30 @@ async function farmHaulHens(n, T) {
       let left = n, trips = 0;
       while (left > 0 && trips < 8) {
         const k = Math.min(10, left);
-        await farmGo(from, 240000);
+        trips++;
+        if (!(await farmGo(from, 240000)) && !(await farmGo(from, 240000))) break;
         if (typeof holdJobTool === 'function') holdJobTool(/crate|box|basket/i, 'normal');
         farmSay('Carrying hens', '🐔', `A crate of ${k} hens out of the trailer, across the yard to the run.`);
-        await farmGo(at, 240000);
+        if (!(await farmGo(at, 240000)) && !(await farmGo(at, 240000))) break;
+        const q = X.incoming.find(o => o && o.kind === 'hen' && o.qty > 0);
+        if (!q) { left = 0; break; }   // (already in: a reload in the middle of the visit)
+        const got = Math.min(k, q.qty);
+        farm2TakeIncoming('hen', got);
         if (X.flock.since == null) X.flock.since = Math.floor(farmDayNow());
-        X.flock.n += k; left -= k; trips++;
+        X.flock.n += got; left -= got;
         farm2Place3D();
-        // they step out of the crate where he set it down
-        for (let i = X.flock.n - k; i < X.flock.n; i++) { const s = farm2V.sprites.get('hen' + i); if (s) { s.x = at.x + (Math.random() - 0.5) * 0.6; s.z = run.z0 + 0.6 + Math.random() * 0.4; } }
+        // they step out of the crate where he set it down, in the run; at night (or in rain or frost) they go on
+        // into the coop through the pop door
+        const indoors = farm2HensIndoors();
+        for (let i = X.flock.n - got; i < X.flock.n; i++) {
+          const s = farm2V.sprites.get('hen' + i);
+          if (!s) continue;
+          s.x = at.x + (Math.random() - 0.5) * 0.6; s.z = run.z0 + 0.6 + Math.random() * 0.4; s.path.length = 0; s.pi = 0; s.area = 'run';
+          if (indoors) farm2SendTo(s, 'coop');
+        }
         await farmPause(1500);
       }
+      if (left > 0) farmLog(`Could not get ${left} hens to the run: the driver takes their crates back and brings them on the next trip`);
       if (typeof setCarriedObject === 'function') setCarriedObject(null);
       return n - left;
     }
@@ -229,7 +268,7 @@ async function farm2ReceiveAnimals() {
       farmSay('Waiting for the hauler', '🚚', `The livestock hauler is bringing ${cattle.reduce((s, q) => s + q.qty, 0)} cows${hens ? ` and ${hens} hens` : ''}. Gates open, water on.`);
       const got = await farmHaulVisit({ unload: cattle.map(q => ({ kind: q.kind, qty: q.qty })), hens });
       if (!got) return { type: 'time', label: 'the livestock hauler' };
-      X.incoming = [];
+      // (each animal came off the incoming list as it was delivered; whatever is still on it comes next trip)
       // settling them in: the bunk and the feeder filled on the spot, from what is here
       if (got.cattle.length && typeof farm2FeedCattle === 'function') { const r = await farm2FeedCattle(); if (r !== true) farm2Log('No feed on hand for the new cattle yet'); }
       if (got.hens && typeof farm2FeedHens === 'function') { const r = await farm2FeedHens(); if (r !== true) farm2Log('No feed on hand for the new hens yet'); }
@@ -262,13 +301,15 @@ async function farmHaulSupplies() {
       const what = keys.map(k => `${farmFmt(k, H[k])} of ${FARM_SUPPLIES[k].label}`);
       if (truck && !farmVehicleBlock(truck)) {
         await farmBoard(truck);
-        await farmDrive(truck, po);
+        if (!(await farmDrive(truck, po))) { farmUnboard(truck); return { type: 'time', label: 'getting to the Post Office' }; }
         farmSay('Loading farm supplies', '🚚', `At the Post Office: ${what.slice(0, 4).join(', ')}${what.length > 4 ? ` and ${what.length - 4} more` : ''} into the truck.`);
         await farmPause(3000);
-        await farmDrive(truck, { x: shed.x, z: shed.z + shed.hd + 3 * FARM_U });
+        const back = await farmDrive(truck, { x: shed.x, z: shed.z + shed.hd + 3 * FARM_U });
         farmUnboard(truck);
+        // (still in the truck, wherever it got to: on the books once it is at the shed)
+        if (!back) return { type: 'time', label: 'getting the supplies out to the farm' };
       } else {
-        await farmGo(po, 600000);
+        if (!(await farmGo(po, 600000))) return { type: 'time', label: 'getting to the Post Office' };
         farmSay('Carrying farm supplies', '📦', `From the Post Office: ${what.slice(0, 4).join(', ')}${what.length > 4 ? ` and ${what.length - 4} more` : ''}, out to the farm on the hand truck.`);
         if (typeof holdJobTool === 'function') holdJobTool(/box|crate|bag/i, 'normal');
         await farmPause(2000);

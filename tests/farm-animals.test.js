@@ -142,3 +142,21 @@ describe('farm animals: the routes clear of buildings and fences (FARM-1)', () =
     assert.deepEqual(res, []);
   });
 });
+
+describe('farm animals: delivery is idempotent (review HIGH 2)', () => {
+  it('each animal comes off the incoming list as it is delivered; a reload part way delivers only the rest', () => {
+    const ctx = setup(['js/farmmodels.js', 'js/farm2models.js', 'js/farm2view.js', 'js/farmhaul.js']);
+    run(ctx, `farm2AnimalsArrive('dairy', 3); farm2AnimalsArrive('beef', 3);`);
+    // two cows delivered, then a save and a reload in the middle of the visit
+    run(ctx, `farm2TakeIncoming('dairy', 1); farm2TakeIncoming('dairy', 1);`);
+    const saved = run(ctx, 'JSON.stringify(state.farm.mixed.incoming)');
+    run(ctx, `state.farm.mixed.incoming = JSON.parse(${JSON.stringify(saved)});`);
+    assert.deepEqual(JSON.parse(run(ctx, 'JSON.stringify(farm2Incoming().map(q => [q.kind, q.qty]))')), [['dairy', 1], ['beef', 3]]);
+    let taken = 0;
+    while (run(ctx, `farm2TakeIncoming('dairy', 1)`)) taken++;
+    while (run(ctx, `farm2TakeIncoming('beef', 1)`)) taken++;
+    assert.equal(taken, 4, 'only the 4 not yet delivered');
+    assert.equal(run(ctx, 'farm2Incoming().length'), 0);
+    assert.equal(run(ctx, `farm2TakeIncoming('beef', 1)`), false, 'nothing more');
+  });
+});

@@ -409,7 +409,14 @@ function lowloaderGroundEnd(ll, cargo, path) {
       return { x, z, y: getIslandGroundHeight(x, z) - box.bottom };
     }
 // Recover a broken-down tracked machine to the garage hall on the low-loader. Returns 'towed' when it is there.
+// A recovery in progress (the agent's busy watchdog, js/agent.js, leaves his lock flags alone meanwhile: the
+// ramps, the winch and the chains keep him standing at the rig for minutes, which it took for a stuck lock)
+let llRecovering = false;
 async function lowloaderRecover(v, service) {
+      llRecovering = true;
+      try { return await llRecoverRun(v, service); } finally { llRecovering = false; }
+    }
+async function llRecoverRun(v, service) {
       const plain = n => (typeof plainItem === 'function' ? plainItem(n.name) : n.name).toLowerCase();
       const ll = lowloaderFor();
       if (!ll) {

@@ -45,7 +45,9 @@ const BUILD_TOOLS = {
   drill: { ask: 'A cordless drill', re: /drill(?! bits?)/i },
   // (a big project's stage with a pallet or more of something: Jeremiah, 8 Dec, "he should ask for a forklift
   // if he doesn't already have one"; js/forklift.js drives it)
-  forklift: { ask: 'An electric forklift', re: /fork ?lift|lift truck/i }
+  // (the same letter as the Workshop's own forklift wish, js/forklift.js forkliftWanted: one forklift system,
+  // the shop's truck, which drives out to a site over the roads; a second shop truck is never registered)
+  forklift: { ask: 'An electric workshop forklift', re: /fork ?lift|lift truck/i }
 };
 
 // --- Big projects in stages (the Life panel's "Ideas & Plans": lighthouse, observatory, ferry pier...) ---
@@ -322,7 +324,7 @@ function requestMissing(plan) {
       const ask = (a, cat, why) => { addItemRequest(a, cat, why, `Building a ${plan.name.toLowerCase()}`); (out(a) ? miss.asked : miss.unsent).push(a); };
       miss.asked = []; miss.unsent = [];
       miss.materials.forEach(m => ask(m.ask, 'material', `For the ${plan.name.toLowerCase()} I'm building.`));
-      miss.tools.forEach(t => ask(BUILD_TOOLS[t].ask, 'tool', `I need it to build the ${plan.name.toLowerCase()}.`));
+      miss.tools.forEach(t => ask(BUILD_TOOLS[t].ask, t === 'forklift' ? 'vehicle' : 'tool', t === 'forklift' ? `The ${plan.name.toLowerCase()} takes pallets I can't carry by hand.` : `I need it to build the ${plan.name.toLowerCase()}.`));
       return miss;
     }
 

@@ -317,7 +317,7 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     assert.deepEqual([...runInCtx(ctx, `planFor('mega_lighthouse_1').tools`)], ['hammer', 'forklift']);
     assert.deepEqual([...runInCtx(ctx, `planFor('mega_boathouse_restore_4').tools`)], ['hammer', 'drill']);   // 10 bundles: under a pallet
     assert.ok(runInCtx(ctx, `missingFor(planFor('mega_lighthouse_1')).tools`).includes('forklift'));
-    assert.equal(runInCtx(ctx, `BUILD_TOOLS.forklift.ask`), 'An electric forklift');
+    assert.equal(runInCtx(ctx, `BUILD_TOOLS.forklift.ask`), 'An electric workshop forklift');
     runInCtx(ctx, `state.vehicles.push({ id: 'f', name: 'Electric forklift' });`);
     assert.ok(!runInCtx(ctx, `missingFor(planFor('mega_lighthouse_1')).tools`).includes('forklift'));
   });

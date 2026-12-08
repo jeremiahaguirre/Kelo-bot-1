@@ -1102,6 +1102,63 @@ function megaHoursText(h) {
       const d = Math.floor(h / 24), r = Math.round(h - d * 24);
       return `${d} day${d === 1 ? '' : 's'}${r ? ` and ${r} hour${r === 1 ? '' : 's'}` : ''}`;
     }
+// A pallet out to a site. A pallet of concrete blocks is about 90 blocks of about 16 kg (1.4 t with the
+// pallet): with his forklift (js/forklift.js, as at home) it goes on the forks in one trip; without one,
+// a load at a time, 6 blocks a trip in a wheelbarrow (about 100 kg) or 2 in his hands, out and back,
+// every trip walked. True once it is all at the site.
+const MEGA_PALLET_RE = /pallet/i, MEGA_PALLET_UNITS = 90;
+async function megaHaulPallet(p, g, item, work) {
+      const plain = megaAskName(item), store = TOWN_LOCATIONS.storehouse || { x: 6.4, z: -4.0 };
+      const fl = typeof theForklift === 'function' ? theForklift() : null;
+      const flReady = fl && !(typeof forkliftBusy !== 'undefined' && forkliftBusy) && (typeof forkliftCharge !== 'function' || forkliftCharge(fl) >= 25)
+        && (typeof readyToOperate !== 'function' || readyToOperate(fl.name, fl) === true) && typeof driveVehicle === 'function';
+      if (typeof setCarriedObject === 'function') setCarriedObject(null);
+      if (flReady) {
+        state.moodTitle = `Bringing the forklift for the ${plain}`.slice(0, 80);
+        renderAllUI();
+        await driveVehicle(fl, { x: store.x, z: store.z + 2.5 }, 'Driving the forklift to the Storehouse');
+        if (p.status !== 'gathering') return 'interrupted';
+        const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[fl.id] : null;
+        const pal = typeof palletModel === 'function' ? palletModel(plain) : null;
+        if (m && m.userData.load && pal) m.userData.load.add(pal);
+        state.moodTitle = `Carrying the ${plain} to the ${g.title} site on the forklift`.slice(0, 80);
+        renderAllUI();
+        await driveVehicle(fl, { x: work.x + 2.5, z: work.z }, `Carrying the ${plain} on the forklift`);
+        if (p.status !== 'gathering') return 'interrupted';
+        if (pal && pal.parent) {
+          const wp = pal.getWorldPosition(new THREE.Vector3());
+          pal.parent.remove(pal);
+          pal.position.copy(wp);
+          if (typeof FORKLIFT_SCALE === 'number') pal.scale.setScalar(FORKLIFT_SCALE);
+          scene.add(pal);
+          megaSetDown.push(pal);
+        }
+        if (typeof forkliftCharge === 'function') fl.charge = Math.max(0, forkliftCharge(fl) - 10);
+        state.speechBubble = `The ${plain} is at the site, set down off the forklift.`;
+        return true;
+      }
+      const barrow = ownedItemNames().some(n => /wheelbarrow/i.test(n));
+      const per = barrow ? 6 : 2, trips = Math.ceil(MEGA_PALLET_UNITS / per);
+      for (let t = 1; t <= trips; t++) {
+        if (t > 1) {
+          state.moodTitle = `Back to the Storehouse for more of the ${plain} (${t} of ${trips})`.slice(0, 80);
+          renderAllUI();
+          await megaWalkTo(store);
+          if (p.status !== 'gathering') return 'interrupted';
+        }
+        if (typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(buildItemModel3D(barrow ? 'wheelbarrow' : 'concrete block', { label: false }));
+        state.moodTitle = `Taking ${per} of the ${plain} out ${barrow ? 'in the wheelbarrow' : 'by hand'} (trip ${t} of ${trips})`.slice(0, 80);
+        state.speechBubble = barrow ? 'Six blocks a load in the barrow.' : `No forklift and no wheelbarrow: two blocks a trip, ${trips} trips.`;
+        renderAllUI();
+        await megaWalkTo(work);
+        if (p.status !== 'gathering') return 'interrupted';
+        const bp = state.botPos || {};
+        if (Math.hypot((Number(bp.x) || 0) - work.x, (Number(bp.z) || 0) - work.z) > MEGA_AT_SITE) return 'interrupted';
+        if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, t === trips ? { placed: o => megaSetDown.push(o) } : undefined);
+        await new Promise(r => setTimeout(r, 1500));
+      }
+      return true;
+    }
 // What he set down at a site (the materials, until they are built in or he takes them back)
 const megaSetDown = [];
 // After a reload the materials he set down are no longer drawn: lay them out again where he left them
@@ -1195,6 +1252,12 @@ async function buildMegaStage(p, plan, originLabel) {
             if (!a.item) continue;
             if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(a.item);
             if (p.status !== 'gathering') return 'interrupted';
+            // a pallet (about a tonne) is never carried in his arms: the forklift, or load by load
+            if (MEGA_PALLET_RE.test(a.item)) {
+              const r = await megaHaulPallet(p, g, a.item, work);
+              if (r !== true) return 'interrupted';
+              continue;
+            }
             if (typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function' && typeof carriedObject !== 'undefined' && !carriedObject) setCarriedObject(buildItemModel3D(a.item, { label: false }));
             state.currentLocKey = 'custom';
             state.customPlaceName = `the ${g.title} site`;

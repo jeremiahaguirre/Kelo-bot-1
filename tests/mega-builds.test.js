@@ -265,6 +265,29 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     runInCtx(ctx, `fakeNow = state.megaCureUntil.observatory + 1; state.projects.shift();`);
     assert.equal(runInCtx(ctx, `megaNextStagePlan('observatory').key`), 'mega_observatory_2');
   });
+
+  it('a pallet of blocks goes on his forklift in one trip; without it, 6 blocks a wheelbarrow load or 2 by hand, every trip walked', async () => {
+    const run = async (extra) => {
+      const ctx = setup();
+      runInCtx(ctx, `var walks = 0, drives = []; const arrive0 = waitForArrival;
+        megaWalkTo = async spot => { walks++; state.botPos = { x: spot.x, z: spot.z }; return true; };
+        ${extra}
+        state.projects.unshift({ id: 'pl', key: 'mega_lighthouse_1', status: 'gathering', startedAt: 1 }); giveStage('mega_lighthouse_1');`);
+      assert.equal(await runInCtx(ctx, `buildUntil('pl')`), true);
+      return { walks: runInCtx(ctx, 'walks'), drives: runInCtx(ctx, 'drives.length') };
+    };
+    // by hand: 45 trips out (and 44 back), plus the bags of concrete mix carried out once
+    const hand = await run('');
+    assert.equal(hand.drives, 0);
+    assert.equal(hand.walks, 45 + 44 + 1);
+    const barrow = await run(`state.belongings.push({ name: 'A wheelbarrow', category: 'tool' });`);
+    assert.equal(barrow.walks, 15 + 14 + 1);
+    const fork = await run(`state.vehicles = [{ id: 'f1', name: 'Electric forklift', x: 0, z: 0, charge: 80 }];
+      theForklift = () => state.vehicles[0]; forkliftCharge = v => v.charge; readyToOperate = () => true;
+      driveVehicle = async (v, to) => { drives.push(to); state.botPos = { x: to.x, z: to.z }; return true; };`);
+    assert.equal(fork.drives, 2, 'to the Storehouse and out to the site');
+    assert.equal(fork.walks, 1, 'only the bags walked out');
+  });
 });
 
 // js/woodshop.js wraps buildProject: only a lumber stage of a big project is milled in the woodshop

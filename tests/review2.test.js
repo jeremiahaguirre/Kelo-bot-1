@@ -1,0 +1,112 @@
+'use strict';
+
+// Re-review of fix/std-vehicles2: the blasting plan with its own road staked out, the road works that stop where
+// he could not go, and a machine on a low-loader that is not a parked obstacle
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createGameContext, runInCtx, ROOT } = require('./harness');
+
+describe('machine park: a machine moving with a low-loader is not a parked obstacle (#6)', () => {
+  it('on the deck, on the ramps, or carried: not parked; standing in the yard: parked', () => {
+    const ctx = createGameContext([]);
+    const src = fs.readFileSync(path.join(ROOT, 'js/machinepark.js'), 'utf8');
+    runInCtx(ctx, `var state = { riding: null, vehicles: [] }; var maintTow = null;`);
+    runInCtx(ctx, src.slice(src.indexOf('function parkMoving('), src.indexOf('function parkBody(')));
+    const r = runInCtx(ctx, `(() => {
+      state.vehicles = [{ id: 'L', kind: 'lowloader', load: 'a' }, { id: 'a', kind: 'excavator' }, { id: 'b', kind: 'dozer', broken: { loadingOnto: 'L' } }, { id: 'c', kind: 'dozer', broken: { onLowloader: 'L' } }, { id: 'd', kind: 'dozer' }];
+      return state.vehicles.slice(1).map(v => parkMoving(v));
+    })()`);
+    assert.deepEqual([...r], [true, true, true, false]);
+  });
+});
+
+describe('blasting: a new road plans its blasts with its own line staked out (NEW-1, #8)', () => {
+  it("the real blastRouteCheck, the job's own road edit in the world: the rock on the line is planned", async () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js']);
+    runInCtx(ctx, `
+      state.worldEdits = [{ id: 'own', type: 'road', x: 0, z: 0, toX: 40, toZ: 0, width: 4 }];
+      state.speechBubble = '';
+      var RW_LANE_UNITS = 4, KELO_RADIUS = 0.4;
+      var RW_STEP_RUN = { clear: async () => true };
+      var worldObstacles = [], valleyTrees = [];
+      function offLimits() { return null; }
+      function obstacleProbe() { return { d: 99 }; }
+      // a rocky rise between x 18 and 22 (grade above the blasting threshold, below a cliff)
+      function getAnalyticalGroundHeight(x) { const s = 1.5 * BLAST_ROCK_GRADE; return x <= 18 ? 0 : x >= 22 ? 4 * s : (x - 18) * s; }
+      function segDist(px, pz, e) { const dx = e.toX - e.x, dz = e.toZ - e.z, L = dx * dx + dz * dz; let t = ((px - e.x) * dx + (pz - e.z) * dz) / L; t = Math.max(0, Math.min(1, t)); return Math.hypot(px - e.x - dx * t, pz - e.z - dz * t); }
+      function rwEdit() { return state.worldEdits[0]; }
+      function rwGearOwned() { return null; }
+      function rwSay() {}
+      function rwStock() { return 0; }
+      function savePersistentBrainState() {}
+    `);
+    runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/blasting.js'), 'utf8'));
+    runInCtx(ctx, `blastSafeAt = () => null; blastRetreatSpot = () => ({ x: -60, z: 0 });`);
+    const r = await runInCtx(ctx, `(async () => {
+      const J = { width: 4, editId: 'own' };
+      await RW_STEP_RUN.clear({ title: 'Road', data: J });
+      return { blasts: J.blasts.map(b => [Math.round(b.x), b.done ? 1 : 0]), rules: J.blastsRules === BLAST_RULES_V };
+    })()`);
+    assert.ok(r.blasts.length >= 1, JSON.stringify(r));
+    assert.ok(r.blasts.every(b => b[0] >= 17 && b[0] <= 23 && b[1] === 0), JSON.stringify(r.blasts));
+    assert.equal(r.rules, true);
+  });
+});
+
+describe('road works: what he could not do is not shown or counted (#7)', () => {
+  const rw = () => createGameContext(['js/sitedata.js', 'js/agent.js', 'js/agenda.js', 'js/roadworks.js', 'js/blasting.js'], { setInterval: () => 0, clearInterval: () => {} });
+  const base = `
+    globalThis.HMA_TONNES = 5;
+    var e = { id: 'r1', x: 0, z: 0, toX: 40, toZ: 0, prog: 0, stage: 'primed' };
+    rwEdit = () => e; rwRender = () => {}; rwSay = () => {};
+    rwGearOwned = k => ({ id: k, name: 'A ' + k });
+    hasItem = () => true; hotMixName = () => 'Hot mix asphalt';
+    var used = 0, agg = 0, base = 0;
+    useUpItem = () => { used++; }; rwUse = k => { if (k === 'base') base++; else agg++; }; rwUsedFor = () => {};
+    rwTipTruck = async () => {}; rwStockpileSpot = () => ({ x: 0, z: 0 }); savePersistentBrainState = () => {}; gainSkill = () => {};
+  `;
+  it('the mat drive that stops short: the road shows only what was laid, and nothing counts', async () => {
+    const ctx = rw();
+    const r = await runInCtx(ctx, `(async () => { ${base}
+      let n = 0; driveVehicle = async () => (++n === 3 ? false : true);   // the third drive (the mat) stops short
+      const J = { hmaDone: 0, x: 0, z: 0, toX: 40, toZ: 0, width: 4 }; const res = await RW_STEP_RUN.pave({ title: 'Road', data: J });
+      return { res, prog: e.prog, used, hma: J.hmaDone };
+    })()`);
+    assert.equal(r.res, false); assert.equal(r.used, 0); assert.equal(r.hma, 0);
+    assert.ok(r.prog < 1, 'the stretch is not drawn as finished: ' + r.prog);
+  });
+  it('a mat the roller could not get to is not counted as laid', async () => {
+    const ctx = rw();
+    const r = await runInCtx(ctx, `(async () => { ${base}
+      driveVehicle = async v => v.id !== 'tandemroller';
+      const J = { hmaDone: 0, x: 0, z: 0, toX: 40, toZ: 0, width: 4 }; const res = await RW_STEP_RUN.pave({ title: 'Road', data: J });
+      return { res, hma: J.hmaDone };
+    })()`);
+    assert.deepEqual({ ...r }, { res: false, hma: 0 });
+  });
+  it('runway base: a truck he could not get to tips nothing and uses no base', async () => {
+    const ctx = rw();
+    const r = await runInCtx(ctx, `(async () => { ${base}
+      driveVehicle = async () => false;
+      const res = await rwyBaseSection({ title: 'Runway', data: { runway: true, width: 30, x: 0, z: 0, toX: 400, toZ: 0 } });
+      return { res, base, stage: e.stage };
+    })()`);
+    assert.deepEqual({ ...r }, { res: false, base: 0, stage: 'primed' });
+  });
+  it('culvert headwalls: with no mixer truck nothing is poured', async () => {
+    const ctx = rw();
+    const step = 'drain';   // (the drainage step: ditches, then the culvert headwalls)
+    const r = await runInCtx(ctx, `(async () => { ${base}
+      findVehicle = () => null; hasItem = () => true; holdJobTool = () => {}; var poured = 0; useReadyMixFor = () => { poured++; };
+      driveVehicle = async () => true; waitForArrival = async () => true;
+      const J = { ditched: true, x: 0, z: 0, toX: 40, toZ: 0, width: 4 }; let res;
+      try { res = await RW_STEP_RUN['${step}']({ title: 'Road', data: J }); } catch (err) { res = 'threw ' + err.message; }
+      return { res, poured, headwalls: Boolean(J.headwalls) };
+    })()`);
+    assert.equal(r.poured, 0, JSON.stringify(r));
+    assert.equal(r.res, false, JSON.stringify(r));
+    assert.equal(r.headwalls, false);
+  });
+});

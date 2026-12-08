@@ -139,6 +139,9 @@ Everything new, in LA or anywhere else, must be built at least as real as the ho
 - Workshop machine jobs and building stages take game time: real-world durations on the world clock (`WORLD_DAY_MS` = 12 h real, so 1 world hour = 30 real minutes), driven from the world clock so they survive reloads and hidden tabs, with honest progress and ETA (Jeremiah, 2026-12-07).
 - Keep the 3D printer gift from "his human" at the start of a new game (Jeremiah, 2026-12-07); it is the one standing exception to supplies coming only through Post Office requests.
 - Kelowna sun: solar noon is about 1 pm all year. BC stays on UTC-7 from 1 November 2026 (tzdata 2026e).
+- LA design sheets (Jeremiah, 2026-12-08, "C 102 for Pacific motors, l 102 for pier"): Pacific Motors follows sheet C-102 (Ocean Avenue on its north side, park to the west; C-101's layout turned to match). The pier and beach follow sheet L-102 (diagonal coast, pier at the drawn angle). L-102's diagonal coast differs from C-102's north-south coast, so the coastal streets near the pier must bend to meet it when that district is built. Details: `qa-results-la` shots/sheets/PACIFIC-MOTORS-FEATURES.md and PIER-BEACH-FEATURES.md; feature lists for the other districts are in shots/sheets/*-FEATURES.md.
+- L-102 coast work goes on a separate later branch `fix/std-la-coast`, started from `fix/std-la` only after that branch is reviewed and merged (Jeremiah left it to the coordinator, 2026-12-08). It covers: the diagonal shoreline (lamap ground/sea/surf, LA_BEACH_EDGE, lacoast beach build), the pier realigned to the sheet's angle, Beachfront Blvd and Ocean Ave bent to meet the coast (crossings, Kuber network, traffic loops), and the missing L-102 items (tilting-arm ride, octagonal carousel with deck, US flag on the pier, bike path with yellow centre line, planted medians, south beach parking). Pacific Motors already matches C-102.
+- Big projects (2026-12-08): real material quantities for a build of that size, and build hours shortened to a tenth of the real labour time, in game time.
 
 ## 4. How work is done here (follow this exactly)
 
@@ -270,7 +273,7 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
   - `fix/std-la` `2e05204`: Kuber coupe sized to Kelo seated (reclined 36 degrees); final ride proof running.
   - `fix/std-la-look` `05aa67f`: fountains; proof on `qa-results-la-look`.
   - `integrate/std` `df4dba4`: ferry pier, observatory, landmark detail, pallet by forklift or load by load; 251/251. Applying the materials decision next.
-  - `fix/std-workshop` `7bc4576` (5 h old): live door-5/hangar/forklift walk still running.
+  - `fix/std-workshop` `2750f1b` (07:00 UTC): bay lights (M17) and weathering (M15) done, with look proof on `qa-results-workshop` `92b6d67`; npm test 229/229. Item 2 (fresh print/Haas/weld/website-sale runs) still running; then plane-forklift steps a, b, c. M20 decided by Jeremiah (2026-12-08, "Go real sizes"): workshop machines go to real spec sizes and the shop floor plan grows to fit them, as a staged building change with old-save migration, planned together with plane-forklift step c. A layout plan comes before any code. Jeremiah also requires that the forklift can drive down every aisle and pick up and drop off heavy items at every machine, rack and bay. Aisles are sized for the real forklift, and the proof must show Kelo driving each aisle.
   - `fix/std-la-hollywood`: not pushed yet.
   - Tools: rtk installed on the coordinator, the look machine and (building) the LA machine; Graphify on the coordinator, the look machine and the LA look machine. The honesty machine's safety check refused both even with Jeremiah's relayed OK; they need his approval in that session.
 - **Decided by Jeremiah (2026-12-08):**
@@ -279,7 +282,7 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
   - Plane parts in the workshop (2026-12-08, "start with a to b then c"): all three, in order, each proven before the next: (a) the shop forklift drives the haul road to big-hangar bay 3; (b) a second forklift and charger for the big hangar, ordered through the Post Office and paid from the wallet; (c) a deeper bay 1 for the 6.6 m ultralight, as a staged building change with old-save migration. Sent to the workshop machine.
   - Hollywood Boulevard street work approved. Ported by the old LA expansion machine onto a new branch `fix/std-la-hollywood` from `fix/std-la` (`agent/la` is stale).
 - **Questions open with Jeremiah:**
-  - whether the C-104 station and L-102 pier sheets override C-102;
+  - whether the C-104 station sheet overrides C-102 (L-102 decided for the pier, C-102 for Pacific Motors);
   - whether road-line blasting (which never triggers on this map) should be enabled;
 - **Later:**
   - wear for other machines;

@@ -222,6 +222,25 @@ function assemblyBench(welded = false) {
       return { stand: { x: f.standX, z: f.standZ }, top: { x: f.x, z: f.z }, y: f.top, locKey: null, name: f.name };
     }
 
+// Walking to a spot for the build. When the spot is inside the Workshop (a build bay in its hangar,
+// the welding table or the bench in the north wing) he goes the indoor way (js/workshopbuilding.js,
+// workshopWalkTo): in by the staff door or from where he stands, through doors 4 and 5, round the
+// machines and what is parked, never through a wall. From inside to a spot outside he walks out by a
+// door first. False when there is no clear way (he has said so).
+async function assemblyWalkTo(pos) {
+      const ws = typeof workshopAreaAt === 'function' && typeof workshopWalkTo === 'function';
+      if (ws && workshopAreaAt(pos.x, pos.z)) {
+        if (Math.hypot(state.botPos.x - pos.x, state.botPos.z - pos.z) < 0.3) return true;
+        const ok = await workshopWalkTo(pos, state.moodTitle || 'Walking through the Workshop');
+        state.targetPos = { ...state.botPos };
+        return ok;
+      }
+      if (ws && workshopAreaAt(state.botPos.x, state.botPos.z) && !(await workshopWalkOut())) return false;
+      state.targetPos = { ...pos };
+      await waitForArrival(90000);
+      return true;
+    }
+
 // Cutting, notching, drilling, welding and soldering happen at the bench or welding table;
 // fitting, covering and painting where the build stands
 const ASSEMBLY_FAB_VERBS = ['cut', 'notch', 'drill', 'weld', 'solder'];
@@ -881,18 +900,9 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         state.moodTitle = `Heading to ${site.name}`.slice(0, 80);
         state.speechBubble = `Everything for the ${subProse(sub.name)} is here. Measure twice, cut once.`;
         renderAllUI();
-        if (site.inWorkshop && site.outside && Math.hypot(state.botPos.x - site.outside.x, state.botPos.z - site.outside.z) > 3.5) {
-          if (Math.hypot(state.botPos.x - site.outside.x, state.botPos.z - site.outside.z) > 14 && typeof travelTo === 'function') {
-            await travelTo({ x: site.outside.x, z: site.outside.z }, `Heading to ${site.name}`);
-          } else {
-            state.targetPos = { x: site.outside.x, z: site.outside.z };
-            await waitForArrival(90000);
-          }
-        }
         state.moodTitle = `Building the ${subProse(sub.name)}`.slice(0, 80);
-        state.targetPos = spot;
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await assemblyWalkTo(spot))) { p.waitingOn = 'a clear way to the build'; return false; }
         if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         const face = buildSiteToWorld(site, 0, 0);
         state.botRotY = Math.atan2(face.x - state.botPos.x, face.z - state.botPos.z);
@@ -913,9 +923,8 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
             state.currentLocKey = ws.locKey && TOWN_LOCATIONS[ws.locKey] ? ws.locKey : 'custom';
             state.customPlaceName = state.currentLocKey === 'custom' ? ws.place : null;
             state.moodTitle = ws.bench ? `Taking the ${subProse(sub.name)} parts to ${ws.place}`.slice(0, 80) : `Back to the ${p.bom.name.toLowerCase()}`.slice(0, 80);
-            state.targetPos = { ...ws.pos };
             renderAllUI();
-            await waitForArrival(90000);
+            if (!(await assemblyWalkTo(ws.pos))) { p.waitingOn = `a clear way to ${ws.place}`; return false; }
             if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
           }
           state.botRotY = Math.atan2(ws.face.x - state.botPos.x, ws.face.z - state.botPos.z);
@@ -979,6 +988,8 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.microPose = 'normal';
         state.proceduralMotion = { ...(state.proceduralMotion || {}), sparkBurst: false };
+        // (done in the Workshop for now: out by a door with a clear way, not through the wall)
+        if (typeof workshopWalkOut === 'function') { try { await workshopWalkOut(); } catch (e) { console.warn('walk out', e); } }
         state.isPracticing = false;
         assemblyJobRunning = false;
       }
@@ -1012,11 +1023,11 @@ async function runBuildTests(id, originLabel = 'Inspecting the Build') {
         placeAssemblyMesh(p);
         state.currentLocKey = 'custom';
         state.customPlaceName = site.name;
-        state.targetPos = Number.isFinite(site.standX) && p.bom.site === 'bench' && !site.inWorkshop ? { x: site.standX, z: site.standZ } : buildSiteToWorld(site, 0.8, 1.8);
+        const inspectAt = Number.isFinite(site.standX) && p.bom.site === 'bench' && !site.inWorkshop ? { x: site.standX, z: site.standZ } : buildSiteToWorld(site, 0.8, 1.8);
         state.moodEmoji = '🔍';
         state.moodTitle = `Inspecting the ${p.bom.name.toLowerCase()}`;
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await assemblyWalkTo(inspectAt))) return false;
         if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         for (const t of p.bom.tests) {
           if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
@@ -1172,11 +1183,10 @@ async function learnToFly(originLabel = 'Learning to Fly') {
         const m = assemblyMeshes[p.id] || (p.status === 'complete' ? placeAssemblyMesh(p) : null);
         state.currentLocKey = 'custom';
         state.customPlaceName = site.name;
-        state.targetPos = buildSiteToWorld(site, -0.15, -1.6);
         state.moodEmoji = '🛫';
         state.moodTitle = 'Taxi practice on his strip';
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await assemblyWalkTo(buildSiteToWorld(site, -0.15, -1.6)))) return false;
         while (tr.taxiRuns < 3) {
           state.speechBubble = ['First taxi run: slow, stick back, feet busy on the rudder.', 'Faster now: tail up, then back down. Brakes gently.', 'A crow hop: wheels just off, then straight back down. I can feel it fly!'][tr.taxiRuns] || 'Another taxi run.';
           renderAllUI();

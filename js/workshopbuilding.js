@@ -1589,6 +1589,11 @@ function workshopSite() {
       const wb = wsWingBounds();
       for (let x = wb.x0 + 0.6; x <= wb.x1 - 0.5; x += 0.9) for (let z = wb.z0 + 0.6; z <= wb.z1 - 0.5; z += 0.9) nodes.push({ x, z, wing: true });
       [-1, 0, 1].forEach(k => nodes.push({ x: WS_WING.doors.shop.x + k * 1.2, z: wb.z1, wing: true }));
+      // the hangar (floor 1, through door 5 in the wing's west wall; a coarser grid, it is open floor)
+      // and the way through door 5
+      const hl = wsHangarLocal(), hd = WS_WING.doors.hangar;
+      for (let x = hl.x0 + 0.9; x <= hl.x1 - 0.6; x += 1.5) for (let z = hl.z0 + 0.9; z <= hl.z1 - 0.6; z += 1.5) nodes.push({ x, z, wing: true, hangar: true });
+      [-0.8, 0, 0.8].forEach(k => [hl.x1 - 0.7, (hl.x1 + wb.x0) / 2, wb.x0 + 0.7].forEach(x => nodes.push({ x, z: hd.z + k, wing: true })));
       return {
         key: 'workshop', name: 'Workshop', group: wsGroup, w: WORKSHOP_SITE.w, d: WORKSHOP_SITE.d, floorY: WS_F1,
         hatch: { x: WS_LIFT.x, z: WS_LIFT.z }, entryAngle: Math.PI / 2,
@@ -1598,6 +1603,104 @@ function workshopSite() {
         obstacles: () => wsObstacles(workshopTrip.floor),
         levels: () => 0, camDist: 15, cutFlat: 8
       };
+    }
+
+// The hangar on the Workshop's own grid (x, z from the Workshop's centre). Its east wall stands
+// against the north wing's west wall (and the shop's), with door 5 through to the wing's aisle.
+function wsHangarLocal() {
+      const S = WORKSHOP_SITE, H = WORKSHOP_HANGAR;
+      return { x0: H.x - H.w / 2 - S.x, x1: H.x + H.w / 2 - S.x, z0: H.z - H.d / 2 - S.z, z1: H.z + H.d / 2 - S.z, doorX: H.x - S.x, doorW: H.door.w };
+    }
+
+// Which part of the Workshop's ground floor a world point is in: 'shop', 'wing', 'hangar', or null
+function workshopAreaAt(x, z) {
+      const S = WORKSHOP_SITE, lx = x - S.x, lz = z - S.z, b = wsWingBounds(), h = wsHangarLocal();
+      if (Math.abs(lx) < WS_IN.x && Math.abs(lz) < WS_IN.z) return 'shop';
+      if (lx > b.x0 + 0.15 && lx < b.x1 - 0.15 && lz > b.z0 + 0.15 && lz < b.z1 - 0.15) return 'wing';
+      if (lx > h.x0 + 0.3 && lx < h.x1 - 0.3 && lz > h.z0 + 0.3 && lz < h.z1 - 0.3) return 'hangar';
+      return null;
+    }
+
+// What stands on the floor of the hangar and the wing (parked vehicles, the forklift, the builds in
+// the bays), as circles on the Workshop's grid: each thing's footprint box covered by a row of
+// overlapping circles. (Recounted at most every 1.5 s; the vehicle he is driving is left out.)
+const wsContentsCache = { t: -1e9, out: [] };
+function wsFloorContents() {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (now - wsContentsCache.t < 1500) return wsContentsCache.out;
+      const out = [], S = WORKSHOP_SITE;
+      const add = obj => {
+        if (!obj || typeof THREE === 'undefined' || !THREE.Box3) return;
+        let box = null;
+        try { box = new THREE.Box3().setFromObject(obj); } catch (e) { box = null; }
+        if (!box || box.isEmpty()) return;
+        const x0 = box.min.x - S.x, x1 = box.max.x - S.x, z0 = box.min.z - S.z, z1 = box.max.z - S.z;
+        const w = x1 - x0, d = z1 - z0;
+        if (!(w > 0.05 && d > 0.05) || w > 40 || d > 40) return;
+        const r = Math.min(w, d) / 2, L = Math.max(w, d), n = Math.max(1, Math.ceil((L - 2 * r) / r) + 1);
+        for (let i = 0; i < n; i++) {
+          const t = n === 1 ? 0.5 : i / (n - 1);
+          const x = w >= d ? x0 + r + t * (w - 2 * r) : (x0 + x1) / 2;
+          const z = w >= d ? (z0 + z1) / 2 : z0 + r + t * (d - 2 * r);
+          out.push({ x, z, r: r * 1.15, contents: true });
+        }
+      };
+      const inHere = (x, z) => { const a = workshopAreaAt(x, z); return a === 'hangar' || a === 'wing'; };
+      if (typeof vehicleMeshes !== 'undefined') (state.vehicles || []).forEach(v => {
+        if (workshopTrip.vehicle && workshopTrip.vehicle.id === v.id) return;
+        if (Number.isFinite(v.x) && inHere(v.x, v.z)) add(vehicleMeshes[v.id]);
+      });
+      if (typeof assemblyMeshes !== 'undefined') Object.values(assemblyMeshes).forEach(m => { if (m && m.position && inHere(m.position.x, m.position.z)) add(m); });
+      wsContentsCache.t = now;
+      wsContentsCache.out = out;
+      return out;
+    }
+
+// The ways out on floor 1: the staff door at the front of the shop, and the hangar's big door onto
+// the helipad (several spots along it, whichever are clear of what is parked there). Each is
+// { name, hub (local, where the route inside ends), out (world points beyond it) }.
+function wsExits(site) {
+      const S = WORKSHOP_SITE, h = wsHangarLocal(), y = WS_F1;
+      const outside = siteToWorld(site, site.outside.x, site.outside.z, 0);
+      outside.y = getIslandGroundHeight(outside.x, outside.z);
+      const hub = site.walkIn[site.walkIn.length - 1];
+      const exits = [{ name: 'the staff door', hub: { x: hub.x, z: hub.z }, out: [...site.walkIn.slice().reverse().map(p => siteToWorld(site, p.x, p.z, p.y)), outside] }];
+      const busy = wsObstacles(1);
+      for (let dx = -h.doorW / 2 + 1.2; dx <= h.doorW / 2 - 1.2 + 1e-6; dx += 1.8) {
+        const x = h.doorX + dx, inside = { x, z: h.z1 - 0.7 };
+        if (busy.some(c => Math.hypot(c.x - x, c.z - inside.z) < c.r + 0.5) || busy.some(c => Math.hypot(c.x - x, c.z - (h.z1 + 1.2)) < c.r + 0.5)) continue;
+        const o1 = { x: S.x + x, z: S.z + h.z1 + 0.6 }, o2 = { x: S.x + x, z: S.z + h.z1 + 2.6 };
+        o1.y = getIslandGroundHeight(o1.x, o1.z); o2.y = getIslandGroundHeight(o2.x, o2.z);
+        exits.push({ name: 'the hangar door', hub: inside, out: [siteToWorld(site, x, h.z1 - 0.1, y), o1, o2] });
+      }
+      return exits;
+    }
+
+// Walk out from wherever he is inside, by the nearest door with a clear way to it. No clear way to
+// any of them: he says so and stays where he is (never walks through a wall or a machine). Returns
+// the world point outside he ended at, or null.
+async function wsWalkOut(site, cur) {
+      if (workshopTrip.floor !== 1) cur = await wsChangeFloor(site, cur, 1);
+      const S = WORKSHOP_SITE;
+      const here = indoorTrip.pos ? { x: indoorTrip.pos.x - S.x, z: indoorTrip.pos.z - S.z } : cur;
+      const len = (a, r) => r.reduce((n, p, i) => n + Math.hypot(p.x - (i ? r[i - 1] : a).x, p.z - (i ? r[i - 1] : a).z), 0);
+      // (the nearest few as the crow flies are routed; the shortest clear route wins)
+      const ways = wsExits(site).sort((p, q) => Math.hypot(p.hub.x - here.x, p.hub.z - here.z) - Math.hypot(q.hub.x - here.x, q.hub.z - here.z))
+        .slice(0, 4).map(e => ({ e, route: routeInsideOrNull(site, here, e.hub) })).filter(w => w.route)
+        .sort((p, q) => len(here, p.route) - len(here, q.route));
+      if (!ways.length) {
+        state.speechBubble = "I can't find a clear way out of the Workshop right now. Something is in the way, so I'll stay put until it's moved.";
+        state.moodTitle = 'Waiting inside the Workshop: no clear way out';
+        console.warn('workshop: no clear way out');
+        if (typeof renderAllUI === 'function') renderAllUI();
+        return null;
+      }
+      const { e, route } = ways[0];
+      workshopTrip.exitBy = e.name;
+      const y = wsFloorY(1);
+      await tripWalk([...route.map(p => siteToWorld(site, p.x, p.z, y)), ...e.out]);
+      const end = e.out[e.out.length - 1];
+      return { x: end.x, z: end.z };
     }
 
 function wsObstacles(floor) {
@@ -1615,6 +1718,10 @@ function wsObstacles(floor) {
         // The back wall between the shop and the wing, open at door 4
         const sd = WS_WING.doors.shop;
         for (let x = -WS_IN.x; x <= WS_IN.x; x += 0.5) if (Math.abs(x - sd.x) > sd.w / 2 - 0.2) out.push({ x, z: -WORKSHOP_SITE.d / 2, r: 0.32 });
+        // The hangar's east wall against the wing and the shop, open only at door 5
+        const hl = wsHangarLocal(), wb = wsWingBounds(), hd = WS_WING.doors.hangar, wx = (hl.x1 + wb.x0) / 2;
+        for (let z = wb.z0; z <= WORKSHOP_SITE.d / 2 + 1e-6; z += 0.4) if (Math.abs(z - hd.z) > hd.w / 2 - 0.2) out.push({ x: wx, z, r: 0.32 });
+        out.push(...wsFloorContents());
       } else {
         // The open edge over the high bay (floor 2; the floor-3 deck covers it) and stairwell cutout (floor 3)
         if (floor === 2) for (let z = -WS_IN.z; z <= WS_IN.z; z += 0.8) out.push({ x: -4.4, z, r: 0.5 });
@@ -1631,12 +1738,9 @@ function wsObstacles(floor) {
     }
 
 // Walk inside to a local point on the floor he is on
-function wsWalkTo(site, from, to, { leaving = false } = {}) {
+function wsWalkTo(site, from, to) {
       const y = wsFloorY(workshopTrip.floor);
-      let route = routeInsideOrNull(site, from, to);
-      // (on his way out he still walks out, straight, rather than being put outside by the clean-up;
-      // the routes from every stand to the door are checked clear in tests/workshop-access.test.js)
-      if (!route && leaving) { console.warn('workshop: no clear way out, walking straight'); route = [to]; }
+      const route = routeInsideOrNull(site, from, to);
       if (!route) {
         // No clear way (something parked in the aisle): he says so and the visit stops, never walking through it
         state.speechBubble = "Something is in the way and I can't get through to it. I'll come back when the way is clear.";
@@ -1712,6 +1816,32 @@ function wsSetOpacity(obj, op) {
       }
     }
 
+// Walk to a world spot inside the Workshop (the hangar's build bays, the welding table, the bench)
+// the indoor way: in by the staff door (or from where he stands, if he is already inside), round the
+// machines, through doors 4 and 5, never through a wall. He stays there when it is in the wing or the
+// hangar. True when he got there.
+async function workshopWalkTo(pos, title = 'Walking through the Workshop') {
+      if (!workshopAreaAt(pos.x, pos.z)) return false;
+      if (typeof wsGroup === 'undefined' || !wsGroup) buildWorkshop3D();
+      const stand = { x: pos.x - WORKSHOP_SITE.x, z: pos.z - WORKSHOP_SITE.z };
+      const res = await goIntoWorkshop({ title, endInside: true, stops: [{ stand, floor: 1, act: async () => true }] });
+      return Array.isArray(res) && res[0] === true && Math.hypot(state.botPos.x - pos.x, state.botPos.z - pos.z) < 0.6;
+    }
+
+// He is inside (in the wing or the hangar after a build session): walk out by the nearest clear door
+async function workshopWalkOut(title = 'Heading out of the Workshop') {
+      if (!workshopAreaAt(state.botPos.x, state.botPos.z)) return true;
+      await goIntoWorkshop({ title, stops: [] });
+      return !workshopAreaAt(state.botPos.x, state.botPos.z);
+    }
+
+// (left inside with no clear way out: he tries again every minute while he is free)
+if (typeof perfEvery === 'function') perfEvery(60000, () => {
+  if (!workshopTrip.stuckInside || workshopTrip.active || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return;
+  if (state.isBusy || state.isSleeping || state.isBuilding || state.isPracticing) return;
+  workshopWalkOut('Trying the way out of the Workshop again').catch(e => console.warn('workshop walk out', e));
+});
+
 function goIntoWorkshop(plan) {
       const run = (typeof indoorQueue !== 'undefined' ? indoorQueue : Promise.resolve()).then(() => runWorkshopVisit(plan));
       if (typeof indoorQueue !== 'undefined') indoorQueue = run.catch(() => {});
@@ -1726,7 +1856,11 @@ async function runWorkshopVisit(plan) {
       outside.y = getIslandGroundHeight(outside.x, outside.z);
       const veh = plan.vehicle || null;
       const vehHome = veh ? { x: veh.x, z: veh.z, rotY: veh.rotY || 0 } : null;
-      if (veh && typeof driveVehicle === 'function') {
+      // (already inside, in the wing or the hangar, after a walk that ended there: he starts from where he stands)
+      const startArea = !veh ? workshopAreaAt(state.botPos.x, state.botPos.z) : null;
+      if (startArea) {
+        // (nothing to walk to outside)
+      } else if (veh && typeof driveVehicle === 'function') {
         // He drives it round to the vehicle door first
         const H = WORKSHOP_HANGAR, lane = WORKSHOP_HANGAR_BAYS.find(b => b.key === 'lane');
         const door = plan.driveThrough ? { x: H.x + lane.x, z: H.z + H.d / 2 + 3.0 } : siteToWorld(site, WS_DOORS.vehicle.x, WORKSHOP_SITE.d / 2 + 4.2, 0);
@@ -1757,7 +1891,7 @@ async function runWorkshopVisit(plan) {
       }
       const roofs = typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes.filter(r => r.parent === wsGroup && !wsDeckMeshes.includes(r) && !wsDeck3Meshes.includes(r)) : [];
       const results = [];
-      let cur = null;
+      let cur = null, leftAt = null, tried = false;
       try {
         Object.assign(indoorTrip, {
           active: true, site, pos: { x: state.botPos.x, y: getIslandGroundHeight(state.botPos.x, state.botPos.z), z: state.botPos.z },
@@ -1780,6 +1914,8 @@ async function runWorkshopVisit(plan) {
         } else if (veh) {
           await wsDriveIn(site, veh);
           cur = { x: WS_LIFT.x - WS_LIFT.w / 2 - 0.45, z: WORKSHOP_STATIONS.garage.local.z + 0.8 };
+        } else if (startArea) {
+          cur = { x: state.botPos.x - WORKSHOP_SITE.x, z: state.botPos.z - WORKSHOP_SITE.z };
         } else {
           await tripWalk([outside, ...site.walkIn.map(p => siteToWorld(site, p.x, p.z, p.y))]);
           const hub = site.walkIn[site.walkIn.length - 1];
@@ -1831,14 +1967,23 @@ async function runWorkshopVisit(plan) {
           // (the tour drove back out already)
         } else if (veh) {
           await wsDriveOut(site, veh);
+        } else if (plan.endInside && workshopTrip.floor === 1 && /^(wing|hangar)$/.test(workshopAreaAt(WORKSHOP_SITE.x + cur.x, WORKSHOP_SITE.z + cur.z) || '')) {
+          // (a walk to a spot in the wing or the hangar: he stays there, the build work goes on where he stands)
+          leftAt = { x: indoorTrip.pos.x, z: indoorTrip.pos.z };
         } else {
-          if (workshopTrip.floor !== 1) cur = await wsChangeFloor(site, cur, 1);
-          const hub = site.walkIn[site.walkIn.length - 1];
-          await wsWalkTo(site, cur, hub, { leaving: true });
-          await tripWalk([...site.walkIn.slice().reverse().map(p => siteToWorld(site, p.x, p.z, p.y)), outside]);
+          tried = true;
+          leftAt = await wsWalkOut(site, cur);
         }
         return results;
+      } catch (e) {
+        console.warn('workshop visit', e);
+        return results;
       } finally {
+        // Something went wrong part way (a walk that failed, a stop that threw): he still walks out by a
+        // clear way if there is one. If there is none he stays where he is; he is never put outside.
+        if (!veh && !leftAt && !tried && indoorTrip.active && indoorTrip.pos) {
+          try { leftAt = await wsWalkOut(site, cur || { x: indoorTrip.pos.x - WORKSHOP_SITE.x, z: indoorTrip.pos.z - WORKSHOP_SITE.z }); } catch (e) { console.warn('workshop walk out', e); }
+        }
         indoorTrip.path = null;
         const hold = indoorTrip.resolve;
         indoorTrip.resolve = null;
@@ -1850,7 +1995,11 @@ async function runWorkshopVisit(plan) {
         indoorTrip.crouch = 0;
         state.basementDepth = 0;
         if (veh && workshopTrip.vehicleOut) state.botPos = { ...workshopTrip.vehicleOut };
-        else state.botPos = { x: outside.x, z: outside.z };
+        else if (veh) state.botPos = { x: outside.x, z: outside.z };
+        else if (leftAt) state.botPos = { ...leftAt };
+        else if (indoorTrip.pos) state.botPos = { x: indoorTrip.pos.x, z: indoorTrip.pos.z };   // (where he really is)
+        if (!veh && Number.isFinite(indoorTrip.rotY)) state.botRotY = indoorTrip.rotY;
+        workshopTrip.stuckInside = !veh && !leftAt && Boolean(workshopAreaAt(state.botPos.x, state.botPos.z));
         state.targetPos = { ...state.botPos };
         wsUnhitchTrailer();
         Object.assign(workshopTrip, { active: false, floor: 1, vehicle: null, vehicleAt: null, vehicleOut: null, vehicleHome: null, vehPose: null, liftY: 0, stop: null, anim: null });

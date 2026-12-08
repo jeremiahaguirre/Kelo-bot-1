@@ -2,7 +2,8 @@
 
 Note: L-102 draws the pier, beach and beach shops on a diagonal (the coast running south-west to north-east, Beachfront
 Boulevard and Ocean Avenue crossing at an angle), while C-102 (the master) has the coast running north-south and the pier
-straight out west. The feature list follows L-102/A-105 for what is there and C-102 for where it sits.
+straight out west. DECIDED (Jeremiah, 2026-12-08): follow L-102 for the pier and beach — the diagonal coast, the pier's angle and the
+layout of the beach, as drawn on L-102.
 
 ## 1. The amusement pier (L-102, A-105 top)
 - A long timber pier on piles out over the ocean, with a wide deck at the land end and a narrower walkway out to a far deck.

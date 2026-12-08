@@ -2,7 +2,8 @@
 
 Position: C-102 puts Pacific Motors in the south-east block with Ocean Avenue along its NORTH side and the park to its west;
 C-101 draws Ocean Avenue along the SOUTH side and "Downtown block / back alley" to the north. The two sheets disagree on which
-side faces Ocean Avenue (needs Jeremiah's call; C-102 is the master). C-101 labels the property 300 ft x 300 ft (~91 x 91 m).
+side faces Ocean Avenue. DECIDED (Jeremiah, 2026-12-08): follow C-102 — Ocean Avenue on the north side, the park to the
+west; C-101's layout is turned to match. C-101 labels the property 300 ft x 300 ft (~91 x 91 m).
 
 ## Site (C-101)
 - Edges: north "Downtown block / back alley"; west "Park & open space"; east "LA Station transit corridor" with a landscape

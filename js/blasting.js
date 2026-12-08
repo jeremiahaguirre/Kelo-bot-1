@@ -287,7 +287,8 @@ async function blastRock(at, opts = {}) {
 // A line is fine if it is clear of buildings, town, water, other roads and off-limits ground; trees on it are
 // felled by the dozer; short rocky stretches (up to BLAST_MAX_ROCK units in all) are blasted first.
 const BLAST_MAX_ROCK = 9;
-function blastRouteCheck(x, z, toX, toZ, w) {
+// (ignoreEditId: the road job's own line, already staked out as an edit, is not 'another road')
+function blastRouteCheck(x, z, toX, toZ, w, ignoreEditId = null) {
       const len = Math.hypot(toX - x, toZ - z);
       if (len < 8) return null;
       const dx = (toX - x) / len, dz = (toZ - z) / len, trees = new Set();
@@ -319,7 +320,7 @@ function blastRouteCheck(x, z, toX, toZ, w) {
       if (rock > BLAST_MAX_ROCK) return null;
       // (every blast on it must be one he could fire: clear of buildings and town, and a firing point he can reach)
       if (blasts.some(b => blastSafeAt(b) || !blastRetreatSpot(b, { x, z }))) return null;
-      const near = (state.worldEdits || []).some(e => e.type === 'road' && typeof segDist === 'function' && [0, 0.5, 1].some(f => segDist(x + (toX - x) * f, z + (toZ - z) * f, e) < (e.width || 1.5) / 2 + w / 2 + 1));
+      const near = (state.worldEdits || []).some(e => e.type === 'road' && e.id !== ignoreEditId && typeof segDist === 'function' && [0, 0.5, 1].some(f => segDist(x + (toX - x) * f, z + (toZ - z) * f, e) < (e.width || 1.5) / 2 + w / 2 + 1));
       if (near) return null;
       return { trees: [...trees].map(t => ({ id: t.id, x: t.x, z: t.z })), blasts };
     }
@@ -405,9 +406,11 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.clear) {
         if (!J.blastsChecked || J.blastsRules !== BLAST_RULES_V) {
           // (a job made before this file, or planned under older blasting rules: its line is looked at again now;
           // shots already fired stay done, the ones still to fire are planned under today's rules)
-          const c = blastRouteCheck(e.x, e.z, e.toX, e.toZ, J.width || RW_LANE_UNITS);
+          const c = blastRouteCheck(e.x, e.z, e.toX, e.toZ, J.width || RW_LANE_UNITS, e.id);
           const done = (J.blasts || []).filter(b => b.done);
-          J.blasts = done.concat((c ? c.blasts : []).filter(nb => !done.some(ob => Math.hypot(ob.x - nb.x, ob.z - nb.z) < 4)));
+          // (if the line can't be checked now, the shots it had stay planned rather than being dropped)
+          const fresh = c ? c.blasts : (J.blasts || []).filter(b => !b.done);
+          J.blasts = done.concat(fresh.filter(nb => !done.some(ob => Math.hypot(ob.x - nb.x, ob.z - nb.z) < 4)));
           J.blastsChecked = true;
           J.blastsRules = BLAST_RULES_V;
         }

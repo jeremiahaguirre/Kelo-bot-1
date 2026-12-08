@@ -320,7 +320,8 @@
 
     // 3. Blast boom on blasting (js/blasting.js blastFx)
     if (typeof blastFx !== 'undefined' && blastFx) {
-      if (blastFx !== wsfxLastBlastFx && blastFx.t < 0.6) {
+      // (the recording plays it when it has loaded, js/sfxfiles.js)
+      if (blastFx !== wsfxLastBlastFx && blastFx.t < 0.6 && !(typeof sfxFileOn !== 'undefined' && sfxFileOn.blast)) {
         wsfxLastBlastFx = blastFx;
         const bp = blastFx.root && blastFx.root.position;
         const bAtt = bp ? wsfxDistAtten(bp.x, bp.y, bp.z, 35, 220) : 0.4;
@@ -349,7 +350,7 @@
       nodes.engine.osc1.frequency.setTargetAtTime(freq, t, 0.08);
       nodes.engine.osc2.frequency.setTargetAtTime(freq * 2, t, 0.08);
       nodes.engine.filter.frequency.setTargetAtTime(filt, t, 0.08);
-      nodes.engine.gain.setTargetAtTime(eAtt * (0.024 + norm * 0.028), t, 0.08);
+      nodes.engine.gain.setTargetAtTime(eAtt * (0.024 + norm * 0.028) * (typeof sfxFileOn !== 'undefined' && sfxFileOn.engine ? 0 : 1), t, 0.08);
     } else {
       nodes.engine.gain.setTargetAtTime(0, t, 0.08);
     }
@@ -371,13 +372,13 @@
       : (typeof isRaining === 'function' && isRaining() ? 1 : 0);
     const sheltered = typeof RAIN_SHELTERS !== 'undefined' && typeof state !== 'undefined' && RAIN_SHELTERS.includes(state.currentLocKey);
     if (nodes.rain.filter) nodes.rain.filter.frequency.setTargetAtTime(sheltered ? 520 : 1200, t, 0.3);
-    nodes.rain.gain.setTargetAtTime(rainAmt * (sheltered ? 0.028 : 0.042), t, 0.25);
+    nodes.rain.gain.setTargetAtTime(rainAmt * (sheltered ? 0.028 : 0.042) * (typeof sfxFileOn !== 'undefined' && sfxFileOn.rain ? 0 : 1), t, 0.25);
 
     // 7. Wind ambience scaled by wind strength
     const windAmt = typeof windNow === 'function' ? Math.max(0, Math.min(1, windNow().strength || 0)) : 0;
     const windGain = windAmt > 0.05 ? Math.pow(windAmt, 1.5) * 0.038 : 0;
     nodes.wind.filter.frequency.setTargetAtTime(220 + windAmt * 420, t, 0.25);
-    nodes.wind.gain.setTargetAtTime(windGain, t, 0.25);
+    nodes.wind.gain.setTargetAtTime(windGain * (typeof sfxFileOn !== 'undefined' && sfxFileOn.wind ? 0 : 1), t, 0.25);
 
     // 8. Ocean surf in LA coast / gentle lakefront lap in Home World
     const inLA = typeof laTrip !== 'undefined' && laTrip.inLA;
@@ -394,10 +395,10 @@
       fountAtt = wsfxDistAtten(LA_ORIGIN.x + f1.x, 1.5, LA_ORIGIN.z + f1.z, 10, 52);
     }
     nodes.surf.filter.frequency.setTargetAtTime(fountAtt > surfAtt ? 950 : 260 + waveSwell * 240, t, 0.2);
-    nodes.surf.gain.setTargetAtTime(Math.max(surfAtt * waveSwell * 0.036, fountAtt * 0.026), t, 0.2);
+    nodes.surf.gain.setTargetAtTime(Math.max(surfAtt * waveSwell * 0.036 * (typeof sfxFileOn !== 'undefined' && sfxFileOn.surf ? 0 : 1), fountAtt * 0.026), t, 0.2);
 
     // 9. Occasional distant hawk call in Home World daytime & train horn near stations
-    if (!inLA && typeof wildHawks !== 'undefined' && wildHawks.length && Math.random() < 0.0025) {
+    if (!inLA && typeof wildHawks !== 'undefined' && wildHawks.length && Math.random() < 0.0025 && !(typeof sfxFileOn !== 'undefined' && sfxFileOn.hawk)) {
       const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
       if (dark < 0.5) {
         const osc = nodes.ctx.createOscillator(), g = nodes.ctx.createGain();
@@ -440,7 +441,8 @@
       const wz = ap ? ap.z : ws ? ws.z : -24.7;
       const wAtt = wsfxDistAtten(wx, ap ? ap.y : 1.8, wz, 16, 80);
       nodes.workshop.filter.frequency.setTargetAtTime(isWelding ? 1850 + Math.sin(t * 37) * 450 : 720, t, 0.05);
-      nodes.workshop.gain.setTargetAtTime(wAtt * (isWelding ? 0.028 : 0.020), t, 0.06);
+      const arcRec = isWelding && typeof sfxFileOn !== 'undefined' && sfxFileOn.arc ? 0 : 1;
+      nodes.workshop.gain.setTargetAtTime(wAtt * (isWelding ? 0.028 : 0.020) * arcRec, t, 0.06);
       nodes.workshop.osc.frequency.setTargetAtTime(isMachining ? 132 : 96, t, 0.06);
       nodes.workshop.oscGain.setTargetAtTime(wAtt * (isMachining ? 0.020 : 0.008), t, 0.06);
     } else {
@@ -450,7 +452,7 @@
 
     // 11. Subtle surface-aware footsteps when Kelo-1 is walking outdoors
     const walking = typeof state !== 'undefined' && state.isWalking && !state.riding;
-    if (walking && (!wsfxLastStepAt || now - wsfxLastStepAt > 420)) {
+    if (walking && !(typeof sfxFileOn !== 'undefined' && sfxFileOn.steps) && (!wsfxLastStepAt || now - wsfxLastStepAt > 420)) {
       wsfxLastStepAt = now;
       let surf = 'grass';
       if (inLA) {

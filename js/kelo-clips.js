@@ -506,7 +506,7 @@ const KELO_CLIP_DEFS = {
     [0, { root: 1, tilt: 1 }],
     [0.45, keloClipSquat(0.42, { bodyX: 0.6, headX: 0.45, lArmX: -0.5, rArmX: -0.9, rElbowX: -0.6, rGrip: 0.8, root: 0.9, tilt: 0.75 }), 's'],
     [1.05, { lLegX: -1.4, rLegX: -1.4, lKneeX: 1.5, rKneeX: 1.5, lift: -0.12, bodyX: 0.55, headX: 0.42, lArmX: -0.5, rArmX: -0.6, root: 0.3, tilt: 0.45 }, 's'],
-    [1.6, kpm(KP.coupe, { lLegX: -1.6, rLegX: -1.6, lKneeX: 1.3, rKneeX: 1.3, bodyX: 0.05, headX: 0.1, root: 0.06, tilt: 0.08 }), 's'],
+    [1.6, kpm(KP.coupe, { lLegX: -1.6, rLegX: -1.6, lKneeX: 1.3, rKneeX: 1.3, bodyX: -0.4, headX: 0.35, root: 0.06, tilt: 0.08 }), 's'],
     [2.05, kpm(KP.coupe, { root: 0, tilt: 0 }), 'b']] },
   coupeRide: { k: [
     [0, kpm(KP.coupe)],

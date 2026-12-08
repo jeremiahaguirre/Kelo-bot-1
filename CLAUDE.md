@@ -15,6 +15,6 @@
 - **Script bundling (`scripts/build-lib.mjs`):** All `js/*.js` scripts in `index.html` are concatenated into one global scope (`js/kelo.<hash>.js`), and the 19 LA modules (`js/laloader.js`, `LA_FILES`) into `js/kelo-la.<hash>.js`. Never introduce duplicate top-level `let`/`const`/`class` declarations across files, and never reference a `const`/`let` declared later in the bundle from top-level code or hoisted functions called by earlier scripts.
 - **Verification before merging:**
   - Syntax check: `for f in js/*.js desktop/*.js scripts/*.mjs tests/*.js; do node --check "$f" || exit 1; done`
-  - Unit tests: `npm test` (289/289 passing on main after the PR #134 animals merge; run `npm ci` first so three is 0.187)
+  - Unit tests: `npm test` (292/292 passing on main after the PR #137 animals follow-up merge; run `npm ci` first so three is 0.187)
   - Site & mobile bundles: `npm run build:site` (`_site/`) and `npm run build:web` (`www/`)
 - **Releases:** Never push git tags or create GitHub Releases without explicit approval from Jeremiah.

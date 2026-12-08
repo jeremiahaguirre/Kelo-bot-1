@@ -1,0 +1,8 @@
+[158.1s] LEG bay 1 from outside {"ok":true,"to":{"x":34.45,"z":-12.950000000000001},"at":{"x":34.45,"z":-12.950000000000001}}
+[228.6s] LEG weld table from the hangar {"ok":true,"to":{"x":50.7,"z":-23.450000000000003},"at":{"x":50.7,"z":-23.450000000000003}}
+[255.1s] LEG bay 2 from the weld table {"ok":true,"to":{"x":28,"z":-10.1},"at":{"x":28,"z":-10.1}}
+[273.8s] LEG door 5 (wing side) {"ok":true,"at":{"x":46.2,"z":-18}}
+[289.2s] shot door5
+[303.9s] OUT {"ok":true,"by":"the hangar door","at":{"x":41,"z":-5.4},"say":"Wait... where did this come from? A whole Workshop, three floors, a hangar, machines everywhere. Is this... mine?"}
+[309.8s] RESULT {"pathSegs":19,"pathHits":[],"pathHitCount":0,"pathWallCrossings":0,"sampleGapMs":{"median":790,"p95":2653,"max":6250},"samples":265,"insideSamples":208,"inWallOrMachine":0,"ex":[],"door5Crossings":4,"wallCrossings":1,"maxStep100ms":11.561}
+[310.3s] pageerrors 0 []

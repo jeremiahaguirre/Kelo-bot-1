@@ -1,0 +1,12 @@
+[24.6s] seeded old save {"s1":[1,32.45,-17]}
+[61.6s] AFTER RELOAD {"forklifts":[["fk1",50.83,-17.85,3.142]],"park":[50.825,-17.85],"planes":[["veh-plane",32.5,-17]],"builds":[["stuck","gathering",3,"build bay 3 in his big hangar"],["old","finished",1,"build bay 1 in his hangar"]],"diary":["Dear Diary, I wonder what's over by Raised Cedar Planters… Let's go see!","Dear Diary, my ultralight airplane build was sitting in build bay 1 right on top of another airplane. I moved the build to build bay 3 in his big hangar, everything I had done on it kept. My finished plane stays where it is parked, ready to fly.","Dear Diary, a second forklift was showing that never came in the mail; I took it off the floor, nothing of mine is gone; and my forklift was standing away from its charger, so I parked it back in its charging box in the north wing.","Dear Diary, while nobody was around I looked up \"128th Air Refueling Wing\" and drifted from 128th Air Refueling Wing to 109th Airlift Squadron. The 109th Airlift Squadron is a unit of the Minnesota Air National Guard 133d Airlift Wing located at Minneapolis–Sa"],"forkliftInWall":false}
+[92.9s] shot A-same-view-as-jeremiah
+[125.6s] shot A-wing-charger
+[129.7s] pageerrors A 0 []
+[163.4s] B setup {"fk":[50.825,-17.85,3.141592653589793],"mesh":[50.825,-17.85,3.141592653589793],"site":[2,28,-10.299999999999999,"build bay 2 in his hangar"]}
+[373.5s] shot B-forklift-carrying-to-build
+[381.2s] released forklift hold (look-only)
+[408.0s] B RESULT {"ok":true,"plan":{"start":{"x":-2.675,"z":-10.75,"ry":3.141592653589793},"from":"parking bay 1","drop":{"x":-22.9,"z":-5},"legs":["drive:100","lift","back:9","drive:41","lower","back:9","drive:123"]},"say":"The frame parts are beside the go-kart. Forklift back on charge at 93%.","diary":"Dear Diary, the frame parts for my go-kart were on a pallet in parking bay 1. I drove the forklift from its charger through door 5, picked the pallet up, set it down beside the build and plugged the forklift back in. Battery at 93%."}
+[408.9s] B CHECK {"framesWithPose":38,"rendered":106,"loadedFrames":10,"hits":[],"hitCount":0,"door5Crossings":2,"wallCrossings":0,"maxStepPerFrame":5,"endAt":[50.83,-17.85,3.142],"park":[50.825,-17.85,3.141592653589793],"pallets":[{"what":"frame parts","x":30.600000000000005,"z":-12.1,"at":1796698069951}]}
+[423.0s] shot B-pallet-by-the-build
+[425.2s] pageerrors B 0 []

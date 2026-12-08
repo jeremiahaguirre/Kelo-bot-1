@@ -316,3 +316,18 @@ Files are in qa/workshop-audit/drive3/: log.txt, and 01-midprint-Printing_a_PETG
 - **Other observations, not counted as findings:**
   - A second brain sculpture ("Abstract study…") was welded and then carried into the Museum properly (1510–1710 s).
   - "Kelo-1 used up: FDM-printed PETG bracket" at 1233 s, after a "Show off" decision. Not investigated.
+
+## Corrections after the coordinator's independent check (2026-12-07)
+Six skeptics re-checked this report against the code on main, using node models. These parts were wrong or incomplete:
+- **H3, durations.** My numbers were wrong.
+  - The real code: a 3D print takes 9–42 s (printer.js:22, :644). The Haas cut takes 9 s, plus 1.5–2.2 s for each set-up step (cnc.js:314–325). EDM takes 7 s (shopmaker.js:361) or 4 s (additive.js:394). A router job takes 9 s.
+  - The world clock: WORLD_DAY_MS is 12 real hours (worldclock.js:6). Curing, concrete and roads already run on world hours.
+  - **Jeremiah decided (20:03 UTC):** Workshop machine jobs take game time, with real-world durations on the world clock (one world hour = 30 real minutes).
+- **M2, the welcome 3D printer.** **Jeremiah's choice: keep it.** Sending "A 3D printer" at the start of a new game stays as it is. It is not a defect.
+- **M9.** The overlap is not two workshop.js jobs. It is runWeldJob (sculptures) against shopmaker.js makerWeldRun (shop jobs). The busy watchdog in agent.js also cleared isBuilding after 45 s, which let other activities start in the middle of a weld.
+- **M8.** The long slide is real on the outdoor path. Inside the Workshop the behaviour is different: the trip places him every frame, which caused the 40 s waits of M7.
+- **M15.** hvGrime is not used. There is some surface detail, though: the cladding ribs are a map plus a bump map. "No surface detail at all" was wrong.
+- **M17.** lightPower and ownLight do not exist anywhere in js/. The Workshop has hemisphere light, sun, emissive lenses and a PointLight used only during trips. The fix is real bay lights, like house.js:576 roomLight, switched with wsLights.
+- **M20.** The bench (0.61 m), the weld table (0.575 m) and the router bed (1.56 × 1.0 m) are confirmed. The Haas body is 1.34 / 1.47 m (machinemodels.js:1368), not 0.97 m. It is still undersized. Sizes should use the manufacturers' spec sheets.
+- **H4.** Confirmed by a node model of the queue chain, which never resolves. The agent.js watchdog only clears flags, so it does not end the lock-up.
+- **H7** (from the welding run) was confirmed by the coordinator reading the code.

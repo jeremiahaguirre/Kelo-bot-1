@@ -585,8 +585,10 @@ describe('LA loader: ready callbacks wait for every LA file', () => {
     const ran = [];
     ctx.__ran = ran;
     // each file "runs" on its onload: lawallet.js for real, the 2nd file queues a callback that needs latrip.js's laState
-    const nFiles = (require('fs').readFileSync(require('path').join(__dirname, '..', 'js/laloader.js'), 'utf8').match(/'\.\/js\/la[a-z]+\.js'/g) || []).length;
-    for (let i = 0; i < nFiles; i++) {
+    // as many files as js/laloader.js lists
+    const n = (require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'laloader.js'), 'utf8').match(/'\.\/js\/la\w+\.js'/g) || []).length;
+    assert.ok(n >= 18, 'loader lists ' + n + ' files');
+    for (let i = 0; i < n; i++) {
       await wait(5);
       const s = appended[i];
       assert.ok(s, 'file ' + i + ' was requested');
@@ -595,7 +597,7 @@ describe('LA loader: ready callbacks wait for every LA file', () => {
       if (/latrip\.js$/.test(s.src)) runInCtx(ctx, `globalThis.laState = () => ({})`);
       s.onload();
       await wait(5);
-      if (i < nFiles - 1) assert.equal(ran.length, 0, 'nothing ran before the last file (after ' + s.src + ')');
+      if (i < n - 1) assert.equal(ran.length, 0, 'nothing ran before the last file (after ' + s.src + ')');
     }
     await loading;
     await wait(10);

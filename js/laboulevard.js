@@ -70,4 +70,63 @@ function laBuildBikePath(W) {
       W.bikePath = B;
     }
 
-LA_BUILDERS.push(function laBoulevardMedians(W) { laBuildMedians(W); laBuildBikePath(W); });
+// Beach parking at the south end (L-102): south of Ocean Avenue between the promenade and the south beach shops,
+// sheet x 360-535, y 1250-1435 (45 x 48 m). Real sizes: stalls 2.7 x 5.5 m (4.32 x 8.8 units) at right angles to two
+// 7.3 m (11.7 unit) aisles that run north-south from the entrance on Ocean Avenue, a turning loop across the south
+// end, wheel stops, planted edges, lamp posts, a pay station and its sign. Some stalls have cars in them.
+function laBeachParkingPlan() {
+      const a = laSheet(360, 1250), b = laSheet(535, 1435), stallW = 4.32, stallD = 8.8, aisle = 11.7, edge = 2.4;
+      const x0 = a.x + edge, rowsX = [];
+      // across: stalls | aisle | stalls stalls | aisle | stalls
+      let x = x0;
+      rowsX.push({ x0: x, x1: x + stallD, face: 1 }); x += stallD;
+      const aisle1 = { x0: x, x1: x + aisle }; x += aisle;
+      rowsX.push({ x0: x, x1: x + stallD, face: -1 }); x += stallD;
+      rowsX.push({ x0: x, x1: x + stallD, face: 1 }); x += stallD;
+      const aisle2 = { x0: x, x1: x + aisle }; x += aisle;
+      rowsX.push({ x0: x, x1: x + stallD, face: -1 }); x += stallD;
+      const zTop = a.z + 3.0, loop = { z0: b.z - edge - aisle, z1: b.z - edge }, n = Math.floor((loop.z0 - zTop) / stallW);
+      const stalls = [];
+      rowsX.forEach((r, ri) => { for (let i = 0; i < n; i++) stalls.push({ x: (r.x0 + r.x1) / 2, z: zTop + (i + 0.5) * stallW, face: r.face, x0: r.x0, x1: r.x1, row: ri }); });
+      return { a, b, x0, x1: x, zTop, stallW, stallD, aisles: [aisle1, aisle2], loop, stalls, entryX: (aisle1.x0 + aisle1.x1) / 2, exitX: (aisle2.x0 + aisle2.x1) / 2 };
+    }
+function laBuildBeachParking(W) {
+      const P = laBeachParkingPlan(), M = laMaterials(), g = new THREE.Group(), C = LA_CURB, y = laGroundLocal(P.entryX, P.a.z) + 0.02;
+      g.name = 'la-beach-parking';
+      const w = P.b.x - P.a.x, d = P.b.z - P.a.z, cx = (P.a.x + P.b.x) / 2, cz = (P.a.z + P.b.z) / 2;
+      const shrub = new THREE.MeshStandardMaterial({ color: 0x3f6b2e, roughness: 0.9 });
+      laBox(g, w, 0.06, d, M.asphalt, cx, y + 0.03, cz, { shadow: false });
+      // stall lines, wheel stops
+      P.stalls.forEach(s => {
+        laBox(g, P.stallD, 0.012, 0.1, M.paint, s.x, y + 0.066, s.z - P.stallW / 2, { shadow: false });
+        laBox(g, 0.25, 0.12, 1.6, M.concrete, s.face > 0 ? s.x0 + 0.6 : s.x1 - 0.6, y + 0.12, s.z);
+      });
+      [...new Set(P.stalls.map(s => s.row))].forEach(ri => { const r = P.stalls.filter(s => s.row === ri), last = r[r.length - 1]; laBox(g, P.stallD, 0.012, 0.1, M.paint, last.x, y + 0.066, last.z + P.stallW / 2, { shadow: false }); });
+      // the aisles' arrows (in at the west aisle, out at the east one)
+      P.aisles.forEach((al, i) => { const ax = (al.x0 + al.x1) / 2; for (let z = P.zTop + 8; z < P.loop.z0 - 4; z += 18) laBox(g, 0.5, 0.012, 2.4, M.paint, ax, y + 0.066, z, { shadow: false }); });
+      // planted edges east and west, low shrubs; lamp posts along the middle double row; the pay station and its sign
+      [P.a.x + 1.0, P.b.x - 1.0].forEach(x => { laBox(g, 2.0, C, d - 2, M.concrete, x, y + C / 2, cz); for (let z = P.a.z + 3; z < P.b.z - 2; z += 3.4) laBox(g, 1.1, 0.6, 1.1, shrub, x, y + C + 0.3, z); });
+      const midX = (P.aisles[0].x1 + P.aisles[1].x0) / 2;
+      const lamps = [];
+      for (let z = P.zTop + 10; z < P.loop.z0; z += 26) lamps.push({ x: midX, z, r: 0 }, { x: midX, z: z + 13, r: Math.PI });
+      const ps = { x: P.entryX + 7.0, z: P.zTop - 1.0 };
+      laBox(g, 0.6, 1.6, 0.4, M.steel, ps.x, y + 0.8, ps.z); laBox(g, 0.45, 0.35, 0.05, M.glass, ps.x, y + 1.35, ps.z + 0.23, { shadow: false });
+      if (typeof laSignPlane === 'function') { const sg = laSignPlane('BEACH PARKING · PAY HERE', 4.0, 0.8, { bg: '#1e3a5f' }); sg.position.set(ps.x, y + 4.2, ps.z); g.add(sg); laBox(g, 0.12, 4.2, 0.12, M.steel, ps.x - 2.1, y + 2.1, ps.z); laBox(g, 0.12, 4.2, 0.12, M.steel, ps.x + 2.1, y + 2.1, ps.z); }
+      // the driveway in from Ocean Avenue, across the sidewalk
+      const oa = W.streets && W.streets.hs.find(s => s.name === 'Ocean Avenue');
+      if (oa) { const z0 = oa.z + LA_ROAD_HALF, z1 = P.a.z; [P.entryX, P.exitX].forEach(x => laBox(g, 11.7, 0.03, z1 - z0, M.asphalt, x, C + 0.016, (z0 + z1) / 2, { shadow: false })); }
+      laMergeStatic(g);
+      W.group.add(g);
+      // cars in about two stalls in five, nose to the wheel stop
+      const colors = [0xb91c1c, 0x1d4ed8, 0xf8fafc, 0x111827, 0x6b7280, 0xe5e7eb, 0x0f766e, 0xca8a04];
+      P.stalls.forEach((s, i) => {
+        if ((i * 7 + s.row * 3) % 5 > 1) return;
+        const car = laCarModel(colors[i % colors.length], { pickup: i % 9 === 0 });
+        car.position.set(s.x, y, s.z); car.rotation.y = s.face > 0 ? Math.PI : 0;
+        W.group.add(car);
+      });
+      if (typeof laStreetLamps === 'function') laStreetLamps(W, lamps);
+      W.beachParking = P;
+    }
+
+LA_BUILDERS.push(function laBoulevardMedians(W) { laBuildMedians(W); laBuildBikePath(W); laBuildBeachParking(W); });

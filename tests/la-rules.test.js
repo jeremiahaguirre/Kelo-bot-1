@@ -677,3 +677,23 @@ describe('LA promenade: bike path', () => {
     assert.ok(r.B.laneN > r.B.mid && r.B.laneS < r.B.mid);
   });
 });
+
+// Beach parking at the south end (js/laboulevard.js, L-102)
+describe('LA beach parking', () => {
+  const ctx = createGameContext([]);
+  runInCtx(ctx, `var LA_ROAD_HALF = 11.6, LA_WALK_W = 6.4, LA_CURB = 0.15, LA_LANE_INNER = 2.8, LA_K = 0.416, LA_BUILDERS = [];
+    function laSheet(px, py) { return { x: (px - 1000) * LA_K, z: (py - 746) * LA_K }; }`);
+  loadScript(ctx, 'js/laboulevard.js');
+  const r = runInCtx(ctx, `(() => { const P = laBeachParkingPlan(); return { P, n: P.stalls.length, oaSouthWalk: 190.9 + LA_ROAD_HALF + LA_WALK_W, prX1: (345 - 1000) * LA_K, shopsX0: (548 - 1000) * LA_K }; })()`);
+  it('has real stalls (2.7 x 5.5 m) on 7.3 m aisles, about fifty of them', () => {
+    assert.ok(Math.abs(r.P.stallW / 1.6 - 2.7) < 1e-9 && Math.abs(r.P.stallD / 1.6 - 5.5) < 1e-9);
+    assert.ok(Math.abs((r.P.aisles[0].x1 - r.P.aisles[0].x0) / 1.6 - 7.3125) < 1e-9);
+    assert.ok(r.n >= 40 && r.n <= 70, `${r.n}`);
+  });
+  it('fits south of Ocean Avenue between the promenade and the south beach shops', () => {
+    assert.ok(r.P.a.z >= r.oaSouthWalk, 'off the sidewalk');
+    assert.ok(r.P.a.x >= r.prX1 && r.P.b.x <= r.shopsX0, 'between the promenade and the shops');
+    assert.ok(r.P.x1 <= r.P.b.x, 'its rows inside it');
+    assert.ok(r.P.stalls.every(s => s.z + r.P.stallW / 2 <= r.P.loop.z0 + 1e-9), 'the turning loop clear');
+  });
+});

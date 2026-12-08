@@ -48,7 +48,7 @@ function laState() {
 const laTrip = {
   phase: 'home', busy: false, train: null, homePath: null, homeStopS: 0, station: null,
   walkRoot: null, inLA: false, cam: null, camCur: null, reason: '', abort: false, ticket: null,
-  saved: null, homeHidden: false, inHall: false
+  saved: null, homeHidden: false, inHall: false, overBridge: false
 };
 
 function laTripPhase() { return laTrip.phase; }
@@ -672,7 +672,8 @@ async function laArriveLA(W) {
       // the train stays in the station (its doors shut) until he goes home. Out to the street, or (half the
       // time) up to the footbridge and over it to the downtown plaza (js/labridge.js)
       const SB = laWorld.stationBridge;
-      if (SB && Math.random() < 0.5) {
+      laTrip.overBridge = Boolean(SB && Math.random() < 0.5);
+      if (laTrip.overBridge) {
         await laWalk(L.toPlaza.slice(0, 3).map(p => ({ x: p.x, z: p.z, y: p.y })));
         await laWalk(SB.down.map(p => ({ x: p.x + LA_ORIGIN.x, z: p.z + LA_ORIGIN.z, y: p.y })), 1.4);
       } else await laWalk(L.toPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));

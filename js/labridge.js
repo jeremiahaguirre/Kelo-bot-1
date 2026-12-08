@@ -34,6 +34,9 @@ function laBridgePlan(hall, floorY) {
       // tread on the way (so his path follows the steps), the landings, the deck and the mezzanine
       const up = [];
       const P = (x, z, y) => up.push({ x, z, y });
+      // (from the sidewalk east of the tower, round its north-east corner and in at the door at the foot of flight A:
+      // never through its glass)
+      P(T.x1 + 1.2, T.zTop1 + 1.5, y0); P(T.l1, T.zTop1 + 1.5, y0);
       P(T.l1, T.zA0 + 2.2, y0); P(T.l1, T.zA0, y0);
       for (let i = 1; i <= n; i++) P(T.l1, T.zA0 - (i - 0.5) * tread, y0 + i * riseA);
       P(T.l1, T.zLand1 - 1.2, T.ym); P(T.l2, T.zLand1 - 1.2, T.ym);
@@ -79,8 +82,12 @@ function laBuildStationBridge(W) {
       floor(T.l2 - T.l1 + stairW, T.zLand1 - T.zLand0, (T.l1 + T.l2) / 2, T.ym, (T.zLand0 + T.zLand1) / 2);
       laBox(g, T.x1 - T.x0, 0.4, T.zTop1 - T.zTop0, conc, (T.x0 + T.x1) / 2, B.Yd - 0.2, (T.zTop0 + T.zTop1) / 2);
       floor(T.x1 - T.x0, T.zTop1 - T.zTop0, (T.x0 + T.x1) / 2, B.Yd, (T.zTop0 + T.zTop1) / 2);
-      // glass round the tower's sides, a door-height opening at the foot of flight A
-      [T.x0 - 0.05, T.x1 + 0.05].forEach(x => laBox(g, 0.06, B.Yd + 3.2, T.zTop1 - T.zLand0, glass, x, (B.Yd + 3.2) / 2, (T.zLand0 + T.zTop1) / 2, { shadow: false }));
+      // glass round the tower's sides, a door-height opening at the foot of flight A, and the east side open where the
+      // deck joins the top landing (glass below the deck's beam only)
+      const gh = B.Yd + 3.2, pane = (x, z0, z1, y0, y1) => { if (z1 - z0 > 0.05 && y1 - y0 > 0.05) laBox(g, 0.06, y1 - y0, z1 - z0, glass, x, (y0 + y1) / 2, (z0 + z1) / 2, { shadow: false }); };
+      pane(T.x0 - 0.05, T.zLand0, T.zTop1, 0, gh);
+      const dz0 = Math.max(T.zLand0, D.z0), dz1 = Math.min(T.zTop1, D.z1);
+      pane(T.x1 + 0.05, T.zLand0, dz0, 0, gh); pane(T.x1 + 0.05, dz1, T.zTop1, 0, gh); pane(T.x1 + 0.05, dz0, dz1, 0, B.Yd - D.depth - 0.05);
       laBox(g, T.x1 - T.x0, B.Yd + 3.2, 0.06, glass, (T.x0 + T.x1) / 2, (B.Yd + 3.2) / 2, T.zLand0 - 0.05, { shadow: false });
       laBox(g, T.x1 - T.x0 - 2.0, B.Yd + 3.2 - 3.6, 0.06, glass, (T.x0 + T.x1) / 2 + 1.0, 3.6 + (B.Yd + 3.2 - 3.6) / 2, T.zTop1 + 0.05, { shadow: false });
       // the lift: a glass shaft beside the top landing, its cab at the bottom, doors at the plaza and the deck

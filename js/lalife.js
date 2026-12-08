@@ -87,7 +87,9 @@ async function laLife() {
       laLifeNow.running = true;
       laLifeNow.stop = false;
       laLifeNow.kuberTo = null;
-      laLifeNow.at = 'station';
+      // (where he came out: the station's door, or over the footbridge at the foot of its tower across the street)
+      laLifeNow.at = laTrip.overBridge ? 'stationBridge' : 'station';
+      laTrip.overBridge = false;
       const goHomeAfter = 6 + Math.floor(Math.random() * 4);
       let done = 0;
       try {

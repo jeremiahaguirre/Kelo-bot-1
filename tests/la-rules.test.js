@@ -360,6 +360,12 @@ describe('LA Kubers: routes and driving', () => {
     assert.ok(r.maxB <= 4.8 * 1.05, `slows at no more than 3 m/s² (${(r.maxB / 1.6).toFixed(2)} m/s²)`);
     assert.ok(Math.abs(r.gap - 2.5) < 0.3, `stops 1.6 m behind it (${r.gap.toFixed(2)} units)`);
   });
+  it('his day starts where he came out: the station door, or the foot of the footbridge tower', async () => {
+    const ctx = setup();
+    const at = async (over) => runInCtx(ctx, `(async () => { laTrip.phase = 'home'; laTrip.overBridge = ${over}; laLifeNow.running = false; await laLife(); return laLifeNow.at; })()`);
+    assert.equal(await at(true), 'stationBridge');
+    assert.equal(await at(false), 'station');
+  });
   it('people on foot cross with the green going their way, never on amber or red', () => {
     const ctx = setup();
     const r = runInCtx(ctx, `(() => {
@@ -454,7 +460,28 @@ describe('LA station footbridge', () => {
     }
     return { riseA: B.riseA / LA_U, rise2: B.S2.rise / LA_U, tread: B.tread / LA_U, stairW: B.stairW / LA_U, clear: B.clearUnder / LA_U,
       width: (B.deck.z1 - B.deck.z0 - 0.2) / LA_U, maxRiseStep: maxRiseStep / LA_U, ups, downs, start: up[0], end: up[up.length - 1], Yd: B.Yd,
-      overStreet: B.deck.x0 < B.sx - LA_ROAD_HALF && B.deck.x1 > B.sx + LA_ROAD_HALF, endInHall: up[up.length - 1].x > hall.x0 && up[up.length - 1].x < hall.x1 };
+      overStreet: B.deck.x0 < B.sx - LA_ROAD_HALF && B.deck.x1 > B.sx + LA_ROAD_HALF, endInHall: up[up.length - 1].x > hall.x0 && up[up.length - 1].x < hall.x1,
+      glass: (() => {
+        // the tower's glass (as js/labridge.js builds it): where each piece of the walk crosses a wall's plane, is it
+        // in an opening? (west and south walls: none; east: only where the deck joins, above its beam; north: the
+        // door at the foot of flight A, x0 to x0 + 2, and everything below 3.6)
+        const T = B.T, D = B.deck, dz0 = Math.max(T.zLand0, D.z0), dz1 = Math.min(T.zTop1, D.z1), hits = [];
+        for (let i = 1; i < up.length; i++) {
+          const a = up[i - 1], b = up[i];
+          const at = (k) => ({ x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, y: a.y + (b.y - a.y) * k });
+          [[T.x0 - 0.05, 'x', 'west'], [T.x1 + 0.05, 'x', 'east'], [T.zLand0 - 0.05, 'z', 'south'], [T.zTop1 + 0.05, 'z', 'north']].forEach(([w, ax, name]) => {
+            const ka = a[ax] - w, kb = b[ax] - w; if (ka * kb >= 0) return;
+            const p = at(ka / (ka - kb));
+            const inWall = ax === 'x' ? p.z > T.zLand0 && p.z < T.zTop1 : p.x > T.x0 && p.x < T.x1;
+            if (!inWall) return;
+            const open = name === 'east' ? (p.z > dz0 && p.z < dz1 && p.y > B.Yd - D.depth - 0.05) : name === 'north' ? (p.x < T.x0 + 2.0 || p.y < 3.6) : false;
+            if (!open) hits.push(name + ' ' + i);
+          });
+        }
+        return hits;
+      })(),
+      // where it starts (the place he walks to along the sidewalk): outside the tower, on its sidewalk (east) side
+      startOutside: up[0].x > B.T.x1 + 0.3 };
   })()`);
   it('has real stairs: risers 0.18 m or less, treads 0.28 m, 1.2 m wide', () => {
     assert.ok(r.riseA <= 0.18 && r.rise2 <= 0.18, JSON.stringify(r));
@@ -470,6 +497,10 @@ describe('LA station footbridge', () => {
     assert.equal(r.ups, 32);
     assert.equal(r.downs, 31);
     assert.ok(Math.abs(r.start.y - 0.15) < 1e-9 && Math.abs(r.end.y - 0.3) < 1e-9 && r.endInHall);
+  });
+  it("never walks through the tower's glass: in at its door, out on to the deck where it joins", () => {
+    assert.equal(JSON.stringify(r.glass), '[]');
+    assert.ok(r.startOutside, 'it starts on the sidewalk outside the tower, not inside its glass');
   });
 });
 

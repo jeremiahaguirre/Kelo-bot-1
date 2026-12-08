@@ -25,9 +25,12 @@ function laWS(px, py, y = 0) { const p = laSheet(px, py); return laW(p.x, p.z, y
 const LA_PLAN = {
   shore: 270, sandEnd: 345,                       // the waterline and the top of the beach (px x)
   hillsFoot: 160,                                 // the hills rise north of here (px y), behind the shops
-  station: { trackA: 1775, trackB: 1858, platformW: [1742, 1762], island: [1790, 1843], y0: 880, y1: 1168, hall: [1668, 1738, 1000, 1110] },
+  // four tracks (C-102): A and B at the platforms, C and D through tracks for trains passing or standing
+  station: { trackA: 1775, trackB: 1858, trackC: 1878, trackD: 1896, platformW: [1742, 1762], island: [1790, 1843], y0: 880, y1: 1168, hall: [1668, 1738, 1000, 1110] },
   portal: { px: 1882, py: 1430 }
 };
+// The waterline, LA-local x (the sea is west of it): used by the surf walk, the fireworks and the surf sound
+const LA_BEACH_EDGE = (LA_PLAN.shore - 1000) * LA_K;
 
 // --- Ground -----------------------------------------------------------------------------------------
 // LA-local ground height: the beach falls to the sea in the west, the hills rise in the north, the
@@ -52,24 +55,22 @@ function laGroundLocal(x, z) {
     }
 function laGroundWorld(x, z) { return laGroundLocal(x - LA_ORIGIN.x, z - LA_ORIGIN.z); }
 
-// The cutting the line runs in: its floor height at a sheet point, or null outside it
+// The cutting the tracks run in: its floor height at a sheet point, or null outside it
 function laCuttingAt(px, py) {
       const P = LA_PLAN.station, half = 8.6;   // half-width in px
       if (py < P.y0 - 40 || py > LA_PLAN.portal.py + 260) return null;
-      const cx = laTrackCx(py);
-      if (Math.abs(px - cx) > half + (py > P.y0 ? 0 : 0)) {
-        // the second track in the station has its own trench
-        if (!(py >= P.y0 && py <= P.y1 + 30 && Math.abs(px - P.trackB) <= half)) return null;
-      }
-      return laRailYAt(py) - 0.5;
+      // one cutting from track A's west side to track D's east side (north of the station, A's alone)
+      const west = laTrackCx(py) - half, east = (py < P.y0 - 12 ? laTrackCx(py) : laTrackCx(py, P.trackD)) + half;
+      return px >= west && px <= east ? laRailYAt(py) - 0.5 : null;
     }
-// The middle of the track (px x) at a sheet py: straight through the station, then curving south-east
-// to the portal
-function laTrackCx(py) {
-      const P = LA_PLAN.station, A = P.trackA, por = LA_PLAN.portal;
-      if (py <= P.y1 + 20) return A;
+// The middle of a track (px x) at a sheet py: straight through the station, then curving south-east to the
+// portal; the four station tracks (x0) fan in to the one line there ("rail switching", C-102), the widest
+// curve (track A's) about 27 m in radius
+function laTrackCx(py, x0 = LA_PLAN.station.trackA) {
+      const P = LA_PLAN.station, por = LA_PLAN.portal;
+      if (py <= P.y1 + 20) return x0;
       const k = Math.min(1, (py - (P.y1 + 20)) / (por.py - (P.y1 + 20)));
-      return A + (por.px - A) * (k * k * (3 - 2 * k));
+      return x0 + (por.px - x0) * (k * k * (3 - 2 * k));
     }
 function laRailYAt(py) {
       const P = LA_PLAN.station, por = LA_PLAN.portal;
@@ -111,7 +112,7 @@ function laMaterials() {
         hill: std(0x8e9158, 0.96), hillDry: std(0xa89b66, 0.96), paint: std(0xf3f4f6, 0.55), yellow: std(0xf2c230, 0.55), ballast: std(0x77726a, 0.96), sleeper: std(0x5b5650, 0.9),
         rail: std(0x8e9196, 0.3, 0.88, { envMapIntensity: 1.2 }), dark: std(0x0b0c0e, 0.92),
         glass: new THREE.MeshStandardMaterial({ color: 0x7fa6c2, roughness: 0.04, metalness: 0.65, envMapIntensity: 1.5, transparent: true, opacity: 0.46, depthWrite: false }),
-        steel: std(0x68707a, 0.35, 0.78, { envMapIntensity: 1.25 }), boardwalk: std(0x9c7a55, 0.85), white: std(0xf1f2f4, 0.58), canopy: std(0x2f3d4c, 0.52, 0.45), brick: std(0xa65f45, 0.88), stucco: std(0xefe2cc, 0.88),
+        promenade: std(0xdcd7cd, 0.86), steel: std(0x68707a, 0.35, 0.78, { envMapIntensity: 1.25 }), boardwalk: std(0x9c7a55, 0.85), white: std(0xf1f2f4, 0.58), canopy: std(0x2f3d4c, 0.52, 0.45), brick: std(0xa65f45, 0.88), stucco: std(0xefe2cc, 0.88),
         proxy: new THREE.MeshBasicMaterial({ visible: false })
       };
       laPbrMaterials(laMats);
@@ -124,7 +125,7 @@ function laMaterials() {
 // until they arrive and on the low graphics level.
 const LA_PBR = {
   asphalt: ['asphalt_02', 9], sidewalk: ['gravel_embedded_concrete', 2.5], concrete: ['concrete_wall_003', 6], concreteDark: ['concrete_wall_003', 6], roof: ['gravel_embedded_concrete', 3],
-  stucco: ['beige_wall_001', 5], boardwalk: ['wood_table_worn', 2.5], brick: ['red_brick', 3],
+  stucco: ['beige_wall_001', 5], promenade: ['concrete_floor_worn_001', 4], boardwalk: ['wood_table_worn', 2.5], brick: ['red_brick', 3],
   ballast: ['rock_face_03', 3.5], hill: ['rock_face_03', 10], hillDry: ['rock_face_03', 10], canopy: ['corrugated_iron', 3]
 };
 const laPbrCache = {};
@@ -361,18 +362,40 @@ function laBuildStation(W) {
         }
       };
       lay(lineLocal);
-      lay([{ x: bx, z: y0 - 6, y: LA_RAIL_Y }, { x: bx, z: y1 + 4, y: LA_RAIL_Y }]);
-      // the cutting's walls along the line to the portal, and the portal headwall
-      for (let i = 1; i < lineLocal.length; i++) {
-        const a = lineLocal[i - 1], b = lineLocal[i];
-        if (b.z > y1 + 2 || a.z > y1 + 2) {
+      // tracks B, C and D: from buffer stops at the north end, through the station, fanning in to the line
+      // south of it (they join it at the portal)
+      [P.trackB, P.trackC, P.trackD].forEach(x0 => {
+        const pts = [];
+        for (let py = P.y0 - 6; py <= LA_PLAN.portal.py; py += 6) pts.push({ ...S(laTrackCx(py, x0), py), y: laRailYAt(py) });
+        lay(pts);
+        const bs = S(x0, P.y0 - 6);
+        laBox(g, 3.4, 1.0, 0.8, M.yellow, bs.x, LA_RAIL_Y + 0.4, bs.z - 0.3);
+        laBox(g, 0.5, 0.5, 0.3, M.dark, bs.x - 1.1, LA_RAIL_Y + 0.75, bs.z + 0.2, { shadow: false });
+        laBox(g, 0.5, 0.5, 0.3, M.dark, bs.x + 1.1, LA_RAIL_Y + 0.75, bs.z + 0.2, { shadow: false });
+      });
+      // the cutting's retaining walls: west of track A south of the platforms, east of track D all along; on
+      // top of each a 3 m concrete service strip and a 1.2 m safety fence (the strip also covers the ground
+      // mesh's steps where it meets the cutting's slanting edge)
+      for (let py = P.y0 - 12; py < LA_PLAN.portal.py; py += 6) {
+        const py2 = Math.min(LA_PLAN.portal.py, py + 6);
+        [[P.trackA, 1], [P.trackD, -1]].forEach(([x0, sd]) => {
+          if (x0 === P.trackA && py < P.y1 + 2) return;
+          const a = S(laTrackCx(py, x0), py), b = S(laTrackCx(py2, x0), py2);
           const l = Math.hypot(b.x - a.x, b.z - a.z) + 0.1, yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
-          const top = 0.4, bot = Math.min(a.y, b.y) - 0.6, h = top - bot;
-          [-1, 1].forEach(sd => {
-            const ox = Math.sin(yaw) * sd * (8.6 * LA_K + 0.1) * 1, oz = Math.cos(yaw) * sd * (8.6 * LA_K + 0.1);
-            laBox(g, l, h, 0.4, M.concreteDark, (a.x + b.x) / 2 + ox, bot + h / 2, (a.z + b.z) / 2 + oz, { ry: yaw });
-          });
-        }
+          const top = 0.4, bot = Math.min(laRailYAt(py), laRailYAt(py2)) - 0.6, h = top - bot, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+          const off = k => [Math.sin(yaw) * sd * k, Math.cos(yaw) * sd * k];
+          const [ox, oz] = off(8.6 * LA_K + 0.1), [sx2, sz2] = off(8.6 * LA_K + 0.3 + 2.4), [fx, fz] = off(8.6 * LA_K + 0.15);
+          laBox(g, l, h, 0.4, M.concreteDark, mx + ox, bot + h / 2, mz + oz, { ry: yaw });
+          laBox(g, l, 0.12, 4.8, M.concrete, mx + sx2, 0.36, mz + sz2, { ry: yaw, shadow: false });
+          laBox(g, l, 0.06, 0.06, M.steel, mx + fx, 1.95, mz + fz, { ry: yaw, shadow: false });
+          laBox(g, 0.08, 1.6, 0.08, M.steel, mx + fx, 1.2, mz + fz, { shadow: false });
+        });
+      }
+      // the wall across the north end of tracks B to D (track A runs on north)
+      {
+        const a = S(P.trackA + 8.6, P.y0 - 12), b = S(P.trackD + 8.6, P.y0 - 12), h = 0.4 - (LA_RAIL_Y - 0.6);
+        laBox(g, b.x - a.x, h, 0.4, M.concreteDark, (a.x + b.x) / 2, 0.4 - h / 2, a.z);
+        laBox(g, b.x - a.x, 0.06, 0.06, M.steel, (a.x + b.x) / 2, 1.95, a.z - 0.05, { shadow: false });
       }
       const por = S(LA_PLAN.portal.px, LA_PLAN.portal.py), porY = LA_PORTAL_RAIL_Y;
       const head = new THREE.Group();
@@ -441,7 +464,9 @@ function laBuildStation(W) {
       g.add(trackSign);
       // The transit hall: a glass-fronted hall west of the side platform, its floor level with it
       const hx0 = S(P.hall[0], 0).x, hx1 = side.x0, hz0 = S(0, P.hall[2]).z, hz1 = S(0, P.hall[3]).z;
-      const hw = hx1 - hx0, hd = hz1 - hz0, hcx = (hx0 + hx1) / 2, hcz = (hz0 + hz1) / 2, HH = 7.5;
+      // (7.75 m high: the footbridge (js/labridge.js) comes in on a mezzanine 5.6 m up, at sheet y 1015)
+      const hw = hx1 - hx0, hd = hz1 - hz0, hcx = (hx0 + hx1) / 2, hcz = (hz0 + hz1) / 2, HH = 12.4;
+      const bz0 = S(0, 1015).z - 2.7, bz1 = S(0, 1015).z + 2.7, by0 = 9.0 - 0.7, by1 = 9.0 + 3.6;
       laBox(g, hw, PY + 0.3, hd, M.concrete, hcx, (PY - 0.3) / 2, hcz);
       laBox(F, hw, 0.1, hd, M.proxy, hcx, PY - 0.05, hcz, { shadow: false });
       laBox(g, hw + 1, 0.5, hd + 1, M.canopy, hcx, PY + HH, hcz);
@@ -454,8 +479,12 @@ function laBuildStation(W) {
       [hx0, hx1].forEach((x, k) => {
         const segs = [[hz0, hcz - doorW / 2], [hcz + doorW / 2, hz1]];
         segs.forEach(([a, b]) => {
-          laBox(g, 0.2, HH, b - a, M.glass, x, PY + HH / 2, (a + b) / 2, { shadow: false });
-          for (let z = a; z <= b + 0.01; z += 2.2) laBox(g, 0.28, HH, 0.16, M.steel, x, PY + HH / 2, Math.min(b, z));
+          // (the west wall stays open where the footbridge comes in)
+          const gap = k === 0 && bz0 < b && bz1 > a ? [Math.max(a, bz0), Math.min(b, bz1)] : null;
+          const pane = (z0, z1, y0, y1) => { if (z1 - z0 > 0.05 && y1 - y0 > 0.05) laBox(g, 0.2, y1 - y0, z1 - z0, M.glass, x, (y0 + y1) / 2, (z0 + z1) / 2, { shadow: false }); };
+          if (gap) { pane(a, gap[0], PY, PY + HH); pane(gap[1], b, PY, PY + HH); pane(gap[0], gap[1], PY, by0); pane(gap[0], gap[1], by1, PY + HH); }
+          else pane(a, b, PY, PY + HH);
+          for (let z = a; z <= b + 0.01; z += 2.2) if (!gap || z < gap[0] - 0.1 || z > gap[1] + 0.1) laBox(g, 0.28, HH, 0.16, M.steel, x, PY + HH / 2, Math.min(b, z));
         });
         laBox(g, 0.3, HH - 3.6, doorW, M.steel, x, PY + 3.6 + (HH - 3.6) / 2, hcz);
       });

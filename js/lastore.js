@@ -23,14 +23,19 @@ function laSetUnlocked(on, via = 'test', receipt = null) {
       if (on) {
         if (!state.unlockedFeatures.laExpansion) state.unlockedFeatures.laExpansion = { at: Date.now(), via, receipt: receipt ? { provider: receipt.provider, id: receipt.id, mock: Boolean(receipt.mock) } : null };
       } else {
-        // Off while he is away: he is brought home first (straight to the home platform)
-        if (typeof laIsAway === 'function' && laIsAway() && typeof laTripAbortHome === 'function') laTripAbortHome();
+        // Off while he is away, or while a trip is under way (walking to the station, at the ticket machine,
+        // waiting on the platform): the trip stops and he is brought home first (straight to the home platform)
+        const tripOn = (typeof laIsAway === 'function' && laIsAway()) || (typeof laTrip !== 'undefined' && laTrip.busy);
+        if (tripOn && typeof laTripAbortHome === 'function') laTripAbortHome();
         delete state.unlockedFeatures.laExpansion;
       }
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       window.dispatchEvent(new CustomEvent('kelo:la', { detail: { phase: on ? 'unlocked' : 'locked' } }));
       renderLaStorePanel();
     }
+
+// The free test unlock follows the skins' owner switch (Settings: dev unlock): hidden when it is off
+function laTestUnlockOn() { return typeof KELO_DEV_UNLOCK === 'undefined' || Boolean(KELO_DEV_UNLOCK); }
 
 // Buy through the skins' payment provider: ownership only from an ok result with a receipt
 let laBuying = false;
@@ -60,7 +65,7 @@ function laStoreSectionHtml() {
       if (!on) {
         html += `<div class="flex flex-wrap gap-2 mt-2">
           <button type="button" class="ui-btn ui-btn-primary" data-la-buy><i class="ph-bold ph-lock-simple-open" data-hud-emoji="🔓" aria-hidden="true"></i>Buy for ${escapeHtml(price)}</button>
-          <button type="button" class="ui-btn" data-la-test-unlock title="For the owner: switches it on free, no payment">Unlock for testing</button></div>`;
+          ${laTestUnlockOn() ? '<button type="button" class="ui-btn" data-la-test-unlock title="For the owner: switches it on free, no payment">Unlock for testing</button>' : ''}</div>`;
         return html;
       }
       const phase = typeof laTripPhase === 'function' ? laTripPhase() : 'home';
@@ -103,7 +108,7 @@ function initLaStoreUI() {
         const b = e.target.closest('button');
         if (!b || b.disabled) return;
         if (b.hasAttribute('data-la-buy')) { await buyLaExpansion(); renderLaStorePanel(); }
-        else if (b.hasAttribute('data-la-test-unlock')) laSetUnlocked(true, 'test');
+        else if (b.hasAttribute('data-la-test-unlock')) { if (laTestUnlockOn()) laSetUnlocked(true, 'test'); }
         else if (b.hasAttribute('data-la-test-lock')) laSetUnlocked(false);
         else if (b.hasAttribute('data-la-go')) { if (typeof laTripStart === 'function') laTripStart('Asked to visit LA'); renderLaStorePanel(); }
         else if (b.hasAttribute('data-la-home')) { if (typeof laTripReturn === 'function') laTripReturn(); renderLaStorePanel(); }

@@ -321,6 +321,18 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     runInCtx(ctx, `state.vehicles.push({ id: 'f', name: 'Electric forklift' });`);
     assert.ok(!runInCtx(ctx, `missingFor(planFor('mega_lighthouse_1')).tools`).includes('forklift'));
   });
+
+  it('what is set down at the site stays there: it is listed as at the site until the stage is built in', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `megaWalkTo = async spot => { state.botPos = { x: spot.x, z: spot.z }; return true; };
+      { const L = megaLongTerm(); L.lt.megaProgress.ferry_pier = 4; L.api.saveLongTerm(L.lt, window.localStorage); }
+      state.projects.unshift({ id: 'st', key: 'mega_ferry_pier_5', status: 'gathering', startedAt: 1 }); giveStage('mega_ferry_pier_5');`);
+    assert.deepEqual([...runInCtx(ctx, 'megaItemsAtSite()')], []);
+    assert.equal(await runInCtx(ctx, `buildProject('st')`), 'stopped for now');
+    assert.deepEqual([...runInCtx(ctx, 'megaItemsAtSite()')], ['69 cedar decking boards (3 m)', '2 boxes of deck screws']);
+    assert.equal(await runInCtx(ctx, `buildUntil('st')`), true);
+    assert.deepEqual([...runInCtx(ctx, 'megaItemsAtSite()')], []);
+  });
 });
 
 // js/woodshop.js wraps buildProject: only a lumber stage of a big project is milled in the woodshop

@@ -1206,6 +1206,18 @@ async function megaHaul(p, g, a, idx, work) {
       }
       return true;
     }
+// What of his is out at a big project's site, set down there for the stage under way (it stays there until
+// it is built in: the Storehouse tidy-up does not take it back, js/storehouse.js putAwayItems)
+function megaItemsAtSite() {
+      const out = [];
+      (state.projects || []).forEach(p => {
+        if (p.status !== 'gathering' || !p.work || !p.work.hauled) return;
+        const plan = planFor(p.key);
+        if (!plan || !plan.mega) return;
+        allocateMaterials(plan).forEach((a, i) => { const h = p.work.hauled[i]; if (a.item && (h === 'set' || (a.m.haul && Number(h) > 0))) out.push(a.item); });
+      });
+      return out;
+    }
 // What he set down at a site (the materials, until they are built in or he takes them back)
 const megaSetDown = [];
 // After a reload the materials he set down are no longer drawn: lay them out again where he left them
@@ -1367,7 +1379,15 @@ async function buildMegaStage(p, plan, originLabel) {
           await new Promise(r => setTimeout(r, MEGA_TICK_MS));
           const now = megaNow();
           if (p.status !== 'gathering') { stop = 'interrupted'; break; }
-          if (!atSite()) { stop = 'interrupted'; break; }
+          if (!atSite()) {
+            // (something moved him off his spot: what, for the record, and back to it once before giving up)
+            const bp = state.botPos || {};
+            W.lastOff = { at: now, bot: [Math.round(bp.x * 10) / 10, Math.round(bp.z * 10) / 10], target: state.targetPos ? [Math.round(state.targetPos.x * 10) / 10, Math.round(state.targetPos.z * 10) / 10] : null, mood: String(state.moodTitle || '').slice(0, 60), say: String(state.speechBubble || '').slice(0, 60) };
+            await megaWalkTo(work);
+            last = megaNow();
+            if (!atSite() || p.status !== 'gathering') { stop = 'interrupted'; break; }
+            continue;
+          }
           // (time passes on the world clock whether the tab is seen or not; a gap longer than a working step
           // is the computer asleep, not work)
           const step = Math.max(0, Math.min(now - last, MEGA_MAX_STEP_MS));

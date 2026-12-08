@@ -191,6 +191,12 @@ function storedItems() {
 function storeCopiesOut() {
       return syncStoreCopies().filter(c => c.out);
     }
+// Copies out that go back on the shelves: not what is set down at a big project's site for the stage under
+// way (js/projects.js megaItemsAtSite: it stays there until it is built in)
+function storeCopiesToPutBack() {
+      const keep = typeof megaItemsAtSite === 'function' ? megaItemsAtSite().map(n => n.toLowerCase()) : [];
+      return storeCopiesOut().filter(c => { const i = keep.indexOf(String(c.name).toLowerCase()); if (i < 0) return true; keep.splice(i, 1); return false; });
+    }
 
 // The last slot in use (taken-out copies keep theirs), or -1 when the shelves are empty
 function storeHighestSlot() {
@@ -1091,7 +1097,7 @@ function shelfHolderFor(name, slot) {
 
 // Anything waiting to go on a shelf: new things, or a copy he took down and is done with
 function storehouseHasPutAway() {
-      return state.unstoredItems.length > 0 || storeCopiesOut().length > 0;
+      return state.unstoredItems.length > 0 || storeCopiesToPutBack().length > 0;
     }
 
 // Put one new copy of `name` on the shelves at `slot` (or the lowest empty one if that was taken meanwhile)
@@ -1114,7 +1120,7 @@ async function putAwayItems() {
       state.isPracticing = true;
       try {
         const items = state.unstoredItems.slice();
-        const returns = storeCopiesOut().slice();
+        const returns = storeCopiesToPutBack().slice();
         const names = [...items, ...returns.map(c => c.name)];
         // Where each one will sit (worked out now, so nothing shifts while he walks): a copy he took out
         // goes back to its own slot, each new one to the lowest empty slot

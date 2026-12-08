@@ -146,16 +146,21 @@ const ALLOWED_KEYS = ['gemini', 'anthropic', 'pexels', 'unsplash', 'pixabay', 'f
 // If the system can't encrypt (rare), keys are kept in memory for this session only, never written in plain text
 let sessionOnlyKeys = null;
 
+function emptyKeys() {
+  return Object.fromEntries(ALLOWED_KEYS.map(k => [k, '']));
+}
+
 function readKeys() {
   if (sessionOnlyKeys) return { ...sessionOnlyKeys };
   try {
-    if (!safeStorage.isEncryptionAvailable()) return { gemini: '', anthropic: '' };
+    if (!safeStorage.isEncryptionAvailable()) return emptyKeys();
     const raw = fs.readFileSync(KEYS_FILE());
     const json = safeStorage.decryptString(raw);
     const parsed = JSON.parse(json);
+    if (!parsed || typeof parsed !== 'object') return emptyKeys();
     return Object.fromEntries(ALLOWED_KEYS.map(k => [k, typeof parsed[k] === 'string' ? parsed[k] : '']));
   } catch (e) {
-    return { gemini: '', anthropic: '' };
+    return emptyKeys();
   }
 }
 
@@ -318,7 +323,7 @@ ipcMain.handle('kelo:updates-restart', async (event) => {
 });
 ipcMain.handle('kelo:updates-open-page', (event) => { if (!fromAppPage(event)) return false; shell.openExternal(shellUpdater.RELEASES_PAGE); return true; });
 
-ipcMain.handle('kelo:get-keys', (event) => (fromAppPage(event) ? readKeys() : { gemini: '', anthropic: '' }));
+ipcMain.handle('kelo:get-keys', (event) => (fromAppPage(event) ? readKeys() : emptyKeys()));
 ipcMain.handle('kelo:set-keys', (event, keys) => (fromAppPage(event) ? writeKeys(keys) : false));
 // DuckDuckGo image search for his reference photos (js/refpaint.js): only words go out, and only
 // pictures one of these searches returned can be downloaded (desktop/imagesearch.js)

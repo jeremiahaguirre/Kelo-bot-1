@@ -1,0 +1,182 @@
+{
+ "branch": "fix/std-la-look",
+ "commit": "05aa67f",
+ "proof": "qa-results-la-look 55cedda",
+ "date": "2026-12-08",
+ "method": "code reviewer + screenshot reviewer, each finding adversarially verified",
+ "results": [
+  {
+   "dim": "code",
+   "checked": [
+    "git fetch; worktree at origin/fix/std-la-look 05aa67f in the scratchpad; removed at the end (git worktree remove + prune)",
+    "node --check on js/*.js desktop/*.js scripts/*.mjs tests/*.js: all 219 files passed, no failures",
+    "npm test in the worktree: 120 tests, 25 suites, 120 pass, 0 fail (CLAUDE.md's 59/13 is out of date)",
+    "Full diff std-la...std-la-look: ambience.js, realism.js, worldsfx.js, laloader.js, build-lib.mjs, map-realism-30.js, lacity.js, ladowntown.js, lamap.js, plus all of the new js/lalook.js",
+    "05aa67f High fix: q.shafts is true only on High (look.js:85-87), so many = 1 and drops = 3900; Medium 3120, Low 1560, matching the log",
+    "LA guards in shared files: ambAirLook, skyOvercast, worldsfx fountain sound and the lookApplyLevelExtras wrapper are all inLA-guarded; makeRealisticWaterMaterial with opts returns before touching seaMaterial or the re-bake",
+    "Leaving LA: laSceneExit -> laWorldDispose -> W.dispose chain (laLookSkyOff puts cloudGroup back; W.laLook.textures disposed); tree material clones kept out of disposal via laLookTreeMats",
+    "Fountain physics: vy = sqrt(2gh), tl > 0, tDown uses max(0, ...); no NaN path; splash clamped to the water level",
+    "Water wakes uniform layout (vec4 x, z, angle, strength in world space) matches lalook's impacts (+ the world group's origin)",
+    "Home flags retry: ambBuildFlags removes the old group first; only empty groups retry (at most 20 times)",
+    "Window loop in laBuildMassings: the step is never 0 (GF + SH/2 - 1.5 m = 4.2 m)",
+    "No new top-level duplicate let/const names spotted; lalook.js consts are prefixed LA_LOOK_/laLook",
+    "Save/load: lalook.js writes nothing to state",
+    "QA README and logs: LA draw calls (max 2019 on High) are below home's maximum in the same runs. Home draw calls before/after are noisy (High home-street 3401->4552 but Low 3398->2530), so no home regression could be confirmed or ruled out from them",
+    "Viewed 2 High fountain images (plaza and park day-close): open basins, tiled floor and water visible; mist reads as discrete discs"
+   ],
+   "findings": [
+    {
+     "id": "F1",
+     "severity": "medium",
+     "file": "js/lalook.js",
+     "line": 44,
+     "claim": "Building the LA terrain overwrites the home world's TERRAIN_TEXTURES global, and the five terrain textures it loads are never disposed when he leaves LA. Each visit leaks them, and afterwards the home terrain's anisotropy no longer follows the graphics level.",
+     "evidence": "lalook.js:44 calls makeRealisticTerrainMaterial(). realism.js:957-960 loads 5 textures (grass, dirt, rock, sand, snow) per call and sets TERRAIN_TEXTURES[k] = tex, so the home entries are replaced by LA's. realism.js:76 (setGraphicsLevel) applies anisotropy only to Object.values(TERRAIN_TEXTURES), which are now LA's textures, so the home ground's textures stop getting it. The textures live only in shader uniforms, not in mat.map. laWorldDispose (lamap.js:296-301) disposes only m.map and m.emissiveMap, and laLookInit's W.laLook.textures never receives them. laSceneExit (latrip.js:489) disposes the world and laSceneEnter rebuilds it, so every LA visit loads 5 new textures and never frees them. This breaks the claim that home is unchanged apart from the flags fix.",
+     "dim": "code",
+     "verdict": {
+      "real": true,
+      "reason": "I checked this against the code at 05aa67f and every part of the finding holds.\n\n1. **The call.** lalook.js:44 calls makeRealisticTerrainMaterial(). look.js:489 wraps that function but still calls the original.\n\n2. **The overwrite.** The original, in realism.js:954-962, loads 5 new textures on every call (grass, dirt, rock, sand and snow, each from its own loader.load). It sets the module-level TERRAIN_TEXTURES[k] = tex, so the home textures in that global are replaced by LA's.\n\n3. **The anisotropy break.** setGraphicsLevel (realism.js:76) applies anisotropy only to Object.values(TERRAIN_TEXTURES). After an LA build that means LA's textures. The home material still holds its original textures in its own uniforms closure, so the home ground keeps drawing, but those textures no longer get anisotropy updates.\n\n4. **The leak.** The textures live only in shader uniforms, never in mat.map, and lalook.js never pushes them into W.laLook.textures. Its pushes at lines 242, 249, 305, 381, 740 and 769 are for other textures. laWorldDispose (lamap.js:291-306) frees only m.map, m.emissiveMap and the material, then W.dispose, which frees W.laLook.textures. laSceneExit (latrip.js:489) disposes the world and sets laWorld = null, so laSceneEnter rebuilds it with laBuildWorld on every visit. Each visit therefore leaves 5 more textures that are never disposed.\n\n5. **Also seen.** scene.js:285 (fadeInWorldWhenReady) reads the same global.\n\n6. **Where it came from.** origin/main has no js/lalook.js. It was added on this branch in 0716d48, so the defect is new on this branch, not on main. This contradicts the claim that \"nothing at home changes\"."
+     }
+    },
+    {
+     "id": "F2",
+     "severity": "low",
+     "file": "js/laloader.js",
+     "line": 32,
+     "claim": "The loader's 'all of LA is in' check still looks for laclip.js, but lalook.js is now the last of the 17 files. In the unbundled (dev) load, laAllIn() turns true before lalook.js has loaded.",
+     "evidence": "laloader.js:23-24 puts './js/lalook.js' after laclip.js, but line 32 is still `laAllIn = () => laReady || typeof laClipMuseumClick === 'function'`, and the comment at lines 29-31 still calls laclip.js the last file. A second loadAll() made while lalook.js is still loading returns at once (lines 47-50). If LA is built in that window, it is built without LA_BUILDERS' laLookBuild, and laMakeRunningFountain / laBuildGround take their fallback paths. The bundled kelo-la.<hash>.js is a single file and is not affected.",
+     "dim": "code",
+     "verdict": {
+      "real": true,
+      "reason": "Confirmed by reading the code at 05aa67f. In js/laloader.js, LA_FILES ends with './js/laclip.js' and then './js/lalook.js' (lines 23-24), and the comment says 17 scripts. Line 32 is still `const laAllIn = () => laReady || typeof laClipMuseumClick === 'function';`, and the comment above it still names laclip.js as the last file. laClipMuseumClick is defined in js/laclip.js:245.\n\nThe commit history shows how this happened. The readiness check came in with 1ff8ddd ('wait until every LA file is in'), which was written when laclip.js was the last of 16 files. lalook.js was added to the end of the list by 0716d48, but laAllIn was not updated. origin/main has neither change, so the bug is new on this branch.\n\nIn the unbundled load, loadAll() awaits each loadScript in turn. That leaves a gap after laclip.js runs and before lalook.js runs. If loadAll() or ensureLaLoaded() is called a second time in that gap, laAllIn() is already true, so it sets laReady and resolves at once without waiting for the pending promise. Several callers then go on to use LA: explore.js:897, museum.js:297, viewer.js:104/242, agent.js:2500 and conversation.js:268/281.\n\nIf LA is built in that gap, it is built without lalook.js:\n- LA_BUILDERS (which lamap.js:262 iterates) is missing laLookBuild, which lalook.js:509 pushes.\n- The `typeof laLook* === 'function'` checks in lamap.js:339/354 and ladowntown.js:88/113/125/752/831 fall back to the plain materials and meshes.\n\nThe bundled kelo-la.<hash>.js is a single script, so it is not affected. The gap is short and appears only in the dev (unbundled) load, so low severity is right. I did not reproduce it at runtime; this conclusion comes from reading the code."
+     }
+    },
+    {
+     "id": "F3",
+     "severity": "low",
+     "file": "js/lalook.js",
+     "line": 176,
+     "claim": "laLookGrassFrame allocates on every frame in LA, against the no-per-frame-allocation rule. It builds a string key on each call, and on every grass re-place it allocates arrays, closures and two Spheres.",
+     "evidence": "Line 176 `const key = R + '|' + ... + seasonApplied` runs on every tick, before the early return at line 178. On each re-place (camera target moves more than R*0.12), lines 181-182 run .filter() twice plus the closures `near` and `ring`, and line 223 runs `new THREE.Sphere(new THREE.Vector3(...))` plus sph.clone() for each of the 2 meshes. Also: lalook.js:859 creates a forEach closure on every worldsfx call (laLookFountainSound), and lalook.js:831 reads renderer.domElement.clientHeight (a layout read) on every frame.",
+     "dim": "code",
+     "verdict": {
+      "real": true,
+      "reason": "Confirmed at 05aa67f, with some of the claim overstated. js/lalook.js is new on this branch (it does not exist on origin/main), and every line cited was added by the branch.\n\nWhat holds:\n1. laLookGrassFrame runs every frame through the W.ticks.push at lalook.js:519.\n2. Line 176 builds the string key `R + '|' + (q.flowers?1:0) + '|' + seasonApplied` before the early return at line 178. That is a new string allocation on every LA frame.\n3. laLookFountainFrame is also pushed every frame (line 520). Line 831 reads renderer.domElement.clientHeight there each frame, a DOM layout read that can force a layout.\n4. When the grass is re-placed, lines 180-182 create the closures `near` and `ring` and two .filter() arrays. Line 223 creates a forEach closure and, for each of the 2 meshes, a new THREE.Sphere(new THREE.Vector3(...)) plus sph.clone().\n\nThe project rule exists: GEMINI.md:49 says \"No per-frame allocations in hot loops\" and GEMINI.md:119 says \"no per-frame allocations (pass `out` objects)\".\n\nWhat is overstated:\n- The re-place allocations are not per frame. They happen only when the camera target moves more than R*0.12, or when the key changes and at least 1.5 s has passed.\n- laLookFountainSound is called from wsfxTick (worldsfx.js:392), which is throttled by WSFX_POLL_MS (line 278), so it does not run every frame.\n\nThe defect that is truly per frame is small but real: the key string and the clientHeight read. Low severity is appropriate."
+     }
+    },
+    {
+     "id": "F4",
+     "severity": "low",
+     "file": "qa/la-look/fountains/high/after/fountain-plaza-day-close.jpg",
+     "claim": "Seen in the High screenshots: the fountain mist shows as separate round translucent discs that look like soap bubbles, not diffuse spray. The High drop-count fix (05aa67f) was never re-shot.",
+     "evidence": "In fountain-plaza-day-close.jpg and fountain-park-day-close.jpg (High, after), there are distinct circular halos about 60-80 px wide along the ring jets, for example at the left jet around (230,510) and at the right around (1700,520) in the 2000-wide display. They come from the vMist points (lalook.js:664, `size *= 9.0`) drawn with the round dot texture. The QA README says the High run used 3120 drops and the 3900-drop fix in 05aa67f 'was not re-shot', so the High drop count has no visual proof. The code is correct: q.shafts is true only on High (look.js:85-87), which gives 700 + 8*400 = 3900 drops.",
+     "dim": "code",
+     "verdict": {
+      "real": true,
+      "reason": "The defect is real; I checked it in the images, the code and the README. In qa/la-look/fountains/high/after/fountain-plaza-day-close.jpg on origin/qa-results-la-look, the ring jets carry several separate round translucent discs with clear edges, about 60-80 px wide in the 2000-wide view. They sit at the left jet around (230,500), (260,610) and (330,440), and at the right jet around (1700,520), (1770,630) and (1680,800). They look like soap bubbles, not diffuse spray. fountain-park-day-close.jpg shows the same kind of disc beside the right jet, though fewer. The cause in the code matches: in lalook.js at 05aa67f, the vMist points (step(0.965, aSeed.w)) are given `size *= 9.0` at alpha 0.12 and drawn with the round dot texture. The finding cites line 664, but that statement is at line 684. The README on the QA branch says: \"The High run also used 3120; the full 3900 for High is fixed in 05aa67f, which was not re-shot.\" So the High drop count has no screenshot proof. The 05aa67f diff swaps `graphicsLevel === 'high'` for `q.shafts`, and look.js sets shafts: true only for High, which gives many=1 on High. I did not render 05aa67f myself. This is a cosmetic problem, so low severity fits."
+     }
+    },
+    {
+     "id": "F5",
+     "severity": "low",
+     "file": "js/lastore.js",
+     "line": 82,
+     "claim": "Already there before this branch (lastore.js is not in the diff): the 'laState is not defined' ReferenceError. initLaStoreUI runs from a timer before latrip.js, which defines laState, has loaded.",
+     "evidence": "lastore.js:124 `laOnReady(() => setTimeout(initLaStoreUI, 0))`. laOnReady (lawallet.js:344-346) adds another setTimeout(0). laloader.js loads the files one at a time and awaits each script's onload, so timers can run between files. lastore.js is the 2nd file and latrip.js (which defines laState at line 41) is the 4th. When LA is owned, renderLaStorePanel -> laStoreSectionHtml line 82 calls laState() and throws. Every QA log in qa-results-la-look shows it, both before and after, for example fset-high-after.log: 'ReferenceError: laState is not defined at laStoreSectionHtml (lastore.js:82) ... at initLaStoreUI (lastore.js:121)'.",
+     "dim": "code",
+     "verdict": {
+      "real": true,
+      "reason": "The defect is real and was already there before this branch, but one detail of the finding is wrong. lastore.js IS in the diff (merge-base..05aa67f changes laSetUnlocked, adds laTestUnlockOn and edits the test-unlock button). The faulty code is not among those changes: the laState() call in laStoreSectionHtml (line 79 at the merge-base, 82 on the branch) and `laOnReady(() => setTimeout(initLaStoreUI, 0))` are the same on both. The rest checks out. On the branch, laOnReady in lawallet.js calls setTimeout(fn,0) once the document is loaded, and lastore adds a second setTimeout. laloader.js loads LA_FILES one by one, waiting for each `onload` (lawallet, lastore, latrain, latrip...), so those timers can fire before latrip.js (which defines laState) has loaded. When LA is owned, laStoreSectionHtml reaches laState() and throws. The QA logs show it: fset-high-after.log has 'PAGEERROR ReferenceError: laState is not defined at laStoreSectionHtml (lastore.js:82:28) at renderLaStorePanel (lastore.js:99) at initLaStoreUI (lastore.js:121)'. The same error is in every final-*/fset-* log, before and after, and not in flags/gateset/trial logs. The impact is small: it only happens when the files load one by one (the bundled build loads one script), the listeners are attached before the throw, and the panel renders again on later kelo:la or menu events. Severity is low and pre-existing, not caused by this branch."
+     }
+    }
+   ]
+  },
+  {
+   "dim": "visual",
+   "checked": [
+    "git fetch; proof worktree of origin/qa-results-la-look (55cedda) created and removed; reviewer branch already checked out at scratchpad/wt (05aa67f)",
+    "README.md read in full; all logs read (final-*, fset-*, flags-*, gateset*, trial-test tail)",
+    "Commit mapping: 031886b, 836676c, a5cedb9, afc2ab4 vs branch history origin/fix/std-la..origin/fix/std-la-look",
+    "Images viewed: fountains medium after plaza day, day-close, evening, latenight, rain; park day, evening-close, latenight",
+    "Images viewed: look medium LA street, park, beach, night, rain before and after",
+    "Images viewed: home-street medium and high before and after; home-beach medium before and after; pixel-diff of all 7 Medium home views",
+    "Code checked: lalook.js pump (602-606, 826-850), jet shader uOn, fountain dimensions (717-820), puddles commit 0d70a74; shared diffs in realism.js, ambience.js, laloader.js, map-realism-30.js; fountainrig.js view loop",
+    "Not verified: why the pump did not visibly stop at 00:30 (not run live); origin of the road stripes in la-rain; low and high fountain images; home-wide and home-night viewed only by pixel diff"
+   ],
+   "findings": [
+    {
+     "id": "F1",
+     "severity": "high",
+     "file": "qa/la-look/fountains/medium/after/fountain-plaza-latenight.jpg",
+     "claim": "The proof never shows the pump turned off. In both 00:30 'pump off' frames the jets are still running.",
+     "evidence": "fountain-plaza-latenight.jpg (Medium after) shows the centre plume rising to about y=240 of 1250 and all ring jets arcing. fountain-park-latenight.jpg (Medium after) shows the plume running off the top of the frame and the ring jets at full arc. In fset-*-after.log every latenight VIEW still counts \"fountain jets\":2 as visible. The code hides jets when F.on <= 0.01 (js/lalook.js:840), so the jets were not off. The only PUMP log line (fountainrig.js:55) is written once, after the last view (rain at 11:30), and reads on:true, so no log entry covers 00:30. js/lalook.js:836 eases F.on by dt*0.6 per frame, and the rig waits only 4 s (fountainrig.js:49) before shooting. The claim 'pump 06:30-23:00' (lalook.js:602) is not shown working by any image or log.",
+     "dim": "visual",
+     "verdict": {
+      "real": true,
+      "reason": "Confirmed. Both Medium \"after\" 00:30 frames on origin/qa-results-la-look show the jets still running. In fountain-plaza-latenight.jpg the centre plume rises to about y=240 and the ring jets are arcing. In fountain-park-latenight.jpg the plume runs off the top of the frame and the ring jets are at full arc. In fset-{fast,balanced,high}-after.log every latenight VIEW reports \"fountain jets\":2. The rig's __measure counts an object only when it and all its parents are visible, and lalook.js:840 sets F.jets.visible = F.on > 0.01, so F.on was still above 0.01 when each frame was taken. The ease at lalook.js:836 is F.on += (pump - F.on)*dt*0.6. The rig waits 4 s after placing the camera, plus 2.5 s in shoot() for the 2x scale. That leaves F.on at roughly e^-3.9, about 0.02, which is still above the 0.01 cutoff; this ignores any extra time trySetHour may need to move SKY_STATE.hour. The only PUMP line in the logs is written after the last (rain, 11:30) view, and it reads on:true with on:1 for both fountains. No image and no log line shows the 06:30-23:00 pump schedule turning the jets off. The claim that the proof does not demonstrate pump-off is correct. Whether the pump code itself is broken is not shown either way: the frames were taken too soon after the time change."
+     }
+    },
+    {
+     "id": "F2",
+     "severity": "medium",
+     "file": "qa/la-look/README.md",
+     "claim": "Most of the proof was taken on 836676c, not the reviewed head 05aa67f, and the gates never ran on the fountain code or the std-la merge.",
+     "evidence": "README: look/ After = 836676c, fountains After = afc2ab4, and 'Trial merge of 836676c with main db40482' for npm test 186/186, builds, reload, ui, chat, vehicle, haul, basement, brain and oldsave. git log origin/fix/std-la..origin/fix/std-la-look puts a5cedb9 (merge of fix/std-la) and d7b155e..05aa67f (the whole fountain rewrite) after 836676c. So the LA draw-call table and 'LA stays inside home's budget' were measured without the new fountains, splashes, overflow sheet or pool lamps. No test or build gate covers a5cedb9..05aa67f, and the README admits 05aa67f itself was not re-shot.",
+     "dim": "visual",
+     "verdict": {
+      "real": true,
+      "reason": "The finding holds, with one caveat. It is a gap in the proof, not a bug in the code, and the README admits most of it.\n\nWhat I checked on origin/qa-results-la-look (55cedda), qa/la-look/README.md:\n- The look/ \"After\" shots are 836676c. The fountains \"After\" shots are afc2ab4.\n- Every gate ran on \"Trial merge of 836676c with main db40482\": npm test 186/186, build:site, build:web, reload, ui, chat, vehicle, haul, basement, brain 122/122 and the old save.\n- The README says 05aa67f \"was not re-shot\".\n\ngit log origin/fix/std-la..origin/fix/std-la-look shows these commits after 836676c: a5cedb9 (the merge of fix/std-la), then d7b155e, 3bb59cd, 14139f9, 2cc5aaa, 40c4364, afc2ab4 and 05aa67f (the fountain rewrite).\n\ngateset.sh runs the browser scenarios, the brain test and the old save against $T=.../wt-la-trial, the 836676c trial merge. logs/trial-test.log is that trial-merge npm test run (186 pass, 0 fail). No log or script shows any test, build or scenario run on a5cedb9 or later. So the merge with std-la and the fountain code are not covered by any gate. The LA draw-call table and the line \"LA stays inside home's budget\" come from the 836676c look runs, which have none of the new fountain parts (jets, splashes, overflow sheet, pool lamps).\n\nCaveat: the fountain runs do record draw calls with the new fountains on afc2ab4. fset-high-after.log has an FX-ALL line listing \"overflow sheet\" and \"fountain jets\", and the README gives 306-1590 draw calls for the fountain views. So some fountain cost was measured, but not in the main LA table or the budget claim, and never on 05aa67f."
+     }
+    },
+    {
+     "id": "F3",
+     "severity": "medium",
+     "file": "qa/la-look/logs/final-high-after.log",
+     "claim": "Home draw calls swing by about 30% between runs, so the single-run before/after deltas the README uses as performance proof are inside the noise.",
+     "evidence": "home-street calls before\u2192after: High 3401\u21924552 (+1151), Medium 3148\u21923436 (+288), Low 3398\u21922530 (-868), from final-*-before/after.log. The only intended home change is 9 flags. A pixel diff of medium/before vs after home-street, home-wide and home-night shows <2.3% of pixels changed (flags, wind and moving actors), and the images look identical apart from the masts. The LA deltas in the README table (+30 to +370) fall inside this run-to-run spread, and nothing was repeated or averaged. Valley flowers also vary between runs (36\u219251 Medium, 15\u219243 Low).",
+     "dim": "visual",
+     "verdict": {
+      "real": false,
+      "reason": "The numbers quoted are correct. In the final-*-before/after logs on origin/qa-results-la-look, home-street goes 3401\u21924552 (High), 3148\u21923436 (Medium) and 3398\u21922530 (Low), and valley flowers go 31\u219260, 36\u219251 and 15\u219243. The diff 031886b..836676c does not touch valley flowers, so that count does vary between runs.\n\nThe conclusion does not follow from those numbers, though. The large home swing is almost all in one view, home-street. The other home views stay close between runs: High facade 2281\u21922272, park 2780\u21922852, wide 2658\u21922664, beach 166\u2192168; Medium facade 2387\u21922270, wide 2725\u21922628, night 3081\u21923062; Low facade 2090\u21922077, wide 2293\u21922330, beach 80\u219280. That is roughly 0-8%, not 30%.\n\nThe LA deltas also do not behave like noise. They have the same sign in all three independent runs for street, facade, night and rain (for example rain +302, +130, +369; night +95, +129, +281). They line up with the effects the logs show being added: LA fx goes from {} to grass 926, flowers 56, palms, puddles 68 and so on, and park, where the grass ring appears, shows the large rise. Only la-wide High (-210) and the beach deltas look like noise.\n\nFinally, the README does not present the deltas as a performance improvement. Its claim is that \"LA stays inside home's budget at every level\". LA's maximum is 2092 calls, below home's 2530-4552 even at home's lowest home-street reading, so that claim holds whatever the noise. Single runs with no averaging is a fair note on rigour, but the claimed defect (the proof is invalid because the deltas are inside the noise) is not shown."
+     }
+    },
+    {
+     "id": "F4",
+     "severity": "low",
+     "file": "qa/la-look/README.md",
+     "claim": "The README's fountain draw-call range does not match its own logs.",
+     "evidence": "README: 'change by -144 to +130'. fset logs: balanced fountain-park-evening 1506\u21921332 (-174) and high fountain-park-latenight 1374\u21921526 (+152).",
+     "dim": "visual",
+     "verdict": {
+      "real": true,
+      "reason": "The finding holds. I checked it against origin/qa-results-la-look. Line 30 of qa/la-look/README.md says the fountain draw calls \"change by -144 to +130\". The fset logs give a wider range. There are six logs (fast, balanced and high, each before and after), and each has exactly 12 VIEW lines, so no view is counted twice. Two views fall outside the stated range. First, in fset-balanced-before.log and fset-balanced-after.log, fountain-park-evening goes from 1506 to 1332 calls, a change of -174. Second, in fset-high-before.log and fset-high-after.log, fountain-park-latenight goes from 1374 to 1526, a change of +152. The README's range therefore does not match its own logs. The README's other fountain figure, \"306\u20131590\", does match the logs: 306 is fast-after park-evening-close and 1590 is balanced-after park-rain. The defect is only in the documentation, so low severity is right."
+     }
+    },
+    {
+     "id": "F5",
+     "severity": "low",
+     "file": "qa/la-look/fountains/medium/after/fountain-park-evening-close.jpg",
+     "claim": "At night the jet mist draws as hard-edged translucent discs (like soap bubbles), and the drops show as large beads rather than streams.",
+     "evidence": "In fountain-park-evening-close.jpg, about a dozen distinct translucent circles roughly 80-110 px across (at 2000 px display width) float around the jets, for example at (330,230), (700,600), (990,780) and (1560,550). Each ring jet is a string of separate pearls 15-25 px wide. The commit afc2ab4 says 'jets read as streams (twice the drops, smaller)'; this close-up does not show that. The same faint disc outlines appear in fountain-plaza-day-close.jpg near (360,330) and (1630,300).",
+     "dim": "visual",
+     "verdict": {
+      "real": true,
+      "reason": "I checked the image and it shows the defect. The file is qa/la-look/fountains/medium/after/fountain-park-evening-close.jpg on origin/qa-results-la-look. It is 2560x1600 and was viewed scaled down to 2000x1250. About a dozen translucent, hard-edged circles float around the jets, each roughly 80-110 px across, including near (330,230), (700,620), (990,790) and (1560,550). They look like soap bubbles, not mist. Each ring jet is a chain of separate bright white beads, about 15-25 px each, not a continuous stream. Commit afc2ab4 is an ancestor of origin/fix/std-la-look. Its message says 'jets read as streams (twice the drops, smaller)', and this close-up at night does not show that. The day plaza close-up (fountain-plaza-day-close.jpg) shows only faint disc outlines, for example near (360,330) and (1630,300). Its jets there are finer dotted lines, so the problem is much milder in daylight and clearest at night. I only examined these two images, not the other quality tiers or scenes. Low severity is appropriate."
+     }
+    },
+    {
+     "id": "F6",
+     "severity": "low",
+     "file": "qa/la-look/look/medium/after/la-rain.jpg",
+     "claim": "In the After rain view, the LA road shows long dark straight bands running the full length of every lane. They are not in Before, and they do not match the gutter puddles the code places.",
+     "evidence": "la-rain.jpg (Medium after) has continuous dark stripes from the foreground to the vanishing point in each lane. medium/before/la-rain.jpg has none. laLookPuddles (lalook.js ~431) places round CircleGeometry puddles in the gutters only, so these bands come from some other wet-road change in this branch. They read as painted strips, not as wet tyre tracks or puddles. Commit 0d70a74's claim 'puddles read as puddles' is not visible in this frame; no puddle discs can be picked out.",
+     "dim": "visual",
+     "verdict": {
+      "real": true,
+      "reason": "The visual claim holds. Checked medium/after/la-rain.jpg on origin/qa-results-la-look: every lane has stark, continuous dark straight bands running from the foreground to the vanishing point, two per lane. medium/before/la-rain.jpg has no such bands, and its road is uniformly near-black. No round puddle discs can be picked out in the After frame. The dry After frame (medium/after/la-street.jpg) shows the same bands only faintly, so it is the rain state that makes them stark.\n\nLikely cause, read in the code but not run: the bands are the tyre-wear strips from laPavingDetail in js/lacity.js (~388). They are two 0.5 m bands per lane drawn with their own wearMat (color 0x2b2e33, roughness 0.9). That code is not touched by this branch's diff. The branch's laLookWetFrame (lalook.js) wets only the materials in LA_LOOK_WET, from laMaterials(). For asphalt that means roughness 0.2 and envMapIntensity 1.4. wearMat is not in that list, so in rain the asphalt turns glossy and picks up the sky while the matte strips stay dark. The result reads as painted strips, the opposite of real wet wheel paths, which go glossier. So the finding's root-cause wording ('some other wet-road change') is slightly off: the strips already existed, and the branch's wetting of asphalt alone is what made them stand out. The defect is still a visible regression that this branch introduced in the rain view, and the frame does not show 0d70a74's 'puddles read as puddles'."
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -641,3 +641,29 @@ Make sure everything looks right when it is built, removed or invented. Check ea
 - **Purchases**: `state.la.bag` (carried home), `state.la.bought`, wearables `state.la.wardrobe/wearing` (on his head bone, `laDressKelo`). Home: `laDeliverPurchase` puts them in belongings/toys + `unstoredItems` (Storehouse put-away), vehicles via `registerVehicle`.
 - **Acting**: `LA_ROLES`; `laAudition` -> `laMakeup` -> `laShoot` (marks, lights, cameras' tally lights, slate, 3 takes, captions `laCaption`), `walletEarn(fee)`, `state.la.roles` with a JPEG still, Museum poster = `state.murals` entry `kind: 'laPoster'` (buildMuseumFrame / allMuseumPaintings wrapped; hidden while locked).
 - **Home life waits** while `laIsAway()` or during the trip: farmSimulate, pcSyncAll, agendaTick, goalsTick, autonomy ticks, decideNextAction etc. return early (`pauseWhileAway`), `state.isBusy` is held, `waterDepthAt` is -1 (no lake under the train).
+
+## LA look at the home standard (branch `fix/std-la-look`, from `fix/std-la`, 2026-12-07)
+Coordinator's job (GEMINI.md §3 "Look"). New file `js/lalook.js` (registered in `js/laloader.js` and `scripts/build-lib.mjs`), LA files edited: `lamap.js`, `lacity.js`, `ladowntown.js`. Not touched: `lalife.js`, `latraffic.js`, `lamotors.js` (the LA machine's).
+- Ground and park lawn on the home terrain shader (LA height map, LA sea level -0.7 for wet sand, scree from 14-26 up the hills); grass/flower ring on LA lawns and green hills (LA_LAYER only).
+- Park and plaza trees are home leaf-card trees (GPU sway), joined by material into a few meshes; LA's own copies of the leaf materials, always summer's. Palm fronds sway on the GPU on every level. The W.palmExtra palms (beach plaza, car lot) were never built: planted after all builders.
+- Sea and fountains on the home water shader with LA depth maps (`makeRealisticWaterMaterial(opts)`); the straight foam strips are hidden, the swash band stays.
+- Contact shadows (lots, trees, palms), clouds moved over LA while there, air motes on LA_LAYER, flags (towers, station, promenade), wet streets and puddles from `wetShown`, windows/lamps from SKY_STATE.
+- Weathering: LA_PBR walls get `lookWeatherMaterial`; wall finishes and grime only on building-sized materials; grime measured from each box's foot. Low keeps the drawn finishes (photo sets follow `normalDetail`); LA re-finishes on a level change (wraps `lookApplyLevelExtras`).
+- Fallback massings: framed windows on all faces, flat-roof detail (parapet and coping, hatch, vents, stack; skylights on large single-storey shops).
+- No winter in LA (Jeremiah): `skyOvercast` snow term and `ambAirLook` season ignore LA while `laTrip.inLA`.
+- Home change (the one allowed): the town's flags were built before the roofs stood and never again (0 masts); `ambBuildFlags` retries for a minute (now 3 masts).
+- QA scripts (scratchpad, not in the repo): `qa/la/larig.js` (home/LA pairs, fx counts, draw calls, real 2x via CDP capture), `flagshots.js`, `finalset.sh`, `gateset.sh`.
+- Known, not ours: page error "laState is not defined" after a test unlock (before and after; passed to the LA machine).
+- 2026-12-08: the review fixes landed in 01a5f96:
+  - the pump stops (real-time ease);
+  - LA's own terrain pictures, disposed with LA;
+  - spray with no hard edge;
+  - wet asphalt darkens and is no longer a mirror;
+  - puddles in the lanes;
+  - no allocations in the grass-ring frame;
+  - the loader waits for `laLookFountain`.
+- fix/std-la (4a686be) is merged in 0bfd5bb:
+  - LA now has 19 scripts, with `lalook.js` last;
+  - the loader test in `tests/la-rules.test.js` counts the files `js/laloader.js` lists.
+- Real High was only proven after main's 44ba302. Before it, the start-up fps check turned a chosen High into Medium, so the first set's "High" ran at Medium.
+- Results and gates are in the `qa-results-la-look` branch at 7f7a28c (qa/la-look/README.md).

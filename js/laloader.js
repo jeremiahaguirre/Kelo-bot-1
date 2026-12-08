@@ -1,5 +1,5 @@
 // Kelo-bot-1 — js/laloader.js
-// Lazy-loads the 16 LA expansion scripts (or the single bundled kelo-la.<hash>.js in _site/ / www/)
+// Lazy-loads the 19 LA expansion scripts (or the single bundled kelo-la.<hash>.js in _site/ / www/)
 // on demand: either in the background on startup when the save already uses LA, or when the player
 // clicks Buy / Unlock for testing in #laStoreSection.
 
@@ -26,15 +26,16 @@ const ensureLaLoaded = (() => {
     './js/latraffic.js',
     './js/labridge.js',
     './js/lapier.js',
-    './js/laclip.js'
+    './js/laclip.js',
+    './js/lalook.js'
   ];
 
   const LA_BLURB = 'A train through the tunnel to a compact Los Angeles: Hollywood Boulevard, the studio lot, downtown, the pier and the beach. Kelo-1 shops with his own earnings and can land acting roles.';
 
   let laReady = false;
-  // All of LA is in: the last file's (laclip.js) function is defined. (lastore.js, the 2nd of the files, defines
+  // All of LA is in: the last file's (lalook.js) function is defined. (lastore.js, the 2nd of the files, defines
   // renderLaStorePanel long before latrip.js defines laState, so that is no test while the files load one by one.)
-  const laAllIn = () => laReady || typeof laClipMuseumClick === 'function';
+  const laAllIn = () => laReady || typeof laLookFountain === 'function';
   let laPromise = null;
 
   function openReadyGate() {

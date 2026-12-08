@@ -22,6 +22,10 @@ module.exports = async (page, h) => {
     });
   });
   for (let i = 0; i < 90 && await h.ev(() => state.isBusy); i++) await h.wait(1000);
+  // (test aid: nextgen-ui.js's start-up fps check drops a chosen High to Medium under 22 fps, which SwiftShader always
+  // is; put the chosen level back, as the player's Settings pick would, and log what is in use)
+  if (process.env.GFX) await h.ev(g => { if (graphicsLevel !== g) setGraphicsLevel(g, true); }, process.env.GFX);
+  console.log('LEVEL', JSON.stringify(await h.ev(() => ({ level: graphicsLevel, shafts: !!graphics().shafts, grass: graphics().grassRadius }))));
   const shoot = async name => {
     if (SCALE > 1) { await setScale(SCALE); await h.wait(2500); }
     const m = await h.ev(() => window.__measure());

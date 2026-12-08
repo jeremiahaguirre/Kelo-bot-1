@@ -1,0 +1,28 @@
+=== reload 08:38:32
+page errors: none
+exit 0
+=== ui 08:39:54
+page errors: none
+exit 0
+=== chat 08:43:09
+page errors: none
+exit 0
+=== vehicle 08:49:18
+page errors: none
+exit 0
+=== haul 08:50:25
+page errors: none
+exit 0
+=== basement 08:59:22
+page errors: none
+exit 0
+=== brain 09:03:03
+SUMMARY 122 / 122 passed
+page errors: none
+exit 0
+=== oldsave 09:11:29
+loaded old save {"v":["truck","excavator","grader","scooter"],"edits":["road-old-1:nograde"],"diary":true,"ground":0.225}
+cab {"built":true,"ctrls":6,"dials":2,"screen":true,"grd":true}
+page errors: none
+exit 0
+=== gates done 09:12:18

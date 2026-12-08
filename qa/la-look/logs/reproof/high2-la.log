@@ -1,0 +1,14 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+LEVEL {"level":"high","shafts":true,"grass":24}
+PAGEERROR ReferenceError: laState is not defined |     at laStoreSectionHtml (http://localhost:8961/js/lastore.js:82:28) |     at renderLaStorePanel (http://localhost:8961/js/lastore.js:99:23) |     at initLaStoreUI (http://localhost:8961/js/lastore.js:121:7)
+LA load {"ms":93529,"teleport":"function"}
+LA {"st0":true,"ok":true,"buildMs":1079,"inLA":true}
+VIEW la-street {"buf":"2560x1600","calls":1352,"tris":3002654,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"fountain water":1,"overflow sheet":1,"fountain jets":2,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":0,"flowers":0}}
+VIEW la-facade {"buf":"2560x1600","calls":872,"tris":2866714,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"fountain jets":2,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":0,"flowers":0}}
+VIEW la-park {"buf":"2560x1600","calls":2298,"tris":3182880,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"fountain water":2,"overflow sheet":2,"fountain jets":2,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":1642,"flowers":103}}
+VIEW la-beach {"buf":"2560x1600","calls":652,"tris":1335318,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"fountain jets":2,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":0,"flowers":0}}
+VIEW la-wide {"buf":"2560x1600","calls":1288,"tris":2972398,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"fountain water":1,"overflow sheet":1,"fountain jets":2,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8}}
+VIEW la-night {"buf":"2560x1600","calls":1194,"tris":2980346,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"fountain water":1,"overflow sheet":1,"fountain jets":2,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"grass":0,"flowers":0}}
+wet 0.81
+VIEW la-rain {"buf":"2560x1600","calls":1240,"tris":2973358,"fx":{"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"fountain water":1,"overflow sheet":1,"fountain jets":2,"LA trees (leaf cards)":6,"contact shadows":280,"flags":8,"puddles":111,"grass":0,"flowers":0}}
+page errors: [ 'laState is not defined' ]

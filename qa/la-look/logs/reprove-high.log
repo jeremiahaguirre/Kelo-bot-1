@@ -1,0 +1,23 @@
+=== high2 la 07:53:40
+LEVEL {"level":"high","shafts":true,"grass":24}
+VIEW la-street {"buf":"2560x1600","calls":1352,"tris":3002654,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"fountain water":1,"overflow sheet"
+VIEW la-facade {"buf":"2560x1600","calls":872,"tris":2866714,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"fountain jets":2,"LA trees (leaf ca
+VIEW la-park {"buf":"2560x1600","calls":2298,"tris":3182880,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"fountain water":2,"overflow sheet":2
+VIEW la-beach {"buf":"2560x1600","calls":652,"tris":1335318,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"fountain jets":2,"LA trees (leaf car
+VIEW la-wide {"buf":"2560x1600","calls":1288,"tris":2972398,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"fountain water":1,"overflow sheet":1
+VIEW la-night {"buf":"2560x1600","calls":1194,"tris":2980346,"fx":{"air motes":1,"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"fountain water":1,"overflow sheet":
+VIEW la-rain {"buf":"2560x1600","calls":1240,"tris":2973358,"fx":{"LA ground blend":2,"LA sea (reflections, glitter)":1,"palm fronds (GPU sway)":244,"fountain water":1,"overflow sheet":1,"fountain jet
+page errors: [ 'laState is not defined' ]
+=== high2 fount 08:10:49
+LEVEL {"level":"high","shafts":true,"grass":24}
+FON plaza day {"hour":11.5,"pumpOn":true,"on":[1,1],"jetsVisible":[true,true]}
+FON plaza evening {"hour":21,"pumpOn":true,"on":[1,1],"jetsVisible":[true,true]}
+FON plaza latenight {"hour":0.5,"pumpOn":false,"on":[0,0],"jetsVisible":[false,false]}
+FON plaza rain {"hour":11.5,"pumpOn":true,"on":[1,1],"jetsVisible":[true,true]}
+FON park day {"hour":11.5,"pumpOn":true,"on":[1,1],"jetsVisible":[true,true]}
+FON park evening {"hour":21,"pumpOn":true,"on":[1,1],"jetsVisible":[true,true]}
+FON park latenight {"hour":0.5,"pumpOn":false,"on":[0,0],"jetsVisible":[false,false]}
+FON park rain {"hour":11.5,"pumpOn":true,"on":[1,1],"jetsVisible":[true,true]}
+PUMP {"on":true,"fountains":[{"drops":3900,"on":1},{"drops":3900,"on":1}]}
+page errors: [ 'laState is not defined' ]
+=== done 08:37:19

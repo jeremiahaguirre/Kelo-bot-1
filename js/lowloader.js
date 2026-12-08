@@ -221,14 +221,14 @@ function articRoute(v, A, from, goal) {
         }
       }
       cands.sort((p, q) => p.len - q.len);
-      for (let i = 0; i < cands.length && i < 400; i++) {
+      for (let i = 0; i < cands.length && i < 900; i++) {
         const c = cands[i];
         if (c.len > 3 * D + 4 * Math.PI * R) break;
         if (!clear(from, c.w1) || !clear(c.mid, c.w2)) continue;
         if (typeof maintNote === 'function') maintNote('artic-route', { word: c.w1.w + '+' + c.w2.w, via: [Math.round(c.mid.x), Math.round(c.mid.z)], len: +c.len.toFixed(1) });
         return dubinsSample(from, c.w1, R, 8).concat(dubinsSample(c.mid, c.w2, R, 8));
       }
-      if (typeof maintNote === 'function') maintNote('artic-route-none', { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)], why, tried: Math.min(cands.length, 400) });
+      if (typeof maintNote === 'function') maintNote('artic-route-none', { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)], why, tried: Math.min(cands.length, 900) });
       return [];
     }
 
@@ -418,16 +418,28 @@ async function lowloaderRecover(v, service) {
         // 1. the rig to it: ramps at the machine, facing the way it will set off (toward the shop: the machine
         // goes up front first, or back first when the shop is behind it)
         const a = v.rotY || 0, fx = Math.cos(a), fz = -Math.sin(a), vb = parkBody(v, cm);
-        const back = to && ((to.x - v.x) * fx + (to.z - v.z) * fz) < 0;
-        const face = back ? a + Math.PI : a, ffx = Math.cos(face), ffz = -Math.sin(face);
-        const end = back ? -(vb.cx - vb.len / 2) : vb.cx + vb.len / 2;   // its end that goes up first
         const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;   // from the tractor's origin (negative)
-        const ahead = end + 1.5 * HV_U - rampFoot;
-        const spot = { x: v.x + ffx * ahead, z: v.z + ffz * ahead };
         // As a driver loads a ramp trailer: it pulls up past the machine and drives on straight for LL_RUN_IN units
         // (from just ahead of the loading spot, clear of the machine, so the trailer is straight behind it), then
         // reverses straight back to the loading spot. An articulated rig is never backed and filled into place.
-        const via = { x: spot.x + ffx * 6, z: spot.z + ffz * 6 }, fwd = { x: via.x + ffx * LL_RUN_IN, z: via.z + ffz * LL_RUN_IN };
+        const plan = backSide => {
+          const face = backSide ? a + Math.PI : a, ffx = Math.cos(face), ffz = -Math.sin(face);
+          const end = backSide ? -(vb.cx - vb.len / 2) : vb.cx + vb.len / 2;   // its end that goes up first
+          const ahead = end + 1.5 * HV_U - rampFoot;
+          const spot = { x: v.x + ffx * ahead, z: v.z + ffz * ahead };
+          const via = { x: spot.x + ffx * 6, z: spot.z + ffz * 6 }, fwd = { x: via.x + ffx * LL_RUN_IN, z: via.z + ffz * LL_RUN_IN };
+          return { back: backSide, face, ffx, ffz, spot, via, fwd };
+        };
+        // the machine goes up front first, or back first when the shop is behind it; if the rig has no forward
+        // route to that side of it (js/lowloader.js articRoute), the other side
+        const prefer = Boolean(to && ((to.x - v.x) * fx + (to.z - v.z) * fz) < 0);
+        let P = plan(prefer);
+        if (typeof articRoute === 'function' && LL_ARTIC) {
+          const from = { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 };
+          const ok = q => articRoute(ll, LL_ARTIC, from, { x: q.via.x, z: q.via.z, h: q.face + Math.PI / 2 }).length > 0;
+          if (!ok(P)) { const Q = plan(!prefer); if (ok(Q)) P = Q; }
+        }
+        const { back, face, ffx, ffz, spot, via, fwd } = P;
         maintNote('lowloader-start', { id: v.id, ll: ll.id, spot: [+spot.x.toFixed(1), +spot.z.toFixed(1)], via: [+via.x.toFixed(1), +via.z.toFixed(1)], fwd: [+fwd.x.toFixed(1), +fwd.z.toFixed(1)], back });
         if ((await driveVehicle(ll, fwd, `Bringing the low-loader to the ${plain(v)}`, { rotY: face, via })) === false) { maintTowLater(v); return 'tow-failed'; }
         // back in the cab, and straight back to the loading spot, slowly, mirrors on the ramps

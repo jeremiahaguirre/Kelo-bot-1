@@ -1,0 +1,115 @@
+{
+ "branch": "fix/std-la",
+ "head": "4a686be",
+ "date": "2026-12-08",
+ "result": {
+  "confirmed": [
+   {
+    "title": "A car that commits to go through on amber can stop at the line and then drive off on red",
+    "file": "js/latraffic.js",
+    "line": 225,
+    "severity": "MEDIUM",
+    "scenario": "An eastbound car is 27.8 units from its stop line at 20.8 u/s when the light turns amber. It needs 7.8 u/s\u00b2 to stop, more than brakeLight (6.4), so line 223 sets c.committed = true. Someone is on the zebra in its lane, so the person check at lines 227-235 sets hold, and line 236 stops the car exactly at the line (why = 'amber light'). The light turns red and the person leaves. hold now evaluates to st !== 'green' && !c.committed, which is false, because committed and decided are only reset on green (line 218). The car pulls away from a standstill and crosses the line on red. The same thing happens when the hold comes from laDriveInBox (line 226), for example a car in the box or projected into it.",
+    "evidence": "Ran it with the tests/harness setup at commit 4a686be: a straight eastbound route through crossing (95.7, 41.2), amber set when the line was 27.77 units away, a person placed on the far zebra in the lane, then red, then the person removed. Output: 'stopped, line=0.00 why=amber light -> red', 'person left; still red', 'RAN RED: line=-0.53 v=2.13'. Line 225: `let hold = st !== 'green' && !c.committed;`. A committed car that has come to rest before the line is never made to re-evaluate. One fix is to clear c.committed when v reaches 0 with line > 0 and the light is not green.",
+    "dim": "traffic",
+    "verdict": {
+     "real": true,
+     "severity": "MEDIUM",
+     "reason": "I tried to refute this and couldn't. In js/latraffic.js, line 218 is the only place that clears c.committed or c.decided, and it does so only on green. I searched every js/*.js file for other resets and found none. Line 225 (`let hold = st !== 'green' && !c.committed;`) means that once a car commits on amber, the light alone can never stop it again until the next green. Lines 226-235 can still set hold for a car in the box or a person on the zebra. Line 236 then calls laDriveLimit, which can brake hard enough to stop the car at the line (line 127 allows up to 2x brakeHard at the line). After the car has stopped, hold is re-checked from scratch every frame. As soon as the box or zebra is clear, hold is false even though the light is red, so the car pulls away from a standstill and crosses on red. The likeliest trigger is a cross-traffic car still in the box when the light turns amber, which is common. I read the code but did not run the reproduction myself. The claim also includes a harness run showing the car going 0.53 units past the line on red. The effect is visual only: background cars and Kubers run a red light. Nothing is saved, no money is involved, and Kelo's walks are unaffected, so I rate it MEDIUM rather than HIGH. A possible fix: clear c.committed when the car is at rest (v about 0) with line > 0 and the light not green."
+    }
+   },
+   {
+    "title": "On green, cars brake to a full stop for oncoming traffic whose path they do not cross",
+    "file": "js/latraffic.js",
+    "line": 171,
+    "severity": "LOW",
+    "scenario": "laDriveInBox skips only cars going d's own way (fx*ax + fz*az > 0.5). An oncoming car (dot = -1) that is in the box, or projected into it within 1.5 s, sets hold at line 226 even though both are on green. At (95.7, -146), a loop-0 car turning right from eastbound and a loop-2 car going straight westbound do not cross paths, yet the eastbound or westbound car stops dead at its stop line on green with why = 'crossing'. The same happens at (95.7, 190.9) between loops 1 and 2. These are needless stops and hard braking on a green light.",
+    "evidence": "Simulated all three LA_TRAFFIC_LOOPS for 20 minutes with the real 12/3/2 s signal cycle and street coordinates from tests/la-rules.test.js. There were 9 full stops on green with why='crossing', all caused by an opposite-direction car, for example 'XHOLD 2:0 at 95.7,-146 sig=green by 0:0 dot=-1.00' and 'XHOLD 1:0 at 95.7,190.9 sig=green by 2:3 dot=-1.00 in=true'. Line 171: `if (ax !== undefined && o.car && fx * ax + fz * az > 0.5) continue;` excludes only same-direction cars.",
+    "dim": "traffic",
+    "verdict": {
+     "real": true,
+     "severity": "LOW",
+     "reason": "I checked this against the code and it holds. In js/latraffic.js, laDriveInBox (added on this branch at lines 165-177) skips only a car heading the same way as d. That is the test at line 171: `fx*ax + fz*az > 0.5`. An oncoming car has a dot product near -1, so it is not skipped. If it is inside the box, or will be within 1.5 s at its current speed (lines 172-174), the function returns true. Line 226 then sets hold even when the light is green. Line 236 then calls laDriveLimit(d, v, line, 0, 'crossing'), which brakes d to a stop at its stop line. Nothing in the function checks whether the two paths actually cross. The only exclusion is \"same direction\", so two cars on the same green phase, coming at each other straight or one turning right, will make one of them stop. Their paths never cross, so the stop is needless and the car brakes hard on green. I did not re-run the simulation in the report. The logic alone is enough to produce this behaviour wherever opposing traffic meets on a shared green. It causes no crash and no rule violation. The cost is stop-start traffic that looks unrealistic, so LOW severity."
+    }
+   },
+   {
+    "title": "The car-ahead horizon (60 units) is shorter than the IDM desired gap at cruise, so braking for a stopped car starts late and hard",
+    "file": "js/latraffic.js",
+    "line": 144,
+    "severity": "LOW",
+    "scenario": "At vMax 20.8 u/s the IDM desired gap is 2.5 + 41.6 + 49.4 \u2248 93.5 units, but laDriveAhead ignores any car more than 60 units ahead (along < 60). A car cruising toward a stopped car, such as the back of a queue at a red light, gets no follow input until the leader is 60 units ahead (gap \u2248 52). The first frame then gives a = 4*(1 - (93.5/52)^2) \u2248 -8.9 u/s\u00b2, that is 5.6 m/s\u00b2. This contradicts the stated design ('eases off or brakes gently ... instead of late and hard', 3 m/s\u00b2 planned braking).",
+    "evidence": "Straight route with a stopped leader 500 units ahead and a follower at 20.8 u/s: first braking frame at gap 51.7 with b = 8.90 u/s\u00b2, peak 5.56 m/s\u00b2. In the 20-minute three-loop simulation there were 59 frames above 4.1 m/s\u00b2 with why='car ahead'. Line 144: `if (same > 0.5 && along > 0 && along < 60 && ...)` together with line 146: `want = 2.5 + Math.max(0, v * 2.0 + v * (v - vo) / (2 * Math.sqrt(K.accel * K.brake)))`.",
+    "dim": "traffic",
+    "verdict": {
+     "real": true,
+     "severity": "LOW",
+     "reason": "The claim holds up in the code. This branch adds laDriveAhead (js/latraffic.js:141-155) and its follow check only counts a car less than 60 units ahead (line 144: `along < 60`). At K.vMax 20.8 with K.accel 4.0 and K.brake 4.8 (lines 20-23), the IDM wanted gap on line 146 is 2.5 + 41.6 + 432.6/(2*sqrt(19.2)) \u2248 93.5 units against a stopped leader. When a stopped car first comes into range, the gap is about 52 units (60 minus half of each car's length). Line 147 then gives a = 4*(1-(93.5/52)^2) \u2248 -8.9 u/s\u00b2. Line 259 clamps this only at -K.brakeHard (-9.6), so the full -8.9 u/s\u00b2 (about 5.6 m/s\u00b2) is applied on that frame. That is well above the 3 m/s\u00b2 planned rate stated in the header comment (line 4) and in the laDriveAhead comment ('brakes gently ... instead of late and hard'). The other check in laDriveAhead, room to stop behind the car (line 151), only asks for about 4.4 u/s\u00b2 at that gap, so it does not explain the harder braking. Nothing in the code lets a car see a stopped car beyond 60 units, so a cruising car that reaches the back of a stopped queue brakes late and hard. The cause is the horizon cutting the IDM short, not the IDM formula. This is a comfort and realism defect with no crash, save break or rule violation, so LOW is right. I did not rerun the reporter's simulation numbers; the single-frame figure comes from the constants and formulas in the code."
+    }
+   },
+   {
+    "title": "The loader's locked LA store still offers and runs the free 'Unlock for testing' after the owner turns dev unlock off, so the branch's new gate in lastore.js can be bypassed",
+    "file": "js/laloader.js",
+    "line": 133,
+    "severity": "MEDIUM",
+    "scenario": "The owner turns off dev unlock in Settings, so localStorage kelo1_dev_unlock is 'off' and KELO_DEV_UNLOCK is false. The save does not use LA yet, so the LA files have not loaded. The player opens the World menu. renderLockedLaStore (js/laloader.js:97) draws the 'Unlock for testing' button with no check on KELO_DEV_UNLOCK. The player clicks it. The section click handler (js/laloader.js:119-133) runs loadAll() and then calls laSetUnlocked(true, 'test') directly. The paid LA Expansion is switched on for free, which is exactly what the branch's new laTestUnlockOn() check in lastore.js was added to stop.",
+    "evidence": "On this branch, js/lastore.js:38 adds laTestUnlockOn() and uses it to hide the button (lastore.js:68) and to refuse the click (lastore.js:111). js/laloader.js was not given the same check. It renders `<button ... data-la-test-unlock ...>Unlock for testing</button>` unconditionally (laloader.js:97) and on click does `else if (isUnlock && typeof laSetUnlocked === 'function') laSetUnlocked(true, 'test');` (laloader.js:133). laSetUnlocked itself does not check KELO_DEV_UNLOCK. lastore's own click listener cannot catch this click: it is attached only later, through laOnReady, which waits for laReadyGate to open and then a setTimeout.",
+    "dim": "kuber-load",
+    "verdict": {
+     "real": true,
+     "severity": "MEDIUM",
+     "reason": "The defect is real. On this branch, js/lastore.js:38 adds laTestUnlockOn(), which reads KELO_DEV_UNLOCK. lastore.js uses it to hide the 'Unlock for testing' button (around line 68) and to refuse the click (line 111). js/laloader.js has no such check. renderLockedLaStore (laloader.js:86-99) always draws the button with data-la-test-unlock. The section click handler (laloader.js:113-135) then runs loadAll() and calls laSetUnlocked(true, 'test') directly (line 133). laSetUnlocked (lastore.js:21-35) does not check the switch itself. The locked loader UI is what a player sees when LA is not yet loaded. Per shouldAutoLoadLa, that covers any save without the LA unlock or LA data, so it is the usual case for a locked player. In that state, with kelo1_dev_unlock set to 'off' (skins.js:1443), one click switches on the paid LA Expansion for free. The new gate is meant to stop exactly this. The bypass matters because with dev unlock off the mock-payment buy path is refused (lastore.js:45, skins.js:1454), so the bypass is the only free way in. The loader's unconditional button predates this branch, but the branch's new owner-switch gate is incomplete without it. MEDIUM."
+    }
+   },
+   {
+    "title": "The footbridge tower's east glass wall blocks the way onto the deck and the way in from the sidewalk",
+    "file": "js/labridge.js",
+    "line": 83,
+    "severity": "MEDIUM",
+    "scenario": "Kelo-1 takes the footbridge, which happens on about half of LA arrivals (latrip.js:675-677) and about 70% of the time he heads for the station from downtown (lalife.js:53-58). The walk goes from the tower's top landing (T.l2, zb, Yd) to the deck (deck.x0+1.5, zb, Yd), and it passes through a full-height glass pane at x = T.x1+0.05. A second problem: the 'stationBridge' place door is at B.base, which is inside the tower. laNavPlace (lacity.js:635-658) joins that door to the nearest sidewalk line, the west sidewalk of Station Street at x about 243. That link runs due west at z = zb+0.8 and also crosses the same pane. Both times he walks visibly through solid glass.",
+    "evidence": "labridge.js:83 builds two glass panes at x = T.x0-0.05 and x = T.x1+0.05. Each is B.Yd+3.2 high (y 0 to 12.2), centred at (B.Yd+3.2)/2, and spans z from T.zLand0 to T.zTop1. That z range contains zb, because zTop0 = zb-1.4 and zTop1 = zb+1.6. deck.x0 = walkW-0.4 = T.x1 (labridge.js:15 and 19), so the pane sits 0.05 inside the deck at its junction with the tower. No opening is cut in it. By contrast, the hall's west wall in lamap.js:482-486 does cut a gap (bz0..bz1, by0..by1) for the bridge. The only tower opening is in the north pane (labridge.js:85: glass only from y 3.6 up). The up path at labridge.js:44 (P(T.l2, zb, Yd); P(deck.x0 + 1.5, zb, Yd)) goes straight through the east pane. tests/la-rules.test.js:383-418 checks only the plan's numbers, never the walls against the path.",
+    "dim": "world",
+    "verdict": {
+     "real": true,
+     "severity": "MEDIUM",
+     "reason": "I checked this against the code and it holds. js/labridge.js is a new file on this branch.\n\n**The pane.** js/labridge.js:83 builds a glass pane on each side of the tower, at x = T.x0-0.05 and x = T.x1+0.05.\n- Each pane is B.Yd+3.2 high (y from 0 to 12.2).\n- Each spans z from T.zLand0 to T.zTop1. T.zTop0 = zb-1.4 and T.zTop1 = zb+1.6 (line 21), so the range includes zb.\n- No opening is cut in either pane. The only cut-out is in the north pane (line 85), which starts at y 3.6.\n\n**Problem 1: the way onto the deck.** The up path at line 44 goes from P(T.l2, zb, Yd) to P(deck.x0+1.5, zb, Yd).\n- T.l2 = walkW-4.2 and deck.x0 = walkW-0.4 = T.x1 (lines 15 and 19).\n- So the path crosses x = T.x1+0.05 at z = zb, y = 9.0, which is inside the solid east pane.\n- laGoTo uses this path for about 70% of trips to the station from the downtown side (lalife.js:53-55, laWalkLocal(SB.up)).\n\n**Problem 2: the way in from the sidewalk.** The 'stationBridge' door is at B.base = up[0] = (T.l1, zb+0.8) (lines 40 and 139). That point is inside the tower footprint.\n- laNavPlace (lacity.js:635-658) adds a straight link from the door to the nearest sidewalk line, with no via points.\n- The sidewalk lies east of the tower, since walkW is its outer edge and T.x1 = walkW-0.4. The link therefore runs east, not west as the claim says, which is a minor error. It still crosses x = T.x1+0.05 at z = zb+0.8, inside the pane, near ground level.\n- Only the north face is open below y 3.6, and the straight link does not use it.\n\nGlass panes are not collision objects, so nothing gets stuck. The defect is that Kelo is shown walking through solid glass on a common route, which breaks the rule that he physically does every task. I rate it MEDIUM."
+    }
+   },
+   {
+    "title": "After arriving over the footbridge, an early trip home walks him straight across Station Street from the tower",
+    "file": "js/lalife.js",
+    "line": 90,
+    "severity": "MEDIUM",
+    "scenario": "About half the time, laArriveLA (latrip.js:675-677) walks him over the bridge and leaves him at the tower foot on the downtown side, across Station Street from the station. laLife() then sets laLifeNow.at = 'station' anyway. Suppose 'Go home' is pressed before any activity has walked him somewhere. Activities that return before laGoTo do this, for example laRideWheel or laPlayArcade when the wallet is short (lacoast.js:419, 671). In that case laLifeStop skips laGoTo('station') because at === 'station' (lalife.js:136). laTripReturn sees laTrip.inHall as false and calls laWalk(L.fromPlaza) (latrip.js:707-708). That is one straight line from inside the bridge tower to the hall's street door. It goes through the tower's glass and across Station Street at no crossing and with no signal. Before this branch, every arrival ended at the station's street door, so 'station' was correct.",
+    "evidence": "lalife.js:90 sets `laLifeNow.at = 'station';` unconditionally. latrip.js:674-678 reads `if (SB && Math.random() < 0.5) { ... await laWalk(SB.down...) } else await laWalk(L.toPlaza...)`. SB.down ends at the tower foot at x = walkW-6.4, while the station place door is at hx0-3.0 on the other side of the street (lamap.js:518, lalife.js:182). lalife.js:136 reads `if (laWorld && laTrip.phase === 'leaving-la' && laLifeNow.at !== 'station') await laGoTo('station');`. latrip.js:707-708 reads `if (laTrip.inHall) ... else await laWalk(L.fromPlaza.map(...))`.",
+    "dim": "world",
+    "verdict": {
+     "real": true,
+     "severity": "LOW",
+     "reason": "I checked the code and the defect is real, but it only happens in a narrow timing window.\n\n1. On about half of arrivals, laArriveLA (latrip.js:674-677) walks him down SB.down. SB.down is B.up reversed (labridge.js:138), so it ends at B.up[0], the foot of the tower on the plaza, west of Station Street (T.x0 = walkW-7.6, labridge.js:13,19).\n2. laLife (lalife.js:90) then sets laLifeNow.at = 'station' unconditionally. The station place is the street door at hx0-3.0, on the hall side of the street (lamap.js:518; lalife.js:182). laTrip.inHall is left false here. Only the footbridge branch of laGoTo sets it true (lalife.js:58).\n3. If no laGoTo has run before laTripReturn, laLifeStop (lalife.js:136) skips the walk to the station because at === 'station'. laTripReturn then sees inHall false and calls laWalk(L.fromPlaza) (latrip.js:707-708). laWalk is the raw straight-line walk, not laWalkLocal, so there is no walk-signal check. It goes from the tower foot to hx0-2.2 in one line, across Station Street and through the tower's glass sides.\n\nBefore this branch, every arrival ended at `street`, so 'station' was correct. This branch introduced the bug.\n\nSeverity is LOW because the window is narrow. The first activity has to return before calling laGoTo: laRideWheel or laPlayArcade when walletCanAfford fails (lacoast.js:419, 671), a thrown activity, or laPickActivity returning null. Then 'Go home' has to be pressed in the 1.5-3 s wait that follows, before the next activity moves him. In the normal case the first activity's laGoTo runs to completion and updates `at`. The fix is to set at = null, or 'stationBridge', after a bridge arrival."
+    }
+   },
+   {
+    "title": "Sailboats sail through the new pier walk, observation deck and carousel pavilion",
+    "file": "js/lacoast.js",
+    "line": 1311,
+    "severity": "LOW",
+    "scenario": "lapier.js extends the pier seaward, from sq.a.x (about -391 local) to deck.x0 = sq.a.x-86 (about -477), at z about -51.5 to -29.5. The boats sail fixed north-south lanes at x = shoreX-55-i*38 (-358.7, -396.7 and -434.7), plus a return leg 2r = 28 units further out (laBoatCourse). Their z runs from -274 to 274. Boat 1 (both legs) and boat 2's outbound leg cross the 60-unit walk (z -43.7 to -37.3). Boat 2's return leg at x about -462.7 passes through the observation deck and the carousel pavilion (x -473 to -460.2, z -48.4 to -35.6). The 15.2-unit masts and 13.6-unit sails cut through the deck, railings and pavilion every lap.",
+    "evidence": "lacoast.js:1311: `bg.position.set(shoreX - 55 - i * 38, LA_SEA_Y, (i - 1) * 95);` with shoreX = laSheet(270,0).x = -303.7. lacoast.js:1328 runs `laBoatCourse(..., 260, 14, b.p)` with x offsets 0 and -28. lapier.js:11-13: `walk = { x0: sq.a.x - 60, ... z0: pier.extZ.z0, z1: pier.extZ.z1 }`, `deck = { x0: walk.x0 - 26, ... z0: zc - 11, z1: zc + 11 }`, with extZ = sq.a.z+14 \u00b1 3.2 (lacoast.js:124). The mast is CylinderGeometry(\u2026, 15.2) at y 1.15+7.6 (lacoast.js:1305-1306), well above the deck at Y = 1.0. Nothing in tests/la-rules.test.js checks the boat lanes against the pier.",
+    "dim": "world",
+    "verdict": {
+     "real": true,
+     "severity": "LOW",
+     "reason": "Jeremiah, I checked the numbers against the code and the claim holds.\n\n**Positions** (LA_K = 0.416, from lamap.js:13):\n- `shoreX = laSheet(270,0).x` = -303.68.\n- The pier square starts at `sq.a = S(60,615)`, which is (-391.04, -54.5).\n- The new `extZ` (lacoast.js) is centred at z = -40.5 and runs from -43.7 to -37.3.\n\n**What lapier.js:11-13 builds:**\n- The walk runs from x = -451.04 to -391.04.\n- The deck runs from x = -477.04 to -451.04, at z -51.5 to -29.5.\n- The pavilion runs from x = -473.04 to -460.24, at z -48.4 to -35.6.\n\n**The boat lanes** (lacoast.js:1311 and the new `laBoatCourse` at 1416-1428):\n- Outbound legs are at x = -358.68, -396.68 and -434.68.\n- Each return leg is 2r = 28 units further out to sea: -386.68, -424.68 and -462.68.\n- Every leg sweeps z from -260 to 260, plus the turning arcs.\n\n**What the boats hit:**\n- Boat 1 (both legs) and boat 2's outbound leg cross the new walk.\n- Boat 2's return leg, at x = -462.68, passes through both the observation deck and the pavilion's x and z extent.\n- The 15.2-unit mast (lacoast.js:1305-1306) and the sail reach far above the deck, so the hull, mast and sail pass through the deck, railings and pavilion on every lap.\n\nlapier.js is new on this branch, and the return-leg offset comes from the new `laBoatCourse`, so this branch introduced the clash. There is also an older overlap: boat 0's lane at x = -358.68 already crosses the original pier square (x -391 to -341, z -54.5 to 37) on main.\n\nThis is a visual problem only, with no effect on saves, money or Kelo's tasks, so I rate it LOW."
+    }
+   }
+  ],
+  "refuted": [
+   {
+    "title": "Locking LA while he is at the home ticket machine or on the platform teleports him to the station entrance",
+    "file": "js/lastore.js",
+    "line": 29,
+    "reason": "The code does behave as described, but it is not a defect this branch introduced. lastore.js:28-29 now calls laTripAbortHome() when laTrip.busy is true. If he is in 'ticket' or 'waiting', indoorTrip has the 'la-home-station' site (latrip.js:540), so laTripAbortHome runs laRelease(st.entrance) (latrip.js:819), and that sets botPos to the entrance (latrip.js:161).\n\nThree things show this is the intended abort path. First, the comment at latrip.js:803 calls laTripAbortHome \"Straight home at once ... him at the home station's door (switched off mid-trip, an error, or a reload)\". Second, main already uses the same jump in other places: the catch block of laTripStart calls laTripAbortHome(true) on any error or abort from the same phases, and main's lock-while-away path jumps him all the way back from LA. Third, the branch's version replaces worse behaviour. On origin/main, locking during 'to-station', 'ticket' or 'waiting' only deleted the unlock flag, so the trip carried on to LA with LA locked.\n\nSo this is an owner/test lock switch behaving the way the existing abort design says it should. It does not break the \"physically does every task\" rule as a new bug. One small mismatch: the lastore.js comment says \"straight to the home platform\", but the code puts him at the station entrance. That is a comment inaccuracy, not a defect."
+   }
+  ]
+ }
+}

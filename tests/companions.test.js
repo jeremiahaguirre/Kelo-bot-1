@@ -152,7 +152,7 @@ describe('js/companions.js: treats come from his supplies', () => {
     assert.equal(r.treat, null);
     assert.equal(r.meshVisible, false, 'picked up, not left lying');
     assert.notEqual(r.petMode, 'wait', 'the pet is free again');
-    assert.match(r.speech, /back in the bag/);
+    assert.match(r.speech, /back in the bag/i);
   });
 
   it('with a bag he puts one treat down, the pet eats it, and the bag has one less', async () => {
@@ -336,5 +336,91 @@ describe('js/companions.js: the fetch ball meets walls and water', () => {
       worst;
     `);
     assert.ok(worst <= 7.15 - 9 + 1e-9, `landing z ${worst}`);
+  });
+});
+
+describe('js/companions.js: the ball cannot slip between the house wall posts', () => {
+  it('a slow frame (0.25 s step) aimed between two posts still bounces off the wall', () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, `
+      // A house like js/house.js: 8.4 x 6.3, its walls kept as r 0.32 posts every 0.84 for walking
+      var HOUSE = { x: 0, z: -10, w: 8.4, d: 6.3, doorW: 1.8 };
+      var worldObstacles = [];
+      for (let x = -4.2; x <= 4.21; x += 0.84) { worldObstacles.push({ x, z: -10 - 3.15, r: 0.32 }); }
+      var __P = { d: 0, nx: 0, nz: 0 };
+      var obstacleProbe = (o, x, z) => { const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz); __P.d = d - o.r; __P.nx = dx / (d || 1); __P.nz = dz / (d || 1); return __P; };
+      // The gap between the posts at x 0 and 0.84 is 0.2 wide; the ball (0.107) fits through it
+      const b = { x: 0.42, y: 1.2, z: -20, vx: 0, vy: 0, vz: 11, roll: 0, state: 'flight' };
+      const p = ${FAKE_PET(-30, -30)};
+      companionFetch = { phase: 'hold', cat: false, petGoal: { x: 0, z: 0 }, ball: b, chaseUntil: 0, bounces: 0, wallHits: 0 };
+      let inside = 0, maxZ = -Infinity;
+      for (let i = 0; i < 40; i++) {
+        companionFetchFrame(p, 0.25, -0.25);
+        maxZ = Math.max(maxZ, b.z);
+        if (Math.abs(b.x) < 4.0 && Math.abs(b.z + 10) < 2.95) inside++;
+      }
+      ({ inside, maxZ, hits: companionFetch.wallHits, z: b.z });
+    `);
+    assert.equal(r.inside, 0, 'never inside the house');
+    assert.ok(r.hits >= 1, 'it hit the wall');
+    assert.ok(r.maxZ <= -13.15, `stayed outside the north wall (max z ${r.maxZ})`);
+  });
+});
+
+describe('js/companions.js: one haul is one crate', () => {
+  it('counts each thing he hauls once, and the crate does not flicker at the edge of 4 units', () => {
+    const ctx = companionsCtx();
+    const r = runInCtx(ctx, `
+      state.unlockedFeatures.friend.stats = {};
+      var carriedObject = { name: 'a box of nails' };
+      companionBot = ${FAKE_BOT(-11.5, -4.6)};
+      let t = 1000, flips = 0, last = null;
+      // Back and forth across 4 units from him, and he stops and starts walking, all in one haul
+      for (let i = 0; i < 600; i++) {
+        t += 1 / 60;
+        state.isWalking = (i % 90) < 60;
+        companionBot.pos.x = -9.5 - (3.6 + 0.8 * Math.sin(i / 20)); companionBot.pos.z = -4.6;
+        updateCompanionBot(t);
+        if (last !== null && companionBot.crate.visible !== last) flips++;
+        last = companionBot.crate.visible;
+      }
+      const one = state.unlockedFeatures.friend.stats.cratesCarried || 0;
+      carriedObject = { name: 'a bag of gravel' };
+      for (let i = 0; i < 30; i++) { t += 1 / 60; companionBot.pos.x = -12; updateCompanionBot(t); }
+      ({ one, flips, two: state.unlockedFeatures.friend.stats.cratesCarried || 0 });
+    `);
+    assert.equal(r.one, 1, 'one haul, one crate');
+    assert.equal(r.flips, 0, 'the crate stayed out the whole haul');
+    assert.equal(r.two, 2, 'the next thing he hauls counts again');
+  });
+});
+
+describe('js/companions.js: a treat he cannot get back to', () => {
+  it('stays lying where it is (and is out of the bag) when his walk to it fails', async () => {
+    const ctx = companionsCtx();
+    runInCtx(ctx, `
+      var used = [];
+      var ownedItemFor = (purpose) => purpose === 'feed pet' ? 'A bag of dog treats' : null;
+      var useUpItem = (name, n) => { used.push([name, n]); return { used: n, left: 9, ranOut: false }; };
+      var crouches = 0;
+      keloDoing = (a) => { if (a === 'inspect') crouches++; };
+      var scene = new THREE.Group();
+      COMPANION_TREAT_WAIT.ms = 600;
+      // His walk gets nowhere (blocked): he stays where he is
+      waitForArrival = () => Promise.resolve();
+      companionPet = ${FAKE_PET(-8, -4.6)};
+      var run = dropPetTreat();
+    `);
+    // Once it is down, it ends up somewhere he can't reach from where he stands
+    for (let i = 0; i < 40 && !runInCtx(ctx, 'Boolean(companionTreat)'); i++) await new Promise(r => setTimeout(r, 50));
+    runInCtx(ctx, 'var T0 = companionTreat; T0.x += 5;');
+    const ok = await runInCtx(ctx, 'run');
+    const r = runInCtx(ctx, '({ used: used.length, crouches, visible: companionTreatMesh.mesh.visible, lost: T0.lost === true, speech: state.speechBubble })');
+    assert.equal(ok, false);
+    assert.equal(r.crouches, 1, 'he crouched to put it down, not to pick it up');
+    assert.equal(r.visible, true, 'it is still lying there, in sight');
+    assert.equal(r.lost, true);
+    assert.equal(r.used, 1, 'out of the bag, so the bag counts one less');
+    assert.match(r.speech, /still lying there/);
   });
 });

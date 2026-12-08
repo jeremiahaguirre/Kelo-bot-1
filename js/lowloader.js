@@ -285,6 +285,8 @@ function llResumeLoads() {
 function llHaulPose(cargo, cm, on) {
       const u = cm && cm.userData, P = cargo && LL_HAUL_POSE[cargo.kind];
       if (!u || !P) return;
+      // (its measured body changes with the pose: measured again for the new one, js/machinepark.js parkBody)
+      if (typeof parkBodies !== 'undefined' && ((on && !llHaulSaved[cargo.id]) || (!on && llHaulSaved[cargo.id]))) delete parkBodies[cargo.id];
       if (on && !llHaulSaved[cargo.id]) {
         llHaulSaved[cargo.id] = { boom: u.boom && u.boom.rotation.z, stick: u.stick && u.stick.rotation.z, bucket: u.bucket && u.bucket.rotation.z };
         if (u.boom) u.boom.rotation.z = P.boom; if (u.stick) u.stick.rotation.z = P.stick; if (u.bucket) u.bucket.rotation.z = P.bucket;
@@ -342,6 +344,7 @@ function lowloaderFrame() {
         // the load on the deck (not while it goes up or down the ramps)
         const cargo = ll.load ? state.vehicles.find(v => v.id === ll.load) : null, cm = cargo && vehicleMeshes[cargo.id];
         if (cm && !llAnim[ll.id]) llHaulPose(cargo, cm, true);
+        { const tied = Boolean(cargo && cargo.broken && cargo.broken.tied); if (u.chains && u.chains.visible !== tied) u.chains.visible = tied; }
         if (cm && !llAnim[ll.id]) {
           u.trailer.updateMatrixWorld(true);
           const spot = lowloaderDeckSpot(cargo, cm);
@@ -467,6 +470,26 @@ function lowloaderGroundEnd(ll, cargo, path) {
       return { x, z, y: getIslandGroundHeight(x, z) - box.bottom };
     }
 // Recover a broken-down tracked machine to the garage hall on the low-loader. Returns 'towed' when it is there.
+// 4. The machine chained down at four points, the ramps up and pinned: v.broken.tied, saved (the haul never
+// starts without it; the chains are drawn from it, lowloaderFrame)
+async function llTieDown(ll, v, plain) {
+      const m = vehicleMeshes[ll.id], u = m && m.userData, ffx = Math.cos(ll.rotY || 0), ffz = -Math.sin(ll.rotY || 0);
+      const rear = (LL_DECK_REAR - 0.8) * HV_U;
+      const lever = { x: ll.x + ffx * rear + ffz * 1.9 * HV_U, z: ll.z + ffz * rear - ffx * 1.9 * HV_U };
+      for (let i = 0; i < 4; i++) {
+        const along = (LL_DECK_FRONT - 0.6 - (i < 2 ? 0 : 7.8)) * HV_U, side = (i % 2 ? 1 : -1) * 1.6 * HV_U;
+        state.targetPos = { x: ll.x + ffx * along + ffz * side, z: ll.z + ffz * along - ffx * side }; await waitForArrival(60000);
+        state.speechBubble = `Chain ${i + 1} of 4: hooked to the ${plain(v)}, binder tightened.`;
+        await new Promise(r => setTimeout(r, 900));
+      }
+      v.broken.tied = true;
+      if (u && u.chains) u.chains.visible = true;
+      state.targetPos = { ...lever }; await waitForArrival(60000);
+      state.speechBubble = 'Ramps up and pinned. Load checked.';
+      await lowloaderRampsTo(ll, 'up', 2400);
+      maintNote('lowloader-tied', { id: v.id });
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+    }
 // A recovery in progress (the agent's busy watchdog, js/agent.js, leaves his lock flags alone meanwhile: the
 // ramps, the winch and the chains keep him standing at the rig for minutes, which it took for a stuck lock)
 let llRecovering = false;
@@ -587,21 +610,11 @@ async function llRecoverRun(v, service) {
         delete v.broken.loadingOnto; delete v.broken.loadFrom;
         llLive.delete(v.id);
         maintNote('lowloader-loaded', { id: v.id, crawl, back });
-        // 4. chained down at four points, ramps up
-        const u = m.userData;
-        for (let i = 0; i < 4; i++) {
-          const along = (LL_DECK_FRONT - 0.6 - (i < 2 ? 0 : 7.8)) * HV_U, side = (i % 2 ? 1 : -1) * 1.6 * HV_U;
-          state.targetPos = { x: ll.x + ffx * along + ffz * side, z: ll.z + ffz * along - ffx * side }; await waitForArrival(60000);
-          state.speechBubble = `Chain ${i + 1} of 4: hooked to the ${plain(v)}, binder tightened.`;
-          await new Promise(r => setTimeout(r, 900));
-        }
-        if (u.chains) u.chains.visible = true;
-        state.targetPos = { ...lever }; await waitForArrival(60000);
-        state.speechBubble = 'Ramps up and pinned. Load checked.';
-        await lowloaderRampsTo(ll, 'up', 2400);
-        maintNote('lowloader-tied', { id: v.id });
-        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+        await llTieDown(ll, v, plain);
       }
+      // (loaded but not chained yet: a reload between the loading and the last chain. The chaining is done again
+      // before it moves, never hauled loose)
+      if (loaded && !v.broken.tied) await llTieDown(ll, v, plain);
       // 5. to the shop, loaded: slower, wide turns (the trailer cuts in)
       if (!to) return 'tow-failed';
       const type = vehicleTypeFor(ll.name), speed0 = type.speed;
@@ -642,6 +655,7 @@ async function llRecoverRun(v, service) {
       state.speechBubble = 'Chains off, one at a time.';
       await new Promise(r => setTimeout(r, 2200));
       if (m.userData.chains) m.userData.chains.visible = false;
+      delete v.broken.tied;
       const ramp = lowloaderRampPath(ll, v), path = [{ x: cm.position.x, z: cm.position.z, y: cm.position.y }, ramp[1], ramp[0], lowloaderGroundEnd(ll, v, ramp)];
       const rotY = (ll.rotY || 0) + (v.broken.loadedBack ? Math.PI : 0);
       const crawl = v.broken.part === 'battery';

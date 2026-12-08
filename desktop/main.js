@@ -172,6 +172,7 @@ function writeKeys(keys) {
     try { fs.unlinkSync(KEYS_FILE()); } catch (e) {}
     return true;
   }
+  sessionOnlyKeys = null;
   const empty = ALLOWED_KEYS.every(k => !clean[k]);
   if (empty) {
     // Removing every key deletes the key file altogether
@@ -332,14 +333,6 @@ ipcMain.handle('kelo:set-keys', (event, keys) => (fromAppPage(event) ? writeKeys
 ipcMain.handle('kelo:image-search', (event, query) => (fromAppPage(event) && typeof query === 'string' ? imageSearch.searchImages(query) : { ok: false, results: [] }));
 ipcMain.handle('kelo:image-fetch', (event, url) => (fromAppPage(event) && typeof url === 'string' ? imageSearch.fetchImage(url) : { ok: false }));
 
-app.on('second-instance', () => {
-  const win = getMainWindow();
-  if (!win) { createWindow(); return; }
-  if (win.isMinimized()) win.restore();
-  if (!win.isVisible()) win.show();
-  win.focus();
-});
-
 ipcMain.on('kelo:tray-status', (event, text) => {
   if (!fromAppPage(event) || !tray || typeof text !== 'string') return;
   const clean = text.replace(/[\r\n]+/g, ' ').trim().slice(0, 120);
@@ -447,6 +440,14 @@ app.whenReady().then(() => {
   if (!RUN_DIR_REAL) { RUN_DIR = APP_DIR; RUN_DIR_REAL = APP_DIR_REAL; content.useInstalled(APP_DIR); }
   createWindow();
   createTray();
+  app.on('second-instance', () => {
+    if (app.isQuitting) return;
+    const win = getMainWindow();
+    if (!win || win.isDestroyed()) { createWindow(); return; }
+    if (win.isMinimized()) win.restore();
+    if (!win.isVisible()) win.show();
+    win.focus();
+  });
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

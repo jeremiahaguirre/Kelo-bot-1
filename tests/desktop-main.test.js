@@ -104,7 +104,7 @@ function loadDesktopMain({ userDataDir, encryptionAvailable = true, contentStub,
       handle: (ch, fn) => { ipcHandleHandlers.set(ch, fn); }
     },
     safeStorage: {
-      isEncryptionAvailable: () => encryptionAvailable,
+      isEncryptionAvailable: () => (typeof encryptionAvailable === 'function' ? encryptionAvailable() : encryptionAvailable),
       encryptString: (s) => Buffer.from('ENC:' + s, 'utf8'),
       decryptString: (buf) => {
         const str = Buffer.isBuffer(buf) ? buf.toString('utf8') : String(buf);
@@ -226,10 +226,26 @@ describe('desktop/main.js: tray icon, keys fallback, relaunch reveal, memory key
     assert.equal(await setKeys(appEvent, { gemini: 'g-key', pexels: 'p-key', unsplash: 'u-key' }), true);
     assert.deepEqual(await getKeys(appEvent), { ...expectedEmpty, gemini: 'g-key', pexels: 'p-key', unsplash: 'u-key' });
     assert.deepEqual(await getKeys(evilEvent), expectedEmpty);
+
+    // Session-only keys clear once encryption becomes available and keys are updated
+    let encReady = false;
+    const envFlip = loadDesktopMain({ userDataDir: tmpDir, encryptionAvailable: () => encReady });
+    await envFlip.ready();
+    const getFlip = envFlip.ipcHandleHandlers.get('kelo:get-keys');
+    const setFlip = envFlip.ipcHandleHandlers.get('kelo:set-keys');
+    await setFlip(appEvent, { gemini: 'old-session-key' });
+    assert.equal((await getFlip(appEvent)).gemini, 'old-session-key');
+    encReady = true;
+    await setFlip(appEvent, { gemini: 'new-encrypted-key' });
+    assert.equal((await getFlip(appEvent)).gemini, 'new-encrypted-key');
   });
 
-  it('reveals a hidden tray window on second-instance and recreates if none exist', async () => {
+  it('reveals a hidden tray window on second-instance, ignores pre-ready and quitting, and recreates if closed', async () => {
     const env = loadDesktopMain({ userDataDir: tmpDir });
+    // Before app.whenReady() resolves, second-instance must not create an early or duplicate window
+    env.app.emit('second-instance');
+    assert.equal(env.windows.length, 0);
+
     await env.ready();
     assert.equal(env.windows.length, 1);
     const win = env.windows[0];
@@ -245,6 +261,12 @@ describe('desktop/main.js: tray icon, keys fallback, relaunch reveal, memory key
     assert.equal(env.windows.length, 0);
     env.app.emit('second-instance');
     assert.equal(env.windows.length, 1);
+
+    // While quitting, second-instance must not reopen a window
+    env.windows[0].close();
+    env.app.emit('before-quit');
+    env.app.emit('second-instance');
+    assert.equal(env.windows.length, 0);
   });
 
   it('ignores leftover .json.tmp and non-kelo1 files when scanning kelo-memory', async () => {
@@ -267,29 +289,51 @@ describe('desktop/main.js: tray icon, keys fallback, relaunch reveal, memory key
     assert.equal(usageEvent.returnValue.used, Buffer.byteLength('{"ok":true}', 'utf8'));
   });
 
-  it('schedules the background content update interval only once across window reopen', async () => {
+  it('schedules the background content update interval once and clears bootTimer when closing a downloaded build', async () => {
     const origSetTimeout = global.setTimeout;
+    const origClearTimeout = global.clearTimeout;
     const origSetInterval = global.setInterval;
     const intervals = [];
     const timeouts = [];
+    const cleared = new Set();
     global.setTimeout = (fn, ms) => { const h = { fn, ms }; timeouts.push(h); return h; };
+    global.clearTimeout = (h) => { cleared.add(h); };
     global.setInterval = (fn, ms) => { const h = { fn, ms }; intervals.push(h); return h; };
 
+    const dlDir = path.join(tmpDir, 'downloaded-build');
+    fs.mkdirSync(dlDir, { recursive: true });
+    const markedBad = [];
+
     try {
-      const env = loadDesktopMain({ userDataDir: tmpDir });
+      const env = loadDesktopMain({
+        userDataDir: tmpDir,
+        contentStub: {
+          status: { state: 'idle', build: 'dl-1' },
+          chooseContentDir: () => dlDir,
+          useInstalled: () => {},
+          checkForContentUpdate: async () => ({ state: 'idle' }),
+          markBad: (b) => markedBad.push(b),
+          onStatus: () => () => {}
+        }
+      });
       await env.ready();
+      const bootTimer = timeouts.find(t => t.ms === 120000);
+      assert.ok(bootTimer, 'downloaded build must arm 120s bootTimer');
+
       env.windows[0].webContents.emit('did-finish-load');
       assert.equal(intervals.length, 1);
-      assert.equal(timeouts.length, 1);
 
       env.windows[0].close();
+      assert.ok(cleared.has(bootTimer), 'closing the window must clear bootTimer');
+      assert.equal(markedBad.length, 0);
+
       env.app.emit('activate');
       assert.equal(env.windows.length, 1);
       env.windows[0].webContents.emit('did-finish-load');
       assert.equal(intervals.length, 1);
-      assert.equal(timeouts.length, 1);
     } finally {
       global.setTimeout = origSetTimeout;
+      global.clearTimeout = origClearTimeout;
       global.setInterval = origSetInterval;
     }
   });

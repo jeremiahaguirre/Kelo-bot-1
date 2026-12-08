@@ -79,6 +79,9 @@ function farmHaulBoxUnseen(pts, pad = 2, h = 4, always = false) {
       S.box.makeEmpty();
       for (const p of pts) { const y = getAnalyticalGroundHeight(p.x, p.z); S.box.expandByPoint(S.v.set(p.x, y, p.z)); S.box.expandByPoint(S.v.set(p.x, y + h, p.z)); }
       S.box.expandByScalar(pad);
+      // (past the game's own draw distance: the graphics level's drawDist, cut to where the fog leaves 1% of a thing
+      // showing, js/chunks.js chunkDrawDistance. Every part of it is that far away: nothing of it shows)
+      if (typeof chunkDrawDistance === 'function' && S.box.distanceToPoint(camera.position) > chunkDrawDistance()) return true;
       camera.updateMatrixWorld();
       S.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       S.fr.setFromProjectionMatrix(S.pm);
@@ -177,7 +180,7 @@ const FARM_HAUL_ROADS = {
   west: { into: [[106, -106], [140, -120], [182, -170]], out: [[182, -170], [140, -120], [106, -106]] }
 };
 // How long it waits for the lane's start to be out of view before coming in from farther back instead (ms; tests shorten it)
-const FARM_HAUL_WAIT = { in: 180000 };
+const FARM_HAUL_WAIT = { in: 180000, giveUp: 360000 };
 function farmHaulRoads() {
       const S = farmSite(), R = S && FARM_HAUL_ROADS[S.id];
       if (!R) return null;
@@ -197,14 +200,20 @@ function farmHaulPickSpawn(into) {
       }
       return null;
     }
-// Leaving: from the lane's start, on along the road until the first spot where the whole rig is out of view
-// (if the road runs out in view, it waits at its end until it isn't)
-async function farmHaulLeaveByRoad(fromP) {
-      const R = farmHaulRoads();
-      if (!R) { await farmHaulWaitUnseen([fromP, { x: fromP.x + 1, z: fromP.z }], 0, false, 1e12); return; }
-      const P = R.out;
-      await farmHaulDrive(P, false, 4.2, 0, s => s > 2 && farmHaulRigUnseen(P, s, false));
-      const L = farmHaulLen(P), s = farmHaulV.lastS != null ? farmHaulV.lastS : L;
+// Leaving: one drive, the lane out and on along the road (one polyline, as coming in), so the trailer always
+// follows the path it is on. It stops at the lane's end if the whole rig is out of view there, else at the first
+// spot along the road where it is (checked every 2 units); if the road runs out in view, it waits at its end.
+function farmHaulOutPath(legs) { const R = farmHaulRoads(); return R ? legs.out.concat(R.out.slice(1)) : legs.out; }
+async function farmHaulLeave(legs) {
+      const P = farmHaulOutPath(legs), Lo = farmHaulLen(legs.out), L = farmHaulLen(P);
+      if (P === legs.out) {
+        await farmHaulDrive(P, false, 4.2);
+        await farmHaulWaitUnseen(P, L, false, 1e12);
+        return;
+      }
+      // (along the lane at its own pace, slowing for the end only if it stops there)
+      await farmHaulDrive(P, false, 4.2, 0, s => s >= Lo && farmHaulRigUnseen(P, s, false));
+      const s = farmHaulV.lastS != null ? farmHaulV.lastS : L;
       while (!farmHaulRigUnseen(P, Math.min(s, L), false)) await farmPause(1000);
     }
 // Wait (up to a few minutes) until nobody can see the whole rig where it appears or disappears
@@ -228,10 +237,15 @@ async function farmHaulVisit(job) {
         const legs = farmHaulLegs(), has3D = farmHaulEnsure3D() && typeof farm2Ensure3D === 'function' && farm2Ensure3D();
         // it comes in from the road at the end of the lane: not while that spot is in view
         let inP = legs.into, inS = 0;
+        const tIn = Date.now();
         if (has3D && !(await farmHaulWaitUnseen(legs.into, 0, false, FARM_HAUL_WAIT.in))) {
           // the lane's start stays in view: it comes in from farther back along the road, where it is out of view
           let pick = farmHaulPickSpawn(legs.into);
-          while (!pick && !farmHaulRigUnseen(legs.into, 0, false)) { await farmPause(1000); pick = farmHaulPickSpawn(legs.into); }
+          while (!pick && !farmHaulRigUnseen(legs.into, 0, false)) {
+            // (everywhere it could come from has been in view this long: called off before it ever shows)
+            if (Date.now() - tIn > FARM_HAUL_WAIT.giveUp) { farmLog('The hauler could not come in without being seen: it comes another time'); return false; }
+            await farmPause(1000); pick = farmHaulPickSpawn(legs.into);
+          }
           if (pick) { inP = pick.P; inS = pick.s; farmLog(`The hauler comes in up the road from ${pick.back} units back`); }
         }
         farmLog(job.load && job.load.length ? 'The livestock hauler is coming for the animals I sold' : 'The livestock hauler is on its way');
@@ -293,10 +307,7 @@ async function farmHaulVisit(job) {
         (async () => {
           try {
             if (farmHaulV.trailer) farmHaulV.trailer.userData.parked = false;
-            await farmHaulDrive(legs.out, false, 4.2);
-            const Lo = farmHaulLen(legs.out);
-            // (if the lane's start is in view, it doesn't vanish there: it drives on along the road until it is out of view)
-            if (!farmHaulRigUnseen(legs.out, Lo, false)) await farmHaulLeaveByRoad(legs.out[legs.out.length - 1]);
+            await farmHaulLeave(legs);
             // (a frame drawn with it standing out of view before it goes: at a low frame rate the last frame drawn
             // could otherwise still show it where it was before, in view)
             await farmHaulDrawnFrame();
@@ -366,7 +377,8 @@ async function farm2ReceiveAnimals() {
       await farmGo(farm2PenSpot(), 240000);
       farmSay('Waiting for the hauler', '🚚', `The livestock hauler is bringing ${cattle.reduce((s, q) => s + q.qty, 0)} cows${hens ? ` and ${hens} hens` : ''}. Gates open, water on.`);
       const got = await farmHaulVisit({ unload: cattle.map(q => ({ kind: q.kind, qty: q.qty })), hens });
-      if (!got) return { type: 'time', label: 'the livestock hauler' };
+      // (it couldn't come in without being seen: he gets on with other things, the animals stay on their way)
+      if (!got) return { type: 'time', label: 'the livestock hauler (coming another time)', until: Date.now() + 10 * 60000 / farmFastK() };
       // (each animal came off the incoming list as it was delivered; whatever is still on it comes next trip)
       // settling them in: the bunk and the feeder filled on the spot, from what is here
       if (got.cattle.length && typeof farm2FeedCattle === 'function') { const r = await farm2FeedCattle(); if (r !== true) farm2Log('No feed on hand for the new cattle yet'); }

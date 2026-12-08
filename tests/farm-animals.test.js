@@ -426,19 +426,62 @@ describe('farm hauler: spawning back along the road, leaving out of view', () =>
     assert.equal(r.unseen, true);
     assert.equal(r.fartherSeen, true, 'one sample farther back is in view');
   });
-  it('leaving with the lane start in view: it drives on and hides only once the whole rig is out of view', async (t) => {
+  it('leaving with the lane start in view: one continuous drive, hidden only once the whole rig is out of view', async (t) => {
     const ctx = setupS();
     const r = await runInCtx(ctx, `(async () => {
       farmHaulEnsure3D();
-      const R = farmHaulRoads();
+      const legs = farmHaulLegs(), P = farmHaulOutPath(legs), Lo = farmHaulLen(legs.out);
       look(330, 40, 10, 300, -25);   // over the lane start and the end of Farm Road
-      const startSeen = !farmHaulRigUnseen(R.out, 2, false);
-      await farmHaulLeaveByRoad(R.out[0]);
-      return { startSeen, stopS: Math.round(farmHaulV.lastS), L: Math.round(farmHaulLen(R.out)), endUnseen: farmHaulRigUnseen(R.out, farmHaulV.lastS, false), justBeforeSeen: !farmHaulRigUnseen(R.out, farmHaulV.lastS - 6, false) };
+      // (no draw-distance cut in this check: the camera is close)
+      const laneEndSeen = !farmHaulRigUnseen(P, Lo, false);
+      // every pose the rig takes, step by step: the largest jump of truck front, hitch and trailer rear, and heading
+      const orig = farmHaulPlace; let prev = null, maxJ = 0, maxH = 0;
+      farmHaulPlace = (PP, ss, rev) => { const T = orig(PP, ss, rev), cur = { f: { ...T.f }, h: { ...T.h }, r: { ...T.r }, hl: Math.atan2(-(T.h.z - T.r.z), T.h.x - T.r.x) };
+        if (prev) { maxJ = Math.max(maxJ, Math.hypot(cur.h.x - prev.h.x, cur.h.z - prev.h.z) - Math.hypot(cur.f.x - prev.f.x, cur.f.z - prev.f.z), Math.hypot(cur.r.x - prev.r.x, cur.r.z - prev.r.z) - Math.hypot(cur.f.x - prev.f.x, cur.f.z - prev.f.z)); let dh = Math.abs(cur.hl - prev.hl); if (dh > Math.PI) dh = 2 * Math.PI - dh; maxH = Math.max(maxH, dh); }
+        prev = cur; return T; };
+      await farmHaulDrive(legs.out.slice(-2), false, 4.2);   // (the end of the lane first, as in a visit)
+      prev = null;
+      await farmHaulLeave(legs);
+      farmHaulPlace = orig;
+      // the junction of lane and road, sampled 0.5 u either side
+      const a = { ...farmHaulPose(P, Lo - 0.5, false) }, A = { h: { ...a.h }, r: { ...a.r } }, b = farmHaulPose(P, Lo + 0.5, false);
+      const jH = Math.hypot(b.h.x - A.h.x, b.h.z - A.h.z), jR = Math.hypot(b.r.x - A.r.x, b.r.z - A.r.z);
+      return { laneEndSeen, Lo: Math.round(Lo), stopS: Math.round(farmHaulV.lastS), L: Math.round(farmHaulLen(P)), endUnseen: farmHaulRigUnseen(P, farmHaulV.lastS, false), justBeforeSeen: !farmHaulRigUnseen(P, farmHaulV.lastS - 6, false), jH, jR, maxJ, maxHdeg: maxH * 180 / Math.PI };
     })()`);
-    t.diagnostic(`stopped ${r.stopS} u along a ${r.L} u road`);
-    assert.equal(r.startSeen, true);
+    t.diagnostic(`lane ${r.Lo} u, stopped ${r.stopS} u along ${r.L} u; at the lane/road junction (1 u of travel) hitch moved ${r.jH.toFixed(2)} u, rear ${r.jR.toFixed(2)} u`);
+    assert.equal(r.laneEndSeen, true);
+    assert.ok(r.stopS > r.Lo, 'drove on past the lane end');
     assert.equal(r.endUnseen, true, 'hidden only out of view');
     assert.equal(r.justBeforeSeen, true, 'it stopped at the first spot out of view, not before');
+    assert.ok(r.jH < 1.05 && r.jR < 1.05, 'no snap at the lane/road junction');
+  });
+  it('past the game draw distance (fog 1% / graphics drawDist) the rig counts as out of view', () => {
+    const ctx = setupS();
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      globalThis.chunkDrawDistance = () => 600;
+      const P0 = farmHaulLegs().into[0];
+      look(P0.x + 400, 40, P0.z, P0.x, P0.z); const near = farmHaulRigUnseen(farmHaulLegs().into, 0, false);
+      look(P0.x + 700, 40, P0.z, P0.x, P0.z); const far = farmHaulRigUnseen(farmHaulLegs().into, 0, false);
+      return JSON.stringify({ near, far });
+    })()`));
+    assert.equal(r.near, false, 'in frame at 400 u: seen');
+    assert.equal(r.far, true, 'in frame but beyond 600 u: out of view');
+  });
+  it('a visit that can never come in unseen is called off before the rig exists (Kelo is not held)', async () => {
+    const ctx = setupS();
+    const r = await runInCtx(ctx, `(async () => {
+      farm2Ensure3D(); farmHaulEnsure3D();
+      FARM_HAUL_WAIT.in = 300; FARM_HAUL_WAIT.giveUp = 1500;
+      look(190, 3000, -20, 190, -20.1);   // everything in view
+      let shown = false; const orig = farmHaulPlace; farmHaulPlace = (...a) => { shown = true; return orig(...a); };
+      farm2AnimalsArrive('dairy', 1);
+      const t0 = Date.now(), got = await farmHaulVisit({ unload: [{ kind: 'dairy', qty: 1 }] });
+      return { got, shown, ms: Date.now() - t0, busy: farmHaulBusy, visible: farmHaulV.truck.visible, incoming: farm2Incoming().length };
+    })()`);
+    assert.equal(r.got, false);
+    assert.equal(r.shown, false, 'the rig was never placed');
+    assert.equal(r.visible, false);
+    assert.equal(r.busy, false, 'free for the next try');
+    assert.equal(r.incoming, 1, 'the cow is still on her way');
   });
 });

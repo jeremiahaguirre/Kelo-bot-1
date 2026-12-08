@@ -1,10 +1,20 @@
 # Kelo-bot-1 handoff
 
-## Inner-life verification update (2026-12-03)
-- Re-read `.claude/tasks.md` first. PR #5 remains draft/open/unmerged at head `cb14106e90a289d1f32de9aafbfc6c1819203e26`; its nine changed files exclude `js/procbrain.js`.
-- Fresh V8 parse checks passed for branch `js/agent.js`, `js/innerlife.js`, and `js/procbrain.js`; script load order is valid. Branch `js/procbrain.js` is byte-identical to `main`.
-- Isolated inner-life harness passed API/no-API/offline gates, emotion bounds, trait/drive caps, visitor relationship creation, bounded history, context/dashboard output. Source inspection confirms save snapshot includes `innerLife` and loader recognizes it via the declared initial-state property.
-- Full builds and live browser/provider/backup/device/gameplay regression checks remain open. GitHub Actions has no runs for the PR head. A fresh shallow clone again failed because this runtime cannot resolve `github.com`; do not describe build/browser checks as passed.
+## Inner-life verification update (2026-12-08)
+- Re-read `.claude/tasks.md` first. PR #5 remains draft/open/unmerged on `agent/inner-life`; its nine changed files exclude `js/procbrain.js` (byte-identical to `main`).
+- Full builds verified locally on `agent/inner-life`:
+  - `npm.cmd run build:site` -> `_site/ is ready (37.4 MB)`, `bundled 136 scripts (5.03 MB) into js/kelo.a7fc53740b.js (3.11 MB)`
+  - `npm.cmd run build:web` -> `www/ is ready (28.8 MB)`, `bundled 139 scripts into js/kelo.ca47134dfe.js (3.13 MB)`
+- Live headless Chrome browser verification (`test-inner-life.js` against `_site/`, `page errors: none`):
+  - Gemini mock: `apiAvail: true`, `emotion: "joyful"`, `dCuriosity: 0.25`, `dPlayful: -0.25`, `dExplore: 1.5`, `dRest: -1.5`, `milestone: "First mindful shoreline observation"`, `rel: "Jeremiah"`, `dashLen: 6411`, `sawContext: true`.
+  - Claude fallback mock (`@anthropic-ai/sdk` ESM mock): `apiAvail: true`, `emotion: "grateful"`, `sawContext: true`.
+  - Provider failure (`500` both): `apiAvail: false`, `unchanged: true`, `dash: ""`.
+  - Explicit offline (`state.aiOffline = true`): `applied: false`, `rec: false`, `dash: ""`.
+  - Save/load & backup round-trip: exported `kelo1-brain-2026-12-08.json` (`hasInnerLife: true`), reload restored `milestone` and `rel`, import via `#importBrainInput` restored `milestone`.
+  - Desktop (`1280x800`) and phone (`390x844`) Brain dashboard screenshots inspected cleanly with no overflow.
+- Gameplay regressions in Chrome (`qa-runner\qa\harness.js`):
+  - Passed (`page errors: none`): `reload`, `chat`, `water`, `gear`, `haul`, and `skills` (`done: true`, `flying helicopter` Lv1 `xp: 8`, `fuel: 85.9`).
+  - Failed: `printshop` at `harness.js:454` (`Expected 2 print-file listings, found 1`) due to `main`'s pre-existing `tendShop()` not returning `listForSale(...)` (already fixed in PR #4 `agent/loading-validation`, not touched by `agent/inner-life`).
 
 
 ## Current goal

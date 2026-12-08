@@ -325,3 +325,8 @@ Six owner requests the audit (REPORT.md on `qa-results-audit-cleanup`, section 3
   - end-to-end runs of a cast concrete item, a garage hitch and an EDM part (routing is tested, the run path is shared);
   - food can't be handed to the visitor yet (no outbox).
 See handoff.md and REPORT.md on `qa-results-gaps` for what is left.
+
+## Inner-life verification (PR #5, `agent/inner-life`, 2026-12-08)
+- `npm.cmd run build:site` (`_site/`, 37.4 MB) and `npm.cmd run build:web` (`www/`, 28.8 MB) both passed.
+- Headless Chrome inner-life suite (`test-inner-life.js` against `_site/`, `page errors: none`) passed: Gemini mock (`joyful`, bounded trait/drive deltas, milestone, `Jeremiah` relationship, 6411-char dashboard, prompt context), Claude fallback mock (`grateful`), 500 provider failure gate, `state.aiOffline = true` gate, backup export (`kelo1-brain-2026-12-08.json`) + reload + `#importBrainInput` restore, and desktop (`1280x800`) + phone (`390x844`) Brain dashboard layout checks.
+- Chrome regressions (`qa-runner\qa\harness.js`, `page errors: none`): `reload`, `chat`, `water`, `gear`, `haul`, and `skills` (`flying helicopter` Lv1, `xp: 8`, `fuel: 85.9`) passed. `printshop` failed at `harness.js:454` (`Expected 2 print-file listings, found 1`) due to `main`'s pre-existing `tendShop()` issue (fixed in PR #4 `agent/loading-validation`).

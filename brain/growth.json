@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-08T18:47:03.910Z",
-  "runs": 67,
+  "updatedAt": "2026-12-09T11:41:55.242Z",
+  "runs": 68,
   "curiosities": [
-    "106th Rescue Wing"
+    "101st Rescue Squadron"
   ],
   "entries": [
     {
@@ -2358,6 +2358,46 @@
       "shapeFrom": "111th Space Operations Squadron",
       "nextCuriosity": "106th Rescue Wing",
       "coreMemory": null
+    },
+    {
+      "id": "dream-1796816515241",
+      "at": 1796816515241,
+      "brain": "procedural",
+      "topic": "106th Rescue Wing",
+      "title": "Dreaming of 114th Fighter Wing",
+      "text": "Dear Diary, while nobody was around I looked up \"106th Rescue Wing\" and drifted from 106th Rescue Wing to 109th Airlift Wing to 114th Fighter Wing. The 114th Fighter Wing is a unit of the South Dakota Air National Guard, stationed at Joe Foss Field Air National Guard Station, Sioux Falls Regional Airport, Sioux Falls, South Dakota. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "106th Rescue Wing",
+          "url": "https://en.wikipedia.org/wiki/106th_Rescue_Wing",
+          "extract": "The 106th Rescue Wing is a unit of the New York Air National Guard, stationed at Francis S. Gabreski Air National Guard Base, Westhampton Beach, New York. If activated to federal service, the Wing is gained by the United States Air Force Air Combat Command."
+        },
+        {
+          "title": "109th Airlift Wing",
+          "url": "https://en.wikipedia.org/wiki/109th_Airlift_Wing",
+          "extract": "The 109th Airlift Wing is a unit of the New York Air National Guard, stationed at Stratton Air National Guard Base, Schenectady, New York. If activated to federal service, the Wing is gained by the United States Air Force Air Mobility Command."
+        },
+        {
+          "title": "114th Fighter Wing",
+          "url": "https://en.wikipedia.org/wiki/114th_Fighter_Wing",
+          "extract": "The 114th Fighter Wing is a unit of the South Dakota Air National Guard, stationed at Joe Foss Field Air National Guard Station, Sioux Falls Regional Airport, Sioux Falls, South Dakota. If activated to federal service, the wing is gained by the United States Air Force Air Combat "
+        }
+      ],
+      "concept": {
+        "name": "Rescue Fighter Loop",
+        "emoji": "🌀",
+        "definition": "The idea that 106th rescue wing and 114th fighter wing share a hidden pattern.",
+        "builtFrom": [
+          "106th Rescue Wing",
+          "114th Fighter Wing"
+        ]
+      },
+      "shapeFrom": "114th Fighter Wing",
+      "nextCuriosity": "101st Rescue Squadron",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about 111th Space Operations Squadron. The United States Air Force's 111th Space Operations Squadron is an Air National Guard space communications unit located at Sky Harbor International Airport, Arizona. I keep coming back to it.",
+        "emoji": "🌙"
+      }
     }
   ]
 }

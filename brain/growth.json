@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-10T03:20:50.627Z",
-  "runs": 69,
+  "updatedAt": "2026-12-10T23:06:58.042Z",
+  "runs": 70,
   "curiosities": [
-    "107th Fighter Squadron"
+    "102d Rescue Squadron"
   ],
   "entries": [
     {
@@ -2429,6 +2429,38 @@
       },
       "shapeFrom": "113th Air Support Operations Squadron",
       "nextCuriosity": "107th Fighter Squadron",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1796944018042",
+      "at": 1796944018042,
+      "brain": "procedural",
+      "topic": "107th Fighter Squadron",
+      "title": "Dreaming of 112th Air Refueling Group",
+      "text": "Dear Diary, while nobody was around I looked up \"107th Fighter Squadron\" and drifted from 107th Fighter Squadron to 112th Air Refueling Group. The 112th Air Refueling Group  is an inactive unit of the Pennsylvania Air National Guard, stationed at Pittsburgh IAP Air Reserve Station, Pennsylvania. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "107th Fighter Squadron",
+          "url": "https://en.wikipedia.org/wiki/107th_Fighter_Squadron",
+          "extract": "The 107th Fighter Squadron is a unit of the Michigan Air National Guard 127th Wing. It is assigned to Selfridge Air National Guard Base, Michigan and is equipped with the Fairchild Republic A-10 Thunderbolt II aircraft."
+        },
+        {
+          "title": "112th Air Refueling Group",
+          "url": "https://en.wikipedia.org/wiki/112th_Air_Refueling_Group",
+          "extract": "The 112th Air Refueling Group  is an inactive unit of the Pennsylvania Air National Guard, stationed at Pittsburgh IAP Air Reserve Station, Pennsylvania. It was inactivated on 1 October 1993."
+        }
+      ],
+      "concept": {
+        "name": "Squadron Refueling Loop",
+        "emoji": "🔮",
+        "definition": "The idea that 107th fighter squadron and 112th air refueling group share a hidden pattern.",
+        "builtFrom": [
+          "107th Fighter Squadron",
+          "112th Air Refueling Group"
+        ]
+      },
+      "shapeFrom": "112th Air Refueling Group",
+      "nextCuriosity": "102d Rescue Squadron",
       "coreMemory": null
     }
   ]

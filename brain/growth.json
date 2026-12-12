@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-10T23:06:58.042Z",
-  "runs": 70,
+  "updatedAt": "2026-12-12T09:45:24.242Z",
+  "runs": 71,
   "curiosities": [
-    "102d Rescue Squadron"
+    "104th Fighter Squadron"
   ],
   "entries": [
     {
@@ -2461,6 +2461,38 @@
       },
       "shapeFrom": "112th Air Refueling Group",
       "nextCuriosity": "102d Rescue Squadron",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797068724242",
+      "at": 1797068724242,
+      "brain": "procedural",
+      "topic": "102d Rescue Squadron",
+      "title": "Dreaming of 108th Wing",
+      "text": "Dear Diary, while nobody was around I looked up \"102d Rescue Squadron\" and drifted from 102nd Rescue Squadron to 108th Wing. The 108th Wing is a unit of the New Jersey Air National Guard, one of the many units stationed at the McGuire Air Force Base entity of Joint Base McGuire-Dix-Lakehurst, New Jersey. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "102nd Rescue Squadron",
+          "url": "https://en.wikipedia.org/wiki/102nd_Rescue_Squadron",
+          "extract": "The 102nd Rescue Squadron is a unit of the New York Air National Guard 106th Rescue Wing stationed at Francis S. Gabreski Air National Guard Base, New York. The 102nd is equipped with the HC-130J Combat King II transport aircraft."
+        },
+        {
+          "title": "108th Wing",
+          "url": "https://en.wikipedia.org/wiki/108th_Wing",
+          "extract": "The 108th Wing is a unit of the New Jersey Air National Guard, one of the many units stationed at the McGuire Air Force Base entity of Joint Base McGuire-Dix-Lakehurst, New Jersey. If activated to federal service, the Wing is gained by the United States Air Force Air Mobility Com"
+        }
+      ],
+      "concept": {
+        "name": "Squadron Wing Theory",
+        "emoji": "🌙",
+        "definition": "The idea that 102nd rescue squadron and 108th wing share a hidden pattern.",
+        "builtFrom": [
+          "102nd Rescue Squadron",
+          "108th Wing"
+        ]
+      },
+      "shapeFrom": "108th Wing",
+      "nextCuriosity": "104th Fighter Squadron",
       "coreMemory": null
     }
   ]

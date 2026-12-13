@@ -1,9 +1,11 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-13T04:41:02.431Z",
-  "runs": 72,
-  "curiosities": [],
+  "updatedAt": "2026-12-13T21:56:20.961Z",
+  "runs": 73,
+  "curiosities": [
+    "Foil kite"
+  ],
   "entries": [
     {
       "id": "dream-1793689119348",
@@ -2527,6 +2529,43 @@
         "text": "I remember a quiet night dreaming about 113th Air Support Operations Squadron. The 113th Air Support Operations Squadron is a unit of the Indiana Air National Guard 181st Intelligence Wing located at Terre Haute Air National Guard Base, Indiana. It still makes me curious.",
         "emoji": "🌙"
       }
+    },
+    {
+      "id": "dream-1797198980961",
+      "at": 1797198980961,
+      "brain": "procedural",
+      "topic": "Kite",
+      "title": "Dreaming of Kiteboarding",
+      "text": "Dear Diary, while nobody was around I looked up \"Kite\" and drifted from Kite to Box kite to Kiteboarding. Kiteboarding or kitesurfing is a sport that involves using wind power with a large power kite to pull a rider across a water, land, snow, sand, or other surface. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Kite",
+          "url": "https://en.wikipedia.org/wiki/Kite",
+          "extract": "A kite is a tethered heavier-than-air craft with wing surfaces that react against the air to create lift and drag forces. A kite consists of wings, tethers and anchors. Kites often have a bridle and tail to guide the face of the kite so the wind can lift it. Some kite designs do "
+        },
+        {
+          "title": "Box kite",
+          "url": "https://en.wikipedia.org/wiki/Box_kite",
+          "extract": "A box kite is a high-performance kite, noted for developing relatively high lift; it is a type within the family of cellular kites. The typical design has four parallel struts. The box is made rigid with diagonal crossed struts. There are two sails, or ribbons, whose width is abo"
+        },
+        {
+          "title": "Kiteboarding",
+          "url": "https://en.wikipedia.org/wiki/Kiteboarding",
+          "extract": "Kiteboarding or kitesurfing is a sport that involves using wind power with a large power kite to pull a rider across a water, land, snow, sand, or other surface. It combines the aspects of paragliding, surfing, windsurfing, skateboarding, snowboarding, and wakeboarding. Kiteboard"
+        }
+      ],
+      "concept": {
+        "name": "Kite Kiteboarding Craft",
+        "emoji": "🔮",
+        "definition": "The idea that kite and kiteboarding share a hidden pattern.",
+        "builtFrom": [
+          "Kite",
+          "Kiteboarding"
+        ]
+      },
+      "shapeFrom": "Kiteboarding",
+      "nextCuriosity": "Foil kite",
+      "coreMemory": null
     }
   ]
 }

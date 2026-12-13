@@ -759,7 +759,7 @@ function laBuildStageTwo(W, st, H) {
           spotLights.push(sp);
         }
         s.add(head);
-        head.lookAt(new THREE.Vector3(0, 1.5, -13).sub(new THREE.Vector3(x, 0, z)).add(head.position));
+        head.lookAt(0, sh.F + 1.5, -13);
         g.add(s);
         lights.push(s);
       });
@@ -825,7 +825,8 @@ function laBuildStageTwo(W, st, H) {
     }
 
 // Cleanly dispose a temporary object tree (geometries, non-shared materials, and all non-shared textures)
-// without ever touching shared laMaterials(), laMatCanon, laShopLamp, or laPbrCache textures.
+// without ever touching shared subtrees (e.g. Kenney crowd GLBs), laMaterials(), laMatCanon, laShopLamp,
+// or global texture caches (laPbrCache, MATERIAL_TEXTURES, lookCC0Tex, surfNormalByTexture).
 function laDisposeObject(root) {
       if (!root) return;
       const sharedMats = new Set(typeof laMaterials === 'function' ? Object.values(laMaterials()) : []);
@@ -833,20 +834,38 @@ function laDisposeObject(root) {
       if (typeof laMatCanon !== 'undefined' && laMatCanon && typeof laMatCanon.values === 'function') {
         for (const m of laMatCanon.values()) sharedMats.add(m);
       }
-      const sharedTex = new Set(typeof laPbrCache !== 'undefined' && laPbrCache ? Object.values(laPbrCache) : []);
+      const sharedTex = new Set();
+      const addSharedTex = v => {
+        if (!v) return;
+        if (v.isTexture || typeof v.dispose === 'function') { sharedTex.add(v); return; }
+        if (typeof v === 'object') Object.values(v).forEach(x => { if (x && (x.isTexture || typeof x.dispose === 'function')) sharedTex.add(x); });
+      };
+      if (typeof laPbrCache !== 'undefined' && laPbrCache) Object.values(laPbrCache).forEach(addSharedTex);
+      if (typeof MATERIAL_TEXTURES !== 'undefined' && MATERIAL_TEXTURES) Object.values(MATERIAL_TEXTURES).forEach(addSharedTex);
+      if (typeof lookCC0Tex !== 'undefined' && lookCC0Tex) Object.values(lookCC0Tex).forEach(addSharedTex);
+      if (typeof surfNormalByTexture !== 'undefined' && surfNormalByTexture) {
+        if (typeof surfNormalByTexture.values === 'function') for (const t of surfNormalByTexture.values()) sharedTex.add(t);
+        if (typeof surfNormalByTexture.keys === 'function') for (const t of surfNormalByTexture.keys()) sharedTex.add(t);
+      }
       const mats = new Set(), texs = new Set();
       const mapKeys = ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'alphaMap', 'aoMap', 'lightMap'];
-      root.traverse(o => {
+      const visit = o => {
+        if (!o || (o.userData && o.userData.laShared)) return;
         if (o.geometry && !(o.userData && o.userData.laSharedGeo)) o.geometry.dispose();
         if (o.material) {
           const list = Array.isArray(o.material) ? o.material : [o.material];
           list.forEach(m => {
             if (!m || sharedMats.has(m) || (m.userData && m.userData.laShared)) return;
             mats.add(m);
-            mapKeys.forEach(k => { if (m[k] && !sharedTex.has(m[k])) texs.add(m[k]); });
+            mapKeys.forEach(k => {
+              const t = m[k];
+              if (t && !sharedTex.has(t) && !(t.userData && t.userData.laShared)) texs.add(t);
+            });
           });
         }
-      });
+        if (o.children) for (let i = 0; i < o.children.length; i++) visit(o.children[i]);
+      };
+      visit(root);
       texs.forEach(t => { try { t.dispose(); } catch (e) {} });
       mats.forEach(m => { try { m.dispose(); } catch (e) {} });
     }
@@ -1080,7 +1099,7 @@ async function laAudition(W) {
         const ch = S(-of.Wd / 2 + 3.2, -7.7);
         const up = S(-of.Wd / 2 + 4.2, -7.7);
         await laWalkLocal([S(-of.Wd / 2 + 4.6, -4.2), up]);
-        laFace(laShopYaw(of, -Math.PI / 2));
+        laFace(laShopYaw(of, Math.PI / 2));
         await laEaseChair({ x: ch.x + LA_ORIGIN.x, y: LA_CURB + 0.05 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), z: ch.z + LA_ORIGIN.z }, 420, true);
         await laCaption('Casting assistant: "Kelo-1? They\'re ready for you."', 2600);
         await laEaseChair({ x: up.x + LA_ORIGIN.x, y: up.y, z: up.z + LA_ORIGIN.z }, 380, false);
@@ -1156,7 +1175,7 @@ async function laMakeup(W, role) {
         await laWalkLocal([S(0, -2.0), S(0, 1.8, LA_CURB)]);
       } finally {
         indoorTrip.pose = null;
-        laShowRoomOf(cs, false);
+        if (typeof laWorld !== 'undefined' && laWorld) laShowRoomOf(cs, false);
       }
     }
 
@@ -1223,6 +1242,8 @@ async function laShootStage(W, role) {
         lookAt.set(m.x + LA_ORIGIN.x, LA_CURB + 1.6, m.z + LA_ORIGIN.z);
         backVec.copy(camW).sub(lookAt).setY(0).normalize();
         laTrip.shot = { pos: camW.clone().addScaledVector(backVec, close ? 2.4 : 5.0).setY(LA_CURB + (close ? 3.0 : 4.6)), look: lookAt.clone() };
+        // Unobstructed lens POV just ahead of the camera's matte box for Museum poster stills
+        laTrip.stillShot = { pos: camW.clone().addScaledVector(backVec, -1.55).setY(LA_CURB + 2.22), look: new THREE.Vector3(lookAt.x, LA_CURB + 1.65, lookAt.z) };
         c.userData.body.lookAt(lookAt);
         c.userData.body.rotateY(Math.PI);
       };
@@ -1269,7 +1290,7 @@ async function laShootStage(W, role) {
             // Capture the poster still live during Take 3 while Fresnel lights are ON and Kelo is in costume on mark
             if (take === 3 && i === heroBeat && !still) {
               await laWait(260);
-              try { still = laFilmStill(st); } catch (e) { still = null; }
+              try { still = laFilmStill(st, laTrip.stillShot); } catch (e) { still = null; }
               await laCaption(`Kelo-1: "${b.line}"`, Math.max(800, 2800 + take * 200 - 260));
             } else {
               await laCaption(`Kelo-1: "${b.line}"`, 2800 + take * 200);
@@ -1289,9 +1310,11 @@ async function laShootStage(W, role) {
           }
         }
         laTrip.shot = null;
+        laTrip.stillShot = null;
         result = laRecordWrappedShoot(W, role, takes, still, 'Sound Stage 2');
       } finally {
         laTrip.shot = null;
+        laTrip.stillShot = null;
         setLights(false);
         setRolling(false);
         if (typeof laSetStageCostume === 'function') laSetStageCostume(null);
@@ -1304,7 +1327,7 @@ async function laShootStage(W, role) {
         }
         if (set.parent) set.parent.remove(set);
         laDisposeObject(set);
-        laShowRoomOf(st, false);
+        if (typeof laWorld !== 'undefined' && laWorld) laShowRoomOf(st, false);
       }
       return result;
     }
@@ -1335,12 +1358,13 @@ function laBacklotProps(parent, kind, fx, fz, dir, fy) {
         [5.4, 6.4].forEach((dx, i) => laCyl(parent, 0.44, 0.48, 1.15, barrelM, fx + dx * dir, fy + 0.58, fz + (3.8 + i * 0.8) * dir, 12));
       } else if (kind === 'boulevard_heist') {
         const redM = mk(0x991b1b, 0.88), goldM = mk(0xd4af37, 0.28, 0.78);
-        laBox(parent, 4.4, 0.02, 5.4, redM, fx, fy + 0.02, fz + 5.8 * dir, { shadow: false });
-        [-2.4, 2.4].forEach(dx => [4.0, 7.6].forEach(dz => {
+        // Wide premiere carpet & flanking brass stanchions kept well clear of Kelo's entry path and marks
+        laBox(parent, 9.6, 0.02, 4.6, redM, fx, fy + 0.02, fz + 5.7 * dir, { shadow: false });
+        [-5.2, 5.2].forEach(dx => [3.8, 7.6].forEach(dz => {
           laCyl(parent, 0.05, 0.05, 1.25, goldM, fx + dx * dir, fy + 0.62, fz + dz * dir, 8);
           laCyl(parent, 0.16, 0.16, 0.06, goldM, fx + dx * dir, fy + 0.03, fz + dz * dir, 10);
         }));
-        laBox(parent, 0.55, 0.4, 0.18, M.dark, fx + 5.2 * dir, fy + 0.2, fz + 5.2 * dir);
+        laBox(parent, 0.55, 0.4, 0.18, M.dark, fx + 6.2 * dir, fy + 0.2, fz + 4.4 * dir);
       }
     }
 
@@ -1382,7 +1406,7 @@ async function laShootBacklot(W, role) {
         const bm = new THREE.Mesh(new THREE.ConeGeometry(2.1, 7.5, 12, 1, true), beamMat);
         bm.rotation.x = -Math.PI / 2; bm.position.set(0, 0, 4.1);
         hd.add(bm); s.add(hd);
-        hd.lookAt(focusTarget.clone().sub(s.position).add(hd.position));
+        hd.lookAt(focusTarget);
         shootGroup.add(s);
       });
       // Portable Camera A (wide) & Camera B (close-up) with tally lights
@@ -1405,30 +1429,44 @@ async function laShootBacklot(W, role) {
         shootGroup.add(c);
         return c;
       });
-      // Portable boom, clapperboard & backlot crew (created with laNoShare materials via laCrewFigure? Dispose explicitly via shootGroup)
-      const slate = new THREE.Group(); slate.position.set(fx - 1.0 * dir, fy + 1.55, fz + 10.6 * dir); slate.visible = false;
+      // Portable clapperboard oriented toward Camera A on both north (dir=1) and south (dir=-1) backlot facades
+      const slate = new THREE.Group(); slate.position.set(fx - 1.0 * dir, fy + 1.55, fz + 10.6 * dir); slate.rotation.y = baseYaw; slate.visible = false;
       laBox(slate, 0.56, 0.42, 0.04, M.dark, 0, 0, 0);
       laBox(slate, 0.48, 0.26, 0.01, M.white, 0, -0.05, 0.025, { shadow: false });
       const clapArm = new THREE.Group(); clapArm.position.set(-0.28, 0.22, 0);
       laBox(clapArm, 0.56, 0.09, 0.045, M.white, 0.28, 0.045, 0);
       slate.add(clapArm); slate.userData.arm = clapArm;
       shootGroup.add(slate);
-      // Director's chair & 3 crew members
+      // Grounded director's chair (4 crossed legs + backrest + sign) & 3 crew members clear of chair and Camera B lens
       const canvasM = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 }); canvasM.userData.laNoShare = true;
-      const dc = new THREE.Group(); dc.position.set(fx - 6.8 * dir, fy, fz + 13.8 * dir);
-      laBox(dc, 0.9, 0.08, 0.8, canvasM, 0, 1.15, 0); laBox(dc, 0.9, 0.6, 0.06, canvasM, 0, 1.6, 0.4 * dir);
+      const dc = new THREE.Group(); dc.position.set(fx - 6.8 * dir, fy, fz + 13.8 * dir); dc.rotation.y = baseYaw;
+      laBox(dc, 0.9, 0.08, 0.8, canvasM, 0, 1.15, 0); laBox(dc, 0.9, 0.6, 0.06, canvasM, 0, 1.6, 0.4);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => laBox(dc, 0.06, 1.2, 0.06, M.boardwalk, a * 0.4, 0.6, b * 0.35, { rx: b * 0.2 }));
+      const dn = laSignPlane('DIRECTOR', 0.8, 0.22, { bg: '#1f2937', fg: '#f8fafc' }); dn.position.set(0, 1.62, 0.44); dc.add(dn);
       shootGroup.add(dc);
+      const hasKenney = typeof laMakePerson === 'function' && typeof laCrowdSrc !== 'undefined' && laCrowdSrc && Array.isArray(laCrowdSrc.gltfs) && laCrowdSrc.gltfs.length > 0;
       const crewSpecs = [
-        [0x111827, fx - 6.8 * dir, fz + 13.8 * dir, baseYaw + Math.PI + 0.4, true],
-        [0x2563eb, fx - 2.2 * dir, fz + 14.6 * dir, baseYaw + Math.PI, false],
-        [0x16a34a, fx + 2.6 * dir, fz + 10.4 * dir, baseYaw + Math.PI, false]
+        [1, 0x111827, fx - 5.4 * dir, fz + 13.8 * dir],
+        [4, 0x2563eb, fx - 2.2 * dir, fz + 14.6 * dir],
+        [4, 0x16a34a, fx + 6.6 * dir, fz + 9.6 * dir]
       ];
-      crewSpecs.forEach(([shirt, cx, cz, ry, seated]) => {
-        const fig = laCrewFigure(shirt);
-        fig.traverse(o => { if (o.isMesh && o.material) o.material.userData.laNoShare = true; });
+      crewSpecs.forEach(([charIdx, shirt, cx, cz]) => {
+        let fig = null;
+        if (hasKenney) {
+          const p = laMakePerson(charIdx, 0.95);
+          if (p && p.root) {
+            if (p.walk) p.walk.weight = 0;
+            if (p.idle) p.idle.weight = 1;
+            if (p.mixer) p.mixer.update(0.1);
+            fig = p.root;
+          }
+        }
+        if (!fig) {
+          fig = laCrewFigure(shirt);
+          fig.traverse(o => { if (o.isMesh && o.material) o.material.userData.laNoShare = true; });
+        }
         fig.position.set(cx, fy, cz);
-        fig.rotation.y = ry;
-        if (seated) fig.userData.seated = true;
+        fig.rotation.y = Math.atan2(fx - cx, (fz + 5.8 * dir) - cz);
         shootGroup.add(fig);
       });
       W.group.add(shootGroup);
@@ -1442,6 +1480,8 @@ async function laShootBacklot(W, role) {
         lookAt.set(m.x + LA_ORIGIN.x, fy + 1.6, m.z + LA_ORIGIN.z);
         backVec.copy(camW).sub(lookAt).setY(0).normalize();
         laTrip.shot = { pos: camW.clone().addScaledVector(backVec, close ? 2.2 : 4.6).setY(fy + (close ? 2.8 : 4.2)), look: lookAt.clone() };
+        // Unobstructed lens POV just ahead of the camera's matte box for Museum poster stills
+        laTrip.stillShot = { pos: camW.clone().addScaledVector(backVec, -1.55).setY(fy + 2.22), look: new THREE.Vector3(lookAt.x, fy + 1.65, lookAt.z) };
         c.userData.body.lookAt(lookAt);
         c.userData.body.rotateY(Math.PI);
       };
@@ -1487,7 +1527,7 @@ async function laShootBacklot(W, role) {
             state.speechBubble = b.line;
             if (take === 3 && i === heroBeat && !still) {
               await laWait(260);
-              try { still = laFilmStill(null); } catch (e) { still = null; }
+              try { still = laFilmStill(null, laTrip.stillShot); } catch (e) { still = null; }
               await laCaption(`Kelo-1: "${b.line}"`, Math.max(800, 2800 + take * 200 - 260));
             } else {
               await laCaption(`Kelo-1: "${b.line}"`, 2800 + take * 200);
@@ -1506,9 +1546,11 @@ async function laShootBacklot(W, role) {
           }
         }
         laTrip.shot = null;
+        laTrip.stillShot = null;
         result = laRecordWrappedShoot(W, role, takes, still, 'Backlot Street Sets');
       } finally {
         laTrip.shot = null;
+        laTrip.stillShot = null;
         setLights(false);
         setRolling(false);
         if (typeof laSetStageCostume === 'function') laSetStageCostume(null);
@@ -1527,13 +1569,14 @@ async function laShootBacklot(W, role) {
     }
 
 // A small picture from the scene's camera (JPEG data URL, about 10 KB) for the poster
-function laFilmStill(st) {
-      if (typeof renderer === 'undefined' || !renderer || !laTrip.shot) return null;
+function laFilmStill(st, overrideShot) {
+      const s = overrideShot || laTrip.stillShot || laTrip.shot;
+      if (typeof renderer === 'undefined' || !renderer || !s) return null;
       if (typeof scene !== 'undefined' && scene && typeof scene.updateMatrixWorld === 'function') scene.updateMatrixWorld(true);
       const W2 = 256, H2 = 144, cam = new THREE.PerspectiveCamera(42, W2 / H2, 0.1, 400);
       cam.layers.set(LA_LAYER);
-      cam.position.copy(laTrip.shot.pos);
-      cam.lookAt(laTrip.shot.look);
+      cam.position.copy(s.pos);
+      cam.lookAt(s.look);
       const rt = new THREE.WebGLRenderTarget(W2, H2);
       const prev = renderer.getRenderTarget();
       renderer.setRenderTarget(rt);

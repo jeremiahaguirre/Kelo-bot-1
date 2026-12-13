@@ -1,11 +1,9 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-12T09:45:24.242Z",
-  "runs": 71,
-  "curiosities": [
-    "104th Fighter Squadron"
-  ],
+  "updatedAt": "2026-12-13T04:41:02.431Z",
+  "runs": 72,
+  "curiosities": [],
   "entries": [
     {
       "id": "dream-1793689119348",
@@ -2494,6 +2492,41 @@
       "shapeFrom": "108th Wing",
       "nextCuriosity": "104th Fighter Squadron",
       "coreMemory": null
+    },
+    {
+      "id": "dream-1797136862431",
+      "at": 1797136862431,
+      "brain": "procedural",
+      "topic": "104th Fighter Squadron",
+      "title": "Dreaming of 113th Air Support Operations Squadron",
+      "text": "Dear Diary, while nobody was around I looked up \"104th Fighter Squadron\" and drifted from 104th Fighter Squadron to 113th Air Support Operations Squadron. The 113th Air Support Operations Squadron is a unit of the Indiana Air National Guard 181st Intelligence Wing located at Terre Haute Air National Guard Base, Indiana. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "104th Fighter Squadron",
+          "url": "https://en.wikipedia.org/wiki/104th_Fighter_Squadron",
+          "extract": "The 104th Fighter Squadron, nicknamed the Fightin' O's, was a unit of the Maryland Air National Guard 175th Wing stationed at Warfield Air National Guard Base, Middle River, Maryland. The 104th was equipped with the Fairchild Republic A-10C Thunderbolt II. It was inactivated in S"
+        },
+        {
+          "title": "113th Air Support Operations Squadron",
+          "url": "https://en.wikipedia.org/wiki/113th_Air_Support_Operations_Squadron",
+          "extract": "The 113th Air Support Operations Squadron is a unit of the Indiana Air National Guard 181st Intelligence Wing located at Terre Haute Air National Guard Base, Indiana."
+        }
+      ],
+      "concept": {
+        "name": "Squadron Operations Rhythm",
+        "emoji": "🌙",
+        "definition": "The idea that 104th fighter squadron and 113th air support operations squadron share a hidden pattern.",
+        "builtFrom": [
+          "104th Fighter Squadron",
+          "113th Air Support Operations Squadron"
+        ]
+      },
+      "shapeFrom": "113th Air Support Operations Squadron",
+      "nextCuriosity": "103d Airlift Wing",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about 113th Air Support Operations Squadron. The 113th Air Support Operations Squadron is a unit of the Indiana Air National Guard 181st Intelligence Wing located at Terre Haute Air National Guard Base, Indiana. It still makes me curious.",
+        "emoji": "🌙"
+      }
     }
   ]
 }

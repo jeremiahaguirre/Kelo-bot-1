@@ -387,7 +387,7 @@ function laBuildGripTruck(parent, x, y0, z, ry, livery, cabColor) {
       if (livery) {
         [-1, 1].forEach(sd => {
           const sign = laSignPlane(livery, m(4.4), m(0.78), { bg: '#0f172a', fg: '#fde68a', font: 'bold 42px Inter, Arial, sans-serif' });
-          sign.position.set(bx0, bBot + m(1.48), sd * (hw + m(0.03)));
+          sign.position.set(bx0, bBot + m(1.48), sd * (hw + m(0.055)));
           sign.rotation.y = sd > 0 ? 0 : Math.PI;
           g.add(sign);
         });
@@ -560,10 +560,19 @@ function laBuildStudioNorth(W) {
       // Casting, Costume & Make-up, and the Backlot Street Sets without ever leaving the lot or crossing the fence
       laPlace(W, 'studioGate', 'the studio gate', { x: gx, z: L.z1 + 2.2, y: LA_CURB });
       const walkZ = L.z1 - 2.2;
+      const hubZ = 17.2; // open courtyard north of guard booth canopy (19.68) and barrier pedestal (20.92)
       const door = laShopToLocal({ g: offices.g }, 0, 2.2);
       const cdoor = laShopToLocal({ g: costume.g }, 0, 2.2);
       const backlotMidZ = (bl.z0 + bl.z1) / 2;
       const backlotEntry = { x: backlotFronts.DINER ? backlotFronts.DINER.x : (bl.x0 + bl.x1) / 2, z: backlotMidZ, y: 0.1 };
+      const castingPts = [{ x: gx - 11.5, z: walkZ, y: 0.1 }, { x: door.x, z: walkZ, y: 0.1 }, { x: door.x, z: door.z, y: 0.1 }];
+      const costumePts = [{ x: gx + 12.5, z: hubZ, y: 0.1 }, { x: gx + 12.5, z: walkZ, y: 0.1 }, { x: cdoor.x, z: walkZ, y: 0.1 }, { x: cdoor.x, z: cdoor.z, y: 0.1 }];
+      const backlotPts = [
+        { x: gx, z: -8.1, y: 0.1 },
+        { x: bl.x0 - 12.0, z: -8.1, y: 0.1 },
+        { x: bl.x0 - 12.0, z: backlotMidZ, y: 0.1 },
+        backlotEntry
+      ];
       if (W.nav && W.nav.adj && W.places && W.places.studioGate && W.places.studioGate.node) {
         const N = W.nav;
         const addN = (id, p) => {
@@ -575,6 +584,35 @@ function laBuildStudioNorth(W) {
           const d = Math.hypot(a.x - b.x, a.z - b.z);
           N.adj.get(a).push({ n: b, d }); N.adj.get(b).push({ n: a, d });
         };
+        // Densify Beachfront Blvd's north sidewalk line along the studio frontage so laNavNearest from
+        // any exterior sidewalk/kerb spot always picks the street sidewalk rather than an interior node across the fence
+        if (Array.isArray(W.navLines)) {
+          let bfLine = null, bestDz = 4.0;
+          W.navLines.forEach(line => {
+            if (line && line.axis === 'x' && Array.isArray(line.list) && line.list.length >= 2) {
+              const dz = Math.abs(line.z - (L.z1 + 3.5));
+              if (dz < bestDz) { bestDz = dz; bfLine = line; }
+            }
+          });
+          if (bfLine) {
+            let fi = 0;
+            for (let sx = L.x0 + 4; sx <= L.x1 - 4; sx += 8) {
+              for (let i = 1; i < bfLine.list.length; i++) {
+                const a = bfLine.list[i - 1], b = bfLine.list[i];
+                if (sx >= a.x && sx <= b.x) {
+                  if (Math.abs(a.x - sx) >= 2.0 && Math.abs(b.x - sx) >= 2.0) {
+                    const m = addN(`studio:front:${fi++}`, { x: sx, z: bfLine.z, y: LA_CURB });
+                    N.adj.set(a, N.adj.get(a).filter(e => e.n !== b));
+                    N.adj.set(b, N.adj.get(b).filter(e => e.n !== a));
+                    linkN(a, m); linkN(m, b);
+                    bfLine.list.splice(i, 0, m);
+                  }
+                  break;
+                }
+              }
+            }
+          }
+        }
         const chain = (from, id, name, pts) => {
           let prev = from;
           pts.forEach((p, idx) => {
@@ -587,22 +625,17 @@ function laBuildStudioNorth(W) {
           return prev;
         };
         const gateMid = addN('studio:gateIn', { x: gx, z: L.z1 + 1.0, y: LA_CURB });
-        const hub = addN('studio:hub', { x: gx, z: walkZ, y: 0.1 });
+        const hub = addN('studio:hub', { x: gx, z: hubZ, y: 0.1 });
         linkN(W.places.studioGate.node, gateMid);
         linkN(gateMid, hub);
-        chain(hub, 'casting', 'the casting office', [{ x: door.x, z: walkZ, y: 0.1 }, { x: door.x, z: door.z, y: 0.1 }]);
-        chain(hub, 'costume', 'Costume & Make-up', [{ x: cdoor.x, z: walkZ, y: 0.1 }, { x: cdoor.x, z: cdoor.z, y: 0.1 }]);
-        chain(hub, 'backlot', 'Backlot Street Sets', [
-          { x: gx, z: -8.1, y: 0.1 },
-          { x: bl.x0 - 12.0, z: -8.1, y: 0.1 },
-          { x: bl.x0 - 12.0, z: backlotMidZ, y: 0.1 },
-          backlotEntry
-        ]);
+        chain(hub, 'casting', 'the casting office', castingPts);
+        chain(hub, 'costume', 'Costume & Make-up', costumePts);
+        chain(hub, 'backlot', 'Backlot Street Sets', backlotPts);
       } else {
-        const gateIn = [{ x: gx, z: L.z1 + 2.2, y: LA_CURB }, { x: gx, z: L.z1 + 1.0, y: LA_CURB }, { x: gx, z: walkZ, y: 0.1 }];
-        laPlace(W, 'casting', 'the casting office', { x: door.x, z: door.z, y: 0.1 }, [...gateIn, { x: door.x, z: walkZ, y: 0.1 }]);
-        laPlace(W, 'costume', 'Costume & Make-up', { x: cdoor.x, z: cdoor.z, y: 0.1 }, [...gateIn, { x: cdoor.x, z: walkZ, y: 0.1 }]);
-        laPlace(W, 'backlot', 'Backlot Street Sets', backlotEntry, [...gateIn, { x: gx, z: -8.1, y: 0.1 }, { x: bl.x0 - 12.0, z: -8.1, y: 0.1 }, { x: bl.x0 - 12.0, z: backlotMidZ, y: 0.1 }]);
+        const gateIn = [{ x: gx, z: L.z1 + 2.2, y: LA_CURB }, { x: gx, z: L.z1 + 1.0, y: LA_CURB }, { x: gx, z: hubZ, y: 0.1 }];
+        laPlace(W, 'casting', 'the casting office', { x: door.x, z: door.z, y: 0.1 }, [...gateIn, ...castingPts.slice(0, -1)]);
+        laPlace(W, 'costume', 'Costume & Make-up', { x: cdoor.x, z: cdoor.z, y: 0.1 }, [...gateIn, ...costumePts.slice(0, -1)]);
+        laPlace(W, 'backlot', 'Backlot Street Sets', backlotEntry, [...gateIn, ...backlotPts.slice(0, -1)]);
       }
     }
 
@@ -798,8 +831,8 @@ function laBuildStageTwo(W, st, H) {
         c.add(body); c.userData.body = body; c.userData.tally = tally;
         g.add(c); cams.push(c);
       });
-      // Boom pole with shockmount + fuzzy blimp windscreen
-      const boom = new THREE.Group(); boom.userData.laKeep = true; boom.position.set(2.5, sh.F, -9.5);
+      // Boom pole with shockmount + fuzzy blimp windscreen (west side, clear of Camera B close-up sightline)
+      const boom = new THREE.Group(); boom.userData.laKeep = true; boom.position.set(-5.2, sh.F, -9.5);
       const boomArm = new THREE.Group(); boomArm.position.set(0, 2.2, 0);
       laCyl(boomArm, 0.03, 0.035, 5.4, M.steel, 0, 1.0, -1.8, 8, { rx: 1.12 });
       laCyl(boomArm, 0.11, 0.11, 0.56, new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.95 }), 0, 2.15, -4.15, 10, { rx: Math.PI / 2 });
@@ -819,7 +852,7 @@ function laBuildStageTwo(W, st, H) {
       const crew = { director: laCrewFigure(0x111827), camera: laCrewFigure(0x2563eb), boom: laCrewFigure(0x16a34a) };
       const place = (c, x, z, ry) => { const p = laShopToLocal({ g }, x, z); c.position.set(p.x, sh.F, p.z); c.rotation.y = g.rotation.y + ry; W.group.add(c); };
       place(crew.director, -7.5, -5.0, Math.PI - 0.6); crew.director.userData.seated = true;
-      place(crew.camera, -2.5, -4.5, Math.PI); place(crew.boom, 2.5, -8.6, Math.PI);
+      place(crew.camera, -2.5, -4.5, Math.PI); place(crew.boom, -5.2, -8.6, Math.PI);
       // lightAt sits at lighting-grid level (y = 10) instead of near the 20-unit ceiling; Fresnel spots supply theatrical key light
       return { id: 'stage2', name: 'Sound Stage 2', g, F: sh.F, H, w, d, lightAt: { x: 0, z: -12, y: 10 }, lightPower: 55, door: { x: 7.0, z: 0.8 }, entryIn: { x: 7.0, z: -2.0 }, marks, lights, spotLights, lightMat, beamMat, videoMat, cams, boom, slate, crew, redLamp: red, camH: 17, camOut: 4 };
     }
@@ -850,7 +883,12 @@ function laDisposeObject(root) {
       const mats = new Set(), texs = new Set();
       const mapKeys = ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'alphaMap', 'aoMap', 'lightMap'];
       const visit = o => {
-        if (!o || (o.userData && o.userData.laShared)) return;
+        if (!o) return;
+        if (o.userData && o.userData.laShared) {
+          // Shared crowd meshes/materials stay alive, while each clone owns its own skeleton bone texture
+          if (typeof o.traverse === 'function') o.traverse(c => { if (c.isSkinnedMesh && c.skeleton && typeof c.skeleton.dispose === 'function') c.skeleton.dispose(); });
+          return;
+        }
         if (o.geometry && !(o.userData && o.userData.laSharedGeo)) o.geometry.dispose();
         if (o.material) {
           const list = Array.isArray(o.material) ? o.material : [o.material];
@@ -1072,7 +1110,10 @@ function laNextRole(career = laCareerState()) {
 // The casting board, the audition
 async function laAudition(W) {
       const of = W.studio.offices, S = (x, z, y) => { const p = laShopToLocal(of, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
-      await laGoTo('studioGate', W);
+      const northLot = typeof laLot === 'function' ? laLot('studioNorth') : null;
+      const here = typeof laHere === 'function' ? laHere() : null;
+      const inStudioNorth = Boolean(northLot && here && here.x >= northLot.x0 && here.x <= northLot.x1 && here.z >= northLot.z0 && here.z <= northLot.z1);
+      await laGoTo('studioGate', W, inStudioNorth ? { walkOnly: true } : null);
       state.speechBubble = 'Hi! I\'m here about the casting call.';
       await laWait(1200);
       await laGoTo('casting', W, { walkOnly: true });
@@ -1236,7 +1277,7 @@ async function laShootStage(W, role) {
       const shot = (i, close) => {
         const c = st.cams[close ? 1 : 0];
         if (!close && st.cams[0].userData.baseZ !== undefined) st.cams[0].position.z = st.cams[0].userData.baseZ - i * 0.9;
-        if (st.boom && st.boom.userData.arm) st.boom.userData.arm.rotation.y = (st.marks[i].x - 2.5) * -0.06;
+        if (st.boom && st.boom.userData.arm) st.boom.userData.arm.rotation.y = (st.marks[i].x + 5.2) * -0.07;
         c.getWorldPosition(camW);
         const m = markW(i);
         lookAt.set(m.x + LA_ORIGIN.x, LA_CURB + 1.6, m.z + LA_ORIGIN.z);
@@ -1244,14 +1285,15 @@ async function laShootStage(W, role) {
         laTrip.shot = { pos: camW.clone().addScaledVector(backVec, close ? 2.4 : 5.0).setY(LA_CURB + (close ? 3.0 : 4.6)), look: lookAt.clone() };
         // Unobstructed lens POV just ahead of the camera's matte box for Museum poster stills
         laTrip.stillShot = { pos: camW.clone().addScaledVector(backVec, -1.55).setY(LA_CURB + 2.22), look: new THREE.Vector3(lookAt.x, LA_CURB + 1.65, lookAt.z) };
+        if (close) laFace(Math.atan2(camW.x - (m.x + LA_ORIGIN.x), camW.z - (m.z + LA_ORIGIN.z)));
         c.userData.body.lookAt(lookAt);
         c.userData.body.rotateY(Math.PI);
       };
       const setLights = on => {
         st.lightMat.emissiveIntensity = on ? 2.6 : 0;
-        if (st.beamMat) st.beamMat.opacity = on ? 0.16 : 0;
-        if (st.spotLights) st.spotLights.forEach(sp => { sp.intensity = on ? 75 : 0; });
-        if (W && W.roomLight) W.roomLight.intensity = on ? 18 : (st.lightPower !== undefined ? st.lightPower : 55);
+        if (st.beamMat) st.beamMat.opacity = on ? 0.045 : 0;
+        if (st.spotLights) st.spotLights.forEach(sp => { sp.intensity = on ? 52 : 0; });
+        if (W && W.roomLight) W.roomLight.intensity = on ? 16 : (st.lightPower !== undefined ? st.lightPower : 55);
       };
       const setRolling = on => {
         st.redLamp.emissiveIntensity = on ? 2.5 : 0.2;
@@ -1482,12 +1524,13 @@ async function laShootBacklot(W, role) {
         laTrip.shot = { pos: camW.clone().addScaledVector(backVec, close ? 2.2 : 4.6).setY(fy + (close ? 2.8 : 4.2)), look: lookAt.clone() };
         // Unobstructed lens POV just ahead of the camera's matte box for Museum poster stills
         laTrip.stillShot = { pos: camW.clone().addScaledVector(backVec, -1.55).setY(fy + 2.22), look: new THREE.Vector3(lookAt.x, fy + 1.65, lookAt.z) };
+        if (close) laFace(Math.atan2(camW.x - (m.x + LA_ORIGIN.x), camW.z - (m.z + LA_ORIGIN.z)));
         c.userData.body.lookAt(lookAt);
         c.userData.body.rotateY(Math.PI);
       };
       const setLights = on => {
         lightMat.emissiveIntensity = on ? 2.6 : 0;
-        beamMat.opacity = on ? 0.14 : 0;
+        beamMat.opacity = on ? 0.035 : 0;
         if (W && W.roomLight) {
           W.roomLight.position.set(fx, 7.5, fz + 9.5 * dir);
           W.roomLight.intensity = on ? 70 : 0;
@@ -1572,6 +1615,13 @@ async function laShootBacklot(W, role) {
 function laFilmStill(st, overrideShot) {
       const s = overrideShot || laTrip.stillShot || laTrip.shot;
       if (typeof renderer === 'undefined' || !renderer || !s) return null;
+      if (typeof indoorTrip !== 'undefined' && indoorTrip && indoorTrip.active && typeof keloGroup !== 'undefined' && keloGroup) {
+        keloGroup.position.set(indoorTrip.pos.x, indoorTrip.pos.y - (indoorTrip.crouch || 0), indoorTrip.pos.z);
+        keloGroup.rotation.set(0, indoorTrip.rotY, 0);
+        if (typeof indoorTrip.pose === 'function') {
+          try { indoorTrip.pose((typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001); } catch (e) {}
+        }
+      }
       if (typeof scene !== 'undefined' && scene && typeof scene.updateMatrixWorld === 'function') scene.updateMatrixWorld(true);
       const W2 = 256, H2 = 144, cam = new THREE.PerspectiveCamera(42, W2 / H2, 0.1, 400);
       cam.layers.set(LA_LAYER);
@@ -1781,7 +1831,7 @@ LA_BUILDERS.push(function laStudio(W) {
           } finally {
             if (typeof laSetStageCostume === 'function') laSetStageCostume(null);
           }
-          if (result && result.prog && result.prog.earnedStar) {
+          if (!laTrip.abort && result && result.prog && result.prog.earnedStar) {
             await laVisitWalkOfFame(W2, true);
           }
         }

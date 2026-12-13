@@ -396,7 +396,10 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
       sharedCrew.userData.laShared = true;
       const crewGeo = new THREE.BoxGeometry(0.5, 1.8, 0.5);
       const crewMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
-      sharedCrew.add(new THREE.Mesh(crewGeo, crewMat));
+      const crewMesh = new THREE.Mesh(crewGeo, crewMat);
+      crewMesh.isSkinnedMesh = true;
+      crewMesh.skeleton = { _disposed: false, dispose() { this._disposed = true; } };
+      sharedCrew.add(crewMesh);
       tempGroup.add(sharedCrew);
       laDisposeObject(tempGroup);
 
@@ -411,6 +414,7 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
         canonSize: laMatCanon.size,
         globalTexIntact: !matTex._disposed && !cc0Diff._disposed && !cc0Norm._disposed && !surfNorm._disposed,
         sharedSubtreeIntact: !crewGeo._disposed && !crewMat._disposed,
+        clonedSkeletonDisposed: Boolean(crewMesh.skeleton._disposed),
         decMatDisposed: Boolean(decMat._disposed)
       };
     })()`);
@@ -423,6 +427,7 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
     assert.equal(res.canonSize, 0, 'temporary set materials must not pollute laMatCanon');
     assert.equal(res.globalTexIntact, true, 'MATERIAL_TEXTURES, lookCC0Tex, and surfNormalByTexture must never be disposed');
     assert.equal(res.sharedSubtreeIntact, true, 'userData.laShared subtrees (Kenney GLB crew) must never be disposed');
+    assert.equal(res.clonedSkeletonDisposed, true, 'per-clone SkinnedMesh skeleton boneTexture must be disposed');
     assert.equal(res.decMatDisposed, true, 'temporary material itself is still disposed');
   });
 
@@ -487,9 +492,9 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
       };
     })()`);
     assert.equal(res.stillCaptureStates.length, 1);
-    assert.equal(res.stillCaptureStates[0].spotIntensity, 75, 'SpotLights must be ON at physical intensity 75 during still');
+    assert.equal(res.stillCaptureStates[0].spotIntensity, 52, 'SpotLights must be ON at physical intensity 52 during still');
     assert.equal(res.stillCaptureStates[0].lightEmissive, 2.6, 'Fresnel lens emissive must be ON during still');
-    assert.equal(res.stillCaptureStates[0].roomLight, 18, 'Room work light dims for theatrical contrast');
+    assert.equal(res.stillCaptureStates[0].roomLight, 16, 'Room work light dims for theatrical contrast');
     assert.equal(res.stillCaptureStates[0].hasShot, true);
     assert.equal(res.stillCaptureStates[0].hasStillShot, true);
     assert.equal(res.stillCaptureStates[0].stillAheadOfCamera, true, 'still camera sits ahead of Camera B matte box');
@@ -598,13 +603,22 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, skin upd
       const buildsBeforePlay = laClip.builds || 0;
       const hookedSingleLoop = laClip.loopHooked && _frameHooks.includes(laClipTick);
       const els = {};
+      const playBtn = {
+        textContent: 'Pause',
+        focus() {},
+        closest(sel) { return sel === 'button' ? this : null; },
+        hasAttribute(a) { return a === 'data-clip-play'; }
+      };
+      let onDlgClick = null;
       const mkEl = id => {
         const el = {
           id, className: '', style: {}, textContent: '', innerHTML: '',
           classList: { _h: false, add(c) { if (c === 'hidden') this._h = true; }, remove(c) { if (c === 'hidden') this._h = false; } },
-          setAttribute() {}, addEventListener() {}, focus() {},
+          setAttribute() {},
+          addEventListener(ev, fn) { if (ev === 'click') onDlgClick = fn; },
+          focus() {},
           getContext() { return { createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }; },
-          querySelector() { return mkEl('btn'); }
+          querySelector(sel) { return sel === '[data-clip-play]' ? playBtn : mkEl('btn'); }
         };
         if (id) els[id] = el;
         return el;
@@ -644,12 +658,21 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, skin upd
       laClipTick(400);
       laClipTick(600);
       const rendersAfterPause = renderCount;
-      // Finish playback: once at tl.len with dirty=false, further ticks must skip rendering
+      // Natural end of playback: button flips to 'Play', paused becomes true, further ticks skip rendering
       laClip.open.paused = false;
-      laClip.open.t = laClip.open.tl.len;
-      laClip.open.dirty = false;
+      laClip.open.t = laClip.open.tl.len - 0.05;
+      laClip.open.last = 700;
       laClipTick(800);
+      const playLabelAtEnd = playBtn.textContent;
+      const pausedAtEnd = laClip.open.paused;
+      const rendersAtEnd = renderCount;
+      laClipTick(1000);
       const rendersAfterEnd = renderCount;
+      // Clicking Play at clip end must restart from t=0 with button back to 'Pause'
+      onDlgClick({ target: playBtn });
+      const tAfterRestartClick = laClip.open.t;
+      const pausedAfterRestartClick = laClip.open.paused;
+      const playLabelAfterRestart = playBtn.textContent;
       const buildsAfterPlay = laClip.builds;
       const geosBeforeClose = _disposedGeos, matsBeforeClose = _disposedMats, texsBeforeClose = _disposedTexs, rtsBeforeClose = _disposedRts;
       laClipClose();
@@ -663,7 +686,13 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, skin upd
         secondDt: updateDts[1],
         rendersWhilePlaying,
         rendersAfterPause,
+        playLabelAtEnd,
+        pausedAtEnd,
+        rendersAtEnd,
         rendersAfterEnd,
+        tAfterRestartClick,
+        pausedAfterRestartClick,
+        playLabelAfterRestart,
         buildsAfterPlay,
         figDisposed,
         closedOpen: laClip.open === null,
@@ -678,11 +707,16 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, skin upd
     assert.equal(res.ok, true);
     assert.equal(res.isDaylightBacklot, true, 'backlot role plays under LA daylight sky');
     assert.ok(res.titleText.includes('Coffee House Crowd') && res.titleText.includes('Backlot'));
-    assert.equal(res.updateCalls, 2, 'bound F.update(dt) must be invoked on real buildKeloFigure shapes');
+    assert.equal(res.updateCalls, 3, 'bound F.update(dt) must be invoked on real buildKeloFigure shapes');
     assert.ok(Math.abs(res.secondDt - 0.1) < 0.001, 'F.update receives dt in seconds');
     assert.equal(res.rendersWhilePlaying, 2);
     assert.equal(res.rendersAfterPause, 2, 'paused clip must skip WebGL render & readback');
-    assert.equal(res.rendersAfterEnd, 2, 'finished clip must skip WebGL render & readback');
+    assert.equal(res.playLabelAtEnd, 'Play', 'button switches to Play when clip finishes');
+    assert.equal(res.pausedAtEnd, true, 'clip marks itself paused on completion');
+    assert.equal(res.rendersAfterEnd, res.rendersAtEnd, 'finished clip must skip subsequent WebGL renders');
+    assert.equal(res.tAfterRestartClick, 0, 'clicking Play at clip end restarts from t=0');
+    assert.equal(res.pausedAfterRestartClick, false);
+    assert.equal(res.playLabelAfterRestart, 'Pause');
     assert.equal(res.buildsAfterPlay, 1);
     assert.equal(res.figDisposed, true);
     assert.equal(res.closedOpen, true);
@@ -805,6 +839,9 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, skin upd
       laBuildStudioNorth(W);
       const pGate = laNavPath(W, W.places.studioGate.node, W.places.backlot.node);
       const pCostume = laNavPath(W, W.places.costume.node, W.places.backlot.node);
+      const pGateCasting = laNavPath(W, W.places.studioGate.node, W.places.casting.node);
+      const pGateCostume = laNavPath(W, W.places.studioGate.node, W.places.costume.node);
+      const pCastCostume = laNavPath(W, W.places.casting.node, W.places.costume.node);
       const L = laLot('studioNorth');
       const gx = laSheet(965, 0).x;
       const castingNorthWallZ = (L.z1 - 4.5) - 24; // -5.616
@@ -823,13 +860,49 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, skin upd
         }
         return true;
       };
+      // Obstacles in the courtyard: guard booth canopy, barrier pedestal plinth, and left/right gate piers
+      const obstacles = [
+        { name: 'guardBooth', x0: gx + 6.3, x1: gx + 9.7, z0: L.z1 - 3.2, z1: L.z1 + 0.2 },
+        { name: 'barrier', x0: gx + 3.94, x1: gx + 4.56, z0: L.z1 - 1.96, z1: L.z1 - 1.34 },
+        { name: 'leftPier', x0: gx - 6.2, x1: gx - 4.2, z0: L.z1 - 0.9, z1: L.z1 + 1.1 },
+        { name: 'rightPier', x0: gx + 4.2, x1: gx + 6.2, z0: L.z1 - 0.9, z1: L.z1 + 1.1 }
+      ];
+      const segBoxDist = (a, b, box) => {
+        let minD = Infinity;
+        for (let k = 0; k <= 40; k++) {
+          const t = k / 40, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+          const dx = x < box.x0 ? box.x0 - x : (x > box.x1 ? x - box.x1 : 0);
+          const dz = z < box.z0 ? box.z0 - z : (z > box.z1 ? z - box.z1 : 0);
+          const d = Math.hypot(dx, dz);
+          if (d < minD) minD = d;
+        }
+        return minD;
+      };
+      let minObstacleClearance = Infinity;
+      [pGate, pCostume, pGateCasting, pGateCostume, pCastCostume].forEach(path => {
+        for (let i = 1; i < path.length; i++) {
+          obstacles.forEach(ob => {
+            const d = segBoxDist(path[i - 1], path[i], ob);
+            if (d < minObstacleClearance) minObstacleClearance = d;
+          });
+        }
+      });
+      // Every Kuber kerb pickup/drop-off point fronting Studio North must pick an exterior Beachfront Blvd node (z > L.z1)
+      let kerbSnappedInside = 0;
+      for (let x = L.x0; x <= L.x1; x += 1) {
+        const nearest = laNavNearest(W, x, 28.284);
+        if (!nearest || nearest.z <= L.z1) kerbSnappedInside++;
+      }
       return {
         gatePathLen: pGate ? pGate.length : 0,
         costumePathLen: pCostume ? pCostume.length : 0,
         gateClear: pGate ? fenceCrossingsOk(pGate) : false,
         costumeClear: pCostume ? fenceCrossingsOk(pCostume) : false,
         costumeStaysInside: pCostume ? pCostume.every(n => n.z <= L.z1) : false,
-        alleyClearOfCastingWall: alleyNodes.length >= 2 && alleyNodes.every(n => castingNorthWallZ - n.z >= 2.0)
+        castCostumeStaysInside: pCastCostume ? pCastCostume.every(n => n.z <= L.z1) : false,
+        alleyClearOfCastingWall: alleyNodes.length >= 2 && alleyNodes.every(n => castingNorthWallZ - n.z >= 2.0),
+        minObstacleClearance,
+        kerbSnappedInside
       };
     })()`);
     assert.ok(res.gatePathLen >= 5, 'gate to backlot path exists');
@@ -837,7 +910,11 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, skin upd
     assert.equal(res.gateClear, true, 'gate->backlot enters strictly through open gate piers');
     assert.equal(res.costumeClear, true, 'costume->backlot never crosses any fence');
     assert.equal(res.costumeStaysInside, true, 'costume->backlot stays inside the studio lot');
+    assert.equal(res.castCostumeStaysInside, true, 'casting->costume stays inside the studio lot');
     assert.equal(res.alleyClearOfCastingWall, true, 'Backlot alley maintains >=2.0u clearance from Casting Offices north wall');
+    assert.ok(res.minObstacleClearance >= 1.2, `all Studio North paths must clear guard booth, barrier & piers by >=1.2u (got ${res.minObstacleClearance.toFixed(2)}u)`);
+    assert.equal(res.kerbSnappedInside, 0, 'no Beachfront Blvd kerb point may snap across the fence to an interior studio node');
   });
 });
+
 

@@ -39,7 +39,15 @@ function laClipTick(now) {
       if (!C.dirty && C.last && now - C.last < 1000 / LA_CLIP_FPS) return;
       const dt = C.last ? Math.min(0.2, (now - C.last) / 1000) : 0;
       C.last = now;
-      if (!C.paused) C.t = Math.min(C.tl.len, C.t + dt);
+      if (!C.paused) {
+        C.t = Math.min(C.tl.len, C.t + dt);
+        if (C.t >= C.tl.len) {
+          C.paused = true;
+          const dlg = typeof document !== 'undefined' && document.getElementById('laClipDialog');
+          const btn = dlg && typeof dlg.querySelector === 'function' ? dlg.querySelector('[data-clip-play]') : null;
+          if (btn) btn.textContent = 'Play';
+        }
+      }
       C.dirty = false;
       try { laClipFrame(C, dt); } catch (e) { console.warn('LA clip', e); }
     }
@@ -77,7 +85,12 @@ function laClipOpen(roleRec) {
           const b = e.target.closest('button');
           if (e.target === dlg || (b && b.hasAttribute('data-clip-close'))) laClipClose();
           else if (b && b.hasAttribute('data-clip-play') && laClip.open) {
-            laClip.open.paused = !laClip.open.paused;
+            if (laClip.open.t >= laClip.open.tl.len) {
+              laClip.open.t = 0;
+              laClip.open.paused = false;
+            } else {
+              laClip.open.paused = !laClip.open.paused;
+            }
             laClip.open.last = 0;
             laClip.open.dirty = true;
             b.textContent = laClip.open.paused ? 'Play' : 'Pause';

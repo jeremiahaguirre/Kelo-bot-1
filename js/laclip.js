@@ -35,11 +35,13 @@ function laClipTimeline(role) {
 function laClipTick(now) {
       const C = laClip.open;
       if (!C) return;
-      if (C.last && now - C.last < 1000 / LA_CLIP_FPS) return;
+      if ((C.paused || C.t >= C.tl.len) && !C.dirty) return;
+      if (!C.dirty && C.last && now - C.last < 1000 / LA_CLIP_FPS) return;
       const dt = C.last ? Math.min(0.2, (now - C.last) / 1000) : 0;
       C.last = now;
       if (!C.paused) C.t = Math.min(C.tl.len, C.t + dt);
-      try { laClipFrame(C); } catch (e) { console.warn('LA clip', e); }
+      C.dirty = false;
+      try { laClipFrame(C, dt); } catch (e) { console.warn('LA clip', e); }
     }
 if (typeof keloEveryFrame === 'function') {
   keloEveryFrame(laClipTick);
@@ -74,8 +76,18 @@ function laClipOpen(roleRec) {
         dlg.addEventListener('click', e => {
           const b = e.target.closest('button');
           if (e.target === dlg || (b && b.hasAttribute('data-clip-close'))) laClipClose();
-          else if (b && b.hasAttribute('data-clip-play') && laClip.open) { laClip.open.paused = !laClip.open.paused; b.textContent = laClip.open.paused ? 'Play' : 'Pause'; }
-          else if (b && b.hasAttribute('data-clip-replay') && laClip.open) { laClip.open.t = 0; laClip.open.paused = false; dlg.querySelector('[data-clip-play]').textContent = 'Pause'; }
+          else if (b && b.hasAttribute('data-clip-play') && laClip.open) {
+            laClip.open.paused = !laClip.open.paused;
+            laClip.open.last = 0;
+            laClip.open.dirty = true;
+            b.textContent = laClip.open.paused ? 'Play' : 'Pause';
+          } else if (b && b.hasAttribute('data-clip-replay') && laClip.open) {
+            laClip.open.t = 0;
+            laClip.open.paused = false;
+            laClip.open.last = 0;
+            laClip.open.dirty = true;
+            dlg.querySelector('[data-clip-play]').textContent = 'Pause';
+          }
         });
         dlg.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); laClipClose(); } });
       }
@@ -85,7 +97,7 @@ function laClipOpen(roleRec) {
       dlg.classList.remove('hidden');
       // build the little scene now (and only now — never before Play is pressed)
       const P = laClipBuild(role, clip.skin, costume);
-      laClip.open = { ...P, role, t: 0, paused: false, last: 0, raf: 0, tl: laClipTimeline(role) };
+      laClip.open = { ...P, role, t: 0, paused: false, dirty: true, last: 0, raf: 0, tl: laClipTimeline(role) };
       laClip.builds = (laClip.builds || 0) + 1;
       if (!laClip.loopHooked && typeof keloEveryFrame === 'function') {
         keloEveryFrame(laClipTick);
@@ -171,7 +183,7 @@ function laClipBuild(role, skin, costume) {
         const bm = new THREE.Mesh(new THREE.ConeGeometry(2.1, 7.5, 12, 1, true), beamMat);
         bm.rotation.x = -Math.PI / 2; bm.position.set(0, 0, 4.1);
         hd.add(bm); st.add(hd);
-        hd.lookAt(new THREE.Vector3(-lx, -2.2, -3.5));
+        hd.lookAt(0, 1.5, -13.5);
         stage.g.add(st);
       });
       // 3D Clapperboard for the opening slate beat
@@ -204,7 +216,7 @@ function laClipBuild(role, skin, costume) {
     }
 
 // One frame: where he is and what he does at time t, the camera, the subtitle
-function laClipFrame(C) {
+function laClipFrame(C, dt = 0) {
       const t = C.t, part = C.tl.parts.find(p => t >= p.t0 && t < p.t1) || C.tl.parts[C.tl.parts.length - 1];
       let x = C.tl.start.x, z = C.tl.start.z, yaw = 0, sub = '';
       const F = C.fig;
@@ -256,7 +268,8 @@ function laClipFrame(C) {
             if (F.rElbow) F.rElbow.rotation.x = -0.4;
           }
         }
-        if (F.update && (F.rig || F.fx)) try { F.update(F.rig || F); } catch (e) {}
+        // buildKeloFigure() binds keloSkinRig into fig.update so callers pass delta seconds (see js/kelo-body.js)
+        if (typeof F.update === 'function') try { F.update(dt || 0); } catch (e) {}
       }
       // the camera: a slow push in, a little off his shoulder
       C.cam.position.set(x * 0.4 - 1.5, 2.6 - Math.min(1, t / C.tl.len) * 0.5, z + 7.5 - Math.min(1, t / C.tl.len) * 2.0);

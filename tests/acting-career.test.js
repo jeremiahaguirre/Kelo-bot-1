@@ -29,7 +29,10 @@ function makeStudioCtx(opts = {}) {
     function needsVitalsText() { return '100%'; }
     function keloAction(name) { return name; }
     function laSetStageCostume(w) { globalThis._lastCostume = w; }
-    function laShowRoomOf(shop, inside) { globalThis._roomShown.push({ id: shop && shop.id, inside }); }
+    function laShowRoomOf(shop, inside) {
+      if (!laWorld) throw new TypeError("Cannot read properties of null (reading 'roofs')");
+      globalThis._roomShown.push({ id: shop && shop.id, inside });
+    }
     globalThis._roomShown = [];
     function laShopToLocal(shop, x, z) {
       const g = shop.g || shop.frame || { position: { x: 0, z: 0 }, rotation: { y: 0 } };
@@ -42,7 +45,8 @@ function makeStudioCtx(opts = {}) {
       root.traverse(o => { if (!o.layers) o.layers = { mask: 1, enable(l) { this.mask |= (1 << l); }, set(l) { this.mask = (1 << l); } }; o.layers.enable(LA_LAYER); });
     }
     globalThis._walks = [];
-    async function laGoTo(id) { globalThis._walks.push('goto:' + id); return true; }
+    globalThis._gotos = [];
+    async function laGoTo(id, W, opts) { globalThis._walks.push('goto:' + id); globalThis._gotos.push({ id, opts: opts || null }); return true; }
     async function laWalkLocal(pts) {
       if (laTrip.abort) throw new Error('aborted');
       globalThis._walks.push(pts);
@@ -198,7 +202,7 @@ function makeStudioCtx(opts = {}) {
 }
 
 describe('LA Acting Career: progression, old-save migration & honesty', () => {
-  it('migrates old saves lazily from state.la.roles without double-crediting wallet money', () => {
+  it('migrates old saves lazily from state.la.roles without double-crediting wallet money and recovers from corrupt NaN rank', () => {
     const ctx = makeStudioCtx();
     const res = runInCtx(ctx, `(() => {
       state.wallet.balance = 500;
@@ -211,7 +215,7 @@ describe('LA Acting Career: progression, old-save migration & honesty', () => {
       ];
       delete state.la.career;
       const C = laCareerState();
-      return {
+      const first = {
         credits: C.credits,
         distinct: C.distinctIds.length,
         rank: C.rank,
@@ -222,92 +226,103 @@ describe('LA Acting Career: progression, old-save migration & honesty', () => {
         walletBalance: walletBalance(),
         ledgerCount: state.wallet.ledger.length
       };
+      // Corrupt rank: NaN must recover cleanly to computed rank
+      C.rank = NaN;
+      const recovered = laCareerState().rank;
+      return { ...first, recovered };
     })()`);
     assert.equal(res.credits, 4);
     assert.equal(res.distinct, 3);
-    assert.equal(res.rank, 2);
-    assert.equal(res.title, 'Supporting Cast');
+    assert.equal(res.rank, 1);
+    assert.equal(res.title, 'Day Player');
     assert.equal(res.craft, 40);
     assert.equal(res.earned, 1470);
     assert.equal(res.walkOfFameAt, 0);
     assert.equal(res.walletBalance, 500, 'migration must never re-credit wallet');
     assert.equal(res.ledgerCount, 0, 'migration must add zero ledger entries');
+    assert.equal(res.recovered, 1, 'corrupt NaN rank recovers cleanly');
   });
 
-  it('scales pay by rank, books exactly one ledger entry per shoot, and unlocks Walk of Fame Star at Rank 4', () => {
+  it('reaches stretch auditions naturally at every rank transition, scales pay, and registers keloStar only once Rank 4 is earned', () => {
     const ctx = makeStudioCtx();
     const res = runInCtx(ctx, `(() => {
-      const W = { group: new THREE.Group(), walkOfFame: { x0: -130, x1: 238, z0: -199.7, z1: -155.6 } };
+      const W = { group: new THREE.Group(), places: {}, walkOfFame: { x0: -130, x1: 238, z0: -199.7, z1: -155.6 } };
+      laPlace = function(world, id, name, door) { world.places[id] = { id, name, door }; return world.places[id]; };
       laBuildWalkOfFameStar(W);
       const hiddenBefore = W.studio.walkOfFameStar.visible;
-      // Verify all 8 legacy IDs plus 3 new milestone roles exist
+      const placeRegisteredAtRank0 = Boolean(W.places.keloStar);
       const ids = LA_ROLES.map(r => r.id);
-      // Record 9 credits across 6 distinct roles (Rank 3: Featured Lead)
-      const seq = ['cafe_extra', 'cereal', 'diner', 'saloon', 'forest', 'noir', 'roxy', 'starship', 'vault'];
-      seq.forEach(id => {
-        const role = LA_ROLES.find(r => r.id === id);
-        laRecordWrappedShoot(W, role, 3, null, role.location === 'backlot' ? 'Backlot Street Sets' : 'Sound Stage 2');
-      });
-      const rankAt9 = laCareerState().rank;
-      const hiddenAt9 = W.studio.walkOfFameStar.visible;
-      // 10th credit promotes to Rank 4 (Award-Nominated Star) and earns Walk of Fame Star
-      const beforeBal = walletBalance();
-      const beforeLed = state.wallet.ledger.length;
-      const r10 = LA_ROLES.find(r => r.id === 'boulevard_heist');
-      const wrap10 = laRecordWrappedShoot(W, r10, 3, 'data:image/jpeg;base64,abc', 'Backlot Street Sets');
-      // Now shoot the Rank 4 Indie Feature lead with +75% star fee
+      const stretchTriggers = [];
+      let wrap11 = null, beforeBal = 0, beforeLed = 0;
+      // Walk organically from 0 credits to Rank 4 using laNextRole() at every step
+      for (let step = 0; step < 11; step++) {
+        const C = laCareerState();
+        const role = laNextRole(C);
+        if (role.isStretch) stretchTriggers.push({ step, rank: C.rank, id: role.id, minRank: role.minRank });
+        if (step === 10) { beforeBal = walletBalance(); beforeLed = state.wallet.ledger.length; }
+        const wrap = laRecordWrappedShoot(W, role, 3, step === 10 ? 'data:image/jpeg;base64,abc' : null, role.location === 'backlot' ? 'Backlot Street Sets' : 'Sound Stage 2');
+        if (step === 10) wrap11 = wrap;
+      }
+      const rankAfter11 = laCareerState().rank;
+      const visibleAfter11 = W.studio.walkOfFameStar.visible;
+      const placeRegisteredAtRank4 = Boolean(W.places.keloStar);
+      // Shoot Rank 4 Indie Feature again at +75% star fee
       const indie = LA_ROLES.find(r => r.id === 'indie_star');
-      const wrapIndie = laRecordWrappedShoot(W, indie, 3, null, 'Sound Stage 2');
+      const wrapStar = laRecordWrappedShoot(W, indie, 3, null, 'Sound Stage 2');
       return {
         ids,
         hiddenBefore,
-        rankAt9,
-        hiddenAt9,
-        wrap10Fee: wrap10.fee,
-        expected10Fee: Math.round(r10.fee * 1.5),
-        promoted: wrap10.prog.promoted,
-        newRank: wrap10.prog.newRank,
-        earnedStar: wrap10.prog.earnedStar,
-        visibleAfter: W.studio.walkOfFameStar.visible,
+        placeRegisteredAtRank0,
+        stretchTriggers,
+        rankAfter11,
+        promoted: wrap11.prog.promoted,
+        earnedStar: wrap11.prog.earnedStar,
+        visibleAfter11,
+        placeRegisteredAtRank4,
+        wrap11Fee: wrap11.fee,
+        expected11Fee: Math.round(LA_ROLES.find(r => r.id === 'indie_star').fee * 1.5),
+        starFee: wrapStar.fee,
+        expectedStarFee: Math.round(indie.fee * 1.75),
         ledDelta: state.wallet.ledger.length - beforeLed,
-        balDelta10: wrap10.fee + wrapIndie.fee,
-        actualBalDelta: walletBalance() - beforeBal,
-        indieFee: wrapIndie.fee,
-        expectedIndieFee: Math.round(indie.fee * 1.75),
-        indieDone: laCareerState().indieDone,
-        lastDiaryLoc: state.diaryEntries[1].location
+        balDelta: walletBalance() - beforeBal,
+        expectedBalDelta: wrap11.fee + wrapStar.fee,
+        indieDone: laCareerState().indieDone
       };
     })()`);
     ['diner', 'starship', 'saloon', 'cereal', 'noir', 'vault', 'roxy', 'forest', 'cafe_extra', 'boulevard_heist', 'indie_star']
       .forEach(id => assert.ok(res.ids.includes(id), `role ${id} present`));
     assert.equal(res.hiddenBefore, false);
-    assert.equal(res.rankAt9, 3);
-    assert.equal(res.hiddenAt9, false);
-    assert.equal(res.wrap10Fee, res.expected10Fee);
+    assert.equal(res.placeRegisteredAtRank0, false, 'keloStar must NOT be registered in W.places at Rank 0');
+    assert.deepEqual(Array.from(res.stretchTriggers, s => s.rank), [0, 1, 2, 3], 'stretch audition must trigger naturally at every rank transition 0->1, 1->2, 2->3, 3->4');
+    assert.equal(res.stretchTriggers[3].id, 'indie_star', 'final stretch audition is the Indie Feature lead Okanagan Horizon');
+    assert.equal(res.rankAfter11, 4);
     assert.equal(res.promoted, true);
-    assert.equal(res.newRank, 4);
     assert.equal(res.earnedStar, true);
-    assert.equal(res.visibleAfter, true);
+    assert.equal(res.visibleAfter11, true);
+    assert.equal(res.placeRegisteredAtRank4, true, 'keloStar lazily registers in W.places once Rank 4 is earned');
+    assert.equal(res.wrap11Fee, res.expected11Fee);
+    assert.equal(res.starFee, res.expectedStarFee);
     assert.equal(res.ledDelta, 2, 'exactly one ledger entry per wrapped shoot');
-    assert.equal(res.actualBalDelta, res.balDelta10);
-    assert.equal(res.indieFee, res.expectedIndieFee);
+    assert.equal(res.balDelta, res.expectedBalDelta);
     assert.equal(res.indieDone, true);
-    assert.equal(res.lastDiaryLoc, 'Backlot Street Sets, Los Angeles');
   });
 
   it('handles stretch audition callbacks honestly: zero pay/credits on callback, +12 craft, prioritized and guaranteed next time', () => {
     const ctx = makeStudioCtx();
     const res = runInCtx(ctx, `(() => {
       const C = laCareerState();
-      // Start at Rank 0; stretch audition for a Rank 1 role ('diner')
-      const diner = LA_ROLES.find(r => r.id === 'diner');
+      // Complete both Rank 0 roles naturally (2 credits, 2 distinct -> still Rank 0)
+      ['cafe_extra', 'cereal'].forEach(id => laCareerRecordRole({ fee: 220, at: 1 }, LA_ROLES.find(r => r.id === id)));
+      const stretch = laNextRole(C);
       const cereal = LA_ROLES.find(r => r.id === 'cereal');
       const entryPass = laAuditionPass(cereal, C, () => 0.99);
-      const stretchFail = laAuditionPass(diner, C, () => 0.99);
-      laCareerRecordCallback(diner);
+      const stretchFail = laAuditionPass(stretch, C, () => 0.99);
+      laCareerRecordCallback(stretch);
       const next = laNextRole(C);
-      const cbPass = laAuditionPass(diner, C, () => 0.99);
+      const cbPass = laAuditionPass(stretch, C, () => 0.99);
       return {
+        stretchId: stretch.id,
+        stretchFlag: Boolean(stretch.isStretch),
         entryPass,
         stretchFail,
         creditsAfterFail: C.credits,
@@ -319,11 +334,13 @@ describe('LA Acting Career: progression, old-save migration & honesty', () => {
         cbPass
       };
     })()`);
+    assert.equal(res.stretchId, 'diner');
+    assert.equal(res.stretchFlag, true);
     assert.equal(res.entryPass, true, 'roles at/below current rank always pass');
     assert.equal(res.stretchFail, false, 'stretch audition can fail on tough roll');
-    assert.equal(res.creditsAfterFail, 0);
-    assert.equal(res.auditionsAfterFail, 1);
-    assert.equal(res.craftAfterFail, 12);
+    assert.equal(res.creditsAfterFail, 2);
+    assert.equal(res.auditionsAfterFail, 3);
+    assert.equal(res.craftAfterFail, 32);
     assert.equal(res.walletBal, 0, 'callback awards no money');
     assert.equal(res.nextId, 'diner', 'callback role is prioritized next');
     assert.equal(res.nextIsCallback, true);
@@ -346,10 +363,19 @@ describe('LA Acting Career: progression, old-save migration & honesty', () => {
 });
 
 describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world scale', () => {
-  it('builds all 11 role sets without throwing and disposes 100% of temporary resources without harming shared materials', () => {
+  it('builds all 11 role sets and disposes temporary resources without harming shared materials, shared subtrees, or global texture caches', () => {
     const ctx = makeStudioCtx();
     const res = runInCtx(ctx, `(() => {
       const shared = Object.values(laMaterials());
+      // Register global shared textures (as if graphics level switched mid-shoot) + a Kenney laShared subtree
+      const matTex = { isTexture: true, _disposed: false, dispose() { this._disposed = true; } };
+      const cc0Diff = { isTexture: true, _disposed: false, dispose() { this._disposed = true; } };
+      const cc0Norm = { isTexture: true, _disposed: false, dispose() { this._disposed = true; } };
+      const surfNorm = { isTexture: true, _disposed: false, dispose() { this._disposed = true; } };
+      globalThis.MATERIAL_TEXTURES = { stucco: matTex };
+      globalThis.lookCC0Tex = { brick: { map: cc0Diff, normal: cc0Norm } };
+      globalThis.surfNormalByTexture = new Map([[matTex, surfNorm]]);
+
       const built = [];
       for (const role of LA_ROLES) {
         const stage = { F: 0.2, g: new THREE.Group() };
@@ -360,6 +386,20 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
         stage.g.remove(set);
         laDisposeObject(set);
       }
+
+      // Build a temporary group holding both a material decorated with global textures AND a laShared Kenney subtree
+      const tempGroup = new THREE.Group();
+      const decMat = new THREE.MeshStandardMaterial({ map: matTex, normalMap: surfNorm, roughnessMap: cc0Diff, bumpMap: cc0Norm });
+      decMat.userData.laNoShare = true;
+      tempGroup.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), decMat));
+      const sharedCrew = new THREE.Group();
+      sharedCrew.userData.laShared = true;
+      const crewGeo = new THREE.BoxGeometry(0.5, 1.8, 0.5);
+      const crewMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+      sharedCrew.add(new THREE.Mesh(crewGeo, crewMat));
+      tempGroup.add(sharedCrew);
+      laDisposeObject(tempGroup);
+
       const anySharedDisposed = shared.some(m => m._disposed) || Boolean(laShopLamp._disposed);
       return {
         builtCount: built.length,
@@ -368,7 +408,10 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
         disposedMats: _disposedMats,
         disposedTexs: _disposedTexs,
         anySharedDisposed,
-        canonSize: laMatCanon.size
+        canonSize: laMatCanon.size,
+        globalTexIntact: !matTex._disposed && !cc0Diff._disposed && !cc0Norm._disposed && !surfNorm._disposed,
+        sharedSubtreeIntact: !crewGeo._disposed && !crewMat._disposed,
+        decMatDisposed: Boolean(decMat._disposed)
       };
     })()`);
     assert.equal(res.builtCount, 11);
@@ -378,17 +421,20 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
     assert.ok(res.disposedTexs >= 8, 'starfield, valley cyclorama, and sign textures disposed');
     assert.equal(res.anySharedDisposed, false, 'shared laMaterials and laShopLamp must stay intact');
     assert.equal(res.canonSize, 0, 'temporary set materials must not pollute laMatCanon');
+    assert.equal(res.globalTexIntact, true, 'MATERIAL_TEXTURES, lookCC0Tex, and surfNormalByTexture must never be disposed');
+    assert.equal(res.sharedSubtreeIntact, true, 'userData.laShared subtrees (Kenney GLB crew) must never be disposed');
+    assert.equal(res.decMatDisposed, true, 'temporary material itself is still disposed');
   });
 
-  it('captures poster still during Take 3 while Fresnel lights are ON, and cleans up fully on mid-shoot abort', async () => {
+  it('captures unobstructed still ahead of Camera B during Take 3 while Fresnel lights are ON, and handles laWorld=null abort cleanly', async () => {
     const ctx = makeStudioCtx();
     const res = await runInCtx(ctx, `(async () => {
       const stGroup = new THREE.Group();
       const lightMat = new THREE.MeshStandardMaterial({});
       const beamMat = new THREE.MeshBasicMaterial({ opacity: 0 });
       const spot = new THREE.SpotLight(0xfff4d6, 0, 34, Math.PI / 3.8, 0.55, 1.1);
-      const cam0 = new THREE.Group(); cam0.userData = { baseZ: -5.6, body: new THREE.Group(), tally: { material: { emissiveIntensity: 0 } } };
-      const cam1 = new THREE.Group(); cam1.userData = { baseZ: -7.0, body: new THREE.Group(), tally: { material: { emissiveIntensity: 0 } } };
+      const cam0 = new THREE.Group(); cam0.position.set(-2.5, 0.2, -5.6); cam0.userData = { baseZ: -5.6, body: new THREE.Group(), tally: { material: { emissiveIntensity: 0 } } };
+      const cam1 = new THREE.Group(); cam1.position.set(5.5, 0.2, -7.0); cam1.userData = { baseZ: -7.0, body: new THREE.Group(), tally: { material: { emissiveIntensity: 0 } } };
       const st = {
         id: 'stage2', g: stGroup, F: 0.2, lightPower: 55,
         marks: [{ x: -3.5, z: -11.5 }, { x: 0.5, z: -14.5 }, { x: 4.0, z: -12.5 }],
@@ -399,13 +445,19 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
         redLamp: { emissiveIntensity: 0.2 }
       };
       const W = { group: new THREE.Group(), roomLight: new THREE.PointLight(0xfff1dc, 55), studio: { stage: st } };
+      laWorld = W;
       const stillCaptureStates = [];
-      laFilmStill = function() {
+      laFilmStill = function(stageObj, overrideShot) {
+        const s = overrideShot || laTrip.stillShot || laTrip.shot;
+        const shotDist = Math.hypot(laTrip.shot.pos.x - laTrip.shot.look.x, laTrip.shot.pos.z - laTrip.shot.look.z);
+        const stillDist = Math.hypot(s.pos.x - s.look.x, s.pos.z - s.look.z);
         stillCaptureStates.push({
           spotIntensity: spot.intensity,
           lightEmissive: lightMat.emissiveIntensity,
           roomLight: W.roomLight.intensity,
           hasShot: Boolean(laTrip.shot),
+          hasStillShot: Boolean(overrideShot && laTrip.stillShot),
+          stillAheadOfCamera: stillDist < shotDist - 2.0,
           keloPoseActive: typeof indoorTrip.pose === 'function'
         });
         return 'data:image/jpeg;base64,live-lit-frame';
@@ -413,22 +465,25 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
       const role = LA_ROLES.find(r => r.id === 'indie_star');
       const out = await laShoot(W, role);
       const afterNormalChildren = stGroup.children.length;
-      // Now test mid-shoot abort: set must still be removed & disposed, room closed
+      const roomClosedNormal = _roomShown[_roomShown.length - 1];
+      // Simulate laTripAbortHome(): sets laTrip.abort = true AND laWorld = null mid-shoot
       let captionCalls = 0;
       const origWait = laWait;
-      laWait = async () => { captionCalls++; if (captionCalls === 3) { laTrip.abort = true; throw new Error('aborted'); } };
-      let threw = false;
-      try { await laShoot(W, LA_ROLES.find(r => r.id === 'vault')); } catch (e) { threw = true; }
+      laWait = async () => { captionCalls++; if (captionCalls === 3) { laTrip.abort = true; laWorld = null; throw new Error('aborted'); } };
+      let abortErr = null;
+      try { await laShoot(W, LA_ROLES.find(r => r.id === 'vault')); } catch (e) { abortErr = e.message; }
       laWait = origWait;
       laTrip.abort = false;
+      laWorld = W;
       return {
         stillCaptureStates,
         recordedStill: out.rec.still,
         afterNormalChildren,
-        abortedThrew: threw,
+        roomClosedNormal,
+        abortErr,
         afterAbortChildren: stGroup.children.length,
         spotAfterAbort: spot.intensity,
-        roomClosedAfterAbort: _roomShown[_roomShown.length - 1]
+        stillShotCleared: laTrip.stillShot === null
       };
     })()`);
     assert.equal(res.stillCaptureStates.length, 1);
@@ -436,36 +491,54 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
     assert.equal(res.stillCaptureStates[0].lightEmissive, 2.6, 'Fresnel lens emissive must be ON during still');
     assert.equal(res.stillCaptureStates[0].roomLight, 18, 'Room work light dims for theatrical contrast');
     assert.equal(res.stillCaptureStates[0].hasShot, true);
+    assert.equal(res.stillCaptureStates[0].hasStillShot, true);
+    assert.equal(res.stillCaptureStates[0].stillAheadOfCamera, true, 'still camera sits ahead of Camera B matte box');
     assert.equal(res.stillCaptureStates[0].keloPoseActive, true, 'Kelo must be actively posing during still');
     assert.equal(res.recordedStill, 'data:image/jpeg;base64,live-lit-frame');
     assert.equal(res.afterNormalChildren, 0, 'Stage set removed after normal wrap');
-    assert.equal(res.abortedThrew, true);
+    assert.equal(res.roomClosedNormal.inside, false, 'Stage 2 roof restored after normal wrap');
+    assert.equal(res.abortErr, 'aborted', 'laWorld=null abort must not throw TypeError from finally');
     assert.equal(res.afterAbortChildren, 0, 'Stage set still removed & disposed on abort');
     assert.equal(res.spotAfterAbort, 0);
-    assert.equal(res.roomClosedAfterAbort.inside, false);
+    assert.equal(res.stillShotCleared, true);
   });
 
-  it('runs Backlot exterior shoot cleanly with portable gear disposal and chair tweening', async () => {
+  it('runs Backlot exterior shoot with walkOnly, grounded director chair, THEATRE slate aim, gate exit & chair tweening', async () => {
     const ctx = makeStudioCtx();
     const res = await runInCtx(ctx, `(async () => {
       const W = {
         group: new THREE.Group(),
         roomLight: new THREE.PointLight(0xfff1dc, 0),
-        places: { backlot: { id: 'backlot', door: { x: -41.08, z: -51.4, y: 0.1 } } },
-        studio: { backlot: { bl: { x0: -95.68, x1: 49.92, z0: -83.62, z1: -19.14 }, fronts: { DINER: { x: -41.08, z: -83.62, dir: 1 } } } }
+        places: { backlot: { id: 'backlot', door: { x: -41.08, z: -51.4, y: 0.1 } }, studioGate: { id: 'studioGate', door: { x: -14.56, z: 25.08, y: 0.15 } } },
+        studio: { backlot: { bl: { x0: -95.68, x1: 49.92, z0: -83.62, z1: -19.14 }, fronts: { THEATRE: { x: -41.08, z: -19.14, dir: -1 } } } }
       };
-      let capturedRoomIntensity = 0;
-      laFilmStill = () => { capturedRoomIntensity = W.roomLight.intensity; return 'data:image/jpeg;base64,backlot-still'; };
-      const role = LA_ROLES.find(r => r.id === 'cafe_extra');
+      laWorld = W;
+      let capturedRoomIntensity = 0, shootChecks = null;
+      laFilmStill = (stObj, overrideShot) => {
+        capturedRoomIntensity = W.roomLight.intensity;
+        const sg = W.group.children.find(c => c.name === 'la-backlot-shoot');
+        // Find slate (child with arm userData) and director chair (at x = fx - 6.8*dir)
+        const slateObj = sg && sg.children.find(c => c.userData && c.userData.arm);
+        const dcObj = sg && sg.children.find(c => Math.abs(c.position.x - (-41.08 - 6.8 * -1)) < 0.05);
+        shootChecks = {
+          hasOverrideShot: Boolean(overrideShot),
+          slateYaw: slateObj ? slateObj.rotation.y : null,
+          dcChildCount: dcObj ? dcObj.children.length : 0
+        };
+        return 'data:image/jpeg;base64,backlot-still';
+      };
+      _gotos.length = 0;
+      const role = LA_ROLES.find(r => r.id === 'boulevard_heist');
       const out = await laShoot(W, role);
-      // Also verify laEaseChair uses laTween instead of snapping
+      // Verify laEaseChair uses laTween instead of snapping
       _tweens = 0;
       await laEaseChair({ x: 12005, y: 0.5, z: -4 }, 420, true);
       const sitPose = typeof indoorTrip.pose === 'function';
       await laEaseChair({ x: 12006, y: 0.2, z: -4 }, 380, false);
       return {
-        wentToBacklot: _walks.includes('goto:backlot'),
+        gotos: _gotos.slice(),
         capturedRoomIntensity,
+        shootChecks,
         roomLightAfter: W.roomLight.intensity,
         groupChildrenAfter: W.group.children.length,
         still: out.rec.still,
@@ -475,8 +548,14 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
         poseClearedAfterStand: indoorTrip.pose === null
       };
     })()`);
-    assert.equal(res.wentToBacklot, true);
+    assert.equal(res.gotos[0].id, 'backlot');
+    assert.equal(res.gotos[0].opts && res.gotos[0].opts.walkOnly, true, 'Backlot entry must use walkOnly');
+    assert.equal(res.gotos[1].id, 'studioGate');
+    assert.equal(res.gotos[1].opts && res.gotos[1].opts.walkOnly, true, 'Backlot wrap exits via studioGate with walkOnly');
     assert.equal(res.capturedRoomIntensity, 70);
+    assert.equal(res.shootChecks.hasOverrideShot, true);
+    assert.ok(Math.abs(res.shootChecks.slateYaw - Math.PI) < 0.01, 'THEATRE (dir=-1) slate faces Camera A at yaw=PI');
+    assert.ok(res.shootChecks.dcChildCount >= 7, 'director chair has seat, back, 4 legs, and sign');
     assert.equal(res.roomLightAfter, 0);
     assert.equal(res.groupChildrenAfter, 0, 'all temporary backlot props/cameras/crew removed after wrap');
     assert.equal(res.still, 'data:image/jpeg;base64,backlot-still');
@@ -491,7 +570,6 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
     const res = runInCtx(ctx, `(() => {
       const parent = new THREE.Group();
       const truck = laBuildGripTruck(parent, 0, 0.1, 0, 0, 'KELO GRIP & ELECTRIC', 0x1e3a5f);
-      // Inspect tires: cylinders with rx = PI/2 and radius R = 0.49 * 1.6 = 0.784
       const tires = truck.children.filter(c => c.userData._cyl && Math.abs(c.userData._cyl.r0 - 0.784) < 0.01);
       const minTireBottom = Math.min(...tires.map(t => truck.position.y + t.position.y - t.userData._cyl.r0));
       const maxTop = Math.max(...truck.children.filter(c => c.userData._size).map(b => b.position.y + b.userData._size.h / 2));
@@ -513,13 +591,12 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
   });
 });
 
-describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, rig update & disposal', () => {
-  it('stays strictly lazy until Play, hooks keloEveryFrame, passes rig to F.update, and disposes cleanly', () => {
+describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, skin update & disposal', () => {
+  it('stays strictly lazy until Play, hooks keloEveryFrame, invokes bound F.update(dt), skips paused/ended renders, and disposes cleanly', () => {
     const ctx = makeStudioCtx({ withClip: true });
     const res = runInCtx(ctx, `(() => {
       const buildsBeforePlay = laClip.builds || 0;
       const hookedSingleLoop = laClip.loopHooked && _frameHooks.includes(laClipTick);
-      // Minimal DOM + renderer + Kelo figure stub for playback test
       const els = {};
       const mkEl = id => {
         const el = {
@@ -541,25 +618,38 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, rig upda
         },
         body: { appendChild() {} }
       };
+      let renderCount = 0;
       globalThis.renderer = {
-        getRenderTarget: () => null, setRenderTarget() {}, render() {},
+        getRenderTarget: () => null, setRenderTarget() {}, render() { renderCount++; },
         readRenderTargetPixels(rt, x, y, w, h, buf) { buf.fill(128); }
       };
-      let updateArg = null;
+      // Real buildKeloFigure() shape: NO .rig or .fx, bound update(dt) matching js/skinsui.js:21
+      const updateDts = [];
       globalThis.buildKeloFigure = () => ({
         group: new THREE.Group(), head: new THREE.Group(),
         lArm: new THREE.Group(), rArm: new THREE.Group(),
         lElbow: new THREE.Group(), rElbow: new THREE.Group(),
-        rig: { fx: { core: {} } },
-        update(arg) { updateArg = arg; }
+        update(dt) { updateDts.push(dt); }
       });
       let figDisposed = false;
       globalThis.disposeKeloFigure = () => { figDisposed = true; };
-      // Open a Backlot role ('cafe_extra') and step frame via keloEveryFrame
       const ok = laClipOpen({ id: 'cafe_extra', at: 12345 });
       const bgHex = laClip.open.scene.background;
       const titleText = els.laClipTitle.textContent;
       laClipTick(100);
+      laClipTick(200);
+      const rendersWhilePlaying = renderCount;
+      // Pause must stop GPU renders & readRenderTargetPixels
+      laClip.open.paused = true;
+      laClipTick(400);
+      laClipTick(600);
+      const rendersAfterPause = renderCount;
+      // Finish playback: once at tl.len with dirty=false, further ticks must skip rendering
+      laClip.open.paused = false;
+      laClip.open.t = laClip.open.tl.len;
+      laClip.open.dirty = false;
+      laClipTick(800);
+      const rendersAfterEnd = renderCount;
       const buildsAfterPlay = laClip.builds;
       const geosBeforeClose = _disposedGeos, matsBeforeClose = _disposedMats, texsBeforeClose = _disposedTexs, rtsBeforeClose = _disposedRts;
       laClipClose();
@@ -569,7 +659,11 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, rig upda
         ok,
         isDaylightBacklot: bgHex && bgHex.b > 0.7,
         titleText,
-        updateGotRigObject: Boolean(updateArg && updateArg.fx),
+        updateCalls: updateDts.length,
+        secondDt: updateDts[1],
+        rendersWhilePlaying,
+        rendersAfterPause,
+        rendersAfterEnd,
         buildsAfterPlay,
         figDisposed,
         closedOpen: laClip.open === null,
@@ -584,7 +678,11 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, rig upda
     assert.equal(res.ok, true);
     assert.equal(res.isDaylightBacklot, true, 'backlot role plays under LA daylight sky');
     assert.ok(res.titleText.includes('Coffee House Crowd') && res.titleText.includes('Backlot'));
-    assert.equal(res.updateGotRigObject, true, 'F.update must receive rig object, not timestamp number');
+    assert.equal(res.updateCalls, 2, 'bound F.update(dt) must be invoked on real buildKeloFigure shapes');
+    assert.ok(Math.abs(res.secondDt - 0.1) < 0.001, 'F.update receives dt in seconds');
+    assert.equal(res.rendersWhilePlaying, 2);
+    assert.equal(res.rendersAfterPause, 2, 'paused clip must skip WebGL render & readback');
+    assert.equal(res.rendersAfterEnd, 2, 'finished clip must skip WebGL render & readback');
     assert.equal(res.buildsAfterPlay, 1);
     assert.equal(res.figDisposed, true);
     assert.equal(res.closedOpen, true);
@@ -594,22 +692,29 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, rig upda
     assert.equal(res.rtsDisposed, 1);
   });
 
-  it('auditions end-to-end with smooth lobby chair tweening and honest callback rejection (zero pay/credit)', async () => {
+  it('auditions end-to-end facing outward in lobby chair, exiting via studioGate on callback, with zero pay/credit', async () => {
     const ctx = makeStudioCtx();
     const res = await runInCtx(ctx, `(async () => {
       const of = { id: 'casting', Wd: 76.96, g: new THREE.Group() };
       const W = { group: new THREE.Group(), studio: { offices: of } };
-      // Advance craft to 30 with both Rank 0 roles completed so laNextRole picks Rank 1 stretch ('diner')
+      laWorld = W;
+      // Complete both Rank 0 roles naturally (2 credits, 2 distinct -> still Rank 0) so laNextRole picks Rank 1 stretch ('diner')
       const C = laCareerState();
-      C.credits = 1; C.distinctIds = ['cafe_extra', 'cereal']; C.craft = 30; C.rank = 0;
+      ['cafe_extra', 'cereal'].forEach(id => laCareerRecordRole({ fee: 220, at: 1 }, LA_ROLES.find(r => r.id === id)));
       const origRand = Math.random;
       Math.random = () => 0.99; // fails stretch audition
+      let chairFaceYaw = null;
+      const origEase = laEaseChair;
+      laEaseChair = async (to, ms, sit) => { if (sit) chairFaceYaw = indoorTrip.rotY; return origEase(to, ms, sit); };
       _tweens = 0;
+      _gotos.length = 0;
       const got = await laAudition(W);
       Math.random = origRand;
       return {
         got,
         tweens: _tweens,
+        chairFaceYaw,
+        gotos: _gotos.slice(),
         callbackSet: Boolean(C.callbacks.diner),
         craftAfter: C.craft,
         creditsAfter: C.credits,
@@ -620,9 +725,14 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, rig upda
     })()`);
     assert.equal(res.got, null, 'failed stretch audition returns null so makeup/shoot do not run');
     assert.equal(res.tweens, 2, 'lobby waiting chair sit and stand use laTween');
+    assert.ok(Math.abs(res.chairFaceYaw - Math.PI / 2) < 0.01, 'Kelo faces +PI/2 outward matching intChairLA');
+    assert.equal(res.gotos[1].id, 'casting');
+    assert.equal(res.gotos[1].opts && res.gotos[1].opts.walkOnly, true);
+    assert.equal(res.gotos[2].id, 'studioGate');
+    assert.equal(res.gotos[2].opts && res.gotos[2].opts.walkOnly, true, 'callback exits through studioGate with walkOnly');
     assert.equal(res.callbackSet, true);
-    assert.equal(res.craftAfter, 42);
-    assert.equal(res.creditsAfter, 1, 'no credit awarded on callback');
+    assert.equal(res.craftAfter, 32);
+    assert.equal(res.creditsAfter, 2, 'no credit awarded on callback');
     assert.equal(res.walletBal, 0, 'no fee paid on callback');
     assert.ok(res.diaryText.includes('callback') && res.diaryText.includes('No part today'));
     assert.equal(res.lastRoom.inside, false, 'casting office roof restored after audition');
@@ -637,15 +747,17 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, rig upda
         places: { backlot: { id: 'backlot', door: { x: -41.08, z: -51.4, y: 0.1 } } },
         studio: { backlot: { bl: { x0: -95.68, x1: 49.92, z0: -83.62, z1: -19.14 }, fronts: { SALOON: { x: -77.48, z: -83.62, dir: 1 } } } }
       };
+      laWorld = W;
       let calls = 0;
       const origWait = laWait;
-      laWait = async () => { calls++; if (calls === 4) { laTrip.abort = true; throw new Error('aborted'); } };
-      let threw = false;
-      try { await laShoot(W, LA_ROLES.find(r => r.id === 'saloon')); } catch (e) { threw = true; }
+      laWait = async () => { calls++; if (calls === 4) { laTrip.abort = true; laWorld = null; throw new Error('aborted'); } };
+      let abortErr = null;
+      try { await laShoot(W, LA_ROLES.find(r => r.id === 'saloon')); } catch (e) { abortErr = e.message; }
       laWait = origWait;
       laTrip.abort = false;
+      laWorld = W;
       return {
-        threw,
+        abortErr,
         remainingChildren: W.group.children.length,
         roomLight: W.roomLight.intensity,
         costumeCleared: globalThis._lastCostume === null,
@@ -653,7 +765,7 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, rig upda
         walletBal: walletBalance()
       };
     })()`);
-    assert.equal(res.threw, true);
+    assert.equal(res.abortErr, 'aborted');
     assert.equal(res.remainingChildren, 0, 'backlot shootGroup removed on abort');
     assert.equal(res.roomLight, 0, 'backlot fill light turned off on abort');
     assert.equal(res.costumeCleared, true);
@@ -661,7 +773,7 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, rig upda
     assert.equal(res.walletBal, 0, 'aborted shoot pays zero money');
   });
 
-  it('routes studioGate and costume to Backlot Street Sets strictly through the gate and clear studio avenues', () => {
+  it('routes studioGate and costume to Backlot Street Sets through open gate and centered clear studio alley (z=-8.1)', () => {
     const ctx = makeStudioCtx({ withCity: true });
     runInCtx(ctx, `
       function laShopShell(W, opts) {
@@ -678,7 +790,6 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, rig upda
       function laClothesRun() {}
       function laParkedCars() {}
     `);
-    // Override laPlace with real laNavPlace connection from js/lacity.js
     const res = runInCtx(ctx, `(() => {
       laPlace = function(W, id, name, door, via = []) {
         W.places = W.places || {};
@@ -696,7 +807,8 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, rig upda
       const pCostume = laNavPath(W, W.places.costume.node, W.places.backlot.node);
       const L = laLot('studioNorth');
       const gx = laSheet(965, 0).x;
-      // Check every segment crossing the south perimeter fence z = L.z1 passes inside the open gate [gx - 4.4, gx + 4.4]
+      const castingNorthWallZ = (L.z1 - 4.5) - 24; // -5.616
+      const alleyNodes = pGate.filter(n => n.z < 0 && n.z > -15);
       const fenceCrossingsOk = path => {
         for (let i = 1; i < path.length; i++) {
           const a = path[i - 1], b = path[i];
@@ -705,7 +817,6 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, rig upda
             const cx = a.x + (b.x - a.x) * t;
             if (Math.abs(cx - gx) > 4.4) return false;
           }
-          // Never cross north, west, or east perimeter fences
           if ((a.z - L.z0) * (b.z - L.z0) < 0) return false;
           if ((a.x - L.x0) * (b.x - L.x0) < 0) return false;
           if ((a.x - L.x1) * (b.x - L.x1) < 0) return false;
@@ -717,7 +828,8 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, rig upda
         costumePathLen: pCostume ? pCostume.length : 0,
         gateClear: pGate ? fenceCrossingsOk(pGate) : false,
         costumeClear: pCostume ? fenceCrossingsOk(pCostume) : false,
-        costumeStaysInside: pCostume ? pCostume.every(n => n.z <= L.z1) : false
+        costumeStaysInside: pCostume ? pCostume.every(n => n.z <= L.z1) : false,
+        alleyClearOfCastingWall: alleyNodes.length >= 2 && alleyNodes.every(n => castingNorthWallZ - n.z >= 2.0)
       };
     })()`);
     assert.ok(res.gatePathLen >= 5, 'gate to backlot path exists');
@@ -725,6 +837,7 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, rig upda
     assert.equal(res.gateClear, true, 'gate->backlot enters strictly through open gate piers');
     assert.equal(res.costumeClear, true, 'costume->backlot never crosses any fence');
     assert.equal(res.costumeStaysInside, true, 'costume->backlot stays inside the studio lot');
+    assert.equal(res.alleyClearOfCastingWall, true, 'Backlot alley maintains >=2.0u clearance from Casting Offices north wall');
   });
 });
 

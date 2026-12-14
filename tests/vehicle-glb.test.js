@@ -162,6 +162,12 @@ const MODELS = {
     },
     // Cat CS34: 4.2 m long, 1.4 m wide, 2.5 m high with ROPS; drum 1.016 m x 1.27 m
     size: { len: [4.0, 4.5], height: [2.45, 2.75], width: [1.4, 2.0] }
+  },
+  'tandemroller.glb': {
+    builder: 'rwRollerModel',
+    pivots: { drum_F: [2.0 / U, 0.62 / U, 0], drum_R: [-2.0 / U, 0.62 / U, 0], seat: [0.3 / U, 1.95 / U, 0] },
+    // Cat CB2.7: drums 1.2 m wide, 0.72 m across (its length and ROPS height were not checked)
+    size: { len: [3.3, 3.7], height: [2.4, 2.8], width: [1.2, 1.6] }
   }
 };
 

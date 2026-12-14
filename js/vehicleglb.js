@@ -26,7 +26,8 @@ const VGLB_MODELS = [
   { fn: 'farmTractorModel', file: 'tractor.glb', args: 'row-crop (not the 4WD big one)' },
   { fn: 'forkliftModel', file: 'forklift.glb' },
   { fn: 'excavatorModel', file: 'excavator.glb', args: 'js/heavymodels.js hvExcavatorModel' },
-  { fn: 'rwRollerModel', file: 'roller.glb', args: 'single drum (not the tandem)' }
+  { fn: 'rwRollerModel', file: 'roller.glb', args: 'single drum' },
+  { fn: 'rwRollerModel', file: 'tandemroller.glb', args: 'tandem' }
 ];
 
 const vglbFiles = new Map();     // file -> { scene, failed, promise, waiting: [] }
@@ -198,7 +199,22 @@ function vglbApply(wrap, file, glbRoot) {
         else o.visible = false;
       });
       wrap.userData.glbModel = file;
+      vglbRemeasure(wrap);
       return true;
+    }
+
+// Driving, parking and hauling measure a vehicle's visible meshes once and keep the result (js/driving.js
+// drvSize, js/machinepark.js parkBody, js/trips.js tripCargoBox): measure again now its look has changed
+function vglbRemeasure(wrap) {
+      if (typeof vehicleMeshes === 'undefined') return;
+      for (const id in vehicleMeshes) {
+        const m = vehicleMeshes[id];
+        if (!m || (m !== wrap && !m.children.includes(wrap))) continue;
+        if (typeof drvDims !== 'undefined') delete drvDims[id];
+        if (typeof invalidateParkBody === 'function') invalidateParkBody(id);
+        if (typeof parkObsKey !== 'undefined') parkObsKey = '';
+        delete m.userData.tripBox;
+      }
     }
 
 let vglbNothingMat = null;
@@ -285,5 +301,5 @@ function vglbWrapBuilder(build, pick) {
 if (typeof pickupTruckModel === 'function') pickupTruckModel = vglbWrapBuilder(pickupTruckModel, () => 'pickup.glb');
 if (typeof farmTractorModel === 'function') farmTractorModel = vglbWrapBuilder(farmTractorModel, args => (args[0] ? null : 'tractor.glb'));
 if (typeof excavatorModel === 'function') excavatorModel = vglbWrapBuilder(excavatorModel, () => 'excavator.glb');
-if (typeof rwRollerModel === 'function') rwRollerModel = vglbWrapBuilder(rwRollerModel, args => (args[0] ? null : 'roller.glb'));
+if (typeof rwRollerModel === 'function') rwRollerModel = vglbWrapBuilder(rwRollerModel, args => (args[0] ? 'tandemroller.glb' : 'roller.glb'));
 if (typeof forkliftModel === 'function') forkliftModel = vglbWrapBuilder(forkliftModel, () => 'forklift.glb');

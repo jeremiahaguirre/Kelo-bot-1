@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, '..');
 describe('standards: saves, wallet, API keys, CSP', () => {
   it('declares lazily-created fields on state so reloads keep them', () => {
     const ctx = createGameContext(['js/sitedata.js', 'js/agent.js']);
-    for (const k of ['buildQueue', 'consolidatedFacts', 'entityMemory', 'scrapbook', 'serviceParts', 'wallet']) {
+    for (const k of ['buildQueue', 'consolidatedFacts', 'entityMemory', 'scrapbook', 'serviceParts', 'wallet', 'makerCastings', 'foodOrders']) {
       assert.ok(runInCtx(ctx, `Object.prototype.hasOwnProperty.call(state, ${JSON.stringify(k)})`), `state.${k} must be declared`);
     }
   });

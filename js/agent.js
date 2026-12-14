@@ -417,6 +417,8 @@ const state = {
   "makerKinds": {},
   "makerThings": {},
   "makerOrders": [],
+  "makerCastings": [],
+  "foodOrders": [],
   "makerUses": {},
   "vorders": { "v": 3, "open": [], "completed": [], "earned": 0, "lastGenHour": -1, "seq": 0 },
   "wallet": { "v": 2, "balance": 0, "ledger": [], "seen": {}, "migrated": 0 },
@@ -1799,7 +1801,13 @@ function scheduleNextOrganicImpulse() {
         // Always schedule the next one, even if this one fails, or his life would stop here
         try {
           const onLATrip = typeof laTrip !== 'undefined' && (laTrip.busy || laTrip.inLA);
-          if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip) {
+          // (a job that is really running keeps its flags however long it takes: a weld at the rig, a
+          // Workshop machine job, or a walk through a building; only flags nothing is holding are stale)
+          const realJob = (typeof weldRigOwner !== 'undefined' && weldRigOwner)
+            || (typeof workshopJobRunning !== 'undefined' && workshopJobRunning)
+            || (typeof indoorTrip !== 'undefined' && indoorTrip.active)
+            || (typeof makerCastBusy !== 'undefined' && makerCastBusy);
+          if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip && !realJob) {
             if (!_busyStuckSince) _busyStuckSince = Date.now();
             else if (Date.now() - _busyStuckSince > 45000) {
               console.warn('Kelo-1 busy watchdog cleared stale lock flags');
@@ -2643,6 +2651,9 @@ function runFreeQueue() {
       const now = Date.now();
       if (!hasQueuedFreeJob()) { clearInterval(freeQueueTimer); freeQueueTimer = null; return; }
       if (!keloIsFree()) return;
+      // (and not in the middle of an indoor trip: a job started then can't fetch from the Storehouse, which
+      // refuses during another trip, and was used up without running, as Jeremiah's Run on the printer was)
+      if (typeof indoorTrip !== 'undefined' && indoorTrip.active) return;
       const i = freeQueue.findIndex(j => j.notBefore <= now);
       if (i < 0) return;
       const job = freeQueue.splice(i, 1)[0];

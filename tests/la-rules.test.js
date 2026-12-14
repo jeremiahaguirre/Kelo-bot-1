@@ -577,6 +577,8 @@ describe('LA loader: ready callbacks wait for every LA file', () => {
   it('a callback queued by an early file runs only after the last file has loaded', async () => {
     const ctx = createGameContext(['js/sitedata.js', 'js/agent.js']);
     runInCtx(ctx, `function perfEvery() {} state.unlockedFeatures = { laExpansion: true };`);
+    // (js/lawallet.js, with laOnReady, is in the main bundle: it has run before LA is asked for)
+    loadScript(ctx, 'js/lawallet.js');
     const appended = [];
     runInCtx(ctx, 'document').body.appendChild = s => { appended.push(s); return s; };
     loadScript(ctx, 'js/laloader.js');
@@ -584,7 +586,7 @@ describe('LA loader: ready callbacks wait for every LA file', () => {
     const loading = runInCtx(ctx, 'ensureLaLoaded()');
     const ran = [];
     ctx.__ran = ran;
-    // each file "runs" on its onload: lawallet.js for real, the 2nd file queues a callback that needs latrip.js's laState
+    // each file "runs" on its onload: the 2nd file (lastore.js) queues a callback that needs latrip.js's laState
     // as many files as js/laloader.js lists
     const n = (require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'laloader.js'), 'utf8').match(/'\.\/js\/la\w+\.js'/g) || []).length;
     assert.ok(n >= 18, 'loader lists ' + n + ' files');
@@ -592,7 +594,6 @@ describe('LA loader: ready callbacks wait for every LA file', () => {
       await wait(5);
       const s = appended[i];
       assert.ok(s, 'file ' + i + ' was requested');
-      if (/lawallet\.js$/.test(s.src)) loadScript(ctx, 'js/lawallet.js');
       if (/lastore\.js$/.test(s.src)) runInCtx(ctx, `laOnReady(() => __ran.push(typeof laState === 'function'))`);
       if (/latrip\.js$/.test(s.src)) runInCtx(ctx, `globalThis.laState = () => ({})`);
       s.onload();

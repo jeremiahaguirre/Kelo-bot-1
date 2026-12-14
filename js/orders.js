@@ -46,7 +46,7 @@ function vorderMoney(n) {
 }
 
 function vorderDefaultState() {
-  return { v: 3, open: [], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
+  return { v: 4, open: [], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
 }
 
 function vorderEnsureState() {
@@ -66,6 +66,7 @@ function vorderEnsureState() {
   V.completed = V.completed.filter(c => c && typeof c === 'object' && c.id).slice(0, VORDER_MAX_COMPLETED);
   if (V.v < 2) vorderMigrateShopBook(V);
   if (V.v < 3) vorderMigrateFairPrice(V);
+  if (V.v < 4) vorderMigrateLostPayouts(V);
   return V;
 }
 
@@ -94,6 +95,31 @@ function vorderMigrateFairPrice(V) {
   });
   V.completed.forEach(c => { delete c.channel; });
   V.v = 3;
+}
+
+// v3 saves: until js/lawallet.js moved into the main bundle, a workshop order (anything but stone and farm
+// goods) fulfilled while the LA expansion was not loaded paid nothing (vorderBook found no walletEarn).
+// Credit those once. A completed order counts as already paid if the ledger has its 'Online order: <title>'
+// row; if the ledger is full (80 rows, older rows dropped) nothing is credited, so no order is ever paid twice.
+// Only orders completed after v3 reached main (merge cf410a2) count: older ones were paid through the shop
+// book (v1), which the v1 -> v2 migration and the wallet's own first-run migration already settled.
+const VORDER_V3_LIVE_AT = Date.parse('2026-12-07T14:14:56Z');
+function vorderMigrateLostPayouts(V) {
+  const W = typeof walletState === 'function' ? walletState() : null;
+  if (!W) return;   // (no wallet in this context: try again next time)
+  const full = W.ledger.length >= 80;
+  const paid = new Map();
+  W.ledger.forEach(e => { if (e && e.source === 'shop' && typeof e.note === 'string') paid.set(e.note, (paid.get(e.note) || 0) + 1); });
+  V.completed.slice().reverse().forEach(c => {
+    if (c.booked !== undefined) return;
+    if (c.kind === 'quarry' || c.kind === 'farmgoods' || !(Number(c.completedAt) >= VORDER_V3_LIVE_AT)) { c.booked = true; return; }
+    const note = `Online order: ${c.title}`;
+    if (paid.get(note) > 0) { paid.set(note, paid.get(note) - 1); c.booked = true; return; }
+    if (full) { c.booked = 'unknown'; return; }
+    const amount = vorderFair(c.payout);
+    c.booked = amount > 0 && walletEarn(amount, 'shop', `${note} (paid late)`) ? 'late' : true;
+  });
+  V.v = 4;
 }
 
 // Stone he can let go: everything above the reserve the quarry keeps on each pile
@@ -435,12 +461,13 @@ function vorderConsumeReq(req) {
 //   book of the real website's sales, so it is left alone)
 function vorderBook(order) {
   const amount = vorderFair(order.payout);
-  if (!(amount > 0)) return;
+  if (!(amount > 0)) return false;
   const what = `Online order: ${order.title}`;
   if (order.kind === 'quarry' && typeof quarryState === 'function') {
     const Q = quarryState();
     Q.earnings = Math.round(((Number(Q.earnings) || 0) + amount) * 100) / 100;
     if (typeof walletWatch === 'function') walletWatch();
+    return true;
   } else if (order.kind === 'farmgoods' && typeof farmState === 'function') {
     if (typeof farm2Earn === 'function' && state.farm && state.farm.mixed) farm2Earn(amount, what);
     else {
@@ -452,9 +479,10 @@ function vorderBook(order) {
       }
     }
     if (typeof walletWatch === 'function') walletWatch();
-  } else if (typeof walletEarn === 'function') {
-    walletEarn(amount, 'shop', what);
+    return true;
   }
+  if (typeof walletEarn !== 'function') { console.warn('orders: no wallet to book', what); return false; }
+  return walletEarn(amount, 'shop', what);
 }
 
 function vorderFulfilOrder(id) {
@@ -489,13 +517,14 @@ function vorderFulfilOrder(id) {
       kind: order.kind,
       title: order.title,
       payout: order.payout,
-      completedAt: Date.now()
+      completedAt: Date.now(),
+      booked: false
     });
     if (V.completed.length > VORDER_MAX_COMPLETED) V.completed.length = VORDER_MAX_COMPLETED;
     V.earned = Math.round(((V.earned || 0) + order.payout) * 100) / 100;
 
     // Booked once, under the business it came from (vorderBook)
-    vorderBook(order);
+    V.completed[0].booked = vorderBook(order) !== false;
 
     // Activity, mood, chat & diary logging
     state.happiness = Math.min(100, (state.happiness || 70) + 10);

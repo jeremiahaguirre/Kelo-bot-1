@@ -299,6 +299,22 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
   - Graphify and rtk approved on every machine (procedure in 4.3).
   - Plane parts in the workshop (2026-12-08, "start with a to b then c"): all three, in order, each proven before the next: (a) the shop forklift drives the haul road to big-hangar bay 3; (b) a second forklift and charger for the big hangar, ordered through the Post Office and paid from the wallet; (c) a deeper bay 1 for the 6.6 m ultralight, as a staged building change with old-save migration. Sent to the workshop machine.
   - Hollywood Boulevard street work approved. Ported by the old LA expansion machine onto a new branch `fix/std-la-hollywood` from `fix/std-la` (`agent/la` is stale).
+  - `fix/std-workshop`: audit done; fixes going in as small commits with tests (not merged; the coordinator reviews independently). In so far:
+    - wallet (`js/lawallet.js`) moved into the main bundle, so website sales are paid without LA loaded; lost workshop payouts are paid once by migration;
+    - Workshop machine jobs, post-processing stations, weld beads, casting pours and the home 3D printer run on the world clock (1 world hour = 30 real minutes), by themselves, through reloads;
+    - Kelo's indoor routes cover the shop, the north wing and the hangar. He goes through door 5, never through a wall or a machine, and leaves by the nearest clear door; with no clear way he says so and stays put. There is no straight-line fallback;
+    - the forklift is the size of a real 2 t electric truck. A grid planner checks every pose. It carries a heavy plane sub-assembly's parts pallet from parking bay 1 to the build;
+    - hangar fixes: one plane per bay, one forklift at its charger, and what was tidied goes in the diary.
+    - bay lights in the shop, the wing and the hangar (three point lights, turned up and down) and weathering on the buildings (hvGrime, measured from the ground);
+    - the wallet after LA loads is checked: there is no second init and no double credit.
+    - the forklift reaches the big hangar: the haul road (a), and its own forklift there, bought from the wallet through the Post Office (b);
+    - M20 real sizes, Jeremiah: "Go real sizes" (1.6 u/m). The plan is `LAYOUT-PLAN-real-sizes.md` on `qa-results-workshop`. Kelo does not build it: it is simply the world, and old saves move to it on load (`state.workshop.layoutVersion` 0→1, logged once, a diary line, nothing lost). Forklift rule: 3.5 m aisles, no pose within 0.31 m (`FL_MARGIN` 0.5 u) of anything, a P/D point per machine, rack and bay.
+      - Step 1 (in progress, 2026-12-08): the hangar is 24 × 17 (22 in the plan; 24 so the lane is 5.8 u, the aisle with its margin), with a rear door onto a new forklift road behind it and the wing; a raised, drained apron outside the big door; the margin in both forklift hit checks; the migration.
+      - Step 1 done (`7e8141c`–`6a49255`); the apron/road slab heights fixed (`2bf6e35`); the haul run proven from Kelo's own build job with no stubs.
+      - Step 2 done (`eac51fc`, `7fe4630`): the north building (three storeys, freight lift shaft, south door across the road from the hangar's rear door, east dock door), 5.6-unit aisles, 12 P/D points; forklift deliveries to them proven (planned for all 12, live for 4, 0 hits).
+      - Jeremiah decided: the Taurus is replaced by a smaller real machine with a published footprint (step 3), the wing extends 5 m north and both Haas stay (step 5), and the vehicle yard moves off the plane's take-off strip ("move the parking lot").
+      - Next: the yard move (site being confirmed: the west candidates fail the margin between cars), then step 4 (door 4 turning boxes), then steps 3 and 5.
+      - The duplicate-name gate: check `js/*.js` without `js/vendor` (index.html writes `./js/...`; a check that matches no files proves nothing).
 - **Questions open with Jeremiah:**
   - whether the C-104 station sheet overrides C-102 (L-102 decided for the pier, C-102 for Pacific Motors);
   - whether road-line blasting (which never triggers on this map) should be enabled;

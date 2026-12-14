@@ -1,5 +1,5 @@
 // Kelo-bot-1 — js/laloader.js
-// Lazy-loads the 19 LA expansion scripts (or the single bundled kelo-la.<hash>.js in _site/ / www/)
+// Lazy-loads the 18 LA expansion scripts (or the single bundled kelo-la.<hash>.js in _site/ / www/)
 // on demand: either in the background on startup when the save already uses LA, or when the player
 // clicks Buy / Unlock for testing in #laStoreSection.
 
@@ -9,7 +9,6 @@ const laReadyGate = { open: false, queue: [] };
 
 const ensureLaLoaded = (() => {
   const LA_FILES = [
-    './js/lawallet.js',
     './js/lastore.js',
     './js/latrain.js',
     './js/latrip.js',

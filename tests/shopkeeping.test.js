@@ -142,9 +142,8 @@ describe('shopkeeping: SHOP_KINDS, quarry 200t reserve, listForSale & markListin
     `);
     const shop = runInCtx(ctx, `ensureShop()`);
     assert.equal(shop.listings.length, 1);
-    // Note: SHOP_KINDS.printfile.onSell AND markListingSold both increment l.sales for reusable printfiles,
-    // or wait: let's check exact value!
-    assert.ok(shop.listings[0].sales >= 2);
+    // two sales, counted once each (the button shows "Sold (2)")
+    assert.equal(shop.listings[0].sales, 2);
     assert.equal(shop.earnings, 9.98);
   });
 

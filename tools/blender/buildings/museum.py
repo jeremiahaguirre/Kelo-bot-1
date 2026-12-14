@@ -3,7 +3,7 @@
 #
 # The Museum is drawn straight in world units (MUSEUM in js/museum.js, not scaled), 1.6 units a metre,
 # so this model is its lines divided by 1.6: the gallery 12 x 8 units = 7.5 m x 5 m on a 0.5 unit
-# (0.31 m) stone base, walls 3.8 units = 2.38 m high and 0.2 units = 0.125 m thick, six columns across
+# (0.31 m) stone base, walls 4.8 units = 3.0 m high and 0.2 units = 0.125 m thick, six columns across
 # the open front. Every wall line is the drawn one, so the painting frames on the walls, the plinths,
 # the stairwell, the floor and the steps (all still the game's own) stay where they are.
 # Materials named 'mu:*' are the Museum's own instances (marble and stone finishes, the cutaway roof).
@@ -13,7 +13,7 @@ import kb
 from kb import Frame
 
 kb.reset(1 / 1.6)
-w, d, wallH = 12.0, 8.0, 3.8
+w, d, wallH = 12.0, 8.0, 4.8
 B = 0.5  # the floor level on the base
 
 marble = kb.mat('mu:marble', 0xf5f1e8, 0.55)

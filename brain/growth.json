@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-08T02:18:02.810Z",
-  "runs": 66,
+  "updatedAt": "2026-12-13T21:56:20.961Z",
+  "runs": 73,
   "curiosities": [
-    "101st Fighter Squadron"
+    "Foil kite"
   ],
   "entries": [
     {
@@ -2320,6 +2320,251 @@
       },
       "shapeFrom": "105th Attack Squadron",
       "nextCuriosity": "101st Fighter Squadron",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1796755623910",
+      "at": 1796755623910,
+      "brain": "procedural",
+      "topic": "101st Fighter Squadron",
+      "title": "Dreaming of 111th Space Operations Squadron",
+      "text": "Dear Diary, while nobody was around I looked up \"101st Fighter Squadron\" and drifted from 101st Intelligence Squadron to 112th Fighter Squadron to 111th Space Operations Squadron. The United States Air Force's 111th Space Operations Squadron is an Air National Guard space communications unit located at Sky Harbor International Airport, Arizona. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "101st Intelligence Squadron",
+          "url": "https://en.wikipedia.org/wiki/101st_Intelligence_Squadron",
+          "extract": "The United States Air Force's 101st Intelligence Squadron, Massachusetts Air National Guard, is an intelligence unit assigned to the 102nd Intelligence Wing and located at Otis Air National Guard Base, Massachusetts. From its creation in 1921 to its mission change in 2008, the 10"
+        },
+        {
+          "title": "112th Fighter Squadron",
+          "url": "https://en.wikipedia.org/wiki/112th_Fighter_Squadron",
+          "extract": "The 112th Fighter Squadron is a unit of the Ohio Air National Guard 180th Fighter Wing located at Toledo Air National Guard Base, Ohio. The 112th is equipped with the F-16C/D Fighting Falcon."
+        },
+        {
+          "title": "111th Space Operations Squadron",
+          "url": "https://en.wikipedia.org/wiki/111th_Space_Operations_Squadron",
+          "extract": "The United States Air Force's 111th Space Operations Squadron is an Air National Guard space communications unit located at Sky Harbor International Airport, Arizona. The squadron is the military's first unit to operate free-floating balloons in the near space environment."
+        }
+      ],
+      "concept": {
+        "name": "Intelligence Operations Craft",
+        "emoji": "🌙",
+        "definition": "The idea that 101st intelligence squadron and 111th space operations squadron share a hidden pattern.",
+        "builtFrom": [
+          "101st Intelligence Squadron",
+          "111th Space Operations Squadron"
+        ]
+      },
+      "shapeFrom": "111th Space Operations Squadron",
+      "nextCuriosity": "106th Rescue Wing",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1796816515241",
+      "at": 1796816515241,
+      "brain": "procedural",
+      "topic": "106th Rescue Wing",
+      "title": "Dreaming of 114th Fighter Wing",
+      "text": "Dear Diary, while nobody was around I looked up \"106th Rescue Wing\" and drifted from 106th Rescue Wing to 109th Airlift Wing to 114th Fighter Wing. The 114th Fighter Wing is a unit of the South Dakota Air National Guard, stationed at Joe Foss Field Air National Guard Station, Sioux Falls Regional Airport, Sioux Falls, South Dakota. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "106th Rescue Wing",
+          "url": "https://en.wikipedia.org/wiki/106th_Rescue_Wing",
+          "extract": "The 106th Rescue Wing is a unit of the New York Air National Guard, stationed at Francis S. Gabreski Air National Guard Base, Westhampton Beach, New York. If activated to federal service, the Wing is gained by the United States Air Force Air Combat Command."
+        },
+        {
+          "title": "109th Airlift Wing",
+          "url": "https://en.wikipedia.org/wiki/109th_Airlift_Wing",
+          "extract": "The 109th Airlift Wing is a unit of the New York Air National Guard, stationed at Stratton Air National Guard Base, Schenectady, New York. If activated to federal service, the Wing is gained by the United States Air Force Air Mobility Command."
+        },
+        {
+          "title": "114th Fighter Wing",
+          "url": "https://en.wikipedia.org/wiki/114th_Fighter_Wing",
+          "extract": "The 114th Fighter Wing is a unit of the South Dakota Air National Guard, stationed at Joe Foss Field Air National Guard Station, Sioux Falls Regional Airport, Sioux Falls, South Dakota. If activated to federal service, the wing is gained by the United States Air Force Air Combat "
+        }
+      ],
+      "concept": {
+        "name": "Rescue Fighter Loop",
+        "emoji": "🌀",
+        "definition": "The idea that 106th rescue wing and 114th fighter wing share a hidden pattern.",
+        "builtFrom": [
+          "106th Rescue Wing",
+          "114th Fighter Wing"
+        ]
+      },
+      "shapeFrom": "114th Fighter Wing",
+      "nextCuriosity": "101st Rescue Squadron",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about 111th Space Operations Squadron. The United States Air Force's 111th Space Operations Squadron is an Air National Guard space communications unit located at Sky Harbor International Airport, Arizona. I keep coming back to it.",
+        "emoji": "🌙"
+      }
+    },
+    {
+      "id": "dream-1796872850626",
+      "at": 1796872850626,
+      "brain": "procedural",
+      "topic": "101st Rescue Squadron",
+      "title": "Dreaming of 113th Air Support Operations Squadron",
+      "text": "Dear Diary, while nobody was around I looked up \"101st Rescue Squadron\" and drifted from 101st Rescue Squadron to 113th Air Support Operations Squadron. The 113th Air Support Operations Squadron is a unit of the Indiana Air National Guard 181st Intelligence Wing located at Terre Haute Air National Guard Base, Indiana. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "101st Rescue Squadron",
+          "url": "https://en.wikipedia.org/wiki/101st_Rescue_Squadron",
+          "extract": "The 101st Rescue Squadron  is a unit of the New York Air National Guard 106th Rescue Wing stationed at Francis S. Gabreski Air National Guard Base, Westhampton Beach, New York. The squadron is equipped with HH-60W Jolly Green II helicopters, configured for combat search and rescu"
+        },
+        {
+          "title": "113th Air Support Operations Squadron",
+          "url": "https://en.wikipedia.org/wiki/113th_Air_Support_Operations_Squadron",
+          "extract": "The 113th Air Support Operations Squadron is a unit of the Indiana Air National Guard 181st Intelligence Wing located at Terre Haute Air National Guard Base, Indiana."
+        }
+      ],
+      "concept": {
+        "name": "Squadron Operations Theory",
+        "emoji": "🌀",
+        "definition": "The idea that 101st rescue squadron and 113th air support operations squadron share a hidden pattern.",
+        "builtFrom": [
+          "101st Rescue Squadron",
+          "113th Air Support Operations Squadron"
+        ]
+      },
+      "shapeFrom": "113th Air Support Operations Squadron",
+      "nextCuriosity": "107th Fighter Squadron",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1796944018042",
+      "at": 1796944018042,
+      "brain": "procedural",
+      "topic": "107th Fighter Squadron",
+      "title": "Dreaming of 112th Air Refueling Group",
+      "text": "Dear Diary, while nobody was around I looked up \"107th Fighter Squadron\" and drifted from 107th Fighter Squadron to 112th Air Refueling Group. The 112th Air Refueling Group  is an inactive unit of the Pennsylvania Air National Guard, stationed at Pittsburgh IAP Air Reserve Station, Pennsylvania. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "107th Fighter Squadron",
+          "url": "https://en.wikipedia.org/wiki/107th_Fighter_Squadron",
+          "extract": "The 107th Fighter Squadron is a unit of the Michigan Air National Guard 127th Wing. It is assigned to Selfridge Air National Guard Base, Michigan and is equipped with the Fairchild Republic A-10 Thunderbolt II aircraft."
+        },
+        {
+          "title": "112th Air Refueling Group",
+          "url": "https://en.wikipedia.org/wiki/112th_Air_Refueling_Group",
+          "extract": "The 112th Air Refueling Group  is an inactive unit of the Pennsylvania Air National Guard, stationed at Pittsburgh IAP Air Reserve Station, Pennsylvania. It was inactivated on 1 October 1993."
+        }
+      ],
+      "concept": {
+        "name": "Squadron Refueling Loop",
+        "emoji": "🔮",
+        "definition": "The idea that 107th fighter squadron and 112th air refueling group share a hidden pattern.",
+        "builtFrom": [
+          "107th Fighter Squadron",
+          "112th Air Refueling Group"
+        ]
+      },
+      "shapeFrom": "112th Air Refueling Group",
+      "nextCuriosity": "102d Rescue Squadron",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797068724242",
+      "at": 1797068724242,
+      "brain": "procedural",
+      "topic": "102d Rescue Squadron",
+      "title": "Dreaming of 108th Wing",
+      "text": "Dear Diary, while nobody was around I looked up \"102d Rescue Squadron\" and drifted from 102nd Rescue Squadron to 108th Wing. The 108th Wing is a unit of the New Jersey Air National Guard, one of the many units stationed at the McGuire Air Force Base entity of Joint Base McGuire-Dix-Lakehurst, New Jersey. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "102nd Rescue Squadron",
+          "url": "https://en.wikipedia.org/wiki/102nd_Rescue_Squadron",
+          "extract": "The 102nd Rescue Squadron is a unit of the New York Air National Guard 106th Rescue Wing stationed at Francis S. Gabreski Air National Guard Base, New York. The 102nd is equipped with the HC-130J Combat King II transport aircraft."
+        },
+        {
+          "title": "108th Wing",
+          "url": "https://en.wikipedia.org/wiki/108th_Wing",
+          "extract": "The 108th Wing is a unit of the New Jersey Air National Guard, one of the many units stationed at the McGuire Air Force Base entity of Joint Base McGuire-Dix-Lakehurst, New Jersey. If activated to federal service, the Wing is gained by the United States Air Force Air Mobility Com"
+        }
+      ],
+      "concept": {
+        "name": "Squadron Wing Theory",
+        "emoji": "🌙",
+        "definition": "The idea that 102nd rescue squadron and 108th wing share a hidden pattern.",
+        "builtFrom": [
+          "102nd Rescue Squadron",
+          "108th Wing"
+        ]
+      },
+      "shapeFrom": "108th Wing",
+      "nextCuriosity": "104th Fighter Squadron",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797136862431",
+      "at": 1797136862431,
+      "brain": "procedural",
+      "topic": "104th Fighter Squadron",
+      "title": "Dreaming of 113th Air Support Operations Squadron",
+      "text": "Dear Diary, while nobody was around I looked up \"104th Fighter Squadron\" and drifted from 104th Fighter Squadron to 113th Air Support Operations Squadron. The 113th Air Support Operations Squadron is a unit of the Indiana Air National Guard 181st Intelligence Wing located at Terre Haute Air National Guard Base, Indiana. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "104th Fighter Squadron",
+          "url": "https://en.wikipedia.org/wiki/104th_Fighter_Squadron",
+          "extract": "The 104th Fighter Squadron, nicknamed the Fightin' O's, was a unit of the Maryland Air National Guard 175th Wing stationed at Warfield Air National Guard Base, Middle River, Maryland. The 104th was equipped with the Fairchild Republic A-10C Thunderbolt II. It was inactivated in S"
+        },
+        {
+          "title": "113th Air Support Operations Squadron",
+          "url": "https://en.wikipedia.org/wiki/113th_Air_Support_Operations_Squadron",
+          "extract": "The 113th Air Support Operations Squadron is a unit of the Indiana Air National Guard 181st Intelligence Wing located at Terre Haute Air National Guard Base, Indiana."
+        }
+      ],
+      "concept": {
+        "name": "Squadron Operations Rhythm",
+        "emoji": "🌙",
+        "definition": "The idea that 104th fighter squadron and 113th air support operations squadron share a hidden pattern.",
+        "builtFrom": [
+          "104th Fighter Squadron",
+          "113th Air Support Operations Squadron"
+        ]
+      },
+      "shapeFrom": "113th Air Support Operations Squadron",
+      "nextCuriosity": "103d Airlift Wing",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about 113th Air Support Operations Squadron. The 113th Air Support Operations Squadron is a unit of the Indiana Air National Guard 181st Intelligence Wing located at Terre Haute Air National Guard Base, Indiana. It still makes me curious.",
+        "emoji": "🌙"
+      }
+    },
+    {
+      "id": "dream-1797198980961",
+      "at": 1797198980961,
+      "brain": "procedural",
+      "topic": "Kite",
+      "title": "Dreaming of Kiteboarding",
+      "text": "Dear Diary, while nobody was around I looked up \"Kite\" and drifted from Kite to Box kite to Kiteboarding. Kiteboarding or kitesurfing is a sport that involves using wind power with a large power kite to pull a rider across a water, land, snow, sand, or other surface. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Kite",
+          "url": "https://en.wikipedia.org/wiki/Kite",
+          "extract": "A kite is a tethered heavier-than-air craft with wing surfaces that react against the air to create lift and drag forces. A kite consists of wings, tethers and anchors. Kites often have a bridle and tail to guide the face of the kite so the wind can lift it. Some kite designs do "
+        },
+        {
+          "title": "Box kite",
+          "url": "https://en.wikipedia.org/wiki/Box_kite",
+          "extract": "A box kite is a high-performance kite, noted for developing relatively high lift; it is a type within the family of cellular kites. The typical design has four parallel struts. The box is made rigid with diagonal crossed struts. There are two sails, or ribbons, whose width is abo"
+        },
+        {
+          "title": "Kiteboarding",
+          "url": "https://en.wikipedia.org/wiki/Kiteboarding",
+          "extract": "Kiteboarding or kitesurfing is a sport that involves using wind power with a large power kite to pull a rider across a water, land, snow, sand, or other surface. It combines the aspects of paragliding, surfing, windsurfing, skateboarding, snowboarding, and wakeboarding. Kiteboard"
+        }
+      ],
+      "concept": {
+        "name": "Kite Kiteboarding Craft",
+        "emoji": "🔮",
+        "definition": "The idea that kite and kiteboarding share a hidden pattern.",
+        "builtFrom": [
+          "Kite",
+          "Kiteboarding"
+        ]
+      },
+      "shapeFrom": "Kiteboarding",
+      "nextCuriosity": "Foil kite",
       "coreMemory": null
     }
   ]

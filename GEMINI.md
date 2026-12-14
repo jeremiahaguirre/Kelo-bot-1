@@ -157,6 +157,7 @@ Everything new, in LA or anywhere else, must be built at least as real as the ho
 9. **Paperwork.** Update this file, `.claude/tasks.md` and `.claude/handoff.md` in the same push or the next one.
 
 ### 4.2 The review: how thorough
+- **Scope (Jeremiah, 2026-12-14):** "review only on bigger items once complete". Independent coordinator reviews are done only on bigger items (new systems, game-rule fixes such as the teleport fix, large branches) once the branch is complete; small follow-ups rely on the machine's own gates, failing-before-fix tests and live checks. Merges still need Jeremiah's yes per branch. Deadline given the same day: everything he has asked for done by 08:00 UTC 2026-12-14.
 - **Read the whole diff**, plus the code it calls and the code that calls it. A review of the diff alone misses broken callers.
 - **Check every standard in section 3**, one by one: honesty of UI text, old saves, real sizes, no teleporting, wallet and ledger, supplies only from Jeremiah, performance, LA layer, and so on.
 - **Check every finding adversarially before reporting it.** Try to prove it wrong by re-reading the code, or reproduce it in the game. Report only what survives, with `file:line`, what the rule requires, what the code does, and how it was verified. Mark anything unverified.

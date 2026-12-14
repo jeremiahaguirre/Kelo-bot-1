@@ -339,7 +339,7 @@ function gradeEndPass(e) {
 // from where he got to, up to three more times, so a pass is only counted done where he really went
 async function gradeDriveTo(e, v, target, endF, dir, label) {
       for (let i = 0; i < 4; i++) {
-        if ((await driveVehicle(v, target, i ? `${label} (carrying on)` : label)) === false) return false;
+        if ((await driveVehicle(v, target, i ? `${label} (carrying on)` : label)) === false) return 'unreachable';
         const f = rwProgressOf(e);
         if (dir > 0 ? f >= endF - 0.04 : f <= endF + 0.04) return true;
       }
@@ -353,7 +353,7 @@ async function gradeRoadPasses(t, stage, say, opts = {}) {
       const name = rwPlain(v.name).replace(/ with .*$/, '');
       state.speechBubble = say;
       const a = rwAlong(e, from), b = rwAlong(e, to);
-      if ((await driveVehicle(v, a, `Bringing the ${name} to the start`)) === false) return false;
+      if ((await driveVehicle(v, a, `Bringing the ${name} to the start`)) === false) return 'unreachable';
       const G = gradePlan(e);
       // First pass: cut to the grade, the windrow rolling off the trailing end
       if ((G.done || 0) < 1) {
@@ -361,18 +361,22 @@ async function gradeRoadPasses(t, stage, say, opts = {}) {
         gradeWork = { vid: v.id, e, mode: 'cut', p0: from, p1: to };
         state.speechBubble = 'Blade down, angled to the right: cutting the high spots to the stakes. The cut rolls off the end into a windrow.';
         const stopStage = rwWatch(e, stage, from, to), stopGrade = gradeWatch(e, v);
-        try { await gradeDriveTo(e, v, b, to, 1, `${rwStepName(t)}: first pass, cutting`); }
+        let g1;
+        try { g1 = await gradeDriveTo(e, v, b, to, 1, `${rwStepName(t)}: first pass, cutting`); }
         finally { stopStage(); stopGrade(); gradeWork = null; gradeEndPass(e); }
+        if (g1 === 'unreachable') return g1;
       } else {
-        if ((await driveVehicle(v, b, `${rwStepName(t)}: back to the far end`)) === false) return false;
+        if ((await driveVehicle(v, b, `${rwStepName(t)}: back to the far end`)) === false) return 'unreachable';
       }
       // Second pass, back the other way: pull the windrow in, fill the low spots and put the crown in
       gradeStartPass(e, 2, from, to, -1);
       gradeWork = { vid: v.id, e, mode: 'spread', p0: from, p1: to };
       state.speechBubble = 'Back the other way: pulling the windrow in to fill the low spots, and crowning the road so rain runs off.';
       const stop2 = gradeWatch(e, v);
-      try { await gradeDriveTo(e, v, rwAlong(e, from, -RW_LANE_UNITS * 0.3), from, -1, `${rwStepName(t)}: second pass, crowning`); }
+      let g2;
+      try { g2 = await gradeDriveTo(e, v, rwAlong(e, from, -RW_LANE_UNITS * 0.3), from, -1, `${rwStepName(t)}: second pass, crowning`); }
       finally { stop2(); gradeWork = null; gradeEndPass(e); }
+      if (g2 === 'unreachable') return g2;
       const gr = RW_GEAR.grader;
       if (gr && gr.skill && typeof gainSkill === 'function') gainSkill(gr.skill[0], gr.skill[1], 5);
       const len = Math.hypot(e.toX - e.x, e.toZ - e.z), moved = gradeMovedM3(e);

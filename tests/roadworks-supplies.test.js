@@ -46,7 +46,7 @@ describe('road works: a pass he could not start is not done', () => {
       const res = await rwPass(t, 'grader', 'graded', 'Grading.');
       return { res, drives, skills, prog: e.prog };
     })()`);
-    assert.deepEqual({ ...r }, { res: false, drives: 1, skills: 0, prog: 0 });
+    assert.deepEqual({ ...r }, { res: 'unreachable', drives: 1, skills: 0, prog: 0 });
   });
 });
 
@@ -68,7 +68,7 @@ describe('road works: paving he could not get to is not laid (review #7)', () =>
         const res = await RW_STEP_RUN.pave({ title: 'Road', data: J });
         return { res, used, agg, drives, hma: J.hmaDone };
       })()`);
-      assert.deepEqual({ ...r }, { res: false, used: 0, agg: 0, drives: 1, hma: 0 });
+      assert.deepEqual({ ...r }, { res: 'unreachable', used: 0, agg: 0, drives: 1, hma: 0 });
     });
   }
 });

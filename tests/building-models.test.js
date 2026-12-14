@@ -68,7 +68,15 @@ const BUILDINGS = [
   // HOUSE: w 8.4, d 6.3, walls 3.6 high on a floor at 0.02, 0.2 thick; the back and side walls run from
   // the back face to the inside of the front wall, the front wall's head band stands 0.06 proud
   { key: 'house', file: 'house.glb', parts: ['body', 'roof'], wall: 'house:wall', u: 1 / 1.6,
-    walls: { min: [-4.2, 0.02, -3.15], max: [4.2, 3.62, 3.15 - 0.2] }, frontWall: 'house:frontWall', frontZ: 3.15 + 0.06 }
+    walls: { min: [-4.2, 0.02, -3.15], max: [4.2, 3.62, 3.15 - 0.2] }, frontWall: 'house:frontWall', frontZ: 3.15 + 0.06 },
+  // STOREHOUSE_MODEL (js/storehouse.js): drawn in metres, 5.2 x 3.6 x 2.6, walls 0.15 thick centred on the
+  // lines, the front header 0.17; the cladding ribs stand 0.02 proud of the back and sides
+  { key: 'storehouse', file: 'storehouse.glb', parts: ['body', 'roof'], wall: 'sh:wall', u: 1,
+    walls: { min: [-2.6 - 0.075 - 0.02, 0, -1.8 - 0.075 - 0.02], max: [2.6 + 0.075 + 0.02, 2.6, 1.8 + 0.085] }, frontWall: 'sh:wall', frontZ: 1.8 + 0.085 },
+  // MUSEUM (js/museum.js): world units, 12 x 8, walls 3.8 high and 0.2 thick on the 0.5 base, open front
+  // (the side walls run to the front line, z = 4); the front check is the column line at d/2 + 0.4
+  { key: 'museum', file: 'museum.glb', parts: ['body', 'roof'], wall: 'mu:wall', u: 1 / 1.6,
+    walls: { min: [-6.1, 0.5, -4.1], max: [6.1, 4.3, 4.0] }, frontWall: 'mu:wall', frontZ: 4.0 }
 ];
 
 test('kit and finish names were read from js/materials.js', () => {
@@ -84,7 +92,7 @@ test('every building model the loader names exists, with its Blender script', ()
     assert.ok(fs.existsSync(path.join(DIR, file)), file);
     assert.ok(BUILDINGS.some(b => b.key === key && b.file === file), `${key} is checked here`);
   });
-  ['kb.py', 'post_office.py', 'cafe.py', 'netnode.py', 'house.py'].forEach(f => assert.ok(fs.existsSync(path.join(ROOT, 'tools', 'blender', 'buildings', f)), f));
+  ['kb.py', 'post_office.py', 'cafe.py', 'netnode.py', 'house.py', 'storehouse.py', 'museum.py'].forEach(f => assert.ok(fs.existsSync(path.join(ROOT, 'tools', 'blender', 'buildings', f)), f));
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(html.indexOf('js/interiors.js') < html.indexOf('js/buildingmodels.js'), 'loaded after interiors.js');
 });
@@ -132,13 +140,21 @@ test('the house door opening is the drawn one (HOUSE doorW x doorH, centred)', (
   assert.ok(js.includes("{ x: -2.85, w: 2.0, y0: sill, y1: head }, { x: 2.85, w: 2.0, y0: sill, y1: head }") && py.includes("{'x': -2.85, 'w': 2.0, 'y0': sill, 'y1': head}, {'x': 2.85, 'w': 2.0, 'y0': sill, 'y1': head}"), 'front windows');
 });
 
+test('the Storehouse bay door is the drawn one: 2.6 m wide, 2.1 m high under the 0.5 m header', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'js', 'storehouse.js'), 'utf8');
+  const py = fs.readFileSync(path.join(ROOT, 'tools', 'blender', 'buildings', 'storehouse.py'), 'utf8');
+  assert.ok(js.includes('const frontPieceW = (w - 2.6) / 2;') && py.includes('fp = (w - 2.6) / 2'), 'the same opening width');
+  assert.ok(js.includes('new THREE.BoxGeometry(w, 0.5, 0.17)') && py.includes("kb.box('body', w, 0.5, 0.17, 0, wallH - 0.25, d / 2, clad)"), 'the same header');
+  assert.ok(js.includes('const STOREHOUSE_MODEL = { w: 5.2, d: 3.6, wallH: 2.6 };') && py.includes('w, d, wallH, T = 5.2, 3.6, 2.6, 0.15'), 'the same sizes');
+});
+
 test('door openings match the interior specs (he walks in through a real gap)', () => {
   const src = fs.readFileSync(path.join(ROOT, 'js', 'interiors.js'), 'utf8');
   const spec = key => {
     const m = src.match(new RegExp(`\\b${key}: \\{\\s*\\n[^\\n]*door: \\{ x: ([-\\d.]+), w: ([\\d.]+), h: ([\\d.]+) \\}`));
     return m && { x: +m[1], w: +m[2], h: +m[3] };
   };
-  BUILDINGS.filter(b => b.key !== 'house').forEach(b => {
+  BUILDINGS.filter(b => !['house', 'storehouse', 'museum'].includes(b.key)).forEach(b => {
     const d = spec(b.key);
     assert.ok(d, `door spec for ${b.key}`);
     const script = fs.readFileSync(path.join(ROOT, 'tools', 'blender', 'buildings', { post_office: 'post_office.py', cafe: 'cafe.py', cyber: 'netnode.py' }[b.key]), 'utf8');

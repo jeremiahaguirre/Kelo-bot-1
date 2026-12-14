@@ -152,6 +152,15 @@ describe('nature models (Blender, assets/models/nature)', () => {
     assert.ok(json.meshes[shrubNode.mesh].primitives[0].attributes.TEXCOORD_0 !== undefined, 'shrub has UVs for the leaf texture');
   });
 
+  it('hill firs at real size: the drawn 4.6-unit fir times each spot\'s size times NATURE_FOREST_REAL_K is 13-28 m', () => {
+    const k = Number(SRC.match(/const NATURE_FOREST_REAL_K = ([\d.]+);/)[1]);
+    const scene = fs.readFileSync(path.join(ROOT, 'js', 'scene.js'), 'utf8');
+    const m = scene.match(/spots\.push\(\[x, y - 0\.4, z, ([\d.]+) \+ Math\.random\(\) \* ([\d.]+),/);
+    assert.ok(m, 'the forest spot size range is where the test expects it');
+    const lo = 4.6 * Number(m[1]) * k / 1.6, hi = 4.6 * (Number(m[1]) + Number(m[2])) * k / 1.6;
+    assert.ok(lo > 12 && lo < 16 && hi > 24 && hi < 30, `firs ${lo.toFixed(1)}-${hi.toFixed(1)} m`);
+  });
+
   it('the loader is wired in after scatter.js and only swaps geometry', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const a = html.indexOf('js/scatter.js'), b = html.indexOf('js/naturemodels.js');

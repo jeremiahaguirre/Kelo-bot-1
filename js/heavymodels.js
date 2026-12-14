@@ -79,7 +79,8 @@ function hvDozerModel() {
       P.add(hvCyl(0.13, 0.1, 0.06, 16), 'black', 1.05, 2.21, -0.28);
       // --- Cab (ROPS), the seat and consoles inside, handholds and steps
       const dz = {};
-      hvCab(P, { x0: -1.42, x1: -0.16, z0: -0.7, z1: 0.7, y0: 1.52, y1: 2.92, paint, roof: paintC, frontTilt: 0.06, seat: [-0.8, 2.0, 0], consoles: true, backGlass: 0.6, doorInto: dz });
+      // (cab top 2.77 m like a Cat D5's 9 ft 1 in; seat cushion 1.53 m, so adult Kelo, about 1.03 m tall seated, fits)
+      hvCab(P, { x0: -1.42, x1: -0.16, z0: -0.7, z1: 0.7, y0: 1.35, y1: 2.6, paint, roof: paintC, frontTilt: 0.06, seat: [-0.8, 1.53, 0], consoles: true, backGlass: 0.6, doorInto: dz });
       [-0.72, 0.72].forEach(z => P.add(hvTubeGeo([[-1.36, 1.7, z * 1.04], [-1.42, 1.72, z * 1.1], [-1.42, 2.5, z * 1.1], [-1.36, 2.52, z * 1.04]], 0.018), 'black'));
       hvSteps(P, -0.9, 0.72, -1.3, 2, 0.36, 0.36, 0.2);
       // --- Rear: fuel tank, lights, the ripper frame and shank
@@ -113,7 +114,7 @@ function hvDozerModel() {
       root.add(blade);
       // lift rams from the hood sides down to the blade
       [-0.58, 0.58].forEach(z => hvRam(root, root, root, [1.3, 1.62, z], blade, [1.58, 0.42, z], 0.075, 0.045, 'paint:' + HV_YELLOW + '@0.3', 0.6));
-      return miniature(root, { seat: HV_SEAT(-0.8, 2.0, 0), blade, door: dz.door });
+      return miniature(root, { seat: HV_SEAT(-0.8, 1.53, 0), blade, door: dz.door });
     }
 
 // ========================================== Motor grader ============================================

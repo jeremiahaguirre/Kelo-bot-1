@@ -1248,16 +1248,25 @@ function hangarExitFor(site) {
 
 // Where he holds the airplane to push or turn it: at the tail, hands on the fuselage
 const PLANE_TAIL_HOLD = 6.5;
+// Where he holds it: behind the tail, or (when the hangar's back wall is in the way) a little closer in or to
+// one side of the tail; the hold he could walk to is kept for the whole push or turn (no jump between them)
+const planeHoldOf = new Map();
+const PLANE_HOLDS = [[PLANE_TAIL_HOLD, 0], [5.5, 0], [PLANE_TAIL_HOLD, 1.6], [PLANE_TAIL_HOLD, -1.6], [4.5, 1.9], [4.5, -1.9], [3.6, 2.4], [3.6, -2.4]];
 function planeTailSpot(v, rotY = v.rotY || 0) {
-      return { x: v.x - Math.cos(rotY) * PLANE_TAIL_HOLD, z: v.z + Math.sin(rotY) * PLANE_TAIL_HOLD };
+      const [back, side] = planeHoldOf.get(v.id) || PLANE_HOLDS[0];
+      return { x: v.x - Math.cos(rotY) * back + Math.sin(rotY) * side, z: v.z + Math.sin(rotY) * back + Math.cos(rotY) * side };
     }
 
 // He walks over to the tail (no jumping there), then holds on. False when he could not get there: then
 // nothing is pushed (holdPlaneTail would put him at the tail every frame).
 async function walkToPlaneTail(v) {
-      const tail = planeTailSpot(v);
-      if (Math.hypot(state.botPos.x - tail.x, state.botPos.z - tail.z) <= 0.4) return true;
-      if (await keloGoTo(tail, 30000, 3)) return true;
+      for (const hold of PLANE_HOLDS) {
+        planeHoldOf.set(v.id, hold);
+        const tail = planeTailSpot(v);
+        if (Math.hypot(state.botPos.x - tail.x, state.botPos.z - tail.z) <= 0.4) return true;
+        if (await keloGoTo(tail, 30000, 2)) return true;
+      }
+      planeHoldOf.delete(v.id);
       state.speechBubble = "I can't get round to the tail from here, so the plane stays put.";
       if (typeof renderAllUI === 'function') renderAllUI();
       return false;

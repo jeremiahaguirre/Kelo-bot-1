@@ -156,3 +156,44 @@ describe('road works + blasting, the real functions: the rock on a new road is p
     assert.ok(r.blasts >= 1, JSON.stringify(r));
   });
 });
+
+describe('road works: a drive that "succeeds" but stops short counts as not done (HIGH-2)', () => {
+  // driveVehicle returns true once he is in the cab, even when the drive then gave up part way: here the
+  // machine stops at 12.5 of 40 units, as in the review's real run
+  const short = `driveVehicle = async (v, to) => { if (to.x > 12.5) { v.x = 12.5; v.z = to.z; } else { v.x = to.x; v.z = to.z; } return true; };`;
+  const rw = () => createGameContext(['js/sitedata.js', 'js/agent.js', 'js/agenda.js', 'js/roadworks.js', 'js/blasting.js'], { setInterval: () => 0, clearInterval: () => {} });
+  it('a grader pass that stalls part way: false, drawn only as far as it went', async () => {
+    const ctx = rw();
+    const r = await runInCtx(ctx, `(async () => {
+      const e = { id: 'r1', x: 0, z: 0, toX: 40, toZ: 0, prog: 0, stage: 'staked' };
+      rwEdit = () => e; rwRender = () => {}; rwGearOwned = () => ({ id: 'g', name: 'A motor grader', x: 0, z: 0 });
+      let skills = 0; gainSkill = () => { skills++; }; ${short}
+      const res = await rwPass({ data: {} }, 'grader', 'graded', 'Grading.');
+      return { res, skills, prog: e.prog };
+    })()`);
+    assert.equal(r.res, false);
+    assert.equal(r.skills, 0);
+    assert.ok(r.prog < 1, String(r.prog));
+  });
+  it('a paver that stalls at 12.5 of 40: no hot mix used, nothing counted, the mat not drawn finished', async () => {
+    const ctx = rw();
+    const r = await runInCtx(ctx, `(async () => {
+      globalThis.HMA_TONNES = 5;
+      const e = { id: 'r1', x: 0, z: 0, toX: 40, toZ: 0, prog: 0, stage: 'primed' };
+      rwEdit = () => e; rwRender = () => {}; rwSay = () => {};
+      rwGearOwned = k => ({ id: k, name: 'A ' + k, x: 0, z: 0 });
+      hasItem = () => true; hotMixName = () => 'Hot mix asphalt';
+      let used = 0; useUpItem = () => { used++; }; rwTipTruck = async () => {}; savePersistentBrainState = () => {}; gainSkill = () => {};
+      ${short}
+      const J = { hmaDone: 300, x: 0, z: 0, toX: 40, toZ: 0, width: 4 };
+      const need = rwNeeds(J); J.hmaDone = need.hma * 0.2;   // the next mat runs from about 8 to 14 units: past the stall
+      const before = J.hmaDone;
+      const res = await RW_STEP_RUN.pave({ title: 'Road', data: J });
+      return { res, used, added: J.hmaDone - before, prog: e.prog, f1: Math.min(1, (before + 5) / need.hma) };
+    })()`);
+    assert.equal(r.res, false);
+    assert.equal(r.used, 0);
+    assert.equal(r.added, 0);
+    assert.ok(r.prog < r.f1, JSON.stringify(r));
+  });
+});

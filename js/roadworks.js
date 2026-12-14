@@ -697,6 +697,15 @@ function rwWatch(e, stage, from = 0, to = 1) {
       // (done false: the pass stopped short, and only what he really covered shows)
       return (done = true) => { clearInterval(timer); e.prog = done ? to : Math.max(from, last); rwRender(e); };
     }
+// A drive for the road works: true only when the machine really got there (within RW_ARRIVE of the spot). A
+// drive that gave up on the way (driveVehicle returns true once he is in the cab, and false where he never got
+// to it) counts as not done: nothing is used, laid or drawn for it
+const RW_ARRIVE = 4;
+async function rwDrive(v, to, label) {
+      if (!v) return false;
+      if ((await driveVehicle(v, to, label)) === false) return false;
+      return Math.hypot((v.x || 0) - to.x, (v.z || 0) - to.z) <= RW_ARRIVE;
+    }
 function rwSecRange(t) {
       if (!t.data.runway) return [0, 1];
       const s = t.data.sec || 0;
@@ -709,13 +718,13 @@ async function rwPass(t, gearKey, stage, say, { from = rwSecRange(t)[0], to = rw
       state.speechBubble = say;
       const a = rwAlong(e, from), b = rwAlong(e, to);
       // (he could not get to the machine: nothing of the pass is done, and no practice for it)
-      if ((await driveVehicle(v, a, `Bringing the ${name} to the start`)) === false) return false;
+      if (!(await rwDrive(v, a, `Bringing the ${name} to the start`))) return false;
       const stop = rwWatch(e, stage, from, to);
       let drove = false;
-      try { drove = (await driveVehicle(v, b, `${rwStepName(t)}: the ${name}`)) !== false; }
+      try { drove = await rwDrive(v, b, `${rwStepName(t)}: the ${name}`); }
       finally { stop(drove); }
       if (!drove) return false;
-      if (back && (await driveVehicle(v, rwAlong(e, from, -RW_LANE_UNITS * 0.3), `A second pass with the ${name}`)) === false) return false;
+      if (back && !(await rwDrive(v, rwAlong(e, from, -RW_LANE_UNITS * 0.3), `A second pass with the ${name}`))) return false;
       const g = RW_GEAR[gearKey];
       if (g && g.skill && typeof gainSkill === 'function') gainSkill(g.skill[0], g.skill[1], 5);
       return true;
@@ -781,11 +790,11 @@ const RW_STEP_RUN = {
     if (ex && !J.ditched) {
       const [d0, d1] = rwSecRange(t), off = (J.width / 2 + 2.5);
       // (he could not get to the excavator, or it stopped short: no ditches, no culvert used)
-      if ((await driveVehicle(ex, rwAlong(e, d0, off), 'Bringing the excavator to dig the ditches')) === false) return false;
+      if (!(await rwDrive(ex, rwAlong(e, d0, off), 'Bringing the excavator to dig the ditches'))) return false;
       const stop = rwWatch(e, 'graded', d0, d1);
       let dug;
-      try { dug = await driveVehicle(ex, rwAlong(e, d1, off), 'Digging the side ditches'); } finally { stop(dug !== undefined && dug !== false); }
-      if (dug === false) return false;
+      try { dug = await rwDrive(ex, rwAlong(e, d1, off), 'Digging the side ditches'); } finally { stop(dug === true); }
+      if (!dug) return false;
       e.ditches = true;
       e.culvert = { d: 0.5 };
       rwRender(e);
@@ -805,7 +814,7 @@ const RW_STEP_RUN = {
       const mixer = findVehicle('mixer');
       // (no mixer truck, or he could not get to it: no headwalls poured, nothing used)
       if (!mixer) { rwSay(t, `${t.title}: the culvert headwalls wait`, 'The ready-mix needs the mixer truck to get to the culvert, and I don\'t have one here.'); return false; }
-      if ((await driveVehicle(mixer, rwAlong(e, 0.5, RW_LANE_UNITS * 1.1), 'Taking the ready-mix to the culvert')) === false) return false;
+      if (!(await rwDrive(mixer, rwAlong(e, 0.5, RW_LANE_UNITS * 1.1), 'Taking the ready-mix to the culvert'))) return false;
       rwSay(t, `${t.title}: pouring the headwalls`, 'Forms at each end of the pipe, chute down, pour. The headwalls hold the fill and stop the water washing it out.');
       await new Promise(r => setTimeout(r, 2500));
       if (typeof useReadyMixFor === 'function') useReadyMixFor('the culvert headwalls');
@@ -828,12 +837,12 @@ const RW_STEP_RUN = {
       const truck = rwGearOwned('truck');
       const tonnes = Math.min(RW_BASE_LOAD_T, need.base - (Number((J.usedFor || {}).base) || 0));
       rwSay(t, `${t.title}: aggregate base, load ${J.baseLoads + 1} of ${loads}`, `Loading ${Math.round(tonnes)} t of crushed base at my stockpile, then out to the road.`);
-      await driveVehicle(truck, rwStockpileSpot(), 'Loading crushed base at the stockpile');
+      if (!(await rwDrive(truck, rwStockpileSpot(), 'Loading crushed base at the stockpile'))) return false;
       if (truck.load !== undefined) truck.load = 1;
       const m = vehicleMeshes[truck.id];
       if (m && m.userData.loadMesh) { m.userData.loadMesh.visible = true; m.userData.loadMesh.material.color.setHex(0x9ca3af); }
       const f0 = J.baseLoads / loads, f1 = (J.baseLoads + 1) / loads;
-      await driveVehicle(truck, rwAlong(e, f0, -RW_LANE_UNITS * 0.1), 'Hauling crushed base to the road');
+      if (!(await rwDrive(truck, rwAlong(e, f0, -RW_LANE_UNITS * 0.1), 'Hauling crushed base to the road'))) return false;
       rwSay(t, `${t.title}: tipping the base`, 'Bed up: the gravel goes down in a windrow for the grader.');
       await rwTipTruck(truck);
       if (m && m.userData.loadMesh) m.userData.loadMesh.visible = false;
@@ -871,25 +880,25 @@ const RW_STEP_RUN = {
     const f0 = Math.min(1, J.hmaDone / need.hma), f1 = Math.min(1, (J.hmaDone + HMA_TONNES) / need.hma);
     rwSay(t, `${t.title}: paving`, 'The truck backs up to the paver and tips the hot mix into the hopper.');
     // (he could not get to the paver or the truck: no mat laid, no hot mix counted as used)
-    if ((await driveVehicle(paver, rwAlong(e, f0), 'Setting the paver at the joint')) === false) return false;
-    if ((await driveVehicle(truck, rwAlong(e, Math.max(0, f0 - 0.08), -0.2), 'Backing the hot mix up to the paver')) === false) return false;
+    if (!(await rwDrive(paver, rwAlong(e, f0), 'Setting the paver at the joint'))) return false;
+    if (!(await rwDrive(truck, rwAlong(e, Math.max(0, f0 - 0.08), -0.2), 'Backing the hot mix up to the paver'))) return false;
+    // (the roller is brought up behind the paver before the mat goes down: a hot mat is never laid that it can't
+    // get to, so whatever is laid is rolled, used and counted together)
+    const roller = rwGearOwned('tandemroller');
+    if (roller && !(await rwDrive(roller, rwAlong(e, f0), 'Bringing the roller up behind the paver'))) return false;
     await rwTipTruck(truck);
     const stop = rwWatch(e, 'hot', f0, f1);
     let laid;
     // (a mat that stopped short shows only as far as it really went, as in rwPass)
-    try { laid = await driveVehicle(paver, rwAlong(e, f1), 'Laying the mat with the paver'); } finally { stop(laid !== undefined && laid !== false); }
-    if (laid === false) return false;
+    try { laid = await rwDrive(paver, rwAlong(e, f1), 'Laying the mat with the paver'); } finally { stop(laid === true); }
+    if (!laid) return false;
     const name = hotMixName && hotMixName();
     if (name) useUpItem(name, 1, { quiet: true, why: 'paving my road' });
     if (typeof plantReconcileLoads === 'function') plantReconcileLoads();
-    // Breakdown rolling right behind the paver, while it's hot
-    const roller = rwGearOwned('tandemroller');
-    // (a mat that isn't rolled while hot isn't finished: if he can't get the roller over it, it doesn't count)
-    if (roller) {
-      if ((await driveVehicle(roller, rwAlong(e, f0), 'Breakdown rolling behind the paver')) === false) return false;
-      if ((await driveVehicle(roller, rwAlong(e, f1), 'Breakdown rolling while it is hot')) === false) return false;
-    }
+    // Breakdown rolling right behind the paver, while it's hot (the mat is laid and counted; if the roller
+    // stops short he says so: the rest gets rolled on the next pass)
     J.hmaDone += HMA_TONNES;
+    if (roller && !(await rwDrive(roller, rwAlong(e, f1), 'Breakdown rolling while it is hot'))) state.speechBubble = 'The roller didn\'t get all the way along the new mat. I\'ll roll the rest on the next pass.';
     if (RW_GEAR.paver.skill) gainSkill(RW_GEAR.paver.skill[0], RW_GEAR.paver.skill[1], 5);
     savePersistentBrainState();
     if (J.hmaDone + 1e-6 < need.hma) return false;
@@ -1270,8 +1279,8 @@ async function rwyBaseSection(t) {
       // (he could not get the truck loaded or to the runway: nothing tipped, nothing used, the section not started;
       // once it is tipped the base is used and lies loose there, whether or not the grader pass then gets done)
       if (!truck) return false;
-      if ((await driveVehicle(truck, rwStockpileSpot(), 'Loading crushed base at the stockpile')) === false) return false;
-      if ((await driveVehicle(truck, rwAlong(e, f0, -J.width * 0.3), 'Hauling crushed base to the runway')) === false) return false;
+      if (!(await rwDrive(truck, rwStockpileSpot(), 'Loading crushed base at the stockpile'))) return false;
+      if (!(await rwDrive(truck, rwAlong(e, f0, -J.width * 0.3), 'Hauling crushed base to the runway'))) return false;
       await rwTipTruck(truck);
       rwUse('base', share); rwUsedFor(J, 'base', share);
       rwSetStage(e, 'loose', f1);
@@ -1288,22 +1297,21 @@ async function rwyPaveSection(t) {
       const truck = rwGearOwned('truck'), paver = rwGearOwned('paver'), roller = rwGearOwned('tandemroller');
       rwSay(t, `${t.title}: paving section ${(J.sec || 0) + 1} of ${RWY_SECTIONS}`, `${Math.round(share).toLocaleString()} t of hot mix for this section, in lanes, the trucks shuttling from my plant to the paver.`);
       // (he could not get to the paver or the truck: no section laid, nothing counted as used)
-      if ((await driveVehicle(paver, rwAlong(e, f0), 'Setting the paver at the joint')) === false) return false;
-      if ((await driveVehicle(truck, rwAlong(e, Math.max(0, f0 - 0.01), -0.3), 'Hauling hot mix from my plant to the paver')) === false) return false;
+      if (!(await rwDrive(paver, rwAlong(e, f0), 'Setting the paver at the joint'))) return false;
+      if (!(await rwDrive(truck, rwAlong(e, Math.max(0, f0 - 0.01), -0.3), 'Hauling hot mix from my plant to the paver'))) return false;
+      // (the roller up behind the paver first: nothing laid that it can't get to)
+      if (roller && !(await rwDrive(roller, rwAlong(e, f0), 'Bringing the roller up behind the paver'))) return false;
       await rwTipTruck(truck);
       const stop = rwWatch(e, 'hot', f0, f1);
       let laid;
-      try { laid = await driveVehicle(paver, rwAlong(e, f1), 'Laying the runway mat'); } finally { stop(laid !== undefined && laid !== false); }
-      if (laid === false) return false;
+      try { laid = await rwDrive(paver, rwAlong(e, f1), 'Laying the runway mat'); } finally { stop(laid === true); }
+      if (!laid) return false;
       ['rwycoarse', 'rwyfine', 'rwybinder'].forEach(k => { const a = rwShare(J, need, k); rwUse(k, a); rwUsedFor(J, k, a); });
       const name = hotMixName && hotMixName();
       if (name) useUpItem(name, 1, { quiet: true, why: 'paving the runway' });
       if (typeof plantReconcileLoads === 'function') plantReconcileLoads();
-      if (roller) {
-        if ((await driveVehicle(roller, rwAlong(e, f0), 'Breakdown rolling behind the paver')) === false) return false;
-        if ((await driveVehicle(roller, rwAlong(e, f1), 'Breakdown rolling')) === false) return false;
-      }
       J.hmaDone = (J.hmaDone || 0) + share;
+      if (roller && !(await rwDrive(roller, rwAlong(e, f1), 'Breakdown rolling'))) state.speechBubble = 'The roller didn\'t get all the way along this section. I\'ll roll the rest on the next pass.';
       if (RW_GEAR.paver.skill) gainSkill(RW_GEAR.paver.skill[0], RW_GEAR.paver.skill[1], 5);
       if ((J.sec || 0) + 1 >= RWY_SECTIONS) J.pavedAt = Date.now();
       return true;

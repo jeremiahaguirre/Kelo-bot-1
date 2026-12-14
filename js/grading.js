@@ -364,7 +364,7 @@ async function gradeRoadPasses(t, stage, say, opts = {}) {
         try { await gradeDriveTo(e, v, b, to, 1, `${rwStepName(t)}: first pass, cutting`); }
         finally { stopStage(); stopGrade(); gradeWork = null; gradeEndPass(e); }
       } else {
-        await driveVehicle(v, b, `${rwStepName(t)}: back to the far end`);
+        if ((await driveVehicle(v, b, `${rwStepName(t)}: back to the far end`)) === false) return false;
       }
       // Second pass, back the other way: pull the windrow in, fill the low spots and put the crown in
       gradeStartPass(e, 2, from, to, -1);

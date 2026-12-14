@@ -101,7 +101,13 @@ const REAL_DIMENSIONS = {
   'mug.glb': [0.122, 0.095, 0.082],
   'snow-globe.glb': [0.11, 0.101, 0.096],
   'beach-ball.glb': [0.4, 0.4, 0.4],
-  'cooler.glb': [0.46, 0.32, 0.31]
+  'cooler.glb': [0.46, 0.32, 0.31],
+  'beach-umbrella.glb': [2.0, 1.78, 1.78],
+  'sand-bucket.glb': [0.26, 0.18, 0.18],
+  'postcards.glb': [0.19, 0.156, 0.004],
+  'surf-wax.glb': [0.09, 0.09, 0.026],
+  'yo-yo.glb': [0.12, 0.058, 0.027],
+  'kaleidoscope.glb': [0.25, 0.05, 0.05]
 };
 
 describe('real models: files', () => {
@@ -152,7 +158,7 @@ describe('real models: names', () => {
     },
     'shovel.glb': {
       yes: ['A sturdy shovel', 'A garden spade', 'shovel'],
-      no: ['A snow shovel', 'Sand bucket and spade', 'A power shovel', 'Shovelnose sturgeon']
+      no: ['A snow shovel', 'Sand bucket and spade', 'A pail and shovel', 'A power shovel', 'Shovelnose sturgeon']
     },
     'hand-saw.glb': {
       yes: ['A hand saw', 'A handsaw', 'A crosscut saw'],
@@ -257,6 +263,30 @@ describe('real models: names', () => {
     'cooler.glb': {
       yes: ['Little cooler', 'A picnic cooler', 'An ice chest', 'A cool box'],
       no: ['A water cooler', 'A wine cooler', 'A commercial cooler cabinet', 'An air cooler', 'A CPU cooler']
+    },
+    'beach-umbrella.glb': {
+      yes: ['Striped beach umbrella', 'A patio umbrella', 'A parasol'],
+      no: ['A cocktail umbrella', 'An umbrella stand', 'A rain umbrella']
+    },
+    'sand-bucket.glb': {
+      yes: ['Sand bucket and spade', 'A pail and shovel', 'A beach bucket'],
+      no: ['A bucket of paint', 'A bag of sand', 'A sturdy shovel']
+    },
+    'postcards.glb': {
+      yes: ['Set of LA postcards', 'A postcard', 'Post cards from Kelowna'],
+      no: ['A postcard rack', 'A postage stamp', 'A post office box']
+    },
+    'surf-wax.glb': {
+      yes: ['Bar of surf wax', 'Surf wax', 'Board wax'],
+      no: ['A surfboard', 'Wax crayons', 'A candle']
+    },
+    'yo-yo.glb': {
+      yes: ['A yo-yo', 'Two yoyos'],
+      no: ['A yoga mat', 'Yoyogi park map']
+    },
+    'kaleidoscope.glb': {
+      yes: ['A kaleidoscope'],
+      no: ['A telescope', 'A microscope']
     }
   };
   for (const [file, { yes, no }] of Object.entries(cases)) {
@@ -265,6 +295,15 @@ describe('real models: names', () => {
       no.forEach(n => assert.notEqual((modelFor(n) || {}).file, file, `"${n}" must not use ${file}`));
     });
   }
+  it('a "this and that" shown by one model stays one item; real lists still split', () => {
+    const { createGameContext, runInCtx } = require('./harness');
+    const ctx = createGameContext(['js/items3d.js', 'js/realmodels.js']);
+    const split = n => JSON.parse(runInCtx(ctx, `JSON.stringify(splitItemList(${JSON.stringify(n)}))`));
+    assert.equal(split('sand bucket and spade'), null);
+    assert.equal(split('climbing rope and carabiners'), null);
+    assert.deepEqual(split('a claw hammer and a hand saw'), ['a claw hammer', 'a hand saw']);
+    assert.deepEqual(split('a climbing rope and a hand saw'), ['a climbing rope', 'a hand saw']);
+  });
   it('existing patterns are not taken over by the new ones', () => {
     assert.equal(modelFor('A pair of sneakers').file, 'sneaker.glb');
     assert.equal(modelFor('A table lamp').file, 'table-lamp.glb');

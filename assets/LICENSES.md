@@ -75,6 +75,12 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `snow-globe.glb` | 31 KB | `snow-globe.py` | CC0 1.0 (original work) | snow globe |
 | `beach-ball.glb` | 18 KB | `beach-ball.py` | CC0 1.0 (original work) | beach ball |
 | `cooler.glb` | 6 KB | `cooler.py` | CC0 1.0 (original work) | cooler, ice chest |
+| `beach-umbrella.glb` | 9 KB | `beach-umbrella.py` | CC0 1.0 (original work) | beach umbrella, parasol |
+| `sand-bucket.glb` | 15 KB | `sand-bucket.py` | CC0 1.0 (original work) | sand bucket and spade |
+| `postcards.glb` | 6 KB | `postcards.py` | CC0 1.0 (original work) | postcards |
+| `surf-wax.glb` | 8 KB | `surf-wax.py` | CC0 1.0 (original work) | surf wax |
+| `yo-yo.glb` | 9 KB | `yo-yo.py` | CC0 1.0 (original work) | yo-yo |
+| `kaleidoscope.glb` | 17 KB | `kaleidoscope.py` | CC0 1.0 (original work) | kaleidoscope |
 
 ## Code
 

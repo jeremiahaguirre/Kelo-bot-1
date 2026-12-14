@@ -5,7 +5,9 @@
 // real model takes its place as soon as the file has loaded. Each file loads once and is copied after that.
 
 // name pattern -> file, and the real thing's longest side in metres (it is scaled to exactly that,
-// then shown at life size by lifeSize like every other realSize model). `turn` spins it to face the viewer.
+// then shown at life size by lifeSize like every other realSize model). `turn` spins it to face the viewer;
+// `whole` names the "this and that" that is one thing, all shown by the model ("sand bucket and spade"),
+// so splitItemList keeps it together.
 const REAL_MODELS = [
   { re: /chess/, file: 'chess-set.glb', metres: 0.5 },
   { re: /avocado/, file: 'avocado.glb', metres: 0.11 },
@@ -36,7 +38,7 @@ const REAL_MODELS = [
   { re: /\bskull\b/, file: 'skull.glb', metres: 0.22 },
   // Made in Blender for the game (tools/blender/models/), original work, CC0
   { re: /^(?!.*(jack|sledge|drill|toy|hammock|rock breaker|mallet)).*\bhammer\b/, file: 'claw-hammer.glb', metres: 0.33 },
-  { re: /^(?!.*(snow|toy|bucket|excavator|power|steam|loader)).*\b(shovel|spade)\b/, file: 'shovel.glb', metres: 1.3 },
+  { re: /^(?!.*(snow|toy|bucket|pail|sand|excavator|power|steam|loader)).*\b(shovel|spade)\b/, file: 'shovel.glb', metres: 1.3 },
   { re: /^(?!.*(chain|circular|table|band|mitre|miter|jig|reciprocating|scroll|hole|blade|horse|buck|dust|power|mill)).*\b(hand ?saw|saw)\b/, file: 'hand-saw.glb', metres: 0.66 },
   { re: /^(?!.*(\bbits?\b|press|\brig\b|hammer|bench|pillar|core|auger|post.hole|rock|blast|quarry|drilling|sergeant|fire drill)).*\bdrill\b/, file: 'cordless-drill.glb', metres: 0.26 },
   { re: /^(?!.*(pick ?axe?|ice ?axe?|throwing|toy|axle)).*(\baxe\b|hatchet)/, file: 'axe.glb', metres: 0.76 },
@@ -48,7 +50,7 @@ const REAL_MODELS = [
   { re: /snow ?shoes?/, file: 'snowshoes.glb', metres: 0.77 },
   { re: /^(?!.*(\bbags?\b|sack|tray|bird ?seed|drill|bomb|bulk)).*(seed packet|packets? of .*seeds?|seeds? packet|pack(et)?s? of .*seeds?)/, file: 'seed-packet.glb', metres: 0.14 },
   { re: /soldering (iron|station|pen)/, file: 'soldering-iron.glb', metres: 0.23 },
-  { re: /^(?!.*(jump|skipping|tow|swing|ladder)).*(climbing rope|rope and carabiners?|coil of rope|rope coil|dynamic rope)/, file: 'climbing-rope.glb', metres: 0.36 },
+  { re: /^(?!.*(jump|skipping|tow|swing|ladder)).*(climbing rope|rope and carabiners?|coil of rope|rope coil|dynamic rope)/, file: 'climbing-rope.glb', metres: 0.36, whole: /rope and (some |two |a )?carabiners?/ },
   { re: /chalk bag|climbing chalk|chalk ball|bag of chalk|gym chalk/, file: 'chalk-bag.glb', metres: 0.17 },
   { re: /^(?!.*(gun|booth|mask|stand|bottle)).*(spray ?paint|spray can|aerosol (paint|can)|can of spray)/, file: 'spray-paint.glb', metres: 0.2 },
   { re: /^(?!.*microscope).*(binoculars|field glasses|opera glasses)/, file: 'binoculars.glb', metres: 0.15 },
@@ -63,7 +65,13 @@ const REAL_MODELS = [
   { re: /^(?!.*(shot|rack|warmer|\btea\b)).*\bmugs?\b/, file: 'mug.glb', metres: 0.12 },
   { re: /snow ?globes?/, file: 'snow-globe.glb', metres: 0.11 },
   { re: /beach ?balls?/, file: 'beach-ball.glb', metres: 0.4 },
-  { re: /^(?!.*(water|wine|\bair\b|evaporative|cabinet|cpu)).*\b(coolers?|cool ?box|ice ?chest)\b/, file: 'cooler.glb', metres: 0.46 }
+  { re: /^(?!.*(water|wine|\bair\b|evaporative|cabinet|cpu)).*\b(coolers?|cool ?box|ice ?chest)\b/, file: 'cooler.glb', metres: 0.46 },
+  { re: /^(?!.*(cocktail|drink|toy)).*((beach|patio|sun|market) umbrella|parasol)/, file: 'beach-umbrella.glb', metres: 2.0 },
+  { re: /sand (bucket|pail)|bucket and spade|pail and (shovel|spade)|beach (bucket|pail)/, file: 'sand-bucket.glb', metres: 0.26, whole: /(bucket|pail) and (an? )?(spade|shovel)/ },
+  { re: /^(?!.*(rack|stand|stamp)).*post ?cards?/, file: 'postcards.glb', metres: 0.19 },
+  { re: /surf ?wax|board wax|bar of wax/, file: 'surf-wax.glb', metres: 0.09 },
+  { re: /\byo-?yos?\b/, file: 'yo-yo.glb', metres: 0.12 },
+  { re: /kaleidoscope/, file: 'kaleidoscope.glb', metres: 0.25 }
 ];
 const REAL_MODEL_DIR = 'assets/models/';
 

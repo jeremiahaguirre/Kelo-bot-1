@@ -1,0 +1,4 @@
+before-step-1 north built by the game on load: true
+before-step-1 {"layoutVersion":1,"north":true,"pd":12,"northWalls":16,"forklift":{"at":[50.83,-17.85],"park":[50.825,-17.85],"mesh":true},"build":[{"bay":1,"progress":{"steps":4}}],"pickup":[[21.4,-4.6]]} page errors 0 []
+after-step-1 north built by the game on load: true
+after-step-1 {"layoutVersion":1,"north":true,"pd":12,"northWalls":16,"forklift":{"at":[50.83,-17.85],"park":[50.825,-17.85],"mesh":true},"build":[{"bay":1,"progress":{"steps":4}}],"pickup":[]} page errors 0 []

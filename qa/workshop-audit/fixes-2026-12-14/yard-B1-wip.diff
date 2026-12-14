@@ -1,0 +1,101 @@
+diff --git a/js/scene.js b/js/scene.js
+index 73cbb43..05088e9 100644
+--- a/js/scene.js
++++ b/js/scene.js
+@@ -1176,7 +1176,7 @@ function buildValleyScenery3D() {
+       // (boxes use the circle their building had before (placeR / legacy), so every seeded tree keeps its spot and id)
+       const clearOf = (x, z, r) => !worldObstacles.some(o => o.legacy ? o.legacy.some(c => Math.hypot(x - c.x, z - c.z) < c.r + r) : Math.hypot(x - o.x, z - o.z) < (o.placeR ?? o.r) + r)
+         && !Object.values(TOWN_LOCATIONS).some(l => Math.hypot(x - l.x, z - l.z) < r + 2.2)
+-        && !(typeof inParkingArea === 'function' && inParkingArea(x, z, r))
++        && !(typeof inOldParkingArea === 'function' ? inOldParkingArea(x, z, r) : typeof inParkingArea === 'function' && inParkingArea(x, z, r))
+         && !onKeloRoad(x, z, r) && !(typeof inTown === 'function' && inTown(x, z) && z < valleyFootZ(x) + 6) && z < 7.5;
+       // Seeded, so every tree is in the same place each visit and can be chopped for good (js/landscape.js)
+       const treeRng = makeRng('kelo1-valley-trees');
+@@ -1239,7 +1239,7 @@ function buildValleyScenery3D() {
+       for (let i = 0; i < 14; i++) {
+         const x = (Math.random() - 0.5) * 60;
+         const z = -10 + Math.random() * 17;
+-        if (!clearOf(x, z, 1.0) || groundTooSteep(x, z)) continue;
++        if (!clearOf(x, z, 1.0) || groundTooSteep(x, z) || (typeof inParkingArea === 'function' && inParkingArea(x, z, 1.0))) continue;
+         const rockGeo = new THREE.DodecahedronGeometry(0.4 + Math.random() * 0.4, 1);
+         const rock = new THREE.Mesh(typeof roughenGeometry === 'function' ? roughenGeometry(rockGeo, 0.18, i + 3) : rockGeo, rockMat);
+         rock.scale.y = 0.6;
+@@ -1248,6 +1248,15 @@ function buildValleyScenery3D() {
+         scene.add(rock);
+         worldObstacles.push({ x, z, r: 0.6 });
+       }
++      // The vehicle yard's lot (moved off the airplane's strip, 2026-12-14) is clear: a seeded tree that stands on
++      // it is not there (placed first, as before, so every other tree keeps its place)
++      if (typeof VEHICLE_YARD !== 'undefined' && typeof inParkingArea === 'function') valleyTrees.forEach(t => {
++        if (t.removed || !inParkingArea(t.x, t.z, 1.0)) return;
++        scene.remove(t.group);
++        worldObstacles = worldObstacles.filter(o => o !== t.obstacle);
++        t.removed = true;
++        t.yardLot = true;
++      });
+     }
+ 
+ // A flat sign with text drawn on a canvas, readable from the front
+diff --git a/js/vehicles.js b/js/vehicles.js
+index 3fcedfb..551fb8a 100644
+--- a/js/vehicles.js
++++ b/js/vehicles.js
+@@ -16,9 +16,22 @@ const VEHICLE_TYPES = [
+   { kind: 'snowmobile', re: /snowmobile|snow ?machine/i, mode: 'snow', speed: 2.2, scale: 2.6, seatY: 0.6 },
+   { kind: 'air', re: /helicopter|hot.?air balloon|glider|gyrocopter/i, mode: 'air', speed: 2.8, scale: 2.8, seatY: 0.6 }
+ ];
+-// The vehicle yard: a gravel lot east of the Post Office, two columns of three bays (vehicles face +x)
+-const VEHICLE_YARD = { minX: 17.4, maxX: 32.2, minZ: -6.2, maxZ: 3.8 };
+-const YARD_SLOTS = [[21.4, -4.6], [21.4, -1.2], [21.4, 2.2], [28.4, -4.6], [28.4, -1.2], [28.4, 2.2]];
++// The vehicle yard (Jeremiah, 2026-12-14, "B1"): a gravel lot west of the hangar, on levelled ground over the
++// old inlet (js/workshopbuilding.js WORKSHOP_LAND.yardWest), off the airplane's take-off strip. Four bays at real
++// size (3.3 units apart: a pickup is 2.26 wide, with 0.5 clear each side), noses north onto the lane that runs
++// east to the hangar's apron; two west of the building on the lot's south side, two east of it.
++// (The old yard, east of the Post Office at x 17.4-32.2, lay across the strip: YARD_SLOTS_OLD, for old saves.)
++const VEHICLE_YARD = { minX: -2.0, maxX: 20.4, minZ: -14.6, maxZ: -3.1 };
++const YARD_SLOTS = [[0.0, -10.8, Math.PI / 2], [3.3, -10.8, Math.PI / 2], [15.4, -10.8, Math.PI / 2], [18.7, -10.8, Math.PI / 2]];
++const YARD_SLOTS_OLD = [[21.4, -4.6], [21.4, -1.2], [21.4, 2.2], [28.4, -4.6], [28.4, -1.2], [28.4, 2.2]];
++// (the valley's seeded trees, flowers and boulders are still placed as if the yard were where it was: one
++// placed or skipped differently changes every later one; js/scene.js clears any on the new lot afterwards)
++const VEHICLE_YARD_OLD = { minX: 17.4, maxX: 32.2, minZ: -6.2, maxZ: 3.8 };
++function inOldParkingArea(x, z, r = 0) {
++      const y = VEHICLE_YARD_OLD;
++      return (x > y.minX - r && x < y.maxX + r && z > y.minZ - r && z < y.maxZ + r)
++        || [...AIR_SLOTS, ...BALLOON_SLOTS].some(([px, pz]) => Math.hypot(x - px, z - pz) < PAD_RADIUS + r);
++    }
+ // Helicopters need room for their rotors: a helipad past the yard. Balloons launch from the meadow.
+ const AIR_SLOTS = [[SITE.helipad.x, SITE.helipad.z]];   // (map 2026: the helipad's own site, js/sitedata.js SITE.helipad; it was at 38.5, -2)
+ // (map 2026: the balloon field is the open west meadow, js/sitedata.js SITE.balloonField; the spots it
+diff --git a/js/workshopbuilding.js b/js/workshopbuilding.js
+index dfce866..4c37cb1 100644
+--- a/js/workshopbuilding.js
++++ b/js/workshopbuilding.js
+@@ -49,6 +49,10 @@ const WORKSHOP_LAND = {
+   // the hangar's rear door east to the haul road
+   apron: { minX: 23.4, maxX: 42.8, minZ: -8.0, maxZ: 0.0 },
+   road: { minX: 20.6, maxX: 63.5, minZ: -33.6, maxZ: -25.9 },
++  // The vehicle yard (Jeremiah, 2026-12-14, "B1: fill the inlet"): off the plane's take-off strip, west of the
++  // hangar, on raised, levelled gravel over the low wet ground and the inlet, with a lane out to the apron
++  yardWest: { minX: -3.0, maxX: 20.5, minZ: -16.6, maxZ: -3.0 },
++  yardLink: { minX: 20.5, maxX: 23.8, minZ: -7.4, maxZ: -3.0 },
+   // Layout step 2: the north building's plot (the building, a skirt round it, and on the east side up to the
+   // pass, where its dock door opens onto the haul road)
+   north: { minX: 23.4, maxX: 51.5, minZ: -74.4, maxZ: -33.0 },
+@@ -62,7 +66,7 @@ const WORKSHOP_LAND = {
+   y: WORKSHOP_PAD_Y, blend: 3.2, blendNorth: 9, shore: 1.4
+ };
+ // Every piece of the Workshop's levelled land (the north land only once the field exists)
+-const WORKSHOP_LAND_RECTS = [WORKSHOP_LAND.pad, WORKSHOP_LAND.lane, WORKSHOP_LAND.hangar, WORKSHOP_LAND.apron, WORKSHOP_LAND.road, WORKSHOP_LAND.north, WORKSHOP_LAND.eastRoad, WORKSHOP_LAND.pass, WORKSHOP_LAND.yard];
++const WORKSHOP_LAND_RECTS = [WORKSHOP_LAND.pad, WORKSHOP_LAND.lane, WORKSHOP_LAND.hangar, WORKSHOP_LAND.apron, WORKSHOP_LAND.yardWest, WORKSHOP_LAND.yardLink, WORKSHOP_LAND.road, WORKSHOP_LAND.north, WORKSHOP_LAND.eastRoad, WORKSHOP_LAND.pass, WORKSHOP_LAND.yard];
+ // The hangar and assembly high bay: a single big bay beside the Workshop (west, north of the
+ // helipad) for his biggest projects and vehicles: an ultralight with a 10 m span (16 units), a
+ // pickup with its trailer, the dump truck, the mixer truck. A wide, tall roll-up door faces the
+@@ -179,7 +183,7 @@ function workshopLandAt(x, z, base) {
+       if (slab !== null) return slab - 0.03;
+       let k = 1;
+       // (the north land and its slopes are all north of z -5: skip it for the valley's points)
+-      const rects = z > -5 ? WORKSHOP_LAND_RECTS.slice(0, 4) : WORKSHOP_LAND_RECTS;   // (the pass's mouth eases over 8 units, so z > -15.6 is never touched)
++      const rects = z > -5 ? WORKSHOP_LAND_RECTS.slice(0, 6) : WORKSHOP_LAND_RECTS;   // (the pass's mouth eases over 8 units, so z > -15.6 is never touched)
+       rects.forEach(r => {
+         const d = workshopRectDist(r, x, z);
+         const blend = d.dzS > 0 && r.blendS ? r.blendS : r.blend || (d.dzN > 0 ? L.blendNorth : d.dzS > 0 && r === L.lane ? L.shore : L.blend);

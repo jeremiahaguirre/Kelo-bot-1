@@ -1,0 +1,140 @@
+[22.9s] TOAST 🌙 Kelo-1 formed a core memory
+[22.9s] MOOD Walking to the Stand-up electric scooter | SAY Time to really learn riding the bike. I'll take it slow and get a feel for the controls.
+[29.7s] TOAST 🎯 Kelo-1 set himself a goal: Build a real birdhouse
+[36.5s] TOAST ✨ Kelo-1 discovered that things are buried on the island
+[43.4s] ACTION send tool A sturdy shovel clicked
+[45.6s] ACTION Learn fdm clicked
+[47.8s] ACTION Learn haasvs1 clicked
+[54.4s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[54.4s] TOAST 🧭 Kelo-1 discovered Kelo-1 Storehouse!
+[54.4s] TOAST 📘 Kelo-1 will learn Prusa FDM printer when free
+[54.4s] TOAST 📘 Kelo-1 will learn Haas VS-1 when free
+[54.4s] MOOD Practising riding the bike (run 1 of 2) | SAY Time to really learn riding the bike. I'll take it slow and get a feel for the controls.
+[143.0s] MOOD Bringing the bike home | SAY Time to really learn riding the bike. I'll take it slow and get a feel for the controls.
+[244.7s] TOAST 🎓 Kelo-1 got better at riding the bike: level 1
+[244.7s] MOOD Researching the Prusa FDM printer | SAY Before I run the Prusa FDM printer I want to know how it's really done, and what it needs.
+[258.5s] TOAST 🧭 Kelo-1 discovered NetNode Internet & GitHub Hub!
+[258.5s] TOAST 🧭 Kelo-1 discovered Okanagan Post Office!
+[286.7s] TOAST 📘 Kelo-1 researched the Prusa FDM printer
+[286.7s] TOAST 🧵 Kelo-1 asked for a spool of pla filament
+[286.7s] TOAST 🏭 Kelo-1 asked for what the Prusa FDM printer needs
+[286.7s] MOOD Learned how the Prusa FDM printer works | SAY For the Prusa FDM printer I still need spool of pla filament. I asked you for filament.
+[287.3s] ACTION bell ["A 3D printer","A sturdy shovel"]
+[289.8s] ACTION send material A spool of PLA filament clicked
+[293.1s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[293.1s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[293.1s] TOAST 📮 Kelo-1 formed a core memory
+[293.1s] MOOD Post Office | SAY I went down for the mail. 2 things waiting, a 3d printer first.
+[297.2s] TOAST ✨ Daily wish done: Earn $50 together today (+20 Bond)
+[301.9s] STATUS {"mail":["A 3D printer","A sturdy shovel","A spool of PLA filament"],"reqs":[],"known":["fdm","printbench"],"ready":{"fdm":false,"haasvs1":false},"cycles":[],"made":[],"kept":{},"panel":[],"busy":[false,false,true,false,false]}
+[333.7s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[333.7s] MOOD Unwrapping 3D printer | SAY I went down for the mail. 2 things waiting, a 3d printer first.
+[337.5s] TOAST 🪨 Kelo-1 decided: Take apart the 3D printer
+[337.5s] TOAST 🕯️ Kelo-1 decided: Find the perfect spot for the sturdy shovel
+[337.5s] TOAST 💡 New concept: Filament Refueling Loop
+[337.5s] TOAST 🗺️ Kelo-1 decided: Try out the spool of PLA filament
+[337.5s] MOOD Try out the spool of PLA filament | SAY I decided to try out the spool of PLA filament. Nobody planned this. I just wanted to, because yesterday he was afraid to.
+[340.1s] ACTION send tool Climbing rope and carabiners clicked
+[341.8s] ACTION send place A lakeside dock clicked
+[342.7s] ACTION Run fdm clicked shelf= ["A 3D printer"]
+[347.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[347.0s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[347.0s] TOAST ⚙️ Kelo-1 will run Prusa FDM printer when free
+[347.8s] ACTION bell ["Climbing rope and carabiners","A lakeside dock"]
+[351.6s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[351.6s] MOOD Post Office | SAY The post office had 2 things for me, starting with climbing rope and carabiners.
+[356.2s] TOAST 🪨 Kelo-1 formed a core memory
+[368.3s] TOAST 📬 Kelo-1 picked up 2 items from the post office
+[368.3s] TOAST 🪁 Kelo-1 decided: Build something around the Climbing rope and carabiners
+[368.3s] TOAST 🌱 New concept: Lakeside Sound Ethic
+[368.3s] TOAST 🪶 Kelo-1 decided: Test the limits of the lakeside dock
+[368.3s] MOOD Test the limits of the lakeside dock | SAY I decided to test the limits of the lakeside dock. Nobody planned this. I just wanted to, to leave something for the next visitor.
+[385.0s] MOOD Researching the Haas VS-1 | SAY Before I run the Haas VS-1 I want to know how it's really done, and what it needs.
+[454.4s] TOAST 📘 Kelo-1 researched the Haas VS-1
+[454.4s] TOAST 🎓 Milestone: Polymath (3 Skills) (+25 Bond)
+[454.4s] TOAST ⚙️ Kelo-1 sent you a Workshop list for the Haas VS-1
+[454.4s] MOOD Learned how the Haas VS-1 works | SAY For the Haas VS-1 I still need block of 6061 aluminium, set of carbide end mills, 3 inch face mill with carbide inserts, 6 inch kurt machining vise, 5 gal pail of water-s
+[457.0s] ACTION send joblist Workshop list: Haas VS-1 clicked
+[461.1s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[461.1s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[461.1s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[461.1s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[461.1s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[461.1s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[461.9s] ACTION bell ["A block of 6061 aluminium","A set of carbide end mills","A 3 inch face mill with carbide inserts","A 6 inch Kurt machining vise","A 5 gal pail of water-soluble coolant","A pair of safety glasses"]
+[466.0s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[466.0s] MOOD Post Office | SAY Off to the post office: a block of 6061 aluminium and 5 more waiting for me.
+[498.7s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[498.7s] TOAST 🌌 Kelo-1 decided: Take a closer look at the block of 6061 aluminium
+[498.7s] TOAST 🌱 New concept: Carbide Beetle Ethic
+[498.7s] TOAST 🪨 Kelo-1 decided: Share the set of carbide end mills
+[498.7s] TOAST 🔭 Kelo-1 decided: Study the 3 inch face mill with carbide inserts
+[498.7s] MOOD Study the 3 inch face mill with carbide inserts | SAY I decided to study the 3 inch face mill with carbide inserts. Nobody planned this. I just wanted to, to understand it better.
+[507.3s] MOOD Looking up sunflowers photos | SAY I'm going to look at photos of "sunflowers" at NetNode for a while.
+[544.6s] ACTION bell ["A 6 inch Kurt machining vise","A 5 gal pail of water-soluble coolant","A pair of safety glasses"]
+[548.6s] TOAST 🔔 Kelo-1 heard the bell. He will go when he is ready.
+[568.6s] MOOD Walking to the Stand-up electric scooter | SAY I heard the post office bell! I'll pick up the mail after I finish "Looking up sunflowers photos".
+[572.5s] MOOD Putting away 7 things | SAY Taking my new things to the Storehouse.
+[588.2s] MOOD Heading to the Workshop | SAY Taking my new things to the Storehouse.
+[601.0s] STATUS {"mail":["A 6 inch Kurt machining vise","A 5 gal pail of water-soluble coolant","A pair of safety glasses"],"reqs":["Why Did I Want to Take apart the 3D printer?"],"known":["fdm","printbench","haasvs1"],"ready":{"fdm":true,"haasvs1":false},"cycles":[],"made":[],"kept":{},"panel":[],"busy":[false,true,false,false,false]}
+[618.8s] TOAST 🧭 Kelo-1 discovered Kelo-1 Disposal Pit!
+[649.1s] TOAST 🧭 Kelo-1 discovered Eastern Cliff Ridge (18.5, -21.0)!
+[673.8s] TOAST 🧭 Kelo-1 discovered Kelo-1's Workshop!
+[718.9s] MOOD Checking in sturdy shovel for storage (BAY A-02) | SAY Logging sturdy shovel into the AS/RS terminal...
+[723.0s] MOOD Placing sturdy shovel on intake conveyor -> BAY A-02 | SAY Logging sturdy shovel into the AS/RS terminal...
+[726.9s] MOOD Scanning & routing sturdy shovel on conveyor (BAY A-02) | SAY Logging sturdy shovel into the AS/RS terminal...
+[731.2s] MOOD Placing spool of PLA filament on intake conveyor -> BAY A-03 | SAY Logging sturdy shovel into the AS/RS terminal...
+[735.0s] MOOD Scanning & routing spool of PLA filament on conveyor (BAY A-03) | SAY Logging sturdy shovel into the AS/RS terminal...
+[738.7s] MOOD Placing Climbing rope and carabiners on intake conveyor -> BAY A-04 | SAY Logging sturdy shovel into the AS/RS terminal...
+[742.5s] MOOD Scanning & routing Climbing rope and carabiners on conveyor (BAY A-04) | SAY Logging sturdy shovel into the AS/RS terminal...
+[746.3s] MOOD Stored Climbing rope and carabiners in BAY A-04 | SAY Logging sturdy shovel into the AS/RS terminal...
+[750.1s] MOOD Placing lakeside dock on intake conveyor -> BAY A-05 | SAY Logging sturdy shovel into the AS/RS terminal...
+[753.8s] MOOD Scanning & routing lakeside dock on conveyor (BAY A-05) | SAY Logging sturdy shovel into the AS/RS terminal...
+[757.5s] MOOD Stored lakeside dock in BAY A-05 | SAY Logging sturdy shovel into the AS/RS terminal...
+[761.1s] TOAST 📘 Kelo-1 formed a core memory
+[761.1s] MOOD Retrieving the spool of PLA filament from the Storehouse | SAY All put away: A sturdy shovel, A spool of PLA filament, Climbing rope and carabiners and 4 more. The shelves are filling up.
+[764.9s] MOOD Retrieving A spool of PLA filament from BAY A-03... | SAY Looking up A spool of PLA filament on the terminal — BAY A-03...
+[769.0s] MOOD A spool of PLA filament arrived at pickup! | SAY A spool of PLA filament arrived on the conveyor!
+[776.9s] MOOD Walking to the Stand-up electric scooter | SAY Carrying spool of PLA filament over to the Prusa FDM printer.
+[808.5s] MOOD Heading to the Workshop | SAY Carrying spool of PLA filament over to the Prusa FDM printer.
+[837.3s] MOOD Slicing the model and levelling the bed | SAY Slice, level, heat up. PLA at 215, the bed at 60.
+[842.2s] MOOD Printing a PETG bracket | SAY The Prusa FDM printer runs by itself now: about 3 h. I'll come back for it.
+[843.2s] CYCLE fdm started {"key":"fdm","product":"An FDM-printed PETG bracket","alone":true,"startAt":1797228858038,"durMs":5400000,"left":5397114} made= [] kept= {"a spool of pla filament":1}
+[854.4s] shot fdm-started
+[857.7s] MOOD Looking up how to use a shovel | SAY Before I touch the sturdy shovel, I want to know how it's meant to work.
+[902.0s] STATUS {"mail":["A 6 inch Kurt machining vise","A 5 gal pail of water-soluble coolant","A pair of safety glasses"],"reqs":["Why Did I Want to Take apart the 3D printer?"],"known":["fdm","printbench","haasvs1"],"ready":{"fdm":true,"haasvs1":false},"cycles":[{"key":"fdm","product":"An FDM-printed PETG bracket","alone":true,"startAt":1797228858038,"durMs":5400000,"left":5338056}],"made":[],"kept":{"a spool of pla filament":1},"panel":["FDM printer: running, about 2 h 58 min left"],"busy":[true,false,false,true,false]}
+[905.2s] TOAST 📘 Kelo-1 learned how to use a shovel
+[905.2s] MOOD Learned how to use a shovel | SAY So: Step on the blade to push it in, lever the handle back, then lift and throw the dirt.
+[906.1s] ACTION bell ["A 6 inch Kurt machining vise","A 5 gal pail of water-soluble coolant","A pair of safety glasses"]
+[909.9s] TOAST 🚶 Kelo-1 headed over to Post Office!
+[909.9s] MOOD Post Office | SAY The post office had 3 things for me, starting with a 6 inch kurt machining vise.
+[949.8s] TOAST 📬 Kelo-1 picked up 3 items from the post office
+[949.8s] TOAST ⚗️ New concept: Machining Ridge Loop
+[949.8s] TOAST 🗺️ Kelo-1 decided: Take apart the 6 inch Kurt machining vise
+[949.8s] TOAST 🎵 Kelo-1 decided: Study the 5 gal pail of water-soluble coolant
+[949.8s] TOAST 🔧 Kelo-1 decided: Find the perfect spot for the pair of safety glasses
+[949.8s] MOOD Find the perfect spot for the pair of safety glasses | SAY I decided to find the perfect spot for the pair of safety glasses. Nobody planned this. I just wanted to, to see what happens.
+[952.1s] ACTION send place A tiny observatory on the peak clicked
+[952.1s] ACTION Run haasvs1 (hold for one look-only shot) clicked shelf= ["A 3D printer","A sturdy shovel","Climbing rope and carabiners","A lakeside dock","A block of 6061 aluminium","A set of carbide end mills","A 3 inch face mill with carbide inserts"]
+[955.3s] TOAST 📮 Your request is at the post office. Kelo-1 will pick it up when he chooses.
+[955.3s] TOAST ⚙️ Kelo-1 will run Haas VS-1 when free
+[966.6s] MOOD Walking to the Stand-up electric scooter | SAY I decided to find the perfect spot for the pair of safety glasses. Nobody planned this. I just wanted to, to see what happens.
+[995.7s] MOOD Parking the Stand-up electric scooter at its bay | SAY I decided to find the perfect spot for the pair of safety glasses. Nobody planned this. I just wanted to, to see what happens.
+[1084.0s] MOOD Putting away 3 things | SAY Taking my new things to the Storehouse.
+[1103.9s] MOOD Placing 6 inch Kurt machining vise on intake conveyor -> BAY A-03 | SAY Logging 6 inch Kurt machining vise into the AS/RS terminal...
+[1107.6s] MOOD Scanning & routing 6 inch Kurt machining vise on conveyor (BAY A-03) | SAY Logging 6 inch Kurt machining vise into the AS/RS terminal...
+[1111.4s] MOOD Stored 6 inch Kurt machining vise in BAY A-03 | SAY Logging 6 inch Kurt machining vise into the AS/RS terminal...
+[1115.2s] MOOD Placing 5 gal pail of water-soluble coolant on intake conveyor -> BAY A-09 | SAY Logging 6 inch Kurt machining vise into the AS/RS terminal...
+[1119.1s] MOOD Scanning & routing 5 gal pail of water-soluble coolant on conveyor (BAY A-09) | SAY Logging 6 inch Kurt machining vise into the AS/RS terminal...
+[1122.9s] MOOD Placing pair of safety glasses on intake conveyor -> BAY A-10 | SAY Logging 6 inch Kurt machining vise into the AS/RS terminal...
+[1127.1s] MOOD Scanning & routing pair of safety glasses on conveyor (BAY A-10) | SAY Logging 6 inch Kurt machining vise into the AS/RS terminal...
+[1131.1s] MOOD Stored pair of safety glasses in BAY A-10 | SAY Logging 6 inch Kurt machining vise into the AS/RS terminal...
+[1134.7s] TOAST 📘 Kelo-1 formed a core memory
+[1134.7s] MOOD Retrieving the block of 6061 aluminium from the Storehouse | SAY All put away: A 6 inch Kurt machining vise, A 5 gal pail of water-soluble coolant, A pair of safety glasses. The shelves are filling up.
+[1138.8s] MOOD Retrieving A block of 6061 aluminium from BAY A-06... | SAY Looking up A block of 6061 aluminium on the terminal — BAY A-06...
+[1142.6s] MOOD A block of 6061 aluminium arriving on conveyor belt (BAY A-06) | SAY Looking up A block of 6061 aluminium on the terminal — BAY A-06...
+[1146.6s] MOOD A block of 6061 aluminium arrived at pickup! | SAY A block of 6061 aluminium arrived on the conveyor!
+[1154.3s] MOOD Retrieving the set of carbide end mills from the Storehouse | SAY A block of 6061 aluminium arrived on the conveyor!
+[1158.2s] MOOD Retrieving A set of carbide end mills from BAY A-07... | SAY Looking up A set of carbide end mills on the terminal — BAY A-07...
+[1162.1s] MOOD A set of carbide end mills arriving on conveyor belt (BAY A-07) | SAY Looking up A set of carbide end mills on the terminal — BAY A-07...
+[1166.1s] MOOD A set of carbide end mills arrived at pickup! | SAY A set of carbide end mills arrived on the conveyor!

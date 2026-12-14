@@ -1,0 +1,324 @@
+diff --git a/js/machinepark.js b/js/machinepark.js
+index 9b73537..8025c7f 100644
+--- a/js/machinepark.js
++++ b/js/machinepark.js
+@@ -21,7 +21,10 @@ const MACHINE_PARK_BAYS = [
+ ];
+ const MACHINE_PARK_OVERFLOW = [-24.0, -30.4, -36.8, -43.2, -49.6, -56.0].map(x => [x, -161, -Math.PI / 2]);
+ // (the truck's door, on its left, faces the gap between the two; so does the excavator's, its nose the other way)
+-const YARD_HEAVY_BAYS = [[25.6, 0.9, 0], [25.6, -4.4, Math.PI]];
++// (the yard's work bay for the dump truck and its spare one were on the airplane's take-off strip; since the yard
++// moved west of the hangar, 2026-12-14, both machines live in the Machine Park: YARD_HEAVY_BAYS_OLD, for old saves)
++const YARD_HEAVY_BAYS = [];
++const YARD_HEAVY_BAYS_OLD = [[25.6, 0.9, 0], [25.6, -4.4, Math.PI]];
+ const PARK_HEAVY = new Set(['truck', 'excavator', 'dozer', 'grader', 'soilroller', 'tandemroller', 'paver', 'mixer']);
+ const PARK_VALLEY = new Set(['truck']);
+ 
+@@ -34,7 +37,7 @@ function parkBaysFor(kind) {
+       const len = PARK_KIND_LEN[kind] || 9, fit = MACHINE_PARK_BAYS.filter(b => len <= PARK_BAY_MAX_LEN(b));
+       const bays = fit.length ? [...fit, ...MACHINE_PARK_BAYS.filter(b => !fit.includes(b))] : [...MACHINE_PARK_BAYS];
+       const all = [...bays, ...MACHINE_PARK_OVERFLOW];
+-      if (kind === 'truck') return [YARD_HEAVY_BAYS[0], ...all];
++      if (kind === 'truck' && YARD_HEAVY_BAYS.length) return [YARD_HEAVY_BAYS[0], ...all];
+       return all;
+     }
+ // The footprint a parked heavy machine covers (for keeping small vehicles' bays clear)
+@@ -73,12 +76,12 @@ if (typeof registerVehicle === 'function') {
+ }
+ // Old saves: heavy machines on old bays go to their new ones (once)
+ function parkMoveOld() {
+-      if (!state.vehicles || state.machineParkV === 4) return;
+-      const oldSpots = [[26.5, 0.6], [26.5, -4.6], ...(typeof YARD_SLOTS !== 'undefined' ? YARD_SLOTS : []), ...((typeof rwParkingSlots === 'function' && rwParkingSlots()) || [])];
++      if (!state.vehicles || state.machineParkV === 5) return;
++      const oldSpots = [[26.5, 0.6], [26.5, -4.6], ...YARD_HEAVY_BAYS_OLD, ...(typeof YARD_SLOTS_OLD !== 'undefined' ? YARD_SLOTS_OLD : []), ...(typeof YARD_SLOTS !== 'undefined' ? YARD_SLOTS : []), ...((typeof rwParkingSlots === 'function' && rwParkingSlots()) || [])];
+       state.vehicles.forEach(v => {
+         if (!PARK_HEAVY.has(v.kind)) return;
+         // (v3 parked the excavator in the yard's second bay: it now lives in the Machine Park)
+-        const spots = v.kind === 'excavator' ? [...oldSpots, YARD_HEAVY_BAYS[1]] : oldSpots;
++        const spots = oldSpots;
+         if (!spots.some(([x, z]) => Math.hypot(v.x - x, v.z - z) < 0.6)) return;
+         const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
+         const bays = v.kind === 'mixer' && type && typeof parkingSlotsFor === 'function' ? parkingSlotsFor(type, v.name) : parkBaysFor(v.kind);
+@@ -87,7 +90,7 @@ function parkMoveOld() {
+           : bays.find(([x, z]) => !state.vehicles.some(o => o !== v && Math.hypot(o.x - x, o.z - z) < 3.2));
+         if (bay) Object.assign(v, { x: bay[0], z: bay[1], rotY: bay[2] !== undefined ? bay[2] : 0 });
+       });
+-      state.machineParkV = 4;
++      state.machineParkV = 5;
+       if (typeof renderVehicles3D === 'function') renderVehicles3D();
+     }
+ // Relocate any saved vehicle stuck inside or clipping the Workshop front glass wall back to its proper bay
+@@ -122,7 +125,7 @@ function parkUnstickFromWorkshop() {
+       }
+     }
+ window.addEventListener('DOMContentLoaded', () => {
+-  setTimeout(() => { try { parkMoveOld(); parkUnstickFromWorkshop(); } catch (e) { console.warn('machinepark:', e); } }, 50);
++  setTimeout(() => { try { parkMoveOld(); if (typeof vehicleYardMoveOld === 'function') vehicleYardMoveOld(); parkUnstickFromWorkshop(); } catch (e) { console.warn('machinepark:', e); } }, 50);
+   setTimeout(() => { try { parkUnstickFromWorkshop(); } catch (e) {} }, 1200);
+ });
+ // The Machine Park counts as a parking area (a road, for the route planner; nothing grows or is dug there)
+diff --git a/js/manoeuvre.js b/js/manoeuvre.js
+index d72876b..a771367 100644
+--- a/js/manoeuvre.js
++++ b/js/manoeuvre.js
+@@ -165,6 +165,14 @@ function manParkingBays(me) {
+       return bays;
+     }
+ 
++// In the vehicle yard (js/vehicles.js) he keeps half a unit (0.31 m) off the parked vehicles and everything
++// else: the planner keeps 0.25 itself (drvInBox's pad), so the footprint it plans with is 0.25 wider each way
++const MAN_YARD_MARGIN = 0.25;
++function manYardMe(me, x, z) {
++      if (!me || typeof inParkingArea !== 'function' || !inParkingArea(x, z, 1)) return me;
++      return Object.assign({}, me, { half: me.half + MAN_YARD_MARGIN, len: me.len + 2 * MAN_YARD_MARGIN });
++    }
++
+ // Called from the route planner (driving.js findPath wrapper) with the route it found
+ function manConsider(from, route, to, force = false) {
+       const me = drvRiding();
+@@ -177,7 +185,7 @@ function manConsider(from, route, to, force = false) {
+         if (manState.tried === key) return false;
+         manState.tried = key;
+         const rot = bay[2] !== undefined ? bay[2] : 0;
+-        const traj = manPlan({ x: from.x, z: from.z, h }, { x: bay[0], z: bay[1], h: rot + Math.PI / 2 }, me, { tol: 0.5, tolH: 0.08, maxExp: 70000 });
++        const traj = manPlan({ x: from.x, z: from.z, h }, { x: bay[0], z: bay[1], h: rot + Math.PI / 2 }, manYardMe(me, bay[0], bay[1]), { tol: 0.5, tolH: 0.08, maxExp: 120000 });
+         if (traj) { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding }); return true; }
+       }
+       // the route starts well off its heading, or it stands in a bay: a manoeuvre onto the route
+@@ -198,7 +206,7 @@ function manConsider(from, route, to, force = false) {
+       const key = `${Math.round(from.x)},${Math.round(from.z)}>${Math.round(P.x)},${Math.round(P.z)}`;
+       if (manState.tried === key && !force) return false;
+       manState.tried = key;
+-      const traj = manPlan({ x: from.x, z: from.z, h }, { x: P.x, z: P.z, h: dirH }, me, { tol: 1.5, tolH: 0.45 });
++      const traj = manPlan({ x: from.x, z: from.z, h }, { x: P.x, z: P.z, h: dirH }, manYardMe(me, from.x, from.z), { tol: 1.5, tolH: 0.45 });
+       if (traj) Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding });
+       return !!traj;
+     }
+diff --git a/js/scene.js b/js/scene.js
+index 73cbb43..05088e9 100644
+--- a/js/scene.js
++++ b/js/scene.js
+@@ -1176,7 +1176,7 @@ function buildValleyScenery3D() {
+       // (boxes use the circle their building had before (placeR / legacy), so every seeded tree keeps its spot and id)
+       const clearOf = (x, z, r) => !worldObstacles.some(o => o.legacy ? o.legacy.some(c => Math.hypot(x - c.x, z - c.z) < c.r + r) : Math.hypot(x - o.x, z - o.z) < (o.placeR ?? o.r) + r)
+         && !Object.values(TOWN_LOCATIONS).some(l => Math.hypot(x - l.x, z - l.z) < r + 2.2)
+-        && !(typeof inParkingArea === 'function' && inParkingArea(x, z, r))
++        && !(typeof inOldParkingArea === 'function' ? inOldParkingArea(x, z, r) : typeof inParkingArea === 'function' && inParkingArea(x, z, r))
+         && !onKeloRoad(x, z, r) && !(typeof inTown === 'function' && inTown(x, z) && z < valleyFootZ(x) + 6) && z < 7.5;
+       // Seeded, so every tree is in the same place each visit and can be chopped for good (js/landscape.js)
+       const treeRng = makeRng('kelo1-valley-trees');
+@@ -1239,7 +1239,7 @@ function buildValleyScenery3D() {
+       for (let i = 0; i < 14; i++) {
+         const x = (Math.random() - 0.5) * 60;
+         const z = -10 + Math.random() * 17;
+-        if (!clearOf(x, z, 1.0) || groundTooSteep(x, z)) continue;
++        if (!clearOf(x, z, 1.0) || groundTooSteep(x, z) || (typeof inParkingArea === 'function' && inParkingArea(x, z, 1.0))) continue;
+         const rockGeo = new THREE.DodecahedronGeometry(0.4 + Math.random() * 0.4, 1);
+         const rock = new THREE.Mesh(typeof roughenGeometry === 'function' ? roughenGeometry(rockGeo, 0.18, i + 3) : rockGeo, rockMat);
+         rock.scale.y = 0.6;
+@@ -1248,6 +1248,15 @@ function buildValleyScenery3D() {
+         scene.add(rock);
+         worldObstacles.push({ x, z, r: 0.6 });
+       }
++      // The vehicle yard's lot (moved off the airplane's strip, 2026-12-14) is clear: a seeded tree that stands on
++      // it is not there (placed first, as before, so every other tree keeps its place)
++      if (typeof VEHICLE_YARD !== 'undefined' && typeof inParkingArea === 'function') valleyTrees.forEach(t => {
++        if (t.removed || !inParkingArea(t.x, t.z, 1.0)) return;
++        scene.remove(t.group);
++        worldObstacles = worldObstacles.filter(o => o !== t.obstacle);
++        t.removed = true;
++        t.yardLot = true;
++      });
+     }
+ 
+ // A flat sign with text drawn on a canvas, readable from the front
+diff --git a/js/vehicles.js b/js/vehicles.js
+index 3fcedfb..4f2e9d2 100644
+--- a/js/vehicles.js
++++ b/js/vehicles.js
+@@ -16,9 +16,24 @@ const VEHICLE_TYPES = [
+   { kind: 'snowmobile', re: /snowmobile|snow ?machine/i, mode: 'snow', speed: 2.2, scale: 2.6, seatY: 0.6 },
+   { kind: 'air', re: /helicopter|hot.?air balloon|glider|gyrocopter/i, mode: 'air', speed: 2.8, scale: 2.8, seatY: 0.6 }
+ ];
+-// The vehicle yard: a gravel lot east of the Post Office, two columns of three bays (vehicles face +x)
+-const VEHICLE_YARD = { minX: 17.4, maxX: 32.2, minZ: -6.2, maxZ: 3.8 };
+-const YARD_SLOTS = [[21.4, -4.6], [21.4, -1.2], [21.4, 2.2], [28.4, -4.6], [28.4, -1.2], [28.4, 2.2]];
++// The vehicle yard (Jeremiah, 2026-12-14, "B1"): a gravel lot west of the hangar, on levelled ground over the
++// old inlet (js/workshopbuilding.js WORKSHOP_LAND.yardWest), off the airplane's take-off strip. Four bays at real
++// size (3.3 units apart: a pickup is 2.26 wide, with 0.5 clear each side), noses north onto the lane that runs
++// east to the hangar's apron; two west of the building on the lot's south side, two east of it.
++// (The old yard, east of the Post Office at x 17.4-32.2, lay across the strip: YARD_SLOTS_OLD, for old saves.)
++const VEHICLE_YARD = { minX: -4.2, maxX: 17.2, minZ: -23.2, maxZ: -3.1 };
++const VEHICLE_YARD_SOUTH = { minX: -5.9, maxX: 5.6, minZ: -31.5, maxZ: -23.2 };   // (the three south bays' row)
++const YARD_SLOTS = [[-4.3, -26.2, Math.PI / 2], [-0.8, -26.2, Math.PI / 2], [2.7, -26.2, Math.PI / 2], [11.0, -19.6, Math.PI]];
++const YARD_KERBS = [[5.6, -31.6, 5.6, -23.2], [-5.9, -31.6, 5.6, -31.6]];
++const YARD_SLOTS_OLD = [[21.4, -4.6], [21.4, -1.2], [21.4, 2.2], [28.4, -4.6], [28.4, -1.2], [28.4, 2.2]];
++// (the valley's seeded trees, flowers and boulders are still placed as if the yard were where it was: one
++// placed or skipped differently changes every later one; js/scene.js clears any on the new lot afterwards)
++const VEHICLE_YARD_OLD = { minX: 17.4, maxX: 32.2, minZ: -6.2, maxZ: 3.8 };
++function inOldParkingArea(x, z, r = 0) {
++      const y = VEHICLE_YARD_OLD;
++      return (x > y.minX - r && x < y.maxX + r && z > y.minZ - r && z < y.maxZ + r)
++        || [...AIR_SLOTS, ...BALLOON_SLOTS].some(([px, pz]) => Math.hypot(x - px, z - pz) < PAD_RADIUS + r);
++    }
+ // Helicopters need room for their rotors: a helipad past the yard. Balloons launch from the meadow.
+ const AIR_SLOTS = [[SITE.helipad.x, SITE.helipad.z]];   // (map 2026: the helipad's own site, js/sitedata.js SITE.helipad; it was at 38.5, -2)
+ // (map 2026: the balloon field is the open west meadow, js/sitedata.js SITE.balloonField; the spots it
+@@ -32,8 +47,8 @@ const BOAT_ROT_Y = -Math.PI / 2;
+ 
+ // Keep trees and rocks off the yard (js/scene.js asks before placing scenery)
+ function inParkingArea(x, z, r = 0) {
+-      const y = VEHICLE_YARD;
+-      return (x > y.minX - r && x < y.maxX + r && z > y.minZ - r && z < y.maxZ + r)
++      const inR = y => x > y.minX - r && x < y.maxX + r && z > y.minZ - r && z < y.maxZ + r;
++      return inR(VEHICLE_YARD) || inR(VEHICLE_YARD_SOUTH)
+         || [...AIR_SLOTS, ...BALLOON_SLOTS].some(([px, pz]) => Math.hypot(x - px, z - pz) < PAD_RADIUS + r);
+     }
+ 
+@@ -89,7 +104,7 @@ function parkingSlotOccupied(x, z, type, others, rotY) {
+     }
+ 
+ function overflowParkingSlot(slots, type, others) {
+-      const anchor = slots && slots.length ? slots[slots.length - 1] : [21.4, -4.6, 0];
++      const anchor = slots && slots.length ? slots[slots.length - 1] : YARD_SLOTS[0];
+       const baseRot = anchor[2] !== undefined ? anchor[2] : (type && type.mode === 'water' ? BOAT_ROT_Y : 0);
+       if (type && type.mode === 'water') {
+         for (let step = 1; step <= 24; step++) {
+@@ -287,6 +302,31 @@ function renderVehicles3D() {
+       if (!dockGroup && state.vehicles.some(v => v.kind === 'boat')) buildDock3D();
+     }
+ 
++// Old saves (Jeremiah, 2026-12-14): a vehicle parked in the old yard (on the airplane's take-off strip) moves to a
++// bay of the new one when the save loads, once (state.vehicleYardV); heavy machines go to the Machine Park
++// (js/machinepark.js). Logged once, with a diary line when anything moved.
++function vehicleYardMoveOld() {
++      if (!Array.isArray(state.vehicles) || state.vehicleYardV === 2) return [];
++      const O = VEHICLE_YARD_OLD, moved = [];
++      state.vehicles.forEach(v => {
++        if (!Number.isFinite(v.x) || !(v.x > O.minX && v.x < O.maxX && v.z > O.minZ && v.z < O.maxZ)) return;
++        const type = vehicleTypeFor(v.name);
++        if (!type || type.mode !== 'land' || (typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(type.kind))) return;
++        const slot = pickFreeParkingSlot(parkingSlotsFor(type, v.name), type, v.name, v);
++        if (!slot) return;
++        moved.push(v.name);
++        Object.assign(v, { x: slot[0], z: slot[1], rotY: slot[2] !== undefined ? slot[2] : 0 });
++      });
++      state.vehicleYardV = 2;
++      if (moved.length) {
++        console.log('vehicle yard: moved off the old yard:', JSON.stringify(moved));
++        if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'In the yard', location: 'the vehicle yard', mood: '🅿️ The yard has moved',
++          vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
++          text: `Dear Diary, the vehicle yard is west of the hangar now, off my airplane's take-off strip. I parked ${moved.map(n => String(n).replace(/^an? /i, 'my ')).join(' and ')} in the new bays. Nothing of mine is lost.` });
++      }
++      return moved;
++    }
++
+ // Gravel ground, painted bay lines and a sign for the yard
+ function buildVehicleYard3D() {
+       if (!terrainGroundMesh) return;
+@@ -304,13 +344,19 @@ function buildVehicleYard3D() {
+       const paint = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
+       const lines = new THREE.Group();
+       // Lines between the bays, laid in short pieces so they follow the ground
+-      [-6.3, -2.9, 0.5, 3.9].forEach(z => [[18.0, 24.8], [25.0, 31.8]].forEach(([x0, x1]) => {
+-        for (let x = x0; x < x1; x += 0.6) {
+-          const seg = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.02, 0.12), paint);
+-          seg.position.set(x + 0.3, getAnalyticalGroundHeight(x + 0.3, z) + 0.03, z);
+-          lines.add(seg);
+-        }
+-      }));
++      // (each bay: its two sides, 1.65 units out from its middle, along its length of 7.6, in its own heading)
++      YARD_SLOTS.forEach(([bx, bz, br]) => {
++        const r = br || 0, fx = Math.cos(r), fz = -Math.sin(r), sx = Math.sin(r), sz = Math.cos(r);
++        [-1.65, 1.65].forEach(off => {
++          for (let u = -3.8; u < 3.8; u += 0.6) {
++            const x = bx + fx * (u + 0.3) + sx * off, z = bz + fz * (u + 0.3) + sz * off;
++            const seg = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.02, 0.12), paint);
++            seg.position.set(x, getAnalyticalGroundHeight(x, z) + 0.03, z);
++            seg.rotation.y = r;
++            lines.add(seg);
++          }
++        });
++      });
+       // Each helipad gets a painted ring and a big H
+       const yellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.9 });
+       AIR_SLOTS.forEach(([px, pz]) => {
+@@ -338,9 +384,12 @@ function buildVehicleYard3D() {
+       const stopMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.75 });
+       const bollardMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.5 });
+       const capMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.05, roughness: 0.3 });
+-      YARD_SLOTS.forEach(([bx, bz]) => {
++      YARD_SLOTS.forEach(([bx, bz, br]) => {
++        // (at the bay's back: vehicles back in, noses out to the drive)
++        const r = br || 0, x = bx - Math.cos(r) * 3.6, z = bz + Math.sin(r) * 3.6;
+         const ws = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 2.1), stopMat);
+-        ws.position.set(bx + 2.4, getAnalyticalGroundHeight(bx + 2.4, bz) + 0.07, bz);
++        ws.position.set(x, getAnalyticalGroundHeight(x, z) + 0.07, z);
++        ws.rotation.y = r;
+         ws.castShadow = false;
+         lines.add(ws);
+       });
+@@ -360,13 +409,26 @@ function buildVehicleYard3D() {
+       });
+       // Smooth gravel-to-yard entry/exit aprons connecting Main Street & Workshop Road
+       const apronMat = new THREE.MeshStandardMaterial({ color: 0x8d877c, roughness: 0.9 });
+-      [[17.8, -3.6], [30.5, 2.6]].forEach(([ax, az]) => {
++      [[20.6, -4.6]].forEach(([ax, az]) => {
+         const ap = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.04, 4.4), apronMat);
+         ap.position.set(ax, getAnalyticalGroundHeight(ax, az) + 0.02, az);
+         ap.castShadow = false;
+         lines.add(ap);
+       });
+ 
++      // A concrete kerb along the lot's lake edges (the south row's east side and its back), so nothing parked
++      // or turning runs onto the shore; solid, like a wall
++      const kerbMat = new THREE.MeshStandardMaterial({ color: 0xbdb8ad, roughness: 0.85 });
++      YARD_KERBS.forEach(([ax, az, bx, bz]) => {
++        const L = Math.hypot(bx - ax, bz - az), mx = (ax + bx) / 2, mz = (az + bz) / 2;
++        const k = new THREE.Mesh(new THREE.BoxGeometry(L, 0.2, 0.25), kerbMat);
++        k.position.set(mx, getAnalyticalGroundHeight(mx, mz) + 0.1, mz);
++        k.rotation.y = -Math.atan2(bz - az, bx - ax);
++        lines.add(k);
++      });
++      if (typeof addObstacle === 'function' && typeof obstacleWall === 'function' && !worldObstacles.some(o => o.yardKerb)) {
++        YARD_KERBS.forEach(([ax, az, bx, bz]) => addObstacle(obstacleWall(ax, az, bx, bz, 0.3, [], { yardKerb: true })));
++      }
+       scene.add(lines);
+       // The painted lines and bars never move: one draw per material (js/perf.js)
+       if (typeof mergeStaticMeshesSoon === 'function') mergeStaticMeshesSoon(lines);
+diff --git a/js/workshopbuilding.js b/js/workshopbuilding.js
+index dfce866..3b692aa 100644
+--- a/js/workshopbuilding.js
++++ b/js/workshopbuilding.js
+@@ -49,6 +49,13 @@ const WORKSHOP_LAND = {
+   // the hangar's rear door east to the haul road
+   apron: { minX: 23.4, maxX: 42.8, minZ: -8.0, maxZ: 0.0 },
+   road: { minX: 20.6, maxX: 63.5, minZ: -33.6, maxZ: -25.9 },
++  // The vehicle yard (Jeremiah, 2026-12-14, "B1: fill the inlet"): off the plane's take-off strip, west of the
++  // hangar, on raised, levelled gravel over the low wet ground and the inlet, with a lane out to the apron
++  // (the Disposal Pit at (20, -9) stays as it is: the lane passes north of it; the lake west and south is kept,
++  // the short blends only meet its edge)
++  yardWest: { minX: -6.2, maxX: 5.8, minZ: -32.0, maxZ: -3.0, blend: 1.2 },
++  yardCourt: { minX: 5.8, maxX: 17.4, minZ: -23.0, maxZ: -3.0, blend: 1.2 },
++  yardLink: { minX: 17.4, maxX: 23.8, minZ: -6.2, maxZ: -3.0, blend: 1.2 },
+   // Layout step 2: the north building's plot (the building, a skirt round it, and on the east side up to the
+   // pass, where its dock door opens onto the haul road)
+   north: { minX: 23.4, maxX: 51.5, minZ: -74.4, maxZ: -33.0 },
+@@ -62,7 +69,7 @@ const WORKSHOP_LAND = {
+   y: WORKSHOP_PAD_Y, blend: 3.2, blendNorth: 9, shore: 1.4
+ };
+ // Every piece of the Workshop's levelled land (the north land only once the field exists)
+-const WORKSHOP_LAND_RECTS = [WORKSHOP_LAND.pad, WORKSHOP_LAND.lane, WORKSHOP_LAND.hangar, WORKSHOP_LAND.apron, WORKSHOP_LAND.road, WORKSHOP_LAND.north, WORKSHOP_LAND.eastRoad, WORKSHOP_LAND.pass, WORKSHOP_LAND.yard];
++const WORKSHOP_LAND_RECTS = [WORKSHOP_LAND.pad, WORKSHOP_LAND.lane, WORKSHOP_LAND.hangar, WORKSHOP_LAND.apron, WORKSHOP_LAND.yardWest, WORKSHOP_LAND.yardCourt, WORKSHOP_LAND.yardLink, WORKSHOP_LAND.road, WORKSHOP_LAND.north, WORKSHOP_LAND.eastRoad, WORKSHOP_LAND.pass, WORKSHOP_LAND.yard];
+ // The hangar and assembly high bay: a single big bay beside the Workshop (west, north of the
+ // helipad) for his biggest projects and vehicles: an ultralight with a 10 m span (16 units), a
+ // pickup with its trailer, the dump truck, the mixer truck. A wide, tall roll-up door faces the
+@@ -179,7 +186,7 @@ function workshopLandAt(x, z, base) {
+       if (slab !== null) return slab - 0.03;
+       let k = 1;
+       // (the north land and its slopes are all north of z -5: skip it for the valley's points)
+-      const rects = z > -5 ? WORKSHOP_LAND_RECTS.slice(0, 4) : WORKSHOP_LAND_RECTS;   // (the pass's mouth eases over 8 units, so z > -15.6 is never touched)
++      const rects = z > -5 ? WORKSHOP_LAND_RECTS.slice(0, 7) : WORKSHOP_LAND_RECTS;   // (the pass's mouth eases over 8 units, so z > -15.6 is never touched)
+       rects.forEach(r => {
+         const d = workshopRectDist(r, x, z);
+         const blend = d.dzS > 0 && r.blendS ? r.blendS : r.blend || (d.dzN > 0 ? L.blendNorth : d.dzS > 0 && r === L.lane ? L.shore : L.blend);

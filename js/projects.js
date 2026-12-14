@@ -231,7 +231,9 @@ function megaWhyNotNow(p, t = megaNow()) {
       if (hr < MEGA_DAY_START || hr >= MEGA_DAY_END) return 'it is dark: I build in daylight';
       if (megaWork(p).restUntil > t) return 'I am taking a break';
       if (state.isSleeping) return 'I am asleep';
-      if ((Number(state.fullness) || 100) < 25) return 'I need to eat first';
+      // (before the needs routine takes him off to eat or drink at 35, js/needs.js needsTick: he stops first)
+      if ((Number.isFinite(Number(state.fullness)) ? Number(state.fullness) : 100) < 45) return 'I need to eat first';
+      if ((Number.isFinite(Number(state.hydration)) ? Number(state.hydration) : 100) < 45) return 'I need a drink first';
       if (typeof state.energy === 'number' && state.energy < 15) return 'I need to recharge first';
       return null;
     }
@@ -1380,9 +1382,14 @@ async function buildMegaStage(p, plan, originLabel) {
           const now = megaNow();
           if (p.status !== 'gathering') { stop = 'interrupted'; break; }
           if (!atSite()) {
-            // (something moved him off his spot: what, for the record, and back to it once before giving up)
-            const bp = state.botPos || {};
-            W.lastOff = { at: now, bot: [Math.round(bp.x * 10) / 10, Math.round(bp.z * 10) / 10], target: state.targetPos ? [Math.round(state.targetPos.x * 10) / 10, Math.round(state.targetPos.z * 10) / 10] : null, mood: String(state.moodTitle || '').slice(0, 60), say: String(state.speechBubble || '').slice(0, 60) };
+            // He is off his spot. If something else sent him (his hunger or thirst, a research trip, the cafe:
+            // their own routines run while he works and set where he goes) he lets them: the session stops with
+            // the work kept, and he comes back to it. Only if nothing else moved him (his target is still
+            // the work spot and he did not get there) does he walk back to it, once.
+            const bp = state.botPos || {}, tp = state.targetPos || work;
+            const sentAway = Math.hypot(tp.x - work.x, tp.z - work.z) > 1;
+            W.lastOff = { at: now, bot: [Math.round(bp.x * 10) / 10, Math.round(bp.z * 10) / 10], target: [Math.round(tp.x * 10) / 10, Math.round(tp.z * 10) / 10], sentAway, mood: String(state.moodTitle || '').slice(0, 60), say: String(state.speechBubble || '').slice(0, 60) };
+            if (sentAway) { stop = `something else came up (${String(state.moodTitle || 'another job').slice(0, 40)})`; break; }
             await megaWalkTo(work);
             last = megaNow();
             if (!atSite() || p.status !== 'gathering') { stop = 'interrupted'; break; }

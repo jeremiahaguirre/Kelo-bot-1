@@ -333,6 +333,30 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     assert.equal(await runInCtx(ctx, `buildUntil('st')`), true);
     assert.deepEqual([...runInCtx(ctx, 'megaItemsAtSite()')], []);
   });
+
+  it('if something else sends him off while he works (his hunger, a research trip) the session stops with the work kept; it does not fight it', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `megaWalkTo = async spot => { state.botPos = { x: spot.x, z: spot.z }; return true; };
+      { const L = megaLongTerm(); L.lt.megaProgress.ferry_pier = 4; L.api.saveLongTerm(L.lt, window.localStorage); }
+      state.projects.unshift({ id: 'sa', key: 'mega_ferry_pier_5', status: 'gathering', startedAt: 1 }); giveStage('mega_ferry_pier_5');
+`);
+    // a tick that moves him off with a different target, as eatSomething does
+    runInCtx(ctx, `var ticks = 0; const st = setTimeout; setTimeout = (fn, ms) => { if (ms === MEGA_TICK_MS && ++ticks === 6) { state.botPos = { x: state.botPos.x + 6, z: state.botPos.z }; state.targetPos = { x: 5, z: 12 }; } return st(fn, 0); };`);
+    const r = await runInCtx(ctx, `buildProject('sa')`);
+    assert.equal(r, 'stopped for now');
+    assert.match(runInCtx(ctx, 'state.speechBubble'), /something else came up/);
+    assert.equal(runInCtx(ctx, `state.projects[0].work.lastOff.sentAway`), true);
+    assert.ok(runInCtx(ctx, `state.projects[0].work.workedMs`) > 0);
+  });
+  it('he stops to eat or drink before his needs routine takes him off (below 45, it acts at 35)', () => {
+    const ctx = setup();
+    runInCtx(ctx, `state.projects.unshift({ id: 'hn', key: 'mega_ferry_pier_5', status: 'gathering', startedAt: 1 }); state.fullness = 44; state.hydration = 90; var hr = 10; worldNow = () => ({ hour: hr });`);
+    assert.equal(runInCtx(ctx, `megaWhyNotNow(state.projects[0])`), 'I need to eat first');
+    runInCtx(ctx, `state.fullness = 90; state.hydration = 44;`);
+    assert.equal(runInCtx(ctx, `megaWhyNotNow(state.projects[0])`), 'I need a drink first');
+    runInCtx(ctx, `state.hydration = 90;`);
+    assert.equal(runInCtx(ctx, `megaWhyNotNow(state.projects[0])`), null);
+  });
 });
 
 // js/woodshop.js wraps buildProject: only a lumber stage of a big project is milled in the woodshop

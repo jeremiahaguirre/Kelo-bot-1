@@ -1,0 +1,110 @@
+'use strict';
+
+// Jeremiah (2026-12-08): the hangar is part of Kelo's indoor routes. From the welding table, the bench
+// or the staff door to a hangar build bay he goes through door 5 (never through the wall between the
+// hangar and the wing or the shop), round what stands on the floor; on the way out he takes the nearest
+// door with a clear way, and with none he says so and stays put (no straight-line walk out).
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadBundle } = require('./bundle-sandbox');
+
+const SETUP = `
+  wsGroup = wsGroup || { position: { x: WORKSHOP_SITE.x, y: 0, z: WORKSHOP_SITE.z }, scale: { x: 1, y: 1, z: 1 }, userData: {} };
+  workshopTrip.floor = 1;
+  const site = workshopSite();
+  const S = WORKSHOP_SITE, hl = wsHangarLocal(), wb = wsWingBounds(), hd = WS_WING.doors.hangar, wallX = (hl.x1 + wb.x0) / 2;
+  const toLocal = p => ({ x: p.x - S.x, z: p.z - S.z });
+`;
+
+describe('Workshop hangar: routes go through door 5', () => {
+  it('weld table, bench and staff door to the hangar bays and back: found, through door 5 only, clear of every wall and machine', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      ${SETUP}
+      const bay1 = workshopAssemblyBay(1), bay2 = workshopAssemblyBay(2);
+      const hub = site.walkIn[site.walkIn.length - 1];
+      const ends = [
+        { name: 'weld', ...weldStandLocal() },
+        { name: 'bench', ...workshopStationStandLocal('bench') },
+        { name: 'door', x: hub.x, z: hub.z }
+      ];
+      const bays = [
+        { name: 'bay1-side', ...toLocal({ x: bay1.x, z: bay1.z + bay1.d / 2 - 0.8 }) },
+        { name: 'bay1-back', ...toLocal({ x: bay1.x + 3, z: bay1.z - bay1.d / 2 + 0.9 }) },
+        { name: 'bay2', ...toLocal({ x: bay2.x, z: bay2.z }) }
+      ];
+      const raw = wsObstacles(1);
+      const out = { noRoute: [], wrongCrossing: [], hits: [], crossings: 0, areas: {} };
+      bays.forEach(b => { out.areas[b.name] = workshopAreaAt(S.x + b.x, S.z + b.z); });
+      ends.forEach(e => { out.areas[e.name] = workshopAreaAt(S.x + e.x, S.z + e.z); });
+      for (const e of ends) for (const b of bays) for (const [a, z] of [[e, b], [b, e]]) {
+        const found = routeInsideOrNull(site, a, z);
+        const tag = a.name + '>' + z.name;
+        if (!found) { out.noRoute.push(tag); continue; }
+        const path = [a, ...found];
+        for (let s = 0; s < path.length - 1; s++) {
+          const p = path[s], q = path[s + 1];
+          if ((p.x - wallX) * (q.x - wallX) < 0) {
+            out.crossings++;
+            const zc = p.z + (q.z - p.z) * (wallX - p.x) / (q.x - p.x);
+            if (Math.abs(zc - hd.z) > hd.w / 2) out.wrongCrossing.push(tag + '@' + zc.toFixed(2));
+          }
+          const dx = q.x - p.x, dz = q.z - p.z, L2 = dx * dx + dz * dz || 1e-9;
+          raw.forEach(c => {
+            if (Math.hypot(a.x - c.x, a.z - c.z) < c.r || Math.hypot(z.x - c.x, z.z - c.z) < c.r) return;
+            const u = Math.max(0, Math.min(1, ((c.x - p.x) * dx + (c.z - p.z) * dz) / L2));
+            if (Math.hypot(p.x + dx * u - c.x, p.z + dz * u - c.z) < c.r - 1e-6) out.hits.push(tag);
+          });
+        }
+      }
+      out.hits = [...new Set(out.hits)];
+      return JSON.stringify(out);
+    })()`));
+    assert.deepEqual(r.noRoute, []);
+    assert.deepEqual(r.wrongCrossing, [], 'every crossing of the hangar wall is through door 5');
+    assert.deepEqual(r.hits, [], 'no route touches a wall or a machine');
+    assert.equal(r.crossings, 18, 'each of the 18 routes crosses the wall exactly once');
+    assert.equal(r.areas['bay1-side'], 'hangar');
+    assert.equal(r.areas.bay2, 'hangar');
+    assert.equal(r.areas.weld, 'wing');
+    assert.equal(r.areas.door, 'shop');
+  });
+
+  it('the straight line from the welding table to the hangar is blocked by the wall', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      ${SETUP}
+      const a = weldStandLocal(), b = { x: hl.x1 - 3, z: a.z + 1 };
+      return JSON.stringify({ clear: indoorSegmentClear(a, b, wsObstacles(1)) });
+    })()`));
+    assert.equal(r.clear, false);
+  });
+
+  it('walking out from the hangar takes the nearest clear door; with none he says so and does not walk', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => {
+      ${SETUP}
+      const walks = [];
+      tripWalk = pts => { walks.push(pts.map(p => ({ x: +(p.x - S.x).toFixed(2), z: +(p.z - S.z).toFixed(2) }))); return Promise.resolve(); };
+      renderAllUI = () => {};
+      getIslandGroundHeight = () => 0;
+      // from build bay 2 in the hangar: the hangar door is nearer than the staff door
+      const from = toLocal({ x: workshopAssemblyBay(2).x, z: workshopAssemblyBay(2).z });
+      indoorTrip.pos = { x: S.x + from.x, y: 0, z: S.z + from.z };
+      const out1 = await wsWalkOut(site, from);
+      const by = workshopTrip.exitBy;
+      const end1 = walks[0][walks[0].length - 1];
+      // now everything boxed in: no way out
+      const ring = []; for (let a = 0; a < Math.PI * 2; a += 0.25) ring.push({ x: from.x + Math.cos(a) * 0.8, z: from.z + Math.sin(a) * 0.8, r: 0.3 });
+      const s2 = { ...site, obstacles: () => ring };
+      const before = walks.length;
+      const out2 = await wsWalkOut(s2, from);
+      return JSON.stringify({ out1, by, end1, out2, walked2: walks.length - before, speech: state.speechBubble, hz1: hl.z1 });
+    })()`));
+    assert.equal(r.by, 'the hangar door');
+    assert.ok(r.out1 && r.end1.z > r.hz1 + 1, 'he ends outside the hangar door');
+    assert.equal(r.out2, null);
+    assert.equal(r.walked2, 0, 'no walk at all when there is no clear way');
+    assert.match(r.speech, /can't find a clear way out/);
+  });
+});

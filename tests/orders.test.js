@@ -85,7 +85,7 @@ describe('orders: payout goes to the wallet, not the real shop book', () => {
     runInCtx(ctx, 'vorderEnsureState(); vorderEnsureState(); walletWatch();');
     assert.equal(state.shop.earnings, 200);
     assert.deepEqual(state.shop.sold.map(x => x.name), ['Cedar bench']);
-    assert.equal(state.vorders.v, 3);   // (v1 -> v2 shop book, then v3 fair price)
+    assert.equal(state.vorders.v, 4);   // (v1 -> v2 shop book, v3 fair price, v4 lost workshop payouts)
     assert.equal(runInCtx(ctx, 'walletBalance()'), bal);
   });
 });
@@ -177,7 +177,7 @@ describe('orders: the fair price, booked once under the business it came from', 
     state.vorders = { v: 2, open: [quarryOrder(10, { fairPrice: 220, premiumPct: 18, payout: 260, channel: 'Lakeshore Aggregate & Civil' })],
       completed: [{ id: 'old', title: 'x', channel: 'Co-op', payout: 50 }], earned: 50, lastGenHour: -1, seq: 0 };
     runInCtx(ctx, 'vorderEnsureState()');
-    assert.equal(state.vorders.v, 3);
+    assert.equal(state.vorders.v, 4);
     assert.equal(state.vorders.open[0].payout, 220);
     assert.equal(state.vorders.open[0].channel, undefined);
     assert.equal(state.vorders.completed[0].payout, 50);   // what was really paid stays
@@ -219,5 +219,61 @@ describe('orders: the fair price, booked once under the business it came from', 
     assert.equal(runInCtx(ctx, 'walletBalance()'), 64);
     assert.equal(state.wallet.ledger[0].source, 'shop');
     assert.ok(!state.wallet.ledger.some(e => e.source === 'orders'));
+  });
+});
+
+describe('orders: workshop payouts lost while the wallet was LA-only (v3 saves)', () => {
+  const lost = (extra = {}) => ({ id: 'vo-w', kind: 'made', title: 'Cedar stool', payout: 40, completedAt: Date.parse('2026-12-07T16:00:00Z'), ...extra });
+
+  it('credits a workshop order that was never booked, once, and never again', () => {
+    const ctx = makeOrdersContext();
+    const state = getState(ctx);
+    runInCtx(ctx, 'walletWatch()');
+    state.vorders = { v: 3, open: [], completed: [lost(), { id: 'vo-q2', kind: 'quarry', title: '5 t aggregate', payout: 100 }], earned: 140, lastGenHour: -1, seq: 0 };
+    runInCtx(ctx, 'vorderEnsureState(); vorderEnsureState();');
+    assert.equal(runInCtx(ctx, 'walletBalance()'), 40);
+    assert.equal(state.wallet.ledger.filter(e => e.source === 'shop').length, 1);
+    assert.equal(state.vorders.v, 4);
+    // the quarry order went through its own book: not credited again here
+    assert.equal(state.wallet.ledger.filter(e => /aggregate/.test(e.note)).length, 0);
+  });
+
+  it('does not credit an order the ledger already shows as paid', () => {
+    const ctx = makeOrdersContext();
+    const state = getState(ctx);
+    runInCtx(ctx, `walletWatch(); walletEarn(40, 'shop', 'Online order: Cedar stool');`);
+    state.vorders = { v: 3, open: [], completed: [lost()], earned: 40, lastGenHour: -1, seq: 0 };
+    runInCtx(ctx, 'vorderEnsureState()');
+    assert.equal(runInCtx(ctx, 'walletBalance()'), 40);
+    assert.equal(state.vorders.completed[0].booked, true);
+  });
+
+  it('credits nothing when the ledger is full and older rows may have been dropped', () => {
+    const ctx = makeOrdersContext();
+    const state = getState(ctx);
+    runInCtx(ctx, `walletWatch(); for (let i = 0; i < 80; i++) walletEarn(1, 'la', 'acting fee ' + i);`);
+    state.vorders = { v: 3, open: [], completed: [lost()], earned: 40, lastGenHour: -1, seq: 0 };
+    runInCtx(ctx, 'vorderEnsureState()');
+    assert.equal(runInCtx(ctx, 'walletBalance()'), 80);
+    assert.equal(state.vorders.completed[0].booked, 'unknown');
+  });
+
+  it('leaves orders from before v3 reached main alone (they were paid through the shop book)', () => {
+    const ctx = makeOrdersContext();
+    const state = getState(ctx);
+    runInCtx(ctx, 'walletWatch()');
+    state.vorders = { v: 3, open: [], completed: [lost({ completedAt: Date.parse('2026-12-06T12:00:00Z') }), { id: 'old', title: 'x', payout: 50 }], earned: 90, lastGenHour: -1, seq: 0 };
+    runInCtx(ctx, 'vorderEnsureState()');
+    assert.equal(runInCtx(ctx, 'walletBalance()'), 0);
+  });
+
+  it('a new workshop order is booked once and marked booked', () => {
+    const ctx = makeOrdersContext(`var vorderCanFulfil = () => true; var vorderConsumeReq = () => {};`);
+    const state = getState(ctx);
+    runInCtx(ctx, 'walletWatch()');
+    state.vorders = { v: 4, open: [{ id: 'vo-n', kind: 'made', title: 'Oak box', status: 'accepted', expiresAtHour: 1e9, payout: 30, reqs: [] }], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
+    runInCtx(ctx, 'vorderCanFulfil = () => true; vorderConsumeReq = () => {}; vorderFulfilOrder("vo-n"); walletWatch();');
+    assert.equal(runInCtx(ctx, 'walletBalance()'), 30);
+    assert.equal(state.vorders.completed[0].booked, true);
   });
 });

@@ -1,0 +1,285 @@
+// Kelo-bot-1 — js/vehicleglb.js
+// Loaded after farmmodels.js (and every other vehicle model file). Blender models of the vehicles and
+// machines (assets/models/vehicles/*.glb, made by tools/blender/vehicles/*.py; original work, CC0).
+//
+// The drawn three.js model stays the vehicle: its groups are what the game drives (wheels, steering,
+// the excavator's house/boom/stick/bucket, the forklift's mast and carriage, the rollers' drums), and
+// its userData (seat, hitch, door...) is where Kelo-1 sits and boards. A GLB only changes the look:
+//   - each GLB node named after a moving part (wheel_FL, house, boom, drum_F...) sits on that part's
+//     pivot with its rest rotation, in metres; its meshes are hung under the drawn part (scaled 1.6
+//     units a metre), so they turn with it;
+//   - the GLB node "body" holds everything that does not move, hung under the model's body;
+//   - the drawn meshes those replace are hidden (kept, so measured boxes, hitches and footprints are
+//     what they were), and drawn parts the GLB has no node for stay as they are (rams, beacons, loads).
+// If a file is missing, fails to load, or its pivots do not match the drawn model's, nothing changes.
+// Files load once, only when a vehicle that uses one is near the camera (or is built off-scene, like
+// a counter miniature), through the same two-at-a-time queue as js/realmodels.js; copies share geometry.
+
+const VGLB_DIR = 'assets/models/vehicles/';
+const VGLB_U = 1.6;                 // world units a metre (HV_U, FARM_U, RW_UNITS_PER_M)
+const VGLB_NEAR = 160;              // load a file once a vehicle that uses it is this close to the camera
+const VGLB_PIVOT_TOLERANCE = 0.12;  // units: a GLB pivot further than this from the drawn one is a mismatch
+
+// Which model builder gets which file (args are the builder's own arguments)
+const VGLB_MODELS = [
+  { fn: 'pickupTruckModel', file: 'pickup.glb' },
+  { fn: 'farmTractorModel', file: 'tractor.glb', args: 'row-crop (not the 4WD big one)' },
+  { fn: 'forkliftModel', file: 'forklift.glb' }
+];
+
+const vglbFiles = new Map();     // file -> { scene, failed, promise, waiting: [] }
+const vglbPending = [];          // { wrap, file, resolve, since }
+let vglbLoader = null;
+let vglbTimer = null;
+
+// A GLB node that is one of the model's moving parts (or a marker), by its name
+function vglbRole(name) {
+      if (/^wheel_/.test(name)) return 'wheel';
+      if (/^drum_/.test(name)) return 'drum';
+      if (/^steer_/.test(name)) return 'steer';
+      if (name === 'steeringWheel') return 'steeringWheel';
+      if (name === 'body') return 'body';
+      if (name === 'seat' || name === 'hitch' || /^mark_/.test(name)) return 'marker';
+      return 'part';
+    }
+
+function vglbLoadFile(file) {
+      let rec = vglbFiles.get(file);
+      if (rec) return rec.promise;
+      rec = { scene: null, failed: false, promise: null };
+      vglbFiles.set(file, rec);
+      if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') {
+        rec.failed = true;
+        rec.promise = Promise.resolve(null);
+        return rec.promise;
+      }
+      if (!vglbLoader) vglbLoader = new THREE.GLTFLoader();
+      const shared = typeof realModelQueue !== 'undefined' && typeof startRealModelLoads === 'function' && typeof realModelLoadDone === 'function';
+      rec.promise = new Promise(resolve => {
+        const done = scene => { if (shared) realModelLoadDone(); resolve(scene); };
+        const job = () => vglbLoader.load(VGLB_DIR + file, gltf => {
+          rec.scene = gltf.scene;
+          rec.scene.updateMatrixWorld(true);
+          done(rec.scene);
+        }, undefined, () => {
+          // A missing or blocked file just means the drawn model stays
+          rec.failed = true;
+          done(null);
+        });
+        if (shared) { realModelQueue.push(job); startRealModelLoads(); } else job();
+      });
+      return rec.promise;
+    }
+
+// The GLB's part nodes (Blender Empties come in as plain Object3Ds; meshes are named <part>_<material>):
+// [{ node, role, name, pos (units, in the GLB root frame) }]
+function vglbPartNodes(root) {
+      const out = [];
+      root.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+      root.traverse(o => {
+        if (o === root || o.type !== 'Object3D' || !o.name) return;
+        const p = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(inv).multiplyScalar(VGLB_U);
+        out.push({ node: o, role: vglbRole(o.name), name: o.name, pos: p });
+      });
+      return out;
+    }
+
+// The drawn model's own parts: what each GLB role can hang on
+function vglbDrawnParts(wrap) {
+      const ud = wrap.userData, P = { wheel: [], drum: [], steer: [], steeringWheel: [], named: {}, keep: new Set() };
+      Object.keys(ud).forEach(k => {
+        const v = ud[k];
+        if (k === 'mini') return;
+        if (v && v.isObject3D) { P.named[k] = v; P.keep.add(v); }
+        else if (Array.isArray(v)) v.forEach(o => { if (o && o.isObject3D) P.keep.add(o); });
+      });
+      if (Array.isArray(ud.drums)) P.drum = ud.drums.filter(o => o && o.isObject3D);
+      wrap.traverse(o => {
+        if (o.userData.wheelRadius && !P.drum.includes(o)) { P.wheel.push(o); P.keep.add(o); }
+        if (o.userData.steer) { P.steer.push(o); P.keep.add(o); }
+        if (o.userData.steeringWheel) { P.steeringWheel.push(o); P.keep.add(o); }
+        // hydraulic rams (js/heavykit.js hvRam) re-aim every frame: never hidden
+        if (typeof hvRamsOf !== 'undefined' && hvRamsOf.get(o)) hvRamsOf.get(o).forEach(r => P.keep.add(r.g));
+      });
+      return P;
+    }
+
+// Where a drawn node is, in units, in the frame of the model at full size (the miniature's own frame)
+function vglbPosIn(mini, o) {
+      mini.updateMatrixWorld(true);
+      const p = new THREE.Vector3();
+      o.getWorldPosition(p);
+      return mini.worldToLocal(p);
+    }
+function vglbScaleIn(mini, o) {
+      const a = new THREE.Vector3(), b = new THREE.Vector3();
+      o.getWorldScale(a); mini.getWorldScale(b);
+      return a.x / (b.x || 1);
+    }
+
+// Match every GLB part node to a drawn part; null if any pivot is missing or out of place
+function vglbPlan(wrap, glbRoot) {
+      const mini = wrap.userData.mini, body = mini && mini.children[0];
+      if (!mini || !body) return null;
+      const D = vglbDrawnParts(wrap), plan = [], used = new Set();
+      for (const g of vglbPartNodes(glbRoot)) {
+        if (g.role === 'marker') continue;
+        let target = null;
+        if (g.role === 'body') target = body;
+        else if (g.role === 'part') target = D.named[g.name] || null;
+        else {
+          let best = Infinity;
+          D[g.role].forEach(o => {
+            if (used.has(o)) return;
+            const d = vglbPosIn(mini, o).distanceTo(g.pos);
+            if (d < best) { best = d; target = o; }
+          });
+        }
+        if (!target) { vglbWarn(g.name + ': no drawn part to hang on'); return null; }
+        if (g.role !== 'body') {
+          const d = vglbPosIn(mini, target).distanceTo(g.pos);
+          if (d > VGLB_PIVOT_TOLERANCE) { vglbWarn(g.name + ': pivot is ' + d.toFixed(3) + ' units from the drawn one'); return null; }
+        }
+        used.add(target);
+        plan.push({ g, target });
+      }
+      return plan.length ? { plan, D, mini, body } : null;
+    }
+
+function vglbWarn(msg) {
+      if (typeof console !== 'undefined') console.warn('[vehicleglb] ' + msg);
+    }
+
+// Swap the look of one drawn model for the GLB (plan from vglbPlan)
+function vglbApply(wrap, file, glbRoot) {
+      const P = vglbPlan(wrap, glbRoot);
+      if (!P) return false;
+      const targets = new Set(P.plan.map(p => p.target));
+      const hide = [];
+      // the drawn meshes each target owns: its subtree, stopping at other parts and kept nodes
+      // (the body's start at the model's top: js/machinemodels.js machineMergeStatic joins the static
+      // meshes into meshes hung on the model itself, outside the body)
+      const own = (o, root) => {
+        if (o !== root && o !== P.body && (targets.has(o) || P.D.keep.has(o))) return;
+        if (o.isMesh && !o.userData.vglb) hide.push(o);
+        o.children.forEach(c => own(c, root));
+      };
+      P.plan.forEach(({ target }) => { if (target === P.body) own(wrap, wrap); else own(target, target); });
+      // hang the GLB meshes on the drawn parts
+      P.plan.forEach(({ g, target }) => {
+        const holder = new THREE.Group();
+        holder.name = 'vglb:' + g.name;
+        holder.userData.vglb = true;
+        holder.scale.setScalar(VGLB_U / (vglbScaleIn(P.mini, target) || 1));
+        g.node.children.forEach(c => {
+          if (!c.isMesh && c.type !== 'Group') return;                // a nested part or marker
+          const copy = c.clone(true);
+          copy.traverse(o => {
+            o.userData.vglb = true;
+            if (!o.isMesh) return;
+            o.castShadow = true;
+            o.receiveShadow = true;
+            o.userData.realModel = true;       // applyMaterialLook leaves it alone
+            o.userData.sharedGeometry = true;  // every copy shares it
+            o.material = Array.isArray(o.material) ? o.material.map(vglbMaterial) : vglbMaterial(o.material);
+          });
+          holder.add(copy);
+        });
+        target.add(holder);
+      });
+      // (a drawn part that is itself a mesh, like the forklift's wheels, carries the GLB meshes as its
+      // children, so it is not hidden: it is drawn with nothing instead)
+      hide.forEach(o => {
+        o.userData.vglbHidden = true;
+        if (o.children.length) { o.userData.vglbMaterial = o.material; o.material = vglbNothing(); }
+        else o.visible = false;
+      });
+      wrap.userData.glbModel = file;
+      return true;
+    }
+
+let vglbNothingMat = null;
+function vglbNothing() {
+      if (!vglbNothingMat) vglbNothingMat = new THREE.MeshBasicMaterial({ visible: false });
+      return vglbNothingMat;
+    }
+
+// Each copy gets its own materials (so fading or tinting one vehicle leaves the rest alone), set up like
+// js/realmodels.js does: glTF colours are linear, and polished metal needs something to reflect
+function vglbMaterial(m) {
+      const c = m.clone();
+      if (typeof matchRendererEncoding === 'function') matchRendererEncoding(c);
+      if (c.metalness > 0.3 && !c.envMap && typeof materialReflections === 'function') {
+        c.envMap = materialReflections();
+        c.envMapIntensity = 1;
+      }
+      return c;
+    }
+
+// Is this object in the world, and how far is it from the camera?
+function vglbDistance(o) {
+      let top = o;
+      while (top.parent) top = top.parent;
+      if (typeof scene === 'undefined' || top !== scene) return -1; // off-scene (a miniature, a thumbnail)
+      if (typeof camera === 'undefined' || !camera) return 0;
+      const p = new THREE.Vector3();
+      o.getWorldPosition(p);
+      return p.distanceTo(camera.position);
+    }
+
+function vglbTick() {
+      for (let i = vglbPending.length - 1; i >= 0; i--) {
+        const job = vglbPending[i];
+        const rec = vglbFiles.get(job.file);
+        if (rec && rec.failed) { vglbPending.splice(i, 1); job.resolve(false); continue; }
+        if (rec && rec.scene) {
+          vglbPending.splice(i, 1);
+          let ok = false;
+          try { ok = vglbApply(job.wrap, job.file, rec.scene); } catch (e) { vglbWarn(job.file + ': ' + e.message); }
+          job.resolve(ok);
+          continue;
+        }
+        const d = vglbDistance(job.wrap);
+        if (rec) continue; // loading
+        if (d < 0 ? Date.now() - job.since > 300 : d < VGLB_NEAR) vglbLoadFile(job.file).then(() => vglbTick());
+        else if (d < 0 && !job.wrap.parent && Date.now() - job.since > 60000) { vglbPending.splice(i, 1); job.resolve(false); } // thrown away
+      }
+      if (!vglbPending.length && vglbTimer) { clearInterval(vglbTimer); vglbTimer = null; }
+    }
+
+// Ask for a drawn model to get its GLB look once the file is loaded
+function vglbRequest(wrap, file) {
+      if (!wrap || !wrap.userData || !wrap.userData.mini || typeof THREE === 'undefined') return wrap;
+      const rec = vglbFiles.get(file);
+      if (rec && rec.failed) return wrap;
+      if (rec && rec.scene) {
+        try { vglbApply(wrap, file, rec.scene); } catch (e) { vglbWarn(file + ': ' + e.message); }
+        return wrap;
+      }
+      let resolve;
+      const p = new Promise(r => { resolve = r; });
+      // thumbnails wait for it (js/realmodels.js realModelsPending), but never for long
+      wrap.userData.realModelPending = Promise.race([p, new Promise(r => setTimeout(r, 8000))]).then(() => { wrap.userData.realModelPending = null; });
+      vglbPending.push({ wrap, file, resolve, since: Date.now() });
+      if (!vglbTimer && typeof setInterval === 'function') vglbTimer = setInterval(vglbTick, 500);
+      return wrap;
+    }
+
+// Wrap a model builder so what it builds asks for its GLB
+function vglbWrapBuilder(build, pick) {
+      const wrapped = function (...args) {
+        const model = build.apply(this, args);
+        try {
+          const file = pick(args);
+          if (file) vglbRequest(model, file);
+        } catch (e) { vglbWarn(e.message); }
+        return model;
+      };
+      wrapped.vglbOriginal = build;
+      return wrapped;
+    }
+
+if (typeof pickupTruckModel === 'function') pickupTruckModel = vglbWrapBuilder(pickupTruckModel, () => 'pickup.glb');
+if (typeof farmTractorModel === 'function') farmTractorModel = vglbWrapBuilder(farmTractorModel, args => (args[0] ? null : 'tractor.glb'));
+if (typeof forkliftModel === 'function') forkliftModel = vglbWrapBuilder(forkliftModel, () => 'forklift.glb');

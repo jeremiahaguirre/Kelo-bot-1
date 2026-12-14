@@ -1429,6 +1429,8 @@ function buildCafe3D() {
       if (typeof interiorSetup === 'function') interiorSetup('cafe', cafe, { body: walls, front: [awning, door, shopWindow, sign], roof: [roof, cup, coffee, handle] });
       // Stucco walls, a steel roof and a wooden door (js/materials.js)
       if (typeof dressBuilding === 'function') dressBuilding(cafe, [[walls.material, 'plaster', 2], [roof.material, 'metalroof', 2], [door.material, 'paintedwood']]);
+      // The Blender model takes the static shell's place once it loads (js/buildingmodels.js)
+      if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('cafe', cafe, [sign, cup, coffee, handle, patio]);
       scene.add(cafe);
       // Solid walls (3.8 x 2.8 model units); he stands at the counter door out front. The patio table is a circle.
       addObstacle(obstacleBox(cx, cz, 1.95 * S, 1.45 * S, { placeR: 2.3 * S, building: 'cafe', door: { x: TOWN_LOCATIONS.cafe.x, z: TOWN_LOCATIONS.cafe.z } }), { x: cx - 1.3 * S, z: cz + 2.1 * S, r: 0.6 * TOWN_FURNITURE_SCALE });

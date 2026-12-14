@@ -21,7 +21,8 @@ const BUILDING_MODEL_FILES = {
   post_office: 'post-office.glb',
   cafe: 'cafe.glb',
   cyber: 'netnode.glb',
-  house: 'house.glb'
+  house: 'house.glb',
+  storehouse: 'storehouse.glb'
 };
 const BUILDING_MODEL_NEAR = 260;        // world units from the camera before a building's file loads
 const BUILDING_MODEL_LOADS_AT_ONCE = 2;

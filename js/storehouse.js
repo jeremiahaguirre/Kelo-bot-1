@@ -371,11 +371,13 @@ function buildStorehouse3D() {
         shDoorOpen += ((near ? 1 : 0) - shDoorOpen) * (1 - Math.exp(-5 * dt));
         shutterDoor.scale.y = Math.max(0.06, 1 - shDoorOpen * 0.94);
       };
+      const shRails = storehouseGroup.children.length; // (the shell the Blender model replaces: js/buildingmodels.js)
       [-1.33, 1.33].forEach(x => {
         const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, wallH - 0.7, 0.08), steel);
         rail.position.set(x, (wallH - 0.7) / 2, d / 2 - 0.12);
         storehouseGroup.add(rail);
       });
+      const shRailsEnd = storehouseGroup.children.length;
       // Safety bollards flanking doorway + concrete loading apron + live AS/RS bay status beacon
       [-1.48, 1.48].forEach(bx => {
         const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.78, 10), lineYellow);
@@ -416,6 +418,7 @@ function buildStorehouse3D() {
       storehouseGroup.add(asrsDynamicGroup);
 
       // Modern architectural warehouse details: dark steel base, anodized portal trim, clerestory side windows
+      const shKit = storehouseGroup.children.length;
       if (typeof bldKit === 'function') {
         const K = bldKit();
         bldBase(storehouseGroup, w, d, wallH, { footMat: K.darkMetal, cornerMat: trim });
@@ -428,12 +431,25 @@ function buildStorehouse3D() {
           bldBox(f, d - 0.3, 0.06, 0.04, accentCyan, 0, wallH - 0.58, 0.04);
         });
       }
+      const shKitEnd = storehouseGroup.children.length;
       shelfItemsGroup = new THREE.Group();
       overflowGroup = new THREE.Group();
       storehouseGroup.add(shelfItemsGroup, overflowGroup);
       // Matte architectural steel cladding & sealed concrete floor (js/materials.js)
       if (typeof dressBuilding === 'function') dressBuilding(storehouseGroup, [[barnRed, 'cladding', 2], [roofMat, 'metalroof', 2], [woodFloor, 'concretefloor', 2]]);
       scene.add(storehouseGroup);
+      // The Blender model (tools/blender/buildings/storehouse.py) takes the walls' and roof's place once it
+      // loads, in the Storehouse's own materials (the cutaway roof keeps working); the floor, racks, crane,
+      // shutter, lights, sign and obstacles stay as drawn
+      if (typeof buildingModelAttach === 'function') {
+        const kids = storehouseGroup.children;
+        buildingModelAttach('storehouse', storehouseGroup, { body: storehouseGroup, roof: storehouseGroup }, [], {
+          only: [back, left, right, frontL, frontR, header, frontStripe, roof, drum, ...kids.slice(shRails, shRailsEnd), ...kids.slice(shKit, shKitEnd)],
+          mats: { 'sh:wall': [barnRed, 1.25], 'sh:roof': [roofMat, 1.25], 'sh:sky': [skyMat], 'sh:trim': [trim], 'sh:cyan': [accentCyan], 'sh:steel': [steel] },
+          mergeSkip: () => cutawayRoofMeshes,
+          onPart: (part, node) => { if (part === 'roof') cutawayRoofMeshes.push(node); }
+        });
+      }
       // Static parts joined per material (the shelves' contents, the roof, AS/RS dynamic parts, shutter door, beacon and the sign stay apart)
       if (typeof bldFinish === 'function') bldFinish(storehouseGroup, () => [shelfItemsGroup, overflowGroup, asrsDynamicGroup, roof, sign, shutterDoor, bayBeacon]);
       // Its walls (going in and out is the indoor trip's job, js/basements.js); he waits at the doorway

@@ -31,12 +31,33 @@ const keloPartTags = new WeakMap();
 function keloTagParts(group, from, part) {
       for (let i = from; i < group.children.length; i++) if (group.children[i].isMesh) keloPartTags.set(group.children[i], part);
     }
-const KELO_HIP_Y = 1.06;                       // where his upper body hangs from, above his feet
-const KELO_LEG_Y = 1.04;                       // his hip joints (the top of his legs)
-const KELO_SHOULDER = { x: 0.33, y: 1.66 };    // shoulder joints, above his feet
-const KELO_UPPER_ARM = 0.36, KELO_FOREARM = 0.32, KELO_THIGH = 0.44, KELO_SHIN = 0.45;
-const KELO_PALM = 0.055;                       // wrist to the middle of his palm
-const KELO_THIGH_R = 0.1;                      // thigh thickness, for sitting on things
+// His proportions. Classic: a small robot, head top 2.385 u (1.49 m). Adult (Jeremiah, 2026-12-14, "make kelo
+// the right proportion too"): real adult proportions for the real-size world, head top 2.815 u (1.76 m),
+// OFF until Jeremiah approves the renders: ?keloadult=1 (kept in localStorage 'kelo1_adult'), ?keloadult=0 off.
+// It is read once as the page loads (every file reads these sizes), so switching needs a reload.
+// Adult targets (1.6 u per metre): hip joint 0.92 m, knee 0.50 m, shoulder joint 1.43 m, elbow with the arm
+// down 1.08 m (a real 0.9 m bench sits just below it), shoulder to palm 0.72 m, overhead reach 2.15 m.
+const KELO_ADULT = (() => {
+      try {
+        const q = new URLSearchParams(location.search).get('keloadult');
+        if (q === '1' || q === '0') { try { localStorage.setItem('kelo1_adult', q === '1' ? 'on' : 'off'); } catch (e) {} return q === '1'; }
+        return localStorage.getItem('kelo1_adult') === 'on';
+      } catch (e) { return false; }
+    })();
+// How his parts are stretched from the classic shapes (1 in the classic proportions):
+//   torso: [across, up] for everything on his body bone; head and hand: the size of those bones;
+//   limb: limb thickness; foot: [across, along] for his boots
+const KELO_PROPS = KELO_ADULT
+  ? { torso: [1.12, (2.288 - 1.492) / 0.6], head: 0.62, hand: 1.25, limb: 1.1, foot: [1.1, 1.2], hipX: 0.134 }
+  : { torso: [1, 1], head: 1, hand: 1, limb: 1, foot: [1, 1], hipX: 0.12 };
+const KELO_HIP_Y = KELO_ADULT ? 1.492 : 1.06;                          // where his upper body hangs from, above his feet
+const KELO_LEG_Y = KELO_ADULT ? 1.472 : 1.04;                          // his hip joints (the top of his legs)
+const KELO_SHOULDER = KELO_ADULT ? { x: 0.37, y: 2.288 } : { x: 0.33, y: 1.66 };   // shoulder joints, above his feet
+const KELO_UPPER_ARM = KELO_ADULT ? 0.56 : 0.36, KELO_FOREARM = KELO_ADULT ? 0.52 : 0.32;
+const KELO_THIGH = KELO_ADULT ? 0.672 : 0.44, KELO_SHIN = KELO_ADULT ? 0.65 : 0.45;
+const KELO_NECK_Y = 0.71 * KELO_PROPS.torso[1];                        // his head joint, above KELO_HIP_Y
+const KELO_PALM = 0.055;                       // wrist to the middle of his palm (in the hand's own size)
+const KELO_THIGH_R = 0.1 * KELO_PROPS.limb;    // thigh thickness, for sitting on things
 const KELO_REST_GRIP = 0.3;                    // fingers loosely curled
 
 // His ID, "K-1", as a small decal
@@ -334,6 +355,23 @@ function keloSkinShape(skinId) {
       return Object.assign({}, KELO_SHAPE_CLASSIC, (skin && skin.shape) || {});
     }
 
+// Stretch the parts hung on his bones to his proportions: on the body bone across and up (KELO_PROPS.torso),
+// on the limb bones thicker (limb), on the ankles bigger boots (foot). Bones themselves are never scaled
+// here, and parts are only stretched about their own bone, so every pose works the same.
+function keloProportion(bodies, limbs, ankles, only) {
+      const P = KELO_PROPS;
+      if (!KELO_ADULT) return;
+      const bones = new Set([keloHead, keloLeftArm, keloRightArm, keloLeftElbow, keloRightElbow, keloLeftHand, keloRightHand, keloLeftLeg, keloRightLeg, keloLeftKnee, keloRightKnee, keloLeftFoot, keloRightFoot]);
+      const stretch = (list, v) => list.forEach(bone => bone && bone.children.forEach(c => {
+        if (bones.has(c) || (only && !only(c)) || (!only && c.name === 'keloSkin')) return;
+        c.position.multiply(v);
+        c.scale.multiply(v);
+      }));
+      stretch(bodies, new THREE.Vector3(P.torso[0], P.torso[1], P.torso[0]));
+      stretch(limbs, new THREE.Vector3(P.limb, 1, P.limb));
+      stretch(ankles, new THREE.Vector3(P.foot[0], 1, P.foot[1]));
+    }
+
 // opts.skin: which skin to dress him in (default: the one he wears, js/skins.js). opts.detached: build
 // the parts only, without putting him in the world (equipKeloSkin moves them onto his live rig).
 function buildKelo1Character3D(opts = {}) {
@@ -394,7 +432,7 @@ function buildKelo1Character3D(opts = {}) {
 
       // --- Head, with a face screen, ears and an antenna
       keloHead = new THREE.Group();
-      keloHead.position.set(0, 0.71, 0);
+      keloHead.position.set(0, 0.71, 0);   // (moved to KELO_NECK_Y with his proportions, keloProportion)
       keloBody.add(keloHead);
       const Hd = S.head;
       const headProfile = Hd.profile || KELO_SHAPE_CLASSIC.head.profile, HSX = Hd.sx || 1, HSZ = Hd.sz || 1;
@@ -544,7 +582,7 @@ function buildKelo1Character3D(opts = {}) {
 
       const buildLeg = s => {
         const hip = new THREE.Group();
-        hip.position.set(s * 0.12, KELO_LEG_Y, 0);
+        hip.position.set(s * KELO_PROPS.hipX, KELO_LEG_Y, 0);
         hip.add(keloMesh(hipBall, M.joint));
         hip.add(keloMesh(thigh, mat(G.thighMat, limbMat), { pos: [0, -0.02, 0] }));
         keloTagParts(hip, 0, 'leg');
@@ -580,6 +618,12 @@ function buildKelo1Character3D(opts = {}) {
       keloLeftLeg = LL.hip; keloLeftKnee = LL.knee; keloLeftFoot = LL.ankle;
       keloRightLeg = RL.hip; keloRightKnee = RL.knee; keloRightFoot = RL.ankle;
 
+      // His proportions (classic: nothing changes)
+      keloProportion([keloBody], [L.shoulder, R.shoulder, L.elbow, R.elbow, LL.hip, RL.hip, LL.knee, RL.knee], [LL.ankle, RL.ankle]);
+      keloHead.position.y = KELO_NECK_Y;
+      keloHead.scale.setScalar(KELO_PROPS.head);
+      L.hand.scale.setScalar(KELO_PROPS.hand); R.hand.scale.setScalar(KELO_PROPS.hand);
+
       // The Blender model's parts in place of the drawn ones, where his skin has the classic shape
       // (js/kelo-model.js; off unless switched on, and only once its file has loaded)
       if (typeof keloModelDress === 'function') {
@@ -604,6 +648,9 @@ function buildKelo1Character3D(opts = {}) {
         });
       }
 
+      // his skin's own parts are stretched the same way
+      const skinOnly = c => c.name === 'keloSkin';
+      keloProportion([keloBody], [L.shoulder, R.shoulder, L.elbow, R.elbow, LL.hip, RL.hip, LL.knee, RL.knee], [LL.ankle, RL.ankle], skinOnly);
       buildKeloHandTools(M);
       buildKeloSkateBoots(LL.ankle, RL.ankle, B, ankleY, M);
       const skinDef = typeof keloSkinDef === 'function' ? keloSkinDef(skinId) : null;

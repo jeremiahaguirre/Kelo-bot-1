@@ -268,7 +268,7 @@ function keloHumanize(out, t, dt, ctx) {
       // js/eyecam.js), within what his neck turns, over the idle glances
       const fp = !ctx.walking && !ctx.riding && !ctx.resting && typeof keloFocusPoint === 'function' ? keloFocusPoint() : null;
       if (fp) {
-        const g = keloGroup.position, eyeY = g.y + KELO_HIP_Y + out.bodyLift + 0.71 + 0.3;
+        const g = keloGroup.position, eyeY = g.y + KELO_HIP_Y + out.bodyLift + KELO_NECK_Y + 0.3 * KELO_PROPS.head;
         const fdx = fp.x - g.x, fdz = fp.z - g.z;
         const fyaw = wrap(Math.atan2(fdx, fdz) - a.yaw) - out.bodyY;
         const fpitch = Math.atan2(eyeY - fp.y, Math.max(0.15, Math.hypot(fdx, fdz))) - out.bodyX;

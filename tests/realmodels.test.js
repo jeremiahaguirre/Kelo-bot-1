@@ -95,7 +95,13 @@ const REAL_DIMENSIONS = {
   'fishing-rod.glb': [2.1, 0.132, 0.053],
   'ukulele.glb': [0.53, 0.163, 0.074],
   'feed-sack.glb': [0.65, 0.423, 0.2],
-  'treat-pouch.glb': [0.3, 0.2, 0.09]
+  'treat-pouch.glb': [0.3, 0.2, 0.09],
+  'wooden-crate.glb': [0.62, 0.42, 0.42],
+  'fastener-box.glb': [0.125, 0.12, 0.111],
+  'mug.glb': [0.122, 0.095, 0.082],
+  'snow-globe.glb': [0.11, 0.101, 0.096],
+  'beach-ball.glb': [0.4, 0.4, 0.4],
+  'cooler.glb': [0.46, 0.32, 0.31]
 };
 
 describe('real models: files', () => {
@@ -227,6 +233,30 @@ describe('real models: names', () => {
     'treat-pouch.glb': {
       yes: ['A bag of birdseed', 'A bag of dog treats', 'A pouch of cat treats', 'A bag of bird seed'],
       no: ['A bag of all-purpose fertilizer', 'A treat for Kelo', 'A birdhouse']
+    },
+    'wooden-crate.glb': {
+      yes: ['A crate of reclaimed cedar', 'A crate of rare marble', 'A wooden crate'],
+      no: ['A milk crate', 'A dog crate', 'A plastic crate', 'An egg crate', 'Crate training treats']
+    },
+    'fastener-box.glb': {
+      yes: ['A box of wood screws', 'A box of nails', 'A pack of rivets', 'A box of washers'],
+      no: ['A box of chalk', 'A toolbox', 'A box kite', 'A box of crayons']
+    },
+    'mug.glb': {
+      yes: ['Palm tree mug', 'A coffee mug', 'Two mugs'],
+      no: ['A mug of tea', 'A mug rack', 'A mug warmer', 'A mugshot']
+    },
+    'snow-globe.glb': {
+      yes: ['LA snow globe', 'A snowglobe'],
+      no: ['A globe', 'A snow shovel']
+    },
+    'beach-ball.glb': {
+      yes: ['Beach ball', 'An inflatable beach ball'],
+      no: ['A soccer ball', 'A beach umbrella', 'A ball of yarn']
+    },
+    'cooler.glb': {
+      yes: ['Little cooler', 'A picnic cooler', 'An ice chest', 'A cool box'],
+      no: ['A water cooler', 'A wine cooler', 'A commercial cooler cabinet', 'An air cooler', 'A CPU cooler']
     }
   };
   for (const [file, { yes, no }] of Object.entries(cases)) {

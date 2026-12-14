@@ -69,6 +69,12 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `ukulele.glb` | 13 KB | `ukulele.py` | CC0 1.0 (original work) | ukulele |
 | `feed-sack.glb` | 5 KB | `feed-sack.py` | CC0 1.0 (original work) | sacks of feed, seed, fertiliser, compost, soil |
 | `treat-pouch.glb` | 4 KB | `treat-pouch.py` | CC0 1.0 (original work) | bags of dog treats, birdseed |
+| `wooden-crate.glb` | 19 KB | `wooden-crate.py` | CC0 1.0 (original work) | crates |
+| `fastener-box.glb` | 24 KB | `fastener-box.py` | CC0 1.0 (original work) | boxes of screws, nails, bolts |
+| `mug.glb` | 14 KB | `mug.py` | CC0 1.0 (original work) | mugs |
+| `snow-globe.glb` | 31 KB | `snow-globe.py` | CC0 1.0 (original work) | snow globe |
+| `beach-ball.glb` | 18 KB | `beach-ball.py` | CC0 1.0 (original work) | beach ball |
+| `cooler.glb` | 6 KB | `cooler.py` | CC0 1.0 (original work) | cooler, ice chest |
 
 ## Code
 

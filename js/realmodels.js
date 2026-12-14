@@ -57,7 +57,13 @@ const REAL_MODELS = [
   { re: /ukulele|\buke\b/, file: 'ukulele.glb', metres: 0.53 },
   // treats and birdseed come in a small pouch; fertiliser, compost and feed in a big sack
   { re: /\b(bags?|sacks?|pouch(es)?|packs?) of .*(dog treats|cat treats|\btreats\b|bird ?seed|catnip|kibble)/, file: 'treat-pouch.glb', metres: 0.3 },
-  { re: /^(?!.*(sand|gravel|cement|concrete|clay|rice|flour|sugar|chalk|chips|\bice\b|\btea\b|coffee|candy|marbles?|nails|screws|tools?|golf|sleeping|bean ?bag|tote|back ?pack|shopping)).*\b(bags?|sacks?) of .*(fertili[sz]er|compost|potting (soil|mix)|\bsoil\b|mulch|\bfeed\b|grain|oats|seeds?|dog food|cat food)/, file: 'feed-sack.glb', metres: 0.65 }
+  { re: /^(?!.*(sand|gravel|cement|concrete|clay|rice|flour|sugar|chalk|chips|\bice\b|\btea\b|coffee|candy|marbles?|nails|screws|tools?|golf|sleeping|bean ?bag|tote|back ?pack|shopping)).*\b(bags?|sacks?) of .*(fertili[sz]er|compost|potting (soil|mix)|\bsoil\b|mulch|\bfeed\b|grain|oats|seeds?|dog food|cat food)/, file: 'feed-sack.glb', metres: 0.65 },
+  { re: /^(?!.*(milk|plastic|egg|\bdog\b|\bpet\b|training|toy|bike|apple ?crate)).*\bcrates?\b/, file: 'wooden-crate.glb', metres: 0.62 },
+  { re: /\b(box|carton|pack|tub)(es|s)? of .*(screws|nails|bolts|washers|\bnuts\b|tacks|staples|fasteners|rivets)/, file: 'fastener-box.glb', metres: 0.125 },
+  { re: /^(?!.*(shot|rack|warmer|\btea\b)).*\bmugs?\b/, file: 'mug.glb', metres: 0.12 },
+  { re: /snow ?globes?/, file: 'snow-globe.glb', metres: 0.11 },
+  { re: /beach ?balls?/, file: 'beach-ball.glb', metres: 0.4 },
+  { re: /^(?!.*(water|wine|\bair\b|evaporative|cabinet|cpu)).*\b(coolers?|cool ?box|ice ?chest)\b/, file: 'cooler.glb', metres: 0.46 }
 ];
 const REAL_MODEL_DIR = 'assets/models/';
 

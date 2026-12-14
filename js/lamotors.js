@@ -481,8 +481,8 @@ function laBuildMotors(W) {
         laCyl(g, 0.1, 0.14, 7.2, M.steel, lx, 3.6, 58.6, 8);
         laBox(g, 1.2, 0.18, 0.5, lotLamp, lx, 7.25, 59.0, { shadow: false });
       });
-      // palms round the display lot
-      W.palmExtra = (W.palmExtra || []).concat([[2, 2], [2, 26], [28, 2], [16, 29]].map(([x, z]) => ({ x: Fr.x0 + x, z: Fr.z0 + z })));
+      // palms round the four corners of the front display lot (all clear of showroom B and workshop S)
+      W.palmExtra = (W.palmExtra || []).concat([[2, 2], [2, 26], [28, 2], [28, 26]].map(([x, z]) => ({ x: Fr.x0 + x, z: Fr.z0 + z })));
       laMergeStatic(g);
       W.group.add(g);
       W.roofs = W.roofs || [];
@@ -490,7 +490,7 @@ function laBuildMotors(W) {
       // the shop: lot-local points (lightAt centers W.roomLight inside the showroom; camOut < 0 views from Ocean Ave front)
       const shop = {
         id: 'motors', name: 'Pacific Motors', g, frame: g, H,
-        lightAt: { x: 46, z: 15.5, y: 6.2 }, lightPower: 85, camH: 18, camOut: -10,
+        lightAt: { x: 46, z: 15.5, y: 6.2 }, lightPower: 65, camH: 18, camOut: -10,
         door: { x: 46, z: -0.4 }, entryIn: { x: 46, z: 4.5 },
         counter: { x: 68.8, z: B.z0 + 6.5, faceY: Math.PI, via: [{ x: 46, z: 14.5 }, { x: 68.8, z: 14.5 }] },
         browse: [

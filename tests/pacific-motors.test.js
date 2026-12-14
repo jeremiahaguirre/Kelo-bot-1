@@ -371,6 +371,15 @@ describe('Pacific Motors: service workshop lifts, tire rack & car carrier', () =
       assert.ok(Math.abs(tb - res.shelfTop) < 1e-6, `tire bottom ${tb} must rest flush on tire rack shelf top ${res.shelfTop}`);
     }
     assert.ok(res.wbMinX > res.shelfMaxX + 1.0, `workbench minX (${res.wbMinX}) must clear tire rack maxX (${res.shelfMaxX})`);
+    // Every display-lot palm must sit strictly outside showroom B (x 30..112, z 3..28) and workshop S (x 8..112, z 28..54)
+    const palms = runInCtx(ctx, `(() => { const Fr = laMotorsFrame(W); return (W.palmExtra || []).map(p => ({ x: p.x - Fr.x0, z: p.z - Fr.z0 })); })()`);
+    assert.equal(palms.length, 4);
+    for (const p of palms) {
+      const inShowroom = p.x >= 29.2 && p.x <= 112.8 && p.z >= 2.2 && p.z <= 28.8;
+      const inWorkshop = p.x >= 7.2 && p.x <= 112.8 && p.z >= 27.2 && p.z <= 54.8;
+      assert.equal(inShowroom, false, `palm (${p.x},${p.z}) must not overlap showroom`);
+      assert.equal(inWorkshop, false, `palm (${p.x},${p.z}) must not grow inside service workshop`);
+    }
   });
 
   it('builds the car carrier with symmetric outer posts, separate grounded wheels, flush cars, and clearance from sign and wash bay', () => {

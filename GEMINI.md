@@ -41,7 +41,7 @@ Last updated: 2026-12-07 by Claude (coordinator session).
   - no duplicate top-level names;
   - no TDZ: top-level code must never use a `const`/`let` declared later in the bundle.
 - The CSP forbids `eval` and `new Function`. WASM is allowed (`'wasm-unsafe-eval'`). No inline handlers.
-- `state` is saved automatically, and old saves must always load. A renamed or removed field needs a migration, and a new field needs a default.
+- `state` is saved automatically, and old saves must always load. A renamed or removed field needs a migration, and a new field needs a default. Old-save check procedure since the 2026-12-14 one-time full reset (keloFreshStartOnce): make the save on a build of current main (it stamps kelo1_fresh_start_2026_12_14), then load it on the branch in the same browser profile with the HTTP cache disabled; a save from before the reset is wiped by design, so loading one proves only that nothing crashes.
 - No API keys in the repo, ever.
 - Assets must have permissive licences (MIT, BSD, Apache, ISC, zlib or CC0; credit CC-BY in `CREDITS.md`), and the files are shipped locally.
 

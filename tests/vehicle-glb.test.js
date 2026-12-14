@@ -189,6 +189,13 @@ const MODELS = {
     pivots: { seat: [-0.6 / U, (1.11 - 0.3) / U, 0] },
     // Ski-Doo MXZ (BRP): 2.925 m long, 1.211 m wide, 1.267 m high, 1.09 m ski stance
     size: { len: [2.85, 3.1], height: [1.18, 1.3], width: [1.15, 1.27] }
+  },
+  'helicopter.glb': {
+    builder: 'helicopterModel',
+    // js/gearmodels.js HELI_DIM: the rotor hub over the mast, the tail rotor 4.39 m behind it, the left seat
+    pivots: { rotor: [0, 2.62, 0], tailRotor: [-4.39, 1.55, 0.22], seat: [0.15, 0.85 - 0.3 / U, -0.28] },
+    // Robinson R22 Beta II: 8.76 m long with the rotors (AOPA), rotor 7.67 m across, 2.72 m high
+    size: { len: [8.7, 8.8], height: [2.6, 2.75], width: [1.9, 2.0] } // (the blades rest fore and aft; 1.92 m over the skids)
   }
 };
 
@@ -280,6 +287,16 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     const sc = sceneOf(json);
     assert.ok(Math.abs(sc.byName.wheel_FL.m[12] - D.fx / U) < 0.005 && Math.abs(sc.byName.wheel_RL.m[12] - D.rx / U) < 0.005, 'GLB wheels on PICKUP_DIM');
     assert.ok(Math.abs(sc.byName.hitch.m[12] - D.hitchX / U) < 0.005, 'GLB hitch on PICKUP_DIM.hitchX');
+  });
+
+  it('the drawn helicopter (js/gearmodels.js HELI_DIM) is a Robinson R22 and seats adult Kelo', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
+    const D = Function('return ' + src.match(/const HELI_DIM = (\{[^}]*\})/)[1])();
+    assert.ok(Math.abs(D.rotorR * 2 - 7.67) < 0.01, 'main rotor 7.67 m across (EASA TCDS)');
+    assert.ok(Math.abs(D.tailR * 2 - 1.07) < 0.01, 'tail rotor 1.07 m across');
+    assert.ok(Math.abs(D.rotorR - D.tailX + D.tailR - 8.76) < 0.02, '8.76 m long with the rotors (AOPA)');
+    assert.ok(-D.tailX > D.rotorR + D.tailR, 'the tail rotor clears the main rotor disc');
+    assert.ok(D.cushion + 1.03 < 2.15 - 0.05, 'adult Kelo fits under the 2.15 m bubble');
   });
 
   it('assets/LICENSES.md records the vehicle models as original CC0 work', () => {

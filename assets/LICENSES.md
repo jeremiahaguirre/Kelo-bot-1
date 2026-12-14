@@ -54,6 +54,7 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 | `vehicles/tandemroller.glb` | tandem asphalt roller |
 | `vehicles/bike.glb` | bicycle |
 | `vehicles/snowmobile.glb` | snowmobile |
+| `vehicles/helicopter.glb` | helicopter |
 
 ## Code
 

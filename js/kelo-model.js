@@ -15,7 +15,8 @@
 // (KELO_MAT_DEFS slots), so every skin keeps its colours. His eyes, mouth, cheeks, antenna, fingers,
 // ID badges, heart-light, tools and skates stay the drawn ones (they move, glow or change by code).
 
-const KELO_MODEL_FILE = 'assets/models/kelo/kelo.glb';
+// the adult proportions (KELO_ADULT, js/kelo-body.js) have their own file, built with --adult
+const KELO_MODEL_FILE = KELO_ADULT ? 'assets/models/kelo/kelo-adult.glb' : 'assets/models/kelo/kelo.glb';
 const KELO_MODEL_KEY = 'kelo1_blender_kelo';
 const KELO_MODEL_UNITS = 1.6;   // the file is in metres; the game is 1.6 units to the metre
 const KELO_MODEL_JOINTS = ['body', 'pack', 'head', 'lArm', 'rArm', 'lElbow', 'rElbow', 'lHand', 'rHand', 'lLeg', 'rLeg', 'lKnee', 'rKnee', 'lFoot', 'rFoot'];

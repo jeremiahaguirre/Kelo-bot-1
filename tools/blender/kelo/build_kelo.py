@@ -25,16 +25,27 @@ from mathutils import Vector, Matrix
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-OUT = argv[0] if argv else os.path.join(ROOT, 'assets', 'models', 'kelo', 'kelo.glb')
+# --adult builds kelo-adult.glb: the adult proportions (KELO_ADULT in js/kelo-body.js)
+ADULT = '--adult' in argv
+argv = [a for a in argv if a != '--adult']
+OUT = argv[0] if argv else os.path.join(ROOT, 'assets', 'models', 'kelo', 'kelo-adult.glb' if ADULT else 'kelo.glb')
 U = 1 / 1.6        # game units -> metres
 PI = math.pi
 AUTO_SMOOTH = os.environ.get('KELO_AUTOSMOOTH', '0') == '1'   # off: smooth everywhere, crisp edges come from split vertices
 
 # --- The skeleton (js/kelo-body.js) ------------------------------------------------------------------
-KELO_HIP_Y = 1.06
-KELO_LEG_Y = 1.04
-SHOULDER = (0.33, 1.66)
-UPPER_ARM, FOREARM, THIGH, SHIN = 0.36, 0.32, 0.44, 0.45
+KELO_HIP_Y = 1.492 if ADULT else 1.06
+KELO_LEG_Y = 1.472 if ADULT else 1.04
+SHOULDER = (0.37, 2.288) if ADULT else (0.33, 1.66)
+UPPER_ARM, FOREARM, THIGH, SHIN = (0.56, 0.52, 0.672, 0.65) if ADULT else (0.36, 0.32, 0.44, 0.45)
+# KELO_PROPS: the game stretches the drawn parts on his bones the same way, before these are put on.
+# Parts on the body bone are stretched here (across, up); the pack, head and hands keep the classic size
+# because the game scales those groups themselves.
+TORSO_K = (1.12, (2.288 - 1.492) / 0.6) if ADULT else (1, 1)
+LIMB_K = 1.1 if ADULT else 1
+FOOT_K = (1.1, 1.2) if ADULT else (1, 1)
+HIP_X = 0.134 if ADULT else 0.12
+NECK_Y = 0.71 * TORSO_K[1]
 ANKLE_Y = KELO_LEG_Y - THIGH - SHIN   # 0.15
 
 # --- The classic shapes (KELO_SHAPE_CLASSIC) -----------------------------------------------------------
@@ -322,7 +333,7 @@ for i in range(2):
 # PACK: on his back
 # ======================================================================================================
 backZ = profile_r(Tr['profile'], 0.34) * Tr['sz']
-joints['pack'] = ('body', (0, 0.34, -(backZ + 0.0013)))
+joints['pack'] = ('body', (0, 0.34 * TORSO_K[1], -(backZ + 0.0013) * TORSO_K[0]))
 K = PACK
 put('pack', 'pack', 'cover', rounded_box(K['w'], K['h'], K['d'], 0.04, 3))
 put('pack', 'pack', 'amber', torus_xy(0.05, 0.012, 16, 6, PI), T(0, K['h'] / 2, -0.02))
@@ -349,7 +360,7 @@ for s in (-1, 1):
 # ======================================================================================================
 # HEAD: turns at the top of his neck
 # ======================================================================================================
-joints['head'] = ('body', (0, 0.71, 0))
+joints['head'] = ('body', (0, NECK_Y, 0))
 H = HEAD
 head_p = smooth_profile(H['profile'], 2)
 headTop = H['profile'][-1][1]
@@ -427,7 +438,7 @@ L = LEG
 B = BOOT
 for s, side in ((-1, 'l'), (1, 'r')):
     hp_, kn, an = side + 'Leg', side + 'Knee', side + 'Foot'
-    joints[hp_] = (None, (s * 0.12, KELO_LEG_Y, 0))
+    joints[hp_] = (None, (s * HIP_X, KELO_LEG_Y, 0))
     joints[kn] = (hp_, (0, -THIGH, 0))
     joints[an] = (kn, (0, -SHIN, 0))
     put(hp_, 'leg', 'joint', sphere(L['hip'], 16, 10))
@@ -461,6 +472,17 @@ for s, side in ((-1, 'l'), (1, 'r')):
     put(an, 'boot', 'seam', torus(1, 0.0025 / B['w'], 32, 3), T(0, -ANKLE_Y + B['sole'] * 0.45, B['toe']) @ S(B['w'] + 0.0055, B['w'], B['l'] + 0.0055))
     # a heel counter: a little plate at the back of the boot
     put(an, 'boot', 'cover', rounded_box(0.11, 0.05, 0.02, 0.01, 2), T(0, -ANKLE_Y + B['sole'] + 0.03, B['toe'] - B['l'] + 0.012))
+
+# The adult stretch, as js/kelo-body.js keloProportion does it for the drawn parts
+def stretch(joint, k):
+    for (j, part, slot), g in parts.items():
+        if j == joint:
+            g.v = [Vector((v.x * k[0], v.y * k[1], v.z * k[2])) for v in g.v]
+if ADULT:
+    stretch('body', (TORSO_K[0], TORSO_K[1], TORSO_K[0]))
+    for sd in 'lr':
+        for j in (sd + 'Arm', sd + 'Elbow', sd + 'Leg', sd + 'Knee'): stretch(j, (LIMB_K, 1, LIMB_K))
+        stretch(sd + 'Foot', (FOOT_K[0], 1, FOOT_K[1]))
 
 # ======================================================================================================
 # Into Blender: one empty per joint, one object per (joint, part, slot)

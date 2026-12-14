@@ -43,6 +43,7 @@ Last updated: 2026-12-07 by Claude (coordinator session).
 - The CSP forbids `eval` and `new Function`. WASM is allowed (`'wasm-unsafe-eval'`). No inline handlers.
 - `state` is saved automatically, and old saves must always load. A renamed or removed field needs a migration, and a new field needs a default.
 - No API keys in the repo, ever.
+- No snapping Kelo (`fix/std-no-snap`): `waitForArrival` resolves true only when he really got where he was sent (false when the walk gave up or timed out). Never set `state.botPos` after a walk without checking it: board with `keloWalkUpTo`/`keloAtVehicle`, move with `keloGoTo` (a step only under 1 u), or stop the task with a speech line (`keloCantReach`). A caller of `driveVehicle`, `tripLoad`/`tripUnload` or `farmGo` that gets `false` must not credit the work. Dev check: localStorage `kelo-jump-guard` = `1` logs every on-foot move over 2 u in one frame to `keloJumpLog`.
 - Assets must have permissive licences (MIT, BSD, Apache, ISC, zlib or CC0; credit CC-BY in `CREDITS.md`), and the files are shipped locally.
 
 ### Performance (`.claude/review.md`)

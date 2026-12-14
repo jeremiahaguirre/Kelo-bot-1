@@ -74,58 +74,58 @@ function boundingBox(json) {
 // Real dimensions (metres, any order) of the models made for the game in Blender. Scaled so its longest
 // side is the entry's metres, each model's three sides must match these within 15%.
 const REAL_DIMENSIONS = {
-  'claw-hammer.glb': [0.33, 0.14, 0.035],
-  'shovel.glb': [1.3, 0.23, 0.042],
-  'hand-saw.glb': [0.66, 0.18, 0.03],
-  'cordless-drill.glb': [0.26, 0.23, 0.075],
-  'axe.glb': [0.76, 0.19, 0.035],
-  'telescope.glb': [1.4, 1.02, 0.66],
-  'filament-spool.glb': [0.2, 0.2, 0.065],
-  'box-kite.glb': [0.9, 0.31, 0.31],
-  'juggling-balls.glb': [0.14, 0.13, 0.068],
-  'watering-can.glb': [0.54, 0.37, 0.2],
-  'snowshoes.glb': [0.77, 0.5, 0.047],
-  'seed-packet.glb': [0.14, 0.09, 0.008],
-  'soldering-iron.glb': [0.23, 0.14, 0.09],
-  'climbing-rope.glb': [0.36, 0.35, 0.065],
-  'chalk-bag.glb': [0.17, 0.15, 0.135],
-  'spray-paint.glb': [0.2, 0.067, 0.067],
-  'binoculars.glb': [0.15, 0.12, 0.052],
-  'compass.glb': [0.1, 0.06, 0.012],
-  'fishing-rod.glb': [2.1, 0.132, 0.053],
-  'ukulele.glb': [0.53, 0.163, 0.074],
-  'feed-sack.glb': [0.65, 0.423, 0.2],
-  'treat-pouch.glb': [0.3, 0.2, 0.09],
-  'wooden-crate.glb': [0.62, 0.42, 0.42],
-  'fastener-box.glb': [0.125, 0.12, 0.111],
-  'mug.glb': [0.122, 0.095, 0.082],
-  'snow-globe.glb': [0.11, 0.098, 0.098],
-  'beach-ball.glb': [0.4, 0.4, 0.4],
-  'cooler.glb': [0.46, 0.32, 0.31],
-  'beach-umbrella.glb': [2.0, 1.78, 1.78],
-  'sand-bucket.glb': [0.26, 0.18, 0.18],
-  'postcards.glb': [0.19, 0.156, 0.004],
-  'surf-wax.glb': [0.09, 0.09, 0.026],
-  'yo-yo.glb': [0.12, 0.058, 0.027],
-  'kaleidoscope.glb': [0.25, 0.05, 0.05],
-  'toolbox.glb': [0.5, 0.24, 0.23],
-  'jerry-can.glb': [0.475, 0.36, 0.17],
-  'lantern.glb': [0.3, 0.15, 0.15],
-  'camera-drone.glb': [0.21, 0.19, 0.057],
-  'thermos.glb': [0.3, 0.088, 0.088],
-  'book.glb': [0.24, 0.176, 0.036],
-  'bluetooth-speaker.glb': [0.2, 0.075, 0.072],
-  'game-console.glb': [0.16, 0.072, 0.03],
-  'terracotta-planter.glb': [0.2, 0.2, 0.194],
-  'battery-pack.glb': [0.16, 0.1, 0.018],
-  'beach-towel.glb': [0.78, 0.16, 0.16],
-  'watercolour-set.glb': [0.21, 0.14, 0.1],
-  'wind-up-frog.glb': [0.08, 0.071, 0.054],
-  'puzzle-cube.glb': [0.06, 0.06, 0.06],
-  'field-microphone.glb': [0.3, 0.14, 0.078],
-  'whistle.glb': [0.06, 0.027, 0.022],
-  'clapperboard.glb': [0.21, 0.179, 0.022],
-  'ball-cap.glb': [0.26, 0.181, 0.14]
+  'items/claw-hammer.glb': [0.33, 0.14, 0.035],
+  'items/shovel.glb': [1.3, 0.23, 0.042],
+  'items/hand-saw.glb': [0.66, 0.18, 0.03],
+  'items/cordless-drill.glb': [0.26, 0.23, 0.075],
+  'items/axe.glb': [0.76, 0.19, 0.035],
+  'items/telescope.glb': [1.4, 1.02, 0.66],
+  'items/filament-spool.glb': [0.2, 0.2, 0.065],
+  'items/box-kite.glb': [0.9, 0.31, 0.31],
+  'items/juggling-balls.glb': [0.14, 0.13, 0.068],
+  'items/watering-can.glb': [0.54, 0.37, 0.2],
+  'items/snowshoes.glb': [0.77, 0.5, 0.047],
+  'items/seed-packet.glb': [0.14, 0.09, 0.008],
+  'items/soldering-iron.glb': [0.23, 0.14, 0.09],
+  'items/climbing-rope.glb': [0.36, 0.35, 0.065],
+  'items/chalk-bag.glb': [0.17, 0.15, 0.135],
+  'items/spray-paint.glb': [0.2, 0.067, 0.067],
+  'items/binoculars.glb': [0.15, 0.12, 0.052],
+  'items/compass.glb': [0.1, 0.06, 0.012],
+  'items/fishing-rod.glb': [2.1, 0.132, 0.053],
+  'items/ukulele.glb': [0.53, 0.163, 0.074],
+  'items/feed-sack.glb': [0.65, 0.423, 0.2],
+  'items/treat-pouch.glb': [0.3, 0.2, 0.09],
+  'items/wooden-crate.glb': [0.62, 0.42, 0.42],
+  'items/fastener-box.glb': [0.125, 0.12, 0.111],
+  'items/mug.glb': [0.122, 0.095, 0.082],
+  'items/snow-globe.glb': [0.11, 0.098, 0.098],
+  'items/beach-ball.glb': [0.4, 0.4, 0.4],
+  'items/cooler.glb': [0.46, 0.32, 0.31],
+  'items/beach-umbrella.glb': [2.0, 1.78, 1.78],
+  'items/sand-bucket.glb': [0.26, 0.18, 0.18],
+  'items/postcards.glb': [0.19, 0.156, 0.004],
+  'items/surf-wax.glb': [0.09, 0.09, 0.026],
+  'items/yo-yo.glb': [0.12, 0.058, 0.027],
+  'items/kaleidoscope.glb': [0.25, 0.05, 0.05],
+  'items/toolbox.glb': [0.5, 0.24, 0.23],
+  'items/jerry-can.glb': [0.475, 0.36, 0.17],
+  'items/lantern.glb': [0.3, 0.15, 0.15],
+  'items/camera-drone.glb': [0.21, 0.19, 0.057],
+  'items/thermos.glb': [0.3, 0.088, 0.088],
+  'items/book.glb': [0.24, 0.176, 0.036],
+  'items/bluetooth-speaker.glb': [0.2, 0.075, 0.072],
+  'items/game-console.glb': [0.16, 0.072, 0.03],
+  'items/terracotta-planter.glb': [0.2, 0.2, 0.194],
+  'items/battery-pack.glb': [0.16, 0.1, 0.018],
+  'items/beach-towel.glb': [0.78, 0.16, 0.16],
+  'items/watercolour-set.glb': [0.21, 0.14, 0.1],
+  'items/wind-up-frog.glb': [0.08, 0.071, 0.054],
+  'items/puzzle-cube.glb': [0.06, 0.06, 0.06],
+  'items/field-microphone.glb': [0.3, 0.14, 0.078],
+  'items/whistle.glb': [0.06, 0.027, 0.022],
+  'items/clapperboard.glb': [0.21, 0.179, 0.022],
+  'items/ball-cap.glb': [0.26, 0.181, 0.14]
 };
 
 describe('real models: files', () => {
@@ -170,211 +170,211 @@ describe('real models: files', () => {
 
 describe('real models: names', () => {
   const cases = {
-    'claw-hammer.glb': {
+    'items/claw-hammer.glb': {
       yes: ['A claw hammer', 'hammer', 'A framing hammer'],
       no: ['A jackhammer', 'A sledgehammer', 'A hammer drill', 'A toy hammer', 'A rubber mallet', 'A hammock']
     },
-    'shovel.glb': {
+    'items/shovel.glb': {
       yes: ['A sturdy shovel', 'A garden spade', 'shovel'],
       no: ['A snow shovel', 'Sand bucket and spade', 'A pail and shovel', 'A power shovel', 'Shovelnose sturgeon']
     },
-    'hand-saw.glb': {
+    'items/hand-saw.glb': {
       yes: ['A hand saw', 'A handsaw', 'A crosscut saw'],
       no: ['A chainsaw', 'A chain saw', 'A circular saw', 'A table saw', 'A jigsaw', 'A hacksaw blade', 'A seesaw', 'Saw blades', 'A sawhorse']
     },
-    'cordless-drill.glb': {
+    'items/cordless-drill.glb': {
       yes: ['A cordless drill', 'A high-torque diamond drill', 'A power drill'],
       no: ['A set of drill bits', 'A drill press', 'A hammer drill', 'A rock drill', 'Drilling rig', 'A fire drill']
     },
-    'axe.glb': {
+    'items/axe.glb': {
       yes: ['An axe', 'A hatchet', 'A felling axe'],
       no: ['A pickaxe', 'A pick axe', 'An ice axe', 'A throwing axe', 'A trailer axle']
     },
-    'telescope.glb': {
+    'items/telescope.glb': {
       yes: ['A brass telescope', 'A telescope', 'A reflecting telescope'],
       no: ['A radio telescope', 'A toy telescope', 'A pocket telescope', 'A telescope lens', 'A space telescope']
     },
-    'filament-spool.glb': {
+    'items/filament-spool.glb': {
       yes: ['A spool of PLA filament', 'PETG filament', '3D printer filament'],
       no: ['A filament light bulb', 'An LED filament lamp', 'Tungsten filament']
     },
-    'box-kite.glb': {
+    'items/box-kite.glb': {
       yes: ['A box kite', 'A kite', 'Two kites'],
       no: ['Kitesurfing gear', 'A kiteboard', 'A red kite feather', 'Kite string', 'A kite kit', 'Kiteboarding']
     },
-    'juggling-balls.glb': {
+    'items/juggling-balls.glb': {
       yes: ['A set of juggling balls', 'Juggling balls', 'A juggling ball'],
       no: ['Juggling clubs', 'A tennis ball', 'A beach ball']
     },
-    'watering-can.glb': {
+    'items/watering-can.glb': {
       yes: ['A watering can', 'A galvanised watering can'],
       no: ['A watering hose', 'A can of spray paint', 'A watering schedule']
     },
-    'snowshoes.glb': {
+    'items/snowshoes.glb': {
       yes: ['A pair of snowshoes', 'Snow shoes', 'A snowshoe'],
       no: ['A pair of shoes', 'A snow shovel', 'Snow boots']
     },
-    'seed-packet.glb': {
+    'items/seed-packet.glb': {
       yes: ['A packet of tree seeds', 'A packet of vegetable seeds', 'Seed packets', 'A pack of sunflower seeds'],
       no: ['A bag of birdseed', 'A sack of grass seed', 'A seed drill', 'A seed tray', 'Seed bombs']
     },
-    'soldering-iron.glb': {
+    'items/soldering-iron.glb': {
       yes: ['A soldering iron', 'A soldering station'],
       no: ['A clothes iron', 'Solder wire', 'A waffle iron']
     },
-    'climbing-rope.glb': {
+    'items/climbing-rope.glb': {
       yes: ['Climbing rope and carabiners', 'A climbing rope', 'A coil of rope', 'A 60 m dynamic rope'],
       no: ['A jump rope', 'A tow rope', 'A rope swing', 'A rope ladder']
     },
-    'chalk-bag.glb': {
+    'items/chalk-bag.glb': {
       yes: ['Climbing chalk', 'A chalk bag', 'A bag of chalk', 'A chalk ball'],
       no: ['Sidewalk chalk', 'A box of chalk', 'A chalkboard']
     },
-    'spray-paint.glb': {
+    'items/spray-paint.glb': {
       yes: ['A can of spray paint', 'Spray paint', 'Spray cans', 'An aerosol can'],
       no: ['A spray paint gun', 'A spray bottle', 'A paint booth', 'A tin of paint']
     },
-    'binoculars.glb': {
+    'items/binoculars.glb': {
       yes: ['A pair of binoculars', 'Binoculars', 'Field glasses'],
       no: ['A binocular microscope', 'A telescope']
     },
-    'compass.glb': {
+    'items/compass.glb': {
       yes: ['A compass', 'A hiking compass'],
       no: ['A drawing compass', 'A pair of compasses', 'A compass plant', 'A geometry compass set']
     },
-    'fishing-rod.glb': {
+    'items/fishing-rod.glb': {
       yes: ['A fishing rod', 'A fly rod', 'A fishing pole'],
       no: ['A fishing rod holder', 'A fishing net', 'A curtain rod']
     },
-    'ukulele.glb': {
+    'items/ukulele.glb': {
       yes: ['A ukulele', 'A concert ukulele'],
       no: ['A guitar', 'A banjo', 'Duke Ellington records']
     },
-    'feed-sack.glb': {
+    'items/feed-sack.glb': {
       yes: ['A bag of all-purpose fertilizer', 'A sack of chicken feed', 'A bag of potting soil', 'A bag of tree seeds', 'A bag of compost'],
       no: ['A bag of sand', 'A bag of river clay', 'A sack of rice', 'A bag of nails', 'A sleeping bag', 'A tote bag', 'A bag of chalk', 'A bag of fish food', 'A bag of dog treats']
     },
-    'treat-pouch.glb': {
+    'items/treat-pouch.glb': {
       yes: ['A bag of birdseed', 'A bag of dog treats', 'A pouch of cat treats', 'A bag of bird seed'],
       no: ['A bag of all-purpose fertilizer', 'A treat for Kelo', 'A birdhouse']
     },
-    'wooden-crate.glb': {
+    'items/wooden-crate.glb': {
       yes: ['A crate of reclaimed cedar', 'A crate of rare marble', 'A wooden crate'],
       no: ['A milk crate', 'A dog crate', 'A plastic crate', 'An egg crate', 'Crate training treats']
     },
-    'fastener-box.glb': {
+    'items/fastener-box.glb': {
       yes: ['A box of wood screws', 'A box of nails', 'A pack of rivets', 'A box of washers'],
       no: ['A box of chalk', 'A toolbox', 'A box kite', 'A box of crayons']
     },
-    'mug.glb': {
+    'items/mug.glb': {
       yes: ['Palm tree mug', 'A coffee mug', 'Two mugs'],
       no: ['A mug of tea', 'A mug rack', 'A mug warmer', 'A mugshot']
     },
-    'snow-globe.glb': {
+    'items/snow-globe.glb': {
       yes: ['LA snow globe', 'A snowglobe'],
       no: ['A globe', 'A snow shovel']
     },
-    'beach-ball.glb': {
+    'items/beach-ball.glb': {
       yes: ['Beach ball', 'An inflatable beach ball'],
       no: ['A soccer ball', 'A beach umbrella', 'A ball of yarn']
     },
-    'cooler.glb': {
+    'items/cooler.glb': {
       yes: ['Little cooler', 'A picnic cooler', 'An ice chest', 'A cool box'],
       no: ['A water cooler', 'A wine cooler', 'A commercial cooler cabinet', 'An air cooler', 'A CPU cooler']
     },
-    'beach-umbrella.glb': {
+    'items/beach-umbrella.glb': {
       yes: ['Striped beach umbrella', 'A patio umbrella', 'A parasol'],
       no: ['A cocktail umbrella', 'An umbrella stand', 'A rain umbrella']
     },
-    'sand-bucket.glb': {
+    'items/sand-bucket.glb': {
       yes: ['Sand bucket and spade', 'A pail and shovel', 'A beach bucket'],
       no: ['A bucket of paint', 'A bag of sand', 'A sturdy shovel']
     },
-    'postcards.glb': {
+    'items/postcards.glb': {
       yes: ['Set of LA postcards', 'A postcard', 'Post cards from Kelowna'],
       no: ['A postcard rack', 'A postage stamp', 'A post office box']
     },
-    'surf-wax.glb': {
+    'items/surf-wax.glb': {
       yes: ['Bar of surf wax', 'Surf wax', 'Board wax'],
       no: ['A surfboard', 'Wax crayons', 'A candle']
     },
-    'yo-yo.glb': {
+    'items/yo-yo.glb': {
       yes: ['A yo-yo', 'Two yoyos'],
       no: ['A yoga mat', 'Yoyogi park map']
     },
-    'kaleidoscope.glb': {
+    'items/kaleidoscope.glb': {
       yes: ['A kaleidoscope'],
       no: ['A telescope', 'A microscope']
     },
-    'toolbox.glb': {
+    'items/toolbox.glb': {
       yes: ['A toolbox', 'A tool box', 'A rolling tool chest'],
       no: ['A box of nails', 'A tool belt']
     },
-    'jerry-can.glb': {
+    'items/jerry-can.glb': {
       yes: ['A jerry can of diesel', 'A gas can', 'A can of petrol', 'Two fuel cans'],
       no: ['A can of spray paint', 'A watering can', 'A gas cylinder', 'A diesel generator']
     },
-    'lantern.glb': {
+    'items/lantern.glb': {
       yes: ['A lantern', 'Wrought-iron lantern', 'A welded steel lantern'],
       no: ['A lantern post', 'A paper lantern', 'A sky lantern', 'A jack-o-lantern']
     },
-    'camera-drone.glb': {
+    'items/camera-drone.glb': {
       yes: ['Pocket camera drone', 'A drone'],
       no: ['A camera', 'A drone bee']
     },
-    'thermos.glb': {
+    'items/thermos.glb': {
       yes: ['A thermos of hot cocoa', 'A vacuum flask', 'A thermos'],
       no: ['A hip flask', 'A water bottle', 'A thermometer']
     },
-    'book.glb': {
+    'items/book.glb': {
       yes: ['A good book', 'A book about birds', 'Two books'],
       no: ['A bookshelf', 'An e-book reader', 'An audiobook', 'A notebook', 'A sketchbook', 'A booklet', 'A bookmark']
     },
-    'bluetooth-speaker.glb': {
+    'items/bluetooth-speaker.glb': {
       yes: ['Little Bluetooth speaker', 'A portable speaker', 'A wireless speaker'],
       no: ['A guest speaker', 'A speaker stand', 'A pair of studio monitors']
     },
-    'game-console.glb': {
+    'items/game-console.glb': {
       yes: ['Retro handheld game console', 'A handheld console', 'A portable games console'],
       no: ['A game of chess', 'A console table', 'A board game']
     },
-    'terracotta-planter.glb': {
+    'items/terracotta-planter.glb': {
       yes: ['Terracotta planter', 'A flower pot', 'A little planter', 'Clay pots'],
       no: ['Raised Cedar Planters', 'A planter box', 'A hanging planter', 'A seed planter', 'A potted plant']
     },
-    'battery-pack.glb': {
+    'items/battery-pack.glb': {
       yes: ['A pack of AA batteries', 'AAA batteries', 'A box of batteries'],
       no: ['A car battery', 'A battery charger', 'A solar LED lamp kit']
     },
-    'beach-towel.glb': {
+    'items/beach-towel.glb': {
       yes: ['Big beach towel', 'A bath towel', 'Two towels'],
       no: ['A towel rack', 'Paper towels', 'A towel hook']
     },
-    'watercolour-set.glb': {
+    'items/watercolour-set.glb': {
       yes: ['A watercolour paint set', 'A watercolor set', 'A paint box', 'A set of watercolours'],
       no: ['A can of spray paint', 'A tin of paint', 'A paint brush']
     },
-    'wind-up-frog.glb': {
+    'items/wind-up-frog.glb': {
       yes: ['A wind-up frog', 'A clockwork toy', 'A windup frog'],
       no: ['A frog', 'A wind chime', 'A wind-up radio']
     },
-    'puzzle-cube.glb': {
+    'items/puzzle-cube.glb': {
       yes: ['A 3D puzzle cube', 'A wooden puzzle', 'Puzzle cubes'],
       no: ['A jigsaw puzzle', 'A cube of ice', 'A crossword puzzle book']
     },
-    'field-microphone.glb': {
+    'items/field-microphone.glb': {
       yes: ['A field microphone', 'A microphone', 'A shotgun mic'],
       no: ['A microphone stand', 'A microscope', 'A mimic octopus']
     },
-    'whistle.glb': {
+    'items/whistle.glb': {
       yes: ['A loud little whistle', 'A whistle', 'A pea whistle'],
       no: ['A whistling kettle', 'A tin whistle', 'A penny whistle', 'A steam whistle']
     },
-    'clapperboard.glb': {
+    'items/clapperboard.glb': {
       yes: ['Mini clapperboard', 'A clapper board', 'A film slate'],
       no: ['Clapboard siding', 'A chalkboard', 'A slate roof tile']
     },
-    'ball-cap.glb': {
+    'items/ball-cap.glb': {
       yes: ['Maroon ball cap', 'A baseball cap', 'A trucker cap'],
       no: ['A bottle cap', 'A lens cap', 'A swim cap', 'A fuel cap', 'A capybara', 'An ice cap']
     }

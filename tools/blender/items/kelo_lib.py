@@ -1,13 +1,13 @@
-# Kelo-1 — tools/blender/kelo_lib.py
+# Kelo-1 — tools/blender/items/kelo_lib.py
 # Small helpers for building low-poly item models in Blender (headless) and exporting them as GLB.
 # Models are built in metres, Z up, standing on z = 0; the glTF exporter turns them Y up.
-# Run a model script with:  blender -b --python tools/blender/models/<name>.py -- <out_dir>
+# Run a model script with:  blender -b --python tools/blender/items/models/<name>.py -- <out_dir>   (default assets/models/items)
 import bpy, bmesh, math, os, sys
 from mathutils import Vector
 
 def out_dir():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-    d = argv[0] if argv else os.path.join(os.path.dirname(__file__), '..', '..', 'assets', 'models')
+    d = argv[0] if argv else os.path.join(os.path.dirname(__file__), '..', '..', '..', 'assets', 'models', 'items')
     os.makedirs(d, exist_ok=True)
     return os.path.abspath(d)
 

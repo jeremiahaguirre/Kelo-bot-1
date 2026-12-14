@@ -355,7 +355,7 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.clear) {
           // shoved off the cut towards the nearer edge, just clear of it
           const o = across(tr), side = o >= 0 ? 1 : -1;
           // (he could not get into the dozer: the tree stays standing and the step tries again later)
-          if ((await blastFellTree(tr, dozer, dx * dir, dz * dir, dz * side, -dx * side, Math.max(0, half + 1.5 - Math.abs(o)))) === false) return false;
+          if ((await blastFellTree(tr, dozer, dx * dir, dz * dir, dz * side, -dx * side, Math.max(0, half + 1.5 - Math.abs(o)))) === false) return 'unreachable';
           removeValleyTree(tr.id, tr.x, tr.z);
           const chop = { id: typeof newEditId === 'function' ? newEditId('chop') : 'chop-' + Date.now(), type: 'chop', treeId: tr.id, x: tr.x, z: tr.z, at: Date.now(), why: 'pushed over and grubbed out by the dozer for the new road' };
           state.worldEdits.push(chop);

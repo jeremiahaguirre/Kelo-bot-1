@@ -199,7 +199,8 @@ async function tipDirtIntoPit(truck) {
       if (tMesh) {
         const clump = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), new THREE.MeshStandardMaterial({ color: 0x7a4b2a, roughness: 1, flatShading: true }));
         clump.scale.set(1.4, 0.7, 1.0);
-        const back = 3.6; // the tailgate, behind the truck's middle
+        // the tailgate, behind the truck's middle (half its measured length; 3.6 for a truck not yet measured)
+        const back = typeof drvSize === 'function' ? drvSize(truck, tMesh).len / 2 : 3.6;
         await dropIntoPit(clump, { x: tMesh.position.x - Math.cos(truck.rotY) * back, y: tMesh.position.y + 1.4, z: tMesh.position.z + Math.sin(truck.rotY) * back });
         await keloTween(720, k => tip((1 - k) * 0.84));
       }

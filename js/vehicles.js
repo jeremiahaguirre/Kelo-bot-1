@@ -1225,12 +1225,15 @@ async function haulDirt(site) {
         // It stands beside the pile, the bucket reaching into it (the old spot, 4.2 u west of the pile, was in the
         // hole itself: no machine can stand there, and the route planner sent the drive somewhere else)
         // (of the spots round the pile, an open one clear of the hole and the Disposal Pit, the nearest to it)
-        const exAt = digExcavatorSpot(excavator, site, pile);
-        if ((await driveVehicle(excavator, exAt, 'Driving the excavator to the dig')) === false) return 0;
+        const exPose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(excavator, pile, 3.5, 6, null, excavator) : null;
+        const exAt = exPose || digExcavatorSpot(excavator, site, pile);
+        if ((await driveVehicle(excavator, exAt, 'Driving the excavator to the dig', exPose ? { rotY: exPose.h - Math.PI / 2 } : {})) === false) return 0;
       }
       // 2. Drive the truck alongside the pile
-      const tkAt = { x: pile.x - 1.5, z: pile.z + 5.0 };
-      if ((await driveVehicle(truck, (typeof drvOpenSpotNear === 'function' && drvOpenSpotNear(truck, tkAt, 4)) || tkAt, 'Driving the dump truck to the dirt pile')) === false) return 0;
+      // (where the whole truck stands clear, in the excavator's reach of the pile: js/manoeuvre.js manOpenPoseNear)
+      const tkPose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(truck, pile, 4.5, 11, null, truck) : null;
+      const tkAt = tkPose || { x: pile.x - 1.5, z: pile.z + 5.0 };
+      if ((await driveVehicle(truck, tkAt, 'Driving the dump truck to the dirt pile', tkPose ? { rotY: tkPose.h - Math.PI / 2 } : {})) === false) return 0;
       // 3. Climb into the excavator and load the truck: the boom swings between pile and truck bed
       state.moodEmoji = '🏗️';
       state.moodTitle = 'Loading dirt into the dump truck';
@@ -1268,8 +1271,12 @@ async function haulDirt(site) {
         return amount;
       }
       // (backed up to the rim where it can really stand: within 3 u of the usual spot, else the drive says it can't)
-      const rimAt = { x: DISPOSAL_PIT.x - DISPOSAL_PIT.r - 4.4, z: DISPOSAL_PIT.z + 1.0 };
-      if ((await driveVehicle(truck, (typeof drvOpenSpotNear === 'function' && drvOpenSpotNear(truck, rimAt, 3)) || rimAt, 'Driving the loaded dump truck to the Disposal Pit')) === false) return 0;
+      // its tailgate to the rim, the whole truck on firm ground, nose pointing away from the pit
+      const tkLen = typeof drvSize === 'function' && vehicleMeshes[truck.id] ? drvSize(truck, vehicleMeshes[truck.id]).len : 7;
+      const rimR = DISPOSAL_PIT.r + tkLen / 2 + 0.4;
+      const rimPose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(truck, DISPOSAL_PIT, rimR, rimR + 3, (x, z) => Math.atan2(x - DISPOSAL_PIT.x, z - DISPOSAL_PIT.z), truck) : null;
+      const rimAt = rimPose || { x: DISPOSAL_PIT.x - DISPOSAL_PIT.r - 4.4, z: DISPOSAL_PIT.z + 1.0 };
+      if ((await driveVehicle(truck, rimAt, 'Driving the loaded dump truck to the Disposal Pit', rimPose ? { rotY: rimPose.h - Math.PI / 2 } : {})) === false) return 0;
       await tipDirtIntoPit(truck);
       renderVehicles3D();
       state.speechBubble = `Tipped ${amount.toFixed(1)} loads of dirt into the Disposal Pit.`;

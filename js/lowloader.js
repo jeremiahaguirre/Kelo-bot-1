@@ -471,6 +471,14 @@ function lowloaderGroundEnd(ll, cargo, path) {
     }
 // Recover a broken-down tracked machine to the garage hall on the low-loader. Returns 'towed' when it is there.
 // He walks to a spot to work there; true only if he really got to it (waitForArrival gives up silently)
+// How far out from the rig's centre line he stands to work it (levers, chains, the winch hook): clear of the
+// rig's own parked footprint (js/machinepark.js, its measured half-width), so the spot is somewhere he can walk to.
+// At 1.9 m the lever spot lay inside that footprint and he never got there (live run 20: 12.5 u short).
+function llSideOff(ll) {
+      const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[ll.id] : null;
+      const half = m && typeof drvSize === 'function' ? drvSize(ll, m).half : 0;
+      return Math.max(1.9 * HV_U, half + (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.4) + 0.6);
+    }
 let llGoOff = 0;   // how far from the spot his last walk ended (for the note when he is not there)
 async function llGo(p, ms = 60000) {
       state.targetPos = { x: p.x, z: p.z };
@@ -492,9 +500,9 @@ async function llGo(p, ms = 60000) {
 async function llTieDown(ll, v, plain) {
       const m = vehicleMeshes[ll.id], u = m && m.userData, ffx = Math.cos(ll.rotY || 0), ffz = -Math.sin(ll.rotY || 0);
       const rear = (LL_DECK_REAR - 0.8) * HV_U;
-      const lever = { x: ll.x + ffx * rear + ffz * 1.9 * HV_U, z: ll.z + ffz * rear - ffx * 1.9 * HV_U };
+      const lever = { x: ll.x + ffx * rear + ffz * llSideOff(ll), z: ll.z + ffz * rear - ffx * llSideOff(ll) };
       for (let i = 0; i < 4; i++) {
-        const along = (LL_DECK_FRONT - 0.6 - (i < 2 ? 0 : 7.8)) * HV_U, side = (i % 2 ? 1 : -1) * 1.6 * HV_U;
+        const along = (LL_DECK_FRONT - 0.6 - (i < 2 ? 0 : 7.8)) * HV_U, side = (i % 2 ? 1 : -1) * llSideOff(ll);
         if (!(await llGo({ x: ll.x + ffx * along + ffz * side, z: ll.z + ffz * along - ffx * side }))) { maintNote('lowloader-not-there', { id: v.id, step: 'chain ' + (i + 1) }); return false; }
         state.speechBubble = `Chain ${i + 1} of 4: hooked to the ${plain(v)}, binder tightened.`;
         await new Promise(r => setTimeout(r, 900));
@@ -596,7 +604,7 @@ async function llRecoverRun(v, service) {
         }
         // 2. ramps down (he works the levers at the back of the trailer)
         const rear = (LL_DECK_REAR - 0.8) * HV_U;
-        const lever = { x: ll.x + ffx * rear + ffz * 1.9 * HV_U, z: ll.z + ffz * rear - ffx * 1.9 * HV_U };
+        const lever = { x: ll.x + ffx * rear + ffz * llSideOff(ll), z: ll.z + ffz * rear - ffx * llSideOff(ll) };
         state.moodTitle = `Loading the ${plain(v)} on the low-loader`;
         if (!(await llGo(lever))) { maintNote('lowloader-not-there', { id: v.id, step: 'ramps down', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); maintTowLater(v); return 'tow-failed'; }
         state.speechBubble = 'Pins out, ramps down onto firm ground.';
@@ -620,7 +628,7 @@ async function llRecoverRun(v, service) {
           state.riding = v.id; state.ridingMode = 'land'; state.ridingSpeed = 0.3;
           try { await lowloaderMove(ll, v, path, LL_CRAWL_MS, rotY, false); } finally { state.riding = null; state.ridingMode = null; state.ridingSpeed = 1; state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos }; }
         } else {
-          if (!(await llGo({ x: path[1].x + ffz * 1.6 * HV_U, z: path[1].z - ffx * 1.6 * HV_U }))) return notThere('winch hook-up');
+          if (!(await llGo({ x: path[1].x + ffz * llSideOff(ll), z: path[1].z - ffx * llSideOff(ll) }))) return notThere('winch hook-up');
           state.speechBubble = `Winch cable out to the ${plain(v)}'s tow point, hooked on. Winching it up the ramps, slowly.`;
           await lowloaderMove(ll, v, path, LL_WINCH_MS, rotY, true);
         }
@@ -666,7 +674,7 @@ async function llRecoverRun(v, service) {
       // 6. off again, backwards: ramps down, chains off, down the ramps (on the winch's brake, or crawling)
       const f2x = Math.cos(ll.rotY || 0), f2z = -Math.sin(ll.rotY || 0);
       const rear = (LL_DECK_REAR - 0.8) * HV_U;
-      const lever = { x: ll.x + f2x * rear + f2z * 1.9 * HV_U, z: ll.z + f2z * rear - f2x * 1.9 * HV_U };
+      const lever = { x: ll.x + f2x * rear + f2z * llSideOff(ll), z: ll.z + f2z * rear - f2x * llSideOff(ll) };
       state.moodTitle = `Unloading the ${plain(v)} at ${to.name}`;
       if (!(await llGo(lever))) { maintNote('lowloader-not-there', { id: v.id, step: 'unload ramps down', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); maintTowLater(v); return 'tow-failed'; }
       state.speechBubble = 'Ramps down.';

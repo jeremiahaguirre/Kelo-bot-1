@@ -42,6 +42,16 @@ PEOPLE = [
          hair=0xbdbdbd, hairStyle='bun', legs='pants'),
     dict(name='man-c', H=1.69, sex='m', skin=0xa86f48, top=0x2a9d8f, bottom=0x3b5a85, shoes=0xe8e8e8,
          hair=0x1a120c, hairStyle='cap', capColor=0xc0392b, legs='pants'),
+    dict(name='woman-d', H=1.67, sex='f', skin=0xd9a07a, top=0x2e7d32, bottom=0xd6c7a1, shoes=0xf5f5f5,
+         hair=0x7a4a24, hairStyle='long', legs='shorts'),
+    dict(name='man-d', H=1.82, sex='m', skin=0x8d5a3b, top=0x6d3a8c, bottom=0x2c3e50, shoes=0x333333,
+         hair=0x000000, hairStyle='bald', legs='pants', sleeves='long'),
+    dict(name='woman-e', H=1.61, sex='f', skin=0xf1d0b5, top=0xe11d48, bottom=0x1e293b, shoes=0x7f1d1d,
+         hair=0xc89b3c, hairStyle='long', legs='skirt'),
+    dict(name='man-e', H=1.73, sex='m', skin=0xe8b898, top=0xf59e0b, bottom=0x1e3a8a, shoes=0xdc2626,
+         hair=0x3b2314, hairStyle='short', legs='shorts'),
+    dict(name='man-f', H=1.90, sex='m', skin=0x4a2c1a, top=0x1f2937, bottom=0x6b7280, shoes=0x111111,
+         hair=0x0b0b0b, hairStyle='curly', legs='pants', sleeves='long'),
 ]
 
 # ---------------------------------------------------------------------------------------------------------
@@ -225,8 +235,9 @@ def build_body(P, J, rig):
               (Wr + h * 0.15, 0.010 * H, 0.022 * H), (Wr + h * 0.55, 0.010 * H, 0.024 * H), (Wr + h * 0.85, 0.008 * H, 0.016 * H),
               (Tp, 0.004 * H, 0.006 * H)]
         a = loft('arm' + sd, ar, seg=10)
-        if P['name'] == 'man-b': sleeve = Wr.z + 0.01 * H            # a long-sleeved dress shirt
-        elif P['sex'] == 'f' or P['name'] == 'man-c': sleeve = S.z - 0.07 * H
+        sl = P.get('sleeves') or ('long' if P['name'] == 'man-b' else 'cap' if (P['sex'] == 'f' or P['name'] == 'man-c') else 'tee')
+        if sl == 'long': sleeve = Wr.z + 0.01 * H                    # long sleeves (a dress shirt, a hoodie)
+        elif sl == 'cap': sleeve = S.z - 0.07 * H
         else: sleeve = S.z - 0.11 * H
         tcol = srgb(vest) if (vest and False) else top
         paint(a, lambda v, sz=sleeve: tcol if v.z > sz else skin)
@@ -246,6 +257,7 @@ def build_body(P, J, rig):
             lr = [(c, w * 1.06, d * 1.06) if c.z < K.z else (c, w, d) for c, w, d in lr]
         l = loft('leg' + sd, lr, seg=10)
         if P['legs'] == 'skirt': paint(l, lambda v: bottom if v.z > 0.42 * H else skin)
+        elif P['legs'] == 'shorts': paint(l, lambda v: bottom if v.z > 0.36 * H else skin)   # shorts to just above the knee
         else: paint(l, lambda v: bottom)
         weigh(l, rig, ['hips', 'thigh' + sd, 'shin' + sd, 'foot' + sd])
         parts.append(l)
@@ -275,8 +287,8 @@ def build_body(P, J, rig):
         paint(ear, lambda v: skin); weigh(ear, rig, ['head'], fixed='head'); parts.append(ear)
     # hair
     st = P['hairStyle']
-    if st in ('short', 'cap', 'bun', 'ponytail', 'curly'):
-        grow = {'short': 1.06, 'cap': 1.05, 'bun': 1.07, 'ponytail': 1.07, 'curly': 1.22}[st]
+    if st in ('short', 'cap', 'bun', 'ponytail', 'curly', 'long'):
+        grow = {'short': 1.06, 'cap': 1.05, 'bun': 1.07, 'ponytail': 1.07, 'curly': 1.22, 'long': 1.08}[st]
         hr = ellipsoid('hair', hc + Vector((0, 0.006 * H, 0.010 * H)), (0.046 * H * grow, 0.057 * H * grow, 0.062 * H * (1.08 if st == 'curly' else 1.0)), 14, 9)
         # only the top and back: drop the face side below the brow
         bm = bmesh.new(); bm.from_mesh(hr.data)
@@ -285,6 +297,9 @@ def build_body(P, J, rig):
         paint(hr, lambda v: hair); weigh(hr, rig, ['head'], fixed='head'); parts.append(hr)
         if st == 'bun':
             b = ellipsoid('bun', hc + Vector((0, 0.050 * H, 0.040 * H)), (0.024 * H, 0.022 * H, 0.022 * H), 8, 6)
+            paint(b, lambda v: hair); weigh(b, rig, ['head'], fixed='head'); parts.append(b)
+        if st == 'long':  # hair down the back to the shoulders
+            b = ellipsoid('long', hc + Vector((0, 0.030 * H, -0.050 * H)), (0.046 * H, 0.030 * H, 0.070 * H), 10, 7)
             paint(b, lambda v: hair); weigh(b, rig, ['head'], fixed='head'); parts.append(b)
         if st == 'ponytail':
             b = ellipsoid('tail', hc + Vector((0, 0.064 * H, -0.030 * H)), (0.016 * H, 0.016 * H, 0.050 * H), 8, 6)

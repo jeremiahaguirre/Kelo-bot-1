@@ -70,3 +70,8 @@ Original work made for this project in Blender 4.0 by `tools/blender/people/make
 | `people/worker.glb` | 184 KB | 1888 | 1.78 m | CC0 1.0 (original work) |
 | `people/woman-c.glb` | 180 KB | 1874 | 1.59 m | CC0 1.0 (original work) |
 | `people/man-c.glb` | 182 KB | 1904 | 1.71 m | CC0 1.0 (original work) |
+| `people/woman-d.glb` | 182 KB | 1914 | 1.68 m | CC0 1.0 (original work) |
+| `people/man-d.glb` | 171 KB | 1648 | 1.82 m | CC0 1.0 (original work) |
+| `people/woman-e.glb` | 186 KB | 1998 | 1.62 m | CC0 1.0 (original work) |
+| `people/man-e.glb` | 177 KB | 1778 | 1.74 m | CC0 1.0 (original work) |
+| `people/man-f.glb` | 177 KB | 1794 | 1.92 m | CC0 1.0 (original work) |

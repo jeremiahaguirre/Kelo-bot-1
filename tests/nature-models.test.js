@@ -161,6 +161,21 @@ describe('nature models (Blender, assets/models/nature)', () => {
     assert.ok(lo > 12 && lo < 16 && hi > 24 && hi < 30, `firs ${lo.toFixed(1)}-${hi.toFixed(1)} m`);
   });
 
+  it('a crown between the camera and its target thins, then gets its own material back', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js', 'naturefade.js'), 'utf8').replace(/\nsetInterval\([\s\S]*$/, '');
+    class V3 { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; } set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } }
+    const mkMat = () => ({ userData: { scatCard: true }, visible: true, color: { copy() {} }, clone() { const c = mkMat(); c.userData = {}; return c; } });
+    const own = mkMat(), leaves = { isMesh: true, userData: { natureModel: 'broadleaf_a' }, material: own };
+    const group = { parent: {}, position: { y: 0 }, scale: { y: 4 }, userData: { natureRealK: 4 }, traverse(fn) { fn(leaves); } };
+    const ctx = { THREE: { Vector3: V3 }, Math, Map, Set, valleyTrees: [{ x: 0, z: 0, group }], camera: { position: new V3(-14, 9, 0) }, controls: { target: new V3(14, 9, 0) } };
+    vm.createContext(ctx); vm.runInContext(src + ';this.tick = natureFadeTick;', ctx);
+    ctx.tick();
+    assert.notEqual(leaves.material, own, 'thinned while the crown (centred 8.8 up, 5.8 across) is in the line of sight');
+    assert.equal(leaves.material.alphaHash, true);
+    ctx.camera.position = new V3(-14, 40, 30); ctx.tick();
+    assert.equal(leaves.material, own, 'its own material back once clear');
+  });
+
   it('the loader is wired in after scatter.js and only swaps geometry', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const a = html.indexOf('js/scatter.js'), b = html.indexOf('js/naturemodels.js');

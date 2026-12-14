@@ -779,7 +779,7 @@ async function maintTowIn(v, service) {
       try {
         // 3. to the shop: the tow machine stops so the towed one ends at the shop spot
         const dest = to ? { x: to.x, z: to.z } : null;
-        if (dest) await driveVehicle(tow, dest, `Towing the ${plain(v)} to ${to.name}`);
+        if (dest && (await driveVehicle(tow, dest, `Towing the ${plain(v)} to ${to.name}`)) === false) return 'tow-failed';
       } finally {
         maintTow.following = false;
         if (chain.parent) chain.parent.remove(chain);

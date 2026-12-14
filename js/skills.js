@@ -141,7 +141,7 @@ async function practiseSkill(c, visitor = null) {
         renderAllUI();
         for (let i = 0; i < laps; i++) {
           const wp = practiceWaypoint(v, c.kind, level, i);
-          await driveVehicle(v, wp, `Practising ${c.label} (run ${i + 1} of ${laps + 1})`);
+          if ((await driveVehicle(v, wp, `Practising ${c.label} (run ${i + 1} of ${laps + 1})`)) === false) return false;
           if (typeof fuelLeft === 'function' && typeof fuelNeededBy === 'function' && fuelNeededBy(v) && fuelLeft(v) <= 0) break;
         }
         // And back to where it lives

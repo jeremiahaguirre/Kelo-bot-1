@@ -539,6 +539,8 @@ describe('low-loader: the recovery sequence (re-review)', () => {
       maintTowFuel = async () => null;
       boardingSpot = v => ({ x: v.x, z: v.z });
       waitForArrival = async () => { state.botPos = { ...state.targetPos }; return true; };
+      // (his walks at the rig wait in game time, js/lowloader.js llGo: here they are the stubbed walk)
+      waitForDriveArrival = (...a) => waitForArrival(...a);
       articRoute = () => [];
       lowloaderRampsTo = async (ll, dir) => { order.push('ramps ' + dir); };
       lowloaderMove = async (ll, cargo) => { order.push('move ' + (llHaulSaved[cargo.id] ? 'stowed' : 'work-pose')); };

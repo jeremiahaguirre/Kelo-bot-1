@@ -196,3 +196,12 @@ def render_check(file_base, size):
     sc.camera = cam
     sc.render.filepath = os.path.join(shots, file_base + '.png')
     bpy.ops.render.render(write_still=True)
+
+def strut(p0, p1, r, m=None, verts=8, r2=None, name=None):
+    """A round rod from point p0 to point p1."""
+    a, b = Vector(p0), Vector(p1)
+    d = b - a
+    o = cyl(r, d.length, loc=(a + b) / 2, m=m, verts=verts, r2=r2, name=name)
+    o.rotation_euler = d.to_track_quat('Z', 'Y').to_euler()
+    apply(o)
+    return o

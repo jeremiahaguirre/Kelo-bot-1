@@ -52,6 +52,11 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `hand-saw.glb` | 11 KB | `hand-saw.py` | CC0 1.0 (original work) | hand saw |
 | `cordless-drill.glb` | 13 KB | `cordless-drill.py` | CC0 1.0 (original work) | cordless drill, power drill |
 | `axe.glb` | 7 KB | `axe.py` | CC0 1.0 (original work) | axe, hatchet |
+| `telescope.glb` | 25 KB | `telescope.py` | CC0 1.0 (original work) | telescope |
+| `filament-spool.glb` | 27 KB | `filament-spool.py` | CC0 1.0 (original work) | 3D-printer filament |
+| `box-kite.glb` | 6 KB | `box-kite.py` | CC0 1.0 (original work) | kite, box kite |
+| `juggling-balls.glb` | 18 KB | `juggling-balls.py` | CC0 1.0 (original work) | juggling balls |
+| `watering-can.glb` | 11 KB | `watering-can.py` | CC0 1.0 (original work) | watering can |
 
 ## Code
 

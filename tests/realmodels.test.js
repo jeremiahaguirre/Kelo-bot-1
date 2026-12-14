@@ -78,7 +78,12 @@ const REAL_DIMENSIONS = {
   'shovel.glb': [1.3, 0.23, 0.042],
   'hand-saw.glb': [0.66, 0.18, 0.03],
   'cordless-drill.glb': [0.26, 0.23, 0.075],
-  'axe.glb': [0.76, 0.19, 0.035]
+  'axe.glb': [0.76, 0.19, 0.035],
+  'telescope.glb': [1.4, 1.02, 0.66],
+  'filament-spool.glb': [0.2, 0.2, 0.065],
+  'box-kite.glb': [0.9, 0.31, 0.31],
+  'juggling-balls.glb': [0.14, 0.13, 0.068],
+  'watering-can.glb': [0.54, 0.37, 0.2]
 };
 
 describe('real models: files', () => {
@@ -135,6 +140,26 @@ describe('real models: names', () => {
     'axe.glb': {
       yes: ['An axe', 'A hatchet', 'A felling axe'],
       no: ['A pickaxe', 'A pick axe', 'An ice axe', 'A throwing axe', 'A trailer axle']
+    },
+    'telescope.glb': {
+      yes: ['A brass telescope', 'A telescope', 'A reflecting telescope'],
+      no: ['A radio telescope', 'A toy telescope', 'A pocket telescope', 'A telescope lens', 'A space telescope']
+    },
+    'filament-spool.glb': {
+      yes: ['A spool of PLA filament', 'PETG filament', '3D printer filament'],
+      no: ['A filament light bulb', 'An LED filament lamp', 'Tungsten filament']
+    },
+    'box-kite.glb': {
+      yes: ['A box kite', 'A kite', 'Two kites'],
+      no: ['Kitesurfing gear', 'A kiteboard', 'A red kite feather', 'Kite string', 'A kite kit', 'Kiteboarding']
+    },
+    'juggling-balls.glb': {
+      yes: ['A set of juggling balls', 'Juggling balls', 'A juggling ball'],
+      no: ['Juggling clubs', 'A tennis ball', 'A beach ball']
+    },
+    'watering-can.glb': {
+      yes: ['A watering can', 'A galvanised watering can'],
+      no: ['A watering hose', 'A can of spray paint', 'A watering schedule']
     }
   };
   for (const [file, { yes, no }] of Object.entries(cases)) {

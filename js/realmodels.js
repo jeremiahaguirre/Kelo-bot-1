@@ -39,7 +39,12 @@ const REAL_MODELS = [
   { re: /^(?!.*(snow|toy|bucket|excavator|power|steam|loader)).*\b(shovel|spade)\b/, file: 'shovel.glb', metres: 1.3 },
   { re: /^(?!.*(chain|circular|table|band|mitre|miter|jig|reciprocating|scroll|hole|blade|horse|buck|dust|power|mill)).*\b(hand ?saw|saw)\b/, file: 'hand-saw.glb', metres: 0.66 },
   { re: /^(?!.*(\bbits?\b|press|\brig\b|hammer|bench|pillar|core|auger|post.hole|rock|blast|quarry|drilling|sergeant|fire drill)).*\bdrill\b/, file: 'cordless-drill.glb', metres: 0.26 },
-  { re: /^(?!.*(pick ?axe?|ice ?axe?|throwing|toy|axle)).*(\baxe\b|hatchet)/, file: 'axe.glb', metres: 0.76 }
+  { re: /^(?!.*(pick ?axe?|ice ?axe?|throwing|toy|axle)).*(\baxe\b|hatchet)/, file: 'axe.glb', metres: 0.76 },
+  { re: /^(?!.*(radio|space|toy|pocket|spyglass|lens|mount\b)).*telescope/, file: 'telescope.glb', metres: 1.4 },
+  { re: /^(?!.*(bulb|lamp|light|\bled\b|tungsten)).*filament/, file: 'filament-spool.glb', metres: 0.2 },
+  { re: /^(?!.*(surf|board|bird|red kite|black kite|string|line|reel|kit\b)).*\bkites?\b/, file: 'box-kite.glb', metres: 0.9 },
+  { re: /juggling balls?|set of juggling\b|juggling set/, file: 'juggling-balls.glb', metres: 0.14 },
+  { re: /watering can|sprinkling can/, file: 'watering-can.glb', metres: 0.54 }
 ];
 const REAL_MODEL_DIR = 'assets/models/';
 

@@ -2,8 +2,8 @@
 # Run: blender -b --python tools/blender/buildings/storehouse.py
 #
 # The Storehouse is drawn in metres and scaled 1.6 into the world (STOREHOUSE_SCALE, 1.6 units a metre),
-# so this model is the drawn lines as they are: walls 5.2 x 3.6 m, 2.6 m high, 0.15 m thick on the
-# drawn wall lines; the bay door opening 2.6 m wide and 2.1 m high (under the 0.5 m header), where the
+# so this model is the drawn lines as they are: walls 5.2 x 3.6 m, 3.2 m high, 0.15 m thick on the
+# drawn wall lines; the bay door opening 2.6 m wide and 2.7 m high (under the 0.5 m header), where the
 # roller shutter runs. Only the shell is here: the floor with its lift hole, the racking, the stacker
 # crane, the shutter, bollards, apron, beacon, lights, sign and every obstacle stay the game's own.
 # Materials named 'sh:*' are the Storehouse's own instances in the game (its cutaway roof keeps working).
@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kb
 
 kb.reset(1.0)
-w, d, wallH, T = 5.2, 3.6, 2.6, 0.15
+w, d, wallH, T = 5.2, 3.6, 3.2, 0.15
 
 clad = kb.mat('sh:wall', 0x27303f, 0.42, 0.45)
 trim = kb.mat('sh:trim', 0xcbd5e1, 0.3, 0.65)

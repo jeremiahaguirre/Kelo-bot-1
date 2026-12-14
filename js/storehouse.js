@@ -4,13 +4,13 @@
 // he carries new things over and puts them away, and before digging or practising a hobby he
 // stops by to grab the tool he needs.
 
-// Modelled in its own units (STOREHOUSE_MODEL) and scaled up to real size: a doorway about 2.1 m high,
-// walls about 2.6 m. x, z, w, d and wallH are in world units. Everything inside (shelf slots, the
+// Modelled in its own units (STOREHOUSE_MODEL) and scaled up to real size: a bay doorway 2.7 m high
+// (under its 0.5 m header), walls 3.2 m. x, z, w, d and wallH are in world units. Everything inside (shelf slots, the
 // stairwell, the basements, his walk) is in the model's units, so it all scales with the group;
 // the things on the shelves are shown at their own size (shelfHolderFor).
 const STOREHOUSE_SCALE = 1.6;
-const STOREHOUSE_MODEL = { w: 5.2, d: 3.6, wallH: 2.6 };
-const STOREHOUSE = { x: MAP_LAYOUT.storehouse.x, z: MAP_LAYOUT.storehouse.z, w: 5.2 * STOREHOUSE_SCALE, d: 3.6 * STOREHOUSE_SCALE, wallH: 2.6 * STOREHOUSE_SCALE };
+const STOREHOUSE_MODEL = { w: 5.2, d: 3.6, wallH: 3.2 };   // a 3.2 m storey (real size, 2026-12-14)
+const STOREHOUSE = { x: MAP_LAYOUT.storehouse.x, z: MAP_LAYOUT.storehouse.z, w: 5.2 * STOREHOUSE_SCALE, d: 3.6 * STOREHOUSE_SCALE, wallH: STOREHOUSE_MODEL.wallH * STOREHOUSE_SCALE };
 // 36 slots a floor, as every save before 5 Dec 2026 counted them (a copy's floor is slot / 36): one rack along
 // the back, 4 tiers of 9 bays, all of it inside the stacker crane's rail. The model is drawn in metres and
 // scaled 1.6 into the world (1.6 units a metre): a bay is 0.48 m (0.77 world units) wide, and a thing gets
@@ -899,7 +899,9 @@ function floorWithStairwell(w, d, thick, hole) {
 // The top of the stairwell: a railing around the hole with a gap where he steps on (entryAngle,
 // measured in the floor plane like Math.atan2(z, x)), and a dark floor down the hole while
 // nobody is using it. Used by the Storehouse and the Museum.
-function buildBasementHatch(at, floorY, entryAngle = 0) {
+// perM: the group's units a metre (1 in a group drawn in metres, 1.6 in one drawn in world units), so the
+// guard rail stands a real 1.05 m over the floor either way
+function buildBasementHatch(at, floorY, entryAngle = 0, perM = 1) {
       const g = new THREE.Group();
       const dark = new THREE.Mesh(new THREE.CircleGeometry(STAIRWELL_R, 24), new THREE.MeshStandardMaterial({ color: 0x0b0f17 }));
       dark.rotation.x = -Math.PI / 2;
@@ -911,13 +913,14 @@ function buildBasementHatch(at, floorY, entryAngle = 0) {
       const arc = [];
       for (let k = 0; k <= 24; k++) {
         const a = entryAngle + gap + (Math.PI * 2 - gap * 2) * (k / 24);
-        arc.push(new THREE.Vector3(Math.cos(a) * r, floorY + 0.85, Math.sin(a) * r));
+        arc.push(new THREE.Vector3(Math.cos(a) * r, floorY + 1.05 * perM - 0.03, Math.sin(a) * r));
       }
       g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arc), 48, 0.03, 6, false), steel));
       for (let k = 0; k <= 6; k++) {
         const a = entryAngle + gap + (Math.PI * 2 - gap * 2) * (k / 6);
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.85, 0.05), steel);
-        post.position.set(Math.cos(a) * r, floorY + 0.425, Math.sin(a) * r);
+        const postH = 1.05 * perM - 0.03;
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, postH, 0.05), steel);
+        post.position.set(Math.cos(a) * r, floorY + postH / 2, Math.sin(a) * r);
         g.add(post);
       }
       g.position.set(at.x, 0, at.z);

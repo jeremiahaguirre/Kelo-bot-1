@@ -24,7 +24,9 @@ const VGLB_PIVOT_TOLERANCE = 0.12;  // units: a GLB pivot further than this from
 const VGLB_MODELS = [
   { fn: 'pickupTruckModel', file: 'pickup.glb' },
   { fn: 'farmTractorModel', file: 'tractor.glb', args: 'row-crop (not the 4WD big one)' },
-  { fn: 'forkliftModel', file: 'forklift.glb' }
+  { fn: 'forkliftModel', file: 'forklift.glb' },
+  { fn: 'excavatorModel', file: 'excavator.glb', args: 'js/heavymodels.js hvExcavatorModel' },
+  { fn: 'rwRollerModel', file: 'roller.glb', args: 'single drum (not the tandem)' }
 ];
 
 const vglbFiles = new Map();     // file -> { scene, failed, promise, waiting: [] }
@@ -282,4 +284,6 @@ function vglbWrapBuilder(build, pick) {
 
 if (typeof pickupTruckModel === 'function') pickupTruckModel = vglbWrapBuilder(pickupTruckModel, () => 'pickup.glb');
 if (typeof farmTractorModel === 'function') farmTractorModel = vglbWrapBuilder(farmTractorModel, args => (args[0] ? null : 'tractor.glb'));
+if (typeof excavatorModel === 'function') excavatorModel = vglbWrapBuilder(excavatorModel, () => 'excavator.glb');
+if (typeof rwRollerModel === 'function') rwRollerModel = vglbWrapBuilder(rwRollerModel, args => (args[0] ? null : 'roller.glb'));
 if (typeof forkliftModel === 'function') forkliftModel = vglbWrapBuilder(forkliftModel, () => 'forklift.glb');

@@ -137,6 +137,31 @@ const MODELS = {
     // Toyota 8FBH25 listing: overhead guard 2.105 m, length to fork face 2.29 m
     size: { len: [3.1, 3.4], height: [2.4, 2.8], width: [1.1, 1.45] },
     guardTop: [2.05, 2.2]
+  },
+  'excavator.glb': {
+    builder: 'excavatorModel',
+    // js/heavymodels.js hvExcavatorModel, in metres already: the house on the slew ring, the boom, stick and
+    // bucket each on its pin (a child of the one before, at its rest angle), the door, the drive sprockets
+    pivots: {
+      house: [0, 0.91, 0], boom: [1.05, 0.91 + 0.62, 0.22],
+      stick: [1.05 + 3.12 * Math.cos(0.75) + 0.48 * Math.sin(0.75), 0.91 + 0.62 + 3.12 * Math.sin(0.75) - 0.48 * Math.cos(0.75), 0.22],
+      door: [-0.43, 0.91, -1.13], wheel_SL: [-1.15, 0.33, -0.95], wheel_SR: [-1.15, 0.33, 0.95],
+      seat: [0.04, 0.91 + 0.68 - 0.3 / U, -0.63]
+    },
+    parents: { boom: 'house', stick: 'boom', bucket: 'stick', door: 'house' },
+    zRotations: { boom: 0.75, stick: -1.55, bucket: 0.35 },
+    minY: -0.2, // the backfill blade rests 0.19 m into the ground, as in the drawn model
+    // an 8 t excavator: 2.35 m over the tracks, cab roof 2.75 m; the boom at rest reaches 5.3 m ahead
+    size: { len: [6.4, 7.2], height: [3.4, 4.2], width: [2.3, 2.6] }
+  },
+  'roller.glb': {
+    builder: 'rwRollerModel',
+    pivots: {
+      drum_F: [2.3 / U, 0.78 / U, 0], wheel_RL: [-1.3 / U, 0.7 / U, -1.0 / U], wheel_RR: [-1.3 / U, 0.7 / U, 1.0 / U],
+      seat: [-0.2 / U, 1.5 / U, 0]
+    },
+    // Cat CS34: 4.2 m long, 1.4 m wide, 2.5 m high with ROPS; drum 1.016 m x 1.27 m
+    size: { len: [4.0, 4.5], height: [2.45, 2.75], width: [1.4, 2.0] }
   }
 };
 
@@ -163,6 +188,13 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
           const d = Math.hypot(got[0] - want[0], got[1] - want[1], got[2] - want[2]);
           assert.ok(d < 0.01, `${name} at ${got.map(v => v.toFixed(3))} should be at ${want.map(v => v.toFixed(3))}`);
         }
+        for (const [name, parent] of Object.entries(spec.parents || {})) {
+          assert.ok((sc.byName[parent].node.children || []).includes(sc.byName[name].index), `${name} hangs on ${parent}`);
+        }
+        for (const [name, a] of Object.entries(spec.zRotations || {})) {
+          const r = sc.byName[name].node.rotation || [0, 0, 0, 1];
+          assert.ok(Math.abs(r[0]) < 1e-4 && Math.abs(r[1]) < 1e-4 && Math.abs(2 * Math.atan2(r[2], r[3]) - a) < 1e-3, `${name} rests at ${a} rad about z (got ${r})`);
+        }
         for (const [name, q] of Object.entries(spec.rotations || {})) {
           const r = sc.byName[name].node.rotation || [0, 0, 0, 1];
           const dot = Math.abs(r[0] * q[0] + r[1] * q[1] + r[2] * q[2] + r[3] * q[3]);
@@ -181,7 +213,7 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
         assert.ok(len >= spec.size.len[0] && len <= spec.size.len[1], `length ${len.toFixed(2)} m`);
         assert.ok(height >= spec.size.height[0] && height <= spec.size.height[1], `height ${height.toFixed(2)} m`);
         assert.ok(width >= spec.size.width[0] && width <= spec.size.width[1], `width ${width.toFixed(2)} m`);
-        assert.ok(sc.lo[1] > -0.04, `stands on the ground (lowest point ${sc.lo[1].toFixed(3)} m)`);
+        assert.ok(sc.lo[1] > (spec.minY !== undefined ? spec.minY : -0.04), `stands on the ground (lowest point ${sc.lo[1].toFixed(3)} m)`);
         if (spec.guardTop) {
           // the overhead guard is the top of the body (the mast is a part of its own)
           const top = subtreeTop(json, sc.byName.body.index, sc.byName.body.m);

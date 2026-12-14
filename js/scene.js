@@ -2352,6 +2352,30 @@ function pathPassRoute(from, to) {
       if (north(from) && valley(to)) return route.reverse();
       return null;
     }
+// A walk whose path is much longer than the straight line is written down (window.keloPathDetours, the last 12:
+// from, to, the length against the straight line, the path nodes and what stands on the straight line), so a
+// strange detour seen on any machine can be named from the nodes instead of guessed at. Pure bookkeeping.
+const KELO_DETOUR_RATIO = 2, KELO_DETOUR_MIN = 80;
+function pathDetourNote(from, to, path) {
+      if (!Array.isArray(path) || !path.length || typeof window === 'undefined') return null;
+      const straight = Math.hypot(to.x - from.x, to.z - from.z);
+      let len = 0, last = from;
+      for (const q of path) { len += Math.hypot(q.x - last.x, q.z - last.z); last = q; }
+      if (len < KELO_DETOUR_MIN || len < straight * KELO_DETOUR_RATIO) return null;
+      const r1 = v => Math.round(v * 10) / 10, blockers = [];
+      const n = Math.min(400, Math.ceil(straight / 0.5));
+      for (let i = 1; i <= n && blockers.length < 3; i++) {
+        const x = from.x + (to.x - from.x) * i / n, z = from.z + (to.z - from.z) * i / n;
+        const o = worldObstacles.find(w => !obstacleHoldsTarget(w, to) && obstacleProbe(w, x, z).d < KELO_RADIUS);
+        if (o && !blockers.some(b => b.o === o)) blockers.push({ o, at: [r1(x), r1(z)] });
+      }
+      const note = { from: [r1(from.x), r1(from.z)], to: [r1(to.x), r1(to.z)], straight: r1(straight), length: r1(len), partial: Boolean(currentPathPartial),
+        nodes: path.slice(0, 24).map(q => [r1(q.x), r1(q.z)]), blockers: blockers.map(b => ({ at: b.at, x: r1(b.o.x), z: r1(b.o.z), r: b.o.r, hw: b.o.hw, hd: b.o.hd })) };
+      const list = window.keloPathDetours || (window.keloPathDetours = []);
+      list.push(note);
+      if (list.length > 12) list.shift();
+      return note;
+    }
 // Reused between searches (the grid is about 50k cells)
 const pathBuf = { g: null, came: null, closed: null };
 // His roads and paths cost a little less to walk or drive (js/roads.js), so routes follow them where it makes sense
@@ -2551,6 +2575,7 @@ function nextPathDirection(px, pz, target, dt = 0) {
       if (key !== currentPathKey || moved) {
         currentPath = findPath({ x: px, z: pz }, goal);
         currentPathKey = key;
+        pathDetourNote({ x: px, z: pz }, goal, currentPath);
         Object.assign(walkStuck, { key: '', wp: null, fails: 0, secs: 0 });
       }
       while (currentPath.length > 1 && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < 0.45) currentPath.shift();

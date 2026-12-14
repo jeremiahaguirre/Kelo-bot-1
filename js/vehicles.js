@@ -1033,7 +1033,7 @@ async function returnVehicleHome(v) {
       if (!v || returningVehicleHome || state.riding || v.broken) return false;   // (broken down: js/maintenance.js)
       // (a low-loader with a machine on its deck stays where its haul stopped: it is never driven home loaded; the
       // haul is finished from there, js/lowloader.js)
-      if (v.load) return false;
+      if (v.kind === 'lowloader' && v.load) return false;
       if (typeof keloIsFree === 'function' && !keloIsFree()) return false;
       const type = vehicleTypeFor(v.name);
       if (!type || type.mode === 'water') return false;

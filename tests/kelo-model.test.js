@@ -292,3 +292,25 @@ describe('Kelo-1 adult proportions (off by default)', () => {
     });
   });
 });
+
+// Seated on a real 0.43 m seat (0.69 u, the LA train's LA_SEAT_H): his soles stay above the floor in his
+// chair pose and through the foot swing of his seated idle, in both proportions (measured on the built body).
+describe('Kelo-1 seated on a real-height seat', () => {
+  const THREE = require('../node_modules/three');
+  [['', 'classic'], ['?keloadult=1', 'adult']].forEach(([search, name]) => it(`${name}: soles above the floor`, () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE, location: { protocol: 'https:', href: 'https://localhost/' + search, hostname: 'localhost', pathname: '/', search } });
+    runInCtx(ctx, `(() => { const ce = document.createElement.bind(document);
+      document.createElement = t => { const e = ce(t); if (t === 'canvas') e.getContext = () => { const p = new Proxy({}, { get: (t, k) => k === 'data' ? new Uint8ClampedArray(4) : () => p, set: () => true }); return p; }; return e; }; })()`);
+    ['js/kelo-body.js', 'js/skins.js', 'js/animations.js', 'js/kelo-clips.js'].forEach(f => loadScript(ctx, f));
+    runInCtx(ctx, `buildKelo1Character3D({ skin: 'classic', detached: true })`);
+    const lows = JSON.parse(JSON.stringify(runInCtx(ctx, `[KP.chair.lKneeX, 1.0, 1.6].map(knee => {
+      [keloLeftLeg, keloRightLeg].forEach(l => { l.rotation.x = KP.chair.lLegX; });
+      [keloLeftKnee, keloRightKnee].forEach(k => { k.rotation.x = knee; });
+      keloGroup.updateMatrixWorld(true);
+      const floor = keloLeftLeg.getWorldPosition(new THREE.Vector3()).y - KELO_THIGH_R - 0.69;
+      const b = new THREE.Box3(); keloLeftFoot.traverse(o => { if (o.isMesh && o.visible && o.parent.visible) b.expandByObject(o); });
+      return (b.min.y - floor) / 1.6;
+    })`)));
+    lows.forEach((v, i) => assert.ok(v >= 0, `${name}: lowest sole ${(v * 100).toFixed(1)} cm above the floor (pose ${i})`));
+  }));
+});

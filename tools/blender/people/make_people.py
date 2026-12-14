@@ -463,19 +463,42 @@ def make_drive(P, J, rig, T=4.0):
     kz = DRIVE_H - Lt * math.cos(a)
     drop = max(0.0, min(Ls * 0.999, kz - ha))
     k = -math.acos(drop / Ls) - a
-    for f in range(0, n + 1, 4):
-        ph = f / n; w = 2 * math.pi * ph
+    def pose(ph, arms):
+        w = 2 * math.pi * ph
         reset_pose(rig)
         set_loc(rig, 'hips', Vector((0, 0, DRIVE_H - J['hipL'].z)))
         for sd in 'LR':
             s = 1 if sd == 'L' else -1
             set_rot(rig, 'thigh' + sd, a, 0, -s * math.radians(5))
             set_rot(rig, 'shin' + sd, k, 0, 0); set_rot(rig, 'foot' + sd, -(a + k) - math.radians(15), 0, 0)
-            set_rot(rig, 'upperarm' + sd, math.radians(-38), s * ARM_DOWN, -s * math.radians(6))
-            set_rot(rig, 'forearm' + sd, math.radians(-40 - 2 * math.sin(w + s)), 0, s * math.radians(14))
-        set_rot(rig, 'spine', math.radians(-20), 0, 0)
-        set_rot(rig, 'neck', math.radians(14), 0, 0)
+            f1, ad, f2 = arms[:3]
+            set_rot(rig, 'upperarm' + sd, f1, s * ad, 0)
+            set_rot(rig, 'forearm' + sd, f2 - math.radians(1.5) * math.sin(w + s), 0, s * math.radians(14))
+        set_rot(rig, 'spine', arms[3], 0, 0)
+        set_rot(rig, 'neck', -arms[3] * 0.7, 0, 0)
         set_rot(rig, 'head', math.radians(4), 0, math.radians(6) * math.sin(w))
+    # hands on the wheel of LA's coupe (js/lalife.js laKuberCar, measured in the game: its centre 0.53 m ahead of and
+    # 0.32 m above the hip joint): each wrist at the rim's 9 / 3 o'clock, 0.12 m out from the middle, found by
+    # searching the arm angles and the back's recline (kept between 8 and 25 degrees back)
+    target = Vector((0.12, -0.51, DRIVE_H + 0.32))
+    def err(arms):
+        pose(0, arms); bpy.context.view_layer.update()
+        wr = rig.matrix_world @ rig.pose.bones['handL'].head
+        return (wr - target).length
+    arms = [math.radians(-38), ARM_DOWN, math.radians(-40), math.radians(-20)]
+    step = math.radians(8); best = err(arms)
+    while step > math.radians(0.25):
+        moved = False
+        for i in range(4):
+            for d in (step, -step):
+                t = list(arms); t[i] += d
+                if not (math.radians(-25) <= t[3] <= math.radians(-8)) or t[2] > 0: continue
+                e = err(t)
+                if e < best: best, arms, moved = e, t, True
+        if not moved: step /= 2
+    print('DRIVE %s wrist off target %.3f m, arms %s' % (P['name'], best, [round(math.degrees(x), 1) for x in arms]))
+    for f in range(0, n + 1, 4):
+        pose(f / n, arms)
         key_all(rig, f)
     act.frame_range = (0, n)
 

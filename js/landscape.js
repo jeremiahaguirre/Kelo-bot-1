@@ -356,6 +356,25 @@ function treeWood(heightM) {
       const solid = FIREWOOD_FORM * Math.PI / 4 * D * D * H * FIREWOOD_LIMBS, stacked = solid * FIREWOOD_STACK;
       return { heightM: H, dbhM: D, solidM3: solid, stackedM3: stacked, loads: H > 0 ? Math.max(1, Math.round(stacked / FIREWOOD_LOAD_M3)) : 0 };
     }
+// How long it takes, by hand (my estimates, not figures from a published source): felling a valley tree with an
+// axe about 20 minutes; bucking it into rounds and splitting them with an axe about 25 minutes a load (hand
+// splitting runs roughly 0.3-0.5 m³ of stacked wood an hour for a fit worker; bucking with an axe is slower than
+// a saw). Build work goes at a tenth of real time, counted on the world clock (js/worldclock.js WORLD_DAY_MS).
+const CHOP_FELL_REAL_MIN = 20, CHOP_SPLIT_REAL_MIN_PER_LOAD = 25, CHOP_BUILD_TIME_FACTOR = 0.1;
+function chopWorldMinuteMs() { return (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 12 * 3600000) / 1440; }
+// Real minutes of hand work as the milliseconds he spends on it (a tenth of real, in world time)
+function chopWorkMs(realMinutes) { return Math.max(0, realMinutes) * CHOP_BUILD_TIME_FACTOR * chopWorldMinuteMs(); }
+// He works for `ms` with his pose and a tick each step (no bare wait: he is at it the whole time)
+async function chopWorkFor(ms, pose, onStep) {
+      const end = Date.now() + ms;
+      let k = 0;
+      while (Date.now() < end) {
+        state.microPose = pose;
+        if (onStep) onStep(k++);
+        await new Promise(r => setTimeout(r, Math.min(700, Math.max(0, end - Date.now()))));
+      }
+    }
+
 // The standing tree's real height (metres) from its model, before it is felled
 function treeHeightM(tree) {
       if (!tree || !tree.group) return 0;
@@ -407,10 +426,9 @@ async function chopTree(x = state.botPos.x, z = state.botPos.z, why = '', origin
         state.speechBubble = 'Thunk... thunk... thunk...';
         state.microPose = 'digging';
         renderAllUI();
-        for (let i = 0; i < 5; i++) {
-          tree.group.rotation.z = (i % 2 ? 0.03 : -0.03);
-          await new Promise(r => setTimeout(r, 700));
-        }
+        // the axe strokes: the tree shudders with each one, for as long as felling it takes
+        await chopWorkFor(chopWorkMs(CHOP_FELL_REAL_MIN), 'digging', i => { tree.group.rotation.z = (i % 2 ? 0.03 : -0.03); });
+        tree.group.rotation.z = 0;
         state.microPose = 'normal';
         const wood = treeWood(treeHeightM(tree));
         state.speechBubble = 'Timber!';
@@ -428,7 +446,7 @@ async function chopTree(x = state.botPos.x, z = state.botPos.z, why = '', origin
         for (let i = 0; i < wood.loads; i++) {
           state.speechBubble = `Splitting load ${i + 1} of ${wood.loads}...`;
           renderAllUI();
-          await new Promise(r => setTimeout(r, 900));
+          await chopWorkFor(chopWorkMs(CHOP_SPLIT_REAL_MIN_PER_LOAD), 'digging');
         }
         state.microPose = 'normal';
         const carried = await carryFirewood(tree, wood.loads);

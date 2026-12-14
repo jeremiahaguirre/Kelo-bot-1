@@ -1,0 +1,213 @@
+// Kelo-bot-1 — js/naturemodels.js
+// Loaded after scatter.js. Plants, growth and ground detail modelled in Blender (tools/blender/nature/,
+// files in assets/models/nature/, original work, CC0: assets/LICENSES.md).
+//
+// How a model goes in: the tree (or plant) code still builds its own drawn model first, so nothing changes
+// if a file is missing or slow. When the file has loaded, only the GEOMETRY of the drawn meshes is replaced;
+// the meshes, their materials, groups, ids, obstacles and positions stay. So the seasons (they turn the
+// materials: js/seasons.js), the wind (the keloSway attribute, written here for the new geometry), chopping
+// and felling (they move the tree's group), the birds' perches and old saves are all unchanged. Every tree
+// of one shape shares one geometry.
+//
+// Files load once, when the first thing that uses them is built (the valley's trees are built around the
+// camera at the start), at most NATURE_LOADS_AT_ONCE at a time.
+
+const NATURE_DIR = 'assets/models/nature/';
+const NATURE_UPM = 1.6;               // game units a metre
+const NATURE_LOADS_AT_ONCE = 2;
+// Each file: the shapes in it, and the real thing's height in metres (tools/blender/nature/*.py say where
+// the sizes come from)
+const NATURE_MODELS = {
+  broadleaf: { file: 'broadleaf.glb', shapes: ['a', 'b', 'c'], metres: 8 },
+  fir: { file: 'fir.glb', shapes: ['a', 'b'], metres: 14 }
+};
+// The drawn trees' own heights in their model units (js/realism.js): a broadleaf is about 3.2 tall before
+// js/scatter.js varies it; a fir is as tall as its builder was asked (2nd argument).
+const NATURE_DRAWN_BROADLEAF_H = 3.2;
+
+const natureFiles = new Map();        // kind -> { parts: Map(name -> geometry), promise, failed }
+const naturePending = new Map();      // kind -> [ swap functions waiting for the file ]
+const natureQueue = [];
+let natureLoading = 0, natureLoader = null;
+
+function natureLoadDone() { natureLoading = Math.max(0, natureLoading - 1); natureStartLoads(); }
+function natureStartLoads() {
+      while (natureLoading < NATURE_LOADS_AT_ONCE && natureQueue.length) { natureLoading++; natureQueue.shift()(); }
+    }
+
+// Load a kind's file once; later calls share the promise. Resolves to its parts (or null if it failed).
+function natureLoad(kind) {
+      let rec = natureFiles.get(kind);
+      if (rec) return rec.promise;
+      const def = NATURE_MODELS[kind];
+      rec = { parts: null, failed: false, promise: null };
+      natureFiles.set(kind, rec);
+      if (!def || typeof THREE.GLTFLoader !== 'function' || typeof window === 'undefined' || window.KELO_NATURE_MODELS_OFF) {
+        rec.failed = true; rec.promise = Promise.resolve(null); return rec.promise;
+      }
+      if (!natureLoader) natureLoader = new THREE.GLTFLoader();
+      rec.promise = new Promise(resolve => {
+        natureQueue.push(() => natureLoader.load(NATURE_DIR + def.file, gltf => {
+          try { rec.parts = natureParts(gltf.scene); } catch (err) { rec.failed = true; }
+          resolve(rec.parts);
+          natureLoadDone();
+          const waiting = naturePending.get(kind) || [];
+          naturePending.delete(kind);
+          if (rec.parts) waiting.forEach(fn => { try { fn(rec.parts); } catch (err) { console.warn('nature model swap', err); } });
+          document.dispatchEvent(new CustomEvent('kelo-nature-model', { detail: { kind } }));
+        }, undefined, () => { rec.failed = true; naturePending.delete(kind); resolve(null); natureLoadDone(); }));
+        natureStartLoads();
+      });
+      return rec.promise;
+    }
+
+// The file's meshes as plain geometries in metres, y up, named as in Blender. glTF's texture v runs down,
+// the game's painted card textures run up (flipY), so v is turned back.
+function natureParts(root) {
+      const parts = new Map();
+      root.updateMatrixWorld(true);
+      root.traverse(o => {
+        if (!o.isMesh) return;
+        const g = o.geometry.clone();
+        g.applyMatrix4(o.matrixWorld);
+        const uv = g.attributes.uv;
+        if (uv) { for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); uv.needsUpdate = true; }
+        ['color', 'tangent', 'uv1', 'uv2'].forEach(k => { if (g.attributes[k]) g.deleteAttribute(k); });
+        g.computeBoundingBox();
+        parts.set(o.name, g);
+      });
+      return parts;
+    }
+
+// One shared, scaled copy of a part per (part, scale, sway rule); sway(yFraction) -> keloSway
+const natureShaped = new Map();
+function natureShapedPart(parts, name, key, scale, sway) {
+      const id = name + '|' + key;
+      if (natureShaped.has(id)) return natureShaped.get(id);
+      const src = parts.get(name);
+      if (!src) return null;
+      const g = src.clone();
+      g.scale(scale, scale, scale);
+      g.computeBoundingBox();
+      const top = g.boundingBox.max.y || 1, p = g.attributes.position, a = new Float32Array(p.count);
+      if (sway) for (let i = 0; i < p.count; i++) a[i] = sway(Math.max(0, p.getY(i)) / top);
+      g.setAttribute('keloSway', new THREE.BufferAttribute(a, 1));
+      g.computeBoundingSphere();
+      g.userData.natureShared = true;
+      natureShaped.set(id, g);
+      return g;
+    }
+
+// The mesh takes the shared geometry at `scale` (the joined meshes sit at the tree's origin; a part that
+// was not joined, like a fir's trunk, is put back there)
+function natureSetGeometry(mesh, geo, scale = 1) {
+      if (!mesh || !geo || mesh.geometry === geo) return;
+      const old = mesh.geometry;
+      mesh.geometry = geo;
+      mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); mesh.scale.setScalar(scale);
+      mesh.userData.natureModel = true;
+      mesh.userData.sharedGeometry = true;   // shared by every tree of the shape: never thrown away with one tree
+      if (old && !(old.userData && old.userData.natureShared)) old.dispose();
+    }
+
+// After a tree changed shape: the birds' crown and the chunk's box are worked out again
+function natureRefit(tree) {
+      if (typeof valleyTrees !== 'undefined') valleyTrees.forEach(t => { if (t.group === tree || (t.group && tree.parent === t.group)) delete t._wildCrown; });
+      if (typeof chunkEntries !== 'undefined' && typeof chunkRefreshBox === 'function') {
+        for (const e of chunkEntries) {
+          let o = tree, hit = false;
+          while (o) { if (o === e.obj) { hit = true; break; } o = o.parent; }
+          if (hit) { e.box.setFromObject(e.obj); if (e.chunk) { chunkRefreshBox(e.chunk); if (typeof chunkDirty === 'function') chunkDirty(e.chunk); } break; }
+        }
+      }
+    }
+
+function natureShapeFor(kind, n) { const s = NATURE_MODELS[kind].shapes; return s[Math.abs(n) % s.length]; }
+
+// Swap now if the file is in, else when it arrives
+function natureWhenLoaded(kind, fn) {
+      const rec = natureFiles.get(kind);
+      if (rec && rec.parts) { fn(rec.parts); return; }
+      if (rec && rec.failed) return;
+      if (!naturePending.has(kind)) naturePending.set(kind, []);
+      naturePending.get(kind).push(fn);
+      natureLoad(kind);
+    }
+
+// --- Broadleaf trees (valley, planted trees, LA's street trees) -------------------------------------------
+// js/scatter.js has joined each tree into a bark mesh and a leaf-card mesh (inside a leaning inner group)
+function natureSwapBroadleaf(tree, shape, parts) {
+      const M = naturalTreeMaterials();
+      let bark = null, leaves = null;
+      tree.traverse(o => {
+        if (!o.isMesh) return;
+        if (o.material === M.bark) bark = o;
+        else if (o.material && o.material.userData && o.material.userData.scatCard) leaves = o;
+      });
+      if (!bark || !leaves) return false;
+      const sc = NATURE_DRAWN_BROADLEAF_H / NATURE_MODELS.broadleaf.metres;
+      // crowns sway from about the fork up (as js/scatter.js's), the trunk and limbs stay put
+      const leafGeo = natureShapedPart(parts, 'broadleaf_' + shape + '_leaves', 'drawn', sc, f => Math.pow(Math.max(0, Math.min(1, (f - 0.3) / 0.7)), 1.5) * 0.85);
+      const barkGeo = natureShapedPart(parts, 'broadleaf_' + shape + '_bark', 'drawn', sc, null);
+      if (!leafGeo || !barkGeo) return false;
+      natureSetGeometry(bark, barkGeo);
+      natureSetGeometry(leaves, leafGeo);
+      tree.userData.natureModel = 'broadleaf_' + shape;
+      natureRefit(tree);
+      return true;
+    }
+
+// --- Douglas firs (the mountain) ---------------------------------------------------------------------------
+// After js/scatter.js: a bark mesh, the needle cores (sway material) and the bough-card skirts
+function natureSwapFir(tree, shape, height, parts) {
+      const M = naturalTreeMaterials();
+      let bark = null, core = null, boughs = null;
+      tree.traverse(o => {
+        if (!o.isMesh) return;
+        if (o.material === M.firBark) bark = o;
+        else if (o.material && o.material.userData && o.material.userData.scatCard) boughs = o;
+        else if (M.needles.includes(o.material)) core = o;
+      });
+      if (!bark || !boughs) return false;
+      // one geometry per shape, 1 unit tall; each tree's mesh is scaled to its own height
+      const parts3 = [[bark, 'bark', null], [core, 'core', f => f * f], [boughs, 'boughs', f => f * f * 0.6]];
+      const geos = parts3.map(([m, n, sw]) => (m ? natureShapedPart(parts, 'fir_' + shape + '_' + n, 'unit', 1 / NATURE_MODELS.fir.metres, sw) : null));
+      if (!geos[0] || !geos[2]) return false;
+      parts3.forEach(([m], i) => { if (m && geos[i]) natureSetGeometry(m, geos[i], height); });
+      tree.userData.natureModel = 'fir_' + shape;
+      natureRefit(tree);
+      return true;
+    }
+
+(function natureHookTrees() {
+      if (typeof buildNaturalLeafyTree === 'function') {
+        const drawnLeafy = buildNaturalLeafyTree;
+        let n = 0;
+        buildNaturalLeafyTree = function () {
+          const tree = drawnLeafy.apply(this, arguments);
+          const shape = natureShapeFor('broadleaf', n++);
+          natureWhenLoaded('broadleaf', parts => natureSwapBroadleaf(tree, shape, parts));
+          return tree;
+        };
+      }
+      if (typeof buildNaturalFir === 'function') {
+        const drawnFir = buildNaturalFir;
+        let n = 0;
+        buildNaturalFir = function (rng, height = 4) {
+          const tree = drawnFir.apply(this, arguments);
+          const shape = natureShapeFor('fir', n++);
+          natureWhenLoaded('fir', parts => natureSwapFir(tree, shape, height, parts));
+          return tree;
+        };
+      }
+    })();
+
+// For checks (tests and the browser): what has loaded and how many trees use it
+function natureStats() {
+      const out = {};
+      NATURE_MODELS && Object.keys(NATURE_MODELS).forEach(k => {
+        const r = natureFiles.get(k);
+        out[k] = { loaded: Boolean(r && r.parts), failed: Boolean(r && r.failed), waiting: (naturePending.get(k) || []).length };
+      });
+      return out;
+    }

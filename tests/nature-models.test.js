@@ -176,6 +176,18 @@ describe('nature models (Blender, assets/models/nature)', () => {
     assert.equal(leaves.material, own, 'its own material back once clear');
   });
 
+  it('palm.glb: a Mexican fan palm trunk section and crown at real size', () => {
+    const { json, size } = readGlb(path.join(ROOT, 'assets', 'models', 'nature', 'palm.glb'));
+    assert.ok(size < 100 * 1024);
+    const trunk = meshBounds(json, ['palm_trunk']), fans = meshBounds(json, ['palm_fans']), skirt = meshBounds(json, ['palm_skirt']);
+    // the trunk is 1 tall (stretched to each palm's 15-22 m) and 0.5-1.0 m across with its flared foot
+    assert.ok(Math.abs(trunk.size[1] - 1) < 0.01 && Math.abs(trunk.lo[1]) < 0.01, 'trunk is 1 tall from y = 0');
+    assert.ok(trunk.size[0] > 0.45 && trunk.size[0] < 1.0, `trunk ${trunk.size[0].toFixed(2)} m across`);
+    // the crown: fans on ~1 m petioles plus ~0.6 m blades, so about 3 m across; the dead skirt hangs below it
+    assert.ok(fans.size[0] > 2.4 && fans.size[0] < 4, `crown ${fans.size[0].toFixed(2)} m across`);
+    assert.ok(skirt.lo[1] < -1 && skirt.hi[1] < fans.hi[1], 'the skirt hangs under the crown');
+  });
+
   it('the loader is wired in after scatter.js and only swaps geometry', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const a = html.indexOf('js/scatter.js'), b = html.indexOf('js/naturemodels.js');

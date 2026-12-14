@@ -1,0 +1,85 @@
+'use strict';
+// The Blender nature models (assets/models/nature, js/naturemodels.js): each file exists, is valid
+// glTF-Binary, is the real thing's size (metres), is small enough for the web, and has every named part
+// the game reads.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const ROOT = path.resolve(__dirname, '..');
+const SRC = fs.readFileSync(path.join(ROOT, 'js', 'naturemodels.js'), 'utf8');
+const MODELS = vm.runInNewContext('(' + SRC.match(/const NATURE_MODELS = (\{[\s\S]*?\n\});/)[1] + ')');
+
+// glTF-Binary: 12-byte header, then a JSON chunk (and a BIN chunk)
+function readGlb(file) {
+  const buf = fs.readFileSync(file);
+  assert.equal(buf.readUInt32LE(0), 0x46546c67, 'magic "glTF"');
+  assert.equal(buf.readUInt32LE(4), 2, 'glTF version 2');
+  assert.equal(buf.readUInt32LE(8), buf.length, 'header length matches the file');
+  const jsonLen = buf.readUInt32LE(12);
+  assert.equal(buf.readUInt32LE(16), 0x4e4f534a, 'first chunk is JSON');
+  const json = JSON.parse(buf.slice(20, 20 + jsonLen).toString('utf8'));
+  const binAt = 20 + jsonLen;
+  assert.equal(buf.readUInt32LE(binAt + 4), 0x004e4942, 'second chunk is BIN');
+  return { json, size: buf.length };
+}
+
+// Bounds of every mesh's POSITION accessor, moved by its node's translation and scale (no rotations used)
+function meshBounds(json, names) {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  json.nodes.filter(n => n.mesh !== undefined && (!names || names.includes(n.name))).forEach(n => {
+    assert.ok(!n.rotation || n.rotation.every((v, i) => Math.abs(v - [0, 0, 0, 1][i]) < 1e-6), n.name + ' is not rotated');
+    const t = n.translation || [0, 0, 0], s = n.scale || [1, 1, 1];
+    json.meshes[n.mesh].primitives.forEach(p => {
+      const a = json.accessors[p.attributes.POSITION];
+      for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], a.min[k] * s[k] + t[k]); hi[k] = Math.max(hi[k], a.max[k] * s[k] + t[k]); }
+    });
+  });
+  return { lo, hi, size: hi.map((v, k) => v - lo[k]) };
+}
+
+function triangles(json) {
+  let n = 0;
+  json.meshes.forEach(m => m.primitives.forEach(p => { n += (p.indices !== undefined ? json.accessors[p.indices].count : json.accessors[p.attributes.POSITION].count) / 3; }));
+  return n;
+}
+
+// The parts the game's swap code looks for, per kind and shape
+const PARTS = { broadleaf: ['bark', 'leaves'], fir: ['bark', 'core', 'boughs'] };
+
+describe('nature models (Blender, assets/models/nature)', () => {
+  for (const [kind, def] of Object.entries(MODELS)) {
+    it(`${def.file}: valid glTF, real size, small, every named part`, () => {
+      const file = path.join(ROOT, 'assets', 'models', 'nature', def.file);
+      assert.ok(fs.existsSync(file), 'file exists: ' + def.file);
+      const { json, size } = readGlb(file);
+      assert.ok(size < 400 * 1024, `${def.file} is ${Math.round(size / 1024)} KB (limit 400)`);
+      assert.ok(triangles(json) < 12000, `${def.file} has ${triangles(json)} triangles`);
+      const names = json.nodes.map(n => n.name);
+      for (const s of def.shapes) {
+        const want = (PARTS[kind] || []).map(p => `${kind}_${s}_${p}`);
+        want.forEach(n => assert.ok(names.includes(n), `${def.file} has ${n}`));
+        // each shape stands on the ground (y = 0) and is the real thing's height (within 6%)
+        const b = meshBounds(json, want);
+        assert.ok(Math.abs(b.lo[1]) < 0.05, `${kind} ${s} stands on y = 0 (lowest ${b.lo[1].toFixed(3)})`);
+        assert.ok(Math.abs(b.size[1] - def.metres) / def.metres < 0.06, `${kind} ${s} is ${b.size[1].toFixed(2)} m tall, real ${def.metres} m`);
+        // and roughly centred on its trunk
+        assert.ok(Math.abs((b.lo[0] + b.hi[0]) / 2) < def.metres * 0.15 && Math.abs((b.lo[2] + b.hi[2]) / 2) < def.metres * 0.15, `${kind} ${s} is centred on its trunk`);
+      }
+      // leaf and bough cards carry UVs (the game's alpha-cut leaf textures)
+      json.nodes.filter(n => /_(leaves|boughs)$/.test(n.name)).forEach(n => {
+        json.meshes[n.mesh].primitives.forEach(p => assert.ok(p.attributes.TEXCOORD_0 !== undefined, n.name + ' has UVs'));
+      });
+    });
+  }
+
+  it('the loader is wired in after scatter.js and only swaps geometry', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const a = html.indexOf('js/scatter.js'), b = html.indexOf('js/naturemodels.js');
+    assert.ok(a > 0 && b > a, 'naturemodels.js loads after scatter.js');
+    // the seasons and the wind work on the tree's own materials, so the swap must not replace them
+    assert.ok(!/\.material\s*=(?!=)/.test(SRC), 'naturemodels.js never assigns a material');
+  });
+});

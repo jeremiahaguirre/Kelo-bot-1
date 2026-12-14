@@ -940,7 +940,7 @@ async function tripBoard(v, label) {
     }
 
 async function tripDrive(v, pts, label) {
-      if (!(await tripBoard(v, label))) return 0;
+      if (!(await tripBoard(v, label))) return false;   // (he could not get to it: nothing driven)
       let driven = 0, last = { ...state.botPos };
       for (const p of pts) {
         await tripGoTo(p);
@@ -1008,7 +1008,7 @@ async function tripHitchUp(tow, trailer) {
       const coupler = { x: trailer.x + f.x * L, z: trailer.z + f.z * L };
       const spot = { x: coupler.x - f.x * hx, z: coupler.z - f.z * hx };
       const approach = { x: spot.x + f.x * 3.5, z: spot.z + f.z * 3.5 };
-      await tripDrive(tow, [approach], `Backing the ${tripPlain(tow.name).toLowerCase()} up to the ${tripPlain(trailer.name).toLowerCase()}`);
+      if ((await tripDrive(tow, [approach], `Backing the ${tripPlain(tow.name).toLowerCase()} up to the ${tripPlain(trailer.name).toLowerCase()}`)) === false) return false;
       // Couldn't get the truck lined up (something in the way): no hitching from across the yard
       if (Math.hypot(state.botPos.x - approach.x, state.botPos.z - approach.z) > 3) return false;
       await tripTurnTo(b);
@@ -1296,7 +1296,7 @@ async function runDirectTrip(plan) {
       const home = trailer ? null : { x: v.x, z: v.z };
       if (trailer) { await tripStrap(trailer, false); if ((await tripUnload(v, trailer)) === false) return tripStop(`I couldn't get up to the ${plain} on its trailer, so the trip waits.`); }
       const back = [...plan.route].reverse();
-      await tripDrive(v, plan.route, `Riding the ${plain} ${plan.dest.label}`);
+      if ((await tripDrive(v, plan.route, `Riding the ${plain} ${plan.dest.label}`)) === false) return tripStop(`I can't get over to the ${plain} from here, so the trip waits.`);
       state.speechBubble = plan.key === 'snowmobile' ? 'Woohoo! This is what it was made for.' : `Made it, all on the right ground for the ${plain}.`;
       renderAllUI();
       await tripSleep(2500);
@@ -1338,7 +1338,7 @@ async function runHaulTrip(plan) {
       // 2. Tow it to where its own ground starts (the truck stays on its own ground)
       if (key === 'boat') {
         const L = BOAT_LAUNCH;
-        await tripDrive(tow, [...plan.towRoute, { x: L.x, z: L.startZ }, { x: L.x, z: L.pullOutZ }], `Towing the ${cp} to the beach`);
+        if ((await tripDrive(tow, [...plan.towRoute, { x: L.x, z: L.startZ }, { x: L.x, z: L.pullOutZ }], `Towing the ${cp} to the beach`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
         state.speechBubble = 'Now back it down the beach, slowly, until the boat floats.';
         renderAllUI();
         await tripTurnTo(Math.PI / 2);
@@ -1358,9 +1358,9 @@ async function runHaulTrip(plan) {
         if (!(await keloGoTo({ x: L.x + 2.2, z: 8.2 }))) return tripStop(`I can't get back up the beach to the ${trp} from here.`);
         if ((await tripLoad(cargo, trailer)) === false) return tripStop(`I couldn't winch the ${cp} back onto the ${trp}.`);
         await tripStrap(trailer, true);
-        await tripDrive(tow, [{ x: L.x, z: L.pullOutZ }], `Pulling the ${cp} out of the water`);
+        if ((await tripDrive(tow, [{ x: L.x, z: L.pullOutZ }], `Pulling the ${cp} out of the water`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
       } else {
-        await tripDrive(tow, plan.towRoute, `Towing the ${cp} on the ${trp}`);
+        if ((await tripDrive(tow, plan.towRoute, `Towing the ${cp} on the ${trp}`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
         // Didn't make it to where its ground starts: don't unload it on the wrong ground, take it home
         if (Math.hypot(state.botPos.x - plan.drop.x, state.botPos.z - plan.drop.z) > 5) {
           state.speechBubble = `The ${tp} couldn't get through to ${key === 'snowmobile' ? 'the snow line' : 'the spot'} today. I'll take the ${cp} home and try another time.`;
@@ -1403,13 +1403,13 @@ async function runHaulTrip(plan) {
       const flood = tripFlood(cells, plan.towKey, [here]);
       tripAssumeChains = false;
       const back = tripSimplify(tripPathTo(cells, flood, there) || []);
-      await tripDrive(tow, [...back, hitchHome], `Towing the ${cp} home`);
+      if ((await tripDrive(tow, [...back, hitchHome], `Towing the ${cp} home`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
       tripExitVehicle(tow);
       tripUnhitch();
       state.speechBubble = `Unhitched. The ${cp} stays strapped on its ${trp} for next time.`;
       renderAllUI();
       await tripSleep(1200);
-      await tripDrive(tow, [{ x: towHome.x, z: towHome.z }], `Parking the ${tp}`);
+      if ((await tripDrive(tow, [{ x: towHome.x, z: towHome.z }], `Parking the ${tp}`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
       tripExitVehicle(tow);
       tow.x = towHome.x; tow.z = towHome.z; tow.rotY = towHome.rotY;
       renderVehicles3D();

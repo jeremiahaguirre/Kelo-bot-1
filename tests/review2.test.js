@@ -74,7 +74,7 @@ describe('road works: what he could not do is not shown or counted (#7)', () => 
       const J = { hmaDone: 0, x: 0, z: 0, toX: 40, toZ: 0, width: 4 }; const res = await RW_STEP_RUN.pave({ title: 'Road', data: J });
       return { res, prog: e.prog, used, hma: J.hmaDone };
     })()`);
-    assert.equal(r.res, false); assert.equal(r.used, 0); assert.equal(r.hma, 0);
+    assert.equal(r.res, 'unreachable'); assert.equal(r.used, 0); assert.equal(r.hma, 0);
     assert.ok(r.prog < 1, 'the stretch is not drawn as finished: ' + r.prog);
   });
   it('a mat the roller could not get to is not counted as laid', async () => {
@@ -84,7 +84,7 @@ describe('road works: what he could not do is not shown or counted (#7)', () => 
       const J = { hmaDone: 0, x: 0, z: 0, toX: 40, toZ: 0, width: 4 }; const res = await RW_STEP_RUN.pave({ title: 'Road', data: J });
       return { res, hma: J.hmaDone };
     })()`);
-    assert.deepEqual({ ...r }, { res: false, hma: 0 });
+    assert.deepEqual({ ...r }, { res: 'unreachable', hma: 0 });
   });
   it('runway base: a truck he could not get to tips nothing and uses no base', async () => {
     const ctx = rw();
@@ -93,7 +93,7 @@ describe('road works: what he could not do is not shown or counted (#7)', () => 
       const res = await rwyBaseSection({ title: 'Runway', data: { runway: true, width: 30, x: 0, z: 0, toX: 400, toZ: 0 } });
       return { res, base, stage: e.stage };
     })()`);
-    assert.deepEqual({ ...r }, { res: false, base: 0, stage: 'primed' });
+    assert.deepEqual({ ...r }, { res: 'unreachable', base: 0, stage: 'primed' });
   });
   it('culvert headwalls: with no mixer truck nothing is poured', async () => {
     const ctx = rw();
@@ -171,7 +171,7 @@ describe('road works: a drive that "succeeds" but stops short counts as not done
       const res = await rwPass({ data: {} }, 'grader', 'graded', 'Grading.');
       return { res, skills, prog: e.prog };
     })()`);
-    assert.equal(r.res, false);
+    assert.equal(r.res, 'unreachable');
     assert.equal(r.skills, 0);
     assert.ok(r.prog < 1, String(r.prog));
   });
@@ -191,7 +191,7 @@ describe('road works: a drive that "succeeds" but stops short counts as not done
       const res = await RW_STEP_RUN.pave({ title: 'Road', data: J });
       return { res, used, added: J.hmaDone - before, prog: e.prog, f1: Math.min(1, (before + 5) / need.hma) };
     })()`);
-    assert.equal(r.res, false);
+    assert.equal(r.res, 'unreachable');
     assert.equal(r.used, 0);
     assert.equal(r.added, 0);
     assert.ok(r.prog < r.f1, JSON.stringify(r));
@@ -215,7 +215,7 @@ describe('road works: the runway base and the roller wait for a drive that reall
       const res = await rwyBaseSection({ title: 'Runway', data: J });
       return { res, tipped, used, stage: e.stage };
     })()`);
-    assert.equal(r.res, false);
+    assert.equal(r.res, 'unreachable');
     assert.equal(r.tipped, 0);
     assert.equal(r.used, 0);
     assert.equal(r.stage, 'graded');
@@ -237,7 +237,7 @@ describe('road works: the runway base and the roller wait for a drive that reall
       const res = await RW_STEP_RUN.pave({ title: 'Road', data: J });
       return { res, used, tipped, added: J.hmaDone - before, prog: e.prog };
     })()`);
-    assert.equal(r.res, false);
+    assert.equal(r.res, 'unreachable');
     assert.equal(r.tipped, 0);
     assert.equal(r.used, 0);
     assert.equal(r.added, 0);
@@ -319,7 +319,7 @@ describe('road works: a runway section whose base is tipped is not hauled again 
       const second = await rwyBaseSection({ title: 'Runway', data: J });
       return { first, after1, second, tipped, used, left: Object.keys(J.baseTipped || {}).length };
     })()`);
-    assert.equal(r.first, false);
+    assert.equal(r.first, 'unreachable');
     assert.deepEqual({ ...r.after1 }, { tipped: 1, used: 1 });
     assert.equal(r.second, true);
     assert.equal(r.tipped, 1, 'not tipped again');

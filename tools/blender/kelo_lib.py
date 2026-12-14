@@ -188,7 +188,7 @@ def render_check(file_base, size):
     sun.rotation_euler = (math.radians(40), math.radians(15), math.radians(30))
     L = max(size.x, size.y, size.z)
     cz = size.z / 2
-    cam_d = bpy.data.cameras.new('cam'); cam_d.lens = 50
+    cam_d = bpy.data.cameras.new('cam'); cam_d.lens = 50; cam_d.clip_start = L * 0.02; cam_d.clip_end = L * 50
     cam = bpy.data.objects.new('cam', cam_d); sc.collection.objects.link(cam)
     dirv = Vector((1.0, -1.4, 0.8)).normalized()
     cam.location = Vector((0, 0, cz)) + dirv * L * 2.1

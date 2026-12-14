@@ -83,7 +83,13 @@ const REAL_MODELS = [
   { re: /^(?!.*(box|\bbeds?\b|raised|hanging|window|seed)).*(terracotta (planter|pot)|flower ?pots?|clay pots?|\bplanters?\b)/, file: 'terracotta-planter.glb', metres: 0.2 },
   { re: /^(?!.*\b(car|truck|tractor)\b).*((pack|packet|box|set|card) of .*batter(y|ies)|\b(aa|aaa) batter(y|ies))/, file: 'battery-pack.glb', metres: 0.16 },
   { re: /^(?!.*(rack|hook|rail|paper)).*\btowels?\b/, file: 'beach-towel.glb', metres: 0.78 },
-  { re: /water ?colou?r (paint )?(set|paints|box|tin|kit)|paint (set|box|tin)\b|set of water ?colou?rs/, file: 'watercolour-set.glb', metres: 0.21 }
+  { re: /water ?colou?r (paint )?(set|paints|box|tin|kit)|paint (set|box|tin)\b|set of water ?colou?rs/, file: 'watercolour-set.glb', metres: 0.21 },
+  { re: /wind-?up (frog|toy)|clockwork (frog|toy)|tin frog/, file: 'wind-up-frog.glb', metres: 0.08 },
+  { re: /puzzle cubes?|3d puzzle|wooden puzzle|cube puzzle/, file: 'puzzle-cube.glb', metres: 0.06 },
+  { re: /^(?!.*(stand|boom arm)).*(field (microphone|mic|recorder)|shotgun mic|\bmicrophones?\b|\bmic\b)/, file: 'field-microphone.glb', metres: 0.3 },
+  { re: /^(?!.*(kettle|wolf|tin whistle|penny whistle|steam)).*\bwhistles?\b/, file: 'whistle.glb', metres: 0.06 },
+  { re: /clapper ?board|(film|movie) slate/, file: 'clapperboard.glb', metres: 0.21 },
+  { re: /^(?!.*(bottle|lens|screw|fuel|tank|knee|hub|swim|shower|\bice\b)).*\b(ball|baseball|trucker|peaked|golf) ?caps?\b/, file: 'ball-cap.glb', metres: 0.26 }
 ];
 const REAL_MODEL_DIR = 'assets/models/';
 

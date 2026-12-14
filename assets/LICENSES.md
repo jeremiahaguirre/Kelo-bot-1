@@ -93,6 +93,12 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `battery-pack.glb` | 13 KB | `battery-pack.py` | CC0 1.0 (original work) | pack of AA batteries |
 | `beach-towel.glb` | 25 KB | `beach-towel.py` | CC0 1.0 (original work) | towels |
 | `watercolour-set.glb` | 18 KB | `watercolour-set.py` | CC0 1.0 (original work) | watercolour paint set |
+| `wind-up-frog.glb` | 20 KB | `wind-up-frog.py` | CC0 1.0 (original work) | wind-up frog |
+| `puzzle-cube.glb` | 24 KB | `puzzle-cube.py` | CC0 1.0 (original work) | wooden 3D puzzle cube |
+| `field-microphone.glb` | 9 KB | `field-microphone.py` | CC0 1.0 (original work) | field microphone |
+| `whistle.glb` | 7 KB | `whistle.py` | CC0 1.0 (original work) | whistle |
+| `clapperboard.glb` | 8 KB | `clapperboard.py` | CC0 1.0 (original work) | clapperboard |
+| `ball-cap.glb` | 7 KB | `ball-cap.py` | CC0 1.0 (original work) | ball cap |
 
 ## Code
 

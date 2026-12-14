@@ -119,7 +119,13 @@ const REAL_DIMENSIONS = {
   'terracotta-planter.glb': [0.2, 0.2, 0.194],
   'battery-pack.glb': [0.16, 0.1, 0.018],
   'beach-towel.glb': [0.78, 0.16, 0.16],
-  'watercolour-set.glb': [0.21, 0.14, 0.1]
+  'watercolour-set.glb': [0.21, 0.14, 0.1],
+  'wind-up-frog.glb': [0.08, 0.071, 0.054],
+  'puzzle-cube.glb': [0.06, 0.06, 0.06],
+  'field-microphone.glb': [0.3, 0.14, 0.078],
+  'whistle.glb': [0.06, 0.027, 0.022],
+  'clapperboard.glb': [0.21, 0.179, 0.022],
+  'ball-cap.glb': [0.26, 0.181, 0.14]
 };
 
 describe('real models: files', () => {
@@ -347,6 +353,30 @@ describe('real models: names', () => {
     'watercolour-set.glb': {
       yes: ['A watercolour paint set', 'A watercolor set', 'A paint box', 'A set of watercolours'],
       no: ['A can of spray paint', 'A tin of paint', 'A paint brush']
+    },
+    'wind-up-frog.glb': {
+      yes: ['A wind-up frog', 'A clockwork toy', 'A windup frog'],
+      no: ['A frog', 'A wind chime', 'A wind-up radio']
+    },
+    'puzzle-cube.glb': {
+      yes: ['A 3D puzzle cube', 'A wooden puzzle', 'Puzzle cubes'],
+      no: ['A jigsaw puzzle', 'A cube of ice', 'A crossword puzzle book']
+    },
+    'field-microphone.glb': {
+      yes: ['A field microphone', 'A microphone', 'A shotgun mic'],
+      no: ['A microphone stand', 'A microscope', 'A mimic octopus']
+    },
+    'whistle.glb': {
+      yes: ['A loud little whistle', 'A whistle', 'A pea whistle'],
+      no: ['A whistling kettle', 'A tin whistle', 'A penny whistle', 'A steam whistle']
+    },
+    'clapperboard.glb': {
+      yes: ['Mini clapperboard', 'A clapper board', 'A film slate'],
+      no: ['Clapboard siding', 'A chalkboard', 'A slate roof tile']
+    },
+    'ball-cap.glb': {
+      yes: ['Maroon ball cap', 'A baseball cap', 'A trucker cap'],
+      no: ['A bottle cap', 'A lens cap', 'A swim cap', 'A fuel cap', 'A capybara', 'An ice cap']
     }
   };
   for (const [file, { yes, no }] of Object.entries(cases)) {

@@ -101,12 +101,17 @@ function indoorSegmentClear(a, b, circles) {
 // (site.bodyRoom: extra room in the site's own units, for a building modelled small)
 const INDOOR_BODY_ROOM = [0.55, 0.42, 0.25, 0];
 function routeInside(site, a, b) {
+      return routeInsideOrNull(site, a, b) || [b];
+    }
+// The same, but null when there is no clear way at all (the Workshop then says so instead of walking
+// straight through what is in the way)
+function routeInsideOrNull(site, a, b) {
       const k = siteScale(site) || 1;
       for (const room of site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k)) {
         const route = routeInsideWith(site, a, b, room);
         if (route) return route;
       }
-      return [b];
+      return null;
     }
 
 function routeInsideWith(site, a, b, room) {

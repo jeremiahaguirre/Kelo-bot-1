@@ -92,12 +92,20 @@ function laCamBuildingBoxes() {
     }
 
 // --- Streets ----------------------------------------------------------------------------------------
+// The streets on the map (LA-local): the horizontal ones (z, from a to b in x), the vertical ones (x, from a to b in z)
+// and their crossings
+function laStreetsPlan() {
+      const hs = LA_STREETS.h.map(s => ({ ...s, z: laSheet(0, s.y).z, a: laSheet(s.x0, 0).x, b: laSheet(s.x1, 0).x }));
+      const vs = LA_STREETS.v.map(s => ({ ...s, x: laSheet(s.x, 0).x, a: laSheet(0, s.y0).z, b: laSheet(0, s.y1).z }));
+      const crossings = [];
+      hs.forEach(h => vs.forEach(v => { if (v.x > h.a - 1 && v.x < h.b + 1 && h.z > v.a - 1 && h.z < v.b + 1) crossings.push({ x: v.x, z: h.z }); }));
+      return { hs, vs, crossings };
+    }
 function laBuildStreets(W) {
       const M = laMaterials(), g = new THREE.Group();
       g.name = 'la-streets';
       const H = LA_ROAD_HALF, SW = LA_WALK_W, C = LA_CURB;
-      const hs = LA_STREETS.h.map(s => ({ ...s, z: laSheet(0, s.y).z, a: laSheet(s.x0, 0).x, b: laSheet(s.x1, 0).x }));
-      const vs = LA_STREETS.v.map(s => ({ ...s, x: laSheet(s.x, 0).x, a: laSheet(0, s.y0).z, b: laSheet(0, s.y1).z }));
+      const SP = laStreetsPlan(), hs = SP.hs, vs = SP.vs;
       W.streets = { hs, vs };
       // asphalt
       hs.forEach(s => laBox(g, s.b - s.a, 0.06, H * 2, M.asphalt, (s.a + s.b) / 2, 0.03, s.z, { shadow: false }));
@@ -115,8 +123,7 @@ function laBuildStreets(W) {
         }
       });
       // centre lines (double yellow) and lane dashes, broken at the crossings
-      const crossings = [];
-      hs.forEach(h => vs.forEach(v => { if (v.x > h.a - 1 && v.x < h.b + 1 && h.z > v.a - 1 && h.z < v.b + 1) crossings.push({ x: v.x, z: h.z }); }));
+      const crossings = SP.crossings;
       W.streets.crossings = crossings;
       const nearX = (x, z) => crossings.some(c => Math.abs(c.x - x) < H + SW + 1 && Math.abs(c.z - z) < H + 0.5);
       const nearZ = (x, z) => crossings.some(c => Math.abs(c.z - z) < H + SW + 1 && Math.abs(c.x - x) < H + 0.5);
@@ -179,7 +186,7 @@ function laBuildStreets(W) {
       W.walkOfFame = { x0: hb.a.x, x1: hb.b.x, z0: hb.a.z, z1: hb.b.z };
       laPavingDetail(W, g, hs, vs, hb);
       // the beach promenade (a boardwalk along the top of the sand) and the street back from the beach
-      const pr = { x0: laSheet(318, 0).x, x1: laSheet(345, 0).x, z0: laSheet(0, 380).z, z1: laSheet(0, 1450).z };
+      const pr = laPromenadePlan();
       laBox(g, pr.x1 - pr.x0, 0.2, pr.z1 - pr.z0, M.boardwalk, (pr.x0 + pr.x1) / 2, laGroundLocal(pr.x1, 0) + 0.1, (pr.z0 + pr.z1) / 2);
       W.promenade = pr;
       laMergeStatic(g);
@@ -691,16 +698,18 @@ function laNavAddLine(W, pts, join = 9) {
 
 // A place's door joins the network: a node at the door, one on the nearest sidewalk line, and (if the
 // sidewalk line has no node there) the line is split so the walk follows the sidewalk
-function laNavPlace(W, id, door, via = []) {
+// (joined to the nearest line at its door, or at the point given as at: a place whose way in starts somewhere other
+// than beside its door, e.g. a pier stall reached across the walkway, not from the line behind it)
+function laNavPlace(W, id, door, via = [], at = door) {
       const N = W.nav;
       let best = null, bd = Infinity;
       W.navLines.forEach(L => {
         for (let i = 1; i < L.list.length; i++) {
           const a = L.list[i - 1], b = L.list[i];
           const ax = b.x - a.x, az = b.z - a.z, l2 = ax * ax + az * az || 1;
-          const t = Math.max(0, Math.min(1, ((door.x - a.x) * ax + (door.z - a.z) * az) / l2));
-          const x = a.x + ax * t, z = a.z + az * t, d = Math.hypot(door.x - x, door.z - z);
-          if (d < bd) { bd = d; best = { L, i, x, z }; }
+          const t = Math.max(0, Math.min(1, ((at.x - a.x) * ax + (at.z - a.z) * az) / l2));
+          const x = a.x + ax * t, z = a.z + az * t, d = Math.hypot(at.x - x, at.z - z);
+          if (d < bd) { bd = d; best = { L, i, x, z, t }; }
         }
       });
       const n = { id, x: door.x, z: door.z, y: door.y !== undefined ? door.y : LA_CURB };
@@ -708,7 +717,8 @@ function laNavPlace(W, id, door, via = []) {
       const link = (a, b) => { const d = Math.hypot(a.x - b.x, a.z - b.z); N.adj.get(a).push({ n: b, d }); N.adj.get(b).push({ n: a, d }); };
       if (!best) return n;
       const a = best.L.list[best.i - 1], b = best.L.list[best.i];
-      const m = { id: id + ':walk', x: best.x, z: best.z, y: LA_CURB };
+      // (at the line's own height there: a pier deck's, a ramp's, not always the sidewalk's)
+      const m = { id: id + ':walk', x: best.x, z: best.z, y: a.y + (b.y - a.y) * best.t };
       N.nodes.push(m); N.adj.set(m, []);
       // split a-b at m
       N.adj.set(a, N.adj.get(a).filter(e => e.n !== b));
@@ -763,16 +773,17 @@ function laBuildStreetFurniture(W) {
         for (let z = s.a + 9; z < s.b - 4; z += laM(24)) { const x = s.x + sd * (H + SW - 0.6); if (clear(x, z)) spots.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); }
         for (let z = s.a + 18; z < s.b - 6; z += laM(46)) { const x = s.x + sd * (H + 0.95); if (clear(x, z)) hydrants.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); }
       }));
-      const seat = new THREE.BoxGeometry(2.0, 0.08, 0.5).translate(0, 0.62, 0), back = new THREE.BoxGeometry(2.0, 0.5, 0.06).translate(0, 0.95, -0.22);
+      // real park-bench sizes: seat top 0.47 m, back to 0.9 m, armrests 0.64 m (benches were 0.66 m to the seat)
+      const seat = new THREE.BoxGeometry(2.0, 0.08, 0.5).translate(0, 0.43, 0), back = new THREE.BoxGeometry(2.0, 0.4, 0.06).translate(0, 0.7, -0.22);
       const legs = laMergeGeos([
-        new THREE.BoxGeometry(0.12, 0.6, 0.44).translate(-0.82, 0.3, 0),
-        new THREE.BoxGeometry(0.12, 0.6, 0.44).translate(0.82, 0.3, 0),
-        new THREE.BoxGeometry(0.08, 0.08, 0.46).translate(-0.82, 0.82, 0),
-        new THREE.BoxGeometry(0.08, 0.08, 0.46).translate(0.82, 0.82, 0)
+        new THREE.BoxGeometry(0.12, 0.39, 0.44).translate(-0.82, 0.195, 0),
+        new THREE.BoxGeometry(0.12, 0.39, 0.44).translate(0.82, 0.195, 0),
+        new THREE.BoxGeometry(0.08, 0.08, 0.46).translate(-0.82, 0.6, 0),
+        new THREE.BoxGeometry(0.08, 0.08, 0.46).translate(0.82, 0.6, 0)
       ]);
       const bin = laMergeGeos([
-        new THREE.CylinderGeometry(0.28, 0.24, 0.92, 10).translate(1.6, 0.46, 0),
-        new THREE.SphereGeometry(0.28, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(1.6, 0.92, 0)
+        new THREE.CylinderGeometry(0.28, 0.24, 0.75, 10).translate(1.6, 0.375, 0),   // a litter bin about 1 m tall
+        new THREE.SphereGeometry(0.28, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(1.6, 0.75, 0)
       ]);
       const wood = M.boardwalk, metal = new THREE.MeshStandardMaterial({ color: 0x2f3b36, roughness: 0.6, metalness: 0.4 });
       const parts = [[seat, wood], [back, wood], [legs, metal], [bin, metal]].map(([geo, mat]) => new THREE.InstancedMesh(geo, mat, spots.length));

@@ -17,7 +17,9 @@
 // come only from the owner, never from this balance.
 //
 // The wallet runs whether or not the LA expansion is unlocked (it is only numbers: nothing is drawn and
-// nothing is shown), so the balance is right the day the expansion is switched on. The UI for it is shown
+// nothing is shown), so the balance is right the day the expansion is switched on. That is why this file
+// is in the main bundle (index.html, right after agent.js) and not in the lazy LA bundle: the orders board
+// books workshop payouts straight into it. The UI for it is shown
 // only while the expansion is on (js/lastore.js).
 
 function walletDefault() {
@@ -350,7 +352,10 @@ function laOnReady(fn) {
       else window.addEventListener('DOMContentLoaded', fn);
     }
 
-laOnReady(() => setTimeout(() => {
+// (the wallet itself is in the main bundle and runs whether LA ever loads or not: it starts when the page is
+// up, not behind the LA loader's gate, which only opens once LA has loaded; and in the bundle laReadyGate,
+// declared later by js/laloader.js, is not yet initialised when this line runs)
+(document.readyState !== 'loading' ? (fn => setTimeout(fn, 0)) : (fn => window.addEventListener('DOMContentLoaded', fn)))(() => setTimeout(() => {
       try { walletState(); walletWatch(); } catch (e) { console.warn('wallet', e); }
       const walletWatchTick = () => { try { walletWatch(); } catch (e) {} };
       if (typeof perfEvery === 'function') perfEvery(5000, walletWatchTick); else setInterval(walletWatchTick, 5000);

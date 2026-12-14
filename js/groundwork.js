@@ -85,8 +85,20 @@ function groundworkReady(key, context = 'Shaping the valley', { quiet = false } 
       const missing = missingForJob(key);
       if (missing.length) {
         if (!quiet) {
-          const sent = missing.filter(m => addItemRequest(m.ask, m.kind, `For ${job.title} I need ${m.ask.replace(/^an?\s+/i, 'a ').toLowerCase()} ${m.why}.`, context)).length;
-          state.speechBubble = `For ${job.title} I still need ${missing.map(m => m.ask.replace(/^an?\s+/i, '').toLowerCase()).join(', ')}. ${sent === missing.length ? `I asked for ${missing.length === 1 ? 'it' : 'them'}.` : sent ? 'I asked for some of it; the rest once my other requests are answered.' : "I'll ask once my other requests are answered."}`;
+          // Already coming (asked and not answered yet, or sent and waiting at the Post Office, or not put
+          // away yet): never asked for again
+          const coming = m => (state.mailbox || []).some(p => m.re.test(p.name || ''))
+            || (state.requestsToUser || []).some(r => !r.fulfilled && !r.declined && m.re.test(r.requestedGear || ''))
+            || (state.unstoredItems || []).some(n => m.re.test(String(n)));
+          const waiting = missing.filter(coming);
+          const toAsk = missing.filter(m => !coming(m));
+          const sent = toAsk.filter(m => addItemRequest(m.ask, m.kind, `For ${job.title} I need ${m.ask.replace(/^an?\s+/i, 'a ').toLowerCase()} ${m.why}.`, context)).length;
+          const unasked = toAsk.length - sent;
+          const said = [];
+          if (sent) said.push(sent === toAsk.length && !waiting.length ? `I asked for ${sent === 1 ? 'it' : 'them'}.` : `I asked for ${sent === 1 ? 'one of them' : `${sent} of them`}.`);
+          if (waiting.length) said.push(`${waiting.length === missing.length ? (missing.length === 1 ? 'It is' : 'They are') : `${waiting.length} ${waiting.length === 1 ? 'is' : 'are'}`} already on the way or at the Post Office.`);
+          if (unasked) said.push(`I'll ask for ${unasked === 1 ? 'the last one' : `the other ${unasked}`} once my other requests are answered.`);
+          state.speechBubble = `For ${job.title} I still need ${missing.map(m => m.ask.replace(/^an?\s+/i, '').toLowerCase()).join(', ')}. ${said.join(' ')}`;
           if (sent) showToast(`🧰 Kelo-1 asked for what he needs for ${job.title}`);
           renderAllUI();
         }

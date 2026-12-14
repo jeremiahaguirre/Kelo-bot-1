@@ -285,13 +285,17 @@ function laLookWater(W, box, tex) {
 // map's north end, LA_SOUTH_REACH past its south end with the ground skirt, js/lamap.js); outside that box the
 // shader reads deep water. The waterline runs on a slant
 // (laBeachEdge), so the box spans from 90 out of its furthest west to 12 up from its furthest east, and the map has
-// texels enough (256 by 832, about 1.2 by 1.2 units) that the shallows and foam step under half a unit a row along
+// texels enough (256 by 832, about 1.6 by 1.2 units) that the shallows and foam step under half a unit a row along
 // the slant. The depth is the ground's own shape (laGroundWorld) all the way, the waterline carried on past the map
-function laLookSeaMaterial(W) {
-      const b = W.bounds, z0 = b.minZ - 60, z1 = b.maxZ + (typeof LA_SOUTH_REACH === 'number' ? LA_SOUTH_REACH : 60);
+// (the box in world units, { x, z, w, d }: from b, the LA world's bounds)
+function laLookSeaBox(b) {
+      const z0 = b.minZ - 60, z1 = b.maxZ + (typeof LA_SOUTH_REACH === 'number' ? LA_SOUTH_REACH : 60);
       const xs = typeof laBeachEdge === 'function' ? [z0, z1].map(z => laBeachEdge(z - LA_ORIGIN.z)).concat([LA_BEACH_EDGE]) : [LA_BEACH_EDGE];
       const west = LA_ORIGIN.x + Math.min(...xs), east = LA_ORIGIN.x + Math.max(...xs);
-      const box = new THREE.Vector4(west - 90, z0, east - west + 102, z1 - z0);
+      return { x: west - 90, z: z0, w: east - west + 102, d: z1 - z0 };
+    }
+function laLookSeaMaterial(W) {
+      const B = laLookSeaBox(W.bounds), box = new THREE.Vector4(B.x, B.z, B.w, B.d);
       const tex = laLookDepthTexture(W, box, 256, 832, (x, z) => LA_SEA_Y - laGroundWorld(x, z));
       return laLookWater(W, box, tex);
     }

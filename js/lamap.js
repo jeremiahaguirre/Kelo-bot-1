@@ -44,9 +44,9 @@ function laPromenadePlan() { return { x0: laSheet(318, 0).x, x1: laSheet(LA_PLAN
 // The waterline's LA-local x at LA-local z (the sea is west of it)
 function laBeachEdge(z) { return (laShorePx(z / LA_K + 746) - 1000) * LA_K; }
 // Where the surf is heard from, for a listener at LA-local z (into out, nothing new made): the breakers 12 units out
-// from the waterline level with him along the coast (z kept to the coast's map length, -310..310)
+// from the waterline level with him along the coast (z kept to where the surf runs, laSurfSpan: on past the groin)
 function laSurfSoundSpot(z, out) {
-      out.z = Math.max(-310, Math.min(310, z));
+      out.z = Math.max(-746 * LA_K - 60, Math.min((1493 - 746) * LA_K + LA_SOUTH_REACH, z));   // (laSurfSpan's ends: laSheet(0, 0).z - 60 and laSheet(0, 1493).z + LA_SOUTH_REACH, worked out here, no new objects)
       out.x = laBeachEdge(out.z) - 12;
       return out;
     }
@@ -323,6 +323,27 @@ function laGroundGeometry(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
       return geo;
     }
 
+// LA's ground as pieces ({ name, geo }): the map's mesh, from 304 units west of the map (where the slanted waterline
+// has run to by the far end of the south skirt) to 60 east of it and 60 past it north and south, a cell about 4.8
+// units; the skirts past the south edge (beach, waterline, the flat back of the town) and the north edge (the hills)
+// on to LA_SOUTH_REACH, as far as the sea goes, fading into the haze, with the same columns and rows 16 apart, so
+// where they meet the map's mesh the vertices are the same; and west of them all the sea floor out to the sea's own
+// west edge, 40-unit cells under deep water (seen faintly through it: without it the floor ended in a line across
+// the sea)
+function laGroundPieces(ext) {
+      const gx0 = ext.minX - 304, gx1 = ext.maxX + 60, gz0 = ext.minZ - 60, gz1 = ext.maxZ + 60, step = 4.83;
+      const span = [ext.minZ - LA_SOUTH_REACH, ext.maxZ + LA_SOUTH_REACH], skL = LA_SOUTH_REACH - 60, skN = Math.ceil(skL / 16);
+      const seaW = laSheet(LA_PLAN.shore, 0).x - 890, sz = ext.maxZ - ext.minZ;
+      return [
+        { name: 'la-ground', geo: laGroundGeometry(gx0, gx1, gz0, gz1, step, 160, span) },
+        { name: 'la-ground-skirt', geo: laGroundGeometry(gx0, gx1, gz1, gz1 + skL, step, skN, span) },
+        { name: 'la-ground-skirt-n', geo: laGroundGeometry(gx0, gx1, gz0 - skL, gz0, step, skN, span) },
+        { name: 'la-ground-seabed', geo: laGroundGeometry(seaW, gx0, span[0], span[1], 40, Math.ceil((sz + 2 * LA_SOUTH_REACH) / 40)) }
+      ];
+    }
+// How far the surf runs along the coast (z): 60 past the map's north end, LA_SOUTH_REACH past its south end
+function laSurfSpan(ext) { return { zN: ext.minZ - 60, zS: ext.maxZ + LA_SOUTH_REACH }; }
+
 // --- The world ----------------------------------------------------------------------------------------
 function laBuildWorld() {
       const M = laMaterials();
@@ -391,12 +412,7 @@ function laWorldDispose(W) {
 function laBuildGround(W, ext) {
       const M = laMaterials();
       const sz = ext.maxZ - ext.minZ, cz = (ext.minZ + ext.maxZ) / 2;
-      // (from 304 units west of the map, where the slanted waterline has run to by the far end of the south skirt, to
-      // 60 east of it; 60 past the map north and south, a cell about 4.8 units; the skirts north and south carry it on
-      // with the same columns, their rows 16 apart, so where they meet the vertices are the same)
-      const gx0 = ext.minX - 304, gx1 = ext.maxX + 60, gz0 = ext.minZ - 60, gz1 = ext.maxZ + 60, step = 4.83;
-      const span = [ext.minZ - LA_SOUTH_REACH, ext.maxZ + LA_SOUTH_REACH];
-      const geo = laGroundGeometry(gx0, gx1, gz0, gz1, step, 160, span);
+      const groundPieces = laGroundPieces(ext);
       const norMap = laPbrCache['rock_face_03_nor_gl'] || (typeof finishTexture === 'function' ? finishTexture('stone') : null);
       const rghMap = laPbrCache['rock_face_03_rough'] || null;
       // the home terrain shader (js/lalook.js): dirt patches, scree and rock up the hills, sand and wet sand,
@@ -409,21 +425,11 @@ function laBuildGround(W, ext) {
         bumpScale: 0.04,
         roughnessMap: rghMap
       });
-      const ground = new THREE.Mesh(geo, gMat);
-      ground.receiveShadow = true;
-      ground.name = 'la-ground';
-      if (gMat.userData.laLook) ground.userData.fx = 'LA ground blend';
-      W.group.add(ground);
-      // the skirts: the same ground on past the south edge (beach, waterline, the flat back of the town) and the north
-      // edge (the hills), from where the mesh ends, 60 past the map, to LA_SOUTH_REACH, as far as the sea goes, fading
-      // into the haze; and west of them all the sea floor out to the sea's own west edge, 40-unit cells under deep
-      // water (seen faintly through it: without it the floor ended in a line across the sea)
-      const skL = LA_SOUTH_REACH - 60, skN = Math.ceil(skL / 16), seaW = laSheet(LA_PLAN.shore, 0).x - 890;
-      [['la-ground-skirt', gx0, gx1, gz1, gz1 + skL, step, skN], ['la-ground-skirt-n', gx0, gx1, gz0 - skL, gz0, step, skN],
-        ['la-ground-seabed', seaW, gx0, ext.minZ - LA_SOUTH_REACH, ext.maxZ + LA_SOUTH_REACH, 40, Math.ceil((sz + 2 * LA_SOUTH_REACH) / 40)]].forEach(([name, a, b, c0, c1, st, n]) => {
-        const m = new THREE.Mesh(laGroundGeometry(a, b, c0, c1, st, n, name === 'la-ground-seabed' ? [c0, c1] : span), gMat);
+      groundPieces.forEach(({ name, geo }) => {
+        const m = new THREE.Mesh(geo, gMat);
         m.receiveShadow = true;
         m.name = name;
+        if (name === 'la-ground' && gMat.userData.laLook) m.userData.fx = 'LA ground blend';
         W.group.add(m);
       });
       // the Pacific with animated wave ripples & shoreline surf
@@ -449,7 +455,7 @@ function laBuildGround(W, ext) {
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
       });
       if (typeof materialReflections === 'function') swashMat.envMap = materialReflections();
-      const zPivot = laSheet(0, LA_COAST.pivotPy).z, zN = cz - sz / 2 - 60, zS = cz + sz / 2 + LA_SOUTH_REACH;
+      const zPivot = laSheet(0, LA_COAST.pivotPy).z, { zN, zS } = laSurfSpan(ext);
       const pieces = [[zN, zPivot], [zPivot, zS]].map(([z0, z1]) => {
         const a = { x: laBeachEdge(z0 + 0.01), z: z0 }, b = { x: laBeachEdge(z1 - 0.01), z: z1 }, l = Math.hypot(b.x - a.x, b.z - a.z);
         // (nx, nz: the way to the beach, square to the waterline)

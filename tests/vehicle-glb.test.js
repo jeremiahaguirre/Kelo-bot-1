@@ -111,22 +111,25 @@ const MODELS = {
     pivots: {
       wheel_FL: [2.29 / U, 0.58 / U, -1.14 / U], wheel_FR: [2.29 / U, 0.58 / U, 1.14 / U],
       wheel_RL: [-1.9 / U, 0.58 / U, -1.14 / U], wheel_RR: [-1.9 / U, 0.58 / U, 1.14 / U],
-      seat: [0.4 / U, (1.04 - 0.3) / U, -0.5 / U], hitch: [-3.86 / U, 0.74 / U, 0]
+      seat: [0.4 / U, (0.88 - 0.3) / U, -0.5 / U], hitch: [-3.86 / U, 0.74 / U, 0]
     },
     // 1995 Toyota regular-cab short bed (Edmunds): 4.43 m long (4.66 m with the hitch ball), 1.69 m wide
     // (2.10 m over the mirrors), 1.54 m tall (1.58 m here), 2.62 m wheelbase
-    size: { len: [4.55, 4.75], height: [1.5, 1.65], width: [1.69, 2.2] },
+    size: { len: [4.55, 4.75], height: [1.6, 1.68], width: [1.69, 2.2] },
     wheelbase: 2.62
   },
   'tractor.glb': {
     builder: 'farmTractorModel',
+    // js/farmmodels.js (FARM_U metres): John Deere 6R 155 MFWD, 2.765 m wheelbase; cab floor 1.55 m
     pivots: {
       wheel_RL: [-1.3, 0.93, -0.95], wheel_RR: [-1.3, 0.93, 0.95],
-      wheel_FL: [1.75, 0.66, -0.82], wheel_FR: [1.75, 0.66, 0.82],
-      seat: [-1.3, 2.38 - 0.3 / U, 0], hitch: [-2.65, 0.6, 0]
+      wheel_FL: [1.465, 0.66, -0.82], wheel_FR: [1.465, 0.66, 0.82],
+      seat: [-1.3, 1.55 + 0.38 - 0.3 / U, 0], hitch: [-2.65, 0.6, 0]
     },
-    // as wide as the drawn tractor over its rear tyres (2.52 m): driving and parking measure it
-    size: { len: [5.6, 6.3], height: [3.4, 3.9], width: [2.4, 2.6] }
+    // 6R 155: wheelbase 2.765 m, 480/80R42 rear tyres (1.84 m), transport height 3.03 m (to the cab roof here
+    // 3.08 m, the beacon 3.19 m); as wide as the drawn tractor over its rear tyres (2.52 m)
+    size: { len: [5.5, 6.0], height: [3.0, 3.25], width: [2.4, 2.6] },
+    wheelbase: 2.765
   },
   'forklift.glb': {
     builder: 'forkliftModel',
@@ -268,7 +271,10 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(Math.abs((D.front - D.rear) / U - 4.43) < 0.03, 'bumper to bumper 4.43 m');
     assert.ok(Math.abs(D.half * 2 / U - 1.69) < 0.02, 'body 1.69 m wide');
     assert.ok(D.track + 0.33 / 2 < D.half, 'the wheels sit inside the body');
-    assert.ok(D.roof / U > 1.5 && D.roof / U < 1.65, 'roof about 1.54-1.6 m');
+    assert.ok(D.roof / U > 1.5 && D.roof / U < 1.65, 'roof about 1.54-1.64 m');
+    // adult Kelo (js/kelo-body.js on fix/std-blender-kelo: hip 0.92 m, head top 1.855 m) sits about 1.03 m tall
+    // over the cushion: his head clears the roof's underside (the roof panel is 0.06 m thick)
+    assert.ok(D.cushion / U + 1.03 < D.roof / U - 0.05, 'adult Kelo fits under the roof');
     const { json } = readGlb(path.join(DIR, 'pickup.glb'));
     const sc = sceneOf(json);
     assert.ok(Math.abs(sc.byName.wheel_FL.m[12] - D.fx / U) < 0.005 && Math.abs(sc.byName.wheel_RL.m[12] - D.rx / U) < 0.005, 'GLB wheels on PICKUP_DIM');

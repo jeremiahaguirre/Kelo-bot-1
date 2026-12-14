@@ -8,10 +8,12 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { createGameContext, runInCtx, loadScript } = require('./harness');
 
-function laCtx() {
-  const ctx = createGameContext([]);
-  runInCtx(ctx, 'var LA_ACTIVITIES = [], LA_U = 1.6;');
-  for (const f of ['lamap', 'lacity', 'lamotors', 'laboulevard', 'lapier', 'lacoast', 'lalook']) loadScript(ctx, `js/${f}.js`);
+function laCtx(withThree) {
+  const ctx = withThree ? createGameContext([], { THREE: require(path.join(__dirname, '..', 'node_modules', 'three', 'build', 'three.cjs')) }) : createGameContext([]);
+  // (latrain.js holds LA_U and laBox, needed only to build meshes; lawallet.js's laOnReady hook is not needed here)
+  runInCtx(ctx, (withThree ? '' : 'var LA_U = 1.6; ') + 'function laOnReady() {}');
+  // (lalife.js before the coast: it holds LA_ACTIVITIES, which the coast adds to)
+  for (const f of (withThree ? ['latrain'] : []).concat(['lamap', 'lalife', 'lacity', 'lamotors', 'laboulevard', 'lapier', 'lacoast', 'lalook'])) loadScript(ctx, `js/${f}.js`);
   // the pier as the world keeps it (W.pier), from its real layout and ramp
   runInCtx(ctx, 'var PIER = laPierRecord(laPierPlan(), laPierRampPlan()), FOOT = laPierFootprint({ pier: PIER }), BW = laBeachWalkPlan();');
   return ctx;
@@ -25,27 +27,25 @@ describe('LA beach walk (L-102) on the real plan', () => {
     assert.ok(Math.abs(r.w - 3) < 1e-9 && Math.abs(r.lw - 2) < 1e-9, JSON.stringify(r));
   });
 
-  it('each slab lies on the sand: its top at both ends 0.09 above it, within 0.02 of where he walks (0.1 above)', () => {
-    // (the slab's own pose through three's YXZ rotation, as the scene turns it)
-    const THREE = require(path.join(__dirname, '..', 'node_modules', 'three', 'build', 'three.cjs'));
-    const segs = runInCtx(ctx, `(() => { const out = [];
-      BW.runs.forEach(r => { for (let i = 1; i < r.length; i++) out.push([r[i - 1], r[i]]); });
-      BW.links.forEach(l => out.push(l));
-      return out.map(([a, b]) => { const ya = laGroundLocal(a.x, a.z), yb = laGroundLocal(b.x, b.z); return { ya, yb, P: laWalkSlabPose(a, b, ya, yb) }; });
-    })()`);
-    let worst = 0, n = 0;
-    for (const { ya, yb, P } of segs) {
-      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(P.rx, P.ry, 0, 'YXZ'));
-      // (the top's middle line, at the horizontal distance of each end: along the slab's slope)
-      const s = (P.l / 2) / Math.cos(P.rx);
-      for (const [k, y] of [[-1, ya], [1, yb]]) {
-        const v = new THREE.Vector3(0, 0.05, k * s).applyQuaternion(q);
-        worst = Math.max(worst, Math.abs(P.y + v.y - (y + 0.1)));
-        n++;
-      }
-    }
-    assert.ok(n > 100, `${n} ends`);
-    assert.ok(worst <= 0.02, `worst ${worst.toFixed(3)}`);
+  it('each built slab lies on the sand: its top at both ends 0.09 above it, within 0.02 of where he walks (0.1 above)', () => {
+    // (the slab mesh as laBuildBeach makes it (laWalkSlab), its top's middle line at each end through its own matrix)
+    const c3 = laCtx(true);
+    const r = runInCtx(c3, `(() => { const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial(), BW = laBeachWalkPlan(), segs = [];
+      BW.runs.forEach(rr => { for (let i = 1; i < rr.length; i++) segs.push([rr[i - 1], rr[i], BW.w]); });
+      BW.links.forEach(([a, b]) => segs.push([a, b, BW.lw]));
+      let worst = 0, n = 0;
+      segs.forEach(([a, b, w]) => {
+        const m = laWalkSlab(g, a, b, w, mat); m.updateMatrixWorld(true);
+        const half = m.geometry.parameters.depth / 2, l = Math.hypot(b.x - a.x, b.z - a.z);
+        // (along the slab from its middle to each end's point over a or b: the slope's length for half the run)
+        const along = (l / 2) / Math.cos(m.rotation.x);
+        [[-1, a], [1, b]].forEach(([k, q]) => { const v = new THREE.Vector3(0, 0.05, k * along).applyMatrix4(m.matrixWorld);
+          worst = Math.max(worst, Math.abs(v.y - (laGroundLocal(q.x, q.z) + 0.1)), Math.hypot(v.x - q.x, v.z - q.z) > 0.05 ? 9 : 0); n++; });
+        if (half * 2 < l) worst = 9;
+      });
+      return { worst, n }; })()`);
+    assert.ok(r.n > 100, `${r.n} ends`);
+    assert.ok(r.worst <= 0.02, `worst ${r.worst.toFixed(3)}`);
   });
 
   it('never on or beside the turned pier: every run and link, all along (each 0.5 units), clear of its real footprint by its half width', () => {
@@ -74,6 +74,31 @@ describe('LA beach walk (L-102) on the real plan', () => {
     assert.equal(r.bad.length, 0, JSON.stringify(r.bad));
     assert.ok(r.n.towers === 3 && r.n.racks === 2 && r.n.courts === 2 && r.n.umbrellas >= 10, JSON.stringify(r.n));
   });
+
+  it('measured on its own (segment by segment), every prop is a metre clear of each run and each link of the walk', () => {
+    const r = runInCtx(ctx, `(() => { const P = laBeachPropPlan(BW), bad = [];
+      const segs = []; BW.runs.forEach(rr => { for (let i = 1; i < rr.length; i++) segs.push([rr[i - 1], rr[i], BW.w / 2, 'run']); });
+      BW.links.forEach(([a, b], k) => segs.push([a, b, BW.lw / 2, 'link' + k]));
+      const pts = P.towers.concat(P.racks, P.umbrellas).map(q => [q.x, q.z, q.r]);
+      P.courts.forEach(ct => laCourtEdge(ct).forEach(q => pts.push([q.x, q.z, 0])));
+      pts.forEach(([x, z, rr]) => segs.forEach(([a, b, hw, name]) => { const g = laSegDist(x, z, a, b) - hw - rr; if (g < 1 - 1e-9) bad.push([name, +x.toFixed(1), +z.toFixed(1), +g.toFixed(2)]); }));
+      return { bad, links: BW.links.length }; })()`);
+    assert.ok(r.links >= 3);
+    assert.equal(r.bad.length, 0, JSON.stringify(r.bad));
+  });
+
+  it('every prop stands on the sand, a metre short of the boardwalk at its top (none on the boardwalk or its bike path)', () => {
+    const r = runInCtx(ctx, `(() => { const P = laBeachPropPlan(BW), x0 = laPromenadePlan().x0, bad = [];
+      P.towers.concat(P.racks, P.umbrellas).forEach(q => { if (q.x + q.r > x0 - 1 + 1e-9) bad.push([q.x, q.z, q.r]); });
+      P.courts.forEach(ct => laCourtEdge(ct).forEach(q => { if (q.x > x0 - 1 + 1e-9) bad.push([q.x, q.z]); }));
+      return bad; })()`);
+    assert.equal(r.length, 0, JSON.stringify(r));
+  });
+
+  it("an umbrella's radius covers its towel (1.4 by 2.8, its middle 1.5 from the pole)", () => {
+    const r = runInCtx(ctx, `laBeachPropPlan(BW).umbrellas.map(q => q.r)`);
+    assert.ok(r.length && r.every(x => x >= Math.hypot(1.5 + 0.7, 1.4) - 1e-9), JSON.stringify(r));
+  });
 });
 
 describe('LA pier (L-102) on the real plan', () => {
@@ -82,6 +107,40 @@ describe('LA pier (L-102) on the real plan', () => {
     const r = runInCtx(ctx, `(() => { const E = laPierEndPlan(PIER), d = E.deck;
       return [[d.x0, d.z0], [d.x1, d.z0], [d.x1, d.z1], [d.x0, d.z1]].map(([x, z]) => { const p = laPierPt({ x, z }); return laBeachEdge(p.z) - p.x; }); })()`);
     assert.ok(r.every(d => d > 50), JSON.stringify(r));
+  });
+});
+
+describe('LA pier walking network (the real plans)', () => {
+  const ctx = laCtx();
+  // (the coast's lines and the pier's places as the builder lays them, on a world made of the plans: no coaster here)
+  const r = runInCtx(ctx, `(() => {
+    const PL = laPierPlan(), RP = laPierRidesPlan(PL), W = { nav: { nodes: [], adj: new Map(), byId: new Map() }, navLines: [],
+      promenade: laPromenadePlan(), pier: PIER, pierRamp: laPierRampPlan(), wheel: { c: RP.wc }, carousel: { c: RP.cc }, beachWalk: BW, pierStalls: {} };
+    RP.stalls.forEach(st => { W.pierStalls[st.id] = st; });
+    laPierPlaces(W, laCoastNav(W));
+    const cP = laPierPt(RP.cc), out = {};
+    RP.stalls.forEach(st => { out[st.id] = {};
+      ['wheel', 'pierObs'].forEach(from => { const p = laNavPath(W, W.places[from].node, W.places[st.id].node);
+        out[st.id][from] = p ? Math.min(...p.slice(1).map((q, i) => laSegDist(cP.x, cP.z, p[i], q))) : null; }); });
+    return out; })()`);
+  it("every way to each pier stall (from the wheel and from the observation deck) keeps clear of the carousel's posts (r 8.0) by more than his half width", () => {
+    for (const [id, m] of Object.entries(r)) for (const [from, d] of Object.entries(m)) assert.ok(d !== null && d >= 8.0 + 0.35, `${id} from ${from}: ${d}`);
+  });
+  it("the observation deck is in the pier's footprint: its four turned corners", () => {
+    const n = runInCtx(ctx, `(() => { const O = PIER.obs; return [[O.x0, O.z0], [O.x1, O.z0], [O.x1, O.z1], [O.x0, O.z1]].filter(([x, z]) => { const p = laPierPt({ x, z }); return !laInBoxes(FOOT, p.x, p.z, 1e-6); }).length; })()`);
+    assert.equal(n, 0);
+  });
+});
+
+describe('LA surf sound', () => {
+  const ctx = laCtx();
+  it('is out on the breakers 12 units from the slanted waterline, level with the listener along the coast', () => {
+    const r = runInCtx(ctx, `[-400, -152, 0, 120, 300, 500].map(z => { const s = laSurfSoundSpot(z, {}); return { z, sz: s.z, d: laBeachEdge(s.z) - s.x }; })`);
+    for (const q of r) {
+      assert.ok(Math.abs(q.d - 12) < 1e-9, JSON.stringify(q));
+      assert.equal(q.sz, Math.max(-310, Math.min(310, q.z)));
+    }
+    assert.ok(runInCtx(ctx, 'laSurfSoundSpot(300, {}).x < laSurfSoundSpot(-152, {}).x - 100'), 'south of the bend the breakers are well west of the north end');
   });
 });
 

@@ -498,7 +498,7 @@ function laBuildStudioNorth(W) {
         oi.add(n);
       });
       // waiting chairs in the lobby
-      [-2.5, -1.7, -0.9].forEach(zz => intChairLA(oi, -ow / 2 + 3.2, zz - 6.0, Math.PI / 2));
+      [-2.5, -1.7, -0.9].forEach(zz => intChairLA(oi, -ow / 2 + 3.2, zz - 6.0, Math.PI / 2, true));   // (on the floor: a 0.43 m seat, not 0.56)
       // the audition room (east half): a partition with a doorway, the casting table and two casting people
       laBox(oi, 0.2, 4.8, 6.0, M.white, 2.0, 2.4, -3.4); laBox(oi, 0.2, 4.8, 15.0, M.white, 2.0, 2.4, -16.2);
       laBox(oi, 4.2, 0.1, 1.2, new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 0.6 }), 9.0, 1.1, -12.0);
@@ -522,7 +522,7 @@ function laBuildStudioNorth(W) {
       laBox(ci, 3.0, 1.6, 0.1, M.glass, -4.0, 2.1, -18.9, { shadow: false });
       for (let k = 0; k < 7; k++) laCyl(ci, 0.07, 0.07, 0.05, laShopLampMat(), -5.4 + k * 0.47, 3.0, -18.8, 8, { rx: Math.PI / 2 });
       laBox(ci, 3.4, 1.2, 0.6, M.white, -4.0, 0.6, -18.4);
-      intChairLA(ci, -4.0, -17.2, Math.PI);
+      intChairLA(ci, -4.0, -17.2, Math.PI, true);
       laClothesRun(ci, 2.0, -3.0, 2.0, -18.0, 2.48, [0x7c3aed, 0x0ea5e9, 0xf59e0b, 0x1f2937, 0xdc2626].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })));
       laMergeStatic(costume.g);
       // (the store's east end stops at the lot's edge, behind the sidewalk of the street beside it)

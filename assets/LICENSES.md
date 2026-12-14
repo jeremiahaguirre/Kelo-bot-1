@@ -56,6 +56,8 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 | `vehicles/snowmobile.glb` | snowmobile |
 | `vehicles/helicopter.glb` | helicopter |
 | `vehicles/balloon.glb` | hot-air balloon |
+| `vehicles/crusher.glb` | the quarry's tracked jaw crusher |
+| `vehicles/screenplant.glb` | the quarry's tracked screen plant |
 | `vehicles/ultralight.glb` | the ultralight airplane Kelo-1 builds (every build stage) |
 
 ## Code

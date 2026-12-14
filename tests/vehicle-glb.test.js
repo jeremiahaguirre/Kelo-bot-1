@@ -205,6 +205,21 @@ const MODELS = {
     pivots: { seat: [0, (0.75 - 0.3) / U, 0] },
     // Cameron O-77 (about 2,195 m³): 16.8 m across, 24.4 m from the basket to the crown
     size: { len: [16.7, 17.0], height: [24.3, 24.5], width: [16.7, 17.0] }
+  },
+  'crusher.glb': {
+    builder: 'quarryCrusherModel',
+    // js/quarryplant.js QP_CRUSHER: the swing jaw and the flywheels' shaft
+    pivots: { jaw: [0.15, 3.05, 0], flywheels: [0.55, 2.55, 0] },
+    // Metso Lokotrack LT106: 15.2 m long, 2.8 m wide, 3.4 m high in transport (+0.1 m: the beacon)
+    size: { len: [15.0, 15.3], height: [3.3, 3.5], width: [2.7, 2.9] }
+  },
+  'screenplant.glb': {
+    builder: 'quarryScreenModel',
+    pivots: { deck: [0.8, 2.2, 0] },
+    zRotations: { deck: 0.3 },
+    // Powerscreen Chieftain 2100X (three decks): 18.7 m x 3.0 m x 3.47 m in transport; here with its short tail and
+    // side conveyors out to the stackers (16.2 m long, 10.4 m across them)
+    size: { len: [15.5, 18.7], height: [3.3, 4.4], width: [9.5, 10.6] }
   }
 };
 

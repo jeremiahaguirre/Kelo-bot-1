@@ -32,6 +32,8 @@ const VGLB_MODELS = [
   { fn: 'snowmobileModel', file: 'snowmobile.glb' },
   { fn: 'helicopterModel', file: 'helicopter.glb' },
   { fn: 'hotAirBalloonModel', file: 'balloon.glb' },
+  { fn: 'quarryCrusherModel', file: 'crusher.glb' },
+  { fn: 'quarryScreenModel', file: 'screenplant.glb' },
   { fn: 'BUILD_MODELS.ultralight', file: 'ultralight.glb', args: 'staged: one node per build piece' }
 ];
 
@@ -378,4 +380,6 @@ if (typeof BUILD_MODELS !== 'undefined' && typeof BUILD_MODELS.ultralight === 'f
   BUILD_MODELS.ultralight = function () { return vglbRequestStaged(ulBuild.apply(this, arguments), 'ultralight.glb'); };
   BUILD_MODELS.ultralight.vglbOriginal = ulBuild;
 }
+if (typeof quarryCrusherModel === 'function') quarryCrusherModel = vglbWrapBuilder(quarryCrusherModel, () => 'crusher.glb');
+if (typeof quarryScreenModel === 'function') quarryScreenModel = vglbWrapBuilder(quarryScreenModel, () => 'screenplant.glb');
 if (typeof forkliftModel === 'function') forkliftModel = vglbWrapBuilder(forkliftModel, () => 'forklift.glb');

@@ -123,6 +123,14 @@ describe('LA pier walking network (the real plans)', () => {
       ['wheel', 'pierObs'].forEach(from => { const p = laNavPath(W, W.places[from].node, W.places[st.id].node);
         out[st.id][from] = p ? Math.min(...p.slice(1).map((q, i) => laSegDist(cP.x, cP.z, p[i], q))) : null; }); });
     return out; })()`);
+  it('no point of the coast\'s walking network goes past the rock groin at the south end of the beach', () => {
+    const q = runInCtx(ctx, `(() => { const PL = laPierPlan(), RP = laPierRidesPlan(PL), W = { nav: { nodes: [], adj: new Map(), byId: new Map() }, navLines: [],
+      promenade: laPromenadePlan(), pier: PIER, pierRamp: laPierRampPlan(), wheel: { c: RP.wc }, carousel: { c: RP.cc }, beachWalk: BW, pierStalls: {} };
+      laCoastNav(W); const G = laSouthGroinPlan(), north = Math.min(...G.rocks.map(r => r.z - r.r * 1.1));
+      return { n: W.nav.nodes.length, past: W.nav.nodes.filter(n => n.z > north - 0.5).length, north }; })()`);
+    assert.ok(q.n > 100, `${q.n}`);
+    assert.equal(q.past, 0, JSON.stringify(q));
+  });
   it("every way to each pier stall (from the wheel and from the observation deck) keeps clear of the carousel's posts (r 8.0) by more than his half width", () => {
     for (const [id, m] of Object.entries(r)) for (const [from, d] of Object.entries(m)) assert.ok(d !== null && d >= 8.0 + 0.35, `${id} from ${from}: ${d}`);
   });

@@ -44,22 +44,41 @@ const KELO_ADULT = (() => {
         return localStorage.getItem('kelo1_adult') === 'on';
       } catch (e) { return false; }
     })();
-// How his parts are stretched from the classic shapes (1 in the classic proportions):
-//   torso: [across, up] for everything on his body bone; head and hand: the size of those bones;
+// How his parts are shaped from the classic ones (all 1 / unchanged in the classic proportions):
+//   torso: his body bone's parts are reshaped by keloTorsoWarp: up (kt below the shoulders, kup above
+//          them, so his neck stays short) and across by height: pelvis, a narrower waist, a broad chest
+//          (depth changes by `depth` of that); head and hand: the size of those bones (the head can be
+//          tried at other sizes with ?kelohead=0.8 / 0.9 / 1.0 while adult proportions are on);
 //   limb: limb thickness; foot: [across, along] for his boots
 const KELO_PROPS = KELO_ADULT
-  ? { torso: [1.12, (2.288 - 1.492) / 0.6], head: 0.62, hand: 1.25, limb: 1.1, foot: [1.1, 1.2], hipX: 0.134 }
-  : { torso: [1, 1], head: 1, hand: 1, limb: 1, foot: [1, 1], hipX: 0.12 };
+  ? { torso: { kt: (2.288 - 1.492) / 0.6, kup: 0.8, pelvis: 1.22, waist: 1.0, chest: 1.3, depth: 0.5 },
+      head: (() => { try { const v = Number(new URLSearchParams(location.search).get('kelohead')); return v >= 0.6 && v <= 1.1 ? v : 0.8; } catch (e) { return 0.8; } })(),
+      hand: 1.25, limb: 1.1, foot: [1.1, 1.2], hipX: 0.134 }
+  : { torso: null, head: 1, hand: 1, limb: 1, foot: [1, 1], hipX: 0.12 };
+// A height on his classic body bone, and how wide he is there, at his proportions
+function keloTorsoY(y) {
+      const T = KELO_PROPS.torso;
+      if (!T) return y;
+      return y <= 0.6 ? y * T.kt : 0.6 * T.kt + (y - 0.6) * T.kup;
+    }
+function keloTorsoK(y) {
+      const T = KELO_PROPS.torso;
+      if (!T) return 1;
+      if (y <= 0) return T.pelvis;
+      if (y <= 0.1) return T.pelvis + (T.waist - T.pelvis) * (y / 0.1);
+      const u = Math.max(0, Math.min(1, (y - 0.1) / 0.35));
+      return T.waist + (T.chest - T.waist) * u * u * (3 - 2 * u);
+    }
 const KELO_HIP_Y = KELO_ADULT ? 1.492 : 1.06;                          // where his upper body hangs from, above his feet
 const KELO_LEG_Y = KELO_ADULT ? 1.472 : 1.04;                          // his hip joints (the top of his legs)
-const KELO_SHOULDER = KELO_ADULT ? { x: 0.37, y: 2.288 } : { x: 0.33, y: 1.66 };   // shoulder joints, above his feet
+const KELO_SHOULDER = KELO_ADULT ? { x: 0.34, y: 2.288 } : { x: 0.33, y: 1.66 };   // shoulder joints, above his feet
 const KELO_UPPER_ARM = KELO_ADULT ? 0.56 : 0.36, KELO_FOREARM = KELO_ADULT ? 0.52 : 0.32;
 const KELO_THIGH = KELO_ADULT ? 0.672 : 0.44, KELO_SHIN = KELO_ADULT ? 0.65 : 0.45;
-const KELO_NECK_Y = 0.71 * KELO_PROPS.torso[1];                        // his head joint, above KELO_HIP_Y
+const KELO_NECK_Y = keloTorsoY(0.71);                        // his head joint, above KELO_HIP_Y
 // Heights above his soles that other files aim at (classic values in brackets): his chest, where the camera
 // looks (1.6); the middle of his torso, where his gaze is measured from (1.35); his eyes (2.0)
 const KELO_CHEST_Y = KELO_SHOULDER.y - 0.06;
-const KELO_GAZE_Y = KELO_HIP_Y + 0.29 * KELO_PROPS.torso[1];
+const KELO_GAZE_Y = KELO_HIP_Y + keloTorsoY(0.29);
 const KELO_EYE_Y = KELO_HIP_Y + KELO_NECK_Y + 0.23 * KELO_PROPS.head;
 const KELO_PALM = 0.055;                       // wrist to the middle of his palm (in the hand's own size)
 const KELO_THIGH_R = 0.1 * KELO_PROPS.limb;    // thigh thickness, for sitting on things
@@ -360,19 +379,53 @@ function keloSkinShape(skinId) {
       return Object.assign({}, KELO_SHAPE_CLASSIC, (skin && skin.shape) || {});
     }
 
-// Stretch the parts hung on his bones to his proportions: on the body bone across and up (KELO_PROPS.torso),
-// on the limb bones thicker (limb), on the ankles bigger boots (foot). Bones themselves are never scaled
-// here, and parts are only stretched about their own bone, so every pose works the same.
+// Shape the parts hung on his bones to his proportions: on the body bone by keloTorsoWarp (each mesh is
+// baked into the body's space, reshaped, and put back under its own parent), the backpack moved with his
+// back; on the limb bones thicker (limb); on the ankles bigger boots (foot). Bones are never scaled here,
+// and parts only change about their own bone, so every pose works the same.
+const _kwV = new THREE.Vector3(), _kwM = new THREE.Matrix4(), _kwP = new THREE.Matrix4();
+function keloTorsoWarp(geo) {
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i), k = keloTorsoK(y), kz = 1 + (k - 1) * KELO_PROPS.torso.depth;
+        pos.setXYZ(i, pos.getX(i) * k, keloTorsoY(y), pos.getZ(i) * kz);
+      }
+      pos.needsUpdate = true;
+      if (geo.attributes.normal) geo.computeVertexNormals();
+      geo.computeBoundingSphere();
+    }
 function keloProportion(bodies, limbs, ankles, only) {
       const P = KELO_PROPS;
       if (!KELO_ADULT) return;
       const bones = new Set([keloHead, keloLeftArm, keloRightArm, keloLeftElbow, keloRightElbow, keloLeftHand, keloRightHand, keloLeftLeg, keloRightLeg, keloLeftKnee, keloRightKnee, keloLeftFoot, keloRightFoot]);
+      const skip = c => bones.has(c) || (only && !only(c)) || (!only && c.name === 'keloSkin');
+      bodies.forEach(body => body && body.children.slice().forEach(c => {
+        if (skip(c)) return;
+        if (!c.isMesh && c.name !== 'keloSkin') {
+          // a rigid part (his backpack): moved with his back and a little bigger
+          const y = c.position.y, k = keloTorsoK(y);
+          c.position.set(c.position.x * k, keloTorsoY(y), c.position.z * (1 + (k - 1) * P.torso.depth));
+          c.scale.multiplyScalar(1.12);
+          return;
+        }
+        body.updateMatrixWorld(true);
+        _kwP.copy(body.matrixWorld).invert();
+        c.traverse(m => {
+          if (!m.isMesh || !m.geometry || !m.geometry.attributes.position) return;
+          const geo = m.geometry.clone();
+          geo.applyMatrix4(_kwM.multiplyMatrices(_kwP, m.matrixWorld));   // into the body's own space
+          keloTorsoWarp(geo);
+          geo.applyMatrix4(_kwM.multiplyMatrices(_kwP, m.parent.matrixWorld).invert());   // back under its parent
+          m.geometry = geo;
+          m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1);
+          m.updateMatrix();
+        });
+      }));
       const stretch = (list, v) => list.forEach(bone => bone && bone.children.forEach(c => {
-        if (bones.has(c) || (only && !only(c)) || (!only && c.name === 'keloSkin')) return;
+        if (skip(c)) return;
         c.position.multiply(v);
         c.scale.multiply(v);
       }));
-      stretch(bodies, new THREE.Vector3(P.torso[0], P.torso[1], P.torso[0]));
       stretch(limbs, new THREE.Vector3(P.limb, 1, P.limb));
       stretch(ankles, new THREE.Vector3(P.foot[0], 1, P.foot[1]));
     }

@@ -136,6 +136,25 @@ describe('LA people models', () => {
         console.log(`# ${file}: height/head ${ratio.toFixed(2)}, chin ${(lo / h).toFixed(3)} H`);
       });
 
+      it('records its clothes\' colours, which are in the vertices and in no other part (so a copy can be dressed differently)', () => {
+        const g = readGlb(f), j = g.json, prim = j.meshes[0].primitives[0];
+        const rig = j.nodes.find(n => n.extras && n.extras.topLin);
+        assert.ok(rig && rig.extras.bottomLin, 'topLin / bottomLin extras');
+        const C = readAccessor(g, prim.attributes.COLOR_0).rows;
+        const near = (c, t) => Math.hypot(c[0] - t[0], c[1] - t[1], c[2] - t[2]) < 0.004;
+        const P = readAccessor(g, prim.attributes.POSITION).rows;
+        let top = 0, bottom = 0, topLow = 0, bottomHigh = 0;
+        C.forEach((c, i) => {
+          if (near(c, rig.extras.topLin)) { top++; if (P[i][1] < 0.30 * h) topLow++; }
+          if (near(c, rig.extras.bottomLin)) { bottom++; if (P[i][1] > 0.70 * h) bottomHigh++; }
+        });
+        assert.ok(top > 50 && bottom > 50, `top ${top}, bottom ${bottom} vertices`);
+        // the shirt colour is never down at the feet and the trousers' never up at the shoulders (no clash with
+        // shoes, skin or hair that the game would recolour by mistake)
+        assert.equal(topLow, 0); assert.equal(bottomHigh, 0);
+        assert.ok(!near(rig.extras.topLin, rig.extras.bottomLin));
+      });
+
       it('has every bone the clips move, and walk / idle / sit / drive clips that move them', () => {
         const { json: j } = readGlb(f);
         const names = j.skins[0].joints.map(i => j.nodes[i].name);
@@ -183,6 +202,15 @@ describe('LA people models', () => {
     assert.doesNotMatch(html, /lacrowd\.js/);
     assert.match(SRC, /LA_BUILDERS\.push\(function laCrowd\(W\)/);
     assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'js', 'ambience.js'), 'utf8'), /assets\/models\/people/);
+  });
+
+  it('dresses each copy in its own colours with one shared program, and frees those materials with LA', () => {
+    assert.match(SRC, /m\.customProgramCacheKey = \(\) => 'la-people-dress';/);
+    assert.match(SRC, /if \(n === 0\) return;/);
+    assert.match(SRC, /m\.defines = Object\.assign\(\{\}, o\.material\.defines\);/);
+    const lamap = fs.readFileSync(path.join(ROOT, 'js', 'lamap.js'), 'utf8');
+    assert.match(lamap, /if \(c\.userData\.laOwnMaterial\) c\.material\.dispose\(\);/);
+    assert.match(SRC, /if \(o\.userData\.laOwnMaterial\) o\.material\.dispose\(\);/);
   });
 
   it('keeps the Kenney characters as the stand-in if our files cannot load', () => {

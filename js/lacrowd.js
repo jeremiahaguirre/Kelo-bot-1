@@ -51,9 +51,9 @@ function laLoadPeople() {
           if (!g) return;
           prep(g);
           // the walk clip's ground speed and the height come with the file (the rig's extras); the table is the fallback
-          let walkMps = 0, h = LA_PEOPLE_MODELS[i].h;
-          g.scene.traverse(o => { if (o.userData && o.userData.walkMps) { walkMps = o.userData.walkMps; if (o.userData.heightM) h = o.userData.heightM; } });
-          own.push({ g, own: true, h, walkMps: walkMps || 0.85 * h / 1.75, file: LA_PEOPLE_MODELS[i].file });
+          let walkMps = 0, h = LA_PEOPLE_MODELS[i].h, topLin = null, bottomLin = null;
+          g.scene.traverse(o => { const u = o.userData; if (u && u.walkMps) { walkMps = u.walkMps; if (u.heightM) h = u.heightM; topLin = u.topLin || null; bottomLin = u.bottomLin || null; } });
+          own.push({ g, own: true, h, walkMps: walkMps || 0.85 * h / 1.75, file: LA_PEOPLE_MODELS[i].file, topLin, bottomLin });
         });
         if (own.length) return own;
         return laLoadPeopleQueue(L, LA_PEOPLE_FILES.map(n => 'assets/models/cc0/kenney/mini-characters/' + n + '.glb'))
@@ -78,6 +78,45 @@ function laCloneSkinned(src) {
       return clone;
     }
 
+// Each copy of a person wears its own colours: the shirt's and the trousers' (or skirt's, or shorts') colours
+// as stored in the file's vertices (topLin / bottomLin, linear) are swapped in the vertex shader for colours from
+// these palettes (sRGB hex, everyday clothes). One material copy each: the same draw calls, one shader program.
+// The first copy of each person keeps the clothes it was made with.
+const LA_PEOPLE_TOPS = [0xe76f51, 0x1d3557, 0xf4c542, 0xf3f3f0, 0x2a9d8f, 0x9b8ac4, 0x2e7d32, 0x6d3a8c, 0xe11d48, 0xf59e0b,
+  0x1f2937, 0x0ea5e9, 0xa3a3a3, 0x7c2d12, 0xfde68a, 0x14532d];
+const LA_PEOPLE_BOTTOMS = [0x2f4b7c, 0x3b5a85, 0x1e3a8a, 0xb59b6d, 0xd6c7a1, 0x1c1c1c, 0x3c4048, 0x55606e, 0x6b7280, 0x4b3621];
+const laPeopleCopies = new Map();   // file -> copies made so far
+function laLinHex(hex, out) {
+      const c = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+      return out.set(c[0], c[1], c[2]);
+    }
+function laDressCopy(model, src, k) {
+      if (!src.topLin || !src.bottomLin) return;
+      const n = laPeopleCopies.get(src.file) || 0;
+      laPeopleCopies.set(src.file, n + 1);
+      if (n === 0) return;
+      const top = laLinHex(LA_PEOPLE_TOPS[(n * 7 + k * 3) % LA_PEOPLE_TOPS.length], new THREE.Vector3());
+      const bottom = laLinHex(LA_PEOPLE_BOTTOMS[(n * 3 + k) % LA_PEOPLE_BOTTOMS.length], new THREE.Vector3());
+      model.traverse(o => {
+        if (!o.isSkinnedMesh) return;
+        const m = o.material.clone();
+        // (three's Material.copy leaves defines behind: KELO_LINEAR_COLORS must come along, or every colour is darkened)
+        m.defines = Object.assign({}, o.material.defines);
+        const u = { uFromTop: { value: new THREE.Vector3().fromArray(src.topLin) }, uToTop: { value: top },
+          uFromBottom: { value: new THREE.Vector3().fromArray(src.bottomLin) }, uToBottom: { value: bottom } };
+        m.onBeforeCompile = sh => {
+          Object.assign(sh.uniforms, u);
+          sh.vertexShader = 'uniform vec3 uFromTop, uToTop, uFromBottom, uToBottom;\n' + sh.vertexShader.replace('#include <color_vertex>',
+            '#include <color_vertex>\n#ifdef USE_COLOR\n\tif ( distance( vColor.rgb, uFromTop ) < 0.004 ) vColor.rgb = uToTop;\n\telse if ( distance( vColor.rgb, uFromBottom ) < 0.004 ) vColor.rgb = uToBottom;\n#endif');
+        };
+        m.customProgramCacheKey = () => 'la-people-dress';
+        m.userData.laPeopleDress = u;
+        o.material = m;
+        // (its own material, so it goes when the person goes: js/lamap.js laWorldDispose keeps laShared meshes)
+        o.userData.laOwnMaterial = true;
+      });
+    }
+
 // One person: { root, mixer, walk, idle, sit, w, rate, own }. scale: the caller's size variation (about 0.9-1.1)
 function laMakePerson(k, scale = 1) {
       const src = laCrowdSrc.gltfs[k % laCrowdSrc.gltfs.length];
@@ -97,6 +136,7 @@ function laMakePerson(k, scale = 1) {
       // (its geometry and materials belong to the loaded file and are reused next visit: never disposed)
       root.userData.laShared = true;
       root.userData.fx = 'la-people';
+      if (src.own) laDressCopy(model, src, k);
       root.add(model);
       root.traverse(o => {
         o.layers.enable(LA_LAYER);
@@ -369,5 +409,5 @@ function laKuberDriverDrop(car) {
       car.userData.kuberDriver = null;
       if (p.root.parent) p.root.parent.remove(p.root);
       p.mixer.stopAllAction();
-      p.root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); });
+      p.root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); if (o.userData.laOwnMaterial) o.material.dispose(); });
     }

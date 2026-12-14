@@ -12,7 +12,7 @@
 
 const KELO_MC = {
   leg: KELO_THIGH + KELO_SHIN,   // the clips are in leg lengths
-  cad: 1.2,         // he steps a little quicker than a grown-up (shorter legs)
+  cad: KELO_ADULT ? 1.0 : 1.2,   // he steps a little quicker than a grown-up (shorter legs); at adult proportions, a grown-up's pace
   cadPow: 0.7,      // above a clip's own speed, 70% of the extra comes from quicker steps
   bounce: 1.3,      // a bit more up-and-down than a person: cuter
   arms: 1.15,

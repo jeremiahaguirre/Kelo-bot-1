@@ -470,6 +470,12 @@ function lowloaderGroundEnd(ll, cargo, path) {
       return { x, z, y: getIslandGroundHeight(x, z) - box.bottom };
     }
 // Recover a broken-down tracked machine to the garage hall on the low-loader. Returns 'towed' when it is there.
+// He walks to a spot to work there; true only if he really got to it (waitForArrival gives up silently)
+async function llGo(p, ms = 60000) {
+      state.targetPos = { x: p.x, z: p.z };
+      await waitForArrival(ms);
+      return Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) < 2.5;
+    }
 // 4. The machine chained down at four points, the ramps up and pinned: v.broken.tied, saved (the haul never
 // starts without it; the chains are drawn from it, lowloaderFrame)
 async function llTieDown(ll, v, plain) {
@@ -478,17 +484,18 @@ async function llTieDown(ll, v, plain) {
       const lever = { x: ll.x + ffx * rear + ffz * 1.9 * HV_U, z: ll.z + ffz * rear - ffx * 1.9 * HV_U };
       for (let i = 0; i < 4; i++) {
         const along = (LL_DECK_FRONT - 0.6 - (i < 2 ? 0 : 7.8)) * HV_U, side = (i % 2 ? 1 : -1) * 1.6 * HV_U;
-        state.targetPos = { x: ll.x + ffx * along + ffz * side, z: ll.z + ffz * along - ffx * side }; await waitForArrival(60000);
+        if (!(await llGo({ x: ll.x + ffx * along + ffz * side, z: ll.z + ffz * along - ffx * side }))) { maintNote('lowloader-not-there', { id: v.id, step: 'chain ' + (i + 1) }); return false; }
         state.speechBubble = `Chain ${i + 1} of 4: hooked to the ${plain(v)}, binder tightened.`;
         await new Promise(r => setTimeout(r, 900));
       }
-      v.broken.tied = true;
       if (u && u.chains) u.chains.visible = true;
-      state.targetPos = { ...lever }; await waitForArrival(60000);
+      if (!(await llGo(lever))) { maintNote('lowloader-not-there', { id: v.id, step: 'ramps up' }); return false; }
+      v.broken.tied = true;
       state.speechBubble = 'Ramps up and pinned. Load checked.';
       await lowloaderRampsTo(ll, 'up', 2400);
       maintNote('lowloader-tied', { id: v.id });
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      return true;
     }
 // A recovery in progress (the agent's busy watchdog, js/agent.js, leaves his lock flags alone meanwhile: the
 // ramps, the winch and the chains keep him standing at the rig for minutes, which it took for a stuck lock)
@@ -580,7 +587,7 @@ async function llRecoverRun(v, service) {
         const rear = (LL_DECK_REAR - 0.8) * HV_U;
         const lever = { x: ll.x + ffx * rear + ffz * 1.9 * HV_U, z: ll.z + ffz * rear - ffx * 1.9 * HV_U };
         state.moodTitle = `Loading the ${plain(v)} on the low-loader`;
-        state.targetPos = { ...lever }; await waitForArrival(60000);
+        if (!(await llGo(lever))) { maintNote('lowloader-not-there', { id: v.id, step: 'ramps down' }); maintTowLater(v); return 'tow-failed'; }
         state.speechBubble = 'Pins out, ramps down onto firm ground.';
         await lowloaderRampsTo(ll, 'down', 2600);
         // 3. up the ramps: under its own power with a booster pack on a flat battery, else on the winch
@@ -595,13 +602,14 @@ async function llRecoverRun(v, service) {
         // (from where it stands now: no jump)
         const path = [{ x: cm.position.x, z: cm.position.z, y: cm.position.y }, ...lowloaderRampPath(ll, v)], rotY = face + (back ? Math.PI : 0);
         const crawl = v.broken.part === 'battery';
+        const notThere = step => { maintNote('lowloader-not-there', { id: v.id, step }); llHaulPose(v, cm, false); delete v.broken.loadingOnto; delete v.broken.loadFrom; llLive.delete(v.id); maintTowLater(v); return 'tow-failed'; };
         if (crawl) {
-          state.targetPos = boardingSpot(v); await waitForArrival(60000);
+          if (!(await llGo(boardingSpot(v)))) return notThere('booster and cab');
           state.speechBubble = `Booster pack on the ${plain(v)}'s flat battery. Up the ramps slowly, centred, ${back ? 'backwards, boom to the rear' : 'nose first'}.`;
           state.riding = v.id; state.ridingMode = 'land'; state.ridingSpeed = 0.3;
           try { await lowloaderMove(ll, v, path, LL_CRAWL_MS, rotY, false); } finally { state.riding = null; state.ridingMode = null; state.ridingSpeed = 1; state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos }; }
         } else {
-          state.targetPos = { x: path[1].x + ffz * 1.6 * HV_U, z: path[1].z - ffx * 1.6 * HV_U }; await waitForArrival(60000);
+          if (!(await llGo({ x: path[1].x + ffz * 1.6 * HV_U, z: path[1].z - ffx * 1.6 * HV_U }))) return notThere('winch hook-up');
           state.speechBubble = `Winch cable out to the ${plain(v)}'s tow point, hooked on. Winching it up the ramps, slowly.`;
           await lowloaderMove(ll, v, path, LL_WINCH_MS, rotY, true);
         }
@@ -610,11 +618,11 @@ async function llRecoverRun(v, service) {
         delete v.broken.loadingOnto; delete v.broken.loadFrom;
         llLive.delete(v.id);
         maintNote('lowloader-loaded', { id: v.id, crawl, back });
-        await llTieDown(ll, v, plain);
+        if (!(await llTieDown(ll, v, plain))) { maintTowLater(v); return 'tow-failed'; }
       }
       // (loaded but not chained yet: a reload between the loading and the last chain. The chaining is done again
       // before it moves, never hauled loose)
-      if (loaded && !v.broken.tied) await llTieDown(ll, v, plain);
+      if (loaded && !v.broken.tied && !(await llTieDown(ll, v, plain))) { maintTowLater(v); return 'tow-failed'; }
       // 5. to the shop, loaded: slower, wide turns (the trailer cuts in)
       if (!to) return 'tow-failed';
       const type = vehicleTypeFor(ll.name), speed0 = type.speed;
@@ -649,7 +657,7 @@ async function llRecoverRun(v, service) {
       const rear = (LL_DECK_REAR - 0.8) * HV_U;
       const lever = { x: ll.x + f2x * rear + f2z * 1.9 * HV_U, z: ll.z + f2z * rear - f2x * 1.9 * HV_U };
       state.moodTitle = `Unloading the ${plain(v)} at ${to.name}`;
-      state.targetPos = { ...lever }; await waitForArrival(60000);
+      if (!(await llGo(lever))) { maintNote('lowloader-not-there', { id: v.id, step: 'unload ramps down' }); maintTowLater(v); return 'tow-failed'; }
       state.speechBubble = 'Ramps down.';
       await lowloaderRampsTo(ll, 'down', 2600);
       state.speechBubble = 'Chains off, one at a time.';
@@ -667,8 +675,9 @@ async function llRecoverRun(v, service) {
       ll.load = null;
       try { await lowloaderMove(ll, v, path, crawl ? LL_CRAWL_MS : LL_WINCH_MS, rotY, !crawl); } finally { llLive.delete(v.id); }
       delete v.broken.onLowloader; delete v.broken.unloadTo;
-      state.targetPos = { ...lever }; await waitForArrival(60000);
-      await lowloaderRampsTo(ll, 'up', 2400);
+      // (the ramps go up only once he is at the levers; if he can't get there they stay down until next time)
+      if (await llGo(lever)) await lowloaderRampsTo(ll, 'up', 2400);
+      else maintNote('lowloader-not-there', { id: v.id, step: 'unload ramps up' });
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
       state.speechBubble = `The ${plain(v)} is off the low-loader at ${to.name} for its repair.`;
       Object.assign(v.broken, { towed: true, towedTo: { x: +v.x.toFixed(2), z: +v.z.toFixed(2) } });

@@ -72,3 +72,4 @@ them into the game's own trees and plants (the game's materials and painted leaf
 | `nature/orchard.glb` | 42 KB | original (tools/blender/nature/orchard.py) | CC0 1.0 | the farm's apple and cherry trees (trunk, stake, canopy, fruit, blossom) |
 | `nature/crops.glb` | 200 KB | original (tools/blender/nature/crops.py) | CC0 1.0 | the farm's crop clumps: wheat, canola, corn, potato, carrot, squash, bean, hay at every growth look, and stubble |
 | `nature/plants.glb` | 14 KB | original (tools/blender/nature/plants.py) | CC0 1.0 | meadow shrubs, lakeside cattails |
+| `nature/palm.glb` | 28 KB | original (tools/blender/nature/palms.py) | CC0 1.0 | LA's street palms (Mexican fan palm) |

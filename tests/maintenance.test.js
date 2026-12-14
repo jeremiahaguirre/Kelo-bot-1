@@ -600,6 +600,23 @@ describe('low-loader: the recovery sequence (re-review)', () => {
     assert.equal(r.hauled, 0);
     assert.equal([...r.order].includes('ramps up'), false);
   });
+  it('#4-resume: a haul that stops short leaves it chained on the deck; the next try carries on from there and delivers it', async () => {
+    const ctx = recSetup();
+    runInCtx(ctx, `state.vehicles[0].load = 'x'; Object.assign(state.vehicles[1].broken, { onLowloader: 'L', tied: true });
+      var hauls = 0, short = true;
+      driveVehicle = async (v, target) => { if (v.kind === 'lowloader') hauls++; v.x = target.x - (short ? 30 : 0); v.z = target.z; v.rotY = 0; return true; };`);
+    const first = await runInCtx(ctx, `lowloaderRecover(state.vehicles[1], 'hydraulics').then(res => ({ res, load: state.vehicles[0].load, b: { ...state.vehicles[1].broken }, order: order.slice() }))`);
+    assert.equal(first.res, 'tow-failed');
+    assert.equal(first.load, 'x', 'still on the deck');
+    assert.equal(first.b.onLowloader, 'L');
+    assert.equal(first.b.tied, true, 'still chained');
+    assert.equal([...first.order].includes('ramps down'), false, 'nothing unloaded short of the shop');
+    runInCtx(ctx, `short = false; order.length = 0; delete state.vehicles[1].broken.towRetryAt;`);
+    const second = await runInCtx(ctx, `lowloaderRecover(state.vehicles[1], 'hydraulics').then(res => ({ res, load: state.vehicles[0].load, order: order.slice() }))`);
+    assert.equal([...second.order][0] === 'ramps up', false, 'not chained again: it already was');
+    assert.equal(second.load, null, JSON.stringify(second));
+    assert.ok([...second.order].includes('ramps down'));
+  });
   it('NEW-2: a low-loader with a machine on its deck is never driven home', async () => {
     const ctx = recSetup();
     runInCtx(ctx, `state.vehicles[0].load = 'x'; homeBayFor = () => ({ x: 0, z: 0, rotY: 0 }); var drove = 0; driveVehicle = async () => { drove++; return true; };`);

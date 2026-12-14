@@ -576,5 +576,10 @@ describe('low-loader: the recovery sequence (re-review)', () => {
     runInCtx(ctx, `state.vehicles[0].load = 'x'; homeBayFor = () => ({ x: 0, z: 0, rotY: 0 }); var drove = 0; driveVehicle = async () => { drove++; return true; };`);
     assert.equal(await runInCtx(ctx, `returnVehicleHome(state.vehicles[0])`), false);
     assert.equal(runInCtx(ctx, 'drove'), 0);
+    // (MED-3) a dump truck with a load in its box still goes home: only a loaded low-loader stays
+    add(ctx, { id: 'd', name: 'A dump truck', kind: 'truck', x: 30, z: 30, load: 3 });
+    runInCtx(ctx, `keloIsFree = () => true; canDriveThere = () => true; homeBayFor = () => ({ x: 0, z: 0, rotY: 0 });`);
+    await runInCtx(ctx, `returnVehicleHome(state.vehicles.find(v => v.id === 'd'))`);
+    assert.equal(runInCtx(ctx, 'drove'), 1, 'the loaded dump truck drove home');
   });
 });

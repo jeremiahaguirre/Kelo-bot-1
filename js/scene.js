@@ -1179,6 +1179,11 @@ const WORKSHOP_TREE_CLEAR = { crown: 6.4, rects: [
   { minX: 20.6, maxX: 66.0, minZ: -8.0, maxZ: 14.0 },        // the hangar's and the Workshop's fronts, the apron, the lane
   { minX: -6.2, maxX: 17.4, minZ: -31.0, maxZ: -3.0 }        // the vehicle yard's lot west of the hangar
 ] };
+// (except a tree his save has built in or on: a treehouse, or a build sited at the tree, keeps its tree)
+function valleyTreeHosted(id) {
+      if (typeof state === 'undefined' || !state) return false;
+      return (state.projects || []).some(p => p && p.treeId === id) || (state.buildProjects || []).some(p => p && p.site && p.site.treeId === id);
+    }
 function inWorkshopTreeClear(x, z) {
       const c = WORKSHOP_TREE_CLEAR.crown;
       return WORKSHOP_TREE_CLEAR.rects.some(r => Math.hypot(Math.max(r.minX - x, 0, x - r.maxX), Math.max(r.minZ - z, 0, z - r.maxZ)) < c);
@@ -1201,7 +1206,7 @@ function buildValleyScenery3D() {
         const x = Math.round((treeRng() - 0.5) * 64 * 10) / 10;
         const z = Math.round((-11 + treeRng() * 18) * 10) / 10;
         if (!clearOf(x, z, 1.4) || Math.hypot(x + 9.5, z + 7.8) < 5) continue;
-        if (inWorkshopTreeClear(x, z)) { treeRng(); ghosts.push({ x, z, r: 0.75 }); placed++; continue; }
+        if (inWorkshopTreeClear(x, z) && !valleyTreeHosted('tree-' + placed)) { treeRng(); ghosts.push({ x, z, r: 0.75 }); placed++; continue; }
         const gy = groundUnderTrunk(x, z);
         // Its shape has its own seed, so the placement sequence (and every tree's id) stays the same
         const tree = typeof buildNaturalLeafyTree === 'function' ? buildNaturalLeafyTree(makeRng('kelo1-tree-shape-' + placed), placed) : roundCartoonTree(trunkMat, leafColors[placed % leafColors.length]);
@@ -1221,7 +1226,7 @@ function buildValleyScenery3D() {
         const x = Math.round(side * (34 + outerRng() * 24) * 10) / 10;
         const z = Math.round((-11 + outerRng() * 18) * 10) / 10;
         if (!clearOf(x, z, 1.4)) continue;
-        if (inWorkshopTreeClear(x, z)) { outerRng(); ghosts.push({ x, z, r: 0.75 }); outer++; continue; }
+        if (inWorkshopTreeClear(x, z) && !valleyTreeHosted('tree-o' + outer)) { outerRng(); ghosts.push({ x, z, r: 0.75 }); outer++; continue; }
         const tree = typeof buildNaturalLeafyTree === 'function' ? buildNaturalLeafyTree(makeRng('kelo1-outer-tree-shape-' + outer), outer + 3) : roundCartoonTree(trunkMat, leafColors[outer % leafColors.length]);
         tree.position.set(x, groundUnderTrunk(x, z), z);
         tree.rotation.y = outerRng() * Math.PI;

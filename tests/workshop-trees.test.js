@@ -27,8 +27,21 @@ describe('no trees in front of the Workshop', () => {
 
   it('a tree left out still takes its draw, its id and its spacing, so the others keep theirs', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'scene.js'), 'utf8');
-    assert.match(src, /if \(inWorkshopTreeClear\(x, z\)\) \{ treeRng\(\); ghosts\.push\(\{ x, z, r: 0\.75 \}\); placed\+\+; continue; \}/);
-    assert.match(src, /if \(inWorkshopTreeClear\(x, z\)\) \{ outerRng\(\); ghosts\.push\(\{ x, z, r: 0\.75 \}\); outer\+\+; continue; \}/);
+    assert.match(src, /if \(inWorkshopTreeClear\(x, z\) && !valleyTreeHosted\('tree-' \+ placed\)\) \{ treeRng\(\); ghosts\.push\(\{ x, z, r: 0\.75 \}\); placed\+\+; continue; \}/);
+    assert.match(src, /if \(inWorkshopTreeClear\(x, z\) && !valleyTreeHosted\('tree-o' \+ outer\)\) \{ outerRng\(\); ghosts\.push\(\{ x, z, r: 0\.75 \}\); outer\+\+; continue; \}/);
     assert.match(src, /const clearOf = \(x, z, r\) => !ghosts\.some/);
+  });
+
+  it('a tree his save has built in (a treehouse, a build sited at it) stays; without one it is cleared', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      state.projects = [{ id: 'p1', key: 'treehouse', status: 'built', treeId: 'tree-o7' }];
+      state.buildProjects = [{ id: 'b1', site: { treeId: 'tree-3' } }];
+      const kept = [valleyTreeHosted('tree-o7'), valleyTreeHosted('tree-3')];
+      state.projects = []; state.buildProjects = [];
+      return JSON.stringify({ kept, none: valleyTreeHosted('tree-o7') });
+    })()`));
+    assert.deepEqual(r.kept, [true, true]);
+    assert.equal(r.none, false);
   });
 });

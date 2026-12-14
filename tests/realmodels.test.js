@@ -151,7 +151,9 @@ const REAL_DIMENSIONS = {
   'items/fire-hydrant.glb': [0.82, 0.442, 0.43],
   'items/barrel.glb': [0.88, 0.68, 0.68],
   'items/wardrobe.glb': [2.0, 1.04, 0.64],
-  'items/washing-machine.glb': [0.85, 0.627, 0.6]
+  'items/washing-machine.glb': [0.85, 0.627, 0.6],
+  'items/steel-pipe.glb': [3.05, 0.0603, 0.0603],
+  'items/wheelbarrow.glb': [1.46, 0.672, 0.614]
 };
 
 describe('real models: files', () => {
@@ -424,7 +426,9 @@ describe('real models: names', () => {
     'items/fire-hydrant.glb': { yes: ['A fire hydrant', 'A hydrant'], no: ['A fire extinguisher', 'A hydrangea'] },
     'items/barrel.glb': { yes: ['A barrel', 'An oak cask', 'A keg'], no: ['A rain barrel', 'An oil drum', 'A gun barrel', 'A fuel barrel'] },
     'items/wardrobe.glb': { yes: ['A wardrobe', 'An armoire'], no: ['studio wardrobe', 'A wardrobe malfunction studio'] },
-    'items/washing-machine.glb': { yes: ['A washing machine', 'A tumble dryer', 'A washer-dryer'], no: ['AN960-10 washers', 'A pressure washer', 'A box of washers'] }
+    'items/washing-machine.glb': { yes: ['A washing machine', 'A tumble dryer', 'A washer-dryer'], no: ['AN960-10 washers', 'A pressure washer', 'A box of washers'] },
+    'items/steel-pipe.glb': { yes: ['Steel 2 in. schedule-40 mast pipe, 10 ft', 'A steel pipe', 'Galvanized pipe'], no: ['Corrugated steel culvert pipe 600 mm × 6 m', 'Diesel tank vent pipe', 'Copper pipes', 'A length of PVC pipe', 'Bitumen pipe elbow'] },
+    'items/wheelbarrow.glb': { yes: ['A wheelbarrow', 'A wheel barrow'], no: ['A barrow of compost bins', 'A wheel'] }
   };
   for (const [file, { yes, no }] of Object.entries(cases)) {
     it(`${file}: matches its items and nothing else`, () => {

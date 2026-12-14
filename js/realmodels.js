@@ -115,7 +115,10 @@ const REAL_MODELS = [
   { re: /hydrants?/, file: 'items/fire-hydrant.glb', metres: 0.82 },
   { re: /^(?!.*(\bgun\b|rain ?barrel|\boil\b|fuel|drum)).*\b(barrels?|casks?|kegs?)\b/, file: 'items/barrel.glb', metres: 0.88 },
   { re: /^(?!.*studio).*(wardrobes?|armoires?|clothes cupboard)/, file: 'items/wardrobe.glb', metres: 2.0 },
-  { re: /washing machines?|washer.dryer|tumble dryer|clothes dryer|laundry machine/, file: 'items/washing-machine.glb', metres: 0.85 }
+  { re: /washing machines?|washer.dryer|tumble dryer|clothes dryer|laundry machine/, file: 'items/washing-machine.glb', metres: 0.85 },
+  // one 10 ft length of 2 in. schedule-40 steel pipe, as the mast kit asks for
+  { re: /^(?!.*(culvert|vent|intake|insulation|flange|elbow|warmer|blow|copper|pvc|\babs\b|hdpe|plastic|foam|organ|tobacco)).*(?=.*\b(steel|galvani[sz]ed|iron|mast)\b).*\bpipes?\b/, file: 'items/steel-pipe.glb', metres: 3.05 },
+  { re: /wheel ?barrows?/, file: 'items/wheelbarrow.glb', metres: 1.46 }
 ];
 const REAL_MODEL_DIR = 'assets/models/';
 

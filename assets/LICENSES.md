@@ -120,6 +120,8 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/barrel.glb` | 10 KB | `barrel.py` | CC0 1.0 (original work) | barrel, cask, keg |
 | `items/wardrobe.glb` | 6 KB | `wardrobe.py` | CC0 1.0 (original work) | wardrobe |
 | `items/washing-machine.glb` | 14 KB | `washing-machine.py` | CC0 1.0 (original work) | washing machine, dryer |
+| `items/steel-pipe.glb` | 4 KB | `steel-pipe.py` | CC0 1.0 (original work) | steel pipe (2 in. schedule 40, 10 ft) |
+| `items/wheelbarrow.glb` | 10 KB | `wheelbarrow.py` | CC0 1.0 (original work) | wheelbarrow |
 
 ## Code
 

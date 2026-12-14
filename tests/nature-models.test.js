@@ -51,7 +51,7 @@ const PARTS = { broadleaf: ['bark', 'leaves'], fir: ['bark', 'core', 'boughs'], 
 
 describe('nature models (Blender, assets/models/nature)', () => {
   for (const [kind, def] of Object.entries(MODELS)) {
-    if (def.clumps) continue;
+    if (def.clumps || def.custom) continue;
     it(`${def.file}: valid glTF, real size, small, every named part`, () => {
       const file = path.join(ROOT, 'assets', 'models', 'nature', def.file);
       assert.ok(fs.existsSync(file), 'file exists: ' + def.file);
@@ -139,6 +139,17 @@ describe('nature models (Blender, assets/models/nature)', () => {
     assert.equal(ctx.k(100, 100), 4);
     assert.ok(ctx.k(7, 0) < 4 && ctx.k(7, 0) >= 1.8);
     assert.equal(ctx.k(5.5, 0), 1.8);
+  });
+
+  it('plants.glb: a real-size meadow shrub and a cattail clump', () => {
+    const { json } = readGlb(path.join(ROOT, 'assets', 'models', 'nature', 'plants.glb'));
+    const shrub = meshBounds(json, ['shrub']), reeds = meshBounds(json, ['reeds_leaves', 'reeds_heads']);
+    assert.ok(Math.abs(shrub.lo[1]) < 0.02 && Math.abs(reeds.lo[1]) < 0.02, 'both stand on the ground');
+    assert.ok(shrub.size[1] > 1.3 && shrub.size[1] < 1.8, `shrub ${shrub.size[1].toFixed(2)} m tall (wild rose / snowberry 1-2 m)`);
+    assert.ok(Math.max(shrub.size[0], shrub.size[2]) > 1.8 && Math.max(shrub.size[0], shrub.size[2]) < 2.8, 'shrub about 2.2 m across');
+    assert.ok(reeds.size[1] > 1.5 && reeds.size[1] < 2.2, `reeds ${reeds.size[1].toFixed(2)} m tall (cattails 1.5-2.5 m)`);
+    const shrubNode = json.nodes.find(n => n.name === 'shrub');
+    assert.ok(json.meshes[shrubNode.mesh].primitives[0].attributes.TEXCOORD_0 !== undefined, 'shrub has UVs for the leaf texture');
   });
 
   it('the loader is wired in after scatter.js and only swaps geometry', () => {

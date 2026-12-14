@@ -258,13 +258,16 @@ function laKuberCar() {
       const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.028, 6, 18), mats.trim); wheel.position.set(wx, wy, -K.seat.z); wheel.rotation.y = Math.PI / 2; wheel.rotation.x = 0.45; g.add(wheel);
       box(0.5, 0.06, 0.06, mats.trim, wx + 0.25, wy + 0.08, -K.seat.z, { rz: 0.3 });
       // the driver (left front): a seated person reclined in his bucket, his hands on the wheel, feet to the pedals
+      // (drawn in its own group: one of the LA people takes his place once their file is in, js/lacrowd.js laKuberDriverModel)
+      const dg = new THREE.Group(); g.add(dg);
       const [tx, ty] = along(0.36, -0.2), [hx, hy] = along(0.95, -0.22), [shx, shy] = along(0.66, -0.2), dz = -K.seat.z;
-      box(0.28, 0.72, 0.44, Mk.shirt, tx, ty + 0.1, dz, { rz: rec });
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), Mk.skin); head.position.set(hx, hy + 0.12, dz); g.add(head);
-      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), Mk.hair); hair.position.set(hx - 0.02, hy + 0.15, dz); g.add(hair);
-      [-0.17, 0.17].forEach(o => { const ax = wx - 0.04 - shx, ay = wy - (shy + 0.1), l = Math.hypot(ax, ay); box(l, 0.09, 0.09, Mk.shirt, (shx + wx - 0.04) / 2, (shy + 0.1 + wy) / 2, dz + o * 0.9, { rz: Math.atan2(ay, ax) }); });
-      box(0.75, 0.16, 0.4, mats.trim, sx + 0.38, top + 0.14, dz, { rz: 0.1 });
-      box(0.5, 0.14, 0.36, mats.trim, sx + 0.92, top - 0.05, dz, { rz: -0.9 });
+      laBox(dg, 0.28, 0.72, 0.44, Mk.shirt, tx, ty + 0.1, dz, { rz: rec });
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), Mk.skin); head.position.set(hx, hy + 0.12, dz); dg.add(head);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), Mk.hair); hair.position.set(hx - 0.02, hy + 0.15, dz); dg.add(hair);
+      [-0.17, 0.17].forEach(o => { const ax = wx - 0.04 - shx, ay = wy - (shy + 0.1), l = Math.hypot(ax, ay); laBox(dg, l, 0.09, 0.09, Mk.shirt, (shx + wx - 0.04) / 2, (shy + 0.1 + wy) / 2, dz + o * 0.9, { rz: Math.atan2(ay, ax) }); });
+      laBox(dg, 0.75, 0.16, 0.4, mats.trim, sx + 0.38, top + 0.14, dz, { rz: 0.1 });
+      laBox(dg, 0.5, 0.14, 0.36, mats.trim, sx + 0.92, top - 0.05, dz, { rz: -0.9 });
+      if (typeof laKuberDriverModel === 'function') laKuberDriverModel(g, dg, { x: sx, y: S.fl, z: dz });
       // the roof sign
       box(0.7, 0.24, 1.0, Mk.sign, -0.45, roof + 0.12, 0);
       if (!laKuberSignTex && typeof laSignTexture === 'function') laKuberSignTex = laSignTexture('KUBER · FREE', { bg: '#0f172a', fg: '#38bdf8', w: 256, h: 64, font: 'bold 34px Inter, Arial, sans-serif' });
@@ -301,6 +304,7 @@ function laKuberCar() {
     }
 function laKuberDispose(car) {
       if (car.parent) car.parent.remove(car);
+      if (typeof laKuberDriverDrop === 'function') laKuberDriverDrop(car);
       const shared = new Set(car.userData.kuber.geos);
       car.traverse(o => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); });
       car.userData.kuber.geos.forEach(gm => gm.dispose());

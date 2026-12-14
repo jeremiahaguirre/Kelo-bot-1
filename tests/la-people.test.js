@@ -192,3 +192,25 @@ describe('LA people models', () => {
     }
   });
 });
+
+describe('the Kuber driver', () => {
+  const lalife = fs.readFileSync(path.join(ROOT, 'js', 'lalife.js'), 'utf8');
+  it('keeps the drawn driver in its own group as the fallback, and hands it to laKuberDriverModel', () => {
+    assert.match(lalife, /const dg = new THREE\.Group\(\); g\.add\(dg\);/);
+    assert.match(lalife, /if \(typeof laKuberDriverModel === 'function'\) laKuberDriverModel\(g, dg, \{ x: sx, y: S\.fl, z: dz \}\);/);
+    // every part of the drawn driver goes into dg (nothing of him left in the car group)
+    const block = lalife.slice(lalife.indexOf('// the driver (left front)'), lalife.indexOf('// the roof sign'));
+    assert.doesNotMatch(block, /\bbox\(/);
+    assert.doesNotMatch(block, /\bg\.add\((head|hair)\)/);
+  });
+  it('lets go of the driver before the car is disposed (his meshes are the loaded file\'s, shared)', () => {
+    const disp = lalife.slice(lalife.indexOf('function laKuberDispose('), lalife.indexOf('car.traverse', lalife.indexOf('function laKuberDispose(')));
+    assert.match(disp, /laKuberDriverDrop\(car\)/);
+    assert.match(SRC, /function laKuberDriverDrop\(car\)/);
+    assert.match(SRC, /dg\.visible = false;/);
+  });
+  it('the drive clip was fitted to this car\'s wheel (make_people.py records the measured offsets)', () => {
+    const py = fs.readFileSync(path.join(ROOT, 'tools', 'blender', 'people', 'make_people.py'), 'utf8');
+    assert.match(py, /target = Vector\(\(0\.12, -0\.51, DRIVE_H \+ 0\.32\)\)/);
+  });
+});

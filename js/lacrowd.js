@@ -336,3 +336,37 @@ function laCrowdNear(x, z) {
     }
 
 LA_BUILDERS.push(function laCrowd(W) { laBuildCrowd(W); });
+
+// The Kuber's driver (js/lalife.js laKuberCar): one of the LA people in the driving pose takes the place of the
+// drawn figure (dg) once the people's files are in; if they never load, the drawn figure stays. at: the driver's
+// hip point on the car floor in the car's frame (+x ahead): the drive clip has the hip 0.28 m above its origin.
+// The pose is set once (no mixer each frame): he sits still at the wheel.
+const LA_KUBER_DRIVER = 1;   // man-a (1.78 m) in LA_PEOPLE_MODELS
+function laKuberDriverModel(car, dg, at) {
+      laLoadPeople().then(() => {
+        if (!car.parent || car.userData.kuberDriver) return;
+        const k = Math.min(LA_KUBER_DRIVER, laCrowdSrc.gltfs.length - 1), src = laCrowdSrc.gltfs[k];
+        if (!src || !src.own) return;
+        const p = laMakePerson(k, 1);
+        if (!p || !p.sit) return;
+        const drive = p.mixer.clipAction(src.g.animations.find(a => a.name === 'drive'));
+        if (!drive) return;
+        if (p.walk) p.walk.stop(); if (p.idle) p.idle.stop();
+        drive.play(); p.mixer.update(0.5);
+        p.root.position.set(at.x, at.y + 0.015, at.z);   // (soles just on the floor, measured)
+        p.root.rotation.y = Math.PI / 2;        // the model faces +z; the car's front is +x
+        p.root.userData.laShared = true;
+        dg.visible = false;
+        car.add(p.root);
+        car.userData.kuberDriver = p;
+      });
+    }
+// Before the car's geometry is thrown away: the driver's meshes belong to the loaded file (shared), only his bones go
+function laKuberDriverDrop(car) {
+      const p = car.userData.kuberDriver;
+      if (!p) return;
+      car.userData.kuberDriver = null;
+      if (p.root.parent) p.root.parent.remove(p.root);
+      p.mixer.stopAllAction();
+      p.root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); });
+    }

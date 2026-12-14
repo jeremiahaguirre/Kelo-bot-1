@@ -101,6 +101,10 @@ describe('firewood from a felled tree', () => {
     assert.ok(!/state\.unstoredItems\.push/.test(chop), 'chopTree itself adds nothing: only loads carried to the door');
     assert.match(SRC, /async function resumeFirewoodPiles\(\)[\s\S]*startJob\(pile\.x, pile\.z\)[\s\S]*workFirewoodPile\(pile\)/);
     assert.equal(ctx.LOAD, 0.1);
+    // (a save only restores fields its state has: the piles must be one, and a reset empties them)
+    const AGENT = fs.readFileSync(path.join(__dirname, '..', 'js', 'agent.js'), 'utf8');
+    assert.match(AGENT, /\n  "firewoodPiles": \[\],/);
+    assert.match(AGENT, /fresh\('firewoodPiles', \[\]\);/);
   });
   it('the stump is as wide as the felled trunk; older saves keep their stump', () => {
     const box = { Math, Number };

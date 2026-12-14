@@ -352,6 +352,7 @@ const state = {
   "lastWeldAt": 0,
   "knowsSnow": false,
   "worldEdits": [],
+  "firewoodPiles": [],   // wood left at felled trees, not yet split or carried in (js/landscape.js)
   "batchPlant": {},
   "asphaltPlant": {},
   "concretePours": [],
@@ -1597,6 +1598,7 @@ function freshWorldReset() {
       // The map: everything he built or changed out there (landscaping, roads, plantings, dug holes,
       // fills, poured concrete, finished builds, upgrades and the farm), back to the untouched valley
       fresh('worldEdits', []);
+      fresh('firewoodPiles', []);
       fresh('concretePours', []);
       fresh('roadworks', {});
       fresh('landFills', []);

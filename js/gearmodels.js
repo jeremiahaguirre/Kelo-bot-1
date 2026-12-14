@@ -326,7 +326,7 @@ function bicycleModel() {
         const tyre = gMatSet(mesh(new THREE.TorusGeometry(0.52, 0.06, 10, 32), dark, { roughness: 0.95 }), 'rubber:111827@0.8');
         const rim = gMatSet(mesh(new THREE.TorusGeometry(0.46, 0.025, 6, 32), silver, { metalness: 0.8 }), 'alu:cbd5e1');
         const w = group(tyre, rim);
-        w.userData.wheelRadius = 0.34; // js/vehicles.js spins it to match the ground speed
+        w.userData.wheelRadius = 0.58; // its rolling radius (tyre 0.52 + 0.06): js/vehicles.js spins it to match the ground speed
         for (let i = 0; i < 8; i++) {
           const a = (i / 8) * Math.PI;
           w.add(gMatSet(rod([Math.cos(a) * 0.45, Math.sin(a) * 0.45, 0], [-Math.cos(a) * 0.45, -Math.sin(a) * 0.45, 0], 0.008, silver), 'alu:cbd5e1'));
@@ -497,49 +497,56 @@ function snowmobileModel() {
       return miniature(b, { seat: { x: -0.6, y: 1.11 - KELO_SIT_OFFSET, z: 0 } });
     }
 
+// A two-seat light helicopter at real size (1.6 units a metre). Reference: Robinson R22 Beta II: main rotor 7.67 m
+// across, tail rotor 1.07 m (EASA type certificate, Robinson handbook), 8.76 m long with the rotors turning and
+// 2.72 m high (AOPA). Here: the rotor hub 2.62 m up, the tail rotor 4.39 m behind the mast at 1.55 m, skids 1.9 m
+// apart, a bubble cabin 1.2 m wide with two seats side by side (Kelo-1 in the left one, cushion 0.85 m up, so
+// adult Kelo, about 1.03 m tall seated, fits under the 2.15 m cabin top). assets/models/vehicles/helicopter.glb
+// (js/vehicleglb.js) is drawn over it.
+const HELI_DIM = { hubY: 2.62, rotorR: 3.835, tailX: -4.39, tailY: 1.55, tailR: 0.535, tailZ: 0.22, skidZ: 0.95, seatX: 0.15, seatZ: -0.28, cushion: 0.85 };
 function helicopterModel() {
-      const body = 0x2563eb, dark = 0x1f2937, silver = 0xcbd5e1;
+      const body = 0x2563eb, dark = 0x1f2937, silver = 0xcbd5e1, M = 1.6, D = HELI_DIM;
       const b = group();
       // Skids on struts
-      [-0.95, 0.95].forEach(z => {
+      [-D.skidZ * M, D.skidZ * M].forEach(z => {
         const skid = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-          new THREE.Vector3(-1.6, 0.12, z), new THREE.Vector3(1.6, 0.12, z), new THREE.Vector3(1.95, 0.35, z)]), 16, 0.06, 6), new THREE.MeshStandardMaterial({ color: silver, metalness: 0.8 }));
+          new THREE.Vector3(-1.3 * M, 0.04 * M, z), new THREE.Vector3(1.1 * M, 0.04 * M, z), new THREE.Vector3(1.35 * M, 0.18 * M, z)]), 16, 0.035 * M, 6), new THREE.MeshStandardMaterial({ color: silver, metalness: 0.8 }));
         gMatSet(skid, 'alu:cbd5e1');
         b.add(skid);
-        [-0.9, 0.9].forEach(x => b.add(gMatSet(rod([x, 0.12, z], [x * 0.8, 0.9, z * 0.6], 0.05, silver, { metalness: 0.8 }), 'alu:cbd5e1')));
+        [-0.75, 0.55].forEach(x => b.add(gMatSet(rod([x * M, 0.04 * M, z], [x * 0.8 * M, 0.62 * M, z * 0.55], 0.03 * M, silver, { metalness: 0.8 }), 'alu:cbd5e1')));
       });
-      // Cabin: painted belly and a glass bubble big enough for Kelo-1
-      const belly = gMatSet(mesh(new THREE.SphereGeometry(1.6, 24, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), body, { metalness: 0.3 }), 'paint:2563eb@2.2');
-      belly.scale.set(1.25, 0.6, 0.85);
-      b.add(at(belly, 0, 1.6, 0));
-      const bubble = glass(new THREE.SphereGeometry(1.6, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2));
-      bubble.scale.set(1.25, 1.45, 0.85);
-      b.add(at(bubble, 0, 1.6, 0));
-      b.add(at(gMatSet(mesh(gRBox(1.4, 1.0, 1.6, 0.22), body), 'paint:2563eb@2.8'), -1.3, 2.2, 0));
-      b.add(at(gMatSet(mesh(gRBox(0.7, 0.22, 1.0, 0.06), dark), 'black:1f2937'), -0.2, 1.38, 0));
-      // Tail boom, fin and tail rotor
-      b.add(gMatSet(rod([-1.8, 2.4, 0], [-5.6, 2.7, 0], 0.16, body, { metalness: 0.3 }), 'paintc:2563eb@3.2'));
-      const fin = gMatSet(slab([[-5.9, 2.4], [-5.4, 2.6], [-5.6, 3.6], [-6.0, 3.6]], 0.08, body), 'paintc:2563eb@3.2');
+      // Cabin: painted belly and a glass bubble round the two seats
+      const belly = gMatSet(mesh(new THREE.SphereGeometry(1, 24, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), body, { metalness: 0.3 }), 'paint:2563eb@2.2');
+      belly.scale.set(1.15 * M, 0.3 * M, 0.6 * M);
+      b.add(at(belly, 0.2 * M, 0.95 * M, 0));
+      const bubble = glass(new THREE.SphereGeometry(1, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2));
+      bubble.scale.set(1.15 * M, 1.0 * M, 0.6 * M);
+      b.add(at(bubble, 0.2 * M, 1.15 * M, 0));
+      b.add(at(gMatSet(mesh(gRBox(0.9 * M, 0.75 * M, 0.9 * M, 0.12 * M), body), 'paint:2563eb@2.8'), -0.85 * M, 1.35 * M, 0));
+      [-1, 1].forEach(s => b.add(at(gMatSet(mesh(gRBox(0.5 * M, 0.1 * M, 0.45 * M, 0.04 * M), dark), 'black:1f2937'), D.seatX * M, (D.cushion - 0.05) * M, s * Math.abs(D.seatZ) * M)));
+      // Tail boom, fin, stabiliser and the tail rotor (axle along z, on the right of the fin)
+      b.add(gMatSet(rod([-1.2 * M, 1.4 * M, 0], [D.tailX * M, (D.tailY - 0.05) * M, 0], 0.09 * M, body, { metalness: 0.3 }), 'paintc:2563eb@3.2'));
+      const fin = gMatSet(slab([[(D.tailX - 0.2) * M, (D.tailY - 0.6) * M], [(D.tailX + 0.25) * M, (D.tailY - 0.1) * M], [(D.tailX + 0.05) * M, (D.tailY + 0.55) * M], [(D.tailX - 0.25) * M, (D.tailY + 0.55) * M]], 0.04 * M, body), 'paintc:2563eb@3.2');
       b.add(fin);
-      b.add(at(gMatSet(mesh(gRBox(0.8, 0.06, 1.3, 0.025), body), 'paintc:2563eb@3.2'), -5.4, 2.7, 0));
-      const tailRotor = at(group(), -5.75, 2.9, 0.12);
+      b.add(at(gMatSet(mesh(gRBox(0.45 * M, 0.03 * M, 0.75 * M, 0.015 * M), body), 'paintc:2563eb@3.2'), (D.tailX + 0.35) * M, (D.tailY - 0.05) * M, 0));
+      const tailRotor = at(group(), D.tailX * M, D.tailY * M, D.tailZ * M);
       [0, Math.PI / 2].forEach(a => {
-        const blade = gMatSet(mesh(gRBox(1.1, 0.12, 0.03, 0.01), dark), 'black:1f2937');
+        const blade = gMatSet(mesh(gRBox(2 * D.tailR * M, 0.08 * M, 0.02 * M, 0.01), dark), 'black:1f2937');
         blade.rotation.z = a;
         tailRotor.add(blade);
       });
       b.add(tailRotor);
-      // Mast and the main rotor
-      b.add(at(gMatSet(mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.9, 10), silver, { metalness: 0.8 }), 'alu:cbd5e1'), -0.6, 3.55, 0));
-      const rotor = at(group(), -0.6, 4.05, 0);
-      rotor.add(gMatSet(mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.15, 12), dark), 'black:1f2937'));
+      // Mast and the main rotor (two blades)
+      b.add(at(gMatSet(mesh(new THREE.CylinderGeometry(0.06 * M, 0.09 * M, 0.6 * M, 10), silver, { metalness: 0.8 }), 'alu:cbd5e1'), 0, (D.hubY - 0.3) * M, 0));
+      const rotor = at(group(), 0, D.hubY * M, 0);
+      rotor.add(gMatSet(mesh(new THREE.CylinderGeometry(0.12 * M, 0.12 * M, 0.08 * M, 12), dark), 'black:1f2937'));
       [0, Math.PI].forEach(a => {
-        const blade = at(gMatSet(mesh(gRBox(5.0, 0.05, 0.32, 0.015), dark), 'black:1f2937'), Math.cos(a) * 2.6, 0, Math.sin(a) * 2.6);
+        const blade = at(gMatSet(mesh(gRBox((D.rotorR - 0.15) * M, 0.03 * M, 0.18 * M, 0.01 * M), dark), 'black:1f2937'), Math.cos(a) * (D.rotorR + 0.15) / 2 * M, 0, -Math.sin(a) * (D.rotorR + 0.15) / 2 * M);
         blade.rotation.y = a;
         rotor.add(blade);
       });
       b.add(rotor);
-      return miniature(b, { seat: { x: 0.0, y: 1.58 - KELO_SIT_OFFSET, z: 0 }, rotor, tailRotor });
+      return miniature(b, { seat: { x: D.seatX * M, y: D.cushion * M - KELO_SIT_OFFSET, z: D.seatZ * M }, rotor, tailRotor });
     }
 
 function hotAirBalloonModel() {

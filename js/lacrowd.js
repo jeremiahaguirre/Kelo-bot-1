@@ -186,7 +186,7 @@ function laDressCrew(W) {
         W.crowd.people.push(p);
       };
       const st = W.studio || {};
-      (st.casters || []).forEach((c, i) => swap(c, i, true, 0.45));
+      (st.casters || []).forEach((c, i) => swap(c, i, true, 0.6));
       if (st.stage && st.stage.crew) { swap(st.stage.crew.director, 1, true); swap(st.stage.crew.camera, 4); swap(st.stage.crew.boom, 4); }
     }
 

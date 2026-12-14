@@ -3,11 +3,10 @@
 #
 # The house is drawn straight in world units (HOUSE in js/house.js, not scaled), 1.6 units a metre, so
 # this model is the same lines divided by 1.6: walls 8.4 x 6.3 units = 5.25 m x 3.94 m, 0.2 units =
-# 0.125 m thick, 3.6 units = 2.25 m to the roof, the double door 1.8 x 3.1 units = 1.125 m x 1.94 m.
-# Those are the game's current sizes and every opening, floor line, porch post and rail is kept where
-# it is so his walk in, the bed, couch and desk spots and the porch stay the same. (2.25 m walls and a
-# 1.94 m door are under the 3 m storey and 2.1 m door of the realism standard; changing them moves the
-# floor plan, so that is left for Jeremiah to decide, not done here.)
+# 0.125 m thick, 4.8 units = 3.0 m to the roof (a real storey), the double door 1.8 x 3.36 units =
+# 1.125 m x 2.1 m (the standard door height), window heads in line with it, the porch guard rail
+# 1.7 units = 1.06 m. Every opening, floor line, porch post and rail is the drawn one, so his walk in,
+# the bed, couch and desk spots and the porch stay the same.
 #
 # Materials named 'house:*' are the house's own material instances in the game (js/buildingmodels.js
 # swaps them in), so the cutaway roof, the fading front wall and the windows that glow at night work
@@ -18,8 +17,8 @@ import kb
 from kb import Frame
 
 kb.reset(1 / 1.6)
-w, d, wallH, floorY, doorW, doorH = 8.4, 6.3, 3.6, 0.02, 1.8, 3.1
-t, sill, head = 0.2, 0.45, 3.15
+w, d, wallH, floorY, doorW, doorH = 8.4, 6.3, 4.8, 0.02, 1.8, 3.36
+t, sill, head = 0.2, 0.45, 3.36
 ridgeY = floorY + wallH
 
 wall = kb.mat('house:wall', 0xf1f5f9, 0.78)
@@ -98,7 +97,7 @@ kb.box('body', 0.24, 0.28, 0.24, chimX, ridgeY + 1.48, chimZ, trim)
 kb.box('body', 0.3, 0.03, 0.3, chimX, ridgeY + 1.63, chimZ, trim)
 
 # --- Porch: rail posts, glass balustrade, pergola posts (the deck and steps stay the game's own) ----
-porchD, porchW, railH = 1.6, 4.2, 1.05
+porchD, porchW, railH = 1.6, 4.2, 1.7
 pz0, pz1 = d / 2, d / 2 + porchD - 0.06
 half, gap = porchW / 2 - 0.07, 0.95
 for x, zz in ((-half, pz0 + 0.07), (-half, pz1), (-gap, pz1), (gap, pz1), (half, pz1), (half, pz0 + 0.07)):

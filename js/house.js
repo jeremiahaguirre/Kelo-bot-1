@@ -1,6 +1,6 @@
 // Kelo-bot-1 — js/house.js
 // Loaded after weldstudio.js. Kelo-1's home: a cosy gabled cottage sized for a 2.8-unit robot
-// (3.6 tall walls, a door taller than him). It has glass windows, a front door that swings open
+// (3.0 m storey, a standard 2.1 m door). It has glass windows, a front door that swings open
 // when he walks up, a porch with steps and a railing, a stone chimney, flower boxes and a stepping
 // stone path. Inside are his bed and couch (at TOWN_LOCATIONS 'bed' and 'couch' in agent.js), a desk,
 // lamps, a rug, a bookshelf and his charging dock. The lights come on at night (worldNow().isNight).
@@ -8,7 +8,9 @@
 // front wall, so you can look in on him from the House camera.
 
 // Centre of the house walls in world space; the house faces south (+z) toward town
-const HOUSE = { x: MAP_LAYOUT.house.x, z: MAP_LAYOUT.house.z, w: 8.4, d: 6.3, wallH: 3.6, floorY: 0.02, doorW: 1.8, doorH: 3.1 };
+// Real size at 1.6 units a metre (Jeremiah, 2026-12-14): a 3.0 m storey (wallH 4.8) and a 2.1 m door (doorH 3.36,
+// the standard door height; 1.125 m wide as a pair of sliding leaves). The plan (w x d = 5.25 m x 3.94 m) is unchanged.
+const HOUSE = { x: MAP_LAYOUT.house.x, z: MAP_LAYOUT.house.z, w: 8.4, d: 6.3, wallH: 4.8, floorY: 0.02, doorW: 1.8, doorH: 3.36 };
 let houseLights = null;
 
 // A straight wall along local x, with rectangular holes cut for windows and doors.
@@ -118,7 +120,7 @@ function buildKeloHouse3D() {
       const hsWalls = house.children.length; // (the shell the Blender model replaces: js/buildingmodels.js)
       // --- Walls (thickness 0.2) with large modern architectural window openings
       const t = 0.2;
-      const sill = 0.45, head = 3.15;
+      const sill = 0.45, head = 3.36; // window heads in line with the door head (2.1 m)
       const frontOpenings = [{ x: 0, w: doorW, y0: 0, y1: doorH }, { x: -2.85, w: 2.0, y0: sill, y1: head }, { x: 2.85, w: 2.0, y0: sill, y1: head }];
       const backOpenings = [{ x: -2.1, w: 1.8, y0: 1.85, y1: 3.1 }, { x: 3.1, w: 1.2, y0: 1.95, y1: 3.1 }];
       const sideOpenings = { west: [{ x: 1.2, w: 1.8, y0: sill, y1: head }], east: [{ x: -1.6, w: 1.8, y0: sill, y1: head }] };
@@ -288,7 +290,7 @@ function buildKeloHouse3D() {
       ground.add(deck, step1, step2);
       for (let i = -2; i <= 2; i++) box(porchW - 0.1, 0.005, 0.02, darkWood, i * 0.42, floorY + 0.003, d / 2 + porchD / 2).castShadow = false;
       const hsPorch = house.children.length;
-      const railH = 1.05, pz0 = d / 2, pz1 = d / 2 + porchD - 0.06;
+      const railH = 1.7, pz0 = d / 2, pz1 = d / 2 + porchD - 0.06;
       const postAt = (x, z) => box(0.1, railH + 0.06, 0.1, trimMat, x, floorY + (railH + 0.06) / 2, z);
       const glassRailRun = (x0, z0, x1, z1) => {
         const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(x1 - x0, z1 - z0);
@@ -320,8 +322,8 @@ function buildKeloHouse3D() {
       // Modern recessed LED porch sconce & sleek dark welcome mat
       box(1.3, 0.02, 0.6, fabricMat(0x334155), 0, floorY + 0.01, d / 2 + 0.45).castShadow = false;
       const lanternGlow = new THREE.MeshStandardMaterial({ color: 0xfff1c9, emissive: 0xffb347, emissiveIntensity: 0.1 });
-      box(0.1, 0.42, 0.08, trimMat, doorW / 2 + 0.42, floorY + 2.15, d / 2 + 0.05);
-      box(0.06, 0.32, 0.04, lanternGlow, doorW / 2 + 0.42, floorY + 2.15, d / 2 + 0.1).castShadow = false;
+      box(0.1, 0.42, 0.08, trimMat, doorW / 2 + 0.42, floorY + 2.9, d / 2 + 0.05);
+      box(0.06, 0.32, 0.04, lanternGlow, doorW / 2 + 0.42, floorY + 2.9, d / 2 + 0.1).castShadow = false;
       // Modern deck fascia
       box(porchW + 0.06, 0.2, 0.05, trimMat, 0, floorY - 0.12, d / 2 + porchD + 0.02);
       [-1, 1].forEach(sx => box(0.05, 0.2, porchD, trimMat, sx * (porchW / 2 + 0.02), floorY - 0.12, d / 2 + porchD / 2));
@@ -381,10 +383,10 @@ function buildKeloHouse3D() {
       mesh(new THREE.IcosahedronGeometry(0.22, 0), new THREE.MeshStandardMaterial({ color: 0x3f9b46, flatShading: true }), bsX + 0.45, floorY + bsH + 0.36, bsZ);
 
       // Desk in the back-right corner with a monitor, keyboard, desk lamp and a stool
-      const dkX = 2.85, dkZ = -d / 2 + t + 0.42, dkW = 1.9;
-      box(dkW, 0.08, 0.8, lightWood, dkX, floorY + 1.0, dkZ);
-      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => box(0.07, 0.96, 0.07, darkWood, dkX + sx * (dkW / 2 - 0.08), floorY + 0.48, dkZ + sz * 0.32));
-      box(0.5, 0.5, 0.7, lightWood, dkX + dkW / 2 - 0.3, floorY + 0.7, dkZ);
+      const dkX = 2.85, dkZ = -d / 2 + t + 0.42, dkW = 1.9, dkY = 0.18; // desk top 1.18 + 0.04 = 0.76 m (a real desk, 0.74-0.76 m)
+      box(dkW, 0.08, 0.8, lightWood, dkX, floorY + 1.0 + dkY, dkZ);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => box(0.07, 0.96 + dkY, 0.07, darkWood, dkX + sx * (dkW / 2 - 0.08), floorY + (0.96 + dkY) / 2, dkZ + sz * 0.32));
+      box(0.5, 0.5, 0.7, lightWood, dkX + dkW / 2 - 0.3, floorY + 0.7 + dkY, dkZ);
       const scrC = document.createElement('canvas'); scrC.width = 256; scrC.height = 144;
       const sx = scrC.getContext('2d');
       sx.fillStyle = '#091526'; sx.fillRect(0, 0, 256, 144);
@@ -396,12 +398,12 @@ function buildKeloHouse3D() {
       sx.beginPath(); sx.moveTo(144, 102); sx.lineTo(168, 82); sx.lineTo(192, 90); sx.lineTo(226, 56); sx.stroke();
       const scrTex = new THREE.CanvasTexture(scrC);
       const screenMat = new THREE.MeshStandardMaterial({ map: scrTex, emissive: 0xffffff, emissiveMap: scrTex, emissiveIntensity: 0.7 });
-      box(0.9, 0.55, 0.05, new THREE.MeshStandardMaterial({ color: 0x1f2937 }), dkX - 0.2, floorY + 1.45, dkZ - 0.22);
-      box(0.82, 0.47, 0.01, screenMat, dkX - 0.2, floorY + 1.45, dkZ - 0.19).castShadow = false;
-      box(0.08, 0.3, 0.08, new THREE.MeshStandardMaterial({ color: 0x1f2937 }), dkX - 0.2, floorY + 1.15, dkZ - 0.25);
-      box(0.6, 0.03, 0.2, new THREE.MeshStandardMaterial({ color: 0xe5e7eb }), dkX - 0.2, floorY + 1.055, dkZ + 0.12);
-      box(0.06, 0.4, 0.06, darkWood, dkX + 0.65, floorY + 1.24, dkZ - 0.15);
-      mesh(new THREE.ConeGeometry(0.16, 0.2, 12, 1, true), shadeMat, dkX + 0.65, floorY + 1.5, dkZ - 0.15).castShadow = false;
+      box(0.9, 0.55, 0.05, new THREE.MeshStandardMaterial({ color: 0x1f2937 }), dkX - 0.2, floorY + 1.45 + dkY, dkZ - 0.22);
+      box(0.82, 0.47, 0.01, screenMat, dkX - 0.2, floorY + 1.45 + dkY, dkZ - 0.19).castShadow = false;
+      box(0.08, 0.3, 0.08, new THREE.MeshStandardMaterial({ color: 0x1f2937 }), dkX - 0.2, floorY + 1.15 + dkY, dkZ - 0.25);
+      box(0.6, 0.03, 0.2, new THREE.MeshStandardMaterial({ color: 0xe5e7eb }), dkX - 0.2, floorY + 1.055 + dkY, dkZ + 0.12);
+      box(0.06, 0.4, 0.06, darkWood, dkX + 0.65, floorY + 1.24 + dkY, dkZ - 0.15);
+      mesh(new THREE.ConeGeometry(0.16, 0.2, 12, 1, true), shadeMat, dkX + 0.65, floorY + 1.5 + dkY, dkZ - 0.15).castShadow = false;
       mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 16), fabricMat(0xf97316), dkX - 0.2, floorY + 0.72, dkZ + 0.75);
       mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.68, 8), darkWood, dkX - 0.2, floorY + 0.34, dkZ + 0.75);
 
@@ -526,12 +528,12 @@ function buildKeloHouse3D() {
       mesh(new THREE.SphereGeometry(0.11, 12, 10), bulbMat, 0, floorY + wallH - 0.22, 0).castShadow = false;
 
       // Modern kitchenette espresso bar on the east wall (front of charging dock)
-      const kbX = w / 2 - t - 0.36, kbZ = -2.1;
-      box(0.65, 0.92, 1.05, darkWood, kbX, floorY + 0.46, kbZ);
-      box(0.7, 0.05, 1.1, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2 }), kbX, floorY + 0.94, kbZ);
-      box(0.28, 0.34, 0.3, trimMat, kbX + 0.08, floorY + 1.13, kbZ);
-      box(0.04, 0.06, 0.04, new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.0 }), kbX - 0.06, floorY + 1.2, kbZ).castShadow = false;
-      mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.1, 10), new THREE.MeshStandardMaterial({ color: 0xffffff }), kbX - 0.06, floorY + 1.01, kbZ + 0.24);
+      const kbX = w / 2 - t - 0.36, kbZ = -2.1, kbY = 0.48; // worktop 0.965 + 0.48 = 1.445 units = 0.90 m (a kitchen counter)
+      box(0.65, 0.92 + kbY, 1.05, darkWood, kbX, floorY + (0.92 + kbY) / 2, kbZ);
+      box(0.7, 0.05, 1.1, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2 }), kbX, floorY + 0.94 + kbY, kbZ);
+      box(0.28, 0.34, 0.3, trimMat, kbX + 0.08, floorY + 1.13 + kbY, kbZ);
+      box(0.04, 0.06, 0.04, new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.0 }), kbX - 0.06, floorY + 1.2 + kbY, kbZ).castShadow = false;
+      mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.1, 10), new THREE.MeshStandardMaterial({ color: 0xffffff }), kbX - 0.06, floorY + 1.01 + kbY, kbZ + 0.24);
 
       // Companion pet bed & food/water bowls beside the round rug
       const pbX = -1.25, pbZ = 1.65;
@@ -580,9 +582,9 @@ function buildKeloHouse3D() {
 
       // --- Warm lights for the evening: one over the room, one at the porch
       const roomLight = new THREE.PointLight(0xffb866, 0, 11, 1.6);
-      roomLight.position.set(wx(0), floorY + 2.9, wz(-0.3));
+      roomLight.position.set(wx(0), floorY + wallH - 0.7, wz(-0.3));
       const porchLight = new THREE.PointLight(0xffb347, 0, 6, 1.8);
-      porchLight.position.set(wx(doorW / 2 + 0.45), floorY + 2.1, wz(d / 2 + 0.6));
+      porchLight.position.set(wx(doorW / 2 + 0.45), floorY + 2.9, wz(d / 2 + 0.6));
       scene.add(roomLight, porchLight);
       houseLights = { roomLight, porchLight, glassMat, shadeMat, lanternGlow, bulbMat, emberMat, level: 0 };
 

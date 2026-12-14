@@ -65,10 +65,10 @@ const BUILDINGS = [
   { key: 'post_office', file: 'post-office.glb', parts: ['body', 'front', 'roof'], wall: 'fin:plaster', u: U, walls: box(4.2, 3.2, 2.6), frontWall: 'fin:plaster', frontZ: 1.6 },
   { key: 'cafe', file: 'cafe.glb', parts: ['body', 'front', 'roof'], wall: 'fin:plaster', u: U, walls: box(3.8, 2.8, 2.4), frontWall: 'fin:plaster', frontZ: 1.4 },
   { key: 'cyber', file: 'netnode.glb', parts: ['body', 'front', 'roof'], wall: 'fin:cladding', u: U, walls: box(4.2, 3.0, 2.5), frontWall: 'fin:cladding', frontZ: 1.5 },
-  // HOUSE: w 8.4, d 6.3, walls 3.6 high on a floor at 0.02, 0.2 thick; the back and side walls run from
+  // HOUSE: w 8.4, d 6.3, walls 4.8 high (3.0 m) on a floor at 0.02, 0.2 thick; the back and side walls run from
   // the back face to the inside of the front wall, the front wall's head band stands 0.06 proud
   { key: 'house', file: 'house.glb', parts: ['body', 'roof'], wall: 'house:wall', u: 1 / 1.6,
-    walls: { min: [-4.2, 0.02, -3.15], max: [4.2, 3.62, 3.15 - 0.2] }, frontWall: 'house:frontWall', frontZ: 3.15 + 0.06 },
+    walls: { min: [-4.2, 0.02, -3.15], max: [4.2, 4.82, 3.15 - 0.2] }, frontWall: 'house:frontWall', frontZ: 3.15 + 0.06 },
   // STOREHOUSE_MODEL (js/storehouse.js): drawn in metres, 5.2 x 3.6 x 2.6, walls 0.15 thick centred on the
   // lines, the front header 0.17; the cladding ribs stand 0.02 proud of the back and sides
   { key: 'storehouse', file: 'storehouse.glb', parts: ['body', 'roof'], wall: 'sh:wall', u: 1,
@@ -167,4 +167,28 @@ test('door openings match the interior specs (he walks in through a real gap)', 
     assert.ok(g, `${b.key}: a gap from the floor at x ${d.x}`);
     assert.ok(g.w >= d.w - 1e-6 && g.y1 >= d.h - 1e-6, `${b.key}: gap ${g.w} x ${g.y1}, door ${d.w} x ${d.h}`);
   });
+});
+
+// Real proportions (Jeremiah, 2026-12-14: "fix the proportions"), 1.6 units a metre
+test("Kelo's house is real size: 3 m storey, 2.1 m door, 1.0-1.1 m porch rail, 0.74-0.76 m desk, 0.9 m counter", () => {
+  const js = fs.readFileSync(path.join(ROOT, 'js', 'house.js'), 'utf8');
+  const H = js.match(/const HOUSE = \{[^}]*wallH: ([\d.]+), floorY: ([\d.]+), doorW: ([\d.]+), doorH: ([\d.]+) \}/);
+  assert.ok(H, 'HOUSE found');
+  const m = u => u / 1.6;
+  const [wallH, , doorW, doorH] = H.slice(1).map(Number);
+  assert.ok(m(wallH) >= 3.0 - 1e-9 && m(wallH) <= 4.6, `storey ${m(wallH)} m`);
+  assert.ok(m(doorH) >= 2.1 - 1e-9, `door height ${m(doorH)} m`);
+  assert.ok(m(doorW) >= 0.9, `door width ${m(doorW)} m`);
+  const rail = Number(js.match(/const railH = ([\d.]+), pz0/)[1]);
+  assert.ok(m(rail) >= 1.0 && m(rail) <= 1.1, `porch rail ${m(rail)} m`);
+  const dkY = Number(js.match(/dkW = 1\.9, dkY = ([\d.]+);/)[1]);
+  const desk = m(1.0 + dkY + 0.04);   // the top board's centre plus half its 0.08 thickness
+  assert.ok(desk >= 0.72 && desk <= 0.78, `desk top ${desk.toFixed(3)} m`);
+  const kbY = Number(js.match(/kbZ = -2\.1, kbY = ([\d.]+);/)[1]);
+  const counter = m(0.94 + kbY + 0.025);
+  assert.ok(counter >= 0.88 && counter <= 0.92, `counter ${counter.toFixed(3)} m`);
+  // the window heads line up with the door head, and the model's numbers are the code's
+  assert.ok(/const sill = 0\.45, head = 3\.36;/.test(js));
+  const py = fs.readFileSync(path.join(ROOT, 'tools', 'blender', 'buildings', 'house.py'), 'utf8');
+  assert.ok(py.includes('t, sill, head = 0.2, 0.45, 3.36') && py.includes('porchD, porchW, railH = 1.6, 4.2, 1.7'));
 });

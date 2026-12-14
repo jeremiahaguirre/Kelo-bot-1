@@ -571,6 +571,30 @@ describe('low-loader: the recovery sequence (re-review)', () => {
     assert.ok([...r2.order].includes('haul tied'));
     assert.equal([...r2.order].includes('haul loose'), false);
   });
+  it('LOW-5: if he never reaches the lever, the ramps stay up and the machine is not loaded', async () => {
+    const ctx = recSetup();
+    // he gets back into the cab, but every other walk gives up (as waitForArrival does on its timeout)
+    runInCtx(ctx, `driveVehicle = async (v, target) => { v.x = target.x; v.z = target.z; v.rotY = 0; return true; };
+      state.botPos = { x: 500, z: 500 };
+      waitForArrival = async () => { const L = state.vehicles[0]; if (state.targetPos.x === L.x && state.targetPos.z === L.z) state.botPos = { ...state.targetPos }; };`);
+    const r = await runInCtx(ctx, `lowloaderRecover(state.vehicles[1], 'hydraulics').then(res => ({ res, order: order.slice(), notes: maintLog.map(n => n.what), b: Object.keys(state.vehicles[1].broken), live: llLive.has('x') }))`);
+    assert.equal(r.res, 'tow-failed');
+    assert.equal([...r.order].some(o => /^ramps|^move/.test(o)), false, JSON.stringify(r.order));
+    assert.ok([...r.notes].includes('lowloader-not-there'));
+    assert.equal([...r.b].includes('loadingOnto'), false);
+    assert.equal(r.live, false);
+  });
+  it('LOW-5: a reload with the machine on the deck but chains he cannot reach: not tied, no haul', async () => {
+    const ctx = recSetup();
+    runInCtx(ctx, `state.vehicles[0].load = 'x'; state.vehicles[1].broken.onLowloader = 'L'; var hauled = 0;
+      driveVehicle = async (v, target) => { if (v.kind === 'lowloader') hauled++; v.x = target.x; v.z = target.z; return true; };
+      state.botPos = { x: 500, z: 500 }; waitForArrival = async () => undefined;`);
+    const r = await runInCtx(ctx, `lowloaderRecover(state.vehicles[1], 'hydraulics').then(res => ({ res, tied: !!state.vehicles[1].broken.tied, hauled, order: order.slice() }))`);
+    assert.equal(r.res, 'tow-failed');
+    assert.equal(r.tied, false);
+    assert.equal(r.hauled, 0);
+    assert.equal([...r.order].includes('ramps up'), false);
+  });
   it('NEW-2: a low-loader with a machine on its deck is never driven home', async () => {
     const ctx = recSetup();
     runInCtx(ctx, `state.vehicles[0].load = 'x'; homeBayFor = () => ({ x: 0, z: 0, rotY: 0 }); var drove = 0; driveVehicle = async () => { drove++; return true; };`);

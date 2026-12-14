@@ -229,3 +229,20 @@ test("Kelo's house walls leave no gap between their collision posts but the door
   assert.ok(along < 2 * r && side < 2 * r, `posts ${along} / ${side} apart, ${2 * r} across: they must overlap`);
   assert.ok(js.includes('if (Math.abs(x) > doorW / 2 + 0.5) walls.push([x, d / 2]);'), 'the door gap is kept');
 });
+
+test('town building doors give 2.1 m clear over the floor inside, and the entry rises are even and real', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js', 'interiors.js'), 'utf8');
+  const U = 1.5;   // m a model unit (TOWN_BLDG_SCALE 2.4 / 1.6)
+  ['cafe', 'cyber', 'post_office'].forEach(key => {
+    const m = src.match(new RegExp(`\\b${key}: \\{\\s*\\n[^\\n]*floor: ([\\d.]+), door: \\{ x: [-\\d.]+, w: ([\\d.]+), h: ([\\d.]+) \\}`));
+    assert.ok(m, key);
+    const [floor, w, h] = m.slice(1).map(Number);
+    assert.ok((h - floor) * U >= 2.1 - 1e-9, `${key}: ${((h - floor) * U).toFixed(3)} m clear`);
+    assert.ok(w * U >= 0.9, `${key}: ${w * U} m wide`);
+  });
+  const sc = fs.readFileSync(path.join(ROOT, 'js', 'scene.js'), 'utf8');
+  // Post Office: ground 0, step 0.125, floor 0.25 (two 0.1875 m rises); Cafe: ground, bldDoor's 0.12 step, floor 0.24 (two 0.18 m rises)
+  assert.ok(sc.includes('new THREE.BoxGeometry(1.9, 0.125, 0.65), darkSteel') && /post_office: \{\s*\n[^\n]*floor: 0\.25,/.test(src));
+  assert.ok(/cafe: \{\s*\n[^\n]*floor: 0\.24,/.test(src) && /opts\.step !== false\) bldBox\(face, w \+ 0\.5, 0\.12, 0\.34/.test(fs.readFileSync(path.join(ROOT, 'js', 'materials.js'), 'utf8')));
+  [0.125 * U, 0.12 * U].forEach(r => assert.ok(r >= 0.17 && r <= 0.19, `rise ${r} m`));
+});

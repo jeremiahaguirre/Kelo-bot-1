@@ -38,8 +38,8 @@ kb.box('body', W + 0.1, 0.2, D + 0.1, 0, 0.04, 0, dark)        # plinth, its top
 # --- Front: curtain wall, transom over the entry, frame and mullions, blades with LED strips --------
 kb.box('front', 2.7, 1.85, 0.05, -0.45, 1.0, 0.02, front_glass, F)
 kb.box('front', 0.1, 1.85, 0.05, 1.75, 1.0, 0.02, front_glass, F)
-kb.box('front', 0.8, 0.425, 0.05, 1.3, 1.7125, 0.02, front_glass, F)
-kb.box('front', 0.8, 0.05, 0.07, 1.3, 1.5, 0.04, dark, F)       # transom bar, the door head
+kb.box('front', 0.8, 0.375, 0.05, 1.3, 1.7375, 0.02, front_glass, F)
+kb.box('front', 0.8, 0.05, 0.07, 1.3, 1.55, 0.04, dark, F)      # transom bar, the door head: 2.1 m clear over the floor
 for dx, dy, bw, bh in ((0, 1.0 + 0.925 + 0.04, 3.76, 0.08), (0, 1.0 - 0.925 - 0.04, 3.76, 0.08),
                        (-1.84, 1.0, 0.08, 1.85), (1.84, 1.0, 0.08, 1.85)):
     kb.box('front', bw, bh, 0.07, dx, dy, 0.05, dark, F)

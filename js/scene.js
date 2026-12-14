@@ -1373,8 +1373,9 @@ function buildCafe3D() {
       }
       awning.position.set(0, 1.95, 1.75);
       awning.rotation.x = 0.35;
-      const door = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.4, 0.06), new THREE.MeshStandardMaterial({ color: 0x7c2d12 }));
-      door.position.set(0.9, 0.7, 1.42);
+      // A real door: 2.1 m clear over the floor inside (INTERIOR_SPECS.cafe: floor 0.24 + 1.4 model units)
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.64, 0.06), new THREE.MeshStandardMaterial({ color: 0x7c2d12 }));
+      door.position.set(0.9, 0.82, 1.42);
       const K = typeof bldKit === 'function' ? bldKit() : null;
       const windowMat = K ? K.litGlass : new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.35 });
       const shopWindow = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.06), windowMat);
@@ -1409,7 +1410,7 @@ function buildCafe3D() {
         const front = bldFace(cafe, 'front', 3.8, 2.8);
         front.userData.interiorPart = 'front'; // hidden while he is inside (js/interiors.js)
         bldWindow(front, -0.7, 1.05, 1.6, 0.9, { noGlass: true, frame: K.darkTrim });
-        bldDoor(front, 0.9, 0.8, 1.4, { frame: K.darkTrim });
+        bldDoor(front, 0.9, 0.8, 1.64, { frame: K.darkTrim });
         bldLamp(front, 1.55, 1.75);
         bldPlanter(front, -0.7, 1.5);
         bldPlanter(front, 1.52, 0.55);
@@ -1650,8 +1651,9 @@ function buildPostOffice3D() {
         mailBeaconMat.emissiveIntensity = hasMail ? (1.2 + Math.sin(performance.now() * 0.008) * 0.8) : 0.12;
       };
       portico.add(canopySlab);
-      const step = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 0.65), darkSteel);
-      step.position.set(0, 0.05, 1.88);
+      // (two equal 0.1875 m rises: the ground, this step at 0.125 model units, the floor inside at 0.25)
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.125, 0.65), darkSteel);
+      step.position.set(0, 0.0625, 1.88);
       const poWinMat = K ? K.litGlass : new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x0284c7, emissiveIntensity: 0.2 });
       const frontWins = [-1.45, 1.45].map(wx => {
         const win = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.65, 0.06), poWinMat);

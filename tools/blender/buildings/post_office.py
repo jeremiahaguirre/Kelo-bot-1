@@ -13,7 +13,7 @@ import kb
 
 kb.reset(2.4 / 1.6)
 W, D, H, T = 4.2, 3.2, 2.6, 0.12
-DOOR = {'x': 0.0, 'w': 0.9, 'y0': 0.0, 'y1': 1.5}
+DOOR = {'x': 0.0, 'w': 0.9, 'y0': 0.0, 'y1': 1.65}   # 2.1 m clear over the 0.25 floor inside
 
 plaster = kb.mat('fin:plaster', 0xe2e8f0, 0.72)
 steel = kb.mat('fin:painted', 0x1e293b, 0.32, 0.6)
@@ -40,18 +40,18 @@ kb.box('body', W + 0.1, 0.2, D + 0.1, 0, 0.04, 0, dark)
 for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
     kb.box('body', 0.12, H, 0.12, sx * (W / 2 + 0.01 - 0.06 + 0.03), H / 2, sz * (D / 2 + 0.01 - 0.06 + 0.03), steel)
 # Entry step (1.9 x 0.1 x 0.65, where the old one stood) with a brushed nosing
-kb.box('body', 1.9, 0.1, 0.65, 0, 0.05, 1.88, steel)
-kb.box('body', 1.9, 0.02, 0.04, 0, 0.1, 2.19, brushed)
+kb.box('body', 1.9, 0.125, 0.65, 0, 0.0625, 1.88, steel)   # two equal 0.1875 m rises up to the floor
+kb.box('body', 1.9, 0.02, 0.04, 0, 0.125, 2.19, brushed)
 
 # --- Front: windows, door frame, parcel lockers, cedar louvre and the canopy ------------------------
 F = kb.face('front', W, D)
 for x in (-1.45, 1.45):
     kb.window('front', F, x, 1.15, 0.75, 1.65, steel, glass, T, sill_m=dark)
 # Door frame round the opening (the sliding leaves stay the game's own, they move)
-kb.box('front', 0.08, 1.58, 0.1, -0.49, 0.79, 0.03, steel, F)
-kb.box('front', 0.08, 1.58, 0.1, 0.49, 0.79, 0.03, steel, F)
-kb.box('front', 1.06, 0.08, 0.1, 0, 1.54, 0.03, steel, F)
-kb.box('front', 1.4, 0.06, 0.08, 0, 1.64, 0.05, steel, F)      # sliding-door track head
+kb.box('front', 0.08, 1.73, 0.1, -0.49, 0.865, 0.03, steel, F)
+kb.box('front', 0.08, 1.73, 0.1, 0.49, 0.865, 0.03, steel, F)
+kb.box('front', 1.06, 0.08, 0.1, 0, 1.69, 0.03, steel, F)
+kb.box('front', 1.4, 0.06, 0.08, 0, 1.79, 0.05, steel, F)      # sliding-door track head
 # 24/7 parcel locker wall: a steel cabinet with four doors, handles and a keypad
 kb.box('front', 0.46, 1.35, 0.12, -0.76, 0.92, 0.06, brushed, F)
 for lr in range(4):

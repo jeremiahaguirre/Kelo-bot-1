@@ -12,7 +12,7 @@ import kb
 
 kb.reset(2.4 / 1.6)
 W, D, H, T = 3.8, 2.8, 2.4, 0.12
-DOOR = {'x': 0.9, 'w': 0.8, 'y0': 0.0, 'y1': 1.4}
+DOOR = {'x': 0.9, 'w': 0.8, 'y0': 0.0, 'y1': 1.64}   # 2.1 m clear over the 0.24 floor inside
 
 plaster = kb.mat('fin:plaster', 0xeadcc2, 0.8)
 roofm = kb.mat('fin:metalroof', 0x5c3a2a, 0.6)
@@ -47,17 +47,17 @@ for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
 kb.window('front', F, -0.7, 1.05, 1.6, 0.9, dtrim, glass, T)
 # The door, shut in its frame like the drawn one: a timber door with a glazed upper panel
 kb.box('front', 0.8, 0.62, 0.05, 0.9, 0.31, -0.03, doorm, F)
-kb.box('front', 0.8, 0.18, 0.05, 0.9, 1.31, -0.03, doorm, F)
-kb.box('front', 0.14, 0.6, 0.05, 0.9 - 0.33, 0.92, -0.03, doorm, F)
-kb.box('front', 0.14, 0.6, 0.05, 0.9 + 0.33, 0.92, -0.03, doorm, F)
-kb.box('front', 0.52, 0.6, 0.02, 0.9, 0.92, -0.03, glass, F)
+kb.box('front', 0.8, 0.18, 0.05, 0.9, 1.55, -0.03, doorm, F)
+kb.box('front', 0.14, 0.84, 0.05, 0.9 - 0.33, 1.04, -0.03, doorm, F)
+kb.box('front', 0.14, 0.84, 0.05, 0.9 + 0.33, 1.04, -0.03, doorm, F)
+kb.box('front', 0.52, 0.84, 0.02, 0.9, 1.04, -0.03, glass, F)
 kb.box('front', 0.6, 0.04, 0.02, 0.9, 0.36, 0.0, dtrim, F)
 # casing, head, brass handle and the step (bldDoor)
-kb.box('front', 0.1, 1.5, 0.08, 0.9 - 0.45, 0.75, 0.06, dtrim, F)
-kb.box('front', 0.1, 1.5, 0.08, 0.9 + 0.45, 0.75, 0.06, dtrim, F)
-kb.box('front', 1.16, 0.12, 0.12, 0.9, 1.5, 0.07, dtrim, F)
-kb.box('front', 0.05, 0.05, 0.08, 0.9 + 0.28, 0.66, 0.06, brass, F)
-kb.box('front', 0.16, 0.035, 0.035, 0.9 + 0.22, 0.66, 0.11, brass, F)
+kb.box('front', 0.1, 1.74, 0.08, 0.9 - 0.45, 0.87, 0.06, dtrim, F)
+kb.box('front', 0.1, 1.74, 0.08, 0.9 + 0.45, 0.87, 0.06, dtrim, F)
+kb.box('front', 1.16, 0.12, 0.12, 0.9, 1.74, 0.07, dtrim, F)
+kb.box('front', 0.05, 0.05, 0.08, 0.9 + 0.28, 0.77, 0.06, brass, F)
+kb.box('front', 0.16, 0.035, 0.035, 0.9 + 0.22, 0.77, 0.11, brass, F)
 kb.box('front', 1.3, 0.12, 0.34, 0.9, 0.06, 0.17, conc, F)
 kb.lamp('front', F, 1.55, 1.75, dark, bulb)
 kb.planter('front', F, -0.7, 1.5, wood, soil, leaf)

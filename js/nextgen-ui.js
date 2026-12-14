@@ -575,7 +575,7 @@
     fpsFrames += 1;
     if (ts - fpsStart >= 5000) {
       const avgFps = (fpsFrames * 1000) / Math.max(1, ts - fpsStart);
-      if (avgFps < 22 && typeof setGraphicsLevel === 'function' && typeof graphicsLevel === 'string' && graphicsLevel === 'high') {
+      if (avgFps < 22 && typeof setGraphicsLevel === 'function' && typeof graphicsLevel === 'string' && graphicsLevel === 'high' && !(typeof graphicsChosen !== 'undefined' && graphicsChosen)) {
         setGraphicsLevel('balanced', false);
       }
       return;

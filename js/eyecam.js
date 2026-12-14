@@ -345,7 +345,7 @@ function eyeCamLookingAt() {
       }
       if (typeof laIsAway === 'function' && laIsAway()) {
         if (typeof laTrip !== 'undefined' && laTrip) {
-          if (laTrip.shot) return '🎬 On set';
+          if (laTrip.shot) return laTrip.shot.label || '🎬 On set';
           if (laTrip.room) return `🏬 Inside ${laTrip.room.name}`;
           if (laTrip.cam === 'ride' || laTrip.phase === 'riding-out' || laTrip.phase === 'riding-home' || laTrip.phase === 'riding-back') {
             return '🚆 Riding the LA train';

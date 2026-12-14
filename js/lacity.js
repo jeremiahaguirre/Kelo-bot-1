@@ -6,6 +6,9 @@
 // crosswalks, and the doors of the places he goes, joined into a graph he finds his way on.
 
 const LA_ROAD_HALF = 11.6;     // half a four-lane street: 2 lanes of 3.5 m each way + gutter (7.25 m = 11.6 units)
+// the middles of the two lanes each way, from the street's centre line: the inner lane 1.75 m, the kerb lane
+// 5.25 m (the white lane dashes are between them, at LA_ROAD_HALF / 2); traffic drives in the inner lane
+const LA_LANE_INNER = 2.8;
 const LA_WALK_W = 6.4;         // sidewalk width (4 m)
 const LA_CURB = 0.15;          // sidewalk height
 
@@ -267,7 +270,19 @@ function laPalms(W, spots) {
       const palmTex = laPalmTrunkTexture();
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: palmTex, bumpMap: palmTex, bumpScale: 0.045, roughness: 0.92 });
       const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide });
-      const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length), crowns = new THREE.InstancedMesh(laPalmCrownGeometry(), leafMat, spots.length);
+      // the fronds sway in the wind on the GPU like the home trees (realism.js foliageSwayShader, js/wind.js), on
+      // every graphics level: more toward the tips (keloSway), the crown's heart still
+      const crownGeo = laPalmCrownGeometry();
+      if (typeof foliageSwayShader === 'function') {
+        const cp = crownGeo.attributes.position, sw = new Float32Array(cp.count);
+        let far = 0;
+        for (let i = 0; i < cp.count; i++) far = Math.max(far, Math.hypot(cp.getX(i), cp.getZ(i)));
+        for (let i = 0; i < cp.count; i++) sw[i] = Math.pow(Math.min(1, Math.hypot(cp.getX(i), cp.getZ(i)) / (far || 1)), 1.4) * 2.4;
+        crownGeo.setAttribute('keloSway', new THREE.BufferAttribute(sw, 1));
+        leafMat.onBeforeCompile = foliageSwayShader;
+        leafMat.customProgramCacheKey = () => 'la-palm-sway';
+      }
+      const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length), crowns = new THREE.InstancedMesh(crownGeo, leafMat, spots.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
       const crownTransforms = [];
       spots.forEach((sp, i) => {
@@ -286,7 +301,9 @@ function laPalms(W, spots) {
       trunks.castShadow = crowns.castShadow = true;
       trunks.receiveShadow = true;
       W.group.add(trunks, crowns);
-      if (W.ticks && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
+      crowns.userData.fx = 'palm fronds (GPU sway)';
+      // (the old swing of the whole crown, only where the GPU sway is missing)
+      if (W.ticks && typeof foliageSwayShader !== 'function' && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
         const qSway = new THREE.Quaternion(), euler = new THREE.Euler();
         W.ticks.push(t => {
           for (let i = 0; i < crownTransforms.length; i++) {
@@ -474,8 +491,9 @@ function laLetterAtlasFor(word) {
       const x = c.getContext('2d');
       x.fillStyle = '#fff'; x.font = '900 360px Arial Black, Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
       chars.forEach((ch, i) => {
-        // (the hyphen is a short, solid block at mid-height)
-        if (ch === '-') x.fillRect(i * 256 + 48, 170, 160, 70); else x.fillText(ch, i * 256 + 128, 360, 250);
+        // (the hyphen is a dash across most of its narrower panel, as thick as the letters' strokes, at
+        // half the capital height: on the 0.6-wide panel it reads about 3.0 x 1.2 units)
+        if (ch === '-') x.fillRect(i * 256 + 28, 206, 200, 48); else x.fillText(ch, i * 256 + 128, 360, 250);
       });
       const tex = new THREE.CanvasTexture(c);
       tex.anisotropy = 4;
@@ -508,7 +526,7 @@ function laBuildMassings(W) {
         laBox(g, L.w, 0.1, L.d, lot.key === 'park' ? M.grass : M.concrete, L.cx, 0.05, L.cz, { shadow: false });
         if (!lot.h) return;
         const mat = new THREE.MeshStandardMaterial({ color: lot.c, roughness: 0.78, metalness: lot.h > 30 ? 0.3 : 0.05 });
-        if (typeof finishMaterial === 'function' && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
+        if (typeof finishMaterial === 'function') {   // (every level: the drawn finish; photo sets only Medium/High)
           finishMaterial(mat, lot.h > 30 ? 'cladding' : 'plaster', { seed: lotIdx + 1 });
         }
         mat.userData.laTile = 4;
@@ -520,16 +538,19 @@ function laBuildMassings(W) {
         [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
           laBox(g, 0.42, lot.h, 0.42, M.concreteDark, L.cx + sx * (bw / 2 - 0.1), lot.h / 2, L.cz + sz * (bd / 2 - 0.1), { shadow: false });
         });
-        if (lot.h >= 7.5 && lot.h <= 30) {
-          laBox(g, bw + 0.22, 0.22, bd + 0.22, M.concreteDark, L.cx, 3.85, L.cz, { shadow: false });
+        // real storeys (LA_U units a metre): a 4 m ground floor, 3.4 m floors above (3.6 m in the towers)
+        const GF = laM(4.0), SH = laM(3.4), SHT = laM(3.6);
+        if (lot.h >= GF + 1 && lot.h <= 30) {
+          laBox(g, bw + 0.22, 0.22, bd + 0.22, M.concreteDark, L.cx, GF, L.cz, { shadow: false });
         }
         laPolRooftopUnits(g, bw, bd, lot.h + 0.32, { cx: L.cx, cz: L.cz, count: Math.max(1, Math.floor(Math.max(bw, bd) / 16)) });
+        laMassingRoof(g, M, L, bw, bd, lot.h + 0.32);
         if (lot.h > 30) {
           // a glass band every floor on the towers + night glow + mullions + ground lobby door
           const glass = laMaterials().glass;
-          for (let y = 4.6; y < lot.h - 1; y += 3.4) {
-            laBox(g, L.w - 0.96, 1.45, L.d - 0.96, litWin, L.cx, y, L.cz, { shadow: false });
-            laBox(g, L.w - 0.88, 1.6, L.d - 0.88, glass, L.cx, y, L.cz, { shadow: false });
+          for (let y = laM(4.6) + SHT / 2; y < lot.h - 1; y += SHT) {
+            laBox(g, L.w - 0.96, laM(1.6), L.d - 0.96, litWin, L.cx, y, L.cz, { shadow: false });
+            laBox(g, L.w - 0.88, laM(1.8), L.d - 0.88, glass, L.cx, y, L.cz, { shadow: false });
           }
           const nx = Math.max(2, Math.floor(bw / 5.5)), nz = Math.max(2, Math.floor(bd / 5.5));
           for (let i = 1; i < nx; i++) {
@@ -540,8 +561,9 @@ function laBuildMassings(W) {
             const mz = L.cz - bd / 2 + (bd * i) / nz;
             [-1, 1].forEach(sd => laBox(g, 0.14, lot.h - 3.6, 0.16, M.steel, L.cx + sd * (bw / 2 + 0.06), (lot.h + 3.6) / 2, mz, { shadow: false }));
           }
-          laPolDoor(W, g, L.x0 + 0.42, 0, L.cz, -Math.PI / 2, { w: 3.0, h: 3.2, double: true, slide: true, frameMat: M.steel });
-          laBox(g, 2.0, 0.16, 4.4, M.steel, L.x0 - 0.35, 3.45, L.cz, { shadow: false });
+          // the lobby's sliding doors: 3.6 m wide, leaves 2.46 m high under a glass transom (3 m overall)
+          laPolDoor(W, g, L.x0 + 0.42, 0, L.cz, -Math.PI / 2, { w: laM(3.6), h: laM(3.0), double: true, slide: true, frameMat: M.steel });
+          laBox(g, 2.0, 0.16, laM(3.6) + 1.4, M.steel, L.x0 - 0.35, laM(3.0) + 0.3, L.cz, { shadow: false });
         } else {
           // real recessed storefront windows, upper-story windows on street sides, and framed double door
           const bays = Math.max(3, Math.floor((bd - 4) / 5.5));
@@ -549,23 +571,67 @@ function laBuildMassings(W) {
           for (let i = 0; i < bays; i++) {
             const bz = L.z0 + 3 + i * ((bd - 6) / Math.max(1, bays - 1));
             if (i === midBay) {
-              laPolDoor(W, g, L.x0 + 0.44, 0, bz, -Math.PI / 2, { w: 2.4, h: 2.9, double: true, frameMat: M.steel });
+              // a 1.8 m double door, leaves 2.2 m high under a transom (2.7 m overall)
+              laPolDoor(W, g, L.x0 + 0.44, 0, bz, -Math.PI / 2, { w: laM(1.8), h: laM(2.7), double: true, frameMat: M.steel });
             } else {
-              laPolWindow(W, g, L.x0 + 0.46, 2.0, bz, -Math.PI / 2, 3.4, 2.3, { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
-              laPolWindow(W, g, L.x1 - 0.46, 2.0, bz, Math.PI / 2, 3.0, 2.1, { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
+              laPolWindow(W, g, L.x0 + 0.46, laM(1.5), bz, -Math.PI / 2, 3.4, laM(2.2), { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
+              laPolWindow(W, g, L.x1 - 0.46, laM(1.5), bz, Math.PI / 2, 3.0, laM(2.0), { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
             }
-            if (lot.h >= 8) {
-              for (let fy = 5.4; fy < lot.h - 1.5; fy += 3.4) {
-                laPolWindow(W, g, L.x0 + 0.46, fy, bz, -Math.PI / 2, 2.8, 1.8, { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
-                laPolWindow(W, g, L.x1 - 0.46, fy, bz, Math.PI / 2, 2.8, 1.8, { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
-              }
+            // upper floors: one window a storey, in the middle of it
+            for (let fy = GF + SH / 2; fy + laM(0.75) < lot.h - 0.3; fy += SH) {
+              laPolWindow(W, g, L.x0 + 0.46, fy, bz, -Math.PI / 2, 2.8, laM(1.5), { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
+              laPolWindow(W, g, L.x1 - 0.46, fy, bz, Math.PI / 2, 2.8, laM(1.5), { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
             }
           }
-          laBox(g, 1.6, 0.12, bd - 2, M.canopy, L.x0 - 0.25, 3.5, L.cz, { rz: 0.25 });
+          laBox(g, 1.6, 0.12, bd - 2, M.canopy, L.x0 - 0.25, Math.min(laM(3.0), lot.h - 0.4), L.cz, { rz: 0.25 });
+          // the north and south faces were blank: framed windows (frames, mullions, sills) on every storey, ground
+          // floor included, about 5 m apart
+          const nxw = Math.max(1, Math.floor((bw - 4) / laM(5)));
+          for (let i = 0; i < nxw; i++) {
+            const wx = L.x0 + 2 + (i + 0.5) * ((bw - 4) / nxw);
+            for (let fy = laM(1.5); fy + laM(0.75) < lot.h - 0.3; fy += fy < GF ? GF + SH / 2 - laM(1.5) : SH) {
+              const h = fy < GF ? laM(2.0) : laM(1.5);
+              laPolWindow(W, g, wx, fy, L.z1 - 0.46, 0, 2.8, h, { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
+              laPolWindow(W, g, wx, fy, L.z0 + 0.46, Math.PI, 2.8, h, { frameMat: M.steel, sillMat: M.concreteDark, litMat: litWin });
+            }
+          }
         }
       });
       laMergeStatic(g);
       W.group.add(g);
+    }
+
+// A flat commercial roof, real size (the sheets show no roofs; the realism standard): a 0.9 m parapet round the edge
+// with a stone coping, a 0.9 m roof hatch with its lid, two mushroom vents and a plumbing stack; skylights (a
+// row of glazed 1.5 x 3 m lights on upstands) only on large single-storey shops and sheds
+function laMassingRoof(g, M, L, bw, bd, top) {
+      const pH = laM(0.9), pT = laM(0.2), cap = laM(0.3);
+      [[0, -1], [0, 1]].forEach(([, sz]) => {
+        laBox(g, bw, pH, pT, M.concrete, L.cx, top + pH / 2, L.cz + sz * (bd / 2 - pT / 2), { shadow: false });
+        laBox(g, bw + 0.1, laM(0.06), cap, M.concreteDark, L.cx, top + pH + laM(0.03), L.cz + sz * (bd / 2 - pT / 2), { shadow: false });
+      });
+      [-1, 1].forEach(sx => {
+        laBox(g, pT, pH, bd - pT * 2, M.concrete, L.cx + sx * (bw / 2 - pT / 2), top + pH / 2, L.cz, { shadow: false });
+        laBox(g, cap, laM(0.06), bd + 0.1, M.concreteDark, L.cx + sx * (bw / 2 - pT / 2), top + pH + laM(0.03), L.cz, { shadow: false });
+      });
+      // the hatch (with a slightly larger lid) near a corner, the vents and a stack in from the edges
+      const hx = L.cx - bw / 2 + laM(2.5), hz = L.cz - bd / 2 + laM(2.5);
+      laBox(g, laM(1.1), laM(0.45), laM(1.1), M.concreteDark, hx, top + laM(0.225), hz);
+      laBox(g, laM(1.25), laM(0.08), laM(1.25), M.steel, hx, top + laM(0.49), hz, { shadow: false });
+      [[0.3, 0.2], [-0.25, 0.3]].forEach(([fx, fz]) => {
+        const vx = L.cx + fx * bw, vz = L.cz + fz * bd;
+        laCyl(g, laM(0.12), laM(0.12), laM(0.5), M.steel, vx, top + laM(0.25), vz, 8);
+        laCyl(g, laM(0.28), laM(0.2), laM(0.18), M.steel, vx, top + laM(0.56), vz, 8);
+      });
+      laCyl(g, laM(0.05), laM(0.05), laM(0.9), M.dark, L.cx - bw * 0.2, top + laM(0.45), L.cz - bd * 0.3, 6);
+      if (top - 0.32 <= laM(6.5) && bw * bd >= laM(20) * laM(20)) {
+        const n = Math.max(2, Math.floor((bw - laM(6)) / laM(5))), up = laM(0.3);
+        for (let i = 0; i < n; i++) {
+          const sx = L.cx - bw / 2 + laM(3) + (i + 0.5) * ((bw - laM(6)) / n);
+          laBox(g, laM(1.7), up, laM(3.2), M.concreteDark, sx, top + up / 2, L.cz, { shadow: false });
+          laBox(g, laM(1.5), laM(0.05), laM(3.0), M.glass, sx, top + up + laM(0.025), L.cz, { shadow: false });
+        }
+      }
     }
 
 // --- The walking network ---------------------------------------------------------------------------------
@@ -759,35 +825,47 @@ function laBuildSignals(W) {
       const greenNS = new THREE.MeshStandardMaterial({ color: 0x003000, emissive: 0x22ff66, emissiveIntensity: 1.6 });
       const redEW = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2a2a, emissiveIntensity: 1.6 });
       const greenEW = new THREE.MeshStandardMaterial({ color: 0x003000, emissive: 0x22ff66, emissiveIntensity: 0.05 });
+      const amberNS = new THREE.MeshStandardMaterial({ color: 0x402800, emissive: 0xffa500, emissiveIntensity: 0.05 });
+      const amberEW = new THREE.MeshStandardMaterial({ color: 0x402800, emissive: 0xffa500, emissiveIntensity: 0.05 });
       const lampGeoR = new THREE.SphereGeometry(0.11, 8, 6).translate(-0.2, 4.8, 3.4);
+      const lampGeoA = new THREE.SphereGeometry(0.11, 8, 6).translate(-0.2, 4.5, 3.4);
       const lampGeoG = new THREE.SphereGeometry(0.11, 8, 6).translate(-0.2, 4.2, 3.4);
       const half = n / 2;
       const lampR_NS = new THREE.InstancedMesh(lampGeoR, redNS, half);
       const lampG_NS = new THREE.InstancedMesh(lampGeoG, greenNS, half);
       const lampR_EW = new THREE.InstancedMesh(lampGeoR, redEW, half);
       const lampG_EW = new THREE.InstancedMesh(lampGeoG, greenEW, half);
+      const lampA_NS = new THREE.InstancedMesh(lampGeoA, amberNS, half);
+      const lampA_EW = new THREE.InstancedMesh(lampGeoA, amberEW, half);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(LA_U, LA_U, LA_U), up = new THREE.Vector3(0, 1, 0);
       let i = 0, iNS = 0, iEW = 0;
       cs.forEach(c => [[-1, -1, 0], [1, -1, -Math.PI / 2], [1, 1, Math.PI], [-1, 1, Math.PI / 2]].forEach(([sx, sz, r], k) => {
         q.setFromAxisAngle(up, r);
         m4.compose(v.set(c.x + sx * H, LA_CURB, c.z + sz * H), q, sc);
         pole.setMatrixAt(i, m4); arm.setMatrixAt(i, m4); head.setMatrixAt(i, m4);
-        if (k % 2 === 0) { lampR_NS.setMatrixAt(iNS, m4); lampG_NS.setMatrixAt(iNS, m4); iNS++; }
-        else { lampR_EW.setMatrixAt(iEW, m4); lampG_EW.setMatrixAt(iEW, m4); iEW++; }
+        if (k % 2 === 0) { lampR_NS.setMatrixAt(iNS, m4); lampA_NS.setMatrixAt(iNS, m4); lampG_NS.setMatrixAt(iNS, m4); iNS++; }
+        else { lampR_EW.setMatrixAt(iEW, m4); lampA_EW.setMatrixAt(iEW, m4); lampG_EW.setMatrixAt(iEW, m4); iEW++; }
         i++;
       }));
       [pole, arm, head].forEach(m => { m.castShadow = true; W.group.add(m); });
-      [lampR_NS, lampG_NS, lampR_EW, lampG_EW].forEach(m => { m.castShadow = false; W.group.add(m); });
-      let lastPhase = -1;
+      [lampR_NS, lampA_NS, lampG_NS, lampR_EW, lampA_EW, lampG_EW].forEach(m => { m.castShadow = false; W.group.add(m); });
+      // The cycle: each way 12 s green, 3 s amber (about the 3 s used for 50 km/h streets), then 2 s with both
+      // red (a car turning through on the last of the amber clears the crossing) before the other way goes.
+      // W.signalNs / W.signalEw: 'green' | 'amber' | 'red', read by the drivers and walkers (js/latraffic.js)
+      const G = 12, A = 3, R = 2, cycle = 2 * (G + A + R);
+      const lamp = (m, on) => { m.emissiveIntensity = on ? 1.6 : 0.05; };
+      let lastNs = '', lastEw = '';
+      W.signalNs = 'green'; W.signalEw = 'red';
       W.ticks.push(t => {
-        const phase = Math.floor(t / 7) % 2;
-        if (phase === lastPhase) return;
-        lastPhase = phase;
-        const nsGo = phase === 0;
-        greenNS.emissiveIntensity = nsGo ? 1.6 : 0.05;
-        redNS.emissiveIntensity = nsGo ? 0.05 : 1.6;
-        greenEW.emissiveIntensity = nsGo ? 0.05 : 1.6;
-        redEW.emissiveIntensity = nsGo ? 1.6 : 0.05;
+        const k = t % cycle;
+        const ns = k < G ? 'green' : k < G + A ? 'amber' : 'red';
+        const k2 = k - (G + A + R);
+        const ew = k2 >= 0 && k2 < G ? 'green' : k2 >= G && k2 < G + A ? 'amber' : 'red';
+        if (ns === lastNs && ew === lastEw) return;
+        lastNs = ns; lastEw = ew;
+        W.signalNs = ns; W.signalEw = ew;
+        lamp(greenNS, ns === 'green'); lamp(amberNS, ns === 'amber'); lamp(redNS, ns === 'red');
+        lamp(greenEW, ew === 'green'); lamp(amberEW, ew === 'amber'); lamp(redEW, ew === 'red');
       });
     }
 LA_BUILDERS.push(function laCityHills(W) { laBuildHills(W); });

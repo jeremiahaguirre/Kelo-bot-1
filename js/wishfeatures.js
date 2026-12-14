@@ -14,7 +14,7 @@ const WISH_FEATURES = [
     ready: () => typeof buildPet3D === 'function',
     build: () => buildPet3D(),
     run: (label) => playFetch(label),
-    chance: () => (state.isSleeping ? 0 : 0.05),
+    chance: () => (state.isSleeping || (typeof worldNow === 'function' && worldNow().isNight) ? 0 : 0.05),   // no fetch in the dark
     ai: 'playWithPet', aiHint: 'play fetch with your pet by the house' },
   { key: 'wildlife', label: 'Birds and deer in the valley', emoji: '🦌',
     words: [/\bbirds?\b/i, /\bdeer\b/i, /\banimals?\b/i, /wildlife/i, /\bcritters?\b/i, /\bfawns?\b/i, /songbird/i, /\bflocks?\b/i, /\bherds?\b/i, /\b(robins?|sparrows?|jays?|chickadees?|finch(es)?)\b/i],

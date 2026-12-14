@@ -25,6 +25,12 @@ let keloMouth, keloCheeks = [], keloAntenna;
 const keloBuiltParts = new WeakSet();
 let keloSkinBuilt = null;
 let keloSkinRig = null;   // the bones and shapes the skin was dressed on (skins with moving parts read it each frame)
+// Which of his parts each built mesh belongs to (torso, neck, pack, head, face, ears, arm, palm, leg, boot), so
+// the Blender model (js/kelo-model.js) can take the place of exactly those parts
+const keloPartTags = new WeakMap();
+function keloTagParts(group, from, part) {
+      for (let i = from; i < group.children.length; i++) if (group.children[i].isMesh) keloPartTags.set(group.children[i], part);
+    }
 const KELO_HIP_Y = 1.06;                       // where his upper body hangs from, above his feet
 const KELO_LEG_Y = 1.04;                       // his hip joints (the top of his legs)
 const KELO_SHOULDER = { x: 0.33, y: 1.66 };    // shoulder joints, above his feet
@@ -341,6 +347,7 @@ function buildKelo1Character3D(opts = {}) {
       keloGroup.add(keloBody);
 
       // Pelvis: a soft rounded cover with a belt line
+      const bodyFrom = keloBody.children.length;
       const P = S.pelvis;
       const mat = (k, d) => (k && M[k]) || d;
       keloBody.add(keloLathe(P.profile, mat(S.pelvisMat, M.cover), { sx: P.sx, sz: P.sz, seg: 28 }));
@@ -354,6 +361,7 @@ function buildKelo1Character3D(opts = {}) {
       keloBody.add(keloShapeMesh(T, mat(S.torsoMat, M.shell), 32));
       if (T.kind !== 'box') keloBody.add(keloSeamRing(T.profile, 0.535, TSX, TSZ, M), keloSeamRing(T.profile, 0.075, TSX, TSZ, M));
       keloBody.add(keloShapePanel(T, S.belly, 0.004, M.cream, 0.1));
+      keloTagParts(keloBody, bodyFrom, 'torso');
       const idAt = keloShapePoint(T, 0.5, 0.5, 0.008);
       keloStick(new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.075), M.id), keloBody, idAt.p, idAt.n);
       const heartAt = keloShapePoint(T, 0.3, 0.0, 0.008);
@@ -369,6 +377,7 @@ function buildKelo1Character3D(opts = {}) {
       pack.add(keloMesh(new THREE.SphereGeometry(0.014, 8, 6), M.led, { pos: [0.08, 0.07, -PK.d / 2 - 0.002], shadow: false }));
       const slot = keloRoundedBox(0.11, 0.012, 0.01, 0.005, 0.003);
       [0.0, -0.026, -0.052].forEach(y => pack.add(keloMesh(slot, M.seam, { pos: [-0.04, y + 0.075, -PK.d / 2 - 0.001], shadow: false })));
+      keloTagParts(pack, 0, 'pack');
       const backId = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.05), M.id);
       backId.position.set(0, -0.02, -PK.d / 2 - 0.002);
       backId.rotation.y = Math.PI;
@@ -377,8 +386,10 @@ function buildKelo1Character3D(opts = {}) {
 
       // Neck: short and soft
       if (S.neck !== false) {
+        const neckFrom = keloBody.children.length;
         keloBody.add(keloLathe([[0.09, 0.6], [0.078, 0.64], [0.075, 0.73]], M.rubber, { seg: 20 }));
         keloBellows(keloBody, 0.08, 0.69, 2, 0.03, M);
+        keloTagParts(keloBody, neckFrom, 'neck');
       }
 
       // --- Head, with a face screen, ears and an antenna
@@ -390,10 +401,12 @@ function buildKelo1Character3D(opts = {}) {
       const headTop = keloShapeTop(Hd);
       keloHead.add(keloShapeMesh(Hd, M.shell, 34));
       if (Hd.kind !== 'box') keloHead.add(keloSeamRing(Hd.profile, headTop * 0.862, HSX, HSZ, M), keloSeamRing(Hd.profile, 0.04, HSX, HSZ, M));
+      keloTagParts(keloHead, 0, 'head');
       // a frame around the screen, the dark glass screen, and a clear visor over it
       const F = S.face;
       const shrink = (v, k, dy) => Hd.kind === 'box' ? { yc: v.yc, w: v.w * k, h: v.h * k - dy } : { yc: v.yc, hy: v.hy - dy, phi: v.phi * k };
       // (a skin with face: null has its eyes straight on the shell, no screen)
+      const faceFrom = keloHead.children.length;
       if (F) {
         keloHead.add(keloShapePanel(Hd, F, 0.004, mat(S.faceFrame, M.cream), 0.25));
         keloHead.add(keloShapePanel(Hd, shrink(F, 0.89, 0.03), 0.008, M.glass, 0.25));
@@ -401,6 +414,7 @@ function buildKelo1Character3D(opts = {}) {
         visor.renderOrder = 2;
         keloHead.add(visor);
       }
+      keloTagParts(keloHead, faceFrom, 'face');
 
       // Big glowing eyes: an open oval with a sparkle, and a "^" arc for when he is happy
       const E = S.eyes, er = E.r || 0.058;
@@ -453,6 +467,7 @@ function buildKelo1Character3D(opts = {}) {
 
       // Headphone ears joined by a band over the top of his head
       const earY = 0.3, earX = keloShapeHalfWidth(Hd, earY);
+      const earsFrom = keloHead.children.length;
       if (S.ears === 'phones') {
         const earCup = new THREE.LatheGeometry([[0, -0.045], [0.08, -0.045], [0.1, -0.03], [0.105, 0], [0.1, 0.03], [0.08, 0.045], [0, 0.045]].map(([r, y]) => new THREE.Vector2(r, y)), 22).rotateZ(Math.PI / 2);
         const earRing = new THREE.TorusGeometry(0.075, 0.012, 6, 22).rotateY(Math.PI / 2);
@@ -465,6 +480,7 @@ function buildKelo1Character3D(opts = {}) {
         band.scale.set(1, Math.max(0.6, 0.97 * (headTop - earY + 0.03) / (earX + 0.004)), 1);
         keloHead.add(band);
       }
+      keloTagParts(keloHead, earsFrom, 'ears');
 
       // The antenna: a springy stalk with a glowing ball on top that bobs as he moves
       keloAntenna = new THREE.Group();
@@ -491,6 +507,7 @@ function buildKelo1Character3D(opts = {}) {
         shoulder.position.set(s * KELO_SHOULDER.x, KELO_SHOULDER.y - KELO_HIP_Y, 0);
         shoulder.add(keloMesh(shoulderBall, M.shell));
         shoulder.add(keloMesh(upperArm, mat(A.upperMat, limbMat), { pos: [0, -0.02, 0] }));
+        keloTagParts(shoulder, 0, 'arm');
         const elbow = new THREE.Group();
         elbow.position.set(0, -KELO_UPPER_ARM, 0);
         shoulder.add(elbow);
@@ -498,10 +515,12 @@ function buildKelo1Character3D(opts = {}) {
         keloBellows(elbow, A.elbow * 0.95, 0.026, 3, 0.026, M);
         elbow.add(keloMesh(forearm, mat(A.foreMat, limbMat), { pos: [0, -0.025, 0] }));
         if (A.kind !== 'box') elbow.add(keloMesh(cuff, M.amber, { pos: [0, -KELO_FOREARM + 0.04, 0], shadow: false }));
+        keloTagParts(elbow, 0, 'arm');
         const hand = new THREE.Group();
         hand.position.set(0, -KELO_FOREARM, 0);
         elbow.add(hand);
         hand.add(keloMesh(wristBall, M.joint));
+        keloTagParts(hand, 0, 'arm');
         buildKeloHand(hand, s, M);
         return { shoulder, elbow, hand };
       };
@@ -528,16 +547,19 @@ function buildKelo1Character3D(opts = {}) {
         hip.position.set(s * 0.12, KELO_LEG_Y, 0);
         hip.add(keloMesh(hipBall, M.joint));
         hip.add(keloMesh(thigh, mat(G.thighMat, limbMat), { pos: [0, -0.02, 0] }));
+        keloTagParts(hip, 0, 'leg');
         const knee = new THREE.Group();
         knee.position.set(0, -KELO_THIGH, 0);
         hip.add(knee);
         knee.add(keloMesh(kneeBall, M.joint));
         keloBellows(knee, G.knee * 0.96, 0.034, 3, 0.034, M);
         knee.add(keloMesh(shin, mat(G.shinMat, limbMat), { pos: [0, -0.04, 0] }));
+        keloTagParts(knee, 0, 'leg');
         const ankle = new THREE.Group();
         ankle.position.set(0, -KELO_SHIN, 0);
         knee.add(ankle);
         ankle.add(keloMesh(ankleBall, M.joint));
+        keloTagParts(ankle, 0, 'leg');
         const toe = B.toe !== undefined ? B.toe : 0.05;
         if (B.kind === 'box') {
           ankle.add(keloMesh(bootGeo, mat(B.mat, M.shell), { pos: [0, -ankleY + (B.sole || 0.025) + B.h / 2, toe] }));
@@ -550,12 +572,20 @@ function buildKelo1Character3D(opts = {}) {
         const so = keloMesh(sole, M.rubber, { pos: [0, -ankleY + soleH / 2, toe] });
         so.scale.set(B.w + 0.005, soleH, B.l + 0.005);
         ankle.add(so);
+        keloTagParts(ankle, 1, 'boot');
         keloGroup.add(hip);
         return { hip, knee, ankle };
       };
       const LL = buildLeg(-1), RL = buildLeg(1);
       keloLeftLeg = LL.hip; keloLeftKnee = LL.knee; keloLeftFoot = LL.ankle;
       keloRightLeg = RL.hip; keloRightKnee = RL.knee; keloRightFoot = RL.ankle;
+
+      // The Blender model's parts in place of the drawn ones, where his skin has the classic shape
+      // (js/kelo-model.js; off unless switched on, and only once its file has loaded)
+      if (typeof keloModelDress === 'function') {
+        keloModelDress({ S, M, mat, limbMat, joints: { body: keloBody, pack, head: keloHead, lArm: L.shoulder, rArm: R.shoulder, lElbow: L.elbow, rElbow: R.elbow,
+          lHand: L.hand, rHand: R.hand, lLeg: LL.hip, rLeg: RL.hip, lKnee: LL.knee, rKnee: RL.knee, lFoot: LL.ankle, rFoot: RL.ankle } });
+      }
 
       // One mesh per material on each joint (the seams, bellows and shells added above)
       const keep = new Set([keloMouth, ...keloCheeks]);
@@ -602,7 +632,9 @@ function buildKeloHand(hand, s, M) {
         };
       }
       const P = _keloHandParts;
-      hand.add(keloMesh(P.palm, M.cover, { pos: [0, -0.048, 0] }));
+      const palm = keloMesh(P.palm, M.cover, { pos: [0, -0.048, 0] });
+      hand.add(palm);
+      keloPartTags.set(palm, 'palm');
       const fingers = [];
       [0.024, 0, -0.024].forEach(z => {
         const base = new THREE.Group();

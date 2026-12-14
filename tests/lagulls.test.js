@@ -8,7 +8,7 @@ const { createGameContext, runInCtx } = require('./harness');
 function ctx() {
   const c = createGameContext([], { LA_BUILDERS: [], LA_U: 1.6, LA_SEA_Y: -0.7 });
   const fs = require('node:fs'), path = require('node:path');
-  for (const f of ['lapier.js', 'lacoast.js']) runInCtx(c, fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'));
+  for (const f of ['lamap.js', 'lapier.js', 'lacoast.js']) runInCtx(c, fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'));
   // A pier like the real one: the walk from the promenade, the amusement square, the ramp, and the far end
   runInCtx(c, `var W = { pier: { Y: 1.0, walk: { a: { x: -60, z: -8 }, b: { x: 30, z: 8 } }, sq: { a: { x: -150, z: -30 }, b: { x: -60, z: 30 } },
     ramp: { a: { x: 30, z: -8 }, b: { x: 42, z: 8 } }, extZ: { z0: -19.2, z1: -12.8 } } };`);
@@ -44,6 +44,59 @@ describe('LA gulls and the pier', () => {
     const c = ctx();
     assert.equal(runInCtx(c, 'laGullCircleClear(laPierFootprint(W), -20, 40, 32)'), false, 'a circle over the walk');
     assert.equal(runInCtx(c, 'laGullCircleClear(laPierFootprint(W), -20, 120, 32)'), true, 'a circle well to one side');
+  });
+
+  it('a pier turned in its own frame (L-102: 16 degrees) has every turned corner inside its footprint, and the sand spots follow a slanted shore', () => {
+    const c = ctx();
+    const r = JSON.parse(runInCtx(c, `JSON.stringify((() => {
+      W.pier.local = true; W.pier.obs = { x0: 17, x1: 29, z0: -17, z1: -8 };
+      const boxes = laPierFootprint(W); let out = 0, onPier = 0, inSea = 0;
+      for (const k of ['walk', 'sq']) { const q = W.pier[k];
+        for (const p of [{ x: q.a.x, z: q.a.z }, { x: q.b.x, z: q.a.z }, { x: q.b.x, z: q.b.z }, { x: q.a.x, z: q.b.z }]) {
+          const t = laPierPt(p); if (!laInBoxes(boxes, t.x, t.z, 1e-6)) out++;
+        } }
+      const o = W.pier.obs, t = laPierPt({ x: o.x0, z: o.z0 }); if (!laInBoxes(boxes, t.x, t.z, 1e-6)) out++;
+      const lo = z => laBeachEdge(z) + 2;
+      for (let i = 0; i < 2000; i++) {
+        const s = laGullBeachSpot(boxes, lo, 400, 0, () => 0, Math.random);
+        if (laInBoxes(boxes, s.x, s.z, GULL_PIER_MARGIN - 1e-9)) onPier++;
+        if (s.x < laBeachEdge(s.z) + 2 - 1e-9) inSea++;
+      }
+      return { out, onPier, inSea };
+    })())`));
+    assert.deepEqual(r, { out: 0, onPier: 0, inSea: 0 });
+  });
+
+  it('on the turned pier, a spot just off the far end deck\'s far corner is rejected, and one well clear of it is taken', () => {
+    const c = ctx();
+    const r = JSON.parse(runInCtx(c, `JSON.stringify((() => {
+      W.pier.local = true;
+      const boxes = laPierFootprint(W), E = laPierEndPlan(W.pier);
+      // the deck's far (seaward, north) corner turned onto the map, then 2 units further out along the pier's axis
+      const k = laPierPt({ x: E.deck.x0 - 2, z: E.deck.z0 - 2 }), far = laPierPt({ x: E.deck.x0 - 40, z: E.deck.z0 - 40 });
+      return { near: laInBoxes(boxes, k.x, k.z, GULL_PIER_MARGIN), far: laInBoxes(boxes, far.x, far.z, GULL_PIER_MARGIN) };
+    })())`));
+    assert.deepEqual(r, { near: true, far: false });
+  });
+
+  it('on the real built pier (laPierRecord: its plan and ramp), spots on the slanted beach are never on or beside it, and its far deck is in the footprint', () => {
+    const { loadScript } = require('./harness');
+    const c = createGameContext([]);
+    runInCtx(c, 'var LA_ACTIVITIES = [], LA_U = 1.6;');
+    for (const f of ['lamap', 'lacity', 'lapier', 'lacoast']) loadScript(c, `js/${f}.js`);
+    const r = JSON.parse(runInCtx(c, `JSON.stringify((() => {
+      const W = { pier: laPierRecord(laPierPlan(), laPierRampPlan()) }, boxes = laPierFootprint(W), pr = laPromenadePlan();
+      const E = laPierEndPlan(W.pier), d = E.deck, zc = laPierPt({ x: W.pier.walk.b.x, z: W.pier.walk.b.z - 2.6 }).z;
+      let bad = 0, inSea = 0, deckOut = 0;
+      for (let i = 0; i < 3000; i++) {
+        const s = laGullBeachSpot(boxes, z => laBeachEdge(z) + 2, pr.x0 - 2, zc, laGroundLocal);
+        if (laInBoxes(boxes, s.x, s.z, GULL_PIER_MARGIN - 1e-9)) bad++;
+        if (s.x < laBeachEdge(s.z) + 2 - 1e-9) inSea++;
+      }
+      for (const [x, z] of [[d.x0, d.z0], [d.x1, d.z0], [d.x1, d.z1], [d.x0, d.z1]]) { const p = laPierPt({ x, z }); if (!laInBoxes(boxes, p.x, p.z, 1e-6)) deckOut++; }
+      return { bad, inSea, deckOut };
+    })())`));
+    assert.deepEqual(r, { bad: 0, inSea: 0, deckOut: 0 });
   });
 });
 
@@ -90,7 +143,7 @@ describe('LA gulls: what stands on the pier', () => {
   it('counts each instanced post where it stands, and tall rides on the pier', () => {
     const c = createGameContext([], { LA_BUILDERS: [], LA_U: 1.6, LA_SEA_Y: -0.7, THREE: require('three') });
     const fs = require('node:fs'), path = require('node:path');
-    for (const f of ['lapier.js', 'lacoast.js']) runInCtx(c, fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'));
+    for (const f of ['lamap.js', 'lapier.js', 'lacoast.js']) runInCtx(c, fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'));   // (lamap.js: the coast's laSheet and laBeachEdge)
     const r = JSON.parse(runInCtx(c, `JSON.stringify((() => {
       const W = { group: new THREE.Group(), pier: { Y: 1.0, walk: { a: { x: -60, z: -8 }, b: { x: 30, z: 8 } }, sq: { a: { x: -150, z: -30 }, b: { x: -60, z: 30 } },
         ramp: { a: { x: 30, z: -8 }, b: { x: 42, z: 8 } }, extZ: { z0: -19.2, z1: -12.8 } } };
@@ -125,10 +178,9 @@ describe('LA gulls: none is built without a clear spot', () => {
     let made = 0;
     const G0 = T.Group;
     T.Group = class extends G0 { constructor() { super(); made++; } };
-    const c = createGameContext([], { LA_BUILDERS: [], LA_U: 1.6, LA_SEA_Y: -0.7, THREE: T, LA_PLAN: { shore: 0 },
-      laSheet: () => ({ x: -260, z: 0 }), laGroundLocal: () => 0 });
+    const c = createGameContext([], { LA_BUILDERS: [], LA_U: 1.6, LA_SEA_Y: -0.7, THREE: T });
     const fs = require('node:fs'), path = require('node:path');
-    for (const f of ['lapier.js', 'lacoast.js']) runInCtx(c, fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'));
+    for (const f of ['lamap.js', 'lapier.js', 'lacoast.js']) runInCtx(c, fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'));   // (lamap.js: the coast's laSheet and laBeachEdge)
     runInCtx(c, `var W = { group: new THREE.Group(), ticks: [], promenade: { x0: 40, x1: 46 }, pier: { Y: 1.0, walk: { a: { x: -60, z: -8 }, b: { x: 30, z: 8 } },
       sq: { a: { x: -150, z: -30 }, b: { x: -60, z: 30 } }, ramp: { a: { x: 30, z: -8 }, b: { x: 42, z: 8 } }, extZ: { z0: -19.2, z1: -12.8 } } };`);
     if (spot === 'none') runInCtx(c, 'laGullBeachSpot = () => null;');

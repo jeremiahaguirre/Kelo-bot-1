@@ -338,10 +338,9 @@ registerWorkshopMachine({
         if (gather && gather.group.parent) gather.group.parent.remove(gather.group);
         if (piece.museum && Math.random() < 0.5 && Array.isArray(state.inventedCreations)) {
           const color = wsPick(['#38bdf8', '#f472b6', '#facc15', '#34d399']);
-          state.inventedCreations.unshift({ title: 'Hand-blown glass ornament', actionVerb: 'Blown in his glass studio', emoji: '🔥', x: 0, z: 0, archetype: 'custom_weld', colorHex: color, secondaryColorHex: color,
-            parts: [{ shape: 'sphere', x: 0, y: 0.6, z: 0, sx: 0.6, sy: 0.6, sz: 0.6, rx: 0, ry: 0, rz: 0, color }], createdTime: 'On display in the Museum', inMuseum: true, philosophy: 'Gathered, blown and annealed by hand.' });
-          if (typeof renderMuseum3D === 'function') renderMuseum3D();
-          showToast('🔥 Kelo-1\'s glass ornament went to his Museum');
+          // (he carries it to the Museum himself, js/workshop.js)
+          museumCarryLater({ title: 'Hand-blown glass ornament', actionVerb: 'Blown in his glass studio', emoji: '🔥', x: 0, z: 0, archetype: 'custom_weld', colorHex: color, secondaryColorHex: color,
+            parts: [{ shape: 'sphere', x: 0, y: 0.6, z: 0, sx: 0.6, sy: 0.6, sz: 0.6, rx: 0, ry: 0, rz: 0, color }], philosophy: 'Gathered, blown and annealed by hand.' });
         } else addMadeThing(piece.name, 'glass studio', { emoji: '🔥' });
         machineSkill(key, 8);
       },

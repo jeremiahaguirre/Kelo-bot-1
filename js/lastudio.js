@@ -886,7 +886,8 @@ function laDisposeObject(root) {
         if (!o) return;
         if (o.userData && o.userData.laShared) {
           // Shared crowd meshes/materials stay alive, while each clone owns its own skeleton bone texture
-          if (typeof o.traverse === 'function') o.traverse(c => { if (c.isSkinnedMesh && c.skeleton && typeof c.skeleton.dispose === 'function') c.skeleton.dispose(); });
+          // (a copy dressed in its own colours has its own material too, js/lacrowd.js laDressCopy: that goes)
+          if (typeof o.traverse === 'function') o.traverse(c => { if (c.isSkinnedMesh && c.skeleton && typeof c.skeleton.dispose === 'function') c.skeleton.dispose(); if (c.userData && c.userData.laOwnMaterial) c.material.dispose(); });
           return;
         }
         if (o.geometry && !(o.userData && o.userData.laSharedGeo)) o.geometry.dispose();

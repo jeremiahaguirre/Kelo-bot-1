@@ -1170,11 +1170,32 @@ function groundUnderTrunk(x, z, r = 0.3) {
     }
 
 // Deciduous trees, flowers and boulders around the valley (kept off paths and buildings)
+// Jeremiah (2026-12-14): no trees in front of the Workshop. The frontage of the hangar and the Workshop (their
+// fronts, the apron and the lane, out to the road) and the vehicle yard's lot west of the hangar are kept clear
+// for a real-size crown (an 8 m broadleaf, about 8 m across: 6.4 units out from its trunk), so no crown overhangs
+// them or hides the doors from the road. A tree there is not built; it still takes its draws from the seeded
+// sequence and its id, so every other tree keeps its place and id.
+const WORKSHOP_TREE_CLEAR = { crown: 6.4, rects: [
+  { minX: 20.6, maxX: 66.0, minZ: -8.0, maxZ: 14.0 },        // the hangar's and the Workshop's fronts, the apron, the lane
+  { minX: -6.2, maxX: 17.4, minZ: -31.0, maxZ: -3.0 }        // the vehicle yard's lot west of the hangar
+] };
+// (except a tree his save has built in or on: a treehouse, or a build sited at the tree, keeps its tree)
+function valleyTreeHosted(id) {
+      if (typeof state === 'undefined' || !state) return false;
+      return (state.projects || []).some(p => p && p.treeId === id) || (state.buildProjects || []).some(p => p && p.site && p.site.treeId === id);
+    }
+function inWorkshopTreeClear(x, z) {
+      const c = WORKSHOP_TREE_CLEAR.crown;
+      return WORKSHOP_TREE_CLEAR.rects.some(r => Math.hypot(Math.max(r.minX - x, 0, x - r.maxX), Math.max(r.minZ - z, 0, z - r.maxZ)) < c);
+    }
+
 function buildValleyScenery3D() {
       const leafColors = [0x4cc93b, 0x7ad94a, 0x36b37e, 0xf2a93b];
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.9 });
       // (boxes use the circle their building had before (placeR / legacy), so every seeded tree keeps its spot and id)
-      const clearOf = (x, z, r) => !worldObstacles.some(o => o.legacy ? o.legacy.some(c => Math.hypot(x - c.x, z - c.z) < c.r + r) : Math.hypot(x - o.x, z - o.z) < (o.placeR ?? o.r) + r)
+      // (a tree left out in front of the Workshop still spaces the trees after it, as if it stood: ghosts)
+      const ghosts = [];
+      const clearOf = (x, z, r) => !ghosts.some(g => Math.hypot(x - g.x, z - g.z) < g.r + r) && !worldObstacles.some(o => o.legacy ? o.legacy.some(c => Math.hypot(x - c.x, z - c.z) < c.r + r) : Math.hypot(x - o.x, z - o.z) < (o.placeR ?? o.r) + r)
         && !Object.values(TOWN_LOCATIONS).some(l => Math.hypot(x - l.x, z - l.z) < r + 2.2)
         && !(typeof inParkingArea === 'function' && inParkingArea(x, z, r))
         && !onKeloRoad(x, z, r) && !(typeof inTown === 'function' && inTown(x, z) && z < valleyFootZ(x) + 6) && z < 7.5;
@@ -1185,6 +1206,7 @@ function buildValleyScenery3D() {
         const x = Math.round((treeRng() - 0.5) * 64 * 10) / 10;
         const z = Math.round((-11 + treeRng() * 18) * 10) / 10;
         if (!clearOf(x, z, 1.4) || Math.hypot(x + 9.5, z + 7.8) < 5) continue;
+        if (inWorkshopTreeClear(x, z) && !valleyTreeHosted('tree-' + placed)) { treeRng(); ghosts.push({ x, z, r: 0.75 }); placed++; continue; }
         const gy = groundUnderTrunk(x, z);
         // Its shape has its own seed, so the placement sequence (and every tree's id) stays the same
         const tree = typeof buildNaturalLeafyTree === 'function' ? buildNaturalLeafyTree(makeRng('kelo1-tree-shape-' + placed), placed) : roundCartoonTree(trunkMat, leafColors[placed % leafColors.length]);
@@ -1204,6 +1226,7 @@ function buildValleyScenery3D() {
         const x = Math.round(side * (34 + outerRng() * 24) * 10) / 10;
         const z = Math.round((-11 + outerRng() * 18) * 10) / 10;
         if (!clearOf(x, z, 1.4)) continue;
+        if (inWorkshopTreeClear(x, z) && !valleyTreeHosted('tree-o' + outer)) { outerRng(); ghosts.push({ x, z, r: 0.75 }); outer++; continue; }
         const tree = typeof buildNaturalLeafyTree === 'function' ? buildNaturalLeafyTree(makeRng('kelo1-outer-tree-shape-' + outer), outer + 3) : roundCartoonTree(trunkMat, leafColors[outer % leafColors.length]);
         tree.position.set(x, groundUnderTrunk(x, z), z);
         tree.rotation.y = outerRng() * Math.PI;
@@ -1240,12 +1263,13 @@ function buildValleyScenery3D() {
         const x = (Math.random() - 0.5) * 60;
         const z = -10 + Math.random() * 17;
         if (!clearOf(x, z, 1.0) || groundTooSteep(x, z)) continue;
-        const rockGeo = new THREE.DodecahedronGeometry(0.4 + Math.random() * 0.4, 1);
+        const rockR = 0.4 + Math.random() * 0.4, rockGeo = new THREE.DodecahedronGeometry(rockR, 1);
         const rock = new THREE.Mesh(typeof roughenGeometry === 'function' ? roughenGeometry(rockGeo, 0.18, i + 3) : rockGeo, rockMat);
         rock.scale.y = 0.6;
         rock.position.set(x, getAnalyticalGroundHeight(x, z) + 0.15, z);
         rock.castShadow = true;
         scene.add(rock);
+        if (typeof natureRock === 'function') natureRock(rock, 'boulder', i, rockR * 2, rock.position.y - 0.15); // the Blender boulder once loaded (js/naturemodels.js)
         worldObstacles.push({ x, z, r: 0.6 });
       }
     }
@@ -1470,10 +1494,12 @@ function buildCafe3D() {
         const peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + (Math.abs(rx) % 3) * 0.06, 0), pebMat);
         peb.scale.set(1.4, 0.45, 1.1); peb.position.set(rx, ry + 0.04, rz); peb.castShadow = false;
         streetProps.add(peb);
+        if (typeof natureRock === 'function') natureRock(peb, 'pebble', Math.round(rx * 10), (0.22 + (Math.abs(rx) % 3) * 0.06) * 2.8, ry); // (js/naturemodels.js)
         if (Math.abs(rx) > 6 && Math.floor(Math.abs(rx)) % 2 === 0) {
           const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.95, 5), reedMat);
           reed.position.set(rx + 0.4, ry + 0.45, rz + 0.35); reed.rotation.z = Math.sin(rx) * 0.12; reed.castShadow = false;
           streetProps.add(reed);
+          if (typeof natureReed === 'function') natureReed(reed, ry); // a real-size cattail clump once loaded (js/naturemodels.js)
         }
       }
       scene.add(streetProps);

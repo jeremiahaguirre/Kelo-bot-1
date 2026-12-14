@@ -31,7 +31,9 @@ const WS_WING = {
   doors: { shop: { x: 5.85, w: 4.15, h: 4.9 }, hangar: { z: -10.9, w: 4.4, h: 4.9 } },
   spots: {
     rack: { x: -5.3, z: -14.7, w: 4.6 },                       // pallet racking
-    charger: { x: -7.55, z: -8.45, park: { x: -5.5, z: -8.45 } },
+    // The charger is on the shop's back wall; the truck parks in the aisle's widest stretch, forks toward
+    // door 5, where it has room to turn on the spot (a 1.6 m truck in a 2.6 m aisle: js/forklift.js)
+    charger: { x: -0.85, z: -7.78, ry: -Math.PI / 2, park: { x: -2.675, z: -10.75, rotY: Math.PI } },
     barRack: { x: 6.75, z: -14.6, w: 1.8 }                       // cantilever rack for bar stock and sheet
   }
 };
@@ -40,8 +42,16 @@ const WS_WING = {
 const WORKSHOP_LAND = {
   pad: { minX: WORKSHOP_SITE.x - WORKSHOP_SITE.w / 2 - 1.2, maxX: WORKSHOP_SITE.x + WORKSHOP_SITE.w / 2 + 1.2, minZ: WORKSHOP_SITE.z + WS_WING.z - WS_WING.d / 2 - 1.0, maxZ: WORKSHOP_SITE.z + WORKSHOP_SITE.d / 2 + 0.3 },
   lane: { minX: WORKSHOP_SITE.x + 5.85 - 2.6, maxX: WORKSHOP_SITE.x + WORKSHOP_SITE.w / 2 + 1.0, minZ: WORKSHOP_SITE.z, maxZ: 9.0 },
-  // The hangar's pad (js/workshopbuilding.js, buildWorkshopHangar3D) and its apron down to the helipad
-  hangar: { minX: 23.6, maxX: 45.6, minZ: -22.9, maxZ: -6.9 },
+  // The hangar's pad (js/workshopbuilding.js, buildWorkshopHangar3D); 24 x 17 since layout 1 (real sizes)
+  hangar: { minX: 20.6, maxX: 45.6, minZ: -25.9, maxZ: -6.9 },
+  // The apron in front of its big door: a raised, drained concrete slab (before it the ground dipped under
+  // the lake's level just outside the door), and the forklift road behind the hangar and the wing, from
+  // the hangar's rear door east to the haul road
+  apron: { minX: 23.4, maxX: 42.8, minZ: -8.0, maxZ: 0.0 },
+  road: { minX: 20.6, maxX: 63.5, minZ: -33.6, maxZ: -25.9 },
+  // Layout step 2: the north building's plot (the building, a skirt round it, and on the east side up to the
+  // pass, where its dock door opens onto the haul road)
+  north: { minX: 23.4, maxX: 51.5, minZ: -74.4, maxZ: -33.0 },
   // Task 7b, the north land (js/workshopnorth.js): a haul road up the east side of the Workshop from the
   // plant's pad, the pass cut through the range behind it, and the north yard over the crest where the
   // garage hall and the big hangar stand at the south end of the runway field. Each has its own cut
@@ -52,22 +62,71 @@ const WORKSHOP_LAND = {
   y: WORKSHOP_PAD_Y, blend: 3.2, blendNorth: 9, shore: 1.4
 };
 // Every piece of the Workshop's levelled land (the north land only once the field exists)
-const WORKSHOP_LAND_RECTS = [WORKSHOP_LAND.pad, WORKSHOP_LAND.lane, WORKSHOP_LAND.hangar, WORKSHOP_LAND.eastRoad, WORKSHOP_LAND.pass, WORKSHOP_LAND.yard];
+const WORKSHOP_LAND_RECTS = [WORKSHOP_LAND.pad, WORKSHOP_LAND.lane, WORKSHOP_LAND.hangar, WORKSHOP_LAND.apron, WORKSHOP_LAND.road, WORKSHOP_LAND.north, WORKSHOP_LAND.eastRoad, WORKSHOP_LAND.pass, WORKSHOP_LAND.yard];
 // The hangar and assembly high bay: a single big bay beside the Workshop (west, north of the
 // helipad) for his biggest projects and vehicles: an ultralight with a 10 m span (16 units), a
 // pickup with its trailer, the dump truck, the mixer truck. A wide, tall roll-up door faces the
 // helipad so a finished plane rolls straight out onto it; a bridge crane spans the whole bay.
-const WORKSHOP_HANGAR = { x: 34.6, z: -15.0, w: 21, d: 14, h: 10.5, door: { w: 18.4, h: 8.0 }, craneY: 9.2 };
+// Layout 1 (real sizes, 2026-12-08): 24 x 17 (was 21 x 14). The front door and the east wall (door 5) stay
+// where they were; the back wall moved 3 north and the west wall 3 west, so bay 1 holds the 6.6 x 9.9 m
+// ultralight with real clearance and a 3.6 m forklift lane runs beside it from the rear door to the big door.
+// The big door spans 22.8 of the 24 (a 14.25 m stacking door, 0.375 m of wall each side) so both the plane in
+// bay 1 and the forklift in the lane come straight out onto the apron.
+const WORKSHOP_HANGAR = { x: 33.1, z: -16.5, w: 24, d: 17, h: 10.5, door: { w: 22.8, h: 8.0 }, craneY: 9.2, rearDoor: { x: 8.8, w: 6.7, h: 4.9 } };
 // What is marked out on the hangar floor (hangar-local x, z; w across x, d along z). Build bays take
 // the assembly builds, parking bays take vehicles, the lane is the drive-through and forklift lane
 // to the north wing (its door is in the hangar's east wall). 7b can widen the hangar and add bays here.
 const WORKSHOP_HANGAR_BAYS = [
-  { key: 'build1', kind: 'build', label: 'BUILD BAY 1  •  AIRCRAFT, 10 M SPAN', x: -2.15, z: -2.0, w: 16, d: 9.7 },
-  { key: 'build2', kind: 'build', label: 'BUILD BAY 2', x: -6.6, z: 4.9, w: 7.0, d: 3.6 },
-  { key: 'park1', kind: 'parking', label: 'PARKING 1', x: 1.5, z: 4.9, w: 8.8, d: 3.6, ry: 0 },
-  { key: 'park2', kind: 'parking', label: 'PARKING 2', x: 8.3, z: 2.9, w: 4.0, d: 7.6, ry: Math.PI / 2, lane: true },
-  { key: 'lane', kind: 'lane', label: 'DRIVE-THROUGH  •  FORKLIFT', x: 8.3, z: -3.9, w: 4.0, d: 5.8 }
+  // (bay 1: 10.6 x 7.9 m, the ultralight's 9.87 m span with 0.37 m a side and its 6.63 m with 0.64 m fore and aft)
+  { key: 'build1', kind: 'build', label: 'BUILD BAY 1  •  AIRCRAFT, 10 M SPAN', x: -2.7, z: -1.85, w: 17, d: 12.7 },
+  { key: 'build2', kind: 'build', label: 'BUILD BAY 2', x: -7.6, z: 6.5, w: 7.0, d: 3.6 },
+  { key: 'park1', kind: 'parking', label: 'PARKING 1', x: 0.9, z: 6.5, w: 8.8, d: 3.6, ry: 0 },
+  // (the lane: 5.8 wide, the 3.5 m forklift aisle with its margin, from the rear door to the big door)
+  { key: 'lane', kind: 'lane', label: 'DRIVE-THROUGH  •  FORKLIFT', x: 8.8, z: 0.05, w: 5.8, d: 16.5 }
 ];
+// Layout step 2 (real sizes, 2026-12-08): the north building, across the forklift road from the hangar.
+// 16.6 x 25 m (26.5 x 40 units), three storeys: floor 1 additive (zone A) and the CNC routers (zone B),
+// floor 2 electronics (D) and the garage (E), floor 3 glass (F) and wood (G). Not built by Kelo: it is
+// part of the world. Local coordinates: x east, z south (the south wall faces the road). Its south door is
+// straight across the road from the hangar's rear door, so the forklift crosses without turning; its dock
+// door on the east side opens onto the pass and the haul road; the freight lift (a 2.5 x 5.0 m cab) is in
+// the north-west corner. Aisles are 3.5 m (5.6 units) clear; every P/D point is a 1.2 x 1.0 m pallet spot
+// at an aisle edge, approached square to the aisle.
+const NORTH_BUILDING = {
+  x: 37.25, z: -53.6, w: 26.5, d: 40, h: 20.0, rise: 1.4,
+  floors: [0.12, 7.2, 13.6],                                   // floor tops above the pad (3.5 m+ clear on floor 1)
+  doors: {
+    south: { x: 4.65, w: 6.7, h: 4.9 },                         // (world x 41.9: the hangar's rear door's line)
+    dock: { z: 8.6, w: 6.7, h: 4.9 }                            // on the east wall (world z -45)
+  },
+  lift: { x: -10.5, z: -15, w: 4.0, d: 8.0 },                   // the cab's shaft, open to the east
+  // floor 1's aisles: the main aisle from the south door to the north wall, a cross aisle to the dock and
+  // one to the lift landing (which ends at the lift, so its T with the main aisle is the turnaround)
+  aisles: [
+    { key: 'main', x: 4.65, z: 0, w: 5.6, d: 39.2 },
+    { key: 'dock', x: 10.33, z: 8.6, w: 5.75, d: 5.6 },
+    { key: 'lift', x: -2.6, z: -15, w: 9.3, d: 5.6 }
+  ],
+  dockApron: { minX: 50.5, maxX: 56.5, minZ: -50.0, maxZ: -40.0 },          // world: concrete from the dock door onto the pass
+  zones: { A: { label: 'A  ADDITIVE', x: -6.1, z: 2.0, w: 14.3, d: 22.4 }, B: { label: 'B  CNC ROUTERS', x: 10.33, z: -4.0, w: 5.75, d: 16.6 } }
+};
+// The P/D points of floor 1 (local): pallet spots along the aisle edges, each with the side it is
+// approached from (ry: the truck's heading as it comes in, forks first)
+function northBuildingPD() {
+      const B = NORTH_BUILDING, main = B.aisles[0], out = [];
+      const west = main.x - main.w / 2, east = main.x + main.w / 2, half = 0.8;
+      // zone A along the main aisle's west edge, every 4 units
+      for (let z = 16; z >= -9; z -= 4.2) out.push({ key: `A${out.length + 1}`, zone: 'A', x: west - half - 0.15, z, ry: Math.PI });
+      // zone B along its east edge, north of the dock aisle
+      const nB = out.length;
+      for (let z = 3.6; z >= -11; z -= 4.2) out.push({ key: `B${out.length - nB + 1}`, zone: 'B', x: east + half + 0.15, z, ry: 0 });
+      // the dock (just inside its door) and the lift's landing (on the cab's floor)
+      out.push({ key: 'dock', zone: 'dock', x: B.w / 2 - 2.2, z: B.doors.dock.z + 1.8, ry: 0 });
+      out.push({ key: 'lift', zone: 'lift', x: B.lift.x, z: B.lift.z, ry: Math.PI });
+      return out;
+    }
+function northBuildingToWorld(lx, lz) { return { x: NORTH_BUILDING.x + lx, z: NORTH_BUILDING.z + lz }; }
+
 const WS_F1 = 0.12;                      // floor 1 top, above the pad
 const WS_F2 = 5.4;                       // floor 2 deck top
 const WS_F3 = 13.0;                      // floor 3 deck top (glass studio and woodshop)
@@ -83,7 +142,8 @@ const WS_LIFT_GATE = 6.0;                // where he steps on and off the platfo
 const WS_DOORS = {
   vehicle: { x: 5.85, w: 4.15, h: 4.9 },
   hangar: { x: -5.95, w: 3.6, h: 4.9 },
-  person: { x: 0.3, w: 1.5, h: 3.1 }
+  // Staff door: 1.5 x 3.4 units = 0.94 x 2.13 m, a standard 36 x 84 in. (0.91 x 2.13 m) commercial door
+  person: { x: 0.3, w: 1.5, h: 3.4 }
 };
 const WORKSHOP_MACHINES = {};            // key -> machine definition (registerWorkshopMachine)
 
@@ -93,8 +153,8 @@ const WORKSHOP_MACHINES = {};            // key -> machine definition (registerW
 const WORKSHOP_STATIONS = {
   weld: { local: { x: -2.8, z: -17.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 2.2 }, label: 'Welding Studio' },
   bench: { local: { x: 2.8, z: -17.6 }, floor: 1, rotY: 0, size: { w: 3.2, d: 1.8 }, label: 'Work Bench' },
-  assembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 16, d: 9.7 }, label: 'Hangar build bay 1', world: { x: 34.6 - 2.15, z: -15.0 - 2.0 } },
-  assembly2: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 7.0, d: 3.6 }, label: 'Hangar build bay 2', world: { x: 34.6 - 6.6, z: -15.0 + 4.9 } },
+  assembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 17, d: 12.7 }, label: 'Hangar build bay 1', world: { x: 33.1 - 2.7, z: -16.5 - 1.85 } },
+  assembly2: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 7.0, d: 3.6 }, label: 'Hangar build bay 2', world: { x: 33.1 - 7.6, z: -16.5 + 6.5 } },
   smallAssembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 4.6 }, label: 'Small-parts assembly bay' },
   electronics: { local: { x: -2.9, z: -2.75 }, floor: 2, rotY: 0, size: { w: 1.6, d: 0.7 }, label: 'Electronics bench' },
   garage: { local: { x: 5.85, z: -2.0 }, floor: 2, rotY: 0, size: { w: 3.8, d: 8.4 }, label: 'Garage lift bay' }
@@ -113,9 +173,13 @@ function workshopRectDist(r, x, z) {
 // to the north); off the end of the lane it shelves down to the lake bed as a beach.
 function workshopLandAt(x, z, base) {
       const L = WORKSHOP_LAND;
+      // (under the apron, its threshold and the forklift road the ground comes up to just under the slab's
+      // top, so Kelo, his vehicles and the plane stand on the slab, not 0.05-0.12 below it)
+      const slab = workshopSlabTopAt(x, z);
+      if (slab !== null) return slab - 0.03;
       let k = 1;
       // (the north land and its slopes are all north of z -5: skip it for the valley's points)
-      const rects = z > -5 ? WORKSHOP_LAND_RECTS.slice(0, 3) : WORKSHOP_LAND_RECTS;   // (the pass's mouth eases over 8 units, so z > -15.6 is never touched)
+      const rects = z > -5 ? WORKSHOP_LAND_RECTS.slice(0, 4) : WORKSHOP_LAND_RECTS;   // (the pass's mouth eases over 8 units, so z > -15.6 is never touched)
       rects.forEach(r => {
         const d = workshopRectDist(r, x, z);
         const blend = d.dzS > 0 && r.blendS ? r.blendS : r.blend || (d.dzN > 0 ? L.blendNorth : d.dzS > 0 && r === L.lane ? L.shore : L.blend);
@@ -129,6 +193,22 @@ function workshopLandAt(x, z, base) {
 // (the name scene.js asks for)
 function workshopPadAt(x, z, base) {
       return workshopLandAt(x, z, base);
+    }
+
+// The top of the hangar's apron, its threshold and the forklift road (layout 1) at a world point, or null
+// off them: these slabs sit above the levelled ground (buildWorkshopHangar3D), so anything driven on them
+// stands on their top, not on the ground. Threshold and apron 0.12 above the pad at the door, the apron
+// falling 1.5% to its drain; the road 0.05 above it.
+function workshopSlabTopAt(x, z) {
+      const H = WORKSHOP_HANGAR, L = WORKSHOP_LAND, front = H.z + H.d / 2, back = H.z - H.d / 2;
+      const A = L.apron, R = L.road;
+      if (Math.abs(x - H.x) < H.door.w / 2 + 1 && z >= front && z <= front + 1.2) return L.y + 0.12;
+      if (A && x > A.minX && x < A.maxX && z > front + 1.2 && z < A.maxZ) return L.y + 0.12 - (z - front - 1.2) * 0.015;
+      if (R && x > R.minX && x < R.maxX && z > R.minZ && z < back) return L.y + 0.05;
+      // (and the north building's dock apron, layout step 2)
+      const DA = typeof NORTH_BUILDING !== 'undefined' ? NORTH_BUILDING.dockApron : null;
+      if (DA && x > DA.minX && x < DA.maxX && z > DA.minZ && z < DA.maxZ) return L.y + 0.05;
+      return null;
     }
 
 function inWorkshopSite(x, z, pad = 0) {
@@ -296,17 +376,21 @@ function wsPanel(parent, w, h, d, mat, x, y, z, tile = 2.4) {
 
 // A wall along x (front/back) or z (sides) from a to b, with openings [{ c, w, h, y0 }]
 function wsWallWithOpenings(parent, axis, fixed, a, b, h, thick, mat, openings, tile, list) {
+      // Openings may overlap along the wall (a door under a long window band): the wall is cut into strips
+      // at every opening edge, and each strip is solid only where no opening covers it, so a window's
+      // below-sill panel never closes a door under it
+      const cuts = [a, b];
+      openings.forEach(o => { cuts.push(Math.max(a, Math.min(b, o.c - o.w / 2)), Math.max(a, Math.min(b, o.c + o.w / 2))); });
+      const xs = [...new Set(cuts)].sort((p, q) => p - q);
       const segs = [];
-      let cur = a;
-      openings.slice().sort((p, q) => p.c - q.c).forEach(o => {
-        const o0 = o.c - o.w / 2, o1 = o.c + o.w / 2;
-        if (o0 > cur) segs.push([cur, o0, 0, h]);
-        // Above the opening (and below it, for windows)
-        segs.push([o0, o1, (o.y0 || 0) + o.h, h]);
-        if (o.y0) segs.push([o0, o1, 0, o.y0]);
-        cur = o1;
-      });
-      if (cur < b) segs.push([cur, b, 0, h]);
+      for (let i = 0; i < xs.length - 1; i++) {
+        const s0 = xs[i], s1 = xs[i + 1], mid = (s0 + s1) / 2;
+        const holes = openings.filter(o => mid > o.c - o.w / 2 && mid < o.c + o.w / 2)
+          .map(o => [o.y0 || 0, (o.y0 || 0) + o.h]).sort((p, q) => p[0] - q[0]);
+        let y = 0;
+        holes.forEach(([h0, h1]) => { if (h0 > y) segs.push([s0, s1, y, Math.min(h0, h)]); y = Math.max(y, h1); });
+        if (y < h) segs.push([s0, s1, y, h]);
+      }
       segs.forEach(([s0, s1, y0, y1]) => {
         if (s1 - s0 < 0.01 || y1 - y0 < 0.01) return;
         const len = s1 - s0, mid = (s0 + s1) / 2;
@@ -401,6 +485,14 @@ function buildWorkshop3D() {
       const floorMat = new THREE.MeshStandardMaterial({ color: 0xb9bab5, roughness: 0.55, metalness: 0.05, map: conc });
       const slat = wsSlatTexture();
       const doorMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.45, metalness: 0.45, map: slat, bumpMap: slat, bumpScale: 0.02 });
+      // Weathering (M15): a splash band of road dirt up the foot of the walls and doors, worn edges, a
+      // little mottling, and scuffs on the floors (js/heavykit.js hvGrime, heights from the ground)
+      if (typeof hvGrime === 'function') {
+        [cladding, cladDark, cladFront, cladFrontDark].forEach(m => hvGrime(m, { world: true, top: 1.5, dirt: 0.42, wear: 0.25, mottle: 0.12, scale: 0.35 }));
+        hvGrime(plinth, { world: true, top: 1.0, dirt: 0.5, wear: 0.4, mottle: 0.2, scale: 0.35 });
+        hvGrime(doorMat, { world: true, top: 1.2, dirt: 0.45, wear: 0.35, mottle: 0.1, scale: 0.35 });
+        hvGrime(floorMat, { world: true, top: 0.01, dirt: 0.35, wear: 0, mottle: 0.18, scale: 0.22, dirtColor: 0x5a5148 });
+      }
       const steel = mmMat('steel'), yellow = mmMat('yellow');
       const glassMat = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.38, emissive: 0xffd9a0, emissiveIntensity: 0 });
       wsWindowGlass.push(glassMat);
@@ -590,15 +682,17 @@ function buildWorkshop3D() {
       if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(ridge);
       // Roof exhaust turbine vents (hidden cleanly with cutawayRoofMeshes)
       const roofSpinners = [];
+      const ventGroups = [];
       [-4.2, 4.2].forEach(vx => {
         const vGroup = mmGroup(wsGroup, vx, WS_EAVE + 0.82, -2.2);
+        ventGroups.push(vGroup);
         mmBox(vGroup, 0.72, 0.35, 0.72, ductMat, 0, 0, 0);
         const turb = mmCyl(vGroup, 0.32, 0.38, ductMat, 0, 0.52, 0);
         mmCyl(vGroup, 0.42, 0.1, strapMat, 0, 0.74, 0);
         roofSpinners.push(turb);
         if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(vGroup);
       });
-      exhaustPuffs.onBeforeRender = () => {
+      wsFrameHook(exhaustPuffs, () => {
         const busy = (typeof state !== 'undefined' && state.isBuilding) || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning));
         const now = performance.now() * 0.001;
         const spin = busy ? 7.5 : 1.4;
@@ -611,7 +705,7 @@ function buildWorkshop3D() {
           p.scale.setScalar(0.8 + u * 1.4);
           p.material.opacity = (1 - u) * 0.32;
         });
-      };
+      });
       if (typeof dressBuilding === 'function') dressBuilding(wsGroup, [[roofMat, 'metalroof', 1.2], [plinth, 'stone', 2]]);
 
       // Structure inside: steel columns along the walls and roof trusses
@@ -633,7 +727,7 @@ function buildWorkshop3D() {
       mmCyl(hook10, 0.01, 3.5, steel, 0, -1.7, 0);
       mmBox(hook10, 0.22, 0.28, 0.14, yellow, 0, -3.45, 0);
       mmLabel(crane, '10 T', 0.5, 0.2, 1.6, 0.25, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
-      crane.onBeforeRender = () => {
+      wsFrameHook(crane, () => {
         const busy = (typeof state !== 'undefined' && state.isBuilding) || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning));
         const t = performance.now();
         craneBeaconMat.emissiveIntensity = busy ? (1.0 + 0.9 * Math.sin(t * 0.009)) : 0.05;
@@ -642,7 +736,7 @@ function buildWorkshop3D() {
           trolley10.position.x = Math.sin(t * 0.0011) * 0.95;
           hook10.position.y = -0.35 + Math.sin(t * 0.0016) * 0.45;
         }
-      };
+      });
       wsGroup.userData.crane = crane;
       // Rolling red tool cart & metal scrap/swarf bin on Floor 1
       const cart = mmGroup(wsGroup, -1.8, WS_F1, 2.2);
@@ -816,8 +910,17 @@ function buildWorkshop3D() {
         if (!wsLights.some(l => l.mesh.material === lensMat)) wsLights.push({ mesh: lens });
       };
       for (let x = -hx + 0.3; x <= hx - 0.2; x += W / 5) [-4.5, 0, 4.5].forEach(z => fixture(x, WS_EAVE - 0.63, z));
-      // (no real point lights: each one would make every material in the world dearer to draw)
-      wsGroup.userData.lamps = [];
+      // Real light from the high-bays: one point light over the shop floor, one over the north wing and one
+      // over the hangar, like his house's room lamp (js/house.js). They stay in the scene and are only
+      // turned up and down (wsUpdateLighting), so switching them never recompiles a material; three
+      // more lights is the cost of lit interiors.
+      const lampCfg = KELO_LIGHTING.lamps, hl = wsHangarLocal(), wbx = wsWingBounds();
+      const bay = (cfg, x, y, z) => { const p = new THREE.PointLight(0xf1f5ff, 0, cfg.distance, cfg.decay); p.position.set(x, y, z); p.userData.full = cfg.intensity; wsGroup.add(p); return p; };
+      wsGroup.userData.lamps = [
+        bay(lampCfg.workshopBay, 0, WS_F1 + 4.6, 0),
+        bay(lampCfg.workshopBay, (wbx.x0 + wbx.x1) / 2, WS_F1 + 4.4, (wbx.z0 + wbx.z1) / 2),
+        bay(lampCfg.hangarBay, (hl.x0 + hl.x1) / 2, WS_F1 + 8.6, (hl.z0 + hl.z1) / 2)
+      ];
 
       // The work stations other systems can move into
       buildWorkshopStations();
@@ -825,7 +928,7 @@ function buildWorkshop3D() {
       buildWorkshopWing3D({ cladding, cladDark, plinth, floorMat, doorMat, trim, glassMat, roofMat, lensMat });
 
       wsMergeStatic(wsGroup, new Set([...wsFrontFade, ...wsDeckMeshes, ...wsDeck3Meshes, ...(typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : [])]),
-        [wsLift, crane, ...Object.values(doors), ...Object.values(WORKSHOP_STATIONS).map(st => st.group).filter(Boolean), wsGroup.userData.ram]);
+        [wsLift, crane, ...ventGroups, exhaustPuffs, ...Object.values(doors), ...Object.values(WORKSHOP_STATIONS).map(st => st.group).filter(Boolean), wsGroup.userData.ram]);
       wsFloor1 = mmGroup(wsGroup, 0, WS_F1, 0);
       wsFloor2 = mmGroup(wsGroup, 0, WS_F2, 0);
       wsFloor3 = mmGroup(wsGroup, 0, WS_F3, 0);
@@ -853,6 +956,25 @@ function buildWorkshop3D() {
 
 // Fewer draw calls: the building's many fixed little parts (trim, mullions, railings, columns...) are
 // baked into one mesh per material. Anything that moves or fades is left alone.
+// Animated parts of the buildings (cranes, beacons, roof turbines, exhaust puffs), run from the one frame
+// loop (keloEveryFrame): onBeforeRender is never called on a THREE.Group. A hook runs only while its object
+// is in the scene and shown, and is dropped once its object has been removed.
+const wsFrameHooks = [];
+let wsFrameHooked = false;
+function wsFrameHook(obj, fn) {
+      wsFrameHooks.push({ obj, fn });
+      if (!wsFrameHooked && typeof keloEveryFrame === 'function') { wsFrameHooked = true; keloEveryFrame(wsFrameTick); }
+    }
+function wsFrameTick() {
+      for (let i = wsFrameHooks.length - 1; i >= 0; i--) {
+        const h = wsFrameHooks[i];
+        let o = h.obj, shown = true;
+        while (o && o.parent) { if (!o.visible) { shown = false; break; } o = o.parent; }
+        if (!o || !o.isScene) { if (!h.obj.parent) wsFrameHooks.splice(i, 1); continue; }
+        if (shown) h.fn();
+      }
+    }
+
 function wsMergeStatic(root, keep, keepTrees) {
       root.updateMatrixWorld(true);
       const skip = new Set();
@@ -1074,15 +1196,48 @@ function buildWorkshopHangar3D() {
       const floorMat = new THREE.MeshStandardMaterial({ color: 0xb9bab5, roughness: 0.55, metalness: 0.05, map: wsConcreteTexture() });
       const slat = wsSlatTexture();
       const doorMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.45, metalness: 0.45, map: slat, bumpMap: slat, bumpScale: 0.02 });
+      // Weathered like the Workshop (M15)
+      if (typeof hvGrime === 'function') {
+        [clad, band].forEach(m => hvGrime(m, { world: true, top: 1.5, dirt: 0.42, wear: 0.25, mottle: 0.12, scale: 0.35 }));
+        hvGrime(plinth, { world: true, top: 1.0, dirt: 0.5, wear: 0.4, mottle: 0.2, scale: 0.35 });
+        hvGrime(doorMat, { world: true, top: 1.2, dirt: 0.45, wear: 0.35, mottle: 0.1, scale: 0.35 });
+        hvGrime(floorMat, { world: true, top: 0.01, dirt: 0.35, wear: 0, mottle: 0.18, scale: 0.22, dirtColor: 0x5a5148 });
+      }
       const yellow = mmMat('yellow'), navy = mmMat('navy');
       wsPanel(g, H.w + 0.6, 0.38, H.d + 0.6, plinth, 0, -0.3, 0, 3).castShadow = false;
       const hfloor = wsPanel(g, H.w - 0.2, 0.04, H.d - 0.2, floorMat, 0, 0.08, 0, 3.2);
       hfloor.castShadow = false;
-      wsPanel(g, H.door.w + 2, 0.06, 1.2, floorMat, 0, -0.04, hz + 0.6, 3.2).castShadow = false;
+      // (the threshold, level with the hangar floor's top at 0.12)
+      wsPanel(g, H.door.w + 2, 0.06, 1.2, floorMat, 0, 0.06, hz + 0.6, 3.2).castShadow = false;
+      // The apron (layout 1): a 150 mm concrete slab on a gravel base over raised fill, its top level with the
+      // hangar floor at the door and falling 1.5% to a drain channel at the lake edge, a low edge beam beyond
+      // (it stays above the levelled ground, at 0, all the way out: 0.12 at the door, 0.02 at the drain)
+      const A = WORKSHOP_LAND.apron;
+      if (A) {
+        const aw = A.maxX - A.minX, ad = A.maxZ - (H.z + hz) - 1.2, ax = (A.minX + A.maxX) / 2 - H.x, az0 = hz + 1.2;
+        const fall = ad * 0.015;
+        const apron = new THREE.Mesh(wsUV(new THREE.BoxGeometry(aw, 0.25, ad), 3.2), floorMat);
+        apron.rotation.x = Math.atan2(fall, ad);
+        apron.position.set(ax, 0.12 - 0.125 - fall / 2, az0 + ad / 2);
+        apron.receiveShadow = true;
+        g.add(apron);
+        mmBox(g, aw, 0.03, 0.25, 'dark', ax, 0.1 - fall + 0.005, az0 + ad - 0.35);       // drain channel grate
+        mmBox(g, aw, 0.3, 0.3, plinth, ax, 0.1 - fall - 0.2, az0 + ad + 0.1);           // edge beam
+      }
+      // The forklift road behind the hangar and the wing (layout 1), concrete, with its centre line
+      const R = WORKSHOP_LAND.road;
+      if (R) {
+        // (up to the hangar's back wall, so the rear door opens straight onto it; its top level with the
+        // apron's, just above the levelled ground, so the ground never shows through)
+        const rw = R.maxX - R.minX, z1 = H.z - hz, rd = z1 - R.minZ, cz = (R.minZ + R.maxZ) / 2 - 0.3 - H.z;
+        wsPanel(g, rw, 0.06, rd, floorMat, (R.minX + R.maxX) / 2 - H.x, -0.01, (R.minZ + z1) / 2 - H.z, 3.2).castShadow = false;
+        mmBox(g, rw - 1, 0.008, 0.12, yellow, (R.minX + R.maxX) / 2 - H.x, 0.052, cz);
+      }
       const t = 0.16;
       // Front: the big door; back and sides: windows high up; a dark band under the eaves
       wsWallWithOpenings(g, 'x', hz, -hx, hx, H.h - 1.5, t, clad, [{ c: 0, w: H.door.w, h: H.door.h }], 1.28);
-      wsWallWithOpenings(g, 'x', -hz, -hx, hx, H.h - 1.5, t, clad, [{ c: 0, w: H.w - 3, h: 1.4, y0: 6.6 }], 1.28);
+      // (back: the rear roll-up door onto the forklift road, on the lane's line, under the window strip)
+      wsWallWithOpenings(g, 'x', -hz, -hx, hx, H.h - 1.5, t, clad, [{ c: 0, w: H.w - 3, h: 1.4, y0: 6.6 }, ...(H.rearDoor ? [{ c: H.rearDoor.x, w: H.rearDoor.w, h: H.rearDoor.h }] : [])], 1.28);
       // (the east wall has door 5 through to the Workshop's north wing, on the line of its aisle)
       const wingDoorZ = WORKSHOP_SITE.z + WS_WING.doors.hangar.z - H.z, wingDoor = { c: wingDoorZ, w: WS_WING.doors.hangar.w, h: WS_WING.doors.hangar.h };
       [-hx, hx].forEach(x => wsWallWithOpenings(g, 'z', x, -hz, hz, H.h - 1.5, t, clad, [{ c: 0, w: H.d - 3, h: 1.4, y0: 6.6 }, ...(x > 0 ? [wingDoor] : [])], 1.28));
@@ -1104,13 +1259,28 @@ function buildWorkshopHangar3D() {
         mmBox(g, 0.18, 1.8, 0.22, mmMat('hazard'), s * (H.door.w / 2 + 0.08), 0, hz + 0.02);
         mmCyl(g, 0.13, 1.0, yellow, s * (H.door.w / 2 + 0.6), 0.5, hz + 0.9);
       });
+      // The rear door (layout 1), onto the forklift road: coil box, the rolled-up curtain, guide rails with
+      // hazard bands, bollards outside and its sign
+      if (H.rearDoor) {
+        const R = H.rearDoor;
+        mmBox(g, R.w + 0.6, 0.7, 0.55, navy, R.x, R.h, -hz + 0.1);
+        const rc = new THREE.Mesh(wsUV(new THREE.BoxGeometry(R.w, 0.6, 0.05), 1.2), doorMat);
+        rc.position.set(R.x, R.h - 0.3, -hz - 0.05);
+        g.add(rc);
+        [-1, 1].forEach(s => {
+          mmBox(g, 0.14, R.h, 0.2, 'steel', R.x + s * (R.w / 2 + 0.07), 0, -hz);
+          mmBox(g, 0.16, 1.5, 0.22, mmMat('hazard'), R.x + s * (R.w / 2 + 0.07), 0, -hz - 0.02);
+          mmCyl(g, 0.12, 1.0, yellow, R.x + s * (R.w / 2 + 0.5), 0.5, -hz - 0.9);
+        });
+        mmLabel(g, 'REAR DOOR  FORKLIFT ROAD', 2.4, 0.22, R.x, R.h + 0.5, -hz - 0.12, { bg: '#facc15', fg: '#111827', ry: Math.PI });
+      }
       const sign = makeSignMesh('HANGAR & ASSEMBLY', { bg: '#1e3a5f', fg: '#f8fafc', width: 6.4, height: 0.8 });
       sign.position.set(0, H.h - 0.75, hz + 0.1);
       g.add(sign);
       // Outside: panel joints, flashing, gutters, downspouts, a rake trim and lamps (the east wall
       // stands against the Workshop and its north wing, so it stays plain)
       wsExteriorDetail(g, { W: H.w, D: H.d, eave: H.h, rise: 1.0, trim: navy,
-        walls: [{ side: 'west', a: -hz, b: hz, y0: 0.35, flash: true }, { side: 'back', a: -hx, b: hx, y0: 0.35, flash: true },
+        walls: [{ side: 'west', a: -hz, b: hz, y0: 0.35, flash: true }, { side: 'back', a: -hx, b: hx, y0: 0.35, flash: true, ...(H.rearDoor ? { skip: [[H.rearDoor.x - H.rearDoor.w / 2, H.rearDoor.x + H.rearDoor.w / 2]] } : {}) },
           { side: 'front', a: -hx, b: hx, y0: 0.35, flash: true, skip: [[-H.door.w / 2, H.door.w / 2]] }],
         gutter: [-hx - 0.4, hx + 0.2], rakes: [-1],
         spouts: [[-hx, hz - 0.45, -1, 0], [-hx + 0.45, -hz, 0, -1], [hx - 0.45, -hz, 0, -1]],
@@ -1149,7 +1319,7 @@ function buildWorkshopHangar3D() {
       mmCyl(hook, 0.012, 3.0, 'steel', 0, -1.5, 0);
       mmBox(hook, 0.3, 0.3, 0.15, yellow, 0, -3.1, 0);
       mmLabel(crane, '20 T', 0.6, 0.3, 0.62, 0.3, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
-      crane.onBeforeRender = () => {
+      wsFrameHook(crane, () => {
         const busy = (typeof state !== 'undefined' && state.isBuilding)
           || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning))
           || (typeof makerJob !== 'undefined' && Boolean(makerJob));
@@ -1160,7 +1330,7 @@ function buildWorkshopHangar3D() {
           trolley.position.z = Math.sin(t * 0.00095) * (H.d * 0.22);
           hook.position.y = -0.1 - (0.5 + 0.5 * Math.sin(t * 0.0014)) * 1.1;
         }
-      };
+      });
       g.userData.crane = crane;
       g.userData.hook = hook;
       // Lights under the trusses, facing down
@@ -1214,7 +1384,7 @@ function buildWorkshopHangar3D() {
       // Walls are solid; the inside and the door are open to walk and drive through
       // (thin wall boxes, js/scene.js obstacleWall; the door gaps stay open)
       const ws = { workshop: true };
-      addObstacle(obstacleWall(H.x - hx, H.z - hz, H.x + hx, H.z - hz, 0.6, [], ws),
+      addObstacle(obstacleWall(H.x - hx, H.z - hz, H.x + hx, H.z - hz, 0.6, H.rearDoor ? [[hx + H.rearDoor.x - H.rearDoor.w / 2 - 0.2, hx + H.rearDoor.x + H.rearDoor.w / 2 + 0.2]] : [], ws),
         obstacleWall(H.x - hx, H.z - hz, H.x - hx, H.z + hz, 0.6, [], ws),
         obstacleWall(H.x + hx, H.z - hz, H.x + hx, H.z + hz, 0.6, [[wingDoorZ + hz - wingDoor.w / 2 - 0.2, wingDoorZ + hz + wingDoor.w / 2 + 0.2]], ws),
         obstacleWall(H.x - hx, H.z + hz, H.x + hx, H.z + hz, 0.6, [[hx - H.door.w / 2 - 0.3, hx + H.door.w / 2 + 0.3]], ws));
@@ -1242,6 +1412,21 @@ function workshopHangarBays(kind) {
 // { x, y, z } its centre on the floor, { w, d } the marked bay (w across x), the crane's hook height,
 // and the door it rolls out through (centre, width, height, facing +z onto the helipad).
 // workshopAssemblyBay(2) is the second, smaller build bay.
+// Is (x, z) within `pad` of one of the Workshop's buildings (the shop, its north wing, the hangar, the
+// north yard's garage hall and big hangar)? From the layout constants alone, so it answers at load time,
+// before any of them is built (the parking overflow runs then)
+function workshopBuildingAt(x, z, pad = 0) {
+      const S = WORKSHOP_SITE;
+      const rects = [
+        { x: S.x, z: S.z, w: S.w, d: S.d },
+        { x: S.x + WS_WING.x, z: S.z + WS_WING.z, w: WS_WING.w, d: WS_WING.d },
+        WORKSHOP_HANGAR
+      ];
+      if (typeof GARAGE_HALL !== 'undefined') rects.push(GARAGE_HALL);
+      if (typeof NORTH_HANGAR !== 'undefined') rects.push(NORTH_HANGAR);
+      return rects.some(r => Math.abs(x - r.x) < r.w / 2 + pad && Math.abs(z - r.z) < r.d / 2 + pad);
+    }
+
 function workshopAssemblyBay(n = 1) {
       const H = WORKSHOP_HANGAR, bay = workshopHangarBays('build')[n - 1] || workshopHangarBays('build')[0];
       return {
@@ -1466,6 +1651,8 @@ function wsUpdateLighting() {
       const near = camera && camera.position.distanceTo(wsGroup.position) < 45;
       const on = near || night || workshopTrip.active;
       wsLights.forEach(l => { l.mesh.material.emissiveIntensity = l.outdoor ? (night ? 1.6 : 0.1 + 1.4 * duskDark) : (on ? 1.4 : 0.2); });
+      // (the bay lights: on with the high-bays, a little softer with the roofs cut away, as at his house)
+      (wsGroup.userData.lamps || []).forEach(p => { p.intensity = on ? p.userData.full * (state.roofCutaway ? 0.68 : 1) : 0; });
       wsWindowGlass.forEach(m => { m.emissiveIntensity = 0.78 * duskDark; });
     }
 
@@ -1548,6 +1735,11 @@ function workshopSite() {
       const wb = wsWingBounds();
       for (let x = wb.x0 + 0.6; x <= wb.x1 - 0.5; x += 0.9) for (let z = wb.z0 + 0.6; z <= wb.z1 - 0.5; z += 0.9) nodes.push({ x, z, wing: true });
       [-1, 0, 1].forEach(k => nodes.push({ x: WS_WING.doors.shop.x + k * 1.2, z: wb.z1, wing: true }));
+      // the hangar (floor 1, through door 5 in the wing's west wall; a coarser grid, it is open floor)
+      // and the way through door 5
+      const hl = wsHangarLocal(), hd = WS_WING.doors.hangar;
+      for (let x = hl.x0 + 0.9; x <= hl.x1 - 0.6; x += 1.5) for (let z = hl.z0 + 0.9; z <= hl.z1 - 0.6; z += 1.5) nodes.push({ x, z, wing: true, hangar: true });
+      [-0.8, 0, 0.8].forEach(k => [hl.x1 - 0.7, (hl.x1 + wb.x0) / 2, wb.x0 + 0.7].forEach(x => nodes.push({ x, z: hd.z + k, wing: true })));
       return {
         key: 'workshop', name: 'Workshop', group: wsGroup, w: WORKSHOP_SITE.w, d: WORKSHOP_SITE.d, floorY: WS_F1,
         hatch: { x: WS_LIFT.x, z: WS_LIFT.z }, entryAngle: Math.PI / 2,
@@ -1559,21 +1751,129 @@ function workshopSite() {
       };
     }
 
+// The hangar on the Workshop's own grid (x, z from the Workshop's centre). Its east wall stands
+// against the north wing's west wall (and the shop's), with door 5 through to the wing's aisle.
+function wsHangarLocal() {
+      const S = WORKSHOP_SITE, H = WORKSHOP_HANGAR;
+      return { x0: H.x - H.w / 2 - S.x, x1: H.x + H.w / 2 - S.x, z0: H.z - H.d / 2 - S.z, z1: H.z + H.d / 2 - S.z, doorX: H.x - S.x, doorW: H.door.w };
+    }
+
+// Which part of the Workshop's ground floor a world point is in: 'shop', 'wing', 'hangar', or null
+function workshopAreaAt(x, z) {
+      const S = WORKSHOP_SITE, lx = x - S.x, lz = z - S.z, b = wsWingBounds(), h = wsHangarLocal();
+      if (Math.abs(lx) < WS_IN.x && Math.abs(lz) < WS_IN.z) return 'shop';
+      if (lx > b.x0 + 0.15 && lx < b.x1 - 0.15 && lz > b.z0 + 0.15 && lz < b.z1 - 0.15) return 'wing';
+      if (lx > h.x0 + 0.3 && lx < h.x1 - 0.3 && lz > h.z0 + 0.3 && lz < h.z1 - 0.3) return 'hangar';
+      return null;
+    }
+
+// What stands on the floor of the hangar and the wing (parked vehicles, the forklift, the builds in
+// the bays), as circles on the Workshop's grid: each thing's footprint box covered by a row of
+// overlapping circles. (Recounted at most every 1.5 s; the vehicle he is driving is left out.)
+const wsContentsCache = { t: -1e9, out: [] };
+function wsFloorContents() {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (now - wsContentsCache.t < 1500) return wsContentsCache.out;
+      const out = [], S = WORKSHOP_SITE;
+      const add = (obj, what = 'something parked') => {
+        if (!obj || typeof THREE === 'undefined' || !THREE.Box3) return;
+        let box = null;
+        try { box = new THREE.Box3().setFromObject(obj); } catch (e) { box = null; }
+        if (!box || !box.min || !Number.isFinite(box.min.x) || !Number.isFinite(box.max.x)) return;
+        const x0 = box.min.x - S.x, x1 = box.max.x - S.x, z0 = box.min.z - S.z, z1 = box.max.z - S.z;
+        const w = x1 - x0, d = z1 - z0;
+        if (!(w > 0.05 && d > 0.05) || w > 40 || d > 40) return;
+        const r = Math.min(w, d) / 2, L = Math.max(w, d), n = Math.max(1, Math.ceil((L - 2 * r) / r) + 1);
+        for (let i = 0; i < n; i++) {
+          const t = n === 1 ? 0.5 : i / (n - 1);
+          const x = w >= d ? x0 + r + t * (w - 2 * r) : (x0 + x1) / 2;
+          const z = w >= d ? (z0 + z1) / 2 : z0 + r + t * (d - 2 * r);
+          out.push({ x, z, r: r * 1.15, contents: true, what });
+        }
+      };
+      const inHere = (x, z) => { const a = workshopAreaAt(x, z); return a === 'hangar' || a === 'wing'; };
+      if (typeof vehicleMeshes !== 'undefined') (state.vehicles || []).forEach(v => {
+        if (workshopTrip.vehicle && workshopTrip.vehicle.id === v.id) return;
+        if (Number.isFinite(v.x) && inHere(v.x, v.z)) add(vehicleMeshes[v.id], `the parked ${String(v.name).replace(/^(an?|the)\s+/i, '').toLowerCase()}`);
+      });
+      if (typeof assemblyMeshes !== 'undefined') Object.values(assemblyMeshes).forEach(m => { if (m && m.position && inHere(m.position.x, m.position.z)) add(m, 'a build'); });
+      wsContentsCache.t = now;
+      wsContentsCache.out = out;
+      return out;
+    }
+
+// The ways out on floor 1: the staff door at the front of the shop, and the hangar's big door onto
+// the helipad (several spots along it, whichever are clear of what is parked there). Each is
+// { name, hub (local, where the route inside ends), out (world points beyond it) }.
+function wsExits(site) {
+      const S = WORKSHOP_SITE, h = wsHangarLocal(), y = WS_F1;
+      const outside = siteToWorld(site, site.outside.x, site.outside.z, 0);
+      outside.y = getIslandGroundHeight(outside.x, outside.z);
+      const hub = site.walkIn[site.walkIn.length - 1];
+      const exits = [{ name: 'the staff door', hub: { x: hub.x, z: hub.z }, out: [...site.walkIn.slice().reverse().map(p => siteToWorld(site, p.x, p.z, p.y)), outside] }];
+      const busy = wsObstacles(1);
+      for (let dx = -h.doorW / 2 + 1.2; dx <= h.doorW / 2 - 1.2 + 1e-6; dx += 1.8) {
+        const x = h.doorX + dx, inside = { x, z: h.z1 - 0.7 };
+        if (busy.some(c => Math.hypot(c.x - x, c.z - inside.z) < c.r + 0.5) || busy.some(c => Math.hypot(c.x - x, c.z - (h.z1 + 1.2)) < c.r + 0.5)) continue;
+        const o1 = { x: S.x + x, z: S.z + h.z1 + 0.6 }, o2 = { x: S.x + x, z: S.z + h.z1 + 2.6 };
+        o1.y = getIslandGroundHeight(o1.x, o1.z); o2.y = getIslandGroundHeight(o2.x, o2.z);
+        exits.push({ name: 'the hangar door', hub: inside, out: [siteToWorld(site, x, h.z1 - 0.1, y), o1, o2] });
+      }
+      return exits;
+    }
+
+// Walk out from wherever he is inside, by the nearest door with a clear way to it. No clear way to
+// any of them: he says so and stays where he is (never walks through a wall or a machine). Returns
+// the world point outside he ended at, or null.
+async function wsWalkOut(site, cur) {
+      if (workshopTrip.floor !== 1) cur = await wsChangeFloor(site, cur, 1);
+      const S = WORKSHOP_SITE;
+      const here = indoorTrip.pos ? { x: indoorTrip.pos.x - S.x, z: indoorTrip.pos.z - S.z } : cur;
+      const len = (a, r) => r.reduce((n, p, i) => n + Math.hypot(p.x - (i ? r[i - 1] : a).x, p.z - (i ? r[i - 1] : a).z), 0);
+      // (the nearest few as the crow flies are routed; the shortest clear route wins)
+      const ways = wsExits(site).sort((p, q) => Math.hypot(p.hub.x - here.x, p.hub.z - here.z) - Math.hypot(q.hub.x - here.x, q.hub.z - here.z))
+        .slice(0, 4).map(e => ({ e, route: routeInsideOrNull(site, here, e.hub) })).filter(w => w.route)
+        .sort((p, q) => len(here, p.route) - len(here, q.route));
+      if (!ways.length) {
+        state.speechBubble = "I can't find a clear way out of the Workshop right now. Something is in the way, so I'll stay put until it's moved.";
+        state.moodTitle = 'Waiting inside the Workshop: no clear way out';
+        console.warn('workshop: no clear way out');
+        if (typeof renderAllUI === 'function') renderAllUI();
+        return null;
+      }
+      const { e, route } = ways[0];
+      workshopTrip.exitBy = e.name;
+      const y = wsFloorY(1);
+      await tripWalk([...route.map(p => siteToWorld(site, p.x, p.z, y)), ...e.out]);
+      const end = e.out[e.out.length - 1];
+      return { x: end.x, z: end.z };
+    }
+
 function wsObstacles(floor) {
       const out = [];
       workshopMachinesOn(floor).forEach(def => out.push(...machineCircles(def)));
       // The car elevator's open west side and north end (masts, rails, the shaft when the platform
       // is on another floor): he steps on and off only through the landing gate, never along its edge
       const lx0 = WS_LIFT.x - WS_LIFT.w / 2, lz0 = WS_LIFT.z - WS_LIFT.d / 2, lz1 = WS_LIFT.z + WS_LIFT.d / 2;
-      for (let z = lz0; z <= lz1 + 1e-6; z += 0.4) if (Math.abs(z - WS_LIFT_GATE) > 0.8) out.push({ x: lx0, z, r: 0.12 });
-      for (let x = lx0 + 0.4; x <= WS_LIFT.x + WS_LIFT.w / 2 + 1e-6; x += 0.4) out.push({ x, z: lz0, r: 0.12 });
+      for (let z = lz0; z <= lz1 + 1e-6; z += 0.4) if (Math.abs(z - WS_LIFT_GATE) > 0.8) out.push({ x: lx0, z, r: 0.12, lift: true });
+      for (let x = lx0 + 0.4; x <= WS_LIFT.x + WS_LIFT.w / 2 + 1e-6; x += 0.4) out.push({ x, z: lz0, r: 0.12, lift: true });
       if (floor === 1) {
         // The deck columns, the Taurus bay edge, the stations
         for (let z = -WS_IN.z + 1.45; z < WS_IN.z - 0.4; z += 3.5) out.push({ x: -3.8, z, r: 0.35 });
         ['weld', 'bench'].forEach(k => { const st = WORKSHOP_STATIONS[k]; out.push({ x: st.local.x - 0.7, z: st.local.z, r: 0.55 }, { x: st.local.x + 0.7, z: st.local.z, r: 0.55 }); });
         // The back wall between the shop and the wing, open at door 4
         const sd = WS_WING.doors.shop;
-        for (let x = -WS_IN.x; x <= WS_IN.x; x += 0.5) if (Math.abs(x - sd.x) > sd.w / 2 - 0.2) out.push({ x, z: -WORKSHOP_SITE.d / 2, r: 0.32 });
+        for (let x = -WS_IN.x; x <= WS_IN.x; x += 0.5) if (Math.abs(x - sd.x) > sd.w / 2 - 0.2) out.push({ x, z: -WORKSHOP_SITE.d / 2, r: 0.32, wall4: true });
+        // The hangar's east wall against the wing and the shop, open only at door 5
+        const hl = wsHangarLocal(), wb = wsWingBounds(), hd = WS_WING.doors.hangar, wx = (hl.x1 + wb.x0) / 2;
+        for (let z = wb.z0; z <= WORKSHOP_SITE.d / 2 + 1e-6; z += 0.4) if (Math.abs(z - hd.z) > hd.w / 2 - 0.2) out.push({ x: wx, z, r: 0.32 });
+        // The wing's pallet racking, its bar-stock rack and the forklift charger (built by js/forklift.js
+        // and buildWorkshopWing3D; their footprints, not only the outdoor path boxes)
+        const sp = WS_WING.spots;
+        [-1.6, 0, 1.6].forEach(dx => out.push({ x: sp.rack.x + dx * sp.rack.w / 4.6, z: sp.rack.z, r: 0.8 }));
+        [-0.45, 0.45].forEach(dx => out.push({ x: sp.barRack.x + dx * sp.barRack.w / 1.8, z: sp.barRack.z, r: 0.5 }));
+        out.push({ x: sp.charger.x, z: sp.charger.z, r: 0.4 });
+        out.push(...wsFloorContents());
       } else {
         // The open edge over the high bay (floor 2; the floor-3 deck covers it) and stairwell cutout (floor 3)
         if (floor === 2) for (let z = -WS_IN.z; z <= WS_IN.z; z += 0.8) out.push({ x: -4.4, z, r: 0.5 });
@@ -1592,7 +1892,14 @@ function wsObstacles(floor) {
 // Walk inside to a local point on the floor he is on
 function wsWalkTo(site, from, to) {
       const y = wsFloorY(workshopTrip.floor);
-      return tripWalk(routeInside(site, from, to).map(p => siteToWorld(site, p.x, p.z, y)));
+      const route = routeInsideOrNull(site, from, to);
+      if (!route) {
+        // No clear way (something parked in the aisle): he says so and the visit stops, never walking through it
+        state.speechBubble = "Something is in the way and I can't get through to it. I'll come back when the way is clear.";
+        if (typeof renderAllUI === 'function') renderAllUI();
+        return Promise.reject(new Error('no clear route inside the Workshop'));
+      }
+      return tripWalk(route.map(p => siteToWorld(site, p.x, p.z, y)));
     }
 
 function wsOnLift(p) {
@@ -1661,6 +1968,32 @@ function wsSetOpacity(obj, op) {
       }
     }
 
+// Walk to a world spot inside the Workshop (the hangar's build bays, the welding table, the bench)
+// the indoor way: in by the staff door (or from where he stands, if he is already inside), round the
+// machines, through doors 4 and 5, never through a wall. He stays there when it is in the wing or the
+// hangar. True when he got there.
+async function workshopWalkTo(pos, title = 'Walking through the Workshop') {
+      if (!workshopAreaAt(pos.x, pos.z)) return false;
+      if (typeof wsGroup === 'undefined' || !wsGroup) buildWorkshop3D();
+      const stand = { x: pos.x - WORKSHOP_SITE.x, z: pos.z - WORKSHOP_SITE.z };
+      const res = await goIntoWorkshop({ title, endInside: true, stops: [{ stand, floor: 1, act: async () => true }] });
+      return Array.isArray(res) && res[0] === true && Math.hypot(state.botPos.x - pos.x, state.botPos.z - pos.z) < 0.6;
+    }
+
+// He is inside (in the wing or the hangar after a build session): walk out by the nearest clear door
+async function workshopWalkOut(title = 'Heading out of the Workshop') {
+      if (!workshopAreaAt(state.botPos.x, state.botPos.z)) return true;
+      await goIntoWorkshop({ title, stops: [] });
+      return !workshopAreaAt(state.botPos.x, state.botPos.z);
+    }
+
+// (left inside with no clear way out: he tries again every minute while he is free)
+if (typeof perfEvery === 'function') perfEvery(60000, () => {
+  if (!workshopTrip.stuckInside || workshopTrip.active || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return;
+  if (state.isBusy || state.isSleeping || state.isBuilding || state.isPracticing) return;
+  workshopWalkOut('Trying the way out of the Workshop again').catch(e => console.warn('workshop walk out', e));
+});
+
 function goIntoWorkshop(plan) {
       const run = (typeof indoorQueue !== 'undefined' ? indoorQueue : Promise.resolve()).then(() => runWorkshopVisit(plan));
       if (typeof indoorQueue !== 'undefined') indoorQueue = run.catch(() => {});
@@ -1675,7 +2008,11 @@ async function runWorkshopVisit(plan) {
       outside.y = getIslandGroundHeight(outside.x, outside.z);
       const veh = plan.vehicle || null;
       const vehHome = veh ? { x: veh.x, z: veh.z, rotY: veh.rotY || 0 } : null;
-      if (veh && typeof driveVehicle === 'function') {
+      // (already inside, in the wing or the hangar, after a walk that ended there: he starts from where he stands)
+      const startArea = !veh ? workshopAreaAt(state.botPos.x, state.botPos.z) : null;
+      if (startArea) {
+        // (nothing to walk to outside)
+      } else if (veh && typeof driveVehicle === 'function') {
         // He drives it round to the vehicle door first
         const H = WORKSHOP_HANGAR, lane = WORKSHOP_HANGAR_BAYS.find(b => b.key === 'lane');
         const door = plan.driveThrough ? { x: H.x + lane.x, z: H.z + H.d / 2 + 3.0 } : siteToWorld(site, WS_DOORS.vehicle.x, WORKSHOP_SITE.d / 2 + 4.2, 0);
@@ -1706,7 +2043,7 @@ async function runWorkshopVisit(plan) {
       }
       const roofs = typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes.filter(r => r.parent === wsGroup && !wsDeckMeshes.includes(r) && !wsDeck3Meshes.includes(r)) : [];
       const results = [];
-      let cur = null;
+      let cur = null, leftAt = null, tried = false;
       try {
         Object.assign(indoorTrip, {
           active: true, site, pos: { x: state.botPos.x, y: getIslandGroundHeight(state.botPos.x, state.botPos.z), z: state.botPos.z },
@@ -1729,6 +2066,8 @@ async function runWorkshopVisit(plan) {
         } else if (veh) {
           await wsDriveIn(site, veh);
           cur = { x: WS_LIFT.x - WS_LIFT.w / 2 - 0.45, z: WORKSHOP_STATIONS.garage.local.z + 0.8 };
+        } else if (startArea) {
+          cur = { x: state.botPos.x - WORKSHOP_SITE.x, z: state.botPos.z - WORKSHOP_SITE.z };
         } else {
           await tripWalk([outside, ...site.walkIn.map(p => siteToWorld(site, p.x, p.z, p.y))]);
           const hub = site.walkIn[site.walkIn.length - 1];
@@ -1737,12 +2076,18 @@ async function runWorkshopVisit(plan) {
         const taskLight = new THREE.PointLight(0xffe8c2, 0, 7, 1.8);
         wsGroup.add(taskLight);
         for (const stop of plan.stops || []) {
+          // (a machine left running by itself: the stops after it wait for the collection, js/machines.js)
+          if (plan.leave && plan.leave()) break;
           const floor = stop.floor || 1;
-          workshopTrip.stop = { key: stop.key || null, i: plan.stops.indexOf(stop), n: plan.stops.length, t0: performance.now() };
+          workshopTrip.stop = { key: stop.key || null, i: plan.stops.indexOf(stop), origIdx: stop.origIdx, n: plan.stops.length, t0: performance.now() };
           if (floor !== workshopTrip.floor && !veh) cur = await wsChangeFloor(site, cur, floor);
           const def = stop.key ? WORKSHOP_MACHINES[stop.key] : null;
           const stand = stop.stand || (def ? machineStand(def) : null);
-          if (stand) { await wsWalkTo(site, cur, stand); cur = stand; }
+          if (stand) {
+            // (no clear way to this machine: the stop fails and the visit ends; he has said why)
+            try { await wsWalkTo(site, cur, stand); } catch (e) { console.warn('workshop walk', e.message); results.push(false); break; }
+            cur = stand;
+          }
           const spotPos = def && def.at ? def.at : stand;
           if (spotPos) {
             taskLight.position.set(spotPos.x, wsFloorY(floor) + 2.4, spotPos.z);
@@ -1774,14 +2119,23 @@ async function runWorkshopVisit(plan) {
           // (the tour drove back out already)
         } else if (veh) {
           await wsDriveOut(site, veh);
+        } else if (plan.endInside && workshopTrip.floor === 1 && /^(wing|hangar)$/.test(workshopAreaAt(WORKSHOP_SITE.x + cur.x, WORKSHOP_SITE.z + cur.z) || '')) {
+          // (a walk to a spot in the wing or the hangar: he stays there, the build work goes on where he stands)
+          leftAt = { x: indoorTrip.pos.x, z: indoorTrip.pos.z };
         } else {
-          if (workshopTrip.floor !== 1) cur = await wsChangeFloor(site, cur, 1);
-          const hub = site.walkIn[site.walkIn.length - 1];
-          await wsWalkTo(site, cur, hub);
-          await tripWalk([...site.walkIn.slice().reverse().map(p => siteToWorld(site, p.x, p.z, p.y)), outside]);
+          tried = true;
+          leftAt = await wsWalkOut(site, cur);
         }
         return results;
+      } catch (e) {
+        console.warn('workshop visit', e);
+        return results;
       } finally {
+        // Something went wrong part way (a walk that failed, a stop that threw): he still walks out by a
+        // clear way if there is one. If there is none he stays where he is; he is never put outside.
+        if (!veh && !leftAt && !tried && indoorTrip.active && indoorTrip.pos) {
+          try { leftAt = await wsWalkOut(site, cur || { x: indoorTrip.pos.x - WORKSHOP_SITE.x, z: indoorTrip.pos.z - WORKSHOP_SITE.z }); } catch (e) { console.warn('workshop walk out', e); }
+        }
         indoorTrip.path = null;
         const hold = indoorTrip.resolve;
         indoorTrip.resolve = null;
@@ -1793,7 +2147,11 @@ async function runWorkshopVisit(plan) {
         indoorTrip.crouch = 0;
         state.basementDepth = 0;
         if (veh && workshopTrip.vehicleOut) state.botPos = { ...workshopTrip.vehicleOut };
-        else state.botPos = { x: outside.x, z: outside.z };
+        else if (veh) state.botPos = { x: outside.x, z: outside.z };
+        else if (leftAt) state.botPos = { ...leftAt };
+        else if (indoorTrip.pos) state.botPos = { x: indoorTrip.pos.x, z: indoorTrip.pos.z };   // (where he really is)
+        if (!veh && Number.isFinite(indoorTrip.rotY)) state.botRotY = indoorTrip.rotY;
+        workshopTrip.stuckInside = !veh && !leftAt && Boolean(workshopAreaAt(state.botPos.x, state.botPos.z));
         state.targetPos = { ...state.botPos };
         wsUnhitchTrailer();
         Object.assign(workshopTrip, { active: false, floor: 1, vehicle: null, vehicleAt: null, vehicleOut: null, vehicleHome: null, vehPose: null, liftY: 0, stop: null, anim: null });

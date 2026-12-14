@@ -224,7 +224,10 @@ const LOOK_SANITIZE_SHADER = {
   // almost edge-on can give a garbage sample, a bright dot along the tile seams; such a pixel takes the
   // average of its good neighbours, or black if it has none)
   fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-bool keloBad( vec4 c ) { return any( isnan( c ) ) || any( isinf( c ) ) || any( lessThan( c.rgb, vec3( -0.001 ) ) ) || any( greaterThan( c.rgb, vec3( 60000.0 ) ) ); }
+// (NaN and infinity read from the bits: all eight exponent bits set. isnan()/isinf() can be compiled away
+// (ANGLE on Direct3D, the Windows app), and every comparison with a NaN is false, so they were no guard there)
+bool keloNotFinite( vec4 c ) { uvec4 e = floatBitsToUint( c ) & 0x7f800000u; return any( equal( e, uvec4( 0x7f800000u ) ) ); }
+bool keloBad( vec4 c ) { return keloNotFinite( c ) || any( lessThan( c.rgb, vec3( -0.001 ) ) ) || any( greaterThan( c.rgb, vec3( 60000.0 ) ) ); }
 void main() {
 	vec4 c = texture2D( tDiffuse, vUv );
 	if ( !keloBad( c ) ) { gl_FragColor = c; return; }
@@ -682,7 +685,13 @@ const lookPrevMat = new THREE.ShaderMaterial({
 uniform sampler2D tColor; uniform sampler2D tDepth; uniform float cNear; uniform float cFar; varying vec2 vUv;
 void main() {
 	float d = texture2D( tDepth, vUv ).x;
-	gl_FragColor = vec4( texture2D( tColor, vUv ).rgb, - perspectiveDepthToViewZ( d, cNear, cFar ) );
+	vec4 o = vec4( texture2D( tColor, vUv ).rgb, - perspectiveDepthToViewZ( d, cNear, cFar ) );
+	// (this copy is taken before the post chain's guard: a NaN or infinite pixel kept here would be reflected by
+	// the water next frame, drawn again and copied again, growing frame by frame. Such a pixel is left out:
+	// black at the far plane, which the water's ray never counts as a hit)
+	uvec4 e = floatBitsToUint( o ) & 0x7f800000u;
+	if ( any( equal( e, uvec4( 0x7f800000u ) ) ) ) o = vec4( 0.0, 0.0, 0.0, cFar );
+	gl_FragColor = o;
 }`,
   depthTest: false, depthWrite: false
 });

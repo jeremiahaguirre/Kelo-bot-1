@@ -29,7 +29,28 @@ const LA_PLAN = {
   station: { trackA: 1775, trackB: 1858, trackC: 1878, trackD: 1896, platformW: [1742, 1762], island: [1790, 1843], y0: 880, y1: 1168, hall: [1668, 1738, 1000, 1110] },
   portal: { px: 1882, py: 1430 }
 };
-// The waterline, LA-local x (the sea is west of it): used by the surf walk, the fireworks and the surf sound
+// The coast as sheet L-102 draws it (Jeremiah, 2026-12-08, option B): the waterline runs south-west to north-east.
+// North of the promenade's north end (sheet y 380) it is C-102's line at x 270; from there south it bears off
+// 22 degrees west of south, so the sand widens southward (19 m at the north end, 55 m at the pier, 136 m at the
+// map's south edge). The top of the beach (sandEnd, the promenade and the street behind it) stays north-south.
+const LA_COAST = { pivotPy: 380, slope: Math.tan(22 * Math.PI / 180) };
+function laShorePx(py) { return LA_PLAN.shore - Math.max(0, py - LA_COAST.pivotPy) * LA_COAST.slope; }
+// How far past the map's south edge the land goes on, low-detail, into the haze (Jeremiah, 2026-12-14, "choose what is
+// best"): the ground skirt, the surf and the sea's depth map all reach this far, as the sea itself does (300 past it);
+// the hills' skirt past the north edge goes as far
+const LA_SOUTH_REACH = 300;
+// The promenade (a boardwalk along the top of the sand, sheet x 318 to the sand's top at 345, y 380 to 1450): LA-local
+function laPromenadePlan() { return { x0: laSheet(318, 0).x, x1: laSheet(LA_PLAN.sandEnd, 0).x, z0: laSheet(0, 380).z, z1: laSheet(0, 1450).z }; }
+// The waterline's LA-local x at LA-local z (the sea is west of it)
+function laBeachEdge(z) { return (laShorePx(z / LA_K + 746) - 1000) * LA_K; }
+// Where the surf is heard from, for a listener at LA-local z (into out, nothing new made): the breakers 12 units out
+// from the waterline level with him along the coast (z kept to where the surf runs, laSurfSpan: on past the groin)
+function laSurfSoundSpot(z, out) {
+      out.z = Math.max(-746 * LA_K - 60, Math.min((1493 - 746) * LA_K + LA_SOUTH_REACH, z));   // (laSurfSpan's ends: laSheet(0, 0).z - 60 and laSheet(0, 1493).z + LA_SOUTH_REACH, worked out here, no new objects)
+      out.x = laBeachEdge(out.z) - 12;
+      return out;
+    }
+// The waterline at its north end, LA-local x
 const LA_BEACH_EDGE = (LA_PLAN.shore - 1000) * LA_K;
 
 // --- Ground -----------------------------------------------------------------------------------------
@@ -40,8 +61,9 @@ function laGroundLocal(x, z) {
       let y = 0;
       // beach and sea
       if (px < LA_PLAN.sandEnd) {
-        const k = (LA_PLAN.sandEnd - px) / (LA_PLAN.sandEnd - LA_PLAN.shore);
-        y = k <= 1 ? -1.1 * k * k * 0.6 - 0.04 * k : -0.7 - (px < LA_PLAN.shore ? (LA_PLAN.shore - px) * LA_K * 0.12 : 0);
+        const shore = laShorePx(py), k = (LA_PLAN.sandEnd - px) / (LA_PLAN.sandEnd - shore);
+        // (the sand falls 0.7 to the waterline however wide it is; under the sea, 12 cm a metre)
+        y = k <= 1 ? -1.1 * k * k * 0.6 - 0.04 * k : -0.7 - (px < shore ? (shore - px) * LA_K * 0.12 : 0);
       }
       // the hills (north)
       if (py < LA_PLAN.hillsFoot) {
@@ -57,7 +79,7 @@ function laGroundWorld(x, z) { return laGroundLocal(x - LA_ORIGIN.x, z - LA_ORIG
 
 // The cutting the tracks run in: its floor height at a sheet point, or null outside it
 function laCuttingAt(px, py) {
-      const P = LA_PLAN.station, half = 8.6;   // half-width in px
+      const P = LA_PLAN.station, half = 18;    // half-width in px (~7.5 u): wider than the ~4.5 u ground grid so sloped edge triangles stay behind the retaining walls and never block the tunnel mouth
       if (py < P.y0 - 40 || py > LA_PLAN.portal.py + 260) return null;
       // one cutting from track A's west side to track D's east side (north of the station, A's alone)
       const west = laTrackCx(py) - half, east = (py < P.y0 - 12 ? laTrackCx(py) : laTrackCx(py, P.trackD)) + half;
@@ -243,6 +265,85 @@ function laGroundWeathering(W) {
       });
     }
 
+// A piece of LA's ground from x0 to x1 and z0 to z1 (LA-local), nz rows and columns about step apart: its heights
+// from laGroundLocal, its colours (hills, sand and wet sand, the track cutting, the town's ground) with a little
+// noise, its uvs for the terrain detail. Each row's columns are laid so that one falls exactly on the waterline
+// (laBeachEdge, on the slant south of the bend) and one on the sand's top edge (sheet x 345), wherever those lie
+// inside the piece in every row: the sea meets the sand along the triangles' own edges, a straight line, not in
+// steps across a square grid's cells (each row's columns spread evenly between those two and the piece's ends)
+// (zSpan: the z range the columns are counted over, the same for pieces that meet, so their edges share vertices)
+function laGroundGeometry(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
+      const top = laSheet(LA_PLAN.sandEnd, 0).x, zp = laSheet(0, LA_COAST.pivotPy).z;
+      // (the anchors inside the piece in every row: the waterline, then the sand's top)
+      const zs = [zSpan[0], zSpan[1], Math.max(zSpan[0], Math.min(zSpan[1], zp))];
+      const inside = f => zs.every(z => { const x = f(z); return x > x0 + 0.5 && x < x1 - 0.5; });
+      const anchors = [z => laBeachEdge(z), () => top].filter(inside);
+      const at = z => [x0].concat(anchors.map(f => f(z)), [x1]);
+      // (columns in each stretch between anchors: enough for the widest row at about step apart)
+      const counts = [];
+      for (let k = 0; k < anchors.length + 1; k++) {
+        let wMax = 0;
+        zs.forEach(z => { const A = at(z); wMax = Math.max(wMax, A[k + 1] - A[k]); });
+        counts.push(Math.max(1, Math.ceil(wMax / step)));
+      }
+      const nx = counts.reduce((a, b) => a + b, 0), cols = nx + 1, rows = nz + 1;
+      const posA = new Float32Array(cols * rows * 3), uvA = new Float32Array(cols * rows * 2), col = new Float32Array(cols * rows * 3);
+      const c = new THREE.Color();
+      for (let j = 0; j < rows; j++) {
+        const z = z0 + (z1 - z0) * j / nz, A = at(z);
+        let i = 0;
+        for (let k = 0; k < counts.length; k++) for (let m = (k === 0 ? 0 : 1); m <= counts[k]; m++, i++) {
+          const x = A[k] + (A[k + 1] - A[k]) * m / counts[k], v = j * cols + i;
+          const y = laGroundLocal(x, z);
+          posA[v * 3] = x; posA[v * 3 + 1] = y; posA[v * 3 + 2] = z;
+          uvA[v * 2] = x * 0.08; uvA[v * 2 + 1] = z * 0.08;
+          const px = x / LA_K + 1000, py = z / LA_K + 746;
+          const n = Math.sin(x * 0.13) * Math.cos(z * 0.13) * 0.06 + Math.sin((x + z) * 0.31) * 0.03;
+          if (py < LA_PLAN.hillsFoot && y > 0.4) c.setHex(y > 8 ? 0x8f7f52 : 0x7c8f4b);
+          else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb59c69 : 0xe4cf9b);
+          else if (laCuttingAt(px, py) !== null) c.setHex(0x6d6860);
+          else c.setHex(0x88847d);
+          c.offsetHSL(0, n * 0.25, n);
+          col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
+        }
+      }
+      // (two triangles a cell, facing up: rows run +z, columns +x)
+      const idx = new (cols * rows > 65535 ? Uint32Array : Uint16Array)(nx * nz * 6);
+      let t = 0;
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const a = j * cols + i, b = a + 1, d = a + cols, e = d + 1;
+        idx[t++] = a; idx[t++] = d; idx[t++] = b; idx[t++] = b; idx[t++] = d; idx[t++] = e;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(posA, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvA, 2));
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setIndex(new THREE.BufferAttribute(idx, 1));
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+// LA's ground as pieces ({ name, geo }): the map's mesh, from 304 units west of the map (where the slanted waterline
+// has run to by the far end of the south skirt) to 60 east of it and 60 past it north and south, a cell about 4.8
+// units; the skirts past the south edge (beach, waterline, the flat back of the town) and the north edge (the hills)
+// on to LA_SOUTH_REACH, as far as the sea goes, fading into the haze, with the same columns and rows 16 apart, so
+// where they meet the map's mesh the vertices are the same; and west of them all the sea floor out to the sea's own
+// west edge, 40-unit cells under deep water (seen faintly through it: without it the floor ended in a line across
+// the sea)
+function laGroundPieces(ext) {
+      const gx0 = ext.minX - 304, gx1 = ext.maxX + 60, gz0 = ext.minZ - 60, gz1 = ext.maxZ + 60, step = 4.83;
+      const span = [ext.minZ - LA_SOUTH_REACH, ext.maxZ + LA_SOUTH_REACH], skL = LA_SOUTH_REACH - 60, skN = Math.ceil(skL / 16);
+      const seaW = laSheet(LA_PLAN.shore, 0).x - 890, sz = ext.maxZ - ext.minZ;
+      return [
+        { name: 'la-ground', geo: laGroundGeometry(gx0, gx1, gz0, gz1, step, 160, span) },
+        { name: 'la-ground-skirt', geo: laGroundGeometry(gx0, gx1, gz1, gz1 + skL, step, skN, span) },
+        { name: 'la-ground-skirt-n', geo: laGroundGeometry(gx0, gx1, gz0 - skL, gz0, step, skN, span) },
+        { name: 'la-ground-seabed', geo: laGroundGeometry(seaW, gx0, span[0], span[1], 40, Math.ceil((sz + 2 * LA_SOUTH_REACH) / 40)) }
+      ];
+    }
+// How far the surf runs along the coast (z): 60 past the map's north end, LA_SOUTH_REACH past its south end
+function laSurfSpan(ext) { return { zN: ext.minZ - 60, zS: ext.maxZ + LA_SOUTH_REACH }; }
+
 // --- The world ----------------------------------------------------------------------------------------
 function laBuildWorld() {
       const M = laMaterials();
@@ -294,8 +395,9 @@ function laWorldDispose(W) {
       const shared = new Set(Object.values(laMaterials()).concat(Object.values(laTrainMaterials())));
       if (typeof laLookTreeMats !== 'undefined') laLookTreeMats.forEach(m => shared.add(m));
       const drop = o => {
-        // (crowd people share their meshes and materials, but each clone has its own skeleton: its bone texture goes)
-        if (o.userData && o.userData.laShared) { o.traverse(c => { if (c.isSkinnedMesh && c.skeleton) c.skeleton.dispose(); }); return; }
+        // (crowd people share their meshes and materials, but each clone has its own skeleton: its bone texture goes,
+        // and a copy dressed in its own colours has its own material, which goes too: js/lacrowd.js laDressCopy)
+        if (o.userData && o.userData.laShared) { o.traverse(c => { if (c.isSkinnedMesh && c.skeleton) c.skeleton.dispose(); if (c.userData.laOwnMaterial) c.material.dispose(); }); return; }
         if (o.geometry) o.geometry.dispose();
         const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
         mats.forEach(m => { if (!shared.has(m)) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); } });
@@ -310,28 +412,8 @@ function laWorldDispose(W) {
 // and the sea
 function laBuildGround(W, ext) {
       const M = laMaterials();
-      const sx = ext.maxX - ext.minX, sz = ext.maxZ - ext.minZ;
-      const nx = 210, nz = 160;
-      const geo = new THREE.PlaneGeometry(sx + 120, sz + 120, nx, nz).rotateX(-Math.PI / 2);
-      const pos = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(pos.count * 3);
-      const cx = (ext.minX + ext.maxX) / 2, cz = (ext.minZ + ext.maxZ) / 2;
-      const c = new THREE.Color();
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i) + cx, z = pos.getZ(i) + cz;
-        const y = laGroundLocal(x, z);
-        pos.setXYZ(i, x, y, z);
-        if (uv) uv.setXY(i, x * 0.08, z * 0.08);
-        const px = x / LA_K + 1000, py = z / LA_K + 746;
-        const n = Math.sin(x * 0.13) * Math.cos(z * 0.13) * 0.06 + Math.sin((x + z) * 0.31) * 0.03;
-        if (py < LA_PLAN.hillsFoot && y > 0.4) c.setHex(y > 8 ? 0x8f7f52 : 0x7c8f4b);
-        else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb59c69 : 0xe4cf9b);
-        else if (laCuttingAt(px, py) !== null) c.setHex(0x6d6860);
-        else c.setHex(0x88847d);
-        c.offsetHSL(0, n * 0.25, n);
-        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
-      }
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      geo.computeVertexNormals();
+      const sz = ext.maxZ - ext.minZ, cz = (ext.minZ + ext.maxZ) / 2;
+      const groundPieces = laGroundPieces(ext);
       const norMap = laPbrCache['rock_face_03_nor_gl'] || (typeof finishTexture === 'function' ? finishTexture('stone') : null);
       const rghMap = laPbrCache['rock_face_03_rough'] || null;
       // the home terrain shader (js/lalook.js): dirt patches, scree and rock up the hills, sand and wet sand,
@@ -344,11 +426,13 @@ function laBuildGround(W, ext) {
         bumpScale: 0.04,
         roughnessMap: rghMap
       });
-      const ground = new THREE.Mesh(geo, gMat);
-      ground.receiveShadow = true;
-      ground.name = 'la-ground';
-      if (gMat.userData.laLook) ground.userData.fx = 'LA ground blend';
-      W.group.add(ground);
+      groundPieces.forEach(({ name, geo }) => {
+        const m = new THREE.Mesh(geo, gMat);
+        m.receiveShadow = true;
+        m.name = name;
+        if (name === 'la-ground' && gMat.userData.laLook) m.userData.fx = 'LA ground blend';
+        W.group.add(m);
+      });
       // the Pacific with animated wave ripples & shoreline surf
       // (the home water shader with LA's own depth map: reflections, sun glitter, shore foam, rain rings; js/lalook.js)
       const seaMat = (typeof laLookSeaMaterial === 'function' && laLookSeaMaterial(W)) || M.sea;
@@ -360,25 +444,39 @@ function laBuildGround(W, ext) {
       sea.name = 'la-sea';
       W.group.add(sea);
       W.parts.sea = sea;
+      // the surf along the waterline (laShorePx): foam, a second fainter line out at sea, the wet sand (swash);
+      // a straight piece north of the coast's bend, a diagonal one south of it, each moving to and from the beach
       const foamMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.42, depthWrite: false });
-      const foam = new THREE.Mesh(new THREE.PlaneGeometry(3.2, sz + 120).rotateX(-Math.PI / 2), foamMat);
-      foam.position.set(shoreX + 1.1, LA_SEA_Y + 0.03, cz);
-      foam.name = 'la-surf-foam';
-      W.group.add(foam);
       const foam2Mat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.25, depthWrite: false });
-      const foam2 = new THREE.Mesh(new THREE.PlaneGeometry(1.8, sz + 120).rotateX(-Math.PI / 2), foam2Mat);
-      foam2.position.set(shoreX - 2.4, LA_SEA_Y + 0.025, cz);
-      W.group.add(foam2);
       const swashMat = new THREE.MeshStandardMaterial({
         color: 0x9c8454, roughness: 0.16, metalness: 0.12, envMapIntensity: 1.35,
-        transparent: true, opacity: 0.45, depthWrite: false
+        transparent: true, opacity: 0.45, depthWrite: false,
+        // (flat at the sea's height while the sand under it slopes as little as 0.006 a unit south of the pier: drawn
+        // pulled toward the eye, so it wins over the sand where they meet rather than flickering with it)
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
       });
       if (typeof materialReflections === 'function') swashMat.envMap = materialReflections();
-      const swash = new THREE.Mesh(new THREE.PlaneGeometry(5.5, sz + 120).rotateX(-Math.PI / 2), swashMat);
-      swash.position.set(shoreX + 3.6, LA_SEA_Y + 0.035, cz);
-      W.group.add(swash);
-      // (the home water shader draws its own shore foam and lapping line: the two straight strips go)
-      if (seaMat !== M.sea) foam.visible = foam2.visible = false;
+      const zPivot = laSheet(0, LA_COAST.pivotPy).z, { zN, zS } = laSurfSpan(ext);
+      const pieces = [[zN, zPivot], [zPivot, zS]].map(([z0, z1]) => {
+        const a = { x: laBeachEdge(z0 + 0.01), z: z0 }, b = { x: laBeachEdge(z1 - 0.01), z: z1 }, l = Math.hypot(b.x - a.x, b.z - a.z);
+        // (nx, nz: the way to the beach, square to the waterline)
+        return { a, b, l, yaw: Math.atan2(b.x - a.x, b.z - a.z), nx: (b.z - a.z) / l, nz: -(b.x - a.x) / l };
+      });
+      const strips = [];
+      const strip = (w, mat, off, y, amp, ph) => pieces.forEach(pc => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, pc.l + 2).rotateX(-Math.PI / 2), mat);
+        m.rotation.y = pc.yaw;
+        const bx = (pc.a.x + pc.b.x) / 2 + pc.nx * off, bz = (pc.a.z + pc.b.z) / 2 + pc.nz * off;
+        m.position.set(bx, y, bz);
+        m.name = 'la-surf-foam';
+        W.group.add(m);
+        strips.push({ m, bx, bz, nx: pc.nx, nz: pc.nz, amp, ph, foam: mat !== swashMat });
+      });
+      strip(3.2, foamMat, 1.1, LA_SEA_Y + 0.03, 0.85, 0);
+      strip(1.8, foam2Mat, -2.4, LA_SEA_Y + 0.025, 0.65, 1.8);
+      strip(5.5, swashMat, 3.6, LA_SEA_Y + 0.035, 0, 0);
+      // (the home water shader draws its own shore foam and lapping line: the foam strips go, the wet sand stays)
+      if (seaMat !== M.sea) strips.forEach(q => { if (q.foam) q.m.visible = false; });
       W.ticks.push((t, dt) => {
         if (M.sea && M.sea.normalMap) {
           M.sea.normalMap.offset.x = (M.sea.normalMap.offset.x + dt * 0.035) % 1;
@@ -386,9 +484,8 @@ function laBuildGround(W, ext) {
         }
         const wave = Math.sin(t * 1.15);
         const wave2 = Math.sin(t * 1.15 + 1.8);
-        foam.position.x = shoreX + 1.1 + wave * 0.85;
+        for (let i = 0; i < strips.length; i++) { const q = strips[i], w = Math.sin(t * 1.15 + q.ph) * q.amp; q.m.position.x = q.bx + q.nx * w; q.m.position.z = q.bz + q.nz * w; }
         foamMat.opacity = 0.28 + (wave * 0.5 + 0.5) * 0.26;
-        foam2.position.x = shoreX - 2.4 + wave2 * 0.65;
         foam2Mat.opacity = 0.14 + (wave2 * 0.5 + 0.5) * 0.22;
         swashMat.opacity = 0.34 + (1 - (wave * 0.5 + 0.5)) * 0.22;
         // (wet streets and puddles in the rain: js/lalook.js laLookWetFrame, from the weather's own wetShown)
@@ -451,9 +548,9 @@ function laBuildStation(W) {
           const l = Math.hypot(b.x - a.x, b.z - a.z) + 0.1, yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
           const top = 0.4, bot = Math.min(laRailYAt(py), laRailYAt(py2)) - 0.6, h = top - bot, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
           const off = k => [Math.sin(yaw) * sd * k, Math.cos(yaw) * sd * k];
-          const [ox, oz] = off(8.6 * LA_K + 0.1), [sx2, sz2] = off(8.6 * LA_K + 0.3 + 2.4), [fx, fz] = off(8.6 * LA_K + 0.15);
+          const [ox, oz] = off(8.6 * LA_K + 0.1), [sx2, sz2] = off(8.6 * LA_K + 0.3 + 4.5), [fx, fz] = off(8.6 * LA_K + 0.15);
           laBox(g, l, h, 0.4, M.concreteDark, mx + ox, bot + h / 2, mz + oz, { ry: yaw });
-          laBox(g, l, 0.12, 4.8, M.concrete, mx + sx2, 0.36, mz + sz2, { ry: yaw, shadow: false });
+          laBox(g, l, 0.12, 9.0, M.concrete, mx + sx2, 0.36, mz + sz2, { ry: yaw, shadow: false });
           laBox(g, l, 0.06, 0.06, M.steel, mx + fx, 1.95, mz + fz, { ry: yaw, shadow: false });
           laBox(g, 0.08, 1.6, 0.08, M.steel, mx + fx, 1.2, mz + fz, { shadow: false });
         });
@@ -466,25 +563,42 @@ function laBuildStation(W) {
       }
       const por = S(LA_PLAN.portal.px, LA_PLAN.portal.py), porY = LA_PORTAL_RAIL_Y;
       const head = new THREE.Group();
+      head.name = 'la-tunnel-portal';
       head.position.set(por.x, 0, por.z);
       const dirA = laPathAt(laMakePath(lineLocal), 0), dirYaw = dirA.yaw;
       head.rotation.y = dirYaw + Math.PI / 2;
-      laBox(head, 14, 0.6 - porY + 2.2, 1.6, M.concreteDark, 0, (porY + 2.8) / 2, 0);
-      laBox(head, 6.2, 6.2, 1.8, M.dark, 0, porY + 3.1, 0.05, { shadow: false });
-      laBox(head, 15, 0.5, 2.2, M.concrete, 0, 3.0, 0);
-      const tsign = new THREE.Mesh(new THREE.PlaneGeometry(6, 0.8), new THREE.MeshBasicMaterial({ map: laSignTexture('VALLEY TUNNEL', { bg: '#334155' }) }));
-      tsign.position.set(0, 1.6, -0.82);
-      tsign.rotation.y = Math.PI;
+      // Hollow portal opening: 6.4 u (4.0 m) wide x 6.4 u (4.0 m) tall above rail top (clears 4.64 u x 5.61 u train).
+      // In head-local frame (head.rotation.y = PI for northbound tracks), +z faces north (LA Station) and -z goes into the tunnel.
+      const openHalfW = 3.2, openTopY = porY + 6.4, headTopY = 2.8, pierBotY = porY - 0.6;
+      const pierW = 4.2, pierH = headTopY - pierBotY, pierMidY = (headTopY + pierBotY) / 2;
+      const lintelH = headTopY - openTopY, lintelMidY = (headTopY + openTopY) / 2;
+      [-1, 1].forEach(sd => {
+        laBox(head, pierW, pierH, 1.6, M.concreteDark, sd * (openHalfW + pierW / 2), pierMidY, 0);
+        laBox(head, 0.14, openTopY - pierBotY, 1.66, M.steel, sd * (openHalfW + 0.07), (openTopY + pierBotY) / 2, 0, { shadow: false });
+      });
+      laBox(head, (openHalfW + pierW) * 2, lintelH, 1.6, M.concreteDark, 0, lintelMidY, 0);
+      laBox(head, openHalfW * 2 + 0.28, 0.16, 1.66, M.steel, 0, openTopY + 0.08, 0, { shadow: false });
+      laBox(head, 15.2, 0.5, 2.2, M.concrete, 0, headTopY + 0.25, 0);
+      // Sign and amber warning beacons on the north (+z) portal face visible from LA Station and approaching trains
+      const tsign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 0.9), new THREE.MeshBasicMaterial({ map: laSignTexture('VALLEY TUNNEL', { bg: '#334155', font: 'bold 54px Inter, Arial, sans-serif' }) }));
+      tsign.position.set(0, 1.4, 0.83);
+      tsign.rotation.y = 0;
       head.add(tsign);
       const tunWarn = laPolNightMat(W, { color: 0x451a03, emissive: 0xf59e0b, on: 2.2, day: 0.2 });
-      [-4.2, 4.2].forEach(wx => laCyl(head, 0.2, 0.2, 0.16, tunWarn, wx, 2.2, -0.85, 10, { rx: Math.PI / 2, shadow: false }));
-      g.add(head);
-      // a dark box running back as the tunnel itself, so the train vanishes into darkness
+      [-4.6, 4.6].forEach(wx => laCyl(head, 0.2, 0.2, 0.16, tunWarn, wx, 2.1, 0.85, 10, { rx: Math.PI / 2, shadow: false }));
+      // Hollow dark tunnel bore extending south (-z) behind the portal, capped at its far end and buried beneath embankment cover
       const tun = laMakePath(lineLocal.filter(p => p.z >= por.z - 1));
-      if (tun.len > 2) {
-        const a = tun.pts[0], b = tun.pts[tun.pts.length - 1], l = Math.hypot(b.x - a.x, b.z - a.z), yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
-        laBox(g, l + 2, 7.2, 7.4, M.dark, (a.x + b.x) / 2, porY + 3.4, (a.z + b.z) / 2, { ry: yaw, shadow: false });
-      }
+      const tunLen = Math.max(40, tun.len + 4);
+      const tunMidZ = -0.8 - tunLen / 2;
+      const boreH = openTopY - pierBotY, boreMidY = (openTopY + pierBotY) / 2;
+      [-1, 1].forEach(sd => laBox(head, 0.5, boreH + 0.6, tunLen, M.dark, sd * (openHalfW + 0.25), boreMidY, tunMidZ, { shadow: false }));
+      laBox(head, openHalfW * 2 + 1.0, 0.5, tunLen, M.dark, 0, openTopY + 0.25, tunMidZ, { shadow: false });
+      laBox(head, openHalfW * 2 + 1.0, 0.4, tunLen, M.dark, 0, pierBotY - 0.1, tunMidZ, { shadow: false });
+      laBox(head, openHalfW * 2 + 1.0, boreH + 0.8, 0.6, M.dark, 0, boreMidY, -0.8 - tunLen, { shadow: false });
+      // Ground/embankment deck over the buried tunnel flush with the cutting service strips (y = 0.42)
+      laBox(head, 26.0, 0.8, tunLen, M.concrete, 0, 0.02, tunMidZ, { shadow: false });
+      [-1, 1].forEach(sd => laBox(head, 9.2, 0.42 - pierBotY, tunLen, M.concreteDark, sd * (openHalfW + 0.5 + 4.6), (0.42 + pierBotY) / 2, tunMidZ, { shadow: false }));
+      g.add(head);
       // Platforms: the side platform by the hall (west of track A) and the island between A and B
       const PY = LA_PLATFORM_Y, base = LA_RAIL_Y - 0.5;
       const plat = (x0, x1) => {
@@ -578,13 +692,19 @@ function laBuildStation(W) {
       const tmW = laW(tm.x, tm.z, PY);
       const ticketMachine = { x: tmW.x, y: PY, z: tmW.z, rotY: 0, stand: { x: tmW.x, z: tmW.z + 0.85, faceY: Math.PI }, screen: { x: tmW.x, y: PY + 1.5, z: tmW.z + 0.34 }, slot: { x: tmW.x + 0.18, y: PY + 1.08, z: tmW.z + 0.36 } };
       const stopZ = cz;
-      let stopS = 0, bd = Infinity;
-      for (let s = 0; s <= W.line.len; s += 0.5) { const p = laPathAt(W.line, s); const d = Math.abs(p.z - (LA_ORIGIN.z + stopZ)) + Math.abs(p.x - (LA_ORIGIN.x + ax)) * 0.2; if (d < bd) { bd = d; stopS = s; } }
+      let stopS = 0, bd = Infinity, portalS = 0, pbd = Infinity;
+      for (let s = 0; s <= W.line.len; s += 0.5) {
+        const p = laPathAt(W.line, s);
+        const d = Math.abs(p.z - (LA_ORIGIN.z + stopZ)) + Math.abs(p.x - (LA_ORIGIN.x + ax)) * 0.2;
+        if (d < bd) { bd = d; stopS = s; }
+        const pd = Math.abs(p.z - (LA_ORIGIN.z + por.z)) + Math.abs(p.x - (LA_ORIGIN.x + por.x)) * 0.2;
+        if (pd < pbd) { pbd = pd; portalS = s; }
+      }
       const T = 2 * LA_CAR.len + LA_CAR.gap;
       const waitL = { x: side.x1 - 1.6, z: cz };
       const street = laW(hx0 - 3.0, hcz, 0.15);
       W.station = {
-        platformY: PY, stopS: stopS + T / 2,
+        platformY: PY, stopS: stopS + T / 2, portalS,
         waitSpot: laW(waitL.x, waitL.z, PY),
         ticketMachine,
         hallDoorEast: laW(hx1 + 0.2, hcz, PY), hallDoorWest: laW(hx0 - 0.1, hcz, PY), street,

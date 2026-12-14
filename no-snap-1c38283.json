@@ -1,0 +1,52 @@
+{
+ "branch": "fix/std-no-snap",
+ "head": "1c38283",
+ "reviewed": "2026-12-14",
+ "round": 2,
+ "verdict": "not ready",
+ "gates": {
+  "npm_test": "300/300",
+  "builds": "pass",
+  "tdz": "0",
+  "merge_main": "clean 309/309",
+  "merge_vehicles2": "19 conflicts in 9 files"
+ },
+ "prior": {
+  "HIGH-1": "fixed",
+  "HIGH-2": "partial",
+  "HIGH-3": "fixed",
+  "MED-4": "partial",
+  "MED-5": "fixed (trailer)",
+  "LOWs": "fixed"
+ },
+ "findings": [
+  {
+   "sev": "HIGH",
+   "where": "js/vehicles.js:1155-1175",
+   "what": "boat stuck: later farmUnboard 8.8 u jump; tripExitVehicle leaves him in water"
+  },
+  {
+   "sev": "HIGH",
+   "where": "js/trips.js runDirectTrip",
+   "what": "30 u exit jump, returns undefined, trip credited"
+  },
+  {
+   "sev": "MEDIUM",
+   "where": "js/roadworks.js 883-890, 1255, 1266, 782",
+   "what": "materials used on every retry"
+  },
+  {
+   "sev": "LOW",
+   "what": "post-flight plane left out; ramp down; haul rig left at snow line; practice credit"
+  }
+ ],
+ "untested_fixes": [
+  "farmGo alone",
+  "turnPlaneTo/preflight",
+  "undocked rowing",
+  "roadworks/plants/blasting",
+  "haul load/direct/takeTrip",
+  "interiors wrapper",
+  "keloAtVehicle reach"
+ ]
+}

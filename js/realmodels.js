@@ -102,7 +102,17 @@ const REAL_MODELS = [
   { re: /^(?!.*(holo|spy|welding|helmet|face|\bcar\b)).*\bvisors?\b/, file: 'items/sun-visor.glb', metres: 0.275 },
   { re: /\bscar(f|ves)\b|neckerchief|bandanas?/, file: 'items/scarf.glb', metres: 0.33 },
   { re: /head ?phones|headsets?|ear ?muffs/, file: 'items/headphones.glb', metres: 0.19 },
-  { re: /^(?!.*(watch ?tower|watchman|bird ?watch|night watch|watch ?dog)).*(smart ?watch(es)?|fitness tracker|wrist ?watch(es)?|\bwatch(es)?\b)/, file: 'items/smartwatch.glb', metres: 0.244 }
+  { re: /^(?!.*(watch ?tower|watchman|bird ?watch|night watch|watch ?dog)).*(smart ?watch(es)?|fitness tracker|wrist ?watch(es)?|\bwatch(es)?\b)/, file: 'items/smartwatch.glb', metres: 0.244 },
+  // furniture and containers that had no drawn model (they showed as a 21 cm box)
+  { re: /work ?bench(es)?/, file: 'items/workbench.glb', metres: 1.5 },
+  { re: /^(?!.*(book|wall shelf|floating|bracket)).*(shelving( unit)?|shelf unit|\bshel(f|ves)\b|storage rack)/, file: 'items/shelving-unit.glb', metres: 1.8 },
+  { re: /^(?!.*(flower|raised|garden|seed|river|\bsea\b|truck|bug|bedside|bedroom|bedding|sheet|reed)).*\bbeds?\b/, file: 'items/bed.glb', metres: 2.03 },
+  { re: /^(?!.*(wheelie|litter)).*(trash ?cans?|rubbish bins?|pedal bins?|waste ?(bin|basket)s?|garbage cans?|\bdustbins?)/, file: 'items/trash-can.glb', metres: 0.65 },
+  { re: /wheelie ?bins?|recycling bins?|garbage carts?|compost bins?/, file: 'items/wheelie-bin.glb', metres: 1.05 },
+  { re: /hydrants?/, file: 'items/fire-hydrant.glb', metres: 0.82 },
+  { re: /^(?!.*(\bgun\b|rain ?barrel|\boil\b|fuel|drum)).*\b(barrels?|casks?|kegs?)\b/, file: 'items/barrel.glb', metres: 0.88 },
+  { re: /^(?!.*studio).*(wardrobes?|armoires?|clothes cupboard)/, file: 'items/wardrobe.glb', metres: 2.0 },
+  { re: /washing machines?|washer.dryer|tumble dryer|clothes dryer|laundry machine/, file: 'items/washing-machine.glb', metres: 0.85 }
 ];
 const REAL_MODEL_DIR = 'assets/models/';
 

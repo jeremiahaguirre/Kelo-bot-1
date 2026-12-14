@@ -137,7 +137,16 @@ const REAL_DIMENSIONS = {
   'items/sun-visor.glb': [0.275, 0.17, 0.04],
   'items/scarf.glb': [0.33, 0.18, 0.04],
   'items/headphones.glb': [0.19, 0.186, 0.067],
-  'items/smartwatch.glb': [0.244, 0.042, 0.012]
+  'items/smartwatch.glb': [0.244, 0.042, 0.012],
+  'items/workbench.glb': [1.5, 0.91, 0.8],
+  'items/shelving-unit.glb': [1.8, 0.9, 0.4],
+  'items/bed.glb': [2.03, 1.0, 1.0],
+  'items/trash-can.glb': [0.65, 0.362, 0.304],
+  'items/wheelie-bin.glb': [1.05, 0.77, 0.59],
+  'items/fire-hydrant.glb': [0.82, 0.442, 0.43],
+  'items/barrel.glb': [0.88, 0.68, 0.68],
+  'items/wardrobe.glb': [2.0, 1.04, 0.64],
+  'items/washing-machine.glb': [0.85, 0.627, 0.6]
 };
 
 describe('real models: files', () => {
@@ -401,7 +410,16 @@ describe('real models: names', () => {
     'items/sun-visor.glb': { yes: ['Boardwalk sun visor', 'A visor'], no: ['cyan holo-visor & fleet badge', 'A welding helmet visor', 'A car sun visor clip'] },
     'items/scarf.glb': { yes: ['A warm scarf', 'Gold silk neck scarf', 'A bandana', 'A neckerchief'], no: ['A scar on the hull', 'Scarface poster'] },
     'items/headphones.glb': { yes: ['Noise-cancelling headphones', 'A comms headset', 'Ear muffs'], no: ['A headlamp', 'A phone'] },
-    'items/smartwatch.glb': { yes: ['Smartwatch', 'A wristwatch', 'A pocket watch'], no: ['A watchtower', 'A bird watching guide', 'A night watch shift'] }
+    'items/smartwatch.glb': { yes: ['Smartwatch', 'A wristwatch', 'A pocket watch'], no: ['A watchtower', 'A bird watching guide', 'A night watch shift'] },
+    'items/workbench.glb': { yes: ['A workbench', 'A work bench'], no: ['A park bench', 'A bench vice'] },
+    'items/shelving-unit.glb': { yes: ['A shelf', 'Steel shelving', 'A shelving unit', 'Two shelves'], no: ['A bookshelf', 'A floating wall shelf', 'A shelf bracket'] },
+    'items/bed.glb': { yes: ['A bed', 'A single bed', 'Two beds'], no: ['A raised garden bed', 'A flower bed', 'A truck bed liner', 'Bedside lamp', 'A seed bed', 'Bedding plants'] },
+    'items/trash-can.glb': { yes: ['A trash can', 'A pedal bin', 'A waste basket', 'A garbage can'], no: ['A wheelie bin', 'A litter bin bag', 'A can of spray paint'] },
+    'items/wheelie-bin.glb': { yes: ['A wheelie bin', 'A recycling bin', 'A compost bin'], no: ['A trash can', 'A bin liner'] },
+    'items/fire-hydrant.glb': { yes: ['A fire hydrant', 'A hydrant'], no: ['A fire extinguisher', 'A hydrangea'] },
+    'items/barrel.glb': { yes: ['A barrel', 'An oak cask', 'A keg'], no: ['A rain barrel', 'An oil drum', 'A gun barrel', 'A fuel barrel'] },
+    'items/wardrobe.glb': { yes: ['A wardrobe', 'An armoire'], no: ['studio wardrobe', 'A wardrobe malfunction studio'] },
+    'items/washing-machine.glb': { yes: ['A washing machine', 'A tumble dryer', 'A washer-dryer'], no: ['AN960-10 washers', 'A pressure washer', 'A box of washers'] }
   };
   for (const [file, { yes, no }] of Object.entries(cases)) {
     it(`${file}: matches its items and nothing else`, () => {

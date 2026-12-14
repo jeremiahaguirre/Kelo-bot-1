@@ -111,6 +111,15 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/scarf.glb` | 9 KB | `scarf.py` | CC0 1.0 (original work) | scarves |
 | `items/headphones.glb` | 17 KB | `headphones.py` | CC0 1.0 (original work) | headphones, headset (LA) |
 | `items/smartwatch.glb` | 9 KB | `smartwatch.py` | CC0 1.0 (original work) | smartwatch, watches (LA) |
+| `items/workbench.glb` | 7 KB | `workbench.py` | CC0 1.0 (original work) | workbench (0.9 m worktop) |
+| `items/shelving-unit.glb` | 4 KB | `shelving-unit.py` | CC0 1.0 (original work) | shelves, shelving (1.8 m) |
+| `items/bed.glb` | 8 KB | `bed.py` | CC0 1.0 (original work) | bed |
+| `items/trash-can.glb` | 8 KB | `trash-can.py` | CC0 1.0 (original work) | trash can, pedal bin |
+| `items/wheelie-bin.glb` | 6 KB | `wheelie-bin.py` | CC0 1.0 (original work) | wheelie bin, recycling bin |
+| `items/fire-hydrant.glb` | 12 KB | `fire-hydrant.py` | CC0 1.0 (original work) | fire hydrant |
+| `items/barrel.glb` | 10 KB | `barrel.py` | CC0 1.0 (original work) | barrel, cask, keg |
+| `items/wardrobe.glb` | 6 KB | `wardrobe.py` | CC0 1.0 (original work) | wardrobe |
+| `items/washing-machine.glb` | 14 KB | `washing-machine.py` | CC0 1.0 (original work) | washing machine, dryer |
 
 ## Code
 

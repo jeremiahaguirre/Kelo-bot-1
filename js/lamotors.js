@@ -241,10 +241,19 @@ function laParkedCars(W, spots, group) {
         if (!list.length) return;
         const im = new THREE.InstancedMesh(bodyGeo, mats[k], list.length);
         list.forEach((s, i) => { q.setFromAxisAngle(up, s.r); m4.compose(v.set(s.x, s.y || 0.1, s.z), q, sc); im.setMatrixAt(i, m4); });
+        im.instanceMatrix.needsUpdate = true;
+        if (typeof im.computeBoundingSphere === 'function') im.computeBoundingSphere();
+        if (typeof im.computeBoundingBox === 'function') im.computeBoundingBox();
         im.castShadow = true; im.receiveShadow = true; im.userData.laKeep = true;
         group.add(im);
       });
-      [cab, frontWheels, rearWheels].forEach(m => { m.castShadow = true; m.userData.laKeep = true; group.add(m); });
+      [cab, frontWheels, rearWheels].forEach(m => {
+        m.instanceMatrix.needsUpdate = true;
+        if (typeof m.computeBoundingSphere === 'function') m.computeBoundingSphere();
+        if (typeof m.computeBoundingBox === 'function') m.computeBoundingBox();
+        m.castShadow = true; m.userData.laKeep = true;
+        group.add(m);
+      });
     }
 
 function laBuildMotors(W) {
@@ -484,29 +493,51 @@ function laBuildMotors(W) {
       W.done.motors = true;
       laPlace(W, 'motors', 'Pacific Motors', { x: Fr.x0 + 46, z: Fr.z0 - 1.6, y: LA_CURB });
       laShopActivity('motors', 0.6);
-      // sitting in a showroom car: a little dream
+      // sitting in the showroom waiting lounge, admiring the cars
       if (!LA_ACTIVITIES.some(a => a.key === 'motors:lounge')) LA_ACTIVITIES.push({
         key: 'motors:lounge', place: 'motors', weight: () => 0.5,
         async run(W2) {
           await laGoTo('motors', W2);
-          const s = W2.shops.motors, P = (x, z, y) => { const p = laShopToLocal(s, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.06 }; };
-          laShowRoomOf(s, true);
-          await laWalkLocal([P(46, -0.4, LA_CURB), P(46, 4.5), P(57.5, 13)]);
-          laFace(laShopYaw(s, -Math.PI / 2));
-          await laWait(300);
-          // into the lounge chair, looking at the cars
-          const seatW = P(59, 13);
-          indoorTrip.pos.x = seatW.x + LA_ORIGIN.x; indoorTrip.pos.z = seatW.z + LA_ORIGIN.z;
-          indoorTrip.pos.y = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
-          indoorTrip.pose = () => keloAction('sit');
-          state.speechBubble = 'One day, maybe. That red one\'s my favourite.';
-          await laWait(6000);
-          indoorTrip.pose = null;
-          const out = P(57.5, 13);
-          indoorTrip.pos.x = out.x + LA_ORIGIN.x; indoorTrip.pos.z = out.z + LA_ORIGIN.z; indoorTrip.pos.y = out.y;
-          await laWait(1200);
-          await laWalkLocal([P(46, 4.5), P(46, -0.4, LA_CURB)]);
-          laShowRoomOf(s, false);
+          const s = W2 && W2.shops && W2.shops.motors;
+          if (!s) return;
+          const P = (x, z, y) => { const p = laShopToLocal(s, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.06 }; };
+          const line = 'One day, maybe. That red one\'s my favourite.';
+          const easePos = async (ax, ay, az, bx, by, bz, ms) => {
+            const step = k => {
+              const e = k * k * (3 - 2 * k);
+              indoorTrip.pos.x = ax + (bx - ax) * e;
+              indoorTrip.pos.y = ay + (by - ay) * e;
+              indoorTrip.pos.z = az + (bz - az) * e;
+            };
+            if (typeof laTween === 'function') await laTween(ms, step);
+            else step(1);
+          };
+          let inside = false;
+          try {
+            laShowRoomOf(s, true);
+            inside = true;
+            // Route down the centre aisle (x = 46) to z = 13 before turning east so Kelo clears the reception desk (x 55.3..56.7, z 6.1..10.9)
+            await laWalkLocal([P(46, -0.4, LA_CURB), P(46, 4.5), P(46, 13), P(57.5, 13)]);
+            laFace(laShopYaw(s, -Math.PI / 2));
+            await laWait(300);
+            // ease smoothly back into the lounge chair, looking at the cars
+            const standW = P(57.5, 13), seatW = P(59, 13);
+            const sx = standW.x + LA_ORIGIN.x, sy = standW.y, sz = standW.z + LA_ORIGIN.z;
+            const tx = seatW.x + LA_ORIGIN.x, ty = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), tz = seatW.z + LA_ORIGIN.z;
+            indoorTrip.pose = () => keloAction('sit');
+            await easePos(sx, sy, sz, tx, ty, tz, 480);
+            state.speechBubble = line;
+            await laWait(6000);
+            indoorTrip.pose = null;
+            await easePos(tx, ty, tz, sx, sy, sz, 420);
+            if (state.speechBubble === line) state.speechBubble = '';
+            await laWait(800);
+            await laWalkLocal([P(46, 13), P(46, 4.5), P(46, -0.4, LA_CURB)]);
+          } finally {
+            if (typeof indoorTrip !== 'undefined' && indoorTrip) indoorTrip.pose = null;
+            if (typeof state !== 'undefined' && state && state.speechBubble === line) state.speechBubble = '';
+            if (inside && typeof laWorld !== 'undefined' && laWorld && typeof laShowRoomOf === 'function') laShowRoomOf(s, false);
+          }
         }
       });
     }

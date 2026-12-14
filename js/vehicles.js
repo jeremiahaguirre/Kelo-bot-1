@@ -1322,7 +1322,8 @@ async function wadeIntoLake(originLabel = 'Curious About the Water') {
         renderAllUI();
         return true;
       } finally {
-        state.isPracticing = false;
+        // (only his own wade ends here: a job that took him over meanwhile keeps its flag)
+        if (state.customPlaceName === 'the edge of the lake' && state.targetPos && state.targetPos.z >= 9) state.isPracticing = false;
       }
     }
 

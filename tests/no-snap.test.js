@@ -286,5 +286,28 @@ describe('no-snap: he is never put across a gap he did not walk', () => {
     })()`);
     assert.deepEqual(JSON.parse(r), { res: 'unreachable', used: 0, hmaDone: 0, at: [0, 0] });
   });
+
+  it('wading into the lake does not clear the flag of a job that took him over meanwhile', async () => {
+    const ctx = makeCtx();
+    const r = await settle(ctx, `
+      globalThis.randRange = (a, b) => (a + b) / 2;
+      state.isPracticing = false; state.isBusy = false; state.isBuilding = false; state.isSleeping = false; state.knowsLakeDanger = true;
+      state.botPos = { x: 0, z: 0 }; state.targetPos = { ...state.botPos };
+      const wade = wadeIntoLake('test');
+      await new Promise(r => setTimeout(r, 50));
+      // another job takes him over while he wades: its own place, its own target, its own flag
+      state.customPlaceName = 'the dirt pile'; state.targetPos = { x: 12, z: -10 }; state.isPracticing = true;
+      state.botPos = { x: 12, z: -10 };
+      await wade;
+      const kept = state.isPracticing;
+      // and a wade on its own still ends its own flag
+      state.isPracticing = false; state.botPos = { x: 0, z: 9.4 }; state.targetPos = { ...state.botPos };
+      walkMoves = true;
+      await wadeIntoLake('test');
+      return { kept, own: state.isPracticing };
+    `, 15000);
+    assert.notEqual(r, 'still waiting');
+    assert.deepEqual(r, { kept: true, own: false });
+  });
 });
 

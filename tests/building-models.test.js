@@ -65,10 +65,10 @@ const BUILDINGS = [
   { key: 'post_office', file: 'post-office.glb', parts: ['body', 'front', 'roof'], wall: 'fin:plaster', u: U, walls: box(4.2, 3.2, 2.6), frontWall: 'fin:plaster', frontZ: 1.6 },
   { key: 'cafe', file: 'cafe.glb', parts: ['body', 'front', 'roof'], wall: 'fin:plaster', u: U, walls: box(3.8, 2.8, 2.4), frontWall: 'fin:plaster', frontZ: 1.4 },
   { key: 'cyber', file: 'netnode.glb', parts: ['body', 'front', 'roof'], wall: 'fin:cladding', u: U, walls: box(4.2, 3.0, 2.5), frontWall: 'fin:cladding', frontZ: 1.5 },
-  // HOUSE: w 8.4, d 6.3, walls 4.8 high (3.0 m) on a floor at 0.02, 0.2 thick; the back and side walls run from
+  // HOUSE: w 8.4, d 6.3, walls 4.8 high (3.0 m) on a floor at 0.70 (three steps up), 0.2 thick; the back and side walls run from
   // the back face to the inside of the front wall, the front wall's head band stands 0.06 proud
   { key: 'house', file: 'house.glb', parts: ['body', 'roof'], wall: 'house:wall', u: 1 / 1.6,
-    walls: { min: [-4.2, 0.02, -3.15], max: [4.2, 4.82, 3.15 - 0.2] }, frontWall: 'house:frontWall', frontZ: 3.15 + 0.06 },
+    walls: { min: [-4.2, 0.70, -3.15], max: [4.2, 5.5, 3.15 - 0.2] }, frontWall: 'house:frontWall', frontZ: 3.15 + 0.06 },
   // STOREHOUSE_MODEL (js/storehouse.js): drawn in metres, 5.2 x 3.6 x 3.2, walls 0.15 thick centred on the
   // lines, the front header 0.17; the cladding ribs stand 0.02 proud of the back and sides
   { key: 'storehouse', file: 'storehouse.glb', parts: ['body', 'roof'], wall: 'sh:wall', u: 1,
@@ -204,4 +204,28 @@ test('Storehouse and Museum are real size: 3.0-4.6 m storeys, 1.0-1.1 m stairwel
   // the stairwell guard: 1.05 m over the floor in the group's own units (the Museum is drawn in world units)
   assert.ok(/function buildBasementHatch\(at, floorY, entryAngle = 0, perM = 1\)/.test(sh) && /floorY \+ 1\.05 \* perM - 0\.03/.test(sh));
   assert.ok(mu.includes('buildBasementHatch(MUSEUM_HATCH_LOCAL, 0.56, Math.PI / 2, 1.6)'), 'the Museum passes 1.6 units a metre');
+});
+
+test("Kelo's house porch has real steps: three equal rises from the ground, 0.28 m treads, the floor raised to meet them", () => {
+  const js = fs.readFileSync(path.join(ROOT, 'js', 'house.js'), 'utf8');
+  const floorY = Number(js.match(/wallH: [\d.]+, floorY: ([\d.]+),/)[1]);
+  // the ground at the foot of the steps is about -0.14 units (measured in the game); three rises of 0.17-0.18 m
+  const rise = (floorY - -0.14) / 3 / 1.6;
+  assert.ok(rise >= 0.165 && rise <= 0.185, `rise ${rise.toFixed(3)} m`);
+  assert.ok(/rise = \(floorY - footY\) \/ 3, tread = 0\.45;/.test(js), 'three equal rises, 0.45 unit (0.28 m) treads');
+  assert.ok(0.45 / 1.6 >= 0.25 && 0.45 / 1.6 <= 0.30);
+  // he lies on the mattress at the floor's height, wherever the floor is
+  const sc = fs.readFileSync(path.join(ROOT, 'js', 'scene.js'), 'utf8');
+  assert.ok(sc.includes("HOUSE.floorY : 0.02) + 0.93"), 'bed height follows the floor');
+  const py = fs.readFileSync(path.join(ROOT, 'tools', 'blender', 'buildings', 'house.py'), 'utf8');
+  assert.ok(py.includes(`floorY, doorW, doorH = 8.4, 6.3, 4.8, ${floorY.toFixed(2)}, 1.8, 3.36`), 'model at the same floor');
+});
+
+test("Kelo's house walls leave no gap between their collision posts but the door", () => {
+  const js = fs.readFileSync(path.join(ROOT, 'js', 'house.js'), 'utf8');
+  const along = Number(js.match(/for \(let x = -w \/ 2; x <= w \/ 2 \+ 0\.01; x \+= ([\d.]+)\) \{/)[1]);
+  const side = Number(js.match(/for \(let z = -d \/ 2 \+ [\d.]+; z < d \/ 2 - 0\.1; z \+= ([\d.]+)\) walls\.push/)[1]);
+  const r = Number(js.match(/HOUSE\.obstacles = walls\.map\(\(\[x, z\]\) => \(\{ x: wx\(x\), z: wz\(z\), r: ([\d.]+) \}\)\)/)[1]);
+  assert.ok(along < 2 * r && side < 2 * r, `posts ${along} / ${side} apart, ${2 * r} across: they must overlap`);
+  assert.ok(js.includes('if (Math.abs(x) > doorW / 2 + 0.5) walls.push([x, d / 2]);'), 'the door gap is kept');
 });

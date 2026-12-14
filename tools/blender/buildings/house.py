@@ -17,7 +17,9 @@ import kb
 from kb import Frame
 
 kb.reset(1 / 1.6)
-w, d, wallH, floorY, doorW, doorH = 8.4, 6.3, 4.8, 0.02, 1.8, 3.36
+w, d, wallH, floorY, doorW, doorH = 8.4, 6.3, 4.8, 0.70, 1.8, 3.36
+FOOT = -0.2   # HOUSE_FOOT_Y: the chimney and the raised planters go down to here (the floor is 0.7 units up,
+              # three 0.175 m steps over the ground at the porch steps' foot)
 t, sill, head = 0.2, 0.45, 3.36
 ridgeY = floorY + wallH
 
@@ -74,7 +76,7 @@ window(1.8, head - sill, w / 2 - t / 2, (sill + head) / 2, 1.6, math.pi / 2)
 # --- Concrete planters with ornamental grass under the front windows ------------------------------
 for px in (-2.85, 2.85):
     pz = d / 2 + 0.32
-    kb.box('body', 1.9, 0.36, 0.38, px, floorY + 0.18, pz, stone)
+    kb.box('body', 1.9, floorY + 0.36 - FOOT, 0.38, px, (floorY + 0.36 + FOOT) / 2, pz, stone)
     for k in range(-3, 4):
         hh = 0.45 + (abs(k) % 2) * 0.14
         kb.cyl('body', 0.09, hh, px + k * 0.24, floorY + 0.36 + hh / 2, pz, grass, verts=5, r2=0.0)
@@ -88,10 +90,10 @@ kb.box('body', doorW, 0.03, 0.28, 0, floorY + 0.015, z, trim)
 
 # --- Chimney: board-formed concrete stack, steel cap and flue ------------------------------------
 chimX, chimZ = -w / 2 - 0.42, -1.6
-hch = ridgeY + 1.25 - floorY + 0.3
-kb.box('body', 0.82, hch, 0.92, chimX, (ridgeY + 1.25 + floorY - 0.3) / 2, chimZ, stone)
+hch = ridgeY + 1.25 - FOOT
+kb.box('body', 0.82, hch, 0.92, chimX, (ridgeY + 1.25 + FOOT) / 2, chimZ, stone)
 for i in range(1, int(hch / 0.3)):
-    kb.box('body', 0.83, 0.012, 0.93, chimX, floorY - 0.3 + i * 0.3, chimZ, trim) if i % 4 == 0 else None
+    kb.box('body', 0.83, 0.012, 0.93, chimX, FOOT + i * 0.3, chimZ, trim) if i % 4 == 0 else None
 kb.box('body', 0.9, 0.12, 1.0, chimX, ridgeY + 1.3, chimZ, trim)
 kb.box('body', 0.24, 0.28, 0.24, chimX, ridgeY + 1.48, chimZ, trim)
 kb.box('body', 0.3, 0.03, 0.3, chimX, ridgeY + 1.63, chimZ, trim)

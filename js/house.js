@@ -10,7 +10,10 @@
 // Centre of the house walls in world space; the house faces south (+z) toward town
 // Real size at 1.6 units a metre (Jeremiah, 2026-12-14): a 3.0 m storey (wallH 4.8) and a 2.1 m door (doorH 3.36,
 // the standard door height; 1.125 m wide as a pair of sliding leaves). The plan (w x d = 5.25 m x 3.94 m) is unchanged.
-const HOUSE = { x: MAP_LAYOUT.house.x, z: MAP_LAYOUT.house.z, w: 8.4, d: 6.3, wallH: 4.8, floorY: 0.02, doorW: 1.8, doorH: 3.36 };
+const HOUSE = { x: MAP_LAYOUT.house.x, z: MAP_LAYOUT.house.z, w: 8.4, d: 6.3, wallH: 4.8, floorY: 0.70, doorW: 1.8, doorH: 3.36 };
+// The floor stands 0.70 units over the ground at the foot of the porch steps (about -0.14 there, measured
+// with getAnalyticalGroundHeight): three real steps of about 0.175 m rise and 0.28 m tread up to the deck.
+const HOUSE_FOOT_Y = -0.2;   // the plinth, deck, steps and chimney go down to here (below the ground all round)
 let houseLights = null;
 
 // A straight wall along local x, with rectangular holes cut for windows and doors.
@@ -104,8 +107,9 @@ function buildKeloHouse3D() {
 
       // --- Floor: architectural concrete plinth with wide-plank oak/walnut floor on top
       const ground = new THREE.Group();
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.5, d + 0.3), stoneMat);
-      plinth.position.set(wx(0), floorY - 0.31, wz(0));
+      const plinthH = floorY - 0.06 - HOUSE_FOOT_Y;
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, plinthH, d + 0.3), stoneMat);
+      plinth.position.set(wx(0), HOUSE_FOOT_Y + plinthH / 2, wz(0));
       plinth.receiveShadow = true;
       const boards = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.12, d - 0.1), lightWood);
       boards.position.set(wx(0), floorY - 0.06, wz(0));
@@ -176,7 +180,7 @@ function buildKeloHouse3D() {
 
       // Modern concrete architectural planters with ornamental grasses under the front windows
       [[-2.85, d / 2 + 0.32], [2.85, d / 2 + 0.32]].forEach(([px, pz]) => {
-        box(1.9, 0.36, 0.38, stoneMat, px, floorY + 0.18, pz);
+        box(1.9, floorY + 0.36 - HOUSE_FOOT_Y, 0.38, stoneMat, px, (floorY + 0.36 + HOUSE_FOOT_Y) / 2, pz);   // raised beds from the ground
         for (let k = -3; k <= 3; k++) {
           const grass = mesh(new THREE.ConeGeometry(0.09, 0.45 + (Math.abs(k) % 2) * 0.14, 5), new THREE.MeshStandardMaterial({ color: 0x3f8f4b, roughness: 0.85 }), px + k * 0.24, floorY + 0.56, pz);
           grass.castShadow = false;
@@ -247,7 +251,7 @@ function buildKeloHouse3D() {
       const hsChim = house.children.length;
       // --- Modern board-formed concrete & matte-steel chimney monolith on the west end
       const chimX = -w / 2 - 0.42, chimZ = -1.6;
-      box(0.82, ridgeY + 1.25 - floorY + 0.3, 0.92, stoneMat, chimX, (ridgeY + 1.25 + floorY - 0.3) / 2, chimZ);
+      box(0.82, ridgeY + 1.25 - HOUSE_FOOT_Y, 0.92, stoneMat, chimX, (ridgeY + 1.25 + HOUSE_FOOT_Y) / 2, chimZ);
       box(0.9, 0.12, 1.0, trimMat, chimX, ridgeY + 1.3, chimZ);
       box(0.24, 0.28, 0.24, trimMat, chimX, ridgeY + 1.48, chimZ);
       const hsChimEnd = house.children.length;
@@ -278,14 +282,17 @@ function buildKeloHouse3D() {
 
       // --- Modern floating timber deck porch with glass balustrade & steel pergola canopy
       const porchD = 1.6, porchW = 4.2;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(porchW, 0.28, porchD), lightWood);
-      deck.position.set(wx(0), floorY - 0.14, wz(d / 2 + porchD / 2));
+      const deckH = floorY - HOUSE_FOOT_Y;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(porchW, deckH, porchD), lightWood);
+      deck.position.set(wx(0), HOUSE_FOOT_Y + deckH / 2, wz(d / 2 + porchD / 2));
       deck.receiveShadow = true;
       deck.castShadow = true;
-      const step1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.18, 0.42), stoneMat);
-      step1.position.set(wx(0), floorY - 0.18, wz(d / 2 + porchD + 0.21));
-      const step2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 0.42), stoneMat);
-      step2.position.set(wx(0), floorY - 0.21, wz(d / 2 + porchD + 0.63));
+      // Three equal rises from the deck to the ground at the foot of the steps, two treads of 0.45 units
+      // (0.28 m); the rise is about 0.28 units (0.175 m) on this ground
+      const footY = getAnalyticalGroundHeight(wx(0), wz(d / 2 + porchD + 1.1)), rise = (floorY - footY) / 3, tread = 0.45;
+      const stepAt = k => { const top = floorY - k * rise, h = top - HOUSE_FOOT_Y, s = new THREE.Mesh(new THREE.BoxGeometry(1.8, h, tread), stoneMat); s.position.set(wx(0), HOUSE_FOOT_Y + h / 2, wz(d / 2 + porchD + (k - 0.5) * tread)); return s; };
+      const step1 = stepAt(1), step2 = stepAt(2);
+      HOUSE.steps = { rise, tread, footY };
       [step1, step2].forEach(s => { s.receiveShadow = true; s.castShadow = true; });
       ground.add(deck, step1, step2);
       for (let i = -2; i <= 2; i++) box(porchW - 0.1, 0.005, 0.02, darkWood, i * 0.42, floorY + 0.003, d / 2 + porchD / 2).castShadow = false;
@@ -638,11 +645,13 @@ function buildKeloHouse3D() {
       // --- Where he can't walk: posts along the walls (with a gap for the door) and the porch rails.
       // Circles must leave at least two path cells (0.75 apart) free through the doorway and steps.
       const walls = [];
-      for (let x = -w / 2; x <= w / 2 + 0.01; x += 0.84) {
+      // Posts 0.42 apart (radius 0.32): they overlap, so there is no gap to slip through between them
+      // (at 0.84 apart they left 0.2-unit gaps, and once he was seen crossing the front wall at a window)
+      for (let x = -w / 2; x <= w / 2 + 0.01; x += 0.42) {
         walls.push([x, -d / 2]);
         if (Math.abs(x) > doorW / 2 + 0.5) walls.push([x, d / 2]);
       }
-      for (let z = -d / 2 + 0.9; z < d / 2 - 0.1; z += 0.9) walls.push([-w / 2, z], [w / 2, z]);
+      for (let z = -d / 2 + 0.45; z < d / 2 - 0.1; z += 0.45) walls.push([-w / 2, z], [w / 2, z]);
       walls.push([chimX, chimZ]);
       [[-half, pz0 + 0.65], [-half, pz1], [half, pz0 + 0.65], [half, pz1], [-gap - 0.6, pz1], [gap + 0.6, pz1]].forEach(p => walls.push(p));
       const furniture = [[0.35, -d / 2 + 0.45, 0.45], [2.85, -d / 2 + 0.6, 0.5], [3.4, -d / 2 + 0.6, 0.45], [nsX, nsZ, 0.3]];

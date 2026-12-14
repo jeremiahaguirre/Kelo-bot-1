@@ -239,6 +239,77 @@ function natureRock(mesh, kind, n, len, groundY) {
       });
     }
 
+// --- The meadows' far broadleafs (js/siteterrain.js): hundreds, instanced (one crown and one trunk mesh) ------
+// They take the light Blender tree (broadleaf_far: a solid lumpy crown on a trunk with limbs). Each instance keeps
+// its spot, turn, size (6-12 m: already real) and shade; the crown keeps the game's leaf material and sway.
+const NATURE_MEADOW_CROWN_TOP = 6.9;   // the drawn crown's top (units, before each tree's own scale)
+if (typeof buildMeadowTrees3D === 'function') {
+  const natureDrawnMeadow = buildMeadowTrees3D;
+  buildMeadowTrees3D = function () {
+      const crowns = natureDrawnMeadow.apply(this, arguments);
+      const trunks = crowns && crowns.parent ? crowns.parent.children[crowns.parent.children.indexOf(crowns) + 1] : null;
+      if (crowns && trunks && trunks.isInstancedMesh) {
+        natureWhenLoaded('broadleaf', parts => {
+          const src = parts.get('broadleaf_far_crown');
+          if (!src) return;
+          const sc = NATURE_MEADOW_CROWN_TOP / (src.boundingBox.max.y || 1);
+          const crown = natureShapedPart(parts, 'broadleaf_far_crown', 'meadow', sc, f => Math.max(0, (f - 0.35) / 0.65) * 0.45);
+          const trunk = natureShapedPart(parts, 'broadleaf_far_bark', 'meadow', sc, null);
+          if (!crown || !trunk) return;
+          crowns.geometry = crown; trunks.geometry = trunk;
+          [crowns, trunks].forEach(m => { m.userData.natureModel = 'broadleaf_far'; if (m.computeBoundingSphere) m.computeBoundingSphere(); });
+        });
+      }
+      return crowns;
+    };
+}
+
+// --- Real size (Jeremiah, 2026-12-14: "real size") -------------------------------------------------------------
+// The valley's broadleafs were drawn about 3.2 units (2 m) tall. They are shown at the real tree's size instead:
+// NATURE_TREE_REAL_K times the drawn size (a broadleaf about 8 m). Set NATURE_TREE_REAL_K = 1 to go back.
+// A tree standing close to a building is kept younger and smaller (its crown stops short of the wall), never
+// under NATURE_TREE_MIN_K. Spots, ids, obstacles and chopped trees in saves are unchanged; only the scale is.
+const NATURE_TREE_REAL_K = NATURE_MODELS.broadleaf.metres * NATURE_UPM / NATURE_DRAWN_BROADLEAF_H;   // 4.0
+const NATURE_TREE_MIN_K = 1.8;
+const NATURE_CROWN_R_DRAWN = 1.45;   // the broadleaf model's crown radius at the drawn size (units)
+// How far a spot is from the nearest building's footprint (units), from the minimap's building list
+function natureBuildingClearance(x, z) {
+      let best = Infinity;
+      const list = typeof minimapBuildings === 'function' ? minimapBuildings() : [];
+      list.forEach(b => {
+        if (!Number.isFinite(b.x) || !b.w || !b.d) return;
+        const dx = Math.max(0, Math.abs(x - b.x) - b.w / 2), dz = Math.max(0, Math.abs(z - b.z) - b.d / 2);
+        best = Math.min(best, Math.hypot(dx, dz));
+      });
+      return best;
+    }
+function natureRealTreeK(x, z) {
+      if (NATURE_TREE_REAL_K <= 1) return 1;
+      const room = natureBuildingClearance(x, z) - 0.6;
+      return Math.max(Math.min(NATURE_TREE_MIN_K, NATURE_TREE_REAL_K), Math.min(NATURE_TREE_REAL_K, room / NATURE_CROWN_R_DRAWN));
+    }
+function natureRealSizeValleyTrees() {
+      if (typeof valleyTrees === 'undefined') return 0;
+      let n = 0;
+      valleyTrees.forEach(t => {
+        if (!t.group || t.group.userData.natureRealK) return;
+        const k = natureRealTreeK(t.x, t.z);
+        t.group.scale.multiplyScalar(k);
+        t.group.userData.natureRealK = k;
+        natureRefit(t.group);
+        n++;
+      });
+      return n;
+    }
+if (typeof buildValleyScenery3D === 'function') {
+  const natureDrawnValley = buildValleyScenery3D;
+  buildValleyScenery3D = function () {
+      const out = natureDrawnValley.apply(this, arguments);
+      try { natureRealSizeValleyTrees(); } catch (err) { console.warn('nature real size', err); }
+      return out;
+    };
+}
+
 // For checks (tests and the browser): what has loaded and how many trees use it
 function natureStats() {
       const out = {};

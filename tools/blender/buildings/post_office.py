@@ -61,11 +61,9 @@ kb.box('front', 0.1, 0.12, 0.03, -0.76, 1.52, 0.13, dark, F)
 kb.box('front', W - 0.1, 0.14, 0.06, 0, 2.14, 0.03, cedar, F)
 for y in (2.09, 2.19):
     kb.box('front', W - 0.1, 0.02, 0.02, 0, y, 0.07, steel, F)
-# Cantilevered entry canopy on two steel tie rods
+# Cantilevered entry canopy (a steel slab with a cedar soffit)
 kb.box('front', 2.1, 0.1, 0.82, 0, 2.02, 1.98 - D / 2, steel, F)
 kb.box('front', 2.06, 0.02, 0.78, 0, 1.96, 1.98 - D / 2, cedar, F)
-for x in (-0.95, 0.95):
-    kb.box('front', 0.025, 0.025, 0.9, x, 2.285, 0.395, brushed, F, rx=-0.5)
 
 # --- Sides and back: windows and cedar bands ---------------------------------------------------
 for side in ('left', 'right'):

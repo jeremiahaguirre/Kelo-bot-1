@@ -446,3 +446,19 @@ describe('real models: names', () => {
   });
 });
 
+describe('LA street furniture at real size (js/lacity.js, geometry in metres, scaled by LA_U)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js/lacity.js'), 'utf8');
+  it('park bench: seat top 0.42-0.5 m, back top 0.8-0.95 m', () => {
+    const seat = src.match(/const seat = new THREE\.BoxGeometry\(2\.0, ([\d.]+), [\d.]+\)\.translate\(0, ([\d.]+), 0\), back = new THREE\.BoxGeometry\(2\.0, ([\d.]+), [\d.]+\)\.translate\(0, ([\d.]+),/);
+    assert.ok(seat, 'bench geometry found');
+    const seatTop = +seat[2] + seat[1] / 2, backTop = +seat[4] + seat[3] / 2;
+    assert.ok(seatTop >= 0.42 && seatTop <= 0.5, `seat top ${seatTop} m`);
+    assert.ok(backTop >= 0.8 && backTop <= 0.95, `back top ${backTop} m`);
+  });
+  it('litter bin: 0.9-1.1 m tall', () => {
+    const dome = src.match(/new THREE\.SphereGeometry\(([\d.]+), 10, 6, 0, Math\.PI \* 2, 0, Math\.PI \/ 2\)\.translate\(1\.6, ([\d.]+), 0\)/);
+    assert.ok(dome, 'bin geometry found');
+    const top = +dome[2] + +dome[1];
+    assert.ok(top >= 0.9 && top <= 1.1, `bin top ${top} m`);
+  });
+});

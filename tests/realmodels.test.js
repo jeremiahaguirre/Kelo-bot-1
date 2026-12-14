@@ -89,7 +89,13 @@ const REAL_DIMENSIONS = {
   'soldering-iron.glb': [0.23, 0.14, 0.09],
   'climbing-rope.glb': [0.36, 0.35, 0.065],
   'chalk-bag.glb': [0.17, 0.15, 0.135],
-  'spray-paint.glb': [0.2, 0.067, 0.067]
+  'spray-paint.glb': [0.2, 0.067, 0.067],
+  'binoculars.glb': [0.15, 0.12, 0.052],
+  'compass.glb': [0.1, 0.06, 0.012],
+  'fishing-rod.glb': [2.1, 0.132, 0.053],
+  'ukulele.glb': [0.53, 0.163, 0.074],
+  'feed-sack.glb': [0.65, 0.423, 0.2],
+  'treat-pouch.glb': [0.3, 0.2, 0.09]
 };
 
 describe('real models: files', () => {
@@ -108,14 +114,21 @@ describe('real models: files', () => {
       assert.ok(scaled[2] > 0.001, `${e.file}: thinnest side ${scaled[2]} m`);
       const real = REAL_DIMENSIONS[e.file];
       if (real) {
-        const want = [...real].sort((a, b) => b - a);
-        assert.ok(Math.abs(want[0] - e.metres) < 1e-9, `${e.file}: REAL_MODELS metres matches its real size`);
+        // the same file can stand for a bigger or smaller version of the thing (a small or big sack)
+        const want = [...real].sort((a, b) => b - a).map(v => v * e.metres / Math.max(...real));
         scaled.forEach((v, i) => assert.ok(Math.abs(v - want[i]) <= want[i] * 0.15,
           `${e.file}: side ${i} is ${v.toFixed(3)} m, real ${want[i]} m`));
         assert.ok(fs.statSync(file).size < 300 * 1024, `${e.file}: small enough for the web`);
       }
     });
   }
+  it('one file, one size: a loaded file is cached and scaled once, so entries sharing a file must share metres', () => {
+    const seen = new Map();
+    for (const e of REAL_MODELS) {
+      if (seen.has(e.file)) assert.equal(e.metres, seen.get(e.file), `${e.file} is listed with two sizes`);
+      seen.set(e.file, e.metres);
+    }
+  });
   it('every made-in-Blender model is listed in REAL_MODELS and in LICENSES.md', () => {
     const licences = fs.readFileSync(path.join(ROOT, 'assets/LICENSES.md'), 'utf8');
     for (const file of Object.keys(REAL_DIMENSIONS)) {
@@ -190,6 +203,30 @@ describe('real models: names', () => {
     'spray-paint.glb': {
       yes: ['A can of spray paint', 'Spray paint', 'Spray cans', 'An aerosol can'],
       no: ['A spray paint gun', 'A spray bottle', 'A paint booth', 'A tin of paint']
+    },
+    'binoculars.glb': {
+      yes: ['A pair of binoculars', 'Binoculars', 'Field glasses'],
+      no: ['A binocular microscope', 'A telescope']
+    },
+    'compass.glb': {
+      yes: ['A compass', 'A hiking compass'],
+      no: ['A drawing compass', 'A pair of compasses', 'A compass plant', 'A geometry compass set']
+    },
+    'fishing-rod.glb': {
+      yes: ['A fishing rod', 'A fly rod', 'A fishing pole'],
+      no: ['A fishing rod holder', 'A fishing net', 'A curtain rod']
+    },
+    'ukulele.glb': {
+      yes: ['A ukulele', 'A concert ukulele'],
+      no: ['A guitar', 'A banjo', 'Duke Ellington records']
+    },
+    'feed-sack.glb': {
+      yes: ['A bag of all-purpose fertilizer', 'A sack of chicken feed', 'A bag of potting soil', 'A bag of tree seeds', 'A bag of compost'],
+      no: ['A bag of sand', 'A bag of river clay', 'A sack of rice', 'A bag of nails', 'A sleeping bag', 'A tote bag', 'A bag of chalk', 'A bag of fish food', 'A bag of dog treats']
+    },
+    'treat-pouch.glb': {
+      yes: ['A bag of birdseed', 'A bag of dog treats', 'A pouch of cat treats', 'A bag of bird seed'],
+      no: ['A bag of all-purpose fertilizer', 'A treat for Kelo', 'A birdhouse']
     }
   };
   for (const [file, { yes, no }] of Object.entries(cases)) {

@@ -50,7 +50,14 @@ const REAL_MODELS = [
   { re: /soldering (iron|station|pen)/, file: 'soldering-iron.glb', metres: 0.23 },
   { re: /^(?!.*(jump|skipping|tow|swing|ladder)).*(climbing rope|rope and carabiners?|coil of rope|rope coil|dynamic rope)/, file: 'climbing-rope.glb', metres: 0.36 },
   { re: /chalk bag|climbing chalk|chalk ball|bag of chalk|gym chalk/, file: 'chalk-bag.glb', metres: 0.17 },
-  { re: /^(?!.*(gun|booth|mask|stand|bottle)).*(spray ?paint|spray can|aerosol (paint|can)|can of spray)/, file: 'spray-paint.glb', metres: 0.2 }
+  { re: /^(?!.*(gun|booth|mask|stand|bottle)).*(spray ?paint|spray can|aerosol (paint|can)|can of spray)/, file: 'spray-paint.glb', metres: 0.2 },
+  { re: /^(?!.*microscope).*(binoculars|field glasses|opera glasses)/, file: 'binoculars.glb', metres: 0.15 },
+  { re: /^(?!.*(drawing|geometry|compasses|rose|\bapp\b|moral|plant)).*\bcompass\b/, file: 'compass.glb', metres: 0.1 },
+  { re: /^(?!.*(holder|rack|stand)).*(fishing (rod|pole)|fly rod|spinning rod|casting rod)/, file: 'fishing-rod.glb', metres: 2.1 },
+  { re: /ukulele|\buke\b/, file: 'ukulele.glb', metres: 0.53 },
+  // treats and birdseed come in a small pouch; fertiliser, compost and feed in a big sack
+  { re: /\b(bags?|sacks?|pouch(es)?|packs?) of .*(dog treats|cat treats|\btreats\b|bird ?seed|catnip|kibble)/, file: 'treat-pouch.glb', metres: 0.3 },
+  { re: /^(?!.*(sand|gravel|cement|concrete|clay|rice|flour|sugar|chalk|chips|\bice\b|\btea\b|coffee|candy|marbles?|nails|screws|tools?|golf|sleeping|bean ?bag|tote|back ?pack|shopping)).*\b(bags?|sacks?) of .*(fertili[sz]er|compost|potting (soil|mix)|\bsoil\b|mulch|\bfeed\b|grain|oats|seeds?|dog food|cat food)/, file: 'feed-sack.glb', metres: 0.65 }
 ];
 const REAL_MODEL_DIR = 'assets/models/';
 

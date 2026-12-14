@@ -63,6 +63,12 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `climbing-rope.glb` | 65 KB | `climbing-rope.py` | CC0 1.0 (original work) | climbing rope and carabiners |
 | `chalk-bag.glb` | 14 KB | `chalk-bag.py` | CC0 1.0 (original work) | climbing chalk, chalk bag |
 | `spray-paint.glb` | 15 KB | `spray-paint.py` | CC0 1.0 (original work) | spray paint |
+| `binoculars.glb` | 14 KB | `binoculars.py` | CC0 1.0 (original work) | binoculars |
+| `compass.glb` | 11 KB | `compass.py` | CC0 1.0 (original work) | compass |
+| `fishing-rod.glb` | 18 KB | `fishing-rod.py` | CC0 1.0 (original work) | fishing rod |
+| `ukulele.glb` | 13 KB | `ukulele.py` | CC0 1.0 (original work) | ukulele |
+| `feed-sack.glb` | 5 KB | `feed-sack.py` | CC0 1.0 (original work) | sacks of feed, seed, fertiliser, compost, soil |
+| `treat-pouch.glb` | 4 KB | `treat-pouch.py` | CC0 1.0 (original work) | bags of dog treats, birdseed |
 
 ## Code
 

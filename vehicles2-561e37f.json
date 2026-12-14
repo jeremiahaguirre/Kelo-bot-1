@@ -1,0 +1,38 @@
+{
+ "branch": "fix/std-vehicles2",
+ "head": "561e37fe",
+ "reviewed": "2026-12-14",
+ "verdict": "not ready",
+ "gates": {
+  "syntax": "pass",
+  "npm_test": "332/332",
+  "builds": "pass",
+  "dup_names": "0",
+  "merge_tree": "clean"
+ },
+ "findings": [
+  {
+   "sev": "HIGH",
+   "where": "roadworks.js:1034, blasting.js:409-415",
+   "what": "NEW-1 blasts dropped when route check null; stamped checked (ran)"
+  },
+  {
+   "sev": "HIGH",
+   "where": "roadworks.js 711-718, 783-789, 864-891, 1287-1299",
+   "what": "#7 drive stopping short not caught; real driveVehicle returns true; test stubs false (ran)"
+  },
+  {
+   "sev": "MEDIUM",
+   "where": "vehicles.js:1036",
+   "what": "NEW-2 blocks every loaded truck going home (ran)"
+  },
+  {
+   "sev": "LOW",
+   "what": "paving roller fail double-uses materials; lowloader ignores waitForArrival; Date.now waits; blast charge vanishes"
+  },
+  {
+   "sev": "NIT",
+   "what": "diary spam; worldObstacles swap per frame; GEMINI.md"
+  }
+ ]
+}

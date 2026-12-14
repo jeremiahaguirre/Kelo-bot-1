@@ -57,7 +57,7 @@ function laGroundWorld(x, z) { return laGroundLocal(x - LA_ORIGIN.x, z - LA_ORIG
 
 // The cutting the tracks run in: its floor height at a sheet point, or null outside it
 function laCuttingAt(px, py) {
-      const P = LA_PLAN.station, half = 8.6;   // half-width in px
+      const P = LA_PLAN.station, half = 18;    // half-width in px (~7.5 u): wider than the ~4.5 u ground grid so sloped edge triangles stay behind the retaining walls and never block the tunnel mouth
       if (py < P.y0 - 40 || py > LA_PLAN.portal.py + 260) return null;
       // one cutting from track A's west side to track D's east side (north of the station, A's alone)
       const west = laTrackCx(py) - half, east = (py < P.y0 - 12 ? laTrackCx(py) : laTrackCx(py, P.trackD)) + half;
@@ -451,9 +451,9 @@ function laBuildStation(W) {
           const l = Math.hypot(b.x - a.x, b.z - a.z) + 0.1, yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
           const top = 0.4, bot = Math.min(laRailYAt(py), laRailYAt(py2)) - 0.6, h = top - bot, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
           const off = k => [Math.sin(yaw) * sd * k, Math.cos(yaw) * sd * k];
-          const [ox, oz] = off(8.6 * LA_K + 0.1), [sx2, sz2] = off(8.6 * LA_K + 0.3 + 2.4), [fx, fz] = off(8.6 * LA_K + 0.15);
+          const [ox, oz] = off(8.6 * LA_K + 0.1), [sx2, sz2] = off(8.6 * LA_K + 0.3 + 4.5), [fx, fz] = off(8.6 * LA_K + 0.15);
           laBox(g, l, h, 0.4, M.concreteDark, mx + ox, bot + h / 2, mz + oz, { ry: yaw });
-          laBox(g, l, 0.12, 4.8, M.concrete, mx + sx2, 0.36, mz + sz2, { ry: yaw, shadow: false });
+          laBox(g, l, 0.12, 9.0, M.concrete, mx + sx2, 0.36, mz + sz2, { ry: yaw, shadow: false });
           laBox(g, l, 0.06, 0.06, M.steel, mx + fx, 1.95, mz + fz, { ry: yaw, shadow: false });
           laBox(g, 0.08, 1.6, 0.08, M.steel, mx + fx, 1.2, mz + fz, { shadow: false });
         });
@@ -483,12 +483,12 @@ function laBuildStation(W) {
       laBox(head, openHalfW * 2 + 0.28, 0.16, 1.66, M.steel, 0, openTopY + 0.08, 0, { shadow: false });
       laBox(head, 15.2, 0.5, 2.2, M.concrete, 0, headTopY + 0.25, 0);
       // Sign and amber warning beacons on the north (+z) portal face visible from LA Station and approaching trains
-      const tsign = new THREE.Mesh(new THREE.PlaneGeometry(6, 0.8), new THREE.MeshBasicMaterial({ map: laSignTexture('VALLEY TUNNEL', { bg: '#334155' }) }));
+      const tsign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 0.9), new THREE.MeshBasicMaterial({ map: laSignTexture('VALLEY TUNNEL', { bg: '#334155', font: 'bold 54px Inter, Arial, sans-serif' }) }));
       tsign.position.set(0, 1.4, 0.83);
       tsign.rotation.y = 0;
       head.add(tsign);
       const tunWarn = laPolNightMat(W, { color: 0x451a03, emissive: 0xf59e0b, on: 2.2, day: 0.2 });
-      [-4.2, 4.2].forEach(wx => laCyl(head, 0.2, 0.2, 0.16, tunWarn, wx, 2.1, 0.85, 10, { rx: Math.PI / 2, shadow: false }));
+      [-4.6, 4.6].forEach(wx => laCyl(head, 0.2, 0.2, 0.16, tunWarn, wx, 2.1, 0.85, 10, { rx: Math.PI / 2, shadow: false }));
       // Hollow dark tunnel bore extending south (-z) behind the portal, capped at its far end and buried beneath embankment cover
       const tun = laMakePath(lineLocal.filter(p => p.z >= por.z - 1));
       const tunLen = Math.max(40, tun.len + 4);
@@ -499,8 +499,8 @@ function laBuildStation(W) {
       laBox(head, openHalfW * 2 + 1.0, 0.4, tunLen, M.dark, 0, pierBotY - 0.1, tunMidZ, { shadow: false });
       laBox(head, openHalfW * 2 + 1.0, boreH + 0.8, 0.6, M.dark, 0, boreMidY, -0.8 - tunLen, { shadow: false });
       // Ground/embankment deck over the buried tunnel flush with the cutting service strips (y = 0.42)
-      laBox(head, 18.0, 0.8, tunLen, M.concrete, 0, 0.02, tunMidZ, { shadow: false });
-      [-1, 1].forEach(sd => laBox(head, 5.2, 0.42 - pierBotY, tunLen, M.concreteDark, sd * (openHalfW + 0.5 + 2.6), (0.42 + pierBotY) / 2, tunMidZ, { shadow: false }));
+      laBox(head, 26.0, 0.8, tunLen, M.concrete, 0, 0.02, tunMidZ, { shadow: false });
+      [-1, 1].forEach(sd => laBox(head, 9.2, 0.42 - pierBotY, tunLen, M.concreteDark, sd * (openHalfW + 0.5 + 4.6), (0.42 + pierBotY) / 2, tunMidZ, { shadow: false }));
       g.add(head);
       // Platforms: the side platform by the hall (west of track A) and the island between A and B
       const PY = LA_PLATFORM_Y, base = LA_RAIL_Y - 0.5;

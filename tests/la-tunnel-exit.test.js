@@ -123,6 +123,19 @@ describe('LA Valley Tunnel exit: hollow portal, sign orientation, and portalS ti
     for (const bz of res.beaconZs) assert.ok(bz > 0.8, `warning beacon must sit on north (+z) face, got z=${bz}`);
     assert.ok(res.portalS > 60 && res.portalS < res.stopS, `portalS (${res.portalS}) must sit between tunnel start (0) and stopS (${res.stopS})`);
     assert.ok(res.portalZErr < 1.0, `portalS must match portal mouth Z within 1 u, got err ${res.portalZErr}`);
+
+    // Terrain height across the full cutting & ground-grid margin (+-6.5 u around track centerline) must stay below rail top
+    const groundOk = runInCtx(ctx, `(() => {
+      for (const py of [LA_PLAN.portal.py - 40, LA_PLAN.portal.py - 12, LA_PLAN.portal.py, LA_PLAN.portal.py + 20]) {
+        const cx = laSheet(laTrackCx(py), py).x, z = laSheet(0, py).z, railY = laRailYAt(py);
+        for (const dx of [-6.5, -3.5, 0, 3.5, 6.5]) {
+          const gy = laGroundLocal(cx + dx, z);
+          if (gy > railY - 0.4) return { ok: false, py, dx, gy, railY };
+        }
+      }
+      return { ok: true };
+    })()`);
+    assert.equal(groundOk.ok, true, `terrain must stay below rail top across tunnel mouth & cutting: ${JSON.stringify(groundOk)}`);
   });
 
   it('starts LA arrival at the tunnel mouth and fades/stops LA departure inside the hollow bore', async () => {

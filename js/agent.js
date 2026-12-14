@@ -2615,6 +2615,9 @@ function applyDecision(decision, originLabel) {
 const freeQueue = [];
 let freeQueueTimer = null, freeQueueDropped = 0;
 function keloIsFree() {
+      // (a low-loader recovery, js/lowloader.js, holds him from start to finish: nothing free-time, such as taking
+      // the rig home to its bay, pulls him off it between the drive and the levers)
+      if (typeof llRecovering !== 'undefined' && llRecovering) return false;
       return !(state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail || state.isSleeping);
     }
 

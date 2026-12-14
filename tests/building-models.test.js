@@ -262,3 +262,15 @@ test('valley kerbs, the lake dock and the farm and pasture fences are real size'
   const ml = rd('meadowlife.js').match(/heights = hi \? \[([\d., ]+)\] : \[([\d., ]+)\]/);
   [ml[1], ml[2]].forEach(list => { const top = Math.max(...list.split(',').map(Number)); assert.ok(m(top) >= 1.1 && m(top) <= 1.5, `pasture top rail ${m(top)} m`); });
 });
+
+test('Museum front steps: two even real rises (0.156 m) and a 0.31 m tread, and his walk-in follows them', () => {
+  const mu = fs.readFileSync(path.join(ROOT, 'js', 'museum.js'), 'utf8');
+  const bs = fs.readFileSync(path.join(ROOT, 'js', 'basements.js'), 'utf8');
+  const s = mu.match(/const step = new THREE\.Mesh\(new THREE\.BoxGeometry\(5, ([\d.]+), ([\d.]+)\), stone\);/);
+  assert.ok(s, 'one solid step');
+  const [h, tread] = s.slice(1).map(Number), base = 0.5;
+  assert.ok(Math.abs(h - (base - h)) < 1e-9, 'two equal rises up to the base');
+  assert.ok(h / 1.6 >= 0.15 && h / 1.6 <= 0.19, `rise ${h / 1.6} m`);
+  assert.ok(tread / 1.6 >= 0.28, `tread ${tread / 1.6} m`);
+  assert.ok(bs.includes('{ x: 0, z: 4.75, y: 0.25 }, { x: 0, z: 4.25, y: 0.5 }'), 'the walk-in points are on the step and the base');
+});

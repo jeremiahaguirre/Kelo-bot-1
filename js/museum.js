@@ -29,11 +29,11 @@ function buildMuseum3D() {
       const floor = new THREE.Mesh(floorWithStairwell(w, d, 0.06, MUSEUM_HATCH_LOCAL), floorMat);
       floor.position.y = 0.5;
       floor.receiveShadow = true;
-      for (let i = 0; i < 3; i++) {
-        const step = new THREE.Mesh(new THREE.BoxGeometry(5 - i * 0.4, 0.17, 0.5), stone);
-        step.position.set(0, 0.085 + i * 0.17, d / 2 + 1.25 - i * 0.5);
-        museumGroup.add(step);
-      }
+      // Two real rises up to the stone base (0.5 units): one solid step 0.25 units (0.156 m) high with a
+      // 0.5 unit (0.31 m) tread, then the base itself (js/basements.js walks him up them)
+      const step = new THREE.Mesh(new THREE.BoxGeometry(5, 0.25, 0.5), stone);
+      step.position.set(0, 0.125, d / 2 + 0.75);
+      museumGroup.add(step);
       // Walls: back and sides solid, the front open behind a row of columns
       const back = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, 0.2), marble);
       back.position.set(0, 0.5 + wallH / 2, -d / 2);

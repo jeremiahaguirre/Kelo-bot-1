@@ -1518,10 +1518,10 @@ function planeFlightStep(m, v, u) {
 async function flyPlaneCircuit(v, start, u) {
       const type = vehicleTypeFor(v.name), mesh = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
       if (!type || !mesh) return false;
-      state.moodTitle = 'Climbing into his airplane';
-      state.targetPos = boardingSpot(v);
+      state.moodTitle = 'Walking out to his airplane';
       renderAllUI();
-      await waitForArrival(60000);
+      if (!(await keloWalkUpTo(v))) return keloCantReach(v);
+      state.moodTitle = 'Climbing into his airplane';
       const plan = planeCircuitFor(start, u);
       state.riding = v.id;
       state.ridingSpeed = type.speed;

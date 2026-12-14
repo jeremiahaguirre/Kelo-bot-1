@@ -925,16 +925,18 @@ async function tripBoard(v, label) {
         state.moodTitle = `Walking to the ${tripPlain(v.name).toLowerCase()}`;
         renderAllUI();
         await tripGoTo(boardingSpot(v), 60000);
+        if (!keloAtVehicle(v) && !(await keloWalkUpTo(v))) return keloCantReach(v);
         tripSetRiding(v, state.tripState && state.tripState.hitch && state.tripState.hitch.tow === v.id ? 0.8 : 1);
         state.botPos = { x: v.x, z: v.z };
         state.targetPos = { ...state.botPos };
         state.botRotY = (v.rotY || 0) + Math.PI / 2;
       }
       if (label) { state.moodTitle = label.slice(0, 80); renderAllUI(); }
+      return true;
     }
 
 async function tripDrive(v, pts, label) {
-      await tripBoard(v, label);
+      if (!(await tripBoard(v, label))) return 0;
       let driven = 0, last = { ...state.botPos };
       for (const p of pts) {
         await tripGoTo(p);
@@ -1050,6 +1052,7 @@ async function tripLoad(cargo, trailer, label) {
       } else {
         if (Math.hypot(cargo.x - foot.x, cargo.z - foot.z) > 1.5) await tripDrive(cargo, [foot], `Creeping the ${plain} over to the ramp`);
         else await tripBoard(cargo);
+        if (state.riding !== cargo.id) return false;   // (he could not get to it: nothing goes up the ramp)
         await tripTurnTo(b);
         state.moodTitle = label || `Riding the ${plain} up the ramp`;
         state.speechBubble = 'Slow and steady up the ramp...';
@@ -1064,9 +1067,12 @@ async function tripLoad(cargo, trailer, label) {
       Object.assign(cargo, { x: trailer.x, z: trailer.z, rotY: b });
       tripRampDown(trailer, false);
       const side = { x: trailer.x + Math.sin(b) * 2.2, z: trailer.z + Math.cos(b) * 2.2 };
-      state.botPos = side; state.targetPos = { ...side };
+      // (off the deck beside the trailer: a step down from the seat, or a walk round from the winch)
+      if (Math.hypot(state.botPos.x - side.x, state.botPos.z - side.z) <= KELO_MOUNT_REACH) { state.botPos = side; state.targetPos = { ...side }; }
+      else await keloGoTo(side);
       renderAllUI();
       await tripSleep(600);
+      return true;
     }
 
 // Down the ramp and off, still in the seat (or floated off into the water)
@@ -1083,6 +1089,8 @@ async function tripUnload(cargo, trailer, waterAt = null) {
         renderVehicles3D();
         return;
       }
+      // (he walks round to it and climbs up into the seat on the deck)
+      if (!keloAtVehicle(cargo) && !(await keloWalkUpTo(cargo))) return keloCantReach(cargo);
       tripRampDown(trailer, true);
       state.botPos = { x: deck.x, z: deck.z };
       tripSetRiding(cargo, 0.3);
@@ -1145,7 +1153,7 @@ async function tripBogDown(v, originLabel) {
       const ts = tripStateNow(), plain = tripPlain(v.name).toLowerCase();
       state.isPracticing = true;
       try {
-        await tripBoard(v, `Trying to ride the ${plain} on dry ground`);
+        if (!(await tripBoard(v, `Trying to ride the ${plain} on dry ground`))) return false;
         state.speechBubble = "Let's go! Throttle on...";
         renderAllUI();
         tripSetRiding(v, 0.08);
@@ -1326,7 +1334,8 @@ async function runHaulTrip(plan) {
         await tripSleep(2500);
         await driveVehicle(cargo, { x: rear.foot.x, z: Math.max(L.waterZ, rear.foot.z + 1) }, `Rowing the ${cp} back to the trailer`);
         state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
-        state.botPos = { x: L.x + 2.2, z: 8.2 }; state.targetPos = { ...state.botPos };
+        // he wades ashore beside the trailer (no jump from the boat to the beach)
+        await keloGoTo({ x: L.x + 2.2, z: 8.2 });
         await tripLoad(cargo, trailer);
         await tripStrap(trailer, true);
         await tripDrive(tow, [{ x: L.x, z: L.pullOutZ }], `Pulling the ${cp} out of the water`);

@@ -36,16 +36,26 @@ AUTO_SMOOTH = os.environ.get('KELO_AUTOSMOOTH', '0') == '1'   # off: smooth ever
 # --- The skeleton (js/kelo-body.js) ------------------------------------------------------------------
 KELO_HIP_Y = 1.492 if ADULT else 1.06
 KELO_LEG_Y = 1.472 if ADULT else 1.04
-SHOULDER = (0.37, 2.288) if ADULT else (0.33, 1.66)
+SHOULDER = (0.34, 2.288) if ADULT else (0.33, 1.66)
 UPPER_ARM, FOREARM, THIGH, SHIN = (0.56, 0.52, 0.672, 0.65) if ADULT else (0.36, 0.32, 0.44, 0.45)
 # KELO_PROPS: the game stretches the drawn parts on his bones the same way, before these are put on.
 # Parts on the body bone are stretched here (across, up); the pack, head and hands keep the classic size
 # because the game scales those groups themselves.
-TORSO_K = (1.12, (2.288 - 1.492) / 0.6) if ADULT else (1, 1)
+# the torso reshaping of js/kelo-body.js keloTorsoY / keloTorsoK (keep the numbers the same as KELO_PROPS.torso)
+TW = dict(kt=(2.288 - 1.492) / 0.6, kup=0.8, pelvis=1.22, waist=1.0, chest=1.3, depth=0.5) if ADULT else None
+def torso_y(y):
+    if not TW: return y
+    return y * TW['kt'] if y <= 0.6 else 0.6 * TW['kt'] + (y - 0.6) * TW['kup']
+def torso_k(y):
+    if not TW: return 1
+    if y <= 0: return TW['pelvis']
+    if y <= 0.1: return TW['pelvis'] + (TW['waist'] - TW['pelvis']) * (y / 0.1)
+    u = max(0, min(1, (y - 0.1) / 0.35))
+    return TW['waist'] + (TW['chest'] - TW['waist']) * u * u * (3 - 2 * u)
 LIMB_K = 1.1 if ADULT else 1
 FOOT_K = (1.1, 1.2) if ADULT else (1, 1)
 HIP_X = 0.134 if ADULT else 0.12
-NECK_Y = 0.71 * TORSO_K[1]
+NECK_Y = torso_y(0.71)
 ANKLE_Y = KELO_LEG_Y - THIGH - SHIN   # 0.15
 
 # --- The classic shapes (KELO_SHAPE_CLASSIC) -----------------------------------------------------------
@@ -333,7 +343,7 @@ for i in range(2):
 # PACK: on his back
 # ======================================================================================================
 backZ = profile_r(Tr['profile'], 0.34) * Tr['sz']
-joints['pack'] = ('body', (0, 0.34 * TORSO_K[1], -(backZ + 0.0013) * TORSO_K[0]))
+joints['pack'] = ('body', (0, torso_y(0.34), -(backZ + 0.0013) * (1 + (torso_k(0.34) - 1) * (TW['depth'] if TW else 0))))
 K = PACK
 put('pack', 'pack', 'cover', rounded_box(K['w'], K['h'], K['d'], 0.04, 3))
 put('pack', 'pack', 'amber', torus_xy(0.05, 0.012, 16, 6, PI), T(0, K['h'] / 2, -0.02))
@@ -479,7 +489,13 @@ def stretch(joint, k):
         if j == joint:
             g.v = [Vector((v.x * k[0], v.y * k[1], v.z * k[2])) for v in g.v]
 if ADULT:
-    stretch('body', (TORSO_K[0], TORSO_K[1], TORSO_K[0]))
+    for (j, part, slot), g in parts.items():
+        if j == 'body':
+            out = []
+            for v in g.v:
+                k = torso_k(v.y); kz = 1 + (k - 1) * TW['depth']
+                out.append(Vector((v.x * k, torso_y(v.y), v.z * kz)))
+            g.v = out
     for sd in 'lr':
         for j in (sd + 'Arm', sd + 'Elbow', sd + 'Leg', sd + 'Knee'): stretch(j, (LIMB_K, 1, LIMB_K))
         stretch(sd + 'Foot', (FOOT_K[0], 1, FOOT_K[1]))

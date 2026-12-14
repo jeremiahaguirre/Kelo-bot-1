@@ -57,6 +57,12 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `box-kite.glb` | 6 KB | `box-kite.py` | CC0 1.0 (original work) | kite, box kite |
 | `juggling-balls.glb` | 18 KB | `juggling-balls.py` | CC0 1.0 (original work) | juggling balls |
 | `watering-can.glb` | 11 KB | `watering-can.py` | CC0 1.0 (original work) | watering can |
+| `snowshoes.glb` | 31 KB | `snowshoes.py` | CC0 1.0 (original work) | snowshoes |
+| `seed-packet.glb` | 6 KB | `seed-packet.py` | CC0 1.0 (original work) | packet of seeds |
+| `soldering-iron.glb` | 24 KB | `soldering-iron.py` | CC0 1.0 (original work) | soldering iron |
+| `climbing-rope.glb` | 65 KB | `climbing-rope.py` | CC0 1.0 (original work) | climbing rope and carabiners |
+| `chalk-bag.glb` | 14 KB | `chalk-bag.py` | CC0 1.0 (original work) | climbing chalk, chalk bag |
+| `spray-paint.glb` | 15 KB | `spray-paint.py` | CC0 1.0 (original work) | spray paint |
 
 ## Code
 

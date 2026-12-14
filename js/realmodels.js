@@ -44,7 +44,13 @@ const REAL_MODELS = [
   { re: /^(?!.*(bulb|lamp|light|\bled\b|tungsten)).*filament/, file: 'filament-spool.glb', metres: 0.2 },
   { re: /^(?!.*(surf|board|bird|red kite|black kite|string|line|reel|kit\b)).*\bkites?\b/, file: 'box-kite.glb', metres: 0.9 },
   { re: /juggling balls?|set of juggling\b|juggling set/, file: 'juggling-balls.glb', metres: 0.14 },
-  { re: /watering can|sprinkling can/, file: 'watering-can.glb', metres: 0.54 }
+  { re: /watering can|sprinkling can/, file: 'watering-can.glb', metres: 0.54 },
+  { re: /snow ?shoes?/, file: 'snowshoes.glb', metres: 0.77 },
+  { re: /^(?!.*(\bbags?\b|sack|tray|bird ?seed|drill|bomb|bulk)).*(seed packet|packets? of .*seeds?|seeds? packet|pack(et)?s? of .*seeds?)/, file: 'seed-packet.glb', metres: 0.14 },
+  { re: /soldering (iron|station|pen)/, file: 'soldering-iron.glb', metres: 0.23 },
+  { re: /^(?!.*(jump|skipping|tow|swing|ladder)).*(climbing rope|rope and carabiners?|coil of rope|rope coil|dynamic rope)/, file: 'climbing-rope.glb', metres: 0.36 },
+  { re: /chalk bag|climbing chalk|chalk ball|bag of chalk|gym chalk/, file: 'chalk-bag.glb', metres: 0.17 },
+  { re: /^(?!.*(gun|booth|mask|stand|bottle)).*(spray ?paint|spray can|aerosol (paint|can)|can of spray)/, file: 'spray-paint.glb', metres: 0.2 }
 ];
 const REAL_MODEL_DIR = 'assets/models/';
 

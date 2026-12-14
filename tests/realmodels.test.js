@@ -83,7 +83,13 @@ const REAL_DIMENSIONS = {
   'filament-spool.glb': [0.2, 0.2, 0.065],
   'box-kite.glb': [0.9, 0.31, 0.31],
   'juggling-balls.glb': [0.14, 0.13, 0.068],
-  'watering-can.glb': [0.54, 0.37, 0.2]
+  'watering-can.glb': [0.54, 0.37, 0.2],
+  'snowshoes.glb': [0.77, 0.5, 0.047],
+  'seed-packet.glb': [0.14, 0.09, 0.008],
+  'soldering-iron.glb': [0.23, 0.14, 0.09],
+  'climbing-rope.glb': [0.36, 0.35, 0.065],
+  'chalk-bag.glb': [0.17, 0.15, 0.135],
+  'spray-paint.glb': [0.2, 0.067, 0.067]
 };
 
 describe('real models: files', () => {
@@ -160,6 +166,30 @@ describe('real models: names', () => {
     'watering-can.glb': {
       yes: ['A watering can', 'A galvanised watering can'],
       no: ['A watering hose', 'A can of spray paint', 'A watering schedule']
+    },
+    'snowshoes.glb': {
+      yes: ['A pair of snowshoes', 'Snow shoes', 'A snowshoe'],
+      no: ['A pair of shoes', 'A snow shovel', 'Snow boots']
+    },
+    'seed-packet.glb': {
+      yes: ['A packet of tree seeds', 'A packet of vegetable seeds', 'Seed packets', 'A pack of sunflower seeds'],
+      no: ['A bag of birdseed', 'A sack of grass seed', 'A seed drill', 'A seed tray', 'Seed bombs']
+    },
+    'soldering-iron.glb': {
+      yes: ['A soldering iron', 'A soldering station'],
+      no: ['A clothes iron', 'Solder wire', 'A waffle iron']
+    },
+    'climbing-rope.glb': {
+      yes: ['Climbing rope and carabiners', 'A climbing rope', 'A coil of rope', 'A 60 m dynamic rope'],
+      no: ['A jump rope', 'A tow rope', 'A rope swing', 'A rope ladder']
+    },
+    'chalk-bag.glb': {
+      yes: ['Climbing chalk', 'A chalk bag', 'A bag of chalk', 'A chalk ball'],
+      no: ['Sidewalk chalk', 'A box of chalk', 'A chalkboard']
+    },
+    'spray-paint.glb': {
+      yes: ['A can of spray paint', 'Spray paint', 'Spray cans', 'An aerosol can'],
+      no: ['A spray paint gun', 'A spray bottle', 'A paint booth', 'A tin of paint']
     }
   };
   for (const [file, { yes, no }] of Object.entries(cases)) {
@@ -172,6 +202,6 @@ describe('real models: names', () => {
     assert.equal(modelFor('A pair of sneakers').file, 'sneaker.glb');
     assert.equal(modelFor('A table lamp').file, 'table-lamp.glb');
     assert.equal(modelFor('Crushed ice'), null);
-    assert.equal(modelFor('Climbing chalk'), null);
+    assert.equal(modelFor('A pair of snow boots'), null);
   });
 });

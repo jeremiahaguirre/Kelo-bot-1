@@ -885,6 +885,7 @@ function vehicleDestination(v, type, target) {
 // arrival tolerance) or already closer to the vehicle than the door is. Nothing jumps him into a seat from
 // wherever his walk stopped. (A step ashore from a boat is allowed up to KELO_MOUNT_REACH.)
 const KELO_MOUNT_REACH = 3.2;
+const DRIVE_ARRIVE_TOLERANCE = 4;   // how far short of its destination a drive still counts as there
 function keloAtVehicle(v) {
       if (!v || !state.botPos) return false;
       if (state.riding === v.id) return true;
@@ -922,6 +923,62 @@ function keloCantReach(v) {
       return false;
     }
 
+// Shore spots round the lake from p: in 16 directions, the first dry ground (nearest first)
+function boatShoreSpots(p) {
+      const out = [];
+      for (let k = 0; k < 16; k++) {
+        const a = k / 16 * Math.PI * 2, dx = Math.sin(a), dz = -Math.cos(a);
+        for (let d = 1; d <= 160; d += 1) {
+          const x = p.x + dx * d, z = p.z + dz * d;
+          if (getAnalyticalGroundHeight(x, z) >= WATER_LEVEL + 0.05) { out.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, d }); break; }
+        }
+      }
+      return out.sort((a, b) => a.d - b.d);
+    }
+// Out on the lake in the boat with no way to the dock: he rows for the dock again, else the nearest shores in
+// turn, backing off between tries, until he can step out onto dry ground within reach. He never stands in the
+// lake and nothing jumps him ashore. While this runs he does nothing else (isPracticing). True once ashore.
+async function boatRowAshore(boat, dockAt = null) {
+      const type = vehicleTypeFor(boat.name);
+      state.isPracticing = true;
+      state.riding = boat.id; state.ridingSpeed = type ? type.speed : 1.6; state.ridingMode = 'water';
+      state.moodTitle = `Rowing the ${boat.name.replace(/^(an?|the)\s+/i, '')} back to shore`;
+      if (typeof renderAllUI === 'function') renderAllUI();
+      for (let i = 0; i < 200; i++) {
+        const spots = boatShoreSpots(state.botPos);
+        const goal = dockAt && i % 3 === 0 ? dockAt : (spots[(i >> 1) % Math.max(1, spots.length)] || dockAt);
+        if (goal) {
+          state.targetPos = vehicleDestination(boat, type, goal);
+          await waitForArrival(60000);
+        }
+        const near = boatShoreSpots(state.botPos)[0];
+        const land = near && Math.hypot(near.x - state.botPos.x, near.z - state.botPos.z) <= KELO_MOUNT_REACH ? near : null;
+        if (land) {
+          boat.x = Math.round(state.botPos.x * 10) / 10; boat.z = Math.round(state.botPos.z * 10) / 10;
+          state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
+          state.botPos = { x: land.x, z: land.z }; state.targetPos = { ...state.botPos };
+          if (typeof renderVehicles3D === 'function') renderVehicles3D();
+          return true;
+        }
+        if (i === 1) { state.speechBubble = "I can't get back to the dock, so I'm rowing for the nearest bit of shore."; if (typeof renderAllUI === 'function') renderAllUI(); }
+        await new Promise(r => setTimeout(r, Math.min(60000, 2000 * 2 ** Math.min(5, i))));
+      }
+      return false;
+    }
+// After a reload he is never left standing in the lake: if he was out in a boat, he is back in it and rows in
+function keloBoatAfterLoad() {
+      if (state.riding || !state.botPos || typeof waterDepthAt !== 'function' || waterDepthAt(state.botPos) < 0.3) return false;
+      if (typeof iceFloorAt === 'function' && iceFloorAt(state.botPos) > -Infinity) return false;
+      const boat = (state.vehicles || []).find(v => vehicleTypeFor(v.name)?.mode === 'water' && Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) <= 4);
+      if (!boat) return false;
+      state.botPos = { x: boat.x, z: boat.z };
+      boatRowAshore(boat).finally(() => { state.isPracticing = false; }).catch(e => console.warn('boat: row ashore', e));
+      return true;
+    }
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('DOMContentLoaded', () => setTimeout(() => { try { keloBoatAfterLoad(); } catch (e) { console.warn('boat: after load', e); } }, 0));
+}
+
 // Walk to a vehicle, climb in, drive to a target, and park there. False (nothing driven) when he could not
 // get to it.
 async function driveVehicle(v, target, label) {
@@ -957,8 +1014,11 @@ async function driveVehicle(v, target, label) {
       if (typeof windWillCrash === 'function' && windWillCrash(v)) return crashInWind(v, target);
       // (round the plants' one-way truck loop first, when the trip goes into, out of or about it: js/plantsite.js)
       for (const wp of (typeof plantLoopWaypoints === 'function' ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
-      state.targetPos = vehicleDestination(v, type, target);
+      const dest = vehicleDestination(v, type, target);
+      state.targetPos = { ...dest };
       await waitForArrival(90000);
+      // (got there, give or take a parking space; stopped short: false, after parking where it stopped)
+      const reached = Math.hypot(state.botPos.x - dest.x, state.botPos.z - dest.z) <= DRIVE_ARRIVE_TOLERANCE;
       if (air && mesh) {
         // A gentle descent onto the spot
         mesh.userData.landing = true;
@@ -985,6 +1045,7 @@ async function driveVehicle(v, target, label) {
         state.targetPos = { ...state.botPos };
       }
       scheduleReturnHome(v);
+      return reached;
     }
 
 let returningVehicleHome = false;
@@ -1148,31 +1209,9 @@ async function goBoating(originLabel = 'Out on the Lake') {
           boat.z = dock[1];
           boat.rotY = dockBay ? dockBay.rotY : BOAT_ROT_Y;
           state.botPos = boardingSpot(boat);
-        } else {
-          // (no way back to the dock: he rows in to the nearest shore and steps out there; he never stands in
-          // the lake, and nothing jumps him ashore. Still out of reach: he stays in the boat and says so.)
-          const here = () => ({ name: boat.name, x: state.botPos.x, z: state.botPos.z, rotY: boat.rotY });
-          let shore = boardingSpot(here());
-          for (let i = 0; i < 2 && Math.hypot(shore.x - state.botPos.x, shore.z - state.botPos.z) > KELO_MOUNT_REACH; i++) {
-            state.targetPos = vehicleDestination(boat, vehicleTypeFor(boat.name), shore);
-            await waitForArrival(60000);
-            shore = boardingSpot(here());
-          }
-          boat.x = Math.round(state.botPos.x * 10) / 10;
-          boat.z = Math.round(state.botPos.z * 10) / 10;
-          if (Math.hypot(shore.x - state.botPos.x, shore.z - state.botPos.z) <= KELO_MOUNT_REACH) {
-            state.riding = null;
-            state.ridingSpeed = 1;
-            state.ridingMode = null;
-            state.botPos = { x: shore.x, z: shore.z };
-          } else {
-            boatStuck = true;
-            state.speechBubble = "I can't find a way back to the shore from here, so I'm staying in the boat for now.";
-            state.targetPos = { ...state.botPos };
-            renderVehicles3D();
-            renderAllUI();
-            return false;
-          }
+        } else if (!(await boatRowAshore(boat, dockAt))) {
+          boatStuck = true;   // (only if something stopped the rowing itself: he stays aboard)
+          return false;
         }
         state.targetPos = { ...state.botPos };
         renderVehicles3D();

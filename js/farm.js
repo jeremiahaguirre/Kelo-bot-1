@@ -433,7 +433,9 @@ function farmRenderBuildings() {
           g = farmBuildingModel(key);
           const r = farmBuildingRect(key);
           g.position.set(r.x, FARM_BUILDINGS[key].inside ? getAnalyticalGroundHeight(r.x, r.z) + 0.15 : getAnalyticalGroundHeight(r.x, r.z), r.z);
-          if (farmSite().id === 'west') g.rotation.y = Math.PI;
+          // (the west site is a mirror, so its buildings face the other way; not the dryer, whose cart hopper must face
+          // the yard, away from the bins, on both sites, as its unload spot does: farmCartToDryer)
+          if (farmSite().id === 'west' && key !== 'dryer') g.rotation.y = Math.PI;
           if (key === 'dryer') { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshStandardMaterial({ color: 0xff8a2a, emissive: 0xff6a00, emissiveIntensity: 1.2 })); fl.position.set(0, 1.6 * FARM_U, FARM_BUILDINGS.dryer.d * FARM_U * 0.42 + 0.9); fl.visible = false; g.add(fl); g.userData.flame = fl; }
           g.name = 'farmBuilding:' + key;
           farmGroup.add(g);

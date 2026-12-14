@@ -110,3 +110,49 @@ describe('road works: what he could not do is not shown or counted (#7)', () => 
     assert.equal(r.headwalls, false);
   });
 });
+
+describe('road works + blasting, the real functions: the rock on a new road is planned and never skipped (HIGH-1)', () => {
+  const world = `
+    var KELO_RADIUS = 0.4, WATER_LEVEL = -0.18;
+    var worldObstacles = [], valleyTrees = [], ambPeople = [];
+    function offLimits() { return null; }
+    function obstacleProbe() { return { d: 99 }; }
+    function pointBlocked() { return false; }
+    function getAnalyticalGroundHeight(x) { const s = 1.5 * BLAST_ROCK_GRADE; return x <= 418 ? 0 : x >= 422 ? 4 * s : (x - 418) * s; }
+    function segDist(px, pz, e) { const dx = e.toX - e.x, dz = e.toZ - e.z, L = dx * dx + dz * dz; let t = ((px - e.x) * dx + (pz - e.z) * dz) / L; t = Math.max(0, Math.min(1, t)); return Math.hypot(px - e.x - dx * t, pz - e.z - dz * t); }
+  `;
+  const load = () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/agenda.js'], { setInterval: () => 0, clearInterval: () => {} });
+    runInCtx(ctx, world);
+    runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/roadworks.js'), 'utf8'));
+    runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/blasting.js'), 'utf8'));
+    runInCtx(ctx, `state.worldEdits = []; state.vehicles = []; jobKnown = () => true; renderAllUI = () => {}; rwRouteOk = () => true;`);
+    return ctx;
+  };
+  it('a new road over rock starts with its blasts planned', () => {
+    const ctx = load();
+    const r = runInCtx(ctx, `(() => { const t = startRoadworks({ x: 400, z: -400 }, { x: 440, z: -400 }, 'test', { force: true }); return { blasts: (t.data.blasts || []).map(b => Math.round(b.x)), checked: t.data.blastsChecked, rules: t.data.blastsRules === BLAST_RULES_V }; })()`);
+    assert.ok(r.blasts.length >= 1 && r.blasts.every(x => x >= 417 && x <= 423), JSON.stringify(r));
+    assert.equal(r.checked, true);
+    assert.equal(r.rules, true);
+  });
+  it('someone nearby while the line is checked: no blasts dropped and nothing stamped; it is checked again once they have gone', async () => {
+    const ctx = load();
+    // a road job made with nobody in the way checked yet (an old save): someone walks by 30 u away at the clearing step
+    const r = await runInCtx(ctx, `(async () => {
+      const e = { id: 'own', type: 'road', x: 400, z: -400, toX: 440, toZ: -400, width: 4 }; state.worldEdits.push(e);
+      rwEdit = () => e; rwGearOwned = () => null; rwSay = () => {}; rwStock = () => 0;
+      const J = { x: 400, z: -400, toX: 440, toZ: -400, width: 4, editId: 'own' };
+      ambPeople = [{ route: [[420, -370], [420, -370]], u: 0 }];
+      const first = await RW_STEP_RUN.clear({ title: 'Road', data: J });
+      const after1 = { checked: Boolean(J.blastsChecked), blasts: (J.blasts || []).length };
+      ambPeople = [];
+      await RW_STEP_RUN.clear({ title: 'Road', data: J });
+      return { first, after1, checked: Boolean(J.blastsChecked), blasts: (J.blasts || []).filter(b => !b.done).length };
+    })()`);
+    assert.equal(r.first, false, 'it waits');
+    assert.deepEqual({ ...r.after1 }, { checked: false, blasts: 0 });
+    assert.equal(r.checked, true);
+    assert.ok(r.blasts >= 1, JSON.stringify(r));
+  });
+});

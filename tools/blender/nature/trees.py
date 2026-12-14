@@ -2,12 +2,18 @@
 # Run: blender -b --python tools/blender/nature/trees.py
 # Writes assets/models/nature/broadleaf.glb (3 shapes) and fir.glb (2 shapes).
 #
-# Sizes (approximate figures for young open-grown trees, from general forestry knowledge; NOT checked
-# against a published source in this repository):
-#   broadleaf (oak / maple type, ~25 years): about 8 m tall, crown about 6 m across, trunk about 0.35 m
-#     across at chest height, crown starting about 2.5 m up.
-#   Douglas fir (~25 years): about 14 m tall, crown about 4.5 m across at the bottom whorl, trunk about
-#     0.3 m across at chest height, live boughs from about 1.5 m up.
+# Sizes. Species: the valley broadleaf is modelled on bigleaf maple (Acer macrophyllum), the Okanagan-coast
+# maple; the conifer on Douglas-fir (Pseudotsuga menziesii). Published figures for MATURE trees:
+#   bigleaf maple: about 30 m tall and up to 100 cm across (Natural Resources Canada, Trees of Canada factsheet
+#     322, https://tidcf.nrcan.gc.ca/en/trees/factsheet/322; USDA Forest Service, Silvics of North America, Agric.
+#     Handbook 654 vol. 2, "Acer macrophyllum", Minore & Zasada 1990); mature 15-30 m, 30-90 cm DBH (Oregon
+#     Wood Innovation Center, https://owic.oregonstate.edu/node/76).
+#   Douglas-fir: height growth fastest at age 20-30 (Silvics of North America vol. 1, "Pseudotsuga menziesii",
+#     Hermann & Lavender 1990), site index up to about 40 m at 50 years on the best coastal sites (BC Tree Species
+#     Compendium, gov.bc.ca).
+# The valley's trees are YOUNG ones: the broadleaf is made 8 m tall (crown about 6 m, trunk about 0.35 m across
+# at chest height), the fir 14 m (about 25 years on an interior site). Those young-tree figures are read off the
+# growth descriptions above; they are my estimate, not a number printed in those sources.
 # The game shows each shape at the height its tree code asks for (js/naturemodels.js), so these files
 # fix the proportions; the real-size step there uses the heights above.
 #

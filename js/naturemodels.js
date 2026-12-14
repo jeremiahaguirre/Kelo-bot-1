@@ -310,7 +310,9 @@ function natureReed(mesh, groundY) {
 // The valley's broadleafs were drawn about 3.2 units (2 m) tall. They are shown at the real tree's size instead:
 // NATURE_TREE_REAL_K times the drawn size (a broadleaf about 8 m). Set NATURE_TREE_REAL_K = 1 to go back.
 // A tree standing close to a building is kept younger and smaller (its crown stops short of the wall), never
-// under NATURE_TREE_MIN_K. Spots, ids, obstacles and chopped trees in saves are unchanged; only the scale is.
+// under NATURE_TREE_MIN_K: at the time of writing four valley trees, 3.4-6.4 m tall, which for a young bigleaf
+// maple is about 4-9 years (my estimate from its fast early growth, Silvics of North America vol. 2; not a
+// figure printed there). Sources for the sizes: tools/blender/nature/trees.py. Spots, ids, obstacles and chopped trees in saves are unchanged; only the scale is.
 const NATURE_TREE_REAL_K = NATURE_MODELS.broadleaf.metres * NATURE_UPM / NATURE_DRAWN_BROADLEAF_H;   // 4.0
 const NATURE_TREE_MIN_K = 1.8;
 const NATURE_CROWN_R_DRAWN = 1.45;   // the broadleaf model's crown radius at the drawn size (units)

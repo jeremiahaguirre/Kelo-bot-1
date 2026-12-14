@@ -692,6 +692,9 @@ function splitItemList(name) {
       const lower = String(name || '').toLowerCase();
       // A dish named for what is in it ("tomato and carrot soup") is one dish
       if (/\b(soup|stew|pies?|cobbler|crumble|salad|sandwich|curry|cake|tart|muffins?|jam|sauce|smoothie|juice|pizza|pasta)$/.test(lower)) return null;
+      // So is a thing whose real model shows all of it ("sand bucket and spade", js/realmodels.js)
+      const real = typeof realModelEntry === 'function' ? realModelEntry(lower) : null;
+      if (real && real.whole && real.whole.test(lower)) return null;
       if (/^(an? )?(parts kit|tools for|set of|kit of|pair of|box of|bundle of|bag of|survey kit)\b|\b(set|kit)$|^[^:]+:/.test(lower.replace(/\([^)]*\)/g, '').trim())) return null;
       const parts = lower.replace(/\([^)]*\)/g, ' ').split(/\s*(?:,|&|\+|\band\b)\s*/i).map(p => p.trim()).filter(p => p.length > 2);
       if (parts.length < 2 || parts.length > 5 || parts.some(p => !/[a-z]{3}/.test(p))) return null;

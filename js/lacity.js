@@ -773,16 +773,17 @@ function laBuildStreetFurniture(W) {
         for (let z = s.a + 9; z < s.b - 4; z += laM(24)) { const x = s.x + sd * (H + SW - 0.6); if (clear(x, z)) spots.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); }
         for (let z = s.a + 18; z < s.b - 6; z += laM(46)) { const x = s.x + sd * (H + 0.95); if (clear(x, z)) hydrants.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); }
       }));
-      const seat = new THREE.BoxGeometry(2.0, 0.08, 0.5).translate(0, 0.62, 0), back = new THREE.BoxGeometry(2.0, 0.5, 0.06).translate(0, 0.95, -0.22);
+      // real park-bench sizes: seat top 0.47 m, back to 0.9 m, armrests 0.64 m (benches were 0.66 m to the seat)
+      const seat = new THREE.BoxGeometry(2.0, 0.08, 0.5).translate(0, 0.43, 0), back = new THREE.BoxGeometry(2.0, 0.4, 0.06).translate(0, 0.7, -0.22);
       const legs = laMergeGeos([
-        new THREE.BoxGeometry(0.12, 0.6, 0.44).translate(-0.82, 0.3, 0),
-        new THREE.BoxGeometry(0.12, 0.6, 0.44).translate(0.82, 0.3, 0),
-        new THREE.BoxGeometry(0.08, 0.08, 0.46).translate(-0.82, 0.82, 0),
-        new THREE.BoxGeometry(0.08, 0.08, 0.46).translate(0.82, 0.82, 0)
+        new THREE.BoxGeometry(0.12, 0.39, 0.44).translate(-0.82, 0.195, 0),
+        new THREE.BoxGeometry(0.12, 0.39, 0.44).translate(0.82, 0.195, 0),
+        new THREE.BoxGeometry(0.08, 0.08, 0.46).translate(-0.82, 0.6, 0),
+        new THREE.BoxGeometry(0.08, 0.08, 0.46).translate(0.82, 0.6, 0)
       ]);
       const bin = laMergeGeos([
-        new THREE.CylinderGeometry(0.28, 0.24, 0.92, 10).translate(1.6, 0.46, 0),
-        new THREE.SphereGeometry(0.28, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(1.6, 0.92, 0)
+        new THREE.CylinderGeometry(0.28, 0.24, 0.75, 10).translate(1.6, 0.375, 0),   // a litter bin about 1 m tall
+        new THREE.SphereGeometry(0.28, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(1.6, 0.75, 0)
       ]);
       const wood = M.boardwalk, metal = new THREE.MeshStandardMaterial({ color: 0x2f3b36, roughness: 0.6, metalness: 0.4 });
       const parts = [[seat, wood], [back, wood], [legs, metal], [bin, metal]].map(([geo, mat]) => new THREE.InstancedMesh(geo, mat, spots.length));

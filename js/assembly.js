@@ -1677,7 +1677,7 @@ async function flyPlaneCircuit(v, start, u) {
         mesh.userData.alt = 0;
         if (mesh.userData.mini) mesh.userData.mini.rotation.z = 0;
         const flownTo = { x: state.botPos.x, z: state.botPos.z };
-        if (typeof burnFuel === 'function') burnFuel(v, f ? f.s * 0.12 : 0); // a light aircraft goes a long way on a tank
+        if (typeof burnFuel === 'function') burnFuel(v, f ? f.s : 0); // (litres an hour over the distance flown: js/knowhow.js FUEL_SPECS.airplane)
         if (typeof wearVehicle === 'function') wearVehicle(v, f ? f.s : 0);
         if (typeof gainSkill === 'function') gainSkill('flying airplane', 'flying the airplane', 3);
         v.x = flownTo.x;

@@ -23,7 +23,7 @@ const GEAR_KNOWHOW = [
     how: 'Keep pedalling to stay balanced, look where you want to go, and squeeze the brakes gently.' },
   { key: 'snowmobile', re: /snowmobile|snow ?machine/i, label: 'a snowmobile', wiki: 'Snowmobile', fuel: 'gasoline',
     how: 'Squeeze the throttle with your thumb, lean into turns, and keep it on the snow.' },
-  { key: 'helicopter', re: /helicopter|gyrocopter/i, label: 'a helicopter', wiki: 'Helicopter', fuel: 'jet fuel',
+  { key: 'helicopter', re: /helicopter|gyrocopter/i, label: 'a helicopter', wiki: 'Helicopter', fuel: 'avgas',
     how: 'The collective lifts you, the cyclic tilts you, and the pedals turn the tail.' },
   { key: 'balloon', re: /hot.?air balloon/i, label: 'a hot-air balloon', wiki: 'Hot air balloon', fuel: 'propane',
     how: 'Fill the propane tank, light the burner, and heat the air in the envelope to rise.' },
@@ -36,10 +36,45 @@ const GEAR_KNOWHOW = [
 const FUEL_TYPES = {
   diesel: { re: /diesel/i, ask: 'A jerry can of diesel' },
   gasoline: { re: /gasoline|petrol|\bgas can\b|\bcans? of gas\b|\bjerry ?can of gas\b/i, ask: 'A can of gasoline' },
+  // (the helicopter is a Robinson R22: a piston engine on 100LL avgas, not jet fuel, and not car gasoline either)
+  avgas: { re: /avgas|100 ?ll|aviation gasoline/i, ask: 'A drum of 100LL avgas' },
   'jet fuel': { re: /jet fuel|aviation fuel|kerosene/i, ask: 'A drum of jet fuel' },
   propane: { re: /propane/i, ask: 'A full propane tank' }
 };
-const FUEL_PER_UNIT = 0.9; // percent of a tank used per unit driven
+const FUEL_PER_UNIT = 0.9; // percent of a tank used per unit driven (only what has no FUEL_SPECS entry: the balloon)
+// Real fuel per machine, by its know-how key. tankL: tank; lph: litres an hour running (tracked and working
+// machines, burned by the time a move takes at kmh); l100: litres per 100 km (road vehicles, by distance);
+// tracked: never driven to the depot (it goes on a low-loader; the fuel is brought to it). src: where the figure
+// is from ("est." where no spec sheet is cited). v.fuel stays a percent of the tank, as saved games have it.
+const FUEL_SPECS = {
+  excavator: { tankL: 115, lph: 9, kmh: 4.5, tracked: true, src: 'Kubota KX080-4 class: 115 L tank; ~9 L/h (est. from 8-10 L/h)' },
+  'rw-dozer': { tankL: 200, lph: 11, kmh: 6, tracked: true, src: 'est., Cat D3 class (~200 L, 10-12 L/h)' },
+  'rw-paver': { tankL: 300, lph: 15, kmh: 4, tracked: true, src: 'est., tracked paver class (~300 L, 12-18 L/h)' },
+  'rw-grader': { tankL: 300, lph: 15, kmh: 20, src: 'est., 140-class motor grader (~300 L, 12-18 L/h)' },
+  'rw-soilroller': { tankL: 200, lph: 9, kmh: 10, src: 'est., 10 t single-drum compactor (~200 L, 8-10 L/h)' },
+  'rw-tandemroller': { tankL: 100, lph: 5, kmh: 10, src: 'est., small tandem asphalt roller (~100 L, 4-6 L/h)' },
+  truck: { tankL: 300, l100: 35, src: 'est., tandem dump truck (~300 L, 30-40 L/100 km)' },
+  mixertruck: { tankL: 300, l100: 40, src: 'est., transit mixer truck (~300 L, 35-45 L/100 km)' },
+  pickup: { tankL: 98, l100: 13, src: 'est., full-size pickup (~98 L, 12-14 L/100 km)' },
+  snowmobile: { tankL: 40, l100: 15, src: 'est., trail snowmobile (~40 L, 12-18 L/100 km)' },
+  kart: { tankL: 8, l100: 10, src: 'est., rental go-kart (~8 L)' },
+  airplane: { tankL: 60, lph: 18, kmh: 100, src: 'est., Rotax 582-class ultralight (~60 L, 15-20 L/h)' },
+  helicopter: { tankL: 112, lph: 30, kmh: 165, src: 'Robinson R22 Beta II: 72 L main + 40 L aux usable (POH, ~112 L); ~30 L/h (8 US gal/h, est.)' }
+};
+function fuelSpecOf(v) {
+      const rule = knowHowRule(v && v.name);
+      return (rule && FUEL_SPECS[rule.key]) || null;
+    }
+// Percent of the tank one unit of travel uses (1.6 u = 1 m)
+function fuelPctPerUnit(v) {
+      const S = fuelSpecOf(v);
+      if (!S) return FUEL_PER_UNIT;
+      const km = 1 / 1600;
+      const litres = S.l100 ? km * S.l100 / 100 : km / S.kmh * S.lph;
+      return litres / S.tankL * 100;
+    }
+// Litres in the tank now, and a tank's size (null when the machine has no spec)
+function fuelLitres(v) { const S = fuelSpecOf(v); return S ? Math.round(fuelLeft(v) / 100 * S.tankL * 10) / 10 : null; }
 const SCOOTER_CHARGE_PER_UNIT = 0.45; // percent of the e-scooter's battery used per unit ridden
 
 function knowHowRule(name) {
@@ -137,7 +172,7 @@ function burnFuel(v, distance) {
         }
         return;
       }
-      v.fuel = Math.max(0, Math.round((fuelLeft(v) - distance * FUEL_PER_UNIT) * 10) / 10);
+      v.fuel = Math.max(0, Math.round((fuelLeft(v) - distance * fuelPctPerUnit(v)) * 1000) / 1000);
       if (v.fuel <= 0) {
         state.speechBubble = `The ${v.name.replace(/^(an?|the)\s+/i, '')} coughed and stopped. Out of ${fuel}.`;
         requestFuel(fuel, `I ran my ${v.name.replace(/^(an?|the)\s+/i, '')} until the tank was empty.`);

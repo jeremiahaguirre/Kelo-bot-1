@@ -175,16 +175,38 @@ describe('LA south end (the ground skirt and the rock groin)', () => {
     assert.ok(G.above > 0.2, `${G.above}`);
     assert.ok(G.G.n > 300, `${G.G.n}`);
   });
-  it('the ground skirt carries the ground on past the edge to LA_SOUTH_REACH, on the same heights (no step where it meets the map)', () => {
+  // (the ground as laBuildGround lays it: the map's mesh, the skirts north and south, the sea floor west)
+  const ground = `const ext = { minX: laSheet(0, 0).x, maxX: laSheet(2000, 0).x, minZ: laSheet(0, 0).z, maxZ: laSheet(0, 1493).z };
+      const gx0 = ext.minX - 304, gx1 = ext.maxX + 60, gz0 = ext.minZ - 60, gz1 = ext.maxZ + 60, span = [ext.minZ - LA_SOUTH_REACH, ext.maxZ + LA_SOUTH_REACH], skL = LA_SOUTH_REACH - 60;
+      const main = laGroundGeometry(gx0, gx1, gz0, gz1, 4.83, 160, span), south = laGroundGeometry(gx0, gx1, gz1, gz1 + skL, 4.83, Math.ceil(skL / 16), span),
+        north = laGroundGeometry(gx0, gx1, gz0 - skL, gz0, 4.83, Math.ceil(skL / 16), span);`;
+  it('the skirts carry the ground on to LA_SOUTH_REACH past the south and north edges, on the same heights, sharing their edge vertices with the map mesh', () => {
     const c3 = laCtx(true);
-    const r = runInCtx(c3, `(() => { const ext = { minX: laSheet(0, 0).x, maxX: laSheet(2000, 0).x, minZ: laSheet(0, 0).z, maxZ: laSheet(0, 1493).z };
-      const sx = ext.maxX - ext.minX, cx = (ext.minX + ext.maxX) / 2 - 60, skL = LA_SOUTH_REACH - 60;
-      const geo = laGroundGeometry(sx + 240, skL, 56, Math.ceil(skL / 8), cx, ext.maxZ + 60 + skL / 2), p = geo.attributes.position;
-      let z0 = Infinity, z1 = -Infinity, off = 0;
-      for (let i = 0; i < p.count; i++) { z0 = Math.min(z0, p.getZ(i)); z1 = Math.max(z1, p.getZ(i)); off = Math.max(off, Math.abs(p.getY(i) - laGroundLocal(p.getX(i), p.getZ(i)))); }
-      geo.dispose();
-      return { z0, z1, want0: ext.maxZ + 60, want1: ext.maxZ + LA_SOUTH_REACH, off }; })()`);
-    assert.ok(Math.abs(r.z0 - r.want0) < 1e-3 && Math.abs(r.z1 - r.want1) < 1e-3 && r.off < 1e-4, JSON.stringify(r));   // (positions as float32)
+    const r = runInCtx(c3, `(() => { ${ground}
+      const zr = g => { const p = g.attributes.position; let a = Infinity, b = -Infinity, off = 0; for (let i = 0; i < p.count; i++) { a = Math.min(a, p.getZ(i)); b = Math.max(b, p.getZ(i)); off = Math.max(off, Math.abs(p.getY(i) - laGroundLocal(p.getX(i), p.getZ(i)))); } return { a, b, off }; };
+      const row = (g, z) => { const p = g.attributes.position, out = []; for (let i = 0; i < p.count; i++) if (Math.abs(p.getZ(i) - z) < 1e-3) out.push(+p.getX(i).toFixed(3)); return out.join(','); };
+      const r = { main: zr(main), south: zr(south), north: zr(north), seamS: row(main, gz1) === row(south, gz1), seamN: row(main, gz0) === row(north, gz0), want: [ext.maxZ + LA_SOUTH_REACH, ext.minZ - LA_SOUTH_REACH] };
+      [main, south, north].forEach(g => g.dispose()); return r; })()`);
+    assert.ok(Math.abs(r.south.b - r.want[0]) < 1e-3 && Math.abs(r.north.a - r.want[1]) < 1e-3, JSON.stringify(r));
+    assert.ok(r.main.off < 1e-4 && r.south.off < 1e-4 && r.north.off < 1e-4, 'heights are laGroundLocal (float32)');
+    assert.ok(r.seamS && r.seamN, 'the skirts and the map mesh share the vertices where they meet');
+  });
+  it('the waterline the ground mesh draws follows the slanted coast within half a unit (no saw-teeth across its cells)', () => {
+    const c3 = laCtx(true);
+    const r = runInCtx(c3, `(() => { ${ground}
+      // (where each triangle crosses the sea's level on the coast, not the track cutting inland: its points against the
+      // true waterline at their z)
+      let worst = 0, n = 0;
+      [main, south, north].forEach(g => { const p = g.attributes.position, ix = g.index.array;
+        for (let t = 0; t < ix.length; t += 3) {
+          const v = [0, 1, 2].map(k => ({ x: p.getX(ix[t + k]), y: p.getY(ix[t + k]) - LA_SEA_Y, z: p.getZ(ix[t + k]) }));
+          for (let k = 0; k < 3; k++) { const a = v[k], b = v[(k + 1) % 3], on = Math.abs(a.y) <= 1e-4;
+            // (a vertex at the sea's level, or an edge whose ends lie either side of it)
+            if (on || (a.y > 1e-4 && b.y < -1e-4) || (a.y < -1e-4 && b.y > 1e-4)) { const f = on ? 0 : a.y / (a.y - b.y), x = a.x + (b.x - a.x) * f, z = a.z + (b.z - a.z) * f;
+              if (z > laSheet(0, LA_COAST.pivotPy).z + 1 && x < laSheet(LA_PLAN.sandEnd, 0).x) { worst = Math.max(worst, Math.abs(x - laBeachEdge(z)) * Math.cos(Math.atan(LA_COAST.slope))); n++; } } } } });
+      [main, south, north].forEach(g => g.dispose()); return { worst, n }; })()`);
+    assert.ok(r.n > 50, `${r.n} crossings`);
+    assert.ok(r.worst < 0.5, `worst ${r.worst.toFixed(3)} units off the line`);
   });
 });
 

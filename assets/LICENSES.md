@@ -57,3 +57,12 @@ MIT License, Copyright © 2010-2026 three.js authors (https://github.com/mrdoob/
 | `textures/terrain/grass.jpg`, `dirt.jpg`, `rock.jpg`, `sand.jpg`, `snow.jpg` | Tiling ground textures | Generated for this project by `scripts/terrain-textures.py` | CC0 1.0 |
 
 The sky, HDR loader and post-processing add-ons are part of `js/vendor/three/three-global.js` (see Code above).
+
+## Original work (made for Kelo-1, CC0 1.0)
+
+These were made for the game in Blender, from scripts in `tools/blender/`, and are released under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/). No outside models or textures were used.
+
+| File | Size | Made by | Licence | Used for |
+|---|---|---|---|---|
+| `kelo/kelo.glb` | 381 KB | Original work for Kelo-1, built by `tools/blender/kelo/build_kelo.py` from the shapes in `js/kelo-body.js` | CC0 1.0 | Kelo-1's body (js/kelo-model.js, off until approved) |

@@ -130,6 +130,7 @@ def render_check(objs, filename, res=640):
     """A quick Cycles render (CPU, works headless) to look at before the model is used."""
     os.makedirs(CHECK_DIR, exist_ok=True)
     sc = bpy.context.scene
+    bpy.context.view_layer.update()
     lo, hi = bounds(objs)
     c = (lo + hi) / 2
     size = max((hi - lo).x, (hi - lo).y, (hi - lo).z)

@@ -70,10 +70,20 @@ function storeShelfOwned() {
       ].reverse();
       // Vehicles are parked outside (js/vehicles.js), not kept on shelves
       // (and a 3D printer that's set up stands on its own bench, js/printer.js; wreck pieces lie where the balloon crashed)
-      return all.filter(i => i.name && typeof i.name === 'string' && !(typeof vehicleTypeFor === 'function' && vehicleTypeFor(i.name))
-        && !(typeof wreckPieceAtCrash === 'function' && wreckPieceAtCrash(i.name))
-        && !(typeof isSetUpMachine === 'function' && isSetUpMachine(i.name))
-        && !(typeof keptAtWeldStudio === 'function' && keptAtWeldStudio(i.name)));
+      // (supplies he carried into the Workshop stay there: that many copies are off the shelves, js/machines.js)
+      const inWorkshop = new Map();
+      return all.filter(i => {
+        if (!i.name || typeof i.name !== 'string' || (typeof vehicleTypeFor === 'function' && vehicleTypeFor(i.name))
+          || (typeof wreckPieceAtCrash === 'function' && wreckPieceAtCrash(i.name))
+          || (typeof isSetUpMachine === 'function' && isSetUpMachine(i.name))
+          || (typeof keptAtWeldStudio === 'function' && keptAtWeldStudio(i.name))) return false;
+        if (typeof keptInWorkshop === 'function') {
+          const k = i.name.toLowerCase(), left = inWorkshop.has(k) ? inWorkshop.get(k) : keptInWorkshop(i.name);
+          if (left > 0) { inWorkshop.set(k, left - 1); return false; }
+          inWorkshop.set(k, 0);
+        }
+        return true;
+      });
     }
 
 // Each copy on the shelves has its own record: state.storeCopies = [{ id, name, slot, out }].
@@ -139,6 +149,7 @@ function syncStoreCopies() {
       const want = new Map();
       storeCopyKinds = new Map();
       owned.forEach(i => {
+        if (!i || typeof i.name !== 'string') return;
         const k = i.name.toLowerCase();
         const w = want.get(k) || { name: i.name, n: 0 };
         w.n++;
@@ -147,6 +158,8 @@ function syncStoreCopies() {
       });
       state.unstoredItems.forEach(n => { const w = want.get(String(n).toLowerCase()); if (w && w.n > 0) w.n--; });
       const have = new Map();
+      // (a copy or a belonging without a name, from an older bug, is skipped rather than breaking the shelves)
+      if (state.storeCopies.some(c => !c || typeof c.name !== 'string')) state.storeCopies = state.storeCopies.filter(c => c && typeof c.name === 'string');
       state.storeCopies.forEach(c => { const k = c.name.toLowerCase(); if (!have.has(k)) have.set(k, []); have.get(k).push(c); });
       const freed = [], gone = new Set();
       have.forEach((list, k) => {
@@ -1113,6 +1126,9 @@ async function putAwayItems() {
       if (!storehouseHasPutAway() || state.isBusy || state.isBuilding || state.isPracticing) return false;
       state.isPracticing = true;
       try {
+        // (an older bug could leave a made thing without a name: drop it, it can't be shelved or used)
+        state.unstoredItems = state.unstoredItems.filter(n => typeof n === 'string' && n.trim());
+        state.belongings = state.belongings.filter(b => b && typeof b.name === 'string' && b.name.trim());
         const items = state.unstoredItems.slice();
         const returns = storeCopiesOut().slice();
         const names = [...items, ...returns.map(c => c.name)];
@@ -1183,6 +1199,12 @@ async function fetchFromStorehouse(matchName) {
       const list = storedItems();
       const item = list.find(i => (matchName instanceof RegExp ? matchName.test(i.name) : i.name.toLowerCase() === String(matchName).toLowerCase()));
       if (!item) return null;
+      // Never from inside another indoor trip (a Workshop visit, say): goIndoors would queue this trip behind
+      // the one still running, which waits for this one, and both would wait for ever
+      if (typeof indoorTrip !== 'undefined' && indoorTrip.active) {
+        console.warn('fetchFromStorehouse: called during another indoor trip; fetch it before the trip', item.name);
+        return null;
+      }
       if (typeof noteItemUsed === 'function') noteItemUsed(item.name);
       const plain = item.name.replace(/^(an?|the)\s+/i, '');
       state.currentLocKey = 'custom';

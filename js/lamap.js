@@ -466,25 +466,42 @@ function laBuildStation(W) {
       }
       const por = S(LA_PLAN.portal.px, LA_PLAN.portal.py), porY = LA_PORTAL_RAIL_Y;
       const head = new THREE.Group();
+      head.name = 'la-tunnel-portal';
       head.position.set(por.x, 0, por.z);
       const dirA = laPathAt(laMakePath(lineLocal), 0), dirYaw = dirA.yaw;
       head.rotation.y = dirYaw + Math.PI / 2;
-      laBox(head, 14, 0.6 - porY + 2.2, 1.6, M.concreteDark, 0, (porY + 2.8) / 2, 0);
-      laBox(head, 6.2, 6.2, 1.8, M.dark, 0, porY + 3.1, 0.05, { shadow: false });
-      laBox(head, 15, 0.5, 2.2, M.concrete, 0, 3.0, 0);
+      // Hollow portal opening: 6.4 u (4.0 m) wide x 6.4 u (4.0 m) tall above rail top (clears 4.64 u x 5.61 u train).
+      // In head-local frame (head.rotation.y = PI for northbound tracks), +z faces north (LA Station) and -z goes into the tunnel.
+      const openHalfW = 3.2, openTopY = porY + 6.4, headTopY = 2.8, pierBotY = porY - 0.6;
+      const pierW = 4.2, pierH = headTopY - pierBotY, pierMidY = (headTopY + pierBotY) / 2;
+      const lintelH = headTopY - openTopY, lintelMidY = (headTopY + openTopY) / 2;
+      [-1, 1].forEach(sd => {
+        laBox(head, pierW, pierH, 1.6, M.concreteDark, sd * (openHalfW + pierW / 2), pierMidY, 0);
+        laBox(head, 0.14, openTopY - pierBotY, 1.66, M.steel, sd * (openHalfW + 0.07), (openTopY + pierBotY) / 2, 0, { shadow: false });
+      });
+      laBox(head, (openHalfW + pierW) * 2, lintelH, 1.6, M.concreteDark, 0, lintelMidY, 0);
+      laBox(head, openHalfW * 2 + 0.28, 0.16, 1.66, M.steel, 0, openTopY + 0.08, 0, { shadow: false });
+      laBox(head, 15.2, 0.5, 2.2, M.concrete, 0, headTopY + 0.25, 0);
+      // Sign and amber warning beacons on the north (+z) portal face visible from LA Station and approaching trains
       const tsign = new THREE.Mesh(new THREE.PlaneGeometry(6, 0.8), new THREE.MeshBasicMaterial({ map: laSignTexture('VALLEY TUNNEL', { bg: '#334155' }) }));
-      tsign.position.set(0, 1.6, -0.82);
-      tsign.rotation.y = Math.PI;
+      tsign.position.set(0, 1.4, 0.83);
+      tsign.rotation.y = 0;
       head.add(tsign);
       const tunWarn = laPolNightMat(W, { color: 0x451a03, emissive: 0xf59e0b, on: 2.2, day: 0.2 });
-      [-4.2, 4.2].forEach(wx => laCyl(head, 0.2, 0.2, 0.16, tunWarn, wx, 2.2, -0.85, 10, { rx: Math.PI / 2, shadow: false }));
-      g.add(head);
-      // a dark box running back as the tunnel itself, so the train vanishes into darkness
+      [-4.2, 4.2].forEach(wx => laCyl(head, 0.2, 0.2, 0.16, tunWarn, wx, 2.1, 0.85, 10, { rx: Math.PI / 2, shadow: false }));
+      // Hollow dark tunnel bore extending south (-z) behind the portal, capped at its far end and buried beneath embankment cover
       const tun = laMakePath(lineLocal.filter(p => p.z >= por.z - 1));
-      if (tun.len > 2) {
-        const a = tun.pts[0], b = tun.pts[tun.pts.length - 1], l = Math.hypot(b.x - a.x, b.z - a.z), yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
-        laBox(g, l + 2, 7.2, 7.4, M.dark, (a.x + b.x) / 2, porY + 3.4, (a.z + b.z) / 2, { ry: yaw, shadow: false });
-      }
+      const tunLen = Math.max(40, tun.len + 4);
+      const tunMidZ = -0.8 - tunLen / 2;
+      const boreH = openTopY - pierBotY, boreMidY = (openTopY + pierBotY) / 2;
+      [-1, 1].forEach(sd => laBox(head, 0.5, boreH + 0.6, tunLen, M.dark, sd * (openHalfW + 0.25), boreMidY, tunMidZ, { shadow: false }));
+      laBox(head, openHalfW * 2 + 1.0, 0.5, tunLen, M.dark, 0, openTopY + 0.25, tunMidZ, { shadow: false });
+      laBox(head, openHalfW * 2 + 1.0, 0.4, tunLen, M.dark, 0, pierBotY - 0.1, tunMidZ, { shadow: false });
+      laBox(head, openHalfW * 2 + 1.0, boreH + 0.8, 0.6, M.dark, 0, boreMidY, -0.8 - tunLen, { shadow: false });
+      // Ground/embankment deck over the buried tunnel flush with the cutting service strips (y = 0.42)
+      laBox(head, 18.0, 0.8, tunLen, M.concrete, 0, 0.02, tunMidZ, { shadow: false });
+      [-1, 1].forEach(sd => laBox(head, 5.2, 0.42 - pierBotY, tunLen, M.concreteDark, sd * (openHalfW + 0.5 + 2.6), (0.42 + pierBotY) / 2, tunMidZ, { shadow: false }));
+      g.add(head);
       // Platforms: the side platform by the hall (west of track A) and the island between A and B
       const PY = LA_PLATFORM_Y, base = LA_RAIL_Y - 0.5;
       const plat = (x0, x1) => {
@@ -578,13 +595,19 @@ function laBuildStation(W) {
       const tmW = laW(tm.x, tm.z, PY);
       const ticketMachine = { x: tmW.x, y: PY, z: tmW.z, rotY: 0, stand: { x: tmW.x, z: tmW.z + 0.85, faceY: Math.PI }, screen: { x: tmW.x, y: PY + 1.5, z: tmW.z + 0.34 }, slot: { x: tmW.x + 0.18, y: PY + 1.08, z: tmW.z + 0.36 } };
       const stopZ = cz;
-      let stopS = 0, bd = Infinity;
-      for (let s = 0; s <= W.line.len; s += 0.5) { const p = laPathAt(W.line, s); const d = Math.abs(p.z - (LA_ORIGIN.z + stopZ)) + Math.abs(p.x - (LA_ORIGIN.x + ax)) * 0.2; if (d < bd) { bd = d; stopS = s; } }
+      let stopS = 0, bd = Infinity, portalS = 0, pbd = Infinity;
+      for (let s = 0; s <= W.line.len; s += 0.5) {
+        const p = laPathAt(W.line, s);
+        const d = Math.abs(p.z - (LA_ORIGIN.z + stopZ)) + Math.abs(p.x - (LA_ORIGIN.x + ax)) * 0.2;
+        if (d < bd) { bd = d; stopS = s; }
+        const pd = Math.abs(p.z - (LA_ORIGIN.z + por.z)) + Math.abs(p.x - (LA_ORIGIN.x + por.x)) * 0.2;
+        if (pd < pbd) { pbd = pd; portalS = s; }
+      }
       const T = 2 * LA_CAR.len + LA_CAR.gap;
       const waitL = { x: side.x1 - 1.6, z: cz };
       const street = laW(hx0 - 3.0, hcz, 0.15);
       W.station = {
-        platformY: PY, stopS: stopS + T / 2,
+        platformY: PY, stopS: stopS + T / 2, portalS,
         waitSpot: laW(waitL.x, waitL.z, PY),
         ticketMachine,
         hallDoorEast: laW(hx1 + 0.2, hcz, PY), hallDoorWest: laW(hx0 - 0.1, hcz, PY), street,

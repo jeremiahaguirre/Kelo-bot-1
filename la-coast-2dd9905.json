@@ -1,0 +1,57 @@
+{
+ "branch": "fix/std-la-coast",
+ "head": "2dd9905",
+ "reviewed": "2026-12-14",
+ "verdict": "not ready",
+ "gates": {
+  "syntax": "pass",
+  "npm_test": "313/313",
+  "builds": "pass, 20 LA scripts match LA_FILES",
+  "dup_names": "none",
+  "old_saves": "ok",
+  "nav": "no unreachable place; 16 dead ends (main 15, +1 obs deck)"
+ },
+ "verified": [
+  "F1",
+  "F2 probe 2.03->8.59",
+  "F3 probe",
+  "F4",
+  "F5",
+  "F6 read",
+  "F7 probe",
+  "F8 south probe",
+  "F9 read only"
+ ],
+ "mutations_surviving": [
+  "F3 links term",
+  "F2 joinAt",
+  "F6 slanted surf",
+  "F1 seg rotation.order",
+  "B4 obs box"
+ ],
+ "findings": [
+  {
+   "sev": "MEDIUM",
+   "where": "js/lacoast.js:82-92",
+   "what": "umbrella i=0 on promenade boardwalk; towel across walking line, buried"
+  },
+  {
+   "sev": "MEDIUM",
+   "where": "js/lacoast.js:58 + tests",
+   "what": "F3 links test uses the function under test"
+  },
+  {
+   "sev": "MEDIUM",
+   "where": "js/lacoast.js:1604",
+   "what": "F2 joinAt untested"
+  },
+  {
+   "sev": "LOW",
+   "what": "F6 untested; F1 test not on built mesh; F8 depth map 393k samples 249 ms/visit; pre-existing north depth <=0"
+  },
+  {
+   "sev": "NIT",
+   "what": "umbrella radius 2.3 vs 2.61; obs box untested; gull random draw order"
+  }
+ ]
+}

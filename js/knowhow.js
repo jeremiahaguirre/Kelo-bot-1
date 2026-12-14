@@ -40,6 +40,9 @@ const FUEL_TYPES = {
   propane: { re: /propane/i, ask: 'A full propane tank' }
 };
 const FUEL_PER_UNIT = 0.9; // percent of a tank used per unit driven
+// A compact excavator (KX080 class) burns ~9 L/h from a ~115 L tank and tracks at ~4.5 km/h: a tank lasts ~12.8 h,
+// ~57.5 km of tracking = 92,000 u at 1.6 u/m. (The flat 0.9 % per unit emptied it in 111 u, 69 m.)
+const EXCAVATOR_FUEL_PER_UNIT = 100 / (115 / 9 * 4500 * 1.6);
 const SCOOTER_CHARGE_PER_UNIT = 0.45; // percent of the e-scooter's battery used per unit ridden
 
 function knowHowRule(name) {
@@ -137,7 +140,8 @@ function burnFuel(v, distance) {
         }
         return;
       }
-      v.fuel = Math.max(0, Math.round((fuelLeft(v) - distance * FUEL_PER_UNIT) * 10) / 10);
+      const per = typeof vehicleTypeFor === 'function' && vehicleTypeFor(v.name)?.kind === 'excavator' ? EXCAVATOR_FUEL_PER_UNIT : FUEL_PER_UNIT;
+      v.fuel = Math.max(0, Math.round((fuelLeft(v) - distance * per) * 10) / 10);
       if (v.fuel <= 0) {
         state.speechBubble = `The ${v.name.replace(/^(an?|the)\s+/i, '')} coughed and stopped. Out of ${fuel}.`;
         requestFuel(fuel, `I ran my ${v.name.replace(/^(an?|the)\s+/i, '')} until the tank was empty.`);

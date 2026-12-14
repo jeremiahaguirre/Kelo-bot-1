@@ -103,7 +103,9 @@ const SITE = {
     pts: [[116, -16], [116, -160], [150, -250], [152, -1400], [176, -1462]],
     portal: { x: 176, z: -1462, ry: 0.38 },
     platform: { x: 116, z: -128, len: 70 },  // the north station's platform, east of the north yard
-    laStop: { x: 116, z: -40, len: 44 },     // Valley Station: the LA line's home stop, beside the campus
+    laStop: { x: 116, z: -55, len: 74 },     // Valley Station: the LA line's home stop, beside the campus. 74 u = 46 m
+                                             // (z -92..-18) for the 45.3 m two-car train (js/latrain.js): its doors all on the
+                                             // platform, East Road's crossing (z -12) clear, a gap to North Yard's (ends at -93)
     crossing: { x: 116, z: -12 }             // where it crosses the east road
   },
   // Flat pads the ground is levelled to (y), blending back to the natural slope over `blend`

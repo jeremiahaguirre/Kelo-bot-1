@@ -77,7 +77,13 @@ const REAL_MODELS = [
   { re: /^(?!.*(post|street|sky|paper|chinese|jack|magic|festival)).*\blanterns?\b/, file: 'lantern.glb', metres: 0.3 },
   { re: /^(?!.*\bbees?\b).*\bdrones?\b/, file: 'camera-drone.glb', metres: 0.21 },
   { re: /thermos|vacuum flask|insulated (flask|bottle)/, file: 'thermos.glb', metres: 0.3 },
-  { re: /^(?!.*(e-?book|audio ?book|book ?club|booking|book ?(shelf|shelves|case|end|mark|store|let|stand))).*\bbooks?\b/, file: 'book.glb', metres: 0.24 }
+  { re: /^(?!.*(e-?book|audio ?book|book ?club|booking|book ?(shelf|shelves|case|end|mark|store|let|stand))).*\bbooks?\b/, file: 'book.glb', metres: 0.24 },
+  { re: /(bluetooth|portable|wireless|little|mini|pocket) speakers?/, file: 'bluetooth-speaker.glb', metres: 0.2 },
+  { re: /(handheld|portable|retro|pocket) (video )?(game |games |gaming )?(console|game\b)/, file: 'game-console.glb', metres: 0.16 },
+  { re: /^(?!.*(box|\bbeds?\b|raised|hanging|window|seed)).*(terracotta (planter|pot)|flower ?pots?|clay pots?|\bplanters?\b)/, file: 'terracotta-planter.glb', metres: 0.2 },
+  { re: /^(?!.*\b(car|truck|tractor)\b).*((pack|packet|box|set|card) of .*batter(y|ies)|\b(aa|aaa) batter(y|ies))/, file: 'battery-pack.glb', metres: 0.16 },
+  { re: /^(?!.*(rack|hook|rail|paper)).*\btowels?\b/, file: 'beach-towel.glb', metres: 0.78 },
+  { re: /water ?colou?r (paint )?(set|paints|box|tin|kit)|paint (set|box|tin)\b|set of water ?colou?rs/, file: 'watercolour-set.glb', metres: 0.21 }
 ];
 const REAL_MODEL_DIR = 'assets/models/';
 

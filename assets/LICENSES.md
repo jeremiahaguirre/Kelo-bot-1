@@ -87,6 +87,12 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `camera-drone.glb` | 17 KB | `camera-drone.py` | CC0 1.0 (original work) | camera drone |
 | `thermos.glb` | 13 KB | `thermos.py` | CC0 1.0 (original work) | thermos, vacuum flask |
 | `book.glb` | 5 KB | `book.py` | CC0 1.0 (original work) | books |
+| `bluetooth-speaker.glb` | 12 KB | `bluetooth-speaker.py` | CC0 1.0 (original work) | Bluetooth speaker |
+| `game-console.glb` | 12 KB | `game-console.py` | CC0 1.0 (original work) | handheld game console (generic design) |
+| `terracotta-planter.glb` | 20 KB | `terracotta-planter.py` | CC0 1.0 (original work) | planter, flower pot |
+| `battery-pack.glb` | 13 KB | `battery-pack.py` | CC0 1.0 (original work) | pack of AA batteries |
+| `beach-towel.glb` | 25 KB | `beach-towel.py` | CC0 1.0 (original work) | towels |
+| `watercolour-set.glb` | 18 KB | `watercolour-set.py` | CC0 1.0 (original work) | watercolour paint set |
 
 ## Code
 

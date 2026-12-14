@@ -15,8 +15,8 @@ cyl(0.034, 0.004, loc=(0, 0, 0.037), m=snow, verts=20)
 strut((0, 0, 0.038), (0.004, 0, 0.085), 0.0025, trunk, verts=6)
 for k in range(5):
     a = 2 * math.pi * k / 5
-    o = sphere(0.012, loc=(0.004 + 0.009 * math.cos(a), 0.009 * math.sin(a), 0.084), m=leaf, seg=8, rings=4, scale=(1.4, 0.5, 0.25))
-    o.rotation_euler = (0, 0.3, a); apply(o)
+    o = sphere(0.012, loc=(0, 0, 0), m=leaf, seg=8, rings=4, scale=(1.4, 0.5, 0.25))
+    o.rotation_euler = (0, 0.35, a); o.location = (0.004 + 0.011 * math.cos(a), 0.011 * math.sin(a), 0.083); apply(o)
 import random; random.seed(2)
 for i in range(14):
     a = random.uniform(0, 2 * math.pi); r = random.uniform(0.005, 0.03); z = random.uniform(0.045, 0.095)

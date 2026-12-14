@@ -99,7 +99,7 @@ const REAL_DIMENSIONS = {
   'wooden-crate.glb': [0.62, 0.42, 0.42],
   'fastener-box.glb': [0.125, 0.12, 0.111],
   'mug.glb': [0.122, 0.095, 0.082],
-  'snow-globe.glb': [0.11, 0.101, 0.096],
+  'snow-globe.glb': [0.11, 0.098, 0.098],
   'beach-ball.glb': [0.4, 0.4, 0.4],
   'cooler.glb': [0.46, 0.32, 0.31],
   'beach-umbrella.glb': [2.0, 1.78, 1.78],
@@ -113,7 +113,13 @@ const REAL_DIMENSIONS = {
   'lantern.glb': [0.3, 0.15, 0.15],
   'camera-drone.glb': [0.21, 0.19, 0.057],
   'thermos.glb': [0.3, 0.088, 0.088],
-  'book.glb': [0.24, 0.176, 0.036]
+  'book.glb': [0.24, 0.176, 0.036],
+  'bluetooth-speaker.glb': [0.2, 0.075, 0.072],
+  'game-console.glb': [0.16, 0.072, 0.03],
+  'terracotta-planter.glb': [0.2, 0.2, 0.194],
+  'battery-pack.glb': [0.16, 0.1, 0.018],
+  'beach-towel.glb': [0.78, 0.16, 0.16],
+  'watercolour-set.glb': [0.21, 0.14, 0.1]
 };
 
 describe('real models: files', () => {
@@ -317,6 +323,30 @@ describe('real models: names', () => {
     'book.glb': {
       yes: ['A good book', 'A book about birds', 'Two books'],
       no: ['A bookshelf', 'An e-book reader', 'An audiobook', 'A notebook', 'A sketchbook', 'A booklet', 'A bookmark']
+    },
+    'bluetooth-speaker.glb': {
+      yes: ['Little Bluetooth speaker', 'A portable speaker', 'A wireless speaker'],
+      no: ['A guest speaker', 'A speaker stand', 'A pair of studio monitors']
+    },
+    'game-console.glb': {
+      yes: ['Retro handheld game console', 'A handheld console', 'A portable games console'],
+      no: ['A game of chess', 'A console table', 'A board game']
+    },
+    'terracotta-planter.glb': {
+      yes: ['Terracotta planter', 'A flower pot', 'A little planter', 'Clay pots'],
+      no: ['Raised Cedar Planters', 'A planter box', 'A hanging planter', 'A seed planter', 'A potted plant']
+    },
+    'battery-pack.glb': {
+      yes: ['A pack of AA batteries', 'AAA batteries', 'A box of batteries'],
+      no: ['A car battery', 'A battery charger', 'A solar LED lamp kit']
+    },
+    'beach-towel.glb': {
+      yes: ['Big beach towel', 'A bath towel', 'Two towels'],
+      no: ['A towel rack', 'Paper towels', 'A towel hook']
+    },
+    'watercolour-set.glb': {
+      yes: ['A watercolour paint set', 'A watercolor set', 'A paint box', 'A set of watercolours'],
+      no: ['A can of spray paint', 'A tin of paint', 'A paint brush']
     }
   };
   for (const [file, { yes, no }] of Object.entries(cases)) {

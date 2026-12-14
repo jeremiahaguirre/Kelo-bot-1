@@ -380,7 +380,8 @@ const SHOP_KINDS = {
       };
     },
     keepAlive(l) { return Boolean(l.file && l.file.design); },
-    onSell(l) { l.sales = (l.sales || 0) + 1; },
+    // (the sale itself is counted once, by markListingSold: a print file stays listed and counts its sales)
+    onSell() {},
     exportFields(l) { return { format: l.file ? l.file.format : 'STL', details: l.file ? l.file.details : null }; }
   },
 

@@ -372,6 +372,14 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(Math.abs(len - 3.68) < 0.02, `length ${len.toFixed(2)} m (Lowe V1260: 3.68 m)`);
     assert.ok(beam > 1.3 && beam < 1.55, `beam ${beam.toFixed(2)} m (12 ft boats: 1.37-1.52 m)`);
     assert.ok(depth > 0.5 && depth < 0.7, `depth ${depth.toFixed(2)} m`);
+    // the oar grips (gripOffset x -0.32 from the oarlock) stay where his hands reach from the rowing thwart
+    // (x -0.9): 0.63 units in front of his seat, as on the 2.875 m boat (measured live: shoulder to grip
+    // 0.54 u there, past his 0.735 u arm when the oarlocks scaled with the hull)
+    const lockX = Number(src.match(/const ROWBOAT_LOCK_X = (-?[\d.]+);/)[1]);
+    const seatX = Number(src.match(/\{ seat: \{ x: (-?[\d.]+) \* k/)[1]);
+    assert.ok(src.includes('at(group(), lockX,'), 'the oars hang on the oarlocks');
+    const ahead = (lockX - 0.32 - seatX) * k;
+    assert.ok(Math.abs(ahead - 0.63) < 0.03, `grips ${ahead.toFixed(2)} u in front of the seat`);
   });
 
   it('assets/LICENSES.md records the vehicle models as original CC0 work', () => {

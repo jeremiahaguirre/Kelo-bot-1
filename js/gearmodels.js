@@ -254,6 +254,7 @@ function hullGeometry(len, beam, depth, sheer) {
     }
 
 const ROWBOAT_SCALE = 3.68 * 1.6 / 4.6;   // 12 ft over the 4.6-unit hull drawn below
+const ROWBOAT_LOCK_X = -0.09;              // the oarlocks' x on the drawn hull (rowboatModel)
 function rowboatModel() {
       const len = 4.6, beam = 1.7, depth = 0.75, sheer = 0.25, lift = 0.35;
       const b = group();
@@ -303,9 +304,13 @@ function rowboatModel() {
       }
       // Thwarts (seats), oarlocks and a pair of pivoted oars (s = +1 is Kelo-1's left, s = -1 his right)
       [[-0.9, 1.3], [0.5, 1.45]].forEach(([x, w]) => b.add(at(gMatSet(mesh(gRBox(0.32, 0.07, w, 0.02), 0xa16207), null, { top: 0.6, dirt: 0.2, wear: 0.45 }), x, 0.05 + lift * 0.2, 0)));
+      // The oarlocks sit ROWBOAT_LOCK_X along the hull: with the boat scaled up to 12 ft (below) the oar grips
+      // land where his hands reach from the rowing thwart (x -0.9), as far in front of his shoulders as they
+      // were on the smaller boat (0.63 units), not stretched past the end of his arms
+      const lockX = ROWBOAT_LOCK_X;
       let oarL = null, oarR = null;
       [-1, 1].forEach(s => {
-        const oar = at(group(), 0.05, 0.52, s * 0.8);
+        const oar = at(group(), lockX, 0.52, s * 0.8);
         oar.add(gMatSet(rod([-0.38, 0.22, -s * 0.57], [0.95, -0.56, s * 1.45], 0.04, 0xd6a35c), null, { top: 0.8, dirt: 0.15, wear: 0.3 }));
         oar.add(gMatSet(rod([-0.24, 0.14, -s * 0.36], [-0.40, 0.23, -s * 0.60], 0.046, 0x334155), 'rubber:334155'));
         const blade = gMatSet(mesh(gRBox(0.55, 0.03, 0.2, 0.01), 0xd6a35c), null, { top: 0.8, dirt: 0.15, wear: 0.3 });
@@ -315,7 +320,7 @@ function rowboatModel() {
         oar.userData.gripOffset = new THREE.Vector3(-0.32, 0.19, -s * 0.48);
         b.add(oar);
         if (s === 1) oarL = oar; else oarR = oar;
-        b.add(at(gMatSet(mesh(new THREE.TorusGeometry(0.06, 0.015, 6, 12), 0x64748b, { metalness: 0.8 }), 'steel:64748b'), 0.05, 0.56, s * 0.8));
+        b.add(at(gMatSet(mesh(new THREE.TorusGeometry(0.06, 0.015, 6, 12), 0x64748b, { metalness: 0.8 }), 'steel:64748b'), lockX, 0.56, s * 0.8));
       });
       // Real size: a 12 ft rowboat (Lowe V1260: 3.68 m long, 1.52 m beam; Crestliner CRV 1257: 1.45 m). Drawn above
       // 2.875 m long, the whole boat (hull, seats, oarlocks, oars and their hand grips) is scaled up together to

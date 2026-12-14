@@ -277,3 +277,19 @@ Collected by a research pass from web search results. It could not open haascnc.
 | welding table | Siegmund System 16, 2400 × 1200 | 2.40 × 1.20 × ~0.88 | 518 | yes | siegmund.com | |
 
 **Not found** (estimates will be marked in the data): the annealer, pipe warmer, glass bins, safety station, clamp rack, drying rack and air-tool cart.
+
+### Appendix A note (2026-12-14): the Taurus's replacement, Haas GM-2-5AX 5-axis gantry mill
+
+Jeremiah chose to replace the Taurus with a smaller real machine that has a published footprint.
+
+| Figure | Value | Source and status |
+|---|---|---|
+| Travels X / Y / Z | 3683 × 2222 × 998 mm (145.0 × 87.5 × 39.3 in) | Haas's own comparison page (haascnc.com/machines/compare-machines.GM-2-5AX.html), as quoted in search results. **Verified** in the sense that it is Haas's own figure. |
+| Table | 144 × 72 in (3.66 × 1.83 m) | Search-result text. One trade publication says 12 × 6 ft. |
+| Weight | 22,040 lb / 10,000 kg | Haas GM-2-5AX pre-install guide, as quoted in search results; the page was not opened. A dealer listing says 20,000 lb / 9,072 kg. |
+| Size (footprint and height) | 5.74 × 3.63 × 3.48 m (226.0 × 143.0 × 137.0 in) | The **domestic shipping size**, used here as the machine's footprint and height. From the Haas pre-install guide via search results; the same figures appear on dealer listings (surplusrecord.com, theequipmenthub.com). The export crate is 226 × 153 × 143 in. |
+| Installed footprint | — | **Not found.** Haas's layout drawing (haascnc.com) does not resolve from these sessions, and Jeremiah has no sheet. |
+
+**To check when it is placed:**
+- floor loading at 10 t on the slab it stands on;
+- that it arrives by truck and can be set down through its door: Haas says it cannot be lifted overhead.

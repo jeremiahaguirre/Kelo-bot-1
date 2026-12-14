@@ -456,7 +456,12 @@ async function straightenAtBench(name) {
         state.moodTitle = `Straightening the bent ${straight}`.slice(0, 80);
         state.speechBubble = `The ${straight} is bent. Heat and a hammer should fix it.`;
         renderAllUI();
-        await waitForArrival(60000);
+        // (he works on it at the bench only once he is there: otherwise he walks the rest, or leaves it bent)
+        if (!(await waitForArrival(60000)) && !(typeof keloGoTo === 'function' && await keloGoTo({ x: bench.x, z: bench.z }, 60000, 2))) {
+          state.speechBubble = `I can't get to the welding bench from here, so the ${straight} stays bent for now.`;
+          renderAllUI();
+          return false;
+        }
         if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(bent, { label: false }));
         await new Promise(r => setTimeout(r, 4000));
         // A bent tool went to the junk pile; straight again, it's a tool once more

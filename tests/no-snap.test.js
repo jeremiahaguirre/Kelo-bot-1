@@ -309,5 +309,21 @@ describe('no-snap: he is never put across a gap he did not walk', () => {
     assert.notEqual(r, 'still waiting');
     assert.deepEqual(r, { kept: true, own: false });
   });
+
+  it('straightening a bent tool happens at the welding bench only: a blocked walk leaves it bent and him where he stopped', async () => {
+    const ctx = makeCtx(['js/materials.js']);
+    const r = await settle(ctx, `
+      state.belongings = [{ name: 'Bent shovel', category: 'junk' }]; state.toolInventory = []; state.unstoredItems = ['Bent shovel']; state.diaryEntries = [];
+      globalThis.ownedItemNames = () => ['Bent shovel'];
+      globalThis.replaceOwnedItem = () => { throw new Error('should not straighten'); };
+      state.isPracticing = state.isBusy = state.isBuilding = state.isSleeping = false;
+      state.botPos = { x: 60, z: -40 }; state.targetPos = { ...state.botPos };
+      walkBlocked = true;
+      const res = await straightenAtBench('Bent shovel');
+      return { res, stillBent: state.belongings.some(b => b.name === 'Bent shovel'), tools: state.toolInventory.length, at: [state.botPos.x, state.botPos.z] };
+    `, 10000);
+    assert.notEqual(r, 'still waiting');
+    assert.deepEqual(r, { res: false, stillBent: true, tools: 0, at: [60, -40] });
+  });
 });
 

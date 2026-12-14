@@ -175,6 +175,28 @@ function drvIsParkingBayGoal(p, me) {
       if (typeof MACHINE_PARK_BAYS !== 'undefined' && MACHINE_PARK_BAYS.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 1.2)) return true;
       return false;
     }
+// A spot near p where this machine can stop: a cell the route planner would not move its goal off (the ground,
+// obstacles and other vehicles, each widened by the machine's own width, as in drvFindPath), the nearest one to p
+// within rMax; null if there is none. A job that works at a point (the dig, the dirt pile, the pit rim) drives to
+// this, so a drive that gets there is really there: the planner never slides the goal elsewhere (the pit target
+// was moved 11 u, across the pit, and the dig target 4.3 u, both then failing the arrival check honestly).
+function drvOpenSpotNear(v, p, rMax = 4) {
+      const m = v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
+      if (!m || drvCell(p.x, p.z) < 0) return null;
+      const me = drvSize(v, m);
+      const k = Math.max(0, Math.round((me.half - 0.25) / PATH_CELL));
+      const terrain = drvTerrainWide(k), solid = drvDilate(pathBlockedGrid(p, null), Math.max(0, k - 1));
+      const others = drvOtherVehicles(me);
+      const open = (x, z) => { const i = drvCell(x, z); return i >= 0 && !terrain[i] && !solid[i] && !others.some(b => drvInBox(b, x, z, me.half + 0.8)); };
+      if (open(p.x, p.z)) return { x: p.x, z: p.z };
+      for (let r = PATH_CELL * 0.5; r <= rMax; r += PATH_CELL * 0.5) {
+        for (let a = 0; a < 24; a++) {
+          const x = p.x + Math.cos(a / 24 * Math.PI * 2) * r, z = p.z + Math.sin(a / 24 * Math.PI * 2) * r;
+          if (open(x, z)) return { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 };
+        }
+      }
+      return null;
+    }
 function drvFindPath(from, to) {
       const me = drvRiding();
       if (!me) return null;

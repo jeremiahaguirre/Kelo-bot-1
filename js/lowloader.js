@@ -483,7 +483,7 @@ async function llGo(p, ms = 60000) {
         // (what stopped him, for the note: the walk's own reason, and anything standing on the spot)
         const near = typeof worldObstacles !== 'undefined' && typeof obstacleProbe === 'function'
           ? worldObstacles.filter(o => obstacleProbe(o, p.x, p.z).d < 1.2).map(o => o.parkedMachine || o.building || o.part || o.kind || ('r' + (o.r || '?'))).slice(0, 6) : [];
-        maintNote('lowloader-walk', { to: [+p.x.toFixed(1), +p.z.toFixed(1)], off: +llGoOff.toFixed(2), why: state.walkBlocked ? state.walkBlocked.why : null, blocked: typeof pointBlocked === 'function' ? !!pointBlocked(p.x, p.z) : null, near });
+        maintNote('lowloader-walk', { to: [+p.x.toFixed(1), +p.z.toFixed(1)], off: +llGoOff.toFixed(2), why: state.walkBlocked ? state.walkBlocked.why : null, blocked: typeof pointBlocked === 'function' ? !!pointBlocked(p.x, p.z, p) : null, near });
       }
       return llGoOff < 2.5;
     }

@@ -862,12 +862,23 @@ function startServer() {
   }
 
   if (scenario === 'haul' || scenario === 'vehicle') {
+    // (he may be in the middle of something of his own, e.g. wading into the lake: that routine's end clears
+    // isPracticing under the scenario's job, so the scenario starts once he is free)
+    await page.waitForFunction(() => !state.isPracticing && !state.isBusy && !state.isBuilding, null, { timeout: 300000 }).catch(() => console.log('note: he was still busy after 5 min'));
     await page.evaluate(() => {
       state.toolInventory.push('Dump truck', 'Excavator', 'A sturdy shovel');
       registerVehicle('Dump truck'); registerVehicle('Excavator');
       state.knowHow = { dig: { at: 1 }, truck: { at: 1 }, excavator: { at: 1 } };
       state.vehicles.forEach(v => { v.fuel = 100; });
       state.knowsDigging = true;
+      // These scenarios test the haul and the disposal, not a move across the valley: the machines start at the job.
+      // (registerVehicle parks the Excavator in the north yard, 150+ u away. Main's old result rode on the snap into
+      // the seat after that long walk timed out; with fix/std-no-snap he must really walk there, and a tracked
+      // machine does not drive that far on its own: it goes on a low-loader, which is not this test.)
+      const ex = findVehicle('excavator'), tr = findVehicle('truck');
+      if (ex) { ex.x = 9.5; ex.z = -13.6; ex.rotY = 0; }
+      if (tr) { tr.x = 12.9; tr.z = -6.5; tr.rotY = 0; }
+      renderVehicles3D();
     });
   }
 
@@ -875,6 +886,11 @@ function startServer() {
     await page.evaluate(() => {
       state.digSites.unshift({ id: 'dig-test', x: 12, z: -14, depth: 1.0, dirt: 5.5, finds: [], startedAt: Date.now() });
       refreshTerrainAround(12, -14, 3); updateDirtPile3D(state.digSites[0]);
+      // (the excavator where haulDirt digs from, the truck where it loads: see the note above)
+      const pile = pileOffset(state.digSites[0]), ex = findVehicle('excavator'), tr = findVehicle('truck');
+      if (ex) { ex.x = pile.x - 4.2; ex.z = pile.z + 0.4; }
+      if (tr) { tr.x = pile.x - 1.5; tr.z = pile.z + 5.0; }
+      renderVehicles3D();
       state.botPos = { x: 12, z: -10 }; state.targetPos = { x: 12, z: -10 };
       state.isPracticing = true;
     });

@@ -143,11 +143,13 @@ describe('LA pier walking network (the real plans)', () => {
 describe('LA surf sound', () => {
   const ctx = laCtx();
   it('is out on the breakers 12 units from the slanted waterline, level with the listener along the coast', () => {
-    const r = runInCtx(ctx, `[-400, -152, 0, 120, 300, 500].map(z => { const s = laSurfSoundSpot(z, {}); return { z, sz: s.z, d: laBeachEdge(s.z) - s.x }; })`);
+    const r = runInCtx(ctx, `[-400, -152, 0, 120, 300, 500].map(z => { const s = laSurfSoundSpot(z, {}); const sp = laSurfSpan({ minZ: laSheet(0, 0).z, maxZ: laSheet(0, 1493).z }); return { z, sz: s.z, d: laBeachEdge(s.z) - s.x, zN: sp.zN, zS: sp.zS }; })`);
     for (const q of r) {
       assert.ok(Math.abs(q.d - 12) < 1e-9, JSON.stringify(q));
-      assert.equal(q.sz, Math.max(-310, Math.min(310, q.z)));
+      assert.equal(q.sz, Math.max(q.zN, Math.min(q.zS, q.z)));
     }
+    // (on past the groin at the south end, as far as the surf runs)
+    assert.ok(runInCtx(ctx, 'laSurfSoundSpot(400, {}).z > laSouthGroinPlan().z + 50'));
     assert.ok(runInCtx(ctx, 'laSurfSoundSpot(300, {}).x < laSurfSoundSpot(-152, {}).x - 100'), 'south of the bend the breakers are well west of the north end');
   });
 });
@@ -160,7 +162,7 @@ describe('LA south end (the ground skirt and the rock groin)', () => {
     return { G: { z: G.z, x0: G.x0, x1: G.x1, xw: G.xw, n: G.rocks.length }, edge, near, runEdge,
       rockN: Math.min(...G.rocks.map(r => r.z - r.r * 1.1)), rockS: Math.max(...G.rocks.map(r => r.z + r.r * 1.1)),
       sizes: [Math.min(...G.rocks.map(r => r.r * 2 / 1.6)), Math.max(...G.rocks.map(r => r.r * 2 / 1.6))],
-      above: Math.min(...G.rocks.map(r => r.y + r.r * r.sy - Math.max(laGroundLocal(r.x, r.z), LA_SEA_Y))),
+      above: Math.min(...G.rocks.filter(r => r.k === 0).map(r => r.y + LA_GROIN_LOW * r.r * r.sy - Math.max(laGroundLocal(r.x, r.z), LA_SEA_Y))),
       sandEnd: laSheet(LA_PLAN.sandEnd, 0).x }; })()`);
   it('crosses the whole beach at its south end: from the top of the sand to 40 units past the waterline', () => {
     assert.ok(Math.abs(G.G.x0 - G.sandEnd) < 1e-9 && G.G.x1 <= G.G.xw - 40 + 1e-9, JSON.stringify(G.G));
@@ -170,23 +172,37 @@ describe('LA south end (the ground skirt and the rock groin)', () => {
     assert.ok(G.near > 2, `${G.near}`);
     assert.ok(G.rockS < G.edge, `${G.rockS} vs ${G.edge}`);
   });
-  it('is real granite boulders, 0.9-1.8 m across, every one standing out of the sand or the water', () => {
+  it('is real granite boulders, 0.9-1.8 m across, its crest standing out of the sand or the water', () => {
     assert.ok(G.sizes[0] >= 0.9 - 1e-9 && G.sizes[1] <= 1.8 + 1e-9, JSON.stringify(G.sizes));
     assert.ok(G.above > 0.2, `${G.above}`);
     assert.ok(G.G.n > 300, `${G.G.n}`);
   });
-  // (the ground as laBuildGround lays it: the map's mesh, the skirts north and south, the sea floor west)
+  it('no boulder floats: each crest boulder stands on the sand or on boulders stacked down to the sea floor (their real lowest points)', () => {
+    const c3 = laCtx(true);
+    const r = runInCtx(c3, `(() => { const G = laSouthGroinPlan(), geo = new THREE.DodecahedronGeometry(1, 0), p = geo.attributes.position;
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), w = new THREE.Vector3();
+      const span = rk => { laGroinRockMatrix(rk, m4, q, v, sc); let lo = Infinity, hi = -Infinity; for (let i = 0; i < p.count; i++) { w.fromBufferAttribute(p, i).applyMatrix4(m4); lo = Math.min(lo, w.y); hi = Math.max(hi, w.y); } return { lo, hi }; };
+      const cols = new Map(); G.rocks.forEach(rk => { if (!cols.has(rk.col)) cols.set(rk.col, []); cols.get(rk.col).push(rk); });
+      let floating = 0, gaps = 0, worst = -Infinity, stacked = 0;
+      cols.forEach(list => { list.sort((a, b) => a.k - b.k); stacked += list.length - 1;
+        for (let i = 1; i < list.length; i++) if (span(list[i]).hi < span(list[i - 1]).lo) gaps++;
+        const low = list[list.length - 1], d = span(low).lo - laGroundLocal(low.x, low.z); worst = Math.max(worst, d); if (d > 0.05) floating++; });
+      geo.dispose(); return { floating, gaps, worst, stacked, cols: cols.size }; })()`);
+    assert.equal(r.gaps, 0, JSON.stringify(r));
+    assert.equal(r.floating, 0, JSON.stringify(r));
+    assert.ok(r.stacked > 0 && r.cols > 300, JSON.stringify(r));
+  });
+  // (the ground as laBuildGround builds it: laGroundPieces, the map's mesh, the skirts north and south, the sea floor west)
   const ground = `const ext = { minX: laSheet(0, 0).x, maxX: laSheet(2000, 0).x, minZ: laSheet(0, 0).z, maxZ: laSheet(0, 1493).z };
-      const gx0 = ext.minX - 304, gx1 = ext.maxX + 60, gz0 = ext.minZ - 60, gz1 = ext.maxZ + 60, span = [ext.minZ - LA_SOUTH_REACH, ext.maxZ + LA_SOUTH_REACH], skL = LA_SOUTH_REACH - 60;
-      const main = laGroundGeometry(gx0, gx1, gz0, gz1, 4.83, 160, span), south = laGroundGeometry(gx0, gx1, gz1, gz1 + skL, 4.83, Math.ceil(skL / 16), span),
-        north = laGroundGeometry(gx0, gx1, gz0 - skL, gz0, 4.83, Math.ceil(skL / 16), span);`;
+      const P = laGroundPieces(ext), by = n => P.find(q => q.name === n).geo;
+      const main = by('la-ground'), south = by('la-ground-skirt'), north = by('la-ground-skirt-n'), gz0 = ext.minZ - 60, gz1 = ext.maxZ + 60;`;
   it('the skirts carry the ground on to LA_SOUTH_REACH past the south and north edges, on the same heights, sharing their edge vertices with the map mesh', () => {
     const c3 = laCtx(true);
     const r = runInCtx(c3, `(() => { ${ground}
       const zr = g => { const p = g.attributes.position; let a = Infinity, b = -Infinity, off = 0; for (let i = 0; i < p.count; i++) { a = Math.min(a, p.getZ(i)); b = Math.max(b, p.getZ(i)); off = Math.max(off, Math.abs(p.getY(i) - laGroundLocal(p.getX(i), p.getZ(i)))); } return { a, b, off }; };
       const row = (g, z) => { const p = g.attributes.position, out = []; for (let i = 0; i < p.count; i++) if (Math.abs(p.getZ(i) - z) < 1e-3) out.push(+p.getX(i).toFixed(3)); return out.join(','); };
-      const r = { main: zr(main), south: zr(south), north: zr(north), seamS: row(main, gz1) === row(south, gz1), seamN: row(main, gz0) === row(north, gz0), want: [ext.maxZ + LA_SOUTH_REACH, ext.minZ - LA_SOUTH_REACH] };
-      [main, south, north].forEach(g => g.dispose()); return r; })()`);
+      const ma = zr(main), r = { main: ma, south: zr(south), north: zr(north), seamS: row(main, ma.b) === row(south, ma.b) && row(main, ma.b).length > 0, seamN: row(main, ma.a) === row(north, ma.a) && row(main, ma.a).length > 0, want: [ext.maxZ + LA_SOUTH_REACH, ext.minZ - LA_SOUTH_REACH] };
+      P.forEach(q => q.geo.dispose()); return r; })()`);
     assert.ok(Math.abs(r.south.b - r.want[0]) < 1e-3 && Math.abs(r.north.a - r.want[1]) < 1e-3, JSON.stringify(r));
     assert.ok(r.main.off < 1e-4 && r.south.off < 1e-4 && r.north.off < 1e-4, 'heights are laGroundLocal (float32)');
     assert.ok(r.seamS && r.seamN, 'the skirts and the map mesh share the vertices where they meet');
@@ -204,9 +220,35 @@ describe('LA south end (the ground skirt and the rock groin)', () => {
             // (a vertex at the sea's level, or an edge whose ends lie either side of it)
             if (on || (a.y > 1e-4 && b.y < -1e-4) || (a.y < -1e-4 && b.y > 1e-4)) { const f = on ? 0 : a.y / (a.y - b.y), x = a.x + (b.x - a.x) * f, z = a.z + (b.z - a.z) * f;
               if (z > laSheet(0, LA_COAST.pivotPy).z + 1 && x < laSheet(LA_PLAN.sandEnd, 0).x) { worst = Math.max(worst, Math.abs(x - laBeachEdge(z)) * Math.cos(Math.atan(LA_COAST.slope))); n++; } } } } });
-      [main, south, north].forEach(g => g.dispose()); return { worst, n }; })()`);
+      P.forEach(q => q.geo.dispose()); return { worst, n }; })()`);
     assert.ok(r.n > 50, `${r.n} crossings`);
     assert.ok(r.worst < 0.5, `worst ${r.worst.toFixed(3)} units off the line`);
+  });
+});
+
+describe('LA coast reach and its guards', () => {
+  const ctx = laCtx();
+  runInCtx(ctx, 'var LA_ORIGIN = { x: 12000, z: 0 };');   // (latrip.js's: where LA stands in the world)
+  it("the surf and the sea's depth map run as far south as the ground skirt (LA_SOUTH_REACH past the map)", () => {
+    const r = runInCtx(ctx, `(() => { const ext = { minZ: laSheet(0, 0).z, maxZ: laSheet(0, 1493).z }, sp = laSurfSpan(ext);
+      const b = { minZ: LA_ORIGIN.z + ext.minZ, maxZ: LA_ORIGIN.z + ext.maxZ }, B = laLookSeaBox(b);
+      return { zS: sp.zS, zN: sp.zN, boxS: B.z + B.d, boxN: B.z, want: [ext.maxZ + LA_SOUTH_REACH, ext.minZ - 60, b.maxZ + LA_SOUTH_REACH, b.minZ - 60], reach: LA_SOUTH_REACH }; })()`);
+    assert.ok(r.reach >= 300, `${r.reach}`);
+    assert.ok(Math.abs(r.zS - r.want[0]) < 1e-9 && Math.abs(r.zN - r.want[1]) < 1e-9, JSON.stringify(r));
+    assert.ok(Math.abs(r.boxS - r.want[2]) < 1e-9 && Math.abs(r.boxN - r.want[3]) < 1e-9, JSON.stringify(r));
+  });
+  it('a prop clear of the walk and the pier is still turned away from the boardwalk', () => {
+    const r = runInCtx(ctx, `(() => { const x0 = laPromenadePlan().x0, z = -135.6;
+      // (a rack-sized prop, 1.6: on the boardwalk, at its edge, and on the sand)
+      return { on: laBeachWalkGap(BW, x0 + 4, z), onClear: laBeachPropClear(BW, x0 + 4, z, 1.6), edge: laBeachPropClear(BW, x0 - 1, z, 1.6), sand: laBeachPropClear(BW, x0 - 12, z + 20, 1.6), sandGap: laBeachWalkGap(BW, x0 - 12, z + 20) }; })()`);
+    assert.ok(r.on > 1.6 + 1, `the boardwalk spot is clear of the walk: ${r.on}`);
+    assert.equal(r.onClear, false);
+    assert.equal(r.edge, false);
+    assert.ok(r.sandGap < 2.6 || r.sand === true, JSON.stringify(r));
+  });
+  it('the world sounds put the surf where laSurfSoundSpot says (js/worldsfx.js)', () => {
+    const src = require('node:fs').readFileSync(path.join(__dirname, '..', 'js', 'worldsfx.js'), 'utf8');
+    assert.match(src, /laSurfSoundSpot\(camera\.position\.z - LA_ORIGIN\.z, wsfxSurfSpot\);\s*surfAtt = wsfxDistAtten\(LA_ORIGIN\.x \+ wsfxSurfSpot\.x, 0, LA_ORIGIN\.z \+ wsfxSurfSpot\.z,/);
   });
 });
 

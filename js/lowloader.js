@@ -479,6 +479,12 @@ async function llGo(p, ms = 60000) {
       if (typeof waitForDriveArrival === 'function') await waitForDriveArrival(Math.max(ms, 240000), 20000);
       else await waitForArrival(ms);
       llGoOff = Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z);
+      if (llGoOff >= 2.5) {
+        // (what stopped him, for the note: the walk's own reason, and anything standing on the spot)
+        const near = typeof worldObstacles !== 'undefined' && typeof obstacleProbe === 'function'
+          ? worldObstacles.filter(o => obstacleProbe(o, p.x, p.z).d < 1.2).map(o => o.parkedMachine || o.building || o.part || o.kind || ('r' + (o.r || '?'))).slice(0, 6) : [];
+        maintNote('lowloader-walk', { to: [+p.x.toFixed(1), +p.z.toFixed(1)], off: +llGoOff.toFixed(2), why: state.walkBlocked ? state.walkBlocked.why : null, blocked: typeof pointBlocked === 'function' ? !!pointBlocked(p.x, p.z) : null, near });
+      }
       return llGoOff < 2.5;
     }
 // 4. The machine chained down at four points, the ramps up and pinned: v.broken.tied, saved (the haul never
@@ -504,7 +510,7 @@ async function llTieDown(ll, v, plain) {
     }
 // A recovery in progress (the agent's busy watchdog, js/agent.js, leaves his lock flags alone meanwhile: the
 // ramps, the winch and the chains keep him standing at the rig for minutes, which it took for a stuck lock)
-let llRecovering = false;
+var llRecovering = false;   // (var: read by js/agent.js keloIsFree, which can run before this file has loaded)
 async function lowloaderRecover(v, service) {
       llRecovering = true;
       try { return await llRecoverRun(v, service); } finally { llRecovering = false; }

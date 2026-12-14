@@ -619,6 +619,16 @@ describe('low-loader: the recovery sequence (re-review)', () => {
     assert.equal(second.load, null, JSON.stringify(second));
     assert.ok([...second.order].includes('ramps down'));
   });
+  it('the live run: he is not free during the recovery, so the rig is not taken home between the drive and the levers', async () => {
+    const ctx = recSetup();
+    runInCtx(ctx, `var freeSeen = [];
+      driveVehicle = async (v, target) => { v.x = target.x; v.z = target.z; v.rotY = 0; freeSeen.push(keloIsFree()); return true; };
+      lowloaderRampsTo = async (ll, dir) => { order.push('ramps ' + dir); freeSeen.push(keloIsFree()); };`);
+    await runInCtx(ctx, `lowloaderRecover(state.vehicles[1], 'hydraulics')`);
+    const seen = runInCtx(ctx, 'freeSeen.slice()');
+    assert.ok(seen.length >= 2 && seen.every(f => f === false), JSON.stringify(seen));
+    assert.equal(runInCtx(ctx, 'llRecovering'), false, 'the hold ends with the recovery');
+  });
   it('NEW-2: a low-loader with a machine on its deck is never driven home', async () => {
     const ctx = recSetup();
     runInCtx(ctx, `state.vehicles[0].load = 'x'; homeBayFor = () => ({ x: 0, z: 0, rotY: 0 }); var drove = 0; driveVehicle = async () => { drove++; return true; };`);

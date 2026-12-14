@@ -1010,6 +1010,25 @@
     </div>
   </div>
 
+<!-- Windows app: an update is downloaded (or, for the portable app, published). js/desktopupdate.js fills it in;
+     never shown on the website or the phone apps -->
+<div id="desktopUpdateModal" class="hidden ui-dialog" role="alertdialog" aria-modal="true" aria-labelledby="desktopUpdateModalTitle" aria-describedby="desktopUpdateModalText">
+    <div class="ui-dialog-panel max-w-md">
+      <div class="ui-dialog-head">
+        <h3 id="desktopUpdateModalTitle" class="ui-dialog-title">Update ready</h3>
+        <button id="btnDesktopUpdateClose" class="ui-icon-btn" aria-label="Later"><i class="ph-bold ph-x" data-hud-emoji="✕" aria-hidden="true"></i></button>
+      </div>
+      <section class="ui-dialog-section">
+        <p id="desktopUpdateModalText" class="text-sm text-slate-200"></p>
+        <p id="desktopUpdateModalNote" class="ui-note"></p>
+      </section>
+      <div class="ui-dialog-foot">
+        <button id="btnDesktopUpdateLater" class="ui-btn">Later</button>
+        <button id="btnDesktopUpdatePrimary" class="ui-btn ui-btn-primary">Restart now</button>
+      </div>
+    </div>
+  </div>
+
 <div id="freshWorldModal" class="hidden ui-dialog" role="alertdialog" aria-modal="true" aria-labelledby="freshWorldModalTitle" aria-describedby="freshWorldModalText">
     <div class="ui-dialog-panel max-w-md">
       <div class="ui-dialog-head">
@@ -1284,6 +1303,7 @@
   <script src="./js/farm2year.js"></script>
   <script src="./js/workshoplist.js"></script>
   <script src="./js/farm2view.js"></script>
+  <script src="./js/farmhaul.js"></script>
   <script src="./js/cabs.js"></script>
   <script src="./js/grading.js"></script>
   <script src="./js/cabdetail.js"></script>

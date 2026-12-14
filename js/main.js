@@ -7,7 +7,7 @@ let escapeClosedOverlay = false;
 window.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   escapeClosedOverlay = Boolean(document.getElementById('keloViewer')
-    || document.querySelector('#codeViewerModal:not(.hidden), #aiConfigModal:not(.hidden), #freshWorldModal:not(.hidden), #exploreHelp:not(.hidden), #explorePlaces:not(.hidden)'));
+    || document.querySelector('#codeViewerModal:not(.hidden), #aiConfigModal:not(.hidden), #freshWorldModal:not(.hidden), #desktopUpdateModal:not(.hidden), #exploreHelp:not(.hidden), #explorePlaces:not(.hidden)'));
 }, true);
 
 // Write text only when it changed (no layout work, no screen-reader repeats)

@@ -85,6 +85,8 @@ function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
     }
 
 function laMakeOrganicTree(g, trunkMat, leafMat, x, yBase, z, scale = 1, seed = 0) {
+      // the home broadleaf with leaf cards that sway on the GPU (js/lalook.js); the old clusters where it is missing
+      if (typeof laLookTree === 'function' && laLookTree(g, x, yBase, z, scale, seed)) return;
       const h = 3.2 * scale;
       laCyl(g, 0.22 * scale, 0.34 * scale, h, trunkMat, x, yBase + h / 2, z, 8);
       // 4-5 overlapping foliage clusters instead of a single icosahedron ball
@@ -108,10 +110,11 @@ function laMakeOrganicTree(g, trunkMat, leafMat, x, yBase, z, scale = 1, seed = 
     }
 
 function laMakeRunningFountain(W, g, x, z, radius = 7.5, opts = {}) {
-      const low = typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
+      // the real tiered fountain: particle jets on true arcs, splashes, the overflow sheet, the basin, lights, pump hours (js/lalook.js)
+      if (typeof laLookFountain === 'function') return laLookFountain(W, g, x, z, radius, opts);
       const rimMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.65, metalness: 0.05 });
       const stoneMat = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.55, metalness: 0.05 });
-      if (!low && typeof finishMaterial === 'function') {
+      if (typeof finishMaterial === 'function') {   // (every level)
         finishMaterial(rimMat, 'stone');
         finishMaterial(stoneMat, 'marble');
       }
@@ -120,14 +123,14 @@ function laMakeRunningFountain(W, g, x, z, radius = 7.5, opts = {}) {
       laCyl(g, radius + 0.18, radius + 0.18, 0.14, stoneMat, x, 0.78, z, 32);
       // Rippled water surface using LA's sea normal map
       const M = laMaterials();
-      const waterMat = new THREE.MeshPhysicalMaterial({
+      const waterMat = (typeof laLookFountainMaterial === 'function' && laLookFountainMaterial(W)) || new THREE.MeshPhysicalMaterial({
         color: 0x1e88b8, roughness: 0.05, metalness: 0.05, ior: 1.333, reflectivity: 0.9,
         envMapIntensity: 1.4,
         normalMap: M.sea && M.sea.normalMap ? M.sea.normalMap.clone() : null,
         normalScale: new THREE.Vector2(0.35, 0.35),
         transparent: true, opacity: 0.86
       });
-      if (waterMat.normalMap) { waterMat.normalMap.needsUpdate = true; waterMat.normalMap.repeat.set(3, 3); }
+      if (!waterMat.userData.laLook && waterMat.normalMap) { waterMat.normalMap.needsUpdate = true; waterMat.normalMap.repeat.set(3, 3); }
       const water = new THREE.Mesh(new THREE.CylinderGeometry(radius - 0.45, radius - 0.45, 0.1, 32), waterMat);
       water.position.set(x, 0.66, z);
       water.userData.laKeep = true;
@@ -203,7 +206,7 @@ function laBuildDowntown(W) {
       const bollardGlow = laPolNightMat(W, { color: 0xfff3d6, emissive: 0xffd28a, on: 2.0, day: 0.05 });
       const plazaTrunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4f3a, roughness: 0.92 });
       const plazaLeafMat = new THREE.MeshStandardMaterial({ color: 0x528238, roughness: 0.85 });
-      if (typeof finishMaterial === 'function' && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
+      if (typeof finishMaterial === 'function') {   // (every level: the drawn finish; photo sets only Medium/High)
         finishMaterial(plazaTrunkMat, 'bark');
         finishMaterial(plazaLeafMat, 'leaf');
       }
@@ -348,8 +351,9 @@ function laBuildSkyLounge(g, W, ta, h) {
       });
       laMergeStatic(crown);
       g.add(crown);
+      W.skyLift.shotSpot = [-60, 120];   // (main: where the establishing shot of Tower A is taken from)
       W.skyLift.lounge = { x0: ta.cx - half, x1: ta.cx + half, z0: zN, z1: zN + ld };
-      W.skyLounge = { id: 'skyLounge', name: 'the Sky Lounge', g: frame, H: floorY + LH, camH: 9, camOut: 9, D: ld, lightAt: { x: 0, z: -ld / 2, y: floorY + 2.9 * U },   // (y: its height in LA, not in the room)
+      W.skyLounge = { id: 'skyLounge', name: 'the Sky Lounge', g: frame, H: floorY + LH, camH: 9, camOut: 9, D: ld, cutIn: true, lightAt: { x: 0, z: -ld / 2, y: floorY + 2.9 * U },   // (y: its height in LA, not in the room)
         m: { Dm, bar, seats, binos, exitIn: { x: 0, z: -0.9 } } };
     }
 // A metres group inside a metres group (no second scale)
@@ -440,8 +444,8 @@ function laBuildCoreLift(g, W, T, h, yTop, glowMat, name, towerName = 'the tower
       W.group.add(lobby);
       W.roofs = W.roofs || [];
       W.roofs.push({ group: lobby, roof: new THREE.Group(), D: lobbyD, H: 6.4 });
-      const lobbyRoom = { id: name + ':lobby', name: `the ${towerName} lobby`, g: lobby, H: 6.4, camH: 4.4, camOut: 7, lightAt: { x: 0, z: -lobbyD / 2, y: 5.4 }, lightPower: 22 };
-      const cabRoom = { id: name + ':cab', name: `the ${towerName} lift`, g: cab, camH: laM(1.75), camOut: laM(1.7), camSnap: true, ownLight: true };
+      const lobbyRoom = { id: name + ':lobby', name: `the ${towerName} lobby`, g: lobby, H: 6.4, camH: 4.4, camOut: 7, lightAt: { x: 0, z: -lobbyD / 2, y: 5.4 }, lightPower: 22, cutIn: true };
+      const cabRoom = { id: name + ':cab', name: `the ${towerName} lift`, g: cab, camH: laM(1.75), camOut: laM(1.7), camSnap: true, ownLight: true, cutIn: true };
       return {
         cab, x: cx, z: cz, d: cabD, w: cabW, shaft: { w: sw + wall * 2, d: sd + wall * 2, doorW, doorH }, y0: LA_CURB, y1: yTop,
         door: { x: cx, z: T.z1 + 2.0, y: LA_CURB }, lobbyIn: { x: cx, z: T.z1 - 1.5, y: LA_CURB },
@@ -476,18 +480,30 @@ function laLiftRoom(L, which) {
       if (which === 'lobby') laShowRoomOf(L.lobbyRoom, true);
       else if (which === 'cab') laShowRoomOf(L.cabRoom, true);
     }
-// A few seconds of the tower seen from down the street, looking up to its top (where he is going, or has been)
+// A few seconds of the tower seen from street level across the way, looking up to its top (where he is going,
+// or has been): a cut to it and a cut back to him. Each tower has its spot (lift.shotSpot: x and z from the
+// middle of its south side), chosen so nothing stands between it and the tower's top: Tower B's from the
+// south-east, Tower A's from the south-west (from the south-east the Tower C - Tower D sky bridge crosses the
+// picture). The orbit view's no-looking-up limit is lifted for the shot (as the Eyes view does) and put back
+// after; a caption says what it shows.
+function laTowerShotSpot(L) {
+      const T = L.top, O = LA_ORIGIN, [dx, dz] = L.shotSpot || [40, 110];
+      return { pos: new THREE.Vector3(O.x + T.cx + dx, 2.6, O.z + T.z1 + dz), look: new THREE.Vector3(O.x + T.cx, L.y1 + 2, O.z + T.z1 - 2) };
+    }
 async function laTowerEstablishing(L, label, ms = 3800) {
-      const T = L.top, O = LA_ORIGIN;
-      const top = L.y1 + 3;
-      // (from across the street to the south-east, high enough to see over the street trees; a cut, not a pan)
-      laTrip.shot = {
-        pos: new THREE.Vector3(O.x + T.cx + 40, 24, O.z + T.z1 + 110),
-        look: new THREE.Vector3(O.x + T.cx, top - 6, O.z + T.cz),
-        label
-      };
-      laTrip.camCur = { p: laTrip.shot.pos.clone(), t: laTrip.shot.look.clone() };
-      try { await laWait(ms); } finally { laTrip.shot = null; laTrip.camCur = null; }
+      const spot = laTowerShotSpot(L);
+      const maxPolar = controls.maxPolarAngle;
+      controls.maxPolarAngle = Math.PI - 0.05;      // (looking up the tower)
+      laTrip.shot = { pos: spot.pos, look: spot.look, label };
+      laTrip.camCur = { p: spot.pos.clone(), t: spot.look.clone() };
+      if (typeof laCaption === 'function') laCaption(label, ms);
+      try { await laWait(ms); } finally {
+        laTrip.shot = null;
+        controls.maxPolarAngle = maxPolar;
+        // a cut back to him: just behind and above, looking at him
+        const k = indoorTrip.pos;
+        laCamCut({ x: k.x + 3, y: k.y + 6, z: k.z + 9 }, { x: k.x, y: k.y + 1.2, z: k.z });
+      }
     }
 
 // --- The Tower B penthouse -----------------------------------------------------------------------------------
@@ -511,6 +527,7 @@ function laBuildPenthouse(g, W, tb, h) {
       const x0 = tb.x0 + 1, x1 = tb.x1 - 1, len = x1 - x0, half = len / 2, D = (tb.z1 - 1) - (tb.z0 + 1);
       const zS = tb.z1 - 1, Hm = half / U, Dm = D / U;
       const lift = laBuildCoreLift(g, W, tb, h, floorY, null, 'la-penthouse-lift', 'Tower B');
+      lift.shotSpot = [40, 110];   // (main: where the establishing shot of Tower B is taken from)
       // the room's frame, like a shop's: origin in the middle of the south glass, local -z into the room (north)
       const frame = new THREE.Group();
       frame.name = 'la-penthouse';
@@ -647,7 +664,7 @@ function laBuildPenthouse(g, W, tb, h) {
         living: { x: -4.95, z: -7.0 }, sofaFront: { x: -4.95, z: sofa.z }, seat: { x: -4.08, z: sofa.z }, glass: { x: -4.95, z: -0.9 }
       };
       // (the room's light in front of the lift door, not in the middle of the floor plate, which is the core)
-      const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, lightAt: { x: 0, z: laM(zf + 2.5), y: floorY + roomH - 0.8 },
+      const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, cutIn: true, lightAt: { x: 0, z: laM(zf + 2.5), y: floorY + roomH - 0.8 },
         sofa: { x: laM(sofa.x), z: laM(sofa.z) }, bed: { x: laM(bedX), z: laM(bedZ) }, half, D, coreZ, coreFront: laM(zf + 1.2), lift, signs: { sale, banner, plate }, lampMat, spots };
       W.penthouse = ph;
       let owned = null, next = 0;
@@ -865,6 +882,7 @@ async function laVisitSkyLounge(W) {
         laLiftRoom(L, 'lobby');
         await laWalkLocal([L.shaftFront, L.lobbyIn, at(p.door.x, p.door.z, LA_CURB)], 1.2);
         laLiftRoom(L, null);
+        await laTowerEstablishing(L, '🏙️ Tower A, the Sky Lounge on top', 3000);
       } finally {
         indoorTrip.pose = null;
         L.lamp.intensity = 0;
@@ -946,23 +964,41 @@ function laBuildStationSurrounds(W) {
       [-1, 1].forEach(sd => { laCyl(g, 0.08, 0.1, 4.0, M.steel, gl.cx, lv * 4.4 + 2.0, gl.cz + sd * (gl.d * 0.28), 8); laBox(g, 0.6, 0.16, 0.3, gLamp, gl.cx, lv * 4.4 + 4.05, gl.cz + sd * (gl.d * 0.28), { shadow: false }); });
       const ps = laPolSignNight(W, 'STATION PARKING', 6, 0.8, { bg: '#1e3a5f', on: 1.0, day: 0.05 }); ps.position.set(gl.cx, 11.0, gl.z1 + 0.1); g.add(ps);
       W.done.stationGarageN = true;
-      // the pedestrian bridge: from the downtown south block over Station Street to the hall's upper level
-      const by = S(0, 1015).z, bx0 = S(1590, 0).x, bx1 = S(1668, 0).x;
-      laBox(g, bx1 - bx0, 0.4, 4.2, M.steel, (bx0 + bx1) / 2, 7.2, by);
-      laBox(g, bx1 - bx0, 4.0, 0.1, M.glass, (bx0 + bx1) / 2, 9.4, by - 2.05, { shadow: false });
-      laBox(g, bx1 - bx0, 4.0, 0.1, M.glass, (bx0 + bx1) / 2, 9.4, by + 2.05, { shadow: false });
-      laBox(g, bx1 - bx0, 0.2, 4.4, M.canopy, (bx0 + bx1) / 2, 11.5, by);
-      [bx0 + 1, bx1 - 1].forEach(x => laBox(g, 0.6, 7.2, 0.6, M.steel, x, 3.6, by));
-      // bus and taxi turnaround (an oval drive with a shelter), south of the hall
-      const tc = S(1705, 1140);
-      const oval = new THREE.Mesh(new THREE.RingGeometry(7.0, 14.0, 32).rotateX(-Math.PI / 2), M.asphalt);
-      oval.scale.set(1, 1, 0.6); oval.position.set(tc.x, 0.08, tc.z); oval.receiveShadow = true; g.add(oval);
-      laBox(g, 6.0, 0.15, 2.4, M.concrete, tc.x, 0.1, tc.z, { shadow: false });
-      laBox(g, 6.4, 0.15, 2.6, M.canopy, tc.x, 3.6, tc.z); [-2.6, 2.6].forEach(x => laBox(g, 0.14, 3.5, 0.14, M.steel, tc.x + x, 1.8, tc.z - 1.0));
-      const bus = new THREE.Group(); laBox(bus, 11, 3.0, 2.6, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }), 0, 1.9, 0); laBox(bus, 10.4, 1.0, 2.66, M.glass, 0, 2.5, 0, { shadow: false }); laBox(bus, 11.1, 0.4, 2.7, new THREE.MeshStandardMaterial({ color: 0x1d4ed8 }), 0, 1.0, 0);
-      [-3.5, 3.5].forEach(x => laCyl(bus, 0.55, 0.55, 2.7, M.dark, x, 0.55, 0, 12, { rx: Math.PI / 2 }));
-      bus.position.set(tc.x - 1, 0.05, tc.z - 6.0); g.add(bus);
-      [[-6, 1.5, 1.2], [5.5, 2.8, 0.3], [4.0, -3.2, -0.5]].forEach(([dx, dz, r]) => { const t = laCarModel(0xfacc15); t.scale.setScalar(0.8); t.position.set(tc.x + dx, 0.05, tc.z + dz); t.rotation.y = r; g.add(t); });
+      // (the footbridge over Station Street to the hall: js/labridge.js)
+      // Station parking / staging (C-104), at real size. North of the hall: an oval drive one way round (a 4.4 m
+      // aisle) with bays round its outside and the taxi rank on the island; south of it: the bus bay, a 40 ft
+      // bus (12.2 m) at the shelter. (C-104's bus turnaround: a 12 m bus needs about a 12.5 m outer turning
+      // radius, more than this 13 m deep corner holds, so the bus pulls straight through.)
+      const nl = { x0: S(1670, 0).x, x1: S(1738, 0).x, z0: S(0, 888).z, z1: S(0, 994).z }, nc = { x: (nl.x0 + nl.x1) / 2, z: (nl.z0 + nl.z1) / 2 };
+      laBox(g, nl.x1 - nl.x0, 0.04, nl.z1 - nl.z0, M.asphalt, nc.x, 0.1, nc.z, { shadow: false });
+      // the drive: an oval one way round beside the bays along the east side (5 m deep, 2.75 m wide)
+      const ox = (nl.x0 + nl.x1 - 8.4) / 2, rx = (nl.x1 - 8.4 - nl.x0) / 2, rz = (nl.z1 - nl.z0) / 2, aisle = 7.0;
+      const isl = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2), M.concrete);
+      isl.scale.set(rx - aisle, 1, rz - aisle); isl.position.set(ox, 0.16, nc.z); g.add(isl);
+      for (let k = 0; k < 36; k++) {                                       // the aisle's painted edges
+        const a2 = k / 36 * Math.PI * 2, c = Math.cos(a2), sn = Math.sin(a2);
+        [[rx - 0.3, rz - 0.3], [rx - aisle, rz - aisle]].forEach(([ex, ez]) => laBox(g, 0.12, 0.012, 1.2, M.paint, ox + c * ex, 0.13, nc.z + sn * ez, { ry: Math.atan2(-sn * ex, c * ez), shadow: false }));
+      }
+      const bays = [];
+      for (let z = nl.z0 + 3; z <= nl.z1 - 3; z += 4.4) { bays.push({ x: nl.x1 - 4.2, z, r: 0, y: 0.12 }); laBox(g, 8.0, 0.012, 0.12, M.paint, nl.x1 - 4.2, 0.13, z - 2.2, { shadow: false }); }
+      laParkedCars(W, bays.filter((b, i) => i % 3 !== 1), g);
+      // the taxi rank: three taxis queued in the drive on its west side, nose to tail
+      const mx = rx - aisle / 2, mz = rz - aisle / 2;
+      [-0.48, 0, 0.48].forEach(f => {
+        const t = laCarModel(0xfacc15), x = ox - mx * Math.cos(f), z = nc.z + mz * Math.sin(f);
+        t.position.set(x, 0.12, z); t.rotation.y = Math.atan2(-mz * Math.cos(f), mx * Math.sin(f)); g.add(t);
+      });
+      const taxiSign = laPolSignNight(W, 'TAXI', 1.6, 0.5, { bg: '#facc15', fg: '#111827', on: 1.2, day: 0.2 }); taxiSign.position.set(nl.x0 + 0.6, 2.6, nc.z - 13); taxiSign.rotation.y = -Math.PI / 2; g.add(taxiSign);
+      laCyl(g, 0.06, 0.06, 2.4, M.steel, nl.x0 + 0.6, 1.3, nc.z - 13.4, 8);
+      const sl = { x0: S(1668, 0).x, x1: S(1738, 0).x, z0: S(0, 1118).z, z1: S(0, 1165).z }, sc = { x: (sl.x0 + sl.x1) / 2, z: (sl.z0 + sl.z1) / 2 };
+      laBox(g, sl.x1 - sl.x0, 0.04, sl.z1 - sl.z0, M.asphalt, sc.x, 0.1, sc.z, { shadow: false });
+      laBox(g, 21, 0.012, 0.15, M.yellow, sc.x, 0.13, sc.z - 2.6, { shadow: false }); laBox(g, 21, 0.012, 0.15, M.yellow, sc.x, 0.13, sc.z + 2.6, { shadow: false });
+      const bus = laBusModel();                                              // (js/lamotors.js, real size)
+      bus.position.set(sc.x, 0.12, sc.z); bus.rotation.y = Math.PI; g.add(bus);
+      // the shelter on the bus's door side (north), on a raised kerb
+      laBox(g, 22, 0.15, 3.2, M.concrete, sc.x, 0.19, sc.z - 4.3, { shadow: false });
+      laBox(g, 7.0, 0.15, 2.6, M.canopy, sc.x - 2, 3.7, sc.z - 4.6); [-5.2, 1.2].forEach(x => laBox(g, 0.14, 3.5, 0.14, M.steel, sc.x + x, 1.95, sc.z - 5.6));
+      laBox(g, 6.4, 0.1, 0.5, M.steel, sc.x - 2, 0.75, sc.z - 5.3);
       laMergeStatic(g);
       W.group.add(g);
     }
@@ -973,13 +1009,13 @@ function laBuildPark(W) {
       g.name = 'la-park';
       const z1 = laSheet(0, 1488).z, d = z1 - L.z0, cz = (L.z0 + z1) / 2;
       const turf = new THREE.MeshStandardMaterial({ color: 0x79a84e, roughness: 0.96 }), path = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.9 }), sandP = new THREE.MeshStandardMaterial({ color: 0xe2c9a0, roughness: 0.96 });
-      if (typeof finishMaterial === 'function' && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
+      if (typeof finishMaterial === 'function') {   // (every level: the drawn finish; photo sets only Medium/High)
         finishMaterial(turf, 'leaf');
         finishMaterial(path, 'stone');
         finishMaterial(sandP, 'gravel');
       }
       turf.userData.laTile = 6; path.userData.laTile = 4; sandP.userData.laTile = 3;
-      laBox(g, L.w, 0.14, d, turf, L.cx, 0.07, cz, { shadow: false });
+      if (!(typeof laLookLawn === 'function' && laLookLawn(W, g, L.w, 0.14, d, L.cx, 0.07, cz, 0x79a84e))) laBox(g, L.w, 0.14, d, turf, L.cx, 0.07, cz, { shadow: false });
       // meandering paths (gentle curves as short straight pieces)
       const curve = (pts, w = 3.2) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(L.x0 + x, 0.16, L.z0 + z))); const P = c.getSpacedPoints(40); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b.x - a.x, b.z - a.z) + 0.2; laBox(g, l, 0.04, w, path, (a.x + b.x) / 2, 0.16, (a.z + b.z) / 2, { ry: Math.atan2(-(b.z - a.z), b.x - a.x), shadow: false }); } };
       curve([[4, 8], [38, 26], [86, 18], [134, 34], [182, 14], [212, 8]]);
@@ -1010,7 +1046,7 @@ function laBuildPark(W) {
       for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.RingGeometry(10.5 + i * 2.1, 12.3 + i * 2.1, 32, 1, Math.PI * 0.95, Math.PI * 1.1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.8, side: THREE.DoubleSide })); ring.position.set(pc.x, 0.45 + i * 0.45, pc.z); g.add(ring); }
       // organic multi-cluster trees on the lawn
       const treeMat = new THREE.MeshStandardMaterial({ color: 0x4e7d35, roughness: 0.85 }), trunk = new THREE.MeshStandardMaterial({ color: 0x6b4f3a, roughness: 0.92 });
-      if (typeof finishMaterial === 'function' && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
+      if (typeof finishMaterial === 'function') {   // (every level: the drawn finish; photo sets only Medium/High)
         finishMaterial(treeMat, 'leaf');
         finishMaterial(trunk, 'bark');
       }
@@ -1031,26 +1067,20 @@ function laBuildPark(W) {
       const vaporMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.24, depthWrite: false });
       W.parkTrucks = [];
       trucks.forEach(([c, n], i) => {
-        const x = L.x0 + 202, z = L.z0 + 46 + i * 12, t = new THREE.Group();
-        const colMat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 });
-        laBox(t, 6, 3.2, 2.6, colMat, 0, 2.0, 0); laBox(t, 2, 2.2, 2.5, M.white, 3.8, 1.5, 0);
-        laBox(t, 3, 1.1, 0.05, truckWinGlow, -0.5, 2.4, -1.32, { shadow: false });
-        laBox(t, 3.2, 0.1, 1.1, colMat, -0.5, 3.15, -1.75, { rx: 0.35 });
-        laBox(t, 1.2, 0.35, 1.0, M.steel, -0.5, 3.75, 0);
-        [-2, 2.6].forEach(dx => laCyl(t, 0.5, 0.5, 2.7, M.dark, dx, 0.5, 0, 12, { rx: Math.PI / 2 }));
-        const sgn = laPolSignNight(W, n, 2.6, 0.6, { bg: '#ffffff', fg: '#' + c.toString(16).padStart(6, '0'), on: 1.0, day: 0.1 }); sgn.position.set(-0.5, 3.3, -1.32); sgn.rotation.y = Math.PI; t.add(sgn);
+        const x = L.x0 + 202, z = L.z0 + 46 + i * 12, t = laFoodTruckModel(c, truckWinGlow);   // (js/lamotors.js, real size)
+        const sgn = laPolSignNight(W, n, 2.6, 0.6, { bg: '#ffffff', fg: '#' + c.toString(16).padStart(6, '0'), on: 1.0, day: 0.1 }); sgn.position.set(-1.6, 4.55, -1.95); sgn.rotation.y = Math.PI; t.add(sgn);
         for (let v = 0; v < 2; v++) {
           const vp = new THREE.Mesh(vaporGeo, vaporMat.clone());
           t.add(vp);
           grillPuffs.push({ m: vp, phase: (i * 0.3 + v * 0.5) % 1 });
         }
         t.position.set(x, 0, z); t.rotation.y = Math.PI / 2; g.add(t);
-        W.parkTrucks.push({ x: x - 2.6, z, name: n });
+        W.parkTrucks.push({ x: x - 3.3, z, name: n });
       });
       W.ticks.push(t => {
         grillPuffs.forEach(p => {
           const u = (t * 0.45 + p.phase) % 1;
-          p.m.position.set(-0.5 + Math.sin(u * 5) * 0.16, 4.0 + u * 1.6, Math.cos(u * 4) * 0.12);
+          p.m.position.set(-1.6 + Math.sin(u * 5) * 0.16, 5.6 + u * 1.6, Math.cos(u * 4) * 0.12);
           p.m.scale.setScalar(0.8 + u * 1.4);
           p.m.material.opacity = (1 - u) * 0.24;
         });
@@ -1064,6 +1094,7 @@ function laBuildPark(W) {
         laCyl(g, 0.06, 0.09, 3.6, M.steel, bx + 2.0, 1.9, bz - 0.5, 8);
         const gl = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), parkLampMat); gl.position.set(bx + 2.0, 3.85, bz - 0.5); g.add(gl);
       }
+      if (typeof laLookNoteGround === 'function') laLookNoteGround(W, g);   // lawn and what stands on it, for the grass
       laMergeStatic(g);
       W.group.add(g);
       W.done.park = true;

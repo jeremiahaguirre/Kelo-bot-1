@@ -1,10 +1,13 @@
 // Kelo-bot-1 — js/laloader.js
-// Lazy-loads the 16 LA expansion scripts (or the single bundled kelo-la.<hash>.js in _site/ / www/)
+// Lazy-loads the 19 LA expansion scripts (or the single bundled kelo-la.<hash>.js in _site/ / www/)
 // on demand: either in the background on startup when the save already uses LA, or when the player
 // clicks Buy / Unlock for testing in #laStoreSection.
 
 // Why the LA scripts last failed to load (null when they haven't): the LA panel shows it with a retry
 var laLoadError = null;
+// LA's ready callbacks (laOnReady, js/lawallet.js) wait here until every LA file has run: loaded one by one
+// (the unbundled dev serve), a timer can fire between lastore.js and latrip.js, before laState exists.
+const laReadyGate = { open: false, queue: [] };
 
 const ensureLaLoaded = (() => {
   const LA_FILES = [
@@ -24,14 +27,27 @@ const ensureLaLoaded = (() => {
     './js/ladowntown.js',
     './js/lacrowd.js',
     './js/latraffic.js',
-    './js/laclip.js'
+    './js/labridge.js',
+    './js/lapier.js',
+    './js/laclip.js',
+    './js/lalook.js'
   ];
 
   const LA_BLURB = 'A train through the tunnel to a compact Los Angeles: Hollywood Boulevard, the studio lot, downtown, the pier and the beach. Kelo-1 shops with his own earnings and can land acting roles.';
 
   let laReady = false;
+  // All of LA is in: the last file's (lalook.js) function is defined. (lastore.js, the 2nd of the files, defines
+  // renderLaStorePanel long before latrip.js defines laState, so that is no test while the files load one by one.)
+  const laAllIn = () => laReady || typeof laLookFountain === 'function';
   let laPromise = null;
   const loadedSrc = new Set();   // (a retry loads only the files that didn't load: none is run twice)
+
+  function openReadyGate() {
+    laReady = true;
+    if (laReadyGate.open) return;
+    laReadyGate.open = true;
+    for (const fn of laReadyGate.queue.splice(0)) setTimeout(fn, 0);
+  }
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -45,10 +61,10 @@ const ensureLaLoaded = (() => {
   }
 
   function loadAll() {
-    // ready only when every file is in: all of them loaded here, or the last one (laclip.js) already there
+    // ready only when every file is in: all of them loaded here, or the last one (lalook.js) already there
     // (the bundle, or a page that ships them), and nothing failed since
-    if (laReady || (!laLoadError && (loadedSrc.size === LA_FILES.length || typeof laClipOpen === 'function'))) {
-      laReady = true;
+    if (laReady || (!laLoadError && (loadedSrc.size === LA_FILES.length || laAllIn()))) {
+      openReadyGate();
       return Promise.resolve();
     }
     if (laPromise) return laPromise;
@@ -64,8 +80,8 @@ const ensureLaLoaded = (() => {
           loadedSrc.add(src);
         }
       }
-      laReady = true;
       laLoadError = null;
+      openReadyGate();
     })().catch(err => {
       laPromise = null;
       laLoadError = err && err.message ? err.message : 'a script failed to load';
@@ -75,12 +91,16 @@ const ensureLaLoaded = (() => {
     return laPromise;
   }
 
+  // "Unlock for testing" only while the owner's dev unlock is on (Settings; js/skins.js KELO_DEV_UNLOCK), the same
+  // rule as js/lastore.js laTestUnlockOn
+  const devUnlockOn = () => typeof KELO_DEV_UNLOCK === 'undefined' || Boolean(KELO_DEV_UNLOCK);
+
   function esc(s) {
     return typeof escapeHtml === 'function' ? escapeHtml(s) : String(s);
   }
 
   function renderLockedLaStore(loading) {
-    if (laReady || typeof renderLaStorePanel === 'function') return;
+    if (laAllIn()) return;
     const box = document.getElementById('laStoreBody');
     if (!box) return;
     const meta = document.getElementById('laStoreMeta');
@@ -89,7 +109,7 @@ const ensureLaLoaded = (() => {
     box.innerHTML = `<p class="text-xs text-slate-300">${esc(LA_BLURB)}</p>
       <div class="flex flex-wrap gap-2 mt-2">
         <button type="button" class="ui-btn ui-btn-primary" data-la-buy ${loading ? 'disabled' : ''}><i class="ph-bold ph-lock-simple-open" data-hud-emoji="🔓" aria-hidden="true"></i>${loading ? 'Loading LA Expansion…' : `Buy for ${esc(price)}`}</button>
-        <button type="button" class="ui-btn" data-la-test-unlock ${loading ? 'disabled' : ''} title="For the owner: switches it on free, no payment">Unlock for testing</button>
+        ${devUnlockOn() ? `<button type="button" class="ui-btn" data-la-test-unlock ${loading ? 'disabled' : ''} title="For the owner: switches it on free, no payment">Unlock for testing</button>` : ''}
       </div>
       ${loading ? '<p class="text-2xs text-slate-400 mt-2">Loading Los Angeles expansion…</p>' : ''}`;
   }
@@ -110,12 +130,12 @@ const ensureLaLoaded = (() => {
     const sec = document.getElementById('laStoreSection');
     if (sec) {
       sec.addEventListener('click', async e => {
-        if (laReady || typeof renderLaStorePanel === 'function') return;
+        if (laAllIn()) return;
         const b = e.target.closest('button');
         if (!b || b.disabled) return;
         const isBuy = b.hasAttribute('data-la-buy');
         const isUnlock = b.hasAttribute('data-la-test-unlock');
-        if (!isBuy && !isUnlock) return;
+        if (!isBuy && !(isUnlock && devUnlockOn())) return;
         renderLockedLaStore(true);
         try {
           await loadAll();
@@ -132,7 +152,7 @@ const ensureLaLoaded = (() => {
       });
     }
     document.addEventListener('kelo-menu-shown', e => {
-      if (!laReady && typeof renderLaStorePanel !== 'function' && e.detail && e.detail.tab === 'world') {
+      if (!laAllIn() && e.detail && e.detail.tab === 'world') {
         renderLockedLaStore(Boolean(laPromise));
       }
     });

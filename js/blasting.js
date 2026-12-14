@@ -127,6 +127,8 @@ function blastChargeModel() {
 // crusher and the firing point of the blasting standard); an older plan is planned again
 const BLAST_RULES_V = 2;
 let blastFx = null;
+// charges left set in a drill hole when he could not get back to take them out (LOW-7): taken out next time he is there
+const blastLeftCharges = [];
 function blastEffect(p) {
       const y = getAnalyticalGroundHeight(p.x, p.z);
       const root = new THREE.Group(); root.position.set(p.x, y, p.z);
@@ -213,10 +215,20 @@ async function blastRock(at, opts = {}) {
       if (typeof waitForDriveArrival === 'function') await waitForDriveArrival(600000, 40000); else await waitForArrival(240000);
       // (the charge goes in only where he really is: a face he could not reach gets none)
       if (Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 2) {
+        // (he carries it back the way he came and only then puts it down: it never just vanishes)
+        state.speechBubble = "I couldn't get to the rock face, so I'm carrying the charge back to the magazine.";
+        if (typeof renderAllUI === 'function') renderAllUI();
+        state.targetPos = { x: from.x, z: from.z }; await waitForArrival(240000);
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
-        state.speechBubble = "I couldn't get to the rock face, so the charge goes back to the magazine.";
+        if (Math.hypot(state.botPos.x - from.x, state.botPos.z - from.z) <= 2) state.speechBubble = 'Charge back in the magazine box, lid shut.';
+        else state.speechBubble = 'Charge put down safe, caps apart. I will take it back to the magazine.';
         if (typeof renderAllUI === 'function') renderAllUI();
         return { ok: false, why: 'could not reach the face' };
+      }
+      // (a charge he once had to leave in this hole comes out first: he uses the new one)
+      for (let i = blastLeftCharges.length - 1; i >= 0; i--) {
+        const c = blastLeftCharges[i];
+        if (Math.hypot(c.at.x - at.x, c.at.z - at.z) <= 3) { scene.remove(c.mesh); blastLeftCharges.splice(i, 1); }
       }
       state.speechBubble = 'Charge in the drill hole, cap in, wire run out.';
       state.microPose = 'kneel';
@@ -237,6 +249,13 @@ async function blastRock(at, opts = {}) {
         // (he walks back to the charge and takes it out again)
         state.speechBubble = 'I could not get far enough back, so I am taking the charge out again.';
         state.targetPos = { x: at.x, z: at.z }; await waitForArrival(240000);
+        if (Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 2) {
+          // he never got back to it: it stays in the hole (still there, flagged) until he can
+          blastLeftCharges.push({ at: { x: at.x, z: at.z }, mesh: set });
+          state.speechBubble = "I can't get back to the charge, so it stays in the hole, flagged, until I can take it out.";
+          if (typeof renderAllUI === 'function') renderAllUI();
+          return { ok: false, why: 'charge left in the hole' };
+        }
         scene.remove(set);
         return { ok: false, why: 'not far enough back' };
       }

@@ -160,3 +160,47 @@ describe('blasting: a road job planned under older rules is planned again (revie
     assert.equal(r.rules, r.v);
   });
 });
+
+// (LOW-7) the charge never vanishes: carried back when the face can't be reached; left set (flagged) when he can't get back to it
+describe('blasting: the charge is always accounted for', () => {
+  const rockSetup = () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      var carried = [], inScene = new Set(), walks = [];
+      var scene = { add(m) { inScene.add(m); }, remove(m) { inScene.delete(m); } };
+      blastSafeAt = () => null; blastClearMachines = async () => null; blastWait = async () => {};
+      blastRetreatSpot = () => ({ x: 300, z: 0, d: 200 }); blastPeopleWithin = () => false;
+      blastChargeModel = () => ({ position: { set() {} } });
+      setCarriedObject = o => carried.push(o ? 'charge' : 'none');
+      getAnalyticalGroundHeight = () => 0;
+      waitForDriveArrival = undefined;
+      state.botPos = { x: 100, z: 0 };
+      // reach: which spots he really gets to (the rest of his walks give up where he stands)
+      var reach = () => true;
+      waitForArrival = async () => { walks.push([state.targetPos.x, state.targetPos.z]); if (reach(state.targetPos)) state.botPos = { ...state.targetPos }; };
+    `);
+    return ctx;
+  };
+  it('a face he cannot reach: he walks the charge back and only then puts it down', async () => {
+    const ctx = rockSetup();
+    runInCtx(ctx, `reach = p => p.x !== 0;`);
+    const r = await runInCtx(ctx, `blastRock({ x: 0, z: 0 }).then(res => ({ res, carried: carried.slice(), walks: walks.slice(), placed: inScene.size }))`);
+    assert.equal(r.res.why, 'could not reach the face');
+    assert.deepEqual(JSON.parse(JSON.stringify(r.walks)), [[0, 0], [100, 0]], 'to the face, then back where he took it from');
+    assert.deepEqual([...r.carried], ['charge', 'none']);
+    assert.equal(r.placed, 0);
+  });
+  it('not far enough back, and he cannot get back to the charge: it stays set in the hole', async () => {
+    const ctx = rockSetup();
+    // he reaches the face, gets only 50 units of the way to the firing point (a blocked path), and cannot get back
+    runInCtx(ctx, `var n = 0; reach = p => { if (p.x === 300) { state.botPos = { x: 50, z: 0 }; return false; } return p.x === 0 && n++ === 0; };`);
+    const r = await runInCtx(ctx, `blastRock({ x: 0, z: 0 }).then(res => ({ res, placed: inScene.size, left: blastLeftCharges.length }))`);
+    assert.equal(r.res.why, 'charge left in the hole');
+    assert.equal(r.placed, 1, 'the charge is still in the hole');
+    assert.equal(r.left, 1);
+    // next time he gets there, the old charge comes out before the new one goes in
+    runInCtx(ctx, `reach = () => true; state.botPos = { x: 100, z: 0 }; blastEffect = () => {};`);
+    await runInCtx(ctx, `blastRock({ x: 0, z: 0 }).catch(e => e.message)`);
+    assert.equal(runInCtx(ctx, 'blastLeftCharges.length'), 0);
+  });
+});

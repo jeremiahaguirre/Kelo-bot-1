@@ -42,11 +42,11 @@ def ag_tyre(name, r, w, parent, side, n):
             box(name + '_lug%d_%d' % (i, s), (0.07, 0.06, w * 0.5), (math.cos(a + s * 0.06) * r * 0.985, math.sin(a + s * 0.06) * r * 0.985, s * w * 0.24), rubber, parent, rot=(0, s * 0.45, a + math.pi / 2))
     rr = r * 0.62
     cyl(name + '_rim', rr, w * 0.5, (0, 0, side * w * 0.28), cream, 'z', parent, 24)
-    cyl(name + '_dish', rr * 0.7, 0.04, (0, 0, side * (w * 0.53 + 0.02)), cream, 'z', parent, 24)
-    cyl(name + '_hub', rr * 0.3, 0.12, (0, 0, side * (w * 0.55 + 0.06)), dark, 'z', parent, 12)
+    cyl(name + '_dish', rr * 0.7, 0.04, (0, 0, side * (w * 0.5 - 0.01)), cream, 'z', parent, 24)
+    cyl(name + '_hub', rr * 0.3, 0.08, (0, 0, side * (w * 0.5 + 0.0)), dark, 'z', parent, 12)
     for i in range(8):
         a = 2 * math.pi * i / 8
-        cyl(name + '_bolt%d' % i, 0.018, 0.04, (math.cos(a) * rr * 0.5, math.sin(a) * rr * 0.5, side * (w * 0.55 + 0.04)), dark, 'z', parent, 6)
+        cyl(name + '_bolt%d' % i, 0.018, 0.04, (math.cos(a) * rr * 0.5, math.sin(a) * rr * 0.5, side * (w * 0.5 + 0.005)), dark, 'z', parent, 6)
 
 # --- Wheels (pivots from farmTractorModel)
 for name, z in (('wheel_RL', -RZ), ('wheel_RR', RZ)):

@@ -27,7 +27,8 @@ const VGLB_MODELS = [
   { fn: 'forkliftModel', file: 'forklift.glb' },
   { fn: 'excavatorModel', file: 'excavator.glb', args: 'js/heavymodels.js hvExcavatorModel' },
   { fn: 'rwRollerModel', file: 'roller.glb', args: 'single drum' },
-  { fn: 'rwRollerModel', file: 'tandemroller.glb', args: 'tandem' }
+  { fn: 'rwRollerModel', file: 'tandemroller.glb', args: 'tandem' },
+  { fn: 'bicycleModel', file: 'bike.glb' }
 ];
 
 const vglbFiles = new Map();     // file -> { scene, failed, promise, waiting: [] }
@@ -302,4 +303,5 @@ if (typeof pickupTruckModel === 'function') pickupTruckModel = vglbWrapBuilder(p
 if (typeof farmTractorModel === 'function') farmTractorModel = vglbWrapBuilder(farmTractorModel, args => (args[0] ? null : 'tractor.glb'));
 if (typeof excavatorModel === 'function') excavatorModel = vglbWrapBuilder(excavatorModel, () => 'excavator.glb');
 if (typeof rwRollerModel === 'function') rwRollerModel = vglbWrapBuilder(rwRollerModel, args => (args[0] ? 'tandemroller.glb' : 'roller.glb'));
+if (typeof bicycleModel === 'function') bicycleModel = vglbWrapBuilder(bicycleModel, () => 'bike.glb');
 if (typeof forkliftModel === 'function') forkliftModel = vglbWrapBuilder(forkliftModel, () => 'forklift.glb');

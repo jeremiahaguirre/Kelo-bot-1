@@ -259,3 +259,25 @@ def render(path, views=('front3q', 'side', 'rear3q'), dist=None):
         outs.append(p)
     bpy.data.objects.remove(cam)
     print('VKIT renders', outs)
+
+def rod(name, a, b, r, material, parent=None, verts=8):
+    """A cylinder from game-frame point a to point b (metres), in the parent's frame."""
+    va, vb = g2b(*a), g2b(*b)
+    d = vb - va
+    L = d.length
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=verts, radius1=r, radius2=r, depth=L)
+    q = Vector((0, 0, 1)).rotation_difference(d.normalized())
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=q.to_matrix())
+    mid = (va + vb) / 2
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me); bm.free()
+    me.materials.append(material)
+    o = bpy.data.objects.new(name, me)
+    _link(o)
+    if parent is not None:
+        o.parent = parent
+    o.location = mid
+    for p in me.polygons:
+        p.use_smooth = len(p.vertices) == 4
+    return o

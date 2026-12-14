@@ -76,6 +76,8 @@ Last updated: 2026-12-07 by Claude (coordinator session).
 
 ### The realism standard: the home world is the reference (Jeremiah, 2026-12-07)
 Everything new, in LA or anywhere else, must be built at least as real as the home world's machines and buildings. Check each item and measure it; don't judge by eye.
+- **Proportions sweep (Jeremiah, 2026-12-14: "fix the proportions on everything not just kelo's house"):** every object in the valley and LA (buildings and their storeys/doors/stairs, vehicles, machines, items, plants, people, Kelo's fit in doors and seats, roads, lanes, kerbs, fences, rail, bridges, docks) is measured against its real-world size and fixed, each Blender machine for its category; floor plans, interiors, nav, obstacles and door spots move with the change; old saves must load (migrate positions inside changed buildings); every fix gets a test that measures it. Distances between places on the map are not part of this sweep. Workshop, pier, promenade and Hollywood fronts wait for their branches to merge.
+- **Local web server:** Jeremiah allowed every session to run it ("yes every session can run the local web server"); `.claude/settings.json` allows `python3 -m http.server` and `npx http-server`. Branches must merge main to get the file.
 - **Size:**
   - Model in metres at 1.6 units per metre (`HV_U`, `LA_U`).
   - Cars, trucks, doors, seats, steps, storeys, lanes and kerbs are real size. Cars are about 4.7–4.9 m long, 1.8 m wide and 1.5 m tall, with about 0.15 m ground clearance and the wheels inside the body.

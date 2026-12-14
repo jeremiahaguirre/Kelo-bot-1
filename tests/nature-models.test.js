@@ -47,7 +47,7 @@ function triangles(json) {
 }
 
 // The parts the game's swap code looks for, per kind and shape
-const PARTS = { broadleaf: ['bark', 'leaves'], fir: ['bark', 'core', 'boughs'] };
+const PARTS = { broadleaf: ['bark', 'leaves'], fir: ['bark', 'core', 'boughs'], boulder: [''], pebble: [''] };
 
 describe('nature models (Blender, assets/models/nature)', () => {
   for (const [kind, def] of Object.entries(MODELS)) {
@@ -59,12 +59,16 @@ describe('nature models (Blender, assets/models/nature)', () => {
       assert.ok(triangles(json) < 12000, `${def.file} has ${triangles(json)} triangles`);
       const names = json.nodes.map(n => n.name);
       for (const s of def.shapes) {
-        const want = (PARTS[kind] || []).map(p => `${kind}_${s}_${p}`);
+        assert.ok(PARTS[kind], 'the test knows the parts of ' + kind);
+        const want = PARTS[kind].map(p => (p ? `${kind}_${s}_${p}` : `${kind}_${s}`));
         want.forEach(n => assert.ok(names.includes(n), `${def.file} has ${n}`));
         // each shape stands on the ground (y = 0) and is the real thing's height (within 6%)
         const b = meshBounds(json, want);
         assert.ok(Math.abs(b.lo[1]) < 0.05, `${kind} ${s} stands on y = 0 (lowest ${b.lo[1].toFixed(3)})`);
-        assert.ok(Math.abs(b.size[1] - def.metres) / def.metres < 0.06, `${kind} ${s} is ${b.size[1].toFixed(2)} m tall, real ${def.metres} m`);
+        // (rocks are measured along their length, trees by their height)
+        const measured = def.lengthwise ? Math.max(b.size[0], b.size[2]) : b.size[1];
+        assert.ok(Math.abs(measured - def.metres) / def.metres < 0.06, `${kind} ${s} is ${measured.toFixed(2)} m, real ${def.metres} m`);
+        if (def.lengthwise) assert.ok(b.size[1] < measured, `${kind} ${s} is lower than it is long`);
         // and roughly centred on its trunk
         assert.ok(Math.abs((b.lo[0] + b.hi[0]) / 2) < def.metres * 0.15 && Math.abs((b.lo[2] + b.hi[2]) / 2) < def.metres * 0.15, `${kind} ${s} is centred on its trunk`);
       }

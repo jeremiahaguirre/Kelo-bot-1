@@ -256,7 +256,13 @@ describe('Pacific Motors: showroom cutaway, lighting, turntable & E-Mobility sta
       const rotAfter = tt ? tt.rotation.y : 0;
       const emSign = shop.g.children.find(c => c.userData && /E-MOBILITY/i.test(c.userData.signText || ''));
       const emBase = recordedBoxes.find(b => b.parent === shop.g && Math.abs(b.x - 33.5) < 0.1 && Math.abs(b.z - 16.8) < 0.1 && Math.abs(b.h - 0.14) < 0.02);
+      const emSignPosts = recordedBoxes.filter(b => b.parent === shop.g && Math.abs(b.x - 35.04) < 0.02 && Math.abs(b.h - 0.74) < 0.02);
+      const emSignBack = recordedBoxes.find(b => b.parent === shop.g && Math.abs(b.x - 35.06) < 0.02 && Math.abs(b.d - 2.66) < 0.05);
+      const seatPost = recordedBoxes.find(b => b.parent === shop.g && Math.abs(b.x - 33.04) < 0.05 && Math.abs(b.z - 16.1) < 0.05 && Math.abs(b.h - 0.86) < 0.05);
+      const dividerOnG = recordedBoxes.filter(b => b.parent === shop.g && Math.abs(b.x - 62) < 0.05 && b.z > 3.2 && b.z < 27.9);
+      const maxDividerTopOnG = dividerOnG.length ? Math.max(...dividerOnG.map(b => b.y + b.h / 2)) : 0;
       return {
+        F: LA_CURB + 0.06,
         hasTurntable: Boolean(tt),
         keep: Boolean(tt && tt.userData.laKeep),
         ttY: tt ? tt.position.y : null,
@@ -264,6 +270,10 @@ describe('Pacific Motors: showroom cutaway, lighting, turntable & E-Mobility sta
         rotDelta: rotAfter - rotBefore,
         hasEmSign: Boolean(emSign),
         hasEmBase: Boolean(emBase),
+        emSignPostBottoms: emSignPosts.map(p => p.y - p.h / 2),
+        hasEmSignBack: Boolean(emSignBack),
+        hasSeatPost: Boolean(seatPost),
+        maxDividerTopOnG,
         browse: shop.browse,
         counter: shop.counter,
         entryIn: shop.entryIn
@@ -276,9 +286,14 @@ describe('Pacific Motors: showroom cutaway, lighting, turntable & E-Mobility sta
     assert.ok(res.rotDelta > 0.005 && res.rotDelta < 0.05, `turntable should rotate smoothly on tick, got delta ${res.rotDelta}`);
     assert.equal(res.hasEmBase, true, 'E-Mobility display pedestal exists in showroom');
     assert.equal(res.hasEmSign, true, 'E-Mobility display sign exists in showroom');
+    assert.equal(res.emSignPostBottoms.length, 2, 'E-Mobility sign must stand on 2 grounded steel posts');
+    for (const b of res.emSignPostBottoms) assert.ok(Math.abs(b - res.F) < 1e-6, `E-Mobility sign post bottom ${b} must rest on floor ${res.F}`);
+    assert.equal(res.hasEmSignBack, true, 'E-Mobility sign must have a backing board');
+    assert.equal(res.hasSeatPost, true, 'E-Mobility bike saddle must be supported by a seat tube/post');
+    assert.ok(res.maxDividerTopOnG <= 3.9, `x=62 divider on g (max y=${res.maxDividerTopOnG}) must clear cutaway camera ray to sales counter (y=4.60 at x=62)`);
     assert.deepEqual([...res.browse[0].items], ['pm-ebike', 'pm-scooter']);
 
-    // Verify every showroom navigation transition clears the turntable (center 38,10 r=4.48) and reception desk (x 55.3..56.7, z 6.1..10.9)
+    // Verify every showroom navigation transition clears turntable, reception desk, AND both lounge chairs (expanded by Kelo shoulder radius 0.42 u)
     const transitions = [
       [res.entryIn, ...res.browse[0].via, res.browse[0]],
       [res.browse[0], ...res.browse[1].via, res.browse[1]],
@@ -293,6 +308,10 @@ describe('Pacific Motors: showroom cutaway, lighting, turntable & E-Mobility sta
           `path (${a.x},${a.z})->(${b.x},${b.z}) must clear showroom turntable`);
         assert.equal(segHitsBox(a.x, a.z, b.x, b.z, 55.3, 56.7, 6.1, 10.9), false,
           `path (${a.x},${a.z})->(${b.x},${b.z}) must clear reception desk`);
+        assert.equal(segHitsBox(a.x, a.z, b.x, b.z, 58.2, 59.8, 12.2, 13.8), false,
+          `path (${a.x},${a.z})->(${b.x},${b.z}) must clear lounge chair 1`);
+        assert.equal(segHitsBox(a.x, a.z, b.x, b.z, 58.2, 59.8, 15.2, 16.8), false,
+          `path (${a.x},${a.z})->(${b.x},${b.z}) must clear lounge chair 2`);
       }
     }
   });
@@ -307,6 +326,7 @@ describe('Pacific Motors: service workshop lifts, tire rack & car carrier', () =
       const bay1Cx = 8 + 0.5 * bayW;
       const bay3Cx = 8 + 2.5 * bayW;
       const pads = recordedBoxes.filter(b => Math.abs(b.w - 0.32) < 0.01 && Math.abs(b.h - 0.06) < 0.01 && Math.abs(b.d - 0.32) < 0.01);
+      const carriages = recordedBoxes.filter(b => Math.abs(b.w - 0.72) < 0.01 && Math.abs(b.h - 0.85) < 0.01 && Math.abs(b.d - 0.72) < 0.01);
       const bay1Pads = pads.filter(p => Math.abs(p.x - bay1Cx) < 2.0);
       const bay3Pads = pads.filter(p => Math.abs(p.x - bay3Cx) < 2.0);
       const wb = recordedBoxes.find(b => Math.abs(b.w - 20) < 0.01 && Math.abs(b.d - 1.6) < 0.01);
@@ -315,10 +335,11 @@ describe('Pacific Motors: service workshop lifts, tire rack & car carrier', () =
       const tires = recordedCyls.filter(c => Math.abs(c.rt - 0.65) < 0.01 && Math.abs(c.h - 0.4) < 0.01);
       return {
         F,
-        expectedRaisedSill: F + 1.4 + LA_CAR_SPECS.sedan.cl,
+        expectedRaisedSill: F + 1.4 + LA_CAR_SPECS.sedan.cl + 0.08,
         parkedFloorPan: F + LA_CAR_SPECS.sedan.cl,
         bay1PadTops: bay1Pads.map(p => p.y + p.h / 2),
         bay3PadTops: bay3Pads.map(p => p.y + p.h / 2),
+        carriageBottoms: carriages.map(c => c.y - c.h / 2),
         wbMinX: wb ? wb.x - wb.w / 2 : null,
         shelfTop: shelf ? shelf.y + shelf.h / 2 : null,
         shelfMaxX: shelf ? shelf.x + shelf.w / 2 : null,
@@ -331,11 +352,15 @@ describe('Pacific Motors: service workshop lifts, tire rack & car carrier', () =
 
     assert.equal(res.bay1PadTops.length, 4, 'Bay 1 must have 4 rubber lift pads');
     for (const top of res.bay1PadTops) {
-      assert.ok(Math.abs(top - res.expectedRaisedSill) < 1e-6, `Bay 1 pad top ${top} must meet raised sedan clearance ${res.expectedRaisedSill}`);
+      assert.ok(Math.abs(top - res.expectedRaisedSill) < 1e-6, `Bay 1 pad top ${top} must meet raised sedan rocker sill ${res.expectedRaisedSill}`);
     }
     assert.equal(res.bay3PadTops.length, 4, 'Bay 3 must have 4 lowered lift pads');
     for (const top of res.bay3PadTops) {
       assert.ok(top < res.parkedFloorPan, `Lowered Bay 3 pad top ${top} must clear parked sedan underbody ${res.parkedFloorPan}`);
+    }
+    assert.equal(res.carriageBottoms.length, 8, 'all 4 lift bays have 2 carriages each');
+    for (const cb of res.carriageBottoms) {
+      assert.ok(cb >= res.F - 1e-6, `lift carriage bottom ${cb} must never sink below workshop floor ${res.F}`);
     }
     assert.equal(res.uprightCount, 6, 'tire rack must have 6 grounded steel uprights');
     for (const b of res.uprightBottoms) {

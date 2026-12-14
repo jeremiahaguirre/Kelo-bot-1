@@ -22,7 +22,9 @@ const NATURE_MODELS = {
   fir: { file: 'fir.glb', shapes: ['a', 'b'], metres: 14 },
   // boulders 1.0 m long, pebbles 0.5 m (each rock is scaled to the length its own code gives it)
   boulder: { file: 'rocks.glb', shapes: ['a', 'b', 'c'], metres: 1.0, lengthwise: true },
-  pebble: { file: 'rocks.glb', shapes: ['a', 'b'], metres: 0.5, lengthwise: true }
+  pebble: { file: 'rocks.glb', shapes: ['a', 'b'], metres: 0.5, lengthwise: true },
+  // the farm's tall-spindle orchard tree (one shape, instanced; js/naturefarm.js)
+  orchard: { file: 'orchard.glb', shapes: [''], metres: 3.1 }
 };
 // The drawn trees' own heights in their model units (js/realism.js): a broadleaf is about 3.2 tall before
 // js/scatter.js varies it; a fir is as tall as its builder was asked (2nd argument).

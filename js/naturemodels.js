@@ -28,7 +28,9 @@ const NATURE_MODELS = {
   // the farm's crop clumps, one per crop and growth look (js/naturefarm.js); metres: corn, the tallest
   crops: { file: 'crops.glb', shapes: [''], metres: 2.66, clumps: true },
   // meadow shrubs (1.56 m) and lakeside reeds (cattails to 1.7 m)
-  plants: { file: 'plants.glb', shapes: [''], metres: 1.56, custom: true }
+  plants: { file: 'plants.glb', shapes: [''], metres: 1.56, custom: true },
+  // LA's Mexican fan palms (trunk section and crown; each palm keeps its own 15-22 m height)
+  palm: { file: 'palm.glb', shapes: [''], metres: 1, custom: true }
 };
 // The drawn trees' own heights in their model units (js/realism.js): a broadleaf is about 3.2 tall before
 // js/scatter.js varies it; a fir is as tall as its builder was asked (2nd argument).
@@ -364,6 +366,59 @@ if (typeof buildDistantForest === 'function') {
       return natureDrawnForest.call(this, spots);
     };
 }
+
+// --- LA's street palms (js/lacity.js laPalms: one instanced trunk mesh, one instanced crown mesh) -------------
+// LA loads later (js/laloader.js), so its world is looked for once a second. The palms keep their spots, heights,
+// leans, tints, materials and GPU sway; the trunk takes the Blender trunk's section (flared foot, leaf-base rings)
+// and the crown the Blender fan-leaf crown with its skirt of dead leaves. No winter in LA: nothing seasonal here.
+const NATURE_PALM_GREEN = 0x3f6e2a, NATURE_PALM_TIP = 0x9aa84a, NATURE_PALM_DEAD = 0x7a5a34;   // js/lacity.js's own
+function naturePalmGeometries(parts) {
+      const U = NATURE_UPM, src = parts.get('palm_trunk'), fans = parts.get('palm_fans'), skirt = parts.get('palm_skirt');
+      if (!src || !fans || !skirt || typeof farmJoinGeos !== 'function') return null;
+      // trunk: 1 tall (stretched per palm), metres across to units, the same bend as the drawn trunk, UVs round it
+      const trunk = src.index ? src.toNonIndexed() : src.clone();
+      const p = trunk.attributes.position, uv = new Float32Array(p.count * 2);
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i) * U, z = p.getZ(i) * U, y = p.getY(i);
+        p.setXYZ(i, x + y * y * 0.9 * U, y, z);
+        uv[i * 2] = Math.atan2(z, x) / (Math.PI * 2) + 0.5; uv[i * 2 + 1] = y;
+      }
+      trunk.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      trunk.computeVertexNormals();
+      // crown: green fans toward yellow-green tips, brown skirt; sway grows toward the tips (as js/lacity.js)
+      const colour = (g, a, b) => {
+        const q = g.index ? g.toNonIndexed() : g.clone();
+        q.scale(U, U, U);
+        const P = q.attributes.position, col = new Float32Array(P.count * 3), ca = new THREE.Color(a), cb = new THREE.Color(b), c = new THREE.Color();
+        let far = 0; for (let i = 0; i < P.count; i++) far = Math.max(far, Math.hypot(P.getX(i), P.getZ(i)));
+        for (let i = 0; i < P.count; i++) { c.copy(ca).lerp(cb, Math.pow(Math.hypot(P.getX(i), P.getZ(i)) / (far || 1), 2)); col.set([c.r, c.g, c.b], i * 3); }
+        q.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        if (!q.attributes.normal) q.computeVertexNormals();
+        ['uv', 'keloSway'].forEach(k => { if (q.attributes[k]) q.deleteAttribute(k); });
+        return q;
+      };
+      const crown = farmJoinGeos([colour(fans, NATURE_PALM_GREEN, NATURE_PALM_TIP), colour(skirt, NATURE_PALM_DEAD, NATURE_PALM_DEAD)]);
+      const cp = crown.attributes.position, sw = new Float32Array(cp.count);
+      let far = 0; for (let i = 0; i < cp.count; i++) far = Math.max(far, Math.hypot(cp.getX(i), cp.getZ(i)));
+      for (let i = 0; i < cp.count; i++) sw[i] = Math.pow(Math.min(1, Math.hypot(cp.getX(i), cp.getZ(i)) / (far || 1)), 1.4) * 2.4;
+      crown.setAttribute('keloSway', new THREE.BufferAttribute(sw, 1));
+      [trunk, crown].forEach(g => { g.computeBoundingSphere(); g.userData.natureShared = true; });
+      return { trunk, crown };
+    }
+function natureLaPalms() {
+      if (typeof laWorld === 'undefined' || !laWorld || !laWorld.group || laWorld.natureDone) return;
+      const kids = laWorld.group.children, ci = kids.findIndex(o => o.isInstancedMesh && o.userData && o.userData.fx === 'palm fronds (GPU sway)');
+      if (ci < 1 || !kids[ci - 1].isInstancedMesh) return;
+      laWorld.natureDone = true;
+      const crowns = kids[ci], trunks = kids[ci - 1];
+      natureWhenLoaded('palm', parts => {
+        const G = naturePalmGeometries(parts);
+        if (!G) return;
+        trunks.geometry = G.trunk; crowns.geometry = G.crown;
+        [trunks, crowns].forEach(m => { m.userData.natureModel = 'palm'; m.computeBoundingSphere(); });
+      });
+    }
+setInterval(() => { try { natureLaPalms(); } catch (e) { /* the drawn palms stay */ } }, 1000);
 
 // For checks (tests and the browser): what has loaded and how many trees use it
 function natureStats() {

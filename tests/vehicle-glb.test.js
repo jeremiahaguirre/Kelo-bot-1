@@ -150,17 +150,20 @@ const MODELS = {
     // js/heavymodels.js hvExcavatorModel, in metres already: the house on the slew ring, the boom, stick and
     // bucket each on its pin (a child of the one before, at its rest angle), the door, the drive sprockets
     pivots: {
-      house: [0, 0.91, 0], boom: [1.05, 0.91 + 0.62, 0.22],
-      stick: [1.05 + 3.12 * Math.cos(0.75) + 0.48 * Math.sin(0.75), 0.91 + 0.62 + 3.12 * Math.sin(0.75) - 0.48 * Math.cos(0.75), 0.22],
-      door: [-0.43, 0.91, -1.13], wheel_SL: [-1.15, 0.33, -0.875], wheel_SR: [-1.15, 0.33, 0.875],
-      seat: [0.04, 0.91 + 0.68 - 0.3 / U, -0.63]
+      house: [0, 0.73, 0], boom: [1.05, 0.73 + 0.62, 0.22],
+      stick: [1.05 + 3.12 * Math.cos(0.75) + 0.48 * Math.sin(0.75), 0.73 + 0.62 + 3.12 * Math.sin(0.75) - 0.48 * Math.cos(0.75), 0.22],
+      door: [-0.43, 0.73, -1.13], wheel_SL: [-1.15, 0.33, -0.875], wheel_SR: [-1.15, 0.33, 0.875],
+      seat: [0.04, 0.73 + 0.55 - 0.3 / U, -0.63]
     },
     parents: { boom: 'house', stick: 'boom', bucket: 'stick', door: 'house' },
     zRotations: { boom: 0.75, stick: -1.55, bucket: 0.35 },
     minY: -0.2, // the backfill blade rests 0.19 m into the ground, as in the drawn model
     // Kubota KX080-4 (8 t): 2.2 m wide over the tracks (the 2.3 m blade and the cab mirror stick out further), 450 mm tracks; the boom at
     // rest reaches 5.3 m ahead
-    size: { len: [6.4, 7.2], height: [3.4, 4.2], width: [2.25, 2.5] }
+    size: { len: [6.4, 7.2], height: [3.4, 4.2], width: [2.25, 2.5] },
+    // the cab roof (its paint cap) 2.54 m up like the KX080-4's; adult Kelo (about 1.03 m seated) under the 1.65 m cab top
+    meshTop: { name: 'house_paint_yellow_cap', range: [2.5, 2.6] },
+    headroom: { cushion: 0.73 + 0.55, cabTop: 0.73 + 1.65 }
   },
   'roller.glb': {
     builder: 'rwRollerModel',
@@ -258,6 +261,13 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
           const wb = sc.byName[spec.frontWheel || 'wheel_FL'].m[12] - sc.byName[spec.rearWheel || 'wheel_RL'].m[12];
           assert.ok(Math.abs(wb - spec.wheelbase) < 0.03, `wheelbase ${wb.toFixed(3)} m`);
         }
+        if (spec.meshTop) {
+          const n = sc.byName[spec.meshTop.name];
+          assert.ok(n, spec.meshTop.name);
+          const top = subtreeTop(json, n.index, n.m);
+          assert.ok(top >= spec.meshTop.range[0] && top <= spec.meshTop.range[1], `${spec.meshTop.name} top ${top.toFixed(3)} m`);
+        }
+        if (spec.headroom) assert.ok(spec.headroom.cushion + 1.03 < spec.headroom.cabTop - 0.02, 'adult Kelo fits under the cab top');
         if (spec.guardTop) {
           // the overhead guard is the top of the body (the mast is a part of its own)
           const top = subtreeTop(json, sc.byName.body.index, sc.byName.body.m);

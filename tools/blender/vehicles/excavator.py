@@ -2,7 +2,8 @@
 # blender -b --python tools/blender/vehicles/excavator.py  ->  assets/models/vehicles/excavator.glb
 #
 # Sizes (metres; 1.6 units a metre). The drawn model is already in metres (HV_U), an 8 t class
-# excavator, and every pivot here is its own: the house on the slew ring at 0.91 m; the boom foot at
+# excavator, and every pivot here is its own: the house on the slew ring at 0.73 m (cab roof 2.54 m, Kubota
+# KX080-4; seat cushion 0.55 m over the house floor so adult Kelo fits under the 1.65 m cab top); the boom foot at
 # (1.05, 0.62, 0.22) on the house (rest angle 0.75 rad), the stick on the boom tip at (3.12, -0.48)
 # (-1.55 rad), the bucket on the stick at (1.74, -0.02) (0.35 rad); the drive sprockets at x -1.15,
 # radius 0.31; the cab door hinged at (-0.43, 0, -1.13) on the house. Tracks 0.45 m wide on a 1.75 m
@@ -78,8 +79,8 @@ for s in (-1, 1):
         cyl('roller%d_%d' % (s, i), 0.09, 0.3, (-0.68 + i * 0.45, 0.13, z), steel, 'z', body, 12)
     cyl('carrier%d' % s, 0.07, 0.2, (0, 0.62, z), steel, 'z', body, 10)
     cyl('motor%d' % s, 0.22, 0.22, (-1.15, 0.33, z * 0.8), steel, 'z', body, 16)
-box('centre_frame', (1.4, 0.42, 1.5), (0, 0.56, 0), steel, body, bevel=0.08)
-cyl('slew_ring', 0.79, 0.14, (0, 0.84, 0), steel, 'y', body, 32, r2=0.78)
+box('centre_frame', (1.4, 0.42, 1.5), (0, 0.40, 0), steel, body, bevel=0.08)
+cyl('slew_ring', 0.79, 0.14, (0, 0.66, 0), steel, 'y', body, 32, r2=0.78)
 # the backfill blade and its arms
 profile('blade', arc_plate(2.25, 0.12, 0.42, deg(140), deg(222), 0.04, 8), 2.3, paint, body)
 box('blade_edge', (0.05, 0.08, 2.3), (1.97, -0.15 + 0.1, 0), iron, body)
@@ -105,7 +106,7 @@ sprocket('wheel_SL', -0.875)
 sprocket('wheel_SR', 0.875)
 
 # --- The house, on the slew ring
-house = empty('house', (0, 0.91, 0))
+house = empty('house', (0, 0.73, 0))
 box('deck', (2.55, 0.16, 2.24), (-0.12, 0.08, 0), steel, house, bevel=0.05)
 cw = [(1.45 * math.cos(deg(132 + i * 96 / 14)), 1.45 * math.sin(deg(132 + i * 96 / 14))) for i in range(15)] + [(-0.7, -1.08), (-0.7, 1.08)]
 # the curved counterweight round the back: its outline is in plan (x, z), so it is drawn lying down
@@ -132,7 +133,7 @@ box('rail_top', (0.87, 0.036, 0.036), (0.525, 1.18, 1.08), black, house)
 for s in (-1, 1):
     profile('boom_foot%d' % s, [(0.55, 0.15), (1.18, 0.15), (1.2, 0.82), (0.85, 0.82)], 0.07, paint, house, zc=0.22 + s * 0.2)
 # the cab on the left: floor, skirt, pillars, roof, glass (front, back, right side), seat and consoles
-x0, x1, z0, z1, y0, y1, ft = -0.48, 0.98, -1.12, -0.14, 0.2, 1.72, 0.06
+x0, x1, z0, z1, y0, y1, ft = -0.48, 0.98, -1.12, -0.14, 0.2, 1.65, 0.06
 L, W, H = x1 - x0, z1 - z0, y1 - y0
 cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
 box('cab_floor', (L, 0.08, W), (cx, y0 - 0.04, cz), steel, house)
@@ -145,7 +146,7 @@ box('glass_front', (0.01, H, W - 0.09), (x1 + ft / 2, y0 + H / 2, cz), glassm, h
 box('glass_back', (0.01, H * 0.5, W - 0.09), (x0, y1 - H * 0.25, cz), glassm, house)
 box('back_panel', (0.05, H * 0.5, W - 0.04), (x0, y0 + H * 0.25, cz), paint, house)
 box('glass_right', (L, H, 0.01), (cx + ft / 4, y0 + H / 2, z1), glassm, house)
-sx, sy, sz = 0.04, 0.68, -0.63
+sx, sy, sz = 0.04, 0.55, -0.63
 box('seat_cushion', (0.5, 0.13, 0.5), (sx, sy - 0.065, sz), seatm, house, bevel=0.05)
 box('seat_back', (0.12, 0.62, 0.5), (sx - 0.27, sy + 0.3, sz), seatm, house, bevel=0.05, rot=(0, 0, 0.12))
 box('headrest', (0.1, 0.18, 0.3), (sx - 0.3, sy + 0.72, sz), seatm, house, bevel=0.04, rot=(0, 0, 0.12))
@@ -155,8 +156,8 @@ for s in (-1, 1):
     cyl('joystick%d' % s, 0.02, 0.16, (sx + 0.25, sy + 0.27, sz + s * 0.37), black, 'y', house, 8)
 box('wiper', (0.012, H * 0.55, 0.012), (x1 + ft * 0.6 + 0.02, y0 + H * 0.3, cz + W * 0.12), black, house)
 for z in (-0.25, -1.0):
-    box('worklight%.2f' % z, (0.06, 0.1, 0.16), (1.08, 1.78, z), lamp, house)
-cyl('beacon', 0.07, 0.13, (-0.35, 1.92, -0.3), amber, 'y', house, 12)
+    box('worklight%.2f' % z, (0.06, 0.1, 0.16), (1.08, 1.71, z), lamp, house)
+cyl('beacon', 0.07, 0.13, (-0.35, 1.85, -0.3), amber, 'y', house, 12)
 box('mirror', (0.04, 0.22, 0.14), (1.02, 1.25, -1.24), black, house)
 # the cab door, hinged at the back pillar (the game swings it open when he climbs in)
 door = empty('door', (x0 + 0.05, 0, z0 - 0.01), parent=house)
@@ -192,7 +193,7 @@ for i in range(5):
     cyl('tooth%d' % i, 0.035, 0.15, (lip[0] + 0.06, lip[1] + 0.1, -0.24 + i * 0.12), iron, 'y', bucket, 4, r2=0.005, rot=(0, 0, -deg(30)))
 box('cutting_edge', (0.08, 0.04, 0.62), (lip[0] + 0.01, lip[1] + 0.02, 0), iron, bucket, rot=(0, 0, deg(60)))
 
-empty('seat', (0.04, 0.91 + 0.68 - 0.3 / 1.6, -0.63))
+empty('seat', (0.04, 0.73 + 0.55 - 0.3 / 1.6, -0.63))
 join_parts()
 export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/excavator.glb')))
 render('/tmp/claude-0/s/656533887930/scratchpad/renders/excavator.png', views=('front3q', 'side', 'rear3q'))

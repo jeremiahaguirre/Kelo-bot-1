@@ -211,8 +211,8 @@ function hvExcavatorModel() {
         const cr = hvCyl(0.07, 0.07, 0.2, 10); cr.rotateX(Math.PI / 2); P.add(cr, 'steel', 0, 0.62, z);
         const md = hvCyl(0.22, 0.22, 0.22, 16); md.rotateX(Math.PI / 2); P.add(md, 'steel', -1.15, 0.33, z * 0.8);
       });
-      P.add(hvRBox(1.4, 0.42, 1.5, 0.08), 'steel', 0, 0.56, 0);
-      P.add(hvCyl(0.78, 0.8, 0.14, 32), 'steel', 0, 0.84, 0);
+      P.add(hvRBox(1.4, 0.42, 1.5, 0.08), 'steel', 0, 0.40, 0);
+      P.add(hvCyl(0.78, 0.8, 0.14, 32), 'steel', 0, 0.66, 0);
       // the backfill blade at the front
       P.add(hvExt(hvArcPlate(2.25, 0.12, 0.42, hvDeg(140), hvDeg(222), 0.04, 8), 2.3, 0.015), paint, 0, 0, 0);
       P.add(hvRBox(0.05, 0.08, 2.3, 0.015), 'iron', 1.97, -0.15, 0);
@@ -221,8 +221,8 @@ function hvExcavatorModel() {
       hvRam(root, root, root, [0.75, 0.6, 0], root, [1.8, 0.35, 0], 0.06, 0.035, 'steel', 0.6);
       P.build(root);
       [-0.875, 0.875].forEach(z => root.add(hvSprocket(-1.15, 0.33, z, 0.31, 0.3, 10, 'steel')));
-      // --- The house swings on the slew ring
-      const house = hvGroup(0, 0.91, 0), H = hvParts();
+      // --- The house swings on the slew ring, 0.73 m up: the cab roof at 2.54 m like the Kubota KX080-4's
+      const house = hvGroup(0, 0.73, 0), H = hvParts();
       H.add(hvRBox(2.55, 0.16, 2.24, 0.05), 'steel', -0.12, 0.08, 0);
       // a curved counterweight round the back
       const cw = [];
@@ -247,8 +247,8 @@ function hvExcavatorModel() {
       [-1, 1].forEach(s => H.add(hvExt([[0.55, 0.15], [1.18, 0.15], [1.2, 0.82], [0.85, 0.82]], 0.07, 0.015), paint + '@1.1', 0, 0, 0.22 + s * 0.2));
       // cab on the left, with joystick consoles
       const dx = {};
-      hvCab(H, { x0: -0.48, x1: 0.98, z0: -1.12, z1: -0.14, y0: 0.2, y1: 1.72, paint: paint + '@1.1', roof: paintC, frontTilt: 0.06, seat: [0.04, 0.68, -0.63], consoles: true, backGlass: 0.5, lights: false, doorInto: dx });
-      hvWorkLight(H, 1.08, 1.78, -0.25, 1); hvWorkLight(H, 1.08, 1.78, -1.0, 1); hvBeacon(H, -0.35, 1.86, -0.3);
+      hvCab(H, { x0: -0.48, x1: 0.98, z0: -1.12, z1: -0.14, y0: 0.2, y1: 1.65, paint: paint + '@1.1', roof: paintC, frontTilt: 0.06, seat: [0.04, 0.55, -0.63], consoles: true, backGlass: 0.5, lights: false, doorInto: dx });
+      hvWorkLight(H, 1.08, 1.71, -0.25, 1); hvWorkLight(H, 1.08, 1.71, -1.0, 1); hvBeacon(H, -0.35, 1.79, -0.3);
       hvMirror(H, 1.02, 1.25, -1.24, 0.95, 1.1, -1.12, 0.14, 0.22);
       H.build(house);
       house.add(dx.door);
@@ -292,7 +292,7 @@ function hvExcavatorModel() {
       hvRam(root, house, house, [1.05, 0.28, 0.22], boom, [1.1, -0.16, 0], 0.085, 0.05, paint + '@0.3', 0.58);
       hvRam(root, boom, boom, [1.6, 0.48, 0], stick, [-0.34, 0.1, 0], 0.075, 0.045, paint + '@0.3', 0.6);
       hvRam(root, stick, stick, [0.05, 0.2, 0], bucket, [0.06, 0.12, 0], 0.065, 0.04, paint + '@0.3', 0.58);
-      return miniature(root, { seat: HV_SEAT(0.04, 0.91 + 0.68, -0.63), house, boom, stick, bucket, door: dx.door });
+      return miniature(root, { seat: HV_SEAT(0.04, 0.73 + 0.55, -0.63), house, boom, stick, bucket, door: dx.door });
     }
 
 // ============================================= Dump truck ===========================================

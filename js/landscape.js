@@ -490,7 +490,7 @@ if (typeof window !== 'undefined') setTimeout(function firewoodPileTick() {
         if (firewoodPiles().length && !state.isBusy && !state.isBuilding && !state.isPracticing && !state.isSleeping) resumeFirewoodPiles();
       } catch (e) { /* tried again next time */ }
       setTimeout(firewoodPileTick, 30000);
-    }, 30000);
+    }, 5000);   // (the pile shows soon after a load; he goes back for it every 30 s while it is there)
 
 // Which way it falls: of 16 directions, the one that keeps the falling tree (its whole length) farthest from
 // buildings, and never back toward where he stands

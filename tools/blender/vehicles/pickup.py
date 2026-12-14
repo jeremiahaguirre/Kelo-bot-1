@@ -5,7 +5,8 @@
 # (Edmunds spec page): length 4.43 m (174.4 in), width 1.69 m (66.5 in), height 1.54 m (60.8 in),
 # wheelbase 2.62 m (103 in). Here: wheelbase 2.62 m (wheel pivots x +1.431 / -1.1875, PICKUP_DIM in
 # js/trips.js), track 1.425 m, tyres 0.725 m across, 4.43 m bumper to bumper, 1.69 m wide (2.10 m over
-# the mirrors), roof 1.58 m, seat cushion 0.65 m up, the hitch ball at x -2.41 m.
+# the mirrors), the hitch ball at x -2.41 m. Roof 1.64 m (10 cm over the Toyota) and seat cushion 0.55 m up,
+# so adult Kelo (head about 1.03 m over the cushion) fits under it.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vkit import *
@@ -31,7 +32,7 @@ HW = 0.845                                               # half the body width (
 FB, RB = 2.20, -2.225                                    # bumper faces
 XC0, XW = -0.30, 1.00                                    # back of the cab, foot of the windscreen
 BX0, BX1 = -0.36, -2.15                                  # the bed
-ROOF, BELT, AY = 1.58, 1.0, 0.40                         # roof, beltline, sill
+ROOF, BELT, AY = 1.64, 1.0, 0.40                         # roof, beltline, sill
 body = empty('body')
 
 def arc_up(cx, r, y0, n=10):
@@ -63,8 +64,8 @@ for z in (-0.25, 0.25):
     box('wiper%.2f' % z, (0.3, 0.012, 0.02), (XW - 0.1, BELT + 0.04, z), dark, body, rot=(0, 0.3, 0))
 # inside: a bench seat (cushion top 0.65 m), the dash and the steering wheel on the left
 box('floor', (XW - XC0, 0.04, 1.6), ((XW + XC0) / 2, AY + 0.04, 0), dark, body)
-box('seat_base', (0.45, 0.16, 1.36), (0.27, 0.57, 0), seatm, body, bevel=0.04)
-box('seat_back', (0.12, 0.55, 1.36), (0.02, 0.90, 0), seatm, body, bevel=0.04, rot=(0, 0, 0.14))
+box('seat_base', (0.45, 0.16, 1.36), (0.27, 0.47, 0), seatm, body, bevel=0.04)
+box('seat_back', (0.12, 0.60, 1.36), (0.02, 0.84, 0), seatm, body, bevel=0.04, rot=(0, 0, 0.14))
 box('dash', (0.30, 0.22, 1.56), (XW - 0.18, 0.95, 0), dark, body, bevel=0.04)
 st = torus('steer', 0.18, 0.016, (0.66, 0.95, -0.3125), dark, axis='x', major=24, minor=6)
 st.parent = body
@@ -112,7 +113,7 @@ for name, x, z in (('wheel_FL', FX, -WZ), ('wheel_FR', FX, WZ), ('wheel_RL', RX,
     tyre(name, WR, 0.205, w, rubber, rim, hub, side=1 if z > 0 else -1)
 
 # where Kelo-1 sits (userData.seat, his origin when seated)
-empty('seat', (0.4 / U, (1.04 - 0.3) / U, -0.5 / U))
+empty('seat', (0.4 / U, (0.88 - 0.3) / U, -0.5 / U))
 
 join_parts()
 out = os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/pickup.glb')

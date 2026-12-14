@@ -364,9 +364,9 @@ function stowBoatOnTrailer(boat) {
 // Built at real size around Kelo-1 like the other vehicles (+x is forward), then shrunk with miniature()
 // The pickup: a compact regular-cab pickup at real size (1.6 units a metre). Reference: 1995 Toyota
 // regular-cab short bed (Edmunds): 4.43 m long, 1.69 m wide, 1.54 m tall, 2.62 m wheelbase. Here: wheelbase
-// 2.62 m (x +1.43 / -1.19 m), track 1.43 m, 0.72 m tyres, 4.43 m bumper to bumper, 1.69 m wide, roof 1.58 m,
-// seat cushion 0.65 m up. assets/models/vehicles/pickup.glb (js/vehicleglb.js) is drawn over it.
-const PICKUP_DIM = { fx: 2.29, rx: -1.9, track: 1.14, r: 0.58, front: 3.52, rear: -3.56, half: 1.35, roof: 2.53, cushion: 1.04, hitchX: -3.86 };
+// 2.62 m (x +1.43 / -1.19 m), track 1.43 m, 0.72 m tyres, 4.43 m bumper to bumper, 1.69 m wide; the roof is 1.64 m
+// (10 cm over the Toyota) and the seat cushion 0.55 m up, so adult Kelo (head 1.03 m over the cushion) fits. assets/models/vehicles/pickup.glb (js/vehicleglb.js) is drawn over it.
+const PICKUP_DIM = { fx: 2.29, rx: -1.9, track: 1.14, r: 0.58, front: 3.52, rear: -3.56, half: 1.35, roof: 2.624, cushion: 0.88, hitchX: -3.86 };
 function pickupTruckModel() {
       const paint = 0x1d4ed8, dark = 0x111827, chrome = 0xcbd5e1, D = PICKUP_DIM, W = D.half * 2;
       const b = group();

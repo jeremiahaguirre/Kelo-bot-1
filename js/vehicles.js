@@ -1292,12 +1292,25 @@ function nearlyDrown() {
     }
 
 // Without a boat he wades in... and finds out the hard way that he can't breathe underwater
+// Who set isPracticing last: every set to true counts, so a routine can tell whether the flag is still its own
+// (installed on the live state object the first time it is needed, and again after a load replaces it)
+let keloPracticeSets = 0;
+function keloPracticeClaim() {
+      const d = Object.getOwnPropertyDescriptor(state, 'isPracticing');
+      if (!d || !d.set) {
+        let v = Boolean(state.isPracticing);
+        Object.defineProperty(state, 'isPracticing', { configurable: true, enumerable: true, get: () => v, set: x => { if (x) keloPracticeSets++; v = x; } });
+      }
+      state.isPracticing = true;
+      return keloPracticeSets;
+    }
+
 async function wadeIntoLake(originLabel = 'Curious About the Water') {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       // In winter the lake is ice: he finds out whether it holds him instead (js/weather.js)
       if (typeof lakeFrozen === 'function' && lakeFrozen()) return iceOuting(originLabel);
       if (findVehicle('boat')) return goBoating(originLabel);
-      state.isPracticing = true;
+      const claim = keloPracticeClaim();
       try {
         const x = Math.round(randRange(-10, 12) * 10) / 10;
         state.currentLocKey = 'custom';
@@ -1322,8 +1335,8 @@ async function wadeIntoLake(originLabel = 'Curious About the Water') {
         renderAllUI();
         return true;
       } finally {
-        // (only his own wade ends here: a job that took him over meanwhile keeps its flag)
-        if (state.customPlaceName === 'the edge of the lake' && state.targetPos && state.targetPos.z >= 9) state.isPracticing = false;
+        // (only his own wade ends here: a job that set the flag after it keeps it)
+        if (keloPracticeSets === claim) state.isPracticing = false;
       }
     }
 

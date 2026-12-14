@@ -8,6 +8,8 @@
 
 // Wood he can saw out of his own firewood logs
 const FIREWOOD_RE = /firewood|\blogs?\b/i;
+// Split firewood (the loads from a felled tree, js/landscape.js) is stove wood: too short and split to saw into boards
+const SPLIT_FIREWOOD_RE = /split firewood/i;
 
 const BUILD_PLANS = [
   { key: 'birdhouse', name: 'Birdhouse', wiki: 'Nest box', emoji: '🐦',
@@ -82,7 +84,7 @@ function allocateMaterials(plan) {
       const out = plan.materials.map(m => ({ m, item: take(m.re), fromLogs: false }));
       out.forEach(a => {
         if (a.item || !a.m.lumber || !canSaw) return;
-        const i = pool.findIndex(n => FIREWOOD_RE.test(n));
+        const i = pool.findIndex(n => FIREWOOD_RE.test(n) && !SPLIT_FIREWOOD_RE.test(n));
         if (i >= 0) { a.item = pool.splice(i, 1)[0]; a.fromLogs = true; }
       });
       return out;
@@ -191,7 +193,12 @@ function hostTree(p) {
       const tree = valleyTrees.find(t => t.id === p.treeId && !t.removed);
       if (!tree) return null;
       tree.hosting = p.id;
-      tree.group.scale.set(TREEHOUSE_TREE_SCALE.xz, TREEHOUSE_TREE_SCALE.y, TREEHOUSE_TREE_SCALE.xz);
+      // (never smaller than it already is: a valley tree shown at its real size, js/naturemodels.js, is already
+      // bigger than the old giant's scale; the birds' crown and the chunk's bounds follow the change)
+      const g = tree.group.scale;
+      g.set(Math.max(g.x, TREEHOUSE_TREE_SCALE.xz), Math.max(g.y, TREEHOUSE_TREE_SCALE.y), Math.max(g.z, TREEHOUSE_TREE_SCALE.xz));
+      if (typeof natureRefit === 'function') natureRefit(tree.group);
+      else delete tree._wildCrown;
       return tree;
     }
 

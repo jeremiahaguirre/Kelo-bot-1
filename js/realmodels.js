@@ -33,7 +33,13 @@ const REAL_MODELS = [
   { re: /candle/, file: 'candle-holder.glb', metres: 0.32 },
   { re: /traffic cone|safety cone|\bpylons?\b/, file: 'traffic-cone.glb', metres: 0.7 },
   { re: /^(?!.*(snow|horse)).*(sneakers?|running shoes?|trainers\b|\bshoes?\b)/, file: 'sneaker.glb', metres: 0.3 },
-  { re: /\bskull\b/, file: 'skull.glb', metres: 0.22 }
+  { re: /\bskull\b/, file: 'skull.glb', metres: 0.22 },
+  // Made in Blender for the game (tools/blender/models/), original work, CC0
+  { re: /^(?!.*(jack|sledge|drill|toy|hammock|rock breaker|mallet)).*\bhammer\b/, file: 'claw-hammer.glb', metres: 0.33 },
+  { re: /^(?!.*(snow|toy|bucket|excavator|power|steam|loader)).*\b(shovel|spade)\b/, file: 'shovel.glb', metres: 1.3 },
+  { re: /^(?!.*(chain|circular|table|band|mitre|miter|jig|reciprocating|scroll|hole|blade|horse|buck|dust|power|mill)).*\b(hand ?saw|saw)\b/, file: 'hand-saw.glb', metres: 0.66 },
+  { re: /^(?!.*(\bbits?\b|press|\brig\b|hammer|bench|pillar|core|auger|post.hole|rock|blast|quarry|drilling|sergeant|fire drill)).*\bdrill\b/, file: 'cordless-drill.glb', metres: 0.26 },
+  { re: /^(?!.*(pick ?axe?|ice ?axe?|throwing|toy|axle)).*(\baxe\b|hatchet)/, file: 'axe.glb', metres: 0.76 }
 ];
 const REAL_MODEL_DIR = 'assets/models/';
 

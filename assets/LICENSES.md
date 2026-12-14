@@ -40,6 +40,19 @@ meshes simplified and quantized, and textures shrunk (at most 512 px, 256 px for
 
 Total: 18.3 MB.
 
+## Models made for the game in Blender (`assets/models/`)
+These were built for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/models/` (helpers in `tools/blender/kelo_lib.py`),
+at real sizes, with plain PBR colours and no textures. Original work for this project, released as CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/).
+
+| File | Size | Script | Licence | Used for |
+|---|---|---|---|---|
+| `claw-hammer.glb` | 10 KB | `claw-hammer.py` | CC0 1.0 (original work) | hammer, claw hammer |
+| `shovel.glb` | 8 KB | `shovel.py` | CC0 1.0 (original work) | shovel, spade |
+| `hand-saw.glb` | 11 KB | `hand-saw.py` | CC0 1.0 (original work) | hand saw |
+| `cordless-drill.glb` | 13 KB | `cordless-drill.py` | CC0 1.0 (original work) | cordless drill, power drill |
+| `axe.glb` | 7 KB | `axe.py` | CC0 1.0 (original work) | axe, hatchet |
+
 ## Code
 
 `js/vendor/three/three-global.js` is three.js r187 (npm package `three@0.187.0`) with its `examples/jsm` add-ons

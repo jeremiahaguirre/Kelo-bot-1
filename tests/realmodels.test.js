@@ -1,0 +1,152 @@
+'use strict';
+// Real 3D models (js/realmodels.js): every file is there, is valid glTF-Binary, has the shape its stated
+// real size says, and each name pattern picks the right items and leaves the wrong ones alone.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const ROOT = path.join(__dirname, '..');
+const src = fs.readFileSync(path.join(ROOT, 'js/realmodels.js'), 'utf8');
+const REAL_MODELS = vm.runInNewContext(src + '\n;REAL_MODELS', { Math, THREE: {}, document: {} });
+const modelFor = name => REAL_MODELS.find(e => e.re.test(name.toLowerCase())) || null;
+
+// --- a small GLB reader: the JSON chunk, and the bounding box of every mesh in the default scene ----
+function readGlb(file) {
+  const b = fs.readFileSync(file);
+  assert.equal(b.toString('ascii', 0, 4), 'glTF', `${file}: magic`);
+  assert.equal(b.readUInt32LE(4), 2, `${file}: glTF version 2`);
+  assert.equal(b.readUInt32LE(8), b.length, `${file}: length in the header`);
+  const jsonLen = b.readUInt32LE(12);
+  assert.equal(b.readUInt32LE(16), 0x4e4f534a, `${file}: first chunk is JSON`);
+  const json = JSON.parse(b.toString('utf8', 20, 20 + jsonLen));
+  assert.equal(String(json.asset && json.asset.version), '2.0');
+  return json;
+}
+
+const mul = (a, b) => {
+  const o = new Array(16).fill(0);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
+  return o;
+};
+function nodeMatrix(n) {
+  if (n.matrix) return n.matrix;
+  const [x, y, z, w] = n.rotation || [0, 0, 0, 1];
+  const [sx, sy, sz] = n.scale || [1, 1, 1];
+  const [tx, ty, tz] = n.translation || [0, 0, 0];
+  return [
+    (1 - 2 * (y * y + z * z)) * sx, 2 * (x * y + z * w) * sx, 2 * (x * z - y * w) * sx, 0,
+    2 * (x * y - z * w) * sy, (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z + x * w) * sy, 0,
+    2 * (x * z + y * w) * sz, 2 * (y * z - x * w) * sz, (1 - 2 * (x * x + y * y)) * sz, 0,
+    tx, ty, tz, 1
+  ];
+}
+// Normalised integer positions (KHR_mesh_quantization) are stored as integers; min/max are raw too
+const NORM = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
+function boundingBox(json) {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  const visit = (i, parent) => {
+    const n = json.nodes[i];
+    const m = mul(parent, nodeMatrix(n));
+    if (n.mesh !== undefined) {
+      for (const p of json.meshes[n.mesh].primitives) {
+        const acc = json.accessors[p.attributes.POSITION];
+        assert.ok(acc.min && acc.max, 'POSITION accessors carry min and max');
+        const d = acc.normalized ? NORM[acc.componentType] : 1;
+        const mn = acc.min.map(v => v / d), mx = acc.max.map(v => v / d);
+        for (let c = 0; c < 8; c++) {
+          const v = [c & 1 ? mx[0] : mn[0], c & 2 ? mx[1] : mn[1], c & 4 ? mx[2] : mn[2]];
+          for (let r = 0; r < 3; r++) {
+            const w = m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r];
+            lo[r] = Math.min(lo[r], w); hi[r] = Math.max(hi[r], w);
+          }
+        }
+      }
+    }
+    (n.children || []).forEach(ch => visit(ch, m));
+  };
+  const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  json.scenes[json.scene || 0].nodes.forEach(i => visit(i, I));
+  return hi.map((h, r) => h - lo[r]);
+}
+
+// Real dimensions (metres, any order) of the models made for the game in Blender. Scaled so its longest
+// side is the entry's metres, each model's three sides must match these within 15%.
+const REAL_DIMENSIONS = {
+  'claw-hammer.glb': [0.33, 0.14, 0.035],
+  'shovel.glb': [1.3, 0.23, 0.042],
+  'hand-saw.glb': [0.66, 0.18, 0.03],
+  'cordless-drill.glb': [0.26, 0.23, 0.075],
+  'axe.glb': [0.76, 0.19, 0.035]
+};
+
+describe('real models: files', () => {
+  for (const e of REAL_MODELS) {
+    it(`${e.file} exists, is valid glTF and is ${e.metres} m at its longest`, () => {
+      const file = path.join(ROOT, 'assets/models', e.file);
+      assert.ok(fs.existsSync(file), `${e.file} is missing`);
+      const json = readGlb(file);
+      assert.ok(json.meshes && json.meshes.length, 'has meshes');
+      const size = boundingBox(json);
+      const longest = Math.max(...size);
+      assert.ok(longest > 0 && Number.isFinite(longest), 'has a size');
+      const scaled = size.map(v => v * e.metres / longest).sort((a, b) => b - a);
+      assert.ok(Math.abs(scaled[0] - e.metres) < 1e-9);
+      // Nothing comes out as a flat card or a needle once it is life size
+      assert.ok(scaled[2] > 0.001, `${e.file}: thinnest side ${scaled[2]} m`);
+      const real = REAL_DIMENSIONS[e.file];
+      if (real) {
+        const want = [...real].sort((a, b) => b - a);
+        assert.ok(Math.abs(want[0] - e.metres) < 1e-9, `${e.file}: REAL_MODELS metres matches its real size`);
+        scaled.forEach((v, i) => assert.ok(Math.abs(v - want[i]) <= want[i] * 0.15,
+          `${e.file}: side ${i} is ${v.toFixed(3)} m, real ${want[i]} m`));
+        assert.ok(fs.statSync(file).size < 300 * 1024, `${e.file}: small enough for the web`);
+      }
+    });
+  }
+  it('every made-in-Blender model is listed in REAL_MODELS and in LICENSES.md', () => {
+    const licences = fs.readFileSync(path.join(ROOT, 'assets/LICENSES.md'), 'utf8');
+    for (const file of Object.keys(REAL_DIMENSIONS)) {
+      assert.ok(REAL_MODELS.some(e => e.file === file), `${file} in REAL_MODELS`);
+      assert.ok(licences.includes('`' + file + '`'), `${file} in LICENSES.md`);
+    }
+  });
+});
+
+describe('real models: names', () => {
+  const cases = {
+    'claw-hammer.glb': {
+      yes: ['A claw hammer', 'hammer', 'A framing hammer'],
+      no: ['A jackhammer', 'A sledgehammer', 'A hammer drill', 'A toy hammer', 'A rubber mallet', 'A hammock']
+    },
+    'shovel.glb': {
+      yes: ['A sturdy shovel', 'A garden spade', 'shovel'],
+      no: ['A snow shovel', 'Sand bucket and spade', 'A power shovel', 'Shovelnose sturgeon']
+    },
+    'hand-saw.glb': {
+      yes: ['A hand saw', 'A handsaw', 'A crosscut saw'],
+      no: ['A chainsaw', 'A chain saw', 'A circular saw', 'A table saw', 'A jigsaw', 'A hacksaw blade', 'A seesaw', 'Saw blades', 'A sawhorse']
+    },
+    'cordless-drill.glb': {
+      yes: ['A cordless drill', 'A high-torque diamond drill', 'A power drill'],
+      no: ['A set of drill bits', 'A drill press', 'A hammer drill', 'A rock drill', 'Drilling rig', 'A fire drill']
+    },
+    'axe.glb': {
+      yes: ['An axe', 'A hatchet', 'A felling axe'],
+      no: ['A pickaxe', 'A pick axe', 'An ice axe', 'A throwing axe', 'A trailer axle']
+    }
+  };
+  for (const [file, { yes, no }] of Object.entries(cases)) {
+    it(`${file}: matches its items and nothing else`, () => {
+      yes.forEach(n => assert.equal((modelFor(n) || {}).file, file, `"${n}" should use ${file}`));
+      no.forEach(n => assert.notEqual((modelFor(n) || {}).file, file, `"${n}" must not use ${file}`));
+    });
+  }
+  it('existing patterns are not taken over by the new ones', () => {
+    assert.equal(modelFor('A pair of sneakers').file, 'sneaker.glb');
+    assert.equal(modelFor('A table lamp').file, 'table-lamp.glb');
+    assert.equal(modelFor('Crushed ice'), null);
+    assert.equal(modelFor('Climbing chalk'), null);
+  });
+});

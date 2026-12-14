@@ -68,7 +68,37 @@ def rock(name, seed, L, W, H, subdiv=3, rough=0.22, flat_base=0.18):
     return ob
 
 
+def flagstone(name, seed, L=0.5, T=0.06):
+    # A split flagstone for stepping-stone paths: an irregular flat slab about 0.5 m across and 6 cm thick
+    # (natural stepping stones are usually 0.4-0.6 m across, 4-8 cm thick: general landscaping figures, not
+    # checked against a published source here), its top a little uneven, UV-mapped for the stone texture.
+    rnd = random.Random(seed)
+    bm = bmesh.new()
+    n = 9
+    top, bot = [], []
+    for k in range(n):
+        a = 2 * math.pi * k / n + rnd.uniform(-0.2, 0.2)
+        r = L / 2 * rnd.uniform(0.78, 1.0)
+        x, y = math.cos(a) * r, math.sin(a) * r * 0.85
+        top.append(bm.verts.new((x, y, T * rnd.uniform(0.85, 1.0))))
+        bot.append(bm.verts.new((x * 0.94, y * 0.94, 0)))
+    c = bm.verts.new((0, 0, T))
+    for k in range(n):
+        bm.faces.new((c, top[k], top[(k + 1) % n]))
+        bm.faces.new((top[k], bot[k], bot[(k + 1) % n], top[(k + 1) % n]))
+    bm.faces.new(list(reversed(bot)))
+    ob = new_object(name, bm, stone, smooth=False)
+    bpy.context.view_layer.objects.active = ob
+    ob.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.02)
+    bpy.ops.object.mode_set(mode='OBJECT'); ob.select_set(False)
+    return ob
+
+
 objs = [
+    flagstone('flagstone_a', 81),
+    flagstone('flagstone_b', 97),
     rock('boulder_a', 11, 1.0, 0.82, 0.62),
     rock('boulder_b', 23, 1.0, 0.7, 0.5),
     rock('boulder_c', 37, 1.0, 0.9, 0.7),

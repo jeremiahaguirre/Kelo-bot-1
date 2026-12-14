@@ -70,3 +70,4 @@ them into the game's own trees and plants (the game's materials and painted leaf
 | `nature/fir.glb` | 55 KB | original (tools/blender/nature/trees.py) | CC0 1.0 | Douglas firs (2 shapes) |
 | `nature/rocks.glb` | 38 KB | original (tools/blender/nature/rocks.py) | CC0 1.0 | valley boulders (3 shapes), lakeside pebbles (2 shapes) |
 | `nature/orchard.glb` | 42 KB | original (tools/blender/nature/orchard.py) | CC0 1.0 | the farm's apple and cherry trees (trunk, stake, canopy, fruit, blossom) |
+| `nature/crops.glb` | 200 KB | original (tools/blender/nature/crops.py) | CC0 1.0 | the farm's crop clumps: wheat, canola, corn, potato, carrot, squash, bean, hay at every growth look, and stubble |

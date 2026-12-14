@@ -881,7 +881,47 @@ function vehicleDestination(v, type, target) {
       return dest;
     }
 
-// Walk to a vehicle, climb in, drive to a target, and park there
+// Climbing in is a step from beside the door (boardingSpot, ~1.9 u from the seat) into the seat: he must be
+// that close first. Nothing jumps him into a seat from wherever his walk stopped.
+const KELO_MOUNT_REACH = 3.2;
+function keloAtVehicle(v) {
+      if (!v || !state.botPos) return false;
+      if (Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z) <= KELO_MOUNT_REACH) return true;
+      const b = boardingSpot(v);
+      return Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) <= 1.2;
+    }
+// Walk up to it (a blocked or timed-out walk is tried again, a few times). True once he is beside it.
+async function keloWalkUpTo(v, timeoutMs = 60000, tries = 3) {
+      for (let i = 0; i < tries && !keloAtVehicle(v); i++) {
+        state.targetPos = boardingSpot(v);
+        await waitForArrival(timeoutMs);
+      }
+      return keloAtVehicle(v);
+    }
+// Put him at p: one small step when he is right there, otherwise he walks it (a blocked walk tried again a
+// few times). True once he is there; false leaves him where his walk stopped.
+async function keloGoTo(p, ms = 30000, tries = 3) {
+      if (Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) <= 1.0) {
+        state.botPos = { x: p.x, z: p.z }; state.targetPos = { x: p.x, z: p.z };
+        return true;
+      }
+      for (let i = 0; i < tries; i++) {
+        state.targetPos = { x: p.x, z: p.z };
+        if (await waitForArrival(ms)) return true;
+      }
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      return false;
+    }
+function keloCantReach(v) {
+      const name = String((v && v.name) || 'it').replace(/^(an?|the)\s+/i, '');
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      state.speechBubble = `I can't get over to the ${name} from here, so I'll leave it for now.`;
+      if (typeof renderAllUI === 'function') renderAllUI();
+      return false;
+    }
+
+// Walk to a vehicle, climb in, drive to a target, and park there. False (nothing driven) when he could not
+// get to it.
 async function driveVehicle(v, target, label) {
       const type = vehicleTypeFor(v.name);
       // Nothing parks on the runway field or its taxiway (js/agent.js)
@@ -889,7 +929,7 @@ async function driveVehicle(v, target, label) {
       state.targetPos = boardingSpot(v);
       state.moodTitle = `Walking to the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
       renderAllUI();
-      await waitForArrival(60000);
+      if (!(await keloWalkUpTo(v))) return keloCantReach(v);
       state.riding = v.id;
       state.ridingSpeed = type.speed;
       state.ridingMode = type.mode;
@@ -1094,15 +1134,22 @@ async function goBoating(originLabel = 'Out on the Lake') {
         renderAllUI();
         const dockBay = homeBayFor(boat);
         const dock = dockBay ? [dockBay.x, dockBay.z] : DOCK_SLOTS[0];
-        state.targetPos = { x: dock[0], z: dock[1] };
-        await waitForArrival(60000);
-        boat.x = dock[0];
-        boat.z = dock[1];
-        boat.rotY = dockBay ? dockBay.rotY : BOAT_ROT_Y;
+        const dockAt = { x: dock[0], z: dock[1] };
+        let docked = false;
+        for (let i = 0; i < 3 && !docked; i++) { state.targetPos = { ...dockAt }; docked = await waitForArrival(60000); }
         state.riding = null;
         state.ridingSpeed = 1;
         state.ridingMode = null;
-        state.botPos = boardingSpot(boat);
+        if (docked) {
+          boat.x = dock[0];
+          boat.z = dock[1];
+          boat.rotY = dockBay ? dockBay.rotY : BOAT_ROT_Y;
+          state.botPos = boardingSpot(boat);
+        } else {
+          // (he could not get back to the dock: the boat stays where he stopped it, and so does he)
+          boat.x = Math.round(state.botPos.x * 10) / 10;
+          boat.z = Math.round(state.botPos.z * 10) / 10;
+        }
         state.targetPos = { ...state.botPos };
         renderVehicles3D();
         state.diaryEntries.unshift({

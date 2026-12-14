@@ -40,14 +40,23 @@ function postMail(parcel) {
       return entry;
     }
 
+// Resolves true once he is really there (within the arrival tolerance of where he was sent), false when the
+// time ran out or the walk gave up on the way (walkGiveUp in js/scene.js stops him where he stands, which
+// ends the wait at once): a caller that then puts him somewhere must check this, never jump the gap.
+function arrivalNear(p) {
+      return Math.max(0.6, typeof arrivalRadius === 'function' ? arrivalRadius(p) + 0.15 : 0);
+    }
+function arrivedAt(p, slack = 0) {
+      return Boolean(p && state.botPos) && Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) < arrivalNear(p) + slack;
+    }
 function waitForArrival(timeoutMs = 15000) {
+      const goal = { x: state.targetPos.x, z: state.targetPos.z };
       return new Promise(resolve => {
         const started = Date.now();
         const check = () => {
           const d = Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z);
           // A target inside a building's footprint is reached at its edge (arrivalRadius in scene.js)
-          const near = Math.max(0.6, typeof arrivalRadius === 'function' ? arrivalRadius(state.targetPos) + 0.15 : 0);
-          if (d < near || Date.now() - started > timeoutMs) resolve();
+          if (d < arrivalNear(state.targetPos) || Date.now() - started > timeoutMs) resolve(arrivedAt(goal, 0.3));
           else setTimeout(check, 250);
         };
         check();

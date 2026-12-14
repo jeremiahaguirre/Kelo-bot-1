@@ -109,7 +109,7 @@ async function dropIntoPit(object3d, from, itemName = null) {
 
 // A vehicle he no longer wants: he drives it to the edge and it rolls over the rim
 async function sinkVehicleIntoPit(v) {
-      await driveVehicle(v, { x: PIT_EDGE.x - 3.4, z: PIT_EDGE.z }, `Driving the ${v.name.replace(/^(an?|the)\s+/i, '')} to the Disposal Pit`);
+      if ((await driveVehicle(v, { x: PIT_EDGE.x - 3.4, z: PIT_EDGE.z }, `Driving the ${v.name.replace(/^(an?|the)\s+/i, '')} to the Disposal Pit`)) === false) return false;
       // He climbs out and stands well back before giving it a push
       state.targetPos = { x: PIT_EDGE.x - 3.4, z: PIT_EDGE.z + 3.2 };
       await waitForArrival(20000);
@@ -144,7 +144,7 @@ async function disposeItem(name, why = '', originLabel = 'Clearing Things Out') 
         const vehicle = state.vehicles.find(v => v.name === item);
         let impact = null;
         if (vehicle) {
-          await sinkVehicleIntoPit(vehicle);
+          if ((await sinkVehicleIntoPit(vehicle)) === false) return false;   // (he could not get to it: it stays)
         } else {
           // Off the shelf if it's put away, otherwise it's already in his hands
           const shelved = typeof storedItems === 'function' && storedItems().some(i => i.name === item);

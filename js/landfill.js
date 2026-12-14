@@ -108,7 +108,7 @@ async function dumpIntoLake(truck, amount) {
       const f = activeLandFill();
       if (!f) return false;
       const edgeZ = f.z - f.r - 3.2;
-      await driveVehicle(truck, { x: f.x - 1.0, z: edgeZ }, 'Driving the dirt down to the lake to make new land');
+      if ((await driveVehicle(truck, { x: f.x - 1.0, z: edgeZ }, 'Driving the dirt down to the lake to make new land')) === false) return false;
       truck.rotY = Math.atan2(f.z - truck.z, -(f.x - truck.x));
       const tMesh = vehicleMeshes[truck.id];
       if (tMesh) tMesh.rotation.y = truck.rotY;

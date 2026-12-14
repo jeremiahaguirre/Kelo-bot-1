@@ -285,3 +285,29 @@ test('Valley Station: stairs (rise at most 0.19 m, 0.28 m treads) instead of a 1
   const lt = fs.readFileSync(path.join(ROOT, 'js', 'latrip.js'), 'utf8');
   assert.ok(lt.includes('y: p.y !== undefined ? p.y : i === st.ramp.length - 1 ? py'), 'his walk takes each step\'s height');
 });
+
+test('LA interiors are real size: 0.9 m counters and workbench, 0.74 m desks, 0.43 m seats, 2.3 m bus-shelter headroom', () => {
+  const rd = f => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');
+  const m = u => u / 1.6, CURB = 0.15;
+  const near = (v, lo, hi, what) => assert.ok(v >= lo && v <= hi, `${what}: ${v.toFixed(3)} m`);
+  // laCounter: base at LA_CURB + 0.05 in its parent, worktop at base + h + 0.06
+  assert.ok(/function laCounter\(parent, x, z, w, d, ry, mat, top, h = 1\.0\)/.test(rd('lashops.js')) && rd('lashops.js').includes('laBox(g, w, h, d, mat, 0, h / 2, 0);'));
+  const top = (h, floor) => m(CURB + 0.05 + h + 0.06 - floor);
+  const mo = rd('lamotors.js'), dt = rd('ladowntown.js');
+  [...mo.matchAll(/laCounter\(g, [^;]*, blue, white, ([\d.]+)\)/g)].forEach(c => near(top(+c[1], CURB + 0.06), 0.88, 0.92, 'Motors counter'));
+  near(top(+dt.match(/laCounter\(g, L\.cx \+ 4\.5, L\.cz, 4, 1\.0, Math\.PI \/ 2, wood, cream, ([\d.]+)\)/)[1], CURB), 0.88, 0.92, 'Cafe Solana counter');
+  near(top(+dt.match(/laCounter\(inner, 6\.0, -3\.5, 3\.6, 0\.9, 0, deskMat, M\.white, ([\d.]+)\)/)[1], 0), 0.88, 0.92, 'office reception');
+  // office desks and table: 0.92 + DK centre, 0.08 / 0.09 thick, in a group at the floor
+  const DK = +dt.match(/const DK = ([\d.]+);/)[1];
+  near(m(0.92 + DK + 0.04), 0.72, 0.76, 'office desk'); near(m(0.92 + DK + 0.045), 0.72, 0.76, 'conference table');
+  // Motors (F = floor): desks at F + 1.14 centre, workbench top F + 1.40 centre
+  assert.ok(mo.includes('laBox(g, 3.0, 0.08, 1.4, desk, x, F + 1.14, z)')); near(m(1.14 + 0.04), 0.72, 0.76, 'Motors desk');
+  assert.ok(mo.includes('laBox(g, 20.1, 0.08, 1.7, desk, 32, F + 1.40, S.z0 + 1.8)')); near(m(1.40 + 0.04), 0.88, 0.92, 'Motors workbench');
+  // chairs: seat top 0.69 over the floor, standing on it inside interior groups
+  near(m(0.64 + 0.05), 0.42, 0.46, 'chair seat');
+  assert.ok(/function intChairLA\(g, x, z, ry, onFloor = false\)/.test(mo) && (rd('lastudio.js').match(/intChairLA\([^;]*, true\)/g) || []).length === 2, 'studio chairs stand on their floor');
+  // bus shelter
+  const lc = rd('lacity.js');
+  near(m(+lc.match(/const canopyU = LA_CURB \+ ([\d.]+);/)[1]), 2.2, 2.5, 'shelter headroom');
+  near(m(0.68 + 0.04), 0.43, 0.47, 'shelter bench');
+});

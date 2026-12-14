@@ -16,6 +16,7 @@
 //     two buildings, North Apron (the hangar's door, the hall's back door, the runway field's taxiway).
 //     Paved roads also get a real surface (buildRoadSurfaces3D): asphalt, gravel shoulders and lines.
 
+const ROAD_CURB_H = 0.24;   // kerb height: 0.15 m at 1.6 units a metre (it was 0.13 units, 8 cm)
 const MAIN_STREET = { z: -7.4, w: 4.4, x0: -34, x1: 14.8 };   // (it turns south into the yard short of the Disposal Pit)
 const KELO_ROADS = [
   { id: 'main_street', name: 'Main Street', kind: 'gravel', w: MAIN_STREET.w,
@@ -249,14 +250,14 @@ function buildRoadSurfaces3D() {
         [-1, 1].forEach(sd => strip(r, smp, Math.min(sd * (h - S.edgeIn), sd * (h - S.edgeIn - S.edgeW)), Math.max(sd * (h - S.edgeIn), sd * (h - S.edgeIn - S.edgeW)), lineLift, 0xe8e6df, (p) => clear({ x: p.x + p.nx * sd * h, z: p.z + p.nz * sd * h }) && clear(p)));
         strip(r, smp, -S.centreW / 2, S.centreW / 2, lineLift, 0xe0b532, (p, i) => clear(p) && (p.s % (S.dash[0] + S.dash[1])) < S.dash[0]);
 
-        // Raised concrete curbs on town & yard paved streets
+        // Raised concrete curbs on town & yard paved streets: a real 0.15 m kerb (ROAD_CURB_H 0.24 units)
         if (CURB_ROADS.has(r.id)) {
           const curbClear = p => !inAnyJunction(r, p.x, p.z, 0.6);
           [-1, 1].forEach(sd => {
             const inner = sd * (h + 0.02), outer = sd * (h + 0.24);
             const a = Math.min(inner, outer), b = Math.max(inner, outer);
             const curbSideClear = p => curbClear({ x: p.x + p.nx * sd * h, z: p.z + p.nz * sd * h }) && curbClear(p);
-            strip(r, smp, a, b, mat + 0.13, 0xa29d94, curbSideClear);
+            strip(r, smp, a, b, mat + ROAD_CURB_H, 0xa29d94, curbSideClear);
             // Vertical curb face facing the road
             let prev = -1;
             smp.forEach(p => {
@@ -264,7 +265,7 @@ function buildRoadSurfaces3D() {
               const base = pos.length / 3;
               const x = p.x + p.nx * inner, z = p.z + p.nz * inner, y = ground(x, z) + mat;
               pushV(x, y, z, 0x7d7971, y * 0.35);
-              pushV(x, y + 0.13, z, 0x9b968d, (y + 0.13) * 0.35);
+              pushV(x, y + ROAD_CURB_H, z, 0x9b968d, (y + ROAD_CURB_H) * 0.35);
               if (prev >= 0) {
                 if (sd > 0) idx.push(prev, base, base + 1, prev, base + 1, prev + 1);
                 else idx.push(prev, prev + 1, base + 1, prev, base + 1, base);

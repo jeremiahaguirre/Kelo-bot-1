@@ -38,7 +38,10 @@ function keloModelWanted() {
 function keloModelRefresh() {
       if (typeof keloGroup === 'undefined' || !keloGroup || typeof equipKeloSkinLook !== 'function') return false;
       const id = (typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt && keloSkinBuilt.skin) || (typeof keloEquippedSkinId === 'function' ? keloEquippedSkinId() : 'classic');
-      return equipKeloSkinLook(id);
+      const ok = equipKeloSkinLook(id);
+      // in LA his parts must be on the LA layer at once (js/latrip.js also re-checks every half second)
+      if (typeof laTrip !== 'undefined' && laTrip && laTrip.inLA && typeof laKeloOnLayer === 'function') laKeloOnLayer();
+      return ok;
     }
 
 function setKeloModelOn(on) {

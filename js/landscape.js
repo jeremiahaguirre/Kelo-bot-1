@@ -342,6 +342,46 @@ function nearestTree(x, z) {
       return valleyTrees.filter(t => !t.removed && !t.hosting).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0] || null;
     }
 
+// --- Firewood from a felled tree, at its real wood volume ----------------------------------------------------
+// One "Firewood logs" item is one carried load: FIREWOOD_LOAD_M3 of split wood, stacked (an armload a strong
+// worker carries, about 45-55 kg of seasoned hardwood). Older saves' "Firewood logs" items are one load each.
+// The tree's wood: its stem as a cone-like solid, V = f x (pi/4) x D^2 x H (the standard stem-volume formula with
+// a form factor f; Husch, Beers & Kershaw, "Forest Mensuration"), f = 0.45 for a young open-grown broadleaf, plus
+// 15% for the limbs thick enough to burn, then x1.45 from solid to stacked (a cord, 128 ft^3 stacked, holds about
+// 85-90 ft^3 of solid wood: USDA Forest Service). D (at chest height) grows with the tree: 0.35 m at 8 m tall
+// (tools/blender/nature/trees.py). f, the limb share and the load are my estimates, not figures from those sources.
+const FIREWOOD_LOAD_M3 = 0.1, FIREWOOD_FORM = 0.45, FIREWOOD_LIMBS = 1.15, FIREWOOD_STACK = 1.45;
+function treeWood(heightM) {
+      const H = Math.max(0, Number(heightM) || 0), D = 0.35 * H / 8;
+      const solid = FIREWOOD_FORM * Math.PI / 4 * D * D * H * FIREWOOD_LIMBS, stacked = solid * FIREWOOD_STACK;
+      return { heightM: H, dbhM: D, solidM3: solid, stackedM3: stacked, loads: H > 0 ? Math.max(1, Math.round(stacked / FIREWOOD_LOAD_M3)) : 0 };
+    }
+// The standing tree's real height (metres) from its model, before it is felled
+function treeHeightM(tree) {
+      if (!tree || !tree.group) return 0;
+      const box = new THREE.Box3().setFromObject(tree.group);
+      return Math.max(0, (box.max.y - box.min.y) / (typeof SITE !== 'undefined' && SITE.unitsPerMetre ? SITE.unitsPerMetre : 1.6));
+    }
+// He carries the split wood load by load to the Storehouse door, where it waits to be put away (putAwayItems)
+async function carryFirewood(tree, loads) {
+      const S = (typeof TOWN_LOCATIONS !== 'undefined' && TOWN_LOCATIONS.storehouse) || null;
+      let carried = 0;
+      for (let i = 0; i < loads; i++) {
+        if (typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(buildItemModel3D('Firewood logs', { label: false }), 0, { inHand: true });
+        state.moodTitle = `Carrying firewood (${i + 1} of ${loads})`;
+        state.speechBubble = loads > 1 ? `Load ${i + 1} of ${loads} to the Storehouse.` : 'Taking the wood to the Storehouse.';
+        renderAllUI();
+        if (S) { state.targetPos = { x: S.x, z: S.z }; await waitForArrival(60000); }
+        if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        state.belongings.unshift({ name: 'Firewood logs', category: 'material', emoji: '🪵', from: 'a tree I chopped' });
+        state.unstoredItems.push('Firewood logs');
+        carried++;
+        // back to the woodpile for the next load
+        if (i < loads - 1 && S) { state.targetPos = { x: tree.x - 1.2, z: tree.z }; await waitForArrival(60000); }
+      }
+      return carried;
+    }
+
 async function chopTree(x = state.botPos.x, z = state.botPos.z, why = '', originLabel = 'Shaping the Valley') {
       const axe = hasItem(/^(?!.*pick ?ax).*(\baxe\b|hatchet)/i);
       if (!axe) {
@@ -372,6 +412,7 @@ async function chopTree(x = state.botPos.x, z = state.botPos.z, why = '', origin
           await new Promise(r => setTimeout(r, 700));
         }
         state.microPose = 'normal';
+        const wood = treeWood(treeHeightM(tree));
         state.speechBubble = 'Timber!';
         renderAllUI();
         // It topples away from him
@@ -381,11 +422,20 @@ async function chopTree(x = state.botPos.x, z = state.botPos.z, why = '', origin
         const e = { id: newEditId('chop'), type: 'chop', treeId: tree.id, x: tree.x, z: tree.z, at: Date.now(), why: String(why).slice(0, 160) };
         state.worldEdits.push(e);
         renderEdit(e);
-        state.belongings.unshift({ name: 'Firewood logs', category: 'material', emoji: '🪵', from: 'a tree I chopped' });
-        state.unstoredItems.push('Firewood logs');
-        state.fullness = Math.max(5, state.fullness - 4);
-        sayAndLog('Chopped down a tree', '🪓', 'Down it came. I kept the logs, and the stump can stay as a seat.',
-          `I chopped down a tree with my axe. ${why ? why + ' ' : ''}A stump is all that's left there now, and I stacked the logs to take home.`, originLabel);
+        // He bucks the trunk and limbs into rounds and splits them, one load at a time, then carries every load
+        state.moodTitle = 'Bucking and splitting the wood';
+        state.microPose = 'digging';
+        for (let i = 0; i < wood.loads; i++) {
+          state.speechBubble = `Splitting load ${i + 1} of ${wood.loads}...`;
+          renderAllUI();
+          await new Promise(r => setTimeout(r, 900));
+        }
+        state.microPose = 'normal';
+        const carried = await carryFirewood(tree, wood.loads);
+        e.firewood = { heightM: Math.round(wood.heightM * 10) / 10, stackedM3: Math.round(wood.stackedM3 * 100) / 100, loads: carried };
+        state.fullness = Math.max(5, state.fullness - 4 - carried);
+        sayAndLog('Chopped down a tree', '🪓', `Down it came: ${carried} load${carried === 1 ? '' : 's'} of firewood, and the stump can stay as a seat.`,
+          `I chopped down a tree with my axe, about ${Math.round(wood.heightM)} m tall. ${why ? why + ' ' : ''}I bucked and split it into about ${Math.round(wood.stackedM3 * 100) / 100} m³ of stacked firewood and carried it to the Storehouse in ${carried} load${carried === 1 ? '' : 's'}. A stump is all that's left there now.`, originLabel);
         return true;
       } finally {
         if (typeof setCarriedObject === 'function') setCarriedObject(null);

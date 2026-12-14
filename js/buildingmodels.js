@@ -20,7 +20,8 @@ const BUILDING_MODEL_DIR = 'assets/models/buildings/';
 const BUILDING_MODEL_FILES = {
   post_office: 'post-office.glb',
   cafe: 'cafe.glb',
-  cyber: 'netnode.glb'
+  cyber: 'netnode.glb',
+  house: 'house.glb'
 };
 const BUILDING_MODEL_NEAR = 260;        // world units from the camera before a building's file loads
 const BUILDING_MODEL_LOADS_AT_ONCE = 2;
@@ -36,31 +37,48 @@ let buildingModelTimer = null;
 
 // Hand a building's drawn shell over to its model. `hosts` names the groups the parts go in
 // ({ body: root, front: frontGroup, roof: roofGroup }); everything in `keep` stays as drawn.
-function buildingModelAttach(key, root, hosts, keep) {
+// opts (all optional):
+//   only      the objects that make up the shell (else every mesh in the hosts but `keep`); they go
+//             into one shell group in the first host
+//   mats      { '<material name in the file>': [material, tile in metres] }: the building's own
+//             material instances (so its cutaway fades, night glow and so on carry on)
+//   hooks     { '<material name>': fn }: onBeforeRender for the model's meshes with that material
+//   mergeSkip a function giving objects the shell's merge must leave alone (e.g. cutaway roofs)
+//   onPart    fn(partName, node) once a part of the model is in place
+function buildingModelAttach(key, root, hosts, keep, opts = {}) {
       const file = BUILDING_MODEL_FILES[key];
       if (!file || !root || !hosts || typeof THREE === 'undefined') return null;
       const keepSet = new Set();
       (keep || []).forEach(o => { if (o && o.isObject3D) o.traverse(c => keepSet.add(c)); });
       const hostSet = new Set(Object.values(hosts).filter(Boolean));
       root.updateMatrixWorld(true);
-      const site = { key, file, root, parts: {}, state: 'waiting' };
-      Object.entries(hosts).forEach(([part, host]) => {
-        if (!host) return;
-        const meshes = [];
-        const walk = o => o.children.forEach(c => {
-          if (keepSet.has(c) || hostSet.has(c) || (c.userData && c.userData.buildingShell)) return;
-          if (c.isMesh) meshes.push(c);
-          else walk(c);
-        });
-        walk(host);
+      const site = { key, file, root, parts: {}, state: 'waiting', opts };
+      const makeShell = (host, meshes) => {
         const shell = new THREE.Group();
         shell.userData.buildingShell = key;
         host.add(shell);
         meshes.forEach(m => shell.attach(m));
         // The shell is joined per material as before (it no longer sits where the host's own join looks)
-        if (typeof mergeStaticMeshesSoon === 'function') mergeStaticMeshesSoon(shell);
-        site.parts[part] = { host, shell };
-      });
+        if (typeof mergeStaticMeshesSoon === 'function') mergeStaticMeshesSoon(shell, opts.mergeSkip || []);
+        return shell;
+      };
+      if (opts.only) {
+        const first = Object.values(hosts).find(Boolean);
+        const shell = makeShell(first, opts.only.filter(o => o && o.isObject3D && !keepSet.has(o)));
+        Object.entries(hosts).forEach(([part, host]) => { if (host) site.parts[part] = { host, shell }; });
+      } else {
+        Object.entries(hosts).forEach(([part, host]) => {
+          if (!host) return;
+          const meshes = [];
+          const walk = o => o.children.forEach(c => {
+            if (keepSet.has(c) || hostSet.has(c) || (c.userData && c.userData.buildingShell)) return;
+            if (c.isMesh) meshes.push(c);
+            else walk(c);
+          });
+          walk(host);
+          site.parts[part] = { host, shell: makeShell(host, meshes) };
+        });
+      }
       buildingModelSites.push(site);
       if (!buildingModelTimer) {
         buildingModelTimer = typeof perfEvery === 'function' ? perfEvery(700, buildingModelCheck) : setInterval(buildingModelCheck, 700);
@@ -165,6 +183,8 @@ function buildingModelMaterials(tmpl) {
 // Put the model's parts in place of the drawn shell. A part the file lacks keeps its drawn shell.
 function buildingModelApply(site, tmpl) {
       const k = 1.6 / (Math.abs(site.root.scale.x) || 1);
+      const { mats = {}, hooks = {}, onPart } = site.opts || {};
+      const placed = [];
       Object.entries(site.parts).forEach(([part, p]) => {
         const node = tmpl.getObjectByName(part);
         if (!node) return;
@@ -173,10 +193,24 @@ function buildingModelApply(site, tmpl) {
         copy.quaternion.identity();
         copy.scale.setScalar(k);
         copy.userData.buildingModel = site.file;
+        copy.traverse(o => {
+          if (!o.isMesh || !o.material) return;
+          const name = o.material.name || '';
+          if (mats[name]) {
+            const [m, tile] = mats[name];
+            if ((m.map || m.bumpMap) && typeof worldScaleUVs === 'function') worldScaleUVs(o.geometry, tile || 1.25);
+            o.material = m;
+          }
+          if (hooks[name]) o.onBeforeRender = hooks[name];
+        });
         p.host.add(copy);
-        p.shell.visible = false;
         p.model = copy;
+        placed.push([part, copy]);
       });
+      if (!placed.length) { site.state = 'failed'; return; }
+      // The drawn shell goes once the model is in (one shell can serve several parts)
+      Object.values(site.parts).forEach(p => { if (p.model || site.opts.only) p.shell.visible = false; });
       site.state = 'shown';
+      if (typeof onPart === 'function') placed.forEach(([part, copy]) => { try { onPart(part, copy); } catch (e) { console.warn('building model part', e); } });
       document.dispatchEvent(new CustomEvent('kelo-building-model', { detail: { key: site.key, file: site.file } }));
     }

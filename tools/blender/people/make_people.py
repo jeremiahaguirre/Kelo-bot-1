@@ -282,7 +282,8 @@ def build_body(P, J, rig):
     paint(nose, lambda v: skin); weigh(nose, rig, ['head'], fixed='head'); parts.append(nose)
     for s in (1, -1):
         e = ellipsoid('eye', hc + Vector((s * 0.017 * H, -0.050 * H, 0.008 * H)), (0.0065 * H, 0.004 * H, 0.0045 * H), 6, 4)
-        paint(e, lambda v: srgb(0x1b1b1b)); weigh(e, rig, ['head'], fixed='head'); parts.append(e)
+        # (eyes darker than any outfit colour: js/lacrowd.js recolours clothes by their colour)
+        paint(e, lambda v: srgb(0x0a0a0a)); weigh(e, rig, ['head'], fixed='head'); parts.append(e)
         ear = ellipsoid('ear', hc + Vector((s * 0.044 * H, 0.002 * H, 0.0)), (0.005 * H, 0.010 * H, 0.016 * H), 6, 4)
         paint(ear, lambda v: skin); weigh(ear, rig, ['head'], fixed='head'); parts.append(ear)
     # hair
@@ -529,6 +530,9 @@ def build(P):
     rig.animation_data.action = None; reset_pose(rig)
     rig['walkMps'] = round(walk_mps, 4)       # the walk clip's ground speed at normal playback, m/s
     rig['heightM'] = P['H']
+    # the clothes' colours as stored in the vertices (linear), so the game can dress each copy differently
+    rig['topLin'] = [round(x, 4) for x in srgb(P['top'])[:3]]
+    rig['bottomLin'] = [round(x, 4) for x in srgb(P['bottom'])[:3]]
     rig['seatM'] = SEAT_H
     rig['driveHipM'] = DRIVE_H           # the drive clip's hip point above the origin (the car floor)
     tris = sum(len(p.vertices) - 2 for p in body.data.polygons)

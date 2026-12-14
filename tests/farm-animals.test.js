@@ -526,3 +526,165 @@ describe('farm hauler: leaving with every spot in view (post-merge 2)', () => {
     assert.equal(r.removed, true);
   });
 });
+
+// Review of fix/animals-followup: one parked rig at most, taken over by the next visit; the sale back-off
+describe('farm hauler: one parked rig, never moved; smooth paths; the sale back-off', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const sceneSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'scene.js'), 'utf8');
+  function setupP() {
+    const THREE = require('three');
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/seasons.js', 'js/agenda.js', 'js/farmdata.js', 'js/farmland.js', 'js/farmmodels.js', 'js/farm.js', 'js/farmlife.js', 'js/farm2models.js', 'js/farm2.js', 'js/farm2year.js', 'js/farm2view.js', 'js/farmhaul.js'], { THREE });
+    runInCtx(ctx, sceneSrc.slice(sceneSrc.indexOf('var keloFrameWaiters'), sceneSrc.indexOf('function runKeloFrameHooks')));
+    runInCtx(ctx, `
+      globalThis.farmDayNow = () => 180; globalThis.getAnalyticalGroundHeight = () => 0;
+      globalThis.farmDayInfo = d => ({ day: d, doy: 180, season: 'Summer', frozen: false, heat: 0.8, rainH: 0 });
+      globalThis.worldNow = () => ({ year: 1, day: 180, season: 'Summer', hour: 12, isNight: false });
+      globalThis.savePersistentBrainState = () => {}; globalThis.renderAllUI = () => {};
+      window.farmFastFactor = 40;
+      state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES[0] };
+      state.farm.mixed = farm2Default(); state.farm.mixed.startedAt = 1;
+      farmGroup = new THREE.Group();
+      globalThis.camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 9000);
+      camera.position.set(190, 3000, -20); camera.lookAt(190, 0, -20.1); camera.updateMatrixWorld();   // everything in view
+      FARM_HAUL_WAIT.leave = 300; FARM_HAUL_WAIT.in = 300; FARM_HAUL_WAIT.giveUp = 2000;
+    `);
+    return ctx;
+  }
+  it('a parked rig in view is never moved: the next visit is called off, and once it has gone out of view a fresh rig comes (never two)', { timeout: 120000 }, async (t) => {
+    const ctx = setupP();
+    const r = await runInCtx(ctx, `(async () => {
+      const rigs = () => farmGroup.children.filter(c => c.userData && c.userData.haulRig).length;
+      let maxRigs = 0; const watch = setInterval(() => { maxRigs = Math.max(maxRigs, rigs()); }, 20);
+      FARM_HAUL_WAIT.in = 500;
+      farmHaulEnsure3D();
+      await farmHaulLeave(farmHaulLegs());                    // the leave times out: parked out on the road
+      const pk = farmHaulV.parked, at = { x: pk.truck.position.x, z: pk.truck.position.z, ry: pk.truck.rotation.y };
+      farm2AnimalsArrive('dairy', 1);
+      const t0 = Date.now(), first = await farmHaulVisit({ unload: [{ kind: 'dairy', qty: 1 }] });   // it is in view
+      const calledOffMs = Date.now() - t0;
+      const unmoved = Math.hypot(pk.truck.position.x - at.x, pk.truck.position.z - at.z) < 1e-9 && pk.truck.rotation.y === at.ry;
+      const stillParked = farmHaulV.parked === pk;
+      // the camera turns away: the parked rig goes; the next visit builds a fresh one and delivers
+      camera.lookAt(190, 0, 3000); camera.updateMatrixWorld();
+      const t1 = Date.now(); while (farmHaulV.parked && Date.now() - t1 < 20000) await new Promise(res => setTimeout(res, 100));
+      const second = await farmHaulVisit({ unload: [{ kind: 'dairy', qty: 1 }] });
+      const t2 = Date.now(); while (farmHaulBusy && Date.now() - t2 < 60000) await new Promise(res => setTimeout(res, 100));
+      clearInterval(watch);
+      return { first, calledOffMs, unmoved, stillParked, parkedGone: pk.truck.parent === null, fresh: farmHaulV.truck !== pk.truck, delivered: Boolean(second && second.cattle && second.cattle.length), maxRigs };
+    })()`);
+    t.diagnostic(JSON.stringify(r));
+    assert.equal(r.first, false, 'called off while the parked rig is in view');
+    assert.equal(r.unmoved, true, 'the parked rig did not move');
+    assert.equal(r.stillParked, true);
+    assert.equal(r.parkedGone, true, 'it went once out of view');
+    assert.equal(r.fresh, true); assert.equal(r.delivered, true);
+    assert.equal(r.maxRigs, 2, 'never more than one truck and one trailer');
+  });
+  it('a parked rig with sold cattle aboard: the next visit is called off at once (no long hold)', { timeout: 30000 }, async () => {
+    const ctx = setupP();
+    const r = await runInCtx(ctx, `(async () => {
+      farmHaulEnsure3D();
+      farmHaulV.aboard = [{ id: 'x1', boarded: true }];
+      await farmHaulLeave(farmHaulLegs());
+      const t0 = Date.now(), got = await farmHaulVisit({ unload: [] });
+      const out = { got, ms: Date.now() - t0, busy: farmHaulBusy };
+      // (then the camera turns away and the parked rig goes, so nothing is left waiting)
+      camera.lookAt(190, 0, 3000); camera.updateMatrixWorld();
+      const t1 = Date.now(); while (farmHaulV.parked && Date.now() - t1 < 20000) await new Promise(res => setTimeout(res, 100));
+      return { ...out, parkedGone: !farmHaulV.parked };
+    })()`);
+    assert.equal(r.got, false);
+    assert.ok(r.ms < 1500, `called off in ${r.ms} ms`);
+    assert.equal(r.busy, false);
+    assert.equal(r.parkedGone, true);
+  });
+  it('the paths a visit drives are smooth on both sites: no heading change over 30° per 0.5 u, no backwards slide', (t) => {
+    const out = [];
+    for (const site of [0, 1]) {
+      const ctx = setupP();
+      const r = JSON.parse(runInCtx(ctx, `(() => {
+        state.farm.site = { ...FARM_SITE_CANDIDATES[${site}] };
+        const legs = farmHaulLegs(), R = farmHaulRoads();
+        const paths = { in: R ? R.into.concat(legs.into.slice(1)) : legs.into, out: farmHaulOutPath(legs) };
+        const res = {};
+        for (const [k, P] of Object.entries(paths)) {
+          const L = farmHaulLen(P); let prev = null, maxT = 0, maxR = 0, back = 0;
+          const ang = (a, b) => { let d = Math.abs(a - b); if (d > Math.PI) d = 2 * Math.PI - d; return d * 180 / Math.PI; };
+          for (let s = 0; s <= L; s += 0.5) {
+            const T = farmHaulPose(P, s, false), c = { fx: T.f.x, fz: T.f.z, ht: Math.atan2(T.f.z - T.h.z, T.f.x - T.h.x), hl: Math.atan2(T.h.z - T.r.z, T.h.x - T.r.x) };
+            if (prev) {
+              maxT = Math.max(maxT, ang(c.ht, prev.ht)); maxR = Math.max(maxR, ang(c.hl, prev.hl));
+              const along = (c.fx - prev.fx) * Math.cos(prev.ht) + (c.fz - prev.fz) * Math.sin(prev.ht);
+              back = Math.min(back, along);
+            }
+            prev = c;
+          }
+          res[k] = { L: Math.round(L), maxTruckDeg: Math.round(maxT * 10) / 10, maxTrailerDeg: Math.round(maxR * 10) / 10, mostBackwards: Math.round(back * 1000) / 1000 };
+        }
+        return JSON.stringify({ site: farmSite().id, res });
+      })()`));
+      out.push(r);
+    }
+    t.diagnostic(JSON.stringify(out));
+    for (const r of out) for (const k of ['in', 'out']) {
+      assert.ok(r.res[k].maxTruckDeg <= 30, `${r.site} ${k}: truck ${r.res[k].maxTruckDeg}°`);
+      assert.ok(r.res[k].maxTrailerDeg <= 30, `${r.site} ${k}: trailer ${r.res[k].maxTrailerDeg}°`);
+      assert.ok(r.res[k].mostBackwards >= -0.01, `${r.site} ${k}: slid backwards ${r.res[k].mostBackwards} u`);
+    }
+  });
+  it('the rig never drives over a crop field on either site (truck front, hitch and trailer rear every 0.5 u)', (t) => {
+    const out = [];
+    for (const site of [0, 1]) {
+      const ctx = setupP();
+      out.push(JSON.parse(runInCtx(ctx, `(() => {
+        state.farm.site = { ...FARM_SITE_CANDIDATES[${site}] };
+        const legs = farmHaulLegs(), R = farmHaulRoads();
+        const fields = FARM_FIELDS_LAYOUT.map(L => ({ id: L.id, r: farmFieldRect(L) }));
+        const paths = { in: R ? R.into.concat(legs.into.slice(1)) : legs.into, back: legs.back, out: farmHaulOutPath(legs) };
+        const res = {};
+        for (const [k, P] of Object.entries(paths)) {
+          const L = farmHaulLen(P), rev = k === 'back'; let n = 0, inside = 0; const hits = {};
+          for (let s = 0; s <= L; s += 0.5) {
+            const T = farmHaulPose(P, s, rev);
+            for (const p of [T.f, T.h, T.r]) {
+              n++;
+              const f = fields.find(f => p.x > f.r.x0 && p.x < f.r.x1 && p.z > f.r.z0 && p.z < f.r.z1);
+              if (f) { inside++; hits[f.id] = (hits[f.id] || 0) + 1; }
+            }
+          }
+          res[k] = { samples: n, inside, hits };
+        }
+        return JSON.stringify({ site: farmSite().id, res });
+      })()`)));
+    }
+    t.diagnostic(JSON.stringify(out));
+    for (const r of out) for (const k of ['in', 'back', 'out']) {
+      assert.ok(r.res[k].samples > 100, `${r.site} ${k}: sampled`);
+      assert.equal(r.res[k].inside, 0, `${r.site} ${k}: rig samples inside a crop field ${JSON.stringify(r.res[k].hits)}`);
+    }
+  });
+  it('the look edge fade only counts when its fog patch is on (LOOK_FOG_OK)', () => {
+    const ctx = setupP();
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      camera.far = 2400; globalThis.LOOK = { edgeFade: { from: 1750, to: 2350 } };
+      globalThis.LOOK_FOG_OK = true; const on = farmHaulGoneDepth();
+      globalThis.LOOK_FOG_OK = false; const off = farmHaulGoneDepth();
+      return JSON.stringify({ on, off });
+    })()`));
+    assert.equal(r.on, 2350, 'patch on: everything is fog by 2350');
+    assert.equal(r.off, 2400, 'patch off: the far plane only');
+  });
+  it('a sale whose hauler cannot come backs off 10 minutes (he is not walked to the pen every 30 s)', { timeout: 30000 }, async () => {
+    const ctx = setupP();
+    const r = await runInCtx(ctx, `(async () => {
+      window.farmFastFactor = 1;
+      globalThis.farmGo = async () => true;
+      globalThis.farmHaulVisit = async () => false;
+      const X = farm2State(); const a = farm2NewAnimal('dairy'); X.herd = [a]; farm2Remove([a.id], 'sold', 'a neighbour');
+      const t0 = Date.now(), res = await farm2ShipDepartures();
+      return { type: res.type, waitMin: res.until ? (res.until - t0) / 60000 : 0 };
+    })()`);
+    assert.equal(r.type, 'time');
+    assert.ok(r.waitMin > 9.9 && r.waitMin < 10.1, `backs off ${r.waitMin.toFixed(2)} min`);
+  });
+});

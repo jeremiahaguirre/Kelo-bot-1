@@ -36,7 +36,8 @@ const LA_PLAN = {
 const LA_COAST = { pivotPy: 380, slope: Math.tan(22 * Math.PI / 180) };
 function laShorePx(py) { return LA_PLAN.shore - Math.max(0, py - LA_COAST.pivotPy) * LA_COAST.slope; }
 // How far past the map's south edge the land goes on, low-detail, into the haze (Jeremiah, 2026-12-14, "choose what is
-// best"): the ground skirt, the surf and the sea's depth map all reach this far, as the sea itself does (300 past it)
+// best"): the ground skirt, the surf and the sea's depth map all reach this far, as the sea itself does (300 past it);
+// the hills' skirt past the north edge goes as far
 const LA_SOUTH_REACH = 300;
 // The promenade (a boardwalk along the top of the sand, sheet x 318 to the sand's top at 345, y 380 to 1450): LA-local
 function laPromenadePlan() { return { x0: laSheet(318, 0).x, x1: laSheet(LA_PLAN.sandEnd, 0).x, z0: laSheet(0, 380).z, z1: laSheet(0, 1450).z }; }
@@ -264,27 +265,60 @@ function laGroundWeathering(W) {
       });
     }
 
-// A piece of LA's ground (w by d, centred on cx, cz; LA-local): its heights from laGroundLocal, its colours (hills,
-// sand and wet sand, the track cutting, the town's ground) with a little noise, its uvs for the terrain detail
-function laGroundGeometry(w, d, nx, nz, cx, cz) {
-      const geo = new THREE.PlaneGeometry(w, d, nx, nz).rotateX(-Math.PI / 2);
-      const pos = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(pos.count * 3);
-      const c = new THREE.Color();
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i) + cx, z = pos.getZ(i) + cz;
-        const y = laGroundLocal(x, z);
-        pos.setXYZ(i, x, y, z);
-        if (uv) uv.setXY(i, x * 0.08, z * 0.08);
-        const px = x / LA_K + 1000, py = z / LA_K + 746;
-        const n = Math.sin(x * 0.13) * Math.cos(z * 0.13) * 0.06 + Math.sin((x + z) * 0.31) * 0.03;
-        if (py < LA_PLAN.hillsFoot && y > 0.4) c.setHex(y > 8 ? 0x8f7f52 : 0x7c8f4b);
-        else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb59c69 : 0xe4cf9b);
-        else if (laCuttingAt(px, py) !== null) c.setHex(0x6d6860);
-        else c.setHex(0x88847d);
-        c.offsetHSL(0, n * 0.25, n);
-        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+// A piece of LA's ground from x0 to x1 and z0 to z1 (LA-local), nz rows and columns about step apart: its heights
+// from laGroundLocal, its colours (hills, sand and wet sand, the track cutting, the town's ground) with a little
+// noise, its uvs for the terrain detail. Each row's columns are laid so that one falls exactly on the waterline
+// (laBeachEdge, on the slant south of the bend) and one on the sand's top edge (sheet x 345), wherever those lie
+// inside the piece in every row: the sea meets the sand along the triangles' own edges, a straight line, not in
+// steps across a square grid's cells (each row's columns spread evenly between those two and the piece's ends)
+// (zSpan: the z range the columns are counted over, the same for pieces that meet, so their edges share vertices)
+function laGroundGeometry(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
+      const top = laSheet(LA_PLAN.sandEnd, 0).x, zp = laSheet(0, LA_COAST.pivotPy).z;
+      // (the anchors inside the piece in every row: the waterline, then the sand's top)
+      const zs = [zSpan[0], zSpan[1], Math.max(zSpan[0], Math.min(zSpan[1], zp))];
+      const inside = f => zs.every(z => { const x = f(z); return x > x0 + 0.5 && x < x1 - 0.5; });
+      const anchors = [z => laBeachEdge(z), () => top].filter(inside);
+      const at = z => [x0].concat(anchors.map(f => f(z)), [x1]);
+      // (columns in each stretch between anchors: enough for the widest row at about step apart)
+      const counts = [];
+      for (let k = 0; k < anchors.length + 1; k++) {
+        let wMax = 0;
+        zs.forEach(z => { const A = at(z); wMax = Math.max(wMax, A[k + 1] - A[k]); });
+        counts.push(Math.max(1, Math.ceil(wMax / step)));
       }
+      const nx = counts.reduce((a, b) => a + b, 0), cols = nx + 1, rows = nz + 1;
+      const posA = new Float32Array(cols * rows * 3), uvA = new Float32Array(cols * rows * 2), col = new Float32Array(cols * rows * 3);
+      const c = new THREE.Color();
+      for (let j = 0; j < rows; j++) {
+        const z = z0 + (z1 - z0) * j / nz, A = at(z);
+        let i = 0;
+        for (let k = 0; k < counts.length; k++) for (let m = (k === 0 ? 0 : 1); m <= counts[k]; m++, i++) {
+          const x = A[k] + (A[k + 1] - A[k]) * m / counts[k], v = j * cols + i;
+          const y = laGroundLocal(x, z);
+          posA[v * 3] = x; posA[v * 3 + 1] = y; posA[v * 3 + 2] = z;
+          uvA[v * 2] = x * 0.08; uvA[v * 2 + 1] = z * 0.08;
+          const px = x / LA_K + 1000, py = z / LA_K + 746;
+          const n = Math.sin(x * 0.13) * Math.cos(z * 0.13) * 0.06 + Math.sin((x + z) * 0.31) * 0.03;
+          if (py < LA_PLAN.hillsFoot && y > 0.4) c.setHex(y > 8 ? 0x8f7f52 : 0x7c8f4b);
+          else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb59c69 : 0xe4cf9b);
+          else if (laCuttingAt(px, py) !== null) c.setHex(0x6d6860);
+          else c.setHex(0x88847d);
+          c.offsetHSL(0, n * 0.25, n);
+          col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
+        }
+      }
+      // (two triangles a cell, facing up: rows run +z, columns +x)
+      const idx = new (cols * rows > 65535 ? Uint32Array : Uint16Array)(nx * nz * 6);
+      let t = 0;
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const a = j * cols + i, b = a + 1, d = a + cols, e = d + 1;
+        idx[t++] = a; idx[t++] = d; idx[t++] = b; idx[t++] = b; idx[t++] = d; idx[t++] = e;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(posA, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvA, 2));
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setIndex(new THREE.BufferAttribute(idx, 1));
       geo.computeVertexNormals();
       return geo;
     }
@@ -356,11 +390,13 @@ function laWorldDispose(W) {
 // and the sea
 function laBuildGround(W, ext) {
       const M = laMaterials();
-      const sx = ext.maxX - ext.minX, sz = ext.maxZ - ext.minZ;
-      const nx = 210, nz = 160;
-      // (120 units wider on the west, where the diagonal coast's sand runs out past the map's edge in the south)
-      const cx = (ext.minX + ext.maxX) / 2 - 60, cz = (ext.minZ + ext.maxZ) / 2;
-      const geo = laGroundGeometry(sx + 240, sz + 120, nx + 12, nz, cx, cz);
+      const sz = ext.maxZ - ext.minZ, cz = (ext.minZ + ext.maxZ) / 2;
+      // (from 304 units west of the map, where the slanted waterline has run to by the far end of the south skirt, to
+      // 60 east of it; 60 past the map north and south, a cell about 4.8 units; the skirts north and south carry it on
+      // with the same columns, their rows 16 apart, so where they meet the vertices are the same)
+      const gx0 = ext.minX - 304, gx1 = ext.maxX + 60, gz0 = ext.minZ - 60, gz1 = ext.maxZ + 60, step = 4.83;
+      const span = [ext.minZ - LA_SOUTH_REACH, ext.maxZ + LA_SOUTH_REACH];
+      const geo = laGroundGeometry(gx0, gx1, gz0, gz1, step, 160, span);
       const norMap = laPbrCache['rock_face_03_nor_gl'] || (typeof finishTexture === 'function' ? finishTexture('stone') : null);
       const rghMap = laPbrCache['rock_face_03_rough'] || null;
       // the home terrain shader (js/lalook.js): dirt patches, scree and rock up the hills, sand and wet sand,
@@ -378,12 +414,18 @@ function laBuildGround(W, ext) {
       ground.name = 'la-ground';
       if (gMat.userData.laLook) ground.userData.fx = 'LA ground blend';
       W.group.add(ground);
-      // the skirt: the same ground on past the south edge (from where the mesh ends, 60 past it, to LA_SOUTH_REACH),
-      // a vertex every 8 units or so (beach, waterline, the flat back of the town), fading into the haze
-      const skL = LA_SOUTH_REACH - 60, skirt = new THREE.Mesh(laGroundGeometry(sx + 240, skL, 56, Math.ceil(skL / 8), cx, ext.maxZ + 60 + skL / 2), gMat);
-      skirt.receiveShadow = true;
-      skirt.name = 'la-ground-skirt';
-      W.group.add(skirt);
+      // the skirts: the same ground on past the south edge (beach, waterline, the flat back of the town) and the north
+      // edge (the hills), from where the mesh ends, 60 past the map, to LA_SOUTH_REACH, as far as the sea goes, fading
+      // into the haze; and west of them all the sea floor out to the sea's own west edge, 40-unit cells under deep
+      // water (seen faintly through it: without it the floor ended in a line across the sea)
+      const skL = LA_SOUTH_REACH - 60, skN = Math.ceil(skL / 16), seaW = laSheet(LA_PLAN.shore, 0).x - 890;
+      [['la-ground-skirt', gx0, gx1, gz1, gz1 + skL, step, skN], ['la-ground-skirt-n', gx0, gx1, gz0 - skL, gz0, step, skN],
+        ['la-ground-seabed', seaW, gx0, ext.minZ - LA_SOUTH_REACH, ext.maxZ + LA_SOUTH_REACH, 40, Math.ceil((sz + 2 * LA_SOUTH_REACH) / 40)]].forEach(([name, a, b, c0, c1, st, n]) => {
+        const m = new THREE.Mesh(laGroundGeometry(a, b, c0, c1, st, n, name === 'la-ground-seabed' ? [c0, c1] : span), gMat);
+        m.receiveShadow = true;
+        m.name = name;
+        W.group.add(m);
+      });
       // the Pacific with animated wave ripples & shoreline surf
       // (the home water shader with LA's own depth map: reflections, sun glitter, shore foam, rain rings; js/lalook.js)
       const seaMat = (typeof laLookSeaMaterial === 'function' && laLookSeaMaterial(W)) || M.sea;

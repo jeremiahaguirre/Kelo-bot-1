@@ -31,7 +31,8 @@ const VGLB_MODELS = [
   { fn: 'bicycleModel', file: 'bike.glb' },
   { fn: 'snowmobileModel', file: 'snowmobile.glb' },
   { fn: 'helicopterModel', file: 'helicopter.glb' },
-  { fn: 'hotAirBalloonModel', file: 'balloon.glb' }
+  { fn: 'hotAirBalloonModel', file: 'balloon.glb' },
+  { fn: 'BUILD_MODELS.ultralight', file: 'ultralight.glb', args: 'staged: one node per build piece' }
 ];
 
 const vglbFiles = new Map();     // file -> { scene, failed, promise, waiting: [] }
@@ -258,7 +259,7 @@ function vglbTick() {
         if (rec && rec.scene) {
           vglbPending.splice(i, 1);
           let ok = false;
-          try { ok = vglbApply(job.wrap, job.file, rec.scene); } catch (e) { vglbWarn(job.file + ': ' + e.message); }
+          try { ok = (job.apply || vglbApply)(job.wrap, job.file, rec.scene); } catch (e) { vglbWarn(job.file + ': ' + e.message); }
           job.resolve(ok);
           continue;
         }
@@ -271,11 +272,12 @@ function vglbTick() {
     }
 
 // Ask for a drawn model to get its GLB look once the file is loaded
-function vglbRequest(wrap, file) {
-      if (!wrap || !wrap.userData || !wrap.userData.mini || typeof THREE === 'undefined') return wrap;
+// (apply: how to swap it in; a staged build's is deferred, so the builder's caller finishes setting it up first)
+function vglbRequest(wrap, file, apply = null) {
+      if (!wrap || !wrap.userData || (!apply && !wrap.userData.mini) || typeof THREE === 'undefined') return wrap;
       const rec = vglbFiles.get(file);
       if (rec && rec.failed) return wrap;
-      if (rec && rec.scene) {
+      if (rec && rec.scene && !apply) {
         try { vglbApply(wrap, file, rec.scene); } catch (e) { vglbWarn(file + ': ' + e.message); }
         return wrap;
       }
@@ -283,9 +285,70 @@ function vglbRequest(wrap, file) {
       const p = new Promise(r => { resolve = r; });
       // thumbnails wait for it (js/realmodels.js realModelsPending), but never for long
       wrap.userData.realModelPending = Promise.race([p, new Promise(r => setTimeout(r, 8000))]).then(() => { wrap.userData.realModelPending = null; });
-      vglbPending.push({ wrap, file, resolve, since: Date.now() });
+      vglbPending.push({ wrap, file, resolve, since: Date.now(), apply });
       if (!vglbTimer && typeof setInterval === 'function') vglbTimer = setInterval(vglbTick, 500);
       return wrap;
+    }
+
+// --- Staged builds (the airplane Kelo-1 builds, js/buildmodels.js) --------------------------------------
+// The build model lists its pieces per sub-assembly in the order they go on (root.userData.parts), and the build
+// shows the first so many of each. Its GLB has one node per piece, <sub>_<n>, modelled in the model's own frame:
+// each hangs on its drawn piece (so it shows exactly when that piece does), and the drawn piece keeps its material
+// but draws nothing. GLB meshes whose material is named 'drawn' use the drawn piece's own material, so the build's
+// paint stages (bare steel to primer, fabric white to silver to yellow) still show. Every sub-assembly must have
+// exactly as many nodes as pieces, each near its piece, or nothing changes.
+function vglbApplyStaged(root, file, glbRoot) {
+      const parts = root.userData && root.userData.parts;
+      if (!parts) return false;
+      glbRoot.updateMatrixWorld(true);
+      root.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+      const plan = [], box = new THREE.Box3(), c1 = new THREE.Vector3(), c2 = new THREE.Vector3();
+      for (const [sub, list] of Object.entries(parts)) {
+        if (glbRoot.getObjectByName(`${sub}_${list.length}`)) { vglbWarn(`${file}: more ${sub} pieces than drawn`); return false; }
+        for (let i = 0; i < list.length; i++) {
+          const node = glbRoot.getObjectByName(`${sub}_${i}`), piece = list[i];
+          if (!node) { vglbWarn(`${file}: no ${sub}_${i}`); return false; }
+          // the piece's centre (in the model's frame) and the node's must agree
+          box.makeEmpty(); piece.traverse(o => { if (o.isMesh) box.expandByObject(o); });
+          if (box.isEmpty()) continue;
+          box.getCenter(c1).applyMatrix4(inv);
+          box.setFromObject(node).getCenter(c2);
+          if (c1.distanceTo(c2) > 0.05) { vglbWarn(`${file}: ${sub}_${i} is ${c1.distanceTo(c2).toFixed(3)} m from its drawn piece`); return false; }
+          plan.push({ node, piece });
+        }
+      }
+      plan.forEach(({ node, piece }) => {
+        const holder = new THREE.Group();
+        holder.name = 'vglb:' + node.name;
+        holder.userData.vglb = true;
+        holder.matrixAutoUpdate = false;
+        holder.matrix.copy(piece.matrix).invert();           // the node is in the model's frame, the piece in its own
+        const own = piece.isMesh ? piece.material : null;
+        // the drawn piece (and any meshes inside it) keeps its place, geometry (the paint step reads its type) and
+        // material, but draws nothing (each piece's geometry is its own)
+        piece.traverse(o => { if (o.isMesh && !o.userData.vglb) { o.geometry.setDrawRange(0, 0); o.userData.vglbHidden = true; } });
+        node.children.forEach(c => {
+          if (!c.isMesh && c.type !== 'Group') return;
+          const copy = c.clone(true);
+          copy.traverse(o => {
+            o.userData.vglb = true;
+            if (!o.isMesh) return;
+            o.castShadow = true; o.receiveShadow = true;
+            o.userData.realModel = true; o.userData.sharedGeometry = true; o.userData.sharedMat = /^drawn/.test(o.material.name || '');
+            o.material = o.userData.sharedMat && own ? own : vglbMaterial(o.material);
+          });
+          holder.add(copy);
+        });
+        piece.add(holder);
+      });
+      root.userData.glbModel = file;
+      return true;
+    }
+// A staged build model asks for its GLB (after the build code has finished setting it up)
+function vglbRequestStaged(root, file) {
+      if (!root || !root.userData || !root.userData.parts) return root;
+      return vglbRequest(root, file, vglbApplyStaged);
     }
 
 // Wrap a model builder so what it builds asks for its GLB
@@ -310,4 +373,9 @@ if (typeof bicycleModel === 'function') bicycleModel = vglbWrapBuilder(bicycleMo
 if (typeof snowmobileModel === 'function') snowmobileModel = vglbWrapBuilder(snowmobileModel, () => 'snowmobile.glb');
 if (typeof helicopterModel === 'function') helicopterModel = vglbWrapBuilder(helicopterModel, () => 'helicopter.glb');
 if (typeof hotAirBalloonModel === 'function') hotAirBalloonModel = vglbWrapBuilder(hotAirBalloonModel, () => 'balloon.glb');
+if (typeof BUILD_MODELS !== 'undefined' && typeof BUILD_MODELS.ultralight === 'function') {
+  const ulBuild = BUILD_MODELS.ultralight;
+  BUILD_MODELS.ultralight = function () { return vglbRequestStaged(ulBuild.apply(this, arguments), 'ultralight.glb'); };
+  BUILD_MODELS.ultralight.vglbOriginal = ulBuild;
+}
 if (typeof forkliftModel === 'function') forkliftModel = vglbWrapBuilder(forkliftModel, () => 'forklift.glb');

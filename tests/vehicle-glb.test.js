@@ -328,6 +328,27 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(D.wall >= 1.0, 'basket walls about chest high');
   });
 
+  it('the ultralight has one node per drawn build piece, in build order, at the real size', () => {
+    const full = path.join(DIR, 'ultralight.glb');
+    const { json, size } = readGlb(full);
+    assert.ok(size < 420 * 1024, `${Math.round(size / 1024)} KB`);
+    const sc = sceneOf(json);
+    const dump = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/blender/vehicles/ultralight_parts.json'), 'utf8'));
+    for (const [sub, list] of Object.entries(dump.parts)) {
+      for (let i = 0; i < list.length; i++) assert.ok(sc.byName[`${sub}_${i}`], `node ${sub}_${i}`);
+      assert.ok(!sc.byName[`${sub}_${list.length}`], `no extra ${sub} node`);
+    }
+    // the drawn airplane (a Kitfox-like high wing): 9.75 m span (9.87 with the tip lights), 2.0 m high
+    const [len, height, width] = sc.size;
+    assert.ok(width > 9.7 && width < 9.95, `span ${width.toFixed(2)} m`);
+    assert.ok(height > 1.95 && height < 2.1, `height ${height.toFixed(2)} m`);
+    assert.ok(len > 5.5 && len < 6.8, `length ${len.toFixed(2)} m`);
+    // pieces the build repaints keep the drawn material (the 'drawn' placeholder)
+    assert.ok(json.materials.some(m => m.name === 'drawn'), 'a drawn material for repainted pieces');
+    const src = fs.readFileSync(path.join(ROOT, 'js/vehicleglb.js'), 'utf8');
+    assert.match(src, /vglbRequestStaged\(ulBuild\.apply\(this, arguments\), 'ultralight\.glb'\)/);
+  });
+
   it('assets/LICENSES.md records the vehicle models as original CC0 work', () => {
     const lic = fs.readFileSync(path.join(ROOT, 'assets/LICENSES.md'), 'utf8');
     assert.match(lic, /models\/vehicles\//);

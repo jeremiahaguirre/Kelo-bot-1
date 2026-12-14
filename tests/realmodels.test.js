@@ -125,7 +125,19 @@ const REAL_DIMENSIONS = {
   'items/field-microphone.glb': [0.3, 0.14, 0.078],
   'items/whistle.glb': [0.06, 0.027, 0.022],
   'items/clapperboard.glb': [0.21, 0.179, 0.022],
-  'items/ball-cap.glb': [0.26, 0.181, 0.14]
+  'items/ball-cap.glb': [0.26, 0.181, 0.14],
+  'items/surfboard.glb': [2.74, 0.557, 0.228],
+  'items/boogie-board.glb': [1.23, 0.55, 0.055],
+  'items/t-shirt.glb': [0.3, 0.23, 0.036],
+  'items/throw-blanket.glb': [0.45, 0.32, 0.1],
+  'items/rug.glb': [1.58, 0.9, 0.012],
+  'items/star-magnet.glb': [0.06, 0.06, 0.007],
+  'items/pier-lure.glb': [0.113, 0.029, 0.014],
+  'items/fedora.glb': [0.32, 0.32, 0.125],
+  'items/sun-visor.glb': [0.275, 0.17, 0.04],
+  'items/scarf.glb': [0.33, 0.18, 0.04],
+  'items/headphones.glb': [0.19, 0.186, 0.067],
+  'items/smartwatch.glb': [0.244, 0.042, 0.012]
 };
 
 describe('real models: files', () => {
@@ -377,7 +389,19 @@ describe('real models: names', () => {
     'items/ball-cap.glb': {
       yes: ['Maroon ball cap', 'A baseball cap', 'A trucker cap'],
       no: ['A bottle cap', 'A lens cap', 'A swim cap', 'A fuel cap', 'A capybara', 'An ice cap']
-    }
+    },
+    'items/surfboard.glb': { yes: ['Pacific Surf Co. longboard', 'A surfboard', 'A surf board'], no: ['A longboard skateboard', 'Surfside skateboard', 'A paddle board'] },
+    'items/boogie-board.glb': { yes: ['Boogie board', 'A bodyboard'], no: ['A surfboard', 'A boogie dance lesson'] },
+    'items/t-shirt.glb': { yes: ['Pacific Surf Co. T-shirt', 'Star Lane T-shirt', 'A tee shirt'], no: ['A golf tee', 'A shirt box', 'Sunset Threads'] },
+    'items/throw-blanket.glb': { yes: ['Hand-loomed throw blanket', 'A warm blanket', 'A patchwork quilt'], no: ['An electric blanket', 'A horse blanket', 'A fire blanket'] },
+    'items/rug.glb': { yes: ['Woven wool rug', 'A doormat', 'Two rugs'], no: ['A rugby ball', 'A rugged phone case'] },
+    'items/star-magnet.glb': { yes: ['Walk of Fame star magnet', 'A fridge magnet'], no: ['A horseshoe magnet', 'A magnetic compass'] },
+    'items/pier-lure.glb': { yes: ['Brass pier lure souvenir', 'A fishing lure', 'Pier lure souvenir'], no: ['A fishing rod', 'An allure perfume'] },
+    'items/fedora.glb': { yes: ['Charcoal fedora with a maroon band', 'A top hat', 'A cowboy hat', 'A sun hat'], no: ['A hard hat', 'A hat stand', 'Maroon ball cap'] },
+    'items/sun-visor.glb': { yes: ['Boardwalk sun visor', 'A visor'], no: ['cyan holo-visor & fleet badge', 'A welding helmet visor', 'A car sun visor clip'] },
+    'items/scarf.glb': { yes: ['A warm scarf', 'Gold silk neck scarf', 'A bandana', 'A neckerchief'], no: ['A scar on the hull', 'Scarface poster'] },
+    'items/headphones.glb': { yes: ['Noise-cancelling headphones', 'A comms headset', 'Ear muffs'], no: ['A headlamp', 'A phone'] },
+    'items/smartwatch.glb': { yes: ['Smartwatch', 'A wristwatch', 'A pocket watch'], no: ['A watchtower', 'A bird watching guide', 'A night watch shift'] }
   };
   for (const [file, { yes, no }] of Object.entries(cases)) {
     it(`${file}: matches its items and nothing else`, () => {
@@ -403,3 +427,4 @@ describe('real models: names', () => {
     assert.equal(modelFor('A lantern post').file, 'street-lantern.glb');
   });
 });
+

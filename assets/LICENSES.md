@@ -99,6 +99,18 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/whistle.glb` | 7 KB | `whistle.py` | CC0 1.0 (original work) | whistle |
 | `items/clapperboard.glb` | 8 KB | `clapperboard.py` | CC0 1.0 (original work) | clapperboard |
 | `items/ball-cap.glb` | 7 KB | `ball-cap.py` | CC0 1.0 (original work) | ball cap |
+| `items/surfboard.glb` | 9 KB | `surfboard.py` | CC0 1.0 (original work) | surfboard, longboard (LA) |
+| `items/boogie-board.glb` | 6 KB | `boogie-board.py` | CC0 1.0 (original work) | boogie board (LA) |
+| `items/t-shirt.glb` | 5 KB | `t-shirt.py` | CC0 1.0 (original work) | T-shirts (LA) |
+| `items/throw-blanket.glb` | 10 KB | `throw-blanket.py` | CC0 1.0 (original work) | blankets, throws (LA) |
+| `items/rug.glb` | 14 KB | `rug.py` | CC0 1.0 (original work) | rugs (LA) |
+| `items/star-magnet.glb` | 4 KB | `star-magnet.py` | CC0 1.0 (original work) | Walk of Fame star magnet (LA) |
+| `items/pier-lure.glb` | 10 KB | `pier-lure.py` | CC0 1.0 (original work) | pier lure souvenir (LA) |
+| `items/fedora.glb` | 9 KB | `fedora.py` | CC0 1.0 (original work) | fedora and brimmed hats (LA) |
+| `items/sun-visor.glb` | 5 KB | `sun-visor.py` | CC0 1.0 (original work) | sun visor (LA) |
+| `items/scarf.glb` | 9 KB | `scarf.py` | CC0 1.0 (original work) | scarves |
+| `items/headphones.glb` | 17 KB | `headphones.py` | CC0 1.0 (original work) | headphones, headset (LA) |
+| `items/smartwatch.glb` | 9 KB | `smartwatch.py` | CC0 1.0 (original work) | smartwatch, watches (LA) |
 
 ## Code
 

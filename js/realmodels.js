@@ -29,7 +29,7 @@ const REAL_MODELS = [
   { re: /barn lamp|pendant lamp|hanging lamp|ceiling lamp/, file: 'barn-lamp.glb', metres: 0.36 },
   { re: /desk lamp|table lamp|reading lamp|floor lamp|\blamp\b(?!.*(post|head|socket|holder|shade|cord|kit))/, file: 'table-lamp.glb', metres: 0.5 },
   { re: /lamp ?post|street ?lamp|street ?light|lantern post/, file: 'street-lantern.glb', metres: 2.6 },
-  { re: /fridge|refrigerator|freezer|cooler cabinet/, file: 'fridge.glb', metres: 2.0 },
+  { re: /^(?!.*magnet).*(fridge|refrigerator|freezer|cooler cabinet)/, file: 'fridge.glb', metres: 2.0 },
   { re: /house ?plant|potted plant|pot plant|plant pot|\bfern\b|indoor plant/, file: 'house-plant.glb', metres: 0.75 },
   { re: /^(?!.*(seed|bulb|press|\bpot\b|planter|\bbed\b|hand-?blown|glass vase|printed|shards|turned|blank)).*(\bvase\b|bouquet|\bflowers?\b)/, file: 'vase-of-flowers.glb', metres: 0.35 },
   { re: /candle/, file: 'candle-holder.glb', metres: 0.32 },
@@ -89,7 +89,20 @@ const REAL_MODELS = [
   { re: /^(?!.*(stand|boom arm)).*(field (microphone|mic|recorder)|shotgun mic|\bmicrophones?\b|\bmic\b)/, file: 'items/field-microphone.glb', metres: 0.3 },
   { re: /^(?!.*(kettle|wolf|tin whistle|penny whistle|steam)).*\bwhistles?\b/, file: 'items/whistle.glb', metres: 0.06 },
   { re: /clapper ?board|(film|movie) slate/, file: 'items/clapperboard.glb', metres: 0.21 },
-  { re: /^(?!.*(bottle|lens|screw|fuel|tank|knee|hub|swim|shower|\bice\b)).*\b(ball|baseball|trucker|peaked|golf) ?caps?\b/, file: 'items/ball-cap.glb', metres: 0.26 }
+  { re: /^(?!.*(bottle|lens|screw|fuel|tank|knee|hub|swim|shower|\bice\b)).*\b(ball|baseball|trucker|peaked|golf) ?caps?\b/, file: 'items/ball-cap.glb', metres: 0.26 },
+  // LA shop goods (js/lacoast.js, js/lahollywood.js)
+  { re: /^(?!.*skate).*(surf ?boards?|longboard|shortboard)/, file: 'items/surfboard.glb', metres: 2.74 },
+  { re: /boogie ?boards?|body ?boards?/, file: 'items/boogie-board.glb', metres: 1.23 },
+  { re: /\bt-?shirts?\b|\btee ?shirts?\b/, file: 'items/t-shirt.glb', metres: 0.3 },
+  { re: /^(?!.*(electric|horse|fire|emergency|space)).*\b(blankets?|quilts?|afghans?)\b/, file: 'items/throw-blanket.glb', metres: 0.45 },
+  { re: /\b(rugs?|door ?mats?)\b/, file: 'items/rug.glb', metres: 1.58 },
+  { re: /(fridge|star|souvenir|refrigerator) magnets?/, file: 'items/star-magnet.glb', metres: 0.06 },
+  { re: /\blures?\b|fishing spoon|spinner bait/, file: 'items/pier-lure.glb', metres: 0.113 },
+  { re: /fedoras?|trilby|panama hat|\btop hats?|(cowboy|ranger|trail|sun|bucket) hats?/, file: 'items/fedora.glb', metres: 0.32 },
+  { re: /^(?!.*(holo|spy|welding|helmet|face|\bcar\b)).*\bvisors?\b/, file: 'items/sun-visor.glb', metres: 0.275 },
+  { re: /\bscar(f|ves)\b|neckerchief|bandanas?/, file: 'items/scarf.glb', metres: 0.33 },
+  { re: /head ?phones|headsets?|ear ?muffs/, file: 'items/headphones.glb', metres: 0.19 },
+  { re: /^(?!.*(watch ?tower|watchman|bird ?watch|night watch|watch ?dog)).*(smart ?watch(es)?|fitness tracker|wrist ?watch(es)?|\bwatch(es)?\b)/, file: 'items/smartwatch.glb', metres: 0.244 }
 ];
 const REAL_MODEL_DIR = 'assets/models/';
 

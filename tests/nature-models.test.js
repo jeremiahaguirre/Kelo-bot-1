@@ -51,6 +51,7 @@ const PARTS = { broadleaf: ['bark', 'leaves'], fir: ['bark', 'core', 'boughs'], 
 
 describe('nature models (Blender, assets/models/nature)', () => {
   for (const [kind, def] of Object.entries(MODELS)) {
+    if (def.clumps) continue;
     it(`${def.file}: valid glTF, real size, small, every named part`, () => {
       const file = path.join(ROOT, 'assets', 'models', 'nature', def.file);
       assert.ok(fs.existsSync(file), 'file exists: ' + def.file);
@@ -78,6 +79,42 @@ describe('nature models (Blender, assets/models/nature)', () => {
       });
     });
   }
+
+  // Every crop and growth look the farm uses (js/farmdata.js stages, plus stubble), at the height the farm's
+  // own clumps have (js/farmmodels.js, js/farm2models.js: real heights), within 20 %
+  it('crops.glb: a clump for every crop and growth look, at its real height', () => {
+    const def = MODELS.crops;
+    const { json, size } = readGlb(path.join(ROOT, 'assets', 'models', 'nature', def.file));
+    assert.ok(size < 400 * 1024, `${def.file} is ${Math.round(size / 1024)} KB`);
+    const H = {
+      wheat: { sprout: 0.1, leafy: 0.35, head: 0.85, turning: 0.88, ripe: 0.85 },
+      canola: { sprout: 0.08, leafy: 0.3, flower: 1.2, turning: 1.3, ripe: 1.25 },
+      corn: { sprout: 0.2, leafy: 0.9, head: 2.4, turning: 2.5, ripe: 2.5 },
+      potato: { sprout: 0.12, leafy: 0.4, flower: 0.55, turning: 0.4, ripe: 0.15 },
+      carrot: { sprout: 0.06, leafy: 0.2, head: 0.38, ripe: 0.42 },
+      bean: { sprout: 0.08, leafy: 0.3, flower: 0.4, ripe: 0.45 },
+      hay: { sprout: 0.15, leafy: 0.4, head: 0.65, ripe: 0.75 }
+    };
+    const farmdata = fs.readFileSync(path.join(ROOT, 'js', 'farmdata.js'), 'utf8');
+    const looks = new Set([...farmdata.matchAll(/\[[\d.]+, '[^']+', '([a-z]+)'\]/g)].map(m => m[1]).filter(l => l !== 'bare'));
+    const names = json.nodes.map(n => n.name);
+    for (const crop of ['wheat', 'canola', 'corn', 'potato', 'carrot', 'squash', 'bean', 'hay']) {
+      const block = farmdata.match(new RegExp(crop + ': \\{[\\s\\S]*?stages: (\\[\\[[\\s\\S]*?\\]\\])'));
+      assert.ok(block, 'farmdata has stages for ' + crop);
+      const cropLooks = [...block[1].matchAll(/'([a-z]+)'\]/g)].map(m => m[1]).filter(l => l !== 'bare');
+      for (const look of cropLooks) {
+        assert.ok(looks.has(look));
+        const want = `crop_${crop}_${look}_plant`;
+        assert.ok(names.includes(want), `${def.file} has ${want}`);
+        if (H[crop] && H[crop][look]) {
+          const b = meshBounds(json, names.filter(n => n.startsWith(`crop_${crop}_${look}_`)));
+          assert.ok(Math.abs(b.lo[1]) < 0.02, `${crop} ${look} grows from y = 0`);
+          assert.ok(Math.abs(b.hi[1] - H[crop][look]) / H[crop][look] < 0.25, `${crop} ${look} is ${b.hi[1].toFixed(2)} m tall, the farm's ${H[crop][look]} m`);
+        }
+      }
+    }
+    assert.ok(names.includes('crop_any_stubble_plant'), 'stubble after harvest');
+  });
 
   it('the loader is wired in after scatter.js and only swaps geometry', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');

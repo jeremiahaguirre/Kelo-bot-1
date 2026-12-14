@@ -144,6 +144,42 @@ describe('LA surf sound', () => {
   });
 });
 
+describe('LA south end (the ground skirt and the rock groin)', () => {
+  const ctx = laCtx();
+  const G = runInCtx(ctx, `(() => { const G = laSouthGroinPlan(), edge = laSheet(0, 1493).z, bw = BW.runs.flat().concat(BW.links.flat());
+    const near = Math.min(...G.rocks.map(r => Math.min(...bw.map(q => Math.hypot(r.x - q.x, r.z - q.z) - r.r * 1.1)) ));
+    const runEdge = Math.max(...BW.runs.flat().map(q => q.z)) + BW.w / 2;
+    return { G: { z: G.z, x0: G.x0, x1: G.x1, xw: G.xw, n: G.rocks.length }, edge, near, runEdge,
+      rockN: Math.min(...G.rocks.map(r => r.z - r.r * 1.1)), rockS: Math.max(...G.rocks.map(r => r.z + r.r * 1.1)),
+      sizes: [Math.min(...G.rocks.map(r => r.r * 2 / 1.6)), Math.max(...G.rocks.map(r => r.r * 2 / 1.6))],
+      above: Math.min(...G.rocks.map(r => r.y + r.r * r.sy - Math.max(laGroundLocal(r.x, r.z), LA_SEA_Y))),
+      sandEnd: laSheet(LA_PLAN.sandEnd, 0).x }; })()`);
+  it('crosses the whole beach at its south end: from the top of the sand to 40 units past the waterline', () => {
+    assert.ok(Math.abs(G.G.x0 - G.sandEnd) < 1e-9 && G.G.x1 <= G.G.xw - 40 + 1e-9, JSON.stringify(G.G));
+  });
+  it("lies south of the beach walk (nothing he walks comes near it) and inside the map's edge", () => {
+    assert.ok(G.rockN > G.runEdge + 0.5, `${G.rockN} vs ${G.runEdge}`);
+    assert.ok(G.near > 2, `${G.near}`);
+    assert.ok(G.rockS < G.edge, `${G.rockS} vs ${G.edge}`);
+  });
+  it('is real granite boulders, 0.9-1.8 m across, every one standing out of the sand or the water', () => {
+    assert.ok(G.sizes[0] >= 0.9 - 1e-9 && G.sizes[1] <= 1.8 + 1e-9, JSON.stringify(G.sizes));
+    assert.ok(G.above > 0.2, `${G.above}`);
+    assert.ok(G.G.n > 300, `${G.G.n}`);
+  });
+  it('the ground skirt carries the ground on past the edge to LA_SOUTH_REACH, on the same heights (no step where it meets the map)', () => {
+    const c3 = laCtx(true);
+    const r = runInCtx(c3, `(() => { const ext = { minX: laSheet(0, 0).x, maxX: laSheet(2000, 0).x, minZ: laSheet(0, 0).z, maxZ: laSheet(0, 1493).z };
+      const sx = ext.maxX - ext.minX, cx = (ext.minX + ext.maxX) / 2 - 60, skL = LA_SOUTH_REACH - 60;
+      const geo = laGroundGeometry(sx + 240, skL, 56, Math.ceil(skL / 8), cx, ext.maxZ + 60 + skL / 2), p = geo.attributes.position;
+      let z0 = Infinity, z1 = -Infinity, off = 0;
+      for (let i = 0; i < p.count; i++) { z0 = Math.min(z0, p.getZ(i)); z1 = Math.max(z1, p.getZ(i)); off = Math.max(off, Math.abs(p.getY(i) - laGroundLocal(p.getX(i), p.getZ(i)))); }
+      geo.dispose();
+      return { z0, z1, want0: ext.maxZ + 60, want1: ext.maxZ + LA_SOUTH_REACH, off }; })()`);
+    assert.ok(Math.abs(r.z0 - r.want0) < 1e-3 && Math.abs(r.z1 - r.want1) < 1e-3 && r.off < 1e-4, JSON.stringify(r));   // (positions as float32)
+  });
+});
+
 describe('LA promenade flags', () => {
   const ctx = laCtx();
   it('stand on the boardwalk, off its bike path and out of every street', () => {

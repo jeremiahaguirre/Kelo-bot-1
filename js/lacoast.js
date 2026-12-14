@@ -186,6 +186,38 @@ function laBuildBeach(W) {
       BW.links.forEach(([a, b]) => seg(a, b, BW.lw));
       laMergeStatic(g);
       W.group.add(g);
+      laBuildSouthGroin(W);
+    }
+
+// The rock groin at the south end of the beach (Jeremiah, 2026-12-14, "choose what is best"): the visible end of the
+// walkable beach, south of the beach walk's last stretch and short of the map's edge, a line of granite boulders
+// square across the sand from the top of the beach, down past the waterline and 40 units out to sea, its crest about
+// 1 m above the sand and a little above the water out to its end. Boulders 0.9-1.8 m across, three abreast on a
+// 5.6-unit (3.5 m) crest, laid every 2 units, from a fixed sequence (the same groin every visit)
+function laSouthGroinPlan() {
+      const z = laSheet(0, 1493).z - 4.8, x0 = laSheet(LA_PLAN.sandEnd, 0).x, xw = laBeachEdge(z), x1 = xw - 40, w = 5.6;
+      let seed = 1013904223;
+      const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      const rocks = [];
+      for (let x = x0 - 1; x >= x1; x -= 2) {
+        for (let k = -1; k <= 1; k++) {
+          const r = (0.9 + rnd() * 0.9) * 1.6 / 2, rx = x + (rnd() - 0.5) * 1.2, rz = z + k * w / 3 + (rnd() - 0.5) * 0.8;
+          // (on the sand, sunk a third; over the water, standing on the sea floor up to a little above the water)
+          const g = laGroundLocal(rx, rz), top = Math.max(g + r * 1.3, LA_SEA_Y + 0.5 + (k === 0 ? 0.4 : 0));
+          rocks.push({ x: rx, z: rz, r, y: top - r * 0.65, sy: 0.7 + rnd() * 0.25, yaw: rnd() * Math.PI * 2 });
+        }
+      }
+      return { z, x0, x1, xw, w, rocks };
+    }
+function laBuildSouthGroin(W) {
+      const G = laSouthGroinPlan(), geo = new THREE.DodecahedronGeometry(1, 0);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xa39d92, roughness: 0.92, metalness: 0, flatShading: true });   // (weathered granite)
+      const im = new THREE.InstancedMesh(geo, mat, G.rocks.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+      G.rocks.forEach((r, i) => { q.setFromAxisAngle(up, r.yaw); m4.compose(v.set(r.x, r.y, r.z), q, sc.set(r.r, r.r * r.sy, r.r * 1.1)); im.setMatrixAt(i, m4); });
+      im.castShadow = true; im.receiveShadow = true;
+      im.name = 'la-south-groin';
+      W.group.add(im);
+      W.southGroin = G;
     }
 
 // --- String lights: bulbs hanging in loops between posts -------------------------------------------------

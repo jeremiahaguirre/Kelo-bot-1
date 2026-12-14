@@ -35,6 +35,9 @@ const LA_PLAN = {
 // map's south edge). The top of the beach (sandEnd, the promenade and the street behind it) stays north-south.
 const LA_COAST = { pivotPy: 380, slope: Math.tan(22 * Math.PI / 180) };
 function laShorePx(py) { return LA_PLAN.shore - Math.max(0, py - LA_COAST.pivotPy) * LA_COAST.slope; }
+// How far past the map's south edge the land goes on, low-detail, into the haze (Jeremiah, 2026-12-14, "choose what is
+// best"): the ground skirt, the surf and the sea's depth map all reach this far, as the sea itself does (300 past it)
+const LA_SOUTH_REACH = 300;
 // The promenade (a boardwalk along the top of the sand, sheet x 318 to the sand's top at 345, y 380 to 1450): LA-local
 function laPromenadePlan() { return { x0: laSheet(318, 0).x, x1: laSheet(LA_PLAN.sandEnd, 0).x, z0: laSheet(0, 380).z, z1: laSheet(0, 1450).z }; }
 // The waterline's LA-local x at LA-local z (the sea is west of it)
@@ -261,6 +264,31 @@ function laGroundWeathering(W) {
       });
     }
 
+// A piece of LA's ground (w by d, centred on cx, cz; LA-local): its heights from laGroundLocal, its colours (hills,
+// sand and wet sand, the track cutting, the town's ground) with a little noise, its uvs for the terrain detail
+function laGroundGeometry(w, d, nx, nz, cx, cz) {
+      const geo = new THREE.PlaneGeometry(w, d, nx, nz).rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(pos.count * 3);
+      const c = new THREE.Color();
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i) + cx, z = pos.getZ(i) + cz;
+        const y = laGroundLocal(x, z);
+        pos.setXYZ(i, x, y, z);
+        if (uv) uv.setXY(i, x * 0.08, z * 0.08);
+        const px = x / LA_K + 1000, py = z / LA_K + 746;
+        const n = Math.sin(x * 0.13) * Math.cos(z * 0.13) * 0.06 + Math.sin((x + z) * 0.31) * 0.03;
+        if (py < LA_PLAN.hillsFoot && y > 0.4) c.setHex(y > 8 ? 0x8f7f52 : 0x7c8f4b);
+        else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb59c69 : 0xe4cf9b);
+        else if (laCuttingAt(px, py) !== null) c.setHex(0x6d6860);
+        else c.setHex(0x88847d);
+        c.offsetHSL(0, n * 0.25, n);
+        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.computeVertexNormals();
+      return geo;
+    }
+
 // --- The world ----------------------------------------------------------------------------------------
 function laBuildWorld() {
       const M = laMaterials();
@@ -331,26 +359,8 @@ function laBuildGround(W, ext) {
       const sx = ext.maxX - ext.minX, sz = ext.maxZ - ext.minZ;
       const nx = 210, nz = 160;
       // (120 units wider on the west, where the diagonal coast's sand runs out past the map's edge in the south)
-      const geo = new THREE.PlaneGeometry(sx + 240, sz + 120, nx + 12, nz).rotateX(-Math.PI / 2);
-      const pos = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(pos.count * 3);
       const cx = (ext.minX + ext.maxX) / 2 - 60, cz = (ext.minZ + ext.maxZ) / 2;
-      const c = new THREE.Color();
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i) + cx, z = pos.getZ(i) + cz;
-        const y = laGroundLocal(x, z);
-        pos.setXYZ(i, x, y, z);
-        if (uv) uv.setXY(i, x * 0.08, z * 0.08);
-        const px = x / LA_K + 1000, py = z / LA_K + 746;
-        const n = Math.sin(x * 0.13) * Math.cos(z * 0.13) * 0.06 + Math.sin((x + z) * 0.31) * 0.03;
-        if (py < LA_PLAN.hillsFoot && y > 0.4) c.setHex(y > 8 ? 0x8f7f52 : 0x7c8f4b);
-        else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb59c69 : 0xe4cf9b);
-        else if (laCuttingAt(px, py) !== null) c.setHex(0x6d6860);
-        else c.setHex(0x88847d);
-        c.offsetHSL(0, n * 0.25, n);
-        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
-      }
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      geo.computeVertexNormals();
+      const geo = laGroundGeometry(sx + 240, sz + 120, nx + 12, nz, cx, cz);
       const norMap = laPbrCache['rock_face_03_nor_gl'] || (typeof finishTexture === 'function' ? finishTexture('stone') : null);
       const rghMap = laPbrCache['rock_face_03_rough'] || null;
       // the home terrain shader (js/lalook.js): dirt patches, scree and rock up the hills, sand and wet sand,
@@ -368,6 +378,12 @@ function laBuildGround(W, ext) {
       ground.name = 'la-ground';
       if (gMat.userData.laLook) ground.userData.fx = 'LA ground blend';
       W.group.add(ground);
+      // the skirt: the same ground on past the south edge (from where the mesh ends, 60 past it, to LA_SOUTH_REACH),
+      // a vertex every 8 units or so (beach, waterline, the flat back of the town), fading into the haze
+      const skL = LA_SOUTH_REACH - 60, skirt = new THREE.Mesh(laGroundGeometry(sx + 240, skL, 56, Math.ceil(skL / 8), cx, ext.maxZ + 60 + skL / 2), gMat);
+      skirt.receiveShadow = true;
+      skirt.name = 'la-ground-skirt';
+      W.group.add(skirt);
       // the Pacific with animated wave ripples & shoreline surf
       // (the home water shader with LA's own depth map: reflections, sun glitter, shore foam, rain rings; js/lalook.js)
       const seaMat = (typeof laLookSeaMaterial === 'function' && laLookSeaMaterial(W)) || M.sea;
@@ -391,7 +407,7 @@ function laBuildGround(W, ext) {
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
       });
       if (typeof materialReflections === 'function') swashMat.envMap = materialReflections();
-      const zPivot = laSheet(0, LA_COAST.pivotPy).z, zN = cz - sz / 2 - 60, zS = cz + sz / 2 + 60;
+      const zPivot = laSheet(0, LA_COAST.pivotPy).z, zN = cz - sz / 2 - 60, zS = cz + sz / 2 + LA_SOUTH_REACH;
       const pieces = [[zN, zPivot], [zPivot, zS]].map(([z0, z1]) => {
         const a = { x: laBeachEdge(z0 + 0.01), z: z0 }, b = { x: laBeachEdge(z1 - 0.01), z: z1 }, l = Math.hypot(b.x - a.x, b.z - a.z);
         // (nx, nz: the way to the beach, square to the waterline)

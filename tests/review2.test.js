@@ -235,3 +235,21 @@ describe('machine park: the haul pose is measured again, not the work-pose body 
     assert.deepEqual([...r.back].map(n => +n.toFixed(3)), [...r.work].map(n => +n.toFixed(3)), 'and the work pose again after');
   });
 });
+
+// After a reload, the workshop unstick never jumps a loaded rig or its load to a bay (real parkUnstickFromWorkshop)
+describe('machine park: a loaded low-loader in the workshop yard after a reload stays put', () => {
+  it('the rig and the machine on it are left; an empty truck there is moved to its bay', () => {
+    const ctx = createGameContext([]);
+    const src = fs.readFileSync(path.join(ROOT, 'js/machinepark.js'), 'utf8');
+    runInCtx(ctx, `var state = { riding: null, vehicles: [] }; var WORKSHOP_SITE = { x: 0, z: 0, w: 20, d: 20 }; var workshopTrip = null;
+      function homeBayFor() { return { x: 100, z: 100, rotY: 0 }; }`);
+    runInCtx(ctx, src.match(/function parkUnstickFromWorkshop[\s\S]*?\n    }\n/)[0]);
+    const r = runInCtx(ctx, `(() => {
+      state.vehicles = [{ id: 'L', kind: 'lowloader', x: 1, z: 1, load: 'x' }, { id: 'x', kind: 'excavator', x: 1, z: 1, broken: { onLowloader: 'L' } },
+        { id: 'y', kind: 'dozer', x: -2, z: 0, broken: { loadingOnto: 'L' } }, { id: 't', kind: 'truck', x: 2, z: 2 }];
+      parkUnstickFromWorkshop();
+      return state.vehicles.map(v => v.x);
+    })()`);
+    assert.deepEqual([...r], [1, 1, -2, 100]);
+  });
+});

@@ -101,6 +101,10 @@ function parkUnstickFromWorkshop() {
       let moved = false;
       state.vehicles.forEach(v => {
         if (!v || v.id === state.riding) return;
+        // (a loaded low-loader and the machine on its deck, or one part way up or down its ramps, are never
+        // jumped to a bay: the delivery or llResumeLoads, js/lowloader.js, carries on from where they are)
+        if ((v.kind === 'lowloader' && v.load) || (v.broken && (v.broken.onLowloader || v.broken.loadingOnto))) return;
+        if (state.vehicles.some(r => r && r.kind === 'lowloader' && r.load === v.id)) return;
         if (v.x >= minX && v.x <= maxX && v.z >= minZ && v.z <= maxZ) {
           const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
           let bay = typeof homeBayFor === 'function' ? homeBayFor(v) : null;

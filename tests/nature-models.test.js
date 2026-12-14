@@ -188,6 +188,15 @@ describe('nature models (Blender, assets/models/nature)', () => {
     assert.ok(skirt.lo[1] < -1 && skirt.hi[1] < fans.hi[1], 'the skirt hangs under the crown');
   });
 
+  it('rocks.glb: split flagstones for the stepping-stone path, 0.4-0.6 m across and 4-8 cm thick', () => {
+    const { json } = readGlb(path.join(ROOT, 'assets', 'models', 'nature', 'rocks.glb'));
+    ['flagstone_a', 'flagstone_b'].forEach(n => {
+      const b = meshBounds(json, [n]), across = Math.max(b.size[0], b.size[2]);
+      assert.ok(across >= 0.4 && across <= 0.6, `${n} ${across.toFixed(2)} m across`);
+      assert.ok(b.size[1] >= 0.04 && b.size[1] <= 0.08 && Math.abs(b.lo[1]) < 0.01, `${n} ${b.size[1].toFixed(3)} m thick, on y = 0`);
+    });
+  });
+
   it('the loader is wired in after scatter.js and only swaps geometry', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const a = html.indexOf('js/scatter.js'), b = html.indexOf('js/naturemodels.js');

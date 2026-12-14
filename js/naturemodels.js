@@ -418,7 +418,61 @@ function natureLaPalms() {
         [trunks, crowns].forEach(m => { m.userData.natureModel = 'palm'; m.computeBoundingSphere(); });
       });
     }
-setInterval(() => { try { natureLaPalms(); } catch (e) { /* the drawn palms stay */ } }, 1000);
+// LA's hillside chaparral (js/lacity.js: 900 instanced bushes, vertex-coloured, flat-shaded): the Blender shrub,
+// sized as the drawn clump is (about 2.6 units across per unit of each bush's own size, so 1.6-4.7 m across and
+// 1-3 m tall: chaparral shrubs are 1-4 m), its colour from dusky olive at the foot to dry sage on top.
+function natureLaChaparral() {
+      if (typeof laWorld === 'undefined' || !laWorld || !laWorld.group || laWorld.natureChaparral) return;
+      const kids = laWorld.group.children;
+      const bi = kids.findIndex((o, i) => o.isInstancedMesh && o.material && o.material.flatShading && o.material.vertexColors && kids[i + 1] && kids[i + 1].isInstancedMesh && kids[i + 1].geometry.type === 'ConeGeometry');
+      if (bi < 0) return;
+      laWorld.natureChaparral = true;
+      const bushes = kids[bi];
+      natureWhenLoaded('plants', parts => {
+        const src = parts.get('shrub');
+        if (!src) return;
+        const g = src.index ? src.toNonIndexed() : src.clone();
+        g.computeBoundingBox();
+        const w = Math.max(g.boundingBox.max.x - g.boundingBox.min.x, g.boundingBox.max.z - g.boundingBox.min.z) || 1, k = 2.6 / w;
+        g.scale(k, k, k);
+        const P = g.attributes.position, col = new Float32Array(P.count * 3), lo = new THREE.Color(0x5b6a3a), hi = new THREE.Color(0x8e865a), c = new THREE.Color();
+        const top = 1.56 * k;
+        for (let i = 0; i < P.count; i++) { c.copy(lo).lerp(hi, Math.min(1, Math.max(0, P.getY(i) / top)) * (0.8 + 0.2 * Math.sin(P.getX(i) * 5.1 + P.getZ(i) * 3.7))); col.set([c.r, c.g, c.b], i * 3); }
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        ['uv', 'keloSway'].forEach(a => { if (g.attributes[a]) g.deleteAttribute(a); });
+        g.computeVertexNormals(); g.computeBoundingSphere();
+        bushes.geometry = g; bushes.userData.natureModel = 'chaparral'; bushes.computeBoundingSphere();
+      });
+    }
+
+// Kelo's stepping-stone path (js/house.js: 15 seven-sided stone discs 0.45-0.55 m across): each takes a split
+// flagstone's shape at its own size, bedded flush (its top 4 cm above the grass, as the drawn stone's)
+let natureStonesDone = false;
+function natureStepStones() {
+      if (natureStonesDone || typeof scene === 'undefined' || !scene) return;
+      const found = [];
+      scene.children.forEach(o => {
+        const p = o.isMesh && o.geometry && o.geometry.type === 'CylinderGeometry' ? o.geometry.parameters : null;
+        if (p && p.radialSegments === 7 && p.height === 0.08 && p.radiusBottom === 0.4 && o.material && o.material.color && o.material.color.getHex() === 0xc9bfae) found.push(o);
+      });
+      if (!found.length) return;
+      natureStonesDone = true;
+      natureWhenLoaded('boulder', parts => {
+        found.forEach((m, i) => {
+          const shape = i % 2 ? 'flagstone_b' : 'flagstone_a', src = parts.get(shape);
+          if (!src) return;
+          const geo = natureShapedPart(parts, shape, 'm', 1, null), across = Math.max(src.boundingBox.max.x - src.boundingBox.min.x, src.boundingBox.max.z - src.boundingBox.min.z);
+          const r = m.geometry.parameters.radiusTop, y = m.position.y;
+          NATURE_KEEPS_PLACE.add(m);
+          natureSetGeometry(m, geo, 2 * r / across);
+          m.rotation.set(0, i * 1.3, 0);
+          m.position.y = y - 0.04;
+          m.userData.natureModel = shape;
+          natureRefit(m);
+        });
+      });
+    }
+setInterval(() => { try { natureLaPalms(); natureLaChaparral(); natureStepStones(); } catch (e) { /* the drawn ones stay */ } }, 1000);
 
 // For checks (tests and the browser): what has loaded and how many trees use it
 function natureStats() {

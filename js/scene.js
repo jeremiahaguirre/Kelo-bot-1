@@ -1240,12 +1240,13 @@ function buildValleyScenery3D() {
         const x = (Math.random() - 0.5) * 60;
         const z = -10 + Math.random() * 17;
         if (!clearOf(x, z, 1.0) || groundTooSteep(x, z)) continue;
-        const rockGeo = new THREE.DodecahedronGeometry(0.4 + Math.random() * 0.4, 1);
+        const rockR = 0.4 + Math.random() * 0.4, rockGeo = new THREE.DodecahedronGeometry(rockR, 1);
         const rock = new THREE.Mesh(typeof roughenGeometry === 'function' ? roughenGeometry(rockGeo, 0.18, i + 3) : rockGeo, rockMat);
         rock.scale.y = 0.6;
         rock.position.set(x, getAnalyticalGroundHeight(x, z) + 0.15, z);
         rock.castShadow = true;
         scene.add(rock);
+        if (typeof natureRock === 'function') natureRock(rock, 'boulder', i, rockR * 2, rock.position.y - 0.15); // the Blender boulder once loaded (js/naturemodels.js)
         worldObstacles.push({ x, z, r: 0.6 });
       }
     }
@@ -1470,6 +1471,7 @@ function buildCafe3D() {
         const peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + (Math.abs(rx) % 3) * 0.06, 0), pebMat);
         peb.scale.set(1.4, 0.45, 1.1); peb.position.set(rx, ry + 0.04, rz); peb.castShadow = false;
         streetProps.add(peb);
+        if (typeof natureRock === 'function') natureRock(peb, 'pebble', Math.round(rx * 10), (0.22 + (Math.abs(rx) % 3) * 0.06) * 2.8, ry); // (js/naturemodels.js)
         if (Math.abs(rx) > 6 && Math.floor(Math.abs(rx)) % 2 === 0) {
           const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.95, 5), reedMat);
           reed.position.set(rx + 0.4, ry + 0.45, rz + 0.35); reed.rotation.z = Math.sin(rx) * 0.12; reed.castShadow = false;

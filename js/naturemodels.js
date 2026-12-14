@@ -19,7 +19,10 @@ const NATURE_LOADS_AT_ONCE = 2;
 // the sizes come from)
 const NATURE_MODELS = {
   broadleaf: { file: 'broadleaf.glb', shapes: ['a', 'b', 'c'], metres: 8 },
-  fir: { file: 'fir.glb', shapes: ['a', 'b'], metres: 14 }
+  fir: { file: 'fir.glb', shapes: ['a', 'b'], metres: 14 },
+  // boulders 1.0 m long, pebbles 0.5 m (each rock is scaled to the length its own code gives it)
+  boulder: { file: 'rocks.glb', shapes: ['a', 'b', 'c'], metres: 1.0, lengthwise: true },
+  pebble: { file: 'rocks.glb', shapes: ['a', 'b'], metres: 0.5, lengthwise: true }
 };
 // The drawn trees' own heights in their model units (js/realism.js): a broadleaf is about 3.2 tall before
 // js/scatter.js varies it; a fir is as tall as its builder was asked (2nd argument).
@@ -37,9 +40,17 @@ function natureStartLoads() {
 
 // Load a kind's file once; later calls share the promise. Resolves to its parts (or null if it failed).
 function natureLoad(kind) {
+      const def = NATURE_MODELS[kind];
       let rec = natureFiles.get(kind);
       if (rec) return rec.promise;
-      const def = NATURE_MODELS[kind];
+      // kinds kept in one file share its load
+      const twin = def && Object.keys(NATURE_MODELS).find(k => k !== kind && NATURE_MODELS[k].file === def.file && natureFiles.has(k));
+      if (twin) {
+        rec = natureFiles.get(twin);
+        natureFiles.set(kind, rec);
+        rec.promise.then(parts => { const w = naturePending.get(kind) || []; naturePending.delete(kind); if (parts) w.forEach(fn => { try { fn(parts); } catch (err) { console.warn('nature model swap', err); } }); });
+        return rec.promise;
+      }
       rec = { parts: null, failed: false, promise: null };
       natureFiles.set(kind, rec);
       if (!def || typeof THREE.GLTFLoader !== 'function' || typeof window === 'undefined' || window.KELO_NATURE_MODELS_OFF) {
@@ -98,13 +109,15 @@ function natureShapedPart(parts, name, key, scale, sway) {
       return g;
     }
 
+const NATURE_KEEPS_PLACE = new WeakSet();  // meshes placed in the world on their own (rocks): they keep their spot
 // The mesh takes the shared geometry at `scale` (the joined meshes sit at the tree's origin; a part that
 // was not joined, like a fir's trunk, is put back there)
 function natureSetGeometry(mesh, geo, scale = 1) {
       if (!mesh || !geo || mesh.geometry === geo) return;
       const old = mesh.geometry;
       mesh.geometry = geo;
-      mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); mesh.scale.setScalar(scale);
+      if (!NATURE_KEEPS_PLACE.has(mesh)) { mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); }
+      mesh.scale.setScalar(scale);
       mesh.userData.natureModel = true;
       mesh.userData.sharedGeometry = true;   // shared by every tree of the shape: never thrown away with one tree
       if (old && !(old.userData && old.userData.natureShared)) old.dispose();
@@ -201,6 +214,26 @@ function natureSwapFir(tree, shape, height, parts) {
         };
       }
     })();
+
+// --- Rocks: the valley's boulders and the lakeside pebbles (js/scene.js) ------------------------------------
+// The rock keeps its mesh, stone material, spot, turn and obstacle; it takes a Blender rock's shape at the
+// length its code gave it (`len`, units), sitting on the ground at `groundY` (in its parent's frame).
+function natureRock(mesh, kind, n, len, groundY) {
+      if (!mesh || !NATURE_MODELS[kind]) return;
+      const shape = natureShapeFor(kind, n);
+      natureWhenLoaded(kind, parts => {
+        const geo = natureShapedPart(parts, kind + '_' + shape, 'm', 1, null);
+        if (!geo) return;
+        NATURE_KEEPS_PLACE.add(mesh);
+        const k = len / NATURE_MODELS[kind].metres;
+        const turn = mesh.rotation.y || (n * 2.39996) % (Math.PI * 2);
+        natureSetGeometry(mesh, geo, k);
+        mesh.rotation.set(0, turn, 0);
+        mesh.position.y = groundY - 0.03 * len;   // bedded in a little, as a real rock lies
+        mesh.userData.natureModel = kind + '_' + shape;
+        natureRefit(mesh);
+      });
+    }
 
 // For checks (tests and the browser): what has loaded and how many trees use it
 function natureStats() {

@@ -396,14 +396,17 @@ function reparkOldVehicles() {
 function buildDock3D() {
       dockGroup = new THREE.Group();
       const wood = new THREE.MeshStandardMaterial({ color: 0x9a6b3f, roughness: 0.9 });
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.15, 1.2), wood);
-      deck.position.set(2.1, 0.15, 8.6);
+      // A real dock: 1.2 m wide (DOCK_W 1.92 units; it was 0.75 m), its shore edge where it was (z 8.0),
+      // widened out toward the boats at z 11.6, on two rows of posts
+      const DOCK_W = 1.92, dockZ = 8.0 + DOCK_W / 2;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.15, DOCK_W), wood);
+      deck.position.set(2.1, 0.15, dockZ);
       dockGroup.add(deck);
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 6; i++) [dockZ - DOCK_W / 2 + 0.1, dockZ + DOCK_W / 2 - 0.1].forEach(pz => {
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.0, 8), wood);
-        post.position.set(-1.9 + i * 1.6, -0.2, 9.15);
+        post.position.set(-1.9 + i * 1.6, -0.2, pz);
         dockGroup.add(post);
-      }
+      });
       scene.add(dockGroup);
     }
 

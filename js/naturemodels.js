@@ -318,14 +318,29 @@ function natureReed(mesh, groundY) {
 const NATURE_TREE_REAL_K = NATURE_MODELS.broadleaf.metres * NATURE_UPM / NATURE_DRAWN_BROADLEAF_H;   // 4.0
 const NATURE_TREE_MIN_K = 1.8;
 const NATURE_CROWN_R_DRAWN = 1.45;   // the broadleaf model's crown radius at the drawn size (units)
-// How far a spot is from the nearest building's footprint (units), from the minimap's building list
+// Every building's real footprint: the minimap's buildings, plus every box obstacle the world holds for a
+// building (the Workshop and its north wing, the north hangar, the museum, town, farm and Kelo's own builds,
+// each tagged `building`/`workshop`, or a box at least 2 units across both ways: not a fence or a wall) and every big round build (r >= 1.2: his
+// projects and assembly builds). Trees' own obstacles (r 0.75) and rocks are not buildings.
+function natureBuildingFootprints() {
+      const out = [];
+      const mm = typeof minimapBuildings === 'function' ? minimapBuildings() : [];
+      mm.forEach(b => { if (Number.isFinite(b.x) && b.w && b.d) out.push({ x: b.x, z: b.z, w: b.w, d: b.d }); });
+      const trees = new Set(typeof valleyTrees !== 'undefined' ? valleyTrees.map(t => t.obstacle) : []);
+      (typeof worldObstacles !== 'undefined' && Array.isArray(worldObstacles) ? worldObstacles : []).forEach(o => {
+        if (!o || trees.has(o) || !Number.isFinite(o.x) || !Number.isFinite(o.z)) return;
+        if (o.hw !== undefined) {
+          if (o.building || o.workshop || Math.min(o.hw, o.hd) >= 1) out.push({ x: o.x, z: o.z, w: 2 * o.hw, d: 2 * o.hd });
+        } else if (o.r >= 1.2 || o.building) out.push({ x: o.x, z: o.z, r: o.r });
+      });
+      return out;
+    }
+// How far a spot is from the nearest building's footprint (units)
 function natureBuildingClearance(x, z) {
       let best = Infinity;
-      const list = typeof minimapBuildings === 'function' ? minimapBuildings() : [];
-      list.forEach(b => {
-        if (!Number.isFinite(b.x) || !b.w || !b.d) return;
-        const dx = Math.max(0, Math.abs(x - b.x) - b.w / 2), dz = Math.max(0, Math.abs(z - b.z) - b.d / 2);
-        best = Math.min(best, Math.hypot(dx, dz));
+      natureBuildingFootprints().forEach(b => {
+        const d = b.r !== undefined ? Math.hypot(x - b.x, z - b.z) - b.r : Math.hypot(Math.max(0, Math.abs(x - b.x) - b.w / 2), Math.max(0, Math.abs(z - b.z) - b.d / 2));
+        best = Math.min(best, d);
       });
       return best;
     }
@@ -338,14 +353,27 @@ function natureRealSizeValleyTrees() {
       if (typeof valleyTrees === 'undefined') return 0;
       let n = 0;
       valleyTrees.forEach(t => {
-        if (!t.group || t.group.userData.natureRealK) return;
-        const k = natureRealTreeK(t.x, t.z);
-        t.group.scale.multiplyScalar(k);
+        if (!t.group || t.removed) return;
+        // (a tree already at real size is set again if a building has come up near it since: the Workshop, a
+        // build of his; scaled by the change, so a treehouse's tree keeps its own size relative to it)
+        const k = natureRealTreeK(t.x, t.z), was = t.group.userData.natureRealK || 1;
+        if (Math.abs(k - was) < 0.01 && t.group.userData.natureRealK) return;
+        t.group.scale.multiplyScalar(k / was);
         t.group.userData.natureRealK = k;
         natureRefit(t.group);
         n++;
       });
       return n;
+    }
+// Buildings come and go after the valley is built (the Workshop, his builds): look again when the world's
+// obstacles change
+let natureObstacleSig = '';
+function natureRecheckRealSize() {
+      if (typeof worldObstacles === 'undefined' || typeof valleyTrees === 'undefined') return;
+      const sig = worldObstacles.length + '|' + natureBuildingFootprints().length;
+      if (sig === natureObstacleSig) return;
+      natureObstacleSig = sig;
+      natureRealSizeValleyTrees();
     }
 if (typeof buildValleyScenery3D === 'function') {
   const natureDrawnValley = buildValleyScenery3D;
@@ -530,7 +558,7 @@ function natureHookLaMerge() {
       natureLoad('plants');
     }
 
-setInterval(() => { try { natureHookLaMerge(); natureLaPalms(); natureLaChaparral(); natureStepStones(); } catch (e) { /* the drawn ones stay */ } }, 1000);
+setInterval(() => { try { natureRecheckRealSize(); natureHookLaMerge(); natureLaPalms(); natureLaChaparral(); natureStepStones(); } catch (e) { /* the drawn ones stay */ } }, 1000);
 
 // For checks (tests and the browser): what has loaded and how many trees use it
 function natureStats() {

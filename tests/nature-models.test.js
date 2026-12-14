@@ -141,6 +141,49 @@ describe('nature models (Blender, assets/models/nature)', () => {
     assert.equal(ctx.k(5.5, 0), 1.8);
   });
 
+  // The same real list of buildings the game uses: the minimap's, plus the world's building obstacles (the
+  // Workshop, Kelo's builds), never a tree's own obstacle or a fence
+  function realSizeCtx(extra = {}) {
+    const ctx = Object.assign({ minimapBuildings: () => [{ x: 0, z: 0, w: 10, d: 10 }], Math, Set, worldObstacles: [], valleyTrees: [], natureRefit() { ctx.refits = (ctx.refits || 0) + 1; } }, extra);
+    vm.createContext(ctx);
+    vm.runInContext(SRC.match(/const NATURE_UPM = [^;]+;/)[0] + SRC.match(/const NATURE_MODELS = \{[\s\S]*?\n\};/)[0] + SRC.match(/const NATURE_DRAWN_BROADLEAF_H = [^;]+;/)[0] +
+      SRC.match(/const NATURE_TREE_REAL_K[\s\S]*?\nfunction natureRecheckRealSize\(\) \{[\s\S]*?\n    \}/)[0] +
+      ';this.k = natureRealTreeK; this.apply = natureRealSizeValleyTrees; this.recheck = natureRecheckRealSize;', ctx);
+    return ctx;
+  }
+  const fakeTree = (id, x, z, s = 1) => {
+    const scale = { x: s, y: s, z: s, multiplyScalar(f) { this.x *= f; this.y *= f; this.z *= f; } };
+    return { id, x, z, obstacle: { x, z, r: 0.75 }, group: { scale, userData: {} } };
+  };
+  it('a building that is not on the minimap (the Workshop, his builds) keeps a tree smaller too', () => {
+    const ctx = realSizeCtx();
+    assert.equal(ctx.k(60, 0), 4, 'in the open');
+    ctx.worldObstacles.push({ x: 64, z: 0, hw: 8, hd: 7.5, building: 'workshop' });
+    assert.ok(ctx.k(60, 0) < 4, 'beside the Workshop');
+    ctx.worldObstacles.length = 0;
+    ctx.worldObstacles.push({ x: 64, z: 0, r: 2.2 });      // a build of his
+    assert.ok(ctx.k(60, 0) < 4, 'beside a build of his');
+    ctx.worldObstacles.length = 0;
+    ctx.worldObstacles.push({ x: 61, z: 0, r: 0.75 }, { x: 62, z: 0, hw: 10, hd: 0.25 });   // must not: a fence, ...
+    const t = fakeTree('tree-x', 61, 0); ctx.valleyTrees.push(t); ctx.worldObstacles.push(t.obstacle);  // ... or a tree
+    assert.equal(ctx.k(60, 0), 4, 'a fence and a tree are not buildings');
+  });
+  it('real size is applied to the valley trees, and set again when a building comes up beside one', () => {
+    const ctx = realSizeCtx();
+    const open = fakeTree('tree-a', 100, 100), near = fakeTree('tree-b', 60, 0, 1.1), hosted = fakeTree('tree-c', 61, 4);
+    ctx.valleyTrees.push(open, near, hosted);
+    ctx.recheck();
+    assert.equal(open.group.scale.y, 4);
+    assert.ok(Math.abs(near.group.scale.y - 4.4) < 1e-9, 'its own variation kept (1.1 x 4)');
+    // a treehouse makes its tree bigger (js/projects.js hostTree); then the Workshop goes up beside both
+    hosted.group.scale.y *= 1.5;
+    ctx.worldObstacles.push({ x: 64, z: 0, hw: 2, hd: 2, building: 'workshop' });
+    ctx.recheck();
+    assert.ok(near.group.scale.y < 4.4 && near.group.userData.natureRealK < 4, 'shrunk to clear the new building');
+    assert.ok(hosted.group.scale.y < 6 && Math.abs(hosted.group.scale.y / hosted.group.userData.natureRealK - 1.5) < 1e-9, 'the treehouse tree too, keeping its own size relative to it');
+    assert.equal(open.group.scale.y, 4, 'one far from it is unchanged');
+  });
+
   it('plants.glb: a real-size meadow shrub and a cattail clump', () => {
     const { json } = readGlb(path.join(ROOT, 'assets', 'models', 'nature', 'plants.glb'));
     const shrub = meshBounds(json, ['shrub']), reeds = meshBounds(json, ['reeds_leaves', 'reeds_heads']);

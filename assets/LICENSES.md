@@ -40,6 +40,17 @@ meshes simplified and quantized, and textures shrunk (at most 512 px, 256 px for
 
 Total: 18.3 MB.
 
+## Buildings made in Blender (`assets/models/buildings/`)
+Original work for this project, made in Blender 4.0 by the scripts in `tools/blender/buildings/` (run
+`blender -b --python tools/blender/buildings/<name>.py` to rebuild one). CC0 1.0, no textures inside:
+the game gives them its own drawn finishes when they load (js/buildingmodels.js).
+
+| File | Building | Licence |
+|---|---|---|
+| `models/buildings/post-office.glb` | Post Office | CC0 1.0 (original work) |
+| `models/buildings/cafe.glb` | Bean & Byte Cafe | CC0 1.0 (original work) |
+| `models/buildings/netnode.glb` | NetNode Cyber Cafe | CC0 1.0 (original work) |
+
 ## Code
 
 `js/vendor/three/three-global.js` is three.js r187 (npm package `three@0.187.0`) with its `examples/jsm` add-ons

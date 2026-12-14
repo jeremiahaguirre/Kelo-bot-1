@@ -115,6 +115,7 @@ function buildKeloHouse3D() {
         house.add(seam);
       }
 
+      const hsWalls = house.children.length; // (the shell the Blender model replaces: js/buildingmodels.js)
       // --- Walls (thickness 0.2) with large modern architectural window openings
       const t = 0.2;
       const sill = 0.45, head = 3.15;
@@ -180,6 +181,7 @@ function buildKeloHouse3D() {
         }
       });
 
+      const hsWallsEnd = house.children.length;
       // --- Modern frameless-style charcoal & full-glass sliding double doors
       const doorFrame = new THREE.Group();
       box(0.1, doorH + 0.06, 0.28, trimMat, -doorW / 2 - 0.05, floorY + (doorH + 0.06) / 2, d / 2 - t / 2, doorFrame);
@@ -240,11 +242,13 @@ function buildKeloHouse3D() {
       roofParts.push(mainRoof, soffit, clerestory, skylight, solar1);
       roofParts.forEach(r => { r.castShadow = false; house.add(r); cutawayRoofMeshes.push(r); });
 
+      const hsChim = house.children.length;
       // --- Modern board-formed concrete & matte-steel chimney monolith on the west end
       const chimX = -w / 2 - 0.42, chimZ = -1.6;
       box(0.82, ridgeY + 1.25 - floorY + 0.3, 0.92, stoneMat, chimX, (ridgeY + 1.25 + floorY - 0.3) / 2, chimZ);
       box(0.9, 0.12, 1.0, trimMat, chimX, ridgeY + 1.3, chimZ);
       box(0.24, 0.28, 0.24, trimMat, chimX, ridgeY + 1.48, chimZ);
+      const hsChimEnd = house.children.length;
       const smokeGroup = new THREE.Group();
       smokeGroup.position.set(chimX, ridgeY + 1.66, chimZ);
       const smokeGeo = new THREE.SphereGeometry(0.16, 7, 6);
@@ -283,6 +287,7 @@ function buildKeloHouse3D() {
       [step1, step2].forEach(s => { s.receiveShadow = true; s.castShadow = true; });
       ground.add(deck, step1, step2);
       for (let i = -2; i <= 2; i++) box(porchW - 0.1, 0.005, 0.02, darkWood, i * 0.42, floorY + 0.003, d / 2 + porchD / 2).castShadow = false;
+      const hsPorch = house.children.length;
       const railH = 1.05, pz0 = d / 2, pz1 = d / 2 + porchD - 0.06;
       const postAt = (x, z) => box(0.1, railH + 0.06, 0.1, trimMat, x, floorY + (railH + 0.06) / 2, z);
       const glassRailRun = (x0, z0, x1, z1) => {
@@ -311,6 +316,7 @@ function buildKeloHouse3D() {
         pergParts.push(slat);
       }
       pergParts.forEach(r => { r.castShadow = false; house.add(r); cutawayRoofMeshes.push(r); });
+      const hsPorchEnd = house.children.length;
       // Modern recessed LED porch sconce & sleek dark welcome mat
       box(1.3, 0.02, 0.6, fabricMat(0x334155), 0, floorY + 0.01, d / 2 + 0.45).castShadow = false;
       const lanternGlow = new THREE.MeshStandardMaterial({ color: 0xfff1c9, emissive: 0xffb347, emissiveIntensity: 0.1 });
@@ -592,6 +598,23 @@ function buildKeloHouse3D() {
       };
       front.children.forEach(m => { m.onBeforeRender = fadeFront; });
       frontBand.onBeforeRender = fadeFront;
+      // The Blender model (tools/blender/buildings/house.py) takes the walls', windows', chimney's, porch
+      // rails' and roof's place once it loads, in the house's own materials, so the roof cutaway, the
+      // front-wall fade and the night glow carry on; the doors, deck, rooms and obstacles stay as drawn
+      if (typeof buildingModelAttach === 'function') {
+        const kids = house.children;
+        buildingModelAttach('house', house, { body: house, roof: house }, leaves, {
+          only: [...kids.slice(hsWalls, hsWallsEnd), doorFrame, ...roofParts, ...kids.slice(hsChim, hsChimEnd), ...kids.slice(hsPorch, hsPorchEnd)],
+          mats: {
+            'house:wall': [wallMat, 1.0], 'house:frontWall': [frontWallMat, 1.0], 'house:trim': [trimMat, 0.625],
+            'house:lightWood': [lightWood, 0.625], 'house:darkWood': [darkWood, 0.625], 'house:stone': [stoneMat, 0.75],
+            'house:glass': [glassMat], 'house:roof': [roofMat], 'house:roofTrim': [roofTrim], 'house:sky': [skyMat], 'house:solar': [solarMat]
+          },
+          hooks: { 'house:frontWall': fadeFront },
+          mergeSkip: () => cutawayRoofMeshes,
+          onPart: (part, node) => { if (part === 'roof') { node.traverse(o => { if (o.isMesh) o.castShadow = false; }); cutawayRoofMeshes.push(node); } }
+        });
+      }
 
       // --- Stepping-stone path from the porch steps down to the lane by the welding studio
       const pathMat = new THREE.MeshStandardMaterial({ color: 0xc9bfae, roughness: 0.95 });

@@ -56,12 +56,19 @@ const KIT = new Set([...kitBody.matchAll(/\b([a-zA-Z]+): std\(/g)].map(m => m[1]
 const finSrc = kitSrc.slice(kitSrc.indexOf('const FINISHES = {'));
 const FINISHES = new Set([...finSrc.slice(0, finSrc.indexOf('\n};')).matchAll(/^\s+([a-zA-Z]+):\s*\{/gm)].map(m => m[1]));
 
-// Walls: W x D x H in model units (js/scene.js and INTERIOR_SPECS in js/interiors.js), 1.5 m a unit
+// Walls: where the walls' material runs, in the game's model units (js/scene.js and INTERIOR_SPECS in
+// js/interiors.js for the town buildings, scaled 2.4 at 1.6 units a metre = 1.5 m a unit; HOUSE in
+// js/house.js for the house, drawn in world units = 1/1.6 m a unit), and the front wall's outer face.
 const U = 2.4 / 1.6;
+const box = (W, D, H) => ({ min: [-W / 2, 0, -D / 2], max: [W / 2, H, D / 2] });
 const BUILDINGS = [
-  { key: 'post_office', file: 'post-office.glb', wall: 'fin:plaster', W: 4.2, D: 3.2, H: 2.6 },
-  { key: 'cafe', file: 'cafe.glb', wall: 'fin:plaster', W: 3.8, D: 2.8, H: 2.4 },
-  { key: 'cyber', file: 'netnode.glb', wall: 'fin:cladding', W: 4.2, D: 3.0, H: 2.5 }
+  { key: 'post_office', file: 'post-office.glb', parts: ['body', 'front', 'roof'], wall: 'fin:plaster', u: U, walls: box(4.2, 3.2, 2.6), frontWall: 'fin:plaster', frontZ: 1.6 },
+  { key: 'cafe', file: 'cafe.glb', parts: ['body', 'front', 'roof'], wall: 'fin:plaster', u: U, walls: box(3.8, 2.8, 2.4), frontWall: 'fin:plaster', frontZ: 1.4 },
+  { key: 'cyber', file: 'netnode.glb', parts: ['body', 'front', 'roof'], wall: 'fin:cladding', u: U, walls: box(4.2, 3.0, 2.5), frontWall: 'fin:cladding', frontZ: 1.5 },
+  // HOUSE: w 8.4, d 6.3, walls 3.6 high on a floor at 0.02, 0.2 thick; the back and side walls run from
+  // the back face to the inside of the front wall, the front wall's head band stands 0.06 proud
+  { key: 'house', file: 'house.glb', parts: ['body', 'roof'], wall: 'house:wall', u: 1 / 1.6,
+    walls: { min: [-4.2, 0.02, -3.15], max: [4.2, 3.62, 3.15 - 0.2] }, frontWall: 'house:frontWall', frontZ: 3.15 + 0.06 }
 ];
 
 test('kit and finish names were read from js/materials.js', () => {
@@ -77,7 +84,7 @@ test('every building model the loader names exists, with its Blender script', ()
     assert.ok(fs.existsSync(path.join(DIR, file)), file);
     assert.ok(BUILDINGS.some(b => b.key === key && b.file === file), `${key} is checked here`);
   });
-  ['kb.py', 'post_office.py', 'cafe.py', 'netnode.py'].forEach(f => assert.ok(fs.existsSync(path.join(ROOT, 'tools', 'blender', 'buildings', f)), f));
+  ['kb.py', 'post_office.py', 'cafe.py', 'netnode.py', 'house.py'].forEach(f => assert.ok(fs.existsSync(path.join(ROOT, 'tools', 'blender', 'buildings', f)), f));
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(html.indexOf('js/interiors.js') < html.indexOf('js/buildingmodels.js'), 'loaded after interiors.js');
 });
@@ -92,7 +99,7 @@ BUILDINGS.forEach(b => {
     const { json: g, size } = readGlb(path.join(DIR, b.file));
     assert.ok(size < 400 * 1024, `${(size / 1024).toFixed(0)} KB`);
     const names = new Set(g.nodes.map(n => n.name));
-    ['body', 'front', 'roof'].forEach(p => assert.ok(names.has(p), `part ${p}`));
+    b.parts.forEach(p => assert.ok(names.has(p), `part ${p}`));
     let tris = 0;
     g.meshes.forEach(m => m.primitives.forEach(p => { tris += g.accessors[p.indices].count / 3; }));
     assert.ok(tris > 300 && tris < 20000, `${tris} triangles`);
@@ -101,19 +108,28 @@ BUILDINGS.forEach(b => {
       if (m.name.startsWith('bld:')) assert.ok(KIT.has(m.name.slice(4)), `kit material ${m.name}`);
       if (m.name.startsWith('fin:')) assert.ok(FINISHES.has(m.name.slice(4)), `finish ${m.name}`);
     });
-    // The walls: footprint and eaves height of the drawn building, in metres
-    const w = partBounds(g, ['body', 'front'], b.wall);
+    // The walls, in metres: where the drawn building's walls are
+    const w = partBounds(g, b.parts, b.wall);
     const near = (a, e, what) => assert.ok(Math.abs(a - e) < 0.02, `${what}: ${a.toFixed(3)} m, expected ${e.toFixed(3)} m`);
-    near(w.size[0], b.W * U, 'wall length east-west');
-    near(w.size[2], b.D * U, 'wall depth north-south');
-    near(w.max[1], b.H * U, 'wall height');
-    near(w.min[1], 0, 'walls stand on the ground');
-    near((w.min[0] + w.max[0]) / 2, 0, 'centred east-west');
-    near((w.min[2] + w.max[2]) / 2, 0, 'centred north-south');
-    // The front part is the front wall (+z): its wall faces the street
-    const f = partBounds(g, ['front'], b.wall);
-    near(f.max[2], b.D * U / 2, 'front wall on the front face');
+    ['east-west', 'height', 'north-south'].forEach((axis, i) => {
+      near(w.min[i], b.walls.min[i] * b.u, `walls' low side, ${axis}`);
+      near(w.max[i], b.walls.max[i] * b.u, `walls' high side, ${axis}`);
+    });
+    // The front wall faces the street (+z)
+    const f = partBounds(g, b.parts, b.frontWall);
+    near(f.max[2], b.frontZ * b.u, 'front wall face');
   });
+});
+
+test('the house door opening is the drawn one (HOUSE doorW x doorH, centred)', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'js', 'house.js'), 'utf8');
+  const py = fs.readFileSync(path.join(ROOT, 'tools', 'blender', 'buildings', 'house.py'), 'utf8');
+  const H = js.match(/const HOUSE = \{[^}]*w: ([\d.]+), d: ([\d.]+), wallH: ([\d.]+), floorY: ([\d.]+), doorW: ([\d.]+), doorH: ([\d.]+) \}/);
+  const P = py.match(/^w, d, wallH, floorY, doorW, doorH = ([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+)$/m);
+  assert.ok(H && P, 'sizes found');
+  assert.deepStrictEqual(P.slice(1).map(Number), H.slice(1).map(Number));
+  assert.ok(js.includes('{ x: 0, w: doorW, y0: 0, y1: doorH }') && py.includes("{'x': 0, 'w': doorW, 'y0': 0, 'y1': doorH}"), 'door gap in both');
+  assert.ok(js.includes("{ x: -2.85, w: 2.0, y0: sill, y1: head }, { x: 2.85, w: 2.0, y0: sill, y1: head }") && py.includes("{'x': -2.85, 'w': 2.0, 'y0': sill, 'y1': head}, {'x': 2.85, 'w': 2.0, 'y0': sill, 'y1': head}"), 'front windows');
 });
 
 test('door openings match the interior specs (he walks in through a real gap)', () => {
@@ -122,7 +138,7 @@ test('door openings match the interior specs (he walks in through a real gap)', 
     const m = src.match(new RegExp(`\\b${key}: \\{\\s*\\n[^\\n]*door: \\{ x: ([-\\d.]+), w: ([\\d.]+), h: ([\\d.]+) \\}`));
     return m && { x: +m[1], w: +m[2], h: +m[3] };
   };
-  BUILDINGS.forEach(b => {
+  BUILDINGS.filter(b => b.key !== 'house').forEach(b => {
     const d = spec(b.key);
     assert.ok(d, `door spec for ${b.key}`);
     const script = fs.readFileSync(path.join(ROOT, 'tools', 'blender', 'buildings', { post_office: 'post_office.py', cafe: 'cafe.py', cyber: 'netnode.py' }[b.key]), 'utf8');

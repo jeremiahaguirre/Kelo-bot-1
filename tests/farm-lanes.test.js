@@ -16,6 +16,8 @@ function measure(site, laid = true) {
     state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES[${site}] };
     state.farm.land.lane = 1; state.farm.land.fenced = 1;
     if (${laid}) farmMakeFields();
+    // (the route through the gate when it is open; tests/farm-gate.test.js: it is shut, and opened by hand)
+    farmGateSetK(1);
     const fields = FARM_FIELDS_LAYOUT.map(L => ({ id: L.id, ...farmFieldRect(L) }));
     const inF = p => fields.find(f => p.x > f.x0 && p.x < f.x1 && p.z > f.z0 && p.z < f.z1);
     const lane = farmLanePoints().map(([x, z]) => ({ x, z }));
@@ -125,14 +127,15 @@ describe('an old save (west site, fenced, dryer built, grain in it) loads onto t
         fields: FARM_FIELDS_LAYOUT.map(L => { state.farm = { site: S }; return { id: L.id, name: L.name, ...farmFieldRect(L) }; }),
         wet: { wheat: { t: 6.5, m: 19 } }, bins: { wheat: { t: 12, m: 13.5 } } };
       state.farm = JSON.parse(JSON.stringify(old));
-      const F = farmState(), dr = farmBuildingRect('dryer'), l = farmLocalOf(dr.x, dr.z), g = farmGatePoint(), run = farmFenceRun();
+      const F = farmState(), shutOnLoad = farmGateRt.k === 0; farmGateSetK(1);
+      const dr = farmBuildingRect('dryer'), l = farmLocalOf(dr.x, dr.z), g = farmGatePoint(), run = farmFenceRun();
       const lane = farmLanePoints(), end = lane[lane.length - 1];
       const hop = { x: dr.x + 1.2 * FARM_U + 5, z: dr.z + dr.hd + 3.5 * FARM_U + 2 }, from = { x: lane[0][0] - 3, z: lane[0][1] + 3 };
       const P = [from, ...findPath(from, hop)], inSite = p => p.x > S.minX && p.x < S.maxX && p.z > S.minZ && p.z < S.maxZ;
       let fence = 0, field = 0, was = null;
       for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], L = Math.hypot(b.x - a.x, b.z - a.z); for (let s = 0; s <= L; s += 0.5) { const q = { x: a.x + (b.x - a.x) * s / (L || 1), z: a.z + (b.z - a.z) * s / (L || 1) }, now = inSite(q); if (was !== null && now !== was && Math.hypot(q.x - g.x, q.z - g.z) > 5) fence++; was = now; if (farmFieldIndexAt(q.x, q.z) >= 0) field++; } }
       return JSON.stringify({ dryer: F.buildings.dryer, wet: F.wet.wheat, bins: F.bins.wheat, fields: F.fields.length, dryerAt: [Math.round(l.xm * 10) / 10, Math.round(l.dm * 10) / 10],
-        laneEndAtGate: Math.hypot(end[0] - g.x, end[1] - g.z) < 0.01, fenceStart: [run[0][0] - g.x, Math.round((run[0][1] - g.z) / FARM_U * 10) / 10], fence, field, legs: P.length });
+        shutOnLoad, laneEndAtGate: Math.hypot(end[0] - g.x, end[1] - g.z) < 0.01, fenceStart: [run[0][0] - g.x, Math.round((run[0][1] - g.z) / FARM_U * 10) / 10], fence, field, legs: P.length });
     })()`));
     assert.deepEqual(r.dryer, { stage: 'done', prog: 1 });
     assert.deepEqual(r.wet, { t: 6.5, m: 19 });
@@ -140,6 +143,7 @@ describe('an old save (west site, fenced, dryer built, grain in it) loads onto t
     assert.equal(r.fields, 3);
     assert.deepEqual(r.dryerAt, [66, 74.5]);
     assert.equal(r.laneEndAtGate, true);
+    assert.equal(r.shutOnLoad, true, 'the gate is shut when a save loads');
     assert.deepEqual(r.fenceStart, [0, -3], 'the fence starts at the gate\'s north post, 3 m in from the gate');
     assert.equal(r.fence, 0, 'the trip to the dryer goes through the gate');
     assert.equal(r.field, 0, 'and not over a field');

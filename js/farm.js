@@ -99,7 +99,10 @@ async function farmGo(target, ms = 240000) {
       state.targetPos = { x: target.x, z: target.z };
       const t0 = Date.now();
       let last = { ...state.botPos }, still = Date.now();
-      while (Date.now() - t0 < ms) {
+      let paused = 0;
+      while (Date.now() - t0 - paused < ms) {
+        // (at the gate: he is opening or shutting it on his way; this trip goes on once he is through)
+        if (typeof farmGateRt !== 'undefined' && farmGateRt.busy) { await new Promise(r => setTimeout(r, 250)); paused += 250; last = { ...state.botPos }; still = Date.now(); continue; }
         const d = Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z);
         const near = Math.max(0.7, typeof arrivalRadius === 'function' ? arrivalRadius(state.targetPos) + 0.2 : 0.7);
         if (d < near) return true;

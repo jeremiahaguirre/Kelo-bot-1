@@ -250,7 +250,7 @@ if (typeof EXPLORE_BOUNDS !== 'undefined') { EXPLORE_BOUNDS.maxX = Math.max(EXPL
 const farmPathGrid = { sig: '', cols: 0, rows: 0, x0: 0, z0: 0, cell: 2, blocked: null };
 function farmPathBlocked() {
       const S = farmSite(), G = farmPathGrid;
-      const sig = `${S.id}|${farmCropsLaid()}|${typeof obstacleSignature === 'function' ? obstacleSignature() : worldObstacles.length}`;
+      const sig = `${S.id}|${farmCropsLaid()}|${farmGateOpen()}|${typeof obstacleSignature === 'function' ? obstacleSignature() : worldObstacles.length}`;
       if (G.sig === sig && G.blocked) return G;
       G.x0 = S.minX - 6; G.z0 = S.minZ - 6; G.cols = Math.ceil((S.maxX - S.minX + 12) / G.cell); G.rows = Math.ceil((S.maxZ - S.minZ + 12) / G.cell);
       G.blocked = new Uint8Array(G.cols * G.rows); G.field = new Int8Array(G.cols * G.rows).fill(-1);
@@ -261,7 +261,7 @@ function farmPathBlocked() {
         const fi = farmFieldIndexAt(x, z, 1);
         if (fi >= 0) G.field[r * G.cols + c] = fi;
         // the fence: only the gate is open (once the fence is up)
-        if (!farmInSite(x, z, -0.5) && state.farm.land.fenced > 0.99 && !farmNearGate(x, z)) { G.blocked[r * G.cols + c] = 1; continue; }
+        if (!farmInSite(x, z, -0.5) && state.farm.land.fenced > 0.99 && !(farmGateOpen() && farmNearGate(x, z))) { G.blocked[r * G.cols + c] = 1; continue; }
         for (const o of obs) if (obstacleProbe(o, x, z).d < KELO_RADIUS + 0.3) { G.blocked[r * G.cols + c] = 1; break; }
         if (!G.blocked[r * G.cols + c] && fi >= 0) G.blocked[r * G.cols + c] = 2;
       }
@@ -269,6 +269,137 @@ function farmPathBlocked() {
       return G;
     }
 function farmNearGate(x, z) { const g = farmGatePoint(); return Math.hypot(x - g.x, z - g.z) < 7; }
+
+// --- The gate: shut, and opened and shut by hand --------------------------------------------------------
+// A tube gate hung on its north post that swings in, into the farm. It is shut unless someone is going
+// through. On foot Kelo walks to the latch, opens it, goes through and shuts it behind him; driving, he stops
+// short of it, gets out and opens it, gets back in and drives through, stops, gets out and shuts it, gets back
+// in and drives on. The livestock hauler stops short of a shut gate; Kelo, there to receive it, opens it for
+// the rig and shuts it once the trailer is through (js/farmhaul.js). Whoever holds it open is in `holders`:
+// the last one through shuts it. Not saved: it is shut when the game loads.
+const FARM_GATE_SWING = Math.PI / 2 - 0.15;
+const farmGateRt = { k: 0, holders: new Set(), want: null, busy: false, log: [] };
+function farmGateOpen() { return farmGateRt.k >= 0.999; }
+function farmGateLeaf() {
+      let leaf = null;
+      if (typeof farmFenceGroup !== 'undefined' && farmFenceGroup) farmFenceGroup.traverse(o => { if (o.userData && o.userData.leaf) leaf = o.userData.leaf; });
+      return leaf;
+    }
+function farmGateSetK(k) {
+      const was = farmGateOpen();
+      farmGateRt.k = Math.max(0, Math.min(1, k));
+      const leaf = farmGateLeaf();
+      if (leaf) leaf.rotation.y = FARM_GATE_SWING * farmGateRt.k;
+      // (the way through opens or shuts: paths are worked out again)
+      if (was !== farmGateOpen() && typeof obstacleVersion !== 'undefined') obstacleVersion++;
+    }
+// Swing it open or shut (on the clock: keloTween, so it also moves in a hidden tab)
+async function farmGateSwing(open) {
+      const R = farmGateRt, from = R.k, to = open ? 1 : 0;
+      R.log.push({ t: Date.now(), ev: open ? 'opening' : 'shutting', k: from });
+      if (from !== to) {
+        const ms = 2500 / (typeof farmFastK === 'function' ? farmFastK() : 1);
+        if (typeof keloTween === 'function') await keloTween(ms, k => farmGateSetK(from + (to - from) * k));
+        farmGateSetK(to);
+      }
+      R.log.push({ t: Date.now(), ev: open ? 'open' : 'shut', k: R.k });
+      if (R.log.length > 200) R.log.splice(0, R.log.length - 200);
+    }
+// A spot by the gate: `a` metres in from the fence (inside) along the gate line, `along` metres from its middle
+// (+ toward the hinge post, north). Outside, the spots follow the lane back from the gate: farmGateOut.
+function farmGateSpot(a, along = 0) { const g = farmGateM(); return farmWorld(g.xm + g.in * a, g.dm + along); }
+function farmGateOut(m) {
+      const P = farmLanePoints();
+      let need = m * FARM_U;
+      for (let i = P.length - 1; i > 0; i--) {
+        const [bx, bz] = P[i], [ax, az] = P[i - 1], L = Math.hypot(bx - ax, bz - az) || 1;
+        if (need <= L || i === 1) { const t = need / L; return { x: bx + (ax - bx) * t, z: bz + (az - bz) * t }; }
+        need -= L;
+      }
+      return farmGatePoint(-m);
+    }
+// Where he stands at the latch (the south post), on his side; where he stops short of the gate and where he
+// stops once through it (farther driving, so the machine is clear of it)
+function farmGateLatch(side) { return side === 'in' ? farmGateSpot(1.5, -2.2) : farmGateSpot(-1.5, -2.2); }
+function farmGateStop(side, riding, through) {
+      const m = through ? (riding ? 14 : 3) : (riding ? 9 : 2.5);
+      return side === 'in' ? farmGateSpot(m) : farmGateOut(m);
+    }
+function farmGateIsKelo(p) { return typeof state !== 'undefined' && state.botPos && Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) < 1; }
+// Kelo's way through it while it is shut: to the spot short of it (findPath asks for the crossing in `want`;
+// farmGateTick starts it once he is there)
+function farmGateHeld(from, dir) {
+      const riding = Boolean(state.riding), at = farmGateStop(dir === 'in' ? 'out' : 'in', riding, false);
+      if (farmGateIsKelo(from)) farmGateRt.want = { dir, at, riding };
+      if (typeof currentPathPartial !== 'undefined') currentPathPartial = false;
+      return at;
+    }
+function farmGateTick() {
+      const R = farmGateRt;
+      if (!R.want || R.busy) return;
+      if (typeof state === 'undefined' || !state.farm || !farmSite() || farmGateOpen()) { R.want = null; return; }
+      const p = state.botPos, d = Math.hypot(p.x - R.want.at.x, p.z - R.want.at.z);
+      if (d < 4) farmGateCross(R.want.dir);
+    }
+// He walks (or drives) to p and waits until he is there (as farmGo, but it is the gate's own: farmGo waits while
+// he is at the gate)
+async function farmGateWalk(p, ms = 180000) {
+      state.targetPos = { x: p.x, z: p.z };
+      const t0 = Date.now();
+      let last = { ...state.botPos }, still = Date.now();
+      while (Date.now() - t0 < ms) {
+        const d = Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z);
+        if (d < Math.max(0.7, typeof arrivalRadius === 'function' ? arrivalRadius(p) + 0.2 : 0.7)) return true;
+        if (Math.hypot(state.botPos.x - last.x, state.botPos.z - last.z) > 0.5) { last = { ...state.botPos }; still = Date.now(); }
+        else if (Date.now() - still > 25000) return false;
+        await new Promise(r => setTimeout(r, 150));
+      }
+      return false;
+    }
+async function farmGateBoard(v, speed) {
+      if (state.riding === v.id) return true;
+      if (!(await farmGateWalk(boardingSpot(v)))) return false;
+      const type = vehicleTypeFor(v.name);
+      state.riding = v.id; state.ridingSpeed = speed || type.speed; state.ridingMode = type.mode;
+      state.botPos = { x: v.x, z: v.z }; state.targetPos = { ...state.botPos };
+      state.botRotY = (v.rotY || 0) + Math.PI / 2;
+      if (typeof keloMotion !== 'undefined' && keloMotion) keloMotion.heading = state.botRotY;
+      return true;
+    }
+async function farmGateCross(dir) {
+      const R = farmGateRt;
+      if (R.busy) return false;
+      R.busy = true; R.want = null;
+      const goal = { ...state.targetPos }, v = state.riding ? state.vehicles.find(x => x.id === state.riding) : null, speed = state.ridingSpeed;
+      const near = dir === 'in' ? 'out' : 'in', far = dir === 'in' ? 'in' : 'out';
+      let ok = true;
+      R.holders.add('kelo');
+      try {
+        state.targetPos = { ...state.botPos };
+        if (!farmGateOpen()) {
+          if (v) farmUnboard(v);
+          if (typeof farmSay === 'function') farmSay('Opening the gate', '🚪', v ? 'Out of the cab, lift the chain off the latch, swing it in and hook it back.' : 'Chain off the latch, swing it in.');
+          ok = await farmGateWalk(farmGateLatch(near));
+          if (ok) await farmGateSwing(true);
+          if (v) ok = (await farmGateBoard(v, speed)) && ok;
+        }
+        // through, and on until it is clear of the gate
+        if (ok) ok = await farmGateWalk(farmGateStop(far, Boolean(v), true));
+        R.holders.delete('kelo');
+        if (!R.holders.size && farmGateOpen()) {
+          if (v) farmUnboard(v);
+          if (typeof farmSay === 'function') farmSay('Shutting the gate', '🚪', 'Swing it to and chain it.');
+          await farmGateWalk(farmGateLatch(ok ? far : near));
+          await farmGateSwing(false);
+          if (v) await farmGateBoard(v, speed);
+        }
+      } finally {
+        R.holders.delete('kelo'); R.busy = false;
+        state.targetPos = goal;
+      }
+      return ok;
+    }
+if (typeof setInterval === 'function') { const t = setInterval(() => { try { farmGateTick(); } catch (e) {} }, 200); if (t && typeof t.unref === 'function') t.unref(); }
 function farmGridPath(from, to) {
       const G = farmPathBlocked(), C = G.cols, R = G.rows;
       const col = x => Math.max(0, Math.min(C - 1, Math.floor((x - G.x0) / G.cell))), row = z => Math.max(0, Math.min(R - 1, Math.floor((z - G.z0) / G.cell)));
@@ -323,7 +454,7 @@ function farmPathInside(from, to) {
     }
 function farmCrossesFence(a, b) {
       if (!(state.farm.land.fenced > 0.99)) return false;
-      return farmInSite(a.x, a.z, -0.5) !== farmInSite(b.x, b.z, -0.5) && !farmNearGate(a.x, a.z) && !farmNearGate(b.x, b.z);
+      return farmInSite(a.x, a.z, -0.5) !== farmInSite(b.x, b.z, -0.5) && !(farmGateOpen() && (farmNearGate(a.x, a.z) || farmNearGate(b.x, b.z)));
     }
 // Is this point on the farm side of the lane (the farm, or past the north yard's grid on the lane)?
 function farmPathRegion(p) {
@@ -344,21 +475,28 @@ if (typeof findPath === 'function') {
       const laneOut = [...lane.slice(1, -1), { x: lane[lane.length - 1].x, z: lane[lane.length - 1].z }];
       // nearest lane point to a spot on the lane
       const fromLane = p => { let best = 0, bd = 1e9; lane.forEach((q, i) => { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; best = i; } }); return best; };
+      if (farmGateIsKelo(from)) farmGateRt.want = null;
+      // (a shut gate: only as far as the spot short of it, where he stops to open it)
+      const shut = !farmGateOpen() && state.farm.land.fenced >= 1, end = lane[lane.length - 1];
+      const shortOf = (pts, dir) => { const at = farmGateHeld(from, dir), m = Math.hypot(at.x - end.x, at.z - end.z); return [...pts.filter(p => Math.hypot(p.x - end.x, p.z - end.z) > m + 0.5), at]; };
       if (a && b) {
         const ina = farmInSite(from.x, from.z, 2), inb = farmInSite(to.x, to.z, 2);
         if (ina && inb) { currentPathPartial = false; return farmPathInside(from, to); }
         if (!ina && !inb) return [{ x: to.x, z: to.z }];
-        if (inb) { const i = fromLane(from); return [...lane.slice(i + 1).map(p => ({ ...p })), gate, ...farmPathInside(inGate, to)]; }
+        if (inb) { const i = fromLane(from); if (shut) return shortOf(lane.slice(i + 1).map(p => ({ ...p })), 'in'); return [...lane.slice(i + 1).map(p => ({ ...p })), gate, ...farmPathInside(inGate, to)]; }
         const i = fromLane(to);
+        if (shut) return farmPathInside(from, farmGateHeld(from, 'out'));
         return [...farmPathInside(from, inGate), gate, ...lane.slice(i).reverse().map(p => ({ ...p })), { x: to.x, z: to.z }];
       }
       if (b) {
         // valley -> farm: to the end of Yard Street on the valley's grid, then the lane and the gate
         const first = farmOrigFindPath(from, lane[0]);
+        if (shut && farmInSite(to.x, to.z, 2)) return shortOf([...first, ...laneOut], 'in');
         const tail = farmInSite(to.x, to.z, 2) ? [gate, ...farmPathInside(inGate, to)] : [{ x: to.x, z: to.z }];
         return [...first, ...laneOut, ...tail];
       }
       // farm -> valley
+      if (shut && farmInSite(from.x, from.z, 2)) return farmPathInside(from, farmGateHeld(from, 'out'));
       const head = farmInSite(from.x, from.z, 2) ? [...farmPathInside(from, inGate), gate] : [];
       const rest = farmOrigFindPath(lane[0], to);
       return [...head, ...laneOut.slice().reverse(), lane[0], ...rest];
@@ -675,7 +813,8 @@ function farmBuildFence() {
         [0.05, 7.55].forEach(zz => { const up = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 6), steel); up.position.set(0, 0.86, zz); leaf.add(up); });
         leaf.position.set(0, 0, -4.0);
         // swung open, along the fence
-        leaf.rotation.y = state.farm.land.gateOpen === false ? 0 : -Math.PI / 2 + 0.15;
+        // (shut, or as far open as it is: farmGateRt)
+        leaf.rotation.y = FARM_GATE_SWING * farmGateRt.k;
         gate.add(leaf);
         gate.position.set(g.x, y, g.z);
         gate.userData.leaf = leaf;

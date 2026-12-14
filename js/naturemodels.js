@@ -476,7 +476,61 @@ function natureStepStones() {
         });
       });
     }
-setInterval(() => { try { natureLaPalms(); natureLaChaparral(); natureStepStones(); } catch (e) { /* the drawn ones stay */ } }, 1000);
+// Downtown LA's plaza planters (js/ladowntown.js: eight 4.5 x 0.8 x 4.5-unit green boxes round the fountain, and
+// the south plaza's 15-unit round bed): raised concrete planters (2.8 m square / 9.4 m round, 0.5 m tall, the
+// drawn size) planted round their edge with the Blender shrub at about 0.6 m tall and 0.9 m across (clipped
+// boxwood-like shrubs), the trees left where they stand. Done just before Downtown joins its meshes
+// (laMergeStatic), so it costs no draw calls; nothing else in LA uses the hedge colour on these shapes.
+let natureLaPlanterMats = null;
+function natureLaPlanters(root) {
+      const rec = natureFiles.get('plants');
+      if (!rec || !rec.parts || !rec.parts.get('shrub')) return 0;
+      const shrubSrc = rec.parts.get('shrub'), w = Math.max(shrubSrc.boundingBox.max.x - shrubSrc.boundingBox.min.x, shrubSrc.boundingBox.max.z - shrubSrc.boundingBox.min.z);
+      const shrub = natureShapedPart(rec.parts, 'shrub', 'la-planter', 0.9 * NATURE_UPM / w, null);
+      const found = [];
+      root.traverse(o => {
+        if (!o.isMesh || !o.material || !o.material.color || o.material.color.getHex() !== 0x4d7c3a || o.userData.naturePlanter) return;
+        const p = o.geometry.parameters || {};
+        if (o.geometry.type === 'BoxGeometry' && p.width === 4.5 && p.height === 0.8 && p.depth === 4.5) found.push([o, 'box', 4.5, 0.8]);
+        else if (o.geometry.type === 'CylinderGeometry' && p.radiusTop === 7.5 && p.height === 0.5) found.push([o, 'round', 15, 0.5]);
+      });
+      if (!found.length) return 0;
+      if (!natureLaPlanterMats) natureLaPlanterMats = { concrete: new THREE.MeshStandardMaterial({ color: 0xb9b2a6, roughness: 0.85 }), soil: new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 1 }) };
+      found.forEach(([m, kind, size, h]) => {
+        const hedgeMat = m.material, top = m.position.y + h / 2;
+        m.material = natureLaPlanterMats.concrete;           // the planter's wall
+        m.userData.naturePlanter = true;
+        const soil = new THREE.Mesh(kind === 'box' ? new THREE.BoxGeometry(size - 0.5, 0.04, size - 0.5) : new THREE.CylinderGeometry(size / 2 - 0.25, size / 2 - 0.25, 0.04, 24), natureLaPlanterMats.soil);
+        soil.position.set(m.position.x, top + 0.01, m.position.z);
+        m.parent.add(soil);
+        // shrubs along the inside of the wall
+        const spots = [];
+        if (kind === 'box') { const e = size / 2 - 0.75; [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]].forEach(([a, b]) => spots.push([a * e, b * e])); }
+        else for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2; spots.push([Math.cos(a) * (size / 2 - 0.8), Math.sin(a) * (size / 2 - 0.8)]); }
+        spots.forEach(([dx, dz], k) => {
+          const s = new THREE.Mesh(shrub, hedgeMat);
+          s.position.set(m.position.x + dx, top, m.position.z + dz);
+          s.rotation.y = k * 1.7;
+          s.scale.set(1, 0.62, 1);
+          s.castShadow = true; s.receiveShadow = true;
+          s.userData.naturePlanter = true;
+          m.parent.add(s);
+        });
+      });
+      return found.length;
+    }
+function natureHookLaMerge() {
+      if (typeof laMergeStatic !== 'function' || laMergeStatic.natureHooked) return;
+      const drawnMerge = laMergeStatic;
+      laMergeStatic = function (root) {
+        try { if (root && root.name === 'la-downtown') natureLaPlanters(root); } catch (e) { /* the drawn planters stay */ }
+        return drawnMerge.apply(this, arguments);
+      };
+      laMergeStatic.natureHooked = true;
+      natureLoad('plants');
+    }
+
+setInterval(() => { try { natureHookLaMerge(); natureLaPalms(); natureLaChaparral(); natureStepStones(); } catch (e) { /* the drawn ones stay */ } }, 1000);
 
 // For checks (tests and the browser): what has loaded and how many trees use it
 function natureStats() {

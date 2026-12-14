@@ -202,6 +202,8 @@ describe('nature models (Blender, assets/models/nature)', () => {
     const a = html.indexOf('js/scatter.js'), b = html.indexOf('js/naturemodels.js');
     assert.ok(a > 0 && b > a, 'naturemodels.js loads after scatter.js');
     // the seasons and the wind work on the tree's own materials, so the swap must not replace them
-    assert.ok(!/\.material\s*=(?!=)/.test(SRC), 'naturemodels.js never assigns a material');
+    // (only LA's Downtown planters get a concrete wall: LA has no seasons)
+    const outsidePlanters = SRC.replace(/function natureLaPlanters[\s\S]*?\nfunction natureHookLaMerge/, '');
+    assert.ok(!/\.material\s*=(?!=)/.test(outsidePlanters), 'naturemodels.js never assigns a material to a home plant');
   });
 });

@@ -467,33 +467,37 @@ function electricScooterModel() {
       });
     }
 
+// A trail snowmobile at real size (1.6 units a metre). Reference: Ski-Doo MXZ (BRP): 2.925 m long, 1.211 m wide,
+// 1.267 m high, ski stance 1.09 m. Laid out like assets/models/vehicles/snowmobile.glb (js/vehicleglb.js), which
+// is drawn over it; the seat top 0.69 m up.
 function snowmobileModel() {
-      const red = 0xdc2626, dark = 0x111827, silver = 0x94a3b8;
+      const red = 0xdc2626, dark = 0x111827, silver = 0x94a3b8, M = 1.6, SZ = 0.545;
       const b = group();
-      // Skis with upturned tips, on struts
-      [-0.6, 0.6].forEach(z => {
-        b.add(at(gMatSet(mesh(gRBox(1.5, 0.05, 0.2, 0.015), dark), 'steel:111827@0.6'), 1.25, 0.05, z));
+      // Skis with upturned tips, on spindles
+      [-SZ, SZ].forEach(z => {
+        b.add(at(gMatSet(mesh(gRBox(0.95 * M, 0.04 * M, 0.13 * M, 0.01 * M), dark), 'steel:111827@0.6'), 0.66 * M, 0.02 * M, z * M));
         const tip = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-          new THREE.Vector3(1.95, 0.05, z), new THREE.Vector3(2.15, 0.12, z), new THREE.Vector3(2.25, 0.3, z)]), 8, 0.05, 6), new THREE.MeshStandardMaterial({ color: dark }));
+          new THREE.Vector3(1.12 * M, 0.02 * M, z * M), new THREE.Vector3(1.32 * M, 0.08 * M, z * M), new THREE.Vector3(1.44 * M, 0.22 * M, z * M)]), 8, 0.03 * M, 6), new THREE.MeshStandardMaterial({ color: dark }));
         gMatSet(tip, 'steel:111827@0.6');
         b.add(tip);
-        b.add(gMatSet(rod([1.2, 0.08, z], [1.0, 0.5, z * 0.7], 0.04, silver, { metalness: 0.8 }), 'alu:94a3b8'));
+        b.add(gMatSet(rod([0.78 * M, 0.04 * M, z * M], [0.55 * M, 0.45 * M, z * 0.4 * M], 0.025 * M, silver, { metalness: 0.8 }), 'alu:94a3b8'));
       });
-      // Track under a tunnel
-      b.add(at(gMatSet(mesh(new THREE.BoxGeometry(2.3, 0.35, 0.8), 0x0b0f17, { roughness: 1 }), 'rubber:0b0f17@0.6'), -0.75, 0.2, 0));
-      for (let i = 0; i < 10; i++) b.add(at(gMatSet(mesh(new THREE.BoxGeometry(0.06, 0.06, 0.82), 0x374151), 'steel:374151@0.6'), -1.8 + i * 0.23, 0.02, 0));
-      b.add(at(gMatSet(mesh(gRBox(2.4, 0.12, 1.0, 0.04), dark), 'steel:111827@1.0'), -0.75, 0.45, 0));
-      // Hood, windshield, handlebar and a long padded seat
-      const hood = gMatSet(slab([[-0.1, 0.4], [1.55, 0.45], [1.8, 0.68], [1.3, 1.02], [0.3, 1.08], [-0.1, 0.92]], 1.1, red, { metalness: 0.3 }), 'paint:dc2626@1.2');
+      // Track under the tunnel, running boards
+      b.add(at(gMatSet(mesh(new THREE.BoxGeometry(1.75 * M, 0.36 * M, 0.38 * M), 0x0b0f17, { roughness: 1 }), 'rubber:0b0f17@0.6'), -0.52 * M, 0.24 * M, 0));
+      for (let i = 0; i < 12; i++) b.add(at(gMatSet(mesh(new THREE.BoxGeometry(0.04 * M, 0.035 * M, 0.38 * M), 0x374151), 'steel:374151@0.6'), (-1.38 + i * 0.15) * M, 0.02 * M, 0));
+      b.add(at(gMatSet(mesh(gRBox(1.85 * M, 0.36 * M, 0.56 * M, 0.02 * M), dark), 'steel:111827@1.0'), -0.52 * M, 0.36 * M, 0));
+      [-1, 1].forEach(s => b.add(at(gMatSet(mesh(new THREE.BoxGeometry(1.1 * M, 0.025 * M, 0.22 * M), silver, { metalness: 0.7 }), 'alu:94a3b8'), -0.25 * M, 0.30 * M, s * 0.40 * M)));
+      // Hood, windshield, handlebar and the long padded seat
+      const hood = gMatSet(slab([[0.10, 0.45], [1.00, 0.42], [1.22, 0.55], [1.08, 0.80], [0.70, 0.95], [0.30, 0.98], [0.10, 0.85]].map(([x, y]) => [x * M, y * M]), 0.86 * M, red, { metalness: 0.3 }), 'paint:dc2626@1.2');
       b.add(hood);
-      b.add(at(gMatSet(mesh(gRBox(0.4, 0.06, 1.12, 0.02), 0xffffff), 'paintc:ffffff@1.2'), 1.0, 0.98, 0));
-      const shield = glass(new THREE.BoxGeometry(0.04, 0.5, 0.9));
-      shield.rotation.z = 0.6;
-      b.add(at(shield, 0.42, 1.3, 0));
-      b.add(gMatSet(rod([0.15, 1.2, -0.45], [0.15, 1.2, 0.45], 0.03, silver, { metalness: 0.8 }), 'alu:94a3b8'));
-      b.add(at(gMatSet(mesh(gRBox(1.4, 0.26, 0.6, 0.08), dark), 'seat:111827'), -0.8, 0.98, 0));
-      const light = gMatSet(mesh(gRBox(0.05, 0.12, 0.5, 0.02), 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.5 }), 'lamp:ef4444');
-      b.add(at(light, -1.96, 0.55, 0));
+      b.add(at(gMatSet(mesh(new THREE.BoxGeometry(0.9 * M, 0.2 * M, 0.62 * M), dark), 'steel:111827@1.0'), 0.55 * M, 0.28 * M, 0));
+      const shield = glass(new THREE.BoxGeometry(0.02 * M, 0.36 * M, 0.62 * M));
+      shield.rotation.z = 0.75;
+      b.add(at(shield, 0.48 * M, 1.10 * M, 0));
+      b.add(gMatSet(rod([0.22 * M, 1.02 * M, -0.38 * M], [0.22 * M, 1.02 * M, 0.38 * M], 0.016 * M, silver, { metalness: 0.8 }), 'alu:94a3b8'));
+      b.add(at(gMatSet(mesh(gRBox(1.05 * M, 0.15 * M, 0.46 * M, 0.06 * M), dark), 'seat:111827'), -0.48 * M, 0.615 * M, 0));
+      const light = gMatSet(mesh(gRBox(0.03 * M, 0.06 * M, 0.24 * M, 0.01 * M), 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.5 }), 'lamp:ef4444');
+      b.add(at(light, -1.44 * M, 0.58 * M, 0));
       return miniature(b, { seat: { x: -0.6, y: 1.11 - KELO_SIT_OFFSET, z: 0 } });
     }
 

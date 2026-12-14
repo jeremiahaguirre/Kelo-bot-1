@@ -20,10 +20,10 @@ function farmHaulLegs() {
       const lane = farmLanePoints().map(([x, z]) => ({ x, z })), W = (x, d) => farmWorld(x, d), U = FARM_U;
       const loop = [];
       for (let i = 0; i <= 10; i++) { const a = Math.PI - i / 10 * Math.PI; loop.push(W(57 + Math.cos(a) * 9, 22 + Math.sin(a) * 9)); }
-      // (the yard's turns face the gate corner, where the lane meets the farm on the east site. On the west site the
-      // lane meets the far fence on the gate line, at the South field's corner: there it keeps to the headland strip
-      // between the fence and the field (3 m in) as far as the field road, never over the crop, and the turns face
-      // that way: never to the corner and back, which would turn the rig round on the spot)
+      // (the yard's turns face the gate, where the lane meets the farm by the yard on the east site. On the west site
+      // the gate is at the far south-west corner: from it the rig keeps to the south headland track (3 m in) as far
+      // as the field road, never over the crop, and the turns face that way: never to the corner and back, which
+      // would turn the rig round on the spot)
       const end = lane[lane.length - 1], far = Boolean(end) && farmLocalOf(end.x, end.z).xm > 44;
       const strip = far ? [W(farmLocalOf(end.x, end.z).xm, 3), W(80, 3)] : [];
       const into = far ? lane.slice(0, -1).concat(strip, [W(74, FARM_GATE_DM), W(52, FARM_GATE_DM)])

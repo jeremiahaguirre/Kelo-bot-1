@@ -1051,9 +1051,11 @@ function wsQueueItemReady(q) {
 
 function wsMachineInventoryScore(def) {
       let score = 100 - machineLevel(def.key) * 4;
+      // (the share of its supplies he has, not how many kinds it uses: counting them made a machine that takes
+      // six kinds, the table saw, always beat a fully stocked 3D printer that takes one)
       const needs = jobNeeds(def);
       const ownedCount = needs.filter(k => Boolean(supplyOwned(k))).length;
-      score += ownedCount * 6;
+      score += needs.length ? Math.round(30 * ownedCount / needs.length) : 30;
       if (typeof state !== 'undefined' && Array.isArray(state.buildProjects)) {
         const activeB = state.buildProjects.find(b => b.status === 'gathering');
         if (activeB && activeB.bom && activeB.bom.subs.some(s => !s.built && s.lines.some(l => l.make === def.key && l.got < l.qty))) {
@@ -1103,7 +1105,9 @@ function pickWorkshopActivity() {
       // Ready to go (known and stocked), scored by inventory & least practised
       const ready = machines.filter(d => machineKnown(d.key) && !missingSupplies(d).length && !recent.has(d.key))
         .sort((a, b) => wsMachineInventoryScore(b) - wsMachineInventoryScore(a));
-      if (ready.length && Math.random() < 0.75) return { key: ready[0].key, job: {} };
+      // (equally good ones: any of them, not always the first listed)
+      const best = ready.length ? ready.filter(d => wsMachineInventoryScore(d) === wsMachineInventoryScore(ready[0])) : [];
+      if (ready.length && Math.random() < 0.75) return { key: best[Math.floor(Math.random() * best.length)].key, job: {} };
       // Known but waiting on supplies he hasn't asked for yet
       const short = machines.filter(d => machineKnown(d.key) && missingSupplies(d).some(k => !supplyAwaited(k)));
       if (short.length && Math.random() < 0.5) return { key: short[Math.floor(Math.random() * short.length)].key, job: {} };

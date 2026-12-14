@@ -2651,6 +2651,9 @@ function runFreeQueue() {
       const now = Date.now();
       if (!hasQueuedFreeJob()) { clearInterval(freeQueueTimer); freeQueueTimer = null; return; }
       if (!keloIsFree()) return;
+      // (and not in the middle of an indoor trip: a job started then can't fetch from the Storehouse, which
+      // refuses during another trip, and was used up without running, as Jeremiah's Run on the printer was)
+      if (typeof indoorTrip !== 'undefined' && indoorTrip.active) return;
       const i = freeQueue.findIndex(j => j.notBefore <= now);
       if (i < 0) return;
       const job = freeQueue.splice(i, 1)[0];

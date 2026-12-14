@@ -198,6 +198,53 @@ describe('road works: a drive that "succeeds" but stops short counts as not done
   });
 });
 
+describe('road works: the runway base and the roller wait for a drive that really arrived (#2 b, c)', () => {
+  const short = `driveVehicle = async (v, to) => { if (to.x > 12.5) { v.x = 12.5; v.z = to.z; } else { v.x = to.x; v.z = to.z; } return true; };`;
+  const rw = () => createGameContext(['js/sitedata.js', 'js/agent.js', 'js/agenda.js', 'js/roadworks.js', 'js/blasting.js'], { setInterval: () => 0, clearInterval: () => {} });
+  it('runway base: a truck that stops short of the strip tips nothing, uses no base and leaves the stage alone', async () => {
+    const ctx = rw();
+    const r = await runInCtx(ctx, `(async () => {
+      const e = { id: 'w1', x: 0, z: 0, toX: 40, toZ: 0, prog: 0, stage: 'graded' };
+      rwEdit = () => e; rwRender = () => {}; rwSay = () => {}; savePersistentBrainState = () => {}; gainSkill = () => {};
+      rwGearOwned = k => ({ id: k, name: 'A ' + k, x: 0, z: 0 });
+      rwStockpileSpot = () => ({ x: 5, z: 0 });
+      let tipped = 0, used = 0; rwTipTruck = async () => { tipped++; }; rwUse = () => { used++; };
+      ${short}
+      const J = { runway: true, x: 0, z: 0, toX: 40, toZ: 0, width: 4, sec: 0 };
+      J.sec = Math.floor(RWY_SECTIONS / 2);   // a section past the stall point
+      const res = await rwyBaseSection({ title: 'Runway', data: J });
+      return { res, tipped, used, stage: e.stage };
+    })()`);
+    assert.equal(r.res, false);
+    assert.equal(r.tipped, 0);
+    assert.equal(r.used, 0);
+    assert.equal(r.stage, 'graded');
+  });
+  it('road paving: a roller that cannot get up behind the paver: no mix tipped, nothing laid or counted (LOW-4)', async () => {
+    const ctx = rw();
+    const r = await runInCtx(ctx, `(async () => {
+      globalThis.HMA_TONNES = 5;
+      const e = { id: 'r1', x: 0, z: 0, toX: 40, toZ: 0, prog: 0, stage: 'primed' };
+      rwEdit = () => e; rwRender = () => {}; rwSay = () => {};
+      rwGearOwned = k => ({ id: k, name: 'A ' + k, x: 0, z: 0 });
+      hasItem = () => true; hotMixName = () => 'Hot mix asphalt';
+      let used = 0, tipped = 0; useUpItem = () => { used++; }; rwTipTruck = async () => { tipped++; }; savePersistentBrainState = () => {}; gainSkill = () => {};
+      // everything gets where it is sent except the roller, which stalls 10 units short
+      driveVehicle = async (v, to) => { v.x = to.x - (v.id === 'tandemroller' ? 10 : 0); v.z = to.z; return true; };
+      const J = { x: 0, z: 0, toX: 40, toZ: 0, width: 4 };
+      const need = rwNeeds(J); J.hmaDone = need.hma * 0.5;
+      const before = J.hmaDone;
+      const res = await RW_STEP_RUN.pave({ title: 'Road', data: J });
+      return { res, used, tipped, added: J.hmaDone - before, prog: e.prog };
+    })()`);
+    assert.equal(r.res, false);
+    assert.equal(r.tipped, 0);
+    assert.equal(r.used, 0);
+    assert.equal(r.added, 0);
+    assert.equal(r.prog, 0);
+  });
+});
+
 // (NEW-3) the machine's measured body follows its pose: real llHaulPose and real parkBody, real three.js meshes
 describe('machine park: the haul pose is measured again, not the work-pose body (NEW-3)', () => {
   it('setting and clearing the haul pose remeasures the body', () => {

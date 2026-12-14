@@ -40,6 +40,7 @@ describe('quarry: a shot blastRock refuses is no shot at all', () => {
   it('returns why, fires nothing and keeps the explosives', async () => {
     const ctx = createGameContext([]);
     const src = fs.readFileSync(path.join(ROOT, 'js/quarry.js'), 'utf8');
+    runInCtx(ctx, src.match(/^let quarryNoBlastDiaryKey.*$/m)[0].replace(/^let/, 'var'));
     runInCtx(ctx, src.match(/async function quarryShift[\s\S]*?\n    }\n/)[0]);
     const r = await runInCtx(ctx, `(async () => {
       globalThis.state = { diaryEntries: [], speechBubble: '' };
@@ -55,9 +56,15 @@ describe('quarry: a shot blastRock refuses is no shot at all', () => {
       globalThis.quarryConsumeExplosive = () => { used++; };
       globalThis.quarryBlastFx = () => { fx++; };
       globalThis.blastRock = async () => ({ ok: false, why: 'not far enough back' });
+      globalThis.worldNow = () => ({ day: 3 });
       const res = await quarryShift();
-      return { res, used, fx, diary: state.diaryEntries.length };
+      // refused again the same world day: no second diary page; the next day, one more
+      await quarryShift();
+      const sameDay = state.diaryEntries.length;
+      globalThis.worldNow = () => ({ day: 4 });
+      await quarryShift();
+      return { res, used, fx, diary: sameDay, nextDay: state.diaryEntries.length };
     })()`);
-    assert.deepEqual({ ...r }, { res: 'blast refused: not far enough back', used: 0, fx: 0, diary: 1 });
+    assert.deepEqual({ ...r }, { res: 'blast refused: not far enough back', used: 0, fx: 0, diary: 1, nextDay: 2 });
   });
 });

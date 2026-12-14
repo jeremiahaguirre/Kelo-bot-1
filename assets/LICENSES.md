@@ -57,3 +57,14 @@ MIT License, Copyright © 2010-2026 three.js authors (https://github.com/mrdoob/
 | `textures/terrain/grass.jpg`, `dirt.jpg`, `rock.jpg`, `sand.jpg`, `snow.jpg` | Tiling ground textures | Generated for this project by `scripts/terrain-textures.py` | CC0 1.0 |
 
 The sky, HDR loader and post-processing add-ons are part of `js/vendor/three/three-global.js` (see Code above).
+
+## Plants, growth and ground detail (assets/models/nature/)
+
+Original work made for Kelo-1 in Blender 4.0 by script (tools/blender/nature/*.py rebuild every file), no outside
+meshes or textures. Released as CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). js/naturemodels.js swaps
+them into the game's own trees and plants (the game's materials and painted leaf textures stay).
+
+| File | Size | Made by | Licence | Used for |
+|---|---|---|---|---|
+| `nature/broadleaf.glb` | 256 KB | original (tools/blender/nature/trees.py) | CC0 1.0 | valley broadleaf trees, planted trees, LA street trees (3 shapes) |
+| `nature/fir.glb` | 55 KB | original (tools/blender/nature/trees.py) | CC0 1.0 | Douglas firs (2 shapes) |

@@ -3124,8 +3124,9 @@ function animateDiorama() {
 let keloCarriedBy = null;
 const keloJumpLog = [];
 const keloJumpLast = { x: null, z: null, riding: null, indoor: false, t: 0 };
+const keloJumpGuardStored = (() => { try { return localStorage.getItem('kelo-jump-guard') === '1'; } catch (e) { return false; } })();
 function keloJumpGuardOn() {
-      try { return Boolean(window.__keloJumpGuard) || localStorage.getItem('kelo-jump-guard') === '1'; } catch (e) { return false; }
+      return keloJumpGuardStored || (typeof window !== 'undefined' && Boolean(window.__keloJumpGuard));
     }
 function keloJumpGuard() {
       const L = keloJumpLast, p = state.botPos, now = performance.now();

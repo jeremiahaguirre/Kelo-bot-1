@@ -168,12 +168,44 @@ def fir(shape, seed):
     return [bark, core, boughs]
 
 
+def broadleaf_far(seed):
+    # The meadows' far trees (hundreds, instanced, js/siteterrain.js): a solid, lumpy crown (UV-mapped for the
+    # game's leaf texture) on a trunk with three limbs, about 300 triangles, same 8 m tree.
+    from mathutils import noise
+    rnd = random.Random(seed)
+    bm = bmesh.new()
+    tube(bm, [Vector((0, 0, 0)), Vector((0, 0, 1.2)), Vector((0.05, 0, 2.6))], [0.26, 0.17, 0.13], sides=6)
+    for b in range(3):
+        a = b * 2.1 + 0.3
+        tube(bm, [Vector((0.05, 0, 2.5)), Vector((math.cos(a) * 1.1, math.sin(a) * 1.1, 3.8))], [0.09, 0.04], sides=4)
+    bark = new_object('broadleaf_far_bark', bm, bark_m, smooth=True)
+    bm = bmesh.new()
+    for (x, y, z, r) in [(0, 0, 5.3, 2.3), (1.4, 0.5, 4.5, 1.7), (-1.3, -0.4, 4.6, 1.8), (0.3, -0.8, 6.6, 1.5), (-0.5, 1.1, 4.2, 1.5)]:
+        ret = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r)
+        off = Vector((rnd.uniform(0, 30), rnd.uniform(0, 30), rnd.uniform(0, 30)))
+        for v in ret['verts']:
+            p = v.co.copy()
+            p *= 1 + 0.25 * noise.noise(p * 1.3 + off)
+            p.z *= 0.85
+            v.co = p + Vector((x, y, z))
+    crown = new_object('broadleaf_far_crown', bm, leaf_m, smooth=True)
+    bpy.context.view_layer.objects.active = crown
+    crown.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.sphere_project(); bpy.ops.object.mode_set(mode='OBJECT'); crown.select_set(False)
+    return [bark, crown]
+
+
 all_b = []
 for i, s in enumerate('abc'):
     objs = broadleaf(s, 101 + i * 37)
     for o in objs:
         o.location.x = i * 9  # spread out only for the check render; reset before export
     all_b += objs
+far = broadleaf_far(911)
+for o in far:
+    o.location.x = 27
+all_b += far
 render_check(all_b, 'broadleaf.png')
 for o in all_b:
     o.location.x = 0

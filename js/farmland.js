@@ -814,8 +814,7 @@ function farmBuildFence() {
         for (let k = 0; k < 5; k++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 7.6, 6), steel); bar.rotation.x = Math.PI / 2; bar.position.set(0, 0.3 + k * 0.28, 3.8); leaf.add(bar); }
         [0.05, 7.55].forEach(zz => { const up = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 6), steel); up.position.set(0, 0.86, zz); leaf.add(up); });
         leaf.position.set(0, 0, -4.0);
-        // swung open, along the fence
-        // (shut, or as far open as it is: farmGateRt)
+        // (hung on its north post: shut, or as far open as it is, farmGateRt)
         leaf.rotation.y = FARM_GATE_SWING * farmGateRt.k;
         gate.add(leaf);
         gate.position.set(g.x, y, g.z);

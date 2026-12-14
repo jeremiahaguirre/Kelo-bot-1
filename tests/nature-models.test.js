@@ -47,7 +47,7 @@ function triangles(json) {
 }
 
 // The parts the game's swap code looks for, per kind and shape
-const PARTS = { broadleaf: ['bark', 'leaves'], fir: ['bark', 'core', 'boughs'], boulder: [''], pebble: [''] };
+const PARTS = { broadleaf: ['bark', 'leaves'], fir: ['bark', 'core', 'boughs'], boulder: [''], pebble: [''], orchard: ['bark', 'stake', 'canopy', 'fruit', 'blossom'] };
 
 describe('nature models (Blender, assets/models/nature)', () => {
   for (const [kind, def] of Object.entries(MODELS)) {
@@ -60,7 +60,7 @@ describe('nature models (Blender, assets/models/nature)', () => {
       const names = json.nodes.map(n => n.name);
       for (const s of def.shapes) {
         assert.ok(PARTS[kind], 'the test knows the parts of ' + kind);
-        const want = PARTS[kind].map(p => (p ? `${kind}_${s}_${p}` : `${kind}_${s}`));
+        const want = PARTS[kind].map(p => [kind, s, p].filter(Boolean).join('_'));
         want.forEach(n => assert.ok(names.includes(n), `${def.file} has ${n}`));
         // each shape stands on the ground (y = 0) and is the real thing's height (within 6%)
         const b = meshBounds(json, want);

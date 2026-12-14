@@ -1230,8 +1230,8 @@ async function haulDirt(site) {
         if ((await driveVehicle(excavator, exAt, 'Driving the excavator to the dig', exPose ? { rotY: exPose.h - Math.PI / 2 } : {})) === false) return 0;
       }
       // 2. Drive the truck alongside the pile
-      // (where the whole truck stands clear, in the excavator's reach of the pile: js/manoeuvre.js manOpenPoseNear)
-      const tkPose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(truck, pile, 4.5, 11, null, truck) : null;
+      // (where the whole truck stands clear, within the excavator's swing: js/manoeuvre.js manOpenPoseNear)
+      const tkPose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(truck, excavator, 5, 12, null, truck) : null;
       const tkAt = tkPose || { x: pile.x - 1.5, z: pile.z + 5.0 };
       if ((await driveVehicle(truck, tkAt, 'Driving the dump truck to the dirt pile', tkPose ? { rotY: tkPose.h - Math.PI / 2 } : {})) === false) return 0;
       // 3. Climb into the excavator and load the truck: the boom swings between pile and truck bed

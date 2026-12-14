@@ -423,11 +423,15 @@ function natureLaPalms() {
 // 1-3 m tall: chaparral shrubs are 1-4 m), its colour from dusky olive at the foot to dry sage on top.
 function natureLaChaparral() {
       if (typeof laWorld === 'undefined' || !laWorld || !laWorld.group || laWorld.natureChaparral) return;
-      const kids = laWorld.group.children;
-      const bi = kids.findIndex((o, i) => o.isInstancedMesh && o.material && o.material.flatShading && o.material.vertexColors && kids[i + 1] && kids[i + 1].isInstancedMesh && kids[i + 1].geometry.type === 'ConeGeometry');
-      if (bi < 0) return;
+      // (they sit in a sub-group with their grass tufts, a cone each, right after them)
+      let bushes = null;
+      laWorld.group.traverse(o => {
+        if (bushes || !o.isInstancedMesh || !o.material || !o.material.flatShading || !o.material.vertexColors || !o.parent) return;
+        const next = o.parent.children[o.parent.children.indexOf(o) + 1];
+        if (next && next.isInstancedMesh && next.geometry.type === 'ConeGeometry') bushes = o;
+      });
+      if (!bushes) return;
       laWorld.natureChaparral = true;
-      const bushes = kids[bi];
       natureWhenLoaded('plants', parts => {
         const src = parts.get('shrub');
         if (!src) return;

@@ -526,8 +526,8 @@ async function quarryRunPlan(t) {
           if (r === 'no explosives') { agendaWait(t.id, { type: 'supply', label: 'a box of blasting explosives (dynamite)', items: [GROUND_JOBS.quarrying.materials[0].re.source] }); return 'waiting'; }
           if (r === 'stuck') { agendaWait(t.id, { type: 'owner', label: 'a clear path to the quarry' }); return 'waiting'; }
           if (r === 'broken') { agendaWait(t.id, { type: 'machine', label: 'the quarry excavator and dump truck to be fuelled and ready' }); return 'waiting'; }
-        if (r === 'machine out of reach') { agendaWait(t.id, { type: 'time', label: 'a clear way to the quarry machines (I couldn\'t get to one)', until: Date.now() + 10 * 60000 }); return 'waiting'; }
-        if (typeof r === 'string' && r.startsWith('blast refused')) { agendaWait(t.id, { type: 'time', label: `a safe moment to fire the face (${r.slice(15)})`, until: Date.now() + 30 * 60000 }); return 'waiting'; }
+        if (r === 'machine out of reach') { agendaWait(t.id, { type: 'time', label: 'a clear way to the quarry machines (I couldn\'t get to one)', until: Date.now() + worldHoursMs(1 / 6) }); return 'waiting'; }
+        if (typeof r === 'string' && r.startsWith('blast refused')) { agendaWait(t.id, { type: 'time', label: `a safe moment to fire the face (${r.slice(15)})`, until: Date.now() + worldHoursMs(0.5) }); return 'waiting'; }
           return r;
         }
       } finally { quarryBusy = null; state.isPracticing = false; quarryJobActive = false; }
@@ -683,8 +683,8 @@ async function quarryRunShift(t) {
         if (r === 'no explosives') { agendaWait(t.id, { type: 'supply', label: 'a box of blasting explosives (dynamite)', items: [GROUND_JOBS.quarrying.materials[0].re.source] }); return 'waiting'; }
         if (r === 'stuck') { agendaWait(t.id, { type: 'owner', label: 'a clear path to the quarry' }); return 'waiting'; }
         if (r === 'broken') { agendaWait(t.id, { type: 'machine', label: 'the quarry excavator and dump truck to be fuelled and ready' }); return 'waiting'; }
-        if (r === 'machine out of reach') { agendaWait(t.id, { type: 'time', label: 'a clear way to the quarry machines (I couldn\'t get to one)', until: Date.now() + 10 * 60000 }); return 'waiting'; }
-        if (typeof r === 'string' && r.startsWith('blast refused')) { agendaWait(t.id, { type: 'time', label: `a safe moment to fire the face (${r.slice(15)})`, until: Date.now() + 30 * 60000 }); return 'waiting'; }
+        if (r === 'machine out of reach') { agendaWait(t.id, { type: 'time', label: 'a clear way to the quarry machines (I couldn\'t get to one)', until: Date.now() + worldHoursMs(1 / 6) }); return 'waiting'; }
+        if (typeof r === 'string' && r.startsWith('blast refused')) { agendaWait(t.id, { type: 'time', label: `a safe moment to fire the face (${r.slice(15)})`, until: Date.now() + worldHoursMs(0.5) }); return 'waiting'; }
         return r;
       } finally { quarryBusy = null; state.isPracticing = false; quarryJobActive = false; }
     }

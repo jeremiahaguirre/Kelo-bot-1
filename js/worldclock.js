@@ -38,6 +38,9 @@ function worldNow(now = Date.now()) {
       return { day: dayIndex + 1, dayOfYear: dayOfYear + 1, year, hour, season, isNight: hour < 5.5 || hour >= 21 };
     }
 
+// A span of world (game) time in real ms: job waits are counted in world hours, not wall-clock ones
+function worldHoursMs(h) { return h * WORLD_DAY_MS / 24; }
+
 function clockLabel(hour) {
       const h = Math.floor(hour), m = Math.floor((hour - h) * 60);
       const h12 = ((h + 11) % 12) + 1;

@@ -19,6 +19,7 @@ function setup() {
   const ctx = createGameContext([
     'js/sitedata.js',
     'js/agent.js',
+    'js/worldclock.js',
     'js/vehicles.js',
     'js/knowhow.js'
   ]);
@@ -313,7 +314,9 @@ describe('maintenance: a tracked machine is not towed', () => {
     assert.equal(await runInCtx(ctx, `runMachineJob('garage', garageServiceDue().job)`), 'no-tow');
     assert.equal(runInCtx(ctx, 'drives.length'), 0);
     assert.match(runInCtx(ctx, 'state.speechBubble'), /low-loader/);
-    assert.ok(runInCtx(ctx, `state.vehicles[0].broken.towRetryAt`) > Date.now() + 23 * 3600000);
+    // (LOW-6) one WORLD day (12 real hours), game time, not 24 wall-clock hours
+    const retry = runInCtx(ctx, `state.vehicles[0].broken.towRetryAt`) - Date.now();
+    assert.ok(retry > 11.9 * 3600000 && retry <= 12 * 3600000, String(retry));
     assert.equal(runInCtx(ctx, `garageServiceDue()`), null);
   });
 });
@@ -332,6 +335,8 @@ describe('maintenance: a tracked machine goes on the low-loader', () => {
     assert.match(runInCtx(ctx, 'state.speechBubble'), /low-loader/);
     assert.equal(runInCtx(ctx, 'drives.length'), 0, 'the wrecker does not go for it');
     assert.equal(runInCtx(ctx, `garageServiceDue()`), null, 'it waits');
+    const wait = runInCtx(ctx, `state.vehicles[0].broken.towRetryAt`) - Date.now();
+    assert.ok(wait > 11.9 * 3600000 && wait <= 12 * 3600000, 'one world day (LOW-6): ' + wait);
     // asked once only
     runInCtx(ctx, `delete state.vehicles[0].broken.towRetryAt`);
     await runInCtx(ctx, `runMachineJob('garage', garageServiceDue().job)`);

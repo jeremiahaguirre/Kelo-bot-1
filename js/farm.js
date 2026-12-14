@@ -95,14 +95,20 @@ function farmPlain(s) { return String(s || '').replace(/^(an?|the)\s+/i, ''); }
 
 // --- Moving about ------------------------------------------------------------------------------------
 // He walks (or rides) to a spot and waits until he is there (long trips: up to `ms`)
+// (measured to where he was sent, not to state.targetPos: a walk that gives up resets that to where he stands,
+// and he is sent again a couple of times before the step gives up)
 async function farmGo(target, ms = 240000) {
-      state.targetPos = { x: target.x, z: target.z };
+      const goal = { x: target.x, z: target.z };
+      state.targetPos = { ...goal };
       const t0 = Date.now();
-      let last = { ...state.botPos }, still = Date.now();
+      let last = { ...state.botPos }, still = Date.now(), resent = 0;
+      const near = Math.max(0.7, typeof arrivalRadius === 'function' ? arrivalRadius(goal) + 0.2 : 0.7);
       while (Date.now() - t0 < ms) {
-        const d = Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z);
-        const near = Math.max(0.7, typeof arrivalRadius === 'function' ? arrivalRadius(state.targetPos) + 0.2 : 0.7);
-        if (d < near) return true;
+        if (Math.hypot(goal.x - state.botPos.x, goal.z - state.botPos.z) < near) return true;
+        if (Math.hypot(state.targetPos.x - goal.x, state.targetPos.z - goal.z) > 0.05) {
+          if (++resent > 2) return false;
+          state.targetPos = { ...goal };
+        }
         if (Math.hypot(state.botPos.x - last.x, state.botPos.z - last.z) > 0.5) { last = { ...state.botPos }; still = Date.now(); }
         else if (Date.now() - still > 25000) return false;   // stuck: the step tries again later
         await new Promise(r => setTimeout(r, 250));
@@ -115,6 +121,7 @@ async function farmBoard(v) {
       if (state.riding) farmUnboard(state.vehicles.find(x => x.id === state.riding));
       // (he climbs in only once he is beside it: no jumping into a seat from wherever he got stuck)
       if (!(await farmGo(boardingSpot(v), 300000))) return false;
+      if (typeof keloAtVehicle === 'function' && !keloAtVehicle(v)) return false;
       const type = vehicleTypeFor(v.name);
       state.riding = v.id; state.ridingSpeed = type.speed; state.ridingMode = type.mode;
       state.botPos = { x: v.x, z: v.z }; state.targetPos = { ...state.botPos };

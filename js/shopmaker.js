@@ -1214,7 +1214,13 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
         state.moodEmoji = '🪑';
         state.moodTitle = `Carrying the ${plain} out to sit on`.slice(0, 80);
         renderAllUI();
-        await waitForArrival(90000);
+        // (he sits down only once he is there: a blocked walk is tried again, then he gives up and puts it away)
+        if (!(await waitForArrival(90000)) && !(await keloGoTo({ x: spot.x, z: spot.z + 0.6 }, 60000, 2))) {
+          state.speechBubble = `I can't get out to the fire ring from here, so the ${plain} goes back in the storehouse for now.`;
+          if (!state.unstoredItems.includes(name)) state.unstoredItems.push(name);
+          if (typeof putAwayItems === 'function') doWhenFree(putAwayItems, { key: 'putaway' });
+          return false;
+        }
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         seatMesh = lifeSize(buildItemModel3D(name, { label: false }), 1.6);
         const gy = getIslandGroundHeight(spot.x, spot.z);

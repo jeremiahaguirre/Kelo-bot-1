@@ -554,6 +554,7 @@ async function plantBringTruck(v, bay, label) {
       if (Math.hypot(v.x - bay.x, v.z - bay.z) > 0.8 && (await driveVehicle(v, { x: bay.x - 3, z: bay.z }, label)) === false) return false;
       v.x = bay.x; v.z = bay.z; v.rotY = bay.rotY || 0;
       renderVehicles3D();
+      return true;
     }
 
 // Everything a run needs before it starts. Returns true, or a reason string (and sets about fixing it).

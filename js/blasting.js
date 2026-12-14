@@ -362,6 +362,8 @@ async function blastFellTree(tr, dozer, dx, dz, sx = 0, sz = 0, off = 0) {
       const x0 = dozer.x, z0 = dozer.z, push = 0.7, shove = 1.2;
       const tween = typeof keloTween === 'function' ? keloTween : async (ms, fn) => fn(1);
       const inCab = !state.riding;
+      // (into the cab from beside it only: he walks up first, or the tree waits)
+      if (inCab && typeof keloWalkUpTo === 'function' && !(await keloWalkUpTo(dozer))) return keloCantReach(dozer);
       // it turns on its tracks to face the trunk first (the model's nose is +x: rotation.y = atan2(-dz, dx))
       const rFrom = Number.isFinite(dozer.rotY) ? dozer.rotY : 0, rTo = Math.atan2(-dz, dx);
       const rTurn = ((rTo - rFrom + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
@@ -485,7 +487,8 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.clear) {
           rwSay(t, `${t.title}: felling a tree on the line`, 'Blade up high against the trunk, push... and over it goes. Then blade down to rip the roots out.');
           // shoved off the cut towards the nearer edge, just clear of it
           const o = across(tr), side = o >= 0 ? 1 : -1;
-          await blastFellTree(tr, dozer, dx * dir, dz * dir, dz * side, -dx * side, Math.max(0, half + 1.5 - Math.abs(o)));
+          // (he could not get into the dozer: the tree stays standing and the step tries again later)
+          if ((await blastFellTree(tr, dozer, dx * dir, dz * dir, dz * side, -dx * side, Math.max(0, half + 1.5 - Math.abs(o)))) === false) return false;
           removeValleyTree(tr.id, tr.x, tr.z);
           const chop = { id: typeof newEditId === 'function' ? newEditId('chop') : 'chop-' + Date.now(), type: 'chop', treeId: tr.id, x: tr.x, z: tr.z, at: Date.now(), why: 'pushed over and grubbed out by the dozer for the new road' };
           state.worldEdits.push(chop);

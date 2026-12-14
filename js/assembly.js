@@ -1214,9 +1214,9 @@ async function flyBuiltAirplane(originLabel = 'Flying His Own Airplane') {
         state.moodTitle = 'Preflight check';
         state.speechBubble = 'Preflight walk-around: fuel, oil, controls, prop, tyres. All good. Clear prop!';
         renderAllUI();
-        if (site.inWorkshop) await pushPlane(v, start, 'Pushing his airplane out of the hangar');
+        if (site.inWorkshop && (await pushPlane(v, start, 'Pushing his airplane out of the hangar')) === false) return false;
         // Nose down the strip (it already is, coming out of the hangar)
-        await turnPlaneTo(v, Math.atan2(-run.z, run.x), 'Lining his airplane up on the strip');
+        if ((await turnPlaneTo(v, Math.atan2(-run.z, run.x), 'Lining his airplane up on the strip')) === false) return false;
         const flown = await flyPlaneCircuit(v, start, run);
         if (!flown) return false;
         // Rolled out facing home: he swings the tail round so the nose points away from the door again,
@@ -1258,13 +1258,15 @@ function planeTailSpot(v, rotY = v.rotY || 0) {
       return { x: v.x - Math.cos(rotY) * PLANE_TAIL_HOLD, z: v.z + Math.sin(rotY) * PLANE_TAIL_HOLD };
     }
 
-// He walks over to the tail (no jumping there), then holds on
+// He walks over to the tail (no jumping there), then holds on. False when he could not get there: then
+// nothing is pushed (holdPlaneTail would put him at the tail every frame).
 async function walkToPlaneTail(v) {
       const tail = planeTailSpot(v);
-      if (Math.hypot(state.botPos.x - tail.x, state.botPos.z - tail.z) > 0.4) {
-        state.targetPos = { ...tail };
-        await waitForArrival(30000);
-      }
+      if (Math.hypot(state.botPos.x - tail.x, state.botPos.z - tail.z) <= 0.4) return true;
+      if (await keloGoTo(tail, 30000, 3)) return true;
+      state.speechBubble = "I can't get round to the tail from here, so the plane stays put.";
+      if (typeof renderAllUI === 'function') renderAllUI();
+      return false;
     }
 
 // Moving him along with the plane he is pushing: small steps only (anything bigger he walks)
@@ -1283,7 +1285,7 @@ async function pushPlane(v, to, label) {
       state.moodTitle = label;
       state.speechBubble = /out/.test(label) ? 'Big door up. Slowly now: watch the wing tips past the door frame.' : /into/.test(label) ? 'Back into its bay, nice and slow.' : 'Rolling it back to the hangar door.';
       renderAllUI();
-      await walkToPlaneTail(v);
+      if (!(await walkToPlaneTail(v))) return false;
       const dur = dist * 450, t0 = Date.now();
       for (;;) {
         const k = Math.min(1, (Date.now() - t0) / dur), e = k * k * (3 - 2 * k); // eased start and stop
@@ -1320,7 +1322,7 @@ async function turnPlaneTo(v, rotY, label) {
       state.moodTitle = label;
       state.speechBubble = Math.abs(d) > 2 ? 'Swinging the tail round by hand.' : 'Lining the nose up.';
       renderAllUI();
-      await walkToPlaneTail(v);
+      if (!(await walkToPlaneTail(v))) return false;
       const from = v.rotY || 0, dur = Math.abs(d) * 2600, t0 = Date.now();
       for (;;) {
         const k = Math.min(1, (Date.now() - t0) / dur), e = k * k * (3 - 2 * k);
@@ -1524,10 +1526,10 @@ function planeFlightStep(m, v, u) {
 async function flyPlaneCircuit(v, start, u) {
       const type = vehicleTypeFor(v.name), mesh = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
       if (!type || !mesh) return false;
-      state.moodTitle = 'Climbing into his airplane';
-      state.targetPos = boardingSpot(v);
+      state.moodTitle = 'Walking out to his airplane';
       renderAllUI();
-      await waitForArrival(60000);
+      if (!(await keloWalkUpTo(v))) return keloCantReach(v);
+      state.moodTitle = 'Climbing into his airplane';
       const plan = planeCircuitFor(start, u);
       state.riding = v.id;
       state.ridingSpeed = type.speed;

@@ -227,8 +227,8 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.drain) {
         drvJobZone = { x: e.x, z: e.z, toX: e.toX, toZ: e.toZ, width: J.width + 10 };
         try {
           // drive there once, then stay in the cab and move along the ditch line between bucketfuls
-          // (he could not get to the excavator: no ditches today, and he is not put in its cab)
-          if ((await driveVehicle(ex, rwAlong(e, d0, off), 'Bringing the excavator to dig the ditches')) === false) return false;
+          // (he could not get to the excavator: no riding it from afar, the plain drainage step instead)
+          if ((await driveVehicle(ex, rwAlong(e, d0, off), 'Bringing the excavator to dig the ditches')) === false || !keloAtVehicle(ex)) return earthBaseDrain(t);
           const T = vehicleTypeFor(ex.name);
           state.riding = ex.id; state.ridingMode = 'land'; state.ridingSpeed = T ? T.speed : 1;
           for (const side of [1, -1]) {

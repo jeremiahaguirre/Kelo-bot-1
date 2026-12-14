@@ -2376,6 +2376,42 @@ function pathDetourNote(from, to, path) {
       if (list.length > 12) list.shift();
       return note;
     }
+// The same, whichever router made the walk: each walk is followed from the moment his target is set to the
+// moment it changes, and written down in window.keloPathDetours (kind 'trip') when he travelled over twice the
+// straight line and over 80 u, or a step jumped more than 6 u in one frame. It keeps a trail of where he was
+// every 15 u and what he was doing (his mood, place, activity key), so a detour from a vehicle route, the
+// pass road, a kuber or a plain walk is named by what it did. Pure bookkeeping, one object.
+const pathTrip = { key: '', from: null, last: null, travelled: 0, jump: 0, trail: [], at: 0, doing: null };
+function pathTripFinish(to) {
+      const T = pathTrip;
+      if (!T.from || typeof window === 'undefined') return null;
+      const straight = Math.hypot(T.to.x - T.from.x, T.to.z - T.from.z);
+      let note = null;
+      if ((T.travelled >= KELO_DETOUR_MIN && T.travelled >= straight * KELO_DETOUR_RATIO) || T.jump > 0) {
+        const r1 = v => Math.round(v * 10) / 10;
+        note = { kind: 'trip', from: [r1(T.from.x), r1(T.from.z)], to: [r1(T.to.x), r1(T.to.z)], straight: r1(straight), travelled: r1(T.travelled), biggestJump: r1(T.jump),
+          trail: T.trail.slice(0, 40), doing: T.doing, ended: to ? [r1(to.x), r1(to.z)] : null };
+        const list = window.keloPathDetours || (window.keloPathDetours = []);
+        list.push(note);
+        if (list.length > 12) list.shift();
+      }
+      return note;
+    }
+function pathTripTrack(px, pz, target) {
+      const T = pathTrip, key = `${Math.round(target.x)},${Math.round(target.z)}`;
+      if (T.key !== key) {
+        pathTripFinish({ x: px, z: pz });
+        const doing = { mood: String(typeof state !== 'undefined' && state.moodTitle || '').slice(0, 60), place: typeof state !== 'undefined' ? state.currentLocKey || null : null,
+          activity: typeof currentActivityKey !== 'undefined' ? currentActivityKey || null : null, riding: typeof state !== 'undefined' ? state.riding || null : null };
+        Object.assign(T, { key, from: { x: px, z: pz }, to: { x: target.x, z: target.z }, last: { x: px, z: pz }, travelled: 0, jump: 0, trail: [[Math.round(px), Math.round(pz)]], doing });
+        return;
+      }
+      const d = Math.hypot(px - T.last.x, pz - T.last.z);
+      if (d > 6) T.jump = Math.max(T.jump, d); else T.travelled += d;
+      T.last = { x: px, z: pz };
+      const tl = T.trail[T.trail.length - 1];
+      if (Math.hypot(px - tl[0], pz - tl[1]) >= 15) T.trail.push([Math.round(px), Math.round(pz)]);
+    }
 // Reused between searches (the grid is about 50k cells)
 const pathBuf = { g: null, came: null, closed: null };
 // His roads and paths cost a little less to walk or drive (js/roads.js), so routes follow them where it makes sense
@@ -2567,6 +2603,7 @@ function nextPathDirection(px, pz, target, dt = 0) {
         const dx = target.x - px, dz = target.z - pz, len = Math.hypot(dx, dz) || 1;
         return [dx / len, dz / len];
       }
+      pathTripTrack(px, pz, target);
       const goal = walkGoalFor(target, { x: px, z: pz });
       const key = `${goal.x.toFixed(2)},${goal.z.toFixed(2)},${obstacleSignature()}`;
       // ...and when he was put somewhere else since the last step (a scripted move, a vehicle ride)

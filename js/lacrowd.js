@@ -1,7 +1,7 @@
 // Kelo-bot-1 — js/lacrowd.js
 // LA's people, only in LA (the home map has none of them). They are our own Blender models
-// (assets/models/people, made by tools/blender/people/make_people.py, CC0): seven adults at real heights
-// (1.58-1.86 m), each one skinned mesh with walk / idle / sit clips. If none of those files can load, the
+// (assets/models/people, made by tools/blender/people/make_people.py, CC0): twelve adults at real heights
+// (1.58-1.90 m), each one skinned mesh with walk / idle / sit clips. If none of those files can load, the
 // Kenney "Mini Characters" (CC0, assets/models/cc0/kenney/mini-characters, see CREDITS.md) stand in, as before.
 // The files are fetched once, the first time LA is built, at most two at a time, and each person is a copy
 // with its own skeleton and animation. People walk the same sidewalk network Kelo-1 does, from one spot to
@@ -13,7 +13,8 @@
 // h = standing height in metres (each file's own height; make_people.py says where each comes from).
 const LA_PEOPLE_MODELS = [
   { file: 'woman-a', h: 1.64 }, { file: 'man-a', h: 1.78 }, { file: 'woman-b', h: 1.70 }, { file: 'man-b', h: 1.86 },
-  { file: 'worker', h: 1.75 }, { file: 'woman-c', h: 1.58 }, { file: 'man-c', h: 1.69 }
+  { file: 'worker', h: 1.75 }, { file: 'woman-c', h: 1.58 }, { file: 'man-c', h: 1.69 }, { file: 'woman-d', h: 1.67 },
+  { file: 'man-d', h: 1.82 }, { file: 'woman-e', h: 1.61 }, { file: 'man-e', h: 1.73 }, { file: 'man-f', h: 1.90 }
 ];
 const LA_PEOPLE_DIR = 'assets/models/people/';
 const LA_PEOPLE_FILES = ['character-female-a', 'character-male-b', 'character-female-c', 'character-male-e', 'character-worker'];

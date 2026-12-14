@@ -60,8 +60,8 @@ function readAccessor(g, idx) {
 const REQUIRED_BONES = ['hips', 'spine', 'chest', 'neck', 'head'].concat(...['L', 'R'].map(s => ['upperarm', 'forearm', 'hand', 'thigh', 'shin', 'foot'].map(b => b + s)));
 
 describe('LA people models', () => {
-  it('the table lists seven people, the worker 5th (the studio camera and boom crew)', () => {
-    assert.equal(TABLE.length, 7);
+  it('the table lists twelve people, the worker 5th (the studio camera and boom crew)', () => {
+    assert.equal(TABLE.length, 12);
     assert.equal(TABLE[4].file, 'worker');
   });
 
@@ -105,9 +105,9 @@ describe('LA people models', () => {
         // stature h is to the top of the skull (make_people.py); hair adds 1-2 cm, the worker's hard hat ~3 cm
         assert.ok(height >= h - 0.005 && height <= h + 0.04, `height ${height.toFixed(3)} m, stature ${h} m`);
         assert.ok(h >= 1.55 && h <= 1.90, `${h} m`);
-        // shoulders about 0.26 H wide plus the arms: wider than 0.3 m, narrower than 0.7 m; depth (shoes) under 0.4 m
+        // shoulders about 0.26 H wide plus the arms: between 0.18 H and 0.4 H; depth (shoes) under 0.4 m
         const width = max[0] - min[0], depth = max[2] - min[2];
-        assert.ok(width > 0.3 && width < 0.7, `width ${width}`);
+        assert.ok(width > 0.18 * h && width < 0.4 * h, `width ${width}`);
         assert.ok(depth > 0.2 && depth < 0.4, `depth ${depth}`);
         // the height the rig records matches
         const rig = j.nodes.find(n => n.extras && n.extras.heightM);
@@ -125,13 +125,14 @@ describe('LA people models', () => {
         P.forEach((p, i) => {
           const k = J[i].indexOf(headJ); if (k < 0) return;
           const w = Wt.rows[i][k] / (Wt.max || 1);
-          if (w > 0.99) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
+          // (the front half only: the face and the crown, not long hair or a ponytail down the back; +z is the front)
+          if (w > 0.99 && p[2] > 0) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
         });
         // without hat/hair the skull is 0.128 H (make_people.py); hair or a hat on top makes it a little taller
         const ratio = h / (hi - lo);
         assert.ok(ratio > 6.3 && ratio < 8.2, `height / head = ${ratio.toFixed(2)}`);
-        // the chin at 0.870 H (Drillis & Contini); a ponytail hangs a little lower (woman-a: 0.855 H)
-        assert.ok(lo / h > 0.85 && lo / h < 0.88, `chin at ${(lo / h).toFixed(3)} H`);
+        // the chin at 0.870 H (Drillis & Contini)
+        assert.ok(Math.abs(lo / h - 0.870) < 0.01, `chin at ${(lo / h).toFixed(3)} H`);
         console.log(`# ${file}: height/head ${ratio.toFixed(2)}, chin ${(lo / h).toFixed(3)} H`);
       });
 

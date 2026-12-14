@@ -107,7 +107,13 @@ const REAL_DIMENSIONS = {
   'postcards.glb': [0.19, 0.156, 0.004],
   'surf-wax.glb': [0.09, 0.09, 0.026],
   'yo-yo.glb': [0.12, 0.058, 0.027],
-  'kaleidoscope.glb': [0.25, 0.05, 0.05]
+  'kaleidoscope.glb': [0.25, 0.05, 0.05],
+  'toolbox.glb': [0.5, 0.24, 0.23],
+  'jerry-can.glb': [0.475, 0.36, 0.17],
+  'lantern.glb': [0.3, 0.15, 0.15],
+  'camera-drone.glb': [0.21, 0.19, 0.057],
+  'thermos.glb': [0.3, 0.088, 0.088],
+  'book.glb': [0.24, 0.176, 0.036]
 };
 
 describe('real models: files', () => {
@@ -287,6 +293,30 @@ describe('real models: names', () => {
     'kaleidoscope.glb': {
       yes: ['A kaleidoscope'],
       no: ['A telescope', 'A microscope']
+    },
+    'toolbox.glb': {
+      yes: ['A toolbox', 'A tool box', 'A rolling tool chest'],
+      no: ['A box of nails', 'A tool belt']
+    },
+    'jerry-can.glb': {
+      yes: ['A jerry can of diesel', 'A gas can', 'A can of petrol', 'Two fuel cans'],
+      no: ['A can of spray paint', 'A watering can', 'A gas cylinder', 'A diesel generator']
+    },
+    'lantern.glb': {
+      yes: ['A lantern', 'Wrought-iron lantern', 'A welded steel lantern'],
+      no: ['A lantern post', 'A paper lantern', 'A sky lantern', 'A jack-o-lantern']
+    },
+    'camera-drone.glb': {
+      yes: ['Pocket camera drone', 'A drone'],
+      no: ['A camera', 'A drone bee']
+    },
+    'thermos.glb': {
+      yes: ['A thermos of hot cocoa', 'A vacuum flask', 'A thermos'],
+      no: ['A hip flask', 'A water bottle', 'A thermometer']
+    },
+    'book.glb': {
+      yes: ['A good book', 'A book about birds', 'Two books'],
+      no: ['A bookshelf', 'An e-book reader', 'An audiobook', 'A notebook', 'A sketchbook', 'A booklet', 'A bookmark']
     }
   };
   for (const [file, { yes, no }] of Object.entries(cases)) {
@@ -309,5 +339,7 @@ describe('real models: names', () => {
     assert.equal(modelFor('A table lamp').file, 'table-lamp.glb');
     assert.equal(modelFor('Crushed ice'), null);
     assert.equal(modelFor('A pair of snow boots'), null);
+    assert.equal(modelFor('A camera').file, 'antique-camera.glb');
+    assert.equal(modelFor('A lantern post').file, 'street-lantern.glb');
   });
 });

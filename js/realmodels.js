@@ -16,7 +16,7 @@ const REAL_MODELS = [
   { re: /teacup|tea ?cup|cup of tea|\bmug of tea\b/, file: 'teacup.glb', metres: 0.15 },
   { re: /water ?bottle|canteen/, file: 'water-bottle.glb', metres: 0.26 },
   { re: /boom ?box|\bradio\b|stereo|ghetto blaster|cassette player/, file: 'boombox.glb', metres: 0.5, turn: Math.PI },
-  { re: /^(?!.*(digital|dslr|\bslr\b|mirrorless|camcorder|action|gopro|security|web ?cam|phone|compact|point.and|\bfpv\b|film|roll|bag|strap|tripod|lens)).*\bcamera\b/, file: 'antique-camera.glb', metres: 1.6 },
+  { re: /^(?!.*(digital|dslr|\bslr\b|mirrorless|camcorder|action|gopro|security|web ?cam|phone|compact|point.and|\bfpv\b|film|roll|bag|strap|tripod|lens|drone)).*\bcamera\b/, file: 'antique-camera.glb', metres: 1.6 },
   { re: /toy car|model car\b|matchbox car|race car toy|remote.control car|\brc car\b/, file: 'toy-car.glb', metres: 0.2 },
   { re: /^(?!.*\b(toy|model|cable|street|tram|rail|dump|keys?|battery|wash|seat|charger|wax|jack|remote|rc)\b).*\b(car|automobile|sedan)\b/, file: 'car.glb', metres: 4.5 },
   { re: /sunglasses|shades\b/, file: 'sunglasses.glb', metres: 0.145 },
@@ -71,7 +71,13 @@ const REAL_MODELS = [
   { re: /^(?!.*(rack|stand|stamp)).*post ?cards?/, file: 'postcards.glb', metres: 0.19 },
   { re: /surf ?wax|board wax|bar of wax/, file: 'surf-wax.glb', metres: 0.09 },
   { re: /\byo-?yos?\b/, file: 'yo-yo.glb', metres: 0.12 },
-  { re: /kaleidoscope/, file: 'kaleidoscope.glb', metres: 0.25 }
+  { re: /kaleidoscope/, file: 'kaleidoscope.glb', metres: 0.25 },
+  { re: /tool ?box|tool chest/, file: 'toolbox.glb', metres: 0.5 },
+  { re: /jerry ?cans?|(fuel|gas|petrol) cans?|cans? of (diesel|gas|gasoline|petrol|fuel)/, file: 'jerry-can.glb', metres: 0.475 },
+  { re: /^(?!.*(post|street|sky|paper|chinese|jack|magic|festival)).*\blanterns?\b/, file: 'lantern.glb', metres: 0.3 },
+  { re: /^(?!.*\bbees?\b).*\bdrones?\b/, file: 'camera-drone.glb', metres: 0.21 },
+  { re: /thermos|vacuum flask|insulated (flask|bottle)/, file: 'thermos.glb', metres: 0.3 },
+  { re: /^(?!.*(e-?book|audio ?book|book ?club|booking|book ?(shelf|shelves|case|end|mark|store|let|stand))).*\bbooks?\b/, file: 'book.glb', metres: 0.24 }
 ];
 const REAL_MODEL_DIR = 'assets/models/';
 

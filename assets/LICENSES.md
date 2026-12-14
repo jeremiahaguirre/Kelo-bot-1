@@ -81,6 +81,12 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `surf-wax.glb` | 8 KB | `surf-wax.py` | CC0 1.0 (original work) | surf wax |
 | `yo-yo.glb` | 9 KB | `yo-yo.py` | CC0 1.0 (original work) | yo-yo |
 | `kaleidoscope.glb` | 17 KB | `kaleidoscope.py` | CC0 1.0 (original work) | kaleidoscope |
+| `toolbox.glb` | 8 KB | `toolbox.py` | CC0 1.0 (original work) | toolbox |
+| `jerry-can.glb` | 9 KB | `jerry-can.py` | CC0 1.0 (original work) | jerry can, fuel can |
+| `lantern.glb` | 19 KB | `lantern.py` | CC0 1.0 (original work) | lantern |
+| `camera-drone.glb` | 17 KB | `camera-drone.py` | CC0 1.0 (original work) | camera drone |
+| `thermos.glb` | 13 KB | `thermos.py` | CC0 1.0 (original work) | thermos, vacuum flask |
+| `book.glb` | 5 KB | `book.py` | CC0 1.0 (original work) | books |
 
 ## Code
 

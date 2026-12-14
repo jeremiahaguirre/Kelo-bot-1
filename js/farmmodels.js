@@ -88,18 +88,20 @@ function farmTractorModel(big = false) {
         const seat = { x: -0.5 * U, y: 2.5 * U - KELO_SIT_OFFSET, z: 0 };
         return miniature(farmJoin(b), { seat, hitch, farm: 'bigtractor' });
       }
-      // Row-crop tractor: big rear wheels, steerable fronts, long hood, glass cab, 3-point hitch
-      const rr = 0.93 * U, fr = 0.66 * U, ax = -1.3 * U, fx = 1.75 * U;
+      // Row-crop tractor: big rear wheels, steerable fronts, long hood, glass cab, 3-point hitch. Real size of a
+      // John Deere 6R 155 (MFWD): 2.765 m wheelbase, rear tyres 480/80R42 (1.84 m), about 3.03 m to the cab roof.
+      // assets/models/vehicles/tractor.glb (js/vehicleglb.js) is drawn over it.
+      const rr = 0.93 * U, fr = 0.66 * U, ax = -1.3 * U, fx = 1.465 * U;
       [-1, 1].forEach(s => { const w = fWheel(rr, 0.55 * U); w.position.set(ax, rr, s * 0.95 * U); b.add(w); });
       const fronts = [-1, 1].map(s => {
         const pivot = new THREE.Group(); pivot.position.set(fx, fr, s * 0.82 * U);
         pivot.add(fWheel(fr, 0.42 * U)); pivot.userData.steer = true; b.add(pivot); return pivot;
       });
-      fBox(3.0 * U, 0.75 * U, 0.85 * U, paint, 1.2 * U, 1.65 * U, 0, b);                        // hood
-      fBox(0.6 * U, 0.7 * U, 0.8 * U, dark, 2.75 * U, 1.45 * U, 0, b);                          // grille
-      for (let i = 0; i < 6; i++) fBox(0.03 * U, 0.6 * U, 0.06 * U, farmMat(0x9aa0a6, { metalness: 0.8 }), 3.06 * U, 1.45 * U, (i - 2.5) * 0.12 * U, b);
-      fBox(0.5 * U, 0.35 * U, 0.9 * U, dark, 3.15 * U, 0.95 * U, 0, b);                         // front weights
-      fBox(3.6 * U, 0.3 * U, 0.7 * U, dark, 0.6 * U, 1.0 * U, 0, b);                            // frame
+      fBox(2.6 * U, 0.75 * U, 0.85 * U, paint, 1.05 * U, 1.65 * U, 0, b);                        // hood
+      fBox(0.6 * U, 0.7 * U, 0.8 * U, dark, 2.45 * U, 1.45 * U, 0, b);                          // grille
+      for (let i = 0; i < 6; i++) fBox(0.03 * U, 0.6 * U, 0.06 * U, farmMat(0x9aa0a6, { metalness: 0.8 }), 2.76 * U, 1.45 * U, (i - 2.5) * 0.12 * U, b);
+      fBox(0.5 * U, 0.35 * U, 0.9 * U, dark, 2.85 * U, 0.95 * U, 0, b);                         // front weights
+      fBox(3.3 * U, 0.3 * U, 0.7 * U, dark, 0.45 * U, 1.0 * U, 0, b);                            // frame
       fBox(1.3 * U, 0.9 * U, 1.15 * U, paint, -1.25 * U, 1.35 * U, 0, b);                       // transmission
       [-1, 1].forEach(s => {
         const fender = new THREE.Mesh(new THREE.CylinderGeometry(rr + 0.08 * U, rr + 0.08 * U, 0.62 * U, 20, 1, true, -0.2, Math.PI * 0.62), paint);
@@ -108,17 +110,17 @@ function farmTractorModel(big = false) {
         fBox(0.3 * U, 0.05 * U, 0.4 * U, dark, -0.2 * U, 0.75 * U, s * 0.7 * U, b);           // steps
       });
       // cab
-      const cy = 2.0 * U;
+      const cy = 1.55 * U;
       fBox(1.7 * U, 0.25 * U, 1.5 * U, dark, -1.15 * U, cy, 0, b);
-      fBox(1.6 * U, 1.35 * U, 1.42 * U, glassM, -1.15 * U, cy + 0.8 * U, 0, b);
-      [[-0.37, -0.7], [-0.37, 0.7], [-1.93, -0.7], [-1.93, 0.7]].forEach(([x, z]) => fBox(0.07 * U, 1.35 * U, 0.07 * U, dark, x * U, cy + 0.8 * U, z * U, b));
-      fBox(1.85 * U, 0.14 * U, 1.65 * U, paint, -1.15 * U, cy + 1.55 * U, 0, b);
-      [-0.55, 0.55].forEach(z => fBox(0.08 * U, 0.06 * U, 0.16 * U, farmMat(0xfff4d6, { emissive: 0xfff0c8, emissiveIntensity: 0.5 }), -0.25 * U, cy + 1.5 * U, z * U, b));
+      fBox(1.6 * U, 1.25 * U, 1.42 * U, glassM, -1.15 * U, cy + 0.75 * U, 0, b);
+      [[-0.37, -0.7], [-0.37, 0.7], [-1.93, -0.7], [-1.93, 0.7]].forEach(([x, z]) => fBox(0.07 * U, 1.25 * U, 0.07 * U, dark, x * U, cy + 0.75 * U, z * U, b));
+      fBox(1.85 * U, 0.14 * U, 1.65 * U, paint, -1.15 * U, cy + 1.42 * U, 0, b);
+      [-0.55, 0.55].forEach(z => fBox(0.08 * U, 0.06 * U, 0.16 * U, farmMat(0xfff4d6, { emissive: 0xfff0c8, emissiveIntensity: 0.5 }), -0.25 * U, cy + 1.4 * U, z * U, b));
       fBox(0.45 * U, 0.15 * U, 0.45 * U, dark, -1.3 * U, cy + 0.3 * U, 0, b);                   // seat
       fBox(0.1 * U, 0.5 * U, 0.45 * U, dark, -1.55 * U, cy + 0.55 * U, 0, b);
       const steer = new THREE.Mesh(new THREE.TorusGeometry(0.18 * U, 0.025 * U, 8, 18), dark);
       steer.rotation.y = Math.PI / 2; steer.rotation.x = 0.6; steer.position.set(-0.75 * U, cy + 0.75 * U, 0); steer.userData.steeringWheel = true; b.add(steer);
-      fCyl(0.05 * U, 0.06 * U, 1.3 * U, 10, farmMat(0x30343a, { roughness: 0.4, metalness: 0.6 }), 0.5 * U, 2.6 * U, 0.33 * U, b);   // exhaust
+      fCyl(0.05 * U, 0.06 * U, 1.1 * U, 10, farmMat(0x30343a, { roughness: 0.4, metalness: 0.6 }), 0.4 * U, 2.45 * U, 0.33 * U, b);   // exhaust
       // 3-point hitch arms and the PTO
       const yellow = farmMat(FARM_PAINT.yellow, { roughness: 0.45 }), steel = farmMat(FARM_PAINT.steel, { metalness: 0.75, roughness: 0.35 });
       [-1, 1].forEach(s => fRod([-1.85 * U, 0.85 * U, s * 0.25 * U], [-2.6 * U, 0.6 * U, s * 0.42 * U], 0.05 * U, dark, b));

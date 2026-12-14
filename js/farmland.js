@@ -348,6 +348,8 @@ async function farmGateWalk(p, ms = 180000) {
       const t0 = Date.now();
       let last = { ...state.botPos }, still = Date.now();
       while (Date.now() - t0 < ms) {
+        // (his own for these few seconds: nothing else sends him off in the middle of it)
+        if (state.targetPos.x !== p.x || state.targetPos.z !== p.z) state.targetPos = { x: p.x, z: p.z };
         const d = Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z);
         if (d < Math.max(0.7, typeof arrivalRadius === 'function' ? arrivalRadius(p) + 0.2 : 0.7)) return true;
         if (Math.hypot(state.botPos.x - last.x, state.botPos.z - last.z) > 0.5) { last = { ...state.botPos }; still = Date.now(); }

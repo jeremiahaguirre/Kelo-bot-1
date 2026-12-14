@@ -52,3 +52,31 @@ describe('driving: the low-loader takes the articulated path', () => {
     assert.ok(r.near.steerErr < 0, 'swings away first');
   });
 });
+
+// (review NIT) its own parked footprint and the machine on its deck never clip the rig, and the obstacle list
+// is left alone (no swapping worldObstacles out and back every frame)
+describe('driving: the rig is not clipped by its own footprint or its load', () => {
+  it('skips them in place; a real obstacle still clips', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/vehicles.js']);
+    runInCtx(ctx, `
+      var PATH_CELL = 0.75, PATH_MIN_X = -62, PATH_MIN_Z = -176, PATH_COLS = 200, PATH_ROWS = 260;
+      var worldObstacles = [{ parkedMachine: 'll', x: 0, z: 0 }, { parkedMachine: 'ex', x: 0, z: 0 }];
+      function obstacleProbe(o, x, z) { return { d: Math.hypot(o.x - x, o.z - z) }; }
+      function pathOffGrid() { return true; }
+      function getAnalyticalGroundHeight() { return 0; }
+    `);
+    runInCtx(ctx, fs.readFileSync(path.join(__dirname, '..', 'js/driving.js'), 'utf8'));
+    const r = runInCtx(ctx, `(() => {
+      drvBadGround = () => false; drvOtherVehicles = () => [];
+      const me = { v: { id: 'll', load: 'ex' }, artic: { corners: () => [[0, 0]] } };
+      const list = worldObstacles;
+      const own = drvArticClipped(me, { x: 0, z: 0 }, 0);
+      const same = worldObstacles === list;
+      worldObstacles.push({ building: 'shed', x: 0, z: 0 });
+      return { own, same, wall: drvArticClipped(me, { x: 0, z: 0 }, 0) };
+    })()`);
+    assert.equal(r.own, null);
+    assert.equal(r.same, true, 'worldObstacles is not replaced');
+    assert.deepEqual([...r.wall], [0, 0]);
+  });
+});

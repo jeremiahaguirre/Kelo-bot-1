@@ -77,9 +77,12 @@ function laWalkSlab(g, a, b, w, mat) {
 // the sand's top, sheet x 345, but the boardwalk covers it from 318: at the narrow north end a spot a fifth of the way
 // down is still on it), none on the pier
 const LA_BEACH_PROP_GAP = 1.0;
+// Is a prop of radius r at x, z clear: of the beach walk and its links, of the boardwalk, of the pier?
+function laBeachPropClear(BW, x, z, r) {
+      return laBeachWalkGap(BW, x, z) >= r + LA_BEACH_PROP_GAP && x + r <= laPromenadePlan().x0 - LA_BEACH_PROP_GAP && !laNearPier(x, z, r + 2);
+    }
 function laBeachPropPlan(BW) {
-      const prX0 = laPromenadePlan().x0;
-      const clear = (x, z, r) => laBeachWalkGap(BW, x, z) >= r + LA_BEACH_PROP_GAP && x + r <= prX0 - LA_BEACH_PROP_GAP && !laNearPier(x, z, r + 2);
+      const clear = (x, z, r) => laBeachPropClear(BW, x, z, r);
       // (the courts: 13.6 by 25.6 with their long sides along the water; their corners and sides tested)
       const courts = [930, 1010].map(py => { const c = laBeachSpot(py, 0.3); return { py, x: c.x, z: c.z, yaw: laBeachSeaYaw(py) + Math.PI / 2, hw: 6.8, hl: 12.8 }; });
       const towers = [[0.82, 470, 1], [0.85, 1080, 2], [0.85, 1330, 3]].map(([f, py, num]) => { const c = laBeachSpot(py, f); return { f, py, num, x: c.x, z: c.z, r: 6.5 }; });
@@ -193,28 +196,47 @@ function laBuildBeach(W) {
 // walkable beach, south of the beach walk's last stretch and short of the map's edge, a line of granite boulders
 // square across the sand from the top of the beach, down past the waterline and 40 units out to sea, its crest about
 // 1 m above the sand and a little above the water out to its end. Boulders 0.9-1.8 m across, three abreast on a
-// 5.6-unit (3.5 m) crest, laid every 2 units, from a fixed sequence (the same groin every visit)
+// 5.6-unit (3.5 m) crest, laid every 2 units, from a fixed sequence (the same groin every visit). Each crest boulder
+// stands on the sand or on more boulders stacked under it down to the sea floor (each overlapping the one above by
+// 0.3): none floats. A boulder (laGroinRockMatrix) is a dodecahedron of radius 1 scaled r, r*sy, r*1.1 and turned
+// about the vertical: its lowest point LA_GROIN_LOW * r * sy below its middle
+const LA_GROIN_LOW = 0.9341723;
 function laSouthGroinPlan() {
       const z = laSheet(0, 1493).z - 4.8, x0 = laSheet(LA_PLAN.sandEnd, 0).x, xw = laBeachEdge(z), x1 = xw - 40, w = 5.6;
       let seed = 1013904223;
       const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
       const rocks = [];
+      let col = 0;
       for (let x = x0 - 1; x >= x1; x -= 2) {
-        for (let k = -1; k <= 1; k++) {
-          const r = (0.9 + rnd() * 0.9) * 1.6 / 2, rx = x + (rnd() - 0.5) * 1.2, rz = z + k * w / 3 + (rnd() - 0.5) * 0.8;
-          // (on the sand, sunk a third; over the water, standing on the sea floor up to a little above the water)
+        for (let k = -1; k <= 1; k++, col++) {
+          const r = (0.9 + rnd() * 0.9) * 1.6 / 2, rx = x + (rnd() - 0.5) * 1.2, rz = z + k * w / 3 + (rnd() - 0.5) * 0.8, sy = 0.7 + rnd() * 0.25, yaw = rnd() * Math.PI * 2;
+          // (on the sand, sunk a third; over the water, its top a little above the water)
           const g = laGroundLocal(rx, rz), top = Math.max(g + r * 1.3, LA_SEA_Y + 0.5 + (k === 0 ? 0.4 : 0));
-          rocks.push({ x: rx, z: rz, r, y: top - r * 0.65, sy: 0.7 + rnd() * 0.25, yaw: rnd() * Math.PI * 2 });
+          let rock = { x: rx, z: rz, r, y: top - r * 0.65, sy, yaw, col, k: 0 };
+          rocks.push(rock);
+          // (and under it, down to the sea floor: each next one's top 0.3 into the bottom of the one above)
+          for (let n = 1; rock.y - LA_GROIN_LOW * rock.r * rock.sy > laGroundLocal(rock.x, rock.z) + 0.05 && n < 12; n++) {
+            const r2 = (0.9 + rnd() * 0.9) * 1.6 / 2, sy2 = 0.7 + rnd() * 0.25, h2 = LA_GROIN_LOW * r2 * sy2;
+            const bottom = rock.y - LA_GROIN_LOW * rock.r * rock.sy;
+            rock = { x: rock.x + (rnd() - 0.5) * 0.6, z: rock.z + (rnd() - 0.5) * 0.6, r: r2, y: bottom + 0.3 - h2, sy: sy2, yaw: rnd() * Math.PI * 2, col, k: n };
+            rocks.push(rock);
+          }
         }
       }
       return { z, x0, x1, xw, w, rocks };
     }
+// A boulder's matrix (into m4; q, v, sc scratch objects, nothing new made)
+function laGroinRockMatrix(rk, m4, q, v, sc) {
+      q.setFromAxisAngle(v.set(0, 1, 0), rk.yaw);
+      return m4.compose(v.set(rk.x, rk.y, rk.z), q, sc.set(rk.r, rk.r * rk.sy, rk.r * 1.1));
+    }
 function laBuildSouthGroin(W) {
       const G = laSouthGroinPlan(), geo = new THREE.DodecahedronGeometry(1, 0);
       const mat = new THREE.MeshStandardMaterial({ color: 0xa39d92, roughness: 0.92, metalness: 0, flatShading: true });   // (weathered granite)
-      const im = new THREE.InstancedMesh(geo, mat, G.rocks.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-      G.rocks.forEach((r, i) => { q.setFromAxisAngle(up, r.yaw); m4.compose(v.set(r.x, r.y, r.z), q, sc.set(r.r, r.r * r.sy, r.r * 1.1)); im.setMatrixAt(i, m4); });
-      im.castShadow = true; im.receiveShadow = true;
+      const im = new THREE.InstancedMesh(geo, mat, G.rocks.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+      G.rocks.forEach((rk, i) => im.setMatrixAt(i, laGroinRockMatrix(rk, m4, q, v, sc)));
+      // (on Low the boulders cast no shadow, as the small props: js/latrain.js laLowShadows)
+      im.castShadow = !(typeof laLowShadows === 'function' && laLowShadows()); im.receiveShadow = true;
       im.name = 'la-south-groin';
       W.group.add(im);
       W.southGroin = G;

@@ -107,13 +107,16 @@ function triangles(json) {
 const MODELS = {
   'pickup.glb': {
     builder: 'pickupTruckModel',
+    // js/trips.js PICKUP_DIM: wheels at x +2.29 / -1.9 units (a 2.62 m wheelbase), track 1.14 units each side
     pivots: {
-      wheel_FL: [1.95 / U, 0.58 / U, -1.08 / U], wheel_FR: [1.95 / U, 0.58 / U, 1.08 / U],
-      wheel_RL: [-1.75 / U, 0.58 / U, -1.08 / U], wheel_RR: [-1.75 / U, 0.58 / U, 1.08 / U],
-      seat: [0.45 / U, 1.02 / U, -0.5 / U], hitch: [-3.6 / U, 0.74 / U, 0]
+      wheel_FL: [2.29 / U, 0.58 / U, -1.14 / U], wheel_FR: [2.29 / U, 0.58 / U, 1.14 / U],
+      wheel_RL: [-1.9 / U, 0.58 / U, -1.14 / U], wheel_RR: [-1.9 / U, 0.58 / U, 1.14 / U],
+      seat: [0.4 / U, (1.04 - 0.3) / U, -0.5 / U], hitch: [-3.86 / U, 0.74 / U, 0]
     },
-    // 1995 Toyota regular-cab short bed: 4.43 m long, 1.69 m wide, 1.54 m tall (roof kept at the drawn 1.76 m)
-    size: { len: [4.0, 4.6], height: [1.5, 1.8], width: [1.69, 2.2] }
+    // 1995 Toyota regular-cab short bed (Edmunds): 4.43 m long (4.66 m with the hitch ball), 1.69 m wide
+    // (2.10 m over the mirrors), 1.54 m tall (1.58 m here), 2.62 m wheelbase
+    size: { len: [4.55, 4.75], height: [1.5, 1.65], width: [1.69, 2.2] },
+    wheelbase: 2.62
   },
   'tractor.glb': {
     builder: 'farmTractorModel',
@@ -122,7 +125,8 @@ const MODELS = {
       wheel_FL: [1.75, 0.66, -0.82], wheel_FR: [1.75, 0.66, 0.82],
       seat: [-1.3, 2.38 - 0.3 / U, 0], hitch: [-2.65, 0.6, 0]
     },
-    size: { len: [5.6, 6.3], height: [3.4, 3.9], width: [2.4, 2.8] }
+    // as wide as the drawn tractor over its rear tyres (2.52 m): driving and parking measure it
+    size: { len: [5.6, 6.3], height: [3.4, 3.9], width: [2.4, 2.6] }
   },
   'forklift.glb': {
     builder: 'forkliftModel',
@@ -168,6 +172,13 @@ const MODELS = {
     pivots: { drum_F: [2.0 / U, 0.62 / U, 0], drum_R: [-2.0 / U, 0.62 / U, 0], seat: [0.3 / U, 1.95 / U, 0] },
     // Cat CB2.7: drums 1.2 m wide, 0.72 m across (its length and ROPS height were not checked)
     size: { len: [3.3, 3.7], height: [2.4, 2.8], width: [1.2, 1.6] }
+  },
+  'bike.glb': {
+    builder: 'bicycleModel',
+    pivots: { wheel_F: [0.85 / U, 0.58 / U, 0], wheel_R: [-0.85 / U, 0.58 / U, 0], seat: [-0.35 / U, 1.2 / U, 0] },
+    // a hybrid bike: 700c wheels 0.725 m across, 1.06 m wheelbase, saddle 0.94 m up, bars 0.62 m wide
+    size: { len: [1.7, 1.85], height: [0.9, 1.0], width: [0.55, 0.7] },
+    wheelbase: 1.0625, frontWheel: 'wheel_F', rearWheel: 'wheel_R'
   }
 };
 
@@ -220,6 +231,10 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
         assert.ok(height >= spec.size.height[0] && height <= spec.size.height[1], `height ${height.toFixed(2)} m`);
         assert.ok(width >= spec.size.width[0] && width <= spec.size.width[1], `width ${width.toFixed(2)} m`);
         assert.ok(sc.lo[1] > (spec.minY !== undefined ? spec.minY : -0.04), `stands on the ground (lowest point ${sc.lo[1].toFixed(3)} m)`);
+        if (spec.wheelbase) {
+          const wb = sc.byName[spec.frontWheel || 'wheel_FL'].m[12] - sc.byName[spec.rearWheel || 'wheel_RL'].m[12];
+          assert.ok(Math.abs(wb - spec.wheelbase) < 0.03, `wheelbase ${wb.toFixed(3)} m`);
+        }
         if (spec.guardTop) {
           // the overhead guard is the top of the body (the mast is a part of its own)
           const top = subtreeTop(json, sc.byName.body.index, sc.byName.body.m);
@@ -238,6 +253,20 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     Object.entries(MODELS).forEach(([file, spec]) => {
       assert.match(src, new RegExp(`${spec.builder} = vglbWrapBuilder\\(${spec.builder},[^\\n]*'${file.replace('.', '\\.')}'`), `${spec.builder} gets ${file}`);
     });
+  });
+
+  it('the drawn pickup (js/trips.js PICKUP_DIM) is the real size and matches its Blender model', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/trips.js'), 'utf8');
+    const D = Function('return ' + src.match(/const PICKUP_DIM = (\{[^}]*\})/)[1])();
+    assert.ok(Math.abs((D.fx - D.rx) / U - 2.62) < 0.02, 'wheelbase 2.62 m (1995 Toyota regular cab)');
+    assert.ok(Math.abs((D.front - D.rear) / U - 4.43) < 0.03, 'bumper to bumper 4.43 m');
+    assert.ok(Math.abs(D.half * 2 / U - 1.69) < 0.02, 'body 1.69 m wide');
+    assert.ok(D.track + 0.33 / 2 < D.half, 'the wheels sit inside the body');
+    assert.ok(D.roof / U > 1.5 && D.roof / U < 1.65, 'roof about 1.54-1.6 m');
+    const { json } = readGlb(path.join(DIR, 'pickup.glb'));
+    const sc = sceneOf(json);
+    assert.ok(Math.abs(sc.byName.wheel_FL.m[12] - D.fx / U) < 0.005 && Math.abs(sc.byName.wheel_RL.m[12] - D.rx / U) < 0.005, 'GLB wheels on PICKUP_DIM');
+    assert.ok(Math.abs(sc.byName.hitch.m[12] - D.hitchX / U) < 0.005, 'GLB hitch on PICKUP_DIM.hitchX');
   });
 
   it('assets/LICENSES.md records the vehicle models as original CC0 work', () => {

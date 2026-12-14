@@ -885,7 +885,7 @@ async function maintTowIn(v, service) {
         if (typeof lowloaderRecover === 'function') return lowloaderRecover(v, service);
         state.speechBubble = `The ${plainItem(v.name).toLowerCase()} runs on tracks: it has to go on a low-loader, and I don't have one, so it waits where it is.`;
         maintNote('tow-tracked', { id: v.id });
-        v.broken.towRetryAt = Date.now() + 24 * 3600000;
+        v.broken.towRetryAt = Date.now() + worldHoursMs(24);
         return 'no-tow';
       }
       const tow = maintTowerFor(v);

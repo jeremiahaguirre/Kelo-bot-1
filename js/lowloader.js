@@ -518,7 +518,7 @@ async function llRecoverRun(v, service) {
         const asked = lowloaderAsk(v);
         state.speechBubble = `The ${plain(v)} runs on tracks and can't be towed: it has to go on a low-loader, and I don't have one.${asked ? ' I\'ve asked you for one.' : ''} It waits where it is.`;
         maintNote('lowloader-none', { id: v.id, asked });
-        v.broken.towRetryAt = Date.now() + 24 * 3600000;
+        v.broken.towRetryAt = Date.now() + worldHoursMs(24);
         return 'no-tow';
       }
       if (typeof readyToOperate === 'function' && !readyToOperate(ll.name, ll)) { maintTowLater(v); return 'no-tow'; }

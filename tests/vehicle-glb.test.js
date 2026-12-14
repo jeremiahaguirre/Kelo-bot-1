@@ -364,6 +364,16 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.match(src, /vglbRequestStaged\(ulBuild\.apply\(this, arguments\), 'ultralight\.glb'\)/);
   });
 
+  it('the rowboat is a real 12 ft rowboat (js/gearmodels.js ROWBOAT_SCALE)', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
+    const k = Function('return ' + src.match(/const ROWBOAT_SCALE = ([^;]*);/)[1])();
+    const m = src.match(/function rowboatModel\(\) \{\s*const len = ([\d.]+), beam = ([\d.]+), depth = ([\d.]+)/);
+    const [len, beam, depth] = m.slice(1).map(Number).map(v => v * k / U);
+    assert.ok(Math.abs(len - 3.68) < 0.02, `length ${len.toFixed(2)} m (Lowe V1260: 3.68 m)`);
+    assert.ok(beam > 1.3 && beam < 1.55, `beam ${beam.toFixed(2)} m (12 ft boats: 1.37-1.52 m)`);
+    assert.ok(depth > 0.5 && depth < 0.7, `depth ${depth.toFixed(2)} m`);
+  });
+
   it('assets/LICENSES.md records the vehicle models as original CC0 work', () => {
     const lic = fs.readFileSync(path.join(ROOT, 'assets/LICENSES.md'), 'utf8');
     assert.match(lic, /models\/vehicles\//);

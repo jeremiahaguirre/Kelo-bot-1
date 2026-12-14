@@ -253,6 +253,7 @@ function hullGeometry(len, beam, depth, sheer) {
       return geo;
     }
 
+const ROWBOAT_SCALE = 3.68 * 1.6 / 4.6;   // 12 ft over the 4.6-unit hull drawn below
 function rowboatModel() {
       const len = 4.6, beam = 1.7, depth = 0.75, sheer = 0.25, lift = 0.35;
       const b = group();
@@ -316,7 +317,12 @@ function rowboatModel() {
         if (s === 1) oarL = oar; else oarR = oar;
         b.add(at(gMatSet(mesh(new THREE.TorusGeometry(0.06, 0.015, 6, 12), 0x64748b, { metalness: 0.8 }), 'steel:64748b'), 0.05, 0.56, s * 0.8));
       });
-      return miniature(b, { seat: { x: -0.9, y: 0.13 - KELO_SIT_OFFSET, z: 0 }, oarL, oarR });
+      // Real size: a 12 ft rowboat (Lowe V1260: 3.68 m long, 1.52 m beam; Crestliner CRV 1257: 1.45 m). Drawn above
+      // 2.875 m long, the whole boat (hull, seats, oarlocks, oars and their hand grips) is scaled up together to
+      // 3.68 m: 1.36 m beam, 0.6 m deep
+      const k = ROWBOAT_SCALE;
+      b.scale.setScalar(k);
+      return miniature(b, { seat: { x: -0.9 * k, y: 0.13 * k - KELO_SIT_OFFSET, z: 0 }, oarL, oarR });
     }
 
 function bicycleModel() {

@@ -893,13 +893,27 @@ function keloAtVehicle(v) {
       if (typeof arrivedAt === 'function' ? arrivedAt(b, 0.3) : Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) <= 0.9) return true;
       return Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z) <= Math.min(KELO_MOUNT_REACH, door);
     }
-// Walk up to it (a blocked or timed-out walk is tried again, a few times). True once he is beside it.
-async function keloWalkUpTo(v, timeoutMs = 60000, tries = 3) {
-      for (let i = 0; i < tries && !keloAtVehicle(v); i++) {
-        state.targetPos = boardingSpot(v);
-        await waitForArrival(timeoutMs);
+// He walks to p until done() says he is there. A long walk (the north yard is 150+ u from the house) keeps going
+// as long as he is getting closer; it ends when the walk gave up `giveUps` times (blocked), or he has made no
+// headway for 45 s, or the time (at least minMs, longer for far places) ran out. True once done().
+async function keloWalkTo(p, done, minMs = 60000, giveUps = 3) {
+      const far = Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z), cap = Math.max(minMs, far * 2500), t0 = Date.now();
+      let best = far, gain = Date.now(), quits = 0;
+      while (!done() && Date.now() - t0 < cap) {
+        // (sent again only when the walk gave up: re-sending the same spot would start his path over)
+        if (Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z) > 0.1) state.targetPos = { x: p.x, z: p.z };
+        const ok = await waitForArrival(Math.min(15000, cap));
+        if (done() || ok) break;
+        const d = Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z);
+        if (Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 0.05 && ++quits >= giveUps) break;   // (walkGiveUp)
+        if (d < best - 0.5) { best = d; gain = Date.now(); } else if (Date.now() - gain > 45000) break;
       }
-      return keloAtVehicle(v);
+      return done();
+    }
+// Walk up to it (a blocked walk is tried again, a few times). True once he is beside it.
+async function keloWalkUpTo(v, timeoutMs = 60000, tries = 3) {
+      if (keloAtVehicle(v)) return true;
+      return keloWalkTo(boardingSpot(v), () => keloAtVehicle(v), timeoutMs, tries);
     }
 // Put him at p: one small step when he is right there, otherwise he walks it (a blocked walk tried again a
 // few times). True once he is there; false leaves him where his walk stopped.
@@ -908,10 +922,7 @@ async function keloGoTo(p, ms = 30000, tries = 3) {
         state.botPos = { x: p.x, z: p.z }; state.targetPos = { x: p.x, z: p.z };
         return true;
       }
-      for (let i = 0; i < tries; i++) {
-        state.targetPos = { x: p.x, z: p.z };
-        if (await waitForArrival(ms)) return true;
-      }
+      if (await keloWalkTo(p, () => arrivedAt(p, 0.3), ms, tries)) return true;
       state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       return false;
     }
@@ -1015,8 +1026,8 @@ async function driveVehicle(v, target, label) {
       // (round the plants' one-way truck loop first, when the trip goes into, out of or about it: js/plantsite.js)
       for (const wp of (typeof plantLoopWaypoints === 'function' ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
       const dest = vehicleDestination(v, type, target);
-      state.targetPos = { ...dest };
-      await waitForArrival(90000);
+      // (a long drive, say the excavator down from the north yard, keeps going while it is getting closer)
+      await keloWalkTo(dest, () => arrivedAt(dest), 90000, 3);
       // (got there, give or take a parking space; stopped short: false, after parking where it stopped)
       const reached = Math.hypot(state.botPos.x - dest.x, state.botPos.z - dest.z) <= DRIVE_ARRIVE_TOLERANCE;
       if (air && mesh) {

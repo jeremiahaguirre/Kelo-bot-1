@@ -248,7 +248,7 @@ function laCrowdTick(W, dt) {
             if (p.blockT > 1.5) { p.passT = 3; p.blockT = 0; }
             if (!blocked) {
               const step = Math.min(d, p.speed * dt);
-              if (d > 0.001) { p.pos.x += dx / d * step; p.pos.z += dz / d * step; p.pos.y += (n.y - p.pos.y) * Math.min(1, step / Math.max(d, 0.001)); p.yaw = Math.atan2(dx, dz); }
+              if (d > 0.001) { p.pos.x += dx / d * step; p.pos.z += dz / d * step; p.pos.y += (n.y - p.pos.y) * Math.min(1, step / Math.max(d, 0.001)); p.yawT = Math.atan2(dx, dz); }
               // (at the end of the way: a pause there, unless someone is already standing on that spot)
               if (d - step < 0.05) {
                 p.path.shift();
@@ -267,6 +267,14 @@ function laCrowdTick(W, dt) {
           // (keep to the right of the sidewalk's middle line, so two passing never meet head on)
           const side = p.passT > 0 ? 0.6 : -0.6;
           p.sideNow = (p.sideNow === undefined ? side : p.sideNow + (side - p.sideNow) * Math.min(1, dt * 3));
+          // (a person turns at a walking pace, about 4 rad/s, never in one step: at a corner the body and the
+          // keep-right offset swing round together, so nobody jumps sideways)
+          if (p.yawT !== undefined) {
+            let dy = p.yawT - p.yaw;
+            dy -= Math.round(dy / (Math.PI * 2)) * Math.PI * 2;
+            const turn = LA_PERSON_TURN * dt;
+            p.yaw += Math.abs(dy) <= turn ? dy : Math.sign(dy) * turn;
+          }
           p.root.position.set(p.pos.x + Math.cos(p.yaw) * p.sideNow, p.pos.y, p.pos.z - Math.sin(p.yaw) * p.sideNow);
           p.root.rotation.y = p.yaw;
           const want = p.walking ? 1 : 0;
@@ -307,6 +315,8 @@ function laCrowdTick(W, dt) {
         }
       }
     }
+// How fast a walker turns, radians a second (a person turns round in under a second)
+const LA_PERSON_TURN = 4;
 // Two people's middles never closer than this: 0.5 m (shoulders are about 0.45 m across) at LA_U a metre
 const LA_PERSON_GAP = 0.8;
 // The people in the 2 m grid cells around (x, z): one reused list (no allocation each frame)

@@ -12,10 +12,12 @@ const laLifeNow = { running: false, stop: false, at: null, did: [], idleSince: 0
 
 // A place: { id, name, door: { x, z, y } LA-local (on the sidewalk side of its entrance), via: [] points
 // from the sidewalk to the door, inside: anything the place's own code keeps }
+// (extra.joinAt: where its way in meets the walking network, if not beside the door; see laNavPlace)
 function laPlace(W, id, name, door, via = [], extra = {}) {
       W.places = W.places || {};
-      const node = laNavPlace(W, id, door, via);
-      W.places[id] = { id, name, door, node, ...extra };
+      const { joinAt, ...rest } = extra;
+      const node = laNavPlace(W, id, door, via, joinAt || door);
+      W.places[id] = { id, name, door, node, ...rest };
       return W.places[id];
     }
 

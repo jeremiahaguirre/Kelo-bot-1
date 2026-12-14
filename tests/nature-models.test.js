@@ -116,6 +116,31 @@ describe('nature models (Blender, assets/models/nature)', () => {
     assert.ok(names.includes('crop_any_stubble_plant'), 'stubble after harvest');
   });
 
+  it('broadleaf.glb: the meadows\' light far tree is the same 8 m tree', () => {
+    const { json } = readGlb(path.join(ROOT, 'assets', 'models', 'nature', MODELS.broadleaf.file));
+    const want = ['broadleaf_far_bark', 'broadleaf_far_crown'];
+    want.forEach(n => assert.ok(json.nodes.some(x => x.name === n), 'has ' + n));
+    const b = meshBounds(json, want);
+    assert.ok(Math.abs(b.size[1] - MODELS.broadleaf.metres) / MODELS.broadleaf.metres < 0.06, `far tree ${b.size[1].toFixed(2)} m`);
+    const crown = json.nodes.find(x => x.name === 'broadleaf_far_crown');
+    const p = json.meshes[crown.mesh].primitives[0];
+    assert.ok(json.accessors[p.indices].count / 3 <= 500, 'far crown is light (it is drawn hundreds of times)');
+    assert.ok(p.attributes.TEXCOORD_0 !== undefined, 'far crown has UVs for the leaf texture');
+  });
+
+  it('valley trees go to real size through one constant, kept clear of buildings', () => {
+    assert.match(SRC, /const NATURE_TREE_REAL_K = NATURE_MODELS\.broadleaf\.metres \* NATURE_UPM \/ NATURE_DRAWN_BROADLEAF_H;/);
+    const ctx = { minimapBuildings: () => [{ x: 0, z: 0, w: 10, d: 10 }], Math };
+    vm.createContext(ctx);
+    vm.runInContext(SRC.match(/const NATURE_UPM = [^;]+;/)[0] + SRC.match(/const NATURE_MODELS = \{[\s\S]*?\n\};/)[0] + SRC.match(/const NATURE_DRAWN_BROADLEAF_H = [^;]+;/)[0] +
+      SRC.match(/const NATURE_TREE_REAL_K[\s\S]*?\nfunction natureRealSizeValleyTrees/)[0].replace(/\nfunction natureRealSizeValleyTrees$/, '') + ';this.k = natureRealTreeK; this.K = NATURE_TREE_REAL_K;', ctx);
+    assert.equal(ctx.K, 4);
+    // 8 m in the open (4 x the drawn 2 m), smaller (but never under 1.8 x) by a wall
+    assert.equal(ctx.k(100, 100), 4);
+    assert.ok(ctx.k(7, 0) < 4 && ctx.k(7, 0) >= 1.8);
+    assert.equal(ctx.k(5.5, 0), 1.8);
+  });
+
   it('the loader is wired in after scatter.js and only swaps geometry', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const a = html.indexOf('js/scatter.js'), b = html.indexOf('js/naturemodels.js');

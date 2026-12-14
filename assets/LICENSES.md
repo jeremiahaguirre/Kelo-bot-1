@@ -40,6 +40,26 @@ meshes simplified and quantized, and textures shrunk (at most 512 px, 256 px for
 
 Total: 18.3 MB.
 
+## Vehicles and machinery (`assets/models/vehicles/`)
+
+Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/vehicles/` (run `blender -b --python tools/blender/vehicles/<name>.py` to rebuild one). No textures; plain PBR materials. Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). js/vehicleglb.js shows them over the drawn models.
+
+| File | Used for |
+|---|---|
+| `vehicles/pickup.glb` | Kelo-1's pickup truck |
+| `vehicles/tractor.glb` | row-crop farm tractor |
+| `vehicles/forklift.glb` | electric forklift |
+| `vehicles/excavator.glb` | 8 t excavator |
+| `vehicles/roller.glb` | single-drum soil roller |
+| `vehicles/tandemroller.glb` | tandem asphalt roller |
+| `vehicles/bike.glb` | bicycle |
+| `vehicles/snowmobile.glb` | snowmobile |
+| `vehicles/helicopter.glb` | helicopter |
+| `vehicles/balloon.glb` | hot-air balloon |
+| `vehicles/crusher.glb` | the quarry's tracked jaw crusher |
+| `vehicles/screenplant.glb` | the quarry's tracked screen plant |
+| `vehicles/ultralight.glb` | the ultralight airplane Kelo-1 builds (every build stage) |
+
 ## Models made for the game in Blender (`assets/models/items/`)
 These were built for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/items/models/` (helpers in `tools/blender/items/kelo_lib.py`),
 at real sizes, with plain PBR colours and no textures. Original work for this project, released as CC0 1.0

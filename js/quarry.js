@@ -114,7 +114,7 @@ function siteRefreshValley(box) {
     }
 
 // --- 3D: stakes, the crusher, screens and stackers, stockpiles, the office and weighbridge ------------
-let quarryGroup = null, quarryPiles = {}, quarryCrusherJaw = null, quarryDust = null, quarryCrushing = false;
+let quarryGroup = null, quarryPiles = {}, quarryCrusherJaw = null, quarryCrusherFly = null, quarryDust = null, quarryCrushing = false;
 function quarryMats() {
       if (quarryMats.m) return quarryMats.m;
       const std = (color, rough = 0.7, metal = 0.2) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
@@ -153,7 +153,7 @@ function quarryBuild3D() {
       if (quarryGroup) quarryDispose3D(quarryGroup, M);
       quarryGroup = new THREE.Group(); quarryGroup.name = 'quarry';
       quarryPiles = {};
-      quarryCrusherJaw = null;
+      quarryCrusherJaw = null; quarryCrusherFly = null;
       quarryDust = null;
       const quarryObs = [];
       const addQObs = (o) => { if (o) quarryObs.push(o); };
@@ -203,18 +203,18 @@ function quarryBuild3D() {
           });
           return g;
         };
-        // the mobile jaw crusher: tracks, chassis, a square feed hopper, the jaw box and its flywheels
-        [-1, 1].forEach(sd => box(M.dark, 9, 1.2, 1.3, C.x, cyc + 0.6, C.z + sd * 2.0, 'Crusher tracks'));
-        box(M.yellow, 10, 1.0, 3.6, C.x, cyc + 1.7, C.z, 'Mobile jaw crusher (chassis)');
-        const hop = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 1.3, 2.8, 4, 1, true), M.yellow);
-        hop.rotation.y = Math.PI / 4; hop.position.set(C.x - 3, cyc + 4.6, C.z); hop.castShadow = true; hop.userData.plantLabel = 'Crusher feed hopper (grizzly feeder)'; quarryGroup.add(hop);
-        quarryCrusherJaw = box(M.steel, 2.4, 2.6, 2.6, C.x + 1.2, cyc + 3.4, C.z, 'Jaw crusher (crushing chamber)');
-        [-1, 1].forEach(sd => cyl(M.dark, 1.3, 0.35, C.x + 1.6, cyc + 3.6, C.z + sd * 1.55, 'Crusher flywheel', Math.PI / 2));
-        box(M.dark, 1.4, 1.6, 1.4, C.x + 3.4, cyc + 2.8, C.z, 'Diesel power pack');
-        if (typeof obstacleBox === 'function') addQObs(obstacleBox(C.x, C.z, 5.2, 2.8, { quarry: true, part: 'crusher' }));
+        // the mobile jaw crusher (js/quarryplant.js: a Lokotrack LT106 at real size, 15.2 m), its feed hopper at the
+        // -x end where the dump truck tips (crusher.x - 8), the product conveyor at the +x end
+        const CR = QP_CRUSHER, crX = C.x - 6.2 - CR.feedEnd * QP_U;     // the hopper's end 6.2 units past the tipping spot
+        const crusherPlant = quarryCrusherModel(), cry = Math.min(gy(crX + CR.feedEnd * QP_U, C.z), gy(crX, C.z), gy(crX + CR.dischargeEnd * QP_U, C.z));
+        crusherPlant.position.set(crX, cry, C.z);
+        quarryGroup.add(crusherPlant);
+        quarryCrusherJaw = crusherPlant.userData.jaw;
+        quarryCrusherFly = crusherPlant.userData.flywheels;
+        if (typeof obstacleBox === 'function') addQObs(obstacleBox(crX, C.z, CR.len / 2 * QP_U, CR.w / 2 * QP_U + 0.2, { quarry: true, part: 'crusher' }));
         // crushing dust puffs above the jaw crusher
         quarryDust = new THREE.Group();
-        quarryDust.position.set(C.x + 1.2, cyc + 4.8, C.z);
+        quarryDust.position.set(crX + CR.jawPivot[0] * QP_U, cry + (CR.h + 0.6) * QP_U, C.z);
         for (let i = 0; i < 14; i++) {
           const dMat = new THREE.MeshStandardMaterial({ color: 0xc2b8a3, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false });
           const puff = new THREE.Mesh(new THREE.SphereGeometry(0.55, 7, 6), dMat);
@@ -225,20 +225,19 @@ function quarryBuild3D() {
         }
         quarryDust.visible = quarryCrushing;
         quarryGroup.add(quarryDust);
-        // the screen plant: an inclined three-deck screen on legs, its vibrator motor
-        const Sc = S.screens, syc = gy(Sc.x, Sc.z);
-        conv([C.x + 4, cyc + 1.2, C.z], [Sc.x - 2.6, syc + 5.6, Sc.z], 'Crusher product conveyor');
-        const deck = new THREE.Group(); deck.position.set(Sc.x, syc + 5.2, Sc.z); deck.rotation.z = -0.26;
-        [0, 0.6, 1.2].forEach((dy, i) => { const d = new THREE.Mesh(new THREE.BoxGeometry(6, 0.12, 3.2), i ? M.steel : M.yellow); d.position.y = dy; d.castShadow = true; d.userData.plantLabel = ['Screen deck: 20 mm', 'Screen deck: gravel', 'Screen deck: fines'][i]; deck.add(d); });
-        [-1, 1].forEach(sd => { const side = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.8, 0.15), M.yellow); side.position.set(0, 0.6, sd * 1.7); side.castShadow = true; deck.add(side); });
-        quarryGroup.add(deck);
-        cyl(M.dark, 0.45, 1.2, Sc.x + 1.2, syc + 7.4, Sc.z, 'Screen vibrator motor', Math.PI / 2);
-        [[-2.6, -1.4], [2.6, -1.4], [-2.6, 1.4], [2.6, 1.4]].forEach(([dx, dz]) => box(M.steel, 0.3, 5.2 - dx * 0.25, 0.3, Sc.x + dx, syc + (5.2 - dx * 0.25) / 2, Sc.z + dz, 'Screen plant legs'));
-        if (typeof obstacleBox === 'function') addQObs(obstacleBox(Sc.x, Sc.z, 3.2, 2.0, { quarry: true, part: 'screens' }));
+        // the screen plant (js/quarryplant.js: a three-deck Chieftain 2100X at real size, 18.7 m), its feed hopper at
+        // the +x end, fed by the crusher's product conveyor; its tail and side conveyors feed the three stackers
+        const Sc = S.screens, syc = gy(Sc.x, Sc.z), SP = QP_SCREEN;
+        const screenPlant = quarryScreenModel();
+        screenPlant.position.set(Sc.x, syc, Sc.z);
+        quarryGroup.add(screenPlant);
+        conv([crX + CR.dischargeEnd * QP_U, cry + CR.dischargeY * QP_U, C.z], [Sc.x + SP.feed[0] * QP_U, syc + SP.feed[1] * QP_U + 0.4, Sc.z], 'Transfer conveyor (crusher to screen)');
+        if (typeof obstacleBox === 'function') addQObs(obstacleBox(Sc.x - 0.5 * QP_U, Sc.z, 15.5 / 2 * QP_U, SP.w / 2 * QP_U + 0.2, { quarry: true, part: 'screens' }));
         // three radial stackers out to the stockpiles (staggered origins so they don't overlap/clip the gravel pile)
         S.stockpiles.forEach((p, idx) => {
           const py = gy(p.x, p.z);
-          const ox = Sc.x - 2.2 + idx * 1.8, oyS = syc + 3.6 - idx * 0.4, oz = Sc.z + 1.6 - idx * 1.6;
+          const out = screenPlant.userData.outlets[idx] || [0, 3, 0];
+          const ox = Sc.x + out[0] * QP_U, oyS = syc + out[1] * QP_U - 0.3, oz = Sc.z + out[2] * QP_U;
           conv([ox, oyS, oz], [p.x, py + 8.5, p.z], `Stacker conveyor to the ${p.id} pile`, 1.0);
           const pile = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 18), M[p.id] || M.gravel);
           pile.position.set(p.x, py, p.z); pile.castShadow = pile.receiveShadow = true;
@@ -391,6 +390,7 @@ if (typeof window !== 'undefined') window.quarryShowStock = quarryShowStock;
 function quarryFrame(now) {
       if (quarryCrushing) {
         if (quarryCrusherJaw) quarryCrusherJaw.rotation.z = Math.sin(now * 0.025) * 0.08;
+        if (quarryCrusherFly) quarryCrusherFly.rotation.z = now * 0.012;
         if (quarryDust) {
           quarryDust.visible = true;
           quarryDust.children.forEach(p => {

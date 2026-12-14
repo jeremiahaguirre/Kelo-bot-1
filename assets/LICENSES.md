@@ -59,14 +59,14 @@ MIT License, Copyright © 2010-2026 three.js authors (https://github.com/mrdoob/
 The sky, HDR loader and post-processing add-ons are part of `js/vendor/three/three-global.js` (see Code above).
 
 ## LA people (js/lacrowd.js)
-Original work made for this project in Blender 4.0 by `tools/blender/people/make_people.py` (rebuild: `blender -b --python tools/blender/people/make_people.py`). CC0 1.0: no rights reserved. Each is one skinned mesh coloured in its vertices (no textures), a 17-bone rig and walk / idle / sit clips; heights are real adult heights.
+Original work made for this project in Blender 4.0 by `tools/blender/people/make_people.py` (rebuild: `blender -b --python tools/blender/people/make_people.py`). CC0 1.0: no rights reserved. Each is one skinned mesh coloured in its vertices (no textures), a 17-bone rig and walk / idle / sit / drive clips; heights are real adult heights.
 
 | File | Size | Triangles | Height | Licence |
 |---|---|---|---|---|
-| `people/woman-a.glb` | 162 KB | 1874 | 1.65 m | CC0 1.0 (original work) |
-| `people/man-a.glb` | 159 KB | 1778 | 1.79 m | CC0 1.0 (original work) |
-| `people/woman-b.glb` | 164 KB | 1878 | 1.72 m | CC0 1.0 (original work) |
-| `people/man-b.glb` | 159 KB | 1778 | 1.87 m | CC0 1.0 (original work) |
-| `people/worker.glb` | 166 KB | 1888 | 1.78 m | CC0 1.0 (original work) |
-| `people/woman-c.glb` | 162 KB | 1874 | 1.59 m | CC0 1.0 (original work) |
-| `people/man-c.glb` | 165 KB | 1904 | 1.71 m | CC0 1.0 (original work) |
+| `people/woman-a.glb` | 180 KB | 1874 | 1.65 m | CC0 1.0 (original work) |
+| `people/man-a.glb` | 176 KB | 1778 | 1.79 m | CC0 1.0 (original work) |
+| `people/woman-b.glb` | 182 KB | 1878 | 1.72 m | CC0 1.0 (original work) |
+| `people/man-b.glb` | 176 KB | 1778 | 1.87 m | CC0 1.0 (original work) |
+| `people/worker.glb` | 184 KB | 1888 | 1.78 m | CC0 1.0 (original work) |
+| `people/woman-c.glb` | 180 KB | 1874 | 1.59 m | CC0 1.0 (original work) |
+| `people/man-c.glb` | 182 KB | 1904 | 1.71 m | CC0 1.0 (original work) |

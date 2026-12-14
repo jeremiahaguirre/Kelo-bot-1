@@ -452,6 +452,33 @@ def make_sit(P, J, rig, T=4.0):
         key_all(rig, f)
     act.frame_range = (0, n)
 
+DRIVE_H = 0.28   # car seat: hip point 0.28 m above the heel/floor (SAE J1100 H30 for sedans is ~0.25-0.30 m)
+
+def make_drive(P, J, rig, T=4.0):
+    """At a car's wheel: the origin is on the car floor right under the hip point; legs reach forward to the pedals,
+    the back reclined ~20 deg, both hands up on the wheel ahead."""
+    act = new_action(rig, 'drive'); n = int(round(T * FPS)); H = P['H']
+    Lt = (J['kneeL'] - J['hipL']).length; Ls = (J['ankleL'] - J['kneeL']).length; ha = J['ankleL'].z
+    a = math.radians(-100)                # the thigh rises a little toward the knee
+    kz = DRIVE_H - Lt * math.cos(a)
+    drop = max(0.0, min(Ls * 0.999, kz - ha))
+    k = -math.acos(drop / Ls) - a
+    for f in range(0, n + 1, 4):
+        ph = f / n; w = 2 * math.pi * ph
+        reset_pose(rig)
+        set_loc(rig, 'hips', Vector((0, 0, DRIVE_H - J['hipL'].z)))
+        for sd in 'LR':
+            s = 1 if sd == 'L' else -1
+            set_rot(rig, 'thigh' + sd, a, 0, -s * math.radians(5))
+            set_rot(rig, 'shin' + sd, k, 0, 0); set_rot(rig, 'foot' + sd, -(a + k) - math.radians(15), 0, 0)
+            set_rot(rig, 'upperarm' + sd, math.radians(-38), s * ARM_DOWN, -s * math.radians(6))
+            set_rot(rig, 'forearm' + sd, math.radians(-40 - 2 * math.sin(w + s)), 0, s * math.radians(14))
+        set_rot(rig, 'spine', math.radians(-20), 0, 0)
+        set_rot(rig, 'neck', math.radians(14), 0, 0)
+        set_rot(rig, 'head', math.radians(4), 0, math.radians(6) * math.sin(w))
+        key_all(rig, f)
+    act.frame_range = (0, n)
+
 # --- export ------------------------------------------------------------------------------------------------
 def build(P):
     clear()
@@ -460,11 +487,12 @@ def build(P):
     rig = make_armature(P, J)
     body = build_body(P, J, rig)
     walk_mps = make_walk(P, J, rig)
-    make_idle(P, J, rig); make_sit(P, J, rig)
+    make_idle(P, J, rig); make_sit(P, J, rig); make_drive(P, J, rig)
     rig.animation_data.action = None; reset_pose(rig)
     rig['walkMps'] = round(walk_mps, 4)       # the walk clip's ground speed at normal playback, m/s
     rig['heightM'] = P['H']
     rig['seatM'] = SEAT_H
+    rig['driveHipM'] = DRIVE_H           # the drive clip's hip point above the origin (the car floor)
     tris = sum(len(p.vertices) - 2 for p in body.data.polygons)
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, P['name'] + '.glb')

@@ -37,6 +37,26 @@ function readGlb(file) {
 // Every vertex of the mesh at rest, through its node's transform (translation / scale only here)
 function accessorMinMax(j, idx) { const a = j.accessors[idx]; return { min: a.min, max: a.max, count: a.count }; }
 
+
+// One accessor's values as arrays (float, unsigned byte/short; no sparse, no normalised reading needed here)
+function readAccessor(g, idx) {
+  const j = g.json, a = j.accessors[idx], v = j.bufferViews[a.bufferView];
+  const n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type];
+  const T = { 5126: Float32Array, 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array }[a.componentType];
+  const off = (v.byteOffset || 0) + (a.byteOffset || 0), stride = v.byteStride || n * T.BYTES_PER_ELEMENT;
+  const out = [];
+  const dv = new DataView(g.bin.buffer, g.bin.byteOffset);
+  for (let i = 0; i < a.count; i++) {
+    const row = [];
+    for (let c = 0; c < n; c++) {
+      const o = off + i * stride + c * T.BYTES_PER_ELEMENT;
+      row.push(T === Float32Array ? dv.getFloat32(o, true) : T === Uint8Array ? dv.getUint8(o) : T === Uint16Array ? dv.getUint16(o, true) : dv.getUint32(o, true));
+    }
+    out.push(row);
+  }
+  return { rows: out, normalized: a.normalized, max: T === Uint8Array ? 255 : T === Uint16Array ? 65535 : 1 };
+}
+
 const REQUIRED_BONES = ['hips', 'spine', 'chest', 'neck', 'head'].concat(...['L', 'R'].map(s => ['upperarm', 'forearm', 'hand', 'thigh', 'shin', 'foot'].map(b => b + s)));
 
 describe('LA people models', () => {
@@ -95,15 +115,37 @@ describe('LA people models', () => {
         assert.equal(rig.extras.heightM, h);
       });
 
-      it('has every bone the clips move, and walk / idle / sit clips that move them', () => {
+
+      it('has real proportions: the head (skull and hair) about 1/7.5 of the height, the chin at 0.87 H', () => {
+        const g = readGlb(f), j = g.json, prim = j.meshes[0].primitives[0];
+        const joints = j.skins[0].joints, headJ = joints.findIndex(i => j.nodes[i].name === 'head');
+        const P = readAccessor(g, prim.attributes.POSITION).rows, J = readAccessor(g, prim.attributes.JOINTS_0).rows;
+        const Wt = readAccessor(g, prim.attributes.WEIGHTS_0);
+        let lo = 1e9, hi = -1e9;
+        P.forEach((p, i) => {
+          const k = J[i].indexOf(headJ); if (k < 0) return;
+          const w = Wt.rows[i][k] / (Wt.max || 1);
+          if (w > 0.99) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
+        });
+        // without hat/hair the skull is 0.128 H (make_people.py); hair or a hat on top makes it a little taller
+        const ratio = h / (hi - lo);
+        assert.ok(ratio > 6.3 && ratio < 8.2, `height / head = ${ratio.toFixed(2)}`);
+        // the chin at 0.870 H (Drillis & Contini); a ponytail hangs a little lower (woman-a: 0.855 H)
+        assert.ok(lo / h > 0.85 && lo / h < 0.88, `chin at ${(lo / h).toFixed(3)} H`);
+        console.log(`# ${file}: height/head ${ratio.toFixed(2)}, chin ${(lo / h).toFixed(3)} H`);
+      });
+
+      it('has every bone the clips move, and walk / idle / sit / drive clips that move them', () => {
         const { json: j } = readGlb(f);
         const names = j.skins[0].joints.map(i => j.nodes[i].name);
         for (const b of REQUIRED_BONES) assert.ok(names.includes(b), `bone ${b}`);
         const clips = Object.fromEntries(j.animations.map(a => [a.name, a]));
-        for (const c of ['walk', 'idle', 'sit']) assert.ok(clips[c], `clip ${c}`);
+        for (const c of ['walk', 'idle', 'sit', 'drive']) assert.ok(clips[c], `clip ${c}`);
         const moved = c => new Set(clips[c].channels.map(ch => j.nodes[ch.target.node].name));
         for (const b of ['thighL', 'thighR', 'shinL', 'shinR', 'upperarmL', 'upperarmR', 'hips']) assert.ok(moved('walk').has(b), `walk moves ${b}`);
         for (const b of ['thighL', 'shinL', 'hips']) assert.ok(moved('sit').has(b), `sit moves ${b}`);
+        for (const b of ['thighL', 'upperarmL', 'spine', 'hips']) assert.ok(moved('drive').has(b), `drive moves ${b}`);
+        assert.ok(j.nodes.some(n => n.extras && n.extras.driveHipM > 0.2 && n.extras.driveHipM < 0.35), 'drive hip point recorded');
         // the walk is one stride a little over a second long (about 1.8 steps a second)
         const ch = clips.walk.channels[0], s = clips.walk.samplers[ch.sampler];
         const len = j.accessors[s.input].max[0];

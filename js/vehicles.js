@@ -881,14 +881,16 @@ function vehicleDestination(v, type, target) {
       return dest;
     }
 
-// Climbing in is a step from beside the door (boardingSpot, ~1.9 u from the seat) into the seat: he must be
-// that close first. Nothing jumps him into a seat from wherever his walk stopped.
+// Climbing in is a step from beside the door (boardingSpot) into the seat: he must be at the door (within the
+// arrival tolerance) or already closer to the vehicle than the door is. Nothing jumps him into a seat from
+// wherever his walk stopped. (A step ashore from a boat is allowed up to KELO_MOUNT_REACH.)
 const KELO_MOUNT_REACH = 3.2;
 function keloAtVehicle(v) {
       if (!v || !state.botPos) return false;
-      if (Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z) <= KELO_MOUNT_REACH) return true;
-      const b = boardingSpot(v);
-      return Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) <= 1.2;
+      if (state.riding === v.id) return true;
+      const b = boardingSpot(v), door = Math.hypot(b.x - v.x, b.z - v.z);
+      if (typeof arrivedAt === 'function' ? arrivedAt(b, 0.3) : Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) <= 0.9) return true;
+      return Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z) <= Math.min(KELO_MOUNT_REACH, door);
     }
 // Walk up to it (a blocked or timed-out walk is tried again, a few times). True once he is beside it.
 async function keloWalkUpTo(v, timeoutMs = 60000, tries = 3) {
@@ -1060,10 +1062,10 @@ async function haulDirt(site) {
       const pile = typeof pileOffset === 'function' ? pileOffset(site) : { x: site.x + 2.4, z: site.z };
       // 1. Bring the excavator to the pile if it isn't there yet
       if (Math.hypot(excavator.x - pile.x, excavator.z - pile.z) > 4) {
-        await driveVehicle(excavator, { x: pile.x - 4.2, z: pile.z + 0.4 }, 'Driving the excavator to the dig');
+        if ((await driveVehicle(excavator, { x: pile.x - 4.2, z: pile.z + 0.4 }, 'Driving the excavator to the dig')) === false) return 0;
       }
       // 2. Drive the truck alongside the pile
-      await driveVehicle(truck, { x: pile.x - 1.5, z: pile.z + 5.0 }, 'Driving the dump truck to the dirt pile');
+      if ((await driveVehicle(truck, { x: pile.x - 1.5, z: pile.z + 5.0 }, 'Driving the dump truck to the dirt pile')) === false) return 0;
       // 3. Climb into the excavator and load the truck: the boom swings between pile and truck bed
       state.moodEmoji = '🏗️';
       state.moodTitle = 'Loading dirt into the dump truck';
@@ -1100,7 +1102,7 @@ async function haulDirt(site) {
         await dumpIntoLake(truck, amount);
         return amount;
       }
-      await driveVehicle(truck, { x: DISPOSAL_PIT.x - DISPOSAL_PIT.r - 4.4, z: DISPOSAL_PIT.z + 1.0 }, 'Driving the loaded dump truck to the Disposal Pit');
+      if ((await driveVehicle(truck, { x: DISPOSAL_PIT.x - DISPOSAL_PIT.r - 4.4, z: DISPOSAL_PIT.z + 1.0 }, 'Driving the loaded dump truck to the Disposal Pit')) === false) return 0;
       await tipDirtIntoPit(truck);
       renderVehicles3D();
       state.speechBubble = `Tipped ${amount.toFixed(1)} loads of dirt into the Disposal Pit.`;
@@ -1119,10 +1121,11 @@ async function goBoating(originLabel = 'Out on the Lake') {
       if (typeof readyToOperate === 'function' && !readyToOperate(boat.name, boat)) return false;
       // A boat on its trailer in the yard is towed to the water first (js/trips.js)
       if (typeof boatOnLand === 'function' && boatOnLand(boat)) return takeTrip(boat.name, 'lake', 'I want to go out on the lake.', originLabel);
+      let boatStuck = false;   // (out on the lake with no way ashore: he stays aboard)
       state.isPracticing = true;
       try {
         const spots = Array.from({ length: 3 }, () => ({ x: randRange(-20, 20), z: randRange(14, 32) }));
-        await driveVehicle(boat, spots[0], `Rowing the ${boat.name.replace(/^(an?|the)\s+/i, '')} out onto the lake`);
+        if ((await driveVehicle(boat, spots[0], `Rowing the ${boat.name.replace(/^(an?|the)\s+/i, '')} out onto the lake`)) === false) return false;
         for (const s of spots.slice(1)) {
           state.riding = boat.id;
           state.ridingSpeed = 1.6;
@@ -1137,18 +1140,39 @@ async function goBoating(originLabel = 'Out on the Lake') {
         const dockAt = { x: dock[0], z: dock[1] };
         let docked = false;
         for (let i = 0; i < 3 && !docked; i++) { state.targetPos = { ...dockAt }; docked = await waitForArrival(60000); }
-        state.riding = null;
-        state.ridingSpeed = 1;
-        state.ridingMode = null;
         if (docked) {
+          state.riding = null;
+          state.ridingSpeed = 1;
+          state.ridingMode = null;
           boat.x = dock[0];
           boat.z = dock[1];
           boat.rotY = dockBay ? dockBay.rotY : BOAT_ROT_Y;
           state.botPos = boardingSpot(boat);
         } else {
-          // (he could not get back to the dock: the boat stays where he stopped it, and so does he)
+          // (no way back to the dock: he rows in to the nearest shore and steps out there; he never stands in
+          // the lake, and nothing jumps him ashore. Still out of reach: he stays in the boat and says so.)
+          const here = () => ({ name: boat.name, x: state.botPos.x, z: state.botPos.z, rotY: boat.rotY });
+          let shore = boardingSpot(here());
+          for (let i = 0; i < 2 && Math.hypot(shore.x - state.botPos.x, shore.z - state.botPos.z) > KELO_MOUNT_REACH; i++) {
+            state.targetPos = vehicleDestination(boat, vehicleTypeFor(boat.name), shore);
+            await waitForArrival(60000);
+            shore = boardingSpot(here());
+          }
           boat.x = Math.round(state.botPos.x * 10) / 10;
           boat.z = Math.round(state.botPos.z * 10) / 10;
+          if (Math.hypot(shore.x - state.botPos.x, shore.z - state.botPos.z) <= KELO_MOUNT_REACH) {
+            state.riding = null;
+            state.ridingSpeed = 1;
+            state.ridingMode = null;
+            state.botPos = { x: shore.x, z: shore.z };
+          } else {
+            boatStuck = true;
+            state.speechBubble = "I can't find a way back to the shore from here, so I'm staying in the boat for now.";
+            state.targetPos = { ...state.botPos };
+            renderVehicles3D();
+            renderAllUI();
+            return false;
+          }
         }
         state.targetPos = { ...state.botPos };
         renderVehicles3D();
@@ -1162,9 +1186,11 @@ async function goBoating(originLabel = 'Out on the Lake') {
         renderAllUI();
         return true;
       } finally {
-        state.riding = null;
-        state.ridingSpeed = 1;
-        state.ridingMode = null;
+        if (!boatStuck) {
+          state.riding = null;
+          state.ridingSpeed = 1;
+          state.ridingMode = null;
+        }
         state.isPracticing = false;
       }
     }

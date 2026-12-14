@@ -153,7 +153,8 @@ const REAL_DIMENSIONS = {
   'items/wardrobe.glb': [2.0, 1.04, 0.64],
   'items/washing-machine.glb': [0.85, 0.627, 0.6],
   'items/steel-pipe.glb': [3.05, 0.0603, 0.0603],
-  'items/wheelbarrow.glb': [1.46, 0.672, 0.614]
+  'items/wheelbarrow.glb': [1.46, 0.672, 0.614],
+  'items/dining-chair.glb': [0.885, 0.52, 0.46]
 };
 
 describe('real models: files', () => {
@@ -428,7 +429,9 @@ describe('real models: names', () => {
     'items/wardrobe.glb': { yes: ['A wardrobe', 'An armoire'], no: ['studio wardrobe', 'A wardrobe malfunction studio'] },
     'items/washing-machine.glb': { yes: ['A washing machine', 'A tumble dryer', 'A washer-dryer'], no: ['AN960-10 washers', 'A pressure washer', 'A box of washers'] },
     'items/steel-pipe.glb': { yes: ['Steel 2 in. schedule-40 mast pipe, 10 ft', 'A steel pipe', 'Galvanized pipe'], no: ['Corrugated steel culvert pipe 600 mm × 6 m', 'Diesel tank vent pipe', 'Copper pipes', 'A length of PVC pipe', 'Bitumen pipe elbow'] },
-    'items/wheelbarrow.glb': { yes: ['A wheelbarrow', 'A wheel barrow'], no: ['A barrow of compost bins', 'A wheel'] }
+    'items/wheelbarrow.glb': { yes: ['A wheelbarrow', 'A wheel barrow'], no: ['A barrow of compost bins', 'A wheel'] },
+    'items/dining-chair.glb': { yes: ['A chair', 'A wooden chair', 'Two dining chairs', 'A desk chair', 'A kitchen chair'], no: ['A lounge chair', 'An armchair', 'A deck chair', 'A high chair', 'A camp chair'] },
+    'chair.glb': { yes: ['A lounge chair', 'An accent chair', 'A reading chair', 'A velvet chair'], no: ['A chair', 'A dining chair', 'An armchair'] }
   };
   for (const [file, { yes, no }] of Object.entries(cases)) {
     it(`${file}: matches its items and nothing else`, () => {
@@ -444,6 +447,10 @@ describe('real models: names', () => {
     assert.equal(split('climbing rope and carabiners'), null);
     assert.deepEqual(split('a claw hammer and a hand saw'), ['a claw hammer', 'a hand saw']);
     assert.deepEqual(split('a climbing rope and a hand saw'), ['a climbing rope', 'a hand saw']);
+  });
+  it('the quarry machines (vehicles branch) pick up no item model', () => {
+    for (const n of ['A mobile jaw crusher', 'A vibrating screen plant with stackers', 'Mobile jaw crusher', 'Crusher', 'Crushed ice'])
+      assert.equal(modelFor(n), null, `"${n}" must not match an item pattern`);
   });
   it('existing patterns are not taken over by the new ones', () => {
     assert.equal(modelFor('A pair of sneakers').file, 'sneaker.glb');

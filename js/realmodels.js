@@ -20,10 +20,12 @@ const REAL_MODELS = [
   { re: /toy car|model car\b|matchbox car|race car toy|remote.control car|\brc car\b/, file: 'toy-car.glb', metres: 0.2 },
   { re: /^(?!.*\b(toy|model|cable|street|tram|rail|dump|keys?|battery|wash|seat|charger|wax|jack|remote|rc)\b).*\b(car|automobile|sedan)\b/, file: 'car.glb', metres: 4.5 },
   { re: /sunglasses|shades\b/, file: 'sunglasses.glb', metres: 0.145 },
-  // chair.glb and armchair.glb share a lounge-chair shape: at 1.06 m wide the seat is a real 0.45 m high (it
+  // chair.glb (lounge chairs only) and armchair.glb share a lounge-chair shape: at 1.06 m wide the seat is a real 0.45 m high (it
   // was 0.35 m at 0.83) and the back 0.88 m
   { re: /armchair|arm chair|wingback/, file: 'armchair.glb', metres: 1.06 },
-  { re: /^(?!.*\b(arm|high|deck|lawn|camp)).*\bchairs?\b/, file: 'chair.glb', metres: 1.06 },
+  { re: /(lounge|accent|easy|club|reading|velvet|lazy|upholstered|tub) ?chairs?/, file: 'chair.glb', metres: 1.06 },
+  // any other chair (dining, desk, kitchen, wooden): a real 0.45 m seat, 0.46 m wide, 0.88 m tall
+  { re: /^(?!.*\b(arm|high|deck|lawn|camp)).*\bchairs?\b/, file: 'items/dining-chair.glb', metres: 0.885 },
   { re: /leather (sofa|couch)|wooden (sofa|couch)/, file: 'leather-sofa.glb', metres: 2.2 },
   { re: /\bsofa\b|\bcouch\b|loveseat|settee/, file: 'velvet-sofa.glb', metres: 2.1 },
   { re: /^(?!.*(wood|walnut|oak|maple|pine|cherry|handmade|step)).*(\bpouf\b|ottoman|footstool|beanbag)/, file: 'pouf.glb', metres: 0.55 },

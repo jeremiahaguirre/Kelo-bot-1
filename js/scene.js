@@ -3091,7 +3091,7 @@ function animateDiorama() {
       } else if (typeof basementCameraUpdate === 'function' && basementCameraUpdate()) {
         // moved there
       } else if (state.cameraMode === 'follow') {
-        controls.target.lerp(camScratch.set(keloGroup.position.x, keloGroup.position.y + 1.6, keloGroup.position.z), camEase(0.08, dt));
+        controls.target.lerp(camScratch.set(keloGroup.position.x, keloGroup.position.y + KELO_CHEST_Y, keloGroup.position.z), camEase(0.08, dt));
       } else if (state.cameraMode === 'bird') {
         // Keep target clamped to terrain elevation while allowing free Arrow-Key / WASD exploration
         const targetGroundY = getIslandGroundHeight(controls.target.x, controls.target.z);

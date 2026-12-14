@@ -56,6 +56,11 @@ const KELO_SHOULDER = KELO_ADULT ? { x: 0.37, y: 2.288 } : { x: 0.33, y: 1.66 };
 const KELO_UPPER_ARM = KELO_ADULT ? 0.56 : 0.36, KELO_FOREARM = KELO_ADULT ? 0.52 : 0.32;
 const KELO_THIGH = KELO_ADULT ? 0.672 : 0.44, KELO_SHIN = KELO_ADULT ? 0.65 : 0.45;
 const KELO_NECK_Y = 0.71 * KELO_PROPS.torso[1];                        // his head joint, above KELO_HIP_Y
+// Heights above his soles that other files aim at (classic values in brackets): his chest, where the camera
+// looks (1.6); the middle of his torso, where his gaze is measured from (1.35); his eyes (2.0)
+const KELO_CHEST_Y = KELO_SHOULDER.y - 0.06;
+const KELO_GAZE_Y = KELO_HIP_Y + 0.29 * KELO_PROPS.torso[1];
+const KELO_EYE_Y = KELO_HIP_Y + KELO_NECK_Y + 0.23 * KELO_PROPS.head;
 const KELO_PALM = 0.055;                       // wrist to the middle of his palm (in the hand's own size)
 const KELO_THIGH_R = 0.1 * KELO_PROPS.limb;    // thigh thickness, for sitting on things
 const KELO_REST_GRIP = 0.3;                    // fingers loosely curled

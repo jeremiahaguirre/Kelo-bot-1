@@ -494,7 +494,7 @@ function keloApplyHeadAndTorsoIK(t, dt, ctx) {
       if (typeof keloHead !== 'undefined' && keloHead && !ctx.resting && !ctx.riding && state.microPose !== 'collapsed') {
         let lookPt = null;
         if (ctx.walking && state.targetPos && Math.hypot(state.targetPos.x - keloGroup.position.x, state.targetPos.z - keloGroup.position.z) > 1.2) {
-          lookPt = { x: state.targetPos.x, y: keloGroup.position.y + 1.35, z: state.targetPos.z };
+          lookPt = { x: state.targetPos.x, y: keloGroup.position.y + KELO_GAZE_Y, z: state.targetPos.z };
         } else if (!ctx.walking && typeof camera !== 'undefined' && camera) {
           const camD = Math.hypot(camera.position.x - keloGroup.position.x, camera.position.z - keloGroup.position.z);
           if (camD > 1.5 && camD < 12) lookPt = camera.position;
@@ -507,7 +507,7 @@ function keloApplyHeadAndTorsoIK(t, dt, ctx) {
           while (relY < -Math.PI) relY += Math.PI * 2;
           if (Math.abs(relY) < 1.35) {
             wantY = Math.max(-0.48, Math.min(0.48, relY * 0.65));
-            const dy = (lookPt.y || (keloGroup.position.y + 1.35)) - (keloGroup.position.y + 1.35);
+            const dy = (lookPt.y || (keloGroup.position.y + KELO_GAZE_Y)) - (keloGroup.position.y + KELO_GAZE_Y);
             wantX = Math.max(-0.22, Math.min(0.22, -Math.atan2(dy, Math.hypot(dx, dz) || 1) * 0.6));
           }
         }

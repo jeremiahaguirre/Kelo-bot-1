@@ -247,7 +247,7 @@ function keloHumanize(out, t, dt, ctx) {
         const dx = camera.position.x - keloGroup.position.x, dz = camera.position.z - keloGroup.position.z;
         const yaw = wrap(Math.atan2(dx, dz) - a.yaw);
         if (Math.abs(yaw) < 1.6) {
-          const up = Math.atan2(camera.position.y - (keloGroup.position.y + 2.0), Math.hypot(dx, dz));
+          const up = Math.atan2(camera.position.y - (keloGroup.position.y + KELO_EYE_Y), Math.hypot(dx, dz));
           want = { yaw, pitch: Math.max(-0.3, Math.min(0.35, -up * 0.6)) };
         }
       }

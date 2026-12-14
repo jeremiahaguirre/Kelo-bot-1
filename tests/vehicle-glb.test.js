@@ -196,6 +196,12 @@ const MODELS = {
     pivots: { rotor: [0, 2.62, 0], tailRotor: [-4.39, 1.55, 0.22], seat: [0.15, 0.85 - 0.3 / U, -0.28] },
     // Robinson R22 Beta II: 8.76 m long with the rotors (AOPA), rotor 7.67 m across, 2.72 m high
     size: { len: [8.7, 8.8], height: [2.6, 2.75], width: [1.9, 2.0] } // (the blades rest fore and aft; 1.92 m over the skids)
+  },
+  'balloon.glb': {
+    builder: 'hotAirBalloonModel',
+    pivots: { seat: [0, (0.75 - 0.3) / U, 0] },
+    // Cameron O-77 (about 2,195 m³): 16.8 m across, 24.4 m from the basket to the crown
+    size: { len: [16.7, 17.0], height: [24.3, 24.5], width: [16.7, 17.0] }
   }
 };
 
@@ -297,6 +303,19 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(Math.abs(D.rotorR - D.tailX + D.tailR - 8.76) < 0.02, '8.76 m long with the rotors (AOPA)');
     assert.ok(-D.tailX > D.rotorR + D.tailR, 'the tail rotor clears the main rotor disc');
     assert.ok(D.cushion + 1.03 < 2.15 - 0.05, 'adult Kelo fits under the 2.15 m bubble');
+  });
+
+  it('the drawn balloon (js/gearmodels.js BALLOON_DIM) is a Cameron O-77', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
+    const D = Function('return ' + src.match(/const BALLOON_DIM = (\{[\s\S]*?\] \});/)[1])();
+    const P = D.profile;
+    assert.ok(Math.abs(D.mouthY + P[P.length - 1][1] - 24.4) < 0.05, 'crown 24.4 m up (80 ft)');
+    assert.ok(Math.abs(2 * Math.max(...P.map(p => p[0])) - 16.8) < 0.05, '16.8 m across (55 ft)');
+    // the envelope's volume (a lathe of the profile) is that of a 77,000 cu ft envelope, about 2,195 m³ (within 25 %)
+    let vol = 0;
+    for (let i = 1; i < P.length; i++) { const [r0, y0] = P[i - 1], [r1, y1] = P[i]; vol += Math.PI * (y1 - y0) * (r0 * r0 + r0 * r1 + r1 * r1) / 3; }
+    assert.ok(vol > 2195 * 0.75 && vol < 2195 * 1.25, `envelope ${Math.round(vol)} m³`);
+    assert.ok(D.wall >= 1.0, 'basket walls about chest high');
   });
 
   it('assets/LICENSES.md records the vehicle models as original CC0 work', () => {

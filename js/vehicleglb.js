@@ -30,7 +30,8 @@ const VGLB_MODELS = [
   { fn: 'rwRollerModel', file: 'tandemroller.glb', args: 'tandem' },
   { fn: 'bicycleModel', file: 'bike.glb' },
   { fn: 'snowmobileModel', file: 'snowmobile.glb' },
-  { fn: 'helicopterModel', file: 'helicopter.glb' }
+  { fn: 'helicopterModel', file: 'helicopter.glb' },
+  { fn: 'hotAirBalloonModel', file: 'balloon.glb' }
 ];
 
 const vglbFiles = new Map();     // file -> { scene, failed, promise, waiting: [] }
@@ -308,4 +309,5 @@ if (typeof rwRollerModel === 'function') rwRollerModel = vglbWrapBuilder(rwRolle
 if (typeof bicycleModel === 'function') bicycleModel = vglbWrapBuilder(bicycleModel, () => 'bike.glb');
 if (typeof snowmobileModel === 'function') snowmobileModel = vglbWrapBuilder(snowmobileModel, () => 'snowmobile.glb');
 if (typeof helicopterModel === 'function') helicopterModel = vglbWrapBuilder(helicopterModel, () => 'helicopter.glb');
+if (typeof hotAirBalloonModel === 'function') hotAirBalloonModel = vglbWrapBuilder(hotAirBalloonModel, () => 'balloon.glb');
 if (typeof forkliftModel === 'function') forkliftModel = vglbWrapBuilder(forkliftModel, () => 'forklift.glb');

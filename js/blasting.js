@@ -238,6 +238,8 @@ async function blastFellTree(tr, dozer, dx, dz, sx = 0, sz = 0, off = 0) {
       const x0 = dozer.x, z0 = dozer.z, push = 0.7, shove = 1.2;
       const tween = typeof keloTween === 'function' ? keloTween : async (ms, fn) => fn(1);
       const inCab = !state.riding;
+      // (into the cab from beside it only: he walks up first, or the tree waits)
+      if (inCab && typeof keloWalkUpTo === 'function' && !(await keloWalkUpTo(dozer))) return keloCantReach(dozer);
       // it turns on its tracks to face the trunk first (the model's nose is +x: rotation.y = atan2(-dz, dx))
       const rFrom = Number.isFinite(dozer.rotY) ? dozer.rotY : 0, rTo = Math.atan2(-dz, dx);
       const rTurn = ((rTo - rFrom + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;

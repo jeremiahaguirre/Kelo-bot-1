@@ -703,7 +703,8 @@ async function weldWalkTo(spotKey) {
       state.customPlaceName = 'his Welding Studio';
       weldRig.face = null;
       state.targetPos = { x: w.x, z: w.z };
-      await waitForArrival(40000);
+      // (the last half step is eased in below; across anything more he walks, or he stays where he is)
+      if (!(await waitForArrival(40000)) && !(await keloGoTo({ x: w.x, z: w.z }, 40000, 2))) return false;
       const from = { ...state.botPos };
       const t0 = Date.now();
       while (Date.now() - t0 < 350) {

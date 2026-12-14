@@ -2,13 +2,16 @@
 
 // Nothing teleports: when his walk to something gives up (blocked, as walkGiveUp in js/scene.js does: it stops him
 // where he stands, which ends waitForArrival at once), nothing puts him there anyway.
-const { describe, it } = require('node:test');
+const { describe, it, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { createGameContext, runInCtx } = require('./harness');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// (a regression can leave long game timers running, e.g. a 90 s drive: the file ends when its tests are done
+// instead of hanging npm test)
+after(() => { setTimeout(() => process.exit(process.exitCode || 0), 200).unref(); });
 function makeCtx(extra = []) {
-  const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/postoffice.js', 'js/vehicles.js', ...extra], { sleep });
+  const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/postoffice.js', 'js/vehicles.js', ...extra], { sleep, agendaRegisterKind: () => {} });
   runInCtx(ctx, `
     var getAnalyticalGroundHeight = () => 0.5;
     var townBuildingAt = () => false;
@@ -106,4 +109,68 @@ describe('no-snap: he is never put across a gap he did not walk', () => {
     `);
     assert.deepEqual(r, { far: false, farAt: [0, 0], near: true, nearAt: [0.5, 0.5] });
   });
+
+  it('farmGo does not count a give-up as arriving, so farmBoard does not put him in the seat', async () => {
+    const ctx = makeCtx(['js/farmdata.js', 'js/farm.js']);
+    const r = await settle(ctx, `
+      const v = { id: 'tr', name: 'Tractor', x: 30, z: 0, rotY: 0 };
+      state.vehicles.push(v);
+      state.botPos = { x: 0, z: 0 }; state.targetPos = { ...state.botPos };
+      walkBlocked = true;
+      const ok = await farmBoard(v);
+      return { ok, riding: state.riding, at: [state.botPos.x, state.botPos.z] };
+    `, 8000);
+    assert.notEqual(r, 'still waiting');
+    assert.deepEqual(r, { ok: false, riding: null, at: [0, 0] });
+  });
+
+  it('goBoating stops when he cannot get to the boat (no riding it from the shore, no boat dragged to him)', async () => {
+    const ctx = makeCtx();
+    const r = await settle(ctx, `
+      Object.assign(globalThis, { lakeFrozen: () => false, readyToOperate: () => true, boatOnLand: () => false, randRange: (a, b) => (a + b) / 2 });
+      Object.assign(globalThis, { homeBayFor: () => null, pick: a => a[0] });
+      state.diaryEntries = []; state.happiness = 50;
+      const boat = { id: 'b1', kind: 'boat', name: 'Canoe', x: 5, z: 20, rotY: 0 };
+      state.vehicles.push(boat);
+      state.botPos = { x: -30, z: -20 }; state.targetPos = { ...state.botPos };
+      walkBlocked = true;
+      const res = await goBoating('test');
+      return { res, riding: state.riding, at: [state.botPos.x, state.botPos.z], boat: [boat.x, boat.z], diary: state.diaryEntries.length };
+    `, 8000);
+    assert.notEqual(r, 'still waiting');
+    assert.deepEqual(r, { res: false, riding: null, at: [-30, -20], boat: [5, 20], diary: 0 });
+  });
+
+  it('pushing the plane: he is not put at the tail when he could not walk round to it', async () => {
+    const ctx = makeCtx(['js/assembly.js']);
+    const r = await settle(ctx, `
+      globalThis.keloNextFrame = () => new Promise(r => setTimeout(r, 5));
+      const v = { id: 'p1', name: 'Ultralight airplane', x: 20, z: 0, rotY: 0 };
+      state.vehicles.push(v);
+      state.botPos = { x: 0, z: 10 }; state.targetPos = { ...state.botPos };
+      walkBlocked = true;
+      const res = await pushPlane(v, { x: 24, z: 0 }, 'Pushing his airplane out of the hangar');
+      return { res, at: [state.botPos.x, state.botPos.z], plane: [v.x, v.z] };
+    `, 8000);
+    assert.notEqual(r, 'still waiting');
+    assert.deepEqual(r, { res: false, at: [0, 10], plane: [20, 0] });
+  });
+
+  it('a trailer unload he could not get to keeps the load record and the ramp up', async () => {
+    const ctx = makeCtx(['js/trips.js']);
+    const r = await settle(ctx, `
+      const trailer = { id: 't1', name: 'Flatbed trailer', x: 30, z: 0, rotY: 0 }, cargo = { id: 'c1', name: 'Snowmobile', x: 30, z: 0, rotY: 0 };
+      state.vehicles.push(trailer, cargo);
+      const ts = tripStateNow(); ts.loads[trailer.id] = cargo.id;
+      globalThis.getIslandGroundHeight = () => 0.5;
+      let rampDown = 0; tripRampDown = (t, down) => { if (down) rampDown++; };
+      state.botPos = { x: 0, z: 0 }; state.targetPos = { ...state.botPos };
+      walkBlocked = true;
+      const res = await tripUnload(cargo, trailer);
+      return { res, loaded: tripStateNow().loads[trailer.id] || null, rampDown, riding: state.riding, at: [state.botPos.x, state.botPos.z] };
+    `, 8000);
+    assert.notEqual(r, 'still waiting');
+    assert.deepEqual(r, { res: false, loaded: 'c1', rampDown: 0, riding: null, at: [0, 0] });
+  });
 });
+

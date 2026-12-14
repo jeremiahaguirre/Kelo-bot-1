@@ -1574,6 +1574,7 @@ function buildNetNode3D() {
         bldFinish(net, [sign, slideDoor]);
       }
       if (typeof interiorSetup === 'function') interiorSetup('cyber', net, { body, front: [glass, sign, canopy, canopyLed, slideDoor, ...frontScreens], roof: [skyBox, dish, antenna, beacon] });
+      if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('cyber', net, [sign, slideDoor, ...frontScreens, dish, beacon]);
       scene.add(net);
       // Its walls (4.2 x 3.0 model units): he walks up to the glass front, never through a corner
       addObstacle(obstacleBox(cx, cz, 2.12 * S, 1.52 * S, { placeR: 2.5 * S, building: 'cyber', door: { x: TOWN_LOCATIONS.cyber.x, z: TOWN_LOCATIONS.cyber.z } }));

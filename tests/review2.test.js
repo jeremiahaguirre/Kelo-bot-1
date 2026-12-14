@@ -300,3 +300,30 @@ describe('machine park: a loaded low-loader in the workshop yard after a reload 
     assert.deepEqual([...r], [1, 1, -2, 100]);
   });
 });
+
+// (merge with fix/std-no-snap) the runway base is hauled once per section: a grader pass cut short is only redone
+describe('road works: a runway section whose base is tipped is not hauled again on the retry', () => {
+  it('first try: tipped, used, the spread stalls; the retry spreads only', async () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/agenda.js', 'js/roadworks.js', 'js/blasting.js'], { setInterval: () => 0, clearInterval: () => {} });
+    const r = await runInCtx(ctx, `(async () => {
+      const e = { id: 'w1', x: 0, z: 0, toX: 40, toZ: 0, prog: 0, stage: 'graded' };
+      rwEdit = () => e; rwRender = () => {}; rwSay = () => {}; savePersistentBrainState = () => {}; gainSkill = () => {};
+      rwGearOwned = k => ({ id: k, name: 'A ' + k, x: 0, z: 0 });
+      rwStockpileSpot = () => ({ x: 5, z: 0 });
+      let tipped = 0, used = 0, gradeOk = false; rwTipTruck = async () => { tipped++; }; rwUse = () => { used++; };
+      driveVehicle = async (v, to) => { if (v.id === 'grader' && !gradeOk && to.x > 1) { v.x = to.x - 10; v.z = to.z; } else { v.x = to.x; v.z = to.z; } return true; };
+      const J = { runway: true, x: 0, z: 0, toX: 40, toZ: 0, width: 4, sec: 0 };
+      const first = await rwyBaseSection({ title: 'Runway', data: J });
+      const after1 = { tipped, used };
+      gradeOk = true;
+      const second = await rwyBaseSection({ title: 'Runway', data: J });
+      return { first, after1, second, tipped, used, left: Object.keys(J.baseTipped || {}).length };
+    })()`);
+    assert.equal(r.first, false);
+    assert.deepEqual({ ...r.after1 }, { tipped: 1, used: 1 });
+    assert.equal(r.second, true);
+    assert.equal(r.tipped, 1, 'not tipped again');
+    assert.equal(r.used, 1, 'no base used twice');
+    assert.equal(r.left, 0);
+  });
+});

@@ -1278,13 +1278,23 @@ async function rwyBaseSection(t) {
       rwSay(t, `${t.title}: base course, section ${(J.sec || 0) + 1} of ${RWY_SECTIONS}`, `${Math.round(share).toLocaleString()} t of crushed base for this section: the bulk loads are tipped along the strip, and I haul from my stockpile to fill in.`);
       // (he could not get the truck loaded or to the runway: nothing tipped, nothing used, the section not started;
       // once it is tipped the base is used and lies loose there, whether or not the grader pass then gets done)
-      if (!truck) return false;
-      if (!(await rwDrive(truck, rwStockpileSpot(), 'Loading crushed base at the stockpile'))) return false;
-      if (!(await rwDrive(truck, rwAlong(e, f0, -J.width * 0.3), 'Hauling crushed base to the runway'))) return false;
-      await rwTipTruck(truck);
-      rwUse('base', share); rwUsedFor(J, 'base', share);
-      rwSetStage(e, 'loose', f1);
-      return rwPass(t, 'grader', 'raked', 'Spreading the base in lifts and trimming it to the stakes.');
+      // (a section whose base is already tipped, its grader pass cut short, is only spread on the retry: never
+      // hauled and used a second time)
+      const sec = J.sec || 0;
+      J.baseTipped = J.baseTipped || {};
+      if (!J.baseTipped[sec]) {
+        if (!truck) return false;
+        if (!(await rwDrive(truck, rwStockpileSpot(), 'Loading crushed base at the stockpile'))) return false;
+        if (!(await rwDrive(truck, rwAlong(e, f0, -J.width * 0.3), 'Hauling crushed base to the runway'))) return false;
+        await rwTipTruck(truck);
+        rwUse('base', share); rwUsedFor(J, 'base', share);
+        rwSetStage(e, 'loose', f1);
+        J.baseTipped[sec] = true;
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      }
+      const spread = await rwPass(t, 'grader', 'raked', 'Spreading the base in lifts and trimming it to the stakes.');
+      if (spread === true) delete J.baseTipped[sec];
+      return spread;
     }
 async function rwyPaveSection(t) {
       const J = t.data, e = rwEdit(t), need = rwNeeds(J);

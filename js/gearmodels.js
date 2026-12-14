@@ -549,28 +549,35 @@ function helicopterModel() {
       return miniature(b, { seat: { x: D.seatX * M, y: D.cushion * M - KELO_SIT_OFFSET, z: D.seatZ * M }, rotor, tailRotor });
     }
 
+// A hot-air balloon at real size (1.6 units a metre). Reference: Cameron O-77, about 2,195 m³ (Cameron flight
+// manual); 55 ft (16.8 m) across and 80 ft (24.4 m) from the basket to the crown (all-aero.com, an older listing).
+// Here: a wicker basket 1.4 m square with walls 1.1 m high (Kelo-1 stands in it), the burner 3.0 m up on its frame,
+// the envelope's mouth 4.5 m up and its crown 24.4 m, 16.8 m across at the equator. flame: the burner's flame,
+// scaled by js/flight.js. assets/models/vehicles/balloon.glb (js/vehicleglb.js) is drawn over it.
+const BALLOON_DIM = { basket: 1.4, wall: 1.1, burnerY: 3.0, mouthY: 4.5, crownY: 24.4, equatorR: 8.4,
+  profile: [[1.6, 0], [2.6, 1.2], [5.5, 4.0], [7.6, 7.0], [8.4, 10.0], [8.1, 12.5], [6.6, 15.5], [3.6, 18.6], [0.01, 19.9]] };
 function hotAirBalloonModel() {
-      const b = group();
+      const b = group(), M = 1.6, D = BALLOON_DIM, h = D.basket / 2;
       // Wicker basket with a padded rim
-      b.add(at(gMatSet(mesh(gRBox(1.7, 1.15, 1.7, 0.12), 0x9a6b3f, { roughness: 1 }), null, { top: 1.2, dirt: 0.3, wear: 0.35 }), 0, 0.58, 0));
-      for (let i = 0; i < 6; i++) b.add(at(gMatSet(mesh(gRBox(1.72, 0.04, 1.72, 0.015), 0x7c5230), null, { top: 1.2, dirt: 0.25, wear: 0.3 }), 0, 0.15 + i * 0.18, 0));
-      const rim = gMatSet(mesh(new THREE.TorusGeometry(1.2, 0.08, 6, 4), 0x5b3a1e), 'seat:5b3a1e');
+      b.add(at(gMatSet(mesh(gRBox(D.basket * M, D.wall * M, D.basket * M, 0.08 * M), 0x9a6b3f, { roughness: 1 }), null, { top: 1.2, dirt: 0.3, wear: 0.35 }), 0, D.wall / 2 * M, 0));
+      for (let i = 0; i < 6; i++) b.add(at(gMatSet(mesh(gRBox((D.basket + 0.02) * M, 0.03 * M, (D.basket + 0.02) * M, 0.01 * M), 0x7c5230), null, { top: 1.2, dirt: 0.25, wear: 0.3 }), 0, (0.1 + i * 0.18) * M, 0));
+      const rim = gMatSet(mesh(new THREE.TorusGeometry(h * Math.SQRT2 * M, 0.05 * M, 6, 4), 0x5b3a1e), 'seat:5b3a1e');
       rim.rotation.set(Math.PI / 2, 0, Math.PI / 4);
-      b.add(at(rim, 0, 1.17, 0));
-      // Burner frame, burner, and cables up to the envelope
-      [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(([x, z]) => {
-        b.add(gMatSet(rod([x, 1.15, z], [x * 0.45, 3.4, z * 0.45], 0.025, 0x94a3b8, { metalness: 0.8 }), 'alu:94a3b8'));
-        b.add(gMatSet(rod([x * 0.45, 3.4, z * 0.45], [x * 0.9, 4.1, z * 0.9], 0.015, 0x334155), 'steel:334155@1.0'));
+      b.add(at(rim, 0, D.wall * M, 0));
+      // Burner frame on its poles, the burner, and the cables up to the envelope's mouth
+      [[-h, -h], [h, -h], [-h, h], [h, h]].forEach(([x, z]) => {
+        b.add(gMatSet(rod([x * 0.9 * M, D.wall * M, z * 0.9 * M], [x * 0.45 * M, (D.burnerY - 0.1) * M, z * 0.45 * M], 0.02 * M, 0x94a3b8, { metalness: 0.8 }), 'alu:94a3b8'));
+        b.add(gMatSet(rod([x * 0.45 * M, (D.burnerY - 0.1) * M, z * 0.45 * M], [x / h * D.profile[0][0] * 0.7 * M, D.mouthY * M, z / h * D.profile[0][0] * 0.7 * M], 0.012 * M, 0x334155), 'steel:334155@1.0'));
       });
-      b.add(at(gMatSet(mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.4, 14), 0x94a3b8, { metalness: 0.9, roughness: 0.25 }), 'alu:94a3b8'), 0, 3.45, 0));
-      const flame = mesh(new THREE.ConeGeometry(0.16, 0.5, 10), 0xfb923c, { emissive: 0xf97316, emissiveIntensity: 0.9 });
-      b.add(at(flame, 0, 3.85, 0));
+      b.add(at(gMatSet(mesh(new THREE.CylinderGeometry(0.25 * M, 0.2 * M, 0.35 * M, 14), 0x94a3b8, { metalness: 0.9, roughness: 0.25 }), 'alu:94a3b8'), 0, D.burnerY * M, 0));
+      const flame = mesh(new THREE.ConeGeometry(0.16 * M, 0.6 * M, 10), 0xfb923c, { emissive: 0xf97316, emissiveIntensity: 0.9 });
+      b.add(at(flame, 0, (D.burnerY + 0.45) * M, 0));
       // Envelope: alternating coloured gores spun from one profile
-      const profile = [[0.75, 0], [1.4, 0.7], [2.8, 2.4], [3.5, 4.3], [3.6, 5.6], [3.3, 7.0], [2.5, 8.2], [1.2, 8.9], [0.01, 9.05]].map(([r, y]) => new THREE.Vector2(r, y));
+      const profile = D.profile.map(([r, y]) => new THREE.Vector2(r * M, y * M));
       const gores = 12;
       for (let i = 0; i < gores; i++) {
         const geo = new THREE.LatheGeometry(profile, 3, (i / gores) * Math.PI * 2, (Math.PI * 2) / gores);
-        b.add(at(gMatSet(mesh(geo, i % 2 ? 0xfacc15 : 0xdc2626, { side: THREE.DoubleSide }), null, { top: 2.0, dirt: 0.12, wear: 0.2, mottle: 0.12 }), 0, 4.1, 0));
+        b.add(at(gMatSet(mesh(geo, i % 2 ? 0xfacc15 : 0xdc2626, { side: THREE.DoubleSide }), null, { top: 2.0, dirt: 0.12, wear: 0.2, mottle: 0.12 }), 0, D.mouthY * M, 0));
       }
       return miniature(b, { seat: { x: 0, y: 0.75 - KELO_SIT_OFFSET, z: 0 }, flame });
     }

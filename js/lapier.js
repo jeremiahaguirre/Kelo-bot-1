@@ -6,6 +6,13 @@
 // He walks out to the end, looks out through the binoculars, and walks back.
 
 // Where its parts are (LA-local units), from the amusement deck (W.pier: its square and its west opening)
+// The far end's lamps: real pier lamp posts, 4 m tall (about 10-12 cm across), two on the walk out and one at each
+// of the deck's far corners; the lamp head sits on top
+function laPierEndLampPlan(P) {
+      const w = P.walk, d = P.deck;
+      return { h: 4.0 * LA_U, rTop: 0.05 * LA_U, rBase: 0.06 * LA_U,
+        spots: [{ x: w.x0 + 10, z: w.z0 + 0.3 }, { x: w.x0 + 35, z: w.z1 - 0.3 }, { x: d.x0 + 0.4, z: d.z0 + 0.4 }, { x: d.x1 - 0.4, z: d.z1 - 0.4 }] };
+    }
 function laPierEndPlan(pier) {
       const U = LA_U, Y = pier.Y, sq = pier.sq, zc = (pier.extZ.z0 + pier.extZ.z1) / 2;
       const walk = { x0: sq.a.x - 60, x1: sq.a.x, z0: pier.extZ.z0, z1: pier.extZ.z1 };
@@ -92,7 +99,8 @@ function laBuildPierEnd(W) {
       for (let k = 0; k < 3; k++) { const z = d.z0 + 2 + k * 3.2; laBox(g, 0.7, 0.08, 2.6, deckMat, d.x1 - 3, Y + 0.72, z); laBox(g, 0.12, 0.7, 2.6, deckMat, d.x1 - 2.65, Y + 1.05, z); [-1, 1].forEach(e => laBox(g, 0.6, 0.72, 0.08, M.steel, d.x1 - 3, Y + 0.36, z + e * 1.2)); }
       P.binos.forEach(b => { laCyl(g, 0.08, 0.1, 1.7, M.steel, b.x, Y + 0.85, b.z, 8); laBox(g, 0.45, 0.3, 0.6, new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4, metalness: 0.5 }), b.x, Y + 1.85, b.z); });
       const lamp = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffe2a3, on: 2.2, day: 0.05 });
-      [[w.x0 + 10, w.z0 + 0.3], [w.x0 + 35, w.z1 - 0.3], [d.x0 + 0.4, d.z0 + 0.4], [d.x1 - 0.4, d.z1 - 0.4]].forEach(([x, z]) => { laCyl(g, 0.07, 0.09, 4.2, M.steel, x, Y + 2.1, z, 8); laBox(g, 0.5, 0.2, 0.5, lamp, x, Y + 4.25, z, { shadow: false }); });
+      const LP = laPierEndLampPlan(P);
+      LP.spots.forEach(({ x, z }) => { laCyl(g, LP.rTop, LP.rBase, LP.h, M.steel, x, Y + LP.h / 2, z, 8); laBox(g, 0.5, 0.2, 0.5, lamp, x, Y + LP.h + 0.05, z, { shadow: false }); });
       // the US flag (A-105) on a 6 m pole at the deck's north-east corner, waving
       const fx = d.x1 - 1.0, fz = d.z0 + 0.9, poleH = 9.6;
       laCyl(g, 0.07, 0.1, poleH, M.white, fx, Y + poleH / 2, fz, 8);

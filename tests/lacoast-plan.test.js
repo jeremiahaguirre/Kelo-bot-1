@@ -110,6 +110,18 @@ describe('LA pier (L-102) on the real plan', () => {
   });
 });
 
+describe('LA pier end lamps', () => {
+  const ctx = laCtx();
+  it('are real pier lamp posts, 4 m tall, every one standing on the far end\'s walk or deck', () => {
+    const r = runInCtx(ctx, `(() => { const E = laPierEndPlan(PIER), L = laPierEndLampPlan(E);
+      const on = q => [E.walk, E.deck].some(b => q.x > b.x0 && q.x < b.x1 && q.z > b.z0 && q.z < b.z1);
+      return { h: L.h / LA_U, d: L.rBase * 2 / LA_U, n: L.spots.length, off: L.spots.filter(q => !on(q)).length }; })()`);
+    assert.ok(Math.abs(r.h - 4) < 1e-9, `${r.h} m`);
+    assert.ok(r.d >= 0.1 && r.d <= 0.2, `${r.d} m across`);
+    assert.ok(r.n === 4 && r.off === 0, JSON.stringify(r));
+  });
+});
+
 describe('LA pier walking network (the real plans)', () => {
   const ctx = laCtx();
   // (the coast's lines and the pier's places as the builder lays them, on a world made of the plans: no coaster here)

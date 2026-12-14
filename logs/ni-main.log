@@ -1,0 +1,12 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+NI {"hr":16.4,"sunY":0.069,"yaw":-46,"n":0,"beauty":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":4.7},"ao":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":5.5}}
+NI {"hr":16.45,"sunY":0.063,"yaw":-46,"n":0,"beauty":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":4.6},"ao":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":5.4}}
+NI {"hr":16.5,"sunY":0.057,"yaw":-47,"n":0,"beauty":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":4.5},"ao":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":5.2}}
+NI {"hr":16.55,"sunY":0.051,"yaw":-47,"n":0,"beauty":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":4.3},"ao":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":5.1}}
+NI {"hr":16.6,"sunY":0.045,"yaw":-48,"n":0,"beauty":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":4.1},"ao":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":4.8}}
+NI {"hr":16.65,"sunY":0.038,"yaw":-49,"n":0,"beauty":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":4},"ao":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":4.6}}
+NI {"hr":16.7,"sunY":0.032,"yaw":-49,"n":0,"beauty":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":3.8},"ao":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":4.4}}
+NI {"hr":16.75,"sunY":0.026,"yaw":-50,"n":0,"beauty":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":3.5},"ao":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":4.1}}
+NI {"hr":16.8,"sunY":0.019,"yaw":-50,"n":0,"beauty":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":3.2},"ao":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":3.6}}
+NI {"hr":16.85,"sunY":0.013,"yaw":-51,"n":0,"beauty":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":2.8},"ao":{"pinf":0,"ninf":0,"nan":0,"box":null,"maxLog2":2.8}}
+page errors: none

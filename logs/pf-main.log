@@ -1,0 +1,7 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+PASS {"beauty":{"w":1280,"h":800,"n":0,"box":null}}
+PASS {"k":0,"pass":"$05f6997e4b65da14$export$2d57db20b5eb5e0a","w":1280,"h":800,"n":0,"box":null}
+PASS {"k":1,"pass":"ShaderPass(sanitize)","w":1280,"h":800,"n":0,"box":null}
+PASS {"k":2,"pass":"UnrealBloomPass","w":1280,"h":800,"n":0,"box":null,"bloomMips":[0,0,0,0,0]}
+PASS {"k":3,"pass":"ShaderPass","w":1280,"h":800,"n":0,"box":null}
+page errors: none

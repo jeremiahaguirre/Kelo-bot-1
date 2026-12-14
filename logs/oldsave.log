@@ -1,0 +1,5 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+loaded old save {"v":["truck","excavator","grader","scooter"],"edits":["road-old-1:nograde"],"diary":true,"ground":0.225}
+cab {"built":true,"ctrls":6,"dials":2,"screen":true,"grd":true}
+page errors: none
+exit 0

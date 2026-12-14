@@ -1,0 +1,8 @@
+console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+M a-start {"mean":78.3,"darkFrac":0.003,"canvas":[1280,800],"buf":[1280,800],"rt":[1280,800],"beauty":[1280,800],"pr":1}
+M b-resetup {"mean":62.5,"darkFrac":0.003,"canvas":[1280,800],"buf":[1280,800],"rt":[1280,800],"beauty":[1280,800],"pr":1}
+M c-medium {"mean":77.2,"darkFrac":0.003,"canvas":[1280,800],"buf":[1280,800],"rt":[1280,800],"beauty":[1280,800],"pr":1}
+M d-high-again {"mean":72.9,"darkFrac":0.002,"canvas":[1280,800],"buf":[1280,800],"rt":[1280,800],"beauty":[1280,800],"pr":1}
+M e-resized-smaller {"mean":53.9,"darkFrac":0.001,"canvas":[1000,700],"buf":[1000,700],"rt":[1000,700],"beauty":[1000,700],"pr":1}
+M f-resized-back {"mean":60.6,"darkFrac":0.004,"canvas":[1280,800],"buf":[1280,800],"rt":[1280,800],"beauty":[1280,800],"pr":1}
+page errors: none

@@ -1,0 +1,182 @@
+// Kelo-bot-1 — js/buildingmodels.js
+// Loaded after interiors.js. Real 3D models of the buildings, made in Blender (the scripts that make
+// them are in tools/blender/buildings/, the files in assets/models/buildings/, all original work, CC0).
+//
+// The building the game draws itself stays the fallback and keeps everything that works: its group,
+// its doors that slide or swing, signs, flags, lamps that light, the room inside and every obstacle,
+// door spot and walk path (those are data, not meshes, so a model never changes where he can walk).
+// buildingModelAttach() is called by the building's own build function once it is made. It moves the
+// building's plain static shell (walls, roof, trims, windows) of each part into its own group, and
+// when the camera comes near, the model file loads and each of its parts takes the place of that
+// shell: the model's front and roof go into the building's front and roof groups, so they still come
+// off while he is inside (js/interiors.js). If the file is missing or fails, the drawn shell stays.
+//
+// The model is in real metres (1.6 units a metre); the building's group may be scaled (the town
+// buildings are drawn in model units and scaled by TOWN_BLDG_SCALE), so each part is scaled back by
+// 1.6 / the group's scale. Its materials are named for the game's own: 'bld:<name>' is the shared
+// bldKit() material (lit windows and lamps follow the dusk), 'fin:<key>' gets finishMaterial(<key>)
+// (procedural textures, normal detail) in the model's colour, with texture coordinates at real size.
+const BUILDING_MODEL_DIR = 'assets/models/buildings/';
+const BUILDING_MODEL_FILES = {
+  post_office: 'post-office.glb',
+  cafe: 'cafe.glb',
+  cyber: 'netnode.glb'
+};
+const BUILDING_MODEL_NEAR = 260;        // world units from the camera before a building's file loads
+const BUILDING_MODEL_LOADS_AT_ONCE = 2;
+// Texture tile per finish, in metres (the drawn buildings use 2 units = 1.25 m, wood 1 unit)
+const BUILDING_MODEL_TILE = { wood: 0.625, paintedwood: 0.625, siding: 1.25, plaster: 1.25, brick: 1.25, stone: 1.25, metalroof: 1.25, shingles: 1.25, cladding: 1.25, painted: 1.25 };
+
+const buildingModelSites = [];          // { key, file, root, parts: { name: { host, shell } }, state }
+const buildingModelFiles = new Map();   // file -> { promise, scene, failed }
+const buildingModelQueue = [];
+let buildingModelLoader = null;
+let buildingModelLoading = 0;
+let buildingModelTimer = null;
+
+// Hand a building's drawn shell over to its model. `hosts` names the groups the parts go in
+// ({ body: root, front: frontGroup, roof: roofGroup }); everything in `keep` stays as drawn.
+function buildingModelAttach(key, root, hosts, keep) {
+      const file = BUILDING_MODEL_FILES[key];
+      if (!file || !root || !hosts || typeof THREE === 'undefined') return null;
+      const keepSet = new Set();
+      (keep || []).forEach(o => { if (o && o.isObject3D) o.traverse(c => keepSet.add(c)); });
+      const hostSet = new Set(Object.values(hosts).filter(Boolean));
+      root.updateMatrixWorld(true);
+      const site = { key, file, root, parts: {}, state: 'waiting' };
+      Object.entries(hosts).forEach(([part, host]) => {
+        if (!host) return;
+        const meshes = [];
+        const walk = o => o.children.forEach(c => {
+          if (keepSet.has(c) || hostSet.has(c) || (c.userData && c.userData.buildingShell)) return;
+          if (c.isMesh) meshes.push(c);
+          else walk(c);
+        });
+        walk(host);
+        const shell = new THREE.Group();
+        shell.userData.buildingShell = key;
+        host.add(shell);
+        meshes.forEach(m => shell.attach(m));
+        // The shell is joined per material as before (it no longer sits where the host's own join looks)
+        if (typeof mergeStaticMeshesSoon === 'function') mergeStaticMeshesSoon(shell);
+        site.parts[part] = { host, shell };
+      });
+      buildingModelSites.push(site);
+      if (!buildingModelTimer) {
+        buildingModelTimer = typeof perfEvery === 'function' ? perfEvery(700, buildingModelCheck) : setInterval(buildingModelCheck, 700);
+      }
+      return site;
+    }
+
+// A building with a room inside (js/interiors.js): its front and roof groups take the model's front and roof
+function buildingModelAttachRoom(key, root, keep) {
+      const room = typeof interiorRooms !== 'undefined' ? interiorRooms[key] : null;
+      return buildingModelAttach(key, root, { body: root, front: room && room.front, roof: room && room.roof }, keep);
+    }
+
+// Load the files of buildings the camera has come near
+function buildingModelCheck() {
+      if (typeof camera === 'undefined' || !camera) return;
+      const p = camera.position;
+      buildingModelSites.forEach(site => {
+        if (site.state !== 'waiting') return;
+        const r = site.root.position;
+        if (Math.hypot(r.x - p.x, r.z - p.z) > BUILDING_MODEL_NEAR) return;
+        site.state = 'loading';
+        buildingModelFile(site.file).then(tmpl => {
+          if (!tmpl) { site.state = 'failed'; return; }
+          buildingModelApply(site, tmpl);
+        });
+      });
+    }
+
+function buildingModelFile(file) {
+      let rec = buildingModelFiles.get(file);
+      if (rec) return rec.promise;
+      rec = { scene: null, failed: false, promise: null };
+      buildingModelFiles.set(file, rec);
+      if (typeof THREE.GLTFLoader !== 'function') {
+        rec.failed = true;
+        rec.promise = Promise.resolve(null);
+        return rec.promise;
+      }
+      if (!buildingModelLoader) buildingModelLoader = new THREE.GLTFLoader();
+      rec.promise = new Promise(resolve => {
+        const done = () => {
+          buildingModelLoading = Math.max(0, buildingModelLoading - 1);
+          buildingModelNext();
+        };
+        buildingModelQueue.push(() => buildingModelLoader.load(BUILDING_MODEL_DIR + file, gltf => {
+          try {
+            rec.scene = buildingModelMaterials(gltf.scene);
+          } catch (e) {
+            console.warn('building model', file, e);
+            rec.failed = true;
+          }
+          resolve(rec.scene);
+          done();
+        }, undefined, () => {
+          // A missing or blocked file just means the drawn building stays
+          rec.failed = true;
+          resolve(null);
+          done();
+        }));
+        buildingModelNext();
+      });
+      return rec.promise;
+    }
+
+function buildingModelNext() {
+      while (buildingModelLoading < BUILDING_MODEL_LOADS_AT_ONCE && buildingModelQueue.length) {
+        buildingModelLoading++;
+        buildingModelQueue.shift()();
+      }
+    }
+
+// Swap the file's materials for the game's own (shared kit materials, finishes at real size)
+const buildingModelFinished = new Map(); // 'fin:<key>|colour' -> material, shared by every model
+function buildingModelMaterials(tmpl) {
+      const K = typeof bldKit === 'function' ? bldKit() : null;
+      tmpl.traverse(o => {
+        if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+        const src = o.material, name = src.name || '';
+        let m = src, tile = 1.25;
+        if (name.startsWith('bld:') && K && K[name.slice(4)]) m = K[name.slice(4)];
+        else if (name.startsWith('fin:')) {
+          const key = name.slice(4), id = name + '|' + src.color.getHexString();
+          tile = BUILDING_MODEL_TILE[key] || 1.25;
+          m = buildingModelFinished.get(id);
+          if (!m) {
+            m = new THREE.MeshStandardMaterial({ color: src.color.clone(), roughness: src.roughness, metalness: src.metalness });
+            m.name = name;
+            if (typeof finishMaterial === 'function') finishMaterial(m, key);
+            buildingModelFinished.set(id, m);
+          }
+        }
+        if (src !== m) src.dispose();
+        if ((m.map || m.bumpMap) && typeof worldScaleUVs === 'function') worldScaleUVs(o.geometry, tile);
+        o.material = m;
+        o.castShadow = true;
+        o.receiveShadow = true;
+      });
+      return tmpl;
+    }
+
+// Put the model's parts in place of the drawn shell. A part the file lacks keeps its drawn shell.
+function buildingModelApply(site, tmpl) {
+      const k = 1.6 / (Math.abs(site.root.scale.x) || 1);
+      Object.entries(site.parts).forEach(([part, p]) => {
+        const node = tmpl.getObjectByName(part);
+        if (!node) return;
+        const copy = node.clone();
+        copy.position.set(0, 0, 0);
+        copy.quaternion.identity();
+        copy.scale.setScalar(k);
+        copy.userData.buildingModel = site.file;
+        p.host.add(copy);
+        p.shell.visible = false;
+        p.model = copy;
+      });
+      site.state = 'shown';
+      document.dispatchEvent(new CustomEvent('kelo-building-model', { detail: { key: site.key, file: site.file } }));
+    }

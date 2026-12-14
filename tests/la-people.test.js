@@ -211,6 +211,7 @@ describe('LA people models', () => {
     const lamap = fs.readFileSync(path.join(ROOT, 'js', 'lamap.js'), 'utf8');
     assert.match(lamap, /if \(c\.userData\.laOwnMaterial\) c\.material\.dispose\(\);/);
     assert.match(SRC, /if \(o\.userData\.laOwnMaterial\) o\.material\.dispose\(\);/);
+    assert.match(fs.readFileSync(path.join(ROOT, 'js', 'lastudio.js'), 'utf8'), /if \(c\.userData && c\.userData\.laOwnMaterial\) c\.material\.dispose\(\);/);
   });
 
   it('keeps the Kenney characters as the stand-in if our files cannot load', () => {

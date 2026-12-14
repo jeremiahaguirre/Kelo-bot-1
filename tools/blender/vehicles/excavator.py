@@ -5,8 +5,8 @@
 # excavator, and every pivot here is its own: the house on the slew ring at 0.91 m; the boom foot at
 # (1.05, 0.62, 0.22) on the house (rest angle 0.75 rad), the stick on the boom tip at (3.12, -0.48)
 # (-1.55 rad), the bucket on the stick at (1.74, -0.02) (0.35 rad); the drive sprockets at x -1.15,
-# radius 0.31; the cab door hinged at (-0.43, 0, -1.13) on the house. Tracks 0.45 m wide on a 1.9 m
-# gauge (2.35 m over the tracks), 2.3 m blade. The hydraulic rams stay the drawn ones (they re-aim
+# radius 0.31; the cab door hinged at (-0.43, 0, -1.13) on the house. Tracks 0.45 m wide on a 1.75 m
+# gauge, 2.2 m over the tracks (Kubota KX080-4: width 2.2 m, track 450 mm), 2.3 m blade. The hydraulic rams stay the drawn ones (they re-aim
 # every frame between the parts).
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -65,7 +65,7 @@ def belt_points(n):
             d -= L
     return out
 for s in (-1, 1):
-    z = s * 0.95
+    z = s * 0.875
     for i, (x, y, ang) in enumerate(belt_points(36)):
         nx, ny = -math.sin(ang), math.cos(ang)  # outward normal for the top run (the belt goes clockwise)
         box('plate%d_%d' % (s, i), (0.18, 0.035, 0.45), (x + nx * 0.02, y + ny * 0.02, z), iron, body, rot=(0, 0, ang))
@@ -101,8 +101,8 @@ def sprocket(name, z):
     for i in range(6):
         a = 2 * math.pi * i / 6
         cyl(name + '_bolt%d' % i, 0.018, 0.31, (math.cos(a) * 0.12, math.sin(a) * 0.12, 0), iron, 'z', e, 6)
-sprocket('wheel_SL', -0.95)
-sprocket('wheel_SR', 0.95)
+sprocket('wheel_SL', -0.875)
+sprocket('wheel_SR', 0.875)
 
 # --- The house, on the slew ring
 house = empty('house', (0, 0.91, 0))

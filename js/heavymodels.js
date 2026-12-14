@@ -200,9 +200,9 @@ function hvGraderModel() {
 function hvExcavatorModel() {
       const root = new THREE.Group(), P = hvParts(), low = hvLow();
       const paint = 'paint:' + HV_YELLOW, paintC = 'paintc:' + HV_YELLOW_C;
-      // --- Undercarriage
+      // --- Undercarriage: 450 mm tracks on a 1.75 m gauge, 2.2 m over the tracks (Kubota KX080-4: width 2.2 m, track 450 mm)
       const circles = [{ x: -1.15, y: 0.33, r: 0.31 }, { x: 1.15, y: 0.33, r: 0.29 }];
-      [-0.95, 0.95].forEach(z => {
+      [-0.875, 0.875].forEach(z => {
         hvTrackChain(P, circles, z, 0.45, 0.17);
         P.add(hvRBox(2.2, 0.34, 0.3, 0.08), 'steel', 0, 0.38, z);
         P.add(hvRBox(1.6, 0.05, 0.36, 0.02), 'steel', 0.05, 0.57, z, 0, 0, 0);
@@ -220,7 +220,7 @@ function hvExcavatorModel() {
       P.add(hvDecalGeo(1.9, 0.12, 'hazard'), 'atlas', 1.83, 0.32, 0, 0, -Math.PI / 2, 0);
       hvRam(root, root, root, [0.75, 0.6, 0], root, [1.8, 0.35, 0], 0.06, 0.035, 'steel', 0.6);
       P.build(root);
-      [-0.95, 0.95].forEach(z => root.add(hvSprocket(-1.15, 0.33, z, 0.31, 0.3, 10, 'steel')));
+      [-0.875, 0.875].forEach(z => root.add(hvSprocket(-1.15, 0.33, z, 0.31, 0.3, 10, 'steel')));
       // --- The house swings on the slew ring
       const house = hvGroup(0, 0.91, 0), H = hvParts();
       H.add(hvRBox(2.55, 0.16, 2.24, 0.05), 'steel', -0.12, 0.08, 0);

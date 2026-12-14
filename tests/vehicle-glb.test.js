@@ -152,14 +152,15 @@ const MODELS = {
     pivots: {
       house: [0, 0.91, 0], boom: [1.05, 0.91 + 0.62, 0.22],
       stick: [1.05 + 3.12 * Math.cos(0.75) + 0.48 * Math.sin(0.75), 0.91 + 0.62 + 3.12 * Math.sin(0.75) - 0.48 * Math.cos(0.75), 0.22],
-      door: [-0.43, 0.91, -1.13], wheel_SL: [-1.15, 0.33, -0.95], wheel_SR: [-1.15, 0.33, 0.95],
+      door: [-0.43, 0.91, -1.13], wheel_SL: [-1.15, 0.33, -0.875], wheel_SR: [-1.15, 0.33, 0.875],
       seat: [0.04, 0.91 + 0.68 - 0.3 / U, -0.63]
     },
     parents: { boom: 'house', stick: 'boom', bucket: 'stick', door: 'house' },
     zRotations: { boom: 0.75, stick: -1.55, bucket: 0.35 },
     minY: -0.2, // the backfill blade rests 0.19 m into the ground, as in the drawn model
-    // an 8 t excavator: 2.35 m over the tracks, cab roof 2.75 m; the boom at rest reaches 5.3 m ahead
-    size: { len: [6.4, 7.2], height: [3.4, 4.2], width: [2.3, 2.6] }
+    // Kubota KX080-4 (8 t): 2.2 m wide over the tracks (the 2.3 m blade and the cab mirror stick out further), 450 mm tracks; the boom at
+    // rest reaches 5.3 m ahead
+    size: { len: [6.4, 7.2], height: [3.4, 4.2], width: [2.25, 2.5] }
   },
   'roller.glb': {
     builder: 'rwRollerModel',

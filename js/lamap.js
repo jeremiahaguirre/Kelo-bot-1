@@ -39,7 +39,14 @@ function laShorePx(py) { return LA_PLAN.shore - Math.max(0, py - LA_COAST.pivotP
 function laPromenadePlan() { return { x0: laSheet(318, 0).x, x1: laSheet(LA_PLAN.sandEnd, 0).x, z0: laSheet(0, 380).z, z1: laSheet(0, 1450).z }; }
 // The waterline's LA-local x at LA-local z (the sea is west of it)
 function laBeachEdge(z) { return (laShorePx(z / LA_K + 746) - 1000) * LA_K; }
-// The waterline at its north end, LA-local x (the surf sound's place)
+// Where the surf is heard from, for a listener at LA-local z (into out, nothing new made): the breakers 12 units out
+// from the waterline level with him along the coast (z kept to the coast's map length, -310..310)
+function laSurfSoundSpot(z, out) {
+      out.z = Math.max(-310, Math.min(310, z));
+      out.x = laBeachEdge(out.z) - 12;
+      return out;
+    }
+// The waterline at its north end, LA-local x
 const LA_BEACH_EDGE = (LA_PLAN.shore - 1000) * LA_K;
 
 // --- Ground -----------------------------------------------------------------------------------------

@@ -284,14 +284,14 @@ function laLookWater(W, box, tex) {
 // The Pacific: the shelf from 12 units up the beach to 90 out, along the coast as far as the surf runs (60 past
 // each end of the map, js/lamap.js); outside that box the shader reads deep water. The waterline runs on a slant
 // (laBeachEdge), so the box spans from 90 out of its furthest west to 12 up from its furthest east, and the map has
-// texels enough (512 by 768, about 0.6 by 1.0 units) that the shallows and foam step under half a unit a row along
+// texels enough (256 by 640, about 1.2 by 1.2 units) that the shallows and foam step under half a unit a row along
 // the slant. The depth is the ground's own shape (laGroundWorld) all the way, the waterline carried on past the map
 function laLookSeaMaterial(W) {
       const b = W.bounds, z0 = b.minZ - 60, z1 = b.maxZ + 60;
       const xs = typeof laBeachEdge === 'function' ? [z0, z1].map(z => laBeachEdge(z - LA_ORIGIN.z)).concat([LA_BEACH_EDGE]) : [LA_BEACH_EDGE];
       const west = LA_ORIGIN.x + Math.min(...xs), east = LA_ORIGIN.x + Math.max(...xs);
       const box = new THREE.Vector4(west - 90, z0, east - west + 102, z1 - z0);
-      const tex = laLookDepthTexture(W, box, 512, 768, (x, z) => LA_SEA_Y - laGroundWorld(x, z));
+      const tex = laLookDepthTexture(W, box, 256, 640, (x, z) => LA_SEA_Y - laGroundWorld(x, z));
       return laLookWater(W, box, tex);
     }
 // A fountain basin: shallow clear water everywhere (one texel, about 0.5 deep)

@@ -223,6 +223,7 @@
     wsfxNodes.blast.nGain.setTargetAtTime(0, t, tc);
   }
 
+  const wsfxSurfSpot = { x: 0, z: 0 };   // (the surf's place in LA, made once: js/lamap.js laSurfSoundSpot)
   function wsfxDistAtten(wx, wy, wz, refDist, maxDist) {
     let lx = 0, ly = 12, lz = 18;
     if (typeof camera !== 'undefined' && camera && camera.position) {
@@ -382,11 +383,11 @@
     const inLA = typeof laTrip !== 'undefined' && laTrip.inLA;
     let surfAtt = 0;
     if (inLA && typeof LA_ORIGIN !== 'undefined' && typeof LA_BEACH_EDGE !== 'undefined') {
-      // (the breakers 12 units out from the waterline, level with the listener along the coast: the waterline runs
-      // on a slant south of the promenade's north end, js/lamap.js laBeachEdge; the coast's map length, z -310..310)
-      if (typeof laBeachEdge === 'function' && typeof camera !== 'undefined' && camera && camera.position) {
-        const sz = Math.max(-310, Math.min(310, camera.position.z - LA_ORIGIN.z));
-        surfAtt = wsfxDistAtten(LA_ORIGIN.x + laBeachEdge(sz) - 12, 0, LA_ORIGIN.z + sz, 35, 160);
+      // (the breakers out from the waterline level with the listener along the coast: it runs on a slant south of the
+      // promenade's north end, js/lamap.js laSurfSoundSpot)
+      if (typeof laSurfSoundSpot === 'function' && typeof camera !== 'undefined' && camera && camera.position) {
+        laSurfSoundSpot(camera.position.z - LA_ORIGIN.z, wsfxSurfSpot);
+        surfAtt = wsfxDistAtten(LA_ORIGIN.x + wsfxSurfSpot.x, 0, LA_ORIGIN.z + wsfxSurfSpot.z, 35, 160);
       } else surfAtt = wsfxDistAtten(LA_ORIGIN.x + LA_BEACH_EDGE - 12, 0, LA_ORIGIN.z, 35, 160);
     } else if (!inLA && typeof SITE !== 'undefined' && SITE.lake) {
       surfAtt = wsfxDistAtten(0, 0, SITE.lake.shoreZ + 6, 12, 48) * 0.45;

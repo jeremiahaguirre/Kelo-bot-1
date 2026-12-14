@@ -24,7 +24,7 @@ describe('firewood from a felled tree', () => {
     assert.equal(ctxT.ms(-5), 0);
     const chop = SRC.match(/async function chopTree[\s\S]*?\n    \}\n/)[0];
     assert.match(chop, /chopWorkFor\(chopWorkMs\(CHOP_FELL_REAL_MIN\), 'digging'/, 'he swings the axe for the whole felling time');
-    assert.match(chop, /chopWorkFor\(chopWorkMs\(CHOP_SPLIT_REAL_MIN_PER_LOAD\), 'digging'\)/, 'and splits for each load\'s time');
+    assert.match(SRC, /await chopWorkFor\(chopWorkMs\(CHOP_SPLIT_REAL_MIN_PER_LOAD\), 'digging'\)/, 'and waits out each load\'s splitting time');
     assert.ok(!/setTimeout\(r, 700\)\);\n        \}\n        state\.microPose = 'normal';/.test(chop), 'no fixed 3.5 s chop any more');
   });
 
@@ -45,14 +45,79 @@ describe('firewood from a felled tree', () => {
     assert.equal(ctx.treeWood(0).loads, 0);
     assert.equal(ctx.treeWood(undefined).loads, 0);
   });
-  it('every load is carried (one trip each, no teleport), and old "Firewood logs" stay one load', () => {
-    const carry = SRC.match(/async function carryFirewood\(tree, loads\) \{[\s\S]*?\n    \}/)[0];
-    assert.match(carry, /for \(let i = 0; i < loads; i\+\+\)/);
-    assert.match(carry, /state\.targetPos = \{ x: S\.x, z: S\.z \}; await waitForArrival/, 'walks to the Storehouse with each load');
-    assert.match(carry, /setCarriedObject\(buildItemModel3D\('Firewood logs'/, 'in his hands while he walks');
-    assert.ok(carry.indexOf("state.unstoredItems.push('Firewood logs')") > carry.indexOf('await waitForArrival'), 'the load reaches the door before it counts');
-    assert.equal(ctx.LOAD, 0.1);
+  // The woodpile job, run for real in a sandbox: he walks (a stub world moves him or not), splits, carries
+  function pileWorld({ arrive = () => true, storehouse = { x: 10, z: -10 } } = {}) {
+    const job = SRC.match(/const FIREWOOD_LOAD_NAME[\s\S]*?\n\/\/ A pile of split and unsplit wood/)[0].replace(/\n\/\/ A pile of split and unsplit wood$/, '');
+    const box = {
+      Math, Set, Promise, console,
+      state: { botPos: { x: 0, z: 0 }, targetPos: { x: 0, z: 0 }, belongings: [], unstoredItems: [], firewoodPiles: [] },
+      TOWN_LOCATIONS: storehouse ? { storehouse } : {},
+      saves: 0, carriedNow: null, walks: [],
+      savePersistentBrainState() { box.saves++; },
+      renderAllUI() {}, renderFirewoodPiles() {},
+      setCarriedObject(o) { box.carriedNow = o; },
+      buildItemModel3D(name) { return { name }; },
+      CHOP_SPLIT_REAL_MIN_PER_LOAD: 25, chopWorkMs: () => 0, chopWorkFor: async () => { box.splits = (box.splits || 0) + 1; },
+      waitForArrival: async () => { const t = box.state.targetPos; box.walks.push({ x: t.x, z: t.z }); if (arrive(t, box.walks.length)) { box.state.botPos = { x: t.x, z: t.z }; } }
+    };
+    vm.createContext(box);
+    vm.runInContext(job + ';this.work = workFirewoodPile; this.arrivedAt = arrivedAt;', box);
+    return box;
+  }
+  it('every load is split, then carried to the Storehouse door one trip each, and counts only there', async () => {
+    const w = pileWorld();
+    const pile = { id: 'p', x: 30, z: 0, unsplit: 3, split: 0, carried: 0 };
+    w.state.firewoodPiles.push(pile);
+    const n = await w.work(pile);
+    assert.equal(n, 3);
+    assert.equal(w.splits, 3, 'split load by load, waiting out each one\'s work time');
+    assert.deepEqual(w.state.unstoredItems, ['Split firewood', 'Split firewood', 'Split firewood']);
+    assert.equal(w.walks.filter(p => p.x === 10 && p.z === -10).length, 3, 'one walk to the Storehouse per load');
+    assert.equal(w.state.firewoodPiles.length, 0, 'the pile is gone when it is all in');
+    assert.ok(w.saves >= 6, 'saved after every load split and every load carried');
+  });
+  it('must not: a load is not counted when he never reaches the Storehouse (timeout or turned away)', async () => {
+    const w = pileWorld({ arrive: t => !(t.x === 10 && t.z === -10) });
+    const pile = { id: 'p', x: 30, z: 0, unsplit: 2, split: 0, carried: 0 };
+    w.state.firewoodPiles.push(pile);
+    assert.equal(await w.work(pile), 0);
+    assert.equal(w.state.unstoredItems.length, 0);
+    assert.equal(pile.split, 2, 'both loads still on the pile (saved), for later');
+    assert.equal(w.state.firewoodPiles.length, 1);
+    assert.equal(w.carriedNow, null, 'not left floating in his hands');
+  });
+  it('must not: with no Storehouse spot the wood stays split on the pile, never counted at the woodpile', async () => {
+    const w = pileWorld({ storehouse: null });
+    const pile = { id: 'p', x: 30, z: 0, unsplit: 2, split: 0, carried: 0 };
+    w.state.firewoodPiles.push(pile);
+    assert.equal(await w.work(pile), 0);
+    assert.equal(w.state.unstoredItems.length, 0);
+    assert.equal(pile.split, 2);
+  });
+  it('a reload mid-job keeps the wood: the pile is saved state, resumed when he is free; chopTree keeps nothing for itself', () => {
     const chop = SRC.match(/async function chopTree[\s\S]*?\n    \}\n/)[0];
-    assert.ok(!/state\.unstoredItems\.push/.test(chop), 'chopTree itself adds nothing: only the carried loads');
+    assert.ok(chop.indexOf('firewoodPiles().push(pile)') < chop.indexOf('workFirewoodPile(pile)'), 'the pile is saved before any splitting or carrying');
+    assert.match(chop, /saveFirewoodPiles\(\);[\s\S]*await workFirewoodPile\(pile\)/);
+    assert.ok(!/state\.unstoredItems\.push/.test(chop), 'chopTree itself adds nothing: only loads carried to the door');
+    assert.match(SRC, /async function resumeFirewoodPiles\(\)[\s\S]*startJob\(pile\.x, pile\.z\)[\s\S]*workFirewoodPile\(pile\)/);
+    assert.equal(ctx.LOAD, 0.1);
+  });
+  it('the stump is as wide as the felled trunk; older saves keep their stump', () => {
+    const box = { Math, Number };
+    vm.createContext(box);
+    vm.runInContext(SRC.match(/function stumpRadii\(e\) \{[\s\S]*?\n    \}/)[0] + ';this.r = stumpRadii;', box);
+    const [top, foot] = box.r({ stumpS: 4.2 });
+    assert.ok(top > 0.33 && top < 0.36 && foot > 0.47 && foot < 0.5, `stump ${top.toFixed(2)}/${foot.toFixed(2)} for a 4.2x tree (trunk 0.34, flare 0.48)`);
+    assert.deepEqual([...box.r({})], [0.2, 0.26]);
+  });
+  it('it falls away from him and from buildings, never toward him', () => {
+    const box = { Math, state: { botPos: { x: -1.2, z: 0 } }, natureBuildingFootprints: () => [{ x: 8, z: 0, w: 6, d: 30 }] };
+    vm.createContext(box);
+    vm.runInContext(SRC.match(/function fellDirection\(tree, lengthU\) \{[\s\S]*?\n    \}/)[0] + ';this.f = fellDirection;', box);
+    const a = box.f({ x: 0, z: 0 }, 13);
+    const dx = Math.cos(a), dz = Math.sin(a);
+    assert.ok(dx < 0.75, 'not into the building to the east');
+    assert.ok(dx * -1.2 <= 0.001 || dx >= 0, 'not toward him (west)');
+    assert.ok(Math.abs(dz) > 0.6, `sideways, clear of both (${dx.toFixed(2)}, ${dz.toFixed(2)})`);
   });
 });

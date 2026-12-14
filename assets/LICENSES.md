@@ -22,7 +22,7 @@ meshes simplified and quantized, and textures shrunk (at most 512 px, 256 px for
 | `car.glb` | 2115 KB | [CarConcept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) | Eric Chadwick (the Khronos and 3D Commerce logos on it are non-copyrightable trademarks of Khronos) | CC BY 4.0 | car, sports car, sedan |
 | `sunglasses.glb` | 214 KB | [SunglassesKhronos](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SunglassesKhronos) | Eric Chadwick (Khronos logos as above) | CC BY 4.0 | sunglasses |
 | `armchair.glb` | 543 KB | [ChairDamaskPurplegold](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ChairDamaskPurplegold) | Eric Chadwick | CC BY 4.0 | armchair |
-| `chair.glb` | 662 KB | [SheenChair](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenChair) | Eric Chadwick | CC0 1.0 | chair |
+| `chair.glb` | 662 KB | [SheenChair](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenChair) | Eric Chadwick | CC0 1.0 | lounge and accent chairs |
 | `leather-sofa.glb` | 939 KB | [SheenWoodLeatherSofa](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenWoodLeatherSofa) | Eric Chadwick (improvements, CC BY 4.0); Fran Calvente (original, CC0 1.0) | CC BY 4.0 | leather sofa |
 | `velvet-sofa.glb` | 165 KB | [GlamVelvetSofa](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/GlamVelvetSofa) | Eric Chadwick | CC BY 4.0 | sofa, couch |
 | `pouf.glb` | 543 KB | [SpecularSilkPouf](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SpecularSilkPouf) | Eric Chadwick | CC BY 4.0 | pouf, ottoman, footstool |
@@ -39,6 +39,90 @@ meshes simplified and quantized, and textures shrunk (at most 512 px, 256 px for
 | `skull.glb` | 308 KB | [ScatteringSkull](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ScatteringSkull) | Vladimir Petkovic | CC0 1.0 | skull |
 
 Total: 18.3 MB.
+
+## Models made for the game in Blender (`assets/models/items/`)
+These were built for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/items/models/` (helpers in `tools/blender/items/kelo_lib.py`),
+at real sizes, with plain PBR colours and no textures. Original work for this project, released as CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/).
+
+| File | Size | Script | Licence | Used for |
+|---|---|---|---|---|
+| `items/claw-hammer.glb` | 10 KB | `claw-hammer.py` | CC0 1.0 (original work) | hammer, claw hammer |
+| `items/shovel.glb` | 8 KB | `shovel.py` | CC0 1.0 (original work) | shovel, spade |
+| `items/hand-saw.glb` | 11 KB | `hand-saw.py` | CC0 1.0 (original work) | hand saw |
+| `items/cordless-drill.glb` | 13 KB | `cordless-drill.py` | CC0 1.0 (original work) | cordless drill, power drill |
+| `items/axe.glb` | 7 KB | `axe.py` | CC0 1.0 (original work) | axe, hatchet |
+| `items/telescope.glb` | 25 KB | `telescope.py` | CC0 1.0 (original work) | telescope |
+| `items/filament-spool.glb` | 27 KB | `filament-spool.py` | CC0 1.0 (original work) | 3D-printer filament |
+| `items/box-kite.glb` | 6 KB | `box-kite.py` | CC0 1.0 (original work) | kite, box kite |
+| `items/juggling-balls.glb` | 18 KB | `juggling-balls.py` | CC0 1.0 (original work) | juggling balls |
+| `items/watering-can.glb` | 11 KB | `watering-can.py` | CC0 1.0 (original work) | watering can |
+| `items/snowshoes.glb` | 31 KB | `snowshoes.py` | CC0 1.0 (original work) | snowshoes |
+| `items/seed-packet.glb` | 6 KB | `seed-packet.py` | CC0 1.0 (original work) | packet of seeds |
+| `items/soldering-iron.glb` | 24 KB | `soldering-iron.py` | CC0 1.0 (original work) | soldering iron |
+| `items/climbing-rope.glb` | 65 KB | `climbing-rope.py` | CC0 1.0 (original work) | climbing rope and carabiners |
+| `items/chalk-bag.glb` | 14 KB | `chalk-bag.py` | CC0 1.0 (original work) | climbing chalk, chalk bag |
+| `items/spray-paint.glb` | 15 KB | `spray-paint.py` | CC0 1.0 (original work) | spray paint |
+| `items/binoculars.glb` | 14 KB | `binoculars.py` | CC0 1.0 (original work) | binoculars |
+| `items/compass.glb` | 11 KB | `compass.py` | CC0 1.0 (original work) | compass |
+| `items/fishing-rod.glb` | 18 KB | `fishing-rod.py` | CC0 1.0 (original work) | fishing rod |
+| `items/ukulele.glb` | 13 KB | `ukulele.py` | CC0 1.0 (original work) | ukulele |
+| `items/feed-sack.glb` | 5 KB | `feed-sack.py` | CC0 1.0 (original work) | sacks of feed, seed, fertiliser, compost, soil |
+| `items/treat-pouch.glb` | 4 KB | `treat-pouch.py` | CC0 1.0 (original work) | bags of dog treats, birdseed |
+| `items/wooden-crate.glb` | 19 KB | `wooden-crate.py` | CC0 1.0 (original work) | crates |
+| `items/fastener-box.glb` | 24 KB | `fastener-box.py` | CC0 1.0 (original work) | boxes of screws, nails, bolts |
+| `items/mug.glb` | 14 KB | `mug.py` | CC0 1.0 (original work) | mugs |
+| `items/snow-globe.glb` | 31 KB | `snow-globe.py` | CC0 1.0 (original work) | snow globe |
+| `items/beach-ball.glb` | 18 KB | `beach-ball.py` | CC0 1.0 (original work) | beach ball |
+| `items/cooler.glb` | 6 KB | `cooler.py` | CC0 1.0 (original work) | cooler, ice chest |
+| `items/beach-umbrella.glb` | 9 KB | `beach-umbrella.py` | CC0 1.0 (original work) | beach umbrella, parasol |
+| `items/sand-bucket.glb` | 15 KB | `sand-bucket.py` | CC0 1.0 (original work) | sand bucket and spade |
+| `items/postcards.glb` | 6 KB | `postcards.py` | CC0 1.0 (original work) | postcards |
+| `items/surf-wax.glb` | 8 KB | `surf-wax.py` | CC0 1.0 (original work) | surf wax |
+| `items/yo-yo.glb` | 9 KB | `yo-yo.py` | CC0 1.0 (original work) | yo-yo |
+| `items/kaleidoscope.glb` | 17 KB | `kaleidoscope.py` | CC0 1.0 (original work) | kaleidoscope |
+| `items/toolbox.glb` | 8 KB | `toolbox.py` | CC0 1.0 (original work) | toolbox |
+| `items/jerry-can.glb` | 9 KB | `jerry-can.py` | CC0 1.0 (original work) | jerry can, fuel can |
+| `items/lantern.glb` | 19 KB | `lantern.py` | CC0 1.0 (original work) | lantern |
+| `items/camera-drone.glb` | 17 KB | `camera-drone.py` | CC0 1.0 (original work) | camera drone |
+| `items/thermos.glb` | 13 KB | `thermos.py` | CC0 1.0 (original work) | thermos, vacuum flask |
+| `items/book.glb` | 5 KB | `book.py` | CC0 1.0 (original work) | books |
+| `items/bluetooth-speaker.glb` | 12 KB | `bluetooth-speaker.py` | CC0 1.0 (original work) | Bluetooth speaker |
+| `items/game-console.glb` | 12 KB | `game-console.py` | CC0 1.0 (original work) | handheld game console (generic design) |
+| `items/terracotta-planter.glb` | 20 KB | `terracotta-planter.py` | CC0 1.0 (original work) | planter, flower pot |
+| `items/battery-pack.glb` | 13 KB | `battery-pack.py` | CC0 1.0 (original work) | pack of AA batteries |
+| `items/beach-towel.glb` | 25 KB | `beach-towel.py` | CC0 1.0 (original work) | towels |
+| `items/watercolour-set.glb` | 18 KB | `watercolour-set.py` | CC0 1.0 (original work) | watercolour paint set |
+| `items/wind-up-frog.glb` | 20 KB | `wind-up-frog.py` | CC0 1.0 (original work) | wind-up frog |
+| `items/puzzle-cube.glb` | 24 KB | `puzzle-cube.py` | CC0 1.0 (original work) | wooden 3D puzzle cube |
+| `items/field-microphone.glb` | 9 KB | `field-microphone.py` | CC0 1.0 (original work) | field microphone |
+| `items/whistle.glb` | 7 KB | `whistle.py` | CC0 1.0 (original work) | whistle |
+| `items/clapperboard.glb` | 8 KB | `clapperboard.py` | CC0 1.0 (original work) | clapperboard |
+| `items/ball-cap.glb` | 7 KB | `ball-cap.py` | CC0 1.0 (original work) | ball cap |
+| `items/surfboard.glb` | 9 KB | `surfboard.py` | CC0 1.0 (original work) | surfboard, longboard (LA) |
+| `items/boogie-board.glb` | 6 KB | `boogie-board.py` | CC0 1.0 (original work) | boogie board (LA) |
+| `items/t-shirt.glb` | 5 KB | `t-shirt.py` | CC0 1.0 (original work) | T-shirts (LA) |
+| `items/throw-blanket.glb` | 10 KB | `throw-blanket.py` | CC0 1.0 (original work) | blankets, throws (LA) |
+| `items/rug.glb` | 14 KB | `rug.py` | CC0 1.0 (original work) | rugs (LA) |
+| `items/star-magnet.glb` | 4 KB | `star-magnet.py` | CC0 1.0 (original work) | Walk of Fame star magnet (LA) |
+| `items/pier-lure.glb` | 10 KB | `pier-lure.py` | CC0 1.0 (original work) | pier lure souvenir (LA) |
+| `items/fedora.glb` | 9 KB | `fedora.py` | CC0 1.0 (original work) | fedora and brimmed hats (LA) |
+| `items/sun-visor.glb` | 5 KB | `sun-visor.py` | CC0 1.0 (original work) | sun visor (LA) |
+| `items/scarf.glb` | 9 KB | `scarf.py` | CC0 1.0 (original work) | scarves |
+| `items/headphones.glb` | 17 KB | `headphones.py` | CC0 1.0 (original work) | headphones, headset (LA) |
+| `items/smartwatch.glb` | 9 KB | `smartwatch.py` | CC0 1.0 (original work) | smartwatch, watches (LA) |
+| `items/workbench.glb` | 7 KB | `workbench.py` | CC0 1.0 (original work) | workbench (0.9 m worktop) |
+| `items/shelving-unit.glb` | 4 KB | `shelving-unit.py` | CC0 1.0 (original work) | shelves, shelving (1.8 m) |
+| `items/bed.glb` | 8 KB | `bed.py` | CC0 1.0 (original work) | bed |
+| `items/trash-can.glb` | 8 KB | `trash-can.py` | CC0 1.0 (original work) | trash can, pedal bin |
+| `items/wheelie-bin.glb` | 6 KB | `wheelie-bin.py` | CC0 1.0 (original work) | wheelie bin, recycling bin |
+| `items/fire-hydrant.glb` | 12 KB | `fire-hydrant.py` | CC0 1.0 (original work) | fire hydrant |
+| `items/barrel.glb` | 10 KB | `barrel.py` | CC0 1.0 (original work) | barrel, cask, keg |
+| `items/wardrobe.glb` | 6 KB | `wardrobe.py` | CC0 1.0 (original work) | wardrobe |
+| `items/washing-machine.glb` | 14 KB | `washing-machine.py` | CC0 1.0 (original work) | washing machine, dryer |
+| `items/steel-pipe.glb` | 4 KB | `steel-pipe.py` | CC0 1.0 (original work) | steel pipe (2 in. schedule 40, 10 ft) |
+| `items/wheelbarrow.glb` | 10 KB | `wheelbarrow.py` | CC0 1.0 (original work) | wheelbarrow |
+| `items/dining-chair.glb` | 7 KB | `dining-chair.py` | CC0 1.0 (original work) | chairs (dining, desk, kitchen) |
 
 ## Code
 

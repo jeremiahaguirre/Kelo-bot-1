@@ -511,7 +511,7 @@ function laBuildStation(W) {
           const bx = p.x - 0.4 + (k ? 0.4 : 0);
           laBox(g, 0.6, 0.08, 2.4, M.steel, bx, PY + 0.69, z);
           laBox(g, 0.5, 0.65, 0.12, M.steel, bx, PY + 0.33, z);
-          laCyl(g, 0.22, 0.2, 0.85, M.concreteDark, bx, PY + 0.42, z + 2.2, 10);
+          laCyl(g, 0.4, 0.36, 1.5, M.concreteDark, bx, PY + 0.75, z + 2.2, 10);   // a waste bin 0.94 m tall, 0.5 m across (was 0.53 m)
         }
         // safety railings at both ends of each platform
         [y0 + 0.5, y1 - 0.5].forEach(ez => {

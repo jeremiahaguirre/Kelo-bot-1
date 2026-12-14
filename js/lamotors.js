@@ -241,10 +241,19 @@ function laParkedCars(W, spots, group) {
         if (!list.length) return;
         const im = new THREE.InstancedMesh(bodyGeo, mats[k], list.length);
         list.forEach((s, i) => { q.setFromAxisAngle(up, s.r); m4.compose(v.set(s.x, s.y || 0.1, s.z), q, sc); im.setMatrixAt(i, m4); });
+        im.instanceMatrix.needsUpdate = true;
+        if (typeof im.computeBoundingSphere === 'function') im.computeBoundingSphere();
+        if (typeof im.computeBoundingBox === 'function') im.computeBoundingBox();
         im.castShadow = true; im.receiveShadow = true; im.userData.laKeep = true;
         group.add(im);
       });
-      [cab, frontWheels, rearWheels].forEach(m => { m.castShadow = true; m.userData.laKeep = true; group.add(m); });
+      [cab, frontWheels, rearWheels].forEach(m => {
+        m.instanceMatrix.needsUpdate = true;
+        if (typeof m.computeBoundingSphere === 'function') m.computeBoundingSphere();
+        if (typeof m.computeBoundingBox === 'function') m.computeBoundingBox();
+        m.castShadow = true; m.userData.laKeep = true;
+        group.add(m);
+      });
     }
 
 function laBuildMotors(W) {
@@ -284,9 +293,16 @@ function laBuildMotors(W) {
       // entrance canopy over the automatic sliding doors
       laBox(g, 6.4, 0.18, 2.2, blue, 46, 4.9, B.z0 - 1.0);
       laBox(g, 0.3, H, B.z1 - B.z0, white, B.x1, H / 2, (B.z0 + B.z1) / 2);
-      laBox(g, sx1 - B.x0, 0.12, B.z1 - B.z0, white, (sx1 + B.x0) / 2, H, (B.z0 + B.z1) / 2);
       const roof = new THREE.Group(); roof.userData.laKeep = true;
       laBox(roof, B.x1 - B.x0 + 0.6, 0.4, B.z1 - B.z0 + 0.6, M.roof, (B.x0 + B.x1) / 2, H + 0.2, (B.z0 + B.z1) / 2);
+      // Showroom ceiling & recessed light panels live on `roof` so laShowRoomOf(shop, true) reveals the interior cleanly
+      laBox(roof, sx1 - B.x0, 0.12, B.z1 - B.z0, white, (sx1 + B.x0) / 2, H - 0.06, (B.z0 + B.z1) / 2, { shadow: false });
+      const litPanel = typeof laShopLampMat === 'function' ? laShopLampMat() : M.white;
+      for (let lx = B.x0 + 5; lx < sx1 - 3; lx += 7.5) {
+        for (let lz = B.z0 + 5; lz < B.z1 - 3; lz += 7.5) {
+          laBox(roof, 2.2, 0.06, 1.4, litPanel, lx, H - 0.14, lz, { shadow: false });
+        }
+      }
       laBox(roof, B.x1 - B.x0, 2.0, 0.4, blue, (B.x0 + B.x1) / 2, H + 1.0, B.z0 - 0.15);
       const ledStrip = laPolNightMat(W, { color: 0x38bdf8, emissive: 0x38bdf8, on: 1.8, day: 0.25 });
       laBox(roof, B.x1 - B.x0, 0.12, 0.1, ledStrip, (B.x0 + B.x1) / 2, H + 0.05, B.z0 - 0.36, { shadow: false });
@@ -294,9 +310,15 @@ function laBuildMotors(W) {
       g.add(roof);
       const name = laPolSignNight(W, 'PACIFIC MOTORS', 24, 2.0, { bg: '#1e4f8a', fg: '#ffffff', on: 1.6, day: 0.3 }); name.position.set((B.x0 + B.x1) / 2 - 10, H + 1.0, B.z0 - 0.37); name.rotation.y = Math.PI; roof.add(name);
       const svc = laPolSignNight(W, 'SERVICE', 7, 1.2, { bg: '#1e4f8a', fg: '#ffffff', on: 1.4, day: 0.2 }); svc.position.set(B.x1 - 10, H + 1.0, B.z0 - 0.37); svc.rotation.y = Math.PI; roof.add(svc);
-      // interior: walls between showroom, offices (two rows with a corridor), restrooms, service reception
-      // (the corridor between the two rows of offices runs through both walls)
-      [62, 88].forEach(x => [[B.z0 + 0.3, 13.5], [17.5, B.z1]].forEach(([az, bz]) => laBox(g, 0.2, H - 0.4, bz - az, white, x, (H - 0.4) / 2, (az + bz) / 2)));
+      // interior: showroom-to-sales-office glass storefront at x = 62 (upper transom on roof so cutaway camera sees the sales counter cleanly),
+      // solid partition at x = 88, and office corridor between rows
+      [[B.z0 + 0.3, 13.5], [17.5, B.z1]].forEach(([az, bz]) => {
+        laBox(g, 0.2, 1.0, bz - az, white, 62, 0.5, (az + bz) / 2);
+        laBox(g, 0.1, 2.8, bz - az, glass, 62, 2.4, (az + bz) / 2, { shadow: false });
+        laBox(g, 0.18, 0.12, bz - az, M.steel, 62, 3.8, (az + bz) / 2);
+        laBox(roof, 0.1, H - 4.2, bz - az, glass, 62, 3.8 + (H - 4.2) / 2, (az + bz) / 2, { shadow: false });
+        laBox(g, 0.2, H - 0.4, bz - az, white, 88, (H - 0.4) / 2, (az + bz) / 2);
+      });
       [71, 80].forEach(x => laBox(g, 0.15, 3.8, 9.0, white, x, 1.9, B.z0 + 4.8));
       [71, 80].forEach(x => laBox(g, 0.15, 3.8, 9.0, white, x, 1.9, B.z1 - 4.8));
       // office fronts on the corridor, a door into each office
@@ -306,10 +328,48 @@ function laBuildMotors(W) {
       [[66.5, B.z0 + 4.5], [75.5, B.z0 + 4.5], [66.5, B.z1 - 4.5], [75.5, B.z1 - 4.5]].forEach(([x, z]) => { laBox(g, 3.0, 0.08, 1.4, desk, x, F + 1.1, z); laBox(g, 2.6, 1.05, 1.2, desk, x, F + 0.52, z); intChairLA(g, x, z + (z < 15 ? 1.4 : -1.4), z < 15 ? Math.PI : 0); });
       // conference table, manager's office
       laBox(g, 5.0, 0.08, 2.2, desk, 84, F + 1.05, B.z1 - 5);
-      // showroom: three cars on the floor (one turning on a plinth), reception desk, waiting lounge
-      const cars = [laCarModel(0xb91c1c), laCarModel(0x1d4ed8, { pickup: true }), laCarModel(0xf8fafc)];
-      [[38, 10, 0.45], [52, 23, 0], [38, 22, -0.25]].forEach(([x, z, r], i) => { cars[i].position.set(x, F, z); cars[i].rotation.y = r; g.add(cars[i]); });
-      laCyl(g, 5.0, 5.0, 0.15, white, 38, F + 0.02, 10, 32);
+      // showroom: three cars on the floor (red sedan rotating on a raised turntable), E-Mobility stand, reception desk, waiting lounge
+      const turntable = new THREE.Group();
+      turntable.name = 'la-motors-turntable';
+      turntable.position.set(38, F, 10);
+      turntable.rotation.y = 0.45;
+      turntable.userData.laKeep = true;
+      const plinthH = 0.16;
+      laCyl(turntable, 4.35, 4.45, plinthH, white, 0, plinthH / 2, 0, 32);
+      laCyl(turntable, 4.48, 4.48, 0.04, M.steel, 0, 0.02, 0, 32);
+      const heroCar = laCarModel(0xb91c1c);
+      heroCar.position.set(0, plinthH, 0);
+      turntable.add(heroCar);
+      g.add(turntable);
+      if (W && Array.isArray(W.ticks)) {
+        W.ticks.push((_t, dt) => { turntable.rotation.y = (turntable.rotation.y + Math.min(0.1, dt || 0.016) * 0.22) % (Math.PI * 2); });
+      }
+      const cars = [laCarModel(0x1d4ed8, { pickup: true }), laCarModel(0xf8fafc)];
+      [[52, 23, 0], [38, 22, -0.25]].forEach(([x, z, r], i) => { cars[i].position.set(x, F, z); cars[i].rotation.y = r; g.add(cars[i]); });
+      // Showroom E-Mobility display pedestal (real-size electric bike ~1.8 m & electric scooter ~1.15 m)
+      const emBaseY = F + 0.14;
+      laBox(g, 3.2, 0.14, 2.8, M.concreteDark, 33.5, F + 0.07, 16.8);
+      // Electric bike on north side of pedestal (z = 16.1, wheel R = 0.54 u = 0.34 m, wheelbase 1.79 u = 1.12 m)
+      const bikeMat = laCarPaint(0x0ea5e9), scootMat = laCarPaint(0xf59e0b), cm = laCarMats();
+      [-0.89, 0.89].forEach(bx => laCyl(g, 0.54, 0.54, 0.12, cm.tyre, 33.5 + bx, emBaseY + 0.54, 16.1, 14, { rx: Math.PI / 2 }));
+      laBox(g, 1.35, 0.12, 0.1, bikeMat, 33.45, emBaseY + 0.92, 16.1, { rz: 0.25 });
+      laBox(g, 0.72, 0.2, 0.14, cm.trim, 33.55, emBaseY + 0.74, 16.1, { rz: 0.45 }); // battery pack
+      laBox(g, 0.07, 0.86, 0.07, M.steel, 33.04, emBaseY + 0.97, 16.1, { rz: 0.27 }); // seat tube & post
+      laBox(g, 0.56, 0.07, 0.07, bikeMat, 32.88, emBaseY + 0.54, 16.1);               // chainstay
+      laBox(g, 0.07, 0.58, 0.07, bikeMat, 32.81, emBaseY + 0.75, 16.1, { rz: -0.76 }); // seatstay
+      laBox(g, 0.1, 1.05, 0.1, M.steel, 34.22, emBaseY + 1.06, 16.1, { rz: 0.18 });   // fork/stem
+      laBox(g, 0.08, 0.08, 0.82, cm.trim, 34.12, emBaseY + 1.56, 16.1);               // handlebars
+      laBox(g, 0.34, 0.08, 0.18, cm.trim, 32.92, emBaseY + 1.38, 16.1);               // saddle
+      // Electric scooter on south side of pedestal (z = 17.45, deck 1.04 u, wheels R = 0.21 u)
+      [-0.58, 0.58].forEach(sx => laCyl(g, 0.21, 0.21, 0.09, cm.tyre, 33.5 + sx, emBaseY + 0.21, 17.45, 12, { rx: Math.PI / 2 }));
+      laBox(g, 1.16, 0.08, 0.26, scootMat, 33.5, emBaseY + 0.28, 17.45);
+      laBox(g, 0.08, 1.48, 0.08, M.steel, 34.04, emBaseY + 1.0, 17.45, { rz: 0.12 });
+      laBox(g, 0.07, 0.07, 0.68, cm.trim, 33.95, emBaseY + 1.72, 17.45);
+      // Grounded signboard posts & backing board bolted to the pedestal's east edge
+      [-0.95, 0.95].forEach(sz => laBox(g, 0.06, 0.74, 0.06, M.steel, 35.04, F + 0.37, 16.8 + sz));
+      laBox(g, 0.08, 0.46, 2.66, M.dark, 35.06, F + 0.56, 16.8);
+      const emSign = laSignPlane('E-MOBILITY · BIKES & SCOOTERS', 2.6, 0.42, { bg: '#0f172a', fg: '#38bdf8' });
+      emSign.position.set(35.11, F + 0.56, 16.8); emSign.rotation.y = Math.PI / 2; g.add(emSign);
       laCounter(g, 56, 8.5, 4.8, 1.4, Math.PI / 2, blue, white);
       // the waiting lounge: chairs looking at the cars
       [13, 16].forEach(z => intChairLA(g, 59, z, -Math.PI / 2));
@@ -330,14 +390,37 @@ function laBuildMotors(W) {
         laBox(g, bayW - 2.0, 0.02, 0.15, M.yellow, cx, F + 0.01, S.z1 - 0.8, { shadow: false });
         if (i < 4) {
           const lift = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4, metalness: 0.5 });
-          [-1, 1].forEach(sd => { laBox(g, 0.55, 5.6, 0.55, lift, cx + sd * 3.2, F + 2.8, (S.z0 + S.z1) / 2); laBox(g, 2.0, 0.15, 0.25, M.steel, cx + sd * 2.3, F + 0.6, (S.z0 + S.z1) / 2 - 1.4); laBox(g, 2.0, 0.15, 0.25, M.steel, cx + sd * 2.3, F + 0.6, (S.z0 + S.z1) / 2 + 1.4); });
-          if (i % 2 === 0) { const c = laCarModel([0x6b7280, 0xe5e7eb][i / 2]); c.position.set(cx, F + (i === 0 ? 1.4 : 0), (S.z0 + S.z1) / 2); c.rotation.y = Math.PI / 2; g.add(c); }
+          const raised = i === 0;
+          const bayCarY = raised ? F + 1.4 : F;
+          // Raised bay 1 lift rubber pads contact the sedan's rocker sill (bayCarY + cl + 0.08) cleanly;
+          // carriage stays clamped at or above workshop floor F on lowered bays
+          const sill = LA_CAR_SPECS.sedan.cl + 0.08;
+          const armY = raised ? bayCarY + sill - 0.12 : F + 0.10;
+          const carriageY = Math.max(F + 0.425, armY + 0.08);
+          [-1, 1].forEach(sd => {
+            laBox(g, 0.55, 5.6, 0.55, lift, cx + sd * 3.2, F + 2.8, (S.z0 + S.z1) / 2);
+            laBox(g, 0.72, 0.85, 0.72, M.steel, cx + sd * 3.2, carriageY, (S.z0 + S.z1) / 2); // lift carriage
+            [-1.4, 1.4].forEach(dz => {
+              laBox(g, 2.0, 0.14, 0.24, M.steel, cx + sd * 2.3, armY, (S.z0 + S.z1) / 2 + dz);
+              laBox(g, 0.32, 0.06, 0.32, M.dark, cx + sd * 1.38, armY + 0.09, (S.z0 + S.z1) / 2 + dz); // rubber lift pad
+            });
+          });
+          if (i % 2 === 0) {
+            const c = laCarModel([0x6b7280, 0xe5e7eb][i / 2]);
+            c.position.set(cx, bayCarY, (S.z0 + S.z1) / 2);
+            c.rotation.y = Math.PI / 2;
+            g.add(c);
+          }
         } else {
           laBox(g, bayW - 2.5, 0.05, 10, new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.2 }), cx, F + 0.02, (S.z0 + S.z1) / 2, { shadow: false });
           laBox(g, 0.35, 3.8, 0.35, M.steel, cx - 4, F + 1.9, S.z0 + 3); laBox(g, 4.2, 0.35, 0.35, M.steel, cx - 2, F + 3.8, S.z0 + 3);
         }
       }
-      laBox(g, 20, 1.0, 1.6, M.steel, 26, F + 0.5, S.z0 + 1.8); laBox(g, 20.1, 0.08, 1.7, desk, 26, F + 1.04, S.z0 + 1.8);
+      laBox(g, 20, 1.0, 1.6, M.steel, 32, F + 0.5, S.z0 + 1.8); laBox(g, 20.1, 0.08, 1.7, desk, 32, F + 1.04, S.z0 + 1.8);
+      // Grounded steel tire rack (uprights, bottom support shelf flush with tire treads at F + 0.35, retaining rails)
+      [9.15, 14.55, 19.95].forEach(rx => [-0.28, 0.28].forEach(rz => laBox(g, 0.1, 1.8, 0.1, M.steel, rx, F + 0.9, S.z0 + 1.2 + rz)));
+      laBox(g, 10.9, 0.08, 0.58, M.steel, 14.55, F + 0.31, S.z0 + 1.2);
+      [-0.26, 0.26].forEach(rz => laBox(g, 10.9, 0.08, 0.08, M.steel, 14.55, F + 0.72, S.z0 + 1.2 + rz));
       for (let k = 0; k < 8; k++) laCyl(g, 0.65, 0.65, 0.4, new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 }), 10 + k * 1.3, F + 1.0, S.z0 + 1.2, 14, { rx: Math.PI / 2 });
       const wroof = new THREE.Group(); wroof.userData.laKeep = true;
       laBox(wroof, S.x1 - S.x0 + 0.6, 0.35, S.z1 - S.z0 + 0.6, M.roof, (S.x0 + S.x1) / 2, HS + 0.18, (S.z0 + S.z1) / 2);
@@ -355,15 +438,35 @@ function laBuildMotors(W) {
       const spots = [];
       for (let row = 0; row < 3; row++) for (let i = 0; i < 16; i++) spots.push({ x: 8 + i * 5.6 + (row % 2) * 0.5, z: 64 + row * 10.5, r: Math.PI / 2 });
       laParkedCars(W, spots, g);
-      // Delivery: a car carrier truck in the south-east unloading area, the wash bay and staff parking
+      // Delivery: grounded car-carrier truck (2.2 m wide trailer, symmetric outer posts clearing 1.84 m sedans, separate wheels) in SE unloading area
       const carrier = new THREE.Group();
-      laBox(carrier, 4.0, 3.6, 2.8, new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 }), 0, 2.4, 0);
-      laBox(carrier, 3.6, 1.4, 2.6, glass, 1.0, 3.6, 0, { shadow: false });
-      laBox(carrier, 18, 0.4, 2.8, M.steel, -11, 1.4, 0); laBox(carrier, 18, 0.3, 2.8, M.steel, -11, 4.4, 0);
-      for (let k = 0; k < 5; k++) laBox(carrier, 0.25, 3.2, 0.25, M.steel, -3 - k * 4, 2.9, 1.3);
-      [[-6, 1.6], [-14, 1.6], [-8, 4.6], [-16, 4.6]].forEach(([x, y], k) => { const c = laCarModel([0xdc2626, 0x2563eb, 0xe5e7eb, 0x111827][k]); c.position.set(x, y, 0); carrier.add(c); });
-      for (let k = 0; k < 4; k++) laCyl(carrier, 0.6, 0.6, 3.0, new THREE.MeshStandardMaterial({ color: 0x111111 }), [-1, -6, -14, -18][k], 0.6, 0, 12, { rx: Math.PI / 2 });
-      carrier.position.set(116, 0.1, 76); carrier.rotation.y = Math.PI / 2;
+      carrier.name = 'la-motors-carrier';
+      const cabPaint = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 });
+      laBox(carrier, 22.0, 0.28, 2.0, M.steel, -9.0, 0.85, 0);              // chassis rails
+      laBox(carrier, 2.8, 2.7, 3.2, cabPaint, 0.2, 2.45, 0);                // tractor cab
+      laBox(carrier, 1.6, 1.45, 2.7, cabPaint, 2.1, 1.82, 0);               // engine hood
+      laBox(carrier, 0.12, 1.15, 2.1, M.steel, 2.94, 1.82, 0);              // chrome grille
+      laBox(carrier, 0.24, 0.36, 3.26, M.steel, 2.98, 0.92, 0);             // front bumper
+      laBox(carrier, 0.1, 1.15, 2.75, glass, 1.56, 3.1, 0, { rz: 0.15, shadow: false }); // windscreen
+      [-1, 1].forEach(sd => {
+        laBox(carrier, 1.6, 0.95, 0.06, glass, 0.4, 3.05, sd * 1.61, { shadow: false });
+        laBox(carrier, 0.08, 0.24, 0.38, cm.head, 2.94, 1.32, sd * 1.08, { shadow: false });
+        laBox(carrier, 0.1, 0.42, 0.14, M.dark, 1.2, 2.95, sd * 1.78, { shadow: false });
+      });
+      laBox(carrier, 18, 0.36, 3.5, M.steel, -11, 1.42, 0);                 // lower deck (top at y = 1.60)
+      laBox(carrier, 18, 0.3, 3.5, M.steel, -11, 4.4, 0);                   // upper deck (top at y = 4.55)
+      for (let k = 0; k < 5; k++) [-1.62, 1.62].forEach(sd => laBox(carrier, 0.22, 3.0, 0.22, M.steel, -3 - k * 4, 2.95, sd));
+      [[-6, 1.6], [-14, 1.6], [-8, 4.55], [-16, 4.55]].forEach(([x, y], k) => { const c = laCarModel([0xdc2626, 0x2563eb, 0xe5e7eb, 0x111827][k]); c.position.set(x, y, 0); carrier.add(c); });
+      const carrierTyre = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.88 });
+      [1.4, -1.8, -14.2, -17.4].forEach(ax => {
+        laCyl(carrier, 0.12, 0.12, 2.7, M.steel, ax, 0.6, 0, 8, { rx: Math.PI / 2 });
+        [-1.36, 1.36].forEach(wz => {
+          laCyl(carrier, 0.6, 0.6, 0.4, carrierTyre, ax, 0.6, wz, 14, { rx: Math.PI / 2 });
+          laCyl(carrier, 0.34, 0.34, 0.42, cm.rim, ax, 0.6, wz, 12, { rx: Math.PI / 2, shadow: false });
+        });
+      });
+      // Positioned in SE unloading bay (lot z 60.4..83.5): clears delivery sign (z = 58) and wash bay (z = 86.26)
+      carrier.position.set(116, 0.1, 63.5); carrier.rotation.y = Math.PI / 2;
       g.add(carrier);
       const dl = laSignPlane('DELIVERY · CAR CARRIER UNLOADING', 10, 1.0, { bg: '#334155' }); dl.position.set(114, 3.0, 58); dl.rotation.y = Math.PI; g.add(dl);
       laBox(g, 14, 5.0, 12, new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.6 }), 116, 2.5, d - 8);
@@ -378,19 +481,21 @@ function laBuildMotors(W) {
         laCyl(g, 0.1, 0.14, 7.2, M.steel, lx, 3.6, 58.6, 8);
         laBox(g, 1.2, 0.18, 0.5, lotLamp, lx, 7.25, 59.0, { shadow: false });
       });
-      // palms round the display lot
-      W.palmExtra = (W.palmExtra || []).concat([[2, 2], [2, 26], [28, 2], [16, 29]].map(([x, z]) => ({ x: Fr.x0 + x, z: Fr.z0 + z })));
+      // palms round the four corners of the front display lot (all clear of showroom B and workshop S)
+      W.palmExtra = (W.palmExtra || []).concat([[2, 2], [2, 26], [28, 2], [28, 26]].map(([x, z]) => ({ x: Fr.x0 + x, z: Fr.z0 + z })));
       laMergeStatic(g);
       W.group.add(g);
       W.roofs = W.roofs || [];
       W.roofs.push({ roof, group: g }, { roof: wroof, group: g, tag: 'workshop' });
-      // the shop: lot-local points
+      // the shop: lot-local points (lightAt centers W.roomLight inside the showroom; camOut < 0 views from Ocean Ave front)
       const shop = {
-        id: 'motors', name: 'Pacific Motors', g, frame: g, door: { x: 46, z: -0.4 }, entryIn: { x: 46, z: 4.5 },
-        counter: { x: 68.8, z: B.z0 + 6.5, faceY: Math.PI, via: [{ x: 46, z: 14.5 }, { x: 56, z: 14.5 }, { x: 68.8, z: 14.5 }] },
+        id: 'motors', name: 'Pacific Motors', g, frame: g, H,
+        lightAt: { x: 46, z: 15.5, y: 6.2 }, lightPower: 65, camH: 18, camOut: -10,
+        door: { x: 46, z: -0.4 }, entryIn: { x: 46, z: 4.5 },
+        counter: { x: 68.8, z: B.z0 + 6.5, faceY: Math.PI, via: [{ x: 46, z: 14.5 }, { x: 68.8, z: 14.5 }] },
         browse: [
-          { x: 45.0, z: 10.0, faceY: -Math.PI / 2, via: [{ x: 46, z: 4.5 }], reach: { x: 43.0, y: 1.6, z: 10.0 }, items: ['pm-ebike', 'pm-scooter'] },
-          { x: 47.0, z: 19.5, faceY: Math.PI / 2 - 0.6, via: [{ x: 46, z: 4.5 }], reach: { x: 49.5, y: 1.6, z: 21.5 }, items: ['pm-pickup'] }
+          { x: 36.2, z: 16.8, faceY: -Math.PI / 2, via: [{ x: 46, z: 16.8 }], reach: { x: 34.4, y: 1.5, z: 16.8 }, items: ['pm-ebike', 'pm-scooter'] },
+          { x: 47.0, z: 19.5, faceY: Math.PI / 2 - 0.6, via: [{ x: 46, z: 16.8 }], reach: { x: 49.5, y: 1.6, z: 21.5 }, items: ['pm-pickup'] }
         ],
         catalog: [
           { id: 'pm-pickup', name: 'Pacific Motors pickup truck', price: 24900, kind: 'vehicle', model: 'Pickup truck' },
@@ -403,29 +508,51 @@ function laBuildMotors(W) {
       W.done.motors = true;
       laPlace(W, 'motors', 'Pacific Motors', { x: Fr.x0 + 46, z: Fr.z0 - 1.6, y: LA_CURB });
       laShopActivity('motors', 0.6);
-      // sitting in a showroom car: a little dream
+      // sitting in the showroom waiting lounge, admiring the cars
       if (!LA_ACTIVITIES.some(a => a.key === 'motors:lounge')) LA_ACTIVITIES.push({
         key: 'motors:lounge', place: 'motors', weight: () => 0.5,
         async run(W2) {
           await laGoTo('motors', W2);
-          const s = W2.shops.motors, P = (x, z, y) => { const p = laShopToLocal(s, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.06 }; };
-          laShowRoomOf(s, true);
-          await laWalkLocal([P(46, -0.4, LA_CURB), P(46, 4.5), P(57.5, 13)]);
-          laFace(laShopYaw(s, -Math.PI / 2));
-          await laWait(300);
-          // into the lounge chair, looking at the cars
-          const seatW = P(59, 13);
-          indoorTrip.pos.x = seatW.x + LA_ORIGIN.x; indoorTrip.pos.z = seatW.z + LA_ORIGIN.z;
-          indoorTrip.pos.y = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
-          indoorTrip.pose = () => keloAction('sit');
-          state.speechBubble = 'One day, maybe. That red one\'s my favourite.';
-          await laWait(6000);
-          indoorTrip.pose = null;
-          const out = P(57.5, 13);
-          indoorTrip.pos.x = out.x + LA_ORIGIN.x; indoorTrip.pos.z = out.z + LA_ORIGIN.z; indoorTrip.pos.y = out.y;
-          await laWait(1200);
-          await laWalkLocal([P(46, 4.5), P(46, -0.4, LA_CURB)]);
-          laShowRoomOf(s, false);
+          const s = W2 && W2.shops && W2.shops.motors;
+          if (!s) return;
+          const P = (x, z, y) => { const p = laShopToLocal(s, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.06 }; };
+          const line = 'One day, maybe. That red one\'s my favourite.';
+          const easePos = async (ax, ay, az, bx, by, bz, ms) => {
+            const step = k => {
+              const e = k * k * (3 - 2 * k);
+              indoorTrip.pos.x = ax + (bx - ax) * e;
+              indoorTrip.pos.y = ay + (by - ay) * e;
+              indoorTrip.pos.z = az + (bz - az) * e;
+            };
+            if (typeof laTween === 'function') await laTween(ms, step);
+            else step(1);
+          };
+          let inside = false;
+          try {
+            laShowRoomOf(s, true);
+            inside = true;
+            // Route down the centre aisle (x = 46) to z = 13 before turning east so Kelo clears the reception desk (x 55.3..56.7, z 6.1..10.9)
+            await laWalkLocal([P(46, -0.4, LA_CURB), P(46, 4.5), P(46, 13), P(57.5, 13)]);
+            laFace(laShopYaw(s, -Math.PI / 2));
+            await laWait(300);
+            // ease smoothly back into the lounge chair, looking at the cars
+            const standW = P(57.5, 13), seatW = P(59, 13);
+            const sx = standW.x + LA_ORIGIN.x, sy = standW.y, sz = standW.z + LA_ORIGIN.z;
+            const tx = seatW.x + LA_ORIGIN.x, ty = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), tz = seatW.z + LA_ORIGIN.z;
+            indoorTrip.pose = () => keloAction('sit');
+            await easePos(sx, sy, sz, tx, ty, tz, 480);
+            state.speechBubble = line;
+            await laWait(6000);
+            indoorTrip.pose = null;
+            await easePos(tx, ty, tz, sx, sy, sz, 420);
+            if (state.speechBubble === line) state.speechBubble = '';
+            await laWait(800);
+            await laWalkLocal([P(46, 13), P(46, 4.5), P(46, -0.4, LA_CURB)]);
+          } finally {
+            if (typeof indoorTrip !== 'undefined' && indoorTrip) indoorTrip.pose = null;
+            if (typeof state !== 'undefined' && state && state.speechBubble === line) state.speechBubble = '';
+            if (inside && typeof laWorld !== 'undefined' && laWorld && typeof laShowRoomOf === 'function') laShowRoomOf(s, false);
+          }
         }
       });
     }

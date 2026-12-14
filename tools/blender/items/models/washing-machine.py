@@ -1,0 +1,15 @@
+# Front-loading washing machine: 0.6 x 0.6 m, 0.85 m tall, round door and a control panel.
+import sys, os, math; sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from kelo_lib import *
+reset()
+white = mat('enamel', (0.94, 0.94, 0.95), metal=0.1, rough=0.35)
+grey = mat('panel', (0.55, 0.57, 0.6), rough=0.4)
+glass = mat('door', (0.2, 0.25, 0.3), metal=0.3, rough=0.05)
+chrome = mat('chrome', (0.8, 0.8, 0.82), metal=1.0, rough=0.25)
+box((0.6, 0.6, 0.85), loc=(0, 0, 0.425), m=white, bevel=0.01)
+box((0.58, 0.01, 0.1), loc=(0, -0.3, 0.78), m=grey)
+cyl(0.025, 0.02, loc=(0.18, -0.31, 0.78), m=chrome, rot=(math.pi / 2, 0, 0), verts=16)
+torus(0.17, 0.025, loc=(0, -0.305, 0.42), m=chrome, rot=(math.pi / 2, 0, 0), maj=28, mn=6)
+cyl(0.15, 0.02, loc=(0, -0.3, 0.42), m=glass, rot=(math.pi / 2, 0, 0), verts=28)
+box((0.2, 0.01, 0.05), loc=(-0.15, -0.305, 0.78), m=glass)
+export('washing-machine')

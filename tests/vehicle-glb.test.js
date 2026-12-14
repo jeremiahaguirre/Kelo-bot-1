@@ -179,6 +179,12 @@ const MODELS = {
     // a hybrid bike: 700c wheels 0.725 m across, 1.06 m wheelbase, saddle 0.94 m up, bars 0.62 m wide
     size: { len: [1.7, 1.85], height: [0.9, 1.0], width: [0.55, 0.7] },
     wheelbase: 1.0625, frontWheel: 'wheel_F', rearWheel: 'wheel_R'
+  },
+  'snowmobile.glb': {
+    builder: 'snowmobileModel',
+    pivots: { seat: [-0.6 / U, (1.11 - 0.3) / U, 0] },
+    // Ski-Doo MXZ (BRP): 2.925 m long, 1.211 m wide, 1.267 m high, 1.09 m ski stance
+    size: { len: [2.85, 3.1], height: [1.18, 1.3], width: [1.15, 1.27] }
   }
 };
 

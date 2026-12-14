@@ -274,3 +274,14 @@ test('Museum front steps: two even real rises (0.156 m) and a 0.31 m tread, and 
   assert.ok(tread / 1.6 >= 0.28, `tread ${tread / 1.6} m`);
   assert.ok(bs.includes('{ x: 0, z: 4.75, y: 0.25 }, { x: 0, z: 4.25, y: 0.5 }'), 'the walk-in points are on the step and the base');
 });
+
+test('Valley Station: stairs (rise at most 0.19 m, 0.28 m treads) instead of a 1:5.8 ramp, and one platform height everywhere', () => {
+  const rw = fs.readFileSync(path.join(ROOT, 'js', 'railway.js'), 'utf8');
+  assert.ok(rw.includes('const RAIL_STAIR_TREAD = 0.28 * SITE.unitsPerMetre, RAIL_STAIR_MAX_RISE = 0.19 * SITE.unitsPerMetre;'));
+  assert.ok(/n = Math\.max\(2, Math\.ceil\(\(platformY - g\) \/ RAIL_STAIR_MAX_RISE\)\);/.test(rw) && /rise = \(platformY - g\) \/ n;/.test(rw), 'equal rises, none over 0.19 m');
+  assert.ok(!/ramp\.rotation\.x = Math\.atan2\(rise, rl\)/.test(rw), 'the steep ramp is gone');
+  // laHomeStationSpot's platform height is the drawn one (rail top + 1.1 m), not track + 0.69 m
+  assert.ok(/laHomeStationSpot[^\n]*\+ RAIL_TOP \+ RAIL_PLATFORM_H,/.test(rw));
+  const lt = fs.readFileSync(path.join(ROOT, 'js', 'latrip.js'), 'utf8');
+  assert.ok(lt.includes('y: p.y !== undefined ? p.y : i === st.ramp.length - 1 ? py'), 'his walk takes each step\'s height');
+});

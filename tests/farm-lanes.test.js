@@ -208,3 +208,31 @@ describe('the grain dryer stands in the yard by the bins (both sites)', () => {
     }
   });
 });
+
+describe('nothing stands on a farm road (both sites)', () => {
+  it('no building, stage-2 building or stage-2 enclosure footprint overlaps the lane or a farm track', () => {
+    for (const site of [0, 1]) {
+      const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/seasons.js', 'js/agenda.js', 'js/farmdata.js', 'js/farmland.js'], {});
+      const r = JSON.parse(runInCtx(ctx, `(() => {
+        state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES[${site}] }; state.farm.land.lane = 1;
+        const lane = farmLanePoints(), segs = farmTrackSegs();
+        for (let i = 1; i < lane.length; i++) segs.push([...lane[i - 1], ...lane[i], 4.8]);
+        const W = (xm, dm) => farmWorld(xm, dm), rects = {};
+        Object.entries(FARM_BUILDINGS).forEach(([k, b]) => { rects[k] = [b.at[0] - b.w / 2, b.at[0] + b.w / 2, b.at[1] - b.d / 2, b.at[1] + b.d / 2]; });
+        ['pen', 'run', 'pasture', 'orchard'].forEach(k => { const a = FARM2_LAYOUT[k]; rects[k] = [a.x0, a.x1, a.d0, a.d1]; });
+        const hits = [];
+        for (const [k, [x0, x1, d0, d1]] of Object.entries(rects)) {
+          const a = W(x0, d0), b = W(x1, d1), R = { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) };
+          for (const [ax, az, bx, bz, w] of segs) {
+            const L = Math.hypot(bx - ax, bz - az), hw = w / 2;
+            // (the road's footprint: points along its centre line every 0.5 u, each with its half width round it)
+            for (let s = 0; s <= L; s += 0.5) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; if (x > R.x0 - hw && x < R.x1 + hw && z > R.z0 - hw && z < R.z1 + hw) { hits.push(k); s = L; } }
+          }
+        }
+        return JSON.stringify({ segs: segs.length, hits: [...new Set(hits)] });
+      })()`));
+      assert.ok(r.segs >= 3);
+      assert.deepEqual(r.hits, [], `site ${site}`);
+    }
+  });
+});

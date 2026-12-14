@@ -553,6 +553,19 @@ function farmInstancedBounds(mesh) {
     }
 
 // The lane's gravel and the farm roads (one mesh), drawn as built
+// The farm's own tracks inside the fence, as [ax, az, bx, bz, width] (units): the gate track, the field road and
+// (west site) the south headland track
+function farmTrackSegs() {
+      const S = farmSite(), segs = [];
+      if (!S) return segs;
+      // (the gate track: from the gate on the east site; on the west site, whose gate is at the far corner, only the
+      // yard's own stretch from the field road to the hauler's turn)
+      const a = farmWorld(S.id === 'west' ? 44 : 0, FARM_GATE_DM), b = farmWorld(FARM_FIELD_ROAD_XM, FARM_GATE_DM), c = farmWorld(FARM_FIELD_ROAD_XM, 214);
+      segs.push([a.x, a.z, b.x, b.z, 4.8], [b.x, b.z, c.x, c.z, 4]);
+      // (west site: the headland track from the gate along the south fence to the field road)
+      if (S.id === 'west') { const g = farmGatePoint(), h = farmWorld(FARM_FIELD_ROAD_XM, FARM_HEADLAND_DM); segs.push([g.x, g.z, h.x, h.z, 4.8], [h.x, h.z, b.x, b.z, 4.8]); }
+      return segs;
+    }
 function farmBuildLane() {
       const S = farmSite();
       if (!S) return;
@@ -569,12 +582,7 @@ function farmBuildLane() {
         segs.push([ax, az, ax + (bx - ax) * k, az + (bz - az) * k, 4.8]);
         run += len;
       }
-      if (F.lane >= 1) {
-        const a = farmWorld(0, FARM_GATE_DM), b = farmWorld(FARM_FIELD_ROAD_XM, FARM_GATE_DM), c = farmWorld(FARM_FIELD_ROAD_XM, 214);
-        segs.push([a.x, a.z, b.x, b.z, 4.8], [b.x, b.z, c.x, c.z, 4]);
-        // (west site: the headland track from the gate along the south fence to the field road)
-        if (S.id === 'west') { const g = farmGatePoint(), h = farmWorld(FARM_FIELD_ROAD_XM, FARM_HEADLAND_DM); segs.push([g.x, g.z, h.x, h.z, 4.8], [h.x, h.z, b.x, b.z, 4.8]); }
-      }
+      if (F.lane >= 1) segs.push(...farmTrackSegs());
       const pos = [], idx = [];
       segs.forEach(([ax, az, bx, bz, w]) => {
         const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / (len || 1), uz = (bz - az) / (len || 1), nx = -uz * w / 2, nz = ux * w / 2;

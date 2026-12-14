@@ -20,15 +20,18 @@ const REAL_MODELS = [
   { re: /toy car|model car\b|matchbox car|race car toy|remote.control car|\brc car\b/, file: 'toy-car.glb', metres: 0.2 },
   { re: /^(?!.*\b(toy|model|cable|street|tram|rail|dump|keys?|battery|wash|seat|charger|wax|jack|remote|rc)\b).*\b(car|automobile|sedan)\b/, file: 'car.glb', metres: 4.5 },
   { re: /sunglasses|shades\b/, file: 'sunglasses.glb', metres: 0.145 },
-  { re: /armchair|arm chair|wingback/, file: 'armchair.glb', metres: 0.83 },
-  { re: /^(?!.*\b(arm|high|deck|lawn|camp)).*\bchairs?\b/, file: 'chair.glb', metres: 0.83 },
+  // chair.glb and armchair.glb share a lounge-chair shape: at 1.06 m wide the seat is a real 0.45 m high (it
+  // was 0.35 m at 0.83) and the back 0.88 m
+  { re: /armchair|arm chair|wingback/, file: 'armchair.glb', metres: 1.06 },
+  { re: /^(?!.*\b(arm|high|deck|lawn|camp)).*\bchairs?\b/, file: 'chair.glb', metres: 1.06 },
   { re: /leather (sofa|couch)|wooden (sofa|couch)/, file: 'leather-sofa.glb', metres: 2.2 },
   { re: /\bsofa\b|\bcouch\b|loveseat|settee/, file: 'velvet-sofa.glb', metres: 2.1 },
   { re: /^(?!.*(wood|walnut|oak|maple|pine|cherry|handmade|step)).*(\bpouf\b|ottoman|footstool|beanbag)/, file: 'pouf.glb', metres: 0.55 },
   { re: /stained.?glass (lamp|light)|tiffany lamp/, file: 'stained-glass-lamp.glb', metres: 0.6 },
   { re: /barn lamp|pendant lamp|hanging lamp|ceiling lamp/, file: 'barn-lamp.glb', metres: 0.36 },
   { re: /desk lamp|table lamp|reading lamp|floor lamp|\blamp\b(?!.*(post|head|socket|holder|shade|cord|kit))/, file: 'table-lamp.glb', metres: 0.5 },
-  { re: /lamp ?post|street ?lamp|street ?light|lantern post/, file: 'street-lantern.glb', metres: 2.6 },
+  // a 4 m column, the standard height for a pedestrian and residential street lantern (was 2.6 m)
+  { re: /lamp ?post|street ?lamp|street ?light|lantern post/, file: 'street-lantern.glb', metres: 4.0 },
   { re: /^(?!.*magnet).*(fridge|refrigerator|freezer|cooler cabinet)/, file: 'fridge.glb', metres: 2.0 },
   { re: /house ?plant|potted plant|pot plant|plant pot|\bfern\b|indoor plant/, file: 'house-plant.glb', metres: 0.75 },
   { re: /^(?!.*(seed|bulb|press|\bpot\b|planter|\bbed\b|hand-?blown|glass vase|printed|shards|turned|blank)).*(\bvase\b|bouquet|\bflowers?\b)/, file: 'vase-of-flowers.glb', metres: 0.35 },

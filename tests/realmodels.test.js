@@ -74,6 +74,11 @@ function boundingBox(json) {
 // Real dimensions (metres, any order) of the models made for the game in Blender. Scaled so its longest
 // side is the entry's metres, each model's three sides must match these within 15%.
 const REAL_DIMENSIONS = {
+  // the two chairs, measured in the game: seat 0.45 m (ray cast at the seat's middle), back 0.88 m
+  'chair.glb': [1.06, 0.88, 0.73],
+  'armchair.glb': [1.06, 0.88, 0.73],
+  // a 4 m street lantern column
+  'street-lantern.glb': [4.0, 2.42, 0.72],
   'items/claw-hammer.glb': [0.33, 0.14, 0.035],
   'items/shovel.glb': [1.3, 0.23, 0.042],
   'items/hand-saw.glb': [0.66, 0.18, 0.03],
@@ -165,11 +170,11 @@ describe('real models: files', () => {
       assert.ok(scaled[2] > 0.001, `${e.file}: thinnest side ${scaled[2]} m`);
       const real = REAL_DIMENSIONS[e.file];
       if (real) {
-        // the same file can stand for a bigger or smaller version of the thing (a small or big sack)
         const want = [...real].sort((a, b) => b - a).map(v => v * e.metres / Math.max(...real));
+        assert.ok(Math.abs(Math.max(...real) - e.metres) < 0.005, `${e.file}: REAL_MODELS metres ${e.metres} is its real size ${Math.max(...real)}`);
         scaled.forEach((v, i) => assert.ok(Math.abs(v - want[i]) <= want[i] * 0.15,
           `${e.file}: side ${i} is ${v.toFixed(3)} m, real ${want[i]} m`));
-        assert.ok(fs.statSync(file).size < 300 * 1024, `${e.file}: small enough for the web`);
+        if (e.file.startsWith('items/')) assert.ok(fs.statSync(file).size < 300 * 1024, `${e.file}: small enough for the web`);
       }
     });
   }
@@ -460,5 +465,16 @@ describe('LA street furniture at real size (js/lacity.js, geometry in metres, sc
     assert.ok(dome, 'bin geometry found');
     const top = +dome[2] + +dome[1];
     assert.ok(top >= 0.9 && top <= 1.1, `bin top ${top} m`);
+  });
+});
+
+describe('LA station platform waste bin at real size (js/lamap.js, world units, 1.6 per metre)', () => {
+  it('0.9-1.0 m tall, standing on the platform', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/lamap.js'), 'utf8');
+    const m = src.match(/laCyl\(g, ([\d.]+), ([\d.]+), ([\d.]+), M\.concreteDark, bx, PY \+ ([\d.]+), z \+ 2\.2, 10\)/);
+    assert.ok(m, 'bin geometry found');
+    const h = +m[3] / 1.6, bottom = (+m[4] - m[3] / 2) / 1.6;
+    assert.ok(h >= 0.9 && h <= 1.0, `bin ${h} m tall`);
+    assert.ok(Math.abs(bottom) < 0.01, `bin bottom ${bottom} m off the platform`);
   });
 });

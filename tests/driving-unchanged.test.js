@@ -80,3 +80,37 @@ describe('driving: the rig is not clipped by its own footprint or its load', () 
     assert.deepEqual([...r.wall], [0, 0]);
   });
 });
+
+// (pit approach) a work spot is moved onto ground the machine can really stop on, so the route planner never
+// slides the goal somewhere else and the arrival check then fails
+describe('driving: drvOpenSpotNear', () => {
+  it('a spot in a steep hole is moved out of it, within reach; an open spot stays; none in reach gives null', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/vehicles.js']);
+    runInCtx(ctx, `
+      var PATH_CELL = 0.75, PATH_MIN_X = -62, PATH_MIN_Z = -176, PATH_COLS = 200, PATH_ROWS = 260;
+      var worldObstacles = [];
+      function obstacleProbe(o, x, z) { return { d: 99 }; }
+      function obstacleHoldsTarget() { return false; }
+      function pathOffGrid() { return false; }
+      // a hole 2.6 deep with steep walls, radius 2.5, at (10, -20)
+      function getAnalyticalGroundHeight(x, z) { const d = Math.hypot(x - 10, z + 20); return d < 2.5 ? -2.6 * (1 - Math.pow(d / 2.5, 4)) : 0; }
+    `);
+    runInCtx(ctx, fs.readFileSync(path.join(__dirname, '..', 'js/driving.js'), 'utf8'));
+    const r = runInCtx(ctx, `(() => {
+      pathBlockedGrid = () => new Uint8Array(PATH_COLS * PATH_ROWS);
+      drvOtherVehicles = () => [];
+      const v = { id: 't', name: 'Dump truck', x: 0, z: 0 };
+      vehicleMeshes.t = {};
+      drvSize = () => ({ v, half: 1.2, len: 5 });
+      const inHole = drvOpenSpotNear(v, { x: 11, z: -20 }, 4);
+      const open = drvOpenSpotNear(v, { x: 20, z: -20 }, 4);
+      const none = drvOpenSpotNear(v, { x: 10, z: -20 }, 1);
+      const bad = p => drvTerrainWide(Math.max(0, Math.round((1.2 - 0.25) / PATH_CELL)))[drvCell(p.x, p.z)];
+      return { inHole, d: inHole && Math.hypot(inHole.x - 11, inHole.z + 20), holeBad: bad({ x: 11, z: -20 }), spotBad: inHole && bad(inHole), open, none };
+    })()`);
+    assert.equal(r.holeBad, 1, 'the target really is in bad ground');
+    assert.ok(r.inHole && r.spotBad === 0 && r.d <= 4, JSON.stringify(r));
+    assert.deepEqual({ ...r.open }, { x: 20, z: -20 });
+    assert.equal(r.none, null);
+  });
+});

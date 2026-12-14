@@ -11,6 +11,7 @@
 // Each shift cuts the face further back; every few shifts a new bench is opened, and the ground shows it
 // (terraces with rock faces cut into the hillside, js/siteterrain.js reads quarryCutAt).
 
+let quarryNoBlastDiaryKey = '';   // the last "No blast today" diary line written (world day | reason)
 const QUARRY_PLAN = [
   ['research', 'Research how a quarry is run'], ['gear', 'Get the drill, explosives, machines and crusher'],
   ['survey', 'Survey and stake the benches'], ['strip', 'Strip the topsoil off the rock (excavator)'],
@@ -550,7 +551,9 @@ async function quarryShift() {
         if (!(res && res.ok)) {
           const why = String((res && res.why) || 'it was not safe to fire').slice(0, 80);
           // (a diary line only: the quarry's log is the record of shifts done)
-          if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'No blast today', location: 'The Stone Quarry', mood: '🧨 No blast today', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, I didn't fire the quarry face: ${why}. The explosives stay locked in the box until it is safe.` });
+          // (once per world day per reason: a face refused shift after shift is not a new diary page each time)
+          const dayKey = (typeof worldNow === 'function' ? worldNow().day : 0) + '|' + why;
+          if (Array.isArray(state.diaryEntries) && quarryNoBlastDiaryKey !== dayKey && (quarryNoBlastDiaryKey = dayKey)) state.diaryEntries.unshift({ time: 'No blast today', location: 'The Stone Quarry', mood: '🧨 No blast today', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, I didn't fire the quarry face: ${why}. The explosives stay locked in the box until it is safe.` });
           return 'blast refused: ' + why;
         }
         quarryConsumeExplosive();

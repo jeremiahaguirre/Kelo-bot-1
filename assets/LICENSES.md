@@ -66,7 +66,7 @@ them into the game's own trees and plants (the game's materials and painted leaf
 
 | File | Size | Made by | Licence | Used for |
 |---|---|---|---|---|
-| `nature/broadleaf.glb` | 256 KB | original (tools/blender/nature/trees.py) | CC0 1.0 | valley broadleaf trees, planted trees, LA street trees (3 shapes) |
+| `nature/broadleaf.glb` | 269 KB | original (tools/blender/nature/trees.py) | CC0 1.0 | valley broadleaf trees, planted trees, LA street trees (3 shapes), the meadows' far trees (1 light shape) |
 | `nature/fir.glb` | 55 KB | original (tools/blender/nature/trees.py) | CC0 1.0 | Douglas firs (2 shapes) |
 | `nature/rocks.glb` | 38 KB | original (tools/blender/nature/rocks.py) | CC0 1.0 | valley boulders (3 shapes), lakeside pebbles (2 shapes) |
 | `nature/orchard.glb` | 42 KB | original (tools/blender/nature/orchard.py) | CC0 1.0 | the farm's apple and cherry trees (trunk, stake, canopy, fruit, blossom) |

@@ -1476,6 +1476,7 @@ function buildCafe3D() {
           const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.95, 5), reedMat);
           reed.position.set(rx + 0.4, ry + 0.45, rz + 0.35); reed.rotation.z = Math.sin(rx) * 0.12; reed.castShadow = false;
           streetProps.add(reed);
+          if (typeof natureReed === 'function') natureReed(reed, ry); // a real-size cattail clump once loaded (js/naturemodels.js)
         }
       }
       scene.add(streetProps);

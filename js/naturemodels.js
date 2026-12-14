@@ -26,7 +26,9 @@ const NATURE_MODELS = {
   // the farm's tall-spindle orchard tree (one shape, instanced; js/naturefarm.js)
   orchard: { file: 'orchard.glb', shapes: [''], metres: 3.1 },
   // the farm's crop clumps, one per crop and growth look (js/naturefarm.js); metres: corn, the tallest
-  crops: { file: 'crops.glb', shapes: [''], metres: 2.66, clumps: true }
+  crops: { file: 'crops.glb', shapes: [''], metres: 2.66, clumps: true },
+  // meadow shrubs (1.56 m) and lakeside reeds (cattails to 1.7 m)
+  plants: { file: 'plants.glb', shapes: [''], metres: 1.56, custom: true }
 };
 // The drawn trees' own heights in their model units (js/realism.js): a broadleaf is about 3.2 tall before
 // js/scatter.js varies it; a fir is as tall as its builder was asked (2nd argument).
@@ -264,6 +266,46 @@ if (typeof buildMeadowTrees3D === 'function') {
     };
 }
 
+// --- Meadow shrubs and field rocks (js/meadowlife.js): instanced per cell -----------------------------------------
+// Shrubs take the Blender shrub at real size (1.56 m tall and 2.4 m across before each one's own 0.6-1.5x size:
+// the drawn ones were about 0.3-0.9 m tall); field rocks take the Blender boulder at the drawn rock's size (2 units
+// across before each one's size). Materials, spots, sizes, turns and colours stay.
+if (typeof buildMeadowLife3D === 'function') {
+  const natureDrawnMeadowLife = buildMeadowLife3D;
+  buildMeadowLife3D = function () {
+      const out = natureDrawnMeadowLife.apply(this, arguments);
+      const cells = typeof meadowLife !== 'undefined' && meadowLife.cells ? meadowLife.cells.map(c => c.mesh) : [];
+      const swap = (name, kind, make) => {
+        const list = cells.filter(m => m && m.name === name);
+        if (list.length) natureWhenLoaded(kind, parts => { const g = make(parts); if (g) list.forEach(m => { m.geometry = g; m.userData.natureModel = name; m.computeBoundingSphere(); }); });
+      };
+      swap('meadowShrubs', 'plants', parts => natureShapedPart(parts, 'shrub', 'meadow', NATURE_UPM, f => f * 0.35));
+      swap('meadowRocks', 'boulder', parts => natureShapedPart(parts, 'boulder_a', 'meadow', 2 / NATURE_MODELS.boulder.metres, null));
+      return out;
+    };
+}
+
+// --- Lakeside reeds (js/scene.js): a cattail clump at real size in place of each drawn reed stalk ---------------
+let natureReedHeadMat = null;
+function natureReed(mesh, groundY) {
+      if (!mesh) return;
+      natureWhenLoaded('plants', parts => {
+        const leaves = natureShapedPart(parts, 'reeds_leaves', 'u', NATURE_UPM, f => f * f * 0.5);
+        const heads = natureShapedPart(parts, 'reeds_heads', 'u', NATURE_UPM, f => f * f * 0.5);
+        if (!leaves || !heads) return;
+        NATURE_KEEPS_PLACE.add(mesh);
+        natureSetGeometry(mesh, leaves, 1);
+        mesh.rotation.set(0, mesh.rotation.z * 10, 0);
+        mesh.position.y = groundY;
+        if (!natureReedHeadMat) natureReedHeadMat = new THREE.MeshStandardMaterial({ color: 0x5a3a1e, roughness: 0.9 });
+        const h = new THREE.Mesh(heads, natureReedHeadMat);
+        h.userData.sharedGeometry = true;
+        mesh.add(h);
+        mesh.userData.natureModel = 'reeds';
+        natureRefit(mesh);
+      });
+    }
+
 // --- Real size (Jeremiah, 2026-12-14: "real size") -------------------------------------------------------------
 // The valley's broadleafs were drawn about 3.2 units (2 m) tall. They are shown at the real tree's size instead:
 // NATURE_TREE_REAL_K times the drawn size (a broadleaf about 8 m). Set NATURE_TREE_REAL_K = 1 to go back.
@@ -307,6 +349,17 @@ if (typeof buildValleyScenery3D === 'function') {
       const out = natureDrawnValley.apply(this, arguments);
       try { natureRealSizeValleyTrees(); } catch (err) { console.warn('nature real size', err); }
       return out;
+    };
+}
+
+// The hills' Douglas firs (js/realism.js buildDistantForest, spots from js/scene.js): drawn 7.5-15 m tall, real
+// forest firs 20-35 m (the spot list's own note says 13-27 m). NATURE_FOREST_REAL_K brings them to 13.5-27 m; 1 reverts.
+const NATURE_FOREST_REAL_K = 1.8;
+if (typeof buildDistantForest === 'function') {
+  const natureDrawnForest = buildDistantForest;
+  buildDistantForest = function (spots) {
+      if (Array.isArray(spots) && NATURE_FOREST_REAL_K !== 1) spots = spots.map(s => (Array.isArray(s) ? [s[0], s[1], s[2], s[3] * NATURE_FOREST_REAL_K].concat(s.slice(4)) : s));
+      return natureDrawnForest.call(this, spots);
     };
 }
 

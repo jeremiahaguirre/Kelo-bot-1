@@ -394,6 +394,8 @@ function drvSpotBlocked(x, z, me, pad) {
       if (drvBadGround(x, z)) return true;
       if (typeof worldObstacles !== 'undefined') for (const o of worldObstacles) {
         if (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, state.targetPos)) continue;
+        // (its own parked footprint, still listed a moment after he climbs in, and the machine on its deck: not in the way)
+        if (o.parkedMachine && me && me.v && (o.parkedMachine === me.v.id || (me.v.load && o.parkedMachine === me.v.load))) continue;
         if (obstacleProbe(o, x, z).d < pad) return true;
       }
       return drvOtherVehicles(me).some(b => drvInBox(b, x, z, pad));
@@ -511,13 +513,8 @@ function drvArticStep(m, err, p, dist, dt, me) {
 // use or inside something solid, as [x, z], or null
 function drvArticClipped(me, p, heading) {
       const pts = typeof me.artic.corners === 'function' ? me.artic.corners(me.v, p, heading) : [];
-      // (its own parked footprint is still among the obstacles for a moment after he climbs in: not counted)
-      // (nor is the machine on its deck: it rides on the trailer)
-      const own = typeof worldObstacles !== 'undefined' ? worldObstacles.filter(o => o.parkedMachine && (o.parkedMachine === me.v.id || (me.v.load && o.parkedMachine === me.v.load))) : [];
-      if (own.length) worldObstacles = worldObstacles.filter(o => !own.includes(o));
-      try {
-        for (const [x, z] of pts) if (drvSpotBlocked(x, z, me, 0.15)) return [+x.toFixed(1), +z.toFixed(1)];
-      } finally { if (own.length) worldObstacles = worldObstacles.concat(own); }
+      // (its own parked footprint and the machine on its deck are skipped inside drvSpotBlocked: no list swapped per frame)
+      for (const [x, z] of pts) if (drvSpotBlocked(x, z, me, 0.15)) return [+x.toFixed(1), +z.toFixed(1)];
       return null;
     }
 // The leading end (front, or back when reversing) within half a metre of leaving clear ground

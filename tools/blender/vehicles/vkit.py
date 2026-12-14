@@ -281,3 +281,17 @@ def rod(name, a, b, r, material, parent=None, verts=8):
     for p in me.polygons:
         p.use_smooth = len(p.vertices) == 4
     return o
+
+def flatten(helper, into):
+    """Move a helper Empty's meshes (and its sub-helpers') onto `into`, keeping where they are, and delete it:
+    only the game's moving parts may be Empties in the exported file."""
+    bpy.context.view_layer.update()
+    for c in list(helper.children):
+        if c.type == 'EMPTY':
+            flatten(c, into)
+            continue
+        w = c.matrix_world.copy()
+        c.parent = into
+        c.matrix_parent_inverse = Matrix.Identity(4)
+        c.matrix_basis = into.matrix_world.inverted() @ w
+    bpy.data.objects.remove(helper)

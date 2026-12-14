@@ -396,22 +396,50 @@ if (typeof drvStep === 'function') {
 
 // --- Where a helicopter or balloon may set down ------------------------------------------------------
 // Dry, gentle (FLY_SLOPE), nothing on it: no building, tree or anything else drawn higher than the ground,
-// no vehicle and nobody walking within the rotor disc or envelope (plus a margin)
+// no vehicle and nobody walking within the rotor disc or envelope (plus a margin).
+// A balloon touches down on its basket: only the basket (BALLOON_DIM, 1.4 m square) and a 1 m margin round
+// it must be dry, gentle and flat. The envelope over it (and lying on the ground downwind once it is let
+// down) only has to clear anything taller than the basket wall: buildings, trees, poles, lines; a low
+// fence, a kerb or a flower bed under it is fine.
+const FLY_BALLOON_MARGIN = 1.6;   // units: 1 m all round the basket
+function flyTouchRadius(kind, r) {
+      if (kind !== 'balloon') return r;
+      const basket = typeof BALLOON_DIM !== 'undefined' && BALLOON_DIM ? BALLOON_DIM.basket : 1.4;
+      return Math.min(r, basket / 2 * 1.6 + FLY_BALLOON_MARGIN);
+    }
+function flyBalloonWallTop() {
+      return (typeof BALLOON_DIM !== 'undefined' && BALLOON_DIM ? BALLOON_DIM.wall : 1.1) * 1.6;
+    }
+// The highest top anywhere in a disc of radius r: every FLY_CELL cell that reaches into it (flyTopAt keeps one
+// top per cell), not only the middle and the rim as flyTopDisc does: a house or a pole can stand between a
+// wide envelope's rim samples
+function flyTopFootprint(x, z, r) {
+      let t = flyTopAt(x, z);
+      const h = FLY_CELL / 2, c0x = Math.round((x - r) / FLY_CELL), c1x = Math.round((x + r) / FLY_CELL), c0z = Math.round((z - r) / FLY_CELL), c1z = Math.round((z + r) / FLY_CELL);
+      for (let cx = c0x; cx <= c1x; cx++) for (let cz = c0z; cz <= c1z; cz++) {
+        const X = cx * FLY_CELL, Z = cz * FLY_CELL;
+        // (the cell's nearest point to the middle is inside the disc)
+        if (Math.hypot(Math.max(0, Math.abs(X - x) - h), Math.max(0, Math.abs(Z - z) - h)) <= r) t = Math.max(t, flyTopAt(X, Z));
+      }
+      return t;
+    }
 function flyLandingOk(x, z, kind, pad = false, self = null) {
       const sv = self || (state.vehicles || []).find(o => o.id === state.riding);
       const r = sv ? flyRadiusOf(sv) : FLY_RADIUS[kind] || 4;
+      const rt = flyTouchRadius(kind, r);   // what touches the ground (a helicopter: the whole rotor disc)
       if (!pad && typeof runwayKeepOff === 'function') { const k = runwayKeepOff({ x, z }); if (Math.hypot(k.x - x, k.z - z) > 0.01) return false; }
       // (not openGroundAt: that one keeps to the valley island, and he may fly anywhere on the map)
       if (!pad) {
         const fb = FLY_BOUNDS();
         if (x < fb.x0 || x > fb.x1 || z < fb.z0 || z > fb.z1) return false;
-        for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; if (flyWet(x + Math.cos(a) * r, z + Math.sin(a) * r)) return false; }
-        if (typeof groundTooSteep === 'function' && groundTooSteep(x, z, FLY_SLOPE[kind] || 0.2, Math.max(0.8, r * 0.6))) return false;
-        if (typeof obstacleClearAt === 'function' && !obstacleClearAt(x, z, r)) return false;
+        for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; if (flyWet(x + Math.cos(a) * rt, z + Math.sin(a) * rt)) return false; }
+        if (typeof groundTooSteep === 'function' && groundTooSteep(x, z, FLY_SLOPE[kind] || 0.2, Math.max(0.8, rt * 0.6))) return false;
+        if (typeof obstacleClearAt === 'function' && !obstacleClearAt(x, z, rt)) return false;
       }
       const g = getAnalyticalGroundHeight(x, z);
       if (flyWet(x, z)) return false;
-      if (flyTopDisc(x, z, r) - Math.max(g, WATER_LEVEL) > 0.6) return false;
+      if ((rt < r ? flyTopFootprint(x, z, rt) : flyTopDisc(x, z, rt)) - Math.max(g, WATER_LEVEL) > 0.6) return false;
+      if (rt < r && flyTopFootprint(x, z, r) - Math.max(g, WATER_LEVEL) > flyBalloonWallTop()) return false;
       if ((state.vehicles || []).some(o => o.id !== state.riding && (!sv || o.id !== sv.id) && Math.hypot(o.x - x, o.z - z) < r + 3)) return false;
       if (flyPeople().some(([px, pz]) => Math.hypot(px - x, pz - z) < r + 1.5)) return false;
       return true;

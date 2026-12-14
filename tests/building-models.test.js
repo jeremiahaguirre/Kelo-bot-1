@@ -246,3 +246,19 @@ test('town building doors give 2.1 m clear over the floor inside, and the entry 
   assert.ok(/cafe: \{\s*\n[^\n]*floor: 0\.24,/.test(src) && /opts\.step !== false\) bldBox\(face, w \+ 0\.5, 0\.12, 0\.34/.test(fs.readFileSync(path.join(ROOT, 'js', 'materials.js'), 'utf8')));
   [0.125 * U, 0.12 * U].forEach(r => assert.ok(r >= 0.17 && r <= 0.19, `rise ${r} m`));
 });
+
+test('valley kerbs, the lake dock and the farm and pasture fences are real size', () => {
+  const rd = (f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');
+  const m = u => u / 1.6;
+  const kerb = Number(rd('roads.js').match(/const ROAD_CURB_H = ([\d.]+);/)[1]);
+  assert.ok(m(kerb) >= 0.14 && m(kerb) <= 0.16, `kerb ${m(kerb)} m`);
+  assert.ok(!/mat \+ 0\.13|y \+ 0\.13, z/.test(rd('roads.js')), 'no 0.13-unit kerb left');
+  const dockW = Number(rd('vehicles.js').match(/const DOCK_W = ([\d.]+),/)[1]);
+  assert.ok(m(dockW) >= 1.2, `dock ${m(dockW)} m wide`);
+  const fl = rd('farmland.js');
+  const wires = fl.match(/\[([\d., ]+)\]\.forEach\(h => \{/)[1].split(',').map(Number);
+  assert.ok(m(Math.max(...wires) + 0.035) >= 1.15 && m(Math.max(...wires) + 0.035) <= 1.5, `farm fence ${m(Math.max(...wires))} m`);
+  assert.ok(/bar\.position\.set\(0, 0\.3 \+ k \* 0\.4, 3\.8\)/.test(fl) && m(0.3 + 4 * 0.4) >= 1.15, 'gate top bar 1.19 m');
+  const ml = rd('meadowlife.js').match(/heights = hi \? \[([\d., ]+)\] : \[([\d., ]+)\]/);
+  [ml[1], ml[2]].forEach(list => { const top = Math.max(...list.split(',').map(Number)); assert.ok(m(top) >= 1.1 && m(top) <= 1.5, `pasture top rail ${m(top)} m`); });
+});

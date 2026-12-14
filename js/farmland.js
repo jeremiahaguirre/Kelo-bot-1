@@ -588,7 +588,8 @@ function farmBuildFence() {
         }
         run += len;
       });
-      const postGeo = new THREE.CylinderGeometry(0.09, 0.1, 2.0, 6); postGeo.translate(0, 0.9, 0);
+      // a real field fence: woven wire to 1.2 m (1.935 units) on posts standing 1.31 m (2.1 units)
+      const postGeo = new THREE.CylinderGeometry(0.09, 0.1, 2.3, 6); postGeo.translate(0, 1.05, 0);
       const pm = new THREE.InstancedMesh(postGeo, new THREE.MeshStandardMaterial({ color: 0x6d5a43, roughness: 0.9 }), Math.max(1, posts.length));
       const m = new THREE.Matrix4();
       posts.forEach(([x, y, z], i) => { m.makeTranslation(x, y - 0.1, z); pm.setMatrixAt(i, m); });
@@ -601,7 +602,7 @@ function farmBuildFence() {
       const pos = [], idx = [];
       wire.forEach(([ax, az, bx, bz]) => {
         const ya = getAnalyticalGroundHeight(ax, az), yb = getAnalyticalGroundHeight(bx, bz);
-        [0.35, 0.75, 1.15, 1.5].forEach(h => {
+        [0.35, 0.85, 1.35, 1.9].forEach(h => {
           const b0 = pos.length / 3;
           pos.push(ax, ya + h, az, bx, yb + h, bz, bx, yb + h + 0.035, bz, ax, ya + h + 0.035, az);
           idx.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3);
@@ -617,11 +618,12 @@ function farmBuildFence() {
         const g = farmWorld(0, FARM_GATE_DM), gate = new THREE.Group();
         const steel = new THREE.MeshStandardMaterial({ color: 0x9aa3a8, metalness: 0.7, roughness: 0.35 });
         const y = getAnalyticalGroundHeight(g.x, g.z);
-        const bigPost = new THREE.CylinderGeometry(0.14, 0.16, 2.4, 8);
-        [-1, 1].forEach(sd => { const p = new THREE.Mesh(bigPost, new THREE.MeshStandardMaterial({ color: 0x5a4a38, roughness: 0.9 })); p.position.set(0, 1.0, sd * 4.0); gate.add(p); });
+        const bigPost = new THREE.CylinderGeometry(0.14, 0.16, 2.8, 8);
+        [-1, 1].forEach(sd => { const p = new THREE.Mesh(bigPost, new THREE.MeshStandardMaterial({ color: 0x5a4a38, roughness: 0.9 })); p.position.set(0, 1.2, sd * 4.0); gate.add(p); });
         const leaf = new THREE.Group();
-        for (let k = 0; k < 5; k++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 7.6, 6), steel); bar.rotation.x = Math.PI / 2; bar.position.set(0, 0.3 + k * 0.28, 3.8); leaf.add(bar); }
-        [0.05, 7.55].forEach(zz => { const up = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 6), steel); up.position.set(0, 0.86, zz); leaf.add(up); });
+        // a 1.2 m tube gate (its top bar at 1.9 units)
+        for (let k = 0; k < 5; k++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 7.6, 6), steel); bar.rotation.x = Math.PI / 2; bar.position.set(0, 0.3 + k * 0.4, 3.8); leaf.add(bar); }
+        [0.05, 7.55].forEach(zz => { const up = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.7, 6), steel); up.position.set(0, 1.1, zz); leaf.add(up); });
         leaf.position.set(0, 0, -4.0);
         // swung open, along the fence
         leaf.rotation.y = state.farm.land.gateOpen === false ? 0 : -Math.PI / 2 + 0.15;

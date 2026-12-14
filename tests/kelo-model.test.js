@@ -244,7 +244,12 @@ describe('Kelo-1 adult proportions (off by default)', () => {
     const all = new THREE.Box3();
     keloGroup.traverse(o => { if (o.isMesh && shown(o)) all.expandByObject(o); });
     return { adult: KELO_ADULT, hip: w(keloRightLeg).y, knee: w(keloRightKnee).y, ankle: w(keloRightFoot).y, shoulder: sh.y, elbow: w(keloRightElbow).y,
-      reach: sh.distanceTo(palm), headTop: box.max.y, sole: all.min.y, width: all.max.x - all.min.x };
+      reach: sh.distanceTo(palm), headTop: box.max.y, sole: all.min.y, width: all.max.x - all.min.x,
+      shoulders: w(keloRightArm).x - w(keloLeftArm).x,
+      // across his torso at the chest (0.42 up the classic torso) and the waist (0.12), and the pelvis
+      chest: 2 * keloProfileR(KELO_SHAPE_CLASSIC.torso.profile, 0.42) * keloTorsoK(0.42),
+      waist: 2 * keloProfileR(KELO_SHAPE_CLASSIC.torso.profile, 0.12) * keloTorsoK(0.12),
+      pelvis: 2 * 0.21 * KELO_SHAPE_CLASSIC.pelvis.sx * keloTorsoK(0.0) };
   })()`)));
   const m = v => v / 1.6;
 
@@ -259,8 +264,13 @@ describe('Kelo-1 adult proportions (off by default)', () => {
     if (process.env.KELO_PRINT) console.log('ADULT', withModel, JSON.stringify(Object.fromEntries(Object.entries(a).map(([k, v]) => [k, typeof v === 'number' ? +(v / 1.6).toFixed(3) : v]))));
     assert.equal(a.adult, true);
     const within = (v, want, tol, what) => assert.ok(Math.abs(m(v) - want) <= tol, `${what} ${m(v).toFixed(3)} m, want ${want} m`);
-    within(a.headTop, 1.75, 0.03, 'head top');         // target 1.75 m (headphone band included)
+    // head top with the default head (0.8 of today's), headphone band included: 1.75-1.85 m asked
+    assert.ok(m(a.headTop) >= 1.75 && m(a.headTop) <= 1.85, `head top ${m(a.headTop).toFixed(3)} m`);
     within(a.shoulder, 1.43, 0.01, 'shoulder joint');
+    assert.ok(m(a.shoulder - a.hip) >= 0.50 && m(a.shoulder - a.hip) <= 0.52, `shoulder to hip ${m(a.shoulder - a.hip).toFixed(3)} m`);
+    assert.ok(m(a.shoulders) >= 0.40 && m(a.shoulders) <= 0.45, `shoulder joints ${m(a.shoulders).toFixed(3)} m apart`);
+    assert.ok(a.chest > a.waist * 1.15, `chest ${m(a.chest).toFixed(3)} m wider than waist ${m(a.waist).toFixed(3)} m`);
+    assert.ok(m(a.pelvis) >= 0.32 && m(a.pelvis) <= 0.36, `pelvis ${m(a.pelvis).toFixed(3)} m wide`);
     within(a.hip, 0.92, 0.01, 'hip joint');
     within(a.knee, 0.50, 0.01, 'knee');
     within(a.elbow, 1.08, 0.01, 'elbow, arm down');     // a real 0.9 m bench is just below it
@@ -275,7 +285,7 @@ describe('Kelo-1 adult proportions (off by default)', () => {
   it('the adult file has its joints at the adult pivots', () => {
     const g = readGlb(path.join(ROOT, 'assets/models/kelo/kelo-adult.glb'));
     assert.ok(g.bytes < 450 * 1024);
-    const want = { lLeg: [-0.134, 1.472, 0], lKnee: [-0.134, 0.80, 0], lFoot: [-0.134, 0.15, 0], rArm: [0.37, 2.288, 0], rElbow: [0.37, 1.728, 0], rHand: [0.37, 1.208, 0] };
+    const want = { lLeg: [-0.134, 1.472, 0], lKnee: [-0.134, 0.80, 0], lFoot: [-0.134, 0.15, 0], rArm: [0.34, 2.288, 0], rElbow: [0.34, 1.728, 0], rHand: [0.34, 1.208, 0] };
     Object.keys(want).forEach(j => {
       const p = jointWorld(g, j).map(v => v * U);
       want[j].forEach((v, k) => assert.ok(Math.abs(p[k] - v) < 1e-4, `${j}[${k}] is ${p[k].toFixed(4)}, want ${v}`));

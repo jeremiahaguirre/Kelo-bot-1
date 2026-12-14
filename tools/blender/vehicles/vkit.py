@@ -179,6 +179,14 @@ def join_parts():
             bpy.context.view_layer.objects.active = objs[0]
             bpy.ops.object.join()
             objs[0].name = e.name + '_' + mname
+    # bake each mesh's own rotation and scale into its vertices, so it sits unrotated on its part: the
+    # game measures vehicles with axis-aligned boxes of each mesh, which a rotated mesh would inflate
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and o.data.users == 1:
+            rs = o.matrix_basis.to_3x3().to_4x4()
+            o.data.transform(rs)
+            loc = o.location.copy()
+            o.matrix_basis = Matrix.Translation(loc)
     # merge doubles lightly so shading is clean
     for o in bpy.data.objects:
         if o.type == 'MESH' and o.data.users == 1:

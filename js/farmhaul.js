@@ -20,13 +20,18 @@ function farmHaulLegs() {
       const lane = farmLanePoints().map(([x, z]) => ({ x, z })), W = (x, d) => farmWorld(x, d), U = FARM_U;
       const loop = [];
       for (let i = 0; i <= 10; i++) { const a = Math.PI - i / 10 * Math.PI; loop.push(W(57 + Math.cos(a) * 9, 22 + Math.sin(a) * 9)); }
-      // (the yard's turns face the gate corner, where the lane meets the farm on the east site; on the west site the
-      // lane comes in along the gate line from the far fence, so the turns face that way instead: never to the
-      // corner and back, which would turn the rig round on the spot)
+      // (the yard's turns face the gate corner, where the lane meets the farm on the east site. On the west site the
+      // lane meets the far fence on the gate line, at the South field's corner: there it keeps to the headland strip
+      // between the fence and the field (3 m in) as far as the field road, never over the crop, and the turns face
+      // that way: never to the corner and back, which would turn the rig round on the spot)
       const end = lane[lane.length - 1], far = Boolean(end) && farmLocalOf(end.x, end.z).xm > 44;
-      const into = lane.concat(far ? [W(52, FARM_GATE_DM)] : [W(0, FARM_GATE_DM), W(44, FARM_GATE_DM)], [W(48, 14), W(48, 22)], loop.slice(1), [W(66, 16), W(66, 9)]);
+      const strip = far ? [W(farmLocalOf(end.x, end.z).xm, 3), W(80, 3)] : [];
+      const into = far ? lane.slice(0, -1).concat(strip, [W(74, FARM_GATE_DM), W(52, FARM_GATE_DM)])
+        : lane.concat([W(0, FARM_GATE_DM), W(44, FARM_GATE_DM)]);
+      into.push(W(48, 14), W(48, 22), ...loop.slice(1), W(66, 16), W(66, 9));
       const back = [W(66, 9), W(66, 21)];
-      const out = [W(66, 21), W(66, 14)].concat(far ? [W(68, 11), W(72, FARM_GATE_DM)] : [W(64, 11), W(60, FARM_GATE_DM), W(44, FARM_GATE_DM), W(0, FARM_GATE_DM)], lane.slice().reverse());
+      const out = [W(66, 21), W(66, 14)].concat(far ? [W(68, 11), W(72, FARM_GATE_DM)].concat(strip.slice().reverse(), lane.slice(0, -1).reverse())
+        : [W(64, 11), W(60, FARM_GATE_DM), W(44, FARM_GATE_DM), W(0, FARM_GATE_DM)].concat(lane.slice().reverse()));
       return { into, back, out, U };
     }
 // A point along a polyline (extended straight past both ends), and the length

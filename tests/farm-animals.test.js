@@ -632,6 +632,37 @@ describe('farm hauler: one parked rig, never moved; smooth paths; the sale back-
       assert.ok(r.res[k].mostBackwards >= -0.01, `${r.site} ${k}: slid backwards ${r.res[k].mostBackwards} u`);
     }
   });
+  it('the rig never drives over a crop field on either site (truck front, hitch and trailer rear every 0.5 u)', (t) => {
+    const out = [];
+    for (const site of [0, 1]) {
+      const ctx = setupP();
+      out.push(JSON.parse(runInCtx(ctx, `(() => {
+        state.farm.site = { ...FARM_SITE_CANDIDATES[${site}] };
+        const legs = farmHaulLegs(), R = farmHaulRoads();
+        const fields = FARM_FIELDS_LAYOUT.map(L => ({ id: L.id, r: farmFieldRect(L) }));
+        const paths = { in: R ? R.into.concat(legs.into.slice(1)) : legs.into, back: legs.back, out: farmHaulOutPath(legs) };
+        const res = {};
+        for (const [k, P] of Object.entries(paths)) {
+          const L = farmHaulLen(P), rev = k === 'back'; let n = 0, inside = 0; const hits = {};
+          for (let s = 0; s <= L; s += 0.5) {
+            const T = farmHaulPose(P, s, rev);
+            for (const p of [T.f, T.h, T.r]) {
+              n++;
+              const f = fields.find(f => p.x > f.r.x0 && p.x < f.r.x1 && p.z > f.r.z0 && p.z < f.r.z1);
+              if (f) { inside++; hits[f.id] = (hits[f.id] || 0) + 1; }
+            }
+          }
+          res[k] = { samples: n, inside, hits };
+        }
+        return JSON.stringify({ site: farmSite().id, res });
+      })()`)));
+    }
+    t.diagnostic(JSON.stringify(out));
+    for (const r of out) for (const k of ['in', 'back', 'out']) {
+      assert.ok(r.res[k].samples > 100, `${r.site} ${k}: sampled`);
+      assert.equal(r.res[k].inside, 0, `${r.site} ${k}: rig samples inside a crop field ${JSON.stringify(r.res[k].hits)}`);
+    }
+  });
   it('the look edge fade only counts when its fog patch is on (LOOK_FOG_OK)', () => {
     const ctx = setupP();
     const r = JSON.parse(runInCtx(ctx, `(() => {

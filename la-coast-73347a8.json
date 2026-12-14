@@ -1,0 +1,63 @@
+{
+ "branch": "fix/std-la-coast",
+ "commit": "73347a8",
+ "round": 2,
+ "date": "2026-12-14",
+ "verdict": "not ready",
+ "gates": {
+  "syntax": "pass",
+  "npm_test": "333/333",
+  "build_site": "pass (20 LA scripts)",
+  "build_web": "pass",
+  "merge_tree_vs_main": "clean"
+ },
+ "prior": {
+  "MED-1": "fixed in result; guard alone untested",
+  "MED-2": "fixed",
+  "MED-3": "fixed",
+  "F1": "fixed",
+  "F6": "partial: worldsfx call site untested",
+  "F8": "fixed",
+  "umbrella_radius": "fixed"
+ },
+ "findings": [
+  {
+   "sev": "MEDIUM",
+   "where": "lacoast.js:206",
+   "what": "47 of 59 groin rocks past the waterline float above the sea floor (worst 4.16 u); test at lacoast-plan.test.js:163 checks tops only"
+  },
+  {
+   "sev": "LOW",
+   "where": "lamap.js:383",
+   "what": "skirt 56 columns vs map 222: 7.7 u step at rail cutting (hidden by tunnel), 0.2-0.36 step at waterline; skirt waterline ~8.1 u landward of depth-map line; skirt test self-checks copied params"
+  },
+  {
+   "sev": "LOW",
+   "where": "lacoast.js:217",
+   "what": "groin InstancedMesh casts shadows on Low (latrain.js:93 sweep skips instanced meshes)"
+  },
+  {
+   "sev": "NIT",
+   "where": "lalook.js:288",
+   "what": "comment says 1.2x1.2 texels; actual 1.60x1.18"
+  },
+  {
+   "sev": "NIT",
+   "where": "worldsfx",
+   "what": "surf sound stops following at z 310, south of groin crest 306"
+  }
+ ],
+ "surviving_mutations": [
+  "clear() boardwalk guard alone",
+  "skirt length",
+  "skirt centre",
+  "depth box maxZ+60",
+  "surf strips +60",
+  "worldsfx.js:389 call site"
+ ],
+ "not_verified": [
+  "browser look",
+  "harness scenarios",
+  "old-save load"
+ ]
+}

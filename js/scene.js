@@ -1705,6 +1705,8 @@ function buildPostOffice3D() {
         bldFinish(po, [sign, flag, mailbox, door, portico, mailBeacon]);
       }
       if (typeof interiorSetup === 'function') interiorSetup('post_office', po, { body, front: [door, portico, mailBeacon, sign, ...frontWins], roof: [roof] });
+      // The Blender model takes the static shell's place once it loads (js/buildingmodels.js)
+      if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('post_office', po, [door, mailBeacon, sign, pole, flag, mailbox]);
       scene.add(po);
       addObstacle(obstacleBox(cx, cz, 2.12 * S, 1.62 * S, { placeR: 2.5 * S, building: 'post_office', door: { x: TOWN_LOCATIONS.post_office.x, z: TOWN_LOCATIONS.post_office.z } }), { x: cx - 1.9 * S, z: cz + 2.1 * S, r: 0.4 * TOWN_FURNITURE_SCALE });
     }

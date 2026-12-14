@@ -1,0 +1,54 @@
+{
+ "branch": "fix/std-no-snap",
+ "head": "6f24273",
+ "reviewed": "2026-12-14",
+ "verdict": "not ready",
+ "gates": {
+  "syntax": "pass",
+  "npm_test": "296/296",
+  "build_site": "pass",
+  "build_web": "pass",
+  "dup_names": "none",
+  "mutation": "0/4 with js reverted"
+ },
+ "findings": [
+  {
+   "sev": "HIGH",
+   "where": "js/farm.js:96-120",
+   "what": "farmGo measures to state.targetPos which walkGiveUp resets; farmBoard snaps 30 u (probe)"
+  },
+  {
+   "sev": "HIGH",
+   "where": "js/vehicles.js:1125-1127",
+   "what": "goBoating ignores driveVehicle false; boat moved 54 u onto land (probe); new on branch"
+  },
+  {
+   "sev": "HIGH/MEDIUM",
+   "where": "js/assembly.js:1256-1268",
+   "what": "walkToPlaneTail ignores waitForArrival; holdPlaneTail sets botPos each frame"
+  },
+  {
+   "sev": "MEDIUM",
+   "where": "driveVehicle callers (58)",
+   "what": "false ignored; roadworks 864-882, plants 553-555, blasting 357-358 credit work not done"
+  },
+  {
+   "sev": "MEDIUM",
+   "where": "js/trips.js 1082/1093, 1278-1375",
+   "what": "load record deleted before abort; tripLoad/Unload results ignored; possible deck jump at 1094"
+  },
+  {
+   "sev": "MEDIUM",
+   "where": "js/vehicles.js:1147-1151",
+   "what": "undocked: on foot in lake, boat left out, next boarding snaps up to 60 u"
+  },
+  {
+   "sev": "LOW",
+   "what": "interiors waitForArrival wrapper undefined at door pins; seat reach ~4.9 u; test hangs on regression; jump guard localStorage per frame; plane left on apron"
+  },
+  {
+   "sev": "NIT",
+   "what": "runwayScenicFlight no callers; GEMINI.md not updated"
+  }
+ ]
+}

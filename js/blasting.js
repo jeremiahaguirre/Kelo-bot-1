@@ -407,10 +407,14 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.clear) {
           // (a job made before this file, or planned under older blasting rules: its line is looked at again now;
           // shots already fired stay done, the ones still to fire are planned under today's rules)
           const c = blastRouteCheck(e.x, e.z, e.toX, e.toZ, J.width || RW_LANE_UNITS, e.id);
+          // (if the line can't be checked right now, someone or something in the way, nothing is cleared yet and
+          // nothing is stamped: it is checked again next time, never cleared and built over unchecked rock)
+          if (!c) {
+            state.speechBubble = 'I can\'t check the rock on the road line safely right now: something is in the way. I\'ll look again before the dozer goes in.';
+            return false;
+          }
           const done = (J.blasts || []).filter(b => b.done);
-          // (if the line can't be checked now, the shots it had stay planned rather than being dropped)
-          const fresh = c ? c.blasts : (J.blasts || []).filter(b => !b.done);
-          J.blasts = done.concat(fresh.filter(nb => !done.some(ob => Math.hypot(ob.x - nb.x, ob.z - nb.z) < 4)));
+          J.blasts = done.concat(c.blasts.filter(nb => !done.some(ob => Math.hypot(ob.x - nb.x, ob.z - nb.z) < 4)));
           J.blastsChecked = true;
           J.blastsRules = BLAST_RULES_V;
         }

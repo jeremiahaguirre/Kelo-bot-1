@@ -1032,6 +1032,12 @@ function startRoadworks(from = null, to = null, why = '', opts = {}) {
         a = r.from; b = r.to;
       }
       const data = { x: a.x, z: a.z, toX: b.x, toZ: b.z, width: RW_LANE_UNITS, replaces: opts.replaces || null };
+      // (the rock on the line is planned now, from the line itself (js/blasting.js); if it can't be checked at the
+      // moment (someone or something in the way) it is left unchecked and checked again at the clearing step)
+      if (typeof blastRouteCheck === 'function') {
+        const c = blastRouteCheck(a.x, a.z, b.x, b.z, RW_LANE_UNITS);
+        if (c) Object.assign(data, { blasts: c.blasts.map(p => ({ x: p.x, z: p.z })), blastsChecked: true, blastsRules: typeof BLAST_RULES_V !== 'undefined' ? BLAST_RULES_V : 0 });
+      }
       const lenM = Math.round(rwJobSize(data).lenM);
       const t = agendaAdd({ ref: 'road:' + Date.now().toString(36), kind: 'roadwork', title: `Build a ${lenM} m paved road`, emoji: '🛣️', why: why || 'A real road, built properly', priority: 3,
         steps: RW_STEPS.map(s => s[1]), step: jobKnown('roadworks') ? 1 : 0, data });

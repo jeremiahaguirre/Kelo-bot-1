@@ -264,8 +264,8 @@ describe('Kelo-1 adult proportions (off by default)', () => {
     if (process.env.KELO_PRINT) console.log('ADULT', withModel, JSON.stringify(Object.fromEntries(Object.entries(a).map(([k, v]) => [k, typeof v === 'number' ? +(v / 1.6).toFixed(3) : v]))));
     assert.equal(a.adult, true);
     const within = (v, want, tol, what) => assert.ok(Math.abs(m(v) - want) <= tol, `${what} ${m(v).toFixed(3)} m, want ${want} m`);
-    // head top with the default head (0.8 of today's), headphone band included: 1.75-1.85 m asked
-    assert.ok(m(a.headTop) >= 1.75 && m(a.headTop) <= 1.85, `head top ${m(a.headTop).toFixed(3)} m`);
+    // head top with the default head (0.9 of today's, Jeremiah's choice), headphone band included: about 1.855 m
+    within(a.headTop, 1.855, 0.01, 'head top');
     within(a.shoulder, 1.43, 0.01, 'shoulder joint');
     assert.ok(m(a.shoulder - a.hip) >= 0.50 && m(a.shoulder - a.hip) <= 0.52, `shoulder to hip ${m(a.shoulder - a.hip).toFixed(3)} m`);
     assert.ok(m(a.shoulders) >= 0.40 && m(a.shoulders) <= 0.45, `shoulder joints ${m(a.shoulders).toFixed(3)} m apart`);
@@ -278,8 +278,8 @@ describe('Kelo-1 adult proportions (off by default)', () => {
     within(a.shoulder + a.reach, 2.15, 0.06, 'overhead reach');
     within(a.ankle, 0.094, 0.002, 'ankle');
     assert.ok(Math.abs(a.sole) < 0.004, `soles on the ground (${a.sole})`);
-    // a 0.9 x 2.1 m door: he fits through it with room over the head, and is narrower than it
-    assert.ok(m(a.headTop) < 2.1 - 0.25 && m(a.width) < 0.75, `head ${m(a.headTop)} m, width ${m(a.width)} m`);
+    // a 0.9 x 2.1 m door: he fits through it with at least 20 cm over his head (24 cm at head 0.9), and is narrower than it
+    assert.ok(m(a.headTop) < 2.1 - 0.2 && m(a.width) < 0.75, `head ${m(a.headTop)} m, width ${m(a.width)} m`);
   }));
 
   it('the adult file has its joints at the adult pivots', () => {

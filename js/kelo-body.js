@@ -48,11 +48,11 @@ const KELO_ADULT = (() => {
 //   torso: his body bone's parts are reshaped by keloTorsoWarp: up (kt below the shoulders, kup above
 //          them, so his neck stays short) and across by height: pelvis, a narrower waist, a broad chest
 //          (depth changes by `depth` of that); head and hand: the size of those bones (the head can be
-//          tried at other sizes with ?kelohead=0.8 / 0.9 / 1.0 while adult proportions are on);
+//          tried at other sizes with ?kelohead=0.8 / 1.0 while adult proportions are on; 0.9 by default);
 //   limb: limb thickness; foot: [across, along] for his boots
 const KELO_PROPS = KELO_ADULT
   ? { torso: { kt: (2.288 - 1.492) / 0.6, kup: 0.8, pelvis: 1.22, waist: 1.0, chest: 1.3, depth: 0.5 },
-      head: (() => { try { const v = Number(new URLSearchParams(location.search).get('kelohead')); return v >= 0.6 && v <= 1.1 ? v : 0.8; } catch (e) { return 0.8; } })(),
+      head: (() => { try { const v = Number(new URLSearchParams(location.search).get('kelohead')); return v >= 0.6 && v <= 1.1 ? v : 0.9; } catch (e) { return 0.9; } })(),   // 0.9: Jeremiah's choice, 2026-12-14
       hand: 1.25, limb: 1.1, foot: [1.1, 1.2], hipX: 0.134 }
   : { torso: null, head: 1, hand: 1, limb: 1, foot: [1, 1], hipX: 0.12 };
 // A height on his classic body bone, and how wide he is there, at his proportions

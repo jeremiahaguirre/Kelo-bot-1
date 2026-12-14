@@ -52,8 +52,8 @@ const KP = (() => {
   return {
     // seated on a chair or a seat (the code puts his root on it)
     // (adult proportions: his shins reach the floor, so the knee is worked out for a real 0.43 m seat, 0.69 u,
-    // to put his soles on the floor instead of through it; the classic Kelo's feet hang and keep 1.35)
-    chair: { lLegX: -1.45, rLegX: -1.45, lKneeX: chairK, rKneeX: chairK, lift: 0 },
+    // to put his soles on the floor instead of through it, with his feet level; the classic Kelo's feet hang and keep 1.35)
+    chair: Object.assign({ lLegX: -1.45, rLegX: -1.45, lKneeX: chairK, rKneeX: chairK, lift: 0 }, KELO_ADULT ? { lFootX: 1.45 - chairK, rFootX: 1.45 - chairK } : {}),
     // on the ground, knees up (hips 0.2 above it)
     ground: { lLegX: -2.0, rLegX: -2.0, lLegZ: -0.1, rLegZ: 0.1, lKneeX: gK, rKneeX: gK, lift: 0.2 - KELO_LEG_Y },
     // down on his left knee, right foot planted in front (hips 0.5 above the ground)

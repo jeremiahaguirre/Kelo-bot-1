@@ -197,3 +197,41 @@ describe('road works: a drive that "succeeds" but stops short counts as not done
     assert.ok(r.prog < r.f1, JSON.stringify(r));
   });
 });
+
+// (NEW-3) the machine's measured body follows its pose: real llHaulPose and real parkBody, real three.js meshes
+describe('machine park: the haul pose is measured again, not the work-pose body (NEW-3)', () => {
+  it('setting and clearing the haul pose remeasures the body', () => {
+    const THREE = require('three');
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE });
+    const src = fs.readFileSync(path.join(ROOT, 'js/machinepark.js'), 'utf8');
+    runInCtx(ctx, src.slice(src.indexOf('const parkBodies'), src.indexOf('function parkMoving(')));
+    runInCtx(ctx, src.slice(src.indexOf('function parkBody('), src.indexOf('let parkObs')));
+    const ll = fs.readFileSync(path.join(ROOT, 'js/lowloader.js'), 'utf8');
+    runInCtx(ctx, ll.match(/^const LL_HAUL_POSE.*$/m)[0].replace(/^const/, 'var'));
+    runInCtx(ctx, ll.match(/^const llHaulSaved.*$/m)[0].replace(/^const/, 'var'));
+    runInCtx(ctx, ll.match(/function llHaulPose[\s\S]*?\n    }\n/)[0]);
+    const r = runInCtx(ctx, `(() => {
+      // a body 3 long, and a boom (pivot at the front) carrying a stick and bucket out ahead, low
+      const m = new THREE.Group(), box = (w, h, d) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d));
+      const body = box(3, 1.5, 2); body.position.y = 0.75; m.add(body);
+      const boom = new THREE.Group(); boom.position.set(1.5, 1.5, 0); m.add(boom);
+      const arm = box(3, 0.3, 0.3); arm.position.x = 1.5; boom.add(arm);
+      const stick = new THREE.Group(); stick.position.x = 3; boom.add(stick);
+      const s = box(0.3, 2, 0.3); s.position.y = -1; stick.add(s);
+      const bucket = new THREE.Group(); bucket.position.y = -2; stick.add(bucket); bucket.add(box(0.8, 0.6, 0.8));
+      boom.rotation.z = -0.2;
+      m.userData = { boom, stick, bucket };
+      const v = { id: 'x', kind: 'excavator' };
+      const work = { ...parkBody(v, m) };
+      llHaulPose(v, m, true);
+      const cleared = !parkBodies.x;
+      const haul = { ...parkBody(v, m) };
+      llHaulPose(v, m, false);
+      const back = { ...parkBody(v, m) };
+      return { cleared, work: [work.cx, work.len], haul: [haul.cx, haul.len], back: [back.cx, back.len] };
+    })()`);
+    assert.equal(r.cleared, true, 'the work-pose body is dropped when the haul pose is set');
+    assert.notDeepEqual([...r.haul], [...r.work], 'the haul pose is measured again');
+    assert.deepEqual([...r.back].map(n => +n.toFixed(3)), [...r.work].map(n => +n.toFixed(3)), 'and the work pose again after');
+  });
+});

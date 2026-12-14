@@ -1,0 +1,210 @@
+'use strict';
+
+// The Blender vehicle models (assets/models/vehicles/*.glb, js/vehicleglb.js): each file is valid glTF,
+// is the real size, has every moving part the game drives as a named node on the drawn model's pivot,
+// and stays small enough for the web.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const DIR = path.join(ROOT, 'assets/models/vehicles');
+const U = 1.6; // units a metre
+const FK = 1.5 / 1.6; // the forklift's drawn units (FORKLIFT_SCALE 1.5) in metres
+
+// Read a .glb: its JSON chunk and binary chunk
+function readGlb(file) {
+  const buf = fs.readFileSync(file);
+  assert.equal(buf.toString('ascii', 0, 4), 'glTF', 'magic');
+  assert.equal(buf.readUInt32LE(4), 2, 'glTF version 2');
+  assert.equal(buf.readUInt32LE(8), buf.length, 'length in the header');
+  const jsonLen = buf.readUInt32LE(12);
+  assert.equal(buf.readUInt32LE(16), 0x4e4f534a, 'JSON chunk first');
+  const json = JSON.parse(buf.toString('utf8', 20, 20 + jsonLen));
+  const binAt = 20 + jsonLen;
+  const bin = buf.length > binAt ? buf.subarray(binAt + 8, binAt + 8 + buf.readUInt32LE(binAt)) : null;
+  json.__bin = bin;
+  return { json, size: buf.length };
+}
+
+// 4x4 column-major matrices from node TRS
+function trs(n) {
+  if (n.matrix) return n.matrix.slice();
+  const [tx, ty, tz] = n.translation || [0, 0, 0];
+  const [x, y, z, w] = n.rotation || [0, 0, 0, 1];
+  const [sx, sy, sz] = n.scale || [1, 1, 1];
+  return [
+    (1 - 2 * (y * y + z * z)) * sx, (2 * (x * y + z * w)) * sx, (2 * (x * z - y * w)) * sx, 0,
+    (2 * (x * y - z * w)) * sy, (1 - 2 * (x * x + z * z)) * sy, (2 * (y * z + x * w)) * sy, 0,
+    (2 * (x * z + y * w)) * sz, (2 * (y * z - x * w)) * sz, (1 - 2 * (x * x + y * y)) * sz, 0,
+    tx, ty, tz, 1
+  ];
+}
+function mul(a, b) {
+  const o = new Array(16).fill(0);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
+  return o;
+}
+function apply(m, [x, y, z]) {
+  return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+}
+
+// A primitive's vertex positions (float32 VEC3)
+function positions(json, prim) {
+  const acc = json.accessors[prim.attributes.POSITION], bv = json.bufferViews[acc.bufferView];
+  assert.equal(acc.componentType, 5126, 'float positions');
+  const stride = bv.byteStride || 12, base = (bv.byteOffset || 0) + (acc.byteOffset || 0), out = [];
+  for (let i = 0; i < acc.count; i++) {
+    const o = base + i * stride;
+    out.push([json.__bin.readFloatLE(o), json.__bin.readFloatLE(o + 4), json.__bin.readFloatLE(o + 8)]);
+  }
+  return out;
+}
+
+// Every node's world matrix, by name; and the whole model's bounding box (metres)
+function sceneOf(json) {
+  const world = {}, byName = {};
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  const walk = (i, parent) => {
+    const n = json.nodes[i], m = mul(parent, trs(n));
+    world[i] = m;
+    if (n.name) byName[n.name] = { node: n, m, index: i };
+    if (n.mesh !== undefined) {
+      json.meshes[n.mesh].primitives.forEach(p => {
+        positions(json, p).forEach(q => {
+          const v = apply(m, q);
+          for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
+        });
+      });
+    }
+    (n.children || []).forEach(c => walk(c, m));
+  };
+  const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  json.scenes[json.scene || 0].nodes.forEach(i => walk(i, I));
+  return { byName, lo, hi, size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]] };
+}
+function subtreeTop(json, i, m) {
+  const n = json.nodes[i];
+  let top = -Infinity;
+  if (n.mesh !== undefined) json.meshes[n.mesh].primitives.forEach(p => {
+    positions(json, p).forEach(q => { top = Math.max(top, apply(m, q)[1]); });
+  });
+  (n.children || []).forEach(c => { top = Math.max(top, subtreeTop(json, c, mul(m, trs(json.nodes[c])))); });
+  return top;
+}
+function triangles(json) {
+  let t = 0;
+  json.nodes.forEach(n => {
+    if (n.mesh === undefined) return;
+    json.meshes[n.mesh].primitives.forEach(p => { t += (p.indices !== undefined ? json.accessors[p.indices].count : json.accessors[p.attributes.POSITION].count) / 3; });
+  });
+  return t;
+}
+
+// Each model: its pivots (metres, the drawn model's own values / 1.6), the real size it must have
+// (length x, height y, width z with mirrors, metres) and where that size comes from
+const MODELS = {
+  'pickup.glb': {
+    builder: 'pickupTruckModel',
+    pivots: {
+      wheel_FL: [1.95 / U, 0.58 / U, -1.08 / U], wheel_FR: [1.95 / U, 0.58 / U, 1.08 / U],
+      wheel_RL: [-1.75 / U, 0.58 / U, -1.08 / U], wheel_RR: [-1.75 / U, 0.58 / U, 1.08 / U],
+      seat: [0.45 / U, 1.02 / U, -0.5 / U], hitch: [-3.6 / U, 0.74 / U, 0]
+    },
+    // 1995 Toyota regular-cab short bed: 4.43 m long, 1.69 m wide, 1.54 m tall (roof kept at the drawn 1.76 m)
+    size: { len: [4.0, 4.6], height: [1.5, 1.8], width: [1.69, 2.2] }
+  },
+  'tractor.glb': {
+    builder: 'farmTractorModel',
+    pivots: {
+      wheel_RL: [-1.3, 0.93, -0.95], wheel_RR: [-1.3, 0.93, 0.95],
+      wheel_FL: [1.75, 0.66, -0.82], wheel_FR: [1.75, 0.66, 0.82],
+      seat: [-1.3, 2.38 - 0.3 / U, 0], hitch: [-2.65, 0.6, 0]
+    },
+    size: { len: [5.6, 6.3], height: [3.4, 3.9], width: [2.4, 2.8] }
+  },
+  'forklift.glb': {
+    builder: 'forkliftModel',
+    pivots: {
+      wheel_FL: [0.55 * FK, 0.32 * FK, -0.6 * FK], wheel_FR: [0.55 * FK, 0.32 * FK, 0.6 * FK],
+      wheel_RL: [-0.75 * FK, 0.26 * FK, -0.6 * FK], wheel_RR: [-0.75 * FK, 0.26 * FK, 0.6 * FK],
+      mast: [1.05 * FK, 0.35 * FK, 0], carriage: [1.05 * FK, 0.35 * FK, 0],
+      seat: [-0.3 * FK, (1.31 * 1.5 - 0.3) / U, 0]
+    },
+    // the drawn wheels are cylinders turned 90 degrees about x: the pivots keep that rest rotation
+    rotations: { wheel_FL: [Math.SQRT1_2, 0, 0, Math.SQRT1_2], wheel_RR: [Math.SQRT1_2, 0, 0, Math.SQRT1_2] },
+    // Toyota 8FBH25 listing: overhead guard 2.105 m, length to fork face 2.29 m
+    size: { len: [3.1, 3.4], height: [2.4, 2.8], width: [1.1, 1.45] },
+    guardTop: [2.05, 2.2]
+  }
+};
+
+describe('Blender vehicle models (assets/models/vehicles)', () => {
+  for (const [file, spec] of Object.entries(MODELS)) {
+    describe(file, () => {
+      const full = path.join(DIR, file);
+      it('exists, is valid glTF 2.0 and is small enough for the web', () => {
+        assert.ok(fs.existsSync(full), full);
+        const { json, size } = readGlb(full);
+        assert.ok(json.asset && json.asset.version === '2.0');
+        assert.ok(size < 420 * 1024, `${file} is ${Math.round(size / 1024)} KB`);
+        assert.ok(triangles(json) < 20000, `${file} has ${triangles(json)} triangles`);
+        (json.images || []).forEach(img => assert.ok(img.bufferView !== undefined, 'textures are embedded, not fetched'));
+      });
+      it('has the body and every moving part and marker on the drawn model\'s pivot', () => {
+        const { json } = readGlb(full);
+        const sc = sceneOf(json);
+        assert.ok(sc.byName.body, 'a body node');
+        for (const [name, want] of Object.entries(spec.pivots)) {
+          const n = sc.byName[name];
+          assert.ok(n, `node ${name}`);
+          const got = [n.m[12], n.m[13], n.m[14]];
+          const d = Math.hypot(got[0] - want[0], got[1] - want[1], got[2] - want[2]);
+          assert.ok(d < 0.01, `${name} at ${got.map(v => v.toFixed(3))} should be at ${want.map(v => v.toFixed(3))}`);
+        }
+        for (const [name, q] of Object.entries(spec.rotations || {})) {
+          const r = sc.byName[name].node.rotation || [0, 0, 0, 1];
+          const dot = Math.abs(r[0] * q[0] + r[1] * q[1] + r[2] * q[2] + r[3] * q[3]);
+          assert.ok(dot > 0.999, `${name} rest rotation ${r} should be ${q}`);
+        }
+        // moving parts carry meshes of their own
+        Object.keys(spec.pivots).filter(n => !/^(seat|hitch)$/.test(n)).forEach(name => {
+          const node = sc.byName[name].node;
+          assert.ok((node.children || []).some(c => json.nodes[c].mesh !== undefined), `${name} has meshes`);
+        });
+      });
+      it('is the real size', () => {
+        const { json } = readGlb(full);
+        const sc = sceneOf(json);
+        const [len, height, width] = sc.size;
+        assert.ok(len >= spec.size.len[0] && len <= spec.size.len[1], `length ${len.toFixed(2)} m`);
+        assert.ok(height >= spec.size.height[0] && height <= spec.size.height[1], `height ${height.toFixed(2)} m`);
+        assert.ok(width >= spec.size.width[0] && width <= spec.size.width[1], `width ${width.toFixed(2)} m`);
+        assert.ok(sc.lo[1] > -0.04, `stands on the ground (lowest point ${sc.lo[1].toFixed(3)} m)`);
+        if (spec.guardTop) {
+          // the overhead guard is the top of the body (the mast is a part of its own)
+          const top = subtreeTop(json, sc.byName.body.index, sc.byName.body.m);
+          assert.ok(top >= spec.guardTop[0] && top <= spec.guardTop[1], `overhead guard top ${top.toFixed(3)} m`);
+        }
+      });
+    });
+  }
+
+  it('js/vehicleglb.js is loaded after every model builder it wraps, and wraps each one', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const at = f => html.indexOf(`src="./js/${f}"`);
+    assert.ok(at('vehicleglb.js') > 0, 'vehicleglb.js is in index.html');
+    ['trips.js', 'forklift.js', 'heavymodels.js', 'farmmodels.js', 'roadworks.js'].forEach(f => assert.ok(at(f) > 0 && at(f) < at('vehicleglb.js'), `${f} loads before vehicleglb.js`));
+    const src = fs.readFileSync(path.join(ROOT, 'js/vehicleglb.js'), 'utf8');
+    Object.entries(MODELS).forEach(([file, spec]) => {
+      assert.match(src, new RegExp(`${spec.builder} = vglbWrapBuilder\\(${spec.builder},[^\\n]*'${file.replace('.', '\\.')}'`), `${spec.builder} gets ${file}`);
+    });
+  });
+
+  it('assets/LICENSES.md records the vehicle models as original CC0 work', () => {
+    const lic = fs.readFileSync(path.join(ROOT, 'assets/LICENSES.md'), 'utf8');
+    assert.match(lic, /models\/vehicles\//);
+    Object.keys(MODELS).forEach(f => assert.ok(lic.includes(f), `${f} in LICENSES.md`));
+  });
+});

@@ -40,6 +40,16 @@ meshes simplified and quantized, and textures shrunk (at most 512 px, 256 px for
 
 Total: 18.3 MB.
 
+## Vehicles and machinery (`assets/models/vehicles/`)
+
+Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/vehicles/` (run `blender -b --python tools/blender/vehicles/<name>.py` to rebuild one). No textures; plain PBR materials. Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). js/vehicleglb.js shows them over the drawn models.
+
+| File | Used for |
+|---|---|
+| `vehicles/pickup.glb` | Kelo-1's pickup truck |
+| `vehicles/tractor.glb` | row-crop farm tractor |
+| `vehicles/forklift.glb` | electric forklift |
+
 ## Code
 
 `js/vendor/three/three-global.js` is three.js r187 (npm package `three@0.187.0`) with its `examples/jsm` add-ons

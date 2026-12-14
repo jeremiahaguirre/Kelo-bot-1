@@ -3114,6 +3114,36 @@ function animateDiorama() {
       // 5. Project 3D Labels & Kelo-1 Speech Bubble to 2D Screen
       projectLabelsToScreen();
       keloSimRestore();
+      keloJumpGuard();
+    }
+
+// Dev only (localStorage 'kelo-jump-guard' = '1', or window.__keloJumpGuard = true): logs every frame in which he
+// moves over 2 u while on his own feet. Not counted: riding a vehicle, being flown (keloCarriedBy), climbing in or
+// out (the frame riding changes), going through a door into or out of an interior, and the LA trip (latrip.js has
+// its own rides and tunnel switch). Kept in keloJumpLog for QA; each one is also a console warning.
+let keloCarriedBy = null;
+const keloJumpLog = [];
+const keloJumpLast = { x: null, z: null, riding: null, indoor: false, t: 0 };
+function keloJumpGuardOn() {
+      try { return Boolean(window.__keloJumpGuard) || localStorage.getItem('kelo-jump-guard') === '1'; } catch (e) { return false; }
+    }
+function keloJumpGuard() {
+      const L = keloJumpLast, p = state.botPos, now = performance.now();
+      if (!p || !keloJumpGuardOn()) { L.x = null; return; }
+      const indoor = typeof indoorTrip !== 'undefined' && Boolean(indoorTrip.active);
+      const away = typeof laTrip !== 'undefined' && laTrip && laTrip.phase && laTrip.phase !== 'home';
+      const riding = state.riding || keloCarriedBy || null;
+      if (L.x !== null && !riding && !L.riding && indoor === L.indoor && !away) {
+        const d = Math.hypot(p.x - L.x, p.z - L.z);
+        if (d > 2) {
+          const e = { d: +d.toFixed(2), dtMs: Math.round(now - L.t), from: [+L.x.toFixed(1), +L.z.toFixed(1)], to: [+p.x.toFixed(1), +p.z.toFixed(1)],
+            doing: state.moodTitle || '', place: state.customPlaceName || state.currentLocKey || '', walking: Boolean(state.isWalking), at: Date.now() };
+          if (keloJumpLog.length >= 200) keloJumpLog.shift();
+          keloJumpLog.push(e);
+          console.warn('Kelo moved ' + e.d + ' u in one frame (' + e.dtMs + ' ms) from ' + e.from + ' to ' + e.to + ': ' + e.doing);
+        }
+      }
+      L.x = p.x; L.z = p.z; L.riding = riding; L.indoor = indoor; L.t = now;
     }
 
 // Pins are projected every frame: scratch vectors, the viewport size read once per resize, and

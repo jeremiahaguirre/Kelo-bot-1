@@ -365,10 +365,14 @@ function railBridgeRemove3D() {
       railBridgeObstacles = [];
       if (railBridgeGroup) { scene.remove(railBridgeGroup); railBridgeGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); railBridgeGroup = null; }
     }
-// On or off with the railway (js/railway.js railSync): the bridge, its roads' surfaces and their paint
+// On or off with the railway (js/railway.js railSync): the bridge, its roads' surfaces and their paint, and the
+// meadow things kept off them
 function railBridgeSync(on) {
       if (on) railBridgeBuild3D(); else railBridgeRemove3D();
       if (typeof refreshRoadSurfaces3D === 'function') refreshRoadSurfaces3D();
+      // (the meadow's shrubs, rocks, trees, pasture fence and footpath come off its lanes and ramps, or back)
+      if (typeof meadowLaSync === 'function') meadowLaSync(on);
+      if (typeof siteMeadowTreesLaSync === 'function') siteMeadowTreesLaSync(on);
       if (typeof siteRefreshValley === 'function' && typeof KELO_ROADS !== 'undefined') {
         KELO_ROADS.filter(r => r.laOnly || r.laOff).forEach(r => {
           const xs = r.pts.map(p => p[0]), zs = r.pts.map(p => p[1]), h = r.w / 2 + 1;

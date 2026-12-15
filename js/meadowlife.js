@@ -23,14 +23,22 @@ const MEADOW = {
     { id: 'east-walk', w: 2.0, pts: [[310, -132], [304, -220], [262, -282], [245, -300], [240, -410]] }
   ]
 };
-const meadowLife = { cells: [], tick: 0 };
+const meadowLife = { cells: [], tick: 0, paths: null, la: null };
+// How far past an LA-only road's verge each kind still reaches (its own half-width, units): it goes while LA is on
+const MEADOW_LA_REACH = { meadowShrubs: 2.9, meadowRocks: 2.6 };
+// Does a pasture's fence cross an LA-only road or its verge (Bridge Lane's turning loop runs through the west one)?
+function meadowPastureCutByLa(P) {
+      if (typeof laOnlyGroundAt !== 'function') return false;
+      for (let x = P.minX; x <= P.maxX; x += 2) for (let z = P.minZ; z <= P.maxZ; z += 2) if (laOnlyGroundAt(x, z, 0)) return true;
+      return false;
+    }
 
 // Free of everything that has its own ground (margin m)
 function meadowFree(x, z, m = 4) {
       return !islandContains(x, z, -6 - m) && !inRectXZ(NORTH_PATCH, x, z, -4 - m) && !siteInBox(SITE.northYard, x, z, 10 + m)
         && !onRunwayReserve(x, z, 10 + m) && !(Math.abs(x - SITE.runway.centerX) < 160 && z < SITE.runway.maxZ)
         && !onReservedSite(x, z, 6 + m) && !onRailCorridor(x, z, 4 + m) && !SITE.farmSites.some(f => siteInBox(f, x, z, 34 + m))
-        && !SITE.forests.some(f => siteInBox(f, x, z)) && !(typeof onKeloRoad === 'function' && onKeloRoad(x, z, 2 + m))
+        && !SITE.forests.some(f => siteInBox(f, x, z)) && !(typeof keloRoadAtLaOff === 'function' && keloRoadAtLaOff(x, z, 2 + m))
         && !siteInBox(SITE.quarry, x, z, 8) && z < SITE.lake.shoreZ - 4;
     }
 
@@ -66,20 +74,35 @@ function meadowSpots(seed, count, clusterR, perCluster, extraOk) {
       return out;
     }
 
+// The shrubs (with the hedges) and the field rocks for a graphics level
+function meadowShrubSpots(lvl, hedge = meadowHedgeSpots()) {
+      return meadowSpots('kelo1-meadow-shrubs-2026', MEADOW.shrubs[lvl] - hedge.length, 10, 7).concat(hedge);
+    }
+function meadowRockSpots(lvl) {
+      return meadowSpots('kelo1-meadow-rocks-2026', MEADOW.rocks[lvl], 14, 5, (x, z) => getAnalyticalGroundHeight(x, z) > 1.5);
+    }
+// Which of a kind's items stand on an LA-only road or its verge (they are left out while LA is on)
+function meadowOnLaGround(name, it) {
+      return it[6] === true || Boolean(typeof laOnlyGroundAt === 'function' && laOnlyGroundAt(it[0], it[2], MEADOW_LA_REACH[name] || 0));
+    }
+
 // One instanced mesh per cell for each kind
 function meadowCellMeshes(name, geo, mat, items, place) {
       const C = MEADOW.cell, cells = new Map();
       items.forEach(it => { const key = Math.floor(it[0] / C) + ':' + Math.floor(it[2] / C); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(it); });
       const hi = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'high';
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
-      cells.forEach((list, key) => {
+      // (those on an LA-only road or its verge last, so the mesh's count leaves them out while LA is on)
+      const laAt = it => meadowOnLaGround(name, it);
+      cells.forEach((all, key) => {
+        const keep = all.filter(it => !laAt(it)), list = keep.concat(all.filter(it => laAt(it)));
         const mesh = new THREE.InstancedMesh(geo, mat, list.length);
         list.forEach((it, i) => { place(it, p, q, s, col); m.compose(p, q, s); mesh.setMatrixAt(i, m); mesh.setColorAt(i, col); });
         mesh.computeBoundingSphere();
         mesh.name = name;
         mesh.castShadow = hi; mesh.receiveShadow = true; mesh.userData.castLocked = true;
         const [cx, cz] = key.split(':').map(Number);
-        meadowLife.cells.push({ mesh, x0: cx * C, z0: cz * C, x1: cx * C + C, z1: cz * C + C });
+        meadowLife.cells.push({ mesh, x0: cx * C, z0: cz * C, x1: cx * C + C, z1: cz * C + C, n: list.length, keep: keep.length });
         scene.add(mesh);
       });
     }
@@ -96,7 +119,7 @@ function meadowFenceRuns(P) {
           const x0 = a[0] + (b[0] - a[0]) * t0, z0 = a[1] + (b[1] - a[1]) * t0, x1 = a[0] + (b[0] - a[0]) * t1, z1 = a[1] + (b[1] - a[1]) * t1;
           const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
           if (P.gate && P.gate.side === side && Math.abs((side === 'north' || side === 'south' ? mx : mz) - P.gate.at) < P.gate.w / 2) continue;
-          if (typeof onKeloRoad === 'function' && onKeloRoad(mx, mz, 1)) continue;
+          if (typeof keloRoadAtLaOff === 'function' && keloRoadAtLaOff(mx, mz, 1)) continue;
           runs.push([x0, z0, x1, z1]);
         }
       });
@@ -128,19 +151,27 @@ function buildMeadowFences3D() {
           });
         });
         posts.count = np; rails.count = nr;
+        // (a pasture an LA-only road runs through has no fence while LA is on: nothing is kept in it, js/meadowlife.js
+        // meadowLaSync; Jeremiah, 2026-12-15: "the fence, I'm not sure what it's for")
+        const laCut = meadowPastureCutByLa(P);
         [posts, rails].forEach(o => {
           o.computeBoundingSphere(); o.name = 'meadowFences'; o.castShadow = hi; o.receiveShadow = true; o.userData.castLocked = true;
-          meadowLife.cells.push({ mesh: o, x0: P.minX, z0: P.minZ, x1: P.maxX, z1: P.maxZ });
+          meadowLife.cells.push({ mesh: o, x0: P.minX, z0: P.minZ, x1: P.maxX, z1: P.maxZ, n: o.count, keep: laCut ? 0 : o.count, pasture: P.id });
           scene.add(o);
         });
       });
-      // a hedge of shrubs along the south side of each pasture
+      return meadowHedgeSpots();
+    }
+// A hedge of shrubs along the south side of each pasture (it goes with its pasture's fence while LA is on: the
+// seventh entry)
+function meadowHedgeSpots() {
       const rng = makeRng('kelo1-meadow-hedges');
-      return MEADOW.pastures.flatMap(P => { const out = []; for (let x = P.minX + 3; x < P.maxX - 3; x += 2.2 + rng() * 2.6) { if (rng() < 0.25) { x += 4; continue; } const z = P.maxZ + 1.2 + rng() * 0.8; if (meadowFree(x, z, 0)) out.push([x, getAnalyticalGroundHeight(x, z), z, rng() * 0.8, rng(), rng()]); } return out; });
+      return MEADOW.pastures.flatMap(P => { const laCut = meadowPastureCutByLa(P), out = []; for (let x = P.minX + 3; x < P.maxX - 3; x += 2.2 + rng() * 2.6) { if (rng() < 0.25) { x += 4; continue; } const z = P.maxZ + 1.2 + rng() * 0.8; if (meadowFree(x, z, 0)) out.push([x, getAnalyticalGroundHeight(x, z), z, rng() * 0.8, rng(), rng(), laCut]); } return out; });
     }
 
-// Footpaths: a ribbon of trodden earth just above the ground, broken where it meets a road
-function buildMeadowPaths3D() {
+// Footpaths: a ribbon of trodden earth just above the ground, broken where it meets a road (laOn: the LA-only
+// roads too, with their verges; two meshes, one shown at a time, meadowLaSync)
+function buildMeadowPaths3D(laOn = false) {
       const pos = [], col = [], idx = [], c = new THREE.Color(), dirt = new THREE.Color(0x9a8566), dark = new THREE.Color(0x7d6a50);
       MEADOW.paths.forEach(P => {
         let prev = -1;
@@ -149,7 +180,7 @@ function buildMeadowPaths3D() {
           const nx = -(bz - az) / len, nz = (bx - ax) / len;
           for (let i = (k ? 1 : 0); i <= n; i++) {
             const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-            if ((typeof onKeloRoad === 'function' && onKeloRoad(x, z, 0.5)) || onReservedSite(x, z, 0) || islandContains(x, z, -2)) { prev = -1; continue; }
+            if ((typeof keloRoadAtLaOff === 'function' && keloRoadAtLaOff(x, z, 0.5)) || (laOn && typeof laOnlyGroundAt === 'function' && laOnlyGroundAt(x, z, P.w / 2)) || onReservedSite(x, z, 0) || islandContains(x, z, -2)) { prev = -1; continue; }
             const wob = 1 + 0.18 * Math.sin(x * 0.7 + z * 0.5), hw = P.w / 2 * wob;
             const base = pos.length / 3;
             [-1, 1].forEach(sd => {
@@ -163,7 +194,7 @@ function buildMeadowPaths3D() {
           }
         }
       });
-      if (!idx.length) return;
+      if (!idx.length) return null;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -173,7 +204,7 @@ function buildMeadowPaths3D() {
       const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       m.name = 'meadowPaths';
       m.receiveShadow = true; m.userData.castLocked = true; m.matrixAutoUpdate = false;
-      scene.add(m);
+      return m;
     }
 
 function buildMeadowLife3D() {
@@ -181,14 +212,14 @@ function buildMeadowLife3D() {
       const lvl = typeof graphicsLevel !== 'undefined' && MEADOW.shrubs[graphicsLevel] ? graphicsLevel : 'balanced';
       const rough = typeof roughen === 'function' ? roughen : g => g;
       const hedge = buildMeadowFences3D() || [];
-      buildMeadowPaths3D();
+      meadowLife.paths = { off: buildMeadowPaths3D(false), on: buildMeadowPaths3D(true) };
       // Shrubs: low rounded bushes of three leafy lumps (two below High), clustered, some along the pasture hedges
       const lumps = [[0, 0.62, 0, 0.8], [0.62, 0.48, 0.25, 0.6], [-0.55, 0.5, -0.2, 0.62]].slice(0, lvl === 'high' ? 3 : 2).map(([x, y, z, r], i) => {
         const g = rough(new THREE.IcosahedronGeometry(r, 0), 0.12, 17 + i * 5); g.translate(x, y, z); return g;
       });
       const shrubGeo = typeof joinGeometries === 'function' ? joinGeometries(lumps) : lumps[0];
       const shrubMat = typeof naturalTreeMaterials === 'function' ? naturalTreeMaterials().leaves[1] : new THREE.MeshStandardMaterial({ color: 0x5d7d33, roughness: 0.9 });
-      const shrubs = meadowSpots('kelo1-meadow-shrubs-2026', MEADOW.shrubs[lvl] - hedge.length, 10, 7).concat(hedge);
+      const shrubs = meadowShrubSpots(lvl, hedge);
       meadowCellMeshes('meadowShrubs', shrubGeo, shrubMat, shrubs, ([x, y, z, a, b, c], p, q, s, col) => {
         const k = 0.6 + a * 0.9;
         p.set(x, y - 0.15, z); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), b * 6.28); s.set(k * (1 + c * 0.4), k * (0.6 + c * 0.3), k);
@@ -197,16 +228,41 @@ function buildMeadowLife3D() {
       // Field rocks: grey boulders half sunk, more on the foothills
       const rockGeo = rough(new THREE.DodecahedronGeometry(1, 0), 0.22, 29);
       const rockMat = new THREE.MeshStandardMaterial({ color: 0x8c8a84, roughness: 0.95, metalness: 0 });
-      const rocks = meadowSpots('kelo1-meadow-rocks-2026', MEADOW.rocks[lvl], 14, 5, (x, z) => getAnalyticalGroundHeight(x, z) > 1.5);
+      const rocks = meadowRockSpots(lvl);
       meadowCellMeshes('meadowRocks', rockGeo, rockMat, rocks, ([x, y, z, a, b, c], p, q, s, col) => {
         const k = 0.35 + a * a * 1.4;
         p.set(x, y - k * 0.35, z); q.setFromEuler(new THREE.Euler(b * 0.6, b * 6.28, c * 0.5)); s.set(k * (1 + c * 0.5), k * (0.55 + a * 0.3), k);
         const g = 0.78 + c * 0.3; col.setRGB(g, g * 0.98, g * 0.94);
       });
+      meadowLife.la = null;
+      meadowLaSync(typeof laExpansionOn === 'function' && laExpansionOn());
       meadowLifeTick();
       const meadowTick = () => { try { meadowLifeTick(); } catch (e) {} };
       if (typeof perfEvery === 'function') perfEvery(300, meadowTick);
       else setInterval(meadowTick, 300);
+    }
+
+// The LA expansion on or off (js/railbridge.js railBridgeSync, and once built): nothing of the meadow stands on
+// an LA-only road or its verge while it is on (each mesh's count leaves those out, a pasture it cuts loses its
+// fence and hedge, the footpath stops at it); off, all of it is back as it was
+function meadowLaSync(on) {
+      on = Boolean(on);
+      if (meadowLife.la === on) return;
+      meadowLife.la = on;
+      meadowLife.cells.forEach(c => {
+        if (!c.mesh || c.n === undefined) return;
+        const n = on ? c.keep : c.n;
+        if (c.mesh.count === n) return;
+        c.mesh.count = n;
+        c.mesh.computeBoundingSphere();
+        if (n) { if (!c.mesh.parent) scene.add(c.mesh); } else if (c.mesh.parent) c.mesh.parent.remove(c.mesh);
+      });
+      const P = meadowLife.paths;
+      if (P) {
+        [P.off, P.on].forEach(m => { if (m && m.parent) m.parent.remove(m); });
+        const m = on ? P.on : P.off;
+        if (m) scene.add(m);
+      }
     }
 
 // Only the cells near the camera are drawn

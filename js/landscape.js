@@ -410,7 +410,7 @@ async function walkTo(spot, tries = 4) {
       for (let k = 0; k < tries; k++) {
         state.targetPos = { x: spot.x, z: spot.z };
         await waitForArrival(60000);
-        if (arrivedAt(state.targetPos)) return true;
+        if (arrivedAt(spot)) return true;   // (its own spot: a target another routine set is not this walk's arrival)
       }
       return false;
     }

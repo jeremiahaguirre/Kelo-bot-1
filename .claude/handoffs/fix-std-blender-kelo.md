@@ -11,11 +11,15 @@ Done (2026-12-15, machine #13; main merged at 3aadde4; live = local trial, free 
 
 - 22d41ac Row-crop throttle foot: js/kelo-ik.js keloApplyPedals turned the pedal targets into his frame by heading only; tilted with the seat on a slope the feet missed. Now his whole turn when tilted. Test "row-crop tractor on a slope" (3.8-3.9 cm before, 0.0 after); trial kelo-cab 54/54; affected 76 files, only drive-board-heading. Live (WORST=1): feet 0.0/0.0 cm (was 1.5/5.7), 0 page errors. Probe atIK showed the gap was already there at the IK (knees y/z 0, leg lengths = constants).
 
+Done (machine #14, 2026-12-15)
+- Item drive-board-heading: a7165ab's line is byte-identical to vehicles2 a19e8eb; merge-tree vs origin/fix/std-vehicles2 9f081e2 merges js/vehicles.js to exactly vehicles2's file (only js/driving.js conflicts: take vehicles2's DRV_WIDTH_M block, tandemroller 1.31). Test 1/1 here alone.
+- Balloon climb-out hand snap: CLOSED, not reproduced in 5 clean runs (WIND=calm NEAR=6 node scripts/live-balloon.cjs 5): all in>loop>out, out 252-256 frames, out hands max 5.9-7.0 cm/frame, in hands <=2.6; only flag a 67 ms hitch (run 3, r 16.2 cm at u 0.15). 0 page errors. With the game's own wind 2 of 3 runs crashed (wind.js, driving machine's).
+- Plant-discovery feet: CLOSED, not reproduced (DISCO=1000/2500/6000 WORST=1 node scripts/live-cabs.cjs "Row-Crop Tractor"): discovery fired riding each run, feet 0.0/0.0 cm, 0 page errors.
+- Old save (main 1f2f044 build -> this branch): 0 page errors, 0 local 404, wallet/belongings/vehicles identical. test:affected 79/79 files.
+- Trial now: kelo + vehicles2 (resolve driving.js) + `git merge -X ours b309e7b` (12 files conflict otherwise).
+
 Next
-1. drive-board-heading (coordinator: no red tests): the test came with 5f28fd9; its 1-line fix in js/vehicles.js was reverted (4af9103) because fix/std-vehicles2 a19e8eb owns it. Passes 1/1 on the trial. Options sent to the coordinator (merge vehicles2 first / move the test / restore the line); wait for its answer.
-2. Balloon climb-out hand snap: seen twice (12.7, 61.3 cm at ~u 0.46, interrupted runs), not in 2 later interrupted runs with the owner record. Repro: `NEAR=6 node scripts/live-balloon.cjs 4`, read res.around.
-3. Plant-discovery feet: not retried (machine #11: 7 runs, not reproduced).
-4. Balloon rise while boarding: fixed on fix/std-vehicles2 (coordinator); do not fix here.
+- Nothing open for the Kelo rig on this branch. Full gates (npm test, build:web) only on request.
 
 Open findings (for the driving machine)
 - Wind crash during the climb out throws his whole body 41-58 cm in a frame (crashInWind).

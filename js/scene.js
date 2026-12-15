@@ -1455,15 +1455,21 @@ function buildCafe3D() {
       // Stucco walls, a steel roof and a wooden door (js/materials.js)
       if (typeof dressBuilding === 'function') dressBuilding(cafe, [[walls.material, 'plaster', 2], [roof.material, 'metalroof', 2], [door.material, 'paintedwood']]);
       // The Blender model takes the static shell's place once it loads (js/buildingmodels.js)
-      if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('cafe', cafe, [sign, cup, coffee, handle, patio]);
+      // (the roof's cup sign is in the model's roof; the patio table is the first patio set's stand-in below)
+      if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('cafe', cafe, [sign, patio]);
       scene.add(cafe);
-      // Solid walls (3.8 x 2.8 model units); he stands at the counter door out front. The patio table is a circle.
-      addObstacle(obstacleBox(cx, cz, 1.95 * S, 1.45 * S, { placeR: 2.3 * S, building: 'cafe', door: { x: TOWN_LOCATIONS.cafe.x, z: TOWN_LOCATIONS.cafe.z } }), { x: cx - 1.3 * S, z: cz + 2.1 * S, r: 0.6 * TOWN_FURNITURE_SCALE });
+      // Solid walls (3.8 x 2.8 model units); he stands at the counter door out front. The patio sets are their footprints (below).
+      addObstacle(obstacleBox(cx, cz, 1.95 * S, 1.45 * S, { placeR: 2.3 * S, building: 'cafe', door: { x: TOWN_LOCATIONS.cafe.x, z: TOWN_LOCATIONS.cafe.z } }));
 
       // Outdoor bistro patio umbrellas, dusk-lit town lampposts, and lakeside pebbles/reeds
       const streetProps = new THREE.Group();
       const umbPoleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5 });
       const umbTopMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.7, side: THREE.DoubleSide });
+      // Two patio sets (the real-size Blender bistro table and market umbrella, tools/blender/buildings/
+      // cafe_patio_set.py, once its file is in; these drawn ones stand in till then). The first stands where
+      // the cafe's own patio table was drawn as well (the two overlapped): that one is its stand-in too.
+      // Colliders: the set's footprint (the table; the canopy is above head height).
+      const patioSpots = [];
       [cx - 1.3 * S, cx + 1.5 * S].forEach((ux, ui) => {
         const uz = cz + 2.2 * S, uy = getAnalyticalGroundHeight(ux, uz);
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 6), umbPoleMat);
@@ -1473,7 +1479,11 @@ function buildCafe3D() {
         const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
         tbl.position.set(ux, uy + 0.72, uz); tbl.castShadow = false;
         streetProps.add(pole, top, tbl);
+        const foot = typeof buildingPropObstacles === 'function' ? buildingPropObstacles('cafe-patio-set.glb', ux, uz) : [];
+        if (foot.length) foot.forEach(o => worldObstacles.push(o)); else worldObstacles.push({ x: ux, z: uz, r: 0.6 * TOWN_FURNITURE_SCALE });
+        patioSpots.push({ x: ux, y: uy, z: uz, ry: 0, fallback: ui === 0 ? [pole, top, tbl, patio] : [pole, top, tbl] });
       });
+      if (typeof buildingPropModel === 'function') buildingPropModel('cafe-patio-set.glb', streetProps, patioSpots);
       // Dusk-lit town lampposts along Main Street and Shore Promenade
       const lampBulbMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfbbf24, emissiveIntensity: 0.05 });
       // (-15.2 rather than -14: Garden Lane runs north from Main Street at x -13.4, 1.6 wide; each post is an
@@ -1748,7 +1758,8 @@ function buildPostOffice3D() {
       }
       if (typeof interiorSetup === 'function') interiorSetup('post_office', po, { body, front: [door, portico, mailBeacon, sign, ...frontWins], roof: [roof] });
       // The Blender model takes the static shell's place once it loads (js/buildingmodels.js)
-      if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('post_office', po, [door, mailBeacon, sign, pole, flag, mailbox]);
+      // (the flagpole and the drop boxes are in the model's body, their colliders in its footprint)
+      if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('post_office', po, [door, mailBeacon, sign, flag]);
       scene.add(po);
       addObstacle(obstacleBox(cx, cz, 2.12 * S, 1.62 * S, { placeR: 2.5 * S, building: 'post_office', door: { x: TOWN_LOCATIONS.post_office.x, z: TOWN_LOCATIONS.post_office.z } }), { x: cx - 1.9 * S, z: cz + 2.1 * S, r: 0.4 * TOWN_FURNITURE_SCALE });
     }

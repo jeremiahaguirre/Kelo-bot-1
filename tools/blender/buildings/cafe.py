@@ -89,6 +89,15 @@ for i in range(13):
     kb.box('roof', 0.025, 0.03, 3.1, -1.92 + i * 0.32, 2.66, 0, roofm)
 kb.box('roof', 0.5, 0.18, 0.4, 1.2, 2.73, -0.9, dark)        # kitchen extract fan
 kb.cyl('roof', 0.08, 0.5, 1.6, 2.9, -0.9, gut, verts=10)       # flue
+# The big coffee cup sign on the roof (drawn as such in js/scene.js: a sign, its size as drawn): cup,
+# coffee and a handle ring of eight short pieces
+cupm = kb.mat('cafe_cup', 0xffffff, 0.28)
+coffee = kb.mat('cafe_coffee', 0x4a2c17, 0.5)
+kb.cyl('roof', 0.32, 0.6, -1.1, 2.95, 0, cupm, verts=16, r2=0.42)
+kb.cyl('roof', 0.38, 0.02, -1.1, 3.24, 0, coffee, verts=16)
+for i in range(8):
+    a = i * math.pi / 4 + math.pi / 8
+    kb.box('roof', 0.05, 0.14, 0.1, -0.6 + 0.17 * math.cos(a), 2.95 + 0.17 * math.sin(a), 0, cupm, rz=-a)
 
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'assets', 'models', 'buildings', 'cafe.glb')
 kb.finish(os.path.abspath(out), meta={'building': 'cafe', 'units_per_model': 1.5}, render=os.environ.get('KELO_RENDER'))

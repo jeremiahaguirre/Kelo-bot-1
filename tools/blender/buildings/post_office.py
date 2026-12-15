@@ -64,6 +64,20 @@ for y in (2.09, 2.19):
 # Cantilevered entry canopy (a steel slab with a cedar soffit)
 kb.box('front', 2.1, 0.1, 0.82, 0, 2.02, 1.98 - D / 2, steel, F)
 kb.box('front', 2.06, 0.02, 0.78, 0, 1.96, 1.98 - D / 2, cedar, F)
+# The flagpole (the flag waves: it stays the game's): a 20 ft class aluminium pole (est.), 4 in butt
+# tapering to 3 in, 6.3 m to its ball, where the drawn one stood (2.5, 1.6)
+kb.cyl('body', 0.05 / 1.5, 4.2, 2.5, 2.1, 1.6, brushed, verts=10, r2=0.038 / 1.5)
+kb.cyl('body', 0.07 / 1.5, 0.06, 2.5, 4.23, 1.6, brushed, verts=10)
+kb.cyl('body', 0.05 / 1.5, 0.1 / 1.5, 2.5, 4.3, 1.6, kb.mat('po_ball', 0xd4af37, 0.3, 0.9), verts=10)
+# The red and the blue mail drop boxes (est. the size of a street collection box: 0.51 m wide, 0.48 m
+# deep, 1.25 m tall), where the drawn pair stood (-1.9, 2.1)
+red = kb.mat('po_drop_red', 0xdc2626, 0.35, 0.35)
+blue = kb.mat('po_drop_blue', 0x2563eb, 0.35, 0.35)
+for dx, m in ((-0.3, red), (0.3, blue)):
+    x = -1.9 + dx / 1.5
+    kb.box('body', 0.51 / 1.5, 1.1 / 1.5, 0.48 / 1.5, x, 0.55 / 1.5, 2.1, m)
+    kb.box('body', 0.53 / 1.5, 0.15 / 1.5, 0.5 / 1.5, x, 1.175 / 1.5, 2.1, steel)
+    kb.box('body', 0.36 / 1.5, 0.06 / 1.5, 0.06 / 1.5, x, 0.95 / 1.5, 2.1 + 0.27 / 1.5, brushed)
 # the lit mail strip under the canopy stays the game's own (js/scene.js buildPostOffice3D: its glow follows
 # the dusk); its place:
 kb.light('front', 'po_mail_beacon', 0, 2.0, 2.38)

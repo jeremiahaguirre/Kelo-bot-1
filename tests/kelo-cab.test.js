@@ -130,7 +130,7 @@ function setup(search, file = 'dumptruck') {
     function rideAll(brakeAt) {
       truckM.position.set(20, 0, -10); truckM.rotation.set(0, 0.4, 0); truckM.updateMatrixWorld(true);
       // (beside the bottom step, or the grab handle or door with no step, out from the cab side)
-      const A0 = wrap.userData.anchors, s0 = A0.step_1 || A0.grab_L || A0.grab_R || A0.door_L || A0.door, sd = Math.sign(s0.z - A0.hpoint.z) || -1;
+      const A0 = wrap.userData.anchors, s0 = A0.step_1 || A0.grab_L || A0.grab_R || A0.door_L || A0.door, sd = Math.sign(s0.z - (A0.hpoint || A0.stand).z) || -1;
       const start = truckM.localToWorld(new THREE.Vector3(s0.x, 0, s0.z + sd * 0.7));
       state.riding = null; state.isWalking = false;
       // (he walked up from an angle: facing 57 degrees off the cab)
@@ -350,7 +350,7 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     const ctx = setup('?keloadult=1', file);
     const r = JSON.parse(runInCtx(ctx, `(() => {
       truckM.position.set(20, 0, -10); truckM.rotation.set(0, 0.4, 0); truckM.updateMatrixWorld(true);
-      const A0 = wrap.userData.anchors, s0 = A0.step_1 || A0.grab_L || A0.grab_R || A0.door_L || A0.door, sd = Math.sign(s0.z - A0.hpoint.z) || -1;
+      const A0 = wrap.userData.anchors, s0 = A0.step_1 || A0.grab_L || A0.grab_R || A0.door_L || A0.door, sd = Math.sign(s0.z - (A0.hpoint || A0.stand).z) || -1;
       const end = truckM.localToWorld(new THREE.Vector3(s0.x, 0, s0.z + sd * 0.7));
       const dir = new THREE.Vector3(Math.sin(1.4), 0, Math.cos(1.4));
       // (walking up at 2.2 units/s, 57 degrees off the cab, and getting on without stopping)
@@ -496,6 +496,105 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     assert.ok(r.hp < 0.01, 'H-point ' + r.hp.toFixed(2) + ' cm from where it is at full size');
     assert.ok(r.steps < 0.01, 'steps ' + r.steps.toFixed(2) + ' cm off');
     assert.ok(r.again);
+  });
+
+  // The hot-air balloon (tools/blender/vehicles/balloon.py): he stands in the basket, no seat. Live (machine #11,
+  // scripts/live-balloon.cjs, 2 runs) before the standing-basket path: soles 6.1 cm median / 11.2 max under the
+  // basket floor while flying, the first boarding frame moved a foot 20-28 cm and a hand 14-16 cm, and his hands were
+  // 117-148 cm from the blast-valve and vent-line grips (js/kelo-cab.js took only cabs with a seat, mark_hpoint).
+  const BALLOON = fs.existsSync(path.join(__dirname, '..', 'assets/models/vehicles/balloon.glb')) ? false : 'balloon.glb not on this branch';
+  // (the basket's wall face and the rim's top, from balloon.py: BW 0.97 m, WALL 1.195 m, rim rod 5 cm round at WALL + 0.03)
+  const BASKET_M = { hz: 0.97 / 2, rimTop: 1.195 + 0.08 };
+  function balloonRide(ctx) {
+    return JSON.parse(runInCtx(ctx, `(() => {
+      const C0 = keloCabOf(truckM);
+      if (!C0) return JSON.stringify({ cab: false });
+      const start = rideAll(0);
+      const C = keloCabOf(truckM), A = C.A, ank = KELO_IK.ankle;
+      // (the balloon sways a little in flight, js/vehicles.js: about 0.03 rad each way)
+      const t0 = T; TILT = t => ({ bank: 0.032 * Math.sin((t - t0) * 0.85), pitch: 0.026 * Math.cos((t - t0) * 0.68) });
+      let sole = 0, across = 0, grip = 0;
+      const M = p => truckM.worldToLocal(new THREE.Vector3().fromArray(p));
+      for (let i = 0; i < 120; i++) {
+        frame('fly');
+        const f = REC[REC.length - 1];
+        for (const k of ['lFoot', 'rFoot']) sole = Math.max(sole, Math.abs(M(f.j[k]).y - ank - A.stand.y) / PU * 100);
+        const r = M(f.root); across = Math.max(across, Math.hypot(r.x - A.stand.x, r.z - A.stand.z) / PU * 100);
+        for (const [k, o] of [['lHand', C.hand.l], ['rHand', C.hand.r]]) if (o) grip = Math.max(grip, new THREE.Vector3().fromArray(f.j[k]).distanceTo(W(o)) / PU * 100);
+      }
+      TILT = null;
+      // (each on its own side of him: keloLeft* on his right, C.right, which faces between the two grips)
+      const f = REC[REC.length - 1], sides = { hands: M(f.j.lHand).sub(M(f.j.rHand)).dot(C.right), feet: M(f.j.lFoot).sub(M(f.j.rFoot)).dot(C.right) };
+      // the blast valve pulled down and the vent line drawn: each hand goes with its grip
+      const ctl = wrap.userData.controls, q = [ctl.blast_valve, ctl.vent_line].map(h => h.quaternion.clone());
+      ctl.blast_valve.rotateZ(0.35); ctl.vent_line.rotateX(0.2);
+      let pulled = 0;
+      for (let i = 0; i < 60; i++) { frame('fly'); const g = REC[REC.length - 1];
+        if (i > 20) for (const [k, o] of [['lHand', C.hand.l], ['rHand', C.hand.r]]) pulled = Math.max(pulled, new THREE.Vector3().fromArray(g.j[k]).distanceTo(W(o)) / PU * 100); }
+      ctl.blast_valve.quaternion.copy(q[0]); ctl.vent_line.quaternion.copy(q[1]);
+      for (let i = 0; i < 40; i++) frame('drive');
+      // out: over the rim and down to where the driving code stood him
+      state.riding = null; const end = start.clone();
+      for (let i = 0; i < 330; i++) { state.botPos = { x: end.x, z: end.z }; keloGroup.position.copy(end); keloGroup.rotation.set(0, 0.4 + Math.PI / 2, 0); frame('out'); }
+      const fin = REC[REC.length - 1];
+      return JSON.stringify({ cab: true, hands: [Boolean(C.hand.l), Boolean(C.hand.r)], sole, across, grip, pulled, sides, snaps: snaps(),
+        endGap: Math.hypot(fin.root[0] - end.x, fin.root[2] - end.z) / PU * 100,
+        rec: REC.map((f, i) => ({ i, tag: f.tag, u: f.u, root: f.root, j: f.j, legs: f.legs })).filter(f => /^(stand|in|drive|out)$/.test(f.tag)) });
+    })()`));
+  }
+  function balloonSetup() {
+    const ctx = setup('?keloadult=1', 'balloon');
+    // (each frame also his knees and hip joints, for the legs going over the rim)
+    runInCtx(ctx, `const _frame0 = frame; frame = function (tag) { _frame0(tag); REC[REC.length - 1].legs = [[keloLeftLeg, keloLeftKnee, keloLeftFoot], [keloRightLeg, keloRightKnee, keloRightFoot]].map(l => l.map(o => W(o).toArray())); };`);
+    return ctx;
+  }
+
+  it('balloon (adult): stands with his soles on the basket floor and his hands on the blast-valve and vent-line grips, the balloon swaying', { skip: BALLOON }, () => {
+    const r = balloonRide(balloonSetup());
+    assert.ok(r.cab, 'the balloon is a standing basket js/kelo-cab.js takes (mark_stand)');
+    console.log('# CAB balloon: soles ' + r.sole.toFixed(1) + ' cm off the floor, root ' + r.across.toFixed(1) + ' cm across, hands ' + r.grip.toFixed(1) + ' cm from the grips (' + r.pulled.toFixed(1) + ' pulled)');
+    assert.ok(r.sole < 1, `soles ${r.sole.toFixed(1)} cm off the basket floor (mark_stand)`);
+    assert.ok(r.across < 1, `root ${r.across.toFixed(1)} cm across from the floor mark`);
+    assert.deepEqual(r.hands, [true, true], 'a hand on each grip');
+    assert.ok(r.grip < 3, `a hand ${r.grip.toFixed(1)} cm from its grip`);
+    assert.ok(r.pulled < 3, `a hand ${r.pulled.toFixed(1)} cm from its grip with the blast valve pulled and the vent line drawn`);
+    assert.ok(r.sides.hands > 0 && r.sides.feet > 0, `limbs crossed: hands ${r.sides.hands.toFixed(3)}, feet ${r.sides.feet.toFixed(3)}`);
+  });
+
+  it('balloon (adult): climbs in from the toe hole over the rim and out again, his legs never through the wicker wall, never snapping', { skip: BALLOON }, () => {
+    const ctx = balloonSetup();
+    const r = balloonRide(ctx);
+    assert.ok(r.cab, 'the balloon is a standing basket js/kelo-cab.js takes (mark_stand)');
+    // in the basket's own frame: a leg (hip to knee, knee to ankle) that crosses the wall's face under the rim's top
+    const M = JSON.parse(runInCtx(ctx, `JSON.stringify(truckM.matrixWorld.clone().invert().elements)`));
+    const loc = p => { const e = M; return [e[0] * p[0] + e[4] * p[1] + e[8] * p[2] + e[12], e[1] * p[0] + e[5] * p[1] + e[9] * p[2] + e[13], e[2] * p[0] + e[6] * p[1] + e[10] * p[2] + e[14]]; };
+    const U = 1.6, wz = BASKET_M.hz * U, top = BASKET_M.rimTop * U;
+    let through = { cm: 0, at: '' }, step = { cm: 0, at: '' }, first = null;
+    r.rec.forEach((f, i) => {
+      if (f.tag !== 'in' && f.tag !== 'out' && f.tag !== 'drive') return;
+      for (const leg of f.legs) for (const [a, b] of [[leg[0], leg[1]], [leg[1], leg[2]]]) {
+        const A = loc(a), B = loc(b);
+        if ((A[2] - wz) * (B[2] - wz) >= 0) continue;
+        const k = (wz - A[2]) / (B[2] - A[2]), y = A[1] + (B[1] - A[1]) * k, x = A[0] + (B[0] - A[0]) * k;
+        if (Math.abs(x) > 1.37 / 2 * U) continue;
+        const d = (top - y) / U * 100;
+        if (d > through.cm) through = { cm: d, at: f.tag + '@' + i + ' u ' + (f.u === null ? '-' : f.u.toFixed(2)) };
+      }
+      const p = r.rec[i - 1];
+      if (!p || p.i !== f.i - 1) return;      // (frames next to each other only: the flying ones are left out)
+      for (const k of ['lFoot', 'rFoot', 'lHand', 'rHand']) {
+        const d = Math.hypot(f.j[k][0] - p.j[k][0], f.j[k][1] - p.j[k][1], f.j[k][2] - p.j[k][2]) / U * 100;
+        if (f.tag === 'in' && first === null) first = d;
+        if (d > step.cm) step = { cm: d, at: f.tag + ' ' + k + '@' + i + ' u ' + (f.u === null ? '-' : f.u.toFixed(2)) };
+      }
+      if (f.tag === 'in' && p.tag !== 'in') first = Math.max(...['lFoot', 'rFoot', 'lHand', 'rHand'].map(k => Math.hypot(f.j[k][0] - p.j[k][0], f.j[k][1] - p.j[k][1], f.j[k][2] - p.j[k][2]) / U * 100));
+    });
+    console.log('# CAB balloon climb: leg under the rim top ' + through.cm.toFixed(1) + ' cm (' + through.at + '), biggest one-frame move ' + step.cm.toFixed(1) + ' cm (' + step.at + '), first frame in ' + (first || 0).toFixed(1) + ' cm, end ' + r.endGap.toFixed(1) + ' cm');
+    assert.ok(through.cm <= 0, `a leg went through the wicker wall ${through.cm.toFixed(1)} cm under the rim's top (${through.at})`);
+    assert.ok(first < 6, `the first frame getting in moved a hand or foot ${first.toFixed(1)} cm`);
+    assert.ok(step.cm < 9, `a hand or foot moved ${step.cm.toFixed(1)} cm in one frame (${step.at})`);
+    assert.deepEqual(r.snaps, [], 'snaps');
+    assert.ok(r.endGap < 1, `ends where the driving code stood him: ${r.endGap.toFixed(2)} cm across`);
   });
 
   it('a truck without anchors (no GLB yet) is placed exactly as before', () => {

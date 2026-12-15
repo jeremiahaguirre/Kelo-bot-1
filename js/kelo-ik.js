@@ -319,7 +319,9 @@ function keloApplyIK(t, dt, ctx) {
         F.tx = T.x; F.tz = T.z;
       }
       // His hips come down for the lower planted foot (slopes, a step down), smoothly
-      const dropT = Math.max(0, Math.min(KELO_IK.maxDrop, dropNeed)) * K.legW;
+      // (not while he climbs out of a cab, js/kelo-cab.js: the climb path is his root, and his feet are on its treads.
+      // Dropped, his hips sank 18.6 cm under a balloon basket's rim as he sat astride it to get out)
+      const dropT = onCabStep ? 0 : Math.max(0, Math.min(KELO_IK.maxDrop, dropNeed)) * K.legW;
       const sp = keloSpringTo(K.drop, K.dropV, dropT, dropT > K.drop ? 40 : 14, dt);
       K.drop = sp.x; K.dropV = sp.v;
       P.y -= K.drop;

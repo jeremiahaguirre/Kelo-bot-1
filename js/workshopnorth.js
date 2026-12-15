@@ -739,6 +739,8 @@ function buildNorthBuilding3D() {
       const cab = mmGroup(g, car.cx, 0.12, L.z);
       cab.name = 'lift_car';
       mmBox(cab, car.w, 0.08, car.d, 'dark', 0, 0, 0).name = 'lift_car_platform';
+      // (its top is what he stands on while it rides: a walk surface that follows the car, once js/chunks.js has them)
+      if (typeof addWalkSurface === 'function') addWalkSurface(cab, car.w, car.d, 0.08);
       [-1, 1].forEach(sz => mmBox(cab, car.w, 0.012, 0.12, mmMat('hazard'), 0, 0.085, sz * (car.d / 2 - 0.25)));
       [-1, 1].forEach(sx => [-1, 1].forEach(sz => mmBox(cab, 0.14, car.h, 0.14, 'yellow', sx * (car.w / 2 - 0.07), 0.08, sz * (car.d / 2 - 0.07))));
       mmBox(cab, car.w, 0.16, car.d, 'steel', 0, 0.08 + car.h, 0).name = 'lift_car_roof';
@@ -749,9 +751,12 @@ function buildNorthBuilding3D() {
       // Floor 1: aisle edges (yellow), the P/D spots (white outlines, with their names), the zones
       const line = (x, z, w, d, m = yellow, y = 0.125) => mmBox(inside, w, 0.008, d, m, x, y, z);
       // (floor 4: the main aisle and the lift aisle again, the same lines; no dock up there)
+      // (each line kept on the floor: the dock aisle's east edge would run past the floor's end, 0.1 inside the wall)
+      const onFloorX = x => Math.max(-B.w / 2 + 0.2, Math.min(B.w / 2 - 0.2, x));
       B.aisles.forEach(a => {
-        line(a.x - a.w / 2, a.z, 0.12, a.d); line(a.x + a.w / 2, a.z, 0.12, a.d);
-        if (a.key !== 'dock') { const y4 = B.floors[3] + 0.005; line(a.x - a.w / 2, a.z, 0.12, a.d, yellow, y4); line(a.x + a.w / 2, a.z, 0.12, a.d, yellow, y4); }
+        const xw = onFloorX(a.x - a.w / 2), xe = onFloorX(a.x + a.w / 2);
+        line(xw, a.z, 0.12, a.d); line(xe, a.z, 0.12, a.d);
+        if (a.key !== 'dock') { const y4 = B.floors[3] + 0.005; line(xw, a.z, 0.12, a.d, yellow, y4); line(xe, a.z, 0.12, a.d, yellow, y4); }
       });
       northBuildingPD().forEach(p => {
         const along = Math.abs(Math.cos(p.ry)) > 0.5, w = along ? 1.92 : 1.6, d = along ? 1.6 : 1.92, y = B.floors[(p.floor || 1) - 1] + 0.005;

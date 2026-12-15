@@ -426,9 +426,9 @@ function flyLandingNear(near, kind) {
     }
 if (typeof vehicleDestination === 'function') {
   const flyBaseDestination = vehicleDestination;
-  vehicleDestination = function (v, type, target) {
+  vehicleDestination = function (v, type, target, posed) {
       const kind = flyKindOf(v);
-      if (!kind || kind === 'plane') return flyBaseDestination(v, type, target);
+      if (!kind || kind === 'plane') return flyBaseDestination(v, type, target, posed);
       // (its own pad when the target is the pad; otherwise anywhere on the map: the target, or the nearest
       // spot to it that passes the landing check; the base's choice only if none does)
       const slot = [...AIR_SLOTS, ...BALLOON_SLOTS].find(([x, z]) => Math.hypot(target.x - x, target.z - z) < 1.5);

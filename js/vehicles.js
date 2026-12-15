@@ -1039,8 +1039,15 @@ function boardingSpotInside(p) {
 
 // Where a vehicle can really stop for this target: an aircraft sets down on open, dry, gentle ground
 // (never on a roof, in a building or in the lake); a boat stays on the water short of the beach
-function vehicleDestination(v, type, target) {
+function vehicleDestination(v, type, target, posed = false) {
       const dest = { x: target.x, z: target.z };
+      // A land machine sent where its body has no room (a wall within its half width): the nearest open ground with
+      // room for half its length, so it fits at any heading. The Row-Crop Tractor sent 1.0 unit from the Workshop's
+      // wall got to 2.7 units of it and gave up its turn ("stuck"). A posed stop (a bay, opts.rotY) is its own.
+      if (!posed && (type.mode === 'land' || type.mode === 'snow') && typeof drvSize === 'function' && typeof obstacleClearAt === 'function' && typeof openGroundNear === 'function') {
+        const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, d = m ? drvSize(v, m) : null;
+        if (d && !obstacleClearAt(dest.x, dest.z, d.half + 0.3)) return openGroundNear(dest, d.len / 2) || dest;
+      }
       if (type.mode === 'air' && type.kind !== 'plane' && typeof openGroundNear === 'function') {
         // Its own helipad or balloon field is made for landing on (the hangar wall beside the pad
         // would otherwise send it 10 units off the pad, and it would never come home)
@@ -1302,7 +1309,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       if (posed && opts.via) { state.targetPos = { x: opts.via.x, z: opts.via.z }; await waitForDriveArrival(); }
       if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
       try {
-        state.targetPos = vehicleDestination(v, type, target);
+        state.targetPos = vehicleDestination(v, type, target, posed);
         // a stop with a heading: once it is near, the route is planned again from there, which plans the
         // manoeuvre into the pose (js/manoeuvre.js manConsider)
         let replanned = false;
@@ -1322,7 +1329,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         if (posed) manSetPoseGoal(null);
       }
       // (got there, give or take a parking space; stopped short: false, after parking where it stopped)
-      const arriveAt = vehicleDestination(v, type, target);
+      const arriveAt = vehicleDestination(v, type, target, posed);
       // (a drive that gave up on the way, js/scene.js walkGiveUp: there only if it stopped right on the spot. The
       // tolerance alone counted a 4WD that gave up turning ('no-room-to-turn', 9 frames of riding) as there.)
       const short = Math.hypot(state.botPos.x - arriveAt.x, state.botPos.z - arriveAt.z);

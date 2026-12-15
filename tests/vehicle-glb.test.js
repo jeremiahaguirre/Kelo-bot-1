@@ -289,6 +289,21 @@ const MODELS = {
     meshTop: { name: 'body_paint_yellow_cap', range: [3.28, 3.34] },
     headroom: { cushion: 2.0, cabTop: 3.15 }
   },
+  'mixer.glb': {
+    builder: 'mixerTruckModel',
+    // js/plantmodels.js MIXER_DIM: the dump truck's Mack Granite cab and front end, 236 in wheelbase to the middle of the
+    // tandem (52 in spread, est.), one node a side an axle for the duals, the drum (open end up), the chute, the door
+    pivots: {
+      wheel_FL: [2.95, 0.52, -1.02], wheel_FR: [2.95, 0.52, 1.02], wheel_R1L: [2.95 - 5.994 + 0.66, 0.52, -0.89], wheel_R1R: [2.95 - 5.994 + 0.66, 0.52, 0.89],
+      wheel_R2L: [2.95 - 5.994 - 0.66, 0.52, -0.89], wheel_R2R: [2.95 - 5.994 - 0.66, 0.52, 0.89], drum: [-1.85, 2.4, 0], chute: [-4.6, 2.4, 0],
+      door: [2.03, 0, -1.15], seat: [0.98, 1.83 - 0.3 / U, -0.5]
+    },
+    zRotations: { drum: -0.19 },
+    // Mack Granite 113.5 in bumper to back of cab; overall 9.56 m (a dealer's estimate for a GU813 mixer: 30-32 ft),
+    // hopper top 3.9 m (est.), 3.14 m over the mirrors
+    size: { len: [9.45, 9.65], height: [3.8, 3.95], width: [3.0, 3.2] },
+    headroom: { cushion: 1.83, cabTop: 2.9 }
+  },
   'bike.glb': {
     builder: 'bicycleModel',
     pivots: { wheel_F: [0.85 / U, 0.346, 0], wheel_R: [-0.85 / U, 0.346, 0], seat: [-0.35 / U, 1.2 / U, 0] },
@@ -590,6 +605,8 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     // of it, inching, brake and throttle pedals
     'grader.glb': { floor: 1.5, cushion: 2.0, roof: 3.15, cabX: [-1.55, 0.3], halfW: 0.78, belt: 1.6, wheelR: [0.18, 0.2], pedals: ['inch', 'brake', 'throttle'],
       hands: ['lever_L1_grip', 'lever_L2_grip', 'lever_L3_grip', 'lever_L4_grip', 'lever_R1_grip', 'lever_R2_grip', 'lever_R3_grip', 'lever_R4_grip'] },
+    // the dump truck's Mack Granite cab; the drum control lever by his right hand
+    'mixer.glb': { floor: 1.32, cushion: 1.83, roof: 2.9, cabX: [0.62, 2.08], halfW: 1.15, belt: 1.98, wheelR: [0.24, 0.26], pedals: ['brake', 'throttle'], hands: ['drum_grip'] },
     'tandemroller.glb': { floor: 1.23, cushion: 2.61 / U, roof: 2.72, cabX: [-0.25, 0.85], halfW: 0.55, belt: 1.665, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {

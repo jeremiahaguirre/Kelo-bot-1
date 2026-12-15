@@ -9,14 +9,15 @@ Done (2026-12-15, machine #13; main merged at 3aadde4; live = local trial, free 
 - Live balloon after the fix (3 boarded runs): boarding feet max 9.4-10.3 cm/frame, no longer on the start->toe-hole stretch (before 10.4-11.7 there, 12 frames running); root max 2.5-4.9 cm (before up to 9.7).
 - bd57a43, 978e7a0 probes: live-balloon NEAR=<m>, owners (who holds his hands in the climb out), around (frames round each snap); live-cabs records kneeL/kneeR y,z and pw.
 
+- 22d41ac Row-crop throttle foot: js/kelo-ik.js keloApplyPedals turned the pedal targets into his frame by heading only; tilted with the seat on a slope the feet missed. Now his whole turn when tilted. Test "row-crop tractor on a slope" (3.8-3.9 cm before, 0.0 after); trial kelo-cab 54/54; affected 76 files, only drive-board-heading. Live (WORST=1): feet 0.0/0.0 cm (was 1.5/5.7), 0 page errors. Probe atIK showed the gap was already there at the IK (knees y/z 0, leg lengths = constants).
+
 Next
-1. Balloon climb-out hand snap: seen twice (12.7 cm, then 61.3 cm left hand at ~u 0.46, run interrupted by a "bird feeder" project idea, b5 run 2); not seen again in 2 later interrupted runs with the owner record (keloCabGrabOut held his hands throughout). Repro: `NEAR=6 node scripts/live-balloon.cjs 4` in the trial and read res.around.
-2. Row-crop throttle foot 5.6/4.2 cm live (WORST=1): knees y/z are 0 and pw 1 at the worst frames, so the knee idea is ruled out; target 1.8 cm inside full leg length (reach ok); steady over consecutive frames at speed 1.61 while the tractor was stuck turning (turn-gave-up). Sandbox feet 0.0. Next: record the throttle pedal's rotation and when pedalT was taken vs the vehicle/pedal update.
-3. Balloon: the door hand holds the rope handle out; the other hand's reach fades from the grip by u 0.16 (by design, check it looks right).
-4. Plant-discovery feet: not retried (machine #11: 7 runs, not reproduced).
+1. drive-board-heading (coordinator: no red tests): the test came with 5f28fd9; its 1-line fix in js/vehicles.js was reverted (4af9103) because fix/std-vehicles2 a19e8eb owns it. Passes 1/1 on the trial. Options sent to the coordinator (merge vehicles2 first / move the test / restore the line); wait for its answer.
+2. Balloon climb-out hand snap: seen twice (12.7, 61.3 cm at ~u 0.46, interrupted runs), not in 2 later interrupted runs with the owner record. Repro: `NEAR=6 node scripts/live-balloon.cjs 4`, read res.around.
+3. Plant-discovery feet: not retried (machine #11: 7 runs, not reproduced).
+4. Balloon rise while boarding: fixed on fix/std-vehicles2 (coordinator); do not fix here.
 
 Open findings (for the driving machine)
-- The balloon rises while he is still climbing in (live again: vehicle y 13 -> 190 cm by boarding u 0.3): it should wait (keloCabBoarding).
 - Wind crash during the climb out throws his whole body 41-58 cm in a frame (crashInWind).
 - Mid-flight the balloon moves 12-23 cm in single frames (vehicle position jumps, some 250-333 ms frames).
 - Probe: "Out of propane" stops some flights though v.fuel = 100 (probe setup, unchecked).

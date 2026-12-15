@@ -1,7 +1,6 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 # Handoff: fix/std-vehicles2 (2026-12-15, round 3) — head e7b04984 + this note; main a14a6860 merged (aacded61)
 Coordinator: session_014qc4kKzQXFKHik55Z8pNjP. Commit as jeremiahaguirre, no AI lines, never main/tags.
-
 ## Done (pushed)
 - 17dd7c40 build fix: postoffice.js arrivedAt -> keloArrivedAt (clashed with main's landscape.js arrivedAt). Dup-name grep empty.
 - 0cee2271 + 6a84669d haul hold: haulDirtRunning (vehicles.js) is read by keloIsFree, the busy watchdog's realJob list and
@@ -18,7 +17,6 @@ Coordinator: session_014qc4kKzQXFKHik55Z8pNjP. Commit as jeremiahaguirre, no AI 
 - qa-tools 1d8f137d harness: haul machines stay at the setup spots (pile.x-4.2 put the excavator over the hole: walk 'no
   way through', haul 0); prints loads, per-frame jump, titles with flags, last refused walk; new 'crate' scenario.
 - GEMINI.md status 4f295e24. test:affected 80 files passed at e7b04984.
-
 ## Live (local trials in scratchpad, not pushed)
 - trial = vehicles2 + no-snap 5b49a2a + blender-vehicles 12cf366f + b1f4261 + 58fb502. trial2 = trial + fix/std-blender-buildings 3df0c6e
   (conflicts: farmland.js kept main's numbers; sitedata/vehicles/LICENSES both sides).
@@ -30,7 +28,6 @@ Coordinator: session_014qc4kKzQXFKHik55Z8pNjP. Commit as jeremiahaguirre, no AI 
   10.8): possible teleport, NOT traced. Kelo's own max per-frame move 3.34 u during 'Loading' (unboard/board?): not traced.
 - Round 2 "vehicle disposed TRUE": the 'vehicle' scenario calls disposeItem('Excavator'); TRUE = he threw it away as
   told. The excavator leaving the list there is the test's purpose, not a vanished vehicle (read in qa/harness.js, not rerun).
-
 ## Next
 1. Trace the 14.2 u jump on 'Driving the dump truck to the dirt pile' (keloPathDetours entry, kind 'trip'; driving.js /
    vehicles.js driveVehicle posed path) and the 'no-room-to-turn' stop; then rerun haul until it tips at the pit
@@ -39,7 +36,6 @@ Coordinator: session_014qc4kKzQXFKHik55Z8pNjP. Commit as jeremiahaguirre, no AI 
    session_014qc4kGTnSFgXt8VWJUthuS builds it). After it lands: one check a pickup enters, parks in each bay and leaves
    (turn r 5.98 loop / 5.09 3-point). Re-check forkliftFetchPoCrate's aisle/turn numbers against the new layout.
 3. Old items: excavator by low-loader, long tracked moves, quarry plant setup, deck widths, forklift charger pose.
-
 ## Commands
 - Harness: git archive origin/qa-tools qa | tar -x -C <scratch>; cd <scratch>/qa;
   KELO_ROOT=<trial> PORT=8931 timeout 3400 node harness.js haul   (crate: same with 'crate', trial2)

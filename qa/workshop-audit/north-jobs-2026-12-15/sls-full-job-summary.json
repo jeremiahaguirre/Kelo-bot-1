@@ -1,0 +1,236 @@
+{
+ "log": [
+  [
+   "ready",
+   "true",
+   "[]"
+  ],
+  [
+   "north visit",
+   "sls#0",
+   206829
+  ],
+  [
+   "north visit done",
+   "[true]",
+   345646,
+   "The EOS Formiga P 110 (SLS) runs by itself now: about 12 h. I'll come back for it."
+  ],
+  [
+   "job 1",
+   "\"running\"",
+   "The EOS Formiga P 110 (SLS) is running: about 12 h to go. I'll come back for SLS-printed nylon go-kart duct.",
+   "[{\"key\":\"sls\",\"stopIdx\":0,\"alone\":true}]"
+  ],
+  [
+   "north visit",
+   "sls#0",
+   508086
+  ],
+  [
+   "north visit done",
+   "[true]",
+   580685,
+   "Done, and it came out right."
+  ],
+  [
+   "workshop visit",
+   "depowder#1,beadblast#2",
+   580685
+  ],
+  [
+   "workshop visit done",
+   "[true,true]",
+   2021095
+  ]
+ ],
+ "wlog": [
+  {
+   "key": "sls",
+   "at": 1797315829674,
+   "ok": true,
+   "what": "An SLS-printed nylon go-kart duct"
+  }
+ ],
+ "cycles": [
+  "sls"
+ ],
+ "sites": [
+  {
+   "k": "outdoors",
+   "t": 2282,
+   "at": [
+    -7.97,
+    -7.32
+   ]
+  },
+  {
+   "k": "storehouse",
+   "t": 151968,
+   "at": [
+    8.23,
+    -10.48
+   ]
+  },
+  {
+   "k": "outdoors",
+   "t": 207346,
+   "at": [
+    8.4,
+    -10.5
+   ]
+  },
+  {
+   "k": "north-building",
+   "t": 305792,
+   "at": [
+    41.81,
+    -31.86
+   ]
+  },
+  {
+   "k": "outdoors",
+   "t": 347415,
+   "at": [
+    41.9,
+    -31.98
+   ]
+  },
+  {
+   "k": "interior-cyber",
+   "t": 471843,
+   "at": [
+    2.18,
+    6.69
+   ]
+  },
+  {
+   "k": "outdoors",
+   "t": 505550,
+   "at": [
+    1.32,
+    6.4
+   ]
+  },
+  {
+   "k": "north-building",
+   "t": 546349,
+   "at": [
+    41.83,
+    -31.79
+   ]
+  },
+  {
+   "k": "outdoors",
+   "t": 581416,
+   "at": [
+    41.9,
+    -32
+   ]
+  },
+  {
+   "k": "workshop",
+   "t": 617958,
+   "at": [
+    53.5,
+    1.61
+   ]
+  },
+  {
+   "k": "outdoors",
+   "t": 2022612,
+   "at": [
+    53.8,
+    1.6
+   ]
+  }
+ ],
+ "moods": [
+  "Walking to the Stand-up electric scooter",
+  "Practising riding the bike (run 1 of 2)",
+  "Bringing the bike home",
+  "Retrieving the 10 kg bag of PA12 nylon powder from the Storehouse",
+  "Ordering A 10 kg bag of PA12 nylon powder on AS/RS (BAY A-03)",
+  "Retrieving A 10 kg bag of PA12 nylon powder from BAY A-03...",
+  "A 10 kg bag of PA12 nylon powder arriving on conveyor belt (BAY A-03)",
+  "A 10 kg bag of PA12 nylon powder arrived at pickup!",
+  "Retrieving the P100 half-face respirator from the Storehouse",
+  "Ordering A P100 half-face respirator on AS/RS (BAY A-02)",
+  "Retrieving A P100 half-face respirator from BAY A-02...",
+  "A P100 half-face respirator arriving on conveyor belt (BAY A-02)",
+  "A P100 half-face respirator arrived at pickup!",
+  "Retrieving the bag of glass bead blasting media from the Storehouse",
+  "Ordering A bag of glass bead blasting media on AS/RS (BAY A-01)",
+  "Retrieving A bag of glass bead blasting media from BAY A-01...",
+  "A bag of glass bead blasting media arriving on conveyor belt (BAY A-01)",
+  "A bag of glass bead blasting media arrived at pickup!",
+  "Walking to the Stand-up electric scooter",
+  "Heading to the north building",
+  "Walking over to the north building",
+  "Loading PA12 powder (respirator on)",
+  "Preheating the powder bed",
+  "Sintering a nylon go-kart duct layer by",
+  "[Step 1/3] Left the SLS printer running",
+  "Walking to the Stand-up electric scooter",
+  "Parking the Stand-up electric scooter at its bay",
+  "Reading how to build the rock plinth and tower of the Okanagan Island Lighthouse",
+  "Planning the rock plinth and tower of the Okanagan Island Lighthouse",
+  "Walking over to the north building",
+  "Taking the cooled build cake out",
+  "[Step 1/3] Taking the cooled build cake out",
+  "Digging out and depowdering the part · 30 min left",
+  "Digging out and depowdering the part · 29 min left",
+  "Digging out and depowdering the part · 28 min left",
+  "Digging out and depowdering the part · 27 min left",
+  "Digging out and depowdering the part · 26 min left",
+  "Digging out and depowdering the part · 25 min left",
+  "Digging out and depowdering the part · 24 min left",
+  "Digging out and depowdering the part · 23 min left",
+  "Digging out and depowdering the part · 22 min left",
+  "Digging out and depowdering the part · 21 min left",
+  "Digging out and depowdering the part · 20 min left",
+  "Digging out and depowdering the part · 19 min left",
+  "Digging out and depowdering the part · 18 min left",
+  "Digging out and depowdering the part · 17 min left",
+  "Digging out and depowdering the part · 16 min left",
+  "Digging out and depowdering the part · 15 min left",
+  "Digging out and depowdering the part · 14 min left",
+  "Digging out and depowdering the part · 13 min left",
+  "Digging out and depowdering the part · 12 min left",
+  "Digging out and depowdering the part · 11 min left",
+  "Digging out and depowdering the part · 10 min left",
+  "Digging out and depowdering the part · 9 min left",
+  "Digging out and depowdering the part · 8 min left",
+  "Digging out and depowdering the part · 7 min left",
+  "Digging out and depowdering the part · 6 min left",
+  "Digging out and depowdering the part · 5 min left",
+  "Digging out and depowdering the part · 4 min left",
+  "Digging out and depowdering the part · 3 min left",
+  "Digging out and depowdering the part · 2 min left",
+  "Digging out and depowdering the part · 1 min left",
+  "Bead blasting it smooth · 15 min left",
+  "Bead blasting it smooth · 14 min left",
+  "Bead blasting it smooth · 13 min left",
+  "Bead blasting it smooth · 12 min left",
+  "Bead blasting it smooth · 11 min left",
+  "Bead blasting it smooth · 10 min left",
+  "Bead blasting it smooth · 9 min left",
+  "Bead blasting it smooth · 8 min left",
+  "Bead blasting it smooth · 7 min left",
+  "Bead blasting it smooth · 6 min left",
+  "Bead blasting it smooth · 5 min left",
+  "Bead blasting it smooth · 4 min left",
+  "Bead blasting it smooth · 3 min left",
+  "Bead blasting it smooth · 2 min left",
+  "Bead blasting it smooth · 1 min left",
+  "[Step 3/3] Bead blasting it smooth · 1 min left",
+  "Printed a nylon go-kart duct",
+  "Putting away An SLS-printed nylon go-kart duct"
+ ],
+ "hits": 0,
+ "hitList": [],
+ "wallCross": [],
+ "samples": 959,
+ "errors": [],
+ "consoleErr": []
+}

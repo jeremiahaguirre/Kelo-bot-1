@@ -1,0 +1,9 @@
+[39.5s] setup {"built":true,"pd":["A1","A2","A3","A4","A5","A6","B1","B2","B3","B4","dock","lift"],"ground":[0.05,0.05,0.05000000074505806]}
+[42.3s] sls {"min":{"x":34.195,"y":0.1699999985620257,"z":-51.255},"max":{"x":35.905,"y":3.6999999985620255,"z":-49.145},"obstacles":"list"}
+[79.4s] shot sls-in-zone-A-from-above
+[110.6s] shot sls-in-zone-A-from-the-aisle
+[114.6s] PLANNED "skipped (see north2-try1-log.txt)"
+[592.7s] LIVE {"key":"A4","pre":{"busy":false,"ready":true,"charge":100,"mesh":true,"slsObst":2,"say0":"And right next to it, a concrete and asphalt plant! Silos, a mixer, a drum dryer. I could pave my own roads."},"ok":true,"waited":474,"legs":["drive:109","lift","back:9","drive:228","lower","back:12","drive:196"],"driveS":81,"used":0.41,"say":"The test are at P/D A4 in the north building. Forklift back on charge at 100%.","gi":[["in","Fetching the test parts with the forklift","{\"busy\":[true,false,true,false],\"wjr\":null,\"it\":false}"],["out","[true]","The test are at P/D A4 in the north building. Forklift back on charge at 100%."]]}
+[593.8s] LIVE CHECK A4 {"margin":0.5,"framesDrawn":431,"poses":93,"inside":44,"outside":49,"inBigHangar":0,"loaded":40,"hitCount":0,"hits":[],"maxStep":2.11,"end":[50.83,-17.85],"park":[50.825,-17.85]}
+[605.6s] shot north-building-pallets-at-P-D
+[607.5s] page errors 0 []

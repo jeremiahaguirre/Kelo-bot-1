@@ -23,15 +23,18 @@ describe('Train platforms: Kelo walks round them, never through', () => {
     const { run } = loadBundle();
     const r = JSON.parse(run(`(() => { ${SETUP}
       const PU = SITE.unitsPerMetre, R = SITE.railCorridor, I = railHomeStationInfo(true);
-      return JSON.stringify({ boxes: boxes.map(o => ({ x: o.x, z: o.z, hw: o.hw, hd: o.hd })), PU, north: R.platform, home: R.laStop, px: I.platformX });
+      return JSON.stringify({ boxes: boxes.map(o => ({ x: o.x, z: o.z, hw: o.hw, hd: o.hd })), PU, north: R.platform, home: R.laStop, px: I.platformX, run: I.stairs.run, n: I.stairs.n });
     })()`));
     assert.equal(r.boxes.length, 3);
     const [north, home, ramp] = r.boxes;
-    // 4 m wide platforms (the drawn box is 4 * PU across), full length, 12-unit ramp
+    // 4 m wide platforms (the drawn box is 4 * PU across), full length, and Valley Station's stairs from
+    // the platform's south end to the bottom step (b5c9826 replaced the 12-unit ramp with real stairs)
     for (const b of [north, home, ramp]) { assert.ok(Math.abs(b.hw - 2 * r.PU) < 1e-9); assert.ok(Math.abs(b.x - r.px) < 1e-9); }
     assert.ok(Math.abs(north.hd - r.north.len / 2) < 1e-9 && Math.abs(north.z - r.north.z) < 1e-9);
     assert.ok(Math.abs(home.hd - r.home.len / 2) < 1e-9 && Math.abs(home.z - r.home.z) < 1e-9);
-    assert.ok(Math.abs(ramp.hd - 6) < 1e-9);
+    const z0 = r.home.z + r.home.len / 2, rl = Math.max(r.run, 0.5);
+    assert.ok(r.n >= 2 && r.run > 1, `stairs: ${r.n} steps, ${r.run} units`);
+    assert.ok(Math.abs(ramp.hd - rl / 2) < 1e-9 && Math.abs(ramp.z - (z0 + rl / 2)) < 1e-9, JSON.stringify(ramp));
     // they really are off the main walk grid (what made this bug possible)
     assert.ok(r.px - 2 * r.PU > 88, 'platform west edge past the grid');
   });

@@ -42,7 +42,9 @@ server.listen(PORT, async () => {
         const st = at('stand'), f = { ph, dt: prevT ? ts - prevT : 0, root: keloGroup.position.clone(), l: palm(keloLeftHand, keloLeftElbow), r: palm(keloRightHand, keloRightElbow), fl: W(keloLeftFoot), fr: W(keloRightFoot),
           // (for DUMP: the climb's progress, the pedal and leg IK weights, the vehicle's position)
           u: (() => { const m = vehicleMeshes[v.id], C = m && keloCabOf(m); return C ? C.climbU : null; })(), pw: keloIK.pedalW, lw: keloIK.legW, has: keloIK.pedalHas,
-          vp: vehicleMeshes[v.id] ? vehicleMeshes[v.id].position.clone() : null, t: cur ? cur.t : null, ou: keloCab.out ? +(keloCab.out.u || 0).toFixed(3) : null };
+          vp: vehicleMeshes[v.id] ? vehicleMeshes[v.id].position.clone() : null, t: cur ? cur.t : null, ou: keloCab.out ? +(keloCab.out.u || 0).toFixed(3) : null,
+          // (who holds his hands: the reach function, the handoff, walking, the clip)
+          rf: (keloReach.fn ? keloReach.fn.name || 'anon' : '-') + '/' + (state.isWalking ? 'walk' : '') + (typeof keloHandoffReach === 'function' && keloHandoffReach() ? 'ho' : '') + '/' + (keloClip.cur ? keloClip.cur.A.name + ':' + keloClip.cur.phase : '-') };
         prevT = ts;
         if (ph === 'loop' || ph === 'ride') { const bg = at('blast_grip'), vg = at('vent_grip');
           f.grip = [bg ? Math.min(f.l.distanceTo(bg), f.r.distanceTo(bg)) : null, vg ? Math.min(f.l.distanceTo(vg), f.r.distanceTo(vg)) : null];
@@ -69,6 +71,11 @@ server.listen(PORT, async () => {
       const out0 = F.findIndex(f => f.ph === 'out');
       if (window.DUMP) res.dump = window.DUMP.map(([a, b, o]) => o ? [a + out0, b + out0] : [a, b]).flatMap(([a, b]) => F.slice(a, b).map((f, k) => { const i = a + k, p = F[i - 1]; const r = x => x ? [x.x, x.y, x.z].map(c => +(c / U * 100).toFixed(1)) : null;
         return [i, f.ph, f.u === null ? null : +f.u.toFixed(3), f.t === null ? null : +f.t.toFixed(2), +f.pw.toFixed(2), +f.lw.toFixed(2), f.has, 'root', r(f.root), 'fl', r(f.fl), 'fr', r(f.fr), 'veh', r(f.vp), 'l', r(f.l), 'r', r(f.r), p ? cm(f.fl.distanceTo(p.fl)) : null, p ? cm(f.l.distanceTo(p.l)) : null, Math.round(f.dt), f.ou === undefined ? null : f.ou]; }));
+      // (each change of who holds his hands during the climb out, with the hand moves that frame)
+      res.owners = F.map((f, i) => [i, f]).filter(([i, f]) => i > 0 && f.ph === 'out' && f.rf !== F[i - 1].rf).map(([i, f]) => i + ' ' + (f.ou || 0) + ' ' + f.rf + ' l' + cm(mv(i, 'l')) + ' r' + cm(mv(i, 'r'))).slice(0, 30);
+      // (around each snap getting in or out: who held his hands, the climb's progress, each hand's move, cm)
+      res.around = res.snaps.filter(x => !/^loop/.test(x)).slice(0, 4).map(x => { const i = +x.split('@')[1].split(' ')[0];
+        return F.slice(Math.max(1, i - 3), i + 4).map((f, k) => { const j = Math.max(1, i - 3) + k; return j + ' u' + (f.ou ?? f.u ?? '-') + ' ' + f.rf + ' l' + cm(mv(j, 'l')) + ' r' + cm(mv(j, 'r')) + ' root' + cm(mv(j, 'root')) + ' ' + Math.round(f.dt) + 'ms'; }); });
       res.order = F.reduce((a, f) => (a[a.length - 1] !== f.ph && a.push(f.ph), a), []).join('>');
       return res;
     });

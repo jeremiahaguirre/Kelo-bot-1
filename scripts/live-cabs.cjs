@@ -35,7 +35,7 @@ server.listen(PORT, async () => {
               F ? W(keloLeftFoot).distanceTo(F.L) : -1, F ? W(keloRightFoot).distanceTo(F.R) : -1].map(v => v / U * 100));
             // (what was going on that frame, for the worst ones: loop frame, clip time, frame dt, speed, cab rebuilt, root eased)
             const now = performance.now(), v = (state.vehicles || []).find(x => x.id === REC.id) || {};
-            REC.pend.info = { i: REC.loop.length, t: +cur.t.toFixed(2), dt: REC.tPrev ? +(now - REC.tPrev).toFixed(0) : 0, sp: +((typeof keloMotion !== 'undefined' && keloMotion.speed) || 0).toFixed(2),
+            REC.pend.info = { kneeL: typeof keloLeftKnee !== 'undefined' ? [keloLeftKnee.rotation.y, keloLeftKnee.rotation.z].map(x => +x.toFixed(3)) : 'n/a', kneeR: typeof keloRightKnee !== 'undefined' ? [keloRightKnee.rotation.y, keloRightKnee.rotation.z].map(x => +x.toFixed(3)) : 'n/a', pw: +keloIK.pedalW.toFixed(2), i: REC.loop.length, t: +cur.t.toFixed(2), dt: REC.tPrev ? +(now - REC.tPrev).toFixed(0) : 0, sp: +((typeof keloMotion !== 'undefined' && keloMotion.speed) || 0).toFixed(2),
               newCab: REC.C && REC.C !== C, ease: typeof keloMotion !== 'undefined' && keloMotion.root ? +(keloMotion.root.k || 0).toFixed(2) : null, vx: +(v.x || 0).toFixed(1), vz: +(v.z || 0).toFixed(1),
               // (the clip and its blend, and how much of each hand the reach holds: a both-hands gap with the vehicle steady)
               clip: cur.A.name + ':' + cur.phase, cw: +(keloClip.w || 0).toFixed(2), act: state.currentAction || state.moodTitle || '',

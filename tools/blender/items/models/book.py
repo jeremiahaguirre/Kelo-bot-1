@@ -1,0 +1,15 @@
+# Hardback book lying flat: 0.24 x 0.17 m, 35 mm thick.
+import sys, os, math; sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+from kelo_lib import *
+reset()
+cover = mat('cover', (0.15, 0.25, 0.5), rough=0.6)
+pages = mat('pages', (0.95, 0.93, 0.86), rough=0.9)
+gold = mat('gold', (0.85, 0.68, 0.3), metal=1.0, rough=0.35)
+box((0.17, 0.24, 0.003), loc=(0, 0, 0.0015), m=cover)
+box((0.17, 0.24, 0.003), loc=(0, 0, 0.0335), m=cover)
+box((0.162, 0.232, 0.029), loc=(0.002, 0, 0.0175), m=pages)
+o = cyl(0.0175, 0.24, loc=(-0.085, 0, 0.0175), m=cover, rot=(math.pi / 2, 0, 0), verts=12)
+o.scale = (0.35, 1, 1); apply(o)
+box((0.09, 0.012, 0.0005), loc=(0.0, 0.06, 0.0353), m=gold)
+box((0.06, 0.008, 0.0005), loc=(0.0, 0.04, 0.0353), m=gold)
+export('book')

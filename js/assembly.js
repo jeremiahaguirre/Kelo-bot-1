@@ -147,7 +147,7 @@ function claimWoodStockForBuild(p) {
       const pool = owned.slice();
       claimed.forEach(item => { const idx = pool.indexOf(item); if (idx >= 0) pool.splice(idx, 1); });
       const stockPool = pool.filter(n => {
-        if (!ASSEMBLY_LUMBER_STOCK_RE.test(n)) return false;
+        if (!ASSEMBLY_LUMBER_STOCK_RE.test(n) || /split firewood/i.test(n)) return false;   // (stove wood: not board stock)
         const isLogs = typeof FIREWOOD_RE !== 'undefined' ? FIREWOOD_RE.test(n) : /firewood|\blogs?\b/i.test(n);
         return !isLogs || canSaw;
       });
@@ -222,6 +222,25 @@ function assemblyBench(welded = false) {
       return { stand: { x: f.standX, z: f.standZ }, top: { x: f.x, z: f.z }, y: f.top, locKey: null, name: f.name };
     }
 
+// Walking to a spot for the build. When the spot is inside the Workshop (a build bay in its hangar,
+// the welding table or the bench in the north wing) he goes the indoor way (js/workshopbuilding.js,
+// workshopWalkTo): in by the staff door or from where he stands, through doors 4 and 5, round the
+// machines and what is parked, never through a wall. From inside to a spot outside he walks out by a
+// door first. False when there is no clear way (he has said so).
+async function assemblyWalkTo(pos) {
+      const ws = typeof workshopAreaAt === 'function' && typeof workshopWalkTo === 'function';
+      if (ws && workshopAreaAt(pos.x, pos.z)) {
+        if (Math.hypot(state.botPos.x - pos.x, state.botPos.z - pos.z) < 0.3) return true;
+        const ok = await workshopWalkTo(pos, state.moodTitle || 'Walking through the Workshop');
+        state.targetPos = { ...state.botPos };
+        return ok;
+      }
+      if (ws && workshopAreaAt(state.botPos.x, state.botPos.z) && !(await workshopWalkOut())) return false;
+      state.targetPos = { ...pos };
+      await waitForArrival(90000);
+      return true;
+    }
+
 // Cutting, notching, drilling, welding and soldering happen at the bench or welding table;
 // fitting, covering and painting where the build stands
 const ASSEMBLY_FAB_VERBS = ['cut', 'notch', 'drill', 'weld', 'solder'];
@@ -255,6 +274,12 @@ function workshopBayFor(p) {
       const ok = n => !fits || !fits.bays || (n === 1 ? fits.bays.build1 !== false : n === 2 ? fits.bays.build2 : fits.bays['build' + n] !== false && fits.northHangarDoor !== false);
       let n = 1;
       if (p.bom.vehicle !== 'plane') n = [2, 3, 4, 1].find(k => ok(k) && !taken(k)) || (ok(2) ? 2 : 1);
+      else {
+        // A plane takes bay 1 unless a finished plane is parked there or another build holds it: then the
+        // big hangar's bays 3 and 4 (never two aircraft in one bay); with none free it is built outdoors
+        n = [1, 3, 4].find(k => ok(k) && !taken(k) && !bayHasParkedAircraft(k, p)) || null;
+        if (!n) return null;
+      }
       let bay = null;
       try { bay = workshopAssemblyBay(n); } catch (e) { bay = null; }
       if (!bay || !Number.isFinite(bay.x) || !Number.isFinite(bay.z)) return null;
@@ -263,6 +288,110 @@ function workshopBayFor(p) {
       const over = Math.max(0, fp.length - (bay.d || fp.length)) / 2;
       return { x: bay.x, z: north ? bay.z + fp.centerX - over : bay.z - fp.centerX + over, rotY, floorY: Number.isFinite(bay.y) ? bay.y : null, bay: n, bayKey: bay.key, door: bay.door || null, outside: bay.outside || null,
         name: n <= 2 ? `build bay ${n} in his hangar` : `build bay ${n} in his big hangar`, inWorkshop: true };
+    }
+
+// Is an aircraft (not this project's own) parked inside build bay n?
+function bayHasParkedAircraft(n, p = null) {
+      let b = null;
+      try { b = workshopAssemblyBay(n); } catch (e) { b = null; }
+      if (!b || !Number.isFinite(b.x)) return false;
+      const hw = (b.w || 16) / 2, hd = (b.d || 10) / 2;
+      return (state.vehicles || []).some(v => {
+        if (p && p.vehicleId && v.id === p.vehicleId) return false;
+        const t = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
+        return t && t.mode === 'air' && Math.abs(v.x - b.x) < hw && Math.abs(v.z - b.z) < hd;
+      });
+    }
+
+// Old saves: an unfinished plane build that was put in bay 1 on top of his parked plane (or of another
+// unfinished plane build) moves to a free bay; the build's progress is kept
+function assemblyUnstackBays() {
+      const moved = [];
+      const open = p => p.bom && p.bom.vehicle === 'plane' && p.status !== 'finished' && p.status !== 'complete' && p.status !== 'abandoned';
+      // (any bay: the big hangar's bays 3 and 4 as well as bay 1)
+      const inBays = (state.buildProjects || []).filter(p => open(p) && p.site && p.site.inWorkshop && Number.isFinite(p.site.bay));
+      const seen = new Set();
+      inBays.forEach(p => {
+        const n = p.site.bay;
+        // the newest build (first in the list) keeps its bay against another build; a parked plane always wins
+        const blocked = bayHasParkedAircraft(n, p) || seen.has(n);
+        if (!blocked) { seen.add(n); return; }
+        const old = p.site;
+        p.site = null;
+        const s = workshopBayFor(p);
+        if (s && s.bay !== n) { p.site = s; moved.push({ p, from: n }); seen.add(s.bay); }
+        else p.site = old;
+      });
+      if (moved.length) {
+        moved.forEach(({ p, from }) => {
+          state.diaryEntries.unshift({ time: 'In the hangar', location: 'his Workshop', mood: '✈️ Made room in the hangar',
+            vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+            text: `Dear Diary, my ${String(p.bom.name || 'plane').toLowerCase()} build was sitting in build bay ${from} right on top of another airplane. I moved the build to ${p.site.name}, everything I had done on it kept. My finished plane stays where it is parked, ready to fly.` });
+        });
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      }
+      return moved.map(m => m.p);
+    }
+
+// Layout 1 (real sizes, 2026-12-08): the hangar is 24 x 17 (was 21 x 14), its bays bigger and moved, the
+// old parking bay 2 is now the forklift lane. The new layout is simply how the world is, not something he
+// builds: an old save (no state.workshop.layoutVersion) moves straight to it when it loads. Builds in the
+// hangar's bays keep their progress and are re-sited in their bay (or the next that fits and is free, the
+// same overlap rules as a new build); vehicles parked in the hangar move to the same place in the new bays,
+// and one in the old parking bay 2 (now the forklift lane) to its own parking place outside. Logged once,
+// and a diary line when anything moved.
+const WS_LAYOUT_V0 = { hangar: { x: 34.6, z: -15.0, w: 21, d: 14 }, bays: [
+  { key: 'build1', x: -2.15, z: -2.0, w: 16, d: 9.7 }, { key: 'build2', x: -6.6, z: 4.9, w: 7.0, d: 3.6 },
+  { key: 'park1', x: 1.5, z: 4.9, w: 8.8, d: 3.6 }, { key: 'park2', x: 8.3, z: 2.9, w: 4.0, d: 7.6 }, { key: 'lane', x: 8.3, z: -3.9, w: 4.0, d: 5.8 }] };
+function workshopLayoutMigrate() {
+      state.workshop = state.workshop || {};
+      if ((state.workshop.layoutVersion || 0) >= 1) return null;
+      const H0 = WS_LAYOUT_V0.hangar, H = WORKSHOP_HANGAR;
+      const inOld = (x, z) => Math.abs(x - H0.x) < H0.w / 2 && Math.abs(z - H0.z) < H0.d / 2;
+      const oldBayAt = (x, z) => WS_LAYOUT_V0.bays.find(b => Math.abs(x - (H0.x + b.x)) <= b.w / 2 && Math.abs(z - (H0.z + b.z)) <= b.d / 2) || null;
+      const newBay = key => WORKSHOP_HANGAR_BAYS.find(b => b.key === key) || null;
+      const builds = [], vehicles = [];
+      // builds in bays 1 and 2 (the big hangar's bays 3 and 4 did not move)
+      const open = p => p.bom && p.status !== 'finished' && p.status !== 'complete' && p.status !== 'abandoned';
+      (state.buildProjects || []).filter(p => open(p) && p.site && p.site.inWorkshop && (p.site.bay === 1 || p.site.bay === 2)).forEach(p => {
+        const old = p.site, from = old.bay;
+        p.site = null;
+        let s = null;
+        try { s = workshopBayFor(p); } catch (e) { s = null; }
+        if (s) { p.site = s; builds.push({ name: p.bom.name || 'build', from, to: s.bay, place: s.name }); }
+        else p.site = old;
+      });
+      // vehicles parked in the hangar (not the forklifts: each goes to its charger, js/forklift.js)
+      (state.vehicles || []).forEach(v => {
+        if (!Number.isFinite(v.x) || !Number.isFinite(v.z) || !inOld(v.x, v.z)) return;
+        if (typeof FORKLIFT_RE !== 'undefined' && FORKLIFT_RE.test(v.name || '')) return;
+        const ob = oldBayAt(v.x, v.z);
+        let to = null;
+        if (ob && newBay(ob.key) && ob.key !== 'lane') {
+          const nb = newBay(ob.key);
+          // the same place in the bay, as a share of its size
+          to = { x: H.x + nb.x + (v.x - (H0.x + ob.x)) * nb.w / ob.w, z: H.z + nb.z + (v.z - (H0.z + ob.z)) * nb.d / ob.d, where: ob.key };
+        } else {
+          // the old parking bay 2 and the lane (now the forklift aisle; parking 1 is where parts pallets are
+          // staged): its own parking place outside, as when it is first registered (js/vehicles.js)
+          const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
+          const slot = type && typeof pickFreeParkingSlot === 'function' ? pickFreeParkingSlot(parkingSlotsFor(type, v.name), type, v.name, v) : null;
+          to = slot ? { x: slot[0], z: slot[1], rotY: Number.isFinite(slot[2]) ? slot[2] : 0, where: 'its parking place outside' } : null;
+        }
+        if (!to) return;
+        vehicles.push({ name: v.name, from: ob ? ob.key : 'hangar', to: to.where });
+        v.x = to.x; v.z = to.z;
+        if (Number.isFinite(to.rotY)) v.rotY = to.rotY;
+      });
+      // (a new game, or a save with nothing in the hangar, starts on layout 1 with nothing to tell)
+      state.workshop.layoutVersion = 1;
+      if (!builds.length && !vehicles.length) { if (typeof savePersistentBrainState === 'function') savePersistentBrainState(); return { builds, vehicles, nothingMoved: true }; }
+      console.log('workshop layout 0 -> 1:', JSON.stringify({ builds, vehicles }));
+      if (state.diaryEntries) state.diaryEntries.unshift({ time: 'In the hangar', location: 'his Workshop', mood: '📐 The hangar at its real size',
+        vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+        text: `Dear Diary, the hangar is its real size now, 24 by 17, with an apron outside the big door and a forklift road behind it.${builds.length ? ' ' + builds.map(b => `My ${String(b.name).toLowerCase()} build is in ${b.place}, everything I had done on it kept.`).join(' ') : ''}${vehicles.length ? ` ${vehicles.map(x => `My ${String(x.name).replace(/^an? /i, '')} is ${x.to === 'its parking place outside' ? 'at its parking place outside (its old bay is the forklift lane now)' : 'in ' + ({ build1: 'build bay 1', build2: 'build bay 2', park1: 'parking 1' }[x.to] || x.to) + ', in the same place'}.`).join(' ')}` : ''} Nothing of mine is lost.` });
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      return { builds, vehicles };
     }
 
 function siteFor(p) {
@@ -828,6 +957,22 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         const site = siteFor(p);
         if (!p.cleared && p.bom.site === 'airfield' && !(await clearAirfield(p))) return 'clearing-site';
         const model = placeAssemblyMesh(p);
+        // The parts for a heavy piece of a build in the Workshop's hangar (bays 1 and 2) come on a pallet: the
+        // forklift brings them from parking bay 1 to the build (js/forklift.js). Without it (or with no clear
+        // way) he carries them. For the big hangar's bays 3 and 4 it takes the haul road (forkliftHaulPlan).
+        if (site.inWorkshop && !sub.forked && !sub.stepsDone && (sub.weight || 0) >= (typeof FORKLIFT_PART_LB === 'number' ? FORKLIFT_PART_LB : Infinity) && typeof forkliftCarryBuildParts === 'function') {
+          // (bays 3 and 4 are in the big hangar: the shop forklift takes the haul road there)
+          const far = (site.bay || 1) >= 3;
+          // (the big hangar's own forklift once he has bought it and put its charger up; until then he buys it
+          // when he can afford it, and the shop's forklift takes the haul road)
+          const north = far && typeof theNorthForklift === 'function' ? theNorthForklift() : null;
+          if (far && !north && typeof forkliftNorthOrder === 'function') forkliftNorthOrder();
+          let done = false;
+          if (north && north.setUp) done = await forkliftNorthCarry(p, sub);
+          else if (!far || typeof forkliftHaulPlan === 'function') done = await forkliftCarryBuildParts(p, sub, far ? forkliftHaulPlan : undefined);
+          if (done) { sub.forked = true; savePersistentBrainState(); }
+          if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
+        }
         const spot = stepWorkSpot(p, sub, sub.steps[Math.min(sub.stepsDone, sub.steps.length - 1)]).pos;
         state.currentLocKey = 'custom';
         state.customPlaceName = site.name;
@@ -835,18 +980,9 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         state.moodTitle = `Heading to ${site.name}`.slice(0, 80);
         state.speechBubble = `Everything for the ${subProse(sub.name)} is here. Measure twice, cut once.`;
         renderAllUI();
-        if (site.inWorkshop && site.outside && Math.hypot(state.botPos.x - site.outside.x, state.botPos.z - site.outside.z) > 3.5) {
-          if (Math.hypot(state.botPos.x - site.outside.x, state.botPos.z - site.outside.z) > 14 && typeof travelTo === 'function') {
-            await travelTo({ x: site.outside.x, z: site.outside.z }, `Heading to ${site.name}`);
-          } else {
-            state.targetPos = { x: site.outside.x, z: site.outside.z };
-            await waitForArrival(90000);
-          }
-        }
         state.moodTitle = `Building the ${subProse(sub.name)}`.slice(0, 80);
-        state.targetPos = spot;
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await assemblyWalkTo(spot))) { p.waitingOn = 'a clear way to the build'; return false; }
         if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         const face = buildSiteToWorld(site, 0, 0);
         state.botRotY = Math.atan2(face.x - state.botPos.x, face.z - state.botPos.z);
@@ -867,9 +1003,8 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
             state.currentLocKey = ws.locKey && TOWN_LOCATIONS[ws.locKey] ? ws.locKey : 'custom';
             state.customPlaceName = state.currentLocKey === 'custom' ? ws.place : null;
             state.moodTitle = ws.bench ? `Taking the ${subProse(sub.name)} parts to ${ws.place}`.slice(0, 80) : `Back to the ${p.bom.name.toLowerCase()}`.slice(0, 80);
-            state.targetPos = { ...ws.pos };
             renderAllUI();
-            await waitForArrival(90000);
+            if (!(await assemblyWalkTo(ws.pos))) { p.waitingOn = `a clear way to ${ws.place}`; return false; }
             if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
           }
           state.botRotY = Math.atan2(ws.face.x - state.botPos.x, ws.face.z - state.botPos.z);
@@ -933,6 +1068,8 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.microPose = 'normal';
         state.proceduralMotion = { ...(state.proceduralMotion || {}), sparkBurst: false };
+        // (done in the Workshop for now: out by a door with a clear way, not through the wall)
+        if (typeof workshopWalkOut === 'function') { try { await workshopWalkOut(); } catch (e) { console.warn('walk out', e); } }
         state.isPracticing = false;
         assemblyJobRunning = false;
       }
@@ -966,11 +1103,11 @@ async function runBuildTests(id, originLabel = 'Inspecting the Build') {
         placeAssemblyMesh(p);
         state.currentLocKey = 'custom';
         state.customPlaceName = site.name;
-        state.targetPos = Number.isFinite(site.standX) && p.bom.site === 'bench' && !site.inWorkshop ? { x: site.standX, z: site.standZ } : buildSiteToWorld(site, 0.8, 1.8);
+        const inspectAt = Number.isFinite(site.standX) && p.bom.site === 'bench' && !site.inWorkshop ? { x: site.standX, z: site.standZ } : buildSiteToWorld(site, 0.8, 1.8);
         state.moodEmoji = '🔍';
         state.moodTitle = `Inspecting the ${p.bom.name.toLowerCase()}`;
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await assemblyWalkTo(inspectAt))) return false;
         if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         for (const t of p.bom.tests) {
           if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
@@ -1126,11 +1263,10 @@ async function learnToFly(originLabel = 'Learning to Fly') {
         const m = assemblyMeshes[p.id] || (p.status === 'complete' ? placeAssemblyMesh(p) : null);
         state.currentLocKey = 'custom';
         state.customPlaceName = site.name;
-        state.targetPos = buildSiteToWorld(site, -0.15, -1.6);
         state.moodEmoji = '🛫';
         state.moodTitle = 'Taxi practice on his strip';
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await assemblyWalkTo(buildSiteToWorld(site, -0.15, -1.6)))) return false;
         while (tr.taxiRuns < 3) {
           state.speechBubble = ['First taxi run: slow, stick back, feet busy on the rudder.', 'Faster now: tail up, then back down. Brakes gently.', 'A crow hop: wheels just off, then straight back down. I can feel it fly!'][tr.taxiRuns] || 'Another taxi run.';
           renderAllUI();
@@ -1175,7 +1311,9 @@ function builtAirplane() {
 
 // Fly his own airplane: off the strip over the lake, a circuit, and back down
 async function flyBuiltAirplane(originLabel = 'Flying His Own Airplane') {
-      const plane = (state.buildProjects || []).find(x => x.bom && x.bom.vehicle === 'plane');
+      // (the finished one, if he has one and is building another)
+      const planes = (state.buildProjects || []).filter(x => x.bom && x.bom.vehicle === 'plane');
+      const plane = planes.find(x => x.status === 'finished' || x.status === 'complete') || planes[0];
       if (!plane) return 'no-plane';
       if (plane.status !== 'finished' && plane.status !== 'complete') { state.speechBubble = bomPercentBuilt(plane.bom) >= 100 ? "My airplane is built, but it doesn't fly until it has passed every inspection and test." : `My airplane is only ${bomPercentBuilt(plane.bom)}% built. It doesn't fly until it's finished and inspected.`; renderAllUI(); return 'not-built'; }
       if (!pilotTrained()) return learnToFly();
@@ -1979,7 +2117,8 @@ function parseBuildRequest(message) {
 
 function answerBuildRequest(ask, visitor) {
       if (ask.fly) {
-        const plane = state.buildProjects.find(p => p.bom.vehicle === 'plane');
+        const planes = state.buildProjects.filter(p => p.bom.vehicle === 'plane');
+        const plane = planes.find(p => p.status === 'finished' || p.status === 'complete') || planes[0];
         if (plane.status === 'gathering' || plane.status === 'testing') return sayToVisitor(bomPercentBuilt(plane.bom) >= 100 ? `Not yet, ${visitor}! My airplane is built, but it doesn't fly until it has passed its inspections.` : `Not yet, ${visitor}! My airplane is ${bomPercentBuilt(plane.bom)}% built, and it doesn't fly until it has passed its inspections.`, visitor);
         sayToVisitor(pilotTrained() ? `Okay ${visitor}! Preflight, then up over the lake.` : `I'd love to, ${visitor}, but I have to learn to fly first: ground school, then taxi practice.`, visitor);
         doWhenFree(() => flyBuiltAirplane(`Asked by ${visitor}`), { key: 'fly-plane' });
@@ -2073,6 +2212,8 @@ window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     if (!Array.isArray(state.buildProjects)) state.buildProjects = [];
     ensureBuildQueue();
+    try { workshopLayoutMigrate(); } catch (e) { console.warn('workshopLayoutMigrate', e); }
+    try { assemblyUnstackBays(); } catch (e) { console.warn('assemblyUnstackBays', e); }
     state.buildProjects.forEach(p => { if (p.bom && p.status !== 'abandoned') { p.partial = null; placeAssemblyMesh(p); } });
     renderBuildProjectsList();
     renderBuildPlanner();

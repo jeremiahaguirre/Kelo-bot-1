@@ -1,0 +1,390 @@
+'use strict';
+
+// The Blender vehicle models (assets/models/vehicles/*.glb, js/vehicleglb.js): each file is valid glTF,
+// is the real size, has every moving part the game drives as a named node on the drawn model's pivot,
+// and stays small enough for the web.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const DIR = path.join(ROOT, 'assets/models/vehicles');
+const U = 1.6; // units a metre
+const FK = 1.5 / 1.6; // the forklift's drawn units (FORKLIFT_SCALE 1.5) in metres
+
+// Read a .glb: its JSON chunk and binary chunk
+function readGlb(file) {
+  const buf = fs.readFileSync(file);
+  assert.equal(buf.toString('ascii', 0, 4), 'glTF', 'magic');
+  assert.equal(buf.readUInt32LE(4), 2, 'glTF version 2');
+  assert.equal(buf.readUInt32LE(8), buf.length, 'length in the header');
+  const jsonLen = buf.readUInt32LE(12);
+  assert.equal(buf.readUInt32LE(16), 0x4e4f534a, 'JSON chunk first');
+  const json = JSON.parse(buf.toString('utf8', 20, 20 + jsonLen));
+  const binAt = 20 + jsonLen;
+  const bin = buf.length > binAt ? buf.subarray(binAt + 8, binAt + 8 + buf.readUInt32LE(binAt)) : null;
+  json.__bin = bin;
+  return { json, size: buf.length };
+}
+
+// 4x4 column-major matrices from node TRS
+function trs(n) {
+  if (n.matrix) return n.matrix.slice();
+  const [tx, ty, tz] = n.translation || [0, 0, 0];
+  const [x, y, z, w] = n.rotation || [0, 0, 0, 1];
+  const [sx, sy, sz] = n.scale || [1, 1, 1];
+  return [
+    (1 - 2 * (y * y + z * z)) * sx, (2 * (x * y + z * w)) * sx, (2 * (x * z - y * w)) * sx, 0,
+    (2 * (x * y - z * w)) * sy, (1 - 2 * (x * x + z * z)) * sy, (2 * (y * z + x * w)) * sy, 0,
+    (2 * (x * z + y * w)) * sz, (2 * (y * z - x * w)) * sz, (1 - 2 * (x * x + y * y)) * sz, 0,
+    tx, ty, tz, 1
+  ];
+}
+function mul(a, b) {
+  const o = new Array(16).fill(0);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
+  return o;
+}
+function apply(m, [x, y, z]) {
+  return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+}
+
+// A primitive's vertex positions (float32 VEC3)
+function positions(json, prim) {
+  const acc = json.accessors[prim.attributes.POSITION], bv = json.bufferViews[acc.bufferView];
+  assert.equal(acc.componentType, 5126, 'float positions');
+  const stride = bv.byteStride || 12, base = (bv.byteOffset || 0) + (acc.byteOffset || 0), out = [];
+  for (let i = 0; i < acc.count; i++) {
+    const o = base + i * stride;
+    out.push([json.__bin.readFloatLE(o), json.__bin.readFloatLE(o + 4), json.__bin.readFloatLE(o + 8)]);
+  }
+  return out;
+}
+
+// Every node's world matrix, by name; and the whole model's bounding box (metres)
+function sceneOf(json) {
+  const world = {}, byName = {};
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  const walk = (i, parent) => {
+    const n = json.nodes[i], m = mul(parent, trs(n));
+    world[i] = m;
+    if (n.name) byName[n.name] = { node: n, m, index: i };
+    if (n.mesh !== undefined) {
+      json.meshes[n.mesh].primitives.forEach(p => {
+        positions(json, p).forEach(q => {
+          const v = apply(m, q);
+          for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
+        });
+      });
+    }
+    (n.children || []).forEach(c => walk(c, m));
+  };
+  const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  json.scenes[json.scene || 0].nodes.forEach(i => walk(i, I));
+  return { byName, lo, hi, size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]] };
+}
+function subtreeTop(json, i, m) {
+  const n = json.nodes[i];
+  let top = -Infinity;
+  if (n.mesh !== undefined) json.meshes[n.mesh].primitives.forEach(p => {
+    positions(json, p).forEach(q => { top = Math.max(top, apply(m, q)[1]); });
+  });
+  (n.children || []).forEach(c => { top = Math.max(top, subtreeTop(json, c, mul(m, trs(json.nodes[c])))); });
+  return top;
+}
+function triangles(json) {
+  let t = 0;
+  json.nodes.forEach(n => {
+    if (n.mesh === undefined) return;
+    json.meshes[n.mesh].primitives.forEach(p => { t += (p.indices !== undefined ? json.accessors[p.indices].count : json.accessors[p.attributes.POSITION].count) / 3; });
+  });
+  return t;
+}
+
+// Each model: its pivots (metres, the drawn model's own values / 1.6), the real size it must have
+// (length x, height y, width z with mirrors, metres) and where that size comes from
+const MODELS = {
+  'pickup.glb': {
+    builder: 'pickupTruckModel',
+    // js/trips.js PICKUP_DIM: wheels at x +2.29 / -1.9 units (a 2.62 m wheelbase), track 1.14 units each side
+    pivots: {
+      wheel_FL: [2.29 / U, 0.58 / U, -1.14 / U], wheel_FR: [2.29 / U, 0.58 / U, 1.14 / U],
+      wheel_RL: [-1.9 / U, 0.58 / U, -1.14 / U], wheel_RR: [-1.9 / U, 0.58 / U, 1.14 / U],
+      seat: [0.4 / U, (0.88 - 0.3) / U, -0.5 / U], hitch: [-3.86 / U, 0.74 / U, 0]
+    },
+    // 1995 Toyota regular-cab short bed (Edmunds): 4.43 m long (4.66 m with the hitch ball), 1.69 m wide
+    // (2.10 m over the mirrors), 1.54 m tall (1.58 m here), 2.62 m wheelbase
+    size: { len: [4.55, 4.75], height: [1.6, 1.68], width: [1.69, 2.2] },
+    wheelbase: 2.62
+  },
+  'tractor.glb': {
+    builder: 'farmTractorModel',
+    // js/farmmodels.js (FARM_U metres): John Deere 6R 155 MFWD, 2.765 m wheelbase; cab floor 1.55 m
+    pivots: {
+      wheel_RL: [-1.3, 0.93, -0.95], wheel_RR: [-1.3, 0.93, 0.95],
+      wheel_FL: [1.465, 0.66, -0.82], wheel_FR: [1.465, 0.66, 0.82],
+      seat: [-1.3, 1.55 + 0.38 - 0.3 / U, 0], hitch: [-2.65, 0.6, 0]
+    },
+    // 6R 155: wheelbase 2.765 m, 480/80R42 rear tyres (1.84 m), transport height 3.03 m (to the cab roof here
+    // 3.08 m, the beacon 3.19 m); as wide as the drawn tractor over its rear tyres (2.52 m)
+    size: { len: [5.5, 6.0], height: [3.0, 3.25], width: [2.4, 2.6] },
+    wheelbase: 2.765
+  },
+  'forklift.glb': {
+    builder: 'forkliftModel',
+    pivots: {
+      wheel_FL: [0.55 * FK, 0.32 * FK, -0.6 * FK], wheel_FR: [0.55 * FK, 0.32 * FK, 0.6 * FK],
+      wheel_RL: [-0.75 * FK, 0.26 * FK, -0.6 * FK], wheel_RR: [-0.75 * FK, 0.26 * FK, 0.6 * FK],
+      mast: [1.05 * FK, 0.35 * FK, 0], carriage: [1.05 * FK, 0.35 * FK, 0],
+      seat: [-0.3 * FK, (1.31 * 1.5 - 0.3) / U, 0]
+    },
+    // the drawn wheels are cylinders turned 90 degrees about x: the pivots keep that rest rotation
+    rotations: { wheel_FL: [Math.SQRT1_2, 0, 0, Math.SQRT1_2], wheel_RR: [Math.SQRT1_2, 0, 0, Math.SQRT1_2] },
+    // Toyota 8FBH25 listing: overhead guard 2.105 m, length to fork face 2.29 m
+    size: { len: [3.1, 3.4], height: [2.4, 2.8], width: [1.1, 1.45] },
+    guardTop: [2.05, 2.2]
+  },
+  'excavator.glb': {
+    builder: 'excavatorModel',
+    // js/heavymodels.js hvExcavatorModel, in metres already: the house on the slew ring, the boom, stick and
+    // bucket each on its pin (a child of the one before, at its rest angle), the door, the drive sprockets
+    pivots: {
+      house: [0, 0.73, 0], boom: [1.05, 0.73 + 0.62, 0.22],
+      stick: [1.05 + 3.12 * Math.cos(0.75) + 0.48 * Math.sin(0.75), 0.73 + 0.62 + 3.12 * Math.sin(0.75) - 0.48 * Math.cos(0.75), 0.22],
+      door: [-0.43, 0.73, -1.13], wheel_SL: [-1.15, 0.33, -0.875], wheel_SR: [-1.15, 0.33, 0.875],
+      seat: [0.04, 0.73 + 0.55 - 0.3 / U, -0.63]
+    },
+    parents: { boom: 'house', stick: 'boom', bucket: 'stick', door: 'house' },
+    zRotations: { boom: 0.75, stick: -1.55, bucket: 0.35 },
+    minY: -0.2, // the backfill blade rests 0.19 m into the ground, as in the drawn model
+    // Kubota KX080-4 (8 t): 2.2 m wide over the tracks (the 2.3 m blade and the cab mirror stick out further), 450 mm tracks; the boom at
+    // rest reaches 5.3 m ahead
+    size: { len: [6.4, 7.2], height: [3.4, 4.2], width: [2.25, 2.5] },
+    // the cab roof (its paint cap) 2.54 m up like the KX080-4's; adult Kelo (about 1.03 m seated) under the 1.65 m cab top
+    meshTop: { name: 'house_paint_yellow_cap', range: [2.5, 2.6] },
+    headroom: { cushion: 0.73 + 0.55, cabTop: 0.73 + 1.65 }
+  },
+  'roller.glb': {
+    builder: 'rwRollerModel',
+    pivots: {
+      drum_F: [2.3 / U, 0.78 / U, 0], wheel_RL: [-1.3 / U, 0.7 / U, -1.0 / U], wheel_RR: [-1.3 / U, 0.7 / U, 1.0 / U],
+      seat: [-0.2 / U, 1.5 / U, 0]
+    },
+    // Cat CS34: 4.2 m long, 1.4 m wide, 2.5 m high with ROPS; drum 1.016 m x 1.27 m
+    size: { len: [4.0, 4.5], height: [2.45, 2.75], width: [1.4, 2.0] }
+  },
+  'tandemroller.glb': {
+    builder: 'rwRollerModel',
+    pivots: { drum_F: [2.0 / U, 0.62 / U, 0], drum_R: [-2.0 / U, 0.62 / U, 0], seat: [0.3 / U, 1.95 / U, 0] },
+    // Cat CB2.7: drums 1.2 m wide, 0.72 m across (its length and ROPS height were not checked)
+    size: { len: [3.3, 3.7], height: [2.4, 2.8], width: [1.2, 1.6] }
+  },
+  'bike.glb': {
+    builder: 'bicycleModel',
+    pivots: { wheel_F: [0.85 / U, 0.58 / U, 0], wheel_R: [-0.85 / U, 0.58 / U, 0], seat: [-0.35 / U, 1.2 / U, 0] },
+    // a hybrid bike: 700c wheels 0.725 m across, 1.06 m wheelbase, saddle 0.94 m up, bars 0.62 m wide
+    size: { len: [1.7, 1.85], height: [0.9, 1.0], width: [0.55, 0.7] },
+    wheelbase: 1.0625, frontWheel: 'wheel_F', rearWheel: 'wheel_R'
+  },
+  'snowmobile.glb': {
+    builder: 'snowmobileModel',
+    pivots: { seat: [-0.6 / U, (1.11 - 0.3) / U, 0] },
+    // Ski-Doo MXZ (BRP): 2.925 m long, 1.211 m wide, 1.267 m high, 1.09 m ski stance
+    size: { len: [2.85, 3.1], height: [1.18, 1.3], width: [1.15, 1.27] }
+  },
+  'helicopter.glb': {
+    builder: 'helicopterModel',
+    // js/gearmodels.js HELI_DIM: the rotor hub over the mast, the tail rotor 4.39 m behind it, the left seat
+    pivots: { rotor: [0, 2.62, 0], tailRotor: [-4.39, 1.55, 0.22], seat: [0.15, 0.85 - 0.3 / U, -0.28] },
+    // Robinson R22 Beta II: 8.76 m long with the rotors (AOPA), rotor 7.67 m across, 2.72 m high
+    size: { len: [8.7, 8.8], height: [2.6, 2.75], width: [1.9, 2.0] } // (the blades rest fore and aft; 1.92 m over the skids)
+  },
+  'balloon.glb': {
+    builder: 'hotAirBalloonModel',
+    pivots: { seat: [0, (0.75 - 0.3) / U, 0] },
+    // Cameron O-77 (about 2,195 m³): 16.8 m across, 24.4 m from the basket to the crown
+    size: { len: [16.7, 17.0], height: [24.3, 24.5], width: [16.7, 17.0] }
+  },
+  'crusher.glb': {
+    builder: 'quarryCrusherModel',
+    // js/quarryplant.js QP_CRUSHER: the swing jaw and the flywheels' shaft
+    pivots: { jaw: [0.15, 3.05, 0], flywheels: [0.55, 2.55, 0] },
+    // Metso Lokotrack LT106: 15.2 m long, 2.8 m wide, 3.4 m high in transport (+0.1 m: the beacon)
+    size: { len: [15.0, 15.3], height: [3.3, 3.5], width: [2.7, 2.9] }
+  },
+  'screenplant.glb': {
+    builder: 'quarryScreenModel',
+    pivots: { deck: [0.8, 2.2, 0] },
+    zRotations: { deck: 0.3 },
+    // Powerscreen Chieftain 2100X (three decks): 18.7 m x 3.0 m x 3.47 m in transport; here with its short tail and
+    // side conveyors out to the stackers (16.2 m long, 10.4 m across them)
+    size: { len: [15.5, 18.7], height: [3.3, 4.4], width: [9.5, 10.6] }
+  }
+};
+
+describe('Blender vehicle models (assets/models/vehicles)', () => {
+  for (const [file, spec] of Object.entries(MODELS)) {
+    describe(file, () => {
+      const full = path.join(DIR, file);
+      it('exists, is valid glTF 2.0 and is small enough for the web', () => {
+        assert.ok(fs.existsSync(full), full);
+        const { json, size } = readGlb(full);
+        assert.ok(json.asset && json.asset.version === '2.0');
+        assert.ok(size < 420 * 1024, `${file} is ${Math.round(size / 1024)} KB`);
+        assert.ok(triangles(json) < 20000, `${file} has ${triangles(json)} triangles`);
+        (json.images || []).forEach(img => assert.ok(img.bufferView !== undefined, 'textures are embedded, not fetched'));
+      });
+      it('has the body and every moving part and marker on the drawn model\'s pivot', () => {
+        const { json } = readGlb(full);
+        const sc = sceneOf(json);
+        assert.ok(sc.byName.body, 'a body node');
+        for (const [name, want] of Object.entries(spec.pivots)) {
+          const n = sc.byName[name];
+          assert.ok(n, `node ${name}`);
+          const got = [n.m[12], n.m[13], n.m[14]];
+          const d = Math.hypot(got[0] - want[0], got[1] - want[1], got[2] - want[2]);
+          assert.ok(d < 0.01, `${name} at ${got.map(v => v.toFixed(3))} should be at ${want.map(v => v.toFixed(3))}`);
+        }
+        for (const [name, parent] of Object.entries(spec.parents || {})) {
+          assert.ok((sc.byName[parent].node.children || []).includes(sc.byName[name].index), `${name} hangs on ${parent}`);
+        }
+        for (const [name, a] of Object.entries(spec.zRotations || {})) {
+          const r = sc.byName[name].node.rotation || [0, 0, 0, 1];
+          assert.ok(Math.abs(r[0]) < 1e-4 && Math.abs(r[1]) < 1e-4 && Math.abs(2 * Math.atan2(r[2], r[3]) - a) < 1e-3, `${name} rests at ${a} rad about z (got ${r})`);
+        }
+        for (const [name, q] of Object.entries(spec.rotations || {})) {
+          const r = sc.byName[name].node.rotation || [0, 0, 0, 1];
+          const dot = Math.abs(r[0] * q[0] + r[1] * q[1] + r[2] * q[2] + r[3] * q[3]);
+          assert.ok(dot > 0.999, `${name} rest rotation ${r} should be ${q}`);
+        }
+        // moving parts carry meshes of their own
+        Object.keys(spec.pivots).filter(n => !/^(seat|hitch)$/.test(n)).forEach(name => {
+          const node = sc.byName[name].node;
+          assert.ok((node.children || []).some(c => json.nodes[c].mesh !== undefined), `${name} has meshes`);
+        });
+      });
+      it('is the real size', () => {
+        const { json } = readGlb(full);
+        const sc = sceneOf(json);
+        const [len, height, width] = sc.size;
+        assert.ok(len >= spec.size.len[0] && len <= spec.size.len[1], `length ${len.toFixed(2)} m`);
+        assert.ok(height >= spec.size.height[0] && height <= spec.size.height[1], `height ${height.toFixed(2)} m`);
+        assert.ok(width >= spec.size.width[0] && width <= spec.size.width[1], `width ${width.toFixed(2)} m`);
+        assert.ok(sc.lo[1] > (spec.minY !== undefined ? spec.minY : -0.04), `stands on the ground (lowest point ${sc.lo[1].toFixed(3)} m)`);
+        if (spec.wheelbase) {
+          const wb = sc.byName[spec.frontWheel || 'wheel_FL'].m[12] - sc.byName[spec.rearWheel || 'wheel_RL'].m[12];
+          assert.ok(Math.abs(wb - spec.wheelbase) < 0.03, `wheelbase ${wb.toFixed(3)} m`);
+        }
+        if (spec.meshTop) {
+          const n = sc.byName[spec.meshTop.name];
+          assert.ok(n, spec.meshTop.name);
+          const top = subtreeTop(json, n.index, n.m);
+          assert.ok(top >= spec.meshTop.range[0] && top <= spec.meshTop.range[1], `${spec.meshTop.name} top ${top.toFixed(3)} m`);
+        }
+        if (spec.headroom) assert.ok(spec.headroom.cushion + 1.03 < spec.headroom.cabTop - 0.02, 'adult Kelo fits under the cab top');
+        if (spec.guardTop) {
+          // the overhead guard is the top of the body (the mast is a part of its own)
+          const top = subtreeTop(json, sc.byName.body.index, sc.byName.body.m);
+          assert.ok(top >= spec.guardTop[0] && top <= spec.guardTop[1], `overhead guard top ${top.toFixed(3)} m`);
+        }
+      });
+    });
+  }
+
+  it('js/vehicleglb.js is loaded after every model builder it wraps, and wraps each one', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const at = f => html.indexOf(`src="./js/${f}"`);
+    assert.ok(at('vehicleglb.js') > 0, 'vehicleglb.js is in index.html');
+    ['trips.js', 'forklift.js', 'heavymodels.js', 'farmmodels.js', 'roadworks.js'].forEach(f => assert.ok(at(f) > 0 && at(f) < at('vehicleglb.js'), `${f} loads before vehicleglb.js`));
+    const src = fs.readFileSync(path.join(ROOT, 'js/vehicleglb.js'), 'utf8');
+    Object.entries(MODELS).forEach(([file, spec]) => {
+      assert.match(src, new RegExp(`${spec.builder} = vglbWrapBuilder\\(${spec.builder},[^\\n]*'${file.replace('.', '\\.')}'`), `${spec.builder} gets ${file}`);
+    });
+  });
+
+  it('the drawn pickup (js/trips.js PICKUP_DIM) is the real size and matches its Blender model', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/trips.js'), 'utf8');
+    const D = Function('return ' + src.match(/const PICKUP_DIM = (\{[^}]*\})/)[1])();
+    assert.ok(Math.abs((D.fx - D.rx) / U - 2.62) < 0.02, 'wheelbase 2.62 m (1995 Toyota regular cab)');
+    assert.ok(Math.abs((D.front - D.rear) / U - 4.43) < 0.03, 'bumper to bumper 4.43 m');
+    assert.ok(Math.abs(D.half * 2 / U - 1.69) < 0.02, 'body 1.69 m wide');
+    assert.ok(D.track + 0.33 / 2 < D.half, 'the wheels sit inside the body');
+    assert.ok(D.roof / U > 1.5 && D.roof / U < 1.65, 'roof about 1.54-1.64 m');
+    // adult Kelo (js/kelo-body.js on fix/std-blender-kelo: hip 0.92 m, head top 1.855 m) sits about 1.03 m tall
+    // over the cushion: his head clears the roof's underside (the roof panel is 0.06 m thick)
+    assert.ok(D.cushion / U + 1.03 < D.roof / U - 0.05, 'adult Kelo fits under the roof');
+    const { json } = readGlb(path.join(DIR, 'pickup.glb'));
+    const sc = sceneOf(json);
+    assert.ok(Math.abs(sc.byName.wheel_FL.m[12] - D.fx / U) < 0.005 && Math.abs(sc.byName.wheel_RL.m[12] - D.rx / U) < 0.005, 'GLB wheels on PICKUP_DIM');
+    assert.ok(Math.abs(sc.byName.hitch.m[12] - D.hitchX / U) < 0.005, 'GLB hitch on PICKUP_DIM.hitchX');
+  });
+
+  it('the drawn helicopter (js/gearmodels.js HELI_DIM) is a Robinson R22 and seats adult Kelo', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
+    const D = Function('return ' + src.match(/const HELI_DIM = (\{[^}]*\})/)[1])();
+    assert.ok(Math.abs(D.rotorR * 2 - 7.67) < 0.01, 'main rotor 7.67 m across (EASA TCDS)');
+    assert.ok(Math.abs(D.tailR * 2 - 1.07) < 0.01, 'tail rotor 1.07 m across');
+    assert.ok(Math.abs(D.rotorR - D.tailX + D.tailR - 8.76) < 0.02, '8.76 m long with the rotors (AOPA)');
+    assert.ok(-D.tailX > D.rotorR + D.tailR, 'the tail rotor clears the main rotor disc');
+    assert.ok(D.cushion + 1.03 < 2.15 - 0.05, 'adult Kelo fits under the 2.15 m bubble');
+  });
+
+  it('the drawn balloon (js/gearmodels.js BALLOON_DIM) is a Cameron O-77', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
+    const D = Function('return ' + src.match(/const BALLOON_DIM = (\{[\s\S]*?\] \});/)[1])();
+    const P = D.profile;
+    assert.ok(Math.abs(D.mouthY + P[P.length - 1][1] - 24.4) < 0.05, 'crown 24.4 m up (80 ft)');
+    assert.ok(Math.abs(2 * Math.max(...P.map(p => p[0])) - 16.8) < 0.05, '16.8 m across (55 ft)');
+    // the envelope's volume (a lathe of the profile) is that of a 77,000 cu ft envelope, about 2,195 m³ (within 25 %)
+    let vol = 0;
+    for (let i = 1; i < P.length; i++) { const [r0, y0] = P[i - 1], [r1, y1] = P[i]; vol += Math.PI * (y1 - y0) * (r0 * r0 + r0 * r1 + r1 * r1) / 3; }
+    assert.ok(vol > 2195 * 0.75 && vol < 2195 * 1.25, `envelope ${Math.round(vol)} m³`);
+    assert.ok(D.wall >= 1.0, 'basket walls about chest high');
+  });
+
+  it('the ultralight has one node per drawn build piece, in build order, at the real size', () => {
+    const full = path.join(DIR, 'ultralight.glb');
+    const { json, size } = readGlb(full);
+    assert.ok(size < 420 * 1024, `${Math.round(size / 1024)} KB`);
+    const sc = sceneOf(json);
+    const dump = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/blender/vehicles/ultralight_parts.json'), 'utf8'));
+    for (const [sub, list] of Object.entries(dump.parts)) {
+      for (let i = 0; i < list.length; i++) assert.ok(sc.byName[`${sub}_${i}`], `node ${sub}_${i}`);
+      assert.ok(!sc.byName[`${sub}_${list.length}`], `no extra ${sub} node`);
+    }
+    // the drawn airplane (a Kitfox-like high wing): 9.75 m span (9.87 with the tip lights), 2.0 m high
+    const [len, height, width] = sc.size;
+    assert.ok(width > 9.7 && width < 9.95, `span ${width.toFixed(2)} m`);
+    assert.ok(height > 1.95 && height < 2.1, `height ${height.toFixed(2)} m`);
+    assert.ok(len > 5.5 && len < 6.8, `length ${len.toFixed(2)} m`);
+    // pieces the build repaints keep the drawn material (the 'drawn' placeholder)
+    assert.ok(json.materials.some(m => m.name === 'drawn'), 'a drawn material for repainted pieces');
+    const src = fs.readFileSync(path.join(ROOT, 'js/vehicleglb.js'), 'utf8');
+    assert.match(src, /vglbRequestStaged\(ulBuild\.apply\(this, arguments\), 'ultralight\.glb'\)/);
+  });
+
+  it('the rowboat is a real 12 ft rowboat (js/gearmodels.js ROWBOAT_SCALE)', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
+    const k = Function('return ' + src.match(/const ROWBOAT_SCALE = ([^;]*);/)[1])();
+    const m = src.match(/function rowboatModel\(\) \{\s*const len = ([\d.]+), beam = ([\d.]+), depth = ([\d.]+)/);
+    const [len, beam, depth] = m.slice(1).map(Number).map(v => v * k / U);
+    assert.ok(Math.abs(len - 3.68) < 0.02, `length ${len.toFixed(2)} m (Lowe V1260: 3.68 m)`);
+    assert.ok(beam > 1.3 && beam < 1.55, `beam ${beam.toFixed(2)} m (12 ft boats: 1.37-1.52 m)`);
+    assert.ok(depth > 0.5 && depth < 0.7, `depth ${depth.toFixed(2)} m`);
+    // the oar grips (gripOffset x -0.32 from the oarlock) stay where his hands reach from the rowing thwart
+    // (x -0.9): 0.63 units in front of his seat, as on the 2.875 m boat (measured live: shoulder to grip
+    // 0.54 u there, past his 0.735 u arm when the oarlocks scaled with the hull)
+    const lockX = Number(src.match(/const ROWBOAT_LOCK_X = (-?[\d.]+);/)[1]);
+    const seatX = Number(src.match(/\{ seat: \{ x: (-?[\d.]+) \* k/)[1]);
+    assert.ok(src.includes('at(group(), lockX,'), 'the oars hang on the oarlocks');
+    const ahead = (lockX - 0.32 - seatX) * k;
+    assert.ok(Math.abs(ahead - 0.63) < 0.03, `grips ${ahead.toFixed(2)} u in front of the seat`);
+  });
+
+  it('assets/LICENSES.md records the vehicle models as original CC0 work', () => {
+    const lic = fs.readFileSync(path.join(ROOT, 'assets/LICENSES.md'), 'utf8');
+    assert.match(lic, /models\/vehicles\//);
+    Object.keys(MODELS).forEach(f => assert.ok(lic.includes(f), `${f} in LICENSES.md`));
+  });
+});

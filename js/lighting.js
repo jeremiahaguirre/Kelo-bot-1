@@ -125,6 +125,8 @@ const KELO_LIGHTING = {
     houseRoom: 10.5, housePorch: 7.7,          // his house's room lamp and porch lantern at full (house.js)
     upgradeScale: 5.5,                         // multiplies the strength of lamps he adds (upgrades.js)
     weldShop: 5,                               // multiplies the weld studio's shop light (weldstudio.js)
+    workshopBay: { intensity: 30, distance: 18, decay: 1.6 },  // the Workshop's LED high-bays: shop floor 1 and the north wing (workshopbuilding.js)
+    hangarBay: { intensity: 46, distance: 24, decay: 1.6 },    // the hangar's high-bays (workshopbuilding.js)
     companionNight: { intensity: 4.2, distance: 5.5, decay: 2 } // companion bot's bedside night-light (companions.js)
   }
 };

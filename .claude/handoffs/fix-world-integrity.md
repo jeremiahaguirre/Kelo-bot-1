@@ -12,14 +12,16 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners. Merges LAST (after buil
 - js/plantsite.js belongs to the plant machine (fix/std-blender-plant, a Blender model of a real plant); its model
   replaces the code-built far stand-ins of 3f6be15c. Kept for it: tests/plant-standins-grounded.test.js,
   scripts/soak/plant-far-shot.cjs (viewpoint of qa-results-blender-buildings 14c785e), qa-results-world-integrity plant-far/.
-## Next (world-integrity, in order)
-1. Full gates once on the next trial merge: `npm ci && npm test`, `npm run build:site && npm run smoke`.
-2. Open items below (only if the coordinator assigns them).
+## #7 (2026-12-15)
+- Gates on trial merge with main adc7f12: npm test 1114/1114, build:site, smoke 0 page errors, old save OK.
+- 41735fb far ground levels follow island/north-patch edges (2.48 u poke -> 0.23). 23873379 lake banks slope to the bed.
+- Curb step (15-21 cm in one frame) sent to the driving machine. North-shed corner boxes: unidentified, asked coordinator.
+## Next
+1. Full gates again on the final trial merge (branch merges last).
 ## Waits on
 - Live walk proofs on snow (kelo machine's feet) and the no-snap soak rerun (driving machine's branch).
 ## Open / unverified
-- Vehicles step 13 cm onto curbs in one frame; far levels near island edges from 120+ u; north-shed corner boxes.
-- Lake bed mesh up to 3.7 u under the curve at the shelf (under water). Hangar apron 3 cm over ground (workshop's).
+- North-shed corner boxes (what/where unknown). Hangar apron 3 cm over ground (workshop's).
 ## Commands
 - `node --test tests/chunk-hidden-standin.test.js tests/plant-standins-grounded.test.js tests/ground-drawn.test.js`
 - Live: `node scripts/soak/chunk-hidden-check.cjs _site 8971` (hidden must be 0); `ROOT=_site node scripts/soak/float-scan.cjs`

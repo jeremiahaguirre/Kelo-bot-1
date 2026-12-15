@@ -3,8 +3,9 @@
 // (metres x 1.6 units, next to Kelo-1) and replacing the older box models:
 //   - crawler bulldozer (rwDozerModel): a Cat D6 (D6_DIM: 2.69 m over the tracks, 3.31 m SU blade, 5.44 m long)
 //     with elevated-sprocket tracks, the blade on push arms with lift rams, a drawbar, a ROPS cab;
-//   - motor grader (rwGraderModel): an 8.9 m KG140 with a tandem drive, an articulated front frame
-//     (userData.front, pivot at the articulation), the circle and a 4.27 m (14 ft) moldboard;
+//   - motor grader (rwGraderModel): a Cat 140 (CAT140_DIM: 10.1 m with the ripper, 6.123 m front axle to tandem)
+//     with a tandem drive, an articulated front frame (userData.front, pivot at the articulation), the circle and a
+//     3.7 m (12 ft) moldboard;
 //   - excavator (excavatorModel): an 8 t KX308 with a swinging house, banana boom, stick and bucket, each
 //     on its own pin with hydraulic rams, a backfill blade;
 //   - dump truck (dumpTruckModel): a tandem-axle KT12 with a sloped hood, chrome grille, dual rear wheels
@@ -144,6 +145,12 @@ function hvDozerModel() {
     }
 
 // ========================================== Motor grader ============================================
+// A Cat 140 (lever steer, 2019 on) at its size (Cat 140 / 140 AWD technical specifications, quoted from Cat and dealer
+// copies: 6.123 m front axle to mid tandem, tandem wheels 1.523 m apart, 3.308 m to the cab top, 2.511 m over the front
+// tyres, 10.1 m long push plate to ripper, 3.7 m (12 ft) x 610 mm moldboard; 14.0-24 tyres). The front frame keeps its
+// drawn layout, shortened (CAT140_DIM.fsc) so its axle lands 6.123 m ahead of the tandem; push plate and ripper est.
+const CAT140_DIM = { frontAxle: 3.523, tandemMid: -2.6, tandem: 1.523, cabTop: 3.308, overFront: 2.511, len: 10.1, moldboard: 3.658,
+  fsc: (3.523 + 0.375) / (4.45 + 0.375), tyreR: 0.66, tyreW: 0.37 };
 function hvGraderModel() {
       const root = new THREE.Group(), P = hvParts(), low = hvLow();
       const paint = 'paint:' + HV_YELLOW, paintC = 'paintc:' + HV_YELLOW_C, rim = 'paint:' + HV_YELLOW + '@1.4';
@@ -169,10 +176,15 @@ function hvGraderModel() {
       P.add(hvCyl(0.13, 0.13, 0.26, 16), 'black', -2.1, 2.52, -0.42);
       P.add(hvCyl(0.15, 0.11, 0.07, 16), 'black', -2.1, 2.68, -0.42);
       // rear axles (two, each turning both sides)
-      const rearAxles = [-1.85, -3.35].map(x => hvAxle(x, 0.66, 0.66, 0.4, 2.06, rim, 'chevron', false));
+      const C = CAT140_DIM;
+      const rearAxles = [C.tandemMid + C.tandem / 2, C.tandemMid - C.tandem / 2].map(x => hvAxle(x, C.tyreR, C.tyreR, C.tyreW, C.overFront - C.tyreW, rim, 'chevron', false));
+      // the ripper behind the counterweight (est.: Cat's rear ripper, 10.1 m push plate to ripper)
+      P.add(hvRBox(0.5, 0.22, 1.5, 0.05), paint, -5.35, 0.95, 0);
+      [-0.55, 0, 0.55].forEach(z => P.add(hvExt([[0, 0.25], [0.16, 0.25], [0.14, -0.35], [0.06, -0.62], [-0.03, -0.6], [0.02, -0.3]], 0.1, 0.02), 'iron', -5.55, 0.82, z));
+      P.add(hvRBox(0.1, 0.5, 1.4, 0.03), 'iron', -5.62, 1.0, 0);
       // --- Cab over the articulation, steps and rails up the left side
       const dg = {};
-      hvCab(P, { x0: -1.55, x1: 0.3, z0: -0.78, z1: 0.78, y0: 1.5, y1: 3.12, paint, roof: paintC, frontTilt: 0.22, seat: [-0.75, 2.0, 0], consoles: true, backGlass: 0.7, midPillar: 0.45, doorInto: dg });
+      hvCab(P, { x0: -1.55, x1: 0.3, z0: -0.78, z1: 0.78, y0: 1.5, y1: 3.15, paint, roof: paintC, frontTilt: 0.22, seat: [-0.75, 2.0, 0], consoles: true, backGlass: 0.7, midPillar: 0.45, doorInto: dg });
       P.add(hvRBox(2.0, 0.08, 1.9, 0.03), 'steel', -0.62, 1.44, 0);                            // cab deck
       P.add(hvUV(new THREE.BoxGeometry(1.7, 0.012, 0.3), 'tread'), 'atlas', -0.6, 1.49, -0.95);
       hvSteps(P, -1.0, 0.5, -1.0, 3, 0.32, 0.4, 0.2);
@@ -185,7 +197,7 @@ function hvGraderModel() {
       root.add(dg.door);
       rearAxles.forEach(a => root.add(a));
       // --- Front frame (articulates): arch, front axle and wheels, drawbar, circle, moldboard
-      const front = hvGroup(PIV, 0, 0), F = hvParts(), fx = x => x - PIV;
+      const front = hvGroup(PIV, 0, 0), F = hvParts(), fx = x => (x - PIV) * CAT140_DIM.fsc;
       const arch = hvBeamProfile([[fx(-0.35), 1.18], [fx(0.4), 1.72], [fx(1.4), 1.96], [fx(3.2), 1.98], [fx(4.2), 1.62], [fx(4.62), 1.05]], [0.2, 0.22, 0.24, 0.24, 0.22, 0.2]);
       F.add(hvExt(arch, 0.44, 0.05), paint, 0, 0, 0);
       [-1, 1].forEach(s => {
@@ -193,10 +205,11 @@ function hvGraderModel() {
         F.add(hvDecalGeo(0.8, 0.13, 'stripe'), 'decal', fx(1.2), 1.78, s * 0.224, 0, s > 0 ? 0 : Math.PI, 0.22);
       });
       F.add(hvRBox(0.32, 0.26, 2.0, 0.07), paint, fx(4.45), 0.7, 0);                          // front axle beam
-      F.add(hvRBox(0.32, 0.5, 1.2, 0.08), paint, fx(4.85), 1.0, 0);                            // push plate
-      F.add(hvDecalGeo(1.0, 0.16, 'hazard'), 'atlas', fx(5.012), 1.0, 0, 0, Math.PI / 2, 0);
-      [-0.38, 0.38].forEach(z => { hvWorkLight(F, fx(4.35), 2.12, z, 1); F.add(hvRodGeo([fx(4.3), 1.9, z], [fx(4.32), 2.06, z], 0.02), 'black'); });
-      [-0.52, 0.52].forEach(z => F.add(hvRBox(0.05, 0.08, 0.18, 0.02), 'lamp:ffa31a', fx(5.02), 1.2, z));
+      F.add(hvRBox(0.32, 0.5, 1.2, 0.08), paint, 4.25 - PIV, 1.0, 0);                          // push plate, ahead of the tyres
+      F.add(hvRBox(0.75, 0.3, 0.42, 0.06), paint, 3.85 - PIV, 1.02, 0);                        // the nose out to it
+      F.add(hvDecalGeo(1.0, 0.16, 'hazard'), 'atlas', 4.412 - PIV, 1.0, 0, 0, Math.PI / 2, 0);
+      [-0.38, 0.38].forEach(z => { hvWorkLight(F, fx(4.05), 1.96, z, 1); F.add(hvRodGeo([fx(4.0), 1.7, z], [fx(4.02), 1.9, z], 0.02), 'black'); });
+      [-0.52, 0.52].forEach(z => F.add(hvRBox(0.05, 0.08, 0.18, 0.02), 'lamp:ffa31a', 4.42 - PIV, 1.2, z));
       // lift-arm saddle on top of the arch, the drawbar back to the circle, the circle itself
       F.add(hvRBox(0.42, 0.22, 0.95, 0.06), paint, fx(1.55), 2.05, 0);
       [-1, 1].forEach(s => F.add(hvRodGeo([fx(4.0), 1.08, 0], [fx(1.35), 0.82, s * 0.78], 0.09), paint));
@@ -206,13 +219,14 @@ function hvGraderModel() {
       if (!low) for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, t = new THREE.BoxGeometry(0.05, 0.08, 0.04); t.rotateY(-a); F.add(t, 'iron', fx(1.5) + Math.cos(a) * 0.82, 0.74, Math.sin(a) * 0.82); }
       F.build(front);
       // front wheels steer (their own nodes)
-      [-1, 1].forEach(s => { const w = hvWheel(0.66, 0.4, rim, 'chevron', s); w.position.set(fx(4.45) * HV_U, 0.66 * HV_U, s * 1.03 * HV_U); w.userData.wheelAxis = 'z'; front.add(w); });
+      [-1, 1].forEach(s => { const w = hvWheel(C.tyreR, C.tyreW, rim, 'chevron', s); w.position.set(fx(4.45) * HV_U, C.tyreR * HV_U, s * (C.overFront - C.tyreW) / 2 * HV_U); w.userData.wheelAxis = 'z'; front.add(w); });
       // the moldboard (grading.js moves it: origin 0.28 m up, cutting edge 0.225 m below that)
       const board = hvGroup(fx(1.5), 0.28, 0), M = hvParts();
-      M.add(hvExt(hvArcPlate(0.56, 0.06, 0.5, hvDeg(143), hvDeg(217), 0.045, low ? 6 : 12), 4.27, 0.015), paint + '@2.1', 0, 0, 0);
-      M.add(hvRBox(0.05, 0.11, 4.28, 0.015), 'iron', 0.17, -0.2, 0, 0, 0, 0.6);
-      [-2.12, 2.12].forEach(z => { M.add(hvRBox(0.2, 0.64, 0.04, 0.015), paint + '@2.1', 0.12, 0.06, z); M.add(hvRBox(0.16, 0.16, 0.06, 0.02), 'iron', 0.17, -0.18, z); });
-      [0.2, -0.05].forEach(y => M.add(hvCyl(0.035, 0.035, 3.6, 10), 'chrome', -0.02, y, 0, Math.PI / 2, 0, 0));   // slide rails
+      const MB = C.moldboard;
+      M.add(hvExt(hvArcPlate(0.56, 0.06, 0.5, hvDeg(143), hvDeg(217), 0.045, low ? 6 : 12), MB - 0.01, 0.015), paint + '@2.1', 0, 0, 0);
+      M.add(hvRBox(0.05, 0.11, MB, 0.015), 'iron', 0.17, -0.2, 0, 0, 0, 0.6);
+      [-MB / 2 + 0.02, MB / 2 - 0.02].forEach(z => { M.add(hvRBox(0.2, 0.64, 0.04, 0.015), paint + '@2.1', 0.12, 0.06, z); M.add(hvRBox(0.16, 0.16, 0.06, 0.02), 'iron', 0.17, -0.18, z); });
+      [0.2, -0.05].forEach(y => M.add(hvCyl(0.035, 0.035, MB - 0.6, 10), 'chrome', -0.02, y, 0, Math.PI / 2, 0, 0));   // slide rails
       [-0.55, 0.55].forEach(z => M.add(hvRBox(0.12, 0.42, 0.1, 0.03), paint + '@2.1', -0.06, 0.25, z));                 // hangers
       M.build(board);
       board.rotation.y = 0.45;
@@ -220,7 +234,7 @@ function hvGraderModel() {
       root.add(front);
       // lift rams from the saddle down to the blade hangers, the side-shift ram
       [-0.42, 0.42].forEach(z => hvRam(root, front, front, [fx(1.55), 2.1, z], board, [-0.06, 0.42, z * 1.3], 0.07, 0.042, paint + '@0.3', 0.55));
-      return miniature(root, { seat: HV_SEAT(-0.75, 2.0, 0), blade: board, front, bladeLen: 4.27 * HV_U, door: dg.door });
+      return miniature(root, { seat: HV_SEAT(-0.75, 2.0, 0), blade: board, front, bladeLen: C.moldboard * HV_U, door: dg.door });
     }
 
 // ============================================ Excavator =============================================

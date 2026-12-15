@@ -2,6 +2,7 @@
 // The drawn heavy machines are the real named machines at their real size (their bounds are what the game measures
 // for colliders and parking), their Blender GLB sits on the drawn pivots and applies with its cab anchors:
 //   - crawler dozer: Cat D6 (js/heavymodels.js D6_DIM)
+//   - motor grader: Cat 140 (CAT140_DIM)
 
 const { describe, it, before } = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,7 +23,7 @@ function documentStub() {
 }
 
 let THREE, scenes = {};
-const GLBS = ['dozer.glb'];
+const GLBS = ['dozer.glb', 'grader.glb'];
 before(async () => {
   THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -93,5 +94,30 @@ describe('heavy machines at their real size', () => {
     assert.deepEqual(warnings, []);
     assert.equal(r.glb, 'dozer.glb');
     ['hpoint', 'eye', 'steer_grip', 'blade_grip', 'pedal_decel', 'pedal_brake', 'step_1', 'grab_L'].forEach(a => assert.ok(r.anchors.includes(a), `anchor ${a}`));
+  });
+  it('the grader is a Cat 140: 6.123 m front axle to mid tandem, 1.523 m tandem, 2.511 m over the front tyres, 10.1 m long, 3.7 m moldboard', () => {
+    const { ctx, warnings } = context();
+    const r = build(ctx, 'rwGraderModel()', 'grader.glb');
+    const len = r.max[0] - r.min[0];
+    assert.ok(Math.abs(len - 10.1) < 0.03, `length ${len.toFixed(3)} m (Cat: 10.1 m push plate to ripper)`);
+    const xs = [...new Set(r.wheels.map(w => +w.p[0].toFixed(3)))].sort((a, b) => b - a);
+    assert.equal(xs.length, 3, 'front axle and two tandem axles');
+    assert.ok(Math.abs(xs[1] - xs[2] - 1.523) < 0.005, `tandem ${(xs[1] - xs[2]).toFixed(3)} m`);
+    assert.ok(Math.abs(xs[0] - (xs[1] + xs[2]) / 2 - 6.123) < 0.005, `front axle to mid tandem ${(xs[0] - (xs[1] + xs[2]) / 2).toFixed(3)} m`);
+    r.wheels.forEach(w => assert.ok(Math.abs(w.r - 0.66) < 0.005, '14.0-24 tyres, 1.32 m across'));
+    const fz = r.wheels.filter(w => w.p[0] > 3).map(w => w.p[2]);
+    assert.ok(Math.abs(Math.max(...fz) - Math.min(...fz) + 0.37 - 2.511) < 0.005, 'over the front tyres 2.511 m');
+    assert.ok(Math.abs(H.runInCtx(ctx, 'CAT140_DIM.moldboard') - 3.658) < 0.001, 'moldboard 12 ft');
+    const top = (() => { const b = new THREE.Box3(); scenes['grader.glb'].getObjectByName('body').traverse(o => { if (o.isMesh && /cap/.test(o.name)) b.expandByObject(o); }); return b.max.y; })();
+    assert.ok(Math.abs(top - 3.308) < 0.03, `cab top ${top.toFixed(3)} m`);
+    for (const k of ['front', 'blade', 'door']) near(node('grader.glb', k), r.parts[k], 0.01, k);
+    r.wheels.forEach(w => {
+      const n = w.p[0] > 3 ? (w.p[2] < 0 ? 'wheel_FL' : 'wheel_FR') : (w.p[0] > -2.6 ? 'wheel_R1' : 'wheel_R2');
+      near(node('grader.glb', n), w.p, 0.01, n);
+    });
+    near(node('grader.glb', 'seat'), [r.seat[0], r.seat[1] + r.sitOffset - 0.3 / 1.6, r.seat[2]], 0.01, 'seat');
+    assert.deepEqual(warnings, []);
+    assert.equal(r.glb, 'grader.glb');
+    ['hpoint', 'eye', 'grip_L', 'grip_R', 'lever_L1_grip', 'lever_R4_grip', 'pedal_inch', 'pedal_brake', 'pedal_throttle', 'step_1', 'grab_L'].forEach(a => assert.ok(r.anchors.includes(a), `anchor ${a}`));
   });
 });

@@ -273,6 +273,22 @@ const MODELS = {
     meshTop: { name: 'body_paint_yellow_cap', range: [3.15, 3.22] },
     headroom: { cushion: 1.88, cabTop: 2.99 }
   },
+  'grader.glb': {
+    builder: 'rwGraderModel',
+    // js/heavymodels.js hvGraderModel, CAT140_DIM: the front frame on the articulation joint with the steered front wheels
+    // and the moldboard (resting turned 0.45 rad) on it, the two tandem axles, the cab door
+    pivots: {
+      front: [-0.375, 0, 0], wheel_FL: [3.523, 0.66, -1.0705], wheel_FR: [3.523, 0.66, 1.0705], wheel_R1: [-2.6 + 1.523 / 2, 0.66, 0],
+      wheel_R2: [-2.6 - 1.523 / 2, 0.66, 0], blade: [-0.375 + 1.875 * (3.523 + 0.375) / (4.45 + 0.375), 0.28, 0], door: [-1.5, 0, -0.79],
+      seat: [-0.75, 2.0 - 0.3 / U, 0]
+    },
+    parents: { wheel_FL: 'front', wheel_FR: 'front', blade: 'front' },
+    // Cat 140: 10.1 m push plate to ripper, 3.308 m to the cab top (the beacon over it), 3.7 m (12 ft) moldboard turned
+    // 0.45 rad (3.4 m across at rest; 2.511 m over the front tyres)
+    size: { len: [10.05, 10.15], height: [3.3, 3.5], width: [3.3, 3.45] },
+    meshTop: { name: 'body_paint_yellow_cap', range: [3.28, 3.34] },
+    headroom: { cushion: 2.0, cabTop: 3.15 }
+  },
   'bike.glb': {
     builder: 'bicycleModel',
     pivots: { wheel_F: [0.85 / U, 0.346, 0], wheel_R: [-0.85 / U, 0.346, 0], seat: [-0.35 / U, 1.2 / U, 0] },
@@ -569,6 +585,10 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     // the blade joystick on the right, decelerator and brake pedals; a dozer's seat sits low over its floor
     'dozer.glb': { floor: 1.5525, cushion: 1.88, roof: 2.99, cabX: [-1.633, -0.184], halfW: 0.805, belt: 1.6, hFloor: [0.4, 0.55],
       pedals: ['decel', 'brake'], hands: ['steer_grip', 'blade_grip'] },
+    // Cat 140 lever steer (est. from pictures): 15 in wheel on the steering pedestal, four implement levers each side
+    // of it, inching, brake and throttle pedals
+    'grader.glb': { floor: 1.5, cushion: 2.0, roof: 3.15, cabX: [-1.55, 0.3], halfW: 0.78, belt: 1.6, wheelR: [0.18, 0.2], pedals: ['inch', 'brake', 'throttle'],
+      hands: ['lever_L1_grip', 'lever_L2_grip', 'lever_L3_grip', 'lever_L4_grip', 'lever_R1_grip', 'lever_R2_grip', 'lever_R3_grip', 'lever_R4_grip'] },
     'tandemroller.glb': { floor: 1.23, cushion: 2.61 / U, roof: 2.72, cabX: [-0.25, 0.85], halfW: 0.55, belt: 1.665, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {

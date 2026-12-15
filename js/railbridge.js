@@ -328,6 +328,11 @@ function railBridgeModelUVs(file) {
       const names = Object.keys(railBridgeModelMats());
       buildingModelFile(file).then(t => t && t.traverse(o => { if (o.isMesh && o.material && names.includes(o.material.name)) worldScaleUVs(o.geometry, RAIL_BRIDGE_TEX_TILE / 1.6); }));
     }
+function railBridgeDropDrawn(g, drawn) {
+      if (drawn.parent !== g) return;
+      g.remove(drawn);
+      drawn.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    }
 function railBridgeBuild3D() {
       if (railBridgeGroup || typeof scene === 'undefined' || !scene || typeof THREE === 'undefined') return railBridgeGroup;
       const B = RAIL_BRIDGE, g = new THREE.Group();
@@ -340,6 +345,10 @@ function railBridgeBuild3D() {
         // each span's model: its origin on the ramp's road at its middle (the model carries the ramp's grade)
         (B.spans || []).forEach(sp => buildingPropModel(sp.model.file, g, [{ x: sp.model.x, y: railBridgeRawSurfaceAt(sp.model.x, B.z), z: B.z, ry: 0 }], { mats }));
         [B.model.file, ...(B.spans || []).map(sp => sp.model.file)].forEach(railBridgeModelUVs);
+        // Once the model is in, the drawn deck goes (hiding it is not enough: js/chunks.js merges a chunk's
+        // meshes by their own visibility, so its piers stayed drawn in the merge, in the very planes of the
+        // model's piers, and the two fought: the fine stripes on the pier faces)
+        if (typeof buildingModelFile === 'function') buildingModelFile(B.model.file).then(t => { if (t) railBridgeDropDrawn(g, drawn); });
       }
       railBridgeObstacles = [...railBridgeModelObstacles(B.model.file, B.model.x, B.z, 'deck'),
         ...(B.spans || []).flatMap(sp => railBridgeModelObstacles(sp.model.file, sp.model.x, B.z, sp.id)), ...railBridgeRampObstacles(), ...railBridgeUnderObstacles()];

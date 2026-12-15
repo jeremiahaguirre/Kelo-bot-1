@@ -320,3 +320,18 @@ test('the ramps\' walls: precast panels, a coping and a footing, drawn no wider 
   });
 });
 
+test('the drawn deck goes once the bridge model is in (left hidden, js/chunks.js merged its piers into the model\'s own and they fought)', async () => {
+  const { run: run2, ctx } = loadBundle();
+  ctx.__THREE = require('three');
+  run2(`THREE = Object.assign({}, __THREE, { TextureLoader: function () { this.load = () => new __THREE.Texture(); } });
+    state.unlockedFeatures = Object.assign(state.unlockedFeatures || {}, { laExpansion: true }); railBridgeRampCache = null;
+    scene = new THREE.Scene(); addObstacle = () => {};
+    globalThis.__files = []; buildingModelFile = f => { __files.push(f); return Promise.resolve(new THREE.Group()); };
+    railBridgeBuild3D(); globalThis.__before = !!railBridgeGroup.getObjectByName('railBridgeDrawn');`);
+  await new Promise(res => setImmediate(res));
+  const r = JSON.parse(run2(`JSON.stringify({ before: __before, after: !!railBridgeGroup.getObjectByName('railBridgeDrawn'), models: railBridgeGroup.children.filter(c => c.userData.buildingModel).map(c => c.userData.buildingModel), files: [...new Set(__files)] })`));
+  assert.strictEqual(r.before, true, 'drawn until the model is in');
+  assert.strictEqual(r.after, false, 'gone (not just hidden) once it is');
+  assert.deepStrictEqual(r.models.sort(), ['pass-road-span.glb', 'rail-bridge.glb']);
+  run2('railBridgeRemove3D();');
+});

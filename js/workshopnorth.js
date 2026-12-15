@@ -208,7 +208,7 @@ function wnShed(o) {
       fixGeo.rotateX(Math.PI / 2);
       for (let k = 0; k < bays; k++) {
         const x = -hx + 0.3 + (k + 0.5) * (o.w - 0.6) / bays;
-        [-o.d / 4, o.d / 4].forEach(z => { const m = new THREE.Mesh(fixGeo, wnLightMat); m.scale.set(0.7, 1, 0.4); m.position.set(x, o.h - 0.95, z); g.add(m); });
+        [-o.d / 4, o.d / 4].forEach(z => { const m = new THREE.Mesh(fixGeo, wnLightMat); m.scale.set(0.7, 1, 0.4); m.position.set(x, o.h - 0.67, z); g.add(m); });
       }
       if (typeof dressBuilding === 'function') dressBuilding(g, [[roofMat, 'metalroof', 1.2], [plinth, 'stone', 2]]);
       // (what the far stand-in paints: js wnFarBox)
@@ -379,17 +379,35 @@ function buildNorthHangar3D() {
       NORTH_HANGAR_BAYS.forEach(b => wnPaintBay(g, b, b.kind === 'build' ? yellow : b.kind === 'parking' ? white : mmMat('hazard'), b.kind !== 'parking', inside));
       // span gauge along the back of each build bay (every metre)
       NORTH_HANGAR_BAYS.filter(b => b.kind === 'build').forEach(b => { for (let i = -6; i <= 6; i++) mmBox(g, 0.05, 0.008, i % 5 ? 0.4 : 0.7, yellow, b.x + i * 1.6, 0.125, b.z - b.d / 2 + 0.35); });
-      // The bridge crane over both build bays
-      [-hz + 0.5, hz - 0.5].forEach(z => mmBox(g, H.w - 0.6, 0.32, 0.32, yellow, 0, H.craneY, z));
-      const crane = mmGroup(g, -8, H.craneY + 0.32, 0);
-      mmBox(crane, 0.45, 0.6, H.d - 1.0, yellow, -0.45, 0, 0);
-      mmBox(crane, 0.45, 0.6, H.d - 1.0, yellow, 0.45, 0, 0);
-      const trolley = mmGroup(crane, 0, -0.2, 2);
-      mmBox(trolley, 1.3, 0.55, 0.9, mmMat('dark'), 0, 0, 0);
-      const hook = mmGroup(trolley, 0, -0.1, 0);
-      mmCyl(hook, 0.012, 3.5, 'steel', 0, -1.75, 0);
-      mmBox(hook, 0.32, 0.32, 0.16, yellow, 0, -3.6, 0);
-      mmLabel(crane, '20 T', 0.6, 0.3, 0.7, 0.3, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
+      // The 20 t bridge crane over both build bays (the rig: js/workshopbuilding.js wsCraneRig): runways along
+      // x on the long walls, the bridge spans z and travels along x below the trusses (bottom H.h - 0.65), an
+      // underhung crab between its girders. It moves only when he works it with its remote.
+      const CN = { rz: hz - 0.5, x0: -(H.w - 0.6) / 2, x1: (H.w - 0.6) / 2, y: H.craneY, railH: 0.32 }, cnTop = CN.y + CN.railH;
+      [-CN.rz, CN.rz].forEach(z => {
+        mmBox(g, CN.x1 - CN.x0, CN.railH, 0.32, yellow, 0, CN.y, z);
+        [CN.x0 + 0.06, CN.x1 - 0.06].forEach(x => mmBox(g, 0.12, 0.22, 0.34, 'red', x, cnTop, z));
+      });
+      const crane = mmGroup(g, -8, cnTop, 0);
+      crane.name = 'crane20tNorth';
+      [-1, 1].forEach(s => {
+        mmBox(crane, 0.45, 0.48, 2 * CN.rz, yellow, s * 0.45, 0, 0);
+        mmBox(crane, 1.5, 0.32, 0.3, yellow, 0, 0, s * CN.rz);
+      });
+      const nBeaconMat = mmMat('lampAmber').clone();
+      mmCyl(crane, 0.08, 0.12, nBeaconMat, 0.45, -0.07, CN.rz - 0.7);   // (hung under the girder: clear of the trusses)
+      const trolley = mmGroup(crane, 0, 0, 2);
+      mmBox(trolley, 0.4, 0.44, 1.0, mmMat('dark'), 0, 0.02, 0);
+      const rope = mmCyl(trolley, 0.012, 1, 'steel', 0, -0.5, 0);
+      const hook = mmGroup(trolley, 0, -3.4, 0);
+      mmBox(hook, 0.32, 0.32, 0.16, yellow, 0, -0.32, 0);
+      mmBox(hook, 0.06, 0.1, 0.06, 'steel', 0, -0.42, 0);
+      mmLabel(crane, '20 T', 0.6, 0.3, 0.7, 0.08, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
+      // its remote's holder on the end wall, half way along
+      const remN = wsCraneHolder(g, -hx + 0.3, 1.75, 0, Math.PI / 2, '20T-N');
+      wsCraneRig({ id: 'north20T', name: '20 t crane', parent: g, bridge: crane, trolley, rope, block: hook, blockH: 0.42, run: 'x',
+        lim: { b: [CN.x0 + 0.85, CN.x1 - 0.85], t: [-(CN.rz - 0.15 - 0.55), CN.rz - 0.15 - 0.55], d: [0.6, cnTop - 0.12 - 0.42 - 0.15] },
+        park: { b: -8, t: 2, d: 3.4 }, runways: [-CN.rz, CN.rz].map(c => ({ c, a0: CN.x0, a1: CN.x1 })), clearY: H.craneY - 0.5,
+        beacon: nBeaconMat, remote: { ...remN, stand: { x: -hx + 1.05, z: 0 } } });
       g.userData.crane = crane;
       g.userData.hook = hook;
       // Parts carts, trestles and a work platform by the build bays; a tug charger by the back door
@@ -419,7 +437,7 @@ function buildNorthHangar3D() {
       [-1, 1].forEach(s => mmCyl(g, 0.13, 1.0, yellow, s * 2.9, 0.5, -hz - 1.0));
       g.userData.inside = inside;
       wsMergeStatic(inside, new Set(), []);
-      wsMergeStatic(g, new Set(s.roofs), [inside, crane]);
+      wsMergeStatic(g, new Set(s.roofs), [inside, crane, remN.holder]);
       scene.add(g);
       s.roofs.forEach(r => { wnRoofs.push(r); if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(r); });
       if (typeof mergeStaticMeshesSoon === 'function') mergeStaticMeshesSoon(g, () => [...s.roofs, inside, crane]);

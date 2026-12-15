@@ -32,6 +32,7 @@ const VGLB_MODELS = [
   { fn: 'farmGrainTruckModel', file: 'graintruck.glb', args: 'js/farmmodels.js GRAIN_DIM' },
   { fn: 'rwRollerModel', file: 'roller.glb', args: 'single drum' },
   { fn: 'rwRollerModel', file: 'tandemroller.glb', args: 'tandem' },
+  { fn: 'rwPaverModel', file: 'paver.glb', args: 'js/roadworks.js PAVER_DIM (Cat AP555)' },
   { fn: 'bicycleModel', file: 'bike.glb' },
   { fn: 'snowmobileModel', file: 'snowmobile.glb' },
   { fn: 'helicopterModel', file: 'helicopter.glb' },
@@ -444,6 +445,7 @@ if (typeof dumpTruckModel === 'function') dumpTruckModel = vglbWrapBuilder(dumpT
 if (typeof farmCombineModel === 'function') farmCombineModel = vglbWrapBuilder(farmCombineModel, () => 'combine.glb');
 if (typeof farmGrainTruckModel === 'function') farmGrainTruckModel = vglbWrapBuilder(farmGrainTruckModel, () => 'graintruck.glb');
 if (typeof rwRollerModel === 'function') rwRollerModel = vglbWrapBuilder(rwRollerModel, args => (args[0] ? 'tandemroller.glb' : 'roller.glb'));
+if (typeof rwPaverModel === 'function') rwPaverModel = vglbWrapBuilder(rwPaverModel, () => 'paver.glb');
 if (typeof bicycleModel === 'function') bicycleModel = vglbWrapBuilder(bicycleModel, () => 'bike.glb');
 if (typeof snowmobileModel === 'function') snowmobileModel = vglbWrapBuilder(snowmobileModel, () => 'snowmobile.glb');
 if (typeof helicopterModel === 'function') helicopterModel = vglbWrapBuilder(helicopterModel, () => 'helicopter.glb');

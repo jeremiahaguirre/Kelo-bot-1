@@ -300,35 +300,45 @@ function rwRollerModel(tandem = false) {
       return miniature(b, { seat: { x: -0.2, y: 2.19 - KELO_SIT_OFFSET, z: 0 }, drums });
     }
 
+// The asphalt paver: a Cat AP555 track paver (dealer spec sheets: 5.9 m long paving, 3.2 m high, 2.59 m wide for
+// transport (here the 2.55 m basic screed), truck entry 0.567 m). Metres in PAVER_DIM, drawn at 1.6 units a metre;
+// the track length, the hopper's and the platform's split along it and the seat are est. from pictures.
+const PAVER_DIM = { front: 2.75, rear: -3.15, halfW: 1.275, roof: 3.2, hopperX: [1.0, 2.65], hopperY: 0.567, trackX: 0.05, trackLen: 2.6,
+  trackH: 0.62, trackW: 0.4, trackZ: 0.95, deckX: [-0.75, -1.95], deckY: 1.55, cushion: 2.0, seatX: -1.35, seatZ: -0.75, augerX: -1.95, screedX: -2.45 };
 function rwPaverModel() {
-      const b = group();
-      [-1.1, 1.1].forEach(z => rwTrack(b, 0.2, z, 3.4, 0.7, 0.5));
-      // The hopper at the front with its wings, the tractor body, the operator platform and canopy
-      const hopper = at(group(), 2.2, 1.0, 0);
-      hopper.add(at(mesh(new THREE.BoxGeometry(1.4, 0.15, 2.6), RW_DARK), 0, 0, 0));
-      [-1, 1].forEach(s => { const wing = mesh(new THREE.BoxGeometry(1.4, 0.8, 0.08), RW_YELLOW); wing.rotation.x = s * 0.45; hopper.add(at(wing, 0, 0.35, s * 1.38)); });
-      hopper.add(at(mesh(new THREE.BoxGeometry(0.08, 0.6, 2.6), RW_YELLOW), 0.7, 0.3, 0));
-      const hopperMix = at(mesh(new THREE.BoxGeometry(1.1, 0.35, 2.2), 0x1f242b, { roughness: 0.95 }), 0, 0.24, 0);
+      const b = group(), M = 1.6, D = PAVER_DIM;
+      [-1, 1].forEach(z => rwTrack(b, D.trackX * M, z * D.trackZ * M, D.trackLen * M, D.trackH * M, D.trackW * M));
+      // The hopper at the front with its wings (opened out, 3.2 m over them), the truck's push rollers, the tractor
+      const hx = (D.hopperX[0] + D.hopperX[1]) / 2, hl = D.hopperX[1] - D.hopperX[0];
+      const hopper = at(group(), hx * M, D.hopperY * M, 0);
+      hopper.add(at(mesh(new THREE.BoxGeometry(hl * M, 0.15 * M, 2.5 * M), RW_DARK), 0, 0, 0));
+      [-1, 1].forEach(s => { const wing = mesh(new THREE.BoxGeometry(hl * M, 0.7 * M, 0.06 * M), RW_YELLOW); wing.rotation.x = s * 0.45; hopper.add(at(wing, 0, 0.3 * M, s * (D.halfW + 0.1) * M)); });
+      hopper.add(at(mesh(new THREE.BoxGeometry(0.06 * M, 0.45 * M, 2.5 * M), RW_YELLOW), (hl / 2) * M, 0.2 * M, 0));
+      const hopperMix = at(mesh(new THREE.BoxGeometry((hl - 0.2) * M, 0.3 * M, 2.2 * M), 0x1f242b, { roughness: 0.95 }), 0, 0.22 * M, 0);
       hopperMix.visible = false;
       hopper.add(hopperMix);
       b.add(hopper);
-      b.add(at(mesh(new THREE.BoxGeometry(2.2, 1.1, 2.2), RW_YELLOW), 0.1, 1.35, 0));
-      b.add(at(mesh(new THREE.BoxGeometry(1.4, 0.2, 2.6), RW_DARK), -0.95, 1.95, 0));                // the operator platform
-      [-1, 1].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(0.09, 1.55, 0.09), RW_DARK), -0.95, 2.8, z * 1.2)));
-      b.add(at(mesh(new THREE.BoxGeometry(1.7, 0.1, 2.7), RW_YELLOW), -0.95, 3.6, 0));               // the canopy
-      b.add(at(mesh(new THREE.BoxGeometry(0.55, 0.18, 0.55), RW_DARK), -1.1, 2.15, -0.5));          // seat
-      b.add(at(mesh(new THREE.BoxGeometry(0.45, 0.4, 0.6), 0x334155), -0.6, 2.3, -0.5));              // console
-      rwExhaust(b, 0.6, 1.9, 0.8, 0.9);
-      // The augers spreading the mix and the heated screed behind, wider than the tractor
-      const auger = mesh(new THREE.CylinderGeometry(0.16, 0.16, 3.6, 12), 0x9ca3af, { metalness: 0.8 });
+      [-1, 1].forEach(z => { const r = mesh(new THREE.CylinderGeometry(0.11 * M, 0.11 * M, 0.3 * M, 12), RW_DARK); r.rotation.x = Math.PI / 2; b.add(at(r, (D.front - 0.11) * M, 0.55 * M, z * 0.75 * M)); });
+      b.add(at(mesh(new THREE.BoxGeometry(1.75 * M, 1.45 * M, 2.3 * M), RW_YELLOW), 0.12 * M, 1.33 * M, 0));       // the tractor (engine, tunnel)
+      // The operator platform (deck 1.55 m up), two seats and the console, the canopy on four posts
+      const dx = (D.deckX[0] + D.deckX[1]) / 2, dl = D.deckX[0] - D.deckX[1];
+      b.add(at(mesh(new THREE.BoxGeometry(dl * M, 0.1 * M, 2 * D.halfW * M), RW_DARK), dx * M, (D.deckY - 0.05) * M, 0));
+      [-1, 1].forEach(z => [D.deckX[0] - 0.05, D.deckX[1] + 0.05].forEach(x => b.add(at(mesh(new THREE.BoxGeometry(0.08 * M, (D.roof - 0.1 - D.deckY) * M, 0.08 * M), RW_DARK), x * M, ((D.roof - 0.1 + D.deckY) / 2) * M, z * (D.halfW - 0.1) * M))));
+      b.add(at(mesh(new THREE.BoxGeometry((dl + 0.4) * M, 0.1 * M, 2 * D.halfW * M), RW_YELLOW), dx * M, (D.roof - 0.05) * M, 0));   // the canopy
+      [-1, 1].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(0.5 * M, (D.cushion - D.deckY) * M, 0.5 * M), RW_DARK), D.seatX * M, ((D.cushion + D.deckY) / 2) * M, z * Math.abs(D.seatZ) * M)));   // seats
+      b.add(at(mesh(new THREE.BoxGeometry(0.4 * M, 0.75 * M, 0.7 * M), 0x334155), (D.seatX + 0.55) * M, (D.deckY + 0.375) * M, D.seatZ * M));   // console
+      rwExhaust(b, 0.5 * M, 2.05 * M, 0.75 * M, 0.9 * M);
+      // The augers spreading the mix and the heated screed behind (the 2.55 m basic screed), its walkway
+      const auger = mesh(new THREE.CylinderGeometry(0.17 * M, 0.17 * M, 2 * D.halfW * M, 12), 0x9ca3af, { metalness: 0.8 });
       auger.rotation.x = Math.PI / 2;
-      b.add(at(auger, -1.55, 0.25, 0));
-      const screed = mesh(new THREE.BoxGeometry(0.8, 0.45, 4.0), RW_YELLOW);
-      b.add(at(screed, -2.15, 0.28, 0));
-      b.add(at(mesh(new THREE.BoxGeometry(0.85, 0.06, 4.0), 0x52525b, { metalness: 0.8 }), -2.15, 0.03, 0));
-      b.add(at(mesh(new THREE.BoxGeometry(0.4, 0.5, 4.1), 0x3f3f46), -2.7, 0.55, 0));               // screed walkway
-      [-1, 1].forEach(z => b.add(rod([-0.3, 0.9, z * 1.25], [-1.9, 0.45, z * 1.25], 0.07, RW_DARK)));   // tow arms
-      return miniature(b, { seat: { x: -1.1, y: 2.3 - KELO_SIT_OFFSET, z: -0.5 }, screed, auger, hopperMix });
+      b.add(at(auger, D.augerX * M, 0.3 * M, 0));
+      const screed = mesh(new THREE.BoxGeometry(0.6 * M, 0.45 * M, 2 * D.halfW * M), RW_YELLOW);
+      b.add(at(screed, D.screedX * M, 0.28 * M, 0));
+      screed.userData.baseY = screed.position.y;
+      b.add(at(mesh(new THREE.BoxGeometry(0.65 * M, 0.06 * M, 2 * D.halfW * M), 0x52525b, { metalness: 0.8 }), D.screedX * M, 0.03 * M, 0));
+      b.add(at(mesh(new THREE.BoxGeometry(0.4 * M, 0.08 * M, 2 * D.halfW * M), 0x3f3f46), (D.rear + 0.2) * M, 0.55 * M, 0));   // screed walkway
+      [-1, 1].forEach(z => b.add(rod([-0.4 * M, 0.85 * M, z * 1.2 * M], [(D.screedX + 0.25) * M, 0.45 * M, z * 1.2 * M], 0.05 * M, RW_DARK)));   // tow arms
+      return miniature(b, { seat: { x: D.seatX * M, y: D.cushion * M - KELO_SIT_OFFSET, z: D.seatZ * M }, screed, auger, hopperMix });
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(now => {
   if (!state.riding || typeof vehicleMeshes === 'undefined') return;
@@ -339,7 +349,7 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(now => {
     u.drums.forEach((d, i) => { d.position.y = (d.userData.wheelRadius || 0.62) + (i % 2 ? -vib : vib); });
   }
   if (u.auger) u.auger.rotation.y += 0.08;
-  if (u.screed) u.screed.position.y = 0.22 + Math.sin(now * 0.07) * 0.008;
+  if (u.screed) u.screed.position.y = (u.screed.userData.baseY != null ? u.screed.userData.baseY : 0.22) + Math.sin(now * 0.07) * 0.008;
   if (u.hopperMix) u.hopperMix.visible = true;
 });
 

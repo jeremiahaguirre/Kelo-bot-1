@@ -251,6 +251,14 @@ const MODELS = {
     // wide, GC ROPS 2.595 m: the canopy (2.80 m, 2.90 with the beacon) is raised so seated adult Kelo fits (est.)
     size: { len: [2.52, 2.6], height: [2.4, 2.95], width: [1.28, 1.32] }
   },
+  'paver.glb': {
+    builder: 'rwPaverModel',
+    // js/roadworks.js PAVER_DIM, metres: the auger and the screed are the drawn parts' own nodes
+    pivots: { auger: [-1.95, 0.3, 0], screed: [-2.45, 0.28, 0], seat: [-1.35, 2.0 - 0.3 / U, -0.75] },
+    // Cat AP555 (dealer spec sheets): 5.9 m long paving, 3.2 m high, 2.59 m transport width (the hopper wings are
+    // opened out here: 3.1 m over them)
+    size: { len: [5.85, 5.95], height: [3.15, 3.25], width: [2.55, 3.35] }
+  },
   'bike.glb': {
     builder: 'bicycleModel',
     pivots: { wheel_F: [0.85 / U, 0.346, 0], wheel_R: [-0.85 / U, 0.346, 0], seat: [-0.35 / U, 1.2 / U, 0] },
@@ -530,6 +538,10 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     // Ski-Doo MXZ (est. from pictures): handlebar with the thumb throttle on the right, brake lever on the left, feet on
     // the running boards; an open seat (no roof: the cab checks use generous bounds)
     'snowmobile.glb': { floor: 0.3125, cushion: 0.69, roof: 3, cabX: [-1.5, 1.5], halfW: 0.6, belt: 0.9, hFloor: [0.4, 0.55], pedals: [], hands: ['grip_L', 'grip_R', 'throttle', 'brake'] },
+    // Cat AP555 (est. from pictures): the left seat's console with a 14 in. wheel, propel and screed levers, throttle
+    // dial; no pedals
+    'paver.glb': { floor: 1.55, cushion: 2.0, roof: 3.1, cabX: [-1.95, -0.75], cabZ: -0.75, halfW: 1.275, belt: 2.45, hFloor: [0.5, 0.6], wheelR: [0.17, 0.19],
+      pedals: [], hands: ['propel_grip', 'screed_grip'] },
     'tandemroller.glb': { floor: 1.23, cushion: 2.61 / U, roof: 2.72, cabX: [-0.25, 0.85], halfW: 0.55, belt: 1.665, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {
@@ -636,6 +648,17 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(Math.abs(sc.byName.mark_grab_L.m[13] - 2.3) < 0.01);
     const src = fs.readFileSync(path.join(ROOT, 'js/heavymodels.js'), 'utf8');
     assert.match(src, /\[x0 \+ 0\.05, 1\.45, s \* \(zw \+ 0\.06\)\], \[x0 \+ 0\.05, 2\.5, s \* \(zw \+ 0\.06\)\]/);
+  });
+
+  it('the drawn paver (js/roadworks.js PAVER_DIM) is a Cat AP555 and seats adult Kelo under its canopy', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/roadworks.js'), 'utf8');
+    const D = Function('return ' + src.match(/const PAVER_DIM = (\{[\s\S]*?\});/)[1])();
+    assert.ok(Math.abs(D.front - D.rear - 5.9) < 0.01, 'paving length 5.9 m (it was 3.6 m)');
+    assert.ok(Math.abs(D.roof - 3.2) < 0.01, '3.2 m high');
+    assert.ok(Math.abs(2 * D.halfW - 2.55) < 0.01, '2.55 m basic screed (2.59 m transport width)');
+    assert.ok(Math.abs(D.hopperY - 0.567) < 0.01, 'truck entry 0.567 m');
+    assert.ok(D.cushion + 1.03 < D.roof - 0.1 - 0.05, 'adult Kelo seated fits under the canopy');
+    assert.match(src, /miniature\(b, \{ seat: \{ x: D\.seatX \* M, y: D\.cushion \* M - KELO_SIT_OFFSET, z: D\.seatZ \* M \}/);
   });
 
   it('the drawn helicopter (js/gearmodels.js HELI_DIM) is a Robinson R22 and seats adult Kelo', () => {

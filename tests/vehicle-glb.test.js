@@ -134,15 +134,16 @@ const MODELS = {
   'forklift.glb': {
     builder: 'forkliftModel',
     pivots: {
-      wheel_FL: [0.55 * FK, 0.32 * FK, -0.6 * FK], wheel_FR: [0.55 * FK, 0.32 * FK, 0.6 * FK],
-      wheel_RL: [-0.75 * FK, 0.26 * FK, -0.6 * FK], wheel_RR: [-0.75 * FK, 0.26 * FK, 0.6 * FK],
+      wheel_FL: [0.55 * FK, 0.32 * FK, -0.47 * FK], wheel_FR: [0.55 * FK, 0.32 * FK, 0.47 * FK],
+      wheel_RL: [-0.7 * FK, 0.26 * FK, -0.47 * FK], wheel_RR: [-0.7 * FK, 0.26 * FK, 0.47 * FK],
       mast: [1.05 * FK, 0.35 * FK, 0], carriage: [1.05 * FK, 0.35 * FK, 0],
-      seat: [-0.3 * FK, (1.31 * 1.5 - 0.3) / U, 0]
+      seat: [-0.3 * FK, (1.0 * U - 0.3) / U, 0]
     },
     // the drawn wheels are cylinders turned 90 degrees about x: the pivots keep that rest rotation
     rotations: { wheel_FL: [Math.SQRT1_2, 0, 0, Math.SQRT1_2], wheel_RR: [Math.SQRT1_2, 0, 0, Math.SQRT1_2] },
-    // Toyota 8FBH25 listing: overhead guard 2.105 m, length to fork face 2.29 m
-    size: { len: [3.1, 3.4], height: [2.4, 2.8], width: [1.1, 1.45] },
+    // the drawn Toyota 8FBE20U (js/forklift.js): about 1.09 m over the tyres, 1.96 m to the fork face + 1.03 m forks;
+    // overhead guard 2.105 m (Toyota 8FBH25 listing); the mirrors stand out past the tyres
+    size: { len: [2.9, 3.2], height: [2.4, 2.8], width: [1.05, 1.3] },
     guardTop: [2.05, 2.2]
   },
   'excavator.glb': {
@@ -226,16 +227,17 @@ const MODELS = {
     builder: 'rwRollerModel',
     pivots: {
       drum_F: [2.3 / U, 0.78 / U, 0], wheel_RL: [-1.3 / U, 0.7 / U, -1.0 / U], wheel_RR: [-1.3 / U, 0.7 / U, 1.0 / U],
-      seat: [-0.2 / U, 1.5 / U, 0]
+      seat: [-0.2 / U, (2.19 - 0.3) / U, 0]
     },
     // Cat CS34: 4.2 m long, 1.4 m wide, 2.5 m high with ROPS; drum 1.016 m x 1.27 m
     size: { len: [4.0, 4.5], height: [2.45, 2.75], width: [1.4, 2.0] }
   },
   'tandemroller.glb': {
     builder: 'rwRollerModel',
-    pivots: { drum_F: [2.0 / U, 0.62 / U, 0], drum_R: [-2.0 / U, 0.62 / U, 0], seat: [0.3 / U, 1.95 / U, 0] },
-    // Cat CB2.7: drums 1.2 m wide, 0.72 m across (its length and ROPS height were not checked)
-    size: { len: [3.3, 3.7], height: [2.4, 2.8], width: [1.2, 1.6] }
+    pivots: { drum_F: [0.9, 0.36, 0], drum_R: [-0.9, 0.36, 0], seat: [0.45 / U, (2.61 - 0.3) / U, 0] },
+    // Cat CB2.7: drums 1.2 m wide, 0.72 m across, wheelbase 70.9 in (1.80 m); dealers list 2.52-2.60 m long, 1.31 m
+    // wide, GC ROPS 2.595 m: the canopy (2.80 m, 2.90 with the beacon) is raised so seated adult Kelo fits (est.)
+    size: { len: [2.52, 2.6], height: [2.4, 2.95], width: [1.28, 1.32] }
   },
   'bike.glb': {
     builder: 'bicycleModel',
@@ -252,8 +254,8 @@ const MODELS = {
   },
   'helicopter.glb': {
     builder: 'helicopterModel',
-    // js/gearmodels.js HELI_DIM: the rotor hub over the mast, the tail rotor 4.39 m behind it, the left seat
-    pivots: { rotor: [0, 2.62, 0], tailRotor: [-4.39, 1.55, 0.22], seat: [0.15, 0.85 - 0.3 / U, -0.28] },
+    // js/gearmodels.js HELI_DIM: the rotor hub over the mast, the tail rotor 4.39 m behind it, the right seat (R22 solo)
+    pivots: { rotor: [0, 2.62, 0], tailRotor: [-4.39, 1.55, 0.22], seat: [0.15, 0.85 - 0.3 / U, 0.28] },
     // Robinson R22 Beta II: 8.76 m long with the rotors (AOPA), rotor 7.67 m across, 2.72 m high
     size: { len: [8.7, 8.8], height: [2.6, 2.75], width: [1.9, 2.0] } // (the blades rest fore and aft; 1.92 m over the skids)
   },
@@ -377,6 +379,26 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(Math.abs(sc.byName.hitch.m[12] - D.hitchX / U) < 0.005, 'GLB hitch on PICKUP_DIM.hitchX');
   });
 
+  it('the tandem roller is a real-size Cat CB2.7 (drawn, Blender and the driving width agree)', () => {
+    const { json } = readGlb(path.join(DIR, 'tandemroller.glb'));
+    const sc = sceneOf(json);
+    const F = sc.byName.drum_F.m, R = sc.byName.drum_R.m;
+    assert.ok(Math.abs(F[12] - R[12] - 1.80) < 0.02, `wheelbase ${(F[12] - R[12]).toFixed(3)} m (70.9 in)`);
+    assert.ok(Math.abs(F[13] - 0.36) < 0.005 && Math.abs(R[13] - 0.36) < 0.005, 'drums 0.72 m across, resting on the ground');
+    const [len, , width] = sc.size;
+    assert.ok(len > 2.52 && len < 2.6 && Math.abs(width - 1.31) < 0.01, `${len.toFixed(3)} x ${width.toFixed(3)} m (2.52-2.60 x 1.31)`);
+    assert.ok(sc.lo[1] > -0.005 && sc.lo[1] < 0.005, 'its lowest point is on the ground');
+    // the drawn fallback: the same drums on the same pivots
+    const src = fs.readFileSync(path.join(ROOT, 'js/roadworks.js'), 'utf8');
+    const t = src.slice(src.indexOf('function rwRollerModel'), src.indexOf('// Single smooth drum'));
+    assert.match(t, /\[1\.44, -1\.44\]\.forEach/, 'drawn drum pivots at +-0.9 m');
+    assert.match(t, /rwDrum\(0\.576, 1\.92\), x, 0\.576, 0/, 'drawn drums 0.72 m across, 1.2 m wide');
+    // the width the driving grid keeps clear is the model's
+    const drv = fs.readFileSync(path.join(ROOT, 'js/driving.js'), 'utf8');
+    const w = Number(drv.match(/tandemroller: ([\d.]+)/)[1]);
+    assert.ok(Math.abs(w - width) < 0.01, `driving width ${w} m = the model's ${width.toFixed(3)} m`);
+  });
+
   it('the dump truck is a Mack Granite day cab: wheelbase, bumper to back of cab, wheels on the ground, drawn cab roof', () => {
     const { json } = readGlb(path.join(DIR, 'dumptruck.glb'));
     const sc = sceneOf(json);
@@ -454,39 +476,78 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
   // Cab interiors (GEMINI.md section 3 "Real cab interiors"): the controls are their own nodes (ctl_*) and the anchors
   // (mark_*) sit where a real driver's body meets them: H-point, eyes, hands on the wheel, feet on the pedals
   const CABS = {
-    'dumptruck.glb': { floor: 1.32, cushion: 1.83, roof: 2.9, cabX: [0.62, 2.08], halfW: 1.15, belt: 1.98, wheelR: [0.24, 0.26], pedals: ['brake', 'throttle'] }
+    'dumptruck.glb': { floor: 1.32, cushion: 1.83, roof: 2.9, cabX: [0.62, 2.08], halfW: 1.15, belt: 1.98, wheelR: [0.24, 0.26], pedals: ['brake', 'throttle'] },
+    // John Deere S700 cab (est. from photos, no sheet): seat on the centre line, 15 in wheel on a tilting pedestal,
+    // two brake pedals right of the column, the CommandPro lever at the front of the right armrest
+    'combine.glb': { floor: 2.3, cushion: 2.75, roof: 3.85, cabX: [1.5, 3.1], halfW: 0.85, belt: 2.95, wheelR: [0.18, 0.2], pedals: ['brake_L', 'brake_R'], hands: ['hydro_grip'] },
+    // Freightliner M2 106 day cab (est. from the driver's manual pictures): 18 in wheel, suspended brake, floor-hinged
+    // throttle, the box-hoist lever right of the driver's seat
+    'graintruck.glb': { floor: 1.25, cushion: 1.75, roof: 2.85, cabX: [1.45, 2.95], halfW: 1.12, belt: 1.95, wheelR: [0.22, 0.24], pedals: ['brake', 'throttle'], hands: ['hoist_grip'] },
+    // John Deere 9R CommandView III (est. from photos): seat on the centre line, 15 in wheel on a tilting pedestal,
+    // clutch left of the column, brake and foot throttle right of it, the transmission lever and SCVs on the CommandARM
+    'tractor4wd.glb': { floor: 2.1, cushion: 2.55, roof: 3.63, cabX: [-1.3, 0.5], halfW: 0.85, belt: 2.85, wheelR: [0.18, 0.2], pedals: ['clutch', 'brake', 'throttle'], hands: ['shift_grip', 'scv_grip'] },
+    // Kubota KX080-4 (est. from the operator's manual pictures): the cab on the house's left, a joystick on each
+    // armrest console, two travel levers with pedals in front of the seat, the swing pedal right of them
+    'excavator.glb': { floor: 0.93, cushion: 1.28, roof: 2.38, cabX: [-0.48, 0.98], cabZ: -0.63, halfW: 0.49, belt: 1.47, hFloor: [0.4, 0.55], pedalX: [0.55, 0.85],
+      pedals: ['travel_L', 'travel_R', 'swing'], hands: ['joy_L_grip', 'joy_R_grip', 'travel_L_grip', 'travel_R_grip', 'blade_grip', 'lock_grip'] },
+    // Cat CS34 (est. from pictures): 15 in wheel on a narrow pedestal, the propel lever on the right armrest, no pedals
+    'roller.glb': { floor: 0.95, cushion: 2.19 / U, roof: 2.42, cabX: [-0.62, 0.55], halfW: 0.7, belt: 1.61, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] },
+    // Cat CB2.7 (est. from pictures): open platform under a ROPS canopy, 15 in wheel on a pedestal, propel lever on the
+    // right armrest, no pedals; the belt here is the side rails' top
+    // Toyota 8FBE (est. from pictures; seat about 1.0 m, guard 2.05-2.1 m like a Linde E20 sheet): 13 in wheel with a
+    // spinner on a steep column, hydraulic levers on the cowl's right, brake and accelerator pedals close in front
+    'forklift.glb': { floor: 0.565, cushion: 1.0, roof: 2.053, cabX: [-0.7, 0.42], halfW: 0.47, belt: 1.153, pedalX: [0.5, 0.8], wheelR: [0.15, 0.17], pedals: ['brake', 'throttle'],
+      hands: ['lift_grip', 'tilt_grip', 'sideshift_grip', 'direction_grip', 'parkbrake_grip'] },
+    // 1995 Toyota regular cab (est. from pictures): bench seat at PICKUP_DIM.cushion, 15 in wheel, clutch, brake and
+    // accelerator, a floor gear lever, the parking-brake handle under the dash; a car's hips sit low over its floor
+    'pickup.glb': { floor: 0.41, cushion: 0.55, roof: 1.58, cabX: [-0.3, 1.0], cabZ: -0.5 / U, halfW: 0.845, belt: 1.0, hFloor: [0.2, 0.3], pedalX: [0.6, 0.85], wheelR: [0.18, 0.2],
+      pedals: ['clutch', 'brake', 'throttle'], hands: ['shift_grip', 'parkbrake_grip'] },
+    // Robinson R22 (est. from pictures, POH): the pilot on the right, T-bar cyclic, collective with the twist-grip
+    // throttle between the seats, two anti-torque pedals; no wheel
+    'helicopter.glb': { floor: 0.69, cushion: 0.85, roof: 2.08, cabX: [-0.6, 1.2], cabZ: 0.28, halfW: 0.62, belt: 1.05, hFloor: [0.2, 0.35], pedals: ['L', 'R'], hands: ['cyclic_grip', 'collective_grip'] },
+    'tandemroller.glb': { floor: 1.23, cushion: 2.61 / U, roof: 2.72, cabX: [-0.25, 0.85], halfW: 0.55, belt: 1.665, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {
     it(`${file}: the cab interior has its controls and anchors where the real ones are`, () => {
       const { json } = readGlb(path.join(DIR, file));
       const sc = sceneOf(json);
       const at = n => { assert.ok(sc.byName[n], `node ${n}`); const m = sc.byName[n].m; return [m[12], m[13], m[14]]; };
-      const H = at('mark_hpoint'), E = at('mark_eye'), W = at('ctl_steering');
-      // the H-point: about 0.1 m over the cushion, 0.5-0.65 m over the floor (SAE J1100 class 8: about 0.5-0.6)
+      const H = at('mark_hpoint'), E = at('mark_eye'), cz = C.cabZ || 0, hf = C.hFloor || [0.5, 0.66], px = C.pedalX || [0.75, 1.0];
+      // the H-point: about 0.1 m over the cushion, 0.5-0.65 m over the floor (SAE J1100 class 8: about 0.5-0.6;
+      // an excavator's seat sits lower behind its consoles)
       assert.ok(Math.abs(H[1] - C.cushion - 0.1) < 0.03, `H-point ${(H[1] - C.cushion).toFixed(2)} m over the cushion`);
-      assert.ok(H[1] - C.floor > 0.5 && H[1] - C.floor < 0.66, `H-point ${(H[1] - C.floor).toFixed(2)} m over the floor`);
+      assert.ok(H[1] - C.floor > hf[0] && H[1] - C.floor < hf[1], `H-point ${(H[1] - C.floor).toFixed(2)} m over the floor`);
       // the eyes: about 0.72 m over the H-point (adult Kelo seated), inside the cab, under the roof, over the dash
       assert.ok(Math.abs(E[1] - H[1] - 0.72) < 0.03, 'eyes 0.72 m over the H-point');
-      assert.ok(E[0] > C.cabX[0] && E[0] < C.cabX[1] && Math.abs(E[2]) < C.halfW - 0.2, 'eyes inside the cab');
+      assert.ok(E[0] > C.cabX[0] && E[0] < C.cabX[1] && Math.abs(E[2] - cz) < C.halfW - 0.2, 'eyes inside the cab');
       assert.ok(E[1] < C.roof - 0.12 && E[1] > C.belt + 0.3, `eyes ${E[1].toFixed(2)} m: under the roof, over the beltline`);
-      // the wheel: 0.35-0.55 m ahead of and 0.3-0.5 m over the H-point, in line with the seat, rim 18-20 in across
-      assert.ok(W[0] - H[0] > 0.35 && W[0] - H[0] < 0.55, `wheel ${(W[0] - H[0]).toFixed(2)} m ahead of the H-point`);
-      assert.ok(W[1] - H[1] > 0.3 && W[1] - H[1] < 0.5, `wheel ${(W[1] - H[1]).toFixed(2)} m over the H-point`);
-      assert.ok(Math.abs(W[2] - H[2]) < 0.02, 'wheel in line with the seat');
-      const gl = at('mark_grip_L'), gr = at('mark_grip_R');
-      [gl, gr].forEach(g => { const r = Math.hypot(g[0] - W[0], g[1] - W[1], g[2] - W[2]); assert.ok(r >= C.wheelR[0] && r <= C.wheelR[1], `grip on the rim (r ${r.toFixed(3)})`); });
-      assert.ok(gl[2] < W[2] && gr[2] > W[2] && gl[1] > W[1] && gr[1] > W[1], 'grips at ten and two');
-      // reach: hands within an adult's seated reach (about 0.75 m from the shoulder, 0.55 m over the H-point)
-      [gl, gr].forEach(g => assert.ok(Math.hypot(g[0] - H[0], g[1] - H[1] - 0.55, g[2] - H[2]) < 0.75, 'grip within reach'));
-      // the rim's lowest point clears the knees (about 0.5 m ahead of the H-point, 0.12 m over it)
-      const m = sc.byName.ctl_steering.m, up = [m[4], m[5], m[6]], lowY = W[1] - Math.abs(up[1]) * C.wheelR[1];
-      assert.ok(lowY > H[1] + 0.12 + 0.08, `rim bottom ${lowY.toFixed(2)} m clears the knees`);
-      // the pedals: 0.75-1.0 m ahead of the H-point, near the floor, under the wheel
+      if (C.wheelR) {
+        const W = at('ctl_steering');
+        // the wheel: 0.35-0.55 m ahead of and 0.3-0.5 m over the H-point, in line with the seat, rim 18-20 in across
+        assert.ok(W[0] - H[0] > 0.35 && W[0] - H[0] < 0.55, `wheel ${(W[0] - H[0]).toFixed(2)} m ahead of the H-point`);
+        assert.ok(W[1] - H[1] > 0.3 && W[1] - H[1] < 0.5, `wheel ${(W[1] - H[1]).toFixed(2)} m over the H-point`);
+        assert.ok(Math.abs(W[2] - H[2]) < 0.02, 'wheel in line with the seat');
+        const gl = at('mark_grip_L'), gr = at('mark_grip_R');
+        [gl, gr].forEach(g => { const r = Math.hypot(g[0] - W[0], g[1] - W[1], g[2] - W[2]); assert.ok(r >= C.wheelR[0] && r <= C.wheelR[1], `grip on the rim (r ${r.toFixed(3)})`); });
+        assert.ok(gl[2] < W[2] && gr[2] > W[2] && gl[1] > W[1] && gr[1] > W[1], 'grips at ten and two');
+        // reach: hands within an adult's seated reach (about 0.75 m from the shoulder, 0.55 m over the H-point)
+        [gl, gr].forEach(g => assert.ok(Math.hypot(g[0] - H[0], g[1] - H[1] - 0.55, g[2] - H[2]) < 0.75, 'grip within reach'));
+        // the rim's lowest point clears the knees (about 0.5 m ahead of the H-point, 0.12 m over it)
+        const m = sc.byName.ctl_steering.m, up = [m[4], m[5], m[6]], lowY = W[1] - Math.abs(up[1]) * C.wheelR[1];
+        assert.ok(lowY > H[1] + 0.12 + 0.08, `rim bottom ${lowY.toFixed(2)} m clears the knees`);
+      }
+      // the pedals: 0.75-1.0 m ahead of the H-point (an excavator's travel pedals closer), near the floor, in front
       C.pedals.forEach(n => {
         const P = at('mark_pedal_' + n);
-        assert.ok(P[0] - H[0] > 0.75 && P[0] - H[0] < 1.0, `${n} pedal ${(P[0] - H[0]).toFixed(2)} m ahead`);
+        assert.ok(P[0] - H[0] > px[0] && P[0] - H[0] < px[1], `${n} pedal ${(P[0] - H[0]).toFixed(2)} m ahead`);
         assert.ok(P[1] - C.floor > 0.02 && P[1] - C.floor < 0.25, `${n} pedal ${(P[1] - C.floor).toFixed(2)} m over the floor`);
         assert.ok(Math.abs(P[2] - H[2]) < 0.25, `${n} pedal in front of the seat`);
+      });
+      // other hand controls (levers, joysticks): within reach, ahead of the backrest, over the cushion
+      (C.hands || []).forEach(n => {
+        const G = at('mark_' + n);
+        assert.ok(Math.hypot(G[0] - H[0], G[1] - H[1] - 0.55, G[2] - H[2]) < 0.75, `${n} within reach`);
+        assert.ok(G[0] > H[0] - 0.05 && G[1] > C.cushion, `${n} ahead of the backrest, over the cushion`);
       });
     });
   }

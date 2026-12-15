@@ -152,8 +152,9 @@ function farmCombineModel() {
       const fr = D.fr * U, rr = D.rr * U;
       [-1, 1].forEach(s => { const w = fWheel(fr, D.fw * U); w.position.set(D.fx * U, fr, s * D.fz * U); b.add(w); });
       [-1, 1].forEach(s => { const p = new THREE.Group(); p.position.set(D.rx * U, rr, s * D.rz * U); p.add(fWheel(rr, D.rw * U)); p.userData.steer = true; b.add(p); });
-      fBox(7.0 * U, 1.65 * U, 2.6 * U, paint, -0.9 * U, 2.075 * U, 0, b);                          // body (threshing rotor inside)
-      fBox(6.4 * U, 0.1 * U, 2.7 * U, cream, -1.0 * U, 2.95 * U, 0, b);
+      fBox(5.8 * U, 1.65 * U, 2.6 * U, paint, -1.5 * U, 2.075 * U, 0, b);                          // body (threshing rotor inside), to the cab's back wall
+      fBox(1.2 * U, 0.9 * U, 2.6 * U, paint, 2.0 * U, 1.7 * U, 0, b);                              // its nose under the cab floor
+      fBox(5.6 * U, 0.1 * U, 2.7 * U, cream, -1.4 * U, 2.95 * U, 0, b);
       fBox(3.4 * U, 0.9 * U, 2.8 * U, paint, -0.7 * U, 3.45 * U, 0, b);                           // grain tank
       for (let i = 0; i < 4; i++) fBox(3.2 * U, 0.05 * U, 0.05 * U, dark, -0.7 * U, 3.92 * U, (i - 1.5) * 0.7 * U, b);
       fBox(1.1 * U, 1.4 * U, 1.4 * U, paint, 2.5 * U, 1.45 * U, 0, b);                            // feeder house

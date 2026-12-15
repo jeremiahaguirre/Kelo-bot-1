@@ -93,9 +93,57 @@ for z in (-0.5, 0.5):
     box('seat_back%.1f' % z, (0.1, 0.62, 0.5), (1.92, CUSH + 0.33, z), seatm, body, rot=(0, 0, 0.14))
     box('seat_riser%.1f' % z, (0.3, CUSH - 0.12 - FL, 0.3), (2.2, (FL + CUSH - 0.12) / 2, z), black, body)
 box('dash', (0.36, 0.14, 2.1), (X1 - 0.22, BELT + 0.02, 0), black, body, rot=(0, 0, 0.18))
-st = torus('steering', 0.21, 0.017, (2.62, 2.0, -0.5), black, axis='x', major=22, minor=5)
-st.parent = body
-st.rotation_euler = (0, -0.6, 0)
+# --- The driver's place. Freightliner M2 106 day cab (est. from the M2 driver's manual pictures; no dimensioned
+# sheet): an 18 in wheel and the gauge cluster in front of the driver, the Allison push-button shift pad and the
+# yellow park-brake knob on the dash right of the wheel, a suspended brake and a floor-hinged throttle, the box-hoist
+# lever right of the driver's seat. H-point 0.10 m over the cushion (0.60 m over the floor); the wheel 0.46 m ahead of
+# and 0.40 m over it, its plane 40 degrees from flat (column 50 degrees down, forward, into the dash)
+HX, HY, HZ = 2.08, CUSH + 0.1, -0.5
+gauge = mat('gauge_face', 0xe8ecef, rough=0.4)
+box('cluster', (0.1, 0.22, 0.55), (2.82, 2.1, HZ), black, body, rot=(0, 0, -0.3))
+for i, (dz, dy, r) in enumerate(((-0.14, 2.12, 0.07), (0.14, 2.12, 0.07), (0, 2.07, 0.045))):
+    cyl('gauge%d' % i, r, 0.01, (2.765, dy, HZ + dz), gauge, 'x', body, 18, rot=(0, 0, -0.3))
+box('shift_pad', (0.08, 0.12, 0.12), (2.78, 2.06, -0.1), black, body)
+for i in range(4):
+    box('shift_btn%d' % i, (0.012, 0.022, 0.08), (2.738, 2.02 + i * 0.027, -0.1), mat('button', 0x9aa4ab, rough=0.4), body)
+A = math.radians(50)
+WX, WY, WZ, WRIM = HX + 0.46, HY + 0.40, HZ, 0.23
+sw = empty('ctl_steering', (WX, WY, WZ), rz=-A)
+torus('rim', WRIM, 0.017, (0, 0, 0), black, axis='x', parent=sw, major=26, minor=6)
+for a in (90, 210, 330):
+    rod('spoke%d' % a, (0, 0, 0), (0, WRIM * math.sin(math.radians(a)), WRIM * math.cos(math.radians(a))), 0.013, black, sw)
+cyl('hub', 0.055, 0.055, (0.01, 0, 0), black, 'x', sw, 14)
+rod('column', (0.04, 0, 0), (0.3, 0, 0), 0.032, black, sw)   # into the dash, under the cluster
+for nm, a in (('grip_L', 150), ('grip_R', 30)):
+    empty('mark_' + nm, (0, WRIM * math.sin(math.radians(a)), WRIM * math.cos(math.radians(a))), parent=sw)
+# the suspended brake (hinged under the dash) and the floor-hinged throttle to its right, short of the firewall
+br = empty('ctl_brake', (2.875, 1.76, -0.56))
+rod('brake_arm', (0, 0, 0), (-0.02, -0.34, 0), 0.013, steel, br)
+box('brake_pad', (0.025, 0.08, 0.11), (-0.01, -0.37, 0), black, br, rot=(0, 0, 0.3))
+empty('mark_pedal_brake', (-0.03, -0.37, 0), parent=br)
+th = empty('ctl_throttle', (2.70, FL + 0.02, -0.33), rz=0.5)
+box('throttle_pad', (0.2, 0.022, 0.08), (0.1, 0.012, 0), black, th)
+empty('mark_pedal_throttle', (0.17, 0.03, 0), parent=th)
+pb = empty('ctl_parkbrake', (2.76, 2.1, -0.24))
+box('parkbrake_knob', (0.045, 0.045, 0.045), (-0.03, 0, 0), mat('knob_yellow', 0xf2c200, rough=0.4), pb, rot=(0.785, 0, 0))
+# the box hoist: a lever on the floor right of the driver's seat (raise, hold, lower)
+hv = empty('ctl_hoist', (2.25, FL + 0.37, -0.17))
+cyl('hoist_base', 0.04, 0.06, (0, -0.02, 0), black, 'y', hv, 10)
+rod('hoist_lever', (0, 0, 0), (0, 0.28, 0), 0.011, steel, hv)
+cyl('hoist_knob', 0.024, 0.05, (0, 0.3, 0), black, 'y', hv, 10)
+empty('mark_hoist_grip', (0, 0.3, 0), parent=hv)
+box('hoist_pedestal', (0.12, 0.35, 0.1), (2.25, FL + 0.165, -0.17), black, body)
+# a second step under the door (the first hangs at 0.6 m)
+for s in (-1, 1):
+    box('step2_%d' % s, (0.36, 0.04, 0.2), (X0 + 0.42, 0.95, s * 1.12), iron, body)
+# anchors for his body: H-point, eyes, climbing in (grab handle, steps, door handle)
+empty('mark_hpoint', (HX, HY, HZ))
+empty('mark_eye', (HX + 0.07, HY + 0.72, HZ))
+empty('mark_floor_heel', (HX + 0.55, FL, HZ))
+empty('mark_grab_L', (X0 + 0.05, 1.9, -1.17))
+empty('mark_step_1', (X0 + 0.45, 0.62, -1.12))
+empty('mark_step_2', (X0 + 0.42, 0.97, -1.12))
+empty('mark_door_L', (X0 + 0.35, BELT - 0.1, -1.18))
 # the exhaust stack behind the cab (right side)
 cyl('stack', 0.07, 1.8, (X0 - 0.1, 2.6, 1.05), chrome, 'y', body, 14)
 cyl('stack_cap', 0.075, 0.06, (X0 - 0.1, 3.52, 1.05), black, 'y', body, 14)
@@ -142,5 +190,22 @@ for i in range(4):
 
 empty('seat', (2.2, CUSH - 0.3 / 1.6, -0.5))
 
+# nothing in the driver's place cuts anything else (the column into the dash, the lever in its pedestal and the
+# brake arm under the dash are their mountings), and nothing but the cab's own fittings is inside the cab
+bpy.context.view_layer.update()
+cab = ['seat_base-0.5', 'seat_back-0.5', 'seat_riser-0.5', 'seat_base0.5', 'seat_back0.5', 'seat_riser0.5', 'cab_floor', 'cluster', 'shift_pad', 'firewall']
+rim = ['rim', 'spoke90', 'spoke210', 'spoke330', 'hub']
+assert_apart('steering wheel', rim, cab + ['dash', 'ctl_brake', 'ctl_throttle', 'ctl_parkbrake', 'ctl_hoist'])
+assert_apart('steering column', 'column', [c for c in cab if c != 'cluster'] + ['ctl_brake', 'ctl_throttle', 'ctl_parkbrake', 'ctl_hoist'])
+assert_apart('pedals', 'ctl_brake', ['ctl_throttle', 'cab_floor', 'firewall', 'seat_riser-0.5'])
+assert_apart('throttle', 'ctl_throttle', ['cab_floor', 'firewall', 'seat_riser-0.5'])
+assert_apart('hoist', 'ctl_hoist', ['seat_base-0.5', 'seat_back-0.5', 'seat_riser-0.5', 'seat_base0.5', 'seat_riser0.5', 'cab_floor'])
+assert_apart('parkbrake', 'ctl_parkbrake', ['shift_pad', 'cluster'])
+inside = set(cab + ['dash', 'hoist_pedestal', 'back_glass'] + ['gauge%d' % i for i in range(3)] + ['shift_btn%d' % i for i in range(4)])
+ctl = set(m.name for e in bpy.data.objects if e.name.startswith('ctl_') for m in meshes_of(e))
+others = [o for o in bpy.data.objects if o.type == 'MESH' and o.name not in inside and o.name not in ctl]
+space = box('cab_space', (X1 - 0.25 - (X0 + 0.06), ROOF - FL - 0.02, 2.1), ((X0 + 0.06 + X1 - 0.25) / 2, (FL + ROOF) / 2, 0), black)
+assert_apart('cab space', space, others)
+bpy.data.objects.remove(space)
 join_parts()
 export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/graintruck.glb')))

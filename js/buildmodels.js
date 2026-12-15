@@ -37,14 +37,39 @@ function bmLoft(sections, color, extra) {
     }
 
 // --- Ultralight airplane ------------------------------------------------------------------------------
-// +x forward, wheels on y = 0. Kitfox-like: high wing 9.75 m span, 1.35 m chord, 5.6 m long.
+// +x forward, wheels on y = 0. A Kitfox Series 7 (kitfoxaircraft.com: 9.75 m span, 5.99 m long, 1.73 m high on its
+// tailwheel): high wing, 1.35 m chord. UL_ST, UL_AIRFOIL and the coordinates in ultralightModel are an earlier,
+// 6.63 m long and 2.03 m high drawing; ulX/ulY bring every point to the real airplane, so the pieces, their
+// order and their build stages stay the same (old saves keep a half-built plane's progress):
+// - ulX shortens the tail cone (x -0.9 to -3.3 m) by UL_TAIL_CUT and moves the tail feathers forward with it;
+//   the nose, cabin and wing (the wing's chord) keep their places;
+// - ulY lowers the cabin floor 0.15 m and the wing UL_DROP_WING m (its top to 1.73 m), the cabin between in
+//   proportion; the wheels stay on the ground and the engine and propeller keep their height (the 68 in.
+//   propeller clears the ground by 0.16 m); the fin and rudder come down a little more.
+const UL_TAIL_CUT = 0.638, UL_DROP_FLOOR = 0.15, UL_DROP_WING = 0.255;
+function ulX(x) {
+      if (x >= -0.9) return x;
+      if (x >= -3.3) return -0.9 + (x + 0.9) * (2.4 - UL_TAIL_CUT) / 2.4;
+      return x + UL_TAIL_CUT;
+    }
+function ulY(x, y) {
+      let d = y <= 0.19 ? 0 : y <= 0.48 ? UL_DROP_FLOOR * (y - 0.19) / 0.29 : y <= 1.83 ? UL_DROP_FLOOR + (UL_DROP_WING - UL_DROP_FLOOR) * (y - 0.48) / 1.35 : UL_DROP_WING;
+      if (y < 1.5) d *= x <= 0.8 ? 1 : x >= 1.2 ? 0 : (1.2 - x) / 0.4;   // the nose keeps the engine's height
+      if (x < -3.3 && y > 1.08) d += (y - 1.08) * 0.06;                     // the fin and rudder
+      return y - d;
+    }
 const UL_ST = [[1.20, 0.60, 1.35, 0.34], [0.80, 0.52, 1.80, 0.36], [-0.55, 0.48, 1.80, 0.36], [-1.40, 0.56, 1.45, 0.29], [-2.30, 0.66, 1.30, 0.21], [-3.20, 0.76, 1.18, 0.12], [-4.10, 0.86, 1.08, 0.03]];
 const UL_AIRFOIL = [[0.80, 1.86], [0.74, 1.92], [0.60, 1.96], [0.40, 1.985], [0.15, 1.98], [-0.15, 1.95], [-0.40, 1.90], [-0.55, 1.87], [-0.55, 1.86], [-0.20, 1.835], [0.30, 1.83], [0.60, 1.835], [0.75, 1.845]];
 
 function ultralightModel() {
       const { root, p } = bmBuilder();
-      const S = UL_ST, T = 0.014;
-      const tube = (sub, a, b, r = T) => p(sub, bmTube(a, b, r, BM_COL.steel));
+      // every point goes through ulMap (the drawn stations above are the earlier, longer and taller airframe's)
+      const M = ([x, y, z]) => [ulX(x), ulY(x, y), z], P2 = pts => pts.map(([x, y]) => [ulX(x), ulY(x, y)]);
+      const tb = (a, b, ...r) => bmTube(M(a), M(b), ...r);
+      const bx = (w, h, d, col, x, y, z, extra) => { const y0 = ulY(x, y - h / 2), y1 = ulY(x, y + h / 2); return bmBox(w, y1 - y0, d, col, ulX(x), (y0 + y1) / 2, z, extra); };
+      const atm = (o, x, y, z) => at(o, ulX(x), ulY(x, y), z);
+      const S = UL_ST, T = 0.014, AF = P2(UL_AIRFOIL);
+      const tube = (sub, a, b, r = T) => p(sub, tb(a, b, r, BM_COL.steel));
       // Fuselage: bottom longerons, uprights, top longerons, cross tubes, diagonals, cabin cage, firewall
       [-1, 1].forEach(s => S.slice(0, -1).forEach((a, i) => tube('fuselage', [a[0], a[1], s * a[3]], [S[i + 1][0], S[i + 1][1], s * S[i + 1][3]], 0.016)));
       S.forEach(a => [-1, 1].forEach(s => tube('fuselage', [a[0], a[1], s * a[3]], [a[0], a[2], s * a[3]])));
@@ -54,18 +79,19 @@ function ultralightModel() {
       S.slice(2, -1).forEach((a, i) => tube('fuselage', [a[0], a[1], -a[3]], [S[i + 3][0], S[i + 3][1], S[i + 3][3]], 0.011));
       [0.62, -0.20].forEach(x => tube('fuselage', [x, 1.82, -0.38], [x, 1.82, 0.38], 0.018));
       [-1, 1].forEach(s => tube('fuselage', [0.80, 1.80, s * 0.36], [-0.55, 0.48, s * 0.36], 0.011));
-      p('fuselage', bmBox(0.012, 0.74, 0.66, BM_COL.alu, 1.21, 0.97, 0, { metalness: 0.7 }));
+      p('fuselage', bx(0.012, 0.74, 0.66, BM_COL.alu, 1.21, 0.97, 0, { metalness: 0.7 }));
       // Landing gear: V legs, axles, wheels, bungees, tailwheel
       [-1, 1].forEach(s => {
         tube('gear', [0.95, 0.56, s * 0.34], [0.55, 0.19, s * 0.85], 0.02);
         tube('gear', [0.20, 0.49, s * 0.34], [0.55, 0.19, s * 0.85], 0.02);
       });
-      [-1, 1].forEach(s => p('gear', at(wheel(0.19, 0.15), 0.55, 0.19, s * 0.85)));
-      [-1, 1].forEach(s => { const b = mesh(new THREE.TorusGeometry(0.05, 0.02, 6, 12), 0x111827); b.position.set(0.6, 0.42, s * 0.5); p('gear', b); });
+      [-1, 1].forEach(s => p('gear', atm(wheel(0.19, 0.15), 0.55, 0.19, s * 0.85)));
+      [-1, 1].forEach(s => { const b = mesh(new THREE.TorusGeometry(0.05, 0.02, 6, 12), 0x111827); b.position.set(ulX(0.6), ulY(0.6, 0.42), s * 0.5); p('gear', b); });
       tube('gear', [-3.95, 0.84, 0], [-4.10, 0.15, 0], 0.012);
-      p('gear', at(wheel(0.075, 0.05), -4.12, 0.075, 0));
+      p('gear', atm(wheel(0.075, 0.05), -4.12, 0.075, 0));
       // Tail: stabilizer, elevator, fin and rudder outlines; hinges; brace wires
-      const stab = [[-3.30, 0], [-3.40, 1.25], [-3.95, 1.30], [-3.95, 0]], elev = [[-3.97, 0.05], [-3.97, 1.30], [-4.35, 1.25], [-4.42, 0.05]];
+      const stab = [[-3.30, 0], [-3.40, 1.25], [-3.95, 1.30], [-3.95, 0]], elev = [[-3.97, 0.05], [-3.97, 1.30], [-4.35, 1.25], [-4.42, 0.05]], stabY = ulY(-3.6, 1.06);
+      const PX = pts => pts.map(([x, w]) => [ulX(x), w]);
       const fin = [[-3.55, 1.08], [-3.95, 1.95], [-4.10, 1.95], [-4.10, 1.08]], rud = [[-4.12, 0.75], [-4.12, 2.0], [-4.40, 1.95], [-4.55, 1.2], [-4.45, 0.75]];
       const outline = (pts, map) => pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]; tube('tail', map(a), map(b), 0.009); });
       [-1, 1].forEach(s => { outline(stab, ([x, w]) => [x, 1.06, s * w]); outline(elev, ([x, w]) => [x, 1.06, s * w]); });
@@ -74,54 +100,57 @@ function ultralightModel() {
       [-1, 1].forEach(s => tube('tail', [-3.6, 1.06, s * 0.9], [-3.6, 0.80, s * 0.1], 0.004));
       // Wings: spars, ribs root to tip, compression struts, drag wires, leading edges, tip bows, flaperons, struts
       const W0 = 0.38, W1 = 4.875;
-      [0.62, -0.20].forEach(x => [-1, 1].forEach(s => p('wings', bmTube([x, 1.89, s * W0], [x, 1.89, s * W1], 0.025, BM_COL.alu, { metalness: 0.8 }))));
+      [0.62, -0.20].forEach(x => [-1, 1].forEach(s => p('wings', tb([x, 1.89, s * W0], [x, 1.89, s * W1], 0.025, BM_COL.alu, { metalness: 0.8 }))));
       const ribs = 17;
       for (let i = 0; i < ribs; i++) [-1, 1].forEach(s => {
-        const rib = slab(UL_AIRFOIL, 0.01, BM_COL.alu, { metalness: 0.7 });
+        const rib = slab(AF, 0.01, BM_COL.alu, { metalness: 0.7 });
         rib.position.z = s * (W0 + 0.08 + i * ((W1 - W0 - 0.12) / (ribs - 1)));
         p('wings', rib);
       });
-      [1.2, 2.4, 3.6].forEach(z => [-1, 1].forEach(s => p('wings', bmTube([0.62, 1.89, s * z], [-0.20, 1.89, s * z], 0.01, BM_COL.alu))));
-      [[0.6, 1.8], [1.8, 3.0], [3.0, 4.2]].forEach(([a, b]) => [-1, 1].forEach(s => p('wings', bmTube([0.62, 1.89, s * a], [-0.20, 1.89, s * b], 0.003, 0x9ca3af))));
-      [-1, 1].forEach(s => { const le = slab(UL_AIRFOIL.filter(([x]) => x > 0.55).concat([[0.55, 1.83], [0.55, 1.97]]), W1 - W0, BM_COL.alu, { metalness: 0.75, roughness: 0.3 }); le.position.z = s * (W0 + W1) / 2; p('wings', le); });
-      [-1, 1].forEach(s => p('wings', bmTube([0.70, 1.89, s * W1], [-0.50, 1.88, s * W1], 0.02, BM_COL.alu)));
-      [-1, 1].forEach(s => { const fl = bmBox(0.28, 0.035, 3.4, BM_COL.alu, -0.72, 1.86, s * 2.95, { metalness: 0.6 }); fl.material.wireframe = true; p('wings', fl); });
-      [[0.62, 0.20], [-0.20, -0.10]].forEach(([wx, fx]) => [-1, 1].forEach(s => p('wings', bmTube([fx, 0.52, s * 0.34], [wx, 1.84, s * 2.9], 0.022, BM_COL.alu, { metalness: 0.8 }))));
-      [-1, 1].forEach(s => p('wings', bmTube([0.1, 1.2, s * 1.9], [0.25, 1.84, s * 1.9], 0.012, BM_COL.alu)));
+      [1.2, 2.4, 3.6].forEach(z => [-1, 1].forEach(s => p('wings', tb([0.62, 1.89, s * z], [-0.20, 1.89, s * z], 0.01, BM_COL.alu))));
+      [[0.6, 1.8], [1.8, 3.0], [3.0, 4.2]].forEach(([a, b]) => [-1, 1].forEach(s => p('wings', tb([0.62, 1.89, s * a], [-0.20, 1.89, s * b], 0.003, 0x9ca3af))));
+      [-1, 1].forEach(s => { const le = slab(P2(UL_AIRFOIL.filter(([x]) => x > 0.55).concat([[0.55, 1.83], [0.55, 1.97]])), W1 - W0, BM_COL.alu, { metalness: 0.75, roughness: 0.3 }); le.position.z = s * (W0 + W1) / 2; p('wings', le); });
+      [-1, 1].forEach(s => p('wings', tb([0.70, 1.89, s * W1], [-0.50, 1.88, s * W1], 0.02, BM_COL.alu)));
+      [-1, 1].forEach(s => { const fl = bx(0.28, 0.035, 3.4, BM_COL.alu, -0.72, 1.86, s * 2.95, { metalness: 0.6 }); fl.material.wireframe = true; p('wings', fl); });
+      [[0.62, 0.20], [-0.20, -0.10]].forEach(([wx, fx]) => [-1, 1].forEach(s => p('wings', tb([fx, 0.52, s * 0.34], [wx, 1.84, s * 2.9], 0.022, BM_COL.alu, { metalness: 0.8 }))));
+      [-1, 1].forEach(s => p('wings', tb([0.1, 1.2, s * 1.9], [0.25, 1.84, s * 1.9], 0.012, BM_COL.alu)));
       // Controls: seat, stick, pedals, cables to the tail
-      p('controls', bmBox(0.42, 0.06, 0.5, 0x1f2937, -0.15, 0.62, 0));
-      p('controls', bmBox(0.06, 0.45, 0.46, 0x1f2937, -0.38, 0.85, 0));
-      p('controls', bmTube([0.25, 0.55, 0], [0.18, 1.05, 0], 0.012, 0x111827));
-      [-1, 1].forEach(s => p('controls', bmBox(0.06, 0.16, 0.08, 0x374151, 0.78, 0.66, s * 0.14)));
-      [-1, 1].forEach(s => p('controls', bmTube([0.7, 0.6, s * 0.14], [-4.0, 0.95, s * 0.06], 0.004, 0x9ca3af)));
-      [-1, 1].forEach(s => p('controls', bmTube([0.2, 0.62, s * 0.2], [-0.55, 1.75, s * 0.3], 0.006, 0x9ca3af)));
-      p('controls', bmTube([0.02, 0.78, -0.31], [0.1, 0.98, -0.27], 0.01, 0x111827));   // the throttle lever, left of the seat (Kitfox)
+      p('controls', bx(0.42, 0.06, 0.5, 0x1f2937, -0.15, 0.62, 0));
+      p('controls', bx(0.06, 0.45, 0.46, 0x1f2937, -0.38, 0.85, 0));
+      p('controls', tb([0.25, 0.55, 0], [0.18, 1.05, 0], 0.012, 0x111827));
+      [-1, 1].forEach(s => p('controls', bx(0.06, 0.16, 0.08, 0x374151, 0.78, 0.66, s * 0.14)));
+      [-1, 1].forEach(s => p('controls', tb([0.7, 0.6, s * 0.14], [-4.0, 0.95, s * 0.06], 0.004, 0x9ca3af)));
+      [-1, 1].forEach(s => p('controls', tb([0.2, 0.62, s * 0.2], [-0.55, 1.75, s * 0.3], 0.006, 0x9ca3af)));
+      p('controls', tb([0.02, 0.78, -0.31], [0.1, 0.98, -0.27], 0.01, 0x111827));   // the throttle lever, left of the seat (Kitfox)
       // Fabric covering: fuselage aft and forward, cabin windows and windshield, tail skins, wing skins
       const fab = (geoMesh) => { geoMesh.userData.fabric = true; return geoMesh; };
-      p('covering', fab(bmLoft(S.slice(2), BM_COL.fabric)));
-      p('covering', fab(bmLoft(S.slice(0, 2).map(([x, yb, yt, w], i) => [x, yb, i ? 1.0 : yt, w]), BM_COL.fabric)));
-      const win = glass(new THREE.BoxGeometry(1.32, 1.1, 0.74));
-      win.position.set(0.12, 1.28, 0);
+      p('covering', fab(bmLoft(S.slice(2).map(([x, yb, yt, w]) => [ulX(x), ulY(x, yb), ulY(x, yt), w]), BM_COL.fabric)));
+      p('covering', fab(bmLoft(S.slice(0, 2).map(([x, yb, yt, w], i) => [ulX(x), ulY(x, yb), ulY(x, i ? 1.0 : yt), w]), BM_COL.fabric)));
+      const winY0 = ulY(0.12, 0.73), winY1 = ulY(0.12, 1.83);
+      const win = glass(new THREE.BoxGeometry(1.32, winY1 - winY0, 0.74));
+      win.position.set(0.12, (winY0 + winY1) / 2, 0);
       p('covering', win);
-      const ws = glass(new THREE.PlaneGeometry(0.62, 0.72));
-      ws.position.set(1.0, 1.58, 0); ws.rotation.set(0, Math.PI / 2, 0); ws.rotateX(-0.85);
+      const wsA = M([S[1][0], S[1][2], 0]), wsB = M([S[0][0], S[0][2], 0]), wsRun = wsB[0] - wsA[0], wsRise = wsA[1] - wsB[1];
+      const ws = glass(new THREE.PlaneGeometry(0.62, Math.hypot(wsRun, wsRise) * 1.1));
+      ws.position.set((wsA[0] + wsB[0]) / 2, (wsA[1] + wsB[1]) / 2, 0); ws.rotation.set(0, Math.PI / 2, 0); ws.rotateX(-Math.atan2(wsRun, wsRise));
       p('covering', ws);
-      [-1, 1].forEach(s => { const a = slab(stab.map(([x, w]) => [x, w]), 0.025, BM_COL.fabric); a.rotation.x = s * Math.PI / 2; a.position.y = 1.06; a.scale.y = 1; p('covering', fab(a)); });
-      [-1, 1].forEach(s => { const a = slab(elev.map(([x, w]) => [x, w]), 0.02, BM_COL.fabric); a.rotation.x = s * Math.PI / 2; a.position.y = 1.06; p('covering', fab(a)); });
-      p('covering', fab(slab(fin, 0.03, BM_COL.fabric)));
-      const rudSkin = p('covering', fab(slab(rud, 0.025, BM_COL.fabric)));
+      [-1, 1].forEach(s => { const a = slab(PX(stab), 0.025, BM_COL.fabric); a.rotation.x = s * Math.PI / 2; a.position.y = stabY; a.scale.y = 1; p('covering', fab(a)); });
+      [-1, 1].forEach(s => { const a = slab(PX(elev), 0.02, BM_COL.fabric); a.rotation.x = s * Math.PI / 2; a.position.y = stabY; p('covering', fab(a)); });
+      p('covering', fab(slab(P2(fin), 0.03, BM_COL.fabric)));
+      const rudSkin = p('covering', fab(slab(P2(rud), 0.025, BM_COL.fabric)));
       rudSkin.userData.trim = true;
-      [-1, 1].forEach(s => { const sk = slab(UL_AIRFOIL, W1 - W0, BM_COL.fabric); sk.position.z = s * (W0 + W1) / 2; p('covering', fab(sk)); });
-      [-1, 1].forEach(s => p('covering', fab(bmBox(0.28, 0.04, 3.4, BM_COL.fabric, -0.72, 1.86, s * 2.95))));
+      [-1, 1].forEach(s => { const sk = slab(AF, W1 - W0, BM_COL.fabric); sk.position.z = s * (W0 + W1) / 2; p('covering', fab(sk)); });
+      [-1, 1].forEach(s => p('covering', fab(bx(0.28, 0.04, 3.4, BM_COL.fabric, -0.72, 1.86, s * 2.95))));
       // Engine and propeller: mount, Rotax 582, radiator, exhaust, prop and spinner
       [[0.6, 0.30], [0.6, -0.30], [1.3, 0.30], [1.3, -0.30]].forEach(([y, z]) => tube('engine', [1.21, y, z], [1.42, 1.0 + (y - 0.95) * 0.3, z * 0.4], 0.012));
-      p('engine', bmBox(0.34, 0.30, 0.40, 0x9ca3af, 1.52, 0.98, 0, { metalness: 0.7 }));
-      [-1, 1].forEach(s => { const c = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.2, 14), 0x4b5563, { metalness: 0.6 }); c.position.set(1.52, 1.22, s * 0.1); p('engine', c); });
-      p('engine', bmBox(0.18, 0.2, 0.2, 0x111827, 1.74, 1.02, 0));
-      p('engine', bmBox(0.08, 0.32, 0.4, 0x334155, 1.38, 0.62, 0, { metalness: 0.5 }));
-      p('engine', bmTube([1.55, 0.85, 0.2], [1.0, 0.55, 0.38], 0.04, 0x52525b, { metalness: 0.8 }));
+      p('engine', bx(0.34, 0.30, 0.40, 0x9ca3af, 1.52, 0.98, 0, { metalness: 0.7 }));
+      [-1, 1].forEach(s => { const c = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.2, 14), 0x4b5563, { metalness: 0.6 }); c.position.set(ulX(1.52), ulY(1.52, 1.22), s * 0.1); p('engine', c); });
+      p('engine', bx(0.18, 0.2, 0.2, 0x111827, 1.74, 1.02, 0));
+      p('engine', bx(0.08, 0.32, 0.4, 0x334155, 1.38, 0.62, 0, { metalness: 0.5 }));
+      p('engine', tb([1.55, 0.85, 0.2], [1.0, 0.55, 0.38], 0.04, 0x52525b, { metalness: 0.8 }));
       const prop = new THREE.Group();
-      prop.position.set(1.86, 1.02, 0);
+      prop.position.set(ulX(1.86), ulY(1.86, 1.02), 0);
+      prop.rotation.x = Math.PI / 2;   // parked with the blades level, as pilots leave it
       [0, Math.PI].forEach(a => { const bl = bmBox(0.04, 0.86, 0.09, 0x7c4a1e, 0, Math.cos(a) * 0.45, 0); bl.rotation.y = 0.25; prop.add(bl); });
       const spin = mesh(new THREE.ConeGeometry(0.115, 0.22, 16), 0xdc2626);
       spin.rotation.z = -Math.PI / 2; spin.position.x = 0.1;
@@ -129,21 +158,21 @@ function ultralightModel() {
       p('engine', prop);
       root.userData.prop = prop;
       // Fuel system: wing-root tanks, lines, gascolator
-      [-1, 1].forEach(s => p('fuel', bmBox(0.6, 0.12, 0.45, 0xd1d5db, 0.25, 1.9, s * 0.62, { metalness: 0.8 })));
-      [-1, 1].forEach(s => p('fuel', bmTube([0.25, 1.86, s * 0.4], [0.9, 0.65, s * 0.1], 0.006, 0x60a5fa)));
-      p('fuel', bmBox(0.06, 0.1, 0.06, 0xd1d5db, 1.0, 0.65, 0));
+      [-1, 1].forEach(s => p('fuel', bx(0.6, 0.12, 0.45, 0xd1d5db, 0.25, 1.9, s * 0.62, { metalness: 0.8 })));
+      [-1, 1].forEach(s => p('fuel', tb([0.25, 1.86, s * 0.4], [0.9, 0.65, s * 0.1], 0.006, 0x60a5fa)));
+      p('fuel', bx(0.06, 0.1, 0.06, 0xd1d5db, 1.0, 0.65, 0));
       // Instruments: panel, gauges, pitot
-      const panel = bmBox(0.03, 0.26, 0.6, 0x111827, 0.88, 1.28, 0);
+      const panel = bx(0.03, 0.26, 0.6, 0x111827, 0.88, 1.28, 0);
       panel.rotation.z = -0.25;
       p('instruments', panel);
-      [-0.2, -0.07, 0.07, 0.2].forEach(z => { const g = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 14), 0xe5e7eb); g.rotation.z = Math.PI / 2; g.position.set(0.86, 1.30, z); p('instruments', g); });
-      p('instruments', bmTube([0.85, 1.84, -3.4], [1.15, 1.84, -3.4], 0.008, 0xd1d5db));
+      [-0.2, -0.07, 0.07, 0.2].forEach(z => { const g = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 14), 0xe5e7eb); g.rotation.z = Math.PI / 2; g.position.set(ulX(0.86), ulY(0.86, 1.30), z); p('instruments', g); });
+      p('instruments', tb([0.85, 1.84, -3.4], [1.15, 1.84, -3.4], 0.008, 0xd1d5db));
       // Electrical: battery, harness, nav lights and strobe
-      p('electrical', bmBox(0.18, 0.17, 0.08, 0x111827, -0.7, 0.62, 0.15));
-      p('electrical', bmTube([-0.7, 0.66, 0.15], [1.2, 0.95, 0.2], 0.006, 0xef4444));
-      p('electrical', at(mesh(new THREE.SphereGeometry(0.035, 8, 6), 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.6 }), 0.2, 1.88, -4.9));
-      p('electrical', at(mesh(new THREE.SphereGeometry(0.035, 8, 6), 0x22c55e, { emissive: 0x22c55e, emissiveIntensity: 0.6 }), 0.2, 1.88, 4.9));
-      p('electrical', at(mesh(new THREE.SphereGeometry(0.03, 8, 6), 0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.6 }), -4.1, 2.0, 0));
+      p('electrical', bx(0.18, 0.17, 0.08, 0x111827, -0.7, 0.62, 0.15));
+      p('electrical', tb([-0.7, 0.66, 0.15], [1.2, 0.95, 0.2], 0.006, 0xef4444));
+      p('electrical', atm(mesh(new THREE.SphereGeometry(0.035, 8, 6), 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.6 }), 0.2, 1.88, -4.9));
+      p('electrical', atm(mesh(new THREE.SphereGeometry(0.035, 8, 6), 0x22c55e, { emissive: 0x22c55e, emissiveIntensity: 0.6 }), 0.2, 1.88, 4.9));
+      p('electrical', atm(mesh(new THREE.SphereGeometry(0.03, 8, 6), 0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.6 }), -4.1, 2.0, 0));
       // Steel turns from bare to primer; fabric from white to silver to Cub yellow with a red rudder
       root.userData.paint = bom => {
         const f = bomSubFraction(bom, 'fuselage'), c = bomSubFraction(bom, 'covering');
@@ -156,7 +185,7 @@ function ultralightModel() {
           m.material.opacity = c < 4 / 6 ? 0.82 : 1;
         });
       };
-      root.userData.seat = { x: -0.15, y: 0.65, z: 0 };
+      root.userData.seat = { x: ulX(-0.15), y: ulY(-0.15, 0.65), z: 0 };
       return root;
     }
 

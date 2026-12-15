@@ -514,7 +514,8 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
       pedals: ['clutch', 'brake_L', 'brake_R', 'throttle'], hands: ['reverser_grip', 'transmission_grip', 'handthrottle_grip', 'hitch_grip'] },
     // Kitfox (est. from pictures): centre stick, two rudder pedals, throttle lever left of the seat; a light airplane's
     // hips sit low over its floor tubes. Its controls are inside their build pieces' nodes (vglbApplyStaged)
-    'ultralight.glb': { floor: 0.5, cushion: 0.65, roof: 1.8, cabX: [-0.55, 0.8], halfW: 0.36, belt: 1.0, hFloor: [0.15, 0.35], pedalX: [0.85, 1.1],
+    // (Kitfox Series 7 size: the cushion 0.487 m, the floor tubes 0.337 m, the cabin top 1.55 m, the windows' sill 0.81 m)
+    'ultralight.glb': { floor: 0.337, cushion: 0.487, roof: 1.55, cabX: [-0.55, 0.8], halfW: 0.36, belt: 0.81, hFloor: [0.15, 0.35], pedalX: [0.85, 1.1],
       pedals: ['L', 'R'], hands: ['stick_grip', 'throttle_grip'] },
     // Ski-Doo MXZ (est. from pictures): handlebar with the thumb throttle on the right, brake lever on the left, feet on
     // the running boards; an open seat (no roof: the cab checks use generous bounds)
@@ -591,6 +592,8 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(D.wall >= 1.0, 'basket walls about chest high');
   });
 
+  // column-major 4x4 product (three.js matrix elements)
+  const mul4 = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
   it('the ultralight has one node per drawn build piece, in build order, at the real size', () => {
     const full = path.join(DIR, 'ultralight.glb');
     const { json, size } = readGlb(full);
@@ -601,11 +604,33 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
       for (let i = 0; i < list.length; i++) assert.ok(sc.byName[`${sub}_${i}`], `node ${sub}_${i}`);
       assert.ok(!sc.byName[`${sub}_${list.length}`], `no extra ${sub} node`);
     }
-    // the drawn airplane (a Kitfox-like high wing): 9.75 m span (9.87 with the tip lights), 2.0 m high
+    // a real Kitfox Series 7 (kitfoxaircraft.com): 9.75 m span (9.87 with the tip lights), 5.99 m long, 1.73 m high
+    // (on its tailwheel; parked with the propeller level); it was 6.63 m long and 2.03 m high
     const [len, height, width] = sc.size;
     assert.ok(width > 9.7 && width < 9.95, `span ${width.toFixed(2)} m`);
-    assert.ok(height > 1.95 && height < 2.1, `height ${height.toFixed(2)} m`);
-    assert.ok(len > 5.5 && len < 6.8, `length ${len.toFixed(2)} m`);
+    assert.ok(Math.abs(height - 1.73) < 0.02, `height ${height.toFixed(2)} m (Kitfox 1.73 m)`);
+    assert.ok(Math.abs(len - 5.99) < 0.03, `length ${len.toFixed(2)} m (Kitfox 5.99 m)`);
+    // the same pieces in the same build order as before the resize, so a half-built plane in an old save shows the
+    // same progress (applyBuildProgress shows ceil(fraction x count) pieces of each sub-assembly)
+    assert.deepEqual(Object.fromEntries(Object.entries(dump.parts).map(([k, v]) => [k, v.length])),
+      { fuselage: 69, gear: 10, tail: 29, wings: 62, controls: 10, covering: 14, engine: 11, fuel: 5, instruments: 6, electrical: 5 });
+    // adult Kelo seated (1.03 m over the cushion) clears everything over the seat: the cabin's top tubes and the wing
+    const m4 = (e, v) => [0, 1, 2].map(k => e[k] * v[0] + e[4 + k] * v[1] + e[8 + k] * v[2] + e[12 + k]);
+    let over = Infinity;
+    const scan = (p, parent) => {
+      const e = parent ? mul4(parent, p.matrix) : p.matrix;
+      if (p.kind === 'mesh') {
+        const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < p.pos.length; i += 3) { const w = m4(e, [p.pos[i], p.pos[i + 1], p.pos[i + 2]]); for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], w[k]); hi[k] = Math.max(hi[k], w[k]); } }
+        if (lo[1] > dump.seat.y + 0.3 && lo[0] < dump.seat.x + 0.25 && hi[0] > dump.seat.x - 0.25 && lo[2] < 0.15 && hi[2] > -0.15 && hi[1] - lo[1] < 1) over = Math.min(over, lo[1]);
+      }
+      p.children.forEach(c => scan(c, e));
+    };
+    Object.values(dump.parts).forEach(list => list.forEach(p => scan(p, null)));
+    assert.ok(Number.isFinite(over) && dump.seat.y + 1.03 < over - 0.02, `head room: ${(over - dump.seat.y).toFixed(3)} m over the cushion`);
+    // the propeller (68 in.) clears the ground when a blade points down
+    const prop = dump.parts.engine[dump.propIndex];
+    assert.ok(prop.matrix[13] - 0.88 > 0.1, `propeller tip ${(prop.matrix[13] - 0.88).toFixed(2)} m over the ground`);
     // pieces the build repaints keep the drawn material (the 'drawn' placeholder)
     assert.ok(json.materials.some(m => m.name === 'drawn'), 'a drawn material for repainted pieces');
     const src = fs.readFileSync(path.join(ROOT, 'js/vehicleglb.js'), 'utf8');

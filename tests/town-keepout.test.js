@@ -129,3 +129,36 @@ describe('routes keep the whole body off buildings', () => {
     assert.ok(r.min >= r.half, 'centre at least half its width off the wall: ' + r.min.toFixed(2));
   });
 });
+
+describe('the trip router keeps vehicles out of the town', () => {
+  function trips(extra) {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/vehicles.js']);
+    runInCtx(ctx, `function getAnalyticalGroundHeight() { return 1; } var sleep = () => Promise.resolve(); ${extra || ''}`);
+    runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/trips.js'), 'utf8'));
+    return ctx;
+  }
+  it('a pickup cannot drive a leg through the town box, a bike can, one parked inside can drive out', () => {
+    const ctx = trips();
+    const r = JSON.parse(runInCtx(ctx, `JSON.stringify({
+      pickup: canDriveLeg('pickup', { x: 21.4, z: -4.6 }, { x: -40, z: -7.4 }),
+      around: canDriveLeg('pickup', { x: 21.4, z: -24 }, { x: 40, z: -24 }),
+      bike: canDriveLeg('bike', { x: 21.4, z: -4.6 }, { x: -40, z: -7.4 }),
+      out: canDriveLeg('pickup', { x: 0, z: -7.4 }, { x: 40, z: -30 }),
+      road: tripOnRoad(0, -15)
+    })`));
+    assert.deepEqual(r, { pickup: false, around: true, bike: true, out: true, road: false });
+  });
+  it('uses the zone and footpath exemption from js/roads.js inTownNoVehicles when it is there', () => {
+    // a stand-in zone: x -10..10, z -10..10, with a footpath along z = 0
+    const ctx = trips(`
+      function townFootpathAt(x, z) { return Math.abs(z) < 1 ? { id: 'path' } : null; }
+      function inTownNoVehicles(x, z, pad = 0, small = false) { const inside = Math.abs(x) < 10 && Math.abs(z) < 10; return inside && !(small && townFootpathAt(x, z)); }`);
+    const r = JSON.parse(runInCtx(ctx, `JSON.stringify({
+      pickupPath: canDriveLeg('pickup', { x: -20, z: 0 }, { x: 20, z: 0 }),
+      bikePath: canDriveLeg('bike', { x: -20, z: 0 }, { x: 20, z: 0 }),
+      bikeOffPath: canDriveLeg('bike', { x: -20, z: 5 }, { x: 20, z: 5 }),
+      oldTownBox: canDriveLeg('pickup', { x: 12, z: -15 }, { x: 18, z: -15 })
+    })`));
+    assert.deepEqual(r, { pickupPath: false, bikePath: true, bikeOffPath: false, oldTownBox: true });
+  });
+});

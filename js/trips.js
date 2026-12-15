@@ -161,7 +161,8 @@ const TRIP_GRID = { x0: WORLD_MIN_X, z0: WORLD_MIN_Z, step: 2, nx: Math.round((W
 
 function tripOnRoad(x, z) {
       if (typeof inParkingArea === 'function' && inParkingArea(x, z, 1)) return true;
-      if (x > TOWN.minX && x < TOWN.maxX && z > TOWN.minZ && z < TOWN.maxZ) return true;
+      // (the town is no road for vehicles: only its footpaths are, for a bike or the e-scooter, tripInTown)
+      if (tripTownBox(x, z)) return typeof townFootpathAt === 'function' && !!townFootpathAt(x, z);
       if (typeof onKeloRoad === 'function' && onKeloRoad(x, z, 0.5)) return true;
       return (state.worldEdits || []).some(e => {
         if (e.type !== 'road') return false;
@@ -194,12 +195,24 @@ function tripCellAt(cells, x, z) {
 
 let tripAssumeChains = false; // planning "if I had tire chains"
 
+// No vehicles in the home town (GEMINI.md 3): the zone and its exemption are js/roads.js inTownNoVehicles (a bike
+// or the e-scooter on a town footpath); without it, the town's box (SITE.town) and no exemption
+function tripTownBox(x, z) {
+      return typeof inTownNoVehicles === 'function' ? inTownNoVehicles(x, z) : (x > TOWN.minX && x < TOWN.maxX && z > TOWN.minZ && z < TOWN.maxZ);
+    }
+function tripInTown(key, c) {
+      const small = key === 'bike' || key === 'scooter';
+      if (typeof inTownNoVehicles === 'function') return inTownNoVehicles(c.x, c.z, 0, small);
+      return !small && tripTownBox(c.x, c.z);
+    }
 // Can this kind of vehicle go from cell a to cell b?
 function tripCanStep(key, a, b) {
       const grade = Math.abs(b.h - a.h) / Math.hypot(b.x - a.x, b.z - a.z);
       const rule = VEHICLE_TERRAIN[key] || {};
       if (key === 'boat') return b.water && !b.ice;
       if (b.water) return false;
+      // (into the town: never; one already inside, an old save, may drive out)
+      if (key !== 'helicopter' && key !== 'balloon' && tripInTown(key, b) && !tripInTown(key, a)) return false;
       if (key === 'snowmobile') return b.snow && grade <= rule.max;
       if (key === 'bike') return !b.snow && grade <= (b.road && a.road ? rule.road : rule.max);
       if (key === 'dump truck' || key === 'pickup') return (!b.snow || tripAssumeChains || tripHasChains()) && grade <= (b.road && a.road ? rule.road : rule.max);

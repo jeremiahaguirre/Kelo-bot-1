@@ -124,6 +124,8 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | File | Size | Script | Licence | Used for |
 |---|---|---|---|---|
 | `items/claw-hammer.glb` | 10 KB | `claw-hammer.py` | CC0 1.0 (original work) | hammer, claw hammer |
+| `items/hanger-tee.glb` | 14 KB | `hanger-tee.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA clothing store: a youth L tee on a 14 in hanger |
+| `items/hanger-jacket.glb` | 19 KB | `hanger-jacket.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA clothing store: a youth L jacket on a 14 in hanger |
 | `items/shovel.glb` | 8 KB | `shovel.py` | CC0 1.0 (original work) | shovel, spade |
 | `items/hand-saw.glb` | 11 KB | `hand-saw.py` | CC0 1.0 (original work) | hand saw |
 | `items/cordless-drill.glb` | 13 KB | `cordless-drill.py` | CC0 1.0 (original work) | cordless drill, power drill |

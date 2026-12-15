@@ -151,7 +151,9 @@ function minimapRoads(ctx, px, pz, sx, dpr) {
       if (typeof KELO_ROADS === 'undefined') return;
       ctx.save();
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      [true, false].forEach(edge => KELO_ROADS.forEach(r => {
+      // (only the roads there now: the LA expansion's bridge and lanes with it on, Helipad Lane with it off)
+      const roads = typeof keloRoadActive === 'function' ? KELO_ROADS.filter(keloRoadActive) : KELO_ROADS;
+      [true, false].forEach(edge => roads.forEach(r => {
         const w = Math.max(r.kind === 'path' ? 1.2 : 2, r.w * sx);
         ctx.strokeStyle = edge ? 'rgba(68,52,32,0.55)' : r.kind === 'path' ? '#e7dcc4' : r.kind === 'paved' ? '#5b5d63' : '#cdb991';
         ctx.lineWidth = edge ? w + 1.4 * dpr : w;

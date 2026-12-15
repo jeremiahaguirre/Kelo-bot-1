@@ -119,6 +119,30 @@ function onKeloRoad(x, z, pad = 0) {
       return Boolean(keloRoadAt(x, z, pad));
     }
 
+// For things laid out once (the meadow's shrubs, rocks, trees, pastures and footpaths, js/meadowlife.js and
+// js/siteterrain.js), which may be built before the save says whether the LA expansion is on, and stay when it
+// is switched later: they are laid out round the roads as they are with it off (keloRoadAtLaOff: today's look),
+// and whatever stands on an LA-only road (Bridge Lane, the bridge and its ramps, the Helipad link) or its verge
+// (laOnlyGroundAt: KELO_LA_VERGE past the road's edge or the ramp's wall) is taken out while it is on.
+const KELO_LA_VERGE = 2 * 1.6;
+function keloRoadAtLaOff(x, z, pad = 0) {
+      for (const b of KELO_ROAD_BOXES) {
+        if (b.r.laOnly) continue;
+        if (x < b.minX - pad || x > b.maxX + pad || z < b.minZ - pad || z > b.maxZ + pad) continue;
+        if (roadCentreDistance(b.r, x, z) < b.r.w / 2 + pad) return b.r;
+      }
+      return null;
+    }
+function laOnlyGroundAt(x, z, pad = 0) {
+      for (const b of KELO_ROAD_BOXES) {
+        if (!b.r.laOnly) continue;
+        const p = KELO_LA_VERGE + pad + (b.r.elevated ? 0.8 : 0);   // (the ramps' walls stand 0.8 units past the road)
+        if (x < b.minX - p || x > b.maxX + p || z < b.minZ - p || z > b.maxZ + p) continue;
+        if (roadCentreDistance(b.r, x, z) < b.r.w / 2 + p) return b.r;
+      }
+      return null;
+    }
+
 // Each road segment's box (for keeping grass tufts off them, js/realism.js)
 function keloRoadRects() {
       const out = [];

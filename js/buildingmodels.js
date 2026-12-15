@@ -93,7 +93,13 @@ function buildingModelAttach(key, root, hosts, keep, opts = {}) {
 // colliders, at the building's place: the model goes in at the body host's origin, 1.6 units a metre.
 // They stand whether or not the file loads, so paths are the same either way; the drawn building's own
 // obstacles stay too (the town buildings' solid boxes keep him out of the rooms except on a visit).
+// Not yet for the house and the Storehouse, which he (and the forklift) walk and drive into on the path
+// grid: their real 1.125 m door and 2.6 m bay, less his radius and the grid's margin each side (0.73 units),
+// leave no free cell (measured: the walk to the bed ended outside, partial path). Their tuned posts and
+// walls stay until the walk/drive grids take the footprints (the world-integrity machine's pipeline).
+const BUILDING_FOOTPRINT_GRID_LATER = new Set(['house', 'storehouse']);
 function buildingFootprintObstacles(site, host) {
+      if (BUILDING_FOOTPRINT_GRID_LATER.has(site.key)) return;
       const boxes = typeof BUILDING_FOOTPRINTS !== 'undefined' ? BUILDING_FOOTPRINTS[site.file] : null;
       if (!boxes || typeof obstacleBox !== 'function' || typeof addObstacle !== 'function') return;
       host.updateWorldMatrix(true, false);

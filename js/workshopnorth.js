@@ -2268,3 +2268,174 @@ async function runwayScenicFlight() {
   const go = () => { if (typeof scene !== 'undefined' && scene && typeof wsRibTexture === 'function') buildWorkshopNorth3D(); else setTimeout(go, 500); };
   setTimeout(go, 0);
 })();
+
+// --- Heavy stock on skids: the skid bay outside the town (coordinator decision 2026-12-15, option A) ---------------
+// A load that travels on its own skid (WORKSHOP_SUPPLIES[k].skid: the GM-2-5AX's 650 kg casting) is never shelved and
+// never carried by hand. The Storehouse is in the town, where no vehicle goes (SITE.townNoVehicles), and its AS/RS
+// takes totes, so the casting is kept on its skid in a skid bay beside the Post Office's crate pad, at the west end
+// of the yard's aisle (outside the town, where the forklift comes in). It is booked as his (workshopState().kept, so
+// the Storehouse leaves it off its shelves) and in workshopState().skidBay: [{ name, key, where }], where 'pad' (just
+// delivered: on its skid on the crate pad) or 'bay'. The Workshop's forklift takes it pad -> bay, and bay (or pad) ->
+// the machine's P/D when a job needs it (wsSkidRun). One already on a shelf in an older save is booked into the bay
+// when the game loads, before anything is drawn (wsSkidSweep at load: nothing is seen to move).
+// The bay: the skid's middle, and the forklift's heading as its forks go in (west, like the crate pad's: flFwd = -x).
+// North of the pad: the pad's slab runs to z -1.2 + 1.25; the skid's 2.59 units along z from 0.45 to 3.04, inside
+// the aisle (z to 3.1).
+const WS_SKID_BAY = { x: 18.11, z: 1.75, ry: Math.PI };
+function wsSkidKeys() {
+      return typeof WORKSHOP_SUPPLIES === 'undefined' ? [] : Object.keys(WORKSHOP_SUPPLIES).filter(k => WORKSHOP_SUPPLIES[k] && WORKSHOP_SUPPLIES[k].skid);
+    }
+function wsSkidRecs() {
+      const w = workshopState();
+      if (!Array.isArray(w.skidBay)) w.skidBay = [];
+      return w.skidBay;
+    }
+// The skid record holding one of these names (a heavy supply a job needs), or null
+function wsSkidRecFor(names) {
+      const low = (names || []).map(n => String(n).toLowerCase());
+      return wsSkidRecs().find(r => r && low.includes(String(r.name).toLowerCase()) && (r.where === 'pad' || r.where === 'bay')) || null;
+    }
+// Where a skid record stands: { x, z, ry, y } (world; ry: the forklift's heading at it)
+function wsSkidSpot(where) {
+      if (where === 'pad' && typeof poCratePadSpot === 'function') return poCratePadSpot();
+      const B = WS_SKID_BAY;
+      return { x: B.x, z: B.z, ry: B.ry, y: typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(B.x, B.z) : 0 };
+    }
+// Book every skid supply he has that is not booked yet: one just delivered (in state.unstoredItems: it landed on
+// the crate pad on its skid) goes 'pad'; one on a Storehouse shelf (an older save) goes 'bay'. True when anything
+// was booked.
+function wsSkidSweep() {
+      if (typeof state === 'undefined' || !state || typeof workshopState !== 'function') return false;
+      const keys = wsSkidKeys();
+      if (!keys.length) return false;
+      const w = workshopState(), recs = wsSkidRecs();
+      if (!w.kept || typeof w.kept !== 'object') w.kept = {};
+      let any = false;
+      const book = (name, key, where) => {
+        const k = String(name).toLowerCase();
+        w.kept[k] = (Number(w.kept[k]) || 0) + 1;
+        recs.push({ name, key, where, at: Date.now() });
+        any = true;
+      };
+      keys.forEach(key => {
+        const re = WORKSHOP_SUPPLIES[key].re;
+        const made = n => typeof isMadeThing === 'function' && isMadeThing(n);
+        if (Array.isArray(state.unstoredItems)) {
+          for (let i = state.unstoredItems.length - 1; i >= 0; i--) {
+            const n = state.unstoredItems[i];
+            if (typeof n === 'string' && re.test(n) && !made(n)) { state.unstoredItems.splice(i, 1); book(n, key, 'pad'); }
+          }
+        }
+        if (Array.isArray(state.storeCopies)) {
+          for (let i = state.storeCopies.length - 1; i >= 0; i--) {
+            const c = state.storeCopies[i];
+            if (c && !c.out && typeof c.name === 'string' && re.test(c.name) && !made(c.name)) { state.storeCopies.splice(i, 1); book(c.name, key, 'bay'); }
+          }
+        }
+      });
+      if (any && typeof invalidateStoreCache === 'function') invalidateStoreCache();
+      return any;
+    }
+// The skids drawn at the pad and the bay (one per record; the forklift's own while it is on the forks)
+const wsSkidDrawn = new Map();
+function wsSkidDraw() {
+      if (typeof scene === 'undefined' || !scene || typeof castingSkidModel !== 'function') return;
+      const recs = wsSkidRecs().filter(r => r && (r.where === 'pad' || r.where === 'bay'));
+      for (const [r, o] of wsSkidDrawn) if (!recs.includes(r) || (o.parent !== scene && o !== (typeof forkliftPartsPallet !== 'undefined' ? forkliftPartsPallet : null))) wsSkidDrawn.delete(r);
+      recs.forEach(r => {
+        if (wsSkidDrawn.has(r)) return;
+        const sp = wsSkidSpot(r.where), wrap = new THREE.Group(), sk = castingSkidModel(true);
+        sk.scale.setScalar(1 / FORKLIFT_SCALE);
+        wrap.add(sk);
+        wrap.scale.setScalar(FORKLIFT_SCALE);
+        wrap.position.set(sp.x, sp.y, sp.z);
+        wrap.rotation.y = sp.ry;
+        wrap.userData = { isPallet: true, skid: sk, skidRec: r };
+        scene.add(wrap);
+        wsSkidDrawn.set(r, wrap);
+      });
+    }
+let wsSkidTicking = false;
+function wsSkidTick() {
+      if (wsSkidSweep()) { if (typeof savePersistentBrainState === 'function') savePersistentBrainState(); }
+      wsSkidDraw();
+      // one on the crate pad goes to the bay with the forklift when he is free (a job may take it straight on)
+      const pad = wsSkidRecs().find(r => r && r.where === 'pad');
+      if (pad && !wsSkidTicking && typeof doWhenFree === 'function' && typeof forkliftBusy !== 'undefined' && !forkliftBusy) {
+        wsSkidTicking = true;
+        doWhenFree(async () => { try { return await wsSkidRun(pad, 'bay'); } finally { wsSkidTicking = false; } }, { key: 'ws-skid-pad' });
+      }
+    }
+// The forklift run for a skid record: from where it stands to the bay ('bay') or a P/D (its key). True when it is
+// there (the record then says 'bay', or is gone: at the P/D it is in state.workshop.pallets like any the forklift
+// sets down, and counted at that machine, workshopState().upstairs).
+async function wsSkidRun(rec, to) {
+      if (!rec || (rec.where !== 'pad' && rec.where !== 'bay') || rec.where === to || typeof forkliftCarryBuildParts !== 'function') return false;
+      const what = String(WORKSHOP_SUPPLIES[rec.key] && WORKSHOP_SUPPLIES[rec.key].label || rec.name).replace(/^an?\s+/i, '');
+      const restore = flUseLoad(what);
+      if (!restore) return false;
+      const from = wsSkidSpot(rec.where), pdDef = to === 'bay' ? null : northBuildingPD().find(q => q.key === to);
+      if (to !== 'bay' && !pdDef) { restore(); return false; }
+      const dest = to === 'bay' ? wsSkidSpot('bay') : (() => { const pw = northBuildingToWorld(pdDef.x, pdDef.z); return { x: pw.x, z: pw.z, ry: pdDef.ry, y: WORKSHOP_PAD_Y + NORTH_BUILDING.floors[(pdDef.floor || 1) - 1] }; })();
+      const label = rec.where === 'pad' ? "the Post Office's crate pad" : 'the skid bay by the crate pad';
+      const toLabel = to === 'bay' ? 'the skid bay by the crate pad' : `P/D ${to} in the north building`;
+      const p = { id: 'skid:' + rec.where + '>' + to, bom: { name: 'north building' }, site: {} };
+      let ok = false;
+      try {
+        ok = await forkliftCarryBuildParts(p, { name: what }, (site, v) => wsSkidPlan(site, v, rec, from, dest, what, label, toLabel, to), { what, title: `Fetching the ${what} with the forklift`, failSay: `It stays on its skid at ${label}.` });
+      } finally { restore(); }
+      if (ok) {
+        if (to === 'bay') rec.where = 'bay';
+        else {
+          const recs = wsSkidRecs(), i = recs.indexOf(rec);
+          if (i >= 0) recs.splice(i, 1);
+          const up = typeof wsUpstairs === 'function' ? wsUpstairs() : null, k = String(rec.name).toLowerCase();
+          if (up) up[k] = (Number(up[k]) || 0) + 1;
+        }
+        wsSkidDrawn.delete(rec);
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      }
+      return ok;
+    }
+// The run's plan: from the charger to the skid (its forks in on the record's heading), lifted and backed off, to the
+// destination, set down, backed off and home. Every pose checked as for the forklift's other runs (the Workshop's
+// walls and machines inside it, the world's obstacles and ground everywhere else).
+async function wsSkidPlan(site, v, rec, from, dest, what, label, toLabel, to) {
+      const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE;
+      const here = { x: mesh.position.x - S.x, z: mesh.position.z - S.z, ry: mesh.rotation.y };
+      const start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
+      wsContentsCache.t = -1e9;
+      const base = wsObstacles(1).filter(c => !(c.lift && !(workshopTrip.liftY > 0.05)));
+      const others = flWorldObstacles(v), world = flWorldPrep(others);
+      const take = flPoseForLoad({ x: from.x - S.x, z: from.z - S.z }, from.ry), stage = flLoadAt(take);
+      // (the skid drawn there is the one the forks go under: flStagePallet takes it)
+      const drawn = wsSkidDrawn.get(rec);
+      if (drawn) { drawn.position.set(S.x + stage.x, drawn.position.y, S.z + stage.z); drawn.userData.waitingAt = { x: stage.x, z: stage.z }; forkliftPartsPallet = drawn; }
+      const toPick = await forkliftLeg(site, start, take, [], false, flSiteHit(base, world, false));
+      if (toPick.fail) return { fail: `to the skid at ${label}: ${toPick.fail}` };
+      const out1 = forkliftBackOut(take, 2.0 + FL_MARGIN + 0.25, [], true, flSiteHit(base, world, true));
+      if (out1.fail) return { fail: `backing off ${label} with the skid: ${out1.fail}` };
+      const drop = flPoseForLoad({ x: dest.x - S.x, z: dest.z - S.z }, dest.ry), at = flLoadAt(drop);
+      const toDrop = await forkliftLeg(site, out1.poses[out1.poses.length - 1], drop, [], true, flSiteHit(base, world, true));
+      if (toDrop.fail) return { fail: `to ${toLabel}: ${toDrop.fail}` };
+      const out2 = forkliftBackOut(drop, 2.0 + FL_MARGIN + 0.25, [], false, flSiteHit(base, world, false));
+      if (out2.fail) return { fail: `backing away from the skid at ${toLabel}: ${out2.fail}` };
+      const withSkid = flWorldPrep([...others, { x: S.x + at.x, z: S.z + at.z, r: FL_SIZE.loadHalf.x, flWhat: 'the set-down skid' }]);
+      const home = await forkliftLeg(site, out2.poses[out2.poses.length - 1], start, [], false, flSiteHit(base, withSkid, false));
+      if (home.fail) return { fail: `home from ${toLabel}: ${home.fail}` };
+      return { start, here, stage, stageRy: from.ry, floorY: from.y, from: label, drop: at, pd: to === 'bay' ? null : to, place: to === 'bay' ? 'the yard' : 'his north building', legs: [
+        { kind: 'drive', poses: [here, ...toPick.poses], loaded: false, say: `Out of the hangar to the skid at ${label}`, outside: true },
+        { kind: 'lift', say: `Picking up the ${what} on its skid` },
+        { kind: 'back', poses: out1.poses, loaded: true, say: 'Backing off with the skid', outside: true },
+        { kind: 'drive', poses: toDrop.poses, loaded: true, say: `To ${toLabel}`, outside: true },
+        { kind: 'lower', y: dest.y, ...(to === 'bay' ? {} : { floor: 1 }), say: `Setting the ${what} down at ${toLabel}` },
+        { kind: 'back', poses: out2.poses, loaded: false, say: 'Backing away from the skid', outside: true },
+        { kind: 'drive', poses: home.poses, loaded: false, say: 'Back into the hangar to the charger', outside: true }
+      ],
+      diaryText: (pl, tv) => `Dear Diary, I moved the ${what} on its skid from ${label} to ${toLabel} with the forklift, far too heavy to carry (${pl.driveS < 90 ? `${pl.driveS} seconds` : `${Math.round(pl.driveS / 60)} minutes`} of driving, ${pl.used}% of the battery). Battery at ${Math.round(tv.charge)}%.`,
+      doneSay: (pl, tv) => [`Forklift: the ${what} ${flAre(what)} at ${toLabel}`, `The ${what} ${flAre(what)} on its skid at ${toLabel}. Forklift back on charge at ${Math.round(tv.charge)}%.`] };
+    }
+// At load, before the world is drawn: an older save's casting on a shelf is booked into the bay (and one just
+// delivered onto the pad); then the skids are drawn and kept in step once a second.
+try { wsSkidSweep(); } catch (e) { console.warn('skid bay sweep', e.message); }
+if (typeof perfEvery === 'function') perfEvery(1000, () => { try { wsSkidTick(); } catch (e) { console.warn('skid bay', e.message); } });

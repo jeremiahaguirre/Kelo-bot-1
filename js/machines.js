@@ -377,6 +377,14 @@ async function wsLiftHeavySupplies(key, def, job, fetched) {
       const pd = typeof northBuildingPD === 'function' && northBuildingPD().find(q => q.machine === key);
       const what = names.length === 1 ? String(WORKSHOP_SUPPLIES[heavy[0].key].label || names[0]).replace(/^an? /i, '') : 'heavy stock';
       const setDown = () => { wsSetDownSupplies(inHand); if (light.length > 1 && typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(buildItemModel3D('A tote of workshop supplies', { label: false })); };
+      // (heavy stock on its own skid, in the skid bay by the crate pad or still on the pad: the forklift brings it from
+      // there to the P/D; it is never in his hands, js/workshopnorth.js wsSkidRun)
+      const skid = pd && typeof wsSkidRecFor === 'function' ? wsSkidRecFor(names) : null;
+      if (skid) {
+        const done = await wsSkidRun(skid, pd.key);
+        if (!done) return { ok: false, light, what };
+        return { ok: true, light };
+      }
       const ok = pd && typeof forkliftSupplyDelivery === 'function' ? await forkliftSupplyDelivery(pd.key, what, inHand.length ? setDown : null) : false;
       // (whatever happened, nothing heavy is left in his hands: on the pallet in the hangar, or set down there)
       if (inHand.some(n => !keptInWorkshop(n))) setDown();

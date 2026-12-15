@@ -190,10 +190,10 @@ const SITE = {
     { id: 'plant_loop', name: 'Plant truck loop (one way)', kind: 'paved', w: 11, through: true, oneWay: true, pts: [[132, -22], [146, -22], [146, -57.45], [292, -57.45], [292, -22], [146, -22]] },
     { id: 'plant_exit', name: 'Plant exit to Farm Road', kind: 'paved', w: 10.4, through: true, pts: [[292, -22], [298, -22]] },
     // (laOff / laOnly: the road is there only with the LA expansion off / on, js/roads.js keloRoadActive.
-    // With it on, Helipad Lane starts east of the rail corridor and the way to the helipad from the north
-    // yard is over the rail bridge: Bridge Lane, the bridge and its ramps, and the Helipad link.)
+    // With it on, Helipad Lane is gone (Jeremiah, 2026-12-15: "when the LA expansion is active, remove the
+    // original road to the helipad"): the only way to the helipad is Bridge Lane, the bridge and its ramps,
+    // and the Helipad link.)
     { id: 'helipad_lane', name: 'Helipad Lane', kind: 'paved', w: 10.4, laOff: true, pts: [[106, -106], [140, -120], [182, -170]] },
-    { id: 'helipad_lane_east', name: 'Helipad Lane', kind: 'paved', w: 10.4, laOnly: true, pts: [[130, -115.88], [140, -120], [182, -170]] },
     { id: 'bridge_lane', name: 'Bridge Lane', kind: 'paved', w: 10.4, laOnly: true, pts: [[12, -106], [-8, -107], [-30, -118], [-80, -120], [-90, -116], [-94, -108], [-90, -98], [-80, -94], [-73, -94]] },
     { id: 'rail_bridge', name: 'Rail bridge', kind: 'paved', w: 10.4, laOnly: true, elevated: true, pts: [[-73, -94], [95.2, -94], [137.2, -94]] },
     { id: 'rail_bridge_east', name: 'Rail bridge', kind: 'paved', w: 10.4, laOnly: true, elevated: true, pts: [[137.2, -94], [200, -94], [202.94, -94.14], [205.85, -94.58], [208.71, -95.29], [211.48, -96.28], [214.14, -97.54], [216.67, -99.06], [219.03, -100.81], [221.21, -102.79], [278.9, -160.5]] },

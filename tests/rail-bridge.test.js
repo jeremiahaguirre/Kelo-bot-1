@@ -232,7 +232,7 @@ test('LA off: no bridge, Helipad Lane crosses the corridor as before; LA on: the
   run(LA(false));
   assert.strictEqual(on.s, B.top);
   assert.strictEqual(on.lane, null, 'nothing crosses the rail at (116, -110.1)');
-  assert.deepStrictEqual([on.west, on.lane2, on.east, on.link, on.heli], ['rail_bridge', 'bridge_lane', 'rail_bridge_east', 'helipad_link', 'helipad_lane_east']);
+  assert.deepStrictEqual([on.west, on.lane2, on.east, on.link, on.heli], ['rail_bridge', 'bridge_lane', 'rail_bridge_east', 'helipad_link', undefined]);   // (no Helipad Lane with LA on)
   assert.strictEqual(on.beside, null, 'off the bridge beside it');
   const rw = fs.readFileSync(path.join(ROOT, 'js', 'railway.js'), 'utf8');
   assert.ok(!/crossing\(116, /.test(rw), 'the level crossing is not built');

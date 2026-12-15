@@ -71,3 +71,44 @@ test('1 m or more from the asphalt plant\'s machines (their colliders)', () => {
   [...grid(S.valley, 0.8), ...grid(stairs(), 0.4)].forEach(([x, z]) => A.forEach(o => { worst = Math.min(worst, Math.hypot(x - o.x, z - o.z) - o.r); }));
   assert.ok(worst / U >= 1.0, `${(worst / U).toFixed(2)} m from the asphalt plant`);
 });
+
+// --- Helipad Lane with the LA expansion on (Jeremiah, 2026-12-15: "when the LA expansion is active, remove the
+// original road to the helipad") ---
+// Which active roads touch (an end of one on the other's surface), and every road reachable from `from`
+const network = on => J(`${LA(on)} const act = KELO_ROADS.filter(keloRoadActive), ids = act.map(r => r.id), link = {};
+  act.forEach(a => { link[a.id] = act.filter(b => b !== a && [a.pts[0], a.pts[a.pts.length - 1]].some(([x, z]) => roadCentreDistance(b, x, z) < a.w / 2 + b.w / 2)
+    || [b.pts[0], b.pts[b.pts.length - 1]].some(([x, z]) => roadCentreDistance(a, x, z) < a.w / 2 + b.w / 2)).map(b => b.id); });
+  const seen = new Set(['east_road']), todo = ['east_road'];
+  while (todo.length) (link[todo.pop()] || []).forEach(n => { if (!seen.has(n)) { seen.add(n); todo.push(n); } });
+  return { ids, reach: [...seen], link };`);
+
+test('LA on: no road where Helipad Lane ran (drawn ground, road surface, minimap, place names); the helipad and the plants are reached over the bridge', () => {
+  const on = network(true);
+  assert.ok(!on.ids.some(id => /^helipad_lane/.test(id)), `active: ${on.ids.join(', ')}`);
+  ['bridge_lane', 'rail_bridge', 'rail_bridge_east', 'helipad_link', 'plant_loop'].forEach(id => assert.ok(on.reach.includes(id), `${id} reached from East Road`));
+  // the old lane's whole width, every unit: no road there but the ones it met (Yard Street, the bridge over it).
+  // The ground colour (keloRoadColour), the road surface mesh and the place names all read keloRoadAt.
+  const lane = J(`${LA(true)} const pts = [[106, -106], [140, -120], [182, -170]], out = [];
+    for (let i = 1; i < pts.length; i++) { const [ax, az] = pts[i - 1], [bx, bz] = pts[i], l = Math.hypot(bx - ax, bz - az);
+      for (let k = 0; k <= l; k += 1) for (let o = -5.2; o <= 5.2; o += 1.3) { const x = ax + (bx - ax) * k / l - (bz - az) / l * o, z = az + (bz - az) * k / l + (bx - ax) / l * o;
+        const r = keloRoadAt(x, z, 0.5); if (r && !['yard_street', 'rail_bridge', 'rail_bridge_east'].includes(r.id)) out.push([x, z, r.id]); } }
+    return out;`);
+  assert.deepStrictEqual(lane.slice(0, 3), [], `${lane.length} points of the old lane still on a road`);
+  // the Helipad link ends on the helipad's pad
+  const end = J(`const r = SITE.roads.find(r => r.id === 'helipad_link'), p = r.pts[r.pts.length - 1], H = SITE.helipad; return Math.hypot(p[0] - H.x, p[1] - H.z) - H.clear;`);
+  assert.ok(end < 0, 'the Helipad link ends in the helipad\'s clear zone');
+  // the minimap draws only the roads there now
+  const drawn = J(`${LA(true)} const seen = []; const ctx = { save() {}, restore() {}, beginPath() {}, lineTo() {}, stroke() {}, moveTo: (x, z) => seen.push([x, z]) };
+    minimapRoads(ctx, x => x, z => z, 1, 1); return seen;`);
+  assert.ok(!drawn.some(([x, z]) => x === 106 && z === -106), 'Helipad Lane not on the minimap');
+  assert.ok(drawn.some(([x, z]) => x === -73 && z === -94), 'the bridge on the minimap');
+});
+
+test('LA off: as before, Helipad Lane from Yard Street to the helipad and no bridge', () => {
+  const off = network(false);
+  assert.ok(off.ids.includes('helipad_lane') && !off.ids.some(id => /bridge|helipad_link/.test(id)), off.ids.join(', '));
+  assert.ok(off.reach.includes('helipad_lane') && off.reach.includes('plant_loop'));
+  const drawn = J(`${LA(false)} const seen = []; const ctx = { save() {}, restore() {}, beginPath() {}, lineTo() {}, stroke() {}, moveTo: (x, z) => seen.push([x, z]) };
+    minimapRoads(ctx, x => x, z => z, 1, 1); return seen;`);
+  assert.ok(drawn.some(([x, z]) => x === 106 && z === -106) && !drawn.some(([x, z]) => x === -73 && z === -94));
+});

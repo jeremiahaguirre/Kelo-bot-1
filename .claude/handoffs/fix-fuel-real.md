@@ -1,5 +1,5 @@
 # Handoff: fix/fuel-real
-Follow GEMINI.md section 3 Blender rules. Follow GEMINI.md 4.3/4.5 (affected tests while working, full gates once at merge).
+Follow GEMINI.md section 3 Blender rules (main ab734aa). Follow GEMINI.md 4.3/4.5 (affected tests while working, full gates once at merge).
 
 ## Done (branched from main 56bbe13; not merged with later main yet)
 - 032e301 Real fuel per machine: FUEL_SPECS in js/knowhow.js (tankL, L/h + kmh for tracked/working, L/100 km for road; src, mostly "est.").
@@ -19,10 +19,13 @@ Follow GEMINI.md section 3 Blender rules. Follow GEMINI.md 4.3/4.5 (affected tes
 
 ## Waits on / overlaps
 - Waits on: vehicles2's pit-approach/low-loader work and the Blender vehicle models (truck, bowser, excavator footprints). Rerun the depot drive proof once those land.
+- Rule on main d1d60da: no vehicles in the home town / Main Street; check the campus -> depot route stays outside town.
 - Overlap: the truck drive to the pump and the bowser tow overlap vehicles2's haul runs: run once on the fresh driving-and-hauling machine.
 - fuelDriveTo legs exist because main's driveVehicle stops after 90 s; fix/std-no-snap's progress-based drive replaces that need.
 
 ## Next
+0. FIRST (before merge): migrate old 'A drum of jet fuel' items on load to the avgas equivalent ('A drum of 100LL avgas', litre for litre,
+   same supply amount) so old saves can still fuel the R22; add a test (fails before). Then merge.
 1. git fetch origin main && git merge origin/main; npm run test:affected; node --check js/fueldepot.js js/knowhow.js.
 2. Replace the depot/bowser primitives with Blender models per section 3 rules (keep names/anchors: fuel-depot, fuel-bowser, fuel-pump-<fuel>).
 3. One live proof after models: road vehicle full refuel (drive + fill) from campus; tracked via bowser.

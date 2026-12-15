@@ -891,6 +891,8 @@ function siteValleyBuildLevel(t, k) {
       m.name = 'outerLands'; m.userData.siteTile = true; m.userData.lod = k;
       B.group.add(m);
       t.levels[k] = m;
+      // (built after the season was laid on the hills: it gets it too, js/seasons.js)
+      if (typeof applySeasonToGround === 'function' && typeof seasonApplied !== 'undefined' && seasonApplied) applySeasonToGround(m, seasonApplied);
       // Apply farm/quarry terrain edits if this newly-built tile overlaps them
       try {
         if (typeof farmSinkOldGround === 'function' && typeof farmGroundMesh !== 'undefined' && farmGroundMesh &&

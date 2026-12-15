@@ -84,6 +84,7 @@ function siteRefreshValley(box) {
       meshes.forEach(mesh => {
         const g = mesh.geometry, pos = g.attributes.position, col = g.attributes.color, G = g.userData.siteGrid;
         if (!G || !g.boundingSphere) return;
+        const base = typeof seasonBaseColours === 'function' ? seasonBaseColours(g, false) : null;
         const S = g.boundingSphere;
         if (S.center.x + S.radius < box.minX || S.center.x - S.radius > box.maxX || S.center.z + S.radius < box.minZ || S.center.z - S.radius > box.maxZ) return;
         let changed = false;
@@ -102,6 +103,7 @@ function siteRefreshValley(box) {
             else c.setHex(0xa39c90).lerp(new THREE.Color(0x8a8378), Math.abs(Math.sin(x * 0.7 + z * 1.1)) * 0.5);
           }
           col.setXYZ(i, c.r, c.g, c.b);
+          if (base) base.set([c.r, c.g, c.b], i * 3);   // (its colour without the season: js/seasons.js)
           changed = true;
         }
         if (!changed) return;
@@ -110,6 +112,7 @@ function siteRefreshValley(box) {
         pos.needsUpdate = true; col.needsUpdate = true;
         g.computeVertexNormals();
         g.computeBoundingSphere();
+        if (base && typeof applySeasonToGround === 'function' && g.userData.seasonShown) applySeasonToGround(mesh, g.userData.seasonShown);
       });
     }
 

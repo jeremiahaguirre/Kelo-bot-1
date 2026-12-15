@@ -12,6 +12,7 @@ const SEASON_LEAF = { Spring: 0x86efac, Summer: null, Autumn: 0xf59e0b, Winter: 
 const SNOW_COLOR = new THREE.Color(0xeef1f5);
 
 let seasonApplied = null;
+let seasonFrozenShown = null;
 let terrainBaseColors = null;
 let snowfall = null;
 let lastStuckAt = 0;
@@ -138,6 +139,50 @@ async function researchSnowTravel(originLabel = 'Reading About Snow') {
     }
 
 // --- How the valley looks in each season ---------------------------------------------------------
+// The ground past the island (the valley's hill tiles at every level of detail, the pass and the north
+// yard, the far lands) is drawn by meshes of its own (js/scene.js). Each one keeps its snow-free colours
+// (per geometry) and gets the island's rule: snow above the season's snow line on ground that holds it,
+// the spring and autumn tints elsewhere. Open water and the paved yard and helipad stay as they are (as on the
+// island, the ground under a road takes the snow; paved roads are drawn on top of it).
+const seasonGroundBase = new WeakMap();   // geometry -> its colours without the season
+function seasonGroundMeshes() {
+      const out = [];
+      if (typeof northPatchMesh !== 'undefined' && northPatchMesh) out.push(northPatchMesh);
+      if (typeof farLandsMesh !== 'undefined' && farLandsMesh) out.push(farLandsMesh);
+      if (typeof siteValleyMeshes === 'function') out.push(...siteValleyMeshes());
+      return out;
+    }
+// Its colours without the season (made from what it shows the first time it is asked)
+function seasonBaseColours(geo, make = true) {
+      let b = seasonGroundBase.get(geo);
+      if (!b && make && geo.attributes.color) { b = Float32Array.from(geo.attributes.color.array); seasonGroundBase.set(geo, b); }
+      return b || null;
+    }
+const seasonSpringTint = new THREE.Color(0x5f8a2e), seasonAutumnTint = new THREE.Color(0x8e8442);
+function applySeasonToGround(mesh, season = currentSeason()) {
+      const geo = mesh && mesh.geometry, col = geo && geo.attributes.color;
+      if (!col || SNOW_LINE[season] === undefined) return;
+      const base = seasonBaseColours(geo), pos = geo.attributes.position, nrm = geo.attributes.normal;
+      const line = SNOW_LINE[season], c = new THREE.Color();
+      const frozen = season === 'Winter' && typeof lakeFrozen === 'function' && lakeFrozen();
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        c.setRGB(base[i * 3], base[i * 3 + 1], base[i * 3 + 2]);
+        // (low ground under the lake's level keeps its colour unless the lake is frozen over; the balloon
+        // field is grass and takes the season like the island's does)
+        const kept = (y < WATER_LEVEL + 0.05 && !frozen)
+          || (typeof inParkingArea === 'function' && inParkingArea(x, z) && !BALLOON_SLOTS.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < PAD_RADIUS));
+        if (!kept && y > line) {
+          const holds = nrm && typeof snowHoldsOn === 'function' ? 0.18 + 0.82 * snowHoldsOn(nrm.getY(i)) : 1;
+          c.lerp(SNOW_COLOR, Math.min(1, (y - line) / 0.6 + 0.35) * holds);
+        } else if (!kept && season === 'Spring') c.lerp(seasonSpringTint, 0.25);
+        else if (!kept && season === 'Autumn' && c.g > c.r) c.lerp(seasonAutumnTint, 0.35);
+        col.setXYZ(i, c.r, c.g, c.b);
+      }
+      col.needsUpdate = true;
+      geo.userData.seasonShown = season;
+    }
+
 function applySeasonLook(season = currentSeason()) {
       if (!scene || !terrainGroundMesh) return;
       const geo = terrainGroundMesh.geometry, pos = geo.attributes.position, col = geo.attributes.color, nrm = geo.attributes.normal;
@@ -159,6 +204,8 @@ function applySeasonLook(season = currentSeason()) {
         col.setXYZ(i, c.r, c.g, c.b);
       }
       col.needsUpdate = true;
+      // The hills round the island are their own meshes: the same snow and the same season lie on them
+      seasonGroundMeshes().forEach(m => applySeasonToGround(m, season));
       // Leaves and needles
       scene.traverse(o => {
         const m = o.material;
@@ -231,7 +278,9 @@ window.addEventListener('DOMContentLoaded', () => {
     if (typeof keloEveryFrame === 'function') keloEveryFrame(frame);
     else (function loop(now) { frame(now); requestAnimationFrame(loop); })(performance.now());
     const seasonTick = () => {
-      if (currentSeason() !== seasonApplied) applySeasonLook();
+      // (and again when the lake freezes or thaws: low ground by the shore takes the snow only on ice)
+      const frozen = typeof lakeFrozen === 'function' && lakeFrozen();
+      if (currentSeason() !== seasonApplied || frozen !== seasonFrozenShown) { seasonFrozenShown = frozen; applySeasonLook(); }
       checkSnowStuck();
     };
     if (typeof perfEvery === 'function') perfEvery(2000, seasonTick);

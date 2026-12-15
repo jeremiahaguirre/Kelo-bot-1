@@ -34,6 +34,9 @@ TILT = math.atan(SLOPE)
 
 conc = kb.mat('bridge_concrete', 0xb5b0a8, 0.9)
 conc_dark = kb.mat('bridge_concrete_dark', 0x9a958d, 0.92)
+# the abutments' faces: precast panels like the ramps' walls they meet (the game gives each concrete its baked
+# texture by name, tools/blender/buildings/bridge_concrete_textures.py and js/railbridge.js)
+panel = kb.mat('bridge_panel', 0xb5b0a8, 0.9)
 asphalt = kb.mat('bridge_asphalt', 0x3a3d42, 0.95)
 paint = kb.mat('bridge_line', 0xf1f5f9, 0.7)
 steel = kb.mat('bridge_rail', 0x8a929c, 0.45, 0.6)
@@ -57,7 +60,7 @@ while x + 3.0 <= X1:
 # Abutments: solid concrete from the ground up to the slab's underside, the full deck width
 for a0, a1 in ((X0, O0), (O1, X1)):
     top = min(ry(a0), ry(a1)) - DECK_D
-    kb.box('abutments', a1 - a0, top - BASE, DECK_W, (a0 + a1) / 2, (BASE + top) / 2, 0, conc_dark)
+    kb.box('abutments', a1 - a0, top - BASE, DECK_W, (a0 + a1) / 2, (BASE + top) / 2, 0, panel)
 
 # Railings: a concrete parapet each side over the whole length, a steel rail on posts every 2 m
 for sz in (-1, 1):

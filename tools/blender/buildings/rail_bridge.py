@@ -33,6 +33,9 @@ BASE = -TOP - 0.1                                 # 0.1 m into the ground
 
 conc = kb.mat('bridge_concrete', 0xb5b0a8, 0.9)
 conc_dark = kb.mat('bridge_concrete_dark', 0x9a958d, 0.92)
+# the abutments' faces: precast panels like the ramps' walls they meet (the game gives each concrete its baked
+# texture by name, tools/blender/buildings/bridge_concrete_textures.py and js/railbridge.js)
+panel = kb.mat('bridge_panel', 0xb5b0a8, 0.9)
 asphalt = kb.mat('bridge_asphalt', 0x3a3d42, 0.95)
 paint = kb.mat('bridge_line', 0xf1f5f9, 0.7)
 steel = kb.mat('bridge_rail', 0x8a929c, 0.45, 0.6)
@@ -48,7 +51,7 @@ for sz in (-1, 1):
 # Abutments: solid concrete from the ground to the road surface, the full deck width, with the asphalt on
 # top; the ramps' retained fill starts at their backs (X0, X1)
 for a0, a1 in ((X0, D0), (D1, X1)):
-    kb.box('abutments', a1 - a0, -BASE - 0.08, DECK_W, (a0 + a1) / 2, (BASE - 0.08) / 2, 0, conc_dark)
+    kb.box('abutments', a1 - a0, -BASE - 0.08, DECK_W, (a0 + a1) / 2, (BASE - 0.08) / 2, 0, panel)
     kb.box('abutments', a1 - a0, 0.08, ROAD_W, (a0 + a1) / 2, -0.04, 0, asphalt)
 
 # Piers: a wall pier with a cap under the deck at each side of the rail corridor

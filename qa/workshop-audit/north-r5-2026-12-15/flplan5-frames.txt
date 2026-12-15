@@ -1,0 +1,2 @@
+R5 {"ok":true,"totalMs":26188,"legs":[{"ms":23,"n":108},{"ms":10942,"n":352},{"ms":91,"n":109},{"ms":9,"n":119},{"ms":15112,"n":332}],"kinds":"drive:109 lift back:9 ride drive:352 ride drive:109 lower back:12 drive:119 ride drive:332"}
+errors 0 []

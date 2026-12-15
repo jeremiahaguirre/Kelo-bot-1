@@ -1,0 +1,10 @@
+E1 {"ok":true,"totalMs":1679,"legs":[{"ms":23,"n":108},{"ms":305,"n":352},{"ms":49,"n":229},{"ms":10,"n":219},{"ms":1281,"n":332}],"kinds":"drive:109 lift back:9 ride drive:352 ride drive:229 lower back:12 drive:219 ride drive:332"}
+E2 {"ok":true,"totalMs":1694,"legs":[{"ms":4,"n":108},{"ms":251,"n":352},{"ms":45,"n":202},{"ms":9,"n":192},{"ms":1380,"n":332}],"kinds":"drive:109 lift back:9 ride drive:352 ride drive:202 lower back:12 drive:192 ride drive:332"}
+E3 {"ok":true,"totalMs":1642,"legs":[{"ms":5,"n":108},{"ms":254,"n":352},{"ms":42,"n":176},{"ms":4,"n":166},{"ms":1334,"n":332}],"kinds":"drive:109 lift back:9 ride drive:352 ride drive:176 lower back:12 drive:166 ride drive:332"}
+E4 {"ok":true,"totalMs":1624,"legs":[{"ms":4,"n":108},{"ms":248,"n":352},{"ms":34,"n":148},{"ms":3,"n":138},{"ms":1331,"n":332}],"kinds":"drive:109 lift back:9 ride drive:352 ride drive:148 lower back:12 drive:138 ride drive:332"}
+R1 {"ok":true,"totalMs":2225,"legs":[{"ms":5,"n":108},{"ms":328,"n":352},{"ms":45,"n":175},{"ms":8,"n":185},{"ms":1834,"n":332}],"kinds":"drive:109 lift back:9 ride drive:352 ride drive:175 lower back:12 drive:185 ride drive:332"}
+R2 {"ok":true,"totalMs":2045,"legs":[{"ms":6,"n":108},{"ms":311,"n":352},{"ms":64,"n":158},{"ms":8,"n":168},{"ms":1653,"n":332}],"kinds":"drive:109 lift back:9 ride drive:352 ride drive:158 lower back:12 drive:168 ride drive:332"}
+R3 {"ok":true,"totalMs":1564,"legs":[{"ms":5,"n":108},{"ms":238,"n":352},{"ms":42,"n":142},{"ms":5,"n":152},{"ms":1271,"n":332}],"kinds":"drive:109 lift back:9 ride drive:352 ride drive:142 lower back:12 drive:152 ride drive:332"}
+R4 {"ok":true,"totalMs":1509,"legs":[{"ms":3,"n":108},{"ms":221,"n":352},{"ms":39,"n":126},{"ms":3,"n":136},{"ms":1238,"n":332}],"kinds":"drive:109 lift back:9 ride drive:352 ride drive:126 lower back:12 drive:136 ride drive:332"}
+R5 {"ok":true,"totalMs":1545,"legs":[{"ms":4,"n":108},{"ms":236,"n":352},{"ms":37,"n":109},{"ms":3,"n":119},{"ms":1263,"n":332}],"kinds":"drive:109 lift back:9 ride drive:352 ride drive:109 lower back:12 drive:119 ride drive:332"}
+errors 0 []

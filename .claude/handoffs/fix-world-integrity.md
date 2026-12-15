@@ -1,40 +1,38 @@
-# Handoff: fix/world-integrity (branch from main d9d0ef6)
+Follow GEMINI.md section 3 Blender rules and 4.5 owners.
+# Handoff: fix/world-integrity (draft PR #153), head after this commit; main 97f718d merged (590c3b4)
+Also merged in: fix/std-blender-buildings 3df0c6e (b7aea76; farmland.js kept main's, LICENSES union, fence test
+fixed 1d7488c) and fix/std-blender-kelo 35a2e8f (94511a6: roadSurfaceTopAt, siteTileHeightAt, keloFloorAt).
 ## Done (pushed)
-- 9030fc1 Snow on the hills: `applySeasonToGround` in js/seasons.js for northPatch, farLands, every valley tile
-  (scene.js siteValleyBuildLevel applies it to late-built tiles; quarry.js siteRefreshValley keeps the snow-free base).
-  Re-applies when the lake freezes/thaws. Winter white share: tiles 0% -> 96-100%, northPatch 0% -> 94%, island 93% same;
-  repaint 10-14 ms. tests/snow-hills.test.js 4/4 (3 fail without the fix). Full npm test 796/796.
-- 8eb255e Soak test `npm run soak` (scripts/soak/soak-world.cjs, boot.cjs, world-page.js); header documents command and rules.
-  Warp x10 is the max at which the fixed-step sim keeps up (KELO_SIM_MAX_STEPS 10, dt cap 0.25); 1 game day = 72 real min.
-
-## Soak results on main d9d0ef6 (seed 42, 60 real min, 0.84 game day, 161,518 frames, 0 page errors)
-- 29 Kelo teleports, all driveVehicle (vehicles.js:888): mount snap `state.botPos = {x: v.x, z: v.z}` after an unchecked
-  waitForArrival (largest 376.9 u, walk to the scooter timed out far away) and 5.4 u exit jump to boardingSpot; goBoating
-  snaps the rowboat back to the dock (11-25 u). Owner: driving machine (fix/std-no-snap).
-- fix/std-no-snap head 1380e6a does not build: duplicate `arrivedAt` (postoffice.js:49, landscape.js:403). A no-snap soak
-  (local rename only) was killed by the usage-limit restart at 19.5 min: 16 kelo-set-jumps by then. Rerun it.
-- Driving in town: tripOnRoad (trips.js:160) treats the whole TOWN rect as road. 9 in-town drives (scooter, bike, pickup).
-  Owner: driving machine. Town zone/scooter dock: buildings machine (rule 58fb502 inTownNoVehicles(x,z,pad,small)).
-- Trees: 0 moved, 0 duplicated, 0 NaN; tree meshes stable. Geometries/textures flat 883/99; objects bounded 3.4k-4.7k;
-  heap 111 -> 290 MB in steps (performance.memory is bucketed; no geometry/texture growth). Not proven a leak.
-- "Machine in the Post Office": NOT reproduced. Parked vehicles' real bodies clear every building (probe). The chunk LOD
-  proxy (chunks.js, name chunkProxies) sits over the Post Office chunk and is excluded from the scan. Untested idea: a
-  merged proxy can keep a copy of a removed/hidden machine until the rolling check dirties that chunk.
-- Stuck rule fired once (to NetNode, routine "NetNode Internet Cafe"), rowboat drawn jump 51.6 u on mount.
-- Mountain bike measures 7.3 u long (4.5 m) in parkprobe: vehicles-models machine.
-
-## Next (coordinator's list, in order)
-1. Rebase/merge a main that has 58fb502 (inTownNoVehicles); world-page.js already calls it when defined.
-2. Rerun soaks: before (main) vs after, 2+ seeds, 120 min, HIDE_EVERY_MIN=20 HIDE_MIN=4. Report counts.
-3. Item 3: bounds->collider path for NON-building models (props, platform at x~122, standing/parked machines) in the
-   BUILDING_FOOTPRINTS format (fix/std-blender-buildings 0d8a902); house/Storehouse door grid (61c57dc): real doors
-   passable, test Kelo walks through each door. Push early, send commit to coordinator (kelo + perf-camera need it).
-4. Item 4 ground-as-drawn: build on fix/std-blender-kelo 35a2e8f (roadSurfaceTopAt, siteTileHeightAt, keloFloorAt);
-   one shared function for feet/wheels/bases/trees/snow; measure drawn-vs-used gap; spots (-1.8,5.61) 24 cm,
-   (26.75,-68.6) 20 cm, crane rail, Workshop floors.
-5. Item 5 light jitter: start from fix/perf-camera's steady light count (never add/remove/hide lights).
-6. Seams/edges scan (AAA criterion 10), then the black-block note (fix/std-black-block fe00e57).
-
+- 9030fc1 snow on hills; 8eb255e soak test `npm run soak` (see scripts/soak/soak-world.cjs header).
+- 616cc3e Door grid (item 3): js/scene.js pathDoorways/addPathDoorway/removePathDoorways/pathCarveDoorways; findPath
+  opens cells along each doorway line clear by KELO_RADIUS, snaps waypoints to the door middle, steps in/out of door
+  cells must be segmentClear. Vehicles' pathBlockedGrid untouched. js/buildingmodels.js BUILDING_MODEL_DOORS (metres,
+  front doors) -> doorway from front+0.9 m to front-1.6 m; BUILDING_FOOTPRINT_GRID_LATER removed (house+Storehouse
+  footprints on). tests/door-grid.test.js 50/50; without doorways 19-30/40 angled walks end outside.
+  Live (built site, free will held via isBusy while idle): outside -> bed through the house door, 0.18 u from bed,
+  min gap to house footprint 0.67 u, max 100 ms step 0.84 u, 0 page errors; bed route 13.5 ms (31.9 ms without, partial).
+- df61e9c + c6f31d6 Colliders from bounds (item 3): modelFootprintBoxes/modelFootprintObstacles (buildingmodels.js),
+  BUILDING_FOOTPRINTS format, 0.35-2.0 m over ground. Café street umbrellas: table+pole solid (canopy closed the café
+  door spot). Live: door spot clear 0.99 u, café walk whole, 0 page errors. tests/model-footprint.test.js 2/2.
+- Valley scan (scratchpad script, centre-sample): only real uncovered solid was that umbrella table. Parked machines
+  already use model bounds (machinepark.js parkBody). Platform collider = drawn deck (kelo machine did the off-grid walk).
+- test:affected 83/83 files (all picked) on 1d7488c+door code; build:site OK (55.6 MB).
+## Next (in order)
+1. Item 4 ground-as-drawn: make one `groundDrawnAt(x,z)` (keloFloorAt minus ice) in js/scene.js and point Kelo, wheels,
+   bases, trees, snow at it; measure drawn-vs-used gap (raycast vs function). Spots probed live: (26.75,-68.6) a plate
+   0.20 above his floor under a ~20 u structure (Workshop north yard; make it a walk surface or flush); (-1.8,5.61):
+   the 24 cm step is NOT in the first 3 downward hits now (NetNode awning at 4.96, street light) - recheck with all
+   hits; crane rail: no mesh named/labelled "rail" low on the ground - find it by geometry. Workshop floors: indoorTrip
+   raycasts real floors (unverified live).
+2. Item 5 light jitter on top of fix/perf-camera's steady light count. NOTE: 121f7c3 is "Straightening Kelo's long
+   routes"; the light-count commit was not found under that id (5ea44be "Sky lighting refresh" is a candidate) - ask.
+3. Seams/edges whole-map scan (criterion 10), then black-block note (fix/std-black-block fe00e57).
+4. No-snap soak ONCE on a local trial merge (do not push): main + fix/std-vehicles2 a19e8eb + fix/std-no-snap 5b49a2a.
+   Report teleport count + max jump in <=5 lines to session_014qc4kKzQXFKHik55Z8pNjP.
 ## Commands
-- Build to a side dir while soaks serve _site: `KELO_SITE_DIR=<dir> node scripts/build-site.mjs`
+- Door test: `node --test tests/door-grid.test.js tests/model-footprint.test.js`
+- Live scripts: built on scripts/soak/boot.cjs (boot({root:'_site',port})); hold free will with state.isBusy=true once idle.
 - Soak: `ROOT=<dir> PORT=8970 SEED=42 REAL_MIN=60 HIDE_EVERY_MIN=12 HIDE_MIN=3 OUT=x.json npm run soak`
+- Bundle tests need `npm ci` (three 0.187) first.
+## Note
+- A stop hook asks to re-author commits as "Claude"; GEMINI.md 3 says commit as jeremiahaguirre - not rewritten.

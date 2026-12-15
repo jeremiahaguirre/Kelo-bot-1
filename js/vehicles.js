@@ -901,9 +901,6 @@ async function driveVehicle(v, target, label) {
         if (typeof scooterDockShow === 'function') scooterDockShow(v);
       }
       state.botPos = { x: v.x, z: v.z };
-      // (the vehicle keeps the way it was parked: its heading while he rides is his, and it used to take the way he
-      // walked up, swinging round in one frame as he got in, 183 degrees for the excavator)
-      state.botRotY = (v.rotY || 0) + Math.PI / 2;
       state.moodEmoji = type.kind === 'scooter' ? '🛴' : type.kind === 'boat' ? '🛶' : type.kind === 'plane' ? '✈️' : type.kind === 'air' ? (/balloon/i.test(v.name) ? '🎈' : '🚁') : '🚚';
       state.moodTitle = label || `Driving the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
       renderAllUI();

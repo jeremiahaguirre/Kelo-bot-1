@@ -143,6 +143,25 @@ const SITE = {
                                              // platform, East Road's crossing (z -12) clear, a gap to North Yard's (ends at -93)
     crossing: { x: 116, z: -12 }             // where it crosses the east road
   },
+  // The road bridge over the railway just north of the north platform (Jeremiah, 2026-12-15: "go with the
+  // bridge proposal at z -178"; js/railbridge.js, the Blender model tools/blender/buildings/rail_bridge.py).
+  // LA expansion only, like the railway; it replaces Helipad Lane's level crossing at (116, -110). East-west
+  // along z, a 6.5 m (10.4-unit) road between 0.5 m parapets (12 units over all); `top`: the road surface's
+  // y on the deck (the deck 1.0 m = 1.6 units deep, its underside 6.2 m or more over the rail top: the
+  // test measures it from the railway's profile). `deck`: the abutments' backs (x), where the ramps start;
+  // the deck spans x 106..140 on two abutments and two piers (x 111.6, 134.0) clear of the rail corridor.
+  // The ramps (retained fill between concrete walls, standing on the drawn ground) fall at 8 per cent or
+  // less from `top` at the abutment to the ground at their foot: `pts` from the top end. West: along z -178
+  // to x -70 (reached by the level Bridge Lane from the North Apron along z -158); east: on round to the
+  // north-east (its foot near (265, -249)); the Helipad link runs back south to the helipad.
+  railBridge: {
+    z: -178, top: 13.6, deckDepth: 1.6, roadW: 10.4, w: 12.0, deck: { x0: 102, x1: 144 }, piers: [111.6, 134.0],
+    model: { file: 'rail-bridge.glb', x: 123 }, maxGrade: 0.08, clearanceM: 6.2,
+    ramps: {
+      west: [[102, -178], [-70, -178]],
+      east: [[144,-178], [147,-178], [150,-178], [152.8,-178.5], [155.4,-179.6], [157.7,-181.0], [159.8,-182.9], [161.5,-185.2], [162.7,-187.7], [163.4,-190.4], [164.1,-193.1], [164.8,-195.8], [165.5,-198.4], [166.2,-201.1], [167.0,-203.7], [167.7,-206.4], [168.4,-209.0], [169.1,-211.7], [170.1,-214.4], [171.4,-217.1], [173.0,-219.6], [174.8,-221.9], [176.8,-224.1], [179.1,-226.0], [181.4,-227.8], [184.0,-229.2], [186.7,-230.4], [189.5,-231.4], [192.4,-232.1], [195.3,-232.7], [198.2,-233.4], [201.1,-234.1], [204.1,-234.8], [207.0,-235.4], [209.9,-236.1], [212.8,-236.8], [215.8,-237.4], [218.7,-238.1], [221.6,-238.8], [224.5,-239.5], [227.4,-240.1], [230.4,-240.8], [233.3,-241.5], [236.2,-242.2], [239.1,-242.8], [242.1,-243.5], [245.0,-244.2], [247.9,-244.9], [250.8,-245.5], [253.8,-246.2], [256.7,-246.9], [259.6,-247.6], [262.5,-248.2], [265.4,-248.9]]
+    }
+  },
   // Flat pads the ground is levelled to (y), blending back to the natural slope over `blend`
   // (gentle banks or 1-2 m retaining walls where a site meets a slope)
   pads: [
@@ -162,7 +181,15 @@ const SITE = {
     { id: 'farm_road', name: 'Farm Road', kind: 'gravel', w: 8.0, through: true, pts: [[298, -22], [312, -24]] },
     { id: 'plant_loop', name: 'Plant truck loop (one way)', kind: 'paved', w: 11, through: true, oneWay: true, pts: [[132, -22], [146, -22], [146, -57.45], [292, -57.45], [292, -22], [146, -22]] },
     { id: 'plant_exit', name: 'Plant exit to Farm Road', kind: 'paved', w: 10.4, through: true, pts: [[292, -22], [298, -22]] },
-    { id: 'helipad_lane', name: 'Helipad Lane', kind: 'paved', w: 10.4, pts: [[106, -106], [140, -120], [182, -170]] }
+    // (laOff / laOnly: the road is there only with the LA expansion off / on, js/roads.js keloRoadActive.
+    // With it on, Helipad Lane starts east of the rail corridor and the way to the helipad from the north
+    // yard is over the rail bridge: Bridge Lane, the bridge and its ramps, and the Helipad link.)
+    { id: 'helipad_lane', name: 'Helipad Lane', kind: 'paved', w: 10.4, laOff: true, pts: [[106, -106], [140, -120], [182, -170]] },
+    { id: 'helipad_lane_east', name: 'Helipad Lane', kind: 'paved', w: 10.4, laOnly: true, pts: [[130, -115.88], [140, -120], [182, -170]] },
+    { id: 'bridge_lane', name: 'Bridge Lane', kind: 'paved', w: 10.4, laOnly: true, pts: [[60, -150], [52, -158], [-78, -158], [-86, -163], [-86, -173], [-78, -178], [-70, -178]] },
+    { id: 'rail_bridge', name: 'Rail bridge', kind: 'paved', w: 10.4, laOnly: true, elevated: true, pts: [[-70, -178], [102, -178], [144, -178]] },
+    { id: 'rail_bridge_east', name: 'Rail bridge', kind: 'paved', w: 10.4, laOnly: true, elevated: true, pts: [[144,-178], [147,-178], [150,-178], [152.8,-178.5], [155.4,-179.6], [157.7,-181.0], [159.8,-182.9], [161.5,-185.2], [162.7,-187.7], [163.4,-190.4], [164.1,-193.1], [164.8,-195.8], [165.5,-198.4], [166.2,-201.1], [167.0,-203.7], [167.7,-206.4], [168.4,-209.0], [169.1,-211.7], [170.1,-214.4], [171.4,-217.1], [173.0,-219.6], [174.8,-221.9], [176.8,-224.1], [179.1,-226.0], [181.4,-227.8], [184.0,-229.2], [186.7,-230.4], [189.5,-231.4], [192.4,-232.1], [195.3,-232.7], [198.2,-233.4], [201.1,-234.1], [204.1,-234.8], [207.0,-235.4], [209.9,-236.1], [212.8,-236.8], [215.8,-237.4], [218.7,-238.1], [221.6,-238.8], [224.5,-239.5], [227.4,-240.1], [230.4,-240.8], [233.3,-241.5], [236.2,-242.2], [239.1,-242.8], [242.1,-243.5], [245.0,-244.2], [247.9,-244.9], [250.8,-245.5], [253.8,-246.2], [256.7,-246.9], [259.6,-247.6], [262.5,-248.2], [265.4,-248.9]] },
+    { id: 'helipad_link', name: 'Helipad link', kind: 'paved', w: 10.4, laOnly: true, pts: [[265.4, -248.9], [272, -247], [278, -240], [276, -222], [262, -200], [240, -188], [213, -183]] }
   ]
 };
 

@@ -97,9 +97,18 @@ const KELO_ROAD_BOXES = KELO_ROADS.map(r => {
   return { r, minX: Math.min(...xs) - h, maxX: Math.max(...xs) + h, minZ: Math.min(...zs) - h, maxZ: Math.max(...zs) + h };
 });
 
+// Is the road there now? (laOnly / laOff: only with the LA expansion on / off, js/railway.js laExpansionOn;
+// the rail bridge and its lanes, and Helipad Lane's crossing of the rail, SITE.roads)
+function keloRoadActive(r) {
+      if (!r.laOnly && !r.laOff) return true;
+      const on = typeof laExpansionOn === 'function' && laExpansionOn();
+      return r.laOnly ? on : !on;
+    }
+
 // The road at (x, z) (pad widens every road), or null
 function keloRoadAt(x, z, pad = 0) {
       for (const b of KELO_ROAD_BOXES) {
+        if ((b.r.laOnly || b.r.laOff) && !keloRoadActive(b.r)) continue;
         if (x < b.minX - pad || x > b.maxX + pad || z < b.minZ - pad || z > b.maxZ + pad) continue;
         if (roadCentreDistance(b.r, x, z) < b.r.w / 2 + pad) return b.r;
       }
@@ -127,7 +136,7 @@ function keloRoadRects() {
 const ROAD_COLOURS = { gravel: 0x8f8270, path: 0xa3927a, paved: 0x6f6b66 };
 function keloRoadColour(c, x, z) {
       const r = keloRoadAt(x, z, 0.5);
-      if (!r) return false;
+      if (!r || r.elevated) return false;   // (the bridge and its ramps are drawn by js/railbridge.js)
       const edge = Math.min(1, Math.max(0, (r.w / 2 + 0.5 - roadCentreDistance(r, x, z)) / 0.9));
       if (edge <= 0) return false;
       const keep = c.clone();
@@ -228,7 +237,7 @@ const CURB_ROADS = new Set(['west_road', 'east_road', 'pass_road', 'yard_street'
 function buildRoadSurfaces3D() {
       if (roadSurfaceMesh || typeof THREE === 'undefined' || typeof scene === 'undefined') return roadSurfaceMesh;
       const S = ROAD_SURFACE, pos = [], col = [], uv = [], idx = [], c = new THREE.Color();
-      const paved = KELO_ROADS.filter(r => r.kind === 'paved');
+      const paved = KELO_ROADS.filter(r => r.kind === 'paved' && !r.elevated && keloRoadActive(r));
       const ground = (x, z) => getAnalyticalGroundHeight(x, z);
       const pushV = (x, y, z, hex, vCoord) => {
         c.setHex(hex);
@@ -262,7 +271,7 @@ function buildRoadSurfaces3D() {
         else idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
       };
       const inOther = (r, x, z, pad = 0) => paved.some(o => o !== r && roadCentreDistance(o, x, z) < o.w / 2 + pad);
-      const junctionRoads = KELO_ROADS.filter(o => o.kind === 'paved' || o.id === 'main_street' || o.id === 'workshop_road');
+      const junctionRoads = KELO_ROADS.filter(o => (o.kind === 'paved' && !o.elevated && keloRoadActive(o)) || o.id === 'main_street' || o.id === 'workshop_road');
       const inAnyJunction = (r, x, z, pad = 0) => junctionRoads.some(o => o !== r && roadCentreDistance(o, x, z) < o.w / 2 + pad);
 
       paved.forEach((r, ri) => {
@@ -397,7 +406,18 @@ function buildRoadSurfaces3D() {
       m.matrixAutoUpdate = false;
       scene.add(m);
       roadSurfaceMesh = m;
+      roadSurfaceLa = typeof laExpansionOn === 'function' && laExpansionOn();
       return m;
+    }
+// The LA expansion came or went (js/railway.js railSync): its roads come or go with it
+let roadSurfaceLa = null;
+function refreshRoadSurfaces3D() {
+      const on = typeof laExpansionOn === 'function' && laExpansionOn();
+      if (!roadSurfaceMesh || roadSurfaceLa === on) return;
+      scene.remove(roadSurfaceMesh);
+      roadSurfaceMesh.geometry.dispose();
+      roadSurfaceMesh = null;
+      buildRoadSurfaces3D();
     }
 
 // --- Valley street lights (instanced poles/bulbs, pools, cones, pooled PointLights) ------------------

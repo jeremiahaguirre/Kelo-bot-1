@@ -195,6 +195,8 @@ function wildSpotOk(x, z, pad = 0.9) {
         if (R && x > R.minX && x < R.maxX && z < R.maxZ) return false;
         for (let i = 0; i < SITE.roads.length; i++) {
           const r = SITE.roads[i];
+          // (a road there only with the LA expansion on or off: js/roads.js keloRoadActive)
+          if ((r.laOnly || r.laOff) && (r.laOnly !== (typeof laExpansionOn === 'function' && laExpansionOn()))) continue;
           if (sitePolylineDistance(r.pts, x, z) < r.w / 2 + 2.5) return false;
         }
         if (typeof onKeloRoad === 'function' && onKeloRoad(x, z, 2.5)) return false;

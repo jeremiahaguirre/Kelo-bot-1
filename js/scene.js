@@ -91,6 +91,8 @@ function getIslandGroundHeight(x, z) {
       // Stand on whatever is drawn if it is higher: the ground mesh (a dig not yet re-shaped)...
       const meshY = terrainMeshHeightAt(x, z);
       if (meshY !== null && meshY > y) y = meshY;
+      // ...or the road bridge over the railway and its ramps (LA expansion only, js/railbridge.js)
+      if (typeof railBridgeSurfaceAt === 'function') { const b = railBridgeSurfaceAt(x, z); if (b !== null && b > y) y = b; }
       // ...or the few other things lying on the ground (the house's floor boards, js/house.js)
       if (terrainSwapGroup && terrainSwapGroup.children.length > 1) {
         downRaycaster.set(groundRayFrom.set(x, 65, z), groundRayDown);

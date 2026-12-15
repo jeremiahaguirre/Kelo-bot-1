@@ -29,11 +29,12 @@ test('every building model has a footprint, and its boxes are real pieces of a b
   const F = footprints();
   fs.readdirSync(DIR).filter(f => f.endsWith('.glb')).forEach(f => {
     // (a building has walls; a prop such as the crate pad, a loading bay's sign, the trolley or a lamppost, one piece or more)
-    const props = ['po-crate-pad.glb', 'shipping-crate.glb', 'loading-bay.glb', 'trolley.glb', 'town-lamppost.glb', 'cafe-patio-set.glb'];
+    const props = ['po-crate-pad.glb', 'shipping-crate.glb', 'loading-bay.glb', 'trolley.glb', 'town-lamppost.glb', 'cafe-patio-set.glb', 'rail-bridge.glb'];
     assert.ok(F[f] && F[f].length >= (props.includes(f) ? 1 : 4), `${f} has a footprint`);
     F[f].forEach(b => {
       assert.ok(b[0] < b[2] && b[1] < b[3], `${f}: ${b} is a box`);
-      assert.ok(b.every(v => Math.abs(v) < 12), `${f}: ${b} lies within the building`);
+      // (the rail bridge is 26.25 m long: its parapets reach 13.1 m from its middle)
+      assert.ok(b.every(v => Math.abs(v) < (f === 'rail-bridge.glb' ? 13.2 : 12)), `${f}: ${b} lies within the building`);
     });
   });
 });

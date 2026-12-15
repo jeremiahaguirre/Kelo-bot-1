@@ -55,8 +55,21 @@ function keloCabOf(m) {
       const A = wrap && wrap.userData.anchors;
       if (!A || !A.hpoint) return null;
       const ctl = wrap.userData.controls || {};
-      const C = { m, wrap, A, hand: { l: null, r: null }, pad: {}, steps: [], slide: 0, slid: null, side: -1 };
       m.updateMatrixWorld(true);
+      // Anchors are units at full size. A finished build's staged model is in metres, drawn 1.6x (its world scale
+      // is BUILD_MODEL_SCALE where the vehicle's is 1): every anchor landed 1.6x as far from its origin, the
+      // ultralight's seat 59-62 cm off live. He works in a frame on it at the vehicle's own scale instead.
+      const model = wrap, k = wrap.getWorldScale(_kcbS).x / (m.getWorldScale(_kcbW).x || 1);
+      if (Math.abs(k - 1) > 1e-3) {
+        const F = wrap.children.find(c => c.name === 'keloCab:frame') || new THREE.Object3D();
+        F.name = 'keloCab:frame';
+        F.scale.setScalar(1 / k);
+        F.userData = Object.assign({}, wrap.userData, { keloCabFrame: true });
+        wrap.add(F);
+        m.updateMatrixWorld(true);
+        wrap = F;
+      }
+      const C = { m, wrap, model, A, hand: { l: null, r: null }, pad: {}, steps: [], slide: 0, slid: null, side: -1 };
       const hang = (name, host) => {
         if (!A[name]) return null;
         host = host || keloCabPartOf(wrap, name) || wrap;
@@ -133,7 +146,7 @@ function keloCabSlideSeat(C) {
       if (!C.slide) return;
       C.hp.position.x += C.slide;
       // the seat cushion and back go with him (the model's seat mesh, js/vehicleglb.js keeps its name)
-      const seat = C.wrap.getObjectByName('body_seat') || C.wrap.getObjectByName('body_seat_cloth');
+      const seat = C.model.getObjectByName('body_seat') || C.model.getObjectByName('body_seat_cloth');
       if (seat && seat.parent && !seat.userData.keloSlid) {
         const p = C.wrap.worldToLocal(seat.getWorldPosition(_kcbV));
         p.x += C.slide;

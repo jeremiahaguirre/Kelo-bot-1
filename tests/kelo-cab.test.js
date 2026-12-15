@@ -279,6 +279,22 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     assert.deepEqual(r, { found: true, wrap: true, hands: true });
   });
 
+  it('a finished build drawn in metres at 1.6x (the staged ultralight): every anchor lands where it is at full size', () => {
+    const ctx = setup('?keloadult=1', 'ultralight');
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      truckM.remove(wrap); const mini = new THREE.Group(); mini.add(wrap); truckM.add(mini); delete truckM.userData.keloCab;
+      wrap.scale.setScalar(1.6); truckM.position.set(20, 0, -10); truckM.rotation.y = 0.4; truckM.updateMatrixWorld(true);
+      const C = keloCabOf(truckM), A = wrap.userData.anchors, cm = (a, b) => a.distanceTo(b) / PU * 100;
+      const want = n => truckM.localToWorld(A[n].clone());
+      const steps = C.steps.map(n => cm(C.wrap.localToWorld(A[n].clone()), want(n)));
+      return JSON.stringify({ frame: C.wrap !== wrap, hp: cm(C.hp.getWorldPosition(new THREE.Vector3()), want('hpoint').add(new THREE.Vector3(C.slide, 0, 0).applyQuaternion(truckM.quaternion))), steps: Math.max(0, ...steps), again: keloCabOf(truckM) === C });
+    })()`));
+    assert.ok(r.frame, 'works in a frame at the vehicle scale');
+    assert.ok(r.hp < 0.01, 'H-point ' + r.hp.toFixed(2) + ' cm from where it is at full size');
+    assert.ok(r.steps < 0.01, 'steps ' + r.steps.toFixed(2) + ' cm off');
+    assert.ok(r.again);
+  });
+
   it('a truck without anchors (no GLB yet) is placed exactly as before', () => {
     const ctx = setup('');
     const r = JSON.parse(runInCtx(ctx, `(() => {

@@ -137,7 +137,27 @@ function workshopState() {
       if (!w.kept || typeof w.kept !== 'object' || Array.isArray(w.kept)) w.kept = {};
       // Machine cycles running on the world clock (wsCycleStart): [{ id, key, job, product, title, startAt, durMs, ... }]
       if (!Array.isArray(w.cycles)) w.cycles = [];
+      if (Array.isArray(w.downWait) && w.downWait.some(d => !d || !d.kept)) wsMigrateDownWait(w);
       return w;
+    }
+// Old saves (fix/std-workshop builds before 8d98ff8): a heavy part waiting on the pallet at an upper P/D was
+// still on his put-away list. It is kept where it is (kept, upstairs, off the list); an entry whose part is
+// already on a shelf or gone waits for nothing and goes. Every entry is marked kept, so this runs once.
+function wsMigrateDownWait(w) {
+      if (!w.upstairs || typeof w.upstairs !== 'object' || Array.isArray(w.upstairs)) w.upstairs = {};
+      const list = Array.isArray(state.unstoredItems) ? state.unstoredItems : [];
+      w.downWait = w.downWait.filter(d => {
+        if (!d || typeof d.name !== 'string' || !d.name || !d.pd) return false;
+        if (d.kept) return true;
+        const k = d.name.toLowerCase(), i = list.findIndex(n => String(n).toLowerCase() === k);
+        if (i < 0) return false;
+        list.splice(i, 1);
+        w.kept[k] = (Number(w.kept[k]) || 0) + 1;
+        w.upstairs[k] = (Number(w.upstairs[k]) || 0) + 1;
+        d.kept = true;
+        return true;
+      });
+      if (typeof invalidateStoreCache === 'function') invalidateStoreCache();
     }
 
 // --- Real cycle times, on the world clock --------------------------------------------------------------
@@ -407,7 +427,7 @@ async function wsBringHeavyDown(key, def, job, product) {
       if (!Array.isArray(w.downWait)) w.downWait = [];
       // (on the pallet upstairs now: never in his hands on the stair, nor on the Storehouse run)
       wsKeepHeavyInPlace(product, true);
-      w.downWait.push({ name: product, pd: pd.key, at: Date.now() });
+      w.downWait.push({ name: product, pd: pd.key, at: Date.now(), kept: true });
       const here = w.downWait.filter(d => d && d.pd === pd.key);
       const what = here.length === 1 ? String(here[0].name).replace(/^(an?|the)\s+/i, '') : `${here.length} finished parts`;
       const ok = typeof forkliftNorthPartDown === 'function' ? await forkliftNorthPartDown(pd.key, what) : false;

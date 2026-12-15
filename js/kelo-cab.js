@@ -19,7 +19,7 @@
 // driver's left hand is keloRightHand. A vehicle without anchors is untouched (js/vehicles.js, js/cabs.js).
 
 const KELO_CAB = { inDur: 3.0, outDur: 2.8, perStep: 0.3, rail: 0.15 * 1.6 };
-const keloCab = { last: null, out: null };
+const keloCab = { last: null, out: null, seated: null, on: null, onAt: 0 };
 const _kcbV = new THREE.Vector3(), _kcbW = new THREE.Vector3(), _kcbS = new THREE.Vector3(), _kcbQ = new THREE.Quaternion(), _kcbE = new THREE.Euler(0, 0, 0, 'YXZ');
 const _kcbQ2 = new THREE.Quaternion();
 const _kcbFeet = { L: new THREE.Vector3(), R: new THREE.Vector3(), maxR: 0.985 }, _kcbBrk = new THREE.Vector3(), _kcbGrab = { l: null, r: null };
@@ -318,6 +318,7 @@ if (typeof keloClipRoot === 'function') {
       const pre = _kcbW.copy(P), preYaw = rot.y;
       keloCabBaseRoot(dt);
       const cur = keloClip.cur, L = keloCab.last;
+      if (!state.riding) { keloCab.seated = null; keloCab.on = null; }
       const out = cur && cur.A.name === 'drive' && cur.phase === 'out' && !state.riding && L ? cur : null;
       if (!out) {
         if (keloCab.out) { keloCab.out = null; keloCab.last = null; if (keloReach.fn === keloCabGrabOut) keloReach.fn = null; }
@@ -369,10 +370,22 @@ function keloCabOwnsRoot() {
       return cur.phase === 'in' && Boolean(keloCabRiding());
     }
 
-// He is still climbing into the cab he rides: the vehicle waits for him (js/motion.js keloLocomote)
+// He is still climbing into the cab he rides: the vehicle waits for him (js/motion.js keloLocomote). That
+// starts the moment he gets on, not when the climb clip starts: the first simulation step comes before
+// updateVehicles starts the clip, and moved the vehicle then. Its own parked-machine box (js/machinepark.js)
+// was still an obstacle in that step and pushed it 1.6 m sideways (trial, dump truck). Without a climb
+// clip (no cab, or it never plays) it waits at most KELO_CAB_BOARD_WAIT ms.
+const KELO_CAB_BOARD_WAIT = 1000;
 function keloCabBoarding() {
-      const cur = keloClip.cur;
-      return Boolean(cur && cur.A.name === 'drive' && cur.phase === 'in' && keloCabRiding());
+      const C = keloCabRiding();
+      if (!C) return false;
+      const cur = keloClip.cur, drive = cur && cur.A.name === 'drive';
+      if (drive && cur.phase === 'in') return true;
+      if (drive && cur.phase === 'loop') keloCab.seated = state.riding;
+      if (keloCab.seated === state.riding) return false;
+      const now = Date.now();
+      if (keloCab.on !== state.riding) { keloCab.on = state.riding; keloCab.onAt = now; }
+      return now - keloCab.onAt < KELO_CAB_BOARD_WAIT;
     }
 
 // The cab with anchors he is riding now, if any

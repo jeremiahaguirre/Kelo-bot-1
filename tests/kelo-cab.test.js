@@ -241,6 +241,10 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       state.riding = 'truck'; state.ridingSpeed = 1.5; state.ridingMode = 'land';
       state.targetPos = { x: state.botPos.x + 30 * Math.sin(state.botRotY), z: state.botPos.z + 30 * Math.cos(state.botRotY) };   // (straight ahead)
       const p0 = { ...state.botPos }, yaw0 = state.botRotY, out = [];
+      // (the first step after he gets on comes before updateVehicles starts the climb clip: it waits too)
+      const pre = { ...state.botPos }, preBoarding = keloCabBoarding();
+      keloLocomote(Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z), 1 / 60, T);
+      const preMoved = Math.hypot(state.botPos.x - pre.x, state.botPos.z - pre.z);
       for (let i = 0; i < 420; i++) {
         frame('in');
         const cur = keloClip.cur, boarding = keloCabBoarding();
@@ -249,8 +253,14 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
         out.push({ boarding, phase: cur && cur.phase, moved: Math.hypot(state.botPos.x - before.x, state.botPos.z - before.z) });
       }
       const inF = out.filter(f => f.boarding);
-      return JSON.stringify({ nIn: inF.length, movedIn: Math.max(...inF.map(f => f.moved)), yawIn: Math.abs(state.botRotY - yaw0), after: out.filter(f => !f.boarding && f.phase === 'loop').reduce((a, f) => a + f.moved, 0) });
+      // (no climb clip ever comes: it waits one second at most)
+      state.riding = null; frame('off'); state.riding = 'truck'; const now0 = Date.now(), dn = Date.now; keloClip.cur = null;
+      const w0 = keloCabBoarding(); Date.now = () => now0 + KELO_CAB_BOARD_WAIT + 1; const w1 = keloCabBoarding(); Date.now = dn;
+      return JSON.stringify({ preBoarding, preMoved, w0, w1, nIn: inF.length, movedIn: Math.max(...inF.map(f => f.moved)), yawIn: Math.abs(state.botRotY - yaw0), after: out.filter(f => !f.boarding && f.phase === 'loop').reduce((a, f) => a + f.moved, 0) });
     })()`));
+    assert.ok(r.preBoarding, 'he counts as climbing in from the moment he gets on');
+    assert.equal(r.preMoved, 0, 'the vehicle moved in the step before the climb clip started');
+    assert.ok(r.w0 && !r.w1, 'with no climb clip the vehicle waits one second, then goes: ' + r.w0 + ' ' + r.w1);
     assert.ok(r.nIn > 100, 'he climbed in for ' + r.nIn + ' frames');
     assert.equal(r.movedIn, 0, 'the vehicle moved while he climbed in');
     assert.ok(r.yawIn < 1e-9, 'the vehicle turned while he climbed in');

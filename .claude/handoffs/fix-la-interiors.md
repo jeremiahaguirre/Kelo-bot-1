@@ -16,7 +16,7 @@ Branch from origin/main 97e9355. Proof shots: branch qa-results-la-interiors (qa
 
 ## Open
 - The live clothing proofs ran on a build from before laStockTake; the shared take (laStockTake, laShopVisit) is unit-tested only, not yet live.
-- Garment on body checked by test (parts on keloBody/arms) and a live sleeve; a clear front shot depends on the last run (see qa branch).
+- Live: 3 runs (jacket buy, tee put-back, cream tee buy 300->278) all 0 page errors; shots on qa-results-la-interiors. A clear FRONT shot of the garment on his body is still missing (camera placement in tryon.cjs failed: black/lamp-washed); fix the camera and retake.
 - Kuber car (js/lalife.js, LA life machine) has no headlight light; not touched.
 - "Practising riding the bike" status during an LA walk after laTripTeleport: passed to the LA life machine.
 Commands: npm run test:affected; node --test tests/la-car-lights.test.js tests/la-clothes.test.js tests/la-shop-stock.test.js; npm run build:site && npm run smoke.

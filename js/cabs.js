@@ -202,6 +202,7 @@ function cabBuild(m, v) {
           if (typeof keloWheelCache !== 'undefined') keloWheelCache.delete(m);
         }
         cab.wheel = wh;
+        cab.madeWheel = wh.parent === root ? wh : null;
       } else if (spec.steer === 'bars') {
         const bars = new THREE.Group();
         bars.position.set(0.62, 0.75, 0);
@@ -395,10 +396,25 @@ function cabFrame(now) {
         if (m.userData.cab === undefined) { if (!near) continue; cabBuild(m, v); }
         const cab = m.userData.cab;
         if (!cab) continue;
-        cab.root.visible = near;
+        // (a Blender cab has its own wheel, levers, pedals and dash: the code-made ones, and js/cabdetail.js's,
+        // would sit inside it as duplicates)
+        const glb = cabGlbInterior(m);
+        if (glb !== Boolean(cab.glb)) {
+          cab.glb = glb;
+          if (cab.madeWheel) cab.madeWheel.userData.steeringWheel = !glb;
+          if (typeof keloWheelCache !== 'undefined') keloWheelCache.delete(m);
+        }
+        cab.root.visible = near && !glb;
         if (!near) continue;
         cabUpdate(m, v, cab, riding, dt, now);
       }
+    }
+
+// A Blender cab with its own controls (js/vehicleglb.js anchors with an H-point; the GLB can load after the
+// code-made cab is built). His hands and feet there are js/kelo-cab.js's.
+function cabGlbInterior(m) {
+      const w = m.userData.anchors ? m : (m.children || []).find(c => c.userData && c.userData.anchors);
+      return Boolean(w && w.userData.anchors && w.userData.anchors.hpoint);
     }
 
 function cabUpdate(m, v, cab, riding, dt, now) {
@@ -487,8 +503,8 @@ function cabUpdate(m, v, cab, riding, dt, now) {
       });
       // His hands: on the wheel unless a control is in use on that side ('l'/'r' are his two arms:
       // keloLeftArm hangs on the vehicle's +z side, so a control on -z is reached with keloRightArm)
-      if (riding) {
-        cab.hand.l = cab.hand.r = null;
+      if (riding) cab.hand.l = cab.hand.r = null;
+      if (riding && !cab.glb) {
         ['l', 'r'].forEach(side => {
           let best = null;
           cab.ctrls.forEach(ct => { if (ct.hand === side && ct.active && now - ct.active < 450 && (!best || ct.active > best.active)) best = ct; });

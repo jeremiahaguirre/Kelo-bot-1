@@ -1,27 +1,46 @@
-# Handoff: fix/std-vehicles2 (2026-12-15, third pass)
-Follow GEMINI.md section 3 (Blender rules, no vehicles in the home town) and 4.3/4.5. Commit as jeremiahaguirre, no AI lines, small commits, never main/tags.
-Coordinator session: session_014qc4kKzQXFKHik55Z8pNjP (reports of 10 lines or fewer).
+Follow GEMINI.md section 3 Blender rules and 4.5 owners.
+# Handoff: fix/std-vehicles2 (2026-12-15, round 3) — head e7b04984 + this note; main a14a6860 merged (aacded61)
+Coordinator: session_014qc4kKzQXFKHik55Z8pNjP. Commit as jeremiahaguirre, no AI lines, never main/tags.
 
-## Done this pass (pushed)
-- fix/std-no-snap 5b49a2a: build fix. The no-snap arrivedAt (postoffice.js plus 3 callers in vehicles.js) is renamed keloArrivedAt; main's arrivedAt in landscape.js stays. Dup-name grep empty, build:site ok, test:affected 35 files passed.
-- 115dfd0 town keep-out: drvTownKeepOut (driving.js) blocks the town for drvFindPath (incl. clearAround and bay unblock); manHardGrid(to, from, me) adds it for manPlan/manLoop/legs/manOpenPoseNear. Root cause of item 0: the bay-exit manPlan found a 92-pose loop west along Main Street, round the town and back (124 town frames).
-- a19e8eb boarding: driveVehicle sets state.botRotY = v.rotY + PI/2 for every vehicle (it was only articulated). Before, the mesh snapped to Kelo's walk heading (0 -> -3.90 rad in one frame, into the next bay's trailer).
-- 2f61b32 body clearance: drvSolidWiden(me) = round((half + 0.25 - 0.73)/0.75) cells (it was k-1). The route up the haul road had run 0.07 u from the Workshop wall, the turn target pose was in collision, and manPlan failed at 45k. MAN_VEH_HIT = 1000 in manPoseHits, so the "touch no more than at the start" allowance never trades town-box hits for touching a trailer.
-- 62bf0c3 router: tripOnRoad no longer counts the town as road (only townFootpathAt); tripCanStep refuses a step into the town (tripInTown; leaving from inside is ok; air exempt); drvInTown/drvTownKeepOut use inTownNoVehicles(x,z,0,small) when loaded, else SITE.town with bikes/scooter exempt.
-- Tests: tests/town-keepout.test.js (8; each new one fails before its fix). test:affected 60 files passed at each step.
+## Done (pushed)
+- 17dd7c40 build fix: postoffice.js arrivedAt -> keloArrivedAt (clashed with main's landscape.js arrivedAt). Dup-name grep empty.
+- 0cee2271 + 6a84669d haul hold: haulDirtRunning (vehicles.js) is read by keloIsFree, the busy watchdog's realJob list and
+  directKeloToActivity (agent.js). Cause found: the watchdog cleared the dig's isPracticing after 45 s of loading/riding,
+  then a free-time pick sent him to NetNode. tests/haul-hold.test.js fails on main too (same takeover there, unit test only).
+- e7b04984 haul: a lake-fill drive that stops short returns 0 (it credited 4 loads with the dirt still in the truck).
+- 33bbb1e0 walkTo (landscape.js) arrives only at its own spot (was arrivedAt(state.targetPos), i.e. compared with itself).
+- ae6c4a71 tests/board-near.test.js: boards only from beside the vehicle (already fixed here by 59061956; fails on main).
+- 527e9971 DRV_WIDTH_M.boat = 1.52 (V1260 beam; drvSize caches the first measure). drvSize/parkBody already measure in
+  the vehicle's own frame (mesh rotated to 0 before Box3).
+- fc066057 forklift: forkliftFetchPoCrate (forklift.js) fetches a crate from SITE.poCratePad from the yard side only
+  (via the turning circle, forks west over the pallet, tripReverse straight back, to hangar parking bay 1); a carry that
+  stops short keeps v.flCrate. tests/po-crate-forklift.test.js (4). Uses the pad only if present (buildings branch).
+- qa-tools 1d8f137d harness: haul machines stay at the setup spots (pile.x-4.2 put the excavator over the hole: walk 'no
+  way through', haul 0); prints loads, per-frame jump, titles with flags, last refused walk; new 'crate' scenario.
+- GEMINI.md status 4f295e24. test:affected 80 files passed at e7b04984.
 
-## Live results (scratchpad probe qa/turnout3.js; NO=n fills n other bays)
-- 2 bays filled (2f61b32 + a19e8eb): reached (8.3,-150), 0 town frames, 0 body contacts at 0 and 0.25 u margin, 0 page errors.
-- All 6 filled: gives up in bay 'no-room-to-turn', 0 contacts. Yard numbers (sent): bays 7.0 u x 3.4 u apart, pickup 7.47x2.70 u, turnR 4.63, side gap to the boat trailer 0.93 u, end gap to the next column 1.6 u (0.16 u trailer to trailer), clear radius at the bay 2.28 u against 5.98 (loop) / 5.09 (3-point). The buildings machine owns the yard layout.
-
-## Item 2: no-snap reruns on a local trial (scratchpad/trial, not pushed)
-Trial = vehicles2 + no-snap 5b49a2a + blender-vehicles + cherry-picks b1f4261, 58fb502 (TOWN_ZONE, pit at (0,-35)).
-Conflicts: vehicles.js driveVehicle (kept vehicles2's posed drive; its 600 s / 40 s no-progress wait covers no-snap's keloWalkTo), welding.js comment (ours), GEMINI.md (ours).
-- Run 1 (before cherry-picks, harness dig (12,-14) in town): haul 0, vehicle disposed false, page errors none.
-- Run 2: harness dig moved to (-20,-42) (18.7 u from any obstacle, grade 0.036, 21 u from the pit); machines start at ex (-14,-40), truck (-10,-45); Kelo at (-16,-38). Harness change pushed: qa-tools 2688958.
-- Run 2 result: vehicle disposed TRUE (was false), page errors none. haul STILL 0: dirtDisposed 0, speech "I can't find a way through there, so I'll stop here." (a walkGiveUp while walking), page errors none. TRACED (scratchpad qa/haultrace.js, same setup, trial build): the walk to the excavator, the drive to the dig, the walk to the truck and the drive to the pile all worked; 'Loading dirt into the dump truck' at 597 s. At 665 s, while he was still riding the truck (state.riding set), moodTitle became 'NetNode Internet Cafe' and the route goal became (1.3, 6.4), in town. drvFindPath refused it (found false, 'blocked'), then walkBlocked why 'no-path', and haulDirt returned 0. Some other routine set state.targetPos during the haul. Next: find who calls the NetNode visit (customPlaceName / TOWN_LOCATIONS netnode) while haulDirt holds the truck. The harness sets isPracticing=true, and haulDirt may not hold isBusy across the load-to-pit gap. Check against main too (it may be no-snap or the trial only).
+## Live (local trials in scratchpad, not pushed)
+- trial = vehicles2 + no-snap 5b49a2a + blender-vehicles 12cf366f + b1f4261 + 58fb502. trial2 = trial + fix/std-blender-buildings 3df0c6e
+  (conflicts: farmland.js kept main's numbers; sitedata/vehicles/LICENSES both sides).
+- Crate (trial2): crate lifted and set down in the hangar at (33.7,-12.2), 394 s, 0 town frames, 0 page errors, max
+  per-frame move 2.69 u at ~0.56 fps (not separated from speed: unverified as no-jump).
+- Haul (trial, harness fixed): 4 loads loaded, then the 25% landfill branch: lake drive blocked ('The way is blocked'),
+  dirtDisposed 0 (now returns 0 by e7b04984). 0 page errors. Truck drive to the pile stopped short 'no-room-to-turn' at
+  (-13.6,-35.1) (truck parked at (-14.3,-30.5)); keloPathDetours shows biggestJump 14.2 u on that drive (travelled 3.7 of
+  10.8): possible teleport, NOT traced. Kelo's own max per-frame move 3.34 u during 'Loading' (unboard/board?): not traced.
+- Round 2 "vehicle disposed TRUE": the 'vehicle' scenario calls disposeItem('Excavator'); TRUE = he threw it away as
+  told. The excavator leaving the list there is the test's purpose, not a vanished vehicle (read in qa/harness.js, not rerun).
 
 ## Next
-1. Fix the haul hijack (see run 2: a NetNode visit took over the target in mid-haul), then rerun haul on the trial.
-2. Pit/haul (old item 2): 4 loads tipped, disposed true, excavator by low-loader.
-3. Old items: long tracked moves by low-loader, quarry plant setup, deck widths, forklift charger pose.
+1. Trace the 14.2 u jump on 'Driving the dump truck to the dirt pile' (keloPathDetours entry, kind 'trip'; driving.js /
+   vehicles.js driveVehicle posed path) and the 'no-room-to-turn' stop; then rerun haul until it tips at the pit
+   (force the pit: Math.random stub or startLandFill=undefined in the harness evaluate). Need: loads tipped, dirtDisposed.
+2. Yard (Jeremiah chose option B: 6 u aisle z -2.9..3.1, 2 bays in the south strip to x 35.5; buildings machine
+   session_014qc4kGTnSFgXt8VWJUthuS builds it). After it lands: one check a pickup enters, parks in each bay and leaves
+   (turn r 5.98 loop / 5.09 3-point). Re-check forkliftFetchPoCrate's aisle/turn numbers against the new layout.
+3. Old items: excavator by low-loader, long tracked moves, quarry plant setup, deck widths, forklift charger pose.
+
+## Commands
+- Harness: git archive origin/qa-tools qa | tar -x -C <scratch>; cd <scratch>/qa;
+  KELO_ROOT=<trial> PORT=8931 timeout 3400 node harness.js haul   (crate: same with 'crate', trial2)
+- Tests: npm run test:affected; node --test tests/haul-hold.test.js tests/po-crate-forklift.test.js

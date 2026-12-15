@@ -131,8 +131,13 @@ async function dumpIntoLake(truck, amount) {
       if (!f) return false;
       // (backed up to the water: the drive ends lined up, tailgate to the fill, js/manoeuvre.js; the truck is never
       // spun round where it stands, that was a jump of up to 180 degrees in one frame)
-      const at = landFillTipSpot(f);
-      if ((await driveVehicle(truck, at, 'Driving the dirt down to the lake to make new land', { rotY: landFillTipRotY(f, at) })) === false) return false;
+      // (where the whole truck stands on ground it may drive, its tailgate toward the fill: the shore right at the
+      // water is too steep for it, live at x 24 'stop-slope' 2.5 u short of the old spot; as at the pit, js/vehicles.js)
+      const tkLen = typeof drvSize === 'function' && vehicleMeshes[truck.id] ? drvSize(truck, vehicleMeshes[truck.id]).len : 7;
+      const rimR = f.r + tkLen / 2 + 0.4;
+      const pose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(truck, f, rimR, rimR + 5, (x, z) => Math.atan2(x - f.x, z - f.z), truck) : null;
+      const at = pose ? { x: pose.x, z: pose.z } : landFillTipSpot(f);
+      if ((await driveVehicle(truck, at, 'Driving the dirt down to the lake to make new land', { rotY: pose ? pose.h - Math.PI / 2 : landFillTipRotY(f, at) })) === false) return false;
       const tMesh = vehicleMeshes[truck.id];
       const bed = tMesh && tMesh.userData.bed;
       const tip = (a) => { if (bed) bed.rotation.z = a; };

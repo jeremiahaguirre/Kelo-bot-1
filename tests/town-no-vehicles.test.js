@@ -64,9 +64,24 @@ test('the vehicle yard, the e-scooter dock and the Disposal Pit are outside the 
   assert.ok(!inZone(pit[0] - pit[2] - 4.4, pit[1] + 1, 1.5), 'the dump truck\'s spot');
 });
 
-test('bikes and e-scooters follow one flag', () => {
-  const { inZone, zone } = load();
-  assert.strictEqual(typeof zone.smallVehicles, 'boolean');
-  assert.strictEqual(inZone(0, 0, 0, true), zone.smallVehicles);
-  assert.strictEqual(inZone(0, 0, 0, false), true);
+test('bikes and the e-scooter may ride the town footpaths (Jeremiah: "bikes can use footpaths"); nothing else may', () => {
+  const { roads, inZone, zone } = load();
+  assert.strictEqual(zone.smallVehicles, false);
+  const paths = roads.filter(r => r.walkOnly || r.kind === 'path');
+  assert.strictEqual(paths.map(r => r.id).sort().join(), ['garden_lane', 'main_street', 'netnode_lane', 'shore_promenade'].join());
+  let inTown = 0;
+  paths.forEach(r => samples(r).forEach(([x, z]) => {
+    if (!inZone(x, z)) return;
+    inTown++;
+    assert.strictEqual(inZone(x, z, 0, true), false, `a bike may ride ${r.id} at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+    assert.strictEqual(inZone(x, z, 0, false), true, `no car on ${r.id} at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+  }));
+  assert.ok(inTown > 100, `footpath samples in town: ${inTown}`);
+  // off the footpaths (a lawn between Main Street and the shore) bikes count as vehicles too
+  const lawn = [-20, -1];
+  assert.ok(!paths.some(r => near(r, lawn[0], lawn[1]) < r.w / 2), 'the lawn spot is off every path');
+  assert.strictEqual(inZone(lawn[0], lawn[1], 0, true), true);
+  // and outside the town nothing is in the zone
+  assert.strictEqual(inZone(40, 40, 0, true), false);
+  assert.strictEqual(inZone(40, 40, 0, false), false);
 });

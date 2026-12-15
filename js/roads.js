@@ -53,12 +53,23 @@ const KELO_ROADS = [
 ];
 
 // Is (x, z) in the town no vehicle drives or parks in (SITE.townNoVehicles; pad grows it)? `small`: a
-// bike or an e-scooter, which counts only while the zone's smallVehicles flag is on.
+// bike or an e-scooter. While the zone's smallVehicles flag is off (Jeremiah, 2026-12-15: "bikes can use
+// footpaths") those may be on a town footpath (townFootpathAt) and count as vehicles everywhere else in town.
 const TOWN_NO_VEHICLES = SITE.townNoVehicles;
 function inTownNoVehicles(x, z, pad = 0, small = false) {
       const T = TOWN_NO_VEHICLES;
-      if (small && !T.smallVehicles) return false;
-      return x > T.minX - pad && x < T.maxX + pad && z > T.minZ - pad && z < T.maxZ + pad;
+      const inside = x > T.minX - pad && x < T.maxX + pad && z > T.minZ - pad && z < T.maxZ + pad;
+      if (!inside || !small || T.smallVehicles) return inside;
+      return !townFootpathAt(x, z);
+    }
+
+// The footpath (walk-only street or path) at (x, z), or null: where bikes and the e-scooter may ride in town
+function townFootpathAt(x, z) {
+      for (const r of KELO_ROADS) {
+        if (!r.walkOnly && r.kind !== 'path') continue;
+        if (roadCentreDistance(r, x, z) < r.w / 2) return r;
+      }
+      return null;
     }
 
 // Distance from (x, z) to a road's centre line

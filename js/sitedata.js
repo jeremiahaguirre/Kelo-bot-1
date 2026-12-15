@@ -35,8 +35,10 @@ const SITE = {
   // Where no vehicle drives or parks (Jeremiah, 2026-12-15): the town from West Road's end to the Post
   // Office, the shore to behind the north row. The vehicle yard (x 17.4 on), the Town bypass (its north
   // leg from x 14.2, its west leg from z -25.2) and the Post Office's crate pad lie outside it.
-  // smallVehicles: whether bikes and e-scooters count as vehicles here (Jeremiah to decide; strict for now).
-  townNoVehicles: { minX: -34, maxX: 14.1, minZ: -24, maxZ: 7.8, smallVehicles: true },
+  // smallVehicles: whether bikes and e-scooters count as vehicles everywhere here. Jeremiah, 2026-12-15:
+  // "bikes can use footpaths", so false: they may ride the town's footpaths (Main Street and the paths,
+  // townFootpathAt in js/roads.js) and stay off everything else in town; every other vehicle stays out.
+  townNoVehicles: { minX: -34, maxX: 14.1, minZ: -24, maxZ: 7.8, smallVehicles: false },
   layout: {
     house: { x: -9.5, z: -15.2 }, storehouse: { x: 9.6, z: -14.9 }, weld: { x: 50.7, z: -24.7 }, workBench: { x: 56.3, z: -23.3 },
     museum: { x: -23, z: -15.5 }, windSock: { x: -36, z: -2.5 }, stove: { x: -15.6, z: -12.6 }, campfire: { x: -33, z: -12.5 },

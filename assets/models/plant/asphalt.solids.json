@@ -1,0 +1,383 @@
+{
+ "bounds": [
+  [
+   -23.043731689453125,
+   0.0,
+   -22.3700008392334
+  ],
+  [
+   20.8700008392334,
+   12.200000762939453,
+   3.1500000953674316
+  ]
+ ],
+ "far": "asphalt-far.glb",
+ "labels": {
+  "ac_tank_solid": "Bitumen tank (heated, 30,000 gal / 113,600 L)",
+  "baghouse_ladder": "Baghouse ladder",
+  "baghouse_solid": "Baghouse dust collector (pulse jet, 260 bags, about 21,000 CFM)",
+  "breeching": "Feed and exhaust breeching (aggregate in, exhaust out to the baghouse)",
+  "burner": "Burner (oil or gas, at the drum's hot end)",
+  "charging_belt": "Inclined charging conveyor",
+  "charging_bent_solid": "Charging conveyor support",
+  "coldbin1_solid": "Cold feed bin: 19 mm crushed stone (2.9 x 3.0 m)",
+  "coldbin2_solid": "Cold feed bin: 10 mm chips (2.9 x 3.0 m)",
+  "coldbin3_solid": "Cold feed bin: manufactured sand (2.9 x 3.0 m)",
+  "coldbin4_solid": "Cold feed bin: 19 mm crushed stone (2.9 x 3.0 m)",
+  "control_solid": "Asphalt plant control house (control cab on the chassis)",
+  "diesel_tank_solid": "Burner diesel tank (4,000 L)",
+  "drag_slat": "Drag slat conveyor (hot mix up to the silo)",
+  "drum_chassis_solid": "Plant chassis (drum, burner and control cab)",
+  "fan_stack_round": "Exhaust fan and stack",
+  "feeders": "Cold feed: feeder belts and the collecting conveyor",
+  "heater_solid": "Hot-oil heater (for the bitumen tank)",
+  "silo": "Hot storage silo (90 t, heated, insulated)",
+  "silo_ladder": "Silo ladder",
+  "silo_leg1_solid": "Hot storage silo leg (north side of the load lane)",
+  "silo_leg2_solid": "Hot storage silo leg (north side of the load lane)",
+  "silo_leg3_solid": "Hot storage silo leg (south side of the load lane)",
+  "silo_leg4_solid": "Hot storage silo leg (south side of the load lane)",
+  "slat_bent_solid": "Drag slat support",
+  "slat_foot_solid": "Drag slat boot (under the drum discharge)"
+ },
+ "marks": {
+  "baghouse": {
+   "what": "work: the baghouse (ladder foot, hopper doors)",
+   "x": 2.8,
+   "y": 0.0,
+   "z": -22.65
+  },
+  "bay": {
+   "what": "drive: a truck stops here, its box under the gate",
+   "x": 0.0,
+   "y": 0.0,
+   "z": -0.0
+  },
+  "bins": {
+   "what": "work: load the cold-feed bins with the loader (north side)",
+   "x": -16.8,
+   "y": 0.0,
+   "z": -19.5
+  },
+  "burner": {
+   "what": "work: the burner (nozzle, blower, fuel train)",
+   "x": 9.57,
+   "y": 0.0,
+   "z": -14.6
+  },
+  "burner_light": {
+   "what": "fx: the burner's light",
+   "x": 8.37,
+   "y": 2.7,
+   "z": -15.8
+  },
+  "control": {
+   "what": "work: the control cab (foot of its steps)",
+   "x": 6.7,
+   "y": 0.0,
+   "z": -11.2
+  },
+  "drum": {
+   "what": "work: the drum (riding rings, trunnions, flights)",
+   "x": 3.6,
+   "y": 0.0,
+   "z": -14.7
+  },
+  "gate": {
+   "what": "fx: hot mix drops from the gate (4.3 m over the lane)",
+   "x": 0.0,
+   "y": 4.3,
+   "z": -0.0
+  },
+  "heater": {
+   "what": "work: the hot-oil heater and the tank's valves",
+   "x": 20.17,
+   "y": 0.0,
+   "z": -9.65
+  },
+  "heater_flue": {
+   "what": "fx: the heater's exhaust",
+   "x": 20.17,
+   "y": 4.16,
+   "z": -7.0
+  },
+  "ladder_baghouse_foot": {
+   "what": "climb: onto the baghouse",
+   "x": 3.6,
+   "y": 0.0,
+   "z": -22.25
+  },
+  "ladder_baghouse_top": {
+   "what": "climb: the baghouse roof (bag rows, pulse valves)",
+   "x": 3.6,
+   "y": 6.6,
+   "z": -21.0
+  },
+  "ladder_silo_foot": {
+   "what": "climb: up the silo",
+   "x": 3.05,
+   "y": 0.0,
+   "z": -2.75
+  },
+  "ladder_silo_top": {
+   "what": "climb: the silo roof (batcher, level sensors)",
+   "x": 1.0,
+   "y": 10.45,
+   "z": 0.6
+  },
+  "screen": {
+   "what": "work: the scalping screen and the charging belt's head",
+   "x": -2.6,
+   "y": 0.0,
+   "z": -18.6
+  },
+  "silo": {
+   "what": "work: the silo (ladder foot)",
+   "x": 3.65,
+   "y": 0.0,
+   "z": -3.35
+  },
+  "silo_top": {
+   "what": "fx: blue smoke from the silo top",
+   "x": 0.0,
+   "y": 11.55,
+   "z": -0.0
+  },
+  "stack_top": {
+   "what": "fx: steam from the stack",
+   "x": 9.6,
+   "y": 12.4,
+   "z": -20.6
+  },
+  "stockpile": {
+   "what": "work: aggregate stockpiles for the cold feed",
+   "x": -27.0,
+   "y": 0.0,
+   "z": -14.0
+  },
+  "tank_vent": {
+   "what": "fx: the tank vent",
+   "x": 12.0,
+   "y": 4.36,
+   "z": -7.0
+  }
+ },
+ "model": "asphalt.glb",
+ "solids": [
+  {
+   "d": 3.225,
+   "label": "Bitumen tank (heated, 30,000 gal / 113,600 L)",
+   "piece": "ac_tank_solid",
+   "round": false,
+   "w": 16.67,
+   "x": 12.335,
+   "y0": 0.0,
+   "y1": 4.08,
+   "z": -7.043
+  },
+  {
+   "d": 2.85,
+   "label": "Baghouse dust collector (pulse jet, 260 bags, about 21,000 CFM)",
+   "piece": "baghouse_solid",
+   "round": false,
+   "w": 7.55,
+   "x": 3.95,
+   "y0": 0.0,
+   "y1": 6.6,
+   "z": -20.3
+  },
+  {
+   "d": 1.4,
+   "label": "Charging conveyor support",
+   "piece": "charging_bent_solid",
+   "round": false,
+   "w": 0.2,
+   "x": -6.82,
+   "y0": 0.0,
+   "y1": 2.227,
+   "z": -15.825
+  },
+  {
+   "d": 3.5,
+   "label": "Cold feed bin: 19 mm crushed stone (2.9 x 3.0 m)",
+   "piece": "coldbin1_solid",
+   "round": false,
+   "w": 3.3,
+   "x": -21.15,
+   "y0": 0.0,
+   "y1": 3.904,
+   "z": -15.0
+  },
+  {
+   "d": 3.5,
+   "label": "Cold feed bin: 10 mm chips (2.9 x 3.0 m)",
+   "piece": "coldbin2_solid",
+   "round": false,
+   "w": 3.3,
+   "x": -18.25,
+   "y0": 0.0,
+   "y1": 3.904,
+   "z": -15.0
+  },
+  {
+   "d": 3.5,
+   "label": "Cold feed bin: manufactured sand (2.9 x 3.0 m)",
+   "piece": "coldbin3_solid",
+   "round": false,
+   "w": 3.3,
+   "x": -15.35,
+   "y0": 0.0,
+   "y1": 3.904,
+   "z": -15.0
+  },
+  {
+   "d": 3.5,
+   "label": "Cold feed bin: 19 mm crushed stone (2.9 x 3.0 m)",
+   "piece": "coldbin4_solid",
+   "round": false,
+   "w": 3.3,
+   "x": -12.45,
+   "y0": 0.0,
+   "y1": 3.904,
+   "z": -15.0
+  },
+  {
+   "d": 3.886,
+   "label": "Asphalt plant control house (control cab on the chassis)",
+   "piece": "control_solid",
+   "round": false,
+   "w": 2.6,
+   "x": 6.2,
+   "y0": 0.0,
+   "y1": 4.025,
+   "z": -13.657
+  },
+  {
+   "d": 1.2,
+   "label": "Burner diesel tank (4,000 L)",
+   "piece": "diesel_tank_solid",
+   "round": false,
+   "w": 3.6,
+   "x": 15.3,
+   "y0": 0.0,
+   "y1": 1.5,
+   "z": -19.6
+  },
+  {
+   "d": 3.2,
+   "label": "Plant chassis (drum, burner and control cab)",
+   "piece": "drum_chassis_solid",
+   "round": false,
+   "w": 15.5,
+   "x": 4.95,
+   "y0": 0.0,
+   "y1": 3.888,
+   "z": -17.0
+  },
+  {
+   "d": 2.3,
+   "label": "Exhaust fan and stack",
+   "piece": "fan_stack_round",
+   "round": true,
+   "w": 2.824,
+   "x": 8.631,
+   "y0": 0.25,
+   "y1": 12.2,
+   "z": -19.9
+  },
+  {
+   "d": 3.0,
+   "label": "Hot-oil heater (for the bitumen tank)",
+   "piece": "heater_solid",
+   "round": false,
+   "w": 1.47,
+   "x": 20.135,
+   "y0": 1.1,
+   "y1": 4.06,
+   "z": -7.0
+  },
+  {
+   "d": 0.8,
+   "label": "Hot storage silo leg (north side of the load lane)",
+   "piece": "silo_leg1_solid",
+   "round": false,
+   "w": 0.8,
+   "x": -2.0,
+   "y0": 0.0,
+   "y1": 6.6,
+   "z": -2.75
+  },
+  {
+   "d": 0.8,
+   "label": "Hot storage silo leg (north side of the load lane)",
+   "piece": "silo_leg2_solid",
+   "round": false,
+   "w": 0.8,
+   "x": 2.0,
+   "y0": 0.0,
+   "y1": 6.6,
+   "z": -2.75
+  },
+  {
+   "d": 0.8,
+   "label": "Hot storage silo leg (south side of the load lane)",
+   "piece": "silo_leg3_solid",
+   "round": false,
+   "w": 0.8,
+   "x": -2.0,
+   "y0": 0.0,
+   "y1": 6.6,
+   "z": 2.75
+  },
+  {
+   "d": 0.8,
+   "label": "Hot storage silo leg (south side of the load lane)",
+   "piece": "silo_leg4_solid",
+   "round": false,
+   "w": 0.8,
+   "x": 2.0,
+   "y0": 0.0,
+   "y1": 6.6,
+   "z": 2.75
+  },
+  {
+   "d": 0.6,
+   "label": "Drag slat support",
+   "piece": "slat_bent_solid",
+   "round": false,
+   "w": 2.2,
+   "x": 0.0,
+   "y0": 0.0,
+   "y1": 5.095,
+   "z": -8.148
+  },
+  {
+   "d": 1.6,
+   "label": "Drag slat boot (under the drum discharge)",
+   "piece": "slat_foot_solid",
+   "round": false,
+   "w": 1.4,
+   "x": 0.0,
+   "y0": 0.0,
+   "y1": 1.4,
+   "z": -14.5
+  }
+ ],
+ "spec": {
+  "bin_d_m": 3.0,
+  "bin_height_m_est": 3.9,
+  "bin_w_m": 2.9,
+  "bins": 4,
+  "drum_dia_m": 1.52,
+  "drum_len_m": 9.14,
+  "gate_clearance_m_est": 4.3,
+  "silo_dia_m_est": 3.66,
+  "source": "Astec Vantage (V140) brochure 2021 / product page; tank size from Hy-Way CTT-30 (est.); est. where noted",
+  "stack_top_m_est": 12.2,
+  "tank_m_est": [
+   16.87,
+   3.3,
+   4.06
+  ]
+ }
+}

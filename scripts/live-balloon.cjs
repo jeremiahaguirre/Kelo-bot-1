@@ -16,6 +16,7 @@ server.listen(PORT, async () => {
     const cdp = await p.context().newCDPSession(p); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
     const errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.goto(`http://localhost:${PORT}/?keloadult=1`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
+    if (process.env.NEAR) await p.evaluate(n => { window.NEAR = n; }, +process.env.NEAR);
     if (process.env.DUMP) await p.evaluate(d => { window.DUMP = d.split(',').map(r => { const o = /^out\+/.test(r); return [...r.replace(/^out\+/, '').split('-').map(Number), o]; }); }, process.env.DUMP);
     const out = await p.evaluate(async () => {
       decideNextAction = async () => {}; scheduleReturnHome = () => {};
@@ -26,6 +27,9 @@ server.listen(PORT, async () => {
       for (let i = 0; i < 200 && !keloIsFree(); i++) await new Promise(r => setTimeout(r, 100));
       const v = registerVehicle('Hot Air Balloon'); if (!v) return { err: 'no balloon type' };
       v.fuel = 100;
+      // (NEAR=<m>: he starts that far from its boarding spot, so the 120 m walk over (it timed out live, "I can't get
+      // over to the Hot Air Balloon") is not part of the run; a setup aid, the climb itself is his own)
+      if (window.NEAR) { const bs = boardingSpot(v), a = Math.atan2(bs.z - v.z, bs.x - v.x); state.botPos = { x: bs.x + Math.cos(a) * window.NEAR * 1.6, z: bs.z + Math.sin(a) * window.NEAR * 1.6 }; keloGroup.position.x = state.botPos.x; keloGroup.position.z = state.botPos.z; await new Promise(r => setTimeout(r, 1500)); }
       let wrap = null;
       for (let i = 0; i < 600 && !wrap; i++) { const m = vehicleMeshes[v.id]; if (m) m.traverse(o => { if (!wrap && o.userData && o.userData.anchors && o.userData.anchors.stand) wrap = o; }); if (!wrap) await new Promise(r => setTimeout(r, 100)); }
       if (!wrap) return { err: 'no balloon GLB marks' };

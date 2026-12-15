@@ -18,26 +18,28 @@
 
 const ROAD_CURB_H = 0.24;   // kerb height: 0.15 m at 1.6 units a metre (it was 0.13 units, 8 cm)
 const MAIN_STREET = { z: -7.4, w: 4.4, x0: -34, x1: 14.8 };   // (it turns south into the yard short of the Disposal Pit)
+// Real widths (1.6 units a metre): two-lane roads 6.5 m (10.4 units, two 3.25 m lanes), single lanes 3.5 m
+// (5.6), turning pads as laid out
 const KELO_ROADS = [
   { id: 'main_street', name: 'Main Street', kind: 'gravel', w: MAIN_STREET.w,
     pts: [[MAIN_STREET.x0, MAIN_STREET.z], [MAIN_STREET.x1, MAIN_STREET.z], [17.8, -3.6]] },
   { id: 'shore_promenade', name: 'Shore Promenade', kind: 'path', w: 2.4, pts: [[-24, 6.5], [19, 6.5]] },
   { id: 'garden_lane', name: 'Garden Lane', kind: 'path', w: 1.6, pts: [[-13.4, -5.2], [-13.4, 5.3]] },
   { id: 'netnode_lane', name: 'NetNode Lane', kind: 'path', w: 2.0, pts: [[4.65, -5.2], [4.65, 5.4]] },
-  { id: 'workshop_road', name: 'Workshop Road', kind: 'gravel', w: 4.2, pts: [[30.5, 2.6], [33, 5.2], [56.5, 5.2], [65, 5.2]] },
+  { id: 'workshop_road', name: 'Workshop Road', kind: 'gravel', w: 5.6, pts: [[30.5, 2.6], [33, 5.2], [56.5, 5.2], [65, 5.2]] },
   // The way over the range (pathPassRoute, js/scene.js). `through`: nothing parks on it (reparkOldVehicles).
-  { id: 'haul_road', name: 'Haul road over the pass', kind: 'gravel', w: 4.2, through: true, pts: [[65, 5.2], [65.2, -8], [65.5, -26]] },
+  { id: 'haul_road', name: 'Haul road over the pass', kind: 'gravel', w: 5.6, through: true, pts: [[65, 5.2], [65.2, -8], [65.5, -26]] },
   // North yard (owner, 2026-11-12): a paved two-lane road through the pass cut, the street along the
   // garage hall's doors and the big hangar's back, the lane between the two buildings, and the north
   // apron past the hangar's door and the hall's back door to the runway field's taxiway
   { id: 'pass_road', name: 'Pass Road', kind: 'paved', w: 5.2, through: true, pts: [[65.5, -26], [63.5, -44], [62, -62], [62, -106]] },
-  { id: 'yard_street', name: 'Yard Street', kind: 'paved', w: 5.6, through: true, pts: [[18, -106], [106, -106]] },
-  { id: 'hangar_lane', name: 'Hangar Lane', kind: 'paved', w: 5.2, through: true, pts: [[68, -106], [68, -150]] },
-  { id: 'north_apron', name: 'North Apron', kind: 'paved', w: 5.6, through: true, pts: [[50, -150], [84, -150]] },
+  { id: 'yard_street', name: 'Yard Street', kind: 'paved', w: 10.4, through: true, pts: [[18, -106], [106, -106]] },
+  { id: 'hangar_lane', name: 'Hangar Lane', kind: 'paved', w: 10.4, through: true, pts: [[68, -106], [68, -150]] },
+  { id: 'north_apron', name: 'North Apron', kind: 'paved', w: 10.4, through: true, pts: [[50, -150], [84, -150]] },
   // Heavy machines (js/machinepark.js, js/driving.js): a lane from the Machine Park's west bays along the
   // south edge of the runway field's keep-off to the North Apron, and gravel turning pads where a
   // real-size machine had no room to turn: Yard Street's west end and two beside the Pass Road
-  { id: 'park_lane', name: 'Park Lane', kind: 'gravel', w: 5, through: true, pts: [[10, -151], [16, -146.5], [46, -146.5], [51, -149.5]] },
+  { id: 'park_lane', name: 'Park Lane', kind: 'gravel', w: 5.6, through: true, pts: [[10, -151], [16, -146.5], [46, -146.5], [51, -149.5]] },
   { id: 'yard_street_pad', name: 'Yard Street turning pad', kind: 'gravel', w: 10, through: true, pts: [[12, -106], [22, -106]] },
   { id: 'pass_pad_north', name: 'Pass Road turning pad', kind: 'gravel', w: 9, through: true, pts: [[53, -58], [60, -58]] },
   { id: 'pass_pad_south', name: 'Pass foot turning pad', kind: 'gravel', w: 7, through: true, pts: [[54, -21.5], [60.5, -21.5]] },

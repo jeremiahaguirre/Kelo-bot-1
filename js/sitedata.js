@@ -116,16 +116,18 @@ const SITE = {
     { id: 'quarryYard', minX: -262, maxX: -150, minZ: -212, maxZ: -160, y: 0.6, blend: 22 },
     { id: 'helipad', minX: 180, maxX: 230, minZ: -207, maxZ: -157, y: 0.1, blend: 20 }
   ],
-  // Roads he didn't build (the valley's own): main road 7.5 m (12 units), haul roads 10 m (16 units)
+  // Roads he didn't build (the valley's own), at real widths (1.6 units a metre): two-lane roads 6.5 m
+  // (10.4 units: two 3.25 m lanes, a rural two-lane road), single-lane roads 3.5 m (5.6), the quarry haul
+  // road and Farm Road 5 m (8)
   roads: [
     { id: 'west_road', name: 'West Road', kind: 'paved', w: 7.2, through: true, pts: [[-34, -7.4], [-60, -9], [-84, -14]] },
     { id: 'quarry_road', name: 'Quarry Haul Road', kind: 'gravel', w: 8.0, through: true, pts: [[-84, -14], [-130, -40], [-150, -100], [-160, -150], [-170, -165]] },
-    { id: 'balloon_lane', name: 'Balloon Field Lane', kind: 'gravel', w: 4.2, pts: [[-84, -14], [-90, -32]] },
-    { id: 'east_road', name: 'East Road', kind: 'paved', w: 7.2, through: true, pts: [[65, 5.2], [92, 2], [112, -12], [132, -22]] },
-    { id: 'farm_road', name: 'Farm Road', kind: 'gravel', w: 6.4, through: true, pts: [[298, -22], [312, -24]] },
+    { id: 'balloon_lane', name: 'Balloon Field Lane', kind: 'gravel', w: 5.6, pts: [[-84, -14], [-90, -32]] },
+    { id: 'east_road', name: 'East Road', kind: 'paved', w: 10.4, through: true, pts: [[65, 5.2], [92, 2], [112, -12], [132, -22]] },
+    { id: 'farm_road', name: 'Farm Road', kind: 'gravel', w: 8.0, through: true, pts: [[298, -22], [312, -24]] },
     { id: 'plant_loop', name: 'Plant truck loop (one way)', kind: 'paved', w: 11, through: true, oneWay: true, pts: [[132, -22], [146, -22], [146, -57.45], [292, -57.45], [292, -22], [146, -22]] },
-    { id: 'plant_exit', name: 'Plant exit to Farm Road', kind: 'paved', w: 7.2, through: true, pts: [[292, -22], [298, -22]] },
-    { id: 'helipad_lane', name: 'Helipad Lane', kind: 'paved', w: 5.2, pts: [[106, -106], [140, -120], [182, -170]] }
+    { id: 'plant_exit', name: 'Plant exit to Farm Road', kind: 'paved', w: 10.4, through: true, pts: [[292, -22], [298, -22]] },
+    { id: 'helipad_lane', name: 'Helipad Lane', kind: 'paved', w: 10.4, pts: [[106, -106], [140, -120], [182, -170]] }
   ]
 };
 

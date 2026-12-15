@@ -12,6 +12,9 @@ Start with `GEMINI.md` sections 3–5 (standards, process, current status). `.cl
 - [`.claude/handoff.md`](.claude/handoff.md) — Detailed architecture notes, module boundaries, and system behaviors across Valley, LA, Desktop, and Mobile.
 - [`DESIGN.md`](DESIGN.md), [`BRAIN.md`](BRAIN.md), [`GOALS.md`](GOALS.md), [`docs/BUILD.md`](docs/BUILD.md), [`docs/MOBILE.md`](docs/MOBILE.md) — Core design, AI/brain architecture, goals, and build docs.
 
+## Project skills (`.claude/skills/`)
+Use them: `kelo-test-gates` (what to run when), `kelo-live-check` (browser proofs, old saves; `npm run smoke`), `kelo-blender-model` (real-size models, colliders, tests), `kelo-handoff` (handoff at ~250k context, then stop).
+
 ## Architecture & Build Rules
 - **Script bundling (`scripts/build-lib.mjs`):** All `js/*.js` scripts in `index.html` are concatenated into one global scope (`js/kelo.<hash>.js`), and the 19 LA modules (`js/laloader.js`, `LA_FILES`; `js/lawallet.js` is in the main bundle) into `js/kelo-la.<hash>.js`. Never introduce duplicate top-level `let`/`const`/`class` declarations across files, and never reference a `const`/`let` declared later in the bundle from top-level code or hoisted functions called by earlier scripts.
 - **Verification before merging:**

@@ -22,7 +22,10 @@ function glbNodes(file) {
   return JSON.parse(b.slice(20, 20 + len).toString()).nodes;
 }
 
-const CABS = ['dumptruck', 'combine', 'graintruck', 'tractor4wd', 'tractor', 'excavator', 'roller', 'tandemroller', 'forklift', 'pickup', 'helicopter', 'snowmobile', 'ultralight'];
+// (canoe, kayak, mixer and dozer: on fix/std-blender-vehicles until it merges; skipped without the GLB. The rowboat
+// joins once its new model merges: this branch's older rowboat.glb has its L marks on the +z side)
+const CABS = ['dumptruck', 'combine', 'graintruck', 'tractor4wd', 'tractor', 'excavator', 'roller', 'tandemroller', 'forklift', 'pickup', 'helicopter', 'snowmobile', 'ultralight',
+  'canoe', 'kayak', 'mixer', 'dozer'];
 
 function setup(search, file = 'dumptruck') {
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE, location: { protocol: 'https:', href: 'https://localhost/' + search, hostname: 'localhost', pathname: '/', search } });
@@ -49,11 +52,18 @@ function setup(search, file = 'dumptruck') {
       const house = objs.find(o => o.name === 'house'), inHouse = o => { for (let p = o.parent; p; p = p.parent) if (p === house) return true; return false; };
       if (house) { const g = new THREE.Group(); const p = new THREE.Vector3(), q = new THREE.Quaternion(); house.matrixWorld.decompose(p, q, new THREE.Vector3()); g.position.copy(p.multiplyScalar(U)); g.quaternion.copy(q); wrap.add(g); wrap.userData.house = g; wrap.userData.anchorOn = {}; }
       const isCtl = o => /^ctl_/.test(o.name) && !o.userData.isMesh;
+      // (any other moving part that carries marks, as js/vehicleglb.js hangs them: the canoe and kayak paddle, the
+      // rowboat's oars; a Group on its pivot, the marks in its own frame)
+      const parts = {};
+      objs.forEach(o => { const pa = o.parent; if (/^mark_/.test(o.name) && pa && pa.name && pa !== house && pa.parent === root && !/^(ctl_|mark_|body$|seat$|hitch$|steeringWheel$|wheel_|drum_|steer_)/.test(pa.name) && !parts[pa.name]) {
+        const g = new THREE.Group(), p = new THREE.Vector3(), q = new THREE.Quaternion(); pa.matrixWorld.decompose(p, q, new THREE.Vector3()); g.position.copy(p.multiplyScalar(U)); g.quaternion.copy(q);
+        wrap.add(g); wrap.userData[pa.name] = g; parts[pa.name] = pa; if (/^oar/.test(pa.name)) g.userData.stroke = true; wrap.userData.anchorOn = wrap.userData.anchorOn || {}; } });
       objs.forEach(o => {
         const p = new THREE.Vector3(), q = new THREE.Quaternion(); o.matrixWorld.decompose(p, q, new THREE.Vector3()); p.multiplyScalar(U);
         const onH = house && inHouse(o), lm = onH ? new THREE.Matrix4().copy(house.matrixWorld).invert().multiply(o.matrixWorld) : null;
         const lp = new THREE.Vector3(), lq = new THREE.Quaternion(); if (lm) { lm.decompose(lp, lq, new THREE.Vector3()); lp.multiplyScalar(U); }
-        if (/^mark_/.test(o.name)) { wrap.userData.anchors[o.name.slice(5)] = p; if (onH) wrap.userData.anchorOn[o.name.slice(5)] = { part: 'house', pos: lp }; }
+        if (/^mark_/.test(o.name)) { wrap.userData.anchors[o.name.slice(5)] = p; if (onH) wrap.userData.anchorOn[o.name.slice(5)] = { part: 'house', pos: lp };
+          else if (o.parent && parts[o.parent.name] === o.parent) wrap.userData.anchorOn[o.name.slice(5)] = { part: o.parent.name, pos: o.position.clone().multiplyScalar(U) }; }
         if (isCtl(o)) { const h = new THREE.Group(); h.position.copy(onH ? lp : p); h.quaternion.copy(onH ? lq : q); h.userData.restQuaternion = h.quaternion.clone(); (onH ? wrap.userData.house : wrap).add(h); wrap.userData.controls[o.name.slice(4)] = h; }
         // the drawn steering wheel the GLB's wheel is hung on (the row-crop tractor), turning about its own axis
         if (o.name === 'steeringWheel' && !o.userData.isMesh) { const h = new THREE.Group(); h.position.copy(p); h.quaternion.copy(q); h.userData.steeringWheel = true; wrap.add(h); }
@@ -128,7 +138,7 @@ function setup(search, file = 'dumptruck') {
 }
 
 describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
-  for (const file of CABS) it(file + ' (adult): seat slid so he reaches, hip on the H-point, hands and feet each on their own side, up every step to the grab handle, out the same way, never snapping', () => {
+  for (const file of CABS) it(file + ' (adult): seat slid so he reaches, hip on the H-point, hands and feet each on their own side, up every step to the grab handle, out the same way, never snapping', { skip: !fs.existsSync(path.join(__dirname, '..', 'assets/models/vehicles/' + file + '.glb')) && file + '.glb not on this branch' }, () => {
     const ctx = setup('?keloadult=1', file);
     const r = JSON.parse(runInCtx(ctx, `(() => {
       const start = rideAll(260);
@@ -173,7 +183,9 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       const steer = {};
       const hosts = [...new Set([C.hand.l && C.hand.l.parent, C.hand.r && C.hand.r.parent])].filter(h => h && h !== wrap && h !== wrap.userData.house);
       const q0 = hosts.map(h => h.quaternion.clone());
-      hosts.forEach(h => h.rotateX(0.5));
+      // (an oar sweeps about its oarlock's upright in a stroke, js/vehicles.js; the others turn about X)
+      const turn = (h, a) => h.userData.stroke ? h.rotateY(a) : h.rotateX(a);
+      hosts.forEach(h => turn(h, 0.5));
       for (let i = 0; i < 60; i++) frame('steer');
       const sf = REC[REC.length - 1];
       if (C.hand.l) steer.l = d(sf.j.lHand, W(C.hand.l)); if (C.hand.r) steer.r = d(sf.j.rHand, W(C.hand.r));
@@ -184,7 +196,7 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       // (eased alone, a hand trailed a moving grip by speed / its easing rate: 10-14 cm on a rowboat's oars live)
       let sweep = 0;
       for (let i = 0; i < 150; i++) {
-        hosts.forEach((h, k) => { h.quaternion.copy(q0[k]); h.rotateX(0.4 * Math.sin(2 * Math.PI * i / 60)); });
+        hosts.forEach((h, k) => { h.quaternion.copy(q0[k]); turn(h, 0.4 * Math.sin(2 * Math.PI * i / 60)); });
         frame('steer');
         const f = REC[REC.length - 1];
         if (i > 30) sweep = Math.max(sweep, C.hand.l ? d(f.j.lHand, W(C.hand.l)) : 0, C.hand.r ? d(f.j.rHand, W(C.hand.r)) : 0);

@@ -89,7 +89,10 @@ function keloCabOf(m) {
       if (A.grip_L && A.grip_R) {
         // (the wheel is a control of its own, or the drawn model's steering wheel the GLB's is hung on: the row-crop tractor)
         const wh = ctl.steering || ctl.handlebar || (typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null);
-        C.hand.l = hang('grip_R', wh); C.hand.r = hang('grip_L', wh);
+        // (a grip on a lever of its own, the dozer's steering and blade joysticks: the control whose own grip mark is
+        // at the same spot; hung on the body, his hand stayed put while the joystick moved)
+        const own = n => { for (const k in ctl) if (A[k + '_grip'] && A[k + '_grip'].distanceTo(A[n]) < 0.02) return ctl[k]; return null; };
+        C.hand.l = hang('grip_R', wh || own('grip_R')); C.hand.r = hang('grip_L', wh || own('grip_L'));
       }
       else if (A.joy_L_grip && A.joy_R_grip) { C.hand.l = hang('joy_R_grip', ctl.joy_R); C.hand.r = hang('joy_L_grip', ctl.joy_L); }
       else if (A.cyclic_grip || A.collective_grip) { C.hand.l = hang('cyclic_grip', ctl.cyclic); C.hand.r = hang('collective_grip', ctl.collective); }

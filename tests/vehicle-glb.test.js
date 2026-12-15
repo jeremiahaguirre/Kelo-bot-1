@@ -478,6 +478,10 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     // spinner on a steep column, hydraulic levers on the cowl's right, brake and accelerator pedals close in front
     'forklift.glb': { floor: 0.565, cushion: 1.0, roof: 2.053, cabX: [-0.7, 0.42], halfW: 0.47, belt: 1.153, pedalX: [0.5, 0.8], wheelR: [0.15, 0.17], pedals: ['brake', 'throttle'],
       hands: ['lift_grip', 'tilt_grip', 'sideshift_grip', 'direction_grip', 'parkbrake_grip'] },
+    // 1995 Toyota regular cab (est. from pictures): bench seat at PICKUP_DIM.cushion, 15 in wheel, clutch, brake and
+    // accelerator, a floor gear lever, the parking-brake handle under the dash; a car's hips sit low over its floor
+    'pickup.glb': { floor: 0.41, cushion: 0.55, roof: 1.58, cabX: [-0.3, 1.0], cabZ: -0.5 / U, halfW: 0.845, belt: 1.0, hFloor: [0.2, 0.3], pedalX: [0.6, 0.85], wheelR: [0.18, 0.2],
+      pedals: ['clutch', 'brake', 'throttle'], hands: ['shift_grip', 'parkbrake_grip'] },
     'tandemroller.glb': { floor: 1.23, cushion: 2.61 / U, roof: 2.72, cabX: [-0.25, 0.85], halfW: 0.55, belt: 1.665, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {

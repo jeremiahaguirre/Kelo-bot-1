@@ -60,6 +60,7 @@ const eyeCam = {
 };
 const _eyeV = new THREE.Vector3(), _eyeDir = new THREE.Vector3(), _eyeQ = new THREE.Quaternion(), _eyeFocusBox = new THREE.Box3();
 const _eyeFwd = new THREE.Vector3(), _eyeWant = new THREE.Vector3(), _eyeRead = new THREE.Vector3(), _eyeTarget = new THREE.Vector3();
+const _eyeMid = new THREE.Vector3();
 // How far the stabilised eye may trail his real eyes (units): a few cm, so it never sinks into
 // his head or chest when he crouches, sits, rides a lift or leans in
 const EYECAM_MAX_LAG = 0.05;
@@ -199,6 +200,7 @@ function eyeCamEnter() {
       eyeCam.lookYaw = eyeCam.lookPitch = 0; eyeCam.zoom = 1;
       eyeCam.from = { pos: camera.position.clone(), target: controls.target.clone(), fov: camera.fov };
       eyeCam.enterT = performance.now();
+      eyeCam.glideClear = undefined;
       keloHead.visible = false;
       eyeCamHideBody(true);
       document.body.classList.add('eyecam-on');
@@ -310,10 +312,20 @@ function eyeCamFrame(dt) {
       const target = _eyeTarget.copy(pos).addScaledVector(dir, 6);
       const fov = Math.max(40, Math.min(90, (EYECAM_FOV + (busy ? 6 : 0)) * eyeCam.zoom));
 
-      // Glide in from the previous view for the first moment
+      // Against a wall his eyes stay on his side of it: the lens comes back toward his middle (at eye
+      // height) to just in front of the wall (js/explore.js exploreClearShare, the camera's wall rule)
+      if (typeof exploreClearShare === 'function' && !inCab) {
+        const mid = _eyeMid.set(keloGroup.position.x, pos.y, keloGroup.position.z);
+        const share = exploreClearShare(mid, pos);
+        if (share < 1) pos.lerpVectors(mid, pos, share);
+      }
+      // Glide in from the previous view for the first moment (a cut instead when a wall is between)
       const u = Math.min(1, (performance.now() - eyeCam.enterT) / 700);
       const e = exploreEase(u);
-      if (u < 1 && eyeCam.from) {
+      if (u < 1 && eyeCam.from && eyeCam.glideClear === undefined) {
+        eyeCam.glideClear = typeof exploreClearShare !== 'function' || exploreClearShare(eyeCam.from.pos, pos) >= 1;
+      }
+      if (u < 1 && eyeCam.from && eyeCam.glideClear) {
         camera.position.lerpVectors(eyeCam.from.pos, pos, e);
         controls.target.lerpVectors(eyeCam.from.target, target, e);
         camera.fov = eyeCam.from.fov + (fov - eyeCam.from.fov) * e;

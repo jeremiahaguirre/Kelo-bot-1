@@ -1237,6 +1237,25 @@ function buildWorkshopWing3D(m) {
 
 // --- The hangar and assembly high bay ----------------------------------------------------------------
 let wsHangar = null;
+// The hangar's apron slab and its edge beam, into the hangar's group g (local: x across, z out of the big door),
+// both registered as walk surfaces (Kelo's feet on their tops). { apron, beam }
+function wsBuildApron(g, floorMat, plinth) {
+      const A = WORKSHOP_LAND.apron, H = WORKSHOP_HANGAR, hz = H.d / 2;
+      const aw = A.maxX - A.minX, ad = A.maxZ - (H.z + hz) - 1.2, ax = (A.minX + A.maxX) / 2 - H.x, az0 = hz + 1.2;
+      const fall = ad * 0.015;
+      const apron = new THREE.Mesh(wsUV(new THREE.BoxGeometry(aw, 0.25, ad), 3.2), floorMat);
+      apron.rotation.x = Math.atan2(fall, ad);
+      apron.position.set(ax, 0.12 - 0.125 - fall / 2, az0 + ad / 2);
+      apron.receiveShadow = true;
+      g.add(apron);
+      mmBox(g, aw, 0.03, 0.25, 'dark', ax, 0.1 - fall + 0.005, az0 + ad - 0.35);       // drain channel grate
+      const beam = mmBox(g, aw, 0.3, 0.3, plinth, ax, 0.1 - fall - 0.2, az0 + ad + 0.1);   // edge beam
+      // (both are walked on: his feet on the slab's falling top and on the beam's, not on the ground under them;
+      // the beam is a scaled unit box, so its top is local 0.5)
+      if (typeof addWalkSurface === 'function') { addWalkSurface(apron, aw, ad, 0.125); addWalkSurface(beam, 1, 1, 0.5); }
+      return { apron, beam };
+    }
+
 function buildWorkshopHangar3D() {
       if (wsHangar || !scene) return;
       const H = WORKSHOP_HANGAR, hx = H.w / 2, hz = H.d / 2;
@@ -1266,18 +1285,7 @@ function buildWorkshopHangar3D() {
       // The apron (layout 1): a 150 mm concrete slab on a gravel base over raised fill, its top level with the
       // hangar floor at the door and falling 1.5% to a drain channel at the lake edge, a low edge beam beyond
       // (it stays above the levelled ground, at 0, all the way out: 0.12 at the door, 0.02 at the drain)
-      const A = WORKSHOP_LAND.apron;
-      if (A) {
-        const aw = A.maxX - A.minX, ad = A.maxZ - (H.z + hz) - 1.2, ax = (A.minX + A.maxX) / 2 - H.x, az0 = hz + 1.2;
-        const fall = ad * 0.015;
-        const apron = new THREE.Mesh(wsUV(new THREE.BoxGeometry(aw, 0.25, ad), 3.2), floorMat);
-        apron.rotation.x = Math.atan2(fall, ad);
-        apron.position.set(ax, 0.12 - 0.125 - fall / 2, az0 + ad / 2);
-        apron.receiveShadow = true;
-        g.add(apron);
-        mmBox(g, aw, 0.03, 0.25, 'dark', ax, 0.1 - fall + 0.005, az0 + ad - 0.35);       // drain channel grate
-        mmBox(g, aw, 0.3, 0.3, plinth, ax, 0.1 - fall - 0.2, az0 + ad + 0.1);           // edge beam
-      }
+      if (WORKSHOP_LAND.apron) wsBuildApron(g, floorMat, plinth);
       // The forklift road behind the hangar and the wing (layout 1), concrete, with its centre line
       const R = WORKSHOP_LAND.road;
       if (R) {

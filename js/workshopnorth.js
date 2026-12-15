@@ -566,6 +566,8 @@ function northFloorObstacles(floor) {
       [L.z - L.d / 2, L.z + L.d / 2].forEach(z => out.push({ ...w(L.x, z), hw: L.w / 2, hd: 0.1, rot: 0, flWhat: 'the lift shaft wall' }));
       out.push(northLiftCounterweight());
       out.push({ ...w(S.x, S.z), hw: S.w / 2, hd: S.d / 2, rot: 0, flWhat: 'the stair' });
+      // (floor 1: the jib crane's pillar, its model's bounds once it is in)
+      if (floor === 1 && typeof NORTH_JIB !== 'undefined') out.push(northJibRig && northJibRig.collider || northJibCollider());
       return out;
     }
 // The counterweight's screen at the back (west) of the car, on every floor (world box)
@@ -836,6 +838,8 @@ function buildNorthBuilding3D() {
         northMachineModel(def.key);
         if ((def.floor || 1) === 1) addObstacle(...machineCircles(def).map(c => ({ x: X + c.x, z: Z + c.z, r: c.r, ...tag, flWhat: `the ${def.short || def.name}` })));
       });
+      // The GM-2-5AX's pillar jib crane, parked, with its pillar in the world's obstacles
+      buildNorthJib(g);
       return g;
     }
 
@@ -937,8 +941,158 @@ if (WORKSHOP_MACHINES.taurus) Object.assign(WORKSHOP_MACHINES.taurus, {
 // 360 degree slewing (ABUS pillar jib crane VS example; the rest est., tools/blender/workshop/pillar_jib.py). Its
 // pillar stands between P/D A1 and A2 in front of the machines (local, floor 1); the forklift's runs to A1 and A2
 // were planned live with it in place (qa-results-workshop casting-r9 pillarspot.cjs). tableSpot: the middle of the
-// casting on the GM-2-5AX's table, measured on the drawn model (probe.cjs). Not yet drawn or worked: next round.
-const NORTH_JIB = { x: 0.3, z: 10.4, floor: 1, ratedKg: 3200, file: 'assets/models/workshop/pillar_jib.glb', tableSpot: { x: -3.376, z: 15.096 } };
+// casting on the GM-2-5AX's table, measured on the drawn model (probe.cjs). Sizes in metres from the model's spec
+// (tools/blender/workshop/pillar_jib.json; plate, pillar, arm and hook heights est.); the holder for its radio
+// remote is on the pillar's south face, 1.25 m up.
+const NORTH_JIB = { x: 0.3, z: 10.4, floor: 1, ratedKg: 3200, file: 'assets/models/workshop/pillar_jib.glb', tableSpot: { x: -3.376, z: 15.096 },
+  m: { plate: 0.9, pillarD: 0.457, armBottom: 3.62, armDepth: 0.3, armFlange: 0.3, jib: 5.0, headD: 0.6, headH: 0.42, hoist: [0.95, 0.42, 0.48],
+    hookTop: 3.0, hookBlock: [0.24, 0.32, 0.16], hookBelow: 0.18, holderY: 1.25, trolley: [0.75, 4.75] } };
+// Its travels (metres, radians): a slew (the arm's angle about the pillar, 0 = east; parked pointing south over the
+// P/D strip, where no machine stands under it), the trolley's radius out along the arm (its end stops), and the hook's
+// drop below its top position (up: the block just under the hoist; down: the hook 5 cm off the floor). Speeds of an
+// electric pillar jib crane, est.: slew 0.7 rpm, trolley 20 m/min, hoist 8 m/min (two-speed, fast step).
+// (the slew stops short of the column at (-7.2, 8) behind the GM-2-5AX: its arm would meet it between 159 and 166
+// degrees, measured along the arm with 0.15 to spare; a slewing limit switch holds it to -192..157 degrees)
+const NORTH_JIB_LIM = { a: [-192 * Math.PI / 180, 157 * Math.PI / 180], r: [0.75, 4.75], d: [0.25, 2.77] };
+const NORTH_JIB_PARK = { a: -Math.PI / 2, r: 0.75, d: 0.25 };
+const NORTH_JIB_SPEED = { a: 0.7 * 2 * Math.PI / 60, r: 20 / 60, d: 8 / 60 };
+const northJibGlb = { scene: null, failed: false, promise: null };
+let northJibRig = null;
+
+// The jib's pillar for the world (Kelo's walk and the forklift's planner, flWorldObstacles reads worldObstacles,
+// and northFloorObstacles(1)): its base plate's square, from the model's base__pillar_solid bounds once it is in
+// (northJibApplyGlb), from the spec until then (the same 0.9 m)
+function northJibCollider(hw = NORTH_JIB.m.plate / 2 * 1.6, hd = hw) {
+      const B = NORTH_BUILDING;
+      return obstacleBox(B.x + NORTH_JIB.x, B.z + NORTH_JIB.z, hw, hd, { workshop: true, north: true, northBuilding: true, northJib: true, flWhat: "the jib crane's pillar" });
+    }
+// The crane drawn (building frame g, floor 1): a group at the pillar in metres (scaled 1.6), with the moving parts
+// named as in the model: jib_arm (slews), jib_trolley (runs out along the arm), jib_hook (on its rope). The model
+// replaces the drawn parts when it loads; the rope is the game's own, so it stretches as the hook goes down.
+function buildNorthJib(g) {
+      const B = NORTH_BUILDING, J = NORTH_JIB, M = J.m;
+      const root = mmGroup(g, J.x, B.floors[J.floor - 1], J.z);
+      root.name = 'north_jib';
+      root.scale.setScalar(1.6);
+      // drawn stand-in (the same sizes as the model): plate, pillar, head and arm, trolley and hoist, hook block
+      const base = new THREE.Group(); base.name = 'base__pillar_solid'; root.add(base);
+      mmBox(base, M.plate, 0.04, M.plate, 'dark', 0, 0, 0);
+      mmCyl(base, M.pillarD / 2, M.armBottom - 0.04, 'yellow', 0, 0.04 + (M.armBottom - 0.04) / 2, 0);   // (a cylinder's y is its middle)
+      const arm = new THREE.Group(); arm.name = 'jib_arm'; root.add(arm);
+      mmCyl(arm, M.headD / 2, M.headH, 'yellow', 0, M.armBottom - 0.06 + M.headH / 2, 0);
+      mmBox(arm, M.jib, M.armDepth, M.armFlange, 'yellow', M.jib / 2, M.armBottom, 0);
+      const trolley = new THREE.Group(); trolley.name = 'jib_trolley'; arm.add(trolley);
+      mmBox(trolley, M.hoist[0], M.hoist[1], M.hoist[2], 'grey', 0, M.armBottom - 0.1 - M.hoist[1], 0);
+      const hook = new THREE.Group(); hook.name = 'jib_hook'; trolley.add(hook);
+      mmBox(hook, M.hookBlock[0], M.hookBlock[1], M.hookBlock[2], 'yellow', 0, M.hookTop, 0);
+      mmBox(hook, 0.1, 0.18, 0.03, 'steel', 0, M.hookTop - M.hookBelow, 0);
+      const rope = mmBox(trolley, 0.02, 1, 0.02, 'steel', 0, 0, 0);
+      rope.name = 'jib_rope';
+      // the remote's holder on the pillar's south face (building frame: the remote is life size, not in metres)
+      const face = { x: J.x, z: J.z + (M.pillarD / 2 + 0.06) * 1.6 };
+      const R = wsCraneHolder(g, face.x, B.floors[J.floor - 1] + M.holderY * 1.6, face.z, 0, 'JIB');
+      // (he stands a step south of the holder, facing it)
+      R.stand = { x: face.x, z: face.z + 0.75 };
+      const rig = { id: 'JIB', name: 'jib crane', root, base, arm, trolley, hook, rope, lim: NORTH_JIB_LIM, park: { ...NORTH_JIB_PARK }, ratedKg: J.ratedKg,
+        operator: null, load: null, remote: R, glb: false };
+      rig.pose = { ...rig.park };
+      northJibApply(rig);
+      northJibRig = rig;
+      worldObstacles = worldObstacles.filter(o => !o.northJib);
+      addObstacle(northJibCollider());
+      const sc = northJibGlbLoad(s => northJibApplyGlb(rig, s));
+      if (sc) northJibApplyGlb(rig, sc);
+      return rig;
+    }
+function northJibGlbLoad(onReady) {
+      const rec = northJibGlb;
+      if (!rec.promise) {
+        if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') { rec.failed = true; rec.promise = Promise.resolve(null); }
+        else {
+          const shared = typeof realModelQueue !== 'undefined' && typeof startRealModelLoads === 'function' && typeof realModelLoadDone === 'function';
+          rec.promise = new Promise(resolve => {
+            const done = sc => { if (shared) realModelLoadDone(); resolve(sc); };
+            const job = () => new THREE.GLTFLoader().load(NORTH_JIB.file, gltf => { rec.scene = gltf.scene; rec.scene.updateMatrixWorld(true); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
+            if (shared) { realModelQueue.push(job); startRealModelLoads(); } else job();
+          });
+        }
+      }
+      if (onReady && !rec.scene && !rec.failed) rec.promise.then(sc => { if (sc) onReady(sc); });
+      return rec.scene;
+    }
+// The model in place of the drawn crane: its pillar, arm, trolley and hook (named nodes) become the rig's parts,
+// its ropes give way to the game's stretching one, and the pillar's collider comes from its real bounds
+function northJibApplyGlb(rig, sc) {
+      if (!rig || !sc || rig.glb) return;
+      const parts = ['base__pillar_solid', 'jib_arm'].map(n => sc.getObjectByName(n));
+      if (parts.some(p => !p)) return;
+      const trolley = sc.getObjectByName('jib_trolley'), hook = sc.getObjectByName('jib_hook');
+      if (!trolley || !hook) return;
+      const rope = rig.rope;
+      [rig.base, rig.arm].forEach(o => rig.root.remove(o));
+      parts.forEach(p => rig.root.add(p));
+      hook.traverse(o => { if (/^rope/.test(o.name)) o.visible = false; });
+      trolley.add(rope);
+      parts.forEach(p => p.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }));
+      Object.assign(rig, { base: parts[0], arm: parts[1], trolley, hook, glb: true });
+      northJibApply(rig);
+      rig.root.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(parts[0]), c = northJibCollider((b.max.x - b.min.x) / 2, (b.max.z - b.min.z) / 2);
+      worldObstacles = worldObstacles.filter(o => !o.northJib);
+      addObstacle(c);
+      rig.collider = c;
+    }
+function northJibClamp(p) {
+      const L = NORTH_JIB_LIM, c = (v, r, d) => Math.min(r[1], Math.max(r[0], Number.isFinite(v) ? v : d));
+      return { a: c(p.a, L.a, NORTH_JIB_PARK.a), r: c(p.r, L.r, NORTH_JIB_PARK.r), d: c(p.d, L.d, NORTH_JIB_PARK.d) };
+    }
+// An angle a whole turn round so it lies between the slew limits (the one nearest their middle)
+function northJibAngle(a) {
+      const L = NORTH_JIB_LIM.a, mid = (L[0] + L[1]) / 2;
+      return a + Math.round((mid - a) / (2 * Math.PI)) * 2 * Math.PI;
+    }
+function northJibApply(rig) {
+      const p = rig.pose = northJibClamp(rig.pose), M = NORTH_JIB.m;
+      rig.arm.rotation.y = p.a;
+      rig.trolley.position.x = p.r;
+      rig.hook.position.y = -p.d;
+      // the rope from under the hoist to the top of the block
+      const top = M.armBottom - 0.1 - M.hoist[1], bottom = M.hookTop + M.hookBlock[1] - p.d, len = Math.max(0.01, top - bottom);
+      rig.rope.scale.set(1, len, 1);
+      rig.rope.position.set(0, bottom + len / 2, 0);   // (a box's middle)
+    }
+// Where the hook is (the bowl's bottom, building frame and world), and the pose that puts it `gap` above a world point
+function northJibHookAt(rig, pose = rig.pose) {
+      const J = NORTH_JIB, M = J.m, B = NORTH_BUILDING, p = northJibClamp(pose);
+      const x = J.x + Math.cos(p.a) * p.r * 1.6, z = J.z - Math.sin(p.a) * p.r * 1.6, y = B.floors[J.floor - 1] + (M.hookTop - M.hookBelow - p.d) * 1.6;
+      return { x, y, z };
+    }
+function northJibPoseAt(rig, world, gap = 0) {
+      const J = NORTH_JIB, M = J.m, B = NORTH_BUILDING, g = wnBuilt.north;
+      const lx = world.x - (g ? g.position.x : B.x) - J.x, lz = world.z - (g ? g.position.z : B.z) - J.z;
+      const floorY = (g ? g.position.y : 0) + B.floors[J.floor - 1];
+      return { a: northJibAngle(Math.atan2(-lz, lx)), r: Math.hypot(lx, lz) / 1.6, d: M.hookTop - M.hookBelow - ((world.y - floorY) / 1.6 + gap) };
+    }
+// Travel to `to` ({ a, r, d }, any of them), each motion at its own speed, held to the end stops (the slew between
+// its limits: an angle outside them is taken a turn round, nearest the limits' middle). Refused (false, nothing moves) unless he has the remote in his hands.
+async function northJibMove(rig, to, title = null, ctx = null) {
+      if (!rig || !rig.operator) return false;
+      const from = { ...rig.pose }, end = northJibClamp({ ...from, ...to, ...(Number.isFinite(to.a) ? { a: northJibAngle(to.a) } : {}) });
+      const delta = { a: end.a - from.a, r: end.r - from.r, d: end.d - from.d };
+      const secs = Math.max(...['a', 'r', 'd'].map(k => Math.abs(delta[k]) / NORTH_JIB_SPEED[k]));
+      if (title && ctx && ctx.say) ctx.say(title);
+      if (secs > 0.01) {
+        await wsAnimate(secs * 1000, (k, t) => {
+          const s = k * secs;
+          ['a', 'r', 'd'].forEach(q => { rig.pose[q] = from[q] + Math.sign(delta[q]) * Math.min(Math.abs(delta[q]), NORTH_JIB_SPEED[q] * s); });
+          northJibApply(rig);
+          if (rig.onMove) rig.onMove(rig);
+        });
+      }
+      const there = ['a', 'r', 'd'].every(q => Math.abs(rig.pose[q] - end[q]) < 1e-6);
+      if (there) { rig.pose = end; northJibApply(rig); }
+      return there;
+    }
 
 function northMachinesOn(floor) {
       return Object.values(WORKSHOP_MACHINES).filter(d => d.building === 'north' && d.at && (floor === undefined || (d.floor || 1) === floor));

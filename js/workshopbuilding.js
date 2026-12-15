@@ -28,7 +28,10 @@ const WORKSHOP_PAD_Y = 0.05;            // the levelled ground it stands on (lev
 const WS_WING = {
   x: 0, z: -13.55, w: 16, d: 12.1, h: 5.6,
   aisleZ: -10.9, aisleW: 4.2,                                  // the forklift aisle / drive-through lane
-  doors: { shop: { x: 5.85, w: 4.15, h: 4.9 }, hangar: { z: -10.9, w: 4.4, h: 4.9 } },
+  // Door 4 (layout step 4, real sizes): 4.2 m (6.72 units) wide, with a clear 3.5 m (5.6-unit) turning box
+  // each side of it (wsDoor4Boxes); its centre moved west so its east edge is the shop's east wall, and the
+  // drive-through still runs straight on the car elevator's line (x 5.85), inside the opening
+  doors: { shop: { x: 4.49, w: 6.72, h: 4.9, turn: 5.6 }, hangar: { z: -10.9, w: 4.4, h: 4.9 } },
   spots: {
     rack: { x: -5.3, z: -14.7, w: 4.6 },                       // pallet racking
     // The charger is on the shop's back wall; the truck parks in the aisle's widest stretch, forks toward
@@ -881,7 +884,7 @@ function buildWorkshop3D() {
       mmLabel(wsGroup, 'ASSEMBLY BAY', 2.0, 0.4, hb.local.x, WS_F1 + 0.01, hb.local.z + 1.6, { bg: '#b9bab5', fg: '#a16207' }).rotation.x = -Math.PI / 2;
       mmLabel(wsGroup, 'KEEP CLEAR', 1.6, 0.35, L.x, WS_F1 + 0.01, L.z + L.d / 2 + 0.55, { bg: '#b9bab5', fg: '#b91c1c' }).rotation.x = -Math.PI / 2;
       // The east aisle from door 4 (the wing) down to the car elevator: the drive-through and forklift way
-      const sdw = WS_WING.doors.shop, aisleZ1 = L.z - L.d / 2;
+      const sdw = { x: WS_LIFT.x, w: 4.15 }, aisleZ1 = L.z - L.d / 2;
       [-1, 1].forEach(sx => line(sdw.x + sx * (sdw.w / 2 - 0.05), (-hz + aisleZ1) / 2, 0.08, aisleZ1 + hz));
       const ea = mmLabel(wsGroup, 'DRIVE-THROUGH', 1.8, 0.35, sdw.x, WS_F1 + 0.01, -hz + 1.4, { bg: '#b9bab5', fg: '#a16207' });
       ea.rotation.x = -Math.PI / 2;
@@ -1087,6 +1090,23 @@ function wsWingBounds() {
       return { x0: Wg.x - Wg.w / 2, x1: Wg.x + Wg.w / 2, z0: Wg.z - Wg.d / 2, z1: Wg.z + Wg.d / 2 };
     }
 
+// Door 4's clear width on the drive-through's line (the car elevator's, x 5.85): the opening is wider
+// than that but not centred on it
+function wsDoor4OnLane() {
+      const sd = WS_WING.doors.shop;
+      return 2 * Math.max(0, Math.min(WS_LIFT.x - (sd.x - sd.w / 2), sd.x + sd.w / 2 - WS_LIFT.x));
+    }
+
+// Door 4's two turning boxes (local, floor 1): 5.6 x 5.6 units, centred on the door, one in the wing and
+// one in the shop, kept clear so the loaded forklift can turn at the door
+function wsDoor4Boxes() {
+      const sd = WS_WING.doors.shop, t = sd.turn, z = -WORKSHOP_SITE.d / 2;
+      return [
+        { key: 'wing', x0: sd.x - t / 2, x1: sd.x + t / 2, z0: z - t, z1: z },
+        { key: 'shop', x0: sd.x - t / 2, x1: sd.x + t / 2, z0: z, z1: z + t }
+      ];
+    }
+
 function buildWorkshopWing3D(m) {
       const Wg = WS_WING, b = wsWingBounds(), t = 0.16;
       const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
@@ -1163,6 +1183,13 @@ function buildWorkshopWing3D(m) {
       for (let x = b.x0 + 1.4; x < sd.x - 2; x += 2.4) line(x, az, 1.0, 0.12, mmMat('white'));
       const lab = (text, x, z, w = 2.6, ry = 0) => { const l = mmLabel(wsGroup, text, w, 0.42, x, WS_F1 + 0.012, z, { bg: '#b9bab5', fg: '#a16207' }); l.rotation.x = -Math.PI / 2; l.rotation.z = ry; return l; };
       lab('FORKLIFT AISLE  •  DRIVE-THROUGH', -2.0, az + 1.2, 3.6);
+      // Door 4's turning boxes (white outlines), one each side of the door
+      wsDoor4Boxes().forEach(bx => {
+        const cx = (bx.x0 + bx.x1) / 2, cz = (bx.z0 + bx.z1) / 2, w = bx.x1 - bx.x0, d = bx.z1 - bx.z0;
+        line(cx, bx.z0 + 0.05, w, 0.08, mmMat('white')); line(cx, bx.z1 - 0.05, w, 0.08, mmMat('white'));
+        line(bx.x0 + 0.05, cz, 0.08, d, mmMat('white')); line(bx.x1 - 0.05, cz, 0.08, d, mmMat('white'));
+        lab('TURNING BOX', cx, bx.key === 'wing' ? bx.z0 + 0.8 : bx.z1 - 0.8, 1.8);
+      });
       // Signs
       const hang = (text, x, y, z, ry = 0) => { const s = makeSignMesh(text, { bg: '#0f172a', fg: '#facc15', width: 2.8, height: 0.42 }); s.position.set(x, y, z); s.rotation.y = ry; wsGroup.add(s); return s; };
       hang('CNC HALL  •  HAAS MILLS', 1.8, Wg.h - 1.3, b.z0 + 0.3);
@@ -1469,7 +1496,7 @@ function wsFitsOne(size) {
         door1: W < WS_DOORS.vehicle.w - 0.3 && Hh < WS_DOORS.vehicle.h - 0.2,
         wingDoor: W < WS_WING.doors.hangar.w - 0.3 && Hh < WS_WING.doors.hangar.h - 0.2,
         wingAisle: L < wingLen && W < WS_WING.aisleW - 0.2 && Hh < WS_WING.h - 0.6,
-        driveThrough: W < Math.min(WS_WING.doors.hangar.w, WS_WING.doors.shop.w, WS_DOORS.vehicle.w, WS_LIFT.w + 0.2) - 0.3 && Hh < Math.min(WS_WING.doors.hangar.h, WS_WING.doors.shop.h, WS_DOORS.vehicle.h, WS_F2 - 0.3) - 0.2,
+        driveThrough: W < Math.min(WS_WING.doors.hangar.w, wsDoor4OnLane(), WS_DOORS.vehicle.w, WS_LIFT.w + 0.2) - 0.3 && Hh < Math.min(WS_WING.doors.hangar.h, WS_WING.doors.shop.h, WS_DOORS.vehicle.h, WS_F2 - 0.3) - 0.2,
         carElevator: L < WS_LIFT.d - 0.2 && W < WS_LIFT.w - 0.1 && Hh < WS_F2 - 0.3 - WS_F1,
         garageLift: W < 3.6 && Hh + 1.9 < WS_F3 - 0.3 - WS_F2
       };
@@ -2434,7 +2461,8 @@ async function wsDriveThrough(site, v, opts = {}) {
       const S = WORKSHOP_SITE, H = WORKSHOP_HANGAR;
       const lane = WORKSHOP_HANGAR_BAYS.find(b => b.key === 'lane');
       const lx = H.x + lane.x - S.x, doorZ = H.z + H.d / 2 - S.z;
-      const az = WS_WING.aisleZ, wx0 = WS_WING.x - WS_WING.w / 2, sd = WS_WING.doors.shop;
+      // (the drive-through's line through door 4: the car elevator's, x 5.85)
+      const az = WS_WING.aisleZ, wx0 = WS_WING.x - WS_WING.w / 2, sd = { ...WS_WING.doors.shop, x: WS_LIFT.x };
       const N = Math.PI / 2, E = 0, Sth = -Math.PI / 2;
       const nm = String(v.name).replace(/^(an?|the)\s+/i, '');
       if (opts.trailer) wsHitchTrailer(v);

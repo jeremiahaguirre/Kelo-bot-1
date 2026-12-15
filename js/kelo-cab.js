@@ -21,7 +21,7 @@
 const KELO_CAB = { inDur: 3.0, outDur: 2.8, perStep: 0.3, rail: 0.15 * 1.6 };
 const keloCab = { last: null, out: null, seated: null, on: null, onAt: 0 };
 const _kcbV = new THREE.Vector3(), _kcbW = new THREE.Vector3(), _kcbS = new THREE.Vector3(), _kcbQ = new THREE.Quaternion(), _kcbE = new THREE.Euler(0, 0, 0, 'YXZ');
-const _kcbQ2 = new THREE.Quaternion();
+const _kcbQ2 = new THREE.Quaternion(), _kcbY = new THREE.Vector3(0, 1, 0);
 const _kcbFeet = { L: new THREE.Vector3(), R: new THREE.Vector3(), maxR: 0.985 }, _kcbBrk = new THREE.Vector3(), _kcbGrab = { l: null, r: null };
 
 // The moving part an anchor rides on (js/vehicleglb.js anchorOn), or null
@@ -257,6 +257,12 @@ if (typeof updateVehicles === 'function') {
       // frame, and his root hangs below it along his own (tilted) up. (Lowered in the model frame and then corrected
       // for his own tilt, a banked or pitched vehicle counted its tilt twice: 27 cm off at 0.3 rad of bank.)
       rot.y = seatYaw + yawOff;
+      // his fore-and-aft tilt is the seat's, all of it: js/vehicles.js tilts a rider by 0.65 of the vehicle's pitch,
+      // so on a slope his legs turned against the seat (live, snowmobile pitched 0.2-0.33 rad: the leg on the board
+      // 1.1-4.1 cm inside the saddle and tunnel, seated and as he got off). The seat's up in his own heading frame
+      // gives it (YXZ: up = (-sin z, cos z cos x, cos z sin x)); his lean into turns (rot.z) stays as it is.
+      const up = _kcbW.set(0, 1, 0).transformDirection(C.wrap.matrixWorld).applyAxisAngle(_kcbY, -rot.y);
+      rot.x = Math.atan2(up.z, up.y);
       _kcbE.set(rot.x, rot.y, rot.z, 'YXZ');
       const hipUp = _kcbW.set(0, KELO_LEG_Y, 0).applyEuler(_kcbE);
       keloCabWorld(C, _kcbV.set(local.x, local.y + KELO_LEG_Y, local.z), P).sub(hipUp);

@@ -322,6 +322,29 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     for (const tag of ['in', 'out']) assert.ok((r.worst[tag + ' near'] || 0) < 0.5, `${tag}: the left leg is ${(r.worst[tag + ' near'] || 0).toFixed(1)} cm inside the saddle or tunnel`);
   });
 
+  // (live, the sled pitched 0.2-0.33 rad on a slope: his legs were 1.1-4.1 cm inside the saddle and tunnel, seated
+  // and as he got off. js/vehicles.js tilts a rider by 0.65 of the pitch; on a seat he now tilts with it all.)
+  it('snowmobile pitched up or down a slope: his legs stay out of the saddle and tunnel, getting on and seated', () => {
+    const worst = {};
+    for (const pitch of [0.3, -0.3]) {
+      const ctx = setup('?keloadult=1', 'snowmobile');
+      const r = JSON.parse(runInCtx(ctx, `(() => {
+        const BOX = [{ min: [-1.005, 0.54, -0.23], max: [0.045, 0.69, 0.23] }, { min: [-1.445, 0.18, -0.28], max: [0.405, 0.55, 0.28] }];
+        const depth = p => { let d = 0; for (const b of BOX) { let m = Infinity; for (let k = 0; k < 3; k++) { const v = p.getComponent(k); if (v < b.min[k] || v > b.max[k]) { m = 0; break; } m = Math.min(m, v - b.min[k], b.max[k] - v); } d = Math.max(d, m); } return d; };
+        const legs = [[keloLeftLeg, keloLeftKnee], [keloLeftKnee, keloLeftFoot], [keloRightLeg, keloRightKnee], [keloRightKnee, keloRightFoot]];
+        const worst = {};
+        TILT = () => ({ bank: 0, pitch: ${pitch} });
+        const fr = frame; frame = tag => { fr(tag); if (!/^(in|drive)$/.test(tag)) return; scene.updateMatrixWorld(true);
+          for (const [a, b] of legs) { const A = W(a), B = W(b); for (let i = 0; i <= 8; i++) worst[tag] = Math.max(worst[tag] || 0, depth(truckM.worldToLocal(A.clone().lerp(B, i / 8)).divideScalar(PU)) * 100); } };
+        rideAll(0);
+        return JSON.stringify(worst);
+      })()`));
+      for (const k in r) worst[k + ' ' + pitch] = r[k];
+    }
+    console.log('# CAB snowmobile pitched, legs inside the saddle/tunnel (cm): ' + Object.entries(worst).map(([k, v]) => k + ' ' + v.toFixed(1)).join(', '));
+    for (const k in worst) assert.ok(worst[k] < 0.5, `${k}: a leg ${worst[k].toFixed(1)} cm inside the saddle or tunnel`);
+  });
+
   // (a kayak: he sits on the floor with his legs out. Knee-forward alone runs along a level leg, and his knees fell
   // down or in, level with his ankles; they bend up now. The model is on fix/std-blender-vehicles until it merges.)
   it('kayak: sitting with the legs out, each knee bends up, above its hip and its ankle', { skip: !fs.existsSync(path.join(__dirname, '..', 'assets/models/vehicles/kayak.glb')) && 'kayak.glb not on this branch' }, () => {

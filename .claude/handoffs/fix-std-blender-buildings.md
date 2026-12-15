@@ -9,7 +9,7 @@ Done (round 4, 2026-12-15):
 - npm run test:affected: 82/82 files.
 Next:
 1. Rail bridge moved to site A (Jeremiah: "the bridge pass over pass road"), 6a7c487 + 28c65b1: deck z -94 over both platform ends, west ramp over Pass Road on the Blender span (pass_road_span.py: SURF_MID/SLOPE/GROUND must match the ramp; the test checks), Bridge Lane to Yard Street's turning pad, Helipad link from the east foot. Two levels over open spans: railBridgeOnTop / railBridgeNoteBot (js/railbridge.js), getIslandGroundHeight(x, z, fromY) and obstacleProbe (js/scene.js), vehicles.js notes the ridden height. Measured: rail 6.73 m, Pass Road 5.56 m, ramps 7.97 % / 7.27 %, asphalt plant >= 1 m (test). tests/rail-bridge.test.js 10/10; test:affected 82/82. Live: both GLBs load, scripted drive 1,261 steps on the surface, Pass Road under it not lifted, old main save loads, 0 page errors.
-2. Not checked: a screenshot of the span (follow camera overrode the camera); a real drive (no route reaches the bridge); companions/ambient walkers under a span use the ground level (only Kelo-1 is tracked).
+2. Daylight shots (Explore camera, LA on) on qa-results-blender-buildings 4d17d74: rail-bridge/rail-bridge-platform-ends.png, rail-bridge/rail-bridge-pass-road-span.png. Not checked: a real drive (the driving machine does it) (no route reaches the bridge); companions/ambient walkers under a span use the ground level (only Kelo-1 is tracked).
 Waits on: driving machine for a real drive (the drive grid ends at x 88, z -172; no route reaches the bridge) and a pickup in both yard bays.
 Open findings:
 - When LA turns on, the old Helipad Lane ground paint inside NORTH_PATCH (x 106..124) is not repainted (valley tiles are); unchecked visually.

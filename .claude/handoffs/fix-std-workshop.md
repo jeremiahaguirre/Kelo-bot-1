@@ -1,43 +1,42 @@
-# Handoff: fix/std-workshop (2026-12-15, head after this commit)
-Follow GEMINI.md section 3 (Blender rules) and 4.5. Rules: branch fix/std-workshop only, never merge to main, author
-jeremiahaguirre <46036250+jeremiahaguirre@users.noreply.github.com>, no AI attribution lines, no tags/releases,
-report only to coordinator session_014qc4kKzQXFKHik55Z8pNjP (<= 8-10 lines). Proof -> branch qa-results-workshop.
+Follow GEMINI.md section 3 Blender rules and 4.5 owners.
+# Handoff: fix/std-workshop (2026-12-15, round 3; main f6379602 merged at 9864a2d5)
+Rules: this branch only, no merge to main, author jeremiahaguirre, no AI lines/tags; report to coordinator session_014qc4kKzQXFKHik55Z8pNjP.
+Proofs -> branch qa-results-workshop (qa/workshop-audit/north-lift-stair-2026-12-15, db75b9c4).
 
-## Done this session (main 97f718dc merged at 5a7cdda6)
-- 2239c857 zone A east row at real size (superseded by 5a0973ea's NORTH_ROWS).
-- 3f897eff door 4: 6.72 u (4.2 m), centre x 4.49, east edge on the shop's east wall, two 5.6 u turning boxes
-  (wsDoor4Boxes). The drive-through stays on x 5.85, clear 4.0 u (wsDoor4OnLane). Test: tests/door4.test.js.
-- 5a0973ea Jeremiah's "Adding storeys": NORTH_BUILDING has 4 floors [0.12, 7.2, 13.6, 20.0], h 26.4.
-  - NORTH_ROWS (js/workshopnorth.js) places the machines at their real size.
-    - Floor 1 west: GM-2-5AX (key 'taurus', renamed), MJF station, MJF, binder, DMLS, EBM.
-    - Floor 4 west: 5 routers. Floor 4 east: bead blaster, depowder, SLS, PolyJet, dust.
-  - northBuildingPD has one P/D per machine (A1-6 on floor 1, R1-5 and E1-4 on floor 4) plus dock and lift.
-  - Dock door 7.0 x 6.4 u. Lift kg 5000. Column line x -7.2.
-  - forkliftNorthBuildingPlan refuses upper-floor P/Ds with a reason.
-  - Test: tests/north-rows.test.js. test:affected 17/17 files pass.
-- Proofs (qa-results-workshop):
-  - 802d09b2: SLS full live job on the old layout (finished, 0 hits, 0 errors); forklift A4 live ok (0 hits).
-  - 13a178dd: floor-4 screenshots (0 errors); LAYOUT-PLAN Appendix B (zone B options, GM plan, storeys).
+## Done this round
+- 18f146e1 lift 20,000 kg (Jeremiah: "The lift should take 20tons"), Lödige OLYMPUS class (lodige.com via search:
+  loads to 20,000 kg, 0.15-0.6 m/s, cabin widths 2-8 m; car sizes not published, ours). NORTH_BUILDING.lift
+  { x -9.5, z -15.9, w 6.6, d 7.4, mps 0.4, carH 3.0, cw 0.5 }: car 3.75 m deep (forklift 2.01 m + 1.2 m pallet
+  drives straight in) x 4.5 m x 3.0 m clear. Rails N/S, drive on top + counterweight are an assumption (no sheet).
+  GM-2-5AX does NOT fit (3.48 m tall > 3.0 m; 5.74 m > 4.5 m); stays on floor 1. Lift aisle now x -2.075 w 8.25.
+  Deck check: decks assumed to EN 1991-1-1 FL3 (Qk 63 kN/axle, from a secondary copy); worst case whole forklift
+  + rated 2 t + Kelo on one axle = 53 kN < 63 kN (tests/north-rows.test.js).
+- a95dcb56 NW stair floors 1-4 (northStairGeom/northStairPath/buildNorthStair, js/workshopnorth.js): stair d 7.2 -> 7.6;
+  risers 0.221 m (2x10, floor 1's 4.43 m) / 0.222 m (2x9), treads 0.28, 1.1 m flights and landings; decks open over
+  it; colliders northStairCircles (world + indoor walk). wnChangeFloor: stair for one floor (wnTakeStair), lift for
+  more (wnRideLift). tests/north-stair.test.js 5/5 (walk 1->4 and 4->1 on the treads, 2.0 m headroom, clear of all).
+- 214e3d41 Blender model tools/blender/workshop/north_building.py -> assets/models/workshop/north_building.glb
+  (130 KB, 1944 tris, 16.66 x 16.5 x 25.1 m): walls with door/window openings, decks 2-4, columns, lift__* parts,
+  moving lift_car (platform/posts/roof), stair. Sizes from the game (north_building_spec.cjs -> .json).
+  northApplyGlb swaps it in (game materials per wall side and deck, so fades work); roof, glazing, signs stay drawn.
+  Colliders from "_solid" bounds (northGlbColliders) replace the drawn ones (walls padded to 0.6). Test
+  tests/north-building-glb.test.js 6/6. Live: applied, 29/29 colliders from the model, 0 page errors.
+- Old save from main (f6379602) loads: wallet, pallets (A1, old lift landing), forklift kept; 0 page errors.
+- npm run test:affected: 19/19 files pass at 214e3d41. build:site OK (54.1 MB). Full npm test not run.
 
-## Next (coordinator order, all approved)
-1. Stair in the NW (NORTH_BUILDING.stair, x -11.3, z -6.4, 3.7 x 7.2 u): switchback, 9 risers of 0.222 m per flight,
-   1.1 m flights, landings, colliders from the bounds. Kelo walks it (northBuildingSite levels/nodes; wnChangeFloor
-   could offer stairs or lift); walk test.
-2. Forklift rides the freight lift to floor-4 P/Ds (5 t lift): plan legs on floor 1 -> cab -> floor 4 aisle -> P/D.
-   One live proof to one router P/D (R1..R5). Live-check door 4 in the same run.
-3. Blender: tools/blender/workshop/north_building.py (shell, decks, columns, named lift parts) -> GLB. Procedural
-   shell stays as the fallback. Don't touch tools/blender/buildings/.
-4. Old save with the workshop loads (GEMINI 3 procedure: save on main's build, load on the branch, HTTP cache off).
-5. Live floor-4 machine job (e.g. SLS: lift up, print, collect, depowder/bead blast on floor 4).
-6. Deck wheel-load check for the forklift (about 16 kN per front wheel with a 1 t load, an estimate); the 5 kN/m² deck rating is an assumption.
-- Not owned here: North Yard parking/slots, PO crate pad (buildings machine), vehicle GLBs (cab machine).
+## Next
+1. Forklift up the lift to a floor-4 router P/D through door 4 (one live proof): js/forklift.js
+   forkliftNorthBuildingPlan (~line 905) refuses floor != 1. Add legs: floor-1 lift aisle -> into the car (heading
+   west, x car.x0..x1) -> ride (cab, js/workshopnorth.js wnRideCab) -> out onto floor 4's lift aisle -> R1..R5 P/D;
+   floor-4 hit test needs floor-4 obstacles (northMachinesOn(4) circles, columns, shaft walls, stair), not
+   forkliftWorldHit (floor-1 world). Then one live floor-4 job (e.g. SLS) via harness north-jobs-2026-12-15/slsrun3.js.
+2. Live stair walk in the game (wnTakeStair), only unit-tested so far. 3. GEMINI.md/tasks.md paperwork after 1.
 
 ## Open findings
-- Avid PRO60120 / ShopSabre sizes and weights are estimates; router heights are estimates where not found.
-- The earlier forklift A4 false did not reproduce; its cause is not traced.
-- The forklift's service weight comes from two Toyota sheets that differ by about 130 kg.
+- Lift drive type, car sizes, deck FL3 rating: assumptions (marked in code). Lödige pages blocked (DNS) here.
+- Stair stringer/handrail look checked only in one night screenshot (glb-lift-stair.png); no daylight shot.
+- Blender export needs numpy for Blender's Python 3.12 (README there). Earlier: router sizes est.; A4 false not traced.
 
 ## Commands
 git fetch origin && git merge origin/main; npm ci; npm run test:affected
-Live harnesses: qa/workshop-audit/north-jobs-2026-12-15/*.js on qa-results-workshop (require ../lib.js);
-KELO_ROOT=<checkout> node <script> <outdir>. floor4shot.js takes screenshots of floors 1/4 and the outside.
+node --test tests/north-{rows,stair,building-glb}.test.js; live: qa-results-workshop .../north-lift-stair-2026-12-15/{glblook,oldsave}.js

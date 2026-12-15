@@ -234,10 +234,10 @@ const MODELS = {
   },
   'tandemroller.glb': {
     builder: 'rwRollerModel',
-    pivots: { drum_F: [2.0 / U, 0.62 / U, 0], drum_R: [-2.0 / U, 0.62 / U, 0], seat: [0.45 / U, (2.61 - 0.3) / U, 0] },
-    // Cat CB2.7: drums 1.2 m wide, 0.72 m across; dealers list 2.52-2.60 m long, 1.31 m wide, GC ROPS 2.595 m: the frame
-    // here is the drawn 3.4 m and the canopy (2.80 m, 2.90 with the beacon) is raised so seated adult Kelo fits (est.)
-    size: { len: [3.3, 3.7], height: [2.4, 2.95], width: [1.2, 1.7] }
+    pivots: { drum_F: [0.9, 0.36, 0], drum_R: [-0.9, 0.36, 0], seat: [0.45 / U, (2.61 - 0.3) / U, 0] },
+    // Cat CB2.7: drums 1.2 m wide, 0.72 m across, wheelbase 70.9 in (1.80 m); dealers list 2.52-2.60 m long, 1.31 m
+    // wide, GC ROPS 2.595 m: the canopy (2.80 m, 2.90 with the beacon) is raised so seated adult Kelo fits (est.)
+    size: { len: [2.52, 2.6], height: [2.4, 2.95], width: [1.28, 1.32] }
   },
   'bike.glb': {
     builder: 'bicycleModel',
@@ -377,6 +377,26 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     const sc = sceneOf(json);
     assert.ok(Math.abs(sc.byName.wheel_FL.m[12] - D.fx / U) < 0.005 && Math.abs(sc.byName.wheel_RL.m[12] - D.rx / U) < 0.005, 'GLB wheels on PICKUP_DIM');
     assert.ok(Math.abs(sc.byName.hitch.m[12] - D.hitchX / U) < 0.005, 'GLB hitch on PICKUP_DIM.hitchX');
+  });
+
+  it('the tandem roller is a real-size Cat CB2.7 (drawn, Blender and the driving width agree)', () => {
+    const { json } = readGlb(path.join(DIR, 'tandemroller.glb'));
+    const sc = sceneOf(json);
+    const F = sc.byName.drum_F.m, R = sc.byName.drum_R.m;
+    assert.ok(Math.abs(F[12] - R[12] - 1.80) < 0.02, `wheelbase ${(F[12] - R[12]).toFixed(3)} m (70.9 in)`);
+    assert.ok(Math.abs(F[13] - 0.36) < 0.005 && Math.abs(R[13] - 0.36) < 0.005, 'drums 0.72 m across, resting on the ground');
+    const [len, , width] = sc.size;
+    assert.ok(len > 2.52 && len < 2.6 && Math.abs(width - 1.31) < 0.01, `${len.toFixed(3)} x ${width.toFixed(3)} m (2.52-2.60 x 1.31)`);
+    assert.ok(sc.lo[1] > -0.005 && sc.lo[1] < 0.005, 'its lowest point is on the ground');
+    // the drawn fallback: the same drums on the same pivots
+    const src = fs.readFileSync(path.join(ROOT, 'js/roadworks.js'), 'utf8');
+    const t = src.slice(src.indexOf('function rwRollerModel'), src.indexOf('// Single smooth drum'));
+    assert.match(t, /\[1\.44, -1\.44\]\.forEach/, 'drawn drum pivots at +-0.9 m');
+    assert.match(t, /rwDrum\(0\.576, 1\.92\), x, 0\.576, 0/, 'drawn drums 0.72 m across, 1.2 m wide');
+    // the width the driving grid keeps clear is the model's
+    const drv = fs.readFileSync(path.join(ROOT, 'js/driving.js'), 'utf8');
+    const w = Number(drv.match(/tandemroller: ([\d.]+)/)[1]);
+    assert.ok(Math.abs(w - width) < 0.01, `driving width ${w} m = the model's ${width.toFixed(3)} m`);
   });
 
   it('the dump truck is a Mack Granite day cab: wheelbase, bumper to back of cab, wheels on the ground, drawn cab roof', () => {

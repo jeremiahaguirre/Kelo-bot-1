@@ -273,14 +273,15 @@ function rwGraderModel() {
 function rwRollerModel(tandem = false) {
       const b = group(), drums = [];
       if (tandem) {
-        [2.0, -2.0].forEach(x => {
-          const yoke = mesh(new THREE.BoxGeometry(1.4, 0.9, 2.1), RW_YELLOW);
-          b.add(at(yoke, x, 1.1, 0));
-          const dr = at(rwDrum(0.62, 1.92), x, 0.62, 0);   // Cat CB2.7: drums 1.2 m wide
+        // Cat CB2.7: drums 1.2 m wide and 0.72 m across on pivots 1.80 m apart, 2.56 m long and 1.31 m wide overall
+        [1.44, -1.44].forEach(x => {
+          const yoke = mesh(new THREE.BoxGeometry(1.15, 0.7, 2.1), RW_YELLOW);
+          b.add(at(yoke, x, 1.0, 0));
+          const dr = at(rwDrum(0.576, 1.92), x, 0.576, 0);
           drums.push(dr); b.add(dr);
-          b.add(at(mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.8, 6), 0x60a5fa), x + (x > 0 ? 0.68 : -0.68), 1.2, 0));   // the water spray bar
+          b.add(at(mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.8, 6), 0x60a5fa), x + (x > 0 ? 0.5 : -0.5), 1.0, 0));   // the water spray bar
         });
-        b.add(at(mesh(new THREE.BoxGeometry(2.6, 1.0, 1.8), RW_YELLOW), 0, 1.45, 0));
+        b.add(at(mesh(new THREE.BoxGeometry(1.45, 1.0, 1.45), RW_YELLOW), 0, 1.45, 0));
         b.add(at(mesh(new THREE.BoxGeometry(1.0, 0.5, 1.6), 0x60a5fa, { roughness: 0.4 }), -0.6, 2.15, 0));   // water tank, behind the seat back
         rwCab(b, 0.55, 1.95, 0, 1.3, 2.4, 1.5, RW_YELLOW, 0.27);   // canopy 2.72 m up; cushion 0.40 m over the 1.23 m platform, adult Kelo fits
         rwExhaust(b, -1.0, 1.95, 0.6, 0.8);

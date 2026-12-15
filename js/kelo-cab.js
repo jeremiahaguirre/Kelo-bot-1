@@ -247,7 +247,10 @@ if (typeof updateVehicles === 'function') {
         const u = Math.min(1, cur.t / cur.clip.d);
         C.inPts = [C.inFrom, ...stepPts(), ...(C.straddle ? [keloCabOverRoot(C, new THREE.Vector3())] : []), local.clone()];
         keloCabPath(C.inPts, keloCabInKeys(C.steps.length, C.straddle), u, local);
-        yawOff = C.side * Math.PI / 2 * (1 - smoothstep((u - 0.55) / 0.4)) + C.turnFrom * (1 - smoothstep(u / 0.2));
+        // (astride, he faces forward before the leg goes over: still facing the side, his knees pointed across the
+        // saddle and the leg on the near board folded into its pad)
+        const turn = C.straddle ? smoothstep((u - 0.25) / 0.25) : smoothstep((u - 0.55) / 0.4);
+        yawOff = C.side * Math.PI / 2 * (1 - turn) + C.turnFrom * (1 - smoothstep(u / 0.2));
         C.climbU = u;
       } else { C.inCur = null; C.climbU = 1; }
       // the hip joints (in his frame) go on the point: the point is his root raised by his hip height in the model
@@ -371,7 +374,8 @@ if (typeof keloClipRoot === 'function') {
       keloCab.out.pts = [L.seat, ...(L.over ? [L.over] : []), ...L.steps.slice().reverse(), pre.clone()];
       keloCabPath(keloCab.out.pts, keloCabOutKeys(L.steps.length, Boolean(L.over)), u, P);
       // turn to face the cab side going down, then to the way the driving code faces him
-      const face = L.faceYaw, a = smoothstep(u / 0.35), b = smoothstep((u - 0.7) / 0.3);
+      // (astride, facing forward until the leg is back over the saddle, as getting on)
+      const face = L.faceYaw, a = L.over ? smoothstep((u - 0.5) / 0.25) : smoothstep(u / 0.35), b = smoothstep((u - 0.7) / 0.3);
       const d = Math.atan2(Math.sin(preYaw - face), Math.cos(preYaw - face));
       rot.y = L.seatYaw + (face - L.seatYaw) * a + d * b;
       keloCab.out.u = u;

@@ -205,9 +205,10 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       let yawStep = { deg: 0, at: '' };
       for (let i = 1; i < REC.length; i++) { const a = REC[i - 1], b = REC[i]; if (!/^(stand|in|out)$/.test(b.tag) || a.tag === 'steer' || a.tag === 'brake' || a.tag === 'speed' || (a.tag === 'drive' && b.tag === 'out')) continue;
         const dg = Math.abs(Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw))) * 180 / Math.PI; if (dg > yawStep.deg) yawStep = { deg: dg, at: a.tag + '>' + b.tag + '@' + i }; }
-      // on the steps (25-50% of the climb) he faces the cab, though he walked up 57 degrees off
+      // on the steps (25-50% of the climb) he faces the cab, though he walked up 57 degrees off (astride, only until
+      // 25%: then he turns to face forward before his leg goes over the saddle)
       const C1 = keloCabOf(truckM), face = (f) => { const want = Math.atan2(Math.sin(f.yaw - (state.botRotY + C1.side * Math.PI / 2)), Math.cos(f.yaw - (state.botRotY + C1.side * Math.PI / 2))); return Math.abs(want) * 180 / Math.PI; };
-      const stepFace = Math.max(...REC.filter(f => f.tag === 'in' && f.u >= 0.25 && f.u <= 0.5).map(face));
+      const stepFace = Math.max(...REC.filter(f => f.tag === 'in' && f.u >= (C1.straddle ? 0.2 : 0.25) && f.u <= (C1.straddle ? 0.25 : 0.5)).map(face));
       return JSON.stringify({ stepFace, yawStep, speedGap, handStep, seat, steer, hands, sides, feet, climb, brake, down, endGap: Math.hypot(fin.root[0] - end.x, fin.root[2] - end.z) / PU * 100, snaps: snaps(), nSteps: C.steps.length });
     })()`));
     const { seat, hands, sides, feet, climb } = r;
@@ -303,6 +304,9 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     assert.ok(r.straddle, 'the snowmobile counts as astride');
     for (const tag of ['in', 'drive', 'out']) assert.ok((r.worst[tag + ' over'] || 0) < 0.5, `${tag}: the leg swung over is ${r.worst[tag + ' over'].toFixed(1)} cm inside the saddle or tunnel`);
     assert.ok((r.worst['drive near'] || 0) < 0.5, 'seated, the left leg is inside the saddle');
+    // (facing the side while the leg went over, his knees pointed across the saddle: the left leg, on its board, folded
+    // into the pad, 3.4 cm getting on and 7.4 getting off)
+    for (const tag of ['in', 'out']) assert.ok((r.worst[tag + ' near'] || 0) < 0.5, `${tag}: the left leg is ${(r.worst[tag + ' near'] || 0).toFixed(1)} cm inside the saddle or tunnel`);
   });
 
   it('the vehicle waits, still, while he climbs in (js/motion.js keloLocomote)', () => {

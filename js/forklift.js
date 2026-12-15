@@ -908,6 +908,8 @@ async function forkliftNorthBuildingPlan(site, v, pdKey, what = 'parts') {
       const others = flWorldObstacles(v), world = flWorldPrep(others);
       const pd = northBuildingPD().find(q => q.key === pdKey);
       if (!pd) return { fail: `no P/D point ${pdKey}` };
+      // (an upper floor's P/D: up in the freight lift, which this run does not do yet)
+      if ((pd.floor || 1) !== 1) return { fail: `P/D ${pdKey} is on floor ${pd.floor}, up the freight lift` };
       const pw = northBuildingToWorld(pd.x, pd.z), spot = { x: pw.x - S.x, z: pw.z - S.z };
       const { sources } = forkliftPartsSpots({ id: 'north-delivery', site: {} });
       let why = 'no source';

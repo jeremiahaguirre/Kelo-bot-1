@@ -21,8 +21,13 @@ const MAIN_STREET = { z: -7.4, w: 4.4, x0: -34, x1: 14.8 };   // (it turns south
 // Real widths (1.6 units a metre): two-lane roads 6.5 m (10.4 units, two 3.25 m lanes), single lanes 3.5 m
 // (5.6), turning pads as laid out
 const KELO_ROADS = [
-  { id: 'main_street', name: 'Main Street', kind: 'gravel', w: MAIN_STREET.w,
+  // Walk-only (Jeremiah, 2026-12-15: no vehicles in the home town): vehicles go round on the Town bypass
+  { id: 'main_street', name: 'Main Street', kind: 'gravel', w: MAIN_STREET.w, walkOnly: true,
     pts: [[MAIN_STREET.x0, MAIN_STREET.z], [MAIN_STREET.x1, MAIN_STREET.z], [17.8, -3.6]] },
+  // Town bypass (2026-12-15): single lane, 3.5 m, two-way, from the vehicle yard north between the Storehouse
+  // and the hangar, west behind the north row and down to West Road outside town (TOWN_NO_VEHICLES)
+  { id: 'town_bypass', name: 'Town bypass', kind: 'gravel', w: 5.6, through: true,
+    pts: [[17.0, -5.6], [17.0, -28], [-40, -28], [-46, -8.14]] },
   { id: 'shore_promenade', name: 'Shore Promenade', kind: 'path', w: 2.4, pts: [[-24, 6.5], [19, 6.5]] },
   { id: 'garden_lane', name: 'Garden Lane', kind: 'path', w: 1.6, pts: [[-13.4, -5.2], [-13.4, 5.3]] },
   { id: 'netnode_lane', name: 'NetNode Lane', kind: 'path', w: 2.0, pts: [[4.65, -5.2], [4.65, 5.4]] },
@@ -46,6 +51,15 @@ const KELO_ROADS = [
   // Map 2026: the valley's roads to the new sites (js/sitedata.js SITE.roads)
   ...SITE.roads
 ];
+
+// Is (x, z) in the town no vehicle drives or parks in (SITE.townNoVehicles; pad grows it)? `small`: a
+// bike or an e-scooter, which counts only while the zone's smallVehicles flag is on.
+const TOWN_NO_VEHICLES = SITE.townNoVehicles;
+function inTownNoVehicles(x, z, pad = 0, small = false) {
+      const T = TOWN_NO_VEHICLES;
+      if (small && !T.smallVehicles) return false;
+      return x > T.minX - pad && x < T.maxX + pad && z > T.minZ - pad && z < T.maxZ + pad;
+    }
 
 // Distance from (x, z) to a road's centre line
 function roadCentreDistance(r, x, z) {

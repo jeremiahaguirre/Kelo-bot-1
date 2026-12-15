@@ -40,8 +40,8 @@ describe('door 4 and its turning boxes', () => {
     });
   });
 
-  it('the wing box is clear; the shop box holds only the two routers that wait for zone B', () => {
+  it('both boxes are clear (the routers went up to the north building\'s floor 4)', () => {
     assert.deepEqual(r.hits[0], []);
-    assert.deepEqual([...new Set(r.hits[1])].sort(), ['router:avid60120', 'router:shopsaber']);
+    assert.deepEqual(r.hits[1], []);
   });
 });

@@ -96,13 +96,25 @@ const WORKSHOP_HANGAR_BAYS = [
 // the north-west corner. Aisles are 3.5 m (5.6 units) clear; every P/D point is a 1.2 x 1.0 m pallet spot
 // at an aisle edge, approached square to the aisle.
 const NORTH_BUILDING = {
-  x: 37.25, z: -53.6, w: 26.5, d: 40, h: 20.0, rise: 1.4,
-  floors: [0.12, 7.2, 13.6],                                   // floor tops above the pad (3.5 m+ clear on floor 1)
+  // (Jeremiah, 2026-12-15, "Adding storeys": floor 4 on top, 4.0 m floor to floor like floor 3, for the
+  // CNC routers (zone B) and the machines moved up to free the GM-2-5AX's spot; walls 20 -> 26.4 units)
+  x: 37.25, z: -53.6, w: 26.5, d: 40, h: 26.4, rise: 1.4,
+  floors: [0.12, 7.2, 13.6, 20.0],                             // floor tops above the pad (3.5 m+ clear on floor 1)
   doors: {
     south: { x: 4.65, w: 6.7, h: 4.9 },                         // (world x 41.9: the hangar's rear door's line)
-    dock: { z: 8.6, w: 6.7, h: 4.9 }                            // on the east wall (world z -45)
+    // On the east wall (world z -45). 4.4 x 4.0 m (7.0 x 6.4 units) so the Haas GM-2-5AX (3.48 m at its shipping
+    // size, about 3.6 m on its skates) is rolled in here; under floor 2's deck (its underside at 6.9)
+    dock: { z: 8.6, w: 7.0, h: 6.4 }
   },
-  lift: { x: -10.5, z: -15, w: 4.0, d: 8.0 },                   // the cab's shaft, open to the east
+  // The freight lift's shaft (the cab open to the east). Rated 5,000 kg, the top class of a machine-room-less
+  // goods lift such as the KONE TranSys (5,000 kg up to 23 m of travel; this one travels 12.4 m), so the
+  // 2 t forklift (about 3.4 t in service: Toyota 8FBE20U class, 2,450 kg without its 955 kg battery) rides
+  // up with a full pallet (to 1.0 t) and him aboard
+  lift: { x: -10.5, z: -15, w: 4.0, d: 8.0, kg: 5000 },
+  // The stair (floors 1 to 4) against the west wall, south of the lift shaft: a switchback of two 1.1 m
+  // (1.76-unit) flights a storey, 9 risers of 0.222 m each (4.0 m a storey) on 8 treads of 0.28 m (3.58
+  // units), a 1.1 m landing at each end (the floor landing and the half landing): 3.7 x 7.2 units
+  stair: { x: -11.3, z: -6.4, w: 3.7, d: 7.2 },
   // floor 1's aisles: the main aisle from the south door to the north wall, a cross aisle to the dock and
   // one to the lift landing (which ends at the lift, so its T with the main aisle is the turnaround)
   aisles: [
@@ -118,17 +130,19 @@ const NORTH_BUILDING = {
 function northBuildingPD() {
       const B = NORTH_BUILDING, main = B.aisles[0], out = [];
       const west = main.x - main.w / 2, east = main.x + main.w / 2, half = 0.8;
-      // zone A along the main aisle's west edge: one in front of each machine of its east row, south to
-      // north (js/workshopnorth.js NORTH_ZONE_A_EAST)
-      const rowA = typeof WORKSHOP_MACHINES === 'undefined' ? [] : Object.values(WORKSHOP_MACHINES)
-        .filter(d => d.building === 'north' && d.zone === 'A' && (d.floor || 1) === 1 && d.at).sort((a, b) => b.at.z - a.at.z);
-      rowA.forEach(d => out.push({ key: `A${out.length + 1}`, zone: 'A', x: west - half - 0.15, z: d.at.z, ry: Math.PI, machine: d.key }));
-      // zone B along its east edge, north of the dock aisle
-      const nB = out.length;
-      for (let z = 3.6; z >= -11; z -= 4.2) out.push({ key: `B${out.length - nB + 1}`, zone: 'B', x: east + half + 0.15, z, ry: 0 });
+      // one in front of each machine in a row (js/workshopnorth.js NORTH_ROWS), on its floor: zone A's on
+      // floor 1 (A1...), the routers' (R1...) and the east row's (E1...) on floor 4
+      const rows = typeof WORKSHOP_MACHINES === 'undefined' ? [] : Object.values(WORKSHOP_MACHINES)
+        .filter(d => d.building === 'north' && d.side && !d.noPD && d.at).sort((a, b) => (a.floor - b.floor) || (b.at.z - a.at.z));
+      const n = {};
+      rows.forEach(d => {
+        const pre = d.floor === 1 ? 'A' : d.side === 'west' ? 'R' : 'E';
+        n[pre] = (n[pre] || 0) + 1;
+        out.push({ key: pre + n[pre], zone: d.zone, floor: d.floor || 1, x: d.side === 'west' ? west - half - 0.15 : east + half + 0.15, z: d.at.z, ry: d.side === 'west' ? Math.PI : 0, machine: d.key });
+      });
       // the dock (just inside its door) and the lift's landing (on the cab's floor)
-      out.push({ key: 'dock', zone: 'dock', x: B.w / 2 - 2.2, z: B.doors.dock.z + 1.8, ry: 0 });
-      out.push({ key: 'lift', zone: 'lift', x: B.lift.x, z: B.lift.z, ry: Math.PI });
+      out.push({ key: 'dock', zone: 'dock', floor: 1, x: B.w / 2 - 2.2, z: B.doors.dock.z + 1.8, ry: 0 });
+      out.push({ key: 'lift', zone: 'lift', floor: 1, x: B.lift.x, z: B.lift.z, ry: Math.PI });
       return out;
     }
 function northBuildingToWorld(lx, lz) { return { x: NORTH_BUILDING.x + lx, z: NORTH_BUILDING.z + lz }; }

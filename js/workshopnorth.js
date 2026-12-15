@@ -443,7 +443,7 @@ function buildNorthBuilding3D() {
       if (wnBuilt.north || !scene || typeof NORTH_BUILDING === 'undefined') return null;
       const B = NORTH_BUILDING, hx = B.w / 2, hz = B.d / 2, SD = B.doors.south, DK = B.doors.dock, L = B.lift;
       const s = wnShed({ w: B.w, d: B.d, h: B.h, rise: B.rise, front: [{ c: SD.x, w: SD.w, h: SD.h }], back: [], east: [{ c: DK.z, w: DK.w, h: DK.h }],
-        bands: [2.4, B.floors[1] + 2.4], doorW: SD.w, doorH: SD.h, sign: 'NORTH BUILDING  •  FABRICATION', signW: 9 });
+        bands: [2.4, ...B.floors.slice(1).map(y => y + 2.4)], doorW: SD.w, doorH: SD.h, sign: 'NORTH BUILDING  •  FABRICATION', signW: 9 });
       const g = s.g;
       g.position.set(B.x, WORKSHOP_PAD_Y, B.z);
       g.userData.isWorkshop = true;
@@ -465,27 +465,29 @@ function buildNorthBuilding3D() {
       });
       // Columns under the decks: a row down zone A and one along zone B's east side (outside the aisles)
       const cols = northBuildingColumns();
-      cols.forEach(([x, z]) => mmBox(g, 0.36, B.floors[2] - 0.3, 0.36, navy, x, 0.12, z));
+      cols.forEach(([x, z]) => mmBox(g, 0.36, B.floors[B.floors.length - 1] - 0.3, 0.36, navy, x, 0.12, z));
       // The freight lift: shaft walls north and south, the cab's platform and its header, open to the east
-      const shaftH = B.floors[2] + 4.0;
+      const shaftH = B.floors[B.floors.length - 1] + 4.0;
       mmBox(g, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz0 - 0.1);
       mmBox(g, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz1 + 0.1);
       const cab = mmGroup(g, L.x, 0.12, L.z);
       mmBox(cab, L.w - 0.2, 0.08, L.d - 0.2, 'dark', 0, 0, 0);
       [-1, 1].forEach(sz => mmBox(cab, L.w - 0.2, 0.012, 0.12, mmMat('hazard'), 0, 0.085, sz * (L.d / 2 - 0.25)));
       mmBox(g, 0.3, 0.6, L.d + 0.3, navy, lx1 + 0.15, B.floors[0] + 5.0, L.z);
-      mmLabel(g, 'FREIGHT LIFT  2.5 x 5.0 m  •  4,000 kg', 3.2, 0.32, lx1 + 0.32, B.floors[0] + 5.0 + 0.15, L.z, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
+      mmLabel(g, `FREIGHT LIFT  2.5 x 5.0 m  •  ${L.kg.toLocaleString('en-US')} kg`, 3.2, 0.32, lx1 + 0.32, B.floors[0] + 5.0 + 0.15, L.z, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
       g.userData.liftCab = cab;
       // Floor 1: aisle edges (yellow), the P/D spots (white outlines, with their names), the zones
-      const line = (x, z, w, d, m = yellow) => mmBox(inside, w, 0.008, d, m, x, 0.125, z);
+      const line = (x, z, w, d, m = yellow, y = 0.125) => mmBox(inside, w, 0.008, d, m, x, y, z);
+      // (floor 4: the main aisle and the lift aisle again, the same lines; no dock up there)
       B.aisles.forEach(a => {
         line(a.x - a.w / 2, a.z, 0.12, a.d); line(a.x + a.w / 2, a.z, 0.12, a.d);
+        if (a.key !== 'dock') { const y4 = B.floors[3] + 0.005; line(a.x - a.w / 2, a.z, 0.12, a.d, yellow, y4); line(a.x + a.w / 2, a.z, 0.12, a.d, yellow, y4); }
       });
       northBuildingPD().forEach(p => {
-        const along = Math.abs(Math.cos(p.ry)) > 0.5, w = along ? 1.92 : 1.6, d = along ? 1.6 : 1.92;
-        line(p.x, p.z - d / 2, w, 0.07, white); line(p.x, p.z + d / 2, w, 0.07, white);
-        line(p.x - w / 2, p.z, 0.07, d, white); line(p.x + w / 2, p.z, 0.07, d, white);
-        const l = mmLabel(inside, 'P/D ' + p.key, 1.2, 0.26, p.x, 0.13, p.z, { bg: '#b9bab5', fg: '#334155' });
+        const along = Math.abs(Math.cos(p.ry)) > 0.5, w = along ? 1.92 : 1.6, d = along ? 1.6 : 1.92, y = B.floors[(p.floor || 1) - 1] + 0.005;
+        line(p.x, p.z - d / 2, w, 0.07, white, y); line(p.x, p.z + d / 2, w, 0.07, white, y);
+        line(p.x - w / 2, p.z, 0.07, d, white, y); line(p.x + w / 2, p.z, 0.07, d, white, y);
+        const l = mmLabel(inside, 'P/D ' + p.key, 1.2, 0.26, p.x, y + 0.005, p.z, { bg: '#b9bab5', fg: '#334155' });
         l.rotation.x = -Math.PI / 2;
       });
       Object.values(B.zones).forEach(zn => { const l = mmLabel(inside, zn.label, Math.min(zn.w - 1, 5), 0.5, zn.x, 0.13, zn.z, { bg: '#b9bab5', fg: '#a16207' }); l.rotation.x = -Math.PI / 2; });
@@ -537,10 +539,11 @@ function buildNorthBuilding3D() {
       return g;
     }
 
-// The columns under the decks (local): a row down zone A and one along zone B's east side, outside the aisles
+// The columns under the decks (local; floors 1 to 3, floor 4 spans wall to wall under the roof): a row
+// down zone A (x -7.2, behind the GM-2-5AX) and one along the east side, outside the aisles
 function northBuildingColumns() {
       const B = NORTH_BUILDING, DK = B.doors.dock, cols = [];
-      [-6.1, B.w / 2 - 0.9].forEach(x => [-16, -8, 0, 8, 16].forEach(z => {
+      [-7.2, B.w / 2 - 0.9].forEach(x => [-16, -8, 0, 8, 16].forEach(z => {
         if (B.aisles.some(a => Math.abs(x - a.x) < a.w / 2 + 0.4 && Math.abs(z - a.z) < a.d / 2 + 0.4)) return;
         if (Math.abs(z - DK.z) < DK.w / 2 + 0.6 && x > 0) return;
         cols.push([x, z]);
@@ -555,44 +558,75 @@ function northBuildingColumns() {
 // in turn (goIntoWorkshop splits them): out of one building, across the road, in at the other's door.
 const wnModels = {};
 
-// Zone A's east row (layout step 3): the heavy additive machines, at their real size, side by side along
-// the main aisle's west edge, each facing the aisle with its own P/D spot in front (northBuildingPD).
-// Real W x D x H in metres, from Appendix A of qa/workshop-audit/LAYOUT-PLAN-real-sizes.md; W runs along
-// the aisle, D back from it. Listed south (by the door) to north (the lift aisle).
-const NORTH_ZONE_A_EAST = [
-  ['beadblast', 1.42, 1.02, 2.12],    // Clemco Zero BNP 220P
-  ['depowder', 1.015, 0.61, 1.545],   // Formlabs Fuse Sift
-  ['sls', 1.32, 1.067, 2.204],        // EOS Formiga P 110 Velocis
-  ['mjfstation', 2.99, 0.934, 2.40],  // HP Jet Fusion 5200 Processing Station
-  ['mjf', 2.21, 1.268, 1.804],        // HP Jet Fusion 5200
-  ['polyjet', 1.40, 1.26, 1.10],      // Stratasys J850 Prime
-  ['binder', 1.208, 0.935, 1.434],    // ExOne InnoventX
-  ['dmls', 2.50, 1.30, 2.19],         // EOS M 290
-  ['ebm', 2.06, 1.066, 2.608]         // Arcam Q10plus
+// The machines' rows in the north building (layout steps 3 and 5, real sizes). Real W x D x H in metres
+// (Appendix A of qa/workshop-audit/LAYOUT-PLAN-real-sizes.md; "est" where no figure was found): W runs
+// along the row, D back from the aisle. Each row faces the main aisle with a P/D spot in front of each
+// machine (northBuildingPD), the pallet's length (1.92 units) plus 0.55 off the aisle edge, so a pallet
+// set down there stays 0.5 units off every machine; at least 0.5 units between machines.
+// Floor 1, west of the aisle (zone A): the Haas GM-2-5AX (10 t, rolled in at the dock door) by the
+// south wall, then the heavy additive machines. Floor 4 (Jeremiah, "Adding storeys"): the CNC routers
+// (zone B) west of the aisle, their long side across it (P/D at the loading end), and east of it the
+// machines moved up off floor 1 to free the GM-2-5AX's spot.
+const NORTH_ROWS = [
+  { floor: 1, side: 'west', zone: 'A', from: 'south', rows: [
+    ['taurus', 5.74, 3.63, 3.48],       // Haas GM-2-5AX, its domestic shipping size (no installed footprint found)
+    ['mjfstation', 2.99, 0.934, 2.40],  // HP Jet Fusion 5200 Processing Station
+    ['mjf', 2.21, 1.268, 1.804],        // HP Jet Fusion 5200
+    ['binder', 1.208, 0.935, 1.434],    // ExOne InnoventX
+    ['dmls', 2.50, 1.30, 2.19],         // EOS M 290
+    ['ebm', 2.06, 1.066, 2.608]         // Arcam Q10plus
+  ] },
+  { floor: 4, side: 'west', zone: 'B', from: 'north', gap: 0.8, rows: [
+    ['avid4896', 2.03, 3.66, 2.03],     // Avid PRO4896 (279-283 kg, avidcnc.com)
+    ['avid60120', 2.4, 4.3, 2.03],      // Avid PRO60120: est (not found; the PRO4896's height)
+    ['altmill', 1.676, 2.896, 0.975],   // Sienci AltMill 4x8 (~181 kg)
+    ['shopsaber', 2.2, 3.2, 1.8],       // ShopSabre IS 510: est (table ~1.65 x 3.18 m)
+    ['laguna', 2.29, 4.06, 2.03]        // Laguna SmartShop II 4x8 (1,590-2,040 kg); height est
+  ] },
+  { floor: 4, side: 'east', zone: 'A', from: 'south', rows: [
+    ['beadblast', 1.42, 1.02, 2.12],    // Clemco Zero BNP 220P
+    ['depowder', 1.015, 0.61, 1.545],   // Formlabs Fuse Sift
+    ['sls', 1.32, 1.067, 2.204],        // EOS Formiga P 110 Velocis
+    ['polyjet', 1.40, 1.26, 1.10],      // Stratasys J850 Prime
+    ['dust', 1.07, 0.64, 1.73, 'noPD']  // Laguna P|Flux 1 dust collector (no pallet deliveries)
+  ] }
 ];
-// The row's front line (local x): a pallet's length (1.92 units) west of the aisle edge, then the 0.5-unit
-// margin, so a pallet set down at a P/D spot never comes within 0.5 units of its machine
-const NORTH_ROW_A_FRONT = NORTH_BUILDING.aisles[0].x - NORTH_BUILDING.aisles[0].w / 2 - 1.92 - 0.55;
+// A row's front line (local x), each side of the main aisle
+function northRowFront(side) {
+      const A = NORTH_BUILDING.aisles[0];
+      return side === 'west' ? A.x - A.w / 2 - 1.92 - 0.55 : A.x + A.w / 2 + 1.92 + 0.55;
+    }
 // Its ends: 0.5 units in from the south wall and from the lift aisle's north edge
-function northZoneARowSpan() {
+function northRowSpan() {
       const B = NORTH_BUILDING, LA = B.aisles.find(a => a.key === 'lift');
       return { south: B.d / 2 - 0.3 - 0.5, north: LA.z + LA.d / 2 + 0.5 };
     }
-(function placeNorthZoneA() {
-      const U = 1.6, r2 = v => Math.round(v * U * 100) / 100;
-      const row = NORTH_ZONE_A_EAST.filter(([k]) => WORKSHOP_MACHINES[k]);
-      const span = northZoneARowSpan(), len = row.reduce((s, [, w]) => s + r2(w), 0);
-      const gap = (span.south - span.north - len) / Math.max(1, row.length - 1);
-      let z = span.south;
-      row.forEach(([key, w, d, h]) => {
-        const def = WORKSHOP_MACHINES[key], size = { w: r2(w), h: r2(h), d: r2(d) };
-        def.building = 'north'; def.floor = 1; def.zone = 'A';
-        def.size = size;
-        def.at = { x: NORTH_ROW_A_FRONT - size.d / 2, z: z - size.w / 2, ry: Math.PI / 2 };
-        delete def.stand;            // (in front of it, machineStand)
-        z -= size.w + gap;
+(function placeNorthRows() {
+      const U = 1.6, r2 = v => Math.round(v * U * 100) / 100, span = northRowSpan();
+      NORTH_ROWS.forEach(R => {
+        const row = R.rows.filter(([k]) => WORKSHOP_MACHINES[k]);
+        const len = row.reduce((s, [, w]) => s + r2(w), 0);
+        const gap = R.gap !== undefined ? R.gap : (span.south - span.north - len) / Math.max(1, row.length - 1);
+        const front = northRowFront(R.side), ry = R.side === 'west' ? Math.PI / 2 : -Math.PI / 2;
+        let z = R.from === 'south' ? span.south : span.north;
+        row.forEach(([key, w, d, h, flag]) => {
+          const def = WORKSHOP_MACHINES[key], size = { w: r2(w), h: r2(h), d: r2(d) };
+          def.building = 'north'; def.floor = R.floor; def.zone = R.zone; def.side = R.side; def.noPD = flag === 'noPD';
+          def.size = size;
+          const cz = R.from === 'south' ? z - size.w / 2 : z + size.w / 2;
+          def.at = { x: R.side === 'west' ? front - size.d / 2 : front + size.d / 2, z: cz, ry };
+          delete def.stand;            // (in front of it, machineStand)
+          z += (R.from === 'south' ? -1 : 1) * (size.w + gap);
+        });
       });
     })();
+// The Taurus's replacement (Jeremiah, 2026-12-14): the Haas GM-2-5AX 5-axis gantry mill. It keeps the
+// Taurus's key so old saves keep its skill and jobs.
+if (WORKSHOP_MACHINES.taurus) Object.assign(WORKSHOP_MACHINES.taurus, {
+  name: 'Haas GM-2-5AX', short: 'GM-2-5AX gantry mill', brand: 'Haas', skill: 'Gantry milling on the GM-2-5AX',
+  words: [/gm-?2|gantry mill|5.?axis gantry|taurus/i],
+  learned: 'The Haas GM-2-5AX is a 5-axis gantry mill: the bridge carries the spindle over a 3.66 x 1.83 m table (travels 3.68 x 2.22 x 1.0 m) and the trunnion head tilts the cutter, so big aluminium parts are machined from five sides in one setup. It weighs 10 t and is rolled in on skates, never lifted overhead.'
+});
 
 function northMachinesOn(floor) {
       return Object.values(WORKSHOP_MACHINES).filter(d => d.building === 'north' && d.at && (floor === undefined || (d.floor || 1) === floor));
@@ -684,7 +718,7 @@ function northBuildingSite() {
         nodes,
         obstacles: () => [
           ...northMachinesOn(wnJobTrip.floor).flatMap(d => machineCircles(d)),
-          ...northBuildingColumns().map(([x, z]) => ({ x, z, r: 0.32 })),
+          ...(wnJobTrip.floor < NORTH_BUILDING.floors.length ? northBuildingColumns().map(([x, z]) => ({ x, z, r: 0.32 })) : []),
           ...shaft
         ],
         levels: () => 0, camDist: 15, cutFlat: 8
@@ -703,7 +737,7 @@ function wnLampAt(floor, at) {
       const g = wnBuilt.north, lamp = g && g.userData.lamp;
       if (!lamp) return;
       if (!floor) { lamp.intensity = 0; return; }
-      const B = NORTH_BUILDING, top = floor < 3 ? B.floors[floor] - 0.6 : B.h - 1.6;
+      const B = NORTH_BUILDING, top = floor < B.floors.length ? B.floors[floor] - 0.6 : B.h - 1.6;
       lamp.position.set(at ? at.x : 0, Math.min(B.floors[floor - 1] + 4.4, top), at ? at.z : 0);
       lamp.intensity = lamp.userData.full * (state.roofCutaway ? 0.68 : 1);
     }

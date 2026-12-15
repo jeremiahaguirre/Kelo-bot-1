@@ -18,11 +18,11 @@ describe('machines in the north building', () => {
       furnaceOnWorkshop1: workshopMachinesOn(1).some(d => d.key === 'furnace')
     })`));
     assert.equal(r.def.building, 'north');
-    assert.equal(r.def.floor, 1);
+    assert.equal(r.def.floor, 4, 'moved up to floor 4 (the GM-2-5AX has its floor-1 spot)');
     // EOS Formiga P 110: 1.32 x 1.067 x 2.204 m at 1.6 units to the metre
     assert.deepEqual(r.def.size, { w: 2.11, h: 3.53, d: 1.71 });
     assert.equal(r.onWorkshop1, false);
-    assert.ok(r.onNorth1.includes('sls'));
+    assert.ok(!r.onNorth1.includes('sls') && r.onNorth1.includes('taurus'), 'floor 1 holds the GM-2-5AX, not the SLS');
     assert.equal(r.furnaceOnWorkshop1, true, 'machines not moved yet stay on the Workshop floor');
   });
 
@@ -39,7 +39,7 @@ describe('machines in the north building', () => {
         workshopOnly: workshopOnly.map(s => s.building)
       });
     })()`));
-    // (the SLS job's printer, depowder station and bead blaster are all in zone A now: one run)
+    // (the SLS job's printer, depowder station and bead blaster are all on the north building's floor 4: one run)
     assert.deepEqual(r.segs, [{ b: 'north', stops: ['sls#0', 'depowder#1', 'beadblast#2'] }]);
     assert.deepEqual(r.mixed, [
       { b: 'north', stops: ['binder#0'] },

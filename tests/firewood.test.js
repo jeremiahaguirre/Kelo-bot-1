@@ -76,6 +76,19 @@ describe('firewood from a felled tree', () => {
     assert.equal(w.state.firewoodPiles.length, 0, 'the pile is gone when it is all in');
     assert.ok(w.saves >= 6, 'saved after every load split and every load carried');
   });
+  it('must not: two workers on one pile split a load twice (one worker per pile; unsplit never below 0)', async () => {
+    const w = pileWorld();
+    const pile = { id: 'p', x: 30, z: 0, unsplit: 3, split: 0, carried: 0 };
+    w.state.firewoodPiles.push(pile);
+    const [a, b] = await Promise.all([w.work(pile), w.work(pile)]);
+    assert.equal(a + b, 3, 'three loads in, however many callers');
+    assert.equal(w.splits, 3, 'each load split exactly once');
+    assert.ok(pile.unsplit >= 0 && pile.split >= 0);
+    assert.equal(w.state.unstoredItems.length, 3);
+    assert.equal(w.state.firewoodPiles.length, 0);
+    const again = await w.work({ id: 'p', x: 30, z: 0, unsplit: 1, split: 0, carried: 0 });
+    assert.equal(again, 1, 'the guard is released afterwards');
+  });
   it('must not: a load is not counted when he never reaches the Storehouse (timeout or turned away)', async () => {
     const w = pileWorld({ arrive: t => !(t.x === 10 && t.z === -10) });
     const pile = { id: 'p', x: 30, z: 0, unsplit: 2, split: 0, carried: 0 };

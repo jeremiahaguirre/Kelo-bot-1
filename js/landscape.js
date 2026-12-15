@@ -417,16 +417,25 @@ async function walkTo(spot, tries = 4) {
 // He splits what is left unsplit, then carries the split loads one at a time to the Storehouse door, where each one
 // waits to be put away (putAwayItems). A load counts only when he is really at the door with it; one he could not
 // get there stays on the pile, in his save, for later.
+// One worker per pile: chopTree's own call and the pile tick (resumeFirewoodPiles) must never run the same pile at once,
+// or a load is split twice (unsplit below 0, more loads than the tree gave).
+const firewoodWorkers = new Set();
 async function workFirewoodPile(pile) {
+      if (!pile || firewoodWorkers.has(pile.id)) return 0;
+      firewoodWorkers.add(pile.id);
+      try { return await workFirewoodPileOnce(pile); } finally { firewoodWorkers.delete(pile.id); }
+    }
+async function workFirewoodPileOnce(pile) {
       const S = (typeof TOWN_LOCATIONS !== 'undefined' && TOWN_LOCATIONS.storehouse) || null;
       if (!pile) return 0;
       const atPile = { x: pile.x - 1.2, z: pile.z };
       if (pile.unsplit > 0 && !(await walkTo(atPile))) return 0;
       state.moodTitle = 'Bucking and splitting the wood';
-      while (pile.unsplit > 0) {
+      while (pile.unsplit > 0) {   // (never below 0)
         state.speechBubble = `Splitting load ${pile.split + 1} of ${pile.split + pile.unsplit}...`;
         renderAllUI();
         await chopWorkFor(chopWorkMs(CHOP_SPLIT_REAL_MIN_PER_LOAD), 'digging');
+        if (pile.unsplit <= 0) break;
         pile.unsplit--; pile.split++;
         saveFirewoodPiles();
       }

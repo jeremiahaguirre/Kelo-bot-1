@@ -52,7 +52,8 @@ describe('laloader: a failed file is retried, LA is never "ready" half-loaded', 
     assert.equal(ctx.getErr(), null);
     assert.equal(loads['lacity.js'], 1);
     assert.equal(loads['laclip.js'], 1);
-    assert.equal(loads['lawallet.js'], 1, 'a file that loaded is not run twice');
+    assert.equal(loads['lalook.js'], 1, 'the last file loads once');
+    assert.equal(loads['lastore.js'], 1, 'a file that loaded is not run twice');
     assert.equal(loads['latrip.js'], 1);
   });
 });

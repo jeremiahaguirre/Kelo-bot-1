@@ -512,6 +512,10 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     // the wheel is the drawn model's steeringWheel node (it turns there), not a ctl_
     'tractor.glb': { floor: 1.5, cushion: 1.93, roof: 2.89, cabX: [-1.93, -0.37], halfW: 0.7, belt: 1.98, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], wheelNode: 'steeringWheel',
       pedals: ['clutch', 'brake_L', 'brake_R', 'throttle'], hands: ['reverser_grip', 'transmission_grip', 'handthrottle_grip', 'hitch_grip'] },
+    // Kitfox (est. from pictures): centre stick, two rudder pedals, throttle lever left of the seat; a light airplane's
+    // hips sit low over its floor tubes. Its controls are inside their build pieces' nodes (vglbApplyStaged)
+    'ultralight.glb': { floor: 0.5, cushion: 0.65, roof: 1.8, cabX: [-0.55, 0.8], halfW: 0.36, belt: 1.0, hFloor: [0.15, 0.35], pedalX: [0.85, 1.1],
+      pedals: ['L', 'R'], hands: ['stick_grip', 'throttle_grip'] },
     'tandemroller.glb': { floor: 1.23, cushion: 2.61 / U, roof: 2.72, cabX: [-0.25, 0.85], halfW: 0.55, belt: 1.665, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {

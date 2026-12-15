@@ -495,6 +495,24 @@ function buildDock3D() {
       scene.add(dockGroup);
     }
 
+// The height a land machine rides at: the ground under its two axles (not its centre alone), and climbing no faster
+// than a tyre rolls up a step (VEH_CLIMB_RATE) nor dropping faster than VEH_DROP_RATE. From the centre alone it
+// stepped a whole 15-21 cm curb in one frame (world-integrity #7). 1 u = 0.625 m.
+const VEH_CLIMB_RATE = 1.6, VEH_DROP_RATE = 4.8;   // u/s: about 1 m/s up, 3 m/s down
+function vehRideGroundY(m, centreY, t) {
+      const u = m.userData || (m.userData = {});
+      const rs = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
+      const L = rs && rs.halfBase > 0 ? rs.halfBase : 0;
+      const a = state.botRotY - Math.PI / 2, fx = Math.cos(a), fz = -Math.sin(a), p = state.botPos;
+      const want = L > 0 ? (getIslandGroundHeight(p.x + fx * L, p.z + fz * L) + getIslandGroundHeight(p.x - fx * L, p.z - fz * L)) / 2 : centreY;
+      const dt = u.rideYT === undefined ? 0 : Math.max(0, Math.min(0.25, t - u.rideYT));
+      u.rideYT = t;
+      // (a new ride, or moved a long way since the last frame: starts on the ground where it is)
+      if (u.rideY === undefined || u.rideYFor !== state.riding || dt === 0 || Math.abs(want - u.rideY) > 2) { u.rideY = want; u.rideYFor = state.riding; return want; }
+      const d = want - u.rideY;
+      u.rideY += d > 0 ? Math.min(d, VEH_CLIMB_RATE * dt) : Math.max(d, -VEH_DROP_RATE * dt);
+      return u.rideY;
+    }
 // Every frame: a vehicle he is riding moves with him, and he sits on it
 function updateVehicles(t) {
       if (!state.riding) return;
@@ -506,6 +524,7 @@ function updateVehicles(t) {
       // sits on the lake bed (a planned airplane circuit moves him first, so it goes before the ground)
       const air = type.mode === 'air' ? airAltitude(m, v, t) : 0;
       let y = getIslandGroundHeight(state.botPos.x, state.botPos.z);
+      if (type.mode === 'land' || type.mode === 'snow') y = vehRideGroundY(m, y, t);
       if (type.mode === 'water') y = Math.max(y, WATER_LEVEL) + Math.sin(t * 2.2) * 0.04;
       if (type.mode === 'air') y = Math.max(y, WATER_LEVEL) + air;
       else if (typeof railBridgeNoteBot === 'function') railBridgeNoteBot(y);

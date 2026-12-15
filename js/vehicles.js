@@ -1228,7 +1228,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         await waitForAltitude(v, a => a > (/balloon/i.test(v.name) ? CRUISE_ALTITUDE.balloon : CRUISE_ALTITUDE.helicopter) * 0.75);
       }
       // A balloon in strong wind is blown off course and comes down in pieces (js/wind.js)
-      if (typeof windWillCrash === 'function' && windWillCrash(v)) return crashInWind(v, target);
+      if (typeof windWillCrash === 'function' && windWillCrash(v)) { await crashInWind(v, target); return false; }   // (it never got there)
       // (round the plants' one-way truck loop first, when the trip goes into, out of or about it: js/plantsite.js)
       for (const wp of (typeof plantLoopWaypoints === 'function' ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
       // An articulated rig with a pose to reach drives a forward-only path at its turning circle (js/lowloader.js

@@ -536,8 +536,14 @@ async function crashInWind(v, target) {
         await waitForArrival(60000);
         if (Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) > 1) await waitForArrival(60000);
         clearTimeout(shout);
-        // However far it really got, the heap lands on open ground
-        crashAt = Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) < 1 ? spot : (balloonCrashSpot(state.botPos) || spot);
+        // However far it really got, it drifts on to open ground before it comes down, and comes down where it
+        // is: the heap lies under the basket (picked somewhere else, the heap and he were 8 u from where the
+        // basket fell, and he was put there in one frame)
+        if (Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) >= 1) {
+          const near = balloonCrashSpot(state.botPos);
+          if (near) { state.targetPos = { x: near.x, z: near.z }; await waitForArrival(60000); }
+        }
+        crashAt = { x: state.botPos.x, z: state.botPos.z };
         // Down it comes: it drops fast and tips over as it hits the ground
         state.speechBubble = "I'm going down! Hold on!";
         renderAllUI();
@@ -600,8 +606,8 @@ function wreckBalloon(v, w = windNow(), at = null) {
       BALLOON_PIECES.forEach(p => state.belongings.unshift({ name: p.name, category: 'broken', emoji: p.emoji, from: `my ${plain}, wrecked in a ${w.label.toLowerCase()}` }));
       state.balloonWreck = { name: v.name, list, x, z, rotY: Math.atan2(-w.dz, w.dx), pieces, fuel: typeof v.fuel === 'number' ? v.fuel : 100, at: Date.now(), wind: w.key, gathered: false };
       renderWreckPile3D();
-      // He climbs out beside the heap, shaken
-      state.botPos = { x: x + 2.6, z: z + 1.8 };
+      // He climbs out of the basket beside the heap, shaken (a step, as out of any vehicle: boardingSpot's 1.9 u)
+      state.botPos = { x: spot.x + 1.56, z: spot.z + 1.08 };
       state.targetPos = { ...state.botPos };
       state.currentLocKey = 'custom';
       state.customPlaceName = 'where my balloon crashed';

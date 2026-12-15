@@ -51,16 +51,17 @@ describe('parking: pickFreeParkingSlot, parkingSlotOccupied, homeBayFor', () => 
   it('pickFreeParkingSlot picks the first unoccupied slot and excludes the vehicle itself', () => {
     const ctx = setup();
     const state = getState(ctx);
-    const v1 = { id: 'v1', name: 'dump truck', kind: 'truck', x: 21.4, z: -4.6 };
+    // (yard option B, 2026-12-15: two bays, at 24.2 and 31.95 along the south strip)
+    const v1 = { id: 'v1', name: 'dump truck', kind: 'truck', x: 24.2, z: -4.6 };
     const v2 = { id: 'v2', name: 'excavator', kind: 'excavator', x: 21.4, z: -1.2 };
     state.vehicles = [v1, v2];
 
     const nextSlot = runInCtx(ctx, `pickFreeParkingSlot(YARD_SLOTS, { kind: 'bike', mode: 'land' }, 'bicycle')`);
-    assert.deepEqual([...nextSlot], [21.4, 2.2]);
+    assert.deepEqual([...nextSlot], [31.95, -4.6]);
 
     // Excluding v1 allows v1 to reclaim its own slot
     const selfSlot = runInCtx(ctx, `pickFreeParkingSlot(YARD_SLOTS, { kind: 'truck', mode: 'land' }, 'dump truck', state.vehicles[0])`);
-    assert.deepEqual([...selfSlot], [21.4, -4.6]);
+    assert.deepEqual([...selfSlot], [24.2, -4.6]);
   });
 
   it('pickFreeParkingSlot falls back to overflowParkingSlot when all yard slots are occupied', () => {

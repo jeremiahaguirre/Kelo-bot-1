@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-14T14:31:07.909Z",
-  "runs": 74,
+  "updatedAt": "2026-12-15T14:10:26.197Z",
+  "runs": 75,
   "curiosities": [
-    "Airborne wind energy"
+    "Autorotation"
   ],
   "entries": [
     {
@@ -2597,6 +2597,38 @@
       },
       "shapeFrom": "Box kite",
       "nextCuriosity": "Airborne wind energy",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797343826197",
+      "at": 1797343826197,
+      "brain": "procedural",
+      "topic": "Airborne wind energy",
+      "title": "Dreaming of Air traffic control",
+      "text": "Dear Diary, while nobody was around I looked up \"Airborne wind energy\" and drifted from Airborne wind energy to Air traffic control. Air traffic control (ATC) is a service provided by ground-based air traffic controllers who direct aircraft on the ground and through controlled airspace. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Airborne wind energy",
+          "url": "https://en.wikipedia.org/wiki/Airborne_wind_energy",
+          "extract": "Airborne wind energy (AWE) is the direct use or generation of wind energy by the use of aerodynamic or aerostatic lift devices. AWE technology is able to harvest high altitude winds, in contrast to wind turbines, which use a rotor mounted on a tower."
+        },
+        {
+          "title": "Air traffic control",
+          "url": "https://en.wikipedia.org/wiki/Air_traffic_control",
+          "extract": "Air traffic control (ATC) is a service provided by ground-based air traffic controllers who direct aircraft on the ground and through controlled airspace. The primary purpose of ATC is to prevent collisions, organise and expedite the flow of air traffic, and provide information a"
+        }
+      ],
+      "concept": {
+        "name": "Airborne Traffic Craft",
+        "emoji": "🌀",
+        "definition": "The idea that airborne wind energy and air traffic control share a hidden pattern.",
+        "builtFrom": [
+          "Airborne wind energy",
+          "Air traffic control"
+        ]
+      },
+      "shapeFrom": "Air traffic control",
+      "nextCuriosity": "Autorotation",
       "coreMemory": null
     }
   ]

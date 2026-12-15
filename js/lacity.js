@@ -809,10 +809,12 @@ function laBuildStreetFurniture(W) {
       const adGlow = laPolNightMat(W, { color: 0xe0f2fe, emissive: 0xbae6fd, on: 1.1, day: 0.1 });
       hs.forEach(s => {
         const x = (s.a + s.b) / 2 + 7, z = s.z + H + SW - 0.6;
-        laBox(g, 3.8, 0.12, 1.5, M.canopy, x, 2.72, z);
-        laBox(g, 3.6, 2.4, 0.06, M.glass, x, 1.4, z + 0.68, { shadow: false });
-        [-1.7, 1.7].forEach(dx => laBox(g, 0.1, 2.6, 0.1, M.steel, x + dx, 1.4, z + 0.6));
-        laBox(g, 2.6, 0.08, 0.45, M.steel, x, LA_CURB + 0.55, z + 0.4);
+        // real size: 2.3 m clear under the canopy (3.68 units over the sidewalk), a 0.45 m bench seat
+        const canopyU = LA_CURB + 3.68;
+        laBox(g, 3.8, 0.12, 1.5, M.canopy, x, canopyU + 0.06, z);
+        laBox(g, 3.6, canopyU - LA_CURB - 0.2, 0.06, M.glass, x, (canopyU + LA_CURB + 0.2) / 2, z + 0.68, { shadow: false });
+        [-1.7, 1.7].forEach(dx => laBox(g, 0.1, canopyU - LA_CURB, 0.1, M.steel, x + dx, (canopyU + LA_CURB) / 2, z + 0.6));
+        laBox(g, 2.6, 0.08, 0.45, M.steel, x, LA_CURB + 0.68, z + 0.4);
         // lit ad box on the side
         laBox(g, 0.2, 2.2, 1.35, M.steel, x - 1.75, 1.45, z + 0.05);
         laBox(g, 0.24, 1.7, 1.0, adGlow, x - 1.75, 1.45, z + 0.05, { shadow: false });

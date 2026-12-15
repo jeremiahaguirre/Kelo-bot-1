@@ -22,7 +22,9 @@ describe('road chain off the grid', () => {
     const r = run(`(() => { ${setup(true)} return drvChainRoute({ x: 102, z: -101 }, { x: 214, z: -186 }, { half: 1.4 }); })()`);
     assert.ok(r, 'a route');
     const has = (x, z) => r.some(p => Math.hypot(p.x - x, p.z - z) < 0.01);
-    assert.ok(has(140, -100) && has(200, -100) && has(240, -160) && has(250, -180), JSON.stringify(r));
+    // (the corners; the straight join of the lane and the bridge at (140, -100) is no corner and is left out)
+    assert.ok(has(200, -100) && has(240, -160) && has(250, -180), JSON.stringify(r));
+    assert.ok(!has(140, -100), 'a join in a straight line is not a waypoint: ' + JSON.stringify(r));
     assert.deepEqual([r[r.length - 1].x, r[r.length - 1].z], [214, -186]);
     // every step on a road's line (or the last short step off it)
     for (let i = 1; i < r.length - 1; i++) assert.ok(Math.abs(r[i].z + 100) < 0.01 || r[i].x >= 200, JSON.stringify(r[i]));
@@ -45,5 +47,15 @@ describe('road chain off the grid', () => {
     const { run } = loadBundle();
     assert.equal(run(`(() => { ${setup(false)} return drvChainRoute({ x: 102, z: -101 }, { x: 214, z: -186 }, { half: 1.4 }); })()`), null);
     assert.equal(run(`(() => { ${setup(true)} return drvChainRoute({ x: 102, z: -101 }, { x: 300, z: -300 }, { half: 1.4 }); })()`), null);
+  });
+  it('a straight join listed twice is no waypoint (the pickup passed (-73,-94) 0.6 u aside and turned back for it)', () => {
+    const { run } = loadBundle();
+    const r = run(`drvChainSimplify([{ x: -95, z: -108 }, { x: -90, z: -98 }, { x: -80, z: -94 }, { x: -73, z: -94 }, { x: -73, z: -94 }, { x: 95.2, z: -94 }, { x: 137.2, z: -94 }, { x: 200, z: -94 }, { x: 202.94, z: -94.14 }, { x: 240, z: -130 }])`);
+    const pts = r.map(p => [p.x, p.z]);
+    assert.ok(!pts.some(([x, z]) => x === -73 && z === -94), JSON.stringify(pts));
+    assert.ok(!pts.some(([x]) => x === 95.2 || x === 137.2), JSON.stringify(pts));
+    // the corners and both ends stay
+    assert.deepEqual(pts[0], [-95, -108]); assert.deepEqual(pts[pts.length - 1], [240, -130]);
+    assert.ok(pts.some(([x, z]) => x === -90 && z === -98) && pts.some(([x, z]) => x === -80 && z === -94), JSON.stringify(pts));
   });
 });

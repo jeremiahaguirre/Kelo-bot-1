@@ -18,9 +18,13 @@ Read GEMINI.md 3-5 first. Coordinator: session_014qc4kKzQXFKHik55Z8pNjP. Author 
 - Balloon: hairpin top's north edge (z -86) is 8 u into the balloon pad and 6 u inside the field's r 30 circle
   (24 u from the slot at -100,-62). Not a collider; the ramp line fixes z -94.
 - realism.js grassBlockedAt: concrete pours (hw + road) take the box branch (hd undefined) and never block grass.
-- Live site (bundle kelo.ab2da4c2a0.js, LA off): asphalt plant draws the Blender model, no boxes; concrete pad empty.
-- Bridge GLBs load ~19 s after LA on in headless Chromium (drawn deck until then; the Pass Road span has no stand-in).
+- Live site (bundle kelo.ab2da4c2a0.js, LA off): both plants are drawn from their Blender files (scene check); no boxes.
+- Shots from a moved camera: set window.KELO_CHUNKS_OFF = true first, or js/chunks.js culls for the game camera.
+
+- d1190fc: the Pass Road span has a drawn deck+parapet stand-in at its footprint bounds until its GLB is in
+  (railBridgeSpanStandIn/railBridgeDrawnSpan, railBridgeStandIns); bridge GLBs asked for at DOMContentLoaded when
+  the save owns LA (railBridgePreload). tests/rail-bridge-standin.test.js 3/3 (2 fail before). Reload with LA on:
+  span model 58.6 s -> 28.8 s from navigation; switched on later still ~24 s (queue in buildingmodels.js, not mine).
 
 ## Next
 1. Coordinator review / Jeremiah's yes. Farm-haul route with LA on is the driving machine's (#7, farmhaul.js).
-2. If asked: a drawn stand-in for the Pass Road span while its GLB loads (railbridge.js railBridgeBuild3D).

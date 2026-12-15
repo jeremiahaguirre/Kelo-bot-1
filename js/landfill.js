@@ -15,6 +15,22 @@ function activeLandFill() {
       return state.landFills.find(f => !f.done) || null;
     }
 
+// Where the dump truck stands to tip into a fill: on the shore, 3.2 u short of the patch's near edge
+function landFillTipSpot(f) {
+      return { x: f.x - 1.0, z: f.z - f.r - 3.2 };
+    }
+// No vehicles in the home town (GEMINI.md 3, js/roads.js inTownNoVehicles): a fill whose tipping spot is in the
+// town can't be reached by the truck (the route planner refuses the goal: 'The way is blocked'). 2.5 u of pad: half
+// the dump truck's width (2.5 m) and a little more, so the whole truck stands outside.
+function landFillTipInTown(f) {
+      const t = landFillTipSpot(f);
+      return typeof inTownNoVehicles === 'function' && inTownNoVehicles(t.x, t.z, 2.5);
+    }
+// Lake columns a loaded dump truck reaches from the digs, outside the town (route planner, live 2026-12-15:
+// x -38 and 24 have a way to the shore spot and lake water, about 1.3 deep, where the fill goes; x -42 and -50
+// had no way through, x 30 and further east have no lake there, ground 0.05 above the water)
+const LAND_FILL_COLUMNS = [-38, 24];
+
 // The lake bed, ignoring every fill (sampled straight from the terrain function)
 function bedWithoutFills(x, z) {
       const saved = state.landFills;
@@ -84,10 +100,12 @@ function totalVolumeNeeded(f) {
 function startLandFill(x = null, why = '') {
       if (activeLandFill()) return activeLandFill();
       const last = state.landFills[state.landFills.length - 1];
-      let fx = x !== null && Number.isFinite(Number(x)) ? Number(x) : last ? last.x : pick([-24, -18, 24, 30]);
+      let fx = x !== null && Number.isFinite(Number(x)) ? Number(x) : last ? last.x : pick(LAND_FILL_COLUMNS);
       // Keep clear of the dock and the swimming beach in front of town
       if (fx > -5 && fx < 10) fx = fx < 2.5 ? -6 : 11;
       fx = Math.round(clampNumber(fx, WORLD_MIN_X + 4, WORLD_MAX_X - 4, -18) * 10) / 10;
+      // and off the town's shore, which no truck may drive to: the reachable column nearest to it
+      if (landFillTipInTown({ x: fx, z: 10.6, r: FILL_RADIUS })) fx = LAND_FILL_COLUMNS.reduce((a, b) => Math.abs(b - fx) < Math.abs(a - fx) ? b : a);
       const sameColumn = state.landFills.filter(f => f.done && Math.abs(f.x - fx) < 1);
       const fz = sameColumn.length ? Math.max(...sameColumn.map(f => f.z)) + FILL_RADIUS * 1.6 : 10.6;
       const f = { id: 'fill-' + Date.now().toString(36), x: fx, z: Math.round(fz * 10) / 10, r: FILL_RADIUS, volume: 0, done: false, startedAt: Date.now(), why: String(why).slice(0, 160) };
@@ -107,8 +125,7 @@ function startLandFill(x = null, why = '') {
 async function dumpIntoLake(truck, amount) {
       const f = activeLandFill();
       if (!f) return false;
-      const edgeZ = f.z - f.r - 3.2;
-      if ((await driveVehicle(truck, { x: f.x - 1.0, z: edgeZ }, 'Driving the dirt down to the lake to make new land')) === false) return false;
+      if ((await driveVehicle(truck, landFillTipSpot(f), 'Driving the dirt down to the lake to make new land')) === false) return false;
       truck.rotY = Math.atan2(f.z - truck.z, -(f.x - truck.x));
       const tMesh = vehicleMeshes[truck.id];
       if (tMesh) tMesh.rotation.y = truck.rotY;

@@ -165,6 +165,23 @@ const MODELS = {
     meshTop: { name: 'house_paint_yellow_cap', range: [2.5, 2.6] },
     headroom: { cushion: 0.73 + 0.55, cabTop: 0.73 + 1.65 }
   },
+  'dumptruck.glb': {
+    builder: 'dumpTruckModel',
+    // js/heavymodels.js hvDumpTruckModel, in metres already: steered front wheels, the two driven rear axles (dual
+    // tyres, one node each), the tipping box on its rear hinge, the driver's door on its front hinge
+    pivots: {
+      wheel_FL: [2.95, 0.52, -1.02], wheel_FR: [2.95, 0.52, 1.02], wheel_R1: [-1.32, 0.52, 0], wheel_R2: [-2.68, 0.52, 0],
+      bed: [-3.42, 1.12, 0], door: [2.03, 0, -1.15], seat: [0.98, 1.83 - 0.3 / U, -0.5]
+    },
+    // Mack Granite GR64F: 194 in (4.93 m) wheelbase to the middle of the tandem; a used GR64F listing: 290 in (7.37 m)
+    // long, 112 in (2.84 m) to the cab roof (the stack is higher), 96 in wide (the box here 2.48 m, 3.14 m over mirrors)
+    size: { len: [7.2, 7.45], height: [3.1, 3.3], width: [3.0, 3.2] },
+    // the cab roof (its paint cap) 3.02 m up: 0.18 m over the listing's 2.84 m, because the drawn seat cushion is 1.83 m
+    // up and adult Kelo (about 1.03 m seated) must clear the 2.9 m roof underside (a lower cab floor and seat would move
+    // his seat pivot: not changed here)
+    meshTop: { name: 'body_paint_red_cap', range: [2.95, 3.05] },
+    headroom: { cushion: 1.83, cabTop: 2.9 }
+  },
   'roller.glb': {
     builder: 'rwRollerModel',
     pivots: {
@@ -318,6 +335,28 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     const sc = sceneOf(json);
     assert.ok(Math.abs(sc.byName.wheel_FL.m[12] - D.fx / U) < 0.005 && Math.abs(sc.byName.wheel_RL.m[12] - D.rx / U) < 0.005, 'GLB wheels on PICKUP_DIM');
     assert.ok(Math.abs(sc.byName.hitch.m[12] - D.hitchX / U) < 0.005, 'GLB hitch on PICKUP_DIM.hitchX');
+  });
+
+  it('the dump truck is a Mack Granite day cab: wheelbase, bumper to back of cab, wheels on the ground, drawn cab roof', () => {
+    const { json } = readGlb(path.join(DIR, 'dumptruck.glb'));
+    const sc = sceneOf(json);
+    const x = n => sc.byName[n].m[12];
+    const wb = x('wheel_FL') - (x('wheel_R1') + x('wheel_R2')) / 2;
+    assert.ok(Math.abs(wb - 4.93) < 0.03, `wheelbase to the middle of the tandem ${wb.toFixed(3)} m (194 in)`);
+    assert.ok(Math.abs(x('wheel_R1') - x('wheel_R2') - 1.36) < 0.05, 'tandem spread about 1.36 m');
+    // bumper to back of cab 113.5 in (2.88 m, macktrucks.com Granite page): the front of the model to the cab's back wall
+    const bbc = sc.hi[0] - 0.62;
+    assert.ok(bbc > 2.85 && bbc < 3.0, `bumper to back of cab ${bbc.toFixed(3)} m`);
+    // every wheel node: the tyre's lowest point is on the ground (y 0), within the tread lugs' 1 cm
+    ['wheel_FL', 'wheel_FR', 'wheel_R1', 'wheel_R2'].forEach(n => {
+      const bottom = sc.byName[n].m[13] - 0.52;
+      assert.ok(Math.abs(bottom) < 0.005, `${n} axle 0.52 m up (tyre bottom ${bottom.toFixed(3)} m)`);
+    });
+    assert.ok(sc.lo[1] > -0.015 && sc.lo[1] < 0.005, `lowest point ${sc.lo[1].toFixed(3)} m: the tread touches the ground`);
+    // the drawn fallback has the same roof (so he fits when the file has not loaded)
+    const src = fs.readFileSync(path.join(ROOT, 'js/heavymodels.js'), 'utf8');
+    const roofY = Number(src.match(/function hvDumpTruckModel[\s\S]*?roofY = ([\d.]+)/)[1]);
+    assert.ok(Math.abs(roofY - 2.9) < 1e-6 && 1.83 + 1.03 < roofY - 0.02, `drawn roof underside ${roofY} m`);
   });
 
   it('the drawn helicopter (js/gearmodels.js HELI_DIM) is a Robinson R22 and seats adult Kelo', () => {

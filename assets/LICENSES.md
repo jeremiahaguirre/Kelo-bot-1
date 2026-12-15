@@ -50,6 +50,7 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 | `vehicles/tractor.glb` | row-crop farm tractor |
 | `vehicles/forklift.glb` | electric forklift |
 | `vehicles/excavator.glb` | 8 t excavator |
+| `vehicles/dumptruck.glb` | tandem-axle dump truck |
 | `vehicles/roller.glb` | single-drum soil roller |
 | `vehicles/tandemroller.glb` | tandem asphalt roller |
 | `vehicles/bike.glb` | bicycle |

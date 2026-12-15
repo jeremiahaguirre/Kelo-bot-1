@@ -336,7 +336,7 @@ function hvDumpTruckModel() {
       P.add(hvTubeGeo([[3.98, 1.29, -0.56], [4.02, 1.95, -0.56], [4.02, 1.95, 0.56], [3.98, 1.29, 0.56], [3.98, 1.29, -0.56]], 0.035, false), 'chrome');
       P.add(hvRBox(0.03, 0.08, 0.32, 0.02), 'chrome', 4.03, 1.62, 0);
       // --- Cab: painted walls with window openings, glass, roof with marker lights
-      const x0 = 0.62, x1 = 2.08, zw = 1.15, fl = 1.32, belt = 1.98, roofY = 2.78;
+      const x0 = 0.62, x1 = 2.08, zw = 1.15, fl = 1.32, belt = 1.98, roofY = 2.9;   // roof underside 2.9 m: adult Kelo seated on the 1.83 m cushion clears it
       const cx = (x0 + x1) / 2, L = x1 - x0;
       P.add(hvRBox(L, 0.08, zw * 2, 0.03), 'steel', cx, fl - 0.04, 0);
       const tdoor = hvGroup(x1 - 0.05, 0, -zw), TD = hvParts();

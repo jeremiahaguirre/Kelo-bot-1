@@ -806,9 +806,10 @@ function farmSoilColourAt(c, f, x, z) {
       if (look === 'ploughed') { const k = Math.sin(x * 0.19 + z * 0.11) * Math.cos(z * 0.17 - x * 0.08) * 0.5 + 0.5; c.multiplyScalar(0.88 + 0.18 * k); }
       if (look === 'seeded') { const k = Math.sin(x * 0.17 - z * 0.13) * Math.cos(z * 0.19 + x * 0.09) * 0.5 + 0.5; c.multiplyScalar(0.9 + 0.12 * k); }
       if (look === 'sod' || look === 'stubble') c.offsetHSL(0, 0, (Math.sin(x * 0.7) * Math.cos(z * 0.9)) * 0.03);
-      // a crop canopy colours the field from afar (the clumps are drawn only near the camera)
+      // a crop canopy colours the field from afar (the clumps are drawn only near the camera), but only a
+      // little: between the rows it is still bare brown soil
       if (look === 'seeded' && f.crop) {
-        const C = FARM_CROPS[f.crop], g = f.g, canopy = Math.min(0.85, Math.max(0, (g - 0.05) * 1.6));
+        const C = FARM_CROPS[f.crop], g = f.g, canopy = Math.min(0.15, Math.max(0, (g - 0.05) * 1.6));
         const st = farmCropStage(f), col = new THREE.Color(st && (st.look === 'ripe' || st.look === 'turning') ? C.colour.ripe : st && st.look === 'flower' ? 0xd8c43a : C.colour.green);
         c.lerp(col, canopy * (farmHarvestedAt(f, x, z) ? 0 : 1));
         if (farmHarvestedAt(f, x, z)) c.setHex(FARM_SOIL_COLOURS.stubble);

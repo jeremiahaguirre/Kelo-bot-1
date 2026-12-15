@@ -15,6 +15,8 @@
 const MAN_HEADINGS = 36;           // heading bins (10°)
 const MAN_STEP = 1.1;              // arc length of one move (units)
 const MAN_MAX_EXP = 45000;         // search budget
+const MAN_MAX_MS = 2000;           // and its time (ms): cuts only the runaway plans (live, a 250 ms cap cut plans the haul
+                                   // needed: 10-12k expansions, it gave up; the 37 s combine frame had 18.2 s of planning)
 const manStats = { plans: 0, ok: 0, ms: 0, lastExp: 0 };
 // A stop with a heading that is not a parking bay (js/vehicles.js driveVehicle opts.rotY: the tow truck backing
 // up to a broken machine): planned into like a bay while it is set
@@ -43,11 +45,22 @@ function manFootprint(me) {
 const MAN_VEH_HIT = 1000;
 function manPoseHits(x, z, h, me, hard, others, fp) {
       const fx = Math.sin(h), fz = Math.cos(h), px = fz, pz = -fx;
+      // (only the machines within reach of this pose: the planner asks this ~10^5 times a plan and every footprint
+      // point tried every machine in the world, drvInBox was the top of the profile, a 37 s frame on the combine)
+      let near = others;
+      if (others.length) {
+        if (fp.r === undefined) fp.r = fp.reduce((m, [a, b]) => Math.max(m, Math.hypot(a, b)), 0);
+        near = [];
+        for (const o of others) {
+          if (o.rr === undefined) o.rr = Math.hypot(o.hl, o.hw) + 0.25;
+          if (Math.hypot(o.x - x, o.z - z) < fp.r + o.rr) near.push(o);
+        }
+      }
       let n = 0;
       for (const [a, b] of fp) {
         const X = x + fx * a + px * b, Z = z + fz * a + pz * b, i = drvCell(X, Z);
         if (i < 0 || hard[i]) { n++; continue; }
-        for (const o of others) if (drvInBox(o, X, Z, 0.25)) { n += MAN_VEH_HIT; break; }
+        for (const o of near) if (drvInBox(o, X, Z, 0.25)) { n += MAN_VEH_HIT; break; }
       }
       return n;
     }
@@ -130,7 +143,12 @@ function manPlan(s, goal, me, opts = {}) {
       let found = -1, exp = 0;
       const moves = [];
       for (const rev of [false, true]) for (const st of [-1, 0, 1]) moves.push([rev, st]);
+      const msCap = opts.maxMs || MAN_MAX_MS;
+      let timedOut = false;
       while (hi.length && exp < (opts.maxExp || MAN_MAX_EXP)) {
+        // (a wall-clock cap as well: a plan is one frame's work, and the search is given up rather than freeze
+        // the game; the driving falls back to its turn legs)
+        if ((exp & 255) === 255 && performance.now() - t0 > msCap) { timedOut = true; break; }
         const ni = pop(), n = nodes[ni];
         exp++;
         if (Math.hypot(n.x - goal.x, n.z - goal.z) < tolP && (goal.h === null || goal.h === undefined || Math.abs(manWrap(n.h - goal.h)) < tolH)) { found = ni; break; }
@@ -156,7 +174,7 @@ function manPlan(s, goal, me, opts = {}) {
         }
       }
       manStats.lastExp = exp; manStats.ms += performance.now() - t0;
-      if (found < 0) { drvNote('manoeuvre-failed', { exp }); return null; }
+      if (found < 0) { drvNote(timedOut ? 'manoeuvre-timeout' : 'manoeuvre-failed', { exp, ms: Math.round(performance.now() - t0) }); return null; }
       if (found === 0) return null;   // already there
       manStats.ok++;
       const out = [];

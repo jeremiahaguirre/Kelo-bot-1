@@ -1871,7 +1871,8 @@ function scheduleNextOrganicImpulse() {
             || (typeof indoorTrip !== 'undefined' && indoorTrip.active)
             || (typeof makerCastBusy !== 'undefined' && makerCastBusy)
             || (typeof llRecovering !== 'undefined' && llRecovering)   // (a low-loader recovery, js/lowloader.js)
-            || (typeof haulDirtRunning !== 'undefined' && haulDirtRunning);   // (a dirt haul, first drive to pit dump)
+            || (typeof haulDirtRunning !== 'undefined' && haulDirtRunning)   // (a dirt haul, first drive to pit dump)
+            || Boolean(state.riding);   // (at the wheel: not free, and no flag is stale for it)
           if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip && !realJob) {
             if (!_busyStuckSince) _busyStuckSince = Date.now();
             else if (Date.now() - _busyStuckSince > 45000) {
@@ -2691,6 +2692,9 @@ function keloIsFree() {
       // the rig home to its bay, pulls him off it between the drive and the levers)
       if (typeof llRecovering !== 'undefined' && llRecovering) return false;
       if (typeof haulDirtRunning !== 'undefined' && haulDirtRunning) return false;   // (a dirt haul, js/vehicles.js)
+      // (driving or riding something: a whim or an explore trip set his target mid-drive and sent the snowmobile
+      // the other way, 2026-12-15; free time starts once he has climbed out)
+      if (state.riding) return false;
       return !(state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail || state.isSleeping);
     }
 

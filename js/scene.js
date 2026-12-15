@@ -1478,19 +1478,27 @@ function buildCafe3D() {
       const lampBulbMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfbbf24, emissiveIntensity: 0.05 });
       // (-15.2 rather than -14: Garden Lane runs north from Main Street at x -13.4, 1.6 wide; each post is an
       // obstacle he walks round)
+      // Each is the real-size Blender post-top lamp (tools/blender/buildings/town_lamppost.py: a 3.66 m post
+      // and an acorn globe) once its file is in; its collider is the model's footprint (the cast base). The
+      // globe wears lampBulbMat, lit at dusk by the same hook, so its glow and switching are as before.
+      const lampDusk = () => {
+        const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
+        lampBulbMat.emissiveIntensity = 0.05 + dark * 1.5;
+      };
+      const lampSpots = [];
       [[-24, -5.0], [-15.2, -5.0], [-4, -5.0], [6, -5.0], [-18, 5.2], [-2, 5.2], [12, 5.2]].forEach(([lx, lz], li) => {
         const ly = getAnalyticalGroundHeight(lx, lz);
-        worldObstacles.push({ x: lx, z: lz, r: 0.25 });
+        const foot = typeof buildingPropObstacles === 'function' ? buildingPropObstacles('town-lamppost.glb', lx, lz) : [];
+        if (foot.length) foot.forEach(o => worldObstacles.push(o)); else worldObstacles.push({ x: lx, z: lz, r: 0.25 });
         const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 2.9, 6), umbPoleMat);
         lp.position.set(lx, ly + 1.45, lz); lp.castShadow = false;
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), lampBulbMat);
         head.position.set(lx, ly + 2.95, lz); head.castShadow = false;
-        if (li === 0) head.onBeforeRender = () => {
-          const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
-          lampBulbMat.emissiveIntensity = 0.05 + dark * 1.5;
-        };
+        if (li === 0) head.onBeforeRender = lampDusk;
         streetProps.add(lp, head);
+        lampSpots.push({ x: lx, y: ly, z: lz, ry: 0, fallback: [lp, head] });
       });
+      if (typeof buildingPropModel === 'function') buildingPropModel('town-lamppost.glb', streetProps, lampSpots, { mats: { town_lamp_globe: lampBulbMat }, hooks: { town_lamp_globe: lampDusk } });
       // Lakeside pebble strip & reeds along SITE.lake.shoreZ
       const shoreZ = typeof SITE !== 'undefined' && SITE.lake ? SITE.lake.shoreZ : 7.5;
       const pebMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.85 });

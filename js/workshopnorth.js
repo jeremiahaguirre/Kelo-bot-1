@@ -439,6 +439,12 @@ function buildNorthHangar3D() {
 // decks for floors 2 and 3 on a row of columns, the freight lift's shaft in the north-west corner, the
 // south door onto the road and the dock door on the east side. Floor 1's aisles, P/D spots and zones are
 // painted on the floor. Its walls (open at the doors), the lift shaft and the columns are obstacles.
+// The freight lift's car (local units): from the counterweight's space to 0.1 in from the shaft's open east
+// side, 0.1 in from its north and south walls; cx is its middle, h its clear height under the roof
+function northLiftCar() {
+      const L = NORTH_BUILDING.lift, x0 = L.x - L.w / 2 + L.cw, x1 = L.x + L.w / 2 - 0.1;
+      return { x0, x1, cx: (x0 + x1) / 2, w: x1 - x0, d: L.d - 0.2, h: L.carH * 1.6 };
+    }
 function buildNorthBuilding3D() {
       if (wnBuilt.north || !scene || typeof NORTH_BUILDING === 'undefined') return null;
       const B = NORTH_BUILDING, hx = B.w / 2, hz = B.d / 2, SD = B.doors.south, DK = B.doors.dock, L = B.lift;
@@ -466,15 +472,25 @@ function buildNorthBuilding3D() {
       // Columns under the decks: a row down zone A and one along zone B's east side (outside the aisles)
       const cols = northBuildingColumns();
       cols.forEach(([x, z]) => mmBox(g, 0.36, B.floors[B.floors.length - 1] - 0.3, 0.36, navy, x, 0.12, z));
-      // The freight lift: shaft walls north and south, the cab's platform and its header, open to the east
-      const shaftH = B.floors[B.floors.length - 1] + 4.0;
-      mmBox(g, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz0 - 0.1);
-      mmBox(g, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz1 + 0.1);
-      const cab = mmGroup(g, L.x, 0.12, L.z);
-      mmBox(cab, L.w - 0.2, 0.08, L.d - 0.2, 'dark', 0, 0, 0);
-      [-1, 1].forEach(sz => mmBox(cab, L.w - 0.2, 0.012, 0.12, mmMat('hazard'), 0, 0.085, sz * (L.d / 2 - 0.25)));
+      // The freight lift (20 t, NORTH_BUILDING.lift): shaft walls north and south, a guide rail on each at the
+      // car's middle, the drive on top of the shaft, the counterweight against the west wall, and the car: its
+      // platform, its posts and roof 3.0 m up, open to the east (the cab group moves; its parts are named)
+      const shaftH = B.floors[B.floors.length - 1] + 4.0, car = northLiftCar();
+      const wallN = mmBox(g, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz0 - 0.1), wallS = mmBox(g, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz1 + 0.1);
+      wallN.name = 'lift_shaft_wall_n'; wallS.name = 'lift_shaft_wall_s';
+      [[lz0 + 0.07, 'n'], [lz1 - 0.07, 's']].forEach(([z, k]) => { mmBox(g, 0.2, shaftH, 0.14, 'dark', car.cx, 0.12, z).name = 'lift_rail_' + k; });
+      const drive = mmGroup(g, lx0 + 1.2, shaftH + 0.12, L.z);
+      drive.name = 'lift_drive';
+      mmBox(drive, 1.6, 1.1, 2.0, 'navy', 0, 0, 0); mmCyl(drive, 0.45, 0.5, 'steel', 0, 1.25, 0, { rx: Math.PI / 2 });
+      mmBox(g, L.cw - 0.1, 1.6 * 1.6, 1.4, 'dark', lx0 + L.cw / 2, B.floors[B.floors.length - 1] + 0.6, L.z).name = 'lift_counterweight';
+      const cab = mmGroup(g, car.cx, 0.12, L.z);
+      cab.name = 'lift_car';
+      mmBox(cab, car.w, 0.08, car.d, 'dark', 0, 0, 0).name = 'lift_car_platform';
+      [-1, 1].forEach(sz => mmBox(cab, car.w, 0.012, 0.12, mmMat('hazard'), 0, 0.085, sz * (car.d / 2 - 0.25)));
+      [-1, 1].forEach(sx => [-1, 1].forEach(sz => mmBox(cab, 0.14, car.h, 0.14, 'yellow', sx * (car.w / 2 - 0.07), 0.08, sz * (car.d / 2 - 0.07))));
+      mmBox(cab, car.w, 0.16, car.d, 'steel', 0, 0.08 + car.h, 0).name = 'lift_car_roof';
       mmBox(g, 0.3, 0.6, L.d + 0.3, navy, lx1 + 0.15, B.floors[0] + 5.0, L.z);
-      mmLabel(g, `FREIGHT LIFT  2.5 x 5.0 m  •  ${L.kg.toLocaleString('en-US')} kg`, 3.2, 0.32, lx1 + 0.32, B.floors[0] + 5.0 + 0.15, L.z, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
+      mmLabel(g, `FREIGHT LIFT  ${(car.d / 1.6).toFixed(1)} x ${(car.w / 1.6).toFixed(2)} m  •  ${L.kg.toLocaleString('en-US')} kg`, 3.4, 0.32, lx1 + 0.32, B.floors[0] + 5.0 + 0.15, L.z, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
       g.userData.liftCab = cab;
       // Floor 1: aisle edges (yellow), the P/D spots (white outlines, with their names), the zones
       const line = (x, z, w, d, m = yellow, y = 0.125) => mmBox(inside, w, 0.008, d, m, x, y, z);
@@ -546,6 +562,7 @@ function northBuildingColumns() {
       [-7.2, B.w / 2 - 0.9].forEach(x => [-16, -8, 0, 8, 16].forEach(z => {
         if (B.aisles.some(a => Math.abs(x - a.x) < a.w / 2 + 0.4 && Math.abs(z - a.z) < a.d / 2 + 0.4)) return;
         if (Math.abs(z - DK.z) < DK.w / 2 + 0.6 && x > 0) return;
+        if (Math.abs(x - B.lift.x) < B.lift.w / 2 + 0.4 && Math.abs(z - B.lift.z) < B.lift.d / 2 + 0.4) return;
         cols.push([x, z]);
       }));
       return cols;
@@ -756,7 +773,7 @@ function wnWalkInside(site, from, to) {
 // The freight lift: to the landing, onto the cab, up or down with it (he rides on its floor), off again
 async function wnChangeFloor(site, cur, floor) {
       const B = NORTH_BUILDING, L = B.lift, g = wnBuilt.north, cab = g.userData.liftCab;
-      const landing = { x: L.x + L.w / 2 + 0.9, z: L.z }, onCab = { x: L.x + 0.4, z: L.z };
+      const landing = { x: L.x + L.w / 2 + 0.9, z: L.z }, onCab = { x: northLiftCar().cx + 1.0, z: L.z };
       // (the cab is called to his floor first, if it is elsewhere)
       if (wnJobTrip.liftFloor !== wnJobTrip.floor) await wnRideCab(wnJobTrip.floor, null);
       await wnWalkInside(site, cur, landing);
@@ -776,7 +793,7 @@ async function wnChangeFloor(site, cur, floor) {
 async function wnRideCab(floor, rider) {
       const B = NORTH_BUILDING, g = wnBuilt.north, cab = g.userData.liftCab;
       const from = B.floors[wnJobTrip.liftFloor - 1], to = B.floors[floor - 1];
-      const ms = Math.max(1200, Math.abs(to - from) / 0.9 * 1000 * 1.25), base = g.position.y;
+      const ms = Math.max(1200, Math.abs(to - from) / (B.lift.mps * 1.6) * 1000), base = g.position.y;
       await tripRide(ms, e => {
         const y = from + (to - from) * e;
         cab.position.y = y;

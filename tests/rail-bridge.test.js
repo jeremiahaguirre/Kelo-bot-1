@@ -262,3 +262,61 @@ test('driving it: no step from Bridge Lane over the bridge to the Helipad link; 
   assert.ok(r.worst <= 0.2, `steepest step ${(r.worst * 100).toFixed(1)} % at ${JSON.stringify(r.at)} (the ramps are 8 % or less; the lanes follow the ground)`);
   assert.strictEqual(r.lift, 0, 'Pass Road under the span is not lifted onto it');
 });
+
+// (Coordinator, 2026-12-15: the ramps' side walls were flat untextured planes, and the pier faces striped)
+test('the ramps\' walls: precast panels, a coping and a footing, drawn no wider than their colliders; the concrete is Blender\'s, shipped here', async () => {
+  const { run: run2, ctx } = loadBundle();
+  ctx.__THREE = require('three');
+  // (real three.js; textures are not loaded in node)
+  run2(`THREE = Object.assign({}, __THREE, { TextureLoader: function () { this.load = () => new __THREE.Texture(); } });
+    state.unlockedFeatures = Object.assign(state.unlockedFeatures || {}, { laExpansion: true }); railBridgeRampCache = null;`);
+  const r = JSON.parse(run2(`JSON.stringify((() => {
+    const g = railBridgeRampMesh(), B = SITE.railBridge, H = B.roadW / 2, out = { parts: {} };
+    g.children.forEach(m => {
+      const p = m.geometry.attributes.position, uv = m.geometry.attributes.uv; let lo = Infinity, hi = -Infinity, over = -Infinity, under = Infinity, n = 0;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), on = railBridgeOnRamp(x, z, 2); if (!on) continue; n++;
+        lo = Math.min(lo, on.off); hi = Math.max(hi, on.off);
+        over = Math.max(over, y - (railBridgeRampY(on.r, on.d) + RAIL_BRIDGE_WALL_H));
+        under = Math.min(under, y - getAnalyticalGroundHeight(x, z));
+      }
+      out.parts[m.name] = { n, lo, hi, over, under, uv: !!uv, map: !!m.material.map, mat: m.material.name };
+    });
+    // the walls' colliders: their outer faces
+    out.colOut = Math.max(...railBridgeRampObstacles().map(o => { const on = railBridgeOnRamp(o.x, o.z, 2); return on ? on.off + o.hd : -Infinity; }));
+    out.H = H; out.T = RAIL_BRIDGE_WALL_T; out.W = RAIL_BRIDGE_WALL; out.tile = RAIL_BRIDGE_TEX_TILE;
+    out.mats = Object.entries(railBridgeModelMats()).map(([k, m]) => [k, m.name, !!m.map]);
+    return out; })())`));
+  const W = r.parts['railBridgeRamps:walls'], C = r.parts['railBridgeRamps:coping'], R = r.parts['railBridgeRamps:road'];
+  assert.ok(W && C && R && W.n > 1000 && C.n > 1000, JSON.stringify(Object.keys(r.parts)));
+  assert.ok(W.map && W.uv && W.mat === 'railBridge:precast_panel', 'the walls are the precast panels, laid on with UVs');
+  assert.ok(C.map && C.mat === 'railBridge:cast_concrete', 'the coping and footing are cast concrete');
+  // drawn within the walls' colliders: the footing's face is their outside, the panels and coping inside it
+  assert.ok(Math.abs(r.colOut - (r.H + r.T)) < 1e-6, `colliders' outside ${r.colOut} vs ${r.H + r.T}`);
+  assert.ok(Math.abs(C.hi - r.colOut) < 0.01 && W.hi <= r.colOut - r.W.foot + 0.01, `drawn to ${C.hi.toFixed(3)} (footing), panels to ${W.hi.toFixed(3)}; colliders to ${r.colOut.toFixed(3)}`);
+  assert.ok(W.lo >= r.H - 0.01 && C.lo >= r.H - 0.01, 'nothing over the road');
+  // real sizes: a 0.15 m footing 0.3 m high, a 0.15 m coping overhanging 0.05 m, 0.8 m over the road at most
+  assert.deepStrictEqual([r.W.foot, r.W.footH, r.W.cope, r.W.copeOver].map(v => +(v / U).toFixed(3)), [0.15, 0.3, 0.15, 0.05]);
+  // (on the curves a point beside the centre line is measured from the nearest centre point, a little along: 0.03)
+  assert.ok(W.over <= 0.03 && C.over <= 0.03 && C.over > -0.01, `coping top ${C.over.toFixed(3)} from the parapet height`);
+  assert.ok(C.under < -0.29 && C.under > -0.6, `the footing goes ${(-C.under).toFixed(2)} into the ground`);
+  // the texture: one tile is 3.0 m, panels 1.5 m with 20 mm joints (tools/blender/buildings/bridge_concrete_textures.py)
+  assert.ok(Math.abs(r.tile / U - 3.0) < 1e-9);
+  const tex = fs.readFileSync(path.join(ROOT, 'tools', 'blender', 'buildings', 'bridge_concrete_textures.py'), 'utf8');
+  assert.ok(/TILE_M = 3\.0/.test(tex) && /PANEL_M = 1\.5/.test(tex) && /JOINT_M = 0\.020/.test(tex));
+  ['precast_panel', 'cast_concrete'].forEach(set => ['diff', 'nor_gl', 'rough'].forEach(k => {
+    const b = fs.readFileSync(path.join(ROOT, 'assets', 'textures', 'blender', `${set}_${k}_1k.webp`));
+    assert.ok(b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP' && b.length > 20000, `${set}_${k}: a real webp (${b.length} bytes)`);
+  }));
+  const lic = fs.readFileSync(path.join(ROOT, 'assets', 'LICENSES.md'), 'utf8');
+  assert.ok(lic.includes('assets/textures/blender/') && lic.includes('bridge_concrete_textures.py'), 'recorded in assets/LICENSES.md');
+  // the models' concrete by name: the deck, fascia, parapets and piers cast, the abutments precast panels
+  assert.deepStrictEqual(r.mats.map(([k, n, t]) => [k, n, t]), [['bridge_concrete', 'railBridge:cast_concrete', true], ['bridge_concrete_dark', 'railBridge:cast_concrete', true], ['bridge_panel', 'railBridge:precast_panel', true]]);
+  ['rail-bridge.glb', 'pass-road-span.glb'].forEach(f => {
+    const g = glb(f), mats = g.json.materials.map(m => m.name);
+    ['bridge_concrete', 'bridge_concrete_dark', 'bridge_panel'].forEach(n => assert.ok(mats.includes(n), `${f}: ${n} in ${mats}`));
+    const abut = g.json.nodes.filter(n => n.mesh !== undefined && /^abutments/.test(n.name)).flatMap(n => g.json.meshes[n.mesh].primitives.map(p => mats[p.material]));
+    assert.deepStrictEqual([...new Set(abut)].filter(n => n !== 'bridge_asphalt'), ['bridge_panel'], `${f}: the abutments' concrete is panels`);
+  });
+});
+

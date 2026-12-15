@@ -122,48 +122,150 @@ function railBridgeRampGaps(r) {
       });
     }
 
-// The ramps drawn: the road on top, the walls down to the ground (0.3 into it) and their tops
+// The ramps' retaining walls, in real sizes (units): precast facing panels on a wall 0.35 m thick, a cast
+// coping 0.15 m deep on top that overhangs the panels' face by 0.05 m, and a footing strip 0.15 m proud of
+// the panels and 0.3 m over the ground at their foot. The footing's face is the wall's outside (the road's
+// half width + RAIL_BRIDGE_WALL_T), so what is drawn ends where the walls' colliders do.
+const RAIL_BRIDGE_WALL = { foot: 0.15 * 1.6, footH: 0.3 * 1.6, cope: 0.15 * 1.6, copeOver: 0.05 * 1.6 };
+// The concrete, baked in Blender (tools/blender/buildings/bridge_concrete_textures.py, CC0): one tile is
+// 3.0 m of wall, laid in world units along the wall and up from y 0, so the panels' joints are level and
+// 1.5 m apart wherever the wall is. 'precast_panel' for the walls and the abutments, 'cast_concrete' for the
+// coping, the footing, the deck, its fascia, the parapets and the piers.
+const RAIL_BRIDGE_TEX_TILE = 3.0 * 1.6;
+const railBridgeTexCache = {}, railBridgeMatCache = {};
+function railBridgeConcreteMaterial(set, hex, opts = {}) {
+      const key = set + '|' + hex + '|' + (opts.vertexColors ? 'v' : '');
+      if (railBridgeMatCache[key]) return railBridgeMatCache[key];
+      const m = new THREE.MeshStandardMaterial({ color: hex, roughness: 1, metalness: 0, vertexColors: !!opts.vertexColors, side: opts.side || THREE.FrontSide });
+      m.name = 'railBridge:' + set;
+      // (Low graphics: the colour map only, so the joints still show)
+      const rich = typeof graphics !== 'function' || graphics().normalDetail !== false;
+      if (typeof THREE.TextureLoader === 'function') {
+        const load = (kind, picture) => {
+          const k = set + '_' + kind;
+          if (!railBridgeTexCache[k]) {
+            const t = new THREE.TextureLoader().load(`assets/textures/blender/${k}_1k.webp`, () => { m.needsUpdate = true; });
+            t.wrapS = t.wrapT = THREE.RepeatWrapping;
+            t.anisotropy = 4;
+            if (picture && typeof keloPictureTexture === 'function') keloPictureTexture(t);
+            else t.colorSpace = THREE.NoColorSpace;
+            railBridgeTexCache[k] = t;
+          }
+          return railBridgeTexCache[k];
+        };
+        m.map = load('diff', true);
+        if (rich) { m.normalMap = load('nor_gl', false); m.roughnessMap = load('rough', false); } else m.roughness = 0.9;
+      } else m.roughness = 0.9;
+      railBridgeMatCache[key] = m;
+      return m;
+    }
+
+// A strip of quads along the ramp, from profile point a to b (each { o: offset from the centre line, y: game
+// height } at every sample), on its own vertices so its edges stay sharp. UVs in world units: along the
+// wall (u) and up it (v) for a face that stands up, across it (v) for one that lies flat.
+function railBridgeStrip(out, smp, a, b, flat, grime) {
+      const base = out.pos.length / 3;
+      smp.forEach((p, i) => {
+        [a(p, i), b(p, i)].forEach(q => {
+          const x = p.x + p.nx * q.o, z = p.z + p.nz * q.o;
+          out.pos.push(x, q.y, z);
+          out.uv.push(p.d / RAIL_BRIDGE_TEX_TILE, (flat ? q.o : q.y) / RAIL_BRIDGE_TEX_TILE);
+          // light weathering: darker toward the ground (splash and soil) and in a band under the coping
+          const k = grime ? grime(p, q) : 1;
+          out.col.push(k, k, k * 0.985);
+        });
+      });
+      for (let i = 1; i < smp.length; i++) {
+        if (smp[i].skip) continue;
+        const p0 = base + (i - 1) * 2, p1 = base + i * 2;
+        out.idx.push(p0, p1, p1 + 1, p0, p1 + 1, p0 + 1);
+      }
+    }
+function railBridgeGeometry(out) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(out.uv, 2));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(out.col, 3));
+      geo.setIndex(out.idx);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+// The ramps drawn: the road on top, and each side a retaining wall from the footing (0.3 into the ground) to
+// its coping. Not over a span: the span's model carries the road there, and its abutments close the fill's ends.
 function railBridgeRampMesh() {
-      const pos = [], col = [], idx = [], c = new THREE.Color();
-      const v = (x, y, z, hex) => { c.setHex(hex); pos.push(x, y, z); col.push(c.r, c.g, c.b); return pos.length / 3 - 1; };
-      const quad = (a, b, cc, d) => idx.push(a, b, cc, a, cc, d);
-      const H = RAIL_BRIDGE.roadW / 2, T = RAIL_BRIDGE_WALL_T, WH = RAIL_BRIDGE_WALL_H;
+      const H = RAIL_BRIDGE.roadW / 2, T = RAIL_BRIDGE_WALL_T, WH = RAIL_BRIDGE_WALL_H, W = RAIL_BRIDGE_WALL;
+      const OUT = H + T, FACE = OUT - W.foot, COPE = Math.min(OUT, FACE + W.copeOver);
+      const road = { pos: [], uv: [], col: [], idx: [] }, wall = { pos: [], uv: [], col: [], idx: [] }, cast = { pos: [], uv: [], col: [], idx: [] };
+      const ends = [];
       railBridgeRamps().forEach(r => {
         // samples every 2 units, at every corner and at each span's ends, each with its sideways normal
         const gaps = railBridgeRampGaps(r), ds = new Set();
         for (let i = 1; i < r.pts.length; i++) { const l = r.s[i] - r.s[i - 1], n = Math.max(1, Math.ceil(l / 2)); for (let k = 0; k <= n; k++) ds.add(r.s[i - 1] + l * k / n); }
         gaps.forEach(([a, b]) => { ds.add(a); ds.add(b); });
         const smp = [...ds].sort((a, b) => a - b).map(d => ({ ...railBridgeRampPoint(r, d), d }));
+        const inGap = (a, b) => gaps.some(([g0, g1]) => a >= g0 - 1e-6 && b <= g1 + 1e-6);
         smp.forEach((p, i) => {
           const a = smp[Math.max(0, i - 1)], b = smp[Math.min(smp.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
           p.nx = -(b.z - a.z) / l; p.nz = (b.x - a.x) / l; p.y = railBridgeRampY(r, p.d);
+          p.skip = i > 0 && inGap(smp[i - 1].d, p.d);
+          p.g = {};
+          [-1, 1].forEach(sd => { const o = sd * (FACE + W.foot / 2); p.g[sd] = getAnalyticalGroundHeight(p.x + p.nx * o, p.z + p.nz * o); });
         });
-        // [offset from the centre line, lift over the road (null: the ground under it), colour] across the ramp
-        const rows = [
-          [-H - T, null, 0x8f8a82], [-H - T, WH, 0xb5b0a8], [-H, WH, 0xb5b0a8], [-H, 0, 0xa8a39b], [-H, 0.012, 0x3a3d42],
-          [H, 0.012, 0x3a3d42], [H, 0, 0xa8a39b], [H, WH, 0xb5b0a8], [H + T, WH, 0xb5b0a8], [H + T, null, 0x8f8a82]
-        ];
-        const ring = smp.map(p => rows.map(([o, lift, hex]) => {
-          const x = p.x + p.nx * o, z = p.z + p.nz * o;
-          return v(x, lift === null ? getAnalyticalGroundHeight(x, z) - 0.3 : p.y + lift, z, hex);
-        }));
-        // (the material is two-sided: the walls are seen from both sides)
-        // (not over a span: the span's model carries the road there, and its abutments close the fill's ends)
-        const inGap = (a, b) => gaps.some(([g0, g1]) => a >= g0 - 1e-6 && b <= g1 + 1e-6);
-        for (let i = 1; i < ring.length; i++) {
-          if (inGap(smp[i - 1].d, smp[i].d)) continue;
-          for (let j = 1; j < rows.length; j++) quad(ring[i - 1][j - 1], ring[i][j - 1], ring[i][j], ring[i - 1][j]);
-        }
+        // the road (asphalt between the walls' inner faces)
+        const asph = (o) => (p) => ({ o, y: p.y + 0.012 });
+        railBridgeStrip(road, smp, asph(-H), asph(H), true);
+        [-1, 1].forEach(sd => {
+          const s = o => sd * o, low = p => p.g[sd];
+          const top = p => p.y + WH, under = p => p.y + WH - W.cope;
+          const grime = (p, q) => {
+            const up = q.y - low(p);
+            return Math.min(1, 0.80 + 0.2 * Math.min(1, Math.max(0, up - W.footH) / 2.4)) * (q.y > under(p) - 0.5 ? 0.93 : 1);
+          };
+          // panels: the outer face from the footing's top to under the coping, the inner face from the road up
+          // (both are faces that stand up; each strip runs bottom to top so the normals face out of the wall)
+          const outer = [p => ({ o: s(FACE), y: Math.min(under(p), low(p) + W.footH) }), p => ({ o: s(FACE), y: under(p) })];
+          const inner = [p => ({ o: s(H), y: under(p) }), p => ({ o: s(H), y: p.y })];
+          if (sd > 0) { railBridgeStrip(wall, smp, outer[0], outer[1], false, grime); railBridgeStrip(wall, smp, inner[0], inner[1], false, grime); }
+          else { railBridgeStrip(wall, smp, outer[1], outer[0], false, grime); railBridgeStrip(wall, smp, inner[1], inner[0], false, grime); }
+          // the coping: its top, the overhang's face and underside, its inner face (flush with the panels there)
+          const cp = [[p => ({ o: s(H), y: top(p) }), p => ({ o: s(COPE), y: top(p) }), true],
+            [p => ({ o: s(COPE), y: top(p) }), p => ({ o: s(COPE), y: under(p) }), false],
+            [p => ({ o: s(COPE), y: under(p) }), p => ({ o: s(FACE), y: under(p) }), true],
+            [p => ({ o: s(H), y: under(p) }), p => ({ o: s(H), y: top(p) }), false]];
+          // the footing strip: its top and its face, down 0.3 into the ground
+          const ft = [[p => ({ o: s(FACE), y: low(p) + W.footH }), p => ({ o: s(OUT), y: low(p) + W.footH }), true],
+            [p => ({ o: s(OUT), y: low(p) + W.footH }), p => ({ o: s(OUT), y: low(p) - 0.3 }), false]];
+          [...cp, ...ft].forEach(([a, b, flat]) => sd > 0 ? railBridgeStrip(cast, smp, a, b, flat) : railBridgeStrip(cast, smp, b, a, flat));
+          // the wall's section closed at the foot (its other ends meet an abutment's back, which closes them)
+          const p = smp[smp.length - 1];
+          if (!p.skip) ends.push({ p, sd, sec: [[H, p.y], [H, top(p)], [COPE, top(p)], [COPE, under(p)], [FACE, under(p)],
+            [FACE, low(p) + W.footH], [OUT, low(p) + W.footH], [OUT, low(p) - 0.3], [H, Math.min(low(p), p.y) - 0.3]] });
+        });
       });
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      geo.setIndex(idx);
-      geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
-      m.name = 'railBridgeRamps';
-      m.receiveShadow = true;
-      return m;
+      // the end caps: each wall's section as a flat polygon square to the wall
+      ends.forEach(({ p, sd, sec }) => {
+        const contour = sec.map(([o, y]) => new THREE.Vector2(o, y));
+        const tris = THREE.ShapeUtils.triangulateShape(contour, []);
+        const base = cast.pos.length / 3;
+        sec.forEach(([o, y]) => { const x = p.x + p.nx * sd * o, z = p.z + p.nz * sd * o; cast.pos.push(x, y, z); cast.uv.push(o / RAIL_BRIDGE_TEX_TILE, y / RAIL_BRIDGE_TEX_TILE); cast.col.push(1, 1, 0.985); });
+        tris.forEach(([a, b, c]) => cast.idx.push(base + a, base + b, base + c));
+      });
+      const g = new THREE.Group();
+      g.name = 'railBridgeRamps';
+      // (two-sided: three turns the normal to the side looked at, so every face is lit and solid either way)
+      const meshes = [
+        [road, new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.95, side: THREE.DoubleSide }), 'road'],
+        [wall, railBridgeConcreteMaterial('precast_panel', 0xf2f2f4, { vertexColors: true, side: THREE.DoubleSide }), 'walls'],
+        [cast, railBridgeConcreteMaterial('cast_concrete', 0xe8e8ea, { vertexColors: true, side: THREE.DoubleSide }), 'coping']
+      ];
+      meshes.forEach(([data, mat, name]) => {
+        const m = new THREE.Mesh(railBridgeGeometry(data), mat);
+        m.name = 'railBridgeRamps:' + name;
+        m.receiveShadow = true;
+        g.add(m);
+      });
+      return g;
     }
 // The ramps' walls as colliders: a thin box along each side of each stretch (the foot end stays open, and
 // none over a span), and across each fill's end where it meets a span (in the way of what is under it)
@@ -215,6 +317,17 @@ function railBridgeDrawnDeck() {
       g.name = 'railBridgeDrawn';
       return g;
     }
+// The models' concrete by material name (tools/blender/buildings/rail_bridge.py, pass_road_span.py)
+function railBridgeModelMats() {
+      return { bridge_concrete: railBridgeConcreteMaterial('cast_concrete', 0xe8e8ea), bridge_concrete_dark: railBridgeConcreteMaterial('cast_concrete', 0xb4b4b8),
+        bridge_panel: railBridgeConcreteMaterial('precast_panel', 0xf2f2f4) };
+    }
+// ...laid on in real size: the models are in metres, one texture tile is 3.0 m (once per file: its copies share it)
+function railBridgeModelUVs(file) {
+      if (typeof buildingModelFile !== 'function' || typeof worldScaleUVs !== 'function') return;
+      const names = Object.keys(railBridgeModelMats());
+      buildingModelFile(file).then(t => t && t.traverse(o => { if (o.isMesh && o.material && names.includes(o.material.name)) worldScaleUVs(o.geometry, RAIL_BRIDGE_TEX_TILE / 1.6); }));
+    }
 function railBridgeBuild3D() {
       if (railBridgeGroup || typeof scene === 'undefined' || !scene || typeof THREE === 'undefined') return railBridgeGroup;
       const B = RAIL_BRIDGE, g = new THREE.Group();
@@ -222,9 +335,11 @@ function railBridgeBuild3D() {
       const drawn = railBridgeDrawnDeck();
       g.add(drawn, railBridgeRampMesh());
       if (typeof buildingPropModel === 'function') {
-        buildingPropModel(B.model.file, g, [{ x: B.model.x, y: B.top, z: B.z, ry: 0, fallback: [drawn] }]);
+        const mats = railBridgeModelMats();
+        buildingPropModel(B.model.file, g, [{ x: B.model.x, y: B.top, z: B.z, ry: 0, fallback: [drawn] }], { mats });
         // each span's model: its origin on the ramp's road at its middle (the model carries the ramp's grade)
-        (B.spans || []).forEach(sp => buildingPropModel(sp.model.file, g, [{ x: sp.model.x, y: railBridgeRawSurfaceAt(sp.model.x, B.z), z: B.z, ry: 0 }]));
+        (B.spans || []).forEach(sp => buildingPropModel(sp.model.file, g, [{ x: sp.model.x, y: railBridgeRawSurfaceAt(sp.model.x, B.z), z: B.z, ry: 0 }], { mats }));
+        [B.model.file, ...(B.spans || []).map(sp => sp.model.file)].forEach(railBridgeModelUVs);
       }
       railBridgeObstacles = [...railBridgeModelObstacles(B.model.file, B.model.x, B.z, 'deck'),
         ...(B.spans || []).flatMap(sp => railBridgeModelObstacles(sp.model.file, sp.model.x, B.z, sp.id)), ...railBridgeRampObstacles(), ...railBridgeUnderObstacles()];

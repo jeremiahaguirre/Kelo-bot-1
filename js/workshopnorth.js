@@ -933,8 +933,13 @@ function northRowSpan() {
 if (WORKSHOP_MACHINES.taurus) Object.assign(WORKSHOP_MACHINES.taurus, {
   name: 'Haas GM-2-5AX', short: 'GM-2-5AX gantry mill', brand: 'Haas', skill: 'Gantry milling on the GM-2-5AX',
   words: [/gm-?2|gantry mill|5.?axis gantry|taurus/i],
-  learned: 'The Haas GM-2-5AX is a 5-axis gantry mill: the bridge carries the spindle over a 3.66 x 1.83 m table (travels 3.68 x 2.22 x 1.0 m) and the trunnion head tilts the cutter, so big aluminium parts are machined from five sides in one setup. It weighs 10 t and is rolled in on skates, never lifted overhead.'
+  learned: 'The Haas GM-2-5AX is a 5-axis gantry mill: the bridge carries the spindle over a 3.66 x 1.83 m table (travels 3.68 x 2.22 x 1.0 m) and the trunnion head tilts the cutter, so big aluminium parts are machined from five sides in one setup. It weighs 10 t and is rolled in on skates, never lifted overhead.',
+  // (the casting on its table is drawn only once the jib has set one there: workshopState().gmTable)
+  onBuilt: m => { if (m && m.userData.work) m.userData.work.visible = northGmTableHas(); }
 });
+function northGmTableHas() {
+      try { return typeof workshopState === 'function' && Boolean(workshopState().gmTable); } catch (e) { return false; }
+    }
 
 // Its casting (bigCasting): what it weighs and what it travels on. No published weight was found for a ~1.5 m bronze
 // propeller casting (searched 2026-12-15), so est.: a 1.5 m four-blade propeller in nickel-aluminium bronze
@@ -1010,6 +1015,7 @@ function buildNorthJib(g) {
       addObstacle(northJibCollider());
       const sc = northJibGlbLoad(s => northJibApplyGlb(rig, s));
       if (sc) northJibApplyGlb(rig, sc);
+      try { northRestoreSkids(g); } catch (e) { console.warn('north skids', e); }
       return rig;
     }
 function northJibGlbLoad(onReady) {
@@ -1100,6 +1106,151 @@ async function northJibMove(rig, to, title = null, ctx = null) {
       const there = ['a', 'r', 'd'].every(q => Math.abs(rig.pose[q] - end[q]) < 1e-6);
       if (there) { rig.pose = end; northJibApply(rig); }
       return there;
+    }
+
+// --- The casting from the skid at P/D A1 onto the GM-2-5AX's table, with the jib ----------------------------
+// A skid the forklift left on floor 1 is in his records (state.workshop.pallets); one with the casting still on it
+// (or emptied by the jib: .empty) is drawn there again when the building is built after a reload.
+function northRestoreSkids(g) {
+      const recs = (state.workshop && Array.isArray(state.workshop.pallets)) ? state.workshop.pallets : [];
+      const B = NORTH_BUILDING;
+      recs.forEach(r => {
+        if (!r || (r.floor || 1) !== 1 || !/casting/i.test(String(r.what || '')) || typeof castingSkidModel !== 'function') return;
+        const lx = r.x - B.x, lz = r.z - B.z;
+        if (Math.abs(lx) > B.w / 2 || Math.abs(lz) > B.d / 2) return;
+        if (northSkidNear(r.x, r.z)) return;
+        const sk = castingSkidModel(!r.empty);
+        sk.position.set(r.x, g.position.y + B.floors[0], r.z);
+        sk.rotation.y = Number.isFinite(r.ry) ? r.ry : 0;
+        sk.userData.isPallet = true; sk.userData.skid = sk; sk.userData.record = r;
+        scene.add(sk);
+      });
+    }
+// The skid standing near a world point (the forklift's, or one drawn again): { obj, skid, casting }
+function northSkidNear(x, z, r = 1.5) {
+      if (typeof scene === 'undefined' || !scene) return null;
+      const cands = [typeof forkliftPartsPallet !== 'undefined' ? forkliftPartsPallet : null, ...scene.children];
+      for (const o of cands) {
+        if (!o || o.parent !== scene || !o.userData || !o.userData.skid) continue;
+        if (Math.hypot(o.position.x - x, o.position.z - z) > r) continue;
+        let casting = null;
+        o.userData.skid.traverse(c => { if (!casting && c.name === 'casting') casting = c; });
+        return { obj: o, skid: o.userData.skid, casting };
+      }
+      return null;
+    }
+// The rigging: two chain slings (est. 0.6 m from the hook down to the casting's top) from the hook to its corners
+const NORTH_SLING_H = 0.6;
+function northSlings(casting, on) {
+      const old = casting.getObjectByName('slings');
+      if (old) casting.remove(old);
+      if (!on) return;
+      const U = 1.6, C = GM_CASTING, top = C.h * U, up = NORTH_SLING_H * U, g = new THREE.Group();
+      g.name = 'slings';
+      [[-1, -1], [1, 1], [-1, 1], [1, -1]].forEach(([sx, sz]) => mmRod(g, [sx * (C.w / 2 - 0.05) * U, top, sz * (C.d / 2 - 0.05) * U], [0, top + up, 0], 0.012, 'steel'));
+      casting.add(g);
+    }
+// Where the casting goes on the table (world): the middle of the drawn work block's bottom, and its turn
+function northTableSpot(model) {
+      model.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(model.userData.work.children[0]);
+      return { x: (b.min.x + b.max.x) / 2, y: b.min.y, z: (b.min.z + b.max.z) / 2 };
+    }
+// The whole Clamping lift (ctx: the GM-2-5AX stop's, wnContext; u: the machine model's parts). False (and the job
+// stops) when there is no casting on a skid at P/D A1, or no jib. He walks to the jib and takes its remote; with
+// the gantry parked at the back, the hook goes over the skid and down; he slings the casting by hand, it is lifted
+// clear and slewed over the table, squared up with the tag line and set down; he unhooks it, the jib parks and he
+// puts the remote back.
+async function northJibClampCasting(ctx, u, model) {
+      const rig = northJibRig, B = NORTH_BUILDING, g = wnBuilt.north, pd = northBuildingPD().find(p => p.key === 'A1');
+      if (!rig || !g || !pd || !model || !model.userData.work) return false;
+      const pw = northBuildingToWorld(pd.x, pd.z), at = northSkidNear(g.position.x + pd.x, g.position.z + pd.z) || northSkidNear(pw.x, pw.z);
+      if (!at || !at.casting) {
+        ctx.say('No casting at P/D A1', "The casting isn't on its skid at P/D A1, so there's nothing for the jib to lift.");
+        return false;
+      }
+      const kg = WORKSHOP_SUPPLIES.bigCasting && WORKSHOP_SUPPLIES.bigCasting.kg || 0;
+      if (kg > rig.ratedKg) { ctx.say('Too heavy for the jib', `The casting is ${kg} kg; the jib takes ${rig.ratedKg} kg.`); return false; }
+      const R = rig.remote, casting = at.casting, U = 1.6, C = GM_CASTING;
+      const local = w => ({ x: w.x - g.position.x, z: w.z - g.position.z });
+      // the gantry parked at the back of its rails first (it stands over the table otherwise)
+      const home = -u.len / 2 + 1.2;
+      if (u.gantry && Math.abs(u.gantry.position.z - home) > 1e-3) {
+        const z0 = u.gantry.position.z;
+        await machineStep(ctx, 'Parking the gantry at the back', 2000, k => { u.gantry.position.z = z0 + (home - z0) * k; });
+      }
+      let ok = false;
+      try {
+        await ctx.walk(R.stand.x, R.stand.z);
+        ctx.face(R.stand.x, R.stand.z - 1);
+        ctx.say('Taking the jib crane remote', 'Remote out of the holder on the pillar. Key on, horn: the jib is mine.');
+        await wsCraneTakeRemote(rig);
+        // over the skid, hook down to the casting's top plus the slings
+        casting.updateMatrixWorld(true);
+        const cw = casting.getWorldPosition(new THREE.Vector3()), top = cw.y + C.h * U;
+        await northJibMove(rig, { d: rig.lim.d[0] }, 'Jib: hook up', ctx);
+        const over = northJibPoseAt(rig, { x: cw.x, y: top + NORTH_SLING_H * U, z: cw.z });
+        await northJibMove(rig, { a: over.a, r: over.r }, 'Jib: over the casting at P/D A1', ctx);
+        // he walks to the skid's side and slings it (the aisle side, east of it)
+        const side = local({ x: cw.x + (C.w / 2 + 0.45) * U, z: cw.z });
+        await ctx.walk(side.x, side.z);
+        ctx.face(pd.x, pd.z);
+        await northJibMove(rig, { d: over.d }, 'Jib: hook down to the casting', ctx);
+        if (Math.abs(rig.pose.d - over.d) > 0.02) return false;
+        ctx.reach(top - (g.position.y + B.floors[0]) + 0.6);
+        ctx.say('Slinging the casting', 'Two chain slings under the corners and up onto the hook, safety latch shut. Tag line on.');
+        await ctx.wait(2500);
+        northSlings(casting, true);
+        rig.hook.attach(casting);
+        rig.load = casting;
+        ctx.idle();
+        // lifted clear: its bottom 1.25 m off the floor, over the machine's rails and side covers
+        const clearD = rig.lim.d[0] + Math.max(0, (NORTH_JIB.m.hookTop - NORTH_JIB.m.hookBelow - rig.lim.d[0]) - (1.25 + C.h + NORTH_SLING_H));
+        await ctx.walk(R.stand.x, R.stand.z);
+        await northJibMove(rig, { d: clearD }, 'Jib: lifting it clear', ctx);
+        const spot = northTableSpot(model);
+        const to = northJibPoseAt(rig, { x: spot.x, y: spot.y + C.h * U + NORTH_SLING_H * U, z: spot.z });
+        ctx.face(local(spot).x, local(spot).z);
+        // slewed and run in over the table; he squares it with the tag line on the way (the block's long side along z)
+        const square = () => {   // (its turn in the world held at 0, whatever the arm's slew: the hook's turn undone)
+          const hq = rig.hook.getWorldQuaternion(new THREE.Quaternion()), yaw = new THREE.Euler().setFromQuaternion(hq, 'YXZ').y;
+          casting.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -yaw);
+        };
+        rig.onMove = square;
+        await northJibMove(rig, { a: to.a, r: to.r }, 'Jib: carrying it over the table', ctx);
+        rig.onMove = null;
+        square();
+        await northJibMove(rig, { d: to.d }, 'Jib: setting it down on the table', ctx);
+        if (Math.abs(rig.pose.d - to.d) > 0.02) return false;
+        // down: it is the casting on the table now (the same block, in the same place)
+        rig.load = null;
+        northSlings(casting, false);
+        if (casting.parent) casting.parent.remove(casting);
+        model.userData.work.visible = true;
+        workshopState().gmTable = 'casting';
+        const rec = at.obj.userData.record || (state.workshop.pallets || []).find(r => r && /casting/i.test(String(r.what || '')) && Math.hypot(r.x - at.obj.position.x, r.z - at.obj.position.z) < 1.5);
+        if (rec) rec.empty = true;
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+        const stand = machineStand(WORKSHOP_MACHINES.taurus);
+        await ctx.walk(stand.x, stand.z);
+        ctx.face(local(spot).x, local(spot).z);
+        ctx.reach(1.4);
+        ctx.say('Unhooking the casting', 'Down square on the table. Slings off, tag line off.');
+        await ctx.wait(1800);
+        ctx.idle();
+        await ctx.walk(R.stand.x, R.stand.z);
+        await northJibMove(rig, { d: rig.park.d }, 'Jib: hook up', ctx);
+        await northJibMove(rig, { a: rig.park.a, r: rig.park.r }, 'Parking the jib', ctx);
+        ok = true;
+      } finally {
+        rig.onMove = null;
+        if (rig.operator) {
+          try { await ctx.walk(R.stand.x, R.stand.z); ctx.face(R.stand.x, R.stand.z - 1); } catch (e) { console.warn('jib remote', e.message); }
+          ctx.say('Remote back in its holder', 'Jib parked, remote back on the pillar.');
+          await wsCraneReturnRemote(rig);
+        }
+      }
+      return ok;
     }
 
 function northMachinesOn(floor) {

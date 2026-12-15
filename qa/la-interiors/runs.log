@@ -1,0 +1,55 @@
+/tmp/claude-0/s/925288743138/scratchpad/qa/buy.log:teleport true
+/tmp/claude-0/s/925288743138/scratchpad/qa/buy.log:buy 193s shot 0-store
+/tmp/claude-0/s/925288743138/scratchpad/qa/buy.log:buy 193s at the door; stock {"ready":true,"slots":586,"meshes":{"folded":2,"tee":5,"jacket":6}}
+/tmp/claude-0/s/925288743138/scratchpad/qa/buy.log:buy 194s {"carry":null,"trying":null,"wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Thanks, Kuber!","mood":"In Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/buy.log:buy 227s {"carry":"la-garment-jacket","trying":null,"wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Blue denim jacket, $64.00 CAD. I'll try it on.","mood":"In Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/buy.log:buy 241s shot 1-carry
+/tmp/claude-0/s/925288743138/scratchpad/qa/buy.log:buy 281s {"carry":null,"trying":null,"wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Blue denim jacket, $64.00 CAD. I'll try it on.","mood":"Trying on a jacket at Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/buy.log:buy 286s {"carry":null,"trying":"st-jacket-denim","wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Let me see…","mood":"Trying on a jacket at Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/buy.log:buy 297s shot 2-trying
+/tmp/claude-0/s/925288743138/scratchpad/qa/buy.log:buy 299s {"carry":"la-garment-jacket","trying":"st-jacket-denim","wearing":null,"bal":300,"done":null,"cur":"1,1,0.18,1,1,1","bubble":"I like it. I'll keep it on.","mood":"In Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/buy.log:buy 331s {"carry":null,"trying":null,"wearing":"st-jacket-denim","bal":236,"done":null,"cur":"1,1,1,1,1,1","bubble":"Thank you! I'm wearing it out.","mood":"In Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/buy.log:buy 344s shot 3-paid
+/tmp/claude-0/s/925288743138/scratchpad/qa/buy.log:buy 369s shot 4-done
+/tmp/claude-0/s/925288743138/scratchpad/qa/buy.log:buy 370s ledger [{"at":1797374422994,"amount":-64,"source":"la-shop","note":"Blue denim jacket (Sunset Threads)"},{"at":1797374092958,"amount":300,"source":"test","note":"QA test money"}]
+/tmp/claude-0/s/925288743138/scratchpad/qa/buy.log:buy 370s page errors 0 []
+/tmp/claude-0/s/925288743138/scratchpad/qa/back.log:teleport true
+/tmp/claude-0/s/925288743138/scratchpad/qa/back.log:back 181s at the door; stock {"ready":true,"slots":586,"meshes":{"folded":2,"tee":5,"jacket":6}}
+/tmp/claude-0/s/925288743138/scratchpad/qa/back.log:back 183s {"carry":null,"trying":null,"wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Thanks, Kuber!","mood":"In Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/back.log:back 208s {"carry":"la-garment-tee","trying":null,"wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Maroon cotton tee, $22.00 CAD. I'll try it on.","mood":"In Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/back.log:back 221s shot 1-carry
+/tmp/claude-0/s/925288743138/scratchpad/qa/back.log:back 258s {"carry":null,"trying":null,"wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Maroon cotton tee, $22.00 CAD. I'll try it on.","mood":"Trying on a tee at Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/back.log:back 262s {"carry":null,"trying":"st-tee-maroon","wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Let me see…","mood":"Trying on a tee at Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/back.log:back 274s shot 2-trying
+/tmp/claude-0/s/925288743138/scratchpad/qa/back.log:back 275s {"carry":"la-garment-tee","trying":null,"wearing":null,"bal":300,"done":null,"cur":"1,1,0.18,1,1,1","bubble":"Not quite me. It goes back.","mood":"Trying on a tee at Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/back.log:back 314s {"carry":null,"trying":null,"wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Not quite me. It goes back.","mood":"In Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/back.log:back 317s {"carry":null,"trying":null,"wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Back on the rack.","mood":"In Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/back.log:back 351s shot 4-done
+/tmp/claude-0/s/925288743138/scratchpad/qa/back.log:back 351s ledger [{"at":1797374500871,"amount":300,"source":"test","note":"QA test money"}]
+/tmp/claude-0/s/925288743138/scratchpad/qa/back.log:back 351s page errors 0 []
+/tmp/claude-0/s/925288743138/scratchpad/qa/tee.log:teleport true
+/tmp/claude-0/s/925288743138/scratchpad/qa/tee.log:tee 365s at the door; stock {"ready":true,"slots":586,"meshes":{"folded":2,"tee":5,"jacket":6}}
+/tmp/claude-0/s/925288743138/scratchpad/qa/tee.log:tee 367s {"carry":null,"trying":null,"wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Los Angeles! Where first?","mood":"In Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/tee.log:tee 387s {"carry":"la-garment-tee","trying":null,"wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Cream cotton tee, $22.00 CAD. I'll try it on.","mood":"In Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/tee.log:tee 400s shot 1-carry
+/tmp/claude-0/s/925288743138/scratchpad/qa/tee.log:tee 432s {"carry":null,"trying":null,"wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Cream cotton tee, $22.00 CAD. I'll try it on.","mood":"Trying on a tee at Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/tee.log:tee 436s {"carry":null,"trying":"st-tee-cream","wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Let me see…","mood":"Trying on a tee at Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/tee.log:tee 445s shot 2-trying
+/tmp/claude-0/s/925288743138/scratchpad/qa/tee.log:tee 446s {"carry":"la-garment-tee","trying":"st-tee-cream","wearing":null,"bal":300,"done":null,"cur":"1,1,0.18,1,1,1","bubble":"I like it. I'll keep it on.","mood":"Trying on a tee at Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/tee.log:tee 480s {"carry":null,"trying":null,"wearing":"st-tee-cream","bal":278,"done":null,"cur":"1,1,1,1,1,1","bubble":"Thank you! I'm wearing it out.","mood":"In Sunset Threads"}
+/tmp/claude-0/s/925288743138/scratchpad/qa/tee.log:tee 493s shot 3-paid
+/tmp/claude-0/s/925288743138/scratchpad/qa/tee.log:tee 517s shot 4-done
+/tmp/claude-0/s/925288743138/scratchpad/qa/tee.log:tee 518s ledger [{"at":1797375397166,"amount":-22,"source":"la-shop","note":"Cream cotton tee (Sunset Threads)"},{"at":1797374916870,"amount":300,"source":"test","note":"QA test money"}]
+/tmp/claude-0/s/925288743138/scratchpad/qa/tee.log:tee 518s page errors 0 []
+/tmp/claude-0/s/925288743138/scratchpad/qa/cl-after.log:teleport true
+/tmp/claude-0/s/925288743138/scratchpad/qa/cl-after.log:after info {"gfx":"balanced","cars":9,"dark":1,"spots":3}
+/tmp/claude-0/s/925288743138/scratchpad/qa/cl-after.log:after pair {"i":1,"j":2,"along":21.422896705622634}
+/tmp/claude-0/s/925288743138/scratchpad/qa/cl-after.log:after counts {"callsMedian":1,"lights":12,"spots":5,"trafficCones":0}
+/tmp/claude-0/s/925288743138/scratchpad/qa/cl-after.log:after frames 28 mean 548.7 median 566.7 p95 600.0 programs 199 -> 205
+/tmp/claude-0/s/925288743138/scratchpad/qa/cl-after.log:after page errors 0 []
+/tmp/claude-0/s/925288743138/scratchpad/qa/cl-before.log:teleport true
+/tmp/claude-0/s/925288743138/scratchpad/qa/cl-before.log:before info {"gfx":"balanced","cars":9,"dark":1,"spots":0}
+/tmp/claude-0/s/925288743138/scratchpad/qa/cl-before.log:before pair {"i":1,"j":2,"along":20.798499787364108}
+/tmp/claude-0/s/925288743138/scratchpad/qa/cl-before.log:before counts {"callsMedian":1,"lights":9,"spots":2,"trafficCones":18}
+/tmp/claude-0/s/925288743138/scratchpad/qa/cl-before.log:before frames 29 mean 534.0 median 550.0 p95 583.3 programs 199 -> 204
+/tmp/claude-0/s/925288743138/scratchpad/qa/cl-before.log:before page errors 0 []

@@ -865,17 +865,18 @@ let forkliftPartsPallet = null;
 
 // Carry the parts for a heavy sub-assembly of a hangar build with the forklift. true when they were
 // carried; false (he says why) when the forklift isn't there, isn't ready, or the way isn't clear.
-async function forkliftCarryBuildParts(p, sub, planFn = forkliftPartsPlan) {
+// (opts.what: the load's words instead of "<sub> parts"; opts.before: stops walked first, as in goIntoWorkshop)
+async function forkliftCarryBuildParts(p, sub, planFn = forkliftPartsPlan, opts = {}) {
       const v = theForklift();
       if (!v || forkliftBusy || typeof goIntoWorkshop !== 'function' || typeof vehicleMeshes === 'undefined' || !vehicleMeshes[v.id]) return false;
       if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v)) return false;
-      if (forkliftCharge(v) < 15) { state.speechBubble = 'The forklift battery is low, so I carry these by hand this time.'; return false; }
-      const what = `${String(sub.name || 'build').toLowerCase()} parts`;
+      if (forkliftCharge(v) < 15) { state.speechBubble = opts.what ? `The forklift battery is low (${Math.round(forkliftCharge(v))}%), so the ${opts.what} wait until it has charged.` : 'The forklift battery is low, so I carry these by hand this time.'; return false; }
+      const what = opts.what || `${String(sub.name || 'build').toLowerCase()} parts`;
       forkliftBusy = true;
       try {
         const S = WORKSHOP_SITE, mesh = vehicleMeshes[v.id];
         const board = boardingSpot(v);
-        const res = await goIntoWorkshop({ title: `Fetching the ${what} with the forklift`, endInside: true, stops: [{ stand: { x: board.x - S.x, z: board.z - S.z }, floor: 1, act: async ctx => {
+        const res = await goIntoWorkshop({ title: `Fetching the ${what} with the forklift`, endInside: true, stops: [...(opts.before || []), { stand: { x: board.x - S.x, z: board.z - S.z }, floor: 1, act: async ctx => {
           workshopTrip.vehicle = v;
           try {
             ctx.say('Forklift: working out the way', `Working out a clear way for the forklift with the ${what}.`);
@@ -898,7 +899,7 @@ async function forkliftCarryBuildParts(p, sub, planFn = forkliftPartsPlan) {
           }
         } }] });
         savePersistentBrainState();
-        return Array.isArray(res) && res[0] === true;
+        return Array.isArray(res) && res.length > 0 && res[res.length - 1] === true && res.every(r => r !== false);
       } finally {
         forkliftBusy = false;
       }
@@ -1110,10 +1111,30 @@ async function forkliftNorthUpperPlan(site, v, pd, what, ctx) {
       return { fail: why };
     }
 
-// He takes a pallet to a P/D point in the north building (the visit and its clean-up as for build parts)
-async function forkliftNorthBuildingDelivery(pdKey, what = 'parts') {
+// He takes a pallet to a P/D point in the north building (the visit and its clean-up as for build parts).
+// opts as for forkliftCarryBuildParts.
+async function forkliftNorthBuildingDelivery(pdKey, what = 'parts', opts = {}) {
       const p = { id: 'north-delivery:' + pdKey, bom: { name: 'north building' }, site: {} };
-      return forkliftCarryBuildParts(p, { name: what }, (site, v) => forkliftNorthBuildingPlan(site, v, pdKey, String(what).toLowerCase()));
+      return forkliftCarryBuildParts(p, { name: what }, (site, v) => forkliftNorthBuildingPlan(site, v, pdKey, String(opts.what || what).toLowerCase()), opts);
+    }
+
+// Heavy stock for a machine upstairs (Jeremiah's rule via the coordinator, 2026-12-15: sheet, blanks and
+// powder go up by the forklift and the 20 t lift; light things he carries up the stair). He brings what he
+// took off the Storehouse shelves to parking bay 1 in the hangar, puts it on the pallet there (setDown: the
+// moment it leaves his hands), then drives it to the machine's P/D. True when it is there.
+// (setDown null: it is on the pallet already, from a run that could not go)
+async function forkliftSupplyDelivery(pdKey, what, setDown = null) {
+      const S = WORKSHOP_SITE, park = typeof workshopHangarBays === 'function' && workshopHangarBays('parking')[0];
+      if (!park) return false;
+      // (he stands on the bay's north side, where the forks come in, a pallet's half length and a step off it)
+      const stand = { x: park.x - S.x, z: park.z - S.z - (FL_SIZE.loadHalf.x + 0.7) };
+      const before = [{ stand, floor: 1, act: async ctx => {
+        if (setDown) { ctx.say(`Loading the ${what} onto the pallet`, `Putting the ${what} on the pallet in parking bay 1 for the forklift.`); setDown(); }
+        else ctx.say(`The ${what} on the pallet`, `The ${what} is still on its pallet in parking bay 1. Taking it up now.`);
+        if (typeof tripPause === 'function') await tripPause(1500);
+        return true;
+      } }];
+      return forkliftNorthBuildingDelivery(pdKey, what, { what, before });
     }
 
 // --- Out along the haul road to the big hangar ---------------------------------------------------------

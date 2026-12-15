@@ -928,6 +928,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
 // wherever his walk stopped. (A step ashore from a boat is allowed up to KELO_MOUNT_REACH.)
 const KELO_MOUNT_REACH = 3.2;
 const DRIVE_ARRIVE_TOLERANCE = 4;   // how far short of its destination a drive still counts as there
+const DRIVE_GAVE_UP_TOLERANCE = 1;  // the same for a drive that gave up on the way (walkGiveUp)
 function keloAtVehicle(v) {
       if (!v || !state.botPos) return false;
       if (state.riding === v.id) return true;
@@ -1026,6 +1027,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 // when he could not reach the vehicle (he never jumps into it from afar), true once he has driven it; the
 // caller checks where it stopped. A caller stops its job on false: the machine never moved.
 async function driveVehicle(v, target, label, opts = {}) {
+      const driveStartedAt = Date.now();
       const type = vehicleTypeFor(v.name);
       // Nothing parks on the runway field or its taxiway (js/agent.js)
       if (typeof runwayKeepOff === 'function') target = runwayKeepOff(target);
@@ -1109,7 +1111,11 @@ async function driveVehicle(v, target, label, opts = {}) {
       }
       // (got there, give or take a parking space; stopped short: false, after parking where it stopped)
       const arriveAt = vehicleDestination(v, type, target);
-      const reached = Math.hypot(state.botPos.x - arriveAt.x, state.botPos.z - arriveAt.z) <= DRIVE_ARRIVE_TOLERANCE;
+      // (a drive that gave up on the way, js/scene.js walkGiveUp: there only if it stopped right on the spot. The
+      // tolerance alone counted a 4WD that gave up turning ('no-room-to-turn', 9 frames of riding) as there.)
+      const short = Math.hypot(state.botPos.x - arriveAt.x, state.botPos.z - arriveAt.z);
+      const gaveUp = state.walkBlocked && state.walkBlocked.at >= driveStartedAt;
+      const reached = short <= (gaveUp ? DRIVE_GAVE_UP_TOLERANCE : DRIVE_ARRIVE_TOLERANCE);
       if (air && mesh) {
         // A gentle descent onto the spot
         mesh.userData.landing = true;

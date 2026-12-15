@@ -1,9 +1,9 @@
 // Kelo-bot-1 — js/shopvisit.js
 // Loaded after explore.js and eyecam.js. Visiting the Workshop yourself: click the Workshop (or its
-// pin, "Visit the Workshop" in Places or the World tab) and pick the hangar, the north wing or a
-// floor, then walk round it at Kelo-1's eye height: WASD / arrow keys and a mouse drag on a desktop,
-// the joystick and a finger drag on a phone. The stairs and the car elevator take you between
-// floors; the roof and the floors above you are hidden while you are inside so the room is lit.
+// pin, "Visit the Workshop" in Places or the World tab) and pick the hangar, the north wing, a floor,
+// a floor of the north building or one of the north yard's halls, then walk round it at Kelo-1's eye height: WASD / arrow keys and a mouse drag on a desktop,
+// the joystick and a finger drag on a phone. The stairs, the car elevator and the north building's
+// 20 t freight lift take you between floors; the roof and the floors above you are hidden while you are inside so the room is lit.
 // Looking at a machine (or clicking / tapping it) shows its status card, read live from the machine
 // framework (js/machines.js and the machine files): what it is, what it is doing, what is loaded,
 // what it last made. Kelo-1 carries on with his life meanwhile: nothing here changes his state.
@@ -13,12 +13,31 @@ const SV_EYE = 1.55;            // eye height above the floor (Kelo-1's head)
 const SV_R = 0.25;              // the visitor's half-width against walls and machines
 const SV_WALK = 2.3, SV_RUN = 4.4;
 const SV_FOV = 68;
+// The north building's floors are 11 to 14 in a visit (its floor n is SV_NB + n), so a floor number
+// says which building you are in as well as which storey: the Workshop's 1 to 3 (the hangar, the wing
+// and the north yard's halls are on 1), the north building's 11 to 14.
+const SV_NB = 10;
+// The buildings you can visit, each with the area a "go there" button takes you to
+const SV_BLDS = {
+  shop: { name: 'Workshop', short: 'Workshop', icon: '🏭', entry: 'f1' },
+  north: { name: 'North building', short: 'North bldg', icon: '🏗️', entry: 'n1' },
+  hall: { name: 'Garage hall', short: 'Garage hall', icon: '🔧', entry: 'hall' },
+  hangar2: { name: 'Big hangar', short: 'Big hangar', icon: '🛩️', entry: 'hangar2' }
+};
+// (the notes here are only the fallback: the chooser reads what is really in each area from the
+// registries each time it opens, svAreaNote)
 const SV_AREAS = [
-  { key: 'hangar', icon: '✈️', name: 'Hangar & Assembly', short: 'Hangar', floor: 1, note: 'build bays, parking, bridge crane' },
-  { key: 'wing', icon: '🛠️', name: 'North wing (CNC hall)', short: 'Wing', floor: 1, note: 'Haas mills, racking, forklift charger' },
-  { key: 'f1', icon: '1', name: 'Floor 1', short: 'Floor 1', floor: 1, note: '3D printers, CNC routers, Taurus, weld bay' },
-  { key: 'f2', icon: '2', name: 'Floor 2 (electronics and garage)', short: 'Floor 2', floor: 2, note: 'PCB line, laser, car lifts' },
-  { key: 'f3', icon: '3', name: 'Floor 3 (glass and wood)', short: 'Floor 3', floor: 3, note: 'glass studio, woodshop' }
+  { key: 'hangar', bld: 'shop', icon: '✈️', name: 'Hangar & Assembly', short: 'Hangar', floor: 1, note: 'build bays, parking, bridge crane' },
+  { key: 'wing', bld: 'shop', icon: '🛠️', name: 'North wing (Haas mills)', short: 'Wing', floor: 1, note: 'Haas VS-1 and VS-3 mills, racking, forklift charger' },
+  { key: 'f1', bld: 'shop', icon: '1', name: 'Floor 1 (printing and finishing)', short: 'Floor 1', floor: 1, note: '3D printers, post-processing, EDM, waterjet, furnace, weld bay' },
+  { key: 'f2', bld: 'shop', icon: '2', name: 'Floor 2 (electronics and garage)', short: 'Floor 2', floor: 2, note: 'PCB line, laser, car lifts' },
+  { key: 'f3', bld: 'shop', icon: '3', name: 'Floor 3 (glass and wood)', short: 'Floor 3', floor: 3, note: 'glass studio, woodshop' },
+  { key: 'n1', bld: 'north', icon: '1', name: 'North building, floor 1 (gantry mill, metal printers)', short: 'Floor 1', floor: SV_NB + 1, note: 'Haas GM-2-5AX, metal and powder printers, freight lift' },
+  { key: 'n2', bld: 'north', icon: '2', name: 'North building, floor 2', short: 'Floor 2', floor: SV_NB + 2, note: 'empty storey: stair and freight lift landing' },
+  { key: 'n3', bld: 'north', icon: '3', name: 'North building, floor 3', short: 'Floor 3', floor: SV_NB + 3, note: 'empty storey: stair and freight lift landing' },
+  { key: 'n4', bld: 'north', icon: '4', name: 'North building, floor 4 (CNC routers)', short: 'Floor 4', floor: SV_NB + 4, note: 'CNC routers, SLS and PolyJet printers, bead blaster, freight lift' },
+  { key: 'hall', bld: 'hall', icon: '🔧', name: 'Garage hall (north yard)', short: 'Garage hall', floor: 1, note: 'drive-through bay, service pit, heavy lift, wash bay' },
+  { key: 'hangar2', bld: 'hangar2', icon: '🛩️', name: 'Big hangar (north yard)', short: 'Big hangar', floor: 1, note: '2 build bays, 3 parking bays, bridge crane' }
 ];
 const SV_KIND = { printer: '3D printing', post: 'Post-processing', cnc: 'CNC', electronics: 'Electronics', garage: 'Garage', glass: 'Glass studio', wood: 'Woodshop' };
 const SV_STATE_LABEL = { run: 'Running', injob: 'In a job', needs: 'Needs supplies', worn: 'Worn', idle: 'Idle', off: 'Off' };
@@ -70,15 +89,27 @@ function svGeo() {
       ];
       // Stepping onto the car elevator (its landing gate) offers a ride
       const lift = { 1: L(3.9, 7.7, 4.4, 7.2), 2: L(2.85, 3.75, 4.9, 7.1), 3: L(2.85, 3.75, 4.9, 7.1) };
-      const liftSpot = f => P(lx0 - 0.65, WS_LIFT_GATE, Math.PI);
+      const liftSpot = f => f > SV_NB && geoN ? geoN.liftSpot : P(lx0 - 0.65, WS_LIFT_GATE, Math.PI);
       const toW = c => ({ x: S.x + c.x, z: S.z + c.z, r: c.r });
       // (the same obstacles his own indoor routes use: every machine in WORKSHOP_MACHINES, the
       // elevator's open edges, the deck columns; vehicles and Kelo-1 are added each frame instead)
       const obst = f => (typeof wsObstacles === 'function' ? wsObstacles(f) : workshopMachinesOn(f).flatMap(d => machineCircles(d)))
         .filter(c => f === 1 || c.r < 1.4);
-      const circles = { 1: obst(1).concat(svStationCircles()).map(toW), 2: obst(2).map(toW), 3: obst(3).map(toW) };
+      // (his routes keep the open edge over the high bay and the floor-3 stairwell fenced all along; you cross
+      // them where the walkway bridge meets floor 2's deck and where the stair's top landing meets floor 3's:
+      // the rectangles keep you on the bridge and the landing)
+      const cross = { 2: L(-4.95, -3.85, 6.2, iz + 1), 3: L(-6.65, -5.65, 6.0, iz + 1) };
+      const circles = { 1: obst(1).concat(svStationCircles()).map(toW) };
+      [2, 3].forEach(f => { circles[f] = obst(f).map(toW).filter(c => !svIn(cross[f], c.x, c.z)); });
       // (the north halls' lifts, benches, cabinets and carts: their own world obstacles)
-      if (areas.hall) { rects[1].push(areas.hall, areas.hangar2); worldObstacles.filter(o => o.north && o.r && o.hw === undefined).forEach(o => circles[1].push({ x: o.x, z: o.z, r: o.r })); }
+      if (areas.hall) { rects[1].push(areas.hall, areas.hangar2); worldObstacles.filter(o => o.north && !o.northBuilding && o.r && o.hw === undefined).forEach(o => circles[1].push({ x: o.x, z: o.z, r: o.r })); }
+      // The north building's four floors (js/workshopnorth.js): each its own floor, SV_NB + n
+      const geoN = svGeoNorth();
+      if (geoN) {
+        areas.north = geoN.area;
+        for (let n = 1; n <= geoN.floors; n++) { rects[SV_NB + n] = geoN.rects; circles[SV_NB + n] = geoN.circles(n); lift[SV_NB + n] = geoN.lift; }
+        zones.push(...geoN.zones);
+      }
       const starts = {
         // (just inside the hall's drive-through door looking up its bays; the big hangar from its back wall toward the door)
         ...(areas.hall ? { hall: { floor: 1, x: garageHallBays()[0].x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 - 1.5, yaw: Math.PI }, hangar2: { floor: 1, x: NORTH_HANGAR.x, z: NORTH_HANGAR.z + NORTH_HANGAR.d / 2 - 2, yaw: Math.PI } } : {}),
@@ -86,13 +117,62 @@ function svGeo() {
         wing: { floor: 1, ...P(-6.0, WS_WING.aisleZ, Math.PI / 2) },
         f1: { floor: 1, ...P(WS_DOORS.person.x, 6.4, Math.PI) },
         f2: { floor: 2, ...P(-3.3, 6.8, Math.PI - 0.45) },
-        f3: { floor: 3, ...P(-1.0, 6.6, Math.PI) }
+        // (floor 3 from in front of the spray booth and drying rack, clear of both, down the room)
+        f3: { floor: 3, ...P(-1.5, 5.8, Math.PI) },
+        ...(geoN ? geoN.starts : {})
       };
       // Boxes round the buildings, for a click from outside
       const shopBox = new THREE.Box3(new THREE.Vector3(S.x - S.w / 2, WORKSHOP_PAD_Y, S.z + b.z0), new THREE.Vector3(S.x + S.w / 2, WORKSHOP_PAD_Y + WS_EAVE + 1.4, S.z + S.d / 2));
       const hangarBox = new THREE.Box3(new THREE.Vector3(H.x - H.w / 2, WORKSHOP_PAD_Y, H.z - H.d / 2), new THREE.Vector3(H.x + H.w / 2, WORKSHOP_PAD_Y + H.h + 1.2, H.z + H.d / 2));
       shopVisit.geo = { areas, rects, zones, lift, liftSpot, circles, starts, shopBox, hangarBox };
       return shopVisit.geo;
+    }
+
+// The north building (NORTH_BUILDING, local x east, z south): the same open floor on every storey, inside
+// the walls, less the lift shaft (against the north wall, its car open to the east behind a landing gate)
+// and the stair (against the west wall, its floor landing open to the east). Walking onto the foot of the
+// stair's up flight (the landing's west half) takes you up a floor, onto the top of the down flight (its
+// east half) down one, arriving at the next floor's landing as Kelo-1 does (northStairPath). The machines,
+// the columns under the decks (floors 1 to 3) and the stair's sides are in the way.
+function svGeoNorth() {
+      if (typeof NORTH_BUILDING === 'undefined' || typeof northStairGeom !== 'function') return null;
+      const B = NORTH_BUILDING, X = B.x, Z = B.z, hx = B.w / 2, hz = B.d / 2, L = B.lift, G = northStairGeom(), m = 0.2;
+      const N = (x0, x1, z0, z1) => ({ x0: X + x0, x1: X + x1, z0: Z + z0, z1: Z + z1 });
+      const lx1 = L.x + L.w / 2, lz0 = L.z - L.d / 2, lz1 = L.z + L.d / 2, floors = B.floors.length;
+      const rects = [
+        N(lx1 + 0.25, hx - m, -hz + m, hz - m),            // east of the lift shaft, the whole length
+        N(-hx + m, hx - m, lz1 + 0.25, G.z0),               // between the shaft and the stair
+        N(G.x1, hx - m, G.z0, G.landZ),                     // beside the stair's flights
+        N(-hx + m, hx - m, G.landZ, hz - m)                 // the stair's floor landing and everything south of it
+      ];
+      if (lz0 - 0.25 > -hz + m + 0.5) rects.push(N(-hx + m, hx - m, -hz + m, lz0 - 0.25));
+      const toW = c => ({ x: X + c.x, z: Z + c.z, r: c.r });
+      const shaft = [];
+      for (let x = -hx; x <= lx1 + 0.1; x += 0.4) shaft.push({ x, z: lz0 - 0.1, r: 0.2 }, { x, z: lz1 + 0.1, r: 0.2 });
+      for (let z = lz0; z <= lz1 + 1e-6; z += 0.4) shaft.push({ x: lx1 + 0.1, z, r: 0.2 });     // (the landing gate: you ride, you don't walk in)
+      const circles = n => [
+        ...northMachinesOn(n).flatMap(d => machineCircles(d)),
+        ...(n < floors ? northBuildingColumns().map(([x, z]) => ({ x, z, r: 0.32 })) : []),
+        ...shaft, ...northStairCircles()
+      ].map(toW);
+      const door = (yaw) => ({ x: X + G.door.x, z: Z + G.door.z, yaw });
+      const zones = [];
+      for (let n = 1; n <= floors; n++) {
+        const up = N(G.x0, G.x0 + G.fw, G.landZ, G.landZ + 0.75), down = N(G.x1 - G.fw, G.x1, G.landZ, G.landZ + 0.75);
+        if (n < floors) zones.push({ floor: SV_NB + n, to: SV_NB + n + 1, r: up, arrive: door(Math.PI / 2) });
+        if (n > 1) zones.push({ floor: SV_NB + n, to: SV_NB + n - 1, r: down, arrive: door(Math.PI / 2) });
+      }
+      // the lift's landing (in front of its gate); the spot a ride ends on, facing into the floor
+      const lift = N(lx1 + 0.1, lx1 + 2.4, lz0 + 0.4, lz1 - 0.4);
+      const liftSpot = { x: X + lx1 + 1.3, z: Z + L.z, yaw: Math.PI / 2 };
+      const main = B.aisles[0];
+      const starts = {};
+      // floor 1 from just inside the south door, up the main aisle; the others from the lift landing
+      starts.n1 = { floor: SV_NB + 1, x: X + main.x, z: Z + hz - 2.2, yaw: Math.PI };
+      for (let n = 2; n <= floors; n++) starts['n' + n] = { floor: SV_NB + n, ...liftSpot };
+      // (floor 4: between the rows on the main aisle, looking down it past the routers and the printers)
+      if (floors >= 4) starts.n4 = { floor: SV_NB + 4, x: X + main.x, z: Z + lz1 + 2.5, yaw: 0 };
+      return { area: N(-hx, hx, -hz, hz), rects, circles, zones, lift, liftSpot, starts, floors };
     }
 
 // The weld bay's screens and the work bench on floor 1 (stations are not machines)
@@ -120,11 +200,35 @@ function svInRects(x, z, floor) {
       return svPtIn(x, z, rs) && svPtIn(x - SV_R, z - SV_R, rs) && svPtIn(x + SV_R, z - SV_R, rs) && svPtIn(x - SV_R, z + SV_R, rs) && svPtIn(x + SV_R, z + SV_R, rs);
     }
 
-function svFloorY(floor) { return WORKSHOP_PAD_Y + wsFloorY(floor); }
+function svFloorY(floor) { return WORKSHOP_PAD_Y + (floor > SV_NB ? NORTH_BUILDING.floors[floor - SV_NB - 1] : wsFloorY(floor)); }
 
-function svFloorOfY(y) {
+// The visit floor at a height (and, given x and z, in the north building when it is there)
+function svFloorOfY(y, x, z) {
       const h = y - WORKSHOP_PAD_Y;
+      if (Number.isFinite(x) && svInNorth(x, z)) {
+        const F = NORTH_BUILDING.floors;
+        let n = 1;
+        for (let i = 1; i < F.length; i++) if (h > F[i] - 1.5) n = i + 1;
+        return SV_NB + n;
+      }
       return h < 3 ? 1 : h < 10 ? 2 : 3;
+    }
+
+function svInNorth(x, z) {
+      if (typeof NORTH_BUILDING === 'undefined') return false;
+      const B = NORTH_BUILDING;
+      return Math.abs(x - B.x) < B.w / 2 && Math.abs(z - B.z) < B.d / 2;
+    }
+
+// The area key of a floor when nothing better is known ('f2', 'n4')
+function svFloorKey(floor) { return floor > SV_NB ? 'n' + (floor - SV_NB) : 'f' + floor; }
+
+// A machine's building frame: the north building's machines are placed in its own (NORTH_BUILDING)
+function svMachineSite(def) { return def && def.building === 'north' ? NORTH_BUILDING : WORKSHOP_SITE; }
+function svMachineFloor(def) { return def.building === 'north' ? SV_NB + (def.floor || 1) : def.floor || 1; }
+function svMachineModel(def) {
+      const m = def.building === 'north' ? (typeof wnModels !== 'undefined' ? wnModels[def.key] : null) : (typeof wsModels !== 'undefined' ? wsModels[def.key] : null);
+      return m && m.parent ? m : null;
     }
 
 // Moving things to walk round: Kelo-1 himself and the vehicles on this floor (no allocations)
@@ -137,7 +241,7 @@ function svFillDynamic(floor) {
       for (let i = 0; i < vs.length && n < d.length; i++) {
         const v = vs[i], m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
         const x = m ? m.position.x : v.x, z = m ? m.position.z : v.z, y = m ? m.position.y : WORKSHOP_PAD_Y;
-        if (!Number.isFinite(x) || Math.abs(y - fy) > 1.6 || Math.abs(x - WORKSHOP_SITE.x) > 40) continue;
+        if (!Number.isFinite(x) || Math.abs(y - fy) > 1.6 || Math.abs(x - shopVisit.x) > 40 || Math.abs(z - shopVisit.z) > 40) continue;
         d[n].x = x; d[n].z = z; d[n].r = /fork ?lift/i.test(v.name) ? 0.95 : v.kind === 'bike' ? 0.6 : 1.3;
         n++;
       }
@@ -183,15 +287,17 @@ function svMove(dx, dz) {
 function svAreaAt(x, z, y) {
       const g = svGeo();
       if (!g) return null;
-      const floor = svFloorOfY(y);
+      const floor = svFloorOfY(y, x, z);
       let key = null;
-      if (floor === 1 && svIn(g.areas.hangar, x, z)) key = 'hangar';
+      if (floor > SV_NB) key = svFloorKey(floor);
+      else if (floor === 1 && svIn(g.areas.hangar, x, z)) key = 'hangar';
       else if (floor === 1 && g.areas.hall && svIn(g.areas.hall, x, z)) key = 'hall';
       else if (floor === 1 && g.areas.hangar2 && svIn(g.areas.hangar2, x, z)) key = 'hangar2';
       else if (floor === 1 && svIn(g.areas.wing, x, z)) key = 'wing';
       else if (svIn(g.areas.shop, x, z)) key = 'f' + floor;
       if (!key) return null;
       const a = SV_AREAS.find(ar => ar.key === key);
+      if (!a) return null;
       let label = a.key[0] !== 'f' ? a.name : a.short;
       if (key[0] === 'f') {
         // name the corner by the nearest machine's kind (Floor 2: Garage)
@@ -212,16 +318,23 @@ function svTargets() {
       if (shopVisit.targets) return shopVisit.targets;
       const S = WORKSHOP_SITE, out = [];
       Object.values(WORKSHOP_MACHINES).forEach(def => {
-        if (!def.at || def.building) return;   // (a machine in the north building is not on this tour)
-        const a = svAreaAt(S.x + def.at.x, S.z + def.at.z, svFloorY(def.floor) + 0.2);
-        const area = a ? a.key : def.floor === 1 ? (def.at.z < -S.d / 2 ? 'wing' : 'f1') : 'f' + def.floor;
-        out.push({ key: def.key, type: 'machine', def, floor: def.floor, area, name: def.name, icon: def.emoji || svKindIcon(def.kind), box: new THREE.Box3(), model: undefined });
+        if (!def.at || (def.building && def.building !== 'north')) return;
+        const area = svMachineArea(def), floor = svMachineFloor(def);
+        out.push({ key: def.key, type: 'machine', def, floor, area, name: def.name, icon: def.emoji || svKindIcon(def.kind), box: new THREE.Box3(), model: undefined });
       });
       out.push({ key: 'elevator', type: 'elevator', floor: 0, area: 'shop', name: 'Car elevator', icon: '🛗', box: new THREE.Box3() });
+      if (typeof NORTH_BUILDING !== 'undefined') out.push({ key: 'nlift', type: 'nlift', floor: 0, area: 'north', name: 'Freight lift (20 t)', icon: '🛗', box: new THREE.Box3() });
       out.push({ key: 'forklift', type: 'forklift', floor: 1, area: 'wing', name: 'Forklift', icon: '🏗️', box: new THREE.Box3() });
       shopVisit.targets = out;
       svUpdateBoxes(true);
       return out;
+    }
+
+// Which area a machine stands in (its key in SV_AREAS)
+function svMachineArea(def) {
+      if (def.building === 'north') return 'n' + (def.floor || 1);
+      const S = WORKSHOP_SITE, a = svGeo() && svAreaAt(S.x + def.at.x, S.z + def.at.z, svFloorY(def.floor || 1) + 0.2);
+      return a ? a.key : (def.floor || 1) === 1 ? (def.at.z < -S.d / 2 ? 'wing' : 'f1') : 'f' + def.floor;
     }
 
 // What is in an area, for the chooser, read from the registries (WORKSHOP_MACHINES, WORKSHOP_STATIONS,
@@ -233,7 +346,10 @@ function svAreaNote(a) {
         const g = svGeo(), r = g && svAreaAt(S.x + lx, S.z + lz, svFloorY(floor) + 0.2);
         return r ? r.key : floor === 1 ? (lz < -S.d / 2 ? 'wing' : 'f1') : 'f' + floor;
       };
-      Object.values(WORKSHOP_MACHINES).forEach(d => { if (d.at && !d.building && areaOf(d.at.x, d.at.z, d.floor) === a.key) add(SV_KIND[d.kind] || d.kind); });
+      Object.values(WORKSHOP_MACHINES).forEach(d => {
+        if (!d.at || (d.building && d.building !== 'north')) return;
+        if ((d.building ? svMachineArea(d) : areaOf(d.at.x, d.at.z, d.floor)) === a.key) add(svKindLabel(d));
+      });
       Object.values(WORKSHOP_STATIONS).forEach(st => {
         if (!st.local || st.world || !/bay|bench/i.test(st.label || '')) return;
         if (areaOf(st.local.x, st.local.z, st.floor || 1) === a.key && !/lift bay|assembly/i.test(st.label)) add(st.label.toLowerCase());
@@ -244,11 +360,33 @@ function svAreaNote(a) {
         if (n('parking')) add('parking');
         add('bridge crane');
       }
+      if (a.bld === 'north') {
+        if (!bits.length) add('empty storey');
+        add('stair');
+        add('20 t freight lift');
+      }
+      if (a.key === 'hall' && typeof GARAGE_HALL_BAYS !== 'undefined') {
+        const kind = { through: 'drive-through bay', pit: 'service pit', lift: 'heavy lift', wash: 'wash bay' };
+        GARAGE_HALL_BAYS.forEach(bay => add(kind[bay.kind] || bay.kind));
+      }
+      if (a.key === 'hangar2' && typeof NORTH_HANGAR_BAYS !== 'undefined') {
+        const n = k => NORTH_HANGAR_BAYS.filter(bay => bay.kind === k).length;
+        if (n('build')) add(`${n('build')} build bay${n('build') > 1 ? 's' : ''}`);
+        if (n('parking')) add(`${n('parking')} parking bay${n('parking') > 1 ? 's' : ''}`);
+        add('bridge crane');
+      }
       if (a.key === 'wing' && WS_WING.spots) {
         if (WS_WING.spots.rack || WS_WING.spots.barRack) add('racking');
         if (WS_WING.spots.charger) add('forklift charger');
       }
       return bits.length ? bits.join(', ') : a.note;
+    }
+
+// A machine's kind for the notes; the north building's CNC machines are routers (floor 4) and the
+// gantry mill (floor 1), named as such
+function svKindLabel(d) {
+      if (d.building === 'north' && d.kind === 'cnc') return d.zone === 'B' ? 'CNC routers' : 'gantry mill';
+      return SV_KIND[d.kind] || d.kind;
     }
 
 function svKindIcon(kind) {
@@ -267,14 +405,19 @@ function svUpdateBoxes(all = false) {
       if (!list) return;
       for (const t of list) {
         if (t.type === 'machine') {
-          const m = typeof wsModels !== 'undefined' ? wsModels[t.key] : null;
-          const live = m && m.parent ? m : null;
+          const live = svMachineModel(t.def);
           if (!all && live === t.model) continue;
           t.model = live;
           if (live) { live.updateMatrixWorld(true); t.box.setFromObject(live); if (!t.box.isEmpty()) continue; }
-          const d = t.def, sz = d.size || { w: 1, h: 1.2, d: 1 }, a = d.at.ry || 0;
+          const d = t.def, sz = d.size || { w: 1, h: 1.2, d: 1 }, a = d.at.ry || 0, MS = svMachineSite(d);
           const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
-          svSetBox(t.box, S.x + d.at.x, svFloorY(d.floor), S.z + d.at.z, c * sz.w / 2 + s * sz.d / 2, sz.h || 1.2, s * sz.w / 2 + c * sz.d / 2);
+          svSetBox(t.box, MS.x + d.at.x, svFloorY(t.floor), MS.z + d.at.z, c * sz.w / 2 + s * sz.d / 2, sz.h || 1.2, s * sz.w / 2 + c * sz.d / 2);
+        } else if (t.type === 'nlift') {
+          // (the north building's car, or its landing gate on your floor while the car is on another)
+          const B = NORTH_BUILDING, car = northLiftCar(), y = svNorthLiftY();
+          let by = WORKSHOP_PAD_Y + y;
+          if (shopVisit.on && shopVisit.floor > SV_NB && Math.abs(by - svFloorY(shopVisit.floor)) > 0.2) by = svFloorY(shopVisit.floor);
+          svSetBox(t.box, B.x + car.cx, by - 0.15, B.z + B.lift.z, car.w / 2, car.h, car.d / 2);
         } else if (t.type === 'elevator') {
           // (the car, or its shaft and landing gate on your floor while the car is on another)
           let y = svFloorY(1) + (typeof workshopTrip !== 'undefined' ? workshopTrip.liftY || 0 : 0);
@@ -286,7 +429,7 @@ function svUpdateBoxes(all = false) {
           const C = typeof FORKLIFT_CHARGER !== 'undefined' ? FORKLIFT_CHARGER : { x: S.x - 7.5, z: S.z - 8.4 };
           const x = m ? m.position.x : v ? v.x : C.x, z = m ? m.position.z : v ? v.z : C.z, y = m ? m.position.y : svFloorY(1);
           svSetBox(t.box, x, y - 0.1, z, v ? 1.1 : 0.5, v ? 2.3 : 1.6, v ? 1.1 : 0.5);
-          t.floor = svFloorOfY(y);
+          t.floor = svFloorOfY(y, x, z);
           const a = svAreaAt(x, z, y);
           t.area = a ? a.key : 'outside';
           t.name = v ? plainItemSv(v.name) : 'Forklift charger';
@@ -393,8 +536,11 @@ function svMachineInfo(def) {
       // he is working at it: the trip's stop names it, or (stops that only name a spot) he stands at it
       // during its job
       let here = Boolean(stop && stop.key === def.key);
-      if (!here && trip.active && run && run.key === job.key && def.at && typeof indoorTrip !== 'undefined' && indoorTrip.pos && trip.floor === def.floor) {
-        const sd = machineStand(def), kx = indoorTrip.pos.x - WORKSHOP_SITE.x, kz = indoorTrip.pos.z - WORKSHOP_SITE.z;
+      // (in the north building his trip is wnJobTrip, on its own floors)
+      const nb = def.building === 'north', nt = typeof wnJobTrip !== 'undefined' ? wnJobTrip : {};
+      const onFloor = nb ? nt.active && nt.floor === (def.floor || 1) : trip.active && trip.floor === def.floor;
+      if (!here && onFloor && run && run.key === job.key && def.at && typeof indoorTrip !== 'undefined' && indoorTrip.pos) {
+        const MS = svMachineSite(def), sd = machineStand(def), kx = indoorTrip.pos.x - MS.x, kz = indoorTrip.pos.z - MS.z;
         here = Math.hypot(kx - sd.x, kz - sd.z) < 1.3 || Math.hypot(kx - def.at.x, kz - def.at.z) < Math.max(def.size ? Math.max(def.size.w, def.size.d) / 2 : 0.6, 0.6) + 0.9;
       }
       const supplies = svSupplies(job);
@@ -433,6 +579,7 @@ function svMachineInfo(def) {
 function svInfoFor(t) {
       if (t.type === 'machine') return svMachineInfo(t.def);
       if (t.type === 'elevator') return svLiftInfo();
+      if (t.type === 'nlift') return svNorthLiftInfo();
       if (t.type === 'forklift') return svForkliftInfo();
       if (t.type === 'vehicle') return svVehicleInfo(t.vehicle);
       if (t.type === 'build') return svBuildInfo(t.project);
@@ -450,6 +597,21 @@ function svLiftInfo() {
         if (onIt) riders = trip.vehicle ? `Kelo-1 and the ${plainItemSv(trip.vehicle.name).toLowerCase()} are on it` : 'Kelo-1 is riding it';
       }
       return { st: i >= 0 ? 'idle' : 'run', text: `${at}${riders ? `. ${riders}` : ''}`, facts: [['Platform', '4.0 x 9.3 m, 4,500 kg'], ['Floors', '1, 2 and 3']] };
+    }
+
+// The north building's freight lift car: its floor's height (local, above the pad)
+function svNorthLiftY() {
+      const g = typeof wnBuilt !== 'undefined' ? wnBuilt.north : null, cab = g && g.userData.liftCab;
+      return cab ? cab.position.y : NORTH_BUILDING.floors[((typeof wnJobTrip !== 'undefined' && wnJobTrip.liftFloor) || 1) - 1];
+    }
+
+function svNorthLiftInfo() {
+      const B = NORTH_BUILDING, L = B.lift, F = B.floors, y = svNorthLiftY(), car = northLiftCar();
+      const i = F.findIndex(h => Math.abs(h - y) < 0.08);
+      let at = `At floor ${i + 1}`;
+      if (i < 0) { let k = 0; while (k < F.length - 2 && y > F[k + 1]) k++; at = `Moving, between floor ${k + 1} and ${k + 2}`; }
+      const m = v => (v / 1.6).toFixed(2).replace(/\.?0+$/, '');
+      return { st: i >= 0 ? 'idle' : 'run', text: at, facts: [['Car', `${m(car.d)} x ${m(car.w)} m, ${L.kg.toLocaleString('en-US')} kg`], ['Speed', `${L.mps} m/s`], ['Floors', `1 to ${F.length}`]] };
     }
 
 function svForkliftInfo() {
@@ -496,6 +658,7 @@ function svCardHtml(t, pinned) {
         title = d.short ? plainItemSv(d.short) : d.name;
         model = d.short && d.name.toLowerCase() !== title.toLowerCase() ? d.name : SV_KIND[d.kind] || '';
       } else if (t.type === 'elevator') model = 'Platform lift, floors 1-2-3';
+      else if (t.type === 'nlift') model = `Freight lift, floors 1-${NORTH_BUILDING.floors.length}`;
       else if (t.type === 'forklift') model = 'Electric workshop forklift';
       else if (t.type === 'vehicle') model = 'Parked in the Workshop';
       else if (t.type === 'build') model = 'Build in the hangar';
@@ -559,13 +722,14 @@ function svRenderCard() {
 // --- The machines list (the visitor's area) -----------------------------------------------------------
 function svAreaKeyHere() {
       const a = svAreaAt(shopVisit.x, shopVisit.z, svFloorY(shopVisit.floor) + 0.2);
-      return a ? a.key : 'f' + shopVisit.floor;
+      return a ? a.key : svFloorKey(shopVisit.floor);
     }
 
 function svListItems() {
       const area = svAreaKeyHere();
       return svTargets().filter(t => {
         if (t.type === 'elevator') return area[0] === 'f';
+        if (t.type === 'nlift') return area[0] === 'n';
         if (t.type === 'forklift') return t.area === area || area === 'wing' || area === 'hangar';
         if (t.type === 'machine') return t.area === area && t.def.key !== 'printbench';
         return t.area === area;
@@ -623,7 +787,7 @@ function svSeesFrom(t, x, z, floor) {
 function svViewSpot(t) {
       if (!t || !svGeo()) return null;
       const S = WORKSHOP_SITE;
-      const floor = t.type === 'elevator' ? shopVisit.floor : t.floor || 1;
+      const floor = t.type === 'elevator' || t.type === 'nlift' ? shopVisit.floor : t.floor || 1;
       const c = t.box.getCenter(new THREE.Vector3());
       let fallback = null;
       const ok = (x, z) => {
@@ -642,13 +806,13 @@ function svViewSpot(t) {
       };
       const back = camera && camera.aspect < 0.8 ? 1.7 : 0.9;   // (a tall phone screen sees less across)
       if (t.type === 'machine') {
-        const st = machineStand(t.def), ax = S.x + t.def.at.x, az = S.z + t.def.at.z;
-        const ex = S.x + st.x - ax, ez = S.z + st.z - az, el = Math.hypot(ex, ez) || 1, a0 = Math.atan2(ex, ez);
+        const MS = svMachineSite(t.def), st = machineStand(t.def), ax = MS.x + t.def.at.x, az = MS.z + t.def.at.z;
+        const ex = MS.x + st.x - ax, ez = MS.z + st.z - az, el = Math.hypot(ex, ez) || 1, a0 = Math.atan2(ex, ez);
         const sz = t.def.size || { w: 1, d: 1 }, rr = Math.max(sz.w, sz.d) / 2;
-        const px = S.x + st.x + ex / el * back, pz = S.z + st.z + ez / el * back;
+        const px = MS.x + st.x + ex / el * back, pz = MS.z + st.z + ez / el * back;
         if (ok(px, pz)) return { x: px, z: pz, clear: true };
         for (const r of [rr + back + 0.5, rr + back + 1.2, rr + Math.max(0.7, back), rr + 2.4, rr + 0.7]) { const p = ring(ax, az, r, a0); if (p) return p; }
-        if (ok(S.x + st.x, S.z + st.z)) return { x: S.x + st.x, z: S.z + st.z, clear: true };
+        if (ok(MS.x + st.x, MS.z + st.z)) return { x: MS.x + st.x, z: MS.z + st.z, clear: true };
       }
       const r0 = Math.max(t.box.max.x - t.box.min.x, t.box.max.z - t.box.min.z) / 2;
       const a1 = Math.atan2(shopVisit.x - c.x, shopVisit.z - c.z);
@@ -662,7 +826,7 @@ function svViewSpot(t) {
 function svGoToTarget(t) {
       const spot = svViewSpot(t);
       if (!spot) return;
-      const floor = t.type === 'elevator' ? shopVisit.floor : t.floor || 1;
+      const floor = t.type === 'elevator' || t.type === 'nlift' ? shopVisit.floor : t.floor || 1;
       const c = t.box.getCenter(_svT);
       const dy = c.y - (svFloorY(floor) + SV_EYE), dist = Math.hypot(c.x - spot.x, c.z - spot.z) || 1;
       svPin(t);
@@ -741,7 +905,7 @@ function svRoofs() {
       if (shopVisit.roofs) return shopVisit.roofs;
       const decks = new Set([...(wsDeckMeshes || []), ...(wsDeck3Meshes || [])]);
       const hangar = typeof wsHangar !== 'undefined' ? wsHangar : null;
-      shopVisit.roofs = (typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : []).filter(m => !decks.has(m) && (svUnder(m, wsGroup) || (hangar && svUnder(m, hangar)) || (typeof wnBuilt !== 'undefined' && [wnBuilt.hall, wnBuilt.hangar].some(b => b && svUnder(m, b)))));
+      shopVisit.roofs = (typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : []).filter(m => !decks.has(m) && (svUnder(m, wsGroup) || (hangar && svUnder(m, hangar)) || (typeof wnBuilt !== 'undefined' && [wnBuilt.hall, wnBuilt.hangar, wnBuilt.north].some(b => b && svUnder(m, b)))));
       return shopVisit.roofs;
     }
 
@@ -750,6 +914,14 @@ function svApplyCutaway() {
       const f = shopVisit.floor;
       const roofs = svRoofs();
       for (let i = 0; i < roofs.length; i++) roofs[i].visible = false;
+      // In the north building: its decks above you see-through, the machines up there hidden, its light on
+      // your floor; the Workshop's decks as his own trip (or nobody) left them
+      if (f > SV_NB) {
+        if (shopVisit.cutBld !== 'north') { shopVisit.cutBld = 'north'; svWorkshopDecksAsLeft(); }
+        svNorthCutaway(f - SV_NB);
+        return;
+      }
+      if (shopVisit.cutBld === 'north') { shopVisit.cutBld = ''; svNorthCutaway(0); }
       // (js/workshopbuilding.js wsSetDecksFor: the decks above hidden, and wsViewCull leaves out the
       // machines under the deck you stand on; called again only when his trip changed them)
       const d2 = wsDeckMeshes[0], d3 = wsDeck3Meshes[0];
@@ -761,13 +933,34 @@ function svRestoreCutaway() {
       svRoofs().forEach(m => { m.visible = true; });
       if (wsFloor2) wsFloor2.visible = true;
       if (wsFloor3) wsFloor3.visible = true;
+      svWorkshopDecksAsLeft();
+      if (shopVisit.cutBld === 'north') svNorthCutaway(0);
+      shopVisit.cutBld = '';
+    }
+
+function svWorkshopDecksAsLeft() {
       if (typeof workshopTrip !== 'undefined' && workshopTrip.active) wsSetDecksFor(workshopTrip.floor);
       else if (typeof wsSetDeck === 'function') wsSetDeck(null);
+    }
+
+// The north building for a visitor on its floor n (0: back as his trip, or nobody, has it). Cheap enough
+// to run every frame (a few materials and the machines' visibility), so his own trip can't undo it.
+function svNorthCutaway(n) {
+      if (typeof wnBuilt === 'undefined' || !wnBuilt.north) return;
+      const trip = typeof wnJobTrip !== 'undefined' && wnJobTrip.active ? wnJobTrip.floor : 0, B = NORTH_BUILDING;
+      wnSetDecksFor(n || trip || null);
+      for (const k in wnModels) {
+        const m = wnModels[k], d = WORKSHOP_MACHINES[k];
+        if (m && d) m.visible = !n || (d.floor || 1) <= n;
+      }
+      if (n) wnLampAt(n, { x: Math.max(-B.w / 2 + 2, Math.min(B.w / 2 - 2, shopVisit.x - B.x)), z: Math.max(-B.d / 2 + 2, Math.min(B.d / 2 - 2, shopVisit.z - B.z)) });
+      else wnLampAt(trip || null, null);
     }
 
 // Floors 2 and 3 are only built while someone is up there (js/workshopbuilding.js). His trip may take
 // them down when he leaves, so this builds them again while the visitor is on that floor.
 function svEnsureFloorBuilt(f) {
+      if (f > SV_NB) { if (typeof wnBuilt !== 'undefined' && !wnBuilt.north && typeof buildNorthBuilding3D === 'function') { buildNorthBuilding3D(); shopVisit.targets && svUpdateBoxes(true); } return; }
       if (f < 2 || typeof wsUpperBuilt === 'undefined') return;
       if (!wsUpperBuilt[f]) { workshopShowFloor(f, true); shopVisit.builtUpper[f] = true; shopVisit.targets && svUpdateBoxes(true); }
     }
@@ -946,11 +1139,30 @@ function svCheckZones() {
         v.stairCool = true;
         svTravel({ floor: inStairs.to, x: inStairs.arrive.x, z: inStairs.arrive.z, yaw: inStairs.arrive.yaw, pitch: inStairs.to > v.floor ? -0.05 : 0.25 }, 1500);
       }
-      const onLift = svIn(g.lift[v.floor], v.x, v.z);
+      const onLift = Boolean(g.lift[v.floor]) && svIn(g.lift[v.floor], v.x, v.z);
       if (onLift !== v.liftShown) {
         v.liftShown = onLift;
+        if (onLift) svRenderLift();
         document.getElementById('svLift')?.classList.toggle('hidden', !onLift);
       }
+    }
+
+// The lift panel for the lift you are standing at: the Workshop's car elevator (floors 1 to 3) or the
+// north building's 20 t freight lift (its floors 1 to 4)
+function svRenderLift() {
+      const el = document.getElementById('svLift');
+      if (!el) return;
+      const north = shopVisit.floor > SV_NB, n = north ? NORTH_BUILDING.floors.length : 3, base = north ? SV_NB : 0;
+      const name = north ? '20 t freight lift' : 'Car elevator';
+      el.setAttribute('aria-label', name);
+      el.innerHTML = `<span>🛗 ${name}: ride to</span>` + Array.from({ length: n }, (_, i) => i + 1)
+        .map(k => `<button type="button" data-sv-floor="${base + k}" class="sv-btn${base + k === shopVisit.floor ? ' sv-on' : ''}" aria-label="Ride to floor ${k}">${k}</button>`).join('');
+    }
+
+// Which building you are in (SV_BLDS key)
+function svBldHere() {
+      const a = SV_AREAS.find(ar => ar.key === svAreaKeyHere());
+      return a ? a.bld : shopVisit.floor > SV_NB ? 'north' : 'shop';
     }
 
 // Look round (pixels dragged) and zoom (factor > 1 zooms out)
@@ -976,7 +1188,12 @@ function shopVisitKey(e) {
         return true;
       }
       if (e.code === 'KeyK' || e.code === 'Home') { svFindKelo(); return true; }
-      if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') { svGoFloor(+e.code.slice(-1)); return true; }
+      if (/^Digit[1-4]$/.test(e.code)) {
+        // (the floors of the building you are in: the Workshop's 1 to 3, the north building's 1 to 4)
+        const n = +e.code.slice(-1), b = svBldHere();
+        if (b === 'north' ? n <= NORTH_BUILDING.floors.length : b === 'shop' && n <= 3) svGoFloor(b === 'north' ? SV_NB + n : n);
+        return true;
+      }
       if (e.code === 'KeyM') { svToggleList(); return true; }
       if ((e.code === 'Enter' || e.code === 'KeyI') && shopVisit.looked && e.target === document.body) { svPin(shopVisit.looked); return true; }
       return false;
@@ -1036,11 +1253,17 @@ function svCloseChooser() {
 
 function svUpdateFloorButtons() {
       const here = shopVisit.on ? svAreaKeyHere() : '';
+      // (the areas of the building you are in, and a button to each other building)
+      const bld = shopVisit.on ? svBldHere() : 'shop';
       document.querySelectorAll('#svHud [data-sv-area]').forEach(b => {
-        const on = b.getAttribute('data-sv-area') === here;
+        const of = b.getAttribute('data-sv-bld-of'), other = b.getAttribute('data-sv-bld');
+        const show = of ? of === bld && SV_AREAS.filter(a => a.bld === of).length > 1 : other !== bld;
+        b.classList.toggle('hidden', !show);
+        const on = show && Boolean(of) && b.getAttribute('data-sv-area') === here;
         b.classList.toggle('sv-on', on);
         b.setAttribute('aria-current', on ? 'true' : 'false');
       });
+      if (shopVisit.liftShown) svRenderLift();
       const a = SV_AREAS.find(ar => ar.key === here);
       const name = document.getElementById('svAreaName');
       if (name && a) name.textContent = a.name;
@@ -1077,14 +1300,20 @@ function svBuildDom() {
           </div>
           <p class="sv-sub">Walk round it yourself and check every machine. Kelo-1 carries on with his day.</p>
           <div class="sv-choices">
-            ${SV_AREAS.map(a => `<button type="button" data-sv-area="${e(a.key)}" class="sv-choice"><span class="sv-choice-icon" aria-hidden="true">${e(a.icon)}</span><span class="min-w-0"><span class="sv-choice-name">${e(a.name)}</span><span class="sv-choice-note">${e(a.note)}</span></span></button>`).join('')}
+            ${Object.entries(SV_BLDS).map(([k, b]) => {
+              const list = SV_AREAS.filter(a => a.bld === k);
+              // (a building with one area is its own button; the others get a heading over their areas)
+              return (list.length > 1 ? `<div class="sv-choice-group" role="presentation">${e(b.icon)} ${e(b.name)}</div>` : '')
+                + list.map(a => `<button type="button" data-sv-area="${e(a.key)}" class="sv-choice"><span class="sv-choice-icon" aria-hidden="true">${e(a.icon)}</span><span class="min-w-0"><span class="sv-choice-name">${e(a.name)}</span><span class="sv-choice-note">${e(a.note)}</span></span></button>`).join('');
+            }).join('')}
           </div>
         </div>
         <div id="svHud" class="hidden" role="region" aria-label="Workshop visit">
           <div class="sv-bar">
             <div class="sv-where" id="svAreaName" aria-live="polite">Floor 1</div>
             <div class="sv-areas" role="group" aria-label="Go to">
-              ${SV_AREAS.map(a => `<button type="button" data-sv-area="${e(a.key)}" class="sv-area-btn" title="${e(a.name)}" aria-label="Go to ${e(a.name)}">${a.key[0] === 'f' ? e(a.icon) : `<span aria-hidden="true">${e(a.icon)}</span><span class="sv-area-txt">${e(a.short)}</span>`}</button>`).join('')}
+              ${SV_AREAS.map(a => `<button type="button" data-sv-area="${e(a.key)}" data-sv-bld-of="${e(a.bld)}" class="sv-area-btn" title="${e(a.name)}" aria-label="Go to ${e(a.name)}">${/^[fn]\d$/.test(a.key) ? e(a.icon) : `<span aria-hidden="true">${e(a.icon)}</span><span class="sv-area-txt">${e(a.short)}</span>`}</button>`).join('')}
+              ${Object.entries(SV_BLDS).map(([k, b]) => `<button type="button" data-sv-area="${e(b.entry)}" data-sv-bld="${e(k)}" class="sv-area-btn sv-bld-btn" title="${e(b.name)}" aria-label="Go to the ${e(b.name.toLowerCase())}"><span aria-hidden="true">${e(b.icon)}</span><span class="sv-area-txt">${e(b.short)}</span></button>`).join('')}
             </div>
             <button type="button" data-sv="stats" class="sv-btn sv-stats-btn" aria-pressed="false" aria-label="Show his stats panel" title="His stats">📊</button>
             <button type="button" data-sv="list" class="sv-btn" aria-expanded="false" aria-controls="svList" title="Machines here (M)">☰<span class="sv-area-txt"> Machines</span></button>
@@ -1094,10 +1323,7 @@ function svBuildDom() {
             <span aria-hidden="true">🤖</span><span id="svKeloText" class="sv-kelo-text"></span>
             <button type="button" data-sv="find" class="sv-btn sv-find">Find Kelo-1</button>
           </div>
-          <div id="svLift" class="hidden sv-lift" role="group" aria-label="Car elevator">
-            <span>🛗 Car elevator: ride to</span>
-            ${[1, 2, 3].map(n => `<button type="button" data-sv-floor="${n}" class="sv-btn" aria-label="Ride to floor ${n}">${n}</button>`).join('')}
-          </div>
+          <div id="svLift" class="hidden sv-lift" role="group" aria-label="Car elevator"></div>
           <div class="sv-help">WASD / arrows walk · drag to look · Shift runs · click a machine · Esc leaves</div>
         </div>
         <div id="svList" class="hidden sv-panel" role="region" aria-labelledby="svListTitle">

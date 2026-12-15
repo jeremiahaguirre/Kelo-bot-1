@@ -122,10 +122,56 @@ for z in (-0.5, 0.5):
     box('seat_back%.1f' % z, (0.12, 0.66, 0.5), (0.72, 2.12, z), seatm, body, rot=(0, 0, 0.14))
     box('seat_riser%.1f' % z, (0.32, 0.36, 0.32), (0.98, 1.52, z), black, body)
 box('dash', (0.42, 0.14, ZW * 2 - 0.15), (X1 - 0.25, BELT + 0.02, 0), black, body, bevel=0.04, rot=(0, 0, 0.18))
-st = torus('steering', 0.22, 0.018, (1.55, 2.0, -0.5), black, axis='x', major=24, minor=6)
-st.parent = body
-st.rotation_euler = (0, -0.6, 0)
-rod('steer_col', (1.55, 2.0, -0.5), (1.82, 1.6, -0.5), 0.03, black, body)
+# --- The driver's place (SAE J1100 style layout for a Class 8 day cab; est. from the seat and the cab: no Mack sheet):
+# H-point 0.10 m over the cushion and 0.13 m ahead of the backrest, 0.61 m over the floor; a 20 in (0.51 m) wheel
+# 0.48 m ahead of and 0.40 m above the H-point, its plane 40 degrees from flat; suspended brake and floor-hinged
+# throttle under the wheel, 0.85-0.9 m ahead of the H-point; Allison push-button shift pad and the gauges on the dash
+HX, HY, HZ = 0.91, 1.93, -0.5
+seat_l = -0.5
+box('headrest', (0.1, 0.22, 0.32), (0.66, 2.55, seat_l), seatm, body)
+for dz in (-0.27, 0.27):
+    box('armrest%.2f' % dz, (0.32, 0.05, 0.06), (1.0, 2.07, seat_l + dz), seatm, body)
+# instrument cluster: a hood over the gauges, facing him through the wheel
+box('cluster', (0.12, 0.3, 0.62), (1.86, 2.16, -0.5), black, body, rot=(0, 0, -0.35))
+for i, (dz, dy, r) in enumerate(((-0.17, 2.18, 0.085), (0.17, 2.18, 0.085), (0, 2.12, 0.05), (-0.27, 2.08, 0.04), (0.27, 2.08, 0.04))):
+    cyl('gauge%d' % i, r, 0.01, (1.80, dy, -0.5 + dz), mat('gauge_face', 0xe8ecef, rough=0.4), 'x', body, 20, rot=(0, 0, -0.35))
+box('shift_pad', (0.08, 0.14, 0.12), (1.86, 2.0, -0.12), black, body)
+for i in range(4):
+    box('shift_btn%d' % i, (0.012, 0.025, 0.08), (1.82, 1.95 + i * 0.03, -0.12), mat('button', 0x9aa4ab, rough=0.4), body)
+# the steering wheel: rim, three spokes, the hub; the column runs down-forward into the dash
+A = math.radians(50)   # the column axis: 50 degrees down from level, forward
+WX, WY, WZ, WRIM = HX + 0.48, HY + 0.40, HZ, 0.255
+sw = empty('ctl_steering', (WX, WY, WZ), rz=-A)
+torus('rim', WRIM, 0.018, (0, 0, 0), black, axis='x', parent=sw, major=28, minor=6)
+for a in (90, 210, 330):
+    rod('spoke%d' % a, (0, 0, 0), (0, WRIM * math.sin(math.radians(a)), WRIM * math.cos(math.radians(a))), 0.014, black, sw)
+cyl('hub', 0.06, 0.06, (0.01, 0, 0), black, 'x', sw, 16)
+rod('column', (0.04, 0, 0), (0.5, 0, 0), 0.035, black, sw)
+# hand grips at ten and two on the rim (the plane of the rim is the node's y-z plane)
+for nm, a in (('grip_L', 150), ('grip_R', 30)):
+    empty('mark_' + nm, (0, WRIM * math.sin(math.radians(a)), WRIM * math.cos(math.radians(a))), parent=sw)
+# pedals: the suspended brake (hinged under the dash) and the floor-hinged throttle to its right
+br = empty('ctl_brake', (1.86, 1.86, -0.55))
+rod('brake_arm', (0, 0, 0), (-0.08, -0.34, 0), 0.015, steel, br)
+box('brake_pad', (0.03, 0.09, 0.12), (-0.09, -0.36, 0), black, br, rot=(0, 0, 0.35))
+empty('mark_pedal_brake', (-0.11, -0.36, 0), parent=br)
+th = empty('ctl_throttle', (1.70, FL + 0.02, -0.33), rz=0.6)   # hinged at the heel, the pad rising forward
+box('throttle_pad', (0.26, 0.025, 0.09), (0.13, 0.03, 0), black, th)
+empty('mark_pedal_throttle', (0.15, 0.05, 0), parent=th)
+# the yellow park-brake knob and red trailer knob on the dash, the dump-box control lever by his right hand
+pb = empty('ctl_parkbrake', (1.84, 2.02, -0.22))
+box('parkbrake_knob', (0.05, 0.05, 0.05), (-0.03, 0, 0), mat('knob_yellow', 0xf2c200, rough=0.4), pb, rot=(0.785, 0, 0))
+hv = empty('ctl_hoist', (1.05, 1.62, -0.18))
+rod('hoist_lever', (0, 0, 0), (0, 0.3, 0), 0.012, steel, hv)
+cyl('hoist_knob', 0.025, 0.05, (0, 0.32, 0), black, 'y', hv, 10)
+empty('mark_hoist_grip', (0, 0.32, 0), parent=hv)
+# anchors for his body: H-point, eyes, climbing in (the left grab handle and the two steps)
+empty('mark_hpoint', (HX, HY, HZ))
+empty('mark_eye', (HX + 0.07, HY + 0.72, HZ))
+empty('mark_grab_L', (X0 + 0.05, 1.9, -(ZW + 0.06)))
+empty('mark_step_1', (1.38, 0.64, -1.2))
+empty('mark_step_2', (1.32, 1.0, -1.2))
+empty('mark_floor_heel', (HX + 0.62, FL, HZ))
 # the exhaust stack (chrome, heat shield) and the air cleaner behind the cab
 cyl('stack', 0.075, 1.95, (X0 - 0.02, 1.2 + 0.975, 1.36), chrome, 'y', body, 16, r2=0.075 * 1.08)
 cyl('stack_cap', 0.08, 0.08, (X0 - 0.02, 3.18, 1.36), black, 'y', body, 16)

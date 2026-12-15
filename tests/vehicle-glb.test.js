@@ -451,6 +451,46 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.match(src, /hitch\.position\.set\(D\.hitchX \* U, D\.hitchY \* U, 0\)/);
   });
 
+  // Cab interiors (GEMINI.md section 3 "Real cab interiors"): the controls are their own nodes (ctl_*) and the anchors
+  // (mark_*) sit where a real driver's body meets them: H-point, eyes, hands on the wheel, feet on the pedals
+  const CABS = {
+    'dumptruck.glb': { floor: 1.32, cushion: 1.83, roof: 2.9, cabX: [0.62, 2.08], halfW: 1.15, belt: 1.98, wheelR: [0.24, 0.26], pedals: ['brake', 'throttle'] }
+  };
+  for (const [file, C] of Object.entries(CABS)) {
+    it(`${file}: the cab interior has its controls and anchors where the real ones are`, () => {
+      const { json } = readGlb(path.join(DIR, file));
+      const sc = sceneOf(json);
+      const at = n => { assert.ok(sc.byName[n], `node ${n}`); const m = sc.byName[n].m; return [m[12], m[13], m[14]]; };
+      const H = at('mark_hpoint'), E = at('mark_eye'), W = at('ctl_steering');
+      // the H-point: about 0.1 m over the cushion, 0.5-0.65 m over the floor (SAE J1100 class 8: about 0.5-0.6)
+      assert.ok(Math.abs(H[1] - C.cushion - 0.1) < 0.03, `H-point ${(H[1] - C.cushion).toFixed(2)} m over the cushion`);
+      assert.ok(H[1] - C.floor > 0.5 && H[1] - C.floor < 0.66, `H-point ${(H[1] - C.floor).toFixed(2)} m over the floor`);
+      // the eyes: about 0.72 m over the H-point (adult Kelo seated), inside the cab, under the roof, over the dash
+      assert.ok(Math.abs(E[1] - H[1] - 0.72) < 0.03, 'eyes 0.72 m over the H-point');
+      assert.ok(E[0] > C.cabX[0] && E[0] < C.cabX[1] && Math.abs(E[2]) < C.halfW - 0.2, 'eyes inside the cab');
+      assert.ok(E[1] < C.roof - 0.12 && E[1] > C.belt + 0.3, `eyes ${E[1].toFixed(2)} m: under the roof, over the beltline`);
+      // the wheel: 0.35-0.55 m ahead of and 0.3-0.5 m over the H-point, in line with the seat, rim 18-20 in across
+      assert.ok(W[0] - H[0] > 0.35 && W[0] - H[0] < 0.55, `wheel ${(W[0] - H[0]).toFixed(2)} m ahead of the H-point`);
+      assert.ok(W[1] - H[1] > 0.3 && W[1] - H[1] < 0.5, `wheel ${(W[1] - H[1]).toFixed(2)} m over the H-point`);
+      assert.ok(Math.abs(W[2] - H[2]) < 0.02, 'wheel in line with the seat');
+      const gl = at('mark_grip_L'), gr = at('mark_grip_R');
+      [gl, gr].forEach(g => { const r = Math.hypot(g[0] - W[0], g[1] - W[1], g[2] - W[2]); assert.ok(r >= C.wheelR[0] && r <= C.wheelR[1], `grip on the rim (r ${r.toFixed(3)})`); });
+      assert.ok(gl[2] < W[2] && gr[2] > W[2] && gl[1] > W[1] && gr[1] > W[1], 'grips at ten and two');
+      // reach: hands within an adult's seated reach (about 0.75 m from the shoulder, 0.55 m over the H-point)
+      [gl, gr].forEach(g => assert.ok(Math.hypot(g[0] - H[0], g[1] - H[1] - 0.55, g[2] - H[2]) < 0.75, 'grip within reach'));
+      // the rim's lowest point clears the knees (about 0.5 m ahead of the H-point, 0.12 m over it)
+      const m = sc.byName.ctl_steering.m, up = [m[4], m[5], m[6]], lowY = W[1] - Math.abs(up[1]) * C.wheelR[1];
+      assert.ok(lowY > H[1] + 0.12 + 0.08, `rim bottom ${lowY.toFixed(2)} m clears the knees`);
+      // the pedals: 0.75-1.0 m ahead of the H-point, near the floor, under the wheel
+      C.pedals.forEach(n => {
+        const P = at('mark_pedal_' + n);
+        assert.ok(P[0] - H[0] > 0.75 && P[0] - H[0] < 1.0, `${n} pedal ${(P[0] - H[0]).toFixed(2)} m ahead`);
+        assert.ok(P[1] - C.floor > 0.02 && P[1] - C.floor < 0.25, `${n} pedal ${(P[1] - C.floor).toFixed(2)} m over the floor`);
+        assert.ok(Math.abs(P[2] - H[2]) < 0.25, `${n} pedal in front of the seat`);
+      });
+    });
+  }
+
   it('the drawn helicopter (js/gearmodels.js HELI_DIM) is a Robinson R22 and seats adult Kelo', () => {
     const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
     const D = Function('return ' + src.match(/const HELI_DIM = (\{[^}]*\})/)[1])();

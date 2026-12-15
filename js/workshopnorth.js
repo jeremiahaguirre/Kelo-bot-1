@@ -1041,6 +1041,20 @@ function wnContext(site, def, model, stop) {
       };
     }
 
+// His walk there can be far longer than the straight line (round the Workshop and the yard): wait while he
+// keeps getting closer along it (moves at least 1 unit every 15 s), up to 5 minutes, not a straight-line time
+async function wnWaitWhileWalking(to) {
+      const t0 = Date.now();
+      let mark = { x: state.botPos.x, z: state.botPos.z }, markT = t0;
+      while (Date.now() - t0 < 300000) {
+        await waitForArrival(3000);
+        if (Math.hypot(state.botPos.x - to.x, state.botPos.z - to.z) <= 3.5) return true;
+        if (Math.hypot(state.botPos.x - mark.x, state.botPos.z - mark.z) >= 1) { mark = { x: state.botPos.x, z: state.botPos.z }; markT = Date.now(); }
+        else if (Date.now() - markT > 15000) return false;
+      }
+      return false;
+    }
+
 // The visit: walk to its south door (from wherever he is: out of the Workshop and across the road), in,
 // each stop at its machine (by the freight lift to another floor), back down and out of the south door
 async function runNorthBuildingVisit(plan) {
@@ -1064,7 +1078,7 @@ async function runNorthBuildingVisit(plan) {
       if (left > 1) {
         tripMood('Walking over to the north building', null);
         state.targetPos = { x: outside.x, z: outside.z };
-        await waitForArrival(Math.min(150000, 15000 + left * 1500));
+        await wnWaitWhileWalking(outside);
       }
       if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) > 3.5) return false;
       const results = [];

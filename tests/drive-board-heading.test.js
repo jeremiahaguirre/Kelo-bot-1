@@ -9,13 +9,15 @@ const { createGameContext, runInCtx } = require('./harness');
 describe('driveVehicle: boarding keeps the parked heading', () => {
   it('the vehicle faces as it was parked the moment he is riding, whichever way he walked up', async () => {
     const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/vehicles.js']);
-    runInCtx(ctx, `function renderAllUI() {} function renderVehicles3D() {} function scheduleReturnHome() {}`);
+    // (the heading is read where the boarding code next updates the screen: renderAllUI once he is riding)
+    runInCtx(ctx, `var atBoard = null; function renderAllUI() { if (state.riding && atBoard === null) atBoard = state.botRotY; } function renderVehicles3D() {} function scheduleReturnHome() {}`);
     const r = await runInCtx(ctx, `(async () => {
       const v = { id: 'd', name: 'A dump truck', kind: 'truck', x: 10, z: 4, rotY: -1.571, fuel: 100 };
       state.vehicles = [v];
       state.botPos = { x: 12, z: 6 }; state.botRotY = 2.9;   // (walked up from the far side)
-      let atBoard = null;
-      waitForArrival = async () => { if (state.riding && atBoard === null) atBoard = state.botRotY; state.botPos = { ...state.targetPos }; };
+      // (he walks up at once: the walk-up, old or new, sees him at the door)
+      waitForArrival = async () => { state.botPos = { ...state.targetPos }; };
+      if (typeof keloWalkUpTo === 'function') keloWalkUpTo = async () => { state.botPos = { ...state.targetPos }; return true; };
       await driveVehicle(v, { x: 30, z: 4 }, 'test');
       return JSON.stringify({ atBoard });
     })()`);

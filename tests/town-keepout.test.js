@@ -91,4 +91,41 @@ describe('no vehicles in the home town', () => {
     assert.ok(r.out, 'a plan is found on the yard side');
     assert.equal(r.hits, 0, 'no footprint point inside the town box');
   });
+  it('a bay whose end pokes into the town box never lets the way out touch a parked trailer instead', () => {
+    const ctx = load('pickup');
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      // the real pickup is 7.45 u long: in yard bay (21.4, -4.6) its back end is 1.3 u inside the town box;
+      // a boat trailer in the next bay north (21.4, -1.2), another machine in the bay east (28.4, -4.6)
+      ME.len = 7.45; ME.turnR = 7.45 * 0.62;
+      const others = [{ x: 21.4, z: -1.2, a: 0, hl: 3, hw: 1.3 }, { x: 28.4, z: -4.6, a: 0, hl: 2.2, hw: 1.3 }];
+      drvOtherVehicles = () => others;
+      const s = { x: 21.4, z: -4.6, h: Math.PI / 2 }, fp = manFootprint(ME), hard = manHardGrid({ x: 30.6, z: -8.1 }, s, ME);
+      const h0 = manPoseHits(s.x, s.z, s.h, ME, hard, [], fp);
+      const out = manPlan(s, { x: 30.6, z: -8.1, h: Math.PI / 2 }, ME, { tol: 1.5, tolH: 0.45 });
+      if (!out) return JSON.stringify({ h0, out: null });
+      let touch = 0, town = 0;
+      out.forEach((q, i) => { if (i === 0) return; if (manPoseHits(q.x, q.z, q.h, ME, new Uint8Array(hard.length), others, fp) > 0) touch++; });
+      return JSON.stringify({ h0, out: out.length, touch });
+    })()`));
+    assert.ok(r.h0 > 0, 'the start pose is partly inside the town box');
+    if (r.out) assert.equal(r.touch, 0, 'no pose within 0.25 u of a parked machine');
+  });
+});
+
+describe('routes keep the whole body off buildings', () => {
+  it('a pickup round the Workshop corner keeps its side clear of the wall, not 0.07 u off it', () => {
+    const ctx = load('pickup');
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      // the Workshop's east wall (x 61.5) with the walking grid's own margin (KELO_RADIUS + PATH_MARGIN = 0.73)
+      var KELO_RADIUS = 0.55, PATH_MARGIN = 0.18;
+      const W = [40, -15, 61.5, 1], wd = (x, z) => Math.hypot(Math.max(0, W[0] - x, x - W[2]), Math.max(0, W[1] - z, z - W[3]));
+      pathBlockedGrid = () => { const g = new Uint8Array(PATH_COLS * PATH_ROWS); for (let r = 0; r < PATH_ROWS; r++) for (let c = 0; c < PATH_COLS; c++) if (wd(PATH_MIN_X + (c + 0.5) * PATH_CELL, PATH_MIN_Z + (r + 0.5) * PATH_CELL) < 0.73) g[r * PATH_COLS + c] = 1; return g; };
+      const from = { x: 50, z: 4 }, pts = drvFindPath(from, { x: 63.5, z: -30 });
+      let ax = from.x, az = from.z, min = 99;
+      for (const q of pts) { const L = Math.hypot(q.x - ax, q.z - az), k = Math.ceil(L / 0.25); for (let s = 1; s <= k; s++) min = Math.min(min, wd(ax + (q.x - ax) * s / k, az + (q.z - az) * s / k)); ax = q.x; az = q.z; }
+      return JSON.stringify({ found: drvLastRoute.found, min, half: ME.half });
+    })()`));
+    assert.equal(r.found, true);
+    assert.ok(r.min >= r.half, 'centre at least half its width off the wall: ' + r.min.toFixed(2));
+  });
 });

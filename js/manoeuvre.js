@@ -38,13 +38,16 @@ function manFootprint(me) {
       for (let a = 0; a <= nl; a++) for (let b = 0; b <= nw; b++) pts.push([cx - L / 2 + L * a / nl, -W / 2 + W * b / nw]);
       return pts;
     }
+// A footprint point in another machine counts MAN_VEH_HIT, so "touches no more than at the start" never trades
+// ground it already stands on (a bay whose end pokes into the town's box) for a parked trailer's side
+const MAN_VEH_HIT = 1000;
 function manPoseHits(x, z, h, me, hard, others, fp) {
       const fx = Math.sin(h), fz = Math.cos(h), px = fz, pz = -fx;
       let n = 0;
       for (const [a, b] of fp) {
         const X = x + fx * a + px * b, Z = z + fz * a + pz * b, i = drvCell(X, Z);
         if (i < 0 || hard[i]) { n++; continue; }
-        for (const o of others) if (drvInBox(o, X, Z, 0.25)) { n++; break; }
+        for (const o of others) if (drvInBox(o, X, Z, 0.25)) { n += MAN_VEH_HIT; break; }
       }
       return n;
     }

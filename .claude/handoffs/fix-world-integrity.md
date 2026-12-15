@@ -25,8 +25,14 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners. Merges LAST (after buil
   top 9.9 cm over groundDrawnAt; the whole apron is drawn 3 cm over it (his feet sink 3 cm). Fix (not done):
   addWalkSurface for the tilted apron (an anchor Object3D with its rotation: wsMergeStatic removes meshes)
   and the beam. Coordinator gave it to the workshop machine (not ours).
+## Done (part 6, pushed; GEMINI.md section 5)
+- 17b20fd chunks.js: merged chunk meshes skip meshes under a hidden group and are merged again when one is hidden or shown
+  (tests/chunk-hidden-standin.test.js 2/2, both fail without). Live, trial merge with buildings 6d682bf: 4 -> 0.
+- 3f6be15c plantsite.js plantLodFromModel: the far plants come from the close-up model (materials, rung picture);
+  tests/plant-standins-grounded.test.js 5/5. Shots: qa-results-world-integrity f4894405 plant-far/.
+- Live-shot pitfall: pin the camera in camera.updateMatrixWorld (chunks.js culls with the game camera before render).
 ## Next
-- None from the handoff list. Open items below.
+- None from the handoff list. Open: a same-plant near/far shot (Kelo busy at the plant forces near).
 ## Open / unverified
 - Vehicles step 13 cm onto curbs in one frame; far levels near island edges from 120+ u; north-shed corner boxes.
 - Lake bed: the mesh is up to 3.7 u under the curve at the shelf (under water).

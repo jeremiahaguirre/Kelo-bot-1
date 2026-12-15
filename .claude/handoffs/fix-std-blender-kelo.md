@@ -23,6 +23,8 @@ Next
 4. Rowing hand one frame behind the oars: needs the oar pose before his pose (vehicles.js order, ask the owner).
 5. Tandem out-hand 49.5 / row-crop out 35.6 cm (older runs, not rechecked).
 
+6. (coordinator, from fix/std-vehicles2 06ab83ed) Mount/dismount snap: Kelo jumps ~3 u from the boarding spot to the seat and back (driveVehicle sets botPos = v.x/z). Make the climb carry him from the boarding spot to the seat and back in kelo files (js/kelo-cab.js C.inFrom / keloCab.out end); if driveVehicle must change, say exactly what to the coordinator. Not started. vehicles2 also has 3f5273e0 (stale self-box fixed), 09110f37, eb7639c9.
+
 Waits on: driving machine for the 4WD lake bay, manPlan hitches, paddle stroke.
 
 Commands

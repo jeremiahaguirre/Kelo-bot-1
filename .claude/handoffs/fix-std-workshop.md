@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: fix/std-workshop (2026-12-15, round 8; main merged at 74fc071)
+# Handoff: fix/std-workshop (2026-12-15, round 8; main merged at 63decd9 = main 37724074)
 Rules: this branch only, no merge to main, author jeremiahaguirre, no AI lines/tags; report to the coordinator.
 Proofs -> qa-results-workshop (round 8: qa/workshop-audit/cranes-r8-2026-12-15, README has the numbers; 6bb298a).
 
@@ -16,23 +16,24 @@ Proofs -> qa-results-workshop (round 8: qa/workshop-audit/cranes-r8-2026-12-15, 
   so no job uses any crane; all three stay parked.
 - Tests: tests/workshop-cranes.test.js 4/4 (old code 0/3): real three.js bundle sandbox (loadReal) measuring the
   built buildings: still under build/job/maker flags, moves refused without remote, 24 end-stop corners inside
-  walls/rails/below roof, hook above floor, lift sequence. test:affected 30/30 files on e98329a (00e0dc4 rerun: see log).
+  walls/rails/below roof, hook above floor, lift sequence. test:affected 30/30 files on e98329a and 00e0dc4.
 - Live: 60 s with build+job flags, all 3 still, 0 page errors. The wrong-building lift was found live (fixed).
+- 2a36395 js/machines.js wsHeavyForJob: heavy stock for EVERY north-building machine (floor 1 too) goes by the
+  forklift to its P/D (.upstairs now counts what waits at a north machine); the GM-2-5AX casting -> P/D A1.
+  tests/north-heavy-stock.test.js 5/5 (new test 5 fails on the old code: 4/5).
 
-## Next (waiting on the coordinator's pick; asked 2026-12-15 ~20:55)
-1. GM-2-5AX casting by forklift: machines.js wsHeavyForJob (~339) only for north floors >= 2; extend to north
-   floor 1 (forkliftSupplyDelivery -> forkliftNorthBuildingPlan floor-1 path, P/D A1); fail-first test; live run.
+## Next
+1. LIVE PROOF of 2a36395 (not run): a GM-2-5AX job with the casting owned and shelved: he fetches it, sets it on
+   the pallet in hangar parking bay 1, the forklift takes it to P/D A1 (forkliftNorthBuildingPlan floor-1 path),
+   then the job runs. Measure forklift hits (0), page errors (0); shots to qa-results-workshop. Start from
+   <qa>/cranes-r8-2026-12-15/cranes.cjs (pause free will; give the casting via state.belongings + a Storehouse copy).
+   Open: the casting goes from the P/D onto the GM-2-5AX table in the 'Clamping' step with no forklift/hoist leg.
 2. Item 2 (measure first; world-integrity numbers: crane rail 0.098-0.103, yard slab +3 cm, floors 0.12): walk
    surfaces outside indoorTrip (Workshop floor1/plinth ~503, hangar ~1208, wing ~1091), hangar item 22 cm at
    (59.5,-22), floor markings 13 cm, dock line, lift surface. Clip scan: git show origin/fix/world-integrity:
    scripts/soak/clip-scan.cjs (needs its boot.cjs). addWalkSurface is still only on fix/world-integrity.
 3. Old-save load check (downWait parts from before 8d98ff8 in unstoredItems; no migration yet).
-
-## Open findings
-- A 10 t lift has never been seen live in the high bay (no job uses it); only the unit test drives it.
-- 'taurus' plan title still says "on the Taurus" (cnc.js plan; the north override renames the machine only).
-- MAIN BUG (not my files): storehouse.js:469 GLB roof in cutawayRoofMeshes -> basements.js opacity TypeError.
-
+## Open: a 10 t lift is unseen live (no job uses it; unit test only). Storehouse roof TypeError: fixed on main 37724074 (not rechecked here).
 ## Commands
 npm ci; node --test tests/workshop-cranes.test.js; npm run test:affected; npm run build:site
 live: KELO_ROOT=$PWD/_site node <qa>/cranes-r8-2026-12-15/cranes.cjs <outdir>  (pauses free will; says so)

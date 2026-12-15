@@ -48,9 +48,22 @@ const SITE = {
   // spot is spotDx east of it, forks pointing west (ry: the forklift's heading, flFwd(ry) = -x).
   poCratePad: { x: 18.03, z: -1.2, spotDx: 0.08, ry: Math.PI,
     aisle: { minX: 19.31, maxX: 34.0, minZ: -2.9, maxZ: 0.5 }, turn: { x: 37.0, z: -1.2, r: 3.2 } },
+  // Loading bays at each end of Main Street (2026-12-15; js/loadingbays.js, tools/blender/buildings/
+  // loading_bay.py, trolley.py): no vehicle drives down the street, so goods for the shops are unloaded
+  // at the edge of town and Kelo walks them in on a platform trolley. West: a 7 x 3.5 m lay-by on West
+  // Road's south side just outside the town (x < -34), its trolley park at its town end. East: the
+  // yard, where the Post Office's crate pad takes the heavy goods; the trolley parks behind the Post
+  // Office beside Main Street's east end. shops: the places each end serves (the nearer end: the Museum's
+  // door is at -23, -10.9). He unloads 2 units out from a shop's door (they all face +z), not in it.
+  loadingBays: [
+    // (turned to West Road's heading, which climbs 1.6 units in 26 going east; flush with its south edge;
+    // the wind sock that stood here, at -36, -2.5, moved 6.4 units south to -37.5, 3.9)
+    { id: 'west', name: 'West loading bay', x: -40.10, z: -1.22, ry: -0.0615, model: true, trolley: { x: -32.92, z: -0.78, ry: -0.0615 }, shops: ['cafe', 'museum'] },
+    { id: 'east', name: 'Yard loading', x: 12.6, z: -4.1, ry: 0, model: false, trolley: { x: 12.6, z: -4.1, ry: 0 }, shops: ['cyber', 'post_office'] }
+  ],
   layout: {
     house: { x: -9.5, z: -15.2 }, storehouse: { x: 9.6, z: -14.9 }, weld: { x: 50.7, z: -24.7 }, workBench: { x: 56.3, z: -23.3 },
-    museum: { x: -23, z: -15.5 }, windSock: { x: -36, z: -2.5 }, stove: { x: -15.6, z: -12.6 }, campfire: { x: -33, z: -12.5 },
+    museum: { x: -23, z: -15.5 }, windSock: { x: -37.5, z: 3.9 }, stove: { x: -15.6, z: -12.6 }, campfire: { x: -33, z: -12.5 },
     garden: { x: -10.7, z: 1.6 }
   },
   // Workshop campus (unchanged): the Workshop, its hangar, the vehicle yard and the Disposal Pit

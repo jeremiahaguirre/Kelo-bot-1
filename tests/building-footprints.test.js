@@ -28,7 +28,9 @@ test('js/buildingfootprints.js is what the models\' footprint files give', () =>
 test('every building model has a footprint, and its boxes are real pieces of a building', () => {
   const F = footprints();
   fs.readdirSync(DIR).filter(f => f.endsWith('.glb')).forEach(f => {
-    assert.ok(F[f] && F[f].length >= 4, `${f} has a footprint`);
+    // (a building has walls; a prop such as the crate pad, a loading bay's sign or the trolley, one piece or more)
+    const props = ['po-crate-pad.glb', 'shipping-crate.glb', 'loading-bay.glb', 'trolley.glb'];
+    assert.ok(F[f] && F[f].length >= (props.includes(f) ? 1 : 4), `${f} has a footprint`);
     F[f].forEach(b => {
       assert.ok(b[0] < b[2] && b[1] < b[3], `${f}: ${b} is a box`);
       assert.ok(b.every(v => Math.abs(v) < 12), `${f}: ${b} lies within the building`);

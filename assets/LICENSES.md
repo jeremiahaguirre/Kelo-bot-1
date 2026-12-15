@@ -50,6 +50,8 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/post-office.glb` | Post Office | CC0 1.0 (original work) |
 | `models/buildings/po-crate-pad.glb` | Post Office crate staging pad | CC0 1.0 (original work) |
 | `models/buildings/shipping-crate.glb` | Shipping crate on a pallet | CC0 1.0 (original work) |
+| `models/buildings/loading-bay.glb` | Loading bay (lines, sign, trolley park) | CC0 1.0 (original work) |
+| `models/buildings/trolley.glb` | Platform trolley | CC0 1.0 (original work) |
 | `models/buildings/cafe.glb` | Bean & Byte Cafe | CC0 1.0 (original work) |
 | `models/buildings/netnode.glb` | NetNode Cyber Cafe | CC0 1.0 (original work) |
 | `models/buildings/house.glb` | Kelo-1's house | CC0 1.0 (original work) |

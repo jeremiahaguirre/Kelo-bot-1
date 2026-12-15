@@ -23,10 +23,12 @@ let manPoseGoal = null;   // { x, z, rotY }
 function manSetPoseGoal(g) { manPoseGoal = g ? { x: g.x, z: g.z, rotY: g.rotY } : null; manState.tried = ''; }
 let manBuf = null;
 function manWrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
-// Hard cells: the ground itself (steep, lake) and solid obstacles (the walking grid, not widened)
-function manHardGrid(to, from) {
+// Hard cells: the ground itself (steep, lake), solid obstacles (the walking grid, not widened) and, for machine
+// `me` (from where it stands), the home town (js/driving.js drvTownKeepOut)
+function manHardGrid(to, from, me) {
       const T = drvTerrain(), B = pathBlockedGrid(to, from), N = T.length, g = new Uint8Array(N);
-      for (let i = 0; i < N; i++) g[i] = T[i] | B[i];
+      const town = me && typeof drvTownKeepOut === 'function' ? drvTownKeepOut(me, from) : null;
+      for (let i = 0; i < N; i++) g[i] = T[i] | B[i] | (town ? town[i] : 0);
       return g;
     }
 // Footprint points of a pose (len along the heading, wid across), in a reusable array
@@ -54,7 +56,7 @@ function manPoseHits(x, z, h, me, hard, others, fp) {
 function manOpenPoseNear(v, p, rMin, rMax, headingOf = null, near = null) {
       const m = v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
       if (!m || typeof drvSize !== 'function') return null;
-      const me = drvSize(v, m), hard = manHardGrid(p, null), others = drvOtherVehicles(me), fp = manFootprint(me);
+      const me = drvSize(v, m), hard = manHardGrid(p, null, me), others = drvOtherVehicles(me), fp = manFootprint(me);
       const ref = near || p, found = [];
       for (let r = rMin; r <= rMax + 1e-6; r += PATH_CELL) {
         for (let a = 0; a < 24; a++) {
@@ -97,7 +99,7 @@ function manDistMap(goal, blocked, cost) {
 function manPlan(s, goal, me, opts = {}) {
       const t0 = performance.now();
       manStats.plans++;
-      const hard = manHardGrid(goal, s), others = drvOtherVehicles(me), fp = manFootprint(me);
+      const hard = manHardGrid(goal, s, me), others = drvOtherVehicles(me), fp = manFootprint(me);
       const k = Math.max(0, Math.round((me.half - 0.25) / PATH_CELL));
       const wide = drvDilate(hard, Math.max(0, k - 1));
       const roads = drvRoads();
@@ -192,7 +194,7 @@ function manLoop(s, goal, me) {
       const key = [s.x, s.z, goal.x, goal.z].map(n => n.toFixed(1)).join(',') + ',' + s.h.toFixed(2) + ',' + goal.h.toFixed(2) + ',' + me.v.id;
       const now = performance.now();
       if (manLoopLast.key === key && now - manLoopLast.at < 1500) return manLoopLast.out;
-      const hard = manHardGrid(goal, s), others = drvOtherVehicles(me);
+      const hard = manHardGrid(goal, s, me), others = drvOtherVehicles(me);
       const fp = manFootprint({ len: me.len + 2 * MAN_LOOP_PAD, half: me.half + MAN_LOOP_PAD, cx: me.cx });
       // (parked close to something, it may move away from it: near the start a pose may touch no more than it did)
       const h0 = manPoseHits(s.x, s.z, s.h, me, hard, others, fp);

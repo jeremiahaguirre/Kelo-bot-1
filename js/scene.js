@@ -1475,6 +1475,8 @@ function buildCafe3D() {
         const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
         tbl.position.set(ux, uy + 0.72, uz); tbl.castShadow = false;
         streetProps.add(pole, top, tbl);
+        // solid from its own bounds: the table and the umbrella's canopy under head height (js/buildingmodels.js)
+        if (typeof modelFootprintObstacles === 'function') modelFootprintObstacles([pole, top, tbl], { prop: 'cafe umbrella ' + ui });
       });
       // Dusk-lit town lampposts along Main Street and Shore Promenade
       const lampBulbMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfbbf24, emissiveIntensity: 0.05 });

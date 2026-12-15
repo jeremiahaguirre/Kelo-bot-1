@@ -124,6 +124,40 @@ function buildingFootprintObstacles(site, host) {
       });
     }
 
+// Colliders from any object's own bounds, in BUILDING_FOOTPRINTS's format: each mesh that reaches between
+// step height (0.35 m) and head height (2.0 m) over the ground under it becomes a box [minX, minZ, maxX,
+// maxZ] (world units here); a box inside another is dropped. For props, structures and stands that are
+// not building models (a patio table and its umbrella, a pad's bollards): `objs` is an object or a list.
+// Returns the obstacles added (extra fields go on each).
+const MODEL_FOOTPRINT_STEP_M = 0.35, MODEL_FOOTPRINT_HEAD_M = 2.0;
+function modelFootprintBoxes(objs) {
+      const list = (Array.isArray(objs) ? objs : [objs]).filter(o => o && o.isObject3D);
+      if (!list.length || typeof THREE === 'undefined' || !THREE.Box3) return [];
+      const box = new THREE.Box3(), out = [];
+      list.forEach(root => {
+        root.updateWorldMatrix(true, true);
+        root.traverse(o => {
+          if (!o.isMesh || o.visible === false || !o.geometry) return;
+          box.setFromObject(o);
+          if (box.isEmpty()) return;
+          const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+          const g = typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(cx, cz) : 0;
+          if (box.max.y <= g + MODEL_FOOTPRINT_STEP_M * 1.6 || box.min.y >= g + MODEL_FOOTPRINT_HEAD_M * 1.6) return;
+          out.push([box.min.x, box.min.z, box.max.x, box.max.z]);
+        });
+      });
+      const E = 0.01, inside = (a, b) => a[0] >= b[0] - E && a[1] >= b[1] - E && a[2] <= b[2] + E && a[3] <= b[3] + E;
+      const kept = [];
+      out.sort((a, b) => (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1])).forEach(b => { if (!kept.some(k => inside(b, k))) kept.push(b); });
+      return kept;
+    }
+function modelFootprintObstacles(objs, extra = {}) {
+      if (typeof obstacleBox !== 'function' || typeof addObstacle !== 'function') return [];
+      const obs = modelFootprintBoxes(objs).map(([a, b, c, d]) => obstacleBox((a + c) / 2, (b + d) / 2, (c - a) / 2, (d - b) / 2, { modelFootprint: true, ...extra }));
+      if (obs.length) addObstacle(obs);
+      return obs;
+    }
+
 // A building with a room inside (js/interiors.js): its front and roof groups take the model's front and roof
 function buildingModelAttachRoom(key, root, keep) {
       const room = typeof interiorRooms !== 'undefined' ? interiorRooms[key] : null;

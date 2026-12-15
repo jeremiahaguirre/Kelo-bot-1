@@ -93,13 +93,14 @@ function buildingModelAttach(key, root, hosts, keep, opts = {}) {
 // colliders, at the building's place: the model goes in at the body host's origin, 1.6 units a metre.
 // They stand whether or not the file loads, so paths are the same either way; the drawn building's own
 // obstacles stay too (the town buildings' solid boxes keep him out of the rooms except on a visit).
-// Not yet for the house and the Storehouse, which he (and the forklift) walk and drive into on the path
-// grid: their real 1.125 m door and 2.6 m bay, less his radius and the grid's margin each side (0.73 units),
-// leave no free cell (measured: the walk to the bed ended outside, partial path). Their tuned posts and
-// walls stay until the walk/drive grids take the footprints (the world-integrity machine's pipeline).
-const BUILDING_FOOTPRINT_GRID_LATER = new Set(['house', 'storehouse']);
+// Each model's front doors, as the centre of the opening along x in the model's metres (the town buildings'
+// doors are INTERIOR_SPECS' door.x at 1.5 m a model unit, js/interiors.js; the house, Museum and Storehouse
+// doors are centred). Each gets a walk-grid doorway (js/scene.js addPathDoorway): a line straight in through
+// the opening, from 0.9 m in front of the model's front to 1.6 m inside its front wall, so his walks go
+// through the real 1.125 m doors (and the Storehouse's 2.6 m bay) instead of finding no free cell there.
+const BUILDING_MODEL_DOORS = { 'cafe.glb': [1.35], 'netnode.glb': [1.95], 'post-office.glb': [0], 'house.glb': [0], 'museum.glb': [0], 'storehouse.glb': [0] };
+const BUILDING_DOOR_OUT_M = 0.9, BUILDING_DOOR_IN_M = 1.6;
 function buildingFootprintObstacles(site, host) {
-      if (BUILDING_FOOTPRINT_GRID_LATER.has(site.key)) return;
       const boxes = typeof BUILDING_FOOTPRINTS !== 'undefined' ? BUILDING_FOOTPRINTS[site.file] : null;
       if (!boxes || typeof obstacleBox !== 'function' || typeof addObstacle !== 'function') return;
       host.updateWorldMatrix(true, false);
@@ -114,6 +115,47 @@ function buildingFootprintObstacles(site, host) {
         addObstacle(o);
         return o;
       });
+      // its doorways, in the same place (the line's ends: in front of the front, and inside the front wall)
+      const front = Math.max(...boxes.map(q => q[3]));
+      if (typeof addPathDoorway === 'function') site.doorways = (BUILDING_MODEL_DOORS[site.file] || []).map(x => {
+        const a = v.set(x * k, 0, (front + BUILDING_DOOR_OUT_M) * k).applyMatrix4(m), ax = a.x, az = a.z;
+        const b = v.set(x * k, 0, (front - BUILDING_DOOR_IN_M) * k).applyMatrix4(m);
+        return addPathDoorway({ ax, az, bx: b.x, bz: b.z, building: site.key });
+      });
+    }
+
+// Colliders from any object's own bounds, in BUILDING_FOOTPRINTS's format: each mesh that reaches between
+// step height (0.35 m) and head height (2.0 m) over the ground under it becomes a box [minX, minZ, maxX,
+// maxZ] (world units here); a box inside another is dropped. For props, structures and stands that are
+// not building models (a patio table and its umbrella, a pad's bollards): `objs` is an object or a list.
+// Returns the obstacles added (extra fields go on each).
+const MODEL_FOOTPRINT_STEP_M = 0.35, MODEL_FOOTPRINT_HEAD_M = 2.0;
+function modelFootprintBoxes(objs) {
+      const list = (Array.isArray(objs) ? objs : [objs]).filter(o => o && o.isObject3D);
+      if (!list.length || typeof THREE === 'undefined' || !THREE.Box3) return [];
+      const box = new THREE.Box3(), out = [];
+      list.forEach(root => {
+        root.updateWorldMatrix(true, true);
+        root.traverse(o => {
+          if (!o.isMesh || o.visible === false || !o.geometry) return;
+          box.setFromObject(o);
+          if (box.isEmpty()) return;
+          const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+          const g = typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(cx, cz) : 0;
+          if (box.max.y <= g + MODEL_FOOTPRINT_STEP_M * 1.6 || box.min.y >= g + MODEL_FOOTPRINT_HEAD_M * 1.6) return;
+          out.push([box.min.x, box.min.z, box.max.x, box.max.z]);
+        });
+      });
+      const E = 0.01, inside = (a, b) => a[0] >= b[0] - E && a[1] >= b[1] - E && a[2] <= b[2] + E && a[3] <= b[3] + E;
+      const kept = [];
+      out.sort((a, b) => (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1])).forEach(b => { if (!kept.some(k => inside(b, k))) kept.push(b); });
+      return kept;
+    }
+function modelFootprintObstacles(objs, extra = {}) {
+      if (typeof obstacleBox !== 'function' || typeof addObstacle !== 'function') return [];
+      const obs = modelFootprintBoxes(objs).map(([a, b, c, d]) => obstacleBox((a + c) / 2, (b + d) / 2, (c - a) / 2, (d - b) / 2, { modelFootprint: true, ...extra }));
+      if (obs.length) addObstacle(obs);
+      return obs;
     }
 
 // --- Props: small fixtures placed many times (the town lampposts) ----------------------------------

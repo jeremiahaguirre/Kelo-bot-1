@@ -85,12 +85,26 @@ function terrainMeshHeightAt(x, z) {
       return y + mesh.position.y;
     }
 
+// Whether a hole (a dig, the Disposal Pit) lowers the ground at (x, z) or at a corner of the ground
+// mesh's cell there. A hole's rim is sharper than the 0.6-unit cells can draw, so across it the drawn
+// cell runs straight under the curve (up to 35 cm at the Disposal Pit's rim, measured live).
+function islandCellDug(x, z) {
+      if (groundDugAt(x, z) > 0) return true;
+      const g = terrainGrid, mesh = terrainGroundMesh;
+      if (!g || !mesh || g.geo !== mesh.geometry) return false;
+      const fx = Math.floor((x - mesh.position.x - g.x0) / g.dx), fz = Math.floor((z - mesh.position.z - g.z0) / g.dz);
+      const x0 = mesh.position.x + g.x0 + fx * g.dx, z0 = mesh.position.z + g.z0 + fz * g.dz;
+      return groundDugAt(x0, z0) > 0 || groundDugAt(x0 + g.dx, z0) > 0 || groundDugAt(x0, z0 + g.dz) > 0 || groundDugAt(x0 + g.dx, z0 + g.dz) > 0;
+    }
+
 const groundRayFrom = new THREE.Vector3(), groundRayDown = new THREE.Vector3(0, -1, 0);
-function getIslandGroundHeight(x, z, fromY) {
+// asDrawn (groundDrawnAt): at a hole, the mesh's cell as drawn even where it runs under the curve;
+// fromY: the height a thing comes from (under the rail bridge's open spans, js/railbridge.js)
+function getIslandGroundHeight(x, z, asDrawn = false, fromY) {
       let y = getAnalyticalGroundHeight(x, z);
       // Stand on whatever is drawn if it is higher: the ground mesh (a dig not yet re-shaped)...
       const meshY = terrainMeshHeightAt(x, z);
-      if (meshY !== null && meshY > y) y = meshY;
+      if (meshY !== null && (meshY > y || (asDrawn && meshY < y && islandCellDug(x, z)))) y = meshY;
       // ...or the road bridge over the railway and its ramps (LA expansion only, js/railbridge.js); under its
       // open spans only what comes from its road level stands on it (fromY: the height a thing comes from)
       if (typeof railBridgeSurfaceAt === 'function') { const b = railBridgeSurfaceAt(x, z, fromY); if (b !== null && b > y) y = b; }
@@ -104,6 +118,198 @@ function getIslandGroundHeight(x, z, fromY) {
         }
       }
       return y;
+    }
+
+// The top of the valley's ground tiles (siteValleyTiles, at the level each shows) at (x, z), or null off
+// them: they overlap the main ground mesh, and where one is drawn higher (up to 2 cm, measured) it is the
+// surface seen. Read from the tile's own grid, the same two triangles per cell it is drawn with.
+// (the cell of v along a tile's sorted vertex lines: steps apart, plus a line on each edge of the island and
+// the north patch, js/scene.js siteValleyTileGeometry)
+function cellIndexIn(vs, v) {
+      let lo = 0, hi = vs.length - 1;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (vs[m] <= v) lo = m; else hi = m; }
+      return lo;
+    }
+function siteTileHeightAt(x, z) {
+      let top = null;
+      for (const t of siteValleyTiles) {
+        if (x < t.x0 || x > t.x1 || z < t.z0 || z > t.z1) continue;
+        const m = t.levels[t.shown];
+        const G = m && m.visible && m.geometry.userData.siteGrid;
+        if (!G) continue;
+        const a = m.geometry.attributes.position.array, W = G.W, H = G.H;
+        const q = Math.max(0, Math.min(W - 2, cellIndexIn(G.xs, x))), r = Math.max(0, Math.min(H - 2, cellIndexIn(G.zs, z)));
+        const i00 = r * W + q, i01 = i00 + 1, i10 = i00 + W, i11 = i10 + 1;
+        const xa = a[i00 * 3], xb = a[i01 * 3], za = a[i00 * 3 + 2], zb = a[i10 * 3 + 2];
+        const u = Math.max(0, Math.min(1, (x - xa) / (xb - xa))), v = Math.max(0, Math.min(1, (z - za) / (zb - za)));
+        const y00 = a[i00 * 3 + 1], y01 = a[i01 * 3 + 1], y10 = a[i10 * 3 + 1], y11 = a[i11 * 3 + 1];
+        // (cells split along the (q, r+1)-(q+1, r) diagonal, as drawn)
+        const y = u + v <= 1 ? y00 + (y01 - y00) * u + (y10 - y00) * v : y11 + (y10 - y11) * (1 - u) + (y01 - y11) * (1 - v);
+        if (top === null || y > top) top = y;
+      }
+      return top;
+    }
+
+// Height of a groundGridMesh (the north patch: the Workshop's pass and its yard, 1.5-unit cells) at
+// (x, z), read from its own vertices and split the way it is drawn, or null off it. Between its vertices
+// the drawn ground is a straight line, not getAnalyticalGroundHeight's curve (up to a few cm on the cut
+// slopes, more where the ground folds).
+const gridMeshIndex = new WeakMap();
+function groundGridHeightAt(mesh, x, z) {
+      if (!mesh || !mesh.visible || !mesh.geometry || !mesh.geometry.attributes.position) return null;
+      const geo = mesh.geometry, a = geo.attributes.position.array;
+      let G = gridMeshIndex.get(geo);
+      if (!G) {
+        let W = 1;
+        while (W * 3 < a.length && a[W * 3 + 2] === a[2]) W++;
+        const H = a.length / 3 / W, xs = new Float64Array(W), zs = new Float64Array(H);
+        for (let q = 0; q < W; q++) xs[q] = a[q * 3];
+        for (let r = 0; r < H; r++) zs[r] = a[r * W * 3 + 2];
+        G = { W, H, xs, zs, cell: (xs[W - 1] - xs[0]) / Math.max(1, W - 1), cellZ: (zs[H - 1] - zs[0]) / Math.max(1, H - 1) };
+        gridMeshIndex.set(geo, G);
+      }
+      const { W, H, xs, zs } = G;
+      if (W < 2 || H < 2 || !(x >= xs[0] && x <= xs[W - 1] && z >= zs[0] && z <= zs[H - 1])) return null;
+      // (cells are even but for the last row and column, so guess the cell and step to the right one)
+      let q = Math.max(0, Math.min(W - 2, Math.floor((x - xs[0]) / G.cell))), r = Math.max(0, Math.min(H - 2, Math.floor((z - zs[0]) / G.cellZ)));
+      while (q > 0 && x < xs[q]) q--; while (q < W - 2 && x > xs[q + 1]) q++;
+      while (r > 0 && z < zs[r]) r--; while (r < H - 2 && z > zs[r + 1]) r++;
+      const u = (x - xs[q]) / (xs[q + 1] - xs[q]), v = (z - zs[r]) / (zs[r + 1] - zs[r]);
+      const i00 = r * W + q, y00 = a[i00 * 3 + 1], y01 = a[(i00 + 1) * 3 + 1], y10 = a[(i00 + W) * 3 + 1], y11 = a[(i00 + W + 1) * 3 + 1];
+      // (drawn as (q,r)-(q,r+1)-(q+1,r) and (q,r+1)-(q+1,r+1)-(q+1,r): split along the (q,r+1)-(q+1,r) diagonal)
+      const y = u + v <= 1 ? y00 + (y01 - y00) * u + (y10 - y00) * v : y11 + (y10 - y11) * (1 - u) + (y01 - y11) * (1 - v);
+      return y + mesh.position.y;
+    }
+
+// Floors laid on the ground that he walks onto (a shed's concrete floor and plinth, 8-12 cm up): flat
+// rectangles in an object's own frame, read through its world matrix so they follow it wherever it is
+// placed. addWalkSurface(obj, w, d, top, cx, cz): w x d centred on (cx, cz), its top at local y = top.
+// A floor whose object has left the scene is dropped.
+let walkSurfaces = [];
+const walkSurfaceV = new THREE.Vector3();
+function addWalkSurface(obj, w, d, top, cx = 0, cz = 0) {
+      walkSurfaces.push({ obj, hw: w / 2, hd: d / 2, top, cx, cz, r: Math.hypot(w, d) / 2 + Math.hypot(cx, cz), inv: new THREE.Matrix4(), sig: NaN });
+    }
+function walkSurfaceTopAt(x, z) {
+      let top = null, gone = false;
+      for (const s of walkSurfaces) {
+        const o = s.obj;
+        // (a floor that is not drawn, e.g. a building's stand-in shell once its model shows, is not stood on)
+        let root = o, shown = o.visible; while (root.parent) { root = root.parent; shown = shown && root.visible; }
+        if (root !== scene) { gone = true; continue; }
+        if (!shown) continue;
+        const e = o.matrixWorld.elements;
+        if (Math.abs(x - e[12]) > s.r * 1.8 + 1 || Math.abs(z - e[14]) > s.r * 1.8 + 1) continue;   // (scaled up to 1.8x at most)
+        const sig = e[0] + e[2] * 3 + e[5] * 5 + e[8] * 7 + e[10] * 11 + e[12] * 13 + e[13] * 17 + e[14] * 19;
+        if (sig !== s.sig) { s.inv.copy(o.matrixWorld).invert(); s.sig = sig; }
+        // (where the floor's plane is at this x, z: from local y = top along the local vertical)
+        walkSurfaceV.set(x, 0, z).applyMatrix4(s.inv);
+        const ux = s.inv.elements[4], uz = s.inv.elements[6];   // (local x, z per world unit of y)
+        const uy = s.inv.elements[5];
+        if (Math.abs(uy) < 1e-6) continue;
+        const k = (s.top - walkSurfaceV.y) / uy;
+        const lx = walkSurfaceV.x + ux * k - s.cx, lz = walkSurfaceV.z + uz * k - s.cz;
+        if (Math.abs(lx) > s.hw || Math.abs(lz) > s.hd) continue;
+        if (top === null || k > top) top = k;
+      }
+      if (gone) walkSurfaces = walkSurfaces.filter(s => { let r = s.obj; while (r.parent) r = r.parent; return r === scene; });
+      return top;
+    }
+
+// Low things lying on the ground that he steps onto as drawn (the lakeside stones, js/scene.js
+// buildStreetProps; their shape changes when the Blender rock loads, js/naturemodels.js natureRock): the top
+// of the mesh itself under (x, z), a ray straight down, tried only inside its world box. Before, his feet
+// passed 18-26 cm into them (clip scan, 2026-12-15).
+let walkMeshes = [];
+const walkMeshBox = new THREE.Box3(), walkMeshRay = new THREE.Raycaster(), walkMeshFrom = new THREE.Vector3(), walkMeshDown = new THREE.Vector3(0, -1, 0);
+function addWalkMesh(mesh) {
+      if (mesh && mesh.isMesh) walkMeshes.push({ mesh, box: new THREE.Box3(), sig: NaN, geo: null });
+    }
+function walkMeshTopAt(x, z) {
+      let top = null, gone = false;
+      for (const w of walkMeshes) {
+        const m = w.mesh;
+        let root = m, shown = m.visible; while (root.parent) { root = root.parent; shown = shown && root.visible; }
+        if (root !== scene) { gone = true; continue; }
+        if (!shown) continue;
+        const e = m.matrixWorld.elements, sig = e[0] + e[5] * 3 + e[10] * 5 + e[12] * 7 + e[13] * 11 + e[14] * 13 + e[2] * 17;
+        if (sig !== w.sig || m.geometry !== w.geo) {
+          if (!m.geometry.boundingBox || m.geometry !== w.geo) m.geometry.computeBoundingBox();
+          w.box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); w.sig = sig; w.geo = m.geometry;
+        }
+        const b = w.box;
+        if (x < b.min.x || x > b.max.x || z < b.min.z || z > b.max.z) continue;
+        walkMeshRay.set(walkMeshFrom.set(x, b.max.y + 1, z), walkMeshDown); walkMeshRay.far = b.max.y - b.min.y + 2;
+        const h = walkMeshRay.intersectObject(m, false)[0];
+        if (h && (top === null || h.point.y > top)) top = h.point.y;
+      }
+      if (gone) walkMeshes = walkMeshes.filter(w => { let r = w.mesh; while (r.parent) r = r.parent; return r === scene; });
+      return top;
+    }
+
+// A building model's low concrete steps and slabs (js/buildingmodels.js; e.g. the NetNode's 6 m front
+// step, 15 cm high, laid over the road) are floors he walks onto: each concrete mesh in a placed model
+// that is one box under step height (0.35 m) becomes a walk surface from its own bounds, so it follows
+// the model. Before, he stood 19 cm down in the NetNode's step (measured live).
+const MODEL_STEP_MAX_M = 0.35;
+const modelStepMeshes = new WeakSet();
+const modelStepBox = new THREE.Box3();
+function addModelStepSurfaces(model) {
+      if (!model || !model.isObject3D) return 0;
+      model.updateWorldMatrix(true, true);
+      let n = 0;
+      model.traverse(o => {
+        if (!o.isMesh || modelStepMeshes.has(o) || !/concrete/i.test(o.name || '') || !o.geometry || !o.geometry.attributes.position) return;
+        const g = o.geometry, p = g.attributes.position;
+        if (!g.boundingBox) g.computeBoundingBox();
+        const b = g.boundingBox, eps = 1e-4;
+        // one box: every corner on its bounds (a mesh of several pieces would cover the gaps between them)
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+          if ((Math.abs(x - b.min.x) > eps && Math.abs(x - b.max.x) > eps) || (Math.abs(y - b.min.y) > eps && Math.abs(y - b.max.y) > eps) || (Math.abs(z - b.min.z) > eps && Math.abs(z - b.max.z) > eps)) return;
+        }
+        modelStepBox.copy(b).applyMatrix4(o.matrixWorld);
+        if (modelStepBox.max.y - modelStepBox.min.y >= MODEL_STEP_MAX_M * 1.6) return;
+        modelStepMeshes.add(o);
+        addWalkSurface(o, b.max.x - b.min.x, b.max.z - b.min.z, b.max.y, (b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2);
+        n++;
+      });
+      return n;
+    }
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('kelo-building-model', e => {
+    const key = e && e.detail && e.detail.key;
+    const site = typeof buildingModelSites !== 'undefined' ? buildingModelSites.find(s => s.key === key && s.state === 'shown') : null;
+    if (site) Object.values(site.parts).forEach(p => addModelStepSurfaces(p.model));
+  });
+}
+
+// The top of what is drawn on the ground at (x, z): the ground mesh (and the few things lying flat on it),
+// the valley ground tiles drawn over it, floors laid on it (addWalkSurface) and the road and path surfaces (js/roads.js roadSurfaceTopAt;
+// they are laid 2-21 cm over the ground). One answer for everything that stands or rolls on the ground
+// (Kelo, wheels, bases, trees), so nothing floats over or sinks into what is seen. The north patch is read
+// as drawn too (groundGridHeightAt).
+function groundDrawnAt(x, z) {
+      let y = getIslandGroundHeight(x, z, true);
+      const tile = siteTileHeightAt(x, z);
+      if (tile !== null && tile > y) y = tile;
+      // (past the island's mesh the north patch is the ground drawn: its straight cells, not the curve)
+      const patch = groundGridHeightAt(northPatchMesh, x, z);
+      if (patch !== null && (patch > y || terrainMeshHeightAt(x, z) === null)) y = tile !== null && tile > patch ? tile : patch;
+      const floor = walkSurfaces.length ? walkSurfaceTopAt(x, z) : null;
+      if (floor !== null && floor > y) y = floor;
+      const stone = walkMeshes.length ? walkMeshTopAt(x, z) : null;
+      if (stone !== null && stone > y) y = stone;
+      const road = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null;
+      return road !== null && road > y ? road : y;
+    }
+
+// What Kelo stands on outdoors: the drawn ground (groundDrawnAt) or lake ice that holds him (js/weather.js).
+// Before, his soles sank on average 3.7 cm into every road and path, 13 cm into a curb. His root and each
+// foot (js/kelo-ik.js) use it.
+function keloFloorAt(x, z) {
+      const y = groundDrawnAt(x, z);
+      return typeof iceFloorAt === 'function' ? Math.max(y, iceFloorAt({ x, z })) : y;
     }
 
 function initDiorama3D() {
@@ -807,10 +1013,26 @@ function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = f
       // (coarseBorder: the edge follows the ground sampled every 24 units, straight between, so the medium
       // and far levels of neighbouring tiles meet exactly; the near level keeps its true edge, under skirts)
       const B = 24, edgeH = (x, z) => {
-        if (x === x0 || x === x1) { const a = Math.floor((z - z0) / B) * B + z0, b = Math.min(z1, a + B), t = b > a ? (z - a) / (b - a) : 0; return heightAt(x, a) + (heightAt(x, b) - heightAt(x, a)) * t; }
-        const a = Math.floor((x - x0) / B) * B + x0, b = Math.min(x1, a + B), t = b > a ? (x - a) / (b - a) : 0; return heightAt(a, z) + (heightAt(b, z) - heightAt(a, z)) * t;
+        if (x === x0 || x === x1) { const a = Math.floor((z - z0) / B) * B + z0, b = Math.min(z1, a + B), t = b > a ? (z - a) / (b - a) : 0; return heightAt(x, a, B) + (heightAt(x, b, B) - heightAt(x, a, B)) * t; }
+        const a = Math.floor((x - x0) / B) * B + x0, b = Math.min(x1, a + B), t = b > a ? (x - a) / (b - a) : 0; return heightAt(a, z, B) + (heightAt(b, z, B) - heightAt(a, z, B)) * t;
       };
-      const xs = rangeSteps(x0, x1, step), zs = rangeSteps(z0, z1, step), W = xs.length, H = zs.length, n = W * H;
+      // The far levels follow the edges of the island and the north patch: a vertex line on each edge, and
+      // along an edge the lines across it every 4 units. Before, a 12- or 24-unit cell there drew a straight line
+      // over the curve, poking up to 2.5 units through the island's ground from 120+ units away.
+      const NP = NORTH_PATCH, E = 4, coverEdges = [
+        ['x', ISLAND_MIN_X, -ISLAND_HALF_Z, ISLAND_HALF_Z], ['x', ISLAND_MAX_X, -ISLAND_HALF_Z, ISLAND_HALF_Z],
+        ['z', -ISLAND_HALF_Z, ISLAND_MIN_X, ISLAND_MAX_X], ['z', ISLAND_HALF_Z, ISLAND_MIN_X, ISLAND_MAX_X],
+        ['x', NP.minX, NP.minZ, NP.maxZ], ['x', NP.maxX, NP.minZ, NP.maxZ], ['z', NP.minZ, NP.minX, NP.maxX], ['z', NP.maxZ, NP.minX, NP.maxX]];
+      const xs = rangeSteps(x0, x1, step), zs = rangeSteps(z0, z1, step);
+      const addLine = (vs, v) => { v = Math.round(v * 100) / 100; if (!vs.includes(v)) vs.push(v); };
+      for (const [axis, at, from, to] of coverEdges) {
+        const [lo, hi, alo, ahi, own, across] = axis === 'x' ? [x0, x1, z0, z1, xs, zs] : [z0, z1, x0, x1, zs, xs];
+        if (at <= lo || at >= hi || to <= alo || from >= ahi) continue;
+        addLine(own, at);
+        if (step > E) for (let v = Math.max(alo, from - step); v <= Math.min(ahi, to + step); v += E) if (v > alo && v < ahi) addLine(across, v);
+      }
+      xs.sort((a, b) => a - b); zs.sort((a, b) => a - b);
+      const W = xs.length, H = zs.length, n = W * H;
       // the grid, then a skirt: each border vertex again, a little lower
       const border = [];
       for (let q = 0; q < W; q++) border.push(q);
@@ -821,7 +1043,7 @@ function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = f
       let i = 0;
       for (const z of zs) for (const x of xs) {
         const onEdge = x === x0 || x === x1 || z === z0 || z === z1;
-        const y = coarseBorder && onEdge ? edgeH(x, z) : heightAt(x, z);
+        const y = coarseBorder && onEdge ? edgeH(x, z) : heightAt(x, z, step);   // (step: how far apart its vertices are)
         pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
         siteLandColour(c, x, y, z);
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
@@ -855,7 +1077,7 @@ function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = f
       const nr = geo.attributes.normal;
       border.forEach((k, j) => nr.setXYZ(n + j, nr.getX(k), nr.getY(k), nr.getZ(k)));
       geo.computeBoundingSphere();
-      geo.userData.siteGrid = { x0, z0, x1, z1, step, W, H, n, border, drop, coarse: coarseBorder };
+      geo.userData.siteGrid = { x0, z0, x1, z1, step, W, H, n, border, drop, coarse: coarseBorder, xs, zs };
       return geo;
     }
 // Which level each tile shows: by its distance from the camera (checked a few times a second)
@@ -894,6 +1116,8 @@ function siteValleyBuildLevel(t, k) {
       m.name = 'outerLands'; m.userData.siteTile = true; m.userData.lod = k;
       B.group.add(m);
       t.levels[k] = m;
+      // (built after the season was laid on the hills: it gets it too, js/seasons.js)
+      if (typeof applySeasonToGround === 'function' && typeof seasonApplied !== 'undefined' && seasonApplied) applySeasonToGround(m, seasonApplied);
       // Apply farm/quarry terrain edits if this newly-built tile overlaps them
       try {
         if (typeof farmSinkOldGround === 'function' && typeof farmGroundMesh !== 'undefined' && farmGroundMesh &&
@@ -923,15 +1147,21 @@ function siteValleyBuildTick() {
       }
       siteValleyLodTick();
     }
+// The outer ground tiles' height (step: how far apart the vertices of the level being built are)
+function outerLandsHeightAt(x, z, step = 0) {
+        const inside = islandContains(x, z) || inRectXZ(NORTH_PATCH, x, z);
+        // Under the island (and the north patch) it only matters at the seam; deeper in, it drops well below so holes
+        // and the pit stay open. The seam band is at least one vertex step wide: on the 12- and 24-unit far levels a
+        // vertex 8 below just inside the edge pulled the ground beside it down too, a trench up to 6 units deep
+        // along the north patch and the island seen from 120 units away (and a road floating over it).
+        const pad = Math.max(3, step + 1);
+        const nearSeam = islandContains(x, z) ? !islandContains(x, z, pad) : !inRectXZ(NORTH_PATCH, x, z, pad);
+        return inside ? getAnalyticalGroundHeight(x, z) - (nearSeam ? 0.4 : 8) : getAnalyticalGroundHeight(x, z);
+    }
 function buildOuterLands3D() {
       const lvl = typeof graphicsLevel !== 'undefined' && graphicsLevel ? graphicsLevel : 'balanced';
       const fine = lvl === 'high' ? 3 : lvl === 'fast' ? 6 : 4, V = SITE.valley;   // (the island's own 0.6-unit mesh carries the town's fine detail)
-      const heightAt = (x, z) => {
-        const inside = islandContains(x, z) || inRectXZ(NORTH_PATCH, x, z);
-        // Under the island (and the north patch) it only matters at the seam; deeper in, it drops well below so holes and the pit stay open
-        const nearSeam = islandContains(x, z) ? !islandContains(x, z, 3) : !inRectXZ(NORTH_PATCH, x, z, 3);
-        return inside ? getAnalyticalGroundHeight(x, z) - (nearSeam ? 0.4 : 8) : getAnalyticalGroundHeight(x, z);
-      };
+      const heightAt = outerLandsHeightAt;
       const size = 0;   // (the old 340-unit square's size; the sea below still measures from it)
       // The same textured ground as the island (js/realism.js), so the seam doesn't show
       siteValleyMaterial = terrainGroundMesh && terrainGroundMesh.material.userData.keloTerrain ? terrainGroundMesh.material : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
@@ -1537,6 +1767,7 @@ function buildCafe3D() {
         const peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + (Math.abs(rx) % 3) * 0.06, 0), pebMat);
         peb.scale.set(1.4, 0.45, 1.1); peb.position.set(rx, ry + 0.04, rz); peb.castShadow = false;
         streetProps.add(peb);
+        addWalkMesh(peb);
         if (typeof natureRock === 'function') natureRock(peb, 'pebble', Math.round(rx * 10), (0.22 + (Math.abs(rx) % 3) * 0.06) * 2.8, ry); // (js/naturemodels.js)
         if (Math.abs(rx) > 6 && Math.floor(Math.abs(rx)) % 2 === 0) {
           const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.95, 5), reedMat);
@@ -1718,8 +1949,10 @@ function buildPostOffice3D() {
       };
       portico.add(canopySlab);
       // (two equal 0.1875 m rises: the ground, this step at 0.125 model units, the floor inside at 0.25)
-      const step = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.125, 0.65), darkSteel);
-      step.position.set(0, 0.0625, 1.88);
+      // (it reaches 0.05 down into the ground: the road falls away in front, and its front edge stood
+      // 4 cm over it; its top is a floor he steps onto, below, so his feet no longer pass into it)
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.175, 0.65), darkSteel);
+      step.position.set(0, 0.0375, 1.88);
       const poWinMat = K ? K.litGlass : new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x0284c7, emissiveIntensity: 0.2 });
       const frontWins = [-1.45, 1.45].map(wx => {
         const win = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.65, 0.06), poWinMat);
@@ -1778,8 +2011,10 @@ function buildPostOffice3D() {
       if (typeof interiorSetup === 'function') interiorSetup('post_office', po, { body, front: [door, portico, mailBeacon, sign, ...frontWins], roof: [roof] });
       // The Blender model takes the static shell's place once it loads (js/buildingmodels.js)
       // (the flagpole and the drop boxes are in the model's body, their colliders in its footprint)
-      if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('post_office', po, [door, mailBeacon, sign, flag]);
+      const poSite = typeof buildingModelAttachRoom === 'function' ? buildingModelAttachRoom('post_office', po, [door, mailBeacon, sign, flag]) : null;
       scene.add(po);
+      // (on the drawn shell, which hides once the model is shown: the model's own step is its walk surface then)
+      addWalkSurface(poSite && poSite.parts.body ? poSite.parts.body.shell : po, 1.9, 0.65, 0.125, 0, 1.88);
       addObstacle(obstacleBox(cx, cz, 2.12 * S, 1.62 * S, { placeR: 2.5 * S, building: 'post_office', door: { x: TOWN_LOCATIONS.post_office.x, z: TOWN_LOCATIONS.post_office.z } }), { x: cx - 1.9 * S, z: cz + 2.1 * S, r: 0.4 * TOWN_FURNITURE_SCALE });
     }
 
@@ -2415,6 +2650,51 @@ function pathBlockedGrid(to, from = null) {
       return blocked;
     }
 
+// Real doors on the walk grid. A door from a model (js/buildingmodels.js) is 1.8 units (1.125 m) wide:
+// he fits (2 x 0.55), the planner's room does too (2 x 0.73), but the grid's cell centres (0.75 apart)
+// rarely fall inside the 0.34-unit band that leaves, so the door had no free cell. Each doorway is a line
+// straight through the opening (a, outside, to b, inside); for his walks only (not the vehicles' grids, which
+// read pathBlockedGrid), the cells along it whose point on the line is clear of everything by his radius
+// are opened, and the path goes through that point on the line, the middle of the door.
+const pathDoorways = [];
+function addPathDoorway(d) {
+      if (!d || !isFinite(d.ax + d.az + d.bx + d.bz)) return null;
+      pathDoorways.push(d);
+      obstacleVersion++;
+      return d;
+    }
+function removePathDoorways(test) {
+      for (let i = pathDoorways.length - 1; i >= 0; i--) if (test(pathDoorways[i])) pathDoorways.splice(i, 1);
+      obstacleVersion++;
+    }
+// Opens the doorway cells in `blocked`; gives a Map cell -> { x, z } on the door's line (null if none)
+function pathCarveDoorways(blocked, target) {
+      if (!pathDoorways.length) return null;
+      let snap = null;
+      const half = PATH_CELL / 2 + 1e-3;
+      for (const d of pathDoorways) {
+        const dx = d.bx - d.ax, dz = d.bz - d.az, len = Math.hypot(dx, dz);
+        if (len < 1e-6) continue;
+        const ux = dx / len, uz = dz / len;
+        const c0 = Math.max(0, Math.floor((Math.min(d.ax, d.bx) - half - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((Math.max(d.ax, d.bx) + half - PATH_MIN_X) / PATH_CELL));
+        const r0 = Math.max(0, Math.floor((Math.min(d.az, d.bz) - half - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((Math.max(d.az, d.bz) + half - PATH_MIN_Z) / PATH_CELL));
+        for (let r = r0; r <= r1; r++) {
+          const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
+          for (let c = c0; c <= c1; c++) {
+            const x = PATH_MIN_X + (c + 0.5) * PATH_CELL, t = (x - d.ax) * ux + (z - d.az) * uz;
+            if (t < 0 || t > len) continue;
+            const px = d.ax + ux * t, pz = d.az + uz * t;
+            if (Math.abs((x - px) * uz - (z - pz) * ux) > half) continue;
+            if (pointBlocked(px, pz, target)) continue;
+            const i = r * PATH_COLS + c;
+            blocked[i] = 0;
+            (snap || (snap = new Map())).set(i, { x: px, z: pz });
+          }
+        }
+      }
+      return snap;
+    }
+
 // A* with a binary heap over the whole grid. If the goal can't be reached, the path leads to the
 // reachable cell nearest to it (currentPathPartial tells the walker).
 // The grid covers WORLD_* (the valley, the range and the Workshop's north land). Past it (the runway
@@ -2519,6 +2799,123 @@ function pathRoadCells() {
       });
       return pathRoadMask;
     }
+// A leg off the main grid (Valley Station and North Yard Station east of the tracks, the helipad, the
+// runway field): straight when nothing solid is in the way, else A* on a grid of its own laid over the
+// leg and everything it would cross (before: always a straight line, so he walked through the station
+// platforms). The cell is 0.75 units, coarser only for a very long leg (at most PATH_LEG_MAX_CELLS cells).
+// Sets currentPathPartial when the end can't be reached (the path then stops at the nearest point).
+const PATH_LEG_MAX_CELLS = 160000;
+function pathOffGridLeg(from, to) {
+      if (segmentClear(from.x, from.z, to.x, to.z, to)) return [{ x: to.x, z: to.z }];
+      // A wider window when the way round lies outside the first one (a row of platforms end to end)
+      let out = null;
+      for (const pad of [6, 40, 160]) {
+        out = pathLegSearch(from, to, pad);
+        if (!out.partial) return out.path;
+      }
+      currentPathPartial = true;
+      return out.path;
+    }
+function pathLegSearch(from, to, pad) {
+      // The window: both ends plus every obstacle the straight line meets, with room to go round them
+      let x0 = Math.min(from.x, to.x), x1 = Math.max(from.x, to.x), z0 = Math.min(from.z, to.z), z1 = Math.max(from.z, to.z);
+      const len = Math.hypot(to.x - from.x, to.z - from.z), steps = Math.ceil(len / 0.3);
+      for (const o of worldObstacles) {
+        if (obstacleHoldsTarget(o, to)) continue;
+        let hit = false;
+        for (let i = 0; i <= steps && !hit; i++) {
+          const t = i / steps;
+          if (obstacleProbe(o, from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t).d < KELO_RADIUS) hit = true;
+        }
+        if (!hit) continue;
+        const r = o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r;
+        x0 = Math.min(x0, o.x - r); x1 = Math.max(x1, o.x + r); z0 = Math.min(z0, o.z - r); z1 = Math.max(z1, o.z + r);
+      }
+      x0 -= pad; x1 += pad; z0 -= pad; z1 += pad;
+      const cell = Math.max(PATH_CELL, Math.sqrt((x1 - x0) * (z1 - z0) / PATH_LEG_MAX_CELLS));
+      const cols = Math.ceil((x1 - x0) / cell), rows = Math.ceil((z1 - z0) / cell), N = cols * rows;
+      const cx = c => x0 + (c + 0.5) * cell, cz = r => z0 + (r + 0.5) * cell;
+      const R = KELO_RADIUS + PATH_MARGIN;
+      const blocked = new Uint8Array(N);
+      for (const o of worldObstacles) {
+        if (obstacleHoldsTarget(o, to)) continue;
+        // Something he is already brushing against blocks only what is deeper in, so he can step away
+        const d0 = obstacleProbe(o, from.x, from.z).d, lim = d0 < R ? Math.min(R, d0 - 0.05) : R;
+        const reach = (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r) + R + cell;
+        const c0 = Math.max(0, Math.floor((o.x - reach - x0) / cell)), c1 = Math.min(cols - 1, Math.floor((o.x + reach - x0) / cell));
+        const r0 = Math.max(0, Math.floor((o.z - reach - z0) / cell)), r1 = Math.min(rows - 1, Math.floor((o.z + reach - z0) / cell));
+        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+          const i = r * cols + c;
+          if (!blocked[i] && obstacleProbe(o, cx(c), cz(r)).d < lim) blocked[i] = 1;
+        }
+      }
+      const idx = p => Math.max(0, Math.min(rows - 1, Math.floor((p.z - z0) / cell))) * cols + Math.max(0, Math.min(cols - 1, Math.floor((p.x - x0) / cell)));
+      const start = idx(from), goal = idx(to);
+      blocked[start] = 0;
+      if (!pointBlocked(to.x, to.z, to)) blocked[goal] = 0;
+      const g = new Float32Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
+      const h = i => Math.hypot(cx(i % cols) - to.x, cz((i / cols) | 0) - to.z);
+      const heapF = [], heapI = [];
+      const push = (f, i) => {
+        let k = heapF.length;
+        heapF.push(f); heapI.push(i);
+        while (k > 0) { const p = (k - 1) >> 1; if (heapF[p] <= f) break; heapF[k] = heapF[p]; heapI[k] = heapI[p]; k = p; }
+        heapF[k] = f; heapI[k] = i;
+      };
+      const pop = () => {
+        const top = heapI[0], lastF = heapF.pop(), lastI = heapI.pop(), n = heapF.length;
+        if (n) {
+          let k = 0;
+          for (;;) {
+            const a = 2 * k + 1, b = a + 1;
+            let m = k, mf = lastF;
+            if (a < n && heapF[a] < mf) { m = a; mf = heapF[a]; }
+            if (b < n && heapF[b] < mf) { m = b; mf = heapF[b]; }
+            if (m === k) break;
+            heapF[k] = heapF[m]; heapI[k] = heapI[m]; k = m;
+          }
+          heapF[k] = lastF; heapI[k] = lastI;
+        }
+        return top;
+      };
+      g[start] = 0;
+      push(h(start), start);
+      let found = false, best = start, bestH = h(start);
+      while (heapF.length) {
+        const cur = pop();
+        if (closed[cur]) continue;
+        closed[cur] = 1;
+        const hc = h(cur);
+        if (hc < bestH) { bestH = hc; best = cur; }
+        if (cur === goal) { found = true; break; }
+        const cc = cur % cols, cr = (cur / cols) | 0;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          const nc = cc + dc, nr = cr + dr;
+          if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+          const n = nr * cols + nc;
+          if (blocked[n] || closed[n]) continue;
+          if (dr && dc && (blocked[cr * cols + nc] || blocked[nr * cols + cc])) continue;
+          const cost = g[cur] + (dr && dc ? 1.414 : 1) * cell;
+          if (cost < g[n]) { g[n] = cost; came[n] = cur; push(cost + h(n), n); }
+        }
+      }
+      const end = found ? goal : best;
+      if (end === start) return { partial: !found, path: [found ? { x: to.x, z: to.z } : { x: from.x, z: from.z }] };
+      const cells = [];
+      for (let c = end; c !== -1 && c !== start; c = came[c]) cells.push({ x: cx(c % cols), z: cz((c / cols) | 0) });
+      cells.reverse();
+      if (found) cells[cells.length - 1] = { x: to.x, z: to.z };
+      const smooth = [];
+      let anchor = { x: from.x, z: from.z };
+      for (let k = 0; k < cells.length; k++) {
+        const next = cells[k + 1];
+        if (next && segmentClear(anchor.x, anchor.z, next.x, next.z, to)) continue;
+        smooth.push(cells[k]);
+        anchor = cells[k];
+      }
+      return { partial: !found, path: smooth };
+    }
 function findPath(from, to) {
       currentPathPartial = false;
       const pass = pathPassRoute(from, to);
@@ -2541,14 +2938,18 @@ function findPath(from, to) {
             }
           }
         }
-        return [{ x: to.x, z: to.z }];
+        return pathOffGridLeg(from, to);
       }
       if (pathOffGrid(to)) {
         const edge = pathGridEdge(to), part = findPath(from, edge), partial = currentPathPartial;
         currentPathPartial = partial;
-        return partial ? part : [...part, { x: to.x, z: to.z }];
+        return partial ? part : [...part, ...pathOffGridLeg(edge, to)];
       }
-      if (pathOffGrid(from)) return [pathGridEdge(from), ...findPath(pathGridEdge(from), to)];
+      if (pathOffGrid(from)) {
+        const edge = pathGridEdge(from), lead = pathOffGridLeg(from, edge);
+        if (currentPathPartial) return lead;
+        return [...lead, ...findPath(edge, to)];
+      }
       const N = PATH_COLS * PATH_ROWS;
       const col = x => Math.max(0, Math.min(PATH_COLS - 1, Math.floor((x - PATH_MIN_X) / PATH_CELL)));
       const row = z => Math.max(0, Math.min(PATH_ROWS - 1, Math.floor((z - PATH_MIN_Z) / PATH_CELL)));
@@ -2557,6 +2958,7 @@ function findPath(from, to) {
       const start = row(from.z) * PATH_COLS + col(from.x);
       const goal = row(to.z) * PATH_COLS + col(to.x);
       const blocked = pathBlockedGrid(to, from), roadMask = pathRoadCells();
+      const doorSnap = pathCarveDoorways(blocked, to);
       blocked[start] = 0;
       if (!pointBlocked(to.x, to.z, to)) blocked[goal] = 0;
       if (!pathBuf.g) { pathBuf.g = new Float32Array(N); pathBuf.came = new Int32Array(N); pathBuf.closed = new Uint8Array(N); }
@@ -2607,6 +3009,11 @@ function findPath(from, to) {
             if (blocked[n] || closed[n]) continue;
             // No cutting corners between two blocked cells
             if (dr && dc && (blocked[cr * PATH_COLS + nc] || blocked[nr * PATH_COLS + cc])) continue;
+            // Into or out of a doorway's cell only by a step he really fits (not sideways past the frame)
+            if (doorSnap && (doorSnap.has(n) || doorSnap.has(cur))) {
+              const p = doorSnap.get(cur), q = doorSnap.get(n);
+              if (!segmentClear(p ? p.x : cx(cc), p ? p.z : cz(cr), q ? q.x : cx(nc), q ? q.z : cz(nr), to)) continue;
+            }
             const cost = g[cur] + (dr && dc ? 1.414 : 1) * PATH_CELL * (roadMask[n] ? PATH_ROAD_COST : 1);
             if (cost < g[n]) {
               g[n] = cost;
@@ -2620,7 +3027,7 @@ function findPath(from, to) {
       if (!found) currentPathPartial = true;
       if (end === start) return [found ? { x: to.x, z: to.z } : { x: from.x, z: from.z }];
       const cells = [];
-      for (let c = end; c !== -1 && c !== start; c = came[c]) cells.push({ x: cx(c % PATH_COLS), z: cz((c / PATH_COLS) | 0) });
+      for (let c = end; c !== -1 && c !== start; c = came[c]) cells.push((doorSnap && doorSnap.get(c)) || { x: cx(c % PATH_COLS), z: cz((c / PATH_COLS) | 0) });
       cells.reverse();
       if (found) cells[cells.length - 1] = { x: to.x, z: to.z };
       // Smooth the path: skip waypoints he can walk straight past
@@ -2997,7 +3404,7 @@ function animateDiorama() {
         // run in the fixed steps)
 
         // On lake ice that holds him he stands on top of it (js/weather.js)
-        const groundY = Math.max(getIslandGroundHeight(state.botPos.x, state.botPos.z), typeof iceFloorAt === 'function' ? iceFloorAt(state.botPos) : -Infinity);
+        const groundY = keloFloorAt(state.botPos.x, state.botPos.z);
         state.botAltitudeY = groundY;
         if (typeof railBridgeNoteBot === 'function') railBridgeNoteBot(groundY);
         // In deep snow without snowshoes he sinks in up to his knees (js/seasons.js); the step bob is added in animations.js
@@ -3022,7 +3429,7 @@ function animateDiorama() {
         forgeArcLight.intensity = 0;
       } else {
         state.isWalking = false;
-        const groundY = Math.max(getIslandGroundHeight(state.botPos.x, state.botPos.z), typeof iceFloorAt === 'function' ? iceFloorAt(state.botPos) : -Infinity);
+        const groundY = keloFloorAt(state.botPos.x, state.botPos.z);
         state.botAltitudeY = groundY;
         if (typeof railBridgeNoteBot === 'function') railBridgeNoteBot(groundY);
 
@@ -3248,7 +3655,7 @@ function animateDiorama() {
       } else if (typeof basementCameraUpdate === 'function' && basementCameraUpdate()) {
         // moved there
       } else if (state.cameraMode === 'follow') {
-        controls.target.lerp(camScratch.set(keloGroup.position.x, keloGroup.position.y + 1.6, keloGroup.position.z), camEase(0.08, dt));
+        controls.target.lerp(camScratch.set(keloGroup.position.x, keloGroup.position.y + KELO_CHEST_Y, keloGroup.position.z), camEase(0.08, dt));
       } else if (state.cameraMode === 'bird') {
         // Keep target clamped to terrain elevation while allowing free Arrow-Key / WASD exploration
         const targetGroundY = getIslandGroundHeight(controls.target.x, controls.target.z);

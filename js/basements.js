@@ -724,7 +724,7 @@ function basementCameraUpdate() {
       tripCam.err = Infinity;
       if (tripCam.on) { tripCam.on = false; tripCam.releaseUntil = Date.now() + 2500; }
       if (Date.now() < tripCam.releaseUntil && tripCam.offset) {
-        const target = new THREE.Vector3(keloGroup.position.x, keloGroup.position.y + 1.6, keloGroup.position.z);
+        const target = new THREE.Vector3(keloGroup.position.x, keloGroup.position.y + KELO_CHEST_Y, keloGroup.position.z);
         controls.target.lerp(target, ease(4));
         camera.position.lerp(target.clone().add(tripCam.offset), ease(2.5));
         return true;
@@ -1139,6 +1139,22 @@ function finishSkippedJobs(jobs) {
       });
     }
 
+// His walk to the door can be far longer than the straight line (round buildings, the yard, the lake): wait
+// while he keeps getting closer along it (moves at least 1 unit every 15 s), up to 5 minutes, not a time
+// from the straight-line distance (he gave up short of the door on a long way round; the Workshop's north
+// building visit does the same, js/workshopnorth.js)
+async function indoorWaitWhileWalking(to, reach) {
+      const t0 = Date.now();
+      let mark = { x: state.botPos.x, z: state.botPos.z }, markT = t0;
+      while (Date.now() - t0 < 300000) {
+        await waitForArrival(3000);
+        if (Math.hypot(state.botPos.x - to.x, state.botPos.z - to.z) <= reach) return true;
+        if (Math.hypot(state.botPos.x - mark.x, state.botPos.z - mark.z) >= 1) { mark = { x: state.botPos.x, z: state.botPos.z }; markT = Date.now(); }
+        else if (Date.now() - markT > 15000) return false;
+      }
+      return false;
+    }
+
 async function runIndoorTrip(siteKey, jobs) {
       const site = basementSite(siteKey);
       const walked = jobs.filter(j => j.mode !== 'bookkeeping');
@@ -1147,8 +1163,7 @@ async function runIndoorTrip(siteKey, jobs) {
       const outside = siteToWorld(site, site.outside.x, site.outside.z, 0);
       outside.y = getIslandGroundHeight(outside.x, outside.z);
       state.targetPos = { x: outside.x, z: outside.z };
-      const far = Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z);
-      await waitForArrival(Math.min(150000, 15000 + far * 1500));
+      await indoorWaitWhileWalking(outside, 1.6);
       if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) > 1.6 || state.riding) {
         // He never made it to the door, so he doesn't go in (and nothing happens underground)
         finishSkippedJobs(jobs);

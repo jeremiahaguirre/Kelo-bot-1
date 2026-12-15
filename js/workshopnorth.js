@@ -74,6 +74,8 @@ function wnShed(o) {
       const navy = mmMat('navy'), yellow = mmMat('yellow');
       wsPanel(g, o.w + 0.6, 0.38, o.d + 0.6, plinth, 0, -0.3, 0, 3).castShadow = false;
       wsPanel(g, o.w - 0.2, 0.04, o.d - 0.2, floorMat, 0, 0.08, 0, 3.2).castShadow = false;
+      // (he walks on the floor and the plinth's lip, 12 and 8 cm up, not on the ground under them)
+      if (typeof addWalkSurface === 'function') { addWalkSurface(g, o.w + 0.6, o.d + 0.6, 0.08); addWalkSurface(g, o.w - 0.2, o.d - 0.2, 0.12); }
       const t = 0.16, wallH = o.h - 1.5, win = { h: 1.4, y0: wallH - 2.4 };
       // Each wall side has its own cladding and band material, so after the parts are joined per material
       // the wall facing the camera can still fade on its own (wnFade lists the materials by side)

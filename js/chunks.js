@@ -197,9 +197,11 @@ function chunkCheck(now) {
         chunkView.v.setFromMatrixPosition(o.matrixWorld);
         if (chunkView.v.distanceToSquared(e.home) > 0.25) { chunkRelease(e); chunkCheckAt--; continue; }
         let moved = false, stale = false, merged = 0;
-        let hidden = false;
-        for (let a = o.parent; a; a = a.parent) if (!a.visible) hidden = true;
-        if (!hidden) o.traverseVisible(m => {
+        // (a group above it hidden or shown again, e.g. a stand-in when its model is in: merge the chunk afresh)
+        const shown = chunkAncestorsVisible(o);
+        if (e.shown !== undefined && e.shown !== shown && c.proxy) stale = true;
+        e.shown = shown;
+        if (shown) o.traverseVisible(m => {
           if (!chunkDrawable(m)) return;
           n++;
           if (!(m.layers instanceof KeloChunkLayers) || m.layers.chunk !== c) { chunkTag(m, c); moved = true; }
@@ -272,9 +274,16 @@ function chunkMergeable(o, c, now) {
       return true;
     }
 
+// Is every group above it shown? (a stand-in hidden by hiding its group when a model replaces it: the
+// renderer never draws its meshes, so the merge must not either)
+function chunkAncestorsVisible(o) {
+      for (let a = o.parent; a; a = a.parent) if (!a.visible) return false;
+      return true;
+    }
+
 function chunkBuildProxy(c, now) {
       const sets = new Map();
-      c.entries.forEach(e => e.obj.traverseVisible(o => {
+      c.entries.forEach(e => chunkAncestorsVisible(e.obj) && e.obj.traverseVisible(o => {
         if (!chunkMergeable(o, c, now)) return;
         const g = o.geometry, names = Object.keys(g.attributes).sort();
         const key = `${o.material.uuid}|${o.castShadow}|${o.receiveShadow}|${names.map(n => `${n}${g.attributes[n].itemSize}${g.attributes[n].array.constructor.name}${g.attributes[n].normalized}`).join(',')}`;

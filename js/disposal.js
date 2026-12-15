@@ -19,6 +19,20 @@ function pitDepressionAt(x, z) {
       return DISPOSAL_PIT.depth * (1 - Math.pow(t, 4));
     }
 
+// A rim stone's height: at least 3 cm of its lowest corner into the ground as drawn (groundDrawnAt), which
+// round the hole is the island mesh's straight cells, lower than the curve. Measured live before: one of the
+// 16 stones stood 0.8 cm clear of the ground at its lowest point.
+function pitStoneY(stone, sx, sz, y) {
+      if (typeof groundDrawnAt !== 'function') return y;
+      const p = stone.geometry.attributes.position, v = new THREE.Vector3();
+      let gap = Infinity;
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyEuler(stone.rotation);
+        gap = Math.min(gap, y + v.y - groundDrawnAt(sx + v.x, sz + v.z));
+      }
+      return gap > -0.03 ? y - gap - 0.03 : y;
+    }
+
 function buildDisposalPit3D() {
       if (!scene || pitGroup) return;
       const { x, z, r } = DISPOSAL_PIT;
@@ -31,8 +45,8 @@ function buildDisposalPit3D() {
         const a = (i / stones) * Math.PI * 2;
         const sx = x + Math.cos(a) * (r + 0.25), sz = z + Math.sin(a) * (r + 0.25);
         const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + (i % 3) * 0.06, 0), stoneMat);
-        s.position.set(sx, getAnalyticalGroundHeight(sx, sz) + 0.08, sz);
         s.rotation.set(i, i * 1.7, 0);
+        s.position.set(sx, pitStoneY(s, sx, sz, getAnalyticalGroundHeight(sx, sz) + 0.08), sz);
         s.castShadow = true;
         pitGroup.add(s);
       }

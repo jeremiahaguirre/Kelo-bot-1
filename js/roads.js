@@ -420,6 +420,54 @@ function refreshRoadSurfaces3D() {
       buildRoadSurfaces3D();
     }
 
+// The top of the drawn road and path surfaces at (x, z) (asphalt, paint, curbs, gravel, pavers: they are
+// laid 2-21 cm over the ground), or null where none is drawn. Read from the mesh's own triangles,
+// bucketed on a 2-unit grid once, so feet stand on exactly what is seen (Blender rule 3) for a few
+// array reads a call. Faces not seen from above (the curbs' fronts, any turned down) are not stood on.
+const ROAD_TOP_CELL = 2;
+let roadTopIndex = null;
+function roadSurfaceTopAt(x, z) {
+      const mesh = roadSurfaceMesh;
+      if (!mesh || !mesh.geometry || !mesh.geometry.attributes || !mesh.geometry.index) return null;
+      const geo = mesh.geometry;
+      if (!roadTopIndex || roadTopIndex.geo !== geo) {
+        const p = geo.attributes.position.array, ix = geo.index.array, cells = new Map(), tris = [];
+        for (let i = 0; i < ix.length; i += 3) {
+          const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3;
+          const ax = p[a], az = p[a + 2], bx = p[b], bz = p[b + 2], cx = p[c], cz = p[c + 2];
+          // (only faces drawn upward: the material is one-sided, so a face turned down is not seen from
+          // above, and a vertical one is a curb's front)
+          const up = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+          if (up < 1e-6) continue;
+          const t = tris.length;
+          tris.push(a, b, c);
+          const c0 = Math.floor(Math.min(ax, bx, cx) / ROAD_TOP_CELL), c1 = Math.floor(Math.max(ax, bx, cx) / ROAD_TOP_CELL);
+          const r0 = Math.floor(Math.min(az, bz, cz) / ROAD_TOP_CELL), r1 = Math.floor(Math.max(az, bz, cz) / ROAD_TOP_CELL);
+          for (let r = r0; r <= r1; r++) for (let q = c0; q <= c1; q++) {
+            const k = q * 100003 + r;
+            let l = cells.get(k);
+            if (!l) cells.set(k, l = []);
+            l.push(t);
+          }
+        }
+        roadTopIndex = { geo, cells, tris, p };
+      }
+      const I = roadTopIndex, l = I.cells.get(Math.floor(x / ROAD_TOP_CELL) * 100003 + Math.floor(z / ROAD_TOP_CELL));
+      if (!l) return null;
+      const p = I.p, my = mesh.position ? mesh.position.y : 0;
+      let top = null;
+      for (const t of l) {
+        const a = I.tris[t], b = I.tris[t + 1], c = I.tris[t + 2];
+        const ax = p[a], az = p[a + 2], bx = p[b], bz = p[b + 2], cx = p[c], cz = p[c + 2];
+        const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+        const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, w = 1 - u - v;
+        if (u < -1e-6 || v < -1e-6 || w < -1e-6) continue;
+        const y = u * p[a + 1] + v * p[b + 1] + w * p[c + 1] + my;
+        if (top === null || y > top) top = y;
+      }
+      return top;
+    }
+
 // --- Valley street lights (instanced poles/bulbs, pools, cones, pooled PointLights) ------------------
 // (Not the Shore Promenade: its landward edge is the shop fronts, whose awnings and canopies reach over
 // it, so a street lamp there stood inside the Bean & Byte, NetNode and Post Office fronts. Its lamps are
@@ -606,37 +654,63 @@ function updateValleyStreetLights() {
           L.poolLights[i].intensity = 0;
           L.poolLights[i].visible = false;
         }
+        if (L.slotOf) { L.slotOf.clear(); L.lamp.fill(-1); L.level.fill(0); L.lastT = 0; }
         return;
       }
 
+      // Which lamps get a real light: the nearest few to the camera. A lamp keeps its light (the same
+      // slot, never moved to another lamp while lit) and fades in and out over about half a second; a
+      // lamp that is lit stays wanted until another is clearly nearer (8 units of hysteresis), so walking
+      // past two lamps at the same distance does not swap them back and forth. Before, the six lights
+      // jumped to whichever six lamps ranked nearest each frame: a lamp snapped off and the next snapped
+      // on whenever the order changed, a flicker each time he walked past one (Jeremiah, 2026-12-15).
       const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
-      // The street lamps and the town's lampposts (valleyTownLamps) share the pool
-      const nAll = L.spots.length + valleyTownLamps.length;
-      const ranked = L.ranked;
+      // (the street lamps and the town's lampposts, valleyTownLamps, share the pool)
+      const nAll = L.spots.length + (typeof valleyTownLamps !== 'undefined' ? valleyTownLamps.length : 0);
+      const spotAt = i => (i < L.spots.length ? L.spots[i] : valleyTownLamps[i - L.spots.length]);
+      const ranked = L.ranked, N = L.poolLights.length, WANT = N - 1;
       while (ranked.length < nAll) ranked.push({ i: 0, d2: 0 });
       ranked.length = nAll;
+      if (!L.slotOf) { L.slotOf = new Map(); L.level = new Float32Array(N); L.lamp = new Int32Array(N).fill(-1); L.lastT = 0; }
+      const now = performance.now(), dt = Math.min(0.25, Math.max(0, (now - (L.lastT || now)) / 1000));
+      L.lastT = now;
       for (let i = 0; i < nAll; i++) {
-        const sp = i < L.spots.length ? L.spots[i] : valleyTownLamps[i - L.spots.length];
+        const sp = spotAt(i);
         const dx = sp.lx - cx, dy = (sp.lgy + (sp.h || 3.6)) - cy, dz = sp.lz - cz;
         ranked[i].i = i;
-        ranked[i].d2 = dx * dx + dy * dy + dz * dz;
+        // (a lamp already lit counts as 8 units nearer: it hands over only when another is clearly nearer)
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        ranked[i].d = d;
+        ranked[i].d2 = L.slotOf.has(i) && L.level[L.slotOf.get(i)] > 0 ? Math.max(0, d - 8) : d;
       }
       ranked.sort((a, b) => a.d2 - b.d2);
-
-      for (let i = 0; i < L.poolLights.length; i++) {
-        const pl = L.poolLights[i];
-        if (i >= ranked.length) { pl.intensity = 0; continue; }
-        const r = ranked[i];
-        const fade = Math.max(0, 1 - Math.max(0, Math.sqrt(r.d2) - 55) / 30);
-        const sp = r.i < L.spots.length ? L.spots[r.i] : valleyTownLamps[r.i - L.spots.length];
-        const cfg = sp.cfg || L.lampCfg;
+      const wanted = new Set();
+      for (let k = 0; k < Math.min(WANT, ranked.length); k++) wanted.add(ranked[k].i);
+      // a wanted lamp with no light takes a free slot; if none is free it waits for one to finish fading
+      // out (a light is never taken from a lamp while it still shines there)
+      for (let q = 0; q < ranked.length && q < WANT; q++) {
+        const i = ranked[q].i;
+        if (L.slotOf.has(i)) continue;
+        const k = L.lamp.indexOf(-1);
+        if (k < 0) break;
+        L.lamp[k] = i; L.level[k] = 0; L.slotOf.set(i, k);
+      }
+      const step = dt / 0.5;
+      for (let k = 0; k < N; k++) {
+        const pl = L.poolLights[k], i = L.lamp[k];
+        // Stays visible at intensity 0 when unused: flipping .visible changes the scene's light count, and
+        // every lit material recompiles its shader. They are hidden only in daylight, above.
+        pl.visible = true;
+        if (i < 0) { pl.intensity = 0; continue; }
+        L.level[k] = wanted.has(i) ? Math.min(1, L.level[k] + step) : Math.max(0, L.level[k] - step);
+        if (L.level[k] <= 0 && !wanted.has(i)) { L.slotOf.delete(i); L.lamp[k] = -1; pl.intensity = 0; continue; }
+        const sp = spotAt(i), r = ranked.find(q => q.i === i), cfg = sp.cfg || L.lampCfg;
+        const fade = Math.max(0, 1 - Math.max(0, r.d - 55) / 30);
         pl.position.set(sp.lx, sp.lgy + (sp.h || 3.6), sp.lz);
         pl.distance = cfg.distance;
-        // Stays visible at intensity 0 when far: flipping .visible changes the scene's light count, and
-        // every lit material recompiles its shader (a hitch each time a lamp crossed the fade threshold).
-        // They are hidden only in daylight, above, which changes the count once at dusk and dawn.
-        pl.intensity = cfg.intensity * glow * fade;
-        pl.visible = true;
+        // (eased, so the fade has no corner)
+        const e = L.level[k] * L.level[k] * (3 - 2 * L.level[k]);
+        pl.intensity = cfg.intensity * glow * fade * e;
       }
     }
 

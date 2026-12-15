@@ -946,11 +946,17 @@ function exploreDescribeSpot(pt, short) {
 
 // --- Places --------------------------------------------------------------------------------------
 // Each place: where to look and how to frame it (dist = how far back, pitch = how steeply down)
+// In LA (he is in the city: js/latrip.js phases 'la', 'leaving-la') the list is LA's places, and choosing one sends him
+// there; at home it is the home map's.
+function exploreInLA() {
+      return typeof laTripPhase === 'function' && ['la', 'leaving-la'].includes(laTripPhase()) && typeof laWorld !== 'undefined' && Boolean(laWorld && laWorld.places);
+    }
 function explorePlaces() {
       const out = [];
       const add = (group, id, icon, name, x, z, frame = {}) => {
         if (Number.isFinite(x) && Number.isFinite(z)) out.push({ group, id, icon, name, x, z, dist: 22, pitch: 0.6, yaw: 0, ...frame });
       };
+      if (exploreInLA()) { exploreLaPlaces(add); return out; }
       const loc = id => TOWN_LOCATIONS[id];
       const fromLoc = (group, id, frame) => { const l = loc(id); if (l) add(group, id, l.icon || '📍', l.name, l.x, l.z, frame); };
       add('Overview', 'valley', '⛰️', 'The whole valley', 0, -8, { dist: 82, pitch: 0.95 });
@@ -1003,23 +1009,8 @@ function explorePlaces() {
           const tc = tradeCounterSpot();
           if (tc) add('Los Angeles (Valley)', 'la-trade-counter', '🏪', tc.name || 'Trade Counter', tc.x, tc.z, { dist: 18, pitch: 0.6 });
         }
-        const laIcon = (id, name) => {
-          const s = `${id} ${name}`.toLowerCase();
-          if (s.includes('station')) return '🚆';
-          if (s.includes('stage') || s.includes('cast') || s.includes('studio')) return '🎬';
-          if (s.includes('wheel') || s.includes('coaster') || s.includes('pier') || s.includes('carousel')) return '🎡';
-          if (s.includes('beach') || s.includes('ocean') || s.includes('park')) return '🏖️';
-          if (s.includes('motor')) return '🚗';
-          if (s.includes('cafe') || s.includes('coffee')) return '☕';
-          if (s.includes('bank') || s.includes('office') || s.includes('tower')) return '🏢';
-          return '🛍️';
-        };
         if (typeof laWorld !== 'undefined' && laWorld && laWorld.places && typeof LA_ORIGIN !== 'undefined') {
-          add('Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { dist: 165, pitch: 0.9, laPlace: true });
-          Object.values(laWorld.places).forEach(pl => {
-            if (!pl || !pl.door) return;
-            add('Los Angeles', 'la-' + pl.id, laIcon(pl.id, pl.name || ''), pl.name || pl.id, LA_ORIGIN.x + pl.door.x, LA_ORIGIN.z + pl.door.z, { dist: 24, pitch: 0.65, laPlace: true });
-          });
+          exploreLaPlaces(add);
         } else if (typeof LA_LOTS !== 'undefined' && typeof laLotLocal === 'function' && typeof LA_ORIGIN !== 'undefined') {
           [
             ['sunsetThreads', 'Hollywood Blvd'],
@@ -1031,7 +1022,7 @@ function explorePlaces() {
           ].forEach(([key, label]) => {
             const lot = LA_LOTS.find(l => l.key === key);
             const b = lot ? laLotLocal(lot) : null;
-            if (b) add('Los Angeles', 'la-lot-' + key, laIcon(key, label), label, LA_ORIGIN.x + b.cx, LA_ORIGIN.z + b.cz, { dist: 38, pitch: 0.7, laNeedTrain: true });
+            if (b) add('Los Angeles', 'la-lot-' + key, exploreLaIcon(key, label), label, LA_ORIGIN.x + b.cx, LA_ORIGIN.z + b.cz, { dist: 38, pitch: 0.7, laNeedTrain: true });
           });
         } else if (typeof ensureLaLoaded === 'function') {
           ensureLaLoaded().then(() => {
@@ -1043,6 +1034,38 @@ function explorePlaces() {
       return out;
     }
 
+function exploreLaIcon(id, name) {
+      const s = `${id} ${name}`.toLowerCase();
+      if (s.includes('station')) return '🚆';
+      if (s.includes('stage') || s.includes('cast') || s.includes('studio') || s.includes('costume') || s.includes('backlot')) return '🎬';
+      if (s.includes('wheel') || s.includes('coaster') || s.includes('pier') || s.includes('carousel') || s.includes('arcade')) return '🎡';
+      if (s.includes('beach') || s.includes('ocean') || s.includes('park') || s.includes('surf')) return '🏖️';
+      if (s.includes('motor')) return '🚗';
+      if (s.includes('cafe') || s.includes('café') || s.includes('coffee') || s.includes('food') || s.includes('ice')) return '☕';
+      if (s.includes('bank') || s.includes('office') || s.includes('tower') || s.includes('penthouse') || s.includes('lounge') || s.includes('plaza')) return '🏢';
+      if (s.includes('star')) return '⭐';
+      return '🛍️';
+    }
+// LA's places (the doors he walks to), grouped by part of the city, A-Z; the footbridge is a way, not a place
+function exploreLaPlaces(add) {
+      if (typeof laWorld === 'undefined' || !laWorld || !laWorld.places || typeof LA_ORIGIN === 'undefined') return;
+      const inLA = exploreInLA();
+      add('Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { dist: 165, pitch: 0.9, laPlace: true });
+      const part = (id, name) => {
+        const s = `${id} ${name}`.toLowerCase();
+        if (/wheel|coaster|carousel|pier|arcade|food|pretzel|lemonade|tackle|ice ?cream|bike|surf|beach/.test(s)) return 'LA: pier & beach';
+        if (/studio|cast|costume|backlot|stage|star/.test(s)) return 'LA: studios & Hollywood';
+        if (/bank|office|tower|penthouse|lounge|plaza|cafe|café|park|station/.test(s)) return 'LA: downtown';
+        return 'LA: shops & more';
+      };
+      Object.values(laWorld.places).filter(pl => pl && pl.door && pl.id !== 'stationBridge')
+        .sort((a, b) => String(a.name || a.id).replace(/^the /i, '').localeCompare(String(b.name || b.id).replace(/^the /i, '')))
+        .forEach(pl => {
+          const nm = String(pl.name || pl.id);
+          add(inLA ? part(pl.id, nm) : 'Los Angeles', 'la-' + pl.id, exploreLaIcon(pl.id, nm), nm.replace(/^the /, 'The '), LA_ORIGIN.x + pl.door.x, LA_ORIGIN.z + pl.door.z,
+            { dist: 24, pitch: 0.65, laPlace: true, laId: pl.id });
+        });
+    }
 function exploreGoToPlace(id) {
       if (id === 'kelo') return exploreFlyToKelo();
       if (id === 'eyes' && typeof eyeCamStart === 'function') { exploreTogglePlaces(false); return eyeCamStart(); }
@@ -1055,6 +1078,19 @@ function exploreGoToPlace(id) {
           return;
         }
         exploreFlyTo(p);
+        // in LA: he goes there (on foot, or by Kuber when it is far; js/lalife.js laErrand)
+        if (p.laId && exploreInLA() && typeof laErrand === 'function') {
+          const nm = p.name;
+          const when = typeof laErrandWhere === 'function' ? laErrandWhere(p.laId) : 'now';
+          if (typeof laLifeNow !== 'undefined' && laLifeNow.at === p.laId && !laLifeNow.streetWalk && when === 'now') {
+            if (typeof showToast === 'function') showToast(`Kelo-1 is already at ${nm}`);
+          } else if (when === 'leaving') {
+            if (typeof showToast === 'function') showToast('Kelo-1 is on his way to the station to catch the train home');
+          } else {
+            laErrand(p.laId, false);
+            if (typeof showToast === 'function') showToast(when === 'after' ? `Kelo-1 will head to ${nm} when he has finished ${String(state.moodTitle || 'what he is doing').replace(/^./, c => c.toLowerCase())}` : `Kelo-1 is heading to ${nm}`);
+          }
+        }
       }
       exploreTogglePlaces(false);
     }

@@ -1,0 +1,99 @@
+# Runs only the tests a change affects. Each test file is listed in tests/test-map.json with the files it
+# reads (made by scripts/test-map.mjs); scripts/select-tests.mjs picks the tests whose files changed.
+# Every test runs when package.json, package-lock.json or the test tooling changes, once a week, and on
+# "Run workflow" with "Run every test" ticked. After the run, the map is checked against what the tests
+# really read, so a test that starts loading a new file can't be skipped by mistake later.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 9 * * 0'
+  workflow_dispatch:
+    inputs:
+      all:
+        description: 'Run every test'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The tests don't need Electron's 100 MB download
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Syntax check (every file, a few seconds)
+        run: for f in js/*.js desktop/*.js scripts/*.mjs scripts/*.cjs tests/*.js; do node --check "$f" || exit 1; done
+
+      - name: Duplicate top-level names (all game scripts share one scope)
+        run: |
+          dups=$(grep -ohE '^(function|const|let|var|class) [A-Za-z_$][A-Za-z0-9_$]*' js/*.js | awk '{print $2}' | sort | uniq -d)
+          if [ -n "$dups" ]; then echo "Declared in more than one js/*.js file:"; echo "$dups"; exit 1; fi
+
+      - name: Pick the tests this change affects
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+          RUN_ALL: ${{ github.event.inputs.all }}
+        run: |
+          if [ "$EVENT" = "schedule" ] || [ "$RUN_ALL" = "true" ]; then
+            node scripts/select-tests.mjs --all --summary "$GITHUB_STEP_SUMMARY" > picked.txt
+          elif [ "$EVENT" = "pull_request" ]; then
+            node scripts/select-tests.mjs --base "$PR_BASE" --summary "$GITHUB_STEP_SUMMARY" > picked.txt
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            node scripts/select-tests.mjs --all --summary "$GITHUB_STEP_SUMMARY" > picked.txt
+          else
+            node scripts/select-tests.mjs --base "$BEFORE" --summary "$GITHUB_STEP_SUMMARY" > picked.txt
+          fi
+          echo "count=$(grep -c . picked.txt || true)" >> "$GITHUB_OUTPUT"
+          if grep -qx 'tests/site-smoke.test.js' picked.txt; then echo "site=true" >> "$GITHUB_OUTPUT"; fi
+          cat picked.txt
+
+      - name: Install
+        if: steps.pick.outputs.count != '0'
+        run: npm ci
+
+      - name: Build the site (site-smoke checks the built copy)
+        if: steps.pick.outputs.site == 'true'
+        run: npm run build:site
+
+      - name: Run the picked tests
+        if: steps.pick.outputs.count != '0'
+        run: |
+          export KELO_TEST_TRACE_DIR="$RUNNER_TEMP/test-trace"
+          export NODE_OPTIONS="--require $GITHUB_WORKSPACE/scripts/test-trace.cjs"
+          node --test $(cat picked.txt)
+
+      - name: Check the test map against what the tests read
+        if: always() && steps.pick.outputs.count != '0'
+        run: |
+          if ! node scripts/test-map.mjs --check "$RUNNER_TEMP/test-trace"; then
+            node scripts/test-map.mjs --check "$RUNNER_TEMP/test-trace" --write > /dev/null || true
+            echo "The map with the missing files added (commit this as tests/test-map.json):"
+            git --no-pager diff tests/test-map.json
+            exit 1
+          fi

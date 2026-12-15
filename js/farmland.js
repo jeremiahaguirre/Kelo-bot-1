@@ -718,6 +718,39 @@ function farmTrackSegs() {
       if (S.id === 'west') { const g = farmGatePoint(), h = farmWorld(FARM_FIELD_ROAD_XM, FARM_HEADLAND_DM); segs.push([g.x, g.z, h.x, h.z, 4.8], [h.x, h.z, b.x, b.z, 4.8]); }
       return segs;
     }
+// The gravel as built, as [ax, az, bx, bz, width] (units): the lane as far as it is laid, then (once it is done) the
+// farm's tracks. One list for the mesh and for the grass, which keeps off it (js/realism.js grassBlockedAt);
+// kept until the site or the lane's progress changes, as the grass asks it for every cell it lays.
+const farmGravelCache = { key: '', segs: [] };
+function farmGravelSegs() {
+      const S = farmSite(), F = S && state.farm && state.farm.land;
+      if (!F || !(F.lane > 0)) return [];
+      const key = S.id + '|' + S.minX + '|' + S.minZ + '|' + F.lane;
+      if (farmGravelCache.key === key) return farmGravelCache.segs;
+      const segs = [];
+      const P = farmLanePoints(), L = farmLaneLength(), upto = F.lane * L;
+      let run = 0;
+      for (let i = 1; i < P.length; i++) {
+        const [ax, az] = P[i - 1], [bx, bz] = P[i], len = Math.hypot(bx - ax, bz - az);
+        if (run >= upto) break;
+        const k = Math.min(1, (upto - run) / len);
+        segs.push([ax, az, ax + (bx - ax) * k, az + (bz - az) * k, 4.8]);
+        run += len;
+      }
+      if (F.lane >= 1) segs.push(...farmTrackSegs());
+      farmGravelCache.key = key; farmGravelCache.segs = segs;
+      return segs;
+    }
+// On the gravel (within margin m units of its edge)
+function farmGravelAt(x, z, m) {
+      const segs = farmGravelSegs();
+      for (let i = 0; i < segs.length; i++) {
+        const [ax, az, bx, bz, w] = segs[i], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
+        if (Math.hypot(x - ax - dx * t, z - az - dz * t) < w / 2 + (m || 0)) return true;
+      }
+      return false;
+    }
 // The height of the ground as drawn (the farm's ground mesh, which runs straight between its grid lines), so what
 // lies on it (the lane and tracks) sits on what is seen; the worked-out height where that mesh isn't
 const farmShownRay = { rc: null, from: null, down: null };
@@ -738,17 +771,7 @@ function farmBuildLane() {
       if (farmLaneMesh) { farmGroup.remove(farmLaneMesh); farmLaneMesh.geometry.dispose(); farmLaneMesh = null; }
       const F = state.farm.land;
       if (F.lane <= 0) return;
-      const segs = [];
-      const P = farmLanePoints(), L = farmLaneLength(), upto = F.lane * L;
-      let run = 0;
-      for (let i = 1; i < P.length; i++) {
-        const [ax, az] = P[i - 1], [bx, bz] = P[i], len = Math.hypot(bx - ax, bz - az);
-        if (run >= upto) break;
-        const k = Math.min(1, (upto - run) / len);
-        segs.push([ax, az, ax + (bx - ax) * k, az + (bz - az) * k, 4.8]);
-        run += len;
-      }
-      if (F.lane >= 1) segs.push(...farmTrackSegs());
+      const segs = farmGravelSegs();
       const pos = [], idx = [];
       segs.forEach(([ax, az, bx, bz, w]) => {
         const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / (len || 1), uz = (bz - az) / (len || 1), nx = -uz * w / 2, nz = ux * w / 2;

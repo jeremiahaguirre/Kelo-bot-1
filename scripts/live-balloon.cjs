@@ -16,8 +16,11 @@ server.listen(PORT, async () => {
     const cdp = await p.context().newCDPSession(p); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
     const errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.goto(`http://localhost:${PORT}/?keloadult=1`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
+    if (process.env.DUMP) await p.evaluate(d => { window.DUMP = d.split('-').map(Number); }, process.env.DUMP);
     const out = await p.evaluate(async () => {
       decideNextAction = async () => {}; scheduleReturnHome = () => {};
+      // (his discoveries too: the probe drives without isBusy, so "I wonder what's over by..." took over the flight)
+      if (typeof noticeNewPlaces === 'function') noticeNewPlaces = async () => {};
       // (render replaced by a matrix update, as scripts/live-cabs.cjs does: drawn, the headless page ran 3-8 fps)
       renderer.render = () => { scene.updateMatrixWorld(); };
       for (let i = 0; i < 200 && !keloIsFree(); i++) await new Promise(r => setTimeout(r, 100));
@@ -32,7 +35,10 @@ server.listen(PORT, async () => {
       const tick = ts => { if (!window.BREC) return; requestAnimationFrame(tick);
         const cur = keloClip.cur, ph = cur && cur.A.name === 'drive' ? cur.phase : (state.riding === v.id ? 'ride' : null);
         if (!ph) return; scene.updateMatrixWorld();
-        const st = at('stand'), f = { ph, dt: prevT ? ts - prevT : 0, root: keloGroup.position.clone(), l: palm(keloLeftHand, keloLeftElbow), r: palm(keloRightHand, keloRightElbow), fl: W(keloLeftFoot), fr: W(keloRightFoot) };
+        const st = at('stand'), f = { ph, dt: prevT ? ts - prevT : 0, root: keloGroup.position.clone(), l: palm(keloLeftHand, keloLeftElbow), r: palm(keloRightHand, keloRightElbow), fl: W(keloLeftFoot), fr: W(keloRightFoot),
+          // (for DUMP: the climb's progress, the pedal and leg IK weights, the vehicle's position)
+          u: (() => { const m = vehicleMeshes[v.id], C = m && keloCabOf(m); return C ? C.climbU : null; })(), pw: keloIK.pedalW, lw: keloIK.legW, has: keloIK.pedalHas,
+          vp: vehicleMeshes[v.id] ? vehicleMeshes[v.id].position.clone() : null, t: cur ? cur.t : null };
         prevT = ts;
         if (ph === 'loop' || ph === 'ride') { const bg = at('blast_grip'), vg = at('vent_grip');
           f.grip = [bg ? Math.min(f.l.distanceTo(bg), f.r.distanceTo(bg)) : null, vg ? Math.min(f.l.distanceTo(vg), f.r.distanceTo(vg)) : null];
@@ -41,7 +47,7 @@ server.listen(PORT, async () => {
       window.BREC = true; requestAnimationFrame(tick);
       let dr; try { dr = await driveVehicle(v, { x: v.x + 20, z: v.z + 4 }, 'live check'); } catch (e) { dr = 'throw ' + e; }
       await new Promise(r => setTimeout(r, 3000)); window.BREC = false;
-      const cm = x => +(x / U * 100).toFixed(1), res = { dr: String(dr), n: F.length, phases: {}, snaps: [] };
+      const cm = x => +(x / U * 100).toFixed(1), res = { dr: String(dr), why: String(state.lastDriveFail || '') + ' | ' + String(state.speechBubble || '') + ' | at ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1) + ' balloon ' + v.x.toFixed(1) + ',' + v.z.toFixed(1), n: F.length, phases: {}, snaps: [] };
       const mv = (i, k) => F[i][k].distanceTo(F[i - 1][k]);
       for (let i = 1; i < F.length; i++) for (const k of ['root', 'l', 'r', 'fl', 'fr']) {
         const d = mv(i, k), P = res.phases[F[i].ph] || (res.phases[F[i].ph] = { n: 0 }); P.n += k === 'root' ? 1 : 0;
@@ -52,9 +58,13 @@ server.listen(PORT, async () => {
       for (const P of Object.values(res.phases)) for (const k of ['root', 'l', 'r', 'fl', 'fr']) if (P[k]) P[k] = cm(P[k][0]) + '@' + P[k][1] + '/' + P[k][2] + 'ms';
       const fly = F.filter(f => f.grip), med = a => { const s = a.filter(x => x !== null).sort((x, y) => x - y); return s.length ? cm(s[s.length >> 1]) + '/' + cm(s[s.length - 1]) : '-'; };
       res.fly = { n: fly.length, blast: med(fly.map(f => f.grip[0])), vent: med(fly.map(f => f.grip[1])), sole: med(fly.map(f => f.sole)), soleMin: fly.length ? cm(Math.min(...fly.map(f => f.sole))) : '-', across: med(fly.map(f => f.across)) };
+      // (DUMP=from-to: those frames, cm, for a snap's cause)
+      if (window.DUMP) { const [a, b] = window.DUMP; res.dump = F.slice(a, b).map((f, k) => { const i = a + k, p = F[i - 1]; const r = x => x ? [x.x, x.y, x.z].map(c => +(c / U * 100).toFixed(1)) : null;
+        return [i, f.ph, f.u === null ? null : +f.u.toFixed(3), f.t === null ? null : +f.t.toFixed(2), +f.pw.toFixed(2), +f.lw.toFixed(2), f.has, 'root', r(f.root), 'fl', r(f.fl), 'fr', r(f.fr), 'veh', r(f.vp), p ? cm(f.fl.distanceTo(p.fl)) : null]; }); }
       res.order = F.reduce((a, f) => (a[a.length - 1] !== f.ph && a.push(f.ph), a), []).join('>');
       return res;
     });
+    if (out.dump) { out.dump.forEach(r => console.log('  ' + JSON.stringify(r))); delete out.dump; }
     console.log('run ' + (run + 1) + ' ' + JSON.stringify(out));
     console.log('page errors ' + errs.length + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
     await b.close();

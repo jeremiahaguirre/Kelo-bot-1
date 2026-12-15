@@ -597,6 +597,28 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     assert.ok(r.endGap < 1, `ends where the driving code stood him: ${r.endGap.toFixed(2)} cm across`);
   });
 
+  // (live, trial 2026-12-15, the balloon: for the first 40 frames of boarding his feet were left to the walking leg IK
+  // while it faded out, js/kelo-ik.js ran keloApplyPedals only once its own weight was up, and that weight only rises
+  // inside it; then both feet jumped 21-30 cm a frame to the climb, already 14% of the way up)
+  for (const file of ['dumptruck', 'balloon']) it(file + ' (adult): his feet are on the climb from the first frames he gets on', { skip: cabSkip(file) }, () => {
+    const ctx = setup('?keloadult=1', file);
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      const gaps = []; const f0 = frame;
+      frame = function (tag) { f0(tag);
+        if (tag !== 'in' || !state.riding) return;
+        const T = keloCabFeetTargets(); if (!T) { gaps.push(-1); return; }
+        const leg = (KELO_THIGH + KELO_SHIN) * (T.maxR || 0.985);
+        // (a target out of his reach: as near as his leg gets to it)
+        const reach = (hip, t) => { const h = W(hip), d = t.clone().sub(h), n = d.length(); return n > leg ? h.add(d.multiplyScalar(leg / n)) : t.clone(); };
+        gaps.push(Math.max(W(keloLeftFoot).distanceTo(reach(keloLeftLeg, T.L)), W(keloRightFoot).distanceTo(reach(keloRightLeg, T.R))) / PU * 100); };
+      rideAll(0);
+      const first = gaps.slice(10, 90);
+      return JSON.stringify({ max: Math.max(...first), at: 10 + first.indexOf(Math.max(...first)) });
+    })()`));
+    console.log('# CAB ' + file + ' boarding: feet off the climb up to ' + r.max.toFixed(1) + ' cm (frame ' + r.at + ')');
+    assert.ok(r.max < 2, `a foot ${r.max.toFixed(1)} cm off the climb at boarding frame ${r.at}`);
+  });
+
   it('a truck without anchors (no GLB yet) is placed exactly as before', () => {
     const ctx = setup('');
     const r = JSON.parse(runInCtx(ctx, `(() => {

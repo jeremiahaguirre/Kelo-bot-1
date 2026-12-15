@@ -354,8 +354,10 @@ function keloApplyIK(t, dt, ctx) {
         _ikQk.copy(hip.quaternion).multiply(knee.quaternion).invert();
         foot.quaternion.copy(_ikQk.multiply(want));
       }
-      // (just out of a seat: his feet leave the pedals over a moment, not in one frame)
-      if (K.pedalW >= 0.002) keloApplyPedals(dt, ctx, legs, toLocal);
+      // (just out of a seat: his feet leave the pedals over a moment, not in one frame; and getting on or off, while
+      // this leg IK fades: his feet go onto the climb from where they stand. Only once pedalW was up, which only rises in
+      // keloApplyPedals, the climb waited 40 frames for this IK to fade out and both feet jumped 21-30 cm a frame live)
+      if (K.pedalW >= 0.002 || ctx.riding || onCabStep) keloApplyPedals(dt, ctx, legs, toLocal);
       keloApplyReach(t, dt, ctx);
     }
 
@@ -369,7 +371,9 @@ function keloApplyPedals(dt, ctx, legs, toLocal) {
       // (never the code-made pedals in a cab that has its own: while he climbs in his feet are on the steps)
       const own = ctx.riding && typeof keloCabRiding === 'function' && keloCabRiding();
       const peds = !feet && !own && cab && cab.pedals && cab.pedals.length >= 2 ? cab.pedals : null;
-      K.pedalW = dampTo(K.pedalW, peds || feet ? 1 : 0, peds || feet ? 8 : 10, dt);
+      // (a cab climb's targets start where his feet are: taken at once; eased in, the feet lagged the climb by up to
+      // 10 cm over its first half second)
+      K.pedalW = feet && feet.climb ? 1 : dampTo(K.pedalW, peds || feet ? 1 : 0, peds || feet ? 8 : 10, dt);
       if (K.pedalW < 0.002) { K.pedalHas = false; return; }
       // world ankle targets and each sole's tilt; with neither (he has just got out) the last ones, fading
       // out (they used to be dropped in one frame: his legs jumped off the pedals)

@@ -627,7 +627,8 @@ function keloCabFeetTargets() {
 // on the way; in, from where his feet stood to the pedals and heel rest; out, the reverse, to the ground where
 // the driving code stands him. World ankle targets, like the driving ones.
 const _kcbHipW = new THREE.Vector3();
-const _kcbClimb = { L: new THREE.Vector3(), R: new THREE.Vector3(), maxR: 0.998 }, _kcbA = new THREE.Vector3(), _kcbB = new THREE.Vector3(), _kcbHip = new THREE.Vector3();
+// (climb: they start where his feet stand, so js/kelo-ik.js keloApplyPedals takes them at full weight at once)
+const _kcbClimb = { L: new THREE.Vector3(), R: new THREE.Vector3(), maxR: 0.998, climb: true }, _kcbA = new THREE.Vector3(), _kcbB = new THREE.Vector3(), _kcbHip = new THREE.Vector3();
 function keloCabClimbFeet(dir, C) {
       const ank = KELO_IK.ankle, yaw = keloGroup.rotation.y, hx = typeof keloLeftLeg !== 'undefined' && keloLeftLeg ? keloLeftLeg.position.x : -0.13;
       // the stations each foot stands at: [start, tread 1..n, end] (world), his hip spread across his own facing

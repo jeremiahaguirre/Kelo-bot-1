@@ -1,11 +1,11 @@
 # The rowboat (js/gearmodels.js rowboatModel).
 # blender -b --python tools/blender/vehicles/rowboat.py  ->  assets/models/vehicles/rowboat.glb
 #
-# Sizes (metres; 1.6 units a metre). Reference: Lowe V1260 (12 ft): 3.68 m long (the size used by
-# tests/vehicle-glb.test.js; its listed beam is 1.52 m). The drawn boat is 4.6 x 1.7 x 0.75 units scaled by
-# ROWBOAT_SCALE (3.68 * 1.6 / 4.6), so one drawn unit is 0.8 m here: hull 3.68 m long, 1.36 m beam over the hull,
-# 0.6 m deep amidships. The beam stays the drawn one (1.36 m, not the V1260's 1.52 m): the oarlocks are the drawn
-# oars' pivots and the oar grips are where Kelo-1's hands reach from the rowing thwart (ROWBOAT_LOCK_X).
+# Sizes (metres; 1.6 units a metre). Reference: Lowe V1260 (12 ft): 3.68 m long, 1.52 m beam. The drawn boat is
+# 4.6 x 1.9 x 0.75 units scaled by ROWBOAT_SCALE (3.68 * 1.6 / 4.6), so one drawn unit is 0.8 m here: hull 3.68 m
+# long, 1.52 m beam, 0.6 m deep amidships. The oarlocks are on the gunwales (ROWBOAT_LOCK_Z), the oar grips where
+# Kelo-1's hands reach from the rowing thwart (the oars' inboard ends reach in from the gunwales).
+# Parked, the game ships the oars inside the hull (js/gearmodels.js rowboatOarPose); here they are at the oarlocks.
 #
 # Moving parts: oarL (s = +1, Kelo's left, z +0.64) and oarR (z -0.64) turn on the oarlocks, as the drawn oars do
 # (js/vehicles.js sets their rotation each frame); their grips are mark_grip_L / mark_grip_R inside them.
@@ -20,7 +20,7 @@ import math
 
 U = 1.6
 S = 3.68 / 4.6                    # metres per drawn unit (ROWBOAT_SCALE / 1.6)
-LEN, BEAM, DEPTH, SHEER, LIFT = 4.6 * S, 1.7 * S, 0.75 * S, 0.25 * S, 0.35 * S
+LEN, BEAM, DEPTH, SHEER, LIFT = 4.6 * S, 1.9 * S, 0.75 * S, 0.25 * S, 0.35 * S
 NX, NU = 32, 12
 
 reset()
@@ -142,12 +142,12 @@ for k in range(-2, 3):
 
 # thwarts (as drawn: x -0.9 the rowing thwart, 1.3 drawn units across; x 0.5 the bow thwart, 1.45 across)
 TH_Y, TH_H = (0.05 + LIFT / S * 0.2) * S, 0.07 * S
-for nm, x, w in (('thwart_rowing', -0.9, 1.3), ('thwart_bow', 0.5, 1.45)):
+for nm, x, w in (('thwart_rowing', -0.9, 1.45), ('thwart_bow', 0.5, 1.62)):
     box(nm, (0.32 * S, TH_H, w * S), (x * S, TH_Y, 0), thwart, body, bevel=0.01)
 CUSHION = TH_Y + TH_H / 2
 
 # oarlocks: a socket on the gunwale and the ring the oar turns in, at ROWBOAT_LOCK_X
-LOCK_X, LOCK_Y, LOCK_Z = -0.09 * S, 0.52 * S, 0.8 * S
+LOCK_X, LOCK_Y, LOCK_Z = -0.09 * S, 0.52 * S, 0.9 * S   # ROWBOAT_LOCK_X / ROWBOAT_LOCK_Z
 for s in (-1, 1):
     z = s * LOCK_Z
     _, _, gtop, _, _ = station(round((LOCK_X / LEN + 0.5) * NX))
@@ -176,14 +176,14 @@ def blade(parent, a, b, width, thick):
 # the oars: s = +1 is Kelo-1's left (oarL). Modelled in the oar's own frame round the oarlock pivot, as drawn
 for s, nm in ((1, 'L'), (-1, 'R')):
     oar = empty('oar' + nm, (LOCK_X, LOCK_Y, s * LOCK_Z))
-    rod('shaft', (-0.38 * S, 0.22 * S, -s * 0.57 * S), (0.95 * S, -0.56 * S, s * 1.45 * S), 0.04 * S, oarw, oar, 10)
-    rod('grip', (-0.24 * S, 0.14 * S, -s * 0.36 * S), (-0.40 * S, 0.23 * S, -s * 0.60 * S), 0.046 * S, rubber, oar, 10)
+    rod('shaft', (-0.38 * S, 0.22 * S, -s * 0.67 * S), (0.95 * S, -0.56 * S, s * 1.45 * S), 0.04 * S, oarw, oar, 10)
+    rod('grip', (-0.24 * S, 0.14 * S, -s * 0.46 * S), (-0.40 * S, 0.23 * S, -s * 0.70 * S), 0.046 * S, rubber, oar, 10)
     # the blade: on the shaft's line, from its end outward (the drawn blade sits 0.13 of the shaft beyond the
     # end, turned off the shaft's line; here it is the shaft's own continuation, flat to the water)
-    a, b = Vector((-0.38 * S, 0.22 * S, -s * 0.57 * S)), Vector((0.95 * S, -0.56 * S, s * 1.45 * S))
-    blade(oar, b - (b - a).normalized() * 0.04, b + (b - a).normalized() * 0.5, 0.16, 0.024)
+    a, b = Vector((-0.38 * S, 0.22 * S, -s * 0.67 * S)), Vector((0.95 * S, -0.56 * S, s * 1.45 * S))
+    blade(oar, b - (b - a).normalized() * 0.05 * S, b + (b - a).normalized() * 0.575 * S, 0.2 * S, 0.03 * S)   # ROWBOAT_BLADE
     # the hand grip (the drawn oar's userData.gripOffset)
-    empty('mark_grip_' + nm, (-0.32 * S, 0.19 * S, -s * 0.48 * S), parent=oar)
+    empty('mark_grip_' + nm, (-0.32 * S, 0.19 * S, -s * 0.58 * S), parent=oar)
 
 # Kelo-1 seated on the rowing thwart (the drawn userData.seat: x -0.9, y 0.13 drawn units, less KELO_SIT_OFFSET)
 SX = -0.9 * S

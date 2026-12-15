@@ -75,3 +75,33 @@ describe('rowboat: the oars row', () => {
     assert.equal(last.dip, 0);
   });
 });
+
+// Parked, the real rowboat's oars are shipped inside the hull (js/gearmodels.js rowboatOarPose); with Kelo-1 aboard they
+// are back on the oarlocks, at rest when the boat is still
+describe('rowboat: oars shipped when parked', () => {
+  it('vehicleRideFrame ships them on a parked boat and puts them on the oarlocks when he is aboard', async () => {
+    const THREE = await import('three');
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/items3d.js', 'js/gearmodels.js', 'js/vehicles.js'], { THREE: { ...THREE } });
+    runInCtx(ctx, `${DAMP_TO}\nfunction renderVehicles3D() {}\nfunction renderAllUI() {}`);
+    const r = runInCtx(ctx, `(() => {
+      state.vehicles = [{ id: 'row-1', name: 'A small rowboat', kind: 'boat', x: 0, z: 20, rotY: 0, load: 0, fuel: 100, wear: 0 }];
+      const w = rowboatModel(), boat = new THREE.Group(); w.userData.mini.scale.setScalar(1); boat.add(w);
+      Object.assign(boat.userData, w.userData); boat.position.set(0, WATER_LEVEL, 20); new THREE.Scene().add(boat);
+      vehicleMeshes['row-1'] = boat;
+      const L = w.userData.oarL, at = () => ({ stowed: L.position.distanceTo(L.userData.stowPos) < 1e-9 && L.quaternion.angleTo(L.userData.stowQuat) < 1e-6,
+        rest: L.position.distanceTo(L.userData.restPos) < 1e-9 && L.quaternion.angleTo(new THREE.Quaternion()) < 1e-6 });
+      const out = { built: at() };
+      L.position.copy(L.userData.restPos); L.rotation.set(0, 0, 0);
+      let t = 1000; const frame = () => { t += 1000 / 60; vehicleRideFrame(t); };
+      frame(); frame(); out.parked = at();
+      state.riding = 'row-1'; frame(); frame(); out.aboard = at();
+      state.riding = null; frame(); frame(); out.left = at();
+      return out;
+    })()`);
+    const o = JSON.parse(JSON.stringify(r));
+    assert.deepEqual(o.built, { stowed: true, rest: false }, 'built shipped');
+    assert.deepEqual(o.parked, { stowed: true, rest: false }, 'shipped while parked');
+    assert.deepEqual(o.aboard, { stowed: false, rest: true }, 'on the oarlocks with him aboard');
+    assert.deepEqual(o.left, { stowed: true, rest: false }, 'shipped again when he leaves it');
+  });
+});

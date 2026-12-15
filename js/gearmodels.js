@@ -255,8 +255,21 @@ function hullGeometry(len, beam, depth, sheer) {
 
 const ROWBOAT_SCALE = 3.68 * 1.6 / 4.6;   // 12 ft over the 4.6-unit hull drawn below
 const ROWBOAT_LOCK_X = -0.09;              // the oarlocks' x on the drawn hull (rowboatModel)
+const ROWBOAT_LOCK_Z = 0.9;                // and their z: on the gunwales (half beam 0.95 drawn units)
+const ROWBOAT_BLADE = { len: 0.625, lap: 0.05 };   // the blade's length along the shaft, and how far it overlaps the shaft's end
+const ROWBOAT_STOW = { tipX: -1.85, y: 0.2, z: 0.45 }; // shipped oars: blade tip x, shaft height (on the thwarts), z each side
+// The oars at the oarlocks (stowed = false: rowing, or ready to row) or shipped inside the hull (stowed = true: parked)
+function rowboatOarPose(u, stowed) {
+      [u && u.oarL, u && u.oarR].forEach(oar => {
+        if (!oar) return;
+        const d = oar.userData || {};
+        if (stowed && d.stowPos) { oar.position.copy(d.stowPos); oar.quaternion.copy(d.stowQuat); return; }
+        if (d.restPos) oar.position.copy(d.restPos);
+        oar.rotation.set(0, 0, 0);
+      });
+    }
 function rowboatModel() {
-      const len = 4.6, beam = 1.7, depth = 0.75, sheer = 0.25, lift = 0.35;
+      const len = 4.6, beam = 1.9, depth = 0.75, sheer = 0.25, lift = 0.35;
       const b = group();
       const geo = hullGeometry(len, beam, depth, sheer);
       b.add(at(gMatSet(mesh(geo, 0xf8fafc, { side: THREE.FrontSide }), null, { top: 0.8, dirt: 0.25, wear: 0.35 }), 0, lift, 0));
@@ -303,30 +316,44 @@ function rowboatModel() {
         for (let k = -2; k <= 2; k++) b.add(at(gMatSet(mesh(new THREE.BoxGeometry(len * 0.7, 0.012, 0.025), 0x7c5230), null, { top: 0.5, dirt: 0.3, wear: 0.3 }), 0, floorY + 0.007, k * 0.12));
       }
       // Thwarts (seats), oarlocks and a pair of pivoted oars (s = +1 is Kelo-1's left, s = -1 his right)
-      [[-0.9, 1.3], [0.5, 1.45]].forEach(([x, w]) => b.add(at(gMatSet(mesh(gRBox(0.32, 0.07, w, 0.02), 0xa16207), null, { top: 0.6, dirt: 0.2, wear: 0.45 }), x, 0.05 + lift * 0.2, 0)));
-      // The oarlocks sit ROWBOAT_LOCK_X along the hull: with the boat scaled up to 12 ft (below) the oar grips
-      // land where his hands reach from the rowing thwart (x -0.9), as far in front of his shoulders as they
-      // were on the smaller boat (0.63 units), not stretched past the end of his arms
+      [[-0.9, 1.45], [0.5, 1.62]].forEach(([x, w]) => b.add(at(gMatSet(mesh(gRBox(0.32, 0.07, w, 0.02), 0xa16207), null, { top: 0.6, dirt: 0.2, wear: 0.45 }), x, 0.05 + lift * 0.2, 0)));
+      // The oarlocks sit ROWBOAT_LOCK_X along the hull, on the gunwales (ROWBOAT_LOCK_Z): with the boat scaled up to
+      // 12 ft (below) the oar grips land where his hands reach from the rowing thwart (x -0.9), as far in front of his
+      // shoulders as they were on the smaller boat (0.63 units), not stretched past the end of his arms. The grips
+      // stay 0.32 drawn units either side of the middle (the oars' inboard ends reach in from the wider gunwales).
       const lockX = ROWBOAT_LOCK_X;
       let oarL = null, oarR = null;
       [-1, 1].forEach(s => {
-        const oar = at(group(), lockX, 0.52, s * 0.8);
-        oar.add(gMatSet(rod([-0.38, 0.22, -s * 0.57], [0.95, -0.56, s * 1.45], 0.04, 0xd6a35c), null, { top: 0.8, dirt: 0.15, wear: 0.3 }));
-        oar.add(gMatSet(rod([-0.24, 0.14, -s * 0.36], [-0.40, 0.23, -s * 0.60], 0.046, 0x334155), 'rubber:334155'));
-        const blade = gMatSet(mesh(gRBox(0.55, 0.03, 0.2, 0.01), 0xd6a35c), null, { top: 0.8, dirt: 0.15, wear: 0.3 });
-        blade.rotation.y = Math.atan2(-0.95, 1.45) * s + Math.PI / 2;
-        blade.rotation.z = 0.25;
-        oar.add(at(blade, 1.12, -0.66, s * 1.71));
-        oar.userData.gripOffset = new THREE.Vector3(-0.32, 0.19, -s * 0.48);
+        const oar = at(group(), lockX, 0.52, s * ROWBOAT_LOCK_Z);
+        const A = new THREE.Vector3(-0.38, 0.22, -s * 0.67), B = new THREE.Vector3(0.95, -0.56, s * 1.45);
+        oar.add(gMatSet(rod(A.toArray(), B.toArray(), 0.04, 0xd6a35c), null, { top: 0.8, dirt: 0.15, wear: 0.3 }));
+        oar.add(gMatSet(rod([-0.24, 0.14, -s * 0.46], [-0.40, 0.23, -s * 0.70], 0.046, 0x334155), 'rubber:334155'));
+        // the blade continues the shaft, level across (as tools/blender/vehicles/rowboat.py)
+        const dir = B.clone().sub(A).normalize(), across = dir.clone().cross(new THREE.Vector3(0, 1, 0)).normalize(), up = across.clone().cross(dir);
+        const blade = gMatSet(mesh(gRBox(ROWBOAT_BLADE.len, 0.03, 0.2, 0.01), 0xd6a35c), null, { top: 0.8, dirt: 0.15, wear: 0.3 });
+        blade.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(dir, up, across));
+        blade.position.copy(B).addScaledVector(dir, ROWBOAT_BLADE.len / 2 - ROWBOAT_BLADE.lap);
+        oar.add(blade);
+        oar.userData.gripOffset = new THREE.Vector3(-0.32, 0.19, -s * 0.58);
+        // Shipped (parked): drawn in through the oarlock and laid fore and aft on the thwarts, blade aft, so the oars stay
+        // inside the hull and clear of the next boat at the dock (rowboatOarPose; at the oarlock again when he rows)
+        const tip = B.clone().addScaledVector(dir, ROWBOAT_BLADE.len - ROWBOAT_BLADE.lap), L = tip.distanceTo(A);
+        const R = new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1))
+          .multiply(new THREE.Matrix4().makeBasis(dir, up, across).transpose());
+        const stowQuat = new THREE.Quaternion().setFromRotationMatrix(R);
+        const Aw = new THREE.Vector3(ROWBOAT_STOW.tipX + L, ROWBOAT_STOW.y, s * ROWBOAT_STOW.z);
+        oar.userData.restPos = oar.position.clone();
+        oar.userData.stowPos = Aw.sub(A.clone().applyQuaternion(stowQuat));
+        oar.userData.stowQuat = stowQuat;
         b.add(oar);
         if (s === 1) oarL = oar; else oarR = oar;
-        b.add(at(gMatSet(mesh(new THREE.TorusGeometry(0.06, 0.015, 6, 12), 0x64748b, { metalness: 0.8 }), 'steel:64748b'), lockX, 0.56, s * 0.8));
+        b.add(at(gMatSet(mesh(new THREE.TorusGeometry(0.06, 0.015, 6, 12), 0x64748b, { metalness: 0.8 }), 'steel:64748b'), lockX, 0.56, s * ROWBOAT_LOCK_Z));
       });
-      // Real size: a 12 ft rowboat (Lowe V1260: 3.68 m long, 1.52 m beam; Crestliner CRV 1257: 1.45 m). Drawn above
-      // 2.875 m long, the whole boat (hull, seats, oarlocks, oars and their hand grips) is scaled up together to
-      // 3.68 m: 1.36 m beam, 0.6 m deep
+      // Real size: a 12 ft rowboat, Lowe V1260 (3.68 m long, 1.52 m beam). Drawn above 4.6 x 1.9 units, the whole boat
+      // (hull, seats, oarlocks, oars and their hand grips) is scaled up together to 3.68 m: 1.52 m beam, 0.6 m deep
       const k = ROWBOAT_SCALE;
       b.scale.setScalar(k);
+      rowboatOarPose({ oarL, oarR }, true);
       return miniature(b, { seat: { x: -0.9 * k, y: 0.13 * k - KELO_SIT_OFFSET, z: 0 }, oarL, oarR });
     }
 

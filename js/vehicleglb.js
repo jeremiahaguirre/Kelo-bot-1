@@ -156,6 +156,14 @@ function vglbPlan(wrap, glbRoot) {
       const mini = wrap.userData.mini, body = mini && mini.children[0];
       if (!mini || !body) return null;
       const D = vglbDrawnParts(wrap), plan = [], used = new Set();
+      // parts with a rest pose of their own (the rowboat's oars are built shipped inside the hull: js/gearmodels.js
+      // rowboatOarPose) are matched at rest, then put back
+      const moved = Object.values(D.named).filter(o => o.userData && o.userData.restPos).map(o => ({ o, p: o.position.clone(), q: o.quaternion.clone() }));
+      moved.forEach(({ o }) => { o.position.copy(o.userData.restPos); o.quaternion.identity(); });
+      try { return vglbPlanParts(glbRoot, D, plan, used, mini, body); }
+      finally { moved.forEach(({ o, p, q }) => { o.position.copy(p); o.quaternion.copy(q); }); mini.updateMatrixWorld(true); }
+    }
+function vglbPlanParts(glbRoot, D, plan, used, mini, body) {
       for (const g of vglbPartNodes(glbRoot)) {
         if (g.role === 'marker') continue;
         let target = null;

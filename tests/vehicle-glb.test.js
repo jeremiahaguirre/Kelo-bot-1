@@ -259,6 +259,20 @@ const MODELS = {
     // opened out here: 3.1 m over them)
     size: { len: [5.85, 5.95], height: [3.15, 3.25], width: [2.55, 3.35] }
   },
+  'dozer.glb': {
+    builder: 'rwDozerModel',
+    // js/heavymodels.js hvDozerModel scaled by D6_DIM.k (1.15): the blade on its trunnions, the sprockets, the door
+    pivots: {
+      blade: [0.15 * 1.15, 0.4 * 1.15, 0], wheel_SL: [-0.82 * 1.15, 1.08 * 1.15, -1.04], wheel_SR: [-0.82 * 1.15, 1.08 * 1.15, 1.04],
+      door: [-1.37 * 1.15, 0, -0.71 * 1.15], seat: [-0.8 * 1.15, 1.88 - 0.3 / U, 0]
+    },
+    minY: -0.1, // the grousers bite 0.09 m into the ground, as in the drawn model
+    // Cat D6/D6 XE technical specifications (AEXQ2470): 5.44 m long with the SU blade and drawbar, 3.19 m to the cab
+    // top (the beacon stands over it), SU blade 3.31 m wide (2.69 m over the tracks)
+    size: { len: [5.4, 5.48], height: [3.15, 3.45], width: [3.27, 3.33] },
+    meshTop: { name: 'body_paint_yellow_cap', range: [3.15, 3.22] },
+    headroom: { cushion: 1.88, cabTop: 2.99 }
+  },
   'bike.glb': {
     builder: 'bicycleModel',
     pivots: { wheel_F: [0.85 / U, 0.346, 0], wheel_R: [-0.85 / U, 0.346, 0], seat: [-0.35 / U, 1.2 / U, 0] },
@@ -551,6 +565,10 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     // dial; no pedals
     'paver.glb': { floor: 1.55, cushion: 2.0, roof: 3.1, cabX: [-1.95, -0.75], cabZ: -0.75, halfW: 1.275, belt: 2.45, hFloor: [0.5, 0.6], wheelR: [0.17, 0.19],
       pedals: [], hands: ['propel_grip', 'screed_grip'] },
+    // Cat D6 (est. from pictures): the seat between two armrest consoles, the steering/direction joystick on the left,
+    // the blade joystick on the right, decelerator and brake pedals; a dozer's seat sits low over its floor
+    'dozer.glb': { floor: 1.5525, cushion: 1.88, roof: 2.99, cabX: [-1.633, -0.184], halfW: 0.805, belt: 1.6, hFloor: [0.4, 0.55],
+      pedals: ['decel', 'brake'], hands: ['steer_grip', 'blade_grip'] },
     'tandemroller.glb': { floor: 1.23, cushion: 2.61 / U, roof: 2.72, cabX: [-0.25, 0.85], halfW: 0.55, belt: 1.665, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {

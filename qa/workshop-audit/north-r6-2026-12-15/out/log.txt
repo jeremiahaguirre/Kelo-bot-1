@@ -1,0 +1,127 @@
+[39s] pre {"floor":4,"building":"north","miss0":["plywood","vbit","clamps","spoilboard","dustHose","safetyGlasses","earDefenders"],"ready":true,"missAfter":[]}
+[43s] {"done":false,"n":0,"mood":"Walking to the Stand-up electric scooter","floor":null,"y":null,"flY":0.05}
+[83s] {"done":false,"n":0,"mood":"Practising riding the bike (run 1 of 2)","floor":null,"y":null,"flY":0.05}
+[174s] {"done":false,"n":0,"mood":"Bringing the bike home","floor":null,"y":null,"flY":0.05}
+[233s] {"done":false,"n":1,"last":["fetch",192644],"mood":"Retrieving the 4x8 sheet of Baltic birch plywood from the Storehouse","floor":null,"y":null,"flY":0.05}
+[267s] {"done":false,"n":1,"last":["fetch",192644],"mood":"Ordering A 4x8 sheet of Baltic birch plywood on AS/RS (BAY A-07)","floor":null,"y":0.221018244000009,"flY":0.05}
+[270s] {"done":false,"n":1,"last":["fetch",192644],"mood":"Retrieving A 4x8 sheet of Baltic birch plywood from BAY A-07...","floor":null,"y":0.221018244000009,"flY":0.05}
+[273s] {"done":false,"n":1,"last":["fetch",192644],"mood":"A 4x8 sheet of Baltic birch plywood arriving on conveyor belt (BAY A-07)","floor":null,"y":0.221018244000009,"flY":0.05}
+[277s] {"done":false,"n":1,"last":["fetch",192644],"mood":"A 4x8 sheet of Baltic birch plywood arrived at pickup!","floor":null,"y":0.221018244000009,"flY":0.05}
+[287s] {"done":false,"n":1,"last":["fetch",192644],"mood":"Retrieving the 60-degree V-bit from the Storehouse","floor":null,"y":0.10314703186927786,"flY":0.05}
+[290s] {"done":false,"n":1,"last":["fetch",192644],"mood":"Ordering A 60-degree V-bit on AS/RS (BAY A-06)","floor":null,"y":0.221018244000009,"flY":0.05}
+[293s] {"done":false,"n":1,"last":["fetch",192644],"mood":"Retrieving A 60-degree V-bit from BAY A-06...","floor":null,"y":0.221018244000009,"flY":0.05}
+[297s] {"done":false,"n":1,"last":["fetch",192644],"mood":"A 60-degree V-bit arriving on conveyor belt (BAY A-06)","floor":null,"y":0.221018244000009,"flY":0.05}
+[301s] {"done":false,"n":1,"last":["fetch",192644],"mood":"A 60-degree V-bit arrived at pickup!","floor":null,"y":0.221018244000009,"flY":0.05}
+[312s] {"done":false,"n":1,"last":["fetch",192644],"mood":"Retrieving the set of hold-down clamps from the Storehouse","floor":null,"y":0.10314703186927786,"flY":0.05}
+[318s] {"done":false,"n":1,"last":["fetch",192644],"mood":"Retrieving A set of hold-down clamps from BAY A-05...","floor":null,"y":0.221018244000009,"flY":0.05}
+[322s] {"done":false,"n":1,"last":["fetch",192644],"mood":"A set of hold-down clamps arriving on conveyor belt (BAY A-05)","floor":null,"y":0.221018244000009,"flY":0.05}
+[326s] {"done":false,"n":1,"last":["fetch",192644],"mood":"A set of hold-down clamps arrived at pickup!","floor":null,"y":0.221018244000009,"flY":0.05}
+[340s] {"done":false,"n":1,"last":["fetch",192644],"mood":"Retrieving the sacrificial MDF spoilboard from the Storehouse","floor":null,"y":0.221018244000009,"flY":0.05}
+[343s] {"done":false,"n":1,"last":["fetch",192644],"mood":"Retrieving A sacrificial MDF spoilboard from BAY A-04...","floor":null,"y":0.221018244000009,"flY":0.05}
+[347s] {"done":false,"n":1,"last":["fetch",192644],"mood":"A sacrificial MDF spoilboard arriving on conveyor belt (BAY A-04)","floor":null,"y":0.221018244000009,"flY":0.05}
+[351s] {"done":false,"n":1,"last":["fetch",192644],"mood":"A sacrificial MDF spoilboard arrived at pickup!","floor":null,"y":0.221018244000009,"flY":0.05}
+[364s] {"done":false,"n":1,"last":["fetch",192644],"mood":"Retrieving the 4 inch dust collection hose from the Storehouse","floor":null,"y":0.10314703186927786,"flY":0.05}
+[370s] {"done":false,"n":1,"last":["fetch",192644],"mood":"Retrieving A 4 inch dust collection hose from BAY A-03...","floor":null,"y":0.221018244000009,"flY":0.05}
+[377s] {"done":false,"n":1,"last":["fetch",192644],"mood":"A 4 inch dust collection hose arrived at pickup!","floor":null,"y":0.221018244000009,"flY":0.05}
+[394s] {"done":false,"n":1,"last":["fetch",192644],"mood":"Retrieving the pair of safety glasses from the Storehouse","floor":null,"y":0.221018244000009,"flY":0.05}
+[397s] {"done":false,"n":1,"last":["fetch",192644],"mood":"Retrieving A pair of safety glasses from BAY A-02...","floor":null,"y":0.221018244000009,"flY":0.05}
+[404s] {"done":false,"n":1,"last":["fetch",192644],"mood":"A pair of safety glasses arrived at pickup!","floor":null,"y":0.221018244000009,"flY":0.05}
+[420s] {"done":false,"n":1,"last":["fetch",192644],"mood":"Retrieving the pair of ear defenders from the Storehouse","floor":null,"y":0.221018244000009,"flY":0.05}
+[424s] {"done":false,"n":1,"last":["fetch",192644],"mood":"Retrieving A pair of ear defenders from BAY A-01...","floor":null,"y":0.221018244000009,"flY":0.05}
+[431s] {"done":false,"n":1,"last":["fetch",192644],"mood":"A pair of ear defenders arriving on conveyor belt (BAY A-01)","floor":null,"y":0.221018244000009,"flY":0.05}
+[434s] {"done":false,"n":1,"last":["fetch",192644],"mood":"A pair of ear defenders arrived at pickup!","floor":null,"y":0.221018244000009,"flY":0.05}
+[448s] {"done":false,"n":5,"last":["try",1,"\"waiting\"","The plywood sheet stock for the Avid PRO4896 has to go up by the forklift first; it waits in the hangar until it can. I'll start the job when it is upstairs.",406895],"mood":"A pair of ear defenders arrived at pickup!","floor":null,"y":0.10314703186927786,"flY":0.05}
+[451s] {"done":false,"n":5,"last":["try",1,"\"waiting\"","The plywood sheet stock for the Avid PRO4896 has to go up by the forklift first; it waits in the hangar until it can. I'll start the job when it is upstairs.",406895],"mood":"Reading how to build the rock plinth and tower of the Okanagan Island Lighthouse","floor":null,"y":0.10314703186927786,"flY":0.05}
+[548s] {"done":false,"n":5,"last":["try",1,"\"waiting\"","The plywood sheet stock for the Avid PRO4896 has to go up by the forklift first; it waits in the hangar until it can. I'll start the job when it is upstairs.",406895],"mood":"Planning the rock plinth and tower of the Okanagan Island Lighthouse","floor":null,"y":0.07802558978251983,"flY":0.05}
+[580s] {"done":false,"n":5,"last":["try",1,"\"waiting\"","The plywood sheet stock for the Avid PRO4896 has to go up by the forklift first; it waits in the hangar until it can. I'll start the job when it is upstairs.",406895],"mood":"Looking up how to use a forklift","floor":null,"y":0.17784979412415342,"flY":0.05}
+[594s] {"done":false,"n":5,"last":["try",1,"\"waiting\"","The plywood sheet stock for the Avid PRO4896 has to go up by the forklift first; it waits in the hangar until it can. I'll start the job when it is upstairs.",406895],"mood":"Learned how to use a forklift","floor":null,"y":0.07802558978251983,"flY":0.05}
+[598s] {"done":false,"n":8,"last":["forklift delivery","R5","plywood sheet stock",558887],"mood":"Walking to the Stand-up electric scooter","floor":null,"y":0.07802558978251983,"flY":0.05}
+[636s] {"done":false,"n":8,"last":["forklift delivery","R5","plywood sheet stock",558887],"mood":"Heading to the Workshop","floor":null,"y":0.035422801993690495,"flY":0.05}
+[711s] {"done":false,"n":8,"last":["forklift delivery","R5","plywood sheet stock",558887],"mood":"The plywood sheet stock on the pallet","floor":null,"y":0.16999999999999998,"flY":0.05}
+[714s] {"done":false,"n":8,"last":["forklift delivery","R5","plywood sheet stock",558887],"mood":"[Step 1/2] The plywood sheet stock on the pallet","floor":null,"y":0.16999999999999998,"flY":0.05}
+[743s] {"done":false,"n":8,"last":["forklift delivery","R5","plywood sheet stock",558887],"mood":"Forklift: working out the way","floor":null,"y":0.16999999999999998,"flY":0.05}
+[768s] {"done":false,"n":8,"last":["forklift delivery","R5","plywood sheet stock",558887],"mood":"Forklift: through door 5 to the pallet in the hangar","floor":null,"y":1.1949999999999998,"flY":0.17}
+[787s] {"done":false,"n":8,"last":["forklift delivery","R5","plywood sheet stock",558887],"mood":"Forklift: backing out with the pallet","floor":null,"y":1.1949999999999998,"flY":0.17}
+[790s] {"done":false,"n":8,"last":["forklift delivery","R5","plywood sheet stock",558887],"mood":"Forklift: out of the rear door, across the road, in at the south door and into t","floor":null,"y":1.1949999999999998,"flY":0.17}
+[842s] {"done":false,"n":8,"last":["forklift delivery","R5","plywood sheet stock",558887],"mood":"Forklift: up in the freight lift to floor 4","floor":null,"y":1.3346629273239436,"flY":0.31}
+[873s] {"done":false,"n":8,"last":["forklift delivery","R5","plywood sheet stock",558887],"mood":"Forklift: out of the lift on floor 4 to p/d r5","floor":null,"y":21.075,"flY":20.05}
+[884s] forklift shot
+[888s] {"done":false,"n":8,"last":["forklift delivery","R5","plywood sheet stock",558887],"mood":"Forklift: setting the plywood sheet stock down by the build","floor":null,"y":21.075,"flY":20.05}
+[891s] {"done":false,"n":8,"last":["forklift delivery","R5","plywood sheet stock",558887],"mood":"Forklift: backing away from the pallet","floor":null,"y":21.075,"flY":20.05}
+[894s] {"done":false,"n":8,"last":["forklift delivery","R5","plywood sheet stock",558887],"mood":"Forklift: back into the freight lift on floor 4","floor":null,"y":21.075,"flY":20.05}
+[911s] {"done":false,"n":8,"last":["forklift delivery","R5","plywood sheet stock",558887],"mood":"Forklift: down in the freight lift to floor 1","floor":null,"y":21.028769402359742,"flY":20}
+[942s] {"done":false,"n":8,"last":["forklift delivery","R5","plywood sheet stock",558887],"mood":"Forklift: out of the lift, back across the road and through door 5 to the charge","floor":null,"y":1.1949999999999998,"flY":0.17}
+[993s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Walking to the Stand-up electric scooter","floor":null,"y":0.16999999999999998,"flY":0.05}
+[1033s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Heading to the north building","floor":null,"y":0.16999999999999998,"flY":0.05}
+[1106s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Walking over to the north building","floor":null,"y":0.16999999999999998,"flY":0.05}
+[1109s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Walking over to the north building","floor":1,"y":0.060105323238307515,"flY":0.05}
+[1146s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Taking the freight lift to floor 4","floor":1,"y":0.16999999999999998,"flY":0.05}
+[1489s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Taking the freight lift to floor 4","floor":4,"y":20.05,"flY":0.05}
+[1501s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Writing CAM for a plywood sign","floor":4,"y":20.05,"flY":0.05}
+[1504s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Clamping the sheet to the spoilboard","floor":4,"y":20.05,"flY":0.05}
+[1508s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Fitting the V-bit and zeroing","floor":4,"y":20.05,"flY":0.05}
+[1511s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 45 min left","floor":4,"y":20.05,"flY":0.05}
+[1521s] shot
+[1531s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 44 min left","floor":4,"y":20.05,"flY":0.05}
+[1557s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 43 min left","floor":4,"y":20.05,"flY":0.05}
+[1591s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 42 min left","floor":4,"y":20.05,"flY":0.05}
+[1617s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 41 min left","floor":4,"y":20.05,"flY":0.05}
+[1651s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 40 min left","floor":4,"y":20.05,"flY":0.05}
+[1682s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 39 min left","floor":4,"y":20.05,"flY":0.05}
+[1714s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 38 min left","floor":4,"y":20.05,"flY":0.05}
+[1742s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 37 min left","floor":4,"y":20.05,"flY":0.05}
+[1767s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 36 min left","floor":4,"y":20.05,"flY":0.05}
+[1808s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 35 min left","floor":4,"y":20.05,"flY":0.05}
+[1829s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 34 min left","floor":4,"y":20.05,"flY":0.05}
+[1862s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 33 min left","floor":4,"y":20.05,"flY":0.05}
+[1889s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 32 min left","floor":4,"y":20.05,"flY":0.05}
+[1921s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 31 min left","floor":4,"y":20.05,"flY":0.05}
+[1953s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 30 min left","floor":4,"y":20.05,"flY":0.05}
+[1982s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 29 min left","floor":4,"y":20.05,"flY":0.05}
+[2014s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 28 min left","floor":4,"y":20.05,"flY":0.05}
+[2043s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 27 min left","floor":4,"y":20.05,"flY":0.05}
+[2070s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 26 min left","floor":4,"y":20.05,"flY":0.05}
+[2102s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 25 min left","floor":4,"y":20.05,"flY":0.05}
+[2130s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 24 min left","floor":4,"y":20.05,"flY":0.05}
+[2159s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 23 min left","floor":4,"y":20.05,"flY":0.05}
+[2193s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 22 min left","floor":4,"y":20.05,"flY":0.05}
+[2225s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 21 min left","floor":4,"y":20.05,"flY":0.05}
+[2250s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 20 min left","floor":4,"y":20.05,"flY":0.05}
+[2280s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 19 min left","floor":4,"y":20.05,"flY":0.05}
+[2309s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 18 min left","floor":4,"y":20.05,"flY":0.05}
+[2339s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 17 min left","floor":4,"y":20.05,"flY":0.05}
+[2372s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 16 min left","floor":4,"y":20.05,"flY":0.05}
+[2397s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 15 min left","floor":4,"y":20.05,"flY":0.05}
+[2429s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 14 min left","floor":4,"y":20.05,"flY":0.05}
+[2460s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 13 min left","floor":4,"y":20.05,"flY":0.05}
+[2491s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 12 min left","floor":4,"y":20.05,"flY":0.05}
+[2522s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 11 min left","floor":4,"y":20.05,"flY":0.05}
+[2549s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 10 min left","floor":4,"y":20.05,"flY":0.05}
+[2578s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 9 min left","floor":4,"y":20.05,"flY":0.05}
+[2613s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 8 min left","floor":4,"y":20.05,"flY":0.05}
+[2641s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 7 min left","floor":4,"y":20.05,"flY":0.05}
+[2670s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 6 min left","floor":4,"y":20.05,"flY":0.05}
+[2699s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 5 min left","floor":4,"y":20.05,"flY":0.05}
+[2728s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 4 min left","floor":4,"y":20.05,"flY":0.05}
+[2761s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 3 min left","floor":4,"y":20.05,"flY":0.05}
+[2794s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 2 min left","floor":4,"y":20.05,"flY":0.05}
+[2820s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Routing a plywood sign · 1 min left","floor":4,"y":20.05,"flY":0.05}
+[2866s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Unclamping and sanding the edges","floor":4,"y":20.05,"flY":0.05}
+[2869s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Onto the pallet at P/D R5","floor":4,"y":20.05,"flY":0.05}
+[2882s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Taking the freight lift to floor 1","floor":4,"y":20.05,"flY":0.05}
+[3275s] {"done":false,"n":10,"last":["north visit","avid4896@4",951226],"mood":"Taking the freight lift to floor 1","floor":1,"y":0.17000000000000068,"flY":0.05}
+[3320s] {"done":false,"n":12,"last":["part down","R5","Avid-routed plywood sign",3279189],"mood":"Walking to the Stand-up electric scooter","floor":null,"y":0.07000000029802322,"flY":0.05}
+[3327s] {"done":false,"n":12,"last":["part down","R5","Avid-routed plywood sign",3279189],"mood":"Heading to the Workshop","floor":null,"y":0.07000000029802322,"flY":0.05}
+[3439s] {"done":false,"n":12,"last":["part down","R5","Avid-routed plywood sign",3279189],"mood":"Forklift: working out the way","floor":null,"y":0.16999999999999998,"flY":0.05}
+[3461s] {"done":false,"n":12,"last":["part down","R5","Avid-routed plywood sign",3279189],"mood":"Forklift: through door 5, out of the rear door, across the road, in at the south","floor":null,"y":1.1949999999999998,"flY":0.17}
+[3513s] {"done":false,"n":12,"last":["part down","R5","Avid-routed plywood sign",3279189],"mood":"Forklift: up in the freight lift to floor 4","floor":null,"y":1.4734109916202804,"flY":0.45}
+[3543s] {"done":false,"n":12,"last":["part down","R5","Avid-routed plywood sign",3279189],"mood":"Forklift: out of the lift on floor 4 to p/d r5","floor":null,"y":21.075,"flY":20.05}
+[3557s] {"done":false,"n":12,"last":["part down","R5","Avid-routed plywood sign",3279189],"mood":"Forklift: picking up the avid-routed plywood sign at p/d r5","floor":null,"y":21.075,"flY":20.05}
+[3561s] {"done":false,"n":12,"last":["part down","R5","Avid-routed plywood sign",3279189],"mood":"Forklift: back into the freight lift on floor 4","floor":null,"y":21.075,"flY":20.05}
+[3580s] {"done":false,"n":12,"last":["part down","R5","Avid-routed plywood sign",3279189],"mood":"Forklift: down in the freight lift to floor 1","floor":null,"y":20.78677848675388,"flY":19.76}
+[3609s] {"done":false,"n":12,"last":["part down","R5","Avid-routed plywood sign",3279189],"mood":"Forklift: out of the south door, across the road, in at the rear door to parking","floor":null,"y":1.1949999999999998,"flY":0.17}
+[3664s] {"done":false,"n":12,"last":["part down","R5","Avid-routed plywood sign",3279189],"mood":"Forklift: setting the avid-routed plywood sign down in parking bay 1","floor":null,"y":1.1949999999999998,"flY":0.17}
+[3667s] {"done":false,"n":12,"last":["part down","R5","Avid-routed plywood sign",3279189],"mood":"Forklift: through door 5 to the charger","floor":null,"y":1.1949999999999998,"flY":0.17}
+[3683s] {"done":true,"n":15,"last":["job","true","The Avid-routed plywood sign is down in parking bay 1 in the hangar. Forklift back on charge at 99%."],"mood":"Forklift: the Avid-routed plywood sign is in the hangar","floor":null,"y":0.16999999999999998,"flY":0.05}
+[3684s] RESULT {"roofFix":9,"dockLine":{"maxX":null,"floorEdgeX":50.4},"down":{"samples":192,"onForksSamples":60,"maxPalletStep150ms":5.73,"maxStepAt":[{"t":3604562,"m":[40.25,0.1,-31.08],"p":[40.25,1.16,-28.64],"onForks":true,"mood":"Forklift: out of the south door, across the road, in at the rear door to parking"},{"t":3608274,"m":[40.25,0.1,-25.35],"p":[40.25,1.16,-22.91],"onForks":true,"mood":"Forklift: out of the south door, across the road, in at the rear door to parking"}],"forkliftYmin":0.05,"forkliftYmax":20.05,"firstPallet":{"t":3280124,"m":[50.83,0.05,-17.85],"p":[38.1,20.05,-63.6],"onForks":false,"mood":"Walking to the Stand-up electric scooter"},"lastPallet":{"t":3641500,"m":[49.18,0.17,-17.85],"p":[34,0.17,-9.95],"onForks":false,"mood":"Forklift: through door 5 to the charger"},"bay":{"x":34,"z":-10},"pallets":[{"what":"Avid-routed plywood sign","x":34,"z":-9.950000000000001,"at":1797362050752}]},"hadForklift":false,"heavy":["A 4x8 sheet of Baltic birch plywood"],"pre":{"floor":4,"building":"north","miss0":["plywood","vbit","clamps","spoilboard","dustHose","safetyGlasses","earDefenders"],"ready":true,"missAfter":[]},"res":true,"log":[["fetch",192644],["fetch done","{\"ok\":true,\"fetched\":[\"A 4x8 sheet of Baltic birch plywood\",\"A 60-degree V-bit\",\"A set of hold-down clamps\",\"A sacrificial MDF spoilboard\",\"A 4 inch dust collection hose\",\"A pair of safety glasses\",\"A pair of ear defenders\"]}",406891],["forklift delivery","R5","plywood sheet stock",406892],["forklift done",false,null,406892,"I don't actually know how to use the electric forklift yet. I'll read up on it at NetNode first.","null","{}"],["try",1,"\"waiting\"","The plywood sheet stock for the Avid PRO4896 has to go up by the forklift first; it waits in the hangar until it can. I'll start the job when it is upstairs.",406895],["fetch",558887],["fetch done","{\"ok\":true,\"fetched\":[]}",558887],["forklift delivery","R5","plywood sheet stock",558887],["forklift done",true,"drive:109 lift back:9 ride drive:352 ride drive:109 lower back:12 drive:119 ride drive:332",951225,"The plywood sheet stock is at P/D R5 on floor 4 of the north building. Forklift back on charge at 99%.","{\"what\":\"plywood sheet stock\",\"x\":38.1,\"z\":-63.6,\"at\":1797359275585,\"floor\":4}","{}"],["north visit","avid4896@4",951226],["north visit done","[true]",3279186,"The Avid-routed plywood sign is too heavy for the stair: onto the pallet at P/D R5 for the forklift."],["part down","R5","Avid-routed plywood sign",3279189],["part down done",true,"ride drive:333 ride drive:108 lift back:12 drive:118 ride drive:360 lower back:12 drive:97",3642339,"The Avid-routed plywood sign is down in parking bay 1 in the hangar. Forklift back on charge at 99%.","{\"what\":\"Avid-routed plywood sign\",\"x\":34,\"z\":-9.950000000000001,\"at\":1797362050752}","[{\"name\":\"An Avid-routed plywood sign\",\"pd\":\"R5\",\"at\":1797361704699}]"],["try",2,"true","The Avid-routed plywood sign is down in parking bay 1 in the ha
+[3684s] page errors 0

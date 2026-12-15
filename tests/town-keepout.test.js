@@ -1,0 +1,94 @@
+'use strict';
+
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createGameContext, runInCtx, ROOT } = require('./harness');
+
+// No vehicles in the home town (GEMINI.md 3): the route planner (js/driving.js drvFindPath) and the manoeuvre
+// planner (js/manoeuvre.js manPlan) treat the town's box (SITE.town) as solid for every land machine but a bike
+// or an e-scooter. Live, a pickup leaving a full yard bay at (21.4, -4.6) was planned a 92-pose "manoeuvre"
+// west along Main Street, round the town and back east (124 frames inside the town box).
+function load(kind) {
+  const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/vehicles.js']);
+  runInCtx(ctx, `
+    var __t = 0; performance = { now: () => __t };
+    var PATH_CELL = 0.75, PATH_MIN_X = -62, PATH_MIN_Z = -176, PATH_COLS = 200, PATH_ROWS = 260;
+    var worldObstacles = [];
+    function obstacleProbe(o, x, z) { return { d: 99 }; }
+    function pathOffGrid() { return false; }
+    function getAnalyticalGroundHeight() { return 1; }
+    function tripOnRoad() { return false; }
+    function obstacleHoldsTarget() { return false; }
+    function walkGiveUp() {}
+    function pathBlockedGrid() { return new Uint8Array(PATH_COLS * PATH_ROWS); }
+  `);
+  runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/driving.js'), 'utf8'));
+  runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/manoeuvre.js'), 'utf8'));
+  // a pickup (5.3 u long, 1.69 m wide); tracked: true only skips the turn-spot step of drvFindPath
+  runInCtx(ctx, `
+    var CAR = { id: 'p', name: 'A pickup truck', kind: '${kind}', x: 21.4, z: -4.6, rotY: 0 };
+    state.vehicles = [CAR]; state.riding = 'p'; state.ridingMode = 'land'; state.botRotY = Math.PI / 2;
+    vehicleMeshes.p = { position: { x: 21.4, y: 0, z: -4.6 }, rotation: { y: 0 } };
+    drvDims.p = { v: CAR, kind: '${kind}', len: 5.3, wid: 2.7, half: 1.35, tracked: true, turnR: 3.3, cx: 0 };
+    var ME = drvDims.p;
+    var T = SITE.town;
+    function inTown(x, z) { return x > T.minX && x < T.maxX && z > T.minZ && z < T.maxZ; }
+    // every 0.25 u along the route from 'from'
+    function routeInTown(from, pts) {
+      let ax = from.x, az = from.z, n = 0;
+      for (const q of pts) { const L = Math.hypot(q.x - ax, q.z - az), k = Math.ceil(L / 0.25); for (let s = 1; s <= k; s++) if (inTown(ax + (q.x - ax) * s / k, az + (q.z - az) * s / k)) n++; ax = q.x; az = q.z; }
+      return n;
+    }
+  `);
+  return ctx;
+}
+
+describe('no vehicles in the home town', () => {
+  it('routes a pickup from the yard to West Road round the town, never through it', () => {
+    const ctx = load('pickup');
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      const from = { x: 21.4, z: -4.6 }, pts = drvFindPath(from, { x: -40, z: -7.4 });
+      return JSON.stringify({ found: drvLastRoute.found, n: pts.length, inTown: routeInTown(from, pts), end: pts[pts.length - 1] });
+    })()`));
+    assert.equal(r.found, true);
+    assert.equal(r.inTown, 0, 'no point of the route inside the town box');
+    assert.ok(Math.hypot(r.end.x + 40, r.end.z + 7.4) < 0.5);
+  });
+
+  it('lets a bike ride straight through (footpaths)', () => {
+    const ctx = load('bike');
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      const from = { x: 21.4, z: -4.6 }, pts = drvFindPath(from, { x: -40, z: -7.4 });
+      return JSON.stringify({ found: drvLastRoute.found, inTown: routeInTown(from, pts) });
+    })()`));
+    assert.equal(r.found, true);
+    assert.ok(r.inTown > 0);
+  });
+
+  it('lets a machine already inside the town (an old save) drive out', () => {
+    const ctx = load('pickup');
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      const from = { x: 0, z: -7.4 }, pts = drvFindPath(from, { x: 40, z: -30 });
+      return JSON.stringify({ found: drvLastRoute.found });
+    })()`));
+    assert.equal(r.found, true);
+  });
+
+  it('plans the way out of a bay at the town edge without any part of the body entering the town', () => {
+    const ctx = load('pickup');
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      // facing west at the town edge, to go east: the shortest turn swings through the town
+      const s = { x: 22.6, z: -4.6, h: -Math.PI / 2 }, goal = { x: 30, z: -4.6, h: Math.PI / 2 };
+      const out = manPlan(s, goal, ME, { tol: 1.0, tolH: 0.3, maxExp: 70000 });
+      if (!out) return JSON.stringify({ out: null });
+      const fp = manFootprint(ME);
+      let hits = 0;
+      out.forEach((q, i) => { if (i === 0) return; const fx = Math.sin(q.h), fz = Math.cos(q.h); for (const [a, b] of fp) if (inTown(q.x + fx * a + fz * b, q.z + fz * a - fx * b)) hits++; });
+      return JSON.stringify({ out: out.length, hits });
+    })()`));
+    assert.ok(r.out, 'a plan is found on the yard side');
+    assert.equal(r.hits, 0, 'no footprint point inside the town box');
+  });
+});

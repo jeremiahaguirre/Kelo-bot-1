@@ -125,6 +125,25 @@ function drvRoads() {
       drvRoadGrid = g; drvRoadKey = key;
       return g;
     }
+// No vehicles in the home town (Jeremiah's rule, GEMINI.md 3): the town's box (js/sitedata.js SITE.town) is
+// solid ground for every land machine but a bike or an e-scooter (they keep to its footpaths). A machine that
+// already stands inside it (an old save) may drive out. Null when the town is open to this machine.
+const DRV_TOWN_OK = new Set(['bike', 'scooter']);
+let drvTownGrid = null;
+function drvInTown(x, z) {
+      const T = typeof SITE !== 'undefined' && SITE.town;
+      return !!T && x > T.minX && x < T.maxX && z > T.minZ && z < T.maxZ;
+    }
+function drvTownKeepOut(me, from) {
+      if (!me || DRV_TOWN_OK.has(me.kind) || (from && drvInTown(from.x, from.z))) return null;
+      if (!drvTownGrid) {
+        drvTownGrid = new Uint8Array(PATH_COLS * PATH_ROWS);
+        for (let r = 0; r < PATH_ROWS; r++) for (let c = 0; c < PATH_COLS; c++) {
+          if (drvInTown(PATH_MIN_X + (c + 0.5) * PATH_CELL, PATH_MIN_Z + (r + 0.5) * PATH_CELL)) drvTownGrid[r * PATH_COLS + c] = 1;
+        }
+      }
+      return drvTownGrid;
+    }
 // Other vehicles (parked ones and any not being driven) as oriented boxes
 function drvOtherVehicles(me) {
       const out = [];
@@ -212,7 +231,8 @@ function drvFindPath(from, to) {
       const cx = c => PATH_MIN_X + (c + 0.5) * PATH_CELL, cz = r => PATH_MIN_Z + (r + 0.5) * PATH_CELL;
       if (!drvBuf.blocked) { drvBuf.blocked = new Uint8Array(N); drvBuf.cost = new Float32Array(N); drvBuf.g = new Float32Array(N); drvBuf.came = new Int32Array(N); drvBuf.closed = new Uint8Array(N); }
       const blocked = drvBuf.blocked, cost = drvBuf.cost;
-      for (let i = 0; i < N; i++) blocked[i] = terrain[i] | solid[i];
+      const town = drvTownKeepOut(me, from);
+      for (let i = 0; i < N; i++) blocked[i] = terrain[i] | solid[i] | (town ? town[i] : 0);
       others.forEach(b => {
         const reach = Math.hypot(b.hl, b.hw) + me.half + 1;
         const c0 = Math.max(0, Math.floor((b.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(C - 1, Math.floor((b.x + reach - PATH_MIN_X) / PATH_CELL));
@@ -227,16 +247,16 @@ function drvFindPath(from, to) {
       if (!drvBuf.room || drvBuf.room.length !== N) drvBuf.room = new Uint8Array(N);
       drvBuf.room.set(blocked);
       // Where it stands and where it stops are its own room
-      const clearAround = (p, rad) => { for (let r = -rad; r <= rad; r++) for (let c = -rad; c <= rad; c++) { const i = drvCell(p.x + c * PATH_CELL, p.z + r * PATH_CELL); if (i >= 0 && !base[i]) blocked[i] = 0; } };
+      const clearAround = (p, rad) => { for (let r = -rad; r <= rad; r++) for (let c = -rad; c <= rad; c++) { const i = drvCell(p.x + c * PATH_CELL, p.z + r * PATH_CELL); if (i >= 0 && !base[i] && !(town && town[i])) blocked[i] = 0; } };
       clearAround(from, Math.min(3, k + 1));
       let goal = { x: to.x, z: to.z };
       const gi = drvCell(goal.x, goal.z);
       if (gi >= 0 && blocked[gi] && !terrain[gi] && !base[gi] && drvIsParkingBayGoal(goal, me) && !others.some(b => drvInBox(b, goal.x, goal.z, 0.2))) {
         for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) {
           const i = drvCell(goal.x + c * PATH_CELL, goal.z + r * PATH_CELL);
-          if (i >= 0 && !base[i] && !terrain[i]) blocked[i] = 0;
+          if (i >= 0 && !base[i] && !terrain[i] && !(town && town[i])) blocked[i] = 0;
         }
-        blocked[gi] = 0;
+        if (!(town && town[gi])) blocked[gi] = 0;
       }
       if (gi >= 0 && blocked[gi]) {
         // the nearest spot it can reach from the destination (it never parks on the slope or in a car)
@@ -586,7 +606,7 @@ function drvLegBodyBlocked(p, heading, me, rev, err, others) {
       if (typeof manPoseHits !== 'function' || typeof manHardGrid !== 'function' || (typeof pathOffGrid === 'function' && pathOffGrid(p))) return false;
       const S = drvState;
       if (!S.legHard || S.legHardFor !== me.v.id) {
-        S.legHard = manHardGrid(state.targetPos, p); S.legHardFor = me.v.id;
+        S.legHard = manHardGrid(state.targetPos, p, me); S.legHardFor = me.v.id;
         const pad = S.legPad === undefined ? DRV_LEG_PAD : S.legPad;
         S.legFp = manFootprint({ len: me.len + 2 * pad, half: me.half + pad, cx: me.cx });
         S.legFpRaw = manFootprint(me);

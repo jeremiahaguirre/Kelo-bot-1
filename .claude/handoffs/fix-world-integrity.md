@@ -1,42 +1,38 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners. Merges LAST (after buildings and kelo branches).
-# Handoff: fix/world-integrity (draft PR #153); main f6f1552 merged in (6ee76c9)
-## Done (part 4: cc593b0, 39c3ece, b454acb, b4cf568; see GEMINI.md section 5)
-- Pit/dig rims as drawn (groundDrawnAt reads the island mesh at a hole's cells); building models' low concrete
-  steps are walk surfaces; station platform test checks the stairs; scripts/soak/float-scan.cjs (whole objects).
-## Done (part 5, pushed)
-- 1f691de1 Disposal Pit rim stones: js/disposal.js pitStoneY seats each stone with its lowest corner >= 3 cm
-  into groundDrawnAt. Live before: 1 of 16 stood 0.8 cm clear (the rest 5-25 cm in; sign post exact).
-  Live after: 0 floating, worst -0.030. tests/ground-drawn.test.js 7/7 (the new test uses the island
-  mesh's exact cells and reproduces the live numbers; fails without).
-- ac86e775 Indoor trips (js/basements.js runIndoorTrip): the walk to the door waits while he keeps getting
-  closer (1 u per 15 s, up to 5 min; indoorWaitWhileWalking), not 15 s + 1.5 s/u. tests/indoor-door-walk.test.js
-  2/2 (both fail without: never went in on a 3x way round; stuck wait 75 s). Not checked live.
-- PLANTSITE (coordinator: js/plantsite.js is world-integrity's now): far stand-ins draw the tower columns, the hot
-  silo's legs and ring beam (solid fields leg / frame; frame = no obstacle, no map footprint); weighbridge readout
-  post. tests/plant-standins-grounded.test.js 3/3 (all fail without). Live float scan: plant 0 (only the
-  Storehouse sign, 4 cm, left); far screenshot looked at; 0 page errors.
-- Float-scan candidates as first verified live:
-  - Aggregate plant far stand-ins (js/plantsite.js plantStandIns): raised solids drawn without legs, seen from
-    > 30 u: batch-tower box at (172,-57.4) 7.52 m clear, asphalt silo cylinder at (240,-57.4) 6.32 m. The
-    close-up models have their legs (8.05 m legs under the 7.65 m bin). No open branch edits plantsite.js.
-  - Weighbridge readout (js/plantsite.js:700) a sign at y 2.75-3.75 with no post: 2.62 m clear.
-  - Town sign (9.6,-11.8): the Storehouse sign, 4 cm in front of the model's wall (scan joins at 3 cm): fine.
-- "Crane rail": it is the hangar apron's edge beam (js/workshopbuilding.js ~1225, workshop machine's file),
-  top 9.9 cm over groundDrawnAt; the whole apron is drawn 3 cm over it (his feet sink 3 cm). Fix (not done):
-  addWalkSurface for the tilted apron (an anchor Object3D with its rotation: wsMergeStatic removes meshes)
-  and the beam. Coordinator gave it to the workshop machine (not ours).
-## Done (part 6, pushed; GEMINI.md section 5)
-- 17b20fd chunks.js: merged chunk meshes skip meshes under a hidden group and are merged again when one is hidden or shown
-  (tests/chunk-hidden-standin.test.js 2/2, both fail without). Live, trial merge with buildings 6d682bf: 4 -> 0.
-- 3f6be15c plantsite.js plantLodFromModel: the far plants come from the close-up model (materials, rung picture);
-  tests/plant-standins-grounded.test.js 5/5. Shots: qa-results-world-integrity f4894405 plant-far/.
-- Live-shot pitfall: pin the camera in camera.updateMatrixWorld (chunks.js culls with the game camera before render).
-## Next
-- None from the handoff list. Open: a same-plant near/far shot (Kelo busy at the plant forces near).
+# Handoff: fix/world-integrity (draft PR #153); origin/main 64ac841e (buildings 56f63ad) merged in at 1e0ab23c
+## Done (parts 1-5: GEMINI.md section 5 "world-integrity" lines; snow, soak, doors, groundDrawnAt, pit rims, indoor walk)
+- 17b20fd js/chunks.js: merged chunk meshes skip meshes under a hidden group (chunkAncestorsVisible) and a chunk
+  merges afresh when such a group is hidden/shown (e.shown). tests/chunk-hidden-standin.test.js 2/2 (fail without).
+  Live (trial with buildings 6d682bf, bridge workaround off): hidden meshes in merges 4 -> 0 (bridge piers, Workshop
+  parts), 0 page errors; merge build 0.9-2.6 ms p50, 7.1 max (SwiftShader), <= 1 per 3 frames.
+- 3f6be15c js/plantsite.js: plants from afar are the close-up model simplified (see PLANT below).
+- 1e0ab23c merge main: getIslandGroundHeight(x, z, asDrawn = false, fromY) keeps both; cafe umbrellas use
+  buildingPropObstacles only (tests/model-footprint.test.js checks it). test:affected 82/82 files.
+## PLANT (handed to the plant-model machine; js/plantsite.js is no longer this branch's)
+- Close-ups are built in code: buildBatchPlantModel / buildAsphaltPlantModel (js/plantsite.js; plantKit in
+  js/plantmodels.js: InstancedMesh per unit geometry x material, labels per copy in userData.labels). No GLB exists.
+- Far version: plantStandIns(kind) -> plantLodFromModel(root, skip): drops parts < PLANT_LOD_MIN (0.8 u) except
+  '(safety cage)' labels; plantLodGeo halves cylinder/sphere/torus sides when bounds match; one mesh per material
+  (userData.perfStandIn, parent userData.plantStandIns for hover); ladder rungs -> plantLodRung/plantLodLadders quad
+  with plantLodRungMat (DataTexture alphaTest). Far tris batch 45,266 -> 14,868, asphalt 57,362 -> 14,780; 23/19 draws.
+  For a GLB plant: feed the loaded model's root to plantLodFromModel (or ship a decimated LOD GLB) and keep
+  PLANT_SOLIDS filled (obstacles, map footprints and aggregatePlantObstacles read it; each model build resets it).
+- Swap: plantmodels.js perfWatchBuilding radius 30 around (o.x, 10, o.z-12); forced near while plantBusyWith()===kind.
+- Tests: tests/plant-standins-grounded.test.js 5/5: stand-ins reach the ground (objects joined at 3 cm), weighbridge
+  post, far uses close-up looks (type|colour|map|roughness|metalness), bounds within 1 u, rungs, tris < 45%, <= 30 draws.
+- Sizes (plantsite.js header): batch silos 3 m x 19 m on 4 m legs, tower deck 5 m clear; asphalt drum 2.4 x 10 m,
+  baghouse 4 x 10 m, stack 15 m, hot silo 3.6 m over 4.5 m clear. Sites: batch (172,-57.4), asphalt (240,-57.4).
+- Shots: scripts/soak/plant-far-shot.cjs (camera (85.2,17,-92.5) -> (157.2,14.8,-92.5), LA on, ~13:15);
+  qa-results-world-integrity f4894405 plant-far/ (before/after, dsf 2). Not done: same-plant near/far pair.
+## Next (world-integrity, in order)
+1. Full gates once on the next trial merge: `npm ci && npm test`, `npm run build:site && npm run smoke`.
+2. Open items below (only if the coordinator assigns them).
+## Waits on
+- Live walk proofs on snow (kelo machine's feet) and the no-snap soak rerun (driving machine's branch).
 ## Open / unverified
 - Vehicles step 13 cm onto curbs in one frame; far levels near island edges from 120+ u; north-shed corner boxes.
-- Lake bed: the mesh is up to 3.7 u under the curve at the shelf (under water).
+- Lake bed mesh up to 3.7 u under the curve at the shelf (under water). Hangar apron 3 cm over ground (workshop's).
 ## Commands
-- `node --test tests/ground-drawn.test.js tests/indoor-door-walk.test.js tests/station-platform-walk.test.js`
-- Affected for own changes: `node scripts/affected-tests.mjs HEAD~2` (vs origin/main it picks all: branch holds other work)
-- `npm run build:site && ROOT=_site node scripts/soak/float-scan.cjs`; soak: scripts/soak/soak-world.cjs header.
+- `node --test tests/chunk-hidden-standin.test.js tests/plant-standins-grounded.test.js tests/ground-drawn.test.js`
+- Live: `node scripts/soak/chunk-hidden-check.cjs _site 8971` (hidden must be 0); `ROOT=_site node scripts/soak/float-scan.cjs`
+- Affected for own changes: `node scripts/affected-tests.mjs HEAD~1`; soak: scripts/soak/soak-world.cjs header.

@@ -48,6 +48,11 @@ const SITE = {
   // spot is spotDx east of it, forks pointing west (ry: the forklift's heading, flFwd(ry) = -x).
   poCratePad: { x: 18.03, z: -1.2, spotDx: 0.08, ry: Math.PI,
     aisle: { minX: 19.31, maxX: 34.0, minZ: -2.9, maxZ: 0.5 }, turn: { x: 37.0, z: -1.2, r: 3.2 } },
+  // The e-scooter's charging dock (js/escooter.js): just north of the vehicle yard, off its west bays.
+  // (2026-12-15: it stood at 18.2, 3, inside the north-west bay, where a parked pickup covered it; before
+  // that outside his house at -4.2, -10.8, in town.) The scooter stands across it (rotY: +x is its left),
+  // the charging post on its yard side; old: the spots it had, an old save's scooter there comes here.
+  scooterDock: { x: 21.4, z: 5.0, rotY: Math.PI / 2, postX: 21.4, postZ: 4.35, old: [[18.2, 3.0], [-4.2, -10.8]] },
   // Loading bays at each end of Main Street (2026-12-15; js/loadingbays.js, tools/blender/buildings/
   // loading_bay.py, trolley.py): no vehicle drives down the street, so goods for the shops are unloaded
   // at the edge of town and Kelo walks them in on a platform trolley. West: a 7 x 3.5 m lay-by on West

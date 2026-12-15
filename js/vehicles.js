@@ -43,7 +43,13 @@ const BOAT_ROT_Y = -Math.PI / 2;
 function inParkingArea(x, z, r = 0) {
       const y = VEHICLE_YARD;
       return (x > y.minX - r && x < y.maxX + r && z > y.minZ - r && z < y.maxZ + r)
-        || [...AIR_SLOTS, ...BALLOON_SLOTS].some(([px, pz]) => Math.hypot(x - px, z - pz) < PAD_RADIUS + r);
+        || [...AIR_SLOTS, ...BALLOON_SLOTS].some(([px, pz]) => Math.hypot(x - px, z - pz) < PAD_RADIUS + r)
+        || onScooterDock(x, z, r);
+    }
+// The e-scooter's dock and the spot he stands at to plug it in (SITE.scooterDock): nothing else parks or grows there
+function onScooterDock(x, z, pad = 0) {
+      const D = SITE.scooterDock;
+      return x > D.x - 1.6 - pad && x < D.x + 0.8 + pad && z > Math.min(D.postZ, D.z) - 0.9 - pad && z < D.z + 0.9 + pad;
     }
 
 function parkingSlotsFor(type, name = '') {
@@ -122,6 +128,7 @@ function overflowParkingSlot(slots, type, others) {
             if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(x, z, 1.5)) continue;
             if (typeof keloRoadAt === 'function' && (keloRoadAt(x, z) || {}).through) continue;
             if (onCratePadWay(x, z, 1.5)) continue;
+            if (onScooterDock(x, z, 1.5)) continue;
             if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, 1.5)) continue;
             // (and clear of the Workshop's buildings: this runs on load before their walls exist as obstacles,
             // and an overflow slot once put a second forklift through the hangar's east wall)
@@ -399,6 +406,8 @@ function reparkOldVehicles() {
           || (!water && typeof inTownNoVehicles === 'function' && inTownNoVehicles(v.x, v.z, 0, type.kind === 'bike' || type.kind === 'scooter' || /scooter|bicycle|bike/i.test(v.name || '')))
           // (or on the Post Office's crate pad or the forklift's way to it: the yard's middle row, 2026-12-15)
           || (!water && type.mode !== 'air' && type.kind !== 'forklift' && onCratePadWay(v.x, v.z, 0.3))
+          // (or the e-scooter on a dock spot it had before, or anything else left on its dock now)
+          || (type.kind === 'scooter' ? SITE.scooterDock.old.some(([ox, oz]) => Math.hypot(v.x - ox, v.z - oz) < 1.2) : !water && onScooterDock(v.x, v.z, 0.3))
           || (type.mode === 'air' && BALLOON_OLD_SLOTS.some(([bx, bz]) => Math.hypot(v.x - bx, v.z - bz) < 0.5));
         const minSep = type.mode === 'air' ? PAD_RADIUS : (typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(type.kind) ? 3.2 : 1.8);
         const stacked = state.vehicles.slice(0, idx).some(o => Math.hypot(o.x - v.x, o.z - v.z) < minSep);

@@ -1,26 +1,27 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
-Branch fix/std-blender-kelo (draft PR #141), head after this note; main merged at 192022c (buildings branch). Adult/model switches still OFF.
-Live proofs need a LOCAL trial: kelo + origin/fix/std-vehicles2 + origin/fix/std-blender-vehicles (b309e7b). Conflicts: driving.js (take vehicles2's DRV_WIDTH_M block, set tandemroller 1.31); vehicles.js boat oars (keep vehicles2's `rs.oarNext` lines); GEMINI.md (any side). Never push it.
+Branch fix/std-blender-kelo (draft PR #141), head after this note; main merged at 494799b (main 7c39e24: plant models, town lights). Adult/model switches still OFF.
+Live proofs need a LOCAL trial: kelo + origin/fix/std-vehicles2 (da61668) + origin/fix/std-blender-vehicles (b309e7b). Conflicts: driving.js (take vehicles2's DRV_WIDTH_M block, set tandemroller 1.31); vehicles.js boat oars (keep vehicles2's `rs.oarNext` lines); GEMINI.md (any side). Never push it.
 Do not touch driveVehicle, js/manoeuvre.js, js/driving.js, machinepark.js, vehicles.js (driving machine).
 
-Done (2026-12-15, machine #11; live = trial, free will paused, 0 page errors every run)
-- 4d26bb5 js/kelo-ik.js keloIkEaseOwn + js/kelo-clips.js keloClipRideReach (.ol/.or): a riding hand's reach point is carried by the control it holds (kept in the control's frame); only a jump or a sudden start (carry > 2x last + 1.9 cm, or > KELO_IK.carry) is eased. Cause found live: the row-crop wheel spins back fast after a turn and the eased point lagged (lag 15 = hand gap 15).
-  kelo-cab test: new "spun back to the middle" phase, 3.0-6.5 cm without, 0.0-1.4 with; 26/26 (6 skipped, GLBs not on this branch).
-  Live row-crop hands max: 15.0 before; 12.7 with 4d26bb5; 5.2-5.5 (3 runs) with 4d26bb5 + a vehicles.js change (wheel turned before his pose, like boatOarsBeforePose) applied by the driving machine as 6c72207 on fix/std-vehicles2 (not re-measured live with it there). The residual was one frame of order (gmove).
-- 0e977fd scripts/live-balloon.cjs (new probe) and a kelo-cab assert: feet on pedals at a truck's speed (0.0 cm, all cabs).
+Done (2026-12-15, machine #12; live = trial, free will paused, discoveries stubbed in the probe)
+- 7061a9c Balloon standing-basket path (js/kelo-cab.js; mark_stand, no hpoint): soles on the floor mark, facing between the blast-valve and vent-line grips (the vent line is 28 cm behind the basket middle, past the 16 cm the arm IK reaches behind him), a hand on each carried by its control; in/out side-on along the long wall: toe hole, hips up outside the rim, inside leg over (astride), outside leg over, down; each foot hangs under its hip at the rim and lifts over the rim top (KELO_BASKET in kelo-cab.js; rim/wall from balloon.py). js/kelo-ik.js: no hip drop while climbing out (sank 18.6 cm).
+- c60c682 Boarding any cab: keloApplyPedals runs while riding/climbing out, climb targets at full weight (before, the feet waited ~40 frames for the leg IK to fade, then jumped 21-30 cm live).
+- ffd8729 Climb feet start where drawn last frame (keloCabShownPalms keeps ankles); long first stretch gets more time (first step 1.5 shares; lead foot up to 85% of a long stretch). Combine mid-walk boarding 20.2 -> 6.0 cm a frame.
+- Tests (tests/kelo-cab.test.js, all fail before): 2 balloon tests (soles 0.2 cm, hands 0.0, no leg under the rim top, max 8.8 cm/frame), feet on the climb from frame 10 (dump truck 45 -> 0, balloon 37 -> 0), mid-walk boarding checks feet + balloon. kelo-cab 31/31 (6 skipped, GLBs not here). test:affected: 76 files, only drive-board-heading fails (pre-existing, fails at 494799b too; fix on vehicles2).
+- Live (trial, scripts/live-balloon.cjs): flying hands 0.2 cm median from both grips (max 1.2-3.1), soles 0.1-0.2 cm, root 0-0.1 across; no first-frame boarding snap; 0 page errors (5 runs that boarded).
 
 Next
-1. Hot-air balloon (measured, 2 runs, scripts/live-balloon.cjs): (a) soles 6.1 cm median / 11.2 max BELOW the basket floor (mark_stand) while flying, root 0.1 cm across: lift his root (find where motion.js/kelo seats a balloon rider: grep riding root offset for balloons); (b) first boarding frame moves a foot 20-28 cm and the right hand 14-16 cm (snap at 'in' start); (c) hands never on the blast-valve/vent grips (117-148 cm): balloon.glb has mark_blast_grip, mark_vent_grip, mark_stand, mark_step_1, mark_grab_1 but js/kelo-cab.js only takes cabs with mark_hpoint -> add a standing-basket path (stand, grips, step, grab). Each with a failing-first test in tests/kelo-cab.test.js.
-2. Row-crop throttle foot: steady 5.5-5.7 cm off pedalT at sp ~1.6 live (every run, legPast -1.8/-17.9) vs 0.0 in the sandbox. Something poses the leg after keloApplyPedals live; wrapping window.keloApplyPedals from page.evaluate never ran (PG stayed unset, both _site and raw root) - unverified why; try instrumenting inside js/kelo-ik.js behind a window flag on the trial only.
-3. Old item 2 (feet 9.5-14.7 cm during "Found a Concrete & Asphalt Plant"): NOT reproduced in 7 runs, 3 with noticeNewPlaces() fired mid-drive at loop frame 60/150/400 (feet max 5.5-5.7). Note: the probe's driveVehicle runs without isBusy, so noticeNewPlaces can hijack a drive (one run ended early with the discovery speech) - a probe artifact unless a real caller drives with isBusy false.
+1. Balloon, live run that a brain idea interrupted (drive returned undefined): 12.7 cm left-hand snap about halfway through the climb out (keloCabGrabOut, js/kelo-cab.js), climb out cut short with an 18 cm whole-body move, one flying frame with soles 10.5 cm under the floor (long frames: probably the balloon moved after his pose). Repro: `DUMP=out+120-140 node scripts/live-balloon.cjs 2` in the trial.
+2. Boarding foot speed live: 11-17 cm/frame around in-frame 43 (start -> toe hole stretch; sandbox max 5.7). Check the start distance from boardingSpot.
+3. Row-crop throttle foot 5.5 cm live (old item): sandbox knees have rotation y/z 0 while riding; live unverified. keloApplyPedals keeps knee.rotation.y/z (the arm IK zeroes the elbow's); instrument knee rotations in the trial copy of scripts/live-cabs.cjs (REC.pend.info) with `WORST=1 node scripts/live-cabs.cjs "Row-Crop Tractor"`.
+4. Plant-discovery feet: not reproduced (machine #11, 7 runs); not retried.
 
-Open findings (for others)
-- Driving machine: balloon run 1, getting out he moved 34.8 m in one 17 ms frame (driveVehicle returned undefined; balloon drifts with the wind) - a teleport; run 2 drive returned false. Steering: steerWant jumps (reverse-leg sign flip / moving toggle) so dampTo starts the wheel at full speed in a frame (grip 0.8 -> 8.2 cm/frame).
-- tests/drive-board-heading.test.js fails on this branch alone (fix on fix/std-vehicles2).
-- Earlier: boats parked mid-lake, "I can't get over to...", drives returning false (driving machine).
+Open findings (for the driving machine)
+- The balloon rises ~78 cm while he is still climbing in (vehicle y 13 -> 91 cm over the first 50 boarding frames): it should wait (keloCabBoarding).
+- Mid-flight the balloon moves 12-23 cm in single frames (vehicle position jumps, some 250-333 ms frames).
+- Probe: "Out of propane" stops some flights though v.fuel = 100 (probe setup, unchecked).
 
 Commands
-- node --test tests/kelo-cab.test.js ; npm run test:affected (11 files passed at 4d26bb5)
-- Trial: npm run build:site; WORST=1 node scripts/live-cabs.cjs "Row-Crop Tractor" ; node scripts/live-balloon.cjs 2
-- The trial copy of live-cabs.cjs had extra GT/NOTICE/RAW env hooks (not committed): GT=1 prints per-frame [i, gmove, lag]; NOTICE=<frame> fires noticeNewPlaces at that loop frame.
+- node --test tests/kelo-cab.test.js ; npm run test:affected
+- Trial: npm run build:site; node scripts/live-balloon.cjs 2 (DUMP=a-b,out+a-b for frames)

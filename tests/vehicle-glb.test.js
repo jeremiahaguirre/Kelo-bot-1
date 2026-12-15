@@ -250,7 +250,7 @@ const MODELS = {
   },
   'snowmobile.glb': {
     builder: 'snowmobileModel',
-    pivots: { seat: [-0.6 / U, (1.11 - 0.3) / U, 0] },
+    pivots: { seat: [-0.32 / U, (1.11 - 0.3) / U, 0] },
     // Ski-Doo MXZ (BRP): 2.925 m long, 1.211 m wide, 1.267 m high, 1.09 m ski stance
     size: { len: [2.85, 3.1], height: [1.18, 1.3], width: [1.15, 1.27] }
   },
@@ -516,6 +516,9 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     // hips sit low over its floor tubes. Its controls are inside their build pieces' nodes (vglbApplyStaged)
     'ultralight.glb': { floor: 0.5, cushion: 0.65, roof: 1.8, cabX: [-0.55, 0.8], halfW: 0.36, belt: 1.0, hFloor: [0.15, 0.35], pedalX: [0.85, 1.1],
       pedals: ['L', 'R'], hands: ['stick_grip', 'throttle_grip'] },
+    // Ski-Doo MXZ (est. from pictures): handlebar with the thumb throttle on the right, brake lever on the left, feet on
+    // the running boards; an open seat (no roof: the cab checks use generous bounds)
+    'snowmobile.glb': { floor: 0.3125, cushion: 0.69, roof: 3, cabX: [-1.5, 1.5], halfW: 0.6, belt: 0.9, hFloor: [0.4, 0.55], pedals: [], hands: ['grip_L', 'grip_R', 'throttle', 'brake'] },
     'tandemroller.glb': { floor: 1.23, cushion: 2.61 / U, roof: 2.72, cabX: [-0.25, 0.85], halfW: 0.55, belt: 1.665, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {

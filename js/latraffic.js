@@ -329,18 +329,109 @@ function laDrivePose(d) {
       if (d.rider && typeof laKuberSeat === 'function') laKuberSeat(d, yaw);
     }
 
+// --- Car lamps: light, not objects --------------------------------------------------------------------------
+// (Jeremiah: "Car lights show as cones. They should act as light ... when a car is behind another, the lights
+// don't light up the car; instead the cones go into the car in front.") No solid beams: the lenses glow, and
+// the headlamps light the road and whatever is in front of them. A fixed pool of real SpotLights rides on the
+// cars nearest the camera (made once with the town, so the number of lights, and so the shaders, never change);
+// a light moves to another car only after fading out on the first, then fades in on the new one, so it never
+// jumps or flickers, and two cars at about the same distance don't swap it back and forth (a margin). Every
+// other car throws a soft pool of light on the road ahead and a red glow behind (flat on the road, under
+// anything in front); a car holding a real light dims its road pool as the light comes up.
+const LA_CAR_SPOTS = { fast: 1, balanced: 3, high: 5 };
+const LA_CAR_SPOT = { color: 0xfff1d6, power: 900, range: 64, angle: 0.5, penumbra: 0.65, decay: 2, fade: 0.4, margin: 1.2, marginAdd: 12 };
+let laCarGlowTex = null;
+function laCarGlowTexture() {
+      if (laCarGlowTex) return laCarGlowTex;
+      const cv = typeof document !== 'undefined' && document.createElement ? document.createElement('canvas') : null;
+      const c2 = cv && cv.getContext ? cv.getContext('2d') : null;
+      if (!c2 || typeof c2.createRadialGradient !== 'function') return null;
+      cv.width = cv.height = 64;
+      const gr = c2.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      c2.fillStyle = gr; c2.fillRect(0, 0, 64, 64);
+      laCarGlowTex = new THREE.CanvasTexture(cv);
+      return laCarGlowTex;
+    }
+// the road pools' shared shape and materials for one town (each car its own, so each fades on its own)
+function laCarLampKit() {
+      return { geo: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), tex: laCarGlowTexture() };
+    }
+function laCarLampsOnRoad(m, L, kit) {
+      const mk = (color, x, sx, sz) => {
+        const mat = new THREE.MeshBasicMaterial({ color, map: kit.tex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 });
+        mat.userData.laNoShare = true;
+        const p = new THREE.Mesh(kit.geo, mat); p.position.set(x, 0.03, 0); p.scale.set(sx, 1, sz);
+        p.renderOrder = 2; p.castShadow = false; p.receiveShadow = false; p.visible = false; p.userData.laKeep = true;
+        m.add(p); return p;
+      };
+      // ahead: about 9 m long and 4 m wide from just past the bumper; behind: a small red glow
+      return { head: mk(0xfff1d6, L / 2 + 7.4, 14.4, 6.4), tail: mk(0xff2a1a, -L / 2 - 1.3, 3.2, 3.6), spot: 0 };
+    }
+// The pool: lights made now, parked on the first cars, all dark until it is dark
+function laCarSpotPool(cars, n) {
+      const slots = [];
+      for (let k = 0; k < Math.min(n, cars.length); k++) {
+        const C = LA_CAR_SPOT, sp = new THREE.SpotLight(C.color, 0, C.range, C.angle, C.penumbra, C.decay);
+        sp.castShadow = false;
+        if (sp.layers && typeof LA_LAYER !== 'undefined') sp.layers.enable(LA_LAYER);
+        if (sp.target && sp.target.layers && typeof LA_LAYER !== 'undefined') sp.target.layers.enable(LA_LAYER);
+        const slot = { light: sp, car: k, want: k, level: 0 };
+        laCarSpotMount(slot, cars[k]);
+        slots.push(slot);
+      }
+      return slots;
+    }
+// on the car: at the headlamps (its front, lamp height), aimed down the road ahead
+function laCarSpotMount(slot, d) {
+      const sp = slot.light, L = d.len;
+      d.car.add(sp); sp.position.set(L / 2 - 0.1, 1.15, 0);
+      if (sp.target) { d.car.add(sp.target); sp.target.position.set(L / 2 + 22, 0, 0); }
+    }
+// Which cars should hold the lights: the nearest ones; a car that holds one keeps it until another car is
+// clearly nearer (margin), so a light is not handed back and forth. Changes slot.want only.
+function laCarSpotPlan(slots, dist) {
+      const n = slots.length; if (!n) return;
+      const order = dist.map((_, i) => i).sort((a, b) => dist[a] - dist[b]);
+      const nth = dist[order[Math.min(n, order.length) - 1]], keepTo = nth * LA_CAR_SPOT.margin + LA_CAR_SPOT.marginAdd;
+      const held = new Set();
+      for (let k = 0; k < n; k++) { const w = slots[k].want; if (w >= 0 && dist[w] <= keepTo && !held.has(w)) held.add(w); else slots[k].want = -1; }
+      for (let k = 0; k < n; k++) {
+        if (slots[k].want >= 0) continue;
+        const pick = order.find(i => !held.has(i));
+        if (pick === undefined) continue;
+        slots[k].want = pick; held.add(pick);
+      }
+    }
+// Each frame: plan, fade, move a light only once it is dark, set the lights and the road pools
+function laCarLightsTick(slots, cars, dark, dt, eye) {
+      const C = LA_CAR_SPOT, step = Math.min(0.1, Math.max(0, dt)) / C.fade;
+      if (eye && slots.length) laCarSpotPlan(slots, cars.map(d => Math.hypot(d.car.position.x - eye.x, d.car.position.z - eye.z)));
+      for (let i = 0; i < cars.length; i++) if (cars[i].lamps) cars[i].lamps.spot = 0;
+      for (let k = 0; k < slots.length; k++) {
+        const s = slots[k];
+        if (s.want >= 0 && s.want !== s.car) {
+          s.level = Math.max(0, s.level - step);
+          if (s.level === 0) { s.car = s.want; laCarSpotMount(s, cars[s.car]); }
+        } else s.level = Math.min(1, s.level + step);
+        s.light.intensity = C.power * dark * s.level;
+        if (cars[s.car] && cars[s.car].lamps) cars[s.car].lamps.spot = s.level;
+      }
+      for (let i = 0; i < cars.length; i++) {
+        const d = cars[i], P = d.lamps; if (!P) continue;
+        const h = dark * 0.42 * (1 - P.spot), t = dark * (d.braking ? 0.5 : 0.22);
+        P.head.material.opacity = h; P.head.visible = h > 0.004;
+        P.tail.material.opacity = t; P.tail.visible = t > 0.004;
+        if (d.rig && d.rig.brakeMat) d.rig.brakeMat.emissiveIntensity = d.braking ? 1.6 : 0.3 + 0.5 * dark;
+      }
+    }
+
 // The background cars: each loop twice round as one route (lapLen: one lap), the cars spread along it
 function laBuildTraffic(W) {
       const level = typeof graphicsLevel === 'string' ? graphicsLevel : 'balanced';
       const g = new THREE.Group(); g.name = 'la-traffic';
       const cols = [0xdc2626, 0x2563eb, 0xf8fafc, 0x111827, 0x16a34a, 0xf59e0b, 0x6b7280, 0x7c3aed, 0x0ea5e9];
-      const cars = [];
-      const beamGeo = new THREE.ConeGeometry(1.05, 7.2, 10, 1, true);
-      beamGeo.rotateZ(Math.PI / 2);
-      const beamMat = new THREE.MeshBasicMaterial({
-        color: 0xfff3c4, transparent: true, opacity: 0,
-        depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
-      });
+      const cars = [], lampKit = laCarLampKit();
       const shadowGeo = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2);
       const shadowMat = new THREE.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.34, depthWrite: false });
       LA_TRAFFIC_LOOPS.forEach((loop, li) => {
@@ -351,22 +442,23 @@ function laBuildTraffic(W) {
         const count = level === 'fast' ? Math.ceil(loop.cars / 2) : loop.cars;
         for (let i = 0; i < count; i++) {
           const m = laCarModel(cols[(li * 3 + i) % cols.length]), L = m.userData.len;
-          if (level !== 'fast') [-0.95, 0.95].forEach(lz => { const bm = new THREE.Mesh(beamGeo, beamMat); bm.position.set(L / 2 + 3.6, 0.92, lz); m.add(bm); });
           const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.position.y = 0.04; sh.scale.set(L * 0.55, 1, 1.75); m.add(sh);
           g.add(m);
           const spec = { ...LA_DRIVE, vMax: 18.4 + ((li * 3 + i) % 4) * 1.0 };   // 11.5-13.4 m/s
           // (each car its own copy of the crossings' states)
           const d = { car: m, rig: m.userData.rig, spec, len: L, route: { ...route, cross: route.cross.map(c => ({ ...c })) }, s: route.lapLen * i / count, v: 0, pos: { x: 0, z: 0 }, light: { on: false } };
+          d.lamps = laCarLampsOnRoad(m, L, lampKit);
           laDrivePose(d);
           cars.push(d);
         }
       });
       W.group.add(g);
       W.traffic = { cars, crossings: W.streets.crossings, others: [] };
+      W.carSpots = laCarSpotPool(cars, LA_CAR_SPOTS[level] !== undefined ? LA_CAR_SPOTS[level] : LA_CAR_SPOTS.balanced);
       W.ticks.push((t, dt) => {
         const dark = typeof skyDarkness === 'function' ? skyDarkness() : (typeof worldNow === 'function' && worldNow().isNight ? 1 : 0);
-        beamMat.opacity = Math.max(0, Math.min(1, dark)) * 0.16;
         for (let i = 0; i < cars.length; i++) laDrive(W, cars[i], dt);
+        laCarLightsTick(W.carSpots, cars, Math.max(0, Math.min(1, dark)), dt, typeof camera !== 'undefined' && camera ? camera.position : null);
       });
     }
 

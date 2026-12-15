@@ -357,7 +357,7 @@ if (typeof findPath === 'function') {
   const manBaseFindPath = findPath;
   findPath = function (from, to) {
       const r = manBaseFindPath(from, to);
-      try { if (drvRiding() && !currentPathPartial) manConsider(from, r, to); } catch (e) { console.warn('manoeuvre:', e); manState.traj = null; }
+      try { if (drvRiding() && (typeof drvForKelo !== 'function' || drvForKelo(from)) && !currentPathPartial) manConsider(from, r, to); } catch (e) { console.warn('manoeuvre:', e); manState.traj = null; }
       return r;
     };
 }

@@ -537,11 +537,18 @@ function drvChainRoute(from, to, me) {
       return out;
     }
 
+// Is this route asked for him (it starts where he is)? findPath is also asked for others while he rides (a
+// companion following him, js/companions.js companionPlan): those are not planned as his machine, and do not
+// start a manoeuvre (js/manoeuvre.js) for his machine.
+function drvForKelo(from) {
+      const p = typeof state !== 'undefined' && state.botPos;
+      return !!(p && from && Math.hypot(from.x - p.x, from.z - p.z) < 2.5);
+    }
 if (typeof findPath === 'function') {
   const drvBaseFindPath = findPath;
   findPath = function (from, to) {
       const me = drvRiding();
-      if (!me) return drvBaseFindPath(from, to);
+      if (!me || !drvForKelo(from)) return drvBaseFindPath(from, to);
       if (typeof pathOffGrid === 'function' && (pathOffGrid(from) || pathOffGrid(to))) {
         let chain = null;
         try { chain = me.v && me.kind !== 'boat' ? drvChainRoute(from, to, me) : null; } catch (e) { console.warn('driving.js road chain:', e); }

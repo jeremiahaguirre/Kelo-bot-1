@@ -1216,6 +1216,17 @@ async function vehWaitBoarded(maxMs = 6000) {
       const t0 = driveGameMs();
       while (typeof keloCabBoarding === 'function' && keloCabBoarding() && driveGameMs() - t0 < maxMs) await new Promise(r => setTimeout(r, 50));
     }
+// Until he has climbed out of the last cab (the 'drive' clip's 'out' phase, js/kelo-clips.js): at most 6 s of
+// game time. A drive right after a drive (flyBalloon's way home 1.5 s after the way out, a practice session's
+// laps) put him back on mid climb-out, and a wind crash then moved him 41-58 cm a frame (Kelo #13).
+function keloClimbingOut() {
+      const c = typeof keloClip !== 'undefined' && keloClip ? keloClip.cur : null;
+      return Boolean(c && c.A && c.A.name === 'drive' && c.phase === 'out');
+    }
+async function vehWaitClimbedOut(maxMs = 6000) {
+      const t0 = driveGameMs();
+      while (keloClimbingOut() && driveGameMs() - t0 < maxMs) await new Promise(r => setTimeout(r, 50));
+    }
 async function driveVehicle(v, target, label, opts = {}) {
       if (vehDriveRunning) return false;
       vehDriveRunning = v && v.id || true;
@@ -1228,6 +1239,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       if (typeof runwayKeepOff === 'function') target = runwayKeepOff(target);
       // (already driving something else: not two at once)
       if (state.riding && state.riding !== v.id) return false;
+      await vehWaitClimbedOut();
       const board = boardingSpot(v);
       state.targetPos = board;
       state.moodTitle = `Walking to the ${v.name.replace(/^(an?|the)\s+/i, '')}`;

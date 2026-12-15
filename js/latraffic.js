@@ -419,7 +419,7 @@ function laCarLightsTick(slots, cars, dark, dt, eye) {
       }
       for (let i = 0; i < cars.length; i++) {
         const d = cars[i], P = d.lamps; if (!P) continue;
-        const h = dark * 0.42 * (1 - P.spot), t = dark * (d.braking ? 0.5 : 0.22);
+        const h = dark * 0.42 * (1 - P.spot), t = dark * (d.braking ? 0.38 : 0.15);
         P.head.material.opacity = h; P.head.visible = h > 0.004;
         P.tail.material.opacity = t; P.tail.visible = t > 0.004;
         if (d.rig && d.rig.brakeMat) d.rig.brakeMat.emissiveIntensity = d.braking ? 1.6 : 0.3 + 0.5 * dark;

@@ -1,35 +1,26 @@
-# Handoff: fix/station-roads (2026-12-15)
+# Handoff: fix/station-roads (2026-12-15, machine #2)
 Read GEMINI.md 3-5 first. Coordinator: session_014qc4kKzQXFKHik55Z8pNjP. Author jeremiahaguirre, no AI attribution.
 
 ## Done (pushed)
-- d5a5d18 Valley Station 8 m north (laStop z -68, same 74 u / 46 m; z -105..-31). Stairs come down north of East Road
-  to a 2 m footway (railway.js railHomeRoadEdge, footway); entrance on the road edge. North Yard platform trimmed
-  to z -163..-107 (len 56; the train passes it). Canopy slides out from under the deck (railCanopyZ).
-  Old saves: nothing stored relative to the station (trip resume uses railHomeStationInfo live).
-- 0469111 LA on: helipad_lane_east removed; minimap draws only active roads (keloRoadActive).
-- 5144a58 + 7d5e993 Trucks: Bridge Lane (8 m) leaves Yard Street west (6.5 m join, clear of the hangar wall at
-  z -112), 40 m right bend, hairpin R 17.5 m widened to 10 m (bridge_lane_bend) to the west ramp foot; east ramp
-  bend eased to R 40 m (foot now 282.11,-164.6); Helipad link 8 m, bend R 15 m widened to 10 m. Pass Road span
-  clearanceM 5.0 (measures 5.46 m). Old layout: low-loader 3.9 m off the road at the 8 m hairpin.
-- Tests: tests/station-roads.test.js (7), tests/bridge-trucks.test.js (5, swept path per truck both ways; fail on
-  main's layout), rail-bridge + discovery tests adjusted. test:affected 54 files pass.
-- Sizes measured in the browser (mirrors in): low-loader 16.1x3.22x3.79 (vehicles2 build), dump 8.0x3.14x3.24,
-  mixer 9.55x3.48x3.79, grader w 4.02, dozer 2.94 tall/3.10 blade, excavator 3.98 tall (work pose).
-- Live (local build 7d5e993): no collider on any new road, not on runway, 0 page errors. Shots on
-  qa-results-station-roads 116685d. Plant shows the Blender models in the local build (not boxes).
+- #1: d5a5d18 station 8 m north; 0469111 helipad_lane_east gone with LA on, minimap active roads; 5144a58 + 7d5e993
+  Bridge Lane / Helipad link 8 m, bends widened to 10 m, Pass Road span 5.0 m (5.46 measured).
+- #2: 37a5f78 meadow off the LA-only roads (Jeremiah's shot 2): js/roads.js keloRoadAtLaOff, laOnlyGroundAt,
+  KELO_LA_VERGE (2 m); js/meadowlife.js lays shrubs/hedges/rocks/fences/paths out against the LA-off roads, items
+  on laOnly road + verge (+ own reach) go last in each cell mesh and meadowLaSync(on) trims .count; west pasture
+  (MEADOW.pastures 'west') has no fence/hedge with LA on (meadowPastureCutByLa); footpath has an LA-on mesh;
+  js/siteterrain.js siteMeadowTreeLayout + siteMeadowTreesLaSync; js/realism.js grassLaRoadsNear (+ LA in the key);
+  js/railbridge.js railBridgeSync calls both syncs. tests/la-meadow-clear.test.js 7/7, 0/7 on origin/main.
+- Main merged a879fcc. Gates there: npm test 1053/1053, build:site, build:web, smoke 0 errors/0 4xx; old save made
+  on main 1f2f044 with LA on loads on the branch (same port/profile, cache off): wallet/vehicles same, 0 errors.
+- Shots/notes: qa-results-station-roads fc1a02f (meadow/ before-after, lowloader/, live-site-plant.jpg).
+
+## Findings reported, not fixed
+- Balloon: hairpin top's north edge (z -86) is 8 u into the balloon pad and 6 u inside the field's r 30 circle
+  (24 u from the slot at -100,-62). Not a collider; the ramp line fixes z -94.
+- realism.js grassBlockedAt: concrete pours (hw + road) take the box branch (hd undefined) and never block grass.
+- Live site (bundle kelo.ab2da4c2a0.js, LA off): asphalt plant draws the Blender model, no boxes; concrete pad empty.
+- Bridge GLBs load ~19 s after LA on in headless Chromium (drawn deck until then; the Pass Road span has no stand-in).
 
 ## Next
-1. Before shots from origin/main at the same camera (scratchpad script roadsla.cjs pattern: own camera,
-   renderer.render + toDataURL), LA on/off.
-2. Live site plant check (Jeremiah saw boxes): open the deployed site, same angle, report; don't fix plant.
-3. Loaded low-loader over/under: needs fix/std-vehicles2 merged (low-loader only there). Run once after.
-4. Full gates on trial merge (npm test, build:site, build:web, smoke), old save: make on main, load on branch,
-   same port/profile, cache off.
-5. Send to driving (#7, their file js/farmhaul.js): FARM_HAUL_ROADS.west drives (106,-106)->(140,-120)->(182,-170),
-   the LA-off Helipad Lane, also with LA on (pre-existing: across the rail). With LA on it needs the bridge route
-   (Bridge Lane, bridge, ramp, link) and a way from the link's end (213,-183) to the farm lane start (182,-170)
-   that misses the helipad's pad (r 7.5 at 205,-182).
-## Open notes
-- The west hairpin's top (z -94, x -99..-73) edge reaches 24 u from the balloon field centre (r 30): on the
-  edge of its levelled pad. Not a collider; check visually.
-- GEMINI.md status line added for this branch.
+1. Coordinator review / Jeremiah's yes. Farm-haul route with LA on is the driving machine's (#7, farmhaul.js).
+2. If asked: a drawn stand-in for the Pass Road span while its GLB loads (railbridge.js railBridgeBuild3D).

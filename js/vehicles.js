@@ -1183,6 +1183,20 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 // One drive at a time: a second drive asked for while one is under way (a skill practice picking the pickup he is
 // driving, 2026-12-15) walked him to its boarding spot mid-drive and the first drive gave up. It is refused.
 var vehDriveRunning = null;
+// Propane aloft: three 10 US gal cylinders, about 30 gal usable, at a sport balloon's burn of about 18 gal an hour,
+// so about 1.7 hours up on a full load. Charged by the world time up (the world clock runs WORLD_DAY_MS to a day);
+// by the straight-line distance at 0.9 % a unit, a 70 s drift of 160 u emptied the tank ("Out of propane").
+const BALLOON_TANK_HOURS = 1.7;
+function balloonPropaneUnits(v, gameMs) {
+      const worldS = Math.max(0, gameMs) / 1000 * (86400000 / (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 43200000));
+      const pct = worldS / (BALLOON_TANK_HOURS * 3600) * 100;
+      return pct / (typeof fuelPerUnit === 'function' ? fuelPerUnit(v) : 0.9);
+    }
+// Until he is in the seat (his climb-in clip, js/kelo-cab.js keloCabBoarding): at most 6 s of game time
+async function vehWaitBoarded(maxMs = 6000) {
+      const t0 = driveGameMs();
+      while (typeof keloCabBoarding === 'function' && keloCabBoarding() && driveGameMs() - t0 < maxMs) await new Promise(r => setTimeout(r, 50));
+    }
 async function driveVehicle(v, target, label, opts = {}) {
       if (vehDriveRunning) return false;
       vehDriveRunning = v && v.id || true;
@@ -1217,10 +1231,13 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       state.moodEmoji = type.kind === 'scooter' ? '🛴' : type.kind === 'boat' ? '🛶' : type.kind === 'plane' ? '✈️' : type.kind === 'air' ? (/balloon/i.test(v.name) ? '🎈' : '🚁') : '🚚';
       state.moodTitle = label || `Driving the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
       renderAllUI();
-      const air = type.mode === 'air', mesh = vehicleMeshes[v.id];
+      const air = type.mode === 'air', mesh = vehicleMeshes[v.id], upAt = driveGameMs();
       if (air && mesh) {
-        // Lift off first: climb most of the way up before heading anywhere
-        Object.assign(mesh.userData, { alt: 0, landing: false, lift: 1 });
+        // Lift off first: climb most of the way up before heading anywhere. Not while he is still climbing into
+        // the basket (js/kelo-cab.js keloCabBoarding): it rose 78 cm under him during the climb-in (Kelo #12)
+        Object.assign(mesh.userData, { alt: 0, landing: true, lift: 1 });
+        await vehWaitBoarded();
+        mesh.userData.landing = false;
         mesh.rotation.z = 0;
         state.targetPos = (typeof takeoffRunFor === 'function' && takeoffRunFor(v)) || { ...state.botPos };
         state.speechBubble = /balloon/i.test(v.name) ? 'Burner on... and up we go!' : 'Lifting off!';
@@ -1285,7 +1302,8 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         mesh.userData.landing = true;
         await waitForAltitude(v, a => a < 0.05);
       }
-      if (typeof burnFuel === 'function') burnFuel(v, Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z));
+      // (a balloon's burner uses propane by the time it is up, not the way the wind carried it, js/flight.js drift)
+      if (typeof burnFuel === 'function') burnFuel(v, /balloon/i.test(v.name) ? balloonPropaneUnits(v, driveGameMs() - upAt) : Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z));
       // Wear and tear, kept apart from fuel (js/garage.js services it away)
       if (typeof wearVehicle === 'function') wearVehicle(v, Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z));
       // Every real trip is a little practice (js/skills.js)

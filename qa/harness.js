@@ -901,25 +901,97 @@ function startServer() {
       let last = { ...state.botPos }, lastTitle = '';
       const tick = () => {
         const d = Math.hypot(state.botPos.x - last.x, state.botPos.z - last.z);
+        // the biggest per-frame moves, with the frame's length and whether a manoeuvre (manState.traj) drove it
+        const now = performance.now(), J = window.__jmp;
+        if (J.lastT && d > 1) {
+          const tm = findVehicle('truck'), m = tm && vehicleMeshes[tm.id];
+          (J.top = J.top || []).push({ d: +d.toFixed(2), dt: +((now - J.lastT) / 1000).toFixed(2), riding: state.riding, traj: !!(typeof manState !== 'undefined' && manState.traj), title: state.moodTitle, from: [+last.x.toFixed(1), +last.z.toFixed(1)], to: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)], truck: m ? [+m.position.x.toFixed(1), +m.position.z.toFixed(1)] : null });
+          J.top.sort((a, b) => b.d - a.d); J.top.length = Math.min(J.top.length, 12);
+        }
+        // and the truck's own body, ridden or parked (a vehicle moved by a snap shows here)
+        { const tm = findVehicle('truck'), m = tm && vehicleMeshes[tm.id];
+          if (m) { const lp = J.truckLast; if (lp) { const dv = Math.hypot(m.position.x - lp[0], m.position.z - lp[1]);
+            if (dv > 1) { (J.vtop = J.vtop || []).push({ d: +dv.toFixed(2), dt: J.lastT ? +((now - J.lastT) / 1000).toFixed(2) : null, riding: state.riding, traj: !!(typeof manState !== 'undefined' && manState.traj), title: state.moodTitle, from: lp.map(n => +n.toFixed(1)), to: [+m.position.x.toFixed(1), +m.position.z.toFixed(1)] }); J.vtop.sort((a, b) => b.d - a.d); J.vtop.length = Math.min(J.vtop.length, 12); } }
+            J.truckLast = [m.position.x, m.position.z]; } }
+        // the truck's heading: the biggest turn in one frame
+        { const tm = findVehicle('truck'), m = tm && vehicleMeshes[tm.id];
+          if (m) { if (J.rotLast !== undefined) { const dr = Math.abs(Math.atan2(Math.sin(m.rotation.y - J.rotLast), Math.cos(m.rotation.y - J.rotLast)));
+            if (dr > (J.rotMax ? J.rotMax.d : 0.2)) J.rotMax = { d: +dr.toFixed(2), dt: J.lastT ? +((now - J.lastT) / 1000).toFixed(2) : null, title: state.moodTitle, riding: state.riding, traj: !!(typeof manState !== 'undefined' && manState.traj) }; }
+            J.rotLast = m.rotation.y; } }
+        J.lastT = now;
         if (d > window.__jmp.max) { window.__jmp.max = d; window.__jmp.at = { from: last, to: { ...state.botPos }, riding: state.riding, title: state.moodTitle }; }
         last = { ...state.botPos }; window.__jmp.n++;
+        if (state.moodTitle !== lastTitle && typeof drvLog !== 'undefined') (window.__jmp.logs = window.__jmp.logs || []).push({ title: lastTitle, log: drvLog.slice(-40), pose: state.botPos && [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1), +(state.botRotY || 0).toFixed(2)], target: state.targetPos && [+state.targetPos.x.toFixed(1), +state.targetPos.z.toFixed(1)] });
         if (state.moodTitle !== lastTitle) { lastTitle = state.moodTitle; window.__jmp.titles.push(lastTitle + ' @' + Math.round(performance.now() / 1000) + (window.__haulT0 ? ' haul+' + Math.round((performance.now() - window.__haulT0) / 1000) : '') + ' P' + (+state.isPracticing) + 'B' + (+state.isBusy) + 'H' + (+(typeof haulDirtRunning !== 'undefined' && haulDirtRunning))); }
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     });
+    // HAUL_FILL: 'pit' sends the dirt to the Disposal Pit, a number starts a lake fill at that x (else his own 25% pick)
+    if (process.env.HAUL_FILL) console.log('fill', JSON.stringify(await page.evaluate(w => {
+      if (w === 'pit') { window.startLandFill = () => null; return 'pit'; }
+      const f = startLandFill(+w, 'harness'); return { x: f.x, z: f.z, tip: landFillTipSpot(f) };
+    }, process.env.HAUL_FILL)));
     const t0 = Date.now();
     const p = page.evaluate(() => { window.__haulT0 = performance.now(); return haulDirt(state.digSites[0]).then(r => { window.__jmp.titles.push('HAUL END ' + r + ' ' + JSON.stringify(state.walkBlocked || null) + ' bot ' + JSON.stringify(state.botPos)); return r; }); });
     for (let i = 0; i < 120; i++) {
       await page.waitForTimeout(500);
       const t = await page.evaluate(() => state.moodTitle);
-      if (/Disposal Pit/.test(t)) { await page.waitForTimeout(6000); await shot('haul-tipping'); break; }
+      if (/Disposal Pit|down to the lake/.test(t)) { await page.waitForTimeout(6000); await shot('haul-tipping'); break; }
     }
     console.log('hauled', await p, 'wall s', Math.round((Date.now() - t0) / 1000));
     console.log('jump', JSON.stringify(await page.evaluate(() => window.__jmp)));
+    console.log('drvLog', JSON.stringify(await page.evaluate(() => (typeof drvLog !== 'undefined' ? drvLog : []).slice(-80))));
     console.log('walk', JSON.stringify(await page.evaluate(() => { const ex = findVehicle('excavator'), tr = findVehicle('truck'); return { blocked: state.walkBlocked, bot: state.botPos, ex: ex && { x: ex.x, z: ex.z, rotY: ex.rotY }, exBoard: ex && boardingSpot(ex), tr: tr && { x: tr.x, z: tr.z }, pile: pileOffset(state.digSites[0]), plants: (state.plants || []).map(p => ({ k: p.kind || p.type, x: p.x, z: p.z })).slice(0, 5), detours: (window.keloPathDetours || []).slice(-3) }; })));
-    console.log(JSON.stringify(await page.evaluate(() => ({ dirtDisposed: state.dirtDisposed, load: findVehicle('truck').load, speech: state.speechBubble }))));
+    console.log(JSON.stringify(await page.evaluate(() => ({ dirtDisposed: state.dirtDisposed, load: findVehicle('truck').load, fills: (state.landFills || []).map(f => ({ x: f.x, z: f.z, volume: f.volume, loads: f.loads })), speech: state.speechBubble }))));
     await shot('haul-after');
+  }
+
+  if (scenario === 'yardbays') {
+    // PO yard option B: a pickup comes in from Workshop Road, parks in each bay (YARD_SLOTS, facing +x) and leaves
+    const setup = await page.evaluate(() => {
+      state.isPracticing = true;
+      state.toolInventory.push('A pickup truck'); registerVehicle('A pickup truck');
+      state.knowHow = Object.assign(state.knowHow || {}, { pickup: { at: 1 }, car: { at: 1 }, truck: { at: 1 } });
+      const v = state.vehicles.find(x => /pickup/i.test(x.name)); v.fuel = 100;
+      v.x = 52; v.z = 5.2; v.rotY = Math.PI; renderVehicles3D();
+      state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
+      window.__yb = { town: 0, max: 0, rot: 0, n: 0, zs: [99, -99], legs: [] };
+      let last = null;
+      const tick = () => {
+        const m = vehicleMeshes[v.id];
+        if (m) {
+          const p = { x: m.position.x, z: m.position.z, r: m.rotation.y };
+          if (last) { const d = Math.hypot(p.x - last.x, p.z - last.z), dr = Math.abs(Math.atan2(Math.sin(p.r - last.r), Math.cos(p.r - last.r)));
+            window.__yb.max = Math.max(window.__yb.max, d); window.__yb.rot = Math.max(window.__yb.rot, dr); }
+          if (typeof inTownNoVehicles === 'function' && inTownNoVehicles(p.x, p.z)) window.__yb.town++;
+          if (state.riding === v.id && p.x > 20 && p.x < 36) { window.__yb.zs[0] = Math.min(window.__yb.zs[0], p.z); window.__yb.zs[1] = Math.max(window.__yb.zs[1], p.z); }
+          last = p; window.__yb.n++;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      return { v: { x: v.x, z: v.z }, slots: YARD_SLOTS, id: v.id };
+    });
+    console.log('yard setup', JSON.stringify(setup));
+    const t0 = Date.now();
+    const out = await page.evaluate(async () => {
+      const v = state.vehicles.find(x => /pickup/i.test(x.name)), res = [];
+      // (the bay itself must be free: the other bay keeps nothing in it for this check)
+      for (const [bx, bz, br] of YARD_SLOTS) {
+        const t = performance.now(), log0 = drvLog.length;
+        const ok = await driveVehicle(v, { x: bx, z: bz }, 'Parking the pickup in a yard bay', { rotY: br || 0 });
+        const err = Math.abs(Math.atan2(Math.sin((v.rotY || 0) - (br || 0)), Math.cos((v.rotY || 0) - (br || 0))));
+        res.push({ bay: [bx, bz], ok, at: [v.x, v.z], off: +Math.hypot(v.x - bx, v.z - bz).toFixed(2), headErr: +err.toFixed(2), s: Math.round((performance.now() - t) / 1000), blocked: state.walkBlocked, notes: drvLog.slice(-12).map(e => e.what) });
+        const t2 = performance.now();
+        const out = await driveVehicle(v, { x: 52, z: 5.2 }, 'Driving the pickup out of the yard');
+        res.push({ leave: true, ok: out, at: [v.x, v.z], s: Math.round((performance.now() - t2) / 1000), notes: drvLog.slice(-8).map(e => e.what) });
+      }
+      return res;
+    });
+    out.forEach(r => console.log('yard', JSON.stringify(r)));
+    console.log('yard frames', JSON.stringify(await page.evaluate(() => window.__yb)), 'wall s', Math.round((Date.now() - t0) / 1000));
+    await shot('yardbays-after');
   }
 
   if (scenario === 'crate') {

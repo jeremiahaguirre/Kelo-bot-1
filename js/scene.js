@@ -103,6 +103,16 @@ function getIslandGroundHeight(x, z) {
       return y;
     }
 
+// What Kelo stands on outdoors: the ground, lake ice that holds him (js/weather.js) and the drawn road and
+// path surfaces over the ground (js/roads.js roadSurfaceTopAt; before, his soles sank 2-5 cm into every
+// road and path, and 21 cm into a curb). His root and each foot (js/kelo-ik.js) use it.
+function keloFloorAt(x, z) {
+      let y = getIslandGroundHeight(x, z);
+      if (typeof iceFloorAt === 'function') y = Math.max(y, iceFloorAt({ x, z }));
+      const road = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null;
+      return road !== null && road > y ? road : y;
+    }
+
 function initDiorama3D() {
       const container = document.getElementById('dioramaViewport');
       const w = container.clientWidth || 800;
@@ -2989,7 +2999,7 @@ function animateDiorama() {
         // run in the fixed steps)
 
         // On lake ice that holds him he stands on top of it (js/weather.js)
-        const groundY = Math.max(getIslandGroundHeight(state.botPos.x, state.botPos.z), typeof iceFloorAt === 'function' ? iceFloorAt(state.botPos) : -Infinity);
+        const groundY = keloFloorAt(state.botPos.x, state.botPos.z);
         state.botAltitudeY = groundY;
         // In deep snow without snowshoes he sinks in up to his knees (js/seasons.js); the step bob is added in animations.js
         const sink = typeof snowSink === 'function' ? snowSink(state.botPos) : 0;
@@ -3013,7 +3023,7 @@ function animateDiorama() {
         forgeArcLight.intensity = 0;
       } else {
         state.isWalking = false;
-        const groundY = Math.max(getIslandGroundHeight(state.botPos.x, state.botPos.z), typeof iceFloorAt === 'function' ? iceFloorAt(state.botPos) : -Infinity);
+        const groundY = keloFloorAt(state.botPos.x, state.botPos.z);
         state.botAltitudeY = groundY;
 
         if (clipHold) {

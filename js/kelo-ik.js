@@ -84,9 +84,7 @@ function keloIkGroundAt(x, z, refY) {
         }
         return refY;
       }
-      let y = getIslandGroundHeight(x, z);
-      if (typeof iceFloorAt === 'function') y = Math.max(y, iceFloorAt({ x, z }));
-      return y;
+      return typeof keloFloorAt === 'function' ? keloFloorAt(x, z) : getIslandGroundHeight(x, z);   // (ground, ice, drawn roads and paths: js/scene.js)
     }
 
 // Where a foot stands at (x, z), facing yaw: ankle-floor height, and how the sole tilts with it

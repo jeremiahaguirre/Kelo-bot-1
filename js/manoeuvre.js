@@ -163,6 +163,71 @@ function manPlan(s, goal, me, opts = {}) {
       return out;
     }
 
+// --- A forward loop when there is room -------------------------------------------------------------
+// A wheeled machine with room to swing round turns the way a driver does: one forward loop at its turning
+// circle (the shortest forward path, a turn, a straight and a turn: js/lowloader.js dubinsWords, the same
+// curves the low-loader drives), its whole footprint plus MAN_LOOP_PAD clear of the ground it can't use,
+// anything solid and other machines at every point. If the pose can only be reached by running a little past
+// it, it runs past and backs the last metre (MAN_LOOP_BACK). manPlan's back-and-forth search is kept for tight
+// spots, and the forward/back legs (js/driving.js drvStep) are the last resort.
+const MAN_LOOP_PAD = 0.4;    // margin round the body on a loop (0.25 m)
+const MAN_LOOP_BACK = 1.6;   // the most it backs at the end (1 m)
+const manLoopLast = { key: '', at: 0, out: null };
+// The two turn-turn-turn Dubins words (RLR, LRL), shorter than the turn-straight-turn ones for turning round in a
+// small space (the teardrop loop a driver makes in a yard); same conventions as js/lowloader.js dubinsWords
+function manDubinsCCC(a, b, R) {
+      const t0 = Math.PI / 2 - a.h, t1 = Math.PI / 2 - b.h, dx = b.x - a.x, dy = b.z - a.z;
+      const d = Math.hypot(dx, dy) / R, phi = Math.atan2(dy, dx), M = DUBINS_MOD;
+      const al = M(t0 - phi), be = M(t1 - phi), sa = Math.sin(al), sb = Math.sin(be), ca = Math.cos(al), cb = Math.cos(be), cab = Math.cos(al - be);
+      const out = [];
+      let c = (6 - d * d + 2 * cab + 2 * d * (sa - sb)) / 8;
+      if (Math.abs(c) <= 1) { const p = M(2 * Math.PI - Math.acos(c)), t = M(al - Math.atan2(ca - cb, d - sa + sb) + p / 2); out.push({ w: 'RLR', s: [t, p, M(al - be - t + p)] }); }
+      c = (6 - d * d + 2 * cab + 2 * d * (sb - sa)) / 8;
+      if (Math.abs(c) <= 1) { const p = M(2 * Math.PI - Math.acos(c)), t = M(-al - Math.atan2(ca - cb, d + sa - sb) + p / 2); out.push({ w: 'LRL', s: [t, p, M(M(be) - al - t + p)] }); }
+      out.forEach(o => { o.len = (o.s[0] + o.s[1] + o.s[2]) * R; });
+      return out;
+    }
+function manLoop(s, goal, me) {
+      if (!me || me.tracked || me.artic || typeof dubinsWords !== 'function' || goal.h === null || goal.h === undefined) return null;
+      const key = [s.x, s.z, goal.x, goal.z].map(n => n.toFixed(1)).join(',') + ',' + s.h.toFixed(2) + ',' + goal.h.toFixed(2) + ',' + me.v.id;
+      const now = performance.now();
+      if (manLoopLast.key === key && now - manLoopLast.at < 1500) return manLoopLast.out;
+      const hard = manHardGrid(goal, s), others = drvOtherVehicles(me);
+      const fp = manFootprint({ len: me.len + 2 * MAN_LOOP_PAD, half: me.half + MAN_LOOP_PAD, cx: me.cx });
+      // (parked close to something, it may move away from it: near the start a pose may touch no more than it did)
+      const h0 = manPoseHits(s.x, s.z, s.h, me, hard, others, fp);
+      const ok = q => { const n = manPoseHits(q.x, q.z, q.h, me, hard, others, fp); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 3); };
+      const R = me.turnR, D = Math.hypot(goal.x - s.x, goal.z - s.z);
+      let out = null, word = '';
+      for (const back of [0, MAN_LOOP_BACK]) {
+        const end = { x: goal.x + Math.sin(goal.h) * back, z: goal.z + Math.cos(goal.h) * back, h: goal.h };
+        if (back && !ok(end)) continue;
+        for (const w of dubinsWords(s, end, R).concat(manDubinsCCC(s, end, R)).sort((p, q) => p.len - q.len)) {
+          // (not a long way round: a loop and a bit, at most, as for the low-loader)
+          if (w.len > 3 * D + (2 * Math.PI + 4) * R) continue;
+          const pts = dubinsSample(s, w, R, MAN_STEP);
+          if (!pts.every(ok)) continue;
+          out = [{ x: s.x, z: s.z, h: s.h, rev: false }].concat(pts.map(q => ({ x: q.x, z: q.z, h: q.h, rev: false })));
+          if (back) { const n = Math.ceil(back / 0.4); for (let j = 1; j <= n; j++) { const d = back * (1 - j / n); out.push({ x: goal.x + Math.sin(goal.h) * d, z: goal.z + Math.cos(goal.h) * d, h: goal.h, rev: true }); } }
+          out.loop = true;
+          word = w.w + (back ? '+back' : '');
+          break;
+        }
+        if (out) break;
+      }
+      Object.assign(manLoopLast, { key, at: now, out });
+      drvNote(out ? 'loop' : 'loop-none', out ? { word, poses: out.length } : { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)] });
+      return out;
+    }
+// Where a manoeuvre onto a route ends: a point on the route about one and a half lengths on, lined up with it
+function manRouteTarget(from, route, me) {
+      const ahead = Math.max(8, me.len * 1.5);
+      let ax = from.x, az = from.z, left = ahead;
+      for (const q of route) { const L = Math.hypot(q.x - ax, q.z - az); if (L >= left) { const f = left / L; return { x: ax + (q.x - ax) * f, z: az + (q.z - az) * f, h: Math.atan2(q.x - ax, q.z - az) }; } left -= L; ax = q.x; az = q.z; }
+      const q = route[route.length - 1];
+      return { x: q.x, z: q.z, h: Math.atan2(q.x - from.x, q.z - from.z) };
+    }
+
 // --- When to manoeuvre, and following one -------------------------------------------------------------
 const manState = { traj: null, i: 0, s: 0, v: 0, pause: 0, goal: null, tried: '' };
 function manParkingBays(me) {
@@ -210,7 +275,8 @@ function manConsider(from, route, to, force = false) {
         if (manState.tried === key && !force) return false;
         manState.tried = key;
         const rot = bay[2] !== undefined ? bay[2] : 0;
-        const traj = manPlan({ x: from.x, z: from.z, h }, { x: bay[0], z: bay[1], h: rot + Math.PI / 2 }, me, { tol: 0.5, tolH: 0.08, maxExp: 70000 });
+        const bs = { x: from.x, z: from.z, h }, bg = { x: bay[0], z: bay[1], h: rot + Math.PI / 2 };
+        const traj = manLoop(bs, bg, me) || manPlan(bs, bg, me, { tol: 0.5, tolH: 0.08, maxExp: 70000 });
         if (traj) { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding }); return true; }
       }
       // the route starts well off its heading, or it stands in a bay: a manoeuvre onto the route
@@ -223,15 +289,12 @@ function manConsider(from, route, to, force = false) {
       for (const q of route) { rest += Math.hypot(q.x - rx, q.z - rz); rx = q.x; rz = q.z; }
       if (rest < Math.max(4, me.len * 0.6) && !force) return false;
       // a point on the route about one and a half lengths on, and the route's direction there
-      const ahead = Math.max(8, me.len * 1.5);
-      let ax = from.x, az = from.z, left = ahead, P = null, dirH = null;
-      for (const q of route) { const L = Math.hypot(q.x - ax, q.z - az); if (L >= left) { const f = left / L; P = { x: ax + (q.x - ax) * f, z: az + (q.z - az) * f }; dirH = Math.atan2(q.x - ax, q.z - az); break; } left -= L; ax = q.x; az = q.z; }
-      if (!P) { const q = route[route.length - 1]; P = { x: q.x, z: q.z }; dirH = Math.atan2(q.x - from.x, q.z - from.z); }
+      const P = manRouteTarget(from, route, me), dirH = P.h;
       if (off < 0.6 && inBay && !force) return false;
       const key = `${Math.round(from.x)},${Math.round(from.z)}>${Math.round(P.x)},${Math.round(P.z)}`;
       if (manState.tried === key && !force) return false;
       manState.tried = key;
-      const traj = manPlan({ x: from.x, z: from.z, h }, { x: P.x, z: P.z, h: dirH }, me, { tol: 1.5, tolH: 0.45 });
+      const traj = manLoop({ x: from.x, z: from.z, h }, { x: P.x, z: P.z, h: dirH }, me) || manPlan({ x: from.x, z: from.z, h }, { x: P.x, z: P.z, h: dirH }, me, { tol: 1.5, tolH: 0.45 });
       if (traj) Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding });
       return !!traj;
     }
@@ -245,7 +308,8 @@ function manPose(dt) {
       // speed: easing up, slowing to a stop before a change of direction and at the end
       let toStop = 0;
       for (let j = M.i + 1; j < T.length; j++) { toStop += Math.hypot(T[j].x - T[j - 1].x, T[j].z - T[j - 1].z); if (T[j].rev !== T[M.i + 1 < T.length ? M.i + 1 : M.i].rev || toStop > 4) break; }
-      const vmax = (T[Math.min(T.length - 1, M.i + 1)].rev ? 0.9 : 1.4) * Math.min(1.6, state.ridingSpeed || 1);
+      // (a forward loop at its turning circle is driven at a steady walking pace, about 1.5 m/s; a manoeuvre slower)
+      const vmax = (T[Math.min(T.length - 1, M.i + 1)].rev ? 0.9 : T.loop ? 2.4 : 1.4) * Math.min(1.6, state.ridingSpeed || 1);
       const want = Math.min(vmax, Math.sqrt(2 * 1.5 * Math.max(0.05, toStop)));
       M.v += Math.max(-3 * dt, Math.min(1.5 * dt, want - M.v));
       let step = Math.max(0.05, M.v) * dt;

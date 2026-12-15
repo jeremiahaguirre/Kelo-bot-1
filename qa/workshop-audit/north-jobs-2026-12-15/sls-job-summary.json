@@ -1,0 +1,179 @@
+{
+ "log": [
+  [
+   "ready",
+   "true",
+   "[]"
+  ],
+  [
+   "north visit",
+   "sls#0",
+   284124
+  ],
+  [
+   "north visit done",
+   "[true]",
+   455027,
+   "The EOS Formiga P 110 (SLS) runs by itself now: about 12 h. I'll come back for it."
+  ],
+  [
+   "job 1",
+   "\"running\"",
+   "The EOS Formiga P 110 (SLS) is running: about 12 h to go. I'll come back for SLS-printed nylon go-kart duct.",
+   "[{\"key\":\"sls\",\"stopIdx\":0,\"alone\":true}]"
+  ],
+  [
+   "north visit",
+   "sls#0",
+   569989
+  ],
+  [
+   "north visit done",
+   "[true]",
+   640864,
+   "Done, and it came out right."
+  ],
+  [
+   "workshop visit",
+   "depowder#1,beadblast#2",
+   640864
+  ]
+ ],
+ "wlog": [],
+ "cycles": [
+  "sls",
+  "sls"
+ ],
+ "sites": [
+  {
+   "k": "outdoors",
+   "t": 1941,
+   "at": [
+    -5.38,
+    -3.76
+   ]
+  },
+  {
+   "k": "storehouse",
+   "t": 235933,
+   "at": [
+    8.93,
+    -10.32
+   ]
+  },
+  {
+   "k": "outdoors",
+   "t": 284599,
+   "at": [
+    8.4,
+    -10.5
+   ]
+  },
+  {
+   "k": "north-building",
+   "t": 419402,
+   "at": [
+    41.9,
+    -32.48
+   ]
+  },
+  {
+   "k": "outdoors",
+   "t": 455584,
+   "at": [
+    41.9,
+    -32
+   ]
+  },
+  {
+   "k": "north-building",
+   "t": 609715,
+   "at": [
+    41.85,
+    -31.83
+   ]
+  },
+  {
+   "k": "outdoors",
+   "t": 642223,
+   "at": [
+    41.9,
+    -31.98
+   ]
+  },
+  {
+   "k": "workshop",
+   "t": 675807,
+   "at": [
+    53.8,
+    1
+   ]
+  }
+ ],
+ "moods": [
+  "Found a Workshop",
+  "Found a Concrete & Asphalt Plant",
+  "Retrieving the 10 kg bag of PA12 nylon powder from the Storehouse",
+  "Ordering A 10 kg bag of PA12 nylon powder on AS/RS (BAY A-03)",
+  "Retrieving A 10 kg bag of PA12 nylon powder from BAY A-03...",
+  "A 10 kg bag of PA12 nylon powder arriving on conveyor belt (BAY A-03)",
+  "A 10 kg bag of PA12 nylon powder arrived at pickup!",
+  "Retrieving the P100 half-face respirator from the Storehouse",
+  "Ordering A P100 half-face respirator on AS/RS (BAY A-02)",
+  "Retrieving A P100 half-face respirator from BAY A-02...",
+  "A P100 half-face respirator arriving on conveyor belt (BAY A-02)",
+  "A P100 half-face respirator arrived at pickup!",
+  "Retrieving the bag of glass bead blasting media from the Storehouse",
+  "Ordering A bag of glass bead blasting media on AS/RS (BAY A-01)",
+  "Retrieving A bag of glass bead blasting media from BAY A-01...",
+  "A bag of glass bead blasting media arriving on conveyor belt (BAY A-01)",
+  "A bag of glass bead blasting media arrived at pickup!",
+  "Walking to the Stand-up electric scooter",
+  "Heading to the north building",
+  "Walking over to the north building",
+  "Loading PA12 powder (respirator on)",
+  "Preheating the powder bed",
+  "Sintering a nylon go-kart duct layer by",
+  "[Step 1/3] Left the SLS printer running",
+  "Left the SLS printer running",
+  "Walking to the Stand-up electric scooter",
+  "Parking the Stand-up electric scooter at its bay",
+  "Walking over to the north building",
+  "Taking the cooled build cake out",
+  "[Step 1/3] Taking the cooled build cake out",
+  "Digging out and depowdering the part · 30 min left",
+  "Digging out and depowdering the part · 29 min left",
+  "Digging out and depowdering the part · 28 min left",
+  "Digging out and depowdering the part · 27 min left",
+  "Digging out and depowdering the part · 26 min left",
+  "Digging out and depowdering the part · 25 min left",
+  "Digging out and depowdering the part · 24 min left",
+  "Digging out and depowdering the part · 23 min left",
+  "Digging out and depowdering the part · 22 min left",
+  "Digging out and depowdering the part · 21 min left",
+  "Digging out and depowdering the part · 20 min left",
+  "Digging out and depowdering the part · 19 min left",
+  "Digging out and depowdering the part · 18 min left",
+  "Digging out and depowdering the part · 17 min left",
+  "Digging out and depowdering the part · 16 min left",
+  "Digging out and depowdering the part · 15 min left",
+  "Digging out and depowdering the part · 14 min left",
+  "Digging out and depowdering the part · 13 min left",
+  "Digging out and depowdering the part · 12 min left",
+  "Digging out and depowdering the part · 11 min left",
+  "Digging out and depowdering the part · 10 min left",
+  "Digging out and depowdering the part · 9 min left",
+  "Digging out and depowdering the part · 8 min left",
+  "Digging out and depowdering the part · 7 min left",
+  "Digging out and depowdering the part · 6 min left",
+  "Digging out and depowdering the part · 5 min left",
+  "Digging out and depowdering the part · 4 min left",
+  "Digging out and depowdering the part · 3 min left"
+ ],
+ "hits": 0,
+ "hitList": [],
+ "wallCross": [],
+ "samples": 936,
+ "errors": [],
+ "consoleErr": []
+}

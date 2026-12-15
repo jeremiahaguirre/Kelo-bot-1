@@ -678,6 +678,7 @@ function boatOarsBeforePose() {
       boatOarLastNow = now;
       const v = state.riding && (state.vehicles || []).find(x => x.id === state.riding), m = v && vehicleMeshes[v.id];
       const rs = m && vehicleRideStates.get(m), n = rs && rs.oarNext;
+      if (rs && rs.steerNext === v) rs.steering.forEach(s => { s.o.rotation.z = s.base - rs.steer * 5; });
       if (!n || n.v !== v || raw <= 0 || raw > 0.5) return;
       boatOarFrame(v, n.u, rs, true, n.moving, n.speedAbs, Math.min(0.05, Math.max(1 / 120, raw)));
     }
@@ -720,7 +721,9 @@ function vehicleRideFrame(now) {
         const steerWant = moving ? Math.max(-0.5, Math.min(0.5, Math.atan(yawRate / Math.max(0.4, Math.abs(rs.speed)) * rs.halfBase * 2) * (rs.speed >= 0 ? 1 : -1))) : 0;
         rs.steer = dampTo(rs.steer, steerWant, moving ? 6 : 4, dt);
         rs.front.forEach(w => { w.rotation.y = rs.steer; });
-        rs.steering.forEach(s => { s.o.rotation.z = s.base - rs.steer * 5; });
+        // (the wheel he holds is turned before his pose, boatOarsBeforePose: turned here, after it, his hands trailed its grips a frame)
+        if (riding && rs.steering.length && typeof vehicleKeloPoseBase === 'function') rs.steerNext = v;
+        else rs.steering.forEach(s => { s.o.rotation.z = s.base - rs.steer * 5; });
         // Stand-up e-scooter steered T-bar, kickstand, headlight/taillight & deck LEDs
         if (m.userData.standRide) {
           if (m.userData.steerPivot) m.userData.steerPivot.rotation.y = rs.steer * 0.65;

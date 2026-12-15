@@ -40,4 +40,18 @@ describe('oars before his pose', () => {
     })()`);
     assert.equal(r, 0);
   });
+  it('the steering wheel he holds is turned before his pose (hands trailed its grips a frame, up to 7.6 cm)', () => {
+    const { run } = loadBundle();
+    const r = run(`(() => {
+      const v = { id: 'rc', name: 'A row-crop tractor' }, m = { userData: {}, position: { x: 0, z: 0 }, rotation: { y: 0 }, traverse() {} };
+      state.vehicles = [v]; state.riding = 'rc'; vehicleMeshes.rc = m;
+      const rs = vehicleRideStateFor(m), wheel = { rotation: { z: 0 } };
+      rs.steering = [{ o: wheel, base: 0.1 }]; rs.steer = 0.2; rs.steerNext = v;
+      let seen = null;
+      vehicleKeloPoseBase = () => { seen = wheel.rotation.z; };
+      finishKeloPose(0);
+      return seen;
+    })()`);
+    assert.ok(Math.abs(r - (0.1 - 0.2 * 5)) < 1e-9, String(r));
+  });
 });

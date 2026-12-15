@@ -38,11 +38,11 @@ const FLEET = (process.env.FLEET || 'Pickup truck,Dump truck,Excavator,Concrete 
     const s = await page.evaluate(() => __wi.sample()).catch(e => ({ err: e.message.slice(0, 200) }));
     if (i++ % 24 === 0) console.log(((Date.now() - t0) / 60000).toFixed(1) + 'm', JSON.stringify(s).slice(0, 600));
   }
-  const res = await page.evaluate(() => ({ counts: __wi.counts, first: Object.fromEntries(Object.entries(__wi.first).filter(([k]) => k !== 'treePos')), frames: __wi.frames, samples: __wi.samples,
+  const res = await page.evaluate(() => ({ drawnMax: __wi.drawnMax, counts: __wi.counts, first: Object.fromEntries(Object.entries(__wi.first).filter(([k]) => k !== 'treePos')), frames: __wi.frames, samples: __wi.samples,
     series: __wi.series.filter((x, i, a) => i % Math.max(1, Math.floor(a.length / 40)) === 0 || i === a.length - 1), treeChanges: __wi.treeBase && __wi.treeBase.changes, treeToggles: __wi.treeBase && __wi.treeBase.toggles,
     vehicles: state.vehicles.map(v => [v.name, +v.x.toFixed(1), +v.z.toFixed(1)]), days: worldNow().day, drv: typeof drvLog !== 'undefined' ? drvLog.slice(-10) : null }));
   res.errors = [...new Set(g.errors)]; res.cfg = { REAL_MIN, WARP, HIDE_EVERY, HIDE_MIN, SEED, ROOT };
   fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
-  console.log('DONE', JSON.stringify({ counts: res.counts, frames: res.frames, samples: res.samples, days: res.days, errors: res.errors.length }));
+  console.log("DONE", JSON.stringify({ drawnMaxU: res.drawnMax, counts: res.counts, frames: res.frames, samples: res.samples, days: res.days, errors: res.errors.length }));
   await g.close();
 })().catch(e => { console.log('FATAL', e.message); process.exit(1); });

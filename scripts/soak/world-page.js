@@ -56,6 +56,18 @@
       }
       last.bot = { x: p.x, z: p.z };
     }
+    // What the player sees: Kelo's drawn root (keloGroup), not only his position in the game state
+    if (typeof keloGroup !== 'undefined' && keloGroup && keloGroup.visible !== false && !awayLA()) {
+      const g = keloGroup.position;
+      if (fin(g.x) && fin(g.z)) {
+        if (last.drawn) {
+          const d = Math.hypot(g.x - last.drawn.x, g.z - last.drawn.z);
+          W.drawnMax = Math.max(W.drawnMax || 0, d);
+          if (d > lim) add('kelo-drawn-jump', { d: r1(d), from: [r1(last.drawn.x), r1(last.drawn.z)], to: [r1(g.x), r1(g.z)], ms: Math.round(fdt * 1000), riding: state.riding || null, act: String(state.actionTitle || '').slice(0, 60) });
+        }
+        last.drawn = { x: g.x, z: g.z };
+      }
+    } else last.drawn = null;
     for (const v of state.vehicles || []) {
       if (!fin(v.x) || !fin(v.z)) { add('nan-vehicle', { id: v.name, x: v.x, z: v.z }); continue; }
       const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;

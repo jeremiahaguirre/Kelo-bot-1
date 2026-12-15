@@ -1,37 +1,30 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: fix/std-blender-vehicles (PR #145, draft), 2026-12-15, round 6 (rowboat done, LA cab not needed; mixer/dozer/grader blocked on specs). Next machine: start at item 1 once the coordinator sends specs or allowed hosts. Kelo machine retest: rowboat grips (same place) and oarlocks moved out to z +-0.72 m.
-Branch head: this note's commit; main 97f718d merged in at 326d3b1 (its message wrongly says a17fd94). Commit as jeremiahaguirre, no AI lines; no merge/tag/release.
+# Handoff: fix/std-blender-vehicles (PR #145, draft), 2026-12-15, round 7 (mixer, dozer, grader done). Next: canoe + kayak.
+Branch head: this note's commit (code head 682cd29); origin/main merged in at the start of round 7. Commit as jeremiahaguirre, no AI lines; no merge/tag/release.
 Coordinator: session_014qc4kKzQXFKHik55Z8pNjP (report there, <=10 lines).
 
-## Done this round (each: vehicle-glb tests, test:affected, build:site, live check 0 page errors)
-- 12cf366 row-crop tractor live fix: js/cabs.js retired the drawn steeringWheel before tractor.glb arrived -> "[vehicleglb] steeringWheel: no drawn part to hang on". vglbRequest now remembers the drawn wheels (userData.vglbSteeringWheels); the GLB wheel hangs on (and hides with) the retired one. Live cab-first: 17 anchors, 0 warnings.
-- 12cf366 helicopter anchors: under ?keloadult=1 it parks 240-270 u from camera and Kelo, past VGLB_NEAR 160: file never loaded, no warning. vglbDistance is now 0 for Kelo's own vehicles (vehicleMeshes) and measures to Kelo too. Live: 9 anchors at 272 u.
-- tests/vehicle-glb-apply.test.js (11): 8 cab GLBs applied on their drawn models via GLTFLoader in node (fails on 0 anchors / no hpoint), cab-first tractor (fails without the fix), load rule, body_seat checks.
-- 7af6b02 driver's seat alone in body_seat (dump, grain, heli, paver, combine, 4WD); others + console elbow pads -> body_seat_passenger. Test fails on the old heli (0.98 m). Pickup bench kept one piece.
-- Kelo branch check: worktree of origin/fix/std-blender-kelo with these GLBs copied in: tests/kelo-cab.test.js 13/13, same slides (dump 7.8, row-crop 13.4, combine/4WD 1.5 cm).
-- Old saves (main 97f718d -> branch): parked bike, balloon, paver each 0.000 u moved, same rotY, wallet same, 0 page errors.
-- 9a34930 snowmobile mount note: tools/blender/vehicles/README.md.
-- 6243267 vkit.share_meshes in dump truck, pickup, forklift: 428->342, 405->329, 301->252 KB.
-- Live: all 15 vehicle GLBs apply on the built site with anchors, 0 loader warnings.
+## Done this round (each: vehicle-glb tests, tests/heavy-real-size.test.js, test:affected 42 files, build:site)
+- dde14ae dozer = Cat D6 (js/heavymodels.js D6_DIM; the game uses hvDozerModel as rwDozerModel). Drawn model built as before then scaled by k 1.15 (hvScaleModel), gauge 2.08 / shoes 0.61 / SU blade 3.312 set to spec, drawbar instead of ripper. Measured: 5.439 x 3.312 m, cab top 3.174 m (Cat 3.19), gauge 2.08. Seat cushion 1.88 m (was 1.53). userData.bladeEdge; js/earthworks.js cuts/spills along it (EARTH_BLADE_EDGE fallback). dozer.glb: blade, wheel_SL/SR, door, ctl_steer/blade joysticks, ctl_decel/brake.
+- 0b08e52 grader = Cat 140 lever steer (CAT140_DIM): front axle 3.523 (6.123 to mid tandem), tandem 1.523, 2.511 over front tyres, 14.0-24 tyres r 0.66, cab top 3.31, 10.115 m push plate to ripper (ripper + plate est.), 12 ft moldboard. Front frame shortened by fsc. grader.glb: front, wheel_FL/FR (on front), wheel_R1/R2, blade (on front, ry 0.45), door, wheel + 8 levers + inch/brake/throttle.
+- ca65f7a mixer = Mack Granite GU813 + McNeilus 10 yd (js/plantmodels.js MIXER_DIM): the dump truck's Mack cab (BBC 113.5 in), WB 236 in = 5.994 m, duals, 9.48 m drawn / 9.56 GLB. Drum open end now UP (tilt -0.19; it was lower before), drum clear of the cab, water tank on the right side, drawn steering wheel removed (GLB ctl_steering, like the dump truck), drawn door added. mixer.glb: wheel_FL/FR, wheel_R1L/R1R/R2L/R2R, drum, chute, door, ctl_drum lever.
+- 682cd29 grader GLB failed live (grading.js lifts the board 0.2 u before the file loads): board userData.restPos/restQuat, vglbPlan uses restQuat. Test fails without it.
+- Live (built site, save made on main 2-machine worktree): dozer/grader/mixer GLBs apply, anchors 11/21/11, 0 vehicleglb warnings, 0 page errors; parked machines 0.000 u moved, same rotY.
+
+## Sources (cited in the .py headers, LICENSES, test comments)
+- Cat D6/D6 XE tech spec AEXQ2470 (via search text of Cat dealer copies): gauge, over tracks, track on ground 2.96, height, SU length/blade. Blade height, cab, seat: est.
+- Cat 140/140 AWD tech spec (search text quoting Cat/dealer pages): all numbers above. Push plate, ripper, cab interior: est.
+- Mack Granite spec sheet (113.5 in BBC); GU813 mixer WB 236 in from a dealer listing (not Mack). McNeilus drum size, tandem spread 52 in, hopper 3.9 m, overall 9.5 m: ESTIMATES (no McNeilus sheet; cat.com, scene7, cloudfront, mdt.mt.gov are proxy-denied).
 
 ## Next (in order)
-1. Mixer: js/plantmodels.js:862 mixerTruckModel (drawn 9.6 x 3.8 m, axles x 3.0 / -1.75 / -2.95, MIXER_U). BLOCKED on a named spec: cemstone.com and constructionequipmentguide.com don't resolve here; search only gave Terex RDB4000 height 12 ft 8 in (3.9 m). Ask the coordinator/Jeremiah for a spec or allowed host, then copy paver.py (drum = part node 'drum', chute).
-2. Dozer: js/roadworks.js rwDozerModel / js/heavymodels.js hvDozerModel (which the game uses?), Cat D6: same spec blocker.
-3. Grader: rwGraderModel / hvGraderModel, Cat 140: same.
-4. DONE 9ae0f30 + 58df827: rowboat.glb, beam 1.52 m, oars shipped when parked (see GEMINI.md round 6). Open: seat 2 cm over the floorboards (drawn, Kelo-owned); drvSize/parkBody AABB of the turned oars inflates a parked boat to 4.89 u across (real 2.59), not traced.
-5. LA car/bus: checked (code read): Kelo never drives them; in LA he rides as passenger in the Kuber (js/lalife.js laKuberCar, own coupe, hired driver). No cab needed.
-
-## Waits on
-- Kelo's leg-over-saddle on the snowmobile and boarding motion: fix/std-blender-kelo.
+1. Canoe + kayak: every boat kind draws the V1260 rowboat (js/items3d.js; rowboatModel in js/gearmodels.js). Give canoe and kayak their own models (e.g. Old Town Discovery 158 canoe; a named recreational kayak), copy tools/blender/vehicles/rowboat.py, paddle + seat marks, VGLB_MODELS + wrap, LICENSES, tests/vehicle-glb.test.js MODELS/CABS. fix/std-vehicles2 527e9971 is NOT in main (checked 682cd29): do not set DRV_WIDTH_M; report the beams to the driving machine instead.
+2. Tell the Kelo machine: dozer seat cushion 1.53 -> 1.88 m (HV_SEAT(-0.92, 1.88, 0)), grader seat unchanged (2.0), mixer seat (0.98, 1.83, -0.5) now the dump truck's.
 
 ## Open findings
-- Blender check renders abort here (no GPU): renders of the 9 rebuilt GLBs not looked at (changes: material split + instancing only).
-- vglbDistance now loads every owned vehicle's GLB at once: load cost not measured.
-- Not run: full npm test, build:web.
-- Balloon flight home ended 63 u from its bay (one run, cause not traced). vehicleRideFrame skips frames > 0.5 s apart.
+- Not looked at in game: screenshots of the three in the world; dozer/grader work passes (earthworks/grading) not run live with the new sizes; parking slots for bigger dozer (5.44 m) / grader (10.1 m) not measured against neighbours.
+- Drawn drum bbox (rotated lathe) reads 3.99 m high vs GLB 3.88 m.
+- Not run: full npm test, build:web. Older open items unchanged (balloon 63 u from bay; vehicleRideFrame skips >0.5 s frames).
 
 ## Commands
-- `apt-get install -y python3-numpy libegl1` (Blender export needs numpy); `blender -b --python tools/blender/vehicles/<name>.py`.
-- `node --test tests/vehicle-glb.test.js tests/vehicle-glb-apply.test.js`; `npm run test:affected`; `npm run build:site`.
-- Kelo check: `git worktree add <s>/kelo origin/fix/std-blender-kelo`, symlink node_modules, copy assets/models/vehicles/*.glb, `node --test tests/kelo-cab.test.js`.
-- Old save: build origin/main in a worktree, registerVehicle(name) after pushing name to state.toolInventory, savePersistentBrainStateNow(), copy localStorage into a fresh context on this build, compare state.vehicles x/z/rotY.
+- `apt-get install -y python3-numpy libegl1`; `RENDER_DIR=<dir> blender -b --python tools/blender/vehicles/<name>.py` (Workbench renders work here now).
+- `node --test tests/vehicle-glb.test.js tests/vehicle-glb-apply.test.js tests/heavy-real-size.test.js`; `npm run test:affected`; `npm run build:site`.
+- Live/old save: worktree origin/main, build:site there; Playwright: registerVehicle('Bulldozer'|'Motor grader'|'Concrete mixer truck') after pushing to state.toolInventory, savePersistentBrainStateNow(), copy localStorage to the branch build; glbModel sits on a descendant of vehicleMeshes[id] (traverse).

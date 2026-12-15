@@ -168,7 +168,7 @@ buildBatchPlantModel = function () {
       // 1. The mixer tower straddling the load lane
       const tx0 = -4, tx1 = 4, tz0 = L - 4.6, tz1 = L + 4.6;
       k.legs(M.frame, tx0, tx1, tz0, tz1, 0, deck, 0.5, 'Mixer tower: steel columns', { braceX: false });
-      [[tx0, tz0], [tx1, tz0], [tx0, tz1], [tx1, tz1]].forEach(([x, z]) => { k.box(M.concrete, 1.4, 0.5, 1.4, x, 0.25, z, 'Concrete footing'); plantSolid('batch', { x, z, w: 1.4, d: 1.4, h: deck, label: 'Mixer tower column' }); });
+      [[tx0, tz0], [tx1, tz0], [tx0, tz1], [tx1, tz1]].forEach(([x, z]) => { k.box(M.concrete, 1.4, 0.5, 1.4, x, 0.25, z, 'Concrete footing'); plantSolid('batch', { x, z, w: 1.4, d: 1.4, h: deck, leg: 0.5, color: 0x1d4ed8, label: 'Mixer tower column' }); });
       // (yellow-and-black hazard-striped guards on the columns at truck height)
       const hazMat = plantHazardMat();
       [[tx0, tz0], [tx1, tz0], [tx0, tz1], [tx1, tz1]].forEach(([x, z]) => {
@@ -544,9 +544,11 @@ buildAsphaltPlantModel = function () {
         } else {
           k.box(M.yellow, 0.8, 1.6, 0.8, x, 0.8, z, 'Column guard');
         }
-        plantSolid('asphalt', { x, z, w: 1.4, d: 1.4, h: silLeg, label: 'Hot silo leg' });
+        plantSolid('asphalt', { x, z, w: 1.4, d: 1.4, h: silLeg, leg: 0.5, color: 0xe8590c, label: 'Hot silo leg' });
       });
       k.box(M.orange, lx * 2 + 0.6, 0.5, lz * 2 + 0.6, 0, silLeg, L, 'Silo support ring beam');
+      // (drawn far away too, so the silo stands on its legs there: frame = no obstacle, no map footprint)
+      plantSolid('asphalt', { x: 0, z: L, w: lx * 2 + 0.6, d: lz * 2 + 0.6, h: silLeg + 0.25, y0: silLeg - 0.25, frame: true, color: 0xe8590c, label: 'Silo support ring beam' });
       k.cyl(M.cladding, silR, 2.4, 0, silLeg + 1.2, L, 'Hot storage silo (insulated)', { geo: 'cone' });
       k.cyl(M.cladding, silR, silH - 2.4, 0, silLeg + 2.4 + (silH - 2.4) / 2, L, 'Hot storage silo (insulated, 150 t)');
       k.cyl(M.cladding, silR * 1.03, 0.9, 0, silLeg + silH + 0.45, L, 'Hot storage silo roof', { geo: 'cone', rx: Math.PI });
@@ -629,7 +631,7 @@ buildAsphaltPlantModel = function () {
 // --- Far away: the same solids as plain boxes and cylinders in their colours --------------------------
 plantStandIns = function (kind) {
       if (!PLANT_SOLIDS[kind].length) (kind === 'batch' ? buildBatchPlantModel : buildAsphaltPlantModel)().root.traverse(o => { if (o.geometry && !Object.values(PLANT_GEO).includes(o.geometry)) o.geometry.dispose(); });
-      const spots = PLANT_SOLIDS[kind].filter(s => s.w * s.d > 3 || s.h > 8).map(s => ({ x: s.x, y: s.y0 || 0, z: s.z, w: s.w, h: s.h - (s.y0 || 0), d: s.d, round: Boolean(s.round), color: s.color || 0x8b929b }));
+      const spots = PLANT_SOLIDS[kind].filter(s => s.w * s.d > 3 || s.h > 8 || s.leg).map(s => ({ x: s.x, y: s.y0 || 0, z: s.z, w: s.leg || s.w, h: s.h - (s.y0 || 0), d: s.leg || s.d, round: Boolean(s.round), color: s.color || 0x8b929b }));
       // the silos, tanks and stack as cylinders (not white slabs), the rest as boxes: two draws
       const g = new THREE.Group(), boxes = spots.filter(s => !s.round), rounds = spots.filter(s => s.round);
       g.userData.plantStandIns = true;
@@ -646,7 +648,7 @@ aggregatePlantObstacles = function () {
         if (!PLANT_SOLIDS[kind].length) plantStandIns(kind);
         const O = plantOrigin(kind);
         PLANT_SOLIDS[kind].forEach(s => {
-          if ((s.y0 || 0) > 1.5) return;   // raised over the lane: legs carry it
+          if ((s.y0 || 0) > 1.5 || s.frame) return;   // raised over the lane: legs carry it
           const long = Math.max(s.w, s.d), short = Math.min(s.w, s.d), n = Math.max(1, Math.round(long / short));
           for (let i = 0; i < n; i++) {
             const f = n === 1 ? 0 : (i / (n - 1) - 0.5) * (long - short);
@@ -667,7 +669,7 @@ if (typeof minimapBuildings === 'function') {
       ['batch', 'asphalt'].forEach(kind => {
         if (!PLANT_SOLIDS[kind].length) return;
         const O = plantOrigin(kind);
-        PLANT_SOLIDS[kind].filter(s => s.w * s.d > 8).forEach(s => b.push({ x: O.x + s.x, z: O.z + s.z, w: s.w, d: s.d, color: kind === 'batch' ? '#1d4ed8' : '#c2410c', icon: kind === 'batch' ? '🏗️' : '🛢️' }));
+        PLANT_SOLIDS[kind].filter(s => s.w * s.d > 8 && !s.frame).forEach(s => b.push({ x: O.x + s.x, z: O.z + s.z, w: s.w, d: s.d, color: kind === 'batch' ? '#1d4ed8' : '#c2410c', icon: kind === 'batch' ? '🏗️' : '🛢️' }));
       });
       return b;
     };
@@ -700,6 +702,9 @@ buildAggregatePlantGround = function () {
       const readout = makeSignMesh('00.0 t', { bg: '#111827', fg: '#f87171', width: 3.0, height: 1.0 });
       readout.position.set(W.x + W.l / 2 + 2, y + 3.2, W.z - 4.2); readout.userData.plantLabel = 'Weighbridge display';
       g.add(readout);
+      // its post, from 30 cm down in the ground to the top of the display, just behind it (it hung in the air)
+      const rpx = readout.position.x, rpz = readout.position.z - 0.07, rp0 = gy(rpx, rpz) - 0.3, rp1 = y + 3.7;
+      k.box(M.galv, 0.12, rp1 - rp0, 0.12, rpx, (rp0 + rp1) / 2, rpz, 'Weighbridge display post');
       // The washout bay: a sloped concrete pad, a settling pit and a water tank with a hose stand
       const X = P.washout;
       k.box(M.concrete, 12, 0.2, 8, X.x - 2, y + 0.05, X.z, 'Truck washout pad');

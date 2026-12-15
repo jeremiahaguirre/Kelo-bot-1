@@ -148,6 +148,9 @@ function flUseLoad(what) {
       FL_SIZE.load = load;
       return () => { FL_SIZE.load = old.load; FL_SIZE.loadHalf = old.half; };
     }
+// His words for a load on a skid: 'skid' where they say 'pallet'
+function flCarrierWords(what, t) { return typeof t === 'string' && flSkidLoad(what) ? t.replace(/\bpallets?\b/g, m => m.replace('pallet', 'skid')) : t; }
+function flCarrierEntry(what, e) { return flSkidLoad(what) ? { ...e, text: flCarrierWords(what, e.text) } : e; }
 // A pallet with its load on it (in metres-ish units, like the forklift); a skid for a load that has one
 function palletModel(what) {
       if (flSkidLoad(what) && typeof castingSkidModel === 'function') {
@@ -983,7 +986,9 @@ function flWaitingPallet(what) {
 
 // Drive a planned run (forkliftPartsPlan, forkliftHaulPlan, forkliftNorthPlan): the parts pallet put where
 // it waits, each leg driven, the pallet picked up and set down, the battery and the diary
-async function forkliftRunPlan(v, plan, p, what, say) {
+async function forkliftRunPlan(v, plan, p, what, say0) {
+      // (what he says and writes names the skid for a load that travels on one: flSkidLoad)
+      const say = (...a) => say0(...a.map(t => flCarrierWords(what, t)));
       const high = plan.from === 'the pallet racking';
       const pallet = flStagePallet(plan, what);
       v.plugged = false;
@@ -1051,9 +1056,9 @@ async function forkliftRunPlan(v, plan, p, what, say) {
       v.plugged = true;
       forkliftChargerShow(v, plan.charger || forkliftChargerGroup);
       if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 3);
-      state.diaryEntries.unshift({ time: 'In the hangar', location: plan.place || 'his Workshop', mood: `🏗️ Forklifted the ${what}`.slice(0, 80),
+      state.diaryEntries.unshift(flCarrierEntry(what, { time: 'In the hangar', location: plan.place || 'his Workshop', mood: `🏗️ Forklifted the ${what}`.slice(0, 80),
         vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-        text: plan.diaryText ? plan.diaryText(plan, v) : `Dear Diary, the ${what} for my ${String(p.bom.name).toLowerCase()} ${flAre(what) === 'are' ? 'were' : 'was'} on a pallet in ${plan.from}. ${plan.story || (plan.north ? 'I drove the forklift through door 5, picked the pallet up, drove it down the hangar lane, out of the rear door, along the forklift road and up the haul road to my big hangar, in at its back door, set it down beside the build and drove home to the charger' : 'I drove the forklift from its charger through door 5, picked the pallet up, set it down beside the build and plugged the forklift back in')} (${plan.driveS < 90 ? `${plan.driveS} seconds` : `${Math.round(plan.driveS / 60)} minutes`} of driving, ${plan.used}% of the battery). Battery at ${Math.round(v.charge)}%.` });
+        text: plan.diaryText ? plan.diaryText(plan, v) : `Dear Diary, the ${what} for my ${String(p.bom.name).toLowerCase()} ${flAre(what) === 'are' ? 'were' : 'was'} on a pallet in ${plan.from}. ${plan.story || (plan.north ? 'I drove the forklift through door 5, picked the pallet up, drove it down the hangar lane, out of the rear door, along the forklift road and up the haul road to my big hangar, in at its back door, set it down beside the build and drove home to the charger' : 'I drove the forklift from its charger through door 5, picked the pallet up, set it down beside the build and plugged the forklift back in')} (${plan.driveS < 90 ? `${plan.driveS} seconds` : `${Math.round(plan.driveS / 60)} minutes`} of driving, ${plan.used}% of the battery). Battery at ${Math.round(v.charge)}%.` }));
       if (plan.doneSay) say(...plan.doneSay(plan, v));
       else say(`Forklift: the ${what} ${flAre(what)} by the build`, `The ${what} ${flAre(what)} beside the ${String(p.bom.name).toLowerCase()}. Forklift back on charge at ${Math.round(v.charge)}%.`);
       return true;
@@ -1293,8 +1298,9 @@ async function flSupplyDeliveryRun(pdKey, what, setDown) {
       const before = [{ stand, floor: 1, act: async ctx => {
         // (the pallet is drawn in the bay under the load from this moment, and is the one the forklift lifts)
         flWaitingPallet(what);
-        if (setDown) { ctx.say(`Loading the ${what} onto the pallet`, `Putting the ${what} on the pallet in parking bay 1 for the forklift.`); setDown(); }
-        else ctx.say(`The ${what} on the pallet`, `The ${what} ${flAre(what) === 'are' ? 'have' : 'has'} been waiting in the hangar by parking bay 1. On the pallet with it, and up it goes.`);
+        const carrier = flSkidLoad(what) ? 'skid' : 'pallet';
+        if (setDown) { ctx.say(`Loading the ${what} onto the ${carrier}`, `Putting the ${what} on the ${carrier} in parking bay 1 for the forklift.`); setDown(); }
+        else ctx.say(`The ${what} on the ${carrier}`, `The ${what} ${flAre(what) === 'are' ? 'have' : 'has'} been waiting in the hangar by parking bay 1. On the ${carrier} with it, and up it goes.`);
         if (typeof tripPause === 'function') await tripPause(1500);
         return true;
       } }];

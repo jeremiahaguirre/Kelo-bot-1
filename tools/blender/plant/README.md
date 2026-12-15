@@ -9,9 +9,10 @@
 (Blender's glTF exporter needs numpy for Blender's Python: `apt-get install python3-numpy` on Ubuntu 24.04.)
 
 Real plants at their published sizes (each script lists its sources and marks the estimates "est."):
-- concrete: a RexCon Mobile 12 SE-TM type portable transit-mix plant, 18.37 m operating length, 8.92 m tall, 5.27 m
-  aggregate bin, 4.27 m to the charge chute, a 48 in batch belt, two 150 bbl cement compartments with 12 in screws,
-  plus a 600 bbl auxiliary silo, a water tank, admixture totes and a control room;
+- concrete: a MEKA MB-100M type mobile central-mix plant: an 18.71 x 3.10 m chassis (4.54 m high for transport),
+  a 2.0 m3 twin-shaft mixer discharging at 4.3 m over the lane, four 15 m3 in-line bins, a 1.0 x 15.63 m weighing and
+  transfer belt, cement (1000 kg) and water (700 kg) weigh hoppers, two 75 t silos with D273 screws, plus a water tank,
+  admixture totes and a control cabin;
 - asphalt: an Astec Vantage type portable drum-mix plant, a 1.52 m x 9.14 m (5 x 30 ft) Double Barrel drum, four
   2.9 x 3.0 m cold-feed bins, a pulse-jet baghouse with its fan and stack, a drag slat to a 90 t silo over the lane,
   and a 30,000 gal heated bitumen tank (16.87 x 3.30 x 4.06 m).

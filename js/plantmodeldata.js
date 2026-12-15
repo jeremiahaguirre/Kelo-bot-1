@@ -7,38 +7,51 @@ const PLANT_MODEL_DATA = {
   "model": "batch.glb",
   "far": "batch-far.glb",
   "spec": {
-   "aux_silo_dia_m_est": 3.66,
-   "aux_silo_height_m_est": 13.45,
-   "belt_width_m": 1.22,
-   "bin_height_m": 5.27,
-   "chute_clearance_m": 4.27,
+   "belt_m": [
+    1,
+    15.63
+   ],
+   "bin_m3": 15,
+   "bins": 4,
+   "chassis_length_m": 18.71,
+   "chassis_width_m": 3.1,
    "control_m_est": [
     2.44,
     2.6,
-    6.1
+    6.06
    ],
+   "discharge_height_m": 4.3,
    "ibc_m": [
     1,
     1.16,
     1.2
    ],
-   "operating_length_m": 18.37,
-   "screw_dia_m": 0.3048,
-   "source": "RexCon Mobile 12 SE-TM (Astec) brochure 2021 via Closner / Van Keppel; est. where noted",
-   "total_height_m": 8.92,
-   "trailer_width_m_est": 3.66,
-   "water_tank_dia_m_est": 3.05,
-   "water_tank_h_m_est": 3.6
+   "mixer_m3": 2,
+   "mixer_trough_m_est": [
+    3,
+    1.6,
+    1.9
+   ],
+   "screw_dia_m": 0.273,
+   "silo_dia_m_est": 3,
+   "silo_height_m_est": 14.1,
+   "silo_t": 75,
+   "source": "MEKA MB-100M brochure / datasheets and Galadari dealer sheet (as quoted); est. where noted",
+   "transport_height_m": 4.54,
+   "water_tank_m_est": [
+    2.5,
+    2.4
+   ]
   },
   "bounds": [
    [
-    -7.592,
+    -6.662,
     0,
-    -17.99
+    -17.83
    ],
    [
-    8.12,
-    13.175,
+    7.42,
+    14.325,
     3.15
    ]
   ],
@@ -49,10 +62,10 @@ const PLANT_MODEL_DATA = {
     "piece": "admix1_solid",
     "round": false,
     "w": 1,
-    "x": 5,
+    "x": 4.6,
     "y0": 0,
     "y1": 1.16,
-    "z": -7.7
+    "z": -8.4
    },
    {
     "d": 1.2,
@@ -60,142 +73,142 @@ const PLANT_MODEL_DATA = {
     "piece": "admix2_solid",
     "round": false,
     "w": 1,
-    "x": 5,
+    "x": 4.6,
     "y0": 0,
     "y1": 1.16,
-    "z": -9
+    "z": -9.7
    },
    {
-    "d": 1.818,
-    "label": "Sand bin (washed concrete sand) (aggregate bin compartment, 66 t bin)",
+    "d": 1.983,
+    "label": "Sand bin (washed concrete sand) (15 m³ compartment)",
     "piece": "aggbin1_solid",
     "round": false,
-    "w": 3.74,
+    "w": 3.5,
     "x": 0,
     "y0": 1.2,
-    "y1": 5.27,
-    "z": -17.081
+    "y1": 5.002,
+    "z": -16.559
    },
    {
-    "d": 1.818,
-    "label": "Gravel bin (20 mm stone) (aggregate bin compartment, 66 t bin)",
+    "d": 1.983,
+    "label": "Gravel bin (20 mm stone) (15 m³ compartment)",
     "piece": "aggbin2_solid",
     "round": false,
-    "w": 3.74,
+    "w": 3.5,
     "x": 0,
     "y0": 1.2,
-    "y1": 5.27,
-    "z": -15.344
+    "y1": 5.002,
+    "z": -14.656
    },
    {
-    "d": 1.818,
-    "label": "Crushed stone bin (10 mm) (aggregate bin compartment, 66 t bin)",
+    "d": 1.983,
+    "label": "Crushed stone bin (10 mm) (15 m³ compartment)",
     "piece": "aggbin3_solid",
     "round": false,
-    "w": 3.74,
+    "w": 3.5,
     "x": 0,
     "y0": 1.2,
-    "y1": 5.27,
-    "z": -13.606
+    "y1": 5.002,
+    "z": -12.754
    },
    {
-    "d": 1.818,
-    "label": "Sand bin (coarse sand) (aggregate bin compartment, 66 t bin)",
+    "d": 1.983,
+    "label": "Sand bin (coarse sand) (15 m³ compartment)",
     "piece": "aggbin4_solid",
     "round": false,
-    "w": 3.74,
+    "w": 3.5,
     "x": 0,
     "y0": 1.2,
-    "y1": 5.27,
-    "z": -11.869
+    "y1": 5.002,
+    "z": -10.851
    },
    {
-    "d": 3.76,
-    "label": "Cement silo 2 (auxiliary, 600 bbl / 102 t, self-erecting)",
-    "piece": "aux_silo_round",
-    "round": true,
-    "w": 3.76,
-    "x": -5.6,
-    "y0": 0,
-    "y1": 13.15,
-    "z": -9
-   },
-   {
-    "d": 6.02,
-    "label": "Cement silo 1 (plant cement bin, 2 x 150 bbl / 28 t compartments)",
-    "piece": "cement_bin_solid",
-    "round": false,
-    "w": 3.66,
-    "x": 0,
-    "y0": 1.2,
-    "y1": 8.92,
-    "z": -7.6
-   },
-   {
-    "d": 14.65,
-    "label": "Plant trailer chassis (RexCon Mobile 12 SE type)",
+    "d": 15.133,
+    "label": "Plant chassis (MEKA MB-100M type, 18.71 m)",
     "piece": "chassis_solid",
     "round": false,
-    "w": 4,
+    "w": 3.12,
     "x": 0,
     "y0": 0,
-    "y1": 1.205,
-    "z": -10.325
+    "y1": 4.681,
+    "z": -9.944
    },
    {
-    "d": 6.5,
-    "label": "Batch control room (8 x 20 ft)",
+    "d": 6.46,
+    "label": "Batch control room (20 ft cabin)",
     "piece": "control_solid",
     "round": false,
     "w": 3.89,
-    "x": 6.175,
+    "x": 5.475,
     "y0": 0,
     "y1": 3.325,
-    "z": -14
+    "z": -14.6
    },
    {
     "d": 0.8,
-    "label": "Head column (north side of the load lane)",
-    "piece": "head_col1_solid",
+    "label": "Mixer support leg (north side of the load lane)",
+    "piece": "portal_leg1_solid",
     "round": false,
     "w": 0.8,
     "x": -1.75,
     "y0": 0,
-    "y1": 7.6,
+    "y1": 4.75,
     "z": -2.75
    },
    {
     "d": 0.8,
-    "label": "Head column (north side of the load lane)",
-    "piece": "head_col2_solid",
+    "label": "Mixer support leg (north side of the load lane)",
+    "piece": "portal_leg2_solid",
     "round": false,
     "w": 0.8,
     "x": 1.75,
     "y0": 0,
-    "y1": 7.6,
+    "y1": 4.75,
     "z": -2.75
    },
    {
     "d": 0.8,
-    "label": "Head column (south side of the load lane)",
-    "piece": "head_col3_solid",
+    "label": "Mixer support leg (south side of the load lane)",
+    "piece": "portal_leg3_solid",
     "round": false,
     "w": 0.8,
     "x": -1.75,
     "y0": 0,
-    "y1": 7.6,
+    "y1": 4.75,
     "z": 2.75
    },
    {
     "d": 0.8,
-    "label": "Head column (south side of the load lane)",
-    "piece": "head_col4_solid",
+    "label": "Mixer support leg (south side of the load lane)",
+    "piece": "portal_leg4_solid",
     "round": false,
     "w": 0.8,
     "x": 1.75,
     "y0": 0,
-    "y1": 7.6,
+    "y1": 4.75,
     "z": 2.75
+   },
+   {
+    "d": 3.1,
+    "label": "Cement silo 1 (75 t, portland cement)",
+    "piece": "silo1_round",
+    "round": true,
+    "w": 3.1,
+    "x": -5,
+    "y0": 0,
+    "y1": 14.1,
+    "z": -5
+   },
+   {
+    "d": 3.1,
+    "label": "Cement silo 2 (75 t, portland cement)",
+    "piece": "silo2_round",
+    "round": true,
+    "w": 3.1,
+    "x": -5,
+    "y0": 0,
+    "y1": 14.1,
+    "z": -10
    },
    {
     "d": 0.6,
@@ -203,147 +216,141 @@ const PLANT_MODEL_DATA = {
     "piece": "water_pump_solid",
     "round": false,
     "w": 0.8,
-    "x": 3.3,
+    "x": 3,
     "y0": 0,
     "y1": 0.7,
     "z": -4.2
    },
    {
-    "d": 3.4,
-    "label": "Water tank (26,000 L, lake water)",
+    "d": 2.8,
+    "label": "Water tank (11,800 L, lake water)",
     "piece": "water_tank_round",
     "round": true,
-    "w": 3.4,
-    "x": 5.2,
+    "w": 2.8,
+    "x": 4.6,
     "y0": 0,
-    "y1": 3.75,
-    "z": -5
+    "y1": 2.55,
+    "z": -6
    }
   ],
   "marks": {
    "admix": {
     "what": "work: the admixture totes and dosing pump",
-    "x": 4,
+    "x": 3.6,
     "y": 0,
-    "z": -8.35
+    "z": -9.05
    },
    "bay": {
-    "what": "drive: a mixer truck stops here, hopper under the chute",
+    "what": "drive: a mixer truck stops here, its hopper under the mixer's chute",
     "x": 0,
     "y": 0,
     "z": 0
    },
    "belt_walk": {
-    "what": "work: walk the incline belt, check the idlers and the splice",
+    "what": "work: walk the belt, check the idlers and the splice",
     "x": 0.95,
-    "y": 4.2,
-    "z": -6.5
+    "y": 5.722,
+    "z": -5
    },
    "bin_walk": {
-    "what": "work: look into the aggregate bin, free a gate",
-    "x": 2.23,
-    "y": 4.37,
-    "z": -14.475
+    "what": "work: look into the bins, free a gate",
+    "x": 2.15,
+    "y": 3.9,
+    "z": -13.705
    },
    "bins": {
-    "what": "work: load the aggregate bin with the loader (west side)",
-    "x": -5.83,
+    "what": "work: load the aggregate bins with the loader (west side)",
+    "x": -6.05,
     "y": 0,
-    "z": -14.475
+    "z": -13.705
    },
    "chute": {
-    "what": "fx: where the concrete ingredients leave the chute (steel 4.27 m over the lane)",
+    "what": "fx: where the concrete leaves the chute (4.3 m over the lane)",
     "x": 0,
-    "y": 4.27,
+    "y": 4.3,
     "z": 0
-   },
-   "chute_top": {
-    "what": "work: on the head, check the batcher gates and the belt discharge",
-    "x": 1.2,
-    "y": 7.8,
-    "z": -0.8
    },
    "control": {
     "what": "work: the batch control room door",
-    "x": 4.08,
+    "x": 3.38,
     "y": 0,
-    "z": -16
+    "z": -16.6
    },
    "ladder_bin_foot": {
-    "what": "climb: aggregate bin walkway",
-    "x": 2.28,
+    "what": "climb: the aggregate bin walkway",
+    "x": 2.15,
     "y": 0,
-    "z": -9.8
+    "z": -8.8
    },
-   "ladder_deck_foot": {
-    "what": "climb: deck steps",
-    "x": 1.95,
-    "y": 0,
-    "z": -6.2
-   },
-   "ladder_head_foot": {
-    "what": "climb: up to the head",
+   "ladder_mixer_foot": {
+    "what": "climb: up to the mixer platform",
     "x": 2.75,
     "y": 0,
     "z": -2.75
    },
-   "ladder_head_top": {
-    "what": "climb: the head platform",
+   "ladder_mixer_top": {
+    "what": "climb: the mixer platform",
     "x": 1.55,
-    "y": 7.8,
+    "y": 6.97,
     "z": -2.75
    },
    "ladder_silo_foot": {
-    "what": "climb: up the auxiliary silo",
-    "x": -5.6,
+    "what": "climb: up the cement silos",
+    "x": -5,
     "y": 0,
-    "z": -11.48
+    "z": -2.85
    },
    "ladder_silo_top": {
-    "what": "climb: the silo roof",
-    "x": -5.6,
-    "y": 12.05,
-    "z": -10.28
+    "what": "climb: the walkway between the silo tops",
+    "x": -5,
+    "y": 13.2,
+    "z": -7.5
    },
    "mixer": {
-    "what": "work: the charge chute head (ladder foot)",
+    "what": "work: the twin-shaft mixer (ladder foot)",
     "x": 3.15,
     "y": 0,
     "z": -3.55
    },
+   "mixer_top": {
+    "what": "work: the mixer (inspection hatch, paddles and liners)",
+    "x": 1.1,
+    "y": 6.97,
+    "z": 0.6
+   },
    "plume_mix": {
-    "what": "fx: dust while charging the truck",
+    "what": "fx: dust and vapour from the mixer",
     "x": 0,
-    "y": 4.8,
+    "y": 7.25,
     "z": 0
    },
    "plume_silo1": {
-    "what": "fx: cement dust from the bin vent",
-    "x": 0,
-    "y": 9.22,
-    "z": -9.1
+    "what": "fx: cement dust from the silo filter",
+    "x": -5,
+    "y": 14.3,
+    "z": -5
    },
    "plume_silo2": {
     "what": "fx: cement dust from the silo filter",
-    "x": -5.6,
-    "y": 13.45,
-    "z": -9
+    "x": -5,
+    "y": 14.3,
+    "z": -10
    },
    "silo": {
-    "what": "work: the auxiliary cement silo (ladder foot, fill pipe)",
-    "x": -4.8,
+    "what": "work: the cement silos (ladder foot, filters)",
+    "x": -4.1,
     "y": 0,
-    "z": -11.68
+    "z": -2.65
    },
    "stockpile": {
-    "what": "work: aggregate stockpiles for the bin",
-    "x": -10.83,
+    "what": "work: aggregate stockpiles for the bins",
+    "x": -10.55,
     "y": 0,
-    "z": -16.475
+    "z": -15.705
    },
    "water": {
     "what": "work: the water pump, meter and tank valve",
-    "x": 3.6,
+    "x": 3,
     "y": 0,
     "z": -3.4
    }

@@ -1,6 +1,6 @@
 'use strict';
 // The concrete and asphalt plants' Blender models (assets/models/plant/, tools/blender/plant/, js/plantsite.js):
-// real plants at their published sizes (RexCon Mobile 12 SE-TM; Astec Vantage with a 30,000 gal tank), every
+// real plants at their published sizes (MEKA MB-100M central-mix; Astec Vantage with a 30,000 gal tank), every
 // frame within 5 % of the spec; the colliders are the pieces' real bounds (js/plantmodeldata.js matches the files);
 // each model rests on the slab; the far file is the same model (same bounds, fewer meshes); the trucks fit under
 // the chute and the silo and between the legs; every spot he is sent to is outside every collider and on the site;
@@ -46,28 +46,40 @@ test('js/plantmodeldata.js is what the models\' solids files give', () => {
   execFileSync(process.execPath, [path.join(ROOT, 'scripts/plant-models.mjs'), '--check']);
 });
 
-test('concrete plant (RexCon Mobile 12 SE-TM): 18.37 m operating length, 8.92 m tall, 5.27 m bin, 4.27 m to the charge chute, 48 in belt', async () => {
+test('concrete plant (MEKA MB-100M): an 18.71 x 3.10 m chassis, a 2.0 m³ twin-shaft mixer discharging at 4.3 m, four bins, a 1.0 x 15.63 m belt', async () => {
   const m = await glb('batch.glb'), S = D.batch.spec;
-  const bin = new m.THREE.Box3();
-  for (let i = 1; i <= 4; i++) bin.union(m.box(m.find('aggbin' + i + '_solid')));
-  const boot = m.box(m.find('gate_chute'));
-  within('operating length (bin\'s north face to the chute\'s south edge)', boot.max.z - bin.min.z, S.operating_length_m);
-  within('aggregate bin height', bin.max.y, S.bin_height_m);
-  within('charge chute clearance', boot.min.y, S.chute_clearance_m);
-  // total height: the plant trailer and its head (the auxiliary silo is a separate unit)
-  const plant = new m.THREE.Box3();
-  m.scene.children.filter(n => !/^aux_silo|^mark_|^root_detail/.test(n.name)).forEach(n => plant.union(m.box(n)));
-  within('total height', plant.max.y, S.total_height_m);
+  const chassis = m.box(m.find('chassis_solid'), true), front = m.box(m.find('front_deck'));
+  within('chassis length (rear to the raised front)', front.max.z - chassis.min.z, S.chassis_length_m);
+  within('chassis width (over the tyres)', chassis.max.x - chassis.min.x, S.chassis_width_m);
+  const chute = m.box(m.find('gate_chute'));
+  within('concrete discharge height', chute.min.y, S.discharge_height_m);
+  // the mixer: a twin-shaft trough with two shafts that turn about their own x
+  const shafts = ['mixer_shaft_1', 'mixer_shaft_2'].map(m.find);
+  assert.ok(shafts.every(Boolean), 'two named mixer shafts');
+  assert.ok(Math.abs(shafts[0].position.z - shafts[1].position.z) > 0.5, 'side by side');
+  const trough = m.find('mixer').children.find(c => c.isMesh && c.material.name === 'plant_white');
+  const tb = new m.THREE.Box3().setFromObject(trough), [tx, th, tw] = S.mixer_trough_m_est;
+  within('mixer trough length (est.)', tb.max.x - tb.min.x, tx); within('mixer trough height (est.)', tb.max.y - tb.min.y, th);
+  // 2.0 m³ needs room: the trough's inside (less 0.1 m of steel and liners each side) holds it
+  assert.ok((tx - 0.2) * (th - 0.2) * (tw - 0.2) * 0.8 >= S.mixer_m3, 'a 2.0 m³ batch fits the trough');
   const belt = m.find('belt_weigh').children.find(c => c.isMesh && c.material.name === 'belt');
-  const bb = new m.THREE.Box3().setFromObject(belt);
-  within('batch belt width', bb.max.x - bb.min.x, S.belt_width_m);
-  const silo = m.box(m.find('aux_silo_round'), true);
-  within('auxiliary silo diameter (est.)', silo.max.x - silo.min.x - 0.1, S.aux_silo_dia_m_est);   // (its legs stand 0.05 m outside it each side)
-  const tank = m.box(m.find('water_tank_round'));
-  within('water tank height (est.)', tank.max.y - 0.15, S.water_tank_h_m_est);
+  belt.geometry.computeBoundingBox();
+  const bb = belt.geometry.boundingBox;   // (the belt runs north up the chassis' middle line: its length is the y-z diagonal)
+  within('belt length', Math.hypot(bb.max.y - bb.min.y, bb.max.z - bb.min.z), S.belt_m[1]);
+  within('belt width', bb.max.x - bb.min.x, S.belt_m[0]);
+  for (let i = 1; i <= 4; i++) assert.ok(m.find('aggbin' + i + '_solid'), `aggregate bin ${i}`);
+  for (const n of [1, 2]) {
+    const sb = m.box(m.find('silo' + n + '_round'), true);
+    within(`cement silo ${n} height (est.)`, sb.max.y, S.silo_height_m_est);
+    const tube = m.find('screw_' + n).children.find(c => c.isMesh && c.material.name === 'galv');
+    tube.geometry.computeBoundingBox();
+    within(`screw ${n} diameter`, tube.geometry.boundingBox.max.x - tube.geometry.boundingBox.min.x, S.screw_dia_m);
+  }
+  const plant = new m.THREE.Box3();
+  m.scene.children.filter(n => !/^silo|^mark_|_detail$/.test(n.name)).forEach(n => plant.union(m.box(n, true)));
+  assert.ok(m.find('screw_1_spin') && m.find('screw_2_spin') && m.find('gate_chute') && m.find('belt_weigh'), 'the moving parts are named');
   const ctl = m.box(m.find('control_solid'), true);
-  within('control room length (est., 20 ft)', ctl.max.z - ctl.min.z - 0.4, S.control_m_est[2]);
-  assert.ok(m.find('screw_1_spin') && m.find('screw_2_spin') && m.find('screw_3_spin') && m.find('belt_incline') && m.find('gate_chute'), 'the moving parts are named');
+  within('control cabin length (est., 20 ft)', ctl.max.z - ctl.min.z - 0.4, S.control_m_est[2]);
 });
 
 test('asphalt plant (Astec Vantage): a 1.52 m x 9.14 m drum, four 2.9 x 3.0 m bins, a 16.87 x 3.30 x 4.06 m tank, the silo 4.3 m over the lane', async () => {
@@ -136,7 +148,7 @@ test('in the game: the model sits on the slab, the colliders come from the data,
   });
 });
 
-test('the trucks: the mixer truck fits under the chute and between the head\'s columns; nothing solid is in the load lane\'s truck path', () => {
+test('the trucks: the mixer truck fits under the mixer\'s chute and between its support legs; nothing solid is in the load lane\'s truck path', () => {
   ctx.__THREE = require('three');
   run(`THREE = __THREE; const __any = new Proxy(function () {}, { get: (o, p) => p === Symbol.toPrimitive ? () => 0 : __any, apply: () => __any });
     const __oc = document.createElement; document.createElement = function (t) { const e = __oc.call(this, t), g = e.getContext;
@@ -144,10 +156,10 @@ test('the trucks: the mixer truck fits under the chute and between the head\'s c
   const t = J(`const m = buildVehicleMesh({ id: 'pm-mixer', kind: 'mixer', name: 'Concrete mixer truck', x: 0, z: 0 }); m.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(m); return { h: b.max.y / ${U}, w: (b.max.z - b.min.z) / ${U} };`);
   const chute = D.batch.marks.chute.y;
-  assert.ok(chute - t.h >= 0.3, `the mixer truck (${t.h.toFixed(2)} m tall) under the 4.27 m chute: ${(chute - t.h).toFixed(2)} m`);
-  const cols = D.batch.solids.filter(s => /^head_col/.test(s.piece));
+  assert.ok(chute - t.h >= 0.3, `the mixer truck (${t.h.toFixed(2)} m tall) under the 4.3 m chute: ${(chute - t.h).toFixed(2)} m`);
+  const cols = D.batch.solids.filter(s => /^portal_leg/.test(s.piece));
   const inner = Math.min(...cols.map(s => Math.abs(s.z) - s.d / 2));
-  assert.ok(inner - t.w / 2 >= 0.5, `the mixer truck (${t.w.toFixed(2)} m wide) between the head's columns: ${(inner - t.w / 2).toFixed(2)} m each side`);
+  assert.ok(inner - t.w / 2 >= 0.5, `the mixer truck (${t.w.toFixed(2)} m wide) between the mixer's legs: ${(inner - t.w / 2).toFixed(2)} m each side`);
   const legs = D.asphalt.solids.filter(s => /^silo_leg/.test(s.piece));
   assert.ok(Math.min(...legs.map(s => Math.abs(s.z) - s.d / 2)) - t.w / 2 >= 0.5, 'a truck between the silo\'s legs');
   // (the lane's truck path: its middle +-1.75 m)

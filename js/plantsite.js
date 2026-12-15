@@ -3,8 +3,8 @@
 // north-east of the Workshop campus (SITE.plants, js/sitedata.js), with a one-way truck loop. Loaded after
 // js/plantmodels.js and js/plants.js: the plants' jobs, stock, wear and the trucks (js/plants.js) are
 // unchanged; this moves the site, puts in the two plants as real ones modelled in Blender (assets/models/plant/,
-// tools/blender/plant/: a RexCon Mobile 12 SE-TM type transit-mix plant and an Astec Vantage type drum-mix
-// asphalt plant, at their published sizes), whose named parts run the belts, screws, drum, gates, flame and
+// tools/blender/plant/: a MEKA MB-100M type central-mix plant with a twin-shaft mixer and an Astec Vantage type
+// drum-mix asphalt plant, at their published sizes), whose named parts run the belts, screws, drum, gates, flame and
 // beacons, and lays out the yard: the loop's lanes (7 m), the 18 m weighbridge with its scale house, a washout
 // bay, the site office at the gate, lane markings, a stop line and arrows, signs.
 // Everything solid comes from the models' pieces (js/plantmodeldata.js): the obstacles he walks and drives round,
@@ -23,8 +23,8 @@ const PU = SITE.unitsPerMetre;          // units per metre
 aggregatePlantSite = function () { return AGGREGATE_PLANT_SITE; };
 
 // --- The models: real plants built in Blender (assets/models/plant/, tools/blender/plant/) ---------------
-// Concrete: a portable transit-mix plant after the RexCon Mobile 12 SE-TM, with a 600 bbl auxiliary silo, water
-// tank, admixture totes and a control room. Asphalt: a portable drum-mix plant after the Astec Vantage (V140):
+// Concrete: a mobile central-mix plant after the MEKA MB-100M (2.0 m³ twin-shaft mixer over the lane, four in-line
+// bins, the 15.63 m weighing belt), with two 75 t cement silos, a water tank, admixture totes and a control cabin. Asphalt: a portable drum-mix plant after the Astec Vantage (V140):
 // four cold-feed bins, charging belt and scalping screen, a Double Barrel drum and burner, a pulse-jet baghouse,
 // fan and stack, a drag slat to a 90 t silo over the lane, a 30,000 gal heated bitumen tank. Sizes, sources and
 // estimates are in the scripts. The files are loaded once; each close-up is a copy of the near file (its own
@@ -139,8 +139,9 @@ function plantPartsFrom(kind, g, parts) {
       });
       parts.gates = ['gate_chute', 'gate_silo_n', 'gate_silo_s'].map(n => plantFind(g, n)).filter(Boolean);
       if (kind === 'batch') {
-        parts.belts = [beltOf('weigh'), beltOf('incline')].filter(Boolean);
-        parts.screws = ['screw_1_spin', 'screw_2_spin', 'screw_3_spin'].map(n => plantFind(g, n)).filter(Boolean);
+        parts.belts = [beltOf('weigh')].filter(Boolean);
+        parts.screws = ['screw_1_spin', 'screw_2_spin'].map(n => plantFind(g, n)).filter(Boolean);
+        parts.mixerShafts = ['mixer_shaft_1', 'mixer_shaft_2'].map(n => plantFind(g, n)).filter(Boolean);
       } else {
         parts.belts = [beltOf('collect'), beltOf('incline'), beltOf('slat'), beltOf('feeder1'), beltOf('feeder2'), beltOf('feeder3'), beltOf('feeder4')].filter(Boolean);
         parts.drum = plantFind(g, 'drum_spin') || parts.drum;
@@ -168,7 +169,7 @@ function plantBuildModel(kind) {
       const out = plantMark(kind, kind === 'batch' ? 'chute' : 'gate');
       const len = Math.max(0.5, out.y - 2.4);
       parts.stream = plantPart(new THREE.CylinderGeometry(kind === 'batch' ? 0.3 : 0.45, kind === 'batch' ? 0.4 : 0.7, len, 10), kind === 'batch' ? M.wetConcrete : M.blackMix,
-        kind === 'batch' ? 'Sand, stone, cement and water charging the truck\'s drum' : 'Hot-mix asphalt dropping into the truck', out.x, out.y - len / 2, out.z);
+        kind === 'batch' ? 'Fresh concrete pouring into the truck' : 'Hot-mix asphalt dropping into the truck', out.x, out.y - len / 2, out.z);
       parts.stream.visible = false; parts.stream.castShadow = false;
       root.add(parts.stream);
       if (kind === 'batch') {
@@ -216,7 +217,7 @@ plantShowStock = function (kind) {
         if (!built || !built.parts.gates) return;
         const open = kind === 'batch' ? plantViz.batch.chute : plantViz.asphalt.gate;
         built.parts.gates.forEach(g => {
-          const want = !open ? 0 : g.name === 'gate_silo_s' ? -0.9 : g.name === 'gate_chute' ? 0.25 : 0.9;
+          const want = !open ? 0 : g.name === 'gate_silo_s' ? -0.9 : g.name === 'gate_chute' ? 0.12 : 0.9;
           g.rotation.x += (want - g.rotation.x) * 0.15;
         });
       };

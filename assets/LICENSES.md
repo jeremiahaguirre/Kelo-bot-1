@@ -74,7 +74,7 @@ one tile 3.0 m. CC0 1.0: original work built on Poly Haven's `concrete_wall_003`
 
 Original work made for Kelo-1 in Blender from the scripts in `tools/blender/plant/` (`blender -b --python
 tools/blender/plant/<name>.py` rebuilds one; then `node scripts/plant-models.mjs`). They are modelled after real
-plants at their published sizes: the RexCon Mobile 12 SE-TM portable concrete plant and the Astec Vantage
+plants at their published sizes: the MEKA MB-100M mobile central-mix concrete plant and the Astec Vantage
 portable asphalt plant. Only the sizes and the kinds of parts come from those plants; no maker's drawing, logo or
 artwork was used. Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
 The game textures the materials named `tex:<set>` with Poly Haven's `concrete_floor_worn_001` and

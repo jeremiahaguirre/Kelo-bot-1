@@ -28,4 +28,4 @@ no AI attribution lines, no tags/releases, report only to coordinator session_01
 ## Commands
 git fetch origin && git merge origin/main; npm ci; npm run test:affected
 node --check <changed files>; ls js/*.js | grep -v vendor | xargs grep -hoE "^(const|let|class|var) [A-Za-z_$][A-Za-z0-9_$]*" | sort | uniq -d
-Live harnesses: qa/workshop-audit/north-jobs-2026-12-15/*.js (need lib.js from fixes-2026-12-14; run from a dir holding it).
+Live harnesses: qa/workshop-audit/north-jobs-2026-12-15/*.js (require ../lib.js = qa/workshop-audit/lib.js).

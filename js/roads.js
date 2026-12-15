@@ -620,31 +620,57 @@ function updateValleyStreetLights() {
           L.poolLights[i].intensity = 0;
           L.poolLights[i].visible = false;
         }
+        if (L.slotOf) { L.slotOf.clear(); L.lamp.fill(-1); L.level.fill(0); L.lastT = 0; }
         return;
       }
 
+      // Which lamps get a real light: the nearest few to the camera. A lamp keeps its light (the same
+      // slot, never moved to another lamp while lit) and fades in and out over about half a second; a
+      // lamp that is lit stays wanted until another is clearly nearer (8 units of hysteresis), so walking
+      // past two lamps at the same distance does not swap them back and forth. Before, the six lights
+      // jumped to whichever six lamps ranked nearest each frame: a lamp snapped off and the next snapped
+      // on whenever the order changed, a flicker each time he walked past one (Jeremiah, 2026-12-15).
       const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
-      const ranked = L.ranked;
+      const ranked = L.ranked, N = L.poolLights.length, WANT = N - 1;
+      if (!L.slotOf) { L.slotOf = new Map(); L.level = new Float32Array(N); L.lamp = new Int32Array(N).fill(-1); L.lastT = 0; }
+      const now = performance.now(), dt = Math.min(0.25, Math.max(0, (now - (L.lastT || now)) / 1000));
+      L.lastT = now;
       for (let i = 0; i < L.spots.length; i++) {
         const sp = L.spots[i];
         const dx = sp.lx - cx, dy = (sp.lgy + 3.6) - cy, dz = sp.lz - cz;
         ranked[i].i = i;
-        ranked[i].d2 = dx * dx + dy * dy + dz * dz;
+        // (a lamp already lit counts as 8 units nearer: it hands over only when another is clearly nearer)
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        ranked[i].d = d;
+        ranked[i].d2 = L.slotOf.has(i) && L.level[L.slotOf.get(i)] > 0 ? Math.max(0, d - 8) : d;
       }
       ranked.sort((a, b) => a.d2 - b.d2);
-
-      for (let i = 0; i < L.poolLights.length; i++) {
-        const pl = L.poolLights[i];
-        if (i >= ranked.length) { pl.intensity = 0; continue; }
-        const r = ranked[i];
-        const fade = Math.max(0, 1 - Math.max(0, Math.sqrt(r.d2) - 55) / 30);
-        const sp = L.spots[r.i];
-        pl.position.set(sp.lx, sp.lgy + 3.6, sp.lz);
-        // Stays visible at intensity 0 when far: flipping .visible changes the scene's light count, and
-        // every lit material recompiles its shader (a hitch each time a lamp crossed the fade threshold).
-        // They are hidden only in daylight, above, which changes the count once at dusk and dawn.
-        pl.intensity = L.lampCfg.intensity * glow * fade;
+      const wanted = new Set();
+      for (let k = 0; k < Math.min(WANT, ranked.length); k++) wanted.add(ranked[k].i);
+      // a wanted lamp with no light takes a free slot; if none is free it waits for one to finish fading
+      // out (a light is never taken from a lamp while it still shines there)
+      for (let q = 0; q < ranked.length && q < WANT; q++) {
+        const i = ranked[q].i;
+        if (L.slotOf.has(i)) continue;
+        const k = L.lamp.indexOf(-1);
+        if (k < 0) break;
+        L.lamp[k] = i; L.level[k] = 0; L.slotOf.set(i, k);
+      }
+      const step = dt / 0.5;
+      for (let k = 0; k < N; k++) {
+        const pl = L.poolLights[k], i = L.lamp[k];
+        // Stays visible at intensity 0 when unused: flipping .visible changes the scene's light count, and
+        // every lit material recompiles its shader. They are hidden only in daylight, above.
         pl.visible = true;
+        if (i < 0) { pl.intensity = 0; continue; }
+        L.level[k] = wanted.has(i) ? Math.min(1, L.level[k] + step) : Math.max(0, L.level[k] - step);
+        if (L.level[k] <= 0 && !wanted.has(i)) { L.slotOf.delete(i); L.lamp[k] = -1; pl.intensity = 0; continue; }
+        const sp = L.spots[i], r = ranked.find(q => q.i === i);
+        const fade = Math.max(0, 1 - Math.max(0, r.d - 55) / 30);
+        pl.position.set(sp.lx, sp.lgy + 3.6, sp.lz);
+        // (eased, so the fade has no corner)
+        const e = L.level[k] * L.level[k] * (3 - 2 * L.level[k]);
+        pl.intensity = L.lampCfg.intensity * glow * fade * e;
       }
     }
 

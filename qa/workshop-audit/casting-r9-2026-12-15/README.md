@@ -15,3 +15,5 @@ belongings (the game shelved them: casting in slot 6); the machine marked known;
   machine front face x 36.63, casting spot centred x 33.87 (2.76 u inside), table top 0.78 u above floor 1; the
   forks cannot reach. Drawn casting 1.49 x 1.62 x 0.23 m (bigger than the 1.2 x 1.0 m pallet); no weight in game.
 - Shots 02 and 03 missed (camera inside walls / at deck 2 height); 01 shows bay 1 with no pallet.
+- Jib pillar spot (pillarspot.cjs, live planner, 0 page errors): with a 0.72 u pillar obstacle at local (0.3,10.4),
+  (0.3,9.9), (-0.2,10.4), (0.8,10.4), (0.3,10.9) the forklift's runs to P/D A1 and A2 all plan ok (A2 1.9-12.8 s).

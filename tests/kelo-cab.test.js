@@ -35,7 +35,7 @@ function cabSkip(file) {
   return hp && hp.rotation && Math.abs(hp.rotation[1]) > 0.99 ? false : 'rowboat.glb on this branch is the older one (he faced the bow)';
 }
 
-function setup(search, file = 'dumptruck') {
+function setup(search, file = 'dumptruck', before = '') {
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE, location: { protocol: 'https:', href: 'https://localhost/' + search, hostname: 'localhost', pathname: '/', search } });
   runInCtx(ctx, CANVAS);
   ['js/kelo-body.js', 'js/skins.js', 'js/animations.js', 'js/kelo-mocap-data.js', 'js/kelo-mocap.js', 'js/kelo-clips.js',
@@ -99,6 +99,7 @@ function setup(search, file = 'dumptruck') {
     }
     var TILT = null, MODE = null;
     if (typeof carriedObject === 'undefined') globalThis.carriedObject = null;`);
+  if (before) runInCtx(ctx, before);
   loadScript(ctx, 'js/kelo-cab.js');
   runInCtx(ctx, `
     var REC = [], T = 0, PU = 1.6, G = [];
@@ -619,6 +620,34 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     })()`));
     console.log('# CAB ' + file + ' boarding: feet off the climb up to ' + r.max.toFixed(1) + ' cm (frame ' + r.at + ')');
     assert.ok(r.max < 2, `a foot ${r.max.toFixed(1)} cm off the climb at boarding frame ${r.at}`);
+  });
+
+  // (live, trial 2026-12-15, the balloon: js/vehicles.js boardingSpot stood him 1.9 u out on the model's -z side,
+  // the toe hole is in its +z wall, so he went up over the rim and through the basket to it: feet 10-12 cm a frame
+  // for frames 38-50 of boarding, his root through the wicker)
+  // (boats board from the dock or the shore, boardingSpot's own water branch; their step is on the middle line)
+  for (const file of CABS.filter(f => !['canoe', 'kayak', 'rowboat'].includes(f)).concat('balloon')) it(file + ': the spot he walks to for getting on is on the side of its steps', { skip: cabSkip(file) }, () => {
+    // (js/vehicles.js's own boardingSpot, loaded before js/kelo-cab.js as in the bundle)
+    const src = fs.readFileSync(path.join(__dirname, '..', 'js/vehicles.js'), 'utf8'), at = src.indexOf('function boardingSpot(v) {');
+    const ctx = setup('?keloadult=1', file, `var vehicleMeshes = {}; var vehicleTypeFor = () => ({ mode: 'land' }); ${src.slice(at, src.indexOf('\n    }\n', at) + 6)}`);
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      const out = [];
+      for (const rotY of [0, 1.1, -2.6]) {
+        const v = { id: 'v1', name: 'test', x: 12, z: -7, rotY };
+        truckM.position.set(v.x, 0, v.z); truckM.rotation.set(0, rotY, 0); vehicleMeshes.v1 = truckM; truckM.updateMatrixWorld(true);
+        delete truckM.userData.keloCab; const C = keloCabOf(truckM);
+        if (!C || !C.steps.length) return JSON.stringify({ none: true });
+        const s = boardingSpot(v), st = C.wrap.localToWorld(C.A[C.steps[0]].clone());
+        const lz = p => Math.sin(rotY) * (p.x - v.x) + Math.cos(rotY) * (p.z - v.z);
+        out.push({ spot: lz(s), step: lz(st), d: Math.hypot(s.x - st.x, s.z - st.z) / PU });
+      }
+      return JSON.stringify(out);
+    })()`));
+    if (r.none) return;
+    for (const o of r) {
+      console.log('# CAB ' + file + ' boarding spot ' + o.spot.toFixed(2) + ' u across, its first step ' + o.step.toFixed(2) + ' u, ' + o.d.toFixed(2) + ' m apart');
+      assert.ok(Math.sign(o.spot) === Math.sign(o.step), `the boarding spot (${o.spot.toFixed(2)} u) is across the vehicle from its steps (${o.step.toFixed(2)} u)`);
+    }
   });
 
   it('a truck without anchors (no GLB yet) is placed exactly as before', () => {

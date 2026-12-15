@@ -588,6 +588,32 @@ function keloCabBoarding() {
       return now - keloCab.onAt < KELO_CAB_BOARD_WAIT;
     }
 
+// Where he walks to before getting on: js/vehicles.js boardingSpot stands him 1.9 u out on the model's -z side.
+// A cab whose steps are in its +z side (the hot-air balloon's toe hole, the helicopter's skid step) has that spot
+// mirrored across the vehicle, so he starts beside its steps. (Live, trial 2026-12-15, the balloon: from the far
+// side he went up over the rim and through the basket to its toe hole, feet 10-12 cm a frame for 12 frames.)
+const _kcbBS = new THREE.Vector3();
+if (typeof boardingSpot === 'function') {
+  const keloCabBaseSpot = boardingSpot;
+  boardingSpot = function (v) {
+      const s = keloCabBaseSpot(v);
+      const m = s && v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
+      const T = m && typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
+      const C = m && !(T && T.mode === 'water') ? keloCabOf(m) : null;
+      if (!C || !C.steps.length) return s;
+      m.updateMatrixWorld(true);
+      const a = v.rotY || 0, seat = m.userData.seat || { x: 0, z: 0 };
+      const st = C.wrap.localToWorld(_kcbBS.copy(C.A[C.steps[0]]));
+      // (across the vehicle, its own frame: as boardingSpot turns its point by rotY)
+      const across = p => Math.sin(a) * (p.x - v.x) + Math.cos(a) * (p.z - v.z) - seat.z;
+      const sz = across(s), tz = across(st);
+      if (Math.abs(tz) < 0.3 || Math.sign(tz) === Math.sign(sz)) return s;
+      // (the spot's own offset along and across, the across part turned to the steps' side)
+      const dx = s.x - v.x, dz = s.z - v.z, along = Math.cos(a) * dx - Math.sin(a) * dz, z2 = seat.z - sz;
+      return { x: v.x + Math.cos(a) * along + Math.sin(a) * z2, z: v.z - Math.sin(a) * along + Math.cos(a) * z2 };
+    };
+}
+
 // The cab with anchors he is riding now, if any
 function keloCabRiding() { return state.riding && typeof vehicleMeshes !== 'undefined' ? keloCabOf(vehicleMeshes[state.riding]) : null; }
 

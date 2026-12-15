@@ -864,7 +864,7 @@ function startServer() {
   if (scenario === 'haul' || scenario === 'vehicle') {
     // (he may be in the middle of something of his own, e.g. wading into the lake: that routine's end clears
     // isPracticing under the scenario's job, so the scenario starts once he is free)
-    await page.waitForFunction(() => !state.isPracticing && !state.isBusy && !state.isBuilding, null, { timeout: 300000 }).catch(() => console.log('note: he was still busy after 5 min'));
+    await page.waitForFunction(() => !state.isPracticing && !state.isBusy && !state.isBuilding, null, { timeout: 1200000, polling: 500 }).catch(() => console.log('note: he was still busy after 20 min'));
     await page.evaluate(() => {
       state.toolInventory.push('Dump truck', 'Excavator', 'A sturdy shovel');
       registerVehicle('Dump truck'); registerVehicle('Excavator');
@@ -889,22 +889,72 @@ function startServer() {
       refreshTerrainAround(-20, -42, 3); updateDirtPile3D(state.digSites[0]);
       // (the excavator where haulDirt digs from, the truck where it loads: see the note above)
       const pile = pileOffset(state.digSites[0]), ex = findVehicle('excavator'), tr = findVehicle('truck');
-      if (ex) { ex.x = pile.x - 4.2; ex.z = pile.z + 0.4; }
-      if (tr) { tr.x = pile.x - 1.5; tr.z = pile.z + 5.0; }
+      // (round 3: left where the setup put them, clear of the dig; pile.x - 4.2 put the excavator over the hole,
+      // the spot haulDirt itself no longer uses, and the walk to it found no way)
       renderVehicles3D();
       state.botPos = { x: -16, z: -38 }; state.targetPos = { x: -16, z: -38 };
       state.isPracticing = true;
     });
     await look(-30, 14, -30, -10, 0, -38);
-    const p = page.evaluate(() => haulDirt(state.digSites[0]));
+    await page.evaluate(() => {
+      window.__jmp = { max: 0, at: null, n: 0, titles: [], targets: 0 };
+      let last = { ...state.botPos }, lastTitle = '';
+      const tick = () => {
+        const d = Math.hypot(state.botPos.x - last.x, state.botPos.z - last.z);
+        if (d > window.__jmp.max) { window.__jmp.max = d; window.__jmp.at = { from: last, to: { ...state.botPos }, riding: state.riding, title: state.moodTitle }; }
+        last = { ...state.botPos }; window.__jmp.n++;
+        if (state.moodTitle !== lastTitle) { lastTitle = state.moodTitle; window.__jmp.titles.push(lastTitle + ' @' + Math.round(performance.now() / 1000) + (window.__haulT0 ? ' haul+' + Math.round((performance.now() - window.__haulT0) / 1000) : '') + ' P' + (+state.isPracticing) + 'B' + (+state.isBusy) + 'H' + (+(typeof haulDirtRunning !== 'undefined' && haulDirtRunning))); }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    const t0 = Date.now();
+    const p = page.evaluate(() => { window.__haulT0 = performance.now(); return haulDirt(state.digSites[0]).then(r => { window.__jmp.titles.push('HAUL END ' + r + ' ' + JSON.stringify(state.walkBlocked || null) + ' bot ' + JSON.stringify(state.botPos)); return r; }); });
     for (let i = 0; i < 120; i++) {
       await page.waitForTimeout(500);
       const t = await page.evaluate(() => state.moodTitle);
       if (/Disposal Pit/.test(t)) { await page.waitForTimeout(6000); await shot('haul-tipping'); break; }
     }
-    console.log('hauled', await p);
+    console.log('hauled', await p, 'wall s', Math.round((Date.now() - t0) / 1000));
+    console.log('jump', JSON.stringify(await page.evaluate(() => window.__jmp)));
+    console.log('walk', JSON.stringify(await page.evaluate(() => { const ex = findVehicle('excavator'), tr = findVehicle('truck'); return { blocked: state.walkBlocked, bot: state.botPos, ex: ex && { x: ex.x, z: ex.z, rotY: ex.rotY }, exBoard: ex && boardingSpot(ex), tr: tr && { x: tr.x, z: tr.z }, pile: pileOffset(state.digSites[0]), plants: (state.plants || []).map(p => ({ k: p.kind || p.type, x: p.x, z: p.z })).slice(0, 5), detours: (window.keloPathDetours || []).slice(-3) }; })));
     console.log(JSON.stringify(await page.evaluate(() => ({ dirtDisposed: state.dirtDisposed, load: findVehicle('truck').load, speech: state.speechBubble }))));
     await shot('haul-after');
+  }
+
+  if (scenario === 'crate') {
+    const setup = await page.evaluate(() => {
+      registerVehicle('An electric workshop forklift');
+      const v = theForklift();
+      state.knowHow = Object.assign(state.knowHow || {}, { forklift: { at: 1 } });
+      if (v) { v.charge = 95; v.fuel = 100; }
+      const put = typeof poCratePadPut === 'function' ? poCratePadPut('machine parts') : 'no pad';
+      return { v: v && { x: v.x, z: v.z, rotY: v.rotY }, put, ready: v ? readyToOperate(v.name, v, { quiet: true }) : null, pad: SITE.poCratePad || null };
+    });
+    console.log('crate setup', JSON.stringify(setup));
+    await page.evaluate(() => {
+      window.__fl = { town: 0, max: 0, n: 0, minAisleGap: null, titles: [], path: [] };
+      const v = theForklift(); let last = null, lastTitle = '';
+      const tick = () => {
+        const m = vehicleMeshes[v.id];
+        if (m) {
+          const p = { x: m.position.x, z: m.position.z };
+          if (last) { const d = Math.hypot(p.x - last.x, p.z - last.z); if (d > window.__fl.max) window.__fl.max = d; }
+          last = p; window.__fl.n++;
+          if (typeof inTownNoVehicles === 'function' && inTownNoVehicles(p.x, p.z, 0, false)) window.__fl.town++;
+          if (window.__fl.n % 30 === 0) window.__fl.path.push([+p.x.toFixed(1), +p.z.toFixed(1)]);
+        }
+        if (state.moodTitle !== lastTitle) { lastTitle = state.moodTitle; window.__fl.titles.push(lastTitle); }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    const t0 = Date.now();
+    await page.waitForFunction(() => !state.isBusy && !state.isBuilding && !state.isPracticing && !state.isSleeping, null, { timeout: 900000, polling: 500 }).catch(() => console.log('crate: never free'));
+    const res = await page.evaluate(() => forkliftFetchPoCrate());
+    console.log('crate result', res, 'wall s', Math.round((Date.now() - t0) / 1000));
+    console.log('crate after', JSON.stringify(await page.evaluate(() => ({ poCrate: state.poCrate, flCrate: theForklift().flCrate || null, pallet: (state.workshop && state.workshop.pallets || [])[0], speech: state.speechBubble, fl: window.__fl }))));
+    await shot('crate-after');
   }
 
   if (scenario === 'vehicle') {

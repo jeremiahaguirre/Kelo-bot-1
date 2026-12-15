@@ -128,21 +128,27 @@ function drvRoads() {
 // No vehicles in the home town (Jeremiah's rule, GEMINI.md 3): the town's box (js/sitedata.js SITE.town) is
 // solid ground for every land machine but a bike or an e-scooter (they keep to its footpaths). A machine that
 // already stands inside it (an old save) may drive out. Null when the town is open to this machine.
-const DRV_TOWN_OK = new Set(['bike', 'scooter']);
-let drvTownGrid = null;
-function drvInTown(x, z) {
+// The zone and its exemption are js/roads.js inTownNoVehicles (a bike or the e-scooter may ride a town footpath);
+// without it, the town's box with bikes and the e-scooter let through.
+const DRV_TOWN_SMALL = new Set(['bike', 'scooter']);
+const drvTownGrids = {};
+function drvInTown(x, z, small) {
+      if (typeof inTownNoVehicles === 'function') return inTownNoVehicles(x, z, 0, small);
       const T = typeof SITE !== 'undefined' && SITE.town;
-      return !!T && x > T.minX && x < T.maxX && z > T.minZ && z < T.maxZ;
+      return !small && !!T && x > T.minX && x < T.maxX && z > T.minZ && z < T.maxZ;
     }
 function drvTownKeepOut(me, from) {
-      if (!me || DRV_TOWN_OK.has(me.kind) || (from && drvInTown(from.x, from.z))) return null;
-      if (!drvTownGrid) {
-        drvTownGrid = new Uint8Array(PATH_COLS * PATH_ROWS);
+      if (!me) return null;
+      const small = DRV_TOWN_SMALL.has(me.kind);
+      if (from && drvInTown(from.x, from.z, small)) return null;
+      const key = small ? 'small' : 'all';
+      if (!drvTownGrids[key]) {
+        const g = drvTownGrids[key] = new Uint8Array(PATH_COLS * PATH_ROWS);
         for (let r = 0; r < PATH_ROWS; r++) for (let c = 0; c < PATH_COLS; c++) {
-          if (drvInTown(PATH_MIN_X + (c + 0.5) * PATH_CELL, PATH_MIN_Z + (r + 0.5) * PATH_CELL)) drvTownGrid[r * PATH_COLS + c] = 1;
+          if (drvInTown(PATH_MIN_X + (c + 0.5) * PATH_CELL, PATH_MIN_Z + (r + 0.5) * PATH_CELL, small)) g[r * PATH_COLS + c] = 1;
         }
       }
-      return drvTownGrid;
+      return drvTownGrids[key];
     }
 // Other vehicles (parked ones and any not being driven) as oriented boxes
 function drvOtherVehicles(me) {

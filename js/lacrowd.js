@@ -1,26 +1,64 @@
 // Kelo-bot-1 — js/lacrowd.js
-// LA's people: Kenney "Mini Characters" (CC0, assets/models/cc0/kenney/mini-characters, see CREDITS.md),
-// only in LA (the home map has none of them). The five character files are fetched once, the first time
-// LA is built, and each person is a copy with its own skeleton and animation (walk / idle). People walk
-// the same sidewalk network Kelo-1 does, from one spot to another, stop now and then, and wait when he is
-// just ahead of them; some stand about at the shops, the pier, the plaza and the beach; the studio crew
-// and the casting people are dressed as people too. The low graphics level has fewer of them.
+// LA's people, only in LA (the home map has none of them). They are our own Blender models
+// (assets/models/people, made by tools/blender/people/make_people.py, CC0): twelve adults at real heights
+// (1.58-1.90 m), each one skinned mesh with walk / idle / sit clips. If none of those files can load, the
+// Kenney "Mini Characters" (CC0, assets/models/cc0/kenney/mini-characters, see CREDITS.md) stand in, as before.
+// The files are fetched once, the first time LA is built, at most two at a time, and each person is a copy
+// with its own skeleton and animation. People walk the same sidewalk network Kelo-1 does, from one spot to
+// another, stop now and then, and wait when he is just ahead of them; some stand about at the shops, the
+// pier, the plaza and the beach; the studio crew and the casting people are people too (the seated ones on
+// real chairs). The low graphics level has fewer of them.
 
+// Our people, in the order the crowd hands them out (index 4 is the worker: the studio's camera and boom crew).
+// h = standing height in metres (each file's own height; make_people.py says where each comes from).
+const LA_PEOPLE_MODELS = [
+  { file: 'woman-a', h: 1.64 }, { file: 'man-a', h: 1.78 }, { file: 'woman-b', h: 1.70 }, { file: 'man-b', h: 1.86 },
+  { file: 'worker', h: 1.75 }, { file: 'woman-c', h: 1.58 }, { file: 'man-c', h: 1.69 }, { file: 'woman-d', h: 1.67 },
+  { file: 'man-d', h: 1.82 }, { file: 'woman-e', h: 1.61 }, { file: 'man-e', h: 1.73 }, { file: 'man-f', h: 1.90 }
+];
+const LA_PEOPLE_DIR = 'assets/models/people/';
 const LA_PEOPLE_FILES = ['character-female-a', 'character-male-b', 'character-female-c', 'character-male-e', 'character-worker'];
-const LA_PERSON_H = 2.75;                 // a grown-up's height in world units (about 1.72 m)
+const LA_PERSON_H = 2.75;                 // the Kenney stand-ins' height in world units (about 1.72 m)
+const LA_PERSON_HMIN = 1.55, LA_PERSON_HMAX = 1.90; // every person stays an adult's height, in metres
+const LA_PEOPLE_LOADS_AT_ONCE = 2;
+// gltfs: [{ g, own, h, walkMps }] (own: our model, in metres; otherwise a Kenney stand-in)
 const laCrowdSrc = { loading: null, gltfs: [] };
 
-// Fetch and parse each character once (a promise of the parsed glTFs)
+// Load files through a queue, at most LA_PEOPLE_LOADS_AT_ONCE at a time (a promise of the glTFs, null where one failed)
+function laLoadPeopleQueue(L, urls) {
+      const out = new Array(urls.length).fill(null);
+      let next = 0;
+      const one = () => {
+        if (next >= urls.length) return Promise.resolve();
+        const i = next++;
+        return new Promise(res => L.load(urls[i], g => { out[i] = g; res(); }, undefined, () => res())).then(one);
+      };
+      const runners = [];
+      for (let k = 0; k < Math.min(LA_PEOPLE_LOADS_AT_ONCE, urls.length); k++) runners.push(one());
+      return Promise.all(runners).then(() => out);
+    }
+
+// Fetch and parse each person once (a promise of laCrowdSrc.gltfs). Our models first; the Kenney ones
+// only if none of ours could be loaded.
 function laLoadPeople() {
       if (laCrowdSrc.loading) return laCrowdSrc.loading;
       if (!THREE.GLTFLoader) return (laCrowdSrc.loading = Promise.resolve([]));
       const L = new THREE.GLTFLoader();
-      laCrowdSrc.loading = Promise.all(LA_PEOPLE_FILES.map(n => new Promise(res => {
-        L.load('assets/models/cc0/kenney/mini-characters/' + n + '.glb', g => {
-          g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (typeof matchRendererEncoding === 'function') matchRendererEncoding(o.material); } });
-          res(g);
-        }, undefined, () => res(null));
-      }))).then(list => (laCrowdSrc.gltfs = list.filter(Boolean)));
+      const prep = g => g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (typeof matchRendererEncoding === 'function') matchRendererEncoding(o.material); } });
+      laCrowdSrc.loading = laLoadPeopleQueue(L, LA_PEOPLE_MODELS.map(m => LA_PEOPLE_DIR + m.file + '.glb')).then(list => {
+        const own = [];
+        list.forEach((g, i) => {
+          if (!g) return;
+          prep(g);
+          // the walk clip's ground speed and the height come with the file (the rig's extras); the table is the fallback
+          let walkMps = 0, h = LA_PEOPLE_MODELS[i].h, topLin = null, bottomLin = null;
+          g.scene.traverse(o => { const u = o.userData; if (u && u.walkMps) { walkMps = u.walkMps; if (u.heightM) h = u.heightM; topLin = u.topLin || null; bottomLin = u.bottomLin || null; } });
+          own.push({ g, own: true, h, walkMps: walkMps || 0.85 * h / 1.75, file: LA_PEOPLE_MODELS[i].file, topLin, bottomLin });
+        });
+        if (own.length) return own;
+        return laLoadPeopleQueue(L, LA_PEOPLE_FILES.map(n => 'assets/models/cc0/kenney/mini-characters/' + n + '.glb'))
+          .then(kl => kl.filter(Boolean).map(g => { prep(g); return { g, own: false }; }));
+      }).then(list => (laCrowdSrc.gltfs = list));
       return laCrowdSrc.loading;
     }
 
@@ -40,24 +78,86 @@ function laCloneSkinned(src) {
       return clone;
     }
 
-// One person: { root, mixer, walk, idle, w }
+// Each copy of a person wears its own colours: the shirt's and the trousers' (or skirt's, or shorts') colours
+// as stored in the file's vertices (topLin / bottomLin, linear) are swapped in the vertex shader for colours from
+// these palettes (sRGB hex, everyday clothes). One material copy each: the same draw calls, one shader program.
+// The first copy of each person keeps the clothes it was made with.
+const LA_PEOPLE_TOPS = [0xe76f51, 0x1d3557, 0xf4c542, 0xf3f3f0, 0x2a9d8f, 0x9b8ac4, 0x2e7d32, 0x6d3a8c, 0xe11d48, 0xf59e0b,
+  0x1f2937, 0x0ea5e9, 0xa3a3a3, 0x7c2d12, 0xfde68a, 0x14532d];
+const LA_PEOPLE_BOTTOMS = [0x2f4b7c, 0x3b5a85, 0x1e3a8a, 0xb59b6d, 0xd6c7a1, 0x1c1c1c, 0x3c4048, 0x55606e, 0x6b7280, 0x4b3621];
+const laPeopleCopies = new Map();   // file -> copies made so far
+function laLinHex(hex, out) {
+      const c = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+      return out.set(c[0], c[1], c[2]);
+    }
+function laDressCopy(model, src, k) {
+      if (!src.topLin || !src.bottomLin) return;
+      const n = laPeopleCopies.get(src.file) || 0;
+      laPeopleCopies.set(src.file, n + 1);
+      if (n === 0) return;
+      const top = laLinHex(LA_PEOPLE_TOPS[(n * 7 + k * 3) % LA_PEOPLE_TOPS.length], new THREE.Vector3());
+      const bottom = laLinHex(LA_PEOPLE_BOTTOMS[(n * 3 + k) % LA_PEOPLE_BOTTOMS.length], new THREE.Vector3());
+      model.traverse(o => {
+        if (!o.isSkinnedMesh) return;
+        const m = o.material.clone();
+        // (three's Material.copy leaves defines behind: KELO_LINEAR_COLORS must come along, or every colour is darkened)
+        m.defines = Object.assign({}, o.material.defines);
+        const u = { uFromTop: { value: new THREE.Vector3().fromArray(src.topLin) }, uToTop: { value: top },
+          uFromBottom: { value: new THREE.Vector3().fromArray(src.bottomLin) }, uToBottom: { value: bottom } };
+        m.onBeforeCompile = sh => {
+          Object.assign(sh.uniforms, u);
+          sh.vertexShader = 'uniform vec3 uFromTop, uToTop, uFromBottom, uToBottom;\n' + sh.vertexShader.replace('#include <color_vertex>',
+            '#include <color_vertex>\n#ifdef USE_COLOR\n\tif ( distance( vColor.rgb, uFromTop ) < 0.004 ) vColor.rgb = uToTop;\n\telse if ( distance( vColor.rgb, uFromBottom ) < 0.004 ) vColor.rgb = uToBottom;\n#endif');
+        };
+        m.customProgramCacheKey = () => 'la-people-dress';
+        m.userData.laPeopleDress = u;
+        o.material = m;
+        // (its own material, so it goes when the person goes: js/lamap.js laWorldDispose keeps laShared meshes)
+        o.userData.laOwnMaterial = true;
+      });
+    }
+
+// One person: { root, mixer, walk, idle, sit, w, rate, own }. scale: the caller's size variation (about 0.9-1.1)
 function laMakePerson(k, scale = 1) {
-      const g = laCrowdSrc.gltfs[k % laCrowdSrc.gltfs.length];
-      if (!g) return null;
+      const src = laCrowdSrc.gltfs[k % laCrowdSrc.gltfs.length];
+      if (!src) return null;
+      const g = src.g;
       const model = laCloneSkinned(g.scene);
-      model.scale.setScalar(LA_PERSON_H / 0.78 * scale);
+      let rate = 0, heightM = 1.72 * scale;
+      if (src.own) {
+        // a model in metres, shown at LA_U a metre; heights vary by a few per cent and stay adult
+        const hm = Math.min(LA_PERSON_HMAX, Math.max(LA_PERSON_HMIN, src.h * (1 + (scale - 1) * 0.3)));
+        const s = LA_U * hm / src.h;
+        model.scale.setScalar(s);
+        rate = src.walkMps * s;           // world units a second the walk clip covers at normal speed
+        heightM = hm;
+      } else model.scale.setScalar(LA_PERSON_H / 0.78 * scale);
       const root = new THREE.Group();
       // (its geometry and materials belong to the loaded file and are reused next visit: never disposed)
       root.userData.laShared = true;
+      root.userData.fx = 'la-people';
+      if (src.own) laDressCopy(model, src, k);
       root.add(model);
-      root.traverse(o => { o.layers.enable(LA_LAYER); if (o.isMesh) o.frustumCulled = false; });
+      root.traverse(o => {
+        o.layers.enable(LA_LAYER);
+        if (!o.isMesh) return;
+        // (people arrive after LA is built, so they take LA's shadow choice here: none on Low, as laSceneEnter does)
+        if (typeof laLowShadows === 'function' && laLowShadows()) o.castShadow = false;
+        o.userData.castLocked = true;
+        if (src.own && o.isSkinnedMesh) {
+          // culled by a fixed sphere round the whole person (any pose: walking, standing, seated)
+          o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, src.h * 0.5, 0), src.h * 0.75);
+          o.frustumCulled = true;
+        } else o.frustumCulled = false;
+      });
       const mixer = new THREE.AnimationMixer(model);
       const clip = n => g.animations.find(a => a.name === n);
       const walk = clip('walk') ? mixer.clipAction(clip('walk')) : null, idle = clip('idle') ? mixer.clipAction(clip('idle')) : null;
+      const sit = src.own && clip('sit') ? mixer.clipAction(clip('sit')) : null;
       if (walk) walk.play();
       if (idle) { idle.play(); idle.weight = 0; }
       mixer.update(Math.random() * 2);
-      return { root, mixer, walk, idle, w: 1 };
+      return { root, mixer, walk, idle, sit, w: 1, rate, heightM, own: !!src.own };
     }
 
 // The crowd: built when LA is built (once the files are in), walking the sidewalks
@@ -94,23 +194,40 @@ function laBuildCrowd(W) {
       W.ticks.push((t, dt) => laCrowdTick(W, dt));
     }
 
-// The studio's crew and casting people become people too (the plain figures are hidden)
+// The studio's crew and casting people become people too (the plain figures are hidden). The ones who sit
+// (the casting people at their table, the director) sit on a real LA chair (intChairLA, seat 0.47 m) put
+// where they were; back: how far behind their old spot the chair goes (u), so their knees clear the table.
 function laDressCrew(W) {
-      const swap = (fig, k, sit) => {
+      const swap = (fig, k, sit, back = 0) => {
         if (!fig || !fig.parent) return;
         const p = laMakePerson(k, 0.95);
         if (!p) return;
         p.root.position.copy(fig.position);
         p.root.rotation.y = fig.rotation.y;
-        // (no sitting animation in these characters: they stand at their places)
         p.idleOnly = true; p.fixed = true;
         if (p.walk) p.walk.weight = 0; if (p.idle) p.idle.weight = 1; p.w = 0;
+        if (sit && p.sit && typeof intChairLA === 'function') {
+          p.root.position.x -= Math.sin(fig.rotation.y) * back; p.root.position.z -= Math.cos(fig.rotation.y) * back;
+          const tmp = new THREE.Group();
+          intChairLA(tmp, 0, 0, 0);
+          const chair = tmp.children[0];
+          if (chair) {
+            // (intChairLA lifts its feet 0.06 u off an LA floor at LA_CURB: here the floor is the figure's)
+            chair.position.set(p.root.position.x, p.root.position.y + 0.06, p.root.position.z);
+            chair.rotation.y = fig.rotation.y;
+            chair.traverse(o => o.layers.enable(LA_LAYER));
+            W.group.add(chair);
+            p.chair = chair;
+          }
+          p.sit.play(); p.sit.weight = 1; if (p.idle) p.idle.weight = 0;
+          p.seated = true;
+        }
         fig.visible = false;
         W.group.add(p.root);
         W.crowd.people.push(p);
       };
       const st = W.studio || {};
-      (st.casters || []).forEach((c, i) => swap(c, i, true));
+      (st.casters || []).forEach((c, i) => swap(c, i, true, 0.6));
       if (st.stage && st.stage.crew) { swap(st.stage.crew.director, 1, true); swap(st.stage.crew.camera, 4); swap(st.stage.crew.boom, 4); }
     }
 
@@ -172,7 +289,7 @@ function laCrowdTick(W, dt) {
             if (p.blockT > 1.5) { p.passT = 3; p.blockT = 0; }
             if (!blocked) {
               const step = Math.min(d, p.speed * dt);
-              if (d > 0.001) { p.pos.x += dx / d * step; p.pos.z += dz / d * step; p.pos.y += (n.y - p.pos.y) * Math.min(1, step / Math.max(d, 0.001)); p.yaw = Math.atan2(dx, dz); }
+              if (d > 0.001) { p.pos.x += dx / d * step; p.pos.z += dz / d * step; p.pos.y += (n.y - p.pos.y) * Math.min(1, step / Math.max(d, 0.001)); p.yawT = Math.atan2(dx, dz); }
               // (at the end of the way: a pause there, unless someone is already standing on that spot)
               if (d - step < 0.05) {
                 p.path.shift();
@@ -191,6 +308,14 @@ function laCrowdTick(W, dt) {
           // (keep to the right of the sidewalk's middle line, so two passing never meet head on)
           const side = p.passT > 0 ? 0.6 : -0.6;
           p.sideNow = (p.sideNow === undefined ? side : p.sideNow + (side - p.sideNow) * Math.min(1, dt * 3));
+          // (a person turns at a walking pace, about 4 rad/s, never in one step: at a corner the body and the
+          // keep-right offset swing round together, so nobody jumps sideways)
+          if (p.yawT !== undefined) {
+            let dy = p.yawT - p.yaw;
+            dy -= Math.round(dy / (Math.PI * 2)) * Math.PI * 2;
+            const turn = LA_PERSON_TURN * dt;
+            p.yaw += Math.abs(dy) <= turn ? dy : Math.sign(dy) * turn;
+          }
           p.root.position.set(p.pos.x + Math.cos(p.yaw) * p.sideNow, p.pos.y, p.pos.z - Math.sin(p.yaw) * p.sideNow);
           p.root.rotation.y = p.yaw;
           const want = p.walking ? 1 : 0;
@@ -204,7 +329,8 @@ function laCrowdTick(W, dt) {
         const far = Math.hypot(p.root.position.x - cx, p.root.position.z - cz);
         p.root.visible = far < 240;
         const every = far < 60 ? 1 : far < 140 ? 3 : 6;
-        if (p.root.visible && (laCrowdFrame + i) % every === 0) p.mixer.update(dt * every * (p.walking ? p.speed * 0.8 : 1));
+        // (our people: the walk clip runs at the rate that keeps the planted foot still on the ground)
+        if (p.root.visible && (laCrowdFrame + i) % every === 0) p.mixer.update(dt * every * (p.walking ? (p.rate ? p.speed / p.rate : p.speed * 0.8) : 1));
       }
       // nobody stands inside anybody: a walker closer than LA_PERSON_GAP to another person eases away from them
       // (the other way along their sidewalk only ever a few centimetres)
@@ -230,6 +356,8 @@ function laCrowdTick(W, dt) {
         }
       }
     }
+// How fast a walker turns, radians a second (a person turns round in under a second)
+const LA_PERSON_TURN = 4;
 // Two people's middles never closer than this: 0.5 m (shoulders are about 0.45 m across) at LA_U a metre
 const LA_PERSON_GAP = 0.8;
 // The people in the 2 m grid cells around (x, z): one reused list (no allocation each frame)
@@ -249,3 +377,37 @@ function laCrowdNear(x, z) {
     }
 
 LA_BUILDERS.push(function laCrowd(W) { laBuildCrowd(W); });
+
+// The Kuber's driver (js/lalife.js laKuberCar): one of the LA people in the driving pose takes the place of the
+// drawn figure (dg) once the people's files are in; if they never load, the drawn figure stays. at: the driver's
+// hip point on the car floor in the car's frame (+x ahead): the drive clip has the hip 0.28 m above its origin.
+// The pose is set once (no mixer each frame): he sits still at the wheel.
+const LA_KUBER_DRIVER = 1;   // man-a (1.78 m) in LA_PEOPLE_MODELS
+function laKuberDriverModel(car, dg, at) {
+      laLoadPeople().then(() => {
+        if (!car.parent || car.userData.kuberDriver) return;
+        const k = Math.min(LA_KUBER_DRIVER, laCrowdSrc.gltfs.length - 1), src = laCrowdSrc.gltfs[k];
+        if (!src || !src.own) return;
+        const p = laMakePerson(k, 1);
+        if (!p || !p.sit) return;
+        const drive = p.mixer.clipAction(src.g.animations.find(a => a.name === 'drive'));
+        if (!drive) return;
+        if (p.walk) p.walk.stop(); if (p.idle) p.idle.stop();
+        drive.play(); p.mixer.update(0.5);
+        p.root.position.set(at.x, at.y + 0.015, at.z);   // (soles just on the floor, measured)
+        p.root.rotation.y = Math.PI / 2;        // the model faces +z; the car's front is +x
+        p.root.userData.laShared = true;
+        dg.visible = false;
+        car.add(p.root);
+        car.userData.kuberDriver = p;
+      });
+    }
+// Before the car's geometry is thrown away: the driver's meshes belong to the loaded file (shared), only his bones go
+function laKuberDriverDrop(car) {
+      const p = car.userData.kuberDriver;
+      if (!p) return;
+      car.userData.kuberDriver = null;
+      if (p.root.parent) p.root.parent.remove(p.root);
+      p.mixer.stopAllAction();
+      p.root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); if (o.userData.laOwnMaterial) o.material.dispose(); });
+    }

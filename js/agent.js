@@ -417,6 +417,8 @@ const state = {
   "makerKinds": {},
   "makerThings": {},
   "makerOrders": [],
+  "makerCastings": [],
+  "foodOrders": [],
   "makerUses": {},
   "vorders": { "v": 3, "open": [], "completed": [], "earned": 0, "lastGenHour": -1, "seq": 0 },
   "wallet": { "v": 2, "balance": 0, "ledger": [], "seen": {}, "migrated": 0 },
@@ -447,6 +449,36 @@ const keloStore = (() => {
     usage: () => (disk ? disk.usage() : null)
   };
 })();
+
+// One-time full fresh start asked for by the owner (2026-12-14: "Reset all loaded games on web and
+// windows", full fresh start chosen). On the first load of this build every browser and the Windows app
+// clear his whole save (brain, memories, photos, world, Museum, Storehouse, money, skills, LA unlock,
+// long-term, bond, milestones, next-gen), on disk and in localStorage. Kept: the AI keys and this
+// device's settings (graphics, roofs, frame cap, cameras, motion, menus, portal, dev unlock, name and
+// shop contact). The stamp makes it run once per device; saves made after it are left alone.
+// The phone app is skipped: its memory loads from the device after this runs (js/native.js).
+const KELO_FRESH_START_KEY = 'kelo1_fresh_start_2026_12_14';
+const KELO_FRESH_START_KEEP = new Set([
+  'kelo1_gemini_api_key', 'kelo1_anthropic_api_key',
+  'kelo-graphics', 'kelo-graphics-bench', 'kelo-roofs', 'kelo1_fps_cap', 'kelo1_perf_level',
+  'kelo1_explore_prefs', 'kelo1_eyecam_prefs', 'kelo_reduced_motion', 'kelo_app_settings',
+  'kelo1_menu_tab', 'kelo1_portal_mode', 'kelo1_dev_unlock', 'kelo1_update_popup_seen',
+  'kelo1_visitor_name', 'kelo1_shop_contact', KELO_FRESH_START_KEY
+]);
+function keloFreshStartOnce(store, local) {
+      if (!store || store.isNative) return false;
+      let seen = false;
+      try { seen = Boolean(store.getItem(KELO_FRESH_START_KEY) || (local && local.getItem(KELO_FRESH_START_KEY))); } catch (e) { return false; }
+      if (seen) return false;
+      const clear = (keys, remove) => { (keys || []).slice().forEach(k => { if (!KELO_FRESH_START_KEEP.has(k)) { try { remove(k); } catch (e) {} } }); };
+      try { clear(store.keys(), k => store.removeItem(k)); } catch (e) {}
+      if (local) { try { clear(Object.keys(local), k => local.removeItem(k)); } catch (e) {} }
+      const stamp = String(Date.now());
+      try { store.setItem(KELO_FRESH_START_KEY, stamp); } catch (e) {}
+      if (local) { try { local.setItem(KELO_FRESH_START_KEY, stamp); } catch (e) {} }
+      return true;
+    }
+try { keloFreshStartOnce(keloStore, typeof localStorage !== 'undefined' ? localStorage : null); } catch (e) {}
 
 // Optional LLM keys, kept only in this browser's localStorage. Gemini is tried first, then Claude;
 // with neither (or if both fail) Kelo-1 uses his built-in procedural brain, so he never runs out.
@@ -1799,8 +1831,14 @@ function scheduleNextOrganicImpulse() {
         // Always schedule the next one, even if this one fails, or his life would stop here
         try {
           const onLATrip = typeof laTrip !== 'undefined' && (laTrip.busy || laTrip.inLA);
-          const longJob = typeof llRecovering !== 'undefined' && llRecovering;
-          if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip && !longJob) {
+          // (a job that is really running keeps its flags however long it takes: a weld at the rig, a
+          // Workshop machine job, or a walk through a building; only flags nothing is holding are stale)
+          const realJob = (typeof weldRigOwner !== 'undefined' && weldRigOwner)
+            || (typeof workshopJobRunning !== 'undefined' && workshopJobRunning)
+            || (typeof indoorTrip !== 'undefined' && indoorTrip.active)
+            || (typeof makerCastBusy !== 'undefined' && makerCastBusy)
+            || (typeof llRecovering !== 'undefined' && llRecovering);   // (a low-loader recovery, js/lowloader.js)
+          if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip && !realJob) {
             if (!_busyStuckSince) _busyStuckSince = Date.now();
             else if (Date.now() - _busyStuckSince > 45000) {
               console.warn('Kelo-1 busy watchdog cleared stale lock flags');
@@ -2647,6 +2685,9 @@ function runFreeQueue() {
       const now = Date.now();
       if (!hasQueuedFreeJob()) { clearInterval(freeQueueTimer); freeQueueTimer = null; return; }
       if (!keloIsFree()) return;
+      // (and not in the middle of an indoor trip: a job started then can't fetch from the Storehouse, which
+      // refuses during another trip, and was used up without running, as Jeremiah's Run on the printer was)
+      if (typeof indoorTrip !== 'undefined' && indoorTrip.active) return;
       const i = freeQueue.findIndex(j => j.notBefore <= now);
       if (i < 0) return;
       const job = freeQueue.splice(i, 1)[0];

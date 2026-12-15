@@ -577,6 +577,8 @@ describe('LA loader: ready callbacks wait for every LA file', () => {
   it('a callback queued by an early file runs only after the last file has loaded', async () => {
     const ctx = createGameContext(['js/sitedata.js', 'js/agent.js']);
     runInCtx(ctx, `function perfEvery() {} state.unlockedFeatures = { laExpansion: true };`);
+    // (js/lawallet.js, with laOnReady, is in the main bundle: it has run before LA is asked for)
+    loadScript(ctx, 'js/lawallet.js');
     const appended = [];
     runInCtx(ctx, 'document').body.appendChild = s => { appended.push(s); return s; };
     loadScript(ctx, 'js/laloader.js');
@@ -584,7 +586,7 @@ describe('LA loader: ready callbacks wait for every LA file', () => {
     const loading = runInCtx(ctx, 'ensureLaLoaded()');
     const ran = [];
     ctx.__ran = ran;
-    // each file "runs" on its onload: lawallet.js for real, the 2nd file queues a callback that needs latrip.js's laState
+    // each file "runs" on its onload: the 2nd file (lastore.js) queues a callback that needs latrip.js's laState
     // as many files as js/laloader.js lists
     const n = (require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'laloader.js'), 'utf8').match(/'\.\/js\/la\w+\.js'/g) || []).length;
     assert.ok(n >= 18, 'loader lists ' + n + ' files');
@@ -592,7 +594,6 @@ describe('LA loader: ready callbacks wait for every LA file', () => {
       await wait(5);
       const s = appended[i];
       assert.ok(s, 'file ' + i + ' was requested');
-      if (/lawallet\.js$/.test(s.src)) loadScript(ctx, 'js/lawallet.js');
       if (/lastore\.js$/.test(s.src)) runInCtx(ctx, `laOnReady(() => __ran.push(typeof laState === 'function'))`);
       if (/latrip\.js$/.test(s.src)) runInCtx(ctx, `globalThis.laState = () => ({})`);
       s.onload();
@@ -633,5 +634,111 @@ describe('LA loader: unlock for testing follows the dev unlock setting', () => {
   it('dev unlock on: the button is there', async () => {
     const r = await make(true);
     assert.ok(/data-la-test-unlock/.test(r.html));
+  });
+});
+
+// The boulevards' planted medians (js/laboulevard.js, sheet L-102)
+// (the real modules together, as the LA bundle has them: the streets, promenade and lots from their own plans)
+function laRealCtx() {
+  const ctx = createGameContext([]);
+  runInCtx(ctx, 'var LA_ACTIVITIES = [], LA_U = 1.6;');
+  for (const f of ['lamap', 'lacity', 'lamotors', 'laboulevard']) loadScript(ctx, `js/${f}.js`);
+  return ctx;
+}
+describe('LA boulevards: planted medians', () => {
+  const ctx = laRealCtx();
+  const r = runInCtx(ctx, `(() => {
+    const S = laStreetsPlan(), crossings = S.crossings;
+    const plan = laMedianPlan({ streets: S });
+    const nearest = plan.map(p => Math.min(...crossings.filter(c => Math.abs(c.z - p.z) < 1).map(c => Math.min(Math.abs(c.x - p.x0), Math.abs(c.x - p.x1)))));
+    const widest = Math.max(...Object.values(LA_CAR_SPECS).map(s => s.W)) / 2;
+    return { n: plan.length, zs: [...new Set(plan.map(p => p.z))], wantZ: S.hs.filter(h => h.name === 'Beachfront Boulevard' || h.name === 'Ocean Avenue').map(h => h.z), minGap: Math.min(...nearest), clear: LA_LANE_INNER - widest - LA_MEDIAN.half, width: LA_MEDIAN.half * 2 / 1.6 };
+  })()`);
+  it('runs down Beachfront Boulevard and Ocean Avenue only, in pieces between the crossings', () => {
+    assert.equal(r.n, 6);
+    assert.equal(JSON.stringify(r.zs), JSON.stringify(r.wantZ));
+  });
+  it('stops short of every crossing: its box, the zebras, a metre more', () => {
+    assert.ok(r.minGap >= 11.6 + 6.4 + 1.0 - 1e-9, `${r.minGap}`);
+  });
+  it('is a real narrow median (1.19 m) the widest car passes clear of in its lane', () => {
+    assert.ok(Math.abs(r.width - 1.1875) < 1e-9);
+    assert.ok(r.clear >= 0.2, `${(r.clear / 1.6).toFixed(2)} m`);
+  });
+});
+
+// The bike path on the beach promenade (js/laboulevard.js, L-102 / A-105)
+describe('LA promenade: bike path', () => {
+  const ctx = laRealCtx();
+  const r = runInCtx(ctx, `(() => { const pr = laPromenadePlan(), B = laBikePathPlan(pr); return { B, pr, walkX: (pr.x0 + pr.x1) / 2 }; })()`);
+  it('is 3 m wide down the landward side of the 7 m promenade, leaving 3.8 m to walk', () => {
+    assert.ok(Math.abs((r.B.x1 - r.B.x0) / 1.6 - 3.0) < 1e-9);
+    assert.ok(r.B.x1 <= r.pr.x1 && (r.B.x0 - r.pr.x0) / 1.6 >= 3.8 - 1e-9, `${((r.B.x0 - r.pr.x0) / 1.6).toFixed(2)} m`);
+    assert.ok(r.walkX < r.B.x0, 'the walking line down the promenade is off it');
+  });
+  it('riding on the right: north in the east lane, south in the west', () => {
+    assert.ok(r.B.laneN > r.B.mid && r.B.laneS < r.B.mid);
+  });
+});
+
+// Beach parking at the south end (js/laboulevard.js, L-102)
+describe('LA beach parking', () => {
+  const ctx = laRealCtx();
+  const r = runInCtx(ctx, `(() => { const P = laBeachParkingPlan(), oa = laStreetsPlan().hs.find(h => h.name === 'Ocean Avenue'), shops = LA_LOTS.find(l => l.key === 'beachShopsS');
+    return { P, n: P.stalls.length, oaSouthWalk: oa.z + LA_ROAD_HALF + LA_WALK_W, prX1: laPromenadePlan().x1, shopsX0: laSheet(shops.r[0], 0).x }; })()`);
+  it('has real stalls (2.7 x 5.5 m) on 7.3 m aisles, about fifty of them', () => {
+    assert.ok(Math.abs(r.P.stallW / 1.6 - 2.7) < 1e-9 && Math.abs(r.P.stallD / 1.6 - 5.5) < 1e-9);
+    assert.ok(Math.abs((r.P.aisles[0].x1 - r.P.aisles[0].x0) / 1.6 - 7.3125) < 1e-9);
+    assert.ok(r.n >= 40 && r.n <= 70, `${r.n}`);
+  });
+  it('fits south of Ocean Avenue between the promenade and the south beach shops', () => {
+    assert.ok(r.P.a.z >= r.oaSouthWalk, 'off the sidewalk');
+    assert.ok(r.P.a.x >= r.prX1 && r.P.b.x <= r.shopsX0, 'between the promenade and the shops');
+    assert.ok(r.P.x1 <= r.P.b.x, 'its rows inside it');
+    assert.ok(r.P.stalls.every(s => s.z + r.P.stallW / 2 <= r.P.loop.z0 + 1e-9), 'the turning loop clear');
+  });
+});
+
+// The L-102 coast (option B): the diagonal waterline (js/lamap.js), the pier turned 16 degrees north of west and the
+// beach promenade along the sand (js/lacoast.js)
+describe('LA coast per L-102', () => {
+  const ctx = createGameContext([]);
+  runInCtx(ctx, `var LA_ROAD_HALF = 11.6, LA_WALK_W = 6.4, LA_CURB = 0.15, LA_LANE_INNER = 2.8, LA_ACTIVITIES = [], LA_U = 1.6;
+    var indoorTrip = { pos: { x: 0, y: 0, z: 0 } }, laTrip = {}, KELO_LEG_Y = 1.04, KELO_THIGH_R = 0.1, LA_ORIGIN = { x: 12000, z: 0 };
+    function laOnReady() {}`);
+  loadScript(ctx, 'js/lamap.js');
+  loadScript(ctx, 'js/lacoast.js');
+  const r = runInCtx(ctx, `(() => {
+    const m = px => px * LA_K / 1.6;
+    // the pier's line: its walkway's middle, from the land end out west, on the map
+    const a = laPierPt({ x: laSheet(298, 745).x, z: laSheet(298, 745).z }), b = laPierPt({ x: laSheet(60, 745).x, z: laSheet(60, 745).z });
+    const pierBearing = Math.atan2(-(b.z - a.z), -(b.x - a.x)) * 180 / Math.PI;   // (north of west, degrees)
+    const shoreAngle = Math.atan2(laShorePx(380) - laShorePx(1380), 1000) * 180 / Math.PI;   // (west of south, going south)
+    const BW = laBeachWalkPlan(), onPier = BW.runs.some(rr => rr.some(q => laNearPier(q.x, q.z, 0))) || BW.links.some(l => l.some(q => laNearPier(q.x, q.z, 0)));
+    const farEnd = laPierPt(laSheet(60, 745));
+    const R = laPierRampPlan(), h0 = laPierPt(laSheet(298, 715)), h1 = laPierPt(laSheet(298, 775));
+    const ramp = { headOk: Math.hypot(R.head[0].x - h0.x, R.head[0].z - h0.z) < 1e-9 && Math.hypot(R.head[1].x - h1.x, R.head[1].z - h1.z) < 1e-9,
+      footOnEdge: R.foot.every(f => Math.abs(f.x - laSheet(318, 0).x) < 1e-9), square: Math.abs(R.foot[0].z - R.head[0].z) < 1e-9 && Math.abs(R.foot[1].z - R.head[1].z) < 1e-9,
+      slope: (R.yTop - R.yFoot) / Math.min(R.foot[0].x - R.head[0].x, R.foot[1].x - R.head[1].x) };
+    return { ramp, pierBearing, shoreAngle, north: m(LA_PLAN.sandEnd - laShorePx(380)), atPier: m(LA_PLAN.sandEnd - laShorePx(745)), south: m(LA_PLAN.sandEnd - laShorePx(1493)),
+      runs: BW.runs.length, links: BW.links.length, onPier, farEndInSea: farEnd.x < laBeachEdge(farEnd.z) - 10, ground: [laGroundLocal(laSheet(LA_PLAN.sandEnd - 1, 1000).x, laSheet(0, 1000).z), laGroundLocal(laBeachEdge(laSheet(0, 1000).z) + 0.01, laSheet(0, 1000).z)] };
+  })()`);
+  it('the waterline bears 22 degrees west of south from the promenade north end: the sand 19 m wide there, 55 m at the pier', () => {
+    assert.ok(Math.abs(r.shoreAngle - 22) < 0.01, `${r.shoreAngle}`);
+    assert.ok(Math.abs(r.north - 19.5) < 0.1 && r.atPier > 50 && r.south > 120, JSON.stringify(r));
+    assert.ok(Math.abs(r.ground[0]) < 0.05 && Math.abs(r.ground[1] + 0.7) < 0.02, 'the sand falls from the top to the water, 0.7');
+  });
+  it('the pier runs out 16 degrees north of west, its far end well out at sea', () => {
+    assert.ok(Math.abs(r.pierBearing - 16) < 1e-6, `${r.pierBearing}`);
+    assert.ok(r.farEndInSea);
+  });
+  it("the ramp up to the turned pier meets the walkway at its head and the promenade's edge square at its foot", () => {
+    assert.ok(r.ramp.headOk && r.ramp.footOnEdge && r.ramp.square, JSON.stringify(r.ramp));
+    assert.ok(r.ramp.slope <= 1 / 12 + 1e-9, `no steeper than 1 in 12 (${r.ramp.slope.toFixed(3)})`);
+  });
+  it('the beach promenade runs along the sand either side of the pier, with paths up to the top, never on the pier', () => {
+    assert.equal(r.runs, 2);
+    assert.ok(r.links >= 3, `${r.links}`);
+    assert.equal(r.onPier, false);
   });
 });

@@ -92,12 +92,12 @@ const FARM_BUILDINGS = {
       ['Mechanic\'s tool chest, 52 in', 1, 'p'], ['Grease gun and hose reel', 1, 'p'], ['Bench grinder 8 in', 1, 'p']]
   },
   bins: {
-    label: 'Grain bins', emoji: '🛢️', at: [60, 87], w: 30, d: 11, rot: 0, concrete: 48, foundation: 'Three ring-wall bin pads', count: 3, diaM: 9.1, capT: 470,
+    label: 'Grain bins', emoji: '🛢️', at: [56, 87], w: 30, d: 11, rot: 0, concrete: 48, foundation: 'Three ring-wall bin pads', count: 3, diaM: 9.1, capT: 470,
     parts: [['Corrugated steel grain bin 9.1 m dia × 8 rings (470 t, kit)', 3, 'p'], ['Full-floor aeration and fan 7.5 hp', 3, 'p'],
       ['Bin unload sump, sweep auger and wall ladder', 3, 'p'], ['Grain temperature cable', 6, 'p'], ['Rebar 15M × 20 ft', 120, 'p'], ['Ready-mix concrete 30 MPa (m³)', 48, 'c']]
   },
   dryer: {
-    label: 'Grain dryer and auger', emoji: '🔥', at: [80, 82], w: 5, d: 9, rot: 0, concrete: 10, foundation: 'Dryer pad',
+    label: 'Grain dryer and auger', emoji: '🔥', at: [66, 74.5], w: 7, d: 9, rot: 0, concrete: 10, foundation: 'Dryer pad',
     parts: [['Continuous-flow grain dryer, 13 t/h (propane)', 1, 'p'], ['Swing-away grain auger 13 in × 84 ft', 1, 'p'],
       ['Wet holding tank 60 t', 1, 'p'], ['Propane tank 1000 USG on skids', 1, 'p'], ['Rebar 15M × 20 ft', 24, 'p'], ['Ready-mix concrete 30 MPa (m³)', 10, 'c']]
   },

@@ -1393,6 +1393,9 @@ function bareSoilSignature() {
           sig += (i + 1) * 3.1 * (1 + (f.op.prog || 0) + (f.op.cur || 0) + done) + (f.op.key || '').length;
         }
       }
+      // (the farm lane's gravel as it is laid, and the farm's site: the grass keeps off it)
+      const land = typeof state !== 'undefined' && state.farm && state.farm.land;
+      if (land && land.lane > 0) sig += land.lane * 7.7 + (state.farm.site && state.farm.site.id === 'west' ? 5.3 : 2.9);
       if (typeof state !== 'undefined' && Array.isArray(state.projects)) for (const q of state.projects) if (q.key === 'raisedbed' && q.status === 'built' && Number.isFinite(q.x)) sig += q.x * 0.37 + q.z * 0.53;
       return Math.round(sig * 1000) / 1000;
     }
@@ -1411,6 +1414,8 @@ function bareSoilAt(x, z) {
 function grassBlockedAt(x, z) {
       if (typeof inParkingArea === 'function' && inParkingArea(x, z, 0.3)) return true;
       if (bareSoilAt(x, z)) return true;
+      // the farm lane and tracks are gravel (js/farmland.js)
+      if (typeof farmGravelAt === 'function' && farmGravelAt(x, z, 0.3)) return true;
       const floors = grassState.floors || [];
       for (let i = 0; i < floors.length; i++) {
         const r = floors[i];

@@ -40,6 +40,16 @@ meshes simplified and quantized, and textures shrunk (at most 512 px, 256 px for
 
 Total: 18.3 MB.
 
+## Farm buildings and gate (`assets/models/farm/`)
+
+Original work made for Kelo-1 in Blender 4.2 from the scripts in `tools/blender/farm/` (run `blender -b --python tools/blender/farm/<name>.py` to rebuild one). No textures; plain PBR materials. Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+
+| File | Used for |
+|---|---|
+| `farm/bins.glb` | the three grain bins (staged: jacks, rings, roofs, ladders and fans) |
+| `farm/dryer.glb` | the grain dryer with wet tank, burner, propane tank and elevator leg (staged) |
+| `farm/gate.glb` | the farm gate: posts, and the leaf on its hinge |
+
 ## Vehicles and machinery (`assets/models/vehicles/`)
 
 Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/vehicles/` (run `blender -b --python tools/blender/vehicles/<name>.py` to rebuild one). No textures; plain PBR materials. Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). js/vehicleglb.js shows them over the drawn models.

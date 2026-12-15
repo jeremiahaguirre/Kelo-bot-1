@@ -15,7 +15,7 @@ const FILES = ['js/sitedata.js', 'js/agent.js', 'js/items3d.js', 'js/gearmodels.
 const CABS = [
   ['farmTractorModel(false)', 'tractor.glb'], ['farmTractorModel(true)', 'tractor4wd.glb'], ['farmCombineModel()', 'combine.glb'],
   ['farmGrainTruckModel()', 'graintruck.glb'], ['helicopterModel()', 'helicopter.glb'], ['snowmobileModel()', 'snowmobile.glb'],
-  ['bicycleModel()', 'bike.glb'], ['hotAirBalloonModel()', 'balloon.glb']
+  ['bicycleModel()', 'bike.glb'], ['hotAirBalloonModel()', 'balloon.glb'], ['rowboatModel()', 'rowboat.glb']
 ];
 
 let THREE, scenes = {};
@@ -75,6 +75,35 @@ describe('vehicle GLB cabs apply with their anchors', () => {
     })()`);
     assert.ok(wheel && wheel.meshes > 0, 'the GLB steering wheel was not hung');
     assert.equal(wheel.parentVisible, false);
+  });
+});
+
+describe('rowboat.glb on the drawn rowboat', () => {
+  it('its oars hang on the drawn oars (they row with them), the grips follow them, the measured size is the model\'s', () => {
+    const { ctx, warnings } = context();
+    applyCab(ctx, 'rowboatModel()', 'rowboat.glb', false);
+    const r = runInCtx(ctx, `(() => {
+      const w = rowboatModel();
+      vglbTick();
+      w.userData.mini.scale.setScalar(1);             // full size, as js/vehicles.js buildVehicleMesh does
+      w.updateMatrixWorld(true);
+      const held = n => { let h = null; w.userData[n].children.forEach(c => { if (c.name === 'vglb:' + n) h = c; }); return h ? h.children.length : 0; };
+      // what driving and parking measure (js/driving.js drvSize, js/machinepark.js parkBody): visible meshes
+      const box = new THREE.Box3();
+      w.traverse(o => { if (o.isMesh && o.visible && (!o.material || o.material.visible !== false)) box.expandByObject(o); });
+      const s = box.getSize(new THREE.Vector3());
+      let drawnLeft = 0; w.traverse(o => { if (o.isMesh && !o.userData.vglb && o.visible && o.material.visible !== false) drawnLeft++; });
+      return { glb: w.userData.glbModel, oarL: held('oarL'), oarR: held('oarR'), on: w.userData.anchorOn || {}, size: [s.x, s.y, s.z], drawnLeft };
+    })()`);
+    assert.deepEqual(warnings, []);
+    assert.equal(r.glb, 'rowboat.glb');
+    assert.ok(r.oarL > 0 && r.oarR > 0, 'GLB oars hung on the drawn oars');
+    assert.equal(r.on.grip_L.part, 'oarL');
+    assert.equal(r.on.grip_R.part, 'oarR');
+    assert.equal(r.drawnLeft, 0, 'every drawn mesh replaced');
+    // the measured box is the GLB's (3.73 x 0.955 x 4.49 m, at 1.6 units a metre)
+    const want = [3.732, 0.955, 4.489].map(v => v * 1.6);
+    r.size.forEach((v, i) => assert.ok(Math.abs(v - want[i]) < 0.02, `measured ${v.toFixed(3)} u vs the model's ${want[i].toFixed(3)}`));
   });
 });
 

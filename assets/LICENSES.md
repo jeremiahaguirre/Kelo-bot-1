@@ -69,6 +69,7 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 | `vehicles/paver.glb` | tracked asphalt paver (Cat AP555 size) |
 | `vehicles/bike.glb` | bicycle |
 | `vehicles/snowmobile.glb` | snowmobile |
+| `vehicles/rowboat.glb` | 12 ft rowboat with its oars |
 | `vehicles/helicopter.glb` | helicopter |
 | `vehicles/balloon.glb` | hot-air balloon |
 | `vehicles/crusher.glb` | the quarry's tracked jaw crusher |

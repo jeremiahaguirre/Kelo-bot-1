@@ -35,6 +35,7 @@ const VGLB_MODELS = [
   { fn: 'rwPaverModel', file: 'paver.glb', args: 'js/roadworks.js PAVER_DIM (Cat AP555)' },
   { fn: 'bicycleModel', file: 'bike.glb' },
   { fn: 'snowmobileModel', file: 'snowmobile.glb' },
+  { fn: 'rowboatModel', file: 'rowboat.glb', args: 'js/gearmodels.js ROWBOAT_SCALE (Lowe V1260 length): the oars are the drawn oarL/oarR' },
   { fn: 'helicopterModel', file: 'helicopter.glb' },
   { fn: 'hotAirBalloonModel', file: 'balloon.glb' },
   { fn: 'quarryCrusherModel', file: 'crusher.glb' },
@@ -462,6 +463,7 @@ if (typeof rwRollerModel === 'function') rwRollerModel = vglbWrapBuilder(rwRolle
 if (typeof rwPaverModel === 'function') rwPaverModel = vglbWrapBuilder(rwPaverModel, () => 'paver.glb');
 if (typeof bicycleModel === 'function') bicycleModel = vglbWrapBuilder(bicycleModel, () => 'bike.glb');
 if (typeof snowmobileModel === 'function') snowmobileModel = vglbWrapBuilder(snowmobileModel, () => 'snowmobile.glb');
+if (typeof rowboatModel === 'function') rowboatModel = vglbWrapBuilder(rowboatModel, () => 'rowboat.glb');
 if (typeof helicopterModel === 'function') helicopterModel = vglbWrapBuilder(helicopterModel, () => 'helicopter.glb');
 if (typeof hotAirBalloonModel === 'function') hotAirBalloonModel = vglbWrapBuilder(hotAirBalloonModel, () => 'balloon.glb');
 if (typeof BUILD_MODELS !== 'undefined' && typeof BUILD_MODELS.ultralight === 'function') {

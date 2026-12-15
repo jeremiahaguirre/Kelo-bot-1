@@ -134,46 +134,50 @@ function farmTractorModel(big = false) {
       return root;
     }
 
+// A John Deere S780 class combine (no header): 3.99 m wide over the drive tyres, 4.0 m to the cab roof (koneviesti.fi
+// konedata, S760-S790 2017-), 9.0 m long (the S770 on the same chassis: 9.1 m, lectura-specs). The Blender model
+// (tools/blender/vehicles/combine.py) has the same pivots: COMBINE_DIM.
+const COMBINE_DIM = { fx: 1.6, fr: 0.95, fz: 1.67, fw: 0.65, rx: -3.1, rr: 0.62, rz: 1.2, rw: 0.45, augerX: -2.2, augerY: 3.55, augerZ: -1.58, augerLen: 6.0, floor: 2.3, cushion: 2.75, roof: 3.85 };
 function farmCombineModel() {
-      const U = FARM_U, b = new THREE.Group();
+      const U = FARM_U, b = new THREE.Group(), D = COMBINE_DIM;
       const paint = farmMat(FARM_PAINT.body, { roughness: 0.32, metalness: 0.15 }), dark = farmMat(FARM_PAINT.dark, { roughness: 0.7 }), cream = farmMat(FARM_PAINT.cream, { roughness: 0.45 });
       const glassM = farmMat(FARM_PAINT.glass, { transparent: true, opacity: 0.35, roughness: 0.05 });
-      const fr = 0.95 * U, rr = 0.62 * U;
-      [-1, 1].forEach(s => { const w = fWheel(fr, 0.75 * U); w.position.set(1.6 * U, fr, s * 1.35 * U); b.add(w); });
-      [-1, 1].forEach(s => { const p = new THREE.Group(); p.position.set(-3.1 * U, rr, s * 1.2 * U); p.add(fWheel(rr, 0.45 * U)); p.userData.steer = true; b.add(p); });
-      fBox(6.2 * U, 2.3 * U, 2.6 * U, paint, -0.5 * U, 2.5 * U, 0, b);                            // body (threshing rotor inside)
-      fBox(5.6 * U, 0.15 * U, 2.7 * U, cream, -0.6 * U, 3.7 * U, 0, b);
-      fBox(3.4 * U, 1.1 * U, 2.8 * U, paint, -0.7 * U, 4.35 * U, 0, b);                           // grain tank
-      for (let i = 0; i < 4; i++) fBox(3.2 * U, 0.05 * U, 0.05 * U, dark, -0.7 * U, 4.95 * U, (i - 1.5) * 0.7 * U, b);
-      fBox(1.1 * U, 1.6 * U, 1.3 * U, paint, 2.5 * U, 1.9 * U, 0, b);                             // feeder house
+      const fr = D.fr * U, rr = D.rr * U;
+      [-1, 1].forEach(s => { const w = fWheel(fr, D.fw * U); w.position.set(D.fx * U, fr, s * D.fz * U); b.add(w); });
+      [-1, 1].forEach(s => { const p = new THREE.Group(); p.position.set(D.rx * U, rr, s * D.rz * U); p.add(fWheel(rr, D.rw * U)); p.userData.steer = true; b.add(p); });
+      fBox(7.0 * U, 1.65 * U, 2.6 * U, paint, -0.9 * U, 2.075 * U, 0, b);                          // body (threshing rotor inside)
+      fBox(6.4 * U, 0.1 * U, 2.7 * U, cream, -1.0 * U, 2.95 * U, 0, b);
+      fBox(3.4 * U, 0.9 * U, 2.8 * U, paint, -0.7 * U, 3.45 * U, 0, b);                           // grain tank
+      for (let i = 0; i < 4; i++) fBox(3.2 * U, 0.05 * U, 0.05 * U, dark, -0.7 * U, 3.92 * U, (i - 1.5) * 0.7 * U, b);
+      fBox(1.1 * U, 1.4 * U, 1.4 * U, paint, 2.5 * U, 1.45 * U, 0, b);                            // feeder house
       // feeder-house hydraulic lift cylinders and PTO drive coupler
       const chrome = farmMat(FARM_PAINT.steel, { metalness: 0.85, roughness: 0.2 }), yellow = farmMat(FARM_PAINT.yellow, { roughness: 0.45 });
       [-1, 1].forEach(s => {
-        fRod([1.75 * U, 1.05 * U, s * 0.72 * U], [2.4 * U, 1.55 * U, s * 0.72 * U], 0.055 * U, dark, b);
-        fRod([2.35 * U, 1.51 * U, s * 0.72 * U], [2.75 * U, 1.83 * U, s * 0.72 * U], 0.032 * U, chrome, b);
+        fRod([1.75 * U, 0.8 * U, s * 0.76 * U], [2.4 * U, 1.2 * U, s * 0.76 * U], 0.055 * U, dark, b);
+        fRod([2.35 * U, 1.17 * U, s * 0.76 * U], [2.75 * U, 1.42 * U, s * 0.76 * U], 0.032 * U, chrome, b);
       });
-      fCyl(0.055 * U, 0.055 * U, 0.28 * U, 10, chrome, 3.12 * U, 1.25 * U, -0.68 * U, b, 'z');
-      fCyl(0.1 * U, 0.12 * U, 0.18 * U, 10, yellow, 3.04 * U, 1.25 * U, -0.68 * U, b, 'z');
-      fBox(0.5 * U, 1.2 * U, 2.0 * U, dark, -3.75 * U, 2.0 * U, 0, b);                           // straw chopper / spreader
-      // cab, high at the front
-      fBox(1.7 * U, 0.3 * U, 1.8 * U, dark, 2.25 * U, 3.75 * U, 0, b);
-      fBox(1.6 * U, 1.35 * U, 1.7 * U, glassM, 2.3 * U, 4.6 * U, 0, b);
-      fBox(1.9 * U, 0.15 * U, 1.95 * U, paint, 2.3 * U, 5.35 * U, 0, b);
-      [-0.75, 0.75].forEach(z => fBox(0.08 * U, 0.06 * U, 0.2 * U, farmMat(0xfff4d6, { emissive: 0xfff0c8, emissiveIntensity: 0.5 }), 3.15 * U, 5.3 * U, z * U, b));
-      fBox(0.45 * U, 0.15 * U, 0.45 * U, dark, 2.1 * U, 4.05 * U, 0, b);
-      fCyl(0.07 * U, 0.08 * U, 1.6 * U, 10, farmMat(0x30343a, { roughness: 0.4, metalness: 0.6 }), -1.5 * U, 4.9 * U, 1.0 * U, b);
+      fCyl(0.055 * U, 0.055 * U, 0.28 * U, 10, chrome, 3.12 * U, 1.0 * U, -0.68 * U, b, 'z');
+      fCyl(0.1 * U, 0.12 * U, 0.18 * U, 10, yellow, 3.04 * U, 1.0 * U, -0.68 * U, b, 'z');
+      fBox(0.6 * U, 1.2 * U, 2.2 * U, dark, -4.7 * U, 1.6 * U, 0, b);                            // straw chopper / spreader
+      // cab, high at the front: floor 2.3 m, roof underside 3.85 m (top 4.0 m)
+      fBox(1.7 * U, 0.15 * U, 1.8 * U, dark, 2.25 * U, (D.floor - 0.075) * U, 0, b);
+      fBox(1.6 * U, (D.roof - D.floor) * U, 1.7 * U, glassM, 2.3 * U, (D.floor + D.roof) / 2 * U, 0, b);
+      fBox(1.9 * U, 0.15 * U, 1.95 * U, paint, 2.3 * U, (D.roof + 0.075) * U, 0, b);
+      [-0.75, 0.75].forEach(z => fBox(0.08 * U, 0.06 * U, 0.2 * U, farmMat(0xfff4d6, { emissive: 0xfff0c8, emissiveIntensity: 0.5 }), 3.15 * U, (D.roof + 0.05) * U, z * U, b));
+      fBox(0.45 * U, 0.15 * U, 0.45 * U, dark, 2.1 * U, (D.cushion - 0.075) * U, 0, b);
+      fCyl(0.07 * U, 0.08 * U, 1.05 * U, 10, farmMat(0x30343a, { roughness: 0.4, metalness: 0.6 }), -2.7 * U, 3.475 * U, 1.0 * U, b);
       // unloading auger: pivots at the tank's back corner; folded along the left side, swings out to unload
-      const auger = new THREE.Group(); auger.position.set(-2.2 * U, 4.4 * U, -1.35 * U);
-      fCyl(0.17 * U, 0.17 * U, 6.0 * U, 12, cream, 3.0 * U, 0, 0, auger, 'z');
-      const spout = fCyl(0.2 * U, 0.12 * U, 0.6 * U, 10, dark, 6.0 * U, -0.3 * U, 0, auger);
+      const auger = new THREE.Group(); auger.position.set(D.augerX * U, D.augerY * U, D.augerZ * U);
+      fCyl(0.17 * U, 0.17 * U, D.augerLen * U, 12, cream, D.augerLen / 2 * U, 0, 0, auger, 'z');
+      const spout = fCyl(0.2 * U, 0.12 * U, 0.6 * U, 10, dark, D.augerLen * U, -0.3 * U, 0, auger);
       auger.userData.swing = { folded: 0, out: -Math.PI / 2 * 0.95 };
       auger.rotation.y = 0;
       b.add(auger);
       // the grain in the tank (shown as it fills)
-      const load = new THREE.Mesh(new THREE.BoxGeometry(3.2 * U, 0.9 * U, 2.6 * U), farmMat(0xd5b062, { roughness: 1 }));
-      load.position.set(-0.7 * U, 4.4 * U, 0); load.scale.y = 0.01; load.visible = false; load.userData.grain = true; b.add(load);
+      const load = new THREE.Mesh(new THREE.BoxGeometry(3.2 * U, 0.8 * U, 2.6 * U), farmMat(0xd5b062, { roughness: 1 }));
+      load.position.set(-0.7 * U, 3.45 * U, 0); load.scale.y = 0.01; load.visible = false; load.userData.grain = true; b.add(load);
       const front = new THREE.Object3D(); front.position.set(3.4 * U, 0.6 * U, 0); b.add(front);
-      const seat = { x: 2.1 * U, y: 4.12 * U - KELO_SIT_OFFSET, z: 0 };
+      const seat = { x: 2.1 * U, y: D.cushion * U - KELO_SIT_OFFSET, z: 0 };
       return miniature(farmJoin(b), { seat, front, header: front, auger, spout, grainMesh: load, farm: 'combine' });
     }
 

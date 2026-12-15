@@ -182,6 +182,20 @@ const MODELS = {
     meshTop: { name: 'body_paint_red_cap', range: [2.95, 3.05] },
     headroom: { cushion: 1.83, cabTop: 2.9 }
   },
+  'combine.glb': {
+    builder: 'farmCombineModel',
+    // js/farmmodels.js COMBINE_DIM (metres): drive wheels, the steering wheels, the unloading auger on the tank's
+    // back-left corner and its spout 6 m out along it
+    pivots: {
+      wheel_FL: [1.6, 0.95, -1.67], wheel_FR: [1.6, 0.95, 1.67], wheel_RL: [-3.1, 0.62, -1.2], wheel_RR: [-3.1, 0.62, 1.2],
+      auger: [-2.2, 3.55, -1.58], spout: [-2.2 + 6.0, 3.55 - 0.3, -1.58], seat: [2.1, 2.75 - 0.3 / U, 0]
+    },
+    parents: { spout: 'auger' },
+    // John Deere S780 (koneviesti.fi konedata): 3.99 m wide without the header, 4.0 m high; 9.0-9.1 m long with the
+    // auger folded (S770 on the same chassis: 9.1 m)
+    size: { len: [8.9, 9.15], height: [3.95, 4.05], width: [3.95, 4.0] },
+    headroom: { cushion: 2.75, cabTop: 3.85 }
+  },
   'roller.glb': {
     builder: 'rwRollerModel',
     pivots: {
@@ -357,6 +371,24 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     const src = fs.readFileSync(path.join(ROOT, 'js/heavymodels.js'), 'utf8');
     const roofY = Number(src.match(/function hvDumpTruckModel[\s\S]*?roofY = ([\d.]+)/)[1]);
     assert.ok(Math.abs(roofY - 2.9) < 1e-6 && 1.83 + 1.03 < roofY - 0.02, `drawn roof underside ${roofY} m`);
+  });
+
+  it('the drawn combine (js/farmmodels.js COMBINE_DIM) is an S780 and matches its Blender model', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/farmmodels.js'), 'utf8');
+    const D = Function('return ' + src.match(/const COMBINE_DIM = (\{[^}]*\})/)[1])();
+    assert.ok(Math.abs((D.fz + D.fw / 2) * 2 - 3.99) < 0.02, `${((D.fz + D.fw / 2) * 2).toFixed(2)} m over the drive tyres (S780: 3.99 m)`);
+    assert.ok(Math.abs(D.roof + 0.15 - 4.0) < 0.02, 'cab roof 4.0 m up (S780: 4.0 m)');
+    assert.ok(D.cushion + 1.03 < D.roof - 0.02, 'adult Kelo fits under the cab roof');
+    assert.ok(Math.abs(D.augerX + D.augerLen + 0.2 - 4.0) < 0.01, 'the folded auger\'s spout is the front end (9.0 m long)');
+    // the spout is over a grain truck's box when the auger swings out (about 95 degrees): out past the drive tyres,
+    // and higher than the grain truck's box top (js/farmmodels.js farmGrainTruckModel: 1.15 + 1.4 m)
+    const out = -D.augerZ + D.augerLen * Math.sin(Math.PI / 2 * 0.95);
+    assert.ok(out > D.fz + D.fw / 2 + 2.6, `spout ${out.toFixed(2)} m out to the side`);
+    assert.ok(D.augerY - 0.3 - 0.3 > 1.15 + 1.4 + 0.2, 'the spout clears a grain truck box');
+    const { json } = readGlb(path.join(DIR, 'combine.glb'));
+    const sc = sceneOf(json);
+    ['wheel_FL', 'wheel_RL'].forEach(n => assert.ok(Math.abs(sc.byName[n].m[13] - (n === 'wheel_FL' ? D.fr : D.rr)) < 0.005, `${n} radius on the ground`));
+    assert.ok(Math.abs(sc.lo[1]) < 0.01, `lowest point ${sc.lo[1].toFixed(3)} m: the tyres touch the ground`);
   });
 
   it('the drawn helicopter (js/gearmodels.js HELI_DIM) is a Robinson R22 and seats adult Kelo', () => {

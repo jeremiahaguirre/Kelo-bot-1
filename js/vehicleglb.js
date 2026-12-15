@@ -27,6 +27,7 @@ const VGLB_MODELS = [
   { fn: 'forkliftModel', file: 'forklift.glb' },
   { fn: 'excavatorModel', file: 'excavator.glb', args: 'js/heavymodels.js hvExcavatorModel' },
   { fn: 'dumpTruckModel', file: 'dumptruck.glb', args: 'js/heavymodels.js hvDumpTruckModel' },
+  { fn: 'farmCombineModel', file: 'combine.glb', args: 'js/farmmodels.js COMBINE_DIM' },
   { fn: 'rwRollerModel', file: 'roller.glb', args: 'single drum' },
   { fn: 'rwRollerModel', file: 'tandemroller.glb', args: 'tandem' },
   { fn: 'bicycleModel', file: 'bike.glb' },
@@ -372,6 +373,7 @@ if (typeof pickupTruckModel === 'function') pickupTruckModel = vglbWrapBuilder(p
 if (typeof farmTractorModel === 'function') farmTractorModel = vglbWrapBuilder(farmTractorModel, args => (args[0] ? null : 'tractor.glb'));
 if (typeof excavatorModel === 'function') excavatorModel = vglbWrapBuilder(excavatorModel, () => 'excavator.glb');
 if (typeof dumpTruckModel === 'function') dumpTruckModel = vglbWrapBuilder(dumpTruckModel, () => 'dumptruck.glb');
+if (typeof farmCombineModel === 'function') farmCombineModel = vglbWrapBuilder(farmCombineModel, () => 'combine.glb');
 if (typeof rwRollerModel === 'function') rwRollerModel = vglbWrapBuilder(rwRollerModel, args => (args[0] ? 'tandemroller.glb' : 'roller.glb'));
 if (typeof bicycleModel === 'function') bicycleModel = vglbWrapBuilder(bicycleModel, () => 'bike.glb');
 if (typeof snowmobileModel === 'function') snowmobileModel = vglbWrapBuilder(snowmobileModel, () => 'snowmobile.glb');

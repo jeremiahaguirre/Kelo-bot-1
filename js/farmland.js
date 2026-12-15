@@ -297,10 +297,11 @@ function farmGateLeaf() {
       return leaf;
     }
 function farmGateSetK(k) {
-      const was = farmGateOpen();
+      const was = farmGateOpen(), wasShut = farmGateRt.k <= 0;
       farmGateRt.k = Math.max(0, Math.min(1, k));
       const leaf = farmGateLeaf();
       if (leaf) leaf.rotation.y = FARM_GATE_SWING * farmGateRt.k;
+      if (wasShut !== (farmGateRt.k <= 0)) farmGateLeafObstacle();
       // (the way through opens or shuts: paths are worked out again)
       if (was !== farmGateOpen() && typeof obstacleVersion !== 'undefined') obstacleVersion++;
     }
@@ -830,11 +831,46 @@ function farmBuildFence() {
         gate.add(leaf);
         gate.position.set(g.x, y, g.z);
         gate.userData.leaf = leaf;
+        // its Blender model (assets/models/farm/gate.glb) once that is in; the fence is built again when it comes
+        const sc = typeof farmGlbLoad === 'function' ? farmGlbLoad('gate', () => { if (farmFenceGroup) farmBuildFence(); }) : null;
+        if (sc) farmGateUseGlb(gate, leaf, sc);
         farmFenceGroup.add(gate);
       }
       farmGroup.add(farmFenceGroup);
     }
 
+// The gate's drawn posts and leaf swapped for the file's: its posts in the gate's frame, and its "leaf" meshes hung on
+// the drawn leaf (the pivot farmGateSetK turns), if the file's hinge is where the drawn one is
+function farmGateUseGlb(gate, leaf, sc) {
+      const hinge = sc.getObjectByName('hinge'), fl = sc.getObjectByName('leaf');
+      if (!hinge || !fl) return false;
+      const hp = new THREE.Vector3().setFromMatrixPosition(hinge.matrixWorld).multiplyScalar(FARM_U);
+      if (hp.distanceTo(leaf.position) > 0.05) return false;
+      const put = (o, into, rel) => { const c = new THREE.Mesh(o.geometry, o.material); c.applyMatrix4(rel); c.position.multiplyScalar(FARM_U); c.scale.multiplyScalar(FARM_U); c.castShadow = true; into.add(c); return c; };
+      gate.children.filter(o => o.isMesh).forEach(o => gate.remove(o));
+      leaf.children.slice().forEach(o => leaf.remove(o));
+      const inv = new THREE.Matrix4().copy(fl.matrixWorld).invert();
+      sc.children.forEach(n => { if (/^post_/.test(n.name)) n.traverse(o => { if (o.isMesh) put(o, gate, o.matrixWorld).userData.piece = n.name; }); });
+      fl.traverse(o => { if (o.isMesh) put(o, leaf, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); });
+      gate.userData.glb = true;
+      return true;
+    }
+// The open leaf: a collider from its real bounds while it stands open (nothing walks or drives into it), none
+// while it is shut (the fence line is closed there anyway)
+function farmGateLeafObstacle() {
+      if (typeof worldObstacles === 'undefined') return;
+      const had = worldObstacles.some(o => o.farmGateLeaf);
+      worldObstacles = worldObstacles.filter(o => !o.farmGateLeaf);
+      const leaf = farmGateLeaf();
+      if (leaf && farmGateRt.k > 0 && typeof THREE !== 'undefined' && THREE.Box3) {
+        // (where it stands fully open, from the moment it starts to swing)
+        const rot = leaf.rotation.y; leaf.rotation.y = FARM_GATE_SWING; leaf.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(leaf);
+        leaf.rotation.y = rot; leaf.updateMatrixWorld(true);
+        if (isFinite(b.min.x)) worldObstacles.push({ x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, hw: (b.max.x - b.min.x) / 2, hd: (b.max.z - b.min.z) / 2, farm: true, farmGateLeaf: true });
+      }
+      if ((had || worldObstacles.some(o => o.farmGateLeaf)) && typeof obstacleVersion !== 'undefined') obstacleVersion++;
+    }
 // Survey stakes with orange flagging at the corners and the building sites (once surveyed)
 function farmBuildStakes() {
       if (farmStakeMesh) { farmGroup.remove(farmStakeMesh); farmStakeMesh.geometry.dispose(); farmStakeMesh = null; }

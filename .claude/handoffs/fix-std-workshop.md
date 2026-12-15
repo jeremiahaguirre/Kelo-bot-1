@@ -1,40 +1,39 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: fix/std-workshop (2026-12-15, round 3; main f6379602 merged at 9864a2d5)
+# Handoff: fix/std-workshop (2026-12-15, round 4; main 37a38b15 merged at a5fc2cf)
 Rules: this branch only, no merge to main, author jeremiahaguirre, no AI lines/tags; report to coordinator session_014qc4kKzQXFKHik55Z8pNjP.
-Proofs -> branch qa-results-workshop (qa/workshop-audit/north-lift-stair-2026-12-15, db75b9c4).
+Proofs -> qa-results-workshop, qa/workshop-audit/north-r4-2026-12-15 (126dae1c; README there has all numbers).
 
 ## Done this round
-- 18f146e1 lift 20,000 kg (Jeremiah: "The lift should take 20tons"), Lödige OLYMPUS class (lodige.com via search:
-  loads to 20,000 kg, 0.15-0.6 m/s, cabin widths 2-8 m; car sizes not published, ours). NORTH_BUILDING.lift
-  { x -9.5, z -15.9, w 6.6, d 7.4, mps 0.4, carH 3.0, cw 0.5 }: car 3.75 m deep (forklift 2.01 m + 1.2 m pallet
-  drives straight in) x 4.5 m x 3.0 m clear. Rails N/S, drive on top + counterweight are an assumption (no sheet).
-  GM-2-5AX does NOT fit (3.48 m tall > 3.0 m; 5.74 m > 4.5 m); stays on floor 1. Lift aisle now x -2.075 w 8.25.
-  Deck check: decks assumed to EN 1991-1-1 FL3 (Qk 63 kN/axle, from a secondary copy); worst case whole forklift
-  + rated 2 t + Kelo on one axle = 53 kN < 63 kN (tests/north-rows.test.js).
-- a95dcb56 NW stair floors 1-4 (northStairGeom/northStairPath/buildNorthStair, js/workshopnorth.js): stair d 7.2 -> 7.6;
-  risers 0.221 m (2x10, floor 1's 4.43 m) / 0.222 m (2x9), treads 0.28, 1.1 m flights and landings; decks open over
-  it; colliders northStairCircles (world + indoor walk). wnChangeFloor: stair for one floor (wnTakeStair), lift for
-  more (wnRideLift). tests/north-stair.test.js 5/5 (walk 1->4 and 4->1 on the treads, 2.0 m headroom, clear of all).
-- 214e3d41 Blender model tools/blender/workshop/north_building.py -> assets/models/workshop/north_building.glb
-  (130 KB, 1944 tris, 16.66 x 16.5 x 25.1 m): walls with door/window openings, decks 2-4, columns, lift__* parts,
-  moving lift_car (platform/posts/roof), stair. Sizes from the game (north_building_spec.cjs -> .json).
-  northApplyGlb swaps it in (game materials per wall side and deck, so fades work); roof, glazing, signs stay drawn.
-  Colliders from "_solid" bounds (northGlbColliders) replace the drawn ones (walls padded to 0.6). Test
-  tests/north-building-glb.test.js 6/6. Live: applied, 29/29 colliders from the model, 0 page errors.
-- Old save from main (f6379602) loads: wallet, pallets (A1, old lift landing), forklift kept; 0 page errors.
-- npm run test:affected: 19/19 files pass at 214e3d41. build:site OK (54.1 MB). Full npm test not run.
+- Live NW stair (stairwalk.js, built _site): game's north visit, test-only floor-2 bench (no real machine on floors
+  2-3), stair up + down, [true], 0 hits, 0 off-stair, feet <= 0.09 m off the tread top, 0 page errors.
+- 3e1cbb0 north visit waited a straight-line time to reach the south door (gave up 36.9 u short): now waits while
+  he keeps closing in (1 u / 15 s, max 5 min), wnWaitWhileWalking (js/workshopnorth.js).
+- 844465b3 + 66f47124 forklift to upper-floor P/D by the 20 t lift: forkliftNorthUpperPlan (js/forklift.js), ride legs
+  in forkliftRunPlan, floor height per leg in forkliftDrivePoses; northFloorObstacles/northFloorOn/
+  northLiftCounterweight/wnCabTo (js/workshopnorth.js; machines by real footprint, sill between car and deck is
+  floor). tests/north-forklift-lift.test.js 4/4. Live (flrun4.js) to R5: true, 12 legs, 153 s driving, 336 frames,
+  2 flags = forks leaving the set-down pallet, ride 89 frames on the cab floor, pallet saved floor 4 at R5.
+- Live floor-4 router job (routerjob.js): runMachineJob('avid4896') -> lift -> floor 4 -> "An Avid-routed plywood
+  sign", 1041 floor-4 samples, 0 hits, 0 in the stair hole, 0 page errors (~37 min SwiftShader).
+- e7b1d01f hangar apron + edge beam as walk surfaces (wsBuildApron, js/workshopbuilding.js; guarded typeof
+  addWalkSurface, which is only on fix/world-integrity). tests/workshop-apron-walk.test.js 2/2, fails 2/2 without.
+- npm run test:affected 21/21 files; build:site OK (54.1 MB); npm run smoke: 103 models, 0 page errors, 0 local 4xx.
 
 ## Next
-1. Forklift up the lift to a floor-4 router P/D through door 4 (one live proof): js/forklift.js
-   forkliftNorthBuildingPlan (~line 905) refuses floor != 1. Add legs: floor-1 lift aisle -> into the car (heading
-   west, x car.x0..x1) -> ride (cab, js/workshopnorth.js wnRideCab) -> out onto floor 4's lift aisle -> R1..R5 P/D;
-   floor-4 hit test needs floor-4 obstacles (northMachinesOn(4) circles, columns, shaft walls, stair), not
-   forkliftWorldHit (floor-1 world). Then one live floor-4 job (e.g. SLS) via harness north-jobs-2026-12-15/slsrun3.js.
-2. Live stair walk in the game (wnTakeStair), only unit-tested so far. 3. GEMINI.md/tasks.md paperwork after 1.
+1. Forklift planning speed upstairs: 264 s in SwiftShader (flplan4.js, R5 only; all 9 P/D timed out at 15 min).
+   forkliftLeg A* (js/forklift.js ~564) on floor 4: try a coarser search or a cached route lift<->aisle. Measure.
+2. Plan the other 8 floor-4 P/D (E1-E4, R1-R4) one at a time with flplan4.js (edit the key filter).
+3. No game routine calls forkliftNorthBuildingDelivery yet: wire deliveries for floor-4 jobs (ask coordinator).
+4. GEMINI.md / .claude/tasks.md paperwork kept short (status line updated in this commit).
+## Waits on
+- Apron walk-surface live check: after fix/world-integrity merges (addWalkSurface). Note: world-integrity also
+  edits js/workshopnorth.js line ~78 (sheds' addWalkSurface): expect a small conflict there.
 ## Open findings
-- Lift drive type, car sizes, deck FL3 rating: assumptions (marked in code). Lödige pages blocked (DNS) here.
-- Stair stringer/handrail look checked only in one night screenshot (glb-lift-stair.png); no daylight shot.
-- Blender export needs numpy for Blender's Python 3.12 (README there). Earlier: router sizes est.; A4 false not traced.
-
-## Commands: git fetch origin && git merge origin/main; npm ci; npm run test:affected
-node --test tests/north-{rows,stair,building-glb}.test.js; live: qa-results-workshop .../north-lift-stair-2026-12-15/{glblook,oldsave}.js
+- One forklift try returned false with readyToOperate true before planning; cause not traced, did not repeat.
+- Floor-1 outdoor legs: 0.04-0.12 u height steps at the south-door sill and Workshop entry (existing slab rule).
+- js/basements.js:1151 has the same straight-line walk timeout (not this area; not changed).
+- Lift drive type, car sizes, deck FL3: assumptions (marked in code). Stair look: only night screenshots.
+## Commands
+git fetch origin && git merge origin/main; npm ci; npm run test:affected; npm run build:site && npm run smoke
+node --test tests/north-{forklift-lift,stair,rows,building-glb}.test.js tests/workshop-apron-walk.test.js
+live: KELO_ROOT=$PWD/_site node <qa>/north-r4-2026-12-15/{stairwalk,flplan4,flrun4,routerjob}.js (lib.js one dir up)

@@ -62,6 +62,14 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/storehouse.glb` | Storehouse | CC0 1.0 (original work) |
 | `models/buildings/museum.glb` | Kelo-1 Museum of Art & Ideas | CC0 1.0 (original work) |
 
+### Rail bridge concrete textures (`assets/textures/blender/`)
+
+Baked in Blender by `tools/blender/buildings/bridge_concrete_textures.py` (`blender -b --python` it to rebuild
+them): `precast_panel_*` (the ramps' retaining walls and the abutments: 1.5 m precast panels, 20 mm joints) and
+`cast_concrete_*` (coping, footing, deck, fascia, parapets, piers), each `_diff`, `_nor_gl` and `_rough` at 1k,
+one tile 3.0 m. CC0 1.0: original work built on Poly Haven's `concrete_wall_003` (CC0 1.0,
+`assets/textures/cc0/`, see CREDITS.md).
+
 ## Farm buildings and gate (`assets/models/farm/`)
 
 Original work made for Kelo-1 in Blender 4.2 from the scripts in `tools/blender/farm/` (run `blender -b --python tools/blender/farm/<name>.py` to rebuild one). No textures; plain PBR materials. Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).

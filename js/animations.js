@@ -351,7 +351,9 @@ function finishKeloPose(t) {
       if (a.lastX !== null && dt > 0) raw = Math.hypot(p.x - a.lastX, p.z - a.lastZ) / dt;
       if (raw > 30) raw = 0;  // a jump to a new place, not a step
       a.lastX = p.x; a.lastZ = p.z;
-      a.speed = locoOn ? dampTo(a.speed, keloMotion.speed, 30, dt) : dampTo(a.speed, walking ? raw : 0, walking ? 16 : 30, dt);
+      // (getting on a vehicle mid-walk, the walk cycle fades out at the pace of its own weight: dropped at 30/s, the
+      // speed that picks stroll, walk or run fell from walk to stroll in a frame and swung an arm 18 cm)
+      a.speed = locoOn ? dampTo(a.speed, keloMotion.speed, 30, dt) : dampTo(a.speed, walking ? raw : 0, walking ? 16 : riding ? 6 : 30, dt);
       a.walkW = dampTo(a.walkW, walking ? 1 : 0, 8, dt);
 
       // --- Walking and running, from motion capture (js/kelo-mocap.js): the stroll, walk and run

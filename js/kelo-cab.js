@@ -287,7 +287,7 @@ function keloCabArc(a, b, k, out, memo) {
 const _kcbAB = new THREE.Vector3(), _kcbAB2 = new THREE.Vector3();
 function keloCabHandWay(from, to, k, out, memo) { return keloCabArc(from, keloGroup.worldToLocal(_kcbAB.copy(to)), k, out, memo); }
 // While he climbs in, his hands always start from where they are: the door-side hand (keloLeftHand on the
-// driver's right) reaches to the grab handle over the first quarter, holds it, and goes over to its grip at the
+// driver's right) reaches to the grab handle over the first third (32%; over a quarter, 10 cm a frame up to the dump truck's handle), holds it, and goes over to its grip at the
 // end; the other hand goes from where it hangs to its grip over the last 30%. Each target starts on the palm, so
 // the reach weight coming in never moves a hand by itself (it went to the grips only once the drive loop started,
 // 35-47 cm in three frames, and to the grab handle from nowhere when he boarded mid-walk).
@@ -311,7 +311,7 @@ if (typeof keloClipRideReach === 'function') {
             const gp = grip[s] ? grip[s].getWorldPosition(_kcbHW) : null;
             if (s === door) {
               const gr = C.grab.getWorldPosition(_kcbS);
-              if (u < 0.75 || !gp) keloCabHandWay(C.handFrom[s], gr, u / 0.25, _kcbH[s], C.handArc[s]);
+              if (u < 0.75 || !gp) keloCabHandWay(C.handFrom[s], gr, u / 0.32, _kcbH[s], C.handArc[s]);
               else keloCabArc(keloGroup.worldToLocal(_kcbAB2.copy(gr)), keloGroup.worldToLocal(_kcbAB.copy(gp)), (u - 0.75) / 0.25, _kcbH[s], C.handArc[s + '2']);
             } else keloCabHandWay(C.handFrom[s], gp, (u - 0.7) / 0.3, _kcbH[s], C.handArc[s]);
             _kcbGrab[s] = _kcbH[s];

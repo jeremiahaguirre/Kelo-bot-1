@@ -1,0 +1,372 @@
+{
+ "bounds": [
+  [
+   -7.591818809509277,
+   0.0,
+   -17.990001678466797
+  ],
+  [
+   8.119999885559082,
+   13.174999237060547,
+   3.1500000953674316
+  ]
+ ],
+ "far": "batch-far.glb",
+ "labels": {
+  "admix1_solid": "Admixture tote 1 (1000 L IBC)",
+  "admix2_solid": "Admixture tote 2 (1000 L IBC)",
+  "aggbin1_solid": "Sand bin (washed concrete sand) (aggregate bin compartment, 66 t bin)",
+  "aggbin2_solid": "Gravel bin (20 mm stone) (aggregate bin compartment, 66 t bin)",
+  "aggbin3_solid": "Crushed stone bin (10 mm) (aggregate bin compartment, 66 t bin)",
+  "aggbin4_solid": "Sand bin (coarse sand) (aggregate bin compartment, 66 t bin)",
+  "aux_silo_round": "Cement silo 2 (auxiliary, 600 bbl / 102 t, self-erecting)",
+  "aux_silo_top": "Auxiliary silo roof",
+  "batch_belt": "Batch belt conveyor (aggregate, 48 in, 680 ft/min)",
+  "bin_walkway": "Aggregate bin walkway",
+  "cement_bin_solid": "Cement silo 1 (plant cement bin, 2 x 150 bbl / 28 t compartments)",
+  "chassis_solid": "Plant trailer chassis (RexCon Mobile 12 SE type)",
+  "control_solid": "Batch control room (8 x 20 ft)",
+  "head": "Charge chute head (cement batcher and belt discharge, 14 ft 0 in to steel)",
+  "head_col1_solid": "Head column (north side of the load lane)",
+  "head_col2_solid": "Head column (north side of the load lane)",
+  "head_col3_solid": "Head column (south side of the load lane)",
+  "head_col4_solid": "Head column (south side of the load lane)",
+  "head_ladder": "Head ladder",
+  "screw_1": "Screw conveyor 1 (12 in, cement to the batcher)",
+  "screw_2": "Screw conveyor 2 (12 in, cement to the batcher)",
+  "screw_3": "Screw conveyor 3 (12 in, auxiliary silo to the cement bin)",
+  "water_pump_solid": "Water pump and meter",
+  "water_tank_round": "Water tank (26,000 L, lake water)"
+ },
+ "marks": {
+  "admix": {
+   "what": "work: the admixture totes and dosing pump",
+   "x": 4.0,
+   "y": 0.0,
+   "z": -8.35
+  },
+  "bay": {
+   "what": "drive: a mixer truck stops here, hopper under the chute",
+   "x": 0.0,
+   "y": 0.0,
+   "z": -0.0
+  },
+  "belt_walk": {
+   "what": "work: walk the incline belt, check the idlers and the splice",
+   "x": 0.95,
+   "y": 4.2,
+   "z": -6.5
+  },
+  "bin_walk": {
+   "what": "work: look into the aggregate bin, free a gate",
+   "x": 2.23,
+   "y": 4.37,
+   "z": -14.475
+  },
+  "bins": {
+   "what": "work: load the aggregate bin with the loader (west side)",
+   "x": -5.83,
+   "y": 0.0,
+   "z": -14.475
+  },
+  "chute": {
+   "what": "fx: where the concrete ingredients leave the chute (steel 4.27 m over the lane)",
+   "x": 0.0,
+   "y": 4.27,
+   "z": -0.0
+  },
+  "chute_top": {
+   "what": "work: on the head, check the batcher gates and the belt discharge",
+   "x": 1.2,
+   "y": 7.8,
+   "z": -0.8
+  },
+  "control": {
+   "what": "work: the batch control room door",
+   "x": 4.08,
+   "y": 0.0,
+   "z": -16.0
+  },
+  "ladder_bin_foot": {
+   "what": "climb: aggregate bin walkway",
+   "x": 2.28,
+   "y": 0.0,
+   "z": -9.8
+  },
+  "ladder_deck_foot": {
+   "what": "climb: deck steps",
+   "x": 1.95,
+   "y": 0.0,
+   "z": -6.2
+  },
+  "ladder_head_foot": {
+   "what": "climb: up to the head",
+   "x": 2.75,
+   "y": 0.0,
+   "z": -2.75
+  },
+  "ladder_head_top": {
+   "what": "climb: the head platform",
+   "x": 1.55,
+   "y": 7.8,
+   "z": -2.75
+  },
+  "ladder_silo_foot": {
+   "what": "climb: up the auxiliary silo",
+   "x": -5.6,
+   "y": 0.0,
+   "z": -11.48
+  },
+  "ladder_silo_top": {
+   "what": "climb: the silo roof",
+   "x": -5.6,
+   "y": 12.05,
+   "z": -10.28
+  },
+  "mixer": {
+   "what": "work: the charge chute head (ladder foot)",
+   "x": 3.15,
+   "y": 0.0,
+   "z": -3.55
+  },
+  "plume_mix": {
+   "what": "fx: dust while charging the truck",
+   "x": 0.0,
+   "y": 4.8,
+   "z": -0.0
+  },
+  "plume_silo1": {
+   "what": "fx: cement dust from the bin vent",
+   "x": 0.0,
+   "y": 9.22,
+   "z": -9.1
+  },
+  "plume_silo2": {
+   "what": "fx: cement dust from the silo filter",
+   "x": -5.6,
+   "y": 13.45,
+   "z": -9.0
+  },
+  "silo": {
+   "what": "work: the auxiliary cement silo (ladder foot, fill pipe)",
+   "x": -4.8,
+   "y": 0.0,
+   "z": -11.68
+  },
+  "stockpile": {
+   "what": "work: aggregate stockpiles for the bin",
+   "x": -10.83,
+   "y": 0.0,
+   "z": -16.475
+  },
+  "water": {
+   "what": "work: the water pump, meter and tank valve",
+   "x": 3.6,
+   "y": 0.0,
+   "z": -3.4
+  }
+ },
+ "model": "batch.glb",
+ "solids": [
+  {
+   "d": 1.2,
+   "label": "Admixture tote 1 (1000 L IBC)",
+   "piece": "admix1_solid",
+   "round": false,
+   "w": 1.0,
+   "x": 5.0,
+   "y0": 0.0,
+   "y1": 1.16,
+   "z": -7.7
+  },
+  {
+   "d": 1.2,
+   "label": "Admixture tote 2 (1000 L IBC)",
+   "piece": "admix2_solid",
+   "round": false,
+   "w": 1.0,
+   "x": 5.0,
+   "y0": 0.0,
+   "y1": 1.16,
+   "z": -9.0
+  },
+  {
+   "d": 1.818,
+   "label": "Sand bin (washed concrete sand) (aggregate bin compartment, 66 t bin)",
+   "piece": "aggbin1_solid",
+   "round": false,
+   "w": 3.74,
+   "x": 0.0,
+   "y0": 1.2,
+   "y1": 5.27,
+   "z": -17.081
+  },
+  {
+   "d": 1.818,
+   "label": "Gravel bin (20 mm stone) (aggregate bin compartment, 66 t bin)",
+   "piece": "aggbin2_solid",
+   "round": false,
+   "w": 3.74,
+   "x": 0.0,
+   "y0": 1.2,
+   "y1": 5.27,
+   "z": -15.344
+  },
+  {
+   "d": 1.818,
+   "label": "Crushed stone bin (10 mm) (aggregate bin compartment, 66 t bin)",
+   "piece": "aggbin3_solid",
+   "round": false,
+   "w": 3.74,
+   "x": 0.0,
+   "y0": 1.2,
+   "y1": 5.27,
+   "z": -13.606
+  },
+  {
+   "d": 1.818,
+   "label": "Sand bin (coarse sand) (aggregate bin compartment, 66 t bin)",
+   "piece": "aggbin4_solid",
+   "round": false,
+   "w": 3.74,
+   "x": 0.0,
+   "y0": 1.2,
+   "y1": 5.27,
+   "z": -11.869
+  },
+  {
+   "d": 3.76,
+   "label": "Cement silo 2 (auxiliary, 600 bbl / 102 t, self-erecting)",
+   "piece": "aux_silo_round",
+   "round": true,
+   "w": 3.76,
+   "x": -5.6,
+   "y0": 0.0,
+   "y1": 13.15,
+   "z": -9.0
+  },
+  {
+   "d": 6.02,
+   "label": "Cement silo 1 (plant cement bin, 2 x 150 bbl / 28 t compartments)",
+   "piece": "cement_bin_solid",
+   "round": false,
+   "w": 3.66,
+   "x": -0.0,
+   "y0": 1.2,
+   "y1": 8.92,
+   "z": -7.6
+  },
+  {
+   "d": 14.65,
+   "label": "Plant trailer chassis (RexCon Mobile 12 SE type)",
+   "piece": "chassis_solid",
+   "round": false,
+   "w": 4.0,
+   "x": 0.0,
+   "y0": 0.0,
+   "y1": 1.205,
+   "z": -10.325
+  },
+  {
+   "d": 6.5,
+   "label": "Batch control room (8 x 20 ft)",
+   "piece": "control_solid",
+   "round": false,
+   "w": 3.89,
+   "x": 6.175,
+   "y0": 0.0,
+   "y1": 3.325,
+   "z": -14.0
+  },
+  {
+   "d": 0.8,
+   "label": "Head column (north side of the load lane)",
+   "piece": "head_col1_solid",
+   "round": false,
+   "w": 0.8,
+   "x": -1.75,
+   "y0": 0.0,
+   "y1": 7.6,
+   "z": -2.75
+  },
+  {
+   "d": 0.8,
+   "label": "Head column (north side of the load lane)",
+   "piece": "head_col2_solid",
+   "round": false,
+   "w": 0.8,
+   "x": 1.75,
+   "y0": 0.0,
+   "y1": 7.6,
+   "z": -2.75
+  },
+  {
+   "d": 0.8,
+   "label": "Head column (south side of the load lane)",
+   "piece": "head_col3_solid",
+   "round": false,
+   "w": 0.8,
+   "x": -1.75,
+   "y0": 0.0,
+   "y1": 7.6,
+   "z": 2.75
+  },
+  {
+   "d": 0.8,
+   "label": "Head column (south side of the load lane)",
+   "piece": "head_col4_solid",
+   "round": false,
+   "w": 0.8,
+   "x": 1.75,
+   "y0": 0.0,
+   "y1": 7.6,
+   "z": 2.75
+  },
+  {
+   "d": 0.6,
+   "label": "Water pump and meter",
+   "piece": "water_pump_solid",
+   "round": false,
+   "w": 0.8,
+   "x": 3.3,
+   "y0": 0.0,
+   "y1": 0.7,
+   "z": -4.2
+  },
+  {
+   "d": 3.4,
+   "label": "Water tank (26,000 L, lake water)",
+   "piece": "water_tank_round",
+   "round": true,
+   "w": 3.4,
+   "x": 5.2,
+   "y0": 0.0,
+   "y1": 3.75,
+   "z": -5.0
+  }
+ ],
+ "spec": {
+  "aux_silo_dia_m_est": 3.66,
+  "aux_silo_height_m_est": 13.45,
+  "belt_width_m": 1.22,
+  "bin_height_m": 5.27,
+  "chute_clearance_m": 4.27,
+  "control_m_est": [
+   2.44,
+   2.6,
+   6.1
+  ],
+  "ibc_m": [
+   1.0,
+   1.16,
+   1.2
+  ],
+  "operating_length_m": 18.37,
+  "screw_dia_m": 0.3048,
+  "source": "RexCon Mobile 12 SE-TM (Astec) brochure 2021 via Closner / Van Keppel; est. where noted",
+  "total_height_m": 8.92,
+  "trailer_width_m_est": 3.66,
+  "water_tank_dia_m_est": 3.05,
+  "water_tank_h_m_est": 3.6
+ }
+}

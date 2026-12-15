@@ -893,7 +893,7 @@ function keloAtVehicle(v) {
       if (!v || !state.botPos) return false;
       if (state.riding === v.id) return true;
       const b = boardingSpot(v), door = Math.hypot(b.x - v.x, b.z - v.z);
-      if (typeof arrivedAt === 'function' ? arrivedAt(b, 0.3) : Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) <= 0.9) return true;
+      if (typeof keloArrivedAt === 'function' ? keloArrivedAt(b, 0.3) : Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) <= 0.9) return true;
       return Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z) <= Math.min(KELO_MOUNT_REACH, door);
     }
 // He walks to p until done() says he is there. A long walk (the north yard is 150+ u from the house) keeps going
@@ -925,7 +925,7 @@ async function keloGoTo(p, ms = 30000, tries = 3) {
         state.botPos = { x: p.x, z: p.z }; state.targetPos = { x: p.x, z: p.z };
         return true;
       }
-      if (await keloWalkTo(p, () => arrivedAt(p, 0.3), ms, tries)) return true;
+      if (await keloWalkTo(p, () => keloArrivedAt(p, 0.3), ms, tries)) return true;
       state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       return false;
     }
@@ -1030,7 +1030,7 @@ async function driveVehicle(v, target, label) {
       for (const wp of (typeof plantLoopWaypoints === 'function' ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
       const dest = vehicleDestination(v, type, target);
       // (a long drive, say the excavator down from the north yard, keeps going while it is getting closer)
-      await keloWalkTo(dest, () => arrivedAt(dest), 90000, 3);
+      await keloWalkTo(dest, () => keloArrivedAt(dest), 90000, 3);
       // (got there, give or take a parking space; stopped short: false, after parking where it stopped)
       const reached = Math.hypot(state.botPos.x - dest.x, state.botPos.z - dest.z) <= DRIVE_ARRIVE_TOLERANCE;
       if (air && mesh) {

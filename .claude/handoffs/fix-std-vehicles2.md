@@ -1,4 +1,5 @@
 # Handoff: fix/std-vehicles2 (2026-12-15)
+Follow GEMINI.md section 3 Blender rules (main ab734aa).
 Head: see `git log -1` (handoff commit on top of f6c95fb). Branch contains main 75d17b0 + fix/std-no-snap e6cebe0.
 Commit as jeremiahaguirre, no AI attribution; never push main/tags; small commits.
 

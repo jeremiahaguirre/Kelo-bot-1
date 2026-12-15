@@ -257,7 +257,8 @@ function registerWorkshopMachine(def) {
     }
 
 function workshopMachinesOn(floor) {
-      return Object.values(WORKSHOP_MACHINES).filter(m => m.floor === floor && m.at);
+      // (a machine in another building, js/workshopnorth.js, is not on the Workshop's floors)
+      return Object.values(WORKSHOP_MACHINES).filter(m => m.floor === floor && m.at && !m.building);
     }
 
 // Where he stands to work a machine (local), in front of it unless the machine says otherwise
@@ -1621,6 +1622,7 @@ function wsViewCull() {
 // The model of a machine, built now if it isn't (during a trip, or a visitor's request)
 function workshopModel(key) {
       const def = WORKSHOP_MACHINES[key];
+      if (def && def.building) return typeof northMachineModel === 'function' ? northMachineModel(key) : null;
       if (!def || !wsGroup) return null;
       return wsModels[key] || wsBuildModel(def);
     }
@@ -1944,7 +1946,7 @@ function wsAnimate(ms, fn) {
           const t = performance.now() - start, k = Math.min(1, t / ms);
           workshopTrip.anim = { t0: start, ms };   // (how far through the step, for the visitor's status card)
           try { fn(k, t / 1000); } catch (e) { console.warn(e); }
-          if (k >= 1 || !workshopTrip.active) { done = true; resolve(); return; }
+          if (k >= 1 || !(workshopTrip.active || wsOtherBuildingTrip())) { done = true; resolve(); return; }
           if (document.hidden) setTimeout(step, 50); else requestAnimationFrame(step);
         };
         step();
@@ -1994,8 +1996,17 @@ if (typeof perfEvery === 'function') perfEvery(60000, () => {
   workshopWalkOut('Trying the way out of the Workshop again').catch(e => console.warn('workshop walk out', e));
 });
 
+// (a machine job in an animation step in the north building: js/workshopnorth.js)
+function wsOtherBuildingTrip() {
+      return typeof wnJobTrip !== 'undefined' && wnJobTrip.active;
+    }
+
+// A job whose stops are partly in another building (js/workshopnorth.js, building: 'north') walks each
+// run of them in its own building in turn, in one go
 function goIntoWorkshop(plan) {
-      const run = (typeof indoorQueue !== 'undefined' ? indoorQueue : Promise.resolve()).then(() => runWorkshopVisit(plan));
+      const segs = !plan.vehicle && typeof wsStopSegments === 'function' ? wsStopSegments(plan.stops) : null;
+      const across = Boolean(segs && segs.some(sg => sg.building));
+      const run = (typeof indoorQueue !== 'undefined' ? indoorQueue : Promise.resolve()).then(() => (across ? runVisitsAcross(plan, segs) : runWorkshopVisit(plan)));
       if (typeof indoorQueue !== 'undefined') indoorQueue = run.catch(() => {});
       return run;
     }
@@ -2103,8 +2114,10 @@ async function runWorkshopVisit(plan) {
           if (reachFn) setKeloReach(reachFn);
           try {
             const res = await stop.act(ctx);
-            if ((plan.stops || []).length > 1 && state.moodTitle && !/^\[Step \d+/.test(state.moodTitle)) {
-              state.moodTitle = `[Step ${plan.stops.indexOf(stop) + 1}/${plan.stops.length}] ${state.moodTitle}`.slice(0, 80);
+            // (one run of a job across two buildings counts its steps in the whole job)
+            const n = plan.stepCount || (plan.stops || []).length, idx = plan.stepCount && Number.isFinite(stop.origIdx) ? stop.origIdx : plan.stops.indexOf(stop);
+            if (n > 1 && state.moodTitle && !/^\[Step \d+/.test(state.moodTitle)) {
+              state.moodTitle = `[Step ${idx + 1}/${n}] ${state.moodTitle}`.slice(0, 80);
             }
             results.push(res);
           } catch (e) { console.warn('workshop stop', e); results.push(false); }

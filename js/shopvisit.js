@@ -212,7 +212,7 @@ function svTargets() {
       if (shopVisit.targets) return shopVisit.targets;
       const S = WORKSHOP_SITE, out = [];
       Object.values(WORKSHOP_MACHINES).forEach(def => {
-        if (!def.at) return;
+        if (!def.at || def.building) return;   // (a machine in the north building is not on this tour)
         const a = svAreaAt(S.x + def.at.x, S.z + def.at.z, svFloorY(def.floor) + 0.2);
         const area = a ? a.key : def.floor === 1 ? (def.at.z < -S.d / 2 ? 'wing' : 'f1') : 'f' + def.floor;
         out.push({ key: def.key, type: 'machine', def, floor: def.floor, area, name: def.name, icon: def.emoji || svKindIcon(def.kind), box: new THREE.Box3(), model: undefined });
@@ -233,7 +233,7 @@ function svAreaNote(a) {
         const g = svGeo(), r = g && svAreaAt(S.x + lx, S.z + lz, svFloorY(floor) + 0.2);
         return r ? r.key : floor === 1 ? (lz < -S.d / 2 ? 'wing' : 'f1') : 'f' + floor;
       };
-      Object.values(WORKSHOP_MACHINES).forEach(d => { if (d.at && areaOf(d.at.x, d.at.z, d.floor) === a.key) add(SV_KIND[d.kind] || d.kind); });
+      Object.values(WORKSHOP_MACHINES).forEach(d => { if (d.at && !d.building && areaOf(d.at.x, d.at.z, d.floor) === a.key) add(SV_KIND[d.kind] || d.kind); });
       Object.values(WORKSHOP_STATIONS).forEach(st => {
         if (!st.local || st.world || !/bay|bench/i.test(st.label || '')) return;
         if (areaOf(st.local.x, st.local.z, st.floor || 1) === a.key && !/lift bay|assembly/i.test(st.label)) add(st.label.toLowerCase());

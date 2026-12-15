@@ -24,6 +24,7 @@ const KELO_IK = {
   edge: 0.07,                                   // heel-to-toe height difference that is a step edge, not a slope
   maxDrop: 0.45,                                // the most his hips go down for a low foot
   stepUp: 0.45, stepDown: 0.6,                  // how far a probe looks above and below his floor
+  carry: 8,                                     // riding: a grip moving slower than this (units/s) is followed, not eased
   reach: (KELO_THIGH + KELO_SHIN) * 0.985
 };
 
@@ -414,11 +415,21 @@ function keloApplyPedals(dt, ctx, legs, toLocal) {
 const _ikMh = new THREE.Matrix4(), _ikMg = new THREE.Matrix4(), _ikMgi = new THREE.Matrix4(), _ikOwnT = new THREE.Vector3();
 // A hand's reach point eased toward a world target in his own frame (gm his matrix, gmi its inverse): kept in his
 // frame from frame to frame (K.rideOwnPosL/R), taken from the world point the first frame
-function keloIkEaseOwn(K, side, target, gm, gmi, a) {
+// A grip that moves steadily on the vehicle (an oar swept by the rowing stroke, a wheel turning) is followed as it
+// moves, and only the gap left from a jump (a new target, a control set somewhere else at once) is eased: eased
+// alone, the hands trailed a rowing stroke's grips by 8-13 cm (speed / rate). A move is steady when it is slower than
+// KELO_IK.carry and close to the frame before's; anything else is a jump, eased as before.
+const _ikOwnPrev = { L: new THREE.Vector3(), R: new THREE.Vector3() }, _ikOwnD = { L: new THREE.Vector3(), R: new THREE.Vector3() }, _ikOwnDn = new THREE.Vector3();
+function keloIkEaseOwn(K, side, target, gm, gmi, a, dt) {
       const own = side === 'L' ? (K.rideOwnPosL || (K.rideOwnPosL = new THREE.Vector3())) : (K.rideOwnPosR || (K.rideOwnPosR = new THREE.Vector3()));
-      const pos = side === 'L' ? K.reachPosL : K.reachPosR, flag = 'rideOwn' + side;
-      if (!K[flag]) { own.copy(pos).applyMatrix4(gmi); K[flag] = true; }
-      own.lerp(_ikOwnT.copy(target).applyMatrix4(gmi), a);
+      const pos = side === 'L' ? K.reachPosL : K.reachPosR, flag = 'rideOwn' + side, prev = _ikOwnPrev[side];
+      _ikOwnT.copy(target).applyMatrix4(gmi);
+      if (!K[flag]) { own.copy(pos).applyMatrix4(gmi); K[flag] = true; prev.copy(_ikOwnT); _ikOwnD[side].set(0, 0, 0); }
+      const dn = _ikOwnDn.copy(_ikOwnT).sub(prev), moved = dn.length();
+      const steady = moved > 0 && moved <= KELO_IK.carry * Math.max(dt || 0, 1 / 60) && dn.distanceTo(_ikOwnD[side]) <= Math.max(0.004, 0.35 * moved);
+      _ikOwnD[side].copy(dn); prev.copy(_ikOwnT);
+      if (steady) own.add(dn);
+      own.lerp(_ikOwnT, a);
       pos.copy(own).applyMatrix4(gm);
     }
 const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion(),
@@ -467,7 +478,7 @@ function keloApplyReach(t, dt, ctx) {
       if (rawL && Number.isFinite(rawL.x)) {
         _ikReachL.copy(rawL); K.holdL = false;
         if (!K.hasReachL) { K.reachPosL.copy(_ikReachL); K.hasReachL = true; }
-        else if (ride) keloIkEaseOwn(K, 'L', _ikReachL, gm, gmi, 1 - Math.exp(-posRate * dt));
+        else if (ride) keloIkEaseOwn(K, 'L', _ikReachL, gm, gmi, 1 - Math.exp(-posRate * dt), dt);
         else K.reachPosL.lerp(_ikReachL, 1 - Math.exp(-posRate * dt));
         if (!ride) K.rideOwnL = false;
       } else if (K.hasReachL) {
@@ -478,7 +489,7 @@ function keloApplyReach(t, dt, ctx) {
       if (rawR && Number.isFinite(rawR.x)) {
         _ikReachR.copy(rawR); K.holdR = false;
         if (!K.hasReachR) { K.reachPosR.copy(_ikReachR); K.hasReachR = true; }
-        else if (ride) keloIkEaseOwn(K, 'R', _ikReachR, gm, gmi, 1 - Math.exp(-posRate * dt));
+        else if (ride) keloIkEaseOwn(K, 'R', _ikReachR, gm, gmi, 1 - Math.exp(-posRate * dt), dt);
         else K.reachPosR.lerp(_ikReachR, 1 - Math.exp(-posRate * dt));
         if (!ride) K.rideOwnR = false;
       } else if (K.hasReachR) {

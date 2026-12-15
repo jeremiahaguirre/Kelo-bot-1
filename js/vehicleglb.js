@@ -257,6 +257,8 @@ function vglbApply(wrap, file, glbRoot) {
       vglbPartNodes(glbRoot).forEach(g => {
         if (!/^mark_/.test(g.name)) return;
         (wrap.userData.anchors || (wrap.userData.anchors = {}))[g.name.slice(5)] = g.pos.clone();
+        // (and which way it faces, in the same frame: the rowboat's H-point is turned to the stern, js/kelo-cab.js)
+        (wrap.userData.anchorRot || (wrap.userData.anchorRot = {}))[g.name.slice(5)] = g.rot.clone();
         if (g.on && g.local) (wrap.userData.anchorOn || (wrap.userData.anchorOn = {}))[g.name.slice(5)] = { part: g.on, pos: g.local.pos.clone() };
       });
       wrap.userData.glbModel = file;

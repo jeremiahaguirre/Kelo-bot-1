@@ -3,6 +3,7 @@
 // for colliders and parking), their Blender GLB sits on the drawn pivots and applies with its cab anchors:
 //   - crawler dozer: Cat D6 (js/heavymodels.js D6_DIM)
 //   - motor grader: Cat 140 (CAT140_DIM)
+//   - concrete mixer truck: Mack Granite GU813 with a McNeilus 10 yd drum (js/plantmodels.js MIXER_DIM)
 
 const { describe, it, before } = require('node:test');
 const assert = require('node:assert/strict');
@@ -23,7 +24,7 @@ function documentStub() {
 }
 
 let THREE, scenes = {};
-const GLBS = ['dozer.glb', 'grader.glb'];
+const GLBS = ['dozer.glb', 'grader.glb', 'mixer.glb'];
 before(async () => {
   THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -52,12 +53,12 @@ function build(ctx, call, file) {
     m.traverse(o => { if (o.isMesh && o.visible && o.geometry) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
     const at = o => { const p = new THREE.Vector3(); o.getWorldPosition(p); return [p.x / U, p.y / U, p.z / U]; };
     const parts = {};
-    for (const k of ['blade', 'door', 'front']) if (m.userData[k] && m.userData[k].isObject3D) parts[k] = at(m.userData[k]);
+    for (const k of ['blade', 'door', 'front', 'drum', 'chute']) if (m.userData[k] && m.userData[k].isObject3D) parts[k] = at(m.userData[k]);
     const wheels = []; m.traverse(o => { if (o.userData.wheelRadius) wheels.push({ p: at(o), r: o.userData.wheelRadius / U }); });
     const seat = m.userData.seat;
     mini.scale.setScalar(s);
     const out = { min: [box.min.x / U, box.min.y / U, box.min.z / U], max: [box.max.x / U, box.max.y / U, box.max.z / U], parts, wheels,
-      seat: [seat.x / U, seat.y / U, seat.z / U], sitOffset: KELO_SIT_OFFSET / U, bladeEdge: m.userData.bladeEdge || null };
+      seat: [seat.x / U, seat.y / U, seat.z / U], drumTilt: m.userData.drum ? m.userData.drum.parent.rotation.z : null, sitOffset: KELO_SIT_OFFSET / U, bladeEdge: m.userData.bladeEdge || null };
     vglbFiles.set(${JSON.stringify(file)}, { scene: __scenes[${JSON.stringify(file)}], failed: false });
     vglbTick();
     const A = m.userData.anchors || {};
@@ -119,5 +120,31 @@ describe('heavy machines at their real size', () => {
     assert.deepEqual(warnings, []);
     assert.equal(r.glb, 'grader.glb');
     ['hpoint', 'eye', 'grip_L', 'grip_R', 'lever_L1_grip', 'lever_R4_grip', 'pedal_inch', 'pedal_brake', 'pedal_throttle', 'step_1', 'grab_L'].forEach(a => assert.ok(r.anchors.includes(a), `anchor ${a}`));
+  });
+  it('the mixer is a Mack Granite GU813 with a McNeilus drum: 113.5 in bumper to back of cab, 236 in wheelbase, the drum open end up', () => {
+    const { ctx, warnings } = context();
+    const r = build(ctx, 'mixerTruckModel()', 'mixer.glb');
+    const D = H.runInCtx(ctx, 'JSON.parse(JSON.stringify(MIXER_DIM))');
+    // the bumper face is the front of the drawn model; the bumper's rubber adds 0.03 m to Mack's 113.5 in (2.883 m)
+    assert.ok(Math.abs(r.max[0] - D.cabBack - 2.883) < 0.04, `bumper to back of cab ${(r.max[0] - D.cabBack).toFixed(3)} m`);
+    const xs = [...new Set(r.wheels.map(w => +w.p[0].toFixed(3)))].sort((a, b) => b - a);
+    assert.equal(xs.length, 3);
+    assert.ok(Math.abs(xs[0] - (xs[1] + xs[2]) / 2 - 5.994) < 0.005, `wheelbase ${(xs[0] - (xs[1] + xs[2]) / 2).toFixed(3)} m (236 in)`);
+    r.wheels.forEach(w => assert.ok(Math.abs(w.r - 0.52) < 0.005, '11R22.5 tyres'));
+    const len = r.max[0] - r.min[0];
+    assert.ok(len > 9.14 && len < 9.75, `length ${len.toFixed(2)} m (30-32 ft)`);
+    assert.ok(r.drumTilt < 0, 'the drum\'s open end (rear) is the higher one');
+    for (const k of ['drum', 'chute', 'door']) near(node('mixer.glb', k), r.parts[k], 0.01, k);
+    r.wheels.forEach(w => {
+      const n = w.p[0] > 0 ? (w.p[2] < 0 ? 'wheel_FL' : 'wheel_FR') : (w.p[0] > -3.044 ? 'wheel_R1' : 'wheel_R2') + (w.p[2] < 0 ? 'L' : 'R');
+      near(node('mixer.glb', n), w.p, 0.01, n);
+    });
+    near(node('mixer.glb', 'seat'), [r.seat[0], r.seat[1] + r.sitOffset - 0.3 / 1.6, r.seat[2]], 0.01, 'seat');
+    // the drum stays behind the cab (its front tip clear of the cab's back wall)
+    const drumBox = new THREE.Box3().setFromObject(scenes['mixer.glb'].getObjectByName('drum'), true);
+    assert.ok(drumBox.max.x < D.cabBack - 0.05, `drum front ${drumBox.max.x.toFixed(2)} m, cab back ${D.cabBack} m`);
+    assert.deepEqual(warnings, []);
+    assert.equal(r.glb, 'mixer.glb');
+    ['hpoint', 'eye', 'grip_L', 'grip_R', 'drum_grip', 'pedal_brake', 'pedal_throttle', 'step_1', 'grab_L'].forEach(a => assert.ok(r.anchors.includes(a), `anchor ${a}`));
   });
 });

@@ -35,6 +35,7 @@ const VGLB_MODELS = [
   { fn: 'rwPaverModel', file: 'paver.glb', args: 'js/roadworks.js PAVER_DIM (Cat AP555)' },
   { fn: 'rwDozerModel', file: 'dozer.glb', args: 'js/heavymodels.js hvDozerModel, D6_DIM (Cat D6)' },
   { fn: 'rwGraderModel', file: 'grader.glb', args: 'js/heavymodels.js hvGraderModel, CAT140_DIM (Cat 140)' },
+  { fn: 'mixerTruckModel', file: 'mixer.glb', args: 'js/plantmodels.js MIXER_DIM (Mack Granite GU813, McNeilus 10 yd drum)' },
   { fn: 'bicycleModel', file: 'bike.glb' },
   { fn: 'snowmobileModel', file: 'snowmobile.glb' },
   { fn: 'rowboatModel', file: 'rowboat.glb', args: 'js/gearmodels.js ROWBOAT_SCALE (Lowe V1260 length): the oars are the drawn oarL/oarR' },
@@ -473,6 +474,7 @@ if (typeof rwRollerModel === 'function') rwRollerModel = vglbWrapBuilder(rwRolle
 if (typeof rwPaverModel === 'function') rwPaverModel = vglbWrapBuilder(rwPaverModel, () => 'paver.glb');
 if (typeof rwDozerModel === 'function') rwDozerModel = vglbWrapBuilder(rwDozerModel, () => 'dozer.glb');
 if (typeof rwGraderModel === 'function') rwGraderModel = vglbWrapBuilder(rwGraderModel, () => 'grader.glb');
+if (typeof mixerTruckModel === 'function') mixerTruckModel = vglbWrapBuilder(mixerTruckModel, () => 'mixer.glb');
 if (typeof bicycleModel === 'function') bicycleModel = vglbWrapBuilder(bicycleModel, () => 'bike.glb');
 if (typeof snowmobileModel === 'function') snowmobileModel = vglbWrapBuilder(snowmobileModel, () => 'snowmobile.glb');
 if (typeof rowboatModel === 'function') rowboatModel = vglbWrapBuilder(rowboatModel, () => 'rowboat.glb');

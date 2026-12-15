@@ -417,22 +417,40 @@ function keloApplyPedals(dt, ctx, legs, toLocal) {
 const _ikMh = new THREE.Matrix4(), _ikMg = new THREE.Matrix4(), _ikMgi = new THREE.Matrix4(), _ikOwnT = new THREE.Vector3();
 // A hand's reach point eased toward a world target in his own frame (gm his matrix, gmi its inverse): kept in his
 // frame from frame to frame (K.rideOwnPosL/R), taken from the world point the first frame
-// A grip that moves steadily on the vehicle (an oar swept by the rowing stroke, a wheel turning) is followed as it
-// moves, and only the gap left from a jump (a new target, a control set somewhere else at once) is eased: eased
-// alone, the hands trailed a rowing stroke's grips by 8-13 cm (speed / rate). A move is steady when it is slower than
-// KELO_IK.carry and close to the frame before's; anything else is a jump, eased as before.
-const _ikOwnPrev = { L: new THREE.Vector3(), R: new THREE.Vector3() }, _ikOwnD = { L: new THREE.Vector3(), R: new THREE.Vector3() }, _ikOwnDn = new THREE.Vector3();
-function keloIkEaseOwn(K, side, target, gm, gmi, a, dt) {
+// A grip on a control (a wheel, an oar, a lever) goes where the control carries it: the reach point is kept in the
+// control's own frame from frame to frame, so it moves with the control, and only the gap left to the target (a new
+// target, a control changed) is eased. A carry faster than KELO_IK.carry, or a sudden start, is a jump, eased as before. (Judged from
+// the grip's moves alone, a wheel spun back to the middle after a turn, fast and slowing, did not count as steady
+// and the hands trailed its grips by up to 15 cm live, the row-crop tractor; eased alone, a rowing stroke's by 8-13.)
+// Without a control the old way stays: a move slower than KELO_IK.carry and close to the frame before's is followed.
+const _ikOwnPrev = { L: new THREE.Vector3(), R: new THREE.Vector3() }, _ikOwnD = { L: new THREE.Vector3(), R: new THREE.Vector3() }, _ikOwnDn = new THREE.Vector3(),
+  _ikObjLoc = { L: new THREE.Vector3(), R: new THREE.Vector3() }, _ikObjOf = { L: null, R: null }, _ikObjCarry = { L: 0, R: 0 }, _ikCarry = new THREE.Vector3();
+function keloIkEaseOwn(K, side, target, gm, gmi, a, dt, obj) {
       const own = side === 'L' ? (K.rideOwnPosL || (K.rideOwnPosL = new THREE.Vector3())) : (K.rideOwnPosR || (K.rideOwnPosR = new THREE.Vector3()));
       const pos = side === 'L' ? K.reachPosL : K.reachPosR, flag = 'rideOwn' + side, prev = _ikOwnPrev[side];
       _ikOwnT.copy(target).applyMatrix4(gmi);
-      if (!K[flag]) { own.copy(pos).applyMatrix4(gmi); K[flag] = true; prev.copy(_ikOwnT); _ikOwnD[side].set(0, 0, 0); }
-      const dn = _ikOwnDn.copy(_ikOwnT).sub(prev), moved = dn.length();
-      const steady = moved > 0 && moved <= KELO_IK.carry * Math.max(dt || 0, 1 / 60) && dn.distanceTo(_ikOwnD[side]) <= Math.max(0.004, 0.35 * moved);
+      const fresh = !K[flag];
+      if (fresh) { own.copy(pos).applyMatrix4(gmi); K[flag] = true; prev.copy(_ikOwnT); _ikOwnD[side].set(0, 0, 0); }
+      const dn = _ikOwnDn.copy(_ikOwnT).sub(prev), moved = dn.length(), cap = KELO_IK.carry * Math.max(dt || 0, 1 / 60);
+      if (obj && obj.matrixWorld) {
+        // (carried by the control since last frame, in his frame; a new control or a fresh reach starts from here)
+        if (!fresh && _ikObjOf[side] === obj) {
+          _ikCarry.copy(_ikObjLoc[side]).applyMatrix4(obj.matrixWorld).applyMatrix4(gmi);
+          // (a control that was still and is suddenly somewhere else, a wheel set straight in one frame, is a jump:
+          // it may speed up by about a centimetre a frame, or double)
+          const c = _ikCarry.distanceTo(own);
+          if (c <= cap && c <= 2 * _ikObjCarry[side] + 0.03) own.copy(_ikCarry);
+          _ikObjCarry[side] = c;
+        } else _ikObjCarry[side] = 0;
+      } else {
+        const steady = moved > 0 && moved <= cap && dn.distanceTo(_ikOwnD[side]) <= Math.max(0.004, 0.35 * moved);
+        if (steady) own.add(dn);
+      }
       _ikOwnD[side].copy(dn); prev.copy(_ikOwnT);
-      if (steady) own.add(dn);
       own.lerp(_ikOwnT, a);
       pos.copy(own).applyMatrix4(gm);
+      _ikObjOf[side] = obj || null;
+      if (obj && obj.matrixWorld) _ikObjLoc[side].copy(pos).applyMatrix4(_ikMh.copy(obj.matrixWorld).invert());
     }
 const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion(),
   _ikReachL = new THREE.Vector3(), _ikReachR = new THREE.Vector3();
@@ -480,7 +498,7 @@ function keloApplyReach(t, dt, ctx) {
       if (rawL && Number.isFinite(rawL.x)) {
         _ikReachL.copy(rawL); K.holdL = false;
         if (!K.hasReachL) { K.reachPosL.copy(_ikReachL); K.hasReachL = true; }
-        else if (ride) keloIkEaseOwn(K, 'L', _ikReachL, gm, gmi, 1 - Math.exp(-posRate * dt), dt);
+        else if (ride) keloIkEaseOwn(K, 'L', _ikReachL, gm, gmi, 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.ol);
         else K.reachPosL.lerp(_ikReachL, 1 - Math.exp(-posRate * dt));
         if (!ride) K.rideOwnL = false;
       } else if (K.hasReachL) {
@@ -491,7 +509,7 @@ function keloApplyReach(t, dt, ctx) {
       if (rawR && Number.isFinite(rawR.x)) {
         _ikReachR.copy(rawR); K.holdR = false;
         if (!K.hasReachR) { K.reachPosR.copy(_ikReachR); K.hasReachR = true; }
-        else if (ride) keloIkEaseOwn(K, 'R', _ikReachR, gm, gmi, 1 - Math.exp(-posRate * dt), dt);
+        else if (ride) keloIkEaseOwn(K, 'R', _ikReachR, gm, gmi, 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.or);
         else K.reachPosR.lerp(_ikReachR, 1 - Math.exp(-posRate * dt));
         if (!ride) K.rideOwnR = false;
       } else if (K.hasReachR) {

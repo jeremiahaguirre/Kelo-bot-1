@@ -1016,7 +1016,7 @@ function keloDigActFor(obj) {
 
 // Driving / rowing: hands on the steering wheel's rim, or on the rowboat's oar grips
 // (vehicles.js passes { wheel } or { oarL, oarR }). Read by js/kelo-ik.js.
-const _kcWl = new THREE.Vector3(), _kcWr = new THREE.Vector3(), _kcRide = { l: null, r: null };
+const _kcWl = new THREE.Vector3(), _kcWr = new THREE.Vector3(), _kcRide = { l: null, r: null, ol: null, or: null };
 function keloClipRideReach() {
       const C = keloClip, cur = C.cur;
       if (!cur || (cur.A.name !== 'drive' && cur.A.name !== 'row' && cur.A.name !== 'scoot') || cur.phase !== 'loop') return null;
@@ -1029,6 +1029,7 @@ function keloClipRideReach() {
         };
         _kcRide.l = pt(opts.gripL, _kcWl);
         _kcRide.r = pt(opts.gripR, _kcWr);
+        _kcRide.ol = _kcRide.l && opts.gripL; _kcRide.or = _kcRide.r && opts.gripR;
         if (_kcRide.l || _kcRide.r) return _kcRide;
       }
       if (opts && (opts.oarL || opts.oarR)) {
@@ -1041,6 +1042,7 @@ function keloClipRideReach() {
         };
         _kcRide.l = grip(opts.oarL, _kcWl);
         _kcRide.r = grip(opts.oarR, _kcWr);
+        _kcRide.ol = _kcRide.l && opts.oarL; _kcRide.or = _kcRide.r && opts.oarR;
         if (_kcRide.l || _kcRide.r) return _kcRide;
       }
       const wh = opts && opts.wheel;
@@ -1049,6 +1051,7 @@ function keloClipRideReach() {
       // (the wheel models are tipped 0.5 about their own x; these two points sit level with each other)
       _kcRide.r = wh.localToWorld(_kcWr.set(0.998 * r, -0.148 * r, 0));
       _kcRide.l = wh.localToWorld(_kcWl.set(-0.666 * r, 0.762 * r, 0));
+      _kcRide.ol = _kcRide.or = wh;
       return _kcRide;
     }
 

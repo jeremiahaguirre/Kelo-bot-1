@@ -236,12 +236,13 @@ function svFillDynamic(floor) {
       const d = shopVisit.dyn;
       let n = 0;
       const fy = svFloorY(floor);
-      if (keloGroup && Math.abs(keloGroup.position.y - fy) < 1.6) { d[n].x = keloGroup.position.x; d[n].z = keloGroup.position.z; d[n].r = 0.45; n++; }
+      if (keloGroup && Math.abs(keloGroup.position.y - fy) < 1.6 && svPtIn(keloGroup.position.x, keloGroup.position.z, shopVisit.geo.rects[floor])) { d[n].x = keloGroup.position.x; d[n].z = keloGroup.position.z; d[n].r = 0.45; n++; }
       const vs = state.vehicles || [];
       for (let i = 0; i < vs.length && n < d.length; i++) {
         const v = vs[i], m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
         const x = m ? m.position.x : v.x, z = m ? m.position.z : v.z, y = m ? m.position.y : WORKSHOP_PAD_Y;
-        if (!Number.isFinite(x) || Math.abs(y - fy) > 1.6 || Math.abs(x - shopVisit.x) > 40 || Math.abs(z - shopVisit.z) > 40) continue;
+        // (only what stands on your floor, inside: a car parked outside the wall is not in your way)
+        if (!Number.isFinite(x) || Math.abs(y - fy) > 1.6 || Math.abs(x - shopVisit.x) > 40 || Math.abs(z - shopVisit.z) > 40 || !svPtIn(x, z, shopVisit.geo.rects[floor])) continue;
         d[n].x = x; d[n].z = z; d[n].r = /fork ?lift/i.test(v.name) ? 0.95 : v.kind === 'bike' ? 0.6 : 1.3;
         n++;
       }
@@ -360,11 +361,8 @@ function svAreaNote(a) {
         if (n('parking')) add('parking');
         add('bridge crane');
       }
-      if (a.bld === 'north') {
-        if (!bits.length) add('empty storey');
-        add('stair');
-        add('20 t freight lift');
-      }
+      // (an empty storey of the north building: what you can do there is take the stair or the lift)
+      if (a.bld === 'north' && !bits.length) { add('empty storey'); add('stair'); add('20 t freight lift'); }
       if (a.key === 'hall' && typeof GARAGE_HALL_BAYS !== 'undefined') {
         const kind = { through: 'drive-through bay', pit: 'service pit', lift: 'heavy lift', wash: 'wash bay' };
         GARAGE_HALL_BAYS.forEach(bay => add(kind[bay.kind] || bay.kind));
@@ -385,9 +383,11 @@ function svAreaNote(a) {
 // A machine's kind for the notes; the north building's CNC machines are routers (floor 4) and the
 // gantry mill (floor 1), named as such
 function svKindLabel(d) {
-      if (d.building === 'north' && d.kind === 'cnc') return d.zone === 'B' ? 'CNC routers' : 'gantry mill';
+      if (d.building === 'north' && d.kind === 'cnc') return d.zone === 'B' ? 'CNC routers' : 'Gantry mill';
       return SV_KIND[d.kind] || d.kind;
     }
+
+function svCap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
 function svKindIcon(kind) {
       return { printer: '🖨️', post: '🧽', cnc: '🛠️', electronics: '🔌', garage: '🚗', glass: '🔥', wood: '🪵' }[kind] || '⚙️';
@@ -1084,7 +1084,9 @@ function shopVisitFrame(dt) {
         if (len > 0.01) {
           const sp = (v.shift ? SV_RUN : SV_WALK) * dt, sy = Math.sin(v.yaw), cy = Math.cos(v.yaw);
           const ox = v.x, oz = v.z;
-          svMove((sy * fwd - cy * side) * sp, (cy * fwd + sy * side) * sp);
+          // (in steps of at most 0.2 units: on a slow frame one big step would be refused at a wall it overshoots)
+          const mx = (sy * fwd - cy * side) * sp, mz = (cy * fwd + sy * side) * sp, ns = Math.min(30, Math.ceil(Math.hypot(mx, mz) / 0.2));
+          for (let i = 0; i < ns; i++) svMove(mx / ns, mz / ns);
           moving = Math.hypot(v.x - ox, v.z - oz) / Math.max(dt, 1e-3);
         }
         svCheckZones();
@@ -1229,6 +1231,10 @@ function shopVisitOpenChooser(x, y) {
         const a = SV_AREAS.find(ar => ar.key === b.getAttribute('data-sv-area')), n = b.querySelector('.sv-choice-note');
         if (a && n) { try { n.textContent = svAreaNote(a); } catch (e) { n.textContent = a.note; } }
       });
+      // (on a phone the stats card is at the top, above this panel: the list starts under it and scrolls)
+      const vw0 = window.innerWidth, card = vw0 <= 640 ? document.getElementById('worldClockText')?.closest('.pointer-events-auto') : null;
+      const cr = card && card.getBoundingClientRect(), top0 = cr && cr.height ? cr.bottom + 6 : 8;
+      el.style.maxHeight = `${Math.max(240, window.innerHeight - top0 - 8)}px`;
       el.classList.remove('hidden');
       const vw = window.innerWidth, vh = window.innerHeight, r = el.getBoundingClientRect();
       if (Number.isFinite(x) && Number.isFinite(y) && vw > 640) {
@@ -1236,7 +1242,7 @@ function shopVisitOpenChooser(x, y) {
         el.style.top = `${Math.max(8, Math.min(vh - r.height - 8, y - 20))}px`;
       } else {
         el.style.left = `${Math.max(8, (vw - r.width) / 2)}px`;
-        el.style.top = `${Math.max(8, (vh - r.height) / 2)}px`;
+        el.style.top = `${Math.max(top0, (vh - r.height) / 2)}px`;
       }
       shopVisit.chooserReturn = document.activeElement;
       el.querySelector('[data-sv-area]')?.focus({ preventScroll: true });
@@ -1304,7 +1310,7 @@ function svBuildDom() {
               const list = SV_AREAS.filter(a => a.bld === k);
               // (a building with one area is its own button; the others get a heading over their areas)
               return (list.length > 1 ? `<div class="sv-choice-group" role="presentation">${e(b.icon)} ${e(b.name)}</div>` : '')
-                + list.map(a => `<button type="button" data-sv-area="${e(a.key)}" class="sv-choice"><span class="sv-choice-icon" aria-hidden="true">${e(a.icon)}</span><span class="min-w-0"><span class="sv-choice-name">${e(a.name)}</span><span class="sv-choice-note">${e(a.note)}</span></span></button>`).join('');
+                + list.map(a => `<button type="button" data-sv-area="${e(a.key)}" class="sv-choice"><span class="sv-choice-icon" aria-hidden="true">${e(a.icon)}</span><span class="min-w-0"><span class="sv-choice-name">${e(svCap(a.name.replace(b.name + ', ', '')))}</span><span class="sv-choice-note">${e(a.note)}</span></span></button>`).join('');
             }).join('')}
           </div>
         </div>

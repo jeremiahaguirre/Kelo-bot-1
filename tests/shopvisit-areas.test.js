@@ -72,7 +72,7 @@ describe('Visit the Workshop: the chooser matches what is built', () => {
     const r = JSON.parse(run(`JSON.stringify(Object.fromEntries(SV_AREAS.map(a => [a.key, { live: svAreaNote(a), fixed: a.note }])))`));
     assert.doesNotMatch(r.f1.fixed, /router|taurus/i, 'floor 1 no longer has the routers or the Taurus');
     assert.doesNotMatch(r.f1.live, /CNC/, 'no CNC machine is on Workshop floor 1');
-    assert.match(r.n1.live, /gantry mill/);
+    assert.match(r.n1.live, /gantry mill/i);
     assert.match(r.n1.live, /3D printing/);
     assert.match(r.n4.live, /CNC routers/);
     assert.match(r.n4.live, /3D printing/);

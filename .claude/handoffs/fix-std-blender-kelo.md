@@ -1,26 +1,26 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
 Branch fix/std-blender-kelo (draft PR #141), head after this note; main merged at 192022c (buildings branch). Adult/model switches still OFF.
-Live proofs need a LOCAL trial: kelo + origin/fix/std-vehicles2 + origin/fix/std-blender-vehicles (b309e7b). Conflicts: driving.js (take vehicles2's DRV_WIDTH_M block, set tandemroller 1.31); vehicles.js boat oars (take vehicles2's `rs.oarNext` lines); GEMINI.md (any side). Never push it.
+Live proofs need a LOCAL trial: kelo + origin/fix/std-vehicles2 + origin/fix/std-blender-vehicles (b309e7b). Conflicts: driving.js (take vehicles2's DRV_WIDTH_M block, set tandemroller 1.31); vehicles.js boat oars (keep vehicles2's `rs.oarNext` lines); GEMINI.md (any side). Never push it.
 Do not touch driveVehicle, js/manoeuvre.js, js/driving.js, machinepark.js, vehicles.js (driving machine).
 
-Done (2026-12-15, machine #10; live = trial, free will paused, 0 page errors every run)
-- Rowboat rowed facing the stern (Jeremiah: "Face the back like a real rower"). fix/std-blender-vehicles aef1eaa: rowboat.py + GLB + drawn js/gearmodels.js rowboat: oarlocks 0.33 m (13 in, Small Craft Advisor 'Fixed Seat Rowing Geometry') aft of the rowing thwart, grips 0.40 m sternward of his hips at +-0.20 m, foot brace 0.6 m aft, 7.5 ft oars (ROWBOAT_OAR), mark_hpoint/eye turned to the stern; new test 'Kelo-1 rows facing the stern' fails on the old GLB. b309e7b: js/vehicleglb.js keeps mark facings (userData.anchorRot).
-- 963e507 js/kelo-cab.js: C.face/C.fwd/C.right from anchorRot.hpoint; seat yaw, feet, slide, turn in/out use them. kelo-cab test: rowboat in CABS (skipped while this branch has the old rowboat.glb; with the new one: hands/feet 0.0 cm, facing ok; without 963e507 hand 30.6 cm off). Harness sets anchorRot; sides measured along C.right.
-- js/vehicles.js needs no change: on the drive the sweep goes +0.42 -> -0.42 and pulls the handles toward the bow (his chest).
-- Live (scripts/live-row.cjs, EYES=1, 2 runs): crossed 0/455, faceDotBoatX -1 always, bow first 407/407, drive grip to bow 156 vs 9, Eyes view dot bow -0.97/-0.86 median, palm-grip L 0.1/4.5 R 0.3/5.8 cm.
-- Canoe/kayak (VEH=Canoe|Kayak): face +1 (bow); canoe gaps 0.1/0.4, 0.3/2.7; kayak 0.1/1.4. Canoe 'crossed' 273/273 is the top hand over the paddle side (real J-stroke stance), not crossed arms. First run of each: "I can't get over to the Canoe from here" (driving machine).
-- 362448e station platform test follows main's stairs (run/2), was the old 12-unit ramp.
+Done (2026-12-15, machine #11; live = trial, free will paused, 0 page errors every run)
+- 4d26bb5 js/kelo-ik.js keloIkEaseOwn + js/kelo-clips.js keloClipRideReach (.ol/.or): a riding hand's reach point is carried by the control it holds (kept in the control's frame); only a jump or a sudden start (carry > 2x last + 1.9 cm, or > KELO_IK.carry) is eased. Cause found live: the row-crop wheel spins back fast after a turn and the eased point lagged (lag 15 = hand gap 15).
+  kelo-cab test: new "spun back to the middle" phase, 3.0-6.5 cm without, 0.0-1.4 with; 26/26 (6 skipped, GLBs not on this branch).
+  Live row-crop hands max: 15.0 before; 12.7 with 4d26bb5; 5.2-5.5 (3 runs) with 4d26bb5 + a vehicles.js change (wheel turned before his pose, like boatOarsBeforePose) sent as an exact diff to the driving machine (session_014qc4kJjQbPTuKYXmQkeaVw). The residual was one frame of order (gmove).
+- 0e977fd scripts/live-balloon.cjs (new probe) and a kelo-cab assert: feet on pedals at a truck's speed (0.0 cm, all cabs).
 
 Next
-1. Row-crop: hands ~15 cm off the wheel at speed ~1.4 near the end of a drive (2 of 6 runs; grips 24-41 cm inside reach, reach weight 1, act 'live check'); the probe now prints lag (eased reach point vs grip) and gmove: catch it again and see if lag ~15 (easing) or ~0 (arm solve).
-2. Row-crop feet 9.5-14.7 cm off reachable pedals (legPast -12/-18) at 6.9-7.6 u/s, both times during "Found a Concrete & Asphalt Plant" (a discovery): check what poses the legs after keloApplyPedals then (emote?).
-3. Hot-air balloon mount/dismount not measured.
+1. Hot-air balloon (measured, 2 runs, scripts/live-balloon.cjs): (a) soles 6.1 cm median / 11.2 max BELOW the basket floor (mark_stand) while flying, root 0.1 cm across: lift his root (find where motion.js/kelo seats a balloon rider: grep riding root offset for balloons); (b) first boarding frame moves a foot 20-28 cm and the right hand 14-16 cm (snap at 'in' start); (c) hands never on the blast-valve/vent grips (117-148 cm): balloon.glb has mark_blast_grip, mark_vent_grip, mark_stand, mark_step_1, mark_grab_1 but js/kelo-cab.js only takes cabs with mark_hpoint -> add a standing-basket path (stand, grips, step, grab). Each with a failing-first test in tests/kelo-cab.test.js.
+2. Row-crop throttle foot: steady 5.5-5.7 cm off pedalT at sp ~1.6 live (every run, legPast -1.8/-17.9) vs 0.0 in the sandbox. Something poses the leg after keloApplyPedals live; wrapping window.keloApplyPedals from page.evaluate never ran (PG stayed unset, both _site and raw root) - unverified why; try instrumenting inside js/kelo-ik.js behind a window flag on the trial only.
+3. Old item 2 (feet 9.5-14.7 cm during "Found a Concrete & Asphalt Plant"): NOT reproduced in 7 runs, 3 with noticeNewPlaces() fired mid-drive at loop frame 60/150/400 (feet max 5.5-5.7). Note: the probe's driveVehicle runs without isBusy, so noticeNewPlaces can hijack a drive (one run ended early with the discovery speech) - a probe artifact unless a real caller drives with isBusy false.
 
 Open findings (for others)
-- tests/drive-board-heading.test.js fails on this branch alone (fix lives on fix/std-vehicles2; passes on the trial).
-- Driving machine: boats parked mid-lake: he gets out into the water ("Blub! The water's over my head"); boats/row-crop sometimes unreachable on the first try ("I can't get over to..."); drives return false.
+- Driving machine: balloon run 1, getting out he moved 34.8 m in one 17 ms frame (driveVehicle returned undefined; balloon drifts with the wind) - a teleport; run 2 drive returned false. Steering: steerWant jumps (reverse-leg sign flip / moving toggle) so dampTo starts the wheel at full speed in a frame (grip 0.8 -> 8.2 cm/frame).
+- tests/drive-board-heading.test.js fails on this branch alone (fix on fix/std-vehicles2).
+- Earlier: boats parked mid-lake, "I can't get over to...", drives returning false (driving machine).
 
 Commands
-- node --test tests/kelo-cab.test.js ; npm run test:affected (73 files; only drive-board-heading fails, pre-existing)
-- Trial: npm run build:site; EYES=1 node scripts/live-row.cjs _site 2 ; VEH=Canoe node scripts/live-row.cjs _site 2 ; WORST=1 node scripts/live-cabs.cjs "Row-Crop Tractor"
+- node --test tests/kelo-cab.test.js ; npm run test:affected (11 files passed at 4d26bb5)
+- Trial: npm run build:site; WORST=1 node scripts/live-cabs.cjs "Row-Crop Tractor" ; node scripts/live-balloon.cjs 2
+- The trial copy of live-cabs.cjs had extra GT/NOTICE/RAW env hooks (not committed): GT=1 prints per-frame [i, gmove, lag]; NOTICE=<frame> fires noticeNewPlaces at that loop frame.

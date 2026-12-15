@@ -77,7 +77,7 @@ describe('Kelo\'s soles on the drawn surface', () => {
       for (const r of KELO_ROADS) roadSamples(r, 3.1).forEach(p => {
         for (let o = -r.w / 2 - 1.0; o <= r.w / 2 + 1.0; o += 0.41) {
           const x = p.x + p.nx * o, z = p.z + p.nz * o, R = Math.max(rayTop(x, z), getIslandGroundHeight(x, z));
-          const bare = getIslandGroundHeight(x, z) - R; S.bare.n++; S.bare.sum += Math.abs(bare); if (bare < S.bare.worst) S.bare.worst = bare;
+          const bare = getIslandGroundHeight(x, z) - R; S.bare.n++; S.bare.sum += Math.abs(bare); if (bare < -0.01) S.bare.under = (S.bare.under || 0) + 1; if (bare < S.bare.worst) S.bare.worst = bare;
           add(S.root, keloFloorAt(x, z), R, x, z);
           add(S.foot, keloIkGroundAt(x, z, 0), R, x, z);
         }
@@ -86,8 +86,12 @@ describe('Kelo\'s soles on the drawn surface', () => {
       return JSON.stringify(S);
     })()`));
     assert.ok(r.root.n > 4000, 'points measured: ' + r.root.n);
-    // the bare ground really is under the drawn roads (what the feet used to stand on)
-    assert.ok(r.bare.mean > 0.04 && r.bare.worst < -0.15, `bare ground below the roads: mean ${r.bare.mean.toFixed(4)}, worst ${r.bare.worst.toFixed(3)}`);
+    // the bare ground really is under the drawn roads (what the feet used to stand on): over 1 cm below the drawn top
+    // at a third of the points at least, 15 cm at the worst. (Measured 2026-12-15: before fix/station-roads 63 % of
+    // 20681 points, mean 0.045 u; with its 8 m lanes and bridge roads on main 49 % of 25232, mean 0.034 u, worst
+    // -0.324 u both times: the wider lanes add points where the road lies flush, so the mean alone fell under the old 0.04)
+    assert.ok((r.bare.under || 0) > r.bare.n / 3 && r.bare.mean > 0.025 && r.bare.worst < -0.15,
+      `bare ground below the roads: ${r.bare.under || 0} of ${r.bare.n} points over 1 cm under, mean ${r.bare.mean.toFixed(4)}, worst ${r.bare.worst.toFixed(3)}`);
     for (const k of ['root', 'foot']) {
       assert.ok(Math.abs(r[k].worst) <= 0.001, `${k}: worst gap ${(r[k].worst / 1.6 * 100).toFixed(2)} cm at ${JSON.stringify(r[k].at)}`);
       assert.ok(r[k].mean <= 0.0002, `${k}: mean gap ${r[k].mean}`);

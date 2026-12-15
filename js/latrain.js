@@ -2,8 +2,10 @@
 // The LA line's train: a modern two-car electric commuter train (made-up livery, "Valley–LA Line"),
 // built only when a trip starts (state.unlockedFeatures.laExpansion on) and thrown away after.
 //
-// Scale: 1.6 world units = 1 metre, like the rest of the world. Each car is 15 m long and 2.9 m wide,
-// its floor 1.1 m above the rail (level with the platforms), 2.2 m of headroom inside.
+// Scale: 1.6 world units = 1 metre, like the rest of the world. Each car is 22.4 m long and 2.9 m wide,
+// its floor 1.1 m above the rail (level with the platforms), 2.2 m of headroom inside. Real size: a two-car
+// single-deck electric commuter unit like the Stadler FLIRT (two-car FLIRT Akku datasheet: 45.7 m over
+// both cars, 2.82 m wide), so 22.4 m a car; two sliding doors a side near the car's quarter points.
 //
 // Car frame (each car's own group): +x is forward (towards the front of the train), +z is the car's
 // right side, y = 0 is the top of the rail. The train's group has the two cars; laTrainPlace() puts
@@ -16,10 +18,12 @@
 //   laTrainPlace(train, path, s)      the front of the train at distance s along a path
 
 const LA_U = 1.6;                       // world units per metre
-const LA_CAR = { len: 24, w: 4.64, floor: 1.76, inside: 3.5, gap: 0.8, doorX: 6.2, doorW: 2.24, doorH: 3.1 };
+const LA_CAR = { len: 35.8, w: 4.64, floor: 1.76, inside: 3.5, gap: 0.8, doorX: 10.4, doorW: 2.24, doorH: 3.1 };
 const LA_SEAT_H = 0.69;                 // seat top above the floor (the town's chairs are the same height)
 const LA_SEAT_Z = [1.06, 1.82];         // aisle and window seat centres, either side of the middle
-const LA_BAYS = [-9.1, -2.8, 0, 2.8, 9.1];  // the middle of each bay of face-to-face seats (car x)
+// the middle of each bay of face-to-face seats (car x): five between the doors, two beyond each door
+// (the outermost one only at a car's gangway end: laBuildCar drops bays that would run into the cab)
+const LA_BAYS = [-16.0, -13.5, -5.6, -2.8, 0, 2.8, 5.6, 13.5, 16.0];
 
 // One set of materials for every train (built once)
 let laTrainMats = null;
@@ -222,14 +226,14 @@ function laBuildCar(cab, label) {
         doors.forEach(d => laBox(g, C.doorW + 0.3, 0.06, 0.02, M.accent, d, F + C.doorH + 0.08, z + sd * 0.07));
       });
       // Underframe equipment boxes
-      [-3.2, 0, 3.2].forEach(ux => laBox(g, 2.0, 0.45, W - 0.9, M.bogie, ux, 0.72, 0));
+      [-7.5, -3.2, 0, 3.2, 7.5].forEach(ux => laBox(g, 2.0, 0.45, W - 0.9, M.bogie, ux, 0.72, 0));
       // Roof (a low curve), rooftop HVAC pods, pantograph, and the ceiling with two light strips
       const roofGeo = new THREE.CylinderGeometry(hw, hw, L, 20, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.22, 1);
       const roof = new THREE.Mesh(roofGeo, M.roof);
       roof.position.set(0, top, 0);
       roof.castShadow = true;
       g.add(roof);
-      [-5.5, 5.5].forEach(hx => { laBox(g, 3.2, 0.34, 2.2, M.roof, hx, top + 0.62, 0); laBox(g, 2.2, 0.06, 1.4, M.under, hx, top + 0.8, 0, { shadow: false }); });
+      [-8.5, 8.5].forEach(hx => { laBox(g, 3.2, 0.34, 2.2, M.roof, hx, top + 0.62, 0); laBox(g, 2.2, 0.06, 1.4, M.under, hx, top + 0.8, 0, { shadow: false }); });
       if (cab > 0) {
         laBox(g, 1.6, 0.14, 1.4, M.under, -1.5, top + 0.54, 0);
         laBox(g, 1.8, 0.06, 0.08, M.rail, -1.5, top + 0.92, 0.5, { rz: 0.35 });
@@ -283,9 +287,10 @@ function laBuildCar(cab, label) {
       });
       // Seats: bays of four facing four (two each side of the aisle, two rows facing each other)
       const seats = [];
-      const pass0 = cab ? Math.min(Math.abs(cabEnd) - 0.3, half - 0.4) : half - 0.4;
+      // (a bay runs to 1.4 either side of its middle: up to the cab wall at the cab end, the gangway at the other)
+      const passCab = cab ? Math.min(Math.abs(cabEnd) - 0.3, half - 0.4) : half - 0.4;
       LA_BAYS.forEach(c => {
-        if (Math.abs(c) + 1.4 > pass0) return;
+        if (Math.abs(c) + 1.4 > (c * cab > 0 ? passCab : half - 0.4)) return;
         [-1, 1].forEach(dir => {
           // dir: the way the row faces (+x or -x); its cushion is 0.8 from the bay's middle
           const rx = c - dir * 0.8;

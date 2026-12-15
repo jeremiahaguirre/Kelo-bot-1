@@ -509,6 +509,80 @@ function flOnFloor(p) {
       return flFloorRects.some(r => p.x > r[0] && p.x < r[1] && p.z > r[2] && p.z < r[3]);
     }
 
+// The planner's speed (a pose is checked hundreds of thousands of times on a long leg). The floor is cut into
+// cells FL_CELL across; a cell is clear when a disk round it (its half diagonal) is wholly on the floor and
+// at least the margin off every obstacle near it. A sample of a pose that falls in a clear cell needs no
+// floor test or probe, and a pose whose whole box (with the margin where it counts) is on clear cells needs
+// no samples at all: distances are true distances, so the answer is the same, only sooner. The cells are
+// worked out a tile (FL_TILE x FL_TILE cells) at a time, the first time the planner reaches it, each tile
+// with a summed table of the cells that are not clear (so a box is counted at once).
+const FL_CELL = 0.2, FL_TILE = 32;
+function flCells(x0, z0, x1, z1, clearAt) {
+      return { x0, z0, nx: Math.ceil((x1 - x0) / FL_CELL), nz: Math.ceil((z1 - z0) / FL_CELL), tiles: new Map(), clearAt };
+    }
+function flTile(cells, ti, tj) {
+      const key = ti * 65536 + tj;
+      let t = cells.tiles.get(key);
+      if (!t) {
+        const T = FL_TILE, ok = new Uint8Array(T * T), bad = new Int32Array((T + 1) * (T + 1));
+        for (let a = 0; a < T; a++) for (let b = 0; b < T; b++) {
+          const i = ti * T + a, j = tj * T + b;
+          ok[a * T + b] = i < cells.nx && j < cells.nz && cells.clearAt(cells.x0 + (i + 0.5) * FL_CELL, cells.z0 + (j + 0.5) * FL_CELL, FL_CELL * Math.SQRT1_2) ? 1 : 0;
+          bad[(a + 1) * (T + 1) + b + 1] = 1 - ok[a * T + b] + bad[a * (T + 1) + b + 1] + bad[(a + 1) * (T + 1) + b] - bad[a * (T + 1) + b];
+        }
+        t = { ok, bad };
+        cells.tiles.set(key, t);
+      }
+      return t;
+    }
+// (is the cell a point is in clear)
+function flCellOk(cells, x, z) {
+      const i = Math.floor((x - cells.x0) / FL_CELL), j = Math.floor((z - cells.z0) / FL_CELL);
+      if (i < 0 || j < 0 || i >= cells.nx || j >= cells.nz) return false;
+      return flTile(cells, Math.floor(i / FL_TILE), Math.floor(j / FL_TILE)).ok[(i % FL_TILE) * FL_TILE + j % FL_TILE] === 1;
+    }
+// Is the box round a truck's rectangle (u0..u1 along it, hw each side, at x, z heading f; sd its side) all
+// on clear cells?
+function flHullOnCells(cells, x, z, f, sd, u0, u1, hw) {
+      if (!cells) return false;
+      let ax = Infinity, bx = -Infinity, az = Infinity, bz = -Infinity;
+      for (const u of [u0, u1]) for (const v of [-hw, hw]) {
+        const px = x + f.x * u + sd.x * v, pz = z + f.z * u + sd.z * v;
+        ax = Math.min(ax, px); bx = Math.max(bx, px); az = Math.min(az, pz); bz = Math.max(bz, pz);
+      }
+      const i0 = Math.floor((ax - cells.x0) / FL_CELL), i1 = Math.floor((bx - cells.x0) / FL_CELL) + 1;
+      const j0 = Math.floor((az - cells.z0) / FL_CELL), j1 = Math.floor((bz - cells.z0) / FL_CELL) + 1;
+      if (i0 < 0 || j0 < 0 || i1 > cells.nx || j1 > cells.nz) return false;
+      const T = FL_TILE, W = T + 1;
+      for (let ti = Math.floor(i0 / T); ti <= Math.floor((i1 - 1) / T); ti++) for (let tj = Math.floor(j0 / T); tj <= Math.floor((j1 - 1) / T); tj++) {
+        const b = flTile(cells, ti, tj).bad;
+        const a0 = Math.max(i0, ti * T) - ti * T, a1 = Math.min(i1, ti * T + T) - ti * T, b0 = Math.max(j0, tj * T) - tj * T, b1 = Math.min(j1, tj * T + T) - tj * T;
+        if (b[a1 * W + b1] - b[a0 * W + b1] - b[a1 * W + b0] + b[a0 * W + b0] !== 0) return false;
+      }
+      return true;
+    }
+// The Workshop's own floor (its areas, flOnFloor), in the Workshop's frame (made again if the areas change)
+let flFloorCells = null;
+function flFloorCellsGet() {
+      flOnFloor({ x: 1e9, z: 1e9 });
+      if (flFloorCells && flFloorCells.rects === flFloorRects) return flFloorCells;
+      const R = flFloorRects;
+      flFloorCells = flCells(Math.min(...R.map(q => q[0])), Math.min(...R.map(q => q[2])), Math.max(...R.map(q => q[1])), Math.max(...R.map(q => q[3])),
+        (cx, cz, r) => R.some(q => cx - r > q[0] && cx + r < q[1] && cz - r > q[2] && cz + r < q[3]));
+      flFloorCells.rects = R;
+      return flFloorCells;
+    }
+// A floor outside or upstairs (a floor test with a box and a disk test: the paved ground, flPaved; an upper
+// floor, northFloorOn) against an obstacle list (flWorldPrep), kept with the list
+function flClearCells(prep, onFloor) {
+      const memo = prep.cells || (prep.cells = new Map());
+      if (!memo.has(onFloor)) {
+        const bx = onFloor.box;
+        memo.set(onFloor, bx ? flCells(bx.x0, bx.z0, bx.x1, bx.z1, (cx, cz, r) => onFloor.disk(cx, cz, r) && prep.near(cx, cz).every(o => obstacleProbe(o, cx, cz).d >= r + FL_MARGIN)) : null);
+      }
+      return memo.get(onFloor);
+    }
+
 // Obstacles bucketed on a 2-unit grid, so a pose only looks at the ones within its reach
 function flPrep(circles) {
       if (circles.__near) return circles;
@@ -538,8 +612,9 @@ function forkliftPoseHit(q, circles, loaded) {
           if (Math.hypot(u - cu, v - cv) < c.r + FL_MARGIN - 1e-6) return `${c.contents ? (c.what || 'something parked') : 'a wall or a machine'} at (${c.x.toFixed(1)}, ${c.z.toFixed(1)})`;
         }
       }
-      const M = FL_MARGIN;
-      for (const [r0, r1, rh] of rects) {
+      const M = FL_MARGIN, fc = flFloorCellsGet();
+      const hwAll = Math.max(...rects.map(r => r[2])) + M, uLo = Math.min(...rects.map(r => r[0])) - M, uHi = Math.max(...rects.map(r => r[1])) + M;
+      if (!flHullOnCells(fc, q.x, q.z, f, sd, uLo, uHi, hwAll)) for (const [r0, r1, rh] of rects) {
         const u0 = r0 - M, u1 = r1 + M, hw = rh + M;
         for (let u = u0; u <= u1 + 1e-6; u += Math.max(0.05, Math.min(0.35, u1 - u0))) for (let v = -hw; v <= hw + 1e-6; v += Math.max(0.05, Math.min(0.35, hw))) {
           const p = { x: q.x + f.x * u + sd.x * v, z: q.z + f.z * u + sd.z * v };
@@ -569,26 +644,32 @@ async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
       const G = FL_GRID, i0 = Math.round(a0.x / G), j0 = Math.round(a0.z / G), i1 = Math.round(a1.x / G), j1 = Math.round(a1.z / G);
       if (Math.hypot(i0 * G - a0.x, j0 * G - a0.z) > 0.02 || Math.hypot(i1 * G - a1.x, j1 * G - a1.z) > 0.02) return { fail: 'not on the grid' };
       const pose = (i, j, ry) => flFromAxle({ x: i * G, z: j * G }, ry);
+      // (a state's key: i, j and the heading in one number)
+      const key = (i, j, h) => ((i + 32768) * 65536 + (j + 32768)) * 4 + h;
+      const unkey = k => { const h = k % 4, r = (k - h) / 4; return [Math.floor(r / 65536) - 32768, r % 65536 - 32768, h]; };
       const clearMemo = new Map();
       const clear = (i, j, h) => {
-        const k = `${i},${j},${h}`;
+        const k = key(i, j, h);
         if (!clearMemo.has(k)) clearMemo.set(k, !hitAt(pose(i, j, h * Math.PI / 2)));
         return clearMemo.get(k);
       };
-      const turnMemo = new Map();
-      const turnClear = (i, j, h, d) => {
-        const k = `${i},${j},${h},${d}`;
-        if (!turnMemo.has(k)) {
+      // (the swing between heading s and s + 1: a left turn from s and a right turn from s + 1 sweep the same
+      // poses, so it is checked once for both)
+      const sweepMemo = new Map();
+      const sweepClear = (i, j, s) => {
+        const k = key(i, j, s);
+        if (!sweepMemo.has(k)) {
           let ok = true;
-          for (let a = FL_TURN_STEP; a < Math.PI / 2 - 1e-6 && ok; a += FL_TURN_STEP) ok = !hitAt(pose(i, j, h * Math.PI / 2 + d * a));
-          turnMemo.set(k, ok && clear(i, j, (h + d + 4) % 4));
+          for (let a = FL_TURN_STEP; a < Math.PI / 2 - 1e-6 && ok; a += FL_TURN_STEP) ok = !hitAt(pose(i, j, s * Math.PI / 2 + a));
+          sweepMemo.set(k, ok);
         }
-        return turnMemo.get(k);
+        return sweepMemo.get(k);
       };
+      const turnClear = (i, j, h, d) => sweepClear(i, j, d > 0 ? h : (h + 3) % 4) && clear(i, j, (h + d + 4) % 4);
       if (!clear(i0, j0, h0)) return { fail: `where it stands: ${hitAt(from)}` };
       if (!clear(i1, j1, h1)) return { fail: `at the end: ${hitAt(to)}` };
       const step = G / FL_SPEED, back = step * 1.3, turnT = (Math.PI / 2) / FL_TURN_SPEED;
-      const key = (i, j, h) => `${i},${j},${h}`, goal = key(i1, j1, h1);
+      const goal = key(i1, j1, h1);
       // (a binary heap on the estimated total time)
       const heap = [];
       const hpush = e => { heap.push(e); let c = heap.length - 1; while (c) { const pa = (c - 1) >> 1; if (heap[pa][0] <= heap[c][0]) break; [heap[pa], heap[c]] = [heap[c], heap[pa]]; c = pa; } };
@@ -601,7 +682,14 @@ async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
         }
         return top;
       };
-      hpush([Math.hypot(i1 - i0, j1 - j0) * step, 0, i0, j0, h0]);
+      // (the estimate of the time still to go, never more than it can be: it moves only along the aisles, so
+      // at least the grid distance; and only a quarter turn changes its heading, so at least the turns to the
+      // goal's heading, or two when it must move across its heading and end on the same axis)
+      const est = (i, j, h) => {
+        const d = Math.abs(h - h1) % 4, turns = d === 2 ? 2 : d ? 1 : ((h % 2 ? i !== i1 : j !== j1) ? 2 : 0);
+        return (Math.abs(i1 - i) + Math.abs(j1 - j)) * step + turns * turnT;
+      };
+      hpush([est(i0, j0, h0), 0, i0, j0, h0]);
       const best = new Map([[key(i0, j0, h0), 0]]), prev = new Map();
       let found = false, n = 0;
       while (heap.length && n++ < 400000) {
@@ -619,7 +707,7 @@ async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
           const nk = key(ni, nj, nh), ng = g + c;
           if (best.has(nk) && best.get(nk) <= ng) continue;
           best.set(nk, ng); prev.set(nk, [k, how]);
-          hpush([ng + Math.hypot(i1 - ni, j1 - nj) * step, ng, ni, nj, nh]);
+          hpush([ng + est(ni, nj, nh), ng, ni, nj, nh]);
         }
       }
       if (!found) return { fail: 'no way through wide enough for the forklift to drive and turn' };
@@ -628,7 +716,7 @@ async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
       const poses = [from];
       let [ci, cj, ch] = [i0, j0, h0];
       for (const [k, how] of chain) {
-        const [ni, nj, nh] = k.split(',').map(Number);
+        const [ni, nj, nh] = unkey(k);
         if (how === 'l' || how === 'r') {
           const d = how === 'l' ? 1 : -1;
           for (let a = FL_TURN_STEP; a < Math.PI / 2 + 1e-6; a += FL_TURN_STEP) poses.push(pose(ci, cj, ch * Math.PI / 2 + d * Math.min(a, Math.PI / 2)));
@@ -1058,7 +1146,7 @@ function flWorldPrep(list) {
           buckets.get(k).push(o);
         }
       });
-      return { near: (x, z) => buckets.get(Math.floor(x / B) * 100003 + Math.floor(z / B)) || [] };
+      return { list, near: (x, z) => buckets.get(Math.floor(x / B) * 100003 + Math.floor(z / B)) || [] };
     }
 
 // Paved ground the forklift may drive on outside: the Workshop's levelled land (its pad, the lane, the
@@ -1067,25 +1155,62 @@ function flPaved(x, z) {
       if (typeof inWorkshopSite === 'function' && inWorkshopSite(x, z, 0.5)) return true;
       return typeof SITE !== 'undefined' && SITE.campus && x > SITE.campus.minX && x < SITE.campus.maxX && z > SITE.campus.minZ && z < SITE.campus.maxZ;
     }
+// (for the clear cells, flClearCells: is a whole disk on it, and the box round the Workshop's land)
+flPaved.disk = (x, z, r) => {
+      if (typeof inWorkshopSite === 'function' && inWorkshopSite(x, z, 0.5 - r)) return true;
+      const c = typeof SITE !== 'undefined' && SITE.campus;
+      return !!c && x - r > c.minX && x + r < c.maxX && z - r > c.minZ && z + r < c.maxZ;
+    };
+Object.defineProperty(flPaved, 'box', { get() {
+      if (typeof WORKSHOP_LAND_RECTS === 'undefined' || !WORKSHOP_LAND_RECTS.length) return null;
+      return { x0: Math.min(...WORKSHOP_LAND_RECTS.map(r => r.minX)) - 1, x1: Math.max(...WORKSHOP_LAND_RECTS.map(r => r.maxX)) + 1,
+        z0: Math.min(...WORKSHOP_LAND_RECTS.map(r => r.minZ)) - 1, z1: Math.max(...WORKSHOP_LAND_RECTS.map(r => r.maxZ)) + 1 };
+    } });
+
+// The ground's height for the slope test, sooner (getIslandGroundHeight, js/scene.js: the analytical ground,
+// the drawn ground if higher, and a raycast down onto the few other things lying on the ground, the house's
+// floor boards). The raycast can only hit inside one of their boxes, so outside all of them the height is the
+// first two alone, the same number without the raycast; inside one (or with no boxes) the full function.
+function flGroundBoxes() {
+      if (typeof terrainSwapGroup === 'undefined' || !terrainSwapGroup || typeof THREE === 'undefined' || !THREE.Box3) return null;
+      if (typeof getAnalyticalGroundHeight !== 'function' || typeof terrainMeshHeightAt !== 'function') return null;
+      try {
+        return terrainSwapGroup.children.filter(c => typeof terrainGroundMesh === 'undefined' || c !== terrainGroundMesh).map(c => {
+          const b = new THREE.Box3().setFromObject(c);
+          if (!b || !b.min || !Number.isFinite(b.min.x) || !Number.isFinite(b.max.x)) throw new Error('no box');
+          return [b.min.x - 0.01, b.max.x + 0.01, b.min.z - 0.01, b.max.z + 0.01];
+        });
+      } catch (e) { return null; }
+    }
+function flGroundHeight(x, z, boxes) {
+      if (!boxes || boxes.some(b => x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3])) return getIslandGroundHeight(x, z);
+      const y = getAnalyticalGroundHeight(x, z), m = terrainMeshHeightAt(x, z);
+      return m !== null && m > y ? m : y;
+    }
 
 // What a pose (on the Workshop's grid) hits in the world: null when clear
 function forkliftWorldHit(q, prep, loaded, onFloor = flPaved) {
       const S = WORKSHOP_SITE, f = flFwd(q.ry), sd = flSide(q.ry);
       const near = prep.near(S.x + q.x, S.z + q.z);
-      for (const [u0, u1, hw] of flRects(loaded)) {
+      const cells = onFloor.disk ? flClearCells(prep, onFloor) : null;
+      const hwAll = Math.max(FL_SIZE.halfW, FL_SIZE.forkHalfW, loaded ? FL_SIZE.loadHalf.z : 0), uHi = Math.max(FL_SIZE.forkTip, loaded ? FL_SIZE.load + FL_SIZE.loadHalf.x : -1e9);
+      if (!flHullOnCells(cells, S.x + q.x, S.z + q.z, f, sd, FL_SIZE.back, uHi, hwAll)) for (const [u0, u1, hw] of flRects(loaded)) {
         const nu = Math.max(1, Math.ceil((u1 - u0) / 0.25)), nv = Math.max(1, Math.ceil(2 * hw / 0.25));
         for (let a = 0; a <= nu; a++) for (let b = 0; b <= nv; b++) {
           const u = u0 + (u1 - u0) * a / nu, v = -hw + 2 * hw * b / nv;
           const wx = S.x + q.x + f.x * u + sd.x * v, wz = S.z + q.z + f.z * u + sd.z * v;
+          if (cells && flCellOk(cells, wx, wz)) continue;
           if (!onFloor(wx, wz)) return `off the paved ground at (${wx.toFixed(1)}, ${wz.toFixed(1)})`;
           // (the margin: within FL_MARGIN of an obstacle counts as touching it; obstacleProbe's d is the
           // distance outside it, so the footprint's edge samples cover the band round the truck)
           for (const o of near) if (obstacleProbe(o, wx, wz).d < (a === 0 || a === nu || b === 0 || b === nv ? FL_MARGIN : 0)) return `${o.flWhat || (o.hw !== undefined ? 'a wall or building' : 'something in the way')} at (${wx.toFixed(1)}, ${wz.toFixed(1)})`;
         }
       }
-      if (typeof getIslandGroundHeight === 'function') {
+      // (on a deck upstairs the ground under the building is not what it stands on)
+      if (!onFloor.deck && typeof getIslandGroundHeight === 'function') {
+        const boxes = prep.groundBoxes === undefined ? (prep.groundBoxes = flGroundBoxes()) : prep.groundBoxes;
         const hs = [[FL_SIZE.back, -FL_SIZE.halfW], [FL_SIZE.back, FL_SIZE.halfW], [FL_SIZE.bodyFront, -FL_SIZE.halfW], [FL_SIZE.bodyFront, FL_SIZE.halfW]]
-          .map(([u, v]) => getIslandGroundHeight(S.x + q.x + f.x * u + sd.x * v, S.z + q.z + f.z * u + sd.z * v));
+          .map(([u, v]) => flGroundHeight(S.x + q.x + f.x * u + sd.x * v, S.z + q.z + f.z * u + sd.z * v, boxes));
         const span = Math.hypot(FL_SIZE.bodyFront - FL_SIZE.back, 2 * FL_SIZE.halfW);
         if ((Math.max(...hs) - Math.min(...hs)) / span > 0.12) return `ground steeper than 12% at (${(S.x + q.x).toFixed(1)}, ${(S.z + q.z).toFixed(1)})`;
       }

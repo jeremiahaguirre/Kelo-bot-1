@@ -54,4 +54,53 @@ describe('north building: the forklift up the freight lift', () => {
       });
     });
   });
+
+  // The planner's quick test upstairs (js/forklift.js flClearCells, flHullOnCells; northFloorOn's box, disk
+  // and deck): it must give the same answer as the full samples for every pose, loaded or not, at any heading.
+  it('the clear-cell quick test gives the same answer as the full samples on floor 4', () => {
+    const q = JSON.parse(run(`(() => {
+      const B = NORTH_BUILDING, S = WORKSHOP_SITE, on = northFloorOn(4), plain = (x, z) => on(x, z);
+      const fast = flWorldPrep(northFloorObstacles(4)), slow = flWorldPrep(northFloorObstacles(4));
+      let seed = 7, same = 0, diff = [], hits = 0, quick = 0;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let n = 0; n < 4000; n++) {
+        const p = { x: B.x - S.x + (rnd() - 0.5) * B.w, z: B.z - S.z + (rnd() - 0.5) * B.d, ry: n % 3 ? Math.round(rnd() * 4) * Math.PI / 2 : rnd() * 2 * Math.PI }, loaded = rnd() < 0.5;
+        const a = forkliftWorldHit(p, fast, loaded, on), b = forkliftWorldHit(p, slow, loaded, plain);
+        if (!a === !b) same++; else diff.push({ p, loaded, a, b });
+        if (b) hits++;
+      }
+      const cells = flClearCells(fast, on), tiles = [...cells.tiles.values()];
+      return JSON.stringify({ same, diff: diff.slice(0, 3), hits, clearCells: tiles.reduce((t, x) => t + x.ok.reduce((a, v) => a + v, 0), 0), allCells: cells.nx * cells.nz });
+    })()`));
+    assert.deepEqual(q.diff, [], JSON.stringify(q.diff));
+    assert.equal(q.same, 4000);
+    assert.ok(q.hits > 400 && q.hits < 3600, `${q.hits} of the poses hit something (both kinds are tried)`);
+    assert.ok(q.clearCells > q.allCells / 4, `${q.clearCells} of ${q.allCells} cells clear`);
+  });
+
+  // The same quick test on the Workshop's own floor (js/forklift.js flFloorCellsGet, used by forkliftPoseHit) and on
+  // the paved ground outside (flPaved's disk and box): the same answer as with the quick tests turned off.
+  it('the Workshop floor and paved-ground quick tests give the same answers as the full samples', () => {
+    const q = JSON.parse(run(`(() => {
+      const base = flPrep(wsObstacles(1)), world = flWorldPrep(typeof worldObstacles !== 'undefined' ? worldObstacles : []);
+      flOnFloor({ x: 0, z: 0 });
+      const R = flFloorRects, x0 = Math.min(...R.map(r => r[0])), x1 = Math.max(...R.map(r => r[1])), z0 = Math.min(...R.map(r => r[2])), z1 = Math.max(...R.map(r => r[3]));
+      let seed = 11;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const poses = [];
+      for (let n = 0; n < 3000; n++) poses.push({ p: { x: x0 + rnd() * (x1 - x0), z: z0 + rnd() * (z1 - z0), ry: n % 3 ? Math.round(rnd() * 4) * Math.PI / 2 : rnd() * 2 * Math.PI }, loaded: rnd() < 0.5 });
+      const ask = () => poses.map(({ p, loaded }) => [!!forkliftPoseHit(p, base, loaded), !!forkliftWorldHit(p, world, loaded)]);
+      const fast = ask(), keep = flHullOnCells, keepCell = flCellOk;
+      flHullOnCells = () => false; flCellOk = () => false;
+      const slow = ask();
+      flHullOnCells = keep; flCellOk = keepCell;
+      const diff = [];
+      fast.forEach((a, k) => { if (a[0] !== slow[k][0] || a[1] !== slow[k][1]) diff.push({ pose: poses[k], fast: a, slow: slow[k] }); });
+      return JSON.stringify({ diff: diff.slice(0, 3), shopHits: slow.filter(a => a[0]).length, paved: slow.filter(a => !a[1]).length, cells: [...flFloorCellsGet().tiles.values()].reduce((t, x) => t + x.ok.reduce((a, v) => a + v, 0), 0) });
+    })()`));
+    assert.deepEqual(q.diff, [], JSON.stringify(q.diff));
+    assert.ok(q.shopHits > 300 && q.shopHits < 2700, `${q.shopHits} of 3000 poses hit something in the Workshop (both kinds are tried)`);
+    assert.ok(q.paved > 100, `${q.paved} poses clear outside`);
+    assert.ok(q.cells > 10000, `${q.cells} clear floor cells`);
+  });
 });

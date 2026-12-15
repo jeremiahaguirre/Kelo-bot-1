@@ -559,13 +559,26 @@ function northLiftCounterweight() {
 // on it)? Inside the walls (their inner face 0.3 in, plus the 0.5 margin), off the stair and the open shaft
 function northFloorOn(floor) {
       const B = NORTH_BUILDING, L = B.lift, car = northLiftCar(), M = 0.3 + 0.5;
-      return (wx, wz) => {
+      const on = (wx, wz) => {
         const x = wx - B.x, z = wz - B.z;
         if (Math.abs(x) > B.w / 2 - M || Math.abs(z) > B.d / 2 - M) return false;
         if (Math.abs(x - B.stair.x) < B.stair.w / 2 && Math.abs(z - B.stair.z) < B.stair.d / 2) return false;
         if (x > L.x - L.w / 2 && x < L.x + L.w / 2 && Math.abs(z - L.z) < L.d / 2) return x >= car.x0 && Math.abs(z - L.z) < car.d / 2;   // (the car, and the sill between it and the deck)
         return true;
       };
+      // (is a whole disk on the deck: inside the walls, clear of the stair, and clear of the shaft or on the car;
+      // the forklift planner's clear cells, js/forklift.js flClearCells; box: its bounds; deck: the floor is the deck,
+      // not the ground under the building)
+      const off = (x, z, r, cx, cz, hw, hd) => Math.hypot(Math.max(Math.abs(x - cx) - hw, 0), Math.max(Math.abs(z - cz) - hd, 0)) >= r;
+      on.disk = (wx, wz, r) => {
+        const x = wx - B.x, z = wz - B.z;
+        if (Math.abs(x) + r > B.w / 2 - M || Math.abs(z) + r > B.d / 2 - M) return false;
+        if (!off(x, z, r, B.stair.x, B.stair.z, B.stair.w / 2, B.stair.d / 2)) return false;
+        return off(x, z, r, L.x, L.z, L.w / 2, L.d / 2) || (x - r >= car.x0 && Math.abs(z - L.z) + r < car.d / 2);
+      };
+      on.box = { x0: B.x - B.w / 2, x1: B.x + B.w / 2, z0: B.z - B.d / 2, z1: B.z + B.d / 2 };
+      on.deck = true;
+      return on;
     }
 // The cab to a floor (empty, or carrying the forklift: onY gets the cab floor's world height each frame)
 async function wnCabTo(floor, onY = null) {

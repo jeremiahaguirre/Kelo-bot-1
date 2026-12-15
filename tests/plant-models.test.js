@@ -168,6 +168,26 @@ test('the trucks: the mixer truck fits under the mixer\'s chute and between its 
   assert.deepStrictEqual(inPath, [], 'colliders in the load lane\'s truck path');
 });
 
+test('the vehicles\' Blender models (when in): the mixer truck under the 4.3 m chute, the dump truck under the silo gate, each between the legs', async () => {
+  const THREE = await import('three');
+  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+  const size = async f => { const buf = fs.readFileSync(f); const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    const g = await new Promise((res, rej) => new GLTFLoader().parse(ab, '', res, rej)); g.scene.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(g.scene); return { h: b.max.y, w: b.max.z - b.min.z }; };
+  const legGap = kind => Math.min(...D[kind].solids.filter(s => /_leg\d$/.test(s.piece)).map(s => Math.abs(s.z) - s.d / 2));
+  const cases = [['mixer.glb', 'batch', D.batch.marks.chute.y], ['dumptruck.glb', 'asphalt', D.asphalt.marks.gate.y], ['excavator.glb', 'asphalt', null]];
+  let n = 0;
+  for (const [file, kind, out] of cases) {
+    const f = path.join(ROOT, 'assets/models/vehicles', file);
+    if (!fs.existsSync(f)) continue;   // (the mixer and dump truck models are on fix/std-blender-vehicles until it merges)
+    n++;
+    const v = await size(f);
+    if (out) assert.ok(out - v.h >= 0.25, `${file} (${v.h.toFixed(2)} m tall) under ${kind}'s ${out} m outlet: ${(out - v.h).toFixed(2)} m`);
+    assert.ok(legGap(kind) - v.w / 2 >= 0.5, `${file} (${v.w.toFixed(2)} m wide) between ${kind}'s legs: ${(legGap(kind) - v.w / 2).toFixed(2)} m each side`);
+  }
+  assert.ok(n >= 1, 'at least one vehicle model measured');
+});
+
 test('the rail bridge\'s road and ramps stay 1 m or more from both plants\' colliders', () => {
   run(`state.unlockedFeatures = Object.assign(state.unlockedFeatures || {}, { laExpansion: true }); railBridgeRampCache = null; railBridgeBot = null;`);
   const pts = J(`const out = [], hw = SITE.railBridge.w / 2, B = SITE.railBridge;

@@ -1354,8 +1354,49 @@ function grassFloorRects() {
       return out;
     }
 
+// --- Bare soil: worked crop fields and vegetable beds grow no grass ------------------------------------------
+// A field that has been ploughed, harrowed or seeded (on either farm site: the grain fields and the mixed
+// farm's vegetable plots) is bare brown soil between the crop rows, strip by strip while an operation runs.
+// Sod and stubble keep their grass; the orchard (its soil stays sod) and trees keep the grass under them.
+// The kitchen garden's raised beds and any raised bed he has built are soil too.
+const BARE_SOIL_LOOKS = { ploughed: 1, harrowed: 2, seeded: 3 };
+function bareSoilFields(i) {
+      const F = typeof state !== 'undefined' && state.farm;
+      if (!F) return null;
+      const n = F.fields ? F.fields.length : 0;
+      if (i < n) return F.fields[i];
+      const P = F.mixed && F.mixed.plots;
+      return P && i - n < P.length ? P[i - n] : null;
+    }
+// Changes whenever a field's soil or an operation's progress changes (a number: nothing allocated per frame)
+function bareSoilSignature() {
+      let sig = 0;
+      for (let i = 0, f; (f = bareSoilFields(i)); i++) {
+        sig += (i + 1) * 13.7 * ((BARE_SOIL_LOOKS[f.soil] || 0) + 1);
+        if (f.op) {
+          let done = 0;
+          if (f.op.done) for (let k = 0; k < f.op.done.length; k++) if (f.op.done[k]) done += k + 1;
+          sig += (i + 1) * 3.1 * (1 + (f.op.prog || 0) + (f.op.cur || 0) + done) + (f.op.key || '').length;
+        }
+      }
+      if (typeof state !== 'undefined' && Array.isArray(state.projects)) for (const q of state.projects) if (q.key === 'raisedbed' && q.status === 'built' && Number.isFinite(q.x)) sig += q.x * 0.37 + q.z * 0.53;
+      return Math.round(sig * 1000) / 1000;
+    }
+function bareSoilAt(x, z) {
+      for (let i = 0, f; (f = bareSoilFields(i)); i++) {
+        if (x < Math.min(f.x0, f.x1) || x > Math.max(f.x0, f.x1) || z < Math.min(f.z0, f.z1) || z > Math.max(f.z0, f.z1)) continue;
+        const look = typeof farmStripLook === 'function' ? farmStripLook(f, x, z) : f.soil;
+        if (BARE_SOIL_LOOKS[look]) return true;
+      }
+      // the kitchen garden's four raised beds (1.8 m x 1.2 m, js/scene.js) and the raised beds he has built
+      if (typeof PC_BEDS !== 'undefined') for (const b of PC_BEDS) if (Math.abs(x - b.x) < 1.05 && Math.abs(z - b.z) < 0.75) return true;
+      if (typeof state !== 'undefined' && Array.isArray(state.projects)) for (const q of state.projects) if (q.key === 'raisedbed' && q.status === 'built' && Number.isFinite(q.x) && (x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) < 0.85 * 0.85) return true;
+      return false;
+    }
+
 function grassBlockedAt(x, z) {
       if (typeof inParkingArea === 'function' && inParkingArea(x, z, 0.3)) return true;
+      if (bareSoilAt(x, z)) return true;
       const floors = grassState.floors || [];
       for (let i = 0; i < floors.length; i++) {
         const r = floors[i];
@@ -1403,7 +1444,7 @@ function updateGrassTufts() {
       const far = cam.y - getAnalyticalGroundHeight(cam.x, cam.z) > 45;
       grassTufts.visible = !far;
       const col = terrainGroundMesh.geometry.attributes.color;
-      const key = `${R}|${col.version}|${typeof seasonApplied !== 'undefined' ? seasonApplied : ''}|${typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0}|${(state.worldEdits || []).length}|${(state.concretePours || []).length}`;
+      const key = `${R}|${col.version}|${typeof seasonApplied !== 'undefined' ? seasonApplied : ''}|${typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0}|${(state.worldEdits || []).length}|${(state.concretePours || []).length}|${bareSoilSignature()}`;
       const moved = Math.hypot(tg.x - grassState.x, tg.z - grassState.z) >= R * 0.14;
       // Ground that keeps changing (a fill or a dig being animated) re-lays the grass at most every 1.5 s
       const now = performance.now();
